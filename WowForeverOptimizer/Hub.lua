@@ -12,6 +12,7 @@ local PAGES = {
   { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
   { "wish", "Liste de souhaits", "Interface\\Icons\\INV_Misc_Note_01" },
   { "progress", "Progression", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
+  { "guild", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
   { "chars", "Personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01" },
 }
@@ -134,7 +135,8 @@ local function rowOnEnter(self)
   elseif d.id then GameTooltip:SetHyperlink("item:" .. d.id)
   elseif d.tip then GameTooltip:AddLine(d.tip, 1, 1, 1, true) end
   if d.extraTip then GameTooltip:AddLine(d.extraTip, 0.6, 0.8, 1, true) end
-  if d.id then GameTooltip:AddLine("Clic droit : liste de souhaits · Maj + clic : lien dans le chat", 0.5, 0.5, 0.5) end
+  for _, l in ipairs(d.tipLines or {}) do GameTooltip:AddLine(l, 1, 1, 1, true) end
+  if d.id and not d.noWish then GameTooltip:AddLine("Clic droit : liste de souhaits · Maj + clic : lien dans le chat", 0.5, 0.5, 0.5) end
   GameTooltip:Show()
 end
 local function rowOnLeave(self)
@@ -144,6 +146,7 @@ end
 local function rowOnClick(self, button)
   local d = self.data
   if not d then return end
+  if button == "RightButton" and d.onRightClick then d.onRightClick() return end
   if button == "RightButton" and d.id then ns:ToggleWish(d.id) return end
   if IsShiftKeyDown and IsShiftKeyDown() and (d.link or d.id) then
     local _, _, link = itemName(d.id, d.link)
@@ -196,7 +199,7 @@ local function fillRow(r, d)
   else name, q = itemName(d.id, d.link) end
   r.icon:SetTexture(d.icon or itemIcon(d.id, d.link))
   r.name:SetText(name or "")
-  local c = QCOLOR[q or 1] or QCOLOR[1]
+  local c = d.titleColor or QCOLOR[q or 1] or QCOLOR[1]
   r.name:SetTextColor(c[1], c[2], c[3])
   r.sub:SetText(d.sub or "")
   r.sub:SetTextColor(unpack(skin().muted))
@@ -614,6 +617,326 @@ PAGE_FUNCS.settings = function()
   }, "\n"))
 end
 
+
+---------------------------------------------------------------------------
+-- Guilde
+---------------------------------------------------------------------------
+local GTABS = { { "members", "Membres" }, { "avail", "Disponibilités" }, { "events", "Sorties" }, { "crafts", "Métiers" },
+  { "att", "Accès" }, { "me", "Ma fiche" }, { "export", "Export" } }
+local STATUS = { Y = "|cff00ff00Présent|r", M = "|cffffd100Peut-être|r", N = "|cffff4040Absent|r" }
+local NEXT_STATUS = { Y = "M", M = "N", N = "Y" }
+
+local function classColor(class)
+  local c = (C_ClassColor and C_ClassColor.GetClassColor and class and C_ClassColor.GetClassColor(class)) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class or ""])
+  return c and { c.r, c.g, c.b } or { 1, 1, 1 }
+end
+local function classIcon(class)
+  if not class or class == "" then return "Interface\\Icons\\INV_Misc_QuestionMark" end
+  return "Interface\\Icons\\ClassIcon_" .. class:sub(1, 1) .. class:sub(2):lower()
+end
+local function className(class)
+  return (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class or ""]) or class or "?"
+end
+
+-- Grille des disponibilités (7 jours × 3 créneaux) : nombre de joueurs et rôles ; clic = ta disponibilité
+local function buildGrid()
+  local g = CreateFrame("Frame", nil, hub.body)
+  g:SetPoint("TOPLEFT", 0, -76); g:SetPoint("RIGHT", hub.body, "RIGHT", 0, 0); g:SetHeight(168)
+  g.cells, g.heads = {}, {}
+  local colW = (W - NAV_W - 24 - 90) / 7
+  for dIdx, day in ipairs(ns.DAYS) do
+    local h = text(g, "GameFontNormal"); h:SetPoint("TOPLEFT", 90 + (dIdx - 1) * colW, 0); h:SetWidth(colW); h:SetJustifyH("CENTER"); h:SetText(day)
+  end
+  for sIdx, slot in ipairs(ns.SLOTS) do
+    local l = text(g, "GameFontHighlightSmall"); l:SetPoint("TOPLEFT", 0, -22 - (sIdx - 1) * 48)
+    l:SetText(slot .. "\n|cff999999" .. ns.SLOT_HOURS[sIdx] .. "|r")
+    for dIdx = 1, 7 do
+      local i = (dIdx - 1) * 3 + sIdx
+      local c = flatButton(g, "", colW - 4, 44, function() ns:ToggleAvail(i) end)
+      c:SetPoint("TOPLEFT", 90 + (dIdx - 1) * colW + 2, -18 - (sIdx - 1) * 48)
+      c.sub = text(c, "GameFontHighlightSmall"); c.sub:SetPoint("BOTTOM", 0, 4)
+      c.text:ClearAllPoints(); c.text:SetPoint("TOP", 0, -5)
+      c:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(ns.DAYS[dIdx] .. " · " .. slot .. " (" .. ns.SLOT_HOURS[sIdx] .. ")")
+        GameTooltip:AddLine(self.names or "Personne", 1, 1, 1, true)
+        GameTooltip:AddLine("Clic : ajouter / retirer ta disponibilité", 0.5, 0.5, 0.5)
+        GameTooltip:Show()
+      end)
+      c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      g.cells[i] = c
+    end
+  end
+  return g
+end
+
+local function showGrid()
+  if not hub.grid then hub.grid = buildGrid() end
+  local res = ns:GuildAvailability()
+  local rec = ns:MyChars()[ns.GuildFullName(UnitName("player"))]
+  local mine = rec and rec.avail or ""
+  local max = 1
+  for i = 1, 21 do max = math.max(max, res[i].n) end
+  local a = accent()
+  for i = 1, 21 do
+    local r, c = res[i], hub.grid.cells[i]
+    local k = r.n / max
+    paint(c, { 0.1 + 0.05 * k, 0.12 + 0.45 * k, 0.12 + 0.15 * k, 1 }, mine:sub(i, i) == "1" and a or skin().border)
+    c.text:SetText(r.n > 0 and tostring(r.n) or "–")
+    c.sub:SetText(r.n > 0 and string.format("|cff6fa8ff%dT|r |cff66ff66%dH|r |cffff7766%dD|r", r.T, r.H, r.D) or "")
+    c.names = #r.names > 0 and table.concat(r.names, ", ") or nil
+  end
+  hub.grid:Show()
+end
+
+local function searchBox()
+  if not hub.searchBox then
+    local e = CreateFrame("EditBox", nil, hub.toolbar, "InputBoxTemplate")
+    e:SetSize(200, 22); e:SetAutoFocus(false)
+    e:SetScript("OnTextChanged", function(self, user) if user then hub.gquery = self:GetText(); ns:ShowHub("guild") ; self:SetFocus() end end)
+    e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    hub.searchBox = e
+  end
+  return hub.searchBox
+end
+
+local function editPopup(key, label, onAccept)
+  StaticPopupDialogs[key] = {
+    text = label, button1 = ACCEPT or "OK", button2 = CANCEL or "Annuler", hasEditBox = true, editBoxWidth = 260,
+    OnAccept = function(self) local eb = self.editBox or self.EditBox; onAccept(eb and eb:GetText() or "") end,
+    EditBoxOnEnterPressed = function(self) local p = self:GetParent(); onAccept(self:GetText()); p:Hide() end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+  }
+  StaticPopup_Show(key)
+end
+
+local GUILD_TABS = {}
+
+GUILD_TABS.members = function()
+  local list = {}
+  local roster = ns:GuildRoster()
+  local seen = {}
+  for _, p in ipairs(ns:GuildPlayers()) do
+    local r = p.rec
+    local alts = {}
+    for _, n in ipairs(p.chars) do
+      local m = ns:GuildDB().members[n]
+      alts[#alts + 1] = ns.ShortName(n) .. " (" .. className(m.class) .. " " .. (m.level or "?") .. ")"
+      seen[n] = true
+    end
+    seen[p.main] = true
+    local online = roster[p.main] and roster[p.main].online
+    for _, n in ipairs(p.chars) do if roster[n] and roster[n].online then online = n end end
+    local profs = {}
+    for _, pr in ipairs(r.profs or {}) do if pr.n ~= "Cuisine" and pr.n ~= "Secourisme" and pr.n ~= "Pêche" then profs[#profs + 1] = pr.n .. " " .. pr.r end end
+    list[#list + 1] = {
+      title = ns.ShortName(p.main), titleColor = classColor(r.class), icon = classIcon(r.class),
+      sub = string.format("Niv %s · %s · %s%s%s", r.level or "?", r.spec or className(r.class), ns.ROLES[r.role or "D"] or "",
+        #profs > 0 and (" · " .. table.concat(profs, ", ")) or "", #alts > 0 and (" · rerolls : " .. table.concat(alts, ", ")) or ""),
+      right = string.format("iLvl %.1f", r.ilvl or 0), right2 = online and ("|cff00ff00en ligne" .. (online ~= true and (" (" .. ns.ShortName(online) .. ")") or "") .. "|r") or (roster[p.main] and roster[p.main].rank or ""),
+      pct = r.pct,
+      tipLines = { "Rôle : " .. (ns.ROLES[r.role or "D"] or ""), "Avancement de l'équipement : " .. string.format("%.0f %%", r.pct or 0),
+        r.note and r.note ~= "" and ("Note : " .. r.note) or nil, "Version de l'addon : " .. (r.ver or "?") },
+    }
+  end
+  local without = {}
+  for name, r in pairs(roster) do
+    if not seen[name] then
+      without[#without + 1] = { title = ns.ShortName(name), titleColor = classColor(r.class), icon = classIcon(r.class),
+        sub = "Niv " .. (r.level or "?") .. " · " .. (r.rank or "") .. " · |cff888888n'a pas encore l'addon|r",
+        right = r.online and "|cff00ff00en ligne|r" or "", _l = r.level or 0 }
+    end
+  end
+  table.sort(without, function(a, b) return a._l > b._l end)
+  for _, x in ipairs(without) do list[#list + 1] = x end
+  return list, "Aucun membre trouvé. Les membres apparaissent quand ils lancent le jeu avec l'addon."
+end
+
+GUILD_TABS.avail = function()
+  showGrid()
+  hub.scroll:ClearAllPoints()
+  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, -252); hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -24, 0)
+  local res = ns:GuildAvailability()
+  local best = {}
+  for i = 1, 21 do best[#best + 1] = { i = i, r = res[i] } end
+  table.sort(best, function(a, b) return a.r.n > b.r.n end)
+  local list = {}
+  for k = 1, 3 do
+    local b = best[k]
+    if b and b.r.n > 0 then
+      local day, slot = math.floor((b.i - 1) / 3) + 1, (b.i - 1) % 3 + 1
+      list[#list + 1] = { title = "Meilleur créneau n°" .. k .. " : " .. ns.DAYS[day] .. " " .. ns.SLOTS[slot]:lower() .. " (" .. ns.SLOT_HOURS[slot] .. ")",
+        quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+        sub = string.format("%d joueurs : %d tank(s), %d soigneur(s), %d DPS", b.r.n, b.r.T, b.r.H, b.r.D),
+        right = tostring(b.r.n), tipLines = { table.concat(b.r.names, ", ") } }
+    end
+  end
+  return list, "Personne n'a encore indiqué ses disponibilités : clique sur les cases de la grille pour indiquer les tiennes."
+end
+
+GUILD_TABS.events = function()
+  local d = ns:GuildDB()
+  local list = {}
+  local now = time()
+  local myName = ns.GuildFullName(UnitName("player"))
+  local evs = {}
+  for _, e in pairs(d.events) do if not e.cancel and (e.date or 0) > now - 6 * 3600 then evs[#evs + 1] = e end end
+  table.sort(evs, function(a, b) return a.date < b.date end)
+  for _, e in ipairs(evs) do
+    local c = { Y = 0, M = 0, N = 0 }
+    local roles = { T = 0, H = 0, D = 0 }
+    local names = { Y = {}, M = {}, N = {} }
+    for who, s in pairs(e.signups or {}) do
+      c[s.st] = (c[s.st] or 0) + 1
+      if s.st == "Y" then roles[s.role or "D"] = (roles[s.role or "D"] or 0) + 1 end
+      if names[s.st] then names[s.st][#names[s.st] + 1] = ns.ShortName(s.char or who) .. " (" .. (s.role or "D") .. ")" end
+    end
+    local mine = e.signups and e.signups[myName]
+    local canCancel = ns:IsOfficer() or e.by == myName
+    list[#list + 1] = {
+      title = e.raid .. " — " .. date("%a %d/%m à %H:%M", e.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+      sub = string.format("par %s%s · |cff00ff00%d présents|r (%dT %dH %dD) · %d peut-être · %d absents", ns.ShortName(e.by),
+        (e.note and e.note ~= "") and (" · " .. e.note) or "", c.Y, roles.T, roles.H, roles.D, c.M, c.N),
+      right = mine and STATUS[mine.st] or "|cff999999Pas inscrit|r", right2 = "clic : changer",
+      onClick = function() ns:GuildSignup(e.id, mine and NEXT_STATUS[mine.st] or "Y") end,
+      onRightClick = canCancel and function() ns:GuildCancelEvent(e.id) end or nil,
+      tipLines = { "Présents : " .. (table.concat(names.Y, ", ") ~= "" and table.concat(names.Y, ", ") or "—"),
+        "Peut-être : " .. (table.concat(names.M, ", ") ~= "" and table.concat(names.M, ", ") or "—"),
+        "Absents : " .. (table.concat(names.N, ", ") ~= "" and table.concat(names.N, ", ") or "—"),
+        canCancel and "|cffff8080Clic droit : annuler la sortie|r" or nil },
+    }
+  end
+  return list, "Aucune sortie prévue." .. (ns:IsOfficer() and " Crée-en une avec le bouton « Nouvelle sortie »." or " Les officiers peuvent en créer.")
+end
+
+GUILD_TABS.crafts = function()
+  local e = searchBox()
+  e:ClearAllPoints(); e:SetPoint("RIGHT", hub.toolbar, "RIGHT", -4, 0)
+  if e:GetText() ~= (hub.gquery or "") then e:SetText(hub.gquery or "") end
+  e:Show()
+  local q = hub.gquery or ""
+  local list = {}
+  if q == "" then
+    local byProf = {}
+    for name, m in pairs(ns:GuildDB().members) do
+      for _, p in ipairs(m.profs or {}) do
+        byProf[p.n] = byProf[p.n] or {}
+        table.insert(byProf[p.n], { name = name, r = p.r, n = m.recipes and m.recipes[p.n] })
+      end
+    end
+    for prof, ws in pairs(byProf) do
+      table.sort(ws, function(a, b) return a.r > b.r end)
+      local t = {}
+      for _, w in ipairs(ws) do t[#t + 1] = ns.ShortName(w.name) .. " " .. w.r end
+      list[#list + 1] = { title = prof, quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_01", sub = table.concat(t, ", "),
+        right = tostring(#ws), right2 = "meilleur : " .. ws[1].r, onClick = function() hub.gquery = prof; ns:ShowHub("guild") end }
+    end
+    table.sort(list, function(a, b) return a.title < b.title end)
+    return list, "Aucun métier partagé pour l'instant : chacun doit ouvrir ses fenêtres de métier une fois avec l'addon."
+  end
+  for i, c in ipairs(ns:GuildCrafters(q)) do
+    if i > 200 then break end
+    local who = {}
+    for _, n in ipairs(c.who) do who[#who + 1] = ns.ShortName(n) end
+    list[#list + 1] = { id = c.kind == "i" and c.id or nil, noWish = true, title = c.kind ~= "i" and c.name or nil, quality = 1,
+      icon = c.kind ~= "i" and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(c.id)) or "Interface\\Icons\\Trade_Engraving") or nil,
+      sub = c.prof .. " · " .. table.concat(who, ", "), right = tostring(#c.who) }
+  end
+  return list, "Personne dans la guilde ne connaît une recette qui correspond à « " .. q .. " »."
+end
+
+GUILD_TABS.att = function()
+  local d = ns:GuildDB()
+  local players = ns:GuildPlayers()
+  local list = {}
+  local myRec = ns:UpdateMyRecord()
+  for _, a in ipairs(ns.ATTUNEMENTS) do
+    local done, missing = {}, {}
+    for name, m in pairs(d.members) do
+      if (m.level or 0) >= 55 then
+        if m.att and m.att[a.key] then done[#done + 1] = ns.ShortName(name) else missing[#missing + 1] = ns.ShortName(name) end
+      end
+    end
+    local mine = ns.AttOf(myRec, a.key)
+    list[#list + 1] = { title = a.name, quality = 1, icon = mine and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-NotReady",
+      sub = "Toi : " .. (mine and "|cff00ff00fait|r" or "|cffff4040à faire|r") .. ((myRec.attManual[a.key] ~= nil) and " (coché à la main)" or "") ..
+        " · " .. #done .. " personnage(s) niv. 55+ l'ont",
+      right = #done .. " / " .. (#done + #missing), onClick = function() ns:ToggleAttManual(a.key) end,
+      tipLines = { "|cff00ff00Ont :|r " .. (#done > 0 and table.concat(done, ", ") or "—"), "|cffff4040Manque :|r " .. (#missing > 0 and table.concat(missing, ", ") or "—"),
+        "Clic : corriger ton statut à la main (la détection automatique lit tes quêtes et tes objets)." } }
+  end
+  return list
+end
+
+GUILD_TABS.me = function()
+  local rec = ns:UpdateMyRecord()
+  local g = ns.GuildKey()
+  local main = ns.db.mains and ns.db.mains[g]
+  local list = {}
+  for name, r in pairs(ns:MyChars()) do
+    if r.guild == g then
+      list[#list + 1] = { title = ns.ShortName(name) .. (name == main and "  |cffffd100(principal)|r" or "  |cff999999(reroll)|r"), titleColor = classColor(r.class),
+        icon = classIcon(r.class), sub = string.format("Niv %s · %s · %s · métiers : %d", r.level or "?", r.spec or "", ns.ROLES[r.role or "D"] or "", #(r.profs or {})),
+        right = string.format("iLvl %.1f", r.ilvl or 0), right2 = r.t and ("vu le " .. date("%d/%m", r.t)) or "" }
+    end
+  end
+  list[#list + 1] = { title = "Note pour la guilde", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_02", sub = rec.note and rec.note ~= "" and rec.note or "Aucune (clic pour écrire)",
+    onClick = function() editPopup("WFO_GUILD_NOTE", "Ta note pour la guilde (60 caractères) :", function(t) ns:SetMyNote(t); ns:ShowHub("guild") end) end }
+  list[#list + 1] = { title = "Rang minimum des officiers", quality = 1, icon = "Interface\\Icons\\INV_Misc_Key_03",
+    sub = "Rangs 0 à " .. (ns:GuildDB().officerRank or 1) .. " peuvent créer et annuler les sorties (0 = maître de guilde). Clic pour changer.",
+    right = tostring(ns:GuildDB().officerRank or 1), onClick = function() local d = ns:GuildDB(); d.officerRank = ((d.officerRank or 1) + 1) % 4; ns:ShowHub("guild") end }
+  return list
+end
+
+GUILD_TABS.export = function()
+  return nil
+end
+
+PAGE_FUNCS.guild = function()
+  hub.gtab = hub.gtab or "members"
+  local g = ns.GuildKey()
+  hub.pageTitle:SetText("Guilde" .. (g and (" · " .. (GetGuildInfo("player") or "")) or ""))
+  clearToolbar()
+  if not g then
+    hub.pageSub:SetText("")
+    showText("Tu n'es pas dans une guilde.\n\nL'espace guilde partage automatiquement, entre les membres qui ont l'addon : personnages et rerolls, classes, spés, rôles, iLvl, métiers et recettes, accès (clés, harmonisations), disponibilités et inscriptions aux sorties.")
+    return
+  end
+  local x = 0
+  for i, t in ipairs(GTABS) do
+    local b = toolButton(i, t[2], #t[2] * 6 + 18, function() hub.gtab = t[1]; ns:ShowHub("guild") end, hub.gtab == t[1])
+    x = i
+  end
+  local tab = hub.gtab
+  if tab == "events" and ns:IsOfficer() then
+    toolButton(x + 1, "+ Nouvelle sortie", 120, function()
+      editPopup("WFO_GUILD_EVENT", "Nouvelle sortie : raid, jour, heure, note\nEx. : MC samedi 21h Sur Discord · BWL 19/12 20h30", function(t) ns:GuildCreateEvent(t) end)
+    end)
+  elseif tab == "me" then
+    local rec = ns:UpdateMyRecord()
+    toolButton(x + 1, "Tank", 46, function() ns:SetMyRole("T") end, rec.role == "T")
+    toolButton(x + 2, "Soin", 46, function() ns:SetMyRole("H") end, rec.role == "H")
+    toolButton(x + 3, "DPS", 42, function() ns:SetMyRole("D") end, rec.role == "D")
+  end
+  if tab == "me" then
+    hub.pageSub:SetText("Ta fiche partagée avec la guilde. « Principal » : clic sur le bouton ci-dessous depuis ton personnage principal.")
+    toolButton(x + 4, "Principal", 70, function() ns:SetMain(); ns:ShowHub("guild") end)
+  else
+    hub.pageSub:SetText(({ members = "Joueurs (principal + rerolls), triés par iLvl. Les membres sans l'addon sont en bas.",
+      avail = "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : joueurs disponibles et rôles.",
+      events = "Clic sur une sortie : Présent → Peut-être → Absent. Les officiers créent les sorties.",
+      crafts = "Tape un objet ou un métier pour savoir qui peut le fabriquer.",
+      att = "Clés et harmonisations des personnages niv. 55+. Clic : corriger ton statut.",
+      export = "Copie ce texte (Ctrl+C) pour un tableur ou le site compagnon." })[tab] or "")
+  end
+  if tab == "export" then
+    ns:ShowText("Export de la guilde", "Ctrl+C pour copier", ns:GuildExport())
+    hub.gtab, tab = "members", "members"
+  end
+  local list, empty = GUILD_TABS[tab]()
+  showRows(list or {}, empty)
+end
+
 ---------------------------------------------------------------------------
 -- Ouverture
 ---------------------------------------------------------------------------
@@ -621,6 +944,8 @@ function ns:ShowHub(page)
   if not hub then hub = build() end
   hub.page = page or hub.page or "home"
   for _, c in ipairs(hub.cards) do c:Hide() end
+  if hub.grid then hub.grid:Hide() end
+  if hub.searchBox then hub.searchBox:Hide() end
   hub.scroll:ClearAllPoints()
   hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, -76); hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -24, 0)
   local profile = self:GetProfile()

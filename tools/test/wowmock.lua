@@ -12,7 +12,7 @@ local Frame = {}
 Frame.__index = function(self, k)
   local v = rawget(Frame, k)
   if v then return v end
-  if k == "Text" or k == "TitleText" or k == "isFallback" or k == "WFOArrow" or k == "WFOIlvl" or k == "WFOEnch" or k == "WFOLock" or k == "WFOPip" or k == "size" or k == "EnumerateValidItems" or k == "GetBagID" or k == "SetupMenu" or k == "GenerateMenu" or k == "rewardsFrame" or k == "data" or k == "active" or k == "filterSlot" or k == "category" or k == "page" or k == "label" or k == "SetBackdrop" or k == "SetEnabled" then return nil end
+  if k == "Text" or k == "TitleText" or k == "isFallback" or k == "WFOArrow" or k == "WFOIlvl" or k == "WFOEnch" or k == "WFOLock" or k == "WFOPip" or k == "size" or k == "EnumerateValidItems" or k == "GetBagID" or k == "SetupMenu" or k == "GenerateMenu" or k == "rewardsFrame" or k == "grid" or k == "searchBox" or k == "gquery" or k == "gtab" or k == "names" or k == "data" or k == "active" or k == "filterSlot" or k == "category" or k == "page" or k == "label" or k == "SetBackdrop" or k == "SetEnabled" then return nil end
   if k:match("^Get") or k:match("^Is") then return function() return 0 end end
   return function(s) return s end
 end
@@ -140,3 +140,27 @@ C_AuctionHouse = {
 }
 Enum.AuctionHouseFilter = { UsableOnly = 1, UncommonQuality = 2 }
 Enum.ItemClass = { Weapon = 2, Armor = 4 }
+-- Guilde
+SENT = {}
+C_ChatInfo = { RegisterAddonMessagePrefix = function() return true end,
+  SendAddonMessage = function(prefix, msg, chan) assert(#msg <= 255, "message trop long " .. #msg); SENT[#SENT + 1] = { prefix, msg, chan } end }
+function GetNormalizedRealmName() return "Hurlesang" end
+function IsInGuild() return true end
+function GetGuildInfo() return "Les Forever", "Officier", 1 end
+GUILD_ROSTER = {
+  { "Drakotan-Hurlesang", "Officier", 1, 60, "", "Orgrimmar", "", "", true, 0, "HUNTER" },
+  { "Thrallia-Hurlesang", "Membre", 3, 60, "", "Orgrimmar", "", "", true, 0, "PRIEST" },
+  { "Petithrall-Hurlesang", "Reroll", 4, 42, "", "", "", "", false, 0, "WARRIOR" },
+  { "Sansaddon-Hurlesang", "Membre", 3, 58, "", "", "", "", false, 0, "MAGE" },
+}
+function GetNumGuildMembers() return #GUILD_ROSTER end
+function GetGuildRosterInfo(i) return table.unpack(GUILD_ROSTER[i]) end
+C_GuildInfo = { GuildRoster = function() end }
+function GetItemCount(id) return (id == 12344 or id == 11000) and 1 or 0 end
+C_QuestLog = C_QuestLog or {}
+C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == 7848 end
+StaticPopupDialogs = {}
+function StaticPopup_Show(k) LAST_POPUP = k end
+math.randomseed(1)
+function GetTime() return os.clock() end
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end

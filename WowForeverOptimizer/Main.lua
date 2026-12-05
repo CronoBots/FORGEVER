@@ -67,6 +67,7 @@ local function Flush()
   if d.equip or d.bags or d.level or d.profil or d.iteminfo then ns:RefreshGuide() end
   if d.bank and BankFrame and BankFrame:IsShown() then ns:ScanBank() end
   if d.equip or d.bags or d.level or d.profil or d.iteminfo or d.bank or d.zone then ns:RefreshUI(); ns:RefreshHub() end
+  if (d.equip or d.level or d.profil) and ns.GuildKey() then ns:UpdateMyRecord(); ns:GuildBroadcastMe(30) end
 end
 
 local function Mark(what)
@@ -77,7 +78,7 @@ local function Mark(what)
   end
 end
 
-f:SetScript("OnEvent", function(self, event, arg1)
+f:SetScript("OnEvent", function(self, event, arg1, ...)
   if event == "ADDON_LOADED" and arg1 == ADDON then
     ns:InitDB()
   elseif event == "PLAYER_LOGIN" then
@@ -88,7 +89,8 @@ f:SetScript("OnEvent", function(self, event, arg1)
     ns:InitGuide()
     for e in pairs(EVENTS) do pcall(self.RegisterEvent, self, e) end
     pcall(self.RegisterEvent, self, "START_LOOT_ROLL")
-    for _, ev in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW" }) do pcall(self.RegisterEvent, self, ev) end
+    for _, ev in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW", "CHAT_MSG_ADDON", "PLAYER_GUILD_UPDATE",
+      "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "CRAFT_SHOW" }) do pcall(self.RegisterEvent, self, ev) end
     -- Repères : sacs à l'ouverture, fiche du personnage à l'affichage
     if CharacterFrame then CharacterFrame:HookScript("OnShow", function() ns:UpdateCharacterSheet() end) end
     if ContainerFrameUtil_EnumerateContainerFrames then
@@ -105,6 +107,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
     if ContainerFrameCombinedBags then
       ContainerFrameCombinedBags:HookScript("OnShow", function() ns:ScheduleBagArrows() end)
     end
+    pcall(ns.GuildInit, ns)
     C_Timer.After(2, function() ns:CheckNewLoot(); ns:RecordProgress() end) -- état initial des sacs (pas d'alerte au chargement)
     local profile = ns:GetProfile()
     ns.Print("chargé — spé : " .. profile.name .. ". Tape |cffffd100/wfo|r pour ouvrir l'optimiseur.")
@@ -112,6 +115,15 @@ f:SetScript("OnEvent", function(self, event, arg1)
     C_Timer.After(0.1, function() ns:AttachAHButton(); ns:RefreshHub("ah") end)
   elseif event == "AUCTION_HOUSE_CLOSED" then
     C_Timer.After(0.1, function() ns:RefreshHub("ah") end)
+  elseif event == "CHAT_MSG_ADDON" then
+    if ns.db then ns:OnGuildMessage(arg1, ...) end
+  elseif event == "PLAYER_GUILD_UPDATE" then
+    if ns.db and ns.GuildKey() then C_Timer.After(3, function() ns:UpdateMyRecord(); ns:GuildBroadcastMe(5) end) end
+  elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or event == "CRAFT_SHOW" then
+    if ns.db and not ns._recipeScanPending then
+      ns._recipeScanPending = true
+      C_Timer.After(1, function() ns._recipeScanPending = nil; pcall(ns.ScanRecipes, ns) end)
+    end
   elseif event == "MERCHANT_SHOW" then
     if ns.db then pcall(OnMerchant) end
   elseif event == "START_LOOT_ROLL" then
@@ -135,6 +147,8 @@ local HELP = {
   "|cffffd100/wfo|r : ouvrir / fermer la fenêtre (accueil, équipement, améliorations, hôtel des ventes…)",
   "|cffffd100/wfo hv|r : hôtel des ventes (scan s'il est ouvert)",
   "|cffffd100/wfo souhaits|r : liste de souhaits",
+  "|cffffd100/wfo guilde|r : espace guilde (membres, dispos, sorties, métiers, accès)",
+  "|cffffd100/wfo sortie MC samedi 21h note|r : créer une sortie (officiers)",
   "|cffffd100/wfo analyse|r : lister les améliorations dans tes sacs",
   "|cffffd100/wfo equiper|r : équiper le meilleur set (hors combat)",
   "|cffffd100/wfo profil|r [clé|auto|liste] : choisir la spé",
@@ -179,6 +193,10 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   elseif cmd == "hv" or cmd == "ah" then
     if ns:IsAHOpen() then ns:ScanAH() end
     ns:ShowHub("ah")
+  elseif cmd == "guilde" or cmd == "guild" then
+    ns:ShowHub("guild")
+  elseif cmd == "sortie" then
+    ns:GuildCreateEvent(rest)
   elseif cmd == "souhaits" or cmd == "wish" then
     ns:ShowHub("wish")
   elseif cmd == "ancien" or cmd == "classic" then

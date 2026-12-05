@@ -214,7 +214,12 @@ end
 function ns:AHPrice(id)
   local data = self.db and self.db.ah and self.db.ah[realmKey()]
   local p = data and data.prices[id]
-  return p and p.p
+  if p then return p.p end
+  -- Prix connus d'Auctionator s'il est installé
+  if Auctionator and Auctionator.API and Auctionator.API.v1 and Auctionator.API.v1.GetAuctionPriceByItemID then
+    local ok, v = pcall(Auctionator.API.v1.GetAuctionPriceByItemID, "WowForeverOptimizer", id)
+    if ok and type(v) == "number" and v > 0 then return v end
+  end
 end
 
 ---------------------------------------------------------------------------

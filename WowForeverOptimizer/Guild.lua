@@ -1,0 +1,666 @@
+local ADDON, ns = ...
+
+-- Espace guilde : chaque membre qui a l'addon partage ses personnages (classe, spé, rôle, iLvl,
+-- principal / rerolls), ses métiers et recettes, ses accès (clés, harmonisations) et ses disponibilités.
+-- Les officiers créent les sorties de raid, chacun s'inscrit. Tout passe par le canal d'addon de la guilde :
+-- le client ne laisse pas les addons écrire dans les notes d'officier ni dans les infos de guilde.
+-- Règles de confiance : un joueur ne publie que ses propres personnages (présents dans la guilde),
+-- seules ses propres inscriptions sont acceptées, et les sorties ne sont créées / annulées que par un officier.
+
+local PREFIX, PROTO = "WFOG", 1
+local CHUNK = 220
+
+---------------------------------------------------------------------------
+-- Données de référence
+---------------------------------------------------------------------------
+-- Accès : détection automatique (quête terminée ou objet possédé). Données de WoW classique,
+-- à confirmer dans WoW Forever : chacun peut cocher / décocher à la main.
+ns.ATTUNEMENTS = {
+  { key = "brd", name = "Clé ombreforge (Profondeurs de Rochenoire)", items = { 11000 } },
+  { key = "dm", name = "Clé en croissant (Hache-tripes)", items = { 18249 } },
+  { key = "strat", name = "Clé de la ville (Stratholme)", items = { 12382 } },
+  { key = "scholo", name = "Clé squelette (Scholomance)", items = { 13704 } },
+  { key = "ubrs", name = "Sceau d'ascension (Pic Rochenoire sup.)", items = { 12344 } },
+  { key = "mc", name = "Harmonisation au Cœur du Magma", quests = { 7848 } },
+  { key = "ony", name = "Amulette Feudrake (Onyxia)", quests = { 6502, 6602 }, items = { 16309 } },
+  { key = "bwl", name = "Repaire de l'Aile noire", quests = { 7761 } },
+  { key = "naxx", name = "Naxxramas", quests = { 9121, 9122, 9123 } },
+}
+local ATT_BY_KEY = {}
+for i, a in ipairs(ns.ATTUNEMENTS) do a.bit = i; ATT_BY_KEY[a.key] = a end
+
+ns.DAYS = { "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim" }
+ns.SLOTS = { "Après-midi", "Soirée", "Nuit" }
+ns.SLOT_HOURS = { "14 h – 18 h", "18 h – 21 h", "21 h – 0 h" }
+ns.ROLES = { T = "Tank", H = "Soigneur", D = "DPS" }
+local DEFAULT_ROLE = { WARRIOR = "T", PALADIN = "H", PRIEST = "H", DRUID = "H", SHAMAN = "H" }
+
+local SECONDARY = { ["Cuisine"] = "Cuisine", Cooking = "Cuisine", ["Secourisme"] = "Secourisme", ["First Aid"] = "Secourisme",
+  ["Pêche"] = "Pêche", Fishing = "Pêche" }
+local PRIMARY = { ["Alchimie"] = "Alchimie", Alchemy = "Alchimie", ["Forge"] = "Forge", Blacksmithing = "Forge",
+  ["Enchantement"] = "Enchantement", Enchanting = "Enchantement", ["Ingénierie"] = "Ingénierie", Engineering = "Ingénierie",
+  ["Herboristerie"] = "Herboristerie", Herbalism = "Herboristerie", ["Travail du cuir"] = "Travail du cuir",
+  Leatherworking = "Travail du cuir", ["Minage"] = "Minage", Mining = "Minage", ["Dépeçage"] = "Dépeçage",
+  Skinning = "Dépeçage", ["Couture"] = "Couture", Tailoring = "Couture" }
+local function profName(n) return PRIMARY[n] or SECONDARY[n] end
+
+---------------------------------------------------------------------------
+-- Outils
+---------------------------------------------------------------------------
+local function realm() return (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName() or ""):gsub("[%s%-]", "") end
+local function fullName(name)
+  if not name or name == "" then return nil end
+  if name:find("-", 1, true) then return name end
+  return name .. "-" .. realm()
+end
+ns.GuildFullName = fullName
+function ns.ShortName(full)
+  if not full then return "?" end
+  local n, r = full:match("^(.-)%-(.+)$")
+  if n and r == realm() then return n end
+  return full
+end
+local function me() return fullName(UnitName("player")) end
+
+local function guildName()
+  if not IsInGuild or not IsInGuild() then return nil end
+  local g = GetGuildInfo("player")
+  if not g then return nil end
+  return g .. "@" .. realm()
+end
+ns.GuildKey = guildName
+
+-- Base de la guilde courante (partagée par tous tes personnages de cette guilde)
+function ns:GuildDB()
+  local g = guildName()
+  if not g then return nil end
+  self.db.guild = self.db.guild or {}
+  local d = self.db.guild[g]
+  if not d then d = { members = {}, events = {}, officerRank = 1 }; self.db.guild[g] = d end
+  return d
+end
+
+-- Ton compte : fiches de tous tes personnages (pour publier tes rerolls)
+function ns:MyChars()
+  self.db.gchars = self.db.gchars or {}
+  return self.db.gchars
+end
+
+local function esc(s) return (tostring(s or ""):gsub("[%^~\n|]", "")) end
+
+---------------------------------------------------------------------------
+-- Liste de la guilde (roster du jeu)
+---------------------------------------------------------------------------
+local roster, rosterT = {}, 0
+function ns:GuildRoster()
+  if GetTime() - rosterT < 5 and next(roster) then return roster end
+  rosterT = GetTime()
+  wipe(roster)
+  if not (IsInGuild and IsInGuild()) or not GetNumGuildMembers then return roster end
+  local n = GetNumGuildMembers() or 0
+  for i = 1, n do
+    local name, rank, rankIndex, level, _, zone, note, _, online, _, class = GetGuildRosterInfo(i)
+    if name then
+      local full = fullName(name)
+      roster[full] = { rank = rank, rankIndex = rankIndex, level = level, zone = zone, note = note, online = online, class = class }
+    end
+  end
+  return roster
+end
+
+function ns:IsOfficer(full)
+  local d = self:GuildDB()
+  local r = self:GuildRoster()[full or me()]
+  return r and d and r.rankIndex <= (d.officerRank or 1) or false
+end
+
+---------------------------------------------------------------------------
+-- Collecte de ta fiche
+---------------------------------------------------------------------------
+local function scanProfessions()
+  local out = {}
+  local function add(name, rank, max)
+    local n = profName(name)
+    if n then out[#out + 1] = { n = n, r = rank or 0, m = max or 0 } end
+  end
+  if GetProfessions and GetProfessionInfo then
+    local ok, a, b, arch, fish, cook, aid = pcall(GetProfessions)
+    if ok then
+      for _, idx in ipairs({ a, b, fish, cook, aid }) do
+        if idx then local ok2, name, _, rank, max = pcall(GetProfessionInfo, idx); if ok2 then add(name, rank, max) end end
+      end
+    end
+  end
+  if #out == 0 and GetNumSkillLines and GetSkillLineInfo then
+    for i = 1, GetNumSkillLines() do
+      local name, header, _, rank, _, _, max = GetSkillLineInfo(i)
+      if not header then add(name, rank, max) end
+    end
+  end
+  return out
+end
+
+local function questDone(id)
+  if C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
+    local ok, v = pcall(C_QuestLog.IsQuestFlaggedCompleted, id); if ok and v then return true end
+  end
+  if IsQuestFlaggedCompleted then local ok, v = pcall(IsQuestFlaggedCompleted, id); if ok and v then return true end end
+  return false
+end
+local function hasItem(id)
+  local f = (C_Item and C_Item.GetItemCount) or GetItemCount
+  if not f then return false end
+  local ok, n = pcall(f, id, true)
+  return ok and (n or 0) > 0
+end
+
+function ns:DetectAttunements()
+  local out = {}
+  for _, a in ipairs(ns.ATTUNEMENTS) do
+    local done = false
+    for _, q in ipairs(a.quests or {}) do if questDone(q) then done = true end end
+    for _, it in ipairs(a.items or {}) do if hasItem(it) then done = true end end
+    out[a.key] = done
+  end
+  return out
+end
+
+-- Fiche de ce personnage (mise à jour à chaque connexion / changement)
+function ns:UpdateMyRecord()
+  local g = guildName()
+  local chars = self:MyChars()
+  local key = me()
+  local rec = chars[key] or {}
+  chars[key] = rec
+  local _, class = UnitClass("player")
+  local _, race = UnitRace("player")
+  rec.class, rec.race, rec.level, rec.guild = class, race, UnitLevel("player"), g
+  rec.spec = self:GetProfile().name
+  local ok, p = pcall(self.Progress, self)
+  if ok and p then rec.ilvl, rec.pct = p.ilvl, p.pct end
+  rec.role = rec.role or DEFAULT_ROLE[class] or "D"
+  rec.profs = scanProfessions()
+  rec.recipes = rec.recipes or {}
+  rec.attAuto = self:DetectAttunements()
+  rec.attManual = rec.attManual or {}
+  rec.avail = rec.avail or string.rep("0", 21)
+  rec.t = time()
+  -- Principal du compte dans cette guilde
+  self.db.mains = self.db.mains or {}
+  if g and not self.db.mains[g] then self.db.mains[g] = key end
+  return rec
+end
+
+local function attOf(rec, k)
+  local m = rec.attManual and rec.attManual[k]
+  if m ~= nil then return m end
+  return rec.attAuto and rec.attAuto[k] or false
+end
+ns.AttOf = attOf
+
+---------------------------------------------------------------------------
+-- Recettes : lues quand tu ouvres la fenêtre de métier
+---------------------------------------------------------------------------
+function ns:ScanRecipes()
+  local rec = self:MyChars()[me()]
+  if not rec then return end
+  local prof, list = nil, {}
+  if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs and C_TradeSkillUI.GetBaseProfessionInfo then
+    local ok, info = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+    prof = ok and info and profName(info.professionName)
+    local ok2, ids = pcall(C_TradeSkillUI.GetAllRecipeIDs)
+    for _, rid in ipairs(ok2 and ids or {}) do
+      local ok3, ri = pcall(C_TradeSkillUI.GetRecipeInfo, rid)
+      if ok3 and ri and ri.learned then
+        local out
+        if C_TradeSkillUI.GetRecipeSchematic then
+          local ok4, sc = pcall(C_TradeSkillUI.GetRecipeSchematic, rid, false)
+          if ok4 and sc and sc.outputItemID then out = "i" .. sc.outputItemID end
+        end
+        list[#list + 1] = out or ("s" .. rid)
+      end
+    end
+  end
+  if #list == 0 and GetNumTradeSkills and GetTradeSkillLine then
+    prof = profName((GetTradeSkillLine()))
+    for i = 1, GetNumTradeSkills() or 0 do
+      local _, kind = GetTradeSkillInfo(i)
+      if kind and kind ~= "header" and kind ~= "subheader" then
+        local link = GetTradeSkillItemLink and GetTradeSkillItemLink(i)
+        local id = link and link:match("item:(%d+)")
+        local sp = link and link:match("enchant:(%d+)")
+        if id then list[#list + 1] = "i" .. id elseif sp then list[#list + 1] = "s" .. sp end
+      end
+    end
+  end
+  if #list == 0 and GetNumCrafts and GetCraftDisplaySkillLine then
+    prof = profName((GetCraftDisplaySkillLine()))
+    for i = 1, GetNumCrafts() or 0 do
+      local _, _, kind = GetCraftInfo(i)
+      if kind ~= "header" then
+        local link = GetCraftItemLink and GetCraftItemLink(i)
+        local sp = link and (link:match("enchant:(%d+)") or link:match("spell:(%d+)"))
+        local id = link and link:match("item:(%d+)")
+        if id then list[#list + 1] = "i" .. id elseif sp then list[#list + 1] = "s" .. sp end
+      end
+    end
+  end
+  if prof and #list > 0 then
+    local old = rec.recipes[prof]
+    local new = table.concat(list, ",")
+    if old ~= new then
+      rec.recipes[prof] = new
+      ns.Print(string.format("Métier %s : %d recettes partagées avec la guilde.", prof, #list))
+      self:GuildBroadcastMe(5)
+    end
+  end
+end
+
+---------------------------------------------------------------------------
+-- Sérialisation
+---------------------------------------------------------------------------
+-- Fiche : nom^classe^race^niv^spé^rôle^ilvl^pct^principal^accès^dispo^note^t^version^métiers
+local function attString(rec)
+  local s = {}
+  for _, a in ipairs(ns.ATTUNEMENTS) do s[#s + 1] = attOf(rec, a.key) and "1" or "0" end
+  return table.concat(s)
+end
+local function encodeRecord(name, rec, main)
+  local profs = {}
+  for _, p in ipairs(rec.profs or {}) do profs[#profs + 1] = esc(p.n) .. ":" .. (p.r or 0) .. ":" .. (p.m or 0) end
+  local ver = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or ""
+  return table.concat({ name, rec.class or "", rec.race or "", rec.level or 0, esc(rec.spec), rec.role or "D",
+    string.format("%.1f", rec.ilvl or 0), string.format("%.0f", rec.pct or 0), main or "", attString(rec),
+    rec.avail or "", esc(rec.note), rec.t or 0, ver, table.concat(profs, ",") }, "^")
+end
+local function decodeRecord(s)
+  local f = { strsplit("^", s) }
+  if #f < 15 then return nil end
+  local att = {}
+  for i, a in ipairs(ns.ATTUNEMENTS) do att[a.key] = f[10]:sub(i, i) == "1" end
+  local profs = {}
+  for p in (f[15] or ""):gmatch("[^,]+") do
+    local n, r, m = p:match("^(.-):(%d+):(%d+)$")
+    if n then profs[#profs + 1] = { n = n, r = tonumber(r), m = tonumber(m) } end
+  end
+  return f[1], { class = f[2], race = f[3], level = tonumber(f[4]), spec = f[5], role = f[6], ilvl = tonumber(f[7]),
+    pct = tonumber(f[8]), main = f[9] ~= "" and f[9] or nil, att = att, avail = f[11], note = f[12], t = tonumber(f[13]) or 0,
+    ver = f[14], profs = profs }
+end
+
+-- Sortie : id^raid^date^chef^note^t^annulée
+local function encodeEvent(e)
+  return table.concat({ e.id, esc(e.raid), e.date or 0, e.by or "", esc(e.note), e.t or 0, e.cancel and 1 or 0 }, "^")
+end
+
+---------------------------------------------------------------------------
+-- Envoi : file d'attente (le serveur limite les messages d'addon) et découpage en morceaux
+---------------------------------------------------------------------------
+local queue, sending, msgId = {}, false, 0
+local function pump()
+  if #queue == 0 then sending = false return end
+  sending = true
+  local m = table.remove(queue, 1)
+  local send = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
+  if send and IsInGuild and IsInGuild() then pcall(send, PREFIX, m, "GUILD") end
+  C_Timer.After(#queue > 8 and 0.6 or 0.2, pump)
+end
+local function send(kind, payload)
+  local body = kind .. "~" .. payload
+  if #body <= 250 then
+    queue[#queue + 1] = PROTO .. "~" .. body
+  else
+    msgId = (msgId % 999) + 1
+    local n = math.ceil(#body / CHUNK)
+    for i = 1, n do
+      queue[#queue + 1] = PROTO .. "~M~" .. msgId .. "~" .. i .. "~" .. n .. "~" .. body:sub((i - 1) * CHUNK + 1, i * CHUNK)
+    end
+  end
+  if not sending then pump() end
+end
+ns._guildSend = send
+
+---------------------------------------------------------------------------
+-- Publication
+---------------------------------------------------------------------------
+local pendingMe
+-- Publie tes personnages de cette guilde (après « delay » secondes, regroupé)
+function ns:GuildBroadcastMe(delay)
+  local g = guildName()
+  if not g then return end
+  if pendingMe then return end
+  pendingMe = true
+  C_Timer.After(delay or 2, function()
+    pendingMe = nil
+    local main = self.db.mains and self.db.mains[g]
+    local roster = self:GuildRoster()
+    for name, rec in pairs(self:MyChars()) do
+      if rec.guild == g and (name == me() or roster[name]) then
+        send("P", encodeRecord(name, rec, main ~= name and main or nil))
+        for prof, list in pairs(rec.recipes or {}) do send("R", name .. "^" .. prof .. "^" .. list) end
+      end
+    end
+    -- Copie locale de tes propres fiches
+    local d = self:GuildDB()
+    for name, rec in pairs(self:MyChars()) do
+      if rec.guild == g then
+        local _, r = decodeRecord(encodeRecord(name, rec, main ~= name and main or nil))
+        r.recipes = rec.recipes
+        d.members[name] = r
+      end
+    end
+    self:RefreshHub("guild")
+  end)
+end
+
+-- Inscription à une sortie : id^statut(Y/M/N)^rôle^personnage
+function ns:GuildSignup(id, status, char)
+  local d = self:GuildDB()
+  local e = d and d.events[id]
+  if not e then return end
+  char = char or me()
+  local rec = self:MyChars()[char] or {}
+  e.signups = e.signups or {}
+  e.signups[me()] = { st = status, role = rec.role or "D", char = char, t = time() }
+  send("S", id .. "^" .. status .. "^" .. (rec.role or "D") .. "^" .. char .. "^" .. time())
+  self:RefreshHub("guild")
+end
+
+-- Création d'une sortie (officiers) : texte libre « MC samedi 21h note »
+local DAY_WORDS = { lun = 2, mar = 3, mer = 4, jeu = 5, ven = 6, sam = 7, dim = 1 }
+function ns:ParseEventText(txt)
+  txt = (txt or ""):gsub("^%s+", "")
+  local raid, rest = txt:match("^(%S+)%s*(.*)$")
+  if not raid then return nil end
+  local now = time()
+  local t = date("*t", now)
+  local day, month = rest:match("(%d%d?)/(%d%d?)")
+  local hour, min = rest:match("(%d%d?)[hH:](%d*)")
+  local target
+  if day then
+    target = time({ year = t.year, month = tonumber(month), day = tonumber(day), hour = 20, min = 0 })
+    if target < now - 86400 then target = time({ year = t.year + 1, month = tonumber(month), day = tonumber(day), hour = 20 }) end
+  else
+    local wd
+    for w, n in pairs(DAY_WORDS) do if rest:lower():find(w, 1, true) then wd = n end end
+    local add = 0
+    if wd then add = (wd - t.wday) % 7 end
+    if rest:lower():find("demain", 1, true) then add = 1 end
+    target = time({ year = t.year, month = t.month, day = t.day + add, hour = 20, min = 0 })
+  end
+  local tt = date("*t", target)
+  tt.hour, tt.min = tonumber(hour) or 20, tonumber(min) or 0
+  target = time(tt)
+  if target < now and not day then tt.day = tt.day + 7; target = time(tt) end
+  local note = rest:gsub("%d%d?/%d%d?", ""):gsub("%d%d?[hH:]%d*", ""):gsub("demain", "")
+  for w in pairs(DAY_WORDS) do note = note:gsub("%f[%a]" .. w .. "%a*", "") end
+  note = note:gsub("^%s+", ""):gsub("%s+$", "")
+  return raid, target, note
+end
+
+function ns:GuildCreateEvent(txt)
+  local d = self:GuildDB()
+  if not d then ns.Print("Tu n'es pas dans une guilde.") return end
+  if not self:IsOfficer() then ns.Print("Seuls les officiers peuvent créer une sortie (rang réglable dans Guilde → Réglages).") return end
+  local raid, when, note = self:ParseEventText(txt)
+  if not raid then ns.Print("Exemple : /wfo sortie MC samedi 21h Sur Discord") return end
+  local id = string.format("%x%03d", time(), math.random(0, 999))
+  local e = { id = id, raid = raid, date = when, by = me(), note = note, t = time(), signups = {} }
+  d.events[id] = e
+  send("E", encodeEvent(e))
+  ns.Print(string.format("Sortie créée : %s le %s.", raid, date("%d/%m à %H:%M", when)))
+  self:ShowHub("guild")
+end
+
+function ns:GuildCancelEvent(id)
+  local d = self:GuildDB()
+  local e = d and d.events[id]
+  if not e then return end
+  if not (self:IsOfficer() or e.by == me()) then return end
+  e.cancel, e.t = true, time()
+  send("E", encodeEvent(e))
+  self:RefreshHub("guild")
+end
+
+---------------------------------------------------------------------------
+-- Réception
+---------------------------------------------------------------------------
+local parts = {}
+local function onEvent(d, sender, s)
+  local f = { strsplit("^", s) }
+  local id = f[1]
+  if not id or id == "" then return end
+  local e = d.events[id]
+  local t = tonumber(f[6]) or 0
+  if e and (e.t or 0) >= t then return end
+  -- Création ou annulation : officier, ou l'auteur d'origine
+  if not ns:IsOfficer(sender) and not (e and e.by == sender) then return end
+  e = e or { id = id, signups = {} }
+  e.raid, e.date, e.by, e.note, e.t, e.cancel = f[2], tonumber(f[3]), f[4], f[5], t, f[7] == "1"
+  d.events[id] = e
+end
+
+local function handle(sender, kind, payload)
+  local d = ns:GuildDB()
+  if not d then return end
+  if kind == "P" then
+    local name, rec = decodeRecord(payload)
+    if not name then return end
+    -- Un joueur ne publie que ses personnages : lui-même ou un reroll présent dans la guilde
+    if name ~= sender then
+      -- Reroll : présent dans la guilde, et son principal est l'expéditeur ou le principal de l'expéditeur
+      if not ns:GuildRoster()[name] or not rec.main then return end
+      local senderMain = d.members[sender] and d.members[sender].main
+      if rec.main ~= sender and rec.main ~= senderMain then return end
+      local old = d.members[name]
+      if old and old.by and old.by ~= sender and old.by ~= rec.main and old.main ~= rec.main then return end
+    end
+    local old = d.members[name]
+    if old and (old.t or 0) > (rec.t or 0) then return end
+    rec.recipes = old and old.recipes or {}
+    rec.by = sender
+    rec.seen = time()
+    d.members[name] = rec
+  elseif kind == "R" then
+    local name, prof, list = payload:match("^(.-)%^(.-)%^(.*)$")
+    local m = name and d.members[name]
+    if m and m.by == sender then
+      m.recipes = m.recipes or {}
+      m.recipes[prof] = list
+    end
+  elseif kind == "S" then
+    local id, st, role, char, t = strsplit("^", payload)
+    local e = d.events[id]
+    if e then
+      e.signups = e.signups or {}
+      local old = e.signups[sender]
+      t = tonumber(t) or 0
+      if not old or (old.t or 0) <= t then e.signups[sender] = { st = st, role = role, char = char, t = t } end
+    end
+  elseif kind == "E" then
+    onEvent(d, sender, payload)
+  elseif kind == "Q" then
+    -- Quelqu'un vient d'arriver : on lui renvoie nos fiches et, pour les officiers, les sorties à venir
+    ns:GuildBroadcastMe(2 + math.random() * 6)
+    C_Timer.After(3 + math.random() * 8, function()
+      local now = time()
+      for _, e in pairs(d.events) do
+        if (e.date or 0) > now - 3600 and (e.by == me() or ns:IsOfficer()) then send("E", encodeEvent(e)) end
+        local s = e.signups and e.signups[me()]
+        if s and (e.date or 0) > now - 3600 then send("S", e.id .. "^" .. s.st .. "^" .. (s.role or "D") .. "^" .. (s.char or me()) .. "^" .. (s.t or 0)) end
+      end
+    end)
+  end
+  ns:RefreshHub("guild")
+end
+
+function ns:OnGuildMessage(prefix, msg, channel, sender)
+  if prefix ~= PREFIX or channel ~= "GUILD" then return end
+  sender = fullName(sender)
+  if sender == me() then return end
+  local proto, kind, rest = msg:match("^(%d+)~(%a)~(.*)$")
+  if tonumber(proto) ~= PROTO then return end
+  if kind == "M" then
+    local id, i, n, chunk = rest:match("^(%d+)~(%d+)~(%d+)~(.*)$")
+    i, n = tonumber(i), tonumber(n)
+    if not id or n > 60 then return end
+    local key = sender .. id
+    local p = parts[key]
+    if not p or p.n ~= n then p = { n = n, got = 0, t = GetTime() }; parts[key] = p end
+    if not p[i] then p[i] = chunk; p.got = p.got + 1 end
+    if p.got == n then
+      parts[key] = nil
+      local body = table.concat(p, "", 1, n)
+      local k, payload = body:match("^(%a)~(.*)$")
+      if k then pcall(handle, sender, k, payload) end
+    end
+  else
+    pcall(handle, sender, kind, rest)
+  end
+end
+
+function ns:GuildInit()
+  if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX)
+  elseif RegisterAddonMessagePrefix then pcall(RegisterAddonMessagePrefix, PREFIX) end
+  if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) elseif GuildRoster then pcall(GuildRoster) end
+  C_Timer.After(8, function()
+    if not guildName() then return end
+    self:UpdateMyRecord()
+    send("Q", "")
+    self:GuildBroadcastMe(1)
+  end)
+end
+
+---------------------------------------------------------------------------
+-- Réglages de ta fiche
+---------------------------------------------------------------------------
+function ns:SetMyRole(role)
+  local rec = self:UpdateMyRecord(); rec.role = role; self:GuildBroadcastMe(1); self:RefreshHub("guild")
+end
+function ns:SetMain()
+  local g = guildName(); if not g then return end
+  self.db.mains = self.db.mains or {}
+  self.db.mains[g] = me()
+  ns.Print(ns.ShortName(me()) .. " est maintenant ton personnage principal ; tes autres personnages de la guilde sont ses rerolls.")
+  self:UpdateMyRecord(); self:GuildBroadcastMe(1)
+end
+function ns:ToggleAvail(i)
+  local rec = self:UpdateMyRecord()
+  local a = rec.avail
+  local c = a:sub(i, i) == "1" and "0" or "1"
+  rec.avail = a:sub(1, i - 1) .. c .. a:sub(i + 1)
+  -- Les disponibilités sont celles du joueur : on les copie sur tous ses personnages
+  for _, r in pairs(self:MyChars()) do r.avail = rec.avail end
+  self:GuildBroadcastMe(3)
+  self:RefreshHub("guild")
+end
+function ns:ToggleAttManual(key)
+  local rec = self:UpdateMyRecord()
+  local cur = attOf(rec, key)
+  rec.attManual[key] = not cur
+  self:GuildBroadcastMe(2)
+  self:RefreshHub("guild")
+end
+function ns:SetMyNote(txt)
+  local rec = self:UpdateMyRecord(); rec.note = (txt or ""):sub(1, 60); self:GuildBroadcastMe(1)
+end
+
+---------------------------------------------------------------------------
+-- Vues pour l'interface
+---------------------------------------------------------------------------
+-- Joueurs : principal + rerolls
+function ns:GuildPlayers()
+  local d = self:GuildDB()
+  if not d then return {} end
+  local players = {}
+  for name, m in pairs(d.members) do
+    local main = m.main or name
+    if not d.members[main] then main = name end
+    local p = players[main]
+    if not p then p = { main = main, chars = {} }; players[main] = p end
+    if name ~= main then p.chars[#p.chars + 1] = name end
+  end
+  local out = {}
+  for _, p in pairs(players) do
+    p.rec = d.members[p.main]
+    table.sort(p.chars, function(a, b) return (d.members[a].level or 0) > (d.members[b].level or 0) end)
+    out[#out + 1] = p
+  end
+  table.sort(out, function(a, b) return (a.rec.ilvl or 0) > (b.rec.ilvl or 0) end)
+  return out
+end
+
+-- Disponibilités : nombre de joueurs par créneau et rôles (personnage principal)
+function ns:GuildAvailability()
+  local res = {}
+  for i = 1, 21 do res[i] = { n = 0, T = 0, H = 0, D = 0, names = {} } end
+  for _, p in ipairs(self:GuildPlayers()) do
+    local a = p.rec.avail or ""
+    for i = 1, 21 do
+      if a:sub(i, i) == "1" then
+        local r = res[i]
+        r.n = r.n + 1
+        r[p.rec.role or "D"] = (r[p.rec.role or "D"] or 0) + 1
+        r.names[#r.names + 1] = ns.ShortName(p.main)
+      end
+    end
+  end
+  return res
+end
+
+-- Recherche de recettes : « qui peut fabriquer… »
+function ns:GuildCrafters(query)
+  local d = self:GuildDB()
+  if not d then return {} end
+  query = (query or ""):lower()
+  local byItem = {}
+  for name, m in pairs(d.members) do
+    for prof, list in pairs(m.recipes or {}) do
+      for code in list:gmatch("[^,]+") do
+        local e = byItem[code]
+        if not e then e = { code = code, prof = prof, who = {} }; byItem[code] = e end
+        e.who[#e.who + 1] = name
+      end
+    end
+  end
+  local out = {}
+  for code, e in pairs(byItem) do
+    local kind, id = code:sub(1, 1), tonumber(code:sub(2))
+    local name
+    if kind == "i" then
+      local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+      local ok, n = pcall(GetInfo, id)
+      name = ok and n or nil
+      if not name and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    else
+      name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id) or (GetSpellInfo and GetSpellInfo(id))
+    end
+    e.name, e.id, e.kind = name or ("#" .. id), id, kind
+    if query == "" or (e.name:lower():find(query, 1, true)) or e.prof:lower():find(query, 1, true) then out[#out + 1] = e end
+  end
+  table.sort(out, function(a, b) if a.prof ~= b.prof then return a.prof < b.prof end return a.name < b.name end)
+  return out
+end
+
+-- Export texte de la guilde (site compagnon, tableur)
+function ns:GuildExport()
+  local d = self:GuildDB()
+  if not d then return "" end
+  local lines = { "WFOG1|" .. (guildName() or "") }
+  for name, m in pairs(d.members) do
+    local profs = {}
+    for _, p in ipairs(m.profs or {}) do profs[#profs + 1] = p.n .. ":" .. p.r end
+    local att = {}
+    for _, a in ipairs(ns.ATTUNEMENTS) do att[#att + 1] = (m.att and m.att[a.key]) and "1" or "0" end
+    lines[#lines + 1] = table.concat({ name, m.class or "", m.race or "", m.level or 0, m.spec or "", m.role or "", m.ilvl or 0,
+      m.pct or 0, m.main or "", table.concat(att), m.avail or "", table.concat(profs, ","), m.note or "" }, ";")
+  end
+  for _, e in pairs(d.events) do
+    if not e.cancel then
+      local s = {}
+      for who, x in pairs(e.signups or {}) do s[#s + 1] = who .. ":" .. x.st .. ":" .. (x.role or "") end
+      lines[#lines + 1] = "E;" .. table.concat({ e.raid or "", e.date or 0, e.by or "", e.note or "", table.concat(s, ",") }, ";")
+    end
+  end
+  return table.concat(lines, "\n")
+end

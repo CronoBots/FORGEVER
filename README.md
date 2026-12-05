@@ -165,6 +165,12 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 - **Liste de souhaits** (clic droit sur un objet) avec alerte au butin ; **Personnages** : résumé de tous tes personnages.
 - **Marchand** (options, désactivées par défaut) : vente des objets gris, réparation automatique.
 
+## Nouveautés v3.1 — Espace guilde
+- `/wfo guilde` (ou page Guilde de la fenêtre) : Membres, Disponibilités, Sorties, Métiers, Accès, Ma fiche, Export.
+- Synchronisation par le canal d'addon de la guilde (chaque membre doit avoir l'addon). Un joueur ne publie que ses propres personnages ; seuls les officiers (rang réglable) créent ou annulent les sorties.
+- Accès détectés automatiquement (données de WoW classique, à confirmer dans Forever) : clés BRD, Hache-tripes, Stratholme, Scholomance, UBRS ; Cœur du Magma, Onyxia, Aile noire, Naxxramas.
+- Page du site `guilde.html` : colle l'export pour voir la guilde sur mobile.
+
 ## Publication sur CurseForge (mises à jour automatiques)
 Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/packager) :
 1. Crée le projet sur CurseForge (catégorie WoW, version de jeu WoW Forever) et note son **Project ID**.

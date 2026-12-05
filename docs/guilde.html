@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WOW Forever Optimizer · Guilde</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.g-wrap { padding: 16px; max-width: 1100px; margin: 0 auto; }
+.g-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+.g-card h2 { margin: 0 0 10px; font-size: 16px; }
+.g-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.g-kpi { background: var(--panel2); border-radius: 8px; padding: 10px; }
+.g-kpi b { display: block; font-size: 22px; color: var(--accent); }
+.g-kpi span { color: var(--muted); font-size: 12px; }
+.g-list { display: flex; flex-direction: column; gap: 6px; }
+.g-row { display: flex; gap: 10px; align-items: center; background: var(--panel2); border-radius: 8px; padding: 8px 10px; }
+.g-row .n { font-weight: 600; }
+.g-row .s { color: var(--muted); font-size: 12px; }
+.g-row .r { margin-left: auto; text-align: right; white-space: nowrap; font-size: 13px; }
+.g-grid { display: grid; grid-template-columns: 74px repeat(7, 1fr); gap: 4px; font-size: 12px; }
+.g-grid .h { text-align: center; color: var(--muted); }
+.g-grid .c { border-radius: 6px; text-align: center; padding: 6px 2px; min-height: 44px; }
+.g-grid .c b { display: block; font-size: 15px; }
+.g-filter { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.g-filter input { flex: 1; min-width: 160px; }
+textarea { width: 100%; min-height: 90px; }
+.btn { background: var(--accent); color: #001018; border: 0; border-radius: 6px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.yes { color: var(--good); } .no { color: var(--bad); } .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">⚙</span><div><h1>ESPACE GUILDE</h1><p class="sub" id="gname">Colle l'export de l'addon pour voir ta guilde</p></div></div>
+  <a href="index.html">← Optimiseur</a>
+</header>
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-t="members">Membres</button>
+  <button class="tab" data-t="avail">Disponibilités</button>
+  <button class="tab" data-t="events">Sorties</button>
+  <button class="tab" data-t="crafts">Métiers</button>
+  <button class="tab" data-t="att">Accès</button>
+  <button class="tab" data-t="import">Importer</button>
+</nav>
+<main class="g-wrap" id="out"></main>
+<script>
+const CLASS = { WARRIOR: ["Guerrier", "#c69b6d"], PALADIN: ["Paladin", "#f48cba"], HUNTER: ["Chasseur", "#aad372"], ROGUE: ["Voleur", "#fff468"],
+  PRIEST: ["Prêtre", "#ffffff"], SHAMAN: ["Chaman", "#0070dd"], MAGE: ["Mage", "#3fc7eb"], WARLOCK: ["Démoniste", "#8788ee"], DRUID: ["Druide", "#ff7c0a"] };
+const ROLE = { T: "Tank", H: "Soigneur", D: "DPS" };
+const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+const SLOTS = [["Après-midi", "14–18 h"], ["Soirée", "18–21 h"], ["Nuit", "21–0 h"]];
+const ATT = ["Clé ombreforge (BRD)", "Clé en croissant (Hache-tripes)", "Clé de la ville (Stratholme)", "Clé squelette (Scholomance)",
+  "Sceau d'ascension (UBRS)", "Cœur du Magma", "Onyxia", "Repaire de l'Aile noire", "Naxxramas"];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const short = n => String(n).split("-")[0];
+
+function parse(text) {
+  const lines = text.trim().split(/\r?\n/);
+  if (!lines[0] || !lines[0].startsWith("WFOG1|")) throw new Error("Ce n'est pas un export de guilde (il doit commencer par WFOG1|).");
+  const g = { name: lines[0].slice(6).split("@")[0], members: {}, events: [] };
+  for (const l of lines.slice(1)) {
+    const f = l.split(";");
+    if (f[0] === "E") {
+      g.events.push({ raid: f[1], date: +f[2], by: f[3], note: f[4],
+        signups: (f[5] || "").split(",").filter(Boolean).map(x => { const [who, st, role] = x.split(":"); return { who, st, role }; }) });
+    } else if (f.length >= 12) {
+      g.members[f[0]] = { name: f[0], class: f[1], race: f[2], level: +f[3], spec: f[4], role: f[5], ilvl: +f[6], pct: +f[7],
+        main: f[8] || null, att: f[9] || "", avail: f[10] || "", note: f[12] || "",
+        profs: (f[11] || "").split(",").filter(Boolean).map(p => { const [n, r] = p.split(":"); return { n, r: +r }; }) };
+    }
+  }
+  return g;
+}
+
+function players(g) {
+  const by = {};
+  for (const m of Object.values(g.members)) {
+    let main = m.main && g.members[m.main] ? m.main : m.name;
+    (by[main] ||= { main: g.members[main], alts: [] });
+    if (main !== m.name) by[main].alts.push(m);
+  }
+  return Object.values(by).sort((a, b) => b.main.ilvl - a.main.ilvl);
+}
+
+const cls = c => CLASS[c] || [c, "#ccc"];
+let G = null, tab = "members", q = "";
+
+function render() {
+  const out = document.getElementById("out");
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.t === tab));
+  if (!G || tab === "import") {
+    out.innerHTML = `<div class="g-card"><h2>Importer la guilde</h2>
+      <p class="muted">En jeu : <code>/wfo guilde</code> → onglet <b>Export</b>, Ctrl+C, puis colle ici. Les données restent dans ce navigateur.</p>
+      <textarea id="imp" placeholder="WFOG1|…"></textarea><p><button class="btn" id="go">Afficher</button> <span id="err" class="no"></span></p></div>`;
+    document.getElementById("go").onclick = () => {
+      try { G = parse(document.getElementById("imp").value); localStorage.setItem("wfo-guild", document.getElementById("imp").value); tab = "members"; render(); }
+      catch (e) { document.getElementById("err").textContent = e.message; }
+    };
+    return;
+  }
+  document.getElementById("gname").textContent = G.name + " · " + Object.keys(G.members).length + " personnages";
+  const P = players(G);
+  if (tab === "members") {
+    const roles = { T: 0, H: 0, D: 0 }; P.forEach(p => roles[p.main.role] = (roles[p.main.role] || 0) + 1);
+    const l60 = P.filter(p => p.main.level >= 60).length;
+    const avg = P.length ? (P.reduce((s, p) => s + p.main.ilvl, 0) / P.length).toFixed(1) : 0;
+    out.innerHTML = `<div class="g-card g-kpis">
+        <div class="g-kpi"><b>${P.length}</b><span>joueurs</span></div><div class="g-kpi"><b>${l60}</b><span>niveau 60</span></div>
+        <div class="g-kpi"><b>${avg}</b><span>iLvl moyen (principaux)</span></div>
+        <div class="g-kpi"><b>${roles.T}/${roles.H}/${roles.D}</b><span>tanks / soigneurs / DPS</span></div></div>
+      <div class="g-card"><div class="g-filter"><input id="q" placeholder="Rechercher un joueur, une classe, un métier…" value="${esc(q)}"></div><div class="g-list">${
+      P.filter(p => !q || JSON.stringify([p.main, p.alts]).toLowerCase().includes(q.toLowerCase())).map(p => {
+        const m = p.main, [cn, cc] = cls(m.class);
+        const alts = p.alts.map(a => `<span style="color:${cls(a.class)[1]}">${esc(short(a.name))}</span> ${a.level}`).join(", ");
+        const profs = m.profs.filter(x => !["Cuisine", "Secourisme", "Pêche"].includes(x.n)).map(x => `${esc(x.n)} ${x.r}`).join(", ");
+        return `<div class="g-row"><div><div class="n" style="color:${cc}">${esc(short(m.name))}</div>
+          <div class="s">${m.level} · ${esc(m.spec || cn)} · ${ROLE[m.role] || ""}${profs ? " · " + profs : ""}${alts ? "<br>Rerolls : " + alts : ""}${m.note ? "<br>« " + esc(m.note) + " »" : ""}</div></div>
+          <div class="r">iLvl ${m.ilvl.toFixed(1)}<br><span class="muted">${Math.round(m.pct)} %</span></div></div>`;
+      }).join("")}</div></div>`;
+    const qi = document.getElementById("q"); qi.oninput = () => { q = qi.value; render(); document.getElementById("q").focus(); };
+  } else if (tab === "avail") {
+    const cells = Array.from({ length: 21 }, () => ({ n: 0, T: 0, H: 0, D: 0, who: [] }));
+    P.forEach(p => [...p.main.avail].forEach((c, i) => { if (c === "1" && cells[i]) { const x = cells[i]; x.n++; x[p.main.role]++; x.who.push(short(p.main.name)); } }));
+    const max = Math.max(1, ...cells.map(c => c.n));
+    let html = `<div class="g-card"><h2>Qui est disponible quand</h2><div class="g-grid"><div></div>${DAYS.map(d => `<div class="h">${d}</div>`).join("")}`;
+    SLOTS.forEach((s, si) => {
+      html += `<div class="muted">${s[0]}<br>${s[1]}</div>`;
+      for (let d = 0; d < 7; d++) {
+        const c = cells[d * 3 + si], k = c.n / max;
+        html += `<div class="c" title="${esc(c.who.join(", "))}" style="background:rgba(61,220,132,${0.08 + 0.6 * k})"><b>${c.n || "–"}</b>${c.n ? `${c.T}T ${c.H}H ${c.D}D` : ""}</div>`;
+      }
+    });
+    const best = cells.map((c, i) => ({ c, i })).sort((a, b) => b.c.n - a.c.n).slice(0, 3).filter(x => x.c.n);
+    html += `</div></div><div class="g-card"><h2>Meilleurs créneaux</h2><div class="g-list">${best.map(b =>
+      `<div class="g-row"><div><div class="n">${DAYS[Math.floor(b.i / 3)]} · ${SLOTS[b.i % 3][0]} (${SLOTS[b.i % 3][1]})</div><div class="s">${esc(b.c.who.join(", "))}</div></div><div class="r">${b.c.n} joueurs<br><span class="muted">${b.c.T}T ${b.c.H}H ${b.c.D}D</span></div></div>`).join("") || '<p class="muted">Personne n\'a indiqué ses disponibilités.</p>'}</div></div>`;
+    out.innerHTML = html;
+  } else if (tab === "events") {
+    const ev = G.events.filter(e => e.date * 1000 > Date.now() - 6 * 3600e3).sort((a, b) => a.date - b.date);
+    out.innerHTML = `<div class="g-card"><h2>Sorties prévues</h2><div class="g-list">${ev.map(e => {
+      const y = e.signups.filter(s => s.st === "Y"), m = e.signups.filter(s => s.st === "M"), n = e.signups.filter(s => s.st === "N");
+      const r = { T: 0, H: 0, D: 0 }; y.forEach(s => r[s.role] = (r[s.role] || 0) + 1);
+      const d = new Date(e.date * 1000).toLocaleString("fr-BE", { weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      return `<div class="g-row"><div><div class="n">${esc(e.raid)} — ${d}</div><div class="s">par ${esc(short(e.by))}${e.note ? " · " + esc(e.note) : ""}<br>
+        <span class="yes">Présents :</span> ${y.map(s => esc(short(s.who))).join(", ") || "—"}<br><span style="color:#ffd100">Peut-être :</span> ${m.map(s => esc(short(s.who))).join(", ") || "—"}<br><span class="no">Absents :</span> ${n.map(s => esc(short(s.who))).join(", ") || "—"}</div></div>
+        <div class="r"><b class="yes">${y.length}</b><br><span class="muted">${r.T}T ${r.H}H ${r.D}D</span></div></div>`;
+    }).join("") || '<p class="muted">Aucune sortie prévue.</p>'}</div></div>`;
+  } else if (tab === "crafts") {
+    const by = {};
+    Object.values(G.members).forEach(m => m.profs.forEach(p => (by[p.n] ||= []).push({ m, r: p.r })));
+    out.innerHTML = `<div class="g-card"><h2>Métiers de la guilde</h2><p class="muted">La liste des recettes se cherche en jeu (Guilde → Métiers).</p><div class="g-list">${
+      Object.keys(by).sort().map(k => { const l = by[k].sort((a, b) => b.r - a.r);
+        return `<div class="g-row"><div><div class="n">${esc(k)}</div><div class="s">${l.map(x => `<span style="color:${cls(x.m.class)[1]}">${esc(short(x.m.name))}</span> ${x.r}`).join(", ")}</div></div><div class="r">${l.length}<br><span class="muted">max ${l[0].r}</span></div></div>`; }).join("")}</div></div>`;
+  } else if (tab === "att") {
+    const high = Object.values(G.members).filter(m => m.level >= 55);
+    out.innerHTML = `<div class="g-card"><h2>Accès (personnages niveau 55+)</h2><div class="g-list">${ATT.map((a, i) => {
+      const ok = high.filter(m => m.att[i] === "1"), ko = high.filter(m => m.att[i] !== "1");
+      return `<div class="g-row"><div><div class="n">${esc(a)}</div><div class="s"><span class="yes">Ont :</span> ${ok.map(m => esc(short(m.name))).join(", ") || "—"}<br><span class="no">Manque :</span> ${ko.map(m => esc(short(m.name))).join(", ") || "—"}</div></div><div class="r">${ok.length} / ${high.length}</div></div>`;
+    }).join("")}</div></div>`;
+  }
+}
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+try { const s = localStorage.getItem("wfo-guild"); if (s) G = parse(s); } catch (e) {}
+render();
+</script>
+</body>
+</html>
