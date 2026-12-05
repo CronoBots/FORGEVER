@@ -1,5 +1,5 @@
 "use strict";
-// WOWFOREVER — site compagnon. Données : table wf_items (API Blizzard, static-forever-eu) dans Supabase.
+// WOWFOREVER — site compagnon. Données (Supabase) : fichiers du jeu WoW Forever via WoWSims + API Blizzard.
 const SUPABASE_URL = "https://pnizdddritizjbsksoir.supabase.co";
 // Clé publique (lecture seule, protégée par les règles RLS). Ce n'est pas un secret.
 const SUPABASE_KEY = "sb_publishable_FzetjMxWmdjSaTHWl1uZSg_HhMyErQI";
@@ -65,12 +65,20 @@ const SLOTS = [
   { id: 17, name: "Main gauche", types: ["WEAPONOFFHAND", "SHIELD", "HOLDABLE", "WEAPON"] },
   { id: 18, name: "Distance / relique", types: ["RANGED", "RANGEDRIGHT", "THROWN", "RELIC"] },
 ];
-const EXPORT_SLOT_NAME = { 1: "Tête", 2: "Cou", 3: "Épaules", 5: "Torse", 6: "Taille", 7: "Jambes", 8: "Pieds", 9: "Poignets", 10: "Mains", 11: "Doigt 1", 12: "Doigt 2", 13: "Bijou 1", 14: "Bijou 2", 15: "Dos", 16: "Main droite", 17: "Main gauche", 18: "Distance" };
+const EXPORT_SLOT_NAME = { 1: "Tête", 2: "Cou", 3: "Épaules", 15: "Dos", 5: "Torse", 9: "Poignets", 10: "Mains", 6: "Taille", 7: "Jambes", 8: "Pieds", 11: "Doigt 1", 12: "Doigt 2", 13: "Bijou 1", 14: "Bijou 2", 16: "Main droite", 17: "Main gauche", 18: "Distance" };
+const EXPORT_ORDER = [1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18];
 const QUALITY_RANK = { POOR: 0, COMMON: 1, UNCOMMON: 2, RARE: 3, EPIC: 4, LEGENDARY: 5, ARTIFACT: 6, HEIRLOOM: 7 };
+// Icônes officielles Blizzard
+const ICON = (name) => name ? `https://render.worldofwarcraft.com/eu/icons/56/${encodeURIComponent(name)}.jpg` : "";
+// Enchantements : type d'emplacement WoWSims (proto.ItemType) -> emplacements du site
+const ENCH_SLOT = { 1: [1], 3: [3], 4: [15], 5: [5], 6: [9], 7: [10], 9: [7], 10: [8], 13: [16, 161, 17], 14: [18] };
+// Enchantements d'arme à effet (non chiffrables en stats), proposés aux spés de mêlée
+const PROC_ENCHANTS = [1900, 803, 1898, 1894, 1899, 1897, 1896]; // Croisé, Arme ardente, Vol de vie, Froid glacial, Impie, Frappe/Impact supérieurs
 
-let PROFILES = null, ORDER = [], ITEMS = [], BY_ID = new Map();
+let PROFILES = null, ORDER = [], ITEMS = [], BY_ID = new Map(), BY_TYPE = new Map(), ENCHANTS = [], ENCH_BY_EFFECT = new Map();
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n, d = 1) => Number(n).toLocaleString("fr", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 async function rest(path, from = 0, to = 999) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
@@ -81,26 +89,48 @@ async function rest(path, from = 0, to = 999) {
   return { rows: await r.json(), total };
 }
 
-async function loadItems() {
-  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,detail_at,avail_phase,available_from,sources,from_game_files";
-  const base = `wf_items_v?select=${cols}&avail_phase=not.is.null&order=id`;
+async function restAll(base) {
   const first = await rest(base, 0, 999);
   let rows = first.rows;
   const total = first.total ?? rows.length;
   const pages = [];
   for (let from = 1000; from < total; from += 1000) pages.push(rest(base, from, from + 999));
   for (const p of await Promise.all(pages)) rows = rows.concat(p.rows);
-  for (const r of rows) r.name_fr = r.name_fr || r.name_en || `Objet #${r.id}`;
+  return rows;
+}
+
+async function loadData() {
+  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,detail_at,avail_phase,available_from,sources,icon";
+  const [rows, ench, sync] = await Promise.all([
+    restAll(`wf_items_v?select=${cols}&avail_phase=not.is.null&order=id`),
+    restAll("wf_enchants?select=effect_id,spell_id,name_fr,name_en,slot_type,extra_types,enchant_type,stats,phase,sources,icon&order=effect_id"),
+    rest("wf_sync?select=id,last_run_at"),
+  ]);
+  for (const r of rows) {
+    r.name_fr = r.name_fr || r.name_en || `Objet #${r.id}`;
+    r.live = isLive(r);
+    if (!BY_TYPE.has(r.inventory_type)) BY_TYPE.set(r.inventory_type, []);
+    BY_TYPE.get(r.inventory_type).push(r);
+  }
   ITEMS = rows;
   BY_ID = new Map(rows.map((r) => [r.id, r]));
-  const detailed = rows.filter((r) => r.detail_at).length;
-  const live = rows.filter(isLive).length, soon = rows.filter(isUpcoming).length;
-  const { rows: sync } = await rest("wf_sync?select=last_run_at,last_message,api_namespace");
-  const s = sync[0] || {};
-  $("#status").textContent = `${live.toLocaleString("fr")} objets disponibles en jeu aujourd'hui` +
-    (soon ? `, ${soon.toLocaleString("fr")} annoncés (raids)` : "") +
-    ` (fichiers du jeu WoW Forever).`;
-  $("#syncInfo").textContent = s.last_run_at ? `Dernière synchro : ${new Date(s.last_run_at).toLocaleString("fr")}.` : "";
+  ENCHANTS = ench.map((e) => ({ ...e, name: cleanEnchantName(e.name_fr || e.name_en) }));
+  for (const e of ENCHANTS) if (!ENCH_BY_EFFECT.has(e.effect_id)) ENCH_BY_EFFECT.set(e.effect_id, e);
+  const live = rows.filter((r) => r.live).length, soon = rows.filter(isUpcoming).length;
+  $("#status").innerHTML = `<span><b>${live.toLocaleString("fr")}</b> objets disponibles en jeu aujourd'hui` +
+    (soon ? ` · ${soon.toLocaleString("fr")} annoncés (raids du 9 déc.)` : "") + ` · ${ENCHANTS.filter((e) => e.phase === 1).length} enchantements</span>`;
+  const last = sync.rows.map((s) => s.last_run_at).filter(Boolean).sort().pop();
+  $("#syncInfo").textContent = last ? `Dernière synchro : ${new Date(last).toLocaleString("fr")}.` : "";
+}
+
+// « Enchantement d'arme (Croisé) » -> « Croisé » ; « Enchant Chest - Greater Stats » -> « Greater Stats »
+function cleanEnchantName(n) {
+  n = String(n || "");
+  const m = n.match(/\(([^)]+)\)\s*$/);
+  if (/^Enchantement/i.test(n) && m) return m[1];
+  const d = n.match(/^Enchantement [^-(]+ - (.+)$/i);
+  if (d) return d[1];
+  return n.replace(/^Enchant (2H )?(Weapon|Shield|Chest|Bracer|Boots|Gloves|Cloak|Off-Hand)? ?- ?/i, "");
 }
 
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -108,8 +138,8 @@ const TODAY = new Date().toISOString().slice(0, 10);
 function isLive(it) { return it.avail_phase === 1 && (!it.available_from || it.available_from <= TODAY); }
 function isUpcoming(it) { return it.avail_phase === 1 && it.available_from && it.available_from > TODAY; }
 const SRC_LABEL = { drop: "Butin", quest: "Quête", vendor: "Vendu par", craft: "Artisanat", rep: "Réputation", pvp: "JcJ" };
-function sourceLine(it) {
-  const src = (it.sources || []).slice(0, 2).map((x) => {
+function sourceLine(it, max = 2) {
+  const src = (it.sources || []).slice(0, max).map((x) => {
     const what = [x.n, x.l, x.z && x.z !== x.n ? x.z : null].filter(Boolean).join(" · ");
     return `${SRC_LABEL[x.t] || x.t}${what ? " : " + what : ""}`;
   });
@@ -120,38 +150,48 @@ function fmtDate(d) { return new Date(d + "T12:00:00").toLocaleDateString("fr", 
 function profile() { return PROFILES[$("#profile").value] || PROFILES.GENERIC; }
 function profileClass() { return profile().cls; }
 
-function mappedStats(item, profKey) {
-  const out = {}, unknown = {};
-  const schools = SCHOOLS[profKey] || [];
-  const st = { ...(item.stats || {}) };
-  // Les fichiers du jeu inscrivent la puissance d'attaque en mêlée ET à distance : ne la compter qu'une fois.
-  if (st.ATTACK_POWER && st.ATTACK_POWER === st.RANGED_ATTACK_POWER) delete st.RANGED_ATTACK_POWER;
-  for (const [k, v] of Object.entries(st)) {
-    let key = STAT_MAP[k];
-    const m = k.match(/^BONUS_STAT_(\w+)_DAMAGE_DONE$/);
-    if (!key && m && m[1] !== "SPELL") key = schools.includes(m[1]) ? "SPDMG" : null;
-    if (key) out[key] = (out[key] || 0) + v; else unknown[k] = v;
-  }
-  return { out, unknown };
+function weightsFor(profKey) {
+  const p = PROFILES[profKey];
+  const w = { ...p.w };
+  if (p.cls === "DRUID" && w.AP && w.FAP === undefined) w.FAP = w.AP; // PA farouche = PA en forme de chat/ours
+  return w;
 }
 
-function scoreItem(item, profKey, slotId) {
-  const p = PROFILES[profKey];
-  if (p.cls === "DRUID" && p.w.AP && p.w.FAP === undefined) p.w.FAP = p.w.AP; // PA farouche = PA en forme de chat/ours
-  const { out } = mappedStats(item, profKey);
+function normStats(stats) {
+  const st = { ...(stats || {}) };
+  // Les fichiers du jeu inscrivent la puissance d'attaque en mêlée ET à distance : ne la compter qu'une fois.
+  if (st.ATTACK_POWER && st.ATTACK_POWER === st.RANGED_ATTACK_POWER) delete st.RANGED_ATTACK_POWER;
+  return st;
+}
+
+function scoreStats(stats, profKey) {
+  const w = weightsFor(profKey), schools = SCHOOLS[profKey] || [];
   let s = 0;
-  for (const [k, v] of Object.entries(out)) {
-    let w = p.w[k] || 0;
-    if (!w) continue;
-    if (RATING_PER_PCT[k]) w /= RATING_PER_PCT[k];
-    s += w * v;
+  for (const [k, v] of Object.entries(normStats(stats))) {
+    let key = STAT_MAP[k];
+    const m = k.match(/^BONUS_STAT_(\w+)_DAMAGE_DONE$/);
+    if (!key && m) key = schools.includes(m[1]) ? "SPDMG" : null;
+    let wt = key ? (w[key] || 0) : 0;
+    if (!wt) continue;
+    if (RATING_PER_PCT[key]) wt /= RATING_PER_PCT[key];
+    s += wt * v;
   }
+  return s;
+}
+
+const SCORE_CACHE = new Map();
+function scoreItem(item, profKey, slotId) {
+  const ck = `${profKey}|${item.id}|${slotId === 17 ? 17 : 0}`;
+  if (SCORE_CACHE.has(ck)) return SCORE_CACHE.get(ck);
+  const p = PROFILES[profKey];
+  let s = scoreStats(item.stats, profKey);
   if (item.weapon_dps && p.w.DPS) {
     const ranged = ["RANGED", "RANGEDRIGHT", "THROWN"].includes(item.inventory_type);
     let w = p.w.DPS * ((p.dps === "ranged") === ranged ? 1 : 0.1);
     if (slotId === 17) w *= 0.5;
     s += w * Number(item.weapon_dps);
   }
+  SCORE_CACHE.set(ck, s);
   return s;
 }
 
@@ -159,10 +199,7 @@ function canUse(item, cls) {
   if (!cls) return true;
   if (item.allowed_classes?.length && !item.allowed_classes.includes(CLASS_IDS[cls])) return false;
   if (item.item_class === 4) return (ARMOR_OK[cls] || []).includes(item.item_subclass);
-  if (item.item_class === 2) {
-    if (!(WEAPON_OK[cls] || []).includes(item.item_subclass)) return false;
-    return true;
-  }
+  if (item.item_class === 2) return (WEAPON_OK[cls] || []).includes(item.item_subclass);
   return true;
 }
 
@@ -176,6 +213,53 @@ function fitsSlot(item, slot, cls) {
   return true;
 }
 
+// ---------- Enchantements ----------
+function enchantFits(e, slotId, item) {
+  const types = [e.slot_type, ...(e.extra_types || [])];
+  const ok = types.some((t) => (ENCH_SLOT[t] || []).includes(slotId === 161 ? 16 : slotId));
+  if (!ok) return false;
+  if (e.slot_type !== 13) return true;
+  const inv = item?.inventory_type;
+  // 0 normal (toute arme), 1 deux mains, 2 bouclier, 4 bâton, 5 main gauche tenue
+  if (e.enchant_type === 2) return inv === "SHIELD";
+  if (e.enchant_type === 5) return inv === "HOLDABLE";
+  if (inv === "SHIELD" || inv === "HOLDABLE") return false;
+  if (e.enchant_type === 1) return !item || inv === "TWOHWEAPON";
+  if (e.enchant_type === 4) return !item || (inv === "TWOHWEAPON" && item.item_subclass === 10);
+  return slotId !== 17 || inv?.startsWith("WEAPON");
+}
+
+function bestEnchant(slotId, profKey, item) {
+  let best = null;
+  for (const e of ENCHANTS) {
+    if (e.phase !== 1 || !enchantFits(e, slotId, item)) continue;
+    const s = scoreStats(e.stats, profKey);
+    if (s > 0 && (!best || s > best.s)) best = { e, s };
+  }
+  return best;
+}
+
+function procEnchants(slotId, profKey, item) {
+  const p = PROFILES[profKey];
+  if (!["melee", "tank"].includes(p.kind) || ![16, 161, 17].includes(slotId)) return [];
+  return PROC_ENCHANTS.map((id) => ENCH_BY_EFFECT.get(id))
+    .filter((e) => e && e.phase === 1 && enchantFits(e, slotId, item));
+}
+
+function enchantStatLine(e) {
+  return Object.entries(normStats(e.stats)).map(([k, v]) => `+${v} ${STAT_FR[k] || k.toLowerCase()}`).join(", ");
+}
+
+function enchantHtml(slotId, profKey, item) {
+  const b = bestEnchant(slotId, profKey, item);
+  const procs = procEnchants(slotId, profKey, item);
+  if (!b && !procs.length) return "";
+  const main = b ? `<b>${esc(b.e.name)}</b> <span class="meta">(${esc(enchantStatLine(b.e))})</span>` : "";
+  const alt = procs.length ? `<div class="meta">À effet, non chiffré : ${procs.map((e) => esc(e.name)).join(", ")}</div>` : "";
+  return `<div class="ench">✦ Enchantement conseillé : ${main || "—"}${alt}</div>`;
+}
+
+// ---------- Affichage ----------
 const SUBCLASS_FR = {
   "4:0": "Divers", "4:1": "Tissu", "4:2": "Cuir", "4:3": "Mailles", "4:4": "Plaques", "4:6": "Bouclier",
   "4:7": "Libram", "4:8": "Idole", "4:9": "Totem", "2:0": "Hache", "2:1": "Hache à deux mains", "2:2": "Arc",
@@ -186,35 +270,43 @@ const SUBCLASS_FR = {
 function subclassName(it) { return it.subclass_name || SUBCLASS_FR[`${it.item_class}:${it.item_subclass}`] || ""; }
 
 function statLine(item) {
-  const st = { ...(item.stats || {}) };
-  if (st.ATTACK_POWER && st.ATTACK_POWER === st.RANGED_ATTACK_POWER) delete st.RANGED_ATTACK_POWER;
-  const parts = Object.entries(st).map(([k, v]) => `+${v} ${STAT_FR[k] || k.toLowerCase().replace(/_/g, " ")}`);
+  const parts = Object.entries(normStats(item.stats)).map(([k, v]) => `+${v} ${STAT_FR[k] || k.toLowerCase().replace(/_/g, " ")}`);
   if (item.armor) parts.unshift(`${item.armor} armure`);
-  if (item.weapon_dps) parts.unshift(`${Number(item.weapon_dps).toFixed(1)} DPS (${Number(item.weapon_speed).toFixed(2)})`);
+  if (item.weapon_dps) parts.unshift(`${fmt(item.weapon_dps)} DPS (${fmt(item.weapon_speed, 2)})`);
   return parts.join(" · ");
 }
 
-function itemHtml(item, score, extra = "") {
+function iconHtml(item, size = "") {
+  const q = esc(item?.quality || "COMMON");
+  return item?.icon
+    ? `<img class="ico ${size} b-${q}" src="${ICON(item.icon)}" alt="" loading="lazy" decoding="async">`
+    : `<span class="ico ${size} b-${q} ph"></span>`;
+}
+
+function itemHtml(item, score, opts = {}) {
   const sp = (item.spells || []).length ? `<div class="spells">${item.spells.map(esc).join("<br>")}</div>` : "";
   const badge = isUpcoming(item) ? `<span class="badge soon">dès le ${esc(fmtDate(item.available_from))}</span>`
-    : !isLive(item) ? `<span class="badge off">pas encore en jeu</span>` : "";
+    : !item.live ? `<span class="badge off">pas encore en jeu</span>` : "";
   const src = sourceLine(item);
+  const gain = opts.gain != null ? `<div class="gain ${opts.gain >= 0 ? "up" : "down"}">${opts.gain >= 0 ? "+" : ""}${fmt(opts.gain)}${opts.pct != null ? ` <small>(${opts.pct >= 0 ? "+" : ""}${fmt(opts.pct, 0)} %)</small>` : ""}</div>` : "";
   return `<div class="item">
-    <div>
+    ${iconHtml(item)}
+    <div class="body">
       <div class="name q-${esc(item.quality)}">${esc(item.name_fr)} ${badge}</div>
+      <div class="meta">iLvl <b>${item.item_level ?? "?"}</b> · niv. ${item.required_level || 1} · ${esc(subclassName(item))}${item.binding === "ON_ACQUIRE" ? " · lié quand ramassé" : ""}</div>
+      <div class="stats">${esc(statLine(item)) || "Aucune stat"}</div>${sp}
       ${src ? `<div class="src">${esc(src)}</div>` : ""}
-      <div class="meta">Niv. ${item.required_level ?? "?"} · iLvl ${item.item_level ?? "?"} · ${esc(subclassName(item))}${item.binding === "ON_ACQUIRE" ? " · lié quand ramassé" : ""}</div>
-      <div class="stats">${esc(statLine(item)) || (item.detail_at ? "Aucune stat" : "Stats en cours de synchro…")}</div>${sp}
     </div>
-    <div class="score">${score.toFixed(1)}${extra}</div>
+    <div class="score">${fmt(score)}${gain}</div>
   </div>`;
 }
 
 function candidates(slot, opts) {
   const cls = profileClass(), lvl = Number($("#maxlvl").value) || 60, key = $("#profile").value;
-  return ITEMS.filter((it) => it.detail_at && fitsSlot(it, slot, cls) && (it.required_level ?? 0) <= lvl
-      && (!opts.live || isLive(it))
-      && (!opts.usable || canUse(it, cls)) && (QUALITY_RANK[it.quality] ?? 0) >= (opts.minQ ?? 0)
+  const pool = slot.types.flatMap((t) => BY_TYPE.get(t) || []);
+  return pool.filter((it) => fitsSlot(it, slot, cls) && (it.required_level ?? 0) <= lvl
+      && (!opts.live || it.live) && (!opts.usable || canUse(it, cls))
+      && (QUALITY_RANK[it.quality] ?? 0) >= (opts.minQ ?? 0)
       && (!opts.hideBop || it.binding !== "ON_ACQUIRE"))
     .map((it) => ({ it, s: scoreItem(it, key, slot.id) }))
     .filter((x) => x.s > 0)
@@ -223,12 +315,12 @@ function candidates(slot, opts) {
 
 function renderBest() {
   const opts = { usable: $("#onlyUsable").checked, hideBop: $("#hideBop").checked, minQ: Number($("#minQuality").value), live: $("#onlyLive").checked };
-  const html = SLOTS.map((slot) => {
-    const list = candidates(slot, opts).slice(0, slot.pair ? 6 : 5);
+  const key = $("#profile").value;
+  $("#bestList").innerHTML = SLOTS.map((slot) => {
+    const list = candidates(slot, opts).slice(0, slot.pair ? 4 : 3);
     const body = list.length ? list.map((x) => itemHtml(x.it, x.s)).join("") : `<div class="meta">Rien de pertinent pour cette spé.</div>`;
-    return `<div class="slot"><h3>${slot.name}</h3>${body}</div>`;
+    return `<details class="slot" open><summary><h3>${slot.name}</h3></summary>${body}${enchantHtml(slot.id, key, list[0]?.it)}</details>`;
   }).join("");
-  $("#bestList").innerHTML = html;
 }
 
 function renderSearch() {
@@ -237,96 +329,131 @@ function renderSearch() {
   const cls = profileClass(), key = $("#profile").value;
   if (q.length < 2 && slotIdx === "") { $("#searchResults").innerHTML = `<p class="meta">Tape au moins 2 lettres ou choisis un emplacement.</p>`; return; }
   const slot = slotIdx === "" ? null : SLOTS[Number(slotIdx)];
-  const rows = ITEMS.filter((it) => (!q || (it.name_fr || "").toLowerCase().includes(q))
+  const rows = ITEMS.filter((it) => (!q || it.name_fr.toLowerCase().includes(q) || (it.name_en || "").toLowerCase().includes(q))
       && (!slot || fitsSlot(it, slot, cls)) && (!$("#searchUsable").checked || canUse(it, cls))
-      && (!$("#searchLive").checked || isLive(it)))
+      && (!$("#searchLive").checked || it.live))
     .map((it) => ({ it, s: scoreItem(it, key, slot?.id) }))
-    .sort((a, b) => b.s - a.s).slice(0, 80);
+    .sort((a, b) => b.s - a.s).slice(0, 60);
   $("#searchResults").innerHTML = rows.length
     ? `<div class="slot">${rows.map((x) => itemHtml(x.it, x.s)).join("")}</div>`
     : `<p class="meta">Aucun objet trouvé.</p>`;
 }
 
+// ---------- Mon personnage ----------
 function parseExport(code) {
   const parts = code.trim().split("|");
   if (parts[0] !== "WFO1" || parts.length < 6) throw new Error("Code invalide : il doit commencer par WFO1|");
   const [, cls, prof, level, name, eqStr, bagStr = ""] = parts;
-  const equipped = {};
+  const equipped = {}, enchants = {};
   for (const pair of eqStr.split(",").filter(Boolean)) {
-    const [slot, id] = pair.split(":").map(Number);
-    if (slot && id) equipped[slot] = id;
+    const [slot, id, ench] = pair.split(":").map(Number);
+    if (slot && id) { equipped[slot] = id; if (ench) enchants[slot] = ench; }
   }
   const bags = bagStr.split(",").map(Number).filter(Boolean);
-  return { cls, prof, level: Number(level) || 60, name, equipped, bags };
+  return { cls, prof, level: Number(level) || 60, name, equipped, enchants, bags };
 }
 
 const SLOT_TO_SEARCH = { 1: 0, 2: 1, 3: 2, 15: 3, 5: 4, 9: 5, 10: 6, 6: 7, 7: 8, 8: 9, 11: 10, 12: 10, 13: 11, 14: 11, 16: 13, 17: 14, 18: 15 };
+const NO_ENCHANT_SLOTS = new Set([2, 6, 11, 12, 13, 14]);
 
 function analyze() {
   const out = $("#charResult");
   let d;
   try { d = parseExport($("#exportCode").value); } catch (e) { out.innerHTML = `<p class="down">${esc(e.message)}</p>`; return; }
+  try { localStorage.setItem("wf_export", $("#exportCode").value.trim()); } catch { /* */ }
   if (PROFILES[d.prof]) $("#profile").value = d.prof;
   $("#maxlvl").value = d.level;
   const key = $("#profile").value;
   const opts = { usable: true, minQ: 0, live: true };
+  const p = PROFILES[key];
 
-  let total = 0;
-  const rows = [];
-  const usedBag = new Set();
-  for (const slotId of Object.keys(EXPORT_SLOT_NAME).map(Number)) {
+  let total = 0, ilvlSum = 0, ilvlN = 0, potential = 0;
+  const cards = [], top = [], missingEnch = [];
+  const usedBag = new Set(), usedDb = new Set();
+  const equippedIds = new Set(Object.values(d.equipped));
+  for (const slotId of EXPORT_ORDER) {
     const cur = BY_ID.get(d.equipped[slotId]);
     const slotDef = SLOTS[SLOT_TO_SEARCH[slotId]];
     const isTwoHand = slotId === 16 && cur?.inventory_type === "TWOHWEAPON";
-    const scoreSlot = slotId;
-    const curScore = cur ? scoreItem(cur, key, scoreSlot) : 0;
+    if (slotId === 17 && BY_ID.get(d.equipped[16])?.inventory_type === "TWOHWEAPON") continue;
+    const curScore = cur ? scoreItem(cur, key, slotId) : 0;
     total += curScore;
-    // meilleur candidat dans les sacs
+    if (cur?.item_level) { ilvlSum += cur.item_level * (isTwoHand ? 2 : 1); ilvlN += isTwoHand ? 2 : 1; }
+
     let bagBest = null;
     for (const id of d.bags) {
       const it = BY_ID.get(id);
-      if (!it || !fitsSlot(it, slotDef, d.cls)) continue;
-      if (Object.values(d.equipped).includes(id) || usedBag.has(id)) continue;
-      const s = scoreItem(it, key, scoreSlot);
+      if (!it || equippedIds.has(id) || usedBag.has(id) || !fitsSlot(it, slotDef, d.cls)) continue;
+      const s = scoreItem(it, key, slotId);
       if (s > curScore + 0.05 && (!bagBest || s > bagBest.s)) bagBest = { it, s };
     }
     if (bagBest) usedBag.add(bagBest.it.id);
-    // meilleures améliorations dans la base
     const searchSlot = isTwoHand ? SLOTS[12] : slotDef;
-    const dbBest = candidates(searchSlot, opts).filter((x) => x.s > curScore + 0.05 && !Object.values(d.equipped).includes(x.it.id)).slice(0, 3);
-    if (!cur && !bagBest && !dbBest.length) continue; // emplacement vide sans suggestion : inutile de l'afficher
-    rows.push(`<tr>
-      <td><b>${EXPORT_SLOT_NAME[slotId]}</b> <span class="score">${curScore.toFixed(1)}</span></td>
-      <td data-label="Porté">${cur ? `<span class="q-${esc(cur.quality)}">${esc(cur.name_fr)}</span><div class="meta">${esc(statLine(cur))}</div>` : `<span class="meta">${d.equipped[slotId] ? "Objet #" + d.equipped[slotId] + " (pas encore synchronisé)" : "vide"}</span>`}</td>
-      <td data-label="Mieux dans tes sacs">${bagBest ? `<span class="q-${esc(bagBest.it.quality)}">${esc(bagBest.it.name_fr)}</span> <span class="up">+${(bagBest.s - curScore).toFixed(1)}</span>` : `<span class="meta">—</span>`}</td>
-      <td data-label="Améliorations à aller chercher">${dbBest.length ? dbBest.map((x) => `<div><span class="q-${esc(x.it.quality)}">${esc(x.it.name_fr)}</span> <span class="up">+${(x.s - curScore).toFixed(1)}</span> <span class="meta">niv. ${x.it.required_level}</span></div>`).join("") : `<span class="meta">${cur ? "Déjà au top" : "—"}</span>`}</td>
-    </tr>`);
+    const dbBest = candidates(searchSlot, opts)
+      .filter((x) => x.s > curScore + 0.05 && !equippedIds.has(x.it.id) && !usedDb.has(x.it.id)).slice(0, 3);
+    if (dbBest[0] && slotDef.pair) usedDb.add(dbBest[0].it.id);
+    if (dbBest[0]) { potential += dbBest[0].s - curScore; if (dbBest[0].s - curScore >= 0.5) top.push({ slotId, cur, x: dbBest[0], gain: dbBest[0].s - curScore }); }
+
+    // enchantement
+    let enchLine = "";
+    if (!NO_ENCHANT_SLOTS.has(slotId) && cur) {
+      const curE = d.enchants[slotId] ? ENCH_BY_EFFECT.get(d.enchants[slotId]) : null;
+      const best = bestEnchant(slotId, key, cur);
+      const curS = curE ? scoreStats(curE.stats, key) : 0;
+      const curProc = curE && PROC_ENCHANTS.includes(curE.effect_id);
+      if (!d.enchants[slotId] && best) missingEnch.push(EXPORT_SLOT_NAME[slotId]);
+      enchLine = `<div class="ench">✦ ${curE ? `Enchanté : <b>${esc(curE.name)}</b>` : d.enchants[slotId] ? `Enchanté (#${d.enchants[slotId]})` : `<span class="down">Pas d'enchantement</span>`}
+        ${curProc ? ` <span class="up">✓ enchantement à effet</span>${best ? `<div class="meta">En stats, le meilleur serait ${esc(best.e.name)} (${esc(enchantStatLine(best.e))}) : à comparer en jeu.</div>` : ""}`
+          : best && (!curE || best.s > curS + 0.05) ? ` → conseillé : <b>${esc(best.e.name)}</b> <span class="meta">(${esc(enchantStatLine(best.e))})</span>` : curE ? ` <span class="up">✓</span>` : ""}</div>`;
+    }
+
+    if (!cur && !bagBest && !dbBest.length) continue;
+    cards.push(`<div class="cslot">
+      <div class="chead"><span>${EXPORT_SLOT_NAME[slotId]}${isTwoHand ? " (deux mains)" : ""}</span><span class="score">${fmt(curScore)}</span></div>
+      ${cur ? itemHtml(cur, curScore) : `<div class="meta">${d.equipped[slotId] ? `Objet #${d.equipped[slotId]} inconnu des fichiers du jeu` : "Emplacement vide"}</div>`}
+      ${enchLine}
+      ${bagBest ? `<div class="sub">🎒 Mieux dans tes sacs</div>${itemHtml(bagBest.it, bagBest.s, { gain: bagBest.s - curScore, pct: curScore ? (bagBest.s / curScore - 1) * 100 : null })}` : ""}
+      ${dbBest.length ? `<details class="ups"><summary>⬆ ${dbBest.length} amélioration${dbBest.length > 1 ? "s" : ""} à aller chercher</summary>${dbBest.map((x) => itemHtml(x.it, x.s, { gain: x.s - curScore, pct: curScore ? (x.s / curScore - 1) * 100 : null })).join("")}</details>` : `<div class="sub up">✓ Déjà le meilleur objet disponible</div>`}
+    </div>`);
   }
-  const hit = Object.values(d.equipped).reduce((a, id) => a + ((BY_ID.get(id)?.stats || {}).HIT_RATING || 0), 0);
-  const p = PROFILES[key];
-  out.innerHTML = `<div class="card">
-    <h2>${esc(d.name)} — ${esc(CLASS_FR[d.cls] || d.cls)} niveau ${d.level} — ${esc(p.name)}</h2>
-    <p class="meta">Score total de l'équipement : <b>${total.toFixed(1)}</b> · Toucher sur l'équipement : ${hit} (${(hit / RATING_PER_PCT.HIT).toFixed(1)} %, hors talents)</p>
-    <table class="char-table"><thead><tr><th>Emplacement · score</th><th>Porté</th><th>Mieux dans tes sacs</th><th>Améliorations à aller chercher</th></tr></thead>
-    <tbody>${rows.join("")}</tbody></table>
-  </div>`;
+  top.sort((a, b) => b.gain - a.gain);
+  const avg = ilvlN ? ilvlSum / ilvlN : 0;
+  out.innerHTML = `<div class="card summary">
+      <h2>${esc(d.name)}</h2>
+      <div class="meta">${esc(CLASS_FR[d.cls] || d.cls)} niveau ${d.level} · ${esc(p.name)}</div>
+      <div class="kpis">
+        <div><span>Score</span><b>${fmt(total, 0)}</b></div>
+        <div><span>iLvl moyen</span><b>${fmt(avg, 1)}</b></div>
+        <div><span>Gain possible</span><b class="up">+${fmt(potential, 0)}</b></div>
+      </div>
+      ${missingEnch.length ? `<p class="warn">✦ Sans enchantement : ${missingEnch.map(esc).join(", ")}</p>` : ""}
+      ${top.length ? `<h3>Priorités</h3><ol class="prio">${top.slice(0, 5).map((t) => `<li>${iconHtml(t.x.it, "sm")}<span><b>${EXPORT_SLOT_NAME[t.slotId]}</b> : <span class="q-${esc(t.x.it.quality)}">${esc(t.x.it.name_fr)}</span><br><span class="meta">${esc(sourceLine(t.x.it, 1))}</span></span><b class="up">+${fmt(t.gain, 0)}</b></li>`).join("")}</ol>` : ""}
+    </div>
+    ${cards.join("")}`;
 }
 
+// ---------- Interface ----------
 function setupTabs() {
   document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
     document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
     document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + b.dataset.tab));
+    try { localStorage.setItem("wf_tab", b.dataset.tab); } catch { /* */ }
     scrollTo({ top: 0, behavior: "smooth" });
   }));
 }
 
-function rerender() {
-  try { localStorage.setItem("wf_profile", $("#profile").value); localStorage.setItem("wf_lvl", $("#maxlvl").value); } catch { /* stockage indisponible */ }
-  renderBest(); renderSearch();
-}
-
 function syncTopHeight() {
   document.documentElement.style.setProperty("--top-h", document.querySelector(".top").offsetHeight + "px");
+}
+
+let renderTimer;
+function rerender() {
+  try { localStorage.setItem("wf_profile", $("#profile").value); localStorage.setItem("wf_lvl", $("#maxlvl").value); } catch { /* */ }
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(() => {
+    renderBest(); renderSearch();
+    if ($("#charResult").innerHTML && $("#exportCode").value.trim()) analyze();
+  }, 30);
 }
 
 async function main() {
@@ -345,13 +472,19 @@ async function main() {
   try {
     const saved = localStorage.getItem("wf_profile"); if (saved && PROFILES[saved]) sel.value = saved;
     const lvl = localStorage.getItem("wf_lvl"); if (lvl) $("#maxlvl").value = lvl;
+    const code = localStorage.getItem("wf_export"); if (code) $("#exportCode").value = code;
+    const tab = localStorage.getItem("wf_tab"); if (tab) document.querySelector(`.tab[data-tab="${tab}"]`)?.click();
   } catch { /* */ }
   SLOTS.forEach((s, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = s.name; $("#slotFilter").appendChild(o); });
 
-  try { await loadItems(); } catch (e) { $("#status").textContent = "Impossible de charger la base d'objets : " + e.message; return; }
+  try { await loadData(); } catch (e) { $("#status").textContent = "Impossible de charger les données : " + e.message; return; }
   ["#profile", "#maxlvl", "#onlyUsable", "#onlyLive", "#hideBop", "#minQuality", "#slotFilter", "#searchUsable", "#searchLive"].forEach((s) => $(s).addEventListener("change", rerender));
   let t; $("#q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(renderSearch, 200); });
   $("#analyze").addEventListener("click", analyze);
+  $("#paste")?.addEventListener("click", async () => {
+    try { $("#exportCode").value = (await navigator.clipboard.readText()).trim(); analyze(); } catch { $("#exportCode").focus(); }
+  });
   rerender();
+  if ($("#exportCode").value.trim()) analyze();
 }
 main();

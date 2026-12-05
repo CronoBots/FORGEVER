@@ -58,6 +58,39 @@ function shape(it: any) {
   return { inv, cls, sub };
 }
 
+async function blizzardToken(): Promise<string> {
+  const id = Deno.env.get("BLIZZARD_CLIENT_ID")!, secret = Deno.env.get("BLIZZARD_CLIENT_SECRET")!;
+  const r = await fetch("https://oauth.battle.net/token", {
+    method: "POST",
+    headers: { Authorization: "Basic " + btoa(`${id}:${secret}`), "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=client_credentials",
+  });
+  if (!r.ok) throw new Error(`token ${r.status}`);
+  return (await r.json()).access_token;
+}
+
+// Noms français des enchantements manquants. L'API n'expose pas ces sorts dans Forever, mais elle a
+// l'objet qui porte l'enchantement (parchemin, formule, kit) : « Formule : Enchantement d'arme (Croisé) ».
+async function frenchEnchantNames(): Promise<number> {
+  const { data } = await sb.from("wf_enchants").select("key,item_id").is("name_fr", null).not("item_id", "is", null);
+  const rows: { key: string; item_id: number }[] = data ?? [];
+  if (!rows.length) return 0;
+  const tok = await blizzardToken();
+  const names: { key: string; name_fr: string }[] = [];
+  for (let i = 0; i < rows.length; i += 8) {
+    await Promise.all(rows.slice(i, i + 8).map(async (row) => {
+      const r = await fetch(`https://eu.api.blizzard.com/data/wow/item/${row.item_id}?namespace=static-forever-eu&locale=fr_FR`,
+        { headers: { Authorization: `Bearer ${tok}` } });
+      if (!r.ok) return;
+      const j = await r.json();
+      const n = String(j?.name ?? "").replace(/^(Formule|Parchemin|Parchemin d'enchantement|Recette)\s*:\s*/i, "").trim();
+      if (n) names.push({ key: row.key, name_fr: n.charAt(0).toUpperCase() + n.slice(1) });
+    }));
+  }
+  if (names.length) await sb.rpc("wf_set_enchant_names", { payload: names });
+  return names.length;
+}
+
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
 });
@@ -80,6 +113,21 @@ Deno.serve(async (req) => {
   const npcs = new Map<number, string>(db.npcs.map((n: any) => [n.id, n.name]));
   const factions = new Map<number, string>((db.factions ?? []).map((f: any) => [f.id, f.name]));
 
+  function srcList(srcs: any[]) {
+    const out: any[] = [];
+    for (const s of srcs) {
+      if (out.length >= 4) break;
+      const [t, v] = Object.entries(s)[0] as [string, any];
+      if (t === "drop") out.push({ t: "drop", z: zones.get(v.zoneId) ?? null, n: npcs.get(v.npcId) ?? null });
+      else if (t === "quest") out.push({ t: "quest", n: v.name ?? null, z: zones.get(v.zoneId) ?? null });
+      else if (t === "soldBy") out.push({ t: "vendor", n: v.npcName ?? null, z: zones.get(v.zoneId) ?? null });
+      else if (t === "crafted") out.push({ t: "craft", n: PROFESSIONS[v.profession] ?? null });
+      else if (t === "rep") out.push({ t: "rep", n: factions.get(v.repFactionId) ?? null, l: REP[v.repLevel] ?? null });
+      else if (t === "pvp") out.push({ t: "pvp" });
+    }
+    return out;
+  }
+
   const rows = db.items.map((it: any) => {
     const srcs: any[] = it.sources ?? [];
     const out: any[] = [];
@@ -89,14 +137,8 @@ Deno.serve(async (req) => {
       const sched = SCHEDULED.find((x) =>
         (t === "drop" && x.zones.includes(v.zoneId)) || (t === "rep" && x.factions.includes(v.repFactionId)));
       if (sched) gatedDate = gatedDate && gatedDate < sched.date ? gatedDate : sched.date; else anyOpen = true;
-      if (out.length >= 4) continue;
-      if (t === "drop") out.push({ t: "drop", z: zones.get(v.zoneId) ?? null, n: npcs.get(v.npcId) ?? null });
-      else if (t === "quest") out.push({ t: "quest", n: v.name ?? null, z: zones.get(v.zoneId) ?? null });
-      else if (t === "soldBy") out.push({ t: "vendor", n: v.npcName ?? null, z: zones.get(v.zoneId) ?? null });
-      else if (t === "crafted") out.push({ t: "craft", n: PROFESSIONS[v.profession] ?? null });
-      else if (t === "rep") out.push({ t: "rep", n: factions.get(v.repFactionId) ?? null, l: REP[v.repLevel] ?? null });
-      else if (t === "pvp") out.push({ t: "pvp" });
     }
+    out.push(...srcList(srcs));
     const so = it.scalingOptions?.["0"] ?? {};
     const raw: Record<string, number> = so.stats ?? {};
     const stats: Record<string, number> = {};
@@ -109,7 +151,7 @@ Deno.serve(async (req) => {
     return {
       id: it.id, name: it.name, quality: QUALITY[it.quality ?? 1], ilvl: so.ilvl ?? null, req_level: it.reqLvl ?? null,
       inventory_type: inv, item_class: cls, item_subclass: sub, stats, armor: raw["27"] ?? null,
-      dps: so.unroundedDps ?? null, speed: it.weaponSpeed ?? null, allowed: it.classAllowlist ?? null,
+      dps: so.unroundedDps ?? null, speed: it.weaponSpeed ?? null, allowed: it.classAllowlist ?? null, icon: it.icon ?? null,
       phase: it.phase ?? 2, available_from: it.phase === 1 && !anyOpen && gatedDate ? gatedDate : null, sources: out,
     };
   });
@@ -120,7 +162,27 @@ Deno.serve(async (req) => {
     if (error) return Response.json({ ok: false, error: error.message, updated }, { status: 500 });
     updated += data as number;
   }
-  const msg = `${rows.length} objets des fichiers du jeu (WoWSims ${sha.slice(0, 7)}), ${updated} écrits`;
+  // Enchantements : stats des fichiers du jeu, noms français via l'API Blizzard
+  const ench = (db.enchants ?? []).map((e: any) => {
+    const st: Record<string, number> = {};
+    const arr: number[] = e.stats ?? [];
+    const heal = arr[4] ?? 0, dmg = arr[5] ?? 0;
+    if (heal && heal === dmg) st.SPELL_POWER = heal;
+    else { if (heal) st.SPELL_HEALING_DONE = heal; if (dmg) st.SPELL_DAMAGE_DONE = dmg; }
+    arr.forEach((v, i) => { if (v && STAT[String(i)]) st[STAT[String(i)]] = v; });
+    return {
+      key: `${e.spellId}:${e.type}:${e.enchantType ?? 0}`, spell_id: e.spellId, effect_id: e.effectId, item_id: e.itemId ?? null,
+      name_en: e.name, slot_type: e.type, extra_types: e.extraTypes ?? null, enchant_type: e.enchantType ?? 0, stats: st,
+      phase: e.phase ?? 2, sources: srcList(e.sources ?? []), icon: e.icon ?? null,
+    };
+  });
+  const uniq = [...new Map(ench.map((e: any) => [e.key, e])).values()]; // une ligne par sort et emplacement
+  const { error: eErr } = await sb.rpc("wf_apply_enchants", { payload: uniq });
+  if (eErr) return Response.json({ ok: false, error: eErr.message, updated }, { status: 500 });
+  let named = 0;
+  try { named = await frenchEnchantNames(); } catch (_) { /* les noms anglais restent */ }
+
+  const msg = `${rows.length} objets et ${uniq.length} enchantements des fichiers du jeu (WoWSims ${sha.slice(0, 7)}), ${updated} objets écrits, ${named} noms FR`;
   await sb.from("wf_sync").update({ sources_commit: sha, last_run_at: new Date().toISOString(), last_message: msg }).eq("id", "sources");
   return Response.json({ ok: true, msg });
 });

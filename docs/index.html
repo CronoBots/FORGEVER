@@ -2,7 +2,13 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#171a21">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Optimiseur d'équipement WoW Forever : meilleurs objets disponibles en jeu, enchantements conseillés, analyse de personnage.">
+<link rel="preconnect" href="https://pnizdddritizjbsksoir.supabase.co">
+<link rel="preconnect" href="https://render.worldofwarcraft.com">
 <title>WOWFOREVER — Optimiseur WoW Forever</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -32,7 +38,7 @@
 </nav>
 
 <main>
-  <div id="status" class="status">Chargement de la base d'objets…</div>
+  <div id="status" class="status"><span class="spinner"></span> Chargement des objets WoW Forever…</div>
 
   <section id="tab-best" class="panel active">
     <div class="filters">
@@ -62,7 +68,11 @@
   <section id="tab-char" class="panel">
     <p>Dans le jeu, tape <code>/wfo export</code> (ou le bouton « Exporter vers le site » de l'addon), copie le texte avec Ctrl+C et colle-le ici.</p>
     <textarea id="exportCode" rows="3" placeholder="WFO1|WARRIOR|WARRIOR_FURY|60|…"></textarea>
-    <button id="analyze" class="btn">Analyser mon personnage</button>
+    <div class="btns">
+      <button id="paste" class="btn ghost" type="button">📋 Coller</button>
+      <button id="analyze" class="btn" type="button">Analyser mon personnage</button>
+    </div>
+    <p class="meta">L'Armurerie de Blizzard n'est pas accessible aux applications : l'API officielle des profils Forever est fermée. L'export de l'addon la remplace, enchantements compris. Ton dernier code reste mémorisé sur cet appareil.</p>
     <div id="charResult"></div>
   </section>
 
@@ -88,6 +98,8 @@
           <a href="https://swingtimer.com/wow-forever/stat-weights/" target="_blank" rel="noopener">swingtimer.com</a>
           (build 1.60.1.71139, calcul du 2026-12-03, 20 000 combats par build).</li>
         <li><b>Conversions</b> : 14 points de critique = 1 % (vérifié avec l'API : les Gantelets diablosaures passent de « +1 % de critique » en Classic à 14 de critique dans Forever). 10 points de toucher = 1 % (vérifié de la même façon : le Talisman de perfidie de Prestor passe de « +1 % de toucher » à 10 de toucher).</li>
+        <li><b>Enchantements</b> : fichiers du jeu via WoWSims Forever (stats et disponibilité), noms français via l'API Blizzard. Le conseil choisit l'enchantement disponible qui apporte le plus selon les poids de ta spé ; les enchantements à effet (Croisé, Arme ardente…) ne se chiffrent pas en stats et sont listés à part.</li>
+        <li><b>Icônes</b> : serveur d'images officiel de Blizzard.</li>
         <li><b>Règles du jeu</b> : 14 PA = 1 DPS d'arme, d'où un poids de 14 pour le DPS de l'arme (0 pour les druides farouches et les lanceurs de sorts).</li>
       </ul>
       <h2>Limites</h2>

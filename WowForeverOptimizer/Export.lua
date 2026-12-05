@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
--- Format : WFO1|classe|profil|niveau|nom|slot:itemID,slot:itemID…|itemID,itemID… (sacs, équipables)
+-- Format : WFO1|classe|profil|niveau|nom|slot:itemID[:enchantID],…|itemID,itemID… (sacs, équipables)
 function ns:BuildExportString()
   local _, class = UnitClass("player")
   local key = self:GetProfileKey()
@@ -9,7 +9,11 @@ function ns:BuildExportString()
     if slot ~= 4 then
       local link = GetInventoryItemLink("player", slot)
       local id = link and ns.GetItemID(link)
-      if id then eq[#eq + 1] = slot .. ":" .. id end
+      if id then
+        -- lien d'objet : item:ID:ENCHANTEMENT:… -> on exporte aussi l'enchantement porté
+        local ench = ns.isStr(link) and link:match("item:%d+:(%d+)") or nil
+        eq[#eq + 1] = slot .. ":" .. id .. ((ench and ench ~= "0") and (":" .. ench) or "")
+      end
     end
   end
   local bags, seen = {}, {}
