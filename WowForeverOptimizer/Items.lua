@@ -106,13 +106,22 @@ local function zoneName(id)
   return nil
 end
 
+-- « d:zone:pnj:difficulté », « q:zone:quête », « v:zone:pnj », « c:métier », « r:faction:niveau », « p »
+function ns.ParseSource(src)
+  local f = {}
+  for x in ((src or "") .. ":"):gmatch("([^:]*):") do f[#f + 1] = x end
+  return f[1], f[2] or "", f[3] or "", f[4] or ""
+end
+ns.ZoneName = zoneName
+
 function ns:SourceText(d)
-  local t, a, b = (d.src or ""):match("^(%a):?([^:]*):?(.*)$")
+  local t, a, b, c = ns.ParseSource(d.src)
   if t == "d" then
     local npc = ns.ITEMS_NPC and ns.ITEMS_NPC[tonumber(b) or 0]
     local z = zoneName(a)
-    if npc and z then return "Butin : " .. npc .. " (" .. z .. ")" end
-    return "Butin : " .. (npc or z or "monstres")
+    local kind = c == "2" and "Raid" or (c == "1" and "Donjon" or "Butin")
+    if npc and z then return kind .. " : " .. npc .. " (" .. z .. ")" end
+    return kind .. " : " .. (npc or z or "monstres")
   elseif t == "q" then
     local title
     if C_QuestLog and C_QuestLog.GetTitleForQuestID then
@@ -187,7 +196,8 @@ function ns:WearableIndex()
   idx = { level = p.level, byLoc = {} }
   for id in pairs(ns.ITEMS_DB or {}) do
     local d = ns.DBItem(id)
-    if d and d.loc and self:CanWear(d) and self:IsOpen(d) then
+    -- Sans source dans les fichiers du jeu = rien à aller chercher (objet pas réellement obtenable)
+    if d and d.loc and d.src ~= "" and self:CanWear(d) and self:IsOpen(d) then
       local l = idx.byLoc[d.loc]
       if not l then l = {}; idx.byLoc[d.loc] = l end
       l[#l + 1] = d

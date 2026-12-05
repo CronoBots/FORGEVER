@@ -134,6 +134,24 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
   - flèches des sacs : 0,014 ms par mise à jour ;
   - analyse complète avec la base de 6 610 objets : 34 ms la première fois, puis 0,14 ms tant que rien ne change.
 
+## Version 2.1 : guide quêtes, donjons, butin, métiers, réputation, progression
+
+`/wfo guide`, le bouton « Guide » de la fenêtre ou Ctrl + clic sur le bouton de la minimap ouvrent le guide. Ses onglets :
+- **Progression :** score porté comparé au meilleur possible en jeu (en %), emplacements déjà au maximum, prochains objectifs toutes sources confondues, historique de l'iLvl et du score (une ligne par jour, 60 jours).
+- **Donjons :** améliorations par donjon, puis boss par boss.
+- **Raids :** idem, plus le contenu annoncé avec sa date d'ouverture.
+- **Quêtes :** quêtes qui donnent une amélioration.
+- **Réputations :** ton niveau et ta progression dans chaque faction (ex. honoré 3 500 / 12 000), avec « disponible » ou « il te faut exalté ».
+- **Métiers :** objets fabriqués qui t'améliorent. Tes métiers apparaissent d'abord, avec ton niveau, et chaque objet indique « recette connue » ou « recette à apprendre ».
+- **Autres :** vendeurs, JcJ, butin en monde extérieur.
+
+Dans le jeu :
+- **Infobulle des PNJ et des boss :** leur butin qui t'améliore.
+- **En entrant dans un donjon :** résumé dans le chat des boss qui ont une amélioration pour toi (aussi avec `/wfo donjon`).
+- **Quête proposée :** si une récompense, au choix ou fixe, t'améliore, l'addon le dit avant même que tu acceptes.
+
+Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, car ils ne sont pas réellement obtenables. Les bijoux ne sont jamais classés « à vendre ».
+
 ## Limites connues
 
 - Les procs de dégâts et les bonus d'ensemble à effet ne sont pas chiffrés.

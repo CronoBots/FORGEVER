@@ -29,6 +29,8 @@ WEAPON_SUB = {1: (0, 1), 2: (15, 15), 3: (13, 13), 4: (4, 5), 6: (6, 6), 8: (10,
 RANGED = {1: ("INVTYPE_RANGED", 2, 2), 2: ("INVTYPE_RANGEDRIGHT", 2, 18), 3: ("INVTYPE_RANGEDRIGHT", 2, 3),
           4: ("INVTYPE_THROWN", 2, 16), 5: ("INVTYPE_RANGEDRIGHT", 2, 19), 6: ("INVTYPE_RELIC", 4, 8),
           7: ("INVTYPE_RELIC", 4, 7), 8: ("INVTYPE_RELIC", 4, 9)}
+# Raids de Classic (les fichiers ne précisent pas la difficulté pour Onyxia)
+RAID_ZONES = [2159, 2717, 2677, 1977, 3429, 3428, 3456]
 CLASS_BIT = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16, 7: 32, 8: 64, 9: 128, 11: 256}  # proto.Class -> masque
 
 
@@ -74,10 +76,10 @@ def stats_of(raw, into, mult=1.0):
 def source(srcs):
     for s in srcs:
         t, v = next(iter(s.items()))
-        if t == "drop": return f"d:{v.get('zoneId', 0)}:{v.get('npcId', 0)}"
+        if t == "drop": return f"d:{v.get('zoneId', 0)}:{v.get('npcId', 0)}:{v.get('difficulty', 0)}"
         if t == "quest": return f"q:{v.get('zoneId', 0)}:{v.get('id', 0)}"
         if t == "soldBy": return f"v:{v.get('zoneId', 0)}:{v.get('npcId', 0)}"
-        if t == "crafted": return f"c:{v.get('profession', 0)}"
+        if t == "crafted": return f"c:{v.get('profession', 0)}:{v.get('spellId', 0)}"
         if t == "rep": return f"r:{v.get('repFactionId', 0)}:{v.get('repLevel', 0)}"
         if t == "pvp": return "p"
     return ""
@@ -87,6 +89,7 @@ def main(path):
     db = json.load(open(path, encoding="utf-8"))
     npcs = {n["id"]: n["name"] for n in db["npcs"]}
     used_npcs, out = set(), []
+    npc_loot, instances = {}, {}  # PNJ -> objets qu'il laisse tomber ; zone -> 1 donjon / 2 raid
     for it in db["items"]:
         if it.get("phase") != 1 or (it.get("quality") or 1) < 2: continue
         loc, cls, sub = shape(it)
@@ -120,6 +123,14 @@ def main(path):
         for c in it.get("classAllowlist") or []: mask |= CLASS_BIT.get(c, 0)
         stat_str = ",".join(f"{k}={round(v, 1):g}" for k, v in sorted(st.items()) if round(v, 1))
         src = source(srcs)
+        for sx in srcs:
+            t, v = next(iter(sx.items()))
+            if t == "soldBy" and v.get("npcId") and v.get("npcName"): npcs.setdefault(v["npcId"], v["npcName"])
+            if t == "drop":
+                if v.get("npcId"):
+                    npc_loot.setdefault(v["npcId"], []).append(it["id"]); used_npcs.add(v["npcId"])
+                if v.get("difficulty") in (1, 2) and v.get("zoneId"):
+                    instances[v["zoneId"]] = max(instances.get(v["zoneId"], 0), v["difficulty"])
         if src.startswith(("d:", "v:")): used_npcs.add(int(src.split(":")[2]))
         fields = [LOC_CODE[loc], cls, sub, it.get("reqLvl") or 1, so.get("ilvl") or 0, it.get("quality") or 2, mask, fac,
                   stat_str, round(so.get("unroundedDps") or 0, 1), round(it.get("weaponSpeed") or 0, 2),
@@ -138,6 +149,11 @@ def main(path):
     lines += [f'  [{i}] = "{s}",' for i, s in sorted(out)]
     lines += ["}", "", "-- PNJ des sources (noms des fichiers du jeu, en anglais)", "ns.ITEMS_NPC = {"]
     lines += [f'  [{n}] = {json.dumps(npcs[n], ensure_ascii=False)},' for n in sorted(used_npcs) if n in npcs]
+    lines += ["}", "", "-- Butin équipable de chaque PNJ (boss compris)", "ns.NPC_LOOT = {"]
+    lines += [f'  [{n}] = "{",".join(str(i) for i in sorted(set(ids)))}",' for n, ids in sorted(npc_loot.items())]
+    for z in RAID_ZONES: instances[z] = 2
+    lines += ["}", "", "-- Zones instanciées : 1 = donjon, 2 = raid", "ns.INSTANCES = {"]
+    lines += [f"  [{z}] = {k}," for z, k in sorted(instances.items())]
     lines += ["}", ""]
     open(sys.argv[2] if len(sys.argv) > 2 else "WowForeverOptimizer/ItemsData.lua", "w", encoding="utf-8").write("\n".join(lines))
     print(len(out), "objets,", len(used_npcs), "PNJ")

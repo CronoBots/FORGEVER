@@ -108,6 +108,8 @@ ns.DEFAULT_OPTS = {
   autoEquip = false,     -- équiper tout seul les améliorations déjà liées (hors combat)
   rollAdvice = true,     -- conseil aux jets de dés de butin de groupe
   minimap = true,        -- bouton sur la minimap
+  npcLoot = true,        -- butin utile dans l'infobulle des PNJ et des boss
+  instanceSummary = true, -- résumé des améliorations en entrant dans un donjon ou un raid
 }
 
 function ns:InitDB()
@@ -548,6 +550,11 @@ function ns:CompareRaw(link, key)
     local mh = eq(16)
     return score(link, 16, mh) + self:SetDelta(link, { 16 }, key), score(mh, 16, mh), ns.SLOT_NAMES[16]
   elseif ns.OH_LOCS[equipLoc] then
+    local mh = eq(16)
+    if mh and ns.TWOH_LOCS[ns.GetEquipLoc(mh) or ""] then
+      -- Arme à deux mains portée : une main gauche seule la remplacerait entière
+      return score(link, 17, mh) + self:SetDelta(link, { 16, 17 }, key), score(mh, 16, mh), "deux mains"
+    end
     local oh = eq(17)
     return score(link, 17, oh) + self:SetDelta(link, { 17 }, key), score(oh, 17, oh), ns.SLOT_NAMES[17]
   end

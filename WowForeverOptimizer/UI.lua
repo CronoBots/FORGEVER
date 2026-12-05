@@ -86,6 +86,8 @@ local function CreateMain()
   b4:SetPoint("TOPRIGHT", -16, -164)
   local b5 = MakeButton(f, "Options", 80, function() ns:OpenOptions() end)
   b5:SetPoint("RIGHT", b4, "LEFT", -6, 0)
+  local b6 = MakeButton(f, "Guide", 70, function() ns:ShowGuide() end)
+  b6:SetPoint("RIGHT", b5, "LEFT", -6, 0)
 
   local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
   cb:SetPoint("TOPLEFT", 14, -164)

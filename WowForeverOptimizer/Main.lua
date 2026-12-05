@@ -15,7 +15,8 @@ local EVENTS = {
   QUEST_COMPLETE = "quest", QUEST_ITEM_UPDATE = "quest",
   GET_ITEM_INFO_RECEIVED = "iteminfo",
   BANKFRAME_OPENED = "bank", PLAYERBANKSLOTS_CHANGED = "bank",
-  ZONE_CHANGED_NEW_AREA = "zone",
+  ZONE_CHANGED_NEW_AREA = "zone", PLAYER_ENTERING_WORLD = "zone",
+  QUEST_DETAIL = "questoffer",
 }
 
 local dirty, pending = {}, false
@@ -32,6 +33,10 @@ local function Flush()
   if d.bags or d.equip or d.level or d.profil then ns:ScheduleBagArrows() end
   if d.equip or d.level then ns:UpdateCharacterSheet() end
   if d.quest then ns:CheckQuestRewards() end
+  if d.questoffer then ns:CheckQuestOffer() end
+  if d.zone then ns:InstanceSummary() end
+  if d.equip or d.level or d.profil then ns:RecordProgress() end
+  if d.equip or d.bags or d.level or d.profil or d.iteminfo then ns:RefreshGuide() end
   if d.bank and BankFrame and BankFrame:IsShown() then ns:ScanBank() end
   if d.equip or d.bags or d.level or d.profil or d.iteminfo or d.bank or d.zone then ns:RefreshUI() end
 end
@@ -52,6 +57,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
     ns:InitTooltip()
     ns:InitOptions()
     ns:InitMinimap()
+    ns:InitGuide()
     for e in pairs(EVENTS) do pcall(self.RegisterEvent, self, e) end
     pcall(self.RegisterEvent, self, "START_LOOT_ROLL")
     -- Repères : sacs à l'ouverture, fiche du personnage à l'affichage
@@ -70,7 +76,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
     if ContainerFrameCombinedBags then
       ContainerFrameCombinedBags:HookScript("OnShow", function() ns:ScheduleBagArrows() end)
     end
-    C_Timer.After(2, function() ns:CheckNewLoot() end) -- état initial des sacs (pas d'alerte au chargement)
+    C_Timer.After(2, function() ns:CheckNewLoot(); ns:RecordProgress() end) -- état initial des sacs (pas d'alerte au chargement)
     local profile = ns:GetProfile()
     ns.Print("chargé — spé : " .. profile.name .. ". Tape |cffffd100/wfo|r pour ouvrir l'optimiseur.")
   elseif event == "START_LOOT_ROLL" then
@@ -109,6 +115,9 @@ local HELP = {
   "|cffffd100/wfo pawn|r : exporter les poids au format Pawn (import : /wfo import ( Pawn: v1: … ))",
   "|cffffd100/wfo sauver|r : enregistrer l'équipement actuel dans le gestionnaire d'équipement",
   "|cffffd100/wfo minimap|r : afficher / cacher le bouton de la minimap",
+  "|cffffd100/wfo guide|r : guide (progression, donjons, raids, quêtes, réputations, métiers et recettes…)",
+  "|cffffd100/wfo donjon|r : améliorations du donjon où tu es, boss par boss",
+  "|cffffd100/wfo progression|r, |cffffd100/wfo metiers|r, |cffffd100/wfo reputation|r : onglets du guide",
 }
 
 local function HoveredLink()
@@ -158,6 +167,16 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     else
       ns.Print("Profil inconnu. Tape /wfo profil liste")
     end
+  elseif cmd == "guide" then
+    ns:ShowGuide()
+  elseif cmd == "progression" or cmd == "progress" then
+    ns:ShowGuide("progress")
+  elseif cmd == "metiers" or cmd == "métiers" or cmd == "recettes" then
+    ns:ShowGuide("craft")
+  elseif cmd == "reputation" or cmd == "réputation" or cmd == "rep" then
+    ns:ShowGuide("rep")
+  elseif cmd == "donjon" or cmd == "raid" then
+    ns:InstanceSummary(true)
   elseif cmd == "zone" then
     local list, zone = ns:ZoneUpgrades(8)
     if #list == 0 then ns.Print("Aucune amélioration à obtenir ici (" .. (zone ~= "" and zone or "zone inconnue") .. ").") end

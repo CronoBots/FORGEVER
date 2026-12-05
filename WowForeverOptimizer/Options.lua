@@ -12,6 +12,8 @@ local LABELS = {
   { "autoEquip", "Équiper tout seul les améliorations déjà liées (hors combat)" },
   { "rollAdvice", "Conseil aux jets de dés de butin de groupe (Besoin / pas une amélioration)" },
   { "minimap", "Bouton sur la minimap" },
+  { "npcLoot", "Infobulle des PNJ et des boss : leur butin qui t'améliore" },
+  { "instanceSummary", "En entrant dans un donjon ou un raid : améliorations boss par boss" },
 }
 
 local function onChange()
@@ -73,7 +75,7 @@ function ns:OpenOptions()
   -- Secours : fenêtre autonome
   if not self.optionsWindow then
     local f = CreateFrame("Frame", "WFOOptionsFrame", UIParent, "BasicFrameTemplateWithInset")
-    f:SetSize(560, 420)
+    f:SetSize(600, 480)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")

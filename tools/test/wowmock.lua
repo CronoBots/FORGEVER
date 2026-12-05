@@ -116,3 +116,14 @@ function GetRealZoneText() return "Zone2557" end
 function GetLootRollItemLink(id) return ROLL_LINK end
 C_EquipmentSet = { GetEquipmentSetIDs = function() return { 1 } end, GetItemIDs = function() return { [1] = 8309 } end,
   GetEquipmentSetID = function() return nil end, CreateEquipmentSet = function() end }
+function strsplit(sep, s) local t = {} for x in (s .. sep):gmatch("(.-)" .. sep:gsub("%-", "%%-")) do t[#t + 1] = x end return table.unpack(t) end
+function UnitGUID() return MOUSE_GUID end
+function IsInInstance() return true end
+function IsControlKeyDown() return false end
+function GetFactionInfoByID(id) return "Faction" .. id, "", 6 end
+function GetNumQuestRewards() return 0 end
+Enum.TooltipDataType.Unit = 2
+function GetProfessions() return 1, 2 end
+function GetProfessionInfo(i) if i == 1 then return "Travail du cuir", "", 245, 300 else return "Dépeçage", "", 280, 300 end end
+function IsPlayerSpell(id) return id % 2 == 0 end
+function GetFactionInfoByID(id) return "Faction" .. id, "", 6, 9000, 21000, 12500 end

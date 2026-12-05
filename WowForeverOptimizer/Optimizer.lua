@@ -209,7 +209,8 @@ function ns:JunkItems()
   local keys = self:ClassProfileKeys()
   local protected = self:EquipmentSetItemIDs()
   for _, it in ipairs(self:ScanBags()) do
-    if it.bound and not (it.itemID and protected[it.itemID]) then
+    -- Les bijoux ne sont jamais proposés : beaucoup ont un effet utile sans stats (vitesse de monture…)
+    if it.bound and it.loc ~= "INVTYPE_TRINKET" and not (it.itemID and protected[it.itemID]) then
       local useful = false
       for _, k in ipairs(keys) do
         local diff = self:UpgradeGain(it.link, k)
