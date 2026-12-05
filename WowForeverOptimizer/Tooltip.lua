@@ -37,6 +37,19 @@ local function OnTooltipItem(tooltip)
     if where then line = line .. " |cffaaaaaavs " .. where .. "|r" end
   end
   tooltip:AddLine(line)
+
+  -- ensemble : pièces portées et bonus chiffrés pris en compte
+  local sid = ns:ItemSetID(link)
+  local set = sid and ns.SETS and ns.SETS[sid]
+  if set then
+    local worn = ns:EquippedSetCounts(nil)[sid] or 0
+    local total = #set.items
+    local parts = {}
+    for _, b in ipairs(set.b) do
+      parts[#parts + 1] = string.format("%s(%d)|r", b[1] <= worn and "|cff00ff00" or "|cff808080", b[1])
+    end
+    tooltip:AddLine(string.format("|cff33ccffOptimiseur|r ensemble : %d/%d portés, bonus chiffrés %s", worn, total, table.concat(parts, " ")))
+  end
 end
 
 function ns:InitTooltip()

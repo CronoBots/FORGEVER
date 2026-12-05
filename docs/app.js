@@ -75,7 +75,7 @@ const ENCH_SLOT = { 1: [1], 3: [3], 4: [15], 5: [5], 6: [9], 7: [10], 9: [7], 10
 // Enchantements d'arme à effet (non chiffrables en stats), proposés aux spés de mêlée
 const PROC_ENCHANTS = [1900, 803, 1898, 1894, 1899, 1897, 1896]; // Croisé, Arme ardente, Vol de vie, Froid glacial, Impie, Frappe/Impact supérieurs
 
-let PROFILES = null, ORDER = [], ITEMS = [], BY_ID = new Map(), BY_TYPE = new Map(), ENCHANTS = [], ENCH_BY_EFFECT = new Map();
+let PROFILES = null, ORDER = [], ITEMS = [], BY_ID = new Map(), BY_TYPE = new Map(), ENCHANTS = [], ENCH_BY_EFFECT = new Map(), SETS = new Map();
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n, d = 1) => Number(n).toLocaleString("fr", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -100,10 +100,11 @@ async function restAll(base) {
 }
 
 async function loadData() {
-  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,detail_at,avail_phase,available_from,sources,icon";
-  const [rows, ench, sync] = await Promise.all([
+  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,avail_phase,available_from,sources,icon,set_id,effects,effect_stats";
+  const [rows, ench, sets, sync] = await Promise.all([
     restAll(`wf_items_v?select=${cols}&avail_phase=not.is.null&order=id`),
     restAll("wf_enchants?select=effect_id,spell_id,name_fr,name_en,slot_type,extra_types,enchant_type,stats,phase,sources,icon&order=effect_id"),
+    restAll("wf_sets?select=set_id,name_fr,name_en,item_ids,bonuses,source&order=set_id"),
     rest("wf_sync?select=id,last_run_at"),
   ]);
   for (const r of rows) {
@@ -116,9 +117,12 @@ async function loadData() {
   BY_ID = new Map(rows.map((r) => [r.id, r]));
   ENCHANTS = ench.map((e) => ({ ...e, name: cleanEnchantName(e.name_fr || e.name_en) }));
   for (const e of ENCHANTS) if (!ENCH_BY_EFFECT.has(e.effect_id)) ENCH_BY_EFFECT.set(e.effect_id, e);
+  SETS = new Map(sets.map((s) => [s.set_id, { ...s, name: s.name_fr || s.name_en || `Ensemble #${s.set_id}`, bonuses: s.bonuses || [] }]));
   const live = rows.filter((r) => r.live).length, soon = rows.filter(isUpcoming).length;
+  const withBonus = sets.filter((s) => (s.bonuses || []).length).length;
   $("#status").innerHTML = `<span><b>${live.toLocaleString("fr")}</b> objets disponibles en jeu aujourd'hui` +
-    (soon ? ` · ${soon.toLocaleString("fr")} annoncés (raids du 9 déc.)` : "") + ` · ${ENCHANTS.filter((e) => e.phase === 1).length} enchantements</span>`;
+    (soon ? ` · ${soon.toLocaleString("fr")} annoncés (raids du 9 déc.)` : "") +
+    ` · ${ENCHANTS.filter((e) => e.phase === 1).length} enchantements · ${withBonus} ensembles</span>`;
   const last = sync.rows.map((s) => s.last_run_at).filter(Boolean).sort().pop();
   $("#syncInfo").textContent = last ? `Dernière synchro : ${new Date(last).toLocaleString("fr")}.` : "";
 }
@@ -149,6 +153,7 @@ function fmtDate(d) { return new Date(d + "T12:00:00").toLocaleDateString("fr", 
 
 function profile() { return PROFILES[$("#profile").value] || PROFILES.GENERIC; }
 function profileClass() { return profile().cls; }
+function useEffects() { return $("#useEffects")?.checked !== false; }
 
 function weightsFor(profKey) {
   const p = PROFILES[profKey];
@@ -181,10 +186,12 @@ function scoreStats(stats, profKey) {
 
 const SCORE_CACHE = new Map();
 function scoreItem(item, profKey, slotId) {
-  const ck = `${profKey}|${item.id}|${slotId === 17 ? 17 : 0}`;
+  const eff = useEffects();
+  const ck = `${profKey}|${item.id}|${slotId === 17 ? 17 : 0}|${eff ? 1 : 0}`;
   if (SCORE_CACHE.has(ck)) return SCORE_CACHE.get(ck);
   const p = PROFILES[profKey];
   let s = scoreStats(item.stats, profKey);
+  if (eff && item.effect_stats) s += scoreStats(item.effect_stats, profKey);
   if (item.weapon_dps && p.w.DPS) {
     const ranged = ["RANGED", "RANGEDRIGHT", "THROWN"].includes(item.inventory_type);
     let w = p.w.DPS * ((p.dps === "ranged") === ranged ? 1 : 0.1);
@@ -193,6 +200,19 @@ function scoreItem(item, profKey, slotId) {
   }
   SCORE_CACHE.set(ck, s);
   return s;
+}
+
+// ---------- Ensembles ----------
+function setBonusScore(setId, count, profKey) {
+  const set = SETS.get(setId);
+  if (!set || count < 2) return 0;
+  let s = 0;
+  for (const b of set.bonuses) if (b.c <= count) s += scoreStats(b.s, profKey);
+  return s;
+}
+function setActiveBonuses(setId, count) {
+  const set = SETS.get(setId);
+  return set ? set.bonuses.filter((b) => b.c <= count) : [];
 }
 
 function canUse(item, cls) {
@@ -269,11 +289,41 @@ const SUBCLASS_FR = {
 };
 function subclassName(it) { return it.subclass_name || SUBCLASS_FR[`${it.item_class}:${it.item_subclass}`] || ""; }
 
+function statText(stats) {
+  return Object.entries(normStats(stats)).map(([k, v]) => `+${fmt(v, Number.isInteger(v) ? 0 : 1)} ${STAT_FR[k] || k.toLowerCase().replace(/_/g, " ")}`).join(", ");
+}
 function statLine(item) {
   const parts = Object.entries(normStats(item.stats)).map(([k, v]) => `+${v} ${STAT_FR[k] || k.toLowerCase().replace(/_/g, " ")}`);
   if (item.armor) parts.unshift(`${item.armor} armure`);
   if (item.weapon_dps) parts.unshift(`${fmt(item.weapon_dps)} DPS (${fmt(item.weapon_speed, 2)})`);
   return parts.join(" · ");
+}
+
+function effectsHtml(item) {
+  const effs = (item.effects || []).filter((e) => e.k !== "equip" || Object.keys(e.s || {}).length);
+  if (!effs.length && !(item.spells || []).length) return "";
+  const lines = effs.map((e) => {
+    const kind = e.k === "use" ? "Utiliser" : e.k === "proc" ? "Chance" : "Équipé";
+    const stats = Object.keys(e.s || {}).length ? ` : ${esc(statText(e.s))}${e.d ? ` pendant ${e.d} s` : ""}${e.cd ? `, recharge ${e.cd >= 60 ? fmt(e.cd / 60, 0) + " min" : e.cd + " s"}` : ""}${e.ppm ? `, ~${fmt(e.ppm, 1)}/min` : ""}` : "";
+    const avg = e.up != null && Object.keys(e.s || {}).length ? ` <span class="up">≈ ${esc(statText(Object.fromEntries(Object.entries(e.s).map(([k, v]) => [k, Math.round(v * e.up * 10) / 10]))))} en moyenne</span>` : "";
+    return `<div>${kind} — ${esc(e.n)}${stats}${avg}</div>`;
+  });
+  // texte officiel FR (API) quand il existe
+  for (const sp of item.spells || []) lines.push(`<div class="fr">${esc(sp)}</div>`);
+  return `<div class="spells">${lines.join("")}</div>`;
+}
+
+function setHtml(item, wornCount) {
+  if (!item.set_id) return "";
+  const set = SETS.get(item.set_id);
+  if (!set) return "";
+  const n = set.item_ids?.length || 0;
+  const bonus = set.bonuses.map((b) => {
+    const on = wornCount != null && b.c <= wornCount;
+    const val = Object.keys(b.s || {}).length ? "" : " <i>(effet non chiffré)</i>";
+    return `<li class="${on ? "on" : ""}">${esc(b.t)}${val}</li>`;
+  }).join("");
+  return `<details class="set"><summary>⬡ ${esc(set.name)}${wornCount != null ? ` · ${wornCount}/${n} portés` : ` · ${n} pièces`}</summary>${bonus ? `<ul>${bonus}</ul>` : `<div class="meta">Bonus non publiés par l'API officielle.</div>`}</details>`;
 }
 
 function iconHtml(item, size = "") {
@@ -284,25 +334,27 @@ function iconHtml(item, size = "") {
 }
 
 function itemHtml(item, score, opts = {}) {
-  const sp = (item.spells || []).length ? `<div class="spells">${item.spells.map(esc).join("<br>")}</div>` : "";
   const badge = isUpcoming(item) ? `<span class="badge soon">dès le ${esc(fmtDate(item.available_from))}</span>`
     : !item.live ? `<span class="badge off">pas encore en jeu</span>` : "";
+  const tag = opts.tag ? `<span class="badge tag">${esc(opts.tag)}</span>` : "";
   const src = sourceLine(item);
   const gain = opts.gain != null ? `<div class="gain ${opts.gain >= 0 ? "up" : "down"}">${opts.gain >= 0 ? "+" : ""}${fmt(opts.gain)}${opts.pct != null ? ` <small>(${opts.pct >= 0 ? "+" : ""}${fmt(opts.pct, 0)} %)</small>` : ""}</div>` : "";
   return `<div class="item">
     ${iconHtml(item)}
     <div class="body">
-      <div class="name q-${esc(item.quality)}">${esc(item.name_fr)} ${badge}</div>
+      <div class="name q-${esc(item.quality)}">${esc(item.name_fr)} ${badge}${tag}</div>
       <div class="meta">iLvl <b>${item.item_level ?? "?"}</b> · niv. ${item.required_level || 1} · ${esc(subclassName(item))}${item.binding === "ON_ACQUIRE" ? " · lié quand ramassé" : ""}</div>
-      <div class="stats">${esc(statLine(item)) || "Aucune stat"}</div>${sp}
+      <div class="stats">${esc(statLine(item)) || "Aucune stat"}</div>
+      ${effectsHtml(item)}${setHtml(item, opts.worn)}
       ${src ? `<div class="src">${esc(src)}</div>` : ""}
+      ${opts.note ? `<div class="note">${opts.note}</div>` : ""}
     </div>
     <div class="score">${fmt(score)}${gain}</div>
   </div>`;
 }
 
 function candidates(slot, opts) {
-  const cls = profileClass(), lvl = Number($("#maxlvl").value) || 60, key = $("#profile").value;
+  const cls = opts.cls ?? profileClass(), lvl = opts.lvl ?? (Number($("#maxlvl").value) || 60), key = opts.key ?? $("#profile").value;
   const pool = slot.types.flatMap((t) => BY_TYPE.get(t) || []);
   return pool.filter((it) => fitsSlot(it, slot, cls) && (it.required_level ?? 0) <= lvl
       && (!opts.live || it.live) && (!opts.usable || canUse(it, cls))
@@ -313,14 +365,155 @@ function candidates(slot, opts) {
     .sort((a, b) => b.s - a.s);
 }
 
+// ---------- Optimiseur global (combinaisons + bonus de set) ----------
+// Emplacements de la configuration : clé -> définition de recherche
+const CFG = [
+  ["head", 0, 1], ["neck", 1, 2], ["shoulder", 2, 3], ["back", 3, 15], ["chest", 4, 5], ["wrist", 5, 9],
+  ["hands", 6, 10], ["waist", 7, 6], ["legs", 8, 7], ["feet", 9, 8], ["ring1", 10, 11], ["ring2", 10, 12],
+  ["trinket1", 11, 13], ["trinket2", 11, 14], ["mh", null, 16], ["oh", 14, 17], ["ranged", 15, 18],
+];
+const CFG_LABEL = { head: "Tête", neck: "Cou", shoulder: "Épaules", back: "Dos", chest: "Torse", wrist: "Poignets", hands: "Mains", waist: "Taille", legs: "Jambes", feet: "Pieds", ring1: "Doigt 1", ring2: "Doigt 2", trinket1: "Bijou 1", trinket2: "Bijou 2", mh: "Main droite", oh: "Main gauche", ranged: "Distance" };
+const EXPORT_TO_CFG = { 1: "head", 2: "neck", 3: "shoulder", 15: "back", 5: "chest", 9: "wrist", 10: "hands", 6: "waist", 7: "legs", 8: "feet", 11: "ring1", 12: "ring2", 13: "trinket1", 14: "trinket2", 16: "mh", 17: "oh", 18: "ranged" };
+const CFG_TO_EXPORT = Object.fromEntries(Object.entries(EXPORT_TO_CFG).map(([a, b]) => [b, Number(a)]));
+const MH_SLOT = { id: 16, name: "Main droite", types: ["WEAPON", "WEAPONMAINHAND", "TWOHWEAPON"] };
+
+function cfgCandidates(opts) {
+  const out = {};
+  for (const [key, si, slotId] of CFG) {
+    const slot = si === null ? MH_SLOT : SLOTS[si];
+    const list = candidates(slot, opts);
+    const top = list.slice(0, 12);
+    // + les pièces de set disponibles pour cet emplacement (même moins bonnes seules)
+    const seen = new Set(top.map((x) => x.it.id));
+    for (const x of list) if (x.it.set_id && SETS.get(x.it.set_id)?.bonuses.some((b) => Object.keys(b.s || {}).length) && !seen.has(x.it.id)) { top.push(x); seen.add(x.it.id); }
+    out[key] = top.map((x) => x.it);
+  }
+  return out;
+}
+
+function cfgScore(cfg, profKey) {
+  let s = 0;
+  const counts = new Map(), seen = new Set();
+  const twoHand = cfg.mh?.inventory_type === "TWOHWEAPON";
+  for (const [key, , slotId] of CFG) {
+    const it = cfg[key];
+    if (!it || (key === "oh" && twoHand)) continue;
+    s += scoreItem(it, profKey, slotId);
+    if (it.set_id && !seen.has(it.id)) { seen.add(it.id); counts.set(it.set_id, (counts.get(it.set_id) || 0) + 1); }
+  }
+  for (const [sid, c] of counts) s += setBonusScore(sid, c, profKey);
+  return { score: s, counts };
+}
+
+function validCfg(cfg) {
+  if (cfg.ring1 && cfg.ring2 && cfg.ring1.id === cfg.ring2.id) return false;
+  if (cfg.trinket1 && cfg.trinket2 && cfg.trinket1.id === cfg.trinket2.id) return false;
+  if (cfg.mh && cfg.oh && cfg.mh.id === cfg.oh.id) return false;
+  return true;
+}
+
+function optimize(opts, start = {}) {
+  const key = opts.key;
+  const cands = cfgCandidates(opts);
+  const cfg = { ...start };
+  // départ : meilleur objet seul par emplacement (si l'emplacement est vide)
+  for (const [k] of CFG) if (!cfg[k]) cfg[k] = cands[k].find((it) => { const t = { ...cfg, [k]: it }; return validCfg(t); }) || null;
+  let cur = cfgScore(cfg, key).score;
+  for (let iter = 0; iter < 30; iter++) {
+    let best = null;
+    // 1) échanges simples
+    for (const [k] of CFG) {
+      for (const it of cands[k]) {
+        if (cfg[k]?.id === it.id) continue;
+        const t = { ...cfg, [k]: it };
+        if (k === "mh" && it.inventory_type === "TWOHWEAPON") t.oh = null;
+        if (k === "oh" && cfg.mh?.inventory_type === "TWOHWEAPON") continue;
+        if (!validCfg(t)) continue;
+        const sc = cfgScore(t, key).score;
+        if (sc > cur + 0.01 && (!best || sc > best.sc)) best = { t, sc };
+      }
+    }
+    // 2) armes : main droite + main gauche ensemble (sortir d'une arme à deux mains)
+    for (const m of cands.mh.filter((x) => x.inventory_type !== "TWOHWEAPON").slice(0, 6)) {
+      for (const o of cands.oh.slice(0, 6)) {
+        const t = { ...cfg, mh: m, oh: o };
+        if (!validCfg(t)) continue;
+        const sc = cfgScore(t, key).score;
+        if (sc > cur + 0.01 && (!best || sc > best.sc)) best = { t, sc };
+      }
+    }
+    // 3) « paquets » de set : poser 2, 3, 4… pièces d'un même ensemble d'un coup
+    const bySet = new Map();
+    for (const [k] of CFG) for (const it of cands[k]) if (it.set_id) {
+      if (!bySet.has(it.set_id)) bySet.set(it.set_id, []);
+      bySet.get(it.set_id).push([k, it]);
+    }
+    for (const [, pieces] of bySet) {
+      if (pieces.length < 2) continue;
+      // meilleure pièce par emplacement, triées par perte la plus faible
+      const perSlot = new Map();
+      for (const [k, it] of pieces) {
+        const d = scoreItem(it, key, CFG.find((c) => c[0] === k)[2]) - (cfg[k] ? scoreItem(cfg[k], key, CFG.find((c) => c[0] === k)[2]) : 0);
+        if (!perSlot.has(k) || d > perSlot.get(k).d) perSlot.set(k, { it, d });
+      }
+      const order = [...perSlot.entries()].sort((a, b) => b[1].d - a[1].d);
+      const t = { ...cfg };
+      for (let n = 0; n < order.length; n++) {
+        const [k, { it }] = order[n];
+        t[k] = it;
+        if (k === "mh" && it.inventory_type === "TWOHWEAPON") t.oh = null;
+        if (n < 1 || !validCfg(t)) continue;
+        const sc = cfgScore(t, key).score;
+        if (sc > cur + 0.01 && (!best || sc > best.sc)) best = { t: { ...t }, sc };
+      }
+    }
+    if (!best) break;
+    Object.assign(cfg, best.t);
+    if (best.t.oh === null) cfg.oh = null;
+    cur = best.sc;
+  }
+  return { cfg, ...cfgScore(cfg, key) };
+}
+
+function setsSummaryHtml(counts, profKey) {
+  const lines = [];
+  for (const [sid, c] of counts) {
+    const set = SETS.get(sid);
+    if (!set || c < 2) continue;
+    const act = setActiveBonuses(sid, c);
+    if (!act.length) continue;
+    const val = setBonusScore(sid, c, profKey);
+    lines.push(`<li><b>${esc(set.name)}</b> (${c}/${set.item_ids?.length || "?"})${val ? ` <span class="up">+${fmt(val)}</span>` : ""}<div class="meta">${act.map((b) => esc(b.t)).join("<br>")}</div></li>`);
+  }
+  return lines.length ? `<h3>Bonus d'ensemble actifs</h3><ul class="setsum">${lines.join("")}</ul>` : "";
+}
+
+// ---------- Onglet « Meilleur équipement » ----------
 function renderBest() {
-  const opts = { usable: $("#onlyUsable").checked, hideBop: $("#hideBop").checked, minQ: Number($("#minQuality").value), live: $("#onlyLive").checked };
   const key = $("#profile").value;
-  $("#bestList").innerHTML = SLOTS.map((slot) => {
-    const list = candidates(slot, opts).slice(0, slot.pair ? 4 : 3);
-    const body = list.length ? list.map((x) => itemHtml(x.it, x.s)).join("") : `<div class="meta">Rien de pertinent pour cette spé.</div>`;
-    return `<details class="slot" open><summary><h3>${slot.name}</h3></summary>${body}${enchantHtml(slot.id, key, list[0]?.it)}</details>`;
+  const opts = { key, usable: $("#onlyUsable").checked, hideBop: $("#hideBop").checked, minQ: Number($("#minQuality").value), live: $("#onlyLive").checked };
+  const res = optimize(opts);
+  const twoHand = res.cfg.mh?.inventory_type === "TWOHWEAPON";
+  const rows = CFG.filter(([k]) => !(k === "oh" && twoHand) && res.cfg[k]).map(([k, , slotId]) => {
+    const it = res.cfg[k];
+    return `<div class="cslot"><div class="chead"><span>${CFG_LABEL[k]}${k === "mh" && twoHand ? " (deux mains)" : ""}</span></div>
+      ${itemHtml(it, scoreItem(it, key, slotId), { worn: it.set_id ? res.counts.get(it.set_id) : undefined })}
+      ${enchantHtml(slotId, key, it)}</div>`;
   }).join("");
+  const alts = SLOTS.map((slot) => {
+    const list = candidates(slot, { ...opts }).slice(0, slot.pair ? 4 : 3);
+    const body = list.length ? list.map((x) => itemHtml(x.it, x.s)).join("") : `<div class="meta">Rien de pertinent pour cette spé.</div>`;
+    return `<details class="slot"><summary><h3>${slot.name}</h3></summary>${body}</details>`;
+  }).join("");
+  $("#bestList").innerHTML = `<div class="card summary">
+      <h2>Équipement optimal</h2>
+      <div class="meta">Combinaisons et bonus d'ensemble compris · ${esc(profile().name)}</div>
+      <div class="kpis two"><div><span>Score total</span><b>${fmt(res.score, 0)}</b></div><div><span>dont ensembles</span><b>${fmt([...res.counts].reduce((a, [sid, c]) => a + setBonusScore(sid, c, key), 0), 0)}</b></div></div>
+      ${setsSummaryHtml(res.counts, key)}
+    </div>
+    ${rows}
+    <h3 class="alt-title">Autres choix par emplacement (objet seul)</h3>
+    <div class="slots">${alts}</div>`;
 }
 
 function renderSearch() {
@@ -353,7 +546,6 @@ function parseExport(code) {
   return { cls, prof, level: Number(level) || 60, name, equipped, enchants, bags };
 }
 
-const SLOT_TO_SEARCH = { 1: 0, 2: 1, 3: 2, 15: 3, 5: 4, 9: 5, 10: 6, 6: 7, 7: 8, 8: 9, 11: 10, 12: 10, 13: 11, 14: 11, 16: 13, 17: 14, 18: 15 };
 const NO_ENCHANT_SLOTS = new Set([2, 6, 11, 12, 13, 14]);
 
 function analyze() {
@@ -364,70 +556,82 @@ function analyze() {
   if (PROFILES[d.prof]) $("#profile").value = d.prof;
   $("#maxlvl").value = d.level;
   const key = $("#profile").value;
-  const opts = { usable: true, minQ: 0, live: true };
   const p = PROFILES[key];
+  const bagSet = new Set(d.bags);
 
-  let total = 0, ilvlSum = 0, ilvlN = 0, potential = 0;
-  const cards = [], top = [], missingEnch = [];
-  const usedBag = new Set(), usedDb = new Set();
-  const equippedIds = new Set(Object.values(d.equipped));
-  for (const slotId of EXPORT_ORDER) {
-    const cur = BY_ID.get(d.equipped[slotId]);
-    const slotDef = SLOTS[SLOT_TO_SEARCH[slotId]];
-    const isTwoHand = slotId === 16 && cur?.inventory_type === "TWOHWEAPON";
-    if (slotId === 17 && BY_ID.get(d.equipped[16])?.inventory_type === "TWOHWEAPON") continue;
-    const curScore = cur ? scoreItem(cur, key, slotId) : 0;
-    total += curScore;
-    if (cur?.item_level) { ilvlSum += cur.item_level * (isTwoHand ? 2 : 1); ilvlN += isTwoHand ? 2 : 1; }
+  // configuration actuelle
+  const curCfg = {};
+  for (const [slot, id] of Object.entries(d.equipped)) { const k = EXPORT_TO_CFG[slot]; if (k) curCfg[k] = BY_ID.get(id) || null; }
+  const cur = cfgScore(curCfg, key);
+  let ilvlSum = 0, ilvlN = 0;
+  for (const [k] of CFG) { const it = curCfg[k]; if (it?.item_level && !(k === "oh" && curCfg.mh?.inventory_type === "TWOHWEAPON")) { const w = it.inventory_type === "TWOHWEAPON" ? 2 : 1; ilvlSum += it.item_level * w; ilvlN += w; } }
 
-    let bagBest = null;
-    for (const id of d.bags) {
-      const it = BY_ID.get(id);
-      if (!it || equippedIds.has(id) || usedBag.has(id) || !fitsSlot(it, slotDef, d.cls)) continue;
-      const s = scoreItem(it, key, slotId);
-      if (s > curScore + 0.05 && (!bagBest || s > bagBest.s)) bagBest = { it, s };
-    }
-    if (bagBest) usedBag.add(bagBest.it.id);
-    const searchSlot = isTwoHand ? SLOTS[12] : slotDef;
-    const dbBest = candidates(searchSlot, opts)
-      .filter((x) => x.s > curScore + 0.05 && !equippedIds.has(x.it.id) && !usedDb.has(x.it.id)).slice(0, 3);
-    if (dbBest[0] && slotDef.pair) usedDb.add(dbBest[0].it.id);
-    if (dbBest[0]) { potential += dbBest[0].s - curScore; if (dbBest[0].s - curScore >= 0.5) top.push({ slotId, cur, x: dbBest[0], gain: dbBest[0].s - curScore }); }
+  // plan optimal : tout ce qui est disponible en jeu à ton niveau, sacs compris
+  const opts = { key, cls: d.cls, lvl: d.level, usable: true, minQ: 0, live: true };
+  const best = optimize(opts, { ...curCfg });
 
-    // enchantement
+  // gain réel d'un échange, bonus d'ensemble compris
+  const swapGain = (k, it) => {
+    const t = { ...curCfg, [k]: it };
+    if (k === "mh" && it.inventory_type === "TWOHWEAPON") t.oh = null;
+    return cfgScore(t, key).score - cur.score;
+  };
+
+  const missingEnch = [], cards = [], plan = [];
+  const candsAll = cfgCandidates(opts);
+  const slotDefOf = (k) => (k === "mh" ? MH_SLOT : SLOTS[CFG.find((c) => c[0] === k)[1]]);
+  for (const [k, , slotId] of CFG) {
+    const exSlot = CFG_TO_EXPORT[k];
+    const it = curCfg[k];
+    if (k === "oh" && curCfg.mh?.inventory_type === "TWOHWEAPON") continue;
+    const tgt = best.cfg[k];
+    if (tgt && tgt.id !== it?.id && !(k === "oh" && best.cfg.mh?.inventory_type === "TWOHWEAPON")) plan.push({ k, it: tgt, inBag: bagSet.has(tgt.id) });
+    // améliorations seules (bonus d'ensemble perdus/gagnés compris)
+    const ups = candsAll[k].filter((x) => x.id !== it?.id && !Object.values(curCfg).some((c) => c?.id === x.id))
+      .map((x) => ({ x, g: swapGain(k, x) })).filter((y) => y.g > 0.05).sort((a, b) => b.g - a.g).slice(0, 3);
+    const bagUp = d.bags.map((id) => BY_ID.get(id)).filter((x) => x && fitsSlot(x, slotDefOf(k), d.cls) && canUse(x, d.cls) && (x.required_level ?? 0) <= d.level)
+      .map((x) => ({ x, g: swapGain(k, x) })).filter((y) => y.g > 0.05).sort((a, b) => b.g - a.g)[0];
+
     let enchLine = "";
-    if (!NO_ENCHANT_SLOTS.has(slotId) && cur) {
-      const curE = d.enchants[slotId] ? ENCH_BY_EFFECT.get(d.enchants[slotId]) : null;
-      const best = bestEnchant(slotId, key, cur);
+    if (!NO_ENCHANT_SLOTS.has(exSlot) && it) {
+      const curE = d.enchants[exSlot] ? ENCH_BY_EFFECT.get(d.enchants[exSlot]) : null;
+      const be = bestEnchant(exSlot, key, it);
       const curS = curE ? scoreStats(curE.stats, key) : 0;
       const curProc = curE && PROC_ENCHANTS.includes(curE.effect_id);
-      if (!d.enchants[slotId] && best) missingEnch.push(EXPORT_SLOT_NAME[slotId]);
-      enchLine = `<div class="ench">✦ ${curE ? `Enchanté : <b>${esc(curE.name)}</b>` : d.enchants[slotId] ? `Enchanté (#${d.enchants[slotId]})` : `<span class="down">Pas d'enchantement</span>`}
-        ${curProc ? ` <span class="up">✓ enchantement à effet</span>${best ? `<div class="meta">En stats, le meilleur serait ${esc(best.e.name)} (${esc(enchantStatLine(best.e))}) : à comparer en jeu.</div>` : ""}`
-          : best && (!curE || best.s > curS + 0.05) ? ` → conseillé : <b>${esc(best.e.name)}</b> <span class="meta">(${esc(enchantStatLine(best.e))})</span>` : curE ? ` <span class="up">✓</span>` : ""}</div>`;
+      if (!d.enchants[exSlot] && be) missingEnch.push(CFG_LABEL[k]);
+      enchLine = `<div class="ench">✦ ${curE ? `Enchanté : <b>${esc(curE.name)}</b>` : d.enchants[exSlot] ? `Enchanté (#${d.enchants[exSlot]})` : `<span class="down">Pas d'enchantement</span>`}
+        ${curProc ? ` <span class="up">✓ enchantement à effet</span>${be ? `<div class="meta">En stats, le meilleur serait ${esc(be.e.name)} (${esc(enchantStatLine(be.e))}) : à comparer en jeu.</div>` : ""}`
+          : be && (!curE || be.s > curS + 0.05) ? ` → conseillé : <b>${esc(be.e.name)}</b> <span class="meta">(${esc(enchantStatLine(be.e))})</span>` : curE ? ` <span class="up">✓</span>` : ""}</div>`;
     }
-
-    if (!cur && !bagBest && !dbBest.length) continue;
+    if (!it && !ups.length && !bagUp) continue;
+    const pct = (g) => (it ? (g / Math.max(1, scoreItem(it, key, slotId))) * 100 : null);
+    const brk = (x) => {
+      if (!it?.set_id || it.set_id === x.set_id) return "";
+      const lost = setBonusScore(it.set_id, cur.counts.get(it.set_id) || 0, key) - setBonusScore(it.set_id, (cur.counts.get(it.set_id) || 0) - 1, key);
+      return lost > 0 ? `⚠ casse ${esc(SETS.get(it.set_id)?.name || "l'ensemble")} (−${fmt(lost)} de bonus, déjà déduit)` : "";
+    };
     cards.push(`<div class="cslot">
-      <div class="chead"><span>${EXPORT_SLOT_NAME[slotId]}${isTwoHand ? " (deux mains)" : ""}</span><span class="score">${fmt(curScore)}</span></div>
-      ${cur ? itemHtml(cur, curScore) : `<div class="meta">${d.equipped[slotId] ? `Objet #${d.equipped[slotId]} inconnu des fichiers du jeu` : "Emplacement vide"}</div>`}
+      <div class="chead"><span>${CFG_LABEL[k]}${it?.inventory_type === "TWOHWEAPON" ? " (deux mains)" : ""}</span><span class="score">${it ? fmt(scoreItem(it, key, slotId)) : "—"}</span></div>
+      ${it ? itemHtml(it, scoreItem(it, key, slotId), { worn: it.set_id ? cur.counts.get(it.set_id) : undefined }) : `<div class="meta">${d.equipped[exSlot] ? `Objet #${d.equipped[exSlot]} inconnu des fichiers du jeu` : "Emplacement vide"}</div>`}
       ${enchLine}
-      ${bagBest ? `<div class="sub">🎒 Mieux dans tes sacs</div>${itemHtml(bagBest.it, bagBest.s, { gain: bagBest.s - curScore, pct: curScore ? (bagBest.s / curScore - 1) * 100 : null })}` : ""}
-      ${dbBest.length ? `<details class="ups"><summary>⬆ ${dbBest.length} amélioration${dbBest.length > 1 ? "s" : ""} à aller chercher</summary>${dbBest.map((x) => itemHtml(x.it, x.s, { gain: x.s - curScore, pct: curScore ? (x.s / curScore - 1) * 100 : null })).join("")}</details>` : `<div class="sub up">✓ Déjà le meilleur objet disponible</div>`}
+      ${bagUp ? `<div class="sub">🎒 Mieux dans tes sacs</div>${itemHtml(bagUp.x, scoreItem(bagUp.x, key, slotId), { gain: bagUp.g, pct: pct(bagUp.g), note: brk(bagUp.x) })}` : ""}
+      ${ups.length ? `<details class="ups"><summary>⬆ ${ups.length} amélioration${ups.length > 1 ? "s" : ""} à aller chercher</summary>${ups.map((y) => itemHtml(y.x, scoreItem(y.x, key, slotId), { gain: y.g, pct: pct(y.g), note: brk(y.x) })).join("")}</details>` : `<div class="sub up">✓ Déjà le meilleur choix disponible</div>`}
     </div>`);
   }
-  top.sort((a, b) => b.gain - a.gain);
   const avg = ilvlN ? ilvlSum / ilvlN : 0;
+  const gainAll = best.score - cur.score;
   out.innerHTML = `<div class="card summary">
       <h2>${esc(d.name)}</h2>
       <div class="meta">${esc(CLASS_FR[d.cls] || d.cls)} niveau ${d.level} · ${esc(p.name)}</div>
       <div class="kpis">
-        <div><span>Score</span><b>${fmt(total, 0)}</b></div>
+        <div><span>Score actuel</span><b>${fmt(cur.score, 0)}</b></div>
         <div><span>iLvl moyen</span><b>${fmt(avg, 1)}</b></div>
-        <div><span>Gain possible</span><b class="up">+${fmt(potential, 0)}</b></div>
+        <div><span>Score optimal</span><b class="up">${fmt(best.score, 0)}</b></div>
       </div>
       ${missingEnch.length ? `<p class="warn">✦ Sans enchantement : ${missingEnch.map(esc).join(", ")}</p>` : ""}
-      ${top.length ? `<h3>Priorités</h3><ol class="prio">${top.slice(0, 5).map((t) => `<li>${iconHtml(t.x.it, "sm")}<span><b>${EXPORT_SLOT_NAME[t.slotId]}</b> : <span class="q-${esc(t.x.it.quality)}">${esc(t.x.it.name_fr)}</span><br><span class="meta">${esc(sourceLine(t.x.it, 1))}</span></span><b class="up">+${fmt(t.gain, 0)}</b></li>`).join("")}</ol>` : ""}
+      ${setsSummaryHtml(cur.counts, key)}
+      ${plan.length ? `<h3>Plan optimal (+${fmt(gainAll, 0)}, ensembles compris)</h3><ol class="prio">${plan.map((x) => `<li>${iconHtml(x.it, "sm")}<span><b>${CFG_LABEL[x.k]}</b> : <span class="q-${esc(x.it.quality)}">${esc(x.it.name_fr)}</span>${x.inBag ? ` <span class="badge tag">dans tes sacs</span>` : ""}<br><span class="meta">${esc(sourceLine(x.it, 1))}</span></span><span></span></li>`).join("")}</ol>` : `<p class="up">✓ Ton équipement est déjà optimal avec ce qui est disponible.</p>`}
+      ${setsSummaryHtml(best.counts, key).replace("Bonus d'ensemble actifs", "Ensembles dans le plan optimal")}
     </div>
     ${cards.join("")}`;
 }
@@ -449,6 +653,7 @@ function syncTopHeight() {
 let renderTimer;
 function rerender() {
   try { localStorage.setItem("wf_profile", $("#profile").value); localStorage.setItem("wf_lvl", $("#maxlvl").value); } catch { /* */ }
+  SCORE_CACHE.clear();
   clearTimeout(renderTimer);
   renderTimer = setTimeout(() => {
     renderBest(); renderSearch();
@@ -478,7 +683,7 @@ async function main() {
   SLOTS.forEach((s, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = s.name; $("#slotFilter").appendChild(o); });
 
   try { await loadData(); } catch (e) { $("#status").textContent = "Impossible de charger les données : " + e.message; return; }
-  ["#profile", "#maxlvl", "#onlyUsable", "#onlyLive", "#hideBop", "#minQuality", "#slotFilter", "#searchUsable", "#searchLive"].forEach((s) => $(s).addEventListener("change", rerender));
+  ["#profile", "#maxlvl", "#onlyUsable", "#onlyLive", "#hideBop", "#minQuality", "#slotFilter", "#searchUsable", "#searchLive", "#useEffects"].forEach((s) => $(s)?.addEventListener("change", rerender));
   let t; $("#q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(renderSearch, 200); });
   $("#analyze").addEventListener("click", analyze);
   $("#paste")?.addEventListener("click", async () => {

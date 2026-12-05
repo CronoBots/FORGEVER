@@ -149,3 +149,15 @@ details.ups > summary { cursor: pointer; color: var(--good); font-size: 14px; fo
   input[type=checkbox] { width: 18px; height: 18px; }
   .status { font-size: 12px; }
 }
+/* v1.5 : ensembles, effets, optimal */
+.kpis.two { grid-template-columns: repeat(2, 1fr); }
+details.set { margin-top: 4px; font-size: 12px; }
+details.set > summary { cursor: pointer; color: #7fd1ff; }
+details.set ul { margin: 4px 0 0; padding-left: 18px; color: var(--muted); }
+details.set li.on { color: var(--good); }
+.spells .fr { color: #9fd8a5; }
+.note { color: #ffb86b; font-size: 12px; margin-top: 2px; }
+.badge.tag { background: #10283a; color: #7fd1ff; }
+.setsum { padding-left: 18px; margin: 4px 0; }
+.setsum li { margin-bottom: 6px; }
+.alt-title { margin-top: 22px; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .05em; }

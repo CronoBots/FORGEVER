@@ -41,6 +41,17 @@ const RANGED: Record<number, [string, number, number]> = { // type, classe, sous
   5: ["RANGEDRIGHT", 2, 19], 6: ["RELIC", 4, 8], 7: ["RELIC", 4, 7], 8: ["RELIC", 4, 9],
 };
 
+function toStats(raw: Record<string, number> | number[]): Record<string, number> {
+  const get = (k: number) => Array.isArray(raw) ? raw[k] ?? 0 : (raw as any)[String(k)] ?? 0;
+  const st: Record<string, number> = {};
+  const heal = get(4), dmg = get(5);
+  if (heal && heal === dmg) st.SPELL_POWER = heal;
+  else { if (heal) st.SPELL_HEALING_DONE = heal; if (dmg) st.SPELL_DAMAGE_DONE = dmg; }
+  const entries = Array.isArray(raw) ? raw.map((v, i) => [String(i), v] as [string, number]) : Object.entries(raw);
+  for (const [k, v] of entries) if (STAT[k] && v) st[STAT[k]] = v;
+  return st;
+}
+
 function shape(it: any) {
   let inv: string | null = SLOT[it.type] ?? null, cls = 4, sub = it.armorType ?? 0;
   if (it.type === 13) {
@@ -56,6 +67,56 @@ function shape(it: any) {
     if (r) [inv, cls, sub] = r;
   }
   return { inv, cls, sub };
+}
+
+// Convertit un texte de bonus officiel (FR) en stats. Ne renvoie rien si le texte n'est pas un bonus de stats sûr.
+// Conversions officielles (gtCombatRatings, fichiers du jeu Forever) : 1 % = toucher 10, critique 14, hâte 10,
+// expertise 10, esquive 12, parade 15, blocage 5 ; 1 point de défense = 1 de score de défense.
+function parseBonusFr(text: string): Record<string, number> {
+  const t = text.replace(/^(?:\(\d+\)\s*)?(?:Complet|Ensemble)\s*:\s*/i, "").replace(/[’]/g, "'").replace(/ /g, " ").trim();
+  const num = (s: string) => Number(s.replace(",", "."));
+  const st: Record<string, number> = {};
+  const add = (k: string, v: number) => { st[k] = (st[k] ?? 0) + v; };
+  let m: RegExpMatchArray | null;
+  const PRIMARY: Record<string, string> = { "force": "STRENGTH", "agilité": "AGILITY", "endurance": "STAMINA", "intelligence": "INTELLECT", "esprit": "SPIRIT" };
+  // +N à la Force / +N en Endurance / +N à l'Esprit / Force augmentée de N
+  if ((m = t.match(/^\+(\d+) (?:à la |à l'|en |d')?(force|agilité|endurance|intelligence|esprit)\.?$/i))) { add(PRIMARY[m[2].toLowerCase()], num(m[1])); return st; }
+  if ((m = t.match(/^(force|agilité|endurance|intelligence|esprit) augmentée? de (\d+)\.?$/i))) { add(PRIMARY[m[1].toLowerCase()], num(m[2])); return st; }
+  if ((m = t.match(/^\+(\d+) à toutes les caractéristiques\.?$/i))) { for (const k of Object.values(PRIMARY)) add(k, num(m[1])); return st; }
+  // Défense
+  if ((m = t.match(/^défense augmentée de (\d+)\.?$/i)) || (m = t.match(/^\+(\d+) (?:à la |en )défense\.?$/i))) { add("DEFENSE_SKILL_RATING", num(m[1])); return st; }
+  // Puissance d'attaque
+  if ((m = t.match(/^\+(\d+) à la puissance d'attaque à distance\.?$/i))) { add("RANGED_ATTACK_POWER", num(m[1])); return st; }
+  if ((m = t.match(/^\+(\d+) à la puissance d'attaque\.?$/i)) || (m = t.match(/^augmente (?:votre |la )?puissance d'attaque de (\d+)(?: pour vous et votre familier)?\.?$/i))) { add("ATTACK_POWER", num(m[1])); return st; }
+  // Toucher / critique (%)
+  if (/toucher/i.test(t) && !/critique/i.test(t) && (m = t.match(/de (\d+(?:,\d+)?) ?%/))) { add("HIT_RATING", Math.round(num(m[1]) * 10)); return st; }
+  if (/coup critique/i.test(t) && !/toucher/i.test(t) && !/soins|chance de soigner/i.test(t) && (m = t.match(/(\d+(?:,\d+)?) ?%/))) { add("CRIT_RATING", Math.round(num(m[1]) * 14)); return st; }
+  if (/esquiver/i.test(t) && (m = t.match(/(\d+(?:,\d+)?) ?%/))) { add("DODGE_RATING", Math.round(num(m[1]) * 12)); return st; }
+  if (/parer/i.test(t) && (m = t.match(/(\d+(?:,\d+)?) ?%/))) { add("PARRY_RATING", Math.round(num(m[1]) * 15)); return st; }
+  if (/^augmente vos chances de bloquer/i.test(t) && (m = t.match(/(\d+(?:,\d+)?) ?%/))) { add("BLOCK_RATING", Math.round(num(m[1]) * 5)); return st; }
+  // Sorts
+  if ((m = t.match(/soins.*?maximum de (\d+).*dégâts.*?maximum de (\d+)/i))) { add("SPELL_HEALING_DONE", num(m[1])); add("SPELL_DAMAGE_DONE", num(m[2])); return st; }
+  if (/dégâts et (?:les )?soins/i.test(t) && (m = t.match(/(?:maximum de|de) (\d+)/i))) { add("SPELL_POWER", num(m[1])); return st; }
+  if (/^augmente les soins/i.test(t) && !/dégâts/i.test(t) && (m = t.match(/(?:maximum de|de) (\d+)/i))) { add("SPELL_HEALING_DONE", num(m[1])); return st; }
+  const SCHOOL: Record<string, string> = { "feu": "FIRE", "givre": "FROST", "ombre": "SHADOW", "nature": "NATURE", "arcanes": "ARCANE", "sacré": "HOLY" };
+  if ((m = t.match(/dégâts infligés par les sorts et effets (?:de |du |d'|des )(feu|givre|ombre|nature|arcanes|sacré).*?(?:maximum de|de) (\d+)/i))) { add(`BONUS_STAT_${SCHOOL[m[1].toLowerCase()]}_DAMAGE_DONE`, num(m[2])); return st; }
+  if (/^augmente les dégâts infligés par les sorts/i.test(t) && (m = t.match(/(?:maximum de|de) (\d+)/i))) { add("SPELL_DAMAGE_DONE", num(m[1])); return st; }
+  // Mana
+  if ((m = t.match(/^rend (\d+) points? de mana toutes les 5 s(?:ec)?\.?$/i))) { add("MANA_REGENERATION", num(m[1])); return st; }
+  if ((m = t.match(/^rend (\d+) points? de vie toutes les 5 s(?:ec)?\.?$/i))) { add("HEALTH_REGEN", num(m[1])); return st; }
+  // Armure
+  if ((m = t.match(/^\+(\d+) (?:à l'|en )armure\.?$/i)) || (m = t.match(/^armure augmentée de (\d+)\.?$/i))) { add("EXTRA_ARMOR", num(m[1])); return st; }
+  return st;
+}
+
+// Valeur moyenne d'un effet à stats : « Utiliser » = durée / temps de recharge ; proc à N par minute = 1 - e^(-N·durée).
+// Les procs à chance fixe dépendent de la vitesse d'attaque : non estimés.
+function effectUptime(e: any): number | null {
+  const dur = (e.effectDurationMs ?? 0) / 1000;
+  if (!dur) return null;
+  if (e.onUse?.cooldownMs) return Math.min(1, dur / Math.max(dur, e.onUse.cooldownMs / 1000));
+  if (e.proc?.ppm && !e.proc.icdMs) return 1 - Math.exp(-e.proc.ppm * dur / 60);
+  return null;
 }
 
 async function blizzardToken(): Promise<string> {
@@ -97,17 +158,15 @@ const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 
 Deno.serve(async (req) => {
   const force = new URL(req.url).searchParams.get("force") === "1";
-  const head = await fetch(`https://api.github.com/repos/${REPO}/commits/${BRANCH}`, {
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "wowforever-sync" },
-  });
-  if (!head.ok) return Response.json({ ok: false, error: `github ${head.status}` }, { status: 502 });
-  const sha: string = (await head.json()).sha;
+  // Fichier brut (pas l'API GitHub, limitée par IP) ; on détecte les changements par empreinte du contenu.
+  const r = await fetch(`https://raw.githubusercontent.com/${REPO}/${BRANCH}/assets/database/db.json`);
+  if (!r.ok) return Response.json({ ok: false, error: `db.json ${r.status}` }, { status: 502 });
+  const text = await r.text();
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  const sha = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
   const { data: state } = await sb.from("wf_sync").select("sources_commit").eq("id", "sources").single();
   if (!force && state?.sources_commit === sha) return Response.json({ ok: true, msg: "déjà à jour", sha });
-
-  const r = await fetch(`https://raw.githubusercontent.com/${REPO}/${sha}/assets/database/db.json`);
-  if (!r.ok) return Response.json({ ok: false, error: `db.json ${r.status}` }, { status: 502 });
-  const db = await r.json();
+  const db = JSON.parse(text);
 
   const zones = new Map<number, string>(db.zones.map((z: any) => [z.id, z.name]));
   const npcs = new Map<number, string>(db.npcs.map((n: any) => [n.id, n.name]));
@@ -141,17 +200,25 @@ Deno.serve(async (req) => {
     out.push(...srcList(srcs));
     const so = it.scalingOptions?.["0"] ?? {};
     const raw: Record<string, number> = so.stats ?? {};
-    const stats: Record<string, number> = {};
     // 4 = soins, 5 = dégâts des sorts : égaux = « puissance des sorts » (dégâts et soins)
-    const heal = raw["4"] ?? 0, dmg = raw["5"] ?? 0;
-    if (heal && heal === dmg) stats.SPELL_POWER = heal;
-    else { if (heal) stats.SPELL_HEALING_DONE = heal; if (dmg) stats.SPELL_DAMAGE_DONE = dmg; }
-    for (const [k, v] of Object.entries(raw)) if (STAT[k] && v) stats[STAT[k]] = v;
+    const stats = toStats(raw);
     const { inv, cls, sub } = shape(it);
+    // effets « Utiliser » / procs à stats, valeur moyenne estimée
+    const effects: any[] = [];
+    const effAvg: Record<string, number> = {};
+    for (const e of it.itemEffects ?? []) {
+      const est = e.scalingOptions?.["0"]?.stats ? toStats(e.scalingOptions["0"].stats) : {};
+      const up = Object.keys(est).length ? effectUptime(e) : null;
+      const name = String(e.buffName ?? "").replace(/\s*\(\d+\)$/, "");
+      effects.push({ n: name, k: e.onUse ? "use" : e.proc ? "proc" : "equip", s: est, up: up == null ? null : Math.round(up * 1000) / 1000,
+        cd: e.onUse?.cooldownMs ? e.onUse.cooldownMs / 1000 : null, d: e.effectDurationMs ? e.effectDurationMs / 1000 : null, ppm: e.proc?.ppm ?? null });
+      if (up != null) for (const [k, v] of Object.entries(est)) effAvg[k] = Math.round(((effAvg[k] ?? 0) + v * up) * 10) / 10;
+    }
     return {
       id: it.id, name: it.name, quality: QUALITY[it.quality ?? 1], ilvl: so.ilvl ?? null, req_level: it.reqLvl ?? null,
       inventory_type: inv, item_class: cls, item_subclass: sub, stats, armor: raw["27"] ?? null,
       dps: so.unroundedDps ?? null, speed: it.weaponSpeed ?? null, allowed: it.classAllowlist ?? null, icon: it.icon ?? null,
+      set_id: it.setId ?? null, effects: effects.length ? effects : null, effect_stats: Object.keys(effAvg).length ? effAvg : null,
       phase: it.phase ?? 2, available_from: it.phase === 1 && !anyOpen && gatedDate ? gatedDate : null, sources: out,
     };
   });
@@ -164,12 +231,7 @@ Deno.serve(async (req) => {
   }
   // Enchantements : stats des fichiers du jeu, noms français via l'API Blizzard
   const ench = (db.enchants ?? []).map((e: any) => {
-    const st: Record<string, number> = {};
-    const arr: number[] = e.stats ?? [];
-    const heal = arr[4] ?? 0, dmg = arr[5] ?? 0;
-    if (heal && heal === dmg) st.SPELL_POWER = heal;
-    else { if (heal) st.SPELL_HEALING_DONE = heal; if (dmg) st.SPELL_DAMAGE_DONE = dmg; }
-    arr.forEach((v, i) => { if (v && STAT[String(i)]) st[STAT[String(i)]] = v; });
+    const st = toStats(e.stats ?? []);
     return {
       key: `${e.spellId}:${e.type}:${e.enchantType ?? 0}`, spell_id: e.spellId, effect_id: e.effectId, item_id: e.itemId ?? null,
       name_en: e.name, slot_type: e.type, extra_types: e.extraTypes ?? null, enchant_type: e.enchantType ?? 0, stats: st,
@@ -182,7 +244,41 @@ Deno.serve(async (req) => {
   let named = 0;
   try { named = await frenchEnchantNames(); } catch (_) { /* les noms anglais restent */ }
 
-  const msg = `${rows.length} objets et ${uniq.length} enchantements des fichiers du jeu (WoWSims ${sha.slice(0, 7)}), ${updated} objets écrits, ${named} noms FR`;
+  // Ensembles : membres d'après les fichiers du jeu, bonus d'après l'API officielle (texte FR converti en stats)
+  const setMap = new Map<number, { name: string; ids: number[] }>();
+  for (const it of db.items) {
+    if (!it.setId) continue;
+    if (!setMap.has(it.setId)) setMap.set(it.setId, { name: it.setName ?? null, ids: [] });
+    setMap.get(it.setId)!.ids.push(it.id);
+  }
+  const setRows: any[] = [];
+  let setsApi = 0;
+  try {
+    const tok = await blizzardToken();
+    const ids = [...setMap.keys()];
+    for (let i = 0; i < ids.length; i += 8) {
+      await Promise.all(ids.slice(i, i + 8).map(async (sid) => {
+        const g = setMap.get(sid)!;
+        const row: any = { set_id: sid, name_fr: null, name_en: g.name, item_ids: g.ids, bonuses: null, source: "game" };
+        const r = await fetch(`https://eu.api.blizzard.com/data/wow/item-set/${sid}?namespace=static-forever-eu&locale=fr_FR`,
+          { headers: { Authorization: `Bearer ${tok}` } });
+        if (r.ok) {
+          const j = await r.json();
+          row.name_fr = j?.name ?? null;
+          row.bonuses = (j?.effects ?? []).map((e: any) => ({ c: e.required_count, t: e.display_string, s: parseBonusFr(String(e.display_string ?? "")) }));
+          row.source = "api";
+          setsApi++;
+        }
+        setRows.push(row);
+      }));
+    }
+  } catch (_) { /* sans jeton : membres seulement */ }
+  if (setRows.length) {
+    const { error: sErr } = await sb.rpc("wf_apply_sets", { payload: setRows });
+    if (sErr) return Response.json({ ok: false, error: sErr.message }, { status: 500 });
+  }
+
+  const msg = `${rows.length} objets et ${uniq.length} enchantements des fichiers du jeu (WoWSims, empreinte ${sha.slice(0, 7)}), ${updated} objets écrits, ${named} noms FR, ${setRows.length} ensembles (${setsApi} avec bonus officiels)`;
   await sb.from("wf_sync").update({ sources_commit: sha, last_run_at: new Date().toISOString(), last_message: msg }).eq("id", "sources");
   return Response.json({ ok: true, msg });
 });

@@ -58,9 +58,8 @@ ns.STAT_LABELS = {
 -- Ces stats sont pondérées « par 1 % » puis converties en points de score.
 ns.PERCENT_STATS = { HIT = true, CRIT = true, HASTE = true, EXP = true }
 
--- Conversion de secours (points -> 1 %) utilisée seulement si le client ne la fournit pas
--- (le client la fournit dès que tu as un peu de la stat sur ton équipement).
--- HIT 10 et CRIT 14 = valeurs Forever au niveau 60 relevées sur le client ; HASTE et EXP : inconnues, 10 par défaut.
+-- Conversions officielles (table gtCombatRatings des fichiers du jeu Forever, identique du niveau 1 à 60) :
+-- 1 % = toucher 10, critique 14, hâte 10, expertise 10. Utilisées si le client ne fournit pas sa propre conversion.
 ns.RATING_FALLBACK = { HIT = 10, CRIT = 14, HASTE = 10, EXP = 10 }
 
 -- Plafonds de toucher contre un boss de raid, lus sur la feuille de personnage du client Forever

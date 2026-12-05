@@ -45,6 +45,7 @@
       <label><input type="checkbox" id="onlyLive" checked> Disponibles en jeu maintenant</label>
       <label><input type="checkbox" id="onlyUsable" checked> Portables par ma classe</label>
       <label><input type="checkbox" id="hideBop"> Masquer les objets liés quand ramassés</label>
+      <label><input type="checkbox" id="useEffects" checked> Compter les effets estimés</label>
       <label>Qualité min.
         <select id="minQuality">
           <option value="0">Toutes</option><option value="2" selected>Bonne (verte)</option>
@@ -98,6 +99,10 @@
           <a href="https://swingtimer.com/wow-forever/stat-weights/" target="_blank" rel="noopener">swingtimer.com</a>
           (build 1.60.1.71139, calcul du 2026-12-03, 20 000 combats par build).</li>
         <li><b>Conversions</b> : 14 points de critique = 1 % (vérifié avec l'API : les Gantelets diablosaures passent de « +1 % de critique » en Classic à 14 de critique dans Forever). 10 points de toucher = 1 % (vérifié de la même façon : le Talisman de perfidie de Prestor passe de « +1 % de toucher » à 10 de toucher).</li>
+        <li><b>Ensembles</b> : pièces d'après les fichiers du jeu ; bonus d'après l'API officielle Blizzard (texte français de chaque bonus), convertis en stats quand le texte est une stat simple (ex. « +20 à la force », « Améliore vos chances de toucher de 1,0 % » = 10 de toucher). Les bonus à effet sont affichés mais pas chiffrés.</li>
+        <li><b>Conversions officielles</b> (table gtCombatRatings des fichiers du jeu Forever, identique du niveau 1 au 60) : 1 % = 10 toucher, 14 critique, 10 hâte, 10 expertise, 12 esquive, 15 parade, 5 blocage.</li>
+        <li><b>Effets d'objets</b> (fichiers du jeu via WoWSims) : les effets qui donnent des stats sont comptés à leur valeur moyenne estimée — « Utiliser » = durée ÷ temps de recharge, procs à N par minute = 1 − e^(−N × durée). Les procs de dégâts et à chance fixe ne sont pas chiffrés. Case « Compter les effets estimés » pour les exclure.</li>
+        <li><b>Optimisation</b> : l'équipement optimal part du meilleur objet par emplacement puis teste tous les échanges et les ensembles de 2, 3, 4… pièces, et garde chaque changement qui augmente le score total (bonus d'ensemble compris).</li>
         <li><b>Enchantements</b> : fichiers du jeu via WoWSims Forever (stats et disponibilité), noms français via l'API Blizzard. Le conseil choisit l'enchantement disponible qui apporte le plus selon les poids de ta spé ; les enchantements à effet (Croisé, Arme ardente…) ne se chiffrent pas en stats et sont listés à part.</li>
         <li><b>Icônes</b> : serveur d'images officiel de Blizzard.</li>
         <li><b>Règles du jeu</b> : 14 PA = 1 DPS d'arme, d'où un poids de 14 pour le DPS de l'arme (0 pour les druides farouches et les lanceurs de sorts).</li>

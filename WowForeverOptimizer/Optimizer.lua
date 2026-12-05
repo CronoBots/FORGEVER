@@ -78,7 +78,7 @@ function ns:ComputeBestSet()
     for _, it in ipairs(bags) do
       local slots = ns.LOC_SLOTS[it.loc]
       if slots and #slots == 1 and slots[1] == slot then
-        local s = sc(it, slot, cur)
+        local s = sc(it, slot, cur) + self:SetDelta(it.link, { slot }) -- bonus d'ensemble gagnés ou perdus
         if s > bestScore + EPS then best, bestScore = it, s end
       end
     end

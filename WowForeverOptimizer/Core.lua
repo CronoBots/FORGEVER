@@ -279,6 +279,75 @@ function ns:ScoreItem(link, opts)
   return score, stats
 end
 
+---------------------------------------------------------------------------
+-- Ensembles (bonus officiels convertis en stats, voir SetsData.lua)
+---------------------------------------------------------------------------
+-- Score d'un tableau de stats (sans plafond de toucher) pour le profil donné
+function ns:StatsScore(stats, key)
+  key = key or self:GetProfileKey()
+  local w = self:GetWeights(key)
+  local s = 0
+  for stat, val in pairs(stats or {}) do
+    local weight = w[stat] or 0
+    if weight ~= 0 then
+      if ns.PERCENT_STATS[stat] then weight = weight / self:RatingPerPercent(stat) end
+      s = s + weight * val
+    end
+  end
+  return s
+end
+
+function ns:SetBonusValue(setId, count, key)
+  local set = ns.SETS and ns.SETS[setId]
+  if not set or count < 2 then return 0 end
+  local s = 0
+  for _, b in ipairs(set.b) do
+    if b[1] <= count then s = s + self:StatsScore(b[2], key) end
+  end
+  return s
+end
+
+function ns:ItemSetID(link)
+  local id = ns.GetItemID(link)
+  return id and ns.ITEM_SET and ns.ITEM_SET[id] or nil
+end
+
+-- Pièces de chaque ensemble portées (en ignorant les emplacements donnés)
+function ns:EquippedSetCounts(exclude)
+  local counts, seen = {}, {}
+  for slot = 1, 18 do
+    if not (exclude and exclude[slot]) then
+      local link = GetInventoryItemLink("player", slot)
+      local id = link and ns.GetItemID(link)
+      local sid = id and ns.ITEM_SET and ns.ITEM_SET[id]
+      if sid and not seen[id] then
+        seen[id] = true
+        counts[sid] = (counts[sid] or 0) + 1
+      end
+    end
+  end
+  return counts
+end
+
+-- Variation des bonus d'ensemble si « link » remplace les emplacements « slots »
+function ns:SetDelta(link, slots)
+  if not ns.SETS then return 0 end
+  local key = self:GetProfileKey()
+  local exclude = {}
+  for _, sl in ipairs(slots) do exclude[sl] = true end
+  local before = self:EquippedSetCounts(nil)
+  local after = self:EquippedSetCounts(exclude)
+  local sid = link and self:ItemSetID(link)
+  if sid then after[sid] = (after[sid] or 0) + 1 end
+  local delta, touched = 0, {}
+  for k in pairs(before) do touched[k] = true end
+  for k in pairs(after) do touched[k] = true end
+  for k in pairs(touched) do
+    delta = delta + self:SetBonusValue(k, after[k] or 0, key) - self:SetBonusValue(k, before[k] or 0, key)
+  end
+  return delta
+end
+
 -- Compare un objet à ce qui est porté. Renvoie newScore, oldScore, label
 function ns:CompareToEquipped(link)
   local equipLoc = ns.GetEquipLoc(link)
@@ -294,7 +363,7 @@ function ns:CompareToEquipped(link)
   if slots and #slots == 1 then
     local s = slots[1]
     local cur = eq(s)
-    return score(link, s, cur), score(cur, s, cur), ns.SLOT_NAMES[s]
+    return score(link, s, cur) + self:SetDelta(link, { s }), score(cur, s, cur), ns.SLOT_NAMES[s]
   elseif slots and #slots == 2 then
     local a, b = eq(slots[1]), eq(slots[2])
     local sa, sb = score(a, slots[1], a), score(b, slots[2], b)
@@ -303,19 +372,19 @@ function ns:CompareToEquipped(link)
     end
     local worst, worstScore, worstSlot = a, sa, slots[1]
     if sb < sa then worst, worstScore, worstSlot = b, sb, slots[2] end
-    return score(link, worstSlot, worst), worstScore, ns.SLOT_NAMES[worstSlot]
+    return score(link, worstSlot, worst) + self:SetDelta(link, { worstSlot }), worstScore, ns.SLOT_NAMES[worstSlot]
   elseif ns.TWOH_LOCS[equipLoc] then
     local mh, oh = eq(16), eq(17)
     local old = score(mh, 16, mh) + score(oh, 17, oh)
     local repHit = self:HitOf(mh) + self:HitOf(oh)
-    local new = self:ScoreItem(link, { slot = 16, replacedHit = repHit }) or 0
+    local new = (self:ScoreItem(link, { slot = 16, replacedHit = repHit }) or 0) + self:SetDelta(link, { 16, 17 })
     return new, old, "deux mains"
   elseif ns.MH_LOCS[equipLoc] then
     local mh = eq(16)
-    return score(link, 16, mh), score(mh, 16, mh), ns.SLOT_NAMES[16]
+    return score(link, 16, mh) + self:SetDelta(link, { 16 }), score(mh, 16, mh), ns.SLOT_NAMES[16]
   elseif ns.OH_LOCS[equipLoc] then
     local oh = eq(17)
-    return score(link, 17, oh), score(oh, 17, oh), ns.SLOT_NAMES[17]
+    return score(link, 17, oh) + self:SetDelta(link, { 17 }), score(oh, 17, oh), ns.SLOT_NAMES[17]
   end
   return nil
 end

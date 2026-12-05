@@ -3,7 +3,7 @@
 Deux outils pour **World of Warcraft: Forever** :
 
 - **`WowForeverOptimizer/`** : l'addon en jeu (scores dans les infobulles, analyse des sacs, équipement automatique, export).
-- **`docs/`** : le site compagnon, pensé pour mobile (meilleur équipement par emplacement, recherche d'objets, analyse de personnage). Il ne propose par défaut que les objets **disponibles en jeu maintenant**.
+- **`docs/`** : le site compagnon, pensé pour mobile. Il calcule l'**équipement optimal complet** (combinaisons et bonus d'ensemble compris), propose les enchantements, recherche les objets et analyse ton personnage. Par défaut, il ne propose que les objets **disponibles en jeu maintenant**.
 - **`supabase/functions/`** : les synchros, qui tournent dans Supabase.
   - `wowforever-sync-sources` (chaque jour) : objets et disponibilité tirés des fichiers du jeu, via la base open source [WoWSims Forever](https://github.com/wowsims/forever). La phase de chaque objet est déduite de ses sources (butin, quêtes, artisanat, vendeurs, réputation).
   - `wowforever-sync-items` (en continu) : API officielle Blizzard (`static-forever-eu`), pour les noms français, les effets et la liaison. La clé API reste dans les secrets Supabase et n'apparaît jamais dans ce repo.
@@ -70,8 +70,15 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 
 **Plafonds de toucher** (contre un boss de raid) : mêlée 8 %, distance 8 %, sorts 17 %. Ce sont les valeurs affichées sur la feuille de personnage du client Forever. Tu peux les changer avec `/wfo cap`.
 
+## Ensembles, effets et conversions (v1.5)
+
+- **Ensembles :** les pièces viennent des fichiers du jeu, les bonus du texte officiel de l'API Blizzard. Les bonus de stats simples sont convertis en stats (222 bonus sur 407) ; les bonus à effet sont affichés sans être chiffrés. L'addon connaît les 116 ensembles qui ont des bonus chiffrables (`SetsData.lua`).
+- **Optimisation globale (site) :** l'outil part du meilleur objet par emplacement, puis teste chaque échange, les paires d'armes et les ensembles de 2, 3, 4… pièces. Il garde tout changement qui augmente le score total.
+- **Addon :** chaque comparaison tient compte des bonus d'ensemble gagnés ou perdus.
+- **Effets d'objets :** les effets qui donnent des stats sont comptés à leur valeur moyenne estimée (« Utiliser » = durée ÷ recharge ; proc à N par minute = 1 − e^(−N × durée)).
+- **Conversions officielles :** table gtCombatRatings des fichiers du jeu Forever : 1 % = 10 toucher, 14 critique, 10 hâte, 10 expertise, 12 esquive, 15 parade, 5 blocage.
+
 ## Limites connues
 
-- Les enchantements, gemmes et bonus de set ne sont pas comptés.
-- Les effets « Utiliser : » et « Chance au toucher : » des bijoux ne sont pas chiffrés.
+- Les procs de dégâts et les bonus d'ensemble à effet ne sont pas chiffrés.
 - Si une stat d'objet n'est pas reconnue, `/wfo stats` l'affiche en orange. Signale-la pour qu'on l'ajoute dans `Data.lua`.
