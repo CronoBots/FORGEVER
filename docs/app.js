@@ -344,8 +344,8 @@ function setHtml(item, wornCount) {
   const n = set.item_ids?.length || 0;
   const bonus = set.bonuses.map((b) => {
     const on = wornCount != null && b.c <= wornCount;
-    const val = Object.keys(b.s || {}).length ? "" : " <i>(effet non chiffré)</i>";
-    return `<li class="${on ? "on" : ""}">${esc(b.t)}${val}</li>`;
+    const val = Object.keys(b.s || {}).length ? (b.src === "jeu" ? ` <span class="tt-chk" title="Valeur lue dans les fichiers du jeu">✓</span>` : "") : " <i>(effet non chiffré)</i>";
+    return `<li class="${on ? "on" : ""}">${esc(b.t || `(${b.c}) ${statText(b.s)}`).replace(/\n/g, "<br>")}${val}</li>`;
   }).join("");
   return `<details class="set"><summary>⬡ ${esc(set.name)}${wornCount != null ? ` · ${wornCount}/${n} portés` : ` · ${n} pièces`}</summary>${bonus ? `<ul>${bonus}</ul>` : `<div class="meta">Bonus non publiés par l'API officielle.</div>`}</details>`;
 }
@@ -507,10 +507,138 @@ function setsSummaryHtml(counts, profKey) {
     const act = setActiveBonuses(sid, c);
     if (!act.length) continue;
     const val = setBonusScore(sid, c, profKey);
-    lines.push(`<li><b>${esc(set.name)}</b> (${c}/${set.item_ids?.length || "?"})${val ? ` <span class="up">+${fmt(val)}</span>` : ""}<div class="meta">${act.map((b) => esc(b.t)).join("<br>")}</div></li>`);
+    lines.push(`<li><b>${esc(set.name)}</b> (${c}/${set.item_ids?.length || "?"})${val ? ` <span class="up">+${fmt(val)}</span>` : ""}<div class="meta">${act.map((b) => esc(b.t || `(${b.c}) ${statText(b.s)}`).replace(/\n/g, "<br>")).join("<br>")}</div></li>`);
   }
   return lines.length ? `<h3>Bonus d'ensemble actifs</h3><ul class="setsum">${lines.join("")}</ul>` : "";
 }
+
+
+// ---------- Présentation façon armurerie officielle ----------
+// Disposition de l'armurerie : 8 emplacements à gauche, 8 à droite, les armes en bas.
+const DOLL_LEFT = ["head", "neck", "shoulder", "back", "chest", "shirt", "tabard", "wrist"];
+const DOLL_RIGHT = ["hands", "waist", "legs", "feet", "ring1", "ring2", "trinket1", "trinket2"];
+const DOLL_BOTTOM = ["mh", "oh", "ranged"];
+const DOLL_ORDER = [...DOLL_LEFT, ...DOLL_RIGHT, ...DOLL_BOTTOM].filter((k) => k !== "shirt" && k !== "tabard");
+const BIND_FR = { ON_ACQUIRE: "Lié quand ramassé", ON_EQUIP: "Lié quand équipé", ON_USE: "Lié quand utilisé", QUEST: "Objet de quête", TO_ACCOUNT: "Lié au compte" };
+const INV_FR = {
+  HEAD: "Tête", NECK: "Cou", SHOULDER: "Épaules", CLOAK: "Dos", CHEST: "Torse", ROBE: "Torse", WRIST: "Poignets",
+  HAND: "Mains", WAIST: "Taille", LEGS: "Jambes", FEET: "Pieds", FINGER: "Doigt", TRINKET: "Bijou",
+  WEAPON: "À une main", WEAPONMAINHAND: "Main droite", WEAPONOFFHAND: "Main gauche", TWOHWEAPON: "Deux mains",
+  SHIELD: "Main gauche", HOLDABLE: "Tenu en main gauche", RANGED: "À distance", RANGEDRIGHT: "À distance",
+  THROWN: "Armes de jet", RELIC: "Relique",
+};
+// Libellés des fiches officielles (blanc = caractéristiques, vert = le reste)
+const TIP_FR = {
+  ...STAT_FR, ATTACK_POWER: "Puissance d'attaque", RANGED_ATTACK_POWER: "Puissance d'attaque à distance",
+  SPELL_POWER: "Puissance des sorts", CRIT_RATING: "Score de crit.", HASTE_RATING: "Score de hâte",
+  BLOCK_VALUE: "Valeur de blocage", MANA_REGENERATION: "mana toutes les 5 s", HEALTH_REGEN: "vie toutes les 5 s",
+  EXTRA_ARMOR: "Armure", FIRE_RESISTANCE: "Résistance au Feu", NATURE_RESISTANCE: "Résistance à la Nature",
+  FROST_RESISTANCE: "Résistance au Givre", SHADOW_RESISTANCE: "Résistance à l'Ombre", ARCANE_RESISTANCE: "Résistance aux Arcanes",
+  HEALTH: "points de vie",
+};
+const WHITE_STATS = new Set(["STRENGTH", "AGILITY", "STAMINA", "INTELLECT", "SPIRIT", "FIRE_RESISTANCE", "NATURE_RESISTANCE", "FROST_RESISTANCE", "SHADOW_RESISTANCE", "ARCANE_RESISTANCE"]);
+const DOLL = {}; // contexte de chaque mannequin affiché : objets et analyse par emplacement
+
+function tipStat(k, v) {
+  const n = Number.isInteger(v) ? v : fmt(v, 1);
+  return `+${n} ${TIP_FR[k] || k.toLowerCase().replace(/_/g, " ")}`;
+}
+
+// Fiche d'objet présentée comme celle de l'armurerie officielle
+function tooltipHtml(item, opts = {}) {
+  const q = esc(item.quality || "COMMON");
+  const isArmor = item.item_class === 4 && [1, 2, 3, 4, 6].includes(item.item_subclass);
+  const right = item.item_class === 2 || isArmor ? subclassName(item) : "";
+  const st = normStats(item.stats);
+  const white = Object.entries(st).filter(([k]) => WHITE_STATS.has(k));
+  const green = Object.entries(st).filter(([k]) => !WHITE_STATS.has(k));
+  const lines = [];
+  lines.push(`<div class="tt-name q-${q}">${esc(item.name_fr)}</div>`);
+  if (BIND_FR[item.binding]) lines.push(`<div>${BIND_FR[item.binding]}</div>`);
+  lines.push(`<div class="tt-row"><span>${esc(INV_FR[item.inventory_type] || "")}</span><span>${esc(right)}</span></div>`);
+  if (item.weapon_dps) lines.push(`<div class="tt-row"><span>(${fmt(item.weapon_dps)} dégâts par seconde)</span><span>Vitesse ${fmt(item.weapon_speed, 2)}</span></div>`);
+  if (item.armor) lines.push(`<div>${item.armor} Armure</div>`);
+  for (const [k, v] of white) lines.push(`<div>${esc(tipStat(k, v))}</div>`);
+  for (const [k, v] of green) lines.push(`<div class="tt-g">${esc(tipStat(k, v))}</div>`);
+  // Effets : texte officiel FR si l'API l'a, sinon l'effet des fichiers du jeu
+  const official = item.spells || [];
+  for (const sp of official) lines.push(`<div class="tt-g">${esc(sp)}</div>`);
+  if (!official.length) for (const e of item.effects || []) {
+    if (e.k === "equip" && !Object.keys(e.s || {}).length) continue;
+    const kind = e.k === "use" ? "Utiliser" : e.k === "proc" ? "Chances quand vous touchez" : "Équipé";
+    const val = Object.keys(e.s || {}).length ? ` (${esc(statText(e.s))}${e.d ? ` pendant ${e.d} s` : ""})` : "";
+    lines.push(`<div class="tt-g">${kind} : ${esc(e.n)}${val}</div>`);
+  }
+  // Ensemble
+  const set = item.set_id ? SETS.get(item.set_id) : null;
+  if (set) {
+    const worn = opts.worn ?? 0, ids = set.item_ids || [];
+    lines.push(`<div class="tt-set">${esc(set.name)} (${worn}/${ids.length})</div>`);
+    for (const id of ids) {
+      const m = BY_ID.get(id);
+      if (m) lines.push(`<div class="tt-piece${opts.wornIds?.has(id) ? " on" : ""}">${esc(m.name_fr)}</div>`);
+    }
+    for (const b of set.bonuses) {
+      const on = worn >= b.c;
+      // Texte officiel (une ligne par effet du palier), sinon la valeur lue dans les fichiers du jeu
+      const txt = b.t ? b.t.split("\n").map((l) => l.replace(/^\(\d+\)\s*/, "")).join(" · ") : `Ensemble : ${statText(b.s)}`;
+      const check = b.src === "jeu" ? (b.chk === "ecart" ? ` <span class="tt-chk bad" title="Le texte officiel et les fichiers du jeu ne donnent pas la même valeur">≠</span>` : ` <span class="tt-chk" title="Valeur lue dans les fichiers du jeu${b.chk === "ok" ? ", identique au texte officiel" : ""}">✓</span>`) : "";
+      lines.push(`<div class="tt-bonus${on ? " on" : ""}">(${b.c}) ${esc(txt)}${check}</div>`);
+    }
+  }
+  if (item.required_level > 1) lines.push(`<div class="tt-sp">Niveau ${item.required_level} requis</div>`);
+  lines.push(`<div class="tt-ilvl">Niveau d'objet ${item.item_level ?? "?"}</div>`);
+  return `<div class="tt">${iconHtml(item, "lg")}${lines.join("")}</div>`;
+}
+
+function dollSlotHtml(id, k, item, mark = {}) {
+  if (k === "shirt" || k === "tabard") return `<div class="dslot deco" aria-hidden="true"></div>`;
+  const label = CFG_LABEL[k];
+  if (!item) return `<button class="dslot empty" data-doll="${id}" data-k="${k}" aria-label="${esc(label)} : vide"><span>${esc(label)}</span></button>`;
+  return `<button class="dslot b-${esc(item.quality)}" data-doll="${id}" data-k="${k}" aria-label="${esc(label)} : ${esc(item.name_fr)}">
+    ${item.icon ? `<img src="${ICON(item.icon)}" alt="" loading="lazy" decoding="async">` : ""}
+    <span class="ilvl">${item.item_level ?? ""}</span>
+    ${mark.up ? `<span class="mk up" title="Amélioration disponible">▲</span>` : ""}
+    ${mark.ench ? `<span class="mk ench" title="Pas d'enchantement">✦</span>` : ""}
+  </button>`;
+}
+
+// Mannequin : objets par emplacement, analyse affichée dans la fiche au toucher
+function dollHtml(id, cfg, { title = "", subtitle = "", kpis = "", marks = {}, extra = {}, worn = new Map() } = {}) {
+  const twoHand = cfg.mh?.inventory_type === "TWOHWEAPON";
+  const items = { ...cfg };
+  if (twoHand) items.oh = null;
+  const wornIds = new Set(Object.values(items).filter(Boolean).map((x) => x.id));
+  DOLL[id] = { items, extra, worn, wornIds };
+  const col = (keys) => keys.map((k) => dollSlotHtml(id, k, items[k], marks[k])).join("");
+  return `<div class="doll">
+    <div class="dcol">${col(DOLL_LEFT)}</div>
+    <div class="dcenter"><div class="dtitle">${title}</div><div class="dsub">${subtitle}</div>${kpis}</div>
+    <div class="dcol">${col(DOLL_RIGHT)}</div>
+    <div class="dbottom">${col(DOLL_BOTTOM)}</div>
+  </div>`;
+}
+
+function openSheet(id, k) {
+  const ctx = DOLL[id];
+  if (!ctx) return;
+  const keys = DOLL_ORDER.filter((x) => ctx.items[x] || ctx.extra[x]);
+  let i = Math.max(0, keys.indexOf(k));
+  const box = $("#sheet");
+  const show = () => {
+    const key = keys[i], it = ctx.items[key];
+    $("#sheetBody").innerHTML = `<div class="sheet-slot">${esc(CFG_LABEL[key])}</div>
+      ${it ? tooltipHtml(it, { worn: it.set_id ? ctx.worn.get(it.set_id) : 0, wornIds: ctx.wornIds }) : `<p class="meta">Emplacement vide</p>`}
+      ${ctx.extra[key] ? `<div class="sheet-extra">${ctx.extra[key]}</div>` : ""}`;
+    $("#sheetBody").scrollTop = 0;
+  };
+  $("#sheetPrev").onclick = () => { i = (i - 1 + keys.length) % keys.length; show(); };
+  $("#sheetNext").onclick = () => { i = (i + 1) % keys.length; show(); };
+  show();
+  box.hidden = false;
+  document.body.classList.add("noscroll");
+}
+function closeSheet() { $("#sheet").hidden = true; document.body.classList.remove("noscroll"); }
 
 // ---------- Onglet « Meilleur équipement » ----------
 function renderBest() {
@@ -529,13 +657,25 @@ function renderBest() {
     const body = list.length ? list.map((x) => itemHtml(x.it, x.s)).join("") : `<div class="meta">Rien de pertinent pour cette spé.</div>`;
     return `<details class="slot"><summary><h3>${slot.name}</h3></summary>${body}</details>`;
   }).join("");
+  const extra = {};
+  for (const [k, , slotId] of CFG) {
+    const it = res.cfg[k];
+    if (!it) continue;
+    const src = sourceLine(it);
+    extra[k] = `<div class="kv"><span>Score (${esc(profile().name)})</span><b>${fmt(scoreItem(it, key, slotId))}</b></div>${enchantHtml(slotId, key, it)}${src ? `<div class="src">${esc(src)}</div>` : ""}`;
+  }
+  const setPts = [...res.counts].reduce((a, [sid, c]) => a + setBonusScore(sid, c, key), 0);
+  const ilvls = CFG.map(([k]) => res.cfg[k]).filter((x) => x?.item_level).map((x) => x.item_level);
   $("#bestList").innerHTML = `<div class="card summary">
-      <h2>Équipement optimal</h2>
-      <div class="meta">Combinaisons et bonus d'ensemble compris · ${esc(profile().name)}</div>
-      <div class="kpis two"><div><span>Score total</span><b>${fmt(res.score, 0)}</b></div><div><span>dont ensembles</span><b>${fmt([...res.counts].reduce((a, [sid, c]) => a + setBonusScore(sid, c, key), 0), 0)}</b></div></div>
+      ${dollHtml("best", res.cfg, {
+        title: "Équipement optimal", subtitle: esc(profile().name),
+        kpis: `<div class="dkpi"><span>Score</span><b>${fmt(res.score, 0)}</b></div><div class="dkpi"><span>dont ensembles</span><b>${fmt(setPts, 0)}</b></div><div class="dkpi"><span>iLvl moyen</span><b>${ilvls.length ? fmt(ilvls.reduce((a, b) => a + b, 0) / ilvls.length, 1) : "—"}</b></div>`,
+        extra, worn: res.counts,
+      })}
+      <p class="meta center">Touche un objet pour voir sa fiche.</p>
       ${setsSummaryHtml(res.counts, key)}
     </div>
-    ${rows}
+    <details class="detail-list"><summary>Liste détaillée</summary>${rows}</details>
     <h3 class="alt-title">Autres choix par emplacement (objet seul)</h3>
     <div class="slots">${alts}</div>`;
 }
@@ -581,9 +721,15 @@ function analyze() {
   let d;
   try { d = parseExport($("#exportCode").value); } catch (e) { out.innerHTML = `<p class="down">${esc(e.message)}</p>`; return; }
   try { localStorage.setItem("wf_export", $("#exportCode").value.trim()); } catch { /* */ }
+  // Le personnage exporté fixe la spé, le niveau et la race pour tout le site (Meilleur équipement compris)
+  const before = [$("#profile").value, $("#maxlvl").value, $("#race")?.value].join("|");
   if (PROFILES[d.prof]) $("#profile").value = d.prof;
   $("#maxlvl").value = d.level;
   if (d.race && RACES.has(d.race) && $("#race")) { $("#race").value = String(d.race); updateRaceNote(); }
+  if (!analyze.silent && before !== [$("#profile").value, $("#maxlvl").value, $("#race")?.value].join("|")) {
+    try { localStorage.setItem("wf_profile", $("#profile").value); localStorage.setItem("wf_lvl", $("#maxlvl").value); localStorage.setItem("wf_race", $("#race")?.value || ""); } catch { /* */ }
+    SCORE_CACHE.clear(); setTimeout(() => { renderBest(); renderSearch(); }, 0);
+  }
   const key = $("#profile").value;
   const p = PROFILES[key];
   const bagSet = new Set(d.bags);
@@ -606,7 +752,7 @@ function analyze() {
     return cfgScore(t, key).score - cur.score;
   };
 
-  const missingEnch = [], cards = [], plan = [];
+  const missingEnch = [], cards = [], plan = [], marks = {}, extra = {};
   const candsAll = cfgCandidates(opts);
   const slotDefOf = (k) => (k === "mh" ? MH_SLOT : SLOTS[CFG.find((c) => c[0] === k)[1]]);
   for (const [k, , slotId] of CFG) {
@@ -632,6 +778,7 @@ function analyze() {
         ${curProc ? ` <span class="up">✓ enchantement à effet</span>${be ? `<div class="meta">En stats, le meilleur serait ${esc(be.e.name)} (${esc(enchantStatLine(be.e))}) : à comparer en jeu.</div>` : ""}`
           : be && (!curE || be.s > curS + 0.05) ? ` → conseillé : <b>${esc(be.e.name)}</b> <span class="meta">(${esc(enchantStatLine(be.e))})</span>` : curE ? ` <span class="up">✓</span>` : ""}</div>`;
     }
+    marks[k] = { up: !!(ups.length || bagUp), ench: !NO_ENCHANT_SLOTS.has(exSlot) && it && !d.enchants[exSlot] && !!bestEnchant(exSlot, key, it) };
     if (!it && !ups.length && !bagUp) continue;
     const pct = (g) => (it ? (g / Math.max(1, scoreItem(it, key, slotId))) * 100 : null);
     const brk = (x) => {
@@ -639,6 +786,9 @@ function analyze() {
       const lost = setBonusScore(it.set_id, cur.counts.get(it.set_id) || 0, key) - setBonusScore(it.set_id, (cur.counts.get(it.set_id) || 0) - 1, key);
       return lost > 0 ? `⚠ casse ${esc(SETS.get(it.set_id)?.name || "l'ensemble")} (−${fmt(lost)} de bonus, déjà déduit)` : "";
     };
+    extra[k] = `${it ? `<div class="kv"><span>Score (${esc(p.name)})</span><b>${fmt(scoreItem(it, key, slotId))}</b></div>` : ""}${enchLine}
+      ${bagUp ? `<div class="sub">🎒 Mieux dans tes sacs</div>${itemHtml(bagUp.x, scoreItem(bagUp.x, key, slotId), { gain: bagUp.g, pct: pct(bagUp.g), note: brk(bagUp.x) })}` : ""}
+      ${ups.length ? `<div class="sub up">⬆ À aller chercher</div>${ups.map((y) => itemHtml(y.x, scoreItem(y.x, key, slotId), { gain: y.g, pct: pct(y.g), note: brk(y.x) })).join("")}` : `<div class="sub up">✓ Déjà le meilleur choix disponible</div>`}`;
     cards.push(`<div class="cslot">
       <div class="chead"><span>${CFG_LABEL[k]}${it?.inventory_type === "TWOHWEAPON" ? " (deux mains)" : ""}</span><span class="score">${it ? fmt(scoreItem(it, key, slotId)) : "—"}</span></div>
       ${it ? itemHtml(it, scoreItem(it, key, slotId), { worn: it.set_id ? cur.counts.get(it.set_id) : undefined }) : `<div class="meta">${d.equipped[exSlot] ? `Objet #${d.equipped[exSlot]} inconnu des fichiers du jeu` : "Emplacement vide"}</div>`}
@@ -650,19 +800,20 @@ function analyze() {
   const avg = ilvlN ? ilvlSum / ilvlN : 0;
   const gainAll = best.score - cur.score;
   out.innerHTML = `<div class="card summary">
-      <h2>${esc(d.name)}</h2>
-      <div class="meta">${esc(RACES.get(d.race)?.name_fr ? RACES.get(d.race).name_fr + " · " : "")}${esc(CLASS_FR[d.cls] || d.cls)} niveau ${d.level} · ${esc(p.name)}</div>
-      <div class="kpis">
-        <div><span>Score actuel</span><b>${fmt(cur.score, 0)}</b></div>
-        <div><span>iLvl moyen</span><b>${fmt(avg, 1)}</b></div>
-        <div><span>Score optimal</span><b class="up">${fmt(best.score, 0)}</b></div>
-      </div>
+      ${dollHtml("char", curCfg, {
+        title: `<span class="cls-${esc(d.cls)}">${esc(d.name)}</span>`,
+        subtitle: `${d.level} ${esc(RACES.get(d.race)?.name_fr || "")} ${esc(CLASS_FR[d.cls] || d.cls)}<br>${esc(p.name)}`,
+        kpis: `<div class="dkpi"><span>iLvl moyen</span><b>${fmt(avg, 1)}</b></div><div class="dkpi"><span>Score</span><b>${fmt(cur.score, 0)}</b></div><div class="dkpi"><span>Optimal</span><b class="up">${fmt(best.score, 0)}</b></div>`,
+        marks, extra, worn: cur.counts,
+      })}
+      <p class="meta center">Touche un objet pour sa fiche et son analyse · <span class="up">▲</span> amélioration disponible · <span class="warnc">✦</span> sans enchantement</p>
       ${missingEnch.length ? `<p class="warn">✦ Sans enchantement : ${missingEnch.map(esc).join(", ")}</p>` : ""}
       ${setsSummaryHtml(cur.counts, key)}
       ${plan.length ? `<h3>Plan optimal (+${fmt(gainAll, 0)}, ensembles compris)</h3><ol class="prio">${plan.map((x) => `<li>${iconHtml(x.it, "sm")}<span><b>${CFG_LABEL[x.k]}</b> : <span class="q-${esc(x.it.quality)}">${esc(x.it.name_fr)}</span>${x.inBag ? ` <span class="badge tag">dans tes sacs</span>` : ""}<br><span class="meta">${esc(sourceLine(x.it, 1))}</span></span><span></span></li>`).join("")}</ol>` : `<p class="up">✓ Ton équipement est déjà optimal avec ce qui est disponible.</p>`}
       ${setsSummaryHtml(best.counts, key).replace("Bonus d'ensemble actifs", "Ensembles dans le plan optimal")}
     </div>
-    ${cards.join("")}`;
+    <details class="detail-list"><summary>Analyse détaillée par emplacement</summary>${cards.join("")}</details>`;
+  if (!analyze.silent) out.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function fillRaces() {
@@ -702,12 +853,22 @@ function rerender() {
   clearTimeout(renderTimer);
   renderTimer = setTimeout(() => {
     renderBest(); renderSearch();
-    if ($("#charResult").innerHTML && $("#exportCode").value.trim()) analyze();
+    if ($("#charResult").innerHTML && $("#exportCode").value.trim()) { analyze.silent = true; analyze(); analyze.silent = false; }
   }, 30);
 }
 
 async function main() {
   setupTabs();
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-doll]");
+    if (b) openSheet(b.dataset.doll, b.dataset.k);
+  });
+  $("#sheetClose").addEventListener("click", closeSheet);
+  $("#sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });
+  addEventListener("keydown", (e) => {
+    if ($("#sheet").hidden) return;
+    if (e.key === "Escape") closeSheet(); else if (e.key === "ArrowLeft") $("#sheetPrev").click(); else if (e.key === "ArrowRight") $("#sheetNext").click();
+  });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
   const pj = await fetch("profiles.json").then((r) => r.json());
@@ -735,6 +896,6 @@ async function main() {
     try { $("#exportCode").value = (await navigator.clipboard.readText()).trim(); analyze(); } catch { $("#exportCode").focus(); }
   });
   rerender();
-  if ($("#exportCode").value.trim()) analyze();
+  if ($("#exportCode").value.trim()) { analyze.silent = true; analyze(); analyze.silent = false; }
 }
 main();

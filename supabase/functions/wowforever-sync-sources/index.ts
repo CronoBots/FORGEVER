@@ -5,6 +5,7 @@
 // correctifs, avec la phase de chaque objet déduite de ses sources (butin, quêtes, artisanat, vendeurs, réputation) :
 //   phase 1 = obtenable avec le contenu ouvert ; phase 2 = pas encore en jeu (anciens raids, rangs JcJ…).
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { parseSetSpells, setBonusesFromGame } from "./set_spells.ts";
 
 const REPO = "wowsims/forever";
 const BRANCH = "master";
@@ -73,7 +74,7 @@ function shape(it: any) {
 // Conversions officielles (gtCombatRatings, fichiers du jeu Forever) : 1 % = toucher 10, critique 14, hâte 10,
 // expertise 10, esquive 12, parade 15, blocage 5 ; 1 point de défense = 1 de score de défense.
 function parseBonusFr(text: string): Record<string, number> {
-  const t = text.replace(/^(?:\(\d+\)\s*)?(?:Complet|Ensemble)\s*:\s*/i, "").replace(/[’]/g, "'").replace(/ /g, " ").trim();
+  const t = text.replace(/^(?:\(\d+\)\s*)?(?:Complet|Ensemble)\s*:\s*/i, "").replace(/[’]/g, "'").replace(/\u00a0/g, " ").trim();
   const num = (s: string) => Number(s.replace(",", "."));
   const st: Record<string, number> = {};
   const add = (k: string, v: number) => { st[k] = (st[k] ?? 0) + v; };
@@ -156,8 +157,90 @@ const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
   auth: { persistSession: false },
 });
 
+
+// Fichiers de WoWSims qui déclarent les ensembles et leurs sorts (ItemSetSpell)
+const SET_FILES = [
+  "sim/common/forever/item_sets_auto_gen.go", "sim/common/forever/items_sets.go", "sim/druid/item_sets.go",
+  "sim/hunter/item_sets.go", "sim/mage/items.go", "sim/paladin/item_sets.go", "sim/priest/item_sets.go",
+  "sim/rogue/item_sets.go", "sim/shaman/item_sets.go", "sim/warlock/item_sets.go", "sim/warrior/items.go",
+];
+const sameStats = (x: Record<string, number>, y: Record<string, number>) => {
+  // La puissance d'attaque des fichiers du jeu vaut en mêlée et à distance ; le texte n'en nomme qu'une.
+  const norm = (o: Record<string, number>) => { const c = { ...o }; if (c.RANGED_ATTACK_POWER && c.RANGED_ATTACK_POWER === c.ATTACK_POWER) delete c.RANGED_ATTACK_POWER; return c; };
+  const a = norm(x), b = norm(y);
+  const k = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const x of k) if (Math.abs((a[x] ?? 0) - (b[x] ?? 0)) > 0.5) return false;
+  return true;
+};
+
+// Bonus d'ensemble : sorts officiels des fichiers du jeu (valeurs exactes), texte officiel FR de l'API à l'affichage
+// et en secours, comparaison des deux quand ils existent.
+async function syncSetBonuses(force: boolean) {
+  const raw = (p: string) => `https://raw.githubusercontent.com/${REPO}/${BRANCH}/${p}`;
+  const goFiles = (await Promise.all(SET_FILES.map(async (f) => { const r = await fetch(raw(f)); return r.ok ? await r.text() : ""; }))).filter(Boolean);
+  const storeResp = await fetch(raw("assets/db_inputs/spell_store_inputs.json"));
+  if (!storeResp.ok || !goFiles.length) return `ensembles : fichiers du jeu indisponibles (${storeResp.status})`;
+  const bytes = new Uint8Array(await storeResp.arrayBuffer());
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(goFiles.join("\n") + bytes.length + [...bytes.slice(0, 4096)].join()));
+  const sha = [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const { data: st } = await sb.from("wf_sync").select("sources_commit").eq("id", "sets").single();
+  if (!force && st?.sources_commit === sha) return "ensembles déjà à jour";
+  const gz = bytes[0] === 0x1f && bytes[1] === 0x8b;
+  const text = gz ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : new TextDecoder().decode(bytes);
+  const store = JSON.parse(text);
+  const effects = store.Effects as Record<string, any[]>, misc = (store.Misc ?? {}) as Record<string, any>, build = store.Builds?.items ?? null;
+  const game = parseSetSpells(goFiles);
+
+  const { data: sets } = await sb.from("wf_sets").select("set_id,bonuses");
+  const out: any[] = [];
+  let fromGame = 0, checked = 0, gaps = 0;
+  for (const row of sets ?? []) {
+    const official: any[] = row.bonuses ?? [];
+    const tiers = game.get(row.set_id);
+    const gb = tiers ? setBonusesFromGame(tiers, effects, misc) : [];
+    const counts = [...new Set([...official.map((b) => b.c), ...gb.map((b) => b.c)])].sort((a, b) => a - b);
+    const bonuses = counts.map((c) => {
+      // Un palier peut avoir plusieurs lignes officielles (ex. armure + défense) : on les regroupe
+      const lines = official.filter((b) => b.c === c), g = gb.find((b) => b.c === c);
+      const ts: Record<string, number> = {};
+      for (const l of lines) for (const [k, v] of Object.entries((l.ts ?? l.s ?? {}) as Record<string, number>)) ts[k] = (ts[k] ?? 0) + v;
+      const tt = lines.map((l) => l.t).filter(Boolean).join("\n");
+      const b: any = { c, t: tt || null, ts, spells: g?.spells ?? null };
+      if (g && Object.keys(g.s).length) {
+        b.s = g.s; b.src = "jeu"; fromGame++;
+        // Contrôle : le texte officiel chiffré donne-t-il la même chose ?
+        if (Object.keys(ts).length) { checked++; b.chk = g.full && !sameStats(g.s, ts) ? "ecart" : "ok"; if (b.chk === "ecart") gaps++; }
+        if (!g.full) b.partial = true;
+      } else if (Object.keys(ts).length) { b.s = ts; b.src = "texte"; }
+      else { b.s = {}; b.src = g ? "effet" : "texte"; }
+      if (g?.proc) b.proc = true;
+      return b;
+    });
+    out.push({ set_id: row.set_id, bonuses, source: gb.length ? "jeu+api" : "api" });
+  }
+  for (let i = 0; i < out.length; i += 200) {
+    const { error } = await sb.rpc("wf_set_bonuses", { payload: out.slice(i, i + 200) });
+    if (error) return `ensembles : ${error.message}`;
+  }
+  const msg = `${game.size} ensembles lus dans les fichiers du jeu (build ${build ?? "?"}), ${fromGame} paliers chiffrés par les sorts officiels, ${checked} comparés au texte officiel, ${gaps} écarts`;
+  await sb.from("wf_sync").update({ sources_commit: sha, last_run_at: new Date().toISOString(), last_message: msg }).eq("id", "sets");
+  return msg;
+}
+
 Deno.serve(async (req) => {
   const force = new URL(req.url).searchParams.get("force") === "1";
+  // Étape séparée (un appel à part, pour rester sous les limites de mémoire et de temps)
+  if (new URL(req.url).searchParams.get("part") === "sets") {
+    try { return Response.json({ ok: true, msg: await syncSetBonuses(force) }); }
+    catch (e) { return Response.json({ ok: false, error: String(e) }, { status: 500 }); }
+  }
+  const chainSets = (f: boolean) => {
+    // Adresse publique de la fonction (req.url est une adresse interne, injoignable depuis la fonction)
+    const u = new URL(`${Deno.env.get("SUPABASE_URL")}/functions/v1/wowforever-sync-sources`);
+    u.searchParams.set("part", "sets"); if (f) u.searchParams.set("force", "1");
+    // @ts-ignore EdgeRuntime existe sur Supabase
+    EdgeRuntime.waitUntil(fetch(u, { headers: { Authorization: req.headers.get("authorization") ?? "" } }).catch(() => {}));
+  };
   // Fichier brut (pas l'API GitHub, limitée par IP) ; on détecte les changements par empreinte du contenu.
   const r = await fetch(`https://raw.githubusercontent.com/${REPO}/${BRANCH}/assets/database/db.json`);
   if (!r.ok) return Response.json({ ok: false, error: `db.json ${r.status}` }, { status: 502 });
@@ -165,7 +248,7 @@ Deno.serve(async (req) => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   const sha = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
   const { data: state } = await sb.from("wf_sync").select("sources_commit").eq("id", "sources").single();
-  if (!force && state?.sources_commit === sha) return Response.json({ ok: true, msg: "déjà à jour", sha });
+  if (!force && state?.sources_commit === sha) { chainSets(false); return Response.json({ ok: true, msg: "déjà à jour", sha }); }
   const db = JSON.parse(text);
 
   const zones = new Map<number, string>(db.zones.map((z: any) => [z.id, z.name]));
@@ -275,7 +358,7 @@ Deno.serve(async (req) => {
         if (r.ok) {
           const j = await r.json();
           row.name_fr = j?.name ?? null;
-          row.bonuses = (j?.effects ?? []).map((e: any) => ({ c: e.required_count, t: e.display_string, s: parseBonusFr(String(e.display_string ?? "")) }));
+          row.bonuses = (j?.effects ?? []).map((e: any) => ({ c: e.required_count, t: e.display_string, ts: parseBonusFr(String(e.display_string ?? "")), s: parseBonusFr(String(e.display_string ?? "")) }));
           row.source = "api";
           setsApi++;
         }
@@ -307,5 +390,6 @@ Deno.serve(async (req) => {
 
   const msg = `${rows.length} objets et ${uniq.length} enchantements des fichiers du jeu (WoWSims, empreinte ${sha.slice(0, 7)}), ${updated} objets écrits, ${named} noms FR, ${setRows.length} ensembles (${setsApi} avec bonus officiels), ${races} races`;
   await sb.from("wf_sync").update({ sources_commit: sha, last_run_at: new Date().toISOString(), last_message: msg }).eq("id", "sources");
+  chainSets(true); // les ensembles viennent d'être réécrits avec le seul texte : on remet les sorts officiels
   return Response.json({ ok: true, msg });
 });
