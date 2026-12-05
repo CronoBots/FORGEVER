@@ -1,0 +1,64 @@
+local ADDON, ns = ...
+
+-- Format : WFO1|classe|profil|niveau|nom|slot:itemID,slot:itemID…|itemID,itemID… (sacs, équipables)
+function ns:BuildExportString()
+  local _, class = UnitClass("player")
+  local key = self:GetProfileKey()
+  local eq = {}
+  for slot = 1, 18 do
+    if slot ~= 4 then
+      local link = GetInventoryItemLink("player", slot)
+      local id = link and ns.GetItemID(link)
+      if id then eq[#eq + 1] = slot .. ":" .. id end
+    end
+  end
+  local bags, seen = {}, {}
+  for _, it in ipairs(self:ScanBags()) do
+    if it.itemID and not seen[it.itemID] then
+      seen[it.itemID] = true
+      bags[#bags + 1] = tostring(it.itemID)
+    end
+  end
+  local name = (UnitName("player") or "?"):gsub("[|]", "")
+  return table.concat({ "WFO1", class or "?", key, UnitLevel("player") or 0, name,
+    table.concat(eq, ","), table.concat(bags, ",") }, "|")
+end
+
+local exportFrame
+function ns:ShowExport()
+  if not exportFrame then
+    local f = CreateFrame("Frame", "WFOExportFrame", UIParent, "BasicFrameTemplateWithInset")
+    f:SetSize(460, 220)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("DIALOG")
+    f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    tinsert(UISpecialFrames, "WFOExportFrame")
+    local t = f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    if not f.TitleText then t:SetPoint("TOP", 0, -5) end
+    t:SetText("Exporter vers le site")
+
+    local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hint:SetPoint("TOPLEFT", 16, -32)
+    hint:SetWidth(420); hint:SetJustifyH("LEFT")
+    hint:SetText("Le texte est déjà sélectionné : Ctrl+C pour copier, puis colle-le sur le site WOWFOREVER.")
+
+    local sf = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+    sf:SetPoint("TOPLEFT", 16, -56)
+    sf:SetPoint("BOTTOMRIGHT", -34, 16)
+    local eb = CreateFrame("EditBox", nil, sf)
+    eb:SetMultiLine(true)
+    eb:SetFontObject(ChatFontNormal)
+    eb:SetWidth(400)
+    eb:SetAutoFocus(false)
+    eb:SetScript("OnEscapePressed", function() f:Hide() end)
+    sf:SetScrollChild(eb)
+    f.eb = eb
+    exportFrame = f
+  end
+  local str = self:BuildExportString()
+  exportFrame:Show()
+  exportFrame.eb:SetText(str)
+  exportFrame.eb:SetFocus()
+  exportFrame.eb:HighlightText()
+end

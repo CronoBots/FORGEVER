@@ -1,4 +1,14 @@
-# WOW Forever Optimizer
+# WOWFOREVER
+
+Deux outils pour **World of Warcraft: Forever** :
+
+- **`WowForeverOptimizer/`** : l'addon en jeu (scores dans les infobulles, analyse des sacs, équipement automatique, export).
+- **`docs/`** : le site compagnon (meilleur équipement par emplacement, recherche d'objets, analyse de personnage). Il s'appuie sur la base d'objets officielle de Blizzard (API, espace `static-forever-eu`), synchronisée dans Supabase.
+- **`supabase/functions/`** : la fonction qui synchronise les objets depuis l'API Blizzard. La clé API reste dans les secrets Supabase et n'apparaît jamais dans ce repo.
+
+---
+
+# WOW Forever Optimizer (addon)
 
 Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.60.1, interface 16001).
 
@@ -29,6 +39,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 | `/wfo poids` | Éditeur de poids |
 | `/wfo import STR=1, AGI=0.55, CRIT=13, HIT=15` | Importer des poids |
 | `/wfo cap spell 16` | Changer un plafond de toucher (`melee`, `ranged`, `spell`) |
+| `/wfo export` | Code à coller sur le site (équipement + sacs) |
 | `/wfo stats` | Stats brutes de l'objet survolé (débogage) |
 | `/wfo infobulle` | Activer / couper le score dans les infobulles |
 

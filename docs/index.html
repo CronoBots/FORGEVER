@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WOWFOREVER — Optimiseur WoW Forever</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo">⚔</span>
+    <div>
+      <h1>WOWFOREVER</h1>
+      <p class="sub">Optimiseur d'équipement pour World of Warcraft: Forever</p>
+    </div>
+  </div>
+  <div class="spec">
+    <label for="profile">Spé</label>
+    <select id="profile"></select>
+    <label for="maxlvl">Niveau</label>
+    <input id="maxlvl" type="number" min="1" max="60" value="60">
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="best">Meilleur équipement</button>
+  <button class="tab" data-tab="search">Objets</button>
+  <button class="tab" data-tab="char">Mon personnage</button>
+  <button class="tab" data-tab="ah">Hôtel des ventes</button>
+  <button class="tab" data-tab="about">Sources</button>
+</nav>
+
+<main>
+  <div id="status" class="status">Chargement de la base d'objets…</div>
+
+  <section id="tab-best" class="panel active">
+    <div class="filters">
+      <label><input type="checkbox" id="onlyUsable" checked> Uniquement ce que ma classe peut porter</label>
+      <label><input type="checkbox" id="hideBop"> Masquer les objets liés quand ramassés</label>
+      <label>Qualité min.
+        <select id="minQuality">
+          <option value="0">Toutes</option><option value="2" selected>Bonne (verte)</option>
+          <option value="3">Rare (bleue)</option><option value="4">Épique</option>
+        </select>
+      </label>
+    </div>
+    <div id="bestList" class="slots"></div>
+  </section>
+
+  <section id="tab-search" class="panel">
+    <div class="filters">
+      <input id="q" type="search" placeholder="Nom de l'objet (ex. diablosaure)">
+      <select id="slotFilter"><option value="">Tous les emplacements</option></select>
+      <label><input type="checkbox" id="searchUsable" checked> Portable par ma classe</label>
+    </div>
+    <div id="searchResults"></div>
+  </section>
+
+  <section id="tab-char" class="panel">
+    <p>Dans le jeu, tape <code>/wfo export</code> (ou le bouton « Exporter vers le site » de l'addon), copie le texte avec Ctrl+C et colle-le ici.</p>
+    <textarea id="exportCode" rows="3" placeholder="WFO1|WARRIOR|WARRIOR_FURY|60|…"></textarea>
+    <button id="analyze" class="btn">Analyser mon personnage</button>
+    <div id="charResult"></div>
+  </section>
+
+  <section id="tab-ah" class="panel">
+    <div class="note">
+      <h2>Hôtel des ventes : pas encore disponible</h2>
+      <p>L'API officielle de Blizzard ne publie pas encore les données « dynamiques » de WoW Forever : royaumes, hôtel des ventes et fiches de personnage.
+      Testé le 5 décembre 2026 : l'espace <code>dynamic-forever-eu</code> répond 404 et <code>dynamic-camelot-eu</code> 403.</p>
+      <p>Dès que Blizzard les ouvre, les prix pourront s'afficher ici. En attendant, l'onglet « Mon personnage » remplace la fiche perso grâce à l'export de l'addon.</p>
+    </div>
+  </section>
+
+  <section id="tab-about" class="panel">
+    <div class="note">
+      <h2>D'où viennent les données</h2>
+      <ul>
+        <li><b>Objets</b> : API officielle Blizzard, espace <code>static-forever-eu</code> (WoW Forever). <span id="syncInfo"></span></li>
+        <li><b>Poids des stats</b> : simulations WoWSims Forever publiées par
+          <a href="https://swingtimer.com/wow-forever/stat-weights/" target="_blank" rel="noopener">swingtimer.com</a>
+          (build 1.60.1.71139, calcul du 2026-12-03, 20 000 combats par build).</li>
+        <li><b>Conversions</b> : 14 points de critique = 1 % (vérifié avec l'API : les Gantelets diablosaures passent de « +1 % de critique » en Classic à 14 de critique dans Forever). 10 points de toucher = 1 % (vérifié de la même façon : le Talisman de perfidie de Prestor passe de « +1 % de toucher » à 10 de toucher).</li>
+        <li><b>Règles du jeu</b> : 14 PA = 1 DPS d'arme, d'où un poids de 14 pour le DPS de l'arme (0 pour les druides farouches et les lanceurs de sorts).</li>
+      </ul>
+      <h2>Limites</h2>
+      <ul>
+        <li>Les effets « Équipé : » et « Utiliser : » écrits en texte (bijoux, procs) ne sont pas chiffrés ; ils sont affichés à part.</li>
+        <li>Les profils tank sont simulés pour la menace, pas pour la survie.</li>
+        <li>Le plafond de toucher n'est pas appliqué ici (le site ne connaît pas ton toucher actuel) ; l'addon, lui, l'applique.</li>
+        <li>Le filtre « ma classe peut porter » suit les règles d'armes et d'armures de Classic, que Forever semble conserver.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>Données de jeu © Blizzard Entertainment. Site non officiel.</footer>
+<script src="app.js"></script>
+</body>
+</html>

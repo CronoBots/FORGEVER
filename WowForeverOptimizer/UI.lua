@@ -82,6 +82,9 @@ local function CreateMain()
   local b3 = MakeButton(f, "Poids des stats", 150, function() ns:ToggleWeights() end)
   b3:SetPoint("LEFT", b2, "RIGHT", 6, 0)
 
+  local b4 = MakeButton(f, "Exporter vers le site", 150, function() ns:ShowExport() end)
+  b4:SetPoint("TOPRIGHT", -16, -164)
+
   local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
   cb:SetPoint("TOPLEFT", 14, -164)
   cb:SetSize(24, 24)

@@ -50,6 +50,7 @@ local HELP = {
   "|cffffd100/wfo poids|r : éditer les poids",
   "|cffffd100/wfo import|r STR=1, AGI=0.5, HIT=15 … : importer des poids",
   "|cffffd100/wfo cap|r melee|ranged|spell <n> : changer un plafond de toucher (%)",
+  "|cffffd100/wfo export|r : code à coller sur le site WOWFOREVER (équipement + sacs)",
   "|cffffd100/wfo stats|r : stats brutes de l'objet survolé (débogage)",
   "|cffffd100/wfo infobulle|r : activer / couper le score dans les infobulles",
 }
@@ -79,6 +80,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowReport()
   elseif cmd == "equiper" or cmd == "équiper" or cmd == "equip" then
     ns:EquipBest()
+  elseif cmd == "export" or cmd == "exporter" then
+    ns:ShowExport()
   elseif cmd == "poids" or cmd == "weights" then
     ns:ToggleWeights()
   elseif cmd == "profil" or cmd == "spec" then
