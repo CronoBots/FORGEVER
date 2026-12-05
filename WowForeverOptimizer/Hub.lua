@@ -477,7 +477,7 @@ local function rowOnEnter(self)
   if extra then GameTooltip:AddLine(extra, 0.6, 0.8, 1, true) end
   for _, l in ipairs(d.tipLines or {}) do GameTooltip:AddLine(l, 1, 1, 1, true) end
   if d.id and not d.noWish then
-    GameTooltip:AddLine((hub.detailOn and "Clic : détail · " or "") .. "Clic droit : liste de souhaits · Maj + clic : lien dans le chat", 0.5, 0.5, 0.5)
+    GameTooltip:AddLine((hub.detailOn and "Clic : détail · " or "") .. "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : Wowhead / JudgeHype", 0.5, 0.5, 0.5)
   end
   GameTooltip:Show()
 end
@@ -490,6 +490,10 @@ local function rowOnClick(self, button)
   if not d or self.isHead then return end
   if button == "RightButton" and d.onRightClick then d.onRightClick() return end
   if button == "RightButton" and d.id then ns:ToggleWish(d.id) return end
+  if IsControlKeyDown and IsControlKeyDown() and (d.id or d.link) then
+    ns:ShowItemLinks(d.id or ns.GetItemID(d.link))
+    return
+  end
   if IsShiftKeyDown and IsShiftKeyDown() and (d.link or d.id) then
     local _, _, link = itemName(d.id, d.link)
     linkInChat(d.link or link)
@@ -1451,7 +1455,7 @@ PAGE_FUNCS.settings = function()
   local helpRows = {}
   local help = {
     { "Bouton de la minimap", "Clic : cette fenêtre · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : options" },
-    { "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · survol : infobulle de l'objet" },
+    { "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet" },
     { "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer" },
     { "Commandes", "/wfo aide : toutes les commandes" },
     { "Sources des données", "Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "") },

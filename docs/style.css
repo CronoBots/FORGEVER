@@ -262,3 +262,6 @@ body.noscroll { overflow: hidden; }
   #sheet { padding-bottom: env(safe-area-inset-bottom); z-index: 60; }
 }
 @media (display-mode: standalone) { footer { display: none; } }
+
+.ext-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.ext-links a { flex: 1; min-width: 130px; text-align: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); text-decoration: none; font-size: 14px; }

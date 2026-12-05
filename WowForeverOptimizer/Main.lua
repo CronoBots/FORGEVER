@@ -167,6 +167,7 @@ local HELP = {
   "|cffffd100/wfo cap|r melee / ranged / spell <n> : changer un plafond de toucher (%)",
   "|cffffd100/wfo export|r : code à coller sur le site WOWFOREVER (équipement + sacs)",
   "|cffffd100/wfo stats|r : stats brutes de l'objet survolé (débogage)",
+  "|cffffd100/wfo lien 13404|r (ou [objet]) : liens Wowhead et JudgeHype à copier",
   "|cffffd100/wfo infobulle|r : activer / couper le score dans les infobulles",
   "|cffffd100/wfo chercher|r : meilleurs objets à aller chercher en jeu, emplacement par emplacement",
   "|cffffd100/wfo vendre|r : objets des sacs inutiles pour toutes tes spés",
@@ -297,6 +298,9 @@ SlashCmdList.WFOPTIMIZER = function(msg)
       ns.Print(string.format("Plafonds actuels : mêlée %s %%, distance %s %%, sorts %s %%. Ex. : /wfo cap spell 16",
         ns.db.caps.melee, ns.db.caps.ranged, ns.db.caps.spell))
     end
+  elseif cmd == "lien" or cmd == "link" then
+    local id = tonumber(rest) or (rest and ns.GetItemID(rest))
+    if id then ns:ShowItemLinks(id) else ns.Print("Exemple : /wfo lien 13404 ou /wfo lien [objet]") end
   elseif cmd == "stats" then
     local link = HoveredLink()
     if not link then ns.Print("Survole un objet puis retape /wfo stats (via une macro ou un raccourci).") return end

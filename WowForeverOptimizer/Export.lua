@@ -34,6 +34,14 @@ local exportFrame
 function ns:ShowExport() self:ShowText("Exporter vers le site", "Le texte est déjà sélectionné : Ctrl+C pour copier, puis colle-le sur le site WOWFOREVER.", self:BuildExportString()) end
 
 -- Fenêtre de texte à copier (export du site, poids au format Pawn…)
+-- Liens vers les bases de données (le jeu ne peut pas ouvrir de navigateur : on les donne à copier)
+function ns:ShowItemLinks(id)
+  id = tonumber(id)
+  if not id then return end
+  self:ShowText("Liens de l'objet " .. id, "Ctrl+C pour copier, puis colle dans ton navigateur",
+    "https://www.wowhead.com/forever/fr/item=" .. id .. "\nhttps://worldofwarcraft.judgehype.com/objet/" .. id .. "/")
+end
+
 function ns:ShowText(title, hintText, str)
   if not exportFrame then
     local f = CreateFrame("Frame", "WFOExportFrame", UIParent, "BasicFrameTemplateWithInset")

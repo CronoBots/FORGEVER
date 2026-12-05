@@ -591,6 +591,13 @@ function tooltipHtml(item, opts = {}) {
   return `<div class="tt">${iconHtml(item, "lg")}${lines.join("")}</div>`;
 }
 
+// Liens vers les bases de données (détails, commentaires, emplacements sur la carte)
+function extLinks(id) {
+  if (!id) return "";
+  return `<div class="ext-links"><a href="https://www.wowhead.com/forever/fr/item=${id}" target="_blank" rel="noopener">Wowhead Forever ↗</a>` +
+    `<a href="https://worldofwarcraft.judgehype.com/objet/${id}/" target="_blank" rel="noopener">JudgeHype ↗</a></div>`;
+}
+
 function dollSlotHtml(id, k, item, mark = {}) {
   if (k === "shirt" || k === "tabard") return `<div class="dslot deco" aria-hidden="true"></div>`;
   const label = CFG_LABEL[k];
@@ -629,7 +636,8 @@ function openSheet(id, k) {
     const key = keys[i], it = ctx.items[key];
     $("#sheetBody").innerHTML = `<div class="sheet-slot">${esc(CFG_LABEL[key])}</div>
       ${it ? tooltipHtml(it, { worn: it.set_id ? ctx.worn.get(it.set_id) : 0, wornIds: ctx.wornIds }) : `<p class="meta">Emplacement vide</p>`}
-      ${ctx.extra[key] ? `<div class="sheet-extra">${ctx.extra[key]}</div>` : ""}`;
+      ${ctx.extra[key] ? `<div class="sheet-extra">${ctx.extra[key]}</div>` : ""}
+      ${it ? extLinks(it.id) : ""}`;
     $("#sheetBody").scrollTop = 0;
   };
   $("#sheetPrev").onclick = () => { i = (i - 1 + keys.length) % keys.length; show(); };
