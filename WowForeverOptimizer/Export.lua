@@ -31,7 +31,10 @@ function ns:BuildExportString()
 end
 
 local exportFrame
-function ns:ShowExport()
+function ns:ShowExport() self:ShowText("Exporter vers le site", "Le texte est déjà sélectionné : Ctrl+C pour copier, puis colle-le sur le site WOWFOREVER.", self:BuildExportString()) end
+
+-- Fenêtre de texte à copier (export du site, poids au format Pawn…)
+function ns:ShowText(title, hintText, str)
   if not exportFrame then
     local f = CreateFrame("Frame", "WFOExportFrame", UIParent, "BasicFrameTemplateWithInset")
     f:SetSize(460, 220)
@@ -42,12 +45,12 @@ function ns:ShowExport()
     tinsert(UISpecialFrames, "WFOExportFrame")
     local t = f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     if not f.TitleText then t:SetPoint("TOP", 0, -5) end
-    t:SetText("Exporter vers le site")
+    f.title = t
 
     local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     hint:SetPoint("TOPLEFT", 16, -32)
     hint:SetWidth(420); hint:SetJustifyH("LEFT")
-    hint:SetText("Le texte est déjà sélectionné : Ctrl+C pour copier, puis colle-le sur le site WOWFOREVER.")
+    f.hint = hint
 
     local sf = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
     sf:SetPoint("TOPLEFT", 16, -56)
@@ -62,7 +65,8 @@ function ns:ShowExport()
     f.eb = eb
     exportFrame = f
   end
-  local str = self:BuildExportString()
+  exportFrame.title:SetText(title)
+  exportFrame.hint:SetText(hintText)
   exportFrame:Show()
   exportFrame.eb:SetText(str)
   exportFrame.eb:SetFocus()

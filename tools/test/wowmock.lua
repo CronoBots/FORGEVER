@@ -1,0 +1,118 @@
+-- Simulation minimale de l'API WoW (client Forever) pour exécuter l'addon hors jeu
+date = os.date
+local unpack = table.unpack
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+tinsert, tremove = table.insert, table.remove
+function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+UISpecialFrames, SlashCmdList = {}, {}
+CHAT = {}
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) CHAT[#CHAT + 1] = m end }
+
+local Frame = {}
+Frame.__index = function(self, k)
+  local v = rawget(Frame, k)
+  if v then return v end
+  if k == "Text" or k == "TitleText" or k == "isFallback" or k == "WFOArrow" or k == "WFOIlvl" or k == "WFOEnch" or k == "WFOLock" or k == "WFOPip" or k == "size" or k == "EnumerateValidItems" or k == "GetBagID" or k == "SetupMenu" or k == "GenerateMenu" or k == "rewardsFrame" then return nil end
+  if k:match("^Get") or k:match("^Is") then return function() return 0 end end
+  return function(s) return s end
+end
+function Frame.new(name) local f = setmetatable({ _scripts = {}, _hooks = {}, _shown = false, _events = {}, _name = name }, Frame); if name then _G[name] = f end; return f end
+function Frame:Show() self._shown = true; local h = self._scripts.OnShow; if h then h(self) end; for _, x in ipairs(self._hooks.OnShow or {}) do x(self) end end
+function Frame:Hide() self._shown = false end
+function Frame:IsShown() return self._shown end
+function Frame:SetScript(n, fn) self._scripts[n] = fn end
+function Frame:GetScript(n) return self._scripts[n] end
+function Frame:HookScript(n, fn) self._hooks[n] = self._hooks[n] or {}; table.insert(self._hooks[n], fn) end
+function Frame:RegisterEvent(e) self._events[e] = true; EVENT_FRAMES[self] = true end
+function Frame:CreateFontString() return Frame.new() end
+function Frame:CreateTexture() return Frame.new() end
+function Frame:SetText(t) self._text = t end
+function Frame:GetText() return self._text or "" end
+function Frame:GetStringHeight() return 100 end
+function Frame:GetChecked() return self._checked end
+function Frame:SetChecked(v) self._checked = v end
+function Frame:GetID() return self._id or 0 end
+function Frame:SetAtlas() return true end
+EVENT_FRAMES = {}
+_G.MockFrame = Frame
+function CreateFrame(_, name) return Frame.new(name) end
+UIParent = Frame.new()
+GameTooltip = Frame.new()
+function FireEvent(e, ...) for f in pairs(EVENT_FRAMES) do if f._events[e] then f._scripts.OnEvent(f, e, ...) end end end
+
+-- Minuteries : exécutées par RunTimers()
+TIMERS = {}
+C_Timer = { After = function(_, fn) table.insert(TIMERS, fn) end }
+function RunTimers() local n = 0 while #TIMERS > 0 and n < 100 do local fn = table.remove(TIMERS, 1); fn(); n = n + 1 end end
+
+-- Joueur
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
+function UnitClass() return "Chasseur", PLAYER.class end
+function UnitName() return PLAYER.name end
+function UnitLevel() return PLAYER.level end
+function UnitFactionGroup() return PLAYER.faction end
+function UnitRace() return "Orc", "Orc", 2 end
+function GetRealmName() return "Hurlesang" end
+function InCombatLockdown() return false end
+function GetSpecialization() return nil end
+function CanDualWield() return true end
+CR_HIT, CR_CRIT = 6, 9
+function GetCombatRating(id) return 20 end
+function GetCombatRatingBonus(id) if id == CR_HIT then return 2 else return 20/14 end end
+function GetHitModifier() return 0 end
+function GetSpellHitModifier() return 0 end
+
+-- Objets : liens « |Hitem:ID:ENCH:…|h » ; stats client pour les objets hors base
+function LINK(id, ench, suffix) return string.format("|cff0070dd|Hitem:%d:%s:::::%s:::60:::::|h[Objet %d]|h|r", id, ench or "", suffix or "", id) end
+CLIENT_STATS = {}
+INSTANT = {}
+function GetItemInfoInstant(link)
+  local id = tonumber(tostring(link):match("item:(%d+)"))
+  local loc = INSTANT[id]
+  if not loc and WFO_NS and WFO_NS.DBItem then local d = WFO_NS.DBItem(id); loc = d and d.loc end
+  return id, "Armor", "Misc", loc or ""
+end
+function GetItemStats(link) local id = tonumber(link:match("item:(%d+)")); return CLIENT_STATS[id] or {} end
+function GetItemInfo(id) return nil end
+C_Item = { GetItemStats = GetItemStats, GetItemInfoInstant = GetItemInfoInstant, GetItemInfo = GetItemInfo, RequestLoadItemDataByID = function() end }
+EQUIPPED = {}
+function GetInventoryItemLink(_, slot) return EQUIPPED[slot] end
+function GetInventoryItemQuality() return 3 end
+BAGS = { [0] = {} }
+C_Container = {
+  GetContainerNumSlots = function(b) return BAGS[b] and 16 or 0 end,
+  GetContainerItemInfo = function(b, s) local l = BAGS[b] and BAGS[b][s]; return l and { hyperlink = l, isBound = true } or nil end,
+}
+C_TooltipInfo = { GetBagItem = function() return { lines = {} } end }
+C_Map = { GetAreaInfo = function(id) return "Zone" .. id end }
+C_QuestLog = { GetTitleForQuestID = function(id) return nil end }
+function PlaySound() end
+SOUNDKIT = {}
+function GetNumQuestChoices() return #QUEST_CHOICES end
+QUEST_CHOICES = {}
+function GetQuestItemLink(_, i) return QUEST_CHOICES[i] end
+Enum = { TooltipDataType = { Item = 0 } }
+TOOLTIP_POSTCALLS = {}
+TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) table.insert(TOOLTIP_POSTCALLS, fn) end }
+TooltipUtil = { GetDisplayedItem = function(t) return nil, t._link end }
+Settings = { RegisterCanvasLayoutCategory = function() return { ID = 1 } end, RegisterAddOnCategory = function() end, OpenToCategory = function() end }
+
+function LoadAddon(dir)
+  local ns = {}
+  WFO_NS = ns
+  for line in io.lines(dir .. "/WowForeverOptimizer.toc") do
+    if line:match("%.lua$") then
+      local chunk = assert(loadfile(dir .. "/" .. line))
+      chunk("WowForeverOptimizer", ns)
+    end
+  end
+  return ns
+end
+Minimap = MockFrame.new("Minimap")
+function GetCursorPosition() return 0, 0 end
+function IsShiftKeyDown() return false end
+function IsAltKeyDown() return false end
+function GetRealZoneText() return "Zone2557" end
+function GetLootRollItemLink(id) return ROLL_LINK end
+C_EquipmentSet = { GetEquipmentSetIDs = function() return { 1 } end, GetItemIDs = function() return { [1] = 8309 } end,
+  GetEquipmentSetID = function() return nil end, CreateEquipmentSet = function() end }

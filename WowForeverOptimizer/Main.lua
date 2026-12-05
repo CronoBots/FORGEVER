@@ -4,21 +4,44 @@ local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_LOGIN")
 
-local REFRESH_EVENTS = {
-  "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_REGEN_ENABLED",
-  "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED",
-  "CHARACTER_POINTS_CHANGED", "BAG_UPDATE_DELAYED",
+-- Chaque événement n'invalide que ce qu'il change ; les mises à jour visibles sont regroupées (une par 0,2 s).
+local EVENTS = {
+  PLAYER_EQUIPMENT_CHANGED = "equip", UNIT_INVENTORY_CHANGED = "equip",
+  BAG_UPDATE_DELAYED = "bags",
+  PLAYER_LEVEL_UP = "level",
+  PLAYER_TALENT_UPDATE = "profil", ACTIVE_TALENT_GROUP_CHANGED = "profil", PLAYER_SPECIALIZATION_CHANGED = "profil",
+  CHARACTER_POINTS_CHANGED = "profil",
+  PLAYER_REGEN_ENABLED = "combat",
+  QUEST_COMPLETE = "quest", QUEST_ITEM_UPDATE = "quest",
+  GET_ITEM_INFO_RECEIVED = "iteminfo",
+  BANKFRAME_OPENED = "bank", PLAYERBANKSLOTS_CHANGED = "bank",
+  ZONE_CHANGED_NEW_AREA = "zone",
 }
 
-local pending = false
-local function ScheduleRefresh()
-  if pending then return end
-  pending = true
-  C_Timer.After(0.5, function()
-    pending = false
-    ns:InvalidateCaches()
-    ns:RefreshUI()
-  end)
+local dirty, pending = {}, false
+local function Flush()
+  pending = false
+  local d = dirty
+  dirty = {}
+  if d.level then ns:InvalidateCaches("level") end
+  if d.profil then ns:InvalidateCaches("profil") end
+  if d.equip then ns:InvalidateCaches("equip") end
+  if d.bags then ns:InvalidateCaches("bags") end
+  if d.combat then wipe(ns.ratingCache) end -- les conversions de score se mesurent hors combat
+  if d.bags then ns:CheckNewLoot() end
+  if d.bags or d.equip or d.level or d.profil then ns:ScheduleBagArrows() end
+  if d.equip or d.level then ns:UpdateCharacterSheet() end
+  if d.quest then ns:CheckQuestRewards() end
+  if d.bank and BankFrame and BankFrame:IsShown() then ns:ScanBank() end
+  if d.equip or d.bags or d.level or d.profil or d.iteminfo or d.bank or d.zone then ns:RefreshUI() end
+end
+
+local function Mark(what)
+  dirty[what] = true
+  if not pending then
+    pending = true
+    C_Timer.After(0.2, Flush)
+  end
 end
 
 f:SetScript("OnEvent", function(self, event, arg1)
@@ -27,11 +50,36 @@ f:SetScript("OnEvent", function(self, event, arg1)
   elseif event == "PLAYER_LOGIN" then
     if not ns.db then ns:InitDB() end
     ns:InitTooltip()
-    for _, e in ipairs(REFRESH_EVENTS) do pcall(self.RegisterEvent, self, e) end
+    ns:InitOptions()
+    ns:InitMinimap()
+    for e in pairs(EVENTS) do pcall(self.RegisterEvent, self, e) end
+    pcall(self.RegisterEvent, self, "START_LOOT_ROLL")
+    -- Repères : sacs à l'ouverture, fiche du personnage à l'affichage
+    if CharacterFrame then CharacterFrame:HookScript("OnShow", function() ns:UpdateCharacterSheet() end) end
+    if ContainerFrameUtil_EnumerateContainerFrames then
+      pcall(function()
+        for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do
+          frame:HookScript("OnShow", function() ns:ScheduleBagArrows() end)
+        end
+      end)
+    end
+    for i = 1, (NUM_CONTAINER_FRAMES or 13) do
+      local cf = _G["ContainerFrame" .. i]
+      if cf then cf:HookScript("OnShow", function() ns:ScheduleBagArrows() end) end
+    end
+    if ContainerFrameCombinedBags then
+      ContainerFrameCombinedBags:HookScript("OnShow", function() ns:ScheduleBagArrows() end)
+    end
+    C_Timer.After(2, function() ns:CheckNewLoot() end) -- état initial des sacs (pas d'alerte au chargement)
     local profile = ns:GetProfile()
     ns.Print("chargé — spé : " .. profile.name .. ". Tape |cffffd100/wfo|r pour ouvrir l'optimiseur.")
+  elseif event == "START_LOOT_ROLL" then
+    if ns.db then pcall(ns.AdviseRoll, ns, arg1) end
   elseif ns.db then
-    ScheduleRefresh()
+    local what = EVENTS[event]
+    if event == "UNIT_INVENTORY_CHANGED" and arg1 ~= "player" then return end
+    if what == "iteminfo" and not (ns.IsMainShown and ns:IsMainShown()) then return end
+    if what then Mark(what) end
   end
 end)
 
@@ -53,6 +101,14 @@ local HELP = {
   "|cffffd100/wfo export|r : code à coller sur le site WOWFOREVER (équipement + sacs)",
   "|cffffd100/wfo stats|r : stats brutes de l'objet survolé (débogage)",
   "|cffffd100/wfo infobulle|r : activer / couper le score dans les infobulles",
+  "|cffffd100/wfo chercher|r : meilleurs objets à aller chercher en jeu, emplacement par emplacement",
+  "|cffffd100/wfo vendre|r : objets des sacs inutiles pour toutes tes spés",
+  "|cffffd100/wfo options|r : options (flèches dans les sacs, fiche perso, quêtes, alertes…)",
+  "|cffffd100/wfo zone|r : améliorations à obtenir dans la zone actuelle",
+  "|cffffd100/wfo verrou|r <emplacement> : verrouiller / libérer (aussi Alt + clic droit sur la fiche perso)",
+  "|cffffd100/wfo pawn|r : exporter les poids au format Pawn (import : /wfo import ( Pawn: v1: … ))",
+  "|cffffd100/wfo sauver|r : enregistrer l'équipement actuel dans le gestionnaire d'équipement",
+  "|cffffd100/wfo minimap|r : afficher / cacher le bouton de la minimap",
 }
 
 local function HoveredLink()
@@ -102,6 +158,32 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     else
       ns.Print("Profil inconnu. Tape /wfo profil liste")
     end
+  elseif cmd == "zone" then
+    local list, zone = ns:ZoneUpgrades(8)
+    if #list == 0 then ns.Print("Aucune amélioration à obtenir ici (" .. (zone ~= "" and zone or "zone inconnue") .. ").") end
+    for _, x in ipairs(list) do
+      ns.Print(string.format("%s |cff00ff00+%.1f (+%.0f %%)|r — %s", ns:ItemLinkOrName(x.d.id), x.gain, x.pct, ns:SourceText(x.d)))
+    end
+  elseif cmd == "verrou" or cmd == "lock" then
+    local slot = ns.SLOT_ALIASES[rest:lower()] or tonumber(rest)
+    if slot and ns.SLOT_NAMES[slot] then ns:ToggleLock(slot)
+    else ns.Print("Emplacements : tete, cou, epaules, dos, torse, poignets, mains, taille, jambes, pieds, doigt1, doigt2, bijou1, bijou2, md, mg, distance") end
+  elseif cmd == "pawn" then
+    ns:ShowText("Poids au format Pawn", "Ctrl+C pour copier. Utilisable dans Pawn et dans les autres addons compatibles.", ns:PawnString())
+  elseif cmd == "sauver" or cmd == "save" then
+    ns:SaveEquipmentSet()
+  elseif cmd == "minimap" then
+    ns.opts.minimap = not ns.opts.minimap
+    ns:UpdateMinimapButton()
+  elseif cmd == "import" and ns:IsPawnString(rest) then
+    local weights, count = ns:ParsePawn(rest)
+    if count == 0 then ns.Print("Chaîne Pawn illisible.") return end
+    -- Pawn donne des valeurs par point : le toucher, la critique… sont ramenés à la valeur de 1 %
+    for stat in pairs(ns.PERCENT_STATS) do if weights[stat] then weights[stat] = weights[stat] * ns:RatingPerPercent(stat) end end
+    local key = ns:GetProfileKey()
+    ns:SetWeights(key, weights)
+    ns.Print(count .. " poids Pawn importés pour " .. ns.PROFILES[key].name .. ".")
+    ns:RefreshUI()
   elseif cmd == "import" then
     local weights, count = ns:ParseWeights(rest)
     if count == 0 then
@@ -117,7 +199,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     kind = kind and kind:lower()
     if kind and ns.DEFAULT_CAPS[kind] and tonumber(val) then
       ns.db.caps[kind] = tonumber(val)
-      ns:InvalidateCaches()
+      ns:InvalidateCaches("equip")
       ns.Print("Plafond de toucher " .. kind .. " : " .. val .. " %")
       ns:RefreshUI()
     else
@@ -135,9 +217,26 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     local s = ns:ScoreItem(link)
     if s then ns.Print(string.format("  Score : %.1f", s)) end
   elseif cmd == "infobulle" or cmd == "tooltip" then
-    ns.db.tooltip = not ns.db.tooltip
-    ns.Print("Score dans les infobulles : " .. (ns.db.tooltip and "activé" or "désactivé"))
+    ns.opts.tooltip = not ns.opts.tooltip
+    ns.Print("Score dans les infobulles : " .. (ns.opts.tooltip and "activé" or "désactivé"))
     ns:RefreshUI()
+  elseif cmd == "options" or cmd == "config" then
+    ns:OpenOptions()
+  elseif cmd == "chercher" or cmd == "bis" then
+    local best = ns:BestInGame(3)
+    local any = false
+    for _, r in ipairs(best) do
+      for i, x in ipairs(r.list) do
+        any = true
+        ns.Print(string.format("%s %s : %s |cff00ff00+%.1f (+%.0f %%)|r — %s", i == 1 and "|cffffd100" .. (ns.SLOT_NAMES[r.group.slots[1]] or r.group.key) .. "|r" or "   ",
+          "", ns:ItemLinkOrName(x.d.id), x.gain, x.pct, ns:SourceText(x.d)))
+      end
+    end
+    if not any then ns.Print("Tu portes déjà le meilleur objet disponible en jeu à chaque emplacement.") end
+  elseif cmd == "vendre" or cmd == "junk" then
+    local junk = ns:JunkItems()
+    if #junk == 0 then ns.Print("Aucun objet inutile dans tes sacs.") end
+    for _, it in ipairs(junk) do ns.Print("Inutile : " .. it.link) end
   else
     for _, l in ipairs(HELP) do ns.Print(l) end
   end

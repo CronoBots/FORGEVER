@@ -7,8 +7,17 @@ local function isRed(c)
   return c and ns.isNum(c.r) and c.r > 0.9 and c.g < 0.2 and c.b < 0.2
 end
 
--- Texte rouge dans l'infobulle = objet inutilisable (niveau, armure, classe…)
-function ns:CanUseBagItem(bag, slot)
+-- Texte rouge dans l'infobulle = objet inutilisable (niveau, armure, classe…).
+-- Lire l'infobulle coûte cher : le résultat est gardé par lien jusqu'au prochain niveau.
+function ns:CanUseBagItem(bag, slot, link)
+  self._usable = self._usable or {}
+  if link and self._usable[link] ~= nil then return self._usable[link] end
+  local ok = self:CanUseBagItemRaw(bag, slot)
+  if link then self._usable[link] = ok end
+  return ok
+end
+
+function ns:CanUseBagItemRaw(bag, slot)
   if C_TooltipInfo and C_TooltipInfo.GetBagItem then
     local ok, data = pcall(C_TooltipInfo.GetBagItem, bag, slot)
     if ok and type(data) == "table" and data.lines then
@@ -20,7 +29,9 @@ function ns:CanUseBagItem(bag, slot)
   return true
 end
 
+-- Objets équipables des sacs (mis en cache jusqu'au prochain changement des sacs)
 function ns:ScanBags()
+  if self._bags then return self._bags end
   local items = {}
   if not C_Container then return items end
   for bag = 0, NUM_BAGS do
@@ -31,7 +42,7 @@ function ns:ScanBags()
       if ns.isStr(link) then
         local loc = ns.GetEquipLoc(link)
         if loc and (ns.LOC_SLOTS[loc] or ns.MH_LOCS[loc] or ns.OH_LOCS[loc] or ns.TWOH_LOCS[loc])
-           and self:CanUseBagItem(bag, s) then
+           and self:CanUseBagItem(bag, s, link) then
           items[#items + 1] = {
             link = link, loc = loc, bag = bag, bagSlot = s,
             bound = info.isBound and true or false,
@@ -42,11 +53,12 @@ function ns:ScanBags()
       end
     end
   end
+  self._bags = items
   return items
 end
 
 local function eqItem(slot)
-  local link = GetInventoryItemLink("player", slot)
+  local link = ns:EquippedLink(slot)
   if not ns.isStr(link) then return nil end
   return { link = link, loc = ns.GetEquipLoc(link), equipped = slot, itemID = ns.GetItemID(link), id = "e" .. slot, bound = true }
 end
@@ -72,22 +84,29 @@ function ns:ComputeBestSet()
   -- 1) Emplacements simples
   local single = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 15, 18 }
   for _, slot in ipairs(single) do
-    local cur = eqItem(slot)
-    local best, bestScore = nil, sc(cur, slot, cur)
-    local curScore = bestScore
-    for _, it in ipairs(bags) do
-      local slots = ns.LOC_SLOTS[it.loc]
-      if slots and #slots == 1 and slots[1] == slot then
-        local s = sc(it, slot, cur) + self:SetDelta(it.link, { slot }) -- bonus d'ensemble gagnés ou perdus
-        if s > bestScore + EPS then best, bestScore = it, s end
+    if not self:IsLocked(slot) then
+      local cur = eqItem(slot)
+      local best, bestScore = nil, sc(cur, slot, cur)
+      local curScore = bestScore
+      for _, it in ipairs(bags) do
+        local slots = ns.LOC_SLOTS[it.loc]
+        if slots and #slots == 1 and slots[1] == slot then
+          local s = sc(it, slot, cur) + self:SetDelta(it.link, { slot }) -- bonus d'ensemble gagnés ou perdus
+          if s > bestScore + EPS then best, bestScore = it, s end
+        end
       end
+      if best then addChange(best, slot, bestScore, curScore, cur) end
     end
-    if best then addChange(best, slot, bestScore, curScore, cur) end
   end
 
   -- 2) Paires (anneaux, bijoux)
   for _, pair in ipairs({ { 11, 12, "INVTYPE_FINGER" }, { 13, 14, "INVTYPE_TRINKET" } }) do
+    local la, lb = self:IsLocked(pair[1]), self:IsLocked(pair[2])
+    if not (la and lb) then
     local a, b = eqItem(pair[1]), eqItem(pair[2])
+    -- un emplacement verrouillé garde son objet : seul l'autre est remplaçable
+    if la then pair = { pair[2], pair[2], pair[3] }; a = b end
+    if lb then pair = { pair[1], pair[1], pair[3] }; b = a end
     local weakest = a
     if a and b and sc(b, pair[2], b) < sc(a, pair[1], a) then weakest = b end
     if not a or not b then weakest = nil end
@@ -123,9 +142,14 @@ function ns:ComputeBestSet()
         end
       end
     end
+    end
   end
 
-  -- 3) Armes
+  -- 3) Armes (rien si une main est verrouillée)
+  if self:IsLocked(16) or self:IsLocked(17) then
+    table.sort(res.changes, function(x, y) return x.target < y.target end)
+    return res
+  end
   local mh, oh = eqItem(16), eqItem(17)
   local curScore = sc(mh, 16, mh) + sc(oh, 17, oh)
   local mhList, ohList, twoList = {}, {}, {}
@@ -179,42 +203,159 @@ function ns:ComputeBestSet()
   return res
 end
 
+-- Objets des sacs déjà liés qui ne servent à aucune spé de la classe (moins bons que l'équipement porté)
+function ns:JunkItems()
+  local out = {}
+  local keys = self:ClassProfileKeys()
+  local protected = self:EquipmentSetItemIDs()
+  for _, it in ipairs(self:ScanBags()) do
+    if it.bound and not (it.itemID and protected[it.itemID]) then
+      local useful = false
+      for _, k in ipairs(keys) do
+        local diff = self:UpgradeGain(it.link, k)
+        if diff == nil or diff > -0.05 then useful = true; break end
+      end
+      if not useful then out[#out + 1] = it end
+    end
+  end
+  return out
+end
+
+-- Stats que le jeu renvoie mais que l'addon ne connaît pas (objets absents de la base intégrée)
+function ns:UnknownStats()
+  local unknown = {}
+  for slot = 1, 18 do
+    local link = self:EquippedLink(slot)
+    local i = link and ns.ItemInfo(link)
+    if i and not i.db then
+      local _, raw = self:GetItemStatTable(link)
+      for k in pairs(raw or {}) do
+        if not ns.STAT_KEYS[k] then unknown[k] = true end
+      end
+    end
+  end
+  local list = {}
+  for k in pairs(unknown) do list[#list + 1] = k end
+  table.sort(list)
+  return list
+end
+
+local function fmtGain(diff, pct)
+  return string.format("|cff00ff00+%.1f (+%.0f %%)|r", diff, pct)
+end
+
 function ns:BuildReport()
   local profile, key = self:GetProfile()
   local lines = {}
+  local function add(l) lines[#lines + 1] = l end
   local res = self:ComputeBestSet()
 
+  -- 1) Dans les sacs
+  add("|cffffd100Dans tes sacs|r")
   if #res.changes == 0 then
-    lines[#lines + 1] = "|cff00ff00Rien de mieux dans tes sacs : tu portes déjà le meilleur set pour " .. profile.name .. ".|r"
+    add("|cffaaaaaaRien de mieux dans tes sacs pour " .. profile.name .. ".|r")
   else
-    lines[#lines + 1] = string.format("|cffffd100%d amélioration(s) trouvée(s), gain total : +%.1f|r", #res.changes, res.gain)
-    lines[#lines + 1] = " "
+    add(string.format("%d amélioration(s), gain total |cff00ff00+%.1f|r :", #res.changes, res.gain))
     for _, c in ipairs(res.changes) do
       local pct = c.oldScore > 0 and ((c.newScore - c.oldScore) / c.oldScore * 100) or 100
       local tag = c.bound and "" or "  |cffff8800(lié quand équipé : à mettre à la main)|r"
-      lines[#lines + 1] = string.format("|cffffffff%s|r : %s  |cff00ff00+%.1f (+%.0f %%)|r%s",
-        ns.SLOT_NAMES[c.target] or c.target, c.link, c.newScore - c.oldScore, pct, tag)
-      if c.oldLink then
-        lines[#lines + 1] = "      remplace " .. c.oldLink
-      end
+      add(string.format("  |cffffffff%s|r : %s  %s%s", ns.SLOT_NAMES[c.target] or c.target, c.link, fmtGain(c.newScore - c.oldScore, pct), tag))
     end
     if res.twoHandSwap then
-      lines[#lines + 1] = " "
-      lines[#lines + 1] = "|cffaaaaaaL'arme à deux mains retirera ta main gauche : garde une place libre dans tes sacs.|r"
+      add("  |cffaaaaaaL'arme à deux mains retirera ta main gauche : garde une place libre dans tes sacs.|r")
     end
+  end
+
+  -- 2) À aller chercher en jeu
+  add(" ")
+  if ns.ITEMS_DB then
+    local best = self:BestInGame(2, key)
+    local count = 0
+    add("|cffffd100À aller chercher en jeu|r |cffaaaaaa(objets disponibles maintenant à ton niveau, ta classe et ta faction)|r")
+    for _, slotRes in ipairs(best) do
+      local x = slotRes.list[1]
+      if x then
+        count = count + 1
+        local name = ns.SLOT_NAMES[slotRes.group.slots[1]] or slotRes.group.key
+        if slotRes.group.key == "finger" then name = "Anneau" elseif slotRes.group.key == "trinket" then name = "Bijou" end
+        add(string.format("  |cffffffff%s|r : %s  %s", name, self:ItemLinkOrName(x.d.id), fmtGain(x.gain, x.pct)))
+        add("      |cffaaaaaa" .. self:SourceText(x.d) .. "|r")
+      end
+    end
+    if count == 0 then
+      add("|cff00ff00Tu portes déjà le meilleur objet disponible en jeu à chaque emplacement pour " .. profile.name .. ".|r")
+    end
+  end
+
+  -- Banque (dernière visite)
+  local bank = self:BankUpgrades()
+  if #bank > 0 then
+    add(" ")
+    add("|cffffd100Dans ta banque|r |cffaaaaaa(vue à ta dernière visite)|r")
+    for i = 1, math.min(5, #bank) do
+      local x = bank[i]
+      add(string.format("  %s  %s |cffaaaaaavs %s|r", x.link, fmtGain(x.gain, x.pct), x.where or ""))
+    end
+  end
+
+  -- Dans la zone actuelle
+  if ns.ITEMS_DB then
+    local zl, zone = self:ZoneUpgrades(5)
+    if #zl > 0 then
+      add(" ")
+      add("|cffffd100À obtenir ici|r |cffaaaaaa(" .. zone .. ")|r")
+      for _, x in ipairs(zl) do
+        add(string.format("  %s  %s |cffaaaaaa— %s|r", self:ItemLinkOrName(x.d.id), fmtGain(x.gain, x.pct), self:SourceText(x.d)))
+      end
+    end
+  end
+
+  -- Emplacements verrouillés
+  local locked = {}
+  for slot in pairs(self:Locked()) do locked[#locked + 1] = ns.SLOT_NAMES[slot] or tostring(slot) end
+  if #locked > 0 then
+    table.sort(locked)
+    add(" ")
+    add("|cffaaaaaaVerrouillés (ignorés) : " .. table.concat(locked, ", ") .. "|r")
+  end
+
+  -- 3) Enchantements manquants
+  local miss = self:MissingEnchants()
+  if #miss > 0 then
+    local names = {}
+    for _, s in ipairs(miss) do names[#names + 1] = ns.SLOT_NAMES[s] end
+    add(" ")
+    add("|cffffd100Sans enchantement|r : " .. table.concat(names, ", "))
+  end
+
+  -- 4) Objets inutiles dans les sacs
+  local junk = self:JunkItems()
+  if #junk > 0 then
+    add(" ")
+    add("|cffffd100Inutiles pour toutes tes spés|r |cffaaaaaa(liés, moins bons que ton équipement : à vendre ou à désenchanter)|r")
+    for _, it in ipairs(junk) do add("  " .. it.link) end
+  end
+
+  -- 5) Diagnostic
+  local unknown = self:UnknownStats()
+  if #unknown > 0 then
+    add(" ")
+    add("|cffff8800Stats non reconnues sur ton équipement|r (comptées 0) : " .. table.concat(unknown, ", ") ..
+      ". Signale-les pour qu'elles soient ajoutées.")
   end
   return table.concat(lines, "\n"), res
 end
 
 -- Équipe les améliorations liées (les objets « lié quand équipé » sont ignorés)
-function ns:EquipBest()
-  if InCombatLockdown() then ns.Print("Impossible en combat.") return end
+function ns:EquipBest(quiet)
+  if InCombatLockdown() then if not quiet then ns.Print("Impossible en combat.") end return end
   local res = self:ComputeBestSet()
   local queue, skipped = {}, 0
   for _, c in ipairs(res.changes) do
     if c.bound then queue[#queue + 1] = c else skipped = skipped + 1 end
   end
   if #queue == 0 then
+    if quiet then return end
     if skipped > 0 then
       ns.Print(skipped .. " amélioration(s) « lié quand équipé » : équipe-les toi-même pour confirmer la liaison.")
     else

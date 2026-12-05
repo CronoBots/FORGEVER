@@ -84,6 +84,8 @@ local function CreateMain()
 
   local b4 = MakeButton(f, "Exporter vers le site", 150, function() ns:ShowExport() end)
   b4:SetPoint("TOPRIGHT", -16, -164)
+  local b5 = MakeButton(f, "Options", 80, function() ns:OpenOptions() end)
+  b5:SetPoint("RIGHT", b4, "LEFT", -6, 0)
 
   local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
   cb:SetPoint("TOPLEFT", 14, -164)
@@ -91,7 +93,7 @@ local function CreateMain()
   local cbText = cb.Text or cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   if not cb.Text then cbText:SetPoint("LEFT", cb, "RIGHT", 2, 0) end
   cbText:SetText("Afficher le score dans les infobulles")
-  cb:SetScript("OnClick", function(self) ns.db.tooltip = self:GetChecked() and true or false end)
+  cb:SetScript("OnClick", function(self) ns.opts.tooltip = self:GetChecked() and true or false end)
   f.tooltipCheck = cb
 
   local sf = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
@@ -120,8 +122,7 @@ end
 
 function ns:ShowReport()
   if not main then main = CreateMain() end
-  if not main:IsShown() then main:Show() end
-  self:InvalidateCaches()
+  if not main:IsShown() then main:Show() return end -- l'affichage lance l'analyse
   local ok, report = pcall(self.BuildReport, self)
   if ok then
     self:SetResult(report)
@@ -172,13 +173,21 @@ function ns:RefreshUI()
       local r = self:RatingPerPercent(s)
       m[#m + 1] = string.format("%s %.1f = 1 %%%s", s == "HIT" and "toucher" or "crit", r, self.measured[s] and "" or "*")
     end
+    local miss = #self:MissingEnchants()
+    lines[#lines + 1] = string.format("iLvl moyen : |cffffffff%.1f|r%s", self:AverageItemLevel(),
+      miss > 0 and string.format("  ·  |cffff4040%d emplacement(s) sans enchantement|r", miss) or "  ·  |cff00ff00tout est enchanté|r")
     lines[#lines + 1] = "|cffaaaaaaConversion : " .. table.concat(m, ", ") .. "  (* = valeur par défaut)|r"
     lines[#lines + 1] = "|cffaaaaaaPoids : " .. (custom and "personnalisés" or ns.WEIGHTS_SOURCE) .. "|r"
     main.status:SetText(table.concat(lines, "\n"))
-    main.tooltipCheck:SetChecked(self.db.tooltip)
+    main.tooltipCheck:SetChecked(self.opts.tooltip)
+    -- L'analyse se met à jour toute seule (équipement, sacs, spé, noms d'objets reçus du serveur)
+    local ok, report = pcall(self.BuildReport, self)
+    self:SetResult(ok and report or ("|cffff4040Erreur pendant l'analyse :|r " .. tostring(report)))
   end
   if weightsFrame and weightsFrame:IsShown() then self:FillWeights() end
 end
+
+function ns:IsMainShown() return main and main:IsShown() end
 
 function ns:ToggleMain()
   if not main then main = CreateMain() end

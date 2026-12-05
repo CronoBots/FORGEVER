@@ -14,42 +14,99 @@ local function GetTooltipLink(tooltip)
   return nil
 end
 
-local function OnTooltipItem(tooltip)
-  if not ns.db or not ns.db.tooltip then return end
-  if not tooltip or not tooltip.AddLine then return end
-  local link = GetTooltipLink(tooltip)
-  if not link then return end
+local function shortName(profile)
+  return (profile.name:match("–%s*(.+)$")) or profile.name
+end
 
-  local ok, new, old, where = pcall(ns.CompareToEquipped, ns, link)
-  if not ok or not ns.isNum(new) then return end
+local function gainText(diff, pct)
+  local color = diff > 0.05 and "00ff00" or (diff < -0.05 and "ff4040" or "aaaaaa")
+  return string.format("|cff%s%+.1f (%+.0f %%)|r", color, diff, pct)
+end
 
-  local profile = ns:GetProfile()
-  local short = (profile.name:match("–%s*(.+)$")) or profile.name
-  local line = string.format("|cff33ccffOptimiseur|r (%s) : %.1f", short, new)
+-- Lignes ajoutées à l'infobulle, mises en cache par lien (l'infobulle est redessinée très souvent)
+local lineCache, lineGen = {}, -1
 
+local function BuildLines(link)
+  local lines = {}
+  local new, old, where = ns:CompareToEquipped(link)
+  if not ns.isNum(new) then return lines end
+  local profile, key = ns:GetProfile()
+
+  local line = string.format("|cff33ccffOptimiseur|r (%s) : %.1f", shortName(profile), new)
   if where == "porté" or new == old then
     line = line .. "  |cffaaaaaa(porté / identique)|r"
   else
     local diff = new - old
     local pct = old > 0 and (diff / old * 100) or 100
-    local color = diff > 0.05 and "00ff00" or (diff < -0.05 and "ff4040" or "aaaaaa")
-    line = line .. string.format("  |cff%s%+.1f (%+.0f %%)|r", color, diff, pct)
+    line = line .. "  " .. gainText(diff, pct)
     if where then line = line .. " |cffaaaaaavs " .. where .. "|r" end
   end
-  tooltip:AddLine(line)
+  lines[#lines + 1] = line
 
-  -- ensemble : pièces portées et bonus chiffrés pris en compte
+  -- Autres spés de la classe
+  if ns:Opt("tooltipSpecs") and where ~= "porté" then
+    local parts = {}
+    for _, k in ipairs(ns:ClassProfileKeys()) do
+      if k ~= key then
+        local diff, pct = ns:UpgradeGain(link, k)
+        if diff and diff > 0.05 then parts[#parts + 1] = shortName(ns.PROFILES[k]) .. " " .. gainText(diff, pct) end
+      end
+    end
+    if #parts > 0 then lines[#lines + 1] = "|cff33ccffAussi mieux en|r " .. table.concat(parts, ", ") end
+  end
+
+  -- Ensemble : pièces portées et bonus chiffrés pris en compte
   local sid = ns:ItemSetID(link)
   local set = sid and ns.SETS and ns.SETS[sid]
   if set then
     local worn = ns:EquippedSetCounts(nil)[sid] or 0
-    local total = #set.items
     local parts = {}
     for _, b in ipairs(set.b) do
       parts[#parts + 1] = string.format("%s(%d)|r", b[1] <= worn and "|cff00ff00" or "|cff808080", b[1])
     end
-    tooltip:AddLine(string.format("|cff33ccffOptimiseur|r ensemble : %d/%d portés, bonus chiffrés %s", worn, total, table.concat(parts, " ")))
+    lines[#lines + 1] = string.format("|cff33ccffEnsemble|r : %d/%d portés, bonus chiffrés %s", worn, #set.items, table.concat(parts, " "))
   end
+
+  -- Objet porté : prochaine amélioration disponible en jeu pour cet emplacement
+  if where == "porté" or new == old then
+    local e = ns:Equipped()
+    local slot
+    for sl, l in pairs(e.links) do if l == link then slot = sl end end
+    if slot and ns.ITEMS_DB then
+      for _, r in ipairs(ns:BestInGame(1)) do
+        for _, sl in ipairs(r.group.slots) do
+          if sl == slot and r.list[1] then
+            local x = r.list[1]
+            lines[#lines + 1] = string.format("|cff33ccffProchaine amélioration|r : %s %s", ns:ItemLinkOrName(x.d.id), gainText(x.gain, x.pct))
+            lines[#lines + 1] = "|cffaaaaaa   " .. ns:SourceText(x.d) .. "|r"
+          end
+        end
+      end
+    end
+    if slot and ns:IsLocked(slot) then lines[#lines + 1] = "|cffaaaaaaEmplacement verrouillé (Alt + clic droit pour le libérer)|r" end
+  end
+
+  -- Où l'obtenir (base intégrée)
+  local info = ns.ItemInfo(link)
+  if info and info.db and info.db.src ~= "" then
+    lines[#lines + 1] = "|cffaaaaaa" .. ns:SourceText(info.db) .. "|r"
+  end
+  return lines
+end
+
+local function OnTooltipItem(tooltip)
+  if not ns.opts or not ns.opts.tooltip then return end
+  if not tooltip or not tooltip.AddLine then return end
+  local link = GetTooltipLink(tooltip)
+  if not link then return end
+  if lineGen ~= ns.gen then wipe(lineCache); lineGen = ns.gen end
+  local lines = lineCache[link]
+  if not lines then
+    local ok, res = pcall(BuildLines, link)
+    lines = ok and res or {}
+    if #lines > 0 then lineCache[link] = lines end -- objet pas encore chargé : on réessaiera
+  end
+  for _, l in ipairs(lines) do tooltip:AddLine(l) end
 end
 
 function ns:InitTooltip()

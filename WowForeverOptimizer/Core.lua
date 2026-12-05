@@ -3,41 +3,113 @@ local ADDON, ns = ...
 local C_Item_ = C_Item or {}
 local GetItemStatsF = C_Item_.GetItemStats or GetItemStats
 local GetItemInfoInstantF = C_Item_.GetItemInfoInstant or GetItemInfoInstant
+local GetDetailedILvlF = C_Item_.GetDetailedItemLevelInfo or GetDetailedItemLevelInfo
+local GetItemInfoF = C_Item_.GetItemInfo or GetItemInfo
+local pairs, ipairs, type, pcall, tonumber, max, min = pairs, ipairs, type, pcall, tonumber, math.max, math.min
 
 function ns.Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[WFO]|r " .. tostring(msg))
 end
 
 -- Valeurs « secrètes » (restrictions Midnight) : on ne les lit jamais.
+local issecret = issecretvalue
 local function isNum(v)
-  if issecretvalue and issecretvalue(v) then return false end
+  if issecret and issecret(v) then return false end
   return type(v) == "number"
 end
 ns.isNum = isNum
 
 local function isStr(v)
-  if issecretvalue and issecretvalue(v) then return false end
+  if issecret and issecret(v) then return false end
   return type(v) == "string"
 end
 ns.isStr = isStr
 
-function ns.GetEquipLoc(link)
-  if not isStr(link) then return nil end
-  local ok, _, _, _, equipLoc = pcall(GetItemInfoInstantF, link)
-  if ok and isStr(equipLoc) and equipLoc ~= "" then return equipLoc end
-  return nil
+---------------------------------------------------------------------------
+-- Caches
+-- Tout ce qui ne change qu'avec l'équipement, la spé, les poids ou le niveau est calculé une fois.
+-- « gen » augmente à chaque invalidation : les caches dépendants se vident tout seuls.
+---------------------------------------------------------------------------
+local CACHE_MAX = 3000
+local itemInfo = {}   -- lien -> { id, loc, ench }   (ne change jamais pour un lien donné)
+local itemStats = {}  -- lien -> table de stats     (idem)
+local itemCount = 0
+ns.gen = 1
+local cmpCache, cmpGen = {}, 0      -- comparaisons à l'équipement porté (infobulles, sacs)
+local scoreCache, scoreGen = {}, 0  -- scores d'objets
+local scoreCount = 0
+
+local function remember(link, info, stats)
+  if itemCount > CACHE_MAX then wipe(itemInfo); wipe(itemStats); itemCount = 0 end
+  if info then itemInfo[link] = info end
+  if stats then itemStats[link] = stats end
+  itemCount = itemCount + 1
 end
 
-function ns.GetItemID(link)
+-- Un objet est désigné par son lien (|Hitem:…|h) ou, pour la base intégrée, par « wfo:ID » (voir Items.lua).
+local function info(link)
+  local i = itemInfo[link]
+  if i then return i end
   if not isStr(link) then return nil end
-  local ok, itemID = pcall(GetItemInfoInstantF, link)
-  if ok and isNum(itemID) then return itemID end
-  return nil
+  local dbid = tonumber(link:match("^wfo:(%d+)$") or "")
+  if dbid then
+    local d = ns.DBItem and ns.DBItem(dbid)
+    i = { id = dbid, loc = d and d.loc, ench = 0, ilvl = d and d.ilvl, db = d }
+  else
+    local ok, itemID, _, _, equipLoc = pcall(GetItemInfoInstantF, link)
+    i = {
+      id = ok and isNum(itemID) and itemID or nil,
+      loc = ok and isStr(equipLoc) and equipLoc ~= "" and equipLoc or nil,
+      ench = tonumber(link:match("item:%d+:(%d*)") or "") or 0,
+    }
+    -- Suffixe aléatoire (« … du singe ») : stats propres à cet exemplaire, à lire sur le client
+    local suffix = tonumber(link:match("item:%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*)") or "") or 0
+    if i.id and suffix == 0 and ns.DBItem then i.db = ns.DBItem(i.id) end
+    if i.db then i.loc = i.loc or i.db.loc; i.ilvl = i.db.ilvl end
+  end
+  remember(link, i)
+  return i
+end
+ns.ItemInfo = info
+
+function ns.GetEquipLoc(link) local i = info(link); return i and i.loc end
+function ns.GetItemID(link) local i = info(link); return i and i.id end
+function ns.GetEnchantID(link) local i = info(link); return i and i.ench or 0 end
+
+-- Niveau d'objet (ilvl réel si le client le fournit)
+function ns.GetItemLevel(link)
+  if not isStr(link) then return nil end
+  local i = info(link)
+  if i and i.ilvl then return i.ilvl end
+  local lvl
+  if GetDetailedILvlF then
+    local ok, v = pcall(GetDetailedILvlF, link)
+    if ok and isNum(v) and v > 0 then lvl = v end
+  end
+  if not lvl and GetItemInfoF then
+    local ok, _, _, _, v = pcall(GetItemInfoF, link)
+    if ok and isNum(v) and v > 0 then lvl = v end
+  end
+  if i and lvl then i.ilvl = lvl end
+  return lvl
 end
 
 ---------------------------------------------------------------------------
--- Base de données
+-- Base de données et options
 ---------------------------------------------------------------------------
+ns.DEFAULT_OPTS = {
+  tooltip = true,        -- score dans les infobulles
+  tooltipSpecs = true,   -- comparaison pour les autres spés de la classe
+  bagArrows = true,      -- flèche verte sur les améliorations dans les sacs
+  charSheet = true,      -- niveau d'objet et enchantements manquants sur la fiche du personnage
+  questReward = true,    -- meilleure récompense de quête
+  lootAlert = true,      -- alerte quand on ramasse une amélioration
+  lootSound = true,      -- son avec l'alerte
+  autoEquip = false,     -- équiper tout seul les améliorations déjà liées (hors combat)
+  rollAdvice = true,     -- conseil aux jets de dés de butin de groupe
+  minimap = true,        -- bouton sur la minimap
+}
+
 function ns:InitDB()
   WFO_DB = WFO_DB or {}
   local db = WFO_DB
@@ -47,24 +119,31 @@ function ns:InitDB()
   for k, v in pairs(ns.DEFAULT_CAPS) do
     if db.caps[k] == nil then db.caps[k] = v end
   end
-  if db.tooltip == nil then db.tooltip = true end
+  db.opts = db.opts or {}
+  if db.tooltip ~= nil then db.opts.tooltip = db.tooltip; db.tooltip = nil end -- ancienne option (v1)
+  for k, v in pairs(ns.DEFAULT_OPTS) do
+    if db.opts[k] == nil then db.opts[k] = v end
+  end
   self.db = db
+  self.opts = db.opts
   self.charKey = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
 end
+
+function ns:Opt(name) return self.opts and self.opts[name] end
 
 ---------------------------------------------------------------------------
 -- Profil (spé)
 ---------------------------------------------------------------------------
 function ns:DetectProfileKey()
   local _, class = UnitClass("player")
-  local info = ns.CLASSES[class]
-  if not info then return "GENERIC" end
+  local cinfo = ns.CLASSES[class]
+  if not cinfo then return "GENERIC" end
 
   -- Client moderne : spécialisation
   if GetSpecialization then
     local ok, idx = pcall(GetSpecialization)
-    if ok and isNum(idx) and idx > 0 and info.specs[idx] then
-      return info.specs[idx]
+    if ok and isNum(idx) and idx > 0 and cinfo.specs[idx] then
+      return cinfo.specs[idx]
     end
   end
 
@@ -82,11 +161,11 @@ function ns:DetectProfileKey()
           if pts and pts > bestPts then bestIdx, bestPts = i, pts end
         end
       end
-      if bestIdx and info.tabs[bestIdx] then return info.tabs[bestIdx] end
+      if bestIdx and cinfo.tabs[bestIdx] then return cinfo.tabs[bestIdx] end
     end
   end
 
-  return info.default
+  return cinfo.default
 end
 
 function ns:HasOverride()
@@ -94,9 +173,12 @@ function ns:HasOverride()
   return key ~= nil and ns.PROFILES[key] ~= nil
 end
 
+-- Détection de la spé : mise en cache (elle lit les arbres de talents), recalculée aux changements de talents
 function ns:GetProfileKey()
   if self:HasOverride() then return self.db.override[self.charKey] end
-  return self:DetectProfileKey()
+  local k = self._detected
+  if not k then k = self:DetectProfileKey(); self._detected = k end
+  return k
 end
 
 function ns:GetProfile()
@@ -107,9 +189,21 @@ end
 function ns:SetOverride(key)
   if key ~= nil and not ns.PROFILES[key] then return false end
   self.db.override[self.charKey] = key
-  self:InvalidateCaches()
+  self:InvalidateCaches("profil")
   if self.RefreshUI then self:RefreshUI() end
   return true
+end
+
+-- Spés de la classe du joueur (pour comparer un objet dans chacune)
+function ns:ClassProfileKeys()
+  if self._classKeys then return self._classKeys end
+  local _, class = UnitClass("player")
+  local list = {}
+  for _, key in ipairs(ns.PROFILE_ORDER) do
+    if ns.PROFILES[key].class == class then list[#list + 1] = key end
+  end
+  self._classKeys = list
+  return list
 end
 
 ---------------------------------------------------------------------------
@@ -125,12 +219,12 @@ end
 
 function ns:SetWeights(key, weights)
   self.db.weights[key] = weights
-  self:InvalidateCaches()
+  self:InvalidateCaches("poids")
 end
 
 function ns:ResetWeights(key)
   self.db.weights[key] = nil
-  self:InvalidateCaches()
+  self:InvalidateCaches("poids")
 end
 
 -- "STR=1, AGI=0.5, HIT=15"  ->  table
@@ -151,6 +245,25 @@ function ns:ParseWeights(text)
 end
 
 ---------------------------------------------------------------------------
+-- Invalidation
+---------------------------------------------------------------------------
+ns.ratingCache = {}
+ns.measured = {}
+
+-- what : "equip" (équipement), "bags", "profil", "poids", "level", nil = tout
+function ns:InvalidateCaches(what)
+  self.gen = self.gen + 1
+  if what == nil or what == "equip" or what == "level" or what == "profil" then
+    wipe(self.ratingCache)
+    self.hitCache = nil
+    self._equipped = nil
+  end
+  if what == nil or what == "profil" then self._detected = nil; self._classKeys = nil end
+  if what == nil or what == "level" then self._usable = nil; self._player = nil end
+  if what == nil or what == "bags" or what == "level" then self._bags = nil end
+end
+
+---------------------------------------------------------------------------
 -- Conversions de score
 ---------------------------------------------------------------------------
 local CR_CANDIDATES = {
@@ -160,19 +273,12 @@ local CR_CANDIDATES = {
   EXP = { "CR_EXPERTISE" },
 }
 
-ns.ratingCache = {}
-ns.measured = {}
-
-function ns:InvalidateCaches()
-  wipe(self.ratingCache)
-  self.hitCache = nil
-end
-
 function ns:RatingPerPercent(stat)
   local cached = self.ratingCache[stat]
   if cached then return cached end
   local ratio
-  if GetCombatRating and GetCombatRatingBonus and not InCombatLockdown() then
+  local measurable = GetCombatRating and GetCombatRatingBonus and not InCombatLockdown()
+  if measurable then
     for _, name in ipairs(CR_CANDIDATES[stat] or {}) do
       local id = _G[name]
       if isNum(id) then
@@ -187,7 +293,8 @@ function ns:RatingPerPercent(stat)
   end
   self.measured[stat] = ratio ~= nil
   ratio = ratio or ns.RATING_FALLBACK[stat] or 10
-  self.ratingCache[stat] = ratio
+  -- En combat, la mesure est impossible : la valeur par défaut n'est pas gardée en cache
+  if measurable or ratio then self.ratingCache[stat] = ratio end
   return ratio
 end
 
@@ -224,15 +331,25 @@ end
 ---------------------------------------------------------------------------
 -- Stats et score d'un objet
 ---------------------------------------------------------------------------
+local EMPTY = {}
 function ns:GetItemStatTable(link)
-  if not isStr(link) or not GetItemStatsF then return nil end
+  if not isStr(link) then return nil end
+  local t = itemStats[link]
+  if t then return t, t._raw end
+  -- Base intégrée (fichiers du jeu) : mêmes valeurs pour l'objet porté, en sac ou à aller chercher
+  local i = info(link)
+  if i and i.db then return i.db.stats, nil end
+  if not GetItemStatsF then return nil end
   local ok, raw = pcall(GetItemStatsF, link)
   if not ok or type(raw) ~= "table" then return nil end
-  local t = {}
+  t = {}
+  local any = false
   for key, val in pairs(raw) do
     local stat = ns.STAT_KEYS[key]
-    if stat and isNum(val) then t[stat] = (t[stat] or 0) + val end
+    if stat and isNum(val) then t[stat] = (t[stat] or 0) + val; any = true end
   end
+  -- Le client renvoie une table vide tant que l'objet n'est pas chargé : on ne la garde pas
+  if any or next(raw) ~= nil then t._raw = raw; remember(link, nil, t) end
   return t, raw
 end
 
@@ -245,25 +362,31 @@ end
 -- opts.slot : emplacement visé (16/17 pour les armes)
 -- opts.replacedHit : toucher de l'objet qui serait retiré (pour le plafond)
 function ns:ScoreItem(link, opts)
-  opts = opts or {}
+  opts = opts or EMPTY
+  local key = opts.profileKey or self:GetProfileKey()
+  local rh = opts.replacedHit or 0
+  if scoreGen ~= self.gen then wipe(scoreCache); scoreGen = self.gen; scoreCount = 0 end
+  local ck = link .. "\1" .. (opts.slot or 0) .. "\1" .. rh .. "\1" .. key
+  local hit = scoreCache[ck]
+  if hit then return hit, itemStats[link] end
+
   local stats = self:GetItemStatTable(link)
   if not stats then return nil end
-  local key = opts.profileKey or self:GetProfileKey()
   local profile = ns.PROFILES[key] or ns.PROFILES.GENERIC
   local w = self:GetWeights(key)
   local equipLoc = ns.GetEquipLoc(link)
   local score = 0
 
   for stat, val in pairs(stats) do
-    local weight = w[stat] or 0
+    local weight = stat ~= "_raw" and w[stat] or 0
     if weight ~= 0 then
       local v = val
       if stat == "HIT" and profile.hit then
         local capPct = self.db.caps[profile.hit] or 0
         local capRating = capPct * self:RatingPerPercent("HIT")
         local current = self:GetCurrentHit(profile.hit)
-        local room = math.max(0, capRating - (current - (opts.replacedHit or 0)))
-        v = math.min(val, room)
+        local room = max(0, capRating - (current - rh))
+        v = min(val, room)
       end
       if ns.PERCENT_STATS[stat] then
         weight = weight / self:RatingPerPercent(stat)
@@ -276,18 +399,19 @@ function ns:ScoreItem(link, opts)
       score = score + weight * v
     end
   end
+  if scoreCount < CACHE_MAX then scoreCache[ck] = score; scoreCount = scoreCount + 1 end
   return score, stats
 end
 
 ---------------------------------------------------------------------------
--- Ensembles (bonus officiels convertis en stats, voir SetsData.lua)
+-- Ensembles (bonus officiels des fichiers du jeu, voir SetsData.lua)
 ---------------------------------------------------------------------------
 -- Score d'un tableau de stats (sans plafond de toucher) pour le profil donné
 function ns:StatsScore(stats, key)
   key = key or self:GetProfileKey()
   local w = self:GetWeights(key)
   local s = 0
-  for stat, val in pairs(stats or {}) do
+  for stat, val in pairs(stats or EMPTY) do
     local weight = w[stat] or 0
     if weight ~= 0 then
       if ns.PERCENT_STATS[stat] then weight = weight / self:RatingPerPercent(stat) end
@@ -312,79 +436,169 @@ function ns:ItemSetID(link)
   return id and ns.ITEM_SET and ns.ITEM_SET[id] or nil
 end
 
--- Pièces de chaque ensemble portées (en ignorant les emplacements donnés)
-function ns:EquippedSetCounts(exclude)
-  local counts, seen = {}, {}
-  for slot = 1, 18 do
-    if not (exclude and exclude[slot]) then
-      local link = GetInventoryItemLink("player", slot)
-      local id = link and ns.GetItemID(link)
+---------------------------------------------------------------------------
+-- Équipement porté (instantané mis en cache jusqu'au prochain changement d'équipement)
+---------------------------------------------------------------------------
+function ns:Equipped()
+  local e = self._equipped
+  if e then return e end
+  e = { links = {}, sets = {}, setOf = {} }
+  local seen = {}
+  for slot = 1, 19 do
+    local link = GetInventoryItemLink("player", slot)
+    if isStr(link) then
+      e.links[slot] = link
+      local id = ns.GetItemID(link)
       local sid = id and ns.ITEM_SET and ns.ITEM_SET[id]
-      if sid and not seen[id] then
-        seen[id] = true
-        counts[sid] = (counts[sid] or 0) + 1
+      if sid then
+        e.setOf[slot] = sid
+        if not seen[id] then seen[id] = true; e.sets[sid] = (e.sets[sid] or 0) + 1 end
       end
     end
+  end
+  self._equipped = e
+  return e
+end
+
+function ns:EquippedLink(slot) return self:Equipped().links[slot] end
+
+-- Pièces de chaque ensemble portées (en ignorant les emplacements donnés)
+function ns:EquippedSetCounts(exclude)
+  local e = self:Equipped()
+  if not exclude then return e.sets end
+  local counts = {}
+  for sid, n in pairs(e.sets) do counts[sid] = n end
+  for slot in pairs(exclude) do
+    local sid = e.setOf[slot]
+    if sid then counts[sid] = counts[sid] - 1 end
   end
   return counts
 end
 
 -- Variation des bonus d'ensemble si « link » remplace les emplacements « slots »
-function ns:SetDelta(link, slots)
+function ns:SetDelta(link, slots, key)
   if not ns.SETS then return 0 end
-  local key = self:GetProfileKey()
+  key = key or self:GetProfileKey()
+  local e = self:Equipped()
+  local sid = link and self:ItemSetID(link)
+  local touched
+  for _, sl in ipairs(slots) do
+    if e.setOf[sl] then touched = true end
+  end
+  if not sid and not touched then return 0 end -- cas courant : aucun ensemble en jeu
   local exclude = {}
   for _, sl in ipairs(slots) do exclude[sl] = true end
-  local before = self:EquippedSetCounts(nil)
+  local before = e.sets
   local after = self:EquippedSetCounts(exclude)
-  local sid = link and self:ItemSetID(link)
   if sid then after[sid] = (after[sid] or 0) + 1 end
-  local delta, touched = 0, {}
-  for k in pairs(before) do touched[k] = true end
-  for k in pairs(after) do touched[k] = true end
-  for k in pairs(touched) do
-    delta = delta + self:SetBonusValue(k, after[k] or 0, key) - self:SetBonusValue(k, before[k] or 0, key)
+  local delta, seen = 0, {}
+  for k in pairs(before) do seen[k] = true end
+  for k in pairs(after) do seen[k] = true end
+  for k in pairs(seen) do
+    local a, b = after[k] or 0, before[k] or 0
+    if a ~= b then delta = delta + self:SetBonusValue(k, a, key) - self:SetBonusValue(k, b, key) end
   end
   return delta
 end
 
--- Compare un objet à ce qui est porté. Renvoie newScore, oldScore, label
-function ns:CompareToEquipped(link)
+-- Compare un objet à ce qui est porté. Renvoie newScore, oldScore, label (résultat mis en cache)
+function ns:CompareToEquipped(link, key)
+  key = key or self:GetProfileKey()
+  if cmpGen ~= self.gen then wipe(cmpCache); cmpGen = self.gen end
+  local ck = link .. "\1" .. key
+  local c = cmpCache[ck]
+  if c then return c[1], c[2], c[3] end
+  local n, o, w = self:CompareRaw(link, key)
+  cmpCache[ck] = { n, o, w }
+  return n, o, w
+end
+
+function ns:CompareRaw(link, key)
   local equipLoc = ns.GetEquipLoc(link)
   if not equipLoc then return nil end
-
-  local function eq(slot) return GetInventoryItemLink("player", slot) end
+  local e = self:Equipped()
+  local function eq(slot) return e.links[slot] end
   local function score(l, slot, replaced)
     if not l then return 0 end
-    return self:ScoreItem(l, { slot = slot, replacedHit = self:HitOf(replaced) }) or 0
+    return self:ScoreItem(l, { slot = slot, replacedHit = self:HitOf(replaced), profileKey = key }) or 0
   end
 
   local slots = ns.LOC_SLOTS[equipLoc]
   if slots and #slots == 1 then
     local s = slots[1]
     local cur = eq(s)
-    return score(link, s, cur) + self:SetDelta(link, { s }), score(cur, s, cur), ns.SLOT_NAMES[s]
+    return score(link, s, cur) + self:SetDelta(link, { s }, key), score(cur, s, cur), ns.SLOT_NAMES[s]
   elseif slots and #slots == 2 then
     local a, b = eq(slots[1]), eq(slots[2])
-    local sa, sb = score(a, slots[1], a), score(b, slots[2], b)
     if a == link or b == link then
-      return score(link, slots[1], link), score(link, slots[1], link), "porté"
+      local v = score(link, slots[1], link)
+      return v, v, "porté"
     end
+    local sa, sb = score(a, slots[1], a), score(b, slots[2], b)
     local worst, worstScore, worstSlot = a, sa, slots[1]
     if sb < sa then worst, worstScore, worstSlot = b, sb, slots[2] end
-    return score(link, worstSlot, worst) + self:SetDelta(link, { worstSlot }), worstScore, ns.SLOT_NAMES[worstSlot]
+    return score(link, worstSlot, worst) + self:SetDelta(link, { worstSlot }, key), worstScore, ns.SLOT_NAMES[worstSlot]
   elseif ns.TWOH_LOCS[equipLoc] then
     local mh, oh = eq(16), eq(17)
     local old = score(mh, 16, mh) + score(oh, 17, oh)
     local repHit = self:HitOf(mh) + self:HitOf(oh)
-    local new = (self:ScoreItem(link, { slot = 16, replacedHit = repHit }) or 0) + self:SetDelta(link, { 16, 17 })
+    local new = (self:ScoreItem(link, { slot = 16, replacedHit = repHit, profileKey = key }) or 0) + self:SetDelta(link, { 16, 17 }, key)
     return new, old, "deux mains"
   elseif ns.MH_LOCS[equipLoc] then
     local mh = eq(16)
-    return score(link, 16, mh) + self:SetDelta(link, { 16 }), score(mh, 16, mh), ns.SLOT_NAMES[16]
+    return score(link, 16, mh) + self:SetDelta(link, { 16 }, key), score(mh, 16, mh), ns.SLOT_NAMES[16]
   elseif ns.OH_LOCS[equipLoc] then
     local oh = eq(17)
-    return score(link, 17, oh) + self:SetDelta(link, { 17 }), score(oh, 17, oh), ns.SLOT_NAMES[17]
+    return score(link, 17, oh) + self:SetDelta(link, { 17 }, key), score(oh, 17, oh), ns.SLOT_NAMES[17]
   end
   return nil
+end
+
+-- Gain (en %) d'un objet par rapport à l'équipement porté ; nil si pas comparable
+function ns:UpgradeGain(link, key)
+  local new, old, where = self:CompareToEquipped(link, key)
+  if not isNum(new) or where == "porté" then return nil end
+  local diff = new - (old or 0)
+  local pct = (old and old > 0) and (diff / old * 100) or (diff > 0 and 100 or 0)
+  return diff, pct, where
+end
+
+---------------------------------------------------------------------------
+-- Enchantements et niveau d'objet de l'équipement porté
+---------------------------------------------------------------------------
+-- Emplacements enchantables dans Forever (tête et jambes : arcanums ; épaules : inscriptions)
+ns.ENCHANT_SLOTS = { [1] = true, [3] = true, [5] = true, [7] = true, [8] = true, [9] = true, [10] = true, [15] = true, [16] = true }
+
+function ns:IsEnchantable(slot, link)
+  if ns.ENCHANT_SLOTS[slot] then return true end
+  local loc = ns.GetEquipLoc(link)
+  if slot == 17 then return loc ~= nil and loc ~= "INVTYPE_HOLDABLE" end -- arme ou bouclier
+  if slot == 18 then return loc == "INVTYPE_RANGED" or loc == "INVTYPE_RANGEDRIGHT" end -- lunette
+  return false
+end
+
+function ns:MissingEnchants()
+  local e = self:Equipped()
+  local list = {}
+  for slot = 1, 18 do
+    local link = e.links[slot]
+    if link and self:IsEnchantable(slot, link) and ns.GetEnchantID(link) == 0 then list[#list + 1] = slot end
+  end
+  return list
+end
+
+function ns:AverageItemLevel()
+  local e = self:Equipped()
+  local sum, n = 0, 0
+  for slot = 1, 18 do
+    if slot ~= 4 then
+      local link = e.links[slot]
+      local lvl = link and ns.GetItemLevel(link)
+      if lvl then
+        local w = (slot == 16 and ns.TWOH_LOCS[ns.GetEquipLoc(link) or ""]) and 2 or 1
+        sum, n = sum + lvl * w, n + w
+      end
+    end
+  end
+  return n > 0 and sum / n or 0
 end

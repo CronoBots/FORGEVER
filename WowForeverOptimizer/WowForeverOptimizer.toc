@@ -1,17 +1,23 @@
 ## Interface: 16001
 ## Title: |cff33ccffWOW Forever|r Optimizer
-## Notes: Score chaque pièce d'équipement selon ta spé, signale les améliorations et équipe le meilleur set.
+## Notes: Score ton équipement selon ta spé, trouve les meilleurs objets du jeu, signale les améliorations et équipe le meilleur set.
 ## Author: Vincent
-## Version: 1.7.0
+## Version: 2.0.0
 ## SavedVariables: WFO_DB
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 ## AddonCompartmentFunc: WFO_OnCompartmentClick
 
 Data.lua
 SetsData.lua
+ItemsData.lua
 Core.lua
+Items.lua
 Optimizer.lua
 Tooltip.lua
+Overlays.lua
+Extras.lua
+Options.lua
+Minimap.lua
 Export.lua
 UI.lua
 Main.lua

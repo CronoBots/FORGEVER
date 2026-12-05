@@ -1,0 +1,255 @@
+local ADDON, ns = ...
+
+-- Repères visuels dans l'interface du jeu :
+--   * flèche verte sur les améliorations dans les sacs ;
+--   * niveau d'objet et enchantement manquant sur la fiche du personnage ;
+--   * meilleure récompense de quête ;
+--   * alerte quand on ramasse une amélioration (et équipement automatique, si activé).
+
+local NUM_BAGS = NUM_BAG_SLOTS or 4
+local ARROW_ATLAS = "bags-greenarrow"
+local ARROW_TEXTURE = "Interface\\Buttons\\UI-MicroStream-Green"
+
+-- Atlas du client moderne s'il existe, sinon texture classique
+local function setIcon(tex, atlas, file)
+  local has = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+  if has and tex.SetAtlas then tex:SetAtlas(atlas) else tex:SetTexture(file) end
+end
+
+local function addArrow(button, size)
+  local t = button.WFOArrow
+  if not t then
+    t = button:CreateTexture(nil, "OVERLAY", nil, 7)
+    t:SetSize(size or 16, size or 16)
+    t:SetPoint("TOPLEFT", 1, -1)
+    setIcon(t, ARROW_ATLAS, ARROW_TEXTURE)
+    button.WFOArrow = t
+  end
+  return t
+end
+
+-- L'objet est-il une amélioration pour la spé actuelle ?
+function ns:IsUpgrade(link)
+  local diff = self:UpgradeGain(link)
+  return diff ~= nil and diff > 0.05, diff
+end
+
+---------------------------------------------------------------------------
+-- Sacs
+---------------------------------------------------------------------------
+local function bagButtons(fn)
+  -- Client moderne : sacs réunis ou séparés, boutons énumérables
+  if ContainerFrameUtil_EnumerateContainerFrames then
+    local ok = pcall(function()
+      for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do
+        if frame:IsShown() and frame.EnumerateValidItems then
+          for _, button in frame:EnumerateValidItems() do
+            local bag = button.GetBagID and button:GetBagID()
+            local slot = button.GetID and button:GetID()
+            if bag and slot then fn(button, bag, slot) end
+          end
+        end
+      end
+    end)
+    if ok then return end
+  end
+  -- Ancienne interface : ContainerFrameN / ContainerFrameNItemM
+  for i = 1, (NUM_CONTAINER_FRAMES or 13) do
+    local frame = _G["ContainerFrame" .. i]
+    if frame and frame:IsShown() then
+      local bag = frame:GetID()
+      for j = 1, (frame.size or 36) do
+        local button = _G["ContainerFrame" .. i .. "Item" .. j]
+        if button then fn(button, bag, button:GetID()) end
+      end
+    end
+  end
+end
+
+function ns:UpdateBagArrows()
+  local enabled = self:Opt("bagArrows")
+  bagButtons(function(button, bag, slot)
+    local show = false
+    if enabled and bag >= 0 and bag <= NUM_BAGS and C_Container then
+      local info = C_Container.GetContainerItemInfo(bag, slot)
+      local link = info and info.hyperlink
+      if ns.isStr(link) and ns.GetEquipLoc(link) and self:CanUseBagItem(bag, slot, link) then
+        show = self:IsUpgrade(link)
+      end
+    end
+    if show then addArrow(button):Show() elseif button.WFOArrow then button.WFOArrow:Hide() end
+  end)
+end
+
+local bagPending = false
+function ns:ScheduleBagArrows()
+  if bagPending then return end
+  bagPending = true
+  C_Timer.After(0.1, function()
+    bagPending = false
+    ns:UpdateBagArrows()
+  end)
+end
+
+---------------------------------------------------------------------------
+-- Fiche du personnage
+---------------------------------------------------------------------------
+local CHAR_SLOTS = {
+  [1] = "CharacterHeadSlot", [2] = "CharacterNeckSlot", [3] = "CharacterShoulderSlot", [15] = "CharacterBackSlot",
+  [5] = "CharacterChestSlot", [9] = "CharacterWristSlot", [10] = "CharacterHandsSlot", [6] = "CharacterWaistSlot",
+  [7] = "CharacterLegsSlot", [8] = "CharacterFeetSlot", [11] = "CharacterFinger0Slot", [12] = "CharacterFinger1Slot",
+  [13] = "CharacterTrinket0Slot", [14] = "CharacterTrinket1Slot", [16] = "CharacterMainHandSlot",
+  [17] = "CharacterSecondaryHandSlot", [18] = "CharacterRangedSlot",
+}
+local QCOLOR = { [0] = "9d9d9d", [1] = "ffffff", [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000" }
+
+local function slotTexts(button, slot)
+  if button.WFOIlvl then return button.WFOIlvl, button.WFOEnch, button.WFOLock end
+  -- Alt + clic droit : verrouiller / libérer l'emplacement
+  button:HookScript("OnClick", function(_, mouse)
+    if mouse == "RightButton" and IsAltKeyDown and IsAltKeyDown() then ns:ToggleLock(slot) end
+  end)
+  local lock = button:CreateTexture(nil, "OVERLAY", nil, 7)
+  lock:SetSize(14, 14)
+  lock:SetPoint("TOPRIGHT", -1, -1)
+  setIcon(lock, "Padlock", "Interface\\Buttons\\LockButton-Locked-Up")
+  button.WFOLock = lock
+  local il = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+  il:SetPoint("BOTTOMRIGHT", -1, 2)
+  local en = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  en:SetPoint("TOPLEFT", 1, -1)
+  en:SetText("|cffff4040E|r")
+  button.WFOIlvl, button.WFOEnch = il, en
+  return il, en, lock
+end
+
+function ns:UpdateCharacterSheet()
+  if not (CharacterFrame and CharacterFrame:IsShown()) then return end
+  local enabled = self:Opt("charSheet")
+  local e = self:Equipped()
+  -- Emplacements qui ont une amélioration disponible en jeu (pastille verte, comme Upgrado / ForeverGear)
+  local upSlots = {}
+  if enabled and ns.ITEMS_DB then
+    local ok, best = pcall(self.BestInGame, self, 1)
+    for _, r in ipairs(ok and best or {}) do
+      if r.list[1] then for _, sl in ipairs(r.group.slots) do upSlots[sl] = r.list[1].pct end end
+    end
+  end
+  for slot, name in pairs(CHAR_SLOTS) do
+    local button = _G[name]
+    if button then
+      local il, en, lock = slotTexts(button, slot)
+      if self:IsLocked(slot) then lock:Show() else lock:Hide() end
+      if not button.WFOPip then
+        local pip = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        pip:SetPoint("BOTTOMLEFT", 1, 2)
+        button.WFOPip = pip
+      end
+      local pct = upSlots[slot]
+      if pct and not self:IsLocked(slot) then
+        button.WFOPip:SetText(string.format("|cff00ff00+%d%%|r", math.floor(math.min(pct, 999) + 0.5)))
+        button.WFOPip:Show()
+      else
+        button.WFOPip:Hide()
+      end
+      local link = e.links[slot]
+      if enabled and link then
+        local lvl = ns.GetItemLevel(link)
+        local q = GetInventoryItemQuality and GetInventoryItemQuality("player", slot)
+        il:SetText(lvl and ("|cff" .. (QCOLOR[ns.isNum(q) and q or 1] or "ffffff") .. lvl .. "|r") or "")
+        il:Show()
+        if self:IsEnchantable(slot, link) and ns.GetEnchantID(link) == 0 then en:Show() else en:Hide() end
+      else
+        il:Hide(); en:Hide()
+      end
+    end
+  end
+  -- Niveau d'objet moyen sous le personnage
+  local holder = CharacterModelScene or CharacterModelFrame or PaperDollFrame
+  if holder then
+    if not self.avgText then
+      self.avgText = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+      self.avgText:SetPoint("BOTTOM", holder, "BOTTOM", 0, 6)
+    end
+    if enabled then
+      local miss = #self:MissingEnchants()
+      self.avgText:SetText(string.format("|cff33ccffWFO|r  iLvl moyen %.1f%s", self:AverageItemLevel(),
+        miss > 0 and string.format("  ·  |cffff4040%d sans enchantement|r", miss) or ""))
+      self.avgText:Show()
+    else
+      self.avgText:Hide()
+    end
+  end
+end
+
+---------------------------------------------------------------------------
+-- Récompenses de quête
+---------------------------------------------------------------------------
+local function rewardButton(i)
+  if QuestInfo_GetRewardButton and QuestInfoFrame and QuestInfoFrame.rewardsFrame then
+    local ok, b = pcall(QuestInfo_GetRewardButton, QuestInfoFrame.rewardsFrame, i)
+    if ok and b then return b end
+  end
+  return _G["QuestInfoRewardsFrameQuestInfoItem" .. i] or _G["QuestInfoItem" .. i]
+end
+
+function ns:CheckQuestRewards()
+  for i = 1, 10 do
+    local b = rewardButton(i)
+    if b and b.WFOArrow then b.WFOArrow:Hide() end
+  end
+  if not self:Opt("questReward") or not GetNumQuestChoices then return end
+  local n = GetNumQuestChoices() or 0
+  if n < 2 then return end
+  local bestI, bestGain, bestPct, priceI, bestPrice = nil, 0.05, 0, nil, -1
+  for i = 1, n do
+    local link = GetQuestItemLink and GetQuestItemLink("choice", i)
+    if ns.isStr(link) then
+      local diff, pct = self:UpgradeGain(link)
+      if diff and diff > bestGain then bestI, bestGain, bestPct = i, diff, pct end
+      local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+      local ok, _, _, _, _, _, _, _, _, _, _, price = pcall(GetInfo, link)
+      if ok and ns.isNum(price) and price > bestPrice then priceI, bestPrice = i, price end
+    end
+  end
+  local pick = bestI or priceI
+  if not pick then return end
+  local b = rewardButton(pick)
+  if b then addArrow(b, 20):Show() end
+  local link = GetQuestItemLink("choice", pick)
+  if bestI then
+    ns.Print(string.format("Récompense conseillée : %s  |cff00ff00+%.1f (+%.0f %%)|r", link, bestGain, bestPct))
+  else
+    ns.Print("Aucune récompense n'améliore ton équipement. La plus chère à revendre : " .. link)
+  end
+end
+
+---------------------------------------------------------------------------
+-- Butin : alerte et équipement automatique
+---------------------------------------------------------------------------
+local known -- liens déjà vus dans les sacs
+function ns:CheckNewLoot()
+  local bags = self:ScanBags()
+  local now = {}
+  for _, it in ipairs(bags) do now[it.link] = (now[it.link] or 0) + 1 end
+  if known then
+    local alerts = 0
+    for link, count in pairs(now) do
+      if count > (known[link] or 0) then
+        local up, diff = self:IsUpgrade(link)
+        if up and self:Opt("lootAlert") and alerts < 3 then
+          alerts = alerts + 1
+          local _, pct = self:UpgradeGain(link)
+          ns.Print(string.format("|cff00ff00Amélioration ramassée|r : %s  +%.1f (+%.0f %%)", link, diff, pct or 0))
+          if self:Opt("lootSound") and PlaySound then
+            pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST) or 8959)
+          end
+        end
+      end
+    end
+    if alerts > 0 and self:Opt("autoEquip") and not InCombatLockdown() then
+      C_Timer.After(0.5, function() ns:EquipBest(true) end)
+    end
+  end
+  known = now
+end

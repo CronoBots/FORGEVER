@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Génère WowForeverOptimizer/ItemsData.lua à partir de la base de WoWSims Forever (fichiers du jeu).
+
+Usage : python3 tools/gen_items.py chemin/vers/db.json
+
+Garde les objets équipables disponibles en jeu (phase 1), de qualité Bonne (verte) ou mieux,
+avec : emplacement, type d'armure/arme, niveau requis, niveau d'objet, qualité, classes, faction,
+stats (+ valeur moyenne des effets « Utiliser » et des procs à N par minute), DPS, vitesse,
+ensemble, objet unique, date d'ouverture (contenu annoncé) et la première source.
+"""
+import json, sys, math
+
+SCHEDULED = [  # contenu annoncé : butin disponible à partir de la date (identique à la synchro du site)
+    {"date": "2026-12-09", "zones": [2159], "factions": [2819]},
+]
+# proto.Stat de WoWSims -> clés de stats de l'addon (les bonus d'école de magie ne sont pas des stats d'objet en jeu)
+STAT = {0: "STR", 1: "AGI", 2: "STA", 3: "INT", 13: "SPI", 14: "AP", 15: "RAP", 16: "FAP", 17: "HIT", 18: "CRIT",
+        19: "HASTE", 21: "EXP", 22: "DEF", 23: "BLOCK", 24: "BLOCKVAL", 25: "DODGE", 26: "PARRY", 27: "ARMOR",
+        28: "ARMOR", 31: "MP5"}
+SLOT = {1: "INVTYPE_HEAD", 2: "INVTYPE_NECK", 3: "INVTYPE_SHOULDER", 4: "INVTYPE_CLOAK", 5: "INVTYPE_CHEST",
+        6: "INVTYPE_WRIST", 7: "INVTYPE_HAND", 8: "INVTYPE_WAIST", 9: "INVTYPE_LEGS", 10: "INVTYPE_FEET",
+        11: "INVTYPE_FINGER", 12: "INVTYPE_TRINKET"}
+LOC_CODE = {loc: i for i, loc in enumerate([
+    "INVTYPE_HEAD", "INVTYPE_NECK", "INVTYPE_SHOULDER", "INVTYPE_CLOAK", "INVTYPE_CHEST", "INVTYPE_WRIST",
+    "INVTYPE_HAND", "INVTYPE_WAIST", "INVTYPE_LEGS", "INVTYPE_FEET", "INVTYPE_FINGER", "INVTYPE_TRINKET",
+    "INVTYPE_WEAPON", "INVTYPE_WEAPONMAINHAND", "INVTYPE_WEAPONOFFHAND", "INVTYPE_2HWEAPON", "INVTYPE_SHIELD",
+    "INVTYPE_HOLDABLE", "INVTYPE_RANGED", "INVTYPE_RANGEDRIGHT", "INVTYPE_THROWN", "INVTYPE_RELIC"], start=1)}
+WEAPON_SUB = {1: (0, 1), 2: (15, 15), 3: (13, 13), 4: (4, 5), 6: (6, 6), 8: (10, 10), 9: (7, 8)}
+RANGED = {1: ("INVTYPE_RANGED", 2, 2), 2: ("INVTYPE_RANGEDRIGHT", 2, 18), 3: ("INVTYPE_RANGEDRIGHT", 2, 3),
+          4: ("INVTYPE_THROWN", 2, 16), 5: ("INVTYPE_RANGEDRIGHT", 2, 19), 6: ("INVTYPE_RELIC", 4, 8),
+          7: ("INVTYPE_RELIC", 4, 7), 8: ("INVTYPE_RELIC", 4, 9)}
+CLASS_BIT = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16, 7: 32, 8: 64, 9: 128, 11: 256}  # proto.Class -> masque
+
+
+def shape(it):
+    loc, cls, sub = SLOT.get(it.get("type")), 4, it.get("armorType", 0)
+    if it.get("type") == 13:
+        wt, ht = it.get("weaponType"), it.get("handType")
+        if wt == 7: loc, cls, sub = "INVTYPE_SHIELD", 4, 6
+        elif wt == 5: loc, cls, sub = "INVTYPE_HOLDABLE", 4, 0
+        else:
+            loc = {4: "INVTYPE_2HWEAPON", 1: "INVTYPE_WEAPONMAINHAND", 3: "INVTYPE_WEAPONOFFHAND"}.get(ht, "INVTYPE_WEAPON")
+            cls, sub = 2, WEAPON_SUB.get(wt, (0, 0))[1 if ht == 4 else 0]
+    elif it.get("type") == 14:
+        r = RANGED.get(it.get("rangedWeaponType"))
+        if r: loc, cls, sub = r
+    return loc, cls, sub
+
+
+def uptime(e):
+    dur = (e.get("effectDurationMs") or 0) / 1000
+    if not dur: return None
+    if e.get("onUse", {}).get("cooldownMs"):
+        return min(1, dur / max(dur, e["onUse"]["cooldownMs"] / 1000))
+    p = e.get("proc") or {}
+    if p.get("ppm") and not p.get("icdMs"):
+        return 1 - math.exp(-p["ppm"] * dur / 60)
+    return None
+
+
+def stats_of(raw, into, mult=1.0):
+    heal, dmg = raw.get("4", 0), raw.get("5", 0)
+    if heal and heal == dmg: into["SP"] = into.get("SP", 0) + heal * mult
+    else:
+        if heal: into["HEAL"] = into.get("HEAL", 0) + heal * mult
+        if dmg: into["SPDMG"] = into.get("SPDMG", 0) + dmg * mult
+    for k, v in raw.items():
+        key = STAT.get(int(k))
+        if key and v: into[key] = into.get(key, 0) + v * mult
+    # la puissance d'attaque des fichiers du jeu vaut en mêlée et à distance : comptée une fois
+    if into.get("AP") and into.get("AP") == into.get("RAP"): into.pop("RAP")
+
+
+def source(srcs):
+    for s in srcs:
+        t, v = next(iter(s.items()))
+        if t == "drop": return f"d:{v.get('zoneId', 0)}:{v.get('npcId', 0)}"
+        if t == "quest": return f"q:{v.get('zoneId', 0)}:{v.get('id', 0)}"
+        if t == "soldBy": return f"v:{v.get('zoneId', 0)}:{v.get('npcId', 0)}"
+        if t == "crafted": return f"c:{v.get('profession', 0)}"
+        if t == "rep": return f"r:{v.get('repFactionId', 0)}:{v.get('repLevel', 0)}"
+        if t == "pvp": return "p"
+    return ""
+
+
+def main(path):
+    db = json.load(open(path, encoding="utf-8"))
+    npcs = {n["id"]: n["name"] for n in db["npcs"]}
+    used_npcs, out = set(), []
+    for it in db["items"]:
+        if it.get("phase") != 1 or (it.get("quality") or 1) < 2: continue
+        loc, cls, sub = shape(it)
+        if not loc: continue
+        srcs = it.get("sources") or []
+        gated, any_open = None, not srcs
+        for s in srcs:
+            t, v = next(iter(s.items()))
+            sched = next((x for x in SCHEDULED if (t == "drop" and v.get("zoneId") in x["zones"]) or
+                          (t == "rep" and v.get("repFactionId") in x["factions"])), None)
+            if sched: gated = min(gated, sched["date"]) if gated else sched["date"]
+            else: any_open = True
+        date = gated if (gated and not any_open) else ""
+        fac = it.get("factionRestriction") or 0
+        if not fac and srcs:
+            fs = set()
+            for s in srcs:
+                t, v = next(iter(s.items()))
+                if t in ("soldBy", "quest"): fs.add(v.get("faction") or None)
+                elif t == "rep": fs.add(v.get("factionId") or None)
+                else: fs.add(None)
+            if len(fs) == 1 and None not in fs: fac = fs.pop()
+        so = it.get("scalingOptions", {}).get("0", {})
+        st = {}
+        stats_of(so.get("stats", {}), st)
+        for e in it.get("itemEffects") or []:
+            raw = (e.get("scalingOptions") or {}).get("0", {}).get("stats")
+            up = uptime(e) if raw else None
+            if raw and up: stats_of(raw, st, up)
+        mask = 0
+        for c in it.get("classAllowlist") or []: mask |= CLASS_BIT.get(c, 0)
+        stat_str = ",".join(f"{k}={round(v, 1):g}" for k, v in sorted(st.items()) if round(v, 1))
+        src = source(srcs)
+        if src.startswith(("d:", "v:")): used_npcs.add(int(src.split(":")[2]))
+        fields = [LOC_CODE[loc], cls, sub, it.get("reqLvl") or 1, so.get("ilvl") or 0, it.get("quality") or 2, mask, fac,
+                  stat_str, round(so.get("unroundedDps") or 0, 1), round(it.get("weaponSpeed") or 0, 2),
+                  it.get("setId") or 0, 1 if it.get("unique") else 0, date, src]
+        out.append((it["id"], "|".join("" if f in (0, "") else (f"{f:g}" if isinstance(f, float) else str(f)) for f in fields)))
+    lines = [
+        "local ADDON, ns = ...",
+        "",
+        "-- Objets équipables de WoW Forever disponibles en jeu (générés par tools/gen_items.py depuis la base de",
+        "-- WoWSims Forever, tirée des fichiers du jeu). Ne pas modifier à la main.",
+        "-- Champs : emplacement|classe|sous-classe|niveau requis|niveau d'objet|qualité|classes (masque)|faction|",
+        "--          stats|DPS|vitesse|ensemble|unique|date d'ouverture|source",
+        f"ns.ITEMS_COUNT = {len(out)}",
+        "ns.ITEMS_DB = {",
+    ]
+    lines += [f'  [{i}] = "{s}",' for i, s in sorted(out)]
+    lines += ["}", "", "-- PNJ des sources (noms des fichiers du jeu, en anglais)", "ns.ITEMS_NPC = {"]
+    lines += [f'  [{n}] = {json.dumps(npcs[n], ensure_ascii=False)},' for n in sorted(used_npcs) if n in npcs]
+    lines += ["}", ""]
+    open(sys.argv[2] if len(sys.argv) > 2 else "WowForeverOptimizer/ItemsData.lua", "w", encoding="utf-8").write("\n".join(lines))
+    print(len(out), "objets,", len(used_npcs), "PNJ")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

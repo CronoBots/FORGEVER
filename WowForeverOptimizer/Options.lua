@@ -1,0 +1,86 @@
+local ADDON, ns = ...
+
+-- Panneau d'options (Échap > Options > AddOns) et fenêtre de secours
+local LABELS = {
+  { "tooltip", "Score dans les infobulles des objets" },
+  { "tooltipSpecs", "Infobulle : indiquer si l'objet est meilleur pour une autre spé" },
+  { "bagArrows", "Flèche verte sur les améliorations dans les sacs" },
+  { "charSheet", "Fiche du personnage : niveau d'objet et enchantements manquants" },
+  { "questReward", "Conseiller la meilleure récompense de quête" },
+  { "lootAlert", "Alerte quand tu ramasses une amélioration" },
+  { "lootSound", "Son avec l'alerte" },
+  { "autoEquip", "Équiper tout seul les améliorations déjà liées (hors combat)" },
+  { "rollAdvice", "Conseil aux jets de dés de butin de groupe (Besoin / pas une amélioration)" },
+  { "minimap", "Bouton sur la minimap" },
+}
+
+local function onChange()
+  ns:InvalidateCaches()
+  if ns.RefreshUI then ns:RefreshUI() end
+  if ns.UpdateBagArrows then ns:UpdateBagArrows() end
+  if ns.UpdateCharacterSheet then ns:UpdateCharacterSheet() end
+  if ns.UpdateMinimapButton then ns:UpdateMinimapButton() end
+end
+
+local function BuildPanel(parent)
+  local title = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  title:SetPoint("TOPLEFT", 16, -16)
+  title:SetText("WOW Forever Optimizer")
+  local sub = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+  sub:SetText("Poids : " .. ns.WEIGHTS_SOURCE .. "  ·  " .. (ns.ITEMS_COUNT or 0) .. " objets du jeu intégrés")
+  parent.checks = {}
+  local y = -64
+  for _, def in ipairs(LABELS) do
+    local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    cb:SetPoint("TOPLEFT", 14, y)
+    local t = cb.Text or cb:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    if not cb.Text then t:SetPoint("LEFT", cb, "RIGHT", 2, 0) end
+    t:SetText(def[2])
+    cb:SetScript("OnClick", function(self)
+      ns.opts[def[1]] = self:GetChecked() and true or false
+      onChange()
+    end)
+    parent.checks[def[1]] = cb
+    y = y - 30
+  end
+  parent:SetScript("OnShow", function(self)
+    for k, cb in pairs(self.checks) do cb:SetChecked(ns.opts[k]) end
+  end)
+end
+
+function ns:InitOptions()
+  local panel = CreateFrame("Frame")
+  panel.name = "WOW Forever Optimizer"
+  BuildPanel(panel)
+  if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+    local ok, cat = pcall(Settings.RegisterCanvasLayoutCategory, panel, panel.name)
+    if ok and cat then
+      pcall(Settings.RegisterAddOnCategory, cat)
+      self.settingsCategory = cat
+    end
+  elseif InterfaceOptions_AddCategory then
+    pcall(InterfaceOptions_AddCategory, panel)
+  end
+  self.optionsPanel = panel
+end
+
+function ns:OpenOptions()
+  if self.settingsCategory and Settings and Settings.OpenToCategory then
+    local id = self.settingsCategory.GetID and self.settingsCategory:GetID() or self.settingsCategory.ID
+    if pcall(Settings.OpenToCategory, id) then return end
+  end
+  -- Secours : fenêtre autonome
+  if not self.optionsWindow then
+    local f = CreateFrame("Frame", "WFOOptionsFrame", UIParent, "BasicFrameTemplateWithInset")
+    f:SetSize(560, 420)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("DIALOG")
+    f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    tinsert(UISpecialFrames, "WFOOptionsFrame")
+    BuildPanel(f)
+    self.optionsWindow = f
+  end
+  self.optionsWindow:Show()
+end

@@ -45,6 +45,14 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 | `/wfo export` | Code à coller sur le site (équipement + sacs) |
 | `/wfo stats` | Stats brutes de l'objet survolé (débogage) |
 | `/wfo infobulle` | Activer / couper le score dans les infobulles |
+| `/wfo chercher` | Meilleurs objets à aller chercher en jeu, emplacement par emplacement, avec leur source |
+| `/wfo vendre` | Objets des sacs inutiles pour toutes tes spés |
+| `/wfo options` | Options (flèches dans les sacs, fiche perso, quêtes, alertes, équipement auto) |
+| `/wfo zone` | Améliorations à obtenir dans la zone ou le donjon où tu es |
+| `/wfo verrou jambes` | Verrouiller / libérer un emplacement (aussi Alt + clic droit sur la fiche du personnage) |
+| `/wfo pawn` | Exporter les poids au format Pawn (`/wfo import ( Pawn: v1: … )` pour importer) |
+| `/wfo sauver` | Enregistrer l'équipement actuel dans le gestionnaire d'équipement du jeu |
+| `/wfo minimap` | Afficher / cacher le bouton de la minimap |
 
 ## Poids des stats — d'où viennent les chiffres
 
@@ -90,6 +98,41 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 
 - **Mannequin :** l'équipement s'affiche comme sur l'armurerie officielle, avec 8 emplacements à gauche, 8 à droite et les armes en bas. La bordure prend la couleur de la qualité, le niveau d'objet s'affiche dans le coin, et deux marques signalent ▲ une amélioration disponible et ✦ un emplacement sans enchantement.
 - **Fiche d'objet :** elle s'ouvre au toucher et reprend la présentation officielle : nom à la couleur de la qualité, liaison, emplacement et type, caractéristiques en blanc, autres stats et effets en vert, ensemble avec ses pièces et ses bonus, niveau requis et niveau d'objet. Notre analyse s'ajoute en dessous (score, enchantement conseillé, améliorations). Les flèches « » passent d'un objet à l'autre.
+
+## Version 2.0 : performances et nouvelles fonctions
+
+**Base d'objets intégrée.** L'addon embarque les 6 610 objets équipables disponibles en jeu (`ItemsData.lua`, généré par `tools/gen_items.py` depuis les fichiers du jeu). La v1 comparait seulement aux objets de tes sacs, et disait « déjà le meilleur » dès qu'ils n'avaient rien de mieux.
+- **Analyse en deux parties :** « Dans tes sacs », puis « À aller chercher en jeu », avec le meilleur objet de chaque emplacement et sa source (boss et zone, quête, vendeur, réputation, artisanat, JcJ).
+- **Filtres :** classe, armure et armes autorisées (mailles et plaques au niveau 40), faction, niveau. Les objets de contenu pas encore ouvert n'apparaissent qu'à leur date.
+- **Valeurs des fichiers du jeu :** l'objet porté, l'objet en sac et l'objet à aller chercher sont comptés avec les mêmes chiffres. Les objets à suffixe aléatoire (« … du singe ») gardent les stats du client.
+
+**Nouvelles fonctions**
+- **Sacs :** flèche verte sur les améliorations.
+- **Fiche du personnage :** niveau d'objet sur chaque emplacement, repère rouge « E » sur les emplacements sans enchantement, niveau d'objet moyen.
+- **Quêtes :** quand une quête propose plusieurs récompenses, la meilleure est marquée d'une flèche et annoncée dans le chat. Si aucune n'améliore ton équipement, c'est la plus chère à revendre qui est indiquée.
+- **Butin :** alerte (avec son) quand tu ramasses une amélioration. En option, l'addon équipe tout seul les améliorations déjà liées, hors combat.
+- **Infobulle :** si l'objet est meilleur dans une autre spé de ta classe, l'infobulle l'indique (« Aussi mieux en Survie +8 % »), ainsi que la source de l'objet.
+- **Objets inutiles :** liste des objets liés qui ne servent à aucune de tes spés.
+- **Auto-diagnostic :** les stats que le jeu renvoie mais que l'addon ne connaît pas sont signalées, au lieu de compter pour zéro sans le dire.
+- **Panneau d'options :** Échap > Options > AddOns, ou `/wfo options`.
+
+**Inspiré des addons d'équipement de Forever sur CurseForge** (GearSetImprover Forever, Character Gear Optimizer, GearQuest Forever, ForeverGear, Upgrado, LootGoblin) :
+- **Bouton sur la minimap :** clic gauche pour la fenêtre, Maj + clic pour les améliorations dans le chat, clic droit pour les options. Il se déplace en le faisant glisser et se cache dans les options.
+- **Pastilles sur la fiche du personnage :** « +N % » sur chaque emplacement qui a une amélioration disponible en jeu. Le survol d'un objet porté montre la prochaine amélioration et sa source.
+- **Emplacements verrouillés :** l'addon n'y propose et n'y équipe plus rien.
+- **Banque :** mémorisée à chaque visite ; ses améliorations apparaissent dans l'analyse.
+- **Zone actuelle :** améliorations obtenables là où tu es (zone ou donjon).
+- **Jets de dés de groupe :** conseil dans le chat (Besoin si c'est une amélioration, ou spé pour laquelle l'objet est meilleur). L'addon ne lance jamais les dés à ta place.
+- **Poids Pawn :** import et export au format Pawn.
+- **Gestionnaire d'équipement :** enregistrement du set actuel. Les objets de tes sets ne sont jamais proposés « à vendre ».
+
+**Performances**
+- **Calculs mis en cache :** stats des objets, scores, comparaisons, spé détectée, équipement porté, objets utilisables. Chaque cache n'est recalculé que par l'événement qui le concerne : équipement, sacs, niveau, talents ou poids.
+- **Événements regroupés :** une seule mise à jour toutes les 0,2 s au maximum.
+- **Mesures** (banc de test hors jeu, Lua 5.4) :
+  - infobulle : 0,0004 ms par affichage ;
+  - flèches des sacs : 0,014 ms par mise à jour ;
+  - analyse complète avec la base de 6 610 objets : 34 ms la première fois, puis 0,14 ms tant que rien ne change.
 
 ## Limites connues
 

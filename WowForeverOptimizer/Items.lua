@@ -1,0 +1,250 @@
+local ADDON, ns = ...
+
+-- Base d'objets intégrée (ItemsData.lua) : lecture, droit de porter, sources, meilleur objet en jeu par emplacement.
+
+local tonumber, pairs, ipairs, pcall, floor = tonumber, pairs, ipairs, pcall, math.floor
+local LOCS = {
+  "INVTYPE_HEAD", "INVTYPE_NECK", "INVTYPE_SHOULDER", "INVTYPE_CLOAK", "INVTYPE_CHEST", "INVTYPE_WRIST",
+  "INVTYPE_HAND", "INVTYPE_WAIST", "INVTYPE_LEGS", "INVTYPE_FEET", "INVTYPE_FINGER", "INVTYPE_TRINKET",
+  "INVTYPE_WEAPON", "INVTYPE_WEAPONMAINHAND", "INVTYPE_WEAPONOFFHAND", "INVTYPE_2HWEAPON", "INVTYPE_SHIELD",
+  "INVTYPE_HOLDABLE", "INVTYPE_RANGED", "INVTYPE_RANGEDRIGHT", "INVTYPE_THROWN", "INVTYPE_RELIC",
+}
+local QUALITY_COLOR = { [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000" }
+
+local parsed = {}
+local function split(s)
+  local t, n = {}, 0
+  for f in (s .. "|"):gmatch("([^|]*)|") do n = n + 1; t[n] = f end
+  return t
+end
+
+-- Fiche d'un objet de la base (nil s'il n'y est pas)
+function ns.DBItem(id)
+  local d = parsed[id]
+  if d ~= nil then return d or nil end
+  local raw = ns.ITEMS_DB and ns.ITEMS_DB[id]
+  if not raw then parsed[id] = false; return nil end
+  local f = split(raw)
+  local stats = {}
+  for k, v in (f[9] or ""):gmatch("(%u+)=([%d%.%-]+)") do stats[k] = tonumber(v) end
+  local dps = tonumber(f[10]) or 0
+  if dps > 0 then stats.DPS = dps end
+  d = {
+    id = id, loc = LOCS[tonumber(f[1]) or 0], cls = tonumber(f[2]) or 4, sub = tonumber(f[3]) or 0,
+    req = tonumber(f[4]) or 1, ilvl = tonumber(f[5]) or 0, q = tonumber(f[6]) or 2, mask = tonumber(f[7]) or 0,
+    fac = tonumber(f[8]) or 0, stats = stats, dps = dps, speed = tonumber(f[11]) or 0, set = tonumber(f[12]) or 0,
+    unique = f[13] == "1", date = f[14] ~= "" and f[14] or nil, src = f[15] or "",
+  }
+  parsed[id] = d
+  return d
+end
+
+---------------------------------------------------------------------------
+-- Droit de porter (règles de Classic : armure et armes par classe, mailles/plaques au niveau 40)
+---------------------------------------------------------------------------
+local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 32, MAGE = 64, WARLOCK = 128, DRUID = 256 }
+local function set(t) local r = {} for _, v in ipairs(t) do r[v] = true end return r end
+local ARMOR_OK = {
+  WARRIOR = set{ 0, 1, 2, 3, 4, 6 }, PALADIN = set{ 0, 1, 2, 3, 4, 6, 7 }, HUNTER = set{ 0, 1, 2, 3 }, ROGUE = set{ 0, 1, 2 },
+  PRIEST = set{ 0, 1 }, SHAMAN = set{ 0, 1, 2, 3, 6, 9 }, MAGE = set{ 0, 1 }, WARLOCK = set{ 0, 1 }, DRUID = set{ 0, 1, 2, 8 },
+}
+local WEAPON_OK = {
+  WARRIOR = set{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18 }, PALADIN = set{ 0, 1, 4, 5, 6, 7, 8 },
+  HUNTER = set{ 0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 16, 18 }, ROGUE = set{ 2, 3, 4, 7, 13, 15, 16, 18 },
+  PRIEST = set{ 4, 10, 15, 19 }, SHAMAN = set{ 0, 1, 4, 5, 10, 13, 15 }, MAGE = set{ 7, 10, 15, 19 },
+  WARLOCK = set{ 7, 10, 15, 19 }, DRUID = set{ 4, 5, 10, 13, 15 },
+}
+-- Armure lourde apprise au niveau 40
+local LATE_ARMOR = { HUNTER = 3, SHAMAN = 3, WARRIOR = 4, PALADIN = 4 }
+ns.DUAL_WIELD = { WARRIOR = true, ROGUE = true, HUNTER = true, SHAMAN = true }
+
+function ns:PlayerInfo()
+  local p = self._player
+  if p then return p end
+  local _, class = UnitClass("player")
+  local fg = UnitFactionGroup and UnitFactionGroup("player")
+  p = { class = class, level = UnitLevel("player") or 60, faction = fg == "Alliance" and 1 or (fg == "Horde" and 2 or 0),
+        today = date("%Y-%m-%d") }
+  self._player = p
+  return p
+end
+
+-- Le joueur peut-il porter cet objet de la base ? (maxLevel : pour viser les niveaux à venir)
+function ns:CanWear(d, maxLevel)
+  local p = self:PlayerInfo()
+  if d.req > (maxLevel or p.level) then return false end
+  if d.mask ~= 0 and (d.mask % (CLASS_BIT[p.class] * 2)) < CLASS_BIT[p.class] then return false end
+  if d.fac ~= 0 and p.faction ~= 0 and d.fac ~= p.faction then return false end
+  if d.cls == 4 then
+    if not (ARMOR_OK[p.class] or {})[d.sub] then return false end
+    local late = LATE_ARMOR[p.class]
+    if late and d.sub == late and (maxLevel or p.level) < 40 then return false end
+  elseif d.cls == 2 then
+    if not (WEAPON_OK[p.class] or {})[d.sub] then return false end
+  end
+  return true
+end
+
+function ns:IsOpen(d)
+  return not d.date or d.date <= self:PlayerInfo().today
+end
+
+---------------------------------------------------------------------------
+-- Sources (noms de zones, factions et quêtes dans la langue du jeu quand le client les fournit)
+---------------------------------------------------------------------------
+local PROF = { [1] = "Alchimie", [2] = "Forge", [3] = "Enchantement", [4] = "Ingénierie", [6] = "Calligraphie",
+  [8] = "Travail du cuir", [11] = "Couture", [9] = "Minage" }
+local REP = { [4] = "neutre", [5] = "amical", [6] = "honoré", [7] = "révéré", [8] = "exalté" }
+
+local function zoneName(id)
+  id = tonumber(id) or 0
+  if id <= 0 then return nil end
+  if C_Map and C_Map.GetAreaInfo then
+    local ok, n = pcall(C_Map.GetAreaInfo, id)
+    if ok and ns.isStr(n) and n ~= "" then return n end
+  end
+  return nil
+end
+
+function ns:SourceText(d)
+  local t, a, b = (d.src or ""):match("^(%a):?([^:]*):?(.*)$")
+  if t == "d" then
+    local npc = ns.ITEMS_NPC and ns.ITEMS_NPC[tonumber(b) or 0]
+    local z = zoneName(a)
+    if npc and z then return "Butin : " .. npc .. " (" .. z .. ")" end
+    return "Butin : " .. (npc or z or "monstres")
+  elseif t == "q" then
+    local title
+    if C_QuestLog and C_QuestLog.GetTitleForQuestID then
+      local ok, n = pcall(C_QuestLog.GetTitleForQuestID, tonumber(b) or 0)
+      if ok and ns.isStr(n) then title = n end
+    end
+    local z = zoneName(a)
+    return "Quête : " .. (title or ("n° " .. b)) .. (z and (" (" .. z .. ")") or "")
+  elseif t == "v" then
+    local npc = ns.ITEMS_NPC and ns.ITEMS_NPC[tonumber(b) or 0]
+    local z = zoneName(a)
+    return "Vendeur : " .. (npc or "?") .. (z and (" (" .. z .. ")") or "")
+  elseif t == "c" then
+    return "Artisanat : " .. (PROF[tonumber(a) or 0] or "métier")
+  elseif t == "r" then
+    local name
+    if GetFactionInfoByID then
+      local ok, n = pcall(GetFactionInfoByID, tonumber(a) or 0)
+      if ok and ns.isStr(n) then name = n end
+    end
+    return "Réputation : " .. (name or ("faction " .. a)) .. " (" .. (REP[tonumber(b) or 0] or "?") .. ")"
+  elseif t == "p" then
+    return "JcJ"
+  end
+  return "Source non précisée dans les fichiers du jeu"
+end
+
+-- Lien affichable : lien réel si le client connaît l'objet, sinon nom provisoire (et demande de chargement)
+local pendingLoad = {}
+function ns:ItemLinkOrName(id)
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  if GetInfo then
+    local ok, name, link = pcall(GetInfo, id)
+    if ok and ns.isStr(link) then return link end
+  end
+  if not pendingLoad[id] then
+    pendingLoad[id] = true
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+  end
+  local d = ns.DBItem(id)
+  return string.format("|cff%s[objet %d]|r", QUALITY_COLOR[d and d.q or 2] or "ffffff", id)
+end
+
+---------------------------------------------------------------------------
+-- Meilleurs objets disponibles en jeu, emplacement par emplacement
+---------------------------------------------------------------------------
+-- Groupes d'emplacements du joueur et objets candidats
+local GROUPS = {
+  { key = "head", slots = { 1 }, locs = { INVTYPE_HEAD = true } },
+  { key = "neck", slots = { 2 }, locs = { INVTYPE_NECK = true } },
+  { key = "shoulder", slots = { 3 }, locs = { INVTYPE_SHOULDER = true } },
+  { key = "back", slots = { 15 }, locs = { INVTYPE_CLOAK = true } },
+  { key = "chest", slots = { 5 }, locs = { INVTYPE_CHEST = true, INVTYPE_ROBE = true } },
+  { key = "wrist", slots = { 9 }, locs = { INVTYPE_WRIST = true } },
+  { key = "hands", slots = { 10 }, locs = { INVTYPE_HAND = true } },
+  { key = "waist", slots = { 6 }, locs = { INVTYPE_WAIST = true } },
+  { key = "legs", slots = { 7 }, locs = { INVTYPE_LEGS = true } },
+  { key = "feet", slots = { 8 }, locs = { INVTYPE_FEET = true } },
+  { key = "finger", slots = { 11, 12 }, locs = { INVTYPE_FINGER = true } },
+  { key = "trinket", slots = { 13, 14 }, locs = { INVTYPE_TRINKET = true } },
+  { key = "mh", slots = { 16 }, locs = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_2HWEAPON = true } },
+  { key = "oh", slots = { 17 }, locs = { INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPON = true } },
+  { key = "ranged", slots = { 18 }, locs = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true, INVTYPE_RELIC = true } },
+}
+ns.ITEM_GROUPS = GROUPS
+
+-- Index des objets que la classe peut porter (construit une fois, puis à chaque niveau)
+function ns:WearableIndex()
+  local p = self:PlayerInfo()
+  local idx = self._wearable
+  if idx and idx.level == p.level then return idx end
+  idx = { level = p.level, byLoc = {} }
+  for id in pairs(ns.ITEMS_DB or {}) do
+    local d = ns.DBItem(id)
+    if d and d.loc and self:CanWear(d) and self:IsOpen(d) then
+      local l = idx.byLoc[d.loc]
+      if not l then l = {}; idx.byLoc[d.loc] = l end
+      l[#l + 1] = d
+    end
+  end
+  self._wearable = idx
+  return idx
+end
+
+-- Pour chaque emplacement : jusqu'à « n » objets meilleurs que l'équipement porté, du plus grand gain au plus petit
+function ns:BestInGame(n, key)
+  n = n or 3
+  key = key or self:GetProfileKey()
+  local cache = self._bestInGame
+  if cache and cache.gen == self.gen and cache.key == key and cache.n == n then return cache.res end
+  local idx = self:WearableIndex()
+  local p = self:PlayerInfo()
+  local e = self:Equipped()
+  local worn = {}
+  for _, l in pairs(e.links) do local id = ns.GetItemID(l); if id then worn[id] = true end end
+  local res = {}
+  for _, g in ipairs(GROUPS) do
+    local list = {}
+    local allLocked = true
+    for _, sl in ipairs(g.slots) do if not self:IsLocked(sl) then allLocked = false end end
+    for loc in pairs(g.locs) do
+      -- Main gauche : rien à proposer seul quand une arme à deux mains est portée (le groupe « mh » la compare)
+      local twoHanded = e.links[16] and ns.TWOH_LOCS[ns.GetEquipLoc(e.links[16]) or ""]
+      local skip = allLocked or (g.key == "oh" and twoHanded) or (g.key == "oh" and loc == "INVTYPE_WEAPON" and not ns.DUAL_WIELD[p.class])
+      if not skip then
+        for _, d in ipairs(idx.byLoc[loc] or {}) do
+          if not worn[d.id] then
+            local ref = "wfo:" .. d.id
+            local new, old
+            if g.key == "oh" and loc == "INVTYPE_WEAPON" then
+              -- arme à une main portée en main gauche
+              new = (self:ScoreItem(ref, { slot = 17, replacedHit = self:HitOf(e.links[17]), profileKey = key }) or 0) + self:SetDelta(ref, { 17 }, key)
+              old = e.links[17] and (self:ScoreItem(e.links[17], { slot = 17, replacedHit = self:HitOf(e.links[17]), profileKey = key }) or 0) or 0
+            else
+              new, old = self:CompareToEquipped(ref, key)
+            end
+            if new and new - (old or 0) > 0.05 then
+              list[#list + 1] = { d = d, gain = new - (old or 0), pct = (old and old > 0) and ((new - old) / old * 100) or 100 }
+            end
+          end
+        end
+      end
+    end
+    table.sort(list, function(a, b) return a.gain > b.gain end)
+    -- objets uniques : une seule fois par paire d'emplacements
+    local top = {}
+    for _, x in ipairs(list) do
+      top[#top + 1] = x
+      if #top >= n then break end
+    end
+    res[#res + 1] = { group = g, list = top }
+  end
+  self._bestInGame = { gen = self.gen, key = key, n = n, res = res }
+  return res
+end
