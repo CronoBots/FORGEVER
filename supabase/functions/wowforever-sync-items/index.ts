@@ -86,8 +86,11 @@ Deno.serve(async () => {
   // Étape 2 : détail des objets équipables
   if (listDone) {
     while (left() > 10_000 && detailed + errors < MAX_DETAILS) {
+      // jamais détaillés, ou détaillés il y a plus de 7 jours (correctifs Blizzard)
+      const stale = new Date(Date.now() - 7 * 86400_000).toISOString();
       const { data: pending } = await sb.from("wf_items").select("id")
-        .eq("is_equippable", true).is("detail_at", null).order("id").limit(CONCURRENCY * 6);
+        .eq("is_equippable", true).or(`detail_at.is.null,detail_at.lt.${stale}`)
+        .order("detail_at", { ascending: true, nullsFirst: true }).limit(CONCURRENCY * 6);
       if (!pending || pending.length === 0) break;
       for (let i = 0; i < pending.length && left() > 10_000; i += CONCURRENCY) {
         const batch = pending.slice(i, i + CONCURRENCY);
