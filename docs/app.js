@@ -74,7 +74,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 
 async function rest(path, from = 0, to = 999) {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
-    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, Range: `${from}-${to}`, Prefer: "count=exact" },
+    headers: { apikey: SUPABASE_KEY, Range: `${from}-${to}`, Prefer: "count=exact" },
   });
   if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
   const total = Number((r.headers.get("content-range") || "").split("/")[1]) || null;
