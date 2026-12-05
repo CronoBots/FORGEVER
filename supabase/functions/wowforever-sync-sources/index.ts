@@ -178,10 +178,10 @@ Deno.serve(async (req) => {
       if (out.length >= 4) break;
       const [t, v] = Object.entries(s)[0] as [string, any];
       if (t === "drop") out.push({ t: "drop", z: zones.get(v.zoneId) ?? null, n: npcs.get(v.npcId) ?? null });
-      else if (t === "quest") out.push({ t: "quest", n: v.name ?? null, z: zones.get(v.zoneId) ?? null });
-      else if (t === "soldBy") out.push({ t: "vendor", n: v.npcName ?? null, z: zones.get(v.zoneId) ?? null });
+      else if (t === "quest") out.push({ t: "quest", n: v.name ?? null, z: zones.get(v.zoneId) ?? null, f: v.faction || null });
+      else if (t === "soldBy") out.push({ t: "vendor", n: v.npcName ?? null, z: zones.get(v.zoneId) ?? null, f: v.faction || null });
       else if (t === "crafted") out.push({ t: "craft", n: PROFESSIONS[v.profession] ?? null });
-      else if (t === "rep") out.push({ t: "rep", n: factions.get(v.repFactionId) ?? null, l: REP[v.repLevel] ?? null });
+      else if (t === "rep") out.push({ t: "rep", n: factions.get(v.repFactionId) ?? null, l: REP[v.repLevel] ?? null, f: v.factionId || null });
       else if (t === "pvp") out.push({ t: "pvp" });
     }
     return out;
@@ -198,6 +198,15 @@ Deno.serve(async (req) => {
       if (sched) gatedDate = gatedDate && gatedDate < sched.date ? gatedDate : sched.date; else anyOpen = true;
     }
     out.push(...srcList(srcs));
+    // Faction : restriction de l'objet, sinon toutes ses sources réservées à la même faction (vendeurs, quêtes, réputations)
+    let faction: number | null = it.factionRestriction || null;
+    if (!faction && srcs.length) {
+      const fs = new Set<number | null>(srcs.map((s: any) => {
+        const [t, v] = Object.entries(s)[0] as [string, any];
+        return t === "soldBy" || t === "quest" ? (v.faction || null) : t === "rep" ? (v.factionId || null) : null;
+      }));
+      if (fs.size === 1 && !fs.has(null)) faction = [...fs][0];
+    }
     const so = it.scalingOptions?.["0"] ?? {};
     const raw: Record<string, number> = so.stats ?? {};
     // 4 = soins, 5 = dégâts des sorts : égaux = « puissance des sorts » (dégâts et soins)
@@ -219,6 +228,7 @@ Deno.serve(async (req) => {
       inventory_type: inv, item_class: cls, item_subclass: sub, stats, armor: raw["27"] ?? null,
       dps: so.unroundedDps ?? null, speed: it.weaponSpeed ?? null, allowed: it.classAllowlist ?? null, icon: it.icon ?? null,
       set_id: it.setId ?? null, effects: effects.length ? effects : null, effect_stats: Object.keys(effAvg).length ? effAvg : null,
+      faction,
       phase: it.phase ?? 2, available_from: it.phase === 1 && !anyOpen && gatedDate ? gatedDate : null, sources: out,
     };
   });
@@ -278,7 +288,24 @@ Deno.serve(async (req) => {
     if (sErr) return Response.json({ ok: false, error: sErr.message }, { status: 500 });
   }
 
-  const msg = `${rows.length} objets et ${uniq.length} enchantements des fichiers du jeu (WoWSims, empreinte ${sha.slice(0, 7)}), ${updated} objets écrits, ${named} noms FR, ${setRows.length} ensembles (${setsApi} avec bonus officiels)`;
+  // Races jouables de Forever (API officielle) avec leur faction
+  let races = 0;
+  try {
+    const tok = await blizzardToken();
+    const idx = await fetch(`https://eu.api.blizzard.com/data/wow/playable-race/index?namespace=static-forever-eu&locale=fr_FR`,
+      { headers: { Authorization: `Bearer ${tok}` } });
+    const list: any[] = idx.ok ? (await idx.json())?.races ?? [] : [];
+    const raceRows = await Promise.all(list.map(async (rc: any) => {
+      const d = await fetch(`https://eu.api.blizzard.com/data/wow/playable-race/${rc.id}?namespace=static-forever-eu&locale=fr_FR`,
+        { headers: { Authorization: `Bearer ${tok}` } });
+      const j = d.ok ? await d.json() : null;
+      const ft = j?.faction?.type;
+      return { id: rc.id, name_fr: rc.name, faction: ft === "ALLIANCE" ? 1 : ft === "HORDE" ? 2 : null };
+    }));
+    if (raceRows.length) { await sb.rpc("wf_apply_races", { payload: raceRows }); races = raceRows.length; }
+  } catch (_) { /* races inchangées */ }
+
+  const msg = `${rows.length} objets et ${uniq.length} enchantements des fichiers du jeu (WoWSims, empreinte ${sha.slice(0, 7)}), ${updated} objets écrits, ${named} noms FR, ${setRows.length} ensembles (${setsApi} avec bonus officiels), ${races} races`;
   await sb.from("wf_sync").update({ sources_commit: sha, last_run_at: new Date().toISOString(), last_message: msg }).eq("id", "sources");
   return Response.json({ ok: true, msg });
 });

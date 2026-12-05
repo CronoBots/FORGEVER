@@ -75,6 +75,7 @@ const ENCH_SLOT = { 1: [1], 3: [3], 4: [15], 5: [5], 6: [9], 7: [10], 9: [7], 10
 // Enchantements d'arme à effet (non chiffrables en stats), proposés aux spés de mêlée
 const PROC_ENCHANTS = [1900, 803, 1898, 1894, 1899, 1897, 1896]; // Croisé, Arme ardente, Vol de vie, Froid glacial, Impie, Frappe/Impact supérieurs
 
+let RACES = new Map();
 let PROFILES = null, ORDER = [], ITEMS = [], BY_ID = new Map(), BY_TYPE = new Map(), ENCHANTS = [], ENCH_BY_EFFECT = new Map(), SETS = new Map();
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -100,13 +101,16 @@ async function restAll(base) {
 }
 
 async function loadData() {
-  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,avail_phase,available_from,sources,icon,set_id,effects,effect_stats";
-  const [rows, ench, sets, sync] = await Promise.all([
+  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,avail_phase,available_from,sources,icon,set_id,effects,effect_stats,faction,allowed_races";
+  const [rows, ench, sets, sync, races] = await Promise.all([
     restAll(`wf_items_v?select=${cols}&avail_phase=not.is.null&order=id`),
     restAll("wf_enchants?select=effect_id,spell_id,name_fr,name_en,slot_type,extra_types,enchant_type,stats,phase,sources,icon&order=effect_id"),
     restAll("wf_sets?select=set_id,name_fr,name_en,item_ids,bonuses,source&order=set_id"),
     rest("wf_sync?select=id,last_run_at"),
+    restAll("wf_races?select=id,name_fr,faction&order=id"),
   ]);
+  RACES = new Map(races.map((r) => [r.id, r]));
+  fillRaces();
   for (const r of rows) {
     r.name_fr = r.name_fr || r.name_en || `Objet #${r.id}`;
     r.live = isLive(r);
@@ -155,9 +159,20 @@ function profile() { return PROFILES[$("#profile").value] || PROFILES.GENERIC; }
 function profileClass() { return profile().cls; }
 function useEffects() { return $("#useEffects")?.checked !== false; }
 
+// Traits raciaux de Forever qui changent la valeur des objets (fichiers du jeu, via WoWSims) :
+// Humain = Esprit ×1,1 ; Nain = +1 % de toucher (plafond atteint plus tôt) ; Elfe de la nuit = +1 % d'esquive.
+const RACE_NOTES = {
+  1: "Humain : +1 % de critique et Esprit ×1,1 (l'Esprit des objets vaut 10 % de plus).",
+  3: "Nain : +1 % de toucher — le plafond de toucher est atteint 10 points plus tôt.",
+  4: "Elfe de la nuit : +1 % d'esquive.",
+};
+function raceId() { return Number($("#race")?.value) || 0; }
+function raceFaction() { return RACES.get(raceId())?.faction ?? null; }
+
 function weightsFor(profKey) {
   const p = PROFILES[profKey];
   const w = { ...p.w };
+  if (raceId() === 1 && w.SPI) w.SPI *= 1.1;
   if (p.cls === "DRUID" && w.AP && w.FAP === undefined) w.FAP = w.AP; // PA farouche = PA en forme de chat/ours
   return w;
 }
@@ -187,7 +202,7 @@ function scoreStats(stats, profKey) {
 const SCORE_CACHE = new Map();
 function scoreItem(item, profKey, slotId) {
   const eff = useEffects();
-  const ck = `${profKey}|${item.id}|${slotId === 17 ? 17 : 0}|${eff ? 1 : 0}`;
+  const ck = `${profKey}|${raceId()}|${item.id}|${slotId === 17 ? 17 : 0}|${eff ? 1 : 0}`;
   if (SCORE_CACHE.has(ck)) return SCORE_CACHE.get(ck);
   const p = PROFILES[profKey];
   let s = scoreStats(item.stats, profKey);
@@ -215,7 +230,16 @@ function setActiveBonuses(setId, count) {
   return set ? set.bonuses.filter((b) => b.c <= count) : [];
 }
 
+// Faction et race : objets réservés (restriction ou sources d'une seule faction) et races autorisées par l'API officielle
+function factionRaceOk(item) {
+  const rid = raceId(), fac = raceFaction();
+  if (fac && item.faction && item.faction !== fac) return false;
+  if (rid && item.allowed_races?.length && !item.allowed_races.includes(rid)) return false;
+  return true;
+}
+
 function canUse(item, cls) {
+  if (!factionRaceOk(item)) return false;
   if (!cls) return true;
   if (item.allowed_classes?.length && !item.allowed_classes.includes(CLASS_IDS[cls])) return false;
   if (item.item_class === 4) return (ARMOR_OK[cls] || []).includes(item.item_subclass);
@@ -535,15 +559,19 @@ function renderSearch() {
 // ---------- Mon personnage ----------
 function parseExport(code) {
   const parts = code.trim().split("|");
-  if (parts[0] !== "WFO1" || parts.length < 6) throw new Error("Code invalide : il doit commencer par WFO1|");
-  const [, cls, prof, level, name, eqStr, bagStr = ""] = parts;
+  if (!/^WFO[12]$/.test(parts[0]) || parts.length < 6) throw new Error("Code invalide : il doit commencer par WFO2| (ou WFO1|)");
+  // WFO2 ajoute la race (identifiant Blizzard) après le nom
+  const v2 = parts[0] === "WFO2";
+  const [, cls, prof, level, name] = parts;
+  const race = v2 ? Number(parts[5]) || 0 : 0;
+  const eqStr = parts[v2 ? 6 : 5] || "", bagStr = parts[v2 ? 7 : 6] || "";
   const equipped = {}, enchants = {};
   for (const pair of eqStr.split(",").filter(Boolean)) {
     const [slot, id, ench] = pair.split(":").map(Number);
     if (slot && id) { equipped[slot] = id; if (ench) enchants[slot] = ench; }
   }
   const bags = bagStr.split(",").map(Number).filter(Boolean);
-  return { cls, prof, level: Number(level) || 60, name, equipped, enchants, bags };
+  return { cls, prof, level: Number(level) || 60, name, race, equipped, enchants, bags };
 }
 
 const NO_ENCHANT_SLOTS = new Set([2, 6, 11, 12, 13, 14]);
@@ -555,6 +583,7 @@ function analyze() {
   try { localStorage.setItem("wf_export", $("#exportCode").value.trim()); } catch { /* */ }
   if (PROFILES[d.prof]) $("#profile").value = d.prof;
   $("#maxlvl").value = d.level;
+  if (d.race && RACES.has(d.race) && $("#race")) { $("#race").value = String(d.race); updateRaceNote(); }
   const key = $("#profile").value;
   const p = PROFILES[key];
   const bagSet = new Set(d.bags);
@@ -622,7 +651,7 @@ function analyze() {
   const gainAll = best.score - cur.score;
   out.innerHTML = `<div class="card summary">
       <h2>${esc(d.name)}</h2>
-      <div class="meta">${esc(CLASS_FR[d.cls] || d.cls)} niveau ${d.level} · ${esc(p.name)}</div>
+      <div class="meta">${esc(RACES.get(d.race)?.name_fr ? RACES.get(d.race).name_fr + " · " : "")}${esc(CLASS_FR[d.cls] || d.cls)} niveau ${d.level} · ${esc(p.name)}</div>
       <div class="kpis">
         <div><span>Score actuel</span><b>${fmt(cur.score, 0)}</b></div>
         <div><span>iLvl moyen</span><b>${fmt(avg, 1)}</b></div>
@@ -634,6 +663,21 @@ function analyze() {
       ${setsSummaryHtml(best.counts, key).replace("Bonus d'ensemble actifs", "Ensembles dans le plan optimal")}
     </div>
     ${cards.join("")}`;
+}
+
+function fillRaces() {
+  const sel = $("#race");
+  if (!sel) return;
+  const saved = (() => { try { return localStorage.getItem("wf_race"); } catch { return null; } })();
+  sel.innerHTML = `<option value="">Toutes races</option>` + [1, 2].map((f) => `<optgroup label="${f === 1 ? "Alliance" : "Horde"}">${
+    [...RACES.values()].filter((r) => r.faction === f).map((r) => `<option value="${r.id}">${esc(r.name_fr)}</option>`).join("")}</optgroup>`).join("");
+  if (saved && RACES.has(Number(saved))) sel.value = saved;
+  updateRaceNote();
+}
+function updateRaceNote() {
+  const n = $("#raceNote"); if (!n) return;
+  const r = RACES.get(raceId());
+  n.textContent = r ? `${r.faction === 1 ? "Alliance" : r.faction === 2 ? "Horde" : ""} · ${RACE_NOTES[r.id] || "Aucun trait racial qui change la valeur des objets."}` : "";
 }
 
 // ---------- Interface ----------
@@ -652,7 +696,8 @@ function syncTopHeight() {
 
 let renderTimer;
 function rerender() {
-  try { localStorage.setItem("wf_profile", $("#profile").value); localStorage.setItem("wf_lvl", $("#maxlvl").value); } catch { /* */ }
+  try { localStorage.setItem("wf_profile", $("#profile").value); localStorage.setItem("wf_lvl", $("#maxlvl").value); localStorage.setItem("wf_race", $("#race")?.value || ""); } catch { /* */ }
+  updateRaceNote();
   SCORE_CACHE.clear();
   clearTimeout(renderTimer);
   renderTimer = setTimeout(() => {
@@ -683,7 +728,7 @@ async function main() {
   SLOTS.forEach((s, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = s.name; $("#slotFilter").appendChild(o); });
 
   try { await loadData(); } catch (e) { $("#status").textContent = "Impossible de charger les données : " + e.message; return; }
-  ["#profile", "#maxlvl", "#onlyUsable", "#onlyLive", "#hideBop", "#minQuality", "#slotFilter", "#searchUsable", "#searchLive", "#useEffects"].forEach((s) => $(s)?.addEventListener("change", rerender));
+  ["#profile", "#race", "#maxlvl", "#onlyUsable", "#onlyLive", "#hideBop", "#minQuality", "#slotFilter", "#searchUsable", "#searchLive", "#useEffects"].forEach((s) => $(s)?.addEventListener("change", rerender));
   let t; $("#q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(renderSearch, 200); });
   $("#analyze").addEventListener("click", analyze);
   $("#paste")?.addEventListener("click", async () => {

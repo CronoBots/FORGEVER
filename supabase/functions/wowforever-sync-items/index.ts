@@ -114,6 +114,7 @@ Deno.serve(async () => {
               weapon_max: w?.damage?.max_value ?? null,
               spells: (p.spells ?? []).map((s: any) => s.description).filter(Boolean),
               allowed_classes: (p.requirements?.playable_classes?.links ?? []).map((c: any) => c.id),
+              allowed_races: (p.requirements?.playable_races?.links ?? []).map((c: any) => c.id),
               detail_at: new Date().toISOString(),
               detail_error: j ? null : "404",
             };

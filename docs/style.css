@@ -161,3 +161,10 @@ details.set li.on { color: var(--good); }
 .setsum { padding-left: 18px; margin: 4px 0; }
 .setsum li { margin-bottom: 6px; }
 .alt-title { margin-top: 22px; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .05em; }
+
+.racenote { width: 100%; color: var(--muted); font-size: 12px; }
+.racenote:empty { display: none; }
+@media (max-width: 640px) {
+  .spec { grid-template-columns: 1fr 70px; }
+  #profile { grid-column: 1 / -1; }
+}

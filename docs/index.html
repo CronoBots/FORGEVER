@@ -24,9 +24,12 @@
   <div class="spec">
     <label for="profile">Spé</label>
     <select id="profile"></select>
+    <label for="race">Race</label>
+    <select id="race"><option value="">Toutes races</option></select>
     <label for="maxlvl">Niveau</label>
     <input id="maxlvl" type="number" min="1" max="60" value="60">
   </div>
+  <div id="raceNote" class="racenote"></div>
 </header>
 
 <nav class="tabs" role="tablist">
@@ -68,7 +71,7 @@
 
   <section id="tab-char" class="panel">
     <p>Dans le jeu, tape <code>/wfo export</code> (ou le bouton « Exporter vers le site » de l'addon), copie le texte avec Ctrl+C et colle-le ici.</p>
-    <textarea id="exportCode" rows="3" placeholder="WFO1|WARRIOR|WARRIOR_FURY|60|…"></textarea>
+    <textarea id="exportCode" rows="3" placeholder="WFO2|WARRIOR|WARRIOR_FURY|60|Nom|2|…"></textarea>
     <div class="btns">
       <button id="paste" class="btn ghost" type="button">📋 Coller</button>
       <button id="analyze" class="btn" type="button">Analyser mon personnage</button>
@@ -103,6 +106,7 @@
         <li><b>Conversions officielles</b> (table gtCombatRatings des fichiers du jeu Forever, identique du niveau 1 au 60) : 1 % = 10 toucher, 14 critique, 10 hâte, 10 expertise, 12 esquive, 15 parade, 5 blocage.</li>
         <li><b>Effets d'objets</b> (fichiers du jeu via WoWSims) : les effets qui donnent des stats sont comptés à leur valeur moyenne estimée — « Utiliser » = durée ÷ temps de recharge, procs à N par minute = 1 − e^(−N × durée). Les procs de dégâts et à chance fixe ne sont pas chiffrés. Case « Compter les effets estimés » pour les exclure.</li>
         <li><b>Optimisation</b> : l'équipement optimal part du meilleur objet par emplacement puis teste tous les échanges et les ensembles de 2, 3, 4… pièces, et garde chaque changement qui augmente le score total (bonus d'ensemble compris).</li>
+        <li><b>Faction et race</b> : objets réservés à une faction d'après les fichiers du jeu (restriction de l'objet, ou vendeurs, quêtes et réputations d'une seule faction) ; races autorisées d'après l'API officielle ; liste des races et de leur faction d'après l'API officielle (dont les deux races Éolides). Traits raciaux qui changent la valeur des objets d'après les fichiers du jeu : Humain (Esprit ×1,1), Nain (+1 % de toucher), Elfe de la nuit (+1 % d'esquive).</li>
         <li><b>Enchantements</b> : fichiers du jeu via WoWSims Forever (stats et disponibilité), noms français via l'API Blizzard. Le conseil choisit l'enchantement disponible qui apporte le plus selon les poids de ta spé ; les enchantements à effet (Croisé, Arme ardente…) ne se chiffrent pas en stats et sont listés à part.</li>
         <li><b>Icônes</b> : serveur d'images officiel de Blizzard.</li>
         <li><b>Règles du jeu</b> : 14 PA = 1 DPS d'arme, d'où un poids de 14 pour le DPS de l'arme (0 pour les druides farouches et les lanceurs de sorts).</li>

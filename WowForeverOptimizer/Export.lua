@@ -1,6 +1,7 @@
 local ADDON, ns = ...
 
--- Format : WFO1|classe|profil|niveau|nom|slot:itemID[:enchantID],…|itemID,itemID… (sacs, équipables)
+-- Format : WFO2|classe|profil|niveau|nom|raceID|slot:itemID[:enchantID],…|itemID,itemID… (sacs, équipables)
+-- raceID = identifiant Blizzard de la race (UnitRace), pour la faction et les traits raciaux sur le site.
 function ns:BuildExportString()
   local _, class = UnitClass("player")
   local key = self:GetProfileKey()
@@ -24,7 +25,8 @@ function ns:BuildExportString()
     end
   end
   local name = (UnitName("player") or "?"):gsub("[|]", "")
-  return table.concat({ "WFO1", class or "?", key, UnitLevel("player") or 0, name,
+  local _, _, raceID = UnitRace("player")
+  return table.concat({ "WFO2", class or "?", key, UnitLevel("player") or 0, name, tonumber(raceID) or 0,
     table.concat(eq, ","), table.concat(bags, ",") }, "|")
 end
 

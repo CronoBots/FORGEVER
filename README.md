@@ -78,6 +78,14 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 - **Effets d'objets :** les effets qui donnent des stats sont comptés à leur valeur moyenne estimée (« Utiliser » = durée ÷ recharge ; proc à N par minute = 1 − e^(−N × durée)).
 - **Conversions officielles :** table gtCombatRatings des fichiers du jeu Forever : 1 % = 10 toucher, 14 critique, 10 hâte, 10 expertise, 12 esquive, 15 parade, 5 blocage.
 
+## Faction, race et classe (v1.6)
+
+- **Faction :** 724 objets sont réservés à une faction (349 Alliance, 375 Horde). Un objet compte comme réservé s'il porte une restriction dans les fichiers du jeu, ou si toutes ses sources (vendeurs, quêtes, réputations) appartiennent à la même faction.
+- **Race :** les 10 races de Forever et leur faction viennent de l'API officielle, dont les deux races Éolides. Les races autorisées pour chaque objet viennent aussi de l'API.
+- **Traits raciaux qui changent la valeur des objets :** Humain (Esprit ×1,1), Nain (+1 % de toucher), Elfe de la nuit (+1 % d'esquive). Forever n'a pas de spécialisation d'arme raciale.
+- **Classe :** restrictions de classe des fichiers du jeu, plus les règles d'armure et d'armes.
+- **Export `WFO2` :** inclut la race. Le site règle alors tout seul la race et la faction.
+
 ## Limites connues
 
 - Les procs de dégâts et les bonus d'ensemble à effet ne sont pas chiffrés.
