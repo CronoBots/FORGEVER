@@ -36,7 +36,7 @@ end
 -- Fenêtre principale
 ---------------------------------------------------------------------------
 local function CreateMain()
-  local f = MakeWindow("WFOMainFrame", 500, 540, "WOW Forever Optimizer")
+  local f = MakeWindow("WFOMainFrame", 500, 560, "WOW Forever Optimizer")
 
   local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   label:SetPoint("TOPLEFT", 18, -38)
@@ -76,14 +76,14 @@ local function CreateMain()
   f.status = status
 
   local b1 = MakeButton(f, "Analyser mes sacs", 150, function() ns:ShowReport() end)
-  b1:SetPoint("TOPLEFT", 16, -118)
+  b1:SetPoint("TOPLEFT", 16, -136)
   local b2 = MakeButton(f, "Équiper le meilleur", 150, function() ns:EquipBest() end)
   b2:SetPoint("LEFT", b1, "RIGHT", 6, 0)
   local b3 = MakeButton(f, "Poids des stats", 150, function() ns:ToggleWeights() end)
   b3:SetPoint("LEFT", b2, "RIGHT", 6, 0)
 
   local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-  cb:SetPoint("TOPLEFT", 14, -146)
+  cb:SetPoint("TOPLEFT", 14, -164)
   cb:SetSize(24, 24)
   local cbText = cb.Text or cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   if not cb.Text then cbText:SetPoint("LEFT", cb, "RIGHT", 2, 0) end
@@ -92,7 +92,7 @@ local function CreateMain()
   f.tooltipCheck = cb
 
   local sf = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-  sf:SetPoint("TOPLEFT", 16, -178)
+  sf:SetPoint("TOPLEFT", 16, -196)
   sf:SetPoint("BOTTOMRIGHT", -34, 14)
   local content = CreateFrame("Frame", nil, sf)
   content:SetSize(440, 10)
@@ -170,6 +170,7 @@ function ns:RefreshUI()
       m[#m + 1] = string.format("%s %.1f = 1 %%%s", s == "HIT" and "toucher" or "crit", r, self.measured[s] and "" or "*")
     end
     lines[#lines + 1] = "|cffaaaaaaConversion : " .. table.concat(m, ", ") .. "  (* = valeur par défaut)|r"
+    lines[#lines + 1] = "|cffaaaaaaPoids : " .. (custom and "personnalisés" or ns.WEIGHTS_SOURCE) .. "|r"
     main.status:SetText(table.concat(lines, "\n"))
     main.tooltipCheck:SetChecked(self.db.tooltip)
   end
@@ -185,7 +186,7 @@ end
 -- Éditeur de poids
 ---------------------------------------------------------------------------
 local function CreateWeights()
-  local f = MakeWindow("WFOWeightsFrame", 340, 640, "Poids des stats")
+  local f = MakeWindow("WFOWeightsFrame", 340, 660, "Poids des stats")
   f.boxes = {}
 
   local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -194,7 +195,7 @@ local function CreateWeights()
   hint:SetJustifyH("LEFT")
   f.hint = hint
 
-  local y = -62
+  local y = -80
   for _, stat in ipairs(ns.STAT_ORDER) do
     local l = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     l:SetPoint("TOPLEFT", 20, y - 4)
@@ -242,7 +243,7 @@ function ns:FillWeights()
   local profile, key = self:GetProfile()
   local w = self:GetWeights(key)
   weightsFrame.hint:SetText("Profil : |cffffffff" .. profile.name ..
-    "|r\nStat principale = 1. Toucher, critique, hâte, expertise : valeur de 1 %.")
+    "|r\nStat de référence = 1 (PA, PA distance, puissance des sorts ou soins).\nToucher, critique, hâte, expertise : valeur de 1 %.")
   for stat, eb in pairs(weightsFrame.boxes) do
     local v = w[stat]
     eb:SetText(v and tostring(v) or "0")

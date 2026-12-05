@@ -4,7 +4,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 
 ## Ce qu'il fait
 
-- **Détecte ta spé** automatiquement (ou tu la choisis), pour les 9 classes et 28 profils.
+- **Détecte ta spé** automatiquement (ou tu la choisis) : 9 classes, 40 builds simulés.
 - **Score chaque objet** selon les poids de ta spé, directement dans l'infobulle, avec le gain ou la perte par rapport à ce que tu portes.
 - **Tient compte du plafond de toucher** : le toucher au-delà du cap ne compte plus.
 - **Analyse tes sacs** et liste toutes les améliorations, emplacement par emplacement : anneaux et bijoux par paire, arme à deux mains comparée à main droite + main gauche.
@@ -32,11 +32,29 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 | `/wfo stats` | Stats brutes de l'objet survolé (débogage) |
 | `/wfo infobulle` | Activer / couper le score dans les infobulles |
 
-## Poids des stats
+## Poids des stats — d'où viennent les chiffres
 
-- La stat principale vaut **1**. Toucher, critique, hâte et expertise sont pondérés **par 1 %**. L'addon les convertit lui-même en points, avec la conversion lue dans le client quand elle est disponible.
-- Les poids fournis sont des **estimations de départ**. Remplace-les par des valeurs simulées dès que tu en as, avec `/wfo poids` ou `/wfo import`.
-- Plafonds de toucher par défaut, contre un boss de raid : mêlée 8 %, distance 8 %, sorts 17 %.
+Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulations WoWSims Forever** publiées par [swingtimer.com](https://swingtimer.com/wow-forever/stat-weights/), faites uniquement sur WoW Forever :
+
+- build de jeu **1.60.1.71139** (base d'objets du 2026-12-01), calcul du **2026-12-03** ;
+- personnages niveau 60, cible niveau 63, combats de 120 s, **20 000 combats par build**.
+
+**Lus directement dans le client du jeu (officiel)** : les stats de chaque objet, la conversion points → % du toucher et du critique, ton toucher actuel.
+
+**Règles du jeu ajoutées hors simulation** :
+
+- 14 points de PA = 1 DPS d'arme, d'où un poids de 14 pour le DPS de l'arme. Le poids est mis à 0 pour les druides farouches (les formes ignorent l'arme) et pour les lanceurs de sorts.
+- Pour les chasseurs, la puissance d'attaque compte aussi à distance.
+- Pour les soigneurs, la « puissance des sorts » compte aussi comme du soin.
+
+**À savoir sur les simulations** :
+
+- Les profils de **tank** (guerrier, paladin, ours) sont simulés **pour la menace**, pas pour la survie. L'endurance et la défense y valent presque rien.
+- Les **chasseurs** et le **paladin Vindicte** ont un poids de toucher à 0, parce que leur équipement simulé était déjà au plafond. Sous le plafond, ajuste ce poids avec `/wfo poids`.
+- Aucune simulation ne chiffre l'expertise, ni la hâte des lanceurs de sorts ou des chasseurs à distance : elles valent donc 0.
+- Les valeurs négatives ou proches de 0 (bruit statistique) sont ramenées à 0.
+
+**Plafonds de toucher** (contre un boss de raid) : mêlée 8 %, distance 8 %, sorts 17 %. Ce sont les valeurs affichées sur la feuille de personnage du client Forever. Tu peux les changer avec `/wfo cap`.
 
 ## Limites connues
 
