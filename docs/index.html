@@ -10,6 +10,10 @@
 <link rel="preconnect" href="https://pnizdddritizjbsksoir.supabase.co">
 <link rel="preconnect" href="https://render.worldofwarcraft.com">
 <title>WOWFOREVER — Optimiseur WoW Forever</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="WOWFOREVER">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -18,7 +22,7 @@
     <span class="logo">⚔</span>
     <div>
       <h1>WOWFOREVER</h1>
-      <p class="sub">Optimiseur d'équipement pour World of Warcraft: Forever · <a href="guilde.html">Espace guilde</a></p>
+      <p class="sub">Optimiseur d'équipement pour World of Warcraft: Forever</p>
     </div>
   </div>
   <div class="spec">
@@ -33,11 +37,12 @@
 </header>
 
 <nav class="tabs" role="tablist">
-  <button class="tab active" data-tab="best">Meilleur équipement</button>
-  <button class="tab" data-tab="search">Objets</button>
-  <button class="tab" data-tab="char">Mon personnage</button>
-  <button class="tab" data-tab="ah">Hôtel des ventes</button>
-  <button class="tab" data-tab="about">Sources</button>
+  <button class="tab active" data-tab="best"><span class="ic" aria-hidden="true">⚔</span><span class="lb">Meilleur équipement</span><span class="lbs">Meilleur</span></button>
+  <button class="tab" data-tab="search"><span class="ic" aria-hidden="true">🔍</span><span class="lb">Objets</span><span class="lbs">Objets</span></button>
+  <button class="tab" data-tab="char"><span class="ic" aria-hidden="true">👤</span><span class="lb">Mon personnage</span><span class="lbs">Perso</span></button>
+  <button class="tab" data-tab="ah"><span class="ic" aria-hidden="true">💰</span><span class="lb">Hôtel des ventes</span><span class="lbs">HV</span></button>
+  <a class="navlink" href="guilde.html"><span class="ic" aria-hidden="true">🛡</span><span class="lb">Guilde</span><span class="lbs">Guilde</span></a>
+  <button class="tab" data-tab="about"><span class="ic" aria-hidden="true">ℹ</span><span class="lb">Sources</span><span class="lbs">Infos</span></button>
 </nav>
 
 <main>
