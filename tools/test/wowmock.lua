@@ -12,7 +12,7 @@ local Frame = {}
 Frame.__index = function(self, k)
   local v = rawget(Frame, k)
   if v then return v end
-  if k == "Text" or k == "TitleText" or k == "isFallback" or k == "WFOArrow" or k == "WFOIlvl" or k == "WFOEnch" or k == "WFOLock" or k == "WFOPip" or k == "size" or k == "EnumerateValidItems" or k == "GetBagID" or k == "SetupMenu" or k == "GenerateMenu" or k == "rewardsFrame" then return nil end
+  if k == "Text" or k == "TitleText" or k == "isFallback" or k == "WFOArrow" or k == "WFOIlvl" or k == "WFOEnch" or k == "WFOLock" or k == "WFOPip" or k == "size" or k == "EnumerateValidItems" or k == "GetBagID" or k == "SetupMenu" or k == "GenerateMenu" or k == "rewardsFrame" or k == "data" or k == "active" or k == "filterSlot" or k == "category" or k == "page" or k == "label" or k == "SetBackdrop" or k == "SetEnabled" then return nil end
   if k:match("^Get") or k:match("^Is") then return function() return 0 end end
   return function(s) return s end
 end
@@ -127,3 +127,16 @@ function GetProfessions() return 1, 2 end
 function GetProfessionInfo(i) if i == 1 then return "Travail du cuir", "", 245, 300 else return "Dépeçage", "", 280, 300 end end
 function IsPlayerSpell(id) return id % 2 == 0 end
 function GetFactionInfoByID(id) return "Faction" .. id, "", 6, 9000, 21000, 12500 end
+_G.unpack = table.unpack
+time = os.time
+RAID_CLASS_COLORS = { HUNTER = { r = 0.67, g = 0.83, b = 0.45 } }
+function GetCoinTextureString(c) return c .. "c" end
+function UnitFactionGroup() return PLAYER.faction end
+AH_RESULTS = {}
+C_AuctionHouse = {
+  SendBrowseQuery = function(q) AH_QUERY = q; C_Timer.After(0, function() FireEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") end) end,
+  GetBrowseResults = function() return AH_RESULTS end,
+  HasFullBrowseResults = function() return true end,
+}
+Enum.AuctionHouseFilter = { UsableOnly = 1, UncommonQuality = 2 }
+Enum.ItemClass = { Weapon = 2, Armor = 4 }

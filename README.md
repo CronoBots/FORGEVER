@@ -156,3 +156,18 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 
 - Les procs de dégâts et les bonus d'ensemble à effet ne sont pas chiffrés.
 - Si une stat d'objet n'est pas reconnue, `/wfo stats` l'affiche en orange. Signale-la pour qu'on l'ajoute dans `Data.lua`.
+
+## Nouveautés v3.0
+- **Fenêtre principale** (bouton de la minimap ou `/wfo`) : navigation à gauche — Accueil, Équipement, Améliorations, Hôtel des ventes, Liste de souhaits, Progression, Personnages, Réglages. Thèmes sombre / doré, couleur de classe, taille réglable.
+- **Hôtel des ventes** : bouton « WFO : scanner les améliorations » sur la fenêtre de l'HV (ou `/wfo hv`). Liste les améliorations en vente avec prix et gain ; les prix apparaissent aussi dans Améliorations et la liste de souhaits.
+- **Équipement** : emplacement par emplacement, enchantement manquant ou meilleur enchantement pour ta spé, et meilleure amélioration (clic = toutes les améliorations de cet emplacement).
+- **Améliorations** filtrées par source : sacs, donjons, raids, quêtes, réputation, métiers, vendeurs, JcJ, HV.
+- **Liste de souhaits** (clic droit sur un objet) avec alerte au butin ; **Personnages** : résumé de tous tes personnages.
+- **Marchand** (options, désactivées par défaut) : vente des objets gris, réparation automatique.
+
+## Publication sur CurseForge (mises à jour automatiques)
+Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/packager) :
+1. Crée le projet sur CurseForge (catégorie WoW, version de jeu WoW Forever) et note son **Project ID**.
+2. Ajoute `## X-Curse-Project-ID: <ID>` dans `WowForeverOptimizer.toc`.
+3. Crée un jeton API sur CurseForge et enregistre-le dans GitHub → Settings → Secrets → Actions sous le nom `CF_API_KEY`.
+4. Pour publier : mets à jour `## Version` et `CHANGELOG.md`, puis `git tag v3.0.1 && git push origin v3.0.1`. Le zip est créé et envoyé sur CurseForge et en release GitHub.

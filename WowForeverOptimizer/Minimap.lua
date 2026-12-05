@@ -45,7 +45,7 @@ function ns:InitMinimap()
     if button == "RightButton" then ns:OpenOptions()
     elseif IsShiftKeyDown and IsShiftKeyDown() then SlashCmdList.WFOPTIMIZER("chercher")
     elseif IsControlKeyDown and IsControlKeyDown() then ns:ShowGuide()
-    else ns:ToggleMain() end
+    else ns:ToggleHub() end
   end)
   b:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", onUpdate) end)
   b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)

@@ -150,6 +150,7 @@ end
 
 function ns:RefreshUI()
   if main and main:IsShown() then
+    if not main.dd then return end
     local profile, key = self:GetProfile()
     local auto = not self:HasOverride()
     if main.dd.isFallback then

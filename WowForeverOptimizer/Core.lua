@@ -110,6 +110,8 @@ ns.DEFAULT_OPTS = {
   minimap = true,        -- bouton sur la minimap
   npcLoot = true,        -- butin utile dans l'infobulle des PNJ et des boss
   instanceSummary = true, -- résumé des améliorations en entrant dans un donjon ou un raid
+  sellJunk = false,      -- vendre les objets gris chez le marchand
+  autoRepair = false,    -- réparer automatiquement chez le marchand
 }
 
 function ns:InitDB()

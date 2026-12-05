@@ -14,6 +14,8 @@ local LABELS = {
   { "minimap", "Bouton sur la minimap" },
   { "npcLoot", "Infobulle des PNJ et des boss : leur butin qui t'améliore" },
   { "instanceSummary", "En entrant dans un donjon ou un raid : améliorations boss par boss" },
+  { "sellJunk", "Marchand : vendre automatiquement les objets gris" },
+  { "autoRepair", "Marchand : réparer automatiquement" },
 }
 
 local function onChange()
@@ -75,7 +77,7 @@ function ns:OpenOptions()
   -- Secours : fenêtre autonome
   if not self.optionsWindow then
     local f = CreateFrame("Frame", "WFOOptionsFrame", UIParent, "BasicFrameTemplateWithInset")
-    f:SetSize(600, 480)
+    f:SetSize(620, 560)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")

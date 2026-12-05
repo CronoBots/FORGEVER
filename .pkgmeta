@@ -1,0 +1,16 @@
+# Empaquetage CurseForge (BigWigsMods/packager) : seul le dossier de l'addon part dans le zip
+package-as: WowForeverOptimizer
+
+move-folders:
+  WowForeverOptimizer/WowForeverOptimizer: WowForeverOptimizer
+
+ignore:
+  - docs
+  - supabase
+  - tools
+  - README.md
+  - .github
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown

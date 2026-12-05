@@ -152,8 +152,21 @@ def main(path):
     lines += ["}", "", "-- Butin équipable de chaque PNJ (boss compris)", "ns.NPC_LOOT = {"]
     lines += [f'  [{n}] = "{",".join(str(i) for i in sorted(set(ids)))}",' for n, ids in sorted(npc_loot.items())]
     for z in RAID_ZONES: instances[z] = 2
+    # Enchantements disponibles (phase 1) : effet|sort|objet|emplacement|autres emplacements|type d'arme|stats|nom anglais
+    ench = []
+    for e in db.get("enchants", []):
+        if e.get("phase") != 1: continue
+        raw = {str(i): v for i, v in enumerate(e.get("stats") or []) if v}
+        st = {}
+        stats_of(raw, st)
+        stat_str = ",".join(f"{k}={round(v, 1):g}" for k, v in sorted(st.items()) if round(v, 1))
+        ench.append("|".join(str(x) for x in [e.get("effectId", 0), e.get("spellId", 0), e.get("itemId", 0) or "", e.get("type", 0),
+                    ",".join(str(t) for t in e.get("extraTypes") or []), e.get("enchantType", 0) or "", stat_str,
+                    (e.get("name") or "").replace("|", "/").replace('"', "'")]))
     lines += ["}", "", "-- Zones instanciées : 1 = donjon, 2 = raid", "ns.INSTANCES = {"]
     lines += [f"  [{z}] = {k}," for z, k in sorted(instances.items())]
+    lines += ["}", "", "-- Enchantements disponibles en jeu", "ns.ENCHANTS_DB = {"]
+    lines += [f'  "{x}",' for x in ench]
     lines += ["}", ""]
     open(sys.argv[2] if len(sys.argv) > 2 else "WowForeverOptimizer/ItemsData.lua", "w", encoding="utf-8").write("\n".join(lines))
     print(len(out), "objets,", len(used_npcs), "PNJ")

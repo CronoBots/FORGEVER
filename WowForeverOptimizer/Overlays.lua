@@ -236,6 +236,11 @@ function ns:CheckNewLoot()
     local alerts = 0
     for link, count in pairs(now) do
       if count > (known[link] or 0) then
+        local id = ns.GetItemID(link)
+        if id and self.Wishlist and self:Wishlist()[id] then
+          ns.Print("|cffffd100Liste de souhaits|r : tu as obtenu " .. link .. " !")
+          if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST) or 8959) end
+        end
         local up, diff = self:IsUpgrade(link)
         if up and self:Opt("lootAlert") and alerts < 3 then
           alerts = alerts + 1

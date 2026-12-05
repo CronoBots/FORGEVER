@@ -136,6 +136,11 @@ function ns:RecordProgress()
     pct = math.floor(p.pct + 0.5), lvl = UnitLevel("player") }
   if last and last.d == today then h[#h] = entry else h[#h + 1] = entry end
   while #h > 60 do table.remove(h, 1) end
+  -- Résumé du personnage (page « Personnages »)
+  self.db.chars = self.db.chars or {}
+  local _, class = UnitClass("player")
+  self.db.chars[self.charKey] = { class = class, level = UnitLevel("player"), spec = self:GetProfile().name,
+    ilvl = entry.ilvl, score = entry.score, pct = entry.pct, t = time() }
 end
 
 ---------------------------------------------------------------------------

@@ -19,6 +19,34 @@ local EVENTS = {
   QUEST_DETAIL = "questoffer",
 }
 
+-- Marchand : objets gris et réparation (options désactivées par défaut)
+local function OnMerchant()
+  if ns:Opt("autoRepair") and CanMerchantRepair and CanMerchantRepair() and GetRepairAllCost then
+    local cost, can = GetRepairAllCost()
+    if can and cost and cost > 0 and GetMoney() >= cost then
+      RepairAllItems()
+      ns.Print("Réparation : " .. ns.MoneyText(cost))
+    end
+  end
+  if ns:Opt("sellJunk") and C_Container then
+    local total, n = 0, 0
+    for bag = 0, (NUM_BAG_SLOTS or 4) do
+      for s = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+        local info = C_Container.GetContainerItemInfo(bag, s)
+        if info and info.quality == 0 and not info.hasNoValue and n < 80 then
+          local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+          local ok, _, _, _, _, _, _, _, _, _, _, price = pcall(GetInfo, info.hyperlink or info.itemID)
+          if ok and ns.isNum(price) and price > 0 then
+            C_Container.UseContainerItem(bag, s)
+            total, n = total + price * (info.stackCount or 1), n + 1
+          end
+        end
+      end
+    end
+    if n > 0 then ns.Print(string.format("%d objet(s) gris vendus : %s", n, ns.MoneyText(total))) end
+  end
+end
+
 local dirty, pending = {}, false
 local function Flush()
   pending = false
@@ -38,7 +66,7 @@ local function Flush()
   if d.equip or d.level or d.profil then ns:RecordProgress() end
   if d.equip or d.bags or d.level or d.profil or d.iteminfo then ns:RefreshGuide() end
   if d.bank and BankFrame and BankFrame:IsShown() then ns:ScanBank() end
-  if d.equip or d.bags or d.level or d.profil or d.iteminfo or d.bank or d.zone then ns:RefreshUI() end
+  if d.equip or d.bags or d.level or d.profil or d.iteminfo or d.bank or d.zone then ns:RefreshUI(); ns:RefreshHub() end
 end
 
 local function Mark(what)
@@ -60,6 +88,7 @@ f:SetScript("OnEvent", function(self, event, arg1)
     ns:InitGuide()
     for e in pairs(EVENTS) do pcall(self.RegisterEvent, self, e) end
     pcall(self.RegisterEvent, self, "START_LOOT_ROLL")
+    for _, ev in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW" }) do pcall(self.RegisterEvent, self, ev) end
     -- Repères : sacs à l'ouverture, fiche du personnage à l'affichage
     if CharacterFrame then CharacterFrame:HookScript("OnShow", function() ns:UpdateCharacterSheet() end) end
     if ContainerFrameUtil_EnumerateContainerFrames then
@@ -79,6 +108,12 @@ f:SetScript("OnEvent", function(self, event, arg1)
     C_Timer.After(2, function() ns:CheckNewLoot(); ns:RecordProgress() end) -- état initial des sacs (pas d'alerte au chargement)
     local profile = ns:GetProfile()
     ns.Print("chargé — spé : " .. profile.name .. ". Tape |cffffd100/wfo|r pour ouvrir l'optimiseur.")
+  elseif event == "AUCTION_HOUSE_SHOW" then
+    C_Timer.After(0.1, function() ns:AttachAHButton(); ns:RefreshHub("ah") end)
+  elseif event == "AUCTION_HOUSE_CLOSED" then
+    C_Timer.After(0.1, function() ns:RefreshHub("ah") end)
+  elseif event == "MERCHANT_SHOW" then
+    if ns.db then pcall(OnMerchant) end
   elseif event == "START_LOOT_ROLL" then
     if ns.db then pcall(ns.AdviseRoll, ns, arg1) end
   elseif ns.db then
@@ -90,14 +125,16 @@ f:SetScript("OnEvent", function(self, event, arg1)
 end)
 
 function WFO_OnCompartmentClick()
-  ns:ToggleMain()
+  ns:ToggleHub()
 end
 
 ---------------------------------------------------------------------------
 -- Commandes
 ---------------------------------------------------------------------------
 local HELP = {
-  "|cffffd100/wfo|r : ouvrir / fermer la fenêtre",
+  "|cffffd100/wfo|r : ouvrir / fermer la fenêtre (accueil, équipement, améliorations, hôtel des ventes…)",
+  "|cffffd100/wfo hv|r : hôtel des ventes (scan s'il est ouvert)",
+  "|cffffd100/wfo souhaits|r : liste de souhaits",
   "|cffffd100/wfo analyse|r : lister les améliorations dans tes sacs",
   "|cffffd100/wfo equiper|r : équiper le meilleur set (hors combat)",
   "|cffffd100/wfo profil|r [clé|auto|liste] : choisir la spé",
@@ -138,6 +175,13 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   cmd = (cmd or ""):lower()
 
   if cmd == "" then
+    ns:ToggleHub()
+  elseif cmd == "hv" or cmd == "ah" then
+    if ns:IsAHOpen() then ns:ScanAH() end
+    ns:ShowHub("ah")
+  elseif cmd == "souhaits" or cmd == "wish" then
+    ns:ShowHub("wish")
+  elseif cmd == "ancien" or cmd == "classic" then
     ns:ToggleMain()
   elseif cmd == "aide" or cmd == "help" then
     for _, l in ipairs(HELP) do ns.Print(l) end
