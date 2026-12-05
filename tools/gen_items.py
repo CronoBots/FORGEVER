@@ -165,6 +165,9 @@ def main(path):
                     (e.get("name") or "").replace("|", "/").replace('"', "'")]))
     lines += ["}", "", "-- Zones instanciées : 1 = donjon, 2 = raid", "ns.INSTANCES = {"]
     lines += [f"  [{z}] = {k}," for z, k in sorted(instances.items())]
+    names = {it["id"]: it.get("name") or "" for it in db["items"]}
+    lines += ["}", "", "-- Noms anglais des objets (recherche ; le jeu donne les noms français quand ils sont en cache)", "ns.ITEMS_NAME = {"]
+    lines += [f'  [{i}] = {json.dumps(names.get(i, ""), ensure_ascii=False)},' for i, _ in sorted(out)]
     lines += ["}", "", "-- Enchantements disponibles en jeu", "ns.ENCHANTS_DB = {"]
     lines += [f'  "{x}",' for x in ench]
     lines += ["}", ""]

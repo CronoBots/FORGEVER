@@ -9,6 +9,7 @@ local PAGES = {
   { "home", "Accueil", "Interface\\Icons\\INV_Misc_Book_09" },
   { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
   { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive" },
+  { "lookup", "Recherche", "Interface\\Icons\\INV_Misc_Spyglass_02" },
   { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
   { "wish", "Liste de souhaits", "Interface\\Icons\\INV_Misc_Note_01" },
   { "progress", "Progression", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
@@ -28,6 +29,10 @@ local QCOLOR = { [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1,
 local SKINS = {
   dark = { bg = { 0.05, 0.06, 0.08, 0.97 }, panel = { 0.09, 0.1, 0.13, 1 }, row = { 0.12, 0.13, 0.17, 1 },
     border = { 0.22, 0.24, 0.3, 1 }, text = { 0.9, 0.9, 0.92 }, muted = { 0.6, 0.63, 0.7 } },
+  night = { bg = { 0.07, 0.086, 0.14, 0.97 }, panel = { 0.1, 0.12, 0.19, 1 }, row = { 0.13, 0.16, 0.24, 1 },
+    border = { 0.24, 0.3, 0.45, 1 }, text = { 0.9, 0.92, 0.98 }, muted = { 0.6, 0.66, 0.8 } },
+  emerald = { bg = { 0.04, 0.08, 0.06, 0.97 }, panel = { 0.07, 0.12, 0.09, 1 }, row = { 0.09, 0.16, 0.12, 1 },
+    border = { 0.2, 0.38, 0.28, 1 }, text = { 0.9, 0.97, 0.92 }, muted = { 0.6, 0.75, 0.66 } },
   gold = { bg = { 0.07, 0.05, 0.03, 0.97 }, panel = { 0.12, 0.09, 0.05, 1 }, row = { 0.16, 0.12, 0.07, 1 },
     border = { 0.55, 0.43, 0.18, 1 }, text = { 1, 0.93, 0.78 }, muted = { 0.75, 0.66, 0.5 } },
 }
@@ -39,6 +44,8 @@ local function accent()
     if c then return { c.r, c.g, c.b } end
   end
   if ns.db and ns.db.skin == "gold" then return { 1, 0.82, 0 } end
+  if ns.db and ns.db.skin == "night" then return { 1, 0.85, 0.4 } end
+  if ns.db and ns.db.skin == "emerald" then return { 0.3, 1, 0.55 } end
   return { 0.2, 0.8, 1 }
 end
 
@@ -431,6 +438,34 @@ PAGE_FUNCS.home = function()
   hub.scroll:ClearAllPoints()
   hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, -148); hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -24, 0)
   local list = {}
+  -- Rappels : sacs presque pleins, équipement abîmé
+  local free = 0
+  if C_Container and C_Container.GetContainerNumFreeSlots then
+    for bag = 0, (NUM_BAG_SLOTS or 4) do local ok, n = pcall(C_Container.GetContainerNumFreeSlots, bag); if ok and ns.isNum(n) then free = free + n end end
+  end
+  local worst = 1
+  if GetInventoryItemDurability then
+    for slot = 1, 18 do
+      local ok, cur, max = pcall(GetInventoryItemDurability, slot)
+      if ok and ns.isNum(cur) and ns.isNum(max) and max > 0 then worst = math.min(worst, cur / max) end
+    end
+  end
+  if C_Container and free <= 4 then
+    list[#list + 1] = { title = "Sacs presque pleins (" .. free .. " place(s) libre(s))", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_08",
+      sub = "Passe chez un marchand. Objets inutiles à vendre : voir le rapport détaillé.", rightColor = { 1, 0.5, 0.2 }, right = "!" }
+  end
+  if worst < 0.25 then
+    list[#list + 1] = { title = string.format("Équipement abîmé (%.0f %%)", worst * 100), quality = 1, icon = "Interface\\Icons\\Trade_BlackSmithing",
+      sub = "Répare avant ton prochain donjon.", right = "!", rightColor = { 1, 0.3, 0.3 } }
+  end
+  -- Pendant que tu es ici : améliorations qui s'obtiennent dans la zone actuelle
+  local okz, here, zone = pcall(ns.ZoneUpgrades, ns, 3)
+  if okz then
+    for _, x in ipairs(here) do
+      local r, rc, r2 = gainRight(x)
+      list[#list + 1] = { id = x.d.id, sub = "|cffffd100Pendant que tu es ici (" .. zone .. ")|r · " .. ns:SourceText(x.d), right = r, rightColor = rc, right2 = r2, pct = x.pct }
+    end
+  end
   for _, c in ipairs(bags.changes) do
     list[#list + 1] = { link = c.link, id = ns.GetItemID(c.link), sub = "Dans tes sacs · remplace " .. (ns.SLOT_NAMES[c.target] or ""),
       right = string.format("+%.1f", c.newScore - c.oldScore), rightColor = { 0.12, 1, 0.2 }, right2 = c.bound and "à équiper" or "lié quand équipé" }
@@ -596,27 +631,97 @@ end
 
 PAGE_FUNCS.settings = function()
   hub.pageTitle:SetText("Réglages")
-  hub.pageSub:SetText("Apparence de la fenêtre. Les autres options (infobulles, sacs, quêtes, alertes…) sont dans Options.")
+  hub.pageSub:SetText("Clic sur une ligne pour activer / désactiver. Cherche une option avec la zone de recherche.")
   clearToolbar()
-  toolButton(1, "Thème sombre", 110, function() ns.db.skin = "dark"; ns:RebuildHub() end, (ns.db.skin or "dark") == "dark")
-  toolButton(2, "Thème doré", 100, function() ns.db.skin = "gold"; ns:RebuildHub() end, ns.db.skin == "gold")
-  toolButton(3, "Couleur de classe", 130, function() ns.db.accent = ns.db.accent == "class" and nil or "class"; ns:RebuildHub() end, ns.db.accent == "class")
-  toolButton(4, "Taille −", 70, function() ns.db.hubScale = math.max(0.7, (ns.db.hubScale or 1) - 0.1); hub:SetScale(ns.db.hubScale) end)
-  toolButton(5, "Taille +", 70, function() ns.db.hubScale = math.min(1.5, (ns.db.hubScale or 1) + 0.1); hub:SetScale(ns.db.hubScale) end)
-  toolButton(6, "Options…", 80, function() ns:OpenOptions() end)
-  showText(table.concat({
-    "|cffffd100Raccourcis|r",
-    "• Bouton de la minimap : clic gauche = cette fenêtre · Maj + clic = améliorations dans le chat · Ctrl + clic = guide · clic droit = options",
-    "• Dans les listes : clic droit = liste de souhaits · Maj + clic = lien dans le chat · survol = infobulle de l'objet",
-    "• Fiche du personnage : Alt + clic droit sur un emplacement = verrouiller / libérer",
-    "• /wfo aide : toutes les commandes",
-    " ",
-    "|cffffd100Sources des données|r",
-    "• Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever)",
-    "• Poids des stats : " .. (ns.WEIGHTS_SOURCE or ""),
-  }, "\n"))
+  local skins = { { "dark", "Sombre" }, { "night", "Nuit" }, { "emerald", "Émeraude" }, { "gold", "Doré" } }
+  for i, sk in ipairs(skins) do
+    toolButton(i, sk[2], #sk[2] * 7 + 18, function() ns.db.skin = sk[1]; ns:RebuildHub() end, (ns.db.skin or "dark") == sk[1])
+  end
+  toolButton(5, "Classe", 54, function() ns.db.accent = ns.db.accent == "class" and nil or "class"; ns:RebuildHub() end, ns.db.accent == "class")
+  toolButton(6, "−", 24, function() ns.db.hubScale = math.max(0.7, (ns.db.hubScale or 1) - 0.1); hub:SetScale(ns.db.hubScale) end)
+  toolButton(7, "+", 24, function() ns.db.hubScale = math.min(1.5, (ns.db.hubScale or 1) + 0.1); hub:SetScale(ns.db.hubScale) end)
+  local e = hub.searchBox
+  if not e then
+    e = CreateFrame("EditBox", nil, hub.toolbar, "InputBoxTemplate")
+    e:SetSize(150, 22); e:SetAutoFocus(false)
+    e:SetScript("OnTextChanged", function(self, user) if user then hub.query = self:GetText(); ns:ShowHub(hub.page); self:SetFocus() end end)
+    e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    hub.searchBox = e
+  end
+  e:ClearAllPoints(); e:SetPoint("RIGHT", hub.toolbar, "RIGHT", -4, 0)
+  if e:GetText() ~= (hub.query or "") then e:SetText(hub.query or "") end
+  e:Show()
+  local q = (hub.query or ""):lower()
+  local list = {}
+  for _, def in ipairs(ns.OPTION_LABELS or {}) do
+    if q == "" or def[2]:lower():find(q, 1, true) then
+      local on = ns.opts[def[1]]
+      list[#list + 1] = { title = def[2], quality = 1, icon = on and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-NotReady",
+        right = on and "|cff00ff00Activé|r" or "|cff999999Désactivé|r",
+        onClick = function() ns.opts[def[1]] = not ns.opts[def[1]]; if ns.OptionsChanged then ns.OptionsChanged() end; ns:ShowHub("settings") end }
+    end
+  end
+  local help = {
+    { "Bouton de la minimap", "Clic : cette fenêtre · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : options" },
+    { "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · survol : infobulle de l'objet" },
+    { "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer" },
+    { "Commandes", "/wfo aide : toutes les commandes" },
+    { "Sources des données", "Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "") },
+  }
+  for _, h in ipairs(help) do
+    if q == "" or (h[1] .. h[2]):lower():find(q, 1, true) then
+      list[#list + 1] = { title = h[1], quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark", sub = h[2] }
+    end
+  end
+  showRows(list, "Aucun réglage ne correspond.")
 end
 
+---------------------------------------------------------------------------
+-- Recherche : tous les objets du jeu, d'où ils viennent et ce qu'ils te rapportent
+---------------------------------------------------------------------------
+PAGE_FUNCS.lookup = function()
+  hub.pageTitle:SetText("Recherche")
+  hub.pageSub:SetText("Cherche n'importe quel objet équipable du jeu (nom anglais, ou français s'il est déjà en cache) : où l'obtenir et ce qu'il te rapporte.")
+  clearToolbar()
+  hub.lookMine = hub.lookMine == nil and true or hub.lookMine
+  toolButton(1, "Seulement pour moi", 140, function() hub.lookMine = not hub.lookMine; ns:ShowHub("lookup") end, hub.lookMine)
+  local e = hub.searchBox
+  if not e then
+    e = CreateFrame("EditBox", nil, hub.toolbar, "InputBoxTemplate")
+    e:SetSize(220, 22); e:SetAutoFocus(false)
+    e:SetScript("OnTextChanged", function(self, user) if user then hub.query = self:GetText(); ns:ShowHub(hub.page); self:SetFocus() end end)
+    e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    hub.searchBox = e
+  end
+  e:ClearAllPoints(); e:SetPoint("RIGHT", hub.toolbar, "RIGHT", -4, 0)
+  if e:GetText() ~= (hub.query or "") then e:SetText(hub.query or "") end
+  e:Show()
+  local q = (hub.query or ""):lower()
+  if #q < 3 then showRows({}, "Tape au moins 3 lettres (ex. « crown », « dague », « Valthalak »).") return end
+  local list = {}
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  for id, en in pairs(ns.ITEMS_NAME or {}) do
+    local hit = en:lower():find(q, 1, true)
+    if not hit and GetInfo then
+      local ok, fr = pcall(GetInfo, id)
+      hit = ok and ns.isStr(fr) and fr:lower():find(q, 1, true)
+    end
+    if hit then
+      local d = ns.DBItem(id)
+      if d and (not hub.lookMine or ns:CanWear(d)) then
+        local diff, pct = ns:UpgradeGain("wfo:" .. id)
+        local slots = ns.LOC_SLOTS[d.loc]
+        list[#list + 1] = { id = id,
+          sub = (slots and ns.SLOT_NAMES[slots[1]] or "") .. " · niv. " .. (d.req or 1) .. " · " .. ns:SourceText(d) .. (ns:IsOpen(d) and "" or " · |cffff8000bientôt|r"),
+          right = diff and string.format("%+.1f", diff) or "", rightColor = diff and (diff > 0 and { 0.12, 1, 0.2 } or { 1, 0.35, 0.35 }) or nil,
+          right2 = pct and string.format("%+.0f %%", pct) or (ns:CanWear(d) and "" or "pas pour toi"), pct = pct, _g = diff or -1e9 }
+        if #list >= 120 then break end
+      end
+    end
+  end
+  table.sort(list, function(a, b) return a._g > b._g end)
+  showRows(list, "Aucun objet ne correspond à « " .. q .. " ».")
+end
 
 ---------------------------------------------------------------------------
 -- Guilde
@@ -693,7 +798,7 @@ local function searchBox()
   if not hub.searchBox then
     local e = CreateFrame("EditBox", nil, hub.toolbar, "InputBoxTemplate")
     e:SetSize(200, 22); e:SetAutoFocus(false)
-    e:SetScript("OnTextChanged", function(self, user) if user then hub.gquery = self:GetText(); ns:ShowHub("guild") ; self:SetFocus() end end)
+    e:SetScript("OnTextChanged", function(self, user) if user then hub.query = self:GetText(); ns:ShowHub(hub.page); self:SetFocus() end end)
     e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     hub.searchBox = e
   end
@@ -812,9 +917,9 @@ end
 GUILD_TABS.crafts = function()
   local e = searchBox()
   e:ClearAllPoints(); e:SetPoint("RIGHT", hub.toolbar, "RIGHT", -4, 0)
-  if e:GetText() ~= (hub.gquery or "") then e:SetText(hub.gquery or "") end
+  if e:GetText() ~= (hub.query or "") then e:SetText(hub.query or "") end
   e:Show()
-  local q = hub.gquery or ""
+  local q = hub.query or ""
   local list = {}
   if q == "" then
     local byProf = {}
@@ -829,7 +934,7 @@ GUILD_TABS.crafts = function()
       local t = {}
       for _, w in ipairs(ws) do t[#t + 1] = ns.ShortName(w.name) .. " " .. w.r end
       list[#list + 1] = { title = prof, quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_01", sub = table.concat(t, ", "),
-        right = tostring(#ws), right2 = "meilleur : " .. ws[1].r, onClick = function() hub.gquery = prof; ns:ShowHub("guild") end }
+        right = tostring(#ws), right2 = "meilleur : " .. ws[1].r, onClick = function() hub.query = prof; ns:ShowHub("guild") end }
     end
     table.sort(list, function(a, b) return a.title < b.title end)
     return list, "Aucun métier partagé pour l'instant : chacun doit ouvrir ses fenêtres de métier une fois avec l'addon."
@@ -904,7 +1009,7 @@ PAGE_FUNCS.guild = function()
   end
   local x = 0
   for i, t in ipairs(GTABS) do
-    local b = toolButton(i, t[2], #t[2] * 6 + 18, function() hub.gtab = t[1]; ns:ShowHub("guild") end, hub.gtab == t[1])
+    local b = toolButton(i, t[2], #t[2] * 6 + 18, function() hub.gtab = t[1]; hub.query = nil; ns:ShowHub("guild") end, hub.gtab == t[1])
     x = i
   end
   local tab = hub.gtab
@@ -942,6 +1047,7 @@ end
 ---------------------------------------------------------------------------
 function ns:ShowHub(page)
   if not hub then hub = build() end
+  if page and page ~= hub.page then hub.query = nil end
   hub.page = page or hub.page or "home"
   for _, c in ipairs(hub.cards) do c:Hide() end
   if hub.grid then hub.grid:Hide() end

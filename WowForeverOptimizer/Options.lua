@@ -18,6 +18,7 @@ local LABELS = {
   { "autoRepair", "Marchand : réparer automatiquement" },
 }
 
+ns.OPTION_LABELS = LABELS
 local function onChange()
   ns:InvalidateCaches()
   if ns.RefreshUI then ns:RefreshUI() end
@@ -25,6 +26,8 @@ local function onChange()
   if ns.UpdateCharacterSheet then ns:UpdateCharacterSheet() end
   if ns.UpdateMinimapButton then ns:UpdateMinimapButton() end
 end
+
+ns.OptionsChanged = function() onChange() end
 
 local function BuildPanel(parent)
   local title = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")

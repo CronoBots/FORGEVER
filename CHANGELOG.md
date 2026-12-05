@@ -1,5 +1,10 @@
 # WOW Forever Optimizer
 
+## 3.2.0
+- Page Recherche : tous les objets équipables du jeu, d'où ils viennent et le gain pour toi.
+- Accueil : « Pendant que tu es ici » (améliorations de la zone), rappels sacs pleins et équipement abîmé.
+- Réglages dans la fenêtre : toutes les options en un clic, avec recherche ; thèmes Sombre, Nuit, Émeraude, Doré.
+
 ## 3.1.0
 - Espace guilde (/wfo guilde) : membres avec principal et rerolls, classe, spé, rôle, iLvl et métiers ; qui a l'addon ; en ligne.
 - Disponibilités : grille 7 jours × 3 créneaux, meilleurs créneaux avec tanks / soigneurs / DPS.
