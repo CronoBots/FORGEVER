@@ -3,8 +3,11 @@
 Deux outils pour **World of Warcraft: Forever** :
 
 - **`WowForeverOptimizer/`** : l'addon en jeu (scores dans les infobulles, analyse des sacs, équipement automatique, export).
-- **`docs/`** : le site compagnon (meilleur équipement par emplacement, recherche d'objets, analyse de personnage). Il s'appuie sur la base d'objets officielle de Blizzard (API, espace `static-forever-eu`), synchronisée dans Supabase.
-- **`supabase/functions/`** : la fonction qui synchronise les objets depuis l'API Blizzard. La clé API reste dans les secrets Supabase et n'apparaît jamais dans ce repo.
+- **`docs/`** : le site compagnon, pensé pour mobile (meilleur équipement par emplacement, recherche d'objets, analyse de personnage). Il ne propose par défaut que les objets **disponibles en jeu maintenant**.
+- **`supabase/functions/`** : les synchros, qui tournent dans Supabase.
+  - `wowforever-sync-sources` (chaque jour) : objets et disponibilité tirés des fichiers du jeu, via la base open source [WoWSims Forever](https://github.com/wowsims/forever). La phase de chaque objet est déduite de ses sources (butin, quêtes, artisanat, vendeurs, réputation).
+  - `wowforever-sync-items` (en continu) : API officielle Blizzard (`static-forever-eu`), pour les noms français, les effets et la liaison. La clé API reste dans les secrets Supabase et n'apparaît jamais dans ce repo.
+  - Pourquoi pas l'API Blizzard seule : son build (1.60.1.70399) est en retard sur le jeu, environ la moitié des objets y manquent, et son Journal d'aventure, qui listerait le contenu ouvert, est vide.
 
 ---
 

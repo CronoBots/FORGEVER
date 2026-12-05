@@ -35,6 +35,7 @@ ns.STAT_KEYS = {
   RESISTANCE0_NAME = "ARMOR",
   ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "DPS",
   ITEM_MOD_EXTRA_ARMOR_SHORT = "ARMOR",
+  ITEM_MOD_FERAL_ATTACK_POWER_SHORT = "FAP",
 }
 
 ns.STAT_ORDER = {
@@ -42,7 +43,7 @@ ns.STAT_ORDER = {
   "AP", "RAP", "SP", "SPDMG", "HEAL",
   "HIT", "CRIT", "HASTE", "EXP",
   "DEF", "DODGE", "PARRY", "BLOCK", "BLOCKVAL",
-  "MP5", "ARMOR", "DPS",
+  "MP5", "ARMOR", "DPS", "FAP",
 }
 
 ns.STAT_LABELS = {
@@ -51,7 +52,7 @@ ns.STAT_LABELS = {
   SPDMG = "Dégâts des sorts", HEAL = "Soins",
   HIT = "Toucher (par 1 %)", CRIT = "Critique (par 1 %)", HASTE = "Hâte (par 1 %)", EXP = "Expertise (par 1 %)",
   DEF = "Défense", DODGE = "Esquive", PARRY = "Parade", BLOCK = "Blocage", BLOCKVAL = "Valeur de blocage",
-  MP5 = "Mana / 5 s", ARMOR = "Armure", DPS = "DPS de l'arme",
+  MP5 = "Mana / 5 s", ARMOR = "Armure", DPS = "DPS de l'arme", FAP = "PA en forme farouche",
 }
 
 -- Ces stats sont pondérées « par 1 % » puis converties en points de score.
@@ -182,9 +183,9 @@ P.WARLOCK_DESTRO = caster{ class = "WARLOCK", name = "Démoniste – Destruction
 P.DRUID_BALANCE = caster{ class = "DRUID", name = "Druide – Équilibre",
   w = { SP = 1, SPDMG = 1, INT = 0.185, CRIT = 9.213, HIT = 10.327 } }
 P.DRUID_FERAL = melee{ class = "DRUID", name = "Druide – Farouche (chat)",
-  w = { AP = 1, STR = 2.4, AGI = 2.599, CRIT = 27.36, HIT = 22.023, HASTE = 6.004 } }
+  w = { AP = 1, FAP = 1, STR = 2.4, AGI = 2.599, CRIT = 27.36, HIT = 22.023, HASTE = 6.004 } }
 P.DRUID_BEAR = tank{ class = "DRUID", name = "Druide – Farouche (ours, menace)",
-  w = { AP = 1, STR = 2.16, AGI = 0.904, CRIT = 20.851, HIT = 32.331, HASTE = 10.552 } }
+  w = { AP = 1, FAP = 1, STR = 2.16, AGI = 0.904, CRIT = 20.851, HIT = 32.331, HASTE = 10.552 } }
 P.DRUID_RESTO = healer{ class = "DRUID", name = "Druide – Restauration",
   w = { HEAL = 1, SP = 1, INT = 2.287, MP5 = 1.087, CRIT = 12.787, SPI = 2.943 } }
 

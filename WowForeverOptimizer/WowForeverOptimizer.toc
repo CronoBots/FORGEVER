@@ -2,7 +2,7 @@
 ## Title: |cff33ccffWOW Forever|r Optimizer
 ## Notes: Score chaque pièce d'équipement selon ta spé, signale les améliorations et équipe le meilleur set.
 ## Author: Vincent
-## Version: 1.2.0
+## Version: 1.3.0
 ## SavedVariables: WFO_DB
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 ## AddonCompartmentFunc: WFO_OnCompartmentClick

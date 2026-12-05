@@ -29,7 +29,7 @@ const STAT_MAP = {
   EXPERTISE_RATING: "EXP", DEFENSE_SKILL_RATING: "DEF", DODGE_RATING: "DODGE", PARRY_RATING: "PARRY",
   BLOCK_RATING: "BLOCK", BLOCK_VALUE: "BLOCKVAL", MANA_REGENERATION: "MP5", MANA_REGEN: "MP5",
   SPELL_DAMAGE_DONE: "SPDMG", BONUS_STAT_SPELL_DAMAGE_DONE: "SPDMG",
-  SPELL_HEALING_DONE: "HEAL", BONUS_STAT_HEALING_DONE: "HEAL", EXTRA_ARMOR: "ARMOR",
+  SPELL_HEALING_DONE: "HEAL", BONUS_STAT_HEALING_DONE: "HEAL", EXTRA_ARMOR: "ARMOR", FERAL_ATTACK_POWER: "FAP",
 };
 const STAT_FR = {
   STRENGTH: "Force", AGILITY: "Agilité", STAMINA: "Endurance", INTELLECT: "Intelligence", SPIRIT: "Esprit",
@@ -42,7 +42,7 @@ const STAT_FR = {
   BONUS_STAT_FIRE_DAMAGE_DONE: "Dégâts de feu", BONUS_STAT_FROST_DAMAGE_DONE: "Dégâts de givre",
   BONUS_STAT_SHADOW_DAMAGE_DONE: "Dégâts d'ombre", BONUS_STAT_NATURE_DAMAGE_DONE: "Dégâts de nature",
   BONUS_STAT_ARCANE_DAMAGE_DONE: "Dégâts des arcanes", BONUS_STAT_HOLY_DAMAGE_DONE: "Dégâts du sacré",
-  SPELL_PENETRATION: "Pénétration des sorts",
+  SPELL_PENETRATION: "Pénétration des sorts", FERAL_ATTACK_POWER: "PA en forme farouche",
 };
 // Bonus de dégâts d'une école : comptés comme dégâts des sorts pour les spés qui utilisent cette école
 const SCHOOLS = {
@@ -82,8 +82,8 @@ async function rest(path, from = 0, to = 999) {
 }
 
 async function loadItems() {
-  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,detail_at";
-  const base = `wf_items?select=${cols}&is_equippable=eq.true&order=id`;
+  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,detail_at,avail_phase,available_from,sources,from_game_files";
+  const base = `wf_items_v?select=${cols}&avail_phase=not.is.null&order=id`;
   const first = await rest(base, 0, 999);
   let rows = first.rows;
   const total = first.total ?? rows.length;
@@ -94,12 +94,28 @@ async function loadItems() {
   ITEMS = rows;
   BY_ID = new Map(rows.map((r) => [r.id, r]));
   const detailed = rows.filter((r) => r.detail_at).length;
+  const live = rows.filter(isLive).length, soon = rows.filter(isUpcoming).length;
   const { rows: sync } = await rest("wf_sync?select=last_run_at,last_message,api_namespace");
   const s = sync[0] || {};
-  $("#status").textContent = `${rows.length.toLocaleString("fr")} objets équipables WoW Forever, dont ${detailed.toLocaleString("fr")} avec leurs stats détaillées` +
-    (detailed < rows.length ? " (synchronisation en cours)." : ".");
+  $("#status").textContent = `${live.toLocaleString("fr")} objets disponibles en jeu aujourd'hui` +
+    (soon ? `, ${soon.toLocaleString("fr")} annoncés (raids)` : "") +
+    ` (fichiers du jeu WoW Forever).`;
   $("#syncInfo").textContent = s.last_run_at ? `Dernière synchro : ${new Date(s.last_run_at).toLocaleString("fr")}.` : "";
 }
+
+const TODAY = new Date().toISOString().slice(0, 10);
+// Disponible en jeu : phase 1 WoWSims et, pour le contenu annoncé, date d'ouverture atteinte.
+function isLive(it) { return it.avail_phase === 1 && (!it.available_from || it.available_from <= TODAY); }
+function isUpcoming(it) { return it.avail_phase === 1 && it.available_from && it.available_from > TODAY; }
+const SRC_LABEL = { drop: "Butin", quest: "Quête", vendor: "Vendu par", craft: "Artisanat", rep: "Réputation", pvp: "JcJ" };
+function sourceLine(it) {
+  const src = (it.sources || []).slice(0, 2).map((x) => {
+    const what = [x.n, x.l, x.z && x.z !== x.n ? x.z : null].filter(Boolean).join(" · ");
+    return `${SRC_LABEL[x.t] || x.t}${what ? " : " + what : ""}`;
+  });
+  return src.join(" — ") || (it.avail_phase ? "Source non répertoriée (butin du monde ?)" : "");
+}
+function fmtDate(d) { return new Date(d + "T12:00:00").toLocaleDateString("fr", { day: "numeric", month: "long" }); }
 
 function profile() { return PROFILES[$("#profile").value] || PROFILES.GENERIC; }
 function profileClass() { return profile().cls; }
@@ -107,7 +123,10 @@ function profileClass() { return profile().cls; }
 function mappedStats(item, profKey) {
   const out = {}, unknown = {};
   const schools = SCHOOLS[profKey] || [];
-  for (const [k, v] of Object.entries(item.stats || {})) {
+  const st = { ...(item.stats || {}) };
+  // Les fichiers du jeu inscrivent la puissance d'attaque en mêlée ET à distance : ne la compter qu'une fois.
+  if (st.ATTACK_POWER && st.ATTACK_POWER === st.RANGED_ATTACK_POWER) delete st.RANGED_ATTACK_POWER;
+  for (const [k, v] of Object.entries(st)) {
     let key = STAT_MAP[k];
     const m = k.match(/^BONUS_STAT_(\w+)_DAMAGE_DONE$/);
     if (!key && m && m[1] !== "SPELL") key = schools.includes(m[1]) ? "SPDMG" : null;
@@ -118,6 +137,7 @@ function mappedStats(item, profKey) {
 
 function scoreItem(item, profKey, slotId) {
   const p = PROFILES[profKey];
+  if (p.cls === "DRUID" && p.w.AP && p.w.FAP === undefined) p.w.FAP = p.w.AP; // PA farouche = PA en forme de chat/ours
   const { out } = mappedStats(item, profKey);
   let s = 0;
   for (const [k, v] of Object.entries(out)) {
@@ -156,8 +176,19 @@ function fitsSlot(item, slot, cls) {
   return true;
 }
 
+const SUBCLASS_FR = {
+  "4:0": "Divers", "4:1": "Tissu", "4:2": "Cuir", "4:3": "Mailles", "4:4": "Plaques", "4:6": "Bouclier",
+  "4:7": "Libram", "4:8": "Idole", "4:9": "Totem", "2:0": "Hache", "2:1": "Hache à deux mains", "2:2": "Arc",
+  "2:3": "Arme à feu", "2:4": "Masse", "2:5": "Masse à deux mains", "2:6": "Arme d'hast", "2:7": "Épée",
+  "2:8": "Épée à deux mains", "2:10": "Bâton", "2:13": "Arme de pugilat", "2:15": "Dague", "2:16": "Armes de jet",
+  "2:18": "Arbalète", "2:19": "Baguette",
+};
+function subclassName(it) { return it.subclass_name || SUBCLASS_FR[`${it.item_class}:${it.item_subclass}`] || ""; }
+
 function statLine(item) {
-  const parts = Object.entries(item.stats || {}).map(([k, v]) => `+${v} ${STAT_FR[k] || k.toLowerCase().replace(/_/g, " ")}`);
+  const st = { ...(item.stats || {}) };
+  if (st.ATTACK_POWER && st.ATTACK_POWER === st.RANGED_ATTACK_POWER) delete st.RANGED_ATTACK_POWER;
+  const parts = Object.entries(st).map(([k, v]) => `+${v} ${STAT_FR[k] || k.toLowerCase().replace(/_/g, " ")}`);
   if (item.armor) parts.unshift(`${item.armor} armure`);
   if (item.weapon_dps) parts.unshift(`${Number(item.weapon_dps).toFixed(1)} DPS (${Number(item.weapon_speed).toFixed(2)})`);
   return parts.join(" · ");
@@ -165,10 +196,14 @@ function statLine(item) {
 
 function itemHtml(item, score, extra = "") {
   const sp = (item.spells || []).length ? `<div class="spells">${item.spells.map(esc).join("<br>")}</div>` : "";
+  const badge = isUpcoming(item) ? `<span class="badge soon">dès le ${esc(fmtDate(item.available_from))}</span>`
+    : !isLive(item) ? `<span class="badge off">pas encore en jeu</span>` : "";
+  const src = sourceLine(item);
   return `<div class="item">
     <div>
-      <div class="name q-${esc(item.quality)}">${esc(item.name_fr)}</div>
-      <div class="meta">Niv. ${item.required_level ?? "?"} · iLvl ${item.item_level ?? "?"} · ${esc(item.subclass_name || "")}${item.binding === "ON_ACQUIRE" ? " · lié quand ramassé" : ""}</div>
+      <div class="name q-${esc(item.quality)}">${esc(item.name_fr)} ${badge}</div>
+      ${src ? `<div class="src">${esc(src)}</div>` : ""}
+      <div class="meta">Niv. ${item.required_level ?? "?"} · iLvl ${item.item_level ?? "?"} · ${esc(subclassName(item))}${item.binding === "ON_ACQUIRE" ? " · lié quand ramassé" : ""}</div>
       <div class="stats">${esc(statLine(item)) || (item.detail_at ? "Aucune stat" : "Stats en cours de synchro…")}</div>${sp}
     </div>
     <div class="score">${score.toFixed(1)}${extra}</div>
@@ -178,6 +213,7 @@ function itemHtml(item, score, extra = "") {
 function candidates(slot, opts) {
   const cls = profileClass(), lvl = Number($("#maxlvl").value) || 60, key = $("#profile").value;
   return ITEMS.filter((it) => it.detail_at && fitsSlot(it, slot, cls) && (it.required_level ?? 0) <= lvl
+      && (!opts.live || isLive(it))
       && (!opts.usable || canUse(it, cls)) && (QUALITY_RANK[it.quality] ?? 0) >= (opts.minQ ?? 0)
       && (!opts.hideBop || it.binding !== "ON_ACQUIRE"))
     .map((it) => ({ it, s: scoreItem(it, key, slot.id) }))
@@ -186,7 +222,7 @@ function candidates(slot, opts) {
 }
 
 function renderBest() {
-  const opts = { usable: $("#onlyUsable").checked, hideBop: $("#hideBop").checked, minQ: Number($("#minQuality").value) };
+  const opts = { usable: $("#onlyUsable").checked, hideBop: $("#hideBop").checked, minQ: Number($("#minQuality").value), live: $("#onlyLive").checked };
   const html = SLOTS.map((slot) => {
     const list = candidates(slot, opts).slice(0, slot.pair ? 6 : 5);
     const body = list.length ? list.map((x) => itemHtml(x.it, x.s)).join("") : `<div class="meta">Rien de pertinent pour cette spé.</div>`;
@@ -202,7 +238,8 @@ function renderSearch() {
   if (q.length < 2 && slotIdx === "") { $("#searchResults").innerHTML = `<p class="meta">Tape au moins 2 lettres ou choisis un emplacement.</p>`; return; }
   const slot = slotIdx === "" ? null : SLOTS[Number(slotIdx)];
   const rows = ITEMS.filter((it) => (!q || (it.name_fr || "").toLowerCase().includes(q))
-      && (!slot || fitsSlot(it, slot, cls)) && (!$("#searchUsable").checked || canUse(it, cls)))
+      && (!slot || fitsSlot(it, slot, cls)) && (!$("#searchUsable").checked || canUse(it, cls))
+      && (!$("#searchLive").checked || isLive(it)))
     .map((it) => ({ it, s: scoreItem(it, key, slot?.id) }))
     .sort((a, b) => b.s - a.s).slice(0, 80);
   $("#searchResults").innerHTML = rows.length
@@ -232,7 +269,7 @@ function analyze() {
   if (PROFILES[d.prof]) $("#profile").value = d.prof;
   $("#maxlvl").value = d.level;
   const key = $("#profile").value;
-  const opts = { usable: true, minQ: 0 };
+  const opts = { usable: true, minQ: 0, live: true };
 
   let total = 0;
   const rows = [];
@@ -257,12 +294,12 @@ function analyze() {
     // meilleures améliorations dans la base
     const searchSlot = isTwoHand ? SLOTS[12] : slotDef;
     const dbBest = candidates(searchSlot, opts).filter((x) => x.s > curScore + 0.05 && !Object.values(d.equipped).includes(x.it.id)).slice(0, 3);
+    if (!cur && !bagBest && !dbBest.length) continue; // emplacement vide sans suggestion : inutile de l'afficher
     rows.push(`<tr>
-      <td><b>${EXPORT_SLOT_NAME[slotId]}</b></td>
-      <td>${cur ? `<span class="q-${esc(cur.quality)}">${esc(cur.name_fr)}</span><div class="meta">${esc(statLine(cur))}</div>` : `<span class="meta">${d.equipped[slotId] ? "Objet #" + d.equipped[slotId] + " (pas encore synchronisé)" : "vide"}</span>`}</td>
-      <td class="score">${curScore.toFixed(1)}</td>
-      <td>${bagBest ? `<span class="q-${esc(bagBest.it.quality)}">${esc(bagBest.it.name_fr)}</span> <span class="up">+${(bagBest.s - curScore).toFixed(1)}</span>` : `<span class="meta">—</span>`}</td>
-      <td>${dbBest.length ? dbBest.map((x) => `<div><span class="q-${esc(x.it.quality)}">${esc(x.it.name_fr)}</span> <span class="up">+${(x.s - curScore).toFixed(1)}</span> <span class="meta">niv. ${x.it.required_level}</span></div>`).join("") : `<span class="meta">${cur ? "Déjà au top" : "—"}</span>`}</td>
+      <td><b>${EXPORT_SLOT_NAME[slotId]}</b> <span class="score">${curScore.toFixed(1)}</span></td>
+      <td data-label="Porté">${cur ? `<span class="q-${esc(cur.quality)}">${esc(cur.name_fr)}</span><div class="meta">${esc(statLine(cur))}</div>` : `<span class="meta">${d.equipped[slotId] ? "Objet #" + d.equipped[slotId] + " (pas encore synchronisé)" : "vide"}</span>`}</td>
+      <td data-label="Mieux dans tes sacs">${bagBest ? `<span class="q-${esc(bagBest.it.quality)}">${esc(bagBest.it.name_fr)}</span> <span class="up">+${(bagBest.s - curScore).toFixed(1)}</span>` : `<span class="meta">—</span>`}</td>
+      <td data-label="Améliorations à aller chercher">${dbBest.length ? dbBest.map((x) => `<div><span class="q-${esc(x.it.quality)}">${esc(x.it.name_fr)}</span> <span class="up">+${(x.s - curScore).toFixed(1)}</span> <span class="meta">niv. ${x.it.required_level}</span></div>`).join("") : `<span class="meta">${cur ? "Déjà au top" : "—"}</span>`}</td>
     </tr>`);
   }
   const hit = Object.values(d.equipped).reduce((a, id) => a + ((BY_ID.get(id)?.stats || {}).HIT_RATING || 0), 0);
@@ -270,7 +307,7 @@ function analyze() {
   out.innerHTML = `<div class="card">
     <h2>${esc(d.name)} — ${esc(CLASS_FR[d.cls] || d.cls)} niveau ${d.level} — ${esc(p.name)}</h2>
     <p class="meta">Score total de l'équipement : <b>${total.toFixed(1)}</b> · Toucher sur l'équipement : ${hit} (${(hit / RATING_PER_PCT.HIT).toFixed(1)} %, hors talents)</p>
-    <table><thead><tr><th>Emplacement</th><th>Porté</th><th>Score</th><th>Mieux dans tes sacs</th><th>Améliorations à aller chercher</th></tr></thead>
+    <table class="char-table"><thead><tr><th>Emplacement · score</th><th>Porté</th><th>Mieux dans tes sacs</th><th>Améliorations à aller chercher</th></tr></thead>
     <tbody>${rows.join("")}</tbody></table>
   </div>`;
 }
@@ -279,6 +316,7 @@ function setupTabs() {
   document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
     document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
     document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + b.dataset.tab));
+    scrollTo({ top: 0, behavior: "smooth" });
   }));
 }
 
@@ -287,8 +325,14 @@ function rerender() {
   renderBest(); renderSearch();
 }
 
+function syncTopHeight() {
+  document.documentElement.style.setProperty("--top-h", document.querySelector(".top").offsetHeight + "px");
+}
+
 async function main() {
   setupTabs();
+  syncTopHeight();
+  addEventListener("resize", syncTopHeight);
   const pj = await fetch("profiles.json").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   const sel = $("#profile");
@@ -305,7 +349,7 @@ async function main() {
   SLOTS.forEach((s, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = s.name; $("#slotFilter").appendChild(o); });
 
   try { await loadItems(); } catch (e) { $("#status").textContent = "Impossible de charger la base d'objets : " + e.message; return; }
-  ["#profile", "#maxlvl", "#onlyUsable", "#hideBop", "#minQuality", "#slotFilter", "#searchUsable"].forEach((s) => $(s).addEventListener("change", rerender));
+  ["#profile", "#maxlvl", "#onlyUsable", "#onlyLive", "#hideBop", "#minQuality", "#slotFilter", "#searchUsable", "#searchLive"].forEach((s) => $(s).addEventListener("change", rerender));
   let t; $("#q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(renderSearch, 200); });
   $("#analyze").addEventListener("click", analyze);
   rerender();

@@ -36,7 +36,8 @@
 
   <section id="tab-best" class="panel active">
     <div class="filters">
-      <label><input type="checkbox" id="onlyUsable" checked> Uniquement ce que ma classe peut porter</label>
+      <label><input type="checkbox" id="onlyLive" checked> Disponibles en jeu maintenant</label>
+      <label><input type="checkbox" id="onlyUsable" checked> Portables par ma classe</label>
       <label><input type="checkbox" id="hideBop"> Masquer les objets liés quand ramassés</label>
       <label>Qualité min.
         <select id="minQuality">
@@ -52,7 +53,8 @@
     <div class="filters">
       <input id="q" type="search" placeholder="Nom de l'objet (ex. diablosaure)">
       <select id="slotFilter"><option value="">Tous les emplacements</option></select>
-      <label><input type="checkbox" id="searchUsable" checked> Portable par ma classe</label>
+      <label><input type="checkbox" id="searchLive" checked> Disponibles en jeu</label>
+      <label><input type="checkbox" id="searchUsable" checked> Portables par ma classe</label>
     </div>
     <div id="searchResults"></div>
   </section>
@@ -77,7 +79,11 @@
     <div class="note">
       <h2>D'où viennent les données</h2>
       <ul>
-        <li><b>Objets</b> : API officielle Blizzard, espace <code>static-forever-eu</code> (WoW Forever). <span id="syncInfo"></span></li>
+        <li><b>Objets et disponibilité en jeu</b> : fichiers du jeu WoW Forever, via la base open source de
+          <a href="https://github.com/wowsims/forever" target="_blank" rel="noopener">WoWSims Forever</a> (mise à jour avec les correctifs du jeu, vérifiée chaque jour).
+          Pour chaque objet, elle déduit s'il est obtenable avec le contenu ouvert à partir de ses sources : butin, quêtes, artisanat, vendeurs, réputation.
+          Le butin des raids annoncés (Onyxia, Veilleurs d'Hyjal) apparaît à leur date d'ouverture, le 9 décembre 2026. <span id="syncInfo"></span></li>
+        <li><b>API officielle Blizzard</b> (<code>static-forever-eu</code>) : noms français, effets « Équipé : » et liaison des objets. Elle ne suffit pas seule : son build (1.60.1.70399) est en retard sur le jeu, environ la moitié des objets y manquent (erreur 404), et son Journal d'aventure, qui listerait le contenu ouvert, est vide.</li>
         <li><b>Poids des stats</b> : simulations WoWSims Forever publiées par
           <a href="https://swingtimer.com/wow-forever/stat-weights/" target="_blank" rel="noopener">swingtimer.com</a>
           (build 1.60.1.71139, calcul du 2026-12-03, 20 000 combats par build).</li>
