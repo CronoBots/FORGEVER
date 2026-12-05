@@ -61,6 +61,8 @@ function ns.ShortName(full)
   return full
 end
 local function me() return fullName(UnitName("player")) end
+-- Heure du serveur (la même pour tous) : sert à ordonner les messages de joueurs différents
+local function now() return (GetServerTime and GetServerTime()) or time() end
 
 local function guildName()
   if not IsInGuild or not IsInGuild() then return nil end
@@ -91,21 +93,41 @@ local function esc(s) return (tostring(s or ""):gsub("[%^~\n|]", "")) end
 ---------------------------------------------------------------------------
 -- Liste de la guilde (roster du jeu)
 ---------------------------------------------------------------------------
-local roster, rosterT = {}, 0
+local roster, rosterT, rosterComplete = {}, 0, false
 function ns:GuildRoster()
   if GetTime() - rosterT < 5 and next(roster) then return roster end
   rosterT = GetTime()
   wipe(roster)
+  rosterComplete = false
   if not (IsInGuild and IsInGuild()) or not GetNumGuildMembers then return roster end
   local n = GetNumGuildMembers() or 0
+  local count = 0
   for i = 1, n do
     local name, rank, rankIndex, level, _, zone, note, _, online, _, class = GetGuildRosterInfo(i)
     if name then
       local full = fullName(name)
       roster[full] = { rank = rank, rankIndex = rankIndex, level = level, zone = zone, note = note, online = online, class = class }
+      count = count + 1
     end
   end
+  -- Complète seulement si le client a donné tous les membres (hors ligne compris)
+  rosterComplete = n > 0 and count == n
   return roster
+end
+
+-- Fiches des membres encore dans la guilde. Un membre parti est ignoré dès que la liste de la guilde est
+-- complète, et sa fiche est supprimée après 30 jours sans nouvelles.
+function ns:GuildMembers()
+  local d = self:GuildDB()
+  if not d then return {} end
+  local r = self:GuildRoster()
+  if not rosterComplete then return d.members end
+  local out, old = {}, time() - 30 * 86400
+  for name, m in pairs(d.members) do
+    if r[name] then out[name] = m
+    elseif (m.seen or 0) < old then d.members[name] = nil end
+  end
+  return out
 end
 
 function ns:IsOfficer(full)
@@ -114,30 +136,40 @@ function ns:IsOfficer(full)
   return r and d and r.rankIndex <= (d.officerRank or 1) or false
 end
 
+-- Rang des officiers : réglé par le maître de guilde seul (rang 0), diffusé à toute la guilde
+function ns:CanSetOfficerRank()
+  local r = self:GuildRoster()[me()]
+  return r ~= nil and r.rankIndex == 0
+end
+
 ---------------------------------------------------------------------------
 -- Collecte de ta fiche
 ---------------------------------------------------------------------------
+-- Renvoie la liste et « complete » (faux si une catégorie repliée de l'onglet Compétences en cache une partie)
 local function scanProfessions()
-  local out = {}
+  local out, complete = {}, true
   local function add(name, rank, max)
     local n = profName(name)
     if n then out[#out + 1] = { n = n, r = rank or 0, m = max or 0 } end
   end
   if GetProfessions and GetProfessionInfo then
-    local ok, a, b, arch, fish, cook, aid = pcall(GetProfessions)
-    if ok then
-      for _, idx in ipairs({ a, b, fish, cook, aid }) do
-        if idx then local ok2, name, _, rank, max = pcall(GetProfessionInfo, idx); if ok2 then add(name, rank, max) end end
+    -- métier 1, métier 2, archéologie, pêche, cuisine, secourisme : chacun peut manquer (pas d'ipairs)
+    local r = { pcall(GetProfessions) }
+    if r[1] then
+      for i = 2, 7 do
+        if r[i] then local ok2, name, _, rank, max = pcall(GetProfessionInfo, r[i]); if ok2 then add(name, rank, max) end end
       end
     end
   end
   if #out == 0 and GetNumSkillLines and GetSkillLineInfo then
     for i = 1, GetNumSkillLines() do
-      local name, header, _, rank, _, _, max = GetSkillLineInfo(i)
-      if not header then add(name, rank, max) end
+      local name, header, expanded, rank, _, _, max = GetSkillLineInfo(i)
+      if header then
+        if not expanded then complete = false end
+      else add(name, rank, max) end
     end
   end
-  return out
+  return out, complete and #out > 0
 end
 
 local function questDone(id)
@@ -179,7 +211,14 @@ function ns:UpdateMyRecord()
   local ok, p = pcall(self.Progress, self)
   if ok and p then rec.ilvl, rec.pct = p.ilvl, p.pct end
   rec.role = rec.role or DEFAULT_ROLE[class] or "D"
-  rec.profs = scanProfessions()
+  local profs, complete = scanProfessions()
+  if not complete then
+    -- Lecture partielle : les métiers déjà connus et absents de la lecture sont gardés
+    local seen = {}
+    for _, p in ipairs(profs) do seen[p.n] = true end
+    for _, p in ipairs(rec.profs or {}) do if not seen[p.n] then profs[#profs + 1] = p end end
+  end
+  rec.profs = profs
   rec.recipes = rec.recipes or {}
   rec.attAuto = self:DetectAttunements()
   rec.attManual = rec.attManual or {}
@@ -247,10 +286,16 @@ function ns:ScanRecipes()
   end
   if prof and #list > 0 then
     local old = rec.recipes[prof]
+    -- Les filtres et les catégories repliées de la fenêtre de métier en cachent une partie : on fusionne
+    -- avec la liste déjà connue au lieu de l'écraser (une recette apprise ne s'oublie pas)
+    local seen = {}
+    for _, c in ipairs(list) do seen[c] = true end
+    for c in (old or ""):gmatch("[^,]+") do if not seen[c] then seen[c] = true; list[#list + 1] = c end end
+    table.sort(list)
     local new = table.concat(list, ",")
     if old ~= new then
       rec.recipes[prof] = new
-      ns.Print(string.format("Métier %s : %d recettes partagées avec la guilde.", prof, #list))
+      ns.Print(string.format("Métier %s : %d %s avec la guilde.", prof, #list, #list > 1 and "recettes partagées" or "recette partagée"))
       self:GuildBroadcastMe(5)
     end
   end
@@ -296,24 +341,47 @@ end
 ---------------------------------------------------------------------------
 -- Envoi : file d'attente (le serveur limite les messages d'addon) et découpage en morceaux
 ---------------------------------------------------------------------------
-local queue, sending, msgId = {}, false, 0
-local function pump()
+-- Débit : rafale de 8 messages au plus, puis 1 par seconde. Numéro de départ aléatoire : après un /reload,
+-- les morceaux d'un ancien envoi incomplet ne se mélangent pas aux nouveaux.
+local queue, sending, msgId = {}, false, math.random(0, 998)
+local BURST = 8
+local tokens, tokensT = BURST, 0
+local pump
+local function later(delay) C_Timer.After(delay, function() pump(delay) end) end
+-- « waited » : délai qu'on vient d'attendre (crédité même si GetTime n'a pas avancé)
+pump = function(waited)
   if #queue == 0 then sending = false return end
   sending = true
-  local m = table.remove(queue, 1)
-  local send = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
-  if send and IsInGuild and IsInGuild() then pcall(send, PREFIX, m, "GUILD") end
-  C_Timer.After(#queue > 8 and 0.6 or 0.2, pump)
+  local t = GetTime()
+  -- 1 message regagné par seconde écoulée
+  tokens = math.min(BURST, tokens + math.max(t - tokensT, waited or 0)); tokensT = t
+  if tokens < 1 then later(1 - tokens) return end
+  local m = queue[1]
+  local fn = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
+  if fn and IsInGuild and IsInGuild() then
+    local ok, res = pcall(fn, PREFIX, m.text, "GUILD")
+    -- Refus du client (false, ou un code autre que 0 = Enum.SendAddonMessageResult.Success) : le message
+    -- reste en tête de file et on réessaie 1 s plus tard (5 essais au plus)
+    if ok and (res == false or (type(res) == "number" and res ~= 0)) and m.tries < 5 then
+      m.tries = m.tries + 1
+      tokens = 0
+      later(1)
+      return
+    end
+  end
+  table.remove(queue, 1)
+  tokens = tokens - 1
+  later(0.2)
 end
 local function send(kind, payload)
   local body = kind .. "~" .. payload
   if #body <= 250 then
-    queue[#queue + 1] = PROTO .. "~" .. body
+    queue[#queue + 1] = { text = PROTO .. "~" .. body, tries = 0 }
   else
     msgId = (msgId % 999) + 1
     local n = math.ceil(#body / CHUNK)
     for i = 1, n do
-      queue[#queue + 1] = PROTO .. "~M~" .. msgId .. "~" .. i .. "~" .. n .. "~" .. body:sub((i - 1) * CHUNK + 1, i * CHUNK)
+      queue[#queue + 1] = { text = PROTO .. "~M~" .. msgId .. "~" .. i .. "~" .. n .. "~" .. body:sub((i - 1) * CHUNK + 1, i * CHUNK), tries = 0 }
     end
   end
   if not sending then pump() end
@@ -323,29 +391,43 @@ ns._guildSend = send
 ---------------------------------------------------------------------------
 -- Publication
 ---------------------------------------------------------------------------
-local pendingMe
--- Publie tes personnages de cette guilde (après « delay » secondes, regroupé)
-function ns:GuildBroadcastMe(delay)
+local pendingMe, pendingFull
+local sentRecipes = {} -- listes de recettes déjà envoyées pendant cette session
+-- Publie tes personnages de cette guilde (après « delay » secondes, regroupé). Les listes de recettes ne
+-- partent que si elles ont changé, ou toutes si « full » (réponse à quelqu'un qui arrive).
+function ns:GuildBroadcastMe(delay, full)
   local g = guildName()
   if not g then return end
+  if full then pendingFull = true end
   if pendingMe then return end
   pendingMe = true
   C_Timer.After(delay or 2, function()
     pendingMe = nil
+    local all = pendingFull
+    pendingFull = nil
+    -- Guilde quittée (ou changée) pendant l'attente : rien à publier
+    local d = self:GuildDB()
+    if not d or guildName() ~= g then return end
     local main = self.db.mains and self.db.mains[g]
     local roster = self:GuildRoster()
     for name, rec in pairs(self:MyChars()) do
       if rec.guild == g and (name == me() or roster[name]) then
         send("P", encodeRecord(name, rec, main ~= name and main or nil))
-        for prof, list in pairs(rec.recipes or {}) do send("R", name .. "^" .. prof .. "^" .. list) end
+        for prof, list in pairs(rec.recipes or {}) do
+          local key = g .. "^" .. name .. "^" .. prof
+          if all or sentRecipes[key] ~= list then
+            sentRecipes[key] = list
+            send("R", name .. "^" .. prof .. "^" .. list)
+          end
+        end
       end
     end
     -- Copie locale de tes propres fiches
-    local d = self:GuildDB()
     for name, rec in pairs(self:MyChars()) do
       if rec.guild == g then
         local _, r = decodeRecord(encodeRecord(name, rec, main ~= name and main or nil))
         r.recipes = rec.recipes
+        r.seen = time()
         d.members[name] = r
       end
     end
@@ -367,7 +449,9 @@ function ns:GuildSignup(id, status, char)
 end
 
 -- Création d'une sortie (officiers) : texte libre « MC samedi 21h note »
-local DAY_WORDS = { lun = 2, mar = 3, mer = 4, jeu = 5, ven = 6, sam = 7, dim = 1 }
+-- Jours reconnus : mots entiers seulement (« venez » ou « merci » ne sont pas des jours)
+local DAY_WORDS = { lundi = 2, lun = 2, mardi = 3, mar = 3, mercredi = 4, mer = 4, jeudi = 5, jeu = 5,
+  vendredi = 6, ven = 6, samedi = 7, sam = 7, dimanche = 1, dim = 1 }
 function ns:ParseEventText(txt)
   txt = (txt or ""):gsub("^%s+", "")
   local raid, rest = txt:match("^(%S+)%s*(.*)$")
@@ -381,31 +465,35 @@ function ns:ParseEventText(txt)
     target = time({ year = t.year, month = tonumber(month), day = tonumber(day), hour = 20, min = 0 })
     if target < now - 86400 then target = time({ year = t.year + 1, month = tonumber(month), day = tonumber(day), hour = 20 }) end
   else
-    local wd
-    for w, n in pairs(DAY_WORDS) do if rest:lower():find(w, 1, true) then wd = n end end
+    -- Premier jour cité dans le texte
+    local wd, tomorrow
+    for w in rest:lower():gmatch("%a+") do
+      if w == "demain" then tomorrow = true end
+      if not wd and DAY_WORDS[w] then wd = DAY_WORDS[w] end
+    end
     local add = 0
     if wd then add = (wd - t.wday) % 7 end
-    if rest:lower():find("demain", 1, true) then add = 1 end
+    if tomorrow then add = 1 end
     target = time({ year = t.year, month = t.month, day = t.day + add, hour = 20, min = 0 })
   end
   local tt = date("*t", target)
   tt.hour, tt.min = tonumber(hour) or 20, tonumber(min) or 0
   target = time(tt)
   if target < now and not day then tt.day = tt.day + 7; target = time(tt) end
-  local note = rest:gsub("%d%d?/%d%d?", ""):gsub("%d%d?[hH:]%d*", ""):gsub("demain", "")
-  for w in pairs(DAY_WORDS) do note = note:gsub("%f[%a]" .. w .. "%a*", "") end
-  note = note:gsub("^%s+", ""):gsub("%s+$", "")
+  local note = rest:gsub("%d%d?/%d%d?", ""):gsub("%d%d?[hH:]%d*", "")
+  note = note:gsub("%a+", function(w) w = w:lower(); if DAY_WORDS[w] or w == "demain" then return "" end end)
+  note = note:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
   return raid, target, note
 end
 
 function ns:GuildCreateEvent(txt)
   local d = self:GuildDB()
   if not d then ns.Print("Tu n'es pas dans une guilde.") return end
-  if not self:IsOfficer() then ns.Print("Seuls les officiers peuvent créer une sortie (rang réglable dans Guilde → Réglages).") return end
+  if not self:IsOfficer() then ns.Print("Seuls les officiers peuvent créer une sortie (rang réglé par le maître de guilde dans Guilde → Ma fiche).") return end
   local raid, when, note = self:ParseEventText(txt)
   if not raid then ns.Print("Exemple : /wfo sortie MC samedi 21h Sur Discord") return end
   local id = string.format("%x%03d", time(), math.random(0, 999))
-  local e = { id = id, raid = raid, date = when, by = me(), note = note, t = time(), signups = {} }
+  local e = { id = id, raid = raid, date = when, by = me(), note = note, t = now(), signups = {} }
   d.events[id] = e
   send("E", encodeEvent(e))
   ns.Print(string.format("Sortie créée : %s le %s.", raid, date("%d/%m à %H:%M", when)))
@@ -417,9 +505,22 @@ function ns:GuildCancelEvent(id)
   local e = d and d.events[id]
   if not e then return end
   if not (self:IsOfficer() or e.by == me()) then return end
-  e.cancel, e.t = true, time()
+  -- Toujours plus récent que la création, même si l'horloge de l'auteur était en avance
+  e.cancel, e.t = true, math.max(now(), (e.t or 0) + 1)
   send("E", encodeEvent(e))
   self:RefreshHub("guild")
+end
+
+-- Rang des officiers (maître de guilde seulement) : « O~rang^horodatage » ; les clients 3.2.0 ignorent ce type
+function ns:SetOfficerRank(n)
+  local d = self:GuildDB()
+  n = tonumber(n)
+  if not d or not n or not self:CanSetOfficerRank() then return false end
+  n = math.max(0, math.min(9, math.floor(n)))
+  d.officerRank, d.officerRankT = n, now()
+  send("O", n .. "^" .. d.officerRankT)
+  self:RefreshHub("guild")
+  return true
 end
 
 ---------------------------------------------------------------------------
@@ -440,38 +541,62 @@ local function onEvent(d, sender, s)
   d.events[id] = e
 end
 
+local ST_OK = { Y = true, M = true, N = true }
+-- Liste de recettes « i123,s456 » : rien d'autre n'est accepté
+local function validRecipes(list)
+  for code in list:gmatch("[^,]+") do
+    if not code:match("^[is]%d+$") then return false end
+  end
+  return true
+end
+
 local function handle(sender, kind, payload)
   local d = ns:GuildDB()
   if not d then return end
   if kind == "P" then
     local name, rec = decodeRecord(payload)
     if not name then return end
+    -- Date dans le futur (message forgé ou horloge faussée) : refusée, elle bloquerait les vraies mises à jour
+    if (rec.t or 0) > math.max(time(), now()) + 600 then return end
+    local old = d.members[name]
     -- Un joueur ne publie que ses personnages : lui-même ou un reroll présent dans la guilde
     if name ~= sender then
-      -- Reroll : présent dans la guilde, et son principal est l'expéditeur ou le principal de l'expéditeur
+      -- Reroll : présent dans la guilde, et son principal est l'expéditeur, ou le principal de l'expéditeur si
+      -- ce principal a lui-même déjà publié l'expéditeur (un principal annoncé par l'expéditeur seul n'est pas une preuve)
       if not ns:GuildRoster()[name] or not rec.main then return end
-      local senderMain = d.members[sender] and d.members[sender].main
-      if rec.main ~= sender and rec.main ~= senderMain then return end
-      local old = d.members[name]
-      if old and old.by and old.by ~= sender and old.by ~= rec.main and old.main ~= rec.main then return end
+      local s = d.members[sender]
+      if rec.main ~= sender and not (s and s.byMain and s.main == rec.main) then return end
+      if old then
+        -- Fiche publiée par le personnage lui-même : seulement pour le principal qu'il a lui-même déclaré
+        if old.by == name then
+          if old.main ~= rec.main then return end
+        elseif old.by and old.by ~= sender and old.by ~= rec.main and old.main ~= rec.main then return end
+      end
     end
-    local old = d.members[name]
-    if old and (old.t or 0) > (rec.t or 0) then return end
+    -- Plus ancienne que la fiche connue : ignorée, sauf si le personnage remplace lui-même la fiche publiée par un autre
+    if old and (old.t or 0) > (rec.t or 0) and not (name == sender and old.by ~= name) then return end
     rec.recipes = old and old.recipes or {}
     rec.by = sender
+    -- Reroll confirmé par son principal (ou un reroll confirmé) : ses disponibilités comptent pour le joueur
+    if name ~= sender then rec.byMain = true
+    elseif old and old.byMain and rec.main and old.main == rec.main then rec.byMain = true end
     rec.seen = time()
     d.members[name] = rec
   elseif kind == "R" then
     local name, prof, list = payload:match("^(.-)%^(.-)%^(.*)$")
     local m = name and d.members[name]
-    if m and m.by == sender then
+    -- Métier connu et codes de recettes valides seulement
+    if m and m.by == sender and profName(prof) == prof and validRecipes(list) then
       m.recipes = m.recipes or {}
       m.recipes[prof] = list
     end
   elseif kind == "S" then
     local id, st, role, char, t = strsplit("^", payload)
-    local e = d.events[id]
-    if e then
+    local e = id and d.events[id]
+    -- Statut, rôle valides ; personnage = l'expéditeur ou un de ses personnages
+    local cm = char and d.members[char]
+    local okChar = char == sender or (cm and (cm.by == sender or cm.main == sender))
+    if e and ST_OK[st] and ns.ROLES[role] and okChar then
       e.signups = e.signups or {}
       local old = e.signups[sender]
       t = tonumber(t) or 0
@@ -479,15 +604,25 @@ local function handle(sender, kind, payload)
     end
   elseif kind == "E" then
     onEvent(d, sender, payload)
+  elseif kind == "O" then
+    -- Rang des officiers : accepté seulement du maître de guilde (rang 0 dans la liste de la guilde)
+    local r = ns:GuildRoster()[sender]
+    local rank, t = strsplit("^", payload)
+    rank, t = tonumber(rank), tonumber(t) or 0
+    if r and r.rankIndex == 0 and rank and rank >= 0 and rank <= 9 and rank == math.floor(rank) and t > (d.officerRankT or 0) then
+      d.officerRank, d.officerRankT = rank, t
+    end
   elseif kind == "Q" then
-    -- Quelqu'un vient d'arriver : on lui renvoie nos fiches et, pour les officiers, les sorties à venir
-    ns:GuildBroadcastMe(2 + math.random() * 6)
+    -- Quelqu'un vient d'arriver : on lui renvoie nos fiches (recettes comprises) et, pour les officiers,
+    -- les sorties à venir ; le maître de guilde renvoie le rang des officiers
+    ns:GuildBroadcastMe(2 + math.random() * 6, true)
     C_Timer.After(3 + math.random() * 8, function()
-      local now = time()
+      local t0 = time()
+      if d.officerRankT and ns:CanSetOfficerRank() then send("O", d.officerRank .. "^" .. d.officerRankT) end
       for _, e in pairs(d.events) do
-        if (e.date or 0) > now - 3600 and (e.by == me() or ns:IsOfficer()) then send("E", encodeEvent(e)) end
+        if (e.date or 0) > t0 - 3600 and (e.by == me() or ns:IsOfficer()) then send("E", encodeEvent(e)) end
         local s = e.signups and e.signups[me()]
-        if s and (e.date or 0) > now - 3600 then send("S", e.id .. "^" .. s.st .. "^" .. (s.role or "D") .. "^" .. (s.char or me()) .. "^" .. (s.t or 0)) end
+        if s and (e.date or 0) > t0 - 3600 then send("S", e.id .. "^" .. s.st .. "^" .. (s.role or "D") .. "^" .. (s.char or me()) .. "^" .. (s.t or 0)) end
       end
     end)
   end
@@ -503,10 +638,13 @@ function ns:OnGuildMessage(prefix, msg, channel, sender)
   if kind == "M" then
     local id, i, n, chunk = rest:match("^(%d+)~(%d+)~(%d+)~(.*)$")
     i, n = tonumber(i), tonumber(n)
-    if not id or n > 60 then return end
-    local key = sender .. id
+    if not id or n < 1 or n > 60 or i < 1 or i > n then return end
+    -- Envois incomplets de plus de 30 s (morceau perdu) : oubliés
+    local t = GetTime()
+    for k, p in pairs(parts) do if t - p.t > 30 then parts[k] = nil end end
+    local key = sender .. "#" .. id
     local p = parts[key]
-    if not p or p.n ~= n then p = { n = n, got = 0, t = GetTime() }; parts[key] = p end
+    if not p or p.n ~= n then p = { n = n, got = 0, t = t }; parts[key] = p end
     if not p[i] then p[i] = chunk; p.got = p.got + 1 end
     if p.got == n then
       parts[key] = nil
@@ -572,18 +710,19 @@ end
 function ns:GuildPlayers()
   local d = self:GuildDB()
   if not d then return {} end
+  local members = self:GuildMembers()
   local players = {}
-  for name, m in pairs(d.members) do
+  for name, m in pairs(members) do
     local main = m.main or name
-    if not d.members[main] then main = name end
+    if not members[main] then main = name end
     local p = players[main]
     if not p then p = { main = main, chars = {} }; players[main] = p end
     if name ~= main then p.chars[#p.chars + 1] = name end
   end
   local out = {}
   for _, p in pairs(players) do
-    p.rec = d.members[p.main]
-    table.sort(p.chars, function(a, b) return (d.members[a].level or 0) > (d.members[b].level or 0) end)
+    p.rec = members[p.main]
+    table.sort(p.chars, function(a, b) return (members[a].level or 0) > (members[b].level or 0) end)
     out[#out + 1] = p
   end
   table.sort(out, function(a, b) return (a.rec.ilvl or 0) > (b.rec.ilvl or 0) end)
@@ -594,8 +733,16 @@ end
 function ns:GuildAvailability()
   local res = {}
   for i = 1, 21 do res[i] = { n = 0, T = 0, H = 0, D = 0, names = {} } end
+  local members = self:GuildMembers()
   for _, p in ipairs(self:GuildPlayers()) do
-    local a = p.rec.avail or ""
+    -- Disponibilités du joueur : celles de sa fiche la plus récente (le principal, ou un reroll confirmé par
+    -- lui : la fiche du principal ne peut pas être publiée depuis un reroll)
+    local src = p.rec
+    for _, n in ipairs(p.chars) do
+      local m = members[n]
+      if m and m.byMain and m.avail and (m.t or 0) > (src.t or 0) then src = m end
+    end
+    local a = src.avail or ""
     for i = 1, 21 do
       if a:sub(i, i) == "1" then
         local r = res[i]
@@ -612,14 +759,19 @@ end
 function ns:GuildCrafters(query)
   local d = self:GuildDB()
   if not d then return {} end
-  query = (query or ""):lower()
+  -- Recherche sans accents ni majuscules (« epee » trouve « Épée »)
+  local fold = ns.Fold or string.lower
+  query = fold(query or "")
   local byItem = {}
-  for name, m in pairs(d.members) do
+  for name, m in pairs(self:GuildMembers()) do
     for prof, list in pairs(m.recipes or {}) do
       for code in list:gmatch("[^,]+") do
-        local e = byItem[code]
-        if not e then e = { code = code, prof = prof, who = {} }; byItem[code] = e end
-        e.who[#e.who + 1] = name
+        -- Codes « i123 » / « s456 » seulement (données reçues d'un autre joueur)
+        if code:match("^[is]%d+$") then
+          local e = byItem[code]
+          if not e then e = { code = code, prof = prof, who = {} }; byItem[code] = e end
+          e.who[#e.who + 1] = name
+        end
       end
     end
   end
@@ -630,13 +782,14 @@ function ns:GuildCrafters(query)
     if kind == "i" then
       local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
       local ok, n = pcall(GetInfo, id)
-      name = ok and n or nil
+      name = ok and ns.isStr(n) and n or nil
       if not name and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
     else
-      name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id) or (GetSpellInfo and GetSpellInfo(id))
+      local f = (C_Spell and C_Spell.GetSpellName) or GetSpellInfo
+      if f then local ok, n = pcall(f, id); if ok and ns.isStr(n) then name = n end end
     end
     e.name, e.id, e.kind = name or ("#" .. id), id, kind
-    if query == "" or (e.name:lower():find(query, 1, true)) or e.prof:lower():find(query, 1, true) then out[#out + 1] = e end
+    if query == "" or fold(e.name):find(query, 1, true) or fold(e.prof):find(query, 1, true) then out[#out + 1] = e end
   end
   table.sort(out, function(a, b) if a.prof ~= b.prof then return a.prof < b.prof end return a.name < b.name end)
   return out
@@ -647,9 +800,9 @@ function ns:GuildExport()
   local d = self:GuildDB()
   if not d then return "" end
   local lines = { "WFOG1|" .. (guildName() or "") }
-  for name, m in pairs(d.members) do
+  for name, m in pairs(self:GuildMembers()) do
     local profs = {}
-    for _, p in ipairs(m.profs or {}) do profs[#profs + 1] = p.n .. ":" .. p.r end
+    for _, p in ipairs(m.profs or {}) do profs[#profs + 1] = p.n .. ":" .. (p.r or 0) end
     local att = {}
     for _, a in ipairs(ns.ATTUNEMENTS) do att[#att + 1] = (m.att and m.att[a.key]) and "1" or "0" end
     lines[#lines + 1] = table.concat({ name, m.class or "", m.race or "", m.level or 0, m.spec or "", m.role or "", m.ilvl or 0,
@@ -658,7 +811,7 @@ function ns:GuildExport()
   for _, e in pairs(d.events) do
     if not e.cancel then
       local s = {}
-      for who, x in pairs(e.signups or {}) do s[#s + 1] = who .. ":" .. x.st .. ":" .. (x.role or "") end
+      for who, x in pairs(e.signups or {}) do if ST_OK[x.st] then s[#s + 1] = who .. ":" .. x.st .. ":" .. (x.role or "") end end
       lines[#lines + 1] = "E;" .. table.concat({ e.raid or "", e.date or 0, e.by or "", e.note or "", table.concat(s, ",") }, ";")
     end
   end

@@ -111,7 +111,7 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 - **Fiche du personnage :** niveau d'objet sur chaque emplacement, repère rouge « E » sur les emplacements sans enchantement, niveau d'objet moyen.
 - **Quêtes :** quand une quête propose plusieurs récompenses, la meilleure est marquée d'une flèche et annoncée dans le chat. Si aucune n'améliore ton équipement, c'est la plus chère à revendre qui est indiquée.
 - **Butin :** alerte (avec son) quand tu ramasses une amélioration. En option, l'addon équipe tout seul les améliorations déjà liées, hors combat.
-- **Infobulle :** si l'objet est meilleur dans une autre spé de ta classe, l'infobulle l'indique (« Aussi mieux en Survie +8 % »), ainsi que la source de l'objet.
+- **Infobulle :** si l'objet est meilleur dans une autre spé de ta classe, l'infobulle l'indique (« Aussi meilleur en Survie +8 % »), ainsi que la source de l'objet.
 - **Objets inutiles :** liste des objets liés qui ne servent à aucune de tes spés.
 - **Auto-diagnostic :** les stats que le jeu renvoie mais que l'addon ne connaît pas sont signalées, au lieu de compter pour zéro sans le dire.
 - **Panneau d'options :** Échap > Options > AddOns, ou `/wfo options`.
@@ -170,6 +170,17 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 - Synchronisation par le canal d'addon de la guilde (chaque membre doit avoir l'addon). Un joueur ne publie que ses propres personnages ; seuls les officiers (rang réglable) créent ou annulent les sorties.
 - Accès détectés automatiquement (données de WoW classique, à confirmer dans Forever) : clés BRD, Hache-tripes, Stratholme, Scholomance, UBRS ; Cœur du Magma, Onyxia, Aile noire, Naxxramas.
 - Page du site `guilde.html` : colle l'export pour voir la guilde sur mobile.
+
+## Nouveautés v3.3 — Nouvelle fenêtre
+- **Présentation :** bannière étoilée, navigation par sections avec compteurs (améliorations, sacs, souhaits, HV), onglets soulignés, pied de fenêtre avec les actions courantes. Thèmes Nuit étoilée, Taverne, Émeraude et Graphite (bouton « Thème » en haut), couleur de classe en option, taille réglable (− / +).
+- **Recherche dans l'en-tête :** objets du jeu depuis n'importe quelle page, réglages sur la page Réglages, recettes sur l'onglet Métiers de la guilde ; sans tenir compte des accents ni des majuscules.
+- **Panneau de détail :** clic sur une amélioration, un résultat de recherche, une offre de l'HV ou un souhait : source, gain, prix, objet porté, et boutons « liste de souhaits » et « lien dans le chat ».
+- **Équipement façon armurerie :** ton personnage en 3D (glisse pour le tourner), ses emplacements autour avec niveau d'objet, gain possible et point rouge si l'enchantement manque ; clic sur un emplacement pour son détail.
+- **Réglages :** interrupteurs classés par sections.
+- **Noms d'objets :** en attendant la réponse du serveur, le nom anglais de la base s'affiche au lieu de « Objet 12345 ».
+- **Première installation de cette version :** relance complètement le jeu (pas seulement `/reload`), pour qu'il charge les nouvelles textures et la police.
+
+**Crédits graphiques :** textures dessinées par `tools/art/make_art.mjs` (`node tools/art/make_art.mjs` les régénère) ; police [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1, voir `WowForeverOptimizer/Media/Fonts/OFL.txt`).
 
 ## Publication sur CurseForge (mises à jour automatiques)
 Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/packager) :

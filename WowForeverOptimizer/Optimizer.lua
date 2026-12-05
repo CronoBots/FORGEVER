@@ -17,16 +17,25 @@ function ns:CanUseBagItem(bag, slot, link)
   return ok
 end
 
-function ns:CanUseBagItemRaw(bag, slot)
-  if C_TooltipInfo and C_TooltipInfo.GetBagItem then
-    local ok, data = pcall(C_TooltipInfo.GetBagItem, bag, slot)
-    if ok and type(data) == "table" and data.lines then
-      for _, line in ipairs(data.lines) do
-        if isRed(line.leftColor) or isRed(line.rightColor) then return false end
-      end
+-- Données d'infobulle (C_TooltipInfo) sans ligne rouge ; true si le client ne les fournit pas
+local function noRedLine(getter, ...)
+  if not getter then return true end
+  local ok, data = pcall(getter, ...)
+  if ok and type(data) == "table" and data.lines then
+    for _, line in ipairs(data.lines) do
+      if isRed(line.leftColor) or isRed(line.rightColor) then return false end
     end
   end
   return true
+end
+
+function ns:CanUseBagItemRaw(bag, slot)
+  return noRedLine(C_TooltipInfo and C_TooltipInfo.GetBagItem, bag, slot)
+end
+
+-- Objet d'un jet de dés de butin : même test, si le client fournit cette infobulle
+function ns:CanUseRollItem(rollID)
+  return noRedLine(C_TooltipInfo and C_TooltipInfo.GetLootRollItem, rollID)
 end
 
 -- Objets équipables des sacs (mis en cache jusqu'au prochain changement des sacs)
@@ -101,22 +110,31 @@ function ns:ComputeBestSet()
 
   -- 2) Paires (anneaux, bijoux)
   for _, pair in ipairs({ { 11, 12, "INVTYPE_FINGER" }, { 13, 14, "INVTYPE_TRINKET" } }) do
-    local la, lb = self:IsLocked(pair[1]), self:IsLocked(pair[2])
-    if not (la and lb) then
-    local a, b = eqItem(pair[1]), eqItem(pair[2])
-    -- un emplacement verrouillé garde son objet : seul l'autre est remplaçable
-    if la then pair = { pair[2], pair[2], pair[3] }; a = b end
-    if lb then pair = { pair[1], pair[1], pair[3] }; b = a end
-    local weakest = a
-    if a and b and sc(b, pair[2], b) < sc(a, pair[1], a) then weakest = b end
-    if not a or not b then weakest = nil end
+    -- un emplacement verrouillé garde son objet : seul l'autre est remplaçable (et l'objet verrouillé,
+    -- souvent unique, n'est pas proposé une deuxième fois)
+    local slots, cur, lockedID = {}, {}, nil
+    for i = 1, 2 do
+      local item = eqItem(pair[i])
+      if self:IsLocked(pair[i]) then
+        lockedID = item and item.itemID
+      else
+        slots[#slots + 1] = pair[i]
+        cur[pair[i]] = item
+      end
+    end
+    if #slots > 0 then
+    local a, b = cur[slots[1]], slots[2] and cur[slots[2]]
+    -- objet remplacé par un objet des sacs : le plus faible des deux (aucun si un emplacement est vide)
+    local weakest
+    if #slots == 1 then weakest = a
+    elseif a and b then weakest = (sc(b, slots[2], b) < sc(a, slots[1], a)) and b or a end
     local pool = {}
     if a then pool[#pool + 1] = a end
     if b then pool[#pool + 1] = b end
     for _, it in ipairs(bags) do
-      if it.loc == pair[3] then pool[#pool + 1] = it end
+      if it.loc == pair[3] and not (lockedID and it.itemID == lockedID) then pool[#pool + 1] = it end
     end
-    for _, it in ipairs(pool) do it._s = sc(it, pair[1], it.equipped and it or weakest) end
+    for _, it in ipairs(pool) do it._s = sc(it, slots[1], it.equipped and it or weakest) end
     table.sort(pool, function(x, y) return x._s > y._s end)
     local chosen = {}
     for _, it in ipairs(pool) do
@@ -125,18 +143,18 @@ function ns:ComputeBestSet()
         if c.itemID and c.itemID == it.itemID then dup = true end
       end
       if not dup then chosen[#chosen + 1] = it end
-      if #chosen == 2 then break end
+      if #chosen == #slots then break end
     end
     -- On garde en place ce qui est déjà porté et choisi
     local keep = {}
     for _, c in ipairs(chosen) do if c.equipped then keep[c.equipped] = true end end
     local free = {}
-    for _, s in ipairs({ pair[1], pair[2] }) do if not keep[s] then free[#free + 1] = s end end
+    for _, s in ipairs(slots) do if not keep[s] then free[#free + 1] = s end end
     for _, c in ipairs(chosen) do
       if not c.equipped then
         local target = table.remove(free, 1)
         if target then
-          local old = (target == pair[1]) and a or b
+          local old = cur[target]
           local oldScore = old and sc(old, target, old) or 0
           if c._s > oldScore + EPS then addChange(c, target, c._s, oldScore, old) end
         end
@@ -151,9 +169,19 @@ function ns:ComputeBestSet()
     return res
   end
   local mh, oh = eqItem(16), eqItem(17)
-  local curScore = sc(mh, 16, mh) + sc(oh, 17, oh)
+  local hitMH, hitOH = self:HitOf(mh and mh.link), self:HitOf(oh and oh.link)
+
+  -- Toucher : on part du toucher actuel sans les deux armes portées ; la main droite prend la place
+  -- disponible sous le plafond, la main gauche ce qui reste (« before » = toucher de la main droite choisie)
+  local function weaponScore(it, slot, before)
+    return self:ScoreItem(it.link, { slot = slot, replacedHit = hitMH + hitOH - (before or 0), profileKey = key }) or 0
+  end
+  -- Score de la main droite seule, puis de la paire, calculés de la même façon pour l'actuel et les candidats
+  local curM = mh and weaponScore(mh, 16) or 0
+  local curScore = curM + (oh and weaponScore(oh, 17, hitMH) or 0)
   local mhList, ohList, twoList = {}, {}, {}
-  local canDW = CanDualWield and CanDualWield() or false
+  -- Maniement de deux armes : même règle que la recherche en jeu (Items.lua)
+  local canDW = self.CanDW and self:CanDW() or false
   for _, it in ipairs(bags) do
     if ns.TWOH_LOCS[it.loc] then twoList[#twoList + 1] = it end
     if ns.MH_LOCS[it.loc] then mhList[#mhList + 1] = it end
@@ -162,12 +190,6 @@ function ns:ComputeBestSet()
   if mh and ns.MH_LOCS[mh.loc] then table.insert(mhList, 1, mh) end
   if oh then table.insert(ohList, 1, oh) end
   if mh and ns.TWOH_LOCS[mh.loc] then table.insert(twoList, 1, mh) end
-
-  local function weaponScore(it, slot)
-    -- toucher remplacé = celui de l'ensemble des armes actuelles
-    local hit = self:HitOf(mh and mh.link) + self:HitOf(oh and oh.link)
-    return self:ScoreItem(it.link, { slot = slot, replacedHit = hit, profileKey = key }) or 0
-  end
 
   local bestTwo, bestTwoScore = nil, -1
   for _, it in ipairs(twoList) do
@@ -178,10 +200,11 @@ function ns:ComputeBestSet()
   local bestPair, bestPairScore = nil, -1
   for _, m in ipairs(mhList) do
     local ms = weaponScore(m, 16)
+    local mHit = self:HitOf(m.link)
     if ms > bestPairScore then bestPair, bestPairScore = { m, nil }, ms end
     for _, o in ipairs(ohList) do
       if o.id ~= m.id then
-        local total = ms + weaponScore(o, 17)
+        local total = ms + weaponScore(o, 17, mHit)
         if total > bestPairScore then bestPair, bestPairScore = { m, o }, total end
       end
     end
@@ -195,8 +218,11 @@ function ns:ComputeBestSet()
   elseif bestPair and bestPairScore > curScore + EPS then
     local m, o = bestPair[1], bestPair[2]
     local mScore = weaponScore(m, 16)
-    if not m.equipped then addChange(m, 16, mScore, sc(mh, 16, mh), mh) end
-    if o and not o.equipped then addChange(o, 17, bestPairScore - mScore, sc(oh, 17, oh), oh) end
+    local curO = curScore - curM
+    -- main gauche gardée : sa part de toucher qui change est attribuée à la nouvelle main droite
+    local mNew = mScore + ((o and o.equipped) and (bestPairScore - mScore - curO) or 0)
+    if not m.equipped then addChange(m, 16, mNew, curM, mh) end
+    if o and not o.equipped then addChange(o, 17, bestPairScore - mScore, curO, oh) end
   end
 
   table.sort(res.changes, function(x, y) return x.target < y.target end)
@@ -209,8 +235,11 @@ function ns:JunkItems()
   local keys = self:ClassProfileKeys()
   local protected = self:EquipmentSetItemIDs()
   for _, it in ipairs(self:ScanBags()) do
-    -- Les bijoux ne sont jamais proposés : beaucoup ont un effet utile sans stats (vitesse de monture…)
-    if it.bound and it.loc ~= "INVTYPE_TRINKET" and not (it.itemID and protected[it.itemID]) then
+    -- Les bijoux ne sont jamais proposés : beaucoup ont un effet utile sans stats (vitesse de monture…).
+    -- Les armes, boucliers et objets de main gauche non plus : jugés seuls, ils se comparent mal
+    -- (bouclier contre l'arme à deux mains portée, dague meilleure en main gauche qu'en main droite…)
+    local hand = ns.MH_LOCS[it.loc] or ns.OH_LOCS[it.loc] or ns.TWOH_LOCS[it.loc]
+    if it.bound and it.loc ~= "INVTYPE_TRINKET" and not hand and not (it.itemID and protected[it.itemID]) then
       local useful = false
       for _, k in ipairs(keys) do
         local diff = self:UpgradeGain(it.link, k)
@@ -270,7 +299,7 @@ function ns:BuildReport()
   -- 2) À aller chercher en jeu
   add(" ")
   if ns.ITEMS_DB then
-    local best = self:BestInGame(2, key)
+    local best = self:BestInGame(1, key) -- seul le premier sert (et le cache de BestInGame est partagé avec n = 1)
     local count = 0
     add("|cffffd100À aller chercher en jeu|r |cffaaaaaa(objets disponibles maintenant à ton niveau, ta classe et ta faction)|r")
     for _, slotRes in ipairs(best) do

@@ -7,17 +7,53 @@ CHAT = {}
 ns:ScanAH(); RunTimers()
 print("requête HV :", AH_QUERY and #AH_QUERY.filters, AH_QUERY and AH_QUERY.maxLevel)
 for _, m in ipairs(CHAT) do print("CHAT", (m:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", ""))) end
+local function clean(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 -- Pages de la fenêtre
 ns:ToggleWish(22673)
-for _, p in ipairs({ "home", "gear", "upgrades", "ah", "wish", "progress", "chars", "settings" }) do
+for _, p in ipairs({ "home", "gear", "upgrades", "lookup", "ah", "wish", "progress", "chars", "settings" }) do
   ns:ShowHub(p)
-  local n = 0
-  for _, r in ipairs({}) do end
-  local rows = WFOHubFrame and WFOHubFrame.rows or {}
-  for _, r in ipairs(rows) do if r._shown then n = n + 1 end end
-  print(("page %-9s : titre=%s, lignes=%d %s"):format(p, WFOHubFrame.pageTitle._text, n, WFOHubFrame.free._text ~= "" and ("texte=" .. WFOHubFrame.free._text:sub(1,150)) or ""))
-  if p == "gear" then for i = 1, 4 do local r = rows[i]; print("   ", r.name._text, "|", (r.sub._text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), "|", r.right._text, r.right2._text) end end
+  local n, heads = 0, 0
+  local rows = WFOHubFrame.rows or {}
+  for _, r in ipairs(rows) do if r._shown then if r.isHead then heads = heads + 1 else n = n + 1 end end end
+  print(("page %-9s : titre=%s, lignes=%d, sections=%d, détail=%s %s"):format(p, WFOHubFrame.pageTitle._text, n, heads, tostring(WFOHubFrame.detail._shown),
+    WFOHubFrame.free._text ~= "" and ("texte=" .. clean(WFOHubFrame.free._text):sub(1, 120)) or ""))
 end
-WFOHubFrame.category = "dungeon"; ns:ShowHub("upgrades"); print("filtre donjons :", WFOHubFrame.rows[1].sub._text)
-ns.db.skin = "gold"; ns:RebuildHub(); print("thème doré OK", WFOHubFrame.page)
+-- Équipement : vue armurerie, clic sur la tête → détail de l'emplacement
+ns:ShowHub("gear")
+local a = WFOHubFrame.armory
+print("armurerie affichée :", a._shown, "liste cachée :", not WFOHubFrame.scroll._shown)
+for _, slot in ipairs({ 1, 7, 16, 18 }) do
+  local b = a.slots[slot]
+  print(("  emplacement %2d : iLvl=%s gain=%s point rouge=%s"):format(slot, clean(b.ilvl._text), clean(b.gain._text), tostring(b.dot._shown)))
+end
+a.slots[1]._scripts.OnClick(a.slots[1], "LeftButton")
+local d = WFOHubFrame.detail
+print("détail tête :", clean(d.name._text), "|", clean(d.kind._text), "| bouton :", clean(d.primary.text._text), "/", clean(d.secondary.text._text))
+for i, l in ipairs(d.lines) do if l.k._shown then print("   ", clean(l.k._text), ":", clean(l.v._text)) end end
+-- Améliorations : clic sur la première ligne → détail de l'objet
+WFOHubFrame.category = "dungeon"; ns:ShowHub("upgrades"); print("filtre donjons :", clean(WFOHubFrame.rows[1].sub._text))
+local first
+for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead then first = r break end end
+first._scripts.OnClick(first, "LeftButton")
+print("détail amélioration :", clean(d.name._text), "|", clean(d.kind._text), "| sélection :", tostring(first.sel._shown))
+for i, l in ipairs(d.lines) do if l.k._shown then print("   ", clean(l.k._text), ":", clean(l.v._text)) end end
+for i, t in ipairs(d.tags) do if t._shown then print("    étiquette", clean(t.text._text)) end end
+-- Recherche de l'en-tête depuis l'accueil : bascule sur la page Recherche
+ns:ShowHub("home")
+local sb = WFOHubFrame.searchBox
+sb:SetText("crown"); sb._scripts.OnTextChanged(sb, true)
+local hits = 0
+for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead then hits = hits + 1 end end
+print("recherche « crown » depuis l'accueil → page", WFOHubFrame.page, ", résultats :", hits, ", invite :", clean(sb.hint._text))
+-- Réglages : sections et interrupteurs
+ns:ShowHub("settings")
+local sections, switches = {}, 0
+for _, r in ipairs(WFOHubFrame.rows) do
+  if r._shown and r.isHead then sections[#sections + 1] = clean(r.head._text) end
+  if r._shown and r.switch._shown then switches = switches + 1 end
+end
+print("réglages : sections =", table.concat(sections, " / "), "· interrupteurs =", switches)
+-- Changement de thème : même page, même fenêtre
+local before = WFOHubFrame
+ns.db.skin = "gold"; ns:RebuildHub(); print("thème Taverne :", WFOHubFrame.page, "même fenêtre :", before == WFOHubFrame)
 print("enchant conseillé jambes :", ns:EnchantName((ns:BestEnchant(7, EQUIPPED[7]))))

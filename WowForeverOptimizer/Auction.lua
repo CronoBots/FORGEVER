@@ -70,8 +70,11 @@ local function scanModern()
     for _, r in ipairs(results) do
       local id = r.itemKey and r.itemKey.itemID
       if id and r.minPrice and r.minPrice > 0 then
-        local p = data.prices[id]
-        if not p or r.minPrice < p.p then data.prices[id] = { p = r.minPrice, n = r.totalQuantity or 1 } end
+        -- Suffixe aléatoire (« … du singe ») : prix et stats propres à chaque variante, jamais rangés sous l'objet de base
+        if (r.itemKey.itemSuffix or 0) == 0 then
+          local p = data.prices[id]
+          if not p or r.minPrice < p.p then data.prices[id] = { p = r.minPrice, n = r.totalQuantity or 1 } end
+        end
         count = count + 1
       end
     end
@@ -126,6 +129,7 @@ local function scanLegacy()
   wipe(data.prices); wipe(data.links)
   local page, count, waiting, total = 0, 0, false, nil
   local MAX_PAGES = 80
+  local byVariant = {} -- « objet:suffixe » -> offre la moins chère gardée dans data.links
   local function query()
     waiting = true
     -- nom, niveau min, niveau max, page, utilisable seulement, qualité min (2 = verte)
@@ -145,8 +149,17 @@ local function scanLegacy()
       if itemID and buyout and buyout > 0 then
         local unit = buyout / math.max(1, qty or 1)
         local suffix = ns.isStr(link) and (tonumber(link:match("item:%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*)") or "") or 0) or 0
-        if suffix ~= 0 and #data.links < 400 then
-          data.links[#data.links + 1] = { l = link, p = unit }
+        if suffix ~= 0 then
+          -- Suffixe aléatoire : une ligne par variante (la moins chère), jamais rangée sous l'objet de base
+          local key = itemID .. ":" .. suffix
+          local x = byVariant[key]
+          if x then
+            if unit < x.p then x.p, x.l = unit, link end
+          elseif #data.links < 400 then
+            x = { l = link, p = unit }
+            data.links[#data.links + 1] = x
+            byVariant[key] = x
+          end
         else
           local p = data.prices[itemID]
           if not p or unit < p.p then data.prices[itemID] = { p = unit, n = (p and p.n or 0) + (qty or 1) } end

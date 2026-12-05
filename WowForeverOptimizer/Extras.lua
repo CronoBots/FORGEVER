@@ -22,6 +22,26 @@ end
 
 function ns:IsLocked(slot) return self:Locked()[slot] == true end
 
+-- L'objet ne peut aller que sur des emplacements verrouillés : rien à proposer.
+-- Armes : une arme à deux mains libère aussi la main gauche ; une main gauche remplace l'arme à deux mains portée.
+function ns:AllSlotsLocked(loc)
+  if not loc then return false end
+  local L = self:Locked()
+  local slots = ns.LOC_SLOTS[loc]
+  if slots then
+    for _, s in ipairs(slots) do if not L[s] then return false end end
+    return true
+  end
+  if ns.TWOH_LOCS[loc] then return (L[16] or L[17]) and true or false end
+  if ns.MH_LOCS[loc] then return L[16] and true or false end
+  if ns.OH_LOCS[loc] then
+    if L[17] then return true end
+    local mh = self:EquippedLink(16)
+    return (L[16] and mh and ns.TWOH_LOCS[ns.GetEquipLoc(mh) or ""]) and true or false
+  end
+  return false
+end
+
 function ns:ToggleLock(slot)
   local t = self:Locked()
   t[slot] = not t[slot] or nil
@@ -57,7 +77,7 @@ function ns:BankUpgrades()
   local out = {}
   for _, link in ipairs((self.db.bank or {})[self.charKey] or {}) do
     local i = ns.ItemInfo(link)
-    if not (i and i.db and not self:CanWear(i.db)) then
+    if not (i and i.db and not self:CanWear(i.db)) and not self:AllSlotsLocked(i and i.loc) then
       local diff, pct, where = self:UpgradeGain(link)
       if diff and diff > 0.05 then out[#out + 1] = { link = link, gain = diff, pct = pct, where = where } end
     end
@@ -74,9 +94,13 @@ function ns:ZoneUpgrades(max)
   if zone == "" then return {}, zone end
   local out, names = {}, {}
   local idx = self:WearableIndex()
-  for _, list in pairs(idx.byLoc) do
+  -- Objets déjà portés : jamais proposés (un anneau porté se comparerait à l'autre anneau)
+  local worn = {}
+  for _, l in pairs(self:Equipped().links) do local id = ns.GetItemID(l); if id then worn[id] = true end end
+  for loc, list in pairs(idx.byLoc) do
+    local locked = self:AllSlotsLocked(loc)
     for _, d in ipairs(list) do
-      local zid = tonumber((d.src or ""):match("^[dqv]:(%d+)") or "")
+      local zid = not locked and not worn[d.id] and tonumber((d.src or ""):match("^[dqv]:(%d+)") or "")
       if zid then
         local n = names[zid]
         if n == nil then
@@ -107,8 +131,13 @@ function ns:AdviseRoll(rollID)
   local link = GetLootRollItemLink(rollID)
   if not ns.isStr(link) or not ns.GetEquipLoc(link) then return end
   local i = ns.ItemInfo(link)
-  if i and i.db and not self:CanWear(i.db) then
+  -- Base intégrée, puis ligne rouge de l'infobulle (objets à suffixe aléatoire, absents de la base)
+  if (i and i.db and not self:CanWear(i.db)) or not self:CanUseRollItem(rollID) then
     ns.Print("Jet : " .. link .. " — |cffaaaaaatu ne peux pas le porter.|r")
+    return
+  end
+  if self:AllSlotsLocked(i and i.loc) then
+    ns.Print("Jet : " .. link .. " — |cffaaaaaaemplacement verrouillé.|r")
     return
   end
   local diff, pct = self:UpgradeGain(link)
@@ -171,11 +200,29 @@ end
 ---------------------------------------------------------------------------
 -- Gestionnaire d'équipement du jeu
 ---------------------------------------------------------------------------
+-- Noms courts et distincts par spé (12 lettres au plus : le nom d'un set est limité à 16 avec « WFO »)
+local SET_NAMES = {
+  WARRIOR_ARMS = "Armes", WARRIOR_FURY = "Fureur", WARRIOR_FURY_2H = "Fureur 2M", WARRIOR_PROT = "Protection",
+  PALADIN_HOLY = "Sacré", PALADIN_PROT = "Protection", PALADIN_RET = "Vindicte", PALADIN_SHOCK = "Shockadin",
+  HUNTER_BM = "Bêtes", HUNTER_MM = "Précision", HUNTER_SV = "Survie", HUNTER_SV_WEAVE = "Survie alt.",
+  HUNTER_SV_MELEE = "Survie mêlée",
+  ROGUE_ASSA = "Assassinat", ROGUE_COMBAT = "Combat", ROGUE_COMBAT_BS = "Combat dague", ROGUE_COMBAT_VENOM = "Combat venin",
+  ROGUE_SUB = "Finesse", ROGUE_HEMO_SF = "Hémorragie",
+  PRIEST_DISC = "Discipline", PRIEST_HOLY = "Sacré", PRIEST_SHADOW = "Ombre",
+  SHAMAN_ELE = "Élémentaire", SHAMAN_ENH = "Amélioration", SHAMAN_RESTO = "Restauration",
+  MAGE_ARCANE = "Arcanes", MAGE_ARCANE_FIRE = "Arcanes Feu", MAGE_FIRE = "Feu", MAGE_FROSTFIRE = "Givrefeu",
+  MAGE_FROST = "Givre", MAGE_FROST_AM = "Givre MA",
+  WARLOCK_AFF = "Affliction", WARLOCK_SMRUIN = "SM Ruine", WARLOCK_DEMO = "Démono ombre", WARLOCK_DEMO_FIRE = "Démono feu",
+  WARLOCK_DESTRO = "Destruction",
+  DRUID_BALANCE = "Équilibre", DRUID_FERAL = "Chat", DRUID_BEAR = "Ours", DRUID_RESTO = "Restauration",
+  GENERIC = "Générique",
+}
+
 function ns:SaveEquipmentSet()
   local ES = C_EquipmentSet
   if not ES or not ES.CreateEquipmentSet then ns.Print("Le gestionnaire d'équipement n'est pas disponible sur ce client.") return end
-  local profile = self:GetProfile()
-  local name = "WFO " .. ((profile.name:match("–%s*(.+)$")) or profile.name):sub(1, 12)
+  local profile, key = self:GetProfile()
+  local name = "WFO " .. (SET_NAMES[key] or ((profile.name:match("–%s*(.+)$")) or profile.name):sub(1, 12))
   local id = ES.GetEquipmentSetID and ES.GetEquipmentSetID(name)
   local ok
   if id then ok = pcall(ES.SaveEquipmentSet, id) else ok = pcall(ES.CreateEquipmentSet, name, "INV_Misc_Gear_01") end

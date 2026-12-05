@@ -1,5 +1,16 @@
 # WOW Forever Optimizer
 
+## 3.3.0
+- Nouvelle fenêtre principale : bannière étoilée, navigation par sections avec compteurs, onglets, recherche dans l'en-tête (objets, réglages, recettes), panneau de détail, équipement façon armurerie avec le personnage en 3D, interrupteurs dans les réglages, thèmes Nuit étoilée, Taverne, Émeraude et Graphite, police Inter. Relance complètement le jeu après l'installation.
+- Objets pas encore reçus du serveur : leur nom anglais au lieu de « Objet 12345 ».
+- Optimisation : paires d'anneaux et de bijoux justes avec un emplacement verrouillé ou vide ; toucher des armes plus compté deux fois au-delà du plafond ; arme à une main comparée aussi à la main gauche ; plus d'arme de main gauche proposée sans maniement de deux armes ; objet unique plus proposé dans les deux mains ; verrouillage respecté partout ; calculs faits en combat refaits après le combat ; objet pas encore chargé plus noté 0.
+- Enchantements : un enchantement à effet n'est plus « à remplacer » ; baguettes plus signalées sans enchantement ; objets tenus en main gauche enchantables.
+- Butin et quêtes : plus de conseil sur un objet inutilisable ; équipement automatique même sans alerte de butin ; armes et boucliers plus classés « à vendre » ; liste de souhaits signalée au butin même pour un objet trop haut niveau ; plus de fausse alerte après un passage de niveau ; banque relue quand on y prend un objet.
+- Guilde : messages malformés ou forgés refusés sans erreur ; débit limité et messages refusés renvoyés ; rang des officiers réglé par le maître de guilde et partagé ; disponibilités cochées depuis un reroll ; membres partis retirés ; jour d'une sortie lu sur des mots entiers ; heure du serveur ; confirmation avant d'annuler une sortie.
+- Hôtel des ventes : objets à suffixe aléatoire séparés de l'objet de base.
+- Fenêtre : bouton qui restait désactivé après la page HV, recherche qui perdait le clavier, résultats de recherche triés avant d'être coupés, bouton « Couleur de classe » qui ne se coupait pas, changement de thème qui recréait la fenêtre, défilement remis en haut, noms d'objets mis à jour.
+- Textes : pluriels, jours en français, aide de /wfo, /wfo stats pour les objets de la base.
+
 ## 3.2.0
 - Page Recherche : tous les objets équipables du jeu, d'où ils viennent et le gain pour toi.
 - Accueil : « Pendant que tu es ici » (améliorations de la zone), rappels sacs pleins et équipement abîmé.

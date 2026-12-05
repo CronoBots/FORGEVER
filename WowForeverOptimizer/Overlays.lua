@@ -28,8 +28,9 @@ local function addArrow(button, size)
   return t
 end
 
--- L'objet est-il une amélioration pour la spé actuelle ?
+-- L'objet est-il une amélioration pour la spé actuelle ? (jamais pour un emplacement verrouillé)
 function ns:IsUpgrade(link)
+  if self:AllSlotsLocked(ns.GetEquipLoc(link)) then return false, nil end
   local diff = self:UpgradeGain(link)
   return diff ~= nil and diff > 0.05, diff
 end
@@ -185,19 +186,40 @@ end
 ---------------------------------------------------------------------------
 -- Récompenses de quête
 ---------------------------------------------------------------------------
+-- Bouton de récompense existant (jamais créé ici : QuestInfo_GetRewardButton en créerait depuis l'addon)
 local function rewardButton(i)
-  if QuestInfo_GetRewardButton and QuestInfoFrame and QuestInfoFrame.rewardsFrame then
-    local ok, b = pcall(QuestInfo_GetRewardButton, QuestInfoFrame.rewardsFrame, i)
-    if ok and b then return b end
-  end
-  return _G["QuestInfoRewardsFrameQuestInfoItem" .. i] or _G["QuestInfoItem" .. i]
+  local rf = QuestInfoFrame and QuestInfoFrame.rewardsFrame
+  local list = rf and rf.RewardButtons
+  local b = type(list) == "table" and list[i]
+  return b or _G["QuestInfoRewardsFrameQuestInfoItem" .. i] or _G["QuestInfoItem" .. i]
 end
 
-function ns:CheckQuestRewards()
+local function hideRewardArrows()
   for i = 1, 10 do
     local b = rewardButton(i)
     if b and b.WFOArrow then b.WFOArrow:Hide() end
   end
+end
+
+-- Récompense au choix utilisable ? (même indication que l'interface du jeu, qui teinte en rouge sinon)
+local function choiceUsable(i, link)
+  if GetQuestItemInfo then
+    local ok, name, _, _, _, usable = pcall(GetQuestItemInfo, "choice", i)
+    if ok and name ~= nil and not usable then return false end
+  end
+  local info = ns.ItemInfo(link)
+  if info and info.db and not ns:CanWear(info.db) then return false end
+  return true
+end
+
+local arrowHook = false
+function ns:CheckQuestRewards()
+  -- Les boutons de récompense resservent pour la quête suivante : flèche cachée à la fermeture de la fenêtre
+  if not arrowHook and QuestFrame and QuestFrame.HookScript then
+    arrowHook = true
+    QuestFrame:HookScript("OnHide", hideRewardArrows)
+  end
+  hideRewardArrows()
   if not self:Opt("questReward") or not GetNumQuestChoices then return end
   local n = GetNumQuestChoices() or 0
   if n < 2 then return end
@@ -205,7 +227,8 @@ function ns:CheckQuestRewards()
   for i = 1, n do
     local link = GetQuestItemLink and GetQuestItemLink("choice", i)
     if ns.isStr(link) then
-      local diff, pct = self:UpgradeGain(link)
+      local diff, pct
+      if choiceUsable(i, link) and not self:AllSlotsLocked(ns.GetEquipLoc(link)) then diff, pct = self:UpgradeGain(link) end
       if diff and diff > bestGain then bestI, bestGain, bestPct = i, diff, pct end
       local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
       local ok, _, _, _, _, _, _, _, _, _, _, price = pcall(GetInfo, link)
@@ -228,12 +251,29 @@ end
 -- Butin : alerte et équipement automatique
 ---------------------------------------------------------------------------
 local known -- liens déjà vus dans les sacs
+
+-- Relevé brut des objets équipables des sacs (utilisables ou non) : lien -> nombre, et un emplacement
+-- (un objet encore trop haut niveau compte aussi : il ne devient pas « ramassé » au passage de niveau)
+local function bagLinks()
+  local count, where = {}, {}
+  if not C_Container then return count, where end
+  for bag = 0, NUM_BAGS do
+    for s = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+      local info = C_Container.GetContainerItemInfo(bag, s)
+      local link = info and info.hyperlink
+      if ns.isStr(link) and ns.GetEquipLoc(link) then
+        count[link] = (count[link] or 0) + 1
+        where[link] = where[link] or { bag, s }
+      end
+    end
+  end
+  return count, where
+end
+
 function ns:CheckNewLoot()
-  local bags = self:ScanBags()
-  local now = {}
-  for _, it in ipairs(bags) do now[it.link] = (now[it.link] or 0) + 1 end
+  local now, where = bagLinks()
   if known then
-    local alerts = 0
+    local alerts, ups = 0, 0
     for link, count in pairs(now) do
       if count > (known[link] or 0) then
         local id = ns.GetItemID(link)
@@ -241,18 +281,22 @@ function ns:CheckNewLoot()
           ns.Print("|cffffd100Liste de souhaits|r : tu as obtenu " .. link .. " !")
           if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST) or 8959) end
         end
-        local up, diff = self:IsUpgrade(link)
-        if up and self:Opt("lootAlert") and alerts < 3 then
-          alerts = alerts + 1
-          local _, pct = self:UpgradeGain(link)
-          ns.Print(string.format("|cff00ff00Amélioration ramassée|r : %s  +%.1f (+%.0f %%)", link, diff, pct or 0))
-          if self:Opt("lootSound") and PlaySound then
-            pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST) or 8959)
+        local up, diff = false, nil
+        if self:CanUseBagItem(where[link][1], where[link][2], link) then up, diff = self:IsUpgrade(link) end
+        if up then
+          ups = ups + 1 -- compté même sans alerte : l'équipement automatique n'en dépend pas
+          if self:Opt("lootAlert") and alerts < 3 then
+            alerts = alerts + 1
+            local _, pct = self:UpgradeGain(link)
+            ns.Print(string.format("|cff00ff00Amélioration ramassée|r : %s  +%.1f (+%.0f %%)", link, diff, pct or 0))
+            if self:Opt("lootSound") and PlaySound then
+              pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST) or 8959)
+            end
           end
         end
       end
     end
-    if alerts > 0 and self:Opt("autoEquip") and not InCombatLockdown() then
+    if ups > 0 and self:Opt("autoEquip") and not InCombatLockdown() then
       C_Timer.After(0.5, function() ns:EquipBest(true) end)
     end
   end

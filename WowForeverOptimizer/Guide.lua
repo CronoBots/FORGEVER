@@ -71,10 +71,13 @@ local PROF_FR = { [1] = "Alchimie", [2] = "Forge", [3] = "Enchantement", [4] = "
 function ns:PlayerProfessions()
   local out = {}
   if GetProfessions and GetProfessionInfo then
-    local ok, a, b = pcall(GetProfessions)
-    for _, idx in ipairs(ok and { a, b } or {}) do
-      local ok2, name, _, rank, maxRank = pcall(GetProfessionInfo, idx)
-      if ok2 and PROF_IDS[name] then out[PROF_IDS[name]] = { rank = rank, max = maxRank } end
+    -- Les deux métiers principaux : l'un ou l'autre peut manquer (pas d'ipairs sur une liste à trous)
+    local r = { pcall(GetProfessions) }
+    for i = 2, 3 do
+      if r[1] and r[i] then
+        local ok2, name, _, rank, maxRank = pcall(GetProfessionInfo, r[i])
+        if ok2 and PROF_IDS[name] then out[PROF_IDS[name]] = { rank = rank, max = maxRank } end
+      end
     end
   end
   if next(out) == nil and GetNumSkillLines and GetSkillLineInfo then
@@ -270,9 +273,9 @@ function ns:GuideText(tab)
           (m and string.format(" |cff00ff00(ton métier : %d / %d)|r", m.rank or 0, m.max or 0) or " |cffaaaaaa(pas ton métier : à faire fabriquer ou à l'hôtel des ventes si lié quand équipé)|r")
       end
     end)
-    -- tes métiers d'abord
+    -- tes métiers d'abord (« (ton métier », pas « (pas ton métier »)
     table.sort(profs, function(a, b)
-      local ma, mb = a.label:find("ton métier") ~= nil, b.label:find("ton métier") ~= nil
+      local ma, mb = a.label:find("(ton métier", 1, true) ~= nil, b.label:find("(ton métier", 1, true) ~= nil
       if ma ~= mb then return ma end
       return a.best > b.best
     end)
@@ -351,6 +354,7 @@ function ns:ShowGuide(tab)
     f:SetSize(560, 560)
     f:SetPoint("CENTER", 40, 0)
     f:SetFrameStrata("HIGH")
+    f:SetToplevel(true) -- au-dessus de la fenêtre principale (même couche) quand on clique dessus
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     tinsert(UISpecialFrames, "WFOGuideFrame")
@@ -390,11 +394,14 @@ function ns:ShowGuide(tab)
   guide.text:SetText(ok and str or ("|cffff4040Erreur :|r " .. tostring(str)))
   guide.content:SetHeight(guide.text:GetStringHeight() + 10)
   guide:Show()
+  guide:Raise()
 end
 
 function ns:RefreshGuide()
   if guide and guide:IsShown() then self:ShowGuide(guide.current) end
 end
+
+function ns:IsGuideShown() return guide ~= nil and guide:IsShown() end
 
 ---------------------------------------------------------------------------
 -- Infobulle des PNJ : leur butin utile pour toi
@@ -460,7 +467,7 @@ function ns:InstanceSummary(force)
     ns.Print(zone .. " : aucune amélioration pour toi ici.")
     return
   end
-  ns.Print(string.format("%s : %d boss ont une amélioration pour toi", zone, #found))
+  ns.Print(string.format("%s : %d boss %s une amélioration pour toi", zone, #found, #found > 1 and "ont" or "a"))
   for i = 1, math.min(8, #found) do
     local n = found[i]
     local x = found[n]
@@ -478,7 +485,16 @@ function ns:CheckQuestOffer()
     local n = (kind == "choice" and GetNumQuestChoices and GetNumQuestChoices()) or (kind == "reward" and GetNumQuestRewards and GetNumQuestRewards()) or 0
     for i = 1, n do
       local link = GetQuestItemLink and GetQuestItemLink(kind, i)
-      if ns.isStr(link) then
+      -- Récompense inutilisable (classe, arme, niveau) : jamais annoncée comme amélioration
+      local usable = true
+      if GetQuestItemInfo then
+        local ok, _, _, _, _, u = pcall(GetQuestItemInfo, kind, i)
+        if ok and u == false then usable = false end
+      end
+      local id = usable and ns.isStr(link) and ns.GetItemID(link)
+      local d = id and ns.DBItem(id)
+      if d and not self:CanWear(d) then usable = false end
+      if usable and ns.isStr(link) then
         local diff, pct = self:UpgradeGain(link)
         if diff and diff > 0.05 then found[#found + 1] = string.format("%s |cff00ff00+%.1f (+%.0f %%)|r", link, diff, pct) end
       end

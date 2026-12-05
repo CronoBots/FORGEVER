@@ -52,7 +52,7 @@ local function BuildLines(link)
         if diff and diff > 0.05 then parts[#parts + 1] = shortName(ns.PROFILES[k]) .. " " .. gainText(diff, pct) end
       end
     end
-    if #parts > 0 then lines[#lines + 1] = "|cff33ccffAussi mieux en|r " .. table.concat(parts, ", ") end
+    if #parts > 0 then lines[#lines + 1] = "|cff33ccffAussi meilleur en|r " .. table.concat(parts, ", ") end
   end
 
   -- Ensemble : pièces portées et bonus chiffrés pris en compte

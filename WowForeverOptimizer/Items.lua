@@ -63,10 +63,23 @@ function ns:PlayerInfo()
   if p then return p end
   local _, class = UnitClass("player")
   local fg = UnitFactionGroup and UnitFactionGroup("player")
-  p = { class = class, level = UnitLevel("player") or 60, faction = fg == "Alliance" and 1 or (fg == "Horde" and 2 or 0),
-        today = date("%Y-%m-%d") }
+  p = { class = class, level = UnitLevel("player") or 60, faction = fg == "Alliance" and 1 or (fg == "Horde" and 2 or 0) }
   self._player = p
   return p
+end
+
+-- Maniement de deux armes : appris chez l'entraîneur (voleur niveau 10, guerrier et chasseur niveau 20).
+-- Le jeu le dit quand il le peut ; la table par classe ne sert qu'en dernier recours.
+function ns:CanDW()
+  if CanDualWield then
+    local ok, v = pcall(CanDualWield)
+    if ok then return v and true or false end
+  end
+  if IsPlayerSpell then
+    local ok, v = pcall(IsPlayerSpell, 674) -- Ambidextrie (Dual Wield)
+    if ok and v ~= nil then return v and true or false end
+  end
+  return ns.DUAL_WIELD[self:PlayerInfo().class] and true or false
 end
 
 -- Le joueur peut-il porter cet objet de la base ? (maxLevel : pour viser les niveaux à venir)
@@ -81,12 +94,15 @@ function ns:CanWear(d, maxLevel)
     if late and d.sub == late and (maxLevel or p.level) < 40 then return false end
   elseif d.cls == 2 then
     if not (WEAPON_OK[p.class] or {})[d.sub] then return false end
+    -- Arme de main gauche seule : il faut savoir manier deux armes
+    if d.loc == "INVTYPE_WEAPONOFFHAND" and not self:CanDW() then return false end
   end
   return true
 end
 
-function ns:IsOpen(d)
-  return not d.date or d.date <= self:PlayerInfo().today
+-- Contenu ouvert à la date du jour (relue à chaque fois : la session peut passer minuit)
+function ns:IsOpen(d, today)
+  return not d.date or d.date <= (today or date("%Y-%m-%d"))
 end
 
 ---------------------------------------------------------------------------
@@ -188,16 +204,18 @@ local GROUPS = {
 }
 ns.ITEM_GROUPS = GROUPS
 
--- Index des objets que la classe peut porter (construit une fois, puis à chaque niveau)
+-- Index des objets que la classe peut porter (reconstruit au changement de niveau, de date ou quand
+-- le maniement de deux armes est appris)
 function ns:WearableIndex()
   local p = self:PlayerInfo()
+  local dw, today = self:CanDW(), date("%Y-%m-%d")
   local idx = self._wearable
-  if idx and idx.level == p.level then return idx end
-  idx = { level = p.level, byLoc = {} }
+  if idx and idx.level == p.level and idx.dw == dw and idx.today == today then return idx end
+  idx = { level = p.level, dw = dw, today = today, byLoc = {} }
   for id in pairs(ns.ITEMS_DB or {}) do
     local d = ns.DBItem(id)
     -- Sans source dans les fichiers du jeu = rien à aller chercher (objet pas réellement obtenable)
-    if d and d.loc and d.src ~= "" and self:CanWear(d) and self:IsOpen(d) then
+    if d and d.loc and d.src ~= "" and self:CanWear(d) and self:IsOpen(d, today) then
       local l = idx.byLoc[d.loc]
       if not l then l = {}; idx.byLoc[d.loc] = l end
       l[#l + 1] = d
@@ -214,11 +232,11 @@ function ns:BestInGame(n, key)
   local cache = self._bestInGame
   if cache and cache.gen == self.gen and cache.key == key and cache.n == n then return cache.res end
   local idx = self:WearableIndex()
-  local p = self:PlayerInfo()
   local e = self:Equipped()
   local worn = {}
   for _, l in pairs(e.links) do local id = ns.GetItemID(l); if id then worn[id] = true end end
   local res = {}
+  local takenUnique -- objet unique proposé en tête pour la main droite : pas proposé aussi pour la main gauche
   for _, g in ipairs(GROUPS) do
     local list = {}
     local allLocked = true
@@ -226,16 +244,18 @@ function ns:BestInGame(n, key)
     for loc in pairs(g.locs) do
       -- Main gauche : rien à proposer seul quand une arme à deux mains est portée (le groupe « mh » la compare)
       local twoHanded = e.links[16] and ns.TWOH_LOCS[ns.GetEquipLoc(e.links[16]) or ""]
-      local skip = allLocked or (g.key == "oh" and twoHanded) or (g.key == "oh" and loc == "INVTYPE_WEAPON" and not ns.DUAL_WIELD[p.class])
+      local skip = allLocked or (g.key == "oh" and twoHanded) or (g.key == "oh" and loc == "INVTYPE_WEAPON" and not self:CanDW())
       if not skip then
         for _, d in ipairs(idx.byLoc[loc] or {}) do
-          if not worn[d.id] then
+          if not worn[d.id] and not (g.key == "oh" and d.unique and d.id == takenUnique) then
             local ref = "wfo:" .. d.id
             local new, old
-            if g.key == "oh" and loc == "INVTYPE_WEAPON" then
-              -- arme à une main portée en main gauche
-              new = (self:ScoreItem(ref, { slot = 17, replacedHit = self:HitOf(e.links[17]), profileKey = key }) or 0) + self:SetDelta(ref, { 17 }, key)
-              old = e.links[17] and (self:ScoreItem(e.links[17], { slot = 17, replacedHit = self:HitOf(e.links[17]), profileKey = key }) or 0) or 0
+            if loc == "INVTYPE_WEAPON" then
+              -- arme à une main : comparée à l'arme de l'emplacement du groupe (main droite ou main gauche)
+              local sl = g.slots[1]
+              local cur = e.links[sl]
+              new = (self:ScoreItem(ref, { slot = sl, replacedHit = self:HitOf(cur), profileKey = key }) or 0) + self:SetDelta(ref, { sl }, key)
+              old = cur and (self:ScoreItem(cur, { slot = sl, replacedHit = self:HitOf(cur), profileKey = key }) or 0) or 0
             else
               new, old = self:CompareToEquipped(ref, key)
             end
@@ -247,12 +267,12 @@ function ns:BestInGame(n, key)
       end
     end
     table.sort(list, function(a, b) return a.gain > b.gain end)
-    -- objets uniques : une seule fois par paire d'emplacements
     local top = {}
     for _, x in ipairs(list) do
       top[#top + 1] = x
       if #top >= n then break end
     end
+    if g.key == "mh" and top[1] and top[1].d.unique then takenUnique = top[1].d.id end
     res[#res + 1] = { group = g, list = top }
   end
   self._bestInGame = { gen = self.gen, key = key, n = n, res = res }

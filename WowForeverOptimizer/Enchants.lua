@@ -86,7 +86,10 @@ function ns:EnchantAdvice()
     if link and self:IsEnchantable(slot, link) then
       local best, bs, cur, cs, curId = self:BestEnchant(slot, link)
       local status
-      if curId > 0 and ns.PROC_ENCHANTS[curId] then status = "proc"
+      -- Enchantement actuel sans stats chiffrables (effet, dégâts…) ou absent de la base : sa valeur est
+      -- inconnue, on ne conseille pas de le remplacer par un enchantement à stats
+      local unmeasured = curId > 0 and (not cur or next(cur.stats) == nil)
+      if curId > 0 and (ns.PROC_ENCHANTS[curId] or unmeasured) then status = "proc"
       elseif curId == 0 then status = best and "missing" or "none"
       elseif best and bs > cs + 0.05 then status = "better"
       else status = "ok" end

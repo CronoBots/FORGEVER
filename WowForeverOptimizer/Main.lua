@@ -43,7 +43,7 @@ local function OnMerchant()
         end
       end
     end
-    if n > 0 then ns.Print(string.format("%d objet(s) gris vendus : %s", n, ns.MoneyText(total))) end
+    if n > 0 then ns.Print(string.format("%d objet(s) gris vendu(s) : %s", n, ns.MoneyText(total))) end
   end
 end
 
@@ -56,7 +56,8 @@ local function Flush()
   if d.profil then ns:InvalidateCaches("profil") end
   if d.equip then ns:InvalidateCaches("equip") end
   if d.bags then ns:InvalidateCaches("bags") end
-  if d.combat then wipe(ns.ratingCache) end -- les conversions de score se mesurent hors combat
+  -- Les conversions de score se mesurent hors combat : ce qui a été calculé en combat (toucher, scores) est refait
+  if d.combat then ns:InvalidateCaches("equip") end
   if d.bags then ns:CheckNewLoot() end
   if d.bags or d.equip or d.level or d.profil then ns:ScheduleBagArrows() end
   if d.equip or d.level then ns:UpdateCharacterSheet() end
@@ -65,8 +66,14 @@ local function Flush()
   if d.zone then ns:InstanceSummary() end
   if d.equip or d.level or d.profil then ns:RecordProgress() end
   if d.equip or d.bags or d.level or d.profil or d.iteminfo then ns:RefreshGuide() end
-  if d.bank and BankFrame and BankFrame:IsShown() then ns:ScanBank() end
-  if d.equip or d.bags or d.level or d.profil or d.iteminfo or d.bank or d.zone then ns:RefreshUI(); ns:RefreshHub() end
+  -- Banque ouverte : un objet sorti d'un sac de banque ne déclenche que BAG_UPDATE_DELAYED
+  if (d.bank or d.bags) and BankFrame and BankFrame:IsShown() then ns:ScanBank() end
+  if d.equip or d.bags or d.level or d.profil or d.bank or d.zone then ns:RefreshUI(); ns:RefreshHub()
+  elseif d.iteminfo then
+    -- Noms d'objets chargés : lignes affichées remplies à nouveau, sans recalculer la page
+    ns:RefreshUI()
+    if ns.RefreshHubItems then ns:RefreshHubItems() end
+  end
   if (d.equip or d.level or d.profil) and ns.GuildKey() then ns:UpdateMyRecord(); ns:GuildBroadcastMe(30) end
 end
 
@@ -116,7 +123,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
   elseif event == "AUCTION_HOUSE_CLOSED" then
     C_Timer.After(0.1, function() ns:RefreshHub("ah") end)
   elseif event == "CHAT_MSG_ADDON" then
-    if ns.db then ns:OnGuildMessage(arg1, ...) end
+    -- Message d'un autre joueur : jamais d'erreur Lua, même malformé
+    if ns.db then pcall(ns.OnGuildMessage, ns, arg1, ...) end
   elseif event == "PLAYER_GUILD_UPDATE" then
     if ns.db and ns.GuildKey() then C_Timer.After(3, function() ns:UpdateMyRecord(); ns:GuildBroadcastMe(5) end) end
   elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or event == "CRAFT_SHOW" then
@@ -131,7 +139,9 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
   elseif ns.db then
     local what = EVENTS[event]
     if event == "UNIT_INVENTORY_CHANGED" and arg1 ~= "player" then return end
-    if what == "iteminfo" and not (ns.IsMainShown and ns:IsMainShown()) then return end
+    -- Noms d'objets chargés : utiles seulement si une fenêtre qui les affiche est ouverte
+    if what == "iteminfo" and not ((ns.IsMainShown and ns:IsMainShown()) or (ns.IsHubShown and ns:IsHubShown())
+      or (ns.IsGuideShown and ns:IsGuideShown())) then return end
     if what then Mark(what) end
   end
 end)
@@ -151,10 +161,10 @@ local HELP = {
   "|cffffd100/wfo sortie MC samedi 21h note|r : créer une sortie (officiers)",
   "|cffffd100/wfo analyse|r : lister les améliorations dans tes sacs",
   "|cffffd100/wfo equiper|r : équiper le meilleur set (hors combat)",
-  "|cffffd100/wfo profil|r [clé|auto|liste] : choisir la spé",
+  "|cffffd100/wfo profil|r [clé / auto / liste] : choisir la spé",
   "|cffffd100/wfo poids|r : éditer les poids",
   "|cffffd100/wfo import|r STR=1, AGI=0.5, HIT=15 … : importer des poids",
-  "|cffffd100/wfo cap|r melee|ranged|spell <n> : changer un plafond de toucher (%)",
+  "|cffffd100/wfo cap|r melee / ranged / spell <n> : changer un plafond de toucher (%)",
   "|cffffd100/wfo export|r : code à coller sur le site WOWFOREVER (équipement + sacs)",
   "|cffffd100/wfo stats|r : stats brutes de l'objet survolé (débogage)",
   "|cffffd100/wfo infobulle|r : activer / couper le score dans les infobulles",
@@ -263,7 +273,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     for stat in pairs(ns.PERCENT_STATS) do if weights[stat] then weights[stat] = weights[stat] * ns:RatingPerPercent(stat) end end
     local key = ns:GetProfileKey()
     ns:SetWeights(key, weights)
-    ns.Print(count .. " poids Pawn importés pour " .. ns.PROFILES[key].name .. ".")
+    ns.Print(count .. " poids Pawn importé(s) pour " .. ns.PROFILES[key].name .. ".")
     ns:RefreshUI()
   elseif cmd == "import" then
     local weights, count = ns:ParseWeights(rest)
@@ -291,9 +301,23 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     local link = HoveredLink()
     if not link then ns.Print("Survole un objet puis retape /wfo stats (via une macro ou un raccourci).") return end
     local t, raw = ns:GetItemStatTable(link)
+    -- Objet de la base intégrée : ses stats viennent de la base, les stats brutes sont lues quand même sur le
+    -- client (contrôle des stats non reconnues)
+    if not raw then
+      local GetStats = (C_Item and C_Item.GetItemStats) or GetItemStats
+      local ok, r = pcall(GetStats, link)
+      if ok and type(r) == "table" then raw = r end
+    end
     ns.Print("Stats brutes de " .. link .. " :")
     for k, v in pairs(raw or {}) do
       ns.Print(string.format("  %s = %s%s", k, tostring(v), ns.STAT_KEYS[k] and "" or "  |cffff8800(non reconnue)|r"))
+    end
+    local info = ns.ItemInfo(link)
+    if info and info.db and t then
+      local s = {}
+      for k, v in pairs(t) do s[#s + 1] = k .. "=" .. tostring(v) end
+      table.sort(s)
+      ns.Print("  Base de l'addon : " .. (#s > 0 and table.concat(s, ", ") or "aucune stat"))
     end
     local s = ns:ScoreItem(link)
     if s then ns.Print(string.format("  Score : %.1f", s)) end

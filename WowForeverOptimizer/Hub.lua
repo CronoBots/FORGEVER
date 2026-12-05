@@ -1,95 +1,271 @@
 local ADDON, ns = ...
 
--- Fenêtre principale : navigation à gauche, pages à droite, listes d'objets avec icône, infobulle et actions.
--- Clic gauche : détail · Maj + clic : lien dans le chat · clic droit : liste de souhaits.
+-- Fenêtre principale : bannière étoilée, navigation par sections avec compteurs, pages à onglets, panneau de
+-- détail, vue armurerie avec le personnage en 3D, interrupteurs dans les réglages.
+-- Textures dessinées par tools/art/make_art.mjs (Media\*.tga) ; police Inter (Media\Fonts, licence OFL).
+-- Clic : détail · Maj + clic : lien dans le chat · clic droit : liste de souhaits.
 
-local W, H, NAV_W, ROW_H = 860, 580, 176, 38
+local W, H = 1000, 640
+local HEADER_H, NAV_W, FOOTER_H, PAD = 84, 212, 48, 20
+local DETAIL_W, DETAIL_GAP = 292, 14
+local ROW_H, HEAD_ROW_H = 40, 30
+local LIST_TOP = -100 -- haut des listes, sous le titre, le sous-titre et les onglets
+local BODY_W = W - NAV_W - 2 * PAD
+local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
+local WHITE = "Interface\\Buttons\\WHITE8x8"
 local hub
-local PAGES = {
+
+local NAV = {
+  { section = "Optimisation" },
   { "home", "Accueil", "Interface\\Icons\\INV_Misc_Book_09" },
   { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
   { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive" },
   { "lookup", "Recherche", "Interface\\Icons\\INV_Misc_Spyglass_02" },
+  { section = "Marché" },
   { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
   { "wish", "Liste de souhaits", "Interface\\Icons\\INV_Misc_Note_01" },
+  { section = "Suivi" },
   { "progress", "Progression", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
-  { "guild", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
   { "chars", "Personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
+  { section = "Communauté" },
+  { "guild", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
+  { section = "Addon" },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01" },
 }
 local CATEGORIES = {
   { "all", "Tout" }, { "bags", "Sacs" }, { "dungeon", "Donjons" }, { "raid", "Raids" }, { "quest", "Quêtes" },
   { "rep", "Réputation" }, { "craft", "Métiers" }, { "vendor", "Vendeurs" }, { "pvp", "JcJ" }, { "ah", "HV" },
 }
+local CATEGORY_NAMES = { dungeon = "Donjon", raid = "Raid", quest = "Quête", rep = "Réputation", craft = "Métier",
+  vendor = "Vendeur", pvp = "JcJ", world = "Monde extérieur", other = "Autre" }
 local QCOLOR = { [0] = { 0.62, 0.62, 0.62 }, [1] = { 1, 1, 1 }, [2] = { 0.12, 1, 0 }, [3] = { 0, 0.44, 0.87 }, [4] = { 0.64, 0.21, 0.93 }, [5] = { 1, 0.5, 0 } }
+-- Les armes n'ont pas d'entrée dans ns.LOC_SLOTS
+local WEAPON_LOC_NAMES = { INVTYPE_WEAPON = "Une main", INVTYPE_WEAPONMAINHAND = "Main droite", INVTYPE_2HWEAPON = "Deux mains",
+  INVTYPE_WEAPONOFFHAND = "Main gauche", INVTYPE_SHIELD = "Bouclier", INVTYPE_HOLDABLE = "Tenu en main gauche" }
+-- Pages qui ont le panneau de détail à droite, et ce qu'il dit tant que rien n'est choisi
+local DETAIL_PAGES = {
+  gear = "Choisis un emplacement autour de ton personnage.",
+  upgrades = "Choisis une amélioration pour voir d'où elle vient et ce qu'elle te rapporte.",
+  lookup = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
+  ah = "Choisis une offre pour voir son détail.",
+  wish = "Choisis un objet de ta liste.",
+}
+local SEARCH_HINTS = { lookup = "Chercher un objet du jeu…", settings = "Chercher un réglage…", guild = "Chercher une recette ou un métier…" }
+-- Réglages : sections et icônes (une option nouvelle sans section va dans « Autres »)
+local OPTION_SECTIONS = {
+  { "Infobulles et repères", { "tooltip", "tooltipSpecs", "npcLoot", "bagArrows", "charSheet" } },
+  { "Quêtes, butin et donjons", { "questReward", "lootAlert", "lootSound", "autoEquip", "rollAdvice", "instanceSummary" } },
+  { "Marchand", { "sellJunk", "autoRepair" } },
+  { "Interface", { "minimap" } },
+}
+local OPTION_ICONS = {
+  tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+  bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
+  lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
+  rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", instanceSummary = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+  sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = "Interface\\Icons\\INV_Misc_Map_01",
+}
 
 ---------------------------------------------------------------------------
 -- Thèmes
 ---------------------------------------------------------------------------
 local SKINS = {
-  dark = { bg = { 0.05, 0.06, 0.08, 0.97 }, panel = { 0.09, 0.1, 0.13, 1 }, row = { 0.12, 0.13, 0.17, 1 },
-    border = { 0.22, 0.24, 0.3, 1 }, text = { 0.9, 0.9, 0.92 }, muted = { 0.6, 0.63, 0.7 } },
-  night = { bg = { 0.07, 0.086, 0.14, 0.97 }, panel = { 0.1, 0.12, 0.19, 1 }, row = { 0.13, 0.16, 0.24, 1 },
-    border = { 0.24, 0.3, 0.45, 1 }, text = { 0.9, 0.92, 0.98 }, muted = { 0.6, 0.66, 0.8 } },
-  emerald = { bg = { 0.04, 0.08, 0.06, 0.97 }, panel = { 0.07, 0.12, 0.09, 1 }, row = { 0.09, 0.16, 0.12, 1 },
-    border = { 0.2, 0.38, 0.28, 1 }, text = { 0.9, 0.97, 0.92 }, muted = { 0.6, 0.75, 0.66 } },
-  gold = { bg = { 0.07, 0.05, 0.03, 0.97 }, panel = { 0.12, 0.09, 0.05, 1 }, row = { 0.16, 0.12, 0.07, 1 },
-    border = { 0.55, 0.43, 0.18, 1 }, text = { 1, 0.93, 0.78 }, muted = { 0.75, 0.66, 0.5 } },
+  night = { label = "Nuit étoilée", bg = { 0.051, 0.063, 0.106 }, header = { 0.078, 0.098, 0.172 }, side = { 0.043, 0.053, 0.09 },
+    panel = { 0.071, 0.088, 0.149 }, row = { 0.082, 0.102, 0.17 }, hover = { 0.115, 0.14, 0.225 }, border = { 0.16, 0.19, 0.29 },
+    text = { 0.92, 0.93, 0.97 }, muted = { 0.57, 0.62, 0.74 }, accent = { 0.98, 0.76, 0.34 }, art = { 0.78, 0.85, 1 }, artA = 0.85 },
+  gold = { label = "Taverne", bg = { 0.065, 0.058, 0.048 }, header = { 0.135, 0.098, 0.055 }, side = { 0.054, 0.047, 0.038 },
+    panel = { 0.088, 0.077, 0.062 }, row = { 0.096, 0.084, 0.067 }, hover = { 0.145, 0.118, 0.082 }, border = { 0.29, 0.225, 0.135 },
+    text = { 0.95, 0.91, 0.84 }, muted = { 0.70, 0.64, 0.54 }, accent = { 1, 0.80, 0.40 }, art = { 1, 0.74, 0.4 }, artA = 0.5 },
+  emerald = { label = "Émeraude", bg = { 0.035, 0.07, 0.055 }, header = { 0.05, 0.12, 0.09 }, side = { 0.03, 0.058, 0.045 },
+    panel = { 0.055, 0.1, 0.078 }, row = { 0.062, 0.11, 0.086 }, hover = { 0.085, 0.15, 0.115 }, border = { 0.14, 0.28, 0.2 },
+    text = { 0.9, 0.97, 0.92 }, muted = { 0.58, 0.72, 0.64 }, accent = { 0.36, 1, 0.6 }, art = { 0.7, 1, 0.82 }, artA = 0.6 },
+  dark = { label = "Graphite", bg = { 0.05, 0.055, 0.065 }, header = { 0.085, 0.09, 0.105 }, side = { 0.043, 0.047, 0.055 },
+    panel = { 0.075, 0.08, 0.095 }, row = { 0.082, 0.088, 0.104 }, hover = { 0.115, 0.122, 0.145 }, border = { 0.18, 0.19, 0.23 },
+    text = { 0.9, 0.9, 0.92 }, muted = { 0.6, 0.62, 0.68 }, accent = { 0.3, 0.8, 1 }, art = { 0.85, 0.9, 1 }, artA = 0.35 },
 }
-local function skin() return SKINS[(ns.db and ns.db.skin) or "dark"] or SKINS.dark end
+local SKIN_ORDER = { "night", "gold", "emerald", "dark" }
+local function skin() return SKINS[(ns.db and ns.db.skin) or "night"] or SKINS.night end
 local function accent()
   if ns.db and ns.db.accent == "class" then
     local _, class = UnitClass("player")
     local c = (C_ClassColor and C_ClassColor.GetClassColor and C_ClassColor.GetClassColor(class)) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class])
     if c then return { c.r, c.g, c.b } end
   end
-  if ns.db and ns.db.skin == "gold" then return { 1, 0.82, 0 } end
-  if ns.db and ns.db.skin == "night" then return { 1, 0.85, 0.4 } end
-  if ns.db and ns.db.skin == "emerald" then return { 0.3, 1, 0.55 } end
-  return { 0.2, 0.8, 1 }
+  return skin().accent
 end
+local function rgb(c, a) return c[1], c[2], c[3], a or 1 end
 
-local BACKDROP = { bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 }
-local function paint(f, bg, border)
-  if not f.SetBackdrop then return end
-  f:SetBackdrop(BACKDROP)
-  f:SetBackdropColor(unpack(bg))
-  f:SetBackdropBorderColor(unpack(border or skin().border))
+---------------------------------------------------------------------------
+-- Police Inter (repli sur la police du jeu si le fichier n'est pas encore connu du client)
+---------------------------------------------------------------------------
+local FONT_FILES = { regular = MEDIA .. "Fonts\\Inter-Regular.ttf", medium = MEDIA .. "Fonts\\Inter-Medium.ttf", bold = MEDIA .. "Fonts\\Inter-SemiBold.ttf" }
+-- Modèles du jeu (ils gardent leur couleur par défaut) → graisse et taille
+local TEMPLATE_FONT = { GameFontNormal = { "medium", 13 }, GameFontHighlight = { "regular", 13 }, GameFontHighlightSmall = { "regular", 11 },
+  GameFontNormalLarge = { "bold", 16 }, GameFontNormalHuge = { "bold", 24 }, GameFontDisableSmall = { "regular", 10 } }
+local function setFont(obj, kind, size)
+  local ok, res = pcall(obj.SetFont, obj, FONT_FILES[kind] or FONT_FILES.regular, size, "")
+  if ok and res ~= false then return end
+  local base = _G.GameFontHighlight
+  local path, _, flags = base and base:GetFont()
+  if path then obj:SetFont(path, size, flags) end
 end
-
-local function frame(parent, bg)
-  local f = CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  paint(f, bg or skin().panel)
-  return f
-end
-
-local function text(parent, font, size)
-  local fs = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
-  if size and fs.GetFont then
-    local path, _, flags = fs:GetFont()
-    if path then fs:SetFont(path, size, flags) end
-  end
+local function text(parent, template, size, kind)
+  template = template or "GameFontHighlight"
+  local fs = parent:CreateFontString(nil, "OVERLAY", template)
+  local def = TEMPLATE_FONT[template] or TEMPLATE_FONT.GameFontHighlight
+  setFont(fs, kind or def[1], size or def[2])
   fs:SetJustifyH("LEFT")
   return fs
 end
 
--- Bouton plat (thème)
-local function flatButton(parent, label, w, h, onClick)
-  local b = CreateFrame("Button", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  b:SetSize(w, h or 24)
-  paint(b, skin().row)
-  b.text = text(b, "GameFontHighlightSmall")
-  b.text:SetPoint("CENTER")
-  b.text:SetText(label)
-  b:SetScript("OnEnter", function(self) if self.SetBackdropBorderColor then self:SetBackdropBorderColor(unpack(accent())) end end)
-  b:SetScript("OnLeave", function(self) if self.SetBackdropBorderColor and not self.active then self:SetBackdropBorderColor(unpack(skin().border)) end end)
-  b:SetScript("OnClick", onClick)
-  function b:SetActive(on)
-    self.active = on
-    if self.SetBackdropBorderColor then self:SetBackdropBorderColor(unpack(on and accent() or skin().border)) end
-    self.text:SetTextColor(unpack(on and accent() or skin().text))
+---------------------------------------------------------------------------
+-- Formes : rectangles arrondis, ombre, dégradés
+---------------------------------------------------------------------------
+-- Rectangle aux coins arrondis : 4 quarts de disque (Media\circle) + 3 bandes. « inset » : retrait depuis le bord.
+local function roundRect(owner, layer, sub, r, inset)
+  inset = inset or 0
+  local o = { t = {} }
+  local function tex(file)
+    local t = owner:CreateTexture(nil, layer, nil, sub)
+    t:SetTexture(file)
+    o.t[#o.t + 1] = t
+    return t
   end
+  for _, c in ipairs({ { "TOPLEFT", 0, 0.5, 0, 0.5, 1, -1 }, { "TOPRIGHT", 0.5, 1, 0, 0.5, -1, -1 },
+                       { "BOTTOMLEFT", 0, 0.5, 0.5, 1, 1, 1 }, { "BOTTOMRIGHT", 0.5, 1, 0.5, 1, -1, 1 } }) do
+    local t = tex(MEDIA .. "circle")
+    t:SetTexCoord(c[2], c[3], c[4], c[5])
+    t:SetSize(r, r)
+    t:SetPoint(c[1], owner, c[1], c[6] * inset, c[7] * inset)
+  end
+  local mid = tex(WHITE)
+  mid:SetPoint("TOPLEFT", owner, "TOPLEFT", inset + r, -inset); mid:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -inset - r, inset)
+  local left = tex(WHITE)
+  left:SetPoint("TOPLEFT", owner, "TOPLEFT", inset, -inset - r); left:SetPoint("BOTTOMRIGHT", owner, "BOTTOMLEFT", inset + r, inset + r)
+  local right = tex(WHITE)
+  right:SetPoint("TOPRIGHT", owner, "TOPRIGHT", -inset, -inset - r); right:SetPoint("BOTTOMLEFT", owner, "BOTTOMRIGHT", -inset - r, inset + r)
+  function o:SetColor(cr, cg, cb, ca) for _, t in ipairs(self.t) do t:SetVertexColor(cr, cg, cb, ca or 1) end end
+  function o:SetShown(v) for _, t in ipairs(self.t) do if v then t:Show() else t:Hide() end end end
+  return o
+end
+-- Cadre arrondi : bordure d'un pixel + fond
+local function box(owner, layer, r)
+  local b = { border = roundRect(owner, layer, 0, r), fill = roundRect(owner, layer, 1, r - 1, 1) }
+  function b:SetColors(fill, border, fa)
+    self.fill:SetShown(true)
+    self.fill:SetColor(fill[1], fill[2], fill[3], fa or 1)
+    if border then self.border:SetShown(true); self.border:SetColor(rgb(border)) else self.border:SetShown(false) end
+  end
+  function b:SetShown(v) self.border:SetShown(v); self.fill:SetShown(v) end
   return b
+end
+-- Dégradé d'un bord vers l'autre : « right » = opaque à gauche ; « down » = opaque en haut ; « up » = opaque en bas
+local function fade(owner, layer, sub, dir)
+  local t = owner:CreateTexture(nil, layer, nil, sub)
+  t:SetTexture(MEDIA .. "fade")
+  if dir == "down" then t:SetTexCoord(0, 0, 1, 0, 0, 1, 1, 1)
+  elseif dir == "up" then t:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
+  elseif dir == "left" then t:SetTexCoord(1, 0, 0, 1) end
+  return t
+end
+-- Ombre portée douce autour de la fenêtre (9 morceaux de Media\shadow)
+local function shadow(owner)
+  local S, O, F = 30, 22, 0.25
+  local function piece(l, r, t, b)
+    local x = owner:CreateTexture(nil, "BACKGROUND", nil, -8)
+    x:SetTexture(MEDIA .. "shadow"); x:SetTexCoord(l, r, t, b)
+    return x
+  end
+  local tl = piece(0, F, 0, F); tl:SetSize(S, S); tl:SetPoint("TOPLEFT", -O, O)
+  local tr = piece(1 - F, 1, 0, F); tr:SetSize(S, S); tr:SetPoint("TOPRIGHT", O, O)
+  local bl = piece(0, F, 1 - F, 1); bl:SetSize(S, S); bl:SetPoint("BOTTOMLEFT", -O, -O)
+  local br = piece(1 - F, 1, 1 - F, 1); br:SetSize(S, S); br:SetPoint("BOTTOMRIGHT", O, -O)
+  local t = piece(F, 1 - F, 0, F); t:SetPoint("TOPLEFT", tl, "TOPRIGHT"); t:SetPoint("BOTTOMRIGHT", tr, "BOTTOMLEFT")
+  local b = piece(F, 1 - F, 1 - F, 1); b:SetPoint("TOPLEFT", bl, "TOPRIGHT"); b:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT")
+  local l = piece(0, F, F, 1 - F); l:SetPoint("TOPLEFT", tl, "BOTTOMLEFT"); l:SetPoint("BOTTOMRIGHT", bl, "TOPRIGHT")
+  local r = piece(1 - F, 1, F, 1 - F); r:SetPoint("TOPLEFT", tr, "BOTTOMLEFT"); r:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT")
+  local c = piece(F, 1 - F, F, 1 - F); c:SetPoint("TOPLEFT", tl, "BOTTOMRIGHT"); c:SetPoint("BOTTOMRIGHT", br, "TOPLEFT")
+end
+
+---------------------------------------------------------------------------
+-- Boutons : « primary » (doré plein), « secondary » (contour), « ghost » (texte seul), « tab » (onglet souligné),
+-- « cell » (case de couleur libre, grille des disponibilités)
+---------------------------------------------------------------------------
+local function styleButton(b)
+  local s, a = skin(), accent()
+  local st = b.style
+  if st == "primary" then
+    local k = b.hover and 1 or 0.9
+    b.box:SetColors({ a[1] * k, a[2] * k, a[3] * k }, { a[1] * 0.7, a[2] * 0.7, a[3] * 0.7 })
+    b.text:SetTextColor(0.1, 0.08, 0.04)
+    b.line:Hide()
+  elseif st == "tab" then
+    if b.hover and not b.active then b.box:SetColors(s.hover, nil, 0.7) else b.box:SetShown(false) end
+    b.text:SetTextColor(rgb(b.active and a or (b.hover and s.text or s.muted)))
+    b.line:SetVertexColor(rgb(a))
+    if b.active then b.line:Show() else b.line:Hide() end
+  elseif st == "ghost" then
+    if b.hover then b.box:SetColors(s.hover, nil, 0.8) else b.box:SetShown(false) end
+    b.text:SetTextColor(rgb(b.hover and s.text or s.muted))
+    b.line:Hide()
+  elseif st == "cell" then
+    b.box:SetColors(b.cellBg or s.row, b.hover and a or (b.cellBorder or s.border))
+    b.text:SetTextColor(rgb(s.text))
+    b.line:Hide()
+  else
+    b.box:SetColors(b.hover and s.hover or s.row, (b.hover or b.active) and a or s.border)
+    b.text:SetTextColor(rgb(b.active and a or s.text))
+    b.line:Hide()
+  end
+  b:SetAlpha(b.disabled and 0.45 or 1)
+end
+
+local function makeButton(parent, label, w, h, onClick, style)
+  local b = CreateFrame("Button", nil, parent)
+  h = h or 28
+  b:SetSize(w, h)
+  b.style, b.hover, b.active, b.disabled, b.tip, b.cellBg, b.cellBorder = style or "secondary", false, false, false, false, false, false
+  b.box = box(b, "BACKGROUND", math.min(6, math.floor(h / 2)))
+  b.text = text(b, "GameFontHighlight", 12, "medium")
+  b.text:SetPoint("CENTER", 0, 0); b.text:SetJustifyH("CENTER"); b.text:SetText(label or "")
+  b.line = b:CreateTexture(nil, "ARTWORK"); b.line:SetTexture(WHITE); b.line:SetHeight(2)
+  b.line:SetPoint("BOTTOMLEFT", 8, -1); b.line:SetPoint("BOTTOMRIGHT", -8, -1); b.line:Hide()
+  b:SetScript("OnEnter", function(self)
+    self.hover = true; styleButton(self)
+    if self.tip then GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:AddLine(self.tip, 1, 1, 1, true); GameTooltip:Show() end
+  end)
+  b:SetScript("OnLeave", function(self) self.hover = false; styleButton(self); if self.tip then GameTooltip:Hide() end end)
+  b:SetScript("OnClick", onClick)
+  function b:SetActive(on) self.active = on and true or false; styleButton(self) end
+  function b:SetUsable(on) self.disabled = not on; if self.SetEnabled then self:SetEnabled(on and true or false) end; styleButton(self) end
+  function b:Restyle() styleButton(self) end
+  styleButton(b)
+  return b
+end
+-- Compatibilité avec le code des pages (grille des disponibilités)
+local function flatButton(parent, label, w, h, onClick) return makeButton(parent, label, w, h, onClick, "secondary") end
+local function paint(f, bg, border)
+  if not f.box then return end
+  f.style, f.cellBg, f.cellBorder = "cell", bg, border or false
+  styleButton(f)
+end
+
+-- Pastille arrondie (étiquettes du détail, version)
+local function pill(parent)
+  local p = CreateFrame("Frame", nil, parent)
+  p:SetHeight(20)
+  p.box = roundRect(p, "BACKGROUND", 0, 10)
+  p.text = text(p, "GameFontHighlightSmall", 11, "medium")
+  p.text:SetPoint("CENTER", 0, 0); p.text:SetJustifyH("CENTER")
+  function p:Set(label, color)
+    self.text:SetText(label)
+    local tw = self.text:GetStringWidth()
+    self:SetWidth((ns.isNum(tw) and tw > 0) and math.ceil(tw + 18) or (#label * 6 + 18))
+    self.box:SetColor(color[1], color[2], color[3], 0.18)
+    self.text:SetTextColor(color[1], color[2], color[3])
+    self:Show()
+  end
+  return p
 end
 
 ---------------------------------------------------------------------------
@@ -109,7 +285,31 @@ local function itemName(id, link)
   end
   if C_Item and C_Item.RequestLoadItemDataByID and id then pcall(C_Item.RequestLoadItemDataByID, id) end
   local d = id and ns.DBItem(id)
-  return "Objet " .. (id or "?"), d and d.q or 2, nil
+  -- En attendant la réponse du serveur : le nom anglais de la base plutôt que « Objet 12345 »
+  local en = id and ns.ITEMS_NAME and ns.ITEMS_NAME[id]
+  return en or ("Objet " .. (id or "?")), d and d.q or 2, nil
+end
+
+local function categoryOf(d)
+  local t, z = ns.ParseSource(d.src)
+  if t == "d" then
+    local kind = ns.INSTANCES and ns.INSTANCES[tonumber(z) or 0]
+    return kind == 2 and "raid" or (kind == 1 and "dungeon" or "world")
+  end
+  return ({ q = "quest", r = "rep", c = "craft", v = "vendor", p = "pvp" })[t] or "other"
+end
+
+local function slotsOf(loc)
+  if not loc then return nil end
+  if ns.LOC_SLOTS[loc] then return ns.LOC_SLOTS[loc] end
+  if loc == "INVTYPE_WEAPON" then return { 16, 17 } end
+  if loc == "INVTYPE_WEAPONMAINHAND" or loc == "INVTYPE_2HWEAPON" then return { 16 } end
+  if loc == "INVTYPE_WEAPONOFFHAND" or loc == "INVTYPE_SHIELD" or loc == "INVTYPE_HOLDABLE" then return { 17 } end
+end
+
+local function linkInChat(link)
+  if not link then return end
+  if not (ChatEdit_InsertLink and ChatEdit_InsertLink(link)) and ChatFrame_OpenChat then ChatFrame_OpenChat(link) end
 end
 
 ---------------------------------------------------------------------------
@@ -131,224 +331,788 @@ function ns:ToggleWish(id)
 end
 
 ---------------------------------------------------------------------------
--- Lignes (réutilisées)
+-- Panneau de détail (à droite des listes)
 ---------------------------------------------------------------------------
+local function buildDetail(f)
+  local p = CreateFrame("Frame", nil, f.body)
+  p:SetWidth(DETAIL_W)
+  p:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", 0, LIST_TOP); p:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", 0, 0)
+  p.box = box(p, "BACKGROUND", 8)
+  p.art = p:CreateTexture(nil, "BORDER", nil, 0); p.art:SetTexture(MEDIA .. "stars"); p.art:SetTexCoord(0.5, 0.875, 0, 1)
+  p.art:SetPoint("TOPLEFT", 1, -1); p.art:SetPoint("TOPRIGHT", -1, -1); p.art:SetHeight(96)
+  p.artFade = fade(p, "BORDER", 1, "up"); p.artFade:SetAllPoints(p.art)
+  p.iconBorder = p:CreateTexture(nil, "ARTWORK", nil, 1); p.iconBorder:SetTexture(WHITE); p.iconBorder:SetSize(54, 54); p.iconBorder:SetPoint("TOPLEFT", 18, -22)
+  p.glow = p:CreateTexture(nil, "ARTWORK", nil, 0); p.glow:SetTexture(MEDIA .. "glow"); p.glow:SetSize(130, 130); p.glow:SetPoint("CENTER", p.iconBorder, "CENTER")
+  p.icon = p:CreateTexture(nil, "ARTWORK", nil, 2); p.icon:SetSize(50, 50); p.icon:SetPoint("CENTER", p.iconBorder, "CENTER"); p.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  p.name = text(p, "GameFontNormal", 15, "bold"); p.name:SetPoint("TOPLEFT", p.iconBorder, "TOPRIGHT", 12, -2); p.name:SetWidth(DETAIL_W - 104)
+  p.name:SetWordWrap(true)
+  if p.name.SetMaxLines then p.name:SetMaxLines(2) end
+  p.kind = text(p, "GameFontHighlightSmall", 11); p.kind:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -4); p.kind:SetWidth(DETAIL_W - 104)
+  p.tags, p.lines = {}, {}
+  p.primary = makeButton(p, "", DETAIL_W - 32, 32, nil, "primary"); p.primary:SetPoint("BOTTOM", 0, 54)
+  p.secondary = makeButton(p, "", DETAIL_W - 32, 30, nil, "secondary"); p.secondary:SetPoint("BOTTOM", 0, 16)
+  p.empty = text(p, "GameFontHighlight", 12); p.empty:SetPoint("CENTER", 0, 20); p.empty:SetWidth(DETAIL_W - 60); p.empty:SetJustifyH("CENTER")
+  p:Hide()
+  return p
+end
+
+-- info : { icon, name, q, nameColor, kind, tags = { { texte, couleur } }, lines = { { libellé, valeur, couleur } }, primary = { texte, fn }, secondary = { … } }
+local function setDetail(info)
+  local p, s, a = hub.detail, skin(), accent()
+  local show = info ~= nil
+  for _, x in ipairs({ p.icon, p.iconBorder, p.name, p.kind, p.glow }) do if show then x:Show() else x:Hide() end end
+  for _, t in ipairs(p.tags) do t:Hide() end
+  for _, l in ipairs(p.lines) do l.k:Hide(); l.v:Hide() end
+  if show and info.primary then p.primary:Show() else p.primary:Hide() end
+  if show and info.secondary then p.secondary:Show() else p.secondary:Hide() end
+  if not show then
+    p.empty:SetText(hub.detailEmpty or ""); p.empty:SetTextColor(rgb(s.muted)); p.empty:Show()
+    return
+  end
+  p.empty:Hide()
+  p.icon:SetTexture(info.icon)
+  local qc = QCOLOR[info.q or 1] or QCOLOR[1]
+  p.iconBorder:SetVertexColor(qc[1], qc[2], qc[3], 1)
+  p.glow:SetVertexColor(qc[1], qc[2], qc[3], 0.35)
+  local nc = info.nameColor or qc
+  p.name:SetText(info.name or ""); p.name:SetTextColor(nc[1], nc[2], nc[3])
+  p.kind:SetText(info.kind or ""); p.kind:SetTextColor(rgb(s.muted))
+  -- Étiquettes, sur une ou plusieurs lignes
+  local x, y = 18, -92
+  for i, tg in ipairs(info.tags or {}) do
+    local t = p.tags[i]
+    if not t then t = pill(p); p.tags[i] = t end
+    t:Set(tg[1], tg[2] or a)
+    local tw = t:GetWidth()
+    tw = (ns.isNum(tw) and tw > 0) and tw or 80
+    if x > 18 and x + tw > DETAIL_W - 16 then x, y = 18, y - 26 end
+    t:ClearAllPoints(); t:SetPoint("TOPLEFT", p, "TOPLEFT", x, y)
+    x = x + tw + 6
+  end
+  y = y - ((info.tags and #info.tags > 0) and 34 or 6)
+  -- Lignes « libellé : valeur »
+  for i, kv in ipairs(info.lines or {}) do
+    local l = p.lines[i]
+    if not l then
+      l = { k = text(p, "GameFontHighlightSmall", 11), v = text(p, "GameFontHighlight", 12) }
+      l.v:SetWidth(DETAIL_W - 120); l.v:SetWordWrap(true)
+      p.lines[i] = l
+    end
+    l.k:SetText(kv[1]); l.k:SetTextColor(rgb(s.muted)); l.k:ClearAllPoints(); l.k:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y - 1); l.k:Show()
+    l.v:SetText(kv[2] or ""); l.v:SetTextColor(rgb(kv[3] or s.text)); l.v:ClearAllPoints(); l.v:SetPoint("TOPLEFT", p, "TOPLEFT", 104, y); l.v:Show()
+    local hgt = l.v:GetStringHeight()
+    y = y - math.max(20, ((ns.isNum(hgt) and hgt > 0) and hgt or 14) + 8)
+  end
+  if info.primary then p.primary.text:SetText(info.primary[1]); p.primary:SetScript("OnClick", info.primary[2]); p.primary:Restyle() end
+  if info.secondary then p.secondary.text:SetText(info.secondary[1]); p.secondary:SetScript("OnClick", info.secondary[2]); p.secondary:Restyle() end
+end
+
+-- Détail d'un objet (amélioration, résultat de recherche, offre de l'HV, souhait)
+local function itemDetail(d)
+  local id = d.id or (d.link and ns.GetItemID(d.link))
+  local db = id and ns.DBItem(id)
+  local name, q, link = itemName(id, d.link)
+  link = d.link or link
+  local loc = db and db.loc
+  local slots = slotsOf(loc)
+  local info = { icon = d.icon or itemIcon(id, link), name = name, q = q, tags = {}, lines = {} }
+  local kind = {}
+  local where = loc and (WEAPON_LOC_NAMES[loc] or (slots and ns.SLOT_NAMES[slots[1]]))
+  if where then kind[#kind + 1] = where end
+  if db and db.req and db.req > 1 then kind[#kind + 1] = "niveau " .. db.req end
+  info.kind = table.concat(kind, " · ")
+  local okg, diff, pct = pcall(ns.UpgradeGain, ns, link or ("wfo:" .. tostring(id)))
+  if not okg then diff, pct = nil, nil end
+  if ns.isNum(pct) then info.tags[#info.tags + 1] = { string.format("%+.0f %%", pct), pct > 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 } } end
+  if db then info.tags[#info.tags + 1] = { CATEGORY_NAMES[categoryOf(db)] or "Autre", accent() } end
+  if db and not ns:IsOpen(db) then info.tags[#info.tags + 1] = { "Bientôt", { 1, 0.55, 0.2 } } end
+  if db and not ns:CanWear(db) then info.tags[#info.tags + 1] = { "Pas pour toi", { 1, 0.4, 0.4 } } end
+  if id and ns:Wishlist()[id] then info.tags[#info.tags + 1] = { "Liste de souhaits", accent() } end
+  info.lines[#info.lines + 1] = { "Source", db and ns:SourceText(db) or (d.sub or "—") }
+  if ns.isNum(diff) then
+    info.lines[#info.lines + 1] = { "Gain", string.format("%+.1f points pour ta spé", diff), diff > 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 } }
+  end
+  local price = id and ns.AHPrice and ns:AHPrice(id)
+  if price then info.lines[#info.lines + 1] = { "Hôtel des ventes", ns.MoneyText(price) } end
+  if slots then
+    local cur = {}
+    for _, sl in ipairs(slots) do
+      local l = ns:Equipped().links[sl]
+      if l then cur[#cur + 1] = (itemName(ns.GetItemID(l), l)) end
+    end
+    info.lines[#info.lines + 1] = { "Tu portes", #cur > 0 and table.concat(cur, " / ") or "rien" }
+  end
+  if id then
+    info.primary = { ns:Wishlist()[id] and "Retirer de ma liste de souhaits" or "Ajouter à ma liste de souhaits", function() ns:ToggleWish(id) end }
+  end
+  if link then info.secondary = { "Lien dans le chat", function() linkInChat(link) end } end
+  return info
+end
+
+---------------------------------------------------------------------------
+-- Lignes des listes (réutilisées)
+---------------------------------------------------------------------------
+local showDetail -- (définie plus bas : elle dépend de la vue armurerie)
+
+local function rowKey(d) return d and (d.key or (d.id and ("i" .. d.id)) or d.link or d.title) end
+
+local function paintRow(r)
+  local s, a = skin(), accent()
+  if r.isHead then r.bg:SetShown(false); r.sel:Hide(); return end
+  local sel = r.data and hub.selKey and rowKey(r.data) == hub.selKey
+  if sel or r.hover then r.bg:SetColor(rgb(s.hover, sel and 1 or 0.7)); r.bg:SetShown(true) else r.bg:SetShown(false) end
+  r.sel:SetVertexColor(rgb(a))
+  if sel then r.sel:Show() else r.sel:Hide() end
+end
+
 local function rowOnEnter(self)
-  if self.SetBackdropBorderColor then self:SetBackdropBorderColor(unpack(accent())) end
+  self.hover = true; paintRow(self)
   local d = self.data
-  if not d then return end
+  if not d or self.isHead then return end
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
   if d.link then GameTooltip:SetHyperlink(d.link)
   elseif d.id then GameTooltip:SetHyperlink("item:" .. d.id)
   elseif d.tip then GameTooltip:AddLine(d.tip, 1, 1, 1, true) end
-  if d.extraTip then GameTooltip:AddLine(d.extraTip, 0.6, 0.8, 1, true) end
+  local extra = type(d.extraTip) == "function" and d.extraTip() or d.extraTip
+  if extra then GameTooltip:AddLine(extra, 0.6, 0.8, 1, true) end
   for _, l in ipairs(d.tipLines or {}) do GameTooltip:AddLine(l, 1, 1, 1, true) end
-  if d.id and not d.noWish then GameTooltip:AddLine("Clic droit : liste de souhaits · Maj + clic : lien dans le chat", 0.5, 0.5, 0.5) end
+  if d.id and not d.noWish then
+    GameTooltip:AddLine((hub.detailOn and "Clic : détail · " or "") .. "Clic droit : liste de souhaits · Maj + clic : lien dans le chat", 0.5, 0.5, 0.5)
+  end
   GameTooltip:Show()
 end
 local function rowOnLeave(self)
-  if self.SetBackdropBorderColor then self:SetBackdropBorderColor(unpack(skin().border)) end
+  self.hover = false; paintRow(self)
   GameTooltip:Hide()
 end
 local function rowOnClick(self, button)
   local d = self.data
-  if not d then return end
+  if not d or self.isHead then return end
   if button == "RightButton" and d.onRightClick then d.onRightClick() return end
   if button == "RightButton" and d.id then ns:ToggleWish(d.id) return end
   if IsShiftKeyDown and IsShiftKeyDown() and (d.link or d.id) then
     local _, _, link = itemName(d.id, d.link)
-    link = d.link or link
-    if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+    linkInChat(d.link or link)
     return
   end
-  if d.onClick then d.onClick() end
+  if d.onClick then d.onClick() return end
+  if hub.detailOn and (d.id or d.link) then
+    hub.selKey, hub.selData = rowKey(d), d
+    showDetail(d)
+    for _, r in ipairs(hub.rows) do if r:IsShown() then paintRow(r) end end
+  end
 end
 
 local function makeRow(parent)
-  local r = CreateFrame("Button", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  local r = CreateFrame("Button", nil, parent)
   r:SetHeight(ROW_H - 2)
-  paint(r, skin().row)
+  r.hover, r.isHead, r.data = false, false, false
   r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  r.icon = r:CreateTexture(nil, "ARTWORK")
-  r.icon:SetSize(30, 30)
-  r.icon:SetPoint("LEFT", 4, 0)
-  r.name = text(r, "GameFontNormal")
-  r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, -1)
-  r.name:SetPoint("RIGHT", r, "RIGHT", -170, 0)
-  r.name:SetWordWrap(false)
-  r.sub = text(r, "GameFontHighlightSmall")
-  r.sub:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, 1)
-  r.sub:SetPoint("RIGHT", r, "RIGHT", -170, 0)
-  r.sub:SetWordWrap(false)
-  r.right = text(r, "GameFontHighlight")
-  r.right:SetPoint("TOPRIGHT", -8, -4)
-  r.right:SetJustifyH("RIGHT")
-  r.right2 = text(r, "GameFontHighlightSmall")
-  r.right2:SetPoint("BOTTOMRIGHT", -8, 4)
-  r.right2:SetJustifyH("RIGHT")
-  r.bar = r:CreateTexture(nil, "BORDER")
-  r.bar:SetTexture("Interface\\Buttons\\WHITE8x8")
-  r.bar:SetPoint("BOTTOMLEFT", 1, 1)
-  r.bar:SetHeight(2)
-  r.star = text(r, "GameFontNormal")
-  r.star:SetPoint("TOPLEFT", r.icon, "TOPLEFT", -2, 2)
+  r.bg = roundRect(r, "BACKGROUND", 0, 6); r.bg:SetShown(false)
+  r.sep = r:CreateTexture(nil, "BACKGROUND", nil, 1); r.sep:SetTexture(WHITE); r.sep:SetHeight(1)
+  r.sep:SetPoint("BOTTOMLEFT", 8, -1); r.sep:SetPoint("BOTTOMRIGHT", -8, -1)
+  r.sel = r:CreateTexture(nil, "ARTWORK", nil, 2); r.sel:SetTexture(WHITE); r.sel:SetWidth(3)
+  r.sel:SetPoint("TOPLEFT", 0, -7); r.sel:SetPoint("BOTTOMLEFT", 0, 7); r.sel:Hide()
+  r.iconBorder = r:CreateTexture(nil, "ARTWORK", nil, 0); r.iconBorder:SetTexture(WHITE); r.iconBorder:SetSize(30, 30); r.iconBorder:SetPoint("LEFT", 10, 0)
+  r.icon = r:CreateTexture(nil, "ARTWORK", nil, 1); r.icon:SetSize(28, 28); r.icon:SetPoint("CENTER", r.iconBorder, "CENTER"); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  r.name = text(r, "GameFontNormal", 13, "medium"); r.name:SetWordWrap(false)
+  r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetWordWrap(false)
+  r.sub:SetPoint("BOTTOMLEFT", r.iconBorder, "BOTTOMRIGHT", 10, 1); r.sub:SetPoint("RIGHT", r, "RIGHT", -140, 0)
+  r.right = text(r, "GameFontHighlight", 13, "bold"); r.right:SetPoint("TOPRIGHT", -12, -5); r.right:SetJustifyH("RIGHT")
+  r.right2 = text(r, "GameFontHighlightSmall", 11); r.right2:SetPoint("BOTTOMRIGHT", -12, 5); r.right2:SetJustifyH("RIGHT")
+  r.bar = r:CreateTexture(nil, "BORDER"); r.bar:SetTexture(WHITE); r.bar:SetHeight(2)
+  r.bar:SetPoint("BOTTOMLEFT", r.iconBorder, "BOTTOMRIGHT", 10, -4)
+  r.star = r:CreateTexture(nil, "OVERLAY"); r.star:SetTexture(MEDIA .. "circle"); r.star:SetSize(9, 9)
+  r.star:SetPoint("TOPLEFT", r.iconBorder, "TOPLEFT", -3, 3); r.star:Hide()
+  -- Titre de section
+  r.head = text(r, "GameFontNormal", 11, "bold"); r.head:SetPoint("BOTTOMLEFT", 6, 7)
+  r.headCount = text(r, "GameFontHighlightSmall", 11, "medium"); r.headCount:SetPoint("BOTTOMRIGHT", -10, 7); r.headCount:SetJustifyH("RIGHT")
+  -- Interrupteur (réglages)
+  local sw = CreateFrame("Frame", nil, r)
+  sw:SetSize(38, 20); sw:SetPoint("RIGHT", -12, 0)
+  sw.track = roundRect(sw, "ARTWORK", 0, 10)
+  sw.knob = sw:CreateTexture(nil, "ARTWORK", nil, 3); sw.knob:SetTexture(MEDIA .. "circle"); sw.knob:SetSize(14, 14)
+  sw:Hide()
+  r.switch = sw
   r:SetScript("OnEnter", rowOnEnter)
   r:SetScript("OnLeave", rowOnLeave)
   r:SetScript("OnClick", rowOnClick)
   return r
 end
 
--- data : { id, link, icon, title, quality, sub, right, rightColor, right2, pct, onClick, tip }
+local function setSwitch(sw, on)
+  local s, a = skin(), accent()
+  if on then sw.track:SetColor(rgb(a)) else sw.track:SetColor(rgb(s.border)) end
+  sw.knob:ClearAllPoints()
+  if on then sw.knob:SetPoint("RIGHT", sw, "RIGHT", -3, 0); sw.knob:SetVertexColor(1, 1, 1)
+  else sw.knob:SetPoint("LEFT", sw, "LEFT", 3, 0); sw.knob:SetVertexColor(0.72, 0.75, 0.82) end
+  sw:Show()
+end
+
+-- data : { id, link, icon, title, quality, sub, right, rightColor, right2, pct, onClick, tip, toggle } ou { header, count }
 local function fillRow(r, d)
   r.data = d
+  local s = skin()
+  local isHead = d.header ~= nil
+  r.isHead = isHead
+  for _, x in ipairs({ r.icon, r.iconBorder, r.name, r.sub, r.right, r.right2 }) do if isHead then x:Hide() else x:Show() end end
+  r.sep:SetVertexColor(rgb(s.border, isHead and 0.9 or 0.45))
+  if isHead then
+    r.head:SetText(d.header); r.head:SetTextColor(rgb(accent())); r.head:Show()
+    r.headCount:SetText(d.count and tostring(d.count) or ""); r.headCount:SetTextColor(rgb(s.muted)); r.headCount:Show()
+    r.bar:Hide(); r.star:Hide(); r.switch:Hide()
+    r:EnableMouse(false)
+    paintRow(r)
+    r:Show()
+    return
+  end
+  r.head:Hide(); r.headCount:Hide()
+  r:EnableMouse(true)
   local name, q
-  if d.title then name, q = d.title, d.quality or 1
-  else name, q = itemName(d.id, d.link) end
+  if d.title then name, q = d.title, d.quality or 1 else name, q = itemName(d.id, d.link) end
   r.icon:SetTexture(d.icon or itemIcon(d.id, d.link))
   r.name:SetText(name or "")
   local c = d.titleColor or QCOLOR[q or 1] or QCOLOR[1]
   r.name:SetTextColor(c[1], c[2], c[3])
-  r.sub:SetText(d.sub or "")
-  r.sub:SetTextColor(unpack(skin().muted))
-  r.right:SetText(d.right or "")
-  if d.rightColor then r.right:SetTextColor(unpack(d.rightColor)) else r.right:SetTextColor(unpack(skin().text)) end
-  r.right2:SetText(d.right2 or "")
-  r.right2:SetTextColor(unpack(skin().muted))
-  local w = r:GetWidth() > 0 and r:GetWidth() or (W - NAV_W - 50)
+  local plain = d.title and not d.id
+  local qc = plain and s.border or (QCOLOR[q or 1] or QCOLOR[1])
+  r.iconBorder:SetVertexColor(qc[1], qc[2], qc[3], 1)
+  local sub = d.sub or ""
+  r.sub:SetText(sub); r.sub:SetTextColor(rgb(s.muted))
+  -- Sans sous-titre, le nom est centré verticalement
+  r.name:ClearAllPoints()
+  if sub == "" then r.name:SetPoint("LEFT", r.iconBorder, "RIGHT", 10, 0) else r.name:SetPoint("TOPLEFT", r.iconBorder, "TOPRIGHT", 10, -1) end
+  r.name:SetPoint("RIGHT", r, "RIGHT", d.toggle ~= nil and -70 or -140, 0)
+  if d.toggle ~= nil then
+    r.right:SetText(""); r.right2:SetText("")
+    setSwitch(r.switch, d.toggle)
+  else
+    r.switch:Hide()
+    r.right:SetText(d.right or "")
+    if d.rightColor then r.right:SetTextColor(unpack(d.rightColor)) else r.right:SetTextColor(rgb(s.text)) end
+    r.right2:SetText((type(d.right2) == "function" and d.right2() or d.right2) or "")
+    r.right2:SetTextColor(rgb(s.muted))
+  end
+  local w = r:GetWidth()
+  w = (ns.isNum(w) and w > 0) and w or (BODY_W - 20)
   if d.pct and d.pct > 0 then
-    r.bar:SetWidth(math.max(2, math.min(1, d.pct / 100) * (w - 2)))
-    r.bar:SetVertexColor(0.12, 1, 0.2, 0.7)
+    r.bar:SetWidth(math.max(2, math.min(1, d.pct / 100) * math.max(10, w - 190)))
+    r.bar:SetVertexColor(0.12, 1, 0.2, 0.55)
     r.bar:Show()
   else
     r.bar:Hide()
   end
-  local wished = d.id and ns:Wishlist()[d.id]
-  r.star:SetText(wished and "|cffffd100*|r" or "")
+  if d.id and ns:Wishlist()[d.id] then r.star:SetVertexColor(rgb(accent())); r.star:Show() else r.star:Hide() end
+  paintRow(r)
   r:Show()
+end
+
+---------------------------------------------------------------------------
+-- Vue armurerie (page Équipement) : le personnage en 3D, ses emplacements autour
+---------------------------------------------------------------------------
+local ARMORY_LEFT = { 1, 2, 3, 15, 5, 4, 19, 9 }
+local ARMORY_RIGHT = { 10, 6, 7, 8, 11, 12, 13, 14 }
+local ARMORY_BOTTOM = { 16, 17, 18 }
+local SLOT_FRAME = { [1] = "HeadSlot", [2] = "NeckSlot", [3] = "ShoulderSlot", [4] = "ShirtSlot", [5] = "ChestSlot", [6] = "WaistSlot",
+  [7] = "LegsSlot", [8] = "FeetSlot", [9] = "WristSlot", [10] = "HandsSlot", [11] = "Finger0Slot", [12] = "Finger1Slot", [13] = "Trinket0Slot",
+  [14] = "Trinket1Slot", [15] = "BackSlot", [16] = "MainHandSlot", [17] = "SecondaryHandSlot", [18] = "RangedSlot", [19] = "TabardSlot" }
+local EXTRA_SLOT_NAMES = { [4] = "Chemise", [19] = "Tabard" }
+local function slotLabel(slot) return ns.SLOT_NAMES[slot] or EXTRA_SLOT_NAMES[slot] or "" end
+local function slotLink(slot) return ns:Equipped().links[slot] or (GetInventoryItemLink and GetInventoryItemLink("player", slot)) end
+
+local function makeSlot(parent, slot, side)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(40, 40)
+  b.slot = slot
+  b.glow = b:CreateTexture(nil, "BACKGROUND"); b.glow:SetTexture(MEDIA .. "glow"); b.glow:SetSize(76, 76); b.glow:SetPoint("CENTER"); b.glow:Hide()
+  b.border = b:CreateTexture(nil, "BORDER"); b.border:SetTexture(WHITE); b.border:SetAllPoints()
+  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 1, -1); b.icon:SetPoint("BOTTOMRIGHT", -1, 1); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.ilvl = text(b, "GameFontHighlightSmall", 10, "bold"); b.ilvl:SetPoint("BOTTOMRIGHT", -2, 2); b.ilvl:SetJustifyH("RIGHT")
+  b.dot = b:CreateTexture(nil, "OVERLAY"); b.dot:SetTexture(MEDIA .. "circle"); b.dot:SetSize(10, 10); b.dot:SetPoint("TOPLEFT", -3, 3)
+  b.dot:SetVertexColor(1, 0.25, 0.25); b.dot:Hide()
+  -- Gain possible, du côté du personnage
+  b.gain = text(parent, "GameFontHighlightSmall", 11, "bold")
+  if side == "left" then b.gain:SetPoint("LEFT", b, "RIGHT", 8, 0)
+  elseif side == "right" then b.gain:SetPoint("RIGHT", b, "LEFT", -8, 0); b.gain:SetJustifyH("RIGHT")
+  else b.gain:SetPoint("TOP", b, "BOTTOM", 0, -3); b.gain:SetJustifyH("CENTER") end
+  local ok, _, tex = pcall(GetInventorySlotInfo, SLOT_FRAME[slot])
+  b.emptyTex = (ok and tex) or "Interface\\Icons\\INV_Misc_QuestionMark"
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  b:SetScript("OnEnter", function(self)
+    local l = slotLink(self.slot)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if l then GameTooltip:SetHyperlink(l) else GameTooltip:AddLine(slotLabel(self.slot) .. " — vide", 1, 1, 1) end
+    GameTooltip:AddLine("Clic : détail · Alt + clic droit : verrouiller · Maj + clic : lien", 0.5, 0.5, 0.5)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:SetScript("OnClick", function(self, button)
+    if button == "RightButton" and IsAltKeyDown and IsAltKeyDown() and ns.SLOT_NAMES[self.slot] then ns:ToggleLock(self.slot); ns:RefreshHub() return end
+    if IsShiftKeyDown and IsShiftKeyDown() then linkInChat(slotLink(self.slot)) return end
+    hub.selKey = "slot:" .. self.slot
+    ns:ShowHub("gear")
+  end)
+  return b
+end
+
+local function buildArmory(f)
+  local a = CreateFrame("Frame", nil, f.body)
+  a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
+  a:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", -(DETAIL_W + DETAIL_GAP), 0)
+  a.halo = a:CreateTexture(nil, "BACKGROUND"); a.halo:SetTexture(MEDIA .. "glow"); a.halo:SetSize(330, 330); a.halo:SetPoint("CENTER", 0, 10)
+  a.floor = a:CreateTexture(nil, "BACKGROUND", nil, 1); a.floor:SetTexture(MEDIA .. "glow"); a.floor:SetSize(220, 44); a.floor:SetPoint("BOTTOM", 0, 52)
+  a.floor:SetVertexColor(0, 0, 0, 0.6)
+  local m = CreateFrame("DressUpModel", nil, a)
+  m:SetPoint("TOPLEFT", 60, -24); m:SetPoint("BOTTOMRIGHT", -60, 56)
+  m:EnableMouse(true)
+  m.facing = 0
+  -- Glisser pour tourner le personnage
+  m:SetScript("OnMouseDown", function(self) self.dragX = GetCursorPosition() end)
+  m:SetScript("OnMouseUp", function(self) self.dragX = nil end)
+  m:SetScript("OnHide", function(self) self.dragX = nil end)
+  m:SetScript("OnUpdate", function(self)
+    if not self.dragX then return end
+    local x = GetCursorPosition()
+    self.facing = self.facing + (x - self.dragX) * 0.012
+    self.dragX = x
+    pcall(self.SetFacing, self, self.facing)
+  end)
+  a.model = m
+  a.summary = text(a, "GameFontHighlightSmall", 11, "medium"); a.summary:SetPoint("TOP", 0, -2); a.summary:SetJustifyH("CENTER")
+  a.slots = {}
+  for i, slot in ipairs(ARMORY_LEFT) do
+    local b = makeSlot(a, slot, "left"); b:SetPoint("TOPLEFT", 0, -(i - 1) * 46); a.slots[slot] = b
+  end
+  for i, slot in ipairs(ARMORY_RIGHT) do
+    local b = makeSlot(a, slot, "right"); b:SetPoint("TOPRIGHT", 0, -(i - 1) * 46); a.slots[slot] = b
+  end
+  for i, slot in ipairs(ARMORY_BOTTOM) do
+    local b = makeSlot(a, slot, "bottom"); b:SetPoint("BOTTOM", (i - 2) * 60, 16); a.slots[slot] = b
+  end
+  a:Hide()
+  return a
+end
+
+local function bestBySlot()
+  local best = {}
+  local ok, list = pcall(ns.BestInGame, ns, 1)
+  for _, r in ipairs(ok and list or {}) do
+    for _, sl in ipairs(r.group.slots) do best[sl] = r.list[1] end
+  end
+  return best
+end
+
+local function updateArmory()
+  local a, s, acc = hub.armory, skin(), accent()
+  local best = bestBySlot()
+  local advice = {}
+  local okA, adv = pcall(ns.EnchantAdvice, ns)
+  for _, x in ipairs(okA and adv or {}) do advice[x.slot] = x end
+  for slot, b in pairs(a.slots) do
+    local link = slotLink(slot)
+    if link then
+      local id = ns.GetItemID(link)
+      local _, q = itemName(id, link)
+      local qc = QCOLOR[q or 1] or QCOLOR[1]
+      b.icon:SetTexture(itemIcon(id, link)); b.border:SetVertexColor(qc[1], qc[2], qc[3], 1)
+      b.ilvl:SetText(ns.GetItemLevel(link) or "")
+    else
+      b.icon:SetTexture(b.emptyTex); b.border:SetVertexColor(rgb(s.border)); b.ilvl:SetText("")
+    end
+    local locked = ns.SLOT_NAMES[slot] and ns:IsLocked(slot)
+    b.icon:SetDesaturated(locked and true or false)
+    local x = advice[slot]
+    if x and x.status == "missing" then b.dot:Show() else b.dot:Hide() end
+    local up = best[slot]
+    if locked then b.gain:SetText("verrouillé"); b.gain:SetTextColor(rgb(s.muted))
+    elseif up then b.gain:SetText(string.format("+%.0f %%", up.pct)); b.gain:SetTextColor(0.3, 1, 0.4)
+    else b.gain:SetText("") end
+    if hub.selKey == "slot:" .. slot then b.glow:SetVertexColor(acc[1], acc[2], acc[3], 0.55); b.glow:Show() else b.glow:Hide() end
+  end
+  a.halo:SetVertexColor(acc[1], acc[2], acc[3], 0.12)
+  pcall(a.model.SetUnit, a.model, "player")
+  local okP, p = pcall(ns.Progress, ns)
+  if okP and p then
+    a.summary:SetText(string.format("iLvl moyen %.1f  ·  %.0f %% du meilleur possible en jeu", p.ilvl or 0, p.pct or 0))
+    a.summary:SetTextColor(rgb(s.muted))
+  end
+end
+
+local function slotDetail(slot)
+  local link = slotLink(slot)
+  local id = link and ns.GetItemID(link)
+  local name, q = nil, 0
+  if link then name, q = itemName(id, link) end
+  local ilvl = link and ns.GetItemLevel(link)
+  local info = { icon = link and itemIcon(id, link) or hub.armory.slots[slot].emptyTex, name = name or (slotLabel(slot) .. " — vide"), q = q,
+    kind = slotLabel(slot) .. (ilvl and (" · iLvl " .. ilvl) or ""), tags = {}, lines = {} }
+  if not ns.SLOT_NAMES[slot] then
+    info.lines[1] = { "Emplacement", "Sans effet sur les caractéristiques : l'addon ne le compare pas." }
+    if link then info.secondary = { "Lien dans le chat", function() linkInChat(link) end } end
+    setDetail(info)
+    return
+  end
+  local okA, adv = pcall(ns.EnchantAdvice, ns)
+  local x
+  for _, e in ipairs(okA and adv or {}) do if e.slot == slot then x = e end end
+  if x then
+    if x.status == "missing" then
+      info.tags[#info.tags + 1] = { "Sans enchantement", { 1, 0.35, 0.35 } }
+      info.lines[#info.lines + 1] = { "Enchantement", "aucun → " .. ns:EnchantName(x.best), { 1, 0.6, 0.6 } }
+    elseif x.status == "better" then
+      info.tags[#info.tags + 1] = { "Enchantement à revoir", accent() }
+      info.lines[#info.lines + 1] = { "Enchantement", ns:EnchantName(x.cur) .. " → " .. ns:EnchantName(x.best) }
+    else
+      info.lines[#info.lines + 1] = { "Enchantement", x.cur and ns:EnchantName(x.cur) or "enchanté", { 0.3, 1, 0.4 } }
+    end
+  end
+  if ns:IsLocked(slot) then info.tags[#info.tags + 1] = { "Verrouillé", skin().muted } end
+  local up = bestBySlot()[slot]
+  if up then
+    info.tags[#info.tags + 1] = { string.format("+%.0f %% possible", up.pct), { 0.3, 1, 0.4 } }
+    info.lines[#info.lines + 1] = { "Meilleure amélioration", itemName(up.d.id) .. "\n" .. ns:SourceText(up.d) }
+  else
+    info.lines[#info.lines + 1] = { "Amélioration", "Tu portes déjà le meilleur disponible.", { 0.3, 1, 0.4 } }
+  end
+  info.primary = { "Voir les améliorations", function() hub.filterSlot = slot; hub.category = "all"; ns:ShowHub("upgrades") end }
+  info.secondary = { ns:IsLocked(slot) and "Libérer l'emplacement" or "Verrouiller l'emplacement", function() ns:ToggleLock(slot); ns:RefreshHub() end }
+  setDetail(info)
+end
+
+showDetail = function(d)
+  if not d then return setDetail(nil) end
+  setDetail(itemDetail(d))
+end
+
+---------------------------------------------------------------------------
+-- Recherche de l'en-tête : la page qui la reçoit
+---------------------------------------------------------------------------
+local resetScroll
+local function searchTarget()
+  if hub.page == "settings" or hub.page == "lookup" then return hub.page end
+  if hub.page == "guild" and hub.gtab == "crafts" then return "guild" end
+  return "lookup"
+end
+local function onSearch(q)
+  local target = searchTarget()
+  if target ~= hub.page then hub.selKey = false end
+  hub.page = target -- (sans passer par le changement de page, qui viderait la recherche)
+  hub.query = q
+  resetScroll()
+  ns:ShowHub(target)
+end
+local function styleSearch(sb)
+  local s, a = skin(), accent()
+  sb.box:SetColors(s.panel, sb.focus and a or s.border)
+  sb:SetTextColor(rgb(s.text))
+  sb.hint:SetTextColor(rgb(s.muted))
+  local empty = sb:GetText() == ""
+  if empty then sb.hint:Show(); sb.clear:Hide() else sb.hint:Hide(); sb.clear:Show() end
+  sb.icon:SetVertexColor(rgb(sb.focus and a or s.muted))
 end
 
 ---------------------------------------------------------------------------
 -- Construction de la fenêtre
 ---------------------------------------------------------------------------
 local function build()
-  local s = skin()
-  local f = CreateFrame("Frame", "WFOHubFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  local f = CreateFrame("Frame", "WFOHubFrame", UIParent)
   f:SetSize(W, H)
   f:SetPoint("CENTER")
   f:SetFrameStrata("HIGH")
+  if f.SetToplevel then f:SetToplevel(true) end
   f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
-  f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
-  f:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
-    local p, _, rp, x, y = self:GetPoint()
-    ns.db.hubPos = { p, rp, x, y }
-  end)
   f:Hide()
   tinsert(UISpecialFrames, "WFOHubFrame")
-  paint(f, s.bg)
+  -- Champs lus avant d'être remplis (false plutôt que nil)
+  f.selKey, f.selData, f.detailOn, f.detailEmpty, f.thumb = false, false, false, false, false
+  shadow(f)
+  f.frameBox = box(f, "BACKGROUND", 10)
 
-  -- Barre de titre
-  local top = frame(f, s.panel)
-  top:SetPoint("TOPLEFT", 1, -1); top:SetPoint("TOPRIGHT", -1, -1); top:SetHeight(40)
-  f.logo = top:CreateTexture(nil, "ARTWORK")
-  f.logo:SetSize(26, 26); f.logo:SetPoint("LEFT", 10, 0)
-  f.logo:SetTexture("Interface\\Icons\\INV_Misc_Gear_01")
-  f.title = text(top, "GameFontNormalLarge")
-  f.title:SetPoint("LEFT", f.logo, "RIGHT", 8, 6)
-  f.title:SetText("WOW FOREVER OPTIMIZER")
-  f.subtitle = text(top, "GameFontHighlightSmall")
-  f.subtitle:SetPoint("LEFT", f.logo, "RIGHT", 8, -8)
-  local close = CreateFrame("Button", nil, top, "UIPanelCloseButton")
-  close:SetPoint("RIGHT", -4, 0)
-  close:SetScript("OnClick", function() f:Hide() end)
-  f.accentLine = top:CreateTexture(nil, "OVERLAY")
-  f.accentLine:SetTexture("Interface\\Buttons\\WHITE8x8")
-  f.accentLine:SetPoint("BOTTOMLEFT"); f.accentLine:SetPoint("BOTTOMRIGHT"); f.accentLine:SetHeight(2)
-
-  -- Navigation
-  local nav = frame(f, s.panel)
-  nav:SetPoint("TOPLEFT", 1, -42); nav:SetPoint("BOTTOMLEFT", 1, 1); nav:SetWidth(NAV_W)
-  f.navButtons = {}
-  local y = -10
-  for _, p in ipairs(PAGES) do
-    local b = CreateFrame("Button", nil, nav, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    b:SetSize(NAV_W - 16, 32)
-    b:SetPoint("TOPLEFT", 8, y)
-    paint(b, s.row)
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetSize(22, 22); b.icon:SetPoint("LEFT", 6, 0); b.icon:SetTexture(p[3])
-    b.label = text(b, "GameFontHighlight")
-    b.label:SetPoint("LEFT", b.icon, "RIGHT", 8, 0)
-    b.label:SetText(p[2])
-    b:SetScript("OnClick", function() ns:ShowHub(p[1]) end)
-    b:SetScript("OnEnter", function(self) if self.SetBackdropBorderColor then self:SetBackdropBorderColor(unpack(accent())) end end)
-    b:SetScript("OnLeave", function(self) if self.SetBackdropBorderColor and f.page ~= p[1] then self:SetBackdropBorderColor(unpack(skin().border)) end end)
-    f.navButtons[p[1]] = b
-    y = y - 36
+  -- Bannière : ciel étoilé, médaillon, nom, recherche et boutons
+  local hd = CreateFrame("Frame", nil, f)
+  hd:SetPoint("TOPLEFT", 1, -1); hd:SetPoint("TOPRIGHT", -1, -1); hd:SetHeight(HEADER_H)
+  hd:EnableMouse(true); hd:RegisterForDrag("LeftButton")
+  hd:SetScript("OnDragStart", function() f:StartMoving() end)
+  hd:SetScript("OnDragStop", function()
+    f:StopMovingOrSizing()
+    local p, _, rp, x, y = f:GetPoint()
+    ns.db.hubPos = { p, rp, x, y }
+  end)
+  f.header = hd
+  hd.base = roundRect(hd, "BACKGROUND", 2, 9) -- coins du haut arrondis…
+  hd.baseLow = hd:CreateTexture(nil, "BACKGROUND", nil, 2); hd.baseLow:SetTexture(WHITE) -- … bas droit
+  hd.baseLow:SetPoint("TOPLEFT", 0, -20); hd.baseLow:SetPoint("BOTTOMRIGHT", 0, 0)
+  hd.art = hd:CreateTexture(nil, "BACKGROUND", nil, 3); hd.art:SetTexture(MEDIA .. "stars")
+  hd.art:SetPoint("TOPLEFT", 0, 0); hd.art:SetPoint("BOTTOMRIGHT", 0, 0)
+  hd.art:SetTexCoord(0, 1, 0, HEADER_H / ((W - 2) * 128 / 1024))
+  hd.fadeL = fade(hd, "BACKGROUND", 4, "right"); hd.fadeL:SetPoint("TOPLEFT"); hd.fadeL:SetPoint("BOTTOMLEFT"); hd.fadeL:SetWidth(440)
+  hd.fadeB = fade(hd, "BACKGROUND", 5, "up"); hd.fadeB:SetPoint("BOTTOMLEFT"); hd.fadeB:SetPoint("BOTTOMRIGHT"); hd.fadeB:SetHeight(28)
+  hd.line = hd:CreateTexture(nil, "ARTWORK"); hd.line:SetTexture(WHITE); hd.line:SetHeight(1)
+  hd.line:SetPoint("BOTTOMLEFT", 0, 0); hd.line:SetPoint("BOTTOMRIGHT", 0, 0)
+  hd.glow = hd:CreateTexture(nil, "ARTWORK", nil, 0); hd.glow:SetTexture(MEDIA .. "glow"); hd.glow:SetSize(120, 120); hd.glow:SetPoint("CENTER", hd, "LEFT", 48, 0)
+  hd.medal = hd:CreateTexture(nil, "ARTWORK", nil, 1); hd.medal:SetTexture(MEDIA .. "medallion"); hd.medal:SetSize(56, 56); hd.medal:SetPoint("CENTER", hd, "LEFT", 48, 0)
+  hd.logo = hd:CreateTexture(nil, "ARTWORK", nil, 2); hd.logo:SetTexture("Interface\\Icons\\INV_Misc_Gear_01"); hd.logo:SetPoint("CENTER", hd.medal, "CENTER")
+  local masked = false
+  if hd.CreateMaskTexture then
+    local ok, m = pcall(hd.CreateMaskTexture, hd)
+    if ok and m and hd.logo.AddMaskTexture then
+      m:SetTexture(MEDIA .. "circle", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+      m:SetAllPoints(hd.logo)
+      hd.logo:AddMaskTexture(m)
+      masked = true
+    end
   end
-  f.version = text(nav, "GameFontDisableSmall")
-  f.version:SetPoint("BOTTOMLEFT", 10, 10)
-  f.version:SetText("v" .. ((C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or ""))
+  if masked then hd.logo:SetSize(42, 42) else hd.logo:SetSize(30, 30); hd.logo:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+  hd.brand = text(hd, "GameFontNormal", 20, "bold"); hd.brand:SetPoint("LEFT", hd.medal, "RIGHT", 14, 9); hd.brand:SetText("WOW FOREVER")
+  hd.tagline = text(hd, "GameFontHighlightSmall", 11); hd.tagline:SetPoint("TOPLEFT", hd.brand, "BOTTOMLEFT", 1, -4)
+  f.title, f.subtitle = hd.brand, hd.tagline
 
-  -- Contenu
+  -- Boutons de droite : taille, thème, fermer
+  local function cycleSkin()
+    local cur = (ns.db.skin or "night")
+    local idx = 1
+    for i, k in ipairs(SKIN_ORDER) do if k == cur then idx = i end end
+    ns.db.skin = SKIN_ORDER[idx % #SKIN_ORDER + 1]
+    ns:RebuildHub()
+  end
+  local function setScale(v)
+    ns.db.hubScale = math.max(0.7, math.min(1.5, v))
+    f:SetScale(ns.db.hubScale)
+    f.scaleText:SetText(string.format("%d %%", math.floor(ns.db.hubScale * 100 + 0.5)))
+  end
+  local close = makeButton(hd, "×", 30, 30, function() f:Hide() end, "ghost"); close:SetPoint("RIGHT", -14, 0)
+  setFont(close.text, "regular", 20); close.tip = "Fermer (Échap)"
+  local theme = makeButton(hd, "Thème", 62, 30, cycleSkin, "ghost"); theme:SetPoint("RIGHT", close, "LEFT", -4, 0)
+  theme.tip = "Changer de thème : Nuit étoilée, Taverne, Émeraude, Graphite"
+  local plus = makeButton(hd, "+", 28, 30, function() setScale((ns.db.hubScale or 1) + 0.05) end, "ghost"); plus:SetPoint("RIGHT", theme, "LEFT", -6, 0)
+  plus.tip = "Agrandir la fenêtre"
+  f.scaleText = text(hd, "GameFontHighlightSmall", 11, "medium"); f.scaleText:SetWidth(42); f.scaleText:SetJustifyH("CENTER")
+  f.scaleText:SetPoint("RIGHT", plus, "LEFT", 0, 0)
+  local minus = makeButton(hd, "−", 28, 30, function() setScale((ns.db.hubScale or 1) - 0.05) end, "ghost"); minus:SetPoint("RIGHT", f.scaleText, "LEFT", 0, 0)
+  minus.tip = "Réduire la fenêtre"
+  f.headerButtons = { close, theme, plus, minus }
+
+  -- Recherche (objets du jeu, réglages, recettes de la guilde)
+  local sb = CreateFrame("EditBox", "WFOHubSearch", hd)
+  sb:SetSize(250, 32); sb:SetPoint("RIGHT", minus, "LEFT", -12, 0)
+  sb:SetAutoFocus(false); sb:SetMaxLetters(60)
+  setFont(sb, "regular", 13)
+  sb:SetTextInsets(30, 28, 0, 0)
+  sb.focus = false
+  sb.box = box(sb, "BACKGROUND", 8)
+  sb.icon = sb:CreateTexture(nil, "ARTWORK"); sb.icon:SetTexture("Interface\\Common\\UI-Searchbox-Icon"); sb.icon:SetSize(14, 14); sb.icon:SetPoint("LEFT", 10, -1)
+  sb.hint = text(sb, "GameFontHighlight", 12); sb.hint:SetPoint("LEFT", 30, 0)
+  sb.clear = makeButton(sb, "×", 22, 22, function() sb:SetText(""); sb:ClearFocus(); onSearch("") end, "ghost"); sb.clear:SetPoint("RIGHT", -4, 0)
+  sb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  sb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  sb:SetScript("OnEditFocusGained", function(self) self.focus = true; styleSearch(self) end)
+  sb:SetScript("OnEditFocusLost", function(self) self.focus = false; styleSearch(self) end)
+  sb:SetScript("OnTextChanged", function(self, user) styleSearch(self); if user then onSearch(self:GetText()) end end)
+  f.searchBox = sb
+
+  -- Navigation par sections
+  local nav = CreateFrame("Frame", nil, f)
+  nav:SetPoint("TOPLEFT", 1, -HEADER_H - 1); nav:SetPoint("BOTTOMLEFT", 1, 1); nav:SetWidth(NAV_W)
+  nav.bgRound = roundRect(nav, "BACKGROUND", 1, 9) -- seul le coin bas gauche reste arrondi
+  nav.bgTop = nav:CreateTexture(nil, "BACKGROUND", nil, 1); nav.bgTop:SetTexture(WHITE); nav.bgTop:SetPoint("TOPLEFT"); nav.bgTop:SetPoint("BOTTOMRIGHT", 0, 20)
+  nav.bgRight = nav:CreateTexture(nil, "BACKGROUND", nil, 1); nav.bgRight:SetTexture(WHITE); nav.bgRight:SetPoint("TOPLEFT", NAV_W / 2, 0); nav.bgRight:SetPoint("BOTTOMRIGHT")
+  nav.edge = nav:CreateTexture(nil, "ARTWORK"); nav.edge:SetTexture(WHITE); nav.edge:SetWidth(1); nav.edge:SetPoint("TOPRIGHT"); nav.edge:SetPoint("BOTTOMRIGHT")
+  f.nav = nav
+  f.navButtons, f.navSections = {}, {}
+  local y = -12
+  for _, n in ipairs(NAV) do
+    if n.section then
+      local t = text(nav, "GameFontHighlightSmall", 11, "medium"); t:SetPoint("TOPLEFT", 22, y - 8); t:SetText(n.section)
+      f.navSections[#f.navSections + 1] = t
+      y = y - 28
+    else
+      local b = CreateFrame("Button", nil, nav)
+      b:SetSize(NAV_W - 16, 30); b:SetPoint("TOPLEFT", 8, y)
+      b.hover = false
+      b.bg = roundRect(b, "BACKGROUND", 0, 6); b.bg:SetShown(false)
+      b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetTexture(WHITE); b.bar:SetWidth(3)
+      b.bar:SetPoint("TOPLEFT", -8, -3); b.bar:SetPoint("BOTTOMLEFT", -8, 3); b.bar:Hide()
+      b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(18, 18); b.icon:SetPoint("LEFT", 12, 0); b.icon:SetTexture(n[3]); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      b.label = text(b, "GameFontHighlight", 13, "medium"); b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0); b.label:SetText(n[2])
+      b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(28, 18); b.badge:SetPoint("RIGHT", -8, 0)
+      b.badge.box = roundRect(b.badge, "ARTWORK", 0, 9)
+      b.badge.text = text(b.badge, "GameFontHighlightSmall", 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
+      b.badge:Hide()
+      b.key = n[1]
+      b:SetScript("OnClick", function() ns:ShowHub(n[1]) end)
+      b:SetScript("OnEnter", function(self) self.hover = true; if hub then ns.StyleNavButton(self) end end)
+      b:SetScript("OnLeave", function(self) self.hover = false; if hub then ns.StyleNavButton(self) end end)
+      f.navButtons[n[1]] = b
+      y = y - 32
+    end
+  end
+  f.version = text(nav, "GameFontHighlightSmall", 11)
+  f.version:SetPoint("BOTTOMLEFT", 22, 18)
+  f.version:SetText("Version " .. ((C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or ""))
+  f.versionPill = pill(nav); f.versionPill:SetPoint("LEFT", f.version, "RIGHT", 8, 0)
+
+  -- Pied de fenêtre : actions, profil, fermer
+  local ft = CreateFrame("Frame", nil, f)
+  ft:SetPoint("BOTTOMLEFT", NAV_W + 1, 1); ft:SetPoint("BOTTOMRIGHT", -1, 1); ft:SetHeight(FOOTER_H)
+  ft.line = ft:CreateTexture(nil, "ARTWORK"); ft.line:SetTexture(WHITE); ft.line:SetHeight(1)
+  ft.line:SetPoint("TOPLEFT", PAD, 0); ft.line:SetPoint("TOPRIGHT", -PAD, 0)
+  f.footer, f.footerButtons = ft, {}
+  local prev
+  for _, act in ipairs({ { "Rapport détaillé", function() ns:ShowReport() end }, { "Guide", function() ns:ShowGuide() end },
+      { "Exporter", function() ns:ShowExport() end }, { "Recharger l'interface", function() ReloadUI() end } }) do
+    local b = makeButton(ft, act[1], 110, 28, act[2], "ghost")
+    local tw = b.text:GetStringWidth()
+    b:SetWidth((ns.isNum(tw) and tw > 0) and math.ceil(tw + 20) or 110)
+    if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0) else b:SetPoint("LEFT", PAD - 10, 0) end
+    prev = b
+    f.footerButtons[#f.footerButtons + 1] = b
+  end
+  f.closeButton = makeButton(ft, "Fermer", 84, 30, function() f:Hide() end, "secondary"); f.closeButton:SetPoint("RIGHT", -PAD, 0)
+  f.profileText = text(ft, "GameFontHighlightSmall", 11, "medium"); f.profileText:SetPoint("RIGHT", f.closeButton, "LEFT", -14, 0)
+  f.profileText:SetJustifyH("RIGHT"); f.profileText:SetWidth(230); f.profileText:SetWordWrap(false)
+
+  -- Contenu : titre, sous-titre, onglets, liste
   local body = CreateFrame("Frame", nil, f)
-  body:SetPoint("TOPLEFT", NAV_W + 12, -52); body:SetPoint("BOTTOMRIGHT", -12, 12)
+  body:SetPoint("TOPLEFT", NAV_W + PAD, -(HEADER_H + 16)); body:SetPoint("BOTTOMRIGHT", -PAD, FOOTER_H + 8)
   f.body = body
-  f.pageTitle = text(body, "GameFontNormalLarge")
-  f.pageTitle:SetPoint("TOPLEFT", 0, 0)
-  f.pageSub = text(body, "GameFontHighlightSmall")
-  f.pageSub:SetPoint("TOPLEFT", 0, -22)
-  f.pageSub:SetPoint("RIGHT", body, "RIGHT", 0, 0)
-
-  -- Barre d'outils (boutons de page, filtres, recherche)
+  f.pageTitle = text(body, "GameFontNormalLarge", 22, "bold"); f.pageTitle:SetPoint("TOPLEFT", 0, 0)
+  f.pageSub = text(body, "GameFontHighlightSmall", 12); f.pageSub:SetPoint("TOPLEFT", 0, -31); f.pageSub:SetPoint("RIGHT", body, "RIGHT", 0, 0)
+  f.pageSub:SetWordWrap(false)
   f.toolbar = CreateFrame("Frame", nil, body)
-  f.toolbar:SetPoint("TOPLEFT", 0, -44); f.toolbar:SetPoint("TOPRIGHT", 0, -44); f.toolbar:SetHeight(26)
+  f.toolbar:SetPoint("TOPLEFT", 0, -55); f.toolbar:SetPoint("TOPRIGHT", 0, -55); f.toolbar:SetHeight(30)
+  f.toolLine = body:CreateTexture(nil, "ARTWORK"); f.toolLine:SetTexture(WHITE); f.toolLine:SetHeight(1)
+  f.toolLine:SetPoint("TOPLEFT", 0, -87); f.toolLine:SetPoint("TOPRIGHT", 0, -87)
   f.toolButtons = {}
 
-  -- Cartes de résumé (accueil)
+  -- Tuiles de l'accueil
   f.cards = {}
   for i = 1, 4 do
-    local c = frame(body, s.panel)
-    c:SetSize((W - NAV_W - 24 - 30) / 4, 62)
-    c.value = text(c, "GameFontNormalHuge")
-    c.value:SetPoint("TOPLEFT", 10, -8)
-    c.label = text(c, "GameFontHighlightSmall")
-    c.label:SetPoint("BOTTOMLEFT", 10, 8)
+    local c = CreateFrame("Frame", nil, body)
+    c:SetSize((BODY_W - 36) / 4, 76)
+    c.box = box(c, "BACKGROUND", 8)
+    c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(26, 26); c.icon:SetPoint("TOPRIGHT", -12, -12); c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    c.value = text(c, "GameFontNormalHuge", 24, "bold"); c.value:SetPoint("TOPLEFT", 14, -11)
+    c.label = text(c, "GameFontHighlightSmall", 11); c.label:SetPoint("BOTTOMLEFT", 14, 12); c.label:SetPoint("RIGHT", c, "RIGHT", -10, 0)
+    c.label:SetWordWrap(false)
+    c.bar = c:CreateTexture(nil, "ARTWORK"); c.bar:SetTexture(WHITE); c.bar:SetHeight(3); c.bar:SetPoint("BOTTOMLEFT", 8, 4)
     c:Hide()
     f.cards[i] = c
   end
 
-  -- Liste défilante
+  -- Liste défilante (barre de défilement fine)
   local sf = CreateFrame("ScrollFrame", "WFOHubScroll", body, "UIPanelScrollFrameTemplate")
-  sf:SetPoint("TOPLEFT", 0, -76); sf:SetPoint("BOTTOMRIGHT", -24, 0)
   local content = CreateFrame("Frame", nil, sf)
-  content:SetSize(W - NAV_W - 60, 10)
+  content:SetSize(BODY_W - 20, 10)
   sf:SetScrollChild(content)
   f.scroll, f.content, f.rows = sf, content, {}
-  -- Texte libre (progression, aide)
-  f.free = text(content, "GameFontHighlight")
+  local bar = (type(sf.ScrollBar) == "table" and sf.ScrollBar) or _G["WFOHubScrollScrollBar"]
+  if type(bar) == "table" then
+    local bname = bar.GetName and bar:GetName()
+    for _, k in ipairs({ "ScrollUpButton", "ScrollDownButton" }) do
+      local btn = (type(bar[k]) == "table" and bar[k]) or (bname and _G[bname .. k])
+      if btn then btn:SetAlpha(0); btn:EnableMouse(false) end
+    end
+    local thumb = bar.GetThumbTexture and bar:GetThumbTexture()
+    for _, rg in ipairs({ bar:GetRegions() }) do if rg ~= thumb and rg.SetAlpha then rg:SetAlpha(0) end end
+    if thumb then thumb:SetTexture(WHITE); thumb:SetWidth(4); f.thumb = thumb end
+  end
+  f.free = text(content, "GameFontHighlight", 13)
   f.free:SetPoint("TOPLEFT", 4, -4)
-  f.free:SetWidth(W - NAV_W - 70)
+  f.free:SetWidth(BODY_W - 40)
   f.free:SetJustifyV("TOP")
-  if f.free.SetSpacing then f.free:SetSpacing(3) end
+  if f.free.SetSpacing then f.free:SetSpacing(4) end
+
+  f.detail = buildDetail(f)
+  f.armory = buildArmory(f)
 
   if ns.db.hubPos then
     local p = ns.db.hubPos
     f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
   end
   f:SetScale(ns.db.hubScale or 1)
+  f.scaleText:SetText(string.format("%d %%", math.floor((ns.db.hubScale or 1) * 100 + 0.5)))
   return f
+end
+
+---------------------------------------------------------------------------
+-- Couleurs du thème sur toute la fenêtre
+---------------------------------------------------------------------------
+function ns.StyleNavButton(b)
+  local s, a = skin(), accent()
+  local on = hub.page == b.key
+  if on then b.bg:SetColor(rgb(s.hover)); b.bg:SetShown(true)
+  elseif b.hover then b.bg:SetColor(rgb(s.hover, 0.55)); b.bg:SetShown(true)
+  else b.bg:SetShown(false) end
+  b.bar:SetVertexColor(rgb(a))
+  if on then b.bar:Show() else b.bar:Hide() end
+  b.label:SetTextColor(rgb(on and a or s.text))
+  b.icon:SetDesaturated(not on and not b.hover)
+  b.icon:SetAlpha((on or b.hover) and 1 or 0.7)
+  b.badge.box:SetColor(rgb(on and a or s.border))
+  if on then b.badge.text:SetTextColor(0.1, 0.08, 0.04) else b.badge.text:SetTextColor(rgb(s.text)) end
 end
 
 local function applySkin()
   local s, a = skin(), accent()
-  paint(hub, s.bg)
-  hub.accentLine:SetVertexColor(a[1], a[2], a[3], 1)
-  hub.title:SetTextColor(a[1], a[2], a[3])
-  for k, b in pairs(hub.navButtons) do
-    paint(b, k == hub.page and s.panel or s.row, k == hub.page and a or s.border)
-    b.label:SetTextColor(unpack(k == hub.page and a or s.text))
+  hub.frameBox:SetColors(s.bg, s.border)
+  local hd = hub.header
+  hd.base:SetColor(rgb(s.header)); hd.baseLow:SetVertexColor(rgb(s.header))
+  hd.art:SetVertexColor(s.art[1], s.art[2], s.art[3], s.artA)
+  hd.fadeL:SetVertexColor(rgb(s.header)); hd.fadeB:SetVertexColor(rgb(s.bg))
+  hd.line:SetVertexColor(a[1], a[2], a[3], 0.3)
+  hd.glow:SetVertexColor(a[1], a[2], a[3], 0.22)
+  hd.brand:SetTextColor(rgb(s.text)); hd.tagline:SetTextColor(rgb(s.muted))
+  for _, b in ipairs(hub.headerButtons) do b:Restyle() end
+  hub.scaleText:SetTextColor(rgb(s.muted))
+  styleSearch(hub.searchBox)
+  hub.searchBox.clear:Restyle()
+  local nav = hub.nav
+  nav.bgRound:SetColor(rgb(s.side)); nav.bgTop:SetVertexColor(rgb(s.side)); nav.bgRight:SetVertexColor(rgb(s.side))
+  nav.edge:SetVertexColor(rgb(s.border, 0.8))
+  for _, t in ipairs(hub.navSections) do t:SetTextColor(rgb(s.muted)) end
+  for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
+  hub.version:SetTextColor(rgb(s.muted)); hub.versionPill:Set("Forever", a)
+  hub.footer.line:SetVertexColor(rgb(s.border, 0.8))
+  for _, b in ipairs(hub.footerButtons) do b:Restyle() end
+  hub.closeButton:Restyle()
+  hub.profileText:SetTextColor(rgb(s.muted))
+  hub.pageTitle:SetTextColor(rgb(s.text)); hub.pageSub:SetTextColor(rgb(s.muted))
+  hub.toolLine:SetVertexColor(rgb(s.border, 0.8))
+  for _, b in ipairs(hub.toolButtons) do b:Restyle() end
+  for _, c in ipairs(hub.cards) do c.box:SetColors(s.panel, s.border) end
+  local p = hub.detail
+  p.box:SetColors(s.panel, s.border)
+  p.art:SetVertexColor(s.art[1], s.art[2], s.art[3], s.artA * 0.8)
+  p.artFade:SetVertexColor(rgb(s.panel))
+  p.primary:Restyle(); p.secondary:Restyle()
+  if hub.thumb then hub.thumb:SetVertexColor(a[1], a[2], a[3], 0.55) end
+  hub.free:SetTextColor(rgb(s.text))
+end
+
+-- Compteurs de la navigation (calculs déjà en cache)
+local function updateBadges()
+  local counts = {}
+  local ok, ups = pcall(ns.AllUpgrades, ns)
+  if ok and type(ups) == "table" and #ups > 0 then counts.upgrades = #ups end
+  local ok2, set = pcall(ns.ComputeBestSet, ns)
+  if ok2 and type(set) == "table" and set.changes and #set.changes > 0 then counts.home = #set.changes end
+  local n = 0
+  for _ in pairs(ns:Wishlist()) do n = n + 1 end
+  if n > 0 then counts.wish = n end
+  if ns.AHUpgrades then
+    local ok3, ah = pcall(ns.AHUpgrades, ns)
+    if ok3 and type(ah) == "table" and #ah > 0 then counts.ah = #ah end
+  end
+  for key, b in pairs(hub.navButtons) do
+    local c = counts[key]
+    if c then
+      b.badge.text:SetText(c > 99 and "99+" or tostring(c))
+      local tw = b.badge.text:GetStringWidth()
+      b.badge:SetWidth(math.max(22, ((ns.isNum(tw) and tw > 0) and tw or 14) + 12))
+      b.badge:Show()
+    else
+      b.badge:Hide()
+    end
   end
 end
 
@@ -358,40 +1122,69 @@ end
 local function clearToolbar()
   for _, b in ipairs(hub.toolButtons) do b:Hide() end
 end
+-- Nouvelle liste (page, catégorie, onglet, recherche) : on repart du haut
+resetScroll = function()
+  if hub.scroll.SetVerticalScroll then hub.scroll:SetVerticalScroll(0) end
+end
+-- « active » booléen : onglet ou bascule (souligné) ; nil : bouton d'action (contour)
 local function toolButton(i, label, w, onClick, active)
   local b = hub.toolButtons[i]
-  if not b then b = flatButton(hub.toolbar, label, w, 24, onClick); hub.toolButtons[i] = b end
-  b:SetWidth(w)
+  if not b then b = makeButton(hub.toolbar, label, w, 28, onClick, "secondary"); hub.toolButtons[i] = b end
+  b.style = (active == nil) and "secondary" or "tab"
   b.text:SetText(label)
+  -- Largeur mesurée sur le texte affiché
+  local tw = b.text.GetStringWidth and b.text:GetStringWidth()
+  b:SetWidth((ns.isNum(tw) and tw > 0) and math.ceil(tw + (b.style == "tab" and 22 or 28)) or w)
   b:SetScript("OnClick", onClick)
+  b.hover = false
+  -- Les boutons sont partagés entre les pages : celui que la page HV désactive doit revivre ailleurs
+  b:SetUsable(true)
   b:ClearAllPoints()
-  if i == 1 then b:SetPoint("LEFT", 0, 0) else b:SetPoint("LEFT", hub.toolButtons[i - 1], "RIGHT", 4, 0) end
+  if i == 1 then b:SetPoint("LEFT", 0, 0)
+  else
+    local prevB = hub.toolButtons[i - 1]
+    b:SetPoint("LEFT", prevB, "RIGHT", (b.style ~= prevB.style) and 14 or (b.style == "tab" and 2 or 6), 0)
+  end
   b:SetActive(active and true or false)
   b:Show()
   return b
+end
+
+local function placeList(top)
+  hub.scroll:ClearAllPoints()
+  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, top or LIST_TOP)
+  hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", hub.detailOn and -(DETAIL_W + DETAIL_GAP + 16) or -16, 0)
 end
 
 local function showRows(list, emptyText)
   local content = hub.content
   for _, r in ipairs(hub.rows) do r:Hide() end
   hub.free:SetText("")
-  local width = hub.scroll:GetWidth() > 0 and hub.scroll:GetWidth() or (W - NAV_W - 60)
+  local width = hub.scroll:GetWidth()
+  if not (ns.isNum(width) and width > 0) then width = BODY_W - 16 - (hub.detailOn and (DETAIL_W + DETAIL_GAP) or 0) end
   content:SetWidth(width)
+  local y = 0
+  hub.selData = false
   for i, d in ipairs(list) do
     local r = hub.rows[i]
     if not r then r = makeRow(content); hub.rows[i] = r end
+    local h = d.header and HEAD_ROW_H or ROW_H
+    r:SetHeight(h - 2)
     r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+    r:SetPoint("TOPLEFT", 0, -y)
     r:SetPoint("RIGHT", content, "RIGHT", 0, 0)
     fillRow(r, d)
+    if hub.selKey and not d.header and rowKey(d) == hub.selKey then hub.selData = d end
+    y = y + h
   end
-  if #list == 0 and emptyText then hub.free:SetText(emptyText) end
-  content:SetHeight(math.max(10, #list * ROW_H))
+  if #list == 0 and emptyText then hub.free:SetText(emptyText); hub.free:SetTextColor(rgb(skin().muted)) end
+  content:SetHeight(math.max(10, y))
 end
 
 local function showText(str)
   for _, r in ipairs(hub.rows) do r:Hide() end
   hub.free:SetText(str)
+  hub.free:SetTextColor(rgb(skin().text))
   hub.content:SetHeight(hub.free:GetStringHeight() + 20)
 end
 
@@ -399,46 +1192,47 @@ local function gainRight(x)
   return string.format("+%.1f", x.gain), { 0.12, 1, 0.2 }, string.format("+%.0f %%", x.pct)
 end
 
-local function categoryOf(d)
-  local t, z = ns.ParseSource(d.src)
-  if t == "d" then
-    local kind = ns.INSTANCES and ns.INSTANCES[tonumber(z) or 0]
-    return kind == 2 and "raid" or (kind == 1 and "dungeon" or "world")
-  end
-  return ({ q = "quest", r = "rep", c = "craft", v = "vendor", p = "pvp" })[t] or "other"
-end
-
 local PAGE_FUNCS = {}
 
 PAGE_FUNCS.home = function()
   local p = ns:Progress()
   local profile = ns:GetProfile()
+  local s, a = skin(), accent()
   hub.pageTitle:SetText("Accueil")
   hub.pageSub:SetText(profile.name .. " · niveau " .. (UnitLevel("player") or "?") .. " · " .. (ns.ITEMS_COUNT or 0) .. " objets du jeu analysés")
   clearToolbar()
   toolButton(1, "Équiper le meilleur (sacs)", 170, function() ns:EquipBest() end)
-  toolButton(2, "Rapport détaillé", 120, function() ns:ShowReport() end)
-  toolButton(3, "Exporter vers le site", 140, function() ns:ShowExport() end)
-  toolButton(4, "Guide", 70, function() ns:ShowGuide() end)
+  toolButton(2, "Enregistrer le set", 130, function() ns:SaveEquipmentSet() end)
+  toolButton(3, "Ouvrir le guide", 110, function() ns:ShowGuide() end)
   local bags = ns:ComputeBestSet()
-  local values = {
-    { string.format("%.0f %%", p.pct), "Avancement (meilleur possible en jeu)" },
-    { string.format("%.1f", p.ilvl), "iLvl moyen" },
-    { tostring(#ns:MissingEnchants()), "Emplacements sans enchantement" },
-    { tostring(#bags.changes), "Améliorations dans tes sacs" },
+  local tiles = {
+    { string.format("%.0f %%", p.pct), "Avancement vers le meilleur possible", "Interface\\Icons\\Spell_ChargePositive", p.pct },
+    { string.format("%.1f", p.ilvl), "Niveau d'objet moyen", "Interface\\Icons\\INV_Chest_Plate06" },
+    { tostring(#bags.changes), "Améliorations dans tes sacs", "Interface\\Icons\\INV_Misc_Bag_08" },
+    { tostring(#ns:MissingEnchants()), "Emplacements sans enchantement", "Interface\\Icons\\INV_Enchant_EssenceMagicLarge" },
   }
+  local cw = (BODY_W - 36) / 4
   for i, c in ipairs(hub.cards) do
+    local t = tiles[i]
     c:ClearAllPoints()
-    c:SetPoint("TOPLEFT", hub.body, "TOPLEFT", (i - 1) * (c:GetWidth() + 10), -76)
-    c.value:SetText(values[i][1]); c.value:SetTextColor(unpack(accent()))
-    c.label:SetText(values[i][2]); c.label:SetTextColor(unpack(skin().muted))
-    paint(c, skin().panel)
+    c:SetPoint("TOPLEFT", hub.body, "TOPLEFT", (i - 1) * (cw + 12), LIST_TOP)
+    c.value:SetText(t[1]); c.value:SetTextColor(rgb(a))
+    c.label:SetText(t[2]); c.label:SetTextColor(rgb(s.muted))
+    c.icon:SetTexture(t[3])
+    c.box:SetColors(s.panel, s.border)
+    if t[4] then
+      c.bar:SetWidth(math.max(2, math.min(1, t[4] / 100) * (cw - 16)))
+      c.bar:SetVertexColor(rgb(a)); c.bar:Show()
+    else
+      c.bar:Hide()
+    end
     c:Show()
   end
-  hub.scroll:ClearAllPoints()
-  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, -148); hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -24, 0)
+  placeList(LIST_TOP - 88)
   local list = {}
+  local function head(label, n) list[#list + 1] = { header = label, count = n } end
   -- Rappels : sacs presque pleins, équipement abîmé
+  local todo = {}
   local free = 0
   if C_Container and C_Container.GetContainerNumFreeSlots then
     for bag = 0, (NUM_BAG_SLOTS or 4) do local ok, n = pcall(C_Container.GetContainerNumFreeSlots, bag); if ok and ns.isNum(n) then free = free + n end end
@@ -451,72 +1245,58 @@ PAGE_FUNCS.home = function()
     end
   end
   if C_Container and free <= 4 then
-    list[#list + 1] = { title = "Sacs presque pleins (" .. free .. " place(s) libre(s))", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_08",
+    todo[#todo + 1] = { title = "Sacs presque pleins (" .. free .. " place(s) libre(s))", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_08",
       sub = "Passe chez un marchand. Objets inutiles à vendre : voir le rapport détaillé.", rightColor = { 1, 0.5, 0.2 }, right = "!" }
   end
   if worst < 0.25 then
-    list[#list + 1] = { title = string.format("Équipement abîmé (%.0f %%)", worst * 100), quality = 1, icon = "Interface\\Icons\\Trade_BlackSmithing",
+    todo[#todo + 1] = { title = string.format("Équipement abîmé (%.0f %%)", worst * 100), quality = 1, icon = "Interface\\Icons\\Trade_BlackSmithing",
       sub = "Répare avant ton prochain donjon.", right = "!", rightColor = { 1, 0.3, 0.3 } }
+  end
+  if #todo > 0 then
+    head("À faire maintenant", #todo)
+    for _, x in ipairs(todo) do list[#list + 1] = x end
   end
   -- Pendant que tu es ici : améliorations qui s'obtiennent dans la zone actuelle
   local okz, here, zone = pcall(ns.ZoneUpgrades, ns, 3)
-  if okz then
+  if okz and type(here) == "table" and #here > 0 then
+    head("Pendant que tu es ici · " .. (zone or ""), #here)
     for _, x in ipairs(here) do
       local r, rc, r2 = gainRight(x)
-      list[#list + 1] = { id = x.d.id, sub = "|cffffd100Pendant que tu es ici (" .. zone .. ")|r · " .. ns:SourceText(x.d), right = r, rightColor = rc, right2 = r2, pct = x.pct }
+      list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d), right = r, rightColor = rc, right2 = r2, pct = x.pct }
     end
   end
-  for _, c in ipairs(bags.changes) do
-    list[#list + 1] = { link = c.link, id = ns.GetItemID(c.link), sub = "Dans tes sacs · remplace " .. (ns.SLOT_NAMES[c.target] or ""),
-      right = string.format("+%.1f", c.newScore - c.oldScore), rightColor = { 0.12, 1, 0.2 }, right2 = c.bound and "à équiper" or "lié quand équipé" }
+  if #bags.changes > 0 then
+    head("Dans tes sacs", #bags.changes)
+    for _, c in ipairs(bags.changes) do
+      list[#list + 1] = { link = c.link, id = ns.GetItemID(c.link), sub = "Remplace " .. (ns.SLOT_NAMES[c.target] or ""),
+        right = string.format("+%.1f", c.newScore - c.oldScore), rightColor = { 0.12, 1, 0.2 }, right2 = c.bound and "à équiper" or "lié quand équipé" }
+    end
   end
-  for i, x in ipairs(ns:AllUpgrades()) do
-    if i > 12 then break end
-    local r, rc, r2 = gainRight(x)
-    list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d), right = r, rightColor = rc, right2 = r2, pct = x.pct }
+  local ups = ns:AllUpgrades()
+  if #ups > 0 then
+    head("Meilleures améliorations à aller chercher", #ups)
+    for i, x in ipairs(ups) do
+      if i > 12 then break end
+      local r, rc, r2 = gainRight(x)
+      list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d), right = r, rightColor = rc, right2 = r2, pct = x.pct }
+    end
   end
   showRows(list, "Tu portes déjà le meilleur équipement disponible en jeu. Bravo !")
 end
 
+-- Équipement : vue armurerie (personnage en 3D et emplacements), détail de l'emplacement choisi à droite
 PAGE_FUNCS.gear = function()
   hub.pageTitle:SetText("Équipement")
-  hub.pageSub:SetText("Ton équipement emplacement par emplacement : enchantement et meilleure amélioration disponible. Alt + clic droit sur la fiche du personnage pour verrouiller.")
+  hub.pageSub:SetText("Clic sur un emplacement : enchantement et meilleure amélioration. Glisse le personnage pour le tourner.")
   clearToolbar()
-  toolButton(1, "Enregistrer le set", 130, function() ns:SaveEquipmentSet() end)
-  toolButton(2, "Équiper le meilleur", 140, function() ns:EquipBest() end)
-  local bestBySlot = {}
-  for _, r in ipairs(ns:BestInGame(1)) do
-    for _, sl in ipairs(r.group.slots) do bestBySlot[sl] = r.list[1] end
-  end
-  local advice = {}
-  for _, a in ipairs(ns:EnchantAdvice()) do advice[a.slot] = a end
-  local e = ns:Equipped()
-  local list = {}
-  for _, slot in ipairs({ 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }) do
-    local link = e.links[slot]
-    local a = advice[slot]
-    local ench = ""
-    if a then
-      if a.status == "missing" then ench = "|cffff4040Sans enchantement|r → " .. ns:EnchantName(a.best)
-      elseif a.status == "better" then ench = (ns:EnchantName(a.cur)) .. " → |cffffd100" .. ns:EnchantName(a.best) .. "|r"
-      elseif a.status == "proc" or a.status == "ok" then ench = "|cff00ff00" .. (a.cur and ns:EnchantName(a.cur) or "Enchanté") .. "|r"
-      end
-    end
-    local best = bestBySlot[slot]
-    local lock = ns:IsLocked(slot) and " |cffaaaaaa(verrouillé)|r" or ""
-    list[#list + 1] = {
-      link = link, id = link and ns.GetItemID(link),
-      title = not link and ((ns.SLOT_NAMES[slot] or "") .. " — vide") or nil, quality = 0,
-      icon = not link and "Interface\\PaperDoll\\UI-Backpack-EmptySlot" or nil,
-      sub = (ns.SLOT_NAMES[slot] or "") .. lock .. (ench ~= "" and (" · " .. ench) or ""),
-      right = best and string.format("+%.0f %%", best.pct) or "|cff00ff00meilleur|r",
-      rightColor = best and { 0.12, 1, 0.2 } or nil,
-      right2 = best and itemName(best.d.id) or (link and ("iLvl " .. (ns.GetItemLevel(link) or "?")) or ""),
-      extraTip = best and ("Meilleure amélioration : " .. itemName(best.d.id) .. " — " .. ns:SourceText(best.d)) or nil,
-      onClick = function() hub.filterSlot = slot; ns:ShowHub("upgrades") end,
-    }
-  end
-  showRows(list)
+  toolButton(1, "Équiper le meilleur", 140, function() ns:EquipBest() end)
+  toolButton(2, "Enregistrer le set", 130, function() ns:SaveEquipmentSet() end)
+  hub.scroll:Hide()
+  for _, r in ipairs(hub.rows) do r:Hide() end
+  hub.armory:Show()
+  updateArmory()
+  local slot = type(hub.selKey) == "string" and tonumber(hub.selKey:match("^slot:(%d+)$"))
+  if slot then slotDetail(slot) else setDetail(nil) end
 end
 
 PAGE_FUNCS.upgrades = function()
@@ -527,10 +1307,10 @@ PAGE_FUNCS.upgrades = function()
     "Toutes les améliorations disponibles pour ta classe, ta faction et ton niveau, de la plus forte à la plus faible.")
   clearToolbar()
   for i, c in ipairs(CATEGORIES) do
-    toolButton(i, c[2], c[1] == "all" and 44 or (#c[2] * 7 + 16), function() hub.category = c[1]; ns:ShowHub("upgrades") end, hub.category == c[1])
+    toolButton(i, c[2], c[1] == "all" and 44 or (#c[2] * 7 + 16), function() hub.category = c[1]; resetScroll(); ns:ShowHub("upgrades") end, hub.category == c[1])
   end
   if slotFilter then
-    toolButton(#CATEGORIES + 1, "× emplacement", 96, function() hub.filterSlot = nil; ns:ShowHub("upgrades") end)
+    toolButton(#CATEGORIES + 1, "× emplacement", 96, function() hub.filterSlot = nil; resetScroll(); ns:ShowHub("upgrades") end)
   end
   local list = {}
   local wantSlots
@@ -577,7 +1357,7 @@ PAGE_FUNCS.ah = function()
     or "Ouvre l'hôtel des ventes (commissaire-priseur), puis lance le scan."))
   clearToolbar()
   local b = toolButton(1, ns:IsScanning() and "Scan en cours…" or "Scanner l'hôtel des ventes", 190, function() ns:ScanAH() end, ns:IsAHOpen())
-  if b.SetEnabled then b:SetEnabled(ns:IsAHOpen() and not ns:IsScanning()) end
+  b:SetUsable(ns:IsAHOpen() and not ns:IsScanning())
   if ns.ahStatus then toolButton(2, ns.ahStatus, 220, function() end) end
   local list = {}
   for _, x in ipairs(ups) do
@@ -590,7 +1370,7 @@ end
 
 PAGE_FUNCS.wish = function()
   hub.pageTitle:SetText("Liste de souhaits")
-  hub.pageSub:SetText("Clic droit sur n'importe quel objet de la fenêtre pour l'ajouter ou le retirer. Alerte quand tu le ramasses ou quand il est en vente.")
+  hub.pageSub:SetText("Clic droit sur un objet pour l'ajouter ou le retirer. Alerte quand tu le ramasses ; prix de l'HV après un scan.")
   clearToolbar()
   local list = {}
   for id in pairs(ns:Wishlist()) do
@@ -631,36 +1411,44 @@ end
 
 PAGE_FUNCS.settings = function()
   hub.pageTitle:SetText("Réglages")
-  hub.pageSub:SetText("Clic sur une ligne pour activer / désactiver. Cherche une option avec la zone de recherche.")
+  hub.pageSub:SetText("Clic sur une ligne pour activer ou couper. La recherche en haut filtre les réglages.")
   clearToolbar()
-  local skins = { { "dark", "Sombre" }, { "night", "Nuit" }, { "emerald", "Émeraude" }, { "gold", "Doré" } }
-  for i, sk in ipairs(skins) do
-    toolButton(i, sk[2], #sk[2] * 7 + 18, function() ns.db.skin = sk[1]; ns:RebuildHub() end, (ns.db.skin or "dark") == sk[1])
+  for i, key in ipairs(SKIN_ORDER) do
+    toolButton(i, SKINS[key].label, 90, function() ns.db.skin = key; ns:RebuildHub() end, (ns.db.skin or "night") == key)
   end
-  toolButton(5, "Classe", 54, function() ns.db.accent = ns.db.accent == "class" and nil or "class"; ns:RebuildHub() end, ns.db.accent == "class")
-  toolButton(6, "−", 24, function() ns.db.hubScale = math.max(0.7, (ns.db.hubScale or 1) - 0.1); hub:SetScale(ns.db.hubScale) end)
-  toolButton(7, "+", 24, function() ns.db.hubScale = math.min(1.5, (ns.db.hubScale or 1) + 0.1); hub:SetScale(ns.db.hubScale) end)
-  local e = hub.searchBox
-  if not e then
-    e = CreateFrame("EditBox", nil, hub.toolbar, "InputBoxTemplate")
-    e:SetSize(150, 22); e:SetAutoFocus(false)
-    e:SetScript("OnTextChanged", function(self, user) if user then hub.query = self:GetText(); ns:ShowHub(hub.page); self:SetFocus() end end)
-    e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    hub.searchBox = e
-  end
-  e:ClearAllPoints(); e:SetPoint("RIGHT", hub.toolbar, "RIGHT", -4, 0)
-  if e:GetText() ~= (hub.query or "") then e:SetText(hub.query or "") end
-  e:Show()
-  local q = (hub.query or ""):lower()
+  toolButton(#SKIN_ORDER + 1, "Couleur de classe", 120, function()
+    -- (« x and nil or y » renvoie toujours y : le bouton ne se désactivait jamais)
+    if ns.db.accent == "class" then ns.db.accent = nil else ns.db.accent = "class" end
+    ns:RebuildHub()
+  end, ns.db.accent == "class")
+  local q = ns.Fold(hub.query)
+  local labels, used = {}, {}
+  for _, def in ipairs(ns.OPTION_LABELS or {}) do labels[def[1]] = def[2] end
   local list = {}
-  for _, def in ipairs(ns.OPTION_LABELS or {}) do
-    if q == "" or def[2]:lower():find(q, 1, true) then
-      local on = ns.opts[def[1]]
-      list[#list + 1] = { title = def[2], quality = 1, icon = on and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-NotReady",
-        right = on and "|cff00ff00Activé|r" or "|cff999999Désactivé|r",
-        onClick = function() ns.opts[def[1]] = not ns.opts[def[1]]; if ns.OptionsChanged then ns.OptionsChanged() end; ns:ShowHub("settings") end }
+  local function section(title, keys)
+    local rows = {}
+    for _, k in ipairs(keys) do
+      local label = labels[k]
+      if label then
+        used[k] = true
+        if q == "" or ns.Fold(label):find(q, 1, true) then
+          rows[#rows + 1] = { key = "opt:" .. k, title = label, quality = 1, icon = OPTION_ICONS[k] or "Interface\\Icons\\INV_Misc_Gear_01",
+            toggle = ns.opts[k] and true or false,
+            onClick = function() ns.opts[k] = not ns.opts[k]; if ns.OptionsChanged then ns.OptionsChanged() end; ns:ShowHub("settings") end }
+        end
+      end
+    end
+    if #rows > 0 then
+      list[#list + 1] = { header = title }
+      for _, r in ipairs(rows) do list[#list + 1] = r end
     end
   end
+  for _, sec in ipairs(OPTION_SECTIONS) do section(sec[1], sec[2]) end
+  -- Options ajoutées plus tard dans Options.lua sans section : « Autres »
+  local rest = {}
+  for _, def in ipairs(ns.OPTION_LABELS or {}) do if not used[def[1]] then rest[#rest + 1] = def[1] end end
+  section("Autres", rest)
+  local helpRows = {}
   local help = {
     { "Bouton de la minimap", "Clic : cette fenêtre · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : options" },
     { "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · survol : infobulle de l'objet" },
@@ -669,9 +1457,13 @@ PAGE_FUNCS.settings = function()
     { "Sources des données", "Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "") },
   }
   for _, h in ipairs(help) do
-    if q == "" or (h[1] .. h[2]):lower():find(q, 1, true) then
-      list[#list + 1] = { title = h[1], quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark", sub = h[2] }
+    if q == "" or ns.Fold(h[1] .. " " .. h[2]):find(q, 1, true) then
+      helpRows[#helpRows + 1] = { title = h[1], quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark", sub = h[2], tip = h[2] }
     end
+  end
+  if #helpRows > 0 then
+    list[#list + 1] = { header = "Aide" }
+    for _, r in ipairs(helpRows) do list[#list + 1] = r end
   end
   showRows(list, "Aucun réglage ne correspond.")
 end
@@ -681,46 +1473,43 @@ end
 ---------------------------------------------------------------------------
 PAGE_FUNCS.lookup = function()
   hub.pageTitle:SetText("Recherche")
-  hub.pageSub:SetText("Cherche n'importe quel objet équipable du jeu (nom anglais, ou français s'il est déjà en cache) : où l'obtenir et ce qu'il te rapporte.")
+  hub.pageSub:SetText("Tous les objets équipables du jeu (nom anglais, ou français s'il est déjà connu) : où les obtenir et ce qu'ils te rapportent.")
   clearToolbar()
   hub.lookMine = hub.lookMine == nil and true or hub.lookMine
-  toolButton(1, "Seulement pour moi", 140, function() hub.lookMine = not hub.lookMine; ns:ShowHub("lookup") end, hub.lookMine)
-  local e = hub.searchBox
-  if not e then
-    e = CreateFrame("EditBox", nil, hub.toolbar, "InputBoxTemplate")
-    e:SetSize(220, 22); e:SetAutoFocus(false)
-    e:SetScript("OnTextChanged", function(self, user) if user then hub.query = self:GetText(); ns:ShowHub(hub.page); self:SetFocus() end end)
-    e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    hub.searchBox = e
-  end
-  e:ClearAllPoints(); e:SetPoint("RIGHT", hub.toolbar, "RIGHT", -4, 0)
-  if e:GetText() ~= (hub.query or "") then e:SetText(hub.query or "") end
-  e:Show()
-  local q = (hub.query or ""):lower()
-  if #q < 3 then showRows({}, "Tape au moins 3 lettres (ex. « crown », « dague », « Valthalak »).") return end
-  local list = {}
+  toolButton(1, "Seulement pour moi", 140, function() hub.lookMine = not hub.lookMine; resetScroll(); ns:ShowHub("lookup") end, hub.lookMine)
+  local q = ns.Fold(hub.query)
+  if #q < 3 then showRows({}, "Tape au moins 3 lettres dans la recherche en haut (ex. « crown », « dague », « Valthalak »).") return end
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  -- Nom français : seulement s'il est déjà en cache (sinon GetItemInfo interroge le serveur pour chacun des
+  -- milliers d'objets de la base, à chaque lettre tapée)
+  local isCached = C_Item and C_Item.IsItemDataCachedByID
+  local ids = {}
   for id, en in pairs(ns.ITEMS_NAME or {}) do
-    local hit = en:lower():find(q, 1, true)
-    if not hit and GetInfo then
+    local hit = ns.Fold(en):find(q, 1, true)
+    if not hit and GetInfo and (not isCached or isCached(id)) then
       local ok, fr = pcall(GetInfo, id)
-      hit = ok and ns.isStr(fr) and fr:lower():find(q, 1, true)
+      hit = ok and ns.isStr(fr) and ns.Fold(fr):find(q, 1, true)
     end
     if hit then
       local d = ns.DBItem(id)
-      if d and (not hub.lookMine or ns:CanWear(d)) then
-        local diff, pct = ns:UpgradeGain("wfo:" .. id)
-        local slots = ns.LOC_SLOTS[d.loc]
-        list[#list + 1] = { id = id,
-          sub = (slots and ns.SLOT_NAMES[slots[1]] or "") .. " · niv. " .. (d.req or 1) .. " · " .. ns:SourceText(d) .. (ns:IsOpen(d) and "" or " · |cffff8000bientôt|r"),
-          right = diff and string.format("%+.1f", diff) or "", rightColor = diff and (diff > 0 and { 0.12, 1, 0.2 } or { 1, 0.35, 0.35 }) or nil,
-          right2 = pct and string.format("%+.0f %%", pct) or (ns:CanWear(d) and "" or "pas pour toi"), pct = pct, _g = diff or -1e9 }
-        if #list >= 120 then break end
-      end
+      if d and (not hub.lookMine or ns:CanWear(d)) then ids[#ids + 1] = { id = id, d = d } end
     end
   end
-  table.sort(list, function(a, b) return a._g > b._g end)
-  showRows(list, "Aucun objet ne correspond à « " .. q .. " ».")
+  -- Tous les résultats sont classés avant d'en garder 120 (avant : les 120 premiers trouvés, dans le désordre)
+  local list = {}
+  for _, x in ipairs(ids) do
+    local id, d = x.id, x.d
+    local diff, pct = ns:UpgradeGain("wfo:" .. id)
+    local slots = ns.LOC_SLOTS[d.loc]
+    local where = WEAPON_LOC_NAMES[d.loc] or (slots and ns.SLOT_NAMES[slots[1]])
+    list[#list + 1] = { id = id,
+      sub = (where and (where .. " · ") or "") .. "niv. " .. (d.req or 1) .. " · " .. ns:SourceText(d) .. (ns:IsOpen(d) and "" or " · |cffff8000bientôt|r"),
+      right = diff and string.format("%+.1f", diff) or "", rightColor = diff and (diff > 0 and { 0.12, 1, 0.2 } or { 1, 0.35, 0.35 }) or nil,
+      right2 = pct and string.format("%+.0f %%", pct) or (ns:CanWear(d) and "" or "pas pour toi"), pct = pct, _g = diff or -1e9 }
+  end
+  table.sort(list, function(a, b) if a._g ~= b._g then return a._g > b._g end return a.id < b.id end)
+  for i = #list, 121, -1 do list[i] = nil end
+  showRows(list, "Aucun objet ne correspond à « " .. (hub.query or "") .. " ».")
 end
 
 ---------------------------------------------------------------------------
@@ -746,9 +1535,9 @@ end
 -- Grille des disponibilités (7 jours × 3 créneaux) : nombre de joueurs et rôles ; clic = ta disponibilité
 local function buildGrid()
   local g = CreateFrame("Frame", nil, hub.body)
-  g:SetPoint("TOPLEFT", 0, -76); g:SetPoint("RIGHT", hub.body, "RIGHT", 0, 0); g:SetHeight(168)
+  g:SetPoint("TOPLEFT", 0, LIST_TOP); g:SetPoint("RIGHT", hub.body, "RIGHT", 0, 0); g:SetHeight(168)
   g.cells, g.heads = {}, {}
-  local colW = (W - NAV_W - 24 - 90) / 7
+  local colW = (BODY_W - 90) / 7
   for dIdx, day in ipairs(ns.DAYS) do
     local h = text(g, "GameFontNormal"); h:SetPoint("TOPLEFT", 90 + (dIdx - 1) * colW, 0); h:SetWidth(colW); h:SetJustifyH("CENTER"); h:SetText(day)
   end
@@ -794,17 +1583,6 @@ local function showGrid()
   hub.grid:Show()
 end
 
-local function searchBox()
-  if not hub.searchBox then
-    local e = CreateFrame("EditBox", nil, hub.toolbar, "InputBoxTemplate")
-    e:SetSize(200, 22); e:SetAutoFocus(false)
-    e:SetScript("OnTextChanged", function(self, user) if user then hub.query = self:GetText(); ns:ShowHub(hub.page); self:SetFocus() end end)
-    e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    hub.searchBox = e
-  end
-  return hub.searchBox
-end
-
 local function editPopup(key, label, onAccept)
   StaticPopupDialogs[key] = {
     text = label, button1 = ACCEPT or "OK", button2 = CANCEL or "Annuler", hasEditBox = true, editBoxWidth = 260,
@@ -825,7 +1603,7 @@ GUILD_TABS.members = function()
     local r = p.rec
     local alts = {}
     for _, n in ipairs(p.chars) do
-      local m = ns:GuildDB().members[n]
+      local m = ns:GuildMembers()[n] or {}
       alts[#alts + 1] = ns.ShortName(n) .. " (" .. className(m.class) .. " " .. (m.level or "?") .. ")"
       seen[n] = true
     end
@@ -840,9 +1618,12 @@ GUILD_TABS.members = function()
         #profs > 0 and (" · " .. table.concat(profs, ", ")) or "", #alts > 0 and (" · rerolls : " .. table.concat(alts, ", ")) or ""),
       right = string.format("iLvl %.1f", r.ilvl or 0), right2 = online and ("|cff00ff00en ligne" .. (online ~= true and (" (" .. ns.ShortName(online) .. ")") or "") .. "|r") or (roster[p.main] and roster[p.main].rank or ""),
       pct = r.pct,
-      tipLines = { "Rôle : " .. (ns.ROLES[r.role or "D"] or ""), "Avancement de l'équipement : " .. string.format("%.0f %%", r.pct or 0),
-        r.note and r.note ~= "" and ("Note : " .. r.note) or nil, "Version de l'addon : " .. (r.ver or "?") },
     }
+    -- (un « nil » au milieu de la liste coupait ipairs : la version ne s'affichait pas sans note)
+    local tip = { "Rôle : " .. (ns.ROLES[r.role or "D"] or ""), "Avancement de l'équipement : " .. string.format("%.0f %%", r.pct or 0) }
+    if r.note and r.note ~= "" then tip[#tip + 1] = "Note : " .. r.note end
+    tip[#tip + 1] = "Version de l'addon : " .. (r.ver or "?")
+    list[#list].tipLines = tip
   end
   local without = {}
   for name, r in pairs(roster) do
@@ -859,8 +1640,7 @@ end
 
 GUILD_TABS.avail = function()
   showGrid()
-  hub.scroll:ClearAllPoints()
-  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, -252); hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -24, 0)
+  placeList(LIST_TOP - 176)
   local res = ns:GuildAvailability()
   local best = {}
   for i = 1, 21 do best[#best + 1] = { i = i, r = res[i] } end
@@ -872,7 +1652,7 @@ GUILD_TABS.avail = function()
       local day, slot = math.floor((b.i - 1) / 3) + 1, (b.i - 1) % 3 + 1
       list[#list + 1] = { title = "Meilleur créneau n°" .. k .. " : " .. ns.DAYS[day] .. " " .. ns.SLOTS[slot]:lower() .. " (" .. ns.SLOT_HOURS[slot] .. ")",
         quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-        sub = string.format("%d joueurs : %d tank(s), %d soigneur(s), %d DPS", b.r.n, b.r.T, b.r.H, b.r.D),
+        sub = string.format("%d joueur%s : %d tank(s), %d soigneur(s), %d DPS", b.r.n, b.r.n > 1 and "s" or "", b.r.T, b.r.H, b.r.D),
         right = tostring(b.r.n), tipLines = { table.concat(b.r.names, ", ") } }
     end
   end
@@ -892,19 +1672,30 @@ GUILD_TABS.events = function()
     local roles = { T = 0, H = 0, D = 0 }
     local names = { Y = {}, M = {}, N = {} }
     for who, s in pairs(e.signups or {}) do
-      c[s.st] = (c[s.st] or 0) + 1
-      if s.st == "Y" then roles[s.role or "D"] = (roles[s.role or "D"] or 0) + 1 end
-      if names[s.st] then names[s.st][#names[s.st] + 1] = ns.ShortName(s.char or who) .. " (" .. (s.role or "D") .. ")" end
+      -- (une inscription abîmée, enregistrée par une ancienne version, est ignorée)
+      if type(s) == "table" and c[s.st] then
+        c[s.st] = c[s.st] + 1
+        local role = roles[s.role or "D"] and (s.role or "D") or "D"
+        if s.st == "Y" then roles[role] = roles[role] + 1 end
+        names[s.st][#names[s.st] + 1] = ns.ShortName(s.char or who) .. " (" .. role .. ")"
+      end
     end
     local mine = e.signups and e.signups[myName]
     local canCancel = ns:IsOfficer() or e.by == myName
+    -- Jour en français (date("%a") donne « Sat ») : wday 1 = dimanche → ns.DAYS commence au lundi
+    local day = ns.DAYS[(date("*t", e.date).wday + 5) % 7 + 1]
     list[#list + 1] = {
-      title = e.raid .. " — " .. date("%a %d/%m à %H:%M", e.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
-      sub = string.format("par %s%s · |cff00ff00%d présents|r (%dT %dH %dD) · %d peut-être · %d absents", ns.ShortName(e.by),
-        (e.note and e.note ~= "") and (" · " .. e.note) or "", c.Y, roles.T, roles.H, roles.D, c.M, c.N),
+      title = e.raid .. " — " .. day .. " " .. date("%d/%m à %H:%M", e.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+      sub = string.format("par %s%s · |cff00ff00%d présent%s|r (%dT %dH %dD) · %d peut-être · %d absent%s", ns.ShortName(e.by),
+        (e.note and e.note ~= "") and (" · " .. e.note) or "", c.Y, c.Y > 1 and "s" or "", roles.T, roles.H, roles.D, c.M, c.N, c.N > 1 and "s" or ""),
       right = mine and STATUS[mine.st] or "|cff999999Pas inscrit|r", right2 = "clic : changer",
       onClick = function() ns:GuildSignup(e.id, mine and NEXT_STATUS[mine.st] or "Y") end,
-      onRightClick = canCancel and function() ns:GuildCancelEvent(e.id) end or nil,
+      -- Annulation envoyée à toute la guilde et sans retour possible : confirmation d'abord
+      onRightClick = canCancel and function()
+        StaticPopupDialogs.WFO_CANCEL_EVENT = { text = "Annuler la sortie « %s » pour toute la guilde ?", button1 = YES or "Oui", button2 = NO or "Non",
+          OnAccept = function() ns:GuildCancelEvent(e.id) end, timeout = 0, whileDead = true, hideOnEscape = true }
+        StaticPopup_Show("WFO_CANCEL_EVENT", e.raid)
+      end or nil,
       tipLines = { "Présents : " .. (table.concat(names.Y, ", ") ~= "" and table.concat(names.Y, ", ") or "—"),
         "Peut-être : " .. (table.concat(names.M, ", ") ~= "" and table.concat(names.M, ", ") or "—"),
         "Absents : " .. (table.concat(names.N, ", ") ~= "" and table.concat(names.N, ", ") or "—"),
@@ -915,15 +1706,11 @@ GUILD_TABS.events = function()
 end
 
 GUILD_TABS.crafts = function()
-  local e = searchBox()
-  e:ClearAllPoints(); e:SetPoint("RIGHT", hub.toolbar, "RIGHT", -4, 0)
-  if e:GetText() ~= (hub.query or "") then e:SetText(hub.query or "") end
-  e:Show()
   local q = hub.query or ""
   local list = {}
   if q == "" then
     local byProf = {}
-    for name, m in pairs(ns:GuildDB().members) do
+    for name, m in pairs(ns:GuildMembers()) do
       for _, p in ipairs(m.profs or {}) do
         byProf[p.n] = byProf[p.n] or {}
         table.insert(byProf[p.n], { name = name, r = p.r, n = m.recipes and m.recipes[p.n] })
@@ -957,7 +1744,7 @@ GUILD_TABS.att = function()
   local myRec = ns:UpdateMyRecord()
   for _, a in ipairs(ns.ATTUNEMENTS) do
     local done, missing = {}, {}
-    for name, m in pairs(d.members) do
+    for name, m in pairs(ns:GuildMembers()) do
       if (m.level or 0) >= 55 then
         if m.att and m.att[a.key] then done[#done + 1] = ns.ShortName(name) else missing[#missing + 1] = ns.ShortName(name) end
       end
@@ -988,13 +1775,12 @@ GUILD_TABS.me = function()
   list[#list + 1] = { title = "Note pour la guilde", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_02", sub = rec.note and rec.note ~= "" and rec.note or "Aucune (clic pour écrire)",
     onClick = function() editPopup("WFO_GUILD_NOTE", "Ta note pour la guilde (60 caractères) :", function(t) ns:SetMyNote(t); ns:ShowHub("guild") end) end }
   list[#list + 1] = { title = "Rang minimum des officiers", quality = 1, icon = "Interface\\Icons\\INV_Misc_Key_03",
-    sub = "Rangs 0 à " .. (ns:GuildDB().officerRank or 1) .. " peuvent créer et annuler les sorties (0 = maître de guilde). Clic pour changer.",
-    right = tostring(ns:GuildDB().officerRank or 1), onClick = function() local d = ns:GuildDB(); d.officerRank = ((d.officerRank or 1) + 1) % 4; ns:ShowHub("guild") end }
+    -- Réglé par le maître de guilde seul, et diffusé à toute la guilde
+    sub = "Les rangs 0 à " .. (ns:GuildDB().officerRank or 1) .. " créent et annulent les sorties (0 = maître de guilde)."
+      .. (ns:CanSetOfficerRank() and " Clic pour changer." or " Réglé par le maître de guilde."),
+    right = tostring(ns:GuildDB().officerRank or 1),
+    onClick = ns:CanSetOfficerRank() and function() ns:SetOfficerRank(((ns:GuildDB().officerRank or 1) + 1) % 4); ns:ShowHub("guild") end or nil }
   return list
-end
-
-GUILD_TABS.export = function()
-  return nil
 end
 
 PAGE_FUNCS.guild = function()
@@ -1009,7 +1795,11 @@ PAGE_FUNCS.guild = function()
   end
   local x = 0
   for i, t in ipairs(GTABS) do
-    local b = toolButton(i, t[2], #t[2] * 6 + 18, function() hub.gtab = t[1]; hub.query = nil; ns:ShowHub("guild") end, hub.gtab == t[1])
+    toolButton(i, t[2], #t[2] * 6 + 18, function()
+      -- « Export » ouvre seulement la fenêtre de copie : l'onglet affiché ne change pas
+      if t[1] == "export" then ns:ShowText("Export de la guilde", "Ctrl+C pour copier", ns:GuildExport()) return end
+      hub.gtab = t[1]; hub.query = nil; resetScroll(); ns:ShowHub("guild")
+    end, hub.gtab == t[1])
     x = i
   end
   local tab = hub.gtab
@@ -1031,13 +1821,9 @@ PAGE_FUNCS.guild = function()
       avail = "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : joueurs disponibles et rôles.",
       events = "Clic sur une sortie : Présent → Peut-être → Absent. Les officiers créent les sorties.",
       crafts = "Tape un objet ou un métier pour savoir qui peut le fabriquer.",
-      att = "Clés et harmonisations des personnages niv. 55+. Clic : corriger ton statut.",
-      export = "Copie ce texte (Ctrl+C) pour un tableur ou le site compagnon." })[tab] or "")
+      att = "Clés et harmonisations des personnages niv. 55+. Clic : corriger ton statut." })[tab] or "")
   end
-  if tab == "export" then
-    ns:ShowText("Export de la guilde", "Ctrl+C pour copier", ns:GuildExport())
-    hub.gtab, tab = "members", "members"
-  end
+  if not GUILD_TABS[tab] then hub.gtab, tab = "members", "members" end
   local list, empty = GUILD_TABS[tab]()
   showRows(list or {}, empty)
 end
@@ -1047,20 +1833,32 @@ end
 ---------------------------------------------------------------------------
 function ns:ShowHub(page)
   if not hub then hub = build() end
-  if page and page ~= hub.page then hub.query = nil end
+  if page and page ~= hub.page then hub.query = nil; hub.selKey = false; resetScroll() end
   hub.page = page or hub.page or "home"
+  hub.detailOn = DETAIL_PAGES[hub.page] ~= nil
+  hub.detailEmpty = DETAIL_PAGES[hub.page] or false
   for _, c in ipairs(hub.cards) do c:Hide() end
   if hub.grid then hub.grid:Hide() end
-  if hub.searchBox then hub.searchBox:Hide() end
-  hub.scroll:ClearAllPoints()
-  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, -76); hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -24, 0)
+  hub.armory:Hide()
+  hub.scroll:Show()
+  if hub.detailOn then hub.detail:Show() else hub.detail:Hide() end
+  placeList(LIST_TOP)
   local profile = self:GetProfile()
-  hub.subtitle:SetText(profile.name .. "  ·  " .. (UnitName("player") or ""))
-  hub.subtitle:SetTextColor(unpack(skin().muted))
+  hub.subtitle:SetText("Optimizer  ·  " .. (UnitName("player") or "") .. "  ·  " .. profile.name)
+  hub.profileText:SetText("Profil : " .. profile.name)
+  -- Recherche de l'en-tête : texte de la page et invite adaptée
+  local sb = hub.searchBox
+  if sb:GetText() ~= (hub.query or "") then sb:SetText(hub.query or "") end
+  sb.hint:SetText(SEARCH_HINTS[searchTarget()] or SEARCH_HINTS.lookup)
   applySkin()
-  if not hub:IsShown() then hub:Show() end
+  updateBadges()
+  if not hub:IsShown() then hub:Show(); if hub.Raise then hub:Raise() end end
   local ok, err = pcall(PAGE_FUNCS[hub.page])
   if not ok then showText("|cffff4040Erreur :|r " .. tostring(err)) end
+  -- Détail : la ligne choisie si elle est toujours dans la liste (la page Équipement gère le sien)
+  if hub.detailOn and hub.page ~= "gear" then
+    if hub.selData then showDetail(hub.selData) else setDetail(nil) end
+  end
 end
 
 function ns:ToggleHub()
@@ -1076,9 +1874,18 @@ function ns:RefreshHub(only)
   self:ShowHub(hub.page)
 end
 
--- Changement de thème : la fenêtre est reconstruite
+-- Changement de thème : la fenêtre existante est repeinte (la recréer laissait l'ancienne en mémoire, WoW ne
+-- détruisant jamais un cadre) ; page, filtres et onglets sont gardés
 function ns:RebuildHub()
-  local page = hub and hub.page
-  if hub then hub:Hide(); hub = nil end
-  self:ShowHub(page)
+  self:ShowHub(hub and hub.page)
+end
+
+-- Noms d'objets reçus du serveur : on remplit à nouveau ce qui est affiché, sans recalculer la page
+function ns:RefreshHubItems()
+  if not (hub and hub:IsShown()) then return end
+  for _, r in ipairs(hub.rows) do
+    if r:IsShown() and r.data then fillRow(r, r.data) end
+  end
+  if hub.page == "gear" then updateArmory()
+  elseif hub.detailOn and hub.selData then showDetail(hub.selData) end
 end

@@ -25,6 +25,18 @@ local function isStr(v)
 end
 ns.isStr = isStr
 
+-- Texte pour la recherche : minuscules et sans accents (string.lower de Lua 5.1 ne touche pas aux lettres
+-- accentuées UTF-8 : « Équiper » ne passait pas en « équiper »)
+local FOLD = {}
+for plain, chars in pairs({ a = "àáâãäåÀÁÂÃÄÅ", c = "çÇ", e = "èéêëÈÉÊË", i = "ìíîïÌÍÎÏ", n = "ñÑ", o = "òóôõöøÒÓÔÕÖØ",
+  u = "ùúûüÙÚÛÜ", y = "ýÿÝ", oe = "œŒ", ae = "æÆ", ss = "ß" }) do
+  for ch in chars:gmatch("[\192-\223][\128-\191]") do FOLD[ch] = plain end
+end
+function ns.Fold(s)
+  if not isStr(s) then return "" end
+  return (s:lower():gsub("[\192-\223][\128-\191]", FOLD))
+end
+
 ---------------------------------------------------------------------------
 -- Caches
 -- Tout ce qui ne change qu'avec l'équipement, la spé, les poids ou le niveau est calculé une fois.
@@ -34,6 +46,7 @@ local CACHE_MAX = 3000
 local itemInfo = {}   -- lien -> { id, loc, ench }   (ne change jamais pour un lien donné)
 local itemStats = {}  -- lien -> table de stats     (idem)
 local itemCount = 0
+local dbInfo = {}     -- « wfo:ID » -> fiche (borné par la taille de la base : hors du cache limité)
 ns.gen = 1
 local cmpCache, cmpGen = {}, 0      -- comparaisons à l'équipement porté (infobulles, sacs)
 local scoreCache, scoreGen = {}, 0  -- scores d'objets
@@ -41,31 +54,35 @@ local scoreCount = 0
 
 local function remember(link, info, stats)
   if itemCount > CACHE_MAX then wipe(itemInfo); wipe(itemStats); itemCount = 0 end
+  -- un lien déjà connu (fiche puis stats) ne compte qu'une fois
+  if not itemInfo[link] and not itemStats[link] then itemCount = itemCount + 1 end
   if info then itemInfo[link] = info end
   if stats then itemStats[link] = stats end
-  itemCount = itemCount + 1
 end
 
 -- Un objet est désigné par son lien (|Hitem:…|h) ou, pour la base intégrée, par « wfo:ID » (voir Items.lua).
 local function info(link)
-  local i = itemInfo[link]
+  local i = itemInfo[link] or dbInfo[link]
   if i then return i end
   if not isStr(link) then return nil end
   local dbid = tonumber(link:match("^wfo:(%d+)$") or "")
   if dbid then
     local d = ns.DBItem and ns.DBItem(dbid)
-    i = { id = dbid, loc = d and d.loc, ench = 0, ilvl = d and d.ilvl, db = d }
+    i = { id = dbid, loc = d and d.loc, ench = 0, ilvl = d and d.ilvl, sub = d and d.sub, db = d }
+    dbInfo[link] = i
+    return i
   else
-    local ok, itemID, _, _, equipLoc = pcall(GetItemInfoInstantF, link)
+    local ok, itemID, _, _, equipLoc, _, _, subID = pcall(GetItemInfoInstantF, link)
     i = {
       id = ok and isNum(itemID) and itemID or nil,
       loc = ok and isStr(equipLoc) and equipLoc ~= "" and equipLoc or nil,
+      sub = ok and isNum(subID) and subID or nil, -- sous-classe (19 = baguette)
       ench = tonumber(link:match("item:%d+:(%d*)") or "") or 0,
     }
     -- Suffixe aléatoire (« … du singe ») : stats propres à cet exemplaire, à lire sur le client
     local suffix = tonumber(link:match("item:%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*)") or "") or 0
     if i.id and suffix == 0 and ns.DBItem then i.db = ns.DBItem(i.id) end
-    if i.db then i.loc = i.loc or i.db.loc; i.ilvl = i.db.ilvl end
+    if i.db then i.loc = i.loc or i.db.loc; i.ilvl = i.db.ilvl; i.sub = i.sub or i.db.sub end
   end
   remember(link, i)
   return i
@@ -281,7 +298,8 @@ function ns:RatingPerPercent(stat)
   local cached = self.ratingCache[stat]
   if cached then return cached end
   local ratio
-  local measurable = GetCombatRating and GetCombatRatingBonus and not InCombatLockdown()
+  local api = GetCombatRating and GetCombatRatingBonus
+  local measurable = api and not InCombatLockdown()
   if measurable then
     for _, name in ipairs(CR_CANDIDATES[stat] or {}) do
       local id = _G[name]
@@ -298,7 +316,8 @@ function ns:RatingPerPercent(stat)
   self.measured[stat] = ratio ~= nil
   ratio = ratio or ns.RATING_FALLBACK[stat] or 10
   -- En combat, la mesure est impossible : la valeur par défaut n'est pas gardée en cache
-  if measurable or ratio then self.ratingCache[stat] = ratio end
+  -- (elle l'est si le client n'a pas du tout l'API : rien de mieux à attendre)
+  if measurable or not api then self.ratingCache[stat] = ratio end
   return ratio
 end
 
@@ -328,7 +347,8 @@ function ns:GetCurrentHit(hitType)
     if ok and isNum(m) and m > 0 and m < 30 then pct = pct + m end
   end
   local rating = pct * self:RatingPerPercent("HIT")
-  self.hitCache[hitType] = { rating = rating, pct = pct }
+  -- En combat, le toucher des équipements n'est pas lu : ce résultat partiel n'est pas gardé en cache
+  if not InCombatLockdown() then self.hitCache[hitType] = { rating = rating, pct = pct } end
   return rating, pct
 end
 
@@ -352,8 +372,9 @@ function ns:GetItemStatTable(link)
     local stat = ns.STAT_KEYS[key]
     if stat and isNum(val) then t[stat] = (t[stat] or 0) + val; any = true end
   end
-  -- Le client renvoie une table vide tant que l'objet n'est pas chargé : on ne la garde pas
-  if any or next(raw) ~= nil then t._raw = raw; remember(link, nil, t) end
+  -- Le client renvoie une table vide tant que l'objet n'est pas chargé : pas de stats (nil), rien en cache
+  if not any and next(raw) == nil then return nil end
+  t._raw = raw; remember(link, nil, t)
   return t, raw
 end
 
@@ -513,13 +534,18 @@ function ns:CompareToEquipped(link, key)
   local c = cmpCache[ck]
   if c then return c[1], c[2], c[3] end
   local n, o, w = self:CompareRaw(link, key)
-  cmpCache[ck] = { n, o, w }
+  -- « pas comparable » n'est pas gardé : l'objet peut être chargé par le client un peu plus tard
+  if n ~= nil then cmpCache[ck] = { n, o, w } end
   return n, o, w
 end
 
 function ns:CompareRaw(link, key)
   local equipLoc = ns.GetEquipLoc(link)
   if not equipLoc then return nil end
+  local slots = ns.LOC_SLOTS[equipLoc]
+  if not (slots or ns.TWOH_LOCS[equipLoc] or ns.MH_LOCS[equipLoc] or ns.OH_LOCS[equipLoc]) then return nil end
+  -- Stats illisibles (objet pas encore chargé par le client) : pas comparable plutôt qu'un score de 0
+  if not self:GetItemStatTable(link) then return nil end
   local e = self:Equipped()
   local function eq(slot) return e.links[slot] end
   local function score(l, slot, replaced)
@@ -527,7 +553,6 @@ function ns:CompareRaw(link, key)
     return self:ScoreItem(l, { slot = slot, replacedHit = self:HitOf(replaced), profileKey = key }) or 0
   end
 
-  local slots = ns.LOC_SLOTS[equipLoc]
   if slots and #slots == 1 then
     local s = slots[1]
     local cur = eq(s)
@@ -538,9 +563,12 @@ function ns:CompareRaw(link, key)
       local v = score(link, slots[1], link)
       return v, v, "porté"
     end
+    -- Emplacement verrouillé : son objet reste en place, seul l'autre peut être remplacé (les deux : rien)
+    local la, lb = self:IsLocked(slots[1]), self:IsLocked(slots[2])
+    if la and lb then return nil end
     local sa, sb = score(a, slots[1], a), score(b, slots[2], b)
     local worst, worstScore, worstSlot = a, sa, slots[1]
-    if sb < sa then worst, worstScore, worstSlot = b, sb, slots[2] end
+    if la or (not lb and sb < sa) then worst, worstScore, worstSlot = b, sb, slots[2] end
     return score(link, worstSlot, worst) + self:SetDelta(link, { worstSlot }, key), worstScore, ns.SLOT_NAMES[worstSlot]
   elseif ns.TWOH_LOCS[equipLoc] then
     local mh, oh = eq(16), eq(17)
@@ -549,9 +577,23 @@ function ns:CompareRaw(link, key)
     local new = (self:ScoreItem(link, { slot = 16, replacedHit = repHit, profileKey = key }) or 0) + self:SetDelta(link, { 16, 17 }, key)
     return new, old, "deux mains"
   elseif ns.MH_LOCS[equipLoc] then
-    local mh = eq(16)
-    return score(link, 16, mh) + self:SetDelta(link, { 16 }, key), score(mh, 16, mh), ns.SLOT_NAMES[16]
+    local mh, oh = eq(16), eq(17)
+    local new, old, where = score(link, 16, mh) + self:SetDelta(link, { 16 }, key), score(mh, 16, mh), ns.SLOT_NAMES[16]
+    -- Deux armes : une arme à une main peut aussi aller en main gauche (on garde le meilleur gain)
+    local ohLoc = oh and ns.GetEquipLoc(oh)
+    if equipLoc == "INVTYPE_WEAPON" and link ~= mh and self:CanDW() and not (mh and ns.TWOH_LOCS[ns.GetEquipLoc(mh) or ""])
+       and (not oh or ohLoc == "INVTYPE_WEAPON" or ohLoc == "INVTYPE_WEAPONOFFHAND") and not self:IsLocked(17) then
+      if oh == link then
+        local v = score(link, 17, link)
+        return v, v, "porté"
+      end
+      local n2, o2 = score(link, 17, oh) + self:SetDelta(link, { 17 }, key), score(oh, 17, oh)
+      if self:IsLocked(16) or n2 - o2 > new - old then new, old, where = n2, o2, ns.SLOT_NAMES[17] end
+    end
+    return new, old, where
   elseif ns.OH_LOCS[equipLoc] then
+    -- Arme de main gauche seule : il faut savoir manier deux armes
+    if equipLoc == "INVTYPE_WEAPONOFFHAND" and not self:CanDW() then return nil end
     local mh = eq(16)
     if mh and ns.TWOH_LOCS[ns.GetEquipLoc(mh) or ""] then
       -- Arme à deux mains portée : une main gauche seule la remplacerait entière
@@ -581,8 +623,12 @@ ns.ENCHANT_SLOTS = { [1] = true, [3] = true, [5] = true, [7] = true, [8] = true,
 function ns:IsEnchantable(slot, link)
   if ns.ENCHANT_SLOTS[slot] then return true end
   local loc = ns.GetEquipLoc(link)
-  if slot == 17 then return loc ~= nil and loc ~= "INVTYPE_HOLDABLE" end -- arme ou bouclier
-  if slot == 18 then return loc == "INVTYPE_RANGED" or loc == "INVTYPE_RANGEDRIGHT" end -- lunette
+  if slot == 17 then return loc ~= nil end -- arme, bouclier ou objet tenu (« Enchanter main gauche »)
+  if slot == 18 then
+    -- lunette : arcs, fusils et arbalètes ; pas les baguettes (même emplacement INVTYPE_RANGEDRIGHT, sous-classe 19)
+    local i = info(link)
+    return (loc == "INVTYPE_RANGED" or loc == "INVTYPE_RANGEDRIGHT") and not (i and i.sub == 19)
+  end
   return false
 end
 

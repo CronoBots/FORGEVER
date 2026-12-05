@@ -80,6 +80,7 @@ function ns:OpenOptions()
   -- Secours : fenêtre autonome
   if not self.optionsWindow then
     local f = CreateFrame("Frame", "WFOOptionsFrame", UIParent, "BasicFrameTemplateWithInset")
+    f:Hide() -- créée cachée : le :Show() ci-dessous déclenche OnShow, qui coche les cases selon les options
     f:SetSize(620, 560)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")

@@ -117,7 +117,7 @@ P.HUNTER_MM = ranged{ class = "HUNTER", name = "Chasseur – Précision",
   w = { RAP = 1, AP = 1, AGI = 2.896, CRIT = 35.426, HIT = 0, INT = 4.478, DPS = 14 } }
 P.HUNTER_SV = ranged{ class = "HUNTER", name = "Chasseur – Survie (distance)",
   w = { RAP = 1, AP = 1, AGI = 3.296, CRIT = 34.288, HIT = 0, INT = 3.585, DPS = 14 } }
-P.HUNTER_SV_WEAVE = ranged{ class = "HUNTER", name = "Chasseur – Survie (melee weave)",
+P.HUNTER_SV_WEAVE = ranged{ class = "HUNTER", name = "Chasseur – Survie (alternance mêlée / distance)",
   w = { RAP = 1, AP = 1, AGI = 4.972, CRIT = 54.706, HIT = 0, INT = 2.131, DPS = 14 } }
 P.HUNTER_SV_MELEE = melee{ class = "HUNTER", name = "Chasseur – Survie (mêlée)",
   w = { AP = 1, STR = 1.12, AGI = 2.78, CRIT = 41.907, HIT = 0, HASTE = 15.093, DPS = 14 } }
