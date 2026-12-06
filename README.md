@@ -193,7 +193,9 @@ Projet CurseForge : **Forever Optimizer**. Le dépôt contient `.pkgmeta` et `.g
 1. Note le **Project ID** du projet (encadré « About Project » de sa page CurseForge).
 2. Ajoute `## X-Curse-Project-ID: <ID>` dans `WowForeverOptimizer.toc`.
 3. Crée un jeton API sur CurseForge (https://legacy.curseforge.com/account/api-tokens) et enregistre-le dans GitHub → Settings → Secrets and variables → Actions sous le nom `CF_API_KEY`.
-4. Pour publier : mets à jour `## Version` et `CHANGELOG.md`, puis `git tag v3.7.0 && git push origin v3.7.0`. Le zip est créé et envoyé sur CurseForge et en release GitHub.
+4. Publication automatique : changer `## Version` dans `WowForeverOptimizer.toc` sur `main` crée l'étiquette `vX.Y.Z`, construit le zip et l'envoie sur CurseForge et en release GitHub. Aucune autre action.
+
+**Règle de publication :** les changements sont d'abord installés et testés sur le PC (pas de publication). Ils sont regroupés en une version au plus une fois par jour, avec son entrée dans `CHANGELOG.md`. Seule une correction urgente (addon cassé) part immédiatement.
 
 ## Crédits
 - Sorts du maître de classe (TrainerData.lua) : addon « What's Training? » (Sveng), version WoW Forever, licence MIT, Copyright (c) 2019. Régénérer avec `python3 tools/gen_trainer.py <WhatsTraining/Classes/Camelot>`.
