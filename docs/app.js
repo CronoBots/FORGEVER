@@ -411,7 +411,8 @@ function canUse(item, cls) {
 
 function fitsSlot(item, slot, cls, lvl) {
   if (!slot.types.includes(item.inventory_type)) return false;
-  if (slot.id === 17 && item.inventory_type === "WEAPON" && !canDW(cls, lvl)) return false;
+  // Arme en main gauche (« une main » ou « main gauche ») : seulement avec l'ambidextrie
+  if (slot.id === 17 && (item.inventory_type === "WEAPON" || item.inventory_type === "WEAPONOFFHAND") && !canDW(cls, lvl)) return false;
   if (slot.id === 18 && item.inventory_type === "RELIC") {
     const relic = { PALADIN: 7, DRUID: 8, SHAMAN: 9 }[cls];
     return !cls || item.item_subclass === relic;
@@ -1236,7 +1237,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=9").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=10").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");
