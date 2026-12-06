@@ -195,6 +195,8 @@ Projet CurseForge : **Forever Optimizer**. Le dépôt contient `.pkgmeta` et `.g
 3. Crée un jeton API sur CurseForge (https://legacy.curseforge.com/account/api-tokens) et enregistre-le dans GitHub → Settings → Secrets and variables → Actions sous le nom `CF_API_KEY`.
 4. Publication automatique : changer `## Version` dans `WowForeverOptimizer.toc` sur `main` crée l'étiquette `vX.Y.Z`, construit le zip et l'envoie sur CurseForge et en release GitHub. Aucune autre action.
 
+**Tant que CurseForge n'a pas validé le projet, aucune nouvelle version n'est publiée** (le numéro de version ne change pas ; les changements vont seulement sur le PC de test).
+
 **Règle de publication :** les changements sont d'abord installés et testés sur le PC (pas de publication). Ils sont regroupés en une version au plus une fois par jour, avec son entrée dans `CHANGELOG.md`. Seule une correction urgente (addon cassé) part immédiatement.
 
 ## Licence
