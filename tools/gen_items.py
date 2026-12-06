@@ -3,13 +3,14 @@
 
 Usage : python3 tools/gen_items.py chemin/vers/db.json
 
-Garde les objets équipables disponibles en jeu (phase 1), de qualité Bonne (verte) ou mieux,
+Garde les objets équipables disponibles en jeu (phase 1) et ceux des prochaines mises à jour (phase 2, date 9999-12-31), de qualité Bonne (verte) ou mieux,
 avec : emplacement, type d'armure/arme, niveau requis, niveau d'objet, qualité, classes, faction,
 stats (+ valeur moyenne des effets « Utiliser » et des procs à N par minute), DPS, vitesse,
 ensemble, objet unique, date d'ouverture (contenu annoncé) et la première source.
 """
 import json, sys, math
 
+LATER = "9999-12-31"  # objets des prochaines mises à jour (phase 2 des fichiers du jeu), pas encore datés
 SCHEDULED = [  # contenu annoncé : butin disponible à partir de la date (identique à la synchro du site)
     {"date": "2026-12-09", "zones": [2159], "factions": [2819]},
 ]
@@ -91,7 +92,8 @@ def main(path):
     used_npcs, out = set(), []
     npc_loot, instances = {}, {}  # PNJ -> objets qu'il laisse tomber ; zone -> 1 donjon / 2 raid
     for it in db["items"]:
-        if it.get("phase") != 1 or (it.get("quality") or 1) < 2: continue
+        phase = it.get("phase") or 1
+        if phase > 2 or (it.get("quality") or 1) < 2: continue
         loc, cls, sub = shape(it)
         if not loc: continue
         srcs = it.get("sources") or []
@@ -103,6 +105,7 @@ def main(path):
             if sched: gated = min(gated, sched["date"]) if gated else sched["date"]
             else: any_open = True
         date = gated if (gated and not any_open) else ""
+        if phase == 2: date = LATER  # contenu des mises à jour suivantes, sans date annoncée
         fac = it.get("factionRestriction") or 0
         if not fac and srcs:
             fs = set()

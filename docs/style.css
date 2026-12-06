@@ -393,3 +393,18 @@ body[data-tab="guild"] .top .spec, body[data-tab="guild"] #raceNote, body[data-t
 .reag-h { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
 .reag { margin: 0; padding-left: 18px; }
 .reag li { margin: 1px 0; }
+
+/* Donjons et raids */
+.dg-list { display: flex; flex-direction: column; gap: 6px; }
+.dg-inst { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; min-height: 52px;
+  background: var(--panel2); color: inherit; border: 1px solid var(--line); border-radius: 8px; font: inherit; cursor: pointer; }
+.dg-inst .dg-ic { font-size: 20px; } .dg-inst .dg-b { flex: 1; min-width: 0; }
+.dg-inst .up, .dg-inst > .meta { white-space: nowrap; font-size: 13px; }
+.pitem.dim { opacity: .55; }
+#dungeonApp .place { margin: 6px 0; }
+#dungeonApp h3 { margin: 16px 0 6px; }
+/* Banque de guilde */
+.g-pill { display: inline-block; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; margin: 2px 4px 2px 0; }
+.g-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.g-table th, .g-table td { text-align: left; padding: 6px 4px; border-top: 1px solid var(--line); }
+.g-table th { color: var(--muted); font-weight: 600; }

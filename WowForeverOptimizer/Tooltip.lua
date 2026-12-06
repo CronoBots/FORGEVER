@@ -100,6 +100,8 @@ local function OnTooltipItem(tooltip)
   if not link then return end
   -- Nom français et niveau requis de l'objet survolé, pour le site (synchroniseur)
   if ns.NoteItem then pcall(ns.NoteItem, ns, link) end
+  -- Quantités sur tes personnages et dans la banque de guilde (tous les objets, pas seulement l'équipement)
+  if ns.AddCountLines then pcall(ns.AddCountLines, ns, tooltip, tonumber(link:match("item:(%d+)"))) end
   if not ns.opts or not ns.opts.tooltip then return end
   if lineGen ~= ns.gen then wipe(lineCache); lineGen = ns.gen end
   local lines = lineCache[link]

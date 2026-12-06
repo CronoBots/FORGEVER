@@ -104,8 +104,79 @@ Deno.serve(async (req) => {
     const { data: last } = await sb.from("wf_guild_snapshots").select("raw,created_at")
       .eq("guild_id", g.id).order("day", { ascending: false }).limit(1).maybeSingle();
     const { data: chars } = await sb.from("wf_guild_chars").select("name,export,account,updated_at").eq("guild_id", g.id).limit(500);
+    const { data: bank } = await sb.from("wf_guild_bank").select("source,seen_at,money,items,names").eq("guild_id", g.id).limit(20);
+    const { data: bankLog } = await sb.from("wf_guild_bank_log").select("t,who,kind,item_id,item_name,item_q,qty,money,tab,via")
+      .eq("guild_id", g.id).order("t", { ascending: false }).limit(1500);
     return json({ role, guild: { name: g.name, realm: g.realm, slug: g.slug, published_at: g.published_at, synced_at: g.synced_at }, chars: chars ?? [],
-      raw: last?.raw ?? null, history: (snaps ?? []).reverse(), posts: await posts(g.id) });
+      raw: last?.raw ?? null, history: (snaps ?? []).reverse(), posts: await posts(g.id), bank: bank ?? [], bankLog: bankLog ?? [] });
+  }
+
+  if (action === "bank") {
+    // Banque de guilde (addon) : WFOB1|guilde|heure ; C;source;heure;or;id:n,… ; L;heure;qui;type;objet;qté;or;onglet;via
+    const raw = typeof b.raw === "string" ? b.raw.replace(/\^\^/g, "\n") : "";
+    if (!/^WFOB1\|/.test(raw) || raw.length > 600_000) return fail("Export de banque invalide");
+    const KIND = new Set(["deposit", "withdraw", "move", "repair", "withdrawForTab", "buyTab", "depositSummary"]);
+    const clip = (v: string, n: number) => (v ?? "").replace(/[<>]/g, "").trim().slice(0, n);
+    const int = (v: string, max: number) => { const n = Number(v); return v !== "" && Number.isInteger(n) && n >= 0 && n <= max ? n : null; };
+    const contents: any[] = [], logs: any[] = [];
+    // Noms des objets (N;id:qualité:nom), lus dans le jeu
+    const names: Record<string, [string, number]> = {};
+    for (const l of raw.split("\n")) {
+      const m = /^N;(\d{1,8}):(\d):(.{1,90})$/.exec(l);
+      if (m && !/[<>|]/.test(m[3])) names[m[1]] = [m[3].trim(), Number(m[2])];
+    }
+    for (const l of raw.split("\n").slice(1)) {
+      const f = l.split(";");
+      if (f[0] === "C" && f.length >= 5) {
+        const items: Record<string, number> = {};
+        for (const p of (f[4] || "").split(",")) {
+          const [id, n] = p.split(":").map(Number);
+          if (Number.isInteger(id) && id > 0 && id < 10_000_000 && Number.isInteger(n) && n > 0 && n < 1_000_000) items[id] = n;
+        }
+        const t = int(f[2], 4_000_000_000);
+        const nm: Record<string, [string, number]> = {};
+        for (const id of Object.keys(items)) if (names[id]) nm[id] = names[id];
+        contents.push({ guild_id: g.id, source: clip(f[1], 40) || "Banque", seen_at: new Date((t || Date.now() / 1000) * 1000).toISOString(),
+          money: int(f[3], 1e12) ?? 0, items, names: nm, updated_at: new Date().toISOString() });
+      } else if (f[0] === "L" && f.length >= 9) {
+        const t = int(f[1], 4_000_000_000), kind = clip(f[3], 20);
+        if (!t || !KIND.has(kind)) continue;
+        const item_id = int(f[4], 10_000_000);
+        const nm = item_id ? names[String(item_id)] : undefined;
+        logs.push({ t, who: clip(f[2], 60) || "?", kind, item_id, qty: int(f[5], 1_000_000),
+          money: int(f[6], 1e12), tab: int(f[7], 20), via: clip(f[8], 20) || null, item_name: nm?.[0] ?? null, item_q: nm?.[1] ?? null });
+      }
+    }
+    if (contents.length) {
+      const { error } = await sb.from("wf_guild_bank").upsert(contents.slice(0, 20), { onConflict: "guild_id,source" });
+      if (error) return fail(error.message, 500);
+    }
+    // Plusieurs membres envoient le même journal du jeu, à une heure près : une opération déjà connue (mêmes
+    // champs, à une heure près) n'est pas ajoutée deux fois ; deux opérations identiques restent deux lignes.
+    let added = 0;
+    if (logs.length) {
+      const ts = logs.map((x) => x.t);
+      const from = new Date((Math.min(...ts) - 7200) * 1000).toISOString(), to = new Date((Math.max(...ts) + 7200) * 1000).toISOString();
+      const { data: have } = await sb.from("wf_guild_bank_log").select("t,who,kind,item_id,qty,money,tab,via")
+        .eq("guild_id", g.id).gte("t", from).lte("t", to).limit(20000);
+      const key = (x: any) => [x.who, x.kind, x.item_id ?? "", x.qty ?? "", x.money ?? "", x.tab ?? "", x.via ?? ""].join(";");
+      // (les noms ne font pas partie de l'identité d'une opération)
+      const pool = new Map<string, number[]>();
+      for (const h of have ?? []) { const k = key(h); (pool.get(k) ?? pool.set(k, []).get(k)!).push(Date.parse(h.t) / 1000); }
+      const rows: any[] = [];
+      for (const x of logs) {
+        const list = pool.get(key(x)) ?? [];
+        const i = list.findIndex((t) => Math.abs(t - x.t) <= 3600);
+        if (i >= 0) { list.splice(i, 1); continue; }
+        rows.push({ guild_id: g.id, ...x, t: new Date(x.t * 1000).toISOString() });
+      }
+      for (let i = 0; i < rows.length; i += 500) {
+        const { error } = await sb.from("wf_guild_bank_log").insert(rows.slice(i, i + 500));
+        if (error) return fail(error.message, 500);
+      }
+      added = rows.length;
+    }
+    return json({ ok: true, sources: contents.length, added });
   }
 
   if (action === "publish") {

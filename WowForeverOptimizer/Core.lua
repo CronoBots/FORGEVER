@@ -127,10 +127,15 @@ ns.DEFAULT_OPTS = {
   minimap = true,        -- bouton sur la minimap
   npcLoot = true,        -- butin utile dans l'infobulle des PNJ et des boss
   instanceSummary = true, -- résumé des améliorations en entrant dans un donjon ou un raid
-  sellJunk = false,      -- vendre les objets gris chez le marchand
+  sellJunk = true,       -- vendre les objets gris chez le marchand
   autoRecipes = true,
   trainerAlert = true,   -- rappel des sorts à apprendre au passage de niveau    -- lire ses recettes à la connexion (partagées avec la guilde)
-  autoRepair = false,    -- réparer automatiquement chez le marchand
+  autoRepair = true,     -- réparer automatiquement chez le marchand (fonds de la guilde d'abord, si autorisé)
+  itemCounts = true,     -- infobulle : quantité de l'objet sur chaque personnage et dans la banque de guilde
+  rareAlert = true,      -- alerte monstre rare (barres de nom, survol, cible, minimap)
+  rareSound = true,      -- son avec l'alerte
+  rareMark = true,       -- crâne sur le rare (seul, chef ou assistant du groupe)
+  rareShare = true,      -- partager les rares avec la guilde et recevoir les leurs
 }
 
 function ns:InitDB()
@@ -147,6 +152,8 @@ function ns:InitDB()
   for k, v in pairs(ns.DEFAULT_OPTS) do
     if db.opts[k] == nil then db.opts[k] = v end
   end
+  -- v3.6 : marchand automatique par défaut (une seule fois ; ensuite, le choix du joueur est gardé)
+  if (db.optsV or 0) < 2 then db.opts.sellJunk = true; db.opts.autoRepair = true; db.optsV = 2 end
   self.db = db
   self.opts = db.opts
   self.charKey = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")

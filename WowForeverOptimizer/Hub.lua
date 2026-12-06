@@ -21,9 +21,14 @@ local NAV = {
   { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
   { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive" },
   { "lookup", "Recherche", "Interface\\Icons\\INV_Misc_Spyglass_02" },
+  { section = "Contenu" },
+  { "instances", "Donjons et raids", "Interface\\Icons\\INV_Misc_Key_10" },
+  { "upcoming", "À venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
+  { "rares", "Monstres rares", "Interface\\Icons\\INV_Misc_Head_Dragon_Bronze" },
   { section = "Marché" },
   { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
   { "wish", "Liste de souhaits", "Interface\\Icons\\INV_Misc_Note_01" },
+  { "bags", "Sacs et banque", "Interface\\Icons\\INV_Misc_Bag_08" },
   { section = "Suivi" },
   { "progress", "Progression", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
   { "chars", "Personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
@@ -51,13 +56,16 @@ local DETAIL_PAGES = {
   lookup = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   ah = "Choisis une offre pour voir son détail.",
   wish = "Choisis un objet de ta liste.",
+  instances = "Choisis un objet pour voir ce qu'il te rapporte.",
+  upcoming = "Choisis un objet pour voir ce qu'il te rapporte.",
 }
-local SEARCH_HINTS = { lookup = "Chercher un objet du jeu…", settings = "Chercher un réglage…", guild = "Chercher une recette ou un métier…" }
+local SEARCH_HINTS = { guildBank = "Chercher un membre ou un objet…", instances = "Chercher un donjon ou un raid…", bags = "Chercher un objet sur tes personnages…", lookup = "Chercher un objet du jeu…", settings = "Chercher un réglage…", guild = "Chercher une recette ou un métier…" }
 -- Réglages : sections et icônes (une option nouvelle sans section va dans « Autres »)
 local OPTION_SECTIONS = {
   { "Infobulles et repères", { "tooltip", "tooltipSpecs", "npcLoot", "bagArrows", "charSheet" } },
   { "Quêtes, butin et donjons", { "questReward", "lootAlert", "lootSound", "autoEquip", "rollAdvice", "instanceSummary" } },
-  { "Marchand", { "sellJunk", "autoRepair" } },
+  { "Marchand et sacs", { "sellJunk", "autoRepair", "itemCounts" } },
+  { "Monstres rares", { "rareAlert", "rareSound", "rareMark", "rareShare" } },
   { "Guilde et maître de classe", { "autoRecipes", "trainerAlert" } },
   { "Interface", { "minimap" } },
 }
@@ -800,8 +808,8 @@ end
 ---------------------------------------------------------------------------
 local resetScroll
 local function searchTarget()
-  if hub.page == "settings" or hub.page == "lookup" then return hub.page end
-  if hub.page == "guild" and hub.gtab == "crafts" then return "guild" end
+  if hub.page == "settings" or hub.page == "lookup" or hub.page == "bags" or (hub.page == "instances" and not hub.instSel) then return hub.page end
+  if hub.page == "guild" and (hub.gtab == "crafts" or hub.gtab == "bank") then return "guild" end
   return "lookup"
 end
 local function onSearch(q)
@@ -837,6 +845,8 @@ local function build()
   -- Champs lus avant d'être remplis (false plutôt que nil)
   f.selKey, f.selData, f.detailOn, f.detailEmpty, f.thumb = false, false, false, false, false
   f.attOpen, f.attKind = {}, "all" -- harmonisations : chaînes dépliées, filtre
+  -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
+  f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "log"
   f.gFilter, f.gSort, f.gMember, f.gMaxOnly = false, "ilvl", false, false -- guilde : filtre, tri, fiche ouverte
   shadow(f)
   f.frameBox = box(f, "BACKGROUND", 10)
@@ -1615,7 +1625,7 @@ end
 -- Guilde
 ---------------------------------------------------------------------------
 local GTABS = { { "overview", "Vue d'ensemble" }, { "members", "Membres" }, { "avail", "Disponibilités" }, { "events", "Sorties" },
-  { "crafts", "Métiers" }, { "att", "Accès" }, { "me", "Ma fiche" }, { "export", "Export" } }
+  { "crafts", "Métiers" }, { "att", "Accès" }, { "bank", "Banque" }, { "me", "Ma fiche" }, { "export", "Export" } }
 local STATUS = { Y = "|cff00ff00Présent|r", M = "|cffffd100Peut-être|r", N = "|cffff4040Absent|r" }
 local NEXT_STATUS = { Y = "M", M = "N", N = "Y" }
 
@@ -2140,6 +2150,263 @@ GUILD_TABS.me = function()
   return list
 end
 
+---------------------------------------------------------------------------
+-- Donjons et raids : niveaux, ouverture, butin boss par boss, quêtes
+---------------------------------------------------------------------------
+local INST_ICON = { d = "Interface\\Icons\\INV_Misc_Key_10", r = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+  boss = "Interface\\Icons\\INV_Misc_Bone_Skull_02", quest = "Interface\\GossipFrame\\AvailableQuestIcon",
+  questDone = "Interface\\RaidFrame\\ReadyCheck-Ready", soon = "Interface\\Icons\\INV_Misc_PocketWatch_02" }
+
+local function instanceEntry(x)
+  local sub, right2, color
+  if x.open then
+    sub = string.format("%s · niv. %s · %d joueurs · %d objets", x.raid and "Raid" or "Donjon",
+      x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max), x.size, x.count)
+  else
+    sub = string.format("%s · %s · %d objets", x.raid and "Raid" or "Donjon", ns.OpenDateText(x.date), x.count)
+    color = { 1, 0.55, 0.2 }
+  end
+  local lvl = UnitLevel("player") or 60
+  local forMe = x.open and lvl >= x.min - 2 and lvl <= x.max + 2
+  return { key = "inst:" .. x.zid, title = x.name, quality = 1, titleColor = color or (forMe and { 0.3, 1, 0.4 } or nil),
+    icon = x.open and (x.raid and INST_ICON.r or INST_ICON.d) or INST_ICON.soon, sub = sub,
+    right = x.ups > 0 and (x.ups .. " amélio.") or "", rightColor = { 0.12, 1, 0.2 },
+    right2 = x.ups > 0 and string.format("max +%.1f", x.best) or "",
+    tip = "Clic : butin boss par boss et quêtes de l'instance",
+    onClick = function() hub.instSel = x.zid; resetScroll(); ns:ShowHub("instances") end }
+end
+
+local function itemEntries(list, items, limit, prefix)
+  for i, x in ipairs(items) do
+    if i > (limit or 99) then break end
+    local d = x.d
+    local sub = (prefix or "") .. "niv. " .. (d.req or 1) .. " · iLvl " .. (d.ilvl or 0)
+    if not x.wear then sub = sub .. " · |cff999999pas pour ta classe|r"
+    elseif not ns:IsOpen(d) then sub = sub .. " · |cffff8000" .. ns.OpenDateText(d) .. "|r" end
+    local e = { id = d.id, sub = sub }
+    if x.wear and x.gain > 0.05 then
+      e.right, e.rightColor, e.right2, e.pct = string.format("+%.1f", x.gain), { 0.12, 1, 0.2 }, string.format("+%.0f %%", x.pct), x.pct
+    end
+    list[#list + 1] = e
+  end
+end
+
+PAGE_FUNCS.instances = function()
+  clearToolbar()
+  if hub.instSel then
+    local zid = hub.instSel
+    local info = ns.INSTANCE_INFO[zid]
+    hub.pageTitle:SetText(ns.InstanceName(zid))
+    hub.pageSub:SetText((info and (string.format("Niveau %s · %d joueurs · ", info[1] == info[2] and info[1] or (info[1] .. "-" .. info[2]), info[3])) or "")
+      .. "Butin boss par boss puis récompenses des quêtes. En vert : ce qui t'améliore pour ta spé.")
+    toolButton(1, "← Toutes les instances", 150, function() hub.instSel = false; resetScroll(); ns:ShowHub("instances") end)
+    toolButton(2, "Seulement pour moi", 130, function() hub.instMine = not hub.instMine; ns:ShowHub("instances") end, hub.instMine)
+    local list = {}
+    for _, g in ipairs(ns:InstanceContent(zid)) do
+      local items = g.items
+      if hub.instMine then
+        local f = {}
+        for _, x in ipairs(items) do if x.wear and x.gain > 0.05 then f[#f + 1] = x end end
+        items = f
+      end
+      if #items > 0 or not hub.instMine then
+        if g.kind == "boss" then
+          list[#list + 1] = { header = g.name, count = #items }
+        else
+          list[#list + 1] = { header = "Quête : " .. g.name .. (g.done and " (faite)" or ""), count = #items }
+        end
+        itemEntries(list, items, 40)
+      end
+    end
+    showRows(list, hub.instMine and "Rien ici n'améliore ta spé." or "Aucun objet connu pour cette instance.")
+    return
+  end
+  hub.pageTitle:SetText("Donjons et raids")
+  hub.pageSub:SetText("Chaque instance avec ses niveaux, son ouverture et le nombre d'objets qui t'améliorent. Clic : butin boss par boss et quêtes.")
+  local filters = { { "level", "À mon niveau" }, { "d", "Donjons" }, { "r", "Raids" }, { "soon", "À venir" } }
+  for i, f in ipairs(filters) do
+    toolButton(i, f[2], 80, function() hub.instFilter = f[1]; resetScroll(); ns:ShowHub("instances") end, hub.instFilter == f[1])
+  end
+  local lvl = UnitLevel("player") or 60
+  local list = {}
+  local q = hub.query and ns.Fold(hub.query) or ""
+  for _, x in ipairs(ns:InstanceList()) do
+    local keep
+    if hub.instFilter == "level" then keep = x.open and lvl >= x.min - 3 and lvl <= x.max + 3
+    elseif hub.instFilter == "d" then keep = not x.raid
+    elseif hub.instFilter == "r" then keep = x.raid
+    else keep = not x.open end
+    if keep and (q == "" or ns.Fold(x.name):find(q, 1, true)) then list[#list + 1] = instanceEntry(x) end
+  end
+  if hub.instFilter == "r" or hub.instFilter == "soon" then
+    for _, a in ipairs(ns.ANNOUNCED_RAIDS or {}) do
+      list[#list + 1] = { key = "ann:" .. a.name, title = a.name, quality = 1, titleColor = { 1, 0.55, 0.2 }, icon = INST_ICON.soon,
+        sub = string.format("Raid · %d joueurs · %s · %s", a.size, a.where, ns.OpenDateText(a.date)),
+        right2 = "butin pas encore dans les fichiers du jeu" }
+    end
+  end
+  showRows(list, hub.instFilter == "level" and "Aucune instance à ton niveau." or "Aucune instance.")
+end
+
+---------------------------------------------------------------------------
+-- Objets des prochaines mises à jour
+---------------------------------------------------------------------------
+PAGE_FUNCS.upcoming = function()
+  clearToolbar()
+  hub.pageTitle:SetText("À venir")
+  hub.pageSub:SetText("Objets des prochaines mises à jour que ta classe pourra porter, avec leur gain pour ta spé (comparé à ce que tu portes).")
+  toolButton(1, "Seulement mes améliorations", 180, function() hub.upMine = not hub.upMine; resetScroll(); ns:ShowHub("upcoming") end, hub.upMine)
+  local list = {}
+  local cur, n = nil, 0
+  for _, x in ipairs(ns:UpcomingItems()) do
+    if not hub.upMine or x.gain > 0.05 then
+      if x.d.date ~= cur then
+        cur = x.d.date
+        list[#list + 1] = { header = (cur == ns.LATER_DATE) and "Prochaine mise à jour (date non annoncée)" or ("Ouverture " .. ns.OpenDateText(cur)) }
+        n = 0
+      end
+      n = n + 1
+      if n <= 120 then
+        local e = { id = x.d.id, sub = "niv. " .. (x.d.req or 1) .. " · " .. ns:SourceText(x.d) }
+        if x.gain > 0.05 then
+          e.right, e.rightColor, e.right2, e.pct = string.format("+%.1f", x.gain), { 0.12, 1, 0.2 }, string.format("+%.0f %%", x.pct), x.pct
+        end
+        list[#list + 1] = e
+      end
+    end
+  end
+  showRows(list, "Rien d'annoncé qui t'améliore pour l'instant.")
+end
+
+---------------------------------------------------------------------------
+-- Monstres rares vus (toi et ta guilde)
+---------------------------------------------------------------------------
+PAGE_FUNCS.rares = function()
+  clearToolbar()
+  hub.pageTitle:SetText("Monstres rares")
+  hub.pageSub:SetText("Alerte, son et crâne dès qu'un rare apparaît ; ta guilde reçoit l'alerte avec la position. Liste : du plus récent au plus ancien.")
+  toolButton(1, ns:Opt("rareAlert") and "Alertes activées" or "Alertes coupées", 120, function()
+    ns.opts.rareAlert = not ns.opts.rareAlert; ns:ShowHub("rares") end, ns:Opt("rareAlert"))
+  toolButton(2, "Partage guilde", 100, function() ns.opts.rareShare = not ns.opts.rareShare; ns:ShowHub("rares") end, ns:Opt("rareShare"))
+  local rows = {}
+  for key, r in pairs(ns:RareLog()) do rows[#rows + 1] = { key = key, r = r } end
+  table.sort(rows, function(a, b) return (a.r.t or 0) > (b.r.t or 0) end)
+  local list = {}
+  for _, x in ipairs(rows) do
+    local r = x.r
+    local npc = tonumber(x.key)
+    local loot = npc and ns.NPC_LOOT and ns.NPC_LOOT[npc]
+    local ups = loot and ns:UpgradesAmong(loot, 1) or {}
+    local pos = (r.x and r.y) and string.format(" (%.1f, %.1f)", r.x, r.y) or ""
+    list[#list + 1] = { key = "rare:" .. tostring(x.key), title = r.name or "?", quality = 1, titleColor = { 1, 0.55, 0.2 },
+      icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Bronze",
+      sub = (r.zone or "?") .. pos .. (r.by and (" · signalé par " .. r.by) or "") .. " · vu " .. (r.n or 1) .. " fois",
+      right = r.t and date("%d/%m %H:%M", r.t) or "", right2 = ups[1] and string.format("butin : +%.0f %%", ups[1].pct) or "",
+      id = nil, tip = ups[1] and ("Butin utile : " .. ns:ItemLinkOrName(ups[1].d.id)) or nil }
+  end
+  showRows(list, "Aucun rare vu pour l'instant. L'alerte se déclenche toute seule.")
+end
+
+---------------------------------------------------------------------------
+-- Sacs et banques de tous tes personnages
+---------------------------------------------------------------------------
+PAGE_FUNCS.bags = function()
+  clearToolbar()
+  hub.pageTitle:SetText("Sacs et banque")
+  hub.pageSub:SetText("Tes personnages : or, place libre, et tous leurs objets (sacs et banque). Recherche en haut. Les infobulles indiquent qui possède quoi.")
+  toolButton(1, "Trier les sacs", 100, function() ns:SortBags() end)
+  toolButton(2, "Trier la banque", 110, function() ns:SortBank() end)
+  if ns.HasGuildBank and IsInGuild and IsInGuild() then
+    toolButton(3, ns:IsBankAlt() and "Ce perso est la banque de guilde (oui)" or "Ce perso est la banque de guilde", 200,
+      function() ns:ToggleBankAlt(); ns:ShowHub("bags") end, ns:IsBankAlt())
+  end
+  pcall(ns.ScanInventory, ns)
+  local list = {}
+  local chars = {}
+  for who, r in pairs(ns:Inventories()) do chars[#chars + 1] = { who = who, r = r } end
+  table.sort(chars, function(a, b) return (a.r.money or 0) > (b.r.money or 0) end)
+  local totalMoney = 0
+  for _, c in ipairs(chars) do totalMoney = totalMoney + (c.r.money or 0) end
+  list[#list + 1] = { header = "Personnages", count = ns.MoneyText(totalMoney) }
+  for _, c in ipairs(chars) do
+    local r = c.r
+    list[#list + 1] = { key = "char:" .. c.who, title = ns.ShortName(c.who), titleColor = classColor(r.class), icon = classIcon(r.class), quality = 1,
+      sub = string.format("Sacs : %d / %d libres%s", r.free or 0, r.size or 0,
+        r.bankSize and string.format(" · banque : %d / %d libres (vue le %s)", r.bankFree or 0, r.bankSize, date("%d/%m", r.bankT or 0)) or " · banque : pas encore vue"),
+      right = ns.MoneyText(r.money or 0), right2 = r.t and ("vu le " .. date("%d/%m %H:%M", r.t)) or "" }
+  end
+  local q = hub.query or ""
+  if q ~= "" then
+    local found = ns:SearchInventories(q)
+    list[#list + 1] = { header = "Objets trouvés", count = #found }
+    for i, x in ipairs(found) do
+      if i > 150 then break end
+      local parts = {}
+      for _, c in ipairs(ns:ItemCounts(x.id)) do
+        parts[#parts + 1] = ns.ShortName(c.who) .. " " .. (c.bags + c.bank + c.worn)
+      end
+      local gb = ns:GuildBankCount(x.id)
+      if gb > 0 then parts[#parts + 1] = "guilde " .. gb end
+      list[#list + 1] = { id = x.id, sub = table.concat(parts, " · ") }
+    end
+  else
+    list[#list + 1] = { header = "Tape un nom d'objet dans la recherche pour le retrouver sur tous tes personnages" }
+  end
+  showRows(list)
+end
+
+-- Banque de guilde : contenu, historique des dépôts et retraits, bilan par membre
+GUILD_TABS.bank = function()
+  local b = ns:GBank()
+  local list = {}
+  local q = hub.query and ns.Fold(hub.query) or ""
+  if hub.gbView == "content" then
+    local merged = {}
+    for src, c in pairs(b.contents) do
+      for id, n in pairs(c.items or {}) do
+        local m = merged[id] or { n = 0, where = {} }
+        m.n = m.n + n; m.where[#m.where + 1] = src
+        merged[id] = m
+      end
+      list[#list + 1] = { title = src, quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_10_Blue",
+        sub = "Vu le " .. date("%d/%m %H:%M", c.t or 0), right = ns.MoneyText(c.money or 0) }
+    end
+    local ids = {}
+    for id, m in pairs(merged) do
+      local name = itemName(id) or ""
+      if q == "" or ns.Fold(name):find(q, 1, true) then ids[#ids + 1] = { id = id, m = m, name = name } end
+    end
+    table.sort(ids, function(a, c) return a.name < c.name end)
+    list[#list + 1] = { header = "Objets", count = #ids }
+    for _, x in ipairs(ids) do list[#list + 1] = { id = x.id, sub = table.concat(x.m.where, ", "), right = "×" .. x.m.n } end
+    return list, "La banque est vide ou pas encore vue : ouvre-la une fois (ou connecte le personnage banque)."
+  elseif hub.gbView == "members" then
+    for _, r in ipairs(ns:GuildBankTotals()) do
+      if q == "" or ns.Fold(r.who):find(q, 1, true) then
+        list[#list + 1] = { title = ns.ShortName(r.who), quality = 1, icon = "Interface\\Icons\\INV_Misc_Coin_02",
+          sub = string.format("Dépôts : %d objets, %s · Retraits : %d objets, %s", r.depItems, ns.MoneyText(r.depMoney), r.wdItems, ns.MoneyText(r.wdMoney)),
+          right = r.last > 0 and date("%d/%m", r.last) or "" }
+      end
+    end
+    return list, "Aucune opération notée."
+  end
+  for i = #b.log, 1, -1 do
+    local e = b.log[i]
+    local what = e.money and ns.MoneyText(e.money) or ((e.item and (itemName(e.item) or ("objet " .. e.item)) or "?") .. " ×" .. (e.qty or 1))
+    if q == "" or ns.Fold((e.who or "") .. " " .. what):find(q, 1, true) then
+      local dep = e.kind == "deposit" or e.kind == "depositSummary"
+      list[#list + 1] = { id = e.item, title = e.item and nil or what, quality = 1,
+        icon = e.money and "Interface\\Icons\\INV_Misc_Coin_01" or nil,
+        sub = string.format("%s · %s · %s%s", ns.ShortName(e.who or "?"), ns.GBANK_KINDS[e.kind] or e.kind or "?", e.via or "",
+          e.tab and (" · onglet " .. e.tab) or ""),
+        right = (dep and "+" or "-") .. (e.money and ns.MoneyText(e.money) or ("×" .. (e.qty or 1))),
+        rightColor = dep and { 0.3, 1, 0.4 } or { 1, 0.45, 0.45 }, right2 = date("%d/%m %H:%M", e.t or 0) }
+      if #list >= 300 then break end
+    end
+  end
+  return list, "Aucun dépôt ni retrait noté. Ouvre la banque de guilde, ou connecte le personnage banque (note de guilde « banque »)."
+end
+
 PAGE_FUNCS.guild = function()
   hub.gtab = hub.gtab or "overview"
   local g = ns.GuildKey()
@@ -2180,6 +2447,10 @@ PAGE_FUNCS.guild = function()
     toolButton(x + 1, "+ Nouvelle sortie", 120, function()
       editPopup("WFO_GUILD_EVENT", "Nouvelle sortie : raid, jour, heure, note\nEx. : MC samedi 21h Sur Discord · BWL 19/12 20h30", function(t) ns:GuildCreateEvent(t) end)
     end)
+  elseif tab == "bank" then
+    for i, v in ipairs({ { "log", "Historique" }, { "content", "Contenu" }, { "members", "Par membre" } }) do
+      toolButton(x + i, v[2], 80, function() hub.gbView = v[1]; resetScroll(); ns:ShowHub("guild") end, (hub.gbView or "log") == v[1])
+    end
   elseif tab == "me" then
     local rec = ns:UpdateMyRecord()
     toolButton(x + 1, "Tank", 46, function() ns:SetMyRole("T") end, rec.role == "T")
@@ -2194,7 +2465,8 @@ PAGE_FUNCS.guild = function()
       avail = "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : joueurs disponibles et rôles.",
       events = "Clic sur une sortie : Présent → Peut-être → Absent. Les officiers créent les sorties.",
       crafts = "Tape un objet ou un métier pour savoir qui peut le fabriquer.",
-      att = "Clés et harmonisations des personnages niv. 55+, avec l'étape atteinte. Clic : ta chaîne · clic droit : corriger." })[tab] or "")
+      att = "Clés et harmonisations des personnages niv. 55+, avec l'étape atteinte. Clic : ta chaîne · clic droit : corriger.",
+      bank = "Dépôts et retraits de la banque de guilde (journaux du jeu gardés en entier) et du personnage banque (courrier, échanges). Envoyé au site." })[tab] or "")
   end
   if not GUILD_TABS[tab] then hub.gtab, tab = "members", "members" end
   local list, empty = GUILD_TABS[tab]()
@@ -2222,7 +2494,7 @@ function ns:ShowHub(page)
   -- Recherche de l'en-tête : texte de la page et invite adaptée
   local sb = hub.searchBox
   if sb:GetText() ~= (hub.query or "") then sb:SetText(hub.query or "") end
-  sb.hint:SetText(SEARCH_HINTS[searchTarget()] or SEARCH_HINTS.lookup)
+  sb.hint:SetText(((hub.page == "guild" and hub.gtab == "bank") and SEARCH_HINTS.guildBank) or SEARCH_HINTS[searchTarget()] or SEARCH_HINTS.lookup)
   applySkin()
   updateBadges()
   if not hub:IsShown() then hub:Show(); if hub.Raise then hub:Raise() end end

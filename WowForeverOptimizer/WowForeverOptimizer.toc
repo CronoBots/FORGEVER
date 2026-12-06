@@ -2,7 +2,7 @@
 ## Title: |cff33ccffWOW Forever|r Optimizer
 ## Notes: Score ton équipement selon ta spé, trouve les meilleurs objets du jeu, signale les améliorations et équipe le meilleur set.
 ## Author: Vincent
-## Version: 3.5.0
+## Version: 3.6.0
 ## SavedVariables: WFO_DB
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 ## AddonCompartmentFunc: WFO_OnCompartmentClick
@@ -19,6 +19,10 @@ Tooltip.lua
 Overlays.lua
 Extras.lua
 Guide.lua
+Instances.lua
+Rares.lua
+Bags.lua
+GuildBank.lua
 Auction.lua
 Guild.lua
 TrainerData.lua

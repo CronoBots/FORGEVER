@@ -200,6 +200,11 @@ function ns:WriteSync()
     local okG, g = pcall(self.GuildExport, self)
     if okG and ns.isStr(g) and g:match("^WFOG2|") then db.syncGuild = g:gsub("[\"\\]", ""):gsub("\n", "^^") end
   end
+  -- Banque de guilde : contenu et journal des dépôts / retraits
+  if self.GuildBankExport then
+    local okB2, gb = pcall(self.GuildBankExport, self)
+    if okB2 and ns.isStr(gb) then db.syncBank = gb:gsub("[\"\\]", "") end
+  end
   db.syncAt = time()
 end
 

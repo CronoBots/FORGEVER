@@ -1189,6 +1189,8 @@ function analyze() {
   const cf = RACES.get(d.race)?.faction;
   for (const it of Object.values(curCfg)) if (it && cf && it.faction && it.faction !== cf && (it.sources || []).length) it.faction = null;
   const cur = cfgScore(curCfg, key);
+  analyze.curCfg = curCfg; analyze.curKey = key; // onglet Donjons : gain de chaque objet sur cet équipement
+  if (typeof renderDungeons === "function") setTimeout(renderDungeons, 0);
   let ilvlSum = 0, ilvlN = 0;
   for (const [k] of CFG) { const it = curCfg[k]; if (it?.item_level && !(k === "oh" && curCfg.mh?.inventory_type === "TWOHWEAPON")) { const w = it.inventory_type === "TWOHWEAPON" ? 2 : 1; ilvlSum += it.item_level * w; ilvlN += w; } }
 
@@ -1355,6 +1357,7 @@ function rerender() {
   clearTimeout(renderTimer);
   renderTimer = setTimeout(() => {
     renderBest(); renderSearch();
+    if (typeof renderDungeons === "function") renderDungeons();
     if ($("#charResult").innerHTML && $("#exportCode").value.trim()) { analyze.silent = analyze.keep = true; analyze(); analyze.silent = analyze.keep = false; }
   }, 30);
 }
@@ -1411,5 +1414,6 @@ async function main() {
   rerender();
   if ($("#exportCode").value.trim()) { analyze.silent = analyze.keep = true; analyze(); analyze.silent = analyze.keep = false; }
   if (typeof guildInit === "function") guildInit();
+  if (typeof dungeonsInit === "function") dungeonsInit();
 }
 main();

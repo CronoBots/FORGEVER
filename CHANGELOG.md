@@ -1,6 +1,15 @@
 # WOW Forever Optimizer
 
-## Prochaine version
+## 3.6.0
+- Donjons et raids (page « Donjons et raids », /wfo donjons) : chaque instance avec ses niveaux (guide de Classic, liste officielle de Blizzard pour les 9 nouveaux donjons de Forever), son ouverture et le nombre d'objets qui t'améliorent ; clic : butin boss par boss et récompenses des quêtes (quêtes faites cochées), filtre « seulement pour moi ». Raids du 9 décembre (Onyxia, Profondeurs des tertres, Sommet d'Hyjal) affichés avec leur date.
+- À venir (page « À venir », /wfo avenir) : les 799 objets des prochaines mises à jour présents dans les fichiers du jeu (Cœur du Magma, Aile noire, Zul'Gurub, Ahn'Qiraj, Naxxramas, JcJ…) et ceux du 9 décembre, avec leur gain pour ta spé. Ils ne sont jamais proposés comme amélioration tant qu'ils ne sont pas obtenables.
+- Monstres rares : alerte à l'écran, son et crâne (seul, chef ou assistant) dès qu'un rare apparaît sur les barres de nom, au survol, en cible ou sur la minimap ; butin utile pour ta spé ; journal des rares vus (/wfo rares). Partage avec la guilde : les membres qui ont l'addon reçoivent l'alerte avec la zone, la position et un point sur la carte.
+- Sacs et banque (page « Sacs et banque », /wfo sacs) : or, place libre, sacs et banque de tous tes personnages, recherche d'un objet sur tous tes personnages ; dans chaque infobulle, la quantité sur chaque personnage et dans la banque de guilde. Tri des sacs et de la banque (/wfo trier).
+- Marchand : vente des objets gris et réparation automatiques par défaut (une fois ; ton choix est gardé ensuite) ; la réparation utilise les fonds de la guilde quand ton rang le permet.
+- Banque de guilde (Guilde → Banque) : contenu, historique des dépôts et retraits (les journaux du jeu, limités à 25 lignes par onglet, sont gardés en entier, sans doublons) et bilan par membre. Personnage « banque » (note de guilde contenant « banque ») : courrier reçu et envoyé et échanges notés comme dépôts et retraits. Tout part au site par le synchroniseur.
+- Site : onglet « Donjons » (instances, butin et quêtes avec ton gain, objets à venir) et Guilde → Banque (historique, contenu, par membre). Le synchroniseur envoie la banque de guilde et se met à jour tout seul une fois par jour.
+
+## 3.5.1
 - Export de guilde WFOG2 (Guilde → Export) : en plus des fiches, l'équipement porté, le JcJ, les étapes des harmonisations, les recettes connues, le rang et la date de chaque fiche. Il alimente l'espace de guilde partagé du site (onglet Guilde) ; l'ancien format reste lu.
 - Synchronisation automatique avec le site : à chaque déconnexion ou /reload, l'addon range dans sa sauvegarde l'export de ton personnage et celui de la guilde ; le synchroniseur Windows (à installer une fois depuis le site, Guilde → Réglages) les envoie tout seul. Plus de copier-coller.
 - Client français : collecte en arrière-plan (20 objets par seconde, hors combat, une seule fois) du nom, du niveau requis et de l'apparence de tous les objets de la base, pour le site.

@@ -25,9 +25,17 @@ local EVENTS = {
 local function OnMerchant()
   if ns:Opt("autoRepair") and CanMerchantRepair and CanMerchantRepair() and GetRepairAllCost then
     local cost, can = GetRepairAllCost()
-    if can and cost and cost > 0 and GetMoney() >= cost then
-      RepairAllItems()
-      ns.Print("Réparation : " .. ns.MoneyText(cost))
+    if can and cost and cost > 0 then
+      -- Fonds de la guilde d'abord, quand le rang le permet et qu'il en reste assez
+      local guild = CanGuildBankRepair and CanGuildBankRepair() and GetGuildBankWithdrawMoney
+        and (GetGuildBankWithdrawMoney() or 0) >= cost
+      if guild then
+        RepairAllItems(true)
+        ns.Print("Réparation payée par la guilde : " .. ns.MoneyText(cost))
+      elseif GetMoney() >= cost then
+        RepairAllItems()
+        ns.Print("Réparation : " .. ns.MoneyText(cost))
+      end
     end
   end
   if ns:Opt("sellJunk") and C_Container then
@@ -120,6 +128,9 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
       ContainerFrameCombinedBags:HookScript("OnShow", function() ns:ScheduleBagArrows() end)
     end
     pcall(ns.GuildInit, ns)
+    pcall(ns.InitRares, ns)
+    pcall(ns.InitBags, ns)
+    pcall(ns.InitGuildBank, ns)
     -- Noms français et niveaux requis de toute la base, pour le site (une fois, en arrière-plan)
     C_Timer.After(30, function() pcall(ns.StartItemNameScan, ns) end)
     C_Timer.After(2, function() ns:CheckNewLoot(); ns:RecordProgress() end) -- état initial des sacs (pas d'alerte au chargement)
@@ -196,6 +207,8 @@ local HELP = {
   "|cffffd100/wfo minimap|r : afficher / cacher le bouton de la minimap",
   "|cffffd100/wfo guide|r : guide (progression, donjons, raids, quêtes, réputations, métiers et recettes…)",
   "|cffffd100/wfo donjon|r : améliorations du donjon où tu es, boss par boss",
+  "|cffffd100/wfo donjons|r : quêtes et butin de chaque donjon et raid · |cffffd100/wfo avenir|r : objets des prochaines mises à jour",
+  "|cffffd100/wfo rares|r : monstres rares vus · |cffffd100/wfo sacs|r : sacs et banques de tes personnages · |cffffd100/wfo trier|r : trier les sacs",
   "|cffffd100/wfo progression|r, |cffffd100/wfo metiers|r, |cffffd100/wfo reputation|r : onglets du guide",
 }
 
@@ -225,6 +238,17 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowHub("guild")
   elseif cmd == "sortie" then
     ns:GuildCreateEvent(rest)
+  elseif cmd == "donjons" or cmd == "raids" or cmd == "instances" then
+    ns:ShowHub("instances")
+  elseif cmd == "avenir" or cmd == "bientot" or cmd == "bientôt" then
+    ns:ShowHub("upcoming")
+  elseif cmd == "rares" or cmd == "rare" then
+    ns:ShowHub("rares")
+  elseif cmd == "sacs" or cmd == "banque" or cmd == "bags" then
+    ns:ShowHub("bags")
+  elseif cmd == "trier" or cmd == "sort" then
+    if BankFrame and BankFrame:IsShown() then ns:SortBank() end
+    ns:SortBags()
   elseif cmd == "souhaits" or cmd == "wish" then
     ns:ShowHub("wish")
   elseif cmd == "ancien" or cmd == "classic" then

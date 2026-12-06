@@ -35,6 +35,7 @@ function gRace(m) {
 const GH = {
   slug: null, code: null, role: null, guild: null, raw: null, data: null, history: [], posts: [],
   chars: [], view: "home", q: "", me: null, local: false, loading: false, err: "", lootZone: null, lootMode: "items", recipeNames: new Map(),
+  bank: [], bankLog: [], bankMode: "log",
 };
 const gshort = (n) => String(n || "").split("-")[0];
 const gcls = (c) => GCLASS[c] || [c || "?", "#ccc"];
@@ -166,6 +167,7 @@ async function gLoad(silent) {
   try {
     const j = await gCall({ action: "get", slug: GH.slug, code: GH.code });
     GH.role = j.role; GH.guild = j.guild; GH.history = j.history || []; GH.posts = j.posts || []; GH.chars = j.chars || []; GH.err = "";
+    GH.bank = j.bank || []; GH.bankLog = j.bankLog || [];
     gApply(j.raw);
     gAutoChar();
     try { localStorage.setItem("wf_guild_cache", JSON.stringify(j)); } catch { /* */ }
@@ -262,7 +264,7 @@ function gRenderCharPicker() {
 
 // ---------- Rendu ----------
 const GVIEWS = [["home", "🏠", "Accueil"], ["members", "👥", "Membres"], ["events", "📅", "Sorties"], ["loot", "💎", "Loot"],
-  ["crafts", "🔨", "Artisanat"], ["avail", "🕒", "Dispos"], ["att", "🔑", "Accès"], ["settings", "⚙", "Réglages"]];
+  ["crafts", "🔨", "Artisanat"], ["bank", "🏦", "Banque"], ["avail", "🕒", "Dispos"], ["att", "🔑", "Accès"], ["settings", "⚙", "Réglages"]];
 
 function gRender() {
   const out = $("#guildApp");
@@ -277,8 +279,8 @@ function gRender() {
     ${GH.err ? `<p class="warn">${esc(GH.err)}</p>` : ""}
     <nav class="g-chips">${GVIEWS.map(([k, ic, lb]) => `<button type="button" class="g-chip${GH.view === k ? " on" : ""}" data-view="${k}">${ic} ${lb}</button>`).join("")}</nav>`;
   let body = "";
-  if (!g && GH.view !== "settings" && GH.view !== "home") body = gNoDataHtml();
-  else body = ({ home: gHomeHtml, members: gMembersHtml, events: gEventsHtml, loot: gLootHtml, crafts: gCraftsHtml, avail: gAvailHtml, att: gAttHtml, settings: gSettingsHtml }[GH.view] || gHomeHtml)();
+  if (!g && GH.view !== "settings" && GH.view !== "home" && GH.view !== "bank") body = gNoDataHtml();
+  else body = ({ home: gHomeHtml, members: gMembersHtml, events: gEventsHtml, loot: gLootHtml, crafts: gCraftsHtml, bank: gBankHtml, avail: gAvailHtml, att: gAttHtml, settings: gSettingsHtml }[GH.view] || gHomeHtml)();
   out.innerHTML = head + body;
   gBind();
 }
@@ -580,6 +582,68 @@ function gLootHtml() {
     <div class="g-filter">${sel}${modes}</div>${body}</div>`;
 }
 
+// ---------- Banque de guilde ----------
+// Contenu (banque du jeu et personnages « banque »), historique des dépôts et retraits, bilan par membre.
+// Envoyé par l'addon via le synchroniseur ; les journaux du jeu (25 lignes par onglet) sont gardés en entier.
+const GB_KIND = { deposit: ["Dépôt", true], depositSummary: ["Dépôt", true], withdraw: ["Retrait", false], withdrawForTab: ["Retrait", false],
+  repair: ["Réparation", false], move: ["Déplacement", null], buyTab: ["Achat d'onglet", false] };
+const GB_Q = ["POOR", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY"];
+function gbItem(id, name, q) {
+  const it = BY_ID.get(id);
+  const nm = it?.name_fr || name || `Objet ${id}`;
+  const qual = it?.quality || GB_Q[q ?? 1] || "COMMON";
+  return { html: `${iconHtml(it || { quality: qual }, "sm")}<span class="q-${esc(qual)}">${esc(nm)}</span>`, name: nm, equip: !!it };
+}
+function gBankHtml() {
+  const fold = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const q = fold(GH.q);
+  const seg = `<div class="g-seg">${[["log", "Historique"], ["content", "Contenu"], ["members", "Par membre"]].map(([k, l]) =>
+    `<button type="button" data-bank="${k}" class="${GH.bankMode === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  const search = `<input id="gq" type="search" placeholder="${GH.bankMode === "content" ? "Nom d'objet" : "Membre ou objet"}" value="${esc(GH.q)}">`;
+  const empty = `<p class="meta">Rien pour l'instant. La banque arrive toute seule : un membre ouvre la banque de guilde en jeu (ou se connecte sur le personnage « banque », celui dont la note de guilde contient « banque »), puis se déconnecte avec la synchronisation installée.</p>`;
+  let body = "";
+  if (GH.bankMode === "content") {
+    const merged = new Map();
+    for (const src of GH.bank) {
+      for (const [id, n] of Object.entries(src.items || {})) {
+        const k = Number(id), nm = (src.names || {})[id];
+        const m = merged.get(k) || { n: 0, where: [], name: nm?.[0], q: nm?.[1] };
+        m.n += n; m.where.push(src.source); merged.set(k, m);
+      }
+    }
+    const rows = [...merged].map(([id, m]) => ({ id, m, it: gbItem(id, m.name, m.q) }))
+      .filter((r) => !q || fold(r.it.name).includes(q)).sort((a, b) => a.it.name.localeCompare(b.it.name, "fr"));
+    const heads = GH.bank.map((b) => `<span class="g-pill">${esc(b.source)} · ${esc(money(b.money) || "0 po")} · vu ${esc(ago(b.seen_at))}</span>`).join(" ");
+    body = GH.bank.length ? `<p class="meta">${heads}</p><p class="meta">${rows.length} objet${rows.length > 1 ? "s" : ""}</p>
+      <div class="g-list">${rows.map((r) => `<div class="pitem${r.it.equip ? " item-link" : ""}"${r.it.equip ? ` data-id="${r.id}"` : ""}>${r.it.html}<span class="meta">${esc(r.m.where.join(", "))}</span><b>×${r.m.n}</b></div>`).join("")}</div>` : empty;
+  } else if (GH.bankMode === "members") {
+    const by = new Map();
+    for (const e of GH.bankLog) {
+      const k = GB_KIND[e.kind] || ["?", null];
+      const r = by.get(e.who) || { who: e.who, di: 0, wi: 0, dm: 0, wm: 0, last: e.t };
+      if (k[1] === true) { if (e.money) r.dm += e.money; else r.di += e.qty || 1; }
+      if (k[1] === false) { if (e.money) r.wm += e.money; else r.wi += e.qty || 1; }
+      by.set(e.who, r);
+    }
+    const rows = [...by.values()].filter((r) => !q || fold(r.who).includes(q)).sort((a, b) => (b.di + b.dm / 1e4) - (a.di + a.dm / 1e4));
+    body = rows.length ? `<table class="g-table"><thead><tr><th>Membre</th><th>Dépôts</th><th>Retraits</th><th>Dernière fois</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td>${esc(gshort(r.who))}</td><td class="up">${r.di} obj.${r.dm ? ` · ${esc(money(r.dm))}` : ""}</td><td class="down">${r.wi} obj.${r.wm ? ` · ${esc(money(r.wm))}` : ""}</td><td class="meta">${esc(ago(r.last))}</td></tr>`).join("")}
+      </tbody></table>` : empty;
+  } else {
+    const rows = GH.bankLog.map((e) => ({ e, it: e.item_id ? gbItem(e.item_id, e.item_name, e.item_q) : null }))
+      .filter(({ e, it }) => !q || fold(e.who).includes(q) || (it && fold(it.name).includes(q))).slice(0, 400);
+    body = rows.length ? `<div class="g-list">${rows.map(({ e, it }) => {
+      const k = GB_KIND[e.kind] || [e.kind, null];
+      const sign = k[1] === true ? "+" : k[1] === false ? "−" : "↔";
+      const what = e.money ? `<span>💰 ${esc(money(e.money))}</span>` : (it ? it.html : "?");
+      return `<div class="pitem${it?.equip ? " item-link" : ""}"${it?.equip ? ` data-id="${e.item_id}"` : ""}>${what}
+        <span class="meta">${esc(gshort(e.who))} · ${esc(k[0])}${e.via && e.via !== "jeu" ? ` (${esc(e.via)})` : ""}${e.tab ? ` · onglet ${e.tab}` : ""} · ${esc(new Date(e.t).toLocaleString("fr", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</span>
+        <b class="${k[1] === true ? "up" : k[1] === false ? "down" : ""}">${sign}${e.money ? "" : (e.qty || 1)}</b></div>`;
+    }).join("")}</div>` : empty;
+  }
+  return `<div class="card"><h3>🏦 Banque de guilde</h3><div class="g-filter">${seg}${search}</div>${body}</div>`;
+}
+
 // ---------- Artisanat ----------
 async function gRecipeNames(ids) {
   const miss = ids.filter((id) => !GH.recipeNames.has(id) && !BY_ID.has(id));
@@ -699,6 +763,8 @@ function gBind() {
     if (mb) { gOpenMember(mb.dataset.member); return; }
     const lm = ev.target.closest("[data-loot]");
     if (lm) { GH.lootMode = lm.dataset.loot; gRender(); return; }
+    const bm = ev.target.closest("[data-bank]");
+    if (bm) { GH.bankMode = bm.dataset.bank; GH.q = ""; gRender(); return; }
     const who = ev.target.closest("[data-who]");
     if (who) { $("#gWho").textContent = who.dataset.who; return; }
     const b = ev.target.closest("[data-g]");

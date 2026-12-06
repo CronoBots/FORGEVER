@@ -1,6 +1,7 @@
 # WOWFOREVER — synchroniseur automatique (Windows)
 # Relit la sauvegarde de l'addon WowForeverOptimizer (écrite par le jeu à chaque déconnexion ou /reload)
-# et envoie à l'espace de guilde : la guilde (fiches, sorties, recettes) et tes personnages (onglet Perso du site).
+# et envoie à l'espace de guilde : la guilde (fiches, sorties, recettes), la banque de guilde (contenu, dépôts et
+# retraits) et tes personnages (onglet Perso du site). Se met à jour tout seul une fois par jour.
 # Installé par le fichier téléchargé depuis le site (Guilde -> Réglages) : il tourne toutes les 5 minutes, sans fenêtre.
 param([switch]$Install, [switch]$Uninstall, [switch]$Now)
 
@@ -123,6 +124,12 @@ function Invoke-Sync([switch]$Force) {
           catch { $ok = $false; Write-Log "Envoi des marchands : $($_.Exception.Message)" }
         }
       }
+      # Banque de guilde : ["syncBank"] = "WFOB1|…" (contenu + journal des dépôts et retraits)
+      $gb = [regex]::Match($txt, '\["syncBank"\]\s*=\s*"((?:[^"\\]|\\.)*)"')
+      if ($gb.Success) {
+        try { $r = Send-Wfo @{ action = 'bank'; raw = (ConvertFrom-LuaString $gb.Groups[1].Value) }; $msg += "banque de guilde (+$($r.added))"; $sent++ }
+        catch { $ok = $false; Write-Log "Envoi de la banque : $($_.Exception.Message)" }
+      }
       if ($ok) { $files[$f.FullName] = $stamp }
     }
   }
@@ -157,4 +164,35 @@ if ($Install) {
   return
 }
 
+# Mise à jour automatique (une fois par jour) : dernière version publiée sur le site, avec ta guilde et ton code
+function Update-Self {
+  try {
+    $self = Join-Path $Dir 'sync.ps1'
+    if ($PSCommandPath -ne $self) { return }
+    $mark = Join-Path $Dir 'updated.txt'
+    if ((Test-Path $mark) -and ((Get-Item $mark).LastWriteTime -gt (Get-Date).AddHours(-24))) { return }
+    Set-Content -Path $mark -Value (Get-Date -Format o) -Encoding ASCII
+    $new = (Invoke-WebRequest -UseBasicParsing -Uri 'https://cronobots.github.io/WOWFOREVER/sync/WowForeverSync.ps1' -TimeoutSec 30).Content
+    if ($new -is [byte[]]) { $new = [System.Text.Encoding]::UTF8.GetString($new) }
+    $new = $new.TrimStart([char]0xFEFF)
+    if (-not ($new -match '^\s*# WOWFOREVER' -and $new -match 'function Invoke-Sync')) { return }
+    # Seules les deux lignes de réglage reçoivent ta guilde et ton code
+    $q = [char]39
+    $lines = $new -split "`r?`n"
+    $hasSlug = $false
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+      if ($lines[$i] -match '^\$Slug = ') { $lines[$i] = '$Slug = ' + $q + $Slug.Replace("$q", "$q$q") + $q; $hasSlug = $true }
+      elseif ($lines[$i] -match '^\$Code = ') { $lines[$i] = '$Code = ' + $q + $Code.Replace("$q", "$q$q") + $q }
+    }
+    if (-not $hasSlug) { return }
+    $new = $lines -join "`r`n"
+    $old = [System.IO.File]::ReadAllText($self, [System.Text.Encoding]::UTF8)
+    if ($new -ne $old) {
+      [System.IO.File]::WriteAllText($self, $new, (New-Object System.Text.UTF8Encoding($true)))
+      Write-Log 'Synchroniseur mis à jour.'
+    }
+  } catch { Write-Log "Mise à jour : $($_.Exception.Message)" }
+}
+
 try { $r = Invoke-Sync -Force:$Now; if ($Now) { Write-Output $r } } catch { Write-Log "Erreur : $($_.Exception.Message)" }
+Update-Self

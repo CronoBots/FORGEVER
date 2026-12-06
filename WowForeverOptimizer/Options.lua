@@ -17,7 +17,12 @@ local LABELS = {
   { "sellJunk", "Marchand : vendre automatiquement les objets gris" },
   { "autoRecipes", "Guilde : lire mes recettes automatiquement à la connexion (une fois par jour)" },
   { "trainerAlert", "Maître de classe : rappel des sorts à apprendre en gagnant un niveau" },
-  { "autoRepair", "Marchand : réparer automatiquement" },
+  { "autoRepair", "Marchand : réparer automatiquement (avec les fonds de la guilde si ton rang le permet)" },
+  { "itemCounts", "Infobulle : combien tu en as sur chaque personnage et dans la banque de guilde" },
+  { "rareAlert", "Monstres rares : alerte quand un rare apparaît (barres de nom, survol, cible, minimap)" },
+  { "rareSound", "Monstres rares : son avec l'alerte" },
+  { "rareMark", "Monstres rares : poser un crâne dessus (seul, chef ou assistant)" },
+  { "rareShare", "Monstres rares : partager avec la guilde et recevoir ses alertes" },
 }
 
 ns.OPTION_LABELS = LABELS

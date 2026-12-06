@@ -202,8 +202,7 @@ function ns:GuideText(tab)
       add("|cffffd100Bientôt|r |cffaaaaaa(contenu annoncé)|r")
       for i = 1, math.min(8, #soon) do
         local x = soon[i]
-        local y, m, dd = x.d.date:match("(%d+)-(%d+)-(%d+)")
-        itemLine(x, string.format("  |cffaaaaaadès le %s/%s — %s|r", dd, m, self:SourceText(x.d)))
+        itemLine(x, string.format("  |cffaaaaaa%s — %s|r", ns.OpenDateText(x.d), self:SourceText(x.d)))
       end
     end
     for _, z in ipairs(zones) do
