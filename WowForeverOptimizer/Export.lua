@@ -2,6 +2,7 @@ local ADDON, ns = ...
 
 -- Format : WFO2|classe|profil|niveau|nom|raceID|slot:itemID[:enchantID],…|itemID,itemID… (sacs, équipables)|toucher hors équipement mêlée/distance/sorts
 -- raceID = identifiant Blizzard de la race (UnitRace), pour la faction et les traits raciaux sur le site.
+-- Dernier champ (facultatif) : talents « répartition;build suivi;% en place;prochains points séparés par / ».
 function ns:BuildExportString()
   local _, class = UnitClass("player")
   local key = self:GetProfileKey()
@@ -30,8 +31,43 @@ function ns:BuildExportString()
   local function mod(f) if not f then return 0 end local ok, m = pcall(f); return (ok and type(m) == "number" and m > 0 and m < 30) and m or 0 end
   local hm, sm = mod(GetHitModifier), mod(GetSpellHitModifier)
   local hit = string.format("%g/%g/%g", hm, hm, sm)
+  -- Talents (10e champ) : « répartition;build suivi;% en place;prochains points / … » (calculés en jeu)
+  local tal = ""
+  local okT, trees = pcall(self.TalentTrees, self)
+  if okT and type(trees) == "table" and #trees > 0 then
+    local per = {}
+    for i, t in ipairs(trees) do per[i] = t.spent end
+    local bname, pct, nxt = "", 0, {}
+    local okB, builds = pcall(self.ClassBuilds, self)
+    if okB and builds and #builds > 0 then
+      local chosen = self.ChosenBuildKey and self:ChosenBuildKey()
+      local b
+      for _, x in ipairs(builds) do if x.key == chosen then b = x end end
+      b = b or builds[1]
+      local okM, p = pcall(self.BuildMatch, self, b, trees)
+      pct = okM and p or 0
+      bname = b.name .. " " .. (b.split or "")
+      local okS, seq = pcall(self.BuildSequence, self, b, trees)
+      if okS and seq then
+        -- Points manquants, regroupés par talent (« Frenzy 3→5 »)
+        local last
+        for i = 1, math.min(#seq, self:TalentBudget()) do
+          local st = seq[i]
+          if st.e.rank < st.rank then
+            if last and last.e == st.e then last.to = st.rank
+            elseif #nxt < 5 then last = { e = st.e, from = st.rank, to = st.rank }; nxt[#nxt + 1] = last end
+          end
+        end
+        for i, x in ipairs(nxt) do nxt[i] = x.e.name .. " " .. (x.from == x.to and x.to or (x.from .. "→" .. x.to)) end
+      end
+    end
+    local clean = function(x) return (tostring(x):gsub("[|;/\"\\]", " ")) end
+    tal = table.concat(per, "/") .. ";" .. clean(bname:gsub("/", "-")) .. ";" .. string.format("%.0f", pct) .. ";"
+    for i, x in ipairs(nxt) do nxt[i] = clean(x) end
+    tal = tal .. table.concat(nxt, "/")
+  end
   return table.concat({ "WFO2", class or "?", key, UnitLevel("player") or 0, name, tonumber(raceID) or 0,
-    table.concat(eq, ","), table.concat(bags, ","), hit }, "|")
+    table.concat(eq, ","), table.concat(bags, ","), hit, tal }, "|")
 end
 
 local exportFrame

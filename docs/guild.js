@@ -133,6 +133,13 @@ function gHit(m) {
   const r = RACE_HIT[gRace(m)?.id];
   return r ? { ...r, src: "race" } : { melee: 0, ranged: 0, spell: 0, src: "none" };
 }
+// Talents d'un membre : 10e champ de l'export synchronisé (répartition, build suivi, % en place)
+function gTalentsHtml(m) {
+  const c = GH.chars.find((x) => x.name === m.name);
+  const f = c ? (c.export.split("|")[9] || "").split(";") : [];
+  if (!/^\d+(\/\d+)*$/.test(f[0] || "")) return "";
+  return `<h3>🌳 Talents</h3><p><b>${esc(f[0])}</b>${f[1] ? ` · ${esc(f[1])} <span class="meta">(${esc(f[2] || "0")} % en place)</span>` : ""}</p>`;
+}
 function gCtx(m) {
   if (GCTX.has(m.name)) return GCTX.get(m.name);
   const key = gProfileKey(m), cfg = gCfg(m), hit = gHit(m);
@@ -471,6 +478,7 @@ function gOpenMember(name) {
     ${missing.length ? `<p class="warn">✦ Sans enchantement : ${missing.map(esc).join(", ")}</p>` : ""}
     ${plan.length ? `<h3>⬆ Améliorations prioritaires</h3><ol class="prio">${plan.slice(0, 8).map((x) => `<li class="item-link" data-id="${x.it.id}">${iconHtml(x.it, "sm")}<span><b>${CFG_LABEL[x.k]}</b> : <span class="q-${esc(x.it.quality)}">${esc(x.it.name_fr)}</span><br><span class="meta">${esc(sourceLine(x.it, 1))}</span></span><span class="up">+${fmt(x.g, 0)}</span></li>`).join("")}</ol>` : m.hasGear ? `<p class="up">✓ Équipement déjà optimal avec ce qui est disponible.</p>` : ""}
     <h3>🔑 Accès</h3><div class="g-att">${att.map((x) => `<span class="${x.ok ? "up" : "meta"}">${x.ok ? "✓" : x.step ? `◐ étape ${x.step}` : "✗"} ${esc(x.a.name)}</span>`).join("")}</div>
+    ${gTalentsHtml(m)}
     ${m.profs.length ? `<h3>🔨 Métiers</h3><p>${m.profs.map((p) => `${esc(p.n)} ${p.r}${m.recipes[p.n] ? ` <span class="meta">(${m.recipes[p.n].length} recettes)</span>` : ""}`).join(" · ")}</p>` : ""}
     ${pl && (pl.alts.length || pl.main.name !== name) ? `<h3>👥 Personnages du joueur</h3><div class="g-alts">${[pl.main, ...pl.alts].map((a) => `<button type="button" class="g-chip${a.name === name ? " on" : ""}" data-member="${esc(a.name)}" style="color:${gcls(a.class)[1]}">${esc(gshort(a.name))} ${a.level}</button>`).join("")}</div>` : ""}
   </div>`;

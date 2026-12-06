@@ -1153,7 +1153,26 @@ function parseExport(code) {
   // Toucher hors équipement (talents, race), ajouté en 3.6 : « mêlée/distance/sorts »
   const hp = v2 && parts[8] ? parts[8].split("/").map(Number) : null;
   const hit = hp && hp.length === 3 && hp.every((x) => Number.isFinite(x) && x >= 0 && x < 30) ? { melee: hp[0], ranged: hp[1], spell: hp[2] } : null;
-  return { cls, prof, level: Number(level) || 60, name, race, equipped, enchants, bags, hit };
+  // Talents (addon 3.8) : « répartition;build suivi;% en place;prochains points / … »
+  let talents = null;
+  if (v2 && parts[9]) {
+    const [split, build, pctT, next] = parts[9].split(";");
+    if (/^\d+(\/\d+)*$/.test(split || "")) talents = { split, build: build || "", pct: Number(pctT) || 0, next: (next || "").split("/").map((x) => x.trim()).filter(Boolean) };
+  }
+  return { cls, prof, level: Number(level) || 60, name, race, equipped, enchants, bags, hit, talents };
+}
+
+function talentsHtml(t, level) {
+  if (!t) return "";
+  const budget = Math.max(0, (level || 60) - 9);
+  const spent = t.split.split("/").reduce((a, b) => a + Number(b), 0);
+  const free = Math.max(0, budget - spent);
+  return `<h3>Talents</h3><div class="card talents">
+    <p><b>${esc(t.split)}</b>${free ? ` · <span class="warnc">${free} point${free > 1 ? "s" : ""} à placer</span>` : ""}</p>
+    ${t.build ? `<p>Build suivi : <b>${esc(t.build)}</b> · <span class="${t.pct >= 99 ? "up" : ""}">${fmt(t.pct, 0)} % en place</span></p>` : ""}
+    ${t.next.length ? `<p class="meta">Prochains points : ${t.next.map(esc).join(", ")}</p>` : (t.build ? `<p class="up">✓ Tes talents suivent ce build.</p>` : "")}
+    <p class="meta">Calculé en jeu par l'addon (page Talents · Builds conseillés), d'après les builds de ForeverDB.</p>
+  </div>`;
 }
 
 const NO_ENCHANT_SLOTS = new Set([2, 6, 11, 12, 13, 14]);
@@ -1276,6 +1295,7 @@ function analyze() {
       })}
       <p class="meta center">Touche un objet pour sa fiche et son analyse · <span class="topc">★</span> gardé dans le plan optimal · <span class="up">▲</span> à changer · <span class="warnc">✦</span> sans enchantement</p>
       ${view3dHtml(CFG.map(([k]) => curCfg[k]))}
+      ${talentsHtml(d.talents, d.level)}
       ${capsHtml(curCfg, key)}
       ${missingEnch.length ? `<p class="warn">✦ Sans enchantement : ${missingEnch.map(esc).join(", ")}</p>` : ""}
       ${setsSummaryHtml(cur.counts, key)}
