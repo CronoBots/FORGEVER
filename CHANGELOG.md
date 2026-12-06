@@ -1,5 +1,9 @@
 # WOW Forever Optimizer
 
+## 3.4.0
+- Maître de classe (page « Maître de classe », /wfo maitre) : sorts à apprendre maintenant et aux prochains niveaux, avec leur coût ; rappel dans le chat à chaque niveau (option). Données : addon What's Training? (version Forever, licence MIT).
+- Site : fiche complète (même présentation) pour chaque objet proposé, bloc « Comment l'obtenir » (source, zone, niveau minimal de la quête, faction, prix du vendeur, réputation et conditions officielles), zones, quêtes et réputations en français (API Blizzard).
+
 ## 3.3.2
 - Guilde : tes recettes sont lues automatiquement à la connexion (une fois par jour, fenêtre de métier ouverte et refermée sans être vue) et partagées. /wfo recettes pour relire tout de suite. Option « Guilde : lire mes recettes automatiquement ».
 - Guilde : l'annuaire des métiers du jeu est lu aussi, pour voir le métier et le niveau des membres qui n'ont pas l'addon (marqués *).

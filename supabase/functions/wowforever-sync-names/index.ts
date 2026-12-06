@@ -47,7 +47,9 @@ Deno.serve(async (req) => {
   const rows: any[] = [];
   const flush = async () => {
     if (!rows.length) return;
-    const { error } = await sb.from("wf_names").upsert(rows.splice(0), { onConflict: "kind,id" });
+    // Une seule ligne par (kind, id) : les index de l'API peuvent citer deux fois la même réputation
+    const uniq = [...new Map(rows.splice(0).map((r) => [`${r.kind}:${r.id}`, r])).values()];
+    const { error } = await sb.from("wf_names").upsert(uniq, { onConflict: "kind,id" });
     if (error) throw new Error(error.message);
   };
   let done = 0;
@@ -100,7 +102,7 @@ Deno.serve(async (req) => {
   if (rest && rest > 0 && done > 0) {
     // @ts-ignore EdgeRuntime existe sur Supabase
     EdgeRuntime.waitUntil(fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/wowforever-sync-names`, {
-      method: "POST", headers: { Authorization: req.headers.get("authorization") ?? "" },
+      method: "POST", headers: { Authorization: req.headers.get("authorization") ?? "", apikey: req.headers.get("apikey") ?? "" },
     }).catch(() => {}));
   }
   return Response.json({ ok: true, traduits: done, restants: rest ?? null });

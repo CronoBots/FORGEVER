@@ -27,6 +27,7 @@ local NAV = {
   { section = "Suivi" },
   { "progress", "Progression", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
   { "chars", "Personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
+  { "trainer", "Maître de classe", "Interface\\Icons\\INV_Misc_Book_11" },
   { section = "Communauté" },
   { "guild", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
   { section = "Addon" },
@@ -56,6 +57,7 @@ local OPTION_SECTIONS = {
   { "Infobulles et repères", { "tooltip", "tooltipSpecs", "npcLoot", "bagArrows", "charSheet" } },
   { "Quêtes, butin et donjons", { "questReward", "lootAlert", "lootSound", "autoEquip", "rollAdvice", "instanceSummary" } },
   { "Marchand", { "sellJunk", "autoRepair" } },
+  { "Guilde et maître de classe", { "autoRecipes", "trainerAlert" } },
   { "Interface", { "minimap" } },
 }
 local OPTION_ICONS = {
@@ -471,6 +473,7 @@ local function rowOnEnter(self)
   if not d or self.isHead then return end
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
   if d.link then GameTooltip:SetHyperlink(d.link)
+  elseif d.spellID then GameTooltip:SetSpellByID(d.spellID)
   elseif d.id then GameTooltip:SetHyperlink("item:" .. d.id)
   elseif d.tip then GameTooltip:AddLine(d.tip, 1, 1, 1, true) end
   local extra = type(d.extraTip) == "function" and d.extraTip() or d.extraTip
@@ -1395,6 +1398,24 @@ PAGE_FUNCS.progress = function()
   clearToolbar()
   local ok, str = pcall(ns.GuideText, ns, "progress")
   showText(ok and str or tostring(str))
+end
+
+PAGE_FUNCS.trainer = function()
+  local now, soon, cost = ns:TrainerList(6)
+  hub.pageTitle:SetText("Maître de classe")
+  hub.pageSub:SetText(#now > 0 and string.format("%d sort%s à apprendre maintenant pour %s (prix de base : les réductions de réputation s'appliquent chez le maître).",
+    #now, #now > 1 and "s" or "", ns.MoneyText(cost)) or "Rien à apprendre pour l'instant. Les prochains sorts sont listés ci-dessous.")
+  clearToolbar()
+  local list = {}
+  local function row(e, head)
+    local name, rank = ns:SpellLabel(e.id)
+    return { spellID = e.id, title = name .. (rank and (" (" .. rank .. ")") or ""), quality = 1, icon = ns:SpellIcon(e.id),
+      sub = head .. "niveau " .. e.lvl .. (#e.req > 0 and " · rang précédent requis" or "") .. (e.talent and " · talent requis" or ""),
+      right = ns.MoneyText(e.cost), noWish = true }
+  end
+  for _, e in ipairs(now) do list[#list + 1] = row(e, "|cff00ff00À apprendre|r · ") end
+  for _, e in ipairs(soon) do list[#list + 1] = row(e, "|cffaaaaaaBientôt|r · ") end
+  showRows(list, "Aucune donnée de maître pour ta classe.")
 end
 
 PAGE_FUNCS.chars = function()

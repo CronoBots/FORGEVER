@@ -188,3 +188,8 @@ Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/p
 2. Ajoute `## X-Curse-Project-ID: <ID>` dans `WowForeverOptimizer.toc`.
 3. Crée un jeton API sur CurseForge et enregistre-le dans GitHub → Settings → Secrets → Actions sous le nom `CF_API_KEY`.
 4. Pour publier : mets à jour `## Version` et `CHANGELOG.md`, puis `git tag v3.0.1 && git push origin v3.0.1`. Le zip est créé et envoyé sur CurseForge et en release GitHub.
+
+## Crédits
+- Sorts du maître de classe (TrainerData.lua) : addon « What's Training? » (Sveng), version WoW Forever, licence MIT, Copyright (c) 2019. Régénérer avec `python3 tools/gen_trainer.py <WhatsTraining/Classes/Camelot>`.
+- Objets, ensembles et enchantements : WoWSims Forever (licence MIT), fichiers du jeu.
+- Noms français, conditions et prix : API officielle Blizzard (namespace WoW Forever).

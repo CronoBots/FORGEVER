@@ -53,6 +53,7 @@ local function Flush()
   local d = dirty
   dirty = {}
   if d.level then ns:InvalidateCaches("level") end
+  if d.level then pcall(ns.TrainerLevelUp, ns) end
   if d.profil then ns:InvalidateCaches("profil") end
   if d.equip then ns:InvalidateCaches("equip") end
   if d.bags then ns:InvalidateCaches("bags") end
@@ -169,6 +170,7 @@ local HELP = {
   "|cffffd100/wfo cap|r melee / ranged / spell <n> : changer un plafond de toucher (%)",
   "|cffffd100/wfo export|r : code à coller sur le site WOWFOREVER (équipement + sacs)",
   "|cffffd100/wfo stats|r : stats brutes de l'objet survolé (débogage)",
+  "|cffffd100/wfo maitre|r : sorts à apprendre chez ton maître de classe (et leur coût)",
   "|cffffd100/wfo recettes|r : relire tes recettes maintenant et les partager avec la guilde",
   "|cffffd100/wfo lien 13404|r (ou [objet]) : liens Wowhead et JudgeHype à copier",
   "|cffffd100/wfo infobulle|r : activer / couper le score dans les infobulles",
@@ -301,6 +303,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
       ns.Print(string.format("Plafonds actuels : mêlée %s %%, distance %s %%, sorts %s %%. Ex. : /wfo cap spell 16",
         ns.db.caps.melee, ns.db.caps.ranged, ns.db.caps.spell))
     end
+  elseif cmd == "maitre" or cmd == "maître" or cmd == "trainer" then
+    ns:ShowHub("trainer")
   elseif cmd == "recettes" then
     ns:AutoScanRecipes(true)
     ns:QueryGuildTradeSkills()

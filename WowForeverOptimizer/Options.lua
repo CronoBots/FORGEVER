@@ -16,6 +16,7 @@ local LABELS = {
   { "instanceSummary", "En entrant dans un donjon ou un raid : améliorations boss par boss" },
   { "sellJunk", "Marchand : vendre automatiquement les objets gris" },
   { "autoRecipes", "Guilde : lire mes recettes automatiquement à la connexion (une fois par jour)" },
+  { "trainerAlert", "Maître de classe : rappel des sorts à apprendre en gagnant un niveau" },
   { "autoRepair", "Marchand : réparer automatiquement" },
 }
 
