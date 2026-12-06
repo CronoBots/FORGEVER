@@ -115,42 +115,61 @@ function ns:NoteItem(link)
   db.syncItemsN = db.syncItemsN + 1
 end
 
--- Marchand ouvert : coût de chaque objet équipable (or, et monnaies : honneur, marques, sceaux…) et grade JcJ requis
--- (ligne « rang » de la bulle d'aide, rouge si pas encore atteint). Client français seulement (textes de la bulle).
--- Collecte en arrière-plan (client français) : nom et niveau requis de tous les objets de la base de l'addon,
--- 20 par seconde hors combat, une fois par version de la base. Le jeu charge les objets inconnus à la demande.
+-- Collecte en arrière-plan (client français) : nom, niveau requis et apparence de tous les objets de la base,
+-- une fois par version de la base, en reprenant où elle s'était arrêtée.
 local SCAN_VERSION = 1
+-- Douceur pour le serveur : un objet pas encore en mémoire du jeu coûte une requête au serveur. Des milliers de
+-- requêtes en rafale peuvent faire déconnecter le client : au plus 2 requêtes par seconde, jamais en combat,
+-- en instance ou quand la latence monte. Les objets déjà en mémoire, eux, sont lus sans rien demander.
+local SERVER_PER_SEC, LOCAL_PER_SEC = 2, 40
 function ns:StartItemNameScan()
   if not (GetLocale and GetLocale() == "frFR") or not ns.ITEMS_DB or not C_Timer or not C_Timer.NewTicker then return end
   local db = self.db or WFO_DB
   if not db or (db.syncScanV or 0) >= SCAN_VERSION then return end
+  if self._nameScan then return end
   db.syncItems = db.syncItems or {}
   local ids = {}
   for id in pairs(ns.ITEMS_DB) do if not db.syncItems[id] then ids[#ids + 1] = id end end
   table.sort(ids)
   local i, retry, pass = 1, {}, 1
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local cached = C_Item and C_Item.IsItemDataCachedByID
   local ticker
   ticker = C_Timer.NewTicker(1, function()
     if InCombatLockdown and InCombatLockdown() then return end
-    for _ = 1, 20 do
+    if IsInInstance and select(1, IsInInstance()) then return end
+    if GetNetStats then
+      local _, _, home, world = GetNetStats()
+      if (tonumber(home) or 0) > 400 or (tonumber(world) or 0) > 400 then return end
+    end
+    local asked, read = 0, 0
+    while asked < SERVER_PER_SEC and read < LOCAL_PER_SEC do
       local id = ids[i]
       if not id then
-        -- Fin de la liste : un second passage pour les objets que le serveur n'avait pas encore envoyés
-        if #retry > 0 and pass < 3 then ids, retry, i, pass = retry, {}, 1, pass + 1 else db.syncScanV = SCAN_VERSION; ticker:Cancel() end
+        -- Fin de la liste : nouveau passage pour les objets que le serveur n'avait pas encore envoyés
+        if #retry > 0 and pass < 3 then ids, retry, i, pass = retry, {}, 1, pass + 1
+        else db.syncScanV = SCAN_VERSION; ticker:Cancel(); self._nameScan = nil end
         return
       end
       i = i + 1
-      local ok, name = pcall(GetInfo, id)
-      if ok and ns.isStr(name) then pcall(self.NoteItem, self, id)
+      read = read + 1
+      local inCache = not cached or select(2, pcall(cached, id)) == true
+      if inCache then
+        local ok, name = pcall(GetInfo, id)
+        if ok and ns.isStr(name) then pcall(self.NoteItem, self, id) else retry[#retry + 1] = id end
       else
-        if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
-        if not db.syncItems[id] then retry[#retry + 1] = id end
+        -- Une seule demande au serveur ; l'objet sera lu au passage suivant
+        asked = asked + 1
+        if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) else pcall(GetInfo, id) end
+        retry[#retry + 1] = id
       end
     end
   end)
+  self._nameScan = ticker
 end
 
+-- Marchand ouvert : coût de chaque objet équipable (or, et monnaies : honneur, marques, sceaux…) et grade JcJ requis
+-- (ligne « rang » de la bulle d'aide, rouge si pas encore atteint). Client français seulement (textes de la bulle).
 function ns:ScanMerchant()
   if not (GetLocale and GetLocale() == "frFR") or not GetMerchantNumItems then return end
   local db = self.db or WFO_DB

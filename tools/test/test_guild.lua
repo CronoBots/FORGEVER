@@ -111,9 +111,20 @@ do
   function GetLocale() return "frFR" end
   local real = C_Item.GetItemInfo
   C_Item.GetItemInfo = function(id) return "Objet " .. id, nil, 3, 60, 58 end
+  -- Hors instance ; les objets en mémoire sont lus sans requête, les autres à 2 requêtes par seconde
+  local realInst = IsInInstance
+  IsInInstance = function() return false end
+  local asked = {}
+  local loaded = {}
+  C_Item.IsItemDataCachedByID = function(id) return id % 10 ~= 0 or loaded[id] == true end
+  C_Item.RequestLoadItemDataByID = function(id) asked[#asked + 1] = id; loaded[id] = true end
   WFO_DB.syncScanV = nil
   ns:StartItemNameScan()
-  for _ = 1, 400 do RunTimers() end
+  local before = #asked
+  RunTimers()
+  for _ = 1, 3000 do RunTimers() end
+  print("requêtes au serveur : " .. #asked .. " (au plus 2 par seconde)")
+  IsInInstance = realInst
   local n = 0
   for _ in pairs(WFO_DB.syncItems) do n = n + 1 end
   if n < ns.ITEMS_COUNT then print("ÉCHEC collecte : " .. n .. " / " .. ns.ITEMS_COUNT) end
