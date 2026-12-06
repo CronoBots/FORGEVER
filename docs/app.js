@@ -297,7 +297,7 @@ function sourceLine(it, max = 2) {
     const s = srcFr(x, it);
     return `${s.label}${s.what ? " : " + s.what : ""}${s.cond.length ? " (" + s.cond.join(", ") + ")" : ""}`;
   });
-  return src.join(" — ") || (it.avail_phase ? "Source non répertoriée (butin du monde ?)" : "");
+  return [...new Set(src)].join(" — ") || (it.avail_phase ? "Source non répertoriée (butin du monde ?)" : "");
 }
 // Bloc « Comment l'obtenir » : chaque source avec ses conditions, puis les conditions de la fiche officielle
 function obtainHtml(it) {
@@ -530,6 +530,18 @@ function icoErr(img) {
   img.classList.add("ph");
 }
 
+// Objet proposé : même présentation que l'objet porté (fiche du jeu), avec le gain en tête et où l'obtenir
+function propHtml(item, score, opts = {}) {
+  const g = opts.gain;
+  const badge = isUpcoming(item) ? `<span class="badge soon">dès le ${esc(fmtDate(item.available_from))}</span>` : !item.live ? `<span class="badge off">pas encore en jeu</span>` : "";
+  const src = sourceLine(item, 1);
+  return `<div class="item prop" data-id="${item.id}">
+    <div class="prop-h">${g != null ? `<span class="prop-gain ${g >= 0 ? "up" : "down"}">${g >= 0 ? "+" : ""}${fmt(g)}${opts.pct != null ? ` <small>(${opts.pct >= 0 ? "+" : ""}${fmt(opts.pct, 0)} %)</small>` : ""}</span>` : "<span></span>"}<span class="meta">score ${fmt(score)} ${badge}</span></div>
+    ${tooltipHtml(item, { worn: 0, compact: true })}
+    ${src ? `<div class="prop-src">📍 ${esc(src)}</div>` : ""}
+    ${opts.note ? `<div class="note">${opts.note}</div>` : ""}
+  </div>`;
+}
 function itemHtml(item, score, opts = {}) {
   const badge = isUpcoming(item) ? `<span class="badge soon">dès le ${esc(fmtDate(item.available_from))}</span>`
     : !item.live ? `<span class="badge off">pas encore en jeu</span>` : "";
@@ -819,7 +831,7 @@ function tooltipHtml(item, opts = {}) {
   if (set) {
     const worn = opts.worn ?? 0, ids = set.item_ids || [];
     lines.push(`<div class="tt-set">${esc(set.name)} (${worn}/${ids.length})</div>`);
-    for (const id of ids) {
+    if (!opts.compact) for (const id of ids) {
       const m = BY_ID.get(id);
       if (m) lines.push(`<div class="tt-piece${opts.wornIds?.has(id) ? " on" : ""}">${esc(m.name_fr)}</div>`);
     }
@@ -872,11 +884,11 @@ function dollSlotHtml(id, k, item, mark = {}) {
   if (k === "shirt" || k === "tabard") return `<div class="dslot deco" aria-hidden="true"></div>`;
   const label = CFG_LABEL[k];
   if (!item) return `<button class="dslot empty" data-doll="${id}" data-k="${k}" aria-label="${esc(label)} : vide"><span>${esc(label)}</span></button>`;
-  return `<button class="dslot b-${esc(item.quality)}" data-doll="${id}" data-k="${k}" aria-label="${esc(label)} : ${esc(item.name_fr)}">
+  return `<button class="dslot b-${esc(item.quality)}${mark.best ? " top" : ""}" data-doll="${id}" data-k="${k}" aria-label="${esc(label)} : ${esc(item.name_fr)}">
     ${(() => { const a = item.icon ? ICON(item.icon) : "", b = item.icon_url || "", src = a || b;
       return src ? `<img src="${esc(src)}"${a && b ? ` data-alt="${esc(b)}"` : ""} alt="" loading="lazy" decoding="async" onerror="icoErr(this)">` : ""; })()}
     <span class="ilvl">${item.item_level ?? ""}</span>
-    ${mark.up ? `<span class="mk up" title="Amélioration disponible">▲</span>` : ""}
+    ${mark.up ? `<span class="mk up" title="Amélioration disponible">▲</span>` : mark.best ? `<span class="mk best" title="Déjà le meilleur choix disponible">★</span>` : ""}
     ${mark.ench ? `<span class="mk ench" title="Pas d'enchantement">✦</span>` : ""}
   </button>`;
 }
@@ -1106,7 +1118,7 @@ function analyze() {
         ${curProc ? ` <span class="up">✓ enchantement à effet</span>${be ? `<div class="meta">En stats, le meilleur serait ${esc(be.e.name)} (${esc(enchantStatLine(be.e))}) : à comparer en jeu.</div>` : ""}`
           : be && (!curE || be.s > curS + 0.05) ? ` → conseillé : <b>${esc(be.e.name)}</b> <span class="meta">(${esc(enchantStatLine(be.e))})</span>` : curE ? ` <span class="up">✓</span>` : ""}</div>`;
     }
-    marks[k] = { up: !!(ups.length || bagUp), ench: !NO_ENCHANT_SLOTS.has(exSlot) && it && !d.enchants[exSlot] && !!bestEnchant(exSlot, key, it) };
+    marks[k] = { up: !!(ups.length || bagUp), best: !!it && !ups.length && !bagUp, ench: !NO_ENCHANT_SLOTS.has(exSlot) && it && !d.enchants[exSlot] && !!bestEnchant(exSlot, key, it) };
     if (!it && !ups.length && !bagUp) continue;
     const pct = (g) => (it ? (g / Math.max(1, scoreItem(it, key, slotId))) * 100 : null);
     const brk = (x) => {
@@ -1115,8 +1127,8 @@ function analyze() {
       return lost > 0 ? `⚠ casse ${esc(SETS.get(it.set_id)?.name || "l'ensemble")} (−${fmt(lost)} de bonus, déjà déduit)` : "";
     };
     extra[k] = `${it ? `<div class="kv"><span>Score (${esc(p.name)})</span><b>${fmt(scoreItem(it, key, slotId))}</b></div>` : ""}${enchLine}
-      ${bagUp ? `<div class="sub">🎒 Mieux dans tes sacs</div>${itemHtml(bagUp.x, scoreItem(bagUp.x, key, slotId), { gain: bagUp.g, pct: pct(bagUp.g), note: brk(bagUp.x) })}` : ""}
-      ${ups.length ? `<div class="sub up">⬆ À aller chercher</div>${ups.map((y) => itemHtml(y.x, scoreItem(y.x, key, slotId), { gain: y.g, pct: pct(y.g), note: brk(y.x) })).join("")}` : `<div class="sub up">✓ Déjà le meilleur choix disponible</div>`}`;
+      ${bagUp ? `<div class="sub">🎒 Mieux dans tes sacs</div>${propHtml(bagUp.x, scoreItem(bagUp.x, key, slotId), { gain: bagUp.g, pct: pct(bagUp.g), note: brk(bagUp.x) })}` : ""}
+      ${ups.length ? `<div class="sub up">⬆ À aller chercher</div>${ups.map((y) => propHtml(y.x, scoreItem(y.x, key, slotId), { gain: y.g, pct: pct(y.g), note: brk(y.x) })).join("")}` : `<div class="sub top">★ Déjà le meilleur choix disponible</div>`}`;
     cards.push(`<div class="cslot">
       <div class="chead"><span>${CFG_LABEL[k]}${it?.inventory_type === "TWOHWEAPON" ? " (deux mains)" : ""}</span><span class="score">${it ? fmt(scoreItem(it, key, slotId)) : "—"}</span></div>
       ${it ? itemHtml(it, scoreItem(it, key, slotId), { worn: it.set_id ? cur.counts.get(it.set_id) : undefined }) : `<div class="meta">${d.equipped[exSlot] ? `Objet #${d.equipped[exSlot]} inconnu des fichiers du jeu` : "Emplacement vide"}</div>`}
@@ -1134,7 +1146,7 @@ function analyze() {
         kpis: `<div class="dkpi"><span>iLvl moyen</span><b>${fmt(avg, 1)}</b></div><div class="dkpi"><span>Score</span><b>${fmt(cur.score, 0)}</b></div><div class="dkpi"><span>Optimal</span><b class="up">${fmt(best.score, 0)}</b></div>`,
         marks, extra, worn: cur.counts,
       })}
-      <p class="meta center">Touche un objet pour sa fiche et son analyse · <span class="up">▲</span> amélioration disponible · <span class="warnc">✦</span> sans enchantement</p>
+      <p class="meta center">Touche un objet pour sa fiche et son analyse · <span class="topc">★</span> déjà le meilleur · <span class="up">▲</span> amélioration disponible · <span class="warnc">✦</span> sans enchantement</p>
       ${view3dHtml(CFG.map(([k]) => curCfg[k]))}
       ${capsHtml(curCfg, key)}
       ${missingEnch.length ? `<p class="warn">✦ Sans enchantement : ${missingEnch.map(esc).join(", ")}</p>` : ""}
@@ -1241,7 +1253,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=11").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=12").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");

@@ -369,3 +369,21 @@ body[data-tab="guild"] .top .spec, body[data-tab="guild"] #raceNote, body[data-t
 .caps h3 { margin: 0 0 8px; font-size: 15px; }
 .cap { margin-bottom: 8px; }
 .cap-h { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+
+/* Meilleur objet déjà porté : liseré doré et étoile */
+.dslot.top { box-shadow: 0 0 0 2px #ffd100, 0 0 10px 2px rgba(255, 209, 0, .55); }
+.dslot .mk.best { right: 1px; color: #ffd100; }
+.topc, .sub.top { color: #ffd100; }
+/* Propositions présentées comme l'objet porté (fiche du jeu, plus compacte) */
+.item.prop { display: block; background: #121212; border: 1px solid #333; border-radius: 10px; padding: 10px 12px; margin: 8px 0; cursor: pointer; }
+.prop-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.prop-gain { font-size: 18px; font-weight: 800; }
+.prop-gain small { font-size: 13px; font-weight: 600; opacity: .85; }
+.item.prop .tt { font-size: 14px; line-height: 1.4; }
+.item.prop .tt::after { content: ""; display: block; clear: both; }
+.item.prop .tt .ico.lg { float: left; width: 46px; height: 46px; margin: 2px 10px 4px 0; }
+.item.prop .tt-name { font-size: 17px; }
+.item.prop .tt-piece { display: none; }
+.prop-src { margin-top: 6px; color: #e6c27a; font-size: 13px; }
+/* La croix de fermeture ne recouvre plus le contenu */
+.sheet-body { padding-top: 54px; }

@@ -444,6 +444,7 @@ function gOpenMember(name) {
       .map(([k]) => { const t = { ...ctx.cfg, [k]: best.cfg[k] }; if (k === "mh" && best.cfg[k].inventory_type === "TWOHWEAPON") t.oh = null; return { k, it: best.cfg[k], g: cfgScore(t, ctx.key).score - ctx.cur }; })
       .filter((x) => x.g > 0.05).sort((a, b) => b.g - a.g);
     for (const x of plan) marks[x.k] = { ...(marks[x.k] || {}), up: true };
+    for (const [k] of CFG) if (ctx.cfg[k] && !marks[k]?.up) marks[k] = { ...(marks[k] || {}), best: true };
   }
   const att = GATT.map((a, i) => ({ a, ok: m.att[i] === "1", step: m.steps[i] || 0 }));
   const race = gRace(m);
