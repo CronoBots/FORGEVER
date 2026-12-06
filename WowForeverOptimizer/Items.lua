@@ -198,7 +198,10 @@ function ns:ItemLinkOrName(id)
     if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
   end
   local d = ns.DBItem(id)
-  return string.format("|cff%s[objet %d]|r", QUALITY_COLOR[d and d.q or 2] or "ffffff", id)
+  -- Pas encore chargé par le jeu : nom de la base (anglais) en attendant, l'infobulle se refait à l'arrivée
+  local nm = (ns.db and ns.db.itemNames and ns.db.itemNames[id]) or (ns.ITEMS_NAME and ns.ITEMS_NAME[id])
+  ns._unloadedName = true
+  return string.format("|cff%s[%s]|r", QUALITY_COLOR[d and d.q or 2] or "ffffff", nm or ("objet " .. id))
 end
 
 ---------------------------------------------------------------------------

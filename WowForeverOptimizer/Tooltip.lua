@@ -132,9 +132,11 @@ local function OnTooltipItem(tooltip)
     if lineGen ~= ns.gen then wipe(lineCache); lineGen = ns.gen end
     lines = lineCache[link]
     if not lines then
+      ns._unloadedName = false
       local ok, res = pcall(BuildLines, link)
       lines = ok and res or {}
-      if #lines > 0 then lineCache[link] = lines end -- objet pas encore chargé : on réessaiera
+      -- Objet ou nom pas encore chargé par le jeu : pas mis en cache, on refait au prochain affichage
+      if #lines > 0 and not ns._unloadedName then lineCache[link] = lines end
     end
   end
   local function dbl(a, b)
