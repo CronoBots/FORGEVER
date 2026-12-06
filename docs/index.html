@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="WOWFOREVER">
-<link rel="stylesheet" href="style.css?v=4a4f913">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header class="top">
@@ -26,12 +26,12 @@
     </div>
   </div>
   <div class="spec">
+    <label for="race">Race</label>
+    <select id="race" aria-label="Race"><option value="">Toutes races</option></select>
     <label for="cls">Classe</label>
     <select id="cls" aria-label="Classe"></select>
     <label for="profile">Spécialisation</label>
     <select id="profile" aria-label="Spécialisation"></select>
-    <label for="race">Race</label>
-    <select id="race" aria-label="Race"><option value="">Toutes races</option></select>
     <label for="maxlvl">Niveau</label>
     <input id="maxlvl" type="number" min="1" max="60" value="60" inputmode="numeric" aria-label="Niveau">
   </div>
@@ -49,7 +49,7 @@
 <main>
   <div id="status" class="status"><span class="spinner"></span> Chargement des objets WoW Forever…</div>
   <div id="onboard" class="onboard" hidden>
-    <b>Bienvenue !</b> 1. Choisis ta classe, ta spécialisation, ta race et ton niveau en haut. 2. Pour des conseils sur <i>ton</i> équipement, importe ton personnage depuis l'addon (onglet <a href="#" data-goto="char">Perso</a>).
+    <b>Bienvenue !</b> 1. Choisis ta race, ta classe, ta spécialisation et ton niveau en haut. 2. Pour des conseils sur <i>ton</i> équipement, importe ton personnage depuis l'addon (onglet <a href="#" data-goto="char">Perso</a>).
     <button type="button" class="onboard-x" aria-label="Masquer">✕</button>
   </div>
 
@@ -147,7 +147,7 @@
 </div>
 
 <footer>Données de jeu © Blizzard Entertainment. Site non officiel.</footer>
-<script src="app.js?v=4a4f913"></script>
-<script src="guild.js?v=4a4f913"></script>
+<script src="app.js?v=6"></script>
+<script src="guild.js?v=6"></script>
 </body>
 </html>

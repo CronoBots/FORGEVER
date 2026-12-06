@@ -146,6 +146,24 @@ async function loadData() {
     catch (e) { if (!cache) throw e; d = cache; offline = true; }
   }
   applyData(d, offline);
+  fillIcons(d);
+}
+// Images arrivées sur le serveur depuis la copie locale : on les récupère tout de suite (seulement les objets sans image).
+// Les objets de ITEMS sont ceux de d.rows : la copie locale est mise à jour avec eux.
+async function fillIcons(d) {
+  const miss = ITEMS.filter((it) => !it.icon && !it.icon_url).map((it) => it.id);
+  if (!miss.length) return;
+  let n = 0;
+  for (let i = 0; i < miss.length; i += 150) {
+    try {
+      const r = await rest(`wf_items?select=id,icon_url,appearance_id&icon_url=not.is.null&id=in.(${miss.slice(i, i + 150).join(",")})`);
+      for (const x of r.rows) {
+        const it = BY_ID.get(x.id);
+        if (it) { it.icon_url = x.icon_url; it.appearance_id = it.appearance_id || x.appearance_id; n++; }
+      }
+    } catch { return; }
+  }
+  if (n) { storeData(d); rerender(); if (typeof gRender === "function") gRender(); }
 }
 async function fetchData() {
   const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,avail_phase,available_from,sources,icon,set_id,effects,effect_stats,faction,allowed_races,conditions,purchase_price,appearance_id,icon_url";
