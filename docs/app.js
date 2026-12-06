@@ -142,8 +142,8 @@ async function restAll(base) {
 // Elle est réutilisée tant que la synchronisation du serveur n'a pas changé.
 // v2 : ajout des numéros d'apparence (cabine d'essayage 3D)
 // v3 : niveaux requis officiels, noms et apparences lus en jeu
-const DATA_CACHE = "wowforever-data-v3", DATA_KEY = "./__data.json";
-try { caches.delete("wowforever-data-v1"); caches.delete("wowforever-data-v2"); } catch { /* */ }
+const DATA_CACHE = "wowforever-data-v4", DATA_KEY = "./__data.json";
+try { caches.delete("wowforever-data-v1"); caches.delete("wowforever-data-v2"); caches.delete("wowforever-data-v3"); } catch { /* */ }
 async function cachedData() {
   try { const c = await caches.open(DATA_CACHE); const r = await c.match(DATA_KEY); return r ? await r.json() : null; } catch { return null; }
 }
@@ -187,7 +187,7 @@ async function fillIcons(d) {
   if (n) { storeData(d); rerender(); if (typeof gRender === "function") gRender(); }
 }
 async function fetchData() {
-  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,avail_phase,available_from,sources,icon,set_id,effects,effect_stats,faction,allowed_races,conditions,purchase_price,appearance_id,icon_url";
+  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,avail_phase,available_from,sources,icon,set_id,effects,effect_stats,faction,allowed_races,conditions,purchase_price,appearance_id,icon_url,level_known";
   const [rows, ench, sets, sync, races, names] = await Promise.all([
     restAll(`wf_items_v?select=${cols}&avail_phase=not.is.null&order=id`),
     restAll("wf_enchants?select=effect_id,spell_id,name_fr,name_en,slot_type,extra_types,enchant_type,stats,phase,sources,icon&order=effect_id"),
@@ -940,7 +940,7 @@ function tooltipHtml(item, opts = {}) {
   }
   // Niveau requis : toujours indiqué (les objets propres à Forever absents de l'API n'en ont pas encore : lu en jeu par l'addon)
   if (item.required_level > 1) lines.push(`<div class="tt-sp">Niveau ${item.required_level} requis</div>`);
-  else if ((item.item_level || 0) >= 20) lines.push(`<div class="tt-sp meta">Niveau requis : pas encore connu</div>`);
+  else if (!item.level_known && (item.item_level || 0) >= 20) lines.push(`<div class="tt-sp meta">Niveau requis : pas encore connu</div>`);
   else lines.push(`<div class="tt-sp">Aucun niveau requis</div>`);
   lines.push(`<div class="tt-ilvl">Niveau d'objet ${item.item_level ?? "?"}</div>`);
   return `<div class="tt">${iconHtml(item, "lg")}${lines.join("")}</div>`;
@@ -1381,7 +1381,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=23").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=24").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");
