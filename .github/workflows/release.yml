@@ -1,20 +1,26 @@
-# Publication automatique : chaque tag « vX.Y.Z » poussé sur GitHub crée le zip de l'addon
-# et l'envoie sur CurseForge (et en release GitHub).
+# Publication automatique sur CurseForge (et en release GitHub), sans aucun geste manuel :
+# - dès qu'un commit sur main change « ## Version » dans WowForeverOptimizer.toc, l'étiquette vX.Y.Z est créée ici
+#   puis le zip est construit et envoyé ;
+# - une étiquette « v* » poussée à la main (ou créée dans Releases) publie aussi.
 name: Publication CurseForge
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+    paths: ["WowForeverOptimizer/WowForeverOptimizer.toc"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: publication
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     env:
       CF_API_KEY: ${{ secrets.CF_API_KEY }}
-      CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
       GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
-      GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     permissions:
       contents: write
     steps:
@@ -23,5 +29,21 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Créer l'étiquette de la nouvelle version
+        id: tag
+        if: github.ref_type == 'branch'
+        run: |
+          v=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' WowForeverOptimizer/WowForeverOptimizer.toc | tr -d '\r')
+          if [ -z "$v" ]; then echo "Version introuvable dans le .toc"; exit 1; fi
+          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then
+            echo "v$v est déjà publiée : rien à faire."; echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$v" -m "Forever Optimizer v$v"
+          git push origin "v$v"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
       - name: Empaqueter et publier
+        if: github.ref_type == 'tag' || steps.tag.outputs.publish == 'true'
         uses: BigWigsMods/packager@v2
