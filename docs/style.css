@@ -265,3 +265,16 @@ body.noscroll { overflow: hidden; }
 
 .ext-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .ext-links a { flex: 1; min-width: 130px; text-align: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); text-decoration: none; font-size: 14px; }
+
+/* Fiche : comment obtenir l'objet, objets proposés cliquables */
+.obtain { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
+.obtain-h { font-weight: 600; color: var(--accent); margin-bottom: 6px; }
+.obtain-src { padding: 4px 0; }
+.obtain-src + .obtain-src { border-top: 1px solid var(--line); }
+.obtain-cond { margin-top: 6px; color: #ffd100; font-size: 14px; }
+.sheet-extra .item[data-id] { cursor: pointer; }
+.sheet-extra .item[data-id]:active { background: var(--panel2); }
+.hint-tap { text-align: center; margin-top: 6px; }
+.sheet-back { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--accent); font: inherit; padding: 4px 0 10px; cursor: pointer; }
+.sheet-gain { margin-top: 8px; font-weight: 600; }
+.sheet-gain.up { color: var(--good); } .sheet-gain.down { color: var(--bad); }

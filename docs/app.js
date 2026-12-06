@@ -101,14 +101,16 @@ async function restAll(base) {
 }
 
 async function loadData() {
-  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,avail_phase,available_from,sources,icon,set_id,effects,effect_stats,faction,allowed_races";
-  const [rows, ench, sets, sync, races] = await Promise.all([
+  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,avail_phase,available_from,sources,icon,set_id,effects,effect_stats,faction,allowed_races,conditions,purchase_price";
+  const [rows, ench, sets, sync, races, names] = await Promise.all([
     restAll(`wf_items_v?select=${cols}&avail_phase=not.is.null&order=id`),
     restAll("wf_enchants?select=effect_id,spell_id,name_fr,name_en,slot_type,extra_types,enchant_type,stats,phase,sources,icon&order=effect_id"),
     restAll("wf_sets?select=set_id,name_fr,name_en,item_ids,bonuses,source&order=set_id"),
     rest("wf_sync?select=id,last_run_at"),
     restAll("wf_races?select=id,name_fr,faction&order=id"),
+    restAll("wf_names?select=kind,id,name_fr,extra&name_fr=not.is.null&order=kind,id").catch(() => []),
   ]);
+  NAMES = new Map(names.map((n) => [`${n.kind}:${n.id}`, n]));
   RACES = new Map(races.map((r) => [r.id, r]));
   fillRaces();
   for (const r of rows) {
@@ -146,13 +148,65 @@ const TODAY = new Date().toISOString().slice(0, 10);
 function isLive(it) { return it.avail_phase === 1 && (!it.available_from || it.available_from <= TODAY); }
 function isUpcoming(it) { return it.avail_phase === 1 && it.available_from && it.available_from > TODAY; }
 const SRC_LABEL = { drop: "Butin", quest: "Quête", vendor: "Vendu par", craft: "Artisanat", rep: "Réputation", pvp: "JcJ" };
+// Noms français officiels (API Blizzard, table wf_names) ; à défaut, le nom anglais des fichiers du jeu.
+// Les noms de PNJ n'existent pas en français dans l'API de Forever : ils restent tels quels.
+let NAMES = new Map();
+const nameFr = (kind, id, fallback) => {
+  const n = id && NAMES.get(`${kind}:${id}`)?.name_fr;
+  return n ? n.replace(/\s*\([A-Za-z' -]+\)$/, "") : fallback; // « Terres ingrates (Badlands) » -> « Terres ingrates »
+};
+const FACTION_FR = { 1: "Alliance", 2: "Horde" };
+const DIFF_FR = { 1: "donjon", 2: "raid" };
+function money(c) {
+  if (!c) return "";
+  const g = Math.floor(c / 10000), s = Math.floor((c % 10000) / 100), cu = c % 100;
+  return [g && `${g} po`, s && `${s} pa`, cu && `${cu} pc`].filter(Boolean).join(" ");
+}
+// Une source en français : { label, what, cond[] }
+function srcFr(x, it) {
+  const zone = nameFr("zone", x.zid, x.z);
+  const cond = [];
+  if (x.t === "drop") {
+    if (x.d && DIFF_FR[x.d]) cond.push(`en ${DIFF_FR[x.d]}`);
+    return { label: "Butin", what: [x.n, zone && zone !== x.n ? zone : null].filter(Boolean).join(" — "), cond };
+  }
+  if (x.t === "quest") {
+    const q = x.qid && NAMES.get(`quest:${x.qid}`);
+    if (q?.extra?.lvl) cond.push(`niveau ${q.extra.lvl} minimum`);
+    if (x.f && FACTION_FR[x.f]) cond.push(`quête ${FACTION_FR[x.f] === "Alliance" ? "de l'Alliance" : "de la Horde"}`);
+    return { label: "Récompense de quête", what: [nameFr("quest", x.qid, x.n), zone].filter(Boolean).join(" — "), cond };
+  }
+  if (x.t === "vendor") {
+    if (it?.purchase_price) cond.push(`prix : ${money(it.purchase_price)}`);
+    if (x.f && FACTION_FR[x.f]) cond.push(`vendeur ${FACTION_FR[x.f] === "Alliance" ? "de l'Alliance" : "de la Horde"}`);
+    return { label: "Vendu par", what: [x.n, zone].filter(Boolean).join(" — "), cond };
+  }
+  if (x.t === "rep") return { label: "Réputation", what: `${nameFr("faction", x.fid, x.n) || "?"}${x.l ? " : " + x.l : ""}`, cond };
+  if (x.t === "craft") return { label: "Artisanat", what: x.n || "", cond };
+  if (x.t === "pvp") return { label: "JcJ", what: "récompense d'honneur", cond };
+  return { label: x.t, what: x.n || "", cond };
+}
 function sourceLine(it, max = 2) {
   const src = (it.sources || []).slice(0, max).map((x) => {
-    const what = [x.n, x.l, x.z && x.z !== x.n ? x.z : null].filter(Boolean).join(" · ");
-    return `${SRC_LABEL[x.t] || x.t}${what ? " : " + what : ""}`;
+    const s = srcFr(x, it);
+    return `${s.label}${s.what ? " : " + s.what : ""}${s.cond.length ? " (" + s.cond.join(", ") + ")" : ""}`;
   });
   return src.join(" — ") || (it.avail_phase ? "Source non répertoriée (butin du monde ?)" : "");
 }
+// Bloc « Comment l'obtenir » : chaque source avec ses conditions, puis les conditions de la fiche officielle
+function obtainHtml(it) {
+  const src = (it.sources || []).map((x) => srcFr(x, it));
+  const cond = [...(it.conditions || [])];
+  if (it.allowed_classes?.length && CLASS_NAMES_FR) cond.push(`Classes : ${it.allowed_classes.map((c) => CLASS_NAMES_FR[c] || c).join(", ")}`);
+  if (it.faction && FACTION_FR[it.faction]) cond.push(`Réservé ${it.faction === 1 ? "à l'Alliance" : "à la Horde"}`);
+  if (isUpcoming(it)) cond.push(`Disponible à partir du ${fmtDate(it.available_from)}`);
+  if (!src.length && !cond.length) return `<div class="obtain"><div class="obtain-h">Comment l'obtenir</div><div class="meta">Source non répertoriée : probablement un butin du monde (monstres de la zone de son niveau) ou l'hôtel des ventes.</div></div>`;
+  return `<div class="obtain"><div class="obtain-h">Comment l'obtenir</div>
+    ${src.map((s) => `<div class="obtain-src"><b>${esc(s.label)}</b>${s.what ? " : " + esc(s.what) : ""}${s.cond.length ? `<div class="meta">${esc(s.cond.join(" · "))}</div>` : ""}</div>`).join("")}
+    ${cond.length ? `<div class="obtain-cond">${cond.map((c) => `<div>⚠ ${esc(c)}</div>`).join("")}</div>` : ""}
+  </div>`;
+}
+const CLASS_NAMES_FR = { 1: "Guerrier", 2: "Paladin", 3: "Chasseur", 4: "Voleur", 5: "Prêtre", 7: "Chaman", 8: "Mage", 9: "Démoniste", 11: "Druide" };
 function fmtDate(d) { return new Date(d + "T12:00:00").toLocaleDateString("fr", { day: "numeric", month: "long" }); }
 
 function profile() { return PROFILES[$("#profile").value] || PROFILES.GENERIC; }
@@ -365,7 +419,7 @@ function itemHtml(item, score, opts = {}) {
   const tag = opts.tag ? `<span class="badge tag">${esc(opts.tag)}</span>` : "";
   const src = sourceLine(item);
   const gain = opts.gain != null ? `<div class="gain ${opts.gain >= 0 ? "up" : "down"}">${opts.gain >= 0 ? "+" : ""}${fmt(opts.gain)}${opts.pct != null ? ` <small>(${opts.pct >= 0 ? "+" : ""}${fmt(opts.pct, 0)} %)</small>` : ""}</div>` : "";
-  return `<div class="item">
+  return `<div class="item" data-id="${item.id}">
     ${iconHtml(item)}
     <div class="body">
       <div class="name q-${esc(item.quality)}">${esc(item.name_fr)} ${badge}${tag}</div>
@@ -638,8 +692,25 @@ function openSheet(id, k) {
     const key = keys[i], it = ctx.items[key];
     $("#sheetBody").innerHTML = `<div class="sheet-slot">${esc(CFG_LABEL[key])}</div>
       ${it ? tooltipHtml(it, { worn: it.set_id ? ctx.worn.get(it.set_id) : 0, wornIds: ctx.wornIds }) : `<p class="meta">Emplacement vide</p>`}
-      ${ctx.extra[key] ? `<div class="sheet-extra">${ctx.extra[key]}</div>` : ""}
+      ${it ? obtainHtml(it) : ""}
+      ${ctx.extra[key] ? `<div class="sheet-extra">${ctx.extra[key]}<p class="meta hint-tap">Touche un objet proposé pour voir sa fiche complète.</p></div>` : ""}
       ${it ? extLinks(it.id) : ""}`;
+    $("#sheetBody").scrollTop = 0;
+  };
+  // Objet proposé : même présentation que l'objet porté (fiche officielle + comment l'obtenir), retour à l'emplacement
+  $("#sheetBody").onclick = (ev) => {
+    if (ev.target.closest("a")) return;
+    if (ev.target.closest(".sheet-back")) { show(); return; }
+    const row = ev.target.closest(".sheet-extra .item[data-id]");
+    const x = row && BY_ID.get(Number(row.dataset.id));
+    if (!x) return;
+    const key = keys[i], cur = ctx.items[key];
+    const g = cur ? scoreItem(x, $("#profile").value, CFG.find(([k]) => k === key)?.[2]) - scoreItem(cur, $("#profile").value, CFG.find(([k]) => k === key)?.[2]) : null;
+    $("#sheetBody").innerHTML = `<button class="sheet-back" type="button">‹ ${esc(CFG_LABEL[key])} : objet porté</button>
+      ${tooltipHtml(x, { worn: 0, wornIds: ctx.wornIds })}
+      ${g != null ? `<div class="sheet-gain ${g >= 0 ? "up" : "down"}">${g >= 0 ? "+" : ""}${fmt(g)} par rapport à ${esc(cur.name_fr)}</div>` : ""}
+      ${obtainHtml(x)}
+      ${extLinks(x.id)}`;
     $("#sheetBody").scrollTop = 0;
   };
   $("#sheetPrev").onclick = () => { i = (i - 1 + keys.length) % keys.length; show(); };

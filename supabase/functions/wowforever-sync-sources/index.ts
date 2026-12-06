@@ -260,11 +260,12 @@ Deno.serve(async (req) => {
     for (const s of srcs) {
       if (out.length >= 4) break;
       const [t, v] = Object.entries(s)[0] as [string, any];
-      if (t === "drop") out.push({ t: "drop", z: zones.get(v.zoneId) ?? null, n: npcs.get(v.npcId) ?? null });
-      else if (t === "quest") out.push({ t: "quest", n: v.name ?? null, z: zones.get(v.zoneId) ?? null, f: v.faction || null });
-      else if (t === "soldBy") out.push({ t: "vendor", n: v.npcName ?? null, z: zones.get(v.zoneId) ?? null, f: v.faction || null });
-      else if (t === "crafted") out.push({ t: "craft", n: PROFESSIONS[v.profession] ?? null });
-      else if (t === "rep") out.push({ t: "rep", n: factions.get(v.repFactionId) ?? null, l: REP[v.repLevel] ?? null, f: v.factionId || null });
+      // Identifiants (zid, nid, qid, fid) : le site les traduit avec les noms français officiels (table wf_names)
+      if (t === "drop") out.push({ t: "drop", z: zones.get(v.zoneId) ?? null, n: npcs.get(v.npcId) ?? null, zid: v.zoneId || null, nid: v.npcId || null, d: v.difficulty ?? null });
+      else if (t === "quest") out.push({ t: "quest", n: v.name ?? null, z: zones.get(v.zoneId) ?? null, f: v.faction || null, qid: v.id || null, zid: v.zoneId || null });
+      else if (t === "soldBy") out.push({ t: "vendor", n: v.npcName ?? null, z: zones.get(v.zoneId) ?? null, f: v.faction || null, nid: v.npcId || null, zid: v.zoneId || null });
+      else if (t === "crafted") out.push({ t: "craft", n: PROFESSIONS[v.profession] ?? null, sp: v.spellId || null });
+      else if (t === "rep") out.push({ t: "rep", n: factions.get(v.repFactionId) ?? null, l: REP[v.repLevel] ?? null, f: v.factionId || null, fid: v.repFactionId || null });
       else if (t === "pvp") out.push({ t: "pvp" });
     }
     return out;
@@ -391,5 +392,9 @@ Deno.serve(async (req) => {
   const msg = `${rows.length} objets et ${uniq.length} enchantements des fichiers du jeu (WoWSims, empreinte ${sha.slice(0, 7)}), ${updated} objets écrits, ${named} noms FR, ${setRows.length} ensembles (${setsApi} avec bonus officiels), ${races} races`;
   await sb.from("wf_sync").update({ sources_commit: sha, last_run_at: new Date().toISOString(), last_message: msg }).eq("id", "sources");
   chainSets(true); // les ensembles viennent d'être réécrits avec le seul texte : on remet les sorts officiels
+  // Puis les noms français officiels des zones, PNJ, quêtes et réputations cités dans les sources
+  // @ts-ignore EdgeRuntime existe sur Supabase
+  EdgeRuntime.waitUntil(fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/wowforever-sync-names`,
+    { method: "POST", headers: { Authorization: req.headers.get("authorization") ?? "" } }).catch(() => {}));
   return Response.json({ ok: true, msg });
 });

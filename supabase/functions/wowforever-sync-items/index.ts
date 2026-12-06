@@ -115,6 +115,11 @@ Deno.serve(async () => {
               spells: (p.spells ?? []).map((s: any) => s.description).filter(Boolean),
               allowed_classes: (p.requirements?.playable_classes?.links ?? []).map((c: any) => c.id),
               allowed_races: (p.requirements?.playable_races?.links ?? []).map((c: any) => c.id),
+              // Conditions officielles (textes français de la fiche) : réputation, métier, niveau, unique…
+              conditions: [p.requirements?.reputation?.display_string, p.requirements?.skill?.display_string,
+                p.requirements?.ability?.display_string, p.unique_equipped, p.limit_category]
+                .filter((x: any) => typeof x === "string" && x.trim()).map((x: string) => x.trim()),
+              purchase_price: typeof j?.purchase_price === "number" ? j.purchase_price : null,
               detail_at: new Date().toISOString(),
               detail_error: j ? null : "404",
             };
