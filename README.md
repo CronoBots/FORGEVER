@@ -1,4 +1,4 @@
-# Everforge
+# EverForge
 
 Deux outils pour **World of Warcraft: Forever** :
 
@@ -26,9 +26,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 
 ## Installation
 
-1. Le plus simple : l'application CurseForge, version de jeu **WoW Forever**, recherche « Everforge ».
+1. Le plus simple : l'application CurseForge, version de jeu **WoW Forever**, recherche « EverForge ».
 2. À la main : télécharge le zip, puis copie le dossier **`Everforge`** dans `World of Warcraft\_forever_\Interface\AddOns\`.
-3. Relance le jeu. Le message `[Everforge] chargé` apparaît dans le chat. Commandes : `/ef`, `/everforge` ou `/wfo`.
+3. Relance le jeu. Le message `[EverForge] chargé` apparaît dans le chat. Commandes : `/ef`, `/everforge` ou `/wfo`.
 
 Ancien nom : **WowForeverOptimizer**. Après la mise à jour, supprime l'ancien dossier `WowForeverOptimizer` d'`AddOns` (les deux ne doivent pas être actifs en même temps). Pour garder tes données, copie `WTF\Account\<compte>\SavedVariables\WowForeverOptimizer.lua` sous le nom `Everforge.lua` avant de lancer le jeu.
 
@@ -191,7 +191,7 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 
 ## Publication sur CurseForge (mises à jour automatiques)
 Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/packager). Mise en place, une seule fois :
-1. Crée le projet sur CurseForge (jeu World of Warcraft, nom **Everforge**) et note son **Project ID** (encadré « About Project » de la page du projet).
+1. Crée le projet sur CurseForge (jeu World of Warcraft, nom **EverForge**) et note son **Project ID** (encadré « About Project » de la page du projet).
 2. Ajoute `## X-Curse-Project-ID: <ID>` dans `Everforge/Everforge.toc`.
 3. Crée un jeton API sur CurseForge (https://legacy.curseforge.com/account/api-tokens) et enregistre-le dans GitHub → Settings → Secrets and variables → Actions sous le nom `CF_API_KEY`.
 4. Pour publier : mets à jour `## Version` et `CHANGELOG.md`, puis `git tag v3.7.0 && git push origin v3.7.0`. Le zip est créé et envoyé sur CurseForge et en release GitHub.

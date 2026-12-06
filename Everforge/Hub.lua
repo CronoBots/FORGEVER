@@ -3075,7 +3075,7 @@ function ns:ShowHub(page)
   if hub.detailShown then hub.detail:Show() else hub.detail:Hide() end
   placeList(LIST_TOP)
   local profile = self:GetProfile()
-  hub.subtitle:SetText("Everforge  ·  " .. (UnitName("player") or "") .. "  ·  " .. profile.name)
+  hub.subtitle:SetText("EverForge  ·  " .. (UnitName("player") or "") .. "  ·  " .. profile.name)
   hub.profileText:SetText("Profil : " .. profile.name)
   -- Recherche de l'en-tête : texte de la page et invite adaptée
   local sb = hub.searchBox

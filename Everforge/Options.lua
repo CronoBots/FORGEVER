@@ -43,7 +43,7 @@ ns.OptionsChanged = function() onChange() end
 local function BuildPanel(parent)
   local title = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   title:SetPoint("TOPLEFT", 16, -16)
-  title:SetText("Everforge")
+  title:SetText("EverForge")
   local sub = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
   sub:SetText("Poids : " .. ns.WEIGHTS_SOURCE .. "  ·  " .. (ns.ITEMS_COUNT or 0) .. " objets du jeu intégrés")
@@ -69,7 +69,7 @@ end
 
 function ns:InitOptions()
   local panel = CreateFrame("Frame")
-  panel.name = "Everforge"
+  panel.name = "EverForge"
   BuildPanel(panel)
   if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
     local ok, cat = pcall(Settings.RegisterCanvasLayoutCategory, panel, panel.name)

@@ -1,8 +1,8 @@
-# Everforge (anciennement WOW Forever Optimizer)
+# EverForge (anciennement WOW Forever Optimizer)
 
 ## 3.7.0
-- Nouveau nom : **Everforge** (dossier `Everforge`, commandes `/ef`, `/everforge`, `/wfo` toujours active). Supprime l'ancien dossier `WowForeverOptimizer` ; copie `SavedVariables\WowForeverOptimizer.lua` en `Everforge.lua` pour garder tes données.
-- Hôtel des ventes : onglet « Everforge » dans la fenêtre officielle (mise à jour des prix de l'équipement et des composants, état des scans, aperçu des améliorations et des reventes, mise à jour seule à l'ouverture une fois par heure au plus).
+- Nouveau nom : **EverForge** (dossier `Everforge`, commandes `/ef`, `/everforge`, `/wfo` toujours active). Supprime l'ancien dossier `WowForeverOptimizer` ; copie `SavedVariables\WowForeverOptimizer.lua` en `Everforge.lua` pour garder tes données.
+- Hôtel des ventes : onglet « EverForge » dans la fenêtre officielle (mise à jour des prix de l'équipement et des composants, état des scans, aperçu des améliorations et des reventes, mise à jour seule à l'ouverture une fois par heure au plus).
 - Métiers : coût de fabrication de chaque recette (composants au prix marchand, sinon à l'hôtel des ventes), marge à la revente, et conseil quand fabriquer soi-même un composant revient moins cher.
 - Hôtel des ventes : comparaison prix marchand et prix de l'HV (revente rentable, achats moins chers à l'HV, où vendre ce qui est dans tes sacs).
 - Talents : builds conseillés par spécialisation et niveau, point par point, avec « Suivre ce build ».

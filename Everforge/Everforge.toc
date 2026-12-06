@@ -1,5 +1,5 @@
 ## Interface: 16001
-## Title: |cff33ccffEverforge|r
+## Title: |cff33ccffEverForge|r
 ## Notes: Compagnon complet pour WoW Forever : équipement, talents, hôtel des ventes, métiers, harmonisations et guilde.
 ## Author: Vincent
 ## Version: 3.7.0

@@ -1,6 +1,6 @@
 {
-  "name": "Everforge — compagnon WoW Forever",
-  "short_name": "Everforge",
+  "name": "EverForge — compagnon WoW Forever",
+  "short_name": "EverForge",
   "description": "Meilleur équipement, objets, analyse de personnage, hôtel des ventes et espace guilde pour WoW Forever.",
   "lang": "fr",
   "start_url": "./index.html",

@@ -36,7 +36,7 @@ end
 -- Fenêtre principale
 ---------------------------------------------------------------------------
 local function CreateMain()
-  local f = MakeWindow("WFOMainFrame", 500, 560, "Everforge")
+  local f = MakeWindow("WFOMainFrame", 500, 560, "EverForge")
 
   local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   label:SetPoint("TOPLEFT", 18, -38)
