@@ -7,6 +7,7 @@
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 ## AddonCompartmentFunc: WFO_OnCompartmentClick
 ## X-License: MIT
+## X-Curse-Project-ID: 1856932
 
 Data.lua
 SetsData.lua
