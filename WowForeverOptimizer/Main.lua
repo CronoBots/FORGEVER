@@ -261,6 +261,9 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowHub("rares")
   elseif cmd == "sacs" or cmd == "banque" or cmd == "bags" then
     ns:ShowHub("bags")
+  elseif cmd == "captures" then
+    ns.db.opts.devShots = not ns.db.opts.devShots
+    ns.Print("Captures de mise au point : " .. (ns.db.opts.devShots and "|cff40ff40activées|r (1 image après chaque changement de page)" or "|cffff4040désactivées|r"))
   elseif cmd == "diag" then
     ns:HubDiag()
   elseif cmd == "talents" or cmd == "talent" then

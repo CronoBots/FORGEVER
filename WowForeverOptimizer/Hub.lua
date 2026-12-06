@@ -874,7 +874,7 @@ local function build()
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "log"
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, 1, false
-  f.auditToken = 0
+  f.auditToken, f.shots, f.lastShot, f.lastShotT = 0, 0, false, 0
   f.gFilter, f.gSort, f.gMember, f.gMaxOnly = false, "ilvl", false, false -- guilde : filtre, tri, fiche ouverte
   shadow(f)
   f.frameBox = box(f, "BACKGROUND", 10)
@@ -2861,6 +2861,19 @@ function ns:ShowHub(page)
     hub.auditToken = (hub.auditToken or 0) + 1
     local tok, e = hub.auditToken, (not ok) and err or nil
     C_Timer.After(0.5, function() if hub.auditToken == tok then safeAudit(e) end end)
+    -- Captures de mise au point (/wfo captures) : une image 1 s après chaque changement de page ou d'onglet
+    -- (fonction Screenshot() du jeu, comme la touche Impr. écran ; plafonnée par session)
+    local opts = ns.db and ns.db.opts
+    if opts and opts.devShots and Screenshot then
+      local key = pageKey()
+      C_Timer.After(1, function()
+        if hub.auditToken ~= tok or not hub:IsShown() then return end
+        if key == hub.lastShot and (GetTime() - (hub.lastShotT or 0)) < 15 then return end
+        if (hub.shots or 0) >= 80 then return end
+        hub.lastShot, hub.lastShotT, hub.shots = key, GetTime(), (hub.shots or 0) + 1
+        pcall(Screenshot)
+      end)
+    end
   end
   -- Textes reposés juste après l'affichage (chiffres invisibles si la police n'était pas prête)
   if C_Timer and not hub.fontPending then
