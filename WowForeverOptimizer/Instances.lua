@@ -145,7 +145,7 @@ function ns:InstanceContent(zid)
     return list
   end
   for npc, ids in pairs(z.bosses) do
-    groups[#groups + 1] = { kind = "boss", npc = npc, name = (ns.ITEMS_NPC and ns.ITEMS_NPC[npc]) or "Monstres de l'instance",
+    groups[#groups + 1] = { kind = "boss", npc = npc, name = ns.NpcName(npc) or "Monstres de l'instance",
       items = entries(ids) }
   end
   table.sort(groups, function(a, b) return #a.items > #b.items end)

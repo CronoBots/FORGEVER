@@ -133,11 +133,17 @@ function ns.ParseSource(src)
   return f[1], f[2] or "", f[3] or "", f[4] or ""
 end
 ns.ZoneName = zoneName
+-- Nom d'un PNJ : appris en jeu (langue du client) sinon celui des fichiers du jeu (anglais)
+function ns.NpcName(id)
+  id = tonumber(id) or 0
+  local learned = ns.db and ns.db.npcNames and ns.db.npcNames[id]
+  return learned or (ns.ITEMS_NPC and ns.ITEMS_NPC[id])
+end
 
 function ns:SourceText(d)
   local t, a, b, c = ns.ParseSource(d.src)
   if t == "d" then
-    local npc = ns.ITEMS_NPC and ns.ITEMS_NPC[tonumber(b) or 0]
+    local npc = ns.NpcName(b)
     local z = zoneName(a)
     local kind = c == "2" and "Raid" or (c == "1" and "Donjon" or "Butin")
     if npc and z then return kind .. " : " .. npc .. " (" .. z .. ")" end
@@ -151,7 +157,7 @@ function ns:SourceText(d)
     local z = zoneName(a)
     return "Quête : " .. (title or ("n° " .. b)) .. (z and (" (" .. z .. ")") or "")
   elseif t == "v" then
-    local npc = ns.ITEMS_NPC and ns.ITEMS_NPC[tonumber(b) or 0]
+    local npc = ns.NpcName(b)
     local z = zoneName(a)
     return "Vendeur : " .. (npc or "?") .. (z and (" (" .. z .. ")") or "")
   elseif t == "c" then

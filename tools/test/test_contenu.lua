@@ -33,9 +33,9 @@ local row
 for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead and r.data.onClick then row = r break end end
 if row then
   row._scripts.OnClick(row, "LeftButton")
-  local heads = 0
-  for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.isHead then heads = heads + 1 end end
-  check(heads > 0, "contenu de " .. clean(WFOHubFrame.pageTitle._text) .. " : " .. heads .. " sections")
+  local n = 0
+  for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead then n = n + 1 end end
+  check(n > 0, "contenu de " .. clean(WFOHubFrame.pageTitle._text) .. " : " .. n .. " boss")
 end
 
 -- Monstre rare : alerte, crâne, journal, partage avec la guilde
@@ -117,3 +117,20 @@ check(used <= 1000000, ("budget 100 po : %d objet(s), %s dépensés, +%.1f"):for
 ns.db.ahBudget = 100
 local ok = pcall(ns.ShowHub, ns, "ah")
 check(ok and not clean(WFOHubFrame.free._text):find("Erreur"), "page HV avec budget : " .. clean(WFOHubFrame.rows[1] and WFOHubFrame.rows[1].head._text or ""))
+-- Fiche d'instance façon journal : onglets Boss, Quêtes, Butin ; clic sur un boss
+WFOHubFrame.instSel = 2017; WFOHubFrame.instTab = "boss"; WFOHubFrame.instBoss = false; WFOHubFrame.instMine = false
+for _, tab in ipairs({ "boss", "quests", "loot" }) do
+  WFOHubFrame.instTab = tab
+  local ok = pcall(ns.ShowHub, ns, "instances")
+  local n = 0
+  for _, r in ipairs(WFOHubFrame.rows or {}) do if r._shown and not r.isHead then n = n + 1 end end
+  check(ok and n > 0 and not clean(WFOHubFrame.free._text):find("Erreur"), "Stratholme > " .. tab .. " : " .. n .. " lignes")
+end
+WFOHubFrame.instTab = "boss"; ns:ShowHub("instances")
+local brow
+for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data and r.data.key and tostring(r.data.key):find("^boss:") then brow = r break end end
+brow._scripts.OnClick(brow, "LeftButton")
+check(WFOHubFrame.instBoss and clean(WFOHubFrame.rows[1].name._text):find("Tous les boss"), "clic sur un boss : son butin")
+-- Nom d'un boss appris en jeu
+ns.db.npcNames = { [10558] = "Chanteloge Forresten" }
+check(ns.NpcName(10558) == "Chanteloge Forresten", "nom de PNJ appris en jeu")

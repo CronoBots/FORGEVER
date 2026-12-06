@@ -846,6 +846,7 @@ local function build()
   f.attOpen, f.attKind = {}, "all" -- harmonisations : chaînes dépliées, filtre
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "log"
+  f.instTab, f.instBoss = "boss", false
   f.gFilter, f.gSort, f.gMember, f.gMaxOnly = false, "ilvl", false, false -- guilde : filtre, tri, fiche ouverte
   shadow(f)
   f.frameBox = box(f, "BACKGROUND", 10)
@@ -2227,7 +2228,7 @@ local function instanceEntry(x)
     right = x.ups > 0 and (x.ups .. " amélio.") or "", rightColor = { 0.12, 1, 0.2 },
     right2 = x.ups > 0 and string.format("max +%.1f", x.best) or "",
     tip = "Clic : butin boss par boss et quêtes de l'instance",
-    onClick = function() hub.instSel = x.zid; resetScroll(); ns:ShowHub("instances") end }
+    onClick = function() hub.instSel = x.zid; hub.instTab = "boss"; hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end }
 end
 
 local function itemEntries(list, items, limit, prefix)
@@ -2248,31 +2249,81 @@ end
 PAGE_FUNCS.instances = function()
   clearToolbar()
   if hub.instSel then
+    -- Fiche d'une instance, façon journal des donjons : onglets Boss / Quêtes / Butin, boss choisi à gauche de son butin
     local zid = hub.instSel
     local info = ns.INSTANCE_INFO[zid]
+    local groups = ns:InstanceContent(zid)
+    local bosses, quests = {}, {}
+    for _, g in ipairs(groups) do if g.kind == "boss" then bosses[#bosses + 1] = g else quests[#quests + 1] = g end end
+    -- Boss d'abord (plus gros butin en tête), monstres sans nom à la fin
+    local function upCount(items) local n = 0 for _, x in ipairs(items) do if x.wear and x.gain > 0.05 then n = n + 1 end end return n end
     hub.pageTitle:SetText(ns.InstanceName(zid))
-    hub.pageSub:SetText((info and (string.format("Niveau %s · %d joueurs · ", info[1] == info[2] and info[1] or (info[1] .. "-" .. info[2]), info[3])) or "")
-      .. "Butin boss par boss puis récompenses des quêtes. En vert : ce qui t'améliore pour ta spé.")
-    toolButton(1, "← Toutes les instances", 150, function() hub.instSel = false; resetScroll(); ns:ShowHub("instances") end)
-    toolButton(2, "Seulement pour moi", 130, function() hub.instMine = not hub.instMine; ns:ShowHub("instances") end, hub.instMine)
+    local lvl = info and (info[1] == info[2] and tostring(info[1]) or (info[1] .. "-" .. info[2])) or "?"
+    local open = true
+    for _, x in ipairs(ns:InstanceList()) do if x.zid == zid then open = x.open; if not x.open then lvl = lvl .. " · " .. ns.OpenDateText(x.date) end end end
+    hub.pageSub:SetText(string.format("%s · niveau %s · %d joueurs · %d boss · %d quêtes. En vert : ce qui t'améliore pour ta spé.",
+      (ns.INSTANCES[zid] == 2 or (info and info[3] > 5)) and "Raid" or "Donjon", lvl, info and info[3] or 5, #bosses, #quests))
+    toolButton(1, "← Instances", 90, function() hub.instSel = false; hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end)
+    local tabs = { { "boss", "Boss (" .. #bosses .. ")" }, { "quests", "Quêtes (" .. #quests .. ")" }, { "loot", "Tout le butin" } }
+    for i, t in ipairs(tabs) do
+      toolButton(i + 1, t[2], 80, function() hub.instTab = t[1]; hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end, hub.instTab == t[1])
+    end
+    toolButton(#tabs + 2, "Pour moi", 70, function() hub.instMine = not hub.instMine; ns:ShowHub("instances") end, hub.instMine)
+    local function keep(items)
+      if not hub.instMine then return items end
+      local f = {}
+      for _, x in ipairs(items) do if x.wear and x.gain > 0.05 then f[#f + 1] = x end end
+      return f
+    end
     local list = {}
-    for _, g in ipairs(ns:InstanceContent(zid)) do
-      local items = g.items
-      if hub.instMine then
-        local f = {}
-        for _, x in ipairs(items) do if x.wear and x.gain > 0.05 then f[#f + 1] = x end end
-        items = f
-      end
-      if #items > 0 or not hub.instMine then
-        if g.kind == "boss" then
-          list[#list + 1] = { header = g.name, count = #items }
-        else
-          list[#list + 1] = { header = "Quête : " .. g.name .. (g.done and " (faite)" or ""), count = #items }
+    if hub.instTab == "quests" then
+      for _, q in ipairs(quests) do
+        local items = keep(q.items)
+        if #items > 0 or not hub.instMine then
+          local inLog = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(q.qid)
+          list[#list + 1] = { header = q.name .. (q.done and "  ·  faite" or (inLog and "  ·  dans ton journal" or "")), count = #items }
+          itemEntries(list, items, 12, "Récompense · ")
         end
-        itemEntries(list, items, 40)
+      end
+    elseif hub.instTab == "loot" then
+      local all = {}
+      for _, g in ipairs(groups) do for _, x in ipairs(keep(g.items)) do x.from = g.name; all[#all + 1] = x end end
+      table.sort(all, function(a, b)
+        if a.wear ~= b.wear then return a.wear end
+        if a.gain ~= b.gain then return a.gain > b.gain end
+        return a.d.ilvl > b.d.ilvl
+      end)
+      for i, x in ipairs(all) do
+        if i > 200 then break end
+        itemEntries(list, { x }, 1, x.from .. " · ")
+      end
+    elseif hub.instBoss then
+      -- Butin d'un boss
+      for _, g in ipairs(bosses) do
+        if g.npc == hub.instBoss then
+          list[#list + 1] = { title = "← Tous les boss", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bone_Skull_02", sub = g.name,
+            onClick = function() hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end }
+          list[#list + 1] = { header = g.name, count = #keep(g.items) }
+          itemEntries(list, keep(g.items), 60)
+        end
+      end
+    else
+      -- Liste des boss : nombre d'objets, améliorations, meilleur gain
+      for _, g in ipairs(bosses) do
+        local ups, best = upCount(g.items), 0
+        for _, x in ipairs(g.items) do if x.wear and x.gain > best then best = x.gain end end
+        if ups > 0 or not hub.instMine then
+          list[#list + 1] = { key = "boss:" .. g.npc, title = g.name, quality = 1, icon = "Interface\\Icons\\INV_Misc_Bone_Skull_02",
+            titleColor = ups > 0 and { 0.3, 1, 0.4 } or nil,
+            sub = string.format("%d objet%s · %d pour toi", #g.items, #g.items > 1 and "s" or "", ups),
+            right = ups > 0 and string.format("+%.1f", best) or "", rightColor = { 0.12, 1, 0.2 },
+            right2 = ups > 0 and "meilleur gain" or "",
+            tip = "Clic : butin de ce boss",
+            onClick = function() hub.instBoss = g.npc; resetScroll(); ns:ShowHub("instances") end }
+        end
       end
     end
-    showRows(list, hub.instMine and "Rien ici n'améliore ta spé." or "Aucun objet connu pour cette instance.")
+    showRows(list, hub.instMine and "Rien ici n'améliore ta spé." or "Aucun objet connu ici.")
     return
   end
   hub.pageTitle:SetText("Donjons et raids")

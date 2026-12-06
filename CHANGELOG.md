@@ -8,6 +8,8 @@
 - Marchand : vente des objets gris et réparation automatiques par défaut (une fois ; ton choix est gardé ensuite) ; la réparation utilise les fonds de la guilde quand ton rang le permet.
 - Banque de guilde (Guilde → Banque) : contenu, historique des dépôts et retraits (les journaux du jeu, limités à 25 lignes par onglet, sont gardés en entier, sans doublons) et bilan par membre. Personnage « banque » (note de guilde contenant « banque ») : courrier reçu et envoyé et échanges notés comme dépôts et retraits. Tout part au site par le synchroniseur.
 - Fenêtre : navigation compacte qui tient entièrement dans la fenêtre (plus de pages qui débordent sous le cadre ; molette si besoin), fenêtre un peu plus haute, cases de l'accueil et pastilles toujours remplies, libellés courts.
+- Donjons et raids, façon journal des donjons : fiche de chaque instance avec onglets Boss (nombre d'objets, combien pour toi, meilleur gain ; clic : butin du boss), Quêtes (faite, dans ton journal, récompenses) et Tout le butin ; filtre « Pour moi ».
+- Noms des boss et des PNJ en français : appris en jeu en les croisant (survol, cible, barres de nom), les fichiers du jeu ne donnant que l'anglais.
 - Prix affichés avec les pièces du jeu (or, argent, cuivre).
 - Hôtel des ventes : budget au choix (10 à 1 000 po ou illimité) ; « Meilleur achat pour ton budget » (un objet par emplacement, deux pour les doigts et les bijoux, plus gros gains d'abord) et tri par rapport gain / prix (points gagnés par pièce d'or).
 - Site : onglet « Donjons » (instances, butin et quêtes avec ton gain, objets à venir) et Guilde → Banque (historique, contenu, par membre). Le synchroniseur envoie la banque de guilde et se met à jour tout seul une fois par jour.

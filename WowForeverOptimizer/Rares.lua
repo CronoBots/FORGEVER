@@ -76,8 +76,22 @@ local function shareGuild(npc, name, cls, mapID, x, y)
   pcall(fn, PREFIX, msg, "GUILD")
 end
 
+-- Noms des PNJ dans la langue du jeu, appris en les croisant (les fichiers du jeu ne donnent que l'anglais)
+local function learnName(unit)
+  if not (ns.db and ns.ITEMS_NPC) then return end
+  local npc = npcIdFromGUID(UnitGUID and UnitGUID(unit))
+  if npc and ns.ITEMS_NPC[npc] then
+    local name = UnitName(unit)
+    if ns.isStr(name) and name ~= "" and name ~= UNKNOWNOBJECT then
+      ns.db.npcNames = ns.db.npcNames or {}
+      ns.db.npcNames[npc] = name
+    end
+  end
+end
+
 -- Unité visible : un rare vivant ?
 function ns:CheckRareUnit(unit)
+  if unit and UnitExists and UnitExists(unit) then pcall(learnName, unit) end
   if not (self.db and self:Opt("rareAlert")) or not unit or not UnitExists or not UnitExists(unit) then return end
   local cls = UnitClassification and UnitClassification(unit)
   if not CLASSES[cls] then return end
