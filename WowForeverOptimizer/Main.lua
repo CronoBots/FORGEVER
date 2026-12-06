@@ -131,6 +131,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     pcall(ns.InitRares, ns)
     pcall(ns.InitBags, ns)
     pcall(ns.InitGuildBank, ns)
+    pcall(ns.InitProfessions, ns)
     -- Noms français et niveaux requis de toute la base, pour le site (une fois, en arrière-plan)
     C_Timer.After(30, function() pcall(ns.StartItemNameScan, ns) end)
     C_Timer.After(2, function() ns:CheckNewLoot(); ns:RecordProgress() end) -- état initial des sacs (pas d'alerte au chargement)
@@ -209,7 +210,7 @@ local HELP = {
   "|cffffd100/wfo donjon|r : améliorations du donjon où tu es, boss par boss",
   "|cffffd100/wfo donjons|r : quêtes et butin de chaque donjon et raid · |cffffd100/wfo avenir|r : objets des prochaines mises à jour",
   "|cffffd100/wfo rares|r : monstres rares vus · |cffffd100/wfo sacs|r : sacs et banques de tes personnages · |cffffd100/wfo trier|r : trier les sacs",
-  "|cffffd100/wfo progression|r, |cffffd100/wfo metiers|r, |cffffd100/wfo reputation|r : onglets du guide",
+  "|cffffd100/wfo progression|r, |cffffd100/wfo reputation|r : onglets du guide · |cffffd100/wfo metiers|r : recettes à apprendre",
 }
 
 local function HoveredLink()
@@ -286,7 +287,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   elseif cmd == "progression" or cmd == "progress" then
     ns:ShowGuide("progress")
   elseif cmd == "metiers" or cmd == "métiers" or cmd == "recettes" then
-    ns:ShowGuide("craft")
+    ns:ShowHub("profs")
   elseif cmd == "reputation" or cmd == "réputation" or cmd == "rep" then
     ns:ShowGuide("rep")
   elseif cmd == "donjon" or cmd == "raid" then

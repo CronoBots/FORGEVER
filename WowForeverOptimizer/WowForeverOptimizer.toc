@@ -27,6 +27,8 @@ Auction.lua
 Guild.lua
 TrainerData.lua
 Trainer.lua
+RecipesData.lua
+Professions.lua
 Options.lua
 Minimap.lua
 Hub.lua

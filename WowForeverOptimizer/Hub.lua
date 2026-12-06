@@ -33,6 +33,7 @@ local NAV = {
   { "progress", "Progression", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
   { "chars", "Personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
   { "trainer", "Maître de classe", "Interface\\Icons\\INV_Misc_Book_11" },
+  { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing" },
   { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
   { section = "Guilde et réglages" },
   { "guild", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
@@ -847,6 +848,7 @@ local function build()
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "log"
   f.instTab, f.instBoss = "boss", false
+  f.profSel = false
   f.gFilter, f.gSort, f.gMember, f.gMaxOnly = false, "ilvl", false, false -- guilde : filtre, tri, fiche ouverte
   shadow(f)
   f.frameBox = box(f, "BACKGROUND", 10)
@@ -1487,6 +1489,57 @@ PAGE_FUNCS.trainer = function()
   for _, e in ipairs(now) do list[#list + 1] = row(e, "|cff00ff00À apprendre|r · ") end
   for _, e in ipairs(soon) do list[#list + 1] = row(e, "|cffaaaaaaBientôt|r · ") end
   showRows(list, "Aucune donnée de maître pour ta classe.")
+end
+
+-- Métiers : recettes à apprendre chez le maître, rang suivant, bientôt, et ailleurs (vendeurs, quêtes, butin)
+PAGE_FUNCS.profs = function()
+  local profs = ns:MyProfessions()
+  hub.pageTitle:SetText("Métiers")
+  clearToolbar()
+  if #profs == 0 then
+    hub.pageSub:SetText("")
+    showText("Aucun métier appris (ou le client ne donne pas encore tes métiers).")
+    return
+  end
+  if not hub.profSel then hub.profSel = profs[1].skillLine end
+  local cur
+  for i, p in ipairs(profs) do
+    if p.skillLine == hub.profSel then cur = p end
+    toolButton(i, p.name .. " " .. p.rank .. "/" .. p.max, 90, function() hub.profSel = p.skillLine; resetScroll(); ns:ShowHub("profs") end, p.skillLine == hub.profSel)
+  end
+  cur = cur or profs[1]
+  local plan = ns:ProfessionPlan(cur, 25)
+  hub.pageSub:SetText(string.format("%s %d/%d · %d recettes connues sur %d. %s", cur.name, cur.rank, cur.max, plan.known, plan.total,
+    #plan.now > 0 and string.format("À apprendre maintenant : %d pour %s.", #plan.now, ns.MoneyText(plan.costNow)) or "Rien de nouveau chez le maître pour l'instant."))
+  local list = {}
+  local function row(r, head)
+    local gain, pct = ns:RecipeGain(r)
+    local where = ns:RecipeWhere(r)
+    local repText, repOk = ns:RecipeRep(r)
+    local srcs = {}
+    for c in r.src:gmatch(".") do srcs[#srcs + 1] = ns.PROF_SOURCE_FR[c] or c end
+    local sub = head .. "compétence " .. r.skill .. (r.level and r.level > 0 and (" · niveau " .. r.level) or "")
+      .. (#srcs > 0 and (" · " .. table.concat(srcs, ", ")) or "")
+      .. (#where > 0 and (" · " .. table.concat(where, ", ", 1, math.min(3, #where)) .. (#where > 3 and "…" or "")) or "")
+      .. (repText and (" · " .. (repOk and "" or "|cffff6060") .. repText .. (repOk and "" or "|r")) or "")
+      .. (r.favor and (" · faveur " .. r.favor) or "")
+    local e = { key = "rec:" .. (r.spell or 0), title = ns:RecipeName(r), quality = 1, icon = r.creates and itemIcon(r.creates) or ns:SpellIcon(r.spell),
+      sub = sub, noWish = true }
+    if r.creates then e.id = r.creates end
+    if gain then e.right, e.rightColor, e.right2, e.pct = string.format("+%.1f", gain), { 0.12, 1, 0.2 }, string.format("+%.0f %% pour toi", pct), pct
+    elseif r.cost and r.cost > 0 then e.right = ns.MoneyText(r.cost) end
+    return e
+  end
+  local function section(title, rows, head)
+    if #rows == 0 then return end
+    list[#list + 1] = { header = title, count = #rows }
+    for i, r in ipairs(rows) do if i <= 80 then list[#list + 1] = row(r, head) end end
+  end
+  section("À apprendre maintenant chez le maître", plan.now, "|cff00ff00À apprendre|r · ")
+  section("Rang de métier suivant", plan.ranks, "")
+  section("Bientôt chez le maître (25 prochains points)", plan.soon, "|cffaaaaaaBientôt|r · ")
+  section("À trouver ailleurs (vendeurs, quêtes, butin, réputation)", plan.elsewhere, "")
+  showRows(list, "Tu connais déjà toutes les recettes accessibles à ce niveau de compétence.")
 end
 
 -- Harmonisations et clés : chaque chaîne de quêtes étape par étape, dépliable (état lu sur le client : quêtes

@@ -1,0 +1,197 @@
+local ADDON, ns = ...
+
+-- Maître de métier : pour chacun de tes métiers, les recettes à apprendre maintenant chez le maître (et leur coût),
+-- le rang suivant, ce qui arrive aux prochains points de compétence, et les recettes à trouver ailleurs (vendeurs,
+-- quêtes, butin, réputation) avec leurs zones. Les recettes qui fabriquent une amélioration pour ta spé sont signalées.
+-- Données : RecipesData.lua (addon « What's Training? », version Forever, licence MIT).
+
+local SOURCE_FR = { t = "maître", v = "vendeur", q = "quête", d = "butin", r = "réputation", w = "monde", f = "pêche", c = "conteneur" }
+local STANDING_FR = { [4] = "neutre", [5] = "amical", [6] = "honoré", [7] = "révéré", [8] = "exalté" }
+local RANK_FR = { Apprentice = "Apprenti", Journeyman = "Compagnon", Expert = "Expert", Artisan = "Artisan", Master = "Maître" }
+ns.PROF_SOURCE_FR = SOURCE_FR
+
+local parsed = {}
+local function split(s, sep)
+  local t = {}
+  for x in ((s or "") .. sep):gmatch("(.-)" .. sep:gsub("%p", "%%%0")) do t[#t + 1] = x end
+  return t
+end
+
+local function recipes(skillLine)
+  if parsed[skillLine] then return parsed[skillLine] end
+  local out = {}
+  for _, raw in ipairs((ns.RECIPES or {})[skillLine] or {}) do
+    local f = split(raw, "|")
+    local r = { spell = tonumber(f[1]), skill = tonumber(f[2]) or 0, creates = tonumber(f[3]), teach = tonumber(f[4]),
+      src = f[5] or "", cost = tonumber(f[6]), level = tonumber(f[7]), rank = f[8] ~= "" and f[8] or nil,
+      bound = f[9] == "1", side = f[10] ~= "" and f[10] or nil, favor = tonumber(f[12]), auto = f[15] == "1",
+      rep = {}, vendors = {}, quests = {} }
+    for p in (f[11] or ""):gmatch("[^,]+") do
+      local fid, st = p:match("^(%d+):(%d+)$")
+      if fid then r.rep[#r.rep + 1] = { id = tonumber(fid), standing = tonumber(st) } end
+    end
+    for p in (f[13] or ""):gmatch("[^,]+") do
+      local npc, areas, fac = p:match("^(%d*):([^:]*):(%a?)$")
+      if npc then r.vendors[#r.vendors + 1] = { npc = tonumber(npc), areas = areas, fac = fac ~= "" and fac or nil } end
+    end
+    for p in (f[14] or ""):gmatch("[^,]+") do
+      local id, area, fac, lvl = p:match("^(%d+):([^:]*):(%a?):(%d*)$")
+      if id then r.quests[#r.quests + 1] = { id = tonumber(id), area = tonumber(area), fac = fac ~= "" and fac or nil, level = tonumber(lvl) } end
+    end
+    out[#out + 1] = r
+  end
+  parsed[skillLine] = out
+  return out
+end
+ns.ProfessionRecipes = recipes
+
+-- Tes métiers : { name, rank, max, skillLine, icon }
+function ns:MyProfessions()
+  local out = {}
+  if not (GetProfessions and GetProfessionInfo) then return out end
+  local ok0, a, b, c, d, e, f = pcall(GetProfessions)
+  if not ok0 then return out end
+  for _, p in ipairs({ a or false, b or false, c or false, d or false, e or false, f or false }) do
+    if p then
+      local ok, name, icon, rank, max, _, _, skillLine = pcall(GetProfessionInfo, p)
+      if ok and name and skillLine and ns.RECIPES and ns.RECIPES[skillLine] then
+        out[#out + 1] = { name = name, icon = icon, rank = rank or 0, max = max or 0, skillLine = skillLine }
+      end
+    end
+  end
+  return out
+end
+
+local function myFaction()
+  local f = UnitFactionGroup and UnitFactionGroup("player")
+  return f == "Alliance" and "A" or (f == "Horde" and "H" or nil)
+end
+
+local function isKnown(r)
+  if r.auto then return true end
+  return ns.TrainerKnown and ns.TrainerKnown(r.spell) or false
+end
+
+-- Zones (noms dans la langue du jeu) où acheter ou obtenir la recette, pour ta faction
+local function areaName(id)
+  id = tonumber(id)
+  if not id or id <= 0 then return nil end
+  return ns.ZoneName and ns.ZoneName(id) or nil
+end
+function ns:RecipeWhere(r)
+  local fac, seen, out = myFaction(), {}, {}
+  local function add(a) local n = areaName(a); if n and not seen[n] then seen[n] = true; out[#out + 1] = n end end
+  for _, v in ipairs(r.vendors) do
+    if not v.fac or v.fac == fac then for a in tostring(v.areas):gmatch("%-?%d+") do add(a) end end
+  end
+  for _, q in ipairs(r.quests) do if not q.fac or q.fac == fac then add(q.area) end end
+  return out
+end
+
+function ns:RecipeName(r)
+  local name = r.spell and ((C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(r.spell)) or (GetSpellInfo and GetSpellInfo(r.spell)))
+  if (not ns.isStr(name) or name == "") and r.creates then
+    local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local ok, n = pcall(GetInfo, r.creates)
+    if ok and ns.isStr(n) then name = n end
+  end
+  if r.rank then return (RANK_FR[r.rank] or r.rank) .. (ns.isStr(name) and (" (" .. name .. ")") or "") end
+  return ns.isStr(name) and name or ("Recette " .. (r.spell or "?"))
+end
+
+-- Réputation requise : texte et « remplie ? »
+function ns:RecipeRep(r)
+  if #r.rep == 0 then return nil, true end
+  local parts, ok = {}, false
+  local fac = myFaction()
+  for _, x in ipairs(r.rep) do
+    local name = ns.RECIPE_FACTIONS and ns.RECIPE_FACTIONS[x.id] or ("faction " .. x.id)
+    local cur
+    if GetFactionInfoByID then
+      local okF, n, _, standing = pcall(GetFactionInfoByID, x.id)
+      if okF and ns.isNum(standing) then cur = standing; if ns.isStr(n) then name = n end end
+    end
+    if cur and cur >= x.standing then ok = true end
+    parts[#parts + 1] = name .. " " .. (STANDING_FR[x.standing] or ("niveau " .. x.standing))
+  end
+  return table.concat(parts, " ou "), ok
+end
+
+-- Gain pour ta spé si la recette fabrique un objet de la base (amélioration)
+function ns:RecipeGain(r)
+  if not (r.creates and ns.DBItem) then return nil end
+  local d = ns.DBItem(r.creates)
+  if not d or not self:CanWear(d) then return nil end
+  local diff, pct = self:UpgradeGain("wfo:" .. r.creates)
+  if diff and diff > 0.05 then return diff, pct end
+  return nil
+end
+
+-- Classement des recettes d'un métier
+-- now : maître, compétence et niveau atteints ; ranks : rang suivant ; soon : maître, dans les 25 prochains points ;
+-- elsewhere : autres sources, compétence atteinte (ou dans les 25 prochains points)
+function ns:ProfessionPlan(p, ahead)
+  ahead = ahead or 25
+  local level, fac = UnitLevel("player") or 1, myFaction()
+  local res = { now = {}, ranks = {}, soon = {}, elsewhere = {}, costNow = 0, known = 0, total = 0 }
+  for _, r in ipairs(recipes(p.skillLine)) do
+    if not r.side or r.side == fac then
+      res.total = res.total + 1
+      if isKnown(r) then
+        res.known = res.known + 1
+      else
+        local trainer = r.src:find("t", 1, true) ~= nil
+        local skillOk, levelOk = r.skill <= p.rank, (r.level or 0) <= level
+        if r.rank then
+          -- Rang déjà atteint si ton maximum de compétence est déjà celui que donne ce rang
+          local cap = ({ Apprentice = 75, Journeyman = 150, Expert = 225, Artisan = 300, Master = 375 })[r.rank] or 0
+          if p.max < cap and r.skill <= p.rank + ahead then res.ranks[#res.ranks + 1] = r end
+        elseif trainer and skillOk and levelOk then
+          res.now[#res.now + 1] = r
+          res.costNow = res.costNow + (r.cost or 0)
+        elseif trainer and r.skill <= p.rank + ahead then
+          res.soon[#res.soon + 1] = r
+        elseif not trainer and r.src ~= "" and r.skill <= p.rank + ahead then
+          res.elsewhere[#res.elsewhere + 1] = r
+        end
+      end
+    end
+  end
+  local function bySkill(a, b) if a.skill ~= b.skill then return a.skill < b.skill end return (a.spell or 0) < (b.spell or 0) end
+  for _, k in ipairs({ "now", "ranks", "soon" }) do table.sort(res[k], bySkill) end
+  -- Ailleurs : d'abord ce qui fabrique une amélioration pour toi, puis par compétence décroissante (le plus utile)
+  for _, r in ipairs(res.elsewhere) do r._g = self:RecipeGain(r) or 0 end
+  table.sort(res.elsewhere, function(a, b)
+    if a._g ~= b._g then return a._g > b._g end
+    if a.skill ~= b.skill then return a.skill > b.skill end
+    return (a.spell or 0) < (b.spell or 0)
+  end)
+  return res
+end
+
+-- Rappel quand une compétence monte : nouvelles recettes chez le maître
+local lastNow = {}
+function ns:CheckProfessionTrainer()
+  if not (self.db and self:Opt("trainerAlert")) then return end
+  for _, p in ipairs(self:MyProfessions()) do
+    local plan = self:ProfessionPlan(p, 0)
+    local n = #plan.now
+    if lastNow[p.skillLine] and n > lastNow[p.skillLine] then
+      ns.Print(string.format("%s : %d recette%s à apprendre chez le maître (%s). /wfo metiers",
+        p.name, n, n > 1 and "s" or "", ns.MoneyText(plan.costNow)) .. "")
+    end
+    lastNow[p.skillLine] = n
+  end
+end
+
+function ns:InitProfessions()
+  local f = CreateFrame("Frame")
+  for _, ev in ipairs({ "SKILL_LINES_CHANGED", "LEARNED_SPELL_IN_TAB", "PLAYER_LEVEL_UP" }) do pcall(f.RegisterEvent, f, ev) end
+  local pending = false
+  f:SetScript("OnEvent", function()
+    if pending then return end
+    pending = true
+    C_Timer.After(1, function() pending = false; pcall(ns.CheckProfessionTrainer, ns); if ns.RefreshHub then ns:RefreshHub("profs") end end)
+  end)
+  C_Timer.After(5, function() pcall(ns.CheckProfessionTrainer, ns) end)
+end
