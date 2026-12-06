@@ -129,11 +129,16 @@ async function storeData(d) {
 }
 async function loadData() {
   let version = null, offline = false;
-  try { version = (await rest("wf_sync?select=id,last_run_at")).rows.map((s) => s.last_run_at).filter(Boolean).sort().join("|"); }
-  catch { offline = true; }
+  // Version des données : synchro des fichiers du jeu et des ensembles, dernier nom traduit. La synchro des détails
+  // tourne en continu (correctifs Blizzard) : la copie locale est de toute façon renouvelée après 24 h.
+  try {
+    const [s, n] = await Promise.all([rest("wf_sync?select=id,last_run_at&id=in.(sources,sets)"), rest("wf_names?select=fetched_at&order=fetched_at.desc&limit=1", 0, 0)]);
+    version = [...s.rows.map((x) => x.last_run_at), n.rows[0]?.fetched_at].filter(Boolean).sort().join("|");
+  } catch { offline = true; }
   const cache = await cachedData();
+  const fresh = cache && Date.now() - new Date(cache.at).getTime() < 24 * 3600e3;
   let d;
-  if (cache && (offline || cache.version === version)) d = cache;
+  if (cache && (offline || (cache.version === version && fresh))) d = cache;
   else {
     try { d = await fetchData(); d.version = version; storeData(d); }
     catch (e) { if (!cache) throw e; d = cache; offline = true; }

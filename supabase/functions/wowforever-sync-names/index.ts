@@ -96,6 +96,23 @@ Deno.serve(async (req) => {
       }
     }
   }
+  // 3) Objets sans nom français dans l'API de Forever : nom officiel de WoW Classic (mêmes identifiants), à défaut le jeu actuel
+  while (left() > 15_000) {
+    const { data: ids, error } = await sb.rpc("wf_missing_item_names", { p_limit: CONCURRENCY * 10 });
+    if (error) throw new Error(error.message);
+    if (!ids?.length) break;
+    for (let i = 0; i < ids.length && left() > 10_000; i += CONCURRENCY) {
+      await Promise.all(ids.slice(i, i + CONCURRENCY).map(async ({ id }: { id: number }) => {
+        let name: string | null = null, src: string | null = null;
+        for (const ns of ["static-classic1x-eu", "static-classic-eu", "static-eu"]) {
+          try { const it = await api(`/data/wow/item/${id}`, tok, ns); if (it?.name) { name = it.name; src = ns; break; } } catch (_e) { /* namespace suivant */ }
+        }
+        rows.push({ kind: "item", id, name_fr: name, fetched_at: now, extra: src ? { ns: src } : null });
+      }));
+      done += rows.length;
+      await flush();
+    }
+  }
   await flush();
   const { data: rest } = await sb.rpc("wf_missing_names_count");
   // Pas fini : on se relance (même méthode que la synchro des sources)
