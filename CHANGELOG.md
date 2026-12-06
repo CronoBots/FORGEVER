@@ -7,6 +7,7 @@
 - Sacs et banque (page « Sacs et banque », /wfo sacs) : or, place libre, sacs et banque de tous tes personnages, recherche d'un objet sur tous tes personnages ; dans chaque infobulle, la quantité sur chaque personnage et dans la banque de guilde. Tri des sacs et de la banque (/wfo trier).
 - Marchand : vente des objets gris et réparation automatiques par défaut (une fois ; ton choix est gardé ensuite) ; la réparation utilise les fonds de la guilde quand ton rang le permet.
 - Banque de guilde (Guilde → Banque) : contenu, historique des dépôts et retraits (les journaux du jeu, limités à 25 lignes par onglet, sont gardés en entier, sans doublons) et bilan par membre. Personnage « banque » (note de guilde contenant « banque ») : courrier reçu et envoyé et échanges notés comme dépôts et retraits. Tout part au site par le synchroniseur.
+- Fenêtre : navigation compacte qui tient entièrement dans la fenêtre (plus de pages qui débordent sous le cadre ; molette si besoin), fenêtre un peu plus haute, cases de l'accueil et pastilles toujours remplies, libellés courts.
 - Site : onglet « Donjons » (instances, butin et quêtes avec ton gain, objets à venir) et Guilde → Banque (historique, contenu, par membre). Le synchroniseur envoie la banque de guilde et se met à jour tout seul une fois par jour.
 
 ## 3.5.1

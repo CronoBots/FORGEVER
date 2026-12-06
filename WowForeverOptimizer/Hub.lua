@@ -5,7 +5,7 @@ local ADDON, ns = ...
 -- Textures dessinées par tools/art/make_art.mjs (Media\*.tga) ; police Inter (Media\Fonts, licence OFL).
 -- Clic : détail · Maj + clic : lien dans le chat · clic droit : liste de souhaits.
 
-local W, H = 1000, 640
+local W, H = 1000, 680
 local HEADER_H, NAV_W, FOOTER_H, PAD = 84, 212, 48, 20
 local DETAIL_W, DETAIL_GAP = 292, 14
 local ROW_H, HEAD_ROW_H = 40, 30
@@ -34,9 +34,8 @@ local NAV = {
   { "chars", "Personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
   { "trainer", "Maître de classe", "Interface\\Icons\\INV_Misc_Book_11" },
   { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
-  { section = "Communauté" },
+  { section = "Guilde et réglages" },
   { "guild", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
-  { section = "Addon" },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01" },
 }
 local CATEGORIES = {
@@ -942,15 +941,34 @@ local function build()
   nav.edge = nav:CreateTexture(nil, "ARTWORK"); nav.edge:SetTexture(WHITE); nav.edge:SetWidth(1); nav.edge:SetPoint("TOPRIGHT"); nav.edge:SetPoint("BOTTOMRIGHT")
   f.nav = nav
   f.navButtons, f.navSections = {}, {}
-  local y = -12
+  -- Hauteurs ajustées pour que toutes les pages tiennent au-dessus de la version (17 pages, 5 sections) ;
+  -- s'il en manque encore, la liste défile à la molette au lieu de déborder de la fenêtre
+  local pages, sections = 0, 0
+  for _, n in ipairs(NAV) do if n.section then sections = sections + 1 else pages = pages + 1 end end
+  local avail = H - HEADER_H - 2 - 46 - 8
+  local rowH = math.max(24, math.min(31, math.floor((avail - sections * 20) / pages)))
+  local secH = rowH >= 29 and 26 or 20
+  local list = CreateFrame("Frame", nil, nav)
+  list:SetPoint("TOPLEFT", 0, -8); list:SetPoint("BOTTOMRIGHT", 0, 46)
+  if list.SetClipsChildren then list:SetClipsChildren(true) end
+  local inner = CreateFrame("Frame", nil, list)
+  inner:SetPoint("TOPLEFT"); inner:SetSize(NAV_W, pages * rowH + sections * secH + 8)
+  list:EnableMouseWheel(true)
+  list:SetScript("OnMouseWheel", function(self, d)
+    local over = math.max(0, inner:GetHeight() - (self:GetHeight() or 0))
+    local cur = tonumber((select(5, inner:GetPoint(1)))) or 0
+    local nv = math.max(0, math.min(over, cur - d * 30))
+    inner:ClearAllPoints(); inner:SetPoint("TOPLEFT", 0, nv)
+  end)
+  local y = -4
   for _, n in ipairs(NAV) do
     if n.section then
-      local t = text(nav, "GameFontHighlightSmall", 11, "medium"); t:SetPoint("TOPLEFT", 22, y - 8); t:SetText(n.section)
+      local t = text(inner, "GameFontHighlightSmall", 11, "medium"); t:SetPoint("TOPLEFT", 22, y - (secH - 14)); t:SetText(n.section)
       f.navSections[#f.navSections + 1] = t
-      y = y - 26 -- (12 pages et 5 sections doivent tenir au-dessus de la version)
+      y = y - secH
     else
-      local b = CreateFrame("Button", nil, nav)
-      b:SetSize(NAV_W - 16, 30); b:SetPoint("TOPLEFT", 8, y)
+      local b = CreateFrame("Button", nil, inner)
+      b:SetSize(NAV_W - 16, rowH - 1); b:SetPoint("TOPLEFT", 8, y)
       b.hover = false
       b.bg = roundRect(b, "BACKGROUND", 0, 6); b.bg:SetShown(false)
       b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetTexture(WHITE); b.bar:SetWidth(3)
@@ -966,7 +984,7 @@ local function build()
       b:SetScript("OnEnter", function(self) self.hover = true; if hub then ns.StyleNavButton(self) end end)
       b:SetScript("OnLeave", function(self) self.hover = false; if hub then ns.StyleNavButton(self) end end)
       f.navButtons[n[1]] = b
-      y = y - 31
+      y = y - rowH
     end
   end
   f.version = text(nav, "GameFontHighlightSmall", 11)
@@ -1129,7 +1147,7 @@ local function updateBadges()
   for key, b in pairs(hub.navButtons) do
     local c = counts[key]
     if c then
-      b.badge.text:SetText(c > 99 and "99+" or tostring(c))
+      b.badge.text:SetText(""); b.badge.text:SetText(c > 99 and "99+" or tostring(c))
       local tw = b.badge.text:GetStringWidth()
       b.badge:SetWidth(math.max(22, ((ns.isNum(tw) and tw > 0) and tw or 14) + 12))
       b.badge:Show()
@@ -1229,17 +1247,18 @@ PAGE_FUNCS.home = function()
   toolButton(3, "Ouvrir le guide", 110, function() ns:ShowGuide() end)
   local bags = ns:ComputeBestSet()
   local tiles = {
-    { string.format("%.0f %%", p.pct), "Avancement vers le meilleur possible", "Interface\\Icons\\Spell_ChargePositive", p.pct },
+    { string.format("%.0f %%", p.pct), "Vers le meilleur possible", "Interface\\Icons\\Spell_ChargePositive", p.pct },
     { string.format("%.1f", p.ilvl), "Niveau d'objet moyen", "Interface\\Icons\\INV_Chest_Plate06" },
-    { tostring(#bags.changes), "Améliorations dans tes sacs", "Interface\\Icons\\INV_Misc_Bag_08" },
-    { tostring(#ns:MissingEnchants()), "Emplacements sans enchantement", "Interface\\Icons\\INV_Enchant_EssenceMagicLarge" },
+    { tostring(#bags.changes), "Améliorations en sac", "Interface\\Icons\\INV_Misc_Bag_08" },
+    { tostring(#ns:MissingEnchants()), "Sans enchantement", "Interface\\Icons\\INV_Enchant_EssenceMagicLarge" },
   }
   local cw = (BODY_W - 36) / 4
   for i, c in ipairs(hub.cards) do
     local t = tiles[i]
     c:ClearAllPoints()
     c:SetPoint("TOPLEFT", hub.body, "TOPLEFT", (i - 1) * (cw + 12), LIST_TOP)
-    c.value:SetText(t[1]); c.value:SetTextColor(rgb(a))
+    -- Texte vidé puis remis : une police personnalisée chargée après le premier affichage laissait la case vide
+    c.value:SetText(""); c.value:SetText(t[1]); c.value:SetTextColor(rgb(a))
     c.label:SetText(t[2]); c.label:SetTextColor(rgb(s.muted))
     c.icon:SetTexture(t[3])
     c.box:SetColors(s.panel, s.border)
