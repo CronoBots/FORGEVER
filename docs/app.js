@@ -203,6 +203,7 @@ function applyData({ rows, ench, sets, sync, races, names, at }, offline) {
   fillRaces();
   for (const r of rows) {
     r.name_fr = r.name_fr || r.name_en || `Objet #${r.id}`;
+    gateByQuest(r);
     r.live = isLive(r);
     if (!BY_TYPE.has(r.inventory_type)) BY_TYPE.set(r.inventory_type, []);
     BY_TYPE.get(r.inventory_type).push(r);
@@ -234,6 +235,15 @@ function cleanEnchantName(n) {
 
 const TODAY = new Date().toISOString().slice(0, 10);
 // Disponible en jeu : phase 1 WoWSims et, pour le contenu annoncé, date d'ouverture atteinte.
+// Quêtes qui demandent un butin de raid pas encore ouvert (tête d'Onyxia, souffle d'Onyxia) : récompenses disponibles à
+// l'ouverture du raid (Repaire d'Onyxia : 9 décembre 2026), quand ce sont les seules sources de l'objet
+const GATED_QUESTS = { 7491: "2026-12-09", 7496: "2026-12-09", 7509: "2026-12-09" };
+function gateByQuest(it) {
+  const src = it.sources || [];
+  if (it.available_from || !src.length || !src.every((x) => x.t === "quest" && GATED_QUESTS[x.qid])) return;
+  const d = src.map((x) => GATED_QUESTS[x.qid]).sort().pop();
+  if (d > TODAY) it.available_from = d;
+}
 function isLive(it) { return it.avail_phase === 1 && (!it.available_from || it.available_from <= TODAY); }
 function isUpcoming(it) { return it.avail_phase === 1 && it.available_from && it.available_from > TODAY; }
 const SRC_LABEL = { drop: "Butin", quest: "Quête", vendor: "Vendu par", craft: "Artisanat", rep: "Réputation", pvp: "JcJ" };
@@ -1006,11 +1016,16 @@ function renderBest() {
   const weaponNote = wst ? `Spé jouée en ${WEAPON_STYLE_FR[wst]} : les coefficients de la simulation sont calculés ainsi.` : twoHand ? "Arme à deux mains : meilleure que toute combinaison main droite + main gauche pour cette spé."
     : res.cfg.mh ? (canDW(profileClass()) && res.cfg.oh?.item_class === 2 ? "Deux armes à une main : meilleur que l'arme à deux mains pour cette spé." : "Arme à une main + main gauche : meilleur que l'arme à deux mains pour cette spé.") : "";
   const extra = {};
+  const candsBest = cfgCandidates(opts);
   for (const [k, , slotId] of CFG) {
     const it = res.cfg[k];
     if (!it) continue;
-    const src = sourceLine(it);
-    extra[k] = `<div class="kv"><span>Score (${esc(profile().name)})</span><b>${fmt(scoreItem(it, key, slotId))}</b></div>${enchantHtml(slotId, key, it)}${src ? `<div class="src">${esc(src)}</div>` : ""}`;
+    // Autres choix pour cet emplacement : écart réel avec l'équipement optimal (ensembles et plafond compris)
+    const alt = (candsBest[k] || []).filter((x) => x.id !== it.id && !Object.values(res.cfg).some((c) => c?.id === x.id))
+      .map((x) => { const t = { ...res.cfg, [k]: x }; if (k === "mh" && x.inventory_type === "TWOHWEAPON") t.oh = null; return { x, g: validCfg(t) ? cfgScore(t, key).score - res.score : null }; })
+      .filter((y) => y.g != null).sort((a, b) => b.g - a.g).slice(0, 3);
+    extra[k] = `<div class="kv"><span>Score (${esc(profile().name)})</span><b>${fmt(scoreItem(it, key, slotId))}</b></div>${enchantHtml(slotId, key, it)}
+      ${alt.length ? `<div class="sub">Autres choix (écart avec l'optimal)</div>${alt.map((y) => propHtml(y.x, scoreItem(y.x, key, slotId), { gain: y.g })).join("")}` : ""}`;
   }
   const setPts = [...res.counts].reduce((a, [sid, c]) => a + setBonusScore(sid, c, key), 0);
   const ilvls = CFG.map(([k]) => res.cfg[k]).filter((x) => x?.item_level).map((x) => x.item_level);
@@ -1278,7 +1293,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=16").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=17").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");
