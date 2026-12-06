@@ -2,11 +2,11 @@
 ## Title: |cff33ccffForever|r Optimizer
 ## Notes: Compagnon complet pour WoW Forever : équipement, talents, hôtel des ventes, métiers, harmonisations et guilde.
 ## Author: Vincent
-## Version: 3.7.0
+## Version: 3.8.0
 ## SavedVariables: WFO_DB
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 ## AddonCompartmentFunc: WFO_OnCompartmentClick
-## X-License: MIT
+## X-License: GPL-3.0-or-later
 ## X-Curse-Project-ID: 1856932
 
 Data.lua
@@ -21,6 +21,7 @@ Overlays.lua
 Extras.lua
 Guide.lua
 Instances.lua
+RaresData.lua
 Rares.lua
 Bags.lua
 GuildBank.lua

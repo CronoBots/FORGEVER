@@ -883,6 +883,7 @@ local function build()
   f.profSel, f.talTab, f.fontPending = false, nil, false
   f.profCost, f.costOpen = false, false
   f.ahVendor = false
+  f.rareTab, f.rareOpen = "zone", false
   f.talBuild = false
   f.auditToken, f.shots, f.lastShot, f.lastShotT = 0, 0, false, 0
   f.gFilter, f.gSort, f.gMember, f.gMaxOnly = false, "ilvl", false, false -- guilde : filtre, tri, fiche ouverte
@@ -2806,10 +2807,74 @@ end
 PAGE_FUNCS.rares = function()
   clearToolbar()
   hub.pageTitle:SetText("Monstres rares et trésors")
+  hub.rareTab = hub.rareTab or "zone"
+  hub.rareOpen = hub.rareOpen or {}
+  local function tab(i, key, label)
+    toolButton(i, label, 90, function() hub.rareTab = key; ns:ShowHub("rares") end, hub.rareTab == key)
+  end
+  local seenN = 0
+  for _ in pairs(ns:RareLog()) do seenN = seenN + 1 end
+  tab(1, "zone", "Ma zone"); tab(2, "level", "Mon niveau"); tab(3, "all", "Tous"); tab(4, "seen", "Vus (" .. seenN .. ")")
+  toolButton(5, ns:Opt("rareAlert") and "Alertes activées" or "Alertes coupées", 120, function()
+    ns.opts.rareAlert = not ns.opts.rareAlert; ns:ShowHub("rares") end, nil)
+  toolButton(6, ns:Opt("rareShare") and "Partage guilde activé" or "Partage guilde coupé", 120, function()
+    ns.opts.rareShare = not ns.opts.rareShare; ns:ShowHub("rares") end, nil)
+  fitToolbar()
+  if hub.rareTab ~= "seen" then
+    local rares = ns:RareList(hub.rareTab)
+    local total = 0
+    for _ in pairs(ns.RARES_DB or {}) do total = total + 1 end
+    hub.pageSub:SetText(string.format("%d rares sur %d dans la base. Clic : butin et positions · le repère se place sur ta carte. En vert : ce qui t'améliore.", #rares, total))
+    local log = ns:RareLog()
+    local list, lastZone = {}, nil
+    for _, r in ipairs(rares) do
+      local zn = ns:RareZoneName(r)
+      if hub.rareTab ~= "zone" and zn ~= lastZone then
+        local n = 0
+        for _, o in ipairs(rares) do if ns:RareZoneName(o) == zn then n = n + 1 end end
+        list[#list + 1] = { header = zn, count = n }
+        lastZone = zn
+      end
+      local ups = ns:UpgradesAmong(table.concat(r.drops, ","), 3)
+      local seen = log[r.id] or log[tostring(r.id)]
+      local isOpen = hub.rareOpen[r.id]
+      local lvl = r.lo == r.hi and tostring(r.lo) or (r.lo .. "-" .. r.hi)
+      local e = { key = "rdb:" .. r.id, title = r.name, quality = 1, noWish = true,
+        titleColor = r.rank == 2 and { 1, 0.5, 0.15 } or { 0.85, 0.85, 0.85 },
+        icon = r.rank == 2 and "Interface\\Icons\\INV_Misc_Head_Dragon_Bronze" or "Interface\\Icons\\Ability_Hunter_SniperShot",
+        sub = string.format("%s · niv. %s · %s · %d position%s%s", r.rank == 2 and "Rare élite" or "Rare", lvl, zn, #r.pts, #r.pts > 1 and "s" or "",
+          seen and (" · |cff40ff40vu " .. (seen.n or 1) .. " fois|r") or ""),
+        right = ups[1] and string.format("+%.1f", ups[1].gain) or (#r.drops > 0 and (#r.drops .. " objets") or ""),
+        rightColor = ups[1] and { 0.3, 1, 0.4 } or nil,
+        right2 = ups[1] and string.format("+%.0f %% · %d pour toi", ups[1].pct, #ups) or (isOpen and "" or "détail"),
+        tipLines = r.en ~= r.name and { "Nom anglais : " .. r.en, "Clic : butin, positions et repère sur la carte." } or { "Clic : butin, positions et repère sur la carte." },
+        onClick = function()
+          hub.rareOpen[r.id] = not hub.rareOpen[r.id]
+          if hub.rareOpen[r.id] then ns:RareWaypoint(r, 1) end
+          ns:ShowHub("rares")
+        end }
+      list[#list + 1] = e
+      if isOpen then
+        local pts = {}
+        for i, p in ipairs(r.pts) do if i <= 6 then pts[#pts + 1] = string.format("%.1f, %.1f", p[1], p[2]) end end
+        list[#list + 1] = { title = "    Positions connues", quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Map_01",
+          sub = table.concat(pts, "  ·  ") .. (#r.pts > 6 and "  …" or ""), right2 = "repère : 1re position",
+          onClick = function() ns:RareWaypoint(r, 1) end }
+        local gains = {}
+        for _, x in ipairs(ns:UpgradesAmong(table.concat(r.drops, ","), 99)) do gains[x.d.id] = x end
+        for _, d in ipairs(r.drops) do
+          local g = gains[d]
+          list[#list + 1] = { id = d, key = "rdrop:" .. r.id .. ":" .. d, quality = 1, icon = itemIcon(d),
+            title = "    " .. ns:ItemLinkOrName(d), sub = g and string.format("|cff40ff40amélioration pour ta spé : %+.1f (%+.0f %%)|r", g.gain, g.pct) or "butin",
+            right = g and string.format("+%.1f", g.gain) or "", rightColor = g and { 0.3, 1, 0.4 } or nil }
+        end
+        if #r.drops == 0 then list[#list + 1] = { title = "    Butin : rien de notable connu (objets communs).", quality = 1, noWish = true } end
+      end
+    end
+    showRows(list, hub.rareTab == "zone" and "Aucun rare connu sur cette carte. Essaie « Mon niveau » ou « Tous »." or "Aucun rare.")
+    return
+  end
   hub.pageSub:SetText("Alerte, son et crâne dès qu'un rare apparaît ; ta guilde reçoit l'alerte avec la position. Liste : du plus récent au plus ancien.")
-  toolButton(1, ns:Opt("rareAlert") and "Alertes activées" or "Alertes coupées", 120, function()
-    ns.opts.rareAlert = not ns.opts.rareAlert; ns:ShowHub("rares") end, ns:Opt("rareAlert"))
-  toolButton(2, "Partage guilde", 100, function() ns.opts.rareShare = not ns.opts.rareShare; ns:ShowHub("rares") end, ns:Opt("rareShare"))
   local rows = {}
   for key, r in pairs(ns:RareLog()) do rows[#rows + 1] = { key = key, r = r } end
   table.sort(rows, function(a, b) return (a.r.t or 0) > (b.r.t or 0) end)

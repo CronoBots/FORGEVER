@@ -34,7 +34,8 @@ local function posText(x, y)
 end
 
 local function lootText(npc)
-  local loot = npc and ns.NPC_LOOT and ns.NPC_LOOT[npc]
+  local r = npc and ns:RareInfo(npc)
+  local loot = (r and #r.drops > 0 and table.concat(r.drops, ",")) or (npc and ns.NPC_LOOT and ns.NPC_LOOT[npc])
   if not loot then return nil end
   local ok, ups = pcall(ns.UpgradesAmong, ns, loot, 2)
   if not ok or #ups == 0 then return nil end
@@ -94,10 +95,15 @@ function ns:CheckRareUnit(unit)
   if unit and UnitExists and UnitExists(unit) then pcall(learnName, unit) end
   if not (self.db and self:Opt("rareAlert")) or not unit or not UnitExists or not UnitExists(unit) then return end
   local cls = UnitClassification and UnitClassification(unit)
-  if not CLASSES[cls] then return end
-  if UnitIsDead(unit) or (UnitIsPlayer and UnitIsPlayer(unit)) then return end
+  if not ns.isStr(cls) then cls = nil end
   local npc = npcIdFromGUID(UnitGUID and UnitGUID(unit))
+  local info = npc and ns:RareInfo(npc)
+  if not CLASSES[cls] and info then cls = info.rank == 2 and "rareelite" or "rare" end
+  if not CLASSES[cls] then return end
+  local okD, dead = pcall(function() return (UnitIsDead(unit) or (UnitIsPlayer and UnitIsPlayer(unit))) and true or false end)
+  if not okD or dead then return end
   local name = UnitName(unit)
+  if not ns.isStr(name) then name = nil end
   local key = npc or name
   if not key then return end
   local now = GetTime()
@@ -112,6 +118,8 @@ function ns:CheckRareUnit(unit)
   local mapID, zone, x, y = zoneAndPos(unit)
   record(npc, name, cls, zone, x, y)
   local lvl = UnitLevel(unit)
+  if not ns.isNum(lvl) then lvl = nil end
+  if not ns.isStr(name) then name = info and info.name or nil end
   local head = string.format("%s repéré : %s%s", CLASSES[cls], name or "?", (lvl and lvl > 0) and (" (niv. " .. lvl .. ")") or "")
   alert("|cffff8000" .. head .. "|r")
   ns.Print("|cffff8000" .. head .. "|r — " .. zone .. posText(x, y))
@@ -221,4 +229,77 @@ function ns:InitRares()
     elseif event == "ZONE_CHANGED_NEW_AREA" then seenVignette = {}
     else pcall(ns.CheckVignettes, ns) end
   end)
+end
+
+---------------------------------------------------------------------------
+-- Base des monstres rares de WoW Forever (RaresData.lua, tirée de QuestieDB)
+---------------------------------------------------------------------------
+local rareCache = {}
+-- { id, name, en, rank (1 rare, 2 rare élite), lo, hi, zone (zone du jeu), map (carte), pts = { {x, y} }, drops = { ids } }
+function ns:RareInfo(id)
+  id = tonumber(id)
+  if not id then return nil end
+  if rareCache[id] ~= nil then return rareCache[id] or nil end
+  local s = ns.RARES_DB and ns.RARES_DB[id]
+  if not s then rareCache[id] = false return nil end
+  local f = {}
+  for v in (s .. "|"):gmatch("([^|]*)|") do f[#f + 1] = v end
+  local r = { id = id, name = f[1], en = f[2] ~= "" and f[2] or f[1], rank = tonumber(f[3]) or 1, lo = tonumber(f[4]) or 0,
+    hi = tonumber(f[5]) or 0, zone = tonumber(f[6]), map = tonumber(f[7]), pts = {}, drops = {} }
+  for x, y in (f[8] or ""):gmatch("([%d.]+),([%d.]+)") do r.pts[#r.pts + 1] = { tonumber(x), tonumber(y) } end
+  local seen = {}
+  for d in (f[9] or ""):gmatch("%d+") do d = tonumber(d); if not seen[d] then seen[d] = true; r.drops[#r.drops + 1] = d end end
+  -- Butin équipable des fichiers du jeu (WoWSims) en plus
+  for d in ((ns.NPC_LOOT and ns.NPC_LOOT[id]) or ""):gmatch("%d+") do d = tonumber(d); if not seen[d] then seen[d] = true; r.drops[#r.drops + 1] = d end end
+  rareCache[id] = r
+  return r
+end
+
+-- Nom de zone dans la langue du jeu
+function ns:RareZoneName(r)
+  if not r then return "?" end
+  if r.zone and C_Map and C_Map.GetAreaInfo then
+    local ok, n = pcall(C_Map.GetAreaInfo, r.zone)
+    if ok and ns.isStr(n) and n ~= "" then return n end
+  end
+  if r.map and C_Map and C_Map.GetMapInfo then
+    local ok, mi = pcall(C_Map.GetMapInfo, r.map)
+    if ok and type(mi) == "table" and ns.isStr(mi.name) then return mi.name end
+  end
+  return "zone " .. tostring(r.zone or "?")
+end
+
+-- Liste filtrée : « zone » = carte où tu es, « level » = rares de ton niveau (± 5), sinon tous
+function ns:RareList(filter)
+  local out = {}
+  local myMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  local lvl = UnitLevel and UnitLevel("player") or 60
+  for id in pairs(ns.RARES_DB or {}) do
+    local r = self:RareInfo(id)
+    if r then
+      local ok = true
+      if filter == "zone" then ok = (myMap and r.map == myMap) or false
+      elseif filter == "level" then ok = r.hi >= lvl - 5 and r.lo <= lvl + 3 end
+      if ok then out[#out + 1] = r end
+    end
+  end
+  table.sort(out, function(a, b)
+    local za, zb = self:RareZoneName(a), self:RareZoneName(b)
+    if za ~= zb then return za < zb end
+    if a.lo ~= b.lo then return a.lo < b.lo end
+    return a.name < b.name
+  end)
+  return out
+end
+
+-- Repère sur la carte (point de passage du joueur, sans action protégée)
+function ns:RareWaypoint(r, i)
+  local p = r and r.pts and r.pts[i or 1]
+  if not (p and r.map and C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates) then return false end
+  local ok = pcall(function()
+    C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(r.map, p[1] / 100, p[2] / 100))
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
+  end)
+  if ok then ns.Print(string.format("Repère placé : %s, %s (%.1f, %.1f).", r.name, self:RareZoneName(r), p[1], p[2])) end
+  return ok
 end

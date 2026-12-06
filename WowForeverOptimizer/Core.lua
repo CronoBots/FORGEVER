@@ -11,6 +11,40 @@ function ns.Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[Forever Optimizer]|r " .. tostring(msg))
 end
 
+-- Erreurs de l'addon : notées (pour la correction) et retenues, pour ne jamais déclencher l'avertissement
+-- « Vos add-ons subissent un grand nombre d'erreurs » du jeu. Les erreurs des autres addons passent normalement.
+do
+  local prev = geterrorhandler and geterrorhandler()
+  local function ours(msg)
+    if type(msg) ~= "string" then return false end
+    if msg:find("WowForeverOptimizer[/\\]") then return true end
+    local ok, st = pcall(debugstack, 3, 6, 0)
+    return ok and type(st) == "string" and st:find("WowForeverOptimizer[/\\]") ~= nil
+  end
+  function ns:LogError(msg)
+    msg = tostring(msg or "?"):gsub("^.-WowForeverOptimizer[/\\]", "")
+    ns._errBuffer = ns._errBuffer or {}
+    local log = (ns.db and ns.db.errLog) or ns._errBuffer
+    if ns.db and not ns.db.errLog then ns.db.errLog = ns._errBuffer; log = ns.db.errLog end
+    local e = log[msg] or { n = 0 }
+    e.n, e.t = e.n + 1, time and time() or 0
+    if e.n == 1 then
+      local ok, st = pcall(debugstack, 3, 8, 0)
+      e.stack = ok and type(st) == "string" and st:gsub("Interface[/\\]AddOns[/\\]", ""):sub(1, 600) or nil
+    end
+    log[msg] = e
+  end
+  if seterrorhandler and prev then
+    seterrorhandler(function(msg, ...)
+      if ours(msg) then
+        local ok = pcall(ns.LogError, ns, msg)
+        if ok then return end
+      end
+      return prev(msg, ...)
+    end)
+  end
+end
+
 -- Valeurs « secrètes » (restrictions Midnight) : on ne les lit jamais.
 local issecret = issecretvalue
 local function isNum(v)

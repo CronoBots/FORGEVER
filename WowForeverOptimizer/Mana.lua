@@ -40,7 +40,8 @@ local function onEvent(_, event, unit)
   elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT" then
     if fight and unit == "player" then
       local cur, max = UnitPower("player", 0), UnitPowerMax("player", 0)
-      if max and max > 0 then fight.min = math.min(fight.min, cur / max) end
+      -- En combat, le jeu peut rendre ces valeurs secrètes : on ne les lit alors pas
+      if ns.isNum(cur) and ns.isNum(max) and max > 0 then fight.min = math.min(fight.min, cur / max) end
     end
   elseif event == "PLAYER_REGEN_ENABLED" then
     local f = fight

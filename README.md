@@ -197,7 +197,11 @@ Projet CurseForge : **Forever Optimizer**. Le dépôt contient `.pkgmeta` et `.g
 
 **Règle de publication :** les changements sont d'abord installés et testés sur le PC (pas de publication). Ils sont regroupés en une version au plus une fois par jour, avec son entrée dans `CHANGELOG.md`. Seule une correction urgente (addon cassé) part immédiatement.
 
+## Licence
+GNU GPL version 3 ou ultérieure (depuis la version 3.8.0 ; MIT auparavant). Détail des sources et licences de tiers : `WowForeverOptimizer/NOTICE.md`.
+
 ## Crédits
+- Monstres rares (RaresData.lua) : QuestieDB (données WoW Forever, noms français), licence GPL-3. Régénérer avec `QDB=<chemin QuestieDB> python3 tools/test/runlua.py tools/gen_rares.lua`.
 - Sorts du maître de classe (TrainerData.lua) : addon « What's Training? » (Sveng), version WoW Forever, licence MIT, Copyright (c) 2019. Régénérer avec `python3 tools/gen_trainer.py <WhatsTraining/Classes/Camelot>`.
 - Objets, ensembles et enchantements : WoWSims Forever (licence MIT), fichiers du jeu.
 - Noms français, conditions et prix : API officielle Blizzard (namespace WoW Forever).

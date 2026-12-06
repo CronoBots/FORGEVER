@@ -266,6 +266,13 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns.Print("Captures de mise au point : " .. (ns.db.opts.devShots and "|cff40ff40activées|r (1 image après chaque changement de page)" or "|cffff4040désactivées|r"))
   elseif cmd == "diag" then
     ns:HubDiag()
+  elseif cmd == "erreurs" or cmd == "errors" then
+    local log, n = ns.db.errLog or {}, 0
+    for msg, e in pairs(log) do
+      n = n + 1
+      if n <= 8 then ns.Print(string.format("|cffff8080%d×|r %s", e.n or 1, msg)) end
+    end
+    ns.Print(n == 0 and "Aucune erreur de l'addon notée." or (n .. " erreur(s) notée(s), enregistrées pour la correction (aucune n'a gêné le jeu)."))
   elseif cmd == "talents" or cmd == "talent" then
     ns:ShowHub("talents")
   elseif cmd == "familier" or cmd == "pet" then

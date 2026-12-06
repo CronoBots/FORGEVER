@@ -1,5 +1,13 @@
 # Forever Optimizer
 
+## 3.8.0
+- Monstres rares : base de 359 rares de WoW Forever (rare et rare élite) avec niveau, zone, positions et butin, noms en français. Page « Monstres rares » : onglets Ma zone, Mon niveau, Tous et Vus ; clic sur un rare : son butin (avec le gain pour ta spé) et ses positions, et un repère placé sur ta carte. Un rare de la base est reconnu même quand le jeu ne le signale pas comme rare. Données : QuestieDB (licence GPL-3).
+- Infobulle : rang de l'objet parmi tous les objets du jeu de son emplacement pour ta spé (« Rang : 5e sur 204 (Tête) »), avec le meilleur objet. Option dans les réglages.
+- Erreurs : celles de l'addon sont notées et retenues, pour ne plus déclencher l'avertissement « Vos add-ons subissent un grand nombre d'erreurs » ; `/wfo erreurs` les liste. Lecture des valeurs « secrètes » du combat (mana, niveau, nom des rares) sécurisée.
+- Talents : onglets aux noms des spécialisations (« Maîtrise des bêtes » au lieu de « Chasseur ») ; un arbre coupé par une colonne vide n'apparaît plus comme un 4e arbre.
+- Familier : section État avec la vie du familier ; icônes réelles des techniques.
+- Licence : GNU GPL version 3 ou ultérieure (MIT auparavant). Détail dans NOTICE.md.
+
 ## 3.7.0
 - Nom affiché : **Forever Optimizer** (nom du projet sur CurseForge). Le dossier reste `WowForeverOptimizer` : tes réglages et données sont conservés.
 - Hôtel des ventes : onglet « Forever Optimizer » dans la fenêtre officielle (mise à jour des prix de l'équipement et des composants, état des scans, aperçu des améliorations et des reventes, mise à jour seule à l'ouverture une fois par heure au plus).
