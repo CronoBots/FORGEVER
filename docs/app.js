@@ -886,7 +886,7 @@ function dollSlotHtml(id, k, item, mark = {}) {
   if (k === "shirt" || k === "tabard") return `<div class="dslot deco" aria-hidden="true"></div>`;
   const label = CFG_LABEL[k];
   if (!item) return `<button class="dslot empty" data-doll="${id}" data-k="${k}" aria-label="${esc(label)} : vide"><span>${esc(label)}</span></button>`;
-  return `<button class="dslot b-${esc(item.quality)}${mark.best ? " top" : ""}" data-doll="${id}" data-k="${k}" aria-label="${esc(label)} : ${esc(item.name_fr)}">
+  return `<button class="dslot b-${esc(item.quality)}${mark.best ? " is-best" : ""}" data-doll="${id}" data-k="${k}" aria-label="${esc(label)} : ${esc(item.name_fr)}">
     ${(() => { const a = item.icon ? ICON(item.icon) : "", b = item.icon_url || "", src = a || b;
       return src ? `<img src="${esc(src)}"${a && b ? ` data-alt="${esc(b)}"` : ""} alt="" loading="lazy" decoding="async" onerror="icoErr(this)">` : ""; })()}
     <span class="ilvl">${item.item_level ?? ""}</span>
@@ -1255,7 +1255,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=13").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=14").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");

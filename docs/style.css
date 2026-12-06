@@ -371,7 +371,7 @@ body[data-tab="guild"] .top .spec, body[data-tab="guild"] #raceNote, body[data-t
 .cap-h { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
 
 /* Meilleur objet déjà porté : liseré doré et étoile */
-.dslot.top { box-shadow: 0 0 0 2px #ffd100, 0 0 10px 2px rgba(255, 209, 0, .55); }
+.dslot.is-best { box-shadow: 0 0 0 2px #ffd100, 0 0 10px 2px rgba(255, 209, 0, .55); }
 .dslot .mk.best { right: 1px; color: #ffd100; }
 .topc, .sub.top { color: #ffd100; }
 /* Propositions présentées comme l'objet porté (fiche du jeu, plus compacte) */
