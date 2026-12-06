@@ -111,7 +111,7 @@ function gGain(m, it, ctx) {
   let best = null;
   for (const [k, si] of CFG) {
     const slot = si === null ? MH_SLOT : SLOTS[si];
-    if (!fitsSlot(it, slot, m.class) || !weaponStyleOk(it, k, ctx.key)) continue;
+    if (!fitsSlot(it, slot, m.class, m.level) || !weaponStyleOk(it, k, ctx.key)) continue;
     const t = { ...ctx.cfg, [k]: it };
     if (k === "mh" && it.inventory_type === "TWOHWEAPON") t.oh = null;
     if (k === "oh" && ctx.cfg.mh?.inventory_type === "TWOHWEAPON") continue;
@@ -456,6 +456,7 @@ function gOpenMember(name) {
     <div class="g-tags">${m.rank ? `<span class="badge tag">${esc(m.rank)}</span>` : ""}<span class="badge tag">${GROLE[m.role] || ""}</span>${m.pvpRank ? `<span class="badge tag">JcJ rang ${m.pvpRank}</span>` : ""}${m.hk ? `<span class="badge tag">${m.hk.toLocaleString("fr")} victoires honorables</span>` : ""}${m.t ? `<span class="badge tag">fiche ${esc(ago(m.t * 1000))}</span>` : ""}</div>
     ${m.note ? `<p>« ${esc(m.note)} »</p>` : ""}
     ${m.hasGear ? view3dHtml(Object.values(ctx.cfg), { race: race?.id, cls: m.class }) : ""}
+    ${m.hasGear ? capsHtml(ctx.cfg, ctx.key) : ""}
     ${missing.length ? `<p class="warn">✦ Sans enchantement : ${missing.map(esc).join(", ")}</p>` : ""}
     ${plan.length ? `<h3>⬆ Améliorations prioritaires</h3><ol class="prio">${plan.slice(0, 8).map((x) => `<li class="item-link" data-id="${x.it.id}">${iconHtml(x.it, "sm")}<span><b>${CFG_LABEL[x.k]}</b> : <span class="q-${esc(x.it.quality)}">${esc(x.it.name_fr)}</span><br><span class="meta">${esc(sourceLine(x.it, 1))}</span></span><span class="up">+${fmt(x.g, 0)}</span></li>`).join("")}</ol>` : m.hasGear ? `<p class="up">✓ Équipement déjà optimal avec ce qui est disponible.</p>` : ""}
     <h3>🔑 Accès</h3><div class="g-att">${att.map((x) => `<span class="${x.ok ? "up" : "meta"}">${x.ok ? "✓" : x.step ? `◐ étape ${x.step}` : "✗"} ${esc(x.a.name)}</span>`).join("")}</div>

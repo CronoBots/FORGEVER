@@ -18,7 +18,13 @@ const WEAPON_OK = {
   PRIEST: [4, 10, 15, 19], SHAMAN: [0, 1, 4, 5, 10, 13, 15], MAGE: [7, 10, 15, 19],
   WARLOCK: [7, 10, 15, 19], DRUID: [4, 5, 10, 13, 15],
 };
-const DUAL_WIELD = new Set(["WARRIOR", "ROGUE", "HUNTER", "SHAMAN"]);
+// Ambidextrie (sort 674) chez le maître de classe de Forever : voleur au niveau 10, guerrier et chasseur au niveau 20.
+// Le chaman ne l'a pas sur Forever (ni sort ni talent).
+const DUAL_WIELD = new Set(["WARRIOR", "ROGUE", "HUNTER"]);
+const DUAL_WIELD_LEVEL = { ROGUE: 10, WARRIOR: 20, HUNTER: 20 };
+const canDW = (cls, lvl) => DUAL_WIELD.has(cls) && (lvl ?? (Number($("#maxlvl")?.value) || 60)) >= DUAL_WIELD_LEVEL[cls];
+// Plafonds de toucher contre un boss (feuille de personnage du client Forever, mêmes valeurs que l'addon)
+const HIT_CAPS = { melee: 8, ranged: 8, spell: 17 };
 
 const STAT_MAP = {
   STRENGTH: "STR", AGILITY: "AGI", STAMINA: "STA", INTELLECT: "INT", SPIRIT: "SPI",
@@ -403,9 +409,9 @@ function canUse(item, cls) {
   return true;
 }
 
-function fitsSlot(item, slot, cls) {
+function fitsSlot(item, slot, cls, lvl) {
   if (!slot.types.includes(item.inventory_type)) return false;
-  if (slot.id === 17 && item.inventory_type === "WEAPON" && !DUAL_WIELD.has(cls)) return false;
+  if (slot.id === 17 && item.inventory_type === "WEAPON" && !canDW(cls, lvl)) return false;
   if (slot.id === 18 && item.inventory_type === "RELIC") {
     const relic = { PALADIN: 7, DRUID: 8, SHAMAN: 9 }[cls];
     return !cls || item.item_subclass === relic;
@@ -546,7 +552,7 @@ function itemHtml(item, score, opts = {}) {
 function candidates(slot, opts) {
   const cls = opts.cls ?? profileClass(), lvl = opts.lvl ?? (Number($("#maxlvl").value) || 60), key = opts.key ?? $("#profile").value;
   const pool = slot.types.flatMap((t) => BY_TYPE.get(t) || []);
-  return pool.filter((it) => fitsSlot(it, slot, cls) && (it.required_level ?? 0) <= lvl
+  return pool.filter((it) => fitsSlot(it, slot, cls, lvl) && (it.required_level ?? 0) <= lvl
       && (!opts.live || it.live) && (!opts.usable || canUse(it, cls))
       && (QUALITY_RANK[it.quality] ?? 0) >= (opts.minQ ?? 0)
       && (!opts.hideBop || it.binding !== "ON_ACQUIRE"))
@@ -607,7 +613,53 @@ function cfgScore(cfg, profKey) {
     if (it.set_id && !seen.has(it.id)) { seen.add(it.id); counts.set(it.set_id, (counts.get(it.set_id) || 0) + 1); }
   }
   for (const [sid, c] of counts) s += setBonusScore(sid, c, profKey);
+  // Toucher au-delà du plafond : ne sert à rien, on le retire du score (comme l'addon)
+  const p = PROFILES[profKey], w = p && p.hit ? weightsFor(profKey).HIT || 0 : 0;
+  if (w > 0) {
+    const over = cfgTotals(cfg, counts).HIT - (HIT_CAPS[p.hit] ?? 99);
+    if (over > 0) s -= w * over;
+  }
   return { score: s, counts };
+}
+// Pourcentages apportés par l'équipement (objets, effets comptés, bonus d'ensemble actifs) : toucher, critique, hâte, expertise
+function statPcts(stats, out) {
+  for (const [k, v] of Object.entries(normStats(stats))) {
+    const key = STAT_MAP[k];
+    if (key && RATING_PER_PCT[key]) out[key] = (out[key] || 0) + v / RATING_PER_PCT[key];
+  }
+  return out;
+}
+function cfgTotals(cfg, counts) {
+  const out = { HIT: 0, CRIT: 0, HASTE: 0, EXP: 0 };
+  const twoHand = cfg.mh?.inventory_type === "TWOHWEAPON";
+  const eff = useEffects();
+  for (const [key] of CFG) {
+    const it = cfg[key];
+    if (!it || (key === "oh" && twoHand)) continue;
+    statPcts(it.stats, out);
+    if (eff && it.effect_stats) statPcts(it.effect_stats, out);
+  }
+  for (const [sid, c] of counts || []) for (const b of setActiveBonuses(sid, c)) statPcts(b.s, out);
+  return out;
+}
+// Bloc « Plafonds » : toucher par rapport au plafond de la spé, et les autres pourcentages de l'équipement
+function capsHtml(cfg, profKey) {
+  const p = PROFILES[profKey];
+  if (!p) return "";
+  const t = cfgTotals(cfg, cfgScore(cfg, profKey).counts);
+  const rows = [];
+  const cap = p.hit ? HIT_CAPS[p.hit] : null;
+  if (cap) {
+    const h = t.HIT, pct = Math.min(100, (h / cap) * 100);
+    const kind = { melee: "mêlée", ranged: "distance", spell: "sorts" }[p.hit];
+    const state = h > cap + 0.05 ? `<span class="warnc">+${fmt(h - cap, 1)} % au-delà, perdus</span>` : h >= cap - 0.05 ? `<span class="up">✓ atteint</span>`
+      : `<span class="down">il manque ${fmt(cap - h, 1)} % (${Math.ceil((cap - h) * RATING_PER_PCT.HIT)} de score de toucher)</span>`;
+    rows.push(`<div class="cap"><div class="cap-h"><b>Toucher (${kind})</b><span>${fmt(h, 1)} % / ${cap} %</span></div><div class="g-bar"><i style="width:${pct}%"></i></div><div class="meta">${state}</div></div>`);
+  }
+  const info = [["CRIT", "Critique"], ["HASTE", "Hâte"], ["EXP", "Expertise"]].filter(([k]) => t[k] > 0.05 && (PROFILES[profKey].w[k] || 0) > 0);
+  if (info.length) rows.push(`<div class="meta">${info.map(([k, n]) => `${n} : <b>${fmt(t[k], 1)} %</b>`).join(" · ")} <span>(pas de plafond)</span></div>`);
+  if (!rows.length) return "";
+  return `<div class="caps"><h3>🎯 Plafonds</h3>${rows.join("")}<p class="meta">Équipement seul : le toucher de tes talents et de ta race s'ajoute (réduis l'objectif d'autant).</p></div>`;
 }
 
 function validCfg(cfg) {
@@ -914,7 +966,7 @@ function renderBest() {
   }).join("");
   const wst = weaponStyle(key);
   const weaponNote = wst ? `Spé jouée en ${WEAPON_STYLE_FR[wst]} : les coefficients de la simulation sont calculés ainsi.` : twoHand ? "Arme à deux mains : meilleure que toute combinaison main droite + main gauche pour cette spé."
-    : res.cfg.mh ? (DUAL_WIELD.has(profileClass()) && res.cfg.oh?.item_class === 2 ? "Deux armes à une main : meilleur que l'arme à deux mains pour cette spé." : "Arme à une main + main gauche : meilleur que l'arme à deux mains pour cette spé.") : "";
+    : res.cfg.mh ? (canDW(profileClass()) && res.cfg.oh?.item_class === 2 ? "Deux armes à une main : meilleur que l'arme à deux mains pour cette spé." : "Arme à une main + main gauche : meilleur que l'arme à deux mains pour cette spé.") : "";
   const extra = {};
   for (const [k, , slotId] of CFG) {
     const it = res.cfg[k];
@@ -932,6 +984,7 @@ function renderBest() {
       })}
       <p class="meta center">Touche un objet pour voir sa fiche.</p>
       ${view3dHtml(CFG.filter(([k]) => !(k === "oh" && twoHand)).map(([k]) => res.cfg[k]))}
+      ${capsHtml(res.cfg, key)}
       ${setsSummaryHtml(res.counts, key)}
       ${placesHtml(CFG.filter(([k]) => res.cfg[k] && !(k === "oh" && twoHand)).map(([k]) => ({ it: res.cfg[k], k, g: 0 })), "Où trouver cet équipement")}
     </div>
@@ -1078,6 +1131,7 @@ function analyze() {
       })}
       <p class="meta center">Touche un objet pour sa fiche et son analyse · <span class="up">▲</span> amélioration disponible · <span class="warnc">✦</span> sans enchantement</p>
       ${view3dHtml(CFG.map(([k]) => curCfg[k]))}
+      ${capsHtml(curCfg, key)}
       ${missingEnch.length ? `<p class="warn">✦ Sans enchantement : ${missingEnch.map(esc).join(", ")}</p>` : ""}
       ${setsSummaryHtml(cur.counts, key)}
       ${placesHtml(plan.filter((x) => !x.inBag).map((x) => ({ it: x.it, k: x.k, g: swapGain(x.k, x.it) })), "Où aller en priorité")}
@@ -1128,7 +1182,7 @@ function updateClassLabels() {
   CFG_LABEL.ranged = r;
   const sr = SLOTS.find((x) => x.id === 18); if (sr) sr.name = r;
   const oh = SLOTS.find((x) => x.id === 17);
-  if (oh) oh.name = DUAL_WIELD.has(cls) ? (["WARRIOR", "SHAMAN"].includes(cls) ? "Main gauche (arme ou bouclier)" : "Main gauche") : ["PALADIN"].includes(cls) ? "Main gauche (bouclier ou tenu)" : "Main gauche (tenu en main)";
+  if (oh) oh.name = cls === "WARRIOR" ? "Main gauche (arme ou bouclier)" : DUAL_WIELD.has(cls) ? "Main gauche" : ["PALADIN", "SHAMAN"].includes(cls) ? "Main gauche (bouclier ou tenu)" : "Main gauche (tenu en main)";
   CFG_LABEL.oh = "Main gauche";
   const sel = $("#slotFilter");
   if (sel) [...sel.options].forEach((o) => { if (o.value !== "") o.textContent = SLOTS[Number(o.value)].name; });
@@ -1182,7 +1236,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=8").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=9").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");

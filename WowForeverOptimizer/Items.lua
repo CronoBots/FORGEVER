@@ -58,7 +58,9 @@ local WEAPON_OK = {
 ns.ARMOR_OK, ns.WEAPON_OK = ARMOR_OK, WEAPON_OK -- exposées pour les tests de cohérence
 -- Armure lourde apprise au niveau 40
 local LATE_ARMOR = { HUNTER = 3, SHAMAN = 3, WARRIOR = 4, PALADIN = 4 }
-ns.DUAL_WIELD = { WARRIOR = true, ROGUE = true, HUNTER = true, SHAMAN = true }
+-- Ambidextrie (sort 674) chez le maître de classe de Forever : voleur niveau 10, guerrier et chasseur niveau 20.
+-- Pas de chaman (aucune ambidextrie dans ses sorts ni ses talents sur Forever). Sert de repli si le jeu ne répond pas.
+ns.DUAL_WIELD = { WARRIOR = true, ROGUE = true, HUNTER = true }
 
 function ns:PlayerInfo()
   local p = self._player

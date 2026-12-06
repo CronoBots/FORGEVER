@@ -365,3 +365,7 @@ body.noscroll { overflow: hidden; }
 
 /* La spé, la race et le niveau ne servent pas dans l'espace de guilde */
 body[data-tab="guild"] .top .spec, body[data-tab="guild"] #raceNote, body[data-tab="guild"] #onboard { display: none; }
+.caps { margin: 14px 0; }
+.caps h3 { margin: 0 0 8px; font-size: 15px; }
+.cap { margin-bottom: 8px; }
+.cap-h { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
