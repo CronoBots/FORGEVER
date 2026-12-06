@@ -32,16 +32,18 @@ jobs:
       - name: Créer l'étiquette de la nouvelle version
         id: tag
         if: github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           v=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' WowForeverOptimizer/WowForeverOptimizer.toc | tr -d '\r')
           if [ -z "$v" ]; then echo "Version introuvable dans le .toc"; exit 1; fi
-          if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then
+          # Déjà publiée = une release GitHub existe pour cette version (le packager la crée en publiant)
+          if gh release view "v$v" >/dev/null 2>&1; then
             echo "v$v est déjà publiée : rien à faire."; echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "v$v" -m "Forever Optimizer v$v"
-          git push origin "v$v"
+          # Étiquette légère sur ce commit (une étiquette annotée plus récente que le commit est ignorée par le packager)
+          git tag -f "v$v"
+          git push -f origin "v$v"
           echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Empaqueter et publier
