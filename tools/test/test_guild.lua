@@ -89,3 +89,20 @@ do
   if n == 0 then print("ÉCHEC syncItems vide") end
   print("syncItems : " .. n)
 end
+-- Marchand : coût (or et monnaies) et grade requis
+do
+  function GetLocale() return "frFR" end
+  function GetMerchantNumItems() return 1 end
+  function GetMerchantItemLink() return "|cffa335ee|Hitem:272452::::|h[Lame]|h|r" end
+  function GetMerchantItemInfo() return "Lame", 0, 0 end
+  function GetMerchantItemCostInfo() return 2 end
+  function GetMerchantItemCostItem(i, j) if j == 1 then return 0, 15000, nil, "Points d'honneur" end return 0, 3, "|cff|Hitem:20558::::|h[Marque d'honneur du goulet des Chanteguerres]|h|r", nil end
+  local real = C_Item.GetItemInfo
+  C_Item.GetItemInfo = function(id) if id == 272452 then return "Lame", nil, 4, 65, 60, "Arme", "Épée", 1, "INVTYPE_WEAPON" end return real(id) end
+  C_TooltipInfo = C_TooltipInfo or {}
+  C_TooltipInfo.GetMerchantItem = function() return { lines = { { leftText = "Lame" }, { leftText = "Rang requis : Sergent-chef" } } } end
+  ns:ScanMerchant()
+  local v = WFO_DB.syncVendor and WFO_DB.syncVendor[272452]
+  if v ~= "0~15000:Points d'honneur/3:Marque d'honneur du goulet des Chanteguerres~Rang requis : Sergent-chef" then print("ÉCHEC marchand " .. tostring(v)) end
+  print("marchand : " .. tostring(v))
+end

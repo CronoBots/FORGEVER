@@ -143,6 +143,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
   elseif event == "GUILD_TRADESKILL_UPDATE" then
     if ns.db and ns.GuildKey() then C_Timer.After(0.5, function() pcall(ns.ReadGuildTradeSkills, ns) end) end
   elseif event == "MERCHANT_SHOW" then
+    -- Prix chez le marchand (or, honneur, marques…) et grade JcJ requis : pour le site, via le synchroniseur
+    C_Timer.After(0.5, function() pcall(ns.ScanMerchant, ns) end)
     if ns.db then pcall(OnMerchant) end
   elseif event == "START_LOOT_ROLL" then
     if ns.db then pcall(ns.AdviseRoll, ns, arg1) end

@@ -113,6 +113,16 @@ function Invoke-Sync([switch]$Force) {
           catch { $ok = $false; Write-Log "Envoi des objets : $($_.Exception.Message)" }
         }
       }
+      # Marchands : ["syncVendor"] = { [id] = "prix~monnaies~grade", … }
+      $vb = [regex]::Match($txt, '\["syncVendor"\]\s*=\s*\{(.*?)\n\s*\}', 'Singleline')
+      if ($vb.Success) {
+        $vend = @{}
+        foreach ($m in [regex]::Matches($vb.Groups[1].Value, '\[(\d+)\]\s*=\s*"((?:[^"\\]|\\.)*)"')) { $vend[$m.Groups[1].Value] = ConvertFrom-LuaString $m.Groups[2].Value }
+        if ($vend.Count -gt 0) {
+          try { $r = Send-Wfo @{ action = 'items'; vendor = $vend; locale = 'frFR' }; $msg += "$($vend.Count) prix de marchand"; $sent++ }
+          catch { $ok = $false; Write-Log "Envoi des marchands : $($_.Exception.Message)" }
+        }
+      }
       if ($ok) { $files[$f.FullName] = $stamp }
     }
   }

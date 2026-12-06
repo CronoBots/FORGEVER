@@ -389,3 +389,7 @@ body[data-tab="guild"] .top .spec, body[data-tab="guild"] #raceNote, body[data-t
 .sheet-body { padding-top: 54px; }
 .obtain-name { margin-top: 2px; }
 .obtain-where { color: var(--muted); font-size: 14px; }
+.obtain-more { margin-top: 6px; font-size: 14px; }
+.reag-h { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+.reag { margin: 0; padding-left: 18px; }
+.reag li { margin: 1px 0; }

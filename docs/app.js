@@ -280,11 +280,11 @@ function srcFr(x, it) {
   if (x.t === "vendor") {
     if (it?.purchase_price) cond.push(`prix : ${money(it.purchase_price)}`);
     if (x.f && FACTION_FR[x.f]) cond.push(`vendeur ${FACTION_FR[x.f] === "Alliance" ? "de l'Alliance" : "de la Horde"}`);
-    return { label: "Vendu par", what: [x.n, zone].filter(Boolean).join(" — "), name: x.n, where: zone, cond };
+    return { label: "Vendu par", what: [x.n, zone].filter(Boolean).join(" — "), name: x.n, where: zone, cond, kind: "vendor" };
   }
   if (x.t === "rep") return { label: "Réputation", what: `${nameFr("faction", x.fid, x.n) || "?"}${x.l ? " : " + x.l : ""}`, cond };
-  if (x.t === "craft") return { label: "Artisanat", what: x.n || "", cond };
-  if (x.t === "pvp") return { label: "JcJ", what: "récompense d'honneur", cond };
+  if (x.t === "craft") return { label: "Artisanat", what: x.n || "", cond, kind: "craft" };
+  if (x.t === "pvp") return { label: "JcJ", what: "vendeur JcJ (honneur)", cond, kind: "pvp" };
   return { label: x.t, what: x.n || "", cond };
 }
 function srcKind(x) {
@@ -326,6 +326,45 @@ function sourceLine(it, max = 2) {
   return [...new Set(src)].join(" — ") || (it.avail_phase ? "Source non répertoriée (butin du monde ?)" : "");
 }
 // Bloc « Comment l'obtenir » : chaque source avec ses conditions, puis les conditions de la fiche officielle
+// Compléments chargés à la demande dans les fiches : composants des recettes officielles, coût chez le marchand et
+// grade JcJ requis (lus en jeu par l'addon des membres)
+const RECIPES = new Map(), VENDOR = new Map();
+function costText(v) {
+  if (!v) return "";
+  const [price, costs] = String(v).split("~");
+  const parts = (costs || "").split("/").filter(Boolean).map((c) => { const [q, ...n] = c.split(":"); return `${Number(q).toLocaleString("fr")} ${n.join(":")}`; });
+  if (Number(price) > 0) parts.unshift(money(Number(price)));
+  return parts.join(" + ");
+}
+async function fillExtras(root) {
+  for (const el of root.querySelectorAll("[data-extra]:not([data-done])")) {
+    el.dataset.done = "1";
+    const it = BY_ID.get(Number(el.dataset.item));
+    if (!it) continue;
+    const box = document.createElement("div");
+    box.className = "obtain-more";
+    el.appendChild(box);
+    try {
+      if (el.dataset.extra === "craft") {
+        if (!RECIPES.has(it.id)) {
+          let r = await rest(`wf_recipes?select=name_fr,profession,category,crafted_qty,reagents&crafted_item=eq.${it.id}&limit=1`);
+          if (!r.rows.length && it.name_fr) r = await rest(`wf_recipes?select=name_fr,profession,category,crafted_qty,reagents&name_fr=eq.${encodeURIComponent(it.name_fr)}&limit=1`);
+          RECIPES.set(it.id, r.rows[0] || null);
+        }
+        const rc = RECIPES.get(it.id);
+        box.innerHTML = rc ? `<div class="reag-h">Composants${rc.crafted_qty > 1 ? ` (pour ${rc.crafted_qty})` : ""}</div><ul class="reag">${(rc.reagents || []).map((g) => `<li><b>${g.q}×</b> ${esc(g.n || "#" + g.id)}</li>`).join("")}</ul>${rc.category ? `<div class="meta">${esc(rc.profession)} · ${esc(rc.category)}</div>` : ""}`
+          : `<div class="meta">Composants : recette absente de l'API officielle (objet propre à Forever).</div>`;
+      } else {
+        if (!VENDOR.has(it.id)) { const r = await rest(`wf_vendor_info?select=vendor_cost,rank_req&id=eq.${it.id}`); VENDOR.set(it.id, r.rows[0] || null); }
+        const v = VENDOR.get(it.id), c = costText(v?.vendor_cost);
+        if (el.dataset.extra === "pvp") box.innerHTML = (v?.rank_req ? `<div>🎖 <b>${esc(v.rank_req)}</b></div>` : "") + (c ? `<div>💰 Coût : <b>${esc(c)}</b></div>` : "")
+          || `<div class="meta">Grade et coût en honneur : ajoutés dès qu'un membre équipé de l'addon ouvre le vendeur JcJ.</div>`;
+        else if (c && !/^\d+ po( \d+ pa)?( \d+ pc)?$/.test(c)) box.innerHTML = `<div>💰 Coût : <b>${esc(c)}</b></div>`;
+      }
+    } catch { box.remove(); }
+  }
+}
+
 function obtainHtml(it) {
   const src = (it.sources || []).map((x) => srcFr(x, it));
   const cond = [...(it.conditions || [])];
@@ -336,7 +375,7 @@ function obtainHtml(it) {
   if (isUpcoming(it)) cond.push(`Disponible à partir du ${fmtDate(it.available_from)}`);
   if (!src.length && !cond.length) return `<div class="obtain"><div class="obtain-h">Comment l'obtenir</div><div class="meta">Source non répertoriée : probablement un butin du monde (monstres de la zone de son niveau) ou l'hôtel des ventes.</div></div>`;
   return `<div class="obtain"><div class="obtain-h">Comment l'obtenir</div>
-    ${src.map((s) => `<div class="obtain-src"><b>${esc(s.label)}</b>${s.name != null ? `${s.name ? `<div class="obtain-name">${esc(s.name)}</div>` : ""}${s.where ? `<div class="obtain-where">📍 ${esc(s.where)}</div>` : ""}` : s.what ? " : " + esc(s.what) : ""}${s.cond.length ? `<div class="meta">${esc(s.cond.join(" · "))}</div>` : ""}</div>`).join("")}
+    ${src.map((s) => `<div class="obtain-src"${s.kind ? ` data-extra="${s.kind}" data-item="${it.id}"` : ""}><b>${esc(s.label)}</b>${s.name != null ? `${s.name ? `<div class="obtain-name">${esc(s.name)}</div>` : ""}${s.where ? `<div class="obtain-where">📍 ${esc(s.where)}</div>` : ""}` : s.what ? " : " + esc(s.what) : ""}${s.cond.length ? `<div class="meta">${esc(s.cond.join(" · "))}</div>` : ""}</div>`).join("")}
     ${cond.length ? `<div class="obtain-cond">${cond.map((c) => `<div>⚠ ${esc(c)}</div>`).join("")}</div>` : ""}
   </div>`;
 }
@@ -702,11 +741,31 @@ function capsHtml(cfg, profKey) {
     const state = h > cap + 0.05 ? `<span class="warnc">+${fmt(h - cap, 1)} % au-delà, perdus</span>` : h >= cap - 0.05 ? `<span class="up">✓ atteint</span>`
       : `<span class="down">il manque ${fmt(cap - h, 1)} % (${Math.ceil((cap - h) * RATING_PER_PCT.HIT)} de score de toucher)</span>`;
     const parts = `équipement ${fmt(t.HIT, 1)} %${bh.v ? ` + ${bh.src === "race" ? "race" : "talents et race"} ${fmt(bh.v, 1)} %` : ""}`;
-    rows.push(`<div class="cap"><div class="cap-h"><b>Toucher (${kind})</b><span>${fmt(h, 1)} % / ${cap} %</span></div><div class="g-bar"><i style="width:${pct}%"></i></div><div class="meta">${parts} · ${state}</div></div>`);
+    // Sous le plafond : l'échange le moins coûteux qui l'atteint, avec ce qu'il coûte au score
+    let fill = "";
+    if (h < cap - 0.05) {
+      const cls = p.cls, lvl = Number($("#maxlvl").value) || 60;
+      const cands = cfgCandidates({ key: profKey, cls, lvl, usable: true, minQ: 0, live: true });
+      const base = cfgScore(cfg, profKey).score;
+      let bestFill = null;
+      for (const [k] of CFG) for (const x of cands[k] || []) {
+        if (cfg[k]?.id === x.id || Object.values(cfg).some((c) => c?.id === x.id)) continue;
+        const tt = { ...cfg, [k]: x };
+        if (k === "mh" && x.inventory_type === "TWOHWEAPON") tt.oh = null;
+        if (!validCfg(tt)) continue;
+        const sc = cfgScore(tt, profKey);
+        if (cfgTotals(tt, sc.counts).HIT + bh.v < cap - 0.05) continue;
+        const loss = base - sc.score;
+        if (!bestFill || loss < bestFill.loss) bestFill = { k, x, loss };
+      }
+      if (bestFill) fill = `<div class="meta">Pour l'atteindre : ${esc(CFG_LABEL[bestFill.k])} → <span class="item-link q-${esc(bestFill.x.quality)}" data-id="${bestFill.x.id}">${esc(bestFill.x.name_fr)}</span> (${bestFill.loss > 0 ? `−${fmt(bestFill.loss, 1)} de score : le plan optimal juge que ce toucher ne vaut pas ce qu'on perd ailleurs` : `+${fmt(-bestFill.loss, 1)} de score`}).</div>`;
+      else fill = `<div class="meta">Aucun échange d'un seul objet ne l'atteint avec ce qui est disponible.</div>`;
+    }
+    rows.push(`<div class="cap"><div class="cap-h"><b>Toucher (${kind})</b><span>${fmt(h, 1)} % / ${cap} %</span></div><div class="g-bar"><i style="width:${pct}%"></i></div><div class="meta">${parts} · ${state}</div>${fill}</div>`);
     hitNote = bh.src === "char" ? "Talents et race lus sur ton personnage dans le jeu (export de l'addon)." : bh.src === "race" ? "Race comptée ; importe ton personnage (onglet Perso) pour compter aussi tes talents." : "Importe ton personnage (onglet Perso) pour compter tes talents et ta race.";
   }
   const info = [["CRIT", "Critique"], ["HASTE", "Hâte"], ["EXP", "Expertise"]].filter(([k]) => t[k] > 0.05 && (PROFILES[profKey].w[k] || 0) > 0);
-  if (info.length) rows.push(`<div class="meta">${info.map(([k, n]) => `${n} : <b>${fmt(t[k], 1)} %</b>`).join(" · ")} <span>(pas de plafond)</span></div>`);
+  if (info.length) rows.push(`<div class="cap-other">${info.map(([k, n]) => `<div class="cap-h"><b>${n}</b><span>${fmt(t[k], 1)} %</span></div>`).join("")}<div class="meta">Pas de plafond contre un boss : chaque % compte, l'optimiseur en prend autant que possible.</div></div>`);
   if (!rows.length) return "";
   const est = p.hitEstimated ? " Valeur du toucher estimée (1 % de toucher = 1 % de critique) : la simulation le donne nul car son équipement de test était déjà au plafond." : "";
   return `<div class="caps"><h3>🎯 Plafonds</h3>${rows.join("")}<p class="meta">Le toucher compte jusqu'au plafond, plus au-delà. ${hitNote}${est}</p></div>`;
@@ -1301,6 +1360,8 @@ function rerender() {
 
 async function main() {
   setupTabs();
+  // Fiches : composants, coûts et grades chargés à l'ouverture
+  new MutationObserver(() => fillExtras($("#sheetBody"))).observe($("#sheetBody"), { childList: true, subtree: true });
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-doll]");
     if (b) { $("#sheet").classList.remove("single"); openSheet(b.dataset.doll, b.dataset.k); return; }
@@ -1319,7 +1380,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=21").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=22").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");

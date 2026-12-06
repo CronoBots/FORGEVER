@@ -158,7 +158,21 @@ Deno.serve(async (req) => {
       const { error } = await sb.from("wf_client_items").upsert(rows.slice(i, i + 500), { onConflict: "id" });
       if (error) return fail(error.message, 500);
     }
-    return json({ ok: true, n: rows.length });
+    // Marchands : « prix en cuivre~valeur:monnaie/…~grade requis »
+    const vend = b.vendor && typeof b.vendor === "object" ? Object.entries(b.vendor).slice(0, 3000) : [];
+    const vrows: { id: number; vendor_cost: string; rank_req: string | null; updated_at: string }[] = [];
+    for (const [k, v] of vend) {
+      const id = Number(k);
+      if (!Number.isInteger(id) || id <= 0 || id > 10_000_000 || typeof v !== "string" || v.length > 300 || /[<>|]/.test(v)) continue;
+      const [price, costs, rank] = v.split("~");
+      if (!/^\d+$/.test(price ?? "") || !/^(\d+:[^/]+(\/\d+:[^/]+)*)?$/.test(costs ?? "")) continue;
+      vrows.push({ id, vendor_cost: `${price}~${costs ?? ""}`, rank_req: (rank ?? "").trim().slice(0, 80) || null, updated_at: new Date().toISOString() });
+    }
+    for (let i = 0; i < vrows.length; i += 500) {
+      const { error } = await sb.from("wf_client_items").upsert(vrows.slice(i, i + 500), { onConflict: "id" });
+      if (error) return fail(error.message, 500);
+    }
+    return json({ ok: true, n: rows.length, vendor: vrows.length });
   }
 
   if (action === "post") {

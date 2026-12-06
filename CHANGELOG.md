@@ -7,6 +7,7 @@
 - Ambidextrie : pas de chaman sur Forever (aucun sort ni talent) ; voleur dès le niveau 10, guerrier et chasseur dès le niveau 20 (maître de classe).
 - Export du personnage : toucher hors équipement (talents et race, lu sur le personnage) pour que le site calcule le plafond de toucher comme en jeu.
 - Client français : nom et niveau requis des objets survolés, portés ou dans les sacs, envoyés au site par le synchroniseur (beaucoup d'objets propres à Forever n'ont ni l'un ni l'autre dans l'API Blizzard).
+- Marchands (client français) : coût de chaque objet (or, honneur, marques, sceaux) et grade JcJ requis, envoyés au site par le synchroniseur.
 
 ## 3.5.0
 - Harmonisations étape par étape (page « Harmonisations », /wfo harmo) : Cœur du Magma, Onyxia (Alliance ou Horde), Aile noire, Naxxramas, clés de donjon (Pic Rochenoire supérieur, Profondeurs de Rochenoire, Scholomance, Stratholme, Hache-tripes). Étapes faites, quête dans ton journal, étape suivante et sa zone ; correction à la main.

@@ -109,6 +109,41 @@ function ns:NoteItem(link)
   db.syncItemsN = db.syncItemsN + 1
 end
 
+-- Marchand ouvert : coût de chaque objet équipable (or, et monnaies : honneur, marques, sceaux…) et grade JcJ requis
+-- (ligne « rang » de la bulle d'aide, rouge si pas encore atteint). Client français seulement (textes de la bulle).
+function ns:ScanMerchant()
+  if not (GetLocale and GetLocale() == "frFR") or not GetMerchantNumItems then return end
+  local db = self.db or WFO_DB
+  if not db then return end
+  db.syncVendor = db.syncVendor or {}
+  local n = 0
+  for i = 1, GetMerchantNumItems() or 0 do
+    local link = GetMerchantItemLink and GetMerchantItemLink(i)
+    local id = ns.isStr(link) and tonumber(link:match("item:(%d+)"))
+    local equip = id and select(9, (C_Item and C_Item.GetItemInfo or GetItemInfo)(id))
+    if id and ns.isStr(equip) and equip ~= "" then
+      local _, _, price = GetMerchantItemInfo(i)
+      local costs = {}
+      for j = 1, (GetMerchantItemCostInfo and GetMerchantItemCostInfo(i)) or 0 do
+        local _, value, clink, cname = GetMerchantItemCostItem(i, j)
+        local name = cname or (ns.isStr(clink) and clink:match("%[(.-)%]")) or "?"
+        costs[#costs + 1] = tostring(value or 0) .. ":" .. tostring(name):gsub("[%^~:/\"\\]", "")
+      end
+      local rank = ""
+      if C_TooltipInfo and C_TooltipInfo.GetMerchantItem then
+        local ok, info = pcall(C_TooltipInfo.GetMerchantItem, i)
+        for _, l in ipairs(ok and info and info.lines or {}) do
+          local t = l.leftText
+          if ns.isStr(t) and t:lower():find("rang") and not t:find("^%+") then rank = t:gsub("[%^~\"\\]", ""); break end
+        end
+      end
+      db.syncVendor[id] = tostring(tonumber(price) or 0) .. "~" .. table.concat(costs, "/") .. "~" .. rank
+      n = n + 1
+    end
+  end
+  return n
+end
+
 function ns:WriteSync()
   local db = self.db or WFO_DB
   if not db then return end
