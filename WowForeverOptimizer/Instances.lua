@@ -46,6 +46,9 @@ ns.INSTANCE_INFO = {
   [3456] = { 60, 60, 40, "Naxxramas" },
 }
 
+-- Ouvertures annoncées (feuille de route officielle) : priment sur les objets (une quête liée peut être déjà ouverte)
+ns.INSTANCE_OPEN = { [2159] = "2026-12-09" }
+
 -- Raids annoncés dont le butin n'est pas encore dans les fichiers du jeu
 ns.ANNOUNCED_RAIDS = {
   { name = "Profondeurs des tertres", size = 10, date = "2026-12-09", where = "Mont Hyjal" },
@@ -103,6 +106,8 @@ function ns:InstanceList()
   for zid, z in pairs(self:InstanceIndex()) do
     local info = ns.INSTANCE_INFO[zid] or { 60, 60, ns.INSTANCES[zid] == 2 and 40 or 5 }
     local open = z.open or (z.date and z.date <= today)
+    local announced = ns.INSTANCE_OPEN[zid]
+    if announced then open = announced <= today; z.date = announced end
     local ups, best = 0, 0
     for _, id in ipairs(z.ids) do
       local d = ns.DBItem(id)

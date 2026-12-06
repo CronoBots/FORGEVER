@@ -874,6 +874,7 @@ local function build()
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "log"
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, 1, false
+  f.auditToken = 0
   f.gFilter, f.gSort, f.gMember, f.gMaxOnly = false, "ilvl", false, false -- guilde : filtre, tri, fiche ouverte
   shadow(f)
   f.frameBox = box(f, "BACKGROUND", 10)
@@ -2786,6 +2787,8 @@ function ns:ShowHub(page)
   if page and page ~= hub.page then hub.query = nil; hub.selKey = false; resetScroll() end
   hub.page = page or hub.page or "home"
   hub.detailOn = DETAIL_PAGES[hub.page] ~= nil
+  -- Liste des instances : pas de panneau de détail (il sert au butin d'une instance)
+  if hub.page == "instances" and not hub.instSel then hub.detailOn = false end
   hub.detailEmpty = DETAIL_PAGES[hub.page] or false
   for _, c in ipairs(hub.cards) do c:Hide() end
   if hub.grid then hub.grid:Hide() end
@@ -2805,6 +2808,12 @@ function ns:ShowHub(page)
   if not hub:IsShown() then hub:Show(); if hub.Raise then hub:Raise() end end
   local ok, err = pcall(PAGE_FUNCS[hub.page])
   if not ok then showText("|cffff4040Erreur :|r " .. tostring(err)) end
+  -- Auto-inspection après pose des polices (la largeur des textes n'est juste qu'une fois affichés)
+  if C_Timer then
+    hub.auditToken = (hub.auditToken or 0) + 1
+    local tok, e = hub.auditToken, (not ok) and err or nil
+    C_Timer.After(0.5, function() if hub.auditToken == tok then pcall(auditLayout, e) end end)
+  end
   -- Textes reposés juste après l'affichage (chiffres invisibles si la police n'était pas prête)
   if C_Timer and not hub.fontPending then
     hub.fontPending = true
@@ -2815,6 +2824,48 @@ function ns:ShowHub(page)
     if hub.selData then showDetail(hub.selData) else setDetail(nil) end
   end
 end
+
+-- Auto-inspection de l'affichage : après chaque page affichée, les textes coupés, débordant de la fenêtre
+-- ou posés sans largeur sont notés dans WFO_DB.uiAudit (lu hors du jeu pour corriger la mise en page)
+local function pageKey()
+  local k = hub.page or "?"
+  if hub.page == "guild" then k = k .. ":" .. tostring(hub.gtab) .. (hub.gtab == "bank" and (":" .. tostring(hub.gbView)) or "")
+  elseif hub.page == "instances" then k = k .. (hub.instSel and (":" .. tostring(hub.instSel) .. ":" .. tostring(hub.instTab)) or ":liste")
+  elseif hub.page == "talents" then k = k .. ":" .. tostring(hub.talTab)
+  elseif hub.page == "profs" then k = k .. ":" .. tostring(hub.profSel) end
+  return k
+end
+local function auditLayout(err)
+  if not (ns.db and hub and hub:IsShown()) then return end
+  local L, R, T, B = hub:GetLeft(), hub:GetRight(), hub:GetTop(), hub:GetBottom()
+  if not (L and R) then return end
+  local issues, n = {}, 0
+  for fs in pairs(allTexts) do
+    if fs.IsVisible and fs:IsVisible() then
+      local t = fs:GetText()
+      if t and t ~= "" and t ~= " " then
+        n = n + 1
+        local plain = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "¤")
+        local need, w = fs:GetStringWidth() or 0, fs:GetWidth() or 0
+        local okT, trunc = pcall(function() return fs:IsTruncated() end)
+        local kind
+        if okT and trunc then kind = "coupé"
+        elseif w > 0 and need > w + 2 and (fs.GetNumLines and fs:GetNumLines() or 1) <= 1 then kind = "coupé" end
+        local fl, fr, ft, fb = fs:GetLeft(), fs:GetRight(), fs:GetTop(), fs:GetBottom()
+        if not kind and fl and (fl < L - 1 or fr > R + 1 or ft > T + 1 or fb < B - 1) then kind = "hors fenêtre" end
+        if kind and #issues < 60 then
+          issues[#issues + 1] = string.format("%s | %s | besoin %.0f / place %.0f | x=%.0f y=%.0f",
+            kind, plain:sub(1, 90), need, w, (fl or 0) - L, T - (ft or 0))
+        end
+      end
+    end
+  end
+  local db = ns.db
+  db.uiAudit = db.uiAudit or {}
+  db.uiAudit[pageKey()] = { t = time(), texts = n, issues = issues, err = err and tostring(err) or nil,
+    size = string.format("%.0fx%.0f", R - L, T - B) }
+end
+ns.HubAudit = function() pcall(auditLayout) end
 
 -- Diagnostic d'affichage (/wfo diag) : état des textes de l'accueil et du menu
 function ns:HubDiag()
