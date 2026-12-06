@@ -91,25 +91,33 @@ function ns:ItemCounts(id)
 end
 
 -- Infobulle : quantité sur chaque personnage (+ banque de guilde)
-function ns:AddCountLines(tooltip, id)
+function ns:AddCountLines(tooltip, id, head)
   if not (self.db and self:Opt("itemCounts") and id) then return end
-  local counts = self:ItemCounts(id)
+  -- Syndicator / Baganator affichent déjà le détail par personnage : on ne garde que la banque de guilde
+  local other = C_AddOns and C_AddOns.IsAddOnLoaded and (C_AddOns.IsAddOnLoaded("Syndicator") or C_AddOns.IsAddOnLoaded("Altoholic"))
+  local counts = other and {} or self:ItemCounts(id)
   local gb = self.GuildBankCount and self:GuildBankCount(id) or 0
   if #counts == 0 and gb == 0 then return end
-  local total = gb
+  local parts, total = {}, gb
   for _, c in ipairs(counts) do
-    local parts = {}
-    if c.bags > 0 then parts[#parts + 1] = c.bags .. " (sacs)" end
-    if c.bank > 0 then parts[#parts + 1] = c.bank .. " (banque)" end
-    if c.worn > 0 then parts[#parts + 1] = "porté" end
-    total = total + c.bags + c.bank + c.worn
+    local n = c.bags + c.bank + c.worn
+    total = total + n
     local cc = c.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
     local name = ns.ShortName and ns.ShortName(c.who) or c.who
     if cc then name = string.format("|cff%02x%02x%02x%s|r", cc.r * 255, cc.g * 255, cc.b * 255, name) end
-    tooltip:AddDoubleLine("  " .. name, table.concat(parts, " · "), 1, 1, 1, 0.8, 0.8, 0.8)
+    local where = {}
+    if c.bags > 0 then where[#where + 1] = c.bags .. " sacs" end
+    if c.bank > 0 then where[#where + 1] = c.bank .. " banque" end
+    if c.worn > 0 then where[#where + 1] = "porté" end
+    parts[#parts + 1] = name .. " |cff9d9d9d" .. table.concat(where, ", ") .. "|r"
   end
-  if gb > 0 then tooltip:AddDoubleLine("  Banque de guilde", tostring(gb), 0.25, 0.75, 1, 0.8, 0.8, 0.8) end
-  if #counts + (gb > 0 and 1 or 0) > 1 then tooltip:AddDoubleLine("  Total", tostring(total), 0.6, 0.6, 0.6, 1, 0.82, 0) end
+  if gb > 0 then parts[#parts + 1] = "|cff40c0ffBanque de guilde|r |cff9d9d9d" .. gb .. "|r" end
+  if head then head() end
+  -- Une ligne par groupe de deux, pour rester compact
+  for i = 1, #parts, 2 do
+    local l, r = i == 1 and ("Possédé (" .. total .. ")") or " ", parts[i] .. (parts[i + 1] and ("  ·  " .. parts[i + 1]) or "")
+    if tooltip.AddDoubleLine then tooltip:AddDoubleLine(l, r, 1, 1, 1, 1, 1, 1) else tooltip:AddLine(l .. "  " .. r) end
+  end
 end
 
 -- Tri : fonctions du jeu quand elles existent

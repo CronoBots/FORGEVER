@@ -250,7 +250,7 @@ end
 local SLOT_LABEL = { head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",
   hands = "Mains", waist = "Taille", legs = "Jambes", feet = "Pieds", finger = "Doigts", trinket = "Bijoux",
   mh = "Main droite", oh = "Main gauche", ranged = "Distance" }
-function ns:SlotRank(link, key)
+function ns:SlotRank(link, key, mine)
   key = key or self:GetProfileKey()
   local loc = ns.GetEquipLoc(link)
   if not ns.isStr(loc) or loc == "" then return nil end
@@ -258,11 +258,11 @@ function ns:SlotRank(link, key)
   local g
   for _, gg in ipairs(GROUPS) do if gg.locs[loc] then g = gg; break end end
   if not g then return nil end
-  local sl = g.slots[1]
   local cache = self._slotRank
   if not cache or cache.gen ~= self.gen or cache.key ~= key then cache = { gen = self.gen, key = key, groups = {} }; self._slotRank = cache end
   local scores = cache.groups[g.key]
   if not scores then
+    -- Même score que la ligne « Score » de l'infobulle (stats, toucher plafonné, bonus d'ensemble)
     scores = {}
     local idx = self:WearableIndex()
     local seen = {}
@@ -270,7 +270,7 @@ function ns:SlotRank(link, key)
       for _, d in ipairs(idx.byLoc[l] or {}) do
         if not seen[d.id] then
           seen[d.id] = true
-          local sc = self:ScoreItem("wfo:" .. d.id, { slot = sl, profileKey = key })
+          local sc = self:CompareToEquipped("wfo:" .. d.id, key)
           if ns.isNum(sc) then scores[#scores + 1] = { id = d.id, s = sc } end
         end
       end
@@ -279,11 +279,10 @@ function ns:SlotRank(link, key)
     cache.groups[g.key] = scores
   end
   if #scores == 0 then return nil end
-  local mine = self:ScoreItem(link, { slot = sl, profileKey = key })
+  if not ns.isNum(mine) then mine = self:CompareToEquipped(link, key) end
   if not ns.isNum(mine) then return nil end
   local id = ns.GetItemID(link)
-  local rank, total = 1, #scores
-  local inList = false
+  local rank, total, inList = 1, #scores, false
   for _, x in ipairs(scores) do
     if x.id == id then inList = true
     elseif x.s > mine + 0.05 then rank = rank + 1 end

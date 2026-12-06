@@ -26,39 +26,65 @@ end
 -- Lignes ajoutées à l'infobulle, mises en cache par lien (l'infobulle est redessinée très souvent)
 local lineCache, lineGen = {}, -1
 
+-- Bloc de l'addon, regroupé sous un titre : chaque ligne = { gauche, droite (facultatif) }
+local GREY = "|cff9d9d9d"
+local function best_id_of(b) return b and b.id end
+local function rankText(rank, total)
+  local col = rank == 1 and "ff8000" or (rank <= 10 and "a335ee" or (rank <= 50 and "0070dd" or "9d9d9d"))
+  return string.format("|cff%s%s|r%s / %d", col, rank == 1 and "1er" or (rank .. "e"), GREY, total) .. "|r"
+end
+
 local function BuildLines(link)
   local lines = {}
   local new, old, where = ns:CompareToEquipped(link)
   if not ns.isNum(new) then return lines end
   local profile, key = ns:GetProfile()
+  local worn = where == "porté" or new == old
 
-  local line = string.format("|cff33ccffOptimiseur|r (%s) : %.1f", shortName(profile), new)
-  if where == "porté" or new == old then
-    line = line .. "  |cffaaaaaa(porté / identique)|r"
+  -- Titre : spé et rang de l'objet parmi ceux du jeu pour cet emplacement
+  local rank, total, label, best
+  if ns:Opt("tooltipRank") ~= false then
+    local ok, r, t, l, b = pcall(ns.SlotRank, ns, link, key, new)
+    if ok and r then rank, total, label, best = r, t, l, b end
+  end
+  lines[#lines + 1] = { "|cff33ccffForever Optimizer|r " .. GREY .. "· " .. shortName(profile) .. "|r",
+    rank and (GREY .. "Rang " .. (label or "") .. " |r" .. rankText(rank, total)) or nil }
+
+  -- Score et gain par rapport à ce que tu portes
+  local right
+  if worn then right = GREY .. "porté|r"
   else
     local diff = new - old
-    local pct = old > 0 and (diff / old * 100) or 100
-    line = line .. "  " .. gainText(diff, pct)
-    if where then line = line .. " |cffaaaaaavs " .. where .. "|r" end
+    right = gainText(diff, old > 0 and (diff / old * 100) or 100) .. (where and (GREY .. " vs " .. where .. "|r") or "")
   end
-  lines[#lines + 1] = line
+  lines[#lines + 1] = { string.format("Score |cffffffff%.1f|r", new), right }
 
-  -- Rang dans le classement des objets du jeu pour cet emplacement (ta spé)
-  if ns:Opt("tooltipRank") ~= false then
-    local ok, rank, total, label, best = pcall(ns.SlotRank, ns, link, key)
-    if ok and rank then
-      local col = rank == 1 and "ff8000" or (rank <= 10 and "a335ee" or (rank <= 50 and "0070dd" or "aaaaaa"))
-      local r = string.format("|cff33ccffRang|r : |cff%s%s|r sur %d (%s)", col, rank == 1 and "1er" or (rank .. "e"), total, label)
-      if rank > 1 and best and best.id and ns.GetItemID(link) ~= best.id then
-        r = r .. "  |cffaaaaaameilleur : " .. ns:ItemLinkOrName(best.id) .. "|r"
+  -- Objet porté : prochaine amélioration disponible en jeu ; sinon, le meilleur objet de l'emplacement
+  local nextUp
+  if worn then
+    local e = ns:Equipped()
+    local slot
+    for sl, l in pairs(e.links) do if l == link then slot = sl end end
+    if slot and ns.ITEMS_DB then
+      for _, r in ipairs(ns:BestInGame(1)) do
+        for _, sl in ipairs(r.group.slots) do
+          if sl == slot and r.list[1] then nextUp = r.list[1] end
+        end
       end
-      lines[#lines + 1] = r
     end
+    if nextUp then
+      lines[#lines + 1] = { "Amélioration : " .. ns:ItemLinkOrName(nextUp.d.id), gainText(nextUp.gain, nextUp.pct) }
+      lines[#lines + 1] = { GREY .. "   " .. ns:SourceText(nextUp.d) .. "|r" }
+    end
+    if slot and ns:IsLocked(slot) then lines[#lines + 1] = { GREY .. "Emplacement verrouillé (Alt + clic droit pour le libérer)|r" } end
+  end
+  local sameAsNext = nextUp and (nextUp.d.id == best_id_of(best) or math.abs((new + nextUp.gain) - (best and best.s or 0)) < 0.1)
+  if rank and rank > 1 and best and best.id ~= ns.GetItemID(link) and not sameAsNext then
+    lines[#lines + 1] = { "Meilleur : " .. ns:ItemLinkOrName(best.id), string.format("%s%.1f|r", GREY, best.s) }
   end
 
-  -- Autres spés de la classe
-  if ns:Opt("tooltipSpecs") and where ~= "porté" then
-    -- Les deux meilleures autres spés seulement, en court (« Survie +78 % »), pour garder l'infobulle lisible
+  -- Autres spés de la classe pour qui c'est une amélioration (les deux meilleures, sans doublon de nom)
+  if ns:Opt("tooltipSpecs") and not worn then
     local others = {}
     for _, k in ipairs(ns:ClassProfileKeys()) do
       if k ~= key then
@@ -67,51 +93,30 @@ local function BuildLines(link)
       end
     end
     table.sort(others, function(a, b) return a.pct > b.pct end)
-    local parts = {}
-    for i = 1, math.min(2, #others) do
-      local nm = shortName(ns.PROFILES[others[i].k]):gsub("%s*%(.-%)", "")
-      parts[#parts + 1] = nm .. string.format(" |cff00ff00+%.0f %%|r", others[i].pct)
+    local parts, seen = {}, {}
+    for _, o in ipairs(others) do
+      local nm = shortName(ns.PROFILES[o.k])
+      if not seen[nm] and #parts < 2 then
+        seen[nm] = true
+        parts[#parts + 1] = nm .. string.format(" |cff00ff00+%.0f %%|r", o.pct)
+      end
     end
-    if #others > 2 then parts[#parts + 1] = "+" .. (#others - 2) end
-    if #parts > 0 then lines[#lines + 1] = "|cff33ccffAussi en|r " .. table.concat(parts, ", ") end
+    if #parts > 0 then lines[#lines + 1] = { "Aussi pour : " .. table.concat(parts, ", ") } end
   end
 
-  -- Ensemble : pièces portées et bonus chiffrés pris en compte
+  -- Ensemble : pièces portées et bonus pris en compte
   local sid = ns:ItemSetID(link)
   local set = sid and ns.SETS and ns.SETS[sid]
   if set then
-    local worn = ns:EquippedSetCounts(nil)[sid] or 0
+    local wornN = ns:EquippedSetCounts(nil)[sid] or 0
     local parts = {}
-    for _, b in ipairs(set.b) do
-      parts[#parts + 1] = string.format("%s(%d)|r", b[1] <= worn and "|cff00ff00" or "|cff808080", b[1])
-    end
-    lines[#lines + 1] = string.format("|cff33ccffEnsemble|r : %d/%d portés, bonus chiffrés %s", worn, #set.items, table.concat(parts, " "))
+    for _, b in ipairs(set.b) do parts[#parts + 1] = string.format("%s(%d)|r", b[1] <= wornN and "|cff00ff00" or GREY, b[1]) end
+    lines[#lines + 1] = { string.format("Ensemble : %d/%d portés", wornN, #set.items), "bonus " .. table.concat(parts, " ") }
   end
 
-  -- Objet porté : prochaine amélioration disponible en jeu pour cet emplacement
-  if where == "porté" or new == old then
-    local e = ns:Equipped()
-    local slot
-    for sl, l in pairs(e.links) do if l == link then slot = sl end end
-    if slot and ns.ITEMS_DB then
-      for _, r in ipairs(ns:BestInGame(1)) do
-        for _, sl in ipairs(r.group.slots) do
-          if sl == slot and r.list[1] then
-            local x = r.list[1]
-            lines[#lines + 1] = string.format("|cff33ccffProchaine amélioration|r : %s %s", ns:ItemLinkOrName(x.d.id), gainText(x.gain, x.pct))
-            lines[#lines + 1] = "|cffaaaaaa   " .. ns:SourceText(x.d) .. "|r"
-          end
-        end
-      end
-    end
-    if slot and ns:IsLocked(slot) then lines[#lines + 1] = "|cffaaaaaaEmplacement verrouillé (Alt + clic droit pour le libérer)|r" end
-  end
-
-  -- Où l'obtenir (base intégrée)
+  -- Où l'obtenir
   local info = ns.ItemInfo(link)
-  if info and info.db and info.db.src ~= "" then
-    lines[#lines + 1] = "|cffaaaaaa" .. ns:SourceText(info.db) .. "|r"
-  end
+  if info and info.db and info.db.src ~= "" then lines[#lines + 1] = { GREY .. ns:SourceText(info.db) .. "|r" } end
   return lines
 end
 
@@ -119,26 +124,56 @@ local function OnTooltipItem(tooltip)
   if not tooltip or not tooltip.AddLine then return end
   local link = GetTooltipLink(tooltip)
   if not link then return end
+  local id = tonumber(link:match("item:(%d+)"))
   -- Nom français et niveau requis de l'objet survolé, pour le site (synchroniseur)
   if ns.NoteItem then pcall(ns.NoteItem, ns, link) end
-  -- Quantités sur tes personnages et dans la banque de guilde (tous les objets, pas seulement l'équipement)
-  if ns.AddCountLines then pcall(ns.AddCountLines, ns, tooltip, tonumber(link:match("item:(%d+)"))) end
-  -- Prix à l'hôtel des ventes (dernier scan) et moyenne des jours précédents
-  if ns.db and ns.AHPrice then
-    local id = tonumber(link:match("item:(%d+)"))
-    local okP, price = pcall(ns.AHPrice, ns, id)
-    if okP and price then
-      local okD, deal, avg = pcall(ns.AHDeal, ns, id, price)
-      tooltip:AddDoubleLine("|cff33ccffHôtel des ventes|r", ns.MoneyText(price)
-        .. ((okD and avg) and ("  |cffaaaaaa(moy. " .. ns.MoneyText(avg) .. ")|r") or "")
-        .. ((okD and deal) and string.format("  |cff00ff00−%.0f %%|r", deal) or ""), 1, 1, 1, 1, 1, 1)
+  local lines
+  if ns.opts and ns.opts.tooltip then
+    if lineGen ~= ns.gen then wipe(lineCache); lineGen = ns.gen end
+    lines = lineCache[link]
+    if not lines then
+      local ok, res = pcall(BuildLines, link)
+      lines = ok and res or {}
+      if #lines > 0 then lineCache[link] = lines end -- objet pas encore chargé : on réessaiera
     end
   end
-  -- Marchand ou hôtel des ventes : prix d'achat chez le marchand, rachat, et le plus avantageux
+  local function dbl(a, b)
+    if tooltip.AddDoubleLine then tooltip:AddDoubleLine(a, b, 1, 1, 1, 1, 1, 1) else tooltip:AddLine(a .. "  " .. b) end
+  end
+  local started = false
+  local function head()
+    if started then return end
+    started = true
+    tooltip:AddLine(" ")
+    if not (lines and #lines > 0) then tooltip:AddLine("|cff33ccffForever Optimizer|r") end
+  end
+  if lines and #lines > 0 then
+    head()
+    for _, l in ipairs(lines) do
+      if l[2] then dbl(l[1], l[2]) else tooltip:AddLine(l[1], 1, 1, 1) end
+    end
+  end
+  -- Objet que tu sais fabriquer : coût de revient et marge
+  if ns.db and ns.CraftTooltipLine then
+    local okC, line = pcall(ns.CraftTooltipLine, ns, id)
+    if okC and line then head(); tooltip:AddLine("|cffffd100" .. line .. "|r") end
+  end
+  -- Prix : hôtel des ventes (dernier scan, moyenne), marchand, revente
+  if ns.db and ns.AHPrice then
+    local okP, price = pcall(ns.AHPrice, ns, id)
+    if okP and price then
+      head()
+      local okD, deal, avg = pcall(ns.AHDeal, ns, id, price)
+      dbl("Hôtel des ventes", ns.MoneyText(price)
+        .. ((okD and avg) and (" |cff9d9d9d(moy. " .. ns.MoneyText(avg) .. ")|r") or "")
+        .. ((okD and deal) and string.format(" |cff00ff00−%.0f %%|r", deal) or ""))
+    end
+  end
   if ns.db and ns.PriceCompare then
-    local okV, c = pcall(ns.PriceCompare, ns, tonumber(link:match("item:(%d+)")))
+    local okV, c = pcall(ns.PriceCompare, ns, id)
     if okV and c and c.ah then
-      if c.buy then tooltip:AddDoubleLine("|cff33ccffMarchand|r", ns.MoneyText(c.buy) .. (c.save and "  |cff40ff40(moins cher à l'HV)|r" or "  |cff40ff40(moins cher ici)|r"), 1, 1, 1, 1, 1, 1) end
+      head()
+      if c.buy then dbl("Marchand", ns.MoneyText(c.buy) .. (c.save and " |cff40ff40(moins cher à l'HV)|r" or " |cff40ff40(moins cher ici)|r")) end
       if c.resale then tooltip:AddLine(string.format("|cff40ff40Revente : +%s par unité (marchand → HV)|r", ns.MoneyText(math.floor(c.resale + 0.5)))) end
       if c.sell then
         if c.better then tooltip:AddLine(string.format("|cff40ff40Vends-le à l'HV : +%s de plus qu'au marchand|r", ns.MoneyText(math.floor(c.better + 0.5))))
@@ -146,21 +181,11 @@ local function OnTooltipItem(tooltip)
       end
     end
   end
-  -- Objet que tu sais fabriquer : coût de revient et marge à l'hôtel des ventes
-  if ns.db and ns.CraftTooltipLine then
-    local okC, line = pcall(ns.CraftTooltipLine, ns, tonumber(link:match("item:(%d+)")))
-    if okC and line then tooltip:AddLine("|cffffd100" .. line .. "|r") end
-  end
-  if not ns.opts or not ns.opts.tooltip then return end
-  if lineGen ~= ns.gen then wipe(lineCache); lineGen = ns.gen end
-  local lines = lineCache[link]
-  if not lines then
-    local ok, res = pcall(BuildLines, link)
-    lines = ok and res or {}
-    if #lines > 0 then lineCache[link] = lines end -- objet pas encore chargé : on réessaiera
-  end
-  for _, l in ipairs(lines) do tooltip:AddLine(l) end
+  -- Quantités sur tes personnages et dans la banque de guilde
+  if ns.AddCountLines then pcall(ns.AddCountLines, ns, tooltip, id, head) end
 end
+
+ns._OnTooltipItem = OnTooltipItem -- pour les tests
 
 function ns:InitTooltip()
   if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
