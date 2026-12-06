@@ -13,18 +13,84 @@ local CHUNK = 220
 ---------------------------------------------------------------------------
 -- Données de référence
 ---------------------------------------------------------------------------
--- Accès : détection automatique (quête terminée ou objet possédé). Données de WoW classique,
--- à confirmer dans WoW Forever : chacun peut cocher / décocher à la main.
+-- Accès : détection automatique (quête terminée ou objet possédé) ; chacun peut corriger à la main.
+-- Chaînes de quêtes étape par étape (« steps », par faction quand elles diffèrent) : l'ordre des étapes est celui
+-- des chaînes de WoW classique ; chaque numéro de quête, son titre officiel et sa zone ont été vérifiés dans l'API
+-- Blizzard de WoW Forever (namespace static-forever-eu, fr_FR). Une étape à deux numéros = les versions Alliance et
+-- Horde de la même quête (un personnage ne peut terminer que celle de sa faction). « par » : étapes faisables dans
+-- n'importe quel ordre. L'ORDRE de cette liste ne doit pas changer : il sert d'index dans les messages de guilde.
+local BRS, BRD, SW, OG, DWM = "Pic Rochenoire", "Profondeurs de Rochenoire", "Hurlevent", "Orgrimmar", "Marécage d'Âprefange"
+local WPL = "Maleterres de l’ouest"
+-- Scholomance : versions Alliance et Horde séparées d'après l'API officielle (réputation gagnée : Hurlevent ou
+-- Fossoyeuse ; texte de la quête : alchimiste Arbington ou apothicaire Dithers). Trois paires ont un texte et des
+-- récompenses identiques, sans indice de faction : elles restent « l'une ou l'autre » (chacun ne peut terminer que la
+-- sienne, la détection reste exacte).
+local function scholoChain(fac)
+  local A = fac == "Alliance"
+  return {
+    A and { q = { 5092 }, t = "Nettoyer le passage", z = WPL } or { q = { 5096 }, t = "Diversions écarlates", z = WPL },
+    { q = { A and 5097 or 5098 }, t = "Tout au long des tours de guet", z = WPL },
+    { q = { A and 5533 or 838 }, t = "Scholomance", z = WPL },
+    { q = { 964, 5537 }, t = "Fragments de squelette", z = WPL, alt = "une version par faction, l’API ne dit pas laquelle" },
+    { q = { 5514, 5538 }, t = "Moisissure rime avec…", z = WPL, alt = "une version par faction, l’API ne dit pas laquelle" },
+    { q = { A and 5801 or 5802 }, t = "Forgée dans la Fournaise", z = "Tanaris" },
+    { q = { 5803, 5804 }, t = "Le Scarabée d'Araj", z = WPL, alt = "une version par faction, l’API ne dit pas laquelle" },
+    { q = { A and 5505 or 5511 }, t = "La clé de Scholomance", z = WPL },
+  }
+end
 ns.ATTUNEMENTS = {
-  { key = "brd", name = "Clé ombreforge (Profondeurs de Rochenoire)", items = { 11000 } },
-  { key = "dm", name = "Clé en croissant (Hache-tripes)", items = { 18249 } },
-  { key = "strat", name = "Clé de la ville (Stratholme)", items = { 12382 } },
-  { key = "scholo", name = "Clé squelette (Scholomance)", items = { 13704 } },
-  { key = "ubrs", name = "Sceau d'ascension (Pic Rochenoire sup.)", items = { 12344 } },
-  { key = "mc", name = "Harmonisation au Cœur du Magma", quests = { 7848 } },
-  { key = "ony", name = "Amulette Feudrake (Onyxia)", quests = { 6502, 6602 }, items = { 16309 } },
-  { key = "bwl", name = "Repaire de l'Aile noire", quests = { 7761 } },
-  { key = "naxx", name = "Naxxramas", quests = { 9121, 9122, 9123 } },
+  { key = "brd", kind = "key", name = "Clé ombreforge (Profondeurs de Rochenoire)", items = { 11000 },
+    steps = { { q = { 3801 }, t = "Héritage Sombrefer", z = BRD }, { q = { 3802 }, t = "Héritage Sombrefer", z = BRD } } },
+  { key = "dm", kind = "key", name = "Clé en croissant (Hache-tripes)", items = { 18249 } },
+  { key = "strat", kind = "key", name = "Clé de la ville (Stratholme)", items = { 12382 } },
+  { key = "scholo", kind = "key", name = "Clé squelette (Scholomance)", items = { 13704 },
+    steps = { Alliance = scholoChain("Alliance"), Horde = scholoChain("Horde") } },
+  { key = "ubrs", kind = "key", name = "Sceau d'ascension (Pic Rochenoire sup.)", items = { 12344 },
+    steps = { { q = { 4742 }, t = "Le sceau de l'ascension", z = BRS }, { q = { 4743 }, t = "Le sceau de l'ascension", z = BRS } } },
+  { key = "mc", kind = "raid", name = "Harmonisation au Cœur du Magma", quests = { 7848 },
+    steps = { { q = { 7848 }, t = "Harmonisation avec le Cœur du Magma", z = "Cœur du Magma" } } },
+  { key = "ony", kind = "raid", name = "Amulette Feudrake (Onyxia)", quests = { 6502, 6602 }, items = { 16309 },
+    steps = {
+      Alliance = {
+        { q = { 4182 }, t = "La menace des draconiens", z = "Steppes ardentes" },
+        { q = { 4183 }, t = "Les véritables maîtres (1/6)", z = "Steppes ardentes" },
+        { q = { 4184 }, t = "Les véritables maîtres (2/6)", z = "Steppes ardentes" },
+        { q = { 4185 }, t = "Les véritables maîtres (3/6)", z = "Steppes ardentes" },
+        { q = { 4186 }, t = "Les véritables maîtres (4/6)", z = "Steppes ardentes" },
+        { q = { 4223 }, t = "Les véritables maîtres (5/6)", z = "Steppes ardentes" },
+        { q = { 4224 }, t = "Les véritables maîtres (6/6)", z = "Steppes ardentes" },
+        { q = { 4241 }, t = "Maréchal Windsor", z = BRD },
+        { q = { 4242 }, t = "Espoir abandonné", z = BRD },
+        { q = { 4264 }, t = "Une Note chiffonnée", z = BRD },
+        { q = { 4282 }, t = "Un espoir en lambeaux", z = BRD },
+        { q = { 4322 }, t = "Evasion !", z = BRD },
+        { q = { 6402 }, t = "Le rendez-vous à Hurlevent", z = SW },
+        { q = { 6403 }, t = "La grande mascarade", z = SW },
+        { q = { 6501 }, t = "L'Œil de dragon", z = SW },
+        { q = { 6502 }, t = "Amulette drakefeu", z = BRS },
+      },
+      Horde = {
+        { q = { 4903 }, t = "Ordre du chef de guerre", z = BRS },
+        { q = { 4941 }, t = "Sagesse d'Eitrigg", z = OG },
+        { q = { 4974 }, t = "Pour la Horde !", z = BRS },
+        { q = { 6566 }, t = "Ce que le vent apporte", z = OG },
+        { q = { 6567 }, t = "Le Champion de la Horde", z = OG },
+        { q = { 6568 }, t = "Le testament de Rexxar", z = "Désolace" },
+        { q = { 6569 }, t = "Illusions d'Occulus", z = BRS },
+        { q = { 6570 }, t = "Brandeguerre", z = DWM },
+        { q = { 6582 }, t = "L'épreuve des crânes, Clairvoyant", z = DWM, par = true },
+        { q = { 6583 }, t = "L'épreuve des crânes, Somnus", z = DWM, par = true },
+        { q = { 6584 }, t = "L'épreuve des crânes, Chronalis", z = DWM, par = true },
+        { q = { 6585 }, t = "L'épreuve des crânes, Axtroz", z = DWM, par = true },
+        { q = { 6601 }, t = "Ascension...", z = DWM },
+        { q = { 6602 }, t = "Le sang du champion des dragons noirs", z = BRS },
+      },
+    } },
+  { key = "bwl", kind = "raid", name = "Repaire de l'Aile noire", quests = { 7761 },
+    steps = { { q = { 7761 }, t = "Les ordres de Blackhand", z = BRS } } },
+  { key = "naxx", kind = "raid", name = "Naxxramas", quests = { 9121, 9122, 9123 },
+    steps = { { q = { 9121, 9122, 9123 }, t = "Naxxramas, la citadelle de l'effroi", z = "Maleterres de l'est",
+      alt = "trois versions de la même quête, une seule suffit" } } },
 }
 local ATT_BY_KEY = {}
 for i, a in ipairs(ns.ATTUNEMENTS) do a.bit = i; ATT_BY_KEY[a.key] = a end
@@ -186,13 +252,94 @@ local function hasItem(id)
   return ok and (n or 0) > 0
 end
 
+local function questInLog(id)
+  if C_QuestLog and C_QuestLog.IsOnQuest then
+    local ok, v = pcall(C_QuestLog.IsOnQuest, id); if ok and v then return true end
+  end
+  if GetQuestLogIndexByID then local ok, v = pcall(GetQuestLogIndexByID, id); if ok and (v or 0) > 0 then return true end end
+  return false
+end
+
+-- Étapes de la chaîne pour la faction du joueur (nil : accès sans chaîne de quêtes, clé ramassée en jeu)
+function ns:AttuneSteps(a)
+  local s = a.steps
+  if not s then return nil end
+  if s[1] then return s end
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  return s[fac] or s.Alliance
+end
+
+-- Progression du joueur dans un accès : { done, reached, total, steps = { { step, state = "done"|"log"|"todo" } }, next }
+-- « reached » : dernière étape terminée (les étapes d'avant comptent comme faites, sauf celles à faire dans
+-- n'importe quel ordre, qui ne comptent que si elles sont terminées)
+function ns:AttuneProgress(a)
+  local steps = self:AttuneSteps(a) or {}
+  local function stepDone(st) for _, id in ipairs(st.q) do if questDone(id) then return true end end return false end
+  local function stepInLog(st) for _, id in ipairs(st.q) do if questInLog(id) then return true end end return false end
+  local doneFlags, reached = {}, 0
+  for i, st in ipairs(steps) do
+    doneFlags[i] = stepDone(st)
+    if doneFlags[i] then reached = i end
+  end
+  local res = { reached = reached, total = #steps, steps = {} }
+  for i, st in ipairs(steps) do
+    local state = (doneFlags[i] or (i < reached and not st.par)) and "done" or (stepInLog(st) and "log" or "todo")
+    res.steps[i] = { step = st, state = state }
+    if state ~= "done" and not res.next then res.next = i end
+  end
+  local done = #steps > 0 and res.next == nil
+  for _, q in ipairs(a.quests or {}) do if questDone(q) then done = true end end
+  for _, it in ipairs(a.items or {}) do if hasItem(it) then done = true end end
+  res.done = done
+  -- Accès obtenu (dernière quête ou objet possédé) : toute la chaîne est faite
+  if done then
+    res.reached, res.next = res.total, nil
+    for _, x in ipairs(res.steps) do x.state = "done" end
+  end
+  res.count = 0
+  for _, x in ipairs(res.steps) do if x.state == "done" then res.count = res.count + 1 end end
+  return res
+end
+
+-- Accès obtenus et nombre d'étapes faites par accès (publiés à la guilde)
 function ns:DetectAttunements()
-  local out = {}
+  local out, steps = {}, {}
   for _, a in ipairs(ns.ATTUNEMENTS) do
-    local done = false
-    for _, q in ipairs(a.quests or {}) do if questDone(q) then done = true end end
-    for _, it in ipairs(a.items or {}) do if hasItem(it) then done = true end end
-    out[a.key] = done
+    local p = self:AttuneProgress(a)
+    out[a.key] = p.done
+    steps[a.key] = p.count
+  end
+  return out, steps
+end
+
+-- Équipement porté, pour la fiche façon armurerie : « objet.enchantement » des emplacements 1 à 19, séparés par
+-- des virgules (vide = emplacement vide)
+local GEAR_SLOTS = 19
+local function myGear()
+  local t = {}
+  for slot = 1, GEAR_SLOTS do
+    local link = GetInventoryItemLink and GetInventoryItemLink("player", slot)
+    local id, ench
+    if ns.isStr(link) then id, ench = link:match("item:(%d+):?(%d*)") end
+    t[slot] = id and (id .. "." .. ((ench and ench ~= "") and ench or "0")) or ""
+  end
+  return table.concat(t, ",")
+end
+-- JcJ : victoires honorables (à vie) et rang (valeur de UnitPVPRank, 0 = aucun) : « hk.rang »
+local function myPvP()
+  local hk, rank = 0, 0
+  if GetPVPLifetimeStats then local ok, a = pcall(GetPVPLifetimeStats); if ok and tonumber(a) then hk = math.floor(tonumber(a)) end end
+  if UnitPVPRank then local ok, r = pcall(UnitPVPRank, "player"); if ok and tonumber(r) then rank = math.floor(tonumber(r)) end end
+  return hk .. "." .. rank
+end
+-- Équipement d'une fiche, emplacement -> { id, ench } (nil si la fiche n'en a pas)
+function ns.ParseGear(s)
+  if not ns.isStr(s) or s == "" then return nil end
+  local out, slot = {}, 0
+  for part in (s .. ","):gmatch("([^,]*),") do
+    slot = slot + 1
+    local id, ench = part:match("^(%d+)%.(%d+)$")
+    if id then out[slot] = { id = tonumber(id), ench = tonumber(ench) } end
   end
   return out
 end
@@ -220,7 +367,8 @@ function ns:UpdateMyRecord()
   end
   rec.profs = profs
   rec.recipes = rec.recipes or {}
-  rec.attAuto = self:DetectAttunements()
+  rec.attAuto, rec.attStep = self:DetectAttunements()
+  rec.gear, rec.pvp = myGear(), myPvP()
   rec.attManual = rec.attManual or {}
   rec.avail = rec.avail or string.rep("0", 21)
   rec.t = time()
@@ -422,19 +570,28 @@ end
 ---------------------------------------------------------------------------
 -- Sérialisation
 ---------------------------------------------------------------------------
--- Fiche : nom^classe^race^niv^spé^rôle^ilvl^pct^principal^accès^dispo^note^t^version^métiers
+-- Fiche : nom^classe^race^niv^spé^rôle^ilvl^pct^principal^accès^dispo^note^t^version^métiers^étapes
+-- (« étapes », ajouté en 3.5 : nombre d'étapes faites de chaque accès, « 3,0,16… » ; les versions précédentes s'arrêtent
+-- aux 15 premiers champs et l'ignorent)
 local function attString(rec)
   local s = {}
   for _, a in ipairs(ns.ATTUNEMENTS) do s[#s + 1] = attOf(rec, a.key) and "1" or "0" end
   return table.concat(s)
 end
+local function attStepString(rec)
+  local s = {}
+  for _, a in ipairs(ns.ATTUNEMENTS) do s[#s + 1] = tostring(math.floor(tonumber(rec.attStep and rec.attStep[a.key]) or 0)) end
+  return table.concat(s, ",")
+end
+ns.AttStepString = attStepString
 local function encodeRecord(name, rec, main)
   local profs = {}
   for _, p in ipairs(rec.profs or {}) do profs[#profs + 1] = esc(p.n) .. ":" .. (p.r or 0) .. ":" .. (p.m or 0) end
   local ver = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or ""
   return table.concat({ name, rec.class or "", rec.race or "", rec.level or 0, esc(rec.spec), rec.role or "D",
     string.format("%.1f", rec.ilvl or 0), string.format("%.0f", rec.pct or 0), main or "", attString(rec),
-    rec.avail or "", esc(rec.note), rec.t or 0, ver, table.concat(profs, ",") }, "^")
+    rec.avail or "", esc(rec.note), rec.t or 0, ver, table.concat(profs, ","), attStepString(rec),
+    rec.gear or "", rec.pvp or "" }, "^")
 end
 local function decodeRecord(s)
   local f = { strsplit("^", s) }
@@ -446,9 +603,27 @@ local function decodeRecord(s)
     local n, r, m = p:match("^(.-):(%d+):(%d+)$")
     if n then profs[#profs + 1] = { n = n, r = tonumber(r), m = tonumber(m) } end
   end
+  -- Étapes faites (16e champ, absent des versions avant 3.5) : nombres seulement, bornés à la longueur de la chaîne
+  local attStep
+  if f[16] and f[16]:match("^[%d,]+$") then
+    attStep = {}
+    local i = 0
+    for n in (f[16] .. ","):gmatch("(%d*),") do
+      i = i + 1
+      local a = ns.ATTUNEMENTS[i]
+      if not a then break end
+      local steps = a.steps and (a.steps[1] and a.steps or a.steps.Alliance) or {}
+      local maxN = math.max(#steps, (a.steps and a.steps.Horde and #a.steps.Horde) or 0)
+      attStep[a.key] = math.min(tonumber(n) or 0, maxN)
+    end
+  end
+  -- Équipement (17e champ, 3.5) : « objet.enchantement » × 19 au plus ; JcJ (18e) : « hk.rang » ; sinon ignorés
+  local gear = f[17]
+  if not (gear and gear:match("^[%d.,]*$") and select(2, gear:gsub(",", "")) < GEAR_SLOTS and #gear <= 19 * 14) then gear = nil end
+  local pvp = f[18] and f[18]:match("^%d+%.%d+$") and #f[18] <= 16 and f[18] or nil
   return f[1], { class = f[2], race = f[3], level = tonumber(f[4]), spec = f[5], role = f[6], ilvl = tonumber(f[7]),
     pct = tonumber(f[8]), main = f[9] ~= "" and f[9] or nil, att = att, avail = f[11], note = f[12], t = tonumber(f[13]) or 0,
-    ver = f[14], profs = profs }
+    ver = f[14], profs = profs, attStep = attStep, gear = gear ~= "" and gear or nil, pvp = pvp }
 end
 
 -- Sortie : id^raid^date^chef^note^t^annulée
@@ -818,6 +993,17 @@ function ns:ToggleAttManual(key)
   local cur = attOf(rec, key)
   rec.attManual[key] = not cur
   self:GuildBroadcastMe(2)
+  self:RefreshHub("guild")
+end
+-- Quête rendue : si une étape d'accès a avancé, la fiche est republiée pour la guilde
+function ns:AttuneChanged()
+  if guildName() then
+    local rec = self:MyChars()[me()]
+    local before = rec and (attStepString(rec) .. attString(rec))
+    rec = self:UpdateMyRecord()
+    if before ~= attStepString(rec) .. attString(rec) then self:GuildBroadcastMe(5) end
+  end
+  self:RefreshHub("attune")
   self:RefreshHub("guild")
 end
 function ns:SetMyNote(txt)

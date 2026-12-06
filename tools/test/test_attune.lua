@@ -1,0 +1,109 @@
+-- Harmonisations : progression étape par étape (Horde), quête du journal, étapes dans n'importe quel ordre,
+-- fiche de guilde avec les étapes (16e champ) et compatibilité avec une fiche 3.4 (15 champs)
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "WARRIOR", level = 60, faction = "Horde", name = "Drakotan" }
+-- Onyxia (Horde) : 8 premières étapes faites, puis l'épreuve « Axtroz » (4e des épreuves) faite avant les autres ;
+-- « Clairvoyant » dans le journal ; clé ombreforge : 1re étape faite ; Cœur du Magma fait
+local DONE = { [4903] = true, [4941] = true, [4974] = true, [6566] = true, [6567] = true, [6568] = true, [6569] = true, [6570] = true,
+  [6585] = true, [3801] = true, [7848] = true }
+local INLOG = { [6582] = true }
+C_QuestLog.IsQuestFlaggedCompleted = function(id) return DONE[id] or false end
+C_QuestLog.IsOnQuest = function(id) return INLOG[id] or false end
+function GetItemCount() return 0 end
+local ns = LoadAddon("WowForeverOptimizer")
+FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+
+local fails = 0
+local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+local function att(key) for _, a in ipairs(ns.ATTUNEMENTS) do if a.key == key then return a end end end
+
+-- Ordre des accès : il sert d'index dans les messages de guilde, il ne doit pas changer
+local order = {}
+for _, a in ipairs(ns.ATTUNEMENTS) do order[#order + 1] = a.key end
+check("ordre des accès inchangé (" .. table.concat(order, ",") .. ")", table.concat(order, ",") == "brd,dm,strat,scholo,ubrs,mc,ony,bwl,naxx")
+
+local p = ns:AttuneProgress(att("ony"))
+check("Onyxia : chaîne Horde de 14 étapes", p.total == 14 and p.steps[1].step.q[1] == 4903)
+check("Onyxia : 1 à 8 faites", p.steps[1].state == "done" and p.steps[8].state == "done")
+check("Onyxia : épreuve Axtroz faite seule (n'importe quel ordre)", p.steps[12].state == "done" and p.steps[10].state == "todo" and p.steps[11].state == "todo")
+check("Onyxia : Clairvoyant dans le journal", p.steps[9].state == "log")
+check("Onyxia : étape suivante = Clairvoyant (9)", p.next == 9)
+check("Onyxia : pas terminée", not p.done)
+local pb = ns:AttuneProgress(att("brd"))
+check("clé ombreforge : 1 / 2", pb.reached == 1 and pb.next == 2 and not pb.done)
+check("Cœur du Magma : terminé", ns:AttuneProgress(att("mc")).done)
+check("Stratholme : clé sans chaîne, pas possédée", ns:AttuneProgress(att("strat")).total == 0 and not ns:AttuneProgress(att("strat")).done)
+PLAYER.faction = "Alliance"
+check("Onyxia côté Alliance : 16 étapes", ns:AttuneProgress(att("ony")).total == 16)
+check("Scholomance côté Alliance : 1re étape « Nettoyer le passage »", ns:AttuneSteps(att("scholo"))[1].q[1] == 5092)
+-- Numéros prouvés par l'API (réputation Hurlevent / Fossoyeuse, texte Arbington / Dithers)
+local sa = ns:AttuneSteps(att("scholo"))
+check("Scholomance Alliance : 5097, 5533, 5801, 5505", sa[2].q[1] == 5097 and sa[3].q[1] == 5533 and sa[6].q[1] == 5801 and sa[8].q[1] == 5505 and #sa[8].q == 1)
+PLAYER.faction = "Horde"
+check("Scholomance côté Horde : 1re étape « Diversions écarlates »", ns:AttuneSteps(att("scholo"))[1].q[1] == 5096)
+local sh = ns:AttuneSteps(att("scholo"))
+check("Scholomance Horde : 5098, 838, 5802, 5511", sh[2].q[1] == 5098 and sh[3].q[1] == 838 and sh[6].q[1] == 5802 and sh[8].q[1] == 5511 and #sh[8].q == 1)
+-- Une quête Alliance terminée ne fait pas avancer un personnage Horde
+DONE[5533] = true
+check("Horde : la version Alliance (5533) ne compte pas", ns:AttuneProgress(att("scholo")).count == 0)
+DONE[5533] = nil
+
+-- Fiche : étapes dans le 16e champ, relues par un autre membre
+local rec = ns:UpdateMyRecord()
+check("fiche : Onyxia = 9 étapes faites (8 + Axtroz), clé ombreforge = 1", rec.attStep.ony == 9 and rec.attStep.brd == 1)
+check("fiche : chaîne des étapes", ns.AttStepString(rec) == "1,0,0,0,0,1,9,0,0")
+SENT = {}
+ns:GuildBroadcastMe(0); RunTimers()
+local out = {}
+for _, m in ipairs(SENT) do out[#out + 1] = m[2] end
+local realName = UnitName
+UnitName = function(u) if u == "player" then return "Thrallia" end return realName(u) end
+ns.db.guild = nil
+for _, m in ipairs(out) do ns:OnGuildMessage("WFOG", m, "GUILD", "Drakotan-Hurlesang") end
+RunTimers()
+local m = ns:GuildDB().members["Drakotan-Hurlesang"]
+check("fiche reçue : étapes relues (Onyxia 9)", m and m.attStep and m.attStep.ony == 9 and m.attStep.brd == 1)
+check("fiche reçue : accès « fait » inchangés (Cœur du Magma)", m and m.att and m.att.mc == true and m.att.ony == false)
+-- Fiche d'une version 3.4 (15 champs, sans étapes) : toujours lue
+local old = "1~P~Petithrall-Hurlesang^WARRIOR^Orc^58^Guerrier – Armes^D^55.0^40^Drakotan-Hurlesang^000001000^000000000000000000000^^" .. (os.time() - 5) .. "^3.4.0^"
+ns:OnGuildMessage("WFOG", old, "GUILD", "Drakotan-Hurlesang")
+local m2 = ns:GuildDB().members["Petithrall-Hurlesang"]
+check("fiche 3.4 sans étapes acceptée", m2 ~= nil and m2.att.mc == true and m2.attStep == nil)
+-- Étapes malformées ou trop grandes : bornées
+local bad = "1~P~Drakotan-Hurlesang^WARRIOR^Orc^60^x^D^60.0^70^^000000000^000000000000000000000^^" .. (os.time() + 1) .. "^3.5.0^^1,0,0,0,0,1,999,0,0"
+ns:OnGuildMessage("WFOG", bad, "GUILD", "Drakotan-Hurlesang")
+m = ns:GuildDB().members["Drakotan-Hurlesang"]
+check("étape trop grande bornée à la longueur de la chaîne", m.attStep.ony == 16)
+UnitName = realName
+ns.db.guild = nil
+
+-- Pages : Harmonisations (Onyxia dépliée car commencée) et Guilde → Accès
+ns:ShowHub("attune")
+local rows, steps, firstSub = 0, 0, nil
+for _, r in ipairs(WFOHubFrame.rows) do
+  if r._shown then
+    rows = rows + 1
+    if r.data.key and r.data.key:match("^att:ony:%d+$") then steps = steps + 1 end
+    if r.data.key == "att:ony" then firstSub = r.sub._text end
+  end
+end
+check("page Harmonisations : Onyxia dépliée (14 étapes affichées)", steps == 14)
+print("   " .. tostring(firstSub))
+check("sous-titre Onyxia : étape suivante citée", firstSub and firstSub:find("L'épreuve des crânes, Clairvoyant", 1, true) ~= nil)
+WFOHubFrame.attKind = "key"; ns:ShowHub("attune")
+local keysOnly = true
+for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data.key == "att:ony" then keysOnly = false end end
+check("filtre « Clés de donjon » : Onyxia masquée", keysOnly)
+ns:ShowHub("guild"); WFOHubFrame.gtab = "att"; ns:ShowHub("guild")
+local attRow
+for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.name._text:find("Onyxia", 1, true) then attRow = r end end
+print("   " .. tostring(attRow and attRow.sub._text))
+check("Guilde → Accès : ton étape affichée", attRow and attRow.sub._text:find("9/14 étapes", 1, true) ~= nil)
+-- Quête rendue : l'étape avance et la fiche est republiée
+DONE[6582] = true; INLOG[6582] = nil
+SENT = {}
+ns:AttuneChanged(); RunTimers()
+local republished = false
+for _, s in ipairs(SENT) do if s[2]:find("~P~", 1, true) or s[2]:find("~M~", 1, true) then republished = true end end
+check("quête rendue : fiche republiée pour la guilde", republished)
+print(fails == 0 and "HARMONISATIONS OK" or ("ÉCHEC : " .. fails .. " contrôle(s)"))

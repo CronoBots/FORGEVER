@@ -1,5 +1,13 @@
 # WOW Forever Optimizer
 
+## 3.5.0
+- Harmonisations étape par étape (page « Harmonisations », /wfo harmo) : Cœur du Magma, Onyxia (Alliance ou Horde), Aile noire, Naxxramas, clés de donjon (Pic Rochenoire supérieur, Profondeurs de Rochenoire, Scholomance, Stratholme, Hache-tripes). Étapes faites, quête dans ton journal, étape suivante et sa zone ; correction à la main.
+- Guilde → Accès : qui est en cours et à quelle étape (partagé par les membres en 3.5, compatible avec les versions précédentes) ; clic pour voir ta chaîne.
+- Quêtes : numéros, titres et zones vérifiés dans l'API officielle Blizzard (WoW Forever) ; chaînes Alliance et Horde séparées (Onyxia, Scholomance).
+- Guilde → Vue d'ensemble (nouvel onglet par défaut) : membres, en ligne, avec l'addon ; répartition par classe (option « niveau max seulement »), par niveau et par rang ; clic pour voir ces membres.
+- Guilde → Membres : filtre (classe, niveau, rang) et tri (iLvl, niveau, rang, nom) ; clic sur un membre : sa fiche façon armurerie (équipement et enchantements, métiers, JcJ, harmonisations, autres personnages).
+- Fiches de guilde : l'équipement porté et le JcJ (victoires honorables, rang) sont partagés ; les versions précédentes restent compatibles.
+
 ## 3.4.0
 - Maître de classe (page « Maître de classe », /wfo maitre) : sorts à apprendre maintenant et aux prochains niveaux, avec leur coût ; rappel dans le chat à chaque niveau (option). Données : addon What's Training? (version Forever, licence MIT).
 - Site : fiche complète (même présentation) pour chaque objet proposé, bloc « Comment l'obtenir » (source, zone, niveau minimal de la quête, faction, prix du vendeur, réputation et conditions officielles), zones, quêtes et réputations en français (API Blizzard).

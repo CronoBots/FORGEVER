@@ -182,6 +182,12 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 
 **Crédits graphiques :** textures dessinées par `tools/art/make_art.mjs` (`node tools/art/make_art.mjs` les régénère) ; police [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1, voir `WowForeverOptimizer/Media/Fonts/OFL.txt`).
 
+## Nouveautés v3.5 — Harmonisations étape par étape
+- **Page « Harmonisations »** (`/wfo harmo`) : Cœur du Magma, Onyxia (chaîne Alliance ou Horde selon ta faction), Aile noire, Naxxramas et les clés de donjon (Pic Rochenoire supérieur, Profondeurs de Rochenoire, Scholomance, Stratholme, Hache-tripes). Pour chaque chaîne : étapes faites, quête en cours dans ton journal, étape suivante et sa zone. Clic pour déplier, clic droit pour corriger à la main.
+- **Guilde → Accès** : qui a l'accès, qui est en cours (« 9/14 étapes ») et qui n'a pas commencé. Les membres en 3.5 partagent leur nombre d'étapes faites ; les versions précédentes restent compatibles (accès fait ou non).
+- **D'où viennent les étapes** : l'ordre des chaînes est celui de WoW classique ; chaque numéro de quête, son titre officiel et sa zone ont été vérifiés dans l'API Blizzard de WoW Forever. Alliance et Horde sont séparées quand les quêtes diffèrent (Onyxia ; Scholomance, d'après la réputation gagnée et le texte officiel de chaque quête). Rien n'est repris de l'addon Attune (pas de licence libre).
+- **Guilde façon armurerie** : onglet « Vue d'ensemble » (membres, en ligne, avec l'addon ; répartition par classe, niveau et rang, comme l'armurerie officielle) pour toute la liste de guilde du jeu ; onglet « Membres » avec filtre et tri ; fiche de chaque membre qui a l'addon : équipement et enchantements, métiers, JcJ (victoires honorables, rang), harmonisations, autres personnages. L'API publique de Blizzard ne donne pas encore les guildes ni les personnages de WoW Forever : ces données viennent du jeu, partagées par l'addon.
+
 ## Publication sur CurseForge (mises à jour automatiques)
 Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/packager) :
 1. Crée le projet sur CurseForge (catégorie WoW, version de jeu WoW Forever) et note son **Project ID**.
@@ -193,3 +199,4 @@ Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/p
 - Sorts du maître de classe (TrainerData.lua) : addon « What's Training? » (Sveng), version WoW Forever, licence MIT, Copyright (c) 2019. Régénérer avec `python3 tools/gen_trainer.py <WhatsTraining/Classes/Camelot>`.
 - Objets, ensembles et enchantements : WoWSims Forever (licence MIT), fichiers du jeu.
 - Noms français, conditions et prix : API officielle Blizzard (namespace WoW Forever).
+- Harmonisations : numéros, titres et zones des quêtes vérifiés dans l'API officielle Blizzard (namespace WoW Forever) ; ordre des chaînes de WoW classique.

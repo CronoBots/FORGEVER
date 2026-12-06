@@ -17,6 +17,7 @@ local EVENTS = {
   BANKFRAME_OPENED = "bank", PLAYERBANKSLOTS_CHANGED = "bank",
   ZONE_CHANGED_NEW_AREA = "zone", PLAYER_ENTERING_WORLD = "zone",
   QUEST_DETAIL = "questoffer",
+  QUEST_TURNED_IN = "questdone", QUEST_ACCEPTED = "questdone",
 }
 
 -- Marchand : objets gris et réparation (options désactivées par défaut)
@@ -64,6 +65,8 @@ local function Flush()
   if d.equip or d.level then ns:UpdateCharacterSheet() end
   if d.quest then ns:CheckQuestRewards() end
   if d.questoffer then ns:CheckQuestOffer() end
+  -- Quête acceptée ou rendue : progression des harmonisations (le jeu marque la quête terminée juste après)
+  if d.questdone then C_Timer.After(1, function() ns:AttuneChanged() end) end
   if d.zone then ns:InstanceSummary() end
   if d.equip or d.level or d.profil then ns:RecordProgress() end
   if d.equip or d.bags or d.level or d.profil or d.iteminfo then ns:RefreshGuide() end
@@ -171,6 +174,7 @@ local HELP = {
   "|cffffd100/wfo export|r : code à coller sur le site WOWFOREVER (équipement + sacs)",
   "|cffffd100/wfo stats|r : stats brutes de l'objet survolé (débogage)",
   "|cffffd100/wfo maitre|r : sorts à apprendre chez ton maître de classe (et leur coût)",
+  "|cffffd100/wfo harmo|r : harmonisations et clés, chaîne de quêtes étape par étape",
   "|cffffd100/wfo recettes|r : relire tes recettes maintenant et les partager avec la guilde",
   "|cffffd100/wfo lien 13404|r (ou [objet]) : liens Wowhead et JudgeHype à copier",
   "|cffffd100/wfo infobulle|r : activer / couper le score dans les infobulles",
@@ -305,6 +309,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     end
   elseif cmd == "maitre" or cmd == "maître" or cmd == "trainer" then
     ns:ShowHub("trainer")
+  elseif cmd == "harmo" or cmd == "harmonisations" or cmd == "acces" or cmd == "accès" or cmd == "attune" then
+    ns:ShowHub("attune")
   elseif cmd == "recettes" then
     ns:AutoScanRecipes(true)
     ns:QueryGuildTradeSkills()
