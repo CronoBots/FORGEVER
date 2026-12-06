@@ -141,8 +141,9 @@ async function restAll(base) {
 // Copie locale des données (Cache Storage) : démarrage immédiat et utilisation hors ligne.
 // Elle est réutilisée tant que la synchronisation du serveur n'a pas changé.
 // v2 : ajout des numéros d'apparence (cabine d'essayage 3D)
-const DATA_CACHE = "wowforever-data-v2", DATA_KEY = "./__data.json";
-try { caches.delete("wowforever-data-v1"); } catch { /* */ }
+// v3 : niveaux requis officiels, noms et apparences lus en jeu
+const DATA_CACHE = "wowforever-data-v3", DATA_KEY = "./__data.json";
+try { caches.delete("wowforever-data-v1"); caches.delete("wowforever-data-v2"); } catch { /* */ }
 async function cachedData() {
   try { const c = await caches.open(DATA_CACHE); const r = await c.match(DATA_KEY); return r ? await r.json() : null; } catch { return null; }
 }
@@ -1380,7 +1381,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=22").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=23").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");

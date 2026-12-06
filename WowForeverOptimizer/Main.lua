@@ -120,6 +120,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
       ContainerFrameCombinedBags:HookScript("OnShow", function() ns:ScheduleBagArrows() end)
     end
     pcall(ns.GuildInit, ns)
+    -- Noms français et niveaux requis de toute la base, pour le site (une fois, en arrière-plan)
+    C_Timer.After(30, function() pcall(ns.StartItemNameScan, ns) end)
     C_Timer.After(2, function() ns:CheckNewLoot(); ns:RecordProgress() end) -- état initial des sacs (pas d'alerte au chargement)
     local profile = ns:GetProfile()
     ns.Print("chargé — spé : " .. profile.name .. ". Tape |cffffd100/wfo|r pour ouvrir l'optimiseur.")

@@ -45,6 +45,14 @@ TIMERS = {}
 -- Minuteries : horloge virtuelle, exécutées dans l'ordre de leur échéance (comme en jeu)
 NOW, TIMER_SEQ = 0, 0
 C_Timer = { After = function(d, fn) TIMER_SEQ = TIMER_SEQ + 1; table.insert(TIMERS, { t = NOW + (tonumber(d) or 0), s = TIMER_SEQ, fn = fn }) end }
+-- Minuteur répété : rappelle fn toutes les d secondes jusqu'à :Cancel()
+C_Timer.NewTicker = function(d, fn)
+  local tk = { cancelled = false }
+  function tk:Cancel() self.cancelled = true end
+  local function tick() if tk.cancelled then return end fn(tk); if not tk.cancelled then C_Timer.After(d, tick) end end
+  C_Timer.After(d, tick)
+  return tk
+end
 function RunTimers()
   local n = 0
   while #TIMERS > 0 and n < 100 do

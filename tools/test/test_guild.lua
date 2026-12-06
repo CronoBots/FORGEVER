@@ -85,7 +85,7 @@ do
   C_Item.GetItemInfo = function(id) if id == 13404 then return "Masque de l'Ombre", nil, 3, 60, 58 end return real(id) end
   ns:NoteItem("|cffffffff|Hitem:13404::::|h[x]|h|r")
   local n = 0
-  for id, v in pairs(WFO_DB.syncItems or {}) do n = n + 1; if not v:match("^[^~]+~%d+$") then print("ÉCHEC syncItems " .. id .. " " .. v) end end
+  for id, v in pairs(WFO_DB.syncItems or {}) do n = n + 1; if not v:match("^[^~]+~%d+~%d+$") then print("ÉCHEC syncItems " .. id .. " " .. v) end end
   if n == 0 then print("ÉCHEC syncItems vide") end
   print("syncItems : " .. n)
 end
@@ -105,4 +105,19 @@ do
   local v = WFO_DB.syncVendor and WFO_DB.syncVendor[272452]
   if v ~= "0~15000:Points d'honneur/3:Marque d'honneur du goulet des Chanteguerres~Rang requis : Sergent-chef" then print("ÉCHEC marchand " .. tostring(v)) end
   print("marchand : " .. tostring(v))
+end
+-- Collecte en arrière-plan des noms de toute la base
+do
+  function GetLocale() return "frFR" end
+  local real = C_Item.GetItemInfo
+  C_Item.GetItemInfo = function(id) return "Objet " .. id, nil, 3, 60, 58 end
+  WFO_DB.syncScanV = nil
+  ns:StartItemNameScan()
+  for _ = 1, 400 do RunTimers() end
+  local n = 0
+  for _ in pairs(WFO_DB.syncItems) do n = n + 1 end
+  if n < ns.ITEMS_COUNT then print("ÉCHEC collecte : " .. n .. " / " .. ns.ITEMS_COUNT) end
+  if WFO_DB.syncScanV ~= 1 then print("ÉCHEC collecte non terminée") end
+  print("collecte : " .. n)
+  C_Item.GetItemInfo = real
 end

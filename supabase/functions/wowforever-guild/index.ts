@@ -143,16 +143,17 @@ Deno.serve(async (req) => {
   if (action === "items") {
     // Noms français et niveaux requis lus dans le jeu par l'addon (client français), envoyés par le synchroniseur
     if (str(b.locale, 8) !== "frFR") return json({ ok: true, n: 0 });
-    const list = b.items && typeof b.items === "object" ? Object.entries(b.items).slice(0, 5000) : [];
-    const rows: { id: number; name_fr: string; req_level: number | null; updated_at: string }[] = [];
+    const list = b.items && typeof b.items === "object" ? Object.entries(b.items).slice(0, 9000) : [];
+    const rows: { id: number; name_fr: string; req_level: number | null; appearance_id: number | null; updated_at: string }[] = [];
     for (const [k, v] of list) {
       const id = Number(k);
       if (!Number.isInteger(id) || id <= 0 || id > 10_000_000 || typeof v !== "string") continue;
-      const [name, lvl] = v.split("~");
+      const [name, lvl, app] = v.split("~");
       const n = (name ?? "").trim();
       if (!n || n.length > 90 || /[<>|]/.test(n)) continue;
-      const l = Number(lvl);
-      rows.push({ id, name_fr: n, req_level: Number.isInteger(l) && l >= 0 && l <= 70 ? l : null, updated_at: new Date().toISOString() });
+      const l = Number(lvl), ap = Number(app);
+      rows.push({ id, name_fr: n, req_level: Number.isInteger(l) && l >= 0 && l <= 70 ? l : null,
+        appearance_id: Number.isInteger(ap) && ap > 0 && ap < 10_000_000 ? ap : null, updated_at: new Date().toISOString() });
     }
     for (let i = 0; i < rows.length; i += 500) {
       const { error } = await sb.from("wf_client_items").upsert(rows.slice(i, i + 500), { onConflict: "id" });

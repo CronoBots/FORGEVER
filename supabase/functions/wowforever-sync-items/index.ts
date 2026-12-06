@@ -51,7 +51,7 @@ async function iconUrl(id: number, tok: string): Promise<string | null> {
 
 const loc = (o: any, l: string) => (o && typeof o === "object" ? o[l] : o) ?? null;
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
   const t0 = Date.now();
   const left = () => BUDGET_MS - (Date.now() - t0);
   const tok = await token();
@@ -139,6 +139,8 @@ Deno.serve(async () => {
                 p.requirements?.ability?.display_string, p.unique_equipped, p.limit_category]
                 .filter((x: any) => typeof x === "string" && x.trim()).map((x: string) => x.trim()),
               purchase_price: typeof j?.purchase_price === "number" ? j.purchase_price : null,
+              // Niveau requis de la fiche officielle (la liste de recherche donne souvent 0)
+              required_level: p.requirements?.level?.value ?? (j?.required_level || null),
               // Apparence (cabine d'essayage 3D)
               appearance_id: j?.appearances?.[0]?.id ?? null,
               icon_url: icon,
@@ -158,5 +160,12 @@ Deno.serve(async () => {
 
   const msg = `liste +${listed} (curseur ${cursor}${listDone ? ", terminée" : ""}), détails +${detailed}, erreurs ${errors}`;
   await save(msg);
+  // Rattrapage : tant qu'il reste des objets à détailler, on enchaîne un autre passage sans attendre la tâche planifiée
+  if (listDone && detailed + errors >= MAX_DETAILS && new URL(req.url).searchParams.get("chain") === "1") {
+    // @ts-ignore EdgeRuntime existe sur Supabase
+    EdgeRuntime.waitUntil(fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/wowforever-sync-items?chain=1`, {
+      method: "POST", headers: { Authorization: req.headers.get("authorization") ?? "", apikey: req.headers.get("apikey") ?? "" },
+    }).catch(() => {}));
+  }
   return Response.json({ ok: true, msg });
 });

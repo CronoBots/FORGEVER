@@ -91,7 +91,7 @@ end
 -- Lignes de la guilde séparées par « ^^ » : une seule ligne dans le fichier, facile à relire.
 -- Objets vus en jeu dans un client français (survol, équipement, sacs) : nom officiel français et niveau requis.
 -- Beaucoup d'objets propres à Forever n'ont ni l'un ni l'autre dans l'API Blizzard : le jeu, lui, les connaît.
-local MAX_NOTED = 4000
+local MAX_NOTED = 9000
 function ns:NoteItem(link)
   if not (GetLocale and GetLocale() == "frFR") then return end
   local db = self.db or WFO_DB
@@ -105,12 +105,52 @@ function ns:NoteItem(link)
   if not (ok and ns.isStr(name) and name ~= "") then return end
   db.syncItemsN = (db.syncItemsN or 0)
   if db.syncItemsN >= MAX_NOTED then return end
-  db.syncItems[id] = name:gsub("[%^~\"\\]", "") .. "~" .. (tonumber(minLevel) or 0)
+  -- Apparence (cabine d'essayage du site) si le jeu a la garde-robe
+  local app = 0
+  if C_TransmogCollection and C_TransmogCollection.GetItemInfo then
+    local okA, a = pcall(C_TransmogCollection.GetItemInfo, id)
+    if okA and tonumber(a) then app = tonumber(a) end
+  end
+  db.syncItems[id] = name:gsub("[%^~\"\\]", "") .. "~" .. (tonumber(minLevel) or 0) .. "~" .. app
   db.syncItemsN = db.syncItemsN + 1
 end
 
 -- Marchand ouvert : coût de chaque objet équipable (or, et monnaies : honneur, marques, sceaux…) et grade JcJ requis
 -- (ligne « rang » de la bulle d'aide, rouge si pas encore atteint). Client français seulement (textes de la bulle).
+-- Collecte en arrière-plan (client français) : nom et niveau requis de tous les objets de la base de l'addon,
+-- 20 par seconde hors combat, une fois par version de la base. Le jeu charge les objets inconnus à la demande.
+local SCAN_VERSION = 1
+function ns:StartItemNameScan()
+  if not (GetLocale and GetLocale() == "frFR") or not ns.ITEMS_DB or not C_Timer or not C_Timer.NewTicker then return end
+  local db = self.db or WFO_DB
+  if not db or (db.syncScanV or 0) >= SCAN_VERSION then return end
+  db.syncItems = db.syncItems or {}
+  local ids = {}
+  for id in pairs(ns.ITEMS_DB) do if not db.syncItems[id] then ids[#ids + 1] = id end end
+  table.sort(ids)
+  local i, retry, pass = 1, {}, 1
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local ticker
+  ticker = C_Timer.NewTicker(1, function()
+    if InCombatLockdown and InCombatLockdown() then return end
+    for _ = 1, 20 do
+      local id = ids[i]
+      if not id then
+        -- Fin de la liste : un second passage pour les objets que le serveur n'avait pas encore envoyés
+        if #retry > 0 and pass < 3 then ids, retry, i, pass = retry, {}, 1, pass + 1 else db.syncScanV = SCAN_VERSION; ticker:Cancel() end
+        return
+      end
+      i = i + 1
+      local ok, name = pcall(GetInfo, id)
+      if ok and ns.isStr(name) then pcall(self.NoteItem, self, id)
+      else
+        if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+        if not db.syncItems[id] then retry[#retry + 1] = id end
+      end
+    end
+  end)
+end
+
 function ns:ScanMerchant()
   if not (GetLocale and GetLocale() == "frFR") or not GetMerchantNumItems then return end
   local db = self.db or WFO_DB
