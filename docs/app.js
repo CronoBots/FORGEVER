@@ -25,6 +25,20 @@ const DUAL_WIELD_LEVEL = { ROGUE: 10, WARRIOR: 20, HUNTER: 20 };
 const canDW = (cls, lvl) => DUAL_WIELD.has(cls) && (lvl ?? (Number($("#maxlvl")?.value) || 60)) >= DUAL_WIELD_LEVEL[cls];
 // Plafonds de toucher contre un boss (feuille de personnage du client Forever, mêmes valeurs que l'addon)
 const HIT_CAPS = { melee: 8, ranged: 8, spell: 17 };
+// Toucher hors équipement : celui du personnage importé (talents et race, lu dans le jeu par l'addon), sinon la race seule
+// (Nain : +1 % de toucher dans les fichiers du jeu Forever). Il rapproche le plafond de l'équipement.
+let CHAR_HIT = null, HIT_FORCE = null;
+const RACE_HIT = { 3: { melee: 1, ranged: 1, spell: 0 } };
+function baseHitInfo(profKey) {
+  const p = PROFILES[profKey];
+  if (!p?.hit) return { v: 0, src: null };
+  if (HIT_FORCE) return { v: HIT_FORCE[p.hit] || 0, src: HIT_FORCE.src || "char" };
+  if (CHAR_HIT && CHAR_HIT.cls === p.cls) return { v: CHAR_HIT[p.hit] || 0, src: "char" };
+  const r = RACE_HIT[raceId()]?.[p.hit] || 0;
+  return { v: r, src: r ? "race" : null };
+}
+const baseHit = (profKey) => baseHitInfo(profKey).v;
+function withHit(b, fn) { const o = HIT_FORCE; HIT_FORCE = b; try { return fn(); } finally { HIT_FORCE = o; } }
 
 const STAT_MAP = {
   STRENGTH: "STR", AGILITY: "AGI", STAMINA: "STA", INTELLECT: "INT", SPIRIT: "SPI",
@@ -633,7 +647,7 @@ function cfgScore(cfg, profKey) {
   // Toucher au-delà du plafond : ne sert à rien, on le retire du score (comme l'addon)
   const p = PROFILES[profKey], w = p && p.hit ? weightsFor(profKey).HIT || 0 : 0;
   if (w > 0) {
-    const over = cfgTotals(cfg, counts).HIT - (HIT_CAPS[p.hit] ?? 99);
+    const over = cfgTotals(cfg, counts).HIT - ((HIT_CAPS[p.hit] ?? 99) - baseHit(profKey));
     if (over > 0) s -= w * over;
   }
   return { score: s, counts };
@@ -666,18 +680,22 @@ function capsHtml(cfg, profKey) {
   const t = cfgTotals(cfg, cfgScore(cfg, profKey).counts);
   const rows = [];
   const cap = p.hit ? HIT_CAPS[p.hit] : null;
+  let hitNote = "";
   if (cap) {
-    const h = t.HIT, pct = Math.min(100, (h / cap) * 100);
+    const bh = baseHitInfo(profKey);
+    const h = t.HIT + bh.v, pct = Math.min(100, (h / cap) * 100);
     const kind = { melee: "mêlée", ranged: "distance", spell: "sorts" }[p.hit];
     const state = h > cap + 0.05 ? `<span class="warnc">+${fmt(h - cap, 1)} % au-delà, perdus</span>` : h >= cap - 0.05 ? `<span class="up">✓ atteint</span>`
       : `<span class="down">il manque ${fmt(cap - h, 1)} % (${Math.ceil((cap - h) * RATING_PER_PCT.HIT)} de score de toucher)</span>`;
-    rows.push(`<div class="cap"><div class="cap-h"><b>Toucher (${kind})</b><span>${fmt(h, 1)} % / ${cap} %</span></div><div class="g-bar"><i style="width:${pct}%"></i></div><div class="meta">${state}</div></div>`);
+    const parts = `équipement ${fmt(t.HIT, 1)} %${bh.v ? ` + ${bh.src === "race" ? "race" : "talents et race"} ${fmt(bh.v, 1)} %` : ""}`;
+    rows.push(`<div class="cap"><div class="cap-h"><b>Toucher (${kind})</b><span>${fmt(h, 1)} % / ${cap} %</span></div><div class="g-bar"><i style="width:${pct}%"></i></div><div class="meta">${parts} · ${state}</div></div>`);
+    hitNote = bh.src === "char" ? "Talents et race lus sur ton personnage dans le jeu (export de l'addon)." : bh.src === "race" ? "Race comptée ; importe ton personnage (onglet Perso) pour compter aussi tes talents." : "Importe ton personnage (onglet Perso) pour compter tes talents et ta race.";
   }
   const info = [["CRIT", "Critique"], ["HASTE", "Hâte"], ["EXP", "Expertise"]].filter(([k]) => t[k] > 0.05 && (PROFILES[profKey].w[k] || 0) > 0);
   if (info.length) rows.push(`<div class="meta">${info.map(([k, n]) => `${n} : <b>${fmt(t[k], 1)} %</b>`).join(" · ")} <span>(pas de plafond)</span></div>`);
   if (!rows.length) return "";
   const est = p.hitEstimated ? " Valeur du toucher estimée (1 % de toucher = 1 % de critique) : la simulation le donne nul car son équipement de test était déjà au plafond." : "";
-  return `<div class="caps"><h3>🎯 Plafonds</h3>${rows.join("")}<p class="meta">Le toucher compte jusqu'au plafond, plus au-delà. Équipement seul : le toucher de tes talents et de ta race s'ajoute (réduis l'objectif d'autant).${est}</p></div>`;
+  return `<div class="caps"><h3>🎯 Plafonds</h3>${rows.join("")}<p class="meta">Le toucher compte jusqu'au plafond, plus au-delà. ${hitNote}${est}</p></div>`;
 }
 
 function validCfg(cfg) {
@@ -1050,7 +1068,10 @@ function parseExport(code) {
     if (slot && id) { equipped[slot] = id; if (ench) enchants[slot] = ench; }
   }
   const bags = bagStr.split(",").map(Number).filter(Boolean);
-  return { cls, prof, level: Number(level) || 60, name, race, equipped, enchants, bags };
+  // Toucher hors équipement (talents, race), ajouté en 3.6 : « mêlée/distance/sorts »
+  const hp = v2 && parts[8] ? parts[8].split("/").map(Number) : null;
+  const hit = hp && hp.length === 3 && hp.every((x) => Number.isFinite(x) && x >= 0 && x < 30) ? { melee: hp[0], ranged: hp[1], spell: hp[2] } : null;
+  return { cls, prof, level: Number(level) || 60, name, race, equipped, enchants, bags, hit };
 }
 
 const NO_ENCHANT_SLOTS = new Set([2, 6, 11, 12, 13, 14]);
@@ -1060,6 +1081,7 @@ function analyze() {
   let d;
   try { d = parseExport($("#exportCode").value); } catch (e) { out.innerHTML = `<p class="down">${esc(e.message)}</p>`; return; }
   try { localStorage.setItem("wf_export", $("#exportCode").value.trim()); } catch { /* */ }
+  CHAR_HIT = d.hit ? { cls: d.cls, ...d.hit } : null;
   $("#onboard").hidden = true;
   // Un nouveau personnage importé fixe la spé, le niveau et la race pour tout le site (Meilleur équipement compris).
   // Un simple recalcul (changement de réglage, démarrage) garde ce que tu as choisi, par exemple niveau 40.
@@ -1256,7 +1278,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=15").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=16").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");

@@ -5,6 +5,7 @@
 - Synchronisation automatique avec le site : à chaque déconnexion ou /reload, l'addon range dans sa sauvegarde l'export de ton personnage et celui de la guilde ; le synchroniseur Windows (à installer une fois depuis le site, Guilde → Réglages) les envoie tout seul. Plus de copier-coller.
 - Armes selon la spé : Armes et Fureur (deux mains) en arme à deux mains, Fureur en deux armes, tanks en arme + bouclier (les coefficients de WoWSims sont simulés ainsi) ; les autres spés gardent la meilleure combinaison.
 - Ambidextrie : pas de chaman sur Forever (aucun sort ni talent) ; voleur dès le niveau 10, guerrier et chasseur dès le niveau 20 (maître de classe).
+- Export du personnage : toucher hors équipement (talents et race, lu sur le personnage) pour que le site calcule le plafond de toucher comme en jeu.
 
 ## 3.5.0
 - Harmonisations étape par étape (page « Harmonisations », /wfo harmo) : Cœur du Magma, Onyxia (Alliance ou Horde), Aile noire, Naxxramas, clés de donjon (Pic Rochenoire supérieur, Profondeurs de Rochenoire, Scholomance, Stratholme, Hache-tripes). Étapes faites, quête dans ton journal, étape suivante et sa zone ; correction à la main.

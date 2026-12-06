@@ -116,7 +116,7 @@ function gGain(m, it, ctx) {
     if (k === "mh" && it.inventory_type === "TWOHWEAPON") t.oh = null;
     if (k === "oh" && ctx.cfg.mh?.inventory_type === "TWOHWEAPON") continue;
     if (!validCfg(t)) continue;
-    const g = cfgScore(t, ctx.key).score - ctx.cur;
+    const g = withHit(ctx.hit, () => cfgScore(t, ctx.key).score) - ctx.cur;
     if (best === null || g > best.g) best = { g, k, cur: ctx.cfg[k] };
   }
   if (!best) return null;
@@ -124,10 +124,18 @@ function gGain(m, it, ctx) {
   return best;
 }
 const GCTX = new Map();
+// Toucher hors équipement d'un membre : export synchronisé de son personnage (talents et race lus dans le jeu), sinon sa race
+function gHit(m) {
+  const c = GH.chars.find((x) => x.name === m.name);
+  const hp = c ? (c.export.split("|")[8] || "").split("/").map(Number) : [];
+  if (hp.length === 3 && hp.every((x) => Number.isFinite(x))) return { melee: hp[0], ranged: hp[1], spell: hp[2], src: "char" };
+  const r = RACE_HIT[gRace(m)?.id];
+  return r ? { ...r, src: "race" } : { melee: 0, ranged: 0, spell: 0, src: "none" };
+}
 function gCtx(m) {
   if (GCTX.has(m.name)) return GCTX.get(m.name);
-  const key = gProfileKey(m), cfg = gCfg(m);
-  const ctx = { key, cfg, cur: cfgScore(cfg, key).score };
+  const key = gProfileKey(m), cfg = gCfg(m), hit = gHit(m);
+  const ctx = { key, cfg, hit, cur: withHit(hit, () => cfgScore(cfg, key).score) };
   GCTX.set(m.name, ctx);
   return ctx;
 }
@@ -439,9 +447,9 @@ function gOpenMember(name) {
   // Améliorations : meilleur plan avec ce qui est disponible en jeu à son niveau
   let plan = [];
   if (m.hasGear) {
-    const best = optimize({ key: ctx.key, cls: m.class, lvl: m.level, usable: true, minQ: 0, live: true }, { ...ctx.cfg });
+    const best = withHit(ctx.hit, () => optimize({ key: ctx.key, cls: m.class, lvl: m.level, usable: true, minQ: 0, live: true }, { ...ctx.cfg }));
     plan = CFG.filter(([k]) => best.cfg[k] && best.cfg[k].id !== ctx.cfg[k]?.id && !(k === "oh" && best.cfg.mh?.inventory_type === "TWOHWEAPON"))
-      .map(([k]) => { const t = { ...ctx.cfg, [k]: best.cfg[k] }; if (k === "mh" && best.cfg[k].inventory_type === "TWOHWEAPON") t.oh = null; return { k, it: best.cfg[k], g: cfgScore(t, ctx.key).score - ctx.cur }; })
+      .map(([k]) => { const t = { ...ctx.cfg, [k]: best.cfg[k] }; if (k === "mh" && best.cfg[k].inventory_type === "TWOHWEAPON") t.oh = null; return { k, it: best.cfg[k], g: withHit(ctx.hit, () => cfgScore(t, ctx.key).score) - ctx.cur }; })
       .filter((x) => x.g > 0.05).sort((a, b) => b.g - a.g);
     for (const x of plan) marks[x.k] = { ...(marks[x.k] || {}), up: true };
     for (const [k] of CFG) if (ctx.cfg[k] && !marks[k]?.up) marks[k] = { ...(marks[k] || {}), best: true };
@@ -457,7 +465,7 @@ function gOpenMember(name) {
     <div class="g-tags">${m.rank ? `<span class="badge tag">${esc(m.rank)}</span>` : ""}<span class="badge tag">${GROLE[m.role] || ""}</span>${m.pvpRank ? `<span class="badge tag">JcJ rang ${m.pvpRank}</span>` : ""}${m.hk ? `<span class="badge tag">${m.hk.toLocaleString("fr")} victoires honorables</span>` : ""}${m.t ? `<span class="badge tag">fiche ${esc(ago(m.t * 1000))}</span>` : ""}</div>
     ${m.note ? `<p>« ${esc(m.note)} »</p>` : ""}
     ${m.hasGear ? view3dHtml(Object.values(ctx.cfg), { race: race?.id, cls: m.class }) : ""}
-    ${m.hasGear ? capsHtml(ctx.cfg, ctx.key) : ""}
+    ${m.hasGear ? withHit(ctx.hit, () => capsHtml(ctx.cfg, ctx.key)) : ""}
     ${missing.length ? `<p class="warn">✦ Sans enchantement : ${missing.map(esc).join(", ")}</p>` : ""}
     ${plan.length ? `<h3>⬆ Améliorations prioritaires</h3><ol class="prio">${plan.slice(0, 8).map((x) => `<li class="item-link" data-id="${x.it.id}">${iconHtml(x.it, "sm")}<span><b>${CFG_LABEL[x.k]}</b> : <span class="q-${esc(x.it.quality)}">${esc(x.it.name_fr)}</span><br><span class="meta">${esc(sourceLine(x.it, 1))}</span></span><span class="up">+${fmt(x.g, 0)}</span></li>`).join("")}</ol>` : m.hasGear ? `<p class="up">✓ Équipement déjà optimal avec ce qui est disponible.</p>` : ""}
     <h3>🔑 Accès</h3><div class="g-att">${att.map((x) => `<span class="${x.ok ? "up" : "meta"}">${x.ok ? "✓" : x.step ? `◐ étape ${x.step}` : "✗"} ${esc(x.a.name)}</span>`).join("")}</div>

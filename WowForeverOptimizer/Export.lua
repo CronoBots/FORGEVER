@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
--- Format : WFO2|classe|profil|niveau|nom|raceID|slot:itemID[:enchantID],…|itemID,itemID… (sacs, équipables)
+-- Format : WFO2|classe|profil|niveau|nom|raceID|slot:itemID[:enchantID],…|itemID,itemID… (sacs, équipables)|toucher hors équipement mêlée/distance/sorts
 -- raceID = identifiant Blizzard de la race (UnitRace), pour la faction et les traits raciaux sur le site.
 function ns:BuildExportString()
   local _, class = UnitClass("player")
@@ -26,8 +26,12 @@ function ns:BuildExportString()
   end
   local name = (UnitName("player") or "?"):gsub("[|]", "")
   local _, _, raceID = UnitRace("player")
+  -- Toucher hors équipement (talents, race), lu sur le personnage : « mêlée/distance/sorts » en %
+  local function mod(f) if not f then return 0 end local ok, m = pcall(f); return (ok and type(m) == "number" and m > 0 and m < 30) and m or 0 end
+  local hm, sm = mod(GetHitModifier), mod(GetSpellHitModifier)
+  local hit = string.format("%g/%g/%g", hm, hm, sm)
   return table.concat({ "WFO2", class or "?", key, UnitLevel("player") or 0, name, tonumber(raceID) or 0,
-    table.concat(eq, ","), table.concat(bags, ",") }, "|")
+    table.concat(eq, ","), table.concat(bags, ","), hit }, "|")
 end
 
 local exportFrame
