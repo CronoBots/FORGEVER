@@ -143,7 +143,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     -- Dernière chance avant l'écriture de la sauvegarde : exports pour le synchroniseur du site
     pcall(ns.WriteSync, ns)
   elseif event == "AUCTION_HOUSE_SHOW" then
-    C_Timer.After(0.1, function() ns:AttachAHButton(); ns:RefreshHub("ah") end)
+    C_Timer.After(0.1, function() ns:AttachAHButton(); ns:RefreshHub("ah"); if ns.AHOnOpen then pcall(ns.AHOnOpen, ns) end end)
   elseif event == "AUCTION_HOUSE_CLOSED" then
     C_Timer.After(0.1, function() ns:RefreshHub("ah") end)
   elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then

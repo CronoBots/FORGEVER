@@ -317,23 +317,6 @@ end
 -- Bouton sur la fenêtre de l'hôtel des ventes
 ---------------------------------------------------------------------------
 function ns:AttachAHButton()
-  local parent = AuctionHouseFrame or AuctionFrame
-  if not parent or self.ahButton then return end
-  local b = CreateFrame("Button", "WFOAuctionScanButton", parent, "UIPanelButtonTemplate")
-  b:SetSize(190, 22)
-  b:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -90, -1)
-  b:SetText("WFO : scanner les améliorations")
-  b:SetScript("OnClick", function() ns:ScanAH() end)
-  b:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-    GameTooltip:AddLine("|cff33ccffWOW Forever Optimizer|r")
-    GameTooltip:AddLine("Lit les objets équipables en vente et liste ceux qui t'améliorent, avec leur prix.", 1, 1, 1, true)
-    if ns.ahStatus then GameTooltip:AddLine(ns.ahStatus, 0.6, 0.6, 0.6) end
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  local label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  label:SetPoint("TOP", b, "BOTTOM", 0, -2)
-  b.label = label
-  self.ahButton = b
+  -- Onglet « WOW Forever » dans la fenêtre de l'hôtel des ventes (voir AHTab.lua)
+  if self.AttachAHTab then pcall(self.AttachAHTab, self) end
 end

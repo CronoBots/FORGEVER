@@ -30,6 +30,7 @@ Trainer.lua
 RecipesData.lua
 Professions.lua
 Crafting.lua
+AHTab.lua
 Talents.lua
 TalentBuilds.lua
 TalentBuildsData.lua
