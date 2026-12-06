@@ -182,7 +182,7 @@ if ($Uninstall) {
   schtasks.exe /Delete /TN $Task /F 2>$null | Out-Null
   Remove-Item -Path $Dir -Recurse -Force -ErrorAction SilentlyContinue
   Add-Type -AssemblyName System.Windows.Forms
-  [System.Windows.Forms.MessageBox]::Show('Synchronisation WOWFOREVER désinstallée.', 'WOWFOREVER') | Out-Null
+  [System.Windows.Forms.MessageBox]::Show('Synchronisation Forever Optimizer désinstallée.', 'Forever Optimizer') | Out-Null
   return
 }
 

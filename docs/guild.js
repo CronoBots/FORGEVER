@@ -214,7 +214,7 @@ async function gDownloadSync(uninstall) {
     const head = '@echo off\r\nset "D=%LOCALAPPDATA%\\WowForeverSync"\r\nif not exist "%D%" mkdir "%D%"\r\n' +
       'powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=[IO.File]::ReadAllText(\'%~f0\'); $i=$c.LastIndexOf(\'#WFO\'+\'PS1#\'); [IO.File]::WriteAllText($env:LOCALAPPDATA+\'\\WowForeverSync\\sync.ps1\', $c.Substring($i+8), [Text.Encoding]::UTF8)"\r\n';
     if (uninstall) {
-      cmd = '@echo off\r\nschtasks /Delete /TN WowForeverSync /F\r\nrmdir /S /Q "%LOCALAPPDATA%\\WowForeverSync"\r\necho Synchronisation WOWFOREVER desinstallee.\r\npause\r\n';
+      cmd = '@echo off\r\nschtasks /Delete /TN WowForeverSync /F\r\nrmdir /S /Q "%LOCALAPPDATA%\\WowForeverSync"\r\necho Synchronisation Forever Optimizer desinstallee.\r\npause\r\n';
     } else {
       const r = await fetchRetry("sync/WowForeverSync.ps1", {}, 2, 20000);
       if (!r.ok) throw new Error("fichier introuvable");
@@ -225,7 +225,7 @@ async function gDownloadSync(uninstall) {
     }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([cmd], { type: "application/octet-stream" }));
-    a.download = uninstall ? "WOWFOREVER-desinstaller-synchro.cmd" : "WOWFOREVER-synchro.cmd";
+    a.download = uninstall ? "ForeverOptimizer-desinstaller-synchro.cmd" : "ForeverOptimizer-synchro.cmd";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   } catch (e) { gToast(e.message, true); }

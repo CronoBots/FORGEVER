@@ -205,7 +205,7 @@ local HELP = {
   "|cffffd100/wfo poids|r : éditer les poids",
   "|cffffd100/wfo import|r STR=1, AGI=0.5, HIT=15 … : importer des poids",
   "|cffffd100/wfo cap|r melee / ranged / spell <n> : changer un plafond de toucher (%)",
-  "|cffffd100/wfo export|r : code à coller sur le site WOWFOREVER (équipement + sacs)",
+  "|cffffd100/wfo export|r : code à coller sur le site Forever Optimizer (équipement + sacs)",
   "|cffffd100/wfo stats|r : stats brutes de l'objet survolé (débogage)",
   "|cffffd100/wfo maitre|r : sorts à apprendre chez ton maître de classe (et leur coût)",
   "|cffffd100/wfo harmo|r : harmonisations et clés, chaîne de quêtes étape par étape",

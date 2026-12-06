@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
--- Onglet « WOW Forever » dans la fenêtre officielle de l'hôtel des ventes, comme les autres addons :
+-- Onglet « Forever Optimizer » dans la fenêtre officielle de l'hôtel des ventes, comme les autres addons :
 -- mise à jour des prix utilisés par l'addon (équipement, composants), état des derniers scans,
 -- et mise à jour automatique à l'ouverture (une fois par heure au plus, option).
 -- Seuls des cadres de l'addon sont créés ; les onglets de Blizzard ne sont pas modifiés (pas de contamination).
@@ -98,7 +98,7 @@ function ns:AttachAHTab()
     if okT and f then t = f; break end
   end
   if not t then t = CreateFrame("Button", "WFOAuctionTab", parent, "UIPanelButtonTemplate"); t:SetSize(110, 24) end
-  t:SetText("WOW Forever")
+  t:SetText("Forever Optimizer")
   if t.GetFontString and t:GetFontString() and PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, t, 0) end
   t:ClearAllPoints()
   -- Plusieurs addons ajoutent des onglets : on se place après le plus à droite en bas de la fenêtre
@@ -129,7 +129,7 @@ function ns:AttachAHTab()
   end
   p:EnableMouse(true)
   local title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  title:SetPoint("TOPLEFT", 18, -16); title:SetText("WOW Forever · prix utilisés par l'addon")
+  title:SetPoint("TOPLEFT", 18, -16); title:SetText("Forever Optimizer · prix utilisés par l'addon")
   local sub = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6); sub:SetWidth(620); sub:SetJustifyH("LEFT")
   sub:SetText("Les prix servent aux améliorations à acheter, aux coûts de fabrication et à la comparaison avec les marchands. Ils sont partagés avec ta guilde sur le site.")
@@ -176,7 +176,7 @@ function ns:AHOnOpen()
   if time() - gt < AUTO_EVERY then return end
   C_Timer.After(1.5, function()
     if ns:IsAHOpen() and not (InCombatLockdown and InCombatLockdown()) then
-      ns.Print("Hôtel des ventes : mise à jour des prix de l'addon (onglet WOW Forever pour le détail).")
+      ns.Print("Hôtel des ventes : mise à jour des prix de l'addon (onglet Forever Optimizer pour le détail).")
       ns:AHUpdateAll()
     end
   end)

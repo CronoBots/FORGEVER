@@ -1,6 +1,6 @@
 {
-  "name": "WOWFOREVER — Optimiseur WoW Forever",
-  "short_name": "WOWFOREVER",
+  "name": "Forever Optimizer — compagnon WoW Forever",
+  "short_name": "Forever Opt.",
   "description": "Meilleur équipement, objets, analyse de personnage, hôtel des ventes et espace guilde pour WoW Forever.",
   "lang": "fr",
   "start_url": "./index.html",

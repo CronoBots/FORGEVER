@@ -1,4 +1,4 @@
-# WOWFOREVER
+# Forever Optimizer
 
 Deux outils pour **World of Warcraft: Forever** :
 
@@ -29,7 +29,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 1. Sur GitHub : **Code → Download ZIP**, puis décompresse l'archive.
 2. Copie le dossier **`WowForeverOptimizer`** dans :
    `World of Warcraft\_forever_\Interface\AddOns\`
-3. Relance le jeu. Le message `[WFO] chargé` apparaît dans le chat.
+3. Relance le jeu. Le message `[Forever Optimizer] chargé` apparaît dans le chat. Ou plus simple : application CurseForge, version de jeu WoW Forever, recherche « Forever Optimizer ».
 
 ## Commandes
 
@@ -189,11 +189,11 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 - **Guilde façon armurerie** : onglet « Vue d'ensemble » (membres, en ligne, avec l'addon ; répartition par classe, niveau et rang, comme l'armurerie officielle) pour toute la liste de guilde du jeu ; onglet « Membres » avec filtre et tri ; fiche de chaque membre qui a l'addon : équipement et enchantements, métiers, JcJ (victoires honorables, rang), harmonisations, autres personnages. L'API publique de Blizzard ne donne pas encore les guildes ni les personnages de WoW Forever : ces données viennent du jeu, partagées par l'addon.
 
 ## Publication sur CurseForge (mises à jour automatiques)
-Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/packager) :
-1. Crée le projet sur CurseForge (catégorie WoW, version de jeu WoW Forever) et note son **Project ID**.
+Projet CurseForge : **Forever Optimizer**. Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/packager). Mise en place, une seule fois :
+1. Note le **Project ID** du projet (encadré « About Project » de sa page CurseForge).
 2. Ajoute `## X-Curse-Project-ID: <ID>` dans `WowForeverOptimizer.toc`.
-3. Crée un jeton API sur CurseForge et enregistre-le dans GitHub → Settings → Secrets → Actions sous le nom `CF_API_KEY`.
-4. Pour publier : mets à jour `## Version` et `CHANGELOG.md`, puis `git tag v3.0.1 && git push origin v3.0.1`. Le zip est créé et envoyé sur CurseForge et en release GitHub.
+3. Crée un jeton API sur CurseForge (https://legacy.curseforge.com/account/api-tokens) et enregistre-le dans GitHub → Settings → Secrets and variables → Actions sous le nom `CF_API_KEY`.
+4. Pour publier : mets à jour `## Version` et `CHANGELOG.md`, puis `git tag v3.7.0 && git push origin v3.7.0`. Le zip est créé et envoyé sur CurseForge et en release GitHub.
 
 ## Crédits
 - Sorts du maître de classe (TrainerData.lua) : addon « What's Training? » (Sveng), version WoW Forever, licence MIT, Copyright (c) 2019. Régénérer avec `python3 tools/gen_trainer.py <WhatsTraining/Classes/Camelot>`.

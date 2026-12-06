@@ -923,7 +923,7 @@ local function build()
     end
   end
   if masked then hd.logo:SetSize(42, 42) else hd.logo:SetSize(30, 30); hd.logo:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-  hd.brand = text(hd, "GameFontNormal", 20, "bold"); hd.brand:SetPoint("LEFT", hd.medal, "RIGHT", 14, 9); hd.brand:SetText("WOW FOREVER")
+  hd.brand = text(hd, "GameFontNormal", 20, "bold"); hd.brand:SetPoint("LEFT", hd.medal, "RIGHT", 14, 9); hd.brand:SetText("FOREVER OPTIMIZER")
   hd.tagline = text(hd, "GameFontHighlightSmall", 11); hd.tagline:SetPoint("TOPLEFT", hd.brand, "BOTTOMLEFT", 1, -4)
   f.title, f.subtitle = hd.brand, hd.tagline
 
@@ -3075,7 +3075,7 @@ function ns:ShowHub(page)
   if hub.detailShown then hub.detail:Show() else hub.detail:Hide() end
   placeList(LIST_TOP)
   local profile = self:GetProfile()
-  hub.subtitle:SetText("Optimizer  ·  " .. (UnitName("player") or "") .. "  ·  " .. profile.name)
+  hub.subtitle:SetText("Forever Optimizer  ·  " .. (UnitName("player") or "") .. "  ·  " .. profile.name)
   hub.profileText:SetText("Profil : " .. profile.name)
   -- Recherche de l'en-tête : texte de la page et invite adaptée
   local sb = hub.searchBox

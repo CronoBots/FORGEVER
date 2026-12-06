@@ -174,7 +174,7 @@ function ns:UpdateCharacterSheet()
     end
     if enabled then
       local miss = #self:MissingEnchants()
-      self.avgText:SetText(string.format("|cff33ccffWFO|r  iLvl moyen %.1f%s", self:AverageItemLevel(),
+      self.avgText:SetText(string.format("|cff33ccffForever Optimizer|r  iLvl moyen %.1f%s", self:AverageItemLevel(),
         miss > 0 and string.format("  ·  |cffff4040%d sans enchantement|r", miss) or ""))
       self.avgText:Show()
     else
