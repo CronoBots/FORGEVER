@@ -48,9 +48,10 @@ local ARMOR_OK = {
   WARRIOR = set{ 0, 1, 2, 3, 4, 6 }, PALADIN = set{ 0, 1, 2, 3, 4, 6, 7 }, HUNTER = set{ 0, 1, 2, 3 }, ROGUE = set{ 0, 1, 2 },
   PRIEST = set{ 0, 1 }, SHAMAN = set{ 0, 1, 2, 3, 6, 9 }, MAGE = set{ 0, 1 }, WARLOCK = set{ 0, 1 }, DRUID = set{ 0, 1, 2, 8 },
 }
+-- Armes utiles par classe (sous-classes d'arme ; le chasseur n'a pas les armes de jet, 16 : elles ne servent pas à ses tirs)
 local WEAPON_OK = {
   WARRIOR = set{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18 }, PALADIN = set{ 0, 1, 4, 5, 6, 7, 8 },
-  HUNTER = set{ 0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 16, 18 }, ROGUE = set{ 2, 3, 4, 7, 13, 15, 16, 18 },
+  HUNTER = set{ 0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 18 }, ROGUE = set{ 2, 3, 4, 7, 13, 15, 16, 18 },
   PRIEST = set{ 4, 10, 15, 19 }, SHAMAN = set{ 0, 1, 4, 5, 10, 13, 15 }, MAGE = set{ 7, 10, 15, 19 },
   WARLOCK = set{ 7, 10, 15, 19 }, DRUID = set{ 4, 5, 10, 13, 15 },
 }

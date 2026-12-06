@@ -242,3 +242,12 @@ ns.MH_LOCS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true }
 ns.OH_LOCS = { INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true }
 ns.TWOH_LOCS = { INVTYPE_2HWEAPON = true }
 ns.RANGED_LOCS = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true }
+-- Emplacements qu'une classe peut équiper sans en tirer profit : une arme de jet ne sert pas aux tirs du chasseur
+-- (Tir automatique et techniques de chasseur : arc, fusil ou arbalète)
+ns.CLASS_EXCLUDED_LOCS = { HUNTER = { INVTYPE_THROWN = true } }
+function ns.IsExcludedLoc(equipLoc)
+  if not equipLoc then return false end
+  local _, class = UnitClass("player")
+  local ex = class and ns.CLASS_EXCLUDED_LOCS[class]
+  return ex and ex[equipLoc] or false
+end

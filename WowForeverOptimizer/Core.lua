@@ -400,6 +400,8 @@ function ns:ScoreItem(link, opts)
   local profile = ns.PROFILES[key] or ns.PROFILES.GENERIC
   local w = self:GetWeights(key)
   local equipLoc = ns.GetEquipLoc(link)
+  -- Arme de jet portée par un chasseur : ne compte pas (n'importe quel arc, fusil ou arbalète la remplace)
+  if ns.IsExcludedLoc(equipLoc) then scoreCache[ck] = 0; return 0, itemStats[link] end
   local score = 0
 
   for stat, val in pairs(stats) do
@@ -542,6 +544,7 @@ end
 function ns:CompareRaw(link, key)
   local equipLoc = ns.GetEquipLoc(link)
   if not equipLoc then return nil end
+  if ns.IsExcludedLoc(equipLoc) then return nil end
   local slots = ns.LOC_SLOTS[equipLoc]
   if not (slots or ns.TWOH_LOCS[equipLoc] or ns.MH_LOCS[equipLoc] or ns.OH_LOCS[equipLoc]) then return nil end
   -- Stats illisibles (objet pas encore chargé par le client) : pas comparable plutôt qu'un score de 0

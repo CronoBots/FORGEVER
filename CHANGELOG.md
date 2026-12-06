@@ -1,5 +1,9 @@
 # WOW Forever Optimizer
 
+## 3.3.1
+- Chasseur : les armes de jet ne sont plus proposées (elles ne servent pas au Tir automatique ni aux techniques de chasseur). Une arme de jet portée compte pour 0 : n'importe quel arc, fusil ou arbalète est conseillé à sa place. Corrigé aussi sur le site.
+- Liens Wowhead Forever et JudgeHype (site, Ctrl + clic dans la fenêtre, /wfo lien).
+
 ## 3.3.0
 - Nouvelle fenêtre principale : bannière étoilée, navigation par sections avec compteurs, onglets, recherche dans l'en-tête (objets, réglages, recettes), panneau de détail, équipement façon armurerie avec le personnage en 3D, interrupteurs dans les réglages, thèmes Nuit étoilée, Taverne, Émeraude et Graphite, police Inter. Relance complètement le jeu après l'installation.
 - Objets pas encore reçus du serveur : leur nom anglais au lieu de « Objet 12345 ».
