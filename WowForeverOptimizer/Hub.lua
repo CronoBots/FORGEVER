@@ -124,13 +124,27 @@ local function setFont(obj, kind, size)
   local path, _, flags = base and base:GetFont()
   if path then obj:SetFont(path, size, flags) end
 end
+-- Toutes les chaînes créées, avec leur police : un texte posé pendant que le jeu charge une police
+-- personnalisée reste parfois invisible (rien n'est redessiné tant qu'il ne change pas). On les repose
+-- quelques instants après l'affichage (voir refreshFonts).
+local allTexts = setmetatable({}, { __mode = "k" })
 local function text(parent, template, size, kind)
   template = template or "GameFontHighlight"
   local fs = parent:CreateFontString(nil, "OVERLAY", template)
   local def = TEMPLATE_FONT[template] or TEMPLATE_FONT.GameFontHighlight
   setFont(fs, kind or def[1], size or def[2])
   fs:SetJustifyH("LEFT")
+  allTexts[fs] = { kind or def[1], size or def[2] }
   return fs
+end
+local function refreshFonts()
+  for fs, f in pairs(allTexts) do
+    if fs.GetText and fs:IsVisible() then
+      local t = fs:GetText()
+      setFont(fs, f[1], f[2])
+      if t and t ~= "" then fs:SetText(" "); fs:SetText(t) end
+    end
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -859,7 +873,7 @@ local function build()
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "log"
   f.instTab, f.instBoss = "boss", false
-  f.profSel, f.talTab = false, 1
+  f.profSel, f.talTab, f.fontPending = false, 1, false
   f.gFilter, f.gSort, f.gMember, f.gMaxOnly = false, "ilvl", false, false -- guilde : filtre, tri, fiche ouverte
   shadow(f)
   f.frameBox = box(f, "BACKGROUND", 10)
@@ -2762,7 +2776,13 @@ end
 -- Ouverture
 ---------------------------------------------------------------------------
 function ns:ShowHub(page)
-  if not hub then hub = build() end
+  if not hub then
+    hub = build()
+    -- Première ouverture : polices personnalisées pas encore prêtes, textes reposés ensuite
+    if C_Timer then for _, d in ipairs({ 0.2, 1, 3 }) do C_Timer.After(d, function() pcall(refreshFonts) end) end end
+    -- TEMPORAIRE (diagnostic d'affichage) : état des textes 4 s après la première ouverture
+    if C_Timer and ns.DIAG_AUTO then C_Timer.After(4, function() pcall(ns.HubDiag, ns) end) end
+  end
   if page and page ~= hub.page then hub.query = nil; hub.selKey = false; resetScroll() end
   hub.page = page or hub.page or "home"
   hub.detailOn = DETAIL_PAGES[hub.page] ~= nil
@@ -2785,10 +2805,33 @@ function ns:ShowHub(page)
   if not hub:IsShown() then hub:Show(); if hub.Raise then hub:Raise() end end
   local ok, err = pcall(PAGE_FUNCS[hub.page])
   if not ok then showText("|cffff4040Erreur :|r " .. tostring(err)) end
+  -- Textes reposés juste après l'affichage (chiffres invisibles si la police n'était pas prête)
+  if C_Timer and not hub.fontPending then
+    hub.fontPending = true
+    C_Timer.After(0.15, function() hub.fontPending = false; pcall(refreshFonts) end)
+  end
   -- Détail : la ligne choisie si elle est toujours dans la liste (la page Équipement gère le sien)
   if hub.detailOn and hub.page ~= "gear" then
     if hub.selData then showDetail(hub.selData) else setDetail(nil) end
   end
+end
+
+-- Diagnostic d'affichage (/wfo diag) : état des textes de l'accueil et du menu
+function ns:HubDiag()
+  if not hub then ns.Print("Ouvre d'abord /wfo.") return end
+  local function d(label, fs)
+    if not fs then ns.Print(label .. " : absent") return end
+    local f, sz = fs:GetFont()
+    local r, g, b, a = fs:GetTextColor()
+    local p1, _, p2, x, y = fs:GetPoint(1)
+    ns.Print(string.format("%s : [%s] visible=%s largeur=%.0f police=%s %s alpha=%.2f couleur=%.1f,%.1f,%.1f,%.1f point=%s %s %.0f,%.0f",
+      label, tostring(fs:GetText()), tostring(fs:IsVisible()), fs:GetStringWidth() or -1, tostring(f):match("[^\\]+$") or "?", tostring(sz),
+      fs:GetEffectiveAlpha() or -1, r or -1, g or -1, b or -1, a or -1, tostring(p1), tostring(p2), x or 0, y or 0))
+  end
+  for i = 1, 4 do d("case " .. i, hub.cards[i] and hub.cards[i].value) end
+  for i, t in ipairs(hub.navSections) do d("section " .. i, t) end
+  local b = hub.navButtons.upgrades
+  if b then d("pastille", b.badge.text); ns.Print("pastille cadre : visible=" .. tostring(b.badge:IsVisible()) .. " largeur=" .. tostring(b.badge:GetWidth())) end
 end
 
 function ns:ToggleHub()

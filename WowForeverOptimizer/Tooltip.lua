@@ -45,14 +45,22 @@ local function BuildLines(link)
 
   -- Autres spés de la classe
   if ns:Opt("tooltipSpecs") and where ~= "porté" then
-    local parts = {}
+    -- Les deux meilleures autres spés seulement, en court (« Survie +78 % »), pour garder l'infobulle lisible
+    local others = {}
     for _, k in ipairs(ns:ClassProfileKeys()) do
       if k ~= key then
         local diff, pct = ns:UpgradeGain(link, k)
-        if diff and diff > 0.05 then parts[#parts + 1] = shortName(ns.PROFILES[k]) .. " " .. gainText(diff, pct) end
+        if diff and diff > 0.05 then others[#others + 1] = { k = k, pct = pct } end
       end
     end
-    if #parts > 0 then lines[#lines + 1] = "|cff33ccffAussi meilleur en|r " .. table.concat(parts, ", ") end
+    table.sort(others, function(a, b) return a.pct > b.pct end)
+    local parts = {}
+    for i = 1, math.min(2, #others) do
+      local nm = shortName(ns.PROFILES[others[i].k]):gsub("%s*%(.-%)", "")
+      parts[#parts + 1] = nm .. string.format(" |cff00ff00+%.0f %%|r", others[i].pct)
+    end
+    if #others > 2 then parts[#parts + 1] = "+" .. (#others - 2) end
+    if #parts > 0 then lines[#lines + 1] = "|cff33ccffAussi en|r " .. table.concat(parts, ", ") end
   end
 
   -- Ensemble : pièces portées et bonus chiffrés pris en compte

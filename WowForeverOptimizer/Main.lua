@@ -109,7 +109,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     ns:InitGuide()
     for e in pairs(EVENTS) do pcall(self.RegisterEvent, self, e) end
     pcall(self.RegisterEvent, self, "START_LOOT_ROLL")
-    for _, ev in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW", "CHAT_MSG_ADDON", "PLAYER_GUILD_UPDATE",
+    for _, ev in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW", "CHAT_MSG_ADDON", "PLAYER_GUILD_UPDATE",
       "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "CRAFT_SHOW", "GUILD_TRADESKILL_UPDATE" }) do pcall(self.RegisterEvent, self, ev) end
     -- Repères : sacs à l'ouverture, fiche du personnage à l'affichage
     if CharacterFrame then CharacterFrame:HookScript("OnShow", function() ns:UpdateCharacterSheet() end) end
@@ -146,6 +146,18 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     C_Timer.After(0.1, function() ns:AttachAHButton(); ns:RefreshHub("ah") end)
   elseif event == "AUCTION_HOUSE_CLOSED" then
     C_Timer.After(0.1, function() ns:RefreshHub("ah") end)
+  elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
+    -- Action réservée au joueur tentée par un addon : on dit lequel et quelle fonction (diagnostic)
+    if ns.db then
+      ns.db.blocked = ns.db.blocked or {}
+      local arg2 = ...
+      local k = tostring(arg1) .. " : " .. tostring(arg2)
+      if not ns.db.blocked[k] then
+        ns.Print(string.format("|cffff8000Action bloquée par le jeu|r — addon %s, fonction %s%s", tostring(arg1), tostring(arg2),
+          arg1 == ADDON and " (c'est cet addon : signale-le)" or ""))
+      end
+      ns.db.blocked[k] = (ns.db.blocked[k] or 0) + 1
+    end
   elseif event == "CHAT_MSG_ADDON" then
     -- Message d'un autre joueur : jamais d'erreur Lua, même malformé
     if ns.db then pcall(ns.OnGuildMessage, ns, arg1, ...) end
@@ -249,6 +261,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowHub("rares")
   elseif cmd == "sacs" or cmd == "banque" or cmd == "bags" then
     ns:ShowHub("bags")
+  elseif cmd == "diag" then
+    ns:HubDiag()
   elseif cmd == "talents" or cmd == "talent" then
     ns:ShowHub("talents")
   elseif cmd == "familier" or cmd == "pet" then
