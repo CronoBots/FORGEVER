@@ -96,6 +96,8 @@ end
 
 -- Liste des instances triée par niveau, avec l'état d'ouverture et le nombre d'améliorations pour le joueur
 function ns:InstanceList()
+  local c = self._instList
+  if c and c.gen == self.gen and c.day == date("%Y-%m-%d") then return c.list end
   local today = date("%Y-%m-%d")
   local out = {}
   for zid, z in pairs(self:InstanceIndex()) do
@@ -118,6 +120,7 @@ function ns:InstanceList()
     if a.min ~= b.min then return a.min < b.min end
     return a.name < b.name
   end)
+  self._instList = { gen = self.gen, day = today, list = out }
   return out
 end
 

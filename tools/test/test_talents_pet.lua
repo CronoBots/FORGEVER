@@ -55,3 +55,13 @@ for _ in pairs(ns.db.treasures or {}) do tr = tr + 1 end
 check(tr == 1, "trésor noté")
 local okR = pcall(ns.ShowHub, ns, "rares")
 check(okR and not clean(WFOHubFrame.free._text):find("Erreur"), "page rares et trésors")
+-- Intelligence ajustée : 10 combats sans jamais passer sous 20 % de mana → intelligence comptée à 25 %
+ns:SetOverride("HUNTER_BM")
+local log = ns:ManaLog()
+for i = 1, 10 do log[i] = 0.6 end
+local f = ns:ManaFactor()
+check(math.abs(f - 0.25) < 0.001, "intelligence comptée à " .. math.floor(f * 100) .. " % (jamais à sec)")
+local w = ns:GetWeights("HUNTER_BM")
+check(math.abs(w.INT - ns.PROFILES.HUNTER_BM.w.INT * 0.25) < 0.001, "poids de l'intelligence ajusté")
+for i = 1, 10 do log[i] = (i % 2 == 0) and 0.1 or 0.5 end
+check(ns:ManaFactor() == 1, "à sec un combat sur deux : pleine valeur")

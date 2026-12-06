@@ -24,6 +24,7 @@ local LABELS = {
   { "rareMark", "Monstres rares : poser un crâne dessus (seul, chef ou assistant)" },
   { "rareShare", "Monstres rares : partager avec la guilde et recevoir ses alertes" },
   { "treasureAlert", "Trésors et coffres : message, son et point sur la carte quand la minimap en montre un" },
+  { "manaAdjust", "Intelligence : valeur ajustée à ton usage réel du mana (chasseur, chaman amélioration…)" },
   { "petAlert", "Chasseur : rappel quand ton familier n'est pas content (à nourrir)" },
 }
 

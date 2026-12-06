@@ -137,6 +137,7 @@ ns.DEFAULT_OPTS = {
   rareMark = true,       -- crâne sur le rare (seul, chef ou assistant du groupe)
   rareShare = true,      -- partager les rares avec la guilde et recevoir les leurs
   treasureAlert = true,  -- trésors et coffres signalés sur la minimap
+  manaAdjust = true,     -- intelligence ajustée à ton usage réel du mana (classes physiques)
   petAlert = true,       -- chasseur : rappel quand le familier est malheureux
 }
 
@@ -246,6 +247,20 @@ function ns:GetWeights(key)
   local custom = self.db and self.db.weights[key]
   if custom then return custom, true end
   local p = ns.PROFILES[key] or ns.PROFILES.GENERIC
+  -- Intelligence ajustée à ton usage du mana (classes physiques), voir Mana.lua
+  local f = ns.ManaFactor and self.db and self:ManaFactor(key) or 1
+  if f < 0.999 and p.w.INT then
+    local c = self._adjW and self._adjW[key]
+    if not (c and c.f == f) then
+      local w = {}
+      for k, v in pairs(p.w) do w[k] = v end
+      w.INT = p.w.INT * f
+      self._adjW = self._adjW or {}
+      self._adjW[key] = { f = f, w = w }
+      c = self._adjW[key]
+    end
+    return c.w, false
+  end
   return p.w, false
 end
 

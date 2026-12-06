@@ -69,6 +69,7 @@ local OPTION_SECTIONS = {
   { "Marchand et sacs", { "sellJunk", "autoRepair", "itemCounts" } },
   { "Monstres rares et trésors", { "rareAlert", "rareSound", "rareMark", "rareShare", "treasureAlert" } },
   { "Familier", { "petAlert" } },
+  { "Calcul", { "manaAdjust" } },
   { "Guilde et maître de classe", { "autoRecipes", "trainerAlert" } },
   { "Interface", { "minimap" } },
 }
@@ -448,6 +449,13 @@ local function itemDetail(d)
   end
   local price = id and ns.AHPrice and ns:AHPrice(id)
   if price then info.lines[#info.lines + 1] = { "Hôtel des ventes", ns.MoneyText(price) } end
+  -- Intelligence ajustée à ton usage du mana (si l'objet en a)
+  if db and db.stats and db.stats.INT and ns.ManaFactor then
+    local f, n, p = ns:ManaFactor()
+    if n and n >= 5 and f < 0.999 then
+      info.lines[#info.lines + 1] = { "Intelligence", string.format("comptée à %.0f %% (%d combats, %.0f %% finis sous 20 %% de mana)", f * 100, n, (p or 0) * 100) }
+    end
+  end
   if slots then
     local cur = {}
     for _, sl in ipairs(slots) do
