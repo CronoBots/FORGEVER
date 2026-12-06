@@ -585,12 +585,13 @@ function cfgCandidates(opts) {
   const out = {};
   for (const [key, si, slotId] of CFG) {
     const slot = si === null ? MH_SLOT : SLOTS[si];
-    const list = candidates(slot, opts);
+    const pk = opts.key ?? $("#profile").value;
+    const list = candidates(slot, opts).filter((x) => weaponStyleOk(x.it, key, pk));
     const top = list.slice(0, 12);
     // + les pièces de set disponibles pour cet emplacement (même moins bonnes seules)
     const seen = new Set(top.map((x) => x.it.id));
     for (const x of list) if (x.it.set_id && SETS.get(x.it.set_id)?.bonuses.some((b) => Object.keys(b.s || {}).length) && !seen.has(x.it.id)) { top.push(x); seen.add(x.it.id); }
-    out[key] = top.map((x) => x.it).filter((it) => weaponStyleOk(it, key, opts.key ?? $("#profile").value));
+    out[key] = top.map((x) => x.it);
   }
   return out;
 }
@@ -1181,7 +1182,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=8").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");
