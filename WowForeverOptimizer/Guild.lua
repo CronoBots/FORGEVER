@@ -114,19 +114,53 @@ local function profName(n) return PRIMARY[n] or SECONDARY[n] end
 -- Outils
 ---------------------------------------------------------------------------
 local function realm() return (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName() or ""):gsub("[%s%-]", "") end
+-- Nom complet « Nom-Royaume ». Sur Forever, il n'y a pas de royaume : la liste de la guilde et les messages
+-- donnent « Prénom Nom- » (tiret final, royaume vide) alors que UnitName ne rend que le prénom. On normalise.
 local function fullName(name)
   if not name or name == "" then return nil end
+  name = name:gsub("%-+$", "")
+  if name == "" then return nil end
   if name:find("-", 1, true) then return name end
-  return name .. "-" .. realm()
+  local r = realm()
+  return (r ~= "" and (name .. "-" .. r)) or name
 end
 ns.GuildFullName = fullName
 function ns.ShortName(full)
   if not full then return "?" end
+  full = tostring(full):gsub("%-+$", "")
   local n, r = full:match("^(.-)%-(.+)$")
   if n and r == realm() then return n end
   return full
 end
-local function me() return fullName(UnitName("player")) end
+-- Ton nom tel que la guilde le voit (prénom + nom sur Forever) : retrouvé dans la liste de la guilde
+local meCache, meFirst
+local function me()
+  local first = UnitName("player")
+  if not first then return nil end
+  if meCache and meFirst == first and GetNumGuildMembers and GetGuildRosterInfo then
+    -- Toujours dans la liste de la guilde ? (sinon on cherche à nouveau)
+    for i = 1, GetNumGuildMembers() or 0 do
+      local name = GetGuildRosterInfo(i)
+      if name and fullName(name) == meCache then return meCache end
+    end
+    meCache = nil
+  end
+  if IsInGuild and IsInGuild() and GetNumGuildMembers and GetGuildRosterInfo then
+    local _, myClass = UnitClass("player")
+    local lvl = UnitLevel("player")
+    local found, count = nil, 0
+    for i = 1, GetNumGuildMembers() or 0 do
+      local name, _, _, level, _, _, _, _, online, _, class = GetGuildRosterInfo(i)
+      local n = name and name:gsub("%-.*$", "")
+      if n and (n == first or n:sub(1, #first + 1) == first .. " ") and class == myClass and (online or level == lvl) then
+        found, count = fullName(name), count + 1
+      end
+    end
+    if count == 1 then meCache, meFirst = found, first; return found end
+  end
+  return fullName(first)
+end
+ns.GuildMe = me
 -- Heure du serveur (la même pour tous) : sert à ordonner les messages de joueurs différents
 local function now() return (GetServerTime and GetServerTime()) or time() end
 

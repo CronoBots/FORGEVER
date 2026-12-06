@@ -209,6 +209,8 @@ function ns:WriteSync()
   db.syncChars = db.syncChars or {}
   local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName() or ""):gsub("[%s%-]", "")
   local full = (UnitName("player") or "?") .. (realm ~= "" and ("-" .. realm) or "")
+  -- Même nom que dans la liste de la guilde (prénom + nom sur Forever), pour que le site relie les deux
+  if IsInGuild and IsInGuild() and ns.GuildMe then local okM, m = pcall(ns.GuildMe); if okM and ns.isStr(m) then full = m end end
   local okC, code = pcall(self.BuildExportString, self)
   if okC and ns.isStr(code) and code:match("^WFO2|") then db.syncChars[full] = code:gsub("[\"\\]", "") end
   -- Équipement et sacs : noms français et niveaux requis
