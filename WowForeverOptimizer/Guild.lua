@@ -1103,23 +1103,36 @@ function ns:GuildCrafters(query)
 end
 
 -- Export texte de la guilde (site compagnon, tableur)
+-- WFOG2 : les 13 champs de WFOG1, puis équipement, JcJ, étapes des accès, recettes, rang, date de la fiche
+local function clean(v) return (tostring(v or ""):gsub("[;\r\n|]", " ")) end
 function ns:GuildExport()
   local d = self:GuildDB()
   if not d then return "" end
-  local lines = { "WFOG1|" .. (guildName() or "") }
+  local lines = { "WFOG2|" .. clean(guildName()) .. "|" .. clean(realm()) .. "|" .. time() }
+  local roster = self:GuildRoster()
   for name, m in pairs(self:GuildMembers()) do
     local profs = {}
-    for _, p in ipairs(m.profs or {}) do profs[#profs + 1] = p.n .. ":" .. (p.r or 0) end
-    local att = {}
-    for _, a in ipairs(ns.ATTUNEMENTS) do att[#att + 1] = (m.att and m.att[a.key]) and "1" or "0" end
-    lines[#lines + 1] = table.concat({ name, m.class or "", m.race or "", m.level or 0, m.spec or "", m.role or "", m.ilvl or 0,
-      m.pct or 0, m.main or "", table.concat(att), m.avail or "", table.concat(profs, ","), m.note or "" }, ";")
+    for _, p in ipairs(m.profs or {}) do profs[#profs + 1] = clean(p.n) .. ":" .. (p.r or 0) end
+    local att, steps = {}, {}
+    for _, a in ipairs(ns.ATTUNEMENTS) do
+      att[#att + 1] = attOf(m, a.key) and "1" or ((m.att and m.att[a.key]) and "1" or "0")
+      steps[#steps + 1] = tostring(m.attStep and m.attStep[a.key] or 0)
+    end
+    local rec = {}
+    for prof, list in pairs(m.recipes or {}) do
+      if ns.isStr(list) and list ~= "" then rec[#rec + 1] = clean(prof) .. "~" .. list end
+    end
+    table.sort(rec)
+    local r = roster[name]
+    lines[#lines + 1] = table.concat({ clean(name), m.class or "", m.race or "", m.level or 0, clean(m.spec), m.role or "", m.ilvl or 0,
+      m.pct or 0, clean(m.main), table.concat(att), m.avail or "", table.concat(profs, ","), clean(m.note),
+      m.gear or "", m.pvp or "", table.concat(steps, ","), table.concat(rec, "/"), clean(r and r.rank), m.t or 0 }, ";")
   end
-  for _, e in pairs(d.events) do
+  for id, e in pairs(d.events) do
     if not e.cancel then
       local s = {}
-      for who, x in pairs(e.signups or {}) do if ST_OK[x.st] then s[#s + 1] = who .. ":" .. x.st .. ":" .. (x.role or "") end end
-      lines[#lines + 1] = "E;" .. table.concat({ e.raid or "", e.date or 0, e.by or "", e.note or "", table.concat(s, ",") }, ";")
+      for who, x in pairs(e.signups or {}) do if ST_OK[x.st] then s[#s + 1] = who .. ":" .. x.st .. ":" .. (x.role or "") .. ":" .. (x.char or "") end end
+      lines[#lines + 1] = "E;" .. table.concat({ clean(e.raid), e.date or 0, clean(e.by), clean(e.note), table.concat(s, ","), clean(e.id or id) }, ";")
     end
   end
   return table.concat(lines, "\n")

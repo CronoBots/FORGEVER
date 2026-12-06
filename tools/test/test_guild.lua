@@ -49,3 +49,22 @@ end
 WFOHubFrame.gquery = "15003"; ns:ShowHub("guild")
 print("disponibilité grille sam soirée :", clean(WFOHubFrame.grid and WFOHubFrame.grid.cells[17].text._text or "?"))
 print(ns:GuildExport():sub(1, 200))
+-- Export WFOG2 : en-tête, 19 champs par personnage, recettes et équipement présents, sortie avec son identifiant
+do
+  local ex = ns:GuildExport()
+  assert(ex:match("^WFOG2|"), "ÉCHEC en-tête WFOG2")
+  for line in ex:gmatch("[^\n]+") do
+    if not line:match("^WFOG") and not line:match("^E;") then
+      local n = select(2, line:gsub(";", "")) + 1
+      if n ~= 19 then print("ÉCHEC export : " .. n .. " champs") end
+      local f = {}
+      for x in (line .. ";"):gmatch("(.-);") do f[#f + 1] = x end
+      if f[1] == "Drakotan-Hurlesang" and not f[17]:match("~i15") then print("ÉCHEC export : recettes absentes") end
+      if f[14] == "" then print("ÉCHEC export : équipement absent") end
+    elseif line:match("^E;") then
+      local n = select(2, line:gsub(";", "")) + 1
+      if n ~= 7 then print("ÉCHEC export sortie : " .. n .. " champs") end
+    end
+  end
+  print("export WFOG2 vérifié")
+end
