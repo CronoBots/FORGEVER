@@ -1,5 +1,19 @@
 local ADDON, ns = ...
 
+-- Nom d'une faction : le jeu (deux API selon le client), puis les noms des recettes (« What's Training? »)
+function ns.FactionName(id)
+  if not id or id == 0 then return nil end
+  if C_Reputation and C_Reputation.GetFactionDataByID then
+    local ok, d = pcall(C_Reputation.GetFactionDataByID, id)
+    if ok and type(d) == "table" and ns.isStr(d.name) then return d.name end
+  end
+  if GetFactionInfoByID then
+    local ok, n = pcall(GetFactionInfoByID, id)
+    if ok and ns.isStr(n) then return n end
+  end
+  return ns.RECIPE_FACTIONS and ns.RECIPE_FACTIONS[id] or nil
+end
+
 -- Base d'objets intégrée (ItemsData.lua) : lecture, droit de porter, sources, meilleur objet en jeu par emplacement.
 
 local tonumber, pairs, ipairs, pcall, floor = tonumber, pairs, ipairs, pcall, math.floor
@@ -163,16 +177,12 @@ function ns:SourceText(d)
   elseif t == "c" then
     return "Artisanat : " .. (PROF[tonumber(a) or 0] or "métier")
   elseif t == "r" then
-    local name
-    if GetFactionInfoByID then
-      local ok, n = pcall(GetFactionInfoByID, tonumber(a) or 0)
-      if ok and ns.isStr(n) then name = n end
-    end
+    local name = ns.FactionName(tonumber(a) or 0)
     return "Réputation : " .. (name or ("faction " .. a)) .. " (" .. (REP[tonumber(b) or 0] or "?") .. ")"
   elseif t == "p" then
     return "JcJ"
   end
-  return "Source non précisée dans les fichiers du jeu"
+  return "Source inconnue"
 end
 
 -- Lien affichable : lien réel si le client connaît l'objet, sinon nom provisoire (et demande de chargement)

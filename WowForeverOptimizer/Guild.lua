@@ -383,6 +383,16 @@ function ns:UpdateMyRecord()
   local g = guildName()
   local chars = self:MyChars()
   local key = me()
+  -- Ancienne fiche au prénom seul (avant la lecture du nom complet de Forever) : fusionnée dans la fiche
+  -- au nom complet, et le choix « principal » suit
+  local short = UnitName("player")
+  if short and key ~= short and chars[short] and (chars[short].class == select(2, UnitClass("player"))) then
+    local old = chars[short]
+    chars[short] = nil
+    if not chars[key] then chars[key] = old
+    else for k, v in pairs(old) do if chars[key][k] == nil then chars[key][k] = v end end end
+    for gk, m in pairs(self.db.mains or {}) do if m == short then self.db.mains[gk] = key end end
+  end
   local rec = chars[key] or {}
   chars[key] = rec
   local _, class = UnitClass("player")

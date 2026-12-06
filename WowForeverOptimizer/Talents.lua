@@ -4,11 +4,148 @@ local ADDON, ns = ...
 -- (clic : +1, clic droit : -1), avec les règles du jeu : 5 points par palier dans l'arbre, prérequis au rang
 -- maximum, total = niveau - 9. Indique le prochain point à mettre et ce qui reste à placer.
 
+-- Forever : talents en arbre C_Traits (trois colonnes de spécialisation côte à côte, une case = 600 unités).
+-- On lit la configuration active, on range chaque nœud dans son arbre (groupes de positions X), son palier et
+-- sa colonne, ses rangs et ses prérequis (flèches entre nœuds). Lecture seule : rien n'est appris ni modifié.
+local function call(fn, ...)
+  if not fn then return nil end
+  local ok, a, b = pcall(fn, ...)
+  if ok then return a, b end
+end
+local function traitConfig()
+  local S = C_SpecializationInfo
+  if S and S.GetActiveSpecGroup and S.GetCombatConfigIDForSpecGroup then
+    local g = call(S.GetActiveSpecGroup)
+    local c = type(g) == "number" and call(S.GetCombatConfigIDForSpecGroup, g)
+    if type(c) == "number" then return c end
+  end
+  local c = C_ClassTalents and call(C_ClassTalents.GetActiveConfigID)
+  if type(c) == "number" then return c end
+end
+local function specName(i)
+  local _, _, classID = UnitClass("player")
+  if classID and GetSpecializationInfoForClassID then
+    local _, name = call(GetSpecializationInfoForClassID, classID, i)
+    if ns.isStr(name) then return name end
+  end
+  if GetTalentTabInfo then
+    local a, b = call(GetTalentTabInfo, i)
+    if ns.isStr(a) then return a end
+    if ns.isStr(b) then return b end
+  end
+  local _, class = UnitClass("player")
+  local fr = ({ WARRIOR = { "Armes", "Fureur", "Protection" }, PALADIN = { "Sacré", "Protection", "Vindicte" },
+    HUNTER = { "Maîtrise des bêtes", "Précision", "Survie" }, ROGUE = { "Assassinat", "Combat", "Finesse" },
+    PRIEST = { "Discipline", "Sacré", "Ombre" }, SHAMAN = { "Élémentaire", "Amélioration", "Restauration" },
+    MAGE = { "Arcanes", "Feu", "Givre" }, WARLOCK = { "Affliction", "Démonologie", "Destruction" },
+    DRUID = { "Équilibre", "Combat farouche", "Restauration" } })[class or ""]
+  return (fr and fr[i]) or ("Arbre " .. i)
+end
+local function entryInfo(config, entryID)
+  local e = entryID and call(C_Traits.GetEntryInfo, config, entryID)
+  local d = e and e.definitionID and call(C_Traits.GetDefinitionInfo, e.definitionID)
+  if not d then return nil end
+  local spell = d.spellID or d.overriddenSpellID
+  local name = (ns.isStr(d.overrideName) and d.overrideName ~= "") and d.overrideName or nil
+  if not name and spell then
+    name = (C_Spell and C_Spell.GetSpellName and call(C_Spell.GetSpellName, spell)) or (GetSpellInfo and call(GetSpellInfo, spell))
+  end
+  local icon = d.overrideIcon or (spell and ((C_Spell and C_Spell.GetSpellTexture and call(C_Spell.GetSpellTexture, spell)) or (GetSpellTexture and call(GetSpellTexture, spell))))
+  return name, icon, spell
+end
+
+-- Ce que le client a donné (gardé dans les données sauvegardées pour la mise au point)
+local function diag(k, v) if ns.db then ns.db.talentDiag = ns.db.talentDiag or {}; ns.db.talentDiag[k] = v end end
+
+function ns:TraitTrees()
+  diag("api", (C_Traits and C_Traits.GetConfigInfo and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo) and true or false)
+  if not (C_Traits and C_Traits.GetConfigInfo and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo) then return nil end
+  local config = traitConfig()
+  diag("config", config or false)
+  if not config then return nil end
+  local ci = call(C_Traits.GetConfigInfo, config)
+  diag("trees", type(ci) == "table" and type(ci.treeIDs) == "table" and #ci.treeIDs or false)
+  if type(ci) ~= "table" or type(ci.treeIDs) ~= "table" then return nil end
+  local nodes, treeID = {}, nil
+  for _, tid in ipairs(ci.treeIDs) do
+    for _, id in ipairs(call(C_Traits.GetTreeNodes, tid) or {}) do
+      local ni = call(C_Traits.GetNodeInfo, config, id)
+      if type(ni) == "table" and ni.ID and ni.ID ~= 0 and ni.posX and ni.posY and ni.isVisible ~= false then
+        local entry = (type(ni.activeEntry) == "table" and ni.activeEntry.entryID) or (ni.entryIDs and ni.entryIDs[1])
+        local name, icon, spell = entryInfo(config, entry)
+        if ns.isStr(name) then
+          nodes[#nodes + 1] = { id = ni.ID, x = ni.posX, y = ni.posY, name = name, icon = icon, spell = spell,
+            rank = ni.activeRank or ni.currentRank or 0, max = ni.maxRanks or 1, edges = ni.visibleEdges }
+        end
+      end
+    end
+    treeID = treeID or tid
+  end
+  diag("nodes", #nodes)
+  if #nodes == 0 then return nil end
+  -- Arbres : groupes de positions X séparés par un écart de plus d'une case et demie
+  table.sort(nodes, function(a, b) return a.x < b.x end)
+  local step
+  for i = 2, #nodes do
+    local dx = nodes[i].x - nodes[i - 1].x
+    if dx > 0 and (not step or dx < step) then step = dx end
+  end
+  step = step or 600
+  local groups, cur = {}, nil
+  for i, n in ipairs(nodes) do
+    if not cur or n.x - nodes[i - 1].x > step * 1.5 then cur = {}; groups[#groups + 1] = cur end
+    cur[#cur + 1] = n
+  end
+  local byId, trees = {}, {}
+  for ti, g in ipairs(groups) do
+    local minX, minY = math.huge, math.huge
+    for _, n in ipairs(g) do minX = math.min(minX, n.x); minY = math.min(minY, n.y) end
+    local t = { tab = ti, name = specName(ti), spent = 0, talents = {} }
+    for _, n in ipairs(g) do
+      local e = { tab = ti, index = n.id, name = n.name, icon = n.icon, spell = n.spell,
+        tier = math.floor((n.y - minY) / step + 0.5) + 1, column = math.floor((n.x - minX) / step + 0.5) + 1,
+        rank = n.rank, max = n.max, edges = n.edges }
+      t.spent = t.spent + e.rank
+      t.talents[#t.talents + 1] = e
+      byId[n.id] = e
+    end
+    t.icon = t.talents[1] and t.talents[1].icon
+    trees[#trees + 1] = t
+  end
+  diag("groups", #groups); diag("step", step)
+  -- Prérequis : flèche d'un nœud vers un autre
+  for _, e in pairs(byId) do
+    for _, ed in ipairs(type(e.edges) == "table" and e.edges or {}) do
+      local tgt = byId[ed.targetNode]
+      if tgt and tgt.tab == e.tab then tgt.prereq = { tier = e.tier, column = e.column } end
+    end
+    e.edges = nil
+  end
+  for _, t in ipairs(trees) do
+    table.sort(t.talents, function(a, b) if a.tier ~= b.tier then return a.tier < b.tier end return a.column < b.column end)
+  end
+  -- Points accordés par le jeu (dépensés + libres) : remplacent le calcul « niveau - 9 »
+  if C_Traits.GetTreeCurrencyInfo and treeID then
+    local list = call(C_Traits.GetTreeCurrencyInfo, config, treeID, false)
+    if type(list) == "table" and type(list[1]) == "table" then
+      local total
+      for _, c in ipairs(list) do
+        if type(c.quantity) == "number" then total = (total or 0) + c.quantity + (type(c.spent) == "number" and c.spent or 0) end
+      end
+      ns._traitBudget = total
+    end
+  end
+  return trees
+end
+
 -- Arbres : { { name, icon, spent, talents = { { tab, index, name, icon, tier, column, rank, max, prereq = {tier, column} } } } }
 function ns:TalentTrees()
   local trees = {}
+  -- Forever : arbre C_Traits ; sinon l'ancienne API (GetTalentInfo)
+  local tt = self:TraitTrees()
+  if tt and #tt > 0 then return tt end
   if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then return trees end
-  for tab = 1, GetNumTalentTabs() or 0 do
+  for tab = 1, call(GetNumTalentTabs) or 0 do
     local info = { pcall(GetTalentTabInfo, tab) }
     local name, icon, spent
     if info[1] then
@@ -29,7 +166,7 @@ function ns:TalentTrees()
       end
     end
     table.sort(t.talents, function(a, b) if a.tier ~= b.tier then return a.tier < b.tier end return a.column < b.column end)
-    trees[#trees + 1] = t
+    if #t.talents > 0 then trees[#trees + 1] = t end
   end
   return trees
 end
@@ -49,6 +186,7 @@ function ns:PlannedRank(e)
 end
 
 function ns:TalentBudget()
+  if ns._traitBudget and ns._traitBudget > 0 then return ns._traitBudget end
   return math.max(0, (UnitLevel("player") or 1) - 9)
 end
 

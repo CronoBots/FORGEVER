@@ -105,7 +105,7 @@ function ns:RecipeRep(r)
   local parts, ok = {}, false
   local fac = myFaction()
   for _, x in ipairs(r.rep) do
-    local name = ns.RECIPE_FACTIONS and ns.RECIPE_FACTIONS[x.id] or ("faction " .. x.id)
+    local name = ns.FactionName(x.id) or ("faction " .. x.id)
     local cur
     if GetFactionInfoByID then
       local okF, n, _, standing = pcall(GetFactionInfoByID, x.id)

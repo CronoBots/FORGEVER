@@ -42,10 +42,20 @@ function ns:PetStatus()
   end
   -- Techniques connues (grimoire du familier)
   s.spells = {}
-  local n = HasPetSpells and select(1, HasPetSpells()) or 0
-  for i = 1, n or 0 do
-    local okN, name, rank = pcall(GetSpellBookItemName or GetSpellName, i, BOOKTYPE_PET or "pet")
-    if okN and ns.isStr(name) then s.spells[#s.spells + 1] = { name = name, rank = ns.isStr(rank) and rank or nil } end
+  local SB = C_SpellBook
+  local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet
+  if SB and SB.HasPetSpells and SB.GetSpellBookItemName and bank then
+    local okH, n = pcall(SB.HasPetSpells)
+    for i = 1, (okH and tonumber(n)) or 0 do
+      local okN, name, sub = pcall(SB.GetSpellBookItemName, i, bank)
+      if okN and ns.isStr(name) then s.spells[#s.spells + 1] = { name = name, rank = (ns.isStr(sub) and sub ~= "") and sub or nil } end
+    end
+  else
+    local n = HasPetSpells and select(1, HasPetSpells()) or 0
+    for i = 1, n or 0 do
+      local okN, name, rank = pcall(GetSpellBookItemName or GetSpellName, i, BOOKTYPE_PET or "pet")
+      if okN and ns.isStr(name) then s.spells[#s.spells + 1] = { name = name, rank = ns.isStr(rank) and rank or nil } end
+    end
   end
   return s
 end
@@ -101,9 +111,11 @@ function ns:InitPet()
   if not self:IsHunter() then return end
   local f = CreateFrame("Frame")
   for _, ev in ipairs({ "CRAFT_SHOW", "CRAFT_UPDATE", "PET_STABLE_SHOW", "PET_STABLE_UPDATE", "UNIT_HAPPINESS", "UNIT_PET",
-    "PET_UI_UPDATE", "UNIT_PET_EXPERIENCE", "PLAYER_REGEN_ENABLED" }) do pcall(f.RegisterEvent, f, ev) end
-  f:SetScript("OnEvent", function(_, event)
-    if event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then C_Timer.After(0.2, function() pcall(ns.ReadBeastTraining, ns) end)
+    "PET_UI_UPDATE", "UNIT_PET_EXPERIENCE", "PLAYER_REGEN_ENABLED", "TRAINER_SHOW", "TRAINER_UPDATE", "CHAT_MSG_SYSTEM" }) do pcall(f.RegisterEvent, f, ev) end
+  f:SetScript("OnEvent", function(_, event, msg)
+    if event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then C_Timer.After(0.2, function() pcall(ns.ReadPetTrainer, ns) end)
+    elseif event == "CHAT_MSG_SYSTEM" then pcall(ns.OnLearnMessage, ns, msg); return
+    elseif event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then C_Timer.After(0.2, function() pcall(ns.ReadBeastTraining, ns) end)
     elseif event == "PET_STABLE_SHOW" or event == "PET_STABLE_UPDATE" then C_Timer.After(0.2, function() pcall(ns.ReadStable, ns) end)
     else pcall(checkHappiness) end
     if ns.RefreshHub then ns:RefreshHub("pet") end

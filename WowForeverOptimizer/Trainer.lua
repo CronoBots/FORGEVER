@@ -5,6 +5,22 @@ local ADDON, ns = ...
 -- Un sort est « à apprendre » s'il est de ton niveau ou en dessous, pas encore connu, et si ses prérequis
 -- (rang précédent, talent, faction, race) sont remplis.
 
+-- Techniques de familier (chasseur) : apprises chez le dresseur de familiers, pas chez le maître de classe.
+-- Liste : « What's Training? » (Camelot/HunterPets.lua, licence MIT). Connues : lues dans la fenêtre du dresseur
+-- (dans Forever, elle liste les techniques déjà apprises) et dans le message « Vous avez appris… ».
+ns.PET_ABILITY = {}
+for _, id in ipairs({ 4187, 24545, 4188, 24549, 4189, 24550, 24493, 23992, 24446, 14917, 24492, 24488, 4190, 24551, 24497, 24439, 24447, 4191, 14918, 24552, 24502, 24505, 4192, 24553, 24500, 24444, 24448, 14919, 24503, 24506, 4193, 24554, 4194, 24555, 24501, 24445, 24449, 14920, 24504, 24507, 5041, 24629, 5042, 14921, 24630 }) do ns.PET_ABILITY[id] = true end
+
+local function petKnownDB()
+  if not ns.db then return {} end
+  ns.db.petKnown = ns.db.petKnown or {}
+  local k = ns.charKey or "?"
+  ns.db.petKnown[k] = ns.db.petKnown[k] or {}
+  return ns.db.petKnown[k]
+end
+function ns:PetAbilityKnown(id) return petKnownDB()[id] == true end
+function ns:PetTrainerSeen() return petKnownDB()._seen end
+
 local parsed = {}
 local function entries(class)
   if parsed[class] then return parsed[class] end
@@ -23,6 +39,7 @@ local function entries(class)
 end
 
 local function known(id)
+  if ns.PET_ABILITY[id] and petKnownDB()[id] then return true end
   if not id then return true end
   if IsPlayerSpell then local ok, v = pcall(IsPlayerSpell, id); if ok and v then return true end end
   if IsSpellKnown then local ok, v = pcall(IsSpellKnown, id); if ok and v then return true end end
@@ -52,6 +69,7 @@ function ns:TrainerList(ahead)
   local all = entries(class)
   local learnable = {}
   local now, soon, costNow = {}, {}, 0
+  local petNow, petCost = {}, 0
   -- Deux passes : un rang peut dépendre d'un rang du même niveau qui sera appris en même temps
   for _, e in ipairs(all) do
     local ok = (not e.fac or e.fac == fac) and (not e.race or e.race == raceID)
@@ -63,7 +81,9 @@ function ns:TrainerList(ahead)
     if e._ok then
       local reqOk = true
       for _, r in ipairs(e.req) do if not known(r) and not learnable[r] then reqOk = false end end
-      if e.lvl <= level then
+      if ns.PET_ABILITY[e.id] then
+        if e.lvl <= level and reqOk then petNow[#petNow + 1] = e; petCost = petCost + e.cost end
+      elseif e.lvl <= level then
         if reqOk then now[#now + 1] = e; costNow = costNow + e.cost end
       elseif e.lvl <= level + (ahead or 4) then
         soon[#soon + 1] = e
@@ -72,7 +92,29 @@ function ns:TrainerList(ahead)
   end
   table.sort(now, function(a, b) if a.lvl ~= b.lvl then return a.lvl < b.lvl end return a.id < b.id end)
   table.sort(soon, function(a, b) if a.lvl ~= b.lvl then return a.lvl < b.lvl end return a.id < b.id end)
-  return now, soon, costNow
+  table.sort(petNow, function(a, b) if a.lvl ~= b.lvl then return a.lvl < b.lvl end return a.id < b.id end)
+  return now, soon, costNow, petNow, petCost
+end
+
+-- Dresseur de familiers ouvert : chaque technique listée est connue
+function ns:ReadPetTrainer()
+  if not (C_Trainer and C_Trainer.GetTrainerType and Enum and Enum.TrainerType and C_TooltipInfo and C_TooltipInfo.GetTrainerService) then return end
+  local okT, kind = pcall(C_Trainer.GetTrainerType)
+  if not (okT and kind == Enum.TrainerType.Pet) then return end
+  local d = petKnownDB()
+  for i = 1, (GetNumTrainerServices and GetNumTrainerServices()) or 0 do
+    local ok, tip = pcall(C_TooltipInfo.GetTrainerService, i)
+    if ok and type(tip) == "table" and tonumber(tip.id) then d[tonumber(tip.id)] = true end
+  end
+  d._seen = time()
+end
+
+-- « Vous avez appris : [lien] » : une technique de familier apprise
+function ns:OnLearnMessage(msg)
+  if type(msg) ~= "string" then return end
+  if issecretvalue and issecretvalue(msg) then return end
+  local id = tonumber(msg:match("|Hspell:(%d+)"))
+  if id and ns.PET_ABILITY[id] then petKnownDB()[id] = true end
 end
 
 -- Au passage de niveau : rappel dans le chat

@@ -61,7 +61,7 @@ local DETAIL_PAGES = {
   instances = "Choisis un objet pour voir ce qu'il te rapporte.",
   upcoming = "Choisis un objet pour voir ce qu'il te rapporte.",
 }
-local SEARCH_HINTS = { guildBank = "Chercher un membre ou un objet…", instances = "Chercher un donjon ou un raid…", bags = "Chercher un objet sur tes personnages…", lookup = "Chercher un objet du jeu…", settings = "Chercher un réglage…", guild = "Chercher une recette ou un métier…" }
+local SEARCH_HINTS = { guildBank = "Chercher un membre ou un objet…", instances = "Chercher un donjon ou un raid…", bags = "Chercher sur tes persos…", lookup = "Chercher un objet du jeu…", settings = "Chercher un réglage…", guild = "Chercher une recette ou un métier…" }
 -- Réglages : sections et icônes (une option nouvelle sans section va dans « Autres »)
 local OPTION_SECTIONS = {
   { "Infobulles et repères", { "tooltip", "tooltipSpecs", "npcLoot", "bagArrows", "charSheet" } },
@@ -540,7 +540,12 @@ local function rowOnClick(self, button)
   end
   if d.onClick then d.onClick() return end
   if hub.detailOn and (d.id or d.link) then
+    -- Le panneau de détail n'apparaît qu'avec une ligne choisie (la liste prend toute la largeur sinon) ;
+    -- re-clic sur la ligne choisie : panneau refermé
+    if hub.detailShown and hub.selKey == rowKey(d) then hub.selKey = false; ns:ShowHub(hub.page) return end
+    local relayout = not hub.detailShown
     hub.selKey, hub.selData = rowKey(d), d
+    if relayout then ns:ShowHub(hub.page) return end
     showDetail(d)
     for _, r in ipairs(hub.rows) do if r:IsShown() then paintRow(r) end end
   end
@@ -869,6 +874,7 @@ local function build()
   tinsert(UISpecialFrames, "WFOHubFrame")
   -- Champs lus avant d'être remplis (false plutôt que nil)
   f.selKey, f.selData, f.detailOn, f.detailEmpty, f.thumb = false, false, false, false, false
+  f.detailShown = false
   f.attOpen, f.attKind = {}, "all" -- harmonisations : chaînes dépliées, filtre
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "log"
@@ -1225,10 +1231,46 @@ local function toolButton(i, label, w, onClick, active)
   return b
 end
 
+-- Barre d'onglets trop longue pour la fenêtre : marges et écarts réduits, puis texte un peu plus petit
+local function fitToolbar()
+  local avail = hub.toolbar:GetWidth()
+  if not (ns.isNum(avail) and avail > 0) then return end
+  local shown = {}
+  for i, b in ipairs(hub.toolButtons) do
+    if b:IsShown() then shown[#shown + 1] = b end
+    if b.text.SetScale then b.text:SetScale(1) end
+  end
+  local function total(pad, gapMul)
+    local w = 0
+    for i, b in ipairs(shown) do
+      local tw = (b.text:GetStringWidth() or 0) * (b.text.GetScale and b.text:GetScale() or 1)
+      w = w + tw + pad(b)
+      if i > 1 then local p = shown[i - 1]; w = w + ((b.style ~= p.style) and 14 or (b.style == "tab" and 2 or 6)) * gapMul end
+    end
+    return w
+  end
+  local normal = function(b) return b.style == "tab" and 22 or 28 end
+  if total(normal, 1) <= avail then return end
+  local tight = function(b) return b.style == "tab" and 12 or 16 end
+  local scale = 1
+  if total(tight, 0.5) > avail then
+    scale = 0.88
+    for _, b in ipairs(shown) do if b.text.SetScale then b.text:SetScale(scale) end end
+  end
+  for i, b in ipairs(shown) do
+    b:SetWidth(math.ceil((b.text:GetStringWidth() or 0) * scale + tight(b)))
+    if i > 1 then
+      local p = shown[i - 1]
+      b:ClearAllPoints()
+      b:SetPoint("LEFT", p, "RIGHT", math.floor(((b.style ~= p.style) and 14 or (b.style == "tab" and 2 or 6)) * 0.5), 0)
+    end
+  end
+end
+
 local function placeList(top)
   hub.scroll:ClearAllPoints()
   hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, top or LIST_TOP)
-  hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", hub.detailOn and -(DETAIL_W + DETAIL_GAP + 16) or -16, 0)
+  hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", hub.detailShown and -(DETAIL_W + DETAIL_GAP + 16) or -16, 0)
 end
 
 local function showRows(list, emptyText)
@@ -1236,7 +1278,7 @@ local function showRows(list, emptyText)
   for _, r in ipairs(hub.rows) do r:Hide() end
   hub.free:SetText("")
   local width = hub.scroll:GetWidth()
-  if not (ns.isNum(width) and width > 0) then width = BODY_W - 16 - (hub.detailOn and (DETAIL_W + DETAIL_GAP) or 0) end
+  if not (ns.isNum(width) and width > 0) then width = BODY_W - 16 - (hub.detailShown and (DETAIL_W + DETAIL_GAP) or 0) end
   content:SetWidth(width)
   local y = 0
   hub.selData = false
@@ -1433,9 +1475,9 @@ PAGE_FUNCS.ah = function()
   local byValue = ns.db.ahSort == "value"
   hub.pageTitle:SetText("Hôtel des ventes")
   hub.pageSub:SetText((ns:IsAHOpen() and "Hôtel des ventes ouvert : lance le scan pour lire les objets équipables en vente."
-    or ((t and t > 0) and ("Dernier scan : " .. date("%d/%m à %H:%M", t) .. ". Ouvre l'hôtel des ventes pour le mettre à jour.")
+    or ((t and t > 0) and ("Scan du " .. date("%d/%m à %H:%M", t) .. " (ouvre l'HV pour l'actualiser).")
     or "Ouvre l'hôtel des ventes (commissaire-priseur), puis lance le scan."))
-    .. " Choisis ton budget : l'addon propose le meilleur achat qui y tient.")
+    .. " Le budget choisit le meilleur achat.")
   clearToolbar()
   local b = toolButton(1, ns:IsScanning() and "Scan en cours…" or "Scanner", 90, function() ns:ScanAH() end, ns:IsAHOpen())
   b:SetUsable(ns:IsAHOpen() and not ns:IsScanning())
@@ -1510,7 +1552,7 @@ PAGE_FUNCS.progress = function()
 end
 
 PAGE_FUNCS.trainer = function()
-  local now, soon, cost = ns:TrainerList(6)
+  local now, soon, cost, petNow = ns:TrainerList(6)
   hub.pageTitle:SetText("Maître de classe")
   hub.pageSub:SetText(#now > 0 and string.format("%d sort%s à apprendre maintenant pour %s (prix de base : les réductions de réputation s'appliquent chez le maître).",
     #now, #now > 1 and "s" or "", ns.MoneyText(cost)) or "Rien à apprendre pour l'instant. Les prochains sorts sont listés ci-dessous.")
@@ -1524,6 +1566,11 @@ PAGE_FUNCS.trainer = function()
   end
   for _, e in ipairs(now) do list[#list + 1] = row(e, "|cff00ff00À apprendre|r · ") end
   for _, e in ipairs(soon) do list[#list + 1] = row(e, "|cffaaaaaaBientôt|r · ") end
+  if petNow and #petNow > 0 then
+    list[#list + 1] = { title = string.format("%d technique%s de familier chez le dresseur de familiers", #petNow, #petNow > 1 and "s" or ""), quality = 1,
+      icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Détail dans la page Familier", noWish = true,
+      onClick = function() ns:ShowHub("pet") end }
+  end
   showRows(list, "Aucune donnée de maître pour ta classe.")
 end
 
@@ -1632,9 +1679,13 @@ PAGE_FUNCS.pet = function()
   if s then
     hub.pageSub:SetText(string.format("%s · %s niveau %s", s.name or "?", s.family or "", s.level or "?"))
     list[#list + 1] = { header = "État" }
-    list[#list + 1] = { title = "Bonheur : " .. (ns.PET_HAPPY[s.happy] or "?"), quality = 1,
-      titleColor = s.happy == 3 and { 0.3, 1, 0.4 } or (s.happy == 2 and { 1, 0.82, 0 } or { 1, 0.4, 0.4 }),
-      icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Il " .. (ns.PET_HAPPY_DMG[s.happy] or "") .. ". Régime : " .. table.concat(s.foods or {}, ", ") }
+    -- Bonheur : seulement si le client le donne (Forever n'a plus de bonheur ni de régime)
+    if s.happy then
+      local foods = (s.foods and #s.foods > 0) and (" Régime : " .. table.concat(s.foods, ", ") .. ".") or ""
+      list[#list + 1] = { title = "Bonheur : " .. (ns.PET_HAPPY[s.happy] or "?"), quality = 1,
+        titleColor = s.happy == 3 and { 0.3, 1, 0.4 } or (s.happy == 2 and { 1, 0.82, 0 } or { 1, 0.4, 0.4 }),
+        icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Il " .. (ns.PET_HAPPY_DMG[s.happy] or "") .. "." .. foods }
+    end
     if s.loyalty then list[#list + 1] = { title = tostring(s.loyalty), quality = 1, icon = "Interface\\Icons\\Spell_Nature_Reincarnation",
       sub = (s.loyaltyRate and s.loyaltyRate > 0) and "La loyauté monte (familier content)" or ((s.loyaltyRate and s.loyaltyRate < 0) and "|cffff6060La loyauté baisse : nourris-le|r" or "Loyauté stable") } end
     if s.xpMax and s.xpMax > 0 then list[#list + 1] = { title = string.format("Expérience : %d / %d", s.xp or 0, s.xpMax), quality = 1,
@@ -1647,6 +1698,17 @@ PAGE_FUNCS.pet = function()
     end
   else
     hub.pageSub:SetText("Aucun familier appelé.")
+  end
+  -- Techniques à apprendre chez le dresseur de familiers (données du maître de classe)
+  local _, _, _, petNow, petCost = ns:TrainerList(0)
+  if petNow and #petNow > 0 then
+    local seen = ns:PetTrainerSeen()
+    list[#list + 1] = { header = "À apprendre chez le dresseur de familiers" .. (seen and "" or " (ouvre-le une fois pour vérifier)"), count = #petNow }
+    for _, e in ipairs(petNow) do
+      local name, rank = ns:SpellLabel(e.id)
+      list[#list + 1] = { spellID = e.id, title = name .. (rank and (" (" .. rank .. ")") or ""), quality = 1, icon = ns:SpellIcon(e.id),
+        sub = "niveau " .. e.lvl, right = ns.MoneyText(e.cost), noWish = true }
+    end
   end
   local avail, later = {}, {}
   for _, t in ipairs(d.training or {}) do
@@ -1747,7 +1809,7 @@ PAGE_FUNCS.chars = function()
   local list = {}
   for key, c in pairs(ns.db.chars or {}) do
     local col = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
-    list[#list + 1] = { title = key, quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Human_01",
+    list[#list + 1] = { title = ns.ShortName(key), quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Human_01",
       sub = string.format("Niveau %s · %s · dernière connexion %s", c.level or "?", c.spec or "?", c.t and date("%d/%m", c.t) or "?"),
       right = string.format("%.0f %%", c.pct or 0), right2 = string.format("iLvl %.1f", c.ilvl or 0), pct = c.pct,
       rightColor = col and { col.r, col.g, col.b } or nil, _k = c.ilvl or 0 }
@@ -1825,7 +1887,7 @@ PAGE_FUNCS.lookup = function()
   hub.lookMine = hub.lookMine == nil and true or hub.lookMine
   toolButton(1, "Seulement pour moi", 140, function() hub.lookMine = not hub.lookMine; resetScroll(); ns:ShowHub("lookup") end, hub.lookMine)
   local q = ns.Fold(hub.query)
-  if #q < 3 then showRows({}, "Tape au moins 3 lettres dans la recherche en haut (ex. « crown », « dague », « Valthalak »).") return end
+  if #q < 3 then showRows({}, "Tape au moins 3 lettres dans la recherche en haut (ex. « dague »).") return end
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   -- Nom français : seulement s'il est déjà en cache (sinon GetItemInfo interroge le serveur pour chacun des
   -- milliers d'objets de la base, à chaque lettre tapée)
@@ -1862,7 +1924,7 @@ end
 ---------------------------------------------------------------------------
 -- Guilde
 ---------------------------------------------------------------------------
-local GTABS = { { "overview", "Vue d'ensemble" }, { "members", "Membres" }, { "avail", "Disponibilités" }, { "events", "Sorties" },
+local GTABS = { { "overview", "Résumé" }, { "members", "Membres" }, { "avail", "Dispos" }, { "events", "Sorties" },
   { "crafts", "Métiers" }, { "att", "Accès" }, { "bank", "Banque" }, { "me", "Ma fiche" }, { "export", "Export" } }
 local STATUS = { Y = "|cff00ff00Présent|r", M = "|cffffd100Peut-être|r", N = "|cffff4040Absent|r" }
 local NEXT_STATUS = { Y = "M", M = "N", N = "Y" }
@@ -2381,7 +2443,7 @@ GUILD_TABS.me = function()
     onClick = function() editPopup("WFO_GUILD_NOTE", "Ta note pour la guilde (60 caractères) :", function(t) ns:SetMyNote(t); ns:ShowHub("guild") end) end }
   list[#list + 1] = { title = "Rang minimum des officiers", quality = 1, icon = "Interface\\Icons\\INV_Misc_Key_03",
     -- Réglé par le maître de guilde seul, et diffusé à toute la guilde
-    sub = "Les rangs 0 à " .. (ns:GuildDB().officerRank or 1) .. " créent et annulent les sorties (0 = maître de guilde)."
+    sub = "Rangs 0 à " .. (ns:GuildDB().officerRank or 1) .. " : créent et annulent les sorties (0 = maître)."
       .. (ns:CanSetOfficerRank() and " Clic pour changer." or " Réglé par le maître de guilde."),
     right = tostring(ns:GuildDB().officerRank or 1),
     onClick = ns:CanSetOfficerRank() and function() ns:SetOfficerRank(((ns:GuildDB().officerRank or 1) + 1) % 4); ns:ShowHub("guild") end or nil }
@@ -2418,8 +2480,9 @@ local function itemEntries(list, items, limit, prefix)
   for i, x in ipairs(items) do
     if i > (limit or 99) then break end
     local d = x.d
-    local sub = (prefix or "") .. "niv. " .. (d.req or 1) .. " · iLvl " .. (d.ilvl or 0)
-    if not x.wear then sub = sub .. " · |cff999999pas pour ta classe|r"
+    -- Niveau requis seulement s'il compte (les récompenses de quête sont souvent « niveau 1 »)
+    local sub = (prefix or "") .. (((d.req or 0) > 1) and ("niv. " .. d.req .. " · ") or "") .. "iLvl " .. (d.ilvl or 0)
+    if not x.wear then sub = sub .. " · |cff999999autre classe|r"
     elseif not ns:IsOpen(d) then sub = sub .. " · |cffff8000" .. ns.OpenDateText(d) .. "|r" end
     local e = { id = d.id, sub = sub }
     if x.wear and x.gain > 0.05 then
@@ -2510,7 +2573,7 @@ PAGE_FUNCS.instances = function()
     return
   end
   hub.pageTitle:SetText("Donjons et raids")
-  hub.pageSub:SetText("Chaque instance avec ses niveaux, son ouverture et le nombre d'objets qui t'améliorent. Clic : butin boss par boss et quêtes.")
+  hub.pageSub:SetText("Niveaux, ouverture et objets qui t'améliorent. Clic : butin par boss et quêtes.")
   local filters = { { "level", "À mon niveau" }, { "d", "Donjons" }, { "r", "Raids" }, { "soon", "À venir" } }
   for i, f in ipairs(filters) do
     toolButton(i, f[2], 80, function() hub.instFilter = f[1]; resetScroll(); ns:ShowHub("instances") end, hub.instFilter == f[1])
@@ -2613,7 +2676,7 @@ end
 PAGE_FUNCS.bags = function()
   clearToolbar()
   hub.pageTitle:SetText("Sacs et banque")
-  hub.pageSub:SetText("Tes personnages : or, place libre, et tous leurs objets (sacs et banque). Recherche en haut. Les infobulles indiquent qui possède quoi.")
+  hub.pageSub:SetText("Or, place libre et objets de tes personnages (sacs et banque). Les infobulles disent qui possède quoi.")
   toolButton(1, "Trier les sacs", 100, function() ns:SortBags() end)
   toolButton(2, "Trier la banque", 110, function() ns:SortBank() end)
   if ns.HasGuildBank and IsInGuild and IsInGuild() then
@@ -2766,7 +2829,7 @@ PAGE_FUNCS.guild = function()
       events = "Clic sur une sortie : Présent → Peut-être → Absent. Les officiers créent les sorties.",
       crafts = "Tape un objet ou un métier pour savoir qui peut le fabriquer.",
       att = "Clés et harmonisations des personnages niv. 55+, avec l'étape atteinte. Clic : ta chaîne · clic droit : corriger.",
-      bank = "Dépôts et retraits de la banque de guilde (journaux du jeu gardés en entier) et du personnage banque (courrier, échanges). Envoyé au site." })[tab] or "")
+      bank = "Dépôts et retraits : banque de guilde et personnage banque (courrier, échanges). Envoyé au site." })[tab] or "")
   end
   if not GUILD_TABS[tab] then hub.gtab, tab = "members", "members" end
   local list, empty = GUILD_TABS[tab]()
@@ -2800,7 +2863,10 @@ local function auditLayout(err)
         if okT and trunc then kind = "coupé"
         elseif w > 0 and need > w + 2 and (fs.GetNumLines and fs:GetNumLines() or 1) <= 1 then kind = "coupé" end
         local fl, fr, ft, fb = fs:GetLeft(), fs:GetRight(), fs:GetTop(), fs:GetBottom()
-        if not kind and fl and (fl < L - 1 or fr > R + 1 or ft > T + 1 or fb < B - 1) then kind = "hors fenêtre" end
+        -- Lignes de liste défilées hors de vue : rognées par le défilement, pas un défaut
+        local offscreen = ft and (fb > T or ft < B)
+        if offscreen then kind = nil
+        elseif not kind and fl and (fl < L - 1 or fr > R + 1) then kind = "hors fenêtre" end
         if kind and #issues < 60 then
           issues[#issues + 1] = string.format("%s | %s | besoin %.0f / place %.0f | x=%.0f y=%.0f",
             kind, plain:sub(1, 90), need, w, (fl or 0) - L, T - (ft or 0))
@@ -2842,7 +2908,8 @@ function ns:ShowHub(page)
   if hub.grid then hub.grid:Hide() end
   hub.armory:Hide()
   hub.scroll:Show()
-  if hub.detailOn then hub.detail:Show() else hub.detail:Hide() end
+  hub.detailShown = hub.detailOn and (hub.page == "gear" or hub.selKey) and true or false
+  if hub.detailShown then hub.detail:Show() else hub.detail:Hide() end
   placeList(LIST_TOP)
   local profile = self:GetProfile()
   hub.subtitle:SetText("Optimizer  ·  " .. (UnitName("player") or "") .. "  ·  " .. profile.name)
@@ -2855,7 +2922,14 @@ function ns:ShowHub(page)
   updateBadges()
   if not hub:IsShown() then hub:Show(); if hub.Raise then hub:Raise() end end
   local ok, err = pcall(PAGE_FUNCS[hub.page])
+  -- Ligne choisie disparue de la liste : panneau refermé, liste reposée en pleine largeur
+  if ok and hub.detailShown and hub.page ~= "gear" and not hub.selData then
+    hub.selKey, hub.detailShown = false, false
+    hub.detail:Hide(); placeList(LIST_TOP)
+    ok, err = pcall(PAGE_FUNCS[hub.page])
+  end
   if not ok then showText("|cffff4040Erreur :|r " .. tostring(err)) end
+  pcall(fitToolbar)
   -- Auto-inspection après pose des polices (la largeur des textes n'est juste qu'une fois affichés)
   if C_Timer then
     hub.auditToken = (hub.auditToken or 0) + 1
@@ -2868,7 +2942,7 @@ function ns:ShowHub(page)
       local key = pageKey()
       C_Timer.After(1, function()
         if hub.auditToken ~= tok or not hub:IsShown() then return end
-        if key == hub.lastShot and (GetTime() - (hub.lastShotT or 0)) < 15 then return end
+        if key == hub.lastShot and (GetTime() - (hub.lastShotT or 0)) < 2 then return end
         if (hub.shots or 0) >= 80 then return end
         hub.lastShot, hub.lastShotT, hub.shots = key, GetTime(), (hub.shots or 0) + 1
         pcall(Screenshot)
@@ -2881,7 +2955,7 @@ function ns:ShowHub(page)
     C_Timer.After(0.15, function() hub.fontPending = false; pcall(refreshFonts) end)
   end
   -- Détail : la ligne choisie si elle est toujours dans la liste (la page Équipement gère le sien)
-  if hub.detailOn and hub.page ~= "gear" then
+  if hub.detailShown and hub.page ~= "gear" then
     if hub.selData then showDetail(hub.selData) else setDetail(nil) end
   end
 end
@@ -2930,5 +3004,5 @@ function ns:RefreshHubItems()
     if r:IsShown() and r.data then fillRow(r, r.data) end
   end
   if hub.page == "gear" then updateArmory()
-  elseif hub.detailOn and hub.selData then showDetail(hub.selData) end
+  elseif hub.detailShown and hub.selData then showDetail(hub.selData) end
 end

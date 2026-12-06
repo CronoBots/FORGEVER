@@ -294,9 +294,7 @@ function ns:GuideText(tab)
     local profile = self:GetProfile()
     add("|cffffd100" .. profile.name .. "|r  niveau " .. (UnitLevel("player") or "?"))
     add(string.format("Score porté : |cffffffff%.0f|r  ·  meilleur possible en jeu : |cff00ff00%.0f|r", p.score, p.best))
-    local bar, filled = {}, math.floor(p.pct / 5 + 0.5)
-    for i = 1, 20 do bar[i] = i <= filled and "|cff00ff00=|r" or "|cff444444=|r" end
-    add(string.format("Avancement : [%s] |cffffffff%.0f %%|r", table.concat(bar), p.pct))
+    add(string.format("Avancement : |cffffffff%.0f %%|r du meilleur possible", p.pct))
     add(string.format("Emplacements déjà au meilleur objet disponible : %d / %d", p.slotsBest, p.slotsTotal))
     add(string.format("iLvl moyen : %.1f  ·  sans enchantement : %d", p.ilvl, #self:MissingEnchants()))
     -- prochains objectifs : les plus gros gains, toutes sources confondues
