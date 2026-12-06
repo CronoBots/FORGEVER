@@ -276,7 +276,7 @@ function ns:GuildBankExport()
   if not (IsInGuild and IsInGuild()) then return nil end
   local b = self:GBank()
   if #b.log == 0 and next(b.contents) == nil then return nil end
-  local function clean(s) return tostring(s or ""):gsub("[;|\r\n\"\\%^]", " ") end
+  local function clean(s) return (tostring(s or ""):gsub("[;|\r\n\"\\%^]", " ")) end
   local lines = { "WFOB1|" .. clean(realmKey()) .. "|" .. time() .. "|" .. (GetLocale and GetLocale() or "") }
   for src, c in pairs(b.contents) do
     local parts = {}
