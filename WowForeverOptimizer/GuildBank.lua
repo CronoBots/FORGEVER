@@ -193,15 +193,14 @@ local function hookMail()
   if TakeInboxItem then hooksecurefunc("TakeInboxItem", function(i, a) pcall(fromInbox, i, a) end) end
   if TakeInboxMoney then hooksecurefunc("TakeInboxMoney", function(i) pcall(fromInbox, i, nil) end) end
   if AutoLootMailItem then
-    -- Tout prendre : on note avant que le message ne disparaisse
-    local orig = AutoLootMailItem
-    AutoLootMailItem = function(i, ...)
+    -- Tout prendre : simple écoute après l'appel (jamais de remplacement d'une fonction du jeu, qui « contaminerait »
+    -- l'interface de Blizzard) ; le serveur retire le message après coup, il est encore lisible à cet instant
+    hooksecurefunc("AutoLootMailItem", function(i)
       pcall(function()
         for a = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do if GetInboxItemLink(i, a) then fromInbox(i, a) end end
         fromInbox(i, nil)
       end)
-      return orig(i, ...)
-    end
+    end)
   end
   -- Envoi : retrait au profit du destinataire
   if SendMail then
