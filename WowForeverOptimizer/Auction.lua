@@ -44,9 +44,52 @@ local function setStatus(text)
   if ns.RefreshHub then ns:RefreshHub("ah") end
 end
 
+-- Historique : prix le plus bas de chaque jour, 14 jours au plus (« jour:prix,jour:prix »)
+local HIST_DAYS = 14
+local function recordHistory(data)
+  data.hist = data.hist or {}
+  local day = math.floor(time() / 86400)
+  for id, p in pairs(data.prices) do
+    local h, out, found = data.hist[id] or "", {}, false
+    for d, v in h:gmatch("(%d+):(%d+)") do
+      d, v = tonumber(d), tonumber(v)
+      if d == day then v = math.min(v, math.floor(p.p)); found = true end
+      if day - d < HIST_DAYS then out[#out + 1] = d .. ":" .. v end
+    end
+    if not found then out[#out + 1] = day .. ":" .. math.floor(p.p) end
+    data.hist[id] = table.concat(out, ",")
+  end
+end
+
+-- Moyenne des jours précédents (sans aujourd'hui), nombre de jours, prix le plus bas vu
+function ns:AHHistory(id)
+  local data = self.db and self.db.ah and self.db.ah[realmKey()]
+  local h = data and data.hist and data.hist[id]
+  if not h then return nil end
+  local today = math.floor(time() / 86400)
+  local sum, n, low = 0, 0, nil
+  for d, v in h:gmatch("(%d+):(%d+)") do
+    d, v = tonumber(d), tonumber(v)
+    if d ~= today then sum, n = sum + v, n + 1 end
+    low = low and math.min(low, v) or v
+  end
+  if n == 0 then return nil, 0, low end
+  return sum / n, n, low
+end
+
+-- Bonne affaire : au moins 20 % sous la moyenne d'au moins 3 jours
+function ns:AHDeal(id, price)
+  local avg, n = self:AHHistory(id)
+  if not (avg and n >= 3 and price and price > 0) then return nil, avg end
+  local pct = (avg - price) / avg * 100
+  if pct >= 20 then return pct, avg end
+  return nil, avg
+end
+
 local function finish(data, count)
   scanning = false
   data.t = time()
+  pcall(recordHistory, data)
   ahFrame:UnregisterAllEvents()
   ahFrame:SetScript("OnUpdate", nil)
   setStatus(string.format("Scan terminé : %d offres lues", count))
@@ -213,7 +256,8 @@ function ns:AHUpgrades()
     if d and self:CanWear(d) then
       local diff, pct, where = self:UpgradeGain("wfo:" .. id)
       if diff and diff > 0.05 then
-        out[#out + 1] = { id = id, d = d, price = p.p, count = p.n, gain = diff, pct = pct, where = where }
+        local deal, avg = self:AHDeal(id, p.p)
+        out[#out + 1] = { id = id, d = d, price = p.p, count = p.n, gain = diff, pct = pct, where = where, deal = deal, avg = avg }
       end
     end
   end

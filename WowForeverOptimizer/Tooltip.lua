@@ -102,6 +102,17 @@ local function OnTooltipItem(tooltip)
   if ns.NoteItem then pcall(ns.NoteItem, ns, link) end
   -- Quantités sur tes personnages et dans la banque de guilde (tous les objets, pas seulement l'équipement)
   if ns.AddCountLines then pcall(ns.AddCountLines, ns, tooltip, tonumber(link:match("item:(%d+)"))) end
+  -- Prix à l'hôtel des ventes (dernier scan) et moyenne des jours précédents
+  if ns.db and ns.AHPrice then
+    local id = tonumber(link:match("item:(%d+)"))
+    local okP, price = pcall(ns.AHPrice, ns, id)
+    if okP and price then
+      local okD, deal, avg = pcall(ns.AHDeal, ns, id, price)
+      tooltip:AddDoubleLine("|cff33ccffHôtel des ventes|r", ns.MoneyText(price)
+        .. ((okD and avg) and ("  |cffaaaaaa(moy. " .. ns.MoneyText(avg) .. ")|r") or "")
+        .. ((okD and deal) and string.format("  |cff00ff00−%.0f %%|r", deal) or ""), 1, 1, 1, 1, 1, 1)
+    end
+  end
   if not ns.opts or not ns.opts.tooltip then return end
   if lineGen ~= ns.gen then wipe(lineCache); lineGen = ns.gen end
   local lines = lineCache[link]

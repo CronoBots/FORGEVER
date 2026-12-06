@@ -129,9 +129,32 @@ function ns:CheckVignettes()
   for _, guid in ipairs(list) do
     if not seenVignette[guid] then
       local okI, v = pcall(C_VignetteInfo.GetVignetteInfo, guid)
-      -- Monstres seulement (pas les trésors : icônes « Loot », objets du décor)
+      -- Trésors et coffres (icône « Loot » ou objet du décor) : alerte à part, option « Trésors »
       local atlas = okI and v and v.atlasName or ""
-      if okI and v and v.name and not v.isDead and not atlas:find("Loot") and (v.objectGUID == nil or npcIdFromGUID(v.objectGUID)) then
+      local isTreasure = okI and v and v.name and (atlas:find("Loot") or atlas:find("Treasure")
+        or (ns.isStr(v.objectGUID) and v.objectGUID:find("^GameObject")))
+      if isTreasure and not seenVignette[guid] then
+        seenVignette[guid] = true
+        if ns:Opt("treasureAlert") then
+          local mapID, zone, x, y = zoneAndPos()
+          local vx, vy
+          if mapID and C_VignetteInfo.GetVignettePosition then
+            local okP, pp = pcall(C_VignetteInfo.GetVignettePosition, guid, mapID)
+            if okP and pp and pp.GetXY then vx, vy = pp:GetXY(); vx, vy = math.floor(vx * 1000) / 10, math.floor(vy * 1000) / 10 end
+          end
+          ns.db.treasures = ns.db.treasures or {}
+          local key = v.name .. "@" .. (zone or "")
+          local r = ns.db.treasures[key] or { name = v.name, n = 0 }
+          r.zone, r.x, r.y, r.t, r.n = zone, vx or x, vy or y, time(), (r.n or 0) + 1
+          ns.db.treasures[key] = r
+          if ns:Opt("rareSound") and PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST) or 31578, "Master") end
+          ns.Print("|cffffd100Trésor sur la carte :|r " .. v.name .. " — " .. (zone or "") .. posText(vx, vy))
+          if mapID and vx and C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+            pcall(function() C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(mapID, vx / 100, vy / 100)) end)
+          end
+        end
+      end
+      if okI and v and v.name and not v.isDead and not isTreasure and (v.objectGUID == nil or npcIdFromGUID(v.objectGUID)) then
         seenVignette[guid] = true
         local npc = npcIdFromGUID(v.objectGUID)
         local key = npc or v.name

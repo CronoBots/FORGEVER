@@ -1,0 +1,111 @@
+local ADDON, ns = ...
+
+-- Familier de chasseur : bonheur, loyauté, expérience, points d'entraînement, régime, techniques connues ;
+-- techniques à apprendre lues dans la fenêtre « Dressage des bêtes » (avec leur coût en points et leur niveau) ;
+-- écurie vue à la dernière visite. Rappel quand le familier n'est pas content.
+
+local HAPPY = { [1] = "Mécontent", [2] = "Satisfait", [3] = "Content" }
+local HAPPY_DMG = { [1] = "inflige 75 % de ses dégâts", [2] = "inflige 100 % de ses dégâts", [3] = "inflige 125 % de ses dégâts" }
+
+local function charDB()
+  ns.db.pets = ns.db.pets or {}
+  local k = ns.charKey or "?"
+  ns.db.pets[k] = ns.db.pets[k] or { stable = {}, training = {} }
+  return ns.db.pets[k]
+end
+
+function ns:IsHunter()
+  local _, class = UnitClass("player")
+  return class == "HUNTER"
+end
+
+-- État du familier actuel (nil s'il n'y en a pas)
+function ns:PetStatus()
+  if not (UnitExists and UnitExists("pet")) then return nil end
+  local s = { name = UnitName("pet"), level = UnitLevel("pet"), family = UnitCreatureFamily and UnitCreatureFamily("pet") }
+  if GetPetHappiness then
+    local ok, h, dmg, rate = pcall(GetPetHappiness)
+    if ok then s.happy, s.dmg, s.loyaltyRate = h, dmg, rate end
+  end
+  if GetPetLoyalty then local ok, l = pcall(GetPetLoyalty); if ok then s.loyalty = l end end
+  if GetPetExperience then
+    local ok, cur, max = pcall(GetPetExperience)
+    if ok then s.xp, s.xpMax = cur, max end
+  end
+  if GetPetTrainingPoints then
+    local ok, total, spent = pcall(GetPetTrainingPoints)
+    if ok then s.tpTotal, s.tpSpent = total, spent end
+  end
+  if GetPetFoodTypes then
+    local t = { pcall(GetPetFoodTypes) }
+    if t[1] then table.remove(t, 1); s.foods = t end
+  end
+  -- Techniques connues (grimoire du familier)
+  s.spells = {}
+  local n = HasPetSpells and select(1, HasPetSpells()) or 0
+  for i = 1, n or 0 do
+    local okN, name, rank = pcall(GetSpellBookItemName or GetSpellName, i, BOOKTYPE_PET or "pet")
+    if okN and ns.isStr(name) then s.spells[#s.spells + 1] = { name = name, rank = ns.isStr(rank) and rank or nil } end
+  end
+  return s
+end
+
+-- Fenêtre « Dressage des bêtes » ouverte : techniques connues, à apprendre, pas encore disponibles
+function ns:ReadBeastTraining()
+  if not (GetNumCrafts and GetCraftInfo) then return end
+  -- Seulement le dressage des bêtes (l'enchantement utilise la même fenêtre dans ce client)
+  local line = (GetCraftName and GetCraftName()) or (GetCraftDisplaySkillLine and GetCraftDisplaySkillLine())
+  if not (ns.isStr(line) and (line:lower():find("bête") or line:lower():find("beast"))) then return end
+  local out = {}
+  for i = 1, GetNumCrafts() or 0 do
+    local ok, name, rank, kind, _, _, tp, reqLevel = pcall(GetCraftInfo, i)
+    if ok and ns.isStr(name) and kind ~= "header" then
+      out[#out + 1] = { name = name, rank = ns.isStr(rank) and rank or nil, kind = kind, tp = tonumber(tp) or 0, level = tonumber(reqLevel) or 0 }
+    end
+  end
+  if #out > 0 then
+    local d = charDB()
+    d.training, d.trainingT, d.trainingPet = out, time(), UnitName("pet")
+  end
+end
+
+-- Écurie ouverte : familiers rangés
+function ns:ReadStable()
+  if not GetStablePetInfo then return end
+  local d = charDB()
+  local list = {}
+  for i = 0, (GetNumStableSlots and GetNumStableSlots() or 2) do
+    local ok, icon, name, level, family, loyalty = pcall(GetStablePetInfo, i)
+    if ok and ns.isStr(name) then list[#list + 1] = { slot = i, icon = icon, name = name, level = level, family = family, loyalty = loyalty } end
+  end
+  d.stable, d.stableT = list, time()
+end
+
+function ns:PetData() return charDB() end
+
+local lastWarn = 0
+local function checkHappiness()
+  if not (ns.db and ns:Opt("petAlert") and ns:IsHunter()) then return end
+  local s = ns:PetStatus()
+  if s and s.happy and s.happy < 3 and GetTime() - lastWarn > 300 and not (InCombatLockdown and InCombatLockdown()) then
+    lastWarn = GetTime()
+    ns.Print(string.format("|cffff8000Familier %s : %s|r — il %s. Nourris-le (régime : %s).", s.name or "",
+      (HAPPY[s.happy] or "?"):lower(), HAPPY_DMG[s.happy] or "", table.concat(s.foods or {}, ", ")))
+  end
+end
+
+ns.PET_HAPPY = HAPPY
+ns.PET_HAPPY_DMG = HAPPY_DMG
+
+function ns:InitPet()
+  if not self:IsHunter() then return end
+  local f = CreateFrame("Frame")
+  for _, ev in ipairs({ "CRAFT_SHOW", "CRAFT_UPDATE", "PET_STABLE_SHOW", "PET_STABLE_UPDATE", "UNIT_HAPPINESS", "UNIT_PET",
+    "PET_UI_UPDATE", "UNIT_PET_EXPERIENCE", "PLAYER_REGEN_ENABLED" }) do pcall(f.RegisterEvent, f, ev) end
+  f:SetScript("OnEvent", function(_, event)
+    if event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then C_Timer.After(0.2, function() pcall(ns.ReadBeastTraining, ns) end)
+    elseif event == "PET_STABLE_SHOW" or event == "PET_STABLE_UPDATE" then C_Timer.After(0.2, function() pcall(ns.ReadStable, ns) end)
+    else pcall(checkHappiness) end
+    if ns.RefreshHub then ns:RefreshHub("pet") end
+  end)
+end

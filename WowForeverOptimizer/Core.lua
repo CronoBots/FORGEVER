@@ -136,6 +136,8 @@ ns.DEFAULT_OPTS = {
   rareSound = true,      -- son avec l'alerte
   rareMark = true,       -- crâne sur le rare (seul, chef ou assistant du groupe)
   rareShare = true,      -- partager les rares avec la guilde et recevoir les leurs
+  treasureAlert = true,  -- trésors et coffres signalés sur la minimap
+  petAlert = true,       -- chasseur : rappel quand le familier est malheureux
 }
 
 function ns:InitDB()

@@ -132,6 +132,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     pcall(ns.InitBags, ns)
     pcall(ns.InitGuildBank, ns)
     pcall(ns.InitProfessions, ns)
+    pcall(ns.InitPet, ns)
     -- Noms français et niveaux requis de toute la base, pour le site (une fois, en arrière-plan)
     C_Timer.After(30, function() pcall(ns.StartItemNameScan, ns) end)
     C_Timer.After(2, function() ns:CheckNewLoot(); ns:RecordProgress() end) -- état initial des sacs (pas d'alerte au chargement)
@@ -247,6 +248,10 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowHub("rares")
   elseif cmd == "sacs" or cmd == "banque" or cmd == "bags" then
     ns:ShowHub("bags")
+  elseif cmd == "talents" or cmd == "talent" then
+    ns:ShowHub("talents")
+  elseif cmd == "familier" or cmd == "pet" then
+    ns:ShowHub("pet")
   elseif cmd == "trier" or cmd == "sort" then
     if BankFrame and BankFrame:IsShown() then ns:SortBank() end
     ns:SortBags()

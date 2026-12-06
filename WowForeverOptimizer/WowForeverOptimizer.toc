@@ -29,6 +29,8 @@ TrainerData.lua
 Trainer.lua
 RecipesData.lua
 Professions.lua
+Talents.lua
+Pet.lua
 Options.lua
 Minimap.lua
 Hub.lua

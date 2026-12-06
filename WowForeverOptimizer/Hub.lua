@@ -34,6 +34,8 @@ local NAV = {
   { "chars", "Personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
   { "trainer", "Maître de classe", "Interface\\Icons\\INV_Misc_Book_11" },
   { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing" },
+  { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
+  { "pet", "Familier", "Interface\\Icons\\Ability_Hunter_BeastTaming", hunter = true },
   { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
   { section = "Guilde et réglages" },
   { "guild", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
@@ -65,7 +67,8 @@ local OPTION_SECTIONS = {
   { "Infobulles et repères", { "tooltip", "tooltipSpecs", "npcLoot", "bagArrows", "charSheet" } },
   { "Quêtes, butin et donjons", { "questReward", "lootAlert", "lootSound", "autoEquip", "rollAdvice", "instanceSummary" } },
   { "Marchand et sacs", { "sellJunk", "autoRepair", "itemCounts" } },
-  { "Monstres rares", { "rareAlert", "rareSound", "rareMark", "rareShare" } },
+  { "Monstres rares et trésors", { "rareAlert", "rareSound", "rareMark", "rareShare", "treasureAlert" } },
+  { "Familier", { "petAlert" } },
   { "Guilde et maître de classe", { "autoRecipes", "trainerAlert" } },
   { "Interface", { "minimap" } },
 }
@@ -848,7 +851,7 @@ local function build()
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "log"
   f.instTab, f.instBoss = "boss", false
-  f.profSel = false
+  f.profSel, f.talTab = false, 1
   f.gFilter, f.gSort, f.gMember, f.gMaxOnly = false, "ilvl", false, false -- guilde : filtre, tri, fiche ouverte
   shadow(f)
   f.frameBox = box(f, "BACKGROUND", 10)
@@ -946,11 +949,16 @@ local function build()
   f.navButtons, f.navSections = {}, {}
   -- Hauteurs ajustées pour que toutes les pages tiennent au-dessus de la version (17 pages, 5 sections) ;
   -- s'il en manque encore, la liste défile à la molette au lieu de déborder de la fenêtre
+  -- Pages réservées à une classe (Familier : chasseur)
+  local _, myClass = UnitClass("player")
+  local navList = {}
+  for _, n in ipairs(NAV) do if not n.hunter or myClass == "HUNTER" then navList[#navList + 1] = n end end
   local pages, sections = 0, 0
-  for _, n in ipairs(NAV) do if n.section then sections = sections + 1 else pages = pages + 1 end end
+  for _, n in ipairs(navList) do if n.section then sections = sections + 1 else pages = pages + 1 end end
   local avail = H - HEADER_H - 2 - 46 - 8
-  local rowH = math.max(24, math.min(31, math.floor((avail - sections * 20) / pages)))
-  local secH = rowH >= 29 and 26 or 20
+  local secH = 20
+  local rowH = math.max(22, math.min(31, math.floor((avail - sections * secH) / pages)))
+  if rowH >= 29 then secH = 26 end
   local list = CreateFrame("Frame", nil, nav)
   list:SetPoint("TOPLEFT", 0, -8); list:SetPoint("BOTTOMRIGHT", 0, 46)
   if list.SetClipsChildren then list:SetClipsChildren(true) end
@@ -964,7 +972,7 @@ local function build()
     inner:ClearAllPoints(); inner:SetPoint("TOPLEFT", 0, nv)
   end)
   local y = -4
-  for _, n in ipairs(NAV) do
+  for _, n in ipairs(navList) do
     if n.section then
       local t = text(inner, "GameFontHighlightSmall", 11, "medium"); t:SetPoint("TOPLEFT", 22, y - (secH - 14)); t:SetText(n.section)
       f.navSections[#f.navSections + 1] = t
@@ -1416,11 +1424,14 @@ PAGE_FUNCS.ah = function()
   toolButton(3, byValue and "Tri : meilleur rapport gain / prix" or "Tri : plus gros gain", 170, function()
     ns.db.ahSort = byValue and "gain" or "value"; resetScroll(); ns:ShowHub("ah")
   end)
-  if ns.ahStatus then toolButton(4, ns.ahStatus, 200, function() end) end
+  toolButton(4, "Bonnes affaires", 110, function() ns.db.ahDeals = not ns.db.ahDeals; resetScroll(); ns:ShowHub("ah") end, ns.db.ahDeals)
+  if ns.ahStatus then toolButton(5, ns.ahStatus, 200, function() end) end
   local function row(x, prefix)
     local wish = ns:Wishlist()[x.id]
     local perGold = x.price and x.price > 0 and (x.gain / (x.price / 10000)) or nil
-    return { id = x.id, link = x.link, sub = (prefix or "") .. (wish and "|cffffd100Liste de souhaits|r · " or "") .. ns.MoneyText(x.price)
+    return { id = x.id, link = x.link, sub = (prefix or "") .. (wish and "|cffffd100Liste de souhaits|r · " or "")
+        .. (x.deal and string.format("|cff00ff00Bonne affaire −%.0f %%|r · ", x.deal) or "") .. ns.MoneyText(x.price)
+        .. (x.avg and (" (moy. " .. ns.MoneyText(x.avg) .. ")") or "")
         .. ((x.count or 1) > 1 and (" · " .. x.count .. " en vente") or "") .. " · vs " .. (x.where or ""),
       right = string.format("+%.1f", x.gain), rightColor = { 0.12, 1, 0.2 },
       right2 = string.format("+%.0f %%", x.pct) .. (perGold and string.format(" · %.1f/po", perGold) or ""), pct = x.pct }
@@ -1436,7 +1447,9 @@ PAGE_FUNCS.ah = function()
   end
   -- Toutes les offres dans le budget (prix unitaire)
   local all = {}
-  for _, x in ipairs(ups) do if budget == 0 or (x.price and x.price <= budget) then all[#all + 1] = x end end
+  for _, x in ipairs(ups) do
+    if (budget == 0 or (x.price and x.price <= budget)) and (not ns.db.ahDeals or x.deal) then all[#all + 1] = x end
+  end
   if byValue then
     table.sort(all, function(a, c) return a.gain / math.max(1, a.price or 1) > c.gain / math.max(1, c.price or 1) end)
   end
@@ -1540,6 +1553,100 @@ PAGE_FUNCS.profs = function()
   section("Bientôt chez le maître (25 prochains points)", plan.soon, "|cffaaaaaaBientôt|r · ")
   section("À trouver ailleurs (vendeurs, quêtes, butin, réputation)", plan.elsewhere, "")
   showRows(list, "Tu connais déjà toutes les recettes accessibles à ce niveau de compétence.")
+end
+
+-- Talents : plan de points (clic +1, clic droit -1), prochain point à mettre
+PAGE_FUNCS.talents = function()
+  local trees = ns:TalentTrees()
+  hub.pageTitle:SetText("Talents")
+  clearToolbar()
+  if #trees == 0 then hub.pageSub:SetText(""); showText("Le jeu ne donne pas encore tes arbres de talents (niveau 10 requis).") return end
+  if not hub.talTab or hub.talTab > #trees then hub.talTab = 1 end
+  for i, t in ipairs(trees) do
+    local planned = 0
+    for _, e in ipairs(t.talents) do planned = planned + ns:PlannedRank(e) end
+    toolButton(i, t.name .. " " .. t.spent .. (planned ~= t.spent and ("→" .. planned) or ""), 90,
+      function() hub.talTab = i; resetScroll(); ns:ShowHub("talents") end, hub.talTab == i)
+  end
+  toolButton(#trees + 1, "Copier mes talents", 120, function() ns:CopyTalentsToPlan(); ns:ShowHub("talents") end)
+  toolButton(#trees + 2, "Effacer le plan", 100, function() ns:ResetTalentPlan(); ns:ShowHub("talents") end)
+  local budget, total = ns:TalentBudget(), ns:PlannedTotal(trees)
+  local nxt = ns:TalentNext(trees)
+  hub.pageSub:SetText(string.format("Plan : %d / %d points. Clic : +1 point prévu · clic droit : -1. %s", total, budget,
+    nxt[1] and ("Prochain point à mettre : " .. nxt[1].e.name .. " (" .. nxt[1].tree.name .. ").") or "Ton personnage suit déjà le plan."))
+  local tree = trees[hub.talTab]
+  local list = {}
+  local tier
+  for _, e in ipairs(tree.talents) do
+    if e.tier ~= tier then
+      tier = e.tier
+      list[#list + 1] = { header = "Palier " .. tier .. (tier > 1 and (" · " .. ((tier - 1) * 5) .. " points requis dans l'arbre") or ""), count = nil }
+    end
+    local p = ns:PlannedRank(e)
+    local canUp, why = ns:CanPlanUp(trees, tree, e)
+    local pre
+    if e.prereq then for _, o in ipairs(tree.talents) do if o.tier == e.prereq.tier and o.column == e.prereq.column then pre = o.name end end end
+    local color = (e.rank >= e.max and { 0.3, 1, 0.4 }) or (p > e.rank and { 1, 0.82, 0 }) or (e.rank > 0 and { 1, 1, 1 }) or { 0.6, 0.6, 0.6 }
+    list[#list + 1] = { key = "tal:" .. e.tab .. ":" .. e.index, title = e.name, quality = 1, icon = e.icon, titleColor = color,
+      sub = string.format("Appris %d/%d · prévu %d/%d%s%s", e.rank, e.max, p, e.max, pre and (" · requiert " .. pre) or "",
+        (not canUp and p < e.max) and (" · |cff999999" .. why .. "|r") or ""),
+      right = p .. "/" .. e.max, rightColor = p > e.rank and { 1, 0.82, 0 } or nil,
+      tip = "Clic : +1 point prévu · clic droit : -1",
+      onClick = function() ns:PlanTalent(tree, e, 1); ns:ShowHub("talents") end,
+      onRightClick = function() ns:PlanTalent(tree, e, -1); ns:ShowHub("talents") end }
+  end
+  showRows(list)
+end
+
+-- Familier du chasseur
+PAGE_FUNCS.pet = function()
+  hub.pageTitle:SetText("Familier")
+  clearToolbar()
+  if not ns:IsHunter() then hub.pageSub:SetText(""); showText("Réservé aux chasseurs.") return end
+  local s = ns:PetStatus()
+  local d = ns:PetData()
+  local list = {}
+  if s then
+    hub.pageSub:SetText(string.format("%s · %s niveau %s", s.name or "?", s.family or "", s.level or "?"))
+    list[#list + 1] = { header = "État" }
+    list[#list + 1] = { title = "Bonheur : " .. (ns.PET_HAPPY[s.happy] or "?"), quality = 1,
+      titleColor = s.happy == 3 and { 0.3, 1, 0.4 } or (s.happy == 2 and { 1, 0.82, 0 } or { 1, 0.4, 0.4 }),
+      icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Il " .. (ns.PET_HAPPY_DMG[s.happy] or "") .. ". Régime : " .. table.concat(s.foods or {}, ", ") }
+    if s.loyalty then list[#list + 1] = { title = tostring(s.loyalty), quality = 1, icon = "Interface\\Icons\\Spell_Nature_Reincarnation",
+      sub = (s.loyaltyRate and s.loyaltyRate > 0) and "La loyauté monte (familier content)" or ((s.loyaltyRate and s.loyaltyRate < 0) and "|cffff6060La loyauté baisse : nourris-le|r" or "Loyauté stable") } end
+    if s.xpMax and s.xpMax > 0 then list[#list + 1] = { title = string.format("Expérience : %d / %d", s.xp or 0, s.xpMax), quality = 1,
+      icon = "Interface\\Icons\\INV_Misc_Book_11", pct = (s.xp or 0) / s.xpMax * 100, sub = string.format("%.0f %% du niveau", (s.xp or 0) / s.xpMax * 100) } end
+    if s.tpTotal then list[#list + 1] = { title = string.format("Points d'entraînement : %d libres", (s.tpTotal or 0) - (s.tpSpent or 0)), quality = 1,
+      icon = "Interface\\Icons\\INV_Misc_Note_02", sub = string.format("%d au total, %d dépensés", s.tpTotal or 0, s.tpSpent or 0) } end
+    if #s.spells > 0 then
+      list[#list + 1] = { header = "Techniques connues", count = #s.spells }
+      for _, sp in ipairs(s.spells) do list[#list + 1] = { title = sp.name .. (sp.rank and (" (" .. sp.rank .. ")") or ""), quality = 1, icon = "Interface\\Icons\\Ability_Hunter_Pet_Bear" } end
+    end
+  else
+    hub.pageSub:SetText("Aucun familier appelé.")
+  end
+  local avail, later = {}, {}
+  for _, t in ipairs(d.training or {}) do
+    if t.kind == "available" then avail[#avail + 1] = t elseif t.kind ~= "used" then later[#later + 1] = t end
+  end
+  if #avail + #later > 0 then
+    list[#list + 1] = { header = "Dressage des bêtes" .. (d.trainingT and (" · lu le " .. date("%d/%m", d.trainingT)) or ""), count = #avail }
+    for _, t in ipairs(avail) do list[#list + 1] = { title = t.name .. (t.rank and (" (" .. t.rank .. ")") or ""), quality = 1, titleColor = { 0.3, 1, 0.4 },
+      icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "À apprendre maintenant", right = t.tp .. " pts" } end
+    for i, t in ipairs(later) do
+      if i > 30 then break end
+      list[#list + 1] = { title = t.name .. (t.rank and (" (" .. t.rank .. ")") or ""), quality = 1, titleColor = { 0.6, 0.6, 0.6 },
+        icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Familier niveau " .. (t.level > 0 and t.level or "?") .. " · ou à apprendre d'une bête (Connaissance des bêtes)", right = t.tp .. " pts" }
+    end
+  else
+    list[#list + 1] = { title = "Ouvre « Dressage des bêtes » une fois", quality = 1, icon = "Interface\\Icons\\Ability_Hunter_BeastTraining",
+      sub = "L'addon y lit les techniques que ton familier peut apprendre, leur coût et leur niveau." }
+  end
+  if #(d.stable or {}) > 0 then
+    list[#list + 1] = { header = "Écurie" .. (d.stableT and (" · vue le " .. date("%d/%m", d.stableT)) or ""), count = #d.stable }
+    for _, p in ipairs(d.stable) do list[#list + 1] = { title = p.name, quality = 1, icon = p.icon, sub = (p.family or "") .. " niveau " .. (p.level or "?") .. (ns.isStr(p.loyalty) and (" · " .. p.loyalty) or "") } end
+  end
+  showRows(list)
 end
 
 -- Harmonisations et clés : chaque chaîne de quêtes étape par étape, dépliable (état lu sur le client : quêtes
@@ -2441,7 +2548,7 @@ end
 ---------------------------------------------------------------------------
 PAGE_FUNCS.rares = function()
   clearToolbar()
-  hub.pageTitle:SetText("Monstres rares")
+  hub.pageTitle:SetText("Monstres rares et trésors")
   hub.pageSub:SetText("Alerte, son et crâne dès qu'un rare apparaît ; ta guilde reçoit l'alerte avec la position. Liste : du plus récent au plus ancien.")
   toolButton(1, ns:Opt("rareAlert") and "Alertes activées" or "Alertes coupées", 120, function()
     ns.opts.rareAlert = not ns.opts.rareAlert; ns:ShowHub("rares") end, ns:Opt("rareAlert"))
@@ -2461,6 +2568,18 @@ PAGE_FUNCS.rares = function()
       sub = (r.zone or "?") .. pos .. (r.by and (" · signalé par " .. r.by) or "") .. " · vu " .. (r.n or 1) .. " fois",
       right = r.t and date("%d/%m %H:%M", r.t) or "", right2 = ups[1] and string.format("butin : +%.0f %%", ups[1].pct) or "",
       id = nil, tip = ups[1] and ("Butin utile : " .. ns:ItemLinkOrName(ups[1].d.id)) or nil }
+  end
+  local tr = {}
+  for _, r in pairs(ns.db.treasures or {}) do tr[#tr + 1] = r end
+  table.sort(tr, function(a, b) return (a.t or 0) > (b.t or 0) end)
+  if #tr > 0 then
+    list[#list + 1] = { header = "Trésors et coffres vus", count = #tr }
+    for i, r in ipairs(tr) do
+      if i > 60 then break end
+      list[#list + 1] = { title = r.name, quality = 1, titleColor = { 1, 0.82, 0 }, icon = "Interface\\Icons\\INV_Box_02",
+        sub = (r.zone or "?") .. ((r.x and r.y) and string.format(" (%.1f, %.1f)", r.x, r.y) or "") .. " · vu " .. (r.n or 1) .. " fois",
+        right = r.t and date("%d/%m %H:%M", r.t) or "" }
+    end
   end
   showRows(list, "Aucun rare vu pour l'instant. L'alerte se déclenche toute seule.")
 end

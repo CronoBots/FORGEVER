@@ -23,6 +23,8 @@ local LABELS = {
   { "rareSound", "Monstres rares : son avec l'alerte" },
   { "rareMark", "Monstres rares : poser un crâne dessus (seul, chef ou assistant)" },
   { "rareShare", "Monstres rares : partager avec la guilde et recevoir ses alertes" },
+  { "treasureAlert", "Trésors et coffres : message, son et point sur la carte quand la minimap en montre un" },
+  { "petAlert", "Chasseur : rappel quand ton familier n'est pas content (à nourrir)" },
 }
 
 ns.OPTION_LABELS = LABELS

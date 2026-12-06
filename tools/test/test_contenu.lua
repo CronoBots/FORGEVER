@@ -134,3 +134,18 @@ check(WFOHubFrame.instBoss and clean(WFOHubFrame.rows[1].name._text):find("Tous 
 -- Nom d'un boss appris en jeu
 ns.db.npcNames = { [10558] = "Chanteloge Forresten" }
 check(ns.NpcName(10558) == "Chanteloge Forresten", "nom de PNJ appris en jeu")
+-- Historique des prix : 4 jours à 100 po puis 70 po aujourd'hui → bonne affaire de 30 %
+do
+  local data = ns:AHData()
+  local today = math.floor(time() / 86400)
+  data.hist = { [22673] = (today - 3) .. ":1000000," .. (today - 2) .. ":1000000," .. (today - 1) .. ":1000000" }
+  data.prices = { [22673] = { p = 700000, n = 1 } }
+  local deal, avg = ns:AHDeal(22673, 700000)
+  check(deal and math.floor(deal + 0.5) == 30 and avg == 1000000, "bonne affaire : -" .. tostring(deal and math.floor(deal)) .. " % sous la moyenne")
+  ns.db.ahDeals = true; ns.db.ahBudget = 0
+  local ok = pcall(ns.ShowHub, ns, "ah")
+  local txt = ""
+  for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead then txt = txt .. clean(r.sub._text) end end
+  check(ok and txt:find("Bonne affaire"), "page HV : filtre bonnes affaires")
+  ns.db.ahDeals = false
+end
