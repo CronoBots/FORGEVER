@@ -1097,6 +1097,7 @@ function parseExport(code) {
 }
 
 const NO_ENCHANT_SLOTS = new Set([2, 6, 11, 12, 13, 14]);
+const PAIR_OF = { ring1: "ring2", ring2: "ring1", trinket1: "trinket2", trinket2: "trinket1" };
 
 function analyze() {
   const out = $("#charResult");
@@ -1134,6 +1135,11 @@ function analyze() {
   // plan optimal : tout ce qui est disponible en jeu à ton niveau, sacs compris
   const opts = { key, cls: d.cls, lvl: d.level, usable: true, minQ: 0, live: true };
   const best = optimize(opts, { ...curCfg });
+  // Doigts et bijoux : un objet déjà porté reste à sa place dans le plan (l'ordre des deux emplacements ne compte pas)
+  for (const [a, b] of [["ring1", "ring2"], ["trinket1", "trinket2"]]) {
+    const A = best.cfg[a], B = best.cfg[b];
+    if ((A && curCfg[b]?.id === A.id) || (B && curCfg[a]?.id === B.id)) { best.cfg[a] = B; best.cfg[b] = A; }
+  }
 
   // gain réel d'un échange, bonus d'ensemble compris
   const swapGain = (k, it) => {
@@ -1152,8 +1158,12 @@ function analyze() {
     const tgt = best.cfg[k];
     if (tgt && tgt.id !== it?.id && !(k === "oh" && best.cfg.mh?.inventory_type === "TWOHWEAPON")) plan.push({ k, it: tgt, inBag: bagSet.has(tgt.id) });
     // améliorations seules (bonus d'ensemble perdus/gagnés compris)
+    // Doigts et bijoux : une amélioration va à l'emplacement où elle rapporte le plus (elle remplace le plus faible des deux),
+    // pour ne pas conseiller de retirer le meilleur bijou alors que c'est l'autre qu'il faut changer
+    const pair = PAIR_OF[k];
     const ups = candsAll[k].filter((x) => x.id !== it?.id && !Object.values(curCfg).some((c) => c?.id === x.id))
-      .map((x) => ({ x, g: swapGain(k, x) })).filter((y) => y.g > 0.05).sort((a, b) => b.g - a.g).slice(0, 3);
+      .map((x) => ({ x, g: swapGain(k, x) })).filter((y) => y.g > 0.05 && (!pair || y.g >= swapGain(pair, y.x) - (k.endsWith("2") ? 0 : -0.001)))
+      .sort((a, b) => b.g - a.g).slice(0, 3);
     const bagUp = d.bags.map((id) => BY_ID.get(id)).filter((x) => x && fitsSlot(x, slotDefOf(k), d.cls) && canUse(x, d.cls) && (x.required_level ?? 0) <= d.level)
       .map((x) => ({ x, g: swapGain(k, x) })).filter((y) => y.g > 0.05).sort((a, b) => b.g - a.g)[0];
 
@@ -1308,7 +1318,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=19").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=20").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");
