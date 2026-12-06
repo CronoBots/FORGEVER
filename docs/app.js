@@ -576,7 +576,11 @@ const MH_SLOT = { id: 16, name: "Main droite", types: ["WEAPON", "WEAPONMAINHAND
 
 // Style d'armes de la spé (profil « weapons ») : les coefficients de WoWSims sont simulés avec ce style.
 // 2h = arme à deux mains, dw = deux armes à une main, shield = arme à une main + bouclier ; sans style : meilleure combinaison.
-function weaponStyle(key) { return PROFILES[key]?.weapons || null; }
+// Avant l'ambidextrie (guerrier niveau 20), une spé « deux armes » prend la meilleure combinaison disponible
+function weaponStyle(key) {
+  const st = PROFILES[key]?.weapons || null;
+  return st === "dw" && !canDW(PROFILES[key].cls) ? null : st;
+}
 function weaponStyleOk(it, k, key) {
   const st = weaponStyle(key);
   if (!st || (k !== "mh" && k !== "oh")) return true;
@@ -1237,7 +1241,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=10").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=11").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");
