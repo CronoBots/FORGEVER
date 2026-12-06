@@ -30,6 +30,7 @@ Trainer.lua
 RecipesData.lua
 Professions.lua
 Talents.lua
+TalentBuilds.lua
 Mana.lua
 Pet.lua
 Options.lua

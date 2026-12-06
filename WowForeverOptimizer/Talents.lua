@@ -73,8 +73,16 @@ function ns:TraitTrees()
       if type(ni) == "table" and ni.ID and ni.ID ~= 0 and ni.posX and ni.posY and ni.isVisible ~= false then
         local entry = (type(ni.activeEntry) == "table" and ni.activeEntry.entryID) or (ni.entryIDs and ni.entryIDs[1])
         local name, icon, spell = entryInfo(config, entry)
+        -- Points requis dans l'arbre (conditions du nœud) : la mise en page ne suit pas toujours les paliers
+        local gate
+        if C_Traits.GetConditionInfo and type(ni.conditionIDs) == "table" then
+          for _, cid in ipairs(ni.conditionIDs) do
+            local c = call(C_Traits.GetConditionInfo, config, cid)
+            if type(c) == "table" and type(c.spentAmountRequired) == "number" and c.spentAmountRequired > 0 then gate = math.max(gate or 0, c.spentAmountRequired) end
+          end
+        end
         if ns.isStr(name) then
-          nodes[#nodes + 1] = { id = ni.ID, x = ni.posX, y = ni.posY, name = name, icon = icon, spell = spell,
+          nodes[#nodes + 1] = { id = ni.ID, x = ni.posX, y = ni.posY, name = name, icon = icon, spell = spell, gate = gate,
             rank = ni.activeRank or ni.currentRank or 0, max = ni.maxRanks or 1, edges = ni.visibleEdges }
         end
       end
@@ -104,7 +112,7 @@ function ns:TraitTrees()
     for _, n in ipairs(g) do
       local e = { tab = ti, index = n.id, name = n.name, icon = n.icon, spell = n.spell,
         tier = math.floor((n.y - minY) / step + 0.5) + 1, column = math.floor((n.x - minX) / step + 0.5) + 1,
-        rank = n.rank, max = n.max, edges = n.edges }
+        rank = n.rank, max = n.max, edges = n.edges, gate = n.gate }
       t.spent = t.spent + e.rank
       t.talents[#t.talents + 1] = e
       byId[n.id] = e
@@ -117,7 +125,13 @@ function ns:TraitTrees()
   for _, e in pairs(byId) do
     for _, ed in ipairs(type(e.edges) == "table" and e.edges or {}) do
       local tgt = byId[ed.targetNode]
-      if tgt and tgt.tab == e.tab then tgt.prereq = { tier = e.tier, column = e.column } end
+      -- Une flèche descend toujours : on ignore celle qui remonterait (le client en déclare dans les deux sens)
+      local down = tgt and (ns.TalentGate(e) < ns.TalentGate(tgt) or (ns.TalentGate(e) == ns.TalentGate(tgt) and e.tier < tgt.tier))
+      if tgt and tgt.tab == e.tab and down then
+        tgt.prereqs = tgt.prereqs or {}
+        tgt.prereqs[#tgt.prereqs + 1] = { tier = e.tier, column = e.column }
+        tgt.prereq = tgt.prereq or tgt.prereqs[1]
+      end
     end
     e.edges = nil
   end
@@ -190,12 +204,16 @@ function ns:TalentBudget()
   return math.max(0, (UnitLevel("player") or 1) - 9)
 end
 
--- Points prévus dans un arbre sous un palier donné
-local function plannedBelow(tree, tier)
+-- Points requis dans l'arbre pour un talent : condition du jeu si connue, sinon 5 par palier
+local function gateOf(e) return e.gate or (e.tier - 1) * 5 end
+ns.TalentGate = gateOf
+-- Points prévus dans l'arbre qui comptent pour ce seuil (talents d'un seuil plus bas)
+local function plannedBelow(tree, gate, rankOf)
   local n = 0
-  for _, e in ipairs(tree.talents) do if e.tier < tier then n = n + ns:PlannedRank(e) end end
+  for _, e in ipairs(tree.talents) do if gateOf(e) < gate then n = n + (rankOf or ns.PlannedRank)(ns, e) end end
   return n
 end
+ns.TalentPlannedBelow = plannedBelow
 
 local function findAt(tree, tier, column)
   for _, e in ipairs(tree.talents) do if e.tier == tier and e.column == column then return e end end
@@ -212,9 +230,9 @@ function ns:CanPlanUp(trees, tree, e)
   local p = self:PlannedRank(e)
   if p >= e.max then return false, "rang maximum" end
   if self:PlannedTotal(trees) >= self:TalentBudget() then return false, "plus de points (niveau " .. (UnitLevel("player") or "?") .. ")" end
-  if plannedBelow(tree, e.tier) < (e.tier - 1) * 5 then return false, ((e.tier - 1) * 5) .. " points requis plus haut dans l'arbre" end
-  if e.prereq then
-    local pre = findAt(tree, e.prereq.tier, e.prereq.column)
+  if plannedBelow(tree, gateOf(e)) < gateOf(e) then return false, gateOf(e) .. " points requis plus haut dans l'arbre" end
+  for _, pq in ipairs(e.prereqs or (e.prereq and { e.prereq }) or {}) do
+    local pre = findAt(tree, pq.tier, pq.column)
     if pre and self:PlannedRank(pre) < pre.max then return false, "requiert " .. pre.name .. " au maximum" end
   end
   return true
@@ -226,8 +244,10 @@ function ns:CanPlanDown(tree, e)
   if p <= e.rank then return false, "déjà appris" end
   for _, o in ipairs(tree.talents) do
     if o ~= e and self:PlannedRank(o) > 0 then
-      if o.tier > e.tier and plannedBelow(tree, o.tier) - 1 < (o.tier - 1) * 5 then return false, "palier de " .. o.name end
-      if o.prereq and o.prereq.tier == e.tier and o.prereq.column == e.column then return false, "prérequis de " .. o.name end
+      if gateOf(o) > gateOf(e) and plannedBelow(tree, gateOf(o)) - 1 < gateOf(o) then return false, "palier de " .. o.name end
+      for _, pq in ipairs(o.prereqs or (o.prereq and { o.prereq }) or {}) do
+        if pq.tier == e.tier and pq.column == e.column then return false, "prérequis de " .. o.name end
+      end
     end
   end
   return true
