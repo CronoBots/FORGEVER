@@ -40,7 +40,7 @@
   <button class="tab active" data-tab="best"><span class="ic" aria-hidden="true">⚔</span><span class="lb">Meilleur équipement</span><span class="lbs">Meilleur</span></button>
   <button class="tab" data-tab="search"><span class="ic" aria-hidden="true">🔍</span><span class="lb">Objets</span><span class="lbs">Objets</span></button>
   <button class="tab" data-tab="char"><span class="ic" aria-hidden="true">👤</span><span class="lb">Mon personnage</span><span class="lbs">Perso</span></button>
-  <a class="navlink" href="guilde.html"><span class="ic" aria-hidden="true">🛡</span><span class="lb">Guilde</span><span class="lbs">Guilde</span></a>
+  <button class="tab" data-tab="guild"><span class="ic" aria-hidden="true">🛡</span><span class="lb">Guilde</span><span class="lbs">Guilde</span></button>
   <button class="tab" data-tab="about"><span class="ic" aria-hidden="true">ℹ</span><span class="lb">Sources</span><span class="lbs">Infos</span></button>
 </nav>
 
@@ -92,6 +92,10 @@
     </div>
     <p class="meta">L'Armurerie de Blizzard n'est pas accessible aux applications : l'API officielle des profils Forever est fermée. L'export de l'addon la remplace, enchantements compris. Ton dernier code reste mémorisé sur cet appareil.</p>
     <div id="charResult"></div>
+  </section>
+
+  <section id="tab-guild" class="panel">
+    <div id="guildApp"></div>
   </section>
 
   <section id="tab-ah" class="panel" hidden>
@@ -150,5 +154,6 @@
 
 <footer>Données de jeu © Blizzard Entertainment. Site non officiel.</footer>
 <script src="app.js"></script>
+<script src="guild.js"></script>
 </body>
 </html>

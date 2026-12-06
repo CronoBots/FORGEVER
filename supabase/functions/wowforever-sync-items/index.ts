@@ -9,7 +9,7 @@ const API = "https://eu.api.blizzard.com";
 const BUDGET_MS = 45_000;   // court : les fonctions gratuites ont peu de CPU par passage
 const CONCURRENCY = 6;
 const PAGE = 200;
-const MAX_DETAILS = 180;
+const MAX_DETAILS = 150;
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -37,6 +37,16 @@ async function api(path: string, tok: string, tries = 3, ns = NS): Promise<any> 
     return await r.json();
   }
   throw new Error(`retries ${path}`);
+}
+
+// Image officielle de l'objet (API média), version Forever puis jeu actuel
+async function iconUrl(id: number, tok: string): Promise<string | null> {
+  for (const ns of [NS, "static-eu"]) {
+    const m = await api(`/data/wow/media/item/${id}`, tok, 2, ns).catch(() => null);
+    const v = m?.assets?.find((a: any) => a.key === "icon")?.value;
+    if (typeof v === "string" && v.startsWith("https://")) return v;
+  }
+  return null;
 }
 
 const loc = (o: any, l: string) => (o && typeof o === "object" ? o[l] : o) ?? null;
@@ -89,19 +99,20 @@ Deno.serve(async () => {
       // jamais détaillés, ou détaillés il y a plus de 7 jours (correctifs Blizzard)
       const stale = new Date(Date.now() - 7 * 86400_000).toISOString();
       // Objets équipables de l'API et objets des fichiers du jeu (ceux absents de l'API Forever : apparence via le jeu actuel)
-      const { data: pending } = await sb.from("wf_items").select("id")
+      const { data: pending } = await sb.from("wf_items").select("id,icon_url")
         .or(`and(or(is_equippable.eq.true,gd_at.not.is.null),or(detail_at.is.null,detail_at.lt.${stale}))`)
         .order("detail_at", { ascending: true, nullsFirst: true }).limit(CONCURRENCY * 6);
       if (!pending || pending.length === 0) break;
       for (let i = 0; i < pending.length && left() > 10_000; i += CONCURRENCY) {
         const batch = pending.slice(i, i + CONCURRENCY);
-        await Promise.all(batch.map(async ({ id }) => {
+        await Promise.all(batch.map(async ({ id, icon_url }) => {
           try {
+            const icon = icon_url ?? await iconUrl(id, tok);
             const j = await api(`/data/wow/item/${id}?locale=fr_FR`, tok);
             if (!j) {
               // Absent de l'API Forever : seulement l'apparence (numéro commun à toutes les versions du jeu)
               const r = await api(`/data/wow/item/${id}`, tok, 2, "static-eu").catch(() => null);
-              await sb.from("wf_items").update({ appearance_id: r?.appearances?.[0]?.id ?? null, detail_at: new Date().toISOString(), detail_error: "404" }).eq("id", id);
+              await sb.from("wf_items").update({ appearance_id: r?.appearances?.[0]?.id ?? null, icon_url: icon, detail_at: new Date().toISOString(), detail_error: "404" }).eq("id", id);
               detailed++;
               return;
             }
@@ -130,6 +141,7 @@ Deno.serve(async () => {
               purchase_price: typeof j?.purchase_price === "number" ? j.purchase_price : null,
               // Apparence (cabine d'essayage 3D)
               appearance_id: j?.appearances?.[0]?.id ?? null,
+              icon_url: icon,
               detail_at: new Date().toISOString(),
               detail_error: j ? null : "404",
             };

@@ -297,3 +297,67 @@ body.noscroll { overflow: hidden; }
 .view3d { align-items: center; }
 .view3d > span { width: 100%; font-weight: 600; font-size: 14px; }
 .view3d a { min-width: 110px; }
+
+/* ---------- Passerelle de guilde ---------- */
+#guildApp .card { margin-bottom: 14px; }
+#guildApp h3 { margin: 4px 0 10px; font-size: 16px; }
+.btn.sm { padding: 6px 10px; font-size: 13px; min-height: 32px; }
+.g-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.g-head h2 { margin: 0; font-size: 20px; }
+.g-chips { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 12px; scrollbar-width: none; -webkit-overflow-scrolling: touch; position: sticky; top: 0; z-index: 5; background: var(--bg); }
+.g-chips::-webkit-scrollbar { display: none; }
+.g-chip { flex: none; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.g-chip.on { background: var(--accent); color: #001018; border-color: var(--accent); font-weight: 600; }
+.g-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.g-kpis.sm { margin: 8px 0; grid-template-columns: repeat(3, 1fr); }
+.g-kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; }
+.g-kpi b { display: block; font-size: 20px; }
+.g-kpi span { color: var(--muted); font-size: 12px; }
+.g-list { display: flex; flex-direction: column; gap: 2px; }
+.g-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); color: var(--text); font: inherit; padding: 10px 2px; cursor: pointer; }
+.g-row .g-mid { flex: 1; min-width: 0; }
+.g-row .n { font-weight: 600; }
+.g-row .s { color: var(--muted); font-size: 13px; }
+.g-row .r { text-align: right; font-size: 13px; white-space: nowrap; }
+.g-av { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 2px solid; display: grid; place-items: center; font-weight: 700; background: var(--panel2); }
+.g-filter { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.g-filter input, .g-filter select { flex: 1; min-width: 180px; }
+.g-seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.g-seg button { background: var(--panel2); color: var(--muted); border: 0; padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+.g-seg button.on { background: var(--accent); color: #001018; font-weight: 600; }
+.g-connect label, .card label { display: block; margin: 8px 0; color: var(--muted); font-size: 13px; }
+.g-connect label input, .card label input { display: block; width: 100%; margin-top: 4px; box-sizing: border-box; }
+.g-connect details { margin: 12px 0; }
+.g-connect summary { cursor: pointer; padding: 6px 0; }
+.g-compose { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.g-compose input, .g-compose textarea { width: 100%; box-sizing: border-box; }
+.g-row2 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.g-me select { margin-left: 6px; max-width: 100%; }
+.g-post { border-top: 1px solid var(--line); padding: 10px 0; }
+.g-post-b { margin: 4px 0; white-space: normal; }
+.g-reply { margin: 6px 0 0 12px; padding-left: 8px; border-left: 2px solid var(--line); font-size: 14px; }
+.g-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.lnk { background: none; border: 0; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; padding: 0; }
+.g-event { border-top: 1px solid var(--line); padding: 10px 0; }
+.g-event .n { font-weight: 600; }
+.g-buffs { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; margin: 8px 0; }
+.g-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 8px; }
+.g-group { background: var(--panel2); border-radius: 8px; padding: 8px; font-size: 13px; }
+.g-loot { border-top: 1px solid var(--line); padding: 8px 0; }
+.g-loot-h { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.g-loot-r { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; margin-top: 4px; color: var(--muted); }
+.g-loot-r .g-first { color: var(--good); }
+.g-grid { display: grid; grid-template-columns: 70px repeat(7, 1fr); gap: 3px; font-size: 12px; }
+.g-grid .h { text-align: center; color: var(--muted); }
+.g-grid .c { border: 0; border-radius: 6px; padding: 6px 2px; text-align: center; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; min-height: 44px; }
+.g-grid .c small { display: block; color: var(--muted); font-size: 10px; }
+.g-bar { height: 6px; background: var(--panel2); border-radius: 3px; margin: 6px 0; overflow: hidden; }
+.g-bar i { display: block; height: 100%; background: var(--good); }
+.g-att { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.g-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.g-alts { display: flex; flex-wrap: wrap; gap: 6px; }
+.g-copy { display: flex; gap: 6px; }
+.g-copy input { flex: 1; min-width: 0; }
+.g-toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--good); color: var(--text); padding: 10px 16px; border-radius: 10px; z-index: 100; max-width: 90vw; box-shadow: 0 6px 20px #0008; }
+.g-toast.bad { border-color: var(--bad); }
+@media (max-width: 520px) { .g-grid { grid-template-columns: 52px repeat(7, 1fr); } .g-grid .c small { display: none; } }

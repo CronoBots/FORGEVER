@@ -148,7 +148,7 @@ async function loadData() {
   applyData(d, offline);
 }
 async function fetchData() {
-  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,avail_phase,available_from,sources,icon,set_id,effects,effect_stats,faction,allowed_races,conditions,purchase_price,appearance_id";
+  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,avail_phase,available_from,sources,icon,set_id,effects,effect_stats,faction,allowed_races,conditions,purchase_price,appearance_id,icon_url";
   const [rows, ench, sets, sync, races, names] = await Promise.all([
     restAll(`wf_items_v?select=${cols}&avail_phase=not.is.null&order=id`),
     restAll("wf_enchants?select=effect_id,spell_id,name_fr,name_en,slot_type,extra_types,enchant_type,stats,phase,sources,icon&order=effect_id"),
@@ -488,11 +488,21 @@ function setHtml(item, wornCount) {
   return `<details class="set"><summary>⬡ ${esc(set.name)}${wornCount != null ? ` · ${wornCount}/${n} portés` : ` · ${n} pièces`}</summary>${bonus ? `<ul>${bonus}</ul>` : `<div class="meta">Bonus non publiés par l'API officielle.</div>`}</details>`;
 }
 
+// Image : icône des fichiers du jeu, sinon image officielle de l'API ; en cas d'échec, l'autre, puis un cadre vide
 function iconHtml(item, size = "") {
   const q = esc(item?.quality || "COMMON");
-  return item?.icon
-    ? `<img class="ico ${size} b-${q}" src="${ICON(item.icon)}" alt="" loading="lazy" decoding="async">`
+  const a = item?.icon ? ICON(item.icon) : "", b = item?.icon_url || "";
+  const src = a || b, alt = a && b && a !== b ? b : "";
+  return src
+    ? `<img class="ico ${size} b-${q}" src="${esc(src)}"${alt ? ` data-alt="${esc(alt)}"` : ""} alt="" loading="lazy" decoding="async" onerror="icoErr(this)">`
     : `<span class="ico ${size} b-${q} ph"></span>`;
+}
+function icoErr(img) {
+  const alt = img.dataset.alt;
+  if (alt) { img.removeAttribute("data-alt"); img.src = alt; return; }
+  img.onerror = null;
+  img.removeAttribute("src");
+  img.classList.add("ph");
 }
 
 function itemHtml(item, score, opts = {}) {
@@ -735,8 +745,8 @@ const SLOT_3D = { HEAD: "head", SHOULDER: "shoulder", CLOAK: "back", CHEST: "che
   WRIST: "wrist", HAND: "hands", WAIST: "waist", LEGS: "legs", FEET: "feet", WEAPON: "mainhand", WEAPONMAINHAND: "mainhand",
   TWOHWEAPON: "mainhand", WEAPONOFFHAND: "offhand", SHIELD: "offhand", HOLDABLE: "offhand", RANGED: "ranged", RANGEDRIGHT: "ranged", THROWN: "ranged" };
 const ARMOR_3D = { WARRIOR: "plate", PALADIN: "plate", HUNTER: "mail", SHAMAN: "mail", ROGUE: "leather", DRUID: "leather" };
-function view3dUrl(items, sex) {
-  const q = new URLSearchParams({ race: String(raceId() || (raceFaction() === 2 ? 2 : 1)), sex, armor: ARMOR_3D[profileClass()] || "cloth" });
+function view3dUrl(items, sex, o = {}) {
+  const q = new URLSearchParams({ race: String(o.race || raceId() || (raceFaction() === 2 ? 2 : 1)), sex, armor: ARMOR_3D[o.cls || profileClass()] || "cloth" });
   let n = 0;
   for (const it of items) {
     const slot = it && SLOT_3D[it.inventory_type];
@@ -746,10 +756,10 @@ function view3dUrl(items, sex) {
   }
   return n ? `https://efficient.games/wowf/transmogs/new?${q}` : "";
 }
-function view3dHtml(items) {
-  const m = view3dUrl(items, "male");
+function view3dHtml(items, o = {}) {
+  const m = view3dUrl(items, "male", o);
   if (!m) return "";
-  const f = view3dUrl(items, "female");
+  const f = view3dUrl(items, "female", o);
   const miss = items.filter((it) => it && SLOT_3D[it.inventory_type] && !it.appearance_id).length;
   return `<div class="ext-links view3d"><span>👁 Voir en 3D :</span><a href="${esc(m)}" target="_blank" rel="noopener">Homme ↗</a><a href="${esc(f)}" target="_blank" rel="noopener">Femme ↗</a></div>` +
     (miss ? `<p class="meta center">${miss} pièce${miss > 1 ? "s" : ""} sans apparence connue pour l'instant (ajout en cours).</p>` : "");
@@ -766,7 +776,8 @@ function dollSlotHtml(id, k, item, mark = {}) {
   const label = CFG_LABEL[k];
   if (!item) return `<button class="dslot empty" data-doll="${id}" data-k="${k}" aria-label="${esc(label)} : vide"><span>${esc(label)}</span></button>`;
   return `<button class="dslot b-${esc(item.quality)}" data-doll="${id}" data-k="${k}" aria-label="${esc(label)} : ${esc(item.name_fr)}">
-    ${item.icon ? `<img src="${ICON(item.icon)}" alt="" loading="lazy" decoding="async">` : ""}
+    ${(() => { const a = item.icon ? ICON(item.icon) : "", b = item.icon_url || "", src = a || b;
+      return src ? `<img src="${esc(src)}"${a && b ? ` data-alt="${esc(b)}"` : ""} alt="" loading="lazy" decoding="async" onerror="icoErr(this)">` : ""; })()}
     <span class="ilvl">${item.item_level ?? ""}</span>
     ${mark.up ? `<span class="mk up" title="Amélioration disponible">▲</span>` : ""}
     ${mark.ench ? `<span class="mk ench" title="Pas d'enchantement">✦</span>` : ""}
@@ -852,11 +863,15 @@ function renderBest() {
       ${itemHtml(it, scoreItem(it, key, slotId), { worn: it.set_id ? res.counts.get(it.set_id) : undefined })}
       ${enchantHtml(slotId, key, it)}</div>`;
   }).join("");
-  const alts = SLOTS.map((slot) => {
+  // Armes : seulement la formule retenue (deux mains OU main droite + main gauche), et jamais un emplacement vide pour la classe
+  const alts = SLOTS.filter((slot) => !(twoHand ? [161, 17] : [16]).includes(slot.id)).map((slot) => {
     const list = candidates(slot, { ...opts }).slice(0, slot.pair ? 4 : 3);
+    if (!list.length && [16, 161, 17, 18].includes(slot.id)) return "";
     const body = list.length ? list.map((x) => itemHtml(x.it, x.s)).join("") : `<div class="meta">Rien de pertinent pour cette spé.</div>`;
     return `<details class="slot"><summary><h3>${slot.name}</h3></summary>${body}</details>`;
   }).join("");
+  const weaponNote = twoHand ? "Arme à deux mains : meilleure que toute combinaison main droite + main gauche pour cette spé."
+    : res.cfg.mh ? (DUAL_WIELD.has(profileClass()) && res.cfg.oh?.item_class === 2 ? "Deux armes à une main : meilleur que l'arme à deux mains pour cette spé." : "Arme à une main + main gauche : meilleur que l'arme à deux mains pour cette spé.") : "";
   const extra = {};
   for (const [k, , slotId] of CFG) {
     const it = res.cfg[k];
@@ -879,6 +894,7 @@ function renderBest() {
     </div>
     <details class="detail-list"><summary>Liste détaillée</summary>${rows}</details>
     <h3 class="alt-title">Autres choix par emplacement (objet seul)</h3>
+    ${weaponNote ? `<p class="meta">⚔ ${esc(weaponNote)}</p>` : ""}
     <div class="slots">${alts}</div>`;
 }
 
@@ -1057,7 +1073,22 @@ function syncTopHeight() {
 }
 
 let renderTimer;
+// Libellés des emplacements d'armes selon la classe : un chasseur n'a pas de relique, un prêtre a une baguette…
+const RANGED_LABEL = { HUNTER: "Distance", WARRIOR: "Distance", ROGUE: "Distance", PALADIN: "Relique", DRUID: "Relique", SHAMAN: "Relique", PRIEST: "Baguette", MAGE: "Baguette", WARLOCK: "Baguette" };
+function updateClassLabels() {
+  const cls = profileClass();
+  const r = RANGED_LABEL[cls] || "Distance / relique";
+  CFG_LABEL.ranged = r;
+  const sr = SLOTS.find((x) => x.id === 18); if (sr) sr.name = r;
+  const oh = SLOTS.find((x) => x.id === 17);
+  if (oh) oh.name = DUAL_WIELD.has(cls) ? (["WARRIOR", "SHAMAN"].includes(cls) ? "Main gauche (arme ou bouclier)" : "Main gauche") : ["PALADIN"].includes(cls) ? "Main gauche (bouclier ou tenu)" : "Main gauche (tenu en main)";
+  CFG_LABEL.oh = "Main gauche";
+  const sel = $("#slotFilter");
+  if (sel) [...sel.options].forEach((o) => { if (o.value !== "") o.textContent = SLOTS[Number(o.value)].name; });
+}
+
 function rerender() {
+  updateClassLabels();
   const lv = $("#maxlvl"); const n = Math.min(60, Math.max(1, Math.round(Number(lv.value) || 60))); if (String(n) !== lv.value) lv.value = n;
   try { localStorage.setItem("wf_profile", $("#profile").value); localStorage.setItem("wf_lvl", $("#maxlvl").value); localStorage.setItem("wf_race", $("#race")?.value || ""); } catch { /* */ }
   updateRaceNote();
@@ -1119,5 +1150,6 @@ async function main() {
   });
   rerender();
   if ($("#exportCode").value.trim()) { analyze.silent = true; analyze(); analyze.silent = false; }
+  if (typeof guildInit === "function") guildInit();
 }
 main();
