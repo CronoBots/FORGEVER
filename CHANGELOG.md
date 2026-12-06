@@ -1,4 +1,12 @@
-# WOW Forever Optimizer
+# Everforge (anciennement WOW Forever Optimizer)
+
+## 3.7.0
+- Nouveau nom : **Everforge** (dossier `Everforge`, commandes `/ef`, `/everforge`, `/wfo` toujours active). Supprime l'ancien dossier `WowForeverOptimizer` ; copie `SavedVariables\WowForeverOptimizer.lua` en `Everforge.lua` pour garder tes données.
+- Hôtel des ventes : onglet « Everforge » dans la fenêtre officielle (mise à jour des prix de l'équipement et des composants, état des scans, aperçu des améliorations et des reventes, mise à jour seule à l'ouverture une fois par heure au plus).
+- Métiers : coût de fabrication de chaque recette (composants au prix marchand, sinon à l'hôtel des ventes), marge à la revente, et conseil quand fabriquer soi-même un composant revient moins cher.
+- Hôtel des ventes : comparaison prix marchand et prix de l'HV (revente rentable, achats moins chers à l'HV, où vendre ce qui est dans tes sacs).
+- Talents : builds conseillés par spécialisation et niveau, point par point, avec « Suivre ce build ».
+- Familier : techniques à apprendre chez le dresseur de familiers.
 
 ## 3.6.0
 - Donjons et raids (page « Donjons et raids », /wfo donjons) : chaque instance avec ses niveaux (guide de Classic, liste officielle de Blizzard pour les 9 nouveaux donjons de Forever), son ouverture et le nombre d'objets qui t'améliorent ; clic : butin boss par boss et récompenses des quêtes (quêtes faites cochées), filtre « seulement pour moi ». Raids du 9 décembre (Onyxia, Profondeurs des tertres, Sommet d'Hyjal) affichés avec leur date.

@@ -1,10 +1,10 @@
 // Textures de la fenêtre principale, dessinées par calcul (aucune image extérieure).
 // Usage, depuis la racine du dépôt : node tools/art/make_art.mjs
-// Sortie : WowForeverOptimizer/Media/*.tga (TGA 32 bits non compressé, origine en bas à gauche, tailles en puissances de 2).
+// Sortie : Everforge/Media/*.tga (TGA 32 bits non compressé, origine en bas à gauche, tailles en puissances de 2).
 import { writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-const OUT = join("WowForeverOptimizer", "Media");
+const OUT = join("Everforge", "Media");
 mkdirSync(OUT, { recursive: true });
 
 function image(w, h) {

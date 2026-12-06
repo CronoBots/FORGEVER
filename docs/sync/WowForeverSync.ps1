@@ -1,5 +1,5 @@
 # WOWFOREVER — synchroniseur automatique (Windows)
-# Relit la sauvegarde de l'addon WowForeverOptimizer (écrite par le jeu à chaque déconnexion ou /reload)
+# Relit la sauvegarde de l'addon Everforge (anciennement WowForeverOptimizer) (écrite par le jeu à chaque déconnexion ou /reload)
 # et envoie à l'espace de guilde : la guilde (fiches, sorties, recettes), la banque de guilde (contenu, dépôts et
 # retraits) et tes personnages (onglet Perso du site). Se met à jour tout seul une fois par jour.
 # Installé par le fichier téléchargé depuis le site (Guilde -> Réglages) : il tourne toutes les 5 minutes, sans fenêtre.
@@ -115,7 +115,10 @@ function Invoke-Sync([switch]$Force) {
   if (-not $accounts) { Write-Log 'WoW Forever introuvable (dossier _forever_\WTF\Account).'; return 'WoW Forever introuvable sur ce PC.' }
   $sent = 0; $msg = @()
   foreach ($acc in $accounts) {
-    foreach ($f in (Get-ChildItem -Path $acc -Filter 'WowForeverOptimizer.lua' -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Directory.Name -eq 'SavedVariables' })) {
+    # Sauvegarde d'Everforge (ancien nom WowForeverOptimizer, lu seulement si Everforge.lua n'existe pas encore)
+    $svFiles = Get-ChildItem -Path $acc -Include 'Everforge.lua', 'WowForeverOptimizer.lua' -Recurse -ErrorAction SilentlyContinue |
+      Where-Object { $_.Directory.Name -eq 'SavedVariables' -and ($_.Name -eq 'Everforge.lua' -or -not (Test-Path (Join-Path $_.DirectoryName 'Everforge.lua'))) }
+    foreach ($f in $svFiles) {
       $stamp = $f.LastWriteTimeUtc.Ticks.ToString()
       if (-not $Force -and $files[$f.FullName] -eq $stamp) { continue }
       $txt = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
@@ -182,7 +185,7 @@ if ($Uninstall) {
   schtasks.exe /Delete /TN $Task /F 2>$null | Out-Null
   Remove-Item -Path $Dir -Recurse -Force -ErrorAction SilentlyContinue
   Add-Type -AssemblyName System.Windows.Forms
-  [System.Windows.Forms.MessageBox]::Show('Synchronisation WOWFOREVER désinstallée.', 'WOWFOREVER') | Out-Null
+  [System.Windows.Forms.MessageBox]::Show('Synchronisation Everforge désinstallée.', 'Everforge') | Out-Null
   return
 }
 
@@ -199,7 +202,7 @@ if ($Install) {
   $res = Invoke-Sync -Force
   Add-Type -AssemblyName System.Windows.Forms
   $where = if ($accounts) { "WoW Forever trouvé : " + ($accounts -join ', ') } else { "WoW Forever n'a pas été trouvé : vérifie qu'il est installé, puis relance ce fichier." }
-  [System.Windows.Forms.MessageBox]::Show("Synchronisation automatique installée.`n`n$where`n`n$res`n`nElle tourne toute seule toutes les 5 minutes. Tes données partent après chaque déconnexion ou /reload en jeu.", 'WOWFOREVER') | Out-Null
+  [System.Windows.Forms.MessageBox]::Show("Synchronisation automatique installée.`n`n$where`n`n$res`n`nElle tourne toute seule toutes les 5 minutes. Tes données partent après chaque déconnexion ou /reload en jeu.", 'Everforge') | Out-Null
   return
 }
 

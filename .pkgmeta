@@ -1,8 +1,8 @@
 # Empaquetage CurseForge (BigWigsMods/packager) : seul le dossier de l'addon part dans le zip
-package-as: WowForeverOptimizer
+package-as: Everforge
 
 move-folders:
-  WowForeverOptimizer/WowForeverOptimizer: WowForeverOptimizer
+  Everforge/Everforge: Everforge
 
 ignore:
   - docs

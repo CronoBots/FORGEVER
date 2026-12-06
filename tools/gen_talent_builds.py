@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère WowForeverOptimizer/TalentBuildsData.lua depuis les builds ForeverDB (chaînes t= du planificateur).
+"""Génère Everforge/TalentBuildsData.lua depuis les builds ForeverDB (chaînes t= du planificateur).
 
 Chaque chaîne : « version.arbre1-arbre2-arbre3 », un chiffre par talent dans l'ordre rangée puis colonne de
 l'arbre du client (fixture tools/test/fixture_trees.lua, tables de talents de Forever 1.60.1).
@@ -76,7 +76,7 @@ def main(src):
             if bad: report.append(f"{cls} {spec} {role}: ne colle pas à l'arbre de la fixture aux niveaux {bad}")
         lua.append(" },")
     lua.append("}")
-    open(os.path.join(ROOT, "WowForeverOptimizer/TalentBuildsData.lua"), "w").write("\n".join(lua) + "\n")
+    open(os.path.join(ROOT, "Everforge/TalentBuildsData.lua"), "w").write("\n".join(lua) + "\n")
     print("\n".join(report) or "tout colle à la fixture")
 
 if __name__ == "__main__":

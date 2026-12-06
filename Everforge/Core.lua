@@ -8,7 +8,7 @@ local GetItemInfoF = C_Item_.GetItemInfo or GetItemInfo
 local pairs, ipairs, type, pcall, tonumber, max, min = pairs, ipairs, type, pcall, tonumber, math.max, math.min
 
 function ns.Print(msg)
-  DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[WFO]|r " .. tostring(msg))
+  DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[Everforge]|r " .. tostring(msg))
 end
 
 -- Valeurs « secrètes » (restrictions Midnight) : on ne les lit jamais.

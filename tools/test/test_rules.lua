@@ -1,8 +1,8 @@
 -- Règles d'équipement par classe, sur toute la base du jeu : rien d'interdit ou d'inutile n'est accepté
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Test" }
-local ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local ns = LoadAddon("Everforge")
+FireEvent("ADDON_LOADED", "Everforge"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 for _, class in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
   PLAYER.class = class; ns._player = nil

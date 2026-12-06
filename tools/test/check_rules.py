@@ -34,7 +34,7 @@ def js_table(src, name):
     body = re.search(r"const %s = \{(.*?)\n\};" % name, src, re.S).group(1)
     return {c: {int(x) for x in re.findall(r"\d+", ids)} for c, ids in re.findall(r"(\w+): \[([^\]]*)\]", body)}
 
-lua = (ROOT / "WowForeverOptimizer/Items.lua").read_text(encoding="utf-8")
+lua = (ROOT / "Everforge/Items.lua").read_text(encoding="utf-8")
 js = (ROOT / "docs/app.js").read_text(encoding="utf-8")
 errors = []
 for label, ref, a, b in (("armes", WEAPONS, lua_table(lua, "WEAPON_OK"), js_table(js, "WEAPON_OK")),
@@ -44,7 +44,7 @@ for label, ref, a, b in (("armes", WEAPONS, lua_table(lua, "WEAPON_OK"), js_tabl
             if got != want:
                 errors.append(f"{label} {cls} ({where}) : en trop {sorted((got or set()) - want)}, manquant {sorted(want - (got or set()))}")
 # Le score de l'arme de jet du chasseur doit valoir 0 des deux côtés
-if "CLASS_EXCLUDED_LOCS = { HUNTER = { INVTYPE_THROWN = true } }" not in (ROOT / "WowForeverOptimizer/Data.lua").read_text(encoding="utf-8"):
+if "CLASS_EXCLUDED_LOCS = { HUNTER = { INVTYPE_THROWN = true } }" not in (ROOT / "Everforge/Data.lua").read_text(encoding="utf-8"):
     errors.append("addon : règle « arme de jet du chasseur = 0 » absente de Data.lua")
 if 'item.inventory_type === "THROWN" && String(profKey).startsWith("HUNTER")' not in js:
     errors.append("site : règle « arme de jet du chasseur = 0 » absente de scoreItem")
