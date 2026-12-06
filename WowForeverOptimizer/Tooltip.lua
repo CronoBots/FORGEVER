@@ -43,6 +43,19 @@ local function BuildLines(link)
   end
   lines[#lines + 1] = line
 
+  -- Rang dans le classement des objets du jeu pour cet emplacement (ta spé)
+  if ns:Opt("tooltipRank") ~= false then
+    local ok, rank, total, label, best = pcall(ns.SlotRank, ns, link, key)
+    if ok and rank then
+      local col = rank == 1 and "ff8000" or (rank <= 10 and "a335ee" or (rank <= 50 and "0070dd" or "aaaaaa"))
+      local r = string.format("|cff33ccffRang|r : |cff%s%s|r sur %d (%s)", col, rank == 1 and "1er" or (rank .. "e"), total, label)
+      if rank > 1 and best and best.id and ns.GetItemID(link) ~= best.id then
+        r = r .. "  |cffaaaaaameilleur : " .. ns:ItemLinkOrName(best.id) .. "|r"
+      end
+      lines[#lines + 1] = r
+    end
+  end
+
   -- Autres spés de la classe
   if ns:Opt("tooltipSpecs") and where ~= "porté" then
     -- Les deux meilleures autres spés seulement, en court (« Survie +78 % »), pour garder l'infobulle lisible

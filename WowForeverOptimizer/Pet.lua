@@ -48,13 +48,21 @@ function ns:PetStatus()
     local okH, n = pcall(SB.HasPetSpells)
     for i = 1, (okH and tonumber(n)) or 0 do
       local okN, name, sub = pcall(SB.GetSpellBookItemName, i, bank)
-      if okN and ns.isStr(name) then s.spells[#s.spells + 1] = { name = name, rank = (ns.isStr(sub) and sub ~= "") and sub or nil } end
+      if okN and ns.isStr(name) then
+        local icon = SB.GetSpellBookItemTexture and select(2, pcall(SB.GetSpellBookItemTexture, i, bank))
+        local info = SB.GetSpellBookItemInfo and select(2, pcall(SB.GetSpellBookItemInfo, i, bank))
+        s.spells[#s.spells + 1] = { name = name, rank = (ns.isStr(sub) and sub ~= "") and sub or nil,
+          icon = icon, id = type(info) == "table" and (info.spellID or info.actionID) or nil }
+      end
     end
   else
     local n = HasPetSpells and select(1, HasPetSpells()) or 0
     for i = 1, n or 0 do
       local okN, name, rank = pcall(GetSpellBookItemName or GetSpellName, i, BOOKTYPE_PET or "pet")
-      if okN and ns.isStr(name) then s.spells[#s.spells + 1] = { name = name, rank = ns.isStr(rank) and rank or nil } end
+      if okN and ns.isStr(name) then
+        local icon = GetSpellTexture and select(2, pcall(GetSpellTexture, i, BOOKTYPE_PET or "pet"))
+        s.spells[#s.spells + 1] = { name = name, rank = ns.isStr(rank) and rank or nil, icon = icon }
+      end
     end
   end
   return s

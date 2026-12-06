@@ -64,9 +64,10 @@ local DETAIL_PAGES = {
 local SEARCH_HINTS = { guildBank = "Chercher un membre ou un objet…", instances = "Chercher un donjon ou un raid…", bags = "Chercher sur tes persos…", lookup = "Chercher un objet du jeu…", settings = "Chercher un réglage…", guild = "Chercher une recette ou un métier…" }
 -- Réglages : sections et icônes (une option nouvelle sans section va dans « Autres »)
 local OPTION_SECTIONS = {
-  { "Infobulles et repères", { "tooltip", "tooltipSpecs", "npcLoot", "bagArrows", "charSheet" } },
+  { "Infobulles et repères", { "tooltip", "tooltipRank", "tooltipSpecs", "npcLoot", "bagArrows", "charSheet" } },
   { "Quêtes, butin et donjons", { "questReward", "lootAlert", "lootSound", "autoEquip", "rollAdvice", "instanceSummary" } },
   { "Marchand et sacs", { "sellJunk", "autoRepair", "itemCounts" } },
+  { "Hôtel des ventes", { "ahAutoScan" } },
   { "Monstres rares et trésors", { "rareAlert", "rareSound", "rareMark", "rareShare", "treasureAlert" } },
   { "Familier", { "petAlert" } },
   { "Calcul", { "manaAdjust" } },
@@ -74,7 +75,7 @@ local OPTION_SECTIONS = {
   { "Interface", { "minimap" } },
 }
 local OPTION_ICONS = {
-  tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+  tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", ahAutoScan = "Interface\\Icons\\INV_Misc_Coin_01", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
   bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
   lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
   rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", instanceSummary = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
@@ -1842,6 +1843,12 @@ PAGE_FUNCS.pet = function()
   if s then
     hub.pageSub:SetText(string.format("%s · %s niveau %s", s.name or "?", s.family or "", s.level or "?"))
     list[#list + 1] = { header = "État" }
+    local stateAt = #list
+    local hp, hpMax = UnitHealth and UnitHealth("pet"), UnitHealthMax and UnitHealthMax("pet")
+    if type(hp) == "number" and type(hpMax) == "number" and hpMax > 0 then
+      list[#list + 1] = { title = string.format("Vie : %d / %d", hp, hpMax), quality = 1, icon = "Interface\\Icons\\Spell_Nature_Regenerate",
+        pct = hp / hpMax * 100, sub = "Ton familier reprend 30 % de ton armure et 10 % de ta puissance d'attaque." }
+    end
     -- Bonheur : seulement si le client le donne (Forever n'a plus de bonheur ni de régime)
     if s.happy then
       local foods = (s.foods and #s.foods > 0) and (" Régime : " .. table.concat(s.foods, ", ") .. ".") or ""
@@ -1855,9 +1862,10 @@ PAGE_FUNCS.pet = function()
       icon = "Interface\\Icons\\INV_Misc_Book_11", pct = (s.xp or 0) / s.xpMax * 100, sub = string.format("%.0f %% du niveau", (s.xp or 0) / s.xpMax * 100) } end
     if s.tpTotal then list[#list + 1] = { title = string.format("Points d'entraînement : %d libres", (s.tpTotal or 0) - (s.tpSpent or 0)), quality = 1,
       icon = "Interface\\Icons\\INV_Misc_Note_02", sub = string.format("%d au total, %d dépensés", s.tpTotal or 0, s.tpSpent or 0) } end
+    if #list == stateAt then table.remove(list, stateAt) end
     if #s.spells > 0 then
       list[#list + 1] = { header = "Techniques connues", count = #s.spells }
-      for _, sp in ipairs(s.spells) do list[#list + 1] = { title = sp.name .. (sp.rank and (" (" .. sp.rank .. ")") or ""), quality = 1, icon = "Interface\\Icons\\Ability_Hunter_Pet_Bear" } end
+      for _, sp in ipairs(s.spells) do list[#list + 1] = { spellID = sp.id, title = sp.name .. (sp.rank and (" (" .. sp.rank .. ")") or ""), quality = 1, icon = (sp.id and ns:SpellIcon(sp.id)) or sp.icon or "Interface\\Icons\\Ability_Hunter_Pet_Bear", noWish = true } end
     end
   else
     hub.pageSub:SetText("Aucun familier appelé.")
@@ -3075,7 +3083,7 @@ function ns:ShowHub(page)
   if hub.detailShown then hub.detail:Show() else hub.detail:Hide() end
   placeList(LIST_TOP)
   local profile = self:GetProfile()
-  hub.subtitle:SetText("Forever Optimizer  ·  " .. (UnitName("player") or "") .. "  ·  " .. profile.name)
+  hub.subtitle:SetText((UnitName("player") or "") .. "  ·  " .. profile.name)
   hub.profileText:SetText("Profil : " .. profile.name)
   -- Recherche de l'en-tête : texte de la page et invite adaptée
   local sb = hub.searchBox

@@ -139,7 +139,8 @@ ns.DEFAULT_OPTS = {
   treasureAlert = true,  -- trésors et coffres signalés sur la minimap
   manaAdjust = true,     -- intelligence ajustée à ton usage réel du mana (classes physiques)
   petAlert = true,       -- chasseur : rappel quand le familier est malheureux
-  ahAutoScan = true,     -- hôtel des ventes : prix mis à jour seuls à l'ouverture (une fois par heure au plus)
+  ahAutoScan = true,
+  tooltipRank = true,    -- infobulle : rang de l'objet parmi les objets du jeu pour son emplacement     -- hôtel des ventes : prix mis à jour seuls à l'ouverture (une fois par heure au plus)
 }
 
 function ns:InitDB()

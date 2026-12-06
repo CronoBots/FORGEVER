@@ -30,3 +30,12 @@ for _, t in ipairs(trees) do
 end
 ns:ShowHub("talents")
 print("titre", WFOHubFrame.pageSub._text)
+
+-- Colonne vide dans le 3e arbre : il doit rester un seul onglet (pas d'« Arbre 4 »)
+N[200] = { ID = 200, posX = 1000 + 2 * 3600 + 3 * 600, posY = 2000, maxRanks = 1, activeRank = 0, entryIDs = { 200 }, visibleEdges = {} }
+ns.gen = (ns.gen or 0) + 1
+local t2 = ns:TraitTrees()
+local names = {}
+for _, t in ipairs(t2) do names[#names + 1] = t.name .. ":" .. #t.talents end
+print("colonne vide", #t2, table.concat(names, " "))
+assert(#t2 == 3, "un arbre coupé en deux par une colonne vide")

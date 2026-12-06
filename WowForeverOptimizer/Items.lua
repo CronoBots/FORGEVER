@@ -245,6 +245,53 @@ function ns:WearableIndex()
   return idx
 end
 
+-- Classement d'un objet parmi tous les objets du jeu de son emplacement que tu peux porter et obtenir,
+-- selon le score de ta spé (1 = le meilleur). Classements mis en cache par emplacement.
+local SLOT_LABEL = { head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",
+  hands = "Mains", waist = "Taille", legs = "Jambes", feet = "Pieds", finger = "Doigts", trinket = "Bijoux",
+  mh = "Main droite", oh = "Main gauche", ranged = "Distance" }
+function ns:SlotRank(link, key)
+  key = key or self:GetProfileKey()
+  local loc = ns.GetEquipLoc(link)
+  if not ns.isStr(loc) or loc == "" then return nil end
+  if loc == "INVTYPE_ROBE" then loc = "INVTYPE_CHEST" end
+  local g
+  for _, gg in ipairs(GROUPS) do if gg.locs[loc] then g = gg; break end end
+  if not g then return nil end
+  local sl = g.slots[1]
+  local cache = self._slotRank
+  if not cache or cache.gen ~= self.gen or cache.key ~= key then cache = { gen = self.gen, key = key, groups = {} }; self._slotRank = cache end
+  local scores = cache.groups[g.key]
+  if not scores then
+    scores = {}
+    local idx = self:WearableIndex()
+    local seen = {}
+    for l in pairs(g.locs) do
+      for _, d in ipairs(idx.byLoc[l] or {}) do
+        if not seen[d.id] then
+          seen[d.id] = true
+          local sc = self:ScoreItem("wfo:" .. d.id, { slot = sl, profileKey = key })
+          if ns.isNum(sc) then scores[#scores + 1] = { id = d.id, s = sc } end
+        end
+      end
+    end
+    table.sort(scores, function(a, b) return a.s > b.s end)
+    cache.groups[g.key] = scores
+  end
+  if #scores == 0 then return nil end
+  local mine = self:ScoreItem(link, { slot = sl, profileKey = key })
+  if not ns.isNum(mine) then return nil end
+  local id = ns.GetItemID(link)
+  local rank, total = 1, #scores
+  local inList = false
+  for _, x in ipairs(scores) do
+    if x.id == id then inList = true
+    elseif x.s > mine + 0.05 then rank = rank + 1 end
+  end
+  if not inList then total = total + 1 end
+  return rank, total, SLOT_LABEL[g.key] or "", scores[1]
+end
+
 -- Pour chaque emplacement : jusqu'à « n » objets meilleurs que l'équipement porté, du plus grand gain au plus petit
 function ns:BestInGame(n, key)
   n = n or 3

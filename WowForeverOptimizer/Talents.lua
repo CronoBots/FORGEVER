@@ -22,7 +22,16 @@ local function traitConfig()
   local c = C_ClassTalents and call(C_ClassTalents.GetActiveConfigID)
   if type(c) == "number" then return c end
 end
+local SPEC_FR = { WARRIOR = { "Armes", "Fureur", "Protection" }, PALADIN = { "Sacré", "Protection", "Vindicte" },
+  HUNTER = { "Maîtrise des bêtes", "Précision", "Survie" }, ROGUE = { "Assassinat", "Combat", "Finesse" },
+  PRIEST = { "Discipline", "Sacré", "Ombre" }, SHAMAN = { "Élémentaire", "Amélioration", "Restauration" },
+  MAGE = { "Arcanes", "Feu", "Givre" }, WARLOCK = { "Affliction", "Démonologie", "Destruction" },
+  DRUID = { "Équilibre", "Combat farouche", "Restauration" } }
 local function specName(i)
+  -- Noms officiels français des trois arbres (l'API de spécialisation de Forever renvoie parfois le nom de la classe)
+  local _, cls = UnitClass("player")
+  local known = SPEC_FR[cls or ""]
+  if known and known[i] then return known[i] end
   local _, _, classID = UnitClass("player")
   if classID and GetSpecializationInfoForClassID then
     local _, name = call(GetSpecializationInfoForClassID, classID, i)
@@ -99,9 +108,19 @@ function ns:TraitTrees()
     if dx > 0 and (not step or dx < step) then step = dx end
   end
   step = step or 600
+  -- Les trois spécialisations sont séparées par les deux plus grands écarts horizontaux
+  -- (une colonne vide à l'intérieur d'un arbre crée aussi un écart, mais plus petit)
+  local gaps = {}
+  for i = 2, #nodes do
+    local dx = nodes[i].x - nodes[i - 1].x
+    if dx > step * 1.5 then gaps[#gaps + 1] = { i = i, dx = dx } end
+  end
+  table.sort(gaps, function(a, b) return a.dx > b.dx end)
+  local cuts = {}
+  for k = 1, math.min(2, #gaps) do cuts[gaps[k].i] = true end
   local groups, cur = {}, nil
   for i, n in ipairs(nodes) do
-    if not cur or n.x - nodes[i - 1].x > step * 1.5 then cur = {}; groups[#groups + 1] = cur end
+    if not cur or cuts[i] then cur = {}; groups[#groups + 1] = cur end
     cur[#cur + 1] = n
   end
   local byId, trees = {}, {}

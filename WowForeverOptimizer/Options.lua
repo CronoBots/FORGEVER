@@ -26,6 +26,7 @@ local LABELS = {
   { "treasureAlert", "Trésors et coffres : message, son et point sur la carte quand la minimap en montre un" },
   { "manaAdjust", "Intelligence : valeur ajustée à ton usage réel du mana (chasseur, chaman amélioration…)" },
   { "petAlert", "Chasseur : rappel quand ton familier n'est pas content (à nourrir)" },
+  { "tooltipRank", "Infobulle : rang de l'objet parmi tous les objets du jeu pour son emplacement (ta spé)" },
   { "ahAutoScan", "Hôtel des ventes : mettre à jour les prix seul à l'ouverture (une fois par heure au plus)" },
 }
 
