@@ -31,6 +31,7 @@ RecipesData.lua
 Professions.lua
 Talents.lua
 TalentBuilds.lua
+TalentBuildsData.lua
 Mana.lua
 Pet.lua
 Options.lua

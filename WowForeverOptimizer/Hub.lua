@@ -1663,7 +1663,7 @@ PAGE_FUNCS.talents = function()
       list[#list + 1] = { key = "build:" .. bd.key, title = bd.name .. "  |cff999999" .. bd.split .. "|r", quality = 1,
         icon = trees[bd.spec] and trees[bd.spec].icon or "Interface\\Icons\\INV_Misc_Book_09",
         titleColor = isCur and { 1, 0.82, 0 } or nil,
-        sub = string.format("%.0f %% déjà en place · %s", pct, bd.role == "group" and "dégâts en groupe" or "montée de niveau en solo"),
+        sub = string.format("%.0f %% déjà en place · %s", pct, ({ group = "dégâts en groupe", heal = "soins en groupe", tank = "tank", level = "montée de niveau", pvp = "JcJ" })[bd.role] or ""),
         right = isCur and "affiché" or "", pct = pct,
         tipLines = { ns.BuildText(bd.summary), "|cff999999Source : " .. bd.source .. "|r", bd.flex and ("|cff99ccffVariante :|r " .. ns.BuildText(bd.flex)) or nil },
         onClick = function() hub.talBuild = bd.key; ns:ShowHub("talents") end }

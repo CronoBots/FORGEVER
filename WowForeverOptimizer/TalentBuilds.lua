@@ -33,7 +33,7 @@ end
 ns.TALENT_BUILDS = {
   HUNTER = {
     {
-      key = "bm-group", spec = 1, role = "group", name = "Maîtrise des bêtes · raid et donjon", split = "31/20/0",
+      key = "bm-raid", spec = 1, role = "group", name = "Maîtrise des bêtes · raid (le plus joué)", split = "31/20/0",
       source = "Consensus des guides Forever (ForeverDB, Icy Veins, Method) : 68 % des chasseurs BM jouent 31/20/0",
       summary = "Le familier fait l'essentiel des dégâts : {BW}, {HAWK} et {FR}. En Précision : {LA}, {CA} et {MS} (indispensables), puis {RK} et {EFF}.",
       steps = {
@@ -51,71 +51,6 @@ ns.TALENT_BUILDS = {
         LA = "début des 20 points en Précision : critique, puis {CA} (puissance d'attaque tirée de l'Intelligence) et {MS} (critiques plus forts).",
       },
       flex = "Les 3 points de {EFF} peuvent aller dans {IST} si tu ne manques jamais de mana (combats de moins de 2-3 minutes, Icy Veins). {FR} : 4 points suffisent en théorie, 5 est plus sûr quand le familier change souvent de cible.",
-    },
-    {
-      key = "bm-level", spec = 1, role = "level", name = "Maîtrise des bêtes · montée de niveau", split = "35/16/0",
-      source = "ForeverDB (builds de montée : familier solide, puis Courroux bestial et Aura de précision)",
-      summary = "Familier plus solide ({ET} 5/5) pour tenir les monstres pendant que tu tires ; {SB} pour la régénération ; {TSA} à 60.",
-      steps = {
-        [20] = step("DA3 ET5 FF2 UF1"),
-        [30] = step("DA5 ET5 FF2 UF5 HAWK1 FER2 BD1"),
-        [40] = step("DA5 ET5 FF2 BS1 UF5 FER5 HAWK1 SB2 INT1 BD2 FR1 BW1"),
-        [50] = step("DA5 ET5 FF2 BS1 UF5 FER5 HAWK1 SB2 INT1 BD2 FR5 BW1 LA5 EFF1"),
-        [60] = step("DA5 ET5 FF2 BS1 UF5 FER5 HAWK1 SB2 INT1 BD2 FR5 BW1 LA5 EFF5 CA5 TSA1"),
-      },
-      notes = {
-        ET = "le familier tient les monstres pendant que tu tires.",
-        BW = "le gros temps de recharge du familier, à 40.",
-        TSA = "puissance d'attaque à distance pour tout le groupe.",
-      },
-    },
-    {
-      key = "mm-group", spec = 2, role = "group", name = "Précision · raid et donjon", split = "0/38/13",
-      source = "ForeverDB (Précision dungeon DPS, puis « Marksman with Surefooted for groups »)",
-      summary = "{SNIPE} en ouverture, {BAR} et {RWS} ; {SURE} pour le toucher contre les boss.",
-      steps = {
-        [20] = step("LA5 CA5 EFF1"),
-        [30] = step("LA5 CA5 EFF3 RK2 TSA1 MS4 RR1"),
-        [40] = step("LA5 CA5 EFF3 RK2 TSA1 MS5 RR2 BAR2 RWS5 SNIPE1"),
-        [50] = step("LA5 CA5 EFF5 RK2 TSA1 MS5 RR2 BAR3 RWS5 SNIPE1 IAS2 IT5"),
-        [60] = step("LA5 CA5 EFF5 RK2 TSA1 MS5 RR2 BAR3 RWS5 SNIPE1 IAS4 IT5 SURV5 SURE3"),
-      },
-      notes = { SNIPE = "l'ouverture à longue portée.", SURE = "du toucher en plus, utile contre les boss.", IT = "dégâts contre le type de créature suivi (donjons)." },
-    },
-    {
-      key = "mm-level", spec = 2, role = "level", name = "Précision · montée de niveau", split = "9/42/0",
-      source = "ForeverDB (Marksman leveling, puis « Marksman with a pet »)",
-      summary = "Mana tenu par {EFF} et {RR} ; à 60, quelques points pour le familier.",
-      steps = {
-        [20] = step("LA5 EFF5 CA1"),
-        [30] = step("LA5 EFF5 CA5 RK2 TSA1 MS2 RR1"),
-        [40] = step("LA5 EFF5 CA5 RK2 TSA1 MS5 RR2 RWS5 SNIPE1"),
-        [50] = step("LA5 EFF5 CA5 RK2 TSA1 MS5 RR2 RWS5 SNIPE1 IAS5 BAR3 IST2"),
-        [60] = step("LA5 EFF5 CA5 RK2 TSA1 MS5 RR2 RWS5 SNIPE1 IAS5 BAR3 IST3 DA5 FF2 ET2"),
-      },
-      notes = { DA = "des dégâts en plus quand le familier est là.", EFF = "le mana tient en solo." },
-    },
-    {
-      key = "sv-group", spec = 3, role = "group", name = "Survie · raid et donjon (mêlée)", split = "16/10/25",
-      source = "ForeverDB : meilleur DPS simulé à 60 (389 DPS), identique au build raid mêlée de Wowhead",
-      summary = "Mêlée : {PE}, {RES}, {EP} et {SK} ; {HAWK} et {DA} en Maîtrise des bêtes, {LA} et {CA} en Précision.",
-      -- Une seule étape (build de niveau 60) : posé dans l'ordre Survie, Précision, puis Maîtrise des bêtes
-      steps = {
-        [60] = step("IT5 SS2 SURV3 CT2 SURE3 PE5 RES2 EP2 SK1 LA5 CA5 DA5 ET1 FF2 IRP2 UF5 HAWK1"),
-      },
-      notes = { HAWK = "le build le plus fort au simulateur laisse {LR} et {LAC} pour le faucon et {CA}." },
-      flex = "Les meilleurs builds Survie simulés sont à moins de 3 % l'un de l'autre : choisis selon l'utilité.",
-    },
-    {
-      key = "sv-level", spec = 3, role = "level", name = "Survie · montée de niveau (mêlée)", split = "5/8/38",
-      source = "ForeverDB (Lacerating Strikes, puis « Melee Survival with Deadly Aspects » ; 2 points de Déviation avancés pour éviter une réattribution)",
-      summary = "Mêlée solide : {DET}, {CTR} et {DEFL}, avec {DA}.",
-      -- 40 et 50 : {DEFL} 2 au lieu de {CT} 2 (ForeverDB), pour que le build de 60 suive sans réattribution
-      steps = {
-        [40] = step("IT5 SS2 SURV3 DEFL2 DET1 SURE3 PE5 SK1 EP2 RES1 LR5 LAC1"),
-        [50] = step("IT5 SS2 SURV5 DEFL2 DET1 SURE3 PE5 SK1 EP2 RES2 LR5 LAC1 SD2 LA5"),
-        [60] = step("IT5 SS2 SURV5 DET1 SURE3 PE5 SK1 EP2 RES2 LR5 LAC1 DEFL3 CTR1 SD2 LA5 EFF3 DA5"),
-      },
     },
   },
 }
@@ -150,6 +85,94 @@ local function levelsOf(build)
 end
 
 -- Suite des points, un par un : { { t, e, rank } } ; manquants : talents du build absents de l'arbre du jeu
+-- Chaîne ForeverDB « version.a-b-c » décodée sur l'arbre du jeu : un chiffre par talent, rangée puis colonne
+function ns:DecodeTalentString(trees, str)
+  local body = type(str) == "string" and str:match("^[^.]*%.(.*)$")
+  if not body then return nil, "chaîne illisible" end
+  local out, total, ti = {}, 0, 0
+  for part in (body .. "-"):gmatch("([^-]*)-") do
+    ti = ti + 1
+    local t = trees[ti]
+    if part ~= "" then
+      if not t then return nil, "arbre " .. ti .. " absent" end
+      local ordered = {}
+      for _, e in ipairs(t.talents) do ordered[#ordered + 1] = e end
+      table.sort(ordered, function(x, y) if x.tier ~= y.tier then return x.tier < y.tier end return x.column < y.column end)
+      if #part > #ordered then return nil, "arbre " .. ti .. " : " .. #part .. " talents pour " .. #ordered end
+      for i = 1, #part do
+        local r = tonumber(part:sub(i, i)) or 0
+        if r > 0 then
+          local e = ordered[i]
+          if r > e.max then return nil, e.name .. " " .. r .. "/" .. e.max end
+          out[#out + 1] = { t = t, e = e, rank = r }
+          total = total + r
+        end
+      end
+    end
+  end
+  return out, nil, total
+end
+
+-- Builds ForeverDB de ta classe, décodés et vérifiés sur ton arbre (mis en cache par arbre lu)
+local fdbCache = { sig = nil, list = {} }
+function ns:FdbBuilds(trees)
+  local _, class = UnitClass("player")
+  local src = self.TALENT_BUILDS_FDB and self.TALENT_BUILDS_FDB[class or ""]
+  if not src then return {} end
+  local n = 0
+  for _, t in ipairs(trees) do n = n * 31 + #t.talents end
+  local sig = (class or "") .. ":" .. n .. ":" .. #trees
+  if fdbCache.sig == sig then return fdbCache.list end
+  local list, rejected = {}, {}
+  for _, b in ipairs(src) do
+    local lv = {}
+    for l in pairs(b.steps) do lv[#lv + 1] = l end
+    table.sort(lv)
+    local steps, prev, why = {}, nil, nil
+    for _, l in ipairs(lv) do
+      local dec, err, total = self:DecodeTalentString(trees, b.steps[l])
+      if not dec then why = l .. " : " .. err
+      elseif total ~= l - 9 then why = l .. " : " .. total .. " points au lieu de " .. (l - 9)
+      else
+        -- Une étape doit contenir la précédente ; sinon on repart de celle-ci
+        local cur = {}
+        for _, x in ipairs(dec) do cur[x.e] = x.rank end
+        if prev then for e, r in pairs(prev) do if (cur[e] or 0) < r then steps = {}; break end end end
+        local st = {}
+        for _, x in ipairs(dec) do st[#st + 1] = { e = x.e, t = x.t, rank = x.rank } end
+        -- Sa spécialisation d'abord, puis rangée et colonne
+        table.sort(st, function(x, y)
+          local sx, sy = x.t.tab == b.spec and 0 or 1, y.t.tab == b.spec and 0 or 1
+          if sx ~= sy then return sx < sy end
+          if x.t.tab ~= y.t.tab then return x.t.tab < y.t.tab end
+          if x.e.tier ~= y.e.tier then return x.e.tier < y.e.tier end
+          return x.e.column < y.e.column
+        end)
+        steps[l] = st
+        prev = cur
+      end
+    end
+    -- Build retenu seulement si toute la suite des points passe sur ton arbre (paliers, prérequis)
+    if steps[60] then
+      local seq, missing = self:BuildSequence({ steps = steps }, trees)
+      local gap = next(missing)
+      if gap or #seq ~= 51 then why = "60 : " .. (gap or (#seq .. " points posés")); steps[60] = nil end
+    end
+    if steps[60] then
+      local per = { 0, 0, 0 }
+      for _, x in ipairs(steps[60]) do per[x.t.tab] = (per[x.t.tab] or 0) + x.rank end
+      list[#list + 1] = { key = b.key, spec = b.spec, role = b.role, name = b.name, split = per[1] .. "/" .. per[2] .. "/" .. per[3],
+        source = "ForeverDB, builds recommandés (décodés sur ton arbre)", url = "https://foreverdb.net/class/" .. (class:sub(1, 1) .. class:sub(2):lower()) .. "/talents",
+        summary = "Build " .. b.name:lower() .. " de ForeverDB, étapes aux niveaux " .. table.concat(lv, ", ") .. ".", steps = steps, decoded = true }
+    else
+      rejected[#rejected + 1] = b.key .. " (" .. (why or "pas d'étape 60") .. ")"
+    end
+  end
+  if ns.db then ns.db.talentBuildsRejected = rejected end
+  fdbCache.sig, fdbCache.list = sig, list
+  return list
+end
+
 function ns:BuildSequence(build, trees)
   trees = trees or self:TalentTrees()
   local by = findBySpell(trees)
@@ -170,8 +193,9 @@ function ns:BuildSequence(build, trees)
   for _, lvl in ipairs(levelsOf(build)) do
     local pending = {}
     for _, p in ipairs(build.steps[lvl]) do
-      local x = p[1] and by[p[1]]
-      if x then x.code = p[3] end
+      local x
+      if p.e then x = { t = p.t, e = p.e }; p = { p.e.spell, p.rank }
+      else x = p[1] and by[p[1]]; if x then x.code = p[3] end end
       if not x then
         missing[p[3] or tostring(p[1])] = true
       else
@@ -204,12 +228,16 @@ function ns:ClassBuilds()
   local _, class = UnitClass("player")
   local list = {}
   for _, b in ipairs(self.TALENT_BUILDS[class or ""] or {}) do list[#list + 1] = b end
+  for _, b in ipairs(self:FdbBuilds(self:TalentTrees())) do list[#list + 1] = b end
   local spec = self.ActiveSpecIndex and self:ActiveSpecIndex()
   table.sort(list, function(a, b)
     local sa, sb = a.spec == spec and 0 or 1, b.spec == spec and 0 or 1
     if sa ~= sb then return sa < sb end
     if a.spec ~= b.spec then return a.spec < b.spec end
-    return a.role == "group" and b.role ~= "group"
+    local R = { group = 0, heal = 0, tank = 1, level = 2, pvp = 3 }
+    if (R[a.role] or 9) ~= (R[b.role] or 9) then return (R[a.role] or 9) < (R[b.role] or 9) end
+    if (a.decoded and 1 or 0) ~= (b.decoded and 1 or 0) then return not a.decoded end
+    return a.key < b.key
   end)
   return list
 end

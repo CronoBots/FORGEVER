@@ -59,3 +59,19 @@ for _, b in ipairs(ns.TALENT_BUILDS.HUNTER) do
   end
 end
 print("étapes non conformes", diff)
+-- Builds ForeverDB décodés sur l'arbre du chasseur
+local fdb = ns:FdbBuilds(trees)
+print("builds ForeverDB gardés", #fdb, "écartés", #(ns.db.talentBuildsRejected or {}), table.concat(ns.db.talentBuildsRejected or {}, "; "))
+local fbad = 0
+for _, b in ipairs(fdb) do
+  local seq, missing = ns:BuildSequence(b, trees)
+  local m = 0 for _ in pairs(missing) do m = m + 1 end
+  if #seq ~= 51 or m > 0 then fbad = fbad + 1; print("ERR", b.key, #seq, m) end
+end
+print("builds ForeverDB en erreur", fbad)
+for _, b in ipairs(fdb) do if b.key == "sv-group" then
+  local seq = ns:BuildSequence(b, trees)
+  local t = {} for i = 1, #seq do local s = seq[i]; if s.rank == s.e.max or i == #seq then t[#t + 1] = s.e.name .. " " .. s.rank end end
+  print("sv-group", b.split, table.concat(t, ", "))
+end end
+print("liste", #ns:ClassBuilds(), ns:ClassBuilds()[1].key)
