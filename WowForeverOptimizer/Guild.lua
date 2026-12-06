@@ -493,6 +493,8 @@ function ns:ScanRecipes()
       self:GuildBroadcastMe(5)
     end
   end
+  -- Composants de chaque recette (coût de fabrication)
+  if prof and self.ScanCraftReagents then pcall(self.ScanCraftReagents, self, prof) end
   if self._autoScan then self:AutoScanDone() end
 end
 

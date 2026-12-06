@@ -880,6 +880,7 @@ local function build()
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "log"
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
+  f.profCost, f.costOpen = false, false
   f.talBuild = false
   f.auditToken, f.shots, f.lastShot, f.lastShotT = 0, 0, false, 0
   f.gFilter, f.gSort, f.gMember, f.gMaxOnly = false, "ilvl", false, false -- guilde : filtre, tri, fiche ouverte
@@ -1576,6 +1577,80 @@ PAGE_FUNCS.trainer = function()
 end
 
 -- Métiers : recettes à apprendre chez le maître, rang suivant, bientôt, et ailleurs (vendeurs, quêtes, butin)
+-- Coûts de fabrication d'un métier : coût de revient de chaque recette, composant par composant
+local function PAGE_CRAFT_COSTS(cur, btn)
+  local M = ns.MoneyText
+  local fold = ns.Fold or string.lower
+  local open = ns:IsAHOpen()
+  local scanning = ns.IsReagentScanning and ns:IsReagentScanning()
+  local b = toolButton(btn, scanning and "Recherche en cours…" or "Prix des composants (HV)", 150, function() ns:ScanReagentPrices() end)
+  if b.SetUsable then b:SetUsable(open and not scanning) end
+  local recipes = {}
+  for key, r in pairs(ns:CraftDB()) do
+    if r.p and fold(r.p) == fold(cur.name) then recipes[#recipes + 1] = { key = key, r = r, cost = ns:RecipeCost(key) } end
+  end
+  table.sort(recipes, function(a, b2)
+    local ma, mb = a.cost.margin, b2.cost.margin
+    if (ma ~= nil) ~= (mb ~= nil) then return ma ~= nil end
+    if ma and mb and ma ~= mb then return ma > mb end
+    return (a.r.n or "") < (b2.r.n or "")
+  end)
+  hub.pageSub:SetText(#recipes > 0
+    and string.format("%s : %d recettes chiffrées. Composant : prix marchand, sinon hôtel des ventes ; fabrication par un de tes personnages si c'est moins cher.", cur.name, #recipes)
+    or (cur.name .. " : ouvre la fenêtre du métier une fois pour lire les composants de tes recettes."))
+  hub.costOpen = hub.costOpen or {}
+  local list = {}
+  local priced, unknown = 0, 0
+  for _, x in ipairs(recipes) do if x.cost.missing == 0 then priced = priced + 1 else unknown = unknown + 1 end end
+  if #recipes > 0 then
+    list[#list + 1] = { title = "Comment lire ces chiffres", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_01", noWish = true,
+      sub = string.format("%d recettes au prix complet, %d avec un composant sans prix. Clic sur une recette : détail de chaque composant.", priced, unknown),
+      tipLines = { "Coût de revient : somme des composants au prix le plus bas connu (marchand, hôtel des ventes, ou fabrication par un de tes personnages qui connaît la recette du composant).",
+        "Marge : prix le plus bas de l'objet à l'hôtel des ventes, moins la commission de 5 %, moins le coût de revient.",
+        "Prix des marchands : notés à chaque visite. Prix de l'hôtel des ventes : scan de l'addon et « Prix des composants », gardés 7 jours (sinon Auctionator).",
+        "Les composants que tu possèdes déjà sont signalés : les utiliser ne coûte rien de plus, mais ils ont une valeur de revente." } }
+  end
+  for _, x in ipairs(recipes) do
+    local c, r = x.cost, x.r
+    local isOpen = hub.costOpen[x.key]
+    local sub
+    if c.missing > 0 then
+      sub = string.format("|cffff8000%d composant%s sans prix|r · connu : %s", c.missing, c.missing > 1 and "s" or "", M(math.floor(c.total + 0.5)))
+    else
+      sub = "Coût de revient " .. M(math.floor(c.unit + 0.5)) .. ((r.m or 1) > 1 and string.format(" l'unité (%g par fabrication)", r.m) or "")
+        .. (c.sale and (" · HV " .. M(math.floor(c.sale + 0.5))) or " · pas vu à l'HV")
+    end
+    local e = { key = "craft:" .. tostring(x.key), title = (r.n or ns.CraftItemName(x.key)), quality = 1, noWish = true,
+      icon = type(x.key) == "number" and itemIcon(x.key) or "Interface\\Icons\\Trade_Engraving", sub = sub,
+      onClick = function() hub.costOpen[x.key] = not hub.costOpen[x.key]; ns:ShowHub("profs") end }
+    if type(x.key) == "number" then e.id = x.key end
+    if c.margin then
+      e.right = (c.margin >= 0 and "+" or "-") .. M(math.floor(math.abs(c.margin) + 0.5))
+      e.rightColor = c.margin >= 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 }
+      e.right2 = isOpen and "marge" or "marge · détail"
+    end
+    list[#list + 1] = e
+    if isOpen then
+      for _, l in ipairs(c.lines) do
+        local adv = ns:ComponentAdvice(l)
+        list[#list + 1] = { key = "comp:" .. tostring(x.key) .. ":" .. l.id, id = l.id, quality = 1, icon = itemIcon(l.id),
+          title = "    " .. l.n .. " × " .. l.name, sub = adv, tipLines = { adv }, noWish = true,
+          right = l.sub and M(math.floor(l.sub + 0.5)) or "?", right2 = l.cost.src and ns.CRAFT_SRC[l.cost.src] or "sans prix" }
+      end
+      if c.missing == 0 then
+        local made = math.max(1, r.m or 1)
+        local verdict
+        if c.margin and c.margin > 0 then verdict = string.format("Rentable : environ %s de bénéfice par objet vendu à l'HV.", M(math.floor(c.margin + 0.5)))
+        elseif c.margin then verdict = "Pas rentable à la revente : à fabriquer seulement pour ton usage ou celui de la guilde."
+        else verdict = "Pas de prix de vente connu à l'HV pour comparer." end
+        list[#list + 1] = { title = "    Total : " .. M(math.floor(c.total + 0.5)) .. (made > 1 and string.format(" pour %g objets", made) or ""), quality = 1, noWish = true,
+          icon = "Interface\\Icons\\INV_Misc_Coin_01", sub = verdict, tipLines = { verdict } }
+      end
+    end
+  end
+  showRows(list, "Aucune recette lue pour ce métier : ouvre sa fenêtre une fois (ou attends la lecture automatique à la connexion).")
+end
+
 PAGE_FUNCS.profs = function()
   local profs = ns:MyProfessions()
   hub.pageTitle:SetText("Métiers")
@@ -1592,6 +1667,8 @@ PAGE_FUNCS.profs = function()
     toolButton(i, p.name .. " " .. p.rank .. "/" .. p.max, 90, function() hub.profSel = p.skillLine; resetScroll(); ns:ShowHub("profs") end, p.skillLine == hub.profSel)
   end
   cur = cur or profs[1]
+  toolButton(#profs + 1, "Coûts de fabrication", 120, function() hub.profCost = not hub.profCost; resetScroll(); ns:ShowHub("profs") end, hub.profCost and true or false)
+  if hub.profCost then return PAGE_CRAFT_COSTS(cur, #profs + 2) end
   local plan = ns:ProfessionPlan(cur, 25)
   hub.pageSub:SetText(string.format("%s %d/%d · %d recettes connues sur %d. %s", cur.name, cur.rank, cur.max, plan.known, plan.total,
     #plan.now > 0 and string.format("À apprendre maintenant : %d pour %s.", #plan.now, ns.MoneyText(plan.costNow)) or "Rien de nouveau chez le maître pour l'instant."))

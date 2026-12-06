@@ -1,0 +1,319 @@
+local ADDON, ns = ...
+
+-- Coût de fabrication : pour chaque recette connue de tes personnages, le prix de chaque composant
+-- (marchand s'il en vend, sinon hôtel des ventes), et, quand un de tes personnages sait fabriquer le composant,
+-- ce qu'il lui coûterait de le faire lui-même. Le moins cher est retenu et expliqué.
+--
+-- Données lues dans le jeu (rien n'est inventé) :
+--   recettes et composants : fenêtre du métier (ouverte par toi ou par la lecture automatique quotidienne) ;
+--   prix des marchands : chaque marchand visité (WFO_DB.syncVendor) ;
+--   prix de l'hôtel des ventes : scan de l'addon (équipement), puis scan des composants, sinon Auctionator.
+
+local AH_CUT = 0.05      -- commission de l'hôtel des ventes sur une vente (5 %)
+local MAX_DEPTH = 3      -- composants de composants : trois niveaux au plus
+
+local function db()
+  ns.db.crafts = ns.db.crafts or {}
+  return ns.db.crafts
+end
+function ns:CraftDB() return db() end
+
+local function itemIdOf(link) return link and tonumber(link:match("item:(%d+)")) end
+
+-- Recette lue : clé = objet fabriqué (nombre) ou « s<sort> » (enchantement sans objet)
+local function store(key, name, prof, made, reagents)
+  if not key or not next(reagents) then return end
+  local d = db()
+  local r = d[key] or { by = {} }
+  r.n, r.p, r.m, r.r, r.t = name or r.n, prof or r.p, made or r.m or 1, reagents, time()
+  r.by = r.by or {}
+  r.by[ns.charKey or "?"] = true
+  d[key] = r
+end
+
+-- Lecture des composants de toutes les recettes de la fenêtre de métier ouverte
+function ns:ScanCraftReagents(prof)
+  if not self.db then return 0 end
+  local n = 0
+  -- Interface moderne
+  if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs and C_TradeSkillUI.GetRecipeSchematic then
+    local ok, ids = pcall(C_TradeSkillUI.GetAllRecipeIDs)
+    for _, rid in ipairs(ok and ids or {}) do
+      local okI, ri = pcall(C_TradeSkillUI.GetRecipeInfo, rid)
+      if okI and ri and ri.learned then
+        local okS, sc = pcall(C_TradeSkillUI.GetRecipeSchematic, rid, false)
+        if okS and sc then
+          local reagents = {}
+          for _, slot in ipairs(sc.reagentSlotSchematics or {}) do
+            local basic = slot.reagentType == nil or slot.reagentType == 1 or (Enum and Enum.CraftingReagentType and slot.reagentType == Enum.CraftingReagentType.Basic)
+            local first = slot.reagents and slot.reagents[1]
+            if basic and first and first.itemID and (slot.quantityRequired or 0) > 0 then reagents[first.itemID] = (reagents[first.itemID] or 0) + slot.quantityRequired end
+          end
+          local key = sc.outputItemID or ("s" .. rid)
+          local made = ((sc.quantityMin or 1) + (sc.quantityMax or sc.quantityMin or 1)) / 2
+          store(key, ri.name, prof, made, reagents); n = n + 1
+        end
+      end
+    end
+  end
+  -- Ancienne interface : métiers
+  if n == 0 and GetNumTradeSkills and GetTradeSkillNumReagents then
+    for i = 1, GetNumTradeSkills() or 0 do
+      local okI, name, kind = pcall(GetTradeSkillInfo, i)
+      if okI and kind and kind ~= "header" and kind ~= "subheader" then
+        local link = GetTradeSkillItemLink and GetTradeSkillItemLink(i)
+        local key = itemIdOf(link) or (link and link:match("enchant:(%d+)") and ("s" .. link:match("enchant:(%d+)")))
+        local reagents = {}
+        for j = 1, GetTradeSkillNumReagents(i) or 0 do
+          local id = itemIdOf(GetTradeSkillReagentItemLink and GetTradeSkillReagentItemLink(i, j))
+          local _, _, count = GetTradeSkillReagentInfo(i, j)
+          if id and (count or 0) > 0 then reagents[id] = (reagents[id] or 0) + count end
+        end
+        local lo, hi = 1, 1
+        if GetTradeSkillNumMade then local okM, a, b = pcall(GetTradeSkillNumMade, i); if okM and a then lo, hi = a, b or a end end
+        store(key, name, prof, (lo + hi) / 2, reagents); n = n + 1
+      end
+    end
+  end
+  -- Ancienne interface : enchantement (fenêtre « Craft »)
+  if n == 0 and GetNumCrafts and GetCraftNumReagents then
+    for i = 1, GetNumCrafts() or 0 do
+      local okI, name, _, kind = pcall(GetCraftInfo, i)
+      if okI and kind ~= "header" then
+        local link = GetCraftItemLink and GetCraftItemLink(i)
+        local sp = link and (link:match("enchant:(%d+)") or link:match("spell:(%d+)"))
+        local key = itemIdOf(link) or (sp and ("s" .. sp))
+        local reagents = {}
+        for j = 1, GetCraftNumReagents(i) or 0 do
+          local id = itemIdOf(GetCraftReagentItemLink and GetCraftReagentItemLink(i, j))
+          local _, _, count = GetCraftReagentInfo(i, j)
+          if id and (count or 0) > 0 then reagents[id] = (reagents[id] or 0) + count end
+        end
+        store(key, name, prof, 1, reagents); n = n + 1
+      end
+    end
+  end
+  return n
+end
+
+---------------------------------------------------------------------------
+-- Prix d'un objet : marchand, hôtel des ventes, fabrication
+---------------------------------------------------------------------------
+-- Prix marchand (en cuivre) d'un objet vendu contre de l'or seulement, vu chez un marchand
+function ns:VendorPrice(id)
+  local v = self.db and self.db.syncVendor and self.db.syncVendor[id]
+  if not ns.isStr(v) then return nil end
+  local price, costs = v:match("^(%d+)~([^~]*)")
+  price = tonumber(price)
+  if price and price > 0 and (costs == nil or costs == "") then return price end
+end
+
+-- Recettes de tes personnages qui fabriquent cet objet
+local function recipesFor(id)
+  local out = {}
+  for key, r in pairs(db()) do if key == id then out[#out + 1] = r end end
+  return out
+end
+
+local function nameOf(id)
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local ok, n = pcall(GetInfo, id)
+  return ok and ns.isStr(n) and n or ("objet n° " .. id)
+end
+ns.CraftItemName = nameOf
+
+local function whoText(by)
+  local t = {}
+  for k in pairs(by or {}) do t[#t + 1] = ns.ShortName and ns.ShortName(k) or k end
+  table.sort(t)
+  return table.concat(t, ", ")
+end
+
+-- Meilleure façon d'obtenir une unité : { unit, src = "vendor"|"ah"|"craft", vendor, ah, craft = { unit, recipe, missing } }
+function ns:ItemCost(id, depth, seen)
+  depth, seen = depth or 0, seen or {}
+  local res = { id = id }
+  res.vendor = self:VendorPrice(id)
+  res.ah = self:AHPrice(id)
+  if depth < MAX_DEPTH and not seen[id] then
+    seen[id] = true
+    for _, r in ipairs(recipesFor(id)) do
+      local total, missing = 0, 0
+      for rid, cnt in pairs(r.r or {}) do
+        local c = self:ItemCost(rid, depth + 1, seen)
+        if c.unit then total = total + c.unit * cnt else missing = missing + 1 end
+      end
+      if missing == 0 then
+        local unit = total / math.max(1, r.m or 1)
+        if not res.craft or unit < res.craft.unit then res.craft = { unit = unit, recipe = r } end
+      elseif not res.craft then
+        res.craftIncomplete = r
+      end
+    end
+    seen[id] = nil
+  end
+  local best
+  for _, o in ipairs({ { "vendor", res.vendor }, { "ah", res.ah }, { "craft", res.craft and res.craft.unit } }) do
+    if o[2] and (not best or o[2] < best[2]) then best = o end
+  end
+  if best then res.src, res.unit = best[1], best[2] end
+  return res
+end
+
+-- Coût d'une recette, composant par composant
+-- { total, missing, lines = { { id, name, n, cost (ItemCost), sub } }, product = { id, ah }, margin }
+function ns:RecipeCost(key)
+  local r = db()[key]
+  if not r then return nil end
+  local out = { key = key, recipe = r, lines = {}, total = 0, missing = 0 }
+  for id, cnt in pairs(r.r or {}) do
+    local c = self:ItemCost(id)
+    local line = { id = id, name = nameOf(id), n = cnt, cost = c, sub = c.unit and c.unit * cnt or nil }
+    if line.sub then out.total = out.total + line.sub else out.missing = out.missing + 1 end
+    out.lines[#out.lines + 1] = line
+  end
+  table.sort(out.lines, function(a, b) return (a.sub or math.huge) > (b.sub or math.huge) end)
+  local made = math.max(1, r.m or 1)
+  out.unit = out.total / made
+  if type(key) == "number" then
+    local p = self:AHPrice(key)
+    if p then
+      out.sale = p
+      if out.missing == 0 then out.margin = p * (1 - AH_CUT) - out.unit end
+    end
+  end
+  return out
+end
+
+local SRC = { vendor = "marchand", ah = "hôtel des ventes", craft = "fabrication" }
+ns.CRAFT_SRC = SRC
+
+-- Explication d'un composant en une ou deux phrases
+function ns:ComponentAdvice(line)
+  local c, M = line.cost, ns.MoneyText
+  if not c.unit then
+    if c.craftIncomplete then
+      return "|cffff8000Prix inconnu.|r " .. whoText(c.craftIncomplete.by) .. " sait le fabriquer, mais certains de ses composants n'ont pas encore de prix."
+    end
+    return "|cffff8000Prix inconnu :|r passe chez un marchand qui le vend, ou lance « Prix des composants » à l'hôtel des ventes."
+  end
+  local parts = { string.format("%d × %s l'unité (%s) = %s", line.n, M(math.floor(c.unit + 0.5)), SRC[c.src], M(math.floor(line.sub + 0.5))) }
+  if c.craft then
+    local who = whoText(c.craft.recipe.by)
+    local buy = (c.vendor and c.ah) and math.min(c.vendor, c.ah) or c.vendor or c.ah
+    if c.src == "craft" and buy then
+      parts[#parts + 1] = string.format("|cff40ff40Plus avantageux de le fabriquer|r : %s (%s) le fait pour %s l'unité au lieu de %s à l'achat, soit %s d'économie.",
+        who, c.craft.recipe.p or "métier", M(math.floor(c.craft.unit + 0.5)), M(math.floor(buy + 0.5)), M(math.floor((buy - c.craft.unit) * line.n + 0.5)))
+    elseif c.src == "craft" then
+      parts[#parts + 1] = string.format("Fabriqué par %s (%s) : seule source chiffrée.", who, c.craft.recipe.p or "métier")
+    else
+      parts[#parts + 1] = string.format("%s (%s) pourrait le fabriquer pour %s l'unité : l'acheter reste moins cher.", who, c.craft.recipe.p or "métier", M(math.floor(c.craft.unit + 0.5)))
+    end
+  end
+  if c.src == "ah" and not c.vendor then parts[#parts + 1] = "Aucun marchand connu ne le vend." end
+  local have = 0
+  for _, x in ipairs(self:ItemCounts(line.id)) do have = have + x.bags + x.bank end
+  if have > 0 then parts[#parts + 1] = string.format("Tu en as déjà %d sur tes personnages.", have) end
+  return table.concat(parts, " ")
+end
+
+-- Infobulle d'un objet fabriqué : coût de revient et marge
+function ns:CraftTooltipLine(id)
+  if not (self.db and self.db.crafts and self.db.crafts[id]) then return nil end
+  local rc = self:RecipeCost(id)
+  if not rc or rc.missing > 0 then return nil end
+  local M = ns.MoneyText
+  local s = "Fabrication : " .. M(math.floor(rc.unit + 0.5))
+  if rc.margin then s = s .. (rc.margin >= 0 and "  |cff40ff40marge +" or "  |cffff6060marge -") .. M(math.floor(math.abs(rc.margin) + 0.5)) .. "|r" end
+  return s
+end
+
+---------------------------------------------------------------------------
+-- Prix des composants à l'hôtel des ventes (une recherche par objet, à ton initiative)
+---------------------------------------------------------------------------
+local queue, busy = {}, false
+local qFrame = CreateFrame("Frame")
+
+local function reagentData()
+  local d = ns:AHData()
+  d.reagents = d.reagents or {}
+  return d.reagents
+end
+
+-- Composants de tes recettes sans prix marchand
+function ns:ReagentsToPrice()
+  local want, out = {}, {}
+  for _, r in pairs(db()) do for id in pairs(r.r or {}) do if not self:VendorPrice(id) then want[id] = true end end end
+  for id in pairs(want) do out[#out + 1] = id end
+  table.sort(out)
+  return out
+end
+
+local function done(n)
+  busy = false
+  qFrame:UnregisterAllEvents(); qFrame:SetScript("OnEvent", nil); qFrame:SetScript("OnUpdate", nil)
+  ns.Print(string.format("Prix des composants : %d objet%s lus à l'hôtel des ventes.", n, n > 1 and "s" or ""))
+  if ns.RefreshHub then ns:RefreshHub() end
+end
+
+function ns:ScanReagentPrices()
+  if busy then return end
+  if not self:IsAHOpen() then ns.Print("Ouvre l'hôtel des ventes, puis relance « Prix des composants ».") return end
+  if self:IsScanning() then ns.Print("Attends la fin du scan en cours.") return end
+  wipe(queue)
+  for _, id in ipairs(self:ReagentsToPrice()) do queue[#queue + 1] = id end
+  if #queue == 0 then ns.Print("Aucun composant à chiffrer : ouvre d'abord tes métiers une fois.") return end
+  busy = true
+  local store_ = reagentData()
+  local n, cur, waitUntil = 0, nil, 0
+  local AH = C_AuctionHouse
+  local function nextItem()
+    cur = table.remove(queue, 1)
+    if not cur or not ns:IsAHOpen() then done(n) return end
+    waitUntil = GetTime() + 4
+    if AH and AH.SendSearchQuery and AH.MakeItemKey then
+      local okK, key = pcall(AH.MakeItemKey, cur)
+      if not okK or not pcall(AH.SendSearchQuery, key, { { sortOrder = 0, reverseSort = false } }, true) then cur = nil end
+    elseif QueryAuctionItems then
+      local name = nameOf(cur)
+      if not pcall(QueryAuctionItems, name, nil, nil, 0, false, 0, false, true) then cur = nil end
+    end
+  end
+  local function record(price)
+    if cur and price and price > 0 then store_[cur] = { p = price, t = time() }; n = n + 1 end
+    cur = nil
+  end
+  for _, ev in ipairs({ "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED", "AUCTION_ITEM_LIST_UPDATE", "AUCTION_HOUSE_CLOSED" }) do pcall(qFrame.RegisterEvent, qFrame, ev) end
+  qFrame:SetScript("OnEvent", function(_, ev, arg)
+    if ev == "AUCTION_HOUSE_CLOSED" then done(n) return end
+    if not cur then return end
+    if ev == "COMMODITY_SEARCH_RESULTS_UPDATED" and AH.GetCommoditySearchResultInfo then
+      local ok, info = pcall(AH.GetCommoditySearchResultInfo, cur, 1)
+      record(ok and info and info.unitPrice)
+    elseif ev == "ITEM_SEARCH_RESULTS_UPDATED" and AH.GetItemSearchResultInfo then
+      local okK, key = pcall(AH.MakeItemKey, cur)
+      local ok, info = pcall(AH.GetItemSearchResultInfo, key, 1)
+      record(ok and info and info.buyoutAmount)
+    elseif ev == "AUCTION_ITEM_LIST_UPDATE" then
+      local best
+      for i = 1, (GetNumAuctionItems and GetNumAuctionItems("list")) or 0 do
+        local _, _, qty, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = GetAuctionItemInfo("list", i)
+        if itemID == cur and buyout and buyout > 0 then local u = buyout / math.max(1, qty or 1); if not best or u < best then best = u end end
+      end
+      record(best)
+    end
+  end)
+  -- Une recherche toutes les 0,7 s au plus (rythme du jeu) ; 4 s sans réponse : objet suivant
+  local last = 0
+  qFrame:SetScript("OnUpdate", function()
+    local now = GetTime()
+    if now - last < 0.7 then return end
+    if cur and now < waitUntil then return end
+    if CanSendAuctionQuery and not C_AuctionHouse and not CanSendAuctionQuery() then return end
+    last = now
+    cur = nil
+    nextItem()
+  end)
+  ns.Print(string.format("Prix des composants : %d objets à chercher, environ %d s.", #queue, math.ceil(#queue * 0.8)))
+end
+function ns:IsReagentScanning() return busy end

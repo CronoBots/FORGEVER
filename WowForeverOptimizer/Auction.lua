@@ -303,6 +303,9 @@ function ns:AHPrice(id)
   local data = self.db and self.db.ah and self.db.ah[realmKey()]
   local p = data and data.prices[id]
   if p then return p.p end
+  -- Composants cherchés un par un (« Prix des composants »), gardés 7 jours
+  local r = data and data.reagents and data.reagents[id]
+  if r and time() - (r.t or 0) < 7 * 86400 then return r.p end
   -- Prix connus d'Auctionator s'il est installé
   if Auctionator and Auctionator.API and Auctionator.API.v1 and Auctionator.API.v1.GetAuctionPriceByItemID then
     local ok, v = pcall(Auctionator.API.v1.GetAuctionPriceByItemID, "WowForeverOptimizer", id)

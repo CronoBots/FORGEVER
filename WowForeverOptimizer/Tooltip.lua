@@ -121,6 +121,11 @@ local function OnTooltipItem(tooltip)
         .. ((okD and deal) and string.format("  |cff00ff00−%.0f %%|r", deal) or ""), 1, 1, 1, 1, 1, 1)
     end
   end
+  -- Objet que tu sais fabriquer : coût de revient et marge à l'hôtel des ventes
+  if ns.db and ns.CraftTooltipLine then
+    local okC, line = pcall(ns.CraftTooltipLine, ns, tonumber(link:match("item:(%d+)")))
+    if okC and line then tooltip:AddLine("|cffffd100" .. line .. "|r") end
+  end
   if not ns.opts or not ns.opts.tooltip then return end
   if lineGen ~= ns.gen then wipe(lineCache); lineGen = ns.gen end
   local lines = lineCache[link]
