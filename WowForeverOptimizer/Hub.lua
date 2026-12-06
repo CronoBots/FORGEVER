@@ -1630,10 +1630,13 @@ GUILD_TABS.members = function()
     list[#list].tipLines = tip
   end
   local without = {}
+  local gameProfs = (ns:GuildDB() or {}).gameProfs or {}
   for name, r in pairs(roster) do
     if not seen[name] then
+      local gp = {}
+      for _, p in ipairs(gameProfs[name] or {}) do gp[#gp + 1] = p.n .. " " .. p.r end
       without[#without + 1] = { title = ns.ShortName(name), titleColor = classColor(r.class), icon = classIcon(r.class),
-        sub = "Niv " .. (r.level or "?") .. " · " .. (r.rank or "") .. " · |cff888888n'a pas encore l'addon|r",
+        sub = "Niv " .. (r.level or "?") .. " · " .. (r.rank or "") .. (#gp > 0 and (" · " .. table.concat(gp, ", ")) or "") .. " · |cff888888n'a pas encore l'addon|r",
         right = r.online and "|cff00ff00en ligne|r" or "", _l = r.level or 0 }
     end
   end
@@ -1714,21 +1717,22 @@ GUILD_TABS.crafts = function()
   local list = {}
   if q == "" then
     local byProf = {}
-    for name, m in pairs(ns:GuildMembers()) do
-      for _, p in ipairs(m.profs or {}) do
-        byProf[p.n] = byProf[p.n] or {}
-        table.insert(byProf[p.n], { name = name, r = p.r, n = m.recipes and m.recipes[p.n] })
-      end
+    for _, p in ipairs(ns:GuildProfessions()) do
+      byProf[p.n] = byProf[p.n] or {}
+      table.insert(byProf[p.n], { name = p.name, r = p.r, n = p.recipes, addon = p.addon })
     end
     for prof, ws in pairs(byProf) do
       table.sort(ws, function(a, b) return a.r > b.r end)
       local t = {}
-      for _, w in ipairs(ws) do t[#t + 1] = ns.ShortName(w.name) .. " " .. w.r end
+      for _, w in ipairs(ws) do t[#t + 1] = ns.ShortName(w.name) .. " " .. w.r .. (w.addon and "" or "|cff888888*|r") end
       list[#list + 1] = { title = prof, quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_01", sub = table.concat(t, ", "),
         right = tostring(#ws), right2 = "meilleur : " .. ws[1].r, onClick = function() hub.query = prof; ns:ShowHub("guild") end }
     end
     table.sort(list, function(a, b) return a.title < b.title end)
-    return list, "Aucun métier partagé pour l'instant : chacun doit ouvrir ses fenêtres de métier une fois avec l'addon."
+    if #list > 0 then
+      list[#list + 1] = { title = "|cff888888* membre sans l'addon : métier et niveau connus, recettes inconnues|r", quality = 0, icon = "Interface\\Icons\\INV_Misc_QuestionMark" }
+    end
+    return list, "Aucun métier connu pour l'instant. Les recettes sont lues automatiquement à la connexion des membres qui ont l'addon."
   end
   for i, c in ipairs(ns:GuildCrafters(q)) do
     if i > 200 then break end

@@ -15,6 +15,7 @@ local LABELS = {
   { "npcLoot", "Infobulle des PNJ et des boss : leur butin qui t'améliore" },
   { "instanceSummary", "En entrant dans un donjon ou un raid : améliorations boss par boss" },
   { "sellJunk", "Marchand : vendre automatiquement les objets gris" },
+  { "autoRecipes", "Guilde : lire mes recettes automatiquement à la connexion (une fois par jour)" },
   { "autoRepair", "Marchand : réparer automatiquement" },
 }
 

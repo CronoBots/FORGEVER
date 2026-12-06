@@ -7,7 +7,8 @@ CLOCK = 1000
 function GetTime() return CLOCK end
 -- Délais demandés aux minuteries (le banc les exécute tout de suite)
 DELAYS = {}
-C_Timer.After = function(d, fn) DELAYS[#DELAYS + 1] = d; table.insert(TIMERS, fn) end
+local origAfter = C_Timer.After
+C_Timer.After = function(d, fn) DELAYS[#DELAYS + 1] = d; origAfter(d, fn) end
 table.insert(GUILD_ROSTER, { "Maitre-Hurlesang", "Maître", 0, 60, "", "", "", "", true, 0, "WARRIOR" })
 table.insert(GUILD_ROSTER, { "Usurpateur-Hurlesang", "Membre", 3, 60, "", "", "", "", true, 0, "ROGUE" })
 ns = LoadAddon("WowForeverOptimizer")

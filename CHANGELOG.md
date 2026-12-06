@@ -1,5 +1,10 @@
 # WOW Forever Optimizer
 
+## 3.3.2
+- Guilde : tes recettes sont lues automatiquement à la connexion (une fois par jour, fenêtre de métier ouverte et refermée sans être vue) et partagées. /wfo recettes pour relire tout de suite. Option « Guilde : lire mes recettes automatiquement ».
+- Guilde : l'annuaire des métiers du jeu est lu aussi, pour voir le métier et le niveau des membres qui n'ont pas l'addon (marqués *).
+- Règles d'équipement : référence par classe vérifiée sur les 6 610 objets du jeu et identique entre l'addon et le site (tools/test/check_rules.py, test_rules.lua).
+
 ## 3.3.1
 - Chasseur : les armes de jet ne sont plus proposées (elles ne servent pas au Tir automatique ni aux techniques de chasseur). Une arme de jet portée compte pour 0 : n'importe quel arc, fusil ou arbalète est conseillé à sa place. Corrigé aussi sur le site.
 - Liens Wowhead Forever et JudgeHype (site, Ctrl + clic dans la fenêtre, /wfo lien).

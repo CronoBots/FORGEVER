@@ -97,7 +97,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     for e in pairs(EVENTS) do pcall(self.RegisterEvent, self, e) end
     pcall(self.RegisterEvent, self, "START_LOOT_ROLL")
     for _, ev in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW", "CHAT_MSG_ADDON", "PLAYER_GUILD_UPDATE",
-      "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "CRAFT_SHOW" }) do pcall(self.RegisterEvent, self, ev) end
+      "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "CRAFT_SHOW", "GUILD_TRADESKILL_UPDATE" }) do pcall(self.RegisterEvent, self, ev) end
     -- Repères : sacs à l'ouverture, fiche du personnage à l'affichage
     if CharacterFrame then CharacterFrame:HookScript("OnShow", function() ns:UpdateCharacterSheet() end) end
     if ContainerFrameUtil_EnumerateContainerFrames then
@@ -132,6 +132,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
       ns._recipeScanPending = true
       C_Timer.After(1, function() ns._recipeScanPending = nil; pcall(ns.ScanRecipes, ns) end)
     end
+  elseif event == "GUILD_TRADESKILL_UPDATE" then
+    if ns.db and ns.GuildKey() then C_Timer.After(0.5, function() pcall(ns.ReadGuildTradeSkills, ns) end) end
   elseif event == "MERCHANT_SHOW" then
     if ns.db then pcall(OnMerchant) end
   elseif event == "START_LOOT_ROLL" then
@@ -167,6 +169,7 @@ local HELP = {
   "|cffffd100/wfo cap|r melee / ranged / spell <n> : changer un plafond de toucher (%)",
   "|cffffd100/wfo export|r : code à coller sur le site WOWFOREVER (équipement + sacs)",
   "|cffffd100/wfo stats|r : stats brutes de l'objet survolé (débogage)",
+  "|cffffd100/wfo recettes|r : relire tes recettes maintenant et les partager avec la guilde",
   "|cffffd100/wfo lien 13404|r (ou [objet]) : liens Wowhead et JudgeHype à copier",
   "|cffffd100/wfo infobulle|r : activer / couper le score dans les infobulles",
   "|cffffd100/wfo chercher|r : meilleurs objets à aller chercher en jeu, emplacement par emplacement",
@@ -298,6 +301,10 @@ SlashCmdList.WFOPTIMIZER = function(msg)
       ns.Print(string.format("Plafonds actuels : mêlée %s %%, distance %s %%, sorts %s %%. Ex. : /wfo cap spell 16",
         ns.db.caps.melee, ns.db.caps.ranged, ns.db.caps.spell))
     end
+  elseif cmd == "recettes" then
+    ns:AutoScanRecipes(true)
+    ns:QueryGuildTradeSkills()
+    ns.Print("Lecture de tes recettes et de l'annuaire des métiers de la guilde…")
   elseif cmd == "lien" or cmd == "link" then
     local id = tonumber(rest) or (rest and ns.GetItemID(rest))
     if id then ns:ShowItemLinks(id) else ns.Print("Exemple : /wfo lien 13404 ou /wfo lien [objet]") end

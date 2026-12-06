@@ -42,8 +42,22 @@ function FireEvent(e, ...) for f in pairs(EVENT_FRAMES) do if f._events[e] then 
 
 -- Minuteries : exécutées par RunTimers()
 TIMERS = {}
-C_Timer = { After = function(_, fn) table.insert(TIMERS, fn) end }
-function RunTimers() local n = 0 while #TIMERS > 0 and n < 100 do local fn = table.remove(TIMERS, 1); fn(); n = n + 1 end end
+-- Minuteries : horloge virtuelle, exécutées dans l'ordre de leur échéance (comme en jeu)
+NOW, TIMER_SEQ = 0, 0
+C_Timer = { After = function(d, fn) TIMER_SEQ = TIMER_SEQ + 1; table.insert(TIMERS, { t = NOW + (tonumber(d) or 0), s = TIMER_SEQ, fn = fn }) end }
+function RunTimers()
+  local n = 0
+  while #TIMERS > 0 and n < 100 do
+    local best = 1
+    for i = 2, #TIMERS do
+      local a, b = TIMERS[i], TIMERS[best]
+      if a.t < b.t or (a.t == b.t and a.s < b.s) then best = i end
+    end
+    local tm = table.remove(TIMERS, best)
+    if tm.t > NOW then NOW = tm.t end
+    tm.fn(); n = n + 1
+  end
+end
 
 -- Joueur
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }

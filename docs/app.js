@@ -205,6 +205,8 @@ function scoreItem(item, profKey, slotId) {
   const ck = `${profKey}|${raceId()}|${item.id}|${slotId === 17 ? 17 : 0}|${eff ? 1 : 0}`;
   if (SCORE_CACHE.has(ck)) return SCORE_CACHE.get(ck);
   const p = PROFILES[profKey];
+  // Arme de jet chez le chasseur : ne sert pas à ses tirs, elle compte pour 0 (même règle que l'addon)
+  if (item.inventory_type === "THROWN" && String(profKey).startsWith("HUNTER")) { SCORE_CACHE.set(ck, 0); return 0; }
   let s = scoreStats(item.stats, profKey);
   if (eff && item.effect_stats) s += scoreStats(item.effect_stats, profKey);
   if (item.weapon_dps && p.w.DPS) {

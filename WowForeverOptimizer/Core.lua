@@ -128,6 +128,7 @@ ns.DEFAULT_OPTS = {
   npcLoot = true,        -- butin utile dans l'infobulle des PNJ et des boss
   instanceSummary = true, -- résumé des améliorations en entrant dans un donjon ou un raid
   sellJunk = false,      -- vendre les objets gris chez le marchand
+  autoRecipes = true,    -- lire ses recettes à la connexion (partagées avec la guilde)
   autoRepair = false,    -- réparer automatiquement chez le marchand
 }
 

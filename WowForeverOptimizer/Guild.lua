@@ -285,6 +285,8 @@ function ns:ScanRecipes()
     end
   end
   if prof and #list > 0 then
+    rec.recipesT = rec.recipesT or {}
+    rec.recipesT[prof] = time()
     local old = rec.recipes[prof]
     -- Les filtres et les catégories repliées de la fenêtre de métier en cachent une partie : on fusionne
     -- avec la liste déjà connue au lieu de l'écraser (une recette apprise ne s'oublie pas)
@@ -299,6 +301,122 @@ function ns:ScanRecipes()
       self:GuildBroadcastMe(5)
     end
   end
+  if self._autoScan then self:AutoScanDone() end
+end
+
+---------------------------------------------------------------------------
+-- Recettes lues automatiquement à la connexion
+---------------------------------------------------------------------------
+-- Le jeu ne donne la liste des recettes que quand la fenêtre du métier est ouverte. À la connexion (hors combat),
+-- l'addon ouvre chaque métier principal pendant une seconde, invisible, lit les recettes et referme. Une fois par jour.
+-- Si le client ne le permet pas, il suffit d'ouvrir ses métiers une fois : la lecture se fait aussi à ce moment-là.
+local autoQueue, autoHidden = {}, nil
+function ns:IsAutoScanning() return self._autoScan ~= nil end
+
+local function hideTradeFrames(hide)
+  for _, name in ipairs({ "ProfessionsFrame", "TradeSkillFrame", "CraftFrame" }) do
+    local f = _G[name]
+    if f and f.SetAlpha then f:SetAlpha(hide and 0 or 1) end
+  end
+end
+
+local function autoNext()
+  local skillLine = table.remove(autoQueue, 1)
+  if not skillLine or InCombatLockdown() then
+    ns._autoScan = nil
+    C_Timer.After(0.3, function() hideTradeFrames(false) end)
+    return
+  end
+  ns._autoScan = skillLine
+  hideTradeFrames(true)
+  local ok = pcall(C_TradeSkillUI.OpenTradeSkill, skillLine)
+  -- Sécurité : si la fenêtre ne s'ouvre pas, on passe au métier suivant
+  C_Timer.After(4, function() if ns._autoScan == skillLine then ns:AutoScanDone() end end)
+  if not ok then ns:AutoScanDone() end
+end
+
+-- Appelé après la lecture d'une fenêtre ouverte par l'addon
+function ns:AutoScanDone()
+  if not self._autoScan then return end
+  self._autoScan = nil
+  if C_TradeSkillUI and C_TradeSkillUI.CloseTradeSkill then pcall(C_TradeSkillUI.CloseTradeSkill) end
+  C_Timer.After(0.5, autoNext)
+end
+
+function ns:AutoScanRecipes(force)
+  if not (C_TradeSkillUI and C_TradeSkillUI.OpenTradeSkill and GetProfessions and GetProfessionInfo) then return end
+  if self.opts and self.opts.autoRecipes == false then return end
+  if InCombatLockdown() or self._autoScan then return end
+  local rec = self:MyChars()[me()]
+  if not rec then return end
+  rec.recipesT = rec.recipesT or {}
+  local r = { pcall(GetProfessions) }
+  if not r[1] then return end
+  wipe(autoQueue)
+  for i = 2, 3 do -- deux métiers principaux (la cuisine et le secourisme n'ont pas d'objets à demander à la guilde)
+    if r[i] then
+      local ok, name, _, _, _, _, _, skillLine = pcall(GetProfessionInfo, r[i]) -- nom, icône, rang, max, sorts, décalage, ligne
+      local prof = ok and profName(name)
+      -- Herboristerie et dépeçage n'ont pas de recettes ; une tentative par jour et par métier, réussie ou non
+      local gather = prof == "Herboristerie" or prof == "Dépeçage"
+      if prof and skillLine and not gather and (force or time() - (rec.recipesT[prof] or 0) > 86400) then
+        rec.recipesT[prof] = time()
+        autoQueue[#autoQueue + 1] = skillLine
+      end
+    end
+  end
+  if #autoQueue > 0 then autoNext() end
+end
+
+---------------------------------------------------------------------------
+-- Annuaire des métiers de la guilde (fourni par le jeu) : métiers et niveaux de tous les membres,
+-- y compris ceux qui n'ont pas l'addon. Les recettes, elles, ne viennent que des membres qui ont l'addon.
+---------------------------------------------------------------------------
+function ns:ReadGuildTradeSkills()
+  if not (GetNumGuildTradeSkill and GetGuildTradeSkillInfo) then return false end
+  local d = self:GuildDB()
+  if not d then return false end
+  local out, current = {}, nil
+  local n = GetNumGuildTradeSkill() or 0
+  for i = 1, n do
+    local r = { pcall(GetGuildTradeSkillInfo, i) }
+    if r[1] then
+      local skillID, collapsed, _, headerName, _, _, _, playerName, playerFull, class, online, _, skill = r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12], r[13], r[14]
+      if headerName then
+        current = profName(headerName)
+        if collapsed and ExpandGuildTradeSkillHeader then pcall(ExpandGuildTradeSkillHeader, skillID) end
+      elseif current and (playerFull or playerName) then
+        local who = fullName(playerFull or playerName)
+        out[who] = out[who] or {}
+        table.insert(out[who], { n = current, r = tonumber(skill) or 0, m = 0 })
+      end
+    end
+  end
+  if next(out) then d.gameProfs, d.gameProfsT = out, time(); self:RefreshHub("guild") end
+  return next(out) ~= nil
+end
+
+function ns:QueryGuildTradeSkills()
+  if QueryGuildRecipes then pcall(QueryGuildRecipes) end
+  C_Timer.After(2, function() pcall(ns.ReadGuildTradeSkills, ns) end)
+end
+
+-- Membres et métiers réunis : ceux de l'addon, complétés par l'annuaire du jeu pour les autres
+function ns:GuildProfessions()
+  local d = self:GuildDB()
+  local res = {}
+  if not d then return res end
+  for name, m in pairs(self:GuildMembers()) do
+    for _, p in ipairs(m.profs or {}) do res[#res + 1] = { name = name, n = p.n, r = p.r, recipes = m.recipes and m.recipes[p.n], addon = true } end
+  end
+  local have = {}
+  for _, x in ipairs(res) do have[x.name .. "|" .. x.n] = true end
+  for name, profs in pairs(d.gameProfs or {}) do
+    for _, p in ipairs(profs) do
+      if not have[name .. "|" .. p.n] then res[#res + 1] = { name = name, n = p.n, r = p.r } end
+    end
+  end
+  return res
 end
 
 ---------------------------------------------------------------------------
@@ -666,7 +784,10 @@ function ns:GuildInit()
     self:UpdateMyRecord()
     send("Q", "")
     self:GuildBroadcastMe(1)
+    self:QueryGuildTradeSkills()
   end)
+  -- Lecture automatique de tes recettes, une fois l'interface chargée
+  C_Timer.After(20, function() if guildName() then pcall(self.AutoScanRecipes, self) end end)
 end
 
 ---------------------------------------------------------------------------

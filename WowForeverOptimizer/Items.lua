@@ -55,6 +55,7 @@ local WEAPON_OK = {
   PRIEST = set{ 4, 10, 15, 19 }, SHAMAN = set{ 0, 1, 4, 5, 10, 13, 15 }, MAGE = set{ 7, 10, 15, 19 },
   WARLOCK = set{ 7, 10, 15, 19 }, DRUID = set{ 4, 5, 10, 13, 15 },
 }
+ns.ARMOR_OK, ns.WEAPON_OK = ARMOR_OK, WEAPON_OK -- exposées pour les tests de cohérence
 -- Armure lourde apprise au niveau 40
 local LATE_ARMOR = { HUNTER = 3, SHAMAN = 3, WARRIOR = 4, PALADIN = 4 }
 ns.DUAL_WIELD = { WARRIOR = true, ROGUE = true, HUNTER = true, SHAMAN = true }
