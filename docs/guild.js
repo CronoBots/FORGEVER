@@ -219,7 +219,8 @@ async function gDownloadSync(uninstall) {
       const r = await fetchRetry("sync/WowForeverSync.ps1", {}, 2, 20000);
       if (!r.ok) throw new Error("fichier introuvable");
       const q = (v) => String(v).replace(/'/g, "''");
-      const ps = (await r.text()).replace("'__SLUG__'", `'${q(GH.slug)}'`).replace("'__CODE__'", `'${q(GH.code)}'`);
+      // Sans guilde ouverte ici : le synchroniseur se connecte tout seul à la guilde lue dans l'addon
+      const ps = GH.slug && GH.code ? (await r.text()).replace("'__SLUG__'", `'${q(GH.slug)}'`).replace("'__CODE__'", `'${q(GH.code)}'`) : await r.text();
       cmd = head + 'powershell -NoProfile -ExecutionPolicy Bypass -File "%D%\\sync.ps1" -Install\r\nexit /b\r\n#WFOPS1#\r\n' + ps.replace(/\r?\n/g, "\r\n");
     }
     const a = document.createElement("a");
@@ -233,6 +234,15 @@ async function gDownloadSync(uninstall) {
 // Onglet Perso rempli tout seul avec les personnages synchronisés ; « Je suis » choisi d'après le personnage importé
 function gAutoChar() {
   if (!GH.chars.length) { gRenderCharPicker(); return; }
+  // Compte connu (lien personnel) : ton personnage principal choisi tout seul (le plus haut niveau, puis le plus récent)
+  let account = null;
+  try { account = localStorage.getItem("wf_account"); } catch { /* */ }
+  if (account && (!GH.me || !GH.chars.some((c) => c.name === GH.me && c.account === account))) {
+    const own = GH.chars.filter((c) => c.account === account)
+      .sort((a, b) => (Number(b.export.split("|")[3]) || 0) - (Number(a.export.split("|")[3]) || 0) || String(b.updated_at).localeCompare(String(a.updated_at)));
+    const main = own.find((c) => GH.data?.members[c.name]) || own[0];
+    if (main) { GH.me = main.name; gSave(); const e = $("#exportCode"); if (e && e.value.trim() !== main.export) { e.value = main.export; try { localStorage.setItem("wf_export", main.export); } catch { /* */ } analyze.silent = true; analyze(); analyze.silent = false; } }
+  }
   const short = (n) => gshort(n).toLowerCase();
   const cur = $("#exportCode")?.value.trim() || "";
   const curName = cur.split("|")[4] || "";
@@ -291,6 +301,21 @@ function gRender() {
   else body = ({ home: gHomeHtml, members: gMembersHtml, events: gEventsHtml, loot: gLootHtml, crafts: gCraftsHtml, bank: gBankHtml, avail: gAvailHtml, att: gAttHtml, settings: gSettingsHtml }[GH.view] || gHomeHtml)();
   out.innerHTML = head + body;
   gBind();
+  gDrawQr();
+}
+// Code QR du lien personnel (bibliothèque qrcodejs, chargée seulement quand il est affiché)
+function gDrawQr() {
+  const box = $("#gQr");
+  if (!box) return;
+  const draw = () => { box.innerHTML = ""; new QRCode(box, { text: box.dataset.link, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M }); };
+  if (window.QRCode) return draw();
+  if (gDrawQr.loading) return;
+  gDrawQr.loading = true;
+  const sc = document.createElement("script");
+  sc.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+  sc.onload = () => { gDrawQr.loading = false; if ($("#gQr")) gDrawQr(); };
+  sc.onerror = () => { gDrawQr.loading = false; box.innerHTML = `<p class="meta">Code QR indisponible : copie le lien ci-dessous.</p>`; };
+  document.head.appendChild(sc);
 }
 function gNoDataHtml() {
   return `<div class="card"><p>Pas encore de données de la guilde.</p>${GH.local ? "" : `<p>Installe la <a href="#" data-view="settings">synchronisation automatique</a> sur ton PC (une seule fois) : après ta prochaine déconnexion du jeu, tout arrive ici tout seul.</p>`}</div>`;
@@ -298,15 +323,19 @@ function gNoDataHtml() {
 
 function gConnectHtml() {
   return `<div class="card g-connect">
-    <h2>🛡 Passerelle de guilde</h2>
-    <p class="meta">Un espace partagé pour toute la guilde : membres et rerolls, sorties et composition, conseil de loot calculé sur l'équipement réel, artisanat et commandes, disponibilités, accès, annonces.</p>
-    <details open><summary><b>Rejoindre ma guilde</b></summary>
+    <h2>🛡 Ta guilde, toute seule</h2>
+    <p>Rien à saisir : la synchronisation lit ta guilde dans l'addon et la connecte au site.</p>
+    <ol><li>Sur ton PC, télécharge et ouvre ce fichier (une seule fois) :<div class="btns"><button class="btn" type="button" data-g="sync">⬇ Installer la synchronisation</button></div></li>
+      <li>Joue, puis déconnecte-toi ou fais <code>/reload</code> : ta guilde, tes personnages, l'HV et tes sacs partent tout seuls.</li>
+      <li>Le site s'ouvre alors sur ton PC, déjà connecté. Pour ton téléphone : scanne le code QR affiché dans Guilde → Réglages.</li></ol>
+    <p class="meta">Un espace partagé pour toute la guilde : membres et rerolls, sorties, conseil de loot, artisanat, disponibilités, accès, banque. Le premier membre qui installe la synchronisation crée l'espace ; les suivants le rejoignent tout seuls s'ils sont dans la liste de la guilde.</p>
+    <details><summary><b>Rejoindre avec un identifiant et un code</b></summary>
       <label>Identifiant de la guilde<input id="gSlug" autocomplete="off" placeholder="ex. k7m2xq9p"></label>
       <label>Code d'accès<input id="gCode" type="password" autocomplete="off" placeholder="code membre ou officier"></label>
       <button class="btn" data-g="join" type="button">Entrer</button>
       <p class="meta">Ton officier te donne l'identifiant et le code, ou un lien d'invitation qui les remplit pour toi.</p>
     </details>
-    <details><summary><b>Créer l'espace de ma guilde</b> (officier)</summary>
+    <details><summary><b>Créer l'espace à la main</b> (sans la synchronisation)</summary>
       <label>Nom de la guilde<input id="gName" autocomplete="off"></label>
       <label>Royaume<input id="gRealm" autocomplete="off"></label>
       <label>Code membre (à donner aux joueurs, 6 caractères min.)<input id="gMc" autocomplete="off"></label>
@@ -747,7 +776,14 @@ function gSettingsHtml() {
       <ol class="meta"><li>Sur ton PC Windows, télécharge le fichier ci-dessous.</li><li>Double-clique dessus (si Windows avertit : « Informations complémentaires » → « Exécuter quand même »).</li><li>Un message confirme l'installation. C'est fini.</li></ol>
       <div class="btns"><button class="btn" type="button" data-g="sync">⬇ Installer la synchronisation</button><button class="btn ghost sm" type="button" data-g="unsync">Désinstaller</button></div>
       <p class="meta">Dernière synchronisation : ${esc(ago(GH.guild?.synced_at))}. Elle tourne toutes les 5 minutes, sans fenêtre, sur ton compte Windows (pas besoin d'être administrateur). Le fichier contient le code de la guilde : ne le partage qu'avec des membres.</p></div>` : "";
-  return `${sync}<div class="card"><h3>👤 Mon personnage</h3>${GH.data ? gMeHtml() : `<p class="meta">Disponible une fois l'export publié.</p>`}<p class="meta">Sert à signer tes messages et commandes sur cet appareil.</p></div>
+  let account = null;
+  try { account = localStorage.getItem("wf_account"); } catch { /* */ }
+  const plink = GH.slug && GH.code && account ? `${location.origin}${location.pathname}#wfo=${GH.slug}.${GH.code}.${account}` : "";
+  const phone = plink ? `<div class="card"><h3>📱 Sur ton téléphone</h3><p>Scanne ce code avec l'appareil photo : le site s'ouvre connecté à ta guilde et à tes personnages.</p>
+      <div id="gQr" class="g-qr" data-link="${esc(plink)}"></div>
+      <div class="g-copy"><input readonly value="${esc(plink)}"><button class="btn ghost sm" type="button" data-g="copy" data-text="${esc(plink)}">Copier</button></div>
+      <p class="meta">Lien personnel : il donne accès à ta guilde, ne le partage pas.</p></div>` : "";
+  return `${phone}${sync}<div class="card"><h3>👤 Mon personnage</h3>${GH.data ? gMeHtml() : `<p class="meta">Disponible une fois l'export publié.</p>`}<p class="meta">Sert à signer tes messages et commandes sur cet appareil.</p></div>
     ${off || GH.local ? `<details class="card"><summary><b>📤 Publier un export à la main</b> (sans la synchronisation)</summary>
       <p class="meta">En jeu : <code>/wfo guilde</code> → <b>Export</b>, Ctrl+C, puis colle ici. À refaire après chaque soirée : l'historique garde une copie par jour.</p>
       <textarea id="gRaw" rows="4" placeholder="WFOG2|…"></textarea>
@@ -862,6 +898,15 @@ function guildInit() {
     GH.view = localStorage.getItem("wf_guild_view") || "home";
     if (!GH.slug) { const raw = localStorage.getItem("wfo-guild"); if (raw) { try { gParse(raw); GH.local = true; gApply(raw); } catch { /* */ } } }
   } catch { /* */ }
+  // Lien personnel (ouvert par le synchroniseur) : #wfo=identifiant.code.compte — connexion sans rien saisir
+  const pl = location.hash.match(/wfo=([a-z0-9]{6,12})\.([A-Za-z0-9.]{6,40})\.([a-f0-9]{8,40})/);
+  if (pl) {
+    GH.slug = pl[1].toLowerCase(); GH.code = pl[2]; GH.local = false;
+    try { localStorage.setItem("wf_account", pl[3]); } catch { /* */ }
+    GH.me = null; gSave();
+    history.replaceState(null, "", location.pathname + location.search);
+    document.querySelector('.tab[data-tab="guild"]')?.click();
+  }
   // Lien d'invitation : #guilde=identifiant
   const m = location.hash.match(/guilde=([a-z0-9]{6,12})/i);
   if (/^#guilde$/.test(location.hash)) document.querySelector('.tab[data-tab="guild"]')?.click();

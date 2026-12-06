@@ -423,3 +423,5 @@ body[data-tab="guild"] .top .spec, body[data-tab="guild"] #raceNote, body[data-t
 .coin { display: inline-block; width: .8em; height: .8em; border-radius: 50%; margin-left: 2px; vertical-align: -1px; }
 .coin.g { background: #e6b422; } .coin.s { background: #c0c6cf; } .coin.c { background: #b8733a; }
 @media (max-width: 640px) { .desk-only { display: none !important; } .more-grid { grid-template-columns: 1fr 1fr; } .more-tile { padding: 12px; } }
+.g-qr { display: flex; justify-content: center; padding: 10px; background: #fff; border-radius: 10px; width: max-content; margin: 8px auto; }
+.g-connect ol { padding-left: 20px; } .g-connect li { margin: 8px 0; }

@@ -35,10 +35,20 @@ async function auth(slug: string, code: string) {
   const { data: g } = await sb.from("wf_guilds").select("*").eq("slug", slug).maybeSingle();
   if (!g || !code) { await new Promise((r) => setTimeout(r, 400)); return null; }
   const h = await hash(g.id, code);
-  const role = h === g.officer_hash ? "officer" : h === g.member_hash ? "member" : null;
+  let role: string | null = h === g.officer_hash ? "officer" : h === g.member_hash ? "member" : null;
+  // Jeton personnel donné par la connexion automatique (synchroniseur) : « t. » + 24 caractères
+  if (!role && code.startsWith("t.")) {
+    const { data: t } = await sb.from("wf_guild_tokens").select("role").eq("guild_id", g.id).eq("token_hash", h).maybeSingle();
+    if (t) { role = t.role === "officer" ? "officer" : "member"; await sb.from("wf_guild_tokens").update({ last_used_at: new Date().toISOString() }).eq("guild_id", g.id).eq("token_hash", h); }
+  }
   if (!role) { await new Promise((r) => setTimeout(r, 400)); return null; }
   return { g, role };
 }
+const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+const randomCode = (n: number) => {
+  const a = "abcdefghjkmnpqrstuvwxyz23456789";
+  return [...crypto.getRandomValues(new Uint8Array(n))].map((x) => a[x % a.length]).join("");
+};
 
 // Fusion de deux exports de guilde : chaque personnage garde sa fiche la plus récente (champ 19 = date de la fiche),
 // chaque sortie sa version la plus récente ; un personnage sans nouvelles depuis 30 jours disparaît.
@@ -85,12 +95,50 @@ Deno.serve(async (req) => {
     if (mc === oc) return fail("Le code officier doit être différent du code membre");
     for (let i = 0; i < 5; i++) {
       const slug = slugOf();
-      const { data: g, error } = await sb.from("wf_guilds").insert({ slug, name, realm, member_hash: "x", officer_hash: "x" }).select().single();
+      const { data: g, error } = await sb.from("wf_guilds").insert({ slug, name, realm, name_key: nameKey(name), member_hash: "x", officer_hash: "x" }).select().single();
       if (error) continue;
       await sb.from("wf_guilds").update({ member_hash: await hash(g.id, mc), officer_hash: await hash(g.id, oc) }).eq("id", g.id);
       return json({ slug, role: "officer", guild: { name, realm, slug } });
     }
     return fail("Création impossible, réessaie", 500);
+  }
+
+  if (action === "auto") {
+    // Connexion automatique du synchroniseur : la guilde lue par l'addon. Espace créé s'il n'existe pas (le premier
+    // arrivé en devient officier) ; sinon, le personnage doit figurer dans la liste de la guilde déjà reçue.
+    const guild = str(b.guild, 60), account = str(b.account, 40);
+    // Personnages du compte (« Nom Prénom,Autre ») : un seul doit figurer dans la liste de la guilde
+    const charList = str(b.char, 700).split(",").map((x) => x.trim()).filter(Boolean).slice(0, 10);
+    let char = charList[0] || "";
+    if (!guild || !char) return fail("Guilde ou personnage manquant");
+    const key = nameKey(guild);
+    let { data: g } = await sb.from("wf_guilds").select("*").eq("name_key", key).maybeSingle();
+    let role = "member";
+    if (!g) {
+      for (let i = 0; i < 5 && !g; i++) {
+        const { data, error } = await sb.from("wf_guilds").insert({ slug: slugOf(), name: guild, realm: str(b.realm, 60), name_key: key, member_hash: "x", officer_hash: "x" }).select().single();
+        if (!error) g = data;
+        else if (/name_key/.test(error.message)) { ({ data: g } = await sb.from("wf_guilds").select("*").eq("name_key", key).maybeSingle()); break; }
+      }
+      if (!g) return fail("Création impossible, réessaie", 500);
+      if (g.member_hash === "x") {
+        // Codes d'accès aléatoires (jamais montrés) : l'accès passe par les jetons personnels
+        await sb.from("wf_guilds").update({ member_hash: await hash(g.id, randomCode(16)), officer_hash: await hash(g.id, randomCode(20)) }).eq("id", g.id);
+        role = "officer";
+      }
+    } else {
+      const { data: last } = await sb.from("wf_guild_snapshots").select("raw").eq("guild_id", g.id).order("day", { ascending: false }).limit(1).maybeSingle();
+      if (last?.raw) {
+        const names = new Set(last.raw.split("\n").slice(1).map((l: string) => l.split(";")).filter((f: string[]) => f[0] !== "E" && f.length >= 12).map((f: string[]) => f[0].toLowerCase()));
+        const hit = charList.find((c) => names.has(c.toLowerCase()) || names.has(c.toLowerCase().replace(/-.*$/, "")));
+        if (!hit) return fail("Ce personnage n'est pas dans la liste de la guilde", 403);
+        char = hit;
+      }
+    }
+    const token = "t." + randomCode(24);
+    const { error } = await sb.from("wf_guild_tokens").insert({ guild_id: g.id, token_hash: await hash(g.id, token), account: account || null, char_name: char, role });
+    if (error) return fail(error.message, 500);
+    return json({ slug: g.slug, code: token, role, guild: { name: g.name, slug: g.slug } });
   }
 
   const a = await auth(str(b.slug, 20), str(b.code, 64));

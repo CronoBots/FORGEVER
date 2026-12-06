@@ -66,7 +66,7 @@ function ConvertFrom-LuaString([string]$s) {
 }
 
 function Send-Wfo($body) {
-  $body.slug = $Slug; $body.code = $Code
+  $body.slug = $script:Slug; $body.code = $script:Code
   $json = $body | ConvertTo-Json -Depth 6 -Compress
   $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
   return Invoke-RestMethod -Method Post -Uri $Url -Headers @{ apikey = $Key } -ContentType 'application/json; charset=utf-8' -Body $bytes -TimeoutSec 60
@@ -75,6 +75,35 @@ function Send-Wfo($body) {
 function Get-State {
   try { if (Test-Path $StateFile) { return Get-Content $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { }
   return [pscustomobject]@{ account = [guid]::NewGuid().ToString('N').Substring(0, 16); files = @{} }
+}
+
+# Connexion automatique : la guilde lue dans la sauvegarde de l'addon, sans identifiant ni code à saisir
+function Set-StateValue($state, [string]$name, $value) {
+  if ($state.PSObject.Properties[$name]) { $state.$name = $value } else { $state | Add-Member -NotePropertyName $name -NotePropertyValue $value }
+}
+function Connect-Guild($state, [string]$txt, $chars) {
+  if ($state.slug -and $state.code) { $script:Slug = $state.slug; $script:Code = $state.code; return $true }
+  if ($script:Slug -and $script:Slug -ne '__SLUG__') { return $true }
+  $g = [regex]::Match($txt, '\["syncGuild"\]\s*=\s*"WFOG2\|([^|"]+)')
+  if (-not $g.Success -or $chars.Count -eq 0) { Write-Log 'Pas encore de guilde dans la sauvegarde de l''addon.'; return $false }
+  $guild = ($g.Groups[1].Value -split '@')[0]
+  $char = ((@($chars.Keys) | Select-Object -First 10) -join ',')
+  $json = (@{ action = 'auto'; guild = $guild; char = $char; account = $state.account } | ConvertTo-Json -Compress)
+  try {
+    $r = Invoke-RestMethod -Method Post -Uri $Url -Headers @{ apikey = $Key } -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($json)) -TimeoutSec 60
+    Set-StateValue $state 'slug' $r.slug; Set-StateValue $state 'code' $r.code
+    $script:Slug = $r.slug; $script:Code = $r.code
+    Write-Log "Guilde connectée automatiquement : $guild ($($r.role))."
+    return $true
+  } catch { Write-Log "Connexion de la guilde : $($_.Exception.Message)"; return $false }
+}
+# Lien personnel (une seule fois) : ouvre le site connecté à ta guilde et à tes personnages, à ouvrir aussi sur le téléphone
+function Show-PersonalLink($state) {
+  if ($state.linkShown -or -not $script:Slug -or $script:Slug -eq '__SLUG__') { return }
+  $link = "https://cronobots.github.io/WOWFOREVER/#wfo=$($script:Slug).$($script:Code).$($state.account)"
+  Set-StateValue $state 'link' $link; Set-StateValue $state 'linkShown' $true
+  Write-Log "Lien personnel : $link"
+  try { Start-Process $link } catch { }
 }
 
 function Invoke-Sync([switch]$Force) {
@@ -94,6 +123,7 @@ function Invoke-Sync([switch]$Force) {
       # Personnages : ["Nom-Royaume"] = "WFO2|…"
       $chars = @{}
       foreach ($m in [regex]::Matches($txt, '\["([^"\]]+)"\]\s*=\s*"(WFO2\|(?:[^"\\]|\\.)*)"')) { $chars[$m.Groups[1].Value] = ConvertFrom-LuaString $m.Groups[2].Value }
+      if (-not (Connect-Guild $state $txt $chars)) { continue }
       if ($chars.Count -gt 0) {
         try { $r = Send-Wfo @{ action = 'chars'; chars = $chars; account = $state.account }; $msg += "$($chars.Count) personnage(s)"; $sent++ }
         catch { $ok = $false; Write-Log "Envoi des personnages : $($_.Exception.Message)" }
@@ -142,6 +172,7 @@ function Invoke-Sync([switch]$Force) {
     }
   }
   $state.files = $files
+  if ($sent) { Show-PersonalLink $state }
   try { $state | ConvertTo-Json -Depth 4 | Set-Content -Path $StateFile -Encoding UTF8 } catch { }
   if ($sent) { Write-Log ("Envoyé : " + ($msg -join ', ')) }
   return $(if ($sent) { "Envoyé : " + ($msg -join ', ') } else { 'Rien de nouveau (la sauvegarde du jeu est écrite à la déconnexion ou après /reload).' })
