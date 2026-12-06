@@ -1181,7 +1181,7 @@ function analyze() {
     // Repères d'après le plan optimal complet (combinaisons et ensembles compris), pas d'après un échange isolé :
     // garder une pièce d'ensemble n'est « le meilleur » que si le plan la garde aussi.
     const planSwap = !!(tgt && tgt.id !== it?.id && !(k === "oh" && best.cfg.mh?.inventory_type === "TWOHWEAPON"));
-    marks[k] = { up: !!(ups.length || bagUp || planSwap), best: !!it && !planSwap && !ups.length && !bagUp, ench: !NO_ENCHANT_SLOTS.has(exSlot) && it && !d.enchants[exSlot] && !!bestEnchant(exSlot, key, it) };
+    marks[k] = { up: planSwap, best: !!it && !planSwap, ench: !NO_ENCHANT_SLOTS.has(exSlot) && it && !d.enchants[exSlot] && !!bestEnchant(exSlot, key, it) };
     if (!it && !ups.length && !bagUp) continue;
     const pct = (g) => (it ? (g / Math.max(1, scoreItem(it, key, slotId))) * 100 : null);
     const brk = (x) => {
@@ -1191,9 +1191,10 @@ function analyze() {
     };
     extra[k] = `${it ? `<div class="kv"><span>Score (${esc(p.name)})</span><b>${fmt(scoreItem(it, key, slotId))}</b></div>` : ""}${enchLine}
       ${bagUp ? `<div class="sub">🎒 Mieux dans tes sacs</div>${propHtml(bagUp.x, scoreItem(bagUp.x, key, slotId), { gain: bagUp.g, pct: pct(bagUp.g), note: brk(bagUp.x) })}` : ""}
-      ${ups.length ? `<div class="sub up">⬆ À aller chercher</div>${ups.map((y) => propHtml(y.x, scoreItem(y.x, key, slotId), { gain: y.g, pct: pct(y.g), note: brk(y.x) })).join("")}` : ""}
+      ${!planSwap && it ? `<div class="sub top">★ Gardé dans le plan optimal</div>` : ""}
+      ${ups.length ? `<div class="sub ${planSwap ? "up" : ""}">${planSwap ? "⬆ À aller chercher" : "Si tu ne changes que cet objet (le plan optimal fait mieux en changeant d'autres pièces)"}</div>${ups.map((y) => propHtml(y.x, scoreItem(y.x, key, slotId), { gain: y.g, pct: pct(y.g), note: brk(y.x) })).join("")}` : ""}
       ${planSwap && !ups.some((y) => y.x.id === tgt.id) && bagUp?.x.id !== tgt.id ? `<div class="sub up">⬆ Dans le plan optimal (à changer avec d'autres pièces)</div>${propHtml(tgt, scoreItem(tgt, key, slotId), { note: `Seul, cet échange ne rapporte rien${it?.set_id ? ` (il casse ${esc(SETS.get(it.set_id)?.name || "l'ensemble")})` : ""} ; avec les autres changements du plan, il fait partie du meilleur équipement. Bonus d'ensemble perdus déjà déduits.` })}` : ""}
-      ${!ups.length && !bagUp && !planSwap ? `<div class="sub top">★ Déjà le meilleur choix disponible</div>` : ""}`;
+`;
     cards.push(`<div class="cslot">
       <div class="chead"><span>${CFG_LABEL[k]}${it?.inventory_type === "TWOHWEAPON" ? " (deux mains)" : ""}</span><span class="score">${it ? fmt(scoreItem(it, key, slotId)) : "—"}</span></div>
       ${it ? itemHtml(it, scoreItem(it, key, slotId), { worn: it.set_id ? cur.counts.get(it.set_id) : undefined }) : `<div class="meta">${d.equipped[exSlot] ? `Objet #${d.equipped[exSlot]} inconnu des fichiers du jeu` : "Emplacement vide"}</div>`}
@@ -1211,7 +1212,7 @@ function analyze() {
         kpis: `<div class="dkpi"><span>iLvl moyen</span><b>${fmt(avg, 1)}</b></div><div class="dkpi"><span>Score</span><b>${fmt(cur.score, 0)}</b></div><div class="dkpi"><span>Optimal</span><b class="up">${fmt(best.score, 0)}</b></div>`,
         marks, extra, worn: cur.counts,
       })}
-      <p class="meta center">Touche un objet pour sa fiche et son analyse · <span class="topc">★</span> déjà le meilleur · <span class="up">▲</span> amélioration disponible · <span class="warnc">✦</span> sans enchantement</p>
+      <p class="meta center">Touche un objet pour sa fiche et son analyse · <span class="topc">★</span> gardé dans le plan optimal · <span class="up">▲</span> à changer · <span class="warnc">✦</span> sans enchantement</p>
       ${view3dHtml(CFG.map(([k]) => curCfg[k]))}
       ${capsHtml(curCfg, key)}
       ${missingEnch.length ? `<p class="warn">✦ Sans enchantement : ${missingEnch.map(esc).join(", ")}</p>` : ""}
@@ -1318,7 +1319,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=20").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=21").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");
