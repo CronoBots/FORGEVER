@@ -294,3 +294,6 @@ body.noscroll { overflow: hidden; }
 .item[data-id]:active, .pitem:active { background: rgba(255, 255, 255, .04); }
 .sheet.single .sheet-nav { display: none; }
 #tab-search .filters select { max-width: 100%; }
+.view3d { align-items: center; }
+.view3d > span { width: 100%; font-weight: 600; font-size: 14px; }
+.view3d a { min-width: 110px; }

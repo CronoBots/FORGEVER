@@ -27,8 +27,8 @@ async function token(): Promise<string> {
   return (await r.json()).access_token;
 }
 
-async function api(path: string, tok: string, tries = 3): Promise<any> {
-  const url = `${API}${path}${path.includes("?") ? "&" : "?"}namespace=${NS}`;
+async function api(path: string, tok: string, tries = 3, ns = NS): Promise<any> {
+  const url = `${API}${path}${path.includes("?") ? "&" : "?"}namespace=${ns}`;
   for (let i = 0; i < tries; i++) {
     const r = await fetch(url, { headers: { Authorization: `Bearer ${tok}` } });
     if (r.status === 429 || r.status >= 500) { await new Promise((s) => setTimeout(s, 800 * (i + 1))); continue; }
@@ -88,8 +88,9 @@ Deno.serve(async () => {
     while (left() > 10_000 && detailed + errors < MAX_DETAILS) {
       // jamais détaillés, ou détaillés il y a plus de 7 jours (correctifs Blizzard)
       const stale = new Date(Date.now() - 7 * 86400_000).toISOString();
+      // Objets équipables de l'API et objets des fichiers du jeu (ceux absents de l'API Forever : apparence via le jeu actuel)
       const { data: pending } = await sb.from("wf_items").select("id")
-        .eq("is_equippable", true).or(`detail_at.is.null,detail_at.lt.${stale}`)
+        .or(`and(or(is_equippable.eq.true,gd_at.not.is.null),or(detail_at.is.null,detail_at.lt.${stale}))`)
         .order("detail_at", { ascending: true, nullsFirst: true }).limit(CONCURRENCY * 6);
       if (!pending || pending.length === 0) break;
       for (let i = 0; i < pending.length && left() > 10_000; i += CONCURRENCY) {
@@ -97,6 +98,13 @@ Deno.serve(async () => {
         await Promise.all(batch.map(async ({ id }) => {
           try {
             const j = await api(`/data/wow/item/${id}?locale=fr_FR`, tok);
+            if (!j) {
+              // Absent de l'API Forever : seulement l'apparence (numéro commun à toutes les versions du jeu)
+              const r = await api(`/data/wow/item/${id}`, tok, 2, "static-eu").catch(() => null);
+              await sb.from("wf_items").update({ appearance_id: r?.appearances?.[0]?.id ?? null, detail_at: new Date().toISOString(), detail_error: "404" }).eq("id", id);
+              detailed++;
+              return;
+            }
             const p = j?.preview_item ?? {};
             const stats: Record<string, number> = {};
             for (const s of p.stats ?? []) {
@@ -120,6 +128,8 @@ Deno.serve(async () => {
                 p.requirements?.ability?.display_string, p.unique_equipped, p.limit_category]
                 .filter((x: any) => typeof x === "string" && x.trim()).map((x: string) => x.trim()),
               purchase_price: typeof j?.purchase_price === "number" ? j.purchase_price : null,
+              // Apparence (cabine d'essayage 3D)
+              appearance_id: j?.appearances?.[0]?.id ?? null,
               detail_at: new Date().toISOString(),
               detail_error: j ? null : "404",
             };

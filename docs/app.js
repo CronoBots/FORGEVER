@@ -120,7 +120,9 @@ async function restAll(base) {
 
 // Copie locale des données (Cache Storage) : démarrage immédiat et utilisation hors ligne.
 // Elle est réutilisée tant que la synchronisation du serveur n'a pas changé.
-const DATA_CACHE = "wowforever-data-v1", DATA_KEY = "./__data.json";
+// v2 : ajout des numéros d'apparence (cabine d'essayage 3D)
+const DATA_CACHE = "wowforever-data-v2", DATA_KEY = "./__data.json";
+try { caches.delete("wowforever-data-v1"); } catch { /* */ }
 async function cachedData() {
   try { const c = await caches.open(DATA_CACHE); const r = await c.match(DATA_KEY); return r ? await r.json() : null; } catch { return null; }
 }
@@ -146,7 +148,7 @@ async function loadData() {
   applyData(d, offline);
 }
 async function fetchData() {
-  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,avail_phase,available_from,sources,icon,set_id,effects,effect_stats,faction,allowed_races,conditions,purchase_price";
+  const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,avail_phase,available_from,sources,icon,set_id,effects,effect_stats,faction,allowed_races,conditions,purchase_price,appearance_id";
   const [rows, ench, sets, sync, races, names] = await Promise.all([
     restAll(`wf_items_v?select=${cols}&avail_phase=not.is.null&order=id`),
     restAll("wf_enchants?select=effect_id,spell_id,name_fr,name_en,slot_type,extra_types,enchant_type,stats,phase,sources,icon&order=effect_id"),
@@ -728,6 +730,31 @@ function tooltipHtml(item, opts = {}) {
 }
 
 // Liens vers les bases de données (détails, commentaires, emplacements sur la carte)
+// ---------- Cabine d'essayage 3D (efficient.games, mannequin du jeu avec les apparences officielles) ----------
+const SLOT_3D = { HEAD: "head", SHOULDER: "shoulder", CLOAK: "back", CHEST: "chest", ROBE: "chest", BODY: "shirt", TABARD: "tabard",
+  WRIST: "wrist", HAND: "hands", WAIST: "waist", LEGS: "legs", FEET: "feet", WEAPON: "mainhand", WEAPONMAINHAND: "mainhand",
+  TWOHWEAPON: "mainhand", WEAPONOFFHAND: "offhand", SHIELD: "offhand", HOLDABLE: "offhand", RANGED: "ranged", RANGEDRIGHT: "ranged", THROWN: "ranged" };
+const ARMOR_3D = { WARRIOR: "plate", PALADIN: "plate", HUNTER: "mail", SHAMAN: "mail", ROGUE: "leather", DRUID: "leather" };
+function view3dUrl(items, sex) {
+  const q = new URLSearchParams({ race: String(raceId() || (raceFaction() === 2 ? 2 : 1)), sex, armor: ARMOR_3D[profileClass()] || "cloth" });
+  let n = 0;
+  for (const it of items) {
+    const slot = it && SLOT_3D[it.inventory_type];
+    if (!slot || !it.appearance_id) continue;
+    const k = slot === "mainhand" && q.has("mainhand") ? "offhand" : slot;
+    if (!q.has(k)) { q.set(k, String(it.appearance_id)); n++; }
+  }
+  return n ? `https://efficient.games/wowf/transmogs/new?${q}` : "";
+}
+function view3dHtml(items) {
+  const m = view3dUrl(items, "male");
+  if (!m) return "";
+  const f = view3dUrl(items, "female");
+  const miss = items.filter((it) => it && SLOT_3D[it.inventory_type] && !it.appearance_id).length;
+  return `<div class="ext-links view3d"><span>👁 Voir en 3D :</span><a href="${esc(m)}" target="_blank" rel="noopener">Homme ↗</a><a href="${esc(f)}" target="_blank" rel="noopener">Femme ↗</a></div>` +
+    (miss ? `<p class="meta center">${miss} pièce${miss > 1 ? "s" : ""} sans apparence connue pour l'instant (ajout en cours).</p>` : "");
+}
+
 function extLinks(id) {
   if (!id) return "";
   return `<div class="ext-links"><a href="https://www.wowhead.com/forever/fr/item=${id}" target="_blank" rel="noopener">Wowhead Forever ↗</a>` +
@@ -805,7 +832,7 @@ function openItemSheet(item) {
   $("#sheetBody").onclick = null;
   $("#sheetBody").innerHTML = `${tooltipHtml(item, {})}
     <div class="kv"><span>Score (${esc(profile().name)})</span><b>${fmt(scoreItem(item, key))}</b></div>
-    ${obtainHtml(item)}${extLinks(item.id)}`;
+    ${obtainHtml(item)}${extLinks(item.id)}${view3dHtml([item])}`;
   $("#sheetBody").scrollTop = 0;
   $("#sheet").classList.add("single");
   $("#sheet").hidden = false;
@@ -846,6 +873,7 @@ function renderBest() {
         extra, worn: res.counts,
       })}
       <p class="meta center">Touche un objet pour voir sa fiche.</p>
+      ${view3dHtml(CFG.filter(([k]) => !(k === "oh" && twoHand)).map(([k]) => res.cfg[k]))}
       ${setsSummaryHtml(res.counts, key)}
       ${placesHtml(CFG.filter(([k]) => res.cfg[k] && !(k === "oh" && twoHand)).map(([k]) => ({ it: res.cfg[k], k, g: 0 })), "Où trouver cet équipement")}
     </div>
@@ -987,6 +1015,7 @@ function analyze() {
         marks, extra, worn: cur.counts,
       })}
       <p class="meta center">Touche un objet pour sa fiche et son analyse · <span class="up">▲</span> amélioration disponible · <span class="warnc">✦</span> sans enchantement</p>
+      ${view3dHtml(CFG.map(([k]) => curCfg[k]))}
       ${missingEnch.length ? `<p class="warn">✦ Sans enchantement : ${missingEnch.map(esc).join(", ")}</p>` : ""}
       ${setsSummaryHtml(cur.counts, key)}
       ${placesHtml(plan.filter((x) => !x.inBag).map((x) => ({ it: x.it, k: x.k, g: swapGain(x.k, x.it) })), "Où aller en priorité")}
