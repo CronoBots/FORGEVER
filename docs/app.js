@@ -838,6 +838,8 @@ function tooltipHtml(item, opts = {}) {
     for (const b of set.bonuses) {
       const on = worn >= b.c;
       // Texte officiel (une ligne par effet du palier), sinon la valeur lue dans les fichiers du jeu
+      // Palier sans texte ni valeur connue : rien à afficher (pas de ligne « Ensemble : » vide)
+      if (!b.t && !statText(b.s)) continue;
       const txt = b.t ? b.t.split("\n").map((l) => l.replace(/^\(\d+\)\s*/, "")).join(" · ") : `Ensemble : ${statText(b.s)}`;
       const check = b.src === "jeu" ? (b.chk === "ecart" ? ` <span class="tt-chk bad" title="Le texte officiel et les fichiers du jeu ne donnent pas la même valeur">≠</span>` : ` <span class="tt-chk" title="Valeur lue dans les fichiers du jeu${b.chk === "ok" ? ", identique au texte officiel" : ""}">✓</span>`) : "";
       lines.push(`<div class="tt-bonus${on ? " on" : ""}">(${b.c}) ${esc(txt)}${check}</div>`);
@@ -1253,7 +1255,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=12").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=13").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");
