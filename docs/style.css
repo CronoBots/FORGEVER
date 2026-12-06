@@ -243,7 +243,7 @@ body.noscroll { overflow: hidden; }
   .top { position: static; }
   .tabs {
     position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 50;
-    display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; padding: 0 0 env(safe-area-inset-bottom);
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; padding: 0 0 env(safe-area-inset-bottom);
     border-top: 1px solid var(--line); border-bottom: 0; overflow: visible;
     background: rgba(23, 26, 33, .96); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   }
@@ -278,3 +278,19 @@ body.noscroll { overflow: hidden; }
 .sheet-back { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--accent); font: inherit; padding: 4px 0 10px; cursor: pointer; }
 .sheet-gain { margin-top: 8px; font-weight: 600; }
 .sheet-gain.up { color: var(--good); } .sheet-gain.down { color: var(--bad); }
+
+/* Accueil, hors ligne, « où aller », objets cliquables */
+.onboard { position: relative; margin: 10px 0; padding: 12px 36px 12px 14px; border: 1px solid var(--accent); border-radius: 10px; background: rgba(51, 204, 255, .08); line-height: 1.5; }
+.onboard-x { position: absolute; top: 6px; right: 6px; background: none; border: 0; color: var(--muted); font-size: 18px; padding: 6px; cursor: pointer; }
+.offline { display: block; color: #ffd100; margin-top: 4px; }
+.places { display: flex; flex-direction: column; gap: 6px; }
+.place { border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
+.place summary { display: flex; align-items: center; gap: 8px; padding: 10px; cursor: pointer; list-style: none; min-height: 44px; }
+.place summary::-webkit-details-marker { display: none; }
+.place .pi { font-size: 18px; } .place .pl { flex: 1; font-weight: 600; } .place .pn { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.pitem { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); cursor: pointer; }
+.pitem > span:nth-child(2) { flex: 1; }
+.item[data-id] { cursor: pointer; }
+.item[data-id]:active, .pitem:active { background: rgba(255, 255, 255, .04); }
+.sheet.single .sheet-nav { display: none; }
+#tab-search .filters select { max-width: 100%; }

@@ -40,13 +40,16 @@
   <button class="tab active" data-tab="best"><span class="ic" aria-hidden="true">⚔</span><span class="lb">Meilleur équipement</span><span class="lbs">Meilleur</span></button>
   <button class="tab" data-tab="search"><span class="ic" aria-hidden="true">🔍</span><span class="lb">Objets</span><span class="lbs">Objets</span></button>
   <button class="tab" data-tab="char"><span class="ic" aria-hidden="true">👤</span><span class="lb">Mon personnage</span><span class="lbs">Perso</span></button>
-  <button class="tab" data-tab="ah"><span class="ic" aria-hidden="true">💰</span><span class="lb">Hôtel des ventes</span><span class="lbs">HV</span></button>
   <a class="navlink" href="guilde.html"><span class="ic" aria-hidden="true">🛡</span><span class="lb">Guilde</span><span class="lbs">Guilde</span></a>
   <button class="tab" data-tab="about"><span class="ic" aria-hidden="true">ℹ</span><span class="lb">Sources</span><span class="lbs">Infos</span></button>
 </nav>
 
 <main>
   <div id="status" class="status"><span class="spinner"></span> Chargement des objets WoW Forever…</div>
+  <div id="onboard" class="onboard" hidden>
+    <b>Bienvenue !</b> 1. Choisis ta spé, ta race et ton niveau en haut. 2. Pour des conseils sur <i>ton</i> équipement, importe ton personnage depuis l'addon (onglet <a href="#" data-goto="char">Perso</a>).
+    <button type="button" class="onboard-x" aria-label="Masquer">✕</button>
+  </div>
 
   <section id="tab-best" class="panel active">
     <div class="filters">
@@ -66,8 +69,14 @@
 
   <section id="tab-search" class="panel">
     <div class="filters">
-      <input id="q" type="search" placeholder="Nom de l'objet (ex. diablosaure)">
+      <input id="q" type="search" placeholder="Nom de l'objet (ex. diablosaure)" autocomplete="off">
       <select id="slotFilter"><option value="">Tous les emplacements</option></select>
+      <select id="srcFilter" aria-label="Source">
+        <option value="">Toutes les sources</option><option value="dungeon">Donjons</option><option value="raid">Raids</option>
+        <option value="quest">Quêtes</option><option value="vendor">Vendeurs</option><option value="rep">Réputations</option>
+        <option value="craft">Artisanat</option><option value="pvp">JcJ</option><option value="world">Butin du monde</option>
+      </select>
+      <select id="sortBy" aria-label="Trier par"><option value="score">Trier : meilleur score</option><option value="ilvl">Trier : niveau d'objet</option><option value="lvl">Trier : niveau requis</option></select>
       <label><input type="checkbox" id="searchLive" checked> Disponibles en jeu</label>
       <label><input type="checkbox" id="searchUsable" checked> Portables par ma classe</label>
     </div>
@@ -85,7 +94,7 @@
     <div id="charResult"></div>
   </section>
 
-  <section id="tab-ah" class="panel">
+  <section id="tab-ah" class="panel" hidden>
     <div class="note">
       <h2>Hôtel des ventes : pas encore disponible</h2>
       <p>L'API officielle de Blizzard ne publie pas encore les données « dynamiques » de WoW Forever : royaumes, hôtel des ventes et fiches de personnage.
@@ -116,6 +125,8 @@
         <li><b>Icônes</b> : serveur d'images officiel de Blizzard.</li>
         <li><b>Règles du jeu</b> : 14 PA = 1 DPS d'arme, d'où un poids de 14 pour le DPS de l'arme (0 pour les druides farouches et les lanceurs de sorts).</li>
       </ul>
+      <h2>Hôtel des ventes</h2>
+      <p>L'API officielle ne publie pas encore les prix de l'hôtel des ventes de WoW Forever. En jeu, le scan de l'hôtel des ventes de l'addon (<code>/wfo hv</code>) liste les améliorations en vente avec leur prix.</p>
       <h2>Limites</h2>
       <ul>
         <li>Les effets « Équipé : » et « Utiliser : » écrits en texte (bijoux, procs) ne sont pas chiffrés ; ils sont affichés à part.</li>

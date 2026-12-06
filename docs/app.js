@@ -81,8 +81,26 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = (n, d = 1) => Number(n).toLocaleString("fr", { minimumFractionDigits: d, maximumFractionDigits: d });
 
+// Requête avec délai maximal et un nouvel essai (réseau mobile instable)
+async function fetchRetry(url, init = {}, tries = 2, timeout = 20000) {
+  for (let i = 0; ; i++) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeout);
+    try {
+      const r = await fetch(url, { ...init, signal: ctl.signal });
+      clearTimeout(t);
+      if (r.status >= 500 && i + 1 < tries) continue;
+      return r;
+    } catch (e) {
+      clearTimeout(t);
+      if (i + 1 >= tries) throw new Error(navigator.onLine === false ? "pas de connexion" : "le serveur ne répond pas");
+      await new Promise((ok) => setTimeout(ok, 800));
+    }
+  }
+}
+
 async function rest(path, from = 0, to = 999) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+  const r = await fetchRetry(`${SUPABASE_URL}/rest/v1/${path}`, {
     headers: { apikey: SUPABASE_KEY, Range: `${from}-${to}`, Prefer: "count=exact" },
   });
   if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
@@ -100,7 +118,29 @@ async function restAll(base) {
   return rows;
 }
 
+// Copie locale des données (Cache Storage) : démarrage immédiat et utilisation hors ligne.
+// Elle est réutilisée tant que la synchronisation du serveur n'a pas changé.
+const DATA_CACHE = "wowforever-data-v1", DATA_KEY = "./__data.json";
+async function cachedData() {
+  try { const c = await caches.open(DATA_CACHE); const r = await c.match(DATA_KEY); return r ? await r.json() : null; } catch { return null; }
+}
+async function storeData(d) {
+  try { const c = await caches.open(DATA_CACHE); await c.put(DATA_KEY, new Response(JSON.stringify(d), { headers: { "content-type": "application/json" } })); } catch { /* stockage refusé : on recharge à chaque fois */ }
+}
 async function loadData() {
+  let version = null, offline = false;
+  try { version = (await rest("wf_sync?select=id,last_run_at")).rows.map((s) => s.last_run_at).filter(Boolean).sort().join("|"); }
+  catch { offline = true; }
+  const cache = await cachedData();
+  let d;
+  if (cache && (offline || cache.version === version)) d = cache;
+  else {
+    try { d = await fetchData(); d.version = version; storeData(d); }
+    catch (e) { if (!cache) throw e; d = cache; offline = true; }
+  }
+  applyData(d, offline);
+}
+async function fetchData() {
   const cols = "id,name_fr,name_en,quality,item_level,required_level,item_class,item_subclass,subclass_name,inventory_type,binding,stats,armor,weapon_dps,weapon_speed,spells,allowed_classes,avail_phase,available_from,sources,icon,set_id,effects,effect_stats,faction,allowed_races,conditions,purchase_price";
   const [rows, ench, sets, sync, races, names] = await Promise.all([
     restAll(`wf_items_v?select=${cols}&avail_phase=not.is.null&order=id`),
@@ -110,7 +150,10 @@ async function loadData() {
     restAll("wf_races?select=id,name_fr,faction&order=id"),
     restAll("wf_names?select=kind,id,name_fr,extra&name_fr=not.is.null&order=kind,id").catch(() => []),
   ]);
-  NAMES = new Map(names.map((n) => [`${n.kind}:${n.id}`, n]));
+  return { rows, ench, sets, sync: sync.rows, races, names, at: new Date().toISOString() };
+}
+function applyData({ rows, ench, sets, sync, races, names, at }, offline) {
+  NAMES = new Map((names || []).map((n) => [`${n.kind}:${n.id}`, n]));
   RACES = new Map(races.map((r) => [r.id, r]));
   fillRaces();
   for (const r of rows) {
@@ -128,8 +171,9 @@ async function loadData() {
   const withBonus = sets.filter((s) => (s.bonuses || []).length).length;
   $("#status").innerHTML = `<span><b>${live.toLocaleString("fr")}</b> objets disponibles en jeu aujourd'hui` +
     (soon ? ` · ${soon.toLocaleString("fr")} annoncés (raids du 9 déc.)` : "") +
-    ` · ${ENCHANTS.filter((e) => e.phase === 1).length} enchantements · ${withBonus} ensembles</span>`;
-  const last = sync.rows.map((s) => s.last_run_at).filter(Boolean).sort().pop();
+    ` · ${ENCHANTS.filter((e) => e.phase === 1).length} enchantements · ${withBonus} ensembles</span>` +
+    (offline ? `<span class="offline">Hors ligne : données du ${new Date(at).toLocaleString("fr")}</span>` : "");
+  const last = sync.map((s) => s.last_run_at).filter(Boolean).sort().pop();
   $("#syncInfo").textContent = last ? `Dernière synchro : ${new Date(last).toLocaleString("fr")}.` : "";
 }
 
@@ -185,6 +229,37 @@ function srcFr(x, it) {
   if (x.t === "craft") return { label: "Artisanat", what: x.n || "", cond };
   if (x.t === "pvp") return { label: "JcJ", what: "récompense d'honneur", cond };
   return { label: x.t, what: x.n || "", cond };
+}
+function srcKind(x) {
+  if (x.t === "drop") return x.d === 2 ? "raid" : x.d === 1 ? "dungeon" : "world";
+  return x.t;
+}
+// Lieu où aller chercher l'objet (pour regrouper les améliorations)
+function placeOf(it) {
+  const x = (it.sources || [])[0];
+  if (!x) return { key: "?", label: "Butin du monde ou hôtel des ventes", kind: "world" };
+  const k = srcKind(x), zone = nameFr("zone", x.zid, x.z);
+  if (k === "craft") return { key: "craft:" + x.n, label: `Artisanat : ${x.n}`, kind: k };
+  if (k === "rep") return { key: "rep:" + (x.fid || x.n), label: `Réputation : ${nameFr("faction", x.fid, x.n)}`, kind: k };
+  if (k === "pvp") return { key: "pvp", label: "JcJ (honneur)", kind: k };
+  const where = zone || x.n || "?";
+  return { key: k + ":" + where, label: where + (k === "raid" ? " (raid)" : k === "dungeon" ? " (donjon)" : ""), kind: k };
+}
+const KIND_ICON = { raid: "🐉", dungeon: "🏰", quest: "❗", vendor: "💰", rep: "🤝", craft: "🔨", pvp: "⚔", world: "🌍" };
+// Améliorations regroupées par lieu, triées par gain total : [{ label, kind, items: [{ it, g, k }], g }]
+function placesHtml(entries, title) {
+  const by = new Map();
+  for (const e of entries) {
+    const p = placeOf(e.it);
+    if (!by.has(p.key)) by.set(p.key, { ...p, items: [], g: 0 });
+    const b = by.get(p.key); b.items.push(e); b.g += Math.max(0, e.g || 0);
+  }
+  const list = [...by.values()].sort((a, b) => b.g - a.g || b.items.length - a.items.length);
+  if (!list.length) return "";
+  return `<h3>${title}</h3><div class="places">${list.map((b) => `<details class="place"><summary><span class="pi">${KIND_ICON[b.kind] || "•"}</span><span class="pl">${esc(b.label)}</span>
+    <span class="pn">${b.items.length} objet${b.items.length > 1 ? "s" : ""}${b.g > 0 ? ` · <b class="up">+${fmt(b.g, 0)}</b>` : ""}</span></summary>
+    ${b.items.map((e) => `<div class="pitem item-link" data-id="${e.it.id}">${iconHtml(e.it, "sm")}<span><b>${esc(CFG_LABEL[e.k] || "")}</b> : <span class="q-${esc(e.it.quality)}">${esc(e.it.name_fr)}</span><br><span class="meta">${esc(sourceLine(e.it, 1))}</span></span>${e.g ? `<span class="up">+${fmt(e.g, 1)}</span>` : ""}</div>`).join("")}
+  </details>`).join("")}</div>`;
 }
 function sourceLine(it, max = 2) {
   const src = (it.sources || []).slice(0, max).map((x) => {
@@ -719,7 +794,19 @@ function openSheet(id, k) {
   box.hidden = false;
   document.body.classList.add("noscroll");
 }
-function closeSheet() { $("#sheet").hidden = true; document.body.classList.remove("noscroll"); }
+function openItemSheet(item) {
+  if (!item) return;
+  const key = $("#profile").value;
+  $("#sheetBody").onclick = null;
+  $("#sheetBody").innerHTML = `${tooltipHtml(item, {})}
+    <div class="kv"><span>Score (${esc(profile().name)})</span><b>${fmt(scoreItem(item, key))}</b></div>
+    ${obtainHtml(item)}${extLinks(item.id)}`;
+  $("#sheetBody").scrollTop = 0;
+  $("#sheet").classList.add("single");
+  $("#sheet").hidden = false;
+  document.body.classList.add("noscroll");
+}
+function closeSheet() { $("#sheet").classList.remove("single"); $("#sheet").hidden = true; document.body.classList.remove("noscroll"); }
 
 // ---------- Onglet « Meilleur équipement » ----------
 function renderBest() {
@@ -755,6 +842,7 @@ function renderBest() {
       })}
       <p class="meta center">Touche un objet pour voir sa fiche.</p>
       ${setsSummaryHtml(res.counts, key)}
+      ${placesHtml(CFG.filter(([k]) => res.cfg[k] && !(k === "oh" && twoHand)).map(([k]) => ({ it: res.cfg[k], k, g: 0 })), "Où trouver cet équipement")}
     </div>
     <details class="detail-list"><summary>Liste détaillée</summary>${rows}</details>
     <h3 class="alt-title">Autres choix par emplacement (objet seul)</h3>
@@ -767,14 +855,19 @@ function renderSearch() {
   const cls = profileClass(), key = $("#profile").value;
   if (q.length < 2 && slotIdx === "") { $("#searchResults").innerHTML = `<p class="meta">Tape au moins 2 lettres ou choisis un emplacement.</p>`; return; }
   const slot = slotIdx === "" ? null : SLOTS[Number(slotIdx)];
-  const rows = ITEMS.filter((it) => (!q || it.name_fr.toLowerCase().includes(q) || (it.name_en || "").toLowerCase().includes(q))
+  const src = $("#srcFilter")?.value || "", sort = $("#sortBy")?.value || "score";
+  const fold = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const fq = fold(q);
+  const all = ITEMS.filter((it) => (!fq || fold(it.name_fr).includes(fq) || fold(it.name_en).includes(fq))
       && (!slot || fitsSlot(it, slot, cls)) && (!$("#searchUsable").checked || canUse(it, cls))
-      && (!$("#searchLive").checked || it.live))
-    .map((it) => ({ it, s: scoreItem(it, key, slot?.id) }))
-    .sort((a, b) => b.s - a.s).slice(0, 60);
+      && (!$("#searchLive").checked || it.live)
+      && (!src || (src === "world" ? !(it.sources || []).length || (it.sources || []).some((x) => srcKind(x) === "world") : (it.sources || []).some((x) => srcKind(x) === src))))
+    .map((it) => ({ it, s: scoreItem(it, key, slot?.id) }));
+  const cmp = { score: (a, b) => b.s - a.s, ilvl: (a, b) => (b.it.item_level || 0) - (a.it.item_level || 0) || b.s - a.s, lvl: (a, b) => (b.it.required_level || 0) - (a.it.required_level || 0) || b.s - a.s }[sort];
+  const rows = all.sort(cmp).slice(0, 60);
   $("#searchResults").innerHTML = rows.length
-    ? `<div class="slot">${rows.map((x) => itemHtml(x.it, x.s)).join("")}</div>`
-    : `<p class="meta">Aucun objet trouvé.</p>`;
+    ? `<p class="meta">${all.length.toLocaleString("fr")} objet${all.length > 1 ? "s" : ""}${all.length > 60 ? " (60 premiers affichés)" : ""} · touche un objet pour sa fiche</p><div class="slot">${rows.map((x) => itemHtml(x.it, x.s)).join("")}</div>`
+    : `<p class="meta">Aucun objet trouvé. Essaie sans accents ou décoche « Disponibles en jeu ».</p>`;
 }
 
 // ---------- Mon personnage ----------
@@ -802,6 +895,7 @@ function analyze() {
   let d;
   try { d = parseExport($("#exportCode").value); } catch (e) { out.innerHTML = `<p class="down">${esc(e.message)}</p>`; return; }
   try { localStorage.setItem("wf_export", $("#exportCode").value.trim()); } catch { /* */ }
+  $("#onboard").hidden = true;
   // Le personnage exporté fixe la spé, le niveau et la race pour tout le site (Meilleur équipement compris)
   const before = [$("#profile").value, $("#maxlvl").value, $("#race")?.value].join("|");
   if (PROFILES[d.prof]) $("#profile").value = d.prof;
@@ -890,7 +984,8 @@ function analyze() {
       <p class="meta center">Touche un objet pour sa fiche et son analyse · <span class="up">▲</span> amélioration disponible · <span class="warnc">✦</span> sans enchantement</p>
       ${missingEnch.length ? `<p class="warn">✦ Sans enchantement : ${missingEnch.map(esc).join(", ")}</p>` : ""}
       ${setsSummaryHtml(cur.counts, key)}
-      ${plan.length ? `<h3>Plan optimal (+${fmt(gainAll, 0)}, ensembles compris)</h3><ol class="prio">${plan.map((x) => `<li>${iconHtml(x.it, "sm")}<span><b>${CFG_LABEL[x.k]}</b> : <span class="q-${esc(x.it.quality)}">${esc(x.it.name_fr)}</span>${x.inBag ? ` <span class="badge tag">dans tes sacs</span>` : ""}<br><span class="meta">${esc(sourceLine(x.it, 1))}</span></span><span></span></li>`).join("")}</ol>` : `<p class="up">✓ Ton équipement est déjà optimal avec ce qui est disponible.</p>`}
+      ${placesHtml(plan.filter((x) => !x.inBag).map((x) => ({ it: x.it, k: x.k, g: swapGain(x.k, x.it) })), "Où aller en priorité")}
+      ${plan.length ? `<h3>Plan optimal (+${fmt(gainAll, 0)}, ensembles compris)</h3><ol class="prio">${plan.map((x) => `<li class="item-link" data-id="${x.it.id}">${iconHtml(x.it, "sm")}<span><b>${CFG_LABEL[x.k]}</b> : <span class="q-${esc(x.it.quality)}">${esc(x.it.name_fr)}</span>${x.inBag ? ` <span class="badge tag">dans tes sacs</span>` : ""}<br><span class="meta">${esc(sourceLine(x.it, 1))}</span></span><span></span></li>`).join("")}</ol>` : `<p class="up">✓ Ton équipement est déjà optimal avec ce qui est disponible.</p>`}
       ${setsSummaryHtml(best.counts, key).replace("Bonus d'ensemble actifs", "Ensembles dans le plan optimal")}
     </div>
     <details class="detail-list"><summary>Analyse détaillée par emplacement</summary>${cards.join("")}</details>`;
@@ -929,6 +1024,7 @@ function syncTopHeight() {
 
 let renderTimer;
 function rerender() {
+  const lv = $("#maxlvl"); const n = Math.min(60, Math.max(1, Math.round(Number(lv.value) || 60))); if (String(n) !== lv.value) lv.value = n;
   try { localStorage.setItem("wf_profile", $("#profile").value); localStorage.setItem("wf_lvl", $("#maxlvl").value); localStorage.setItem("wf_race", $("#race")?.value || ""); } catch { /* */ }
   updateRaceNote();
   SCORE_CACHE.clear();
@@ -943,7 +1039,13 @@ async function main() {
   setupTabs();
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-doll]");
-    if (b) openSheet(b.dataset.doll, b.dataset.k);
+    if (b) { $("#sheet").classList.remove("single"); openSheet(b.dataset.doll, b.dataset.k); return; }
+    // Tout objet d'une liste (hors fiche ouverte) : sa fiche complète
+    const row = !e.target.closest("#sheet") && !e.target.closest("a, summary") && e.target.closest(".item[data-id], .item-link[data-id]");
+    if (row) { openItemSheet(BY_ID.get(Number(row.dataset.id))); return; }
+    const go = e.target.closest("[data-goto]");
+    if (go) { e.preventDefault(); document.querySelector(`.tab[data-tab="${go.dataset.goto}"]`)?.click(); }
+    if (e.target.closest(".onboard-x")) { $("#onboard").hidden = true; try { localStorage.setItem("wf_onboarded", "1"); } catch { /* */ } }
   });
   $("#sheetClose").addEventListener("click", closeSheet);
   $("#sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });
@@ -966,12 +1068,16 @@ async function main() {
     const saved = localStorage.getItem("wf_profile"); if (saved && PROFILES[saved]) sel.value = saved;
     const lvl = localStorage.getItem("wf_lvl"); if (lvl) $("#maxlvl").value = lvl;
     const code = localStorage.getItem("wf_export"); if (code) $("#exportCode").value = code;
-    const tab = localStorage.getItem("wf_tab"); if (tab) document.querySelector(`.tab[data-tab="${tab}"]`)?.click();
+    const tab = localStorage.getItem("wf_tab"); if (tab && tab !== "ah") document.querySelector(`.tab[data-tab="${tab}"]`)?.click();
   } catch { /* */ }
   SLOTS.forEach((s, i) => { const o = document.createElement("option"); o.value = String(i); o.textContent = s.name; $("#slotFilter").appendChild(o); });
 
-  try { await loadData(); } catch (e) { $("#status").textContent = "Impossible de charger les données : " + e.message; return; }
-  ["#profile", "#race", "#maxlvl", "#onlyUsable", "#onlyLive", "#hideBop", "#minQuality", "#slotFilter", "#searchUsable", "#searchLive", "#useEffects"].forEach((s) => $(s)?.addEventListener("change", rerender));
+  try { if (!localStorage.getItem("wf_onboarded") && !localStorage.getItem("wf_export")) $("#onboard").hidden = false; } catch { /* */ }
+  try { await loadData(); } catch (e) {
+    $("#status").innerHTML = `Impossible de charger les données (${esc(e.message)}). <button type="button" class="btn ghost" onclick="location.reload()">Réessayer</button>`;
+    return;
+  }
+  ["#profile", "#race", "#maxlvl", "#onlyUsable", "#onlyLive", "#hideBop", "#minQuality", "#slotFilter", "#srcFilter", "#sortBy", "#searchUsable", "#searchLive", "#useEffects"].forEach((s) => $(s)?.addEventListener("change", rerender));
   let t; $("#q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(renderSearch, 200); });
   $("#analyze").addEventListener("click", analyze);
   $("#paste")?.addEventListener("click", async () => {
