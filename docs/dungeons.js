@@ -15,6 +15,8 @@ const DG_ANNOUNCED = [
   { name: "Profondeurs des tertres", size: 10, date: "2026-12-09", where: "Mont Hyjal" },
   { name: "Sommet d'Hyjal", size: 20, date: "2026-12-09", where: "Mont Hyjal" },
 ];
+// Noms français absents de l'API (zones propres à Forever)
+const DG_NAME = { 16667: "La terrasse du Façonneur" };
 const DG = { filter: "level", zone: null, mine: false, upMine: true };
 
 // Gain de l'objet sur l'équipement du personnage importé (ensembles et plafond de toucher compris)
@@ -44,10 +46,10 @@ function dgInstances() {
     for (const s of it.sources || []) {
       const zid = s.zid;
       if (!zid || !DG_INFO[zid] || (s.t !== "drop" && s.t !== "quest")) continue;
-      if (!z.has(zid)) z.set(zid, { zid, name: nameFr("zone", zid, s.z), info: DG_INFO[zid], bosses: new Map(), quests: new Map(), ids: new Set(), live: false, date: null });
+      if (!z.has(zid)) z.set(zid, { zid, name: DG_NAME[zid] || nameFr("zone", zid, s.z), info: DG_INFO[zid], bosses: new Map(), quests: new Map(), ids: new Set(), live: false, date: null });
       const x = z.get(zid);
       const bucket = s.t === "drop" ? x.bosses : x.quests;
-      const k = s.t === "drop" ? (s.n || "Monstres de l'instance") : (s.qid ? nameFr("quest", s.qid, s.n) : s.n || "Quête");
+      const k = s.t === "drop" ? (s.nid ? nameFr("npc", s.nid, s.n) : s.n) || "Monstres de l'instance" : (s.qid ? nameFr("quest", s.qid, s.n) : s.n || "Quête");
       if (!bucket.has(k)) bucket.set(k, new Map());
       bucket.get(k).set(it.id, it);
       x.ids.add(it.id);
