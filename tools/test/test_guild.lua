@@ -78,3 +78,14 @@ do
   if not (db.syncGuild and db.syncGuild:match("^WFOG2|") and not db.syncGuild:find("\n") and db.syncGuild:find("%^%^")) then print("ÉCHEC sync guilde") end
   print("sync vérifiée : " .. n .. " perso, guilde " .. #(db.syncGuild or "") .. " caractères")
 end
+-- Objets vus en jeu (client français) : nom et niveau requis rangés pour le synchroniseur
+do
+  function GetLocale() return "frFR" end
+  local real = C_Item.GetItemInfo
+  C_Item.GetItemInfo = function(id) if id == 13404 then return "Masque de l'Ombre", nil, 3, 60, 58 end return real(id) end
+  ns:NoteItem("|cffffffff|Hitem:13404::::|h[x]|h|r")
+  local n = 0
+  for id, v in pairs(WFO_DB.syncItems or {}) do n = n + 1; if not v:match("^[^~]+~%d+$") then print("ÉCHEC syncItems " .. id .. " " .. v) end end
+  if n == 0 then print("ÉCHEC syncItems vide") end
+  print("syncItems : " .. n)
+end

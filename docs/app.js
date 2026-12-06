@@ -267,18 +267,20 @@ function srcFr(x, it) {
   const cond = [];
   if (x.t === "drop") {
     if (x.d && DIFF_FR[x.d]) cond.push(`en ${DIFF_FR[x.d]}`);
-    return { label: "Butin", what: [x.n, zone && zone !== x.n ? zone : null].filter(Boolean).join(" — "), cond };
+    const where = zone && zone !== x.n ? zone : null;
+    return { label: "Butin", what: [x.n, where].filter(Boolean).join(" — "), name: x.n, where, cond };
   }
   if (x.t === "quest") {
     const q = x.qid && NAMES.get(`quest:${x.qid}`);
     if (q?.extra?.lvl) cond.push(`niveau ${q.extra.lvl} minimum`);
     if (x.f && FACTION_FR[x.f]) cond.push(`quête ${FACTION_FR[x.f] === "Alliance" ? "de l'Alliance" : "de la Horde"}`);
-    return { label: "Récompense de quête", what: [nameFr("quest", x.qid, x.n), zone].filter(Boolean).join(" — "), cond };
+    const qn = nameFr("quest", x.qid, x.n);
+    return { label: "Récompense de quête", what: [qn, zone].filter(Boolean).join(" — "), name: qn, where: zone, cond };
   }
   if (x.t === "vendor") {
     if (it?.purchase_price) cond.push(`prix : ${money(it.purchase_price)}`);
     if (x.f && FACTION_FR[x.f]) cond.push(`vendeur ${FACTION_FR[x.f] === "Alliance" ? "de l'Alliance" : "de la Horde"}`);
-    return { label: "Vendu par", what: [x.n, zone].filter(Boolean).join(" — "), cond };
+    return { label: "Vendu par", what: [x.n, zone].filter(Boolean).join(" — "), name: x.n, where: zone, cond };
   }
   if (x.t === "rep") return { label: "Réputation", what: `${nameFr("faction", x.fid, x.n) || "?"}${x.l ? " : " + x.l : ""}`, cond };
   if (x.t === "craft") return { label: "Artisanat", what: x.n || "", cond };
@@ -328,11 +330,13 @@ function obtainHtml(it) {
   const src = (it.sources || []).map((x) => srcFr(x, it));
   const cond = [...(it.conditions || [])];
   if (it.allowed_classes?.length && CLASS_NAMES_FR) cond.push(`Classes : ${it.allowed_classes.map((c) => CLASS_NAMES_FR[c] || c).join(", ")}`);
-  if (it.faction && FACTION_FR[it.faction]) cond.push(`Réservé ${it.faction === 1 ? "à l'Alliance" : "à la Horde"}`);
+  // Faction déduite des sources connues (quêtes, vendeurs) : les données peuvent ne pas avoir la quête de l'autre faction
+  const derived = (it.sources || []).some((x) => x.t === "quest" || x.t === "vendor" || x.t === "rep");
+  if (it.faction && FACTION_FR[it.faction]) cond.push(derived ? `Sources connues : ${FACTION_FR[it.faction]} uniquement` : `Réservé ${it.faction === 1 ? "à l'Alliance" : "à la Horde"}`);
   if (isUpcoming(it)) cond.push(`Disponible à partir du ${fmtDate(it.available_from)}`);
   if (!src.length && !cond.length) return `<div class="obtain"><div class="obtain-h">Comment l'obtenir</div><div class="meta">Source non répertoriée : probablement un butin du monde (monstres de la zone de son niveau) ou l'hôtel des ventes.</div></div>`;
   return `<div class="obtain"><div class="obtain-h">Comment l'obtenir</div>
-    ${src.map((s) => `<div class="obtain-src"><b>${esc(s.label)}</b>${s.what ? " : " + esc(s.what) : ""}${s.cond.length ? `<div class="meta">${esc(s.cond.join(" · "))}</div>` : ""}</div>`).join("")}
+    ${src.map((s) => `<div class="obtain-src"><b>${esc(s.label)}</b>${s.name != null ? `${s.name ? `<div class="obtain-name">${esc(s.name)}</div>` : ""}${s.where ? `<div class="obtain-where">📍 ${esc(s.where)}</div>` : ""}` : s.what ? " : " + esc(s.what) : ""}${s.cond.length ? `<div class="meta">${esc(s.cond.join(" · "))}</div>` : ""}</div>`).join("")}
     ${cond.length ? `<div class="obtain-cond">${cond.map((c) => `<div>⚠ ${esc(c)}</div>`).join("")}</div>` : ""}
   </div>`;
 }
@@ -874,7 +878,10 @@ function tooltipHtml(item, opts = {}) {
       lines.push(`<div class="tt-bonus${on ? " on" : ""}">(${b.c}) ${esc(txt)}${check}</div>`);
     }
   }
+  // Niveau requis : toujours indiqué (les objets propres à Forever absents de l'API n'en ont pas encore : lu en jeu par l'addon)
   if (item.required_level > 1) lines.push(`<div class="tt-sp">Niveau ${item.required_level} requis</div>`);
+  else if ((item.item_level || 0) >= 20) lines.push(`<div class="tt-sp meta">Niveau requis : pas encore connu</div>`);
+  else lines.push(`<div class="tt-sp">Aucun niveau requis</div>`);
   lines.push(`<div class="tt-ilvl">Niveau d'objet ${item.item_level ?? "?"}</div>`);
   return `<div class="tt">${iconHtml(item, "lg")}${lines.join("")}</div>`;
 }
@@ -1117,6 +1124,9 @@ function analyze() {
   // configuration actuelle
   const curCfg = {};
   for (const [slot, id] of Object.entries(d.equipped)) { const k = EXPORT_TO_CFG[slot]; if (k) curCfg[k] = BY_ID.get(id) || null; }
+  // Porté par ce personnage : obtenable par sa faction, même si les sources connues n'en citent qu'une
+  const cf = RACES.get(d.race)?.faction;
+  for (const it of Object.values(curCfg)) if (it && cf && it.faction && it.faction !== cf && (it.sources || []).length) it.faction = null;
   const cur = cfgScore(curCfg, key);
   let ilvlSum = 0, ilvlN = 0;
   for (const [k] of CFG) { const it = curCfg[k]; if (it?.item_level && !(k === "oh" && curCfg.mh?.inventory_type === "TWOHWEAPON")) { const w = it.inventory_type === "TWOHWEAPON" ? 2 : 1; ilvlSum += it.item_level * w; ilvlN += w; } }
@@ -1298,7 +1308,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=18").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=19").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");

@@ -95,10 +95,12 @@ local function BuildLines(link)
 end
 
 local function OnTooltipItem(tooltip)
-  if not ns.opts or not ns.opts.tooltip then return end
   if not tooltip or not tooltip.AddLine then return end
   local link = GetTooltipLink(tooltip)
   if not link then return end
+  -- Nom français et niveau requis de l'objet survolé, pour le site (synchroniseur)
+  if ns.NoteItem then pcall(ns.NoteItem, ns, link) end
+  if not ns.opts or not ns.opts.tooltip then return end
   if lineGen ~= ns.gen then wipe(lineCache); lineGen = ns.gen end
   local lines = lineCache[link]
   if not lines then

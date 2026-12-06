@@ -103,6 +103,16 @@ function Invoke-Sync([switch]$Force) {
         try { $r = Send-Wfo @{ action = 'publish'; raw = (ConvertFrom-LuaString $g.Groups[1].Value); auto = $true }; $msg += 'guilde'; $sent++ }
         catch { $ok = $false; Write-Log "Envoi de la guilde : $($_.Exception.Message)" }
       }
+      # Objets vus en jeu (client français) : ["syncItems"] = { [id] = "Nom~niveau requis", … }
+      $blk = [regex]::Match($txt, '\["syncItems"\]\s*=\s*\{(.*?)\n\s*\}', 'Singleline')
+      if ($blk.Success) {
+        $items = @{}
+        foreach ($m in [regex]::Matches($blk.Groups[1].Value, '\[(\d+)\]\s*=\s*"((?:[^"\\]|\\.)*)"')) { $items[$m.Groups[1].Value] = ConvertFrom-LuaString $m.Groups[2].Value }
+        if ($items.Count -gt 0) {
+          try { $r = Send-Wfo @{ action = 'items'; items = $items; locale = 'frFR' }; $msg += "$($items.Count) objet(s)"; $sent++ }
+          catch { $ok = $false; Write-Log "Envoi des objets : $($_.Exception.Message)" }
+        }
+      }
       if ($ok) { $files[$f.FullName] = $stamp }
     }
   }

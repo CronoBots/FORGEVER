@@ -387,3 +387,5 @@ body[data-tab="guild"] .top .spec, body[data-tab="guild"] #raceNote, body[data-t
 .prop-src { margin-top: 6px; color: #e6c27a; font-size: 13px; }
 /* La croix de fermeture ne recouvre plus le contenu */
 .sheet-body { padding-top: 54px; }
+.obtain-name { margin-top: 2px; }
+.obtain-where { color: var(--muted); font-size: 14px; }

@@ -89,6 +89,26 @@ end
 -- (WTF\Account\…\SavedVariables\WowForeverOptimizer.lua). On y range l'export du personnage et celui de la guilde ;
 -- le synchroniseur du PC (installé depuis le site, onglet Guilde → Réglages) les envoie à l'espace de guilde.
 -- Lignes de la guilde séparées par « ^^ » : une seule ligne dans le fichier, facile à relire.
+-- Objets vus en jeu dans un client français (survol, équipement, sacs) : nom officiel français et niveau requis.
+-- Beaucoup d'objets propres à Forever n'ont ni l'un ni l'autre dans l'API Blizzard : le jeu, lui, les connaît.
+local MAX_NOTED = 4000
+function ns:NoteItem(link)
+  if not (GetLocale and GetLocale() == "frFR") then return end
+  local db = self.db or WFO_DB
+  if not db then return end
+  local id = tonumber(type(link) == "number" and link or (ns.isStr(link) and link:match("item:(%d+)")))
+  if not id then return end
+  db.syncItems = db.syncItems or {}
+  if db.syncItems[id] then return end
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local ok, name, _, _, _, minLevel = pcall(GetInfo, id)
+  if not (ok and ns.isStr(name) and name ~= "") then return end
+  db.syncItemsN = (db.syncItemsN or 0)
+  if db.syncItemsN >= MAX_NOTED then return end
+  db.syncItems[id] = name:gsub("[%^~\"\\]", "") .. "~" .. (tonumber(minLevel) or 0)
+  db.syncItemsN = db.syncItemsN + 1
+end
+
 function ns:WriteSync()
   local db = self.db or WFO_DB
   if not db then return end
@@ -97,6 +117,10 @@ function ns:WriteSync()
   local full = (UnitName("player") or "?") .. (realm ~= "" and ("-" .. realm) or "")
   local okC, code = pcall(self.BuildExportString, self)
   if okC and ns.isStr(code) and code:match("^WFO2|") then db.syncChars[full] = code:gsub("[\"\\]", "") end
+  -- Équipement et sacs : noms français et niveaux requis
+  for slot = 1, 19 do pcall(self.NoteItem, self, GetInventoryItemLink and GetInventoryItemLink("player", slot)) end
+  local okB, bags = pcall(self.ScanBags, self)
+  if okB and type(bags) == "table" then for _, it in ipairs(bags) do if it.itemID then pcall(self.NoteItem, self, it.itemID) end end end
   if self.GuildExport and IsInGuild and IsInGuild() then
     local okG, g = pcall(self.GuildExport, self)
     if okG and ns.isStr(g) and g:match("^WFOG2|") then db.syncGuild = g:gsub("[\"\\]", ""):gsub("\n", "^^") end
