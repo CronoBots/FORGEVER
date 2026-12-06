@@ -676,7 +676,8 @@ function capsHtml(cfg, profKey) {
   const info = [["CRIT", "Critique"], ["HASTE", "Hâte"], ["EXP", "Expertise"]].filter(([k]) => t[k] > 0.05 && (PROFILES[profKey].w[k] || 0) > 0);
   if (info.length) rows.push(`<div class="meta">${info.map(([k, n]) => `${n} : <b>${fmt(t[k], 1)} %</b>`).join(" · ")} <span>(pas de plafond)</span></div>`);
   if (!rows.length) return "";
-  return `<div class="caps"><h3>🎯 Plafonds</h3>${rows.join("")}<p class="meta">Équipement seul : le toucher de tes talents et de ta race s'ajoute (réduis l'objectif d'autant).</p></div>`;
+  const est = p.hitEstimated ? " Valeur du toucher estimée (1 % de toucher = 1 % de critique) : la simulation le donne nul car son équipement de test était déjà au plafond." : "";
+  return `<div class="caps"><h3>🎯 Plafonds</h3>${rows.join("")}<p class="meta">Le toucher compte jusqu'au plafond, plus au-delà. Équipement seul : le toucher de tes talents et de ta race s'ajoute (réduis l'objectif d'autant).${est}</p></div>`;
 }
 
 function validCfg(cfg) {
@@ -1255,7 +1256,7 @@ async function main() {
   });
   syncTopHeight();
   addEventListener("resize", syncTopHeight);
-  const pj = await fetch("profiles.json?v=14").then((r) => r.json());
+  const pj = await fetch("profiles.json?v=15").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
   // Classe et spécialisation séparées : la liste des spés suit la classe choisie
   const clsSel = $("#cls");

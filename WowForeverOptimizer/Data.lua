@@ -192,6 +192,13 @@ P.DRUID_RESTO = healer{ class = "DRUID", name = "Druide – Restauration",
 P.GENERIC = { name = "Générique (non simulé)",
   w = { STR = 1, AGI = 1, INT = 1, SP = 1, SPDMG = 1, HEAL = 1, AP = 0.5, RAP = 0.5 } }
 
+-- Toucher nul dans la simulation (chasseurs, Vindicte) : son équipement de test était déjà au plafond, la valeur mesurée
+-- ne dit rien de la valeur du toucher sous le plafond. Estimation hors simulation : 1 % de toucher vaut au moins 1 % de
+-- critique (un coup raté ne fait aucun dégât, un critique ajoute un coup). Le plafond reste appliqué (toucher en trop = 0).
+for _, prof in pairs(P) do
+  if prof.hit and prof.w and (prof.w.HIT or 0) <= 0 and (prof.w.CRIT or 0) > 0 then prof.w.HIT = prof.w.CRIT; prof.hitEstimated = true end
+end
+
 ns.PROFILE_ORDER = {
   "WARRIOR_ARMS", "WARRIOR_FURY", "WARRIOR_FURY_2H", "WARRIOR_PROT",
   "PALADIN_HOLY", "PALADIN_PROT", "PALADIN_RET", "PALADIN_SHOCK",
