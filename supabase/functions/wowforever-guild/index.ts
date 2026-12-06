@@ -40,6 +40,30 @@ async function auth(slug: string, code: string) {
   return { g, role };
 }
 
+// Fusion de deux exports de guilde : chaque personnage garde sa fiche la plus récente (champ 19 = date de la fiche),
+// chaque sortie sa version la plus récente ; un personnage sans nouvelles depuis 30 jours disparaît.
+function mergeRaw(oldRaw: string | null, newRaw: string): string {
+  if (!oldRaw) return newRaw;
+  const parse = (raw: string) => {
+    const lines = raw.split(/\r?\n/).filter(Boolean);
+    const members = new Map<string, { line: string; t: number }>(), events = new Map<string, string>();
+    for (const l of lines.slice(1)) {
+      const f = l.split(";");
+      if (f[0] === "E") events.set(f[6] || `${f[1]}-${f[2]}`, l);
+      else if (f.length >= 12) members.set(f[0], { line: l, t: Number(f[18]) || 0 });
+    }
+    return { head: lines[0] || "", at: Number((lines[0] || "").split("|")[3]) || 0, members, events };
+  };
+  const a = parse(oldRaw), b = parse(newRaw);
+  const old = Date.now() / 1000 - 30 * 86400;
+  const members = new Map(a.members);
+  for (const [k, v] of b.members) { const o = members.get(k); if (!o || v.t >= o.t) members.set(k, v); }
+  for (const [k, v] of members) if (!b.members.has(k) && v.t && v.t < old) members.delete(k);
+  const events = new Map([...a.events, ...b.events]);
+  const head = b.at >= a.at ? b.head : a.head;
+  return [head, ...[...members.values()].map((m) => m.line), ...events.values()].join("\n");
+}
+
 async function posts(guildId: string) {
   const { data } = await sb.from("wf_guild_posts").select("id,parent_id,kind,author,title,body,data,status,created_at,updated_at")
     .eq("guild_id", guildId).order("created_at", { ascending: false }).limit(400);
@@ -79,20 +103,41 @@ Deno.serve(async (req) => {
       .eq("guild_id", g.id).order("day", { ascending: false }).limit(30);
     const { data: last } = await sb.from("wf_guild_snapshots").select("raw,created_at")
       .eq("guild_id", g.id).order("day", { ascending: false }).limit(1).maybeSingle();
-    return json({ role, guild: { name: g.name, realm: g.realm, slug: g.slug, published_at: g.published_at },
+    const { data: chars } = await sb.from("wf_guild_chars").select("name,export,account,updated_at").eq("guild_id", g.id).limit(500);
+    return json({ role, guild: { name: g.name, realm: g.realm, slug: g.slug, published_at: g.published_at, synced_at: g.synced_at }, chars: chars ?? [],
       raw: last?.raw ?? null, history: (snaps ?? []).reverse(), posts: await posts(g.id) });
   }
 
   if (action === "publish") {
-    if (!officer) return fail("Réservé aux officiers", 403);
-    const raw = typeof b.raw === "string" ? b.raw : "";
+    // Officier (collé à la main) ou synchroniseur d'un membre : fusionné avec la copie du jour (fiches les plus récentes)
+    let raw = typeof b.raw === "string" ? b.raw.replace(/\^\^/g, "\n") : "";
     if (!/^WFOG[12]\|/.test(raw) || raw.length > 1_500_000) return fail("Export de guilde invalide");
-    const summary = b.summary && typeof b.summary === "object" && JSON.stringify(b.summary).length < 200_000 ? b.summary : {};
+    const { data: prev } = await sb.from("wf_guild_snapshots").select("raw").eq("guild_id", g.id).order("day", { ascending: false }).limit(1).maybeSingle();
+    if (/^WFOG2\|/.test(raw) && prev?.raw && /^WFOG2\|/.test(prev.raw)) raw = mergeRaw(prev.raw, raw);
+    // Résumé pour l'historique : nom -> [niveau, iLvl, % de l'optimal, accès obtenus]
+    const summary: Record<string, number[]> = {};
+    for (const l of raw.split("\n").slice(1)) {
+      const f = l.split(";");
+      if (f[0] !== "E" && f.length >= 12) summary[f[0]] = [Number(f[3]) || 0, Math.round((Number(f[6]) || 0) * 10) / 10, Math.round(Number(f[7]) || 0), (f[9] || "").split("").filter((c) => c === "1").length];
+    }
     const day = new Date().toISOString().slice(0, 10);
     const { error } = await sb.from("wf_guild_snapshots").upsert({ guild_id: g.id, day, raw, summary, created_at: new Date().toISOString() }, { onConflict: "guild_id,day" });
     if (error) return fail(error.message, 500);
-    await sb.from("wf_guilds").update({ published_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", g.id);
+    await sb.from("wf_guilds").update({ published_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...(b.auto ? { synced_at: new Date().toISOString() } : {}) }).eq("id", g.id);
     return json({ ok: true });
+  }
+
+  if (action === "chars") {
+    // Exports des personnages d'un compte (synchroniseur) : l'onglet Perso du site se remplit tout seul
+    const list = b.chars && typeof b.chars === "object" ? Object.entries(b.chars).slice(0, 60) : [];
+    const account = str(b.account, 40) || null;
+    const rows = list.filter(([n, e]) => typeof n === "string" && n.length <= 60 && typeof e === "string" && /^WFO2\|/.test(e) && e.length < 30_000)
+      .map(([name, e]) => ({ guild_id: g.id, name, export: e as string, account, updated_at: new Date().toISOString() }));
+    if (rows.length) {
+      const { error } = await sb.from("wf_guild_chars").upsert(rows, { onConflict: "guild_id,name" });
+      if (error) return fail(error.message, 500);
+    }
+    return json({ ok: true, n: rows.length });
   }
 
   if (action === "post") {

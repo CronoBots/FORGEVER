@@ -80,3 +80,23 @@ function ns:ShowText(title, hintText, str)
   exportFrame.eb:SetFocus()
   exportFrame.eb:HighlightText()
 end
+
+-- Synchronisation automatique avec le site : à chaque déconnexion ou /reload, le jeu écrit la sauvegarde de l'addon
+-- (WTF\Account\…\SavedVariables\WowForeverOptimizer.lua). On y range l'export du personnage et celui de la guilde ;
+-- le synchroniseur du PC (installé depuis le site, onglet Guilde → Réglages) les envoie à l'espace de guilde.
+-- Lignes de la guilde séparées par « ^^ » : une seule ligne dans le fichier, facile à relire.
+function ns:WriteSync()
+  local db = self.db or WFO_DB
+  if not db then return end
+  db.syncChars = db.syncChars or {}
+  local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName() or ""):gsub("[%s%-]", "")
+  local full = (UnitName("player") or "?") .. (realm ~= "" and ("-" .. realm) or "")
+  local okC, code = pcall(self.BuildExportString, self)
+  if okC and ns.isStr(code) and code:match("^WFO2|") then db.syncChars[full] = code:gsub("[\"\\]", "") end
+  if self.GuildExport and IsInGuild and IsInGuild() then
+    local okG, g = pcall(self.GuildExport, self)
+    if okG and ns.isStr(g) and g:match("^WFOG2|") then db.syncGuild = g:gsub("[\"\\]", ""):gsub("\n", "^^") end
+  end
+  db.syncAt = time()
+end
+

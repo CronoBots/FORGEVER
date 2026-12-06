@@ -3,6 +3,7 @@ local ADDON, ns = ...
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_LOGIN")
+f:RegisterEvent("PLAYER_LOGOUT")
 
 -- Chaque événement n'invalide que ce qu'il change ; les mises à jour visibles sont regroupées (une par 0,2 s).
 local EVENTS = {
@@ -122,6 +123,9 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     C_Timer.After(2, function() ns:CheckNewLoot(); ns:RecordProgress() end) -- état initial des sacs (pas d'alerte au chargement)
     local profile = ns:GetProfile()
     ns.Print("chargé — spé : " .. profile.name .. ". Tape |cffffd100/wfo|r pour ouvrir l'optimiseur.")
+  elseif event == "PLAYER_LOGOUT" then
+    -- Dernière chance avant l'écriture de la sauvegarde : exports pour le synchroniseur du site
+    pcall(ns.WriteSync, ns)
   elseif event == "AUCTION_HOUSE_SHOW" then
     C_Timer.After(0.1, function() ns:AttachAHButton(); ns:RefreshHub("ah") end)
   elseif event == "AUCTION_HOUSE_CLOSED" then

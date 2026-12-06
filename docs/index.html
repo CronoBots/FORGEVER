@@ -26,12 +26,14 @@
     </div>
   </div>
   <div class="spec">
-    <label for="profile">Spé</label>
-    <select id="profile"></select>
+    <label for="cls">Classe</label>
+    <select id="cls" aria-label="Classe"></select>
+    <label for="profile">Spécialisation</label>
+    <select id="profile" aria-label="Spécialisation"></select>
     <label for="race">Race</label>
-    <select id="race"><option value="">Toutes races</option></select>
+    <select id="race" aria-label="Race"><option value="">Toutes races</option></select>
     <label for="maxlvl">Niveau</label>
-    <input id="maxlvl" type="number" min="1" max="60" value="60">
+    <input id="maxlvl" type="number" min="1" max="60" value="60" inputmode="numeric" aria-label="Niveau">
   </div>
   <div id="raceNote" class="racenote"></div>
 </header>
@@ -47,22 +49,13 @@
 <main>
   <div id="status" class="status"><span class="spinner"></span> Chargement des objets WoW Forever…</div>
   <div id="onboard" class="onboard" hidden>
-    <b>Bienvenue !</b> 1. Choisis ta spé, ta race et ton niveau en haut. 2. Pour des conseils sur <i>ton</i> équipement, importe ton personnage depuis l'addon (onglet <a href="#" data-goto="char">Perso</a>).
+    <b>Bienvenue !</b> 1. Choisis ta classe, ta spécialisation, ta race et ton niveau en haut. 2. Pour des conseils sur <i>ton</i> équipement, importe ton personnage depuis l'addon (onglet <a href="#" data-goto="char">Perso</a>).
     <button type="button" class="onboard-x" aria-label="Masquer">✕</button>
   </div>
 
   <section id="tab-best" class="panel active">
     <div class="filters">
-      <label><input type="checkbox" id="onlyLive" checked> Disponibles en jeu maintenant</label>
-      <label><input type="checkbox" id="onlyUsable" checked> Portables par ma classe</label>
-      <label><input type="checkbox" id="hideBop"> Masquer les objets liés quand ramassés</label>
-      <label><input type="checkbox" id="useEffects" checked> Compter les effets estimés</label>
-      <label>Qualité min.
-        <select id="minQuality">
-          <option value="0">Toutes</option><option value="2" selected>Bonne (verte)</option>
-          <option value="3">Rare (bleue)</option><option value="4">Épique</option>
-        </select>
-      </label>
+      <label><input type="checkbox" id="hideBop"> Seulement des objets échangeables (hôtel des ventes)</label>
     </div>
     <div id="bestList" class="slots"></div>
   </section>
@@ -84,6 +77,7 @@
   </section>
 
   <section id="tab-char" class="panel">
+    <div id="charAuto"></div>
     <p>Dans le jeu, tape <code>/wfo export</code> (ou le bouton « Exporter vers le site » de l'addon), copie le texte avec Ctrl+C et colle-le ici.</p>
     <textarea id="exportCode" rows="3" placeholder="WFO2|WARRIOR|WARRIOR_FURY|60|Nom|2|…"></textarea>
     <div class="btns">

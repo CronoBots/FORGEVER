@@ -854,7 +854,8 @@ function closeSheet() { $("#sheet").classList.remove("single"); $("#sheet").hidd
 // ---------- Onglet « Meilleur équipement » ----------
 function renderBest() {
   const key = $("#profile").value;
-  const opts = { key, usable: $("#onlyUsable").checked, hideBop: $("#hideBop").checked, minQ: Number($("#minQuality").value), live: $("#onlyLive").checked };
+  // Toujours : objets disponibles en jeu, portables par la classe, toutes qualités, effets comptés (pas d'option à régler)
+  const opts = { key, usable: true, hideBop: !!$("#hideBop")?.checked, minQ: 0, live: true };
   const res = optimize(opts);
   const twoHand = res.cfg.mh?.inventory_type === "TWOHWEAPON";
   const rows = CFG.filter(([k]) => !(k === "oh" && twoHand) && res.cfg[k]).map(([k, , slotId]) => {
@@ -947,7 +948,7 @@ function analyze() {
   $("#onboard").hidden = true;
   // Le personnage exporté fixe la spé, le niveau et la race pour tout le site (Meilleur équipement compris)
   const before = [$("#profile").value, $("#maxlvl").value, $("#race")?.value].join("|");
-  if (PROFILES[d.prof]) $("#profile").value = d.prof;
+  if (PROFILES[d.prof]) setProfile(d.prof);
   $("#maxlvl").value = d.level;
   if (d.race && RACES.has(d.race) && $("#race")) { $("#race").value = String(d.race); updateRaceNote(); }
   if (!analyze.silent && before !== [$("#profile").value, $("#maxlvl").value, $("#race")?.value].join("|")) {
@@ -1088,8 +1089,23 @@ function updateClassLabels() {
   if (sel) [...sel.options].forEach((o) => { if (o.value !== "") o.textContent = SLOTS[Number(o.value)].name; });
 }
 
+// Spés de la classe (nom sans la classe : « Maîtrise des bêtes »), en gardant la dernière choisie pour cette classe
+function fillSpecs(cls, key) {
+  const sel = $("#profile");
+  const keys = ORDER.filter((k) => PROFILES[k].cls === cls);
+  sel.innerHTML = keys.map((k) => `<option value="${k}">${esc(PROFILES[k].name.replace(/^[^–-]+[–-]\s*/, ""))}</option>`).join("");
+  let last = null; try { last = localStorage.getItem("wf_spec_" + cls); } catch { /* */ }
+  sel.value = key && keys.includes(key) ? key : last && keys.includes(last) ? last : keys[0];
+}
+function setProfile(key) {
+  if (!PROFILES[key]) return;
+  $("#cls").value = PROFILES[key].cls;
+  fillSpecs(PROFILES[key].cls, key);
+}
+
 function rerender() {
   updateClassLabels();
+  try { localStorage.setItem("wf_spec_" + profileClass(), $("#profile").value); } catch { /* */ }
   const lv = $("#maxlvl"); const n = Math.min(60, Math.max(1, Math.round(Number(lv.value) || 60))); if (String(n) !== lv.value) lv.value = n;
   try { localStorage.setItem("wf_profile", $("#profile").value); localStorage.setItem("wf_lvl", $("#maxlvl").value); localStorage.setItem("wf_race", $("#race")?.value || ""); } catch { /* */ }
   updateRaceNote();
@@ -1123,15 +1139,14 @@ async function main() {
   addEventListener("resize", syncTopHeight);
   const pj = await fetch("profiles.json").then((r) => r.json());
   PROFILES = pj.profiles; ORDER = pj.order;
-  const sel = $("#profile");
-  let lastCls = null, group = null;
-  for (const k of ORDER) {
-    const p = PROFILES[k];
-    if (p.cls !== lastCls) { group = document.createElement("optgroup"); group.label = CLASS_FR[p.cls] || "Autre"; sel.appendChild(group); lastCls = p.cls; }
-    const o = document.createElement("option"); o.value = k; o.textContent = p.name; group.appendChild(o);
-  }
+  // Classe et spécialisation séparées : la liste des spés suit la classe choisie
+  const clsSel = $("#cls");
+  const classes = [...new Set(ORDER.map((k) => PROFILES[k].cls).filter((c) => CLASS_FR[c]))];
+  clsSel.innerHTML = classes.map((c) => `<option value="${c}">${esc(CLASS_FR[c])}</option>`).join("");
+  clsSel.addEventListener("change", () => { fillSpecs(clsSel.value); rerender(); });
   try {
-    const saved = localStorage.getItem("wf_profile"); if (saved && PROFILES[saved]) sel.value = saved;
+    const saved = localStorage.getItem("wf_profile");
+    setProfile(saved && PROFILES[saved] ? saved : ORDER[0]);
     const lvl = localStorage.getItem("wf_lvl"); if (lvl) $("#maxlvl").value = lvl;
     const code = localStorage.getItem("wf_export"); if (code) $("#exportCode").value = code;
     const tab = localStorage.getItem("wf_tab"); if (tab && tab !== "ah") document.querySelector(`.tab[data-tab="${tab}"]`)?.click();

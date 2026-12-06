@@ -1,0 +1,140 @@
+# WOWFOREVER — synchroniseur automatique (Windows)
+# Relit la sauvegarde de l'addon WowForeverOptimizer (écrite par le jeu à chaque déconnexion ou /reload)
+# et envoie à l'espace de guilde : la guilde (fiches, sorties, recettes) et tes personnages (onglet Perso du site).
+# Installé par le fichier téléchargé depuis le site (Guilde -> Réglages) : il tourne toutes les 5 minutes, sans fenêtre.
+param([switch]$Install, [switch]$Uninstall, [switch]$Now)
+
+$ErrorActionPreference = 'Stop'
+$Slug = '__SLUG__'
+$Code = '__CODE__'
+$Url  = 'https://pnizdddritizjbsksoir.supabase.co/functions/v1/wowforever-guild'
+$Key  = 'sb_publishable_FzetjMxWmdjSaTHWl1uZSg_HhMyErQI'
+$Dir  = Join-Path $env:LOCALAPPDATA 'WowForeverSync'
+$Task = 'WowForeverSync'
+$StateFile = Join-Path $Dir 'state.json'
+$LogFile = Join-Path $Dir 'sync.log'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+function Write-Log([string]$m) {
+  try {
+    if (-not (Test-Path $Dir)) { New-Item -ItemType Directory -Path $Dir -Force | Out-Null }
+    if ((Test-Path $LogFile) -and (Get-Item $LogFile).Length -gt 200KB) { Remove-Item $LogFile -Force }
+    Add-Content -Path $LogFile -Value ("{0:yyyy-MM-dd HH:mm:ss} {1}" -f (Get-Date), $m) -Encoding UTF8
+  } catch { }
+}
+
+# Dossiers WTF\Account de WoW Forever (registre de Blizzard, emplacements habituels, tous les disques)
+function Find-Accounts {
+  $roots = New-Object System.Collections.Generic.List[string]
+  foreach ($k in 'HKLM:\SOFTWARE\WOW6432Node\Blizzard Entertainment\World of Warcraft', 'HKLM:\SOFTWARE\Blizzard Entertainment\World of Warcraft') {
+    try { $p = (Get-ItemProperty -Path $k -ErrorAction Stop).InstallPath; if ($p) { $roots.Add((Split-Path ($p.TrimEnd('\')) -Parent)) } } catch { }
+  }
+  foreach ($d in (Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue)) {
+    foreach ($sub in 'Program Files (x86)\World of Warcraft', 'Program Files\World of Warcraft', 'World of Warcraft', 'Games\World of Warcraft', 'Jeux\World of Warcraft', 'Battle.net\World of Warcraft') {
+      $roots.Add((Join-Path $d.Root $sub))
+    }
+  }
+  $out = @()
+  foreach ($r in ($roots | Select-Object -Unique)) {
+    $acc = Join-Path $r '_forever_\WTF\Account'
+    if (Test-Path $acc) { $out += $acc }
+  }
+  return $out | Select-Object -Unique
+}
+
+# Chaîne Lua telle que le jeu l'écrit ("…" avec \" \\ \n \ddd) -> texte
+function ConvertFrom-LuaString([string]$s) {
+  $sb = New-Object System.Text.StringBuilder
+  $i = 0
+  while ($i -lt $s.Length) {
+    $c = $s[$i]
+    if ($c -eq [char]92 -and $i + 1 -lt $s.Length) {
+      $n = $s[$i + 1]
+      if ($n -ceq [char]'n' -or $n -eq [char]10) { [void]$sb.Append([char]10); $i += 2 }
+      elseif ($n -ceq [char]'r') { $i += 2 }
+      elseif ($n -ceq [char]'t') { [void]$sb.Append([char]9); $i += 2 }
+      elseif ($n -ge [char]'0' -and $n -le [char]'9') {
+        $m = [regex]::Match($s.Substring($i + 1), '^\d{1,3}')
+        [void]$sb.Append([char][int]$m.Value); $i += 1 + $m.Length
+      }
+      else { [void]$sb.Append($n); $i += 2 }
+    }
+    else { [void]$sb.Append($c); $i++ }
+  }
+  return $sb.ToString()
+}
+
+function Send-Wfo($body) {
+  $body.slug = $Slug; $body.code = $Code
+  $json = $body | ConvertTo-Json -Depth 6 -Compress
+  $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
+  return Invoke-RestMethod -Method Post -Uri $Url -Headers @{ apikey = $Key } -ContentType 'application/json; charset=utf-8' -Body $bytes -TimeoutSec 60
+}
+
+function Get-State {
+  try { if (Test-Path $StateFile) { return Get-Content $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { }
+  return [pscustomobject]@{ account = [guid]::NewGuid().ToString('N').Substring(0, 16); files = @{} }
+}
+
+function Invoke-Sync([switch]$Force) {
+  $state = Get-State
+  $files = @{}
+  if ($state.files -is [hashtable]) { foreach ($k in $state.files.Keys) { $files[$k] = $state.files[$k] } }
+  elseif ($state.files) { foreach ($p in $state.files.PSObject.Properties) { $files[$p.Name] = $p.Value } }
+  $accounts = Find-Accounts
+  if (-not $accounts) { Write-Log 'WoW Forever introuvable (dossier _forever_\WTF\Account).'; return 'WoW Forever introuvable sur ce PC.' }
+  $sent = 0; $msg = @()
+  foreach ($acc in $accounts) {
+    foreach ($f in (Get-ChildItem -Path $acc -Filter 'WowForeverOptimizer.lua' -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Directory.Name -eq 'SavedVariables' })) {
+      $stamp = $f.LastWriteTimeUtc.Ticks.ToString()
+      if (-not $Force -and $files[$f.FullName] -eq $stamp) { continue }
+      $txt = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
+      $ok = $true
+      # Personnages : ["Nom-Royaume"] = "WFO2|…"
+      $chars = @{}
+      foreach ($m in [regex]::Matches($txt, '\["([^"\]]+)"\]\s*=\s*"(WFO2\|(?:[^"\\]|\\.)*)"')) { $chars[$m.Groups[1].Value] = ConvertFrom-LuaString $m.Groups[2].Value }
+      if ($chars.Count -gt 0) {
+        try { $r = Send-Wfo @{ action = 'chars'; chars = $chars; account = $state.account }; $msg += "$($chars.Count) personnage(s)"; $sent++ }
+        catch { $ok = $false; Write-Log "Envoi des personnages : $($_.Exception.Message)" }
+      }
+      # Guilde : ["syncGuild"] = "WFOG2|…" (lignes séparées par ^^)
+      $g = [regex]::Match($txt, '\["syncGuild"\]\s*=\s*"((?:[^"\\]|\\.)*)"')
+      if ($g.Success) {
+        try { $r = Send-Wfo @{ action = 'publish'; raw = (ConvertFrom-LuaString $g.Groups[1].Value); auto = $true }; $msg += 'guilde'; $sent++ }
+        catch { $ok = $false; Write-Log "Envoi de la guilde : $($_.Exception.Message)" }
+      }
+      if ($ok) { $files[$f.FullName] = $stamp }
+    }
+  }
+  $state.files = $files
+  try { $state | ConvertTo-Json -Depth 4 | Set-Content -Path $StateFile -Encoding UTF8 } catch { }
+  if ($sent) { Write-Log ("Envoyé : " + ($msg -join ', ')) }
+  return $(if ($sent) { "Envoyé : " + ($msg -join ', ') } else { 'Rien de nouveau (la sauvegarde du jeu est écrite à la déconnexion ou après /reload).' })
+}
+
+if ($Uninstall) {
+  schtasks.exe /Delete /TN $Task /F 2>$null | Out-Null
+  Remove-Item -Path $Dir -Recurse -Force -ErrorAction SilentlyContinue
+  Add-Type -AssemblyName System.Windows.Forms
+  [System.Windows.Forms.MessageBox]::Show('Synchronisation WOWFOREVER désinstallée.', 'WOWFOREVER') | Out-Null
+  return
+}
+
+if ($Install) {
+  New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+  $self = Join-Path $Dir 'sync.ps1'
+  if ($PSCommandPath -ne $self) { Copy-Item -Path $PSCommandPath -Destination $self -Force }
+  # Lanceur sans fenêtre : tâche planifiée toutes les 5 minutes pour ton compte Windows (pas besoin d'être administrateur)
+  $vbs = Join-Path $Dir 'run.vbs'
+  $line = 'CreateObject("WScript.Shell").Run "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ""' + $self + '""", 0, False'
+  Set-Content -Path $vbs -Value $line -Encoding ASCII
+  schtasks.exe /Create /F /SC MINUTE /MO 5 /TN $Task /TR ("wscript.exe `"" + $vbs + "`"") | Out-Null
+  $accounts = Find-Accounts
+  $res = Invoke-Sync -Force
+  Add-Type -AssemblyName System.Windows.Forms
+  $where = if ($accounts) { "WoW Forever trouvé : " + ($accounts -join ', ') } else { "WoW Forever n'a pas été trouvé : vérifie qu'il est installé, puis relance ce fichier." }
+  [System.Windows.Forms.MessageBox]::Show("Synchronisation automatique installée.`n`n$where`n`n$res`n`nElle tourne toute seule toutes les 5 minutes. Tes données partent après chaque déconnexion ou /reload en jeu.", 'WOWFOREVER') | Out-Null
+  return
+}
+
+try { $r = Invoke-Sync -Force:$Now; if ($Now) { Write-Output $r } } catch { Write-Log "Erreur : $($_.Exception.Message)" }

@@ -165,8 +165,9 @@ details.set li.on { color: var(--good); }
 .racenote { width: 100%; color: var(--muted); font-size: 12px; }
 .racenote:empty { display: none; }
 @media (max-width: 640px) {
-  .spec { grid-template-columns: 1fr 70px; }
-  #profile { grid-column: 1 / -1; }
+  /* Classe | Spécialisation, puis Race | Niveau */
+  .spec { grid-template-columns: 1fr 1fr; }
+  .spec select, .spec input { width: 100%; min-width: 0; box-sizing: border-box; }
 }
 
 /* ---------- Mannequin façon armurerie ---------- */

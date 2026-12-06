@@ -1104,7 +1104,8 @@ end
 
 -- Export texte de la guilde (site compagnon, tableur)
 -- WFOG2 : les 13 champs de WFOG1, puis équipement, JcJ, étapes des accès, recettes, rang, date de la fiche
-local function clean(v) return (tostring(v or ""):gsub("[;\r\n|]", " ")) end
+-- Texte libre : sans séparateurs ni caractères échappés dans la sauvegarde (le synchroniseur relit le fichier)
+local function clean(v) return (tostring(v or ""):gsub("[;\r\n|\"\\%^]", " ")) end
 function ns:GuildExport()
   local d = self:GuildDB()
   if not d then return "" end

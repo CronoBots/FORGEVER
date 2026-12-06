@@ -34,7 +34,7 @@ function gRace(m) {
 
 const GH = {
   slug: null, code: null, role: null, guild: null, raw: null, data: null, history: [], posts: [],
-  view: "home", q: "", me: null, local: false, loading: false, err: "", lootZone: null, lootMode: "items", recipeNames: new Map(),
+  chars: [], view: "home", q: "", me: null, local: false, loading: false, err: "", lootZone: null, lootMode: "items", recipeNames: new Map(),
 };
 const gshort = (n) => String(n || "").split("-")[0];
 const gcls = (c) => GCLASS[c] || [c || "?", "#ccc"];
@@ -154,11 +154,12 @@ function gApply(raw) {
 }
 async function gLoad(silent) {
   if (!GH.slug) return;
-  GH.loading = !silent; if (!silent) gRender();
+  GH.loading = !silent; GH.lastLoad = Date.now(); if (!silent) gRender();
   try {
     const j = await gCall({ action: "get", slug: GH.slug, code: GH.code });
-    GH.role = j.role; GH.guild = j.guild; GH.history = j.history || []; GH.posts = j.posts || []; GH.err = "";
+    GH.role = j.role; GH.guild = j.guild; GH.history = j.history || []; GH.posts = j.posts || []; GH.chars = j.chars || []; GH.err = "";
     gApply(j.raw);
+    gAutoChar();
     try { localStorage.setItem("wf_guild_cache", JSON.stringify(j)); } catch { /* */ }
   } catch (e) {
     GH.err = e.message;
@@ -186,6 +187,71 @@ function gToast(msg, bad) {
   setTimeout(() => t.remove(), 3200);
 }
 
+// ---------- Synchronisation automatique ----------
+// Fichier .cmd pour Windows : installe le synchroniseur (tâche planifiée toutes les 5 min, sans fenêtre) avec l'identifiant
+// et le code de cette guilde. Le synchroniseur relit la sauvegarde de l'addon après chaque déconnexion ou /reload.
+async function gDownloadSync(uninstall) {
+  try {
+    let cmd;
+    const head = '@echo off\r\nset "D=%LOCALAPPDATA%\\WowForeverSync"\r\nif not exist "%D%" mkdir "%D%"\r\n' +
+      'powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=[IO.File]::ReadAllText(\'%~f0\'); $i=$c.LastIndexOf(\'#WFO\'+\'PS1#\'); [IO.File]::WriteAllText($env:LOCALAPPDATA+\'\\WowForeverSync\\sync.ps1\', $c.Substring($i+8), [Text.Encoding]::UTF8)"\r\n';
+    if (uninstall) {
+      cmd = '@echo off\r\nschtasks /Delete /TN WowForeverSync /F\r\nrmdir /S /Q "%LOCALAPPDATA%\\WowForeverSync"\r\necho Synchronisation WOWFOREVER desinstallee.\r\npause\r\n';
+    } else {
+      const r = await fetchRetry("sync/WowForeverSync.ps1", {}, 2, 20000);
+      if (!r.ok) throw new Error("fichier introuvable");
+      const q = (v) => String(v).replace(/'/g, "''");
+      const ps = (await r.text()).replace("'__SLUG__'", `'${q(GH.slug)}'`).replace("'__CODE__'", `'${q(GH.code)}'`);
+      cmd = head + 'powershell -NoProfile -ExecutionPolicy Bypass -File "%D%\\sync.ps1" -Install\r\nexit /b\r\n#WFOPS1#\r\n' + ps.replace(/\r?\n/g, "\r\n");
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([cmd], { type: "application/octet-stream" }));
+    a.download = uninstall ? "WOWFOREVER-desinstaller-synchro.cmd" : "WOWFOREVER-synchro.cmd";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { gToast(e.message, true); }
+}
+
+// Onglet Perso rempli tout seul avec les personnages synchronisés ; « Je suis » choisi d'après le personnage importé
+function gAutoChar() {
+  if (!GH.chars.length) { gRenderCharPicker(); return; }
+  const short = (n) => gshort(n).toLowerCase();
+  const cur = $("#exportCode")?.value.trim() || "";
+  const curName = cur.split("|")[4] || "";
+  const pick = (curName && GH.chars.find((c) => short(c.name) === curName.toLowerCase()))
+    || (GH.me && GH.chars.find((c) => c.name === GH.me));
+  if (!GH.me && pick && GH.data?.members[pick.name]) { GH.me = pick.name; gSave(); }
+  if (pick && pick.export !== cur && $("#exportCode")) {
+    $("#exportCode").value = pick.export;
+    try { localStorage.setItem("wf_export", pick.export); } catch { /* */ }
+    analyze.silent = true; analyze(); analyze.silent = false;
+  }
+  gRenderCharPicker();
+}
+function gMyChars() {
+  const mine = GH.me && GH.chars.find((c) => c.name === GH.me);
+  const list = mine?.account ? GH.chars.filter((c) => c.account === mine.account) : mine ? [mine] : [];
+  return list.sort((a, b) => (Number(b.export.split("|")[3]) || 0) - (Number(a.export.split("|")[3]) || 0));
+}
+function gRenderCharPicker() {
+  const box = $("#charAuto");
+  if (!box) return;
+  const list = gMyChars();
+  if (!list.length) { box.innerHTML = GH.slug ? "" : `<p class="meta">Astuce : rejoins l'espace de ta guilde (onglet Guilde) et installe la synchronisation : ton personnage arrivera ici tout seul.</p>`; return; }
+  const cur = ($("#exportCode")?.value || "").split("|")[4];
+  box.innerHTML = `<div class="g-alts">${list.map((c) => { const f = c.export.split("|"); return `<button type="button" class="g-chip${f[4] === cur ? " on" : ""}" data-char="${esc(c.name)}" style="color:${gcls(f[1])[1]}">${esc(f[4])} ${esc(f[3])}</button>`; }).join("")}</div>
+    <p class="meta">Synchronisé automatiquement ${esc(ago(list.find((c) => c.export.split("|")[4] === cur)?.updated_at || list[0].updated_at))}.</p>`;
+  box.onclick = (ev) => {
+    const b = ev.target.closest("[data-char]");
+    const c = b && GH.chars.find((x) => x.name === b.dataset.char);
+    if (!c) return;
+    $("#exportCode").value = c.export;
+    try { localStorage.setItem("wf_export", c.export); } catch { /* */ }
+    analyze();
+    gRenderCharPicker();
+  };
+}
+
 // ---------- Rendu ----------
 const GVIEWS = [["home", "🏠", "Accueil"], ["members", "👥", "Membres"], ["events", "📅", "Sorties"], ["loot", "💎", "Loot"],
   ["crafts", "🔨", "Artisanat"], ["avail", "🕒", "Dispos"], ["att", "🔑", "Accès"], ["settings", "⚙", "Réglages"]];
@@ -198,7 +264,7 @@ function gRender() {
   if (GH.loading && !GH.data) { out.innerHTML = `<p class="meta"><span class="spinner"></span> Chargement de la guilde…</p>`; return; }
   const g = GH.data;
   const name = GH.guild?.name || g?.name || "Guilde";
-  const head = `<div class="g-head"><div><h2>🛡 ${esc(name)}</h2><div class="meta">${esc(GH.guild?.realm || g?.realm || "")}${GH.local ? " · affichage local (non partagé)" : ` · ${GH.role === "officer" ? "officier" : "membre"} · mis à jour ${esc(ago(GH.guild?.published_at))}`}</div></div>
+  const head = `<div class="g-head"><div><h2>🛡 ${esc(name)}</h2><div class="meta">${esc(GH.guild?.realm || g?.realm || "")}${GH.local ? " · affichage local (non partagé)" : ` · ${GH.role === "officer" ? "officier" : "membre"} · mis à jour ${esc(ago(GH.guild?.published_at))}${GH.guild?.synced_at ? " (auto)" : ""}`}</div></div>
     ${GH.local ? "" : `<button class="btn ghost sm" data-g="refresh" type="button" aria-label="Actualiser">⟳</button>`}</div>
     ${GH.err ? `<p class="warn">${esc(GH.err)}</p>` : ""}
     <nav class="g-chips">${GVIEWS.map(([k, ic, lb]) => `<button type="button" class="g-chip${GH.view === k ? " on" : ""}" data-view="${k}">${ic} ${lb}</button>`).join("")}</nav>`;
@@ -209,7 +275,7 @@ function gRender() {
   gBind();
 }
 function gNoDataHtml() {
-  return `<div class="card"><p>Aucun export publié pour l'instant.</p>${GH.role === "officer" || GH.local ? `<p>En jeu : <code>/wfo guilde</code> → <b>Export</b>, Ctrl+C, puis colle-le dans <a href="#" data-view="settings">Réglages</a>.</p>` : `<p class="meta">Un officier doit publier l'export de la guilde depuis l'addon.</p>`}</div>`;
+  return `<div class="card"><p>Pas encore de données de la guilde.</p>${GH.local ? "" : `<p>Installe la <a href="#" data-view="settings">synchronisation automatique</a> sur ton PC (une seule fois) : après ta prochaine déconnexion du jeu, tout arrive ici tout seul.</p>`}</div>`;
 }
 
 function gConnectHtml() {
@@ -290,6 +356,7 @@ function gHomeHtml() {
   const lfg = GH.posts.filter((p) => p.kind === "lfg" && !p.parent_id && p.status !== "closed" && Date.now() - new Date(p.created_at).getTime() < 3 * 86400e3);
   const openCrafts = GH.posts.filter((p) => p.kind === "craft" && !p.parent_id && p.status !== "done" && p.status !== "closed");
   return `${kpi}
+    ${!g ? gNoDataHtml() : ""}
     ${next ? `<div class="card"><h3>📅 Prochaine sortie</h3>${gEventCard(next, true)}</div>` : ""}
     ${GH.local ? "" : `<div class="card"><h3>📣 Annonces</h3>
       ${news.map((p) => gPostHtml(p)).join("") || `<p class="meta">Aucune annonce.</p>`}
@@ -592,11 +659,16 @@ function gAttHtml() {
 function gSettingsHtml() {
   const off = GH.role === "officer";
   const invite = GH.slug ? `${location.origin}${location.pathname}#guilde=${GH.slug}` : "";
-  return `<div class="card"><h3>👤 Mon personnage</h3>${GH.data ? gMeHtml() : `<p class="meta">Disponible une fois l'export publié.</p>`}<p class="meta">Sert à signer tes messages et commandes sur cet appareil.</p></div>
-    ${off || GH.local ? `<div class="card"><h3>📤 Publier l'export de la guilde</h3>
+  const sync = !GH.local && GH.slug ? `<div class="card"><h3>🔄 Synchronisation automatique</h3>
+      <p>Une seule installation par PC, et plus rien à faire : à chaque déconnexion du jeu (ou <code>/reload</code>), ta guilde et tes personnages arrivent ici tout seuls. Il suffit qu'un seul membre l'ait pour que toute la guilde soit à jour ; plus il y en a, plus c'est frais.</p>
+      <ol class="meta"><li>Sur ton PC Windows, télécharge le fichier ci-dessous.</li><li>Double-clique dessus (si Windows avertit : « Informations complémentaires » → « Exécuter quand même »).</li><li>Un message confirme l'installation. C'est fini.</li></ol>
+      <div class="btns"><button class="btn" type="button" data-g="sync">⬇ Installer la synchronisation</button><button class="btn ghost sm" type="button" data-g="unsync">Désinstaller</button></div>
+      <p class="meta">Dernière synchronisation : ${esc(ago(GH.guild?.synced_at))}. Elle tourne toutes les 5 minutes, sans fenêtre, sur ton compte Windows (pas besoin d'être administrateur). Le fichier contient le code de la guilde : ne le partage qu'avec des membres.</p></div>` : "";
+  return `${sync}<div class="card"><h3>👤 Mon personnage</h3>${GH.data ? gMeHtml() : `<p class="meta">Disponible une fois l'export publié.</p>`}<p class="meta">Sert à signer tes messages et commandes sur cet appareil.</p></div>
+    ${off || GH.local ? `<details class="card"><summary><b>📤 Publier un export à la main</b> (sans la synchronisation)</summary>
       <p class="meta">En jeu : <code>/wfo guilde</code> → <b>Export</b>, Ctrl+C, puis colle ici. À refaire après chaque soirée : l'historique garde une copie par jour.</p>
       <textarea id="gRaw" rows="4" placeholder="WFOG2|…"></textarea>
-      <div class="btns"><button class="btn ghost" type="button" data-g="paste">📋 Coller</button><button class="btn" type="button" data-g="publish">${GH.local ? "Afficher" : "Publier pour la guilde"}</button></div></div>` : ""}
+      <div class="btns"><button class="btn ghost" type="button" data-g="paste">📋 Coller</button><button class="btn" type="button" data-g="publish">${GH.local ? "Afficher" : "Publier pour la guilde"}</button></div></details>` : ""}
     ${!GH.local && GH.slug ? `<div class="card"><h3>🔗 Inviter</h3>
       <p>Identifiant de la guilde : <code>${esc(GH.slug)}</code></p>
       <p class="meta">Envoie ce lien et le <b>code membre</b> à tes joueurs (Discord, chuchotement) :</p>
@@ -624,6 +696,8 @@ function gBind() {
     const id = Number(b.dataset.id), post = GH.posts.find((p) => p.id === id);
     switch (b.dataset.g) {
       case "refresh": gLoad(); break;
+      case "sync": gDownloadSync(false); break;
+      case "unsync": gDownloadSync(true); break;
       case "post": {
         const box = b.closest(".g-compose"), kind = box.dataset.kind;
         const title = box.querySelector(".g-title").value.trim(), body = box.querySelector(".g-body").value.trim();
@@ -684,7 +758,7 @@ function gBind() {
   out.onchange = (ev) => {
     const s = ev.target.closest("select[data-g]");
     if (!s) return;
-    if (s.dataset.g === "me") { GH.me = s.value || null; gSave(); gRender(); }
+    if (s.dataset.g === "me") { GH.me = s.value || null; gSave(); gRender(); gRenderCharPicker(); }
     if (s.dataset.g === "zone") { GH.lootZone = Number(s.value); gRender(); }
   };
   const qi = $("#gq");
@@ -714,6 +788,10 @@ function guildInit() {
   if (GH.slug) {
     try { const c = JSON.parse(localStorage.getItem("wf_guild_cache") || "null"); if (c && c.guild?.slug === GH.slug) { GH.role = c.role; GH.guild = c.guild; GH.history = c.history || []; GH.posts = c.posts || []; gApply(c.raw); } } catch { /* */ }
     gLoad(!!GH.data);
+    // Données fraîches sans rien toucher : nouvelle lecture toutes les 5 minutes et au retour sur l'app
+    setInterval(() => { if (GH.slug && document.visibilityState === "visible") gLoad(true); }, 5 * 60e3);
+    document.addEventListener("visibilitychange", () => { if (GH.slug && document.visibilityState === "visible" && Date.now() - (GH.lastLoad || 0) > 60e3) gLoad(true); });
   }
   gRender();
+  gRenderCharPicker();
 }

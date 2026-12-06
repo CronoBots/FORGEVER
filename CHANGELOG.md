@@ -2,6 +2,7 @@
 
 ## Prochaine version
 - Export de guilde WFOG2 (Guilde → Export) : en plus des fiches, l'équipement porté, le JcJ, les étapes des harmonisations, les recettes connues, le rang et la date de chaque fiche. Il alimente l'espace de guilde partagé du site (onglet Guilde) ; l'ancien format reste lu.
+- Synchronisation automatique avec le site : à chaque déconnexion ou /reload, l'addon range dans sa sauvegarde l'export de ton personnage et celui de la guilde ; le synchroniseur Windows (à installer une fois depuis le site, Guilde → Réglages) les envoie tout seul. Plus de copier-coller.
 
 ## 3.5.0
 - Harmonisations étape par étape (page « Harmonisations », /wfo harmo) : Cœur du Magma, Onyxia (Alliance ou Horde), Aile noire, Naxxramas, clés de donjon (Pic Rochenoire supérieur, Profondeurs de Rochenoire, Scholomance, Stratholme, Hache-tripes). Étapes faites, quête dans ton journal, étape suivante et sa zone ; correction à la main.

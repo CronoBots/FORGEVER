@@ -68,3 +68,13 @@ do
   end
   print("export WFOG2 vérifié")
 end
+-- Synchronisation : exports rangés dans la sauvegarde à la déconnexion
+do
+  FireEvent("PLAYER_LOGOUT")
+  local db = WFO_DB
+  local n = 0
+  for name, code in pairs(db.syncChars or {}) do n = n + 1; if not code:match("^WFO2|") or code:find('"') then print("ÉCHEC sync perso " .. name) end end
+  if n == 0 then print("ÉCHEC sync : aucun personnage") end
+  if not (db.syncGuild and db.syncGuild:match("^WFOG2|") and not db.syncGuild:find("\n") and db.syncGuild:find("%^%^")) then print("ÉCHEC sync guilde") end
+  print("sync vérifiée : " .. n .. " perso, guilde " .. #(db.syncGuild or "") .. " caractères")
+end
