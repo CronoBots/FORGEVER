@@ -28,3 +28,10 @@ print("page", WFOHubFrame.pageSub._text)
 WFOHubFrame.costOpen = { [7915] = true }
 ns:ShowHub("profs")
 for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data then print("ligne", (tostring(r.data.title or r.data.header):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), r.data.right or "") end end
+-- Marchand ou HV
+local c = ns:PriceCompare(2321)
+d.prices[2321] = { p = 300, n = 3 }
+c = ns:PriceCompare(2321)
+print("compare", c.buy, c.ah, c.resale and math.floor(c.resale), c.save, #c.advice)
+ns:ShowHub("ah"); WFOHubFrame.ahVendor = true; ns:ShowHub("ah")
+for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data then print("hv", (tostring(r.data.title or r.data.header or r.data.id):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), r.data.right or "", r.data.right2 or "") end end

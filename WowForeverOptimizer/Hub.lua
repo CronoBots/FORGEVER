@@ -881,6 +881,7 @@ local function build()
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
   f.profCost, f.costOpen = false, false
+  f.ahVendor = false
   f.talBuild = false
   f.auditToken, f.shots, f.lastShot, f.lastShotT = 0, 0, false, 0
   f.gFilter, f.gSort, f.gMember, f.gMaxOnly = false, "ilvl", false, false -- guilde : filtre, tri, fiche ouverte
@@ -1492,7 +1493,33 @@ PAGE_FUNCS.ah = function()
     ns.db.ahSort = byValue and "gain" or "value"; resetScroll(); ns:ShowHub("ah")
   end)
   toolButton(4, "Bonnes affaires", 110, function() ns.db.ahDeals = not ns.db.ahDeals; resetScroll(); ns:ShowHub("ah") end, ns.db.ahDeals)
-  if ns.ahStatus then toolButton(5, ns.ahStatus, 200, function() end) end
+  toolButton(5, "Marchand ou HV ?", 120, function() hub.ahVendor = not hub.ahVendor; resetScroll(); ns:ShowHub("ah") end, hub.ahVendor and true or false)
+  if ns.ahStatus then toolButton(6, ns.ahStatus, 200, function() end) end
+  if hub.ahVendor then
+    -- Comparaison marchand / hôtel des ventes : achat, revente, et où vendre ce que tu as dans tes sacs
+    local M = ns.MoneyText
+    local resale, cheaper, bags = ns:PriceCompareList()
+    hub.pageSub:SetText("Prix marchand (noté à chaque visite) et rachat par le marchand, comparés au prix de l'HV après sa commission de 5 %.")
+    local vl = {}
+    local function vrow(c, right, right2, color)
+      local adv = table.concat(c.advice or {}, " ")
+      return { id = c.id, sub = (c.buy and ("Marchand " .. M(c.buy) .. " · ") or "") .. "HV " .. M(math.floor(c.ah + 0.5))
+          .. (c.sell and (" · rachat " .. M(c.sell)) or "") .. (c.count and (" · " .. c.count .. " dans tes sacs") or ""),
+        right = right, right2 = right2, rightColor = color, tipLines = { adv } }
+    end
+    vl[#vl + 1] = { header = "Dans tes sacs : où vendre", count = #bags }
+    for i, c in ipairs(bags) do
+      if i > 60 then break end
+      if c.better then vl[#vl + 1] = vrow(c, "+" .. M(math.floor(c.better * c.count + 0.5)), "à l'HV", { 0.3, 1, 0.4 })
+      else vl[#vl + 1] = vrow(c, M(c.sell * c.count), "au marchand", { 1, 0.82, 0 }) end
+    end
+    vl[#vl + 1] = { header = "Revente rentable : acheter au marchand, vendre à l'HV", count = #resale }
+    for i, c in ipairs(resale) do if i <= 60 then vl[#vl + 1] = vrow(c, "+" .. M(math.floor(c.resale + 0.5)), "par unité", { 0.3, 1, 0.4 }) end end
+    vl[#vl + 1] = { header = "Moins cher à l'HV que chez le marchand", count = #cheaper }
+    for i, c in ipairs(cheaper) do if i <= 60 then vl[#vl + 1] = vrow(c, "−" .. M(math.floor(c.save + 0.5)), "par unité", { 0.3, 1, 0.4 }) end end
+    showRows(vl, "Pas encore de prix à comparer : scanne l'HV (et « Prix des composants » dans Métiers), et passe chez des marchands.")
+    return
+  end
   local function row(x, prefix)
     local wish = ns:Wishlist()[x.id]
     local perGold = x.price and x.price > 0 and (x.gain / (x.price / 10000)) or nil

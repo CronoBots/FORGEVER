@@ -317,3 +317,69 @@ function ns:ScanReagentPrices()
   ns.Print(string.format("Prix des composants : %d objets à chercher, environ %d s.", #queue, math.ceil(#queue * 0.8)))
 end
 function ns:IsReagentScanning() return busy end
+
+---------------------------------------------------------------------------
+-- Marchand ou hôtel des ventes ? (achat et revente)
+---------------------------------------------------------------------------
+-- Prix de rachat d'un objet par un marchand (ce qu'il te paie), lu dans les données de l'objet
+function ns:VendorSellPrice(id)
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local ok, name, _, _, _, _, _, _, _, _, _, sell = pcall(GetInfo, id)
+  if ok and name and type(sell) == "number" and sell > 0 then return sell end
+end
+
+-- Comparaison pour un objet : { buy (marchand), sell (rachat marchand), ah, net (HV après commission), advice = { … } }
+function ns:PriceCompare(id)
+  local c = { id = id, buy = self:VendorPrice(id), sell = self:VendorSellPrice(id), ah = self:AHPrice(id) }
+  if not c.ah then return c end
+  local M = ns.MoneyText
+  c.net = c.ah * (1 - AH_CUT)
+  c.advice = {}
+  if c.buy then
+    if c.ah < c.buy then
+      c.save = c.buy - c.ah
+      c.advice[#c.advice + 1] = string.format("Moins cher à l'HV que chez le marchand : %s d'économie par unité.", M(math.floor(c.save + 0.5)))
+    else
+      c.advice[#c.advice + 1] = string.format("Moins cher chez le marchand (%s) qu'à l'HV (%s).", M(c.buy), M(math.floor(c.ah + 0.5)))
+    end
+    if c.net > c.buy then
+      c.resale = c.net - c.buy
+      c.advice[#c.advice + 1] = string.format("Revente rentable : acheté %s au marchand, revendu %s à l'HV après commission, soit |cff40ff40+%s|r par unité (si ça se vend à ce prix).",
+        M(c.buy), M(math.floor(c.net + 0.5)), M(math.floor(c.resale + 0.5)))
+    end
+  end
+  if c.sell then
+    if c.net > c.sell then
+      c.better = c.net - c.sell
+      c.advice[#c.advice + 1] = string.format("À vendre : l'HV rapporte %s (après commission de 5 %%) contre %s au marchand, soit |cff40ff40+%s|r par unité.",
+        M(math.floor(c.net + 0.5)), M(c.sell), M(math.floor(c.better + 0.5)))
+    else
+      c.advice[#c.advice + 1] = string.format("À vendre : le marchand paie %s, plus que l'HV après commission (%s). Vends-le au marchand.", M(c.sell), M(math.floor(c.net + 0.5)))
+    end
+  end
+  return c
+end
+
+-- Liste pour la page HV : objets avec un prix HV et un prix marchand (achat) ou de rachat
+function ns:PriceCompareList()
+  local data = self:AHData()
+  local ids = {}
+  for id in pairs(data.prices or {}) do ids[id] = true end
+  for id in pairs(data.reagents or {}) do ids[id] = true end
+  local resale, cheaper, bags = {}, {}, {}
+  for id in pairs(ids) do
+    local c = self:PriceCompare(id)
+    if c.resale and c.resale > 0 then resale[#resale + 1] = c end
+    if c.save and c.save > 0 then cheaper[#cheaper + 1] = c end
+  end
+  -- Tes sacs : où vendre chaque objet (HV ou marchand)
+  local inv = self.MyInventory and self:MyInventory()
+  for id, n in pairs(inv and inv.bags or {}) do
+    local c = self:PriceCompare(id)
+    if c.ah and c.sell then c.count = n; bags[#bags + 1] = c end
+  end
+  table.sort(resale, function(a, b) return a.resale > b.resale end)
+  table.sort(cheaper, function(a, b) return a.save > b.save end)
+  table.sort(bags, function(a, b) return ((a.better or 0) * a.count) > ((b.better or 0) * b.count) end)
+  return resale, cheaper, bags
+end

@@ -121,6 +121,18 @@ local function OnTooltipItem(tooltip)
         .. ((okD and deal) and string.format("  |cff00ff00−%.0f %%|r", deal) or ""), 1, 1, 1, 1, 1, 1)
     end
   end
+  -- Marchand ou hôtel des ventes : prix d'achat chez le marchand, rachat, et le plus avantageux
+  if ns.db and ns.PriceCompare then
+    local okV, c = pcall(ns.PriceCompare, ns, tonumber(link:match("item:(%d+)")))
+    if okV and c and c.ah then
+      if c.buy then tooltip:AddDoubleLine("|cff33ccffMarchand|r", ns.MoneyText(c.buy) .. (c.save and "  |cff40ff40(moins cher à l'HV)|r" or "  |cff40ff40(moins cher ici)|r"), 1, 1, 1, 1, 1, 1) end
+      if c.resale then tooltip:AddLine(string.format("|cff40ff40Revente : +%s par unité (marchand → HV)|r", ns.MoneyText(math.floor(c.resale + 0.5)))) end
+      if c.sell then
+        if c.better then tooltip:AddLine(string.format("|cff40ff40Vends-le à l'HV : +%s de plus qu'au marchand|r", ns.MoneyText(math.floor(c.better + 0.5))))
+        else tooltip:AddLine("|cffffd100Vends-le au marchand : il paie plus que l'HV après commission|r") end
+      end
+    end
+  end
   -- Objet que tu sais fabriquer : coût de revient et marge à l'hôtel des ventes
   if ns.db and ns.CraftTooltipLine then
     local okC, line = pcall(ns.CraftTooltipLine, ns, tonumber(link:match("item:(%d+)")))
