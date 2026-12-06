@@ -7,8 +7,8 @@ C_Spell = C_Spell or {}
 C_Spell.GetSpellName = function(id) return "Sort" .. id end
 C_Spell.GetSpellSubtext = function() return "Rang 1" end
 C_Spell.GetSpellTexture = function() return "x" end
-local ns = LoadAddon("Everforge")
-FireEvent("ADDON_LOADED", "Everforge"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local ns = LoadAddon("WowForeverOptimizer")
+FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local now, soon, cost = ns:TrainerList(4)
 print("à apprendre :", #now, "coût", cost, "bientôt :", #soon)
 local ids = {}

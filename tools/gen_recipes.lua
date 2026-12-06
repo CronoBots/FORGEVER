@@ -1,4 +1,4 @@
--- Génère Everforge/RecipesData.lua depuis les recettes de What's Training? (version Forever, licence MIT).
+-- Génère WowForeverOptimizer/RecipesData.lua depuis les recettes de What's Training? (version Forever, licence MIT).
 -- Usage : python3 tools/test/runlua.py tools/gen_recipes.lua   (fichiers sources dans tools/wt/)
 local files = { "Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "FirstAid", "Fishing", "Herbalism",
   "Leatherworking", "Mining", "Skinning", "Tailoring" }
@@ -62,7 +62,7 @@ table.sort(fids)
 for _, id in ipairs(fids) do out[#out + 1] = string.format("  [%d] = %q,", id, loc[id]) end
 out[#out + 1] = "}"
 out[#out + 1] = ""
-local fh = io.open("Everforge/RecipesData.lua", "w")
+local fh = io.open("WowForeverOptimizer/RecipesData.lua", "w")
 fh:write(table.concat(out, "\n"))
 fh:close()
 print(n .. " recettes, " .. #ids .. " métiers, " .. #fids .. " factions")

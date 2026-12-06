@@ -122,10 +122,10 @@ Settings = { RegisterCanvasLayoutCategory = function() return { ID = 1 } end, Re
 function LoadAddon(dir)
   local ns = {}
   WFO_NS = ns
-  for line in io.lines(dir .. "/Everforge.toc") do
+  for line in io.lines(dir .. "/WowForeverOptimizer.toc") do
     if line:match("%.lua$") then
       local chunk = assert(loadfile(dir .. "/" .. line))
-      chunk("Everforge", ns)
+      chunk("WowForeverOptimizer", ns)
     end
   end
   return ns

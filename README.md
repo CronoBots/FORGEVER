@@ -1,8 +1,8 @@
-# Everforge
+# WOWFOREVER
 
 Deux outils pour **World of Warcraft: Forever** :
 
-- **`Everforge/`** : l'addon en jeu (scores dans les infobulles, analyse des sacs, équipement automatique, export).
+- **`WowForeverOptimizer/`** : l'addon en jeu (scores dans les infobulles, analyse des sacs, équipement automatique, export).
 - **`docs/`** : le site compagnon, pensé pour mobile. Il calcule l'**équipement optimal complet** (combinaisons et bonus d'ensemble compris), propose les enchantements, recherche les objets et analyse ton personnage. Par défaut, il ne propose que les objets **disponibles en jeu maintenant**.
 - **`supabase/functions/`** : les synchros, qui tournent dans Supabase.
   - `wowforever-sync-sources` (chaque jour) : objets et disponibilité tirés des fichiers du jeu, via la base open source [WoWSims Forever](https://github.com/wowsims/forever). La phase de chaque objet est déduite de ses sources (butin, quêtes, artisanat, vendeurs, réputation).
@@ -26,11 +26,10 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 
 ## Installation
 
-1. Le plus simple : l'application CurseForge, version de jeu **WoW Forever**, recherche « Everforge ».
-2. À la main : télécharge le zip, puis copie le dossier **`Everforge`** dans `World of Warcraft\_forever_\Interface\AddOns\`.
-3. Relance le jeu. Le message `[Everforge] chargé` apparaît dans le chat. Commandes : `/ef`, `/everforge` ou `/wfo`.
-
-Ancien nom : **WowForeverOptimizer**. Après la mise à jour, supprime l'ancien dossier `WowForeverOptimizer` d'`AddOns` (les deux ne doivent pas être actifs en même temps). Pour garder tes données, copie `WTF\Account\<compte>\SavedVariables\WowForeverOptimizer.lua` sous le nom `Everforge.lua` avant de lancer le jeu.
+1. Sur GitHub : **Code → Download ZIP**, puis décompresse l'archive.
+2. Copie le dossier **`WowForeverOptimizer`** dans :
+   `World of Warcraft\_forever_\Interface\AddOns\`
+3. Relance le jeu. Le message `[WFO] chargé` apparaît dans le chat.
 
 ## Commandes
 
@@ -181,7 +180,7 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 - **Noms d'objets :** en attendant la réponse du serveur, le nom anglais de la base s'affiche au lieu de « Objet 12345 ».
 - **Première installation de cette version :** relance complètement le jeu (pas seulement `/reload`), pour qu'il charge les nouvelles textures et la police.
 
-**Crédits graphiques :** textures dessinées par `tools/art/make_art.mjs` (`node tools/art/make_art.mjs` les régénère) ; police [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1, voir `Everforge/Media/Fonts/OFL.txt`).
+**Crédits graphiques :** textures dessinées par `tools/art/make_art.mjs` (`node tools/art/make_art.mjs` les régénère) ; police [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1, voir `WowForeverOptimizer/Media/Fonts/OFL.txt`).
 
 ## Nouveautés v3.5 — Harmonisations étape par étape
 - **Page « Harmonisations »** (`/wfo harmo`) : Cœur du Magma, Onyxia (chaîne Alliance ou Horde selon ta faction), Aile noire, Naxxramas et les clés de donjon (Pic Rochenoire supérieur, Profondeurs de Rochenoire, Scholomance, Stratholme, Hache-tripes). Pour chaque chaîne : étapes faites, quête en cours dans ton journal, étape suivante et sa zone. Clic pour déplier, clic droit pour corriger à la main.
@@ -190,11 +189,11 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 - **Guilde façon armurerie** : onglet « Vue d'ensemble » (membres, en ligne, avec l'addon ; répartition par classe, niveau et rang, comme l'armurerie officielle) pour toute la liste de guilde du jeu ; onglet « Membres » avec filtre et tri ; fiche de chaque membre qui a l'addon : équipement et enchantements, métiers, JcJ (victoires honorables, rang), harmonisations, autres personnages. L'API publique de Blizzard ne donne pas encore les guildes ni les personnages de WoW Forever : ces données viennent du jeu, partagées par l'addon.
 
 ## Publication sur CurseForge (mises à jour automatiques)
-Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/packager). Mise en place, une seule fois :
-1. Crée le projet sur CurseForge (jeu World of Warcraft, nom **Everforge**) et note son **Project ID** (encadré « About Project » de la page du projet).
-2. Ajoute `## X-Curse-Project-ID: <ID>` dans `Everforge/Everforge.toc`.
-3. Crée un jeton API sur CurseForge (https://legacy.curseforge.com/account/api-tokens) et enregistre-le dans GitHub → Settings → Secrets and variables → Actions sous le nom `CF_API_KEY`.
-4. Pour publier : mets à jour `## Version` et `CHANGELOG.md`, puis `git tag v3.7.0 && git push origin v3.7.0`. Le zip est créé et envoyé sur CurseForge et en release GitHub.
+Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/packager) :
+1. Crée le projet sur CurseForge (catégorie WoW, version de jeu WoW Forever) et note son **Project ID**.
+2. Ajoute `## X-Curse-Project-ID: <ID>` dans `WowForeverOptimizer.toc`.
+3. Crée un jeton API sur CurseForge et enregistre-le dans GitHub → Settings → Secrets → Actions sous le nom `CF_API_KEY`.
+4. Pour publier : mets à jour `## Version` et `CHANGELOG.md`, puis `git tag v3.0.1 && git push origin v3.0.1`. Le zip est créé et envoyé sur CurseForge et en release GitHub.
 
 ## Crédits
 - Sorts du maître de classe (TrainerData.lua) : addon « What's Training? » (Sveng), version WoW Forever, licence MIT, Copyright (c) 2019. Régénérer avec `python3 tools/gen_trainer.py <WhatsTraining/Classes/Camelot>`.

@@ -2,8 +2,8 @@
 -- Lancer depuis la racine du dépôt (noms de personnages fictifs).
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "ROGUE", level = 60, faction = "Alliance", name = "Testvoleur" }
-local ns = LoadAddon("Everforge")
-FireEvent("ADDON_LOADED", "Everforge"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local ns = LoadAddon("WowForeverOptimizer")
+FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
 
 local function ok(cond, msg) assert(cond, "ÉCHEC : " .. msg); print("OK  " .. msg) end
 local function setClass(class, profile)

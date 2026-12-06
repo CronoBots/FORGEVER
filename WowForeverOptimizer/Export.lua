@@ -122,7 +122,7 @@ function ns:ShowText(title, hintText, str)
 end
 
 -- Synchronisation automatique avec le site : à chaque déconnexion ou /reload, le jeu écrit la sauvegarde de l'addon
--- (WTF\Account\…\SavedVariables\Everforge.lua). On y range l'export du personnage et celui de la guilde ;
+-- (WTF\Account\…\SavedVariables\WowForeverOptimizer.lua). On y range l'export du personnage et celui de la guilde ;
 -- le synchroniseur du PC (installé depuis le site, onglet Guilde → Réglages) les envoie à l'espace de guilde.
 -- Lignes de la guilde séparées par « ^^ » : une seule ligne dans le fichier, facile à relire.
 -- Objets vus en jeu dans un client français (survol, équipement, sacs) : nom officiel français et niveau requis.

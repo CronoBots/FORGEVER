@@ -1,6 +1,6 @@
 dofile("tools/test/wowmock.lua")
-ns = LoadAddon("Everforge")
-FireEvent("ADDON_LOADED", "Everforge")
+ns = LoadAddon("WowForeverOptimizer")
+FireEvent("ADDON_LOADED", "WowForeverOptimizer")
 FireEvent("PLAYER_LOGIN")
 RunTimers()
 -- Équipement : pour chaque emplacement, un objet portable de niveau requis ~40 (dans la base)

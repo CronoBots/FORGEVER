@@ -308,7 +308,7 @@ function ns:AHPrice(id)
   if r and time() - (r.t or 0) < 7 * 86400 then return r.p end
   -- Prix connus d'Auctionator s'il est installé
   if Auctionator and Auctionator.API and Auctionator.API.v1 and Auctionator.API.v1.GetAuctionPriceByItemID then
-    local ok, v = pcall(Auctionator.API.v1.GetAuctionPriceByItemID, "Everforge", id)
+    local ok, v = pcall(Auctionator.API.v1.GetAuctionPriceByItemID, "WowForeverOptimizer", id)
     if ok and type(v) == "number" and v > 0 then return v end
   end
 end
@@ -317,6 +317,6 @@ end
 -- Bouton sur la fenêtre de l'hôtel des ventes
 ---------------------------------------------------------------------------
 function ns:AttachAHButton()
-  -- Onglet « Everforge » dans la fenêtre de l'hôtel des ventes (voir AHTab.lua)
+  -- Onglet « WOW Forever » dans la fenêtre de l'hôtel des ventes (voir AHTab.lua)
   if self.AttachAHTab then pcall(self.AttachAHTab, self) end
 end

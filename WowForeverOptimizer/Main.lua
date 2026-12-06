@@ -239,8 +239,6 @@ end
 
 SLASH_WFOPTIMIZER1 = "/wfo"
 SLASH_WFOPTIMIZER2 = "/optimiseur"
-SLASH_WFOPTIMIZER3 = "/everforge"
-SLASH_WFOPTIMIZER4 = "/ef"
 SlashCmdList.WFOPTIMIZER = function(msg)
   msg = strtrim(msg or "")
   local cmd, rest = msg:match("^(%S*)%s*(.-)$")
