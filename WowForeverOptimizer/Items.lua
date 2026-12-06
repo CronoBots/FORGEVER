@@ -247,16 +247,25 @@ end
 
 -- Classement d'un objet parmi tous les objets du jeu de son emplacement que tu peux porter et obtenir,
 -- selon le score de ta spé (1 = le meilleur). Classements mis en cache par emplacement.
-local SLOT_LABEL = { head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",
+local RANK_GROUPS = {}
+for _, gg in ipairs(GROUPS) do
+  if gg.key ~= "mh" and gg.key ~= "oh" then RANK_GROUPS[#RANK_GROUPS + 1] = gg end
+end
+table.insert(RANK_GROUPS, { key = "2h", slots = { 16 }, locs = { INVTYPE_2HWEAPON = true } })
+table.insert(RANK_GROUPS, { key = "mh", slots = { 16 }, locs = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true } })
+table.insert(RANK_GROUPS, { key = "oh", slots = { 17 }, locs = { INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true } })
+local SLOT_LABEL = { ["2h"] = "Deux mains", head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",
   hands = "Mains", waist = "Taille", legs = "Jambes", feet = "Pieds", finger = "Doigts", trinket = "Bijoux",
-  mh = "Main droite", oh = "Main gauche", ranged = "Distance" }
+  mh = "Une main", oh = "Main gauche", ranged = "Distance" }
 function ns:SlotRank(link, key, mine)
   key = key or self:GetProfileKey()
   local loc = ns.GetEquipLoc(link)
   if not ns.isStr(loc) or loc == "" then return nil end
   if loc == "INVTYPE_ROBE" then loc = "INVTYPE_CHEST" end
+  -- Classements séparés pour que les scores soient comparables : armes à deux mains entre elles,
+  -- armes à une main (main droite) entre elles, main gauche entre elles
   local g
-  for _, gg in ipairs(GROUPS) do if gg.locs[loc] then g = gg; break end end
+  for _, gg in ipairs(RANK_GROUPS) do if gg.locs[loc] then g = gg; break end end
   if not g then return nil end
   local cache = self._slotRank
   if not cache or cache.gen ~= self.gen or cache.key ~= key then cache = { gen = self.gen, key = key, groups = {} }; self._slotRank = cache end

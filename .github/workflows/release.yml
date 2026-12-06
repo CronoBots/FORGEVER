@@ -46,6 +46,12 @@ jobs:
           git push -f origin "v$v"
           echo "publish=true" >> "$GITHUB_OUTPUT"
 
+      - name: Tests (rien n'est publié si un seul échoue, cohérence de l'infobulle comprise)
+        if: github.ref_type == 'tag' || steps.tag.outputs.publish == 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq liblua5.4-0 >/dev/null
+          bash tools/test/run_all.sh
+
       - name: Empaqueter et publier
         if: github.ref_type == 'tag' || steps.tag.outputs.publish == 'true'
         uses: BigWigsMods/packager@v2
