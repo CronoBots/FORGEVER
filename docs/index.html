@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="WOWFOREVER">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
 <header class="top">
@@ -44,7 +44,8 @@
   <button class="tab" data-tab="dungeons"><span class="ic" aria-hidden="true">🏰</span><span class="lb">Donjons et raids</span><span class="lbs">Donjons</span></button>
   <button class="tab" data-tab="char"><span class="ic" aria-hidden="true">👤</span><span class="lb">Mon personnage</span><span class="lbs">Perso</span></button>
   <button class="tab" data-tab="guild"><span class="ic" aria-hidden="true">🛡</span><span class="lb">Guilde</span><span class="lbs">Guilde</span></button>
-  <button class="tab" data-tab="about"><span class="ic" aria-hidden="true">ℹ</span><span class="lb">Sources</span><span class="lbs">Infos</span></button>
+  <button class="tab" data-tab="more"><span class="ic" aria-hidden="true">☰</span><span class="lb">Plus</span><span class="lbs">Plus</span></button>
+  <button class="tab desk-only" data-tab="about"><span class="ic" aria-hidden="true">ℹ</span><span class="lb">Sources</span><span class="lbs">Infos</span></button>
 </nav>
 
 <main>
@@ -106,6 +107,10 @@
     </div>
   </section>
 
+  <section id="tab-more" class="panel">
+    <div id="moreApp"></div>
+  </section>
+
   <section id="tab-about" class="panel">
     <div class="note">
       <h2>D'où viennent les données</h2>
@@ -155,5 +160,6 @@
 <script src="app.js?v=26"></script>
 <script src="guild.js?v=26"></script>
 <script src="dungeons.js?v=26"></script>
+<script src="more.js?v=1"></script>
 </body>
 </html>

@@ -408,3 +408,18 @@ body[data-tab="guild"] .top .spec, body[data-tab="guild"] #raceNote, body[data-t
 .g-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .g-table th, .g-table td { text-align: left; padding: 6px 4px; border-top: 1px solid var(--line); }
 .g-table th { color: var(--muted); font-weight: 600; }
+
+/* Plus : pages de l'addon */
+.more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 14px; }
+.more-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; color: var(--text); font: inherit; cursor: pointer; }
+.more-tile:hover { border-color: var(--accent); }
+.more-tile .mi { font-size: 24px; line-height: 1; }
+.more-head { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.more-head h2 { margin: 0; font-size: 1.15rem; }
+.more-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.more-tools input[type=search] { flex: 1 1 220px; }
+.more-chart { width: 100%; height: auto; color: var(--accent); }
+.g-row .mi { font-size: 18px; width: 26px; text-align: center; }
+.coin { display: inline-block; width: .8em; height: .8em; border-radius: 50%; margin-left: 2px; vertical-align: -1px; }
+.coin.g { background: #e6b422; } .coin.s { background: #c0c6cf; } .coin.c { background: #b8733a; }
+@media (max-width: 640px) { .desk-only { display: none !important; } .more-grid { grid-template-columns: 1fr 1fr; } .more-tile { padding: 12px; } }

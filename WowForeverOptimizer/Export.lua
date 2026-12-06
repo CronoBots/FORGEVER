@@ -262,6 +262,68 @@ function ns:WriteSync()
     local okB2, gb = pcall(self.GuildBankExport, self)
     if okB2 and ns.isStr(gb) then db.syncBank = gb:gsub("[\"\\]", "") end
   end
+  -- Hôtel des ventes, inventaires et monstres rares : envoyés au site par le synchroniseur
+  local okA, ah = pcall(self.SyncAHString, self); if okA and ns.isStr(ah) then db.syncAH = ah end
+  local okI, inv = pcall(self.SyncInvString, self); if okI and ns.isStr(inv) then db.syncInv = inv end
+  local okR, rr = pcall(self.SyncRaresString, self); if okR and ns.isStr(rr) then db.syncRares = rr end
   db.syncAt = time()
+end
+
+local function clean(x) return (tostring(x or ""):gsub("[;|\"\\%^\n]", " ")) end
+
+-- WFOA1|faction|heure du scan ^^ P;id;prix;quantité;jour:prix,jour:prix (14 jours)
+function ns:SyncAHString()
+  local db = self.db
+  if not (db and db.ah) then return nil end
+  local fg = UnitFactionGroup and UnitFactionGroup("player") or "?"
+  local data
+  for k, d in pairs(db.ah) do if k:sub(-#fg) == fg and (not data or (d.t or 0) > (data.t or 0)) then data = d end end
+  if not (data and data.t and data.t > 0 and next(data.prices)) then return nil end
+  local lines, n = { "WFOA1|" .. fg .. "|" .. data.t }, 0
+  for id, p in pairs(data.prices) do
+    n = n + 1
+    if n > 6000 then break end
+    lines[#lines + 1] = "P;" .. id .. ";" .. math.floor(p.p or 0) .. ";" .. (p.n or 0) .. ";" .. ((data.hist and data.hist[id]) or "")
+  end
+  return table.concat(lines, "^^")
+end
+
+-- WFOI1 ^^ C;nom;classe;niveau;or;libres;places;libres banque;places banque;heure;heure banque;sacs;banque;porté (id:n,…)
+function ns:SyncInvString()
+  local inv = self.db and self.db.inv
+  if not inv then return nil end
+  local function list(t)
+    local out = {}
+    for id, c in pairs(t or {}) do out[#out + 1] = id .. ":" .. c end
+    return table.concat(out, ",")
+  end
+  local lines = { "WFOI1" }
+  local ids = {}
+  for k, r in pairs(inv) do
+    for _, t in ipairs({ r.bags or {}, r.bank or {}, r.worn or {} }) do for id in pairs(t) do ids[id] = true end end
+    local name = ns.ShortName and ns.ShortName(k) or k
+    lines[#lines + 1] = table.concat({ "C", clean(name), clean(r.class), r.level or 0, r.money or 0, r.free or 0, r.size or 0,
+      r.bankFree or "", r.bankSize or "", r.t or 0, r.bankT or "", list(r.bags), list(r.bank), list(r.worn) }, ";")
+  end
+  -- Noms des objets (cache du jeu, sans requête au serveur) : N;id;qualité;nom
+  if #lines > 1 then
+    for id in pairs(ids) do
+      local okN, name, _, q = pcall(GetItemInfo, id)
+      if okN and ns.isStr(name) then lines[#lines + 1] = "N;" .. id .. ";" .. (tonumber(q) or 1) .. ";" .. clean(name) end
+    end
+  end
+  return #lines > 1 and table.concat(lines, "^^") or nil
+end
+
+-- WFOR1 ^^ R;clé;nom;classification;zone;x;y;heure;vu par;nombre ^^ T;nom@zone;nom;;zone;x;y;heure;;nombre
+function ns:SyncRaresString()
+  local lines = { "WFOR1" }
+  for key, r in pairs((self.db and self.db.rares) or {}) do
+    lines[#lines + 1] = table.concat({ "R", clean(key), clean(r.name), clean(r.cls), clean(r.zone), r.x or "", r.y or "", r.t or 0, clean(r.by), r.n or 1 }, ";")
+  end
+  for key, r in pairs((self.db and self.db.treasures) or {}) do
+    lines[#lines + 1] = table.concat({ "T", clean(key), clean(r.name), "", clean(r.zone), r.x or "", r.y or "", r.t or 0, "", r.n or 1 }, ";")
+  end
+  return #lines > 1 and table.concat(lines, "^^") or nil
 end
 

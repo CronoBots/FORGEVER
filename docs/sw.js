@@ -1,6 +1,6 @@
 // Hors ligne : l'interface est gardée en cache ; les données (Supabase, images Blizzard) passent toujours par le réseau.
-const CACHE = "wowforever-v27";
-const SHELL = ["./", "index.html", "guilde.html", "style.css", "app.js", "guild.js", "dungeons.js", "profiles.json", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const CACHE = "wowforever-v28";
+const SHELL = ["./", "index.html", "guilde.html", "style.css", "app.js", "guild.js", "dungeons.js", "more.js", "profiles.json", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && !k.startsWith("wowforever-data")).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

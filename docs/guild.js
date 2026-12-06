@@ -35,7 +35,7 @@ function gRace(m) {
 const GH = {
   slug: null, code: null, role: null, guild: null, raw: null, data: null, history: [], posts: [],
   chars: [], view: "home", q: "", me: null, local: false, loading: false, err: "", lootZone: null, lootMode: "items", recipeNames: new Map(),
-  bank: [], bankLog: [], bankMode: "log",
+  bank: [], bankLog: [], bankMode: "log", ah: [], rares: [],
 };
 const gshort = (n) => String(n || "").split("-")[0];
 const gcls = (c) => GCLASS[c] || [c || "?", "#ccc"];
@@ -174,7 +174,8 @@ async function gLoad(silent) {
   try {
     const j = await gCall({ action: "get", slug: GH.slug, code: GH.code });
     GH.role = j.role; GH.guild = j.guild; GH.history = j.history || []; GH.posts = j.posts || []; GH.chars = j.chars || []; GH.err = "";
-    GH.bank = j.bank || []; GH.bankLog = j.bankLog || [];
+    GH.bank = j.bank || []; GH.bankLog = j.bankLog || []; GH.ah = j.ah || []; GH.rares = j.rares || [];
+    if (typeof moreRefresh === "function") moreRefresh();
     gApply(j.raw);
     gAutoChar();
     try { localStorage.setItem("wf_guild_cache", JSON.stringify(j)); } catch { /* */ }

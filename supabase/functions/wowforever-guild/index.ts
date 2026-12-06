@@ -107,8 +107,130 @@ Deno.serve(async (req) => {
     const { data: bank } = await sb.from("wf_guild_bank").select("source,seen_at,money,items,names").eq("guild_id", g.id).limit(20);
     const { data: bankLog } = await sb.from("wf_guild_bank_log").select("t,who,kind,item_id,item_name,item_q,qty,money,tab,via")
       .eq("guild_id", g.id).order("t", { ascending: false }).limit(1500);
+    const { data: ah } = await sb.from("wf_ah_prices").select("faction,item_id,price,qty,seen_at,hist").eq("guild_id", g.id).limit(8000);
+    const { data: rares } = await sb.from("wf_rares").select("key,kind,name,cls,zone,x,y,seen_at,who,n").eq("guild_id", g.id)
+      .order("seen_at", { ascending: false }).limit(500);
     return json({ role, guild: { name: g.name, realm: g.realm, slug: g.slug, published_at: g.published_at, synced_at: g.synced_at }, chars: chars ?? [],
-      raw: last?.raw ?? null, history: (snaps ?? []).reverse(), posts: await posts(g.id), bank: bank ?? [], bankLog: bankLog ?? [] });
+      raw: last?.raw ?? null, history: (snaps ?? []).reverse(), posts: await posts(g.id), bank: bank ?? [], bankLog: bankLog ?? [],
+      ah: ah ?? [], rares: rares ?? [] });
+  }
+
+  if (action === "inv_get") {
+    // Inventaires des personnages d'un compte (sacs, banque, porté, or) : seulement ceux du compte demandé
+    const account = str(b.account, 40);
+    if (!account) return json({ inv: [] });
+    const { data } = await sb.from("wf_inventory").select("name,data,updated_at").eq("guild_id", g.id).eq("account", account).limit(60);
+    return json({ inv: data ?? [] });
+  }
+
+  if (action === "ah") {
+    // Prix de l'hôtel des ventes (addon) : WFOA1|faction|heure ^^ P;id;prix;quantité;jour:prix,…
+    const raw = typeof b.raw === "string" ? b.raw.replace(/\^\^/g, "\n") : "";
+    if (!/^WFOA1\|/.test(raw) || raw.length > 900_000) return fail("Export HV invalide");
+    const lines = raw.split("\n");
+    const [, faction, at] = lines[0].split("|");
+    const fac = /^(Horde|Alliance)$/.test(faction) ? faction : null;
+    const t = Number(at);
+    if (!fac || !Number.isInteger(t) || t <= 0) return fail("En-tête HV invalide");
+    const seen = new Date(t * 1000).toISOString();
+    const rows: any[] = [];
+    for (const l of lines.slice(1)) {
+      const f = l.split(";");
+      if (f[0] !== "P" || f.length < 4) continue;
+      const id = Number(f[1]), price = Number(f[2]), qty = Number(f[3]);
+      if (!Number.isInteger(id) || id <= 0 || id > 10_000_000 || !Number.isFinite(price) || price <= 0 || price > 1e12) continue;
+      const hist: Record<string, number> = {};
+      for (const p of (f[4] || "").split(",")) { const [d, v] = p.split(":").map(Number); if (Number.isInteger(d) && d > 15000 && d < 40000 && v > 0) hist[d] = v; }
+      rows.push({ guild_id: g.id, faction: fac, item_id: id, price: Math.floor(price), qty: Number.isInteger(qty) && qty >= 0 ? Math.min(qty, 1e6) : 0, seen_at: seen, hist });
+    }
+    // Un scan plus ancien que celui déjà connu ne remplace pas le prix, mais complète l'historique
+    const ids = rows.map((r) => r.item_id);
+    const have = new Map<number, any>();
+    for (let i = 0; i < ids.length; i += 1000) {
+      const { data } = await sb.from("wf_ah_prices").select("item_id,price,qty,seen_at,hist").eq("guild_id", g.id).eq("faction", fac).in("item_id", ids.slice(i, i + 1000));
+      for (const h of data ?? []) have.set(h.item_id, h);
+    }
+    const day = Math.floor(Date.now() / 86400000);
+    const out = rows.map((r) => {
+      const h = have.get(r.item_id);
+      const hist: Record<string, number> = { ...(h?.hist ?? {}) };
+      for (const [d, v] of Object.entries(r.hist)) hist[d] = hist[d] ? Math.min(hist[d], v as number) : (v as number);
+      for (const d of Object.keys(hist)) if (day - Number(d) >= 30) delete hist[d];
+      const newer = !h || Date.parse(h.seen_at) <= Date.parse(r.seen_at);
+      return { ...r, price: newer ? r.price : h.price, qty: newer ? r.qty : h.qty, seen_at: newer ? r.seen_at : h.seen_at, hist, updated_at: new Date().toISOString() };
+    });
+    for (let i = 0; i < out.length; i += 500) {
+      const { error } = await sb.from("wf_ah_prices").upsert(out.slice(i, i + 500), { onConflict: "guild_id,faction,item_id" });
+      if (error) return fail(error.message, 500);
+    }
+    return json({ ok: true, n: out.length });
+  }
+
+  if (action === "inv") {
+    // Inventaires (addon) : WFOI1 ^^ C;nom;classe;niveau;or;libres;places;libres banque;places banque;heure;heure banque;sacs;banque;porté
+    const account = str(b.account, 40);
+    const raw = typeof b.raw === "string" ? b.raw.replace(/\^\^/g, "\n") : "";
+    if (!account || !/^WFOI1/.test(raw) || raw.length > 900_000) return fail("Export d'inventaire invalide");
+    const items = (v: string) => {
+      const o: Record<string, number> = {};
+      for (const p of (v || "").split(",")) { const [id, n] = p.split(":").map(Number); if (Number.isInteger(id) && id > 0 && id < 10_000_000 && Number.isInteger(n) && n > 0 && n < 1_000_000) o[id] = n; }
+      return o;
+    };
+    const num = (v: string) => { const n = Number(v); return v !== "" && Number.isFinite(n) && n >= 0 ? n : null; };
+    const rows: any[] = [];
+    // Noms des objets lus dans le jeu : N;id;qualité;nom
+    const names: Record<string, [string, number]> = {};
+    for (const l of raw.split("\n")) {
+      const f = l.split(";");
+      if (f[0] === "N" && f.length >= 4) { const id = Number(f[1]); const n = f.slice(3).join(" ").replace(/[<>|]/g, "").trim().slice(0, 90); if (Number.isInteger(id) && id > 0 && n) names[id] = [n, Number(f[2]) || 1]; }
+    }
+    for (const l of raw.split("\n").filter((x) => x.startsWith("C;")).slice(0, 60)) {
+      const f = l.split(";");
+      if (f[0] !== "C" || f.length < 14) continue;
+      const name = (f[1] || "").replace(/[<>]/g, "").trim().slice(0, 60);
+      if (!name) continue;
+      rows.push({ guild_id: g.id, account, name, updated_at: new Date().toISOString(), data: {
+        cls: f[2].slice(0, 20), level: num(f[3]), money: num(f[4]), free: num(f[5]), size: num(f[6]), bankFree: num(f[7]), bankSize: num(f[8]),
+        t: num(f[9]), bankT: num(f[10]), bags: items(f[11]), bank: items(f[12]), worn: items(f[13]), names: {} as Record<string, [string, number]> } });
+      const d = rows[rows.length - 1].data;
+      for (const id of [...Object.keys(d.bags), ...Object.keys(d.bank), ...Object.keys(d.worn)]) if (names[id]) d.names[id] = names[id];
+    }
+    if (rows.length) {
+      const { error } = await sb.from("wf_inventory").upsert(rows, { onConflict: "guild_id,account,name" });
+      if (error) return fail(error.message, 500);
+    }
+    return json({ ok: true, n: rows.length });
+  }
+
+  if (action === "rares") {
+    // Monstres rares et trésors repérés (addon) : R;clé;nom;classification;zone;x;y;heure;vu par;nombre
+    const raw = typeof b.raw === "string" ? b.raw.replace(/\^\^/g, "\n") : "";
+    if (!/^WFOR1/.test(raw) || raw.length > 400_000) return fail("Export des rares invalide");
+    const clip = (v: string, n: number) => (v ?? "").replace(/[<>]/g, "").trim().slice(0, n);
+    const rows: any[] = [];
+    for (const l of raw.split("\n").slice(1, 2001)) {
+      const f = l.split(";");
+      if ((f[0] !== "R" && f[0] !== "T") || f.length < 10) continue;
+      const t = Number(f[7]);
+      if (!Number.isInteger(t) || t <= 0) continue;
+      const x = Number(f[5]), y = Number(f[6]);
+      rows.push({ guild_id: g.id, key: (f[0] + ":" + clip(f[1], 100)), kind: f[0] === "R" ? "rare" : "treasure", name: clip(f[2], 80) || "?",
+        cls: clip(f[3], 20) || null, zone: clip(f[4], 80) || null, x: f[5] !== "" && x >= 0 && x <= 100 ? x : null, y: f[6] !== "" && y >= 0 && y <= 100 ? y : null,
+        seen_at: new Date(t * 1000).toISOString(), who: clip(f[8], 60) || null, n: Math.max(1, Math.min(100000, Number(f[9]) || 1)), updated_at: new Date().toISOString() });
+    }
+    // Le plus récent gagne (plusieurs membres voient le même rare)
+    const keys = rows.map((r) => r.key);
+    const have = new Map<string, string>();
+    for (let i = 0; i < keys.length; i += 500) {
+      const { data } = await sb.from("wf_rares").select("key,seen_at").eq("guild_id", g.id).in("key", keys.slice(i, i + 500));
+      for (const h of data ?? []) have.set(h.key, h.seen_at);
+    }
+    const out = rows.filter((r) => !have.has(r.key) || Date.parse(have.get(r.key)!) < Date.parse(r.seen_at));
+    if (out.length) {
+      const { error } = await sb.from("wf_rares").upsert(out, { onConflict: "guild_id,key" });
+      if (error) return fail(error.message, 500);
+    }
+    return json({ ok: true, n: out.length });
   }
 
   if (action === "bank") {

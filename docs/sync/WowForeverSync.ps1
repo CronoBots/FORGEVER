@@ -130,6 +130,14 @@ function Invoke-Sync([switch]$Force) {
         try { $r = Send-Wfo @{ action = 'bank'; raw = (ConvertFrom-LuaString $gb.Groups[1].Value) }; $msg += "banque de guilde (+$($r.added))"; $sent++ }
         catch { $ok = $false; Write-Log "Envoi de la banque : $($_.Exception.Message)" }
       }
+      # Hôtel des ventes, inventaires de tes personnages, monstres rares et trésors (addon 3.8)
+      foreach ($pair in @(@('syncAH', 'ah', 'prix HV'), @('syncInv', 'inv', 'inventaires'), @('syncRares', 'rares', 'rares'))) {
+        $mm = [regex]::Match($txt, '\["' + $pair[0] + '"\]\s*=\s*"((?:[^"\\]|\\.)*)"')
+        if ($mm.Success) {
+          try { $r = Send-Wfo @{ action = $pair[1]; raw = (ConvertFrom-LuaString $mm.Groups[1].Value); account = $state.account }; $msg += "$($pair[2]) ($($r.n))"; $sent++ }
+          catch { $ok = $false; Write-Log "Envoi $($pair[2]) : $($_.Exception.Message)" }
+        }
+      }
       if ($ok) { $files[$f.FullName] = $stamp }
     }
   }
