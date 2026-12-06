@@ -567,6 +567,20 @@ const EXPORT_TO_CFG = { 1: "head", 2: "neck", 3: "shoulder", 15: "back", 5: "che
 const CFG_TO_EXPORT = Object.fromEntries(Object.entries(EXPORT_TO_CFG).map(([a, b]) => [b, Number(a)]));
 const MH_SLOT = { id: 16, name: "Main droite", types: ["WEAPON", "WEAPONMAINHAND", "TWOHWEAPON"] };
 
+// Style d'armes de la spé (profil « weapons ») : les coefficients de WoWSims sont simulés avec ce style.
+// 2h = arme à deux mains, dw = deux armes à une main, shield = arme à une main + bouclier ; sans style : meilleure combinaison.
+function weaponStyle(key) { return PROFILES[key]?.weapons || null; }
+function weaponStyleOk(it, k, key) {
+  const st = weaponStyle(key);
+  if (!st || (k !== "mh" && k !== "oh")) return true;
+  const t = it.inventory_type;
+  if (st === "2h") return k === "mh" && t === "TWOHWEAPON";
+  if (st === "dw") return k === "mh" ? t !== "TWOHWEAPON" : t === "WEAPON" || t === "WEAPONOFFHAND";
+  if (st === "shield") return k === "mh" ? t !== "TWOHWEAPON" : t === "SHIELD";
+  return true;
+}
+const WEAPON_STYLE_FR = { "2h": "arme à deux mains", dw: "deux armes à une main", shield: "arme à une main et bouclier" };
+
 function cfgCandidates(opts) {
   const out = {};
   for (const [key, si, slotId] of CFG) {
@@ -576,7 +590,7 @@ function cfgCandidates(opts) {
     // + les pièces de set disponibles pour cet emplacement (même moins bonnes seules)
     const seen = new Set(top.map((x) => x.it.id));
     for (const x of list) if (x.it.set_id && SETS.get(x.it.set_id)?.bonuses.some((b) => Object.keys(b.s || {}).length) && !seen.has(x.it.id)) { top.push(x); seen.add(x.it.id); }
-    out[key] = top.map((x) => x.it);
+    out[key] = top.map((x) => x.it).filter((it) => weaponStyleOk(it, key, opts.key ?? $("#profile").value));
   }
   return out;
 }
@@ -607,7 +621,14 @@ function optimize(opts, start = {}) {
   const cands = cfgCandidates(opts);
   const cfg = { ...start };
   // départ : meilleur objet seul par emplacement (si l'emplacement est vide)
-  for (const [k] of CFG) if (!cfg[k]) cfg[k] = cands[k].find((it) => { const t = { ...cfg, [k]: it }; return validCfg(t); }) || null;
+  // Armes portées hors du style de la spé (ex. deux armes pour Armes) : on part du bon style
+  const st = weaponStyle(key);
+  if (st === "2h" && cfg.mh?.inventory_type !== "TWOHWEAPON" && cands.mh[0]) { cfg.mh = cands.mh[0]; cfg.oh = null; }
+  if ((st === "dw" || st === "shield") && (cfg.mh?.inventory_type === "TWOHWEAPON" || (cfg.oh && !weaponStyleOk(cfg.oh, "oh", key)))) {
+    if (cfg.mh?.inventory_type === "TWOHWEAPON") cfg.mh = cands.mh[0] || null;
+    cfg.oh = cands.oh.find((it) => it.id !== cfg.mh?.id) || null;
+  }
+  for (const [k] of CFG) if (!cfg[k] && !(k === "oh" && cfg.mh?.inventory_type === "TWOHWEAPON")) cfg[k] = cands[k].find((it) => { const t = { ...cfg, [k]: it }; return validCfg(t); }) || null;
   let cur = cfgScore(cfg, key).score;
   for (let iter = 0; iter < 30; iter++) {
     let best = null;
@@ -884,12 +905,14 @@ function renderBest() {
   }).join("");
   // Armes : seulement la formule retenue (deux mains OU main droite + main gauche), et jamais un emplacement vide pour la classe
   const alts = SLOTS.filter((slot) => !(twoHand ? [161, 17] : [16]).includes(slot.id)).map((slot) => {
-    const list = candidates(slot, { ...opts }).slice(0, slot.pair ? 4 : 3);
+    const k = slot.id === 16 || slot.id === 161 ? "mh" : slot.id === 17 ? "oh" : null;
+    const list = candidates(slot, { ...opts }).filter((x) => !k || weaponStyleOk(x.it, k, key)).slice(0, slot.pair ? 4 : 3);
     if (!list.length && [16, 161, 17, 18].includes(slot.id)) return "";
     const body = list.length ? list.map((x) => itemHtml(x.it, x.s)).join("") : `<div class="meta">Rien de pertinent pour cette spé.</div>`;
     return `<details class="slot"><summary><h3>${slot.name}</h3></summary>${body}</details>`;
   }).join("");
-  const weaponNote = twoHand ? "Arme à deux mains : meilleure que toute combinaison main droite + main gauche pour cette spé."
+  const wst = weaponStyle(key);
+  const weaponNote = wst ? `Spé jouée en ${WEAPON_STYLE_FR[wst]} : les coefficients de la simulation sont calculés ainsi.` : twoHand ? "Arme à deux mains : meilleure que toute combinaison main droite + main gauche pour cette spé."
     : res.cfg.mh ? (DUAL_WIELD.has(profileClass()) && res.cfg.oh?.item_class === 2 ? "Deux armes à une main : meilleur que l'arme à deux mains pour cette spé." : "Arme à une main + main gauche : meilleur que l'arme à deux mains pour cette spé.") : "";
   const extra = {};
   for (const [k, , slotId] of CFG) {
@@ -964,7 +987,9 @@ function analyze() {
   try { d = parseExport($("#exportCode").value); } catch (e) { out.innerHTML = `<p class="down">${esc(e.message)}</p>`; return; }
   try { localStorage.setItem("wf_export", $("#exportCode").value.trim()); } catch { /* */ }
   $("#onboard").hidden = true;
-  // Le personnage exporté fixe la spé, le niveau et la race pour tout le site (Meilleur équipement compris)
+  // Un nouveau personnage importé fixe la spé, le niveau et la race pour tout le site (Meilleur équipement compris).
+  // Un simple recalcul (changement de réglage, démarrage) garde ce que tu as choisi, par exemple niveau 40.
+  if (!analyze.keep) {
   const before = [$("#profile").value, $("#maxlvl").value, $("#race")?.value].join("|");
   if (PROFILES[d.prof]) setProfile(d.prof);
   $("#maxlvl").value = d.level;
@@ -972,6 +997,7 @@ function analyze() {
   if (!analyze.silent && before !== [$("#profile").value, $("#maxlvl").value, $("#race")?.value].join("|")) {
     try { localStorage.setItem("wf_profile", $("#profile").value); localStorage.setItem("wf_lvl", $("#maxlvl").value); localStorage.setItem("wf_race", $("#race")?.value || ""); } catch { /* */ }
     SCORE_CACHE.clear(); setTimeout(() => { renderBest(); renderSearch(); }, 0);
+  }
   }
   const key = $("#profile").value;
   const p = PROFILES[key];
@@ -1131,7 +1157,7 @@ function rerender() {
   clearTimeout(renderTimer);
   renderTimer = setTimeout(() => {
     renderBest(); renderSearch();
-    if ($("#charResult").innerHTML && $("#exportCode").value.trim()) { analyze.silent = true; analyze(); analyze.silent = false; }
+    if ($("#charResult").innerHTML && $("#exportCode").value.trim()) { analyze.silent = analyze.keep = true; analyze(); analyze.silent = analyze.keep = false; }
   }, 30);
 }
 
@@ -1183,7 +1209,7 @@ async function main() {
     try { $("#exportCode").value = (await navigator.clipboard.readText()).trim(); analyze(); } catch { $("#exportCode").focus(); }
   });
   rerender();
-  if ($("#exportCode").value.trim()) { analyze.silent = true; analyze(); analyze.silent = false; }
+  if ($("#exportCode").value.trim()) { analyze.silent = analyze.keep = true; analyze(); analyze.silent = analyze.keep = false; }
   if (typeof guildInit === "function") guildInit();
 }
 main();

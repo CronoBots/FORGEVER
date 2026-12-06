@@ -111,7 +111,7 @@ function gGain(m, it, ctx) {
   let best = null;
   for (const [k, si] of CFG) {
     const slot = si === null ? MH_SLOT : SLOTS[si];
-    if (!fitsSlot(it, slot, m.class)) continue;
+    if (!fitsSlot(it, slot, m.class) || !weaponStyleOk(it, k, ctx.key)) continue;
     const t = { ...ctx.cfg, [k]: it };
     if (k === "mh" && it.inventory_type === "TWOHWEAPON") t.oh = null;
     if (k === "oh" && ctx.cfg.mh?.inventory_type === "TWOHWEAPON") continue;

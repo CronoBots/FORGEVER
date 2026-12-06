@@ -91,21 +91,21 @@ local function healer(t) return t end
 local function tank(t) t.hit = "melee"; t.dps = "melee"; t.threat = true; return t end
 
 -- Guerrier
-P.WARRIOR_ARMS = melee{ class = "WARRIOR", name = "Guerrier – Armes",
+P.WARRIOR_ARMS = melee{ weapons = "2h", class = "WARRIOR", name = "Guerrier – Armes",
   w = { AP = 1, STR = 2.16, AGI = 1.917, CRIT = 35.225, HIT = 12.362, DPS = 14 } }
-P.WARRIOR_FURY = melee{ class = "WARRIOR", name = "Guerrier – Fureur (2 armes)",
+P.WARRIOR_FURY = melee{ weapons = "dw", class = "WARRIOR", name = "Guerrier – Fureur (2 armes)",
   w = { AP = 1, STR = 2.16, AGI = 2.059, CRIT = 38.116, HIT = 21.463, HASTE = 20.103, DPS = 14 } }
-P.WARRIOR_FURY_2H = melee{ class = "WARRIOR", name = "Guerrier – Fureur (deux mains)",
+P.WARRIOR_FURY_2H = melee{ weapons = "2h", class = "WARRIOR", name = "Guerrier – Fureur (deux mains)",
   w = { AP = 1, STR = 2.24, AGI = 2.084, CRIT = 37.982, HIT = 13.546, HASTE = 19.362, DPS = 14 } }
-P.WARRIOR_PROT = tank{ class = "WARRIOR", name = "Guerrier – Protection (menace)",
+P.WARRIOR_PROT = tank{ weapons = "shield", class = "WARRIOR", name = "Guerrier – Protection (menace)",
   w = { AP = 1, STR = 2.206, AGI = 0.836, CRIT = 23.668, HIT = 45.511, HASTE = 12.209, STA = 0.2, DPS = 14 } }
 
 -- Paladin
 P.PALADIN_HOLY = healer{ class = "PALADIN", name = "Paladin – Sacré",
   w = { HEAL = 1, SP = 1, INT = 2.682, MP5 = 2.704, CRIT = 23.538, SPI = 0.501 } }
-P.PALADIN_PROT = tank{ class = "PALADIN", name = "Paladin – Protection (menace)",
+P.PALADIN_PROT = tank{ weapons = "shield", class = "PALADIN", name = "Paladin – Protection (menace)",
   w = { AP = 1, STR = 2.399, AGI = 1.692, CRIT = 46.106, HIT = 72.889, HASTE = 26.11, DPS = 14 } }
-P.PALADIN_RET = melee{ class = "PALADIN", name = "Paladin – Vindicte",
+P.PALADIN_RET = melee{ weapons = "2h", class = "PALADIN", name = "Paladin – Vindicte",
   w = { AP = 1, STR = 2.4, AGI = 1.777, CRIT = 32.355, HIT = 0, HASTE = 35.206, DPS = 14 } }
 P.PALADIN_SHOCK = melee{ class = "PALADIN", name = "Paladin – Shockadin (Horion sacré)",
   w = { AP = 1, STR = 2.46, AGI = 1.802, CRIT = 32.47, HIT = 46.303, HASTE = 45.531, DPS = 14 } }
@@ -241,6 +241,10 @@ ns.LOC_SLOTS = {
 ns.MH_LOCS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true }
 ns.OH_LOCS = { INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true }
 ns.TWOH_LOCS = { INVTYPE_2HWEAPON = true }
+-- Style d'armes d'une spé (champ « weapons » du profil) : « 2h » arme à deux mains, « dw » deux armes, « shield » arme + bouclier.
+-- Les coefficients de WoWSims sont simulés avec ce style : comparer deux armes à une arme à deux mains avec les mêmes
+-- coefficients avantagerait à tort les deux armes (deux fois plus de statistiques). Sans style : la meilleure combinaison.
+ns.WEAPON_STYLE_FR = { ["2h"] = "arme à deux mains", dw = "deux armes à une main", shield = "arme à une main et bouclier" }
 ns.RANGED_LOCS = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true }
 -- Emplacements qu'une classe peut équiper sans en tirer profit : une arme de jet ne sert pas aux tirs du chasseur
 -- (Tir automatique et techniques de chasseur : arc, fusil ou arbalète)

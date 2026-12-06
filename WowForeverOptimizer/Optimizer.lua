@@ -190,6 +190,18 @@ function ns:ComputeBestSet()
   if mh and ns.MH_LOCS[mh.loc] then table.insert(mhList, 1, mh) end
   if oh then table.insert(ohList, 1, oh) end
   if mh and ns.TWOH_LOCS[mh.loc] then table.insert(twoList, 1, mh) end
+  -- Style d'armes de la spé (Armes et Fureur deux mains : arme à deux mains ; Fureur : deux armes ; tanks : bouclier)
+  local style = ns.PROFILES[key] and ns.PROFILES[key].weapons
+  if style == "2h" then
+    if #twoList > 0 then mhList, ohList = {}, {} end
+  elseif style == "dw" or style == "shield" then
+    twoList = {}
+    local keepOH = {}
+    for _, it in ipairs(ohList) do
+      if (style == "dw" and (it.loc == "INVTYPE_WEAPON" or it.loc == "INVTYPE_WEAPONOFFHAND")) or (style == "shield" and it.loc == "INVTYPE_SHIELD") then keepOH[#keepOH + 1] = it end
+    end
+    ohList = keepOH
+  end
 
   local bestTwo, bestTwoScore = nil, -1
   for _, it in ipairs(twoList) do
