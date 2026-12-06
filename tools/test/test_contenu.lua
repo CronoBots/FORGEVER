@@ -107,3 +107,13 @@ for _, v in ipairs({ "log", "content", "members" }) do
   for _, r in ipairs(WFOHubFrame.rows or {}) do if r._shown and not r.isHead then n = n + 1 end end
   check(ok and n > 0 and not clean(WFOHubFrame.free._text):find("Erreur"), "guilde > banque > " .. v .. " : " .. n .. " lignes")
 end
+-- Prix avec les pièces du jeu ; meilleur achat pour un budget
+check(ns.MoneyText(1234567):find("UI%-GoldIcon") and ns.MoneyText(1234567):find("^123") and ns.MoneyText(50):find("^50"), "prix avec les pièces : " .. ns.MoneyText(1234567))
+local data = ns:AHData()
+data.prices = { [22673] = { p = 900000, n = 1 }, [13340] = { p = 3000000, n = 2 } }
+data.t = time()
+local plan, used, gain = ns:AHBudgetPlan(1000000)
+check(used <= 1000000, ("budget 100 po : %d objet(s), %s dépensés, +%.1f"):format(#plan, ns.MoneyText(used), gain))
+ns.db.ahBudget = 100
+local ok = pcall(ns.ShowHub, ns, "ah")
+check(ok and not clean(WFOHubFrame.free._text):find("Erreur"), "page HV avec budget : " .. clean(WFOHubFrame.rows[1] and WFOHubFrame.rows[1].head._text or ""))

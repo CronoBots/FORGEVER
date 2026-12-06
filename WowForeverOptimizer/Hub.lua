@@ -1391,21 +1391,56 @@ PAGE_FUNCS.upgrades = function()
   showRows(list, "Aucune amélioration dans cette catégorie.")
 end
 
+-- Budgets proposés (en pièces d'or) ; 0 = sans limite
+local AH_BUDGETS = { 0, 10, 25, 50, 100, 250, 500, 1000 }
 PAGE_FUNCS.ah = function()
   local ups, t = ns:AHUpgrades()
+  local budget = (ns.db.ahBudget or 0) * 10000
+  local byValue = ns.db.ahSort == "value"
   hub.pageTitle:SetText("Hôtel des ventes")
-  hub.pageSub:SetText(ns:IsAHOpen() and "Hôtel des ventes ouvert : lance le scan pour lire les objets équipables en vente."
+  hub.pageSub:SetText((ns:IsAHOpen() and "Hôtel des ventes ouvert : lance le scan pour lire les objets équipables en vente."
     or ((t and t > 0) and ("Dernier scan : " .. date("%d/%m à %H:%M", t) .. ". Ouvre l'hôtel des ventes pour le mettre à jour.")
     or "Ouvre l'hôtel des ventes (commissaire-priseur), puis lance le scan."))
+    .. " Choisis ton budget : l'addon propose le meilleur achat qui y tient.")
   clearToolbar()
-  local b = toolButton(1, ns:IsScanning() and "Scan en cours…" or "Scanner l'hôtel des ventes", 190, function() ns:ScanAH() end, ns:IsAHOpen())
+  local b = toolButton(1, ns:IsScanning() and "Scan en cours…" or "Scanner", 90, function() ns:ScanAH() end, ns:IsAHOpen())
   b:SetUsable(ns:IsAHOpen() and not ns:IsScanning())
-  if ns.ahStatus then toolButton(2, ns.ahStatus, 220, function() end) end
-  local list = {}
-  for _, x in ipairs(ups) do
+  toolButton(2, "Budget : " .. ((ns.db.ahBudget or 0) > 0 and ns.MoneyText(budget) or "illimité"), 140, function()
+    local cur, nxt = ns.db.ahBudget or 0, 1
+    for i, v in ipairs(AH_BUDGETS) do if v == cur then nxt = i % #AH_BUDGETS + 1 end end
+    ns.db.ahBudget = AH_BUDGETS[nxt]; resetScroll(); ns:ShowHub("ah")
+  end)
+  toolButton(3, byValue and "Tri : meilleur rapport gain / prix" or "Tri : plus gros gain", 170, function()
+    ns.db.ahSort = byValue and "gain" or "value"; resetScroll(); ns:ShowHub("ah")
+  end)
+  if ns.ahStatus then toolButton(4, ns.ahStatus, 200, function() end) end
+  local function row(x, prefix)
     local wish = ns:Wishlist()[x.id]
-    list[#list + 1] = { id = x.id, link = x.link, sub = (wish and "|cffffd100Liste de souhaits|r · " or "") .. ns.MoneyText(x.price) .. ((x.count or 1) > 1 and (" · " .. x.count .. " en vente") or "") .. " · vs " .. (x.where or ""),
-      right = string.format("+%.1f", x.gain), rightColor = { 0.12, 1, 0.2 }, right2 = string.format("+%.0f %%", x.pct), pct = x.pct }
+    local perGold = x.price and x.price > 0 and (x.gain / (x.price / 10000)) or nil
+    return { id = x.id, link = x.link, sub = (prefix or "") .. (wish and "|cffffd100Liste de souhaits|r · " or "") .. ns.MoneyText(x.price)
+        .. ((x.count or 1) > 1 and (" · " .. x.count .. " en vente") or "") .. " · vs " .. (x.where or ""),
+      right = string.format("+%.1f", x.gain), rightColor = { 0.12, 1, 0.2 },
+      right2 = string.format("+%.0f %%", x.pct) .. (perGold and string.format(" · %.1f/po", perGold) or ""), pct = x.pct }
+  end
+  local list = {}
+  -- Meilleur achat pour le budget (un objet par emplacement)
+  if budget > 0 and #ups > 0 then
+    local plan, used, gain = ns:AHBudgetPlan(budget)
+    if #plan > 0 then
+      list[#list + 1] = { header = string.format("Meilleur achat pour %s : +%.1f pour %s", ns.MoneyText(budget), gain, ns.MoneyText(used)), count = #plan }
+      for _, x in ipairs(plan) do list[#list + 1] = row(x) end
+    end
+  end
+  -- Toutes les offres dans le budget (prix unitaire)
+  local all = {}
+  for _, x in ipairs(ups) do if budget == 0 or (x.price and x.price <= budget) then all[#all + 1] = x end end
+  if byValue then
+    table.sort(all, function(a, c) return a.gain / math.max(1, a.price or 1) > c.gain / math.max(1, c.price or 1) end)
+  end
+  list[#list + 1] = { header = budget > 0 and ("Toutes les améliorations à " .. ns.MoneyText(budget) .. " ou moins") or "Toutes les améliorations en vente", count = #all }
+  for i, x in ipairs(all) do
+    if i > 200 then break end
+    list[#list + 1] = row(x)
   end
   showRows(list, (t and t > 0) and "Aucune amélioration en vente au dernier scan." or "Pas encore de scan.")
 end

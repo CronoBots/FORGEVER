@@ -18,16 +18,20 @@ function ns:AHData()
   return self.db.ah[k]
 end
 
+-- Prix avec les pièces du jeu (or, argent, cuivre), comme dans les fenêtres de Blizzard
+local COIN = {
+  g = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t",
+  s = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t",
+  c = "|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t",
+}
 function ns.MoneyText(copper)
   copper = math.floor(tonumber(copper) or 0)
-  if GetCoinTextureString then
-    local ok, s = pcall(GetCoinTextureString, copper)
-    if ok and ns.isStr(s) then return s end
-  end
   local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
-  if g > 0 then return string.format("%d po %d pa", g, s) end
-  if s > 0 then return string.format("%d pa %d pc", s, c) end
-  return c .. " pc"
+  local parts = {}
+  if g > 0 then parts[#parts + 1] = (BreakUpLargeNumbers and BreakUpLargeNumbers(g) or tostring(g)) .. COIN.g end
+  if s > 0 or (g > 0 and c > 0) then parts[#parts + 1] = s .. COIN.s end
+  if c > 0 or #parts == 0 then parts[#parts + 1] = c .. COIN.c end
+  return table.concat(parts, " ")
 end
 
 function ns:IsAHOpen()
@@ -221,6 +225,33 @@ function ns:AHUpgrades()
   end
   table.sort(out, function(a, b) return a.gain > b.gain end)
   return out, data.t
+end
+
+-- Meilleur achat pour un budget total : un objet par emplacement (deux pour les doigts et les bijoux, une seule
+-- arme), en prenant d'abord les plus gros gains qui tiennent dans ce qui reste du budget
+local GROUP_OF = {}
+for _, g in ipairs(ns.ITEM_GROUPS or {}) do
+  for loc in pairs(g.locs) do
+    local k = (g.key == "mh" or g.key == "oh") and "weapon" or g.key
+    if not GROUP_OF[loc] or k ~= "weapon" then GROUP_OF[loc] = k end
+  end
+end
+function ns:AHBudgetPlan(budget)
+  local ups = self:AHUpgrades()
+  local room = { finger = 2, trinket = 2 }
+  local taken, used, gain, plan = {}, 0, 0, {}
+  local seen = {}
+  for _, x in ipairs(ups) do
+    local loc = x.d and x.d.loc or (x.link and ns.GetEquipLoc(x.link))
+    local g = loc and GROUP_OF[loc] or "?"
+    if not seen[x.id] and (taken[g] or 0) < (room[g] or 1) and x.price and used + x.price <= budget then
+      taken[g] = (taken[g] or 0) + 1
+      seen[x.id] = true
+      used, gain = used + x.price, gain + x.gain
+      plan[#plan + 1] = x
+    end
+  end
+  return plan, used, gain
 end
 
 -- Prix le plus bas vu à l'hôtel des ventes pour un objet (nil si jamais vu)
