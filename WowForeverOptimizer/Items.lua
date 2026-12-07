@@ -326,6 +326,27 @@ function ns:WearableIndex()
   return idx
 end
 
+-- Base du classement : tout l'équipement du jeu sorti à ce jour que ta classe peut porter au niveau maximum
+-- (sans tenir compte de ton niveau, de ton rang JcJ ni de ce que tu portes) : un classement fixe pour la spé
+function ns:RankIndex()
+  local today = date("%Y-%m-%d")
+  local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
+  local _, class = UnitClass("player")
+  local idx = self._rankIdx
+  if idx and idx.today == today and idx.class == class then return idx end
+  idx = { today = today, class = class, byLoc = {} }
+  for id in pairs(ns.ITEMS_DB or {}) do
+    local d = ns.DBItem(id)
+    if d and d.loc and d.src ~= "" and self:CanWear(d, maxLvl) and self:IsOpen(d, today) then
+      local l = idx.byLoc[d.loc]
+      if not l then l = {}; idx.byLoc[d.loc] = l end
+      l[#l + 1] = d
+    end
+  end
+  self._rankIdx = idx
+  return idx
+end
+
 -- Classement d'un objet parmi tous les objets du jeu de son emplacement que tu peux porter et obtenir,
 -- selon le score de ta spé (1 = le meilleur). Classements mis en cache par emplacement.
 local RANK_GROUPS = {}
@@ -349,13 +370,15 @@ function ns:SlotRank(link, key, mine)
   for _, gg in ipairs(RANK_GROUPS) do if gg.locs[loc] then g = gg; break end end
   if not g then return nil end
   local cache = self._slotRank
-  if not cache or cache.gen ~= self.gen or cache.key ~= key then cache = { gen = self.gen, key = key, groups = {} }; self._slotRank = cache end
+  -- Classement fixe : ne change qu'avec la spé, les poids ou le jour (contenu ouvert), pas avec ton équipement
+  local wv = ns.WEIGHTS_SOURCE or ""
+  if not cache or cache.key ~= key or cache.wv ~= wv or cache.day ~= date("%Y-%m-%d") then cache = { key = key, wv = wv, day = date("%Y-%m-%d"), groups = {} }; self._slotRank = cache end
   local scores = cache.groups[g.key]
   if not scores then
     -- Valeur propre de chaque objet pour la spé : ne dépend pas du reste de l'équipement (toucher déjà porté,
     -- bonus d'ensemble), pour que le classement d'un objet reste le même quoi que tu portes
     scores = {}
-    local idx = self:WearableIndex()
+    local idx = self:RankIndex()
     local seen = {}
     for l in pairs(g.locs) do
       for _, d in ipairs(idx.byLoc[l] or {}) do

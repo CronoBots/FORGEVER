@@ -987,16 +987,25 @@ local function buildArmory(f)
   local a = CreateFrame("Frame", nil, f.body)
   a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
   a:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", -(DETAIL_W + DETAIL_GAP), 0)
-  -- Décor du personnage : fond de la cabine d'essayage du jeu selon la race (repli : aucun)
+  -- Présentation façon armurerie : en-tête (nom, niveau, spé), cadre sombre, décor de la race entre les
+  -- deux colonnes de pièces, personnage en grand, armes en bas sur le décor
+  a.panel = a:CreateTexture(nil, "BACKGROUND", nil, -4); a.panel:SetAllPoints(); a.panel:SetTexture(WHITE)
+  a.panel:SetVertexColor(0.035, 0.04, 0.05, 0.85)
+  a.panelEdge = {}
+  for k, pt in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 }, { "TOPLEFT", "BOTTOMLEFT", 1, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 1, nil } }) do
+    local t = a:CreateTexture(nil, "BORDER"); t:SetTexture(WHITE); t:SetPoint(pt[1]); t:SetPoint(pt[2])
+    if pt[3] then t:SetWidth(pt[3]) else t:SetHeight(pt[4]) end
+    a.panelEdge[k] = t
+  end
+  a.header = text(a, "GameFontNormal", 14, "medium"); a.header:SetPoint("TOP", 0, -8); a.header:SetJustifyH("CENTER")
   a.backdrop = a:CreateTexture(nil, "BACKGROUND", nil, -2)
-  a.backdrop:SetPoint("TOPLEFT", 72, -18); a.backdrop:SetPoint("BOTTOMRIGHT", -72, 50)
+  a.backdrop:SetPoint("TOPLEFT", 66, -32); a.backdrop:SetPoint("BOTTOMRIGHT", -66, 8)
   a.backdropShade = a:CreateTexture(nil, "BACKGROUND", nil, -1)
   a.backdropShade:SetAllPoints(a.backdrop); a.backdropShade:SetTexture(WHITE)
-  a.halo = a:CreateTexture(nil, "BACKGROUND"); a.halo:SetTexture(MEDIA .. "glow"); a.halo:SetSize(330, 330); a.halo:SetPoint("CENTER", 0, 10)
-  a.floor = a:CreateTexture(nil, "BACKGROUND", nil, 1); a.floor:SetTexture(MEDIA .. "glow"); a.floor:SetSize(220, 44); a.floor:SetPoint("BOTTOM", 0, 52)
-  a.floor:SetVertexColor(0, 0, 0, 0.6)
+  a.halo = a:CreateTexture(nil, "BACKGROUND"); a.halo:Hide()
+  a.floor = a:CreateTexture(nil, "BACKGROUND", nil, 1); a.floor:Hide()
   local m = CreateFrame("DressUpModel", nil, a)
-  m:SetPoint("TOPLEFT", 72, -20); m:SetPoint("BOTTOMRIGHT", -72, 52)
+  m:SetPoint("TOPLEFT", 66, -32); m:SetPoint("BOTTOMRIGHT", -66, 60)
   m:EnableMouse(true)
   m.facing = 0
   -- Glisser pour tourner le personnage
@@ -1011,20 +1020,31 @@ local function buildArmory(f)
     pcall(self.SetFacing, self, self.facing)
   end)
   a.model = m
-  a.summary = text(a, "GameFontHighlightSmall", 11, "medium"); a.summary:SetPoint("TOP", 0, -2); a.summary:SetJustifyH("CENTER")
+  a.summary = text(a, "GameFontHighlightSmall", 11, "medium"); a.summary:SetPoint("BOTTOMRIGHT", a.backdrop, "BOTTOMRIGHT", -8, 6); a.summary:SetJustifyH("RIGHT")
   a.slots = {}
   a.over = CreateFrame("Frame", nil, a)
   a.over:SetAllPoints(a)
   a.over:SetFrameLevel((m:GetFrameLevel() or 1) + 5)
-  for i, slot in ipairs(ARMORY_LEFT) do
-    local b = makeSlot(a, slot, "left"); b:SetPoint("TOPLEFT", 0, -(i - 1) * 46); a.slots[slot] = b
+  for _, slot in ipairs(ARMORY_LEFT) do a.slots[slot] = makeSlot(a, slot, "left") end
+  for _, slot in ipairs(ARMORY_RIGHT) do a.slots[slot] = makeSlot(a, slot, "right") end
+  for _, slot in ipairs(ARMORY_BOTTOM) do a.slots[slot] = makeSlot(a, slot, "bottom") end
+  -- Placement selon la hauteur disponible : pièces de 44 px, écart réparti sur la colonne
+  a.layout = function()
+    local H = a:GetHeight()
+    if not (ns.isNum(H) and H > 200) then H = 470 end
+    local size = 44
+    local step = math.max(size + 2, math.min(58, (H - 32 - 10) / 8))
+    for i, slot in ipairs(ARMORY_LEFT) do
+      local b = a.slots[slot]; b:SetSize(size, size); b:ClearAllPoints(); b:SetPoint("TOPLEFT", a, "TOPLEFT", 10, -32 - (i - 1) * step)
+    end
+    for i, slot in ipairs(ARMORY_RIGHT) do
+      local b = a.slots[slot]; b:SetSize(size, size); b:ClearAllPoints(); b:SetPoint("TOPRIGHT", a, "TOPRIGHT", -10, -32 - (i - 1) * step)
+    end
+    for i, slot in ipairs(ARMORY_BOTTOM) do
+      local b = a.slots[slot]; b:SetSize(size, size); b:ClearAllPoints(); b:SetPoint("BOTTOM", a, "BOTTOM", (i - 2) * 64, 14)
+    end
   end
-  for i, slot in ipairs(ARMORY_RIGHT) do
-    local b = makeSlot(a, slot, "right"); b:SetPoint("TOPRIGHT", 0, -(i - 1) * 46); a.slots[slot] = b
-  end
-  for i, slot in ipairs(ARMORY_BOTTOM) do
-    local b = makeSlot(a, slot, "bottom"); b:SetPoint("BOTTOM", (i - 2) * 60, 16); a.slots[slot] = b
-  end
+  a.layout()
   a:Hide()
   return a
 end
@@ -1051,14 +1071,14 @@ local function updateArmory()
       local _, q = itemName(id, link)
       local qc = QCOLOR[q or 1] or QCOLOR[1]
       b.icon:SetTexture(itemIcon(id, link)); b.border:SetVertexColor(qc[1], qc[2], qc[3], 1)
-      b.ilvl:SetText(ns.GetItemLevel(link) or "")
+      b.ilvl:SetText("") -- niveau d'objet dans l'infobulle (présentation épurée, comme une armurerie)
     else
       b.icon:SetTexture(b.emptyTex); b.border:SetVertexColor(rgb(s.border)); b.ilvl:SetText("")
     end
     local locked = ns.SLOT_NAMES[slot] and ns:IsLocked(slot)
     b.icon:SetDesaturated(locked and true or false)
     local x = advice[slot]
-    if x and x.status == "missing" then b.dot:Show() else b.dot:Hide() end
+    b.dot:Hide() -- la case « + » à côté de la pièce le dit déjà
     -- Case d'enchantement : l'enchantement posé, ou « + » quand quelque chose d'utile manque
     local e = b.ench
     local curId = link and ns.GetEnchantID(link) or 0
@@ -1090,7 +1110,14 @@ local function updateArmory()
     else b.gain:SetText(""); b.gainBg:Hide() end
     if hub.selKey == "slot:" .. slot then b.glow:SetVertexColor(acc[1], acc[2], acc[3], 0.55); b.glow:Show() else b.glow:Hide() end
   end
-  a.halo:SetVertexColor(acc[1], acc[2], acc[3], 0.12)
+  if a.layout then a.layout() end
+  for _, t in ipairs(a.panelEdge or {}) do t:SetVertexColor(rgb(s.border)) end
+  local _, cls = UnitClass("player")
+  local cc = (C_ClassColor and C_ClassColor.GetClassColor and cls and C_ClassColor.GetClassColor(cls)) or nil
+  local spec = (ns:GetProfile() or {}).name or ""
+  spec = spec:gsub("^[^–-]+[–-]%s*", "")
+  a.header:SetText(string.format("%s%s|r   |cffd8d8d8Niveau %d  ·  %s|r", cc and ("|cff%02x%02x%02x"):format(math.floor(cc.r * 255), math.floor(cc.g * 255), math.floor(cc.b * 255)) or "|cffffd100",
+    UnitName("player") or "", UnitLevel("player") or 0, spec))
   if not a.backdropSet then
     a.backdropSet = true
     local _, race = UnitRace("player")
@@ -1124,7 +1151,7 @@ local function updateArmory()
   pcall(a.model.SetUnit, a.model, "player")
   local okP, p = pcall(ns.Progress, ns)
   if okP and p then
-    a.summary:SetText(string.format("iLvl moyen %.1f  ·  %.0f %% du meilleur possible en jeu", p.ilvl or 0, p.pct or 0))
+    a.summary:SetText(string.format("iLvl %.1f  ·  %.0f %% du meilleur possible", p.ilvl or 0, p.pct or 0))
     a.summary:SetTextColor(rgb(s.muted))
   end
 end
