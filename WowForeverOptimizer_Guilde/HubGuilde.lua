@@ -519,7 +519,8 @@ local function gOpen(key)
 end
 local function groupRow(key, title, icon, color, sub, count, open)
   return { key = key, title = title, titleColor = color, icon = icon, quality = 1, sub = sub,
-    right = tostring(count), right2 = open and "replier" or "déplier",
+    right = tostring(count),
+    right2 = open and "|TInterface\\Buttons\\UI-MinusButton-Up:16:16|t" or "|TInterface\\Buttons\\UI-PlusButton-Up:16:16|t",
     tip = open and "Clic : replier" or "Clic : déplier",
     onClick = function() hub.gOpenT = hub.gOpenT or {}; hub.gOpenT[key] = not open; ns:ShowHub("guild") end }
 end
@@ -582,15 +583,24 @@ GUILD_TABS.crafts = function()
       end
       local ws = byProf[prof]
       table.sort(ws, function(a, b) if (a.r or 0) ~= (b.r or 0) then return (a.r or 0) > (b.r or 0) end return a.name < b.name end)
-      local maxed, best = 0, {}
+      local maxed, known, specs = 0, 0, {}
       for _, w in ipairs(ws) do
         if (w.r or 0) >= 300 then maxed = maxed + 1 end
-        if #best < 4 then best[#best + 1] = ns.ShortName(w.name) end
+        if (w.r or 0) > 1 then known = known + 1 end
+        if ns.isStr(w.s) and w.s ~= "" then specs[w.s] = (specs[w.s] or 0) + 1 end
       end
+      local sp = {}
+      for k, n in pairs(specs) do sp[#sp + 1] = "|cffffd100" .. k .. "|r" .. (n > 1 and (" ×" .. n) or "") end
+      table.sort(sp)
+      local top = ws[1] and (ws[1].r or 0) > 1 and ("meilleur : " .. ns.ShortName(ws[1].name) .. " " .. ws[1].r) or nil
+      local parts = { #ws .. " artisan" .. (#ws > 1 and "s" or "") }
+      if maxed > 0 then parts[#parts + 1] = "|cff4dff66" .. maxed .. " au maximum|r" end
+      if top then parts[#parts + 1] = top end
+      if #sp > 0 then parts[#parts + 1] = table.concat(sp, ", ") end
+      if known < #ws then parts[#parts + 1] = "|cff9a9a9aniveau connu : " .. known .. " / " .. #ws .. "|r" end
       local open = gOpen("prof:" .. prof)
       list[#list + 1] = groupRow("prof:" .. prof, prof, PROF_ICONS[prof] or "Interface\\Icons\\INV_Misc_Note_01", nil,
-        #ws .. " artisan" .. (#ws > 1 and "s" or "") .. (maxed > 0 and (" · |cff4dff66" .. maxed .. " au maximum|r") or "") .. " · " .. table.concat(best, ", ") .. (#ws > 4 and "…" or ""),
-        #ws, open)
+        table.concat(parts, " · "), #ws, open)
       if open then
         for _, w in ipairs(ws) do
           local n = 0
@@ -1007,7 +1017,7 @@ PAGE_FUNCS.guild = function()
       specs = "Spécialisation de combat de chaque personnage (fiches de l'addon). Clic sur une spécialisation : ses personnages, en ligne d'abord.",
       crafts = hub.gRecipes and "Recettes connues. Tape un nom dans la recherche en haut pour filtrer." or ({
         cd = hub.pageSub:GetText() })[hub.gCraftView or "list"]
-        or "Clic sur un métier : ses artisans (du plus haut niveau au plus bas) · clic sur un artisan : ses recettes · clic droit : sa fiche. Recherche en haut : qui sait fabriquer un objet.",
+        or "Métier : ses artisans · artisan : ses recettes · clic droit : sa fiche. Niveaux connus pour les membres avec l'addon.",
       gear = "Équipement des membres avec l'addon : niveau d'objet, avancement vers le meilleur possible, pièces sans enchantement ou renfort. Clic : sa fiche.",
       att = "Clés et harmonisations des personnages niveau 55+, avec l'étape atteinte. Clic : ta chaîne · clic droit : corriger ton statut.",
       classes = "Personnages par classe. Clic sur une classe : ses personnages, en ligne d'abord, avec spécialisation, rôle et iLvl.",
