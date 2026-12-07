@@ -170,11 +170,16 @@ function ns:RecipeCost(key)
     local c = self:ItemCost(id)
     local line = { id = id, name = nameOf(id), n = cnt, cost = c, sub = c.unit and c.unit * cnt or nil }
     if line.sub then out.total = out.total + line.sub else out.missing = out.missing + 1 end
+    -- Tout acheté (hôtel des ventes, ou marchand quand il est moins cher), sans rien fabriquer soi-même
+    local buy = (c.vendor and c.ah) and math.min(c.vendor, c.ah) or c.vendor or c.ah
+    out.buyTotal = (out.buyTotal or 0) + (buy and buy * cnt or 0)
+    if not buy then out.buyMissing = (out.buyMissing or 0) + 1 end
     out.lines[#out.lines + 1] = line
   end
   table.sort(out.lines, function(a, b) return (a.sub or math.huge) > (b.sub or math.huge) end)
   local made = math.max(1, r.m or 1)
   out.unit = out.total / made
+  out.buyUnit = (out.buyTotal or 0) / made
   if type(key) == "number" then
     local p = self:AHPrice(key)
     if p then
@@ -218,14 +223,37 @@ function ns:ComponentAdvice(line)
 end
 
 -- Infobulle d'un objet fabriqué : coût de revient et marge
-function ns:CraftTooltipLine(id)
+-- Renvoie une liste de { gauche, droite } : coût en achetant tous les composants, coût le plus bas, marge
+function ns:CraftTooltipLines(id)
   if not (self.db and self.db.crafts and self.db.crafts[id]) then return nil end
   local rc = self:RecipeCost(id)
-  if not rc or rc.missing > 0 then return nil end
+  if not rc then return nil end
   local M = ns.MoneyText
-  local s = "Fabrication : " .. M(math.floor(rc.unit + 0.5))
-  if rc.margin then s = s .. (rc.margin >= 0 and "  |cff40ff40marge +" or "  |cffff6060marge -") .. M(math.floor(math.abs(rc.margin) + 0.5)) .. "|r" end
-  return s
+  local function m(v) return M(math.floor(v + 0.5)) end
+  local out = {}
+  if (rc.buyMissing or 0) == 0 then
+    out[#out + 1] = { "Composants achetés (HV / marchand)", m(rc.buyUnit) }
+  else
+    out[#out + 1] = { "Composants achetés", string.format("|cffff8000%d sans prix|r — lance « Prix des composants » à l'HV", rc.buyMissing) }
+  end
+  if rc.missing == 0 and (rc.buyMissing or 0) == 0 and rc.unit < rc.buyUnit * 0.99 then
+    out[#out + 1] = { "En fabriquant les sous-composants", "|cff40ff40" .. m(rc.unit) .. "|r" }
+  elseif rc.missing == 0 and (rc.buyMissing or 0) > 0 then
+    out[#out + 1] = { "Coût de fabrication", m(rc.unit) }
+  end
+  if rc.margin then
+    out[#out + 1] = { "Revente à l'HV (après 5 %)", (rc.margin >= 0 and "|cff40ff40marge +" or "|cffff6060marge -") .. m(math.abs(rc.margin)) .. "|r" }
+  end
+  return out
+end
+
+-- Ancienne forme (une ligne), gardée pour les autres appels
+function ns:CraftTooltipLine(id)
+  local l = self:CraftTooltipLines(id)
+  if not l or not l[1] then return nil end
+  local t = {}
+  for _, x in ipairs(l) do t[#t + 1] = x[1] .. " : " .. x[2] end
+  return table.concat(t, "  ·  ")
 end
 
 ---------------------------------------------------------------------------

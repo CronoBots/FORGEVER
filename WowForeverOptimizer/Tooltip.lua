@@ -182,8 +182,11 @@ local function OnTooltipItem(tooltip)
   end
   -- Objet que tu sais fabriquer : coût de revient et marge
   if ns.db and ns.CraftTooltipLine then
-    local okC, line = pcall(ns.CraftTooltipLine, ns, id)
-    if okC and line then head(); tooltip:AddLine("|cffffd100" .. line .. "|r") end
+    local okC, cl = pcall(ns.CraftTooltipLines, ns, id)
+    if okC and cl and #cl > 0 then
+      head()
+      for _, x in ipairs(cl) do dbl("|cffffd100" .. x[1] .. "|r", x[2]) end
+    end
   end
   -- Prix : hôtel des ventes (dernier scan, moyenne), marchand, revente
   if ns.db and ns.AHPrice then

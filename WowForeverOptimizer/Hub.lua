@@ -464,6 +464,11 @@ local function itemDetail(d)
   end
   local price = id and ns.AHPrice and ns:AHPrice(id)
   if price then info.lines[#info.lines + 1] = { "Hôtel des ventes", ns.MoneyText(price) } end
+  -- Objet fabriqué : ce qu'il coûte en achetant tous les composants
+  if id and ns.CraftTooltipLines then
+    local okC, cl = pcall(ns.CraftTooltipLines, ns, id)
+    if okC and cl then for _, x in ipairs(cl) do info.lines[#info.lines + 1] = { x[1], x[2] } end end
+  end
   -- Intelligence ajustée à ton usage du mana (si l'objet en a)
   if db and db.stats and db.stats.INT and ns.ManaFactor then
     local f, n, p = ns:ManaFactor()

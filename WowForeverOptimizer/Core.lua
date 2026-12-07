@@ -150,7 +150,7 @@ end
 ---------------------------------------------------------------------------
 ns.DEFAULT_OPTS = {
   tooltip = true,        -- score dans les infobulles
-  tooltipSpecs = true,   -- comparaison pour les autres spés de la classe
+  tooltipSpecs = false,  -- rang et gain pour les autres spés de la classe (désactivé par défaut : infobulle plus légère)
   bagArrows = true,      -- flèche verte sur les améliorations dans les sacs
   charSheet = true,      -- niveau d'objet et enchantements manquants sur la fiche du personnage
   questReward = true,    -- meilleure récompense de quête
@@ -193,6 +193,8 @@ function ns:InitDB()
   end
   -- v3.6 : marchand automatique par défaut (une seule fois ; ensuite, le choix du joueur est gardé)
   if (db.optsV or 0) < 2 then db.opts.sellJunk = true; db.opts.autoRepair = true; db.optsV = 2 end
+  -- v3.9 : autres spés masquées dans l'infobulle par défaut (une seule fois ; réactivable dans Réglages)
+  if (db.optsV or 0) < 3 then db.opts.tooltipSpecs = false; db.optsV = 3 end
   self.db = db
   self.opts = db.opts
   self.charKey = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")

@@ -3,7 +3,7 @@ local ADDON, ns = ...
 -- Panneau d'options (Échap > Options > AddOns) et fenêtre de secours
 local LABELS = {
   { "tooltip", "Score dans les infobulles des objets" },
-  { "tooltipSpecs", "Infobulle : indiquer si l'objet est meilleur pour une autre spé" },
+  { "tooltipSpecs", "Infobulle : afficher aussi le rang pour les autres spécialisations de ta classe" },
   { "bagArrows", "Flèche verte sur les améliorations dans les sacs" },
   { "charSheet", "Fiche du personnage : niveau d'objet et enchantements manquants" },
   { "questReward", "Conseiller la meilleure récompense de quête" },
