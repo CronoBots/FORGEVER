@@ -1145,6 +1145,7 @@ local function build()
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
   f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
+  f.instView, f.instOff, f.bossOff, f.lootOff = false, 0, 0, 0
   f.ahVendor = false
   f.rareTab, f.rareOpen = "zone", false
   f.talBuild = false
@@ -3222,6 +3223,309 @@ local function itemEntries(list, items, limit, prefix)
   end
 end
 
+
+---------------------------------------------------------------------------
+-- Donjons et raids, façon journal : cartes illustrées, puis boss à gauche et butin en grille à droite.
+-- Illustrations : écrans de chargement du client (identifiants de fichiers du jeu), sinon un fond uni.
+---------------------------------------------------------------------------
+local INST_ART = {
+  [2437] = 131862, [718] = 131882, [1581] = 131833, [209] = 131869, [719] = 131823, [717] = 131870, [721] = 131841,
+  [491] = 131865, [796] = 131852, [722] = 131864, [1337] = 131876, [1176] = 131885, [2100] = 131850, [1477] = 131872,
+  [1584] = 131824, [1583] = 131825, [2557] = 131835, [2017] = 131871, [2057] = 131868, [2717] = 131851, [2677] = 131827,
+  [1977] = 131886, [3429] = 131818, [3428] = 131819, [3456] = 131854,
+  [2159] = "Interface\\EncounterJournal\\UI-EJ-DungeonButton-Onyxia",
+}
+-- Écran de chargement (image 4:3 en haut d'une texture carrée) recadré au format du cadre
+local function setInstArt(tex, zid, w, h)
+  local art = INST_ART[zid]
+  if not art then
+    tex:SetTexture(nil)
+    local a = accent()
+    pcall(tex.SetColorTexture, tex, a[1] * 0.25, a[2] * 0.25, a[3] * 0.3, 1)
+    pcall(tex.SetTexCoord, tex, 0, 1, 0, 1)
+    return false
+  end
+  tex:SetTexture(art)
+  pcall(tex.SetVertexColor, tex, 1, 1, 1, 1)
+  if type(art) == "string" then pcall(tex.SetTexCoord, tex, 0, 0.68, 0, 0.73) return true end
+  -- Image 4:3 : on garde toute la largeur (moins 2 % de bord) et la hauteur qui donne le format du cadre
+  local ratio = (ns.isNum(w) and ns.isNum(h) and h > 0) and (w / h) or 3.4
+  local vh = math.min(0.9, 1.28 / ratio)
+  local cy = 0.52
+  pcall(tex.SetTexCoord, tex, 0.02, 0.98, math.max(0, cy - vh / 2), math.min(1, cy + vh / 2))
+  return true
+end
+
+local function shade(parent, layer, fromA, toA)
+  local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, 2)
+  t:SetTexture("Interface\\Buttons\\WHITE8X8")
+  local ok = CreateColor and pcall(t.SetGradient, t, "VERTICAL", CreateColor(0, 0, 0, toA), CreateColor(0, 0, 0, fromA))
+  if not ok then pcall(t.SetColorTexture, t, 0, 0, 0, (fromA + toA) / 2) end
+  return t
+end
+
+local EDGES = setmetatable({}, { __mode = "k" })
+local function edge(f, c, a)
+  local list = EDGES[f]
+  if not list then list = {}; EDGES[f] = list end
+  for i, pt in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 }, { "TOPLEFT", "BOTTOMLEFT", 1, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 1, nil } }) do
+    local t = list[i]
+    if not t then
+      t = f:CreateTexture(nil, "OVERLAY", nil, 6)
+      t:SetPoint(pt[1]); t:SetPoint(pt[2])
+      if pt[3] then t:SetWidth(pt[3]) else t:SetHeight(pt[4]) end
+      list[i] = t
+    end
+    pcall(t.SetColorTexture, t, c[1], c[2], c[3], a or 1)
+  end
+end
+
+local function buildInstView(f)
+  local v = CreateFrame("Frame", nil, f.body)
+  v:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
+  v:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", 0, 0)
+  v:EnableMouseWheel(true)
+  v.cards, v.bossRows, v.loot = {}, {}, {}
+  v:SetScript("OnMouseWheel", function(self, delta)
+    local x = GetCursorPosition and GetCursorPosition() or 0
+    local sc = self:GetEffectiveScale() or 1
+    local left = self:GetLeft() or 0
+    local key = "instOff"
+    if hub.instSel then key = (x / sc - left) < 262 and "bossOff" or "lootOff" end
+    hub[key] = math.max(0, (hub[key] or 0) - delta)
+    ns:ShowHub("instances")
+  end)
+  -- Bandeau de la fiche : illustration, portrait, nom du boss
+  v.banner = CreateFrame("Frame", nil, v)
+  v.banner.art = v.banner:CreateTexture(nil, "BACKGROUND"); v.banner.art:SetAllPoints()
+  v.banner.shade = shade(v.banner, "ARTWORK", 0.85, 0.35); v.banner.shade:SetAllPoints()
+  v.banner.ring = v.banner:CreateTexture(nil, "OVERLAY", nil, 1); v.banner.ring:SetSize(62, 62); v.banner.ring:SetPoint("LEFT", 12, 0)
+  v.banner.ring:SetTexture(MEDIA .. "circle")
+  v.banner.portrait = v.banner:CreateTexture(nil, "OVERLAY", nil, 2); v.banner.portrait:SetSize(56, 56); v.banner.portrait:SetPoint("CENTER", v.banner.ring, "CENTER")
+  pcall(v.banner.portrait.SetMask, v.banner.portrait, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  v.banner.name = text(v.banner, "GameFontNormalLarge", 18, "bold"); v.banner.name:SetPoint("TOPLEFT", v.banner.ring, "TOPRIGHT", 12, -10)
+  v.banner.sub = text(v.banner, "GameFontHighlightSmall", 12); v.banner.sub:SetPoint("TOPLEFT", v.banner.name, "BOTTOMLEFT", 0, -6)
+  edge(v.banner, skin().border)
+  v.bossHead = text(v, "GameFontNormal", 14, "bold"); v.bossHead:SetPoint("TOPLEFT", 4, -2)
+  v.empty = text(v, "GameFontHighlight", 13); v.empty:SetPoint("TOPLEFT", 274, -110)
+  v:Hide()
+  return v
+end
+
+local function instCard(v, i)
+  local c = v.cards[i]
+  if c then return c end
+  c = CreateFrame("Button", nil, v)
+  c.art = c:CreateTexture(nil, "BACKGROUND"); c.art:SetAllPoints()
+  c.shade = shade(c, "ARTWORK", 0.15, 0.75); c.shade:SetAllPoints()
+  c.band = c:CreateTexture(nil, "ARTWORK", nil, 3); c.band:SetPoint("TOPLEFT"); c.band:SetPoint("TOPRIGHT"); c.band:SetHeight(34)
+  pcall(c.band.SetColorTexture, c.band, 0, 0, 0, 0.35)
+  c.name = text(c, "GameFontNormalLarge", 16, "bold"); c.name:SetPoint("TOPLEFT", 12, -9); c.name:SetPoint("RIGHT", c, "RIGHT", -120, 0)
+  pcall(c.name.SetShadowOffset, c.name, 1, -1)
+  c.tag = text(c, "GameFontHighlightSmall", 11, "medium"); c.tag:SetPoint("TOPRIGHT", -12, -12); c.tag:SetJustifyH("RIGHT")
+  c.lvl = text(c, "GameFontHighlightSmall", 12, "medium"); c.lvl:SetPoint("BOTTOMLEFT", 12, 9)
+  c.ups = text(c, "GameFontHighlightSmall", 12, "medium"); c.ups:SetPoint("BOTTOMRIGHT", -12, 9); c.ups:SetJustifyH("RIGHT")
+  for _, t in ipairs({ c.name, c.tag, c.lvl, c.ups }) do pcall(t.SetShadowOffset, t, 1, -1) end
+  c:SetScript("OnEnter", function(self) edge(self, accent(), 1) end)
+  c:SetScript("OnLeave", function(self) edge(self, skin().border, 1) end)
+  c:SetScript("OnClick", function(self)
+    if not self.zid then return end
+    hub.instSel = self.zid; hub.instTab = "boss"; hub.instBoss = false; hub.bossOff, hub.lootOff = 0, 0
+    resetScroll(); ns:ShowHub("instances")
+  end)
+  v.cards[i] = c
+  return c
+end
+
+local function bossRow(v, i)
+  local r = v.bossRows[i]
+  if r then return r end
+  r = CreateFrame("Button", nil, v)
+  r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
+  r.bar = r:CreateTexture(nil, "ARTWORK"); r.bar:SetPoint("TOPLEFT"); r.bar:SetPoint("BOTTOMLEFT"); r.bar:SetWidth(3)
+  r.ring = r:CreateTexture(nil, "ARTWORK", nil, 1); r.ring:SetTexture(MEDIA .. "circle"); r.ring:SetSize(40, 40); r.ring:SetPoint("LEFT", 10, 0)
+  r.icon = r:CreateTexture(nil, "ARTWORK", nil, 2); r.icon:SetSize(36, 36); r.icon:SetPoint("CENTER", r.ring, "CENTER")
+  pcall(r.icon.SetMask, r.icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  r.name = text(r, "GameFontHighlight", 13, "medium"); r.name:SetPoint("TOPLEFT", r.ring, "TOPRIGHT", 10, -3); r.name:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+  r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
+  r:SetScript("OnEnter", function(self) if not self.sel then pcall(self.bg.SetColorTexture, self.bg, rgb(skin().hover)) end end)
+  r:SetScript("OnLeave", function(self) if not self.sel then pcall(self.bg.SetColorTexture, self.bg, rgb(skin().row)) end end)
+  r:SetScript("OnClick", function(self) hub.instBoss = self.npc; hub.lootOff = 0; ns:ShowHub("instances") end)
+  v.bossRows[i] = r
+  return r
+end
+
+local function lootCell(v, i)
+  local c = v.loot[i]
+  if c then return c end
+  c = CreateFrame("Button", nil, v)
+  c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  c.bg = c:CreateTexture(nil, "BACKGROUND"); c.bg:SetAllPoints()
+  c.qb = c:CreateTexture(nil, "ARTWORK"); c.qb:SetSize(38, 38); c.qb:SetPoint("LEFT", 6, 0)
+  c.icon = c:CreateTexture(nil, "ARTWORK", nil, 1); c.icon:SetSize(34, 34); c.icon:SetPoint("CENTER", c.qb, "CENTER")
+  pcall(c.icon.SetTexCoord, c.icon, 0.07, 0.93, 0.07, 0.93)
+  c.name = text(c, "GameFontHighlight", 13, "medium"); c.name:SetPoint("TOPLEFT", c.qb, "TOPRIGHT", 10, -3); c.name:SetPoint("RIGHT", c, "RIGHT", -62, 0)
+  pcall(c.name.SetWordWrap, c.name, false)
+  c.sub = text(c, "GameFontHighlightSmall", 11); c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3); c.sub:SetPoint("RIGHT", c, "RIGHT", -62, 0)
+  pcall(c.sub.SetWordWrap, c.sub, false)
+  c.gain = text(c, "GameFontHighlight", 13, "bold"); c.gain:SetPoint("RIGHT", -10, 0); c.gain:SetJustifyH("RIGHT")
+  c:SetScript("OnEnter", function(self)
+    pcall(self.bg.SetColorTexture, self.bg, rgb(skin().hover))
+    if not self.data then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.data.id)
+    GameTooltip:AddLine("Ctrl + clic : essayer · Maj + clic : lien · clic droit : liste de souhaits", 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
+  end)
+  c:SetScript("OnLeave", function(self) pcall(self.bg.SetColorTexture, self.bg, rgb(skin().row)); GameTooltip:Hide() end)
+  c:SetScript("OnClick", function(self, button) rowOnClick(self, button) end)
+  v.loot[i] = c
+  return c
+end
+
+-- Vue « cartes » : une carte illustrée par instance
+local function drawInstCards(v, list)
+  for _, c in ipairs(v.cards) do c:Hide() end
+  for _, r in ipairs(v.bossRows) do r:Hide() end
+  for _, c in ipairs(v.loot) do c:Hide() end
+  v.banner:Hide(); v.bossHead:Hide(); v.empty:Hide()
+  local W = v:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W end
+  local H = v:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 440 end
+  local gap, ch = 12, 96
+  local cw = math.floor((W - gap - 8) / 2)
+  local perPage = math.max(2, math.floor((H + gap) / (ch + gap)) * 2)
+  local maxOff = math.max(0, math.ceil((#list - perPage) / 2))
+  hub.instOff = math.min(hub.instOff or 0, maxOff)
+  local first = (hub.instOff or 0) * 2 + 1
+  local lvl = UnitLevel("player") or 60
+  local n = 0
+  for i = first, math.min(#list, first + perPage - 1) do
+    local x = list[i]
+    n = n + 1
+    local c = instCard(v, n)
+    local col, row = (n - 1) % 2, math.floor((n - 1) / 2)
+    c:ClearAllPoints(); c:SetSize(cw, ch); c:SetPoint("TOPLEFT", v, "TOPLEFT", col * (cw + gap), -row * (ch + gap))
+    c.zid = x.zid
+    setInstArt(c.art, x.zid, cw, ch)
+    c.name:SetText(x.name); c.name:SetTextColor(1, 0.86, 0.45)
+    c.tag:SetText(x.raid and ("Raid · " .. x.size) or "Donjon"); c.tag:SetTextColor(0.85, 0.88, 0.92)
+    local forMe = x.open and lvl >= x.min - 2 and lvl <= x.max + 2
+    c.lvl:SetText("niv. " .. (x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max))); c.lvl:SetTextColor(forMe and 0.55 or 0.9, forMe and 1 or 0.9, forMe and 0.6 or 0.9)
+    if not x.open then c.ups:SetText(ns.OpenDateText(x.date)); c.ups:SetTextColor(1, 0.6, 0.25)
+    elseif x.ups > 0 then c.ups:SetText(string.format("%d amélioration%s · max +%.0f", x.ups, x.ups > 1 and "s" or "", x.best)); c.ups:SetTextColor(0.35, 1, 0.45)
+    else c.ups:SetText(x.count .. " objets"); c.ups:SetTextColor(0.8, 0.82, 0.86) end
+    edge(c, skin().border)
+    c:Show()
+  end
+  if #list == 0 then v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", 4, -8); v.empty:SetText("Aucune instance."); v.empty:Show() end
+  v:Show()
+end
+
+-- Vue « boss » : liste des boss à gauche, bandeau et butin en deux colonnes à droite
+local function drawInstBosses(v, zid, bosses, keep)
+  for _, c in ipairs(v.cards) do c:Hide() end
+  for _, r in ipairs(v.bossRows) do r:Hide() end
+  for _, c in ipairs(v.loot) do c:Hide() end
+  v.empty:Hide()
+  local W = v:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W end
+  local H = v:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 440 end
+  local LW, RX = 250, 262
+  local s = skin()
+  v.bossHead:SetText("Boss"); v.bossHead:SetTextColor(rgb(s.text)); v.bossHead:Show()
+  local sel
+  for _, g in ipairs(bosses) do if g.npc == hub.instBoss then sel = g end end
+  sel = sel or bosses[1]
+  local rh = 54
+  local perPage = math.max(1, math.floor((H - 26) / (rh + 4)))
+  hub.bossOff = math.min(hub.bossOff or 0, math.max(0, #bosses - perPage))
+  local n = 0
+  for i = (hub.bossOff or 0) + 1, math.min(#bosses, (hub.bossOff or 0) + perPage) do
+    local g = bosses[i]
+    n = n + 1
+    local r = bossRow(v, n)
+    r:ClearAllPoints(); r:SetSize(LW, rh); r:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -26 - (n - 1) * (rh + 4))
+    r.npc, r.sel = g.npc, g == sel
+    local ups, bestX = 0, nil
+    for _, x in ipairs(g.items) do
+      if x.wear and x.gain > 0.05 then ups = ups + 1 end
+      if not bestX or (x.wear and x.gain > (bestX.gain or 0)) or (bestX.d.ilvl or 0) < (x.d.ilvl or 0) and not (bestX.wear and bestX.gain > 0.05) then bestX = x end
+    end
+    r.icon:SetTexture(bestX and itemIcon(bestX.d.id) or "Interface\\Icons\\INV_Misc_Bone_Skull_02")
+    pcall(r.ring.SetVertexColor, r.ring, rgb(r.sel and accent() or s.border))
+    r.name:SetText(g.name); r.name:SetTextColor(rgb(r.sel and accent() or s.text))
+    r.sub:SetText(string.format("%d objet%s%s", #g.items, #g.items > 1 and "s" or "", ups > 0 and string.format(" · |cff59ff70%d pour toi|r", ups) or ""))
+    r.sub:SetTextColor(rgb(s.muted))
+    pcall(r.bg.SetColorTexture, r.bg, rgb(r.sel and s.hover or s.row))
+    pcall(r.bar.SetColorTexture, r.bar, rgb(accent())); r.bar:SetShown(r.sel)
+    r:Show()
+  end
+  -- Bandeau
+  local b = v.banner
+  b:ClearAllPoints(); b:SetPoint("TOPLEFT", v, "TOPLEFT", RX, 0); b:SetSize(W - RX, 82)
+  setInstArt(b.art, zid, W - RX, 82)
+  edge(b, s.border)
+  if not sel then
+    b:Hide(); v.empty:SetText("Aucun boss connu ici."); v.empty:Show(); v:Show(); return
+  end
+  local items = keep(sel.items)
+  table.sort(items, function(a, c)
+    local ga, gc = a.wear and a.gain > 0.05, c.wear and c.gain > 0.05
+    if ga ~= gc then return ga end
+    if ga and a.gain ~= c.gain then return a.gain > c.gain end
+    if (a.wear and true or false) ~= (c.wear and true or false) then return a.wear and true or false end
+    return (a.d.ilvl or 0) > (c.d.ilvl or 0)
+  end)
+  local top = items[1] or sel.items[1]
+  b.portrait:SetTexture(top and itemIcon(top.d.id) or "Interface\\Icons\\INV_Misc_Bone_Skull_02")
+  pcall(b.ring.SetVertexColor, b.ring, rgb(accent()))
+  b.name:SetText(sel.name); b.name:SetTextColor(1, 0.86, 0.45)
+  local ups = 0
+  for _, x in ipairs(sel.items) do if x.wear and x.gain > 0.05 then ups = ups + 1 end end
+  b.sub:SetText(string.format("%d objet%s%s", #sel.items, #sel.items > 1 and "s" or "", ups > 0 and string.format("  ·  |cff59ff70%d amélioration%s pour toi|r", ups, ups > 1 and "s" or "") or "  ·  rien pour ta spé"))
+  b.sub:SetTextColor(0.85, 0.88, 0.92)
+  b:Show()
+  -- Butin en deux colonnes
+  local gap, chh = 8, 50
+  local cw = math.floor((W - RX - gap) / 2)
+  local rowsVis = math.max(1, math.floor((H - 94 + gap) / (chh + gap)))
+  local perPage = rowsVis * 2
+  hub.lootOff = math.min(hub.lootOff or 0, math.max(0, math.ceil((#items - perPage) / 2)))
+  local first = (hub.lootOff or 0) * 2 + 1
+  n = 0
+  for i = first, math.min(#items, first + perPage - 1) do
+    local x = items[i]
+    n = n + 1
+    local c = lootCell(v, n)
+    local col, row = (n - 1) % 2, math.floor((n - 1) / 2)
+    c:ClearAllPoints(); c:SetSize(cw, chh); c:SetPoint("TOPLEFT", v, "TOPLEFT", RX + col * (cw + gap), -94 - row * (chh + gap))
+    c.data = { id = x.d.id }
+    local name, q = itemName(x.d.id)
+    local qc = QCOLOR[q or x.d.q or 1] or QCOLOR[1]
+    c.icon:SetTexture(itemIcon(x.d.id))
+    pcall(c.qb.SetColorTexture, c.qb, qc[1], qc[2], qc[3], 0.9)
+    c.name:SetText(name); c.name:SetTextColor(qc[1], qc[2], qc[3])
+    local slotTxt = x.d.loc and _G[x.d.loc] or nil
+    local sub
+    if C_Item and C_Item.GetItemInfoInstant then
+      local ok, _, _, subType = pcall(C_Item.GetItemInfoInstant, x.d.id)
+      if ok and ns.isStr(subType) and subType ~= "" and subType ~= slotTxt then sub = subType end
+    end
+    local parts = {}
+    if ns.isStr(slotTxt) then parts[#parts + 1] = slotTxt end
+    if sub then parts[#parts + 1] = sub end
+    parts[#parts + 1] = "iLvl " .. (x.d.ilvl or 0)
+    local subLine = table.concat(parts, ", ")
+    if not x.wear then subLine = subLine .. " · |cff999999autre classe|r"
+    elseif not ns:IsOpen(x.d) then subLine = subLine .. " · |cffff8000" .. ns.OpenDateText(x.d) .. "|r" end
+    c.sub:SetText(subLine); c.sub:SetTextColor(rgb(s.muted))
+    if x.wear and x.gain > 0.05 then c.gain:SetText(string.format("+%.0f %%", x.pct)); c.gain:SetTextColor(0.35, 1, 0.45); c.gain:Show() else c.gain:Hide() end
+    pcall(c.bg.SetColorTexture, c.bg, rgb(s.row))
+    c:Show()
+  end
+  if #items == 0 then v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -100); v.empty:SetText(hub.instMine and "Rien chez ce boss n'améliore ta spé." or "Aucun objet connu."); v.empty:Show() end
+  v:Show()
+end
+
 PAGE_FUNCS.instances = function()
   clearToolbar()
   if hub.instSel then
@@ -3273,6 +3577,12 @@ PAGE_FUNCS.instances = function()
         if i > 200 then break end
         itemEntries(list, { x }, 1, x.from .. " · ")
       end
+    elseif (hub.instTab or "boss") == "boss" then
+      hub.scroll:Hide()
+      for _, r in ipairs(hub.rows) do r:Hide() end
+      hub.instView = hub.instView or buildInstView(hub)
+      drawInstBosses(hub.instView, zid, bosses, keep)
+      return
     elseif hub.instBoss then
       -- Butin d'un boss
       for _, g in ipairs(bosses) do
@@ -3306,10 +3616,10 @@ PAGE_FUNCS.instances = function()
   hub.pageSub:SetText("Niveaux, ouverture et objets qui t'améliorent. Clic : butin par boss et quêtes.")
   local filters = { { "level", "À mon niveau" }, { "d", "Donjons" }, { "r", "Raids" }, { "soon", "À venir" } }
   for i, f in ipairs(filters) do
-    toolButton(i, f[2], 80, function() hub.instFilter = f[1]; resetScroll(); ns:ShowHub("instances") end, hub.instFilter == f[1])
+    toolButton(i, f[2], 80, function() hub.instFilter = f[1]; hub.instOff = 0; resetScroll(); ns:ShowHub("instances") end, hub.instFilter == f[1])
   end
   local lvl = UnitLevel("player") or 60
-  local list = {}
+  local list, cards = {}, {}
   local q = hub.query and ns.Fold(hub.query) or ""
   for _, x in ipairs(ns:InstanceList()) do
     local keep
@@ -3317,7 +3627,7 @@ PAGE_FUNCS.instances = function()
     elseif hub.instFilter == "d" then keep = not x.raid
     elseif hub.instFilter == "r" then keep = x.raid
     else keep = not x.open end
-    if keep and (q == "" or ns.Fold(x.name):find(q, 1, true)) then list[#list + 1] = instanceEntry(x) end
+    if keep and (q == "" or ns.Fold(x.name):find(q, 1, true)) then list[#list + 1] = instanceEntry(x); cards[#cards + 1] = x end
   end
   if hub.instFilter == "r" or hub.instFilter == "soon" then
     for _, a in ipairs(ns.ANNOUNCED_RAIDS or {}) do
@@ -3325,6 +3635,14 @@ PAGE_FUNCS.instances = function()
         sub = string.format("Raid · %d joueurs · %s · %s", a.size, a.where, ns.OpenDateText(a.date)),
         right2 = "butin pas encore dans les fichiers du jeu" }
     end
+  end
+  -- Raids annoncés sans butin : liste classique ; sinon les cartes illustrées
+  if #list == #cards and #cards > 0 then
+    hub.scroll:Hide()
+    for _, r in ipairs(hub.rows) do r:Hide() end
+    hub.instView = hub.instView or buildInstView(hub)
+    drawInstCards(hub.instView, cards)
+    return
   end
   showRows(list, hub.instFilter == "level" and "Aucune instance à ton niveau." or "Aucune instance.")
 end
@@ -3695,12 +4013,13 @@ function ns:ShowHub(page)
   hub.page = page or hub.page or "home"
   hub.detailOn = DETAIL_PAGES[hub.page] ~= nil
   -- Liste des instances : pas de panneau de détail (il sert au butin d'une instance)
-  if hub.page == "instances" and not hub.instSel then hub.detailOn = false end
+  if hub.page == "instances" and (not hub.instSel or (hub.instTab or "boss") == "boss") then hub.detailOn = false end
   hub.detailEmpty = DETAIL_PAGES[hub.page] or false
   for _, c in ipairs(hub.cards) do c:Hide() end
   if hub.grid then hub.grid:Hide() end
   hub.armory:Hide()
   if hub.talGrid then hub.talGrid:Hide() end
+  if hub.instView then hub.instView:Hide() end
   if slotMenu then slotMenu:Hide() end
   if ns._CloseChoiceMenu then ns._CloseChoiceMenu() end
   hub.scroll:Show()

@@ -1,0 +1,24 @@
+dofile("tools/test/test_drakotan.lua")
+local function clean(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")) end
+ns:ShowHub("home")
+WFOHubFrame.instFilter = "level"; ns:ShowHub("instances")
+local v = WFOHubFrame.instView
+local n = 0
+for _, c in ipairs(v.cards) do if c._shown then n = n + 1; if n <= 3 then print("carte", clean(c.name._text), "|", clean(c.lvl._text), "|", clean(c.ups._text), "|", clean(c.tag._text)) end end end
+assert(n > 0 and v._shown and not WFOHubFrame.scroll._shown, "cartes affichées à la place de la liste")
+-- Scholomance : boss à gauche, butin à droite
+WFOHubFrame.instSel = 2057; WFOHubFrame.instTab = "boss"; WFOHubFrame.instBoss = false
+ns:ShowHub("instances")
+local b = 0
+for _, r in ipairs(v.bossRows) do if r._shown then b = b + 1; if b <= 3 then print("boss", clean(r.name._text), "|", clean(r.sub._text), r.sel and "(choisi)" or "") end end end
+local l = 0
+for _, c in ipairs(v.loot) do if c._shown then l = l + 1; if l <= 4 then print("  butin", clean(c.name._text), "|", clean(c.sub._text), "|", c.gain._shown and clean(c.gain._text) or "") end end end
+print("bandeau :", clean(v.banner.name._text), "|", clean(v.banner.sub._text))
+assert(b > 0 and l > 0, "boss et butin affichés")
+-- clic sur le 2e boss
+local r2 = v.bossRows[2]
+if r2 and r2._shown then r2._scripts.OnClick(r2); print("après clic :", clean(v.banner.name._text)); assert(WFOHubFrame.instBoss == r2.npc) end
+-- onglet Quêtes : liste classique
+WFOHubFrame.instTab = "quests"; ns:ShowHub("instances")
+assert(WFOHubFrame.scroll._shown ~= false, "quêtes en liste")
+print("OK journal des donjons")
