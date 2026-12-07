@@ -1168,11 +1168,15 @@ local function handle(sender, kind, payload)
       d.officerRank, d.officerRankT = rank, t
     end
   elseif kind == "Q" then
-    -- Au plus une réponse par minute (une série de « Q » ne déclenche pas une série d'envois)
-    if (ns._lastQ or 0) > GetTime() - 60 then return end
-    ns._lastQ = GetTime()
+    -- Plusieurs arrivées rapprochées : une seule réponse groupée (au plus une toutes les 30 s), jamais aucune.
+    -- Une demande reçue pendant l'attente est servie par la réponse déjà prévue.
+    if ns._qPending then return end
+    local wait = math.max(0, (ns._lastQ or -1e9) + 30 - GetTime())
+    ns._qPending = true
     -- Quelqu'un vient d'arriver : on lui renvoie nos fiches (recettes comprises) et, pour les officiers,
     -- les sorties à venir ; le maître de guilde renvoie le rang des officiers
+    C_Timer.After(wait, function()
+    ns._qPending, ns._lastQ = false, GetTime()
     ns:GuildBroadcastMe(2 + math.random() * 6, true)
     C_Timer.After(3 + math.random() * 8, function()
       local t0 = time()
@@ -1183,6 +1187,7 @@ local function handle(sender, kind, payload)
         if s and (e.date or 0) > t0 - 3600 then send("S", e.id .. "^" .. s.st .. "^" .. (s.role or "D") .. "^" .. (s.char or me()) .. "^" .. (s.t or 0)) end
       end
       if ns.GuildTasksResend then pcall(ns.GuildTasksResend, ns, d) end
+    end)
     end)
   end
   ns:RefreshHub("guild")
