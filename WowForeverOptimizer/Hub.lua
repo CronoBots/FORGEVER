@@ -1059,7 +1059,7 @@ local function slotDetail(slot)
     local function ench(e, mark)
       local st = ns:EnchantStatsText(e)
       local kind = ns:EnchantKind(e)
-      return ns:EnchantName(e) .. (st ~= "" and ("  |cff9a9a9a" .. st .. "|r") or "") .. (mark or "") .. ((kind ~= "Enchantement" and kind ~= "Objet à appliquer") and ("\n|cff9a9a9a" .. kind .. "|r") or "")
+      return ns:EnchantName(e) .. (st ~= "" and ("  |cff9a9a9a" .. st .. "|r") or "") .. (mark or "") .. (kind ~= "Enchantement" and ("\n|cff9a9a9a" .. kind .. "|r") or "")
     end
     local canEnchant = ns:SlotHasEnchanting(slot, link)
     local word, label = ns:EnchantSlotWord(slot, link)
@@ -1072,13 +1072,13 @@ local function slotDetail(slot)
         info.tags[#info.tags + 1] = { "Sans " .. word, { 1, 0.35, 0.35 } }
         info.lines[#info.lines + 1] = { label, "aucun", { 1, 0.6, 0.6 } }
       else
-        info.tags[#info.tags + 1] = { canEnchant and "Meilleur enchantement possible" or (slot == 18 and "Meilleure lunette possible" or "Meilleur renfort possible"), accent() }
+        info.tags[#info.tags + 1] = { "Meilleur possible : " .. word:gsub(" ni ", " / "), accent() }
         info.lines[#info.lines + 1] = { "Actuel", ench(x.cur) }
       end
       info.lines[#info.lines + 1] = { "Le meilleur", ench(x.best) .. how(x.best) }
       if x.easy then info.lines[#info.lines + 1] = { "Plus facile", ench(x.easy) .. how(x.easy) } end
     else
-      info.lines[#info.lines + 1] = { label, (x.cur and ench(x.cur, "  ✓") or "enchanté  ✓"), { 0.3, 1, 0.4 } }
+      info.lines[#info.lines + 1] = { label, (x.cur and ench(x.cur, "  ✓") or "bonus appliqué  ✓"), { 0.3, 1, 0.4 } }
     end
   end
   if ns:IsLocked(slot) then info.tags[#info.tags + 1] = { "Verrouillé", skin().muted } end
@@ -1624,7 +1624,7 @@ PAGE_FUNCS.home = function()
     { string.format("%.0f %%", p.pct), "Vers le meilleur possible", "Interface\\Icons\\Spell_ChargePositive", p.pct },
     { string.format("%.1f", p.ilvl), "Niveau d'objet moyen", "Interface\\Icons\\INV_Chest_Plate06" },
     { tostring(#bags.changes), "Améliorations en sac", "Interface\\Icons\\INV_Misc_Bag_08" },
-    { tostring(#ns:MissingEnchants()), "Sans enchantement, renfort ni lunette", "Interface\\Icons\\INV_Enchant_EssenceMagicLarge" },
+    { tostring(#ns:MissingEnchants()), "À enchanter / renforcer", "Interface\\Icons\\INV_Enchant_EssenceMagicLarge" },
   }
   local cw = (BODY_W - 36) / 4
   for i, c in ipairs(hub.cards) do
@@ -1703,7 +1703,7 @@ end
 -- Équipement : vue armurerie (personnage en 3D et emplacements), détail de l'emplacement choisi à droite
 PAGE_FUNCS.gear = function()
   hub.pageTitle:SetText("Équipement")
-  hub.pageSub:SetText("Clic sur un emplacement : enchantement et meilleure amélioration. Glisse le personnage pour le tourner.")
+  hub.pageSub:SetText("Clic sur un emplacement : enchantement (ou renfort, arcanum, lunette) et meilleure amélioration. Glisse le personnage pour le tourner.")
   clearToolbar()
   toolButton(1, "Équiper le meilleur", 140, function() ns:EquipBest() end)
   toolButton(2, "Enregistrer l'ensemble", 130, function() ns:SaveEquipmentSet() end)
@@ -2900,7 +2900,10 @@ local function memberSheet(name)
           ench = "|cff00ff00" .. (e and ns:EnchantName(e) or ("enchantement n° " .. g.ench)) .. "|r"
         elseif ns.SLOT_NAMES[slot] then
           local ok, can = pcall(ns.IsEnchantable, ns, slot, "item:" .. g.id)
-          if ok and can then ench = "|cffff4040sans enchantement|r" end
+          if ok and can then
+            local okw, w = pcall(ns.EnchantSlotWord, ns, slot, "item:" .. g.id)
+            ench = "|cffff4040sans " .. ((okw and w) or "enchantement") .. "|r"
+          end
         end
         local okl, il = pcall(ns.GetItemLevel, "item:" .. g.id)
         list[#list + 1] = { id = g.id, hyper = "item:" .. g.id .. ":" .. g.ench, sub = slotLabel(slot) .. (ench and (" · " .. ench) or ""),

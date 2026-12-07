@@ -715,7 +715,12 @@ function ns:MissingEnchants()
   local list = {}
   for slot = 1, 18 do
     local link = e.links[slot]
-    if link and self:IsEnchantable(slot, link) and ns.GetEnchantID(link) == 0 then list[#list + 1] = slot end
+    -- Seulement s'il existe quelque chose d'utile pour ta spé (épaules d'un chasseur : seulement des résistances)
+    if link and self:IsEnchantable(slot, link) and ns.GetEnchantID(link) == 0 then
+      local ok, best, score = pcall(self.BestEnchant, self, slot, link)
+      -- Lunette : dégâts à distance, non comptés en stats mais toujours utiles
+      if slot == 18 or not ok or (best and (score or 0) > 0) then list[#list + 1] = slot end
+    end
   end
   return list
 end

@@ -152,6 +152,8 @@ function ns:UpdateCharacterSheet()
       end
     end
   end
+  local missing = {}
+  if enabled then for _, sl in ipairs(self:MissingEnchants()) do missing[sl] = true end end
   for slot, name in pairs(CHAR_SLOTS) do
     local button = _G[name]
     if button then
@@ -189,7 +191,7 @@ function ns:UpdateCharacterSheet()
         local q = GetInventoryItemQuality and GetInventoryItemQuality("player", slot)
         il:SetText(lvl and ("|cff" .. (QCOLOR[ns.isNum(q) and q or 1] or "ffffff") .. lvl .. "|r") or "")
         il:Show()
-        if self:IsEnchantable(slot, link) and ns.GetEnchantID(link) == 0 then en:Show() else en:Hide() end
+        if missing[slot] then en:Show() else en:Hide() end
       else
         il:Hide(); en:Hide()
       end
@@ -208,7 +210,7 @@ function ns:UpdateCharacterSheet()
       for _, n in pairs(CHAR_SLOTS) do local b = _G[n]; if b and b.WFOStar and b.WFOStar:IsShown() then bis = bis + 1 end end
       self.avgText:SetText(string.format("|cff33ccffForever Optimizer|r  iLvl moyen %.1f%s%s", self:AverageItemLevel(),
         bis > 0 and string.format("  ·  |cffffd100%d au meilleur|r", bis) or "",
-        miss > 0 and string.format("  ·  |cffff4040%d sans enchantement, renfort ni lunette|r", miss) or ""))
+        miss > 0 and string.format("  ·  |cffff4040%d sans enchantement ni renfort|r", miss) or ""))
       self.avgText:Show()
     else
       self.avgText:Hide()

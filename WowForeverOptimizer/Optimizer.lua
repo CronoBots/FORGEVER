@@ -365,9 +365,13 @@ function ns:BuildReport()
   local miss = self:MissingEnchants()
   if #miss > 0 then
     local names = {}
-    for _, s in ipairs(miss) do names[#names + 1] = ns.SLOT_NAMES[s] end
+    local e = self:Equipped()
+    for _, s in ipairs(miss) do
+      local ok, w = pcall(ns.EnchantSlotWord, ns, s, e.links[s])
+      names[#names + 1] = ns.SLOT_NAMES[s] .. ((ok and w) and (" (" .. w:gsub(" ni ", " ou ") .. ")") or "")
+    end
     add(" ")
-    add("|cffffd100Sans enchantement|r : " .. table.concat(names, ", "))
+    add("|cffffd100Rien d'appliqué|r : " .. table.concat(names, ", "))
   end
 
   -- 4) Objets inutiles dans les sacs

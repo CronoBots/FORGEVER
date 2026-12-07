@@ -308,7 +308,7 @@ function ns:GuideText(tab)
     add(string.format("Score porté : |cffffffff%.0f|r  ·  meilleur possible en jeu : |cff00ff00%.0f|r", p.score, p.best))
     add(string.format("Avancement : |cffffffff%.0f %%|r du meilleur possible", p.pct))
     add(string.format("Emplacements déjà au meilleur objet disponible : %d / %d", p.slotsBest, p.slotsTotal))
-    add(string.format("iLvl moyen : %.1f  ·  sans enchantement : %d", p.ilvl, #self:MissingEnchants()))
+    add(string.format("iLvl moyen : %.1f  ·  rien d'appliqué (enchantement, renfort, arcanum, lunette) : %d", p.ilvl, #self:MissingEnchants()))
     -- prochains objectifs : les plus gros gains, toutes sources confondues
     add(" ")
     add("|cffffd100Prochains objectifs|r")

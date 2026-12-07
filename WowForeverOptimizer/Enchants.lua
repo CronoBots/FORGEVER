@@ -79,6 +79,16 @@ function ns:BestEnchant(slot, link)
       if s > bestScore then best, bestScore = e, s end
     end
   end
+  -- Lunettes : bonus de dégâts à distance (pas des stats) ; la meilleure est celle de plus haut rang
+  if slot == 18 and not best then
+    local rank = { ["Crude Scope"] = 1, ["Standard Scope"] = 2, ["Accurate Scope"] = 3, ["Deadly Scope"] = 4, ["Sniper Scope"] = 5, ["SAF-T Ultra Precision Scope"] = 6 }
+    local br = 0
+    for _, e in ipairs(load()) do
+      local r = rank[e.nameEN or ""]
+      if r and r > br and fits(e, slot, link) then best, br = e, r end
+    end
+    if best then bestScore = br * 0.01 end
+  end
   local curId = link and ns.GetEnchantID(link) or 0
   local cur = curId > 0 and ns.EnchantByEffect(curId) or nil
   local curScore = cur and self:StatsScore(cur.stats, key) or 0
@@ -131,7 +141,20 @@ local function recipeOf(e)
       end
     end
   end
-  return recipeIndex.spell[e.spell] or (e.item and recipeIndex.item[e.item]) or nil
+  local r = recipeIndex.spell[e.spell] or (e.item and recipeIndex.item[e.item])
+  if r then return r end
+  -- Repli : même nom de sort (le sort de l'effet et celui de la recette n'ont pas toujours le même numéro)
+  local GetName = (C_Spell and C_Spell.GetSpellName) or GetSpellInfo
+  if not GetName then return nil end
+  if not recipeIndex.name then
+    recipeIndex.name = {}
+    for sp, rr in pairs(recipeIndex.spell) do
+      local ok, n = pcall(GetName, sp)
+      if ok and ns.isStr(n) and n ~= "" then recipeIndex.name[n] = recipeIndex.name[n] or rr end
+    end
+  end
+  local ok, n = pcall(GetName, e.spell)
+  return ok and ns.isStr(n) and recipeIndex.name[n] or nil
 end
 ns.EnchantRecipe = recipeOf
 ns.EnchantList = load
@@ -201,9 +224,10 @@ function ns:EnchantHowTo(e)
     if not a.easy then line = line .. " · |cffff8000personne chez toi ne la connaît|r" end
     return line, a.easy
   end
+  if self:EnchantKind(e) == "Enchantement" then return "Recette pas encore reconnue : demande à un enchanteur de ta guilde ou du canal Commerce.", false end
   -- Pas de recette : objet à appliquer soi-même (arcanum, libram…)
   local price = e.item and ns.AHPrice and ns:AHPrice(e.item)
-  return "Objet à appliquer" .. (price and (" · HV : " .. ns.MoneyText(price)) or " · cherche-le à l'HV"), false
+  return price and ("À l'HV : " .. ns.MoneyText(price)) or "À chercher à l'HV ou en récompense de quête", false
 end
 
 -- Stats de l'enchantement en clair : « +7 Agilité »
@@ -236,27 +260,46 @@ end
 function ns:EnchantKind(e)
   if not e then return "Enchantement" end
   local r = recipeOf(e)
-  if r and r.skillLine == 165 or (e.nameEN or ""):find("Armor Kit") then return "Renfort d'armure" end
-  if r and r.skillLine == 333 then return "Enchantement" end
-  if (r and r.skillLine == 202) or (e.nameEN or ""):find("Scope") then return "Lunette (ingénierie)" end
-  if r then return "Amélioration" end
+  local en = e.nameEN or ""
+  if (r and r.skillLine == 165) or en:find("Armor Kit") then return "Renfort d'armure" end
+  if (r and r.skillLine == 202) or en:find("Scope") then return "Lunette (ingénierie)" end
+  if (r and r.skillLine == 164) or en:find("Spike") or en:find("Spurs") or en:find("Counterweight") or en:find("Weapon Chain") then
+    return "Pièce de forge"
+  end
+  if (r and r.skillLine == 333) or en:find("^Enchant") then return "Enchantement" end
   return "Objet à appliquer"
 end
 
 -- Un enchanteur peut-il enchanter cet emplacement ?
 function ns:SlotHasEnchanting(slot, link)
   for _, e in ipairs(load()) do
-    if fits(e, slot, link) then
-      local r = recipeOf(e)
-      if r and r.skillLine == 333 then return true end
-    end
+    if fits(e, slot, link) and self:EnchantKind(e) == "Enchantement" then return true end
   end
   return false
 end
 
--- Mot pour « rien d'appliqué » selon l'emplacement
+-- Mots pour « rien d'appliqué » selon ce qui existe vraiment pour l'emplacement : « enchantement »,
+-- « renfort ni arcanum » (jambes), « lunette » (arme à distance), « inscription » (épaules)…
+local KIND_WORD = { ["Enchantement"] = "enchantement", ["Renfort d'armure"] = "renfort", ["Lunette (ingénierie)"] = "lunette",
+  ["Pièce de forge"] = "pièce de forge" }
 function ns:EnchantSlotWord(slot, link)
-  if self:SlotHasEnchanting(slot, link) then return "enchantement", "Enchantement" end
-  if slot == 18 then return "lunette", "Lunette" end
-  return "renfort ni arcanum", "Appliqué"
+  local seen, words = {}, {}
+  local key = self:GetProfileKey()
+  -- D'abord ce qui compte pour ta spé ; sinon tout ce qui existe (épaules : insignes de résistance de l'Aube d'argent)
+  for pass = 1, 2 do
+    for _, e in ipairs(load()) do
+      if fits(e, slot, link) and (pass == 2 or self:StatsScore(e.stats, key) > 0) then
+        local k = self:EnchantKind(e)
+        local w = KIND_WORD[k] or ((slot == 1 or slot == 7) and "arcanum" or (slot == 3 and "inscription" or "objet à appliquer"))
+        if not seen[w] then seen[w] = true; words[#words + 1] = w end
+      end
+    end
+    if #words > 0 then break end
+  end
+  local order = { enchantement = 1, inscription = 2, arcanum = 3, renfort = 4, lunette = 5, ["pièce de forge"] = 6, ["objet à appliquer"] = 7 }
+  table.sort(words, function(a, b) return (order[a] or 9) < (order[b] or 9) end)
+  if #words == 0 then return "enchantement", "Enchantement" end
+  local label = words[1]:gsub("^%l", string.upper)
+  if #words > 1 then label = "Appliqué" end
+  return table.concat(words, " ni "), label
 end
