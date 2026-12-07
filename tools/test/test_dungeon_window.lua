@@ -12,6 +12,9 @@ GetRealZoneText = function() return ZONE end
 GetInstanceInfo = function() return INAME, "party", 1 end
 GetSubZoneText = function() return "" end
 check("module chargé", ns.UpdateDungeonWindow ~= nil)
+-- Le jeu bloque tout addon qui s'abonne au journal de combat : jamais
+local src = io.open("WowForeverOptimizer_Perso/DungeonWindow.lua"):read("a")
+check("pas d'abonnement au journal de combat", not src:find('"COMBAT_LOG_EVENT', 1, true))
 ns:UpdateDungeonWindow()
 check("hors instance : pas de fenêtre", not (WFODungeonFrame and WFODungeonFrame._shown))
 INSIDE, ZONE, INAME = true, "Stratholme", "Stratholme - Entrée de service"
@@ -29,9 +32,8 @@ local l = lines()
 for i = 1, math.min(8, #l) do print("  " .. l[i]) end
 check("boss et objets listés", #l >= 3)
 -- Boss vaincu : grisé, ses objets repliés
-CombatLogGetCurrentEventInfo = function() return 0, "UNIT_DIED", false, "", "", 0, 0, "Creature-0-0-0-0-10440-000" end
 InCombatLockdown = function() return false end
-FireEvent("COMBAT_LOG_EVENT_UNFILTERED")
+FireEvent("BOSS_KILL", 0, ns.NpcName(10440))
 check("Baron Rivendare marqué vaincu", st.killed[10440] == true)
 -- Aile changée à la main
 INAME = "Stratholme"

@@ -311,32 +311,49 @@ local function checkUnit(unit)
   end
 end
 
+-- Boss vaincus : fin de rencontre réussie (nom du boss) et boss mort en cible ou au survol.
+-- (Pas de journal de combat : le jeu interdit aux addons de s'y abonner et bloque l'addon qui essaie.)
+local dirty = false
+local function markKilled(npc)
+  if not npc or state.killed[npc] then return end
+  state.killed[npc] = true
+  dirty = true
+  if not (InCombatLockdown and InCombatLockdown()) and win and win:IsShown() then dirty = false; ns:RefreshDungeonWindow() end
+end
+local function deadUnit(unit)
+  if not state.parent or not (UnitExists and UnitExists(unit)) then return end
+  local ok, dead = pcall(UnitIsDead, unit)
+  if ok and dead == true then
+    local npc = npcOf(unit)
+    if npc and ns.NpcName(npc) then markKilled(npc) end
+  end
+end
+local function killedByName(name)
+  if not state.parent or not ns.isStr(name) then return end
+  local f = fold(name)
+  for _, g in ipairs((ns.InstanceContent and ns:InstanceContent(state.zid)) or {}) do
+    if g.kind == "boss" and g.npc and ns.NpcName(g.npc) and fold(ns.NpcName(g.npc)) == f then markKilled(g.npc) end
+  end
+end
+ns._DungeonKilledByName = killedByName
+
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
-  "COMBAT_LOG_EVENT_UNFILTERED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED" }) do pcall(ev.RegisterEvent, ev, e) end
-local dirty = false
-ev:SetScript("OnEvent", function(_, e)
+  "ENCOUNTER_END", "BOSS_KILL", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED" }) do pcall(ev.RegisterEvent, ev, e) end
+ev:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
   if e == "PLAYER_ENTERING_WORLD" or e == "ZONE_CHANGED_NEW_AREA" then
     if C_Timer and C_Timer.After then C_Timer.After(2, function() pcall(update) end) else pcall(update) end
-  elseif e == "PLAYER_TARGET_CHANGED" then pcall(checkUnit, "target")
-  elseif e == "UPDATE_MOUSEOVER_UNIT" then pcall(checkUnit, "mouseover")
-  elseif e == "COMBAT_LOG_EVENT_UNFILTERED" then
-    if not state.parent or not CombatLogGetCurrentEventInfo then return end
-    local _, sub, _, _, _, _, _, destGUID = CombatLogGetCurrentEventInfo()
-    if sub ~= "UNIT_DIED" or not ns.isStr(destGUID) then return end
-    local kind, _, _, _, _, id = strsplit("-", destGUID)
-    id = tonumber(id)
-    if (kind == "Creature" or kind == "Vehicle") and id and ns.NpcName(id) then
-      state.killed[id] = true
-      dirty = true
-      if not (InCombatLockdown and InCombatLockdown()) and win and win:IsShown() then dirty = false; ns:RefreshDungeonWindow() end
-    end
+  elseif e == "PLAYER_TARGET_CHANGED" then pcall(checkUnit, "target"); pcall(deadUnit, "target")
+  elseif e == "UPDATE_MOUSEOVER_UNIT" then pcall(checkUnit, "mouseover"); pcall(deadUnit, "mouseover")
+  elseif e == "ENCOUNTER_END" then if a5 == 1 then pcall(killedByName, a2) end
+  elseif e == "BOSS_KILL" then pcall(killedByName, a2)
   elseif e == "PLAYER_EQUIPMENT_CHANGED" then
     dirty = true
     if not (InCombatLockdown and InCombatLockdown()) and win and win:IsShown() and C_Timer then
       C_Timer.After(1, function() if dirty then dirty = false; ns:RefreshDungeonWindow() end end)
     end
   elseif e == "PLAYER_REGEN_ENABLED" then
+    pcall(deadUnit, "target")
     if dirty and win and win:IsShown() then dirty = false; ns:RefreshDungeonWindow() end
   end
 end)
