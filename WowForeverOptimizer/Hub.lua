@@ -3350,6 +3350,24 @@ local function setBossPortrait(tex, npc, fallback)
   return false
 end
 
+-- Indication « il y en a d'autres : molette » en bas d'une colonne
+local HINTS = setmetatable({}, { __mode = "k" })
+local function moreHint(v, key, x, w, shown, total, first)
+  HINTS[v] = HINTS[v] or {}
+  local h = HINTS[v][key]
+  if not h then
+    h = text(v, "GameFontHighlightSmall", 11, "medium"); h:SetJustifyH("CENTER")
+    HINTS[v][key] = h
+  end
+  h:ClearAllPoints(); h:SetPoint("BOTTOMLEFT", v, "BOTTOMLEFT", x, 2); h:SetWidth(w)
+  local before, after = first - 1, total - (first - 1) - shown
+  if before <= 0 and after <= 0 then h:Hide() return end
+  h:SetText(string.format("%s%d–%d sur %d  ·  molette pour %s", "", first, first + shown - 1, total,
+    (after > 0 and before > 0) and "défiler" or (after > 0 and "voir la suite" or "remonter")))
+  h:SetTextColor(rgb(accent())); h:Show()
+end
+local function hideHints(v) for _, h in pairs(HINTS[v] or {}) do h:Hide() end end
+
 local function buildInstView(f)
   local v = CreateFrame("Frame", nil, f.body)
   v:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
@@ -3398,8 +3416,21 @@ local function instCard(v, i)
   c.lvl = text(c, "GameFontHighlightSmall", 12, "medium"); c.lvl:SetPoint("BOTTOMLEFT", 12, 9)
   c.ups = text(c, "GameFontHighlightSmall", 12, "medium"); c.ups:SetPoint("BOTTOMRIGHT", -12, 9); c.ups:SetJustifyH("RIGHT")
   for _, t in ipairs({ c.name, c.tag, c.lvl, c.ups }) do pcall(t.SetShadowOffset, t, 1, -1) end
-  c:SetScript("OnEnter", function(self) edge(self, accent(), 1) end)
-  c:SetScript("OnLeave", function(self) edge(self, skin().border, 1) end)
+  c:SetScript("OnEnter", function(self)
+    edge(self, accent(), 1)
+    if not self.info then return end
+    local x = self.info
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(x.name, 1, 0.86, 0.45)
+    GameTooltip:AddLine(string.format("%s · niveau %s · %d joueurs", x.raid and "Raid" or "Donjon", x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max), x.size), 0.85, 0.88, 0.92)
+    GameTooltip:AddLine(string.format("%d objets · %d améliorations pour toi", x.count, x.ups), 0.85, 0.88, 0.92)
+    local qn, qd = ns:InstanceQuestCount(x.zid)
+    if qn > 0 then GameTooltip:AddLine(string.format("%d quêtes pour ton camp · %d rendues", qn, qd), 0.85, 0.88, 0.92) end
+    if not x.open then GameTooltip:AddLine("Ouverture : " .. ns.OpenDateText(x.date), 1, 0.6, 0.25) end
+    GameTooltip:AddLine("Clic : boss, butin et quêtes", 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+  end)
+  c:SetScript("OnLeave", function(self) edge(self, skin().border, 1); GameTooltip:Hide() end)
   c:SetScript("OnClick", function(self)
     if not self.zid then return end
     hub.instSel = self.zid; hub.instTab = "boss"; hub.instBoss = false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0
@@ -3457,6 +3488,7 @@ end
 
 -- Vue « cartes » : une carte illustrée par instance
 local function drawInstCards(v, list)
+  hideHints(v)
   for _, r in ipairs(v.questRows) do r:Hide() end
   v.qinfo:Hide()
   for _, c in ipairs(v.cards) do c:Hide() end
@@ -3465,6 +3497,7 @@ local function drawInstCards(v, list)
   v.banner:Hide(); v.bossHead:Hide(); v.empty:Hide()
   local W = v:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W end
   local H = v:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 440 end
+  H = H - 20 -- place pour l'indication de défilement
   local gap, ch = 12, 96
   local cw = math.floor((W - gap - 8) / 2)
   local perPage = math.max(2, math.floor((H + gap) / (ch + gap)) * 2)
@@ -3479,7 +3512,7 @@ local function drawInstCards(v, list)
     local c = instCard(v, n)
     local col, row = (n - 1) % 2, math.floor((n - 1) / 2)
     c:ClearAllPoints(); c:SetSize(cw, ch); c:SetPoint("TOPLEFT", v, "TOPLEFT", col * (cw + gap), -row * (ch + gap))
-    c.zid = x.zid
+    c.zid, c.info = x.zid, x
     setInstArt(c.art, x.zid, cw, ch)
     c.name:SetText(x.name); c.name:SetTextColor(1, 0.86, 0.45)
     local qn, qd = ns:InstanceQuestCount(x.zid)
@@ -3493,12 +3526,14 @@ local function drawInstCards(v, list)
     edge(c, skin().border)
     c:Show()
   end
+  moreHint(v, "cards", 0, W, n, #list, first)
   if #list == 0 then v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", 4, -8); v.empty:SetText("Aucune instance."); v.empty:Show() end
   v:Show()
 end
 
 -- Vue « boss » : liste des boss à gauche, bandeau et butin en deux colonnes à droite
 local function drawInstBosses(v, zid, bosses, keep)
+  hideHints(v)
   for _, r in ipairs(v.questRows) do r:Hide() end
   v.qinfo:Hide()
   for _, c in ipairs(v.cards) do c:Hide() end
@@ -3507,6 +3542,7 @@ local function drawInstBosses(v, zid, bosses, keep)
   v.empty:Hide()
   local W = v:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W end
   local H = v:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 440 end
+  H = H - 20 -- place pour l'indication de défilement
   local LW, RX = 250, 262
   local s = skin()
   v.bossHead:SetText("Boss"); v.bossHead:SetTextColor(rgb(s.text)); v.bossHead:Show()
@@ -3537,6 +3573,7 @@ local function drawInstBosses(v, zid, bosses, keep)
     pcall(r.bar.SetColorTexture, r.bar, rgb(accent())); r.bar:SetShown(r.sel)
     r:Show()
   end
+  moreHint(v, "left", 0, LW, n, #bosses, (hub.bossOff or 0) + 1)
   -- Bandeau
   local b = v.banner
   b:ClearAllPoints(); b:SetPoint("TOPLEFT", v, "TOPLEFT", RX, 0); b:SetSize(W - RX, 82)
@@ -3600,6 +3637,7 @@ local function drawInstBosses(v, zid, bosses, keep)
     pcall(c.bg.SetColorTexture, c.bg, rgb(s.row))
     c:Show()
   end
+  moreHint(v, "right", RX, W - RX, n, #items, first)
   if #items == 0 then v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -100); v.empty:SetText(hub.instMine and "Rien chez ce boss n'améliore ta spé." or "Aucun objet connu."); v.empty:Show() end
   v:Show()
 end
@@ -3632,6 +3670,7 @@ local function questRow(v, i)
 end
 
 local function drawInstQuests(v, zid, quests, keep)
+  hideHints(v)
   for _, c in ipairs(v.cards) do c:Hide() end
   for _, r in ipairs(v.bossRows) do r:Hide() end
   for _, r in ipairs(v.questRows) do r:Hide() end
@@ -3639,6 +3678,7 @@ local function drawInstQuests(v, zid, quests, keep)
   v.empty:Hide(); v.qinfo:Hide()
   local W = v:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W end
   local H = v:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 440 end
+  H = H - 20 -- place pour l'indication de défilement
   local LW, RX = 250, 262
   local s = skin()
   local done = 0
@@ -3670,6 +3710,7 @@ local function drawInstQuests(v, zid, quests, keep)
     pcall(r.bar.SetColorTexture, r.bar, rgb(accent())); r.bar:SetShown(r.sel)
     r:Show()
   end
+  moreHint(v, "left", 0, LW, n, #quests, (hub.bossOff or 0) + 1)
   local b = v.banner
   b:ClearAllPoints(); b:SetPoint("TOPLEFT", v, "TOPLEFT", RX, 0); b:SetSize(W - RX, 82)
   setInstArt(b.art, zid, W - RX, 82)
