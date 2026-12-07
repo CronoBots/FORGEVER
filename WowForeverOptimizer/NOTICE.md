@@ -13,13 +13,15 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Noms français des PNJ (NpcNamesFR.lua)** : tirés de QuestieDB (l10n Forever, frFR), mêmes conditions GPL-3.
 - **Quêtes des donjons et raids (InstQuestsData.lua)** : niveau, camp, donneur, préalables, nom et objectif en français, tirés de QuestieDB (l10n Forever, frFR), mêmes conditions GPL-3. Généré par tools/gen_inst_quests.py.
 - **Sorts du maître de classe (TrainerData.lua) et recettes des métiers (RecipesData.lua)** : addon « What's Training? »,
-  version WoW Forever, licence MIT, Copyright (c) 2019 ses auteurs (texte de la licence ci-dessous).
+  version WoW Forever, de Sveng (Fusionpit), licence MIT, mention d'origine « Copyright (c) 2019 » (texte de la licence ci-dessous).
 - **Réputations requises chez les intendants (RepReqsData.lua)** : données « Armory » de l'addon
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later.
 - **Builds de talents conseillés (TalentBuildsData.lua)** : répartitions de points publiées par ForeverDB
   (foreverdb.net), citées avec leur source dans l'addon ; ForeverDB n'est pas associé à ce projet.
+- **Explications « Pourquoi » de chaque talent (ns.TALENT_WHY, TalentBuildsData.lua)** : rédigées pour l'addon, avec nos
+  propres mots, à partir des arbres et effets des talents publiés par ForeverDB (consulté le 07/12/2026).
 - **Objets, ensembles et enchantements** : base de [WoWSims Forever](https://github.com/wowsims/forever), licence MIT,
-  Copyright (c) ses auteurs (texte de la licence ci-dessous).
+  « Copyright (c) 2022 wowsims team » (texte de la licence ci-dessous).
 - **Noms français, conditions et prix** : API officielle Blizzard (namespace WoW Forever).
 - **Police Inter** : SIL Open Font License 1.1 (`Media/Fonts/OFL.txt`).
 

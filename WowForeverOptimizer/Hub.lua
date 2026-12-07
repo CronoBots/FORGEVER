@@ -961,7 +961,7 @@ end
 
 -- Explication d'un talent selon le build choisi : pris ou non, pour quel usage, et sa place dans l'arbre.
 -- Les « étiquettes » viennent du texte de chaque talent (JcJ, contrôle, survie, tank, soin, mana, confort, montée…).
-local ROLE_LABEL = { group = "les dégâts en groupe et en raid", heal = "les soins en groupe", tank = "le tank", level = "la montée de niveau", pvp = "le JcJ" }
+local ROLE_LABEL = { group = "les dégâts en groupe et en raid", heal = "les soins en groupe", tank = "le rôle de tank", level = "la montée de niveau", pvp = "le JcJ" }
 local ROLE_IN = { group = "en groupe et en raid", heal = "pour un soigneur", tank = "pour un tank", level = "en montée de niveau", pvp = "en JcJ" }
 local function talentTags(why)
   local w = (why or ""):lower()
@@ -970,7 +970,7 @@ local function talentTags(why)
   t.pvp = has("jcj")
   t.cc = has("contrôle", "étourdi", "immobilis", "silence", "neutralise", "désoriente", "ralenti", "assommer", "cécité", "interrupt")
   t.surv = has("survie", "esquive", "parade", "armure", "moins de dégâts reçus", "vie maximale", "+10 % de vie", "endurance")
-  t.tank = has("tank", "menace", "défense", "blocage", "bouclier")
+  t.tank = has("tank", "défense", "blocage", "avec un bouclier", "plus de menace", "beaucoup de menace", "l'aggro", "garder la menace") and not has("moins de menace") and not has("familier")
   t.heal = has("soign", "soins")
   t.mana = has("mana", "moins cher", "coûte moins", "endurance du soigneur", "économie")
   t.comfort = has("confort", "déplacement", "portée", "plus rapide en félin", "vitesse de déplacement", "mobilité")
@@ -984,8 +984,9 @@ function ns.TalentWhyContext(why, role, want, max, treePts, treeRank, isLast)
   local tags = talentTags(why)
   local usage = ROLE_LABEL[role or ""] or "cet usage"
   local inUse = ROLE_IN[role or ""] or "pour cet usage"
-  local tree = treeRank == 1 and ("Arbre principal du build (" .. treePts .. " points).")
-    or (treePts > 0 and ("Arbre d'appoint du build (" .. treePts .. " points).") or "")
+  local ptsTxt = treePts .. (treePts > 1 and " points" or " point")
+  local tree = (treeRank == 1 and treePts > 0) and ("Arbre principal du build (" .. ptsTxt .. ").")
+    or (treePts > 0 and ("Arbre d'appoint du build (" .. ptsTxt .. ").") or "")
   if want and want > 0 then
     local head
     if tags.capstone or isLast then
@@ -1164,12 +1165,16 @@ local function drawTalentGrid(g, trees, cmp)
           for _, o in ipairs(t.talents) do sorted[#sorted + 1] = o end
           table.sort(sorted, function(a2, b2) if a2.tier ~= b2.tier then return a2.tier < b2.tier end return a2.column < b2.column end)
           t._order = {}
-          for k, o in ipairs(sorted) do t._order[o] = k end
+          local sig = {}
+          for k, o in ipairs(sorted) do t._order[o] = k; sig[k] = tostring(o.max or 0) end
+          t._maxSig = table.concat(sig)
         end
         local _, myCls = UnitClass("player")
         local W = ns.TALENT_WHY and ns.TALENT_WHY[myCls or ""]
-        -- (seulement si l'arbre du jeu a le même nombre de talents que nos données : sinon, rien plutôt qu'une erreur)
-        b.whyTalent = W and W[ti] and #W[ti] == #t.talents and W[ti][t._order[e]] or false
+        local MX = ns.TALENT_WHY_MAX and ns.TALENT_WHY_MAX[myCls or ""]
+        -- Seulement si l'arbre du jeu a exactement les mêmes talents (rangs max, dans le même ordre) que nos textes :
+        -- sinon, aucune explication plutôt qu'une explication sur le mauvais talent
+        b.whyTalent = W and W[ti] and MX and MX[ti] == t._maxSig and W[ti][t._order[e]] or false
         local cx, cy = pos(e.tier, e.column)
         b:ClearAllPoints()
         b:SetSize(size, size)
@@ -1494,10 +1499,15 @@ local resetScroll
 local function searchTarget()
   if hub.page == "settings" or hub.page == "lookup" or hub.page == "bags" or (hub.page == "instances" and not hub.instSel) then return hub.page end
   if hub.page == "guild" and (hub.gtab == "crafts" or hub.gtab == "bank" or hub.gtab == "members" or hub.gtab == "gear") then return "guild" end
+  -- Sans « Mon personnage », pas de page de recherche d'objets : la recherche va aux membres de la guilde
+  if not PAGE_FUNCS.lookup then return "guild" end
   return "lookup"
 end
 local function onSearch(q)
   local target = searchTarget()
+  if target == "guild" and not (hub.gtab == "crafts" or hub.gtab == "bank" or hub.gtab == "members" or hub.gtab == "gear") then
+    hub.gtab, hub.gMember = "members", false
+  end
   if target ~= hub.page then hub.selKey = false end
   hub.page = target -- (sans passer par le changement de page, qui viderait la recherche)
   hub.query = q
@@ -1558,8 +1568,21 @@ local function buildNav(f, guildMenu)
     if rh >= 40 then rich, secH, rowH = true, 30, math.min(54, rh) end
   end
   if f.navListFrame then f.navListFrame:Hide() end
+  -- Menu déjà construit pour ce même état (menu guilde ou perso, mêmes pages) : réutilisé, pas de nouveaux cadres
+  local sig = {}
+  for _, n in ipairs(navList) do sig[#sig + 1] = n.section and ("#" .. n.section) or n[1] end
+  local cacheKey = table.concat(sig, ",") .. (rich and "+r" or "")
+  f.navCache = type(f.navCache) == "table" and f.navCache or {}
+  local cached = f.navCache[cacheKey]
+  if cached then
+    f.navListFrame, f.navGuild, f.navButtons, f.navSections = cached.list, guildMenu and true or false, cached.buttons, cached.sections
+    cached.list:Show()
+    if hub == f then applySkinNav() end
+    return
+  end
   f.navButtons, f.navSections = {}, {}
   local list = CreateFrame("Frame", nil, nav)
+  f.navCache[cacheKey] = { list = list, buttons = f.navButtons, sections = f.navSections }
   f.navListFrame, f.navGuild = list, guildMenu and true or false
   list:SetPoint("TOPLEFT", 0, -8); list:SetPoint("BOTTOMRIGHT", 0, 46)
   if list.SetClipsChildren then list:SetClipsChildren(true) end
@@ -2166,6 +2189,7 @@ PAGE_FUNCS.settings = function()
         onClick = function()
           ns.db.hiddenPages = ns.db.hiddenPages or {}
           ns.db.hiddenPages[key] = not ns.db.hiddenPages[key] or nil
+          buildNav(hub, hub.navGuild)
           ns:RebuildHub(); ns:ShowHub("settings")
         end }
     end
@@ -2445,7 +2469,6 @@ function ns:ShowHub(page)
     hub = build()
     -- Première ouverture : polices personnalisées pas encore prêtes, textes reposés ensuite
     if C_Timer then for _, d in ipairs({ 0.2, 1, 3 }) do C_Timer.After(d, function() pcall(refreshFonts) end) end end
-    -- TEMPORAIRE (diagnostic d'affichage) : état des textes 4 s après la première ouverture
   end
   if page and page ~= hub.page then hub.query = nil; hub.selKey = false; resetScroll() end
   if type(page) == "string" and page:sub(1, 2) == "g:" then
@@ -2500,7 +2523,9 @@ function ns:ShowHub(page)
   -- Recherche de l'en-tête : texte de la page et invite adaptée
   local sb = hub.searchBox
   if sb:GetText() ~= (hub.query or "") then sb:SetText(hub.query or "") end
-  sb.hint:SetText(((hub.page == "guild" and hub.gtab == "bank") and SEARCH_HINTS.guildBank) or SEARCH_HINTS[searchTarget()] or SEARCH_HINTS.lookup)
+  sb.hint:SetText(((hub.page == "guild" and hub.gtab == "bank") and SEARCH_HINTS.guildBank)
+    or ((searchTarget() == "guild" and not PAGE_FUNCS.lookup and hub.gtab ~= "crafts") and "Chercher un membre…")
+    or SEARCH_HINTS[searchTarget()] or SEARCH_HINTS.lookup)
   applySkin()
   updateBadges()
   if not hub:IsShown() then hub:Show(); if hub.Raise then hub:Raise() end end
@@ -2520,19 +2545,9 @@ function ns:ShowHub(page)
   if C_Timer then
     hub.auditToken = (hub.auditToken or 0) + 1
     local tok, e = hub.auditToken, (not ok) and err or nil
-    C_Timer.After(0.5, function() if hub.auditToken == tok then safeAudit(e) end end)
-    -- Captures de mise au point (/wfo captures) : une image 1 s après chaque changement de page ou d'onglet
-    -- (fonction Screenshot() du jeu, comme la touche Impr. écran ; plafonnée par session)
-    local opts = ns.db and ns.db.opts
-    if opts and opts.devShots and Screenshot then
-      local key = pageKey()
-      C_Timer.After(1, function()
-        if hub.auditToken ~= tok or not hub:IsShown() then return end
-        if key == hub.lastShot and (GetTime() - (hub.lastShotT or 0)) < 2 then return end
-        if (hub.shots or 0) >= 80 then return end
-        hub.lastShot, hub.lastShotT, hub.shots = key, GetTime(), (hub.shots or 0) + 1
-        pcall(Screenshot)
-      end)
+    -- Auto-inspection de la mise en page : seulement en mode développeur, jamais pour les joueurs
+    if ns.db and ns.db.opts and ns.db.opts.devAudit then
+      C_Timer.After(0.5, function() if hub.auditToken == tok then safeAudit(e) end end)
     end
   end
   -- Textes reposés juste après l'affichage (chiffres invisibles si la police n'était pas prête)
@@ -2544,24 +2559,6 @@ function ns:ShowHub(page)
   if hub.detailShown and hub.page ~= "gear" then
     if hub.selData then showDetail(hub.selData) else setDetail(nil) end
   end
-end
-
--- Diagnostic d'affichage (/wfo diag) : état des textes de l'accueil et du menu
-function ns:HubDiag()
-  if not hub then ns.Print("Ouvre d'abord /wfo.") return end
-  local function d(label, fs)
-    if not fs then ns.Print(label .. " : absent") return end
-    local f, sz = fs:GetFont()
-    local r, g, b, a = fs:GetTextColor()
-    local p1, _, p2, x, y = fs:GetPoint(1)
-    ns.Print(string.format("%s : [%s] visible=%s largeur=%.0f police=%s %s alpha=%.2f couleur=%.1f,%.1f,%.1f,%.1f point=%s %s %.0f,%.0f",
-      label, tostring(fs:GetText()), tostring(fs:IsVisible()), fs:GetStringWidth() or -1, tostring(f):match("[^\\]+$") or "?", tostring(sz),
-      fs:GetEffectiveAlpha() or -1, r or -1, g or -1, b or -1, a or -1, tostring(p1), tostring(p2), x or 0, y or 0))
-  end
-  for i = 1, 4 do d("case " .. i, hub.cards[i] and hub.cards[i].value) end
-  for i, t in ipairs(hub.navSections) do d("section " .. i, t) end
-  local b = hub.navButtons.upgrades
-  if b then d("pastille", b.badge.text); ns.Print("pastille cadre : visible=" .. tostring(b.badge:IsVisible()) .. " largeur=" .. tostring(b.badge:GetWidth())) end
 end
 
 function ns:ToggleHub()

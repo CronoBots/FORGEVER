@@ -143,6 +143,9 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
       if ns.db.usageMode ~= ns:UsageMode() then C_Timer.After(6, function() pcall(ns.SetUsageMode, ns, ns.db.usageMode) end) end
     end
     ns.db.usageV2 = true
+    -- Anciens relevés de mise au point (retirés en 3.9.1) : effacés de la sauvegarde
+    for _, k in ipairs({ "uiAudit", "uiAuditErr", "uiAuditRun", "pvpDiag", "guildTradeDiag", "talentDiag", "petDiag", "hitDiag" }) do ns.db[k] = nil end
+    if ns.db.opts then ns.db.opts.devShots = nil end
     -- Premier lancement : fenêtre de bienvenue (Tout, Mon personnage, Guilde seulement)
     C_Timer.After(6, function() pcall(ns.AskUsageMode, ns) end)
     pcall(ns.InitRares, ns)
@@ -286,11 +289,6 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowHub("rares")
   elseif cmd == "sacs" or cmd == "banque" or cmd == "bags" then
     ns:ShowHub("bags")
-  elseif cmd == "captures" then
-    ns.db.opts.devShots = not ns.db.opts.devShots
-    ns.Print("Captures de mise au point : " .. (ns.db.opts.devShots and "|cff40ff40activées|r (1 image après chaque changement de page)" or "|cffff4040désactivées|r"))
-  elseif cmd == "diag" then
-    ns:HubDiag()
   elseif cmd == "toucher" or cmd == "hit" then
     local p = ns:GetProfile()
     local ht = p and p.hit or "ranged"
@@ -299,7 +297,6 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     if GetCombatRatingBonus and _G.CR_HIT_RANGED then local ok, v = pcall(GetCombatRatingBonus, _G.CR_HIT_RANGED); rb = ok and ns.isNum(v) and v or nil end
     ns.Print(string.format("Toucher (%s) : %.2f %% = équipement %.2f %% + talents et effets %.2f %% · plafond %g %%", ht, total, gear, extra, ns.db.caps[ht] or 0))
     ns.Print(string.format("|cff9d9d9dJeu : modificateur %s, bonus de combat %s|r", mod and string.format("%.2f %%", mod) or "?", rb and string.format("%.2f %%", rb) or "?"))
-    ns.db.hitDiag = { t = time(), total = total, gear = gear, extra = extra, mod = mod, rating = rb }
   elseif cmd == "erreurs" or cmd == "errors" then
     local log, n = ns.db.errLog or {}, 0
     for msg, e in pairs(log) do

@@ -129,7 +129,7 @@ local function BuildLines(link)
       lines[#lines + 1] = { "Amélioration : " .. ns:ItemLinkOrName(nextUp.d.id), gainText(g, new > 0 and (g / new * 100) or 100) }
       lines[#lines + 1] = { GREY .. "   " .. ns:SourceText(nextUp.d) .. "|r" }
       if rank == 1 and ns.UpgradeContext and ns:UpgradeContext(nextUp.d.id) then
-        lines[#lines + 1] = { "|cffffd100   Seulement grâce au plafond de toucher : ta pièce reste la meilleure dans l'absolu.|r" }
+        lines[#lines + 1] = { "|cffffd100   Gain dû seulement à ton toucher au-dessus du plafond : ta pièce reste la meilleure dans l'absolu.|r" }
       end
     end
     if slot and ns:IsLocked(slot) then lines[#lines + 1] = { GREY .. "Emplacement verrouillé (Alt + clic droit pour le libérer)|r" } end
@@ -193,7 +193,7 @@ local function OnTooltipItem(tooltip)
     end
   end
   -- Objet que tu sais fabriquer : coût de revient et marge
-  if ns.db and ns.CraftTooltipLine then
+  if ns.db and ns.CraftTooltipLines then
     local okC, cl = pcall(ns.CraftTooltipLines, ns, id)
     if okC and cl and #cl > 0 then
       head()

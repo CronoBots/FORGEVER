@@ -182,15 +182,21 @@ PAGE_FUNCS.upgrades = function()
   toolButton(#CATEGORIES + 1, "Emplacement : " .. slotLabel, 150, function(self) openSlotMenu(self) end)
   local list = {}
   local wantSlots
+  local slotSet
   if slotFilter then
     for _, g in ipairs(ns.ITEM_GROUPS) do
-      for _, sl in ipairs(g.slots) do if sl == slotFilter then wantSlots = g.locs end end
+      for _, sl in ipairs(g.slots) do
+        if sl == slotFilter then
+          wantSlots, slotSet = g.locs, {}
+          for _, s2 in ipairs(g.slots) do slotSet[s2] = true end
+        end
+      end
     end
   end
   local cat = hub.category
   if cat == "bags" then
     for _, c in ipairs(ns:ComputeBestSet().changes) do
-      if not slotFilter or c.target == slotFilter then
+      if not slotFilter or (slotSet and slotSet[c.target]) or c.target == slotFilter then
         list[#list + 1] = { link = c.link, id = ns.GetItemID(c.link), sub = "Dans tes sacs · " .. (ns.SLOT_NAMES[c.target] or ""),
           right = string.format("+%.1f", c.newScore - c.oldScore), rightColor = { 0.12, 1, 0.2 } }
       end
@@ -209,7 +215,7 @@ PAGE_FUNCS.upgrades = function()
         local price = ns:AHPrice(x.d.id)
         local r, rc, r2 = gainRight(x)
         local why = ns.UpgradeContext and ns:UpgradeContext(x.d.id)
-        list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d) .. (price and (" · HV " .. ns.MoneyText(price)) or "") .. (why and " · |cffffd100grâce au plafond de toucher|r" or ""),
+        list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d) .. (price and (" · HV " .. ns.MoneyText(price)) or "") .. (why and " · |cffffd100gain dû au toucher au-dessus du plafond|r" or ""),
           right = r, rightColor = rc, right2 = r2, pct = x.pct, tipLines = why and { why } or nil }
         if #list >= 150 then break end
       end
@@ -248,7 +254,7 @@ PAGE_FUNCS.ah = function()
     -- Filtres : emplacement et type
     local SLOT_CHOICES = { { false, "Tous les emplacements" }, { "INVTYPE_HEAD", "Tête" }, { "INVTYPE_NECK", "Cou" }, { "INVTYPE_SHOULDER", "Épaules" },
       { "INVTYPE_CLOAK", "Dos" }, { "INVTYPE_CHEST", "Torse" }, { "INVTYPE_WRIST", "Poignets" }, { "INVTYPE_HAND", "Mains" },
-      { "INVTYPE_WAIST", "Taille" }, { "INVTYPE_LEGS", "Jambes" }, { "INVTYPE_FEET", "Pieds" }, { "INVTYPE_FINGER", "Doigts" },
+      { "INVTYPE_WAIST", "Taille" }, { "INVTYPE_LEGS", "Jambes" }, { "INVTYPE_FEET", "Pieds" }, { "INVTYPE_FINGER", "Anneaux" },
       { "INVTYPE_TRINKET", "Bijoux" }, { "weapon", "Armes" }, { "ranged", "Distance" } }
     local TYPE_CHOICES = { { false, "Tous les types" }, { "a1", "Tissu" }, { "a2", "Cuir" }, { "a3", "Mailles" }, { "a4", "Plaques" },
       { "w", "Armes" }, { "j", "Bijoux, anneaux, cous, dos" } }
@@ -300,7 +306,7 @@ PAGE_FUNCS.ah = function()
       vl[#vl + 1] = { header = "Moins cher à l'HV que chez le marchand", count = #cheaper }
       for i, c in ipairs(cheaper) do if i <= 60 then vl[#vl + 1] = vrow(c, "−" .. M(math.floor(c.save + 0.5)), "par unité", { 0.3, 1, 0.4 }) end end
     end
-    hub.pageSub:SetText(scanTxt .. " · Prix de l'HV après la commission de 5 %.")
+    hub.pageSub:SetText(scanTxt .. " · Prix de l'HV par unité ; gains calculés après la commission de 5 %.")
     showRows(vl, "Pas encore de prix à comparer : scanne l'HV, et passe chez des marchands (leurs prix sont notés).")
     return
   end
@@ -794,7 +800,7 @@ PAGE_FUNCS.pet = function()
     local hp, hpMax = UnitHealth and UnitHealth("pet"), UnitHealthMax and UnitHealthMax("pet")
     if ns.isNum(hp) and ns.isNum(hpMax) and hpMax > 0 then
       list[#list + 1] = { title = string.format("Vie : %d / %d", hp, hpMax), quality = 1, icon = "Interface\\Icons\\Spell_Nature_Regenerate",
-        pct = hp / hpMax * 100, sub = "Ton familier reprend 30 % de ton armure et 10 % de ta puissance d'attaque." }
+        pct = hp / hpMax * 100, sub = "Ton familier hérite de 30 % de ton armure et 10 % de ta puissance d'attaque." }
     end
     -- Bonheur : seulement si le client le donne (Forever n'a plus de bonheur ni de régime)
     if s.happy then
@@ -839,7 +845,7 @@ PAGE_FUNCS.pet = function()
     for i, t in ipairs(later) do
       if i > 30 then break end
       list[#list + 1] = { title = t.name .. (t.rank and (" (" .. t.rank .. ")") or ""), quality = 1, titleColor = { 0.6, 0.6, 0.6 },
-        icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Familier niveau " .. (t.level > 0 and t.level or "?") .. " · ou à apprendre d'une bête (Connaissance des bêtes)", right = t.tp .. " pts" }
+        icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Familier niveau " .. (t.level > 0 and t.level or "?") .. " · ou à apprendre en apprivoisant une bête qui la connaît", right = t.tp .. " pts" }
     end
   else
     list[#list + 1] = { title = "Ouvre « Dressage des bêtes » une fois", quality = 1, icon = "Interface\\Icons\\Ability_Hunter_BeastTraining",
@@ -875,13 +881,11 @@ PAGE_FUNCS.pvp = function()
   if p.rankCur and p.rankMax and p.rankMax > 0 then pct = math.min(100, p.rankCur / p.rankMax * 100)
   elseif ns.isNum(have) and p.rank < 14 then pct = math.max(0, math.min(100, (have - (p.rank > 0 and P[p.rank] or 0)) / (need - (p.rank > 0 and P[p.rank] or 0)) * 100))
   elseif ns.isNum(p.progress) then pct = p.progress * 100 end
-  local honor
-  for _, c in ipairs(p.currencies) do local low = c.name:lower(); if low:find("honn", 1, true) or low:find("honor", 1, true) then honor = c.qty end end
   showTiles({
     { p.rank > 0 and ("Rang " .. p.rank) or "Aucun", p.rank > 0 and (p.rankName or "") or "Pas encore de rang", badge(p.rank) },
     { pct and string.format("%.0f %%", pct) or "—", p.rank < 14 and ("Vers le rang " .. nextR) or "Rang maximum", badge(nextR), pct },
     { int(p.hk), "Victoires honorables", "Interface\\Icons\\Ability_Warrior_Rampage" },
-    { int(honor or p.honor), "Honneur", "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2") },
+    { int(p.honor), "Honneur", "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2") },
   })
   placeList(LIST_TOP - 88)
   if p.rank < 14 then
@@ -983,6 +987,7 @@ PAGE_FUNCS.attune = function()
       local sub
       if done then sub = "|cff4dff66✓ Terminé|r" .. (manual ~= nil and " · coché à la main" or "")
       elseif p.total == 0 then sub = "Clé à ramasser en jeu (pas de chaîne de quêtes)" .. (manual == false and " · décoché à la main" or "")
+      elseif not nx then sub = "Toutes les étapes sont faites" .. (manual == false and " · décoché à la main" or "")
       elseif doneSteps == 0 then sub = "Pas commencé · |cffffd1001re étape :|r " .. nx.step.t .. " |cff9a9a9a(" .. nx.step.z .. ")|r"
       else
         sub = string.format("|cffffd100Étape suivante :|r %s |cff9a9a9a(%s)|r%s", nx.step.t, nx.step.z, nx.state == "log" and " · |cff4dff66dans ton journal|r" or "")
@@ -1093,10 +1098,10 @@ local INST_ICON = { d = "Interface\\Icons\\INV_Misc_Key_10", r = "Interface\\Ico
 local function instanceEntry(x)
   local sub, right2, color
   if x.open then
-    sub = string.format("%s · niv. %s · %d joueurs · %d objets", x.raid and "Raid" or "Donjon",
-      x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max), x.size, x.count)
+    sub = string.format("%s · niv. %s · %d joueurs · %d objet%s", x.raid and "Raid" or "Donjon",
+      x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max), x.size, x.count, x.count > 1 and "s" or "")
   else
-    sub = string.format("%s · %s · %d objets", x.raid and "Raid" or "Donjon", ns.OpenDateText(x.date), x.count)
+    sub = string.format("%s · %s · %d objet%s", x.raid and "Raid" or "Donjon", ns.OpenDateText(x.date), x.count, x.count > 1 and "s" or "")
     color = { 1, 0.55, 0.2 }
   end
   local lvl = UnitLevel("player") or 60
@@ -1418,7 +1423,7 @@ local function drawInstCards(v, list)
     c.lvl:SetText("niv. " .. (x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max))); c.lvl:SetTextColor(forMe and 0.55 or 0.9, forMe and 1 or 0.9, forMe and 0.6 or 0.9)
     if not x.open then c.ups:SetText(ns.OpenDateText(x.date)); c.ups:SetTextColor(1, 0.6, 0.25)
     elseif x.ups > 0 then c.ups:SetText(string.format("%d amélioration%s · max +%.0f", x.ups, x.ups > 1 and "s" or "", x.best)); c.ups:SetTextColor(0.35, 1, 0.45)
-    else c.ups:SetText(x.count .. " objets"); c.ups:SetTextColor(0.8, 0.82, 0.86) end
+    else c.ups:SetText(x.count .. (x.count > 1 and " objets" or " objet")); c.ups:SetTextColor(0.8, 0.82, 0.86) end
     edge(c, skin().border)
     c:Show()
   end
@@ -1879,7 +1884,7 @@ PAGE_FUNCS.rares = function()
         icon = r.rank == 2 and "Interface\\Icons\\INV_Misc_Head_Dragon_Bronze" or "Interface\\Icons\\Ability_Hunter_SniperShot",
         sub = string.format("%s · niv. %s · %s · %d position%s%s", r.rank == 2 and "Rare élite" or "Rare", lvl, zn, #r.pts, #r.pts > 1 and "s" or "",
           seen and (" · |cff40ff40vu " .. (seen.n or 1) .. " fois|r") or ""),
-        right = ups[1] and string.format("+%.1f", ups[1].gain) or (#r.drops > 0 and (#r.drops .. " objets") or ""),
+        right = ups[1] and string.format("+%.1f", ups[1].gain) or (#r.drops > 0 and (#r.drops .. (#r.drops > 1 and " objets" or " objet")) or ""),
         rightColor = ups[1] and { 0.3, 1, 0.4 } or nil,
         right2 = ups[1] and string.format("+%.0f %% · %d pour toi", ups[1].pct, #ups) or (isOpen and "" or "détail"),
         tipLines = r.en ~= r.name and { "Nom anglais : " .. r.en, "Clic : butin, positions et repère sur la carte." } or { "Clic : butin, positions et repère sur la carte." },

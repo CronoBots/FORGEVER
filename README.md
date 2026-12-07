@@ -1,8 +1,8 @@
 # Forever Optimizer
 
-Deux outils pour **World of Warcraft: Forever** :
+Trois parties pour **World of Warcraft: Forever** :
 
-- **`WowForeverOptimizer/`** : l'addon en jeu (scores dans les infobulles, analyse des sacs, équipement automatique, export).
+- **L'addon en jeu**, en trois dossiers livrés ensemble : **`WowForeverOptimizer/`** (la base : données, calculs, réglages, partage avec la guilde), **`WowForeverOptimizer_Perso/`** (« Mon personnage » : infobulles, améliorations, HV, talents…) et **`WowForeverOptimizer_Guilde/`** (« Guilde »).
 - **`docs/`** : le site compagnon, pensé pour mobile. Il calcule l'**équipement optimal complet** (combinaisons et bonus d'ensemble compris), propose les enchantements, recherche les objets et analyse ton personnage. Par défaut, il ne propose que les objets **disponibles en jeu maintenant**.
 - **`supabase/functions/`** : les synchros, qui tournent dans Supabase.
   - `wowforever-sync-sources` (chaque jour) : objets et disponibilité tirés des fichiers du jeu, via la base open source [WoWSims Forever](https://github.com/wowsims/forever). La phase de chaque objet est déduite de ses sources (butin, quêtes, artisanat, vendeurs, réputation).
@@ -26,10 +26,12 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 
 ## Installation
 
-1. Sur GitHub : **Code → Download ZIP**, puis décompresse l'archive.
-2. Copie le dossier **`WowForeverOptimizer`** dans :
+1. Le plus simple : application CurseForge, version de jeu WoW Forever, recherche « Forever Optimizer ».
+2. À la main : copie les **trois** dossiers `WowForeverOptimizer`, `WowForeverOptimizer_Perso` et `WowForeverOptimizer_Guilde` dans
    `World of Warcraft\_forever_\Interface\AddOns\`
-3. Relance le jeu. Le message `[Forever Optimizer] chargé` apparaît dans le chat. Ou plus simple : application CurseForge, version de jeu WoW Forever, recherche « Forever Optimizer ».
+3. Quitte et relance complètement le jeu. Le message `[Forever Optimizer] chargé` apparaît dans le chat.
+
+**Utilisation :** au premier lancement, une fenêtre propose **Tout**, **Mon personnage** ou **Guilde seulement**. La partie non choisie n'est pas chargée et le menu s'adapte. Changement à tout moment : `/wfo choix` ou Réglages › Utilisation de l'addon.
 
 ## Commandes
 
@@ -53,6 +55,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 | `/wfo pawn` | Exporter les poids au format Pawn (`/wfo import ( Pawn: v1: … )` pour importer) |
 | `/wfo sauver` | Enregistrer l'équipement actuel dans le gestionnaire d'équipement du jeu |
 | `/wfo minimap` | Afficher / cacher le bouton de la minimap |
+| `/wfo choix` | Choisir l'utilisation : Tout, Mon personnage ou Guilde seulement |
+| `/wfo guilde` | Ouvre l'espace de la guilde |
+| `/wfo hv` | Page de l'hôtel des ventes |
 
 ## Poids des stats — d'où viennent les chiffres
 
@@ -166,7 +171,7 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 - **Marchand** (options, désactivées par défaut) : vente des objets gris, réparation automatique.
 
 ## Nouveautés v3.1 — Espace guilde
-- `/wfo guilde` (ou page Guilde de la fenêtre) : Membres, Disponibilités, Sorties, Métiers, Accès, Ma fiche, Export.
+- `/wfo guilde` (ou page Guilde de la fenêtre). Depuis la 3.9.1 : Vue d'ensemble, Membres, Équipement, Artisans, Classes, Accès, Raids, Effort de guilde, Banque, Ma fiche.
 - Synchronisation par le canal d'addon de la guilde (chaque membre doit avoir l'addon). Un joueur ne publie que ses propres personnages ; seuls les officiers (rang réglable) créent ou annulent les sorties.
 - Accès détectés automatiquement (données de WoW classique, à confirmer dans Forever) : clés BRD, Hache-tripes, Stratholme, Scholomance, UBRS ; Cœur du Magma, Onyxia, Aile noire, Naxxramas.
 - Page du site `guilde.html` : colle l'export pour voir la guilde sur mobile.
@@ -189,11 +194,9 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 - **Guilde façon armurerie** : onglet « Vue d'ensemble » (membres, en ligne, avec l'addon ; répartition par classe, niveau et rang, comme l'armurerie officielle) pour toute la liste de guilde du jeu ; onglet « Membres » avec filtre et tri ; fiche de chaque membre qui a l'addon : équipement et enchantements, métiers, JcJ (victoires honorables, rang), harmonisations, autres personnages. L'API publique de Blizzard ne donne pas encore les guildes ni les personnages de WoW Forever : ces données viennent du jeu, partagées par l'addon.
 
 ## Publication sur CurseForge (mises à jour automatiques)
-Projet CurseForge : **Forever Optimizer**. Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/packager). Mise en place, une seule fois :
-1. Note le **Project ID** du projet (encadré « About Project » de sa page CurseForge).
-2. Ajoute `## X-Curse-Project-ID: <ID>` dans `WowForeverOptimizer.toc`.
+Projet CurseForge : **Forever Optimizer**. Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/packager). Le Project ID (1856932) est déjà dans les trois `.toc`. Mise en place restante :
 3. Crée un jeton API sur CurseForge (https://legacy.curseforge.com/account/api-tokens) et enregistre-le dans GitHub → Settings → Secrets and variables → Actions sous le nom `CF_API_KEY`.
-4. Publication automatique : une fois la variable de dépôt `CF_PUBLISH` réglée sur `true` (Settings → Secrets and variables → Actions → Variables), changer `## Version` dans `WowForeverOptimizer.toc` sur `main` crée l'étiquette `vX.Y.Z`, construit le zip et l'envoie sur CurseForge et en release GitHub. Sans cette variable, rien n'est publié (verrou tant que CurseForge n'a pas validé le projet).
+4. Publication automatique : une fois la variable de dépôt `CF_PUBLISH` réglée sur `true` (Settings → Secrets and variables → Actions → Variables), changer `## Version` dans les **trois** `.toc` (la publication est refusée s'ils diffèrent) sur `main` crée l'étiquette `vX.Y.Z`, construit le zip et l'envoie sur CurseForge et en release GitHub. Sans cette variable, rien n'est publié (verrou tant que CurseForge n'a pas validé le projet).
 
 **Tant que CurseForge n'a pas validé le projet, aucune nouvelle version n'est publiée** (le numéro de version ne change pas ; les changements vont seulement sur le PC de test).
 
@@ -203,6 +206,7 @@ Projet CurseForge : **Forever Optimizer**. Le dépôt contient `.pkgmeta` et `.g
 GNU GPL version 3 ou ultérieure (depuis la version 3.8.0 ; MIT auparavant). Détail des sources et licences de tiers : `WowForeverOptimizer/NOTICE.md`.
 
 ## Crédits
+Liste complète et licences : `WowForeverOptimizer/NOTICE.md` (dont OneForAll - Forever pour les réputations, ForeverDB pour les builds et les arbres de talents, QuestieDB pour les maîtres de métier, les noms de PNJ et les quêtes).
 - Monstres rares (RaresData.lua) : QuestieDB (données WoW Forever, noms français), licence GPL-3. Régénérer avec `QDB=<chemin QuestieDB> python3 tools/test/runlua.py tools/gen_rares.lua`.
 - Sorts du maître de classe (TrainerData.lua) : addon « What's Training? » (Sveng), version WoW Forever, licence MIT, Copyright (c) 2019. Régénérer avec `python3 tools/gen_trainer.py <WhatsTraining/Classes/Camelot>`.
 - Objets, ensembles et enchantements : WoWSims Forever (licence MIT), fichiers du jeu.

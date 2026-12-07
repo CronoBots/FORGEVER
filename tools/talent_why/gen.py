@@ -11,6 +11,13 @@ for c, trees in W.items():
     for t in trees: out.append('  { ' + ', '.join('"' + esc(x) + '"' for x in t) + ' },')
     out.append(' },')
 out.append('}')
+# Rangs max de chaque arbre, dans le même ordre : l'addon ne montre une explication que si l'arbre du jeu a exactement
+# ces rangs dans cet ordre (sinon les textes risqueraient d'aller au mauvais talent)
+from maxranks import M
+out.append('ns.TALENT_WHY_MAX = {')
+for c, trees in M.items():
+    out.append(f' {c} = {{ ' + ', '.join('"' + ''.join(str(x) for x in t) + '"' for t in trees) + ' },')
+out.append('}')
 p = 'WowForeverOptimizer/TalentBuildsData.lua'
 b = open(p, encoding='utf-8').read()
 marker = '\n-- ===== Pourquoi chaque talent (tools/talent_why) =====\n'

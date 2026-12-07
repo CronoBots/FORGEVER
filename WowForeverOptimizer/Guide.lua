@@ -127,10 +127,19 @@ end
 function ns:Progress()
   local cur = self:EquippedScore()
   local gain, slotsTotal, slotsBest = 0, 0, 0
-  for _, r in ipairs(self:BestInGame(1)) do
-    local n = #r.group.slots
-    slotsTotal = slotsTotal + n
-    if r.list[1] then gain = gain + r.list[1].gain else slotsBest = slotsBest + n end
+  local res = self:BestInGame(1)
+  -- Meilleure main droite à deux mains : la main gauche n'est plus portée, son gain ne s'ajoute pas
+  local mhTwoH = false
+  for _, r in ipairs(res) do
+    if r.group.key == "mh" and r.list[1] and ns.TWOH_LOCS[r.list[1].d.loc or ""] then mhTwoH = true end
+  end
+  for _, r in ipairs(res) do
+    -- Emplacements verrouillés et main gauche sans objet possible : ni comptés « au meilleur », ni ajoutés au maximum
+    if not r.skipped and not (r.group.key == "oh" and mhTwoH) then
+      local n = #r.group.slots
+      slotsTotal = slotsTotal + n
+      if r.list[1] then gain = gain + r.list[1].gain else slotsBest = slotsBest + n end
+    end
   end
   local best = cur + gain
   return { score = cur, best = best, pct = best > 0 and (cur / best * 100) or 100, slotsBest = slotsBest,

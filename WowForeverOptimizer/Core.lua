@@ -631,7 +631,14 @@ function ns:UpgradeContext(id)
   local iw = self:ScoreItem(cur, { profileKey = key, intrinsic = true })
   if not (ns.isNum(ic) and ns.isNum(iw)) or ic > iw + 0.05 then return nil end
   if (self:HitOf(cur) or 0) <= 0 then return nil end
-  return "Ta pièce reste la meilleure dans l'absolu (★) ; celle-ci rapporte plus seulement parce que ton toucher dépasse déjà le plafond et que le toucher de ta pièce est en partie perdu."
+  -- Le toucher doit vraiment être la cause : profil avec plafond de toucher, pas de bonus d'ensemble en jeu,
+  -- et ta pièce perd bien de la valeur une fois le toucher au-dessus du plafond compté
+  local profile = self:GetProfile()
+  if not profile.hit then return nil end
+  if math.abs(self:SetDelta(link, slots, key) or 0) > 0.05 then return nil end
+  local real = self:ScoreItem(cur, { slot = slots[1], replacedHit = self:HitOf(cur), profileKey = key })
+  if not (ns.isNum(real) and real < iw - 0.05) then return nil end
+  return "Dans l'absolu, ta pièce vaut plus que celle-ci ; celle-ci rapporte plus seulement parce que ton toucher dépasse déjà le plafond et qu'une partie du toucher de ta pièce est perdue."
 end
 
 function ns:CompareRaw(link, key)

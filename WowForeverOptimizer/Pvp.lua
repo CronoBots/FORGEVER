@@ -71,22 +71,6 @@ function ns:PvPInfo()
   p.yHK, p.yDK, p.yHonor = call(GetPVPYesterdayStats)
   p.wHK, p.wHonor = call(GetPVPThisWeekStats)
   p.lwHK, p.lwDK, p.lwHonor, p.lwRank = call(GetPVPLastWeekStats)
-  -- Mise au point : fonctions JcJ que le client expose (pour lire les points de rang dès qu'on connaît la bonne)
-  if self.db and not self._pvpDiagDone then
-    self._pvpDiagDone = true
-    local keys = {}
-    for _, tn in ipairs({ "C_PvP", "C_PvPRank", "C_PvpRank", "C_Honor", "C_PvPSeason" }) do
-      local t = _G[tn]
-      if type(t) == "table" then for k in pairs(t) do keys[#keys + 1] = tn .. "." .. tostring(k) end end
-    end
-    for k, v in pairs(_G) do
-      if type(k) == "string" and type(v) == "function" and (k:find("PVPRank") or k:find("PvpRank") or k:find("RankPoint") or k:find("PVPLifetime") or k:find("Honor")) then keys[#keys + 1] = k end
-    end
-    table.sort(keys)
-    self.db.pvpDiag = { t = time(), keys = table.concat(keys, ","), unitRank = tostring(call(UnitPVPRank, "player")), honorLevel = tostring(call(UnitHonorLevel, "player")),
-      honor = tostring(call(UnitHonor, "player")) .. "/" .. tostring(call(UnitHonorMax, "player")),
-      life = table.concat({ tostring(p.hk), tostring(p.highest) }, ",") }
-  end
   -- Points de rang du rang en cours (comme le panneau JcJ du jeu : « 360 / 1050 ») et total de la saison
   local cur, max = num(call(UnitHonor, "player")), num(call(UnitHonorMax, "player"))
   if cur and max and max > 0 then

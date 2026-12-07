@@ -346,6 +346,7 @@ end
 -- Choix de ta MS / OS (« ms » ou « os ») : gardé et envoyé à la guilde
 function ns:SetMySpec(kind, name)
   local rec = self:UpdateMyRecord()
+  if kind == "os" and name and name == rec.ms then return end
   rec.msManual = true
   if kind == "ms" then rec.ms = name; if rec.os == name then rec.os = nil end
   else rec.os = name end
@@ -731,15 +732,8 @@ function ns:ReadGuildTradeSkills()
   if not d then return false end
   local out, current = {}, nil
   local n = GetNumGuildTradeSkill() or 0
-  -- Diagnostic : les premières lignes brutes de l'annuaire (pour vérifier l'ordre des valeurs sur ce client)
-  local diag = {}
   for i = 1, n do
     local r = { pcall(GetGuildTradeSkillInfo, i) }
-    if #diag < 8 then
-      local t = {}
-      for k = 2, 18 do t[#t + 1] = tostring(r[k]) end
-      diag[#diag + 1] = table.concat(t, " | ")
-    end
     if r[1] then
       local skillID, collapsed, _, headerName, _, _, _, playerName, playerFull, class, online, _, skill = r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12], r[13], r[14]
       if headerName then
@@ -752,7 +746,6 @@ function ns:ReadGuildTradeSkills()
       end
     end
   end
-  if self.db then self.db.guildTradeDiag = diag end
   if next(out) then
     d.gameProfs, d.gameProfsT = out, time(); self:RefreshHub("guild")
     C_Timer.After(3, function() pcall(ns.QueryGuildSpecs, ns) end)
@@ -819,6 +812,19 @@ local function encodeRecord(name, rec, main)
     -- Spé principale et secondaire (22e champ) : « MS;OS »
     (rec.ms or rec.os) and (esc(rec.ms or "") .. ";" .. esc(rec.os or "")) or "" }, "^")
 end
+-- Texte reçu : sans « | » (codes d'affichage du jeu) ni caractères de contrôle, longueur bornée ; vide → nil
+local function clean(v, n)
+  if type(v) ~= "string" then return nil end
+  v = v:gsub("[|%c]", ""):sub(1, n)
+  return v ~= "" and v or nil
+end
+ns.GuildClean = clean
+-- Nombre reçu : fini et dans les bornes, sinon nil
+local function num(v, lo, hi)
+  local x = tonumber(v)
+  if not x or x ~= x or x < lo or x > hi then return nil end
+  return x
+end
 local function decodeRecord(s)
   local f = { strsplit("^", s) }
   if #f < 15 then return nil end
@@ -827,7 +833,7 @@ local function decodeRecord(s)
   local profs = {}
   for p in (f[15] or ""):gmatch("[^,]+") do
     local n, r, m = p:match("^(.-):(%d+):(%d+)$")
-    if n then profs[#profs + 1] = { n = n, r = tonumber(r), m = tonumber(m) } end
+    if n and #profs < 12 then profs[#profs + 1] = { n = clean(n, 40) or "?", r = math.min(tonumber(r) or 0, 999), m = math.min(tonumber(m) or 0, 999) } end
   end
   -- Étapes faites (16e champ, absent des versions avant 3.5) : nombres seulement, bornés à la longueur de la chaîne
   local attStep
@@ -850,18 +856,25 @@ local function decodeRecord(s)
   if f[19] and #f[19] <= 200 then
     for pair in f[19]:gmatch("[^,]+") do
       local pn, ps = pair:match("^(.-)=(.+)$")
-      for _, p in ipairs(profs) do if p.n == pn and ps and #ps <= 40 then p.s = ps end end
+      for _, p in ipairs(profs) do if p.n == pn and ps and #ps <= 40 then p.s = clean(ps, 40) end end
     end
   end
-  return f[1], { class = f[2], race = f[3], level = tonumber(f[4]), spec = f[5], role = f[6], ilvl = tonumber(f[7]),
-    pct = tonumber(f[8]), main = f[9] ~= "" and f[9] or nil, att = att, avail = f[11], note = f[12], t = tonumber(f[13]) or 0,
-    ver = f[14], profs = profs, attStep = attStep, gear = gear ~= "" and gear or nil, pvp = pvp,
+  -- Champs reçus d'un autre joueur : classe et rôle connus, nombres bornés, textes sans codes d'affichage
+  if not (ns.CLASS_SPECS[f[2]] and f[1] ~= "" and #f[1] <= 60) then return nil end
+  local dual = f[21] and tonumber((f[21]:match("^([12]):"))) or nil
+  local specs = dual and { clean(f[21]:match("^%d:([^;]*)"), 30), clean(f[21]:match(";(.*)$"), 30) } or nil
+  local ms = f[22] and clean(f[22]:match("^([^;]*)"), 30) or nil
+  local os = f[22] and clean(f[22]:match(";(.*)$"), 30) or nil
+  if os and os == ms then os = nil end
+  local avail = f[11] and f[11]:match("^[01]+$") and #f[11] <= 21 and f[11] or ""
+  return clean(f[1], 60), { class = f[2], race = clean(f[3], 24), level = num(f[4], 1, 70), spec = clean(f[5], 30),
+    role = ns.ROLES[f[6] or ""] and f[6] or nil, ilvl = num(f[7], 0, 400), pct = num(f[8], 0, 200),
+    main = clean(f[9], 60), att = att, avail = avail, note = clean(f[12], 200) or "",
+    t = num(f[13], 0, 4e9) or 0,
+    ver = clean(f[14], 12), profs = profs, attStep = attStep, gear = gear ~= "" and gear or nil, pvp = pvp,
     -- Temps de recharge des fabrications (20e champ, 3.9) : « clé:échéance,… »
     cds = ns.ParseCooldownString and ns.ParseCooldownString(f[20]) or nil,
-    dual = f[21] and tonumber((f[21]:match("^(%d):"))) or nil,
-    specs = f[21] and f[21]:match("^%d:") and { (f[21]:match("^%d:([^;]*)")), (f[21]:match(";(.*)$")) } or nil,
-    ms = f[22] and (f[22]:match("^([^;]*)") or "") ~= "" and f[22]:match("^([^;]*)") or nil,
-    os = f[22] and (f[22]:match(";(.*)$") or "") ~= "" and f[22]:match(";(.*)$") or nil }
+    dual = dual, specs = specs, ms = ms, os = os }
 end
 
 -- Sortie : id^raid^date^chef^note^t^annulée
@@ -1061,14 +1074,16 @@ local parts = {}
 local function onEvent(d, sender, s)
   local f = { strsplit("^", s) }
   local id = f[1]
-  if not id or id == "" then return end
+  if not id or id == "" or #id > 40 then return end
   local e = d.events[id]
-  local t = tonumber(f[6]) or 0
+  local t, when, now = tonumber(f[6]) or 0, tonumber(f[3]), time()
+  -- Heure d'envoi pas dans le futur, date de sortie à un an au plus, nom de raid présent
+  if t > now + 600 or not when or math.abs(when - now) > 366 * 86400 or not clean(f[2], 60) then return end
   if e and (e.t or 0) >= t then return end
   -- Création ou annulation : officier, ou l'auteur d'origine
   if not ns:IsOfficer(sender) and not (e and e.by == sender) then return end
   e = e or { id = id, signups = {} }
-  e.raid, e.date, e.by, e.note, e.t, e.cancel = f[2], tonumber(f[3]), f[4], f[5], t, f[7] == "1"
+  e.raid, e.date, e.by, e.note, e.t, e.cancel = clean(f[2], 60), when, clean(f[4], 60), clean(f[5], 200) or "", t, f[7] == "1"
   d.events[id] = e
 end
 
@@ -1153,6 +1168,9 @@ local function handle(sender, kind, payload)
       d.officerRank, d.officerRankT = rank, t
     end
   elseif kind == "Q" then
+    -- Au plus une réponse par minute (une série de « Q » ne déclenche pas une série d'envois)
+    if (ns._lastQ or 0) > GetTime() - 60 then return end
+    ns._lastQ = GetTime()
     -- Quelqu'un vient d'arriver : on lui renvoie nos fiches (recettes comprises) et, pour les officiers,
     -- les sorties à venir ; le maître de guilde renvoie le rang des officiers
     ns:GuildBroadcastMe(2 + math.random() * 6, true)
@@ -1373,14 +1391,15 @@ function ns:GuildExport()
     end
     table.sort(rec)
     local r = roster[name]
-    lines[#lines + 1] = table.concat({ clean(name), m.class or "", m.race or "", m.level or 0, clean(m.spec), m.role or "", m.ilvl or 0,
-      m.pct or 0, clean(m.main), table.concat(att), m.avail or "", table.concat(profs, ","), clean(m.note),
+    local avail = (ns.isStr(m.avail) and m.avail:match("^[01]+$") and #m.avail <= 21) and m.avail or ""
+    lines[#lines + 1] = table.concat({ clean(name), ns.CLASS_SPECS[m.class or ""] and m.class or "", clean(m.race), tonumber(m.level) or 0, clean(m.spec),
+      ns.ROLES[m.role or ""] and m.role or "", tonumber(m.ilvl) or 0, tonumber(m.pct) or 0, clean(m.main), table.concat(att), avail, table.concat(profs, ","), clean(m.note),
       m.gear or "", m.pvp or "", table.concat(steps, ","), table.concat(rec, "/"), clean(r and r.rank), m.t or 0 }, ";")
   end
   for id, e in pairs(d.events) do
     if not e.cancel then
       local s = {}
-      for who, x in pairs(e.signups or {}) do if ST_OK[x.st] then s[#s + 1] = who .. ":" .. x.st .. ":" .. (x.role or "") .. ":" .. (x.char or "") end end
+      for who, x in pairs(e.signups or {}) do if ST_OK[x.st] then s[#s + 1] = clean(who):gsub("[:,]", " ") .. ":" .. x.st .. ":" .. (ns.ROLES[x.role or ""] and x.role or "") .. ":" .. (clean(x.char):gsub("[:,]", " ")) end end
       lines[#lines + 1] = "E;" .. table.concat({ clean(e.raid), e.date or 0, clean(e.by), clean(e.note), table.concat(s, ","), clean(e.id or id) }, ";")
     end
   end

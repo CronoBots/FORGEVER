@@ -91,7 +91,6 @@ function ns:ReadBeastTraining()
       if ok and kind ~= "header" and tonumber(tp) and tonumber(tp) > 0 then isBeast = true; break end
     end
   end
-  ns.db.petDiag = { t = time(), name = tostring(n1), line = tostring(n2), n = GetNumCrafts() or 0, beast = isBeast and true or false }
   if not isBeast then return end
   local out = {}
   for i = 1, GetNumCrafts() or 0 do

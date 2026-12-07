@@ -64,7 +64,7 @@ local function entryInfo(config, entryID)
 end
 
 -- Ce que le client a donné (gardé dans les données sauvegardées pour la mise au point)
-local function diag(k, v) if ns.db then ns.db.talentDiag = ns.db.talentDiag or {}; ns.db.talentDiag[k] = v end end
+local function diag() end -- (anciens relevés de mise au point, retirés)
 
 function ns:TraitTrees()
   diag("api", (C_Traits and C_Traits.GetConfigInfo and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo) and true or false)
@@ -76,7 +76,6 @@ function ns:TraitTrees()
   diag("trees", type(ci) == "table" and type(ci.treeIDs) == "table" and #ci.treeIDs or false)
   if type(ci) ~= "table" or type(ci.treeIDs) ~= "table" then return nil end
   local nodes, treeID = {}, nil
-  local dump = {}
   for _, tid in ipairs(ci.treeIDs) do
     for _, id in ipairs(call(C_Traits.GetTreeNodes, tid) or {}) do
       local ni = call(C_Traits.GetNodeInfo, config, id)
@@ -94,15 +93,12 @@ function ns:TraitTrees()
         if ns.isStr(name) then
           nodes[#nodes + 1] = { id = ni.ID, x = ni.posX, y = ni.posY, name = name, icon = icon, spell = spell, gate = gate,
             rank = ni.activeRank or ni.currentRank or 0, max = ni.maxRanks or 1, edges = ni.visibleEdges, sub = ni.subTreeID }
-          dump[#dump + 1] = string.format("%s,%s,%s,%s,%s,%s,%s", tostring(ni.posX), tostring(ni.posY), tostring(gate or 0),
-            tostring(ni.activeRank or ni.currentRank or 0), tostring(ni.maxRanks or 1), tostring(ni.subTreeID or ""), name)
         end
       end
     end
     treeID = treeID or tid
   end
   diag("nodes", #nodes)
-  diag("dump", table.concat(dump, ";"))
   if #nodes == 0 then return nil end
   -- Positions aberrantes des données de Forever (un zéro de trop : 102800 au lieu de 10280) ramenées
   -- avant tout découpage, sinon elles créent un faux arbre

@@ -239,7 +239,7 @@ function ns:EnchantHowTo(e)
   if #a.guild > 0 then return "|cff40ff40Guilde : " .. names(a.guild) .. "|r", true end
   if UNKNOWN_SRC[e.spell] then
     local price = e.item and ns.AHPrice and ns:AHPrice(e.item)
-    return "Ingénierie 300 · 1 barre de légionite + 12 barres de thorium lourd" .. (price and (" · HV : " .. ns.MoneyText(price)) or ""), false
+    return "Ingénierie 300 · 1 barre de légionite + 12 barres de thorium lourd · schéma : source encore inconnue" .. (price and (" · HV : " .. ns.MoneyText(price)) or ""), false
   end
   if r then
     local srcs = {}

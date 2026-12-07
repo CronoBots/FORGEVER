@@ -5,8 +5,15 @@ local ADDON, ns = ...
 -- n'existent pas : on les remplace ici par des fonctions vides, que le module remplace à son tour s'il est chargé.
 local function noop() end
 for _, k in ipairs({ "InitTooltip", "CheckNewLoot", "CheckQuestRewards", "ScheduleBagArrows", "UpdateBagArrows", "UpdateCharacterSheet",
-  "AHOnOpen", "RefreshUI", "ShowReport", "ToggleMain", "ToggleWeights", "AttachAHButton" }) do
+  "AHOnOpen", "RefreshUI", "AttachAHButton" }) do
   if not ns[k] then ns[k] = noop end
+end
+-- Fenêtres de « Mon personnage » demandées alors que ce module est désactivé : on le dit au lieu de ne rien faire
+local function persoOff()
+  ns.Print("Cette fenêtre fait partie de « Mon personnage », désactivé ici. Pour l'activer : /wfo choix.")
+end
+for _, k in ipairs({ "ShowReport", "ToggleMain", "ToggleWeights" }) do
+  if not ns[k] then ns[k] = persoOff end
 end
 ns.IsMainShown = ns.IsMainShown or function() return false end
 

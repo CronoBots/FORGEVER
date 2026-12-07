@@ -13,6 +13,7 @@ ignore:
   - README.md
   - .github
 
+# Notes de la version publiée seulement (RELEASE_NOTES.md, extrait de CHANGELOG.md par le workflow)
 manual-changelog:
-  filename: CHANGELOG.md
+  filename: RELEASE_NOTES.md
   markup-type: markdown

@@ -103,12 +103,15 @@ function ns:GuildTaskMessage(d, sender, kind, payload)
   if kind == "T" then
     local f = { strsplit("^", payload) }
     local id, tt = f[1], tonumber(f[6]) or 0
-    if not id or id == "" or tt > now() + 600 then return end
+    local title = ns.GuildClean and ns.GuildClean(f[2], 80) or f[2]
+    if not id or id == "" or #id > 40 or not title or tt > now() + 600 then return end
     local t = all[id]
     if t and (t.t or 0) >= tt then return end
     if not self:IsOfficer(sender) then return end
     t = t or { id = id, contrib = {} }
-    t.title, t.item, t.goal, t.by, t.t, t.state = f[2], tonumber(f[3]) ~= 0 and tonumber(f[3]) or nil, tonumber(f[4]) or 1, f[5], tt, tonumber(f[7]) or 0
+    local item, goal, state = tonumber(f[3]), tonumber(f[4]) or 1, tonumber(f[7]) or 0
+    t.title, t.item, t.goal, t.by, t.t, t.state = title, (item and item > 0 and item < 10000000) and math.floor(item) or nil,
+      math.max(1, math.min(99999, math.floor(goal))), ns.GuildClean and ns.GuildClean(f[5], 60) or f[5], tt, (state == 1 or state == 2) and state or 0
     all[id] = t
   elseif kind == "C" then
     local id, n, tt = strsplit("^", payload)

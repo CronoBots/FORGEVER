@@ -1,43 +1,33 @@
 # Forever Optimizer
 
 ## 3.9.1
-- L'addon est livré en trois dossiers : la base (données, calculs, réglages, partage avec la guilde), « Mon personnage » et « Guilde ». Au premier lancement, une fenêtre de bienvenue propose Tout, Mon personnage ou Guilde seulement ; la partie non choisie est désactivée et n'est plus chargée du tout. Changement à tout moment dans Réglages › Utilisation de l'addon (rechargement de l'interface). Redémarrer le jeu une fois après la mise à jour.
-- Guilde : Artisans et Classes en listes dépliantes. Artisans : clic sur un métier → ses artisans (niveau, spécialisation de métier, nombre de recettes), clic sur un artisan → toutes ses recettes, clic droit → sa fiche. Classes : clic sur une classe → ses personnages (en ligne d'abord, spécialisation, rôle, iLvl). Recharges : une ligne par fabrication avec le nom complet des artisans et le temps restant.
-- Accès de la guilde : seulement les clés et harmonisations des donjons et raids ouverts (et ceux qui ouvrent dans les 14 jours, avec la date). Clic : tous les membres niveau 55+ qui l'ont, en cours (étape) ou pas commencé, en ligne d'abord ; nombre de membres sans l'addon.
-- Addon complet : la guilde a son propre menu à gauche (avec « Retour à mon personnage »), plus de barre d'onglets qui déborde.
-- Membres : icône officielle de la spécialisation principale à gauche de chaque personnage.
-- Talents : au survol de chaque talent, à quoi il sert (9 classes). Dans un build conseillé, l'explication suit le build et l'arbre complet : pris pour cet usage, pris pour débloquer la rangée suivante, talent ultime visé, points partiels, ou pourquoi il n'est pas pris (JcJ, tank, soin, confort, arbre non utilisé). Résumé des points par arbre sous le titre.
-- Hôtel des ventes : deux vues (« Acheter : améliorations », « Vendre : mes objets »), chiffres clés en cases, filtres par emplacement et par type (tissu, cuir, mailles, plaques, armes, bijoux), état du scan dans le sous-titre, sections vides masquées, libellés clairs.
-- Étoile de la fiche de personnage = meilleure pièce dans l'absolu ; une amélioration qui ne gagne que grâce au plafond de toucher est expliquée.
-- JcJ : rang lu sur la barre de rang du jeu (corrige un rang affiché un cran trop bas) ; page refaite : rang, progression vers le suivant, victoires et honneur en cases, prochain rang mis en avant, récompenses débloquées / prochaine / verrouillées.
-- Progression : chiffres clés en cases, « à faire tout de suite », objectifs cliquables avec leur détail, évolution jour par jour.
-- Harmonisations : seulement les donjons et raids ouverts (ou qui ouvrent bientôt), étapes en retrait avec leur état.
-- Rôles : icônes du jeu (tank, soin, DPS).
-- Spé principale (MS) et secondaire (OS) : lues dans la double spé, modifiables par chacun dans « Ma fiche » ; affichées dans les membres, les classes et les fiches (« MS : Maîtrise des bêtes · OS : Précision »), et à côté des noms dans les inscriptions aux sorties. Classes : filtre par rôle (tank, soin, DPS) pour tout le monde.
-- Membres : en ligne d'abord (quel que soit le tri), pastille verte sur l'icône des connectés, icône grisée hors ligne, blocs « Avec l'addon » et « Sans l'addon » avec le nombre en ligne.
-- Artisans : clic sur un artisan → toutes ses recettes connues (filtrables) ; « Qui sait fabriquer… ? » : tape un objet dans la recherche pour voir qui le fait (tes personnages compris).
-- Banque : seule la banque de guilde est partagée. L'ancien « personnage banque » est retiré et ce qu'il avait noté est effacé ; tes sacs et ta banque personnelle restent privés.
-- Ton personnage n'apparaît plus deux fois (ancienne fiche au prénom seul fusionnée, chez toi et chez les autres membres).
-- Guilde seulement : menu propre à la guilde (Ma guilde, Sorties, Artisanat), avec Spécialités et Recharges en pages à part.
-- Effort de guilde : les officiers publient des tâches (plantes à farmer, patrons rares, composants…) avec un objectif ; chacun indique sa part (l'addon propose ce qu'il a sur lui et en banque) ; barre d'avancement et meilleurs contributeurs.
-- Fiche d'un objet (toutes les pages) en sections : rang pour ta spé, Pour ta spé, Comment l'obtenir (conditions ✓/✗, HV, fabrication, qui peut le faire), Tu portes.
-- Lunette SAF-T : plus conseillée tant que personne ne peut l'obtenir (schéma de source inconnue).
-- Équipement présenté comme une armurerie : cadre avec le décor de ta race, personnage en grand (molette pour zoomer), pièces et cases d'enchantement à côté.
-- Rang d'un objet fixé à l'avance parmi tout l'équipement sorti pour ta classe, selon les poids du moment (ne dépend plus de ce que tu portes).
-- Thème « Polaire » (nouveau, par défaut) : sobre et plat, accent bleu froid ; menu regroupé par famille (Mon personnage, Objets, Monde, Activités, Compte et guilde), pages masquables, réglages classés et décrits.
-- Enchantements : actuel, le meilleur et une option plus facile, avec leurs stats en clair, la recette (métier, compétence, source, réputation, zone) et qui sait le faire (toi, tes personnages, ta guilde). Les renforts d'armure du travail du cuir sont proposés.
-- Objets d'intendant : réputation requise (680 objets) dans la source et en condition, avec ta réputation actuelle.
-- Infobulle de fabrication plus claire : coût en achetant les composants, coût en fabriquant les sous-composants, gain ou perte en vendant à l'HV (commission de 5 % déduite). Une copie identique dans les sacs affiche le même conseil que l'objet porté.
-- Noms des boss et des vendeurs en français (QuestieDB).
-- Guilde repensée : 8 onglets clairs (Vue d'ensemble, Membres, Équipement, Artisans, Accès, Raids, Banque, Ma fiche) ; Équipement : membres classés par niveau d'objet, avancement vers le meilleur et pièces sans enchantement ou renfort ; Artisans : artisans par métier du plus haut au plus bas, spécialisations (qui fait quoi), temps de recharge de la guilde (prêts d'abord) ; Accès : part de la guilde qui l'a ; vue d'ensemble avec chiffres clés (membres, en ligne, niveau max, avec l'addon), prochaine sortie et ton inscription, membres en ligne, composition au niveau max (tous niveaux en option), niveaux et rangs ; Raids regroupe sorties et disponibilités ; recherche d'un membre par nom ; lignes des membres allégées (rerolls au survol) ; export depuis la vue d'ensemble.
-- Enchantements, renforts, arcanums, lunettes : chaque option dit ce qu'elle est (enchantement d'enchanteur, renfort d'armure du travail du cuir, arcanum ou insigne à appliquer, lunette d'ingénieur, pièce de forge) ; un emplacement n'est signalé « à compléter » (E) que s'il existe quelque chose d'utile pour ta spé (plus d'épaules signalées pour un chasseur) ; la lunette la plus haute est proposée pour l'arme à distance.
-- Donjons et raids façon journal, donjons comme raids : une carte illustrée par instance (écran de chargement du jeu, niveaux, quêtes rendues, améliorations pour toi) ; fiche avec les boss (portrait du jeu) à gauche et leur butin en deux colonnes à droite (qualité, emplacement, type, gain pour ta spé) ; onglet Quêtes : 550 quêtes de donjon et de raid pour ton camp, avec leur état (rendue, dans ton journal, à prendre, préalable à faire, niveau trop bas), qui la donne et où, les quêtes préalables, la suite de quêtes (étape 3 sur 9, étapes faites en vert), l'objectif et les récompenses.
-- Fiche du personnage : étoile sur les objets déjà au meilleur disponible en jeu, nombre d'emplacements au meilleur ; niveau d'objet en haut et gain en bas (plus de chiffres superposés) ; anneaux et bijoux : le gain ne s'affiche que sur celui qu'il bat.
-- Talents › Builds conseillés : le build est dessiné dans les arbres, comparé à tes talents (vert : à prendre, rouge : en trop, « toi / build ») ; choix du build dans une liste ; l'ordre des points reste dans « Ordre des points ».
-- Fiche d'emplacement : texte coupé avant les boutons (plus de chevauchement) ; enchantements à appliquer (arcanums) sous leur nom d'objet.
-- JcJ : rang et points de rang lus correctement ; talents : arbres corrigés ; objets JcJ de l'autre faction retirés.
-- Métiers : filtre des recettes à trouver par source (vendeur, butin, réputation, quête, monde).
-- Rares : chefs de faction amicaux ignorés (plus d'action bloquée près de Thrall ou Vol'jin).
+- **Important : après cette mise à jour, quitte et relance complètement le jeu (un /reload ne suffit pas), puis vérifie dans la liste des addons que les trois « Forever Optimizer » (base, Mon personnage, Guilde) sont cochés.**
+- Trois dossiers, un seul téléchargement : la base (données, calculs, réglages, partage avec la guilde), « Mon personnage » et « Guilde ». Au premier lancement, une fenêtre de bienvenue propose Tout, Mon personnage ou Guilde seulement ; la partie non choisie n'est plus chargée du tout et le menu s'adapte. Changement à tout moment dans Réglages › Utilisation de l'addon, ou avec /wfo choix.
+- Guilde : son propre menu à gauche (Vue d'ensemble, Membres, Équipement, Artisans, Classes, Accès, Raids, Effort de guilde, Banque, Ma fiche), avec « Retour à mon personnage » dans la version complète.
+- Membres : en ligne d'abord, pastille verte sur l'icône des connectés, icône grisée hors ligne, blocs « Avec l'addon » et « Sans l'addon », icône officielle de la spécialisation de chacun, double spécialisation indiquée.
+- Spécialisation principale et secondaire (« MS » et « OS ») : lues dans la double spécialisation, modifiables dans « Ma fiche », affichées dans les membres, les classes, les fiches et à côté des noms dans les inscriptions aux sorties.
+- Artisans : liste dépliante par métier → artisans (niveau, spécialisation de métier, nombre de recettes) → toutes leurs recettes. « Qui sait fabriquer… ? » : tape un objet dans la recherche pour voir qui le fait. Recharges : une ligne par fabrication avec le nom complet des artisans.
+- Classes : liste dépliante par classe, filtre par rôle (tank, soin, dégâts) pour tout le monde ; rôles avec les icônes du jeu.
+- Accès : seulement les donjons et raids ouverts (ou qui ouvrent dans les 14 jours) ; clic : tous les membres niveau 55+ qui l'ont, en cours ou pas commencé.
+- Effort de guilde (nouveau) : les officiers publient des tâches avec un objectif (plantes, composants, patrons…) ; chacun indique sa part ; barre d'avancement et meilleurs contributeurs.
+- Banque : seule la banque de guilde est partagée ; tes sacs et ta banque personnelle restent privés, y compris sur le site. L'ancien « personnage banque » est retiré et ce qu'il avait noté est effacé.
+- Ton personnage n'apparaît plus deux fois dans la guilde.
+- Talents : au survol de chaque talent, à quoi il sert (9 classes) ; dans un build conseillé, l'explication suit le build et l'arbre complet (pris pour cet usage, pour débloquer la rangée suivante, talent ultime, ou pourquoi il n'est pas pris). Une explication n'est affichée que si l'arbre du jeu correspond exactement à nos données.
+- Hôtel des ventes : deux vues (« Acheter : améliorations », « Vendre : mes objets »), filtres par emplacement et par type, état du scan, gains calculés après la commission de 5 %.
+- JcJ : rang lu sur la barre de rang du jeu (corrige un rang affiché trop bas) ; page refaite avec le prochain rang et les récompenses débloquées, suivantes et verrouillées.
+- Progression : chiffres clés, « à faire tout de suite », objectifs cliquables, évolution jour par jour ; la main gauche et les emplacements verrouillés ne faussent plus le compte avec une arme à deux mains.
+- Harmonisations : seulement les donjons et raids ouverts, étapes en retrait avec leur état.
+- Étoile de la fiche de personnage = meilleure pièce dans l'absolu ; une amélioration qui ne gagne que grâce au toucher au-dessus du plafond est expliquée.
+- Fiche d'un objet en sections : rang pour ta spé, Pour ta spé, Comment l'obtenir (conditions, HV, fabrication, qui peut le faire), Tu portes.
+- Équipement présenté comme une armurerie : décor de ta race, personnage en grand, pièces et enchantements à côté. Rang d'un objet fixé parmi tout l'équipement de ta classe.
+- Thème « Polaire » (par défaut), menu regroupé par famille, pages masquables, réglages classés et décrits.
+- Enchantements : actuel, le meilleur et une option plus facile, avec la recette et qui sait le faire ; un emplacement n'est signalé « à compléter » que s'il existe quelque chose d'utile pour ta spé. La lunette SAF-T n'est plus conseillée tant qu'on ne sait pas où trouver son schéma.
+- Objets d'intendant : réputation requise (680 objets) avec ta réputation actuelle.
+- Infobulle de fabrication : coût en achetant les composants ou en les fabriquant, gain ou perte à l'HV après commission.
+- Donjons et raids façon journal : carte par instance, boss et butin, 550 quêtes de donjon et de raid avec leur état, leurs étapes et leurs récompenses ; noms des boss et des vendeurs en français.
+- Talents › Builds conseillés dessinés dans les arbres et comparés à tes talents.
+- Métiers : filtre des recettes à trouver par source. Rares : chefs de faction amicaux ignorés.
+- Fiabilité : messages de guilde vérifiés (textes, nombres et dates bornés), anciens relevés de mise au point retirés de la sauvegarde.
 
 ## 3.9.0
 - Talents : arbres dessinés comme dans le jeu (icônes par palier, flèches de prérequis, rangs prévus, clic +1 / clic droit −1) ; l'ancienne liste des talents est retirée.

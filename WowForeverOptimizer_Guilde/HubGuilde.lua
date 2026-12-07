@@ -54,6 +54,7 @@ local function showMembers(filter)
   resetScroll()
   ns:ShowHub("guild")
 end
+local function openSheet(name) hub.gMember = name; resetScroll(); ns:ShowHub("guild") end
 
 GUILD_TABS.overview = function()
   local roster = ns:GuildRoster()
@@ -93,7 +94,7 @@ GUILD_TABS.overview = function()
   if nextEv then
     local yes = 0
     for _, s2 in pairs(nextEv.signups or {}) do if type(s2) == "table" and s2.st == "Y" then yes = yes + 1 end end
-    local mine = nextEv.signups and nextEv.signups[ns.GuildFullName(UnitName("player"))]
+    local mine = nextEv.signups and nextEv.signups[ns.GuildMe()]
     local day = ns.DAYS[(date("*t", nextEv.date).wday + 5) % 7 + 1]
     list[#list + 1] = { title = nextEv.raid .. " · " .. day .. " " .. date("%d/%m à %H:%M", nextEv.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
       sub = string.format("%d présent%s%s", yes, yes > 1 and "s" or "", (nextEv.note and nextEv.note ~= "") and (" · " .. nextEv.note) or ""),
@@ -171,7 +172,6 @@ local function attDone(m, key)
   if m.att then return m.att[key] and true or false end
   return ns.AttOf(m, key)
 end
-local function openSheet(name) hub.gMember = name; resetScroll(); ns:ShowHub("guild") end
 
 local function memberSheet(name)
   local roster = ns:GuildRoster()
@@ -358,7 +358,9 @@ GUILD_TABS.members = function()
   if #without > 0 then list[#list + 1] = { header = string.format("Sans l'addon · %d en ligne", wOn), count = #without } end
   for _, x in ipairs(without) do list[#list + 1] = x end
   if hub.gFilter then
-    hub.pageSub:SetText(string.format("Filtre : %s · %d personnage%s. Clic sur un membre : sa fiche.", filterLabel(hub.gFilter), #list, #list > 1 and "s" or ""))
+    local n = 0
+    for _, x in ipairs(list) do if not x.header then n = n + 1 end end
+    hub.pageSub:SetText(string.format("Filtre : %s · %d personnage%s. Clic sur un membre : sa fiche.", filterLabel(hub.gFilter), n, n > 1 and "s" or ""))
   end
   return list, hub.gFilter and "Aucun membre ne correspond à ce filtre." or "Aucun membre trouvé. Les membres apparaissent quand ils lancent le jeu avec l'addon."
 end
@@ -388,7 +390,7 @@ GUILD_TABS.events = function()
   local d = ns:GuildDB()
   local list = {}
   local now = time()
-  local myName = ns.GuildFullName(UnitName("player"))
+  local myName = ns.GuildMe()
   local evs = {}
   for _, e in pairs(d.events) do if not e.cancel and (e.date or 0) > now - 6 * 3600 then evs[#evs + 1] = e end end
   table.sort(evs, function(a, b) return a.date < b.date end)
@@ -439,12 +441,12 @@ local function bar(pct, w)
   return "|cff4dff66" .. string.rep("|", n) .. "|r|cff3a3a3a" .. string.rep("|", w - n) .. "|r"
 end
 local function taskPopup(t)
-  local myName = ns.GuildFullName(UnitName("player"))
+  local myName = ns.GuildMe()
   local cur = ((t.contrib or {})[myName] or {}).n or 0
   local have = 0
   if t.item and GetItemCount then local ok, c = pcall(GetItemCount, t.item, true); have = ok and tonumber(c) or 0 end
   StaticPopupDialogs.WFO_TASK_PART = {
-    text = "« " .. t.title .. " »\n\nCombien en as-tu apporté en tout ?" .. (t.item and ("\n|cff9a9a9a(tu en as " .. have .. " sur toi et en banque)|r") or ""),
+    text = "« " .. tostring(t.title or ""):gsub("%%", "%%%%") .. " »\n\nCombien en as-tu apporté en tout ?" .. (t.item and ("\n|cff9a9a9a(tu en as " .. have .. " sur toi et en banque)|r") or ""),
     button1 = "Valider", button2 = CANCEL or "Annuler", hasEditBox = true, editBoxWidth = 120,
     OnShow = function(self) local eb = self.editBox or self.EditBox; if eb then eb:SetText(tostring(cur > 0 and cur or (have > 0 and have or ""))); eb:HighlightText() end end,
     OnAccept = function(self) local eb = self.editBox or self.EditBox; ns:GuildSetContribution(t.id, eb and eb:GetText()) end,
@@ -455,7 +457,7 @@ local function taskPopup(t)
 end
 GUILD_TABS.tasks = function()
   local list = {}
-  local myName = ns.GuildFullName(UnitName("player"))
+  local myName = ns.GuildMe()
   local open, done = {}, {}
   for _, t in pairs(ns:GuildTasks()) do
     if (t.state or 0) == 0 then open[#open + 1] = t elseif t.state == 1 and (t.t or 0) > time() - 14 * 86400 then done[#done + 1] = t end
@@ -972,7 +974,7 @@ GUILD_TABS.bank = function()
     for _, r in ipairs(ns:GuildBankTotals()) do
       if q == "" or ns.Fold(r.who):find(q, 1, true) then
         list[#list + 1] = { title = ns.ShortName(r.who), quality = 1, icon = "Interface\\Icons\\INV_Misc_Coin_02",
-          sub = string.format("Dépôts : %d objets, %s · Retraits : %d objets, %s", r.depItems, ns.MoneyText(r.depMoney), r.wdItems, ns.MoneyText(r.wdMoney)),
+          sub = string.format("Dépôts : %d objet%s, %s · Retraits : %d objet%s, %s", r.depItems, r.depItems > 1 and "s" or "", ns.MoneyText(r.depMoney), r.wdItems, r.wdItems > 1 and "s" or "", ns.MoneyText(r.wdMoney)),
           right = r.last > 0 and date("%d/%m", r.last) or "" }
       end
     end
@@ -1040,10 +1042,6 @@ PAGE_FUNCS.guild = function()
     toolButton(x + 3, "Tout replier", 100, function() hub.gOpenT = {}; ns:ShowHub("guild") end)
   elseif tab == "crafts" and hub.gRecipes then
     toolButton(x + 1, "← Retour aux artisans", 150, function() hub.gRecipes = false; hub.query = nil; resetScroll(); ns:ShowHub("guild") end)
-  elseif tab == "crafts" and not guildOnly() then
-    for i, v in ipairs({ { "list", "Par métier" }, { "cd", "Recharges" } }) do
-      toolButton(x + i, v[2], 90, function() hub.gCraftView = v[1]; hub.query = nil; resetScroll(); ns:ShowHub("guild") end, (hub.gCraftView or "list") == v[1])
-    end
   elseif tab == "gear" then
     toolButton(x + 1, "Niveau 60 seulement", 130, function() hub.gGearAll = not hub.gGearAll; ns:ShowHub("guild") end, not hub.gGearAll)
   elseif tab == "events" then

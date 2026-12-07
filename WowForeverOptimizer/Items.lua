@@ -141,6 +141,11 @@ function ns:PvPRank()
       local P = ns.PVP_RANK_POINTS
       if mx == P[1] then return 0 end
       for r = 1, #P - 1 do if P[r + 1] - P[r] == mx then return r end end
+      -- Rang 14 (dernier) : pas d'écart suivant ; reconnu par le meilleur rang atteint
+      if GetPVPLifetimeStats then
+        local ok2, _, hi = pcall(GetPVPLifetimeStats)
+        if ok2 and ns.isNum(hi) and hi >= 14 then return 14 end
+      end
     end
   end
   -- 2) Forever : le « niveau d'honneur » du client (UnitHonorLevel) ; UnitPVPRank n'existe pas.
@@ -367,7 +372,7 @@ table.insert(RANK_GROUPS, { key = "2h", slots = { 16 }, locs = { INVTYPE_2HWEAPO
 table.insert(RANK_GROUPS, { key = "mh", slots = { 16 }, locs = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true } })
 table.insert(RANK_GROUPS, { key = "oh", slots = { 17 }, locs = { INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true } })
 local SLOT_LABEL = { ["2h"] = "Deux mains", head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",
-  hands = "Mains", waist = "Taille", legs = "Jambes", feet = "Pieds", finger = "Doigts", trinket = "Bijoux",
+  hands = "Mains", waist = "Taille", legs = "Jambes", feet = "Pieds", finger = "Anneaux", trinket = "Bijoux",
   mh = "Une main", oh = "Main gauche", ranged = "Distance" }
 function ns:SlotRank(link, key, mine)
   key = key or self:GetProfileKey()
@@ -463,7 +468,9 @@ function ns:BestInGame(n, key)
       if #top >= n then break end
     end
     if g.key == "mh" and top[1] and top[1].d.unique then takenUnique = top[1].d.id end
-    res[#res + 1] = { group = g, list = top }
+    -- Groupe sans objet à comparer : emplacement(s) verrouillé(s), ou main gauche avec une arme à deux mains portée
+    local twoH = e.links[16] and ns.TWOH_LOCS[ns.GetEquipLoc(e.links[16]) or ""]
+    res[#res + 1] = { group = g, list = top, skipped = allLocked or (g.key == "oh" and twoH) or nil }
   end
   self._bestInGame = { gen = self.gen, key = key, n = n, res = res }
   return res

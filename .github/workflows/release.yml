@@ -20,9 +20,6 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
-    env:
-      CF_API_KEY: ${{ secrets.CF_API_KEY }}
-      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
     permissions:
       contents: write
     steps:
@@ -41,6 +38,11 @@ jobs:
         run: |
           v=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' WowForeverOptimizer/WowForeverOptimizer.toc | tr -d '\r')
           if [ -z "$v" ]; then echo "Version introuvable dans le .toc"; exit 1; fi
+          # Les trois dossiers doivent annoncer la même version
+          for t in WowForeverOptimizer_Perso/WowForeverOptimizer_Perso.toc WowForeverOptimizer_Guilde/WowForeverOptimizer_Guilde.toc; do
+            m=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' "$t" | tr -d '\r')
+            [ "$m" = "$v" ] || { echo "Version de $t ($m) différente de la base ($v) : publication annulée."; exit 1; }
+          done
           # Variable du dépôt (ou secret du même nom), « true » sans tenir compte des majuscules
           pub=$(echo "${CF_PUBLISH_VAR:-$CF_PUBLISH_SECRET}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
           echo "Verrou : variable $([ -n "$CF_PUBLISH_VAR" ] && echo présente || echo absente), secret $([ -n "$CF_PUBLISH_SECRET" ] && echo présent || echo absent)"
@@ -59,12 +61,30 @@ jobs:
           git push -f origin "v$v"
           echo "publish=true" >> "$GITHUB_OUTPUT"
 
+      - name: Vérifier l'étiquette poussée à la main (même version dans les trois .toc)
+        if: github.ref_type == 'tag'
+        run: |
+          for t in WowForeverOptimizer/WowForeverOptimizer.toc WowForeverOptimizer_Perso/WowForeverOptimizer_Perso.toc WowForeverOptimizer_Guilde/WowForeverOptimizer_Guilde.toc; do
+            m=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' "$t" | tr -d '\r')
+            [ "$m" = "${GITHUB_REF_NAME#v}" ] || { echo "$t annonce $m, l'étiquette $GITHUB_REF_NAME : publication annulée."; exit 1; }
+          done
+
       - name: Tests (rien n'est publié si un seul échoue, cohérence de l'infobulle comprise)
         if: (github.ref_type == 'tag' && vars.CF_PUBLISH == 'true') || steps.tag.outputs.publish == 'true'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq liblua5.4-0 >/dev/null
           bash tools/test/run_all.sh
 
+      - name: Notes de cette version seulement (journal envoyé à CurseForge)
+        if: (github.ref_type == 'tag' && vars.CF_PUBLISH == 'true') || steps.tag.outputs.publish == 'true'
+        run: |
+          v=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' WowForeverOptimizer/WowForeverOptimizer.toc | tr -d '\r')
+          { echo "# Forever Optimizer $v"; echo; awk -v v="$v" '/^## /{ if (f) exit; if ($2 == v) { f = 1; next } } f' CHANGELOG.md; } > RELEASE_NOTES.md
+          [ "$(wc -l < RELEASE_NOTES.md)" -gt 3 ] || { echo "Section $v introuvable dans CHANGELOG.md"; exit 1; }
+
       - name: Empaqueter et publier
         if: (github.ref_type == 'tag' && vars.CF_PUBLISH == 'true') || steps.tag.outputs.publish == 'true'
         uses: BigWigsMods/packager@v2
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

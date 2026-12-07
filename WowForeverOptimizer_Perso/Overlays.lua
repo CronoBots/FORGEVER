@@ -186,7 +186,7 @@ function ns:UpdateCharacterSheet()
       -- Étoile : meilleure pièce du jeu pour ta spé dans l'absolu (rang fixe 1er, comme l'infobulle), ou rien de mieux à obtenir
       local rank1 = false
       if enabled and link then local okR, rr = pcall(self.SlotRank, self, link); rank1 = okR and rr == 1 end
-      local bis = computed and enabled and link and (rank1 or not pct) and ns.SLOT_NAMES[slot]
+      local bis = computed and enabled and link and (rank1 or (not pct and not self:IsLocked(slot))) and ns.SLOT_NAMES[slot]
       if bis then button.WFOStar:Show() else button.WFOStar:Hide() end
       -- Avec l'étoile, le niveau d'objet passe en bas (le gain n'y est pas : l'objet est déjà le meilleur)
       il:ClearAllPoints()

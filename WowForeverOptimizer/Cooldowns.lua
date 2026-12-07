@@ -161,7 +161,11 @@ end
 function ns.ParseCooldownString(s)
   if not (ns.isStr(s) and #s <= 300) then return nil end
   local out = {}
-  for key, e in s:gmatch("([%a%d]+):(%d+)") do out[key] = { e = tonumber(e) } end
+  -- Échéance bornée : au plus 30 jours dans le futur (une valeur aberrante n'affiche pas une date impossible)
+  local maxE = (time and time() or 0) + 30 * 86400
+  for key, e in s:gmatch("([%a%d]+):(%d+)") do
+    if #key <= 30 and #e <= 10 and tonumber(e) <= maxE then out[key] = { e = tonumber(e) } end
+  end
   return next(out) and out or nil
 end
 

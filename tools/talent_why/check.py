@@ -1,4 +1,6 @@
-import re
+import os, re, sys
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ".")
 from maxranks import M
 SPEC_TREE = {}
 bad = 0
