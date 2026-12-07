@@ -41,23 +41,41 @@ local function BuildLines(link)
   local profile, key = ns:GetProfile()
   local worn = where == "porté" or new == old
 
-  -- Titre : spé et rang de l'objet parmi ceux du jeu pour cet emplacement
+  -- Titre, puis une ligne par spécialisation de la classe (la tienne d'abord) : rang, score, gain
   local rank, total, label, best
   if ns:Opt("tooltipRank") ~= false then
     local ok, r, t, l, b = pcall(ns.SlotRank, ns, link, key, new)
     if ok and r then rank, total, label, best = r, t, l, b end
   end
-  lines[#lines + 1] = { "|cff33ccffForever Optimizer|r " .. GREY .. "· " .. shortName(profile) .. "|r",
-    rank and (GREY .. "Rang " .. (label or "") .. " |r" .. rankText(rank, total)) or nil }
-
-  -- Score et gain par rapport à ce que tu portes
-  local right
-  if worn then right = GREY .. "porté|r"
-  else
-    local diff = new - old
-    right = gainText(diff, old > 0 and (diff / old * 100) or 100) .. (where and (GREY .. " vs " .. where .. "|r") or "")
+  lines[#lines + 1] = { "|cff33ccffForever Optimizer|r", label and (GREY .. "Rang · " .. label .. "|r") or nil }
+  local function specLine(k, isMine)
+    local n, o = new, old
+    if not isMine then n, o = ns:CompareToEquipped(link, k) end
+    if not ns.isNum(n) then return end
+    local r, t
+    if ns:Opt("tooltipRank") ~= false then
+      if isMine then r, t = rank, total else
+        local ok, rr, tt = pcall(ns.SlotRank, ns, link, k, n)
+        if ok then r, t = rr, tt end
+      end
+    end
+    local right
+    if worn then right = isMine and (GREY .. "porté|r") or ""
+    else
+      local diff = n - (o or 0)
+      right = gainText(diff, (o and o > 0) and (diff / o * 100) or 100)
+    end
+    local nm = shortName(ns.PROFILES[k] or profile)
+    lines[#lines + 1] = { (isMine and "|cffffffff" or "|cffc8c8c8") .. nm .. "|r" .. string.format("%s  %.1f|r", GREY, n),
+      (r and rankText(r, t) or "") .. ((right ~= "" and r) and "  " or "") .. right }
   end
-  lines[#lines + 1] = { string.format("Score |cffffffff%.1f|r", new), right }
+  specLine(key, true)
+  if ns:Opt("tooltipSpecs") then
+    for _, k in ipairs(ns:ClassProfileKeys()) do
+      if k ~= key then pcall(specLine, k, false) end
+    end
+  end
+  if worn == false and where then lines[2][1] = lines[2][1] .. GREY .. "  vs " .. where .. "|r" end
 
   -- Toucher : part utile sous le plafond (c'est elle qui compte dans le score, et elle bouge avec ton équipement)
   local hitStat = (ns:GetItemStatTable(link) or {}).HIT
@@ -96,27 +114,6 @@ local function BuildLines(link)
   local sameAsNext = nextUp and (nextUp.d.id == best_id_of(best) or math.abs((new + nextUp.gain) - (best and best.s or 0)) < 0.1)
   if rank and rank > 1 and best and best.id ~= ns.GetItemID(link) and not sameAsNext then
     lines[#lines + 1] = { "Meilleur : " .. ns:ItemLinkOrName(best.id), string.format("%s%.1f|r", GREY, best.s) }
-  end
-
-  -- Autres spés de la classe pour qui c'est une amélioration (les deux meilleures, sans doublon de nom)
-  if ns:Opt("tooltipSpecs") and not worn then
-    local others = {}
-    for _, k in ipairs(ns:ClassProfileKeys()) do
-      if k ~= key then
-        local diff, pct = ns:UpgradeGain(link, k)
-        if diff and diff > 0.05 then others[#others + 1] = { k = k, pct = pct } end
-      end
-    end
-    table.sort(others, function(a, b) return a.pct > b.pct end)
-    local parts, seen = {}, {}
-    for _, o in ipairs(others) do
-      local nm = shortName(ns.PROFILES[o.k])
-      if not seen[nm] and #parts < 2 then
-        seen[nm] = true
-        parts[#parts + 1] = nm .. string.format(" |cff00ff00+%.0f %%|r", o.pct)
-      end
-    end
-    if #parts > 0 then lines[#lines + 1] = { "Aussi pour : " .. table.concat(parts, ", ") } end
   end
 
   -- Ensemble : pièces portées et bonus pris en compte
