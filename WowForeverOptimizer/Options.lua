@@ -85,9 +85,11 @@ function ns:InitOptions()
 end
 
 function ns:OpenOptions()
-  if self.settingsCategory and Settings and Settings.OpenToCategory then
-    local id = self.settingsCategory.GetID and self.settingsCategory:GetID() or self.settingsCategory.ID
-    if pcall(Settings.OpenToCategory, id) then return end
+  -- Page « Réglages » de la fenêtre de l'addon. Settings.OpenToCategory est une action protégée dans WoW Forever :
+  -- l'appeler depuis un addon déclenche « Action bloquée » (OpenSettingsPanel), on ne l'utilise donc jamais.
+  if self.ShowHub then
+    local ok = pcall(self.ShowHub, self, "settings")
+    if ok then return end
   end
   -- Secours : fenêtre autonome
   if not self.optionsWindow then

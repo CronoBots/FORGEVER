@@ -59,13 +59,22 @@ local function BuildLines(link)
         if ok then r, t = rr, tt end
       end
     end
+    if not isMine and n < 0.05 and (o or 0) < 0.05 then return end -- objet sans intérêt pour cette spé : pas de ligne
+    local nm = shortName(ns.PROFILES[k] or profile):gsub("%(alternance mêlée / distance%)", "(hybride)")
     local right
-    if worn then right = isMine and (GREY .. "porté|r") or ""
+    if n < 0.05 then
+      -- Aucune stat utile pour cette spé : pas de rang ni de pourcentage trompeurs
+      right, r = GREY .. "inutile|r", nil
+    elseif worn then right = isMine and (GREY .. "porté|r") or ""
     else
       local diff = n - (o or 0)
-      right = gainText(diff, (o and o > 0) and (diff / o * 100) or 100)
+      local pct = (o and o > 0) and (diff / o * 100) or 100
+      if isMine then right = gainText(diff, pct)
+      else -- autres spés : le pourcentage suffit
+        local color = diff > 0.05 and "00ff00" or (diff < -0.05 and "ff4040" or "aaaaaa")
+        right = string.format("|cff%s%+.0f %%|r", color, pct)
+      end
     end
-    local nm = shortName(ns.PROFILES[k] or profile)
     lines[#lines + 1] = { (isMine and "|cffffffff" or "|cffc8c8c8") .. nm .. "|r" .. string.format("%s  %.1f|r", GREY, n),
       (r and rankText(r, t) or "") .. ((right ~= "" and r) and "  " or "") .. right }
   end
@@ -75,7 +84,8 @@ local function BuildLines(link)
       if k ~= key then pcall(specLine, k, false) end
     end
   end
-  if worn == false and where then lines[2][1] = lines[2][1] .. GREY .. "  vs " .. where .. "|r" end
+  -- Emplacement comparé : seulement quand il y a un choix (anneaux, bijoux, armes), dans le titre
+  if not worn and ns.isStr(where) and where:find("%d") and lines[1][2] then lines[1][2] = lines[1][2] .. GREY .. " · vs " .. where .. "|r" end
 
   -- Toucher : part utile sous le plafond (c'est elle qui compte dans le score, et elle bouge avec ton équipement)
   local hitStat = (ns:GetItemStatTable(link) or {}).HIT
@@ -101,17 +111,20 @@ local function BuildLines(link)
     if slot and ns.ITEMS_DB then
       for _, r in ipairs(ns:BestInGame(1)) do
         for _, sl in ipairs(r.group.slots) do
-          if sl == slot and r.list[1] then nextUp = r.list[1] end
+          -- Anneaux / bijoux : l'amélioration remplace l'objet le plus faible de la paire ; on ne l'affiche
+          -- que sur l'objet qu'elle bat vraiment (sinon le 1er de la liste affichait « +16 » à tort)
+          if sl == slot and r.list[1] and (not r.list[1].s or r.list[1].s > new + 0.05) then nextUp = r.list[1] end
         end
       end
     end
     if nextUp then
-      lines[#lines + 1] = { "Amélioration : " .. ns:ItemLinkOrName(nextUp.d.id), gainText(nextUp.gain, nextUp.pct) }
+      local g = nextUp.s and (nextUp.s - new) or nextUp.gain
+      lines[#lines + 1] = { "Amélioration : " .. ns:ItemLinkOrName(nextUp.d.id), gainText(g, new > 0 and (g / new * 100) or 100) }
       lines[#lines + 1] = { GREY .. "   " .. ns:SourceText(nextUp.d) .. "|r" }
     end
     if slot and ns:IsLocked(slot) then lines[#lines + 1] = { GREY .. "Emplacement verrouillé (Alt + clic droit pour le libérer)|r" } end
   end
-  local sameAsNext = nextUp and (nextUp.d.id == best_id_of(best) or math.abs((new + nextUp.gain) - (best and best.s or 0)) < 0.1)
+  local sameAsNext = nextUp and (nextUp.d.id == best_id_of(best) or math.abs((nextUp.s or (new + nextUp.gain)) - (best and best.s or 0)) < 0.1)
   if rank and rank > 1 and best and best.id ~= ns.GetItemID(link) and not sameAsNext then
     lines[#lines + 1] = { "Meilleur : " .. ns:ItemLinkOrName(best.id), string.format("%s%.1f|r", GREY, best.s) }
   end

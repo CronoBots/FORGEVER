@@ -338,7 +338,7 @@ function ns:BestInGame(n, key)
               new, old = self:CompareToEquipped(ref, key)
             end
             if new and new - (old or 0) > 0.05 then
-              list[#list + 1] = { d = d, gain = new - (old or 0), pct = (old and old > 0) and ((new - old) / old * 100) or 100 }
+              list[#list + 1] = { d = d, s = new, gain = new - (old or 0), pct = (old and old > 0) and ((new - old) / old * 100) or 100 }
             end
           end
         end

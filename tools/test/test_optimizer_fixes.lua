@@ -200,9 +200,15 @@ end
 CreateFrame = function(...) local f = realCreate(...); f._shown = true; return f end
 ns.settingsCategory = nil
 ns.opts.tooltip = true
+local calledSettings = false
+Settings = Settings or {}
+local realOpen = Settings.OpenToCategory
+Settings.OpenToCategory = function() calledSettings = true end
 ns:OpenOptions()
+Settings.OpenToCategory = realOpen
 CreateFrame, MockFrame.Show = realCreate, realShow
-check(WFOOptionsFrame.checks.tooltip:GetChecked() == true, "fenêtre d'options de secours : cases justes dès la première ouverture")
+-- Réglages : la page de la fenêtre de l'addon, jamais le panneau protégé du jeu (« Action bloquée » dans Forever)
+check(not calledSettings and WFOHubFrame and WFOHubFrame.page == "settings", "réglages : page de l'addon, sans Settings.OpenToCategory")
 
 ---------------------------------------------------------------------------
 -- 10) Noms de sets d'équipement : distincts dans chaque classe, 16 lettres au plus

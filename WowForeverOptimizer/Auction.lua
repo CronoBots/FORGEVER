@@ -87,7 +87,18 @@ function ns:AHDeal(id, price)
 end
 
 local function finish(data, count)
+  if not scanning then return end
   scanning = false
+  -- Résultat partiel (autre recherche faite pendant le scan, catégorie filtrée…) : on fusionne avec
+  -- le dernier scan complet au lieu de l'écraser (sinon « 0 amélioration en vente » après 500 offres)
+  local prev, prevN, prevT = data._prev, data.n or 0, data.t or 0
+  if prev and prevN > 0 and count < prevN * 0.5 and time() - prevT < 86400 then
+    for id, p in pairs(prev) do if not data.prices[id] then data.prices[id] = p end end
+    count = prevN
+  else
+    data.n = count
+  end
+  data._prev = nil
   data.t = time()
   pcall(recordHistory, data)
   ahFrame:UnregisterAllEvents()
@@ -109,6 +120,9 @@ end
 local function scanModern()
   local AH = C_AuctionHouse
   local data = ns:AHData()
+  local prev = {}
+  for id, p in pairs(data.prices) do prev[id] = p end
+  data._prev = prev
   wipe(data.prices); wipe(data.links)
   local count = 0
   local function collect()
@@ -160,7 +174,7 @@ local function scanModern()
     maxLevel = UnitLevel("player") }
   local ok, err = pcall(AH.SendBrowseQuery, query)
   if not ok then
-    scanning = false
+    scanning = false; data._prev = nil
     ahFrame:UnregisterAllEvents(); ahFrame:SetScript("OnUpdate", nil)
     setStatus("Scan impossible : " .. tostring(err))
   else
@@ -173,6 +187,9 @@ end
 ---------------------------------------------------------------------------
 local function scanLegacy()
   local data = ns:AHData()
+  local prev = {}
+  for id, p in pairs(data.prices) do prev[id] = p end
+  data._prev = prev
   wipe(data.prices); wipe(data.links)
   local page, count, waiting, total = 0, 0, false, nil
   local MAX_PAGES = 80

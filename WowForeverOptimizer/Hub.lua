@@ -1897,7 +1897,7 @@ PAGE_FUNCS.pet = function()
     if #list == stateAt then table.remove(list, stateAt) end
     if #s.spells > 0 then
       list[#list + 1] = { header = "Techniques connues", count = #s.spells }
-      for _, sp in ipairs(s.spells) do list[#list + 1] = { spellID = sp.id, title = sp.name .. (sp.rank and (" (" .. sp.rank .. ")") or ""), quality = 1, icon = (sp.id and ns:SpellIcon(sp.id)) or sp.icon or "Interface\\Icons\\Ability_Hunter_Pet_Bear", noWish = true } end
+      for _, sp in ipairs(s.spells) do list[#list + 1] = { spellID = sp.id, title = sp.name .. (sp.rank and (" (" .. sp.rank .. ")") or ""), quality = 1, icon = sp.icon or (sp.id and ns:SpellIcon(sp.id)) or "Interface\\Icons\\Ability_Hunter_Pet_Bear", noWish = true } end
     end
   else
     hub.pageSub:SetText("Aucun familier appelé.")

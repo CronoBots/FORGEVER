@@ -79,8 +79,20 @@ end
 function ns:ReadBeastTraining()
   if not (GetNumCrafts and GetCraftInfo) then return end
   -- Seulement le dressage des bêtes (l'enchantement utilise la même fenêtre dans ce client)
-  local line = (GetCraftName and GetCraftName()) or (GetCraftDisplaySkillLine and GetCraftDisplaySkillLine())
-  if not (ns.isStr(line) and (line:lower():find("bête") or line:lower():find("beast"))) then return end
+  local okN, n1 = pcall(function() return GetCraftName and GetCraftName() end)
+  local okL, n2 = pcall(function() return GetCraftDisplaySkillLine and GetCraftDisplaySkillLine() end)
+  local line = (okN and ns.isStr(n1) and n1) or (okL and ns.isStr(n2) and n2) or nil
+  local low = line and line:lower() or ""
+  local isBeast = low:find("bête") or low:find("bete") or low:find("beast") or low:find("dressage")
+  -- Nom de fenêtre absent ou inattendu : on reconnaît le dressage à ses lignes (coût en points d'entraînement)
+  if not isBeast and not (low:find("enchant")) then
+    for i = 1, math.min(GetNumCrafts() or 0, 40) do
+      local ok, _, _, kind, _, _, tp = pcall(GetCraftInfo, i)
+      if ok and kind ~= "header" and tonumber(tp) and tonumber(tp) > 0 then isBeast = true; break end
+    end
+  end
+  ns.db.petDiag = { t = time(), name = tostring(n1), line = tostring(n2), n = GetNumCrafts() or 0, beast = isBeast and true or false }
+  if not isBeast then return end
   local out = {}
   for i = 1, GetNumCrafts() or 0 do
     local ok, name, rank, kind, _, _, tp, reqLevel = pcall(GetCraftInfo, i)
@@ -130,7 +142,9 @@ function ns:InitPet()
   f:SetScript("OnEvent", function(_, event, msg)
     if event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then C_Timer.After(0.2, function() pcall(ns.ReadPetTrainer, ns) end)
     elseif event == "CHAT_MSG_SYSTEM" then pcall(ns.OnLearnMessage, ns, msg); return
-    elseif event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then C_Timer.After(0.2, function() pcall(ns.ReadBeastTraining, ns) end)
+    elseif event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
+      C_Timer.After(0.2, function() pcall(ns.ReadBeastTraining, ns) end)
+      C_Timer.After(1.5, function() pcall(ns.ReadBeastTraining, ns); if ns.RefreshHub then pcall(ns.RefreshHub, ns, "pet") end end)
     elseif event == "PET_STABLE_SHOW" or event == "PET_STABLE_UPDATE" then C_Timer.After(0.2, function() pcall(ns.ReadStable, ns) end)
     else pcall(checkHappiness) end
     if ns.RefreshHub then ns:RefreshHub("pet") end
