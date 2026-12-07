@@ -1,5 +1,5 @@
 dofile("tools/test/test_drakotan.lua")
-UnitPVPRank = function() return 7 end            -- rang 3
+UnitPVPRank = function() return 3 end            -- Forever : numéro direct
 GetPVPRankInfo = function(r) return "Sergent", r - 4 end
 GetPVPLifetimeStats = function() return 1234, 8 end
 GetPVPSessionStats = function() return 5, 120 end

@@ -8,7 +8,7 @@ local ADDON, ns = ...
 ns.PVP_RANK_POINTS = { 750, 1650, 2700, 3900, 5250, 6750, 8400, 10200, 12150, 14250, 16600, 19100, 21750, 24750 }
 -- Ce que chaque rang permet d'acheter
 ns.PVP_RANK_REWARDS = {
-  "Tabard", "Bijou JcJ", "Capes", "Collier", "Potions de combat", "Tabard", "Étendard de bataille",
+  "Tabard de faction", "Bijou JcJ", "Cape de faction", "Collier de faction", "Potions de soins et de mana de combat", "Tabard d'élite", "Étendard de bataille",
   "Sceau épique : poignets et ceinture", "Sceau épique : bottes", "Sceau épique : gants", "Montures",
   "Sceau épique : jambes et épaules", "Sceau épique : torse et tête", "Armes épiques",
 }
@@ -18,6 +18,15 @@ local BG_REPS = {
   { "Goulet des Chanteguerres", 889, 890 },
   { "Bassin Arathi", 510, 509 },
 }
+-- Titres français des rangs (Horde, Alliance)
+local TITLES_H = { "Éclaireur", "Grunt", "Sergent", "Sergent-chef", "Adjudant", "Garde de pierre", "Garde de sang",
+  "Légionnaire", "Centurion", "Champion", "Lieutenant-général", "Général", "Seigneur de guerre", "Grand seigneur de guerre" }
+local TITLES_A = { "Soldat", "Caporal", "Sergent", "Sergent-chef", "Sergent-major", "Chevalier", "Chevalier-lieutenant",
+  "Chevalier-capitaine", "Chevalier-champion", "Lieutenant-commandant", "Commandant", "Maréchal", "Grand maréchal", "Connétable" }
+function ns:PvPRankTitle(r, horde)
+  if not (r and r > 0) then return nil end
+  return (horde and TITLES_H or TITLES_A)[r]
+end
 local REP = { "Haï", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
 
 local function call(fn, ...)
@@ -54,7 +63,21 @@ function ns:PvPInfo()
   local p = { rank = self:PvPRank() }
   local fac = UnitFactionGroup and call(UnitFactionGroup, "player")
   p.horde = fac == "Horde"
-  if GetPVPRankInfo and p.rank > 0 then p.rankName = call(GetPVPRankInfo, p.rank + 4) end
+  p.rankName = self:PvPRankTitle(p.rank, p.horde)
+  -- Mise au point : fonctions JcJ que le client expose (pour lire les points de rang dès qu'on connaît la bonne)
+  if self.db then
+    local keys = {}
+    for _, tn in ipairs({ "C_PvP", "C_PvPRank", "C_PvpRank", "C_Honor", "C_PvPSeason" }) do
+      local t = _G[tn]
+      if type(t) == "table" then for k in pairs(t) do keys[#keys + 1] = tn .. "." .. tostring(k) end end
+    end
+    for k, v in pairs(_G) do
+      if type(k) == "string" and type(v) == "function" and (k:find("PVPRank") or k:find("PvpRank") or k:find("RankPoint") or k:find("PVPLifetime") or k:find("Honor")) then keys[#keys + 1] = k end
+    end
+    table.sort(keys)
+    self.db.pvpDiag = { t = time(), keys = table.concat(keys, ","), unitRank = tostring(call(UnitPVPRank, "player")),
+      life = table.concat({ tostring(p.hk), tostring(p.highest) }, ",") }
+  end
   p.progress = num(call(GetPVPRankProgress))
   p.hk, p.highest = call(GetPVPLifetimeStats)
   p.hk, p.highest = num(p.hk), num(p.highest)
@@ -85,7 +108,7 @@ function ns:GuildPvP()
     local hk, rank = (m.pvp or ""):match("^(%d+)%.(%d+)$")
     if hk then
       local r = tonumber(rank) or 0
-      out[#out + 1] = { name = name, hk = tonumber(hk) or 0, rank = r >= 5 and (r - 4) or 0, class = m.class }
+      out[#out + 1] = { name = name, hk = tonumber(hk) or 0, rank = r >= 5 and (r - 4) or r, class = m.class }
     end
   end
   table.sort(out, function(a, b) if a.rank ~= b.rank then return a.rank > b.rank end return a.hk > b.hk end)

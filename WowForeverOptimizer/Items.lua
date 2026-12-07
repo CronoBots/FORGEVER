@@ -133,16 +133,18 @@ function ns:FactionStanding(id)
 end
 -- Rang JcJ du personnage (0 à 14). Forever : le rang débloque l'achat (annonce Blizzard « PvP » de WoW Forever).
 function ns:PvPRank()
+  -- Forever renvoie directement le numéro du rang (1 à 14) ; l'API classique renvoie rang + 4 (5 = rang 1)
   local r = 0
   if UnitPVPRank then
     local ok, v = pcall(UnitPVPRank, "player")
-    if ok and ns.isNum(v) and v >= 5 then r = v - 4 end -- 5 = rang 1 dans l'API classique
+    if ok and ns.isNum(v) and v > 0 then r = v >= 5 and (v - 4) or v end
   end
-  if GetPVPRankInfo and r > 0 then
-    local ok, _, num = pcall(GetPVPRankInfo, r + 4)
-    if ok and ns.isNum(num) and num > 0 then r = num end
+  -- Repli : meilleur rang de la saison (Forever : numéro direct)
+  if r == 0 and GetPVPLifetimeStats then
+    local ok, _, hi = pcall(GetPVPLifetimeStats)
+    if ok and ns.isNum(hi) and hi > 0 then r = hi >= 5 and (hi - 4) or hi end
   end
-  return r
+  return math.min(14, r)
 end
 -- Rang JcJ requis pour acheter un objet JcJ (bleus « Premier » : aucun rang ; épiques : selon l'emplacement)
 local PVP_EPIC_RANK = { INVTYPE_WRIST = 8, INVTYPE_WAIST = 8, INVTYPE_FEET = 9, INVTYPE_HAND = 10,

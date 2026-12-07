@@ -76,6 +76,7 @@ function ns:TraitTrees()
   diag("trees", type(ci) == "table" and type(ci.treeIDs) == "table" and #ci.treeIDs or false)
   if type(ci) ~= "table" or type(ci.treeIDs) ~= "table" then return nil end
   local nodes, treeID = {}, nil
+  local dump = {}
   for _, tid in ipairs(ci.treeIDs) do
     for _, id in ipairs(call(C_Traits.GetTreeNodes, tid) or {}) do
       local ni = call(C_Traits.GetNodeInfo, config, id)
@@ -92,13 +93,16 @@ function ns:TraitTrees()
         end
         if ns.isStr(name) then
           nodes[#nodes + 1] = { id = ni.ID, x = ni.posX, y = ni.posY, name = name, icon = icon, spell = spell, gate = gate,
-            rank = ni.activeRank or ni.currentRank or 0, max = ni.maxRanks or 1, edges = ni.visibleEdges }
+            rank = ni.activeRank or ni.currentRank or 0, max = ni.maxRanks or 1, edges = ni.visibleEdges, sub = ni.subTreeID }
+          dump[#dump + 1] = string.format("%s,%s,%s,%s,%s,%s,%s", tostring(ni.posX), tostring(ni.posY), tostring(gate or 0),
+            tostring(ni.activeRank or ni.currentRank or 0), tostring(ni.maxRanks or 1), tostring(ni.subTreeID or ""), name)
         end
       end
     end
     treeID = treeID or tid
   end
   diag("nodes", #nodes)
+  diag("dump", table.concat(dump, ";"))
   if #nodes == 0 then return nil end
   -- Arbres : groupes de positions X séparés par un écart de plus d'une case et demie
   table.sort(nodes, function(a, b) return a.x < b.x end)
@@ -124,13 +128,27 @@ function ns:TraitTrees()
     cur[#cur + 1] = n
   end
   local byId, trees = {}, {}
+  -- Rang d'une valeur parmi les positions distinctes (écarts de moins d'un tiers de case fusionnés)
+  local function ranks(vals)
+    table.sort(vals)
+    local uniq = {}
+    for _, v in ipairs(vals) do if #uniq == 0 or v - uniq[#uniq] > step * 0.35 then uniq[#uniq + 1] = v end end
+    return function(v)
+      local best, bd = 1, math.huge
+      for i, u in ipairs(uniq) do local d = math.abs(u - v); if d < bd then best, bd = i, d end end
+      return best
+    end
+  end
   for ti, g in ipairs(groups) do
-    local minX, minY = math.huge, math.huge
-    for _, n in ipairs(g) do minX = math.min(minX, n.x); minY = math.min(minY, n.y) end
+    local xs, ys = {}, {}
+    for _, n in ipairs(g) do xs[#xs + 1] = n.x; ys[#ys + 1] = n.y end
+    local colOf, rowOf = ranks(xs), ranks(ys)
     local t = { tab = ti, name = specName(ti), spent = 0, talents = {} }
     for _, n in ipairs(g) do
+      -- Palier : points requis (0, 5, 10…) quand le jeu les donne, sinon la ligne de la mise en page
+      local tier = (n.gate and n.gate > 0) and (math.floor(n.gate / 5) + 1) or rowOf(n.y)
       local e = { tab = ti, index = n.id, name = n.name, icon = n.icon, spell = n.spell,
-        tier = math.floor((n.y - minY) / step + 0.5) + 1, column = math.floor((n.x - minX) / step + 0.5) + 1,
+        tier = tier, column = math.min(4, colOf(n.x)),
         rank = n.rank, max = n.max, edges = n.edges, gate = n.gate }
       t.spent = t.spent + e.rank
       t.talents[#t.talents + 1] = e

@@ -2158,13 +2158,13 @@ PAGE_FUNCS.pvp = function()
       nextR, int(need), ns.isNum(have) and (" · il t'en manque " .. int(math.max(0, need - have))) or ""),
     right = ns.isNum(have) and int(have) or "", right2 = ns.isNum(have) and "points de rang" or "", pct = pct }
   if p.rank < 14 then
-    list[#list + 1] = { title = "Débloqué au rang " .. nextR .. " : " .. ns.PVP_RANK_REWARDS[nextR], quality = 1, icon = badge(nextR), noWish = true,
+    list[#list + 1] = { title = "Rang " .. nextR .. " (" .. (ns:PvPRankTitle(nextR, p.horde) or "") .. ") : " .. ns.PVP_RANK_REWARDS[nextR], quality = 1, icon = badge(nextR), noWish = true,
       sub = "Le rang maximum possible augmente chaque semaine de la saison." }
   end
   if ns.isNum(p.highest) and p.highest > 0 then
-    local hn = GetPVPRankInfo and select(2, pcall(GetPVPRankInfo, p.highest))
-    list[#list + 1] = { title = "Meilleur rang atteint", quality = 1, icon = badge(math.max(0, p.highest - 4)), noWish = true,
-      right = ns.isStr(hn) and hn or tostring(math.max(0, p.highest - 4)) }
+    local hr = p.highest >= 5 and (p.highest - 4) or p.highest
+    list[#list + 1] = { title = "Meilleur rang atteint", quality = 1, icon = badge(hr), noWish = true,
+      right = (ns:PvPRankTitle(hr, p.horde) or "") .. "  |cff9d9d9drang " .. hr .. "|r" }
   end
 
   list[#list + 1] = { header = "Monnaies" }
@@ -2199,7 +2199,7 @@ PAGE_FUNCS.pvp = function()
   list[#list + 1] = { header = "Récompenses par rang", count = 14 }
   for r = 1, 14 do
     local ok = r <= p.rank
-    list[#list + 1] = { title = "Rang " .. r .. " : " .. ns.PVP_RANK_REWARDS[r], quality = 1, icon = badge(r), noWish = true,
+    list[#list + 1] = { title = "Rang " .. r .. " · " .. (ns:PvPRankTitle(r, p.horde) or "") .. " : " .. ns.PVP_RANK_REWARDS[r], quality = 1, icon = badge(r), noWish = true,
       titleColor = ok and { 0.3, 1, 0.4 } or nil, sub = int(P[r]) .. " points de rang au total",
       right = ok and "|cff00ff00débloqué|r" or "" }
   end
@@ -2210,7 +2210,7 @@ PAGE_FUNCS.pvp = function()
     for i, m in ipairs(g) do
       if i > 30 then break end
       list[#list + 1] = { title = (m.name:match("^[^-]+") or m.name), quality = 1, icon = badge(m.rank), noWish = true,
-        sub = m.rank > 0 and ("rang " .. m.rank) or "sans rang", right = int(m.hk), right2 = "victoires" }
+        sub = m.rank > 0 and ("rang " .. m.rank .. " · " .. (ns:PvPRankTitle(m.rank, p.horde) or "")) or "sans rang", right = int(m.hk), right2 = "victoires" }
     end
   end
   showRows(list, "Aucune donnée JcJ.")
@@ -2668,9 +2668,9 @@ local function memberSheet(name)
     list[#list + 1] = { header = "JcJ" }
     list[#list + 1] = { title = "Victoires honorables", quality = 1, icon = "Interface\\Icons\\INV_BannerPVP_02", right = fmtInt(tonumber(hk)) }
     local rk, rname, rnum = tonumber(rank), nil, nil
-    if rk > 0 and GetPVPRankInfo then
-      local ok, a, b = pcall(GetPVPRankInfo, rk)
-      if ok then rname, rnum = a, tonumber(b) end
+    if rk > 0 then
+      rnum = rk >= 5 and (rk - 4) or rk
+      rname = ns:PvPRankTitle(rnum, (UnitFactionGroup and UnitFactionGroup("player")) == "Horde")
     end
     list[#list + 1] = { title = "Rang", quality = 1,
       icon = rnum and rnum > 0 and string.format("Interface\\PvPRankBadges\\PvPRank%02d", rnum) or "Interface\\Icons\\INV_BannerPVP_02",
