@@ -959,7 +959,8 @@ GUILD_TABS.bank = function()
         merged[id] = m
       end
       list[#list + 1] = { title = src, quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_10_Blue",
-        sub = "Vu le " .. date("%d/%m %H:%M", c.t or 0), right = ns.MoneyText(c.money or 0) }
+        sub = "Vu le " .. date("%d/%m à %H:%M", c.t or 0) .. " par " .. (c.who and ns.ShortName(c.who) or "toi")
+          .. " · mis à jour à chaque ouverture par un membre qui a l'addon", right = ns.MoneyText(c.money or 0) }
     end
     local ids = {}
     for id, m in pairs(merged) do

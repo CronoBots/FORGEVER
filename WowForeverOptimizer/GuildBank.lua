@@ -128,6 +128,57 @@ function ns:ReadGuildBankContents()
   end
   local b = self:GBank()
   b.contents["Banque de guilde"] = { items = items, money = GetGuildBankMoney and GetGuildBankMoney() or 0, t = time(), tabs = names }
+  -- Partagé avec la guilde : chacun voit le contenu vu en dernier par n'importe quel membre
+  self:ShareGuildBank()
+end
+
+---------------------------------------------------------------------------
+-- Partage du contenu entre membres (canal caché de la guilde) : t^or^id:n,id:n,…
+-- Chacun garde la copie la plus récente, avec le nom de celui qui l'a vue.
+---------------------------------------------------------------------------
+local MAX_IDS = 700
+local shareTimer, lastShared = false, 0
+local function encodeContents(c)
+  local parts = {}
+  for id, n in pairs(c.items or {}) do
+    if #parts >= MAX_IDS then break end
+    parts[#parts + 1] = id .. ":" .. n
+  end
+  table.sort(parts)
+  return math.floor(c.t or 0) .. "^" .. math.floor(c.money or 0) .. "^" .. table.concat(parts, ",")
+end
+-- Envoi groupé : quelques secondes après la dernière modification, au plus une fois par minute
+function ns:ShareGuildBank()
+  if not (ns._guildSend and IsInGuild and IsInGuild()) or shareTimer then return end
+  shareTimer = true
+  local wait = math.max(5, lastShared + 60 - GetTime())
+  C_Timer.After(wait, function()
+    shareTimer, lastShared = false, GetTime()
+    local c = ns:GBank().contents["Banque de guilde"]
+    if c and not c.who then ns._guildSend("K", encodeContents(c)) end
+  end)
+end
+-- Quelqu'un arrive : on lui renvoie le contenu, seulement si on l'a vu soi-même depuis moins de 7 jours
+function ns:GuildBankResend()
+  local c = self:GBank().contents["Banque de guilde"]
+  if c and not c.who and (c.t or 0) > time() - 7 * 86400 and ns._guildSend then ns._guildSend("K", encodeContents(c)) end
+end
+-- Réception : gardée si plus récente que la nôtre ; objets et quantités vérifiés
+function ns:GuildBankMessage(sender, payload)
+  local t, money, list = strsplit("^", payload)
+  t, money = tonumber(t), tonumber(money)
+  if not (t and money and list) or t > time() + 600 or t < time() - 60 * 86400 or money < 0 or money > 1e12 then return end
+  local b = self:GBank()
+  local cur = b.contents["Banque de guilde"]
+  if cur and (cur.t or 0) >= t then return end
+  local items, n = {}, 0
+  for id, c in list:gmatch("(%d+):(%d+)") do
+    id, c = tonumber(id), tonumber(c)
+    n = n + 1
+    if n > MAX_IDS then break end
+    if id > 0 and id < 10000000 and c > 0 and c < 1000000 then items[id] = c end
+  end
+  b.contents["Banque de guilde"] = { items = items, money = math.floor(money), t = t, who = ns.GuildClean and ns.GuildClean(sender, 60) or sender }
 end
 
 function ns:QueryGuildBank()

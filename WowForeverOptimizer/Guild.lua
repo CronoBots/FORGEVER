@@ -1158,6 +1158,9 @@ local function handle(sender, kind, payload)
     end
   elseif kind == "E" then
     onEvent(d, sender, payload)
+  elseif kind == "K" and ns.GuildBankMessage then
+    -- Contenu de la banque de guilde vu par un membre
+    pcall(ns.GuildBankMessage, ns, sender, payload)
   elseif kind == "X" and ns.GuildErrorMessage then
     -- Rapport d'erreur d'un membre : gardé pour le développeur, rien d'affiché
     pcall(ns.GuildErrorMessage, ns, sender, payload)
@@ -1192,6 +1195,7 @@ local function handle(sender, kind, payload)
         if s and (e.date or 0) > t0 - 3600 then send("S", e.id .. "^" .. s.st .. "^" .. (s.role or "D") .. "^" .. (s.char or me()) .. "^" .. (s.t or 0)) end
       end
       if ns.GuildTasksResend then pcall(ns.GuildTasksResend, ns, d) end
+      if ns.GuildBankResend then pcall(ns.GuildBankResend, ns) end
     end)
     end)
   end

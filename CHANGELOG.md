@@ -8,6 +8,7 @@
 - Infobulle des PNJ : plus d'erreur avec les valeurs protégées du jeu en combat.
 - Guilde : plusieurs membres qui se connectent à quelques secondes d'écart reçoivent tous les fiches.
 - Spé secondaire (OS) : plus de « OS : ? » ; elle s'affiche seulement une fois connue.
+- Banque de guilde partagée en jeu : chaque ouverture par un membre qui a l'addon met à jour le contenu chez toute la guilde (« vu le … par … ») ; une copie plus ancienne ne remplace jamais une plus récente.
 
 ## 3.9.1
 - **Important : après cette mise à jour, quitte et relance complètement le jeu (un /reload ne suffit pas), puis vérifie dans la liste des addons que les trois « Forever Optimizer » (base, Mon personnage, Guilde) sont cochés.**
