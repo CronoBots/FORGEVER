@@ -238,6 +238,45 @@ function ns.DualSpecText(m)
   return "double spé (autre spé pas encore vue)"
 end
 
+-- « Chasseur – Maîtrise des bêtes » → « Maîtrise des bêtes » (le tiret long est sur 3 octets : recherche simple)
+function ns.SpecOnly(s)
+  if not ns.isStr(s) then return s end
+  for _, sep in ipairs({ " – ", " - " }) do
+    local i = s:find(sep, 1, true)
+    if i then return s:sub(i + #sep) end
+  end
+  return s
+end
+
+-- Spécialisations de chaque classe (noms français des arbres)
+ns.CLASS_SPECS = { WARRIOR = { "Armes", "Fureur", "Protection" }, PALADIN = { "Sacré", "Protection", "Vindicte" },
+  HUNTER = { "Maîtrise des bêtes", "Précision", "Survie" }, ROGUE = { "Assassinat", "Combat", "Finesse" },
+  PRIEST = { "Discipline", "Sacré", "Ombre" }, SHAMAN = { "Élémentaire", "Amélioration", "Restauration" },
+  MAGE = { "Arcanes", "Feu", "Givre" }, WARLOCK = { "Affliction", "Démonologie", "Destruction" },
+  DRUID = { "Équilibre", "Combat farouche", "Restauration" } }
+
+-- « MS : Maîtrise des bêtes · OS : Précision » ; sans MS connue : la spé active de la fiche
+function ns.SpecLine(m)
+  if not m then return nil end
+  local ms = m.ms or (m.specs and m.specs[1])
+  local os = m.os or (m.dual and m.specs and m.specs[2]) or nil
+  if ms and ms ~= "" then
+    return "MS : " .. ms .. ((os and os ~= "") and (" · OS : " .. os) or (m.dual and " · OS : ?" or ""))
+  end
+  return m.spec
+end
+
+-- Choix de ta MS / OS (« ms » ou « os ») : gardé et envoyé à la guilde
+function ns:SetMySpec(kind, name)
+  local rec = self:UpdateMyRecord()
+  rec.msManual = true
+  if kind == "ms" then rec.ms = name; if rec.os == name then rec.os = nil end
+  else rec.os = name end
+  for _, r in pairs(self:MyChars()) do if r == rec then break end end
+  self:GuildBroadcastMe(1)
+  self:RefreshHub("guild")
+end
+
 -- Membres + tes personnages de cette guilde (ta propre fiche n'est pas dans la liste reçue des autres)
 function ns:GuildMembersAndMe()
   local out = {}
@@ -430,9 +469,17 @@ function ns:UpdateMyRecord()
   local nGroups = call(GetNumTalentGroups) or call(GetNumSpecGroups) or 1
   local active = call(GetActiveTalentGroup) or call(GetActiveSpecGroup) or 1
   rec.specs = rec.specs or {}
-  rec.specs[active] = (rec.spec or ""):match("[–%-]%s*(.+)$") or rec.spec
+  for k, v in pairs(rec.specs) do if type(v) == "string" and v:byte(1) and v:byte(1) >= 128 and v:byte(1) < 192 then rec.specs[k] = nil end end
+  if rec.ms and rec.ms:byte(1) and rec.ms:byte(1) >= 128 and rec.ms:byte(1) < 192 then rec.ms = nil end
+  if rec.os and rec.os:byte(1) and rec.os:byte(1) >= 128 and rec.os:byte(1) < 192 then rec.os = nil end
+  rec.specs[active] = ns.SpecOnly(rec.spec)
   rec.dual = nGroups >= 2 and active or nil
   if nGroups < 2 then rec.specs = { [1] = rec.specs[active] } end
+  -- Spé principale (MS) et secondaire (OS) : choisies dans « Ma fiche », sinon les deux jeux de talents
+  if not rec.msManual then
+    rec.ms = rec.specs[1] or rec.specs[active]
+    rec.os = rec.dual and rec.specs[2] or nil
+  end
   local ok, p = pcall(self.Progress, self)
   if ok and p then rec.ilvl, rec.pct = p.ilvl, p.pct end
   rec.role = rec.role or DEFAULT_ROLE[class] or "D"
@@ -691,7 +738,9 @@ local function encodeRecord(name, rec, main)
     rec.avail or "", esc(rec.note), rec.t or 0, ver, table.concat(profs, ","), attStepString(rec),
     rec.gear or "", rec.pvp or "", profSpecString(rec), rec.cdStr or "",
     -- Double spé (21e champ, 3.9) : « actif:spé1;spé2 » ; vide sans double spé
-    rec.dual and (rec.dual .. ":" .. esc((rec.specs or {})[1] or "") .. ";" .. esc((rec.specs or {})[2] or "")) or "" }, "^")
+    rec.dual and (rec.dual .. ":" .. esc((rec.specs or {})[1] or "") .. ";" .. esc((rec.specs or {})[2] or "")) or "",
+    -- Spé principale et secondaire (22e champ) : « MS;OS »
+    (rec.ms or rec.os) and (esc(rec.ms or "") .. ";" .. esc(rec.os or "")) or "" }, "^")
 end
 local function decodeRecord(s)
   local f = { strsplit("^", s) }
@@ -733,7 +782,9 @@ local function decodeRecord(s)
     -- Temps de recharge des fabrications (20e champ, 3.9) : « clé:échéance,… »
     cds = ns.ParseCooldownString and ns.ParseCooldownString(f[20]) or nil,
     dual = f[21] and tonumber((f[21]:match("^(%d):"))) or nil,
-    specs = f[21] and f[21]:match("^%d:") and { (f[21]:match("^%d:([^;]*)")), (f[21]:match(";(.*)$")) } or nil }
+    specs = f[21] and f[21]:match("^%d:") and { (f[21]:match("^%d:([^;]*)")), (f[21]:match(";(.*)$")) } or nil,
+    ms = f[22] and (f[22]:match("^([^;]*)") or "") ~= "" and f[22]:match("^([^;]*)") or nil,
+    os = f[22] and (f[22]:match(";(.*)$") or "") ~= "" and f[22]:match(";(.*)$") or nil }
 end
 
 -- Sortie : id^raid^date^chef^note^t^annulée

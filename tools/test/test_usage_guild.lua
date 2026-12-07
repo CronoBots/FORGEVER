@@ -59,3 +59,12 @@ rec.specs[2] = "Précision"
 print("double spé :", ns.DualSpecText(rec))
 assert(ns.DualSpecText(rec) == "double spé : Précision", "double spé : l'autre spé")
 print("OK double spé")
+-- MS / OS
+rec = ns:UpdateMyRecord()
+print("MS/OS :", ns.SpecLine(rec))
+ns:SetMySpec("ms", "Précision"); ns:SetMySpec("os", "Survie")
+rec = ns:UpdateMyRecord()
+assert(rec.ms == "Précision" and rec.os == "Survie" and ns.SpecLine(rec) == "MS : Précision · OS : Survie", "MS / OS choisies")
+ns:ShowHub("g:me"); ns:ShowHub("g:classes")
+WFOHubFrame.gRole = "D"; ns:ShowHub("g:classes")
+print("OK MS / OS")

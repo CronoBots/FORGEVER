@@ -115,7 +115,7 @@ GUILD_TABS.overview = function()
     end
     local m = members[x.name]
     list[#list + 1] = { title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = classIcon(x.r.class), quality = 1, online = true,
-      sub = "Niv " .. (x.r.level or "?") .. " · " .. ((m and m.spec) or className(x.r.class)) .. ((m and ns.DualSpecText(m)) and (" · " .. ns.DualSpecText(m)) or "") .. ((x.r.zone and x.r.zone ~= "") and (" · " .. x.r.zone) or ""),
+      sub = "Niv " .. (x.r.level or "?") .. " · " .. ((m and ns.SpecLine(m)) or className(x.r.class)) .. ((x.r.zone and x.r.zone ~= "") and (" · " .. x.r.zone) or ""),
       right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "", right2 = x.r.rank or "",
       onClick = function() openSheet(x.name) end, tip = "Clic : sa fiche" }
   end
@@ -183,8 +183,7 @@ local function memberSheet(name)
   if level then who[#who + 1] = "Niveau " .. level end
   if m and m.race and m.race ~= "" then who[#who + 1] = RACE_NAMES[m.race] or m.race end
   who[#who + 1] = className(class)
-  if m and m.spec and m.spec ~= "" then who[#who + 1] = m.spec end
-  if m and ns.DualSpecText(m) then who[#who + 1] = ns.DualSpecText(m) end
+  if m and ns.SpecLine(m) then who[#who + 1] = ns.SpecLine(m) end
   if r.rank then who[#who + 1] = r.rank end
   hub.pageSub:SetText("Fiche de " .. ns.ShortName(name) .. " : équipement, métiers, JcJ et harmonisations (partagés par l'addon).")
   local list = {}
@@ -312,8 +311,7 @@ GUILD_TABS.members = function()
       for _, pr in ipairs(r.profs or {}) do if pr.n ~= "Cuisine" and pr.n ~= "Secourisme" and pr.n ~= "Pêche" then profs[#profs + 1] = pr.n .. " " .. pr.r .. (ns.isStr(pr.s) and (" (" .. pr.s .. ")") or "") end end
       local row = {
         title = ns.ShortName(p.main), titleColor = classColor(r.class), icon = classIcon(r.class),
-        sub = string.format("Niv %s · %s%s · %s%s%s", r.level or "?", r.spec or className(r.class),
-          ns.DualSpecText(r) and (" · |cffffd100" .. ns.DualSpecText(r) .. "|r") or "", ns.ROLES[r.role or "D"] or "",
+        sub = string.format("Niv %s · %s · %s%s%s", r.level or "?", ns.SpecLine(r) or className(r.class), ns.ROLES[r.role or "D"] or "",
           #profs > 0 and ("  ·  " .. table.concat(profs, ", ")) or "", #alts > 0 and string.format("  ·  |cff9a9a9a+%d reroll%s|r", #alts, #alts > 1 and "s" or "") or ""),
         right = string.format("iLvl %.1f", r.ilvl or 0),
         right2 = (online and online ~= true) and ("|cff4dff66sur " .. ns.ShortName(online) .. "|r") or (rr.rank or ""),
@@ -404,7 +402,9 @@ GUILD_TABS.events = function()
         c[s.st] = c[s.st] + 1
         local role = roles[s.role or "D"] and (s.role or "D") or "D"
         if s.st == "Y" then roles[role] = roles[role] + 1 end
-        names[s.st][#names[s.st] + 1] = ns.ShortName(s.char or who) .. " (" .. role .. ")"
+        local mm = ns:GuildMembersAndMe()[s.char or who]
+        local msn = mm and (mm.ms or (mm.specs and mm.specs[1]))
+        names[s.st][#names[s.st] + 1] = ns.ShortName(s.char or who) .. " (" .. role .. (msn and (" · MS " .. msn) or "") .. ")"
       end
     end
     local mine = e.signups and e.signups[myName]
@@ -664,8 +664,7 @@ local function memberRow(name, r, m, cls, extraSub)
   local sub = {}
   local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
   if (r.level or 0) < maxLvl then sub[#sub + 1] = "Niv " .. (r.level or "?") end
-  if m and m.spec then sub[#sub + 1] = (m.spec:match("[–%-]%s*(.+)$") or m.spec) end
-  if m and ns.DualSpecText(m) then sub[#sub + 1] = "|cffffd100" .. ns.DualSpecText(m) .. "|r" end
+  if m and ns.SpecLine(m) then sub[#sub + 1] = ns.SpecOnly(ns.SpecLine(m)) end
   if m and ROLE_SHORT[m.role or ""] then sub[#sub + 1] = ROLE_SHORT[m.role] end
   if extraSub then sub[#sub + 1] = extraSub end
   if not m then sub[#sub + 1] = "|cff888888sans l'addon|r" end
@@ -689,7 +688,7 @@ GUILD_TABS.specs = function()
   for name, r in pairs(roster) do
     if hub.gAllLevels or (r.level or 0) >= maxLvl then
       local m = members[name]
-      local spec = m and ns.isStr(m.spec) and (m.spec:match("[–%-]%s*(.+)$") or m.spec) or nil
+      local spec = m and ns.isStr(m.spec) and ns.SpecOnly(m.spec) or nil
       local x = { name = name, r = r, m = m }
       if spec then
         local k = (r.class or "?") .. "|" .. spec
@@ -733,11 +732,13 @@ GUILD_TABS.classes = function()
   local roster, members = ns:GuildRoster(), ns:GuildMembersAndMe()
   local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
   local by = {}
+  local roleF = hub.gRole
   for name, r in pairs(roster) do
-    if hub.gAllLevels or (r.level or 0) >= maxLvl then
+    local m = members[name]
+    if (hub.gAllLevels or (r.level or 0) >= maxLvl) and (not roleF or (m and (m.role or "D") == roleF)) then
       local c = r.class or "?"
       by[c] = by[c] or {}
-      table.insert(by[c], { name = name, r = r, m = members[name] })
+      table.insert(by[c], { name = name, r = r, m = m })
     end
   end
   local order, known = {}, {}
@@ -873,10 +874,28 @@ GUILD_TABS.me = function()
   for name, r in pairs(ns:MyChars()) do
     if r.guild == g then
       list[#list + 1] = { title = ns.ShortName(name) .. (name == main and "  |cffffd100(principal)|r" or "  |cff999999(reroll)|r"), titleColor = classColor(r.class),
-        icon = classIcon(r.class), sub = string.format("Niv %s · %s%s · %s · métiers : %d", r.level or "?", r.spec or "", ns.DualSpecText(r) and (" · " .. ns.DualSpecText(r)) or "", ns.ROLES[r.role or "D"] or "", #(r.profs or {})),
+        icon = classIcon(r.class), sub = string.format("Niv %s · %s · %s · métiers : %d", r.level or "?", ns.SpecLine(r) or "", ns.ROLES[r.role or "D"] or "", #(r.profs or {})),
         right = string.format("iLvl %.1f", r.ilvl or 0), right2 = r.t and ("vu le " .. date("%d/%m", r.t)) or "" }
     end
   end
+  -- Spé principale / secondaire : clic pour passer à la suivante (secondaire : « aucune » possible)
+  local _, myClass = UnitClass("player")
+  local specsList = ns.CLASS_SPECS[myClass or ""] or {}
+  local function nextOf(cur, allowNone)
+    local opts = {}
+    for _, x in ipairs(specsList) do opts[#opts + 1] = x end
+    if allowNone then opts[#opts + 1] = false end
+    for i, x in ipairs(opts) do if x == (cur or false) then return opts[i % #opts + 1] end end
+    return opts[1]
+  end
+  list[#list + 1] = { title = "Spé principale (MS)", quality = 1, icon = "Interface\\Icons\\Ability_Warrior_BattleShout",
+    sub = (rec.msManual and "Choisie par toi" or "Lue dans tes talents") .. " · clic : changer · sert au butin et à la composition des raids",
+    right = "|cffffd100" .. (rec.ms or "?") .. "|r",
+    onClick = function() ns:SetMySpec("ms", nextOf(rec.ms, false)); ns:ShowHub("guild") end }
+  list[#list + 1] = { title = "Spé secondaire (OS)", quality = 1, icon = "Interface\\Icons\\Ability_Warrior_DefensiveStance",
+    sub = (rec.dual and "Ta double spé" or "Pas de double spé") .. " · clic : changer (ou « aucune »)",
+    right = rec.os and ("|cffffd100" .. rec.os .. "|r") or "|cff9a9a9aaucune|r",
+    onClick = function() local n = nextOf(rec.os, true); ns:SetMySpec("os", n or nil); ns:ShowHub("guild") end }
   list[#list + 1] = { title = "Note pour la guilde", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_02", sub = rec.note and rec.note ~= "" and rec.note or "Aucune (clic pour écrire)",
     onClick = function() editPopup("WFO_GUILD_NOTE", "Ta note pour la guilde (60 caractères) :", function(t) ns:SetMyNote(t); ns:ShowHub("guild") end) end }
   list[#list + 1] = { title = "Rang minimum des officiers", quality = 1, icon = "Interface\\Icons\\INV_Misc_Key_03",
@@ -1000,6 +1019,14 @@ PAGE_FUNCS.guild = function()
   elseif tab == "classes" or tab == "specs" then
     toolButton(x + 1, hub.gAllLevels and "Tous niveaux" or ("Niveau " .. ((GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60) .. " seulement"), 130,
       function() hub.gAllLevels = not hub.gAllLevels; ns:ShowHub("guild") end, not hub.gAllLevels)
+    if tab == "classes" then
+      local RL = { [false] = "Rôle : tous", T = "Rôle : tank", H = "Rôle : soin", D = "Rôle : DPS" }
+      local NX = { [false] = "T", T = "H", H = "D", D = false }
+      toolButton(x + 4, RL[hub.gRole or false], 100, function()
+        hub.gRole = NX[hub.gRole or false]
+        if hub.gRole then for _, c in ipairs(CLASS_ORDER) do hub.gOpenT["class:" .. c] = true end end
+        ns:ShowHub("guild") end, hub.gRole and true or false)
+    end
     toolButton(x + 2, "Tout déplier", 100, function()
       hub.gOpenT = hub.gOpenT or {}
       if tab == "classes" then for _, c in ipairs(CLASS_ORDER) do hub.gOpenT["class:" .. c] = true end
@@ -1033,7 +1060,8 @@ PAGE_FUNCS.guild = function()
         or "Métier : ses artisans · artisan : ses recettes · clic droit : sa fiche. Niveaux connus pour les membres avec l'addon.",
       gear = "Équipement des membres avec l'addon : niveau d'objet, avancement vers le meilleur possible, pièces sans enchantement ou renfort. Clic : sa fiche.",
       att = "Clés et harmonisations des personnages niveau 55+, avec l'étape atteinte. Clic : ta chaîne · clic droit : corriger ton statut.",
-      classes = "Personnages par classe. Clic sur une classe : ses personnages, en ligne d'abord, avec spécialisation, rôle et iLvl.",
+      classes = hub.gRole and "Rôle choisi dans « Ma fiche » (membres avec l'addon). Clic sur une classe : ses personnages, MS / OS et iLvl."
+        or "Personnages par classe. Clic sur une classe : ses personnages, en ligne d'abord, avec MS / OS, rôle et iLvl.",
       tasks = "Tâches publiées par les officiers. Clic : indiquer combien tu as apporté. La barre montre l'avancement de la guilde.",
       bank = "Banque de guilde uniquement : contenu des onglets et journal des dépôts et retraits. Tes sacs et ta banque personnelle restent privés." })[tab] or "")
   end
