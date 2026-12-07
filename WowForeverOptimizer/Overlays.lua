@@ -201,16 +201,20 @@ function ns:UpdateCharacterSheet()
   local holder = CharacterModelScene or CharacterModelFrame or PaperDollFrame
   if holder then
     if not self.avgText then
-      self.avgText = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-      self.avgText:SetPoint("BOTTOM", holder, "BOTTOM", 0, 6)
+      -- Petite police, largeur limitée au cadre du personnage (le texte débordait du cadre)
+      self.avgText = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      self.avgText:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 4, 6)
+      self.avgText:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -4, 6)
+      self.avgText:SetJustifyH("CENTER")
+      pcall(self.avgText.SetWordWrap, self.avgText, false)
     end
     if enabled then
       local miss = #self:MissingEnchants()
       local bis = 0
       for _, n in pairs(CHAR_SLOTS) do local b = _G[n]; if b and b.WFOStar and b.WFOStar:IsShown() then bis = bis + 1 end end
-      self.avgText:SetText(string.format("|cff33ccffForever Optimizer|r  iLvl moyen %.1f%s%s", self:AverageItemLevel(),
+      self.avgText:SetText(string.format("iLvl moyen %.1f%s%s", self:AverageItemLevel(),
         bis > 0 and string.format("  ·  |cffffd100%d au meilleur|r", bis) or "",
-        miss > 0 and string.format("  ·  |cffff4040%d sans enchantement ni renfort|r", miss) or ""))
+        miss > 0 and string.format("  ·  |cffff4040%d à enchanter (E)|r", miss) or ""))
       self.avgText:Show()
     else
       self.avgText:Hide()
