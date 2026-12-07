@@ -100,11 +100,6 @@ local SKINS = {
     panel = { 0.075, 0.08, 0.095 }, row = { 0.082, 0.088, 0.104 }, hover = { 0.115, 0.122, 0.145 }, border = { 0.18, 0.19, 0.23 },
     text = { 0.9, 0.9, 0.92 }, muted = { 0.6, 0.62, 0.68 }, accent = { 0.3, 0.8, 1 }, art = { 0.85, 0.9, 1 }, artA = 0.35 },
 }
--- Thème « World of Warcraft » : couleurs, police et cadre doré du jeu (fenêtres de personnage, de quête, de métier)
-SKINS.wow = { label = "World of Warcraft", native = true,
-  bg = { 0.055, 0.042, 0.028 }, header = { 0.10, 0.075, 0.045 }, side = { 0.045, 0.034, 0.022 },
-  panel = { 0.075, 0.057, 0.037 }, row = { 0.085, 0.064, 0.042 }, hover = { 0.20, 0.15, 0.06 }, border = { 0.52, 0.40, 0.18 },
-  text = { 1, 1, 1 }, muted = { 0.70, 0.66, 0.56 }, accent = { 1, 0.82, 0 }, art = { 1, 0.80, 0.45 }, artA = 0.10 }
 local SKIN_ORDER = { "night", "gold", "emerald", "dark" }
 local function skin() return SKINS[(ns.db and ns.db.skin) or "night"] or SKINS.night end
 local function accent()
@@ -125,13 +120,6 @@ local FONT_FILES = { regular = MEDIA .. "Fonts\\Inter-Regular.ttf", medium = MED
 local TEMPLATE_FONT = { GameFontNormal = { "medium", 13 }, GameFontHighlight = { "regular", 13 }, GameFontHighlightSmall = { "regular", 11 },
   GameFontNormalLarge = { "bold", 16 }, GameFontNormalHuge = { "bold", 24 }, GameFontDisableSmall = { "regular", 10 } }
 local function setFont(obj, kind, size)
-  -- Thème du jeu : police du jeu (Friz Quadrata), un peu plus petite qu'Inter à taille égale
-  local sk = SKINS[(ns.db and ns.db.skin) or "night"]
-  if sk and sk.native then
-    local path = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-    local ok = pcall(obj.SetFont, obj, path, size, "")
-    if ok then return end
-  end
   local ok, res = pcall(obj.SetFont, obj, FONT_FILES[kind] or FONT_FILES.regular, size, "")
   if ok and res ~= false then return end
   local base = _G.GameFontHighlight
@@ -1326,21 +1314,9 @@ function ns.StyleNavButton(b)
   if on then b.badge.text:SetTextColor(0.1, 0.08, 0.04) else b.badge.text:SetTextColor(rgb(s.text)) end
 end
 
-local wowBorder
 local function applySkin()
   local s, a = skin(), accent()
   hub.frameBox:SetColors(s.bg, s.border)
-  -- Cadre doré du jeu autour de la fenêtre (thème World of Warcraft)
-  if not wowBorder and BackdropTemplateMixin then
-    local b = CreateFrame("Frame", nil, hub, "BackdropTemplate")
-    b:SetPoint("TOPLEFT", -6, 6); b:SetPoint("BOTTOMRIGHT", 6, -6)
-    b:SetFrameLevel((hub:GetFrameLevel() or 1) + 20)
-    pcall(b.SetBackdrop, b, { edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", edgeSize = 32,
-      insets = { left = 11, right = 12, top = 12, bottom = 11 } })
-    b:EnableMouse(false)
-    wowBorder = b
-  end
-  if wowBorder then wowBorder:SetShown(s.native and true or false) end
   local hd = hub.header
   hd.base:SetColor(rgb(s.header)); hd.baseLow:SetVertexColor(rgb(s.header))
   hd.art:SetVertexColor(s.art[1], s.art[2], s.art[3], s.artA)
@@ -1362,9 +1338,7 @@ local function applySkin()
   for _, b in ipairs(hub.footerButtons) do b:Restyle() end
   hub.closeButton:Restyle()
   hub.profileText:SetTextColor(rgb(s.muted))
-  -- Titres en or comme dans les fenêtres du jeu
-  hub.pageTitle:SetTextColor(rgb(s.native and s.accent or s.text)); hub.pageSub:SetTextColor(rgb(s.muted))
-  if s.native then hd.brand:SetTextColor(rgb(s.accent)) end
+  hub.pageTitle:SetTextColor(rgb(s.text)); hub.pageSub:SetTextColor(rgb(s.muted))
   hub.toolLine:SetVertexColor(rgb(s.border, 0.8))
   for _, b in ipairs(hub.toolButtons) do b:Restyle() end
   for _, c in ipairs(hub.cards) do c.box:SetColors(s.panel, s.border) end
@@ -2097,35 +2071,6 @@ PAGE_FUNCS.talents = function()
     drawTalentGrid(hub.talGrid, trees)
     return
   end
-  local tree = trees[hub.talTab] or trees[1]
-  local ordered = {}
-  for _, e in ipairs(tree.talents) do ordered[#ordered + 1] = e end
-  table.sort(ordered, function(x, y)
-    local gx, gy = ns.TalentGate(x), ns.TalentGate(y)
-    if gx ~= gy then return gx < gy end
-    return x.column < y.column
-  end)
-  local gate
-  for _, e in ipairs(ordered) do
-    local g = ns.TalentGate(e)
-    if g ~= gate then
-      gate = g
-      list[#list + 1] = { header = g > 0 and (g .. " points requis dans l'arbre") or "Sans condition", count = nil }
-    end
-    local p = ns:PlannedRank(e)
-    local canUp, why = ns:CanPlanUp(trees, tree, e)
-    local pre
-    if e.prereq then for _, o in ipairs(tree.talents) do if o.tier == e.prereq.tier and o.column == e.prereq.column then pre = o.name end end end
-    local color = (e.rank >= e.max and { 0.3, 1, 0.4 }) or (p > e.rank and { 1, 0.82, 0 }) or (e.rank > 0 and { 1, 1, 1 }) or { 0.6, 0.6, 0.6 }
-    list[#list + 1] = { key = "tal:" .. e.tab .. ":" .. e.index, title = e.name, quality = 1, icon = e.icon, titleColor = color, spellID = e.spell,
-      sub = string.format("Appris %d/%d · prévu %d/%d%s%s", e.rank, e.max, p, e.max, pre and (" · requiert " .. pre) or "",
-        (not canUp and p < e.max) and (" · |cff999999" .. why .. "|r") or ""),
-      right = p .. "/" .. e.max, rightColor = p > e.rank and { 1, 0.82, 0 } or nil,
-      tip = "Clic : +1 point prévu · clic droit : -1",
-      onClick = function() ns:PlanTalent(tree, e, 1); ns:ShowHub("talents") end,
-      onRightClick = function() ns:PlanTalent(tree, e, -1); ns:ShowHub("talents") end }
-  end
-  showRows(list)
 end
 
 -- Familier du chasseur
