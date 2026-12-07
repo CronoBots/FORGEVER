@@ -921,6 +921,11 @@ local function makeSlot(parent, slot, side)
   b.gainBg:SetPoint("BOTTOMLEFT", 1, 1); b.gainBg:SetPoint("BOTTOMRIGHT", -1, 1); b.gainBg:SetHeight(12); b.gainBg:Hide()
   b.gain = text(b, "GameFontHighlightSmall", 10, "bold")
   b.gain:SetPoint("BOTTOM", b, "BOTTOM", 0, 2); b.gain:SetJustifyH("CENTER")
+  -- Étoile : pièce au meilleur pour ta spé (même règle que la fiche du personnage du jeu)
+  b.star = b:CreateTexture(nil, "OVERLAY", nil, 3); b.star:SetSize(16, 16)
+  b.star:SetPoint("CENTER", b, "TOPRIGHT", -3, -3)
+  if not (b.star.SetAtlas and pcall(b.star.SetAtlas, b.star, "PetJournal-FavoritesIcon")) then b.star:SetTexture("Interface\\Common\\FavoritesIcon") end
+  b.star:Hide()
   local ok, _, tex = pcall(GetInventorySlotInfo, SLOT_FRAME[slot])
   b.emptyTex = (ok and tex) or "Interface\\Icons\\INV_Misc_QuestionMark"
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -1352,6 +1357,7 @@ local function updateArmory()
   local advice = {}
   local okA, adv = pcall(ns.EnchantAdvice, ns)
   for _, x in ipairs(okA and adv or {}) do advice[x.slot] = x end
+  local nStar = 0
   for slot, b in pairs(a.slots) do
     local link = slotLink(slot)
     if link then
@@ -1396,6 +1402,12 @@ local function updateArmory()
     if locked then b.gain:SetText("verr."); b.gain:SetTextColor(rgb(s.muted)); b.gainBg:Show()
     elseif up then b.gain:SetText(string.format("+%.0f%%", up.pct)); b.gain:SetTextColor(0.3, 1, 0.4); b.gainBg:Show()
     else b.gain:SetText(""); b.gainBg:Hide() end
+    -- Étoile comme sur la fiche du jeu : 1er de son emplacement pour ta spé, ou rien de mieux à obtenir
+    local rank1 = false
+    if link then local okR, rr = pcall(ns.SlotRank, ns, link); rank1 = okR and rr == 1 end
+    local starred = link and ns.SLOT_NAMES[slot] and (rank1 or (not up and not locked)) and true or false
+    b.star:SetShown(starred)
+    if starred then nStar = nStar + 1 end
     if hub.selKey == "slot:" .. slot then b.glow:SetVertexColor(acc[1], acc[2], acc[3], 0.55); b.glow:Show() else b.glow:Hide() end
   end
   for _, t in ipairs(a.panelEdge or {}) do t:SetVertexColor(rgb(s.border)) end
@@ -1408,7 +1420,8 @@ local function updateArmory()
   pcall(a.model.SetUnit, a.model, "player")
   local okP, p = pcall(ns.Progress, ns)
   if okP and p then
-    a.summary:SetText(string.format("iLvl %.1f  ·  %.0f %% du meilleur possible", p.ilvl or 0, p.pct or 0))
+    a.summary:SetText(string.format("iLvl %.1f  ·  %.0f %% du meilleur possible", p.ilvl or 0, p.pct or 0)
+      .. (nStar > 0 and string.format("  ·  |cffffd100★ %d au meilleur|r", nStar) or ""))
     a.summary:SetTextColor(rgb(s.muted))
   end
 end
