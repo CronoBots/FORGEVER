@@ -71,7 +71,7 @@ local function BuildLines(link)
     local without = (curPct or 0) - (worn and itemPct or (ns:HitOf(cur) / (per > 0 and per or 1)))
     local useful = math.max(0, math.min(itemPct, cap - without))
     lines[#lines + 1] = { string.format("Toucher %.1f %% : %s%.1f %% utile|r", itemPct, useful >= itemPct - 0.05 and "|cff40ff40" or "|cffffd100", useful),
-      string.format("%stu as %.1f %%%s / plafond %g %%|r", GREY, curPct or 0, worn and "" or " portés", cap) }
+      string.format("%stu as %.1f %% / plafond %g %%|r", GREY, curPct or 0, cap) }
   end
 
   -- Objet porté : prochaine amélioration disponible en jeu ; sinon, le meilleur objet de l'emplacement

@@ -266,6 +266,15 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns.Print("Captures de mise au point : " .. (ns.db.opts.devShots and "|cff40ff40activées|r (1 image après chaque changement de page)" or "|cffff4040désactivées|r"))
   elseif cmd == "diag" then
     ns:HubDiag()
+  elseif cmd == "toucher" or cmd == "hit" then
+    local p = ns:GetProfile()
+    local ht = p and p.hit or "ranged"
+    local total, gear, extra, mod = ns:HitBreakdown(ht)
+    local rb
+    if GetCombatRatingBonus and _G.CR_HIT_RANGED then local ok, v = pcall(GetCombatRatingBonus, _G.CR_HIT_RANGED); rb = ok and ns.isNum(v) and v or nil end
+    ns.Print(string.format("Toucher (%s) : %.2f %% = équipement %.2f %% + talents et effets %.2f %% · plafond %g %%", ht, total, gear, extra, ns.db.caps[ht] or 0))
+    ns.Print(string.format("|cff9d9d9dJeu : modificateur %s, bonus de combat %s|r", mod and string.format("%.2f %%", mod) or "?", rb and string.format("%.2f %%", rb) or "?"))
+    ns.db.hitDiag = { t = time(), total = total, gear = gear, extra = extra, mod = mod, rating = rb }
   elseif cmd == "erreurs" or cmd == "errors" then
     local log, n = ns.db.errLog or {}, 0
     for msg, e in pairs(log) do

@@ -383,34 +383,38 @@ function ns:RatingPerPercent(stat)
   return ratio
 end
 
--- Toucher actuel (en points de score) pour le type melee / ranged / spell
+-- Toucher actuel (en points de score) pour le type melee / ranged / spell.
+-- Base : le toucher de ton équipement, additionné objet par objet (identique en combat et hors combat).
+-- S'y ajoute ce que le jeu compte en plus (talents, effets actifs) : GetHitModifier inclut ou non l'équipement
+-- selon le client ; on prend sa part au-delà de l'équipement. Le bonus « de combat » du jeu n'est jamais
+-- additionné en plus (il recompterait le même toucher : c'est ce qui faisait varier les scores).
+function ns:HitBreakdown(hitType)
+  local per = self:RatingPerPercent("HIT")
+  per = (isNum(per) and per > 0) and per or 1
+  local gear = 0
+  local e = self:Equipped()
+  for _, l in pairs(e.links or {}) do gear = gear + (self:HitOf(l) or 0) end
+  local gearPct = gear / per
+  local modF = (hitType == "spell") and GetSpellHitModifier or GetHitModifier
+  local extra, mod = 0, nil
+  if modF then
+    local ok, m = pcall(modF)
+    if ok and isNum(m) and m >= 0 and m < 40 then
+      mod = m
+      extra = (m >= gearPct - 0.05) and (m - gearPct) or m
+      if extra < 0 then extra = 0 end
+    end
+  end
+  return gearPct + extra, gearPct, extra, mod
+end
+
 function ns:GetCurrentHit(hitType)
   self.hitCache = self.hitCache or {}
   local c = self.hitCache[hitType]
   if c then return c.rating, c.pct end
-
-  local pct = 0
-  if GetCombatRatingBonus and not InCombatLockdown() then
-    local names
-    if hitType == "spell" then names = { "CR_HIT_SPELL", "CR_HIT" }
-    elseif hitType == "ranged" then names = { "CR_HIT_RANGED", "CR_HIT" }
-    else names = { "CR_HIT_MELEE", "CR_HIT" } end
-    for _, n in ipairs(names) do
-      local id = _G[n]
-      if isNum(id) then
-        local ok, b = pcall(GetCombatRatingBonus, id)
-        if ok and isNum(b) then pct = b; break end
-      end
-    end
-  end
-  local modF = (hitType == "spell") and GetSpellHitModifier or GetHitModifier
-  if modF then
-    local ok, m = pcall(modF)
-    if ok and isNum(m) and m > 0 and m < 30 then pct = pct + m end
-  end
+  local pct = self:HitBreakdown(hitType)
   local rating = pct * self:RatingPerPercent("HIT")
-  -- En combat, le toucher des équipements n'est pas lu : ce résultat partiel n'est pas gardé en cache
-  if not InCombatLockdown() then self.hitCache[hitType] = { rating = rating, pct = pct } end
+  if not (InCombatLockdown and InCombatLockdown()) then self.hitCache[hitType] = { rating = rating, pct = pct } end
   return rating, pct
 end
 

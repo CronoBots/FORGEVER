@@ -8,6 +8,8 @@ FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); Run
 -- Toucher actuel : 8 % (plafond de mêlée par défaut), 10 points = 1 %
 function GetCombatRating() return 80 end
 function GetCombatRatingBonus(id) if id == CR_HIT then return 8 else return 80 / 14 end end
+-- Le jeu compte 8 % de toucher en tout (équipement compris) : l'addon n'additionne jamais le bonus de combat en plus
+function GetHitModifier() return 8 end
 
 local fails = 0
 local function check(cond, label)
