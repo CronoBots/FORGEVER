@@ -797,6 +797,8 @@ end
 -- data : { id, link, icon, title, quality, sub, right, rightColor, right2, pct, onClick, tip, toggle } ou { header, count }
 local function fillRow(r, d)
   r.data = d
+  -- Retrait des lignes enfants (listes dépliantes) : l'icône et les textes se décalent
+  r.iconBorder:ClearAllPoints(); r.iconBorder:SetPoint("LEFT", 10 + (d.indent or 0), 0)
   if r.dot then r.dot:SetShown(d.online and true or false); r.dotRing:SetShown(d.online and true or false); r.icon:SetDesaturated(d.offline and true or false); r.icon:SetAlpha(d.offline and 0.55 or 1) end
   -- Nom d'objet pas encore chargé par le jeu : recalculé à chaque affichage (arrive quelques instants après)
   if d.titleItem then d.title = (d.titlePrefix or "") .. ns:ItemLinkOrName(d.titleItem) end

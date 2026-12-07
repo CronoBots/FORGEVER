@@ -519,7 +519,7 @@ local function gOpen(key)
 end
 local function groupRow(key, title, icon, color, sub, count, open)
   return { key = key, title = title, titleColor = color, icon = icon, quality = 1, sub = sub,
-    right = tostring(count), right2 = open and "▾ replier" or "▸ déplier",
+    right = tostring(count), right2 = open and "replier" or "déplier",
     tip = open and "Clic : replier" or "Clic : déplier",
     onClick = function() hub.gOpenT = hub.gOpenT or {}; hub.gOpenT[key] = not open; ns:ShowHub("guild") end }
 end
@@ -606,8 +606,8 @@ GUILD_TABS.crafts = function()
           elseif n > 0 then info[#info + 1] = n .. " recette" .. (n > 1 and "s" or "") .. " · |cff9a9a9a" .. (ropen and "clic : replier" or "clic : voir") .. "|r"
           elseif w.addon then info[#info + 1] = "recettes pas encore lues"
           else info[#info + 1] = "|cff888888sans l'addon : recettes inconnues|r" end
-          list[#list + 1] = { key = rkey, title = "    " .. ns.ShortName(w.name), titleColor = classColor(memberClass(w.name)),
-            icon = classIcon(memberClass(w.name)), quality = 1, sub = "    " .. table.concat(info, "  ·  "),
+          list[#list + 1] = { key = rkey, indent = 24, title = ns.ShortName(w.name), titleColor = classColor(memberClass(w.name)),
+            icon = classIcon(memberClass(w.name)), quality = 1, sub = table.concat(info, "  ·  "),
             right = known and tostring(w.r) or "?", rightColor = (w.r or 0) >= 300 and { 0.3, 1, 0.4 } or nil,
             pct = known and math.min(100, w.r / 3) or nil,
             tipLines = { n > 0 and "Clic : ses recettes" or "Clic : sa fiche", "Clic droit : sa fiche" },
@@ -617,8 +617,8 @@ GUILD_TABS.crafts = function()
             onRightClick = function() openSheet(w.name) end }
           if ropen then
             for _, r in ipairs(recipeRows(w.recipes, prof, "")) do
-              r.title = r.title and ("        " .. r.title) or nil
-              r.sub = "        " .. prof .. " · " .. ns.ShortName(w.name)
+              r.indent = 48
+              r.sub = prof .. " · " .. ns.ShortName(w.name)
               list[#list + 1] = r
             end
           end
@@ -650,8 +650,8 @@ local function memberRow(name, r, m, cls, extraSub)
   if m and ROLE_SHORT[m.role or ""] then sub[#sub + 1] = ROLE_SHORT[m.role] end
   if extraSub then sub[#sub + 1] = extraSub end
   if not m then sub[#sub + 1] = "|cff888888sans l'addon|r" end
-  return { key = "m:" .. name, title = "    " .. ns.ShortName(name), titleColor = classColor(cls), icon = classIcon(cls), quality = 1,
-    sub = "    " .. table.concat(sub, " · "), right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "",
+  return { key = "m:" .. name, indent = 24, title = ns.ShortName(name), titleColor = classColor(cls), icon = classIcon(cls), quality = 1,
+    sub = table.concat(sub, " · "), right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "",
     right2 = r.rank or "", online = r.online and true or false, offline = not r.online,
     tip = "Clic : sa fiche", onClick = function() openSheet(name) end }
 end
@@ -753,9 +753,9 @@ GUILD_TABS.cds = function()
       local txt, isReady = ns:CooldownText(r.e)
       total = total + 1
       if isReady then ok = ok + 1; ready = ready + 1 end
-      rows[#rows + 1] = { title = "    " .. r.who .. (r.mine and "  |cff9a9a9a(toi)|r" or ""), titleColor = classColor(memberClass(ns.GuildFullName(r.who))),
+      rows[#rows + 1] = { indent = 24, title = r.who .. (r.mine and "  |cff9a9a9a(toi)|r" or ""), titleColor = classColor(memberClass(ns.GuildFullName(r.who))),
         icon = classIcon(memberClass(ns.GuildFullName(r.who))), quality = 1, noWish = true,
-        sub = "    " .. (isReady and "Prêt maintenant" or ("Prêt le " .. date("%d/%m à %H:%M", r.e))),
+        sub = (isReady and "Prêt maintenant" or ("Prêt le " .. date("%d/%m à %H:%M", r.e))),
         right = isReady and "|cff59ff70Prêt|r" or ("|cffffd100" .. txt .. "|r") }
     end
     local key = "cd:" .. label
