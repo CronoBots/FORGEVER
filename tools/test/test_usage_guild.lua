@@ -22,30 +22,40 @@ ns:ShowHub("settings"); assert(WFOHubFrame.page == "settings", "réglages")
 ns:UpdateCharacterSheet(); ns:InitTooltip(); ns:ShowReport()
 print("marque :", WFOHubFrame.title._text)
 print("OK guilde seulement")
--- Tableaux de cartes : artisans, spécialités, classes, recharges
-for _, t in ipairs({ "g:crafts", "g:specs", "g:classes", "g:cds" }) do
-  ns:ShowHub(t)
-  local b = WFOHubFrame.board
-  assert(b and b._shown, t .. " : tableau affiché")
-  local n = 0
-  for _, c in ipairs(b.cards) do if c._shown then n = n + 1 end end
-  print(t, "cartes :", n, b.empty._text)
+-- Listes dépliantes : métiers → artisans → recettes ; classes → personnages ; recharges
+local function rows()
+  local t = {}
+  for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead then t[#t + 1] = r end end
+  return t
 end
-ns:ShowHub("g:members"); assert(not WFOHubFrame.board._shown, "liste : tableau caché")
--- Recettes d'un artisan et recherche « qui sait fabriquer »
 for n, r in pairs(ns:MyChars()) do r.recipes = r.recipes or {}; r.recipes["Travail du cuir"] = "i2300,i2302,i2303,i2304,i2307,i2308,i2309,i2310,i2311,i2312,i2313,i2314" end
 ns:ShowHub("g:crafts")
-local card
-for _, c in ipairs(WFOHubFrame.board.cards) do if c._shown and tostring(c.title._text):find("Travail du cuir") then card = c end end
-assert(card, "carte Travail du cuir")
-print("ligne :", card.rows[1].left._text, card.rows[1].right._text)
-card.rows[1]._scripts.OnClick(card.rows[1])
-assert(WFOHubFrame.gRecipes, "clic : recettes de l'artisan")
-local n = 0
-for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead then n = n + 1 end end
-print("recettes affichées :", n)
-assert(n > 10, "liste des recettes")
-ns:ShowHub("g:crafts"); assert(not WFOHubFrame.gRecipes, "retour aux artisans")
+local before = #rows()
+local prof
+for _, r in ipairs(rows()) do if tostring(r.name._text):find("Travail du cuir") then prof = r end end
+assert(prof, "ligne Travail du cuir")
+prof._scripts.OnClick(prof, "LeftButton")
+local after = rows()
+assert(#after > before, "métier déplié : artisans")
+local art
+for _, r in ipairs(after) do if r.data.key and r.data.key:find("^rec:") and r.data.key:find("Travail du cuir") then art = r end end
+assert(art, "artisan sous le métier")
+print("artisan :", art.name._text, art.sub._text, art.right._text)
+local n1 = #rows()
+art._scripts.OnClick(art, "LeftButton")
+assert(#rows() >= n1 + 12, "artisan déplié : ses recettes")
+print("lignes avec recettes :", #rows())
+assert(WFOHubFrame.board == false or not WFOHubFrame.board._shown, "pas de cartes")
+ns:ShowHub("g:classes"); assert(#rows() >= 1, "classes")
+ns:ShowHub("g:cds")
 local found = ns:GuildCrafters("travail du cuir")
 assert(#found >= 12, "recherche : qui fabrique")
-print("OK recettes et recherche")
+print("OK listes dépliantes et recherche")
+-- Double spé : enregistrée et lisible par la guilde
+GetNumTalentGroups = function() return 2 end
+GetActiveTalentGroup = function() return 1 end
+local rec = ns:UpdateMyRecord()
+rec.specs[2] = "Précision"
+print("double spé :", ns.DualSpecText(rec))
+assert(ns.DualSpecText(rec) == "double spé : Précision", "double spé : l'autre spé")
+print("OK double spé")

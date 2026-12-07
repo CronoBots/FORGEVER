@@ -230,6 +230,14 @@ function ns:GuildMembers()
   return out
 end
 
+-- Texte de la double spé d'une fiche : « double spé : Précision » (l'autre spé que celle active), ou nil
+function ns.DualSpecText(m)
+  if not (m and m.dual) then return nil end
+  local other = m.specs and m.specs[m.dual == 1 and 2 or 1]
+  if other and other ~= "" then return "double spé : " .. other end
+  return "double spé (autre spé pas encore vue)"
+end
+
 -- Membres + tes personnages de cette guilde (ta propre fiche n'est pas dans la liste reçue des autres)
 function ns:GuildMembersAndMe()
   local out = {}
@@ -416,6 +424,15 @@ function ns:UpdateMyRecord()
   local _, race = UnitRace("player")
   rec.class, rec.race, rec.level, rec.guild = class, race, UnitLevel("player"), g
   rec.spec = self:GetProfile().name
+  -- Double spécialisation (niveau 40, chez le maître de classe) : nombre de jeux de talents, celui qui est actif,
+  -- et la spé vue sur chacun (l'autre est connue dès que tu as changé de spé une fois avec l'addon)
+  local function call(f) if not f then return nil end local okc, v = pcall(f); return okc and tonumber(v) or nil end
+  local nGroups = call(GetNumTalentGroups) or call(GetNumSpecGroups) or 1
+  local active = call(GetActiveTalentGroup) or call(GetActiveSpecGroup) or 1
+  rec.specs = rec.specs or {}
+  rec.specs[active] = (rec.spec or ""):match("[–%-]%s*(.+)$") or rec.spec
+  rec.dual = nGroups >= 2 and active or nil
+  if nGroups < 2 then rec.specs = { [1] = rec.specs[active] } end
   local ok, p = pcall(self.Progress, self)
   if ok and p then rec.ilvl, rec.pct = p.ilvl, p.pct end
   rec.role = rec.role or DEFAULT_ROLE[class] or "D"
@@ -672,7 +689,9 @@ local function encodeRecord(name, rec, main)
   return table.concat({ name, rec.class or "", rec.race or "", rec.level or 0, esc(rec.spec), rec.role or "D",
     string.format("%.1f", rec.ilvl or 0), string.format("%.0f", rec.pct or 0), main or "", attString(rec),
     rec.avail or "", esc(rec.note), rec.t or 0, ver, table.concat(profs, ","), attStepString(rec),
-    rec.gear or "", rec.pvp or "", profSpecString(rec), rec.cdStr or "" }, "^")
+    rec.gear or "", rec.pvp or "", profSpecString(rec), rec.cdStr or "",
+    -- Double spé (21e champ, 3.9) : « actif:spé1;spé2 » ; vide sans double spé
+    rec.dual and (rec.dual .. ":" .. esc((rec.specs or {})[1] or "") .. ";" .. esc((rec.specs or {})[2] or "")) or "" }, "^")
 end
 local function decodeRecord(s)
   local f = { strsplit("^", s) }
@@ -712,7 +731,9 @@ local function decodeRecord(s)
     pct = tonumber(f[8]), main = f[9] ~= "" and f[9] or nil, att = att, avail = f[11], note = f[12], t = tonumber(f[13]) or 0,
     ver = f[14], profs = profs, attStep = attStep, gear = gear ~= "" and gear or nil, pvp = pvp,
     -- Temps de recharge des fabrications (20e champ, 3.9) : « clé:échéance,… »
-    cds = ns.ParseCooldownString and ns.ParseCooldownString(f[20]) or nil }
+    cds = ns.ParseCooldownString and ns.ParseCooldownString(f[20]) or nil,
+    dual = f[21] and tonumber((f[21]:match("^(%d):"))) or nil,
+    specs = f[21] and f[21]:match("^%d:") and { (f[21]:match("^%d:([^;]*)")), (f[21]:match(";(.*)$")) } or nil }
 end
 
 -- Sortie : id^raid^date^chef^note^t^annulée

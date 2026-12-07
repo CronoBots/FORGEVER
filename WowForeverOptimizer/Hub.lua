@@ -50,7 +50,6 @@ local GUILD_NAV = {
   { "g:overview", "Vue d'ensemble", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "En ligne, prochaine sortie, composition" },
   { "g:members", "Membres", "Interface\\Icons\\Achievement_Character_Orc_Male", desc = "Personnages, rerolls, rôles, iLvl" },
   { "g:classes", "Classes", "Interface\\Icons\\INV_Helmet_08", desc = "Personnages par classe et par rôle" },
-  { "g:specs", "Spécialisations", "Interface\\Icons\\Ability_Marksmanship", desc = "Spécialisation de combat de chacun" },
   { "g:me", "Ma fiche", "Interface\\Icons\\INV_Misc_Note_02", desc = "Ton rôle et ce que la guilde voit de toi" },
   { section = "Sorties" },
   { "g:events", "Raids et sorties", "Interface\\Icons\\INV_Misc_Head_Dragon_01", desc = "Inscriptions et disponibilités" },
@@ -1439,7 +1438,7 @@ local function build()
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
   f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
-  f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes = false, false, false, false, false
+  f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes, f.gOpenT, f.gSpecAll = false, false, false, false, false, {}, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
   f.ahVendor, f.board = false, false
   f.rareTab, f.rareOpen = "zone", false
@@ -2078,7 +2077,7 @@ end
 ---------------------------------------------------------------------------
 -- Onglets de la guilde : l'essentiel d'abord ; « Raids » regroupe sorties et disponibilités, l'export est dans la vue d'ensemble
 local GTABS = { { "overview", "Vue d'ensemble" }, { "members", "Membres" }, { "gear", "Équipement" }, { "crafts", "Artisans" },
-  { "classes", "Classes" }, { "specs", "Spécialisations" }, { "att", "Accès" }, { "events", "Raids" }, { "tasks", "Effort de guilde" }, { "bank", "Banque" }, { "me", "Ma fiche" } }
+  { "classes", "Classes" }, { "att", "Accès" }, { "events", "Raids" }, { "tasks", "Effort de guilde" }, { "bank", "Banque" }, { "me", "Ma fiche" } }
 local STATUS = { Y = "|cff00ff00Présent|r", M = "|cffffd100Peut-être|r", N = "|cffff4040Absent|r" }
 local NEXT_STATUS = { Y = "M", M = "N", N = "Y" }
 
