@@ -750,7 +750,8 @@ local function makeSlot(parent, slot, side)
   b.dot = b:CreateTexture(nil, "OVERLAY"); b.dot:SetTexture(MEDIA .. "circle"); b.dot:SetSize(10, 10); b.dot:SetPoint("TOPLEFT", -3, 3)
   b.dot:SetVertexColor(1, 0.25, 0.25); b.dot:Hide()
   -- Gain possible, du côté du personnage
-  b.gain = text(parent, "GameFontHighlightSmall", 11, "bold")
+  -- Sur un calque au-dessus du personnage 3D (son arme passait par-dessus les pourcentages)
+  b.gain = text(parent.over or parent, "GameFontHighlightSmall", 11, "bold")
   if side == "left" then b.gain:SetPoint("LEFT", b, "RIGHT", 8, 0)
   elseif side == "right" then b.gain:SetPoint("RIGHT", b, "LEFT", -8, 0); b.gain:SetJustifyH("RIGHT")
   else b.gain:SetPoint("TOP", b, "BOTTOM", 0, -3); b.gain:SetJustifyH("CENTER") end
@@ -981,6 +982,9 @@ local function buildArmory(f)
   a.model = m
   a.summary = text(a, "GameFontHighlightSmall", 11, "medium"); a.summary:SetPoint("TOP", 0, -2); a.summary:SetJustifyH("CENTER")
   a.slots = {}
+  a.over = CreateFrame("Frame", nil, a)
+  a.over:SetAllPoints(a)
+  a.over:SetFrameLevel((m:GetFrameLevel() or 1) + 5)
   for i, slot in ipairs(ARMORY_LEFT) do
     local b = makeSlot(a, slot, "left"); b:SetPoint("TOPLEFT", 0, -(i - 1) * 46); a.slots[slot] = b
   end
@@ -1088,7 +1092,7 @@ local function slotDetail(slot)
     info.tags[#info.tags + 1] = { string.format("+%.0f %% possible", up.pct), { 0.3, 1, 0.4 } }
     info.lines[#info.lines + 1] = { "Amélioration", itemName(up.d.id) .. "\n" .. ns:SourceText(up.d) }
   else
-    info.lines[#info.lines + 1] = { "Amélioration", "Tu portes déjà le meilleur disponible.", { 0.3, 1, 0.4 } }
+    info.lines[#info.lines + 1] = { "Amélioration", "Déjà le meilleur disponible.", { 0.3, 1, 0.4 } }
   end
   info.primary = { "Voir les améliorations", function() hub.filterSlot = slot; hub.category = "all"; ns:ShowHub("upgrades") end }
   info.secondary = { ns:IsLocked(slot) and "Libérer l'emplacement" or "Verrouiller l'emplacement", function() ns:ToggleLock(slot); ns:RefreshHub() end }
@@ -1714,7 +1718,7 @@ end
 -- Équipement : vue armurerie (personnage en 3D et emplacements), détail de l'emplacement choisi à droite
 PAGE_FUNCS.gear = function()
   hub.pageTitle:SetText("Équipement")
-  hub.pageSub:SetText("Clic sur un emplacement : enchantement (ou renfort, arcanum, lunette) et meilleure amélioration. Glisse le personnage pour le tourner.")
+  hub.pageSub:SetText("Clic sur une pièce : ce qu'on peut y appliquer et sa meilleure amélioration. Glisse le personnage pour le tourner.")
   clearToolbar()
   toolButton(1, "Équiper le meilleur", 140, function() ns:EquipBest() end)
   toolButton(2, "Enregistrer l'ensemble", 130, function() ns:SaveEquipmentSet() end)
