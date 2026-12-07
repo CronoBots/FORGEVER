@@ -133,7 +133,10 @@ end
 function ns:ProfessionPlan(p, ahead)
   ahead = ahead or 25
   local level, fac = UnitLevel("player") or 1, myFaction()
-  local res = { now = {}, ranks = {}, soon = {}, elsewhere = {}, costNow = 0, known = 0, total = 0 }
+  local res = { now = {}, ranks = {}, soon = {}, elsewhere = {}, locked = {}, costNow = 0, known = 0, total = 0 }
+  local prof = p.prof or ns.ProfFrName and ns.ProfFrName(p.name) or p.name
+  local mySpec = self:ProfessionSpec(prof) or self:InferProfessionSpec(prof, p.skillLine)
+  res.spec = mySpec
   for _, r in ipairs(recipes(p.skillLine)) do
     if not r.side or r.side == fac then
       res.total = res.total + 1
@@ -142,7 +145,15 @@ function ns:ProfessionPlan(p, ahead)
       else
         local trainer = r.src:find("t", 1, true) ~= nil
         local skillOk, levelOk = r.skill <= p.rank, (r.level or 0) <= level
-        if r.rank then
+        local req = self:RecipeSpec(r.spell, prof)
+        local _, repOk = self:RecipeRep(r)
+        if req and req ~= mySpec and r.skill <= p.rank + ahead then
+          r._why = "réservé à la spécialisation " .. req .. (mySpec and "" or " (tu n'en as pas)")
+          res.locked[#res.locked + 1] = r
+        elseif trainer and not repOk and r.skill <= p.rank + ahead then
+          r._why = "réputation insuffisante"
+          res.locked[#res.locked + 1] = r
+        elseif r.rank then
           -- Rang déjà atteint si ton maximum de compétence est déjà celui que donne ce rang
           local cap = ({ Apprentice = 75, Journeyman = 150, Expert = 225, Artisan = 300, Master = 375 })[r.rank] or 0
           if p.max < cap and r.skill <= p.rank + ahead then res.ranks[#res.ranks + 1] = r end
@@ -158,7 +169,7 @@ function ns:ProfessionPlan(p, ahead)
     end
   end
   local function bySkill(a, b) if a.skill ~= b.skill then return a.skill < b.skill end return (a.spell or 0) < (b.spell or 0) end
-  for _, k in ipairs({ "now", "ranks", "soon" }) do table.sort(res[k], bySkill) end
+  for _, k in ipairs({ "now", "ranks", "soon", "locked" }) do table.sort(res[k], bySkill) end
   -- Ailleurs : d'abord ce qui fabrique une amélioration pour toi, puis par compétence décroissante (le plus utile)
   for _, r in ipairs(res.elsewhere) do r._g = self:RecipeGain(r) or 0 end
   table.sort(res.elsewhere, function(a, b)
@@ -213,6 +224,56 @@ end
 function ns:ProfessionSpec(profName)
   for _, s in ipairs(ns.PROF_SPECS[profName or ""] or {}) do
     if knows(s[1]) then return s[2], s[1] end
+  end
+  return nil
+end
+
+
+-- Spécialisation exigée par une recette : lue dans l'infobulle officielle du sort (« Requiert Travail du cuir tribal »),
+-- gardée en mémoire. Renvoie le nom court de la spécialisation (Tribal…) ou nil.
+local specNameCache = {}
+local function specSpellName(id)
+  if specNameCache[id] == nil then
+    local ok, n = pcall(function() return (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)) or (GetSpellInfo and GetSpellInfo(id)) end)
+    specNameCache[id] = (ok and ns.isStr(n) and n ~= "") and n or false
+  end
+  return specNameCache[id] or nil
+end
+function ns:RecipeSpec(spell, prof)
+  local specs = ns.PROF_SPECS[prof or ""]
+  if not (specs and spell and self.db) then return nil end
+  self.db.recipeSpecReq = self.db.recipeSpecReq or {}
+  local c = self.db.recipeSpecReq[spell]
+  if c == nil then
+    c = 0
+    if C_TooltipInfo and C_TooltipInfo.GetSpellByID then
+      local ok, data = pcall(C_TooltipInfo.GetSpellByID, spell)
+      if ok and type(data) == "table" and type(data.lines) == "table" and #data.lines > 0 then
+        local txt = {}
+        for _, l in ipairs(data.lines) do if ns.isStr(l.leftText) then txt[#txt + 1] = l.leftText end end
+        txt = table.concat(txt, "\n")
+        for _, sp in ipairs(specs) do
+          local n = specSpellName(sp[1])
+          if n and txt:find(n, 1, true) then c = sp[1]; break end
+        end
+        self.db.recipeSpecReq[spell] = c
+      end
+    end
+  end
+  if c and c ~= 0 then
+    for _, sp in ipairs(specs) do if sp[1] == c then return sp[2] end end
+  end
+  return nil
+end
+
+-- Spécialisation déduite des recettes que tu connais (si le sort de spécialisation n'est pas reconnu par le jeu)
+function ns:InferProfessionSpec(prof, skillLine)
+  if not ns.PROF_SPECS[prof or ""] then return nil end
+  for _, r in ipairs(recipes(skillLine)) do
+    if isKnown(r) then
+      local s = self:RecipeSpec(r.spell, prof)
+      if s then return s end
+    end
   end
   return nil
 end

@@ -1699,7 +1699,7 @@ PAGE_FUNCS.profs = function()
   toolButton(#profs + 1, "Coûts de fabrication", 120, function() hub.profCost = not hub.profCost; resetScroll(); ns:ShowHub("profs") end, hub.profCost and true or false)
   if hub.profCost then return PAGE_CRAFT_COSTS(cur, #profs + 2) end
   local plan = ns:ProfessionPlan(cur, 25)
-  local spec = ns.ProfessionSpec and ns:ProfessionSpec(cur.name)
+  local spec = plan.spec
   hub.pageSub:SetText(string.format("%s %d/%d%s · %d recettes connues sur %d. %s", cur.name, cur.rank, cur.max, spec and (" · |cffffd100" .. spec .. "|r") or "", plan.known, plan.total,
     #plan.now > 0 and string.format("À apprendre maintenant : %d pour %s.", #plan.now, ns.MoneyText(plan.costNow)) or "Rien de nouveau chez le maître pour l'instant."))
   local list = {}
@@ -1714,6 +1714,7 @@ PAGE_FUNCS.profs = function()
       .. (#where > 0 and (" · " .. table.concat(where, ", ", 1, math.min(3, #where)) .. (#where > 3 and "…" or "")) or "")
       .. (repText and (" · " .. (repOk and "" or "|cffff6060") .. repText .. (repOk and "" or "|r")) or "")
       .. (r.favor and (" · faveur " .. r.favor) or "")
+      .. (r._why and (" · |cffff8040" .. r._why .. "|r") or "")
     local e = { key = "rec:" .. (r.spell or 0), title = ns:RecipeName(r), quality = 1, icon = r.creates and itemIcon(r.creates) or ns:SpellIcon(r.spell),
       sub = sub, noWish = true }
     if r.creates then e.id = r.creates end
@@ -1730,6 +1731,7 @@ PAGE_FUNCS.profs = function()
   section("Rang de métier suivant", plan.ranks, "")
   section("Bientôt chez le maître (25 prochains points)", plan.soon, "|cffaaaaaaBientôt|r · ")
   section("À trouver ailleurs (vendeurs, quêtes, butin, réputation)", plan.elsewhere, "")
+  section("Pas accessible pour toi (spécialisation ou réputation)", plan.locked, "|cff9d9d9dBloqué|r · ")
   showRows(list, "Tu connais déjà toutes les recettes accessibles à ce niveau de compétence.")
 end
 
