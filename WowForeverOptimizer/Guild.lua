@@ -99,13 +99,14 @@ ns.DAYS = { "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim" }
 ns.SLOTS = { "Après-midi", "Soirée", "Nuit" }
 ns.SLOT_HOURS = { "14 h – 18 h", "18 h – 21 h", "21 h – 0 h" }
 ns.ROLES = { T = "Tank", H = "Soigneur", D = "DPS" }
--- Icônes de rôle du jeu (bouclier, croix, épées), dans le texte : « |A:…|a »
-local ROLE_ATLAS = { T = "roleicon-tiny-tank", H = "roleicon-tiny-healer", D = "roleicon-tiny-dps" }
+-- Icônes de rôle du jeu (celles de la recherche de groupe : bouclier, croix, épées), dans le texte : « |T…|t ».
+-- Fichier présent dans tous les clients ; coordonnées = GetTexCoordsForRole (sur 64) × 4
+local ROLE_TC = { T = "0:76:88:164", H = "80:156:4:80", D = "80:156:88:164" }
 function ns.RoleIcon(role, size)
-  local a = ROLE_ATLAS[role or ""]
-  if not a then return "" end
+  local tc = ROLE_TC[role or ""]
+  if not tc then return "" end
   size = size or 14
-  return "|A:" .. a .. ":" .. size .. ":" .. size .. "|a"
+  return "|TInterface\\LFGFrame\\UI-LFG-ICON-ROLES:" .. size .. ":" .. size .. ":0:0:256:256:" .. tc .. "|t"
 end
 -- Icône + nom (« [bouclier] Tank »)
 function ns.RoleText(role, size) return ns.RoleIcon(role, size) .. " " .. (ns.ROLES[role or ""] or "") end
