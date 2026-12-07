@@ -12,6 +12,8 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Maîtres de métier (TrainersData.lua)** : noms, titres, positions et zones tirés de QuestieDB (mêmes conditions GPL-3).
 - **Sorts du maître de classe (TrainerData.lua) et recettes des métiers (RecipesData.lua)** : addon « What's Training? »,
   version WoW Forever, licence MIT, Copyright (c) 2019 ses auteurs (texte de la licence ci-dessous).
+- **Réputations requises chez les intendants (RepReqsData.lua)** : données « Armory » de l'addon
+  [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later.
 - **Builds de talents conseillés (TalentBuildsData.lua)** : répartitions de points publiées par ForeverDB
   (foreverdb.net), citées avec leur source dans l'addon ; ForeverDB n'est pas associé à ce projet.
 - **Objets, ensembles et enchantements** : base de [WoWSims Forever](https://github.com/wowsims/forever), licence MIT,

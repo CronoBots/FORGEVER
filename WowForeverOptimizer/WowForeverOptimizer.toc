@@ -12,6 +12,7 @@
 Data.lua
 SetsData.lua
 ItemsData.lua
+RepReqsData.lua
 Core.lua
 Items.lua
 Enchants.lua

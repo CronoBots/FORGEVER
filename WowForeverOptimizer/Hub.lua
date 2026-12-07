@@ -474,6 +474,12 @@ local function itemDetail(d)
   end
   local price = id and ns.AHPrice and ns:AHPrice(id)
   if price then info.lines[#info.lines + 1] = { "Hôtel des ventes", ns.MoneyText(price) } end
+  -- Réputation requise chez l'intendant (pas dans l'infobulle de l'objet)
+  local rq = id and ns.RepRequirement and ns:RepRequirement(id)
+  if rq then
+    info.lines[#info.lines + 1] = { "Condition", (rq.ok and "|cff40ff40" or "|cffff6060") .. "Réputation " .. rq.name .. " : " .. rq.needText
+      .. (rq.curText and (" (tu es " .. rq.curText .. ")") or "") .. "|r" }
+  end
   -- Conditions pour l'obtenir ou le porter, lues dans l'infobulle du jeu (réputation, rang, niveau, métier…) ;
   -- en rouge celles que tu ne remplis pas encore
   if id and C_TooltipInfo and C_TooltipInfo.GetItemByID then

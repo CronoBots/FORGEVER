@@ -203,6 +203,18 @@ function ns.NpcName(id)
   return learned or (ns.ITEMS_NPC and ns.ITEMS_NPC[id])
 end
 
+-- Réputation requise chez l'intendant (RepReqsData.lua) : faction, niveau requis, niveau actuel, atteint ?
+function ns:RepRequirement(id)
+  local r = ns.REP_REQS and id and ns.REP_REQS[id]
+  if not r then return nil end
+  local fid, need = r:match("^(%d+):(%d+)$")
+  fid, need = tonumber(fid), tonumber(need)
+  if not fid then return nil end
+  local cur = self:FactionStanding(fid)
+  return { id = fid, need = need, cur = cur, ok = cur and cur >= need or false,
+    name = (ns.FactionName and ns.FactionName(fid)) or ("faction " .. fid), needText = REP[need] or "?", curText = cur and (REP[cur] or (cur <= 3 and "inamical" or "?")) or nil }
+end
+
 function ns:SourceText(d)
   local t, a, b, c = ns.ParseSource(d.src)
   if t == "d" then
@@ -222,7 +234,12 @@ function ns:SourceText(d)
   elseif t == "v" then
     local npc = ns.NpcName(b)
     local z = zoneName(a)
-    return "Vendeur : " .. (npc or "?") .. (z and (" (" .. z .. ")") or "")
+    local base = "Vendeur : " .. (npc or "?") .. (z and (" (" .. z .. ")") or "")
+    local rq = d.id and ns:RepRequirement(d.id)
+    if rq then
+      base = base .. " · " .. rq.name .. " " .. rq.needText .. (rq.ok and " |cff40ff40✓|r" or (rq.curText and (" (tu es " .. rq.curText .. ")") or ""))
+    end
+    return base
   elseif t == "c" then
     return "Artisanat : " .. (PROF[tonumber(a) or 0] or "métier")
   elseif t == "r" then
