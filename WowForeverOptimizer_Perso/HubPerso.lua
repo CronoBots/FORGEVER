@@ -321,10 +321,59 @@ end
 
 PAGE_FUNCS.progress = function()
   hub.pageTitle:SetText("Progression")
-  hub.pageSub:SetText("Score porté comparé au meilleur possible en jeu, prochains objectifs et historique jour après jour.")
+  hub.pageSub:SetText("Où tu en es par rapport au meilleur équipement possible pour ta spé, ce qui te fera le plus progresser, et ton évolution jour après jour.")
   clearToolbar()
-  local ok, str = pcall(ns.GuideText, ns, "progress")
-  showText(ok and str or tostring(str))
+  local p = ns:Progress()
+  local missing = #(ns:MissingEnchants() or {})
+  showTiles({
+    { string.format("%.0f %%", p.pct), "Du meilleur possible", "Interface\\Icons\\Spell_ChargePositive", p.pct },
+    { string.format("%.0f", p.score), "Score · max " .. string.format("%.0f", p.best), "Interface\\Icons\\INV_Misc_Trophy_03", p.best > 0 and p.score / p.best * 100 or 0 },
+    { p.slotsBest .. " / " .. p.slotsTotal, "Pièces au meilleur", "Interface\\Icons\\INV_Chest_Plate06", p.slotsTotal > 0 and p.slotsBest / p.slotsTotal * 100 or 0 },
+    { string.format("%.1f", p.ilvl), "iLvl moyen", "Interface\\Icons\\INV_Misc_Gem_Pearl_04" },
+  })
+  placeList(LIST_TOP - 88)
+  local list = {}
+  -- À faire tout de suite : ce qui manque sur ce que tu portes
+  if missing > 0 then
+    list[#list + 1] = { header = "À faire tout de suite" }
+    list[#list + 1] = { title = missing .. " pièce" .. (missing > 1 and "s" or "") .. " sans enchantement, renfort ou lunette", quality = 1,
+      icon = "Interface\\Icons\\Trade_Engraving", titleColor = { 1, 0.6, 0.3 },
+      sub = "Le gain le plus facile : rien à aller chercher en donjon. Clic : voir quoi appliquer sur chaque pièce.",
+      right = "Équipement", onClick = function() ns:ShowHub("gear") end }
+  end
+  -- Prochains objectifs : les plus gros gains, toutes sources confondues
+  local all = ns:AllUpgrades()
+  if #all > 0 then
+    list[#list + 1] = { header = "Prochains objectifs (plus gros gains)", count = #all }
+    for i = 1, math.min(8, #all) do
+      local x = all[i]
+      list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d), right = string.format("+%.0f %%", x.pct or 0), rightColor = { 0.3, 1, 0.4 },
+        right2 = string.format("+%.1f points", x.gain), pct = math.min(100, (x.pct or 0)), key = "up:" .. x.d.id }
+    end
+    if #all > 8 then
+      list[#list + 1] = { title = "Voir les " .. #all .. " améliorations", quality = 1, icon = "Interface\\Icons\\Spell_ChargePositive",
+        sub = "Triées par gain, par source ou par emplacement", onClick = function() ns:ShowHub("upgrades") end }
+    end
+  end
+  -- Historique : un jour par ligne, du plus récent au plus ancien
+  local h = ns.db.history and ns.db.history[ns.charKey] or {}
+  if #h > 0 then
+    list[#list + 1] = { header = "Évolution jour après jour", count = #h }
+    for i = #h, math.max(1, #h - 29), -1 do
+      local e, prev = h[i], h[i - 1]
+      local delta = prev and (e.score - prev.score) or 0
+      local y, mo, d = tostring(e.d):match("^(%d+)-(%d+)-(%d+)$")
+      local t = y and time({ year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = 12 })
+      local day = t and (ns.DAYS and ns.DAYS[(date("*t", t).wday + 5) % 7 + 1] or "") or ""
+      list[#list + 1] = { title = (day ~= "" and (day .. " ") or "") .. (d and (d .. "/" .. mo) or e.d), quality = 1,
+        icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+        sub = string.format("Niveau %s · iLvl %.1f · %d %% du meilleur possible", e.lvl or "?", e.ilvl or 0, e.pct or 0),
+        right = "score " .. (e.score or 0),
+        right2 = delta ~= 0 and string.format("|cff%s%+d|r", delta > 0 and "4dff66" or "ff6060", delta) or "|cff9a9a9a=|r",
+        pct = e.pct }
+    end
+  end
+  showRows(list, "Rien à afficher pour l'instant.")
 end
 
 PAGE_FUNCS.trainer = function()

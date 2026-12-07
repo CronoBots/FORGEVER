@@ -87,6 +87,7 @@ local WEAPON_LOC_NAMES = { INVTYPE_WEAPON = "Une main", INVTYPE_WEAPONMAINHAND =
 local DETAIL_PAGES = {
   gear = "Choisis un emplacement autour de ton personnage.",
   upgrades = "Choisis une amélioration pour voir d'où elle vient et ce qu'elle te rapporte.",
+  progress = "Choisis un objectif pour voir d'où il vient et ce qu'il te rapporte.",
   lookup = "Choisis un objet pour voir d'où il vient et ce qu'il te rapporte.",
   ah = "Choisis une offre pour voir son détail.",
   wish = "Choisis un objet de ta liste.",
