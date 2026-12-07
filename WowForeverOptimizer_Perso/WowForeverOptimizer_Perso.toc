@@ -1,0 +1,15 @@
+## Title: |cff33ccffForever|r Optimizer · Mon personnage
+## Notes: Équipement, améliorations, talents, sorts, objets, hôtel des ventes, donjons et raids, monstres rares, harmonisations, métiers, JcJ, infobulles et alertes.
+## IconTexture: Interface\Icons\INV_Chest_Plate06
+## Interface: 16001
+## Version: 3.9.0
+## Author: Vincent
+## Dependencies: WowForeverOptimizer
+## X-License: GPL-3.0-or-later
+## X-Curse-Project-ID: 1856932
+
+Tooltip.lua
+Overlays.lua
+AHTab.lua
+UI.lua
+HubPerso.lua

@@ -1,7 +1,11 @@
 # Forever Optimizer
 
 ## 3.9.1
-- Choix d'utilisation au premier lancement (et dans Réglages) : tout, guilde seulement (onglet Guilde, métiers, temps de recharge, accès ; infobulles et alertes coupées) ou équipement seulement (sans l'espace guilde). Ce qui n'est pas choisi est masqué et coupé.
+- L'addon est livré en trois dossiers : la base (données, calculs, réglages, partage avec la guilde), « Mon personnage » et « Guilde ». Au premier lancement, une fenêtre de bienvenue propose Tout, Mon personnage ou Guilde seulement ; la partie non choisie est désactivée et n'est plus chargée du tout. Changement à tout moment dans Réglages › Utilisation de l'addon (rechargement de l'interface). Redémarrer le jeu une fois après la mise à jour.
+- Guilde seulement : menu propre à la guilde (Ma guilde, Sorties, Artisanat), avec Spécialités et Recharges en pages à part.
+- Effort de guilde : les officiers publient des tâches (plantes à farmer, patrons rares, composants…) avec un objectif ; chacun indique sa part (l'addon propose ce qu'il a sur lui et en banque) ; barre d'avancement et meilleurs contributeurs.
+- Fiche d'un objet (toutes les pages) en sections : rang pour ta spé, Pour ta spé, Comment l'obtenir (conditions ✓/✗, HV, fabrication, qui peut le faire), Tu portes.
+- Lunette SAF-T : plus conseillée tant que personne ne peut l'obtenir (schéma de source inconnue).
 - Équipement présenté comme une armurerie : cadre avec le décor de ta race, personnage en grand (molette pour zoomer), pièces et cases d'enchantement à côté.
 - Rang d'un objet fixé à l'avance parmi tout l'équipement sorti pour ta classe, selon les poids du moment (ne dépend plus de ce que tu portes).
 - Thème « Polaire » (nouveau, par défaut) : sobre et plat, accent bleu froid ; menu regroupé par famille (Mon personnage, Objets, Monde, Activités, Compte et guilde), pages masquables, réglages classés et décrits.

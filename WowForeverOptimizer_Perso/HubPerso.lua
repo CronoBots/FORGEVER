@@ -1,0 +1,1862 @@
+-- Forever Optimizer — Mon personnage : équipement, objets, donjons, métiers, JcJ…
+-- Pages de la fenêtre principale : chargées avec ce dossier ; elles utilisent les outils de la fenêtre
+-- (dossier WowForeverOptimizer) par son environnement partagé.
+local ns = WFO_NS
+if not (ns and ns.HubEnv) then return end
+if setfenv then setfenv(1, ns.HubEnv) end
+
+PAGE_FUNCS.home = function()
+  local p = ns:Progress()
+  local profile = ns:GetProfile()
+  local s, a = skin(), accent()
+  hub.pageTitle:SetText("Tableau de bord")
+  hub.pageSub:SetText(profile.name .. " · niveau " .. (UnitLevel("player") or "?") .. " · " .. (ns.ITEMS_COUNT or 0) .. " objets du jeu analysés")
+  clearToolbar()
+  toolButton(1, "Équiper le meilleur", 170, function() ns:EquipBest() end)
+  toolButton(2, "Enregistrer l'ensemble", 130, function() ns:SaveEquipmentSet() end)
+  local bags = ns:ComputeBestSet()
+  local tiles = {
+    { string.format("%.0f %%", p.pct), "Vers le meilleur possible", "Interface\\Icons\\Spell_ChargePositive", p.pct },
+    { string.format("%.1f", p.ilvl), "Niveau d'objet moyen", "Interface\\Icons\\INV_Chest_Plate06" },
+    { tostring(#bags.changes), "Améliorations en sac", "Interface\\Icons\\INV_Misc_Bag_08" },
+    { tostring(#ns:MissingEnchants()), "À enchanter / renforcer", "Interface\\Icons\\INV_Enchant_EssenceMagicLarge" },
+  }
+  showTiles(tiles)
+  placeList(LIST_TOP - 88)
+  local list = {}
+  local function head(label, n) list[#list + 1] = { header = label, count = n } end
+  -- Rappels : sacs presque pleins, équipement abîmé
+  local todo = {}
+  local free = 0
+  if C_Container and C_Container.GetContainerNumFreeSlots then
+    for bag = 0, (NUM_BAG_SLOTS or 4) do local ok, n = pcall(C_Container.GetContainerNumFreeSlots, bag); if ok and ns.isNum(n) then free = free + n end end
+  end
+  local worst = 1
+  if GetInventoryItemDurability then
+    for slot = 1, 18 do
+      local ok, cur, max = pcall(GetInventoryItemDurability, slot)
+      if ok and ns.isNum(cur) and ns.isNum(max) and max > 0 then worst = math.min(worst, cur / max) end
+    end
+  end
+  if C_Container and free <= 4 then
+    todo[#todo + 1] = { title = "Sacs presque pleins (" .. free .. " place(s) libre(s))", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_08",
+      sub = "Passe chez un marchand. Objets inutiles à vendre : voir le rapport détaillé.", rightColor = { 1, 0.5, 0.2 }, right = "!" }
+  end
+  if worst < 0.25 then
+    todo[#todo + 1] = { title = string.format("Équipement abîmé (%.0f %%)", worst * 100), quality = 1, icon = "Interface\\Icons\\Trade_BlackSmithing",
+      sub = "Répare avant ton prochain donjon.", right = "!", rightColor = { 1, 0.3, 0.3 } }
+  end
+  if #todo > 0 then
+    head("À faire maintenant", #todo)
+    for _, x in ipairs(todo) do list[#list + 1] = x end
+  end
+  -- Pendant que tu es ici : améliorations qui s'obtiennent dans la zone actuelle
+  local okz, here, zone = pcall(ns.ZoneUpgrades, ns, 3)
+  if okz and type(here) == "table" and #here > 0 then
+    head("Pendant que tu es ici · " .. (zone or ""), #here)
+    for _, x in ipairs(here) do
+      local r, rc, r2 = gainRight(x)
+      list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d), right = r, rightColor = rc, right2 = r2, pct = x.pct }
+    end
+  end
+  if #bags.changes > 0 then
+    head("Dans tes sacs", #bags.changes)
+    for _, c in ipairs(bags.changes) do
+      list[#list + 1] = { link = c.link, id = ns.GetItemID(c.link), sub = "Remplace " .. (ns.SLOT_NAMES[c.target] or ""),
+        right = string.format("+%.1f", c.newScore - c.oldScore), rightColor = { 0.12, 1, 0.2 }, right2 = c.bound and "à équiper" or "lié quand équipé" }
+    end
+  end
+  local ups = ns:AllUpgrades()
+  if #ups > 0 then
+    head("Meilleures améliorations à aller chercher", #ups)
+    for i, x in ipairs(ups) do
+      if i > 12 then break end
+      local r, rc, r2 = gainRight(x)
+      list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d), right = r, rightColor = rc, right2 = r2, pct = x.pct }
+    end
+  end
+  showRows(list, "Tu portes déjà le meilleur équipement disponible en jeu. Bravo !")
+end
+
+-- Équipement : vue armurerie (personnage en 3D et emplacements), détail de l'emplacement choisi à droite
+PAGE_FUNCS.gear = function()
+  hub.pageTitle:SetText("Équipement")
+  hub.pageSub:SetText("Clic sur une pièce : ce qu'on peut y appliquer et sa meilleure amélioration. Glisse le personnage pour le tourner.")
+  clearToolbar()
+  toolButton(1, "Équiper le meilleur", 140, function() ns:EquipBest() end)
+  toolButton(2, "Enregistrer l'ensemble", 130, function() ns:SaveEquipmentSet() end)
+  hub.scroll:Hide()
+  for _, r in ipairs(hub.rows) do r:Hide() end
+  hub.armory:Show()
+  updateArmory()
+  local slot = type(hub.selKey) == "string" and tonumber(hub.selKey:match("^slot:(%d+)$"))
+  if slot then slotDetail(slot) else setDetail(nil) end
+end
+
+-- Petite liste déroulante générique : entries = { { valeur, libellé }, … }
+local choiceMenu
+local function openChoiceMenu(anchor, entries, onPick)
+  if not choiceMenu then
+    choiceMenu = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    choiceMenu:SetFrameStrata("FULLSCREEN_DIALOG")
+    pcall(choiceMenu.SetBackdrop, choiceMenu, { bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    pcall(choiceMenu.SetBackdropColor, choiceMenu, 0.09, 0.1, 0.11, 0.98)
+    pcall(choiceMenu.SetBackdropBorderColor, choiceMenu, 0.25, 0.27, 0.3, 1)
+    choiceMenu:EnableMouse(true)
+    choiceMenu.items = {}
+  end
+  if choiceMenu:IsShown() and choiceMenu.anchor == anchor then choiceMenu:Hide() return end
+  for _, b in ipairs(choiceMenu.items) do b:Hide() end
+  for i, e in ipairs(entries) do
+    local b = choiceMenu.items[i]
+    if not b then
+      b = CreateFrame("Button", nil, choiceMenu)
+      b:SetSize(180, 20)
+      b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); pcall(b.hl.SetColorTexture, b.hl, 1, 1, 1, 0.08)
+      b.t = text(b, "GameFontHighlight", 13); b.t:SetPoint("LEFT", 8, 0)
+      choiceMenu.items[i] = b
+    end
+    b:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 20)
+    b.t:SetText(e[2])
+    b:SetScript("OnClick", function() choiceMenu:Hide(); onPick(e[1]) end)
+    b:Show()
+  end
+  choiceMenu:SetSize(188, 8 + #entries * 20)
+  choiceMenu.anchor = anchor
+  choiceMenu:ClearAllPoints(); choiceMenu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+  choiceMenu:Show()
+end
+ns._CloseChoiceMenu = function() if choiceMenu then choiceMenu:Hide() end end
+
+-- Choix de l'emplacement (page Améliorations) : petite liste déroulante sous le bouton
+local GROUP_LABEL = { head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",
+  hands = "Mains", waist = "Taille", legs = "Jambes", feet = "Pieds", finger = "Anneaux", trinket = "Bijoux",
+  mh = "Main droite", oh = "Main gauche", ranged = "Distance / relique" }
+local function openSlotMenu(anchor)
+  if not slotMenu then
+    slotMenu = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    slotMenu:SetFrameStrata("FULLSCREEN_DIALOG")
+    pcall(slotMenu.SetBackdrop, slotMenu, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+      edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tile = true, tileSize = 16, edgeSize = 16,
+      insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+    slotMenu:EnableMouse(true)
+    slotMenu.items = {}
+    local entries = { { nil, "Tous" } }
+    for _, g in ipairs(ns.ITEM_GROUPS) do entries[#entries + 1] = { g.slots[1], GROUP_LABEL[g.key] or g.key } end
+    for i, e in ipairs(entries) do
+      local b = CreateFrame("Button", nil, slotMenu)
+      b:SetSize(170, 20)
+      b:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 20)
+      b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints()
+      pcall(b.hl.SetColorTexture, b.hl, 1, 0.82, 0, 0.18)
+      b.t = text(b, "GameFontHighlight", 13); b.t:SetPoint("LEFT", 6, 0); b.t:SetText(e[2])
+      b:SetScript("OnClick", function()
+        hub.filterSlot = e[1]; slotMenu:Hide(); resetScroll(); ns:ShowHub("upgrades")
+      end)
+      slotMenu.items[i] = b
+    end
+    slotMenu:SetSize(186, 16 + #entries * 20)
+    slotMenu:SetScript("OnHide", function() end)
+  end
+  if slotMenu:IsShown() then slotMenu:Hide() return end
+  slotMenu:ClearAllPoints()
+  slotMenu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+  slotMenu:Show()
+end
+
+PAGE_FUNCS.upgrades = function()
+  hub.category = hub.category or "all"
+  local slotFilter = hub.filterSlot
+  hub.pageTitle:SetText("Améliorations")
+  hub.pageSub:SetText((slotFilter and ("Emplacement : " .. (ns.SLOT_NAMES[slotFilter] or "") .. " · ") or "") ..
+    "De la plus forte à la plus faible, pour ta classe, ta faction et ton niveau.")
+  clearToolbar()
+  for i, c in ipairs(CATEGORIES) do
+    toolButton(i, c[2], c[1] == "all" and 44 or (#c[2] * 7 + 16), function() hub.category = c[1]; resetScroll(); ns:ShowHub("upgrades") end, hub.category == c[1])
+  end
+  -- Emplacement : tous, ou un seul (liste déroulante)
+  local slotLabel = "tous"
+  if slotFilter then
+    for _, g in ipairs(ns.ITEM_GROUPS) do for _, sl in ipairs(g.slots) do if sl == slotFilter then slotLabel = GROUP_LABEL[g.key] or slotLabel end end end
+  end
+  toolButton(#CATEGORIES + 1, "Emplacement : " .. slotLabel, 150, function(self) openSlotMenu(self) end)
+  local list = {}
+  local wantSlots
+  if slotFilter then
+    for _, g in ipairs(ns.ITEM_GROUPS) do
+      for _, sl in ipairs(g.slots) do if sl == slotFilter then wantSlots = g.locs end end
+    end
+  end
+  local cat = hub.category
+  if cat == "bags" then
+    for _, c in ipairs(ns:ComputeBestSet().changes) do
+      if not slotFilter or c.target == slotFilter then
+        list[#list + 1] = { link = c.link, id = ns.GetItemID(c.link), sub = "Dans tes sacs · " .. (ns.SLOT_NAMES[c.target] or ""),
+          right = string.format("+%.1f", c.newScore - c.oldScore), rightColor = { 0.12, 1, 0.2 } }
+      end
+    end
+  elseif cat == "ah" then
+    for _, x in ipairs(ns:AHUpgrades()) do
+      local d = x.d or (x.id and ns.DBItem(x.id))
+      if not wantSlots or (d and wantSlots[d.loc]) then
+        list[#list + 1] = { id = x.id, link = x.link, sub = "Hôtel des ventes · " .. ns.MoneyText(x.price),
+          right = string.format("+%.1f", x.gain), rightColor = { 0.12, 1, 0.2 }, right2 = string.format("+%.0f %%", x.pct), pct = x.pct }
+      end
+    end
+  else
+    for _, x in ipairs(ns:AllUpgrades()) do
+      if (cat == "all" or categoryOf(x.d) == cat) and (not wantSlots or wantSlots[x.d.loc]) then
+        local price = ns:AHPrice(x.d.id)
+        local r, rc, r2 = gainRight(x)
+        list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d) .. (price and (" · HV " .. ns.MoneyText(price)) or ""),
+          right = r, rightColor = rc, right2 = r2, pct = x.pct }
+        if #list >= 150 then break end
+      end
+    end
+  end
+  showRows(list, "Rien dans cette catégorie. Essaie « Tout » ou un autre emplacement.")
+end
+
+-- Budgets proposés (en pièces d'or) ; 0 = sans limite
+local AH_BUDGETS = { 0, 10, 25, 50, 100, 250, 500, 1000 }
+PAGE_FUNCS.ah = function()
+  local ups, t = ns:AHUpgrades()
+  local budget = (ns.db.ahBudget or 0) * 10000
+  local byValue = ns.db.ahSort == "value"
+  hub.pageTitle:SetText("Hôtel des ventes")
+  hub.pageSub:SetText((ns:IsAHOpen() and "Hôtel des ventes ouvert : lance le scan pour lire les objets équipables en vente."
+    or ((t and t > 0) and ("Scan du " .. date("%d/%m à %H:%M", t) .. " (ouvre l'HV pour l'actualiser).")
+    or "Ouvre l'hôtel des ventes (commissaire-priseur), puis lance le scan."))
+    .. " Le budget choisit le meilleur achat.")
+  clearToolbar()
+  local b = toolButton(1, ns:IsScanning() and "Scan en cours…" or "Scanner", 90, function() ns:ScanAH() end, ns:IsAHOpen())
+  b:SetUsable(ns:IsAHOpen() and not ns:IsScanning())
+  toolButton(2, "Budget : " .. ((ns.db.ahBudget or 0) > 0 and ns.MoneyText(budget) or "illimité"), 140, function()
+    local cur, nxt = ns.db.ahBudget or 0, 1
+    for i, v in ipairs(AH_BUDGETS) do if v == cur then nxt = i % #AH_BUDGETS + 1 end end
+    ns.db.ahBudget = AH_BUDGETS[nxt]; resetScroll(); ns:ShowHub("ah")
+  end)
+  toolButton(3, byValue and "Tri : meilleur rapport gain / prix" or "Tri : plus gros gain", 170, function()
+    ns.db.ahSort = byValue and "gain" or "value"; resetScroll(); ns:ShowHub("ah")
+  end)
+  toolButton(4, "Bonnes affaires", 110, function() ns.db.ahDeals = not ns.db.ahDeals; resetScroll(); ns:ShowHub("ah") end, ns.db.ahDeals)
+  toolButton(5, "Comparer marchand / HV", 120, function() hub.ahVendor = not hub.ahVendor; resetScroll(); ns:ShowHub("ah") end, hub.ahVendor and true or false)
+  if ns.ahStatus then toolButton(6, ns.ahStatus, 200, function() end) end
+  if hub.ahVendor then
+    -- Comparaison marchand / hôtel des ventes : achat, revente, et où vendre ce que tu as dans tes sacs
+    local M = ns.MoneyText
+    local resale, cheaper, bags = ns:PriceCompareList()
+    hub.pageSub:SetText("Prix marchand comparé à l'HV (après la commission de 5 %).")
+    local vl = {}
+    local function vrow(c, right, right2, color)
+      local adv = table.concat(c.advice or {}, " ")
+      return { id = c.id, sub = (c.buy and ("Marchand " .. M(c.buy) .. " · ") or "") .. "HV " .. M(math.floor(c.ah + 0.5))
+          .. (c.sell and (" · rachat " .. M(c.sell)) or "") .. (c.count and (" · " .. c.count .. " dans tes sacs") or ""),
+        right = right, right2 = right2, rightColor = color, tipLines = { adv } }
+    end
+    vl[#vl + 1] = { header = "Dans tes sacs : où vendre", count = #bags }
+    for i, c in ipairs(bags) do
+      if i > 60 then break end
+      if c.better then vl[#vl + 1] = vrow(c, "+" .. M(math.floor(c.better * c.count + 0.5)), "à l'HV", { 0.3, 1, 0.4 })
+      else vl[#vl + 1] = vrow(c, M(c.sell * c.count), "au marchand", { 1, 0.82, 0 }) end
+    end
+    vl[#vl + 1] = { header = "Revente rentable : acheter au marchand, vendre à l'HV", count = #resale }
+    for i, c in ipairs(resale) do if i <= 60 then vl[#vl + 1] = vrow(c, "+" .. M(math.floor(c.resale + 0.5)), "par unité", { 0.3, 1, 0.4 }) end end
+    vl[#vl + 1] = { header = "Moins cher à l'HV que chez le marchand", count = #cheaper }
+    for i, c in ipairs(cheaper) do if i <= 60 then vl[#vl + 1] = vrow(c, "−" .. M(math.floor(c.save + 0.5)), "par unité", { 0.3, 1, 0.4 }) end end
+    showRows(vl, "Pas encore de prix à comparer : scanne l'HV (et « Prix des composants » dans Métiers), et passe chez des marchands.")
+    return
+  end
+  local function row(x, prefix)
+    local wish = ns:Wishlist()[x.id]
+    local perGold = x.price and x.price > 0 and (x.gain / (x.price / 10000)) or nil
+    return { id = x.id, link = x.link, sub = (prefix or "") .. (wish and "|cffffd100Liste de souhaits|r · " or "")
+        .. (x.deal and string.format("|cff00ff00Bonne affaire −%.0f %%|r · ", x.deal) or "") .. ns.MoneyText(x.price)
+        .. (x.avg and (" (moy. " .. ns.MoneyText(x.avg) .. ")") or "")
+        .. ((x.count or 1) > 1 and (" · " .. x.count .. " en vente") or "") .. " · vs " .. (x.where or ""),
+      right = string.format("+%.1f", x.gain), rightColor = { 0.12, 1, 0.2 },
+      right2 = string.format("+%.0f %%", x.pct) .. (perGold and string.format(" · %.1f/po", perGold) or ""), pct = x.pct }
+  end
+  local list = {}
+  -- Meilleur achat pour le budget (un objet par emplacement)
+  if budget > 0 and #ups > 0 then
+    local plan, used, gain = ns:AHBudgetPlan(budget)
+    if #plan > 0 then
+      list[#list + 1] = { header = string.format("Meilleur achat pour %s : +%.1f pour %s", ns.MoneyText(budget), gain, ns.MoneyText(used)), count = #plan }
+      for _, x in ipairs(plan) do list[#list + 1] = row(x) end
+    end
+  end
+  -- Toutes les offres dans le budget (prix unitaire)
+  local all = {}
+  for _, x in ipairs(ups) do
+    if (budget == 0 or (x.price and x.price <= budget)) and (not ns.db.ahDeals or x.deal) then all[#all + 1] = x end
+  end
+  if byValue then
+    table.sort(all, function(a, c) return a.gain / math.max(1, a.price or 1) > c.gain / math.max(1, c.price or 1) end)
+  end
+  list[#list + 1] = { header = budget > 0 and ("Toutes les améliorations à " .. ns.MoneyText(budget) .. " ou moins") or "Toutes les améliorations en vente", count = #all }
+  for i, x in ipairs(all) do
+    if i > 200 then break end
+    list[#list + 1] = row(x)
+  end
+  showRows(list, (t and t > 0) and "Aucune amélioration en vente au dernier scan." or "Pas encore de scan. Ouvre l'hôtel des ventes puis clique sur « Scanner ».")
+end
+
+PAGE_FUNCS.wish = function()
+  hub.pageTitle:SetText("Liste de souhaits")
+  hub.pageSub:SetText("Clic droit sur un objet pour l'ajouter ou le retirer. Alerte quand tu le ramasses ; prix de l'HV après un scan.")
+  clearToolbar()
+  local list = {}
+  for id in pairs(ns:Wishlist()) do
+    local d = ns.DBItem(id)
+    local diff, pct = ns:UpgradeGain("wfo:" .. id)
+    local price = ns:AHPrice(id)
+    list[#list + 1] = { id = id, sub = (d and ns:SourceText(d) or "") .. (price and (" · HV " .. ns.MoneyText(price)) or ""),
+      right = diff and string.format("%+.1f", diff) or "", rightColor = diff and diff > 0 and { 0.12, 1, 0.2 } or { 1, 0.3, 0.3 },
+      right2 = pct and string.format("%+.0f %%", pct) or "", pct = pct, _g = diff or -1e9 }
+  end
+  table.sort(list, function(a, b) return a._g > b._g end)
+  showRows(list, "Ta liste est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.")
+end
+
+PAGE_FUNCS.progress = function()
+  hub.pageTitle:SetText("Progression")
+  hub.pageSub:SetText("Score porté comparé au meilleur possible en jeu, prochains objectifs et historique jour après jour.")
+  clearToolbar()
+  local ok, str = pcall(ns.GuideText, ns, "progress")
+  showText(ok and str or tostring(str))
+end
+
+PAGE_FUNCS.trainer = function()
+  local now, soon, cost, petNow = ns:TrainerList(6)
+  hub.pageTitle:SetText("Sorts à apprendre")
+  hub.pageSub:SetText(#now > 0 and string.format("%d sort%s à apprendre pour %s (avant réduction de réputation).",
+    #now, #now > 1 and "s" or "", ns.MoneyText(cost)) or (#soon > 0 and "Rien à apprendre pour l'instant. Les prochains sorts sont listés ci-dessous."
+    or "Tu connais tous les sorts de ta classe disponibles chez le maître."))
+  clearToolbar()
+  local list = {}
+  local function row(e, head)
+    local name, rank = ns:SpellLabel(e.id)
+    return { spellID = e.id, title = name .. (rank and (" (" .. rank .. ")") or ""), quality = 1, icon = ns:SpellIcon(e.id),
+      sub = head .. "niveau " .. e.lvl .. (#e.req > 0 and " · rang précédent requis" or "") .. (e.talent and " · talent requis" or ""),
+      right = ns.MoneyText(e.cost), noWish = true }
+  end
+  for _, e in ipairs(now) do list[#list + 1] = row(e, "|cff00ff00À apprendre|r · ") end
+  for _, e in ipairs(soon) do list[#list + 1] = row(e, "|cffaaaaaaBientôt|r · ") end
+  if petNow and #petNow > 0 then
+    list[#list + 1] = { title = string.format("%d technique%s de familier chez le dresseur de familiers", #petNow, #petNow > 1 and "s" or ""), quality = 1,
+      icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Détail dans la page Familier", noWish = true,
+      onClick = function() ns:ShowHub("pet") end }
+  end
+  showRows(list, "Rien à apprendre chez ton maître de classe : tout est déjà appris.")
+end
+
+-- Métiers : recettes à apprendre chez le maître, rang suivant, bientôt, et ailleurs (vendeurs, quêtes, butin)
+-- Qualité d'un objet (base de l'addon, sinon le jeu) : sert à colorer les noms comme dans le jeu
+local function itemQuality(id)
+  if not tonumber(id) then return 1 end
+  local d = ns.DBItem and ns.DBItem(tonumber(id))
+  if d and d.q then return d.q end
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local ok, _, _, q = pcall(GetInfo, tonumber(id))
+  return (ok and ns.isNum(q)) and q or 1
+end
+-- Coûts de fabrication d'un métier : coût de revient de chaque recette, composant par composant
+local function PAGE_CRAFT_COSTS(cur, btn)
+  local M = ns.MoneyText
+  local fold = ns.Fold or string.lower
+  local open = ns:IsAHOpen()
+  local scanning = ns.IsReagentScanning and ns:IsReagentScanning()
+  local b = toolButton(btn, scanning and "Scan en cours…" or "Prix des composants (HV)", 150, function() ns:ScanReagentPrices() end)
+  if b.SetUsable then b:SetUsable(open and not scanning) end
+  local recipes = {}
+  for key, r in pairs(ns:CraftDB()) do
+    if r.p and fold(r.p) == fold(cur.name) then recipes[#recipes + 1] = { key = key, r = r, cost = ns:RecipeCost(key) } end
+  end
+  table.sort(recipes, function(a, b2)
+    local ma, mb = a.cost.margin, b2.cost.margin
+    if (ma ~= nil) ~= (mb ~= nil) then return ma ~= nil end
+    if ma and mb and ma ~= mb then return ma > mb end
+    return (a.r.n or "") < (b2.r.n or "")
+  end)
+  hub.pageSub:SetText(#recipes > 0
+    and string.format("%s : %d recettes chiffrées. Composant : prix marchand, sinon hôtel des ventes ; fabrication par un de tes personnages si c'est moins cher.", cur.name, #recipes)
+    or (cur.name .. " : ouvre la fenêtre du métier une fois pour lire les composants de tes recettes."))
+  hub.costOpen = hub.costOpen or {}
+  local list = {}
+  local priced, unknown = 0, 0
+  for _, x in ipairs(recipes) do if x.cost.missing == 0 then priced = priced + 1 else unknown = unknown + 1 end end
+  if #recipes > 0 then
+    list[#list + 1] = { title = "Comment lire ces chiffres", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_01", noWish = true,
+      sub = string.format("%d recettes au prix complet, %d avec un composant sans prix. Clic sur une recette : détail de chaque composant.", priced, unknown),
+      tipLines = { "Coût de revient : somme des composants au prix le plus bas connu (marchand, hôtel des ventes, ou fabrication par un de tes personnages qui connaît la recette du composant).",
+        "Marge : prix le plus bas de l'objet à l'hôtel des ventes, moins la commission de 5 %, moins le coût de revient.",
+        "Prix des marchands : notés à chaque visite. Prix de l'hôtel des ventes : scan de l'addon et « Prix des composants », gardés 7 jours (sinon Auctionator).",
+        "Les composants que tu possèdes déjà sont signalés : les utiliser ne coûte rien de plus, mais ils ont une valeur de revente." } }
+  end
+  for _, x in ipairs(recipes) do
+    local c, r = x.cost, x.r
+    local isOpen = hub.costOpen[x.key]
+    local sub
+    if c.missing > 0 then
+      sub = string.format("|cffff8000%d composant%s sans prix|r · connu : %s", c.missing, c.missing > 1 and "s" or "", M(math.floor(c.total + 0.5)))
+    else
+      sub = "Coût de revient " .. M(math.floor(c.unit + 0.5)) .. ((r.m or 1) > 1 and string.format(" l'unité (%g par fabrication)", r.m) or "")
+        .. (c.sale and (" · HV " .. M(math.floor(c.sale + 0.5))) or " · pas vu à l'HV")
+    end
+    local e = { key = "craft:" .. tostring(x.key), title = (r.n or ns.CraftItemName(x.key)), quality = itemQuality(x.key), noWish = true,
+      icon = type(x.key) == "number" and itemIcon(x.key) or "Interface\\Icons\\Trade_Engraving", sub = sub,
+      onClick = function() hub.costOpen[x.key] = not hub.costOpen[x.key]; ns:ShowHub("profs") end }
+    if type(x.key) == "number" then e.id = x.key end
+    if c.margin then
+      e.right = (c.margin >= 0 and "+" or "-") .. M(math.floor(math.abs(c.margin) + 0.5))
+      e.rightColor = c.margin >= 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 }
+      e.right2 = isOpen and "marge" or "marge · détail"
+    end
+    list[#list + 1] = e
+    if isOpen then
+      for _, l in ipairs(c.lines) do
+        local adv = ns:ComponentAdvice(l)
+        list[#list + 1] = { key = "comp:" .. tostring(x.key) .. ":" .. l.id, id = l.id, quality = itemQuality(l.id), icon = itemIcon(l.id),
+          title = "    " .. l.n .. " × " .. l.name, sub = adv, tipLines = { adv }, noWish = true,
+          right = l.sub and M(math.floor(l.sub + 0.5)) or "?", right2 = l.cost.src and ns.CRAFT_SRC[l.cost.src] or "sans prix" }
+      end
+      if c.missing == 0 then
+        local made = math.max(1, r.m or 1)
+        local verdict
+        if c.margin and c.margin > 0 then verdict = string.format("Rentable : environ %s de bénéfice par objet vendu à l'HV.", M(math.floor(c.margin + 0.5)))
+        elseif c.margin then verdict = "Pas rentable à la revente : à fabriquer seulement pour ton usage ou celui de la guilde."
+        else verdict = "Pas de prix de vente connu à l'HV pour comparer." end
+        list[#list + 1] = { title = "    Total : " .. M(math.floor(c.total + 0.5)) .. (made > 1 and string.format(" pour %g objets", made) or ""), quality = 1, noWish = true,
+          icon = "Interface\\Icons\\INV_Misc_Coin_01", sub = verdict, tipLines = { verdict } }
+      end
+    end
+  end
+  showRows(list, "Aucune recette lue pour ce métier : ouvre sa fenêtre une fois (ou attends la lecture automatique à la connexion).")
+end
+
+PAGE_FUNCS.profs = function()
+  local profs = ns:MyProfessions()
+  hub.pageTitle:SetText("Métiers")
+  clearToolbar()
+  if #profs == 0 then
+    hub.pageSub:SetText("")
+    showText("Aucun métier appris (ou le client ne donne pas encore tes métiers).")
+    return
+  end
+  if not hub.profSel then hub.profSel = profs[1].skillLine end
+  local cur
+  for i, p in ipairs(profs) do
+    if p.skillLine == hub.profSel then cur = p end
+    toolButton(i, p.name .. " " .. p.rank .. "/" .. p.max, 90, function() hub.profSel = p.skillLine; resetScroll(); ns:ShowHub("profs") end, p.skillLine == hub.profSel)
+  end
+  cur = cur or profs[1]
+  toolButton(#profs + 1, "Coûts de fabrication", 120, function() hub.profCost = not hub.profCost; hub.profCd = false; resetScroll(); ns:ShowHub("profs") end, hub.profCost and true or false)
+  toolButton(#profs + 2, "Temps de recharge", 120, function() hub.profCd = not hub.profCd; hub.profCost = false; resetScroll(); ns:ShowHub("profs") end, hub.profCd and true or false)
+  -- Filtre « D'où vient la recette » pour les recettes à trouver ailleurs
+  local SRC_CHOICES = { { false, "Toutes les sources" }, { "v", "Vendeur" }, { "d", "Butin" }, { "r", "Réputation" }, { "q", "Quête" }, { "w", "Monde" } }
+  local srcLabel = "toutes"
+  for _, c in ipairs(SRC_CHOICES) do if c[1] and c[1] == hub.profSrc then srcLabel = c[2]:lower() end end
+  if not hub.profCost and not hub.profCd then
+    toolButton(#profs + 3, "Source : " .. srcLabel, 130, function(self)
+      openChoiceMenu(self, SRC_CHOICES, function(v) hub.profSrc = v; resetScroll(); ns:ShowHub("profs") end)
+    end, hub.profSrc and true or false)
+  end
+  if hub.profCost then return PAGE_CRAFT_COSTS(cur, #profs + 3) end
+  if hub.profCd then
+    if ns.ReadCooldowns then pcall(ns.ReadCooldowns, ns) end
+    local rows = ns:AllCooldowns()
+    hub.pageSub:SetText("Transmutations, étoffe lunaire, tamis à sel… : les tiens et ceux de la guilde (membres avec l'addon).")
+    local list, ready = {}, 0
+    for _, r in ipairs(rows) do
+      local txt, ok = ns:CooldownText(r.e)
+      if ok then ready = ready + 1 end
+      list[#list + 1] = { title = r.label, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+        sub = r.who .. (r.mine and " · ton personnage" or " · guilde"), right = txt }
+    end
+    if #list > 0 then table.insert(list, 1, { header = string.format("%d prêt%s sur %d", ready, ready > 1 and "s" or "", #list) }) end
+    showRows(list, "Aucun temps de recharge connu. Fais une transmutation, de l'étoffe lunaire ou utilise ton tamis à sel une fois : l'addon le note ensuite.")
+    return
+  end
+  local plan = ns:ProfessionPlan(cur, 25)
+  local spec = plan.spec
+  hub.pageSub:SetText(string.format("%s %d/%d%s · %d recettes connues sur %d. %s", cur.name, cur.rank, cur.max, spec and (" · |cffffd100" .. spec .. "|r") or "", plan.known, plan.total,
+    #plan.now > 0 and string.format("À apprendre maintenant : %d pour %s.", #plan.now, ns.MoneyText(plan.costNow)) or "Rien de nouveau chez le maître pour l'instant."))
+  local list = {}
+  local function row(r, head)
+    local gain, pct = ns:RecipeGain(r)
+    local where = ns:RecipeWhere(r)
+    local repText, repOk = ns:RecipeRep(r)
+    local srcs = {}
+    for c in r.src:gmatch(".") do srcs[#srcs + 1] = ns.PROF_SOURCE_FR[c] or c end
+    local sub = head .. "compétence " .. r.skill .. (r.level and r.level > 0 and (" · niveau " .. r.level) or "")
+      .. (#srcs > 0 and (" · " .. table.concat(srcs, ", ")) or "")
+      .. (#where > 0 and (" · " .. table.concat(where, ", ", 1, math.min(3, #where)) .. (#where > 3 and "…" or "")) or "")
+      .. (repText and (" · " .. (repOk and "" or "|cffff6060") .. repText .. (repOk and "" or "|r")) or "")
+      .. (r.favor and (" · faveur " .. r.favor) or "")
+      .. (r._why and (" · |cffff8040" .. r._why .. "|r") or "")
+    -- Couleur du nom selon la qualité de l'objet fabriqué (comme dans le jeu)
+    local q = 1
+    if r.creates then
+      local d = ns.DBItem and ns.DBItem(r.creates)
+      if d and d.q then q = d.q
+      else
+        local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+        local ok, _, _, iq = pcall(GetInfo, r.creates)
+        if ok and ns.isNum(iq) then q = iq end
+      end
+    end
+    local e = { key = "rec:" .. (r.spell or 0), title = ns:RecipeName(r), quality = q, icon = r.creates and itemIcon(r.creates) or ns:SpellIcon(r.spell),
+      sub = sub, noWish = true }
+    if r.creates then e.id = r.creates end
+    if gain then e.right, e.rightColor, e.right2, e.pct = string.format("+%.1f", gain), { 0.12, 1, 0.2 }, string.format("+%.0f %% pour toi", pct), pct
+    elseif r.cost and r.cost > 0 then e.right = ns.MoneyText(r.cost) end
+    return e
+  end
+  local function section(title, rows, head)
+    if #rows == 0 then return end
+    list[#list + 1] = { header = title, count = #rows }
+    for i, r in ipairs(rows) do if i <= 80 then list[#list + 1] = row(r, head) end end
+  end
+  -- À apprendre maintenant, regroupé par maître (où et qui) ; clic sur la ligne du maître : repère sur la carte
+  if #plan.now > 0 then
+    local groups, order = {}, {}
+    for _, r in ipairs(plan.now) do
+      local t = r._teachers and r._teachers[1]
+      local k = t and t.id or 0
+      if not groups[k] then groups[k] = { t = t, rows = {}, sure = r._sure }; order[#order + 1] = k end
+      table.insert(groups[k].rows, r)
+    end
+    for _, k in ipairs(order) do
+      local g = groups[k]
+      if g.t then
+        list[#list + 1] = { header = "À apprendre chez " .. g.t.name, count = #g.rows }
+        local alt = {}
+        for _, r in ipairs(g.rows) do
+          for i = 2, math.min(3, #(r._teachers or {})) do local o = r._teachers[i]; if not alt[o.name] then alt[o.name] = ns:TrainerPlace(o) end end
+        end
+        local alts = {}
+        for n, pl in pairs(alt) do alts[#alts + 1] = n .. " · " .. pl end
+        list[#list + 1] = { title = g.t.name .. "  |cff9d9d9d" .. (g.t.sub or "") .. "|r", quality = 1, noWish = true,
+          icon = "Interface\\Icons\\INV_Misc_Map_01", titleColor = { 1, 0.82, 0 },
+          sub = ns:TrainerPlace(g.t) .. (g.sure and " · |cff40ff40vu chez lui|r" or " · |cff9d9d9dd'après son rang|r") .. (#alts > 0 and (" · aussi : " .. table.concat(alts, ", ")) or ""),
+          right2 = "clic : placer un repère", onClick = function() ns:TrainerWaypoint(g.t) end }
+      else
+        list[#list + 1] = { header = "À apprendre (maître introuvable pour ton camp)", count = #g.rows }
+      end
+      for i, r in ipairs(g.rows) do if i <= 80 then list[#list + 1] = row(r, "|cff00ff00À apprendre|r · ") end end
+    end
+  end
+  section("Rang de métier suivant", plan.ranks, "")
+  section("Bientôt chez le maître (25 prochains points)", plan.soon, "|cffaaaaaaBientôt|r · ")
+  local elsewhere = plan.elsewhere
+  if hub.profSrc then
+    elsewhere = {}
+    for _, r in ipairs(plan.elsewhere) do if (r.src or ""):find(hub.profSrc, 1, true) then elsewhere[#elsewhere + 1] = r end end
+  end
+  section(hub.profSrc and ("À trouver ailleurs · " .. (ns.PROF_SOURCE_FR[hub.profSrc] or "")) or "À trouver ailleurs (vendeurs, quêtes, butin, réputation)", elsewhere, "")
+  section("Pas accessible pour toi (spécialisation ou réputation)", plan.locked, "|cff9d9d9dBloqué|r · ")
+  showRows(list, "Tu connais déjà toutes les recettes accessibles à ce niveau de compétence.")
+end
+
+-- Talents : plan de points (clic +1, clic droit -1), prochain point à mettre
+PAGE_FUNCS.talents = function()
+  local trees = ns:TalentTrees()
+  hub.pageTitle:SetText("Talents")
+  clearToolbar()
+  if #trees == 0 then hub.pageSub:SetText(""); showText("Arbres de talents pas encore reçus. Ouvre la fenêtre des talents du jeu une fois, puis reviens.") return end
+  local builds = ns:ClassBuilds()
+  if hub.talTab ~= "builds" and hub.talTab ~= "order" then hub.talTab = "trees" end
+  local n = 0
+  n = n + 1; toolButton(n, "Arbres", 80, function() hub.talTab = "trees"; resetScroll(); ns:ShowHub("talents") end, hub.talTab == "trees")
+  if #builds > 0 then n = n + 1; toolButton(n, "Builds conseillés", 120, function() hub.talTab = "builds"; resetScroll(); ns:ShowHub("talents") end, hub.talTab == "builds" or hub.talTab == "order") end
+  n = n + 1; toolButton(n, "Copier mes talents", 120, function() ns:CopyTalentsToPlan(); ns:ShowHub("talents") end)
+  n = n + 1; toolButton(n, "Effacer le plan", 100, function() ns:ResetTalentPlan(); ns:ShowHub("talents") end)
+  local budget, total = ns:TalentBudget(), ns:PlannedTotal(trees)
+  local nxt = ns:TalentNext(trees)
+  local list = {}
+
+  -- Build conseillé dessiné dans les arbres, comparé à tes talents
+  if hub.talTab == "builds" and #builds > 0 then
+    clearToolbar()
+    local chosenKey = hub.talBuild or ns:ChosenBuildKey()
+    local cur
+    for _, bd in ipairs(builds) do if bd.key == chosenKey then cur = bd end end
+    cur = cur or builds[1]
+    n = 0
+    n = n + 1; toolButton(n, "Arbres", 80, function() hub.talTab = "trees"; resetScroll(); ns:ShowHub("talents") end, false)
+    n = n + 1; toolButton(n, "Build : " .. cur.name, 220, function(self)
+      local entries = {}
+      for _, bd in ipairs(builds) do entries[#entries + 1] = { bd.key, bd.name .. "  " .. bd.split } end
+      openChoiceMenu(self, entries, function(v) hub.talBuild = v; ns:ShowHub("talents") end)
+    end, true)
+    n = n + 1; toolButton(n, "Suivre ce build", 110, function() ns:ApplyBuild(cur); hub.talTab = "trees"; ns:Print("Plan de talents : " .. cur.name .. "."); ns:ShowHub("talents") end)
+    n = n + 1; toolButton(n, "Ordre des points", 120, function() hub.talTab = "order"; resetScroll(); ns:ShowHub("talents") end)
+    local seq = ns:BuildSequence(cur, trees)
+    local want = {}
+    for _, st in ipairs(seq) do if (want[st.e] or 0) < st.rank then want[st.e] = st.rank end end
+    local toTake, extra = 0, 0
+    for _, t in ipairs(trees) do for _, e in ipairs(t.talents) do
+      local w = want[e] or 0
+      if w > e.rank then toTake = toTake + (w - e.rank) elseif e.rank > w then extra = extra + (e.rank - w) end
+    end end
+    hub.pageSub:SetText(string.format("%s (%s) · %.0f %% déjà en place · |cff40ff40vert : %d à prendre|r · |cffff5959rouge : %d en trop|r · toi / build",
+      cur.name, cur.split, ns:BuildMatch(cur, trees), toTake, extra))
+    hub.scroll:Hide()
+    for _, r in ipairs(hub.rows) do r:Hide() end
+    hub.talGrid:Show()
+    drawTalentGrid(hub.talGrid, trees, want)
+    return
+  end
+
+  if hub.talTab == "order" then
+    -- Build suivi : celui choisi, sinon le premier conseillé pour ta spécialisation
+    local chosenKey = hub.talBuild or ns:ChosenBuildKey()
+    local cur
+    for _, bd in ipairs(builds) do if bd.key == chosenKey then cur = bd end end
+    cur = cur or builds[1]
+    hub.pageSub:SetText(string.format("%d points à placer (niv. %d). Clic : détail d'un build · « Suivre ce build » remplit ton plan.", budget, UnitLevel("player") or 0))
+    list[#list + 1] = { header = "Builds pour ta classe (ta spécialisation en premier)", count = #builds }
+    for _, bd in ipairs(builds) do
+      local pct = ns:BuildMatch(bd, trees)
+      local isCur = bd == cur
+      list[#list + 1] = { key = "build:" .. bd.key, title = bd.name .. "  |cff999999" .. bd.split .. "|r", quality = 1,
+        icon = trees[bd.spec] and trees[bd.spec].icon or "Interface\\Icons\\INV_Misc_Book_09",
+        titleColor = isCur and { 1, 0.82, 0 } or nil,
+        sub = string.format("%.0f %% déjà en place · %s", pct, ({ group = "dégâts en groupe", heal = "soins en groupe", tank = "tank", level = "montée de niveau", pvp = "JcJ" })[bd.role] or ""),
+        right = isCur and "affiché" or "", pct = pct,
+        tipLines = { ns.BuildText(bd.summary), "|cff999999Source : " .. bd.source .. "|r", bd.flex and ("|cff99ccffVariante :|r " .. ns.BuildText(bd.flex)) or nil },
+        onClick = function() hub.talBuild = bd.key; ns:ShowHub("talents") end }
+    end
+    -- Détail du build affiché
+    local seq, missing = ns:BuildSequence(cur, trees)
+    list[#list + 1] = { header = cur.name .. " : point par point", count = #seq }
+    list[#list + 1] = { title = "Suivre ce build", quality = 1, icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", titleColor = { 0.3, 1, 0.4 },
+      sub = "Remplit ton plan avec les " .. math.min(budget, #seq) .. " points de ton niveau (rien n'est appris : tu cliques toi-même dans le jeu).",
+      onClick = function() ns:ApplyBuild(cur); hub.talTab = "trees"; ns:Print("Plan de talents : " .. cur.name .. "."); ns:ShowHub("talents") end }
+    list[#list + 1] = { title = "En bref", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_01", sub = ns.BuildText(cur.summary), tip = cur.source }
+    local m = {}
+    for k in pairs(missing) do m[#m + 1] = k end
+    if #m > 0 then
+      list[#list + 1] = { title = "|cffff8000Talents introuvables dans ton arbre|r", quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark",
+        sub = table.concat(m, ", ") .. " (le jeu a peut-être changé : le build est appliqué sans eux)." }
+    end
+    for i, st in ipairs(seq) do
+      local lvl = i + 9
+      local done = st.e.rank >= st.rank
+      local note = st.rank == 1 and cur.notes and st.code and cur.notes[st.code]
+      list[#list + 1] = { title = string.format("Niveau %d : %s %d/%d", lvl, st.e.name, st.rank, st.e.max), quality = 1, icon = st.e.icon,
+        titleColor = done and { 0.3, 1, 0.4 } or (i <= budget and { 1, 0.82, 0 } or { 0.65, 0.65, 0.65 }),
+        sub = (done and "appris" or (i <= budget and "|cffffd100à placer maintenant|r" or "plus tard")) .. " · " .. st.t.name .. (note and (" · " .. ns.BuildText(note)) or ""),
+        right = done and "ok" or (i <= budget and "à faire" or ""), spellID = st.e.spell, noWish = true }
+    end
+    showRows(list)
+    return
+  end
+
+  hub.pageSub:SetText(string.format("Plan : %d / %d points. Clic : +1 point prévu · clic droit : −1. %s", total, budget,
+    nxt[1] and ("Prochain point à mettre : " .. nxt[1].e.name .. " (" .. nxt[1].tree.name .. ").") or "Ton personnage suit déjà le plan."))
+  if hub.talTab == "trees" then
+    hub.scroll:Hide()
+    for _, r in ipairs(hub.rows) do r:Hide() end
+    hub.talGrid:Show()
+    drawTalentGrid(hub.talGrid, trees)
+    return
+  end
+end
+
+-- Familier du chasseur
+PAGE_FUNCS.pet = function()
+  hub.pageTitle:SetText("Familier")
+  clearToolbar()
+  if not ns:IsHunter() then hub.pageSub:SetText(""); showText("Réservé aux chasseurs.") return end
+  local s = ns:PetStatus()
+  local d = ns:PetData()
+  local list = {}
+  if s then
+    hub.pageSub:SetText(string.format("%s · %s niveau %s", s.name or "?", s.family or "", s.level or "?"))
+    list[#list + 1] = { header = "État" }
+    local stateAt = #list
+    local hp, hpMax = UnitHealth and UnitHealth("pet"), UnitHealthMax and UnitHealthMax("pet")
+    if ns.isNum(hp) and ns.isNum(hpMax) and hpMax > 0 then
+      list[#list + 1] = { title = string.format("Vie : %d / %d", hp, hpMax), quality = 1, icon = "Interface\\Icons\\Spell_Nature_Regenerate",
+        pct = hp / hpMax * 100, sub = "Ton familier reprend 30 % de ton armure et 10 % de ta puissance d'attaque." }
+    end
+    -- Bonheur : seulement si le client le donne (Forever n'a plus de bonheur ni de régime)
+    if s.happy then
+      local foods = (s.foods and #s.foods > 0) and (" Régime : " .. table.concat(s.foods, ", ") .. ".") or ""
+      list[#list + 1] = { title = "Bonheur : " .. (ns.PET_HAPPY[s.happy] or "?"), quality = 1,
+        titleColor = s.happy == 3 and { 0.3, 1, 0.4 } or (s.happy == 2 and { 1, 0.82, 0 } or { 1, 0.4, 0.4 }),
+        icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Il " .. (ns.PET_HAPPY_DMG[s.happy] or "") .. "." .. foods }
+    end
+    if s.loyalty then list[#list + 1] = { title = tostring(s.loyalty), quality = 1, icon = "Interface\\Icons\\Spell_Nature_Reincarnation",
+      sub = (s.loyaltyRate and s.loyaltyRate > 0) and "La loyauté monte (familier content)" or ((s.loyaltyRate and s.loyaltyRate < 0) and "|cffff6060La loyauté baisse : nourris-le|r" or "Loyauté stable") } end
+    if s.xpMax and s.xpMax > 0 then list[#list + 1] = { title = string.format("Expérience : %d / %d", s.xp or 0, s.xpMax), quality = 1,
+      icon = "Interface\\Icons\\INV_Misc_Book_11", pct = (s.xp or 0) / s.xpMax * 100, sub = string.format("%.0f %% du niveau", (s.xp or 0) / s.xpMax * 100) } end
+    if s.tpTotal then list[#list + 1] = { title = string.format("Points d'entraînement : %d libres", (s.tpTotal or 0) - (s.tpSpent or 0)), quality = 1,
+      icon = "Interface\\Icons\\INV_Misc_Note_02", sub = string.format("%d au total, %d dépensés", s.tpTotal or 0, s.tpSpent or 0) } end
+    if #list == stateAt then table.remove(list, stateAt) end
+    if #s.spells > 0 then
+      list[#list + 1] = { header = "Techniques connues", count = #s.spells }
+      for _, sp in ipairs(s.spells) do list[#list + 1] = { spellID = sp.id, title = sp.name .. (sp.rank and (" (" .. sp.rank .. ")") or ""), quality = 1, icon = sp.icon or (sp.id and ns:SpellIcon(sp.id)) or "Interface\\Icons\\Ability_Hunter_Pet_Bear", noWish = true } end
+    end
+  else
+    hub.pageSub:SetText("Aucun familier appelé : appelle-le pour voir son état.")
+  end
+  -- Techniques à apprendre chez le dresseur de familiers (données du maître de classe)
+  local _, _, _, petNow, petCost = ns:TrainerList(0)
+  if petNow and #petNow > 0 then
+    local seen = ns:PetTrainerSeen()
+    list[#list + 1] = { header = "À apprendre chez le dresseur de familiers" .. (seen and "" or " (ouvre-le une fois pour vérifier)"), count = #petNow }
+    for _, e in ipairs(petNow) do
+      local name, rank = ns:SpellLabel(e.id)
+      list[#list + 1] = { spellID = e.id, title = name .. (rank and (" (" .. rank .. ")") or ""), quality = 1, icon = ns:SpellIcon(e.id),
+        sub = "niveau " .. e.lvl, right = ns.MoneyText(e.cost), noWish = true }
+    end
+  end
+  local avail, later = {}, {}
+  for _, t in ipairs(d.training or {}) do
+    if t.kind == "available" then avail[#avail + 1] = t elseif t.kind ~= "used" then later[#later + 1] = t end
+  end
+  if #avail + #later > 0 then
+    list[#list + 1] = { header = "Dressage des bêtes" .. (d.trainingT and (" · lu le " .. date("%d/%m", d.trainingT)) or ""), count = #avail }
+    for _, t in ipairs(avail) do list[#list + 1] = { title = t.name .. (t.rank and (" (" .. t.rank .. ")") or ""), quality = 1, titleColor = { 0.3, 1, 0.4 },
+      icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "À apprendre maintenant", right = t.tp .. " pts" } end
+    for i, t in ipairs(later) do
+      if i > 30 then break end
+      list[#list + 1] = { title = t.name .. (t.rank and (" (" .. t.rank .. ")") or ""), quality = 1, titleColor = { 0.6, 0.6, 0.6 },
+        icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Familier niveau " .. (t.level > 0 and t.level or "?") .. " · ou à apprendre d'une bête (Connaissance des bêtes)", right = t.tp .. " pts" }
+    end
+  else
+    list[#list + 1] = { title = "Ouvre « Dressage des bêtes » une fois", quality = 1, icon = "Interface\\Icons\\Ability_Hunter_BeastTraining",
+      sub = "L'addon y lit les techniques que ton familier peut apprendre, leur coût et leur niveau." }
+  end
+  if #(d.stable or {}) > 0 then
+    list[#list + 1] = { header = "Écurie" .. (d.stableT and (" · vue le " .. date("%d/%m", d.stableT)) or ""), count = #d.stable }
+    for _, p in ipairs(d.stable) do list[#list + 1] = { title = p.name, quality = 1, icon = p.icon, sub = (p.family or "") .. " niveau " .. (p.level or "?") .. (ns.isStr(p.loyalty) and (" · " .. p.loyalty) or "") } end
+  end
+  showRows(list)
+end
+
+-- Harmonisations et clés : chaque chaîne de quêtes étape par étape, dépliable (état lu sur le client : quêtes
+-- terminées, quêtes du journal, objets possédés)
+
+PAGE_FUNCS.pvp = function()
+  local p = ns:PvPInfo()
+  hub.pageTitle:SetText("JcJ")
+  local P = ns.PVP_RANK_POINTS
+  local nextR = math.min(14, p.rank + 1)
+  local function badge(r) return r > 0 and string.format("Interface\\PvPRankBadges\\PvPRank%02d", r) or "Interface\\Icons\\INV_BannerPVP_02" end
+  local function int(n)
+    if not ns.isNum(n) then return "—" end
+    local t = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1 "):reverse()
+    return (t:gsub("^ ", ""))
+  end
+  hub.pageSub:SetText(p.rank > 0 and string.format("Rang %d%s. Les points de rang font monter le rang ; l'honneur sert à acheter.",
+    p.rank, ns.isStr(p.rankName) and (" · " .. p.rankName) or "") or "Pas encore de rang. Chaque victoire honorable rapporte de l'honneur et des points de rang.")
+  clearToolbar()
+  local list = {}
+  list[#list + 1] = { header = "Ton rang" }
+  local have = p.rankPoints
+  local need = P[nextR]
+  local prevNeed = p.rank > 0 and P[p.rank] or 0
+  local pct
+  if p.rankCur and p.rankMax and p.rankMax > 0 then pct = math.min(100, p.rankCur / p.rankMax * 100)
+  elseif ns.isNum(have) and p.rank < 14 then pct = math.max(0, math.min(100, (have - prevNeed) / (need - prevNeed) * 100))
+  elseif ns.isNum(p.progress) then pct = p.progress * 100 end
+  list[#list + 1] = { title = p.rank > 0 and ((ns.isStr(p.rankName) and p.rankName or "Rang") .. "  |cff9d9d9drang " .. p.rank .. "|r") or "Aucun rang",
+    quality = 1, icon = badge(p.rank), noWish = true,
+    sub = p.rank >= 14 and "Rang maximum atteint." or (p.rankCur and string.format("Points de rang : %s / %s · total %s / %s pour le rang %d",
+      int(p.rankCur), int(p.rankMax), int(have), int(need), nextR) or string.format("Prochain : rang %d — %s points de rang au total%s",
+      nextR, int(need), ns.isNum(have) and (" · il t'en manque " .. int(math.max(0, need - have))) or "")),
+    right = ns.isNum(have) and int(have) or "", right2 = ns.isNum(have) and "points de rang" or "", pct = pct }
+  if p.rank < 14 then
+    list[#list + 1] = { title = "Rang " .. nextR .. " (" .. (ns:PvPRankTitle(nextR, p.horde) or "") .. ") : " .. ns.PVP_RANK_REWARDS[nextR], quality = 1, icon = badge(nextR), noWish = true,
+      sub = "Le rang maximum possible augmente chaque semaine de la saison." }
+  end
+  if ns.isNum(p.highest) and p.highest > 0 then
+    local hr = math.min(14, p.highest)
+    list[#list + 1] = { title = "Meilleur rang atteint", quality = 1, icon = badge(hr), noWish = true,
+      right = (ns:PvPRankTitle(hr, p.horde) or "") .. "  |cff9d9d9drang " .. hr .. "|r" }
+  end
+
+  list[#list + 1] = { header = "Monnaies" }
+  if #p.currencies == 0 then
+    list[#list + 1] = { title = "Honneur et marques : ouvre l'onglet Monnaies du personnage une fois", quality = 1, noWish = true,
+      icon = "Interface\\Icons\\INV_Misc_Coin_01", sub = "Le jeu ne fournit la liste qu'après son premier affichage." }
+  end
+  for _, c in ipairs(p.currencies) do
+    list[#list + 1] = { title = c.name, quality = 1, icon = c.icon or "Interface\\Icons\\INV_Misc_Coin_01", noWish = true,
+      right = int(c.qty) .. ((ns.isNum(c.max) and c.max > 0) and (" / " .. int(c.max)) or ""),
+      pct = (ns.isNum(c.max) and c.max > 0) and (c.qty / c.max * 100) or nil }
+  end
+
+  list[#list + 1] = { header = "Victoires honorables" }
+  local function hkRow(label, hk, honor, extra)
+    if not (ns.isNum(hk) or ns.isNum(honor)) then return end
+    list[#list + 1] = { title = label, quality = 1, icon = "Interface\\Icons\\Ability_Warrior_Rampage", noWish = true,
+      sub = (ns.isNum(honor) and honor > 0) and ("honneur gagné : " .. int(honor)) or (extra or ""), right = int(hk), right2 = "victoires" }
+  end
+  hkRow("À vie", p.hk)
+  hkRow("Cette session", p.sessHK, p.sessHonor)
+  hkRow("Hier", p.yHK, p.yHonor)
+  hkRow("Cette semaine", p.wHK, p.wHonor)
+  hkRow("Semaine dernière", p.lwHK, p.lwHonor)
+
+  list[#list + 1] = { header = "Réputations des champs de bataille" }
+  for _, r in ipairs(p.reps) do
+    list[#list + 1] = { title = r.name, quality = 1, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"), noWish = true,
+      sub = (ns.FactionName and ns.FactionName(r.id)) or "", right = r.label or "inconnue" }
+  end
+
+  list[#list + 1] = { header = "Récompenses par rang", count = 14 }
+  for r = 1, 14 do
+    local ok = r <= p.rank
+    list[#list + 1] = { title = "Rang " .. r .. " · " .. (ns:PvPRankTitle(r, p.horde) or "") .. " : " .. ns.PVP_RANK_REWARDS[r], quality = 1, icon = badge(r), noWish = true,
+      titleColor = ok and { 0.3, 1, 0.4 } or nil, sub = int(P[r]) .. " points de rang au total",
+      right = ok and "|cff00ff00débloqué|r" or "" }
+  end
+
+  local g = ns:GuildPvP()
+  if #g > 0 then
+    list[#list + 1] = { header = "Guilde (membres avec l'addon)", count = #g }
+    for i, m in ipairs(g) do
+      if i > 30 then break end
+      list[#list + 1] = { title = (m.name:match("^[^-]+") or m.name), quality = 1, icon = badge(m.rank), noWish = true,
+        sub = m.rank > 0 and ("rang " .. m.rank .. " · " .. (ns:PvPRankTitle(m.rank, p.horde) or "")) or "sans rang", right = int(m.hk), right2 = "victoires" }
+    end
+  end
+  showRows(list, "Aucune donnée JcJ : ouvre l'onglet JcJ du personnage une fois.")
+end
+
+PAGE_FUNCS.attune = function()
+  local s, acc = skin(), accent()
+  hub.pageTitle:SetText("Harmonisations")
+  clearToolbar()
+  local kinds = { { "all", "Tout" }, { "raid", "Raids" }, { "key", "Clés de donjon" } }
+  for i, k in ipairs(kinds) do
+    toolButton(i, k[2], 80, function() hub.attKind = k[1]; resetScroll(); ns:ShowHub("attune") end, hub.attKind == k[1])
+  end
+  toolButton(#kinds + 1, "Tout déplier", 100, function() for _, a in ipairs(ns.ATTUNEMENTS) do hub.attOpen[a.key] = true end; ns:ShowHub("attune") end)
+  toolButton(#kinds + 2, "Tout replier", 100, function() for _, a in ipairs(ns.ATTUNEMENTS) do hub.attOpen[a.key] = false end; ns:ShowHub("attune") end)
+  local rec = ns:UpdateMyRecord()
+  local list = {}
+  local doneCount, shown = 0, 0
+  for _, a in ipairs(ns.ATTUNEMENTS) do
+    if hub.attKind == "all" or a.kind == hub.attKind then
+      shown = shown + 1
+      local p = ns:AttuneProgress(a)
+      local manual = rec.attManual and rec.attManual[a.key]
+      local done = ns.AttOf(rec, a.key)
+      if done then doneCount = doneCount + 1 end
+      local doneSteps = 0
+      for _, x in ipairs(p.steps) do if x.state == "done" then doneSteps = doneSteps + 1 end end
+      -- Déplié par défaut : les chaînes commencées et pas finies
+      local open = hub.attOpen[a.key]
+      if open == nil then open = not done and doneSteps > 0 end
+      local nx = p.next and p.steps[p.next]
+      local sub
+      if done then sub = "|cff00ff00Terminé|r" .. (manual ~= nil and " (coché à la main)" or "")
+      elseif p.total == 0 then sub = "Clé ramassée en jeu (pas de chaîne de quêtes)" .. (manual == false and " · décoché à la main" or "")
+      elseif doneSteps == 0 then sub = "Pas commencé · 1re étape : " .. nx.step.t .. " (" .. nx.step.z .. ")"
+      else
+        sub = string.format("%d / %d étapes · suivante : %s (%s)%s", doneSteps, p.total, nx.step.t, nx.step.z,
+          nx.state == "log" and " · |cffffd100dans ton journal|r" or "")
+      end
+      list[#list + 1] = { key = "att:" .. a.key, title = a.name, quality = 1, icon = attIcon(a), sub = sub,
+        titleColor = done and { 0.3, 1, 0.4 } or nil,
+        right = done and "|cff00ff00Fait|r" or (p.total > 0 and (doneSteps .. " / " .. p.total) or "—"),
+        right2 = p.total > 0 and (open and "replier" or "détail") or "",
+        pct = done and 100 or (p.total > 0 and doneSteps / p.total * 100 or nil),
+        onClick = p.total > 0 and function() hub.attOpen[a.key] = not open; ns:ShowHub("attune") end or nil,
+        onRightClick = function() ns:ToggleAttManual(a.key); ns:ShowHub("attune") end,
+        tipLines = { "Clic : " .. (open and "replier" or "voir") .. " la chaîne · clic droit : corriger ton statut à la main",
+          "(la détection lit tes quêtes terminées et tes objets)" } }
+      if open then
+        for i, x in ipairs(p.steps) do
+          local st = x.step
+          local isNext = i == p.next
+          local state = x.state == "done" and "terminée" or (x.state == "log" and "|cffffd100dans ton journal|r" or (isNext and "à prendre" or "à faire"))
+          list[#list + 1] = { key = "att:" .. a.key .. ":" .. i, title = i .. ". " .. st.t, quality = 1, icon = STEP_ICONS[x.state],
+            titleColor = x.state == "done" and s.muted or (isNext and acc or s.text),
+            sub = st.z .. " · " .. state .. (st.par and " · dans n'importe quel ordre" or ""),
+            tip = "Quête n° " .. table.concat(st.q, " ou ") .. (st.alt and (" — " .. st.alt) or "") }
+        end
+      end
+    end
+  end
+  hub.pageSub:SetText(string.format("%d sur %d terminées. Clic : étapes · clic droit : corriger le statut.", doneCount, shown))
+  showRows(list, "Aucune harmonisation dans ce filtre. Choisis « Tout ».")
+end
+
+PAGE_FUNCS.chars = function()
+  hub.pageTitle:SetText("Mes personnages")
+  hub.pageSub:SetText("Tous tes personnages qui ont lancé l'addon (mis à jour à chaque connexion).")
+  clearToolbar()
+  local list = {}
+  for key, c in pairs(ns.db.chars or {}) do
+    local col = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
+    list[#list + 1] = { title = ns.ShortName(key), quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Human_01",
+      sub = string.format("Niveau %s · %s · dernière connexion %s", c.level or "?", c.spec or "?", c.t and date("%d/%m", c.t) or "?"),
+      right = string.format("%.0f %%", c.pct or 0), right2 = string.format("iLvl %.1f", c.ilvl or 0), pct = c.pct,
+      rightColor = col and { col.r, col.g, col.b } or nil, _k = c.ilvl or 0 }
+  end
+  table.sort(list, function(a, b) return a._k > b._k end)
+  showRows(list)
+end
+
+
+
+---------------------------------------------------------------------------
+-- Recherche : tous les objets du jeu, d'où ils viennent et ce qu'ils te rapportent
+---------------------------------------------------------------------------
+PAGE_FUNCS.lookup = function()
+  hub.pageTitle:SetText("Recherche")
+  hub.pageSub:SetText("Tous les objets équipables : où les obtenir et ce qu'ils te rapportent.")
+  clearToolbar()
+  hub.lookMine = hub.lookMine == nil and true or hub.lookMine
+  toolButton(1, "Seulement pour moi", 140, function() hub.lookMine = not hub.lookMine; resetScroll(); ns:ShowHub("lookup") end, hub.lookMine)
+  local q = ns.Fold(hub.query)
+  if #q < 3 then showRows({}, "Tape au moins 3 lettres dans la recherche en haut (ex. « dague »).") return end
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  -- Nom français : seulement s'il est déjà en cache (sinon GetItemInfo interroge le serveur pour chacun des
+  -- milliers d'objets de la base, à chaque lettre tapée)
+  local isCached = C_Item and C_Item.IsItemDataCachedByID
+  local ids = {}
+  for id, en in pairs(ns.ITEMS_NAME or {}) do
+    local hit = ns.Fold(en):find(q, 1, true)
+    if not hit and GetInfo and (not isCached or isCached(id)) then
+      local ok, fr = pcall(GetInfo, id)
+      hit = ok and ns.isStr(fr) and ns.Fold(fr):find(q, 1, true)
+    end
+    if hit then
+      local d = ns.DBItem(id)
+      if d and (not hub.lookMine or ns:CanWear(d)) then ids[#ids + 1] = { id = id, d = d } end
+    end
+  end
+  -- Tous les résultats sont classés avant d'en garder 120 (avant : les 120 premiers trouvés, dans le désordre)
+  local list = {}
+  for _, x in ipairs(ids) do
+    local id, d = x.id, x.d
+    local diff, pct = ns:UpgradeGain("wfo:" .. id)
+    local slots = ns.LOC_SLOTS[d.loc]
+    local where = WEAPON_LOC_NAMES[d.loc] or (slots and ns.SLOT_NAMES[slots[1]])
+    list[#list + 1] = { id = id,
+      sub = (where and (where .. " · ") or "") .. "niv. " .. (d.req or 1) .. " · " .. ns:SourceText(d) .. (ns:IsOpen(d) and "" or " · |cffff8000bientôt|r"),
+      right = diff and string.format("%+.1f", diff) or "", rightColor = diff and (diff > 0 and { 0.12, 1, 0.2 } or { 1, 0.35, 0.35 }) or nil,
+      right2 = pct and string.format("%+.0f %%", pct) or (ns:CanWear(d) and "" or "pas pour toi"), pct = pct, _g = diff or -1e9 }
+  end
+  table.sort(list, function(a, b) if a._g ~= b._g then return a._g > b._g end return a.id < b.id end)
+  for i = #list, 121, -1 do list[i] = nil end
+  showRows(list, "Aucun objet ne correspond à « " .. (hub.query or "") .. " ».")
+end
+
+---------------------------------------------------------------------------
+
+
+---------------------------------------------------------------------------
+-- Donjons et raids : niveaux, ouverture, butin boss par boss, quêtes
+---------------------------------------------------------------------------
+local INST_ICON = { d = "Interface\\Icons\\INV_Misc_Key_10", r = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+  boss = "Interface\\Icons\\INV_Misc_Bone_Skull_02", quest = "Interface\\GossipFrame\\AvailableQuestIcon",
+  questDone = "Interface\\RaidFrame\\ReadyCheck-Ready", soon = "Interface\\Icons\\INV_Misc_PocketWatch_02" }
+
+local function instanceEntry(x)
+  local sub, right2, color
+  if x.open then
+    sub = string.format("%s · niv. %s · %d joueurs · %d objets", x.raid and "Raid" or "Donjon",
+      x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max), x.size, x.count)
+  else
+    sub = string.format("%s · %s · %d objets", x.raid and "Raid" or "Donjon", ns.OpenDateText(x.date), x.count)
+    color = { 1, 0.55, 0.2 }
+  end
+  local lvl = UnitLevel("player") or 60
+  local forMe = x.open and lvl >= x.min - 2 and lvl <= x.max + 2
+  return { key = "inst:" .. x.zid, title = x.name, quality = 1, titleColor = color or (forMe and { 0.3, 1, 0.4 } or nil),
+    icon = x.open and (x.raid and INST_ICON.r or INST_ICON.d) or INST_ICON.soon, sub = sub,
+    right = x.ups > 0 and (x.ups .. " amélio.") or "", rightColor = { 0.12, 1, 0.2 },
+    right2 = x.ups > 0 and string.format("max +%.1f", x.best) or "",
+    tip = "Clic : butin boss par boss et quêtes de l'instance",
+    onClick = function() hub.instSel = x.zid; hub.instTab = "boss"; hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end }
+end
+
+local function itemEntries(list, items, limit, prefix)
+  for i, x in ipairs(items) do
+    if i > (limit or 99) then break end
+    local d = x.d
+    -- Niveau requis seulement s'il compte (les récompenses de quête sont souvent « niveau 1 »)
+    local sub = (prefix or "") .. (((d.req or 0) > 1) and ("niv. " .. d.req .. " · ") or "") .. "iLvl " .. (d.ilvl or 0)
+    if not x.wear then sub = sub .. " · |cff999999autre classe|r"
+    elseif not ns:IsOpen(d) then sub = sub .. " · |cffff8000" .. ns.OpenDateText(d) .. "|r" end
+    local e = { id = d.id, sub = sub }
+    if x.wear and x.gain > 0.05 then
+      e.right, e.rightColor, e.right2, e.pct = string.format("+%.1f", x.gain), { 0.12, 1, 0.2 }, string.format("+%.0f %%", x.pct), x.pct
+    end
+    list[#list + 1] = e
+  end
+end
+
+
+---------------------------------------------------------------------------
+-- Donjons et raids, façon journal : cartes illustrées, puis boss à gauche et butin en grille à droite.
+-- Illustrations : écrans de chargement du client (identifiants de fichiers du jeu), sinon un fond uni.
+---------------------------------------------------------------------------
+local INST_ART = {
+  [2437] = 131862, [718] = 131882, [1581] = 131833, [209] = 131869, [719] = 131823, [717] = 131870, [721] = 131841,
+  [491] = 131865, [796] = 131852, [722] = 131864, [1337] = 131876, [1176] = 131885, [2100] = 131850, [1477] = 131872,
+  [1584] = 131824, [1583] = 131825, [2557] = 131835, [2017] = 131871, [2057] = 131868, [2717] = 131851, [2677] = 131827,
+  [1977] = 131886, [3429] = 131818, [3428] = 131819, [3456] = 131854,
+  [2159] = "Interface\\EncounterJournal\\UI-EJ-DungeonButton-Onyxia",
+}
+-- Écran de chargement (image 4:3 en haut d'une texture carrée) recadré au format du cadre
+local function setInstArt(tex, zid, w, h)
+  local art = INST_ART[zid]
+  if not art then
+    tex:SetTexture(nil)
+    local a = accent()
+    pcall(tex.SetColorTexture, tex, a[1] * 0.25, a[2] * 0.25, a[3] * 0.3, 1)
+    pcall(tex.SetTexCoord, tex, 0, 1, 0, 1)
+    return false
+  end
+  tex:SetTexture(art)
+  pcall(tex.SetVertexColor, tex, 1, 1, 1, 1)
+  if type(art) == "string" then pcall(tex.SetTexCoord, tex, 0, 0.68, 0, 0.73) return true end
+  -- Image 4:3 : on garde toute la largeur (moins 2 % de bord) et la hauteur qui donne le format du cadre
+  local ratio = (ns.isNum(w) and ns.isNum(h) and h > 0) and (w / h) or 3.4
+  local vh = math.min(0.9, 1.28 / ratio)
+  local cy = 0.52
+  pcall(tex.SetTexCoord, tex, 0.02, 0.98, math.max(0, cy - vh / 2), math.min(1, cy + vh / 2))
+  return true
+end
+
+local function shade(parent, layer, fromA, toA)
+  local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, 2)
+  t:SetTexture("Interface\\Buttons\\WHITE8X8")
+  local ok = CreateColor and pcall(t.SetGradient, t, "VERTICAL", CreateColor(0, 0, 0, toA), CreateColor(0, 0, 0, fromA))
+  if not ok then pcall(t.SetColorTexture, t, 0, 0, 0, (fromA + toA) / 2) end
+  return t
+end
+
+local EDGES = setmetatable({}, { __mode = "k" })
+local function edge(f, c, a)
+  local list = EDGES[f]
+  if not list then list = {}; EDGES[f] = list end
+  for i, pt in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 }, { "TOPLEFT", "BOTTOMLEFT", 1, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 1, nil } }) do
+    local t = list[i]
+    if not t then
+      t = f:CreateTexture(nil, "OVERLAY", nil, 6)
+      t:SetPoint(pt[1]); t:SetPoint(pt[2])
+      if pt[3] then t:SetWidth(pt[3]) else t:SetHeight(pt[4]) end
+      list[i] = t
+    end
+    pcall(t.SetColorTexture, t, c[1], c[2], c[3], a or 1)
+  end
+end
+
+-- Portraits des boss : le jeu donne l'apparence d'un PNJ par son numéro (modèle invisible), puis on en fait un
+-- portrait rond. Les apparences trouvées sont gardées d'une session à l'autre.
+local portraitQueue, portraitBusy, portraitModel, portraitTicker = {}, false, nil, nil
+local function displayCache()
+  if not ns.db then return {} end
+  ns.db.displayIDs = ns.db.displayIDs or {}
+  return ns.db.displayIDs
+end
+local function resolveNextPortrait()
+  if portraitBusy or #portraitQueue == 0 or not CreateFrame then return end
+  if InCombatLockdown and InCombatLockdown() then return end
+  local npc = table.remove(portraitQueue, 1)
+  if not portraitModel then
+    portraitModel = CreateFrame("PlayerModel", nil, UIParent)
+    portraitModel:SetSize(1, 1); portraitModel:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", -10, -10); portraitModel:SetAlpha(0)
+  end
+  portraitBusy = { npc = npc, t = 0 }
+  pcall(portraitModel.ClearModel, portraitModel)
+  portraitModel:Show()
+  if not pcall(portraitModel.SetCreature, portraitModel, npc) then portraitBusy = false; return end
+  if not portraitTicker then
+    portraitTicker = CreateFrame("Frame")
+    portraitTicker:SetScript("OnUpdate", function(self, el)
+      local b = portraitBusy
+      if not b then
+        if #portraitQueue == 0 then self:Hide() else resolveNextPortrait() end
+        return
+      end
+      b.t = b.t + (el or 0)
+      local ok, id = pcall(portraitModel.GetDisplayInfo, portraitModel)
+      if ok and ns.isNum(id) and id > 0 then
+        displayCache()[b.npc] = id
+        portraitBusy = false
+        portraitModel:Hide()
+        if hub.page == "instances" and hub:IsShown() and not hub._portraitRedraw then
+          hub._portraitRedraw = true
+          C_Timer.After(0.3, function() hub._portraitRedraw = false; if hub.page == "instances" and hub:IsShown() then ns:ShowHub("instances") end end)
+        end
+      elseif b.t > 2.5 then
+        displayCache()[b.npc] = 0
+        portraitBusy = false
+      end
+    end)
+  end
+  portraitTicker:Show()
+end
+-- Pose le portrait d'un boss (ou l'icône de repli en attendant)
+local function setBossPortrait(tex, npc, fallback)
+  local id = npc and displayCache()[npc]
+  if ns.isNum(id) and id > 0 and SetPortraitTextureFromCreatureDisplayID then
+    local ok = pcall(SetPortraitTextureFromCreatureDisplayID, tex, id)
+    if ok then pcall(tex.SetTexCoord, tex, 0, 1, 0, 1); return true end
+  end
+  tex:SetTexture(fallback or "Interface\\Icons\\INV_Misc_Bone_Skull_02")
+  pcall(tex.SetTexCoord, tex, 0.07, 0.93, 0.07, 0.93)
+  if npc and id == nil then
+    local queued = false
+    for _, x in ipairs(portraitQueue) do if x == npc then queued = true end end
+    if not queued and not (portraitBusy and portraitBusy.npc == npc) then portraitQueue[#portraitQueue + 1] = npc end
+    resolveNextPortrait()
+  end
+  return false
+end
+
+-- Indication « il y en a d'autres : molette » en bas d'une colonne
+local HINTS = setmetatable({}, { __mode = "k" })
+local function moreHint(v, key, x, w, shown, total, first)
+  HINTS[v] = HINTS[v] or {}
+  local h = HINTS[v][key]
+  if not h then
+    h = text(v, "GameFontHighlightSmall", 11, "medium"); h:SetJustifyH("CENTER")
+    HINTS[v][key] = h
+  end
+  h:ClearAllPoints(); h:SetPoint("BOTTOMLEFT", v, "BOTTOMLEFT", x, 2); h:SetWidth(w)
+  local before, after = first - 1, total - (first - 1) - shown
+  if before <= 0 and after <= 0 then h:Hide() return end
+  h:SetText(string.format("%s%d–%d sur %d  ·  molette pour %s", "", first, first + shown - 1, total,
+    (after > 0 and before > 0) and "défiler" or (after > 0 and "voir la suite" or "remonter")))
+  h:SetTextColor(rgb(accent())); h:Show()
+end
+local function hideHints(v) for _, h in pairs(HINTS[v] or {}) do h:Hide() end end
+
+local function buildInstView(f)
+  local v = CreateFrame("Frame", nil, f.body)
+  v:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
+  v:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", 0, 0)
+  v:EnableMouseWheel(true)
+  v.cards, v.bossRows, v.loot = {}, {}, {}
+  v:SetScript("OnMouseWheel", function(self, delta)
+    local x = GetCursorPosition and GetCursorPosition() or 0
+    local sc = self:GetEffectiveScale() or 1
+    local left = self:GetLeft() or 0
+    local key = "instOff"
+    if hub.instSel then key = (x / sc - left) < 262 and "bossOff" or "lootOff" end
+    hub[key] = math.max(0, (hub[key] or 0) - delta)
+    ns:ShowHub("instances")
+  end)
+  -- Bandeau de la fiche : illustration, portrait, nom du boss
+  v.banner = CreateFrame("Frame", nil, v)
+  v.banner.art = v.banner:CreateTexture(nil, "BACKGROUND"); v.banner.art:SetAllPoints()
+  v.banner.shade = shade(v.banner, "ARTWORK", 0.85, 0.35); v.banner.shade:SetAllPoints()
+  v.banner.ring = v.banner:CreateTexture(nil, "OVERLAY", nil, 1); v.banner.ring:SetSize(62, 62); v.banner.ring:SetPoint("LEFT", 12, 0)
+  v.banner.ring:SetTexture(MEDIA .. "circle")
+  v.banner.portrait = v.banner:CreateTexture(nil, "OVERLAY", nil, 2); v.banner.portrait:SetSize(56, 56); v.banner.portrait:SetPoint("CENTER", v.banner.ring, "CENTER")
+  pcall(v.banner.portrait.SetMask, v.banner.portrait, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  v.banner.name = text(v.banner, "GameFontNormalLarge", 18, "bold"); v.banner.name:SetPoint("TOPLEFT", v.banner.ring, "TOPRIGHT", 12, -10)
+  v.banner.sub = text(v.banner, "GameFontHighlightSmall", 12); v.banner.sub:SetPoint("TOPLEFT", v.banner.name, "BOTTOMLEFT", 0, -6)
+  edge(v.banner, skin().border)
+  v.bossHead = text(v, "GameFontNormal", 14, "bold"); v.bossHead:SetPoint("TOPLEFT", 4, -2)
+  v.questRows = {}
+  v.qinfo = text(v, "GameFontHighlight", 12); v.qinfo:SetJustifyV("TOP"); pcall(v.qinfo.SetSpacing, v.qinfo, 3)
+  v.empty = text(v, "GameFontHighlight", 13); v.empty:SetPoint("TOPLEFT", 274, -110)
+  v:Hide()
+  return v
+end
+
+local function instCard(v, i)
+  local c = v.cards[i]
+  if c then return c end
+  c = CreateFrame("Button", nil, v)
+  c.art = c:CreateTexture(nil, "BACKGROUND"); c.art:SetAllPoints()
+  c.shade = shade(c, "ARTWORK", 0.15, 0.75); c.shade:SetAllPoints()
+  c.band = c:CreateTexture(nil, "ARTWORK", nil, 3); c.band:SetPoint("TOPLEFT"); c.band:SetPoint("TOPRIGHT"); c.band:SetHeight(34)
+  pcall(c.band.SetColorTexture, c.band, 0, 0, 0, 0.35)
+  c.name = text(c, "GameFontNormalLarge", 16, "bold"); c.name:SetPoint("TOPLEFT", 12, -9); c.name:SetPoint("RIGHT", c, "RIGHT", -170, 0)
+  pcall(c.name.SetShadowOffset, c.name, 1, -1)
+  c.tag = text(c, "GameFontHighlightSmall", 11, "medium"); c.tag:SetPoint("TOPRIGHT", -12, -12); c.tag:SetJustifyH("RIGHT")
+  c.lvl = text(c, "GameFontHighlightSmall", 12, "medium"); c.lvl:SetPoint("BOTTOMLEFT", 12, 9)
+  c.ups = text(c, "GameFontHighlightSmall", 12, "medium"); c.ups:SetPoint("BOTTOMRIGHT", -12, 9); c.ups:SetJustifyH("RIGHT")
+  for _, t in ipairs({ c.name, c.tag, c.lvl, c.ups }) do pcall(t.SetShadowOffset, t, 1, -1) end
+  c:SetScript("OnEnter", function(self)
+    edge(self, accent(), 1)
+    if not self.info then return end
+    local x = self.info
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(x.name, 1, 0.86, 0.45)
+    GameTooltip:AddLine(string.format("%s · niveau %s · %d joueurs", x.raid and "Raid" or "Donjon", x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max), x.size), 0.85, 0.88, 0.92)
+    GameTooltip:AddLine(string.format("%d objets · %d améliorations pour toi", x.count, x.ups), 0.85, 0.88, 0.92)
+    local qn, qd = ns:InstanceQuestCount(x.zid)
+    if qn > 0 then GameTooltip:AddLine(string.format("%d quêtes pour ton camp · %d rendues", qn, qd), 0.85, 0.88, 0.92) end
+    if not x.open then GameTooltip:AddLine("Ouverture : " .. ns.OpenDateText(x.date), 1, 0.6, 0.25) end
+    GameTooltip:AddLine("Clic : boss, butin et quêtes", 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+  end)
+  c:SetScript("OnLeave", function(self) edge(self, skin().border, 1); GameTooltip:Hide() end)
+  c:SetScript("OnClick", function(self)
+    if not self.zid then return end
+    hub.instSel = self.zid; hub.instTab = "boss"; hub.instBoss = false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0
+    resetScroll(); ns:ShowHub("instances")
+  end)
+  v.cards[i] = c
+  return c
+end
+
+local function bossRow(v, i)
+  local r = v.bossRows[i]
+  if r then return r end
+  r = CreateFrame("Button", nil, v)
+  r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
+  r.bar = r:CreateTexture(nil, "ARTWORK"); r.bar:SetPoint("TOPLEFT"); r.bar:SetPoint("BOTTOMLEFT"); r.bar:SetWidth(3)
+  r.ring = r:CreateTexture(nil, "ARTWORK", nil, 1); r.ring:SetTexture(MEDIA .. "circle"); r.ring:SetSize(40, 40); r.ring:SetPoint("LEFT", 10, 0)
+  r.icon = r:CreateTexture(nil, "ARTWORK", nil, 2); r.icon:SetSize(36, 36); r.icon:SetPoint("CENTER", r.ring, "CENTER")
+  pcall(r.icon.SetMask, r.icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  r.name = text(r, "GameFontHighlight", 13, "medium"); r.name:SetPoint("TOPLEFT", r.ring, "TOPRIGHT", 10, -3); r.name:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+  r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
+  r:SetScript("OnEnter", function(self) if not self.sel then pcall(self.bg.SetColorTexture, self.bg, rgb(skin().hover)) end end)
+  r:SetScript("OnLeave", function(self) if not self.sel then pcall(self.bg.SetColorTexture, self.bg, rgb(skin().row)) end end)
+  r:SetScript("OnClick", function(self) hub.instBoss = self.npc; hub.lootOff = 0; ns:ShowHub("instances") end)
+  v.bossRows[i] = r
+  return r
+end
+
+local function lootCell(v, i)
+  local c = v.loot[i]
+  if c then return c end
+  c = CreateFrame("Button", nil, v)
+  c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  c.bg = c:CreateTexture(nil, "BACKGROUND"); c.bg:SetAllPoints()
+  c.qb = c:CreateTexture(nil, "ARTWORK"); c.qb:SetSize(38, 38); c.qb:SetPoint("LEFT", 6, 0)
+  c.icon = c:CreateTexture(nil, "ARTWORK", nil, 1); c.icon:SetSize(34, 34); c.icon:SetPoint("CENTER", c.qb, "CENTER")
+  pcall(c.icon.SetTexCoord, c.icon, 0.07, 0.93, 0.07, 0.93)
+  c.name = text(c, "GameFontHighlight", 13, "medium"); c.name:SetPoint("TOPLEFT", c.qb, "TOPRIGHT", 10, -3); c.name:SetPoint("RIGHT", c, "RIGHT", -62, 0)
+  pcall(c.name.SetWordWrap, c.name, false)
+  c.sub = text(c, "GameFontHighlightSmall", 11); c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3); c.sub:SetPoint("RIGHT", c, "RIGHT", -62, 0)
+  pcall(c.sub.SetWordWrap, c.sub, false)
+  c.gain = text(c, "GameFontHighlight", 13, "bold"); c.gain:SetPoint("RIGHT", -10, 0); c.gain:SetJustifyH("RIGHT")
+  c:SetScript("OnEnter", function(self)
+    pcall(self.bg.SetColorTexture, self.bg, rgb(skin().hover))
+    if not self.data then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.data.id)
+    GameTooltip:AddLine("Ctrl + clic : essayer · Maj + clic : lien · clic droit : liste de souhaits", 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
+  end)
+  c:SetScript("OnLeave", function(self) pcall(self.bg.SetColorTexture, self.bg, rgb(skin().row)); GameTooltip:Hide() end)
+  c:SetScript("OnClick", function(self, button) rowOnClick(self, button) end)
+  v.loot[i] = c
+  return c
+end
+
+-- Vue « cartes » : une carte illustrée par instance
+local function drawInstCards(v, list)
+  hideHints(v)
+  for _, r in ipairs(v.questRows) do r:Hide() end
+  v.qinfo:Hide()
+  for _, c in ipairs(v.cards) do c:Hide() end
+  for _, r in ipairs(v.bossRows) do r:Hide() end
+  for _, c in ipairs(v.loot) do c:Hide() end
+  v.banner:Hide(); v.bossHead:Hide(); v.empty:Hide()
+  local W = v:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W end
+  local H = v:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 440 end
+  H = H - 20 -- place pour l'indication de défilement
+  local gap, ch = 12, 96
+  local cw = math.floor((W - gap - 8) / 2)
+  local perPage = math.max(2, math.floor((H + gap) / (ch + gap)) * 2)
+  local maxOff = math.max(0, math.ceil((#list - perPage) / 2))
+  hub.instOff = math.min(hub.instOff or 0, maxOff)
+  local first = (hub.instOff or 0) * 2 + 1
+  local lvl = UnitLevel("player") or 60
+  local n = 0
+  for i = first, math.min(#list, first + perPage - 1) do
+    local x = list[i]
+    n = n + 1
+    local c = instCard(v, n)
+    local col, row = (n - 1) % 2, math.floor((n - 1) / 2)
+    c:ClearAllPoints(); c:SetSize(cw, ch); c:SetPoint("TOPLEFT", v, "TOPLEFT", col * (cw + gap), -row * (ch + gap))
+    c.zid, c.info = x.zid, x
+    setInstArt(c.art, x.zid, cw, ch)
+    c.name:SetText(x.name); c.name:SetTextColor(1, 0.86, 0.45)
+    local qn, qd = ns:InstanceQuestCount(x.zid)
+    c.tag:SetText((x.raid and ("Raid · " .. x.size) or "Donjon") .. (qn > 0 and string.format("  ·  %s%d/%d quêtes|r", qd == qn and "|cff59ff70" or "|cffffd100", qd, qn) or ""))
+    c.tag:SetTextColor(0.85, 0.88, 0.92)
+    local forMe = x.open and lvl >= x.min - 2 and lvl <= x.max + 2
+    c.lvl:SetText("niv. " .. (x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max))); c.lvl:SetTextColor(forMe and 0.55 or 0.9, forMe and 1 or 0.9, forMe and 0.6 or 0.9)
+    if not x.open then c.ups:SetText(ns.OpenDateText(x.date)); c.ups:SetTextColor(1, 0.6, 0.25)
+    elseif x.ups > 0 then c.ups:SetText(string.format("%d amélioration%s · max +%.0f", x.ups, x.ups > 1 and "s" or "", x.best)); c.ups:SetTextColor(0.35, 1, 0.45)
+    else c.ups:SetText(x.count .. " objets"); c.ups:SetTextColor(0.8, 0.82, 0.86) end
+    edge(c, skin().border)
+    c:Show()
+  end
+  moreHint(v, "cards", 0, W, n, #list, first)
+  if #list == 0 then v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", 4, -8); v.empty:SetText("Aucune instance."); v.empty:Show() end
+  v:Show()
+end
+
+-- Vue « boss » : liste des boss à gauche, bandeau et butin en deux colonnes à droite
+local function drawInstBosses(v, zid, bosses, keep)
+  hideHints(v)
+  for _, r in ipairs(v.questRows) do r:Hide() end
+  v.qinfo:Hide()
+  for _, c in ipairs(v.cards) do c:Hide() end
+  for _, r in ipairs(v.bossRows) do r:Hide() end
+  for _, c in ipairs(v.loot) do c:Hide() end
+  v.empty:Hide()
+  local W = v:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W end
+  local H = v:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 440 end
+  H = H - 20 -- place pour l'indication de défilement
+  local LW, RX = 250, 262
+  local s = skin()
+  v.bossHead:SetText("Boss"); v.bossHead:SetTextColor(rgb(s.text)); v.bossHead:Show()
+  local sel
+  for _, g in ipairs(bosses) do if g.npc == hub.instBoss then sel = g end end
+  sel = sel or bosses[1]
+  local rh = 54
+  local perPage = math.max(1, math.floor((H - 26) / (rh + 4)))
+  hub.bossOff = math.min(hub.bossOff or 0, math.max(0, #bosses - perPage))
+  local n = 0
+  for i = (hub.bossOff or 0) + 1, math.min(#bosses, (hub.bossOff or 0) + perPage) do
+    local g = bosses[i]
+    n = n + 1
+    local r = bossRow(v, n)
+    r:ClearAllPoints(); r:SetSize(LW, rh); r:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -26 - (n - 1) * (rh + 4))
+    r.npc, r.sel = g.npc, g == sel
+    local ups, bestX = 0, nil
+    for _, x in ipairs(g.items) do
+      if x.wear and x.gain > 0.05 then ups = ups + 1 end
+      if not bestX or (x.wear and x.gain > (bestX.gain or 0)) or (bestX.d.ilvl or 0) < (x.d.ilvl or 0) and not (bestX.wear and bestX.gain > 0.05) then bestX = x end
+    end
+    setBossPortrait(r.icon, g.npc, bestX and itemIcon(bestX.d.id) or nil)
+    pcall(r.ring.SetVertexColor, r.ring, rgb(r.sel and accent() or s.border))
+    r.name:SetText(g.name); r.name:SetTextColor(rgb(r.sel and accent() or s.text))
+    r.sub:SetText(string.format("%d objet%s%s", #g.items, #g.items > 1 and "s" or "", ups > 0 and string.format(" · |cff59ff70%d pour toi|r", ups) or ""))
+    r.sub:SetTextColor(rgb(s.muted))
+    pcall(r.bg.SetColorTexture, r.bg, rgb(r.sel and s.hover or s.row))
+    pcall(r.bar.SetColorTexture, r.bar, rgb(accent())); r.bar:SetShown(r.sel)
+    r:Show()
+  end
+  moreHint(v, "left", 0, LW, n, #bosses, (hub.bossOff or 0) + 1)
+  -- Bandeau
+  local b = v.banner
+  b:ClearAllPoints(); b:SetPoint("TOPLEFT", v, "TOPLEFT", RX, 0); b:SetSize(W - RX, 82)
+  setInstArt(b.art, zid, W - RX, 82)
+  edge(b, s.border)
+  if not sel then
+    b:Hide(); v.empty:SetText("Aucun boss connu ici."); v.empty:Show(); v:Show(); return
+  end
+  local items = keep(sel.items)
+  table.sort(items, function(a, c)
+    local ga, gc = a.wear and a.gain > 0.05, c.wear and c.gain > 0.05
+    if ga ~= gc then return ga end
+    if ga and a.gain ~= c.gain then return a.gain > c.gain end
+    if (a.wear and true or false) ~= (c.wear and true or false) then return a.wear and true or false end
+    return (a.d.ilvl or 0) > (c.d.ilvl or 0)
+  end)
+  local top = items[1] or sel.items[1]
+  setBossPortrait(b.portrait, sel.npc, top and itemIcon(top.d.id) or nil)
+  pcall(b.ring.SetVertexColor, b.ring, rgb(accent()))
+  b.name:SetText(sel.name); b.name:SetTextColor(1, 0.86, 0.45)
+  local ups = 0
+  for _, x in ipairs(sel.items) do if x.wear and x.gain > 0.05 then ups = ups + 1 end end
+  b.sub:SetText(string.format("%d objet%s%s", #sel.items, #sel.items > 1 and "s" or "", ups > 0 and string.format("  ·  |cff59ff70%d amélioration%s pour toi|r", ups, ups > 1 and "s" or "") or "  ·  rien pour ta spé"))
+  b.sub:SetTextColor(0.85, 0.88, 0.92)
+  b:Show()
+  -- Butin en deux colonnes
+  local gap, chh = 8, 50
+  local cw = math.floor((W - RX - gap) / 2)
+  local rowsVis = math.max(1, math.floor((H - 94 + gap) / (chh + gap)))
+  local perPage = rowsVis * 2
+  hub.lootOff = math.min(hub.lootOff or 0, math.max(0, math.ceil((#items - perPage) / 2)))
+  local first = (hub.lootOff or 0) * 2 + 1
+  n = 0
+  for i = first, math.min(#items, first + perPage - 1) do
+    local x = items[i]
+    n = n + 1
+    local c = lootCell(v, n)
+    local col, row = (n - 1) % 2, math.floor((n - 1) / 2)
+    c:ClearAllPoints(); c:SetSize(cw, chh); c:SetPoint("TOPLEFT", v, "TOPLEFT", RX + col * (cw + gap), -94 - row * (chh + gap))
+    c.data = { id = x.d.id }
+    local name, q = itemName(x.d.id)
+    local qc = QCOLOR[q or x.d.q or 1] or QCOLOR[1]
+    c.icon:SetTexture(itemIcon(x.d.id))
+    pcall(c.qb.SetColorTexture, c.qb, qc[1], qc[2], qc[3], 0.9)
+    c.name:SetText(name); c.name:SetTextColor(qc[1], qc[2], qc[3])
+    local slotTxt = x.d.loc and _G[x.d.loc] or nil
+    local sub
+    if C_Item and C_Item.GetItemInfoInstant then
+      local ok, _, _, subType = pcall(C_Item.GetItemInfoInstant, x.d.id)
+      if ok and ns.isStr(subType) and subType ~= "" and subType ~= slotTxt then sub = subType end
+    end
+    local parts = {}
+    if ns.isStr(slotTxt) then parts[#parts + 1] = slotTxt end
+    if sub then parts[#parts + 1] = sub end
+    parts[#parts + 1] = "iLvl " .. (x.d.ilvl or 0)
+    local subLine = table.concat(parts, ", ")
+    if not x.wear then subLine = subLine .. " · |cff999999autre classe|r"
+    elseif not ns:IsOpen(x.d) then subLine = subLine .. " · |cffff8000" .. ns.OpenDateText(x.d) .. "|r" end
+    c.sub:SetText(subLine); c.sub:SetTextColor(rgb(s.muted))
+    if x.wear and x.gain > 0.05 then c.gain:SetText(string.format("+%.0f %%", x.pct)); c.gain:SetTextColor(0.35, 1, 0.45); c.gain:Show() else c.gain:Hide() end
+    pcall(c.bg.SetColorTexture, c.bg, rgb(s.row))
+    c:Show()
+  end
+  moreHint(v, "right", RX, W - RX, n, #items, first)
+  if #items == 0 then v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -100); v.empty:SetText(hub.instMine and "Rien chez ce boss n'améliore ta spé." or "Aucun objet connu."); v.empty:Show() end
+  v:Show()
+end
+
+
+-- Vue « quêtes » : liste à gauche (état, niveau, qui la donne), détail et récompenses à droite
+local QSTATE = {
+  log = { "Dans ton journal", { 1, 0.82, 0 }, "Interface\\GossipFrame\\ActiveQuestIcon" },
+  ok = { "À prendre", { 0.35, 1, 0.45 }, "Interface\\GossipFrame\\AvailableQuestIcon" },
+  pre = { "Quête préalable à faire", { 1, 0.6, 0.25 }, "Interface\\GossipFrame\\AvailableQuestIcon" },
+  low = { "Niveau trop bas", { 1, 0.4, 0.4 }, "Interface\\GossipFrame\\AvailableQuestIcon" },
+  done = { "Rendue", { 0.55, 0.58, 0.62 }, "Interface\\RaidFrame\\ReadyCheck-Ready" },
+}
+local function questRow(v, i)
+  local r = v.questRows[i]
+  if r then return r end
+  r = CreateFrame("Button", nil, v)
+  r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
+  r.bar = r:CreateTexture(nil, "ARTWORK"); r.bar:SetPoint("TOPLEFT"); r.bar:SetPoint("BOTTOMLEFT"); r.bar:SetWidth(3)
+  r.icon = r:CreateTexture(nil, "ARTWORK", nil, 1); r.icon:SetSize(18, 18); r.icon:SetPoint("LEFT", 10, 0)
+  r.name = text(r, "GameFontHighlight", 12, "medium"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 4); r.name:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+  pcall(r.name.SetWordWrap, r.name, false)
+  r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2); r.sub:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+  pcall(r.sub.SetWordWrap, r.sub, false)
+  r:SetScript("OnEnter", function(self) if not self.sel then pcall(self.bg.SetColorTexture, self.bg, rgb(skin().hover)) end end)
+  r:SetScript("OnLeave", function(self) if not self.sel then pcall(self.bg.SetColorTexture, self.bg, rgb(skin().row)) end end)
+  r:SetScript("OnClick", function(self) hub.instQuest = self.qid; hub.lootOff = 0; ns:ShowHub("instances") end)
+  v.questRows[i] = r
+  return r
+end
+
+local function drawInstQuests(v, zid, quests, keep)
+  hideHints(v)
+  for _, c in ipairs(v.cards) do c:Hide() end
+  for _, r in ipairs(v.bossRows) do r:Hide() end
+  for _, r in ipairs(v.questRows) do r:Hide() end
+  for _, c in ipairs(v.loot) do c:Hide() end
+  v.empty:Hide(); v.qinfo:Hide()
+  local W = v:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W end
+  local H = v:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 440 end
+  H = H - 20 -- place pour l'indication de défilement
+  local LW, RX = 250, 262
+  local s = skin()
+  local done = 0
+  for _, q in ipairs(quests) do if q.done then done = done + 1 end end
+  v.bossHead:SetText(string.format("Quêtes  |cff9a9a9a%d/%d rendues|r", done, #quests)); v.bossHead:SetTextColor(rgb(s.text)); v.bossHead:Show()
+  local sel
+  for _, q in ipairs(quests) do if q.qid == hub.instQuest then sel = q end end
+  sel = sel or quests[1]
+  local rh = 40
+  local perPage = math.max(1, math.floor((H - 26) / (rh + 3)))
+  hub.bossOff = math.min(hub.bossOff or 0, math.max(0, #quests - perPage))
+  local n = 0
+  for i = (hub.bossOff or 0) + 1, math.min(#quests, (hub.bossOff or 0) + perPage) do
+    local q = quests[i]
+    n = n + 1
+    local r = questRow(v, n)
+    r:ClearAllPoints(); r:SetSize(LW, rh); r:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -26 - (n - 1) * (rh + 3))
+    r.qid, r.sel = q.qid, q == sel
+    local st = QSTATE[q.state] or QSTATE.ok
+    r.icon:SetTexture(st[3]); pcall(r.icon.SetDesaturated, r.icon, q.state == "low" or q.state == "pre")
+    r.name:SetText(q.name); r.name:SetTextColor(rgb(r.sel and accent() or (q.done and s.muted or s.text)))
+    local ups = 0
+    for _, x in ipairs(q.items or {}) do if x.wear and x.gain > 0.05 then ups = ups + 1 end end
+    r.sub:SetText(string.format("%sniv. %d|r%s%s%s", q.state == "low" and "|cffff6666" or "", q.level or 0,
+      (q.chain and q.step) and string.format("  ·  étape %d/%d", q.step, #q.chain) or "",
+      q.npcName and ("  ·  " .. q.npcName) or "", ups > 0 and "  ·  |cff59ff70récompense pour toi|r" or ""))
+    r.sub:SetTextColor(rgb(s.muted))
+    pcall(r.bg.SetColorTexture, r.bg, rgb(r.sel and s.hover or s.row))
+    pcall(r.bar.SetColorTexture, r.bar, rgb(accent())); r.bar:SetShown(r.sel)
+    r:Show()
+  end
+  moreHint(v, "left", 0, LW, n, #quests, (hub.bossOff or 0) + 1)
+  local b = v.banner
+  b:ClearAllPoints(); b:SetPoint("TOPLEFT", v, "TOPLEFT", RX, 0); b:SetSize(W - RX, 82)
+  setInstArt(b.art, zid, W - RX, 82)
+  edge(b, s.border)
+  if not sel then
+    b:Hide(); v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", v, "TOPLEFT", 4, -30)
+    v.empty:SetText("Aucune quête connue pour cette instance."); v.empty:Show(); v:Show(); return
+  end
+  local st = QSTATE[sel.state] or QSTATE.ok
+  b.portrait:SetTexture(st[3]); pcall(b.portrait.SetTexCoord, b.portrait, 0, 1, 0, 1)
+  pcall(b.ring.SetVertexColor, b.ring, rgb(st[2]))
+  b.name:SetText(sel.name); b.name:SetTextColor(1, 0.86, 0.45)
+  b.sub:SetText(string.format("|cff%02x%02x%02x%s|r  ·  niveau %d%s", math.floor(st[2][1] * 255), math.floor(st[2][2] * 255), math.floor(st[2][3] * 255), st[1], sel.level or 0,
+    (sel.req or 0) > 0 and ("  ·  requis " .. sel.req) or ""))
+  b.sub:SetTextColor(0.85, 0.88, 0.92)
+  b:Show()
+  -- Détail : qui la donne, préalables, objectif
+  local lines = {}
+  if sel.npcName then
+    local z = sel.npcZone and ns.ZoneName and ns.ZoneName(sel.npcZone)
+    lines[#lines + 1] = "|cff9a9a9aDonnée par|r  " .. sel.npcName .. (z and ("  (" .. z .. ")") or "")
+  end
+  if sel.preNames and #sel.preNames > 0 then
+    local t = {}
+    for _, p in ipairs(sel.preNames) do t[#t + 1] = (p.done and "|cff59ff70" or "|cffff9a40") .. p.name .. "|r" end
+    lines[#lines + 1] = "|cff9a9a9aAvant|r  " .. table.concat(t, ", ")
+  end
+  if sel.chain and sel.step then
+    local done = 0
+    for _, c in ipairs(sel.chain) do if c.done then done = done + 1 end end
+    local t = {}
+    for _, c in ipairs(sel.chain) do
+      t[#t + 1] = (c.cur and "|cffffd100► " or (c.done and "|cff59ff70✓ " or "|cff8a8f98")) .. c.name .. "|r"
+    end
+    lines[#lines + 1] = string.format("|cff9a9a9aSuite de quêtes|r  étape %d sur %d  ·  %d faite%s", sel.step, #sel.chain, done, done > 1 and "s" or "")
+    lines[#lines + 1] = table.concat(t, "  ›  ")
+  end
+  if ns.isStr(sel.obj) and sel.obj ~= "" then lines[#lines + 1] = "|cff9a9a9aObjectif|r  " .. sel.obj end
+  v.qinfo:ClearAllPoints(); v.qinfo:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -94); v.qinfo:SetWidth(W - RX - 8)
+  v.qinfo:SetText(table.concat(lines, "\n")); v.qinfo:SetTextColor(rgb(s.text)); v.qinfo:Show()
+  local th = v.qinfo:GetStringHeight(); th = (ns.isNum(th) and th > 0) and th or (#lines * 16)
+  -- Récompenses
+  local items = keep(sel.items or {})
+  local y0 = 94 + th + 14
+  local gap, chh = 8, 50
+  local cw = math.floor((W - RX - gap) / 2)
+  local rowsVis = math.max(1, math.floor((H - y0 + gap) / (chh + gap)))
+  n = 0
+  for i = 1, math.min(#items, rowsVis * 2) do
+    local x = items[i]
+    n = n + 1
+    local c = lootCell(v, n)
+    local col, row = (n - 1) % 2, math.floor((n - 1) / 2)
+    c:ClearAllPoints(); c:SetSize(cw, chh); c:SetPoint("TOPLEFT", v, "TOPLEFT", RX + col * (cw + gap), -y0 - row * (chh + gap))
+    c.data = { id = x.d.id }
+    local name, q = itemName(x.d.id)
+    local qc = QCOLOR[q or x.d.q or 1] or QCOLOR[1]
+    c.icon:SetTexture(itemIcon(x.d.id)); pcall(c.qb.SetColorTexture, c.qb, qc[1], qc[2], qc[3], 0.9)
+    c.name:SetText(name); c.name:SetTextColor(qc[1], qc[2], qc[3])
+    local slotTxt = x.d.loc and _G[x.d.loc] or nil
+    c.sub:SetText((ns.isStr(slotTxt) and (slotTxt .. ", ") or "") .. "iLvl " .. (x.d.ilvl or 0) .. (x.wear and "" or " · |cff999999autre classe|r"))
+    c.sub:SetTextColor(rgb(s.muted))
+    if x.wear and x.gain > 0.05 then c.gain:SetText(string.format("+%.0f %%", x.pct)); c.gain:SetTextColor(0.35, 1, 0.45); c.gain:Show() else c.gain:Hide() end
+    pcall(c.bg.SetColorTexture, c.bg, rgb(s.row))
+    c:Show()
+  end
+  if #items == 0 then
+    v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -y0)
+    v.empty:SetText("|cff9a9a9aPas de récompense d'équipement connue.|r"); v.empty:Show()
+  end
+  v:Show()
+end
+
+PAGE_FUNCS.instances = function()
+  clearToolbar()
+  if hub.instSel then
+    -- Fiche d'une instance, façon journal des donjons : onglets Boss / Quêtes / Butin, boss choisi à gauche de son butin
+    local zid = hub.instSel
+    local info = ns.INSTANCE_INFO[zid]
+    local groups = ns:InstanceContent(zid)
+    local bosses, quests = {}, {}
+    for _, g in ipairs(groups) do if g.kind == "boss" then bosses[#bosses + 1] = g else quests[#quests + 1] = g end end
+    -- Boss d'abord (plus gros butin en tête), monstres sans nom à la fin
+    local function upCount(items) local n = 0 for _, x in ipairs(items) do if x.wear and x.gain > 0.05 then n = n + 1 end end return n end
+    hub.pageTitle:SetText(ns.InstanceName(zid))
+    local lvl = info and (info[1] == info[2] and tostring(info[1]) or (info[1] .. "-" .. info[2])) or "?"
+    local open = true
+    for _, x in ipairs(ns:InstanceList()) do if x.zid == zid then open = x.open; if not x.open then lvl = lvl .. " · " .. ns.OpenDateText(x.date) end end end
+    hub.pageSub:SetText(string.format("%s · niveau %s · %d joueurs · %d boss · %d quêtes. En vert : ce qui t'améliore pour ta spé.",
+      (ns.INSTANCES[zid] == 2 or (info and info[3] > 5)) and "Raid" or "Donjon", lvl, info and info[3] or 5, #bosses, math.max(#quests, (ns:InstanceQuestCount(zid)))))
+    toolButton(1, "← Instances", 90, function() hub.instSel = false; hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end)
+    local tabs = { { "boss", "Boss (" .. #bosses .. ")" }, { "quests", "Quêtes (" .. math.max(#quests, (ns:InstanceQuestCount(zid))) .. ")" }, { "loot", "Tout le butin" } }
+    for i, t in ipairs(tabs) do
+      toolButton(i + 1, t[2], 80, function() hub.instTab = t[1]; hub.instBoss = false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0; resetScroll(); ns:ShowHub("instances") end, hub.instTab == t[1])
+    end
+    toolButton(#tabs + 2, "Pour moi", 70, function() hub.instMine = not hub.instMine; ns:ShowHub("instances") end, hub.instMine)
+    local function keep(items)
+      if not hub.instMine then return items end
+      local f = {}
+      for _, x in ipairs(items) do if x.wear and x.gain > 0.05 then f[#f + 1] = x end end
+      return f
+    end
+    local list = {}
+    if hub.instTab == "quests" then
+      hub.scroll:Hide()
+      for _, r in ipairs(hub.rows) do r:Hide() end
+      hub.instView = hub.instView or buildInstView(hub)
+      drawInstQuests(hub.instView, zid, ns:InstanceQuests(zid), keep)
+      do return end
+      for _, q in ipairs(quests) do
+        local items = keep(q.items)
+        if #items > 0 or not hub.instMine then
+          local inLog = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(q.qid)
+          list[#list + 1] = { header = q.name .. (q.done and "  ·  faite" or (inLog and "  ·  dans ton journal" or "")), count = #items }
+          itemEntries(list, items, 12, "Récompense · ")
+        end
+      end
+    elseif hub.instTab == "loot" then
+      local all = {}
+      for _, g in ipairs(groups) do for _, x in ipairs(keep(g.items)) do x.from = g.name; all[#all + 1] = x end end
+      table.sort(all, function(a, b)
+        if a.wear ~= b.wear then return a.wear end
+        if a.gain ~= b.gain then return a.gain > b.gain end
+        return a.d.ilvl > b.d.ilvl
+      end)
+      for i, x in ipairs(all) do
+        if i > 200 then break end
+        itemEntries(list, { x }, 1, x.from .. " · ")
+      end
+    elseif (hub.instTab or "boss") == "boss" then
+      hub.scroll:Hide()
+      for _, r in ipairs(hub.rows) do r:Hide() end
+      hub.instView = hub.instView or buildInstView(hub)
+      drawInstBosses(hub.instView, zid, bosses, keep)
+      return
+    elseif hub.instBoss then
+      -- Butin d'un boss
+      for _, g in ipairs(bosses) do
+        if g.npc == hub.instBoss then
+          list[#list + 1] = { title = "← Tous les boss", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bone_Skull_02", sub = g.name,
+            onClick = function() hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end }
+          list[#list + 1] = { header = g.name, count = #keep(g.items) }
+          itemEntries(list, keep(g.items), 60)
+        end
+      end
+    else
+      -- Liste des boss : nombre d'objets, améliorations, meilleur gain
+      for _, g in ipairs(bosses) do
+        local ups, best = upCount(g.items), 0
+        for _, x in ipairs(g.items) do if x.wear and x.gain > best then best = x.gain end end
+        if ups > 0 or not hub.instMine then
+          list[#list + 1] = { key = "boss:" .. g.npc, title = g.name, quality = 1, icon = "Interface\\Icons\\INV_Misc_Bone_Skull_02",
+            titleColor = ups > 0 and { 0.3, 1, 0.4 } or nil,
+            sub = string.format("%d objet%s · %d pour toi", #g.items, #g.items > 1 and "s" or "", ups),
+            right = ups > 0 and string.format("+%.1f", best) or "", rightColor = { 0.12, 1, 0.2 },
+            right2 = ups > 0 and "meilleur gain" or "",
+            tip = "Clic : butin de ce boss",
+            onClick = function() hub.instBoss = g.npc; resetScroll(); ns:ShowHub("instances") end }
+        end
+      end
+    end
+    showRows(list, hub.instMine and "Rien ici n'améliore ta spé." or "Aucun objet connu ici.")
+    return
+  end
+  hub.pageTitle:SetText("Donjons et raids")
+  hub.pageSub:SetText("Niveaux, ouverture et objets qui t'améliorent. Clic : butin par boss et quêtes.")
+  local filters = { { "level", "À mon niveau" }, { "d", "Donjons" }, { "r", "Raids" }, { "soon", "À venir" } }
+  for i, f in ipairs(filters) do
+    toolButton(i, f[2], 80, function() hub.instFilter = f[1]; hub.instOff = 0; resetScroll(); ns:ShowHub("instances") end, hub.instFilter == f[1])
+  end
+  local lvl = UnitLevel("player") or 60
+  local list, cards = {}, {}
+  local q = hub.query and ns.Fold(hub.query) or ""
+  for _, x in ipairs(ns:InstanceList()) do
+    local keep
+    if hub.instFilter == "level" then keep = x.open and lvl >= x.min - 3 and lvl <= x.max + 3
+    elseif hub.instFilter == "d" then keep = not x.raid
+    elseif hub.instFilter == "r" then keep = x.raid
+    else keep = not x.open end
+    if keep and (q == "" or ns.Fold(x.name):find(q, 1, true)) then list[#list + 1] = instanceEntry(x); cards[#cards + 1] = x end
+  end
+  if hub.instFilter == "r" or hub.instFilter == "soon" then
+    for _, a in ipairs(ns.ANNOUNCED_RAIDS or {}) do
+      list[#list + 1] = { key = "ann:" .. a.name, title = a.name, quality = 1, titleColor = { 1, 0.55, 0.2 }, icon = INST_ICON.soon,
+        sub = string.format("Raid · %d joueurs · %s · %s", a.size, a.where, ns.OpenDateText(a.date)),
+        right2 = "butin pas encore dans les fichiers du jeu" }
+    end
+  end
+  -- Raids annoncés sans butin : liste classique ; sinon les cartes illustrées
+  if #list == #cards and #cards > 0 then
+    hub.scroll:Hide()
+    for _, r in ipairs(hub.rows) do r:Hide() end
+    hub.instView = hub.instView or buildInstView(hub)
+    drawInstCards(hub.instView, cards)
+    return
+  end
+  showRows(list, hub.instFilter == "level" and "Aucune instance à ton niveau." or "Aucune instance.")
+end
+
+---------------------------------------------------------------------------
+-- Objets des prochaines mises à jour
+---------------------------------------------------------------------------
+PAGE_FUNCS.upcoming = function()
+  clearToolbar()
+  hub.pageTitle:SetText("Prochaines mises à jour")
+  hub.pageSub:SetText("Objets des prochaines mises à jour que ta classe pourra porter, avec leur gain.")
+  toolButton(1, "Seulement mes améliorations", 180, function() hub.upMine = not hub.upMine; resetScroll(); ns:ShowHub("upcoming") end, hub.upMine)
+  local list = {}
+  local cur, n = nil, 0
+  for _, x in ipairs(ns:UpcomingItems()) do
+    if not hub.upMine or x.gain > 0.05 then
+      if x.d.date ~= cur then
+        cur = x.d.date
+        list[#list + 1] = { header = (cur == ns.LATER_DATE) and "Prochaine mise à jour (date non annoncée)" or ("Ouverture " .. ns.OpenDateText(cur)) }
+        n = 0
+      end
+      n = n + 1
+      if n <= 120 then
+        local e = { id = x.d.id, sub = "niv. " .. (x.d.req or 1) .. " · " .. ns:SourceText(x.d) }
+        if x.gain > 0.05 then
+          e.right, e.rightColor, e.right2, e.pct = string.format("+%.1f", x.gain), { 0.12, 1, 0.2 }, string.format("+%.0f %%", x.pct), x.pct
+        end
+        list[#list + 1] = e
+      end
+    end
+  end
+  showRows(list, "Rien d'annoncé qui t'améliore pour l'instant.")
+end
+
+---------------------------------------------------------------------------
+-- Monstres rares vus (toi et ta guilde)
+---------------------------------------------------------------------------
+PAGE_FUNCS.rares = function()
+  clearToolbar()
+  hub.pageTitle:SetText("Monstres rares et trésors")
+  hub.rareTab = hub.rareTab or "zone"
+  hub.rareOpen = hub.rareOpen or {}
+  local function tab(i, key, label)
+    toolButton(i, label, 90, function() hub.rareTab = key; ns:ShowHub("rares") end, hub.rareTab == key)
+  end
+  local seenN = 0
+  for _ in pairs(ns:RareLog()) do seenN = seenN + 1 end
+  tab(1, "zone", "Ma zone"); tab(2, "level", "Mon niveau"); tab(3, "all", "Tous"); tab(4, "seen", "Vus (" .. seenN .. ")")
+  toolButton(5, ns:Opt("rareAlert") and "Alertes activées" or "Alertes coupées", 120, function()
+    ns.opts.rareAlert = not ns.opts.rareAlert; ns:ShowHub("rares") end, nil)
+  toolButton(6, ns:Opt("rareShare") and "Partage guilde activé" or "Partage guilde coupé", 120, function()
+    ns.opts.rareShare = not ns.opts.rareShare; ns:ShowHub("rares") end, nil)
+  fitToolbar()
+  if hub.rareTab ~= "seen" then
+    local rares = ns:RareList(hub.rareTab)
+    local total = 0
+    for _ in pairs(ns.RARES_DB or {}) do total = total + 1 end
+    hub.pageSub:SetText(string.format("%d rares sur %d. Clic : butin, positions et repère sur la carte. En vert : ce qui t'améliore.", #rares, total))
+    local log = ns:RareLog()
+    local list, lastZone = {}, nil
+    for _, r in ipairs(rares) do
+      local zn = ns:RareZoneName(r)
+      if hub.rareTab ~= "zone" and zn ~= lastZone then
+        local n = 0
+        for _, o in ipairs(rares) do if ns:RareZoneName(o) == zn then n = n + 1 end end
+        list[#list + 1] = { header = zn, count = n }
+        lastZone = zn
+      end
+      local ups = ns:UpgradesAmong(table.concat(r.drops, ","), 3)
+      local seen = log[r.id] or log[tostring(r.id)]
+      local isOpen = hub.rareOpen[r.id]
+      local lvl = r.lo == r.hi and tostring(r.lo) or (r.lo .. "-" .. r.hi)
+      local e = { key = "rdb:" .. r.id, title = r.name, quality = 1, noWish = true,
+        titleColor = r.rank == 2 and { 1, 0.5, 0.15 } or { 0.85, 0.85, 0.85 },
+        icon = r.rank == 2 and "Interface\\Icons\\INV_Misc_Head_Dragon_Bronze" or "Interface\\Icons\\Ability_Hunter_SniperShot",
+        sub = string.format("%s · niv. %s · %s · %d position%s%s", r.rank == 2 and "Rare élite" or "Rare", lvl, zn, #r.pts, #r.pts > 1 and "s" or "",
+          seen and (" · |cff40ff40vu " .. (seen.n or 1) .. " fois|r") or ""),
+        right = ups[1] and string.format("+%.1f", ups[1].gain) or (#r.drops > 0 and (#r.drops .. " objets") or ""),
+        rightColor = ups[1] and { 0.3, 1, 0.4 } or nil,
+        right2 = ups[1] and string.format("+%.0f %% · %d pour toi", ups[1].pct, #ups) or (isOpen and "" or "détail"),
+        tipLines = r.en ~= r.name and { "Nom anglais : " .. r.en, "Clic : butin, positions et repère sur la carte." } or { "Clic : butin, positions et repère sur la carte." },
+        onClick = function()
+          hub.rareOpen[r.id] = not hub.rareOpen[r.id]
+          if hub.rareOpen[r.id] then ns:RareWaypoint(r, 1) end
+          ns:ShowHub("rares")
+        end }
+      list[#list + 1] = e
+      if isOpen then
+        local pts = {}
+        for i, p in ipairs(r.pts) do if i <= 6 then pts[#pts + 1] = string.format("%.1f, %.1f", p[1], p[2]) end end
+        list[#list + 1] = { title = "    Positions connues", quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Map_01",
+          sub = table.concat(pts, "  ·  ") .. (#r.pts > 6 and "  …" or ""), right2 = "repère : 1re position",
+          onClick = function() ns:RareWaypoint(r, 1) end }
+        local gains = {}
+        for _, x in ipairs(ns:UpgradesAmong(table.concat(r.drops, ","), 99)) do gains[x.d.id] = x end
+        for _, d in ipairs(r.drops) do
+          local g = gains[d]
+          list[#list + 1] = { id = d, key = "rdrop:" .. r.id .. ":" .. d, quality = 1, icon = itemIcon(d),
+            titleItem = d, titlePrefix = "    ", title = "    " .. ns:ItemLinkOrName(d), sub = g and string.format("|cff40ff40amélioration pour ta spé : %+.1f (%+.0f %%)|r", g.gain, g.pct) or "butin",
+            right = g and string.format("+%.1f", g.gain) or "", rightColor = g and { 0.3, 1, 0.4 } or nil }
+        end
+        if #r.drops == 0 then list[#list + 1] = { title = "    Butin : rien de notable connu (objets communs).", quality = 1, noWish = true } end
+      end
+    end
+    showRows(list, hub.rareTab == "zone" and "Aucun rare connu sur cette carte. Essaie « Mon niveau » ou « Tous »." or "Aucun rare.")
+    return
+  end
+  hub.pageSub:SetText("Rares vus, du plus récent au plus ancien. Ta guilde reçoit tes alertes avec la position.")
+  local rows = {}
+  for key, r in pairs(ns:RareLog()) do rows[#rows + 1] = { key = key, r = r } end
+  table.sort(rows, function(a, b) return (a.r.t or 0) > (b.r.t or 0) end)
+  local list = {}
+  for _, x in ipairs(rows) do
+    local r = x.r
+    local npc = tonumber(x.key)
+    local loot = npc and ns.NPC_LOOT and ns.NPC_LOOT[npc]
+    local ups = loot and ns:UpgradesAmong(loot, 1) or {}
+    local pos = (r.x and r.y) and string.format(" (%.1f, %.1f)", r.x, r.y) or ""
+    list[#list + 1] = { key = "rare:" .. tostring(x.key), title = r.name or "?", quality = 1, titleColor = { 1, 0.55, 0.2 },
+      icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Bronze",
+      sub = (r.zone or "?") .. pos .. (r.by and (" · signalé par " .. r.by) or "") .. " · vu " .. (r.n or 1) .. " fois",
+      right = r.t and date("%d/%m %H:%M", r.t) or "", right2 = ups[1] and string.format("butin : +%.0f %%", ups[1].pct) or "",
+      id = nil, tip = ups[1] and ("Butin utile : " .. ns:ItemLinkOrName(ups[1].d.id)) or nil }
+  end
+  local tr = {}
+  for _, r in pairs(ns.db.treasures or {}) do tr[#tr + 1] = r end
+  table.sort(tr, function(a, b) return (a.t or 0) > (b.t or 0) end)
+  if #tr > 0 then
+    list[#list + 1] = { header = "Trésors et coffres vus", count = #tr }
+    for i, r in ipairs(tr) do
+      if i > 60 then break end
+      list[#list + 1] = { title = r.name, quality = 1, titleColor = { 1, 0.82, 0 }, icon = "Interface\\Icons\\INV_Box_02",
+        sub = (r.zone or "?") .. ((r.x and r.y) and string.format(" (%.1f, %.1f)", r.x, r.y) or "") .. " · vu " .. (r.n or 1) .. " fois",
+        right = r.t and date("%d/%m %H:%M", r.t) or "" }
+    end
+  end
+  showRows(list, "Aucun rare vu pour l'instant. L'alerte se déclenche toute seule.")
+end
+
+---------------------------------------------------------------------------
+-- Sacs et banques de tous tes personnages
+---------------------------------------------------------------------------
+PAGE_FUNCS.bags = function()
+  clearToolbar()
+  hub.pageTitle:SetText("Sacs et banque")
+  hub.pageSub:SetText("Or, place libre et objets de tes personnages (sacs et banque). Les infobulles disent qui possède quoi.")
+  toolButton(1, "Trier les sacs", 100, function() ns:SortBags() end)
+  toolButton(2, "Trier la banque", 110, function() ns:SortBank() end)
+  if ns.HasGuildBank and IsInGuild and IsInGuild() then
+    toolButton(3, ns:IsBankAlt() and "Ce perso est la banque de guilde (oui)" or "Ce perso est la banque de guilde", 200,
+      function() ns:ToggleBankAlt(); ns:ShowHub("bags") end, ns:IsBankAlt())
+  end
+  pcall(ns.ScanInventory, ns)
+  local list = {}
+  local chars = {}
+  for who, r in pairs(ns:Inventories()) do chars[#chars + 1] = { who = who, r = r } end
+  table.sort(chars, function(a, b) return (a.r.money or 0) > (b.r.money or 0) end)
+  local totalMoney = 0
+  for _, c in ipairs(chars) do totalMoney = totalMoney + (c.r.money or 0) end
+  list[#list + 1] = { header = "Personnages", count = ns.MoneyText(totalMoney) }
+  for _, c in ipairs(chars) do
+    local r = c.r
+    list[#list + 1] = { key = "char:" .. c.who, title = ns.ShortName(c.who), titleColor = classColor(r.class), icon = classIcon(r.class), quality = 1,
+      sub = string.format("Sacs : %d / %d libres%s", r.free or 0, r.size or 0,
+        r.bankSize and string.format(" · banque : %d / %d libres (vue le %s)", r.bankFree or 0, r.bankSize, date("%d/%m", r.bankT or 0)) or " · banque : pas encore vue"),
+      right = ns.MoneyText(r.money or 0), right2 = r.t and ("vu le " .. date("%d/%m %H:%M", r.t)) or "" }
+  end
+  local q = hub.query or ""
+  if q ~= "" then
+    local found = ns:SearchInventories(q)
+    list[#list + 1] = { header = "Objets trouvés", count = #found }
+    for i, x in ipairs(found) do
+      if i > 150 then break end
+      local parts = {}
+      for _, c in ipairs(ns:ItemCounts(x.id)) do
+        parts[#parts + 1] = ns.ShortName(c.who) .. " " .. (c.bags + c.bank + c.worn)
+      end
+      local gb = ns:GuildBankCount(x.id)
+      if gb > 0 then parts[#parts + 1] = "guilde " .. gb end
+      list[#list + 1] = { id = x.id, sub = table.concat(parts, " · ") }
+    end
+  else
+    list[#list + 1] = { header = "Tape un nom d'objet dans la recherche pour le retrouver sur tous tes personnages" }
+  end
+  showRows(list)
+end
+

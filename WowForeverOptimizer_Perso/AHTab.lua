@@ -1,4 +1,6 @@
-local ADDON, ns = ...
+-- (module « Mon personnage » : utilise l'espace de l'addon principal)
+local ADDON, ns = "WowForeverOptimizer", WFO_NS
+if not ns then return end
 
 -- Onglet « Forever Optimizer » dans la fenêtre officielle de l'hôtel des ventes, comme les autres addons :
 -- mise à jour des prix utilisés par l'addon (équipement, composants), état des derniers scans,
@@ -85,7 +87,7 @@ local function button(parent, text, w, onClick, tip)
 end
 
 function ns:AttachAHTab()
-  if self.db and self.db.usageMode == "guild" then return end
+  if self:UsageMode() == "guild" then return end
   local parent = AuctionHouseFrame or AuctionFrame
   if not parent or tab then return end
   -- Onglet à droite du dernier onglet existant (Blizzard, puis ceux d'autres addons)

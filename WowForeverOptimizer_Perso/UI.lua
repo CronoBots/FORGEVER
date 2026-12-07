@@ -1,4 +1,6 @@
-local ADDON, ns = ...
+-- (module « Mon personnage » : utilise l'espace de l'addon principal)
+local ADDON, ns = "WowForeverOptimizer", WFO_NS
+if not ns then return end
 
 local main, weightsFrame
 

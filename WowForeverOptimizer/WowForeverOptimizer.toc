@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: |cff33ccffForever|r Optimizer
-## Notes: Compagnon complet pour WoW Forever : équipement, talents, hôtel des ventes, métiers, harmonisations et guilde.
+## Notes: Base de Forever Optimizer : données, calculs, réglages et partage avec la guilde. Les écrans sont dans « Mon personnage » et « Guilde ».
 ## Author: Vincent
 ## Version: 3.9.0
 ## SavedVariables: WFO_DB
@@ -19,8 +19,6 @@ Core.lua
 Items.lua
 Enchants.lua
 Optimizer.lua
-Tooltip.lua
-Overlays.lua
 Extras.lua
 Guide.lua
 Instances.lua
@@ -38,7 +36,6 @@ TrainersData.lua
 Professions.lua
 Crafting.lua
 Cooldowns.lua
-AHTab.lua
 Talents.lua
 TalentBuilds.lua
 TalentBuildsData.lua
@@ -50,5 +47,5 @@ Usage.lua
 Minimap.lua
 Hub.lua
 Export.lua
-UI.lua
+Modules.lua
 Main.lua

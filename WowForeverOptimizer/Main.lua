@@ -134,10 +134,17 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     if ContainerFrameCombinedBags then
       ContainerFrameCombinedBags:HookScript("OnShow", function() ns:ScheduleBagArrows() end)
     end
-    -- Équipement seulement : pas d'espace guilde (ni échanges avec la guilde)
-    if ns.db.usageMode ~= "gear" then pcall(ns.GuildInit, ns) end
-    -- Premier lancement : quoi utiliser (tout, guilde, équipement)
-    C_Timer.After(8, function() pcall(ns.AskUsageMode, ns) end)
+    -- (Mon personnage seulement : voir plus bas)
+    -- Mon personnage seulement : pas d'espace guilde (ni échanges avec la guilde)
+    if ns:UsageMode() ~= "gear" then pcall(ns.GuildInit, ns) end
+    -- Choix fait avant le découpage en dossiers (3.9) : appliqué une fois aux dossiers
+    if ns.db.usageMode and not ns.db.usageV2 then
+      ns.db.usageV2 = true
+      if ns.db.usageMode ~= ns:UsageMode() then C_Timer.After(6, function() pcall(ns.SetUsageMode, ns, ns.db.usageMode) end) end
+    end
+    ns.db.usageV2 = true
+    -- Premier lancement : fenêtre de bienvenue (Tout, Mon personnage, Guilde seulement)
+    C_Timer.After(6, function() pcall(ns.AskUsageMode, ns) end)
     pcall(ns.InitRares, ns)
     pcall(ns.InitBags, ns)
     pcall(ns.InitGuildBank, ns)
@@ -148,8 +155,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     C_Timer.After(30, function() pcall(ns.StartItemNameScan, ns) end)
     C_Timer.After(2, function() ns:CheckNewLoot(); ns:RecordProgress() end) -- état initial des sacs (pas d'alerte au chargement)
     local profile = ns:GetProfile()
-    if ns.db.usageMode == "guild" then
-      ns.Print("Forever Guilde chargé. Tape |cffffd100/wfo|r pour ouvrir la guilde.")
+    if ns:UsageMode() == "guild" then
+      ns.Print("chargé (Guilde seulement). Tape |cffffd100/wfo|r pour ouvrir la guilde.")
     else
       ns.Print("chargé — spé : " .. profile.name .. ". Tape |cffffd100/wfo|r pour ouvrir l'optimiseur.")
     end

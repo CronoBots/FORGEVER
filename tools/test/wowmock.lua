@@ -119,7 +119,22 @@ TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) table.insert(TOOLT
 TooltipUtil = { GetDisplayedItem = function(t) return nil, t._link end }
 Settings = { RegisterCanvasLayoutCategory = function() return { ID = 1 } end, RegisterAddOnCategory = function() end, OpenToCategory = function() end }
 
-function LoadAddon(dir)
+-- setfenv (Lua 5.1 du jeu) imité en 5.4 : l'environnement de la fonction appelante remplace son _ENV
+function setfenv(level, env)
+  local f = debug.getinfo(level + 1, "f").func
+  for i = 1, 255 do
+    local n = debug.getupvalue(f, i)
+    if not n then break end
+    if n == "_ENV" then debug.setupvalue(f, i, env) break end
+  end
+  return f
+end
+LOADED_ADDONS = LOADED_ADDONS or { WowForeverOptimizer = true, WowForeverOptimizer_Perso = true, WowForeverOptimizer_Guilde = true }
+ADDON_STATE = {}
+C_AddOns = C_AddOns or {}
+C_AddOns.EnableAddOn = function(n, c) ADDON_STATE[n] = { on = true, char = c } end
+C_AddOns.DisableAddOn = function(n, c) ADDON_STATE[n] = { on = false, char = c } end
+function LoadAddon(dir, modules)
   local ns = {}
   WFO_NS = ns
   for line in io.lines(dir .. "/WowForeverOptimizer.toc") do
@@ -128,8 +143,22 @@ function LoadAddon(dir)
       chunk("WowForeverOptimizer", ns)
     end
   end
+  -- Modules (dossiers voisins) : les pages de la fenêtre s'exécutent dans l'environnement partagé (setfenv en jeu)
+  for _, m in ipairs(modules or { "WowForeverOptimizer_Perso", "WowForeverOptimizer_Guilde" }) do
+    if LOADED_ADDONS[m] then
+      local mdir = dir .. "/../" .. m
+      for line in io.lines(mdir .. "/" .. m .. ".toc") do
+        if line:match("%.lua$") then
+          local chunk = assert(loadfile(mdir .. "/" .. line))
+          chunk(m, {})
+        end
+      end
+    end
+  end
   return ns
 end
+C_AddOns = C_AddOns or {}
+C_AddOns.IsAddOnLoaded = function(n) return LOADED_ADDONS[n] or false end
 Minimap = MockFrame.new("Minimap")
 function GetCursorPosition() return 0, 0 end
 function IsShiftKeyDown() return false end

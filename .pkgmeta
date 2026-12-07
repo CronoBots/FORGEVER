@@ -1,8 +1,10 @@
-# Empaquetage CurseForge (BigWigsMods/packager) : seul le dossier de l'addon part dans le zip
+# Empaquetage CurseForge (BigWigsMods/packager) : les trois dossiers (base, Mon personnage, Guilde) partent dans le zip
 package-as: WowForeverOptimizer
 
 move-folders:
   WowForeverOptimizer/WowForeverOptimizer: WowForeverOptimizer
+  WowForeverOptimizer/WowForeverOptimizer_Perso: WowForeverOptimizer_Perso
+  WowForeverOptimizer/WowForeverOptimizer_Guilde: WowForeverOptimizer_Guilde
 
 ignore:
   - docs

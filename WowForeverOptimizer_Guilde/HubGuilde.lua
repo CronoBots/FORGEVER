@@ -1,0 +1,819 @@
+-- Forever Optimizer — Guilde : membres, sorties, accès, artisans, recharges, effort de guilde, banque
+-- Pages de la fenêtre principale : chargées avec ce dossier ; elles utilisent les outils de la fenêtre
+-- (dossier WowForeverOptimizer) par son environnement partagé.
+local ns = WFO_NS
+if not (ns and ns.HubEnv) then return end
+if setfenv then setfenv(1, ns.HubEnv) end
+
+local GUILD_TABS = {}
+
+-- Filtres, tri et vue d'ensemble des membres (toute la liste de guilde du jeu, addon ou pas)
+local LEVEL_BANDS = { { 60, 999, "Niveau 60" }, { 50, 59, "Niveaux 50 à 59" }, { 40, 49, "Niveaux 40 à 49" },
+  { 20, 39, "Niveaux 20 à 39" }, { 1, 19, "Niveaux 1 à 19" } }
+local CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+local SORTS = { { "ilvl", "iLvl" }, { "level", "niveau" }, { "rank", "rang" }, { "name", "nom" } }
+local RACE_NAMES = { Human = "Humain", Dwarf = "Nain", NightElf = "Elfe de la nuit", Gnome = "Gnome", Orc = "Orc",
+  Scourge = "Mort-vivant", Tauren = "Tauren", Troll = "Troll" }
+local function bandOf(level)
+  level = level or 0
+  for i, b in ipairs(LEVEL_BANDS) do if level >= b[1] and level <= b[2] then return i end end
+  return #LEVEL_BANDS
+end
+local function filterLabel(f)
+  if f.class then return className(f.class) end
+  if f.band then return LEVEL_BANDS[f.band][3] end
+  if f.rank then return f.rankName or ("rang " .. f.rank) end
+  return ""
+end
+local function passFilter(class, level, rankIndex)
+  local f = hub.gFilter
+  if not f then return true end
+  if f.class and class ~= f.class then return false end
+  if f.band and bandOf(level) ~= f.band then return false end
+  if f.rank and rankIndex ~= f.rank then return false end
+  return true
+end
+local function memberSort(a, b)
+  local k = hub.gSort
+  if k == "name" then return a._name < b._name end
+  if k == "rank" then if a._rank ~= b._rank then return a._rank < b._rank end return a._name < b._name end
+  if k == "level" then if a._lvl ~= b._lvl then return a._lvl > b._lvl end return a._name < b._name end
+  if a._ilvl ~= b._ilvl then return a._ilvl > b._ilvl end
+  if a._lvl ~= b._lvl then return a._lvl > b._lvl end
+  return a._name < b._name
+end
+-- 3074 → « 3 074 »
+local function fmtInt(n)
+  local s = tostring(math.floor(n or 0)):reverse():gsub("(%d%d%d)", "%1 "):reverse()
+  return (s:gsub("^ ", ""))
+end
+local function showMembers(filter)
+  hub.gFilter, hub.gMember, hub.gtab = filter, false, "members"
+  resetScroll()
+  ns:ShowHub("guild")
+end
+
+GUILD_TABS.overview = function()
+  local roster = ns:GuildRoster()
+  local members = ns:GuildMembers()
+  local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
+  local total, online, addon, atMax = 0, 0, 0, 0
+  local byClass, byBand, byRank, rankNames, onlineList = {}, {}, {}, {}, {}
+  for name, r in pairs(roster) do
+    total = total + 1
+    if r.online then online = online + 1; onlineList[#onlineList + 1] = { name = name, r = r } end
+    if members[name] then addon = addon + 1 end
+    if (r.level or 0) >= maxLvl then atMax = atMax + 1 end
+    if hub.gAllLevels or (r.level or 0) >= maxLvl then byClass[r.class or "?"] = (byClass[r.class or "?"] or 0) + 1 end
+    local b = bandOf(r.level)
+    byBand[b] = (byBand[b] or 0) + 1
+    local ri = r.rankIndex or 0
+    byRank[ri] = (byRank[ri] or 0) + 1
+    rankNames[ri] = rankNames[ri] or r.rank
+  end
+  hub.pageSub:SetText("La guilde en un coup d'œil. Clic sur une ligne pour voir les membres concernés.")
+  local list = {}
+  if total == 0 then return list, "La liste de la guilde n'est pas encore chargée : ouvre une fois la fenêtre de guilde du jeu (touche J)." end
+  showTiles({
+    { tostring(total), "Membres", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
+    { tostring(online), "En ligne", "Interface\\Icons\\Spell_Holy_PrayerOfSpirit", total > 0 and online / total * 100 or 0, { 0.35, 1, 0.45 } },
+    { tostring(atMax), "Au niveau " .. maxLvl, "Interface\\Icons\\Achievement_Level_60", total > 0 and atMax / total * 100 or 0 },
+    { tostring(addon), "Avec l'addon", "Interface\\Icons\\INV_Misc_Book_09", total > 0 and addon / total * 100 or 0 },
+  })
+  placeList(LIST_TOP - 88)
+  -- Prochaine sortie
+  local d = ns:GuildDB()
+  local now, nextEv = time(), nil
+  for _, e in pairs(d.events or {}) do
+    if not e.cancel and (e.date or 0) > now - 3 * 3600 and (not nextEv or e.date < nextEv.date) then nextEv = e end
+  end
+  list[#list + 1] = { header = "Prochaine sortie" }
+  if nextEv then
+    local yes = 0
+    for _, s2 in pairs(nextEv.signups or {}) do if type(s2) == "table" and s2.st == "Y" then yes = yes + 1 end end
+    local mine = nextEv.signups and nextEv.signups[ns.GuildFullName(UnitName("player"))]
+    local day = ns.DAYS[(date("*t", nextEv.date).wday + 5) % 7 + 1]
+    list[#list + 1] = { title = nextEv.raid .. " · " .. day .. " " .. date("%d/%m à %H:%M", nextEv.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+      sub = string.format("%d présent%s%s", yes, yes > 1 and "s" or "", (nextEv.note and nextEv.note ~= "") and (" · " .. nextEv.note) or ""),
+      right = mine and STATUS[mine.st] or "|cffffd100Pas inscrit|r", right2 = "clic : ouvrir les raids",
+      onClick = function() hub.gtab = "events"; resetScroll(); ns:ShowHub("guild") end }
+  else
+    list[#list + 1] = { title = "Aucune sortie prévue", quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+      sub = ns:IsOfficer() and "Crée la prochaine dans l'onglet Raids." or "Les officiers la créent dans l'onglet Raids ; indique tes disponibilités en attendant.",
+      onClick = function() hub.gtab = "events"; resetScroll(); ns:ShowHub("guild") end }
+  end
+  -- En ligne maintenant
+  table.sort(onlineList, function(a, b) if (a.r.level or 0) ~= (b.r.level or 0) then return (a.r.level or 0) > (b.r.level or 0) end return a.name < b.name end)
+  list[#list + 1] = { header = "En ligne maintenant", count = #onlineList }
+  for i, x in ipairs(onlineList) do
+    if i > 12 then
+      list[#list + 1] = { title = string.format("… et %d autres", #onlineList - 12), quality = 1, icon = "Interface\\Icons\\Spell_Holy_PrayerOfSpirit",
+        onClick = function() showMembers(false) end }
+      break
+    end
+    local m = members[x.name]
+    list[#list + 1] = { title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = classIcon(x.r.class), quality = 1,
+      sub = "Niv " .. (x.r.level or "?") .. " · " .. ((m and m.spec) or className(x.r.class)) .. ((x.r.zone and x.r.zone ~= "") and (" · " .. x.r.zone) or ""),
+      right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "", right2 = x.r.rank or "",
+      onClick = function() openSheet(x.name) end, tip = "Clic : sa fiche" }
+  end
+  -- Composition
+  local classTotal = 0
+  for _, n in pairs(byClass) do classTotal = classTotal + n end
+  list[#list + 1] = { header = hub.gAllLevels and "Composition · tous niveaux" or ("Composition · niveau " .. maxLvl), count = classTotal }
+  local order, known = {}, {}
+  for _, c in ipairs(CLASS_ORDER) do known[c] = true; if byClass[c] then order[#order + 1] = c end end
+  for c in pairs(byClass) do if not known[c] then order[#order + 1] = c end end
+  for _, c in ipairs(order) do
+    local n = byClass[c]
+    local share = n / math.max(1, classTotal) * 100
+    list[#list + 1] = { key = "ov:class:" .. c, title = className(c), titleColor = classColor(c), icon = classIcon(c), quality = 1,
+      sub = n .. " personnage" .. (n > 1 and "s" or ""), right = tostring(n), right2 = string.format("%.0f %%", share),
+      pct = share, barColor = classColor(c),
+      onClick = function() showMembers({ class = c }) end, tip = "Clic : voir ces membres" }
+  end
+  -- Niveaux
+  list[#list + 1] = { header = "Niveaux", count = total }
+  for i, b in ipairs(LEVEL_BANDS) do
+    local n = byBand[i] or 0
+    if n > 0 then
+      list[#list + 1] = { key = "ov:band:" .. i, title = b[3], quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+        right = tostring(n), right2 = string.format("%.0f %%", n / total * 100), pct = n / total * 100,
+        onClick = function() showMembers({ band = i }) end, tip = "Clic : voir ces membres" }
+    end
+  end
+  -- Rangs
+  local ranks = {}
+  for ri in pairs(byRank) do ranks[#ranks + 1] = ri end
+  table.sort(ranks)
+  list[#list + 1] = { header = "Rangs", count = #ranks }
+  for _, ri in ipairs(ranks) do
+    local n = byRank[ri]
+    list[#list + 1] = { key = "ov:rank:" .. ri, title = rankNames[ri] or ("Rang " .. ri), quality = 1, icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01",
+      sub = ri == 0 and "Maître de guilde" or ("Rang n° " .. ri), right = tostring(n), right2 = string.format("%.0f %%", n / total * 100),
+      pct = n / total * 100, onClick = function() showMembers({ rank = ri, rankName = rankNames[ri] }) end, tip = "Clic : voir ces membres" }
+  end
+  return list
+end
+
+-- Fiche d'un membre, façon armurerie : équipement et enchantements, métiers, JcJ, harmonisations, autres personnages
+local SHEET_SLOTS = { 1, 2, 3, 15, 5, 4, 19, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
+local PROF_ICONS = { ["Minage"] = "Interface\\Icons\\Trade_Mining", ["Forge"] = "Interface\\Icons\\Trade_BlackSmithing",
+  ["Couture"] = "Interface\\Icons\\Trade_Tailoring", ["Alchimie"] = "Interface\\Icons\\Trade_Alchemy",
+  ["Ingénierie"] = "Interface\\Icons\\Trade_Engineering", ["Enchantement"] = "Interface\\Icons\\Trade_Engraving",
+  ["Travail du cuir"] = "Interface\\Icons\\INV_Misc_ArmorKit_17", ["Herboristerie"] = "Interface\\Icons\\Spell_Nature_NatureTouchGrow",
+  ["Dépeçage"] = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", ["Cuisine"] = "Interface\\Icons\\INV_Misc_Food_15",
+  ["Secourisme"] = "Interface\\Icons\\Spell_Holy_SealOfSacrifice", ["Pêche"] = "Interface\\Icons\\Trade_Fishing" }
+-- Accès fait : fiche reçue (att) ou fiche d'un de tes personnages (détection + correction à la main)
+local function attDone(m, key)
+  if m.att then return m.att[key] and true or false end
+  return ns.AttOf(m, key)
+end
+local function openSheet(name) hub.gMember = name; resetScroll(); ns:ShowHub("guild") end
+
+local function memberSheet(name)
+  local roster = ns:GuildRoster()
+  local r = roster[name] or {}
+  local m = ns:MyChars()[name] or ns:GuildMembers()[name]
+  local class = (m and m.class) or r.class
+  local level = (m and m.level) or r.level
+  local who = {}
+  if level then who[#who + 1] = "Niveau " .. level end
+  if m and m.race and m.race ~= "" then who[#who + 1] = RACE_NAMES[m.race] or m.race end
+  who[#who + 1] = className(class)
+  if m and m.spec and m.spec ~= "" then who[#who + 1] = m.spec end
+  if r.rank then who[#who + 1] = r.rank end
+  hub.pageSub:SetText("Fiche de " .. ns.ShortName(name) .. " : équipement, métiers, JcJ et harmonisations (partagés par l'addon).")
+  local list = {}
+  list[#list + 1] = { key = "sheet:" .. name, title = ns.ShortName(name), titleColor = classColor(class), icon = classIcon(class), quality = 1,
+    sub = table.concat(who, " · "), right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "",
+    right2 = r.online and ("|cff00ff00en ligne|r" .. ((r.zone and r.zone ~= "") and (" · " .. r.zone) or "")) or "", pct = m and m.pct }
+  if not m then
+    list[#list + 1] = { header = "Fiche" }
+    list[#list + 1] = { title = "N'a pas encore l'addon", quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark",
+      sub = "Seules les infos de la liste de guilde sont connues : rang, niveau, classe et zone." }
+    return list
+  end
+  -- Équipement
+  local gear = ns.ParseGear(m.gear)
+  local count = 0
+  for _ in pairs(gear or {}) do count = count + 1 end
+  list[#list + 1] = { header = "Équipement", count = gear and count or nil }
+  if not gear then
+    list[#list + 1] = { title = "Pas encore partagé", quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark",
+      sub = "Ce membre doit mettre l'addon à jour pour partager son équipement." }
+  else
+    for _, slot in ipairs(SHEET_SLOTS) do
+      local g = gear[slot]
+      if g then
+        local ench
+        if g.ench > 0 then
+          local e = ns.EnchantByEffect and ns.EnchantByEffect(g.ench)
+          ench = "|cff00ff00" .. (e and ns:EnchantName(e) or ("enchantement n° " .. g.ench)) .. "|r"
+        elseif ns.SLOT_NAMES[slot] then
+          local ok, can = pcall(ns.IsEnchantable, ns, slot, "item:" .. g.id)
+          if ok and can then
+            local okw, w = pcall(ns.EnchantSlotWord, ns, slot, "item:" .. g.id)
+            ench = "|cffff4040sans " .. ((okw and w) or "enchantement") .. "|r"
+          end
+        end
+        local okl, il = pcall(ns.GetItemLevel, "item:" .. g.id)
+        list[#list + 1] = { id = g.id, hyper = "item:" .. g.id .. ":" .. g.ench, sub = slotLabel(slot) .. (ench and (" · " .. ench) or ""),
+          right = (okl and il) and ("iLvl " .. il) or "" }
+      end
+    end
+  end
+  -- Métiers
+  if m.profs and #m.profs > 0 then
+    list[#list + 1] = { header = "Métiers", count = #m.profs }
+    for _, p in ipairs(m.profs) do
+      local n = 0
+      local codes = m.recipes and m.recipes[p.n]
+      if ns.isStr(codes) then for _ in codes:gmatch("[^,]+") do n = n + 1 end end
+      list[#list + 1] = { title = p.n .. (ns.isStr(p.s) and ("  |cffffd100" .. p.s .. "|r") or ""), quality = 1, icon = PROF_ICONS[p.n] or "Interface\\Icons\\INV_Misc_Note_01",
+        sub = n > 0 and (n .. (n > 1 and " recettes partagées" or " recette partagée")) or "",
+        right = tostring(p.r or 0) .. ((p.m and p.m > 0) and (" / " .. p.m) or ""),
+        pct = (p.m and p.m > 0) and ((p.r or 0) / p.m * 100) or nil }
+    end
+  end
+  -- JcJ
+  local hk, rank = (m.pvp or ""):match("^(%d+)%.(%d+)$")
+  if hk then
+    list[#list + 1] = { header = "JcJ" }
+    list[#list + 1] = { title = "Victoires honorables", quality = 1, icon = "Interface\\Icons\\INV_BannerPVP_02", right = fmtInt(tonumber(hk)) }
+    local rk, rname, rnum = tonumber(rank), nil, nil
+    if rk > 0 then
+      rnum = math.min(14, rk)
+      rname = ns:PvPRankTitle(rnum, (UnitFactionGroup and UnitFactionGroup("player")) == "Horde")
+    end
+    list[#list + 1] = { title = "Rang", quality = 1,
+      icon = rnum and rnum > 0 and string.format("Interface\\PvPRankBadges\\PvPRank%02d", rnum) or "Interface\\Icons\\INV_BannerPVP_02",
+      right = rk > 0 and (rname or "?") or "aucun", right2 = (rnum and rnum > 0) and ("rang " .. rnum) or "" }
+  end
+  -- Harmonisations
+  list[#list + 1] = { header = "Harmonisations" }
+  for _, a in ipairs(ns.ATTUNEMENTS) do
+    local steps = ns:AttuneSteps(a)
+    local total = steps and #steps or 0
+    local st = (m.attStep and m.attStep[a.key]) or 0
+    local done = attDone(m, a.key)
+    list[#list + 1] = { title = a.name, quality = 1, icon = attIcon(a), titleColor = done and { 0.3, 1, 0.4 } or nil,
+      right = done and "|cff00ff00Fait|r" or ((st > 0 and total > 0) and (st .. " / " .. total) or "—"),
+      pct = done and 100 or ((total > 0 and st > 0) and (st / total * 100) or nil) }
+  end
+  -- Autres personnages du même joueur
+  local main = m.main or name
+  local alts = {}
+  for n, x in pairs(ns:GuildMembers()) do
+    if n ~= name and (n == main or (x.main or n) == main) then alts[#alts + 1] = n end
+  end
+  table.sort(alts)
+  if #alts > 0 then
+    list[#list + 1] = { header = "Autres personnages", count = #alts }
+    for _, n in ipairs(alts) do
+      local x = ns:GuildMembers()[n]
+      list[#list + 1] = { title = ns.ShortName(n) .. (n == main and "  |cffffd100(principal)|r" or ""), titleColor = classColor(x.class),
+        icon = classIcon(x.class), quality = 1, sub = "Niveau " .. (x.level or "?") .. " · " .. className(x.class),
+        right = x.ilvl and string.format("iLvl %.1f", x.ilvl) or "", onClick = function() openSheet(n) end }
+    end
+  end
+  if m.note and m.note ~= "" then
+    list[#list + 1] = { header = "Note" }
+    list[#list + 1] = { title = m.note, quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_02" }
+  end
+  return list
+end
+
+GUILD_TABS.members = function()
+  if hub.gMember then return memberSheet(hub.gMember) end
+  local list = {}
+  local roster = ns:GuildRoster()
+  local seen = {}
+  for _, p in ipairs(ns:GuildPlayers()) do
+    local r = p.rec
+    local rr = roster[p.main] or {}
+    local alts = {}
+    for _, n in ipairs(p.chars) do
+      local m = ns:GuildMembers()[n] or {}
+      alts[#alts + 1] = ns.ShortName(n) .. " (" .. className(m.class) .. " " .. (m.level or "?") .. ")"
+      seen[n] = true
+    end
+    seen[p.main] = true
+    local q = hub.query and ns.Fold(hub.query) or ""
+    local nameOk = q == "" or ns.Fold(p.main):find(q, 1, true)
+    for _, n in ipairs(p.chars) do if q ~= "" and ns.Fold(n):find(q, 1, true) then nameOk = true end end
+    if nameOk and passFilter(r.class, r.level, rr.rankIndex) then
+      local online = rr.online
+      for _, n in ipairs(p.chars) do if roster[n] and roster[n].online then online = n end end
+      local profs = {}
+      for _, pr in ipairs(r.profs or {}) do if pr.n ~= "Cuisine" and pr.n ~= "Secourisme" and pr.n ~= "Pêche" then profs[#profs + 1] = pr.n .. " " .. pr.r .. (ns.isStr(pr.s) and (" (" .. pr.s .. ")") or "") end end
+      local row = {
+        title = ns.ShortName(p.main), titleColor = classColor(r.class), icon = classIcon(r.class),
+        sub = string.format("Niv %s · %s · %s%s%s", r.level or "?", r.spec or className(r.class), ns.ROLES[r.role or "D"] or "",
+          #profs > 0 and ("  ·  " .. table.concat(profs, ", ")) or "", #alts > 0 and string.format("  ·  |cff9a9a9a+%d reroll%s|r", #alts, #alts > 1 and "s" or "") or ""),
+        right = string.format("iLvl %.1f", r.ilvl or 0), right2 = online and ("|cff00ff00en ligne" .. (online ~= true and (" (" .. ns.ShortName(online) .. ")") or "") .. "|r") or (rr.rank or ""),
+        pct = r.pct, onClick = function() openSheet(p.main) end,
+        _name = ns.ShortName(p.main), _ilvl = r.ilvl or 0, _lvl = r.level or 0, _rank = rr.rankIndex or 99,
+      }
+      -- (un « nil » au milieu de la liste coupait ipairs : la version ne s'affichait pas sans note)
+      local tip = { "Rôle : " .. (ns.ROLES[r.role or "D"] or ""), "Avancement de l'équipement : " .. string.format("%.0f %%", r.pct or 0) }
+      if r.note and r.note ~= "" then tip[#tip + 1] = "Note : " .. r.note end
+      if #alts > 0 then tip[#tip + 1] = "Rerolls : " .. table.concat(alts, ", ") end
+      tip[#tip + 1] = "Version de l'addon : " .. (r.ver or "?")
+      tip[#tip + 1] = "Clic : sa fiche (équipement, métiers, JcJ, harmonisations)"
+      row.tipLines = tip
+      list[#list + 1] = row
+    end
+  end
+  table.sort(list, memberSort)
+  local without = {}
+  local gameProfs = (ns:GuildDB() or {}).gameProfs or {}
+  for name, r in pairs(roster) do
+    local q = hub.query and ns.Fold(hub.query) or ""
+    if not seen[name] and (q == "" or ns.Fold(name):find(q, 1, true)) and passFilter(r.class, r.level, r.rankIndex) then
+      local gp = {}
+      local gs = ((ns:GuildDB() or {}).gameSpecs or {})[name] or {}
+      for _, p in ipairs(gameProfs[name] or {}) do gp[#gp + 1] = p.n .. " " .. p.r .. (gs[p.n] and (" (" .. gs[p.n] .. ")") or "") end
+      without[#without + 1] = { title = ns.ShortName(name), titleColor = classColor(r.class), icon = classIcon(r.class),
+        sub = "Niv " .. (r.level or "?") .. " · " .. (r.rank or "") .. (#gp > 0 and (" · " .. table.concat(gp, ", ")) or "") .. " · |cff888888n'a pas encore l'addon|r",
+        right = r.online and "|cff00ff00en ligne|r" or "", onClick = function() openSheet(name) end,
+        _name = ns.ShortName(name), _ilvl = -1, _lvl = r.level or 0, _rank = r.rankIndex or 99 }
+    end
+  end
+  table.sort(without, memberSort)
+  for _, x in ipairs(without) do list[#list + 1] = x end
+  if hub.gFilter then
+    hub.pageSub:SetText(string.format("Filtre : %s · %d personnage%s. Clic sur un membre : sa fiche.", filterLabel(hub.gFilter), #list, #list > 1 and "s" or ""))
+  end
+  return list, hub.gFilter and "Aucun membre ne correspond à ce filtre." or "Aucun membre trouvé. Les membres apparaissent quand ils lancent le jeu avec l'addon."
+end
+
+GUILD_TABS.avail = function()
+  showGrid()
+  placeList(LIST_TOP - 176)
+  local res = ns:GuildAvailability()
+  local best = {}
+  for i = 1, 21 do best[#best + 1] = { i = i, r = res[i] } end
+  table.sort(best, function(a, b) return a.r.n > b.r.n end)
+  local list = {}
+  for k = 1, 3 do
+    local b = best[k]
+    if b and b.r.n > 0 then
+      local day, slot = math.floor((b.i - 1) / 3) + 1, (b.i - 1) % 3 + 1
+      list[#list + 1] = { title = "Meilleur créneau n°" .. k .. " : " .. ns.DAYS[day] .. " " .. ns.SLOTS[slot]:lower() .. " (" .. ns.SLOT_HOURS[slot] .. ")",
+        quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+        sub = string.format("%d joueur%s : %d tank(s), %d soigneur(s), %d DPS", b.r.n, b.r.n > 1 and "s" or "", b.r.T, b.r.H, b.r.D),
+        right = tostring(b.r.n), tipLines = { table.concat(b.r.names, ", ") } }
+    end
+  end
+  return list, "Personne n'a encore indiqué ses disponibilités : clique sur les cases de la grille pour indiquer les tiennes."
+end
+
+GUILD_TABS.events = function()
+  local d = ns:GuildDB()
+  local list = {}
+  local now = time()
+  local myName = ns.GuildFullName(UnitName("player"))
+  local evs = {}
+  for _, e in pairs(d.events) do if not e.cancel and (e.date or 0) > now - 6 * 3600 then evs[#evs + 1] = e end end
+  table.sort(evs, function(a, b) return a.date < b.date end)
+  for _, e in ipairs(evs) do
+    local c = { Y = 0, M = 0, N = 0 }
+    local roles = { T = 0, H = 0, D = 0 }
+    local names = { Y = {}, M = {}, N = {} }
+    for who, s in pairs(e.signups or {}) do
+      -- (une inscription abîmée, enregistrée par une ancienne version, est ignorée)
+      if type(s) == "table" and c[s.st] then
+        c[s.st] = c[s.st] + 1
+        local role = roles[s.role or "D"] and (s.role or "D") or "D"
+        if s.st == "Y" then roles[role] = roles[role] + 1 end
+        names[s.st][#names[s.st] + 1] = ns.ShortName(s.char or who) .. " (" .. role .. ")"
+      end
+    end
+    local mine = e.signups and e.signups[myName]
+    local canCancel = ns:IsOfficer() or e.by == myName
+    -- Jour en français (date("%a") donne « Sat ») : wday 1 = dimanche → ns.DAYS commence au lundi
+    local day = ns.DAYS[(date("*t", e.date).wday + 5) % 7 + 1]
+    list[#list + 1] = {
+      title = e.raid .. " — " .. day .. " " .. date("%d/%m à %H:%M", e.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+      sub = string.format("par %s%s · |cff00ff00%d présent%s|r (%dT %dH %dD) · %d peut-être · %d absent%s", ns.ShortName(e.by),
+        (e.note and e.note ~= "") and (" · " .. e.note) or "", c.Y, c.Y > 1 and "s" or "", roles.T, roles.H, roles.D, c.M, c.N, c.N > 1 and "s" or ""),
+      right = mine and STATUS[mine.st] or "|cff999999Pas inscrit|r", right2 = "clic : changer",
+      onClick = function() ns:GuildSignup(e.id, mine and NEXT_STATUS[mine.st] or "Y") end,
+      -- Annulation envoyée à toute la guilde et sans retour possible : confirmation d'abord
+      onRightClick = canCancel and function()
+        StaticPopupDialogs.WFO_CANCEL_EVENT = { text = "Annuler la sortie « %s » pour toute la guilde ?", button1 = YES or "Oui", button2 = NO or "Non",
+          OnAccept = function() ns:GuildCancelEvent(e.id) end, timeout = 0, whileDead = true, hideOnEscape = true }
+        StaticPopup_Show("WFO_CANCEL_EVENT", e.raid)
+      end or nil,
+      tipLines = { "Présents : " .. (table.concat(names.Y, ", ") ~= "" and table.concat(names.Y, ", ") or "—"),
+        "Peut-être : " .. (table.concat(names.M, ", ") ~= "" and table.concat(names.M, ", ") or "—"),
+        "Absents : " .. (table.concat(names.N, ", ") ~= "" and table.concat(names.N, ", ") or "—"),
+        canCancel and "|cffff8080Clic droit : annuler la sortie|r" or nil },
+    }
+  end
+  return list, "Aucune sortie prévue." .. (ns:IsOfficer() and " Crée-en une avec le bouton « Nouvelle sortie »." or " Les officiers peuvent en créer.")
+end
+
+-- Effort de guilde : tâches publiées par les officiers, avancement et part de chacun
+local function bar(pct, w)
+  w = w or 20
+  local n = math.floor(math.max(0, math.min(1, pct)) * w + 0.5)
+  return "|cff4dff66" .. string.rep("|", n) .. "|r|cff3a3a3a" .. string.rep("|", w - n) .. "|r"
+end
+local function taskPopup(t)
+  local myName = ns.GuildFullName(UnitName("player"))
+  local cur = ((t.contrib or {})[myName] or {}).n or 0
+  local have = 0
+  if t.item and GetItemCount then local ok, c = pcall(GetItemCount, t.item, true); have = ok and tonumber(c) or 0 end
+  StaticPopupDialogs.WFO_TASK_PART = {
+    text = "« " .. t.title .. " »\n\nCombien en as-tu apporté en tout ?" .. (t.item and ("\n|cff9a9a9a(tu en as " .. have .. " sur toi et en banque)|r") or ""),
+    button1 = "Valider", button2 = CANCEL or "Annuler", hasEditBox = true, editBoxWidth = 120,
+    OnShow = function(self) local eb = self.editBox or self.EditBox; if eb then eb:SetText(tostring(cur > 0 and cur or (have > 0 and have or ""))); eb:HighlightText() end end,
+    OnAccept = function(self) local eb = self.editBox or self.EditBox; ns:GuildSetContribution(t.id, eb and eb:GetText()) end,
+    EditBoxOnEnterPressed = function(self) ns:GuildSetContribution(t.id, self:GetText()); self:GetParent():Hide() end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+  }
+  StaticPopup_Show("WFO_TASK_PART")
+end
+GUILD_TABS.tasks = function()
+  local list = {}
+  local myName = ns.GuildFullName(UnitName("player"))
+  local open, done = {}, {}
+  for _, t in pairs(ns:GuildTasks()) do
+    if (t.state or 0) == 0 then open[#open + 1] = t elseif t.state == 1 and (t.t or 0) > time() - 14 * 86400 then done[#done + 1] = t end
+  end
+  table.sort(open, function(a, b) return (a.t or 0) > (b.t or 0) end)
+  table.sort(done, function(a, b) return (a.t or 0) > (b.t or 0) end)
+  local officer = ns:IsOfficer()
+  local function row(t, closed)
+    local sum, who = ns:TaskProgress(t)
+    local goal = math.max(1, t.goal or 1)
+    local pct = sum / goal
+    local top = {}
+    for i = 1, math.min(3, #who) do top[i] = ns.ShortName(who[i].who) .. " " .. who[i].n end
+    local mine = ((t.contrib or {})[myName] or {}).n or 0
+    local tip = {}
+    for _, w in ipairs(who) do tip[#tip + 1] = ns.ShortName(w.who) .. " : " .. w.n end
+    if #tip == 0 then tip[1] = "Personne n'a encore participé." end
+    if not closed then tip[#tip + 1] = "|cff9a9a9aClic : indiquer ta part|r" end
+    if officer and not closed then tip[#tip + 1] = "|cffffd100Clic droit : terminer ou supprimer la tâche|r" end
+    local icon = "Interface\\Icons\\INV_Misc_Note_06"
+    if t.item then local ok, ic = pcall(function() return (C_Item and C_Item.GetItemIconByID or GetItemIcon)(t.item) end); if ok and ic then icon = ic end end
+    list[#list + 1] = {
+      key = "task:" .. t.id, title = t.title, quality = closed and 0 or (pct >= 1 and 2 or 1), icon = icon,
+      sub = bar(pct) .. string.format("  %d / %d  (%.0f %%)", sum, goal, math.min(999, pct * 100))
+        .. (#top > 0 and ("  ·  " .. table.concat(top, ", ")) or "") .. "  ·  par " .. ns.ShortName(t.by or "?"),
+      right = closed and "|cff4dff66Terminée|r" or (mine > 0 and ("|cff4dff66Ta part : " .. mine .. "|r") or "|cff9a9a9aPas encore participé|r"),
+      right2 = (not closed) and "clic : ta part" or nil,
+      onClick = (not closed) and function() taskPopup(t) end or nil,
+      onRightClick = (officer and not closed) and function()
+        StaticPopupDialogs.WFO_TASK_ADMIN = { text = "Tâche « %s »", button1 = "Terminée", button2 = CANCEL or "Annuler", button3 = "Supprimer",
+          OnAccept = function() ns:GuildSetTaskState(t.id, 1) end, OnAlt = function() ns:GuildSetTaskState(t.id, 2) end,
+          timeout = 0, whileDead = true, hideOnEscape = true }
+        StaticPopup_Show("WFO_TASK_ADMIN", t.title)
+      end or nil,
+      tipLines = tip,
+    }
+  end
+  if #open > 0 then list[#list + 1] = { header = "En cours" } end
+  for _, t in ipairs(open) do row(t, false) end
+  if #done > 0 then list[#list + 1] = { header = "Terminées ces 14 derniers jours" } end
+  for _, t in ipairs(done) do row(t, true) end
+  return list, "Aucune tâche en cours." .. (officer and " Crée-en une avec « + Nouvelle tâche » : par exemple farmer des plantes, trouver un patron rare, réunir des composants."
+    or " Les officiers peuvent en publier (plantes à farmer, patrons rares à trouver…).")
+end
+
+-- Classe d'un membre (fiche de l'addon ou liste de guilde)
+local function memberClass(name)
+  local m = ns:GuildMembers()[name] or ns:MyChars()[name]
+  if m and m.class then return m.class end
+  local r = ns:GuildRoster()[name]
+  return r and r.class
+end
+local MINOR_PROFS = { ["Cuisine"] = true, ["Secourisme"] = true, ["Pêche"] = true }
+local GATHER_PROFS = { ["Dépeçage"] = true, ["Herboristerie"] = true, ["Minage"] = true }
+
+GUILD_TABS.crafts = function()
+  local q = hub.query or ""
+  local list = {}
+  if q == "" then
+    local byProf = {}
+    for _, p in ipairs(ns:GuildProfessions()) do
+      byProf[p.n] = byProf[p.n] or {}
+      table.insert(byProf[p.n], p)
+    end
+    local profs = {}
+    for prof in pairs(byProf) do profs[#profs + 1] = prof end
+    table.sort(profs, function(a, b)
+      if (MINOR_PROFS[a] and true or false) ~= (MINOR_PROFS[b] and true or false) then return not MINOR_PROFS[a] end
+      return a < b
+    end)
+    for _, prof in ipairs(profs) do
+      local ws = byProf[prof]
+      table.sort(ws, function(a, b) if (a.r or 0) ~= (b.r or 0) then return (a.r or 0) > (b.r or 0) end return a.name < b.name end)
+      list[#list + 1] = { header = prof, count = #ws }
+      for _, w in ipairs(ws) do
+        local n = 0
+        if ns.isStr(w.recipes) then for _ in w.recipes:gmatch("[^,]+") do n = n + 1 end end
+        local cls = memberClass(w.name)
+        list[#list + 1] = { title = ns.ShortName(w.name), titleColor = classColor(cls), icon = PROF_ICONS[prof] or "Interface\\Icons\\INV_Misc_Note_01", quality = 1,
+          sub = (ns.isStr(w.s) and w.s ~= "" and ("|cffffd100" .. w.s .. "|r  ·  ") or "")
+            .. ((GATHER_PROFS[prof] or MINOR_PROFS[prof]) and (w.addon and "" or "|cff888888sans l'addon|r")
+              or (w.addon and (n > 0 and (n .. " recette" .. (n > 1 and "s" or "") .. " partagée" .. (n > 1 and "s" or ""))
+                or "recettes pas encore lues : ouvrir la fenêtre du métier une fois")
+              or "|cff888888sans l'addon : recettes inconnues|r")),
+          right = ((w.r or 0) > 1) and tostring(w.r) or "?", pct = ((w.r or 0) > 1) and math.min(100, w.r / 3) or nil,
+          tip = "Clic : sa fiche", onClick = function() openSheet(w.name) end }
+      end
+    end
+    return list, "Aucun métier connu pour l'instant. Les recettes sont lues automatiquement à la connexion des membres qui ont l'addon ; ouvre la fenêtre de guilde du jeu pour les autres."
+  end
+  for i, c in ipairs(ns:GuildCrafters(q)) do
+    if i > 200 then break end
+    local who = {}
+    for _, n in ipairs(c.who) do who[#who + 1] = ns.ShortName(n) end
+    list[#list + 1] = { id = c.kind == "i" and c.id or nil, noWish = true, title = c.kind ~= "i" and c.name or nil, quality = 1,
+      icon = c.kind ~= "i" and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(c.id)) or "Interface\\Icons\\Trade_Engraving") or nil,
+      sub = c.prof .. " · " .. table.concat(who, ", "), right = #c.who .. " artisan" .. (#c.who > 1 and "s" or "") }
+  end
+  return list, "Personne dans la guilde ne connaît une recette qui correspond à « " .. q .. " »."
+end
+
+-- Spécialisations de métier : métier → spécialisation → artisans
+GUILD_TABS.specs = function()
+  local by, profs = {}, {}
+  for _, p in ipairs(ns:GuildProfessions()) do
+    if ns.isStr(p.s) and p.s ~= "" then
+      if not by[p.n] then by[p.n] = {}; profs[#profs + 1] = p.n end
+      by[p.n][p.s] = by[p.n][p.s] or {}
+      table.insert(by[p.n][p.s], p)
+    end
+  end
+  table.sort(profs)
+  local list = {}
+  for _, prof in ipairs(profs) do
+    local specs = {}
+    for sp in pairs(by[prof]) do specs[#specs + 1] = sp end
+    table.sort(specs)
+    local n = 0
+    for _, sp in ipairs(specs) do n = n + #by[prof][sp] end
+    list[#list + 1] = { header = prof, count = n }
+    for _, sp in ipairs(specs) do
+      local ws = by[prof][sp]
+      table.sort(ws, function(a, b) return (a.r or 0) > (b.r or 0) end)
+      local names = {}
+      for _, w in ipairs(ws) do names[#names + 1] = ns.ShortName(w.name) .. " " .. (w.r or 0) end
+      list[#list + 1] = { title = sp, quality = 1, titleColor = { 1, 0.82, 0 }, icon = PROF_ICONS[prof] or "Interface\\Icons\\INV_Misc_Note_01",
+        sub = table.concat(names, ", "), right = #ws .. " artisan" .. (#ws > 1 and "s" or "") }
+    end
+  end
+  return list, "Aucune spécialisation connue. Elles sont lues à la connexion des membres qui ont l'addon, et dans l'annuaire des recettes du jeu."
+end
+
+-- Temps de recharge : les tiens et ceux de la guilde, prêts d'abord
+GUILD_TABS.cds = function()
+  if ns.ReadCooldowns then pcall(ns.ReadCooldowns, ns) end
+  local list, ready = {}, 0
+  for _, r in ipairs(ns:AllCooldowns()) do
+    local txt, ok = ns:CooldownText(r.e)
+    if ok then ready = ready + 1 end
+    list[#list + 1] = { title = r.label, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+      sub = r.who .. (r.mine and " · ton personnage" or ""), right = ok and ("|cff59ff70" .. txt .. "|r") or txt }
+  end
+  if #list > 0 then table.insert(list, 1, { header = string.format("%d prêt%s sur %d", ready, ready > 1 and "s" or "", #list) }) end
+  return list, "Aucun temps de recharge connu. Ils apparaissent quand un artisan avec l'addon fait une transmutation, de l'étoffe lunaire ou utilise un tamis à sel."
+end
+
+-- Équipement des membres : niveau d'objet, avancement, pièces sans enchantement
+GUILD_TABS.gear = function()
+  local list = {}
+  local q = hub.query and ns.Fold(hub.query) or ""
+  local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
+  for name, m in pairs(ns:GuildMembers()) do
+    if (hub.gGearAll or (m.level or 0) >= maxLvl) and (q == "" or ns.Fold(name):find(q, 1, true)) then
+      local gear = ns.ParseGear(m.gear)
+      local missing = 0
+      for slot, g in pairs(gear or {}) do
+        if g.ench == 0 and ns.SLOT_NAMES[slot] then
+          local link = "item:" .. g.id
+          local ok, can = pcall(ns.IsEnchantable, ns, slot, link)
+          if ok and can then
+            -- Comme pour toi : seulement s'il existe un bonus utile (pas les épaules à résistances)
+            local okB, best, score = pcall(ns.BestEnchant, ns, slot, link)
+            if slot == 18 or not okB or (best and (score or 0) > 0) then missing = missing + 1 end
+          end
+        end
+      end
+      list[#list + 1] = { title = ns.ShortName(name), titleColor = classColor(m.class), icon = classIcon(m.class), quality = 1,
+        sub = string.format("Niv %s · %s%s", m.level or "?", m.spec or className(m.class),
+          gear and (missing > 0 and string.format("  ·  |cffff6060%d pièce%s sans enchantement ni renfort|r", missing, missing > 1 and "s" or "") or "  ·  |cff59ff70tout est enchanté|r")
+            or "  ·  |cff888888équipement pas encore partagé|r"),
+        right = m.ilvl and string.format("iLvl %.1f", m.ilvl) or "", right2 = m.pct and string.format("%.0f %% du meilleur", m.pct) or "",
+        pct = m.pct, onClick = function() openSheet(name) end, tip = "Clic : son équipement pièce par pièce",
+        _ilvl = m.ilvl or 0 }
+    end
+  end
+  table.sort(list, function(a, b) if a._ilvl ~= b._ilvl then return a._ilvl > b._ilvl end return a.title < b.title end)
+  if #list > 0 then
+    local sum = 0
+    for _, x in ipairs(list) do sum = sum + x._ilvl end
+    table.insert(list, 1, { header = string.format("%d personnage%s · iLvl moyen %.1f", #list, #list > 1 and "s" or "", sum / #list) })
+  end
+  return list, hub.gGearAll and "Aucun membre avec l'addon pour l'instant." or ("Aucun membre niveau " .. maxLvl .. " avec l'addon. « Niveau 60 seulement » : voir tous les niveaux.")
+end
+
+GUILD_TABS.att = function()
+  local list = {}
+  local myRec = ns:UpdateMyRecord()
+  for _, a in ipairs(ns.ATTUNEMENTS) do
+    local steps = ns:AttuneSteps(a)
+    local total = steps and #steps or 0
+    -- Ont l'accès / en cours (étape publiée par les versions 3.5 et plus) / rien
+    local done, going, missing = {}, {}, {}
+    for name, m in pairs(ns:GuildMembers()) do
+      if (m.level or 0) >= 55 then
+        local st = (m.attStep and m.attStep[a.key]) or 0
+        if m.att and m.att[a.key] then done[#done + 1] = ns.ShortName(name)
+        elseif st > 0 and total > 0 then going[#going + 1] = ns.ShortName(name) .. " (" .. st .. "/" .. total .. ")"
+        else missing[#missing + 1] = ns.ShortName(name) end
+      end
+    end
+    local mine = ns.AttOf(myRec, a.key)
+    local myStep = (myRec.attStep and myRec.attStep[a.key]) or 0
+    local me = mine and "|cff00ff00fait|r" or ((myStep > 0 and total > 0) and ("|cffffd100" .. myStep .. "/" .. total .. " étapes|r") or "|cffff4040à faire|r")
+    list[#list + 1] = { title = a.name, quality = 1, icon = attIcon(a),
+      sub = "Toi : " .. me .. ((myRec.attManual[a.key] ~= nil) and " (corrigé à la main)" or "") ..
+        " · " .. #done .. " l'ont" .. (#going > 0 and (" · " .. #going .. " en cours") or ""),
+      right = #done .. " / " .. (#done + #going + #missing), right2 = #going > 0 and (#going .. " en cours") or "",
+      pct = (#done + #going + #missing) > 0 and (#done / (#done + #going + #missing) * 100) or nil,
+      onClick = function() hub.attOpen[a.key] = true; ns:ShowHub("attune") end,
+      onRightClick = function() ns:ToggleAttManual(a.key) end,
+      tipLines = { "|cff00ff00Ont :|r " .. (#done > 0 and table.concat(done, ", ") or "—"),
+        "|cffffd100En cours :|r " .. (#going > 0 and table.concat(going, ", ") or "—"),
+        "|cffff4040Pas commencé :|r " .. (#missing > 0 and table.concat(missing, ", ") or "—"),
+        "Clic : ta chaîne de quêtes étape par étape · clic droit : corriger ton statut à la main." } }
+  end
+  return list
+end
+
+GUILD_TABS.me = function()
+  local rec = ns:UpdateMyRecord()
+  local g = ns.GuildKey()
+  local main = ns.db.mains and ns.db.mains[g]
+  local list = {}
+  for name, r in pairs(ns:MyChars()) do
+    if r.guild == g then
+      list[#list + 1] = { title = ns.ShortName(name) .. (name == main and "  |cffffd100(principal)|r" or "  |cff999999(reroll)|r"), titleColor = classColor(r.class),
+        icon = classIcon(r.class), sub = string.format("Niv %s · %s · %s · métiers : %d", r.level or "?", r.spec or "", ns.ROLES[r.role or "D"] or "", #(r.profs or {})),
+        right = string.format("iLvl %.1f", r.ilvl or 0), right2 = r.t and ("vu le " .. date("%d/%m", r.t)) or "" }
+    end
+  end
+  list[#list + 1] = { title = "Note pour la guilde", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_02", sub = rec.note and rec.note ~= "" and rec.note or "Aucune (clic pour écrire)",
+    onClick = function() editPopup("WFO_GUILD_NOTE", "Ta note pour la guilde (60 caractères) :", function(t) ns:SetMyNote(t); ns:ShowHub("guild") end) end }
+  list[#list + 1] = { title = "Rang minimum des officiers", quality = 1, icon = "Interface\\Icons\\INV_Misc_Key_03",
+    -- Réglé par le maître de guilde seul, et diffusé à toute la guilde
+    sub = "Rangs 0 à " .. (ns:GuildDB().officerRank or 1) .. " : créent et annulent les sorties (0 = maître)."
+      .. (ns:CanSetOfficerRank() and " Clic pour changer." or " Réglé par le maître de guilde."),
+    right = tostring(ns:GuildDB().officerRank or 1),
+    onClick = ns:CanSetOfficerRank() and function() ns:SetOfficerRank(((ns:GuildDB().officerRank or 1) + 1) % 4); ns:ShowHub("guild") end or nil }
+  return list
+end
+
+-- Banque de guilde : contenu, historique des dépôts et retraits, bilan par membre
+GUILD_TABS.bank = function()
+  local b = ns:GBank()
+  local list = {}
+  local q = hub.query and ns.Fold(hub.query) or ""
+  if hub.gbView == "content" then
+    local merged = {}
+    for src, c in pairs(b.contents) do
+      for id, n in pairs(c.items or {}) do
+        local m = merged[id] or { n = 0, where = {} }
+        m.n = m.n + n; m.where[#m.where + 1] = src
+        merged[id] = m
+      end
+      list[#list + 1] = { title = src, quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_10_Blue",
+        sub = "Vu le " .. date("%d/%m %H:%M", c.t or 0), right = ns.MoneyText(c.money or 0) }
+    end
+    local ids = {}
+    for id, m in pairs(merged) do
+      local name = itemName(id) or ""
+      if q == "" or ns.Fold(name):find(q, 1, true) then ids[#ids + 1] = { id = id, m = m, name = name } end
+    end
+    table.sort(ids, function(a, c) return a.name < c.name end)
+    list[#list + 1] = { header = "Objets", count = #ids }
+    for _, x in ipairs(ids) do list[#list + 1] = { id = x.id, sub = table.concat(x.m.where, ", "), right = "×" .. x.m.n } end
+    return list, "La banque est vide ou pas encore vue : ouvre-la une fois (ou connecte le personnage banque)."
+  elseif hub.gbView == "members" then
+    for _, r in ipairs(ns:GuildBankTotals()) do
+      if q == "" or ns.Fold(r.who):find(q, 1, true) then
+        list[#list + 1] = { title = ns.ShortName(r.who), quality = 1, icon = "Interface\\Icons\\INV_Misc_Coin_02",
+          sub = string.format("Dépôts : %d objets, %s · Retraits : %d objets, %s", r.depItems, ns.MoneyText(r.depMoney), r.wdItems, ns.MoneyText(r.wdMoney)),
+          right = r.last > 0 and date("%d/%m", r.last) or "" }
+      end
+    end
+    return list, "Aucune opération notée."
+  end
+  for i = #b.log, 1, -1 do
+    local e = b.log[i]
+    local what = e.money and ns.MoneyText(e.money) or ((e.item and (itemName(e.item) or ("objet " .. e.item)) or "?") .. " ×" .. (e.qty or 1))
+    if q == "" or ns.Fold((e.who or "") .. " " .. what):find(q, 1, true) then
+      local dep = e.kind == "deposit" or e.kind == "depositSummary"
+      list[#list + 1] = { id = e.item, title = e.item and nil or what, quality = 1,
+        icon = e.money and "Interface\\Icons\\INV_Misc_Coin_01" or nil,
+        sub = string.format("%s · %s · %s%s", ns.ShortName(e.who or "?"), ns.GBANK_KINDS[e.kind] or e.kind or "?", e.via or "",
+          e.tab and (" · onglet " .. e.tab) or ""),
+        right = (dep and "+" or "-") .. (e.money and ns.MoneyText(e.money) or ("×" .. (e.qty or 1))),
+        rightColor = dep and { 0.3, 1, 0.4 } or { 1, 0.45, 0.45 }, right2 = date("%d/%m %H:%M", e.t or 0) }
+      if #list >= 300 then break end
+    end
+  end
+  return list, "Aucun dépôt ni retrait noté. Ouvre la banque de guilde, ou connecte le personnage banque (note de guilde « banque »)."
+end
+
+PAGE_FUNCS.guild = function()
+  hub.gtab = hub.gtab or "overview"
+  if hub.gtab == "avail" then hub.gtab, hub.gEvView = "events", "avail" end
+  local g = ns.GuildKey()
+  hub.pageTitle:SetText("Guilde" .. (g and (" · " .. (GetGuildInfo("player") or "")) or ""))
+  clearToolbar()
+  if not g then
+    hub.pageSub:SetText("")
+    showText("Tu n'es pas dans une guilde.\n\nL'espace guilde partage automatiquement, entre les membres qui ont l'addon : personnages et rerolls, classes, spés, rôles, iLvl, métiers et recettes, accès (clés, harmonisations), disponibilités et inscriptions aux sorties.")
+    return
+  end
+  local x = 0
+  for i, t in ipairs(guildOnly() and {} or GTABS) do
+    toolButton(i, t[2], #t[2] * 6 + 18, function()
+      -- « Export » ouvre seulement la fenêtre de copie : l'onglet affiché ne change pas
+      hub.gtab = t[1]; hub.query = nil; hub.gMember = false; resetScroll(); ns:ShowHub("guild")
+    end, hub.gtab == t[1])
+    x = i
+  end
+  local tab = hub.gtab
+  if tab == "overview" then
+    toolButton(x + 1, "Tous niveaux", 100, function() hub.gAllLevels = not hub.gAllLevels; ns:ShowHub("guild") end, hub.gAllLevels)
+    toolButton(x + 2, "Exporter", 80, function() ns:ShowText("Export de la guilde", "Ctrl+C pour copier, puis colle dans le site ou un tableur", ns:GuildExport()) end)
+  elseif tab == "members" and hub.gMember then
+    toolButton(x + 1, "← Retour à la liste", 130, function() hub.gMember = false; resetScroll(); ns:ShowHub("guild") end)
+  elseif tab == "members" then
+    local label = "iLvl"
+    for _, s in ipairs(SORTS) do if s[1] == hub.gSort then label = s[2] end end
+    toolButton(x + 1, "Tri : " .. label, 80, function()
+      local idx = 1
+      for i, s in ipairs(SORTS) do if s[1] == hub.gSort then idx = i end end
+      hub.gSort = SORTS[idx % #SORTS + 1][1]
+      ns:ShowHub("guild")
+    end)
+    if hub.gFilter then
+      toolButton(x + 2, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
+    end
+  elseif tab == "crafts" and not guildOnly() then
+    for i, v in ipairs({ { "list", "Par métier" }, { "spec", "Spécialités" }, { "cd", "Recharges" } }) do
+      toolButton(x + i, v[2], 90, function() hub.gCraftView = v[1]; hub.query = nil; resetScroll(); ns:ShowHub("guild") end, (hub.gCraftView or "list") == v[1])
+    end
+  elseif tab == "gear" then
+    toolButton(x + 1, "Niveau 60 seulement", 130, function() hub.gGearAll = not hub.gGearAll; ns:ShowHub("guild") end, not hub.gGearAll)
+  elseif tab == "events" then
+    toolButton(x + 1, "Sorties", 70, function() hub.gEvView = "list"; resetScroll(); ns:ShowHub("guild") end, (hub.gEvView or "list") == "list")
+    toolButton(x + 2, "Disponibilités", 100, function() hub.gEvView = "avail"; resetScroll(); ns:ShowHub("guild") end, hub.gEvView == "avail")
+    if ns:IsOfficer() then toolButton(x + 3, "+ Nouvelle sortie", 120, function()
+      editPopup("WFO_GUILD_EVENT", "Nouvelle sortie : raid, jour, heure, note\nEx. : MC samedi 21h Sur Discord · BWL 19/12 20h30", function(t) ns:GuildCreateEvent(t) end)
+    end) end
+  elseif tab == "tasks" then
+    if ns:IsOfficer() then toolButton(x + 1, "+ Nouvelle tâche", 120, function()
+      editPopup("WFO_GUILD_TASK", "Nouvelle tâche : ce qu'il faut faire et l'objectif\nEx. : Farmer [Lotus noir] 40  (maj-clic sur un objet pour le lier)", function(t) ns:GuildCreateTask(t) end)
+    end) end
+  elseif tab == "bank" then
+    for i, v in ipairs({ { "log", "Historique" }, { "content", "Contenu" }, { "members", "Par membre" } }) do
+      toolButton(x + i, v[2], 80, function() hub.gbView = v[1]; resetScroll(); ns:ShowHub("guild") end, (hub.gbView or "log") == v[1])
+    end
+  elseif tab == "me" then
+    local rec = ns:UpdateMyRecord()
+    toolButton(x + 1, "Tank", 46, function() ns:SetMyRole("T") end, rec.role == "T")
+    toolButton(x + 2, "Soin", 46, function() ns:SetMyRole("H") end, rec.role == "H")
+    toolButton(x + 3, "DPS", 42, function() ns:SetMyRole("D") end, rec.role == "D")
+  end
+  if tab == "me" then
+    hub.pageSub:SetText("Ta fiche partagée avec la guilde. « Principal » : clic sur le bouton ci-dessous depuis ton personnage principal.")
+    toolButton(x + 4, "Principal", 70, function() ns:SetMain(); ns:ShowHub("guild") end)
+  else
+    hub.pageSub:SetText(({ members = "Un joueur par ligne (principal, rerolls au survol). Clic : sa fiche. Recherche en haut pour trouver un nom. Sans l'addon : en bas.",
+      events = hub.gEvView == "avail" and "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : joueurs disponibles et rôles."
+        or "Clic sur une sortie pour t'inscrire : Présent → Peut-être → Absent. Survol : qui vient.",
+      crafts = ({ spec = "Spécialisations de métier de la guilde : qui fait les objets réservés à une spécialisation.",
+        cd = "Temps de recharge des artisans (transmutations, étoffe lunaire, tamis à sel…) : prêts d'abord." })[hub.gCraftView or "list"]
+        or "Artisans par métier, du plus haut niveau au plus bas. Tape un objet dans la recherche en haut pour savoir qui le fabrique.",
+      gear = "Équipement des membres avec l'addon : niveau d'objet, avancement vers le meilleur possible, pièces sans enchantement ou renfort. Clic : sa fiche.",
+      att = "Clés et harmonisations des personnages niveau 55+, avec l'étape atteinte. Clic : ta chaîne · clic droit : corriger ton statut.",
+      tasks = "Tâches publiées par les officiers. Clic : indiquer combien tu as apporté. La barre montre l'avancement de la guilde.",
+      bank = "Dépôts et retraits : banque de guilde et personnage banque (courrier, échanges). Envoyé au site." })[tab] or "")
+  end
+  if not GUILD_TABS[tab] then hub.gtab, tab = "overview", "overview" end
+  local fn = (tab == "events" and hub.gEvView == "avail") and GUILD_TABS.avail
+    or (tab == "crafts" and hub.gCraftView == "spec" and GUILD_TABS.specs)
+    or (tab == "crafts" and hub.gCraftView == "cd" and GUILD_TABS.cds) or GUILD_TABS[tab]
+  local list, empty = fn()
+  showRows(list or {}, empty)
+end

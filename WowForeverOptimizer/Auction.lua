@@ -337,6 +337,7 @@ end
 -- Bouton sur la fenêtre de l'hôtel des ventes
 ---------------------------------------------------------------------------
 function ns:AttachAHButton()
+  if ns.PersoLoaded and not ns.PersoLoaded() then return end
   -- Onglet « Forever Optimizer » dans la fenêtre de l'hôtel des ventes (voir AHTab.lua)
   if self.AttachAHTab then pcall(self.AttachAHTab, self) end
 end
