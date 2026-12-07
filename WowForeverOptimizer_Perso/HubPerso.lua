@@ -224,6 +224,51 @@ PAGE_FUNCS.upgrades = function()
   showRows(list, "Rien dans cette catégorie. Essaie « Tout » ou un autre emplacement.")
 end
 
+-- Top équipement : les 5 meilleurs objets du jeu par emplacement pour une spé (même classement que l'infobulle)
+PAGE_FUNCS.top = function()
+  local keys = ns:ClassProfileKeys()
+  local key = hub.topSpec
+  local valid = false
+  for _, k in ipairs(keys) do if k == key then valid = true end end
+  if not valid then key = ns:GetProfileKey(); hub.topSpec = nil end
+  local prof = ns.PROFILES[key] or {}
+  local specName = ns.isStr(prof.name) and (prof.name:match("–%s*(.+)$") or prof.name) or ""
+  hub.pageTitle:SetText("Top équipement")
+  hub.pageSub:SetText("Les 5 meilleurs objets que tu peux obtenir, par emplacement, pour " .. specName ..
+    ". Même classement que l'infobulle ; les pièces des sets simulés par WoWSims sont marquées.")
+  clearToolbar()
+  local entries = {}
+  for _, k in ipairs(keys) do
+    local pr = ns.PROFILES[k]
+    entries[#entries + 1] = { k, ((pr.name:match("–%s*(.+)$")) or pr.name) .. (k == ns:GetProfileKey() and " (ta spé)" or "") }
+  end
+  toolButton(1, "Spé : " .. specName, math.max(150, #specName * 7 + 50), function(self)
+    openChoiceMenu(self, entries, function(v) hub.topSpec = v; resetScroll(); ns:ShowHub("top") end)
+  end)
+  local worn = {}
+  for _, l in pairs(ns:Equipped().links or {}) do local id = ns.GetItemID(l); if id then worn[id] = true end end
+  local wish = ns.Wishlist and ns:Wishlist() or {}
+  local list = {}
+  local ok, top = pcall(ns.SlotTop, ns, 5, key)
+  if not ok or type(top) ~= "table" then top = {} end
+  for _, g in ipairs(top) do
+    list[#list + 1] = { header = g.label, count = g.total }
+    for _, x in ipairs(g.items) do
+      local d = ns.DBItem(x.id)
+      local tags = {}
+      if worn[x.id] then tags[#tags + 1] = "|cff40ff40porté|r" end
+      if x.bis then tags[#tags + 1] = "|cffffd100set WoWSims|r" end
+      if wish[x.id] then tags[#tags + 1] = "dans ta liste" end
+      list[#list + 1] = { id = x.id,
+        sub = (d and ns:SourceText(d) or "") .. (#tags > 0 and ("  ·  " .. table.concat(tags, " · ")) or ""),
+        right = x.rank == 1 and (x.pair and "1er (paire)" or "1er") or (x.rank .. "e"),
+        rightColor = x.rank == 1 and { 1, 0.5, 0 } or (x.rank <= 3 and { 0.64, 0.21, 0.93 } or { 0, 0.44, 0.87 }),
+        right2 = string.format("score %.1f", x.score) }
+    end
+  end
+  showRows(list, "Aucun objet classé pour cette spé.")
+end
+
 -- Budgets proposés (en pièces d'or) ; 0 = sans limite
 local AH_BUDGETS = { 0, 10, 25, 50, 100, 250, 500, 1000 }
 PAGE_FUNCS.ah = function()

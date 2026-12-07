@@ -1,6 +1,8 @@
 # Forever Optimizer
 
 ## 3.9.3
+- Nouvel onglet **Top équipement** : les 5 meilleurs objets du jeu par emplacement pour ta spé (ou une autre spé de ta classe), avec leur source, leur rang, les pièces des sets WoWSims et ce que tu portes déjà.
+- Pièces JcJ : celles de l'autre faction ne sont plus proposées (faction déduite du grade quand la base ne la donne pas).
 - Guilde › Membres : versions de l'addon en service dans le titre (« 3.9.2 : 5, 3.9.1 : 2 ») ; un membre qui n'a pas la dernière version est signalé « pas à jour » sur sa ligne.
 - Rangs : anneaux et bijoux se portent par deux, les deux meilleurs sont donc tous deux 1ers (« meilleure paire ») ; toutes les pièces des sets simulés par WoWSims sont désormais 1res de leur emplacement.
 

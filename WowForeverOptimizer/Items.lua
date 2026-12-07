@@ -33,6 +33,23 @@ local function split(s)
 end
 
 -- Fiche d'un objet de la base (nil s'il n'y est pas)
+-- Pièces JcJ sans faction dans la base : déduite du grade dans le nom (« Warlord's… » Horde, « Field Marshal's… » Alliance).
+-- « Sergeant's » existe des deux côtés : reste sans faction.
+local PVP_TITLE_FAC = {
+  ["Private"] = 1, ["Corporal"] = 1, ["Knight"] = 1, ["Knight-Lieutenant"] = 1, ["Knight-Captain"] = 1, ["Knight-Champion"] = 1,
+  ["Lieutenant Commander"] = 1, ["Commander"] = 1, ["Marshal"] = 1, ["Field Marshal"] = 1, ["Sergeant Major"] = 1,
+  ["Scout"] = 2, ["Grunt"] = 2, ["Senior Sergeant"] = 2, ["First Sergeant"] = 2, ["Stone Guard"] = 2, ["Blood Guard"] = 2,
+  ["Legionnaire"] = 2, ["Centurion"] = 2, ["Champion"] = 2, ["Lieutenant General"] = 2, ["General"] = 2, ["Warlord"] = 2,
+}
+local function pvpFaction(id)
+  local n = ns.ITEMS_NAME and ns.ITEMS_NAME[id]
+  if type(n) ~= "string" then return 0 end
+  if n:find("Insignia of the Alliance", 1, true) then return 1 end
+  if n:find("Insignia of the Horde", 1, true) then return 2 end
+  local t = n:gsub("^Premier ", ""):gsub("^Grand ", ""):gsub("^High ", ""):match("^([%a%- ]-)'s ")
+  return t and PVP_TITLE_FAC[t] or 0
+end
+ns._PvPFaction = pvpFaction
 function ns.DBItem(id)
   local d = parsed[id]
   if d ~= nil then return d or nil end
@@ -49,6 +66,7 @@ function ns.DBItem(id)
     fac = tonumber(f[8]) or 0, stats = stats, dps = dps, speed = tonumber(f[11]) or 0, set = tonumber(f[12]) or 0,
     unique = f[13] == "1", date = f[14] ~= "" and f[14] or nil, src = f[15] or "",
   }
+  if d.fac == 0 and d.src:sub(1, 1) == "p" then d.fac = pvpFaction(id) end
   parsed[id] = d
   return d
 end
@@ -382,16 +400,8 @@ local function isRaidItem(d)
   local z = ns.isStr(d.src) and tonumber(d.src:match("^d:(%-?%d+):"))
   return z and ns.INSTANCES and ns.INSTANCES[z] == 2 or false
 end
--- Classement d'un groupe d'emplacements pour une spé (mis en cache) : renvoie le groupe et { list, bestPre }
-local function groupEntry(self, link, key)
-  local loc = ns.GetEquipLoc(link)
-  if not ns.isStr(loc) or loc == "" then return nil end
-  if loc == "INVTYPE_ROBE" then loc = "INVTYPE_CHEST" end
-  -- Classements séparés pour que les scores soient comparables : armes à deux mains entre elles,
-  -- armes à une main (main droite) entre elles, main gauche entre elles
-  local g
-  for _, gg in ipairs(RANK_GROUPS) do if gg.locs[loc] then g = gg; break end end
-  if not g then return nil end
+-- Classement complet d'un groupe d'emplacements pour une spé (mis en cache)
+local function groupList(self, g, key)
   local cache = self._slotRank
   -- Classement fixe : ne change qu'avec la spé, les poids ou le jour (contenu ouvert), pas avec ton équipement
   local wv = ns.WEIGHTS_SOURCE or ""
@@ -423,7 +433,19 @@ local function groupEntry(self, link, key)
     entry = { list = scores, bestPre = bestPre }
     cache.groups[g.key] = entry
   end
-  return g, entry
+  return entry
+end
+-- Groupe et classement de l'emplacement d'un objet
+local function groupEntry(self, link, key)
+  local loc = ns.GetEquipLoc(link)
+  if not ns.isStr(loc) or loc == "" then return nil end
+  if loc == "INVTYPE_ROBE" then loc = "INVTYPE_CHEST" end
+  -- Classements séparés pour que les scores soient comparables : armes à deux mains entre elles,
+  -- armes à une main (main droite) entre elles, main gauche entre elles
+  local g
+  for _, gg in ipairs(RANK_GROUPS) do if gg.locs[loc] then g = gg; break end end
+  if not g then return nil end
+  return g, groupList(self, g, key)
 end
 -- Valeur de classement d'un objet pour une spé : sa valeur propre, et pour une pièce d'un set simulé par WoWSims,
 -- au moins la meilleure autre pièce hors raid de son emplacement
@@ -463,6 +485,30 @@ function ns:SlotRank(link, key)
   local pair = false
   if PAIRED[g.key] and rank <= 2 then rank, pair = 1, true end
   return rank, total, SLOT_LABEL[g.key] or "", scores[1], pair
+end
+
+-- Meilleurs objets du jeu par emplacement pour une spé (onglet « Top équipement ») :
+-- { { key, label, items = { { id, score, rank, bis, raid } … } } … }, dans l'ordre des emplacements
+function ns:SlotTop(n, key)
+  n = n or 5
+  key = key or self:GetProfileKey()
+  local out = {}
+  for _, g in ipairs(RANK_GROUPS) do
+    local e = groupList(self, g, key)
+    local items = {}
+    for _, x in ipairs(e.list) do
+      if x.s < 0.05 then break end -- sans intérêt pour cette spé
+      -- Même rang que l'infobulle (SlotRank) : 1 + objets nettement meilleurs ; paire d'anneaux / bijoux = 1ers
+      local r = 1
+      for _, y in ipairs(e.list) do if y.s > x.s + 0.05 then r = r + 1 else break end end
+      local pair = false
+      if PAIRED[g.key] and r <= 2 then r, pair = 1, true end
+      items[#items + 1] = { id = x.id, score = x.s, rank = r, bis = x.bis, raid = x.raid, pair = pair }
+      if #items >= n then break end
+    end
+    if #items > 0 then out[#out + 1] = { key = g.key, label = SLOT_LABEL[g.key] or g.key, total = #e.list, items = items } end
+  end
+  return out
 end
 
 -- Pour chaque emplacement : jusqu'à « n » objets meilleurs que l'équipement porté, du plus grand gain au plus petit
