@@ -69,7 +69,7 @@ function gParse(text) {
       g.members[f[0]] = {
         name: f[0], class: f[1], race: f[2], level: +f[3] || 0, spec: f[4], role: f[5] || "D", ilvl: +f[6] || 0, pct: +f[7] || 0,
         main: f[8] || null, att: f[9] || "", avail: f[10] || "", note: f[12] || "",
-        profs: (f[11] || "").split(",").filter(Boolean).map((p) => { const [n, r] = p.split(":"); return { n, r: +r || 0 }; }),
+        profs: (f[11] || "").split(",").filter(Boolean).map((p) => { const [n, r, s] = p.split(":"); return { n, r: +r || 0, s: s || "" }; }),
         gear, hasGear: Object.keys(gear).length > 0, hk: hk || 0, pvpRank: pvpRank || 0,
         steps: (f[15] || "").split(",").map(Number), recipes, rank: f[17] || "", t: +f[18] || 0,
       };
@@ -461,7 +461,7 @@ function gMembersHtml() {
     <p class="meta">${list.length} joueur${list.length > 1 ? "s" : ""} · touche un joueur pour sa fiche complète</p>
     <div class="g-list">${list.map((p) => {
       const m = p.main, [cn, cc] = gcls(m.class);
-      const profs = m.profs.filter((x) => !["Cuisine", "Secourisme", "Pêche"].includes(x.n)).map((x) => `${esc(x.n)} ${x.r}`).join(", ");
+      const profs = m.profs.filter((x) => !["Cuisine", "Secourisme", "Pêche"].includes(x.n)).map((x) => `${esc(x.n)} ${x.r}${x.s ? ` (${esc(x.s)})` : ""}`).join(", ");
       const att = [...m.att].filter((c) => c === "1").length;
       return `<button type="button" class="g-row" data-member="${esc(m.name)}"><div class="g-av" style="border-color:${cc}">${esc(gshort(m.name)[0] || "?")}</div><div class="g-mid">
         <div class="n" style="color:${cc}">${esc(gshort(m.name))}${m.rank ? ` <span class="meta">· ${esc(m.rank)}</span>` : ""}</div>
@@ -509,7 +509,7 @@ function gOpenMember(name) {
     ${plan.length ? `<h3>⬆ Améliorations prioritaires</h3><ol class="prio">${plan.slice(0, 8).map((x) => `<li class="item-link" data-id="${x.it.id}">${iconHtml(x.it, "sm")}<span><b>${CFG_LABEL[x.k]}</b> : <span class="q-${esc(x.it.quality)}">${esc(x.it.name_fr)}</span><br><span class="meta">${esc(sourceLine(x.it, 1))}</span></span><span class="up">+${fmt(x.g, 0)}</span></li>`).join("")}</ol>` : m.hasGear ? `<p class="up">✓ Équipement déjà optimal avec ce qui est disponible.</p>` : ""}
     <h3>🔑 Accès</h3><div class="g-att">${att.map((x) => `<span class="${x.ok ? "up" : "meta"}">${x.ok ? "✓" : x.step ? `◐ étape ${x.step}` : "✗"} ${esc(x.a.name)}</span>`).join("")}</div>
     ${gTalentsHtml(m)}
-    ${m.profs.length ? `<h3>🔨 Métiers</h3><p>${m.profs.map((p) => `${esc(p.n)} ${p.r}${m.recipes[p.n] ? ` <span class="meta">(${m.recipes[p.n].length} recettes)</span>` : ""}`).join(" · ")}</p>` : ""}
+    ${m.profs.length ? `<h3>🔨 Métiers</h3><p>${m.profs.map((p) => `${esc(p.n)} ${p.r}${p.s ? ` <b>${esc(p.s)}</b>` : ""}${m.recipes[p.n] ? ` <span class="meta">(${m.recipes[p.n].length} recettes)</span>` : ""}`).join(" · ")}</p>` : ""}
     ${pl && (pl.alts.length || pl.main.name !== name) ? `<h3>👥 Personnages du joueur</h3><div class="g-alts">${[pl.main, ...pl.alts].map((a) => `<button type="button" class="g-chip${a.name === name ? " on" : ""}" data-member="${esc(a.name)}" style="color:${gcls(a.class)[1]}">${esc(gshort(a.name))} ${a.level}</button>`).join("")}</div>` : ""}
   </div>`;
   $("#sheetBody").scrollTop = 0;

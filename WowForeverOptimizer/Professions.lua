@@ -195,3 +195,24 @@ function ns:InitProfessions()
   end)
   C_Timer.After(5, function() pcall(ns.CheckProfessionTrainer, ns) end)
 end
+
+-- Spécialisation de métier (apprise par un sort : ce sort est connu ou non). Nom officiel du jeu quand il existe.
+ns.PROF_SPECS = {
+  ["Travail du cuir"] = { { 10656, "Écailles de dragon" }, { 10658, "Élémentaire" }, { 10660, "Tribal" } },
+  ["Forge"] = { { 17039, "Forgeron d'épées" }, { 17040, "Forgeron de marteaux" }, { 17041, "Forgeron de haches" },
+    { 9787, "Fabricant d'armes" }, { 9788, "Fabricant d'armures" } },
+  ["Ingénierie"] = { { 20219, "Gnome" }, { 20222, "Gobelin" } },
+}
+local function knows(id)
+  for _, fn in ipairs({ IsPlayerSpell, IsSpellKnown }) do
+    if fn then local ok, k = pcall(fn, id); if ok and k == true then return true end end
+  end
+  return false
+end
+-- Nom court de la spécialisation du personnage pour ce métier, ou nil
+function ns:ProfessionSpec(profName)
+  for _, s in ipairs(ns.PROF_SPECS[profName or ""] or {}) do
+    if knows(s[1]) then return s[2], s[1] end
+  end
+  return nil
+end

@@ -250,7 +250,7 @@ local function scanProfessions()
   local out, complete = {}, true
   local function add(name, rank, max)
     local n = profName(name)
-    if n then out[#out + 1] = { n = n, r = rank or 0, m = max or 0 } end
+    if n then out[#out + 1] = { n = n, r = rank or 0, m = max or 0, s = ns.ProfessionSpec and ns:ProfessionSpec(n) or nil } end
   end
   if GetProfessions and GetProfessionInfo then
     -- métier 1, métier 2, archéologie, pêche, cuisine, secourisme : chacun peut manquer (pas d'ipairs)
@@ -630,6 +630,12 @@ local function attStepString(rec)
   return table.concat(s, ",")
 end
 ns.AttStepString = attStepString
+-- Spécialisations de métier (19e champ, 3.8) : « métier=spé,… » ; ignoré par les versions plus anciennes
+local function profSpecString(rec)
+  local t = {}
+  for _, p in ipairs(rec.profs or {}) do if ns.isStr(p.s) and p.s ~= "" then t[#t + 1] = esc(p.n) .. "=" .. esc(p.s) end end
+  return table.concat(t, ",")
+end
 local function encodeRecord(name, rec, main)
   local profs = {}
   for _, p in ipairs(rec.profs or {}) do profs[#profs + 1] = esc(p.n) .. ":" .. (p.r or 0) .. ":" .. (p.m or 0) end
@@ -637,7 +643,7 @@ local function encodeRecord(name, rec, main)
   return table.concat({ name, rec.class or "", rec.race or "", rec.level or 0, esc(rec.spec), rec.role or "D",
     string.format("%.1f", rec.ilvl or 0), string.format("%.0f", rec.pct or 0), main or "", attString(rec),
     rec.avail or "", esc(rec.note), rec.t or 0, ver, table.concat(profs, ","), attStepString(rec),
-    rec.gear or "", rec.pvp or "" }, "^")
+    rec.gear or "", rec.pvp or "", profSpecString(rec) }, "^")
 end
 local function decodeRecord(s)
   local f = { strsplit("^", s) }
@@ -667,6 +673,12 @@ local function decodeRecord(s)
   local gear = f[17]
   if not (gear and gear:match("^[%d.,]*$") and select(2, gear:gsub(",", "")) < GEAR_SLOTS and #gear <= 19 * 14) then gear = nil end
   local pvp = f[18] and f[18]:match("^%d+%.%d+$") and #f[18] <= 16 and f[18] or nil
+  if f[19] and #f[19] <= 200 then
+    for pair in f[19]:gmatch("[^,]+") do
+      local pn, ps = pair:match("^(.-)=(.+)$")
+      for _, p in ipairs(profs) do if p.n == pn and ps and #ps <= 40 then p.s = ps end end
+    end
+  end
   return f[1], { class = f[2], race = f[3], level = tonumber(f[4]), spec = f[5], role = f[6], ilvl = tonumber(f[7]),
     pct = tonumber(f[8]), main = f[9] ~= "" and f[9] or nil, att = att, avail = f[11], note = f[12], t = tonumber(f[13]) or 0,
     ver = f[14], profs = profs, attStep = attStep, gear = gear ~= "" and gear or nil, pvp = pvp }
@@ -1159,7 +1171,7 @@ function ns:GuildExport()
   local roster = self:GuildRoster()
   for name, m in pairs(self:GuildMembers()) do
     local profs = {}
-    for _, p in ipairs(m.profs or {}) do profs[#profs + 1] = clean(p.n) .. ":" .. (p.r or 0) end
+    for _, p in ipairs(m.profs or {}) do profs[#profs + 1] = clean(p.n) .. ":" .. (p.r or 0) .. (ns.isStr(p.s) and (":" .. clean(p.s)) or "") end
     local att, steps = {}, {}
     for _, a in ipairs(ns.ATTUNEMENTS) do
       att[#att + 1] = attOf(m, a.key) and "1" or ((m.att and m.att[a.key]) and "1" or "0")

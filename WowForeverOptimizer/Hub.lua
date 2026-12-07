@@ -1699,7 +1699,8 @@ PAGE_FUNCS.profs = function()
   toolButton(#profs + 1, "Coûts de fabrication", 120, function() hub.profCost = not hub.profCost; resetScroll(); ns:ShowHub("profs") end, hub.profCost and true or false)
   if hub.profCost then return PAGE_CRAFT_COSTS(cur, #profs + 2) end
   local plan = ns:ProfessionPlan(cur, 25)
-  hub.pageSub:SetText(string.format("%s %d/%d · %d recettes connues sur %d. %s", cur.name, cur.rank, cur.max, plan.known, plan.total,
+  local spec = ns.ProfessionSpec and ns:ProfessionSpec(cur.name)
+  hub.pageSub:SetText(string.format("%s %d/%d%s · %d recettes connues sur %d. %s", cur.name, cur.rank, cur.max, spec and (" · |cffffd100" .. spec .. "|r") or "", plan.known, plan.total,
     #plan.now > 0 and string.format("À apprendre maintenant : %d pour %s.", #plan.now, ns.MoneyText(plan.costNow)) or "Rien de nouveau chez le maître pour l'instant."))
   local list = {}
   local function row(r, head)
@@ -2354,7 +2355,7 @@ local function memberSheet(name)
       local n = 0
       local codes = m.recipes and m.recipes[p.n]
       if ns.isStr(codes) then for _ in codes:gmatch("[^,]+") do n = n + 1 end end
-      list[#list + 1] = { title = p.n, quality = 1, icon = PROF_ICONS[p.n] or "Interface\\Icons\\INV_Misc_Note_01",
+      list[#list + 1] = { title = p.n .. (ns.isStr(p.s) and ("  |cffffd100" .. p.s .. "|r") or ""), quality = 1, icon = PROF_ICONS[p.n] or "Interface\\Icons\\INV_Misc_Note_01",
         sub = n > 0 and (n .. (n > 1 and " recettes partagées" or " recette partagée")) or "",
         right = tostring(p.r or 0) .. ((p.m and p.m > 0) and (" / " .. p.m) or ""),
         pct = (p.m and p.m > 0) and ((p.r or 0) / p.m * 100) or nil }
@@ -2427,7 +2428,7 @@ GUILD_TABS.members = function()
       local online = rr.online
       for _, n in ipairs(p.chars) do if roster[n] and roster[n].online then online = n end end
       local profs = {}
-      for _, pr in ipairs(r.profs or {}) do if pr.n ~= "Cuisine" and pr.n ~= "Secourisme" and pr.n ~= "Pêche" then profs[#profs + 1] = pr.n .. " " .. pr.r end end
+      for _, pr in ipairs(r.profs or {}) do if pr.n ~= "Cuisine" and pr.n ~= "Secourisme" and pr.n ~= "Pêche" then profs[#profs + 1] = pr.n .. " " .. pr.r .. (ns.isStr(pr.s) and (" (" .. pr.s .. ")") or "") end end
       local row = {
         title = ns.ShortName(p.main), titleColor = classColor(r.class), icon = classIcon(r.class),
         sub = string.format("Niv %s · %s · %s%s%s", r.level or "?", r.spec or className(r.class), ns.ROLES[r.role or "D"] or "",
