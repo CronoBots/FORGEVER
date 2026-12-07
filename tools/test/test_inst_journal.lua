@@ -18,7 +18,16 @@ assert(b > 0 and l > 0, "boss et butin affichés")
 -- clic sur le 2e boss
 local r2 = v.bossRows[2]
 if r2 and r2._shown then r2._scripts.OnClick(r2); print("après clic :", clean(v.banner.name._text)); assert(WFOHubFrame.instBoss == r2.npc) end
--- onglet Quêtes : liste classique
-WFOHubFrame.instTab = "quests"; ns:ShowHub("instances")
-assert(WFOHubFrame.scroll._shown ~= false, "quêtes en liste")
+
+
+
 print("OK journal des donjons")
+-- Quêtes façon journal : Scholomance
+WFOHubFrame.instSel = 2057; WFOHubFrame.instTab = "quests"; WFOHubFrame.instQuest = false; ns:ShowHub("instances")
+local qn = 0
+for _, r in ipairs(v.questRows) do if r._shown then qn = qn + 1; if qn <= 3 then print("quête", clean(r.name._text), "|", clean(r.sub._text)) end end end
+print("détail :", clean(v.banner.name._text), "|", clean(v.banner.sub._text))
+print(clean(v.qinfo._text))
+assert(qn > 0 and v.qinfo._shown, "quêtes en journal")
+local n, d = ns:InstanceQuestCount(2057); print("Scholomance :", d .. "/" .. n .. " quêtes")
+print("OK quêtes des instances")

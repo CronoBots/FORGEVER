@@ -192,3 +192,88 @@ function ns:UpcomingItems()
   self._upcoming = { gen = self.gen, list = list }
   return list
 end
+
+-- Quêtes d'une instance (InstQuestsData.lua, QuestieDB) pour ton camp, avec leur état et leurs récompenses.
+-- state : done (rendue), log (dans ton journal), ok (tu peux la prendre), pre (une quête préalable manque),
+--         low (niveau trop bas)
+local function questDone(qid)
+  if not (C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) then return false end
+  local ok, v = pcall(C_QuestLog.IsQuestFlaggedCompleted, qid)
+  return ok and v == true
+end
+local function questInLog(qid)
+  if not (C_QuestLog and C_QuestLog.GetLogIndexForQuestID) then return false end
+  local ok, v = pcall(C_QuestLog.GetLogIndexForQuestID, qid)
+  return ok and ns.isNum(v) and v > 0
+end
+function ns.QuestTitle(qid, fallback)
+  if C_QuestLog and C_QuestLog.GetTitleForQuestID then
+    local ok, v = pcall(C_QuestLog.GetTitleForQuestID, qid)
+    if ok and ns.isStr(v) and v ~= "" then return v end
+  end
+  return fallback or ("Quête n° " .. qid)
+end
+
+function ns:InstanceQuests(zid)
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
+  local lvl = UnitLevel and UnitLevel("player") or 60
+  local rewards = {}
+  for _, g in ipairs(self:InstanceContent(zid)) do if g.kind == "quest" then rewards[g.qid] = g end end
+  local out, seen = {}, {}
+  local byId = {}
+  for _, raw in ipairs((ns.INST_QUESTS or {})[zid] or {}) do
+    local f = {}
+    for x in (raw .. "|"):gmatch("([^|]*)|") do f[#f + 1] = x end
+    local q = { qid = tonumber(f[1]), level = tonumber(f[2]) or 0, req = tonumber(f[3]) or 0, fac = f[4] ~= "" and f[4] or nil,
+      npc = tonumber(f[5]), npcName = f[6] ~= "" and f[6] or nil, npcZone = tonumber(f[7]), pre = {}, obj = f[10] }
+    for p in (f[8] or ""):gmatch("%d+") do q.pre[#q.pre + 1] = tonumber(p) end
+    if q.qid and (not q.fac or not fac or q.fac == fac) then
+      q.name = ns.QuestTitle(q.qid, f[9])
+      if q.npc then q.npcName = ns.NpcName(q.npc) or q.npcName end
+      byId[q.qid] = q
+      out[#out + 1] = q; seen[q.qid] = true
+    end
+  end
+  -- Quêtes à récompense connues des objets mais absentes de la base des quêtes
+  for qid, g in pairs(rewards) do
+    if not seen[qid] then out[#out + 1] = { qid = qid, level = 0, req = 0, pre = {}, name = g.name } end
+  end
+  for _, q in ipairs(out) do
+    local g = rewards[q.qid]
+    q.items = g and g.items or {}
+    q.done = questDone(q.qid)
+    q.inLog = not q.done and questInLog(q.qid)
+    -- Préalables : il suffit d'en avoir rendu un (les listes mêlent souvent les versions Alliance et Horde)
+    local preOk = #q.pre == 0
+    for _, p in ipairs(q.pre) do if questDone(p) then preOk = true end end
+    q.preNames = {}
+    for _, p in ipairs(q.pre) do
+      local other = byId[p]
+      q.preNames[#q.preNames + 1] = { qid = p, name = other and other.name or ns.QuestTitle(p, nil), done = questDone(p) }
+    end
+    q.state = q.done and "done" or (q.inLog and "log") or ((q.req > lvl) and "low") or ((not preOk) and "pre") or "ok"
+  end
+  local order = { log = 1, ok = 2, pre = 3, low = 4, done = 5 }
+  table.sort(out, function(a, b)
+    if order[a.state] ~= order[b.state] then return order[a.state] < order[b.state] end
+    if a.level ~= b.level then return a.level < b.level end
+    return a.name < b.name
+  end)
+  return out
+end
+
+-- Nombre de quêtes de l'instance pour ton camp, et combien sont rendues (pour les cartes)
+function ns:InstanceQuestCount(zid)
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
+  local n, done = 0, 0
+  for _, raw in ipairs((ns.INST_QUESTS or {})[zid] or {}) do
+    local qid, qf = raw:match("^(%d+)|[^|]*|[^|]*|([^|]*)|")
+    if qid and (qf == "" or not fac or qf == fac) then
+      n = n + 1
+      if questDone(tonumber(qid)) then done = done + 1 end
+    end
+  end
+  return n, done
+end
