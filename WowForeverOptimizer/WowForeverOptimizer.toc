@@ -29,6 +29,7 @@ GuildBank.lua
 Auction.lua
 Guild.lua
 GuildTasks.lua
+GuildErrors.lua
 TrainerData.lua
 Trainer.lua
 RecipesData.lua

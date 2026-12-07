@@ -1,5 +1,13 @@
 # Forever Optimizer
 
+## 3.9.2
+- Temps de recharge : une recharge commencée avant le dernier redémarrage de l'ordinateur ne s'affiche plus « dans 49 jours » (horloge du jeu qui fait le tour) ; les échéances aberrantes déjà notées sont oubliées et relues.
+- « Action bloquée par le jeu » : le message ne s'affiche plus pour les actions des autres addons (par exemple OpenMap), seulement si Forever Optimizer est en cause.
+- Rapports d'erreurs : si l'addon rencontre une erreur, un court rapport technique part au développeur par le canal caché de la guilde (une fois par version, rien de visible, rien de personnel). Réglage « Envoyer les erreurs au développeur » dans Réglages › Interface ; /wfo erreurs guilde affiche les rapports reçus.
+- Erreurs des dossiers « Mon personnage » et « Guilde » retenues comme celles de la base (plus de fenêtre d'erreur du jeu).
+- Infobulle des PNJ : plus d'erreur avec les valeurs protégées du jeu en combat.
+- Guilde : plusieurs membres qui se connectent à quelques secondes d'écart reçoivent tous les fiches.
+
 ## 3.9.1
 - **Important : après cette mise à jour, quitte et relance complètement le jeu (un /reload ne suffit pas), puis vérifie dans la liste des addons que les trois « Forever Optimizer » (base, Mon personnage, Guilde) sont cochés.**
 - Trois dossiers, un seul téléchargement : la base (données, calculs, réglages, partage avec la guilde), « Mon personnage » et « Guilde ». Au premier lancement, une fenêtre de bienvenue propose Tout, Mon personnage ou Guilde seulement ; la partie non choisie n'est plus chargée du tout et le menu s'adapte. Changement à tout moment dans Réglages › Utilisation de l'addon, ou avec /wfo choix.

@@ -17,12 +17,14 @@ do
   local prev = geterrorhandler and geterrorhandler()
   local function ours(msg)
     if type(msg) ~= "string" then return false end
-    if msg:find("WowForeverOptimizer[/\\]") then return true end
+    -- Base et modules (WowForeverOptimizer_Perso, WowForeverOptimizer_Guilde)
+    if msg:find("WowForeverOptimizer[_%a]*[/\\]") then return true end
     local ok, st = pcall(debugstack, 3, 6, 0)
-    return ok and type(st) == "string" and st:find("WowForeverOptimizer[/\\]") ~= nil
+    return ok and type(st) == "string" and st:find("WowForeverOptimizer[_%a]*[/\\]") ~= nil
   end
   function ns:LogError(msg)
-    msg = tostring(msg or "?"):gsub("^.-WowForeverOptimizer[/\\]", "")
+    -- Chemin court : « Guide.lua:12 » pour la base, « WowForeverOptimizer_Perso/HubPerso.lua:12 » pour un module
+    msg = tostring(msg or "?"):gsub("^.-Interface[/\\]AddOns[/\\]", ""):gsub("^WowForeverOptimizer[/\\]", "")
     ns._errBuffer = ns._errBuffer or {}
     local log = (ns.db and ns.db.errLog) or ns._errBuffer
     if ns.db and not ns.db.errLog then ns.db.errLog = ns._errBuffer; log = ns.db.errLog end
@@ -33,6 +35,12 @@ do
       e.stack = ok and type(st) == "string" and st:gsub("Interface[/\\]AddOns[/\\]", ""):sub(1, 600) or nil
     end
     log[msg] = e
+    -- Première fois dans cette session : rapport au développeur par le canal caché de la guilde (voir GuildErrors.lua)
+    if not e._sentSession and C_Timer then
+      e._sentSession = true
+      local where = e.stack and e.stack:match("(WowForeverOptimizer[^%]\n]*%.lua%]?:%d+)") or ""
+      C_Timer.After(5, function() if ns.ReportError then pcall(ns.ReportError, ns, "E", msg, msg, where) end end)
+    end
   end
   if seterrorhandler and prev then
     seterrorhandler(function(msg, ...)
@@ -52,6 +60,14 @@ local function isNum(v)
   return type(v) == "number"
 end
 ns.isNum = isNum
+
+-- GUID d'une unité sans jamais lire une valeur secrète (unités des infobulles et des barres de nom en combat)
+function ns.SafeGUID(unit)
+  if unit == nil or (issecret and issecret(unit)) or not UnitGUID then return nil end
+  local ok, g = pcall(UnitGUID, unit)
+  if not ok or (issecret and issecret(g)) or type(g) ~= "string" then return nil end
+  return g
+end
 
 local function isStr(v)
   if issecret and issecret(v) then return false end
@@ -168,6 +184,7 @@ ns.DEFAULT_OPTS = {
   itemCounts = true,     -- infobulle : quantité de l'objet sur chaque personnage et dans la banque de guilde
   rareAlert = true,      -- alerte monstre rare (barres de nom, survol, cible, minimap)
   rareSound = true,      -- son avec l'alerte
+  shareErrors = true,    -- envoyer les erreurs de l'addon au développeur, par le canal caché de la guilde
   rareMark = false,      -- crâne sur le rare (seul, chef ou assistant du groupe) ; désactivé par défaut (action que le jeu peut bloquer)
   rareShare = true,      -- partager les rares avec la guilde et recevoir les leurs
   treasureAlert = true,  -- trésors et coffres signalés sur la minimap

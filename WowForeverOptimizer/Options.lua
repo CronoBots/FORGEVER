@@ -30,6 +30,7 @@ local LABELS = {
   { "cdAlert", "Annonce des temps de recharge", "Message quand une transmutation, l'étoffe lunaire ou le tamis à sel est prêt." },
   { "autoRecipes", "Partager tes recettes avec la guilde", "Lit tes recettes à la connexion, une fois par jour." },
   { "minimap", "Bouton sur la minimap", "Clic : fenêtre · clic droit : réglages." },
+  { "shareErrors", "Envoyer les erreurs au développeur", "Si l'addon rencontre une erreur, un court rapport technique part par le canal caché de la guilde (rien d'autre, rien de visible)." },
 }
 
 ns.OPTION_LABELS = LABELS

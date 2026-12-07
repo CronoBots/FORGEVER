@@ -146,6 +146,9 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     -- Anciens relevés de mise au point (retirés en 3.9.1) : effacés de la sauvegarde
     for _, k in ipairs({ "uiAudit", "uiAuditErr", "uiAuditRun", "pvpDiag", "guildTradeDiag", "talentDiag", "petDiag", "hitDiag" }) do ns.db[k] = nil end
     if ns.db.opts then ns.db.opts.devShots = nil end
+    ns.db.blocked = nil -- (ancien relevé de toutes les actions bloquées, de tous les addons)
+    -- Erreurs notées avant que la guilde soit prête : rapport au développeur une minute après la connexion
+    C_Timer.After(60, function() pcall(ns.ReportPendingErrors, ns) end)
     -- Premier lancement : fenêtre de bienvenue (Tout, Mon personnage, Guilde seulement)
     C_Timer.After(6, function() pcall(ns.AskUsageMode, ns) end)
     pcall(ns.InitRares, ns)
@@ -171,16 +174,19 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
   elseif event == "AUCTION_HOUSE_CLOSED" then
     C_Timer.After(0.1, function() ns:RefreshHub("ah") end)
   elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
-    -- Action réservée au joueur tentée par un addon : on dit lequel et quelle fonction (diagnostic)
-    if ns.db then
-      ns.db.blocked = ns.db.blocked or {}
-      local arg2 = ...
-      local k = tostring(arg1) .. " : " .. tostring(arg2)
-      if not ns.db.blocked[k] then
-        ns.Print(string.format("|cffff8000Action bloquée par le jeu|r — addon %s, fonction %s%s", tostring(arg1), tostring(arg2),
-          arg1 == ADDON and " (c'est cet addon : signale-le)" or ""))
+    -- Action réservée au joueur tentée par un addon. Seules les nôtres (base ou modules) nous concernent :
+    -- celles des autres addons ne sont ni affichées ni notées (le jeu les signale déjà lui-même).
+    local arg2 = ...
+    local mine = type(arg1) == "string" and arg1:find("^WowForeverOptimizer") ~= nil
+    if ns.db and mine then
+      ns.db.blockedOurs = ns.db.blockedOurs or {}
+      local k = arg1:gsub("^WowForeverOptimizer_?", "") .. (arg1 == ADDON and "" or " · ") .. tostring(arg2)
+      if arg1 == ADDON then k = tostring(arg2) end
+      ns.db.blockedOurs[k] = (ns.db.blockedOurs[k] or 0) + 1
+      if ns.db.blockedOurs[k] == 1 then
+        ns.Print("|cffff8000Action bloquée par le jeu|r (" .. k .. ") : un rapport est envoyé au développeur, rien à faire de ton côté.")
       end
-      ns.db.blocked[k] = (ns.db.blocked[k] or 0) + 1
+      if ns.ReportError then pcall(ns.ReportError, ns, "B", k, "Action bloquée : " .. k, "") end
     end
   elseif event == "CHAT_MSG_ADDON" then
     -- Message d'un autre joueur : jamais d'erreur Lua, même malformé
@@ -297,6 +303,14 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     if GetCombatRatingBonus and _G.CR_HIT_RANGED then local ok, v = pcall(GetCombatRatingBonus, _G.CR_HIT_RANGED); rb = ok and ns.isNum(v) and v or nil end
     ns.Print(string.format("Toucher (%s) : %.2f %% = équipement %.2f %% + talents et effets %.2f %% · plafond %g %%", ht, total, gear, extra, ns.db.caps[ht] or 0))
     ns.Print(string.format("|cff9d9d9dJeu : modificateur %s, bonus de combat %s|r", mod and string.format("%.2f %%", mod) or "?", rb and string.format("%.2f %%", rb) or "?"))
+  elseif (cmd == "erreurs" or cmd == "errors") and (rest == "guilde" or rest == "guild") then
+    local list = ns:GuildErrorReports()
+    for i = 1, math.min(10, #list) do
+      local r = list[i]
+      ns.Print(string.format("|cffff8080%s|r %s · v%s · %s%s", date("%d/%m %H:%M", r.t or 0), ns.ShortName and ns.ShortName(r.who) or r.who, r.v or "?",
+        r.msg, (r.n or 1) > 1 and (" (" .. r.n .. "×)") or ""))
+    end
+    ns.Print(#list == 0 and "Aucun rapport d'erreur reçu de la guilde." or (#list .. " rapport(s) reçu(s) de la guilde, gardés dans la sauvegarde."))
   elseif cmd == "erreurs" or cmd == "errors" then
     local log, n = ns.db.errLog or {}, 0
     for msg, e in pairs(log) do

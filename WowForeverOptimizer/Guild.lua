@@ -1157,6 +1157,10 @@ local function handle(sender, kind, payload)
     end
   elseif kind == "E" then
     onEvent(d, sender, payload)
+  elseif kind == "X" and ns.GuildErrorMessage then
+    -- Rapport d'erreur d'un membre : gardé pour le développeur, rien d'affiché
+    pcall(ns.GuildErrorMessage, ns, sender, payload)
+    return
   elseif (kind == "T" or kind == "C") and ns.GuildTaskMessage then
     ns:GuildTaskMessage(d, sender, kind, payload)
   elseif kind == "O" then

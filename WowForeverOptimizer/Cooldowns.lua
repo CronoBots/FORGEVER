@@ -16,6 +16,21 @@ ns.CD_ITEMS = {
 
 local function now() return time() end
 
+-- Temps restant à partir du départ et de la durée donnés par le jeu. Une recharge commencée avant le dernier
+-- redémarrage de l'ordinateur a un départ « dans le futur » : l'horloge du jeu (en millièmes de seconde, sur
+-- 32 bits) a fait le tour, soit 49,7 jours d'écart. On le retire, et une valeur encore aberrante est ignorée.
+local WRAP, MAX_CD = 4294967.296, 30 * 86400
+local function remaining(start, dur)
+  if not (ns.isNum(start) and ns.isNum(dur)) then return nil end
+  if dur <= 2 or start <= 0 then return 0 end
+  local t = GetTime()
+  if start > t then start = start - WRAP end
+  local rem = start + dur - t
+  if rem > MAX_CD or rem > dur + 1 then return nil end
+  return math.max(0, rem)
+end
+ns._CooldownRemaining = remaining
+
 local function spellName(id)
   if C_Spell and C_Spell.GetSpellName then
     local ok, n = pcall(C_Spell.GetSpellName, id)
@@ -45,18 +60,15 @@ local function spellRemaining(id)
     local ok, a, b = pcall(GetSpellCooldown, id)
     if ok then start, dur = a, b end
   end
-  if not (ns.isNum(start) and ns.isNum(dur)) then return nil end
-  if dur <= 2 or start <= 0 then return 0 end
-  return math.max(0, start + dur - GetTime())
+  return remaining(start, dur)
 end
 
 local function itemRemaining(id)
   local fn = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
   if not fn then return nil end
   local ok, start, dur = pcall(fn, id)
-  if not (ok and ns.isNum(start) and ns.isNum(dur)) then return nil end
-  if dur <= 2 or start <= 0 then return 0 end
-  return math.max(0, start + dur - GetTime())
+  if not ok then return nil end
+  return remaining(start, dur)
 end
 
 local function hasItem(id)
@@ -76,6 +88,8 @@ end
 function ns:ReadCooldowns()
   if not (self.db and self.charKey) then return end
   local s = store()
+  -- Échéances aberrantes notées par une version précédente (plus de 30 jours) : oubliées, relues ci-dessous
+  for k, c in pairs(s) do if type(c) == "table" and (c.e or 0) > now() + MAX_CD then s[k] = nil end end
   for _, c in ipairs(ns.CD_SPELLS) do
     local known
     for _, id in ipairs(c.spells) do if knows(id) then known = id; break end end
@@ -95,7 +109,7 @@ function ns:ReadCooldowns()
     local okN, n = pcall(GetNumTradeSkills)
     for i = 1, (okN and ns.isNum(n)) and n or 0 do
       local okC, rem = pcall(GetTradeSkillCooldown, i)
-      if okC and ns.isNum(rem) and rem > 0 then
+      if okC and ns.isNum(rem) and rem > 0 and rem <= MAX_CD then
         local okI, name = pcall(GetTradeSkillInfo, i)
         local link = GetTradeSkillRecipeLink and select(2, pcall(GetTradeSkillRecipeLink, i))
         local sid = ns.isStr(link) and tonumber(link:match("enchant:(%d+)"))

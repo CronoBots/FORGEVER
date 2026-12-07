@@ -435,7 +435,7 @@ local function OnTooltipUnit(tooltip)
   if not ns.opts or not ns.opts.npcLoot or not ns.NPC_LOOT then return end
   local unit
   if tooltip.GetUnit then local ok, _, u = pcall(tooltip.GetUnit, tooltip); if ok then unit = u end end
-  local guid = unit and UnitGUID and UnitGUID(unit)
+  local guid = ns.SafeGUID(unit)
   local id = npcIdFromGUID(guid)
   local loot = id and ns.NPC_LOOT[id]
   if not loot then return end
