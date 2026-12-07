@@ -6,6 +6,9 @@
 - Accès de la guilde : seulement les clés et harmonisations des donjons et raids ouverts (et ceux qui ouvrent dans les 14 jours, avec la date). Clic : tous les membres niveau 55+ qui l'ont, en cours (étape) ou pas commencé, en ligne d'abord ; nombre de membres sans l'addon.
 - Addon complet : la guilde a son propre menu à gauche (avec « Retour à mon personnage »), plus de barre d'onglets qui déborde.
 - Membres : icône officielle de la spécialisation principale à gauche de chaque personnage.
+- JcJ : rang lu sur la barre de rang du jeu (corrige un rang affiché un cran trop bas) ; page refaite : rang, progression vers le suivant, victoires et honneur en cases, prochain rang mis en avant, récompenses débloquées / prochaine / verrouillées.
+- Progression : chiffres clés en cases, « à faire tout de suite », objectifs cliquables avec leur détail, évolution jour par jour.
+- Harmonisations : seulement les donjons et raids ouverts (ou qui ouvrent bientôt), étapes en retrait avec leur état.
 - Rôles : icônes du jeu (tank, soin, DPS).
 - Spé principale (MS) et secondaire (OS) : lues dans la double spé, modifiables par chacun dans « Ma fiche » ; affichées dans les membres, les classes et les fiches (« MS : Maîtrise des bêtes · OS : Précision »), et à côté des noms dans les inscriptions aux sorties. Classes : filtre par rôle (tank, soin, DPS) pour tout le monde.
 - Membres : en ligne d'abord (quel que soit le tri), pastille verte sur l'icône des connectés, icône grisée hors ligne, blocs « Avec l'addon » et « Sans l'addon » avec le nombre en ligne.

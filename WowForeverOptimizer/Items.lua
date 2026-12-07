@@ -133,7 +133,17 @@ function ns:FactionStanding(id)
 end
 -- Rang JcJ du personnage (0 à 14). Forever : le rang débloque l'achat (annonce Blizzard « PvP » de WoW Forever).
 function ns:PvPRank()
-  -- Forever : le rang est le « niveau d'honneur » du client (UnitHonorLevel) ; UnitPVPRank n'existe pas.
+  -- 1) Le plus sûr : la barre de rang du jeu (UnitHonorMax = points pour passer au rang suivant). Chaque écart
+  --    entre deux rangs est unique (750, 900, 1050…) : il dit exactement à quel rang tu es.
+  if UnitHonorMax and ns.PVP_RANK_POINTS then
+    local ok, mx = pcall(UnitHonorMax, "player")
+    if ok and ns.isNum(mx) and mx > 0 then
+      local P = ns.PVP_RANK_POINTS
+      if mx == P[1] then return 0 end
+      for r = 1, #P - 1 do if P[r + 1] - P[r] == mx then return r end end
+    end
+  end
+  -- 2) Forever : le « niveau d'honneur » du client (UnitHonorLevel) ; UnitPVPRank n'existe pas.
   local r = 0
   if UnitHonorLevel then
     local ok, v = pcall(UnitHonorLevel, "player")

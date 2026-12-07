@@ -801,34 +801,32 @@ PAGE_FUNCS.pvp = function()
     local t = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1 "):reverse()
     return (t:gsub("^ ", ""))
   end
-  hub.pageSub:SetText(p.rank > 0 and string.format("Rang %d%s. Les points de rang font monter le rang ; l'honneur sert à acheter.",
-    p.rank, ns.isStr(p.rankName) and (" · " .. p.rankName) or "") or "Pas encore de rang. Chaque victoire honorable rapporte de l'honneur et des points de rang.")
+  hub.pageSub:SetText("Les points de rang font monter ton rang (et débloquent des achats) ; l'honneur sert de monnaie chez les intendants.")
   clearToolbar()
   local list = {}
-  list[#list + 1] = { header = "Ton rang" }
   local have = p.rankPoints
   local need = P[nextR]
-  local prevNeed = p.rank > 0 and P[p.rank] or 0
   local pct
   if p.rankCur and p.rankMax and p.rankMax > 0 then pct = math.min(100, p.rankCur / p.rankMax * 100)
-  elseif ns.isNum(have) and p.rank < 14 then pct = math.max(0, math.min(100, (have - prevNeed) / (need - prevNeed) * 100))
+  elseif ns.isNum(have) and p.rank < 14 then pct = math.max(0, math.min(100, (have - (p.rank > 0 and P[p.rank] or 0)) / (need - (p.rank > 0 and P[p.rank] or 0)) * 100))
   elseif ns.isNum(p.progress) then pct = p.progress * 100 end
-  list[#list + 1] = { title = p.rank > 0 and ((ns.isStr(p.rankName) and p.rankName or "Rang") .. "  |cff9d9d9drang " .. p.rank .. "|r") or "Aucun rang",
-    quality = 1, icon = badge(p.rank), noWish = true,
-    sub = p.rank >= 14 and "Rang maximum atteint." or (p.rankCur and string.format("Points de rang : %s / %s · total %s / %s pour le rang %d",
-      int(p.rankCur), int(p.rankMax), int(have), int(need), nextR) or string.format("Prochain : rang %d — %s points de rang au total%s",
-      nextR, int(need), ns.isNum(have) and (" · il t'en manque " .. int(math.max(0, need - have))) or "")),
-    right = ns.isNum(have) and int(have) or "", right2 = ns.isNum(have) and "points de rang" or "", pct = pct }
+  local honor
+  for _, c in ipairs(p.currencies) do local low = c.name:lower(); if low:find("honn", 1, true) or low:find("honor", 1, true) then honor = c.qty end end
+  showTiles({
+    { p.rank > 0 and ("Rang " .. p.rank) or "Aucun", p.rank > 0 and (p.rankName or "") or "Pas encore de rang", badge(p.rank) },
+    { pct and string.format("%.0f %%", pct) or "—", p.rank < 14 and ("Vers le rang " .. nextR) or "Rang maximum", badge(nextR), pct },
+    { int(p.hk), "Victoires honorables", "Interface\\Icons\\Ability_Warrior_Rampage" },
+    { int(honor or p.honor), "Honneur", "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2") },
+  })
+  placeList(LIST_TOP - 88)
   if p.rank < 14 then
-    list[#list + 1] = { title = "Rang " .. nextR .. " (" .. (ns:PvPRankTitle(nextR, p.horde) or "") .. ") : " .. ns.PVP_RANK_REWARDS[nextR], quality = 1, icon = badge(nextR), noWish = true,
-      sub = "Le rang maximum possible augmente chaque semaine de la saison." }
+    list[#list + 1] = { header = "Prochain rang" }
+    list[#list + 1] = { title = "Rang " .. nextR .. " · " .. (ns:PvPRankTitle(nextR, p.horde) or ""), quality = 1, icon = badge(nextR), noWish = true,
+      titleColor = accent(), pct = pct,
+      sub = "Débloque : |cffffd100" .. ns.PVP_RANK_REWARDS[nextR] .. "|r" .. (p.rankCur and string.format(" · %s / %s points de rang", int(p.rankCur), int(p.rankMax))
+        or (ns.isNum(have) and string.format(" · il manque %s points de rang", int(math.max(0, need - have))) or "")),
+      right = p.rankCur and (int(math.max(0, p.rankMax - p.rankCur)) .. " à faire") or "", right2 = "points de rang" }
   end
-  if ns.isNum(p.highest) and p.highest > 0 then
-    local hr = math.min(14, p.highest)
-    list[#list + 1] = { title = "Meilleur rang atteint", quality = 1, icon = badge(hr), noWish = true,
-      right = (ns:PvPRankTitle(hr, p.horde) or "") .. "  |cff9d9d9drang " .. hr .. "|r" }
-  end
-
   list[#list + 1] = { header = "Monnaies" }
   if #p.currencies == 0 then
     list[#list + 1] = { title = "Honneur et marques : ouvre l'onglet Monnaies du personnage une fois", quality = 1, noWish = true,
@@ -861,9 +859,12 @@ PAGE_FUNCS.pvp = function()
   list[#list + 1] = { header = "Récompenses par rang", count = 14 }
   for r = 1, 14 do
     local ok = r <= p.rank
-    list[#list + 1] = { title = "Rang " .. r .. " · " .. (ns:PvPRankTitle(r, p.horde) or "") .. " : " .. ns.PVP_RANK_REWARDS[r], quality = 1, icon = badge(r), noWish = true,
-      titleColor = ok and { 0.3, 1, 0.4 } or nil, sub = int(P[r]) .. " points de rang au total",
-      right = ok and "|cff00ff00débloqué|r" or "" }
+    local isNext = r == nextR and not ok
+    list[#list + 1] = { title = ns.PVP_RANK_REWARDS[r], quality = 1, icon = badge(r), noWish = true,
+      titleColor = ok and { 0.3, 1, 0.4 } or (isNext and accent() or { 0.65, 0.65, 0.65 }),
+      sub = "Rang " .. r .. " · " .. (ns:PvPRankTitle(r, p.horde) or "") .. " · " .. int(P[r]) .. " points de rang au total",
+      right = ok and "|cff4dff66✓ Débloqué|r" or (isNext and "|cffffd100Prochain|r" or "|cff9a9a9aVerrouillé|r"),
+      offline = not ok and not isNext }
   end
 
   local g = ns:GuildPvP()
