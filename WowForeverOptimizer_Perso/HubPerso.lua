@@ -224,7 +224,8 @@ PAGE_FUNCS.upgrades = function()
   showRows(list, "Rien dans cette catégorie. Essaie « Tout » ou un autre emplacement.")
 end
 
--- Top équipement : les 5 meilleurs objets du jeu par emplacement pour une spé (même classement que l'infobulle)
+-- Top équipement : les meilleurs objets du jeu par emplacement pour une spé (même classement que l'infobulle),
+-- 5 par emplacement puis « Voir plus » jusqu'à la liste complète ; tes pièces portées avec leur rang
 PAGE_FUNCS.top = function()
   local keys = ns:ClassProfileKeys()
   local key = hub.topSpec
@@ -234,8 +235,8 @@ PAGE_FUNCS.top = function()
   local prof = ns.PROFILES[key] or {}
   local specName = ns.isStr(prof.name) and (prof.name:match("–%s*(.+)$") or prof.name) or ""
   hub.pageTitle:SetText("Top équipement")
-  hub.pageSub:SetText("Les 5 meilleurs objets que tu peux obtenir, par emplacement, pour " .. specName ..
-    ". Même classement que l'infobulle ; les pièces des sets simulés par WoWSims sont marquées.")
+  hub.pageSub:SetText("Les meilleurs objets que tu peux obtenir, par emplacement, pour " .. specName ..
+    ". Même classement que l'infobulle ; tes pièces portées apparaissent avec leur rang.")
   clearToolbar()
   local entries = {}
   for _, k in ipairs(keys) do
@@ -245,15 +246,31 @@ PAGE_FUNCS.top = function()
   toolButton(1, "Spé : " .. specName, math.max(150, #specName * 7 + 50), function(self)
     openChoiceMenu(self, entries, function(v) hub.topSpec = v; resetScroll(); ns:ShowHub("top") end)
   end)
-  local worn = {}
-  for _, l in pairs(ns:Equipped().links or {}) do local id = ns.GetItemID(l); if id then worn[id] = true end end
+  if type(hub.topMore) ~= "table" then hub.topMore = {} end
+  toolButton(2, "Tout replier", 100, function() hub.topMore = {}; ns:ShowHub("top") end)
+  -- Pièces portées, rangées par groupe de classement (anneaux et bijoux : deux)
+  local worn, wornBy = {}, {}
+  for _, l in pairs(ns:Equipped().links or {}) do
+    local id = ns.GetItemID(l)
+    if id then
+      worn[id] = true
+      local okG, gk = pcall(ns.RankGroupKey, ns, l)
+      if okG and gk then wornBy[gk] = wornBy[gk] or {}; table.insert(wornBy[gk], l) end
+    end
+  end
   local wish = ns.Wishlist and ns:Wishlist() or {}
+  local limits = { default = 5 }
+  for gk, n in pairs(hub.topMore) do limits[gk] = n end
   local list = {}
-  local ok, top = pcall(ns.SlotTop, ns, 5, key)
+  local ok, top = pcall(ns.SlotTop, ns, limits, key)
   if not ok or type(top) ~= "table" then top = {} end
+  local function rankText(r, pair) return r == 1 and (pair and "1er (paire)" or "1er") or (r .. "e") end
+  local function rankColor(r) return r == 1 and { 1, 0.5, 0 } or (r <= 3 and { 0.64, 0.21, 0.93 } or (r <= 10 and { 0, 0.44, 0.87 } or { 0.62, 0.62, 0.62 })) end
   for _, g in ipairs(top) do
-    list[#list + 1] = { header = g.label, count = g.total }
+    list[#list + 1] = { header = g.label, count = g.useful }
+    local shown = {}
     for _, x in ipairs(g.items) do
+      shown[x.id] = true
       local d = ns.DBItem(x.id)
       local tags = {}
       if worn[x.id] then tags[#tags + 1] = "|cff40ff40porté|r" end
@@ -261,9 +278,26 @@ PAGE_FUNCS.top = function()
       if wish[x.id] then tags[#tags + 1] = "dans ta liste" end
       list[#list + 1] = { id = x.id,
         sub = (d and ns:SourceText(d) or "") .. (#tags > 0 and ("  ·  " .. table.concat(tags, " · ")) or ""),
-        right = x.rank == 1 and (x.pair and "1er (paire)" or "1er") or (x.rank .. "e"),
-        rightColor = x.rank == 1 and { 1, 0.5, 0 } or (x.rank <= 3 and { 0.64, 0.21, 0.93 } or { 0, 0.44, 0.87 }),
-        right2 = string.format("score %.1f", x.score) }
+        right = rankText(x.rank, x.pair), rightColor = rankColor(x.rank), right2 = string.format("score %.1f", x.score) }
+    end
+    -- Ta pièce portée, si elle n'est pas déjà dans la liste : avec son rang et l'écart au 1er
+    for _, l in ipairs(wornBy[g.key] or {}) do
+      local id = ns.GetItemID(l)
+      if id and not shown[id] then
+        local okR, r, t, _, _, pair = pcall(ns.SlotRank, ns, l, key)
+        local sc = ns:RankScore(l, key)
+        local best = g.items[1] and g.items[1].score
+        list[#list + 1] = { link = l, id = id,
+          sub = "|cff40ff40porté|r" .. ((sc and best and best > 0) and string.format("  ·  %.0f %% du 1er", sc / best * 100) or ""),
+          right = (okR and r) and rankText(r, pair) or "?", rightColor = (okR and r) and rankColor(r) or nil,
+          right2 = (okR and t) and (sc and string.format("score %.1f · sur %d", sc, t) or ("sur " .. t)) or "" }
+      end
+    end
+    if g.useful > #g.items then
+      local more = math.min(20, g.useful - #g.items)
+      list[#list + 1] = { title = "Voir " .. more .. " de plus (" .. (g.useful - #g.items) .. " restants)", quality = 1, noWish = true,
+        icon = "Interface\\Buttons\\UI-PlusButton-Up", sub = "Classement complet de l'emplacement " .. g.label,
+        onClick = function() hub.topMore[g.key] = #g.items + 20; ns:ShowHub("top") end }
     end
   end
   showRows(list, "Aucun objet classé pour cette spé.")

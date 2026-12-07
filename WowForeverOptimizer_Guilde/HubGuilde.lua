@@ -361,6 +361,16 @@ GUILD_TABS.members = function()
       local others = {}
       if head ~= p.main then others[#others + 1] = p.main end
       for _, n in ipairs(p.chars) do if n ~= head then others[#others + 1] = n end end
+      -- Rerolls masqués (réglage de la barre) : sauf si la recherche vise l'un d'eux
+      local q2 = hub.query and ns.Fold(hub.query) or ""
+      local wanted = q2 ~= "" and not ns.Fold(head):find(q2, 1, true)
+      if #others > 0 and not (ns.db and ns.db.gShowAlts) and not wanted then
+        local names = {}
+        for _, n in ipairs(others) do names[#names + 1] = ns.ShortName(n) .. (n == p.main and " (principal)" or "") end
+        row.sub = row.sub .. "  ·  |cff9a9a9a+" .. #others .. " perso" .. (#others > 1 and "s" or "") .. "|r"
+        table.insert(row.tipLines, #row.tipLines, "Autres personnages : " .. table.concat(names, ", ") .. " (bouton « Rerolls » pour les afficher)")
+        others = {}
+      end
       for _, n in ipairs(others) do
         local m = members[n] or {}
         local ra = roster[n] or {}
@@ -605,6 +615,45 @@ local function setAllOpen(prefix, keys, v)
 end
 
 -- Recettes d'un artisan pour un métier (codes « i123 » objet créé, « s456 » sort), filtrées par la recherche
+-- Niveau de compétence de chaque recette (RecipesData : sort|compétence|objet créé…), par objet créé et par sort
+local recipeSkill
+local function skillOf(kind, id)
+  if not recipeSkill then
+    recipeSkill = { i = {}, s = {} }
+    for _, rows in pairs(ns.RECIPES or {}) do
+      for _, raw in ipairs(rows) do
+        local sp, sk, item = raw:match("^(%d+)|(%d*)|(%d*)|")
+        sk = tonumber(sk)
+        if sk then
+          if tonumber(sp) then recipeSkill.s[tonumber(sp)] = sk end
+          if tonumber(item) then recipeSkill.i[tonumber(item)] = math.max(recipeSkill.i[tonumber(item)] or 0, sk) end
+        end
+      end
+    end
+  end
+  return recipeSkill[kind] and recipeSkill[kind][id] or nil
+end
+-- Catégorie d'une recette, comme les titres de la fenêtre de métier du jeu : type d'objet (potions, élixirs…),
+-- emplacement pour l'équipement (tête, torse…), type d'arme ; enchantements : partie enchantée (« Enchanter des bottes »)
+local function recipeCategory(kind, id, name)
+  if kind ~= "i" then
+    local head = ns.isStr(name) and name:match("^(.-)%s+%-%s+") or nil
+    return head or "Autres"
+  end
+  local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  if not GetInstant then return "Autres" end
+  local ok, _, itype, isub, loc, _, classID = pcall(GetInstant, id)
+  if not ok then return "Autres" end
+  if classID == 4 and ns.isStr(loc) and loc ~= "" and _G[loc] and loc ~= "INVTYPE_NON_EQUIP_IGNORE" then
+    -- Armure : par emplacement, comme le jeu (Tête, Torse, Bouclier…)
+    return _G[loc]
+  end
+  if ns.isStr(isub) and isub ~= "" and isub ~= itype then return isub end
+  return ns.isStr(itype) and itype ~= "" and itype or "Autres"
+end
+
+-- Recettes d'un artisan, rangées comme dans la fenêtre de métier : par catégorie (la plus avancée d'abord),
+-- puis de la recette la plus haute à la plus basse. Titres de catégorie (header) entre les groupes.
 local function recipeRows(codes, prof, q)
   local rows = {}
   q = ns.Fold(q or "")
@@ -619,14 +668,33 @@ local function recipeRows(codes, prof, q)
       end
       name = name or ("#" .. id)
       if q == "" or ns.Fold(name):find(q, 1, true) then
+        local sk = skillOf(kind, id)
         rows[#rows + 1] = { id = kind == "i" and id or nil, noWish = true, title = kind ~= "i" and name or nil, quality = 1, _n = name,
           icon = kind ~= "i" and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)) or "Interface\\Icons\\Trade_Engraving") or nil,
-          sub = prof }
+          sub = prof, right = sk and ("|cff9a9a9a" .. sk .. "|r") or "", _sk = sk or 0, _cat = recipeCategory(kind, id, name) }
       end
     end
   end
-  table.sort(rows, function(a, b) return a._n < b._n end)
-  return rows
+  local groups, order = {}, {}
+  for _, r in ipairs(rows) do
+    local g = groups[r._cat]
+    if not g then g = { name = r._cat, list = {}, top = 0 }; groups[r._cat] = g; order[#order + 1] = g end
+    g.list[#g.list + 1] = r
+    if r._sk > g.top then g.top = r._sk end
+  end
+  table.sort(order, function(a, b)
+    if (a.name == "Autres") ~= (b.name == "Autres") then return b.name == "Autres" end
+    if a.top ~= b.top then return a.top > b.top end
+    return a.name < b.name
+  end)
+  local out = {}
+  for _, g in ipairs(order) do
+    table.sort(g.list, function(a, b) if a._sk ~= b._sk then return a._sk > b._sk end return a._n < b._n end)
+    -- Un seul groupe : pas de titre inutile
+    if #order > 1 then out[#out + 1] = { header = g.name, count = #g.list, _isCat = true } end
+    for _, r in ipairs(g.list) do out[#out + 1] = r end
+  end
+  return out
 end
 
 GUILD_TABS.crafts = function()
@@ -635,7 +703,9 @@ GUILD_TABS.crafts = function()
   if hub.gRecipes then
     local g = hub.gRecipes
     local rows = recipeRows(g.list, g.prof, q)
-    list[#list + 1] = { header = ns.ShortName(g.name) .. " · " .. g.prof, count = #rows }
+    local n = 0
+    for _, r in ipairs(rows) do if not r.header then n = n + 1 end end
+    list[#list + 1] = { header = ns.ShortName(g.name) .. " · " .. g.prof, count = n }
     for _, r in ipairs(rows) do list[#list + 1] = r end
     return list, "Aucune recette ne correspond à « " .. q .. " »."
   end
@@ -702,8 +772,11 @@ GUILD_TABS.crafts = function()
             onRightClick = function() openSheet(w.name) end }
           if ropen and n > 0 then
             for _, r in ipairs(recipeRows(w.recipes, prof, "")) do
-              r.indent = 48
-              r.sub = prof .. " · " .. ns.ShortName(w.name)
+              if not r.header then
+                r.indent = 48
+                r.sub = (r.right ~= "" and "niveau " .. r._sk .. " · " or "") .. ns.ShortName(w.name)
+                r.right = ""
+              else r.header = "      " .. r.header end
               list[#list + 1] = r
             end
           elseif ropen then
@@ -1103,8 +1176,12 @@ PAGE_FUNCS.guild = function()
       hub.gSort = SORTS[idx % #SORTS + 1][1]
       ns:ShowHub("guild")
     end)
+    -- Autres personnages des joueurs (rerolls) : masqués par défaut, le nombre reste sur la ligne du joueur
+    local showAlts = ns.db and ns.db.gShowAlts
+    toolButton(x + 2, showAlts and "Rerolls affichés" or "Rerolls masqués", 120, function()
+      ns.db.gShowAlts = not ns.db.gShowAlts; ns:ShowHub("guild") end, showAlts and true or false)
     if hub.gFilter then
-      toolButton(x + 2, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
+      toolButton(x + 3, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
     end
   elseif tab == "crafts" and not hub.gRecipes then
     toolButton(x + 1, "Qui sait fabriquer… ?", 150, function() if hub.searchBox then hub.searchBox:SetFocus() end end)
@@ -1165,7 +1242,7 @@ PAGE_FUNCS.guild = function()
     hub.pageSub:SetText("Ta fiche partagée avec la guilde. « Principal » : clic sur le bouton ci-dessous depuis ton personnage principal.")
     toolButton(x + 4, "Principal", 70, function() ns:SetMain(); ns:ShowHub("guild") end)
   else
-    hub.pageSub:SetText(({ members = "Un joueur par ligne : le personnage joué s'il est connecté (sinon le principal), ses autres personnages en dessous. Clic : sa fiche. Sans l'addon : en bas.",
+    hub.pageSub:SetText(({ members = "Un joueur par ligne : le personnage joué s'il est connecté (sinon le principal) ; ses rerolls avec le bouton « Rerolls ». Clic : sa fiche. Sans l'addon : en bas.",
       events = hub.gEvView == "avail" and "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : joueurs disponibles et rôles."
         or "Clic sur une sortie pour t'inscrire : Présent → Peut-être → Absent. Survol : qui vient.",
       specs = "Spécialisation de combat de chaque personnage (fiches de l'addon). Clic sur une spécialisation : ses personnages, en ligne d'abord.",

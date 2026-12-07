@@ -96,7 +96,7 @@ local DETAIL_PAGES = {
   instances = "Choisis un objet pour voir ce qu'il te rapporte.",
   upcoming = "Choisis un objet pour voir ce qu'il te rapporte.",
 }
-local SEARCH_HINTS = { guildBank = "Chercher un membre ou un objet…", instances = "Chercher un donjon ou un raid…", bags = "Chercher sur tes persos…", lookup = "Chercher un objet du jeu…", settings = "Chercher un réglage…", guild = "Chercher une recette ou un métier…" }
+local SEARCH_HINTS = { guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Rechercher une recette, un métier", members = "Rechercher un membre" }
 -- Réglages : sections et icônes (une option nouvelle sans section va dans « Autres »)
 local OPTION_SECTIONS = {
   { "Infobulles", { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot" } },
@@ -327,10 +327,15 @@ local function pill(parent)
   p.box = roundRect(p, "BACKGROUND", 0, 10)
   p.text = text(p, "GameFontHighlightSmall", 11, "medium")
   p.text:SetPoint("CENTER", 0, 0); p.text:SetJustifyH("CENTER")
-  function p:Set(label, color)
+  p.text:SetWordWrap(false)
+  function p:Set(label, color, maxW)
+    self.text:SetWidth(0)
     self.text:SetText(label)
     local tw = self.text:GetStringWidth()
-    self:SetWidth((ns.isNum(tw) and tw > 0) and math.ceil(tw + 18) or (#label * 6 + 18))
+    local w = (ns.isNum(tw) and tw > 0) and math.ceil(tw + 18) or (#label * 6 + 18)
+    -- Jamais plus large que le panneau : texte coupé proprement (« … »), le reste dans l'infobulle de la ligne
+    if maxW and w > maxW then w = maxW; self.text:SetWidth(maxW - 16) end
+    self:SetWidth(w)
     self.box:SetColor(color[1], color[2], color[3], 0.18)
     self.text:SetTextColor(color[1], color[2], color[3])
     self:Show()
@@ -454,7 +459,7 @@ local function setDetail(info)
   for i, tg in ipairs(info.tags or {}) do
     local t = p.tags[i]
     if not t then t = pill(p); p.tags[i] = t end
-    t:Set(tg[1], tg[2] or a)
+    t:Set(tg[1], tg[2] or a, DETAIL_W - 36)
     local tw = t:GetWidth()
     tw = (ns.isNum(tw) and tw > 0) and tw or 80
     if x > 18 and x + tw > DETAIL_W - 16 then x, y = 18, y - 26 end
@@ -471,7 +476,7 @@ local function setDetail(info)
     local l = p.lines[i]
     if not l then
       l = { k = text(p, "GameFontHighlightSmall", 11), v = text(p, "GameFontHighlight", 12) }
-      l.v:SetWidth(DETAIL_W - 120); l.v:SetWordWrap(true)
+      l.v:SetWidth(DETAIL_W - 120); l.v:SetWordWrap(true); l.v:SetSpacing(2)
       p.lines[i] = l
     end
     -- Bloc pleine largeur : titre de section, puis contenu (avec icône éventuelle) sur toute la largeur
@@ -531,7 +536,7 @@ local function rankTag(link)
   local f = (r - 1) / (t - 1)
   local col = r == 1 and { 1, 0.82, 0.25 } or f <= 0.1 and { 0.3, 1, 0.4 } or f <= 0.35 and { 0.55, 0.85, 1 } or { 0.75, 0.75, 0.75 }
   local sim = ns.IsSimBis and ns:IsSimBis(ns.GetItemID(link))
-  return { (r == 1 and "★ " or "") .. string.format("Rang %d / %d pour ta spé", r, t) .. (pair and " (meilleure paire)" or "") .. (sim and " · dans le set simulé par WoWSims" or ""), col }, r, t, pair
+  return { (r == 1 and "★ " or "") .. string.format("Rang %d / %d", r, t) .. (pair and " (paire)" or "") .. (sim and " · set WoWSims" or ""), col }, r, t, pair
 end
 
 -- Qui peut fabriquer l'objet : toi, tes personnages (recettes lues), ta guilde (addon)
@@ -1437,8 +1442,14 @@ local function slotDetail(slot)
     local function ench(e, color, showKind)
       local st = ns:EnchantStatsText(e)
       local kind = ns:EnchantKind(e)
-      local t = (color or "") .. ns:EnchantName(e) .. (color and "|r" or "")
-      if st ~= "" then t = t .. "\n" .. G .. st .. "|r" end
+      local nm = ns:EnchantName(e)
+      local t = (color or "") .. nm .. (color and "|r" or "")
+      -- Effet en clair seulement s'il dit autre chose que le nom (« Agilité +15 » / « +15 Agilité » : une fois)
+      local same = st ~= ""
+      for w in tostring(st):gsub("[%+%%]", ""):gmatch("[^%s,]+") do
+        if not tostring(nm):lower():find(w:lower(), 1, true) then same = false end
+      end
+      if st ~= "" and not same then t = t .. "\n" .. G .. st .. "|r" end
       if showKind and kind ~= "Enchantement" then t = t .. "\n" .. G .. kind .. "|r" end
       return t
     end
@@ -1517,13 +1528,17 @@ local function onSearch(q)
   resetScroll()
   ns:ShowHub(target)
 end
+local searchTyped = 0 -- frappe en cours dans la recherche (seule la dernière lance la recherche)
 local function styleSearch(sb)
   local s, a = skin(), accent()
   sb.box:SetColors(s.panel, sb.focus and a or s.border)
   sb:SetTextColor(rgb(s.text))
   sb.hint:SetTextColor(rgb(s.muted))
+  -- Invite estompée pendant la saisie (le curseur ne la recouvre plus), compteur de résultats à droite
+  sb.hint:SetAlpha(sb.focus and 0.45 or 1)
   local empty = sb:GetText() == ""
-  if empty then sb.hint:Show(); sb.clear:Hide() else sb.hint:Hide(); sb.clear:Show() end
+  if empty then sb.hint:Show(); sb.clear:Hide(); sb.count:Hide() else sb.hint:Hide(); sb.clear:Show(); sb.count:Show() end
+  sb.count:SetTextColor(rgb(s.muted))
   sb.icon:SetVertexColor(rgb(sb.focus and a or s.muted))
 end
 
@@ -1752,20 +1767,35 @@ local function build()
 
   -- Recherche (objets du jeu, réglages, recettes de la guilde)
   local sb = CreateFrame("EditBox", "WFOHubSearch", hd)
-  sb:SetSize(250, 32); sb:SetPoint("RIGHT", minus, "LEFT", -12, 0)
+  sb:SetSize(290, 32); sb:SetPoint("RIGHT", minus, "LEFT", -12, 0)
   sb:SetAutoFocus(false); sb:SetMaxLetters(60)
   setFont(sb, "regular", 13)
-  sb:SetTextInsets(30, 28, 0, 0)
+  sb:SetTextInsets(30, 96, 0, 0)
   sb.focus = false
   sb.box = box(sb, "BACKGROUND", 8)
   sb.icon = sb:CreateTexture(nil, "ARTWORK"); sb.icon:SetTexture("Interface\\Common\\UI-Searchbox-Icon"); sb.icon:SetSize(14, 14); sb.icon:SetPoint("LEFT", 10, -1)
-  sb.hint = text(sb, "GameFontHighlight", 12); sb.hint:SetPoint("LEFT", 30, 0)
+  sb.hint = text(sb, "GameFontHighlight", 12); sb.hint:SetPoint("LEFT", 32, 0); sb.hint:SetPoint("RIGHT", -10, 0)
+  sb.hint:SetJustifyH("LEFT"); sb.hint:SetWordWrap(false)
   sb.clear = makeButton(sb, "×", 22, 22, function() sb:SetText(""); sb:ClearFocus(); onSearch("") end, "ghost"); sb.clear:SetPoint("RIGHT", -4, 0)
-  sb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  sb.clear.tip = "Effacer la recherche (Échap)"
+  sb.count = text(sb, "GameFontHighlightSmall", 11); sb.count:SetPoint("RIGHT", sb.clear, "LEFT", -4, 0); sb.count:SetJustifyH("RIGHT")
+  -- Échap : efface d'abord le texte, puis quitte la saisie ; Entrée : garde la recherche et quitte la saisie
+  sb:SetScript("OnEscapePressed", function(self)
+    if self:GetText() ~= "" then self:SetText(""); onSearch(""); styleSearch(self) else self:ClearFocus() end
+  end)
   sb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
   sb:SetScript("OnEditFocusGained", function(self) self.focus = true; styleSearch(self) end)
   sb:SetScript("OnEditFocusLost", function(self) self.focus = false; styleSearch(self) end)
-  sb:SetScript("OnTextChanged", function(self, user) styleSearch(self); if user then onSearch(self:GetText()) end end)
+  -- Résultats mis à jour pendant la frappe, après une courte pause (pas de recalcul à chaque lettre)
+  sb:SetScript("OnTextChanged", function(self, user)
+    styleSearch(self)
+    if not user then return end
+    searchTyped = searchTyped + 1
+    local tok, q = searchTyped, self:GetText()
+    if C_Timer and C_Timer.After then
+      C_Timer.After(0.18, function() if searchTyped == tok then onSearch(q) end end)
+    else onSearch(q) end
+  end)
   f.searchBox = sb
 
   -- Navigation par sections
@@ -2067,6 +2097,13 @@ local function showRows(list, emptyText)
     y = y + h
   end
   if #list == 0 and emptyText then hub.free:SetText(emptyText); hub.free:SetTextColor(rgb(skin().muted)) end
+  -- Compteur de la barre de recherche : lignes trouvées (sans les titres de section)
+  local sb = hub.searchBox
+  if sb and sb.count then
+    local n = 0
+    for _, d in ipairs(list) do if not d.header then n = n + 1 end end
+    sb.count:SetText((hub.query or "") ~= "" and (n == 0 and "aucun résultat" or (n .. " résultat" .. (n > 1 and "s" or ""))) or "")
+  end
   content:SetHeight(math.max(10, y))
 end
 
@@ -2540,7 +2577,7 @@ function ns:ShowHub(page)
   local sb = hub.searchBox
   if sb:GetText() ~= (hub.query or "") then sb:SetText(hub.query or "") end
   sb.hint:SetText(((hub.page == "guild" and hub.gtab == "bank") and SEARCH_HINTS.guildBank)
-    or ((searchTarget() == "guild" and not PAGE_FUNCS.lookup and hub.gtab ~= "crafts") and "Chercher un membre…")
+    or ((searchTarget() == "guild" and hub.gtab ~= "crafts") and SEARCH_HINTS.members)
     or SEARCH_HINTS[searchTarget()] or SEARCH_HINTS.lookup)
   applySkin()
   updateBadges()

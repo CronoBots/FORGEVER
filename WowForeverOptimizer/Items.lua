@@ -489,8 +489,15 @@ function ns:SlotRank(link, key)
   return rank, total, SLOT_LABEL[g.key] or "", scores[1], pair
 end
 
+-- Groupe de classement d'un objet (« finger », « 2h », « mh »…), ou nil
+function ns:RankGroupKey(link)
+  local g = groupEntry(self, link, self:GetProfileKey())
+  return g and g.key or nil
+end
+
 -- Meilleurs objets du jeu par emplacement pour une spé (onglet « Top équipement ») :
 -- { { key, label, items = { { id, score, rank, bis, raid } … } } … }, dans l'ordre des emplacements
+-- n : nombre d'objets par emplacement (nombre, ou table { [groupe] = nombre } avec n.default)
 function ns:SlotTop(n, key)
   n = n or 5
   key = key or self:GetProfileKey()
@@ -498,6 +505,9 @@ function ns:SlotTop(n, key)
   for _, g in ipairs(RANK_GROUPS) do
     local e = groupList(self, g, key)
     local items = {}
+    local limit = type(n) == "table" and (n[g.key] or n.default or 5) or n
+    local useful = 0
+    for _, x in ipairs(e.list) do if x.s >= 0.05 then useful = useful + 1 else break end end
     for _, x in ipairs(e.list) do
       if x.s < 0.05 then break end -- sans intérêt pour cette spé
       -- Même rang que l'infobulle (SlotRank) : 1 + objets nettement meilleurs ; paire d'anneaux / bijoux = 1ers
@@ -506,9 +516,9 @@ function ns:SlotTop(n, key)
       local pair = false
       if PAIRED[g.key] and r <= 2 then r, pair = 1, true end
       items[#items + 1] = { id = x.id, score = x.s, rank = r, bis = x.bis, raid = x.raid, pair = pair }
-      if #items >= n then break end
+      if #items >= limit then break end
     end
-    if #items > 0 then out[#out + 1] = { key = g.key, label = SLOT_LABEL[g.key] or g.key, total = #e.list, items = items } end
+    if #items > 0 then out[#out + 1] = { key = g.key, label = SLOT_LABEL[g.key] or g.key, total = #e.list, useful = useful, items = items } end
   end
   return out
 end

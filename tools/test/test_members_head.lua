@@ -18,6 +18,12 @@ CLOCK = CLOCK + 30
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 ns:ShowHub("guild")
+-- Rerolls masqués par défaut : une seule ligne, le nombre de persos dans la ligne du joueur
+local hidden = ns._GuildTabList("members")
+local nMox, nGl, sub = 0, 0, ""
+for _, r in ipairs(hidden) do if r.title == "Mox" then nMox = nMox + 1; sub = r.sub end; if r.title == "Glaras" then nGl = nGl + 1 end end
+check("rerolls masqués : Mox seul, « +1 perso » sur sa ligne", nMox == 1 and nGl == 0 and sub:find("+1 perso", 1, true) ~= nil)
+ns.db.gShowAlts = true
 local list = ns._GuildTabList and ns._GuildTabList("members")
 if list then
   local headIdx, altIdx
