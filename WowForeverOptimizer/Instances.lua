@@ -131,6 +131,17 @@ end
 
 -- Contenu d'une instance : boss (et leur butin) puis quêtes, chaque objet avec son gain pour la spé
 function ns:InstanceContent(zid)
+  -- Mis en cache (molette, portraits et clics redessinent souvent la page ; un raid compte des centaines d'objets)
+  local key = self:GetProfileKey()
+  local c = self._instContent
+  if not c or c.gen ~= self.gen or c.key ~= key then c = { gen = self.gen, key = key, z = {} }; self._instContent = c end
+  if c.z[zid] then return c.z[zid] end
+  local res = self:_InstanceContent(zid)
+  c.z[zid] = res
+  return res
+end
+
+function ns:_InstanceContent(zid)
   local z = self:InstanceIndex()[zid]
   if not z then return {} end
   local groups = {}
@@ -156,7 +167,12 @@ function ns:InstanceContent(zid)
     groups[#groups + 1] = { kind = "boss", npc = npc, name = ns.NpcName(npc) or "Monstres de l'instance",
       items = entries(ids) }
   end
-  table.sort(groups, function(a, b) return #a.items > #b.items end)
+  -- Boss nommés d'abord (plus gros butin en tête), « Monstres de l'instance » à la fin
+  table.sort(groups, function(a, b)
+    local ta, tb = ns.NpcName(a.npc) == nil, ns.NpcName(b.npc) == nil
+    if ta ~= tb then return tb end
+    return #a.items > #b.items
+  end)
   local quests = {}
   for qid, ids in pairs(z.quests) do
     local title
