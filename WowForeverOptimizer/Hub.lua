@@ -15,30 +15,31 @@ local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local hub
 
+-- Menu : regroupé par usage (ton personnage, objets, monde, activités, compte)
 local NAV = {
-  { section = "Optimisation" },
-  { "home", "Accueil", "Interface\\Icons\\INV_Misc_Book_09" },
+  { section = "Mon personnage" },
+  { "home", "Tableau de bord", "Interface\\Icons\\INV_Misc_Book_09" },
   { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
   { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive" },
+  { "progress", "Progression", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
+  { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
+  { "trainer", "Sorts à apprendre", "Interface\\Icons\\INV_Misc_Book_11" },
+  { "pet", "Familier", "Interface\\Icons\\Ability_Hunter_BeastTaming", hunter = true },
+  { section = "Objets" },
   { "lookup", "Recherche", "Interface\\Icons\\INV_Misc_Spyglass_02" },
-  { section = "Contenu" },
-  { "instances", "Donjons et raids", "Interface\\Icons\\INV_Misc_Key_10" },
-  { "upcoming", "À venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
-  { "rares", "Monstres rares", "Interface\\Icons\\INV_Misc_Head_Dragon_Bronze" },
-  { section = "Marché" },
-  { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
   { "wish", "Liste de souhaits", "Interface\\Icons\\INV_Misc_Note_01" },
   { "bags", "Sacs et banque", "Interface\\Icons\\INV_Misc_Bag_08" },
-  { section = "Suivi" },
-  { "progress", "Progression", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
-  { "chars", "Personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
-  { "trainer", "Maître de classe", "Interface\\Icons\\INV_Misc_Book_11" },
-  { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing" },
-  { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
-  { "pet", "Familier", "Interface\\Icons\\Ability_Hunter_BeastTaming", hunter = true },
+  { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
+  { section = "Monde" },
+  { "instances", "Donjons et raids", "Interface\\Icons\\INV_Misc_Key_10" },
+  { "rares", "Monstres rares", "Interface\\Icons\\INV_Misc_Head_Dragon_Bronze" },
   { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
+  { "upcoming", "Prochaines mises à jour", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
+  { section = "Activités" },
+  { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing" },
   { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
-  { section = "Guilde et réglages" },
+  { section = "Compte et guilde" },
+  { "chars", "Mes personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
   { "guild", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01" },
 }
@@ -65,14 +66,12 @@ local DETAIL_PAGES = {
 local SEARCH_HINTS = { guildBank = "Chercher un membre ou un objet…", instances = "Chercher un donjon ou un raid…", bags = "Chercher sur tes persos…", lookup = "Chercher un objet du jeu…", settings = "Chercher un réglage…", guild = "Chercher une recette ou un métier…" }
 -- Réglages : sections et icônes (une option nouvelle sans section va dans « Autres »)
 local OPTION_SECTIONS = {
-  { "Infobulles et repères", { "tooltip", "tooltipRank", "tooltipSpecs", "npcLoot", "bagArrows", "charSheet" } },
-  { "Quêtes, butin et donjons", { "questReward", "lootAlert", "lootSound", "autoEquip", "rollAdvice", "instanceSummary" } },
-  { "Marchand et sacs", { "sellJunk", "autoRepair", "itemCounts" } },
-  { "Hôtel des ventes", { "ahAutoScan" } },
+  { "Infobulles", { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot" } },
+  { "Sacs et personnage", { "bagArrows", "charSheet", "autoEquip", "manaAdjust" } },
+  { "Butin, quêtes et donjons", { "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary" } },
+  { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair", "ahAutoScan" } },
   { "Monstres rares et trésors", { "rareAlert", "rareSound", "rareMark", "rareShare", "treasureAlert" } },
-  { "Familier", { "petAlert" } },
-  { "Calcul", { "manaAdjust" } },
-  { "Guilde et maître de classe", { "autoRecipes", "trainerAlert" } },
+  { "Classe et métiers", { "trainerAlert", "petAlert", "cdAlert", "autoRecipes" } },
   { "Interface", { "minimap" } },
 }
 local OPTION_ICONS = {
@@ -80,7 +79,7 @@ local OPTION_ICONS = {
   bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
   lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
   rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", instanceSummary = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
-  sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = "Interface\\Icons\\INV_Misc_Map_01",
+  cdAlert = "Interface\\Icons\\INV_Misc_PocketWatch_01", sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = "Interface\\Icons\\INV_Misc_Map_01",
 }
 
 ---------------------------------------------------------------------------
@@ -1175,7 +1174,15 @@ local function build()
   -- Pages réservées à une classe (Familier : chasseur)
   local _, myClass = UnitClass("player")
   local navList = {}
-  for _, n in ipairs(NAV) do if not n.hunter or myClass == "HUNTER" then navList[#navList + 1] = n end end
+  -- Pages masquées dans Réglages > Pages du menu (jamais le tableau de bord ni les réglages)
+  local hidden = (ns.db and ns.db.hiddenPages) or {}
+  for _, n in ipairs(NAV) do
+    if n.section or ((not n.hunter or myClass == "HUNTER") and not hidden[n[1]]) then navList[#navList + 1] = n end
+  end
+  -- Retire les titres de section restés sans page
+  for i = #navList, 1, -1 do
+    if navList[i].section and (i == #navList or navList[i + 1].section) then table.remove(navList, i) end
+  end
   local pages, sections = 0, 0
   for _, n in ipairs(navList) do if n.section then sections = sections + 1 else pages = pages + 1 end end
   local avail = H - HEADER_H - 2 - 46 - 8
@@ -1510,7 +1517,7 @@ PAGE_FUNCS.home = function()
   local p = ns:Progress()
   local profile = ns:GetProfile()
   local s, a = skin(), accent()
-  hub.pageTitle:SetText("Accueil")
+  hub.pageTitle:SetText("Tableau de bord")
   hub.pageSub:SetText(profile.name .. " · niveau " .. (UnitLevel("player") or "?") .. " · " .. (ns.ITEMS_COUNT or 0) .. " objets du jeu analysés")
   clearToolbar()
   toolButton(1, "Équiper le meilleur", 170, function() ns:EquipBest() end)
@@ -1812,7 +1819,7 @@ end
 
 PAGE_FUNCS.trainer = function()
   local now, soon, cost, petNow = ns:TrainerList(6)
-  hub.pageTitle:SetText("Maître de classe")
+  hub.pageTitle:SetText("Sorts à apprendre")
   hub.pageSub:SetText(#now > 0 and string.format("%d sort%s à apprendre pour %s (avant réduction de réputation).",
     #now, #now > 1 and "s" or "", ns.MoneyText(cost)) or (#soon > 0 and "Rien à apprendre pour l'instant. Les prochains sorts sont listés ci-dessous."
     or "Tu connais tous les sorts de ta classe disponibles chez le maître."))
@@ -2329,7 +2336,7 @@ PAGE_FUNCS.attune = function()
 end
 
 PAGE_FUNCS.chars = function()
-  hub.pageTitle:SetText("Personnages")
+  hub.pageTitle:SetText("Mes personnages")
   hub.pageSub:SetText("Tous tes personnages qui ont lancé l'addon (mis à jour à chaque connexion).")
   clearToolbar()
   local list = {}
@@ -2357,8 +2364,8 @@ PAGE_FUNCS.settings = function()
     ns:RebuildHub()
   end, ns.db.accent == "class")
   local q = ns.Fold(hub.query)
-  local labels, used = {}, {}
-  for _, def in ipairs(ns.OPTION_LABELS or {}) do labels[def[1]] = def[2] end
+  local labels, descs, used = {}, {}, {}
+  for _, def in ipairs(ns.OPTION_LABELS or {}) do labels[def[1]] = def[2]; descs[def[1]] = def[3] end
   local list = {}
   local function section(title, keys)
     local rows = {}
@@ -2368,7 +2375,7 @@ PAGE_FUNCS.settings = function()
         used[k] = true
         if q == "" or ns.Fold(label):find(q, 1, true) then
           rows[#rows + 1] = { key = "opt:" .. k, title = label, quality = 1, icon = OPTION_ICONS[k] or "Interface\\Icons\\INV_Misc_Gear_01",
-            toggle = ns.opts[k] and true or false,
+            sub = descs[k], toggle = ns.opts[k] and true or false,
             onClick = function() ns.opts[k] = not ns.opts[k]; if ns.OptionsChanged then ns.OptionsChanged() end; ns:ShowHub("settings") end }
         end
       end
@@ -2383,6 +2390,25 @@ PAGE_FUNCS.settings = function()
   local rest = {}
   for _, def in ipairs(ns.OPTION_LABELS or {}) do if not used[def[1]] then rest[#rest + 1] = def[1] end end
   section("Autres", rest)
+  -- Pages du menu : chacun garde seulement celles qui lui servent
+  local pageRows = {}
+  for _, n in ipairs(NAV) do
+    local key = n[1]
+    if key and key ~= "home" and key ~= "settings" and (q == "" or ns.Fold(n[2]):find(q, 1, true)) then
+      local hiddenNow = ns.db.hiddenPages and ns.db.hiddenPages[key]
+      pageRows[#pageRows + 1] = { key = "page:" .. key, title = n[2], quality = 1, icon = n[3], toggle = not hiddenNow,
+        sub = "Afficher cette page dans le menu",
+        onClick = function()
+          ns.db.hiddenPages = ns.db.hiddenPages or {}
+          ns.db.hiddenPages[key] = not ns.db.hiddenPages[key] or nil
+          ns:RebuildHub(); ns:ShowHub("settings")
+        end }
+    end
+  end
+  if #pageRows > 0 then
+    list[#list + 1] = { header = "Pages du menu" }
+    for _, r in ipairs(pageRows) do list[#list + 1] = r end
+  end
   local helpRows = {}
   local help = {
     { "Bouton de la minimap", "Clic : cette fenêtre · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : options" },
@@ -3131,7 +3157,7 @@ end
 ---------------------------------------------------------------------------
 PAGE_FUNCS.upcoming = function()
   clearToolbar()
-  hub.pageTitle:SetText("À venir")
+  hub.pageTitle:SetText("Prochaines mises à jour")
   hub.pageSub:SetText("Objets des prochaines mises à jour que ta classe pourra porter, avec leur gain.")
   toolButton(1, "Seulement mes améliorations", 180, function() hub.upMine = not hub.upMine; resetScroll(); ns:ShowHub("upcoming") end, hub.upMine)
   local list = {}

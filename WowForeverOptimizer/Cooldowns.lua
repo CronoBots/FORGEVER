@@ -141,7 +141,7 @@ function ns:CheckCooldownsReady()
   for key, c in pairs(s) do
     if (c.e or 0) > 0 and c.e <= now() and not c.told then
       c.told = true
-      ns.Print(self:CooldownLabel(key, c) .. " : |cff40ff40prêt|r.")
+      if ns.opts and ns.opts.cdAlert ~= false then ns.Print(self:CooldownLabel(key, c) .. " : |cff40ff40prêt|r.") end
     elseif (c.e or 0) > now() then
       c.told = nil
     end
