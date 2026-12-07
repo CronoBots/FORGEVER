@@ -109,12 +109,19 @@ local function finish(data, count)
   setStatus(string.format("Scan terminé : %d offres lues", count))
   ns:InvalidateCaches("bags")
   local ups = ns:AHUpgrades()
-  ns.Print(string.format("Hôtel des ventes : %d offres lues, %d amélioration(s) en vente.", count, #ups))
-  for i = 1, math.min(5, #ups) do
-    local x = ups[i]
-    ns.Print(string.format("  %s  |cff00ff00+%.1f (+%.0f %%)|r  %s", x.link or ns:ItemLinkOrName(x.id), x.gain, x.pct, ns.MoneyText(x.price)))
+  -- Scan en arrière-plan (à l'ouverture de l'HV) : une ligne ; scan demandé : le détail des meilleures offres.
+  -- La fenêtre de l'addon n'est jamais ouverte d'office : mise à jour seulement si elle est déjà ouverte sur l'HV.
+  local auto = ns._ahAutoScan
+  ns._ahAutoScan = nil
+  ns.Print(string.format("Hôtel des ventes : %d offres lues, %d amélioration(s) en vente%s", count, #ups,
+    (auto and #ups > 0) and " (détail : onglet Forever Optimizer de l'HV ou /wfo hv)." or "."))
+  if not auto then
+    for i = 1, math.min(5, #ups) do
+      local x = ups[i]
+      ns.Print(string.format("  %s  |cff00ff00+%.1f (+%.0f %%)|r  %s", x.link or ns:ItemLinkOrName(x.id), x.gain, x.pct, ns.MoneyText(x.price)))
+    end
   end
-  if ns.ShowHub then ns:ShowHub("ah") end
+  if ns.RefreshHub then ns:RefreshHub("ah") end
 end
 
 ---------------------------------------------------------------------------

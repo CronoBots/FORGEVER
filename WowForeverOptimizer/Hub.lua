@@ -944,6 +944,8 @@ local function makeSlot(parent, slot, side)
     if button == "RightButton" and IsAltKeyDown and IsAltKeyDown() and ns.SLOT_NAMES[self.slot] then ns:ToggleLock(self.slot); ns:RefreshHub() return end
     if IsShiftKeyDown and IsShiftKeyDown() then linkInChat(slotLink(self.slot)) return end
     hub.selKey = "slot:" .. self.slot
+    -- Vue armurerie : on repasse en vue détaillée pour montrer la pièce
+    if ns.db and ns.db.armoryView then ns.db.armoryView = false end
     ns:ShowHub("gear")
   end)
   return b
@@ -1337,7 +1339,45 @@ local function buildArmory(f)
   for i, slot in ipairs(ARMORY_BOTTOM) do
     local b = a.slots[slot]; b:SetSize(38, 38); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("BOTTOM", box, "BOTTOM", (i - 2) * 46, 14)
   end
-  a.layout = function() end
+  -- Noms des pièces et enchantements à côté des icônes (vue armurerie, comme le site de Blizzard)
+  for slot, b in pairs(a.slots) do
+    b.lbl = text(box.over, "GameFontHighlight", 12, "medium"); b.lbl:SetWordWrap(true); b.lbl:Hide()
+    b.lbl2 = text(box.over, "GameFontHighlightSmall", 10); b.lbl2:SetWordWrap(true); b.lbl2:Hide()
+    local side = (slot == 16 and "mh") or (slot == 18 and "ranged") or (slot == 17 and "oh") or nil
+    for _, l in ipairs(ARMORY_LEFT) do if l == slot then side = "left" end end
+    for _, r in ipairs(ARMORY_RIGHT) do if r == slot then side = "right" end end
+    b.side = side
+  end
+  -- Vue normale (cadre de 350 px, panneau de détail à droite) ou vue armurerie (toute la largeur, noms des pièces)
+  a.layout = function(wide)
+    a:ClearAllPoints()
+    a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
+    a:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", wide and 0 or -(DETAIL_W + DETAIL_GAP), 0)
+    local aw = a:GetWidth()
+    if not (ns.isNum(aw) and aw > 400) then aw = wide and BODY_W or (BODY_W - DETAIL_W - DETAIL_GAP) end
+    box:SetWidth(wide and math.max(350, aw) or 350)
+    m:ClearAllPoints()
+    if wide then m:SetPoint("TOP", box, "TOP", 0, -40); m:SetSize(250, H - 100)
+    else m:SetPoint("TOPLEFT", 58, -40); m:SetPoint("BOTTOMRIGHT", -58, 60) end
+    local lw = math.max(80, (math.max(350, aw) - 250) / 2 - 70)
+    for slot, b in pairs(a.slots) do
+      b.lbl:ClearAllPoints(); b.lbl2:ClearAllPoints()
+      if b.side == "left" then
+        b.lbl:SetPoint("TOPLEFT", b, "TOPRIGHT", 10, -1); b.lbl:SetJustifyH("LEFT"); b.lbl:SetWidth(lw)
+        b.lbl2:SetPoint("TOPLEFT", b.lbl, "BOTTOMLEFT", 0, -2); b.lbl2:SetJustifyH("LEFT"); b.lbl2:SetWidth(lw)
+      elseif b.side == "right" then
+        b.lbl:SetPoint("TOPRIGHT", b, "TOPLEFT", -10, -1); b.lbl:SetJustifyH("RIGHT"); b.lbl:SetWidth(lw)
+        b.lbl2:SetPoint("TOPRIGHT", b.lbl, "BOTTOMRIGHT", 0, -2); b.lbl2:SetJustifyH("RIGHT"); b.lbl2:SetWidth(lw)
+      elseif b.side == "mh" then
+        b.lbl:SetPoint("TOPRIGHT", b, "TOPLEFT", -10, -1); b.lbl:SetJustifyH("RIGHT"); b.lbl:SetWidth(180)
+        b.lbl2:SetPoint("TOPRIGHT", b.lbl, "BOTTOMRIGHT", 0, -2); b.lbl2:SetJustifyH("RIGHT"); b.lbl2:SetWidth(180)
+      elseif b.side == "ranged" then
+        b.lbl:SetPoint("TOPLEFT", b, "TOPRIGHT", 10, -1); b.lbl:SetJustifyH("LEFT"); b.lbl:SetWidth(180)
+        b.lbl2:SetPoint("TOPLEFT", b.lbl, "BOTTOMLEFT", 0, -2); b.lbl2:SetJustifyH("LEFT"); b.lbl2:SetWidth(180)
+      end
+    end
+    a.wide = wide
+  end
   a:Hide()
   return a
 end
@@ -1408,6 +1448,23 @@ local function updateArmory()
     local starred = link and ns.SLOT_NAMES[slot] and (rank1 or (not up and not locked)) and true or false
     b.star:SetShown(starred)
     if starred then nStar = nStar + 1 end
+    -- Vue armurerie : nom de la pièce (couleur de qualité) et enchantement en dessous ; pas de case d'enchantement
+    if a.wide and link and b.side and b.side ~= "oh" then
+      local nm, q = itemName(ns.GetItemID(link), link)
+      local qc = QCOLOR[q or 1] or QCOLOR[1]
+      b.lbl:SetText(nm or ""); b.lbl:SetTextColor(qc[1], qc[2], qc[3]); b.lbl:Show()
+      local en = curId > 0 and ns.EnchantByEffect and ns.EnchantByEffect(curId)
+      local etxt
+      if en then
+        local st = ns:EnchantStatsText(en)
+        etxt = "|cff1eff00Enchanté : " .. ((st ~= "" and st) or ns:EnchantName(en)) .. "|r"
+      elseif curId > 0 then etxt = "|cff1eff00Enchanté|r"
+      elseif missingUseful then etxt = "|cffff6060Sans enchantement|r" end
+      b.lbl2:SetText(etxt or ""); b.lbl2:SetShown(etxt ~= nil)
+      if b.ench then b.ench:Hide() end
+    else
+      b.lbl:Hide(); b.lbl2:Hide()
+    end
     if hub.selKey == "slot:" .. slot then b.glow:SetVertexColor(acc[1], acc[2], acc[3], 0.55); b.glow:Show() else b.glow:Hide() end
   end
   for _, t in ipairs(a.panelEdge or {}) do t:SetVertexColor(rgb(s.border)) end

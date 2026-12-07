@@ -1,6 +1,8 @@
 # Forever Optimizer
 
 ## 3.9.3
+- Équipement : bouton **Vue armurerie**, le personnage sur toute la largeur avec le nom de chaque pièce (couleur de qualité) et son enchantement en vert dessous, comme l'armurerie de Blizzard ; clic sur une pièce : son détail.
+- Hôtel des ventes : la fenêtre de l'addon ne s'ouvre plus d'elle-même après un scan ; la mise à jour des prix se fait en arrière-plan (une ligne dans la discussion), le détail reste dans l'onglet Forever Optimizer de l'HV ou /wfo hv.
 - Top équipement : 5 objets par emplacement puis « Voir plus » jusqu'au classement complet ; tes pièces portées apparaissent avec leur rang et leur écart au 1er.
 - Guilde › Membres : les rerolls sont masqués par défaut (« +2 persos » sur la ligne du joueur, noms dans l'infobulle) ; bouton « Rerolls » pour les afficher.
 - Guilde › Artisans : recettes rangées comme la fenêtre de métier du jeu (par catégorie : potions, élixirs, tête, torse…, la plus avancée d'abord), avec le niveau de chaque recette.

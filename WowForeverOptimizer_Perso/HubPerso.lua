@@ -85,10 +85,20 @@ PAGE_FUNCS.gear = function()
   clearToolbar()
   toolButton(1, "Équiper le meilleur", 140, function() ns:EquipBest() end)
   toolButton(2, "Enregistrer l'ensemble", 130, function() ns:SaveEquipmentSet() end)
+  -- Vue armurerie : le personnage sur toute la largeur, nom et enchantement de chaque pièce (comme le site de Blizzard)
+  local wide = ns.db.armoryView and true or false
+  toolButton(3, "Vue armurerie", 110, function() ns.db.armoryView = not ns.db.armoryView; hub.selKey = false; ns:ShowHub("gear") end, wide)
   hub.scroll:Hide()
   for _, r in ipairs(hub.rows) do r:Hide() end
+  if hub.armory.layout then hub.armory.layout(wide) end
   hub.armory:Show()
   updateArmory()
+  if wide then
+    -- Pas de panneau de détail : un clic sur une pièce repasse en vue détaillée sur cette pièce
+    hub.detailShown = false; hub.detail:Hide()
+    hub.pageSub:SetText("Vue armurerie : nom et enchantement de chaque pièce. Clic sur une pièce : son détail. Glisse le personnage pour le tourner.")
+    return
+  end
   local slot = type(hub.selKey) == "string" and tonumber(hub.selKey:match("^slot:(%d+)$"))
   if slot then slotDetail(slot) else setDetail(nil) end
 end

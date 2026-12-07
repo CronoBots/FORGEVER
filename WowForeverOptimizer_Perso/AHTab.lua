@@ -183,7 +183,7 @@ function ns:AHOnOpen()
   if time() - gt < AUTO_EVERY then return end
   C_Timer.After(1.5, function()
     if ns:IsAHOpen() and not (InCombatLockdown and InCombatLockdown()) then
-      ns.Print("Hôtel des ventes : mise à jour des prix de l'addon (onglet Forever Optimizer pour le détail).")
+      ns._ahAutoScan = true
       ns:AHUpdateAll()
     end
   end)
