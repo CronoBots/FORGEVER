@@ -538,7 +538,7 @@ local function rowOnEnter(self)
   if extra then GameTooltip:AddLine(extra, 0.6, 0.8, 1, true) end
   for _, l in ipairs(d.tipLines or {}) do GameTooltip:AddLine(l, 1, 1, 1, true) end
   if d.id and not d.noWish then
-    GameTooltip:AddLine((hub.detailOn and "Clic : détail · " or "") .. "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : Wowhead / JudgeHype", 0.5, 0.5, 0.5)
+    GameTooltip:AddLine((hub.detailOn and "Clic : détail · " or "") .. "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : Wowhead / JudgeHype", 0.5, 0.5, 0.5)
   end
   GameTooltip:Show()
 end
@@ -551,7 +551,20 @@ local function rowOnClick(self, button)
   if not d or self.isHead then return end
   if button == "RightButton" and d.onRightClick then d.onRightClick() return end
   if button == "RightButton" and d.id then ns:ToggleWish(d.id) return end
+  -- Ctrl + clic : essayer l'objet sur ton personnage (cabine d'essayage du jeu), comme partout dans le jeu
   if IsControlKeyDown and IsControlKeyDown() and (d.id or d.link) then
+    local _, _, link = itemName(d.id, d.link)
+    link = d.link or link or ("item:" .. tostring(d.id))
+    local ok = false
+    if DressUpItemLink then ok = pcall(DressUpItemLink, link) end
+    if not ok and DressUpLink then pcall(DressUpLink, link) end
+    -- La cabine d'essayage passe devant cette fenêtre (sinon elle s'ouvre derrière)
+    local dr = _G.DressUpFrame
+    if dr and dr.IsShown and dr:IsShown() then pcall(dr.SetFrameStrata, dr, "DIALOG"); pcall(dr.Raise, dr) end
+    return
+  end
+  -- Alt + clic : liens Wowhead et JudgeHype à copier
+  if IsAltKeyDown and IsAltKeyDown() and (d.id or d.link) then
     ns:ShowItemLinks(d.id or ns.GetItemID(d.link))
     return
   end
@@ -2400,7 +2413,7 @@ PAGE_FUNCS.settings = function()
   local helpRows = {}
   local help = {
     { "Bouton de la minimap", "Clic : cette fenêtre · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : options" },
-    { "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet" },
+    { "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet" },
     { "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer" },
     { "Commandes", "/wfo aide : toutes les commandes" },
     { "Sources des données", "Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "") },
