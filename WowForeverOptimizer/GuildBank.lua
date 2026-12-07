@@ -3,9 +3,8 @@ local ADDON, ns = ...
 -- Banque de guilde : contenu et journal des dépôts / retraits.
 --  * Banque de guilde du jeu (si le client l'a) : contenu des onglets et journaux du jeu, relus à chaque ouverture.
 --    Le jeu ne garde que les 25 dernières opérations par onglet : l'addon les conserve toutes.
---  * Personnage « banque » (reroll qui garde les objets de la guilde) : détecté tout seul quand sa note de guilde
---    ou sa note d'officier contient « banque » ou « bank ». Courrier reçu / envoyé et échanges sont journalisés,
---    son contenu (sacs + banque) sert de contenu de la banque.
+--  * Rien d'autre : les sacs et la banque personnelle des joueurs ne sont jamais lus ni partagés (seule la banque
+--    de guilde du jeu est commune). L'ancien « personnage banque » (3.8) est retiré.
 -- Tout est envoyé au site par le synchroniseur (onglet Guilde > Banque).
 
 local MAX_LOG = 4000
@@ -143,38 +142,9 @@ end
 ---------------------------------------------------------------------------
 -- Personnage « banque » de la guilde
 ---------------------------------------------------------------------------
-function ns:IsBankAlt()
-  if not (IsInGuild and IsInGuild()) then return false end
-  local manual = self.db.bankAlts and self.db.bankAlts[ns.charKey]
-  if manual ~= nil then return manual end
-  if not GetGuildRosterInfo then return false end
-  local me = UnitName("player")
-  for i = 1, (GetNumGuildMembers and GetNumGuildMembers()) or 0 do
-    local name, _, _, _, _, _, note, onote = GetGuildRosterInfo(i)
-    if name and (ns.ShortName and ns.ShortName(name) or name) == me then
-      local n = ((note or "") .. " " .. (onote or "")):lower()
-      return n:find("banque") ~= nil or n:find("bank") ~= nil
-    end
-  end
-  return false
-end
-
-function ns:ToggleBankAlt()
-  self.db.bankAlts = self.db.bankAlts or {}
-  self.db.bankAlts[ns.charKey] = not self:IsBankAlt()
-  ns.Print(self.db.bankAlts[ns.charKey] and "Ce personnage sert de banque de guilde : courrier et échanges sont notés."
-    or "Ce personnage ne sert plus de banque de guilde.")
-  self:UpdateBankAltContents()
-end
-
-function ns:UpdateBankAltContents()
-  if not self:IsBankAlt() then return end
-  local r = self.MyInventory and self:MyInventory()
-  if not r then return end
-  local items = {}
-  for _, t in ipairs({ r.bags or {}, r.bank or {} }) do for id, n in pairs(t) do items[id] = (items[id] or 0) + n end end
-  self:GBank().contents[UnitName("player") or "?"] = { items = items, money = GetMoney and GetMoney() or 0, t = time() }
-end
+function ns:IsBankAlt() return false end
+function ns:ToggleBankAlt() end
+function ns:UpdateBankAltContents() end
 
 -- Courrier : ce que l'on retire d'un message (objet ou or) est un dépôt de l'expéditeur
 local function hookMail()
@@ -303,7 +273,13 @@ function ns:GuildBankExport()
 end
 
 function ns:InitGuildBank()
-  pcall(hookMail)
+  -- Contenus et opérations venant d'un personnage (ancien « personnage banque ») : effacés, seule la banque
+  -- de guilde du jeu reste
+  for _, b in pairs(self.db.gbank or {}) do
+    for src in pairs(b.contents or {}) do if src ~= "Banque de guilde" then b.contents[src] = nil end end
+    for i = #(b.log or {}), 1, -1 do local e = b.log[i]; if e.via == "courrier" or e.via == "échange" or e.via == "echange" then table.remove(b.log, i) end end
+  end
+  self.db.bankAlts = nil
   local f = CreateFrame("Frame")
   for _, ev in ipairs({ "GUILDBANKFRAME_OPENED", "GUILDBANKBAGSLOTS_CHANGED", "GUILDBANKLOG_UPDATE", "GUILDBANK_UPDATE_MONEY",
     "TRADE_ACCEPT_UPDATE", "TRADE_CLOSED", "UI_INFO_MESSAGE", "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "GUILD_ROSTER_UPDATE" }) do

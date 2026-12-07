@@ -49,6 +49,7 @@ local GUILD_NAV = {
   { section = "Ma guilde" },
   { "g:overview", "Vue d'ensemble", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "En ligne, prochaine sortie, composition" },
   { "g:members", "Membres", "Interface\\Icons\\Achievement_Character_Orc_Male", desc = "Personnages, rerolls, rôles, iLvl" },
+  { "g:classes", "Classes", "Interface\\Icons\\INV_Helmet_08", desc = "Personnages par classe et par rôle" },
   { "g:me", "Ma fiche", "Interface\\Icons\\INV_Misc_Note_02", desc = "Ton rôle et ce que la guilde voit de toi" },
   { section = "Sorties" },
   { "g:events", "Raids et sorties", "Interface\\Icons\\INV_Misc_Head_Dragon_01", desc = "Inscriptions et disponibilités" },
@@ -1434,7 +1435,7 @@ local function build()
   f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
   f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll = false, false, false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
-  f.ahVendor = false
+  f.ahVendor, f.board = false, false
   f.rareTab, f.rareOpen = "zone", false
   f.talBuild = false
   f.auditToken, f.shots, f.lastShot, f.lastShotT = 0, 0, false, 0
@@ -2071,7 +2072,7 @@ end
 ---------------------------------------------------------------------------
 -- Onglets de la guilde : l'essentiel d'abord ; « Raids » regroupe sorties et disponibilités, l'export est dans la vue d'ensemble
 local GTABS = { { "overview", "Vue d'ensemble" }, { "members", "Membres" }, { "gear", "Équipement" }, { "crafts", "Artisans" },
-  { "att", "Accès" }, { "events", "Raids" }, { "tasks", "Effort de guilde" }, { "bank", "Banque" }, { "me", "Ma fiche" } }
+  { "classes", "Classes" }, { "att", "Accès" }, { "events", "Raids" }, { "tasks", "Effort de guilde" }, { "bank", "Banque" }, { "me", "Ma fiche" } }
 local STATUS = { Y = "|cff00ff00Présent|r", M = "|cffffd100Peut-être|r", N = "|cffff4040Absent|r" }
 local NEXT_STATUS = { Y = "M", M = "N", N = "Y" }
 
@@ -2136,6 +2137,115 @@ local function showGrid()
     c.names = #r.names > 0 and table.concat(r.names, ", ") or nil
   end
   hub.grid:Show()
+end
+
+-- Tableau de cartes : un groupe par carte (métier, classe, spécialisation…), avec les personnages en dessous.
+-- groups = { { title, sub, icon, color, count, names = { { text, color, right, rightColor, onClick, tip } } } }
+local BOARD_COLS, BOARD_GAP, LINE_H = 3, 12, 17
+local function buildBoard()
+  local b = CreateFrame("ScrollFrame", nil, hub.body)
+  b:SetPoint("TOPLEFT", 0, LIST_TOP); b:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -16, 0)
+  if b.SetClipsChildren then b:SetClipsChildren(true) end
+  local child = CreateFrame("Frame", nil, b)
+  child:SetSize(BODY_W - 16, 10)
+  b:SetScrollChild(child)
+  b.child, b.cards, b.off = child, {}, 0
+  b.empty = text(b, "GameFontHighlight", 12); b.empty:SetPoint("TOPLEFT", 4, -8); b.empty:SetWidth(BODY_W - 40)
+  b:EnableMouseWheel(true)
+  b:SetScript("OnMouseWheel", function(self, d)
+    local over = math.max(0, (self.child:GetHeight() or 0) - (self:GetHeight() or 0))
+    self.off = math.max(0, math.min(over, (self.off or 0) - d * 40))
+    self:SetVerticalScroll(self.off)
+  end)
+  return b
+end
+local function boardCard(b, i)
+  local c = b.cards[i]
+  if c then return c end
+  c = CreateFrame("Frame", nil, b.child)
+  c.box = box(c, "BACKGROUND", 8)
+  c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(24, 24); c.icon:SetPoint("TOPLEFT", 10, -10); c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  c.title = text(c, "GameFontNormal", 13, "bold"); c.title:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 8, 1)
+  c.sub = text(c, "GameFontHighlightSmall", 10); c.sub:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -2)
+  c.count = pill(c); c.count:SetPoint("TOPRIGHT", -8, -10)
+  c.line = c:CreateTexture(nil, "ARTWORK"); c.line:SetTexture(WHITE); c.line:SetHeight(1)
+  c.line:SetPoint("TOPLEFT", 10, -42); c.line:SetPoint("TOPRIGHT", -10, -42)
+  c.rows = {}
+  b.cards[i] = c
+  return c
+end
+local function boardRow(c, j)
+  local r = c.rows[j]
+  if r then return r end
+  r = CreateFrame("Button", nil, c)
+  r:SetHeight(LINE_H)
+  r.hl = r:CreateTexture(nil, "BACKGROUND"); r.hl:SetTexture(WHITE); r.hl:SetAllPoints(); r.hl:Hide()
+  r.left = text(r, "GameFontHighlight", 12); r.left:SetPoint("LEFT", 4, 0); r.left:SetWordWrap(false)
+  r.right = text(r, "GameFontHighlightSmall", 11); r.right:SetPoint("RIGHT", -4, 0); r.right:SetJustifyH("RIGHT"); r.right:SetWordWrap(false)
+  r:SetScript("OnEnter", function(self)
+    if self.d and (self.d.onClick or self.d.tip) then self.hl:SetVertexColor(1, 1, 1, 0.06); self.hl:Show() end
+    if self.d and self.d.tip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      for k, l in ipairs(type(self.d.tip) == "table" and self.d.tip or { self.d.tip }) do
+        if k == 1 then GameTooltip:AddLine(l, 1, 1, 1) else GameTooltip:AddLine(l, 0.75, 0.75, 0.75, true) end
+      end
+      GameTooltip:Show()
+    end
+  end)
+  r:SetScript("OnLeave", function(self) self.hl:Hide(); GameTooltip:Hide() end)
+  r:SetScript("OnClick", function(self) if self.d and self.d.onClick then self.d.onClick() end end)
+  c.rows[j] = r
+  return r
+end
+local function showBoard(groups, emptyText, top)
+  if not hub.board then hub.board = buildBoard() end
+  local b, s, a = hub.board, skin(), accent()
+  for _, r in ipairs(hub.rows) do r:Hide() end
+  hub.free:SetText(""); hub.scroll:Hide()
+  b:ClearAllPoints(); b:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, top or LIST_TOP); b:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -16, 0)
+  for _, c in ipairs(b.cards) do c:Hide() end
+  local cw = (BODY_W - 16 - (BOARD_COLS - 1) * BOARD_GAP) / BOARD_COLS
+  local colY = {}
+  for k = 1, BOARD_COLS do colY[k] = 0 end
+  for i, g in ipairs(groups) do
+    local c = boardCard(b, i)
+    c:SetWidth(cw)
+    c.box:SetColors(s.panel, s.border)
+    c.icon:SetTexture(g.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    c.title:SetText(g.title or ""); c.title:SetTextColor(rgb(g.color or s.text)); c.title:SetWidth(cw - 90)
+    c.sub:SetText(g.sub or ""); c.sub:SetTextColor(rgb(s.muted)); c.sub:SetWidth(cw - 50)
+    c.count:Set(tostring(g.count or #(g.names or {})), g.color or a)
+    c.line:SetVertexColor(1, 1, 1, 0.07)
+    for _, r in ipairs(c.rows) do r:Hide() end
+    local names = g.names or {}
+    for j, d in ipairs(names) do
+      local r = boardRow(c, j)
+      r.d = d
+      r:ClearAllPoints(); r:SetPoint("TOPLEFT", 6, -48 - (j - 1) * LINE_H); r:SetPoint("RIGHT", c, "RIGHT", -6, 0)
+      r.left:SetText(d.text or ""); r.left:SetTextColor(rgb(d.color or s.text)); r.left:SetWidth(cw - 24 - (d.right and 70 or 0))
+      r.right:SetText(d.right or ""); r.right:SetTextColor(rgb(d.rightColor or s.muted))
+      r:Show()
+    end
+    local h = 54 + math.max(1, #names) * LINE_H
+    if #names == 0 then
+      local r = boardRow(c, 1); r.d = nil
+      r:ClearAllPoints(); r:SetPoint("TOPLEFT", 6, -48); r:SetPoint("RIGHT", c, "RIGHT", -6, 0)
+      r.left:SetText(g.emptyLine or "Personne"); r.left:SetTextColor(rgb(s.muted)); r.right:SetText(""); r:Show()
+    end
+    c:SetHeight(h)
+    -- Colonne la moins haute (cartes rangées en quinconce)
+    local k = 1
+    for kk = 2, BOARD_COLS do if colY[kk] < colY[k] then k = kk end end
+    c:ClearAllPoints(); c:SetPoint("TOPLEFT", b.child, "TOPLEFT", (k - 1) * (cw + BOARD_GAP), -colY[k])
+    colY[k] = colY[k] + h + BOARD_GAP
+    c:Show()
+  end
+  local H = 10
+  for k = 1, BOARD_COLS do H = math.max(H, colY[k]) end
+  b.child:SetWidth(BODY_W - 16); b.child:SetHeight(H)
+  b.off = 0; b:SetVerticalScroll(0)
+  b.empty:SetText(#groups == 0 and (emptyText or "") or ""); b.empty:SetTextColor(rgb(s.muted))
+  b:Show()
 end
 
 local function editPopup(key, label, onAccept)
@@ -2233,6 +2343,7 @@ function ns:ShowHub(page)
   hub.detailEmpty = DETAIL_PAGES[hub.page] or false
   for _, c in ipairs(hub.cards) do c:Hide() end
   if hub.grid then hub.grid:Hide() end
+  if hub.board then hub.board:Hide() end
   hub.armory:Hide()
   if hub.talGrid then hub.talGrid:Hide() end
   if hub.instView then hub.instView:Hide() end
@@ -2378,6 +2489,7 @@ do
   GET.MEDIA = function() return MEDIA end; SET.MEDIA = function(v) MEDIA = v end
   GET.WHITE = function() return WHITE end; SET.WHITE = function(v) WHITE = v end
   GET.hub = function() return hub end; SET.hub = function(v) hub = v end
+  GET.showBoard = function() return showBoard end; SET.showBoard = function(v) showBoard = v end
   GET.NAV = function() return NAV end; SET.NAV = function(v) NAV = v end
   GET.GUILD_NAV = function() return GUILD_NAV end; SET.GUILD_NAV = function(v) GUILD_NAV = v end
   GET.guildOnly = function() return guildOnly end; SET.guildOnly = function(v) guildOnly = v end

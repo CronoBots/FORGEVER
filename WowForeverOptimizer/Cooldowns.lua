@@ -168,9 +168,16 @@ end
 -- Toutes les lignes : tes personnages puis la guilde, les prêts d'abord
 function ns:AllCooldowns()
   local rows, seen = {}, {}
+  -- Nom complet d'un de tes personnages (« Drakotan- » → « Drakotan Hurlesang ») d'après tes fiches de guilde
+  local full = {}
+  for n in pairs(self.MyChars and self:MyChars() or {}) do
+    local f = tostring(n):match("^([^%- ]+)")
+    if f and (not full[f] or #n > #full[f]) and not tostring(n):find("%-$") then full[f] = ns.ShortName and ns.ShortName(n) or n end
+  end
   for char, list in pairs(self.db and self.db.cds or {}) do
     for key, c in pairs(list) do
-      rows[#rows + 1] = { who = char:match("^[^-]+") or char, mine = true, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
+      local f = tostring(char):match("^([^%- ]+)") or char
+      rows[#rows + 1] = { who = full[f] or f, mine = true, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
       seen[(char:match("^[^-]+") or char) .. key] = true
       seen[((tostring(char):match("^([^%- ]+)")) or char) .. key] = true
     end
@@ -182,8 +189,8 @@ function ns:AllCooldowns()
   for char in pairs(self.MyChars and self:MyChars() or {}) do mine[first(char)] = true end
   for name, m in pairs(self.GuildMembers and self:GuildMembers() or {}) do
     for key, c in pairs(m.cds or {}) do
-      local who = name:match("^[^-]+") or name
-      if not seen[who .. key] and not (mine[first(name)] and seen[first(name) .. key]) then
+      local who = ns.ShortName and ns.ShortName(name) or name
+      if not seen[(name:match("^[^-]+") or name) .. key] and not (mine[first(name)] and seen[first(name) .. key]) then
         rows[#rows + 1] = { who = who, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
       end
     end

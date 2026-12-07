@@ -1821,10 +1821,6 @@ PAGE_FUNCS.bags = function()
   hub.pageSub:SetText("Or, place libre et objets de tes personnages (sacs et banque). Les infobulles disent qui possède quoi.")
   toolButton(1, "Trier les sacs", 100, function() ns:SortBags() end)
   toolButton(2, "Trier la banque", 110, function() ns:SortBank() end)
-  if ns.HasGuildBank and IsInGuild and IsInGuild() then
-    toolButton(3, ns:IsBankAlt() and "Ce perso est la banque de guilde (oui)" or "Ce perso est la banque de guilde", 200,
-      function() ns:ToggleBankAlt(); ns:ShowHub("bags") end, ns:IsBankAlt())
-  end
   pcall(ns.ScanInventory, ns)
   local list = {}
   local chars = {}

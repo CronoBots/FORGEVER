@@ -385,13 +385,19 @@ function ns:UpdateMyRecord()
   local key = me()
   -- Ancienne fiche au prénom seul (avant la lecture du nom complet de Forever) : fusionnée dans la fiche
   -- au nom complet, et le choix « principal » suit
-  local short = UnitName("player")
-  if short and key ~= short and chars[short] and (chars[short].class == select(2, UnitClass("player"))) then
-    local old = chars[short]
-    chars[short] = nil
-    if not chars[key] then chars[key] = old
-    else for k, v in pairs(old) do if chars[key][k] == nil then chars[key][k] = v end end end
-    for gk, m in pairs(self.db.mains or {}) do if m == short then self.db.mains[gk] = key end end
+  -- (anciennes clés : « Drakotan » et « Drakotan- », d'avant la lecture du nom complet)
+  local first = UnitName("player")
+  for _, short in ipairs({ first, first and (first .. "-") }) do
+    if short and key ~= short and chars[short] and (chars[short].class == select(2, UnitClass("player"))) then
+      local old = chars[short]
+      chars[short] = nil
+      if not chars[key] then chars[key] = old
+      else for k, v in pairs(old) do if chars[key][k] == nil then chars[key][k] = v end end end
+      for gk, m in pairs(self.db.mains or {}) do if m == short then self.db.mains[gk] = key end end
+    end
+    -- Même chose dans la liste des membres de la guilde (ta fiche reçue sous l'ancien nom)
+    local d = short and key ~= short and self:GuildDB()
+    if d and d.members[short] and d.members[short].class == select(2, UnitClass("player")) then d.members[short] = nil end
   end
   local rec = chars[key] or {}
   chars[key] = rec
@@ -947,6 +953,13 @@ local function handle(sender, kind, payload)
     elseif old and old.byMain and rec.main and old.main == rec.main then rec.byMain = true end
     rec.seen = time()
     d.members[name] = rec
+    local first = name:match("^(%S+) ")
+    if first then
+      for _, k in ipairs({ first, first .. "-" }) do
+        local o = d.members[k]
+        if o and o.class == rec.class and (o.by == sender or o.by == k or o.by == first) then d.members[k] = nil end
+      end
+    end
   elseif kind == "R" then
     local name, prof, list = payload:match("^(.-)%^(.-)%^(.*)$")
     local m = name and d.members[name]

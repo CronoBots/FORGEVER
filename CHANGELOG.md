@@ -2,6 +2,9 @@
 
 ## 3.9.1
 - L'addon est livré en trois dossiers : la base (données, calculs, réglages, partage avec la guilde), « Mon personnage » et « Guilde ». Au premier lancement, une fenêtre de bienvenue propose Tout, Mon personnage ou Guilde seulement ; la partie non choisie est désactivée et n'est plus chargée du tout. Changement à tout moment dans Réglages › Utilisation de l'addon (rechargement de l'interface). Redémarrer le jeu une fois après la mise à jour.
+- Guilde : Artisans, Spécialités, Classes (nouvelle page) et Recharges présentés en cartes, chaque groupe avec les noms des personnages en dessous (niveau du métier, rôle, en ligne, temps restant ; survol : détails, clic : sa fiche).
+- Banque : seule la banque de guilde est partagée. L'ancien « personnage banque » est retiré et ce qu'il avait noté est effacé ; tes sacs et ta banque personnelle restent privés.
+- Ton personnage n'apparaît plus deux fois (ancienne fiche au prénom seul fusionnée, chez toi et chez les autres membres).
 - Guilde seulement : menu propre à la guilde (Ma guilde, Sorties, Artisanat), avec Spécialités et Recharges en pages à part.
 - Effort de guilde : les officiers publient des tâches (plantes à farmer, patrons rares, composants…) avec un objectif ; chacun indique sa part (l'addon propose ce qu'il a sur lui et en banque) ; barre d'avancement et meilleurs contributeurs.
 - Fiche d'un objet (toutes les pages) en sections : rang pour ta spé, Pour ta spé, Comment l'obtenir (conditions ✓/✗, HV, fabrication, qui peut le faire), Tu portes.

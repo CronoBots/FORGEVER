@@ -22,3 +22,13 @@ ns:ShowHub("settings"); assert(WFOHubFrame.page == "settings", "réglages")
 ns:UpdateCharacterSheet(); ns:InitTooltip(); ns:ShowReport()
 print("marque :", WFOHubFrame.title._text)
 print("OK guilde seulement")
+-- Tableaux de cartes : artisans, spécialités, classes, recharges
+for _, t in ipairs({ "g:crafts", "g:specs", "g:classes", "g:cds" }) do
+  ns:ShowHub(t)
+  local b = WFOHubFrame.board
+  assert(b and b._shown, t .. " : tableau affiché")
+  local n = 0
+  for _, c in ipairs(b.cards) do if c._shown then n = n + 1 end end
+  print(t, "cartes :", n, b.empty._text)
+end
+ns:ShowHub("g:members"); assert(not WFOHubFrame.board._shown, "liste : tableau caché")
