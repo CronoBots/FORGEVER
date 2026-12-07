@@ -252,7 +252,8 @@ function ns:SourceText(d)
   local t, a, b, c = ns.ParseSource(d.src)
   if t == "d" then
     local npc = ns.NpcName(b)
-    local z = zoneName(a)
+    local wz = ns.WingOf and ns.WingOf(a, "d", b)
+    local z = (wz and ns.InstanceName(wz)) or zoneName(a)
     local kind = c == "2" and "Raid" or (c == "1" and "Donjon" or "Butin")
     if npc and z then return kind .. " : " .. npc .. " (" .. z .. ")" end
     return kind .. " : " .. (npc or z or "monstres")
@@ -262,7 +263,8 @@ function ns:SourceText(d)
       local ok, n = pcall(C_QuestLog.GetTitleForQuestID, tonumber(b) or 0)
       if ok and ns.isStr(n) then title = n end
     end
-    local z = zoneName(a)
+    local wz = ns.WingOf and ns.WingOf(a, "q", b)
+    local z = (wz and ns.InstanceName(wz)) or zoneName(a)
     return "Quête : " .. (title or ("n° " .. b)) .. (z and (" (" .. z .. ")") or "")
   elseif t == "v" then
     local npc = ns.NpcName(b)

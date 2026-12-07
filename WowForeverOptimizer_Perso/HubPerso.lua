@@ -1203,7 +1203,7 @@ local INST_ART = {
 }
 -- Écran de chargement (image 4:3 en haut d'une texture carrée) recadré au format du cadre
 local function setInstArt(tex, zid, w, h)
-  local art = INST_ART[zid]
+  local art = INST_ART[zid] or INST_ART[ns.WingParent and ns.WingParent(zid) or zid]
   if not art then
     tex:SetTexture(nil)
     local a = accent()
@@ -1760,7 +1760,7 @@ PAGE_FUNCS.instances = function()
     local open = true
     for _, x in ipairs(ns:InstanceList()) do if x.zid == zid then open = x.open; if not x.open then lvl = lvl .. " · " .. ns.OpenDateText(x.date) end end end
     hub.pageSub:SetText(string.format("%s · niveau %s · %d joueurs · %d boss · %d quêtes. En vert : ce qui t'améliore pour ta spé.",
-      (ns.INSTANCES[zid] == 2 or (info and info[3] > 5)) and "Raid" or "Donjon", lvl, info and info[3] or 5, #bosses, math.max(#quests, (ns:InstanceQuestCount(zid)))))
+      ns.IsRaidInstance(zid) and "Raid" or "Donjon", lvl, info and info[3] or 5, #bosses, math.max(#quests, (ns:InstanceQuestCount(zid)))))
     toolButton(1, "← Instances", 90, function() hub.instSel = false; hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end)
     local tabs = { { "boss", "Boss (" .. #bosses .. ")" }, { "quests", "Quêtes (" .. math.max(#quests, (ns:InstanceQuestCount(zid))) .. ")" }, { "loot", "Tout le butin" } }
     for i, t in ipairs(tabs) do

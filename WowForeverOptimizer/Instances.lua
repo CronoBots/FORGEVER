@@ -46,6 +46,84 @@ ns.INSTANCE_INFO = {
   [3456] = { 60, 60, 40, "Naxxramas" },
 }
 
+-- Ailes : instances que le jeu range sous une seule zone mais que les joueurs font séparément
+-- (Stratholme vivante / mort-vivante, Pic Rochenoire inférieur / supérieur, Hache-Tripes, Monastère écarlate).
+-- Chaque aile a sa propre fiche : boss (par PNJ), butin et quêtes. Un boss ou une quête qui n'est rangé dans
+-- aucune aile (monstres de l'instance, quêtes communes) apparaît dans toutes les ailes de la zone.
+-- Répartition : Warcraft Wiki (pages des ailes), Warcraft Tavern (guides WoW Forever).
+local WING_BASE = 9000000
+ns.INSTANCE_WINGS = {
+  [2017] = {
+    { name = "Stratholme – Vivante", min = 58, max = 60, size = 5,
+      npcs = { 10393, 10558, 11143, 10808, 10516, 11032, 10811, 10997, 10812, 11120, 11058, 14684 },
+      quests = { 5122, 5125, 5212, 5214, 5243, 5251, 5262, 5282, 5848, 8968, 8991 } },
+    { name = "Stratholme – Mort-vivante (UD)", min = 58, max = 60, size = 5,
+      npcs = { 10435, 10809, 10436, 10437, 10438, 10439, 10440, 11121 },
+      quests = { 5125, 5212, 5213, 5243, 5263, 5282, 5463, 6163, 8945 } },
+  },
+  [1583] = {
+    { name = "Pic Rochenoire inférieur (LBRS)", min = 55, max = 60, size = 5,
+      npcs = { 10220, 10263, 10268, 10376, 10584, 10596, 16080, 9196, 9217, 9218, 9219, 9236, 9237, 9568, 9596, 9718, 9736 },
+      quests = { 4788, 4701, 4724, 4729, 4862, 4981, 4982, 4983, 5001, 5002, 4742, 4743, 4764, 4765, 4766, 4768, 4769,
+        4866, 4867, 4903, 5081, 5089, 7761, 8966, 8989 } },
+    { name = "Pic Rochenoire supérieur (UBRS)", min = 58, max = 60, size = 10,
+      npcs = { 10264, 10339, 10363, 10429, 10430, 10509, 10899, 16042, 9816 },
+      quests = { 4734, 4735, 4907, 4974, 5047, 5102, 5127, 5160, 6502, 6569, 6602, 8995 } },
+  },
+  [2557] = {
+    { name = "Hache-Tripes – Est", min = 55, max = 60, size = 5,
+      npcs = { 14327, 14349, 13280, 11490, 11492, 16097, 14354 },
+      quests = { 7488, 7489, 7492, 7494, 7441, 7463, 8967, 8990 } },
+    { name = "Hache-Tripes – Ouest", min = 57, max = 60, size = 5,
+      npcs = { 11489, 11488, 11487, 11496, 11486, 11467, 14506 },
+      quests = { 7461, 7462, 7877, 7481, 7482, 7483, 7484, 7485, 7498, 7499, 7500, 7501, 7502, 7503, 7504, 7505, 7506,
+        7507, 7508, 8948, 8949, 8950 } },
+    { name = "Hache-Tripes – Nord", min = 57, max = 60, size = 5,
+      npcs = { 14326, 14322, 14321, 14323, 14325, 14324, 11501 },
+      quests = { 1193, 1318, 7703, 5518, 5519, 5525, 5528, 7429 } },
+  },
+  [796] = {
+    { name = "Monastère écarlate – Cimetière", min = 26, max = 36, size = 5,
+      npcs = { 3983, 4543, 6489, 6490, 6488, 14693 }, quests = { 1051, 1113 } },
+    { name = "Monastère écarlate – Bibliothèque", min = 29, max = 39, size = 5,
+      npcs = { 3974, 6487 }, quests = { 1049, 1050, 1160, 1048, 1113 } },
+    { name = "Monastère écarlate – Armurerie", min = 32, max = 42, size = 5,
+      npcs = { 3975 }, quests = { 1048, 1053, 1113 } },
+    { name = "Monastère écarlate – Cathédrale", min = 35, max = 45, size = 5,
+      npcs = { 3976, 3977, 4542, 4303 }, quests = { 1048, 1053, 1113 } },
+  },
+}
+-- Index des ailes : zone virtuelle -> { parent, n } ; parent -> { npc -> zone virtuelle, quête -> { zones } }
+local wingOf, wingMap = {}, {}
+for parent, list in pairs(ns.INSTANCE_WINGS) do
+  local m = { npc = {}, quest = {}, all = {} }
+  for n, w in ipairs(list) do
+    local vid = WING_BASE + parent * 10 + n
+    w.zid = vid
+    wingOf[vid] = { parent = parent, n = n }
+    m.all[#m.all + 1] = vid
+    ns.INSTANCE_INFO[vid] = { w.min, w.max, w.size, w.name, dungeon = true }
+    for _, npc in ipairs(w.npcs) do m.npc[npc] = vid end
+    for _, q in ipairs(w.quests) do m.quest[q] = m.quest[q] or {}; table.insert(m.quest[q], vid) end
+  end
+  wingMap[parent] = m
+end
+-- Zone d'origine d'une aile (la zone elle-même sinon)
+function ns.WingParent(zid) local w = wingOf[zid]; return w and w.parent or zid end
+-- Ailes d'une zone pour un boss (« d ») ou une quête (« q ») : toutes si rien ne le range
+local function wingsFor(zid, kind, key)
+  local m = wingMap[zid]
+  if not m then return nil end
+  if kind == "d" then local v = m.npc[key]; if v then return { v } end
+  else local v = m.quest[key]; if v then return v end end
+  return m.all
+end
+-- Aile unique d'un boss ou d'une quête (pour nommer la source d'un objet), sinon nil
+function ns.WingOf(zid, kind, key)
+  local l = wingsFor(tonumber(zid) or 0, kind, tonumber(key) or 0)
+  return l and #l == 1 and l[1] or nil
+end
+
 -- Ouvertures annoncées (feuille de route officielle) : priment sur les objets (une quête liée peut être déjà ouverte)
 ns.INSTANCE_OPEN = { [2159] = "2026-12-09" }
 
@@ -67,6 +145,7 @@ end
 
 local function instName(zid)
   local info = ns.INSTANCE_INFO[zid]
+  if wingOf[zid] then return info[4] end
   return (ns.ZoneName and ns.ZoneName(zid)) or (info and info[4]) or ("Zone " .. zid)
 end
 ns.InstanceName = instName
@@ -82,19 +161,29 @@ function ns:InstanceIndex()
       local t, a, b = ns.ParseSource(d.src)
       local zid = tonumber(a)
       if zid and (t == "d" or t == "q") and (ns.INSTANCES[zid] or ns.INSTANCE_INFO[zid]) then
-        local z = index[zid]
-        if not z then z = { zid = zid, bosses = {}, quests = {}, ids = {}, open = false, date = nil }; index[zid] = z end
         local key = tonumber(b) or 0
-        local bucket = t == "d" and z.bosses or z.quests
-        bucket[key] = bucket[key] or {}
-        table.insert(bucket[key], id)
-        z.ids[#z.ids + 1] = id
-        if not d.date then z.open = true
-        elseif not z.date or d.date < z.date then z.date = d.date end
+        -- Zone à ailes : l'objet va dans l'aile de son boss ou de sa quête (toutes si elle n'est pas rangée)
+        for _, wz in ipairs(wingsFor(zid, t, key) or { zid }) do
+          local z = index[wz]
+          if not z then z = { zid = wz, bosses = {}, quests = {}, ids = {}, open = false, date = nil }; index[wz] = z end
+          local bucket = t == "d" and z.bosses or z.quests
+          bucket[key] = bucket[key] or {}
+          table.insert(bucket[key], id)
+          z.ids[#z.ids + 1] = id
+          if not d.date then z.open = true
+          elseif not z.date or d.date < z.date then z.date = d.date end
+        end
       end
     end
   end
   return index
+end
+
+-- Raid (et non donjon) : les ailes à 10 joueurs (Pic Rochenoire supérieur) restent avec les donjons
+function ns.IsRaidInstance(zid)
+  local info = ns.INSTANCE_INFO[zid]
+  if info and info.dungeon then return false end
+  return (ns.INSTANCES[zid] == 2) or (info and info[3] > 5) or false
 end
 
 -- Liste des instances triée par niveau, avec l'état d'ouverture et le nombre d'améliorations pour le joueur
@@ -106,7 +195,7 @@ function ns:InstanceList()
   for zid, z in pairs(self:InstanceIndex()) do
     local info = ns.INSTANCE_INFO[zid] or { 60, 60, ns.INSTANCES[zid] == 2 and 40 or 5 }
     local open = z.open or (z.date and z.date <= today)
-    local announced = ns.INSTANCE_OPEN[zid]
+    local announced = ns.INSTANCE_OPEN[ns.WingParent(zid)]
     if announced then open = announced <= today; z.date = announced end
     local ups, best = 0, 0
     for _, id in ipairs(z.ids) do
@@ -117,7 +206,7 @@ function ns:InstanceList()
       end
     end
     out[#out + 1] = { zid = zid, name = instName(zid), min = info[1], max = info[2], size = info[3],
-      raid = (ns.INSTANCES[zid] == 2) or info[3] > 5, open = open, date = (not open) and z.date or nil,
+      raid = ns.IsRaidInstance(zid), open = open, date = (not open) and z.date or nil,
       count = #z.ids, ups = ups, best = best }
   end
   table.sort(out, function(a, b)
@@ -230,6 +319,22 @@ function ns.QuestTitle(qid, fallback)
   return fallback or ("Quête n° " .. qid)
 end
 
+-- Quêtes de la base pour une zone ou une aile (celles d'une aile : rangées dans cette aile, ou dans aucune)
+local function questRows(zid)
+  local w = wingOf[zid]
+  if not w then return (ns.INST_QUESTS or {})[zid] or {} end
+  local out = {}
+  for _, raw in ipairs((ns.INST_QUESTS or {})[w.parent] or {}) do
+    local qid = tonumber(raw:match("^(%d+)|"))
+    local l = qid and wingsFor(w.parent, "q", qid)
+    local ok = false
+    for _, v in ipairs(l or {}) do if v == zid then ok = true end end
+    if ok then out[#out + 1] = raw end
+  end
+  return out
+end
+ns._InstQuestRows = questRows
+
 function ns:InstanceQuests(zid)
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
@@ -238,7 +343,7 @@ function ns:InstanceQuests(zid)
   for _, g in ipairs(self:InstanceContent(zid)) do if g.kind == "quest" then rewards[g.qid] = g end end
   local out, seen = {}, {}
   local byId = {}
-  for _, raw in ipairs((ns.INST_QUESTS or {})[zid] or {}) do
+  for _, raw in ipairs(questRows(zid)) do
     local f = {}
     for x in (raw .. "|"):gmatch("([^|]*)|") do f[#f + 1] = x end
     local q = { qid = tonumber(f[1]), level = tonumber(f[2]) or 0, req = tonumber(f[3]) or 0, fac = f[4] ~= "" and f[4] or nil,
@@ -296,7 +401,7 @@ function ns:InstanceQuestCount(zid)
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
   local n, done = 0, 0
-  for _, raw in ipairs((ns.INST_QUESTS or {})[zid] or {}) do
+  for _, raw in ipairs(questRows(zid)) do
     local qid, qf = raw:match("^(%d+)|[^|]*|[^|]*|([^|]*)|")
     if qid and (qf == "" or not fac or qf == fac) then
       n = n + 1
