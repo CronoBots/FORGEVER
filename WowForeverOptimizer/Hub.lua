@@ -3169,6 +3169,7 @@ local function memberClass(name)
   return r and r.class
 end
 local MINOR_PROFS = { ["Cuisine"] = true, ["Secourisme"] = true, ["Pêche"] = true }
+local GATHER_PROFS = { ["Dépeçage"] = true, ["Herboristerie"] = true, ["Minage"] = true }
 
 GUILD_TABS.crafts = function()
   local q = hub.query or ""
@@ -3195,9 +3196,11 @@ GUILD_TABS.crafts = function()
         local cls = memberClass(w.name)
         list[#list + 1] = { title = ns.ShortName(w.name), titleColor = classColor(cls), icon = PROF_ICONS[prof] or "Interface\\Icons\\INV_Misc_Note_01", quality = 1,
           sub = (ns.isStr(w.s) and w.s ~= "" and ("|cffffd100" .. w.s .. "|r  ·  ") or "")
-            .. (w.addon and (n > 0 and (n .. " recette" .. (n > 1 and "s" or "") .. " partagée" .. (n > 1 and "s" or "")) or "recettes pas encore lues")
-              or "|cff888888sans l'addon : recettes inconnues|r"),
-          right = tostring(w.r or 0), pct = math.min(100, (w.r or 0) / 3),
+            .. ((GATHER_PROFS[prof] or MINOR_PROFS[prof]) and (w.addon and "" or "|cff888888sans l'addon|r")
+              or (w.addon and (n > 0 and (n .. " recette" .. (n > 1 and "s" or "") .. " partagée" .. (n > 1 and "s" or ""))
+                or "recettes pas encore lues : ouvrir la fenêtre du métier une fois")
+              or "|cff888888sans l'addon : recettes inconnues|r")),
+          right = ((w.r or 0) > 1) and tostring(w.r) or "?", pct = ((w.r or 0) > 1) and math.min(100, w.r / 3) or nil,
           tip = "Clic : sa fiche", onClick = function() openSheet(w.name) end }
       end
     end
@@ -4350,7 +4353,7 @@ PAGE_FUNCS.guild = function()
       toolButton(x + 2, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
     end
   elseif tab == "crafts" then
-    for i, v in ipairs({ { "list", "Artisans" }, { "spec", "Spécialisations" }, { "cd", "Temps de recharge" } }) do
+    for i, v in ipairs({ { "list", "Par métier" }, { "spec", "Spécialités" }, { "cd", "Recharges" } }) do
       toolButton(x + i, v[2], 90, function() hub.gCraftView = v[1]; hub.query = nil; resetScroll(); ns:ShowHub("guild") end, (hub.gCraftView or "list") == v[1])
     end
   elseif tab == "gear" then

@@ -573,8 +573,15 @@ function ns:ReadGuildTradeSkills()
   if not d then return false end
   local out, current = {}, nil
   local n = GetNumGuildTradeSkill() or 0
+  -- Diagnostic : les premières lignes brutes de l'annuaire (pour vérifier l'ordre des valeurs sur ce client)
+  local diag = {}
   for i = 1, n do
     local r = { pcall(GetGuildTradeSkillInfo, i) }
+    if #diag < 8 then
+      local t = {}
+      for k = 2, 18 do t[#t + 1] = tostring(r[k]) end
+      diag[#diag + 1] = table.concat(t, " | ")
+    end
     if r[1] then
       local skillID, collapsed, _, headerName, _, _, _, playerName, playerFull, class, online, _, skill = r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12], r[13], r[14]
       if headerName then
@@ -587,6 +594,7 @@ function ns:ReadGuildTradeSkills()
       end
     end
   end
+  if self.db then self.db.guildTradeDiag = diag end
   if next(out) then
     d.gameProfs, d.gameProfsT = out, time(); self:RefreshHub("guild")
     C_Timer.After(3, function() pcall(ns.QueryGuildSpecs, ns) end)
