@@ -1081,7 +1081,7 @@ local function build()
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "log"
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
-  f.profCost, f.profCd, f.costOpen = false, false, false
+  f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
   f.ahVendor = false
   f.rareTab, f.rareOpen = "zone", false
   f.talBuild = false
@@ -1648,6 +1648,41 @@ PAGE_FUNCS.gear = function()
   if slot then slotDetail(slot) else setDetail(nil) end
 end
 
+-- Petite liste déroulante générique : entries = { { valeur, libellé }, … }
+local choiceMenu
+local function openChoiceMenu(anchor, entries, onPick)
+  if not choiceMenu then
+    choiceMenu = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    choiceMenu:SetFrameStrata("FULLSCREEN_DIALOG")
+    pcall(choiceMenu.SetBackdrop, choiceMenu, { bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    pcall(choiceMenu.SetBackdropColor, choiceMenu, 0.09, 0.1, 0.11, 0.98)
+    pcall(choiceMenu.SetBackdropBorderColor, choiceMenu, 0.25, 0.27, 0.3, 1)
+    choiceMenu:EnableMouse(true)
+    choiceMenu.items = {}
+  end
+  if choiceMenu:IsShown() and choiceMenu.anchor == anchor then choiceMenu:Hide() return end
+  for _, b in ipairs(choiceMenu.items) do b:Hide() end
+  for i, e in ipairs(entries) do
+    local b = choiceMenu.items[i]
+    if not b then
+      b = CreateFrame("Button", nil, choiceMenu)
+      b:SetSize(180, 20)
+      b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); pcall(b.hl.SetColorTexture, b.hl, 1, 1, 1, 0.08)
+      b.t = text(b, "GameFontHighlight", 13); b.t:SetPoint("LEFT", 8, 0)
+      choiceMenu.items[i] = b
+    end
+    b:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 20)
+    b.t:SetText(e[2])
+    b:SetScript("OnClick", function() choiceMenu:Hide(); onPick(e[1]) end)
+    b:Show()
+  end
+  choiceMenu:SetSize(188, 8 + #entries * 20)
+  choiceMenu.anchor = anchor
+  choiceMenu:ClearAllPoints(); choiceMenu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+  choiceMenu:Show()
+end
+ns._CloseChoiceMenu = function() if choiceMenu then choiceMenu:Hide() end end
+
 -- Choix de l'emplacement (page Améliorations) : petite liste déroulante sous le bouton
 local GROUP_LABEL = { head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",
   hands = "Mains", waist = "Taille", legs = "Jambes", feet = "Pieds", finger = "Anneaux", trinket = "Bijoux",
@@ -1973,6 +2008,15 @@ PAGE_FUNCS.profs = function()
   cur = cur or profs[1]
   toolButton(#profs + 1, "Coûts de fabrication", 120, function() hub.profCost = not hub.profCost; hub.profCd = false; resetScroll(); ns:ShowHub("profs") end, hub.profCost and true or false)
   toolButton(#profs + 2, "Temps de recharge", 120, function() hub.profCd = not hub.profCd; hub.profCost = false; resetScroll(); ns:ShowHub("profs") end, hub.profCd and true or false)
+  -- Filtre « D'où vient la recette » pour les recettes à trouver ailleurs
+  local SRC_CHOICES = { { false, "Toutes les sources" }, { "v", "Vendeur" }, { "d", "Butin" }, { "r", "Réputation" }, { "q", "Quête" }, { "w", "Monde" } }
+  local srcLabel = "toutes"
+  for _, c in ipairs(SRC_CHOICES) do if c[1] and c[1] == hub.profSrc then srcLabel = c[2]:lower() end end
+  if not hub.profCost and not hub.profCd then
+    toolButton(#profs + 3, "Source : " .. srcLabel, 130, function(self)
+      openChoiceMenu(self, SRC_CHOICES, function(v) hub.profSrc = v; resetScroll(); ns:ShowHub("profs") end)
+    end, hub.profSrc and true or false)
+  end
   if hub.profCost then return PAGE_CRAFT_COSTS(cur, #profs + 3) end
   if hub.profCd then
     if ns.ReadCooldowns then pcall(ns.ReadCooldowns, ns) end
@@ -2060,7 +2104,12 @@ PAGE_FUNCS.profs = function()
   end
   section("Rang de métier suivant", plan.ranks, "")
   section("Bientôt chez le maître (25 prochains points)", plan.soon, "|cffaaaaaaBientôt|r · ")
-  section("À trouver ailleurs (vendeurs, quêtes, butin, réputation)", plan.elsewhere, "")
+  local elsewhere = plan.elsewhere
+  if hub.profSrc then
+    elsewhere = {}
+    for _, r in ipairs(plan.elsewhere) do if (r.src or ""):find(hub.profSrc, 1, true) then elsewhere[#elsewhere + 1] = r end end
+  end
+  section(hub.profSrc and ("À trouver ailleurs · " .. (ns.PROF_SOURCE_FR[hub.profSrc] or "")) or "À trouver ailleurs (vendeurs, quêtes, butin, réputation)", elsewhere, "")
   section("Pas accessible pour toi (spécialisation ou réputation)", plan.locked, "|cff9d9d9dBloqué|r · ")
   showRows(list, "Tu connais déjà toutes les recettes accessibles à ce niveau de compétence.")
 end
@@ -3557,6 +3606,7 @@ function ns:ShowHub(page)
   hub.armory:Hide()
   if hub.talGrid then hub.talGrid:Hide() end
   if slotMenu then slotMenu:Hide() end
+  if ns._CloseChoiceMenu then ns._CloseChoiceMenu() end
   hub.scroll:Show()
   hub.detailShown = hub.detailOn and (hub.page == "gear" or hub.selKey) and true or false
   if hub.detailShown then hub.detail:Show() else hub.detail:Hide() end
