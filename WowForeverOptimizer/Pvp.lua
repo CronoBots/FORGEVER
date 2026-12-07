@@ -64,8 +64,16 @@ function ns:PvPInfo()
   local fac = UnitFactionGroup and call(UnitFactionGroup, "player")
   p.horde = fac == "Horde"
   p.rankName = self:PvPRankTitle(p.rank, p.horde)
+  p.progress = num(call(GetPVPRankProgress))
+  p.hk, p.highest = call(GetPVPLifetimeStats)
+  p.hk, p.highest = num(p.hk), num(p.highest)
+  p.sessHK, p.sessHonor = call(GetPVPSessionStats)
+  p.yHK, p.yDK, p.yHonor = call(GetPVPYesterdayStats)
+  p.wHK, p.wHonor = call(GetPVPThisWeekStats)
+  p.lwHK, p.lwDK, p.lwHonor, p.lwRank = call(GetPVPLastWeekStats)
   -- Mise au point : fonctions JcJ que le client expose (pour lire les points de rang dès qu'on connaît la bonne)
-  if self.db then
+  if self.db and not self._pvpDiagDone then
+    self._pvpDiagDone = true
     local keys = {}
     for _, tn in ipairs({ "C_PvP", "C_PvPRank", "C_PvpRank", "C_Honor", "C_PvPSeason" }) do
       local t = _G[tn]
@@ -78,13 +86,6 @@ function ns:PvPInfo()
     self.db.pvpDiag = { t = time(), keys = table.concat(keys, ","), unitRank = tostring(call(UnitPVPRank, "player")),
       life = table.concat({ tostring(p.hk), tostring(p.highest) }, ",") }
   end
-  p.progress = num(call(GetPVPRankProgress))
-  p.hk, p.highest = call(GetPVPLifetimeStats)
-  p.hk, p.highest = num(p.hk), num(p.highest)
-  p.sessHK, p.sessHonor = call(GetPVPSessionStats)
-  p.yHK, p.yDK, p.yHonor = call(GetPVPYesterdayStats)
-  p.wHK, p.wHonor = call(GetPVPThisWeekStats)
-  p.lwHK, p.lwDK, p.lwHonor, p.lwRank = call(GetPVPLastWeekStats)
   p.currencies = pvpCurrencies()
   -- Points de rang : monnaie dont le nom contient « rang »
   for _, c in ipairs(p.currencies) do
@@ -108,7 +109,7 @@ function ns:GuildPvP()
     local hk, rank = (m.pvp or ""):match("^(%d+)%.(%d+)$")
     if hk then
       local r = tonumber(rank) or 0
-      out[#out + 1] = { name = name, hk = tonumber(hk) or 0, rank = r >= 5 and (r - 4) or r, class = m.class }
+      out[#out + 1] = { name = name, hk = tonumber(hk) or 0, rank = math.min(14, r), class = m.class }
     end
   end
   table.sort(out, function(a, b) if a.rank ~= b.rank then return a.rank > b.rank end return a.hk > b.hk end)

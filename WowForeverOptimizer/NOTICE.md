@@ -9,10 +9,29 @@ Copyright (c) 2026 Vincent (CronoBots).
   [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever), par l'équipe Questie et ses contributeurs.
   Utilisés selon les conditions GPL-3 indiquées par l'équipe Questie (voir le LICENSE.md de QuestieDB).
   Questie et son logo ne sont pas utilisés ; Forever Optimizer n'est pas un projet de l'équipe Questie.
-- **Sorts du maître de classe (TrainerData.lua)** : addon « What's Training? » (Sveng), version WoW Forever,
-  licence MIT, Copyright (c) 2019.
-- **Objets, ensembles et enchantements** : base de [WoWSims Forever](https://github.com/wowsims/forever), licence MIT.
+- **Maîtres de métier (TrainersData.lua)** : noms, titres, positions et zones tirés de QuestieDB (mêmes conditions GPL-3).
+- **Sorts du maître de classe (TrainerData.lua) et recettes des métiers (RecipesData.lua)** : addon « What's Training? »,
+  version WoW Forever, licence MIT, Copyright (c) 2019 ses auteurs (texte de la licence ci-dessous).
+- **Builds de talents conseillés (TalentBuildsData.lua)** : répartitions de points publiées par ForeverDB
+  (foreverdb.net), citées avec leur source dans l'addon ; ForeverDB n'est pas associé à ce projet.
+- **Objets, ensembles et enchantements** : base de [WoWSims Forever](https://github.com/wowsims/forever), licence MIT,
+  Copyright (c) ses auteurs (texte de la licence ci-dessous).
 - **Noms français, conditions et prix** : API officielle Blizzard (namespace WoW Forever).
 - **Police Inter** : SIL Open Font License 1.1 (`Media/Fonts/OFL.txt`).
 
 Les licences MIT et OFL de ces éléments sont compatibles avec la GPL-3 ; leurs mentions sont conservées.
+
+## Texte de la licence MIT (What's Training?, WoWSims)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

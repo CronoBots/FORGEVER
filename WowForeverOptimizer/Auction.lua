@@ -15,6 +15,8 @@ function ns:AHData()
   self.db.ah = self.db.ah or {}
   local k = realmKey()
   self.db.ah[k] = self.db.ah[k] or { t = 0, prices = {}, links = {} }
+  -- Copie de secours restée d'un scan interrompu (rechargement pendant le scan)
+  if not scanning then self.db.ah[k]._prev = nil end
   return self.db.ah[k]
 end
 
@@ -91,12 +93,13 @@ local function finish(data, count)
   scanning = false
   -- Résultat partiel (autre recherche faite pendant le scan, catégorie filtrée…) : on fusionne avec
   -- le dernier scan complet au lieu de l'écraser (sinon « 0 amélioration en vente » après 500 offres)
-  local prev, prevN, prevT = data._prev, data.n or 0, data.t or 0
+  -- Fusion seulement avec un scan complet de moins d'un jour (son heure ne bouge pas lors d'une fusion)
+  local prev, prevN, prevT = data._prev, data.n or 0, data.fullT or 0
   if prev and prevN > 0 and count < prevN * 0.5 and time() - prevT < 86400 then
     for id, p in pairs(prev) do if not data.prices[id] then data.prices[id] = p end end
     count = prevN
   else
-    data.n = count
+    data.n, data.fullT = count, time()
   end
   data._prev = nil
   data.t = time()

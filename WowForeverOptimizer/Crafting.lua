@@ -110,9 +110,8 @@ end
 
 -- Recettes de tes personnages qui fabriquent cet objet
 local function recipesFor(id)
-  local out = {}
-  for key, r in pairs(db()) do if key == id then out[#out + 1] = r end end
-  return out
+  local r = db()[id]
+  return r and { r } or {}
 end
 
 local function nameOf(id)
@@ -315,6 +314,8 @@ function ns:ScanReagentPrices()
   qFrame:SetScript("OnEvent", function(_, ev, arg)
     if ev == "AUCTION_HOUSE_CLOSED" then done(n) return end
     if not cur then return end
+    -- Résultat tardif d'une recherche précédente : ignoré
+    if (ev == "COMMODITY_SEARCH_RESULTS_UPDATED") and ns.isNum(arg) and arg ~= cur then return end
     if ev == "COMMODITY_SEARCH_RESULTS_UPDATED" and AH.GetCommoditySearchResultInfo then
       local ok, info = pcall(AH.GetCommoditySearchResultInfo, cur, 1)
       record(ok and info and info.unitPrice)

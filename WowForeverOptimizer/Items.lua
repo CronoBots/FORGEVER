@@ -133,16 +133,16 @@ function ns:FactionStanding(id)
 end
 -- Rang JcJ du personnage (0 à 14). Forever : le rang débloque l'achat (annonce Blizzard « PvP » de WoW Forever).
 function ns:PvPRank()
-  -- Forever renvoie directement le numéro du rang (1 à 14) ; l'API classique renvoie rang + 4 (5 = rang 1)
+  -- Forever renvoie directement le numéro du rang (1 à 14)
   local r = 0
   if UnitPVPRank then
     local ok, v = pcall(UnitPVPRank, "player")
-    if ok and ns.isNum(v) and v > 0 then r = v >= 5 and (v - 4) or v end
+    if ok and ns.isNum(v) and v > 0 then r = v end
   end
   -- Repli : meilleur rang de la saison (Forever : numéro direct)
   if r == 0 and GetPVPLifetimeStats then
     local ok, _, hi = pcall(GetPVPLifetimeStats)
-    if ok and ns.isNum(hi) and hi > 0 then r = hi >= 5 and (hi - 4) or hi end
+    if ok and ns.isNum(hi) and hi > 0 then r = hi end
   end
   return math.min(14, r)
 end
@@ -243,8 +243,9 @@ function ns:ItemLinkOrName(id)
     local ok, name, link = pcall(GetInfo, id)
     if ok and ns.isStr(link) then return link end
   end
-  if not pendingLoad[id] then
-    pendingLoad[id] = true
+  -- Nouvelle demande au plus toutes les 30 s (un objet qui n'a pas chargé n'est pas abandonné)
+  if not pendingLoad[id] or (GetTime and GetTime() - pendingLoad[id] > 30) then
+    pendingLoad[id] = GetTime and GetTime() or 0
     if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
   end
   local d = ns.DBItem(id)

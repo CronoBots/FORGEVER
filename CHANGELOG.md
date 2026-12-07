@@ -1,5 +1,17 @@
 # Forever Optimizer
 
+## 3.9.0 (non publiée)
+- Talents : arbres dessinés comme dans le jeu (icônes par palier, flèches de prérequis, rangs prévus, clic +1 / clic droit −1) ; l'ancienne liste des talents est retirée.
+- JcJ (nouvelle page) : rang tel que Forever le donne, titre selon la faction, prochain palier, monnaies (honneur, marques), victoires honorables, réputations des champs de bataille, récompenses par rang, classement de la guilde. Objets JcJ proposés selon ton rang.
+- Améliorations : choix de l'emplacement (tous, tête, cou… anneaux, bijoux, armes).
+- Listes : Ctrl + clic essaie l'objet sur ton personnage (cabine d'essayage), Alt + clic ouvre Wowhead / JudgeHype.
+- Métiers : spécialisation détectée et affichée ; recettes de spé, de réputation non atteinte ou refusées par le maître classées dans « Pas accessible pour toi » avec la raison ; recettes à apprendre regroupées par maître (zone, position, repère au clic) ; lecture du maître confirmée dans le chat ; recettes colorées selon la qualité.
+- Guilde : spécialisation de métier des membres sans l'addon, via l'annuaire des recettes du jeu.
+- Infobulle : bloc regroupé et compact ; rang pour ta spé (autres spés en option) ; coût en achetant les composants, coût en fabriquant, marge ; part utile du toucher sous le plafond.
+- Toucher : calculé depuis l'équipement porté, les talents et les effets ; `/wfo toucher` détaille le calcul.
+- Rares : noms du butin en français dès l'ouverture.
+- Corrections : page Familier (icônes, dressage), scan partiel de l'HV fusionné, réglages sans action bloquée, taille de fenêtre limitée à l'écran (clic sur le pourcentage : 100 %), messages d'erreur clairs, `/wfo recettes` relit bien tes recettes.
+
 ## 3.8.0
 - Monstres rares : base de 359 rares de WoW Forever (rare et rare élite) avec niveau, zone, positions et butin, noms en français. Page « Monstres rares » : onglets Ma zone, Mon niveau, Tous et Vus ; clic sur un rare : son butin (avec le gain pour ta spé) et ses positions, et un repère placé sur ta carte. Un rare de la base est reconnu même quand le jeu ne le signale pas comme rare. Données : QuestieDB (licence GPL-3).
 - Infobulle : rang de l'objet parmi tous les objets du jeu de son emplacement pour ta spé (« Rang : 5e sur 204 (Tête) »), avec le meilleur objet. Option dans les réglages.

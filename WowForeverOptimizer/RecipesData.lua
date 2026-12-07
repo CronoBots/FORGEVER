@@ -2,7 +2,7 @@ local ADDON, ns = ...
 
 -- Recettes des métiers de WoW Forever : niveau de compétence, sources (maître t, vendeur v, quête q, butin d…),
 -- coût, livre, réputation, faveur de marchand, zones des vendeurs et des quêtes.
--- Source : addon « What's Training? » (Sveng), données Forever, licence MIT, Copyright (c) 2019.
+-- Source : addon « What's Training? », données Forever, licence MIT, Copyright (c) 2019.
 -- Généré par tools/gen_recipes.lua. Ne pas modifier à la main.
 -- Champs : sort|compétence|objet créé|livre|sources|coût|niveau|rang|lié|camp|réputation|faveur|vendeurs|quêtes|auto
 ns.RECIPES = {

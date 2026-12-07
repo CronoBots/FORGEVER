@@ -48,6 +48,18 @@ end
 
 -- Niveau de réputation, nom et progression dans le niveau (ex. 3500 / 12000)
 local function factionStanding(id)
+  -- Client moderne : C_Reputation (niveau = reaction, progression entre deux seuils)
+  if C_Reputation and C_Reputation.GetFactionDataByID then
+    local ok, f = pcall(C_Reputation.GetFactionDataByID, id)
+    if ok and type(f) == "table" and ns.isNum(f.reaction) then
+      local cur, max
+      if ns.isNum(f.currentStanding) and ns.isNum(f.currentReactionThreshold) and ns.isNum(f.nextReactionThreshold)
+        and f.nextReactionThreshold > f.currentReactionThreshold then
+        cur, max = f.currentStanding - f.currentReactionThreshold, f.nextReactionThreshold - f.currentReactionThreshold
+      end
+      return f.reaction, f.name, cur, max
+    end
+  end
   if not GetFactionInfoByID then return nil end
   local ok, name, _, standing, bmin, bmax, bval = pcall(GetFactionInfoByID, id)
   if ok and ns.isNum(standing) then

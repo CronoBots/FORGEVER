@@ -100,6 +100,7 @@ local SKINS = {
     panel = { 0.075, 0.08, 0.095 }, row = { 0.082, 0.088, 0.104 }, hover = { 0.115, 0.122, 0.145 }, border = { 0.18, 0.19, 0.23 },
     text = { 0.9, 0.9, 0.92 }, muted = { 0.6, 0.62, 0.68 }, accent = { 0.3, 0.8, 1 }, art = { 0.85, 0.9, 1 }, artA = 0.35 },
 }
+local slotMenu -- liste déroulante des emplacements (page Améliorations)
 local SKIN_ORDER = { "night", "gold", "emerald", "dark" }
 local function skin() return SKINS[(ns.db and ns.db.skin) or "night"] or SKINS.night end
 local function accent()
@@ -318,7 +319,7 @@ local function itemName(id, link)
   local d = id and ns.DBItem(id)
   -- En attendant la réponse du serveur : le nom anglais de la base plutôt que « Objet 12345 »
   local en = id and ns.ITEMS_NAME and ns.ITEMS_NAME[id]
-  return en or ("Objet " .. (id or "?")), d and d.q or 2, nil
+  return en or "Objet en chargement…", d and d.q or 2, nil
 end
 
 local function categoryOf(d)
@@ -526,7 +527,8 @@ local function rowOnEnter(self)
   if extra then GameTooltip:AddLine(extra, 0.6, 0.8, 1, true) end
   for _, l in ipairs(d.tipLines or {}) do GameTooltip:AddLine(l, 1, 1, 1, true) end
   if d.id and not d.noWish then
-    GameTooltip:AddLine((hub.detailOn and "Clic : détail · " or "") .. "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : Wowhead / JudgeHype", 0.5, 0.5, 0.5)
+    GameTooltip:AddLine((hub.detailOn and "Clic : détail · " or "") .. "clic droit : liste de souhaits", 0.5, 0.5, 0.5)
+    GameTooltip:AddLine("Maj + clic : lien · Ctrl + clic : essayer · Alt + clic : liens web", 0.5, 0.5, 0.5)
   end
   GameTooltip:Show()
 end
@@ -538,7 +540,7 @@ local function rowOnClick(self, button)
   local d = self.data
   if not d or self.isHead then return end
   if button == "RightButton" and d.onRightClick then d.onRightClick() return end
-  if button == "RightButton" and d.id then ns:ToggleWish(d.id) return end
+  if button == "RightButton" and d.id and not d.noWish then ns:ToggleWish(d.id) return end
   -- Ctrl + clic : essayer l'objet sur ton personnage (cabine d'essayage du jeu), comme partout dans le jeu
   if IsControlKeyDown and IsControlKeyDown() and (d.id or d.link) then
     local _, _, link = itemName(d.id, d.link)
@@ -1048,6 +1050,7 @@ local function build()
   f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
   f:Hide()
   tinsert(UISpecialFrames, "WFOHubFrame")
+  f:HookScript("OnHide", function() if slotMenu then slotMenu:Hide() end end)
   -- Champs lus avant d'être remplis (false plutôt que nil)
   f.selKey, f.selData, f.detailOn, f.detailEmpty, f.thumb = false, false, false, false, false
   f.detailShown = false
@@ -1113,7 +1116,12 @@ local function build()
     ns:RebuildHub()
   end
   local function setScale(v)
-    ns.db.hubScale = math.max(0.7, math.min(1.5, v))
+    -- Jamais plus grand que l'écran (sinon le bas de la fenêtre sort de l'écran)
+    local maxS = 1.5
+    local uh = UIParent and UIParent.GetHeight and UIParent:GetHeight()
+    local fh = f.GetHeight and f:GetHeight()
+    if ns.isNum(uh) and ns.isNum(fh) and fh > 0 then maxS = math.min(maxS, (uh - 20) / fh) end
+    ns.db.hubScale = math.max(0.7, math.min(maxS, v))
     f:SetScale(ns.db.hubScale)
     f.scaleText:SetText(string.format("%d %%", math.floor(ns.db.hubScale * 100 + 0.5)))
   end
@@ -1125,6 +1133,12 @@ local function build()
   plus.tip = "Agrandir la fenêtre"
   f.scaleText = text(hd, "GameFontHighlightSmall", 11, "medium"); f.scaleText:SetWidth(42); f.scaleText:SetJustifyH("CENTER")
   f.scaleText:SetPoint("RIGHT", plus, "LEFT", 0, 0)
+  -- Clic sur le pourcentage : retour à 100 %
+  local reset = CreateFrame("Button", nil, hd)
+  reset:SetAllPoints(f.scaleText)
+  reset:SetScript("OnClick", function() setScale(1) end)
+  reset:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:AddLine("Clic : revenir à 100 %", 1, 1, 1); GameTooltip:Show() end)
+  reset:SetScript("OnLeave", function() GameTooltip:Hide() end)
   local minus = makeButton(hd, "−", 28, 30, function() setScale((ns.db.hubScale or 1) - 0.05) end, "ghost"); minus:SetPoint("RIGHT", f.scaleText, "LEFT", 0, 0)
   minus.tip = "Réduire la fenêtre"
   f.headerButtons = { close, theme, plus, minus }
@@ -1602,7 +1616,6 @@ end
 local GROUP_LABEL = { head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",
   hands = "Mains", waist = "Taille", legs = "Jambes", feet = "Pieds", finger = "Anneaux", trinket = "Bijoux",
   mh = "Main droite", oh = "Main gauche", ranged = "Distance / relique" }
-local slotMenu
 local function openSlotMenu(anchor)
   if not slotMenu then
     slotMenu = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -2186,7 +2199,7 @@ PAGE_FUNCS.pvp = function()
       sub = "Le rang maximum possible augmente chaque semaine de la saison." }
   end
   if ns.isNum(p.highest) and p.highest > 0 then
-    local hr = p.highest >= 5 and (p.highest - 4) or p.highest
+    local hr = math.min(14, p.highest)
     list[#list + 1] = { title = "Meilleur rang atteint", quality = 1, icon = badge(hr), noWish = true,
       right = (ns:PvPRankTitle(hr, p.horde) or "") .. "  |cff9d9d9drang " .. hr .. "|r" }
   end
@@ -2296,8 +2309,8 @@ PAGE_FUNCS.attune = function()
       end
     end
   end
-  hub.pageSub:SetText(string.format("%d accès sur %d terminés. Clic : chaîne de quêtes étape par étape · clic droit : corriger à la main.", doneCount, shown))
-  showRows(list, "Aucun accès dans cette catégorie.")
+  hub.pageSub:SetText(string.format("%d sur %d terminées. Clic : étapes · clic droit : corriger le statut.", doneCount, shown))
+  showRows(list, "Aucune harmonisation dans ce filtre. Choisis « Tout ».")
 end
 
 PAGE_FUNCS.chars = function()
@@ -2422,8 +2435,8 @@ end
 ---------------------------------------------------------------------------
 -- Guilde
 ---------------------------------------------------------------------------
-local GTABS = { { "overview", "Résumé" }, { "members", "Membres" }, { "avail", "Dispos" }, { "events", "Sorties" },
-  { "crafts", "Métiers" }, { "att", "Accès" }, { "bank", "Banque" }, { "me", "Ma fiche" }, { "export", "Export" } }
+local GTABS = { { "overview", "Résumé" }, { "members", "Membres" }, { "avail", "Disponibilités" }, { "events", "Sorties" },
+  { "crafts", "Métiers" }, { "att", "Harmonisations" }, { "bank", "Banque" }, { "me", "Ma fiche" }, { "export", "Exporter" } }
 local STATUS = { Y = "|cff00ff00Présent|r", M = "|cffffd100Peut-être|r", N = "|cffff4040Absent|r" }
 local NEXT_STATUS = { Y = "M", M = "N", N = "Y" }
 
@@ -2693,7 +2706,7 @@ local function memberSheet(name)
     list[#list + 1] = { title = "Victoires honorables", quality = 1, icon = "Interface\\Icons\\INV_BannerPVP_02", right = fmtInt(tonumber(hk)) }
     local rk, rname, rnum = tonumber(rank), nil, nil
     if rk > 0 then
-      rnum = rk >= 5 and (rk - 4) or rk
+      rnum = math.min(14, rk)
       rname = ns:PvPRankTitle(rnum, (UnitFactionGroup and UnitFactionGroup("player")) == "Horde")
     end
     list[#list + 1] = { title = "Rang", quality = 1,
@@ -3459,7 +3472,6 @@ function ns:ShowHub(page)
     -- Première ouverture : polices personnalisées pas encore prêtes, textes reposés ensuite
     if C_Timer then for _, d in ipairs({ 0.2, 1, 3 }) do C_Timer.After(d, function() pcall(refreshFonts) end) end end
     -- TEMPORAIRE (diagnostic d'affichage) : état des textes 4 s après la première ouverture
-    if C_Timer and ns.DIAG_AUTO then C_Timer.After(4, function() pcall(ns.HubDiag, ns) end) end
   end
   if page and page ~= hub.page then hub.query = nil; hub.selKey = false; resetScroll() end
   hub.page = page or hub.page or "home"
@@ -3493,7 +3505,10 @@ function ns:ShowHub(page)
     hub.detail:Hide(); placeList(LIST_TOP)
     ok, err = pcall(PAGE_FUNCS[hub.page])
   end
-  if not ok then showText("|cffff4040Erreur :|r " .. tostring(err)) end
+  if not ok then
+    if ns.LogError then pcall(ns.LogError, ns, err) end
+    showText("Cette page n'a pas pu s'afficher. Tape /reload ; si ça recommence, tape /wfo erreurs et envoie le message.\n\n|cff808080" .. tostring(err) .. "|r")
+  end
   pcall(fitToolbar)
   -- Auto-inspection après pose des polices (la largeur des textes n'est juste qu'une fois affichés)
   if C_Timer then

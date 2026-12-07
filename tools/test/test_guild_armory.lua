@@ -2,7 +2,7 @@
 -- (équipement et enchantements, JcJ, harmonisations) partagée dans les fiches de guilde (champs 17 et 18)
 dofile("tools/test/test_drakotan.lua")
 function GetPVPLifetimeStats() return 3074, 12, 8 end
-function UnitPVPRank() return 12 end
+function UnitPVPRank() return 8 end -- Forever : numéro direct
 function GetPVPRankInfo(r) return "Légionnaire", r - 4 end
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
@@ -19,7 +19,7 @@ local rec = ns:UpdateMyRecord()
 local gear = ns.ParseGear(rec.gear)
 check("équipement : arme (16) avec son enchantement 2646", gear[16] and gear[16].id == 279910 and gear[16].ench == 2646)
 check("équipement : main gauche (17) vide", gear[17] == nil)
-check("JcJ : « 3074.12 »", rec.pvp == "3074.12")
+check("JcJ : « 3074.8 »", rec.pvp == "3074.8")
 
 -- Publication, puis lecture par un autre membre (Thrallia)
 SENT = {}
@@ -34,7 +34,7 @@ ns.db.guild, ns.db.gchars = nil, {}
 for _, m in ipairs(out) do ns:OnGuildMessage("WFOG", m, "GUILD", "Drakotan-Hurlesang") end
 RunTimers()
 local m = ns:GuildDB().members["Drakotan-Hurlesang"]
-check("fiche reçue : équipement et JcJ identiques", m and m.gear == rec.gear and m.pvp == "3074.12")
+check("fiche reçue : équipement et JcJ identiques", m and m.gear == rec.gear and m.pvp == "3074.8")
 
 -- Vue d'ensemble : les 4 membres de la liste du jeu (2 au niveau 60), avec ou sans l'addon
 ns:ShowHub("guild")

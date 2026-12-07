@@ -106,11 +106,7 @@ function ns:RecipeRep(r)
   local fac = myFaction()
   for _, x in ipairs(r.rep) do
     local name = ns.FactionName(x.id) or ("faction " .. x.id)
-    local cur
-    if GetFactionInfoByID then
-      local okF, n, _, standing = pcall(GetFactionInfoByID, x.id)
-      if okF and ns.isNum(standing) then cur = standing; if ns.isStr(n) then name = n end end
-    end
+    local cur = ns.FactionStanding and ns:FactionStanding(x.id)
     if cur and cur >= x.standing then ok = true end
     parts[#parts + 1] = name .. " " .. (STANDING_FR[x.standing] or ("niveau " .. x.standing))
   end
@@ -462,5 +458,11 @@ do
   local tf = CreateFrame("Frame")
   pcall(tf.RegisterEvent, tf, "TRAINER_SHOW")
   pcall(tf.RegisterEvent, tf, "TRAINER_UPDATE")
-  tf:SetScript("OnEvent", function() C_Timer.After(0.3, function() if ns.db then pcall(ns.ReadProfessionTrainer, ns) end end) end)
+  -- Une seule lecture par rafale d'événements (filtre, sélection…)
+  local pending = false
+  tf:SetScript("OnEvent", function()
+    if pending then return end
+    pending = true
+    C_Timer.After(0.4, function() pending = false; if ns.db then pcall(ns.ReadProfessionTrainer, ns) end end)
+  end)
 end

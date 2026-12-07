@@ -327,7 +327,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowGuide()
   elseif cmd == "progression" or cmd == "progress" then
     ns:ShowGuide("progress")
-  elseif cmd == "metiers" or cmd == "métiers" or cmd == "recettes" then
+  elseif cmd == "metiers" or cmd == "métiers" then
     ns:ShowHub("profs")
   elseif cmd == "reputation" or cmd == "réputation" or cmd == "rep" then
     ns:ShowGuide("rep")
@@ -437,8 +437,10 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     local junk = ns:JunkItems()
     if #junk == 0 then ns.Print("Aucun objet inutile dans tes sacs.") end
     for _, it in ipairs(junk) do ns.Print("Inutile : " .. it.link) end
-  else
+  elseif cmd == "" or cmd == "aide" or cmd == "help" or cmd == "?" then
     for _, l in ipairs(HELP) do ns.Print(l) end
+  else
+    ns.Print(string.format("Commande « %s » inconnue. Tape /wfo aide pour la liste.", cmd))
   end
 end
 

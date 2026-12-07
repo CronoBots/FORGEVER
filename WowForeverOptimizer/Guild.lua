@@ -362,8 +362,8 @@ end
 -- JcJ : victoires honorables (à vie) et rang (valeur de UnitPVPRank, 0 = aucun) : « hk.rang »
 local function myPvP()
   local hk, rank = 0, 0
-  if GetPVPLifetimeStats then local ok, a = pcall(GetPVPLifetimeStats); if ok and tonumber(a) then hk = math.floor(tonumber(a)) end end
-  if UnitPVPRank then local ok, r = pcall(UnitPVPRank, "player"); if ok and tonumber(r) then rank = math.floor(tonumber(r)) end end
+  if GetPVPLifetimeStats then local ok, a = pcall(GetPVPLifetimeStats); if ok and ns.isNum(a) then hk = math.floor(a) end end
+  if UnitPVPRank then local ok, r = pcall(UnitPVPRank, "player"); if ok and ns.isNum(r) then rank = math.floor(r) end end
   return hk .. "." .. rank
 end
 -- Équipement d'une fiche, emplacement -> { id, ench } (nil si la fiche n'en a pas)
@@ -1174,7 +1174,7 @@ function ns:GuildExport()
   local roster = self:GuildRoster()
   for name, m in pairs(self:GuildMembers()) do
     local profs = {}
-    for _, p in ipairs(m.profs or {}) do profs[#profs + 1] = clean(p.n) .. ":" .. (p.r or 0) .. (ns.isStr(p.s) and (":" .. clean(p.s)) or "") end
+    for _, p in ipairs(m.profs or {}) do profs[#profs + 1] = clean(p.n):gsub("[:,]", " ") .. ":" .. (p.r or 0) .. (ns.isStr(p.s) and (":" .. (clean(p.s):gsub("[:,]", " "))) or "") end
     local att, steps = {}, {}
     for _, a in ipairs(ns.ATTUNEMENTS) do
       att[#att + 1] = attOf(m, a.key) and "1" or ((m.att and m.att[a.key]) and "1" or "0")

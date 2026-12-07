@@ -1,5 +1,5 @@
 // Hors ligne : l'interface est gardée en cache ; les données (Supabase, images Blizzard) passent toujours par le réseau.
-const CACHE = "wowforever-v31";
+const CACHE = "wowforever-v32";
 const SHELL = ["./", "index.html", "guilde.html", "style.css", "app.js", "guild.js", "dungeons.js", "more.js", "profiles.json", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
@@ -10,8 +10,8 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || u.origin !== location.origin) return;
   // Réseau d'abord (mises à jour immédiates), cache si hors ligne
   e.respondWith(fetch(e.request).then((r) => {
-    const copy = r.clone();
-    caches.open(CACHE).then((c) => c.put(e.request, copy));
+    // Seules les réponses valides vont en cache (jamais une page d'erreur)
+    if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
     return r;
-  }).catch(() => caches.match(e.request)));
+  }).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
