@@ -422,7 +422,7 @@ local function setDetail(info)
   local show = info ~= nil
   for _, x in ipairs({ p.icon, p.iconBorder, p.name, p.kind, p.glow }) do if show then x:Show() else x:Hide() end end
   for _, t in ipairs(p.tags) do t:Hide() end
-  for _, l in ipairs(p.lines) do l.k:Hide(); l.v:Hide() end
+  for _, l in ipairs(p.lines) do l.k:Hide(); l.v:Hide(); if l.sep then l.sep:Hide(); l.ib:Hide(); l.ic:Hide() end end
   if show and info.primary then p.primary:Show() else p.primary:Hide() end
   if show and info.secondary then p.secondary:Show() else p.secondary:Hide() end
   if not show then
@@ -439,6 +439,8 @@ local function setDetail(info)
   p.kind:SetText(info.kind or ""); p.kind:SetTextColor(rgb(s.muted))
   -- Étiquettes, sur une ou plusieurs lignes
   local x, y = 18, -92
+  local nh, kh = p.name:GetStringHeight(), p.kind:GetStringHeight()
+  if ns.isNum(nh) and ns.isNum(kh) then y = math.min(-92, -(24 + nh + 4 + kh + 12)) end
   for i, tg in ipairs(info.tags or {}) do
     local t = p.tags[i]
     if not t then t = pill(p); p.tags[i] = t end
@@ -462,10 +464,36 @@ local function setDetail(info)
       l.v:SetWidth(DETAIL_W - 120); l.v:SetWordWrap(true)
       p.lines[i] = l
     end
+    -- Bloc pleine largeur : titre de section, puis contenu (avec icône éventuelle) sur toute la largeur
+    local blk = kv.block
+    local ix = (blk and kv.icon) and 40 or 0
+    if not l.sep then
+      l.sep = p:CreateTexture(nil, "ARTWORK"); l.sep:SetTexture(WHITE); l.sep:SetHeight(1)
+      l.ib = p:CreateTexture(nil, "ARTWORK", nil, 1); l.ib:SetTexture(WHITE); l.ib:SetSize(34, 34)
+      l.ic = p:CreateTexture(nil, "ARTWORK", nil, 2); l.ic:SetSize(30, 30); l.ic:SetPoint("CENTER", l.ib, "CENTER"); l.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
+    l.sep:Hide(); l.ib:Hide(); l.ic:Hide()
+    if blk and i > 1 then
+      l.sep:ClearAllPoints(); l.sep:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y + 6); l.sep:SetPoint("TOPRIGHT", p, "TOPRIGHT", -18, y + 6)
+      l.sep:SetVertexColor(1, 1, 1, 0.07); l.sep:Show()
+    end
     l.k:SetText(kv[1]); l.k:SetTextColor(rgb(s.muted)); l.k:ClearAllPoints(); l.k:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y - 1); l.k:Show()
-    l.v:SetText(kv[2] or ""); l.v:SetTextColor(rgb(kv[3] or s.text)); l.v:ClearAllPoints(); l.v:SetPoint("TOPLEFT", p, "TOPLEFT", 104, y); l.v:Show()
+    l.v:SetText(kv[2] or ""); l.v:SetTextColor(rgb(kv[3] or s.text)); l.v:ClearAllPoints()
+    if blk then
+      y = y - 18
+      l.v:SetWidth(DETAIL_W - 36 - ix); l.v:SetPoint("TOPLEFT", p, "TOPLEFT", 18 + ix, y)
+      if kv.icon then
+        local qc = QCOLOR[kv.q or 1] or QCOLOR[1]
+        l.ib:ClearAllPoints(); l.ib:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y); l.ib:SetVertexColor(qc[1], qc[2], qc[3], 1); l.ib:Show()
+        l.ic:SetTexture(kv.icon); l.ic:Show()
+      end
+    else
+      l.v:SetWidth(DETAIL_W - 120); l.v:SetPoint("TOPLEFT", p, "TOPLEFT", 104, y)
+    end
+    l.v:Show()
     local hgt = l.v:GetStringHeight()
     hgt = (ns.isNum(hgt) and hgt > 0) and hgt or 14
+    if blk then hgt = math.max(hgt, kv.icon and 34 or 0) + 6 end
     if limit and y - hgt < limit then
       -- Coupe la valeur à la place qui reste
       local room = y - limit
@@ -1194,6 +1222,9 @@ local function updateArmory()
   end
 end
 
+local function OK_GAIN(pct)
+  return string.format("|cff4dff66+%.0f %% pour ta spé|r", pct or 0)
+end
 local function slotDetail(slot)
   local link = slotLink(slot)
   local id = link and ns.GetItemID(link)
@@ -1211,39 +1242,63 @@ local function slotDetail(slot)
   local okA, adv = pcall(ns.EnchantAdvice, ns)
   local x
   for _, e in ipairs(okA and adv or {}) do if e.slot == slot then x = e end end
+  -- Classement fixe de la pièce portée pour ta spé
+  if link then
+    local okR, r, t = pcall(ns.SlotRank, ns, link)
+    if okR and ns.isNum(r) and ns.isNum(t) then
+      info.kind = info.kind .. string.format("\nRang %d sur %d pour ta spé", r, t)
+    end
+  end
   if x then
-    local function ench(e, mark)
+    local G, OK = "|cff9a9a9a", "|cff4dff66"
+    -- Nom (couleur), effet en clair, nature si elle n'est pas déjà dans le titre, et comment l'avoir
+    local function ench(e, color, showKind)
       local st = ns:EnchantStatsText(e)
       local kind = ns:EnchantKind(e)
-      return ns:EnchantName(e) .. (st ~= "" and ("  |cff9a9a9a" .. st .. "|r") or "") .. (mark or "") .. (kind ~= "Enchantement" and ("\n|cff9a9a9a" .. kind .. "|r") or "")
+      local t = (color or "") .. ns:EnchantName(e) .. (color and "|r" or "")
+      if st ~= "" then t = t .. "\n" .. G .. st .. "|r" end
+      if showKind and kind ~= "Enchantement" then t = t .. "\n" .. G .. kind .. "|r" end
+      return t
     end
-    local canEnchant = ns:SlotHasEnchanting(slot, link)
-    local word, label = ns:EnchantSlotWord(slot, link)
     local function how(e)
-      local ok, t = pcall(ns.EnchantHowTo, ns, e)
-      return ok and t and ("\n|cff9a9a9a" .. t .. "|r") or ""
+      local ok, h = pcall(ns.EnchantHowTo, ns, e)
+      return ok and h and ("\n" .. G .. h .. "|r") or ""
     end
+    local word, label = ns:EnchantSlotWord(slot, link)
+    local generic = not label:find("^Lunette") and not label:find("^Renfort") and not label:find("^Pièce")
     if x.status == "missing" or x.status == "better" then
       if x.status == "missing" then
         info.tags[#info.tags + 1] = { "Sans " .. word, { 1, 0.35, 0.35 } }
-        info.lines[#info.lines + 1] = { label, "aucun", { 1, 0.6, 0.6 } }
+        info.lines[#info.lines + 1] = { label .. " actuel", "|cffff6060Aucun|r", block = true }
       else
         info.tags[#info.tags + 1] = { "Meilleur possible : " .. word:gsub(" ni ", " / "), accent() }
-        info.lines[#info.lines + 1] = { "Actuel", ench(x.cur) }
+        info.lines[#info.lines + 1] = { label .. " actuel", ench(x.cur, nil, generic), block = true }
       end
-      info.lines[#info.lines + 1] = { "Le meilleur", ench(x.best) .. how(x.best) }
-      if x.easy then info.lines[#info.lines + 1] = { "Plus facile", ench(x.easy) .. how(x.easy) } end
+      info.lines[#info.lines + 1] = { "Le meilleur", ench(x.best, OK, generic) .. how(x.best), block = true }
+      if x.easy then info.lines[#info.lines + 1] = { "Plus facile à avoir", ench(x.easy, nil, generic) .. how(x.easy), block = true } end
     else
-      info.lines[#info.lines + 1] = { label, (x.cur and ench(x.cur, "  ✓") or "bonus appliqué  ✓"), { 0.3, 1, 0.4 } }
+      local v = x.cur and ench(x.cur, OK, generic) or (OK .. "Bonus appliqué|r")
+      info.lines[#info.lines + 1] = { label, v .. "\n" .. OK .. "✓ Déjà le meilleur que tu puisses avoir|r", block = true }
     end
   end
   if ns:IsLocked(slot) then info.tags[#info.tags + 1] = { "Verrouillé", skin().muted } end
   local up = bestBySlot()[slot]
   if up then
-    info.tags[#info.tags + 1] = { string.format("+%.0f %% possible", up.pct), { 0.3, 1, 0.4 } }
-    info.lines[#info.lines + 1] = { "Amélioration", itemName(up.d.id) .. "\n" .. ns:SourceText(up.d) }
+    local uid = up.d.id
+    local un, uq = itemName(uid)
+    local qc = QCOLOR[uq or 1] or QCOLOR[1]
+    local hex = string.format("|cff%02x%02x%02x", math.floor(qc[1] * 255), math.floor(qc[2] * 255), math.floor(qc[3] * 255))
+    local db = ns.DBItem(uid)
+    local il = db and db.ilvl
+    local v = hex .. un .. "|r\n" .. OK_GAIN(up.pct) .. (il and ("  |cff9a9a9a· iLvl " .. il .. "|r") or "") .. "\n|cff9a9a9a" .. ns:SourceText(up.d) .. "|r"
+    -- Objet fabriqué : coût en achetant les composants
+    local okC, cl = pcall(ns.CraftTooltipLines, ns, uid)
+    if okC and type(cl) == "table" and cl[1] then v = v .. "\n|cff9a9a9a" .. tostring(cl[1][1]) .. " : " .. tostring(cl[1][2]) .. "|r" end
+    local price = ns.AHPrice and ns:AHPrice(uid)
+    if price then v = v .. "\n|cff9a9a9aÀ l'HV : " .. ns.MoneyText(price) .. "|r" end
+    info.lines[#info.lines + 1] = { "Meilleure amélioration", v, block = true, icon = itemIcon(uid), q = uq }
   else
-    info.lines[#info.lines + 1] = { "Amélioration", "Déjà le meilleur disponible.", { 0.3, 1, 0.4 } }
+    info.lines[#info.lines + 1] = { "Amélioration", "|cff4dff66✓ Tu portes déjà la meilleure pièce disponible.|r", block = true }
   end
   info.primary = { "Voir les améliorations", function() hub.filterSlot = slot; hub.category = "all"; ns:ShowHub("upgrades") end }
   info.secondary = { ns:IsLocked(slot) and "Libérer l'emplacement" or "Verrouiller l'emplacement", function() ns:ToggleLock(slot); ns:RefreshHub() end }
