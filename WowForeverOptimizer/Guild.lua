@@ -586,7 +586,10 @@ function ns:ReadGuildTradeSkills()
       end
     end
   end
-  if next(out) then d.gameProfs, d.gameProfsT = out, time(); self:RefreshHub("guild") end
+  if next(out) then
+    d.gameProfs, d.gameProfsT = out, time(); self:RefreshHub("guild")
+    C_Timer.After(3, function() pcall(ns.QueryGuildSpecs, ns) end)
+  end
   return next(out) ~= nil
 end
 
@@ -601,13 +604,13 @@ function ns:GuildProfessions()
   local res = {}
   if not d then return res end
   for name, m in pairs(self:GuildMembers()) do
-    for _, p in ipairs(m.profs or {}) do res[#res + 1] = { name = name, n = p.n, r = p.r, recipes = m.recipes and m.recipes[p.n], addon = true } end
+    for _, p in ipairs(m.profs or {}) do res[#res + 1] = { name = name, n = p.n, r = p.r, s = p.s, recipes = m.recipes and m.recipes[p.n], addon = true } end
   end
   local have = {}
   for _, x in ipairs(res) do have[x.name .. "|" .. x.n] = true end
   for name, profs in pairs(d.gameProfs or {}) do
     for _, p in ipairs(profs) do
-      if not have[name .. "|" .. p.n] then res[#res + 1] = { name = name, n = p.n, r = p.r } end
+      if not have[name .. "|" .. p.n] then res[#res + 1] = { name = name, n = p.n, r = p.r, s = d.gameSpecs and d.gameSpecs[name] and d.gameSpecs[name][p.n] } end
     end
   end
   return res
@@ -1195,4 +1198,93 @@ function ns:GuildExport()
     end
   end
   return table.concat(lines, "\n")
+end
+
+---------------------------------------------------------------------------
+-- Spécialisations de métier des membres SANS l'addon, via l'annuaire des recettes de la guilde (fourni par le jeu) :
+-- 1) une recette réservée à chaque spécialisation est trouvée dans tes données de recettes, en lisant l'infobulle
+--    officielle du sort (« Requiert <spécialisation> ») ;
+-- 2) le jeu dit quels membres de la guilde connaissent cette recette : ils ont donc la spécialisation.
+-- Une recherche à la fois, espacées, au plus une fois par jour.
+---------------------------------------------------------------------------
+local SKILL_LINE = { ["Travail du cuir"] = 165, ["Forge"] = 164, ["Ingénierie"] = 202 }
+
+local function spellName(id)
+  local ok, n = pcall(function() return (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)) or (GetSpellInfo and GetSpellInfo(id)) end)
+  return ok and ns.isStr(n) and n or nil
+end
+local function tooltipText(spell)
+  if not (C_TooltipInfo and C_TooltipInfo.GetSpellByID) then return nil end
+  local ok, data = pcall(C_TooltipInfo.GetSpellByID, spell)
+  if not (ok and type(data) == "table" and type(data.lines) == "table") then return nil end
+  local t = {}
+  for _, l in ipairs(data.lines) do if ns.isStr(l.leftText) then t[#t + 1] = l.leftText end end
+  return table.concat(t, "\n")
+end
+
+-- Recette témoin de chaque spécialisation : { [sort de spécialisation] = sort de recette }
+function ns:SpecMarkerRecipes()
+  self.db.specMarkers = self.db.specMarkers or {}
+  local m = self.db.specMarkers
+  for prof, specs in pairs(ns.PROF_SPECS or {}) do
+    local line = SKILL_LINE[prof]
+    for _, s in ipairs(specs) do
+      if not m[s[1]] and line and ns.RECIPES and ns.RECIPES[line] then
+        local sname = spellName(s[1])
+        if sname then
+          for _, row in ipairs(ns.RECIPES[line]) do
+            local rs = tonumber(row:match("^(%d+)|"))
+            local txt = rs and tooltipText(rs)
+            if txt and txt:find(sname, 1, true) then m[s[1]] = rs; break end
+          end
+        end
+      end
+    end
+  end
+  return m
+end
+
+local specQueue, specBusy = {}, false
+local function nextSpecQuery()
+  if specBusy or #specQueue == 0 then return end
+  local q = table.remove(specQueue, 1)
+  specBusy = q
+  pcall(QueryGuildMembersForRecipe, q.line, q.recipe)
+  C_Timer.After(4, function() if specBusy == q then specBusy = false; nextSpecQuery() end end)
+end
+
+function ns:OnGuildRecipeMembers()
+  local q = specBusy
+  if not q or not (GetGuildRecipeInfoPostQuery and GetGuildRecipeMember) then return end
+  local ok, _, _, num = pcall(GetGuildRecipeInfoPostQuery)
+  local d = self:GuildDB()
+  if ok and d and ns.isNum(num) then
+    d.gameSpecs = d.gameSpecs or {}
+    for i = 1, math.min(num, 500) do
+      local okM, who = pcall(GetGuildRecipeMember, i)
+      if okM and ns.isStr(who) then
+        local full = fullName(who)
+        d.gameSpecs[full] = d.gameSpecs[full] or {}
+        d.gameSpecs[full][q.prof] = q.spec
+      end
+    end
+    d.gameSpecsT = time()
+  end
+  specBusy = false
+  C_Timer.After(1.5, nextSpecQuery)
+end
+
+function ns:QueryGuildSpecs(force)
+  if not (QueryGuildMembersForRecipe and GetGuildRecipeMember and self.db and IsInGuild and IsInGuild()) then return end
+  local d = self:GuildDB()
+  if not d or (not force and d.gameSpecsT and time() - d.gameSpecsT < 86400) then return end
+  local markers = self:SpecMarkerRecipes()
+  wipe(specQueue)
+  for prof, specs in pairs(ns.PROF_SPECS or {}) do
+    for _, s in ipairs(specs) do
+      if markers[s[1]] and SKILL_LINE[prof] then specQueue[#specQueue + 1] = { line = SKILL_LINE[prof], recipe = markers[s[1]], prof = prof, spec = s[2] } end
+    end
+  end
+  d.gameSpecsT = time()
+  nextSpecQuery()
 end
