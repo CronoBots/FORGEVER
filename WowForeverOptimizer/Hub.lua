@@ -105,8 +105,8 @@ SKINS.wow = { label = "World of Warcraft", native = true,
   bg = { 0.055, 0.042, 0.028 }, header = { 0.10, 0.075, 0.045 }, side = { 0.045, 0.034, 0.022 },
   panel = { 0.075, 0.057, 0.037 }, row = { 0.085, 0.064, 0.042 }, hover = { 0.20, 0.15, 0.06 }, border = { 0.52, 0.40, 0.18 },
   text = { 1, 1, 1 }, muted = { 0.70, 0.66, 0.56 }, accent = { 1, 0.82, 0 }, art = { 1, 0.80, 0.45 }, artA = 0.10 }
-local SKIN_ORDER = { "wow", "night", "gold", "emerald", "dark" }
-local function skin() return SKINS[(ns.db and ns.db.skin) or "wow"] or SKINS.wow end
+local SKIN_ORDER = { "night", "gold", "emerald", "dark" }
+local function skin() return SKINS[(ns.db and ns.db.skin) or "night"] or SKINS.night end
 local function accent()
   if ns.db and ns.db.accent == "class" then
     local _, class = UnitClass("player")
@@ -126,7 +126,7 @@ local TEMPLATE_FONT = { GameFontNormal = { "medium", 13 }, GameFontHighlight = {
   GameFontNormalLarge = { "bold", 16 }, GameFontNormalHuge = { "bold", 24 }, GameFontDisableSmall = { "regular", 10 } }
 local function setFont(obj, kind, size)
   -- Thème du jeu : police du jeu (Friz Quadrata), un peu plus petite qu'Inter à taille égale
-  local sk = SKINS[(ns.db and ns.db.skin) or "wow"]
+  local sk = SKINS[(ns.db and ns.db.skin) or "night"]
   if sk and sk.native then
     local path = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
     local ok = pcall(obj.SetFont, obj, path, size, "")
@@ -1105,7 +1105,7 @@ local function build()
 
   -- Boutons de droite : taille, thème, fermer
   local function cycleSkin()
-    local cur = (ns.db.skin or "wow")
+    local cur = (ns.db.skin or "night")
     local idx = 1
     for i, k in ipairs(SKIN_ORDER) do if k == cur then idx = i end end
     ns.db.skin = SKIN_ORDER[idx % #SKIN_ORDER + 1]
@@ -2363,7 +2363,7 @@ PAGE_FUNCS.settings = function()
   hub.pageSub:SetText("Clic sur une ligne pour activer ou couper. La recherche en haut filtre les réglages.")
   clearToolbar()
   for i, key in ipairs(SKIN_ORDER) do
-    toolButton(i, SKINS[key].label, 90, function() ns.db.skin = key; ns:RebuildHub() end, (ns.db.skin or "wow") == key)
+    toolButton(i, SKINS[key].label, 90, function() ns.db.skin = key; ns:RebuildHub() end, (ns.db.skin or "night") == key)
   end
   toolButton(#SKIN_ORDER + 1, "Couleur de classe", 120, function()
     -- (« x and nil or y » renvoie toujours y : le bouton ne se désactivait jamais)
