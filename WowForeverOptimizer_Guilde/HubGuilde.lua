@@ -190,7 +190,7 @@ local function memberSheet(name)
   local list = {}
   list[#list + 1] = { key = "sheet:" .. name, title = ns.ShortName(name), titleColor = classColor(class), icon = classIcon(class), quality = 1,
     sub = table.concat(who, " · "), right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "",
-    right2 = r.online and ("|cff00ff00en ligne|r" .. ((r.zone and r.zone ~= "") and (" · " .. r.zone) or "")) or "", pct = m and m.pct }
+    right2 = (r.online and r.zone and r.zone ~= "") and r.zone or "", online = r.online and true or false, pct = m and m.pct }
   if not m then
     list[#list + 1] = { header = "Fiche" }
     list[#list + 1] = { title = "N'a pas encore l'addon", quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark",
@@ -316,7 +316,7 @@ GUILD_TABS.members = function()
           ns.DualSpecText(r) and (" · |cffffd100" .. ns.DualSpecText(r) .. "|r") or "", ns.ROLES[r.role or "D"] or "",
           #profs > 0 and ("  ·  " .. table.concat(profs, ", ")) or "", #alts > 0 and string.format("  ·  |cff9a9a9a+%d reroll%s|r", #alts, #alts > 1 and "s" or "") or ""),
         right = string.format("iLvl %.1f", r.ilvl or 0),
-        right2 = online and ("|cff4dff66En ligne" .. (online ~= true and (" sur " .. ns.ShortName(online)) or "") .. "|r") or (rr.rank or ""),
+        right2 = (online and online ~= true) and ("|cff4dff66sur " .. ns.ShortName(online) .. "|r") or (rr.rank or ""),
         online = online and true or false, offline = not online,
         pct = r.pct, onClick = function() openSheet(p.main) end,
         _name = ns.ShortName(p.main), _ilvl = r.ilvl or 0, _lvl = r.level or 0, _rank = rr.rankIndex or 99, _on = online and true or false,
@@ -343,7 +343,7 @@ GUILD_TABS.members = function()
       for _, p in ipairs(gameProfs[name] or {}) do gp[#gp + 1] = p.n .. " " .. p.r .. (gs[p.n] and (" (" .. gs[p.n] .. ")") or "") end
       without[#without + 1] = { title = ns.ShortName(name), titleColor = classColor(r.class), icon = classIcon(r.class),
         sub = "Niv " .. (r.level or "?") .. " · " .. (r.rank or "") .. (#gp > 0 and (" · " .. table.concat(gp, ", ")) or "") .. " · |cff888888n'a pas encore l'addon|r",
-        right = r.online and "|cff4dff66En ligne|r" or "", online = r.online and true or false, offline = not r.online,
+        right = r.rank or "", online = r.online and true or false, offline = not r.online,
         onClick = function() openSheet(name) end,
         _name = ns.ShortName(name), _ilvl = -1, _lvl = r.level or 0, _rank = r.rankIndex or 99, _on = r.online and true or false }
     end
@@ -652,7 +652,7 @@ local function memberRow(name, r, m, cls, extraSub)
   if not m then sub[#sub + 1] = "|cff888888sans l'addon|r" end
   return { key = "m:" .. name, title = "    " .. ns.ShortName(name), titleColor = classColor(cls), icon = classIcon(cls), quality = 1,
     sub = "    " .. table.concat(sub, " · "), right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "",
-    right2 = r.online and "|cff4dff66En ligne|r" or (r.rank or ""), online = r.online and true or false, offline = not r.online,
+    right2 = r.rank or "", online = r.online and true or false, offline = not r.online,
     tip = "Clic : sa fiche", onClick = function() openSheet(name) end }
 end
 local function byOnline(a, b)
