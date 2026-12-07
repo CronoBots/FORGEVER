@@ -7,4 +7,5 @@ Compare le rang donné par l'addon aux pièces des sets « meilleur équipement 
    (colonnes : profil, set, emplacement, objet, base, rang, total).
 
 Mesure du 07/12/2026 (414 pièces, 26 builds) : rang 1 pour 93 % (avant : 34 %), top 3 pour 100 % (avant : 49 %) ;
-les rangs 2 restants sont la 2e bague ou le 2e bijou d'une paire.
+les rangs 2 restants étaient la 2e bague ou le 2e bijou d'une paire.
+Depuis 3.9.3, les deux meilleurs anneaux / bijoux sont tous deux 1ers (« meilleure paire ») : 414 / 414 au rang 1 (contrôlé par tools/test/test_rank_pair.lua).

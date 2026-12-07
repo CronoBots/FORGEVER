@@ -1,5 +1,8 @@
 # Forever Optimizer
 
+## 3.9.3
+- Rangs : anneaux et bijoux se portent par deux, les deux meilleurs sont donc tous deux 1ers (« meilleure paire ») ; toutes les pièces des sets simulés par WoWSims sont désormais 1res de leur emplacement.
+
 ## 3.9.2
 - **Important : après cette mise à jour, quitte et relance complètement le jeu (un /reload ne suffit pas : deux fichiers ont été ajoutés).**
 - Temps de recharge : une recharge commencée avant le dernier redémarrage de l'ordinateur ne s'affiche plus « dans 49 jours » (horloge du jeu qui fait le tour) ; les échéances aberrantes déjà notées sont oubliées et relues.

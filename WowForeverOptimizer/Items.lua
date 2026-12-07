@@ -371,6 +371,7 @@ end
 table.insert(RANK_GROUPS, { key = "2h", slots = { 16 }, locs = { INVTYPE_2HWEAPON = true } })
 table.insert(RANK_GROUPS, { key = "mh", slots = { 16 }, locs = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true } })
 table.insert(RANK_GROUPS, { key = "oh", slots = { 17 }, locs = { INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true } })
+local PAIRED = { finger = true, trinket = true }
 local SLOT_LABEL = { ["2h"] = "Deux mains", head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",
   hands = "Mains", waist = "Taille", legs = "Jambes", feet = "Pieds", finger = "Anneaux", trinket = "Bijoux",
   mh = "Une main", oh = "Main gauche", ranged = "Distance" }
@@ -457,7 +458,11 @@ function ns:SlotRank(link, key)
     elseif x.s > mine + 0.05 then rank = rank + 1 end
   end
   if not inList then total = total + 1 end
-  return rank, total, SLOT_LABEL[g.key] or "", scores[1]
+  -- Anneaux et bijoux se portent par deux : les deux meilleurs forment la meilleure paire et sont tous deux 1ers
+  -- (la 2e bague d'un set WoWSims n'apparaît plus « 2e »)
+  local pair = false
+  if PAIRED[g.key] and rank <= 2 then rank, pair = 1, true end
+  return rank, total, SLOT_LABEL[g.key] or "", scores[1], pair
 end
 
 -- Pour chaque emplacement : jusqu'à « n » objets meilleurs que l'équipement porté, du plus grand gain au plus petit

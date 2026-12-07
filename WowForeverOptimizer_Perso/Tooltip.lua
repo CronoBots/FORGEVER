@@ -31,9 +31,9 @@ local lineCache, lineGen = {}, -1
 -- Bloc de l'addon, regroupé sous un titre : chaque ligne = { gauche, droite (facultatif) }
 local GREY = "|cff9d9d9d"
 local function best_id_of(b) return b and b.id end
-local function rankText(rank, total)
+local function rankText(rank, total, pair)
   local col = rank == 1 and "ff8000" or (rank <= 10 and "a335ee" or (rank <= 50 and "0070dd" or "9d9d9d"))
-  return string.format("|cff%s%s|r%s / %d", col, rank == 1 and "1er" or (rank .. "e"), GREY, total) .. "|r"
+  return string.format("|cff%s%s|r%s / %d", col, rank == 1 and (pair and "1er (paire)" or "1er") or (rank .. "e"), GREY, total) .. "|r"
 end
 
 local function BuildLines(link)
@@ -44,10 +44,10 @@ local function BuildLines(link)
   local worn = where == "porté" or new == old
 
   -- Titre, puis une ligne par spécialisation de la classe (la tienne d'abord) : rang, score, gain
-  local rank, total, label, best
+  local rank, total, label, best, pair
   if ns:Opt("tooltipRank") ~= false then
-    local ok, r, t, l, b = pcall(ns.SlotRank, ns, link, key, new)
-    if ok and r then rank, total, label, best = r, t, l, b end
+    local ok, r, t, l, b, pr = pcall(ns.SlotRank, ns, link, key, new)
+    if ok and r then rank, total, label, best, pair = r, t, l, b, pr end
   end
   local sim = ns.IsSimBis and ns:IsSimBis(ns.GetItemID(link), key)
   lines[#lines + 1] = { "|cff33ccffForever Optimizer|r", label and (GREY .. "Rang · " .. label .. (sim and " · set simulé WoWSims" or "") .. "|r") or nil }
@@ -55,11 +55,11 @@ local function BuildLines(link)
     local n, o = new, old
     if not isMine then n, o = ns:CompareToEquipped(link, k) end
     if not ns.isNum(n) then return end
-    local r, t
+    local r, t, pr
     if ns:Opt("tooltipRank") ~= false then
-      if isMine then r, t = rank, total else
-        local ok, rr, tt = pcall(ns.SlotRank, ns, link, k, n)
-        if ok then r, t = rr, tt end
+      if isMine then r, t, pr = rank, total, pair else
+        local ok, rr, tt, _, _, pp = pcall(ns.SlotRank, ns, link, k, n)
+        if ok then r, t, pr = rr, tt, pp end
       end
     end
     if not isMine and n < 0.05 and (o or 0) < 0.05 then return end -- objet sans intérêt pour cette spé : pas de ligne
@@ -79,7 +79,7 @@ local function BuildLines(link)
       end
     end
     lines[#lines + 1] = { (isMine and "|cffffffff" or "|cffc8c8c8") .. nm .. "|r" .. string.format("%s  %.1f|r", GREY, n),
-      (r and rankText(r, t) or "") .. ((right ~= "" and r) and "  " or "") .. right }
+      (r and rankText(r, t, pr) or "") .. ((right ~= "" and r) and "  " or "") .. right }
   end
   specLine(key, true)
   if ns:Opt("tooltipSpecs") then

@@ -524,12 +524,12 @@ local GREY, GREEN, RED = "|cff9a9a9a", "|cff4dff66", "|cffff6060"
 -- Étiquette de rang fixe pour ta spé (« Rang 16 / 82 »), colorée selon la place
 local function rankTag(link)
   if not link then return nil end
-  local ok, r, t = pcall(ns.SlotRank, ns, link)
+  local ok, r, t, _, _, pair = pcall(ns.SlotRank, ns, link)
   if not (ok and ns.isNum(r) and ns.isNum(t) and t > 1) then return nil end
   local f = (r - 1) / (t - 1)
   local col = r == 1 and { 1, 0.82, 0.25 } or f <= 0.1 and { 0.3, 1, 0.4 } or f <= 0.35 and { 0.55, 0.85, 1 } or { 0.75, 0.75, 0.75 }
   local sim = ns.IsSimBis and ns:IsSimBis(ns.GetItemID(link))
-  return { (r == 1 and "★ " or "") .. string.format("Rang %d / %d pour ta spé", r, t) .. (sim and " · dans le set simulé par WoWSims" or ""), col }, r, t
+  return { (r == 1 and "★ " or "") .. string.format("Rang %d / %d pour ta spé", r, t) .. (pair and " (meilleure paire)" or "") .. (sim and " · dans le set simulé par WoWSims" or ""), col }, r, t, pair
 end
 
 -- Qui peut fabriquer l'objet : toi, tes personnages (recettes lues), ta guilde (addon)
@@ -648,10 +648,10 @@ local function itemDetail(d)
         local cid = ns.GetItemID(l)
         local cn, cq = itemName(cid, l)
         local il = ns.GetItemLevel(l)
-        local _, r, t = rankTag(l)
+        local _, r, t, pr = rankTag(l)
         local sub = {}
         if il then sub[#sub + 1] = "iLvl " .. il end
-        if r then sub[#sub + 1] = string.format("rang %d / %d", r, t) end
+        if r then sub[#sub + 1] = string.format("rang %d / %d", r, t) .. (pr and " (meilleure paire)" or "") end
         info.lines[#info.lines + 1] = { "Tu portes", qhex(cq) .. cn .. "|r" .. (#sub > 0 and ("\n" .. GREY .. table.concat(sub, " · ") .. "|r") or ""),
           block = true, icon = itemIcon(cid, l), q = cq }
       end
