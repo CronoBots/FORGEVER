@@ -2,7 +2,7 @@
 ## Title: |cff33ccffForever|r Optimizer
 ## Notes: Compagnon complet pour WoW Forever : équipement, talents, hôtel des ventes, métiers, harmonisations et guilde.
 ## Author: Vincent
-## Version: 3.8.0
+## Version: 3.9.0
 ## SavedVariables: WFO_DB
 ## IconTexture: Interface\Icons\INV_Misc_Gear_01
 ## AddonCompartmentFunc: WFO_OnCompartmentClick

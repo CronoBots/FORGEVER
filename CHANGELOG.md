@@ -1,6 +1,6 @@
 # Forever Optimizer
 
-## 3.9.0 (non publiée)
+## 3.9.0
 - Talents : arbres dessinés comme dans le jeu (icônes par palier, flèches de prérequis, rangs prévus, clic +1 / clic droit −1) ; l'ancienne liste des talents est retirée.
 - JcJ (nouvelle page) : rang tel que Forever le donne, titre selon la faction, prochain palier, monnaies (honneur, marques), victoires honorables, réputations des champs de bataille, récompenses par rang, classement de la guilde. Objets JcJ proposés selon ton rang.
 - Métiers › Temps de recharge (nouveau) : transmutations, étoffe lunaire, tamis à sel et toute recette à temps de recharge vue dans la fenêtre de métier ; tes personnages et ta guilde (membres avec l'addon) ; « prêt » ou temps restant ; annonce dans le chat quand c'est prêt.
