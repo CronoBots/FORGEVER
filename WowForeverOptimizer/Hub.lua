@@ -451,7 +451,7 @@ local function setDetail(info)
     t:ClearAllPoints(); t:SetPoint("TOPLEFT", p, "TOPLEFT", x, y)
     x = x + tw + 6
   end
-  y = y - ((info.tags and #info.tags > 0) and 34 or 6)
+  y = y - ((info.tags and #info.tags > 0) and 36 or 4)
   -- Lignes « libellé : valeur »
   -- Place jusqu'aux boutons du bas : au-delà, les lignes sont coupées (jamais par-dessus les boutons)
   local ph = p:GetHeight()
@@ -477,7 +477,7 @@ local function setDetail(info)
       l.sep:ClearAllPoints(); l.sep:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y + 6); l.sep:SetPoint("TOPRIGHT", p, "TOPRIGHT", -18, y + 6)
       l.sep:SetVertexColor(1, 1, 1, 0.07); l.sep:Show()
     end
-    l.k:SetText(kv[1]); l.k:SetTextColor(rgb(s.muted)); l.k:ClearAllPoints(); l.k:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y - 1); l.k:Show()
+    l.k:SetText(kv[1]); l.k:SetTextColor(rgb(blk and a or s.muted)); l.k:ClearAllPoints(); l.k:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y - 1); l.k:Show()
     l.v:SetText(kv[2] or ""); l.v:SetTextColor(rgb(kv[3] or s.text)); l.v:ClearAllPoints()
     if blk then
       y = y - 18
@@ -506,7 +506,48 @@ local function setDetail(info)
   if info.secondary then p.secondary.text:SetText(info.secondary[1]); p.secondary:SetScript("OnClick", info.secondary[2]); p.secondary:Restyle() end
 end
 
--- Détail d'un objet (amélioration, résultat de recherche, offre de l'HV, souhait)
+-- Couleur de texte d'une qualité d'objet
+local function qhex(q)
+  local c = QCOLOR[q or 1] or QCOLOR[1]
+  return string.format("|cff%02x%02x%02x", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255))
+end
+local GREY, GREEN, RED = "|cff9a9a9a", "|cff4dff66", "|cffff6060"
+
+-- Étiquette de rang fixe pour ta spé (« Rang 16 / 82 »), colorée selon la place
+local function rankTag(link)
+  if not link then return nil end
+  local ok, r, t = pcall(ns.SlotRank, ns, link)
+  if not (ok and ns.isNum(r) and ns.isNum(t) and t > 1) then return nil end
+  local f = (r - 1) / (t - 1)
+  local col = r == 1 and { 1, 0.82, 0.25 } or f <= 0.1 and { 0.3, 1, 0.4 } or f <= 0.35 and { 0.55, 0.85, 1 } or { 0.75, 0.75, 0.75 }
+  return { (r == 1 and "★ " or "") .. string.format("Rang %d / %d pour ta spé", r, t), col }, r, t
+end
+
+-- Qui peut fabriquer l'objet : toi, tes personnages (recettes lues), ta guilde (addon)
+local function craftersOf(id)
+  if not id then return {} end
+  local out, seen = {}, {}
+  local function add(n)
+    n = tostring(n):match("^[^%-]+") or tostring(n)
+    if not seen[n] then seen[n] = true; out[#out + 1] = n end
+  end
+  local c = ns.db and ns.db.crafts and ns.db.crafts[id]
+  if c and c.by then for who in pairs(c.by) do if who == ns.charKey then add("toi") else add(who) end end end
+  if ns.GuildMembers then
+    local ok, members = pcall(ns.GuildMembers, ns)
+    local code = "i" .. id
+    for n, m in pairs(ok and members or {}) do
+      for _, list in pairs(m.recipes or {}) do
+        if ("," .. tostring(list) .. ","):find("," .. code .. ",", 1, true) then add(n); break end
+      end
+    end
+  end
+  return out
+end
+ns.HubCraftersOf = craftersOf
+
+-- Détail d'un objet (amélioration, résultat de recherche, offre de l'HV, souhait, sacs) : en sections
+-- « Pour ta spé », « Comment l'obtenir », « Tu portes »
 local function itemDetail(d)
   local id = d.id or (d.link and ns.GetItemID(d.link))
   local db = id and ns.DBItem(id)
@@ -518,32 +559,44 @@ local function itemDetail(d)
   local kind = {}
   local where = loc and (WEAPON_LOC_NAMES[loc] or (slots and ns.SLOT_NAMES[slots[1]]))
   if where then kind[#kind + 1] = where end
+  if db and db.ilvl and db.ilvl > 0 then kind[#kind + 1] = "iLvl " .. db.ilvl end
   if db and db.req and db.req > 1 then kind[#kind + 1] = "niveau " .. db.req end
   info.kind = table.concat(kind, " · ")
   local okg, diff, pct = pcall(ns.UpgradeGain, ns, link or ("wfo:" .. tostring(id)))
   if not okg then diff, pct = nil, nil end
-  if ns.isNum(pct) then info.tags[#info.tags + 1] = { string.format("%+.0f %%", pct), pct > 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 } } end
+  local wear = db and ns:CanWear(db)
+  if wear then local rt = rankTag(link or ("wfo:" .. tostring(id))); if rt then info.tags[#info.tags + 1] = rt end end
   if db then info.tags[#info.tags + 1] = { CATEGORY_NAMES[categoryOf(db)] or "Autre", accent() } end
   if db and not ns:IsOpen(db) then info.tags[#info.tags + 1] = { "Bientôt", { 1, 0.55, 0.2 } } end
   if db and ns.PvPRankRequired and ns:PvPRankRequired(db) > ns:PvPRank() then
     info.tags[#info.tags + 1] = { string.format("Rang JcJ %d requis", ns:PvPRankRequired(db)), { 1, 0.55, 0.2 } }
   end
-  if db and not ns:CanWear(db) then info.tags[#info.tags + 1] = { "Pas pour toi", { 1, 0.4, 0.4 } } end
+  if db and not wear then info.tags[#info.tags + 1] = { "Pas pour toi", { 1, 0.4, 0.4 } } end
   if id and ns:Wishlist()[id] then info.tags[#info.tags + 1] = { "Liste de souhaits", accent() } end
-  info.lines[#info.lines + 1] = { "Source", db and ns:SourceText(db) or (d.sub or "—") }
-  if ns.isNum(diff) then
-    info.lines[#info.lines + 1] = { "Gain", string.format("%+.1f points pour ta spé", diff), diff > 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 } }
+
+  -- Pour ta spé
+  if ns.isNum(pct) or ns.isNum(diff) then
+    local t
+    if ns.isNum(pct) and pct > 0.05 then t = GREEN .. string.format("+%.0f %% par rapport à ce que tu portes", pct) .. "|r"
+    elseif ns.isNum(pct) and pct < -0.05 then t = RED .. string.format("%.0f %% par rapport à ce que tu portes", pct) .. "|r"
+    else t = GREY .. "Équivalent à ce que tu portes|r" end
+    if ns.isNum(diff) then t = t .. "\n" .. GREY .. string.format("%+.1f points de score", diff) .. "|r" end
+    if db and db.stats and db.stats.INT and ns.ManaFactor then
+      local f, n, pm = ns:ManaFactor()
+      if n and n >= 5 and f < 0.999 then
+        t = t .. "\n" .. GREY .. string.format("Intelligence comptée à %.0f %% (%d combats, %.0f %% finis sous 20 %% de mana)", f * 100, n, (pm or 0) * 100) .. "|r"
+      end
+    end
+    info.lines[#info.lines + 1] = { "Pour ta spé", t, block = true }
   end
-  local price = id and ns.AHPrice and ns:AHPrice(id)
-  if price then info.lines[#info.lines + 1] = { "Hôtel des ventes", ns.MoneyText(price) } end
-  -- Réputation requise chez l'intendant (pas dans l'infobulle de l'objet)
+
+  -- Comment l'obtenir : source, conditions, HV, fabrication
+  local how = { db and ns:SourceText(db) or (d.sub or "Source inconnue") }
   local rq = id and ns.RepRequirement and ns:RepRequirement(id)
-  if rq then
-    info.lines[#info.lines + 1] = { "Condition", (rq.ok and "|cff40ff40" or "|cffff6060") .. "Réputation " .. rq.name .. " : " .. rq.needText
-      .. (rq.curText and (" (tu es " .. rq.curText .. ")") or "") .. "|r" }
+  if rq and not tostring(how[1]):find(rq.name, 1, true) then
+    how[#how + 1] = (rq.ok and GREEN .. "✓ " or RED .. "✗ ") .. "Réputation " .. rq.name .. " : " .. rq.needText
+      .. (rq.curText and (" (tu es " .. rq.curText .. ")") or "") .. "|r"
   end
-  -- Conditions pour l'obtenir ou le porter, lues dans l'infobulle du jeu (réputation, rang, niveau, métier…) ;
-  -- en rouge celles que tu ne remplis pas encore
   if id and C_TooltipInfo and C_TooltipInfo.GetItemByID then
     local okT, tip = pcall(C_TooltipInfo.GetItemByID, id)
     if okT and type(tip) == "table" and type(tip.lines) == "table" then
@@ -554,33 +607,47 @@ local function itemDetail(d)
           seen[t] = true
           local c = l.leftColor
           local red = type(c) == "table" and ns.isNum(c.r) and c.r > 0.9 and ns.isNum(c.g) and c.g < 0.3
-          info.lines[#info.lines + 1] = { "Condition", red and ("|cffff6060" .. t .. "|r") or ("|cff40ff40" .. t .. "|r") }
+          how[#how + 1] = red and (RED .. "✗ " .. t .. "|r") or (GREEN .. "✓ " .. t .. "|r")
         end
       end
     end
   end
-  -- Objet fabriqué : ce qu'il coûte en achetant tous les composants
+  local price = id and ns.AHPrice and ns:AHPrice(id)
+  if price then how[#how + 1] = "Hôtel des ventes : " .. ns.MoneyText(price) end
   if id and ns.CraftTooltipLines then
     local okC, cl = pcall(ns.CraftTooltipLines, ns, id)
     if okC and cl then
-      for _, x in ipairs(cl) do info.lines[#info.lines + 1] = { x[1], x[2] } end
-      if cl.note then info.lines[#info.lines + 1] = { "", cl.note, { 0.6, 0.6, 0.6 } } end
+      for _, x in ipairs(cl) do how[#how + 1] = GREY .. tostring(x[1]) .. " :|r " .. tostring(x[2]) end
+      if cl.note then how[#how + 1] = GREY .. cl.note .. "|r" end
     end
   end
-  -- Intelligence ajustée à ton usage du mana (si l'objet en a)
-  if db and db.stats and db.stats.INT and ns.ManaFactor then
-    local f, n, p = ns:ManaFactor()
-    if n and n >= 5 and f < 0.999 then
-      info.lines[#info.lines + 1] = { "Intelligence", string.format("comptée à %.0f %% (%d combats, %.0f %% finis sous 20 %% de mana)", f * 100, n, (p or 0) * 100) }
-    end
+  local who = craftersOf(id)
+  if #who > 0 then
+    local g = {}
+    for i = 1, math.min(#who, 4) do g[i] = who[i] end
+    how[#how + 1] = GREEN .. "Peut le fabriquer : " .. table.concat(g, ", ") .. (#who > 4 and (" +" .. (#who - 4)) or "") .. "|r"
   end
+  info.lines[#info.lines + 1] = { "Comment l'obtenir", table.concat(how, "\n"), block = true }
+
+  -- Tu portes : pièce actuelle avec son icône et son rang
   if slots then
-    local cur = {}
     for _, sl in ipairs(slots) do
       local l = ns:Equipped().links[sl]
-      if l then cur[#cur + 1] = (itemName(ns.GetItemID(l), l)) end
+      if l then
+        local cid = ns.GetItemID(l)
+        local cn, cq = itemName(cid, l)
+        local il = ns.GetItemLevel(l)
+        local _, r, t = rankTag(l)
+        local sub = {}
+        if il then sub[#sub + 1] = "iLvl " .. il end
+        if r then sub[#sub + 1] = string.format("rang %d / %d", r, t) end
+        info.lines[#info.lines + 1] = { "Tu portes", qhex(cq) .. cn .. "|r" .. (#sub > 0 and ("\n" .. GREY .. table.concat(sub, " · ") .. "|r") or ""),
+          block = true, icon = itemIcon(cid, l), q = cq }
+      end
     end
-    info.lines[#info.lines + 1] = { "Tu portes", #cur > 0 and table.concat(cur, " / ") or "rien" }
+    local any = false
+    for _, sl in ipairs(slots) do if ns:Equipped().links[sl] then any = true end end
+    if not any then info.lines[#info.lines + 1] = { "Tu portes", GREY .. "Rien à cet emplacement|r", block = true } end
   end
   if id then
     info.primary = { ns:Wishlist()[id] and "Retirer de ma liste de souhaits" or "Ajouter à ma liste de souhaits", function() ns:ToggleWish(id) end }
@@ -1243,12 +1310,8 @@ local function slotDetail(slot)
   local x
   for _, e in ipairs(okA and adv or {}) do if e.slot == slot then x = e end end
   -- Classement fixe de la pièce portée pour ta spé
-  if link then
-    local okR, r, t = pcall(ns.SlotRank, ns, link)
-    if okR and ns.isNum(r) and ns.isNum(t) then
-      info.kind = info.kind .. string.format("\nRang %d sur %d pour ta spé", r, t)
-    end
-  end
+  local rt = rankTag(link)
+  if rt then info.tags[#info.tags + 1] = rt end
   if x then
     local G, OK = "|cff9a9a9a", "|cff4dff66"
     -- Nom (couleur), effet en clair, nature si elle n'est pas déjà dans le titre, et comment l'avoir
@@ -1296,6 +1359,8 @@ local function slotDetail(slot)
     if okC and type(cl) == "table" and cl[1] then v = v .. "\n|cff9a9a9a" .. tostring(cl[1][1]) .. " : " .. tostring(cl[1][2]) .. "|r" end
     local price = ns.AHPrice and ns:AHPrice(uid)
     if price then v = v .. "\n|cff9a9a9aÀ l'HV : " .. ns.MoneyText(price) .. "|r" end
+    local who = craftersOf(uid)
+    if #who > 0 then v = v .. "\n|cff4dff66Peut la fabriquer : " .. table.concat(who, ", ", 1, math.min(#who, 4)) .. "|r" end
     info.lines[#info.lines + 1] = { "Meilleure amélioration", v, block = true, icon = itemIcon(uid), q = uq }
   else
     info.lines[#info.lines + 1] = { "Amélioration", "|cff4dff66✓ Tu portes déjà la meilleure pièce disponible.|r", block = true }
@@ -1309,6 +1374,7 @@ showDetail = function(d)
   if not d then return setDetail(nil) end
   setDetail(itemDetail(d))
 end
+ns._HubItemDetail = itemDetail -- (tests)
 
 ---------------------------------------------------------------------------
 -- Recherche de l'en-tête : la page qui la reçoit
