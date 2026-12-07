@@ -99,6 +99,16 @@ ns.DAYS = { "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim" }
 ns.SLOTS = { "Après-midi", "Soirée", "Nuit" }
 ns.SLOT_HOURS = { "14 h – 18 h", "18 h – 21 h", "21 h – 0 h" }
 ns.ROLES = { T = "Tank", H = "Soigneur", D = "DPS" }
+-- Icônes de rôle du jeu (bouclier, croix, épées), dans le texte : « |A:…|a »
+local ROLE_ATLAS = { T = "roleicon-tiny-tank", H = "roleicon-tiny-healer", D = "roleicon-tiny-dps" }
+function ns.RoleIcon(role, size)
+  local a = ROLE_ATLAS[role or ""]
+  if not a then return "" end
+  size = size or 14
+  return "|A:" .. a .. ":" .. size .. ":" .. size .. "|a"
+end
+-- Icône + nom (« [bouclier] Tank »)
+function ns.RoleText(role, size) return ns.RoleIcon(role, size) .. " " .. (ns.ROLES[role or ""] or "") end
 local DEFAULT_ROLE = { WARRIOR = "T", PALADIN = "H", PRIEST = "H", DRUID = "H", SHAMAN = "H" }
 
 local SECONDARY = { ["Cuisine"] = "Cuisine", Cooking = "Cuisine", ["Secourisme"] = "Secourisme", ["First Aid"] = "Secourisme",

@@ -311,7 +311,7 @@ GUILD_TABS.members = function()
       for _, pr in ipairs(r.profs or {}) do if pr.n ~= "Cuisine" and pr.n ~= "Secourisme" and pr.n ~= "Pêche" then profs[#profs + 1] = pr.n .. " " .. pr.r .. (ns.isStr(pr.s) and (" (" .. pr.s .. ")") or "") end end
       local row = {
         title = ns.ShortName(p.main), titleColor = classColor(r.class), icon = classIcon(r.class),
-        sub = string.format("Niv %s · %s · %s%s%s", r.level or "?", ns.SpecLine(r) or className(r.class), ns.ROLES[r.role or "D"] or "",
+        sub = string.format("Niv %s · %s · %s%s%s", r.level or "?", ns.SpecLine(r) or className(r.class), ns.RoleText(r.role or "D"),
           #profs > 0 and ("  ·  " .. table.concat(profs, ", ")) or "", #alts > 0 and string.format("  ·  |cff9a9a9a+%d reroll%s|r", #alts, #alts > 1 and "s" or "") or ""),
         right = string.format("iLvl %.1f", r.ilvl or 0),
         right2 = (online and online ~= true) and ("|cff4dff66sur " .. ns.ShortName(online) .. "|r") or (rr.rank or ""),
@@ -404,7 +404,7 @@ GUILD_TABS.events = function()
         if s.st == "Y" then roles[role] = roles[role] + 1 end
         local mm = ns:GuildMembersAndMe()[s.char or who]
         local msn = mm and (mm.ms or (mm.specs and mm.specs[1]))
-        names[s.st][#names[s.st] + 1] = ns.ShortName(s.char or who) .. " (" .. role .. (msn and (" · MS " .. msn) or "") .. ")"
+        names[s.st][#names[s.st] + 1] = ns.RoleIcon(role) .. " " .. ns.ShortName(s.char or who) .. (msn and (" (MS " .. msn .. ")") or "")
       end
     end
     local mine = e.signups and e.signups[myName]
@@ -413,8 +413,8 @@ GUILD_TABS.events = function()
     local day = ns.DAYS[(date("*t", e.date).wday + 5) % 7 + 1]
     list[#list + 1] = {
       title = e.raid .. " — " .. day .. " " .. date("%d/%m à %H:%M", e.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
-      sub = string.format("par %s%s · |cff00ff00%d présent%s|r (%dT %dH %dD) · %d peut-être · %d absent%s", ns.ShortName(e.by),
-        (e.note and e.note ~= "") and (" · " .. e.note) or "", c.Y, c.Y > 1 and "s" or "", roles.T, roles.H, roles.D, c.M, c.N, c.N > 1 and "s" or ""),
+      sub = string.format("par %s%s · |cff00ff00%d présent%s|r  %s %d  %s %d  %s %d · %d peut-être · %d absent%s", ns.ShortName(e.by),
+        (e.note and e.note ~= "") and (" · " .. e.note) or "", c.Y, c.Y > 1 and "s" or "", ns.RoleIcon("T"), roles.T, ns.RoleIcon("H"), roles.H, ns.RoleIcon("D"), roles.D, c.M, c.N, c.N > 1 and "s" or ""),
       right = mine and STATUS[mine.st] or "|cff999999Pas inscrit|r", right2 = "clic : changer",
       onClick = function() ns:GuildSignup(e.id, mine and NEXT_STATUS[mine.st] or "Y") end,
       -- Annulation envoyée à toute la guilde et sans retour possible : confirmation d'abord
@@ -527,10 +527,10 @@ end
 -- « 2 tanks · 1 soin · 3 DPS » (rôles des fiches de l'addon), vide si aucun
 local function rolesText(roles)
   local t = {}
-  if roles.T > 0 then t[#t + 1] = roles.T .. " tank" .. (roles.T > 1 and "s" or "") end
-  if roles.H > 0 then t[#t + 1] = roles.H .. " soin" .. (roles.H > 1 and "s" or "") end
-  if roles.D > 0 then t[#t + 1] = roles.D .. " DPS" end
-  return table.concat(t, " · ")
+  if roles.T > 0 then t[#t + 1] = ns.RoleIcon("T") .. " " .. roles.T end
+  if roles.H > 0 then t[#t + 1] = ns.RoleIcon("H") .. " " .. roles.H end
+  if roles.D > 0 then t[#t + 1] = ns.RoleIcon("D") .. " " .. roles.D end
+  return table.concat(t, "   ")
 end
 local function setAllOpen(prefix, keys, v)
   hub.gOpenT = hub.gOpenT or {}
@@ -665,7 +665,7 @@ local function memberRow(name, r, m, cls, extraSub)
   local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
   if (r.level or 0) < maxLvl then sub[#sub + 1] = "Niv " .. (r.level or "?") end
   if m and ns.SpecLine(m) then sub[#sub + 1] = ns.SpecOnly(ns.SpecLine(m)) end
-  if m and ROLE_SHORT[m.role or ""] then sub[#sub + 1] = ROLE_SHORT[m.role] end
+  if m and ROLE_SHORT[m.role or ""] then sub[#sub + 1] = ns.RoleText(m.role) end
   if extraSub then sub[#sub + 1] = extraSub end
   if not m then sub[#sub + 1] = "|cff888888sans l'addon|r" end
   if #sub == 0 then sub[1] = "|cff888888—|r" end
@@ -874,7 +874,7 @@ GUILD_TABS.me = function()
   for name, r in pairs(ns:MyChars()) do
     if r.guild == g then
       list[#list + 1] = { title = ns.ShortName(name) .. (name == main and "  |cffffd100(principal)|r" or "  |cff999999(reroll)|r"), titleColor = classColor(r.class),
-        icon = classIcon(r.class), sub = string.format("Niv %s · %s · %s · métiers : %d", r.level or "?", ns.SpecLine(r) or "", ns.ROLES[r.role or "D"] or "", #(r.profs or {})),
+        icon = classIcon(r.class), sub = string.format("Niv %s · %s · %s · métiers : %d", r.level or "?", ns.SpecLine(r) or "", ns.RoleText(r.role or "D"), #(r.profs or {})),
         right = string.format("iLvl %.1f", r.ilvl or 0), right2 = r.t and ("vu le " .. date("%d/%m", r.t)) or "" }
     end
   end
@@ -1020,7 +1020,7 @@ PAGE_FUNCS.guild = function()
     toolButton(x + 1, hub.gAllLevels and "Tous niveaux" or ("Niveau " .. ((GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60) .. " seulement"), 130,
       function() hub.gAllLevels = not hub.gAllLevels; ns:ShowHub("guild") end, not hub.gAllLevels)
     if tab == "classes" then
-      local RL = { [false] = "Rôle : tous", T = "Rôle : tank", H = "Rôle : soin", D = "Rôle : DPS" }
+      local RL = { [false] = "Rôle : tous", T = ns.RoleIcon("T") .. " Tank", H = ns.RoleIcon("H") .. " Soin", D = ns.RoleIcon("D") .. " DPS" }
       local NX = { [false] = "T", T = "H", H = "D", D = false }
       toolButton(x + 4, RL[hub.gRole or false], 100, function()
         hub.gRole = NX[hub.gRole or false]
@@ -1043,9 +1043,9 @@ PAGE_FUNCS.guild = function()
     end
   elseif tab == "me" then
     local rec = ns:UpdateMyRecord()
-    toolButton(x + 1, "Tank", 46, function() ns:SetMyRole("T") end, rec.role == "T")
-    toolButton(x + 2, "Soin", 46, function() ns:SetMyRole("H") end, rec.role == "H")
-    toolButton(x + 3, "DPS", 42, function() ns:SetMyRole("D") end, rec.role == "D")
+    toolButton(x + 1, ns.RoleIcon("T") .. " Tank", 66, function() ns:SetMyRole("T") end, rec.role == "T")
+    toolButton(x + 2, ns.RoleIcon("H") .. " Soin", 66, function() ns:SetMyRole("H") end, rec.role == "H")
+    toolButton(x + 3, ns.RoleIcon("D") .. " DPS", 62, function() ns:SetMyRole("D") end, rec.role == "D")
   end
   if tab == "me" then
     hub.pageSub:SetText("Ta fiche partagée avec la guilde. « Principal » : clic sur le bouton ci-dessous depuis ton personnage principal.")

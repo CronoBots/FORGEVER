@@ -2140,7 +2140,7 @@ local function showGrid()
     local k = r.n / max
     paint(c, { 0.1 + 0.05 * k, 0.12 + 0.45 * k, 0.12 + 0.15 * k, 1 }, mine:sub(i, i) == "1" and a or skin().border)
     c.text:SetText(r.n > 0 and tostring(r.n) or "–")
-    c.sub:SetText(r.n > 0 and string.format("|cff6fa8ff%dT|r |cff66ff66%dH|r |cffff7766%dD|r", r.T, r.H, r.D) or "")
+    c.sub:SetText(r.n > 0 and string.format("%s%d %s%d %s%d", ns.RoleIcon("T", 12), r.T, ns.RoleIcon("H", 12), r.H, ns.RoleIcon("D", 12), r.D) or "")
     c.names = #r.names > 0 and table.concat(r.names, ", ") or nil
   end
   hub.grid:Show()
