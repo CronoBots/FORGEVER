@@ -750,10 +750,31 @@ local function makeSlot(parent, slot, side)
   b.dot = b:CreateTexture(nil, "OVERLAY"); b.dot:SetTexture(MEDIA .. "circle"); b.dot:SetSize(10, 10); b.dot:SetPoint("TOPLEFT", -3, 3)
   b.dot:SetVertexColor(1, 0.25, 0.25); b.dot:Hide()
   -- Gain possible, du côté du personnage
+  -- Case d'enchantement à côté de la pièce (icône de l'enchantement, « + » s'il manque), comme une armurerie
+  local e = CreateFrame("Button", nil, parent.over or parent)
+  e:SetSize(22, 22)
+  e.bg = e:CreateTexture(nil, "BACKGROUND"); e.bg:SetAllPoints(); e.bg:SetTexture(WHITE); e.bg:SetVertexColor(0.05, 0.06, 0.08, 0.9)
+  e.edge = e:CreateTexture(nil, "BORDER"); e.edge:SetPoint("TOPLEFT", -1, 1); e.edge:SetPoint("BOTTOMRIGHT", 1, -1); e.edge:SetTexture(WHITE)
+  e.icon = e:CreateTexture(nil, "ARTWORK"); e.icon:SetAllPoints(); e.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  e.plus = text(e, "GameFontHighlight", 14, "bold"); e.plus:SetPoint("CENTER", 0, 1); e.plus:SetText("+")
+  if side == "left" then e:SetPoint("BOTTOMLEFT", b, "BOTTOMRIGHT", 6, 0)
+  elseif side == "right" then e:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", -6, 0)
+  else e:SetPoint("BOTTOM", b, "TOP", 0, 6) end
+  e:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(self.title or "", 1, 1, 1)
+    if self.sub then GameTooltip:AddLine(self.sub, 0.7, 0.7, 0.7, true) end
+    GameTooltip:AddLine("Clic : détail de l'emplacement", 0.5, 0.5, 0.5)
+    GameTooltip:Show()
+  end)
+  e:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  e:SetScript("OnClick", function() hub.selKey = "slot:" .. slot; ns:ShowHub("gear") end)
+  e:Hide()
+  b.ench = e
   -- Sur un calque au-dessus du personnage 3D (son arme passait par-dessus les pourcentages)
   b.gain = text(parent.over or parent, "GameFontHighlightSmall", 11, "bold")
-  if side == "left" then b.gain:SetPoint("LEFT", b, "RIGHT", 8, 0)
-  elseif side == "right" then b.gain:SetPoint("RIGHT", b, "LEFT", -8, 0); b.gain:SetJustifyH("RIGHT")
+  if side == "left" then b.gain:SetPoint("LEFT", b, "RIGHT", 34, 0)
+  elseif side == "right" then b.gain:SetPoint("RIGHT", b, "LEFT", -34, 0); b.gain:SetJustifyH("RIGHT")
   else b.gain:SetPoint("TOP", b, "BOTTOM", 0, -3); b.gain:SetJustifyH("CENTER") end
   local ok, _, tex = pcall(GetInventorySlotInfo, SLOT_FRAME[slot])
   b.emptyTex = (ok and tex) or "Interface\\Icons\\INV_Misc_QuestionMark"
@@ -961,6 +982,11 @@ local function buildArmory(f)
   local a = CreateFrame("Frame", nil, f.body)
   a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
   a:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", -(DETAIL_W + DETAIL_GAP), 0)
+  -- Décor du personnage : fond de la cabine d'essayage du jeu selon la race (repli : aucun)
+  a.backdrop = a:CreateTexture(nil, "BACKGROUND", nil, -2)
+  a.backdrop:SetPoint("TOPLEFT", 52, -18); a.backdrop:SetPoint("BOTTOMRIGHT", -52, 46)
+  a.backdropShade = a:CreateTexture(nil, "BACKGROUND", nil, -1)
+  a.backdropShade:SetAllPoints(a.backdrop); a.backdropShade:SetTexture(WHITE)
   a.halo = a:CreateTexture(nil, "BACKGROUND"); a.halo:SetTexture(MEDIA .. "glow"); a.halo:SetSize(330, 330); a.halo:SetPoint("CENTER", 0, 10)
   a.floor = a:CreateTexture(nil, "BACKGROUND", nil, 1); a.floor:SetTexture(MEDIA .. "glow"); a.floor:SetSize(220, 44); a.floor:SetPoint("BOTTOM", 0, 52)
   a.floor:SetVertexColor(0, 0, 0, 0.6)
@@ -1028,6 +1054,31 @@ local function updateArmory()
     b.icon:SetDesaturated(locked and true or false)
     local x = advice[slot]
     if x and x.status == "missing" then b.dot:Show() else b.dot:Hide() end
+    -- Case d'enchantement : l'enchantement posé, ou « + » quand quelque chose d'utile manque
+    local e = b.ench
+    local curId = link and ns.GetEnchantID(link) or 0
+    local missingUseful = x and x.status == "missing"
+    if e and link and (curId > 0 or missingUseful) then
+      if curId > 0 then
+        local en = ns.EnchantByEffect and ns.EnchantByEffect(curId)
+        local tex = en and ((en.item and itemIcon(en.item)) or (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(en.spell)))
+        e.icon:SetTexture(tex or "Interface\\Icons\\INV_Enchant_EssenceMagicLarge"); e.icon:Show(); e.plus:Hide()
+        e.edge:SetVertexColor(0.3, 0.65, 1, 1)
+        e.title = en and ns:EnchantName(en) or "Bonus appliqué"
+        local st = en and ns:EnchantStatsText(en) or ""
+        e.sub = (st ~= "" and st or nil)
+        if x and x.status == "better" and x.best then e.sub = (e.sub and (e.sub .. "\n") or "") .. "Mieux possible : " .. ns:EnchantName(x.best) end
+      else
+        e.icon:Hide(); e.plus:Show(); e.plus:SetTextColor(1, 0.82, 0)
+        e.edge:SetVertexColor(0.45, 0.38, 0.15, 1)
+        local okW, w = pcall(ns.EnchantSlotWord, ns, slot, link)
+        e.title = "Sans " .. ((okW and w) or "enchantement")
+        e.sub = x.best and ("Le meilleur : " .. ns:EnchantName(x.best)) or nil
+      end
+      e:Show()
+    elseif e then
+      e:Hide()
+    end
     local up = best[slot]
     if locked then b.gain:SetText("verrouillé"); b.gain:SetTextColor(rgb(s.muted))
     elseif up then b.gain:SetText(string.format("+%.0f %%", up.pct)); b.gain:SetTextColor(0.3, 1, 0.4)
@@ -1035,6 +1086,36 @@ local function updateArmory()
     if hub.selKey == "slot:" .. slot then b.glow:SetVertexColor(acc[1], acc[2], acc[3], 0.55); b.glow:Show() else b.glow:Hide() end
   end
   a.halo:SetVertexColor(acc[1], acc[2], acc[3], 0.12)
+  if not a.backdropSet then
+    a.backdropSet = true
+    local _, race = UnitRace("player")
+    race = race and race:lower() or ""
+    local atlas = "dressingroom-background-" .. race
+    local okA2, info = pcall(function() return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) end)
+    if okA2 and info and a.backdrop.SetAtlas then
+      a.backdrop:SetAtlas(atlas); a.backdrop:Show()
+      pcall(a.backdropShade.SetGradient, a.backdropShade, "VERTICAL", CreateColor(0, 0, 0, 0.55), CreateColor(0, 0, 0, 0.15))
+      a.backdropShade:Show()
+    else
+      -- Ancien format (4 morceaux : 256×256, 64×256, 256×128, 64×128) de la cabine d'essayage classique
+      local base = "Interface\\DressUpFrame\\DressUpBackground-" .. (select(2, UnitRace("player")) or "Orc")
+      local W, H = a.backdrop:GetWidth(), a.backdrop:GetHeight()
+      if not (ns.isNum(W) and W > 10) then W, H = 360, 380 end
+      local sx, sy = W / 320, H / 384
+      a.backdropParts = a.backdropParts or {}
+      local parts = { { 1, 0, 0, 256, 256 }, { 2, 256, 0, 64, 256 }, { 3, 0, 256, 256, 128 }, { 4, 256, 256, 64, 128 } }
+      for _, pt in ipairs(parts) do
+        local t = a.backdropParts[pt[1]] or a:CreateTexture(nil, "BACKGROUND", nil, -2)
+        a.backdropParts[pt[1]] = t
+        t:SetTexture(base .. pt[1])
+        t:ClearAllPoints(); t:SetPoint("TOPLEFT", a.backdrop, "TOPLEFT", pt[2] * sx, -pt[3] * sy); t:SetSize(pt[4] * sx, pt[5] * sy)
+        t:Show()
+      end
+      a.backdrop:Hide()
+      pcall(a.backdropShade.SetGradient, a.backdropShade, "VERTICAL", CreateColor(0, 0, 0, 0.55), CreateColor(0, 0, 0, 0.15))
+      a.backdropShade:Show()
+    end
+  end
   pcall(a.model.SetUnit, a.model, "player")
   local okP, p = pcall(ns.Progress, ns)
   if okP and p then
