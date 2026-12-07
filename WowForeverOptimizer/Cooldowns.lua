@@ -172,12 +172,18 @@ function ns:AllCooldowns()
     for key, c in pairs(list) do
       rows[#rows + 1] = { who = char:match("^[^-]+") or char, mine = true, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
       seen[(char:match("^[^-]+") or char) .. key] = true
+      seen[((tostring(char):match("^([^%- ]+)")) or char) .. key] = true
     end
   end
+  -- Prénom seul (« Drakotan Hurlesang », « Drakotan-Royaume » → « Drakotan ») : tes personnages ne sont comptés qu'une fois
+  local function first(n) return (tostring(n):match("^([^%- ]+)")) or tostring(n) end
+  local mine = {}
+  for char in pairs(self.db and self.db.cds or {}) do mine[first(char)] = true end
+  for char in pairs(self.MyChars and self:MyChars() or {}) do mine[first(char)] = true end
   for name, m in pairs(self.GuildMembers and self:GuildMembers() or {}) do
     for key, c in pairs(m.cds or {}) do
       local who = name:match("^[^-]+") or name
-      if not seen[who .. key] then
+      if not seen[who .. key] and not (mine[first(name)] and seen[first(name) .. key]) then
         rows[#rows + 1] = { who = who, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
       end
     end
