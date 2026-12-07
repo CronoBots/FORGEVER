@@ -219,6 +219,13 @@ ns.PROF_SPECS = {
     { 9787, "Fabricant d'armes" }, { 9788, "Fabricant d'armures" } },
   ["Ingénierie"] = { { 20219, "Gnome" }, { 20222, "Gobelin" } },
 }
+-- Recettes enseignées uniquement par le maître d'une spécialisation (Requiert … dans le jeu officiel)
+-- clé : sort de la recette ; valeur : sort de la spécialisation
+ns.SPEC_RECIPES = {
+  [10619] = 10656, [10650] = 10656,   -- Gantelets / Cuirasse en écailles de dragon : Écailles de dragon
+  [10630] = 10658, [10632] = 10658,   -- Gantelets de la mer, Casque de feu : Élémentaire
+  [10621] = 10660, [10647] = 10660,   -- Heaume tête-de-loup, Cuirasse à plumes : Tribal
+}
 local function knows(id)
   for _, fn in ipairs({ IsPlayerSpell, IsSpellKnown }) do
     if fn then local ok, k = pcall(fn, id); if ok and k == true then return true end end
@@ -248,7 +255,7 @@ function ns:RecipeSpec(spell, prof)
   local specs = ns.PROF_SPECS[prof or ""]
   if not (specs and spell and self.db) then return nil end
   self.db.recipeSpecReq = self.db.recipeSpecReq or {}
-  local c = self.db.recipeSpecReq[spell]
+  local c = ns.SPEC_RECIPES[spell] or self.db.recipeSpecReq[spell]
   if c == nil then
     c = 0
     if C_TooltipInfo and C_TooltipInfo.GetSpellByID then
@@ -287,7 +294,8 @@ end
 -- Chaque recette « indisponible » alors que ta compétence suffit est bloquée (spécialisation ou autre condition) ;
 -- la raison est la ligne rouge « Requiert … » de l'infobulle officielle du maître.
 function ns:ReadProfessionTrainer()
-  if not (GetNumTrainerServices and GetTrainerServiceInfo and C_TooltipInfo and C_TooltipInfo.GetTrainerService) then return end
+  if not (GetNumTrainerServices and GetTrainerServiceInfo) then return end
+  local hasTip = C_TooltipInfo and C_TooltipInfo.GetTrainerService
   if C_Trainer and C_Trainer.GetTrainerType and Enum and Enum.TrainerType then
     local okT, kind = pcall(C_Trainer.GetTrainerType)
     if okT and kind ~= Enum.TrainerType.Tradeskill then return end
@@ -307,11 +315,13 @@ function ns:ReadProfessionTrainer()
     if ns.isStr(g) then local kindG, _, _, _, _, id = strsplit("-", g); if kindG == "Creature" then npc = tonumber(id) end end
   end
   self.db.trainerOffers = self.db.trainerOffers or {}
-  local offers = npc and { t = time(), s = {} } or nil
+  local offers = npc and { t = time(), s = {}, n = {} } or nil
   local n = GetNumTrainerServices() or 0
   for i = 1, n do
-    local okI, _, _, kind = pcall(GetTrainerServiceInfo, i)
-    local okT, tip = pcall(C_TooltipInfo.GetTrainerService, i)
+    local okI, sname, _, kind = pcall(GetTrainerServiceInfo, i)
+    if offers and okI and ns.isStr(sname) and kind ~= "header" then offers.n[sname] = kind end
+    local okT, tip = false, nil
+    if hasTip then okT, tip = pcall(C_TooltipInfo.GetTrainerService, i) end
     local id = okT and type(tip) == "table" and tonumber(tip.id)
     if id then
       local reason
@@ -329,7 +339,8 @@ function ns:ReadProfessionTrainer()
       elseif okI and (kind == "available" or kind == "used") then self.db.trainerBlocked[id] = nil end
     end
   end
-  if offers and next(offers.s) then self.db.trainerOffers[npc] = offers end
+  -- Maître visité : on garde ce qu'il propose, même s'il n'a rien de neuf pour toi (fenêtre presque vide)
+  if offers and (next(offers.s) or next(offers.n)) then self.db.trainerOffers[npc] = offers end
   if self.RefreshHub then pcall(self.RefreshHub, self, "profs") end
 end
 
@@ -378,7 +389,9 @@ function ns:RecipeTeachers(r, prof, req)
   local list, sure = {}, {}
   for _, t in ipairs(self:ProfTrainers(prof)) do
     local o = offers[t.id]
-    if o and o.s[r.spell] then sure[#sure + 1] = t
+    local sn = o and o.n and r.spell and C_Spell and C_Spell.GetSpellName and select(2, pcall(C_Spell.GetSpellName, r.spell))
+    local offered = o and ((o.s and o.s[r.spell]) or (ns.isStr(sn) and o.n[sn]))
+    if offered then sure[#sure + 1] = t
     elseif (t.spec or nil) == (req or nil) and t.cap >= r.skill and not o then list[#list + 1] = t end
   end
   if #sure > 0 then return sure, true end
