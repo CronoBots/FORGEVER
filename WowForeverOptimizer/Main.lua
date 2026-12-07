@@ -117,7 +117,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     for e in pairs(EVENTS) do pcall(self.RegisterEvent, self, e) end
     pcall(self.RegisterEvent, self, "START_LOOT_ROLL")
     for _, ev in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW", "CHAT_MSG_ADDON", "PLAYER_GUILD_UPDATE",
-      "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "CRAFT_SHOW", "GUILD_TRADESKILL_UPDATE", "GUILD_RECIPE_KNOWN_BY_MEMBERS" }) do pcall(self.RegisterEvent, self, ev) end
+      "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_UPDATE", "CRAFT_SHOW", "CRAFT_UPDATE", "GUILD_TRADESKILL_UPDATE", "GUILD_RECIPE_KNOWN_BY_MEMBERS" }) do pcall(self.RegisterEvent, self, ev) end
     -- Repères : sacs à l'ouverture, fiche du personnage à l'affichage
     if CharacterFrame then CharacterFrame:HookScript("OnShow", function() ns:UpdateCharacterSheet() end) end
     if ContainerFrameUtil_EnumerateContainerFrames then
@@ -193,7 +193,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     if ns.db then pcall(ns.OnGuildMessage, ns, arg1, ...) end
   elseif event == "PLAYER_GUILD_UPDATE" then
     if ns.db and ns.GuildKey() then C_Timer.After(3, function() ns:UpdateMyRecord(); ns:GuildBroadcastMe(5) end) end
-  elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or event == "CRAFT_SHOW" then
+  elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_UPDATE" or event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
+    -- (sur ce client, la liste des recettes arrive souvent juste après l'ouverture : relue à chaque mise à jour)
     if ns.db and not ns._recipeScanPending then
       ns._recipeScanPending = true
       C_Timer.After(1, function() ns._recipeScanPending = nil; pcall(ns.ScanRecipes, ns) end)

@@ -312,7 +312,7 @@ GUILD_TABS.members = function()
       local row = {
         title = ns.ShortName(p.main), titleColor = classColor(r.class), icon = ns.SpecIcon(r) or classIcon(r.class),
         sub = string.format("Niv %s · %s · %s%s%s", r.level or "?", ns.SpecLine(r) or className(r.class), ns.RoleText(r.role or "D"),
-          #profs > 0 and ("  ·  " .. table.concat(profs, ", ")) or "", #alts > 0 and string.format("  ·  |cff9a9a9a+%d reroll%s|r", #alts, #alts > 1 and "s" or "") or ""),
+          #profs > 0 and ("  ·  " .. table.concat(profs, ", ")) or "", ""),
         right = string.format("iLvl %.1f", r.ilvl or 0),
         right2 = (online and online ~= true) and ("|cff4dff66sur " .. ns.ShortName(online) .. "|r") or (rr.rank or ""),
         online = online and true or false, offline = not online,
@@ -326,10 +326,30 @@ GUILD_TABS.members = function()
       tip[#tip + 1] = "Version de l'addon : " .. (r.ver or "?")
       tip[#tip + 1] = "Clic : sa fiche (équipement, métiers, JcJ, harmonisations)"
       row.tipLines = tip
+      -- Rerolls : chacun sa ligne, en retrait sous le personnage principal (avec son niveau, sa spé, en ligne ou non)
+      row._alts = {}
+      for _, n in ipairs(p.chars) do
+        local m = ns:GuildMembers()[n] or {}
+        local ra = roster[n] or {}
+        row._alts[#row._alts + 1] = { indent = 24, title = ns.ShortName(n), titleColor = classColor(m.class), icon = ns.SpecIcon(m) or classIcon(m.class),
+          sub = string.format("Reroll de %s · Niv %s · %s · %s", ns.ShortName(p.main), m.level or "?", ns.SpecLine(m) or className(m.class), ns.RoleText(m.role or "D")),
+          right = m.ilvl and string.format("iLvl %.1f", m.ilvl) or "", right2 = ra.rank or "",
+          online = ra.online and true or false, offline = not ra.online, pct = m.pct, onClick = function() openSheet(n) end, _on = ra.online and true or false,
+          tipLines = { "Reroll de " .. ns.ShortName(p.main), "Version de l'addon : " .. (m.ver or "?"), "Clic : sa fiche" } }
+      end
       list[#list + 1] = row
     end
   end
   table.sort(list, memberSort)
+  -- Rerolls insérés sous leur principal, après le tri
+  do
+    local out = {}
+    for _, row in ipairs(list) do
+      out[#out + 1] = row
+      for _, a in ipairs(row._alts or {}) do out[#out + 1] = a end
+    end
+    list = out
+  end
   local without = {}
   local nOn = 0
   local gameProfs = (ns:GuildDB() or {}).gameProfs or {}

@@ -733,6 +733,25 @@ function ns:AutoScanDone()
   C_Timer.After(0.5, autoNext)
 end
 
+-- Le jeu ne donne les recettes que fenêtre ouverte : si un métier à recettes n'a encore rien partagé,
+-- un message dit simplement de l'ouvrir une fois (au plus une fois par jour)
+local NO_RECIPES = { ["Herboristerie"] = true, ["Dépeçage"] = true, ["Minage"] = false, ["Pêche"] = true, ["Secourisme"] = true, ["Cuisine"] = true }
+function ns:RecipeReminder()
+  if self.opts and self.opts.autoRecipes == false then return end
+  local rec = self:MyChars()[me()]
+  if not rec then return end
+  self.db.recipeHint = self.db.recipeHint or {}
+  local missing = {}
+  for _, p in ipairs(rec.profs or {}) do
+    if p.n and not NO_RECIPES[p.n] and not (rec.recipes and rec.recipes[p.n]) then missing[#missing + 1] = p.n end
+  end
+  if #missing == 0 then return end
+  local key = me() .. "|" .. table.concat(missing, ",")
+  if (self.db.recipeHint[key] or 0) > time() - 86400 then return end
+  self.db.recipeHint[key] = time()
+  ns.Print("Guilde : ouvre une fois ta fenêtre de " .. table.concat(missing, " et de ") .. " pour partager tes recettes avec la guilde (le jeu ne les donne que fenêtre ouverte).")
+end
+
 function ns:AutoScanRecipes(force)
   if not (C_TradeSkillUI and C_TradeSkillUI.OpenTradeSkill and GetProfessions and GetProfessionInfo) then return end
   if self.opts and self.opts.autoRecipes == false then return end
@@ -1294,6 +1313,8 @@ function ns:GuildInit()
   end)
   -- Lecture automatique de tes recettes, une fois l'interface chargée
   C_Timer.After(20, function() if guildName() then pcall(self.AutoScanRecipes, self) end end)
+  -- Métier dont les recettes ne sont toujours pas connues : rappel (une fois par jour) d'ouvrir sa fenêtre
+  C_Timer.After(45, function() if guildName() then pcall(self.RecipeReminder, self) end end)
 end
 
 ---------------------------------------------------------------------------
