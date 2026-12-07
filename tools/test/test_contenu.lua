@@ -121,13 +121,18 @@ local ok = pcall(ns.ShowHub, ns, "ah")
 check(ok and not clean(WFOHubFrame.free._text):find("Erreur"), "page HV avec budget : " .. clean(WFOHubFrame.rows[1] and WFOHubFrame.rows[1].head._text or ""))
 -- Fiche d'instance façon journal : onglets Boss, Quêtes, Butin ; clic sur un boss
 WFOHubFrame.instSel = 2017; WFOHubFrame.instTab = "boss"; WFOHubFrame.instBoss = false; WFOHubFrame.instMine = false
-for _, tab in ipairs({ "quests", "loot" }) do
+for _, tab in ipairs({ "loot" }) do
   WFOHubFrame.instTab = tab
   local ok = pcall(ns.ShowHub, ns, "instances")
   local n = 0
   for _, r in ipairs(WFOHubFrame.rows or {}) do if r._shown and not r.isHead then n = n + 1 end end
   check(ok and n > 0 and not clean(WFOHubFrame.free._text):find("Erreur"), "Stratholme > " .. tab .. " : " .. n .. " lignes")
 end
+-- Onglet Quêtes : journal
+WFOHubFrame.instTab = "quests"; ns:ShowHub("instances")
+local qn = 0
+for _, r in ipairs(WFOHubFrame.instView.questRows) do if r._shown then qn = qn + 1 end end
+check(qn > 0, "Stratholme > quêtes : " .. qn .. " quêtes")
 -- Onglet Boss : journal (boss à gauche, butin à droite) ; clic sur un boss
 WFOHubFrame.instTab = "boss"; ns:ShowHub("instances")
 local v = WFOHubFrame.instView
