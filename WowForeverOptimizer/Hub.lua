@@ -784,7 +784,10 @@ local function makeSlot(parent, slot, side)
   b:SetScript("OnEnter", function(self)
     local l = slotLink(self.slot)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    if l then GameTooltip:SetHyperlink(l) else GameTooltip:AddLine(slotLabel(self.slot) .. " — vide", 1, 1, 1) end
+    -- Pièce portée : infobulle de l'objet porté (pas de comparaison automatique avec… lui-même)
+    local shown = false
+    if l and GameTooltip.SetInventoryItem then shown = pcall(GameTooltip.SetInventoryItem, GameTooltip, "player", self.slot) end
+    if l and not shown then GameTooltip:SetHyperlink(l) elseif not l then GameTooltip:AddLine(slotLabel(self.slot) .. " — vide", 1, 1, 1) end
     GameTooltip:AddLine("Clic : détail · Alt + clic droit : verrouiller · Maj + clic : lien", 0.5, 0.5, 0.5)
     GameTooltip:Show()
   end)
