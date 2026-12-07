@@ -1,4 +1,4 @@
--- Cohérence de l'infobulle : rang, score affiché, amélioration et meilleur objet doivent toujours concorder.
+-- Cohérence de l'infobulle : rang (valeur propre de l'objet), score, amélioration et meilleur objet doivent toujours concorder.
 -- Pour chaque emplacement et chaque spé de la classe : un objet au score plus élevé n'a jamais un rang moins bon,
 -- le rang suit exactement le nombre d'objets au score supérieur, et l'amélioration proposée a bien le gain annoncé.
 dofile("tools/test/test_drakotan.lua")
@@ -19,7 +19,8 @@ for _, key in ipairs(ns:ClassProfileKeys()) do
     local rows = {}
     for _, id in ipairs(sample) do
       local link = "wfo:" .. id
-      local shown = ns:CompareToEquipped(link, key)
+      -- Le rang est la valeur propre de l'objet (sans le toucher déjà porté ni les ensembles)
+      local shown = ns:ScoreItem(link, { profileKey = key, intrinsic = true })
       local r, total, label, best = ns:SlotRank(link, key)
       if ns.isNum(shown) and r then
         checked = checked + 1

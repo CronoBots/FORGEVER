@@ -752,15 +752,15 @@ local function makeSlot(parent, slot, side)
   -- Gain possible, du côté du personnage
   -- Case d'enchantement à côté de la pièce (icône de l'enchantement, « + » s'il manque), comme une armurerie
   local e = CreateFrame("Button", nil, parent.over or parent)
-  e:SetSize(20, 20)
+  e:SetSize(19, 19)
   -- Contour fin (couche du dessous, 1 px plus grande) puis fond sombre par-dessus : une case, pas un carré plein
   e.edge = e:CreateTexture(nil, "BACKGROUND", nil, 0); e.edge:SetPoint("TOPLEFT", -1, 1); e.edge:SetPoint("BOTTOMRIGHT", 1, -1); e.edge:SetTexture(WHITE)
   e.bg = e:CreateTexture(nil, "BACKGROUND", nil, 1); e.bg:SetAllPoints(); e.bg:SetTexture(WHITE); e.bg:SetVertexColor(0.06, 0.07, 0.09, 0.95)
   e.icon = e:CreateTexture(nil, "ARTWORK"); e.icon:SetAllPoints(); e.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  e.plus = text(e, "GameFontHighlight", 12, "bold"); e.plus:SetPoint("CENTER", 0, 1); e.plus:SetText("+")
-  if side == "left" then e:SetPoint("LEFT", b, "RIGHT", 6, 0)
-  elseif side == "right" then e:SetPoint("RIGHT", b, "LEFT", -6, 0)
-  else e:SetPoint("BOTTOM", b, "TOP", 0, 5) end
+  e.plus = text(e, "GameFontHighlight", 11, "bold"); e.plus:SetPoint("CENTER", 0, 1); e.plus:SetText("+")
+  if side == "left" then e:SetPoint("BOTTOMLEFT", b, "BOTTOMRIGHT", 3, 0)
+  elseif side == "right" then e:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", -3, 0)
+  else e:SetPoint("BOTTOM", b, "TOP", 0, 3) end
   e:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(self.title or "", 1, 1, 1)
@@ -983,35 +983,84 @@ local function drawTalentGrid(g, trees, cmp)
   end
 end
 
+-- Fond de la cabine d'essayage du jeu (image 318×383 en quatre morceaux), à la hauteur du cadre, centré et rogné
+local DRESS_PIECES = { { 0, 0, 256, 255, 1, 255 / 256 }, { 256, 0, 62, 255, 62 / 64, 255 / 256 },
+  { 0, -255, 256, 128, 1, 1 }, { 256, -255, 62, 128, 62 / 64, 1 } }
+local DRESS_ALT = { Gnome = "Dwarf", Troll = "Orc", Goblin = "Orc", Worgen = "Human" }
+local PANEL_RGB = { 0.045, 0.045, 0.055 }
+local function raceBackdrop(parent, H)
+  local clip = CreateFrame("Frame", nil, parent)
+  clip:SetPoint("TOPLEFT", 3, -3); clip:SetPoint("BOTTOMRIGHT", -3, 3)
+  clip:SetFrameLevel((parent:GetFrameLevel() or 1) + 1)
+  if clip.SetClipsChildren then pcall(clip.SetClipsChildren, clip, true) end
+  local h = math.max(1, H - 6)
+  local sc = h / 383
+  local pic = CreateFrame("Frame", nil, clip); pic:SetSize(318 * sc, h); pic:SetPoint("CENTER")
+  local tex = {}
+  local function load(name)
+    local ok = true
+    for k, pp in ipairs(DRESS_PIECES) do
+      local t = tex[k] or pic:CreateTexture(nil, "BACKGROUND"); tex[k] = t
+      if t:SetTexture("Interface\\DressUpFrame\\DressUpBackground-" .. name .. k) == false then ok = false end
+      t:SetSize(pp[3] * sc, pp[4] * sc); t:SetPoint("TOPLEFT", pp[1] * sc, pp[2] * sc); t:SetTexCoord(0, pp[5], 0, pp[6])
+    end
+    return ok
+  end
+  local race = UnitRace and select(2, UnitRace("player")) or "Human"
+  if not load(race or "Human") and DRESS_ALT[race] then load(DRESS_ALT[race]) end
+  -- Assombri, fondu en bas et en haut dans le fond du cadre (nom lisible, pas de bord net)
+  local ov = CreateFrame("Frame", nil, clip); ov:SetAllPoints(); ov:SetFrameLevel(pic:GetFrameLevel() + 1)
+  local shade = ov:CreateTexture(nil, "BACKGROUND"); shade:SetAllPoints(); pcall(shade.SetColorTexture, shade, 0, 0, 0, 0.42)
+  local r, g, b = PANEL_RGB[1], PANEL_RGB[2], PANEL_RGB[3]
+  local fade = ov:CreateTexture(nil, "ARTWORK"); fade:SetPoint("BOTTOMLEFT"); fade:SetPoint("BOTTOMRIGHT"); fade:SetHeight(h * 0.38)
+  pcall(fade.SetColorTexture, fade, 1, 1, 1, 1)
+  if not (CreateColor and pcall(fade.SetGradient, fade, "VERTICAL", CreateColor(r, g, b, 1), CreateColor(r, g, b, 0))) then fade:Hide() end
+  local STOPS = { { 0, 0.92 }, { 18, 0.85 }, { 38, 0.6 }, { 62, 0.25 }, { 90, 0 } }
+  for k = 1, #STOPS - 1 do
+    local y1, a1, y2, a2 = STOPS[k][1], STOPS[k][2], STOPS[k + 1][1], STOPS[k + 1][2]
+    local t = ov:CreateTexture(nil, "ARTWORK"); pcall(t.SetColorTexture, t, 1, 1, 1, 1)
+    t:SetPoint("TOPLEFT", 0, -y1); t:SetPoint("TOPRIGHT", 0, -y1); t:SetHeight(y2 - y1)
+    if not (CreateColor and pcall(t.SetGradient, t, "VERTICAL", CreateColor(r, g, b, a2), CreateColor(r, g, b, a1))) then pcall(t.SetColorTexture, t, r, g, b, (a1 + a2) / 2) end
+  end
+  return clip
+end
+
 local function buildArmory(f)
   local a = CreateFrame("Frame", nil, f.body)
   a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
   a:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", -(DETAIL_W + DETAIL_GAP), 0)
-  -- Présentation façon armurerie : en-tête (nom, niveau, spé), cadre sombre, décor de la race entre les
-  -- deux colonnes de pièces, personnage en grand, armes en bas sur le décor
-  a.panel = a:CreateTexture(nil, "BACKGROUND", nil, -4); a.panel:SetAllPoints(); a.panel:SetTexture(WHITE)
-  a.panel:SetVertexColor(0.035, 0.04, 0.05, 0.85)
+  -- Cadre du personnage, taille fixe (350 × 481 au plus), centré : décor de la race sur tout le cadre, personnage,
+  -- pièces de 38 px en deux colonnes, armes en bas, case d'enchantement de 19 px à côté de chaque pièce
+  local H = a:GetHeight()
+  if not (ns.isNum(H) and H > 200) then H = 481 end
+  H = math.min(481, H - 18)
+  local box = CreateFrame("Frame", nil, a)
+  box:SetSize(350, H); box:SetPoint("TOP", a, "TOP", 0, 0)
+  a.box = box
+  a.panel = box:CreateTexture(nil, "BACKGROUND", nil, -4); a.panel:SetAllPoints(); a.panel:SetTexture(WHITE)
+  a.panel:SetVertexColor(PANEL_RGB[1], PANEL_RGB[2], PANEL_RGB[3], 0.97)
   a.panelEdge = {}
   for k, pt in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 }, { "TOPLEFT", "BOTTOMLEFT", 1, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 1, nil } }) do
-    local t = a:CreateTexture(nil, "BORDER"); t:SetTexture(WHITE); t:SetPoint(pt[1]); t:SetPoint(pt[2])
+    local t = box:CreateTexture(nil, "BORDER"); t:SetTexture(WHITE); t:SetPoint(pt[1]); t:SetPoint(pt[2])
     if pt[3] then t:SetWidth(pt[3]) else t:SetHeight(pt[4]) end
     a.panelEdge[k] = t
   end
-  a.header = text(a, "GameFontNormal", 14, "medium"); a.header:SetPoint("TOP", 0, -8); a.header:SetJustifyH("CENTER")
-  a.backdrop = a:CreateTexture(nil, "BACKGROUND", nil, -2)
-  a.backdrop:SetPoint("TOPLEFT", 66, -32); a.backdrop:SetPoint("BOTTOMRIGHT", -66, 8)
-  a.backdropShade = a:CreateTexture(nil, "BACKGROUND", nil, -1)
-  a.backdropShade:SetAllPoints(a.backdrop); a.backdropShade:SetTexture(WHITE)
-  a.halo = a:CreateTexture(nil, "BACKGROUND"); a.halo:Hide()
-  a.floor = a:CreateTexture(nil, "BACKGROUND", nil, 1); a.floor:Hide()
-  local m = CreateFrame("DressUpModel", nil, a)
-  m:SetPoint("TOPLEFT", 66, -32); m:SetPoint("BOTTOMRIGHT", -66, 60)
-  m:EnableMouse(true)
-  m.facing = 0
-  -- Glisser pour tourner le personnage
+  a.bg = raceBackdrop(box, H)
+  local top = CreateFrame("Frame", nil, box); top:SetAllPoints(); top:SetFrameLevel(a.bg:GetFrameLevel() + 4)
+  a.header = text(top, "GameFontNormal", 13, "medium"); a.header:SetPoint("TOP", 0, -10); a.header:SetJustifyH("CENTER")
+  local m = CreateFrame("DressUpModel", nil, box)
+  m:SetPoint("TOPLEFT", 58, -40); m:SetPoint("BOTTOMRIGHT", -58, 60)
+  m:SetFrameLevel(a.bg:GetFrameLevel() + 4)
+  m:EnableMouse(true); pcall(m.EnableMouseWheel, m, true)
+  m.facing, m.zoom = 0, 0
+  -- Glisser pour tourner le personnage, molette pour zoomer
   m:SetScript("OnMouseDown", function(self) self.dragX = GetCursorPosition() end)
   m:SetScript("OnMouseUp", function(self) self.dragX = nil end)
   m:SetScript("OnHide", function(self) self.dragX = nil end)
+  m:SetScript("OnMouseWheel", function(self, delta)
+    self.zoom = math.max(0, math.min(0.9, (self.zoom or 0) + delta * 0.1))
+    pcall(self.SetPortraitZoom, self, self.zoom)
+  end)
   m:SetScript("OnUpdate", function(self)
     if not self.dragX then return end
     local x = GetCursorPosition()
@@ -1020,31 +1069,29 @@ local function buildArmory(f)
     pcall(self.SetFacing, self, self.facing)
   end)
   a.model = m
-  a.summary = text(a, "GameFontHighlightSmall", 11, "medium"); a.summary:SetPoint("BOTTOMRIGHT", a.backdrop, "BOTTOMRIGHT", -8, 6); a.summary:SetJustifyH("RIGHT")
+  a.summary = text(a, "GameFontHighlightSmall", 11, "medium"); a.summary:SetPoint("TOP", box, "BOTTOM", 0, -4); a.summary:SetJustifyH("CENTER")
+  a.halo = box:CreateTexture(nil, "BACKGROUND"); a.halo:Hide()
+  a.floor = box:CreateTexture(nil, "BACKGROUND"); a.floor:Hide()
+  a.backdrop = box:CreateTexture(nil, "BACKGROUND"); a.backdrop:Hide()
   a.slots = {}
-  a.over = CreateFrame("Frame", nil, a)
-  a.over:SetAllPoints(a)
-  a.over:SetFrameLevel((m:GetFrameLevel() or 1) + 5)
-  for _, slot in ipairs(ARMORY_LEFT) do a.slots[slot] = makeSlot(a, slot, "left") end
-  for _, slot in ipairs(ARMORY_RIGHT) do a.slots[slot] = makeSlot(a, slot, "right") end
-  for _, slot in ipairs(ARMORY_BOTTOM) do a.slots[slot] = makeSlot(a, slot, "bottom") end
-  -- Placement selon la hauteur disponible : pièces de 44 px, écart réparti sur la colonne
-  a.layout = function()
-    local H = a:GetHeight()
-    if not (ns.isNum(H) and H > 200) then H = 470 end
-    local size = 44
-    local step = math.max(size + 2, math.min(58, (H - 32 - 10) / 8))
-    for i, slot in ipairs(ARMORY_LEFT) do
-      local b = a.slots[slot]; b:SetSize(size, size); b:ClearAllPoints(); b:SetPoint("TOPLEFT", a, "TOPLEFT", 10, -32 - (i - 1) * step)
-    end
-    for i, slot in ipairs(ARMORY_RIGHT) do
-      local b = a.slots[slot]; b:SetSize(size, size); b:ClearAllPoints(); b:SetPoint("TOPRIGHT", a, "TOPRIGHT", -10, -32 - (i - 1) * step)
-    end
-    for i, slot in ipairs(ARMORY_BOTTOM) do
-      local b = a.slots[slot]; b:SetSize(size, size); b:ClearAllPoints(); b:SetPoint("BOTTOM", a, "BOTTOM", (i - 2) * 64, 14)
-    end
+  box.over = CreateFrame("Frame", nil, box)
+  box.over:SetAllPoints(box)
+  box.over:SetFrameLevel((m:GetFrameLevel() or 1) + 5)
+  a.over = box.over
+  for _, slot in ipairs(ARMORY_LEFT) do a.slots[slot] = makeSlot(box, slot, "left") end
+  for _, slot in ipairs(ARMORY_RIGHT) do a.slots[slot] = makeSlot(box, slot, "right") end
+  for _, slot in ipairs(ARMORY_BOTTOM) do a.slots[slot] = makeSlot(box, slot, "bottom") end
+  local step = math.min(46, math.max(40, (H - 40 - 60) / 7.2))
+  for i, slot in ipairs(ARMORY_LEFT) do
+    local b = a.slots[slot]; b:SetSize(38, 38); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -40 - (i - 1) * step)
   end
-  a.layout()
+  for i, slot in ipairs(ARMORY_RIGHT) do
+    local b = a.slots[slot]; b:SetSize(38, 38); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, -40 - (i - 1) * step)
+  end
+  for i, slot in ipairs(ARMORY_BOTTOM) do
+    local b = a.slots[slot]; b:SetSize(38, 38); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("BOTTOM", box, "BOTTOM", (i - 2) * 46, 14)
+  end
+  a.layout = function() end
   a:Hide()
   return a
 end
@@ -1088,14 +1135,14 @@ local function updateArmory()
         local en = ns.EnchantByEffect and ns.EnchantByEffect(curId)
         local tex = en and ((en.item and itemIcon(en.item)) or (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(en.spell)))
         e.icon:SetTexture(tex or "Interface\\Icons\\INV_Enchant_EssenceMagicLarge"); e.icon:Show(); e.plus:Hide()
-        e.edge:SetVertexColor(0.3, 0.65, 1, 1)
+        e.edge:SetVertexColor(0.28, 0.25, 0.20, 0.9)
         e.title = en and ns:EnchantName(en) or "Bonus appliqué"
         local st = en and ns:EnchantStatsText(en) or ""
         e.sub = (st ~= "" and st or nil)
         if x and x.status == "better" and x.best then e.sub = (e.sub and (e.sub .. "\n") or "") .. "Mieux possible : " .. ns:EnchantName(x.best) end
       else
-        e.icon:Hide(); e.plus:Show(); e.plus:SetTextColor(1, 0.82, 0)
-        e.edge:SetVertexColor(0.45, 0.38, 0.15, 1)
+        e.icon:Hide(); e.plus:Show(); e.plus:SetTextColor(0.85, 0.7, 0.35)
+        e.edge:SetVertexColor(0.28, 0.25, 0.20, 0.9)
         local okW, w = pcall(ns.EnchantSlotWord, ns, slot, link)
         e.title = "Sans " .. ((okW and w) or "enchantement")
         e.sub = x.best and ("Le meilleur : " .. ns:EnchantName(x.best)) or nil
@@ -1110,44 +1157,13 @@ local function updateArmory()
     else b.gain:SetText(""); b.gainBg:Hide() end
     if hub.selKey == "slot:" .. slot then b.glow:SetVertexColor(acc[1], acc[2], acc[3], 0.55); b.glow:Show() else b.glow:Hide() end
   end
-  if a.layout then a.layout() end
   for _, t in ipairs(a.panelEdge or {}) do t:SetVertexColor(rgb(s.border)) end
   local _, cls = UnitClass("player")
   local cc = (C_ClassColor and C_ClassColor.GetClassColor and cls and C_ClassColor.GetClassColor(cls)) or nil
   local spec = (ns:GetProfile() or {}).name or ""
-  spec = spec:gsub("^[^–-]+[–-]%s*", "")
-  a.header:SetText(string.format("%s%s|r   |cffd8d8d8Niveau %d  ·  %s|r", cc and ("|cff%02x%02x%02x"):format(math.floor(cc.r * 255), math.floor(cc.g * 255), math.floor(cc.b * 255)) or "|cffffd100",
-    UnitName("player") or "", UnitLevel("player") or 0, spec))
-  if not a.backdropSet then
-    a.backdropSet = true
-    local _, race = UnitRace("player")
-    race = race and race:lower() or ""
-    local atlas = "dressingroom-background-" .. race
-    local okA2, info = pcall(function() return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) end)
-    if okA2 and info and a.backdrop.SetAtlas then
-      a.backdrop:SetAtlas(atlas); a.backdrop:Show()
-      pcall(a.backdropShade.SetGradient, a.backdropShade, "VERTICAL", CreateColor(0, 0, 0, 0.55), CreateColor(0, 0, 0, 0.15))
-      a.backdropShade:Show()
-    else
-      -- Ancien format (4 morceaux : 256×256, 64×256, 256×128, 64×128) de la cabine d'essayage classique
-      local base = "Interface\\DressUpFrame\\DressUpBackground-" .. (select(2, UnitRace("player")) or "Orc")
-      local W, H = a.backdrop:GetWidth(), a.backdrop:GetHeight()
-      if not (ns.isNum(W) and W > 10) then W, H = 360, 380 end
-      local sx, sy = W / 320, H / 384
-      a.backdropParts = a.backdropParts or {}
-      local parts = { { 1, 0, 0, 256, 256 }, { 2, 256, 0, 64, 256 }, { 3, 0, 256, 256, 128 }, { 4, 256, 256, 64, 128 } }
-      for _, pt in ipairs(parts) do
-        local t = a.backdropParts[pt[1]] or a:CreateTexture(nil, "BACKGROUND", nil, -2)
-        a.backdropParts[pt[1]] = t
-        t:SetTexture(base .. pt[1])
-        t:ClearAllPoints(); t:SetPoint("TOPLEFT", a.backdrop, "TOPLEFT", pt[2] * sx, -pt[3] * sy); t:SetSize(pt[4] * sx, pt[5] * sy)
-        t:Show()
-      end
-      a.backdrop:Hide()
-      pcall(a.backdropShade.SetGradient, a.backdropShade, "VERTICAL", CreateColor(0, 0, 0, 0.55), CreateColor(0, 0, 0, 0.15))
-      a.backdropShade:Show()
-    end
-  end
+  local dash = spec:find(" – ", 1, true)
+  if dash then spec = spec:sub(dash + #" – ") end
+  a.header:SetText(string.format("|cffffd100%s|r  |cffb0b0b0Niveau %d  ·  %s|r", UnitName("player") or "", UnitLevel("player") or 0, spec))
   pcall(a.model.SetUnit, a.model, "player")
   local okP, p = pcall(ns.Progress, ns)
   if okP and p then
