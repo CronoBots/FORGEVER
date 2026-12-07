@@ -969,6 +969,8 @@ local function handle(sender, kind, payload)
     end
   elseif kind == "E" then
     onEvent(d, sender, payload)
+  elseif (kind == "T" or kind == "C") and ns.GuildTaskMessage then
+    ns:GuildTaskMessage(d, sender, kind, payload)
   elseif kind == "O" then
     -- Rang des officiers : accepté seulement du maître de guilde (rang 0 dans la liste de la guilde)
     local r = ns:GuildRoster()[sender]
@@ -989,6 +991,7 @@ local function handle(sender, kind, payload)
         local s = e.signups and e.signups[me()]
         if s and (e.date or 0) > t0 - 3600 then send("S", e.id .. "^" .. s.st .. "^" .. (s.role or "D") .. "^" .. (s.char or me()) .. "^" .. (s.t or 0)) end
       end
+      if ns.GuildTasksResend then pcall(ns.GuildTasksResend, ns, d) end
     end)
   end
   ns:RefreshHub("guild")

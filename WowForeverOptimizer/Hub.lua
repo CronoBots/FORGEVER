@@ -46,17 +46,22 @@ local NAV = {
 }
 -- Mode « guilde seulement » : un menu à part, rien de l'optimiseur (onglets de la guilde en pages du menu)
 local GUILD_NAV = {
-  { section = "Guilde" },
-  { "g:overview", "Vue d'ensemble", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
-  { "g:members", "Membres", "Interface\\Icons\\Achievement_Character_Orc_Male" },
-  { "g:gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
-  { "g:crafts", "Artisans", "Interface\\Icons\\Trade_BlackSmithing" },
-  { "g:att", "Accès", "Interface\\Icons\\INV_Misc_Key_03" },
-  { "g:events", "Raids", "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
-  { "g:bank", "Banque", "Interface\\Icons\\INV_Misc_Bag_08" },
-  { "g:me", "Ma fiche", "Interface\\Icons\\INV_Misc_Note_02" },
+  { section = "Ma guilde" },
+  { "g:overview", "Vue d'ensemble", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "En ligne, prochaine sortie, composition" },
+  { "g:members", "Membres", "Interface\\Icons\\Achievement_Character_Orc_Male", desc = "Personnages, rerolls, rôles, iLvl" },
+  { "g:me", "Ma fiche", "Interface\\Icons\\INV_Misc_Note_02", desc = "Ton rôle et ce que la guilde voit de toi" },
+  { section = "Sorties" },
+  { "g:events", "Raids et sorties", "Interface\\Icons\\INV_Misc_Head_Dragon_01", desc = "Inscriptions et disponibilités" },
+  { "g:att", "Accès", "Interface\\Icons\\INV_Misc_Key_03", desc = "Clés et harmonisations de chacun" },
+  { "g:gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06", desc = "Niveau d'équipement par rôle" },
+  { "g:tasks", "Effort de guilde", "Interface\\Icons\\INV_Misc_Herb_BlackLotus", desc = "Tâches des officiers et parts de chacun" },
+  { section = "Artisanat" },
+  { "g:crafts", "Artisans", "Interface\\Icons\\Trade_BlackSmithing", desc = "Qui fabrique quoi, par métier" },
+  { "g:specs", "Spécialités", "Interface\\Icons\\Trade_Engineering", desc = "Spécialisations de métier" },
+  { "g:cds", "Recharges", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Transmutations, étoffes : prêtes ou non" },
+  { "g:bank", "Banque", "Interface\\Icons\\INV_Misc_Bag_08", desc = "Contenu, historique, dons" },
   { section = "Addon" },
-  { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01" },
+  { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01", desc = "Utilisation, alertes, icône" },
 }
 local function guildOnly() return ns.db and ns.db.usageMode == "guild" end
 ns.GuildOnlyMode = guildOnly
@@ -1547,8 +1552,10 @@ local function build()
   if guildOnly() then
     for _, n in ipairs(GUILD_NAV) do navList[#navList + 1] = n end
   else
+    local noGuild = ns.UsageMode and ns:UsageMode() == "gear"
     for _, n in ipairs(NAV) do
-      if n.section or ((not n.hunter or myClass == "HUNTER") and not hidden[n[1]]) then navList[#navList + 1] = n end
+      if n.section == "Compte et guilde" and noGuild then navList[#navList + 1] = { section = "Compte" }
+      elseif n.section or ((not n.hunter or myClass == "HUNTER") and not hidden[n[1]] and not (noGuild and n[1] == "guild")) then navList[#navList + 1] = n end
     end
   end
   -- Retire les titres de section restés sans page
@@ -1561,6 +1568,13 @@ local function build()
   local secH = 20
   local rowH = math.max(22, math.min(31, math.floor((avail - sections * secH) / pages)))
   if rowH >= 29 then secH = 26 end
+  -- Peu de pages (guilde seulement, pages masquées) : lignes sur deux niveaux, nom + description, pour remplir
+  -- le menu sans le laisser à moitié vide
+  local rich = false
+  if guildOnly() or math.floor((avail - sections * 30) / pages) >= 46 then
+    local rh = math.floor((avail - sections * 30) / pages)
+    if rh >= 40 then rich, secH, rowH = true, 30, math.min(54, rh) end
+  end
   local list = CreateFrame("Frame", nil, nav)
   list:SetPoint("TOPLEFT", 0, -8); list:SetPoint("BOTTOMRIGHT", 0, 46)
   if list.SetClipsChildren then list:SetClipsChildren(true) end
@@ -1588,6 +1602,23 @@ local function build()
       b.bar:SetPoint("TOPLEFT", -8, -3); b.bar:SetPoint("BOTTOMLEFT", -8, 3); b.bar:Hide()
       b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(18, 18); b.icon:SetPoint("LEFT", 12, 0); b.icon:SetTexture(n[3]); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
       b.label = text(b, "GameFontHighlight", 13, "medium"); b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0); b.label:SetText(n[2])
+      b.desc = false
+      if rich then
+        b.icon:SetSize(26, 26)
+        b.label:ClearAllPoints(); b.label:SetPoint("BOTTOMLEFT", b.icon, "RIGHT", 10, 1)
+        local d = n.desc or ({ home = "Résumé et priorités", gear = "Ton personnage et ses pièces", upgrades = "Meilleures pièces à obtenir",
+          progress = "Avancement vers le meilleur", talents = "Arbres et builds conseillés", trainer = "Sorts que tu peux apprendre",
+          pet = "Familiers et techniques", lookup = "Tous les objets du jeu", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
+          ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin, quêtes", rares = "Où et quand", attune = "Clés et quêtes d'accès",
+          upcoming = "Ce qui arrive bientôt", profs = "Recettes et coûts", pvp = "Rang et récompenses", chars = "Tous tes personnages",
+          guild = "Membres, artisans, raids", settings = "Utilisation, alertes" })[n[1]]
+        if d then
+          b.desc = text(b, "GameFontHighlightSmall", 10); b.desc:SetPoint("TOPLEFT", b.icon, "RIGHT", 10, -2); b.desc:SetText(d)
+          b.desc:SetWidth(NAV_W - 16 - 58); b.desc:SetWordWrap(false)
+        else
+          b.label:ClearAllPoints(); b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0)
+        end
+      end
       b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(28, 18); b.badge:SetPoint("RIGHT", -8, 0)
       b.badge.box = roundRect(b.badge, "ARTWORK", 0, 9)
       b.badge.text = text(b.badge, "GameFontHighlightSmall", 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
@@ -1694,7 +1725,10 @@ end
 ---------------------------------------------------------------------------
 function ns.StyleNavButton(b)
   local s, a = skin(), accent()
-  local on = hub.page == b.key or (hub.page == "guild" and b.key == "g:" .. tostring(hub.gtab))
+  local gk = tostring(hub.gtab)
+  if gk == "crafts" then gk = ({ spec = "specs", cd = "cds" })[hub.gCraftView or "list"] or "crafts" end
+  local on = hub.page == b.key or (hub.page == "guild" and b.key == "g:" .. gk)
+  if b.desc then b.desc:SetTextColor(rgb(s.muted)); b.desc:SetAlpha((on or b.hover) and 1 or 0.8) end
   if on then b.bg:SetColor(rgb(s.hover)); b.bg:SetShown(true)
   elseif b.hover then b.bg:SetColor(rgb(s.hover, 0.55)); b.bg:SetShown(true)
   else b.bg:SetShown(false) end
@@ -2876,7 +2910,16 @@ PAGE_FUNCS.settings = function()
     section("Guilde", { "autoRecipes", "cdAlert", "minimap" })
     return showRows(list)
   end
-  for _, sec in ipairs(OPTION_SECTIONS) do section(sec[1], sec[2]) end
+  local gearOnly = ns:UsageMode() == "gear"
+  for _, sec in ipairs(OPTION_SECTIONS) do
+    local keys = {}
+    for _, k in ipairs(sec[2]) do
+      -- Équipement seulement : pas d'options de partage avec la guilde
+      if not (gearOnly and (k == "autoRecipes" or k == "rareShare")) then keys[#keys + 1] = k end
+      used[k] = true
+    end
+    section(sec[1], keys)
+  end
   -- Options ajoutées plus tard dans Options.lua sans section : « Autres »
   local rest = {}
   for _, def in ipairs(ns.OPTION_LABELS or {}) do if not used[def[1]] then rest[#rest + 1] = def[1] end end
@@ -2885,7 +2928,7 @@ PAGE_FUNCS.settings = function()
   local pageRows = {}
   for _, n in ipairs(NAV) do
     local key = n[1]
-    if key and key ~= "home" and key ~= "settings" and (q == "" or ns.Fold(n[2]):find(q, 1, true)) then
+    if key and key ~= "home" and key ~= "settings" and not (gearOnly and key == "guild") and (q == "" or ns.Fold(n[2]):find(q, 1, true)) then
       local hiddenNow = ns.db.hiddenPages and ns.db.hiddenPages[key]
       pageRows[#pageRows + 1] = { key = "page:" .. key, title = n[2], quality = 1, icon = n[3], toggle = not hiddenNow,
         sub = "Afficher cette page dans le menu",
@@ -2969,7 +3012,7 @@ end
 ---------------------------------------------------------------------------
 -- Onglets de la guilde : l'essentiel d'abord ; « Raids » regroupe sorties et disponibilités, l'export est dans la vue d'ensemble
 local GTABS = { { "overview", "Vue d'ensemble" }, { "members", "Membres" }, { "gear", "Équipement" }, { "crafts", "Artisans" },
-  { "att", "Accès" }, { "events", "Raids" }, { "bank", "Banque" }, { "me", "Ma fiche" } }
+  { "att", "Accès" }, { "events", "Raids" }, { "tasks", "Effort de guilde" }, { "bank", "Banque" }, { "me", "Ma fiche" } }
 local STATUS = { Y = "|cff00ff00Présent|r", M = "|cffffd100Peut-être|r", N = "|cffff4040Absent|r" }
 local NEXT_STATUS = { Y = "M", M = "N", N = "Y" }
 
@@ -3454,6 +3497,75 @@ GUILD_TABS.events = function()
     }
   end
   return list, "Aucune sortie prévue." .. (ns:IsOfficer() and " Crée-en une avec le bouton « Nouvelle sortie »." or " Les officiers peuvent en créer.")
+end
+
+-- Effort de guilde : tâches publiées par les officiers, avancement et part de chacun
+local function bar(pct, w)
+  w = w or 20
+  local n = math.floor(math.max(0, math.min(1, pct)) * w + 0.5)
+  return "|cff4dff66" .. string.rep("|", n) .. "|r|cff3a3a3a" .. string.rep("|", w - n) .. "|r"
+end
+local function taskPopup(t)
+  local myName = ns.GuildFullName(UnitName("player"))
+  local cur = ((t.contrib or {})[myName] or {}).n or 0
+  local have = 0
+  if t.item and GetItemCount then local ok, c = pcall(GetItemCount, t.item, true); have = ok and tonumber(c) or 0 end
+  StaticPopupDialogs.WFO_TASK_PART = {
+    text = "« " .. t.title .. " »\n\nCombien en as-tu apporté en tout ?" .. (t.item and ("\n|cff9a9a9a(tu en as " .. have .. " sur toi et en banque)|r") or ""),
+    button1 = "Valider", button2 = CANCEL or "Annuler", hasEditBox = true, editBoxWidth = 120,
+    OnShow = function(self) local eb = self.editBox or self.EditBox; if eb then eb:SetText(tostring(cur > 0 and cur or (have > 0 and have or ""))); eb:HighlightText() end end,
+    OnAccept = function(self) local eb = self.editBox or self.EditBox; ns:GuildSetContribution(t.id, eb and eb:GetText()) end,
+    EditBoxOnEnterPressed = function(self) ns:GuildSetContribution(t.id, self:GetText()); self:GetParent():Hide() end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+  }
+  StaticPopup_Show("WFO_TASK_PART")
+end
+GUILD_TABS.tasks = function()
+  local list = {}
+  local myName = ns.GuildFullName(UnitName("player"))
+  local open, done = {}, {}
+  for _, t in pairs(ns:GuildTasks()) do
+    if (t.state or 0) == 0 then open[#open + 1] = t elseif t.state == 1 and (t.t or 0) > time() - 14 * 86400 then done[#done + 1] = t end
+  end
+  table.sort(open, function(a, b) return (a.t or 0) > (b.t or 0) end)
+  table.sort(done, function(a, b) return (a.t or 0) > (b.t or 0) end)
+  local officer = ns:IsOfficer()
+  local function row(t, closed)
+    local sum, who = ns:TaskProgress(t)
+    local goal = math.max(1, t.goal or 1)
+    local pct = sum / goal
+    local top = {}
+    for i = 1, math.min(3, #who) do top[i] = ns.ShortName(who[i].who) .. " " .. who[i].n end
+    local mine = ((t.contrib or {})[myName] or {}).n or 0
+    local tip = {}
+    for _, w in ipairs(who) do tip[#tip + 1] = ns.ShortName(w.who) .. " : " .. w.n end
+    if #tip == 0 then tip[1] = "Personne n'a encore participé." end
+    if not closed then tip[#tip + 1] = "|cff9a9a9aClic : indiquer ta part|r" end
+    if officer and not closed then tip[#tip + 1] = "|cffffd100Clic droit : terminer ou supprimer la tâche|r" end
+    local icon = "Interface\\Icons\\INV_Misc_Note_06"
+    if t.item then local ok, ic = pcall(function() return (C_Item and C_Item.GetItemIconByID or GetItemIcon)(t.item) end); if ok and ic then icon = ic end end
+    list[#list + 1] = {
+      key = "task:" .. t.id, title = t.title, quality = closed and 0 or (pct >= 1 and 2 or 1), icon = icon,
+      sub = bar(pct) .. string.format("  %d / %d  (%.0f %%)", sum, goal, math.min(999, pct * 100))
+        .. (#top > 0 and ("  ·  " .. table.concat(top, ", ")) or "") .. "  ·  par " .. ns.ShortName(t.by or "?"),
+      right = closed and "|cff4dff66Terminée|r" or (mine > 0 and ("|cff4dff66Ta part : " .. mine .. "|r") or "|cff9a9a9aPas encore participé|r"),
+      right2 = (not closed) and "clic : ta part" or nil,
+      onClick = (not closed) and function() taskPopup(t) end or nil,
+      onRightClick = (officer and not closed) and function()
+        StaticPopupDialogs.WFO_TASK_ADMIN = { text = "Tâche « %s »", button1 = "Terminée", button2 = CANCEL or "Annuler", button3 = "Supprimer",
+          OnAccept = function() ns:GuildSetTaskState(t.id, 1) end, OnAlt = function() ns:GuildSetTaskState(t.id, 2) end,
+          timeout = 0, whileDead = true, hideOnEscape = true }
+        StaticPopup_Show("WFO_TASK_ADMIN", t.title)
+      end or nil,
+      tipLines = tip,
+    }
+  end
+  if #open > 0 then list[#list + 1] = { header = "En cours" } end
+  for _, t in ipairs(open) do row(t, false) end
+  if #done > 0 then list[#list + 1] = { header = "Terminées ces 14 derniers jours" } end
+  for _, t in ipairs(done) do row(t, true) end
+  return list, "Aucune tâche en cours." .. (officer and " Crée-en une avec « + Nouvelle tâche » : par exemple farmer des plantes, trouver un patron rare, réunir des composants."
+    or " Les officiers peuvent en publier (plantes à farmer, patrons rares à trouver…).")
 end
 
 -- Classe d'un membre (fiche de l'addon ou liste de guilde)
@@ -4647,7 +4759,7 @@ PAGE_FUNCS.guild = function()
     if hub.gFilter then
       toolButton(x + 2, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
     end
-  elseif tab == "crafts" then
+  elseif tab == "crafts" and not guildOnly() then
     for i, v in ipairs({ { "list", "Par métier" }, { "spec", "Spécialités" }, { "cd", "Recharges" } }) do
       toolButton(x + i, v[2], 90, function() hub.gCraftView = v[1]; hub.query = nil; resetScroll(); ns:ShowHub("guild") end, (hub.gCraftView or "list") == v[1])
     end
@@ -4658,6 +4770,10 @@ PAGE_FUNCS.guild = function()
     toolButton(x + 2, "Disponibilités", 100, function() hub.gEvView = "avail"; resetScroll(); ns:ShowHub("guild") end, hub.gEvView == "avail")
     if ns:IsOfficer() then toolButton(x + 3, "+ Nouvelle sortie", 120, function()
       editPopup("WFO_GUILD_EVENT", "Nouvelle sortie : raid, jour, heure, note\nEx. : MC samedi 21h Sur Discord · BWL 19/12 20h30", function(t) ns:GuildCreateEvent(t) end)
+    end) end
+  elseif tab == "tasks" then
+    if ns:IsOfficer() then toolButton(x + 1, "+ Nouvelle tâche", 120, function()
+      editPopup("WFO_GUILD_TASK", "Nouvelle tâche : ce qu'il faut faire et l'objectif\nEx. : Farmer [Lotus noir] 40  (maj-clic sur un objet pour le lier)", function(t) ns:GuildCreateTask(t) end)
     end) end
   elseif tab == "bank" then
     for i, v in ipairs({ { "log", "Historique" }, { "content", "Contenu" }, { "members", "Par membre" } }) do
@@ -4681,6 +4797,7 @@ PAGE_FUNCS.guild = function()
         or "Artisans par métier, du plus haut niveau au plus bas. Tape un objet dans la recherche en haut pour savoir qui le fabrique.",
       gear = "Équipement des membres avec l'addon : niveau d'objet, avancement vers le meilleur possible, pièces sans enchantement ou renfort. Clic : sa fiche.",
       att = "Clés et harmonisations des personnages niveau 55+, avec l'étape atteinte. Clic : ta chaîne · clic droit : corriger ton statut.",
+      tasks = "Tâches publiées par les officiers. Clic : indiquer combien tu as apporté. La barre montre l'avancement de la guilde.",
       bank = "Dépôts et retraits : banque de guilde et personnage banque (courrier, échanges). Envoyé au site." })[tab] or "")
   end
   if not GUILD_TABS[tab] then hub.gtab, tab = "overview", "overview" end
@@ -4754,7 +4871,10 @@ function ns:ShowHub(page)
   end
   if page and page ~= hub.page then hub.query = nil; hub.selKey = false; resetScroll() end
   if type(page) == "string" and page:sub(1, 2) == "g:" then
-    hub.gtab, hub.query, hub.gMember = page:sub(3), nil, false
+    local t = page:sub(3)
+    local sub = ({ crafts = "list", specs = "spec", cds = "cd" })[t]
+    if sub then hub.gCraftView = sub; t = "crafts" end
+    hub.gtab, hub.query, hub.gMember = t, nil, false
     page = "guild"
   end
   -- Guilde seulement : seules la guilde et les réglages existent

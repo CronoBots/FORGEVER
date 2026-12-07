@@ -30,6 +30,7 @@ Bags.lua
 GuildBank.lua
 Auction.lua
 Guild.lua
+GuildTasks.lua
 TrainerData.lua
 Trainer.lua
 RecipesData.lua
