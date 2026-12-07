@@ -37,6 +37,7 @@ local NAV = {
   { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
   { "pet", "Familier", "Interface\\Icons\\Ability_Hunter_BeastTaming", hunter = true },
   { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
+  { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
   { section = "Guilde et réglages" },
   { "guild", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01" },
@@ -1955,6 +1956,92 @@ local ATT_ICONS = { mc = "Interface\\Icons\\Spell_Fire_Fire", bwl = "Interface\\
 local STEP_ICONS = { done = "Interface\\RaidFrame\\ReadyCheck-Ready", log = "Interface\\GossipFrame\\ActiveQuestIcon",
   todo = "Interface\\GossipFrame\\AvailableQuestIcon" }
 local function attIcon(a) return ATT_ICONS[a.key] or (a.items and itemIcon(a.items[1])) or "Interface\\Icons\\INV_Misc_Key_03" end
+
+PAGE_FUNCS.pvp = function()
+  local p = ns:PvPInfo()
+  hub.pageTitle:SetText("JcJ")
+  local P = ns.PVP_RANK_POINTS
+  local nextR = math.min(14, p.rank + 1)
+  local function badge(r) return r > 0 and string.format("Interface\\PvPRankBadges\\PvPRank%02d", r) or "Interface\\Icons\\INV_BannerPVP_02" end
+  local function int(n)
+    if not ns.isNum(n) then return "—" end
+    local t = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1 "):reverse()
+    return (t:gsub("^ ", ""))
+  end
+  hub.pageSub:SetText(p.rank > 0 and string.format("Rang %d%s. Les points de rang font monter ton rang ; l'honneur sert à acheter (il ne fait pas monter le rang).",
+    p.rank, ns.isStr(p.rankName) and (" · " .. p.rankName) or "") or "Pas encore de rang. Chaque victoire honorable rapporte de l'honneur et des points de rang.")
+  clearToolbar()
+  local list = {}
+  list[#list + 1] = { header = "Ton rang" }
+  local have = p.rankPoints
+  local need = P[nextR]
+  local prevNeed = p.rank > 0 and P[p.rank] or 0
+  local pct
+  if ns.isNum(have) and p.rank < 14 then pct = math.max(0, math.min(100, (have - prevNeed) / (need - prevNeed) * 100))
+  elseif ns.isNum(p.progress) then pct = p.progress * 100 end
+  list[#list + 1] = { title = p.rank > 0 and ((ns.isStr(p.rankName) and p.rankName or "Rang") .. "  |cff9d9d9drang " .. p.rank .. "|r") or "Aucun rang",
+    quality = 1, icon = badge(p.rank), noWish = true,
+    sub = p.rank >= 14 and "Rang maximum atteint." or string.format("Prochain : rang %d — %s points de rang au total%s",
+      nextR, int(need), ns.isNum(have) and (" · il t'en manque " .. int(math.max(0, need - have))) or ""),
+    right = ns.isNum(have) and int(have) or "", right2 = ns.isNum(have) and "points de rang" or "", pct = pct }
+  if p.rank < 14 then
+    list[#list + 1] = { title = "Débloqué au rang " .. nextR .. " : " .. ns.PVP_RANK_REWARDS[nextR], quality = 1, icon = badge(nextR), noWish = true,
+      sub = "Le rang maximum possible augmente chaque semaine de la saison." }
+  end
+  if ns.isNum(p.highest) and p.highest > 0 then
+    local hn = GetPVPRankInfo and select(2, pcall(GetPVPRankInfo, p.highest))
+    list[#list + 1] = { title = "Meilleur rang atteint", quality = 1, icon = badge(math.max(0, p.highest - 4)), noWish = true,
+      right = ns.isStr(hn) and hn or tostring(math.max(0, p.highest - 4)) }
+  end
+
+  list[#list + 1] = { header = "Monnaies" }
+  if #p.currencies == 0 then
+    list[#list + 1] = { title = "Honneur et marques : ouvre l'onglet Monnaies du personnage une fois", quality = 1, noWish = true,
+      icon = "Interface\\Icons\\INV_Misc_Coin_01", sub = "Le jeu ne fournit la liste qu'après son premier affichage." }
+  end
+  for _, c in ipairs(p.currencies) do
+    list[#list + 1] = { title = c.name, quality = 1, icon = c.icon or "Interface\\Icons\\INV_Misc_Coin_01", noWish = true,
+      right = int(c.qty) .. ((ns.isNum(c.max) and c.max > 0) and (" / " .. int(c.max)) or ""),
+      pct = (ns.isNum(c.max) and c.max > 0) and (c.qty / c.max * 100) or nil }
+  end
+
+  list[#list + 1] = { header = "Victoires honorables" }
+  local function hkRow(label, hk, honor, extra)
+    if not (ns.isNum(hk) or ns.isNum(honor)) then return end
+    list[#list + 1] = { title = label, quality = 1, icon = "Interface\\Icons\\Ability_Warrior_Rampage", noWish = true,
+      sub = (ns.isNum(honor) and honor > 0) and ("honneur gagné : " .. int(honor)) or (extra or ""), right = int(hk), right2 = "victoires" }
+  end
+  hkRow("À vie", p.hk)
+  hkRow("Cette session", p.sessHK, p.sessHonor)
+  hkRow("Hier", p.yHK, p.yHonor)
+  hkRow("Cette semaine", p.wHK, p.wHonor)
+  hkRow("Semaine dernière", p.lwHK, p.lwHonor)
+
+  list[#list + 1] = { header = "Réputations des champs de bataille" }
+  for _, r in ipairs(p.reps) do
+    list[#list + 1] = { title = r.name, quality = 1, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"), noWish = true,
+      sub = (ns.FactionName and ns.FactionName(r.id)) or "", right = r.label or "inconnue" }
+  end
+
+  list[#list + 1] = { header = "Récompenses par rang", count = 14 }
+  for r = 1, 14 do
+    local ok = r <= p.rank
+    list[#list + 1] = { title = "Rang " .. r .. " : " .. ns.PVP_RANK_REWARDS[r], quality = 1, icon = badge(r), noWish = true,
+      titleColor = ok and { 0.3, 1, 0.4 } or nil, sub = int(P[r]) .. " points de rang au total",
+      right = ok and "|cff00ff00débloqué|r" or "" }
+  end
+
+  local g = ns:GuildPvP()
+  if #g > 0 then
+    list[#list + 1] = { header = "Guilde (membres avec l'addon)", count = #g }
+    for i, m in ipairs(g) do
+      if i > 30 then break end
+      list[#list + 1] = { title = (m.name:match("^[^-]+") or m.name), quality = 1, icon = badge(m.rank), noWish = true,
+        sub = m.rank > 0 and ("rang " .. m.rank) or "sans rang", right = int(m.hk), right2 = "victoires" }
+    end
+  end
+  showRows(list, "Aucune donnée JcJ.")
+end
 
 PAGE_FUNCS.attune = function()
   local s, acc = skin(), accent()

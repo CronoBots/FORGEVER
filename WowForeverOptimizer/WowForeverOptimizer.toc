@@ -39,6 +39,7 @@ TalentBuilds.lua
 TalentBuildsData.lua
 Mana.lua
 Pet.lua
+Pvp.lua
 Options.lua
 Minimap.lua
 Hub.lua
