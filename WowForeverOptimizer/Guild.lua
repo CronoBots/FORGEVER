@@ -288,6 +288,29 @@ ns.CLASS_SPECS = { WARRIOR = { "Armes", "Fureur", "Protection" }, PALADIN = { "S
   MAGE = { "Arcanes", "Feu", "Givre" }, WARLOCK = { "Affliction", "Démonologie", "Destruction" },
   DRUID = { "Équilibre", "Combat farouche", "Restauration" } }
 
+-- Icônes officielles des spécialisations (icônes des onglets de talents du jeu), dans l'ordre de CLASS_SPECS
+local SPEC_ICONS = {
+  WARRIOR = { "Ability_Rogue_Eviscerate", "Ability_Warrior_InnerRage", "INV_Shield_06" },
+  PALADIN = { "Spell_Holy_HolyBolt", "Spell_Holy_DevotionAura", "Spell_Holy_AuraOfLight" },
+  HUNTER = { "Ability_Hunter_BeastTaming", "Ability_Marksmanship", "Ability_Hunter_SwiftStrike" },
+  ROGUE = { "Ability_Rogue_Eviscerate", "Ability_BackStab", "Ability_Stealth" },
+  PRIEST = { "Spell_Holy_WordFortitude", "Spell_Holy_HolyBolt", "Spell_Shadow_ShadowWordPain" },
+  SHAMAN = { "Spell_Nature_Lightning", "Spell_Nature_LightningShield", "Spell_Nature_MagicImmunity" },
+  MAGE = { "Spell_Holy_MagicalSentry", "Spell_Fire_FireBolt02", "Spell_Frost_FrostBolt02" },
+  WARLOCK = { "Spell_Shadow_DeathCoil", "Spell_Shadow_Metamorphosis", "Spell_Shadow_RainOfFire" },
+  DRUID = { "Spell_Nature_StarFall", "Ability_Racial_BearForm", "Spell_Nature_HealingTouch" },
+}
+-- Icône de la spé principale d'une fiche (MS, sinon spé active) ; nil si inconnue
+function ns.SpecIcon(m, class)
+  if not m then return nil end
+  class = class or m.class
+  local names, icons = ns.CLASS_SPECS[class or ""], SPEC_ICONS[class or ""]
+  if not (names and icons) then return nil end
+  local spec = m.ms or (m.specs and m.specs[1]) or ns.SpecOnly(m.spec)
+  for i, n in ipairs(names) do if n == spec then return "Interface\\Icons\\" .. icons[i] end end
+  return nil
+end
+
 -- « MS : Maîtrise des bêtes · OS : Précision » ; sans MS connue : la spé active de la fiche
 function ns.SpecLine(m)
   if not m then return nil end

@@ -114,7 +114,7 @@ GUILD_TABS.overview = function()
       break
     end
     local m = members[x.name]
-    list[#list + 1] = { title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = classIcon(x.r.class), quality = 1, online = true,
+    list[#list + 1] = { title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = ns.SpecIcon(m, x.r.class) or classIcon(x.r.class), quality = 1, online = true,
       sub = "Niv " .. (x.r.level or "?") .. " · " .. ((m and ns.SpecLine(m)) or className(x.r.class)) .. ((x.r.zone and x.r.zone ~= "") and (" · " .. x.r.zone) or ""),
       right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "", right2 = x.r.rank or "",
       onClick = function() openSheet(x.name) end, tip = "Clic : sa fiche" }
@@ -310,7 +310,7 @@ GUILD_TABS.members = function()
       local profs = {}
       for _, pr in ipairs(r.profs or {}) do if pr.n ~= "Cuisine" and pr.n ~= "Secourisme" and pr.n ~= "Pêche" then profs[#profs + 1] = pr.n .. " " .. pr.r .. (ns.isStr(pr.s) and (" (" .. pr.s .. ")") or "") end end
       local row = {
-        title = ns.ShortName(p.main), titleColor = classColor(r.class), icon = classIcon(r.class),
+        title = ns.ShortName(p.main), titleColor = classColor(r.class), icon = ns.SpecIcon(r) or classIcon(r.class),
         sub = string.format("Niv %s · %s · %s%s%s", r.level or "?", ns.SpecLine(r) or className(r.class), ns.RoleText(r.role or "D"),
           #profs > 0 and ("  ·  " .. table.concat(profs, ", ")) or "", #alts > 0 and string.format("  ·  |cff9a9a9a+%d reroll%s|r", #alts, #alts > 1 and "s" or "") or ""),
         right = string.format("iLvl %.1f", r.ilvl or 0),
@@ -669,7 +669,7 @@ local function memberRow(name, r, m, cls, extraSub)
   if extraSub then sub[#sub + 1] = extraSub end
   if not m then sub[#sub + 1] = "|cff888888sans l'addon|r" end
   if #sub == 0 then sub[1] = "|cff888888—|r" end
-  return { key = "m:" .. name, indent = 24, title = ns.ShortName(name), titleColor = classColor(cls), icon = classIcon(cls), quality = 1,
+  return { key = "m:" .. name, indent = 24, title = ns.ShortName(name), titleColor = classColor(cls), icon = ns.SpecIcon(m, cls) or classIcon(cls), quality = 1,
     sub = table.concat(sub, " · "), right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "",
     right2 = r.rank or "", online = r.online and true or false, offline = not r.online,
     tip = "Clic : sa fiche", onClick = function() openSheet(name) end }
@@ -898,7 +898,7 @@ GUILD_TABS.att = function()
         local function add(t, label, color)
           table.sort(t, function(p, q) if (p.r.online and 1 or 0) ~= (q.r.online and 1 or 0) then return p.r.online and true or false end return p.name < q.name end)
           for _, x in ipairs(t) do
-            list[#list + 1] = { indent = 24, title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = classIcon(x.r.class), quality = 1,
+            list[#list + 1] = { indent = 24, title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = ns.SpecIcon(x.m, x.r.class) or classIcon(x.r.class), quality = 1,
               sub = label(x), right = "", right2 = x.r.rank or "", online = x.r.online and true or false, offline = not x.r.online,
               tip = "Clic : sa fiche", onClick = function() openSheet(x.name) end, rightColor = color }
           end
@@ -926,7 +926,7 @@ GUILD_TABS.me = function()
   for name, r in pairs(ns:MyChars()) do
     if r.guild == g then
       list[#list + 1] = { title = ns.ShortName(name) .. (name == main and "  |cffffd100(principal)|r" or "  |cff999999(reroll)|r"), titleColor = classColor(r.class),
-        icon = classIcon(r.class), sub = string.format("Niv %s · %s · %s · métiers : %d", r.level or "?", ns.SpecLine(r) or "", ns.RoleText(r.role or "D"), #(r.profs or {})),
+        icon = ns.SpecIcon(r) or classIcon(r.class), sub = string.format("Niv %s · %s · %s · métiers : %d", r.level or "?", ns.SpecLine(r) or "", ns.RoleText(r.role or "D"), #(r.profs or {})),
         right = string.format("iLvl %.1f", r.ilvl or 0), right2 = r.t and ("vu le " .. date("%d/%m", r.t)) or "" }
     end
   end
@@ -940,11 +940,11 @@ GUILD_TABS.me = function()
     for i, x in ipairs(opts) do if x == (cur or false) then return opts[i % #opts + 1] end end
     return opts[1]
   end
-  list[#list + 1] = { title = "Spé principale (MS)", quality = 1, icon = "Interface\\Icons\\Ability_Warrior_BattleShout",
+  list[#list + 1] = { title = "Spé principale (MS)", quality = 1, icon = ns.SpecIcon({ ms = rec.ms, class = rec.class }) or "Interface\\Icons\\Ability_Warrior_BattleShout",
     sub = (rec.msManual and "Choisie par toi" or "Lue dans tes talents") .. " · clic : changer · sert au butin et à la composition des raids",
     right = "|cffffd100" .. (rec.ms or "?") .. "|r",
     onClick = function() ns:SetMySpec("ms", nextOf(rec.ms, false)); ns:ShowHub("guild") end }
-  list[#list + 1] = { title = "Spé secondaire (OS)", quality = 1, icon = "Interface\\Icons\\Ability_Warrior_DefensiveStance",
+  list[#list + 1] = { title = "Spé secondaire (OS)", quality = 1, icon = (rec.os and ns.SpecIcon({ ms = rec.os, class = rec.class })) or "Interface\\Icons\\Ability_Warrior_DefensiveStance",
     sub = (rec.dual and "Ta double spé" or "Pas de double spé") .. " · clic : changer (ou « aucune »)",
     right = rec.os and ("|cffffd100" .. rec.os .. "|r") or "|cff9a9a9aaucune|r",
     onClick = function() local n = nextOf(rec.os, true); ns:SetMySpec("os", n or nil); ns:ShowHub("guild") end }
@@ -1023,7 +1023,7 @@ PAGE_FUNCS.guild = function()
     return
   end
   local x = 0
-  for i, t in ipairs(guildOnly() and {} or GTABS) do
+  for i, t in ipairs({}) do
     toolButton(i, t[2], #t[2] * 6 + 18, function()
       -- « Export » ouvre seulement la fenêtre de copie : l'onglet affiché ne change pas
       hub.gtab = t[1]; hub.query = nil; hub.gMember = false; resetScroll(); ns:ShowHub("guild")
@@ -1048,7 +1048,7 @@ PAGE_FUNCS.guild = function()
     if hub.gFilter then
       toolButton(x + 2, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
     end
-  elseif tab == "crafts" and not hub.gRecipes and guildOnly() then
+  elseif tab == "crafts" and not hub.gRecipes then
     toolButton(x + 1, "Qui sait fabriquer… ?", 150, function() if hub.searchBox then hub.searchBox:SetFocus() end end)
     toolButton(x + 2, "Tout déplier", 100, function()
       local ks = {}; for _, p in ipairs(ns:GuildProfessions()) do ks[#ks + 1] = p.n end
@@ -1071,6 +1071,12 @@ PAGE_FUNCS.guild = function()
   elseif tab == "classes" or tab == "specs" then
     toolButton(x + 1, hub.gAllLevels and "Tous niveaux" or ("Niveau " .. ((GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60) .. " seulement"), 130,
       function() hub.gAllLevels = not hub.gAllLevels; ns:ShowHub("guild") end, not hub.gAllLevels)
+    toolButton(x + 2, "Tout déplier", 100, function()
+      hub.gOpenT = hub.gOpenT or {}
+      if tab == "classes" then for _, c in ipairs(CLASS_ORDER) do hub.gOpenT["class:" .. c] = true end
+      else hub.gSpecAll = true end
+      ns:ShowHub("guild") end)
+    toolButton(x + 3, "Tout replier", 100, function() hub.gOpenT = {}; hub.gSpecAll = false; ns:ShowHub("guild") end)
     if tab == "classes" then
       local RL = { [false] = "Rôle : tous", T = ns.RoleIcon("T") .. " Tank", H = ns.RoleIcon("H") .. " Soin", D = ns.RoleIcon("D") .. " DPS" }
       local NX = { [false] = "T", T = "H", H = "D", D = false }
@@ -1079,12 +1085,6 @@ PAGE_FUNCS.guild = function()
         if hub.gRole then for _, c in ipairs(CLASS_ORDER) do hub.gOpenT["class:" .. c] = true end end
         ns:ShowHub("guild") end, hub.gRole and true or false)
     end
-    toolButton(x + 2, "Tout déplier", 100, function()
-      hub.gOpenT = hub.gOpenT or {}
-      if tab == "classes" then for _, c in ipairs(CLASS_ORDER) do hub.gOpenT["class:" .. c] = true end
-      else hub.gSpecAll = true end
-      ns:ShowHub("guild") end)
-    toolButton(x + 3, "Tout replier", 100, function() hub.gOpenT = {}; hub.gSpecAll = false; ns:ShowHub("guild") end)
   elseif tab == "tasks" then
     if ns:IsOfficer() then toolButton(x + 1, "+ Nouvelle tâche", 120, function()
       editPopup("WFO_GUILD_TASK", "Nouvelle tâche : ce qu'il faut faire et l'objectif\nEx. : Farmer [Lotus noir] 40  (maj-clic sur un objet pour le lier)", function(t) ns:GuildCreateTask(t) end)

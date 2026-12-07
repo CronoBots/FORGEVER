@@ -1421,6 +1421,108 @@ end
 ---------------------------------------------------------------------------
 -- Construction de la fenêtre
 ---------------------------------------------------------------------------
+local applySkinNav -- (définie plus bas : couleurs du menu)
+-- Liste du menu (rebâtie quand on entre dans la guilde ou qu'on en sort, dans l'addon complet)
+local function buildNav(f, guildMenu)
+  local nav = f.nav
+  -- Pages réservées à une classe (Familier : chasseur)
+  local _, myClass = UnitClass("player")
+  local navList = {}
+  -- Pages masquées dans Réglages > Pages du menu (jamais le tableau de bord ni les réglages)
+  local hidden = (ns.db and ns.db.hiddenPages) or {}
+  if guildMenu then
+    -- Menu de la guilde : seul (Guilde seulement) ou ouvert depuis l'addon complet, avec le retour
+    if not guildOnly() then
+      navList[#navList + 1] = { section = "Forever Optimizer" }
+      navList[#navList + 1] = { "home", "Retour à mon personnage", "Interface\\Icons\\INV_Misc_Book_09", desc = "Équipement, objets, donjons, métiers…" }
+    end
+    for _, n in ipairs(GUILD_NAV) do navList[#navList + 1] = n end
+  else
+    local noGuild = not PAGE_FUNCS.guild
+    for _, n in ipairs(NAV) do
+      if n.section == "Compte et guilde" and noGuild then navList[#navList + 1] = { section = "Compte" }
+      elseif n.section or ((not n.hunter or myClass == "HUNTER") and not hidden[n[1]] and PAGE_FUNCS[n[1]]) then navList[#navList + 1] = n end
+    end
+  end
+  -- Retire les titres de section restés sans page
+  for i = #navList, 1, -1 do
+    if navList[i].section and (i == #navList or navList[i + 1].section) then table.remove(navList, i) end
+  end
+  local pages, sections = 0, 0
+  for _, n in ipairs(navList) do if n.section then sections = sections + 1 else pages = pages + 1 end end
+  local avail = H - HEADER_H - 2 - 46 - 8
+  local secH = 20
+  local rowH = math.max(22, math.min(31, math.floor((avail - sections * secH) / pages)))
+  if rowH >= 29 then secH = 26 end
+  -- Peu de pages (guilde seulement, pages masquées) : lignes sur deux niveaux, nom + description, pour remplir
+  -- le menu sans le laisser à moitié vide
+  local rich = false
+  if guildMenu or math.floor((avail - sections * 30) / pages) >= 46 then
+    local rh = math.floor((avail - sections * 30) / pages)
+    if rh >= 40 then rich, secH, rowH = true, 30, math.min(54, rh) end
+  end
+  if f.navListFrame then f.navListFrame:Hide() end
+  f.navButtons, f.navSections = {}, {}
+  local list = CreateFrame("Frame", nil, nav)
+  f.navListFrame, f.navGuild = list, guildMenu and true or false
+  list:SetPoint("TOPLEFT", 0, -8); list:SetPoint("BOTTOMRIGHT", 0, 46)
+  if list.SetClipsChildren then list:SetClipsChildren(true) end
+  local inner = CreateFrame("Frame", nil, list)
+  inner:SetPoint("TOPLEFT"); inner:SetSize(NAV_W, pages * rowH + sections * secH + 8)
+  list:EnableMouseWheel(true)
+  list:SetScript("OnMouseWheel", function(self, d)
+    local over = math.max(0, inner:GetHeight() - (self:GetHeight() or 0))
+    local cur = tonumber((select(5, inner:GetPoint(1)))) or 0
+    local nv = math.max(0, math.min(over, cur - d * 30))
+    inner:ClearAllPoints(); inner:SetPoint("TOPLEFT", 0, nv)
+  end)
+  local y = -4
+  for _, n in ipairs(navList) do
+    if n.section then
+      local t = text(inner, "GameFontHighlightSmall", 11, "medium"); t:SetPoint("TOPLEFT", 22, y - (secH - 14)); t:SetText(n.section)
+      f.navSections[#f.navSections + 1] = t
+      y = y - secH
+    else
+      local b = CreateFrame("Button", nil, inner)
+      b:SetSize(NAV_W - 16, rowH - 1); b:SetPoint("TOPLEFT", 8, y)
+      b.hover = false
+      b.bg = roundRect(b, "BACKGROUND", 0, 6); b.bg:SetShown(false)
+      b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetTexture(WHITE); b.bar:SetWidth(3)
+      b.bar:SetPoint("TOPLEFT", -8, -3); b.bar:SetPoint("BOTTOMLEFT", -8, 3); b.bar:Hide()
+      b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(18, 18); b.icon:SetPoint("LEFT", 12, 0); b.icon:SetTexture(n[3]); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      b.label = text(b, "GameFontHighlight", 13, "medium"); b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0); b.label:SetText(n[2])
+      b.desc = false
+      if rich then
+        b.icon:SetSize(26, 26)
+        b.label:ClearAllPoints(); b.label:SetPoint("BOTTOMLEFT", b.icon, "RIGHT", 10, 1)
+        local d = n.desc or ({ home = "Résumé et priorités", gear = "Ton personnage et ses pièces", upgrades = "Meilleures pièces à obtenir",
+          progress = "Avancement vers le meilleur", talents = "Arbres et builds conseillés", trainer = "Sorts que tu peux apprendre",
+          pet = "Familiers et techniques", lookup = "Tous les objets du jeu", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
+          ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin, quêtes", rares = "Où et quand", attune = "Clés et quêtes d'accès",
+          upcoming = "Ce qui arrive bientôt", profs = "Recettes et coûts", pvp = "Rang et récompenses", chars = "Tous tes personnages",
+          guild = "Membres, artisans, raids", settings = "Utilisation, alertes" })[n[1]]
+        if d then
+          b.desc = text(b, "GameFontHighlightSmall", 10); b.desc:SetPoint("TOPLEFT", b.icon, "RIGHT", 10, -2); b.desc:SetText(d)
+          b.desc:SetWidth(NAV_W - 16 - 58); b.desc:SetWordWrap(false)
+        else
+          b.label:ClearAllPoints(); b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0)
+        end
+      end
+      b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(28, 18); b.badge:SetPoint("RIGHT", -8, 0)
+      b.badge.box = roundRect(b.badge, "ARTWORK", 0, 9)
+      b.badge.text = text(b.badge, "GameFontHighlightSmall", 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
+      b.badge:Hide()
+      b.key = n[1]
+      b:SetScript("OnClick", function() ns:ShowHub(n[1]) end)
+      b:SetScript("OnEnter", function(self) self.hover = true; if hub then ns.StyleNavButton(self) end end)
+      b:SetScript("OnLeave", function(self) self.hover = false; if hub then ns.StyleNavButton(self) end end)
+      f.navButtons[n[1]] = b
+      y = y - rowH
+    end
+  end
+  if hub == f then applySkinNav() end
+end
+
 local function build()
   local f = CreateFrame("Frame", "WFOHubFrame", UIParent)
   f:SetSize(W, H)
@@ -1554,93 +1656,8 @@ local function build()
   f.navButtons, f.navSections = {}, {}
   -- Hauteurs ajustées pour que toutes les pages tiennent au-dessus de la version (17 pages, 5 sections) ;
   -- s'il en manque encore, la liste défile à la molette au lieu de déborder de la fenêtre
-  -- Pages réservées à une classe (Familier : chasseur)
-  local _, myClass = UnitClass("player")
-  local navList = {}
-  -- Pages masquées dans Réglages > Pages du menu (jamais le tableau de bord ni les réglages)
-  local hidden = (ns.db and ns.db.hiddenPages) or {}
-  if guildOnly() then
-    for _, n in ipairs(GUILD_NAV) do navList[#navList + 1] = n end
-  else
-    local noGuild = not PAGE_FUNCS.guild
-    for _, n in ipairs(NAV) do
-      if n.section == "Compte et guilde" and noGuild then navList[#navList + 1] = { section = "Compte" }
-      elseif n.section or ((not n.hunter or myClass == "HUNTER") and not hidden[n[1]] and PAGE_FUNCS[n[1]]) then navList[#navList + 1] = n end
-    end
-  end
-  -- Retire les titres de section restés sans page
-  for i = #navList, 1, -1 do
-    if navList[i].section and (i == #navList or navList[i + 1].section) then table.remove(navList, i) end
-  end
-  local pages, sections = 0, 0
-  for _, n in ipairs(navList) do if n.section then sections = sections + 1 else pages = pages + 1 end end
-  local avail = H - HEADER_H - 2 - 46 - 8
-  local secH = 20
-  local rowH = math.max(22, math.min(31, math.floor((avail - sections * secH) / pages)))
-  if rowH >= 29 then secH = 26 end
-  -- Peu de pages (guilde seulement, pages masquées) : lignes sur deux niveaux, nom + description, pour remplir
-  -- le menu sans le laisser à moitié vide
-  local rich = false
-  if guildOnly() or math.floor((avail - sections * 30) / pages) >= 46 then
-    local rh = math.floor((avail - sections * 30) / pages)
-    if rh >= 40 then rich, secH, rowH = true, 30, math.min(54, rh) end
-  end
-  local list = CreateFrame("Frame", nil, nav)
-  list:SetPoint("TOPLEFT", 0, -8); list:SetPoint("BOTTOMRIGHT", 0, 46)
-  if list.SetClipsChildren then list:SetClipsChildren(true) end
-  local inner = CreateFrame("Frame", nil, list)
-  inner:SetPoint("TOPLEFT"); inner:SetSize(NAV_W, pages * rowH + sections * secH + 8)
-  list:EnableMouseWheel(true)
-  list:SetScript("OnMouseWheel", function(self, d)
-    local over = math.max(0, inner:GetHeight() - (self:GetHeight() or 0))
-    local cur = tonumber((select(5, inner:GetPoint(1)))) or 0
-    local nv = math.max(0, math.min(over, cur - d * 30))
-    inner:ClearAllPoints(); inner:SetPoint("TOPLEFT", 0, nv)
-  end)
-  local y = -4
-  for _, n in ipairs(navList) do
-    if n.section then
-      local t = text(inner, "GameFontHighlightSmall", 11, "medium"); t:SetPoint("TOPLEFT", 22, y - (secH - 14)); t:SetText(n.section)
-      f.navSections[#f.navSections + 1] = t
-      y = y - secH
-    else
-      local b = CreateFrame("Button", nil, inner)
-      b:SetSize(NAV_W - 16, rowH - 1); b:SetPoint("TOPLEFT", 8, y)
-      b.hover = false
-      b.bg = roundRect(b, "BACKGROUND", 0, 6); b.bg:SetShown(false)
-      b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetTexture(WHITE); b.bar:SetWidth(3)
-      b.bar:SetPoint("TOPLEFT", -8, -3); b.bar:SetPoint("BOTTOMLEFT", -8, 3); b.bar:Hide()
-      b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(18, 18); b.icon:SetPoint("LEFT", 12, 0); b.icon:SetTexture(n[3]); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-      b.label = text(b, "GameFontHighlight", 13, "medium"); b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0); b.label:SetText(n[2])
-      b.desc = false
-      if rich then
-        b.icon:SetSize(26, 26)
-        b.label:ClearAllPoints(); b.label:SetPoint("BOTTOMLEFT", b.icon, "RIGHT", 10, 1)
-        local d = n.desc or ({ home = "Résumé et priorités", gear = "Ton personnage et ses pièces", upgrades = "Meilleures pièces à obtenir",
-          progress = "Avancement vers le meilleur", talents = "Arbres et builds conseillés", trainer = "Sorts que tu peux apprendre",
-          pet = "Familiers et techniques", lookup = "Tous les objets du jeu", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
-          ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin, quêtes", rares = "Où et quand", attune = "Clés et quêtes d'accès",
-          upcoming = "Ce qui arrive bientôt", profs = "Recettes et coûts", pvp = "Rang et récompenses", chars = "Tous tes personnages",
-          guild = "Membres, artisans, raids", settings = "Utilisation, alertes" })[n[1]]
-        if d then
-          b.desc = text(b, "GameFontHighlightSmall", 10); b.desc:SetPoint("TOPLEFT", b.icon, "RIGHT", 10, -2); b.desc:SetText(d)
-          b.desc:SetWidth(NAV_W - 16 - 58); b.desc:SetWordWrap(false)
-        else
-          b.label:ClearAllPoints(); b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0)
-        end
-      end
-      b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(28, 18); b.badge:SetPoint("RIGHT", -8, 0)
-      b.badge.box = roundRect(b.badge, "ARTWORK", 0, 9)
-      b.badge.text = text(b.badge, "GameFontHighlightSmall", 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
-      b.badge:Hide()
-      b.key = n[1]
-      b:SetScript("OnClick", function() ns:ShowHub(n[1]) end)
-      b:SetScript("OnEnter", function(self) self.hover = true; if hub then ns.StyleNavButton(self) end end)
-      b:SetScript("OnLeave", function(self) self.hover = false; if hub then ns.StyleNavButton(self) end end)
-      f.navButtons[n[1]] = b
-      y = y - rowH
-    end
-  end
+  f.navListFrame, f.navGuild = false, false
+  buildNav(f, guildOnly())
   f.version = text(nav, "GameFontHighlightSmall", 11)
   f.version:SetPoint("BOTTOMLEFT", 22, 18)
   f.version:SetText("Version " .. ((C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or ""))
@@ -1751,6 +1768,12 @@ function ns.StyleNavButton(b)
   if on then b.badge.text:SetTextColor(0.1, 0.08, 0.04) else b.badge.text:SetTextColor(rgb(s.text)) end
 end
 
+applySkinNav = function()
+  local s = skin()
+  for _, t in ipairs(hub.navSections) do t:SetTextColor(rgb(s.muted)) end
+  for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
+  if ns.UpdateHubBadges then pcall(ns.UpdateHubBadges) end
+end
 local function applySkin()
   local s, a = skin(), accent()
   hub.frameBox:SetColors(s.bg, s.border)
@@ -1827,7 +1850,7 @@ end
 -- Remplissage des pages
 ---------------------------------------------------------------------------
 local function clearToolbar()
-  for _, b in ipairs(hub.toolButtons) do b:Hide() end
+  for _, b in pairs(hub.toolButtons) do b:Hide() end
 end
 -- Nouvelle liste (page, catégorie, onglet, recherche) : on repart du haut
 resetScroll = function()
@@ -2344,6 +2367,9 @@ function ns:ShowHub(page)
   if not PAGE_FUNCS[hub.page] then
     hub.page = (PAGE_FUNCS.home and "home") or (PAGE_FUNCS.guild and "guild") or "settings"
   end
+  -- Addon complet : dans la guilde, le menu devient celui de la guilde (avec le retour) ; ailleurs, le menu normal
+  local wantGuild = guildOnly() or hub.page == "guild"
+  if wantGuild ~= (hub.navGuild and true or false) then buildNav(hub, wantGuild) end
   hub.detailOn = DETAIL_PAGES[hub.page] ~= nil
   -- Liste des instances : pas de panneau de détail (il sert au butin d'une instance)
   if hub.page == "instances" and (not hub.instSel or (hub.instTab or "boss") ~= "loot") then hub.detailOn = false end
