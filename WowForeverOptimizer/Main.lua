@@ -274,6 +274,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowHub("ah")
   elseif cmd == "guilde" or cmd == "guild" then
     ns:ShowHub("guild")
+  elseif cmd == "bienvenue" or cmd == "choix" then
+    ns:ShowWelcome()
   elseif cmd == "sortie" then
     ns:GuildCreateEvent(rest)
   elseif cmd == "donjons" or cmd == "raids" or cmd == "instances" then
