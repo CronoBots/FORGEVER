@@ -208,8 +208,9 @@ PAGE_FUNCS.upgrades = function()
       if (cat == "all" or categoryOf(x.d) == cat) and (not wantSlots or wantSlots[x.d.loc]) then
         local price = ns:AHPrice(x.d.id)
         local r, rc, r2 = gainRight(x)
-        list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d) .. (price and (" · HV " .. ns.MoneyText(price)) or ""),
-          right = r, rightColor = rc, right2 = r2, pct = x.pct }
+        local why = ns.UpgradeContext and ns:UpgradeContext(x.d.id)
+        list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d) .. (price and (" · HV " .. ns.MoneyText(price)) or "") .. (why and " · |cffffd100grâce au plafond de toucher|r" or ""),
+          right = r, rightColor = rc, right2 = r2, pct = x.pct, tipLines = why and { why } or nil }
         if #list >= 150 then break end
       end
     end

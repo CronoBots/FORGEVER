@@ -617,6 +617,23 @@ function ns:CompareToEquipped(link, key)
   return n, o, w
 end
 
+-- Pourquoi une amélioration bat ta pièce alors que ta pièce est meilleure dans l'absolu (rang fixe) :
+-- c'est que ton toucher dépasse déjà le plafond et que celui de ta pièce est en partie perdu. Renvoie le texte, ou nil.
+function ns:UpgradeContext(id)
+  local link = "wfo:" .. tostring(id)
+  local loc = ns.GetEquipLoc(link)
+  local slots = loc and ns.LOC_SLOTS[loc]
+  if not (slots and #slots == 1) then return nil end
+  local cur = self:Equipped().links[slots[1]]
+  if not cur then return nil end
+  local key = self:GetProfileKey()
+  local ic = self:ScoreItem(link, { profileKey = key, intrinsic = true })
+  local iw = self:ScoreItem(cur, { profileKey = key, intrinsic = true })
+  if not (ns.isNum(ic) and ns.isNum(iw)) or ic > iw + 0.05 then return nil end
+  if (self:HitOf(cur) or 0) <= 0 then return nil end
+  return "Ta pièce reste la meilleure dans l'absolu (★) ; celle-ci rapporte plus seulement parce que ton toucher dépasse déjà le plafond et que le toucher de ta pièce est en partie perdu."
+end
+
 function ns:CompareRaw(link, key)
   local equipLoc = ns.GetEquipLoc(link)
   if not equipLoc then return nil end

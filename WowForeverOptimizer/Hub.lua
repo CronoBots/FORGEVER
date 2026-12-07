@@ -595,6 +595,8 @@ local function itemDetail(d)
         t = t .. "\n" .. GREY .. string.format("Intelligence comptée à %.0f %% (%d combats, %.0f %% finis sous 20 %% de mana)", f * 100, n, (pm or 0) * 100) .. "|r"
       end
     end
+    local why = id and ns.UpgradeContext and ns:UpgradeContext(id)
+    if why and ns.isNum(pct) and pct > 0.05 then t = t .. "\n|cffffd100" .. why .. "|r" end
     info.lines[#info.lines + 1] = { "Pour ta spé", t, block = true }
   end
 

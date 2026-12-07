@@ -128,6 +128,9 @@ local function BuildLines(link)
       local g = nextUp.s and (nextUp.s - new) or nextUp.gain
       lines[#lines + 1] = { "Amélioration : " .. ns:ItemLinkOrName(nextUp.d.id), gainText(g, new > 0 and (g / new * 100) or 100) }
       lines[#lines + 1] = { GREY .. "   " .. ns:SourceText(nextUp.d) .. "|r" }
+      if rank == 1 and ns.UpgradeContext and ns:UpgradeContext(nextUp.d.id) then
+        lines[#lines + 1] = { "|cffffd100   Seulement grâce au plafond de toucher : ta pièce reste la meilleure dans l'absolu.|r" }
+      end
     end
     if slot and ns:IsLocked(slot) then lines[#lines + 1] = { GREY .. "Emplacement verrouillé (Alt + clic droit pour le libérer)|r" } end
   end
