@@ -84,7 +84,7 @@ function ns:BestEnchant(slot, link)
   local key = self:GetProfileKey()
   local best, bestScore = nil, 0
   for _, e in ipairs(load()) do
-    if fits(e, slot, link) then
+    if fits(e, slot, link) and (not ns.EnchantObtainable or ns.EnchantObtainable(e)) then
       local s = self:StatsScore(e.stats, key)
       if s > bestScore then best, bestScore = e, s end
     end
@@ -204,6 +204,18 @@ local function whoKnows(e, r)
   return me, alts, guild
 end
 
+-- Recettes nouvelles de Forever dont la source est encore inconnue (vérifié sur les bases Forever) : on ne les
+-- conseille pas tant que personne ne peut les avoir (ni toi, ni tes personnages, ni ta guilde, ni l'HV)
+local UNKNOWN_SRC = {
+  [1310308] = "Lunette SAF-T : schéma d'ingénierie (300) dont la source est encore inconnue.",
+}
+function ns.EnchantObtainable(e)
+  if not e or not UNKNOWN_SRC[e.spell] then return true end
+  local me, alts, guild = whoKnows(e, recipeOf(e))
+  if me or #alts > 0 or #guild > 0 then return true end
+  return (e.item and ns.AHPrice and ns:AHPrice(e.item)) and true or false
+end
+
 -- Facile à avoir : quelqu'un de chez toi la connaît, ou la recette s'apprend chez un maître ou un vendeur
 local function access(e)
   local r = recipeOf(e)
@@ -225,13 +237,9 @@ function ns:EnchantHowTo(e)
   if a.me then return "|cff40ff40Tu sais le faire.|r", true end
   if #a.alts > 0 then return "|cff40ff40Ton personnage " .. names(a.alts) .. " sait le faire.|r", true end
   if #a.guild > 0 then return "|cff40ff40Guilde : " .. names(a.guild) .. "|r", true end
-  -- Recettes nouvelles de Forever dont la source n'est pas encore connue (données vérifiées sur les bases Forever)
-  local NOTE = {
-    [1310308] = "Ingénierie 300 · schéma lié, source inconnue à ce jour. 1 barre de légionite + 12 barres de thorium lourd. Demande à un ingénieur ou cherche-la à l'HV.",
-  }
-  if NOTE[e.spell] then
+  if UNKNOWN_SRC[e.spell] then
     local price = e.item and ns.AHPrice and ns:AHPrice(e.item)
-    return NOTE[e.spell] .. (price and (" HV : " .. ns.MoneyText(price) .. ".") or ""), false
+    return "Ingénierie 300 · 1 barre de légionite + 12 barres de thorium lourd" .. (price and (" · HV : " .. ns.MoneyText(price)) or ""), false
   end
   if r then
     local srcs = {}
