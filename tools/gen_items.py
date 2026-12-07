@@ -116,6 +116,7 @@ def main(path):
                 t, v = next(iter(s.items()))
                 if t in ("soldBy", "quest"): fs.add(v.get("faction") or None)
                 elif t == "rep": fs.add(v.get("factionId") or None)
+                elif t == "pvp": continue  # simple étiquette JcJ : ne dit rien de la faction
                 else: fs.add(None)
             if len(fs) == 1 and None not in fs: fac = fs.pop()
         so = it.get("scalingOptions", {}).get("0", {})

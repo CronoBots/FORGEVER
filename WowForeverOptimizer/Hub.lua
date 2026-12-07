@@ -474,6 +474,23 @@ local function itemDetail(d)
   end
   local price = id and ns.AHPrice and ns:AHPrice(id)
   if price then info.lines[#info.lines + 1] = { "Hôtel des ventes", ns.MoneyText(price) } end
+  -- Conditions pour l'obtenir ou le porter, lues dans l'infobulle du jeu (réputation, rang, niveau, métier…) ;
+  -- en rouge celles que tu ne remplis pas encore
+  if id and C_TooltipInfo and C_TooltipInfo.GetItemByID then
+    local okT, tip = pcall(C_TooltipInfo.GetItemByID, id)
+    if okT and type(tip) == "table" and type(tip.lines) == "table" then
+      local seen = {}
+      for _, l in ipairs(tip.lines) do
+        local t = ns.isStr(l.leftText) and l.leftText or ""
+        if (t:find("^Requi") or t:find("^Nécessite") or t:find("^Niveau %d+ requis") or t:find("^Rang ")) and not seen[t] then
+          seen[t] = true
+          local c = l.leftColor
+          local red = type(c) == "table" and ns.isNum(c.r) and c.r > 0.9 and ns.isNum(c.g) and c.g < 0.3
+          info.lines[#info.lines + 1] = { "Condition", red and ("|cffff6060" .. t .. "|r") or ("|cff40ff40" .. t .. "|r") }
+        end
+      end
+    end
+  end
   -- Objet fabriqué : ce qu'il coûte en achetant tous les composants
   if id and ns.CraftTooltipLines then
     local okC, cl = pcall(ns.CraftTooltipLines, ns, id)
