@@ -22,6 +22,9 @@ local function load()
     for t in pairs(types) do for _, s in ipairs(ENCH_SLOT[t] or {}) do slots[s] = true end end
     local stats = {}
     for k, v in (f[7] or ""):gmatch("(%u+)=([%d%.%-]+)") do stats[k] = tonumber(v) end
+    -- Effets sans stats dans les fichiers du jeu, mais chiffrables : hâte 1 % (Rapidité), esquive 1 % (Protection)
+    if f[8] == "Arcanum of Rapidity" and not next(stats) then stats.HASTE = 1 end
+    if f[8] == "Arcanum of Protection" and not next(stats) then stats.DODGE = 1 end
     list[#list + 1] = { effect = tonumber(f[1]) or 0, spell = tonumber(f[2]) or 0, item = tonumber(f[3]), type = tonumber(f[4]) or 0,
       slots = slots, weapon = tonumber(f[6]) or 0, stats = stats, nameEN = f[8] }
   end
@@ -225,6 +228,24 @@ function ns:EnchantHowTo(e)
     return line, a.easy
   end
   if self:EnchantKind(e) == "Enchantement" then return "Recette pas encore reconnue : demande à un enchanteur de ta guilde ou du canal Commerce.", false end
+  -- Arcanums : quête de libram chez un PNJ (données de WoW classique, reprises par Forever)
+  local M = "Mathredis Firestar, Steppes ardentes (quête niv. 55)"
+  local L = "Lydros, Hache-Tripes Ouest (après « Légendes elfiques »)"
+  local ARC_SRC = {
+    [11645] = "Quête « Libram de voracité » : " .. M .. ". Il faut le libram (butin d'humanoïdes niv. 42-55), un diamant noir, des composants et 30 po. Tu choisis la caractéristique.",
+    [11622] = "Quête « Libram de constitution » : " .. M .. ".",
+    [11642] = "Quête « Libram de rumination » : " .. M .. ".",
+    [11643] = "Quête « Libram de ténacité » : " .. M .. ".",
+    [11644] = "Quête « Libram de résilience » : " .. M .. ".",
+    [18329] = "Quête « Libram de rapidité » : " .. L .. ". Diamant noir parfait, 2 grands éclats brillants, 2 sangs de héros.",
+    [18330] = "Quête « Libram de focalisation » : " .. L .. ".",
+    [18331] = "Quête « Libram de protection » : " .. L .. ".",
+  }
+  for id = 11646, 11649 do ARC_SRC[id] = ARC_SRC[11645] end
+  if e.item and ARC_SRC[e.item] then
+    local price = ns.AHPrice and ns:AHPrice(e.item)
+    return ARC_SRC[e.item] .. (price and (" Ou à l'HV : " .. ns.MoneyText(price) .. ".") or ""), false
+  end
   -- Pas de recette : objet à appliquer soi-même (arcanum, libram…)
   local price = e.item and ns.AHPrice and ns:AHPrice(e.item)
   return price and ("À l'HV : " .. ns.MoneyText(price)) or "À chercher à l'HV ou en récompense de quête", false
