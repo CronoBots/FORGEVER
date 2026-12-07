@@ -368,7 +368,12 @@ end
 GUILD_TABS.avail = function()
   showGrid()
   placeList(LIST_TOP - 176)
-  local res = ns:GuildAvailability()
+  local off = hub.availWeek or 0
+  local key = ns.WeekKey(off)
+  local start = ns.WeekStart(off)
+  hub.pageSub:SetText(string.format("Semaine du %s au %s%s · clique sur les cases pour indiquer quand tu es disponible. Chaque semaine se remplit à part.",
+    date("%d/%m", start), date("%d/%m", start + 6 * 86400), off == 0 and " (cette semaine)" or (off == 1 and " (semaine prochaine)" or "")))
+  local res = ns:GuildAvailability(key)
   local best = {}
   for i = 1, 21 do best[#best + 1] = { i = i, r = res[i] } end
   table.sort(best, function(a, b) return a.r.n > b.r.n end)
@@ -377,13 +382,13 @@ GUILD_TABS.avail = function()
     local b = best[k]
     if b and b.r.n > 0 then
       local day, slot = math.floor((b.i - 1) / 3) + 1, (b.i - 1) % 3 + 1
-      list[#list + 1] = { title = "Meilleur créneau n°" .. k .. " : " .. ns.DAYS[day] .. " " .. ns.SLOTS[slot]:lower() .. " (" .. ns.SLOT_HOURS[slot] .. ")",
+      list[#list + 1] = { title = "Meilleur créneau n°" .. k .. " : " .. ns.DAYS[day] .. " " .. date("%d/%m", start + (day - 1) * 86400) .. " " .. ns.SLOTS[slot]:lower() .. " (" .. ns.SLOT_HOURS[slot] .. ")",
         quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
         sub = string.format("%d joueur%s : %d tank(s), %d soigneur(s), %d DPS", b.r.n, b.r.n > 1 and "s" or "", b.r.T, b.r.H, b.r.D),
         right = tostring(b.r.n), tipLines = { table.concat(b.r.names, ", ") } }
     end
   end
-  return list, "Personne n'a encore indiqué ses disponibilités : clique sur les cases de la grille pour indiquer les tiennes."
+  return list, "Personne n'a encore indiqué ses disponibilités pour cette semaine : clique sur les cases de la grille pour indiquer les tiennes."
 end
 
 GUILD_TABS.events = function()
@@ -1048,7 +1053,15 @@ PAGE_FUNCS.guild = function()
   elseif tab == "events" then
     toolButton(x + 1, "Sorties", 70, function() hub.gEvView = "list"; resetScroll(); ns:ShowHub("guild") end, (hub.gEvView or "list") == "list")
     toolButton(x + 2, "Disponibilités", 100, function() hub.gEvView = "avail"; resetScroll(); ns:ShowHub("guild") end, hub.gEvView == "avail")
-    if ns:IsOfficer() then toolButton(x + 3, "+ Nouvelle sortie", 120, function()
+    if hub.gEvView == "avail" then
+      -- Semaine affichée : celle-ci et les 3 suivantes
+      local off = hub.availWeek or 0
+      toolButton(x + 3, "‹ Semaine", 80, function() hub.availWeek = math.max(0, off - 1); ns:ShowHub("guild") end, false)
+      toolButton(x + 4, "Semaine ›", 80, function() hub.availWeek = math.min(ns.AVAIL_WEEKS - 1, off + 1); ns:ShowHub("guild") end, false)
+      if off > 0 then
+        toolButton(x + 5, "Reprendre la semaine d'avant", 180, function() ns:CopyAvailWeek(ns.WeekKey(off), ns.WeekKey(off - 1)) end)
+      end
+    elseif ns:IsOfficer() then toolButton(x + 3, "+ Nouvelle sortie", 120, function()
       editPopup("WFO_GUILD_EVENT", "Nouvelle sortie : raid, jour, heure, note\nEx. : MC samedi 21h Sur Discord · BWL 19/12 20h30", function(t) ns:GuildCreateEvent(t) end)
     end) end
   elseif tab == "classes" or tab == "specs" then

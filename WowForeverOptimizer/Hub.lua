@@ -1656,6 +1656,7 @@ local function build()
   f.selKey, f.selData, f.detailOn, f.detailEmpty, f.thumb = false, false, false, false, false
   f.detailShown = false
   f.attOpen, f.attKind = {}, "all" -- harmonisations : chaînes dépliées, filtre
+  f.availWeek = 0 -- disponibilités : semaine affichée (0 = celle-ci)
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "log"
   f.instTab, f.instBoss = "boss", false
@@ -2246,19 +2247,20 @@ local function buildGrid()
   local colW = (BODY_W - 90) / 7
   for dIdx, day in ipairs(ns.DAYS) do
     local h = text(g, "GameFontNormal"); h:SetPoint("TOPLEFT", 90 + (dIdx - 1) * colW, 0); h:SetWidth(colW); h:SetJustifyH("CENTER"); h:SetText(day)
+    g.heads[dIdx] = h
   end
   for sIdx, slot in ipairs(ns.SLOTS) do
     local l = text(g, "GameFontHighlightSmall"); l:SetPoint("TOPLEFT", 0, -22 - (sIdx - 1) * 48)
     l:SetText(slot .. "\n|cff999999" .. ns.SLOT_HOURS[sIdx] .. "|r")
     for dIdx = 1, 7 do
       local i = (dIdx - 1) * 3 + sIdx
-      local c = flatButton(g, "", colW - 4, 44, function() ns:ToggleAvail(i) end)
+      local c = flatButton(g, "", colW - 4, 44, function() ns:ToggleAvail(i, ns.WeekKey(hub.availWeek or 0)) end)
       c:SetPoint("TOPLEFT", 90 + (dIdx - 1) * colW + 2, -18 - (sIdx - 1) * 48)
       c.sub = text(c, "GameFontHighlightSmall"); c.sub:SetPoint("BOTTOM", 0, 4)
       c.text:ClearAllPoints(); c.text:SetPoint("TOP", 0, -5)
       c:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(ns.DAYS[dIdx] .. " · " .. slot .. " (" .. ns.SLOT_HOURS[sIdx] .. ")")
+        GameTooltip:AddLine(ns.DAYS[dIdx] .. " " .. date("%d/%m", ns.WeekStart(hub.availWeek or 0) + (dIdx - 1) * 86400) .. " · " .. slot .. " (" .. ns.SLOT_HOURS[sIdx] .. ")")
         GameTooltip:AddLine(self.names or "Personne", 1, 1, 1, true)
         GameTooltip:AddLine("Clic : ajouter / retirer ta disponibilité", 0.5, 0.5, 0.5)
         GameTooltip:Show()
@@ -2272,9 +2274,18 @@ end
 
 local function showGrid()
   if not hub.grid then hub.grid = buildGrid() end
-  local res = ns:GuildAvailability()
-  local rec = ns:MyChars()[ns.GuildFullName(UnitName("player"))]
-  local mine = rec and rec.avail or ""
+  local off = hub.availWeek or 0
+  local key = ns.WeekKey(off)
+  local res = ns:GuildAvailability(key)
+  local rec = ns:MyChars()[ns.GuildMe()]
+  local mine = ns.AvailOf(rec, key)
+  -- En-têtes avec la date de chaque jour ; jours passés de la semaine en cours grisés
+  local start, today = ns.WeekStart(off), date("%Y-%m-%d")
+  for dIdx = 1, 7 do
+    local dt = start + (dIdx - 1) * 86400
+    local past = date("%Y-%m-%d", dt) < today
+    hub.grid.heads[dIdx]:SetText((past and "|cff6f6f6f" or (date("%Y-%m-%d", dt) == today and "|cffffd100" or "")) .. ns.DAYS[dIdx] .. " " .. date("%d/%m", dt) .. ((past or date("%Y-%m-%d", dt) == today) and "|r" or ""))
+  end
   local max = 1
   for i = 1, 21 do max = math.max(max, res[i].n) end
   local a = accent()

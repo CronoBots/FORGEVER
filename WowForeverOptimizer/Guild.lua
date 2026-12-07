@@ -98,6 +98,37 @@ for i, a in ipairs(ns.ATTUNEMENTS) do a.bit = i; ATT_BY_KEY[a.key] = a end
 ns.DAYS = { "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim" }
 ns.SLOTS = { "Après-midi", "Soirée", "Nuit" }
 ns.SLOT_HOURS = { "14 h – 18 h", "18 h – 21 h", "21 h – 0 h" }
+
+-- Disponibilités au calendrier : une grille (7 jours × 3 créneaux) par semaine, repérée par la date de son lundi
+-- (« 2026-12-07 »). Cette semaine et les 3 suivantes ; chaque semaine se remplit à part.
+ns.AVAIL_WEEKS = 4
+local ZERO21 = string.rep("0", 21)
+-- Lundi 12 h de la semaine « offset » (0 = celle-ci) : midi évite les décalages d'heure d'été
+function ns.WeekStart(offset)
+  local d = date("*t")
+  local back = (d.wday + 5) % 7
+  return time({ year = d.year, month = d.month, day = d.day - back + 7 * (offset or 0), hour = 12 })
+end
+function ns.WeekKey(offset) return date("%Y-%m-%d", ns.WeekStart(offset)) end
+-- Semaines gardées : de celle-ci à +3 ; les semaines passées sont oubliées
+local function trimWeeks(weeks)
+  if type(weeks) ~= "table" then return nil end
+  local keep = {}
+  for o = 0, ns.AVAIL_WEEKS - 1 do keep[ns.WeekKey(o)] = true end
+  local out
+  for k, v in pairs(weeks) do
+    if keep[k] and type(v) == "string" and #v == 21 and v:match("^[01]+$") and v ~= ZERO21 then out = out or {}; out[k] = v end
+  end
+  return out
+end
+ns.TrimAvailWeeks = trimWeeks
+-- Disponibilités d'une fiche pour une semaine. Fiche d'une version sans calendrier : sa grille vaut pour la semaine en cours.
+function ns.AvailOf(m, key)
+  if not m then return ZERO21 end
+  if type(m.weeks) == "table" then return m.weeks[key] or ZERO21 end
+  if key == ns.WeekKey(0) and ns.isStr(m.avail) and #m.avail == 21 then return m.avail end
+  return ZERO21
+end
 ns.ROLES = { T = "Tank", H = "Soigneur", D = "DPS" }
 -- Icônes de rôle du jeu (bouclier, croix, épées), dans le texte. Ordre : l'atlas du client s'il existe
 -- (« roleicon-tiny-* »), sinon la texture de la recherche de groupe avec les coordonnées que le jeu lui-même
@@ -575,7 +606,11 @@ function ns:UpdateMyRecord()
   rec.gear, rec.pvp = myGear(), myPvP()
   rec.cdStr = self.CooldownString and self:CooldownString() or ""
   rec.attManual = rec.attManual or {}
-  rec.avail = rec.avail or string.rep("0", 21)
+  -- Disponibilités : passage au calendrier (l'ancienne grille devient celle de la semaine en cours), semaines
+  -- passées oubliées ; « avail » = la semaine en cours (pour les versions précédentes et le site)
+  if rec.weeks == nil and ns.isStr(rec.avail) and rec.avail:find("1", 1, true) then rec.weeks = { [ns.WeekKey(0)] = rec.avail } end
+  rec.weeks = trimWeeks(rec.weeks) or {}
+  rec.avail = rec.weeks[ns.WeekKey(0)] or ZERO21
   rec.t = time()
   -- Principal du compte dans cette guilde
   self.db.mains = self.db.mains or {}
@@ -800,6 +835,13 @@ local function profSpecString(rec)
   for _, p in ipairs(rec.profs or {}) do if ns.isStr(p.s) and p.s ~= "" then t[#t + 1] = esc(p.n) .. "=" .. esc(p.s) end end
   return table.concat(t, ",")
 end
+local function weeksString(rec)
+  local t = {}
+  for k, v in pairs(trimWeeks(rec.weeks) or {}) do t[#t + 1] = k .. ":" .. v end
+  table.sort(t)
+  if #t == 0 then return rec.weeks and "-" or "" end
+  return table.concat(t, ",")
+end
 local function encodeRecord(name, rec, main)
   local profs = {}
   for _, p in ipairs(rec.profs or {}) do profs[#profs + 1] = esc(p.n) .. ":" .. (p.r or 0) .. ":" .. (p.m or 0) end
@@ -811,7 +853,9 @@ local function encodeRecord(name, rec, main)
     -- Double spé (21e champ, 3.9) : « actif:spé1;spé2 » ; vide sans double spé
     rec.dual and (rec.dual .. ":" .. esc((rec.specs or {})[1] or "") .. ";" .. esc((rec.specs or {})[2] or "")) or "",
     -- Spé principale et secondaire (22e champ) : « MS;OS »
-    (rec.ms or rec.os) and (esc(rec.ms or "") .. ";" .. esc(rec.os or "")) or "" }, "^")
+    (rec.ms or rec.os) and (esc(rec.ms or "") .. ";" .. esc(rec.os or "")) or "",
+    -- Disponibilités par semaine (23e champ, 3.9.2) : « lundi:grille,… » ; « - » = calendrier vide
+    weeksString(rec) }, "^")
 end
 -- Texte reçu : sans « | » (codes d'affichage du jeu) ni caractères de contrôle, longueur bornée ; vide → nil
 local function clean(v, n)
@@ -825,6 +869,13 @@ local function num(v, lo, hi)
   local x = tonumber(v)
   if not x or x ~= x or x < lo or x > hi then return nil end
   return x
+end
+-- Disponibilités reçues : semaines gardées seulement si la date et la grille sont valides ; nil = version sans calendrier
+local function decodeWeeks(s)
+  if not ns.isStr(s) or s == "" or #s > 200 then return nil end
+  local w = {}
+  for k, v in s:gmatch("(%d%d%d%d%-%d%d%-%d%d):([01]+)") do if #v == 21 then w[k] = v end end
+  return trimWeeks(w) or {}
 end
 local function decodeRecord(s)
   local f = { strsplit("^", s) }
@@ -875,7 +926,7 @@ local function decodeRecord(s)
     ver = clean(f[14], 12), profs = profs, attStep = attStep, gear = gear ~= "" and gear or nil, pvp = pvp,
     -- Temps de recharge des fabrications (20e champ, 3.9) : « clé:échéance,… »
     cds = ns.ParseCooldownString and ns.ParseCooldownString(f[20]) or nil,
-    dual = dual, specs = specs, ms = ms, os = os }
+    dual = dual, specs = specs, ms = ms, os = os, weeks = decodeWeeks(f[23]) }
 end
 
 -- Sortie : id^raid^date^chef^note^t^annulée
@@ -1258,13 +1309,30 @@ function ns:SetMain()
   ns.Print(ns.ShortName(me()) .. " est maintenant ton personnage principal ; tes autres personnages de la guilde sont ses rerolls.")
   self:UpdateMyRecord(); self:GuildBroadcastMe(1)
 end
-function ns:ToggleAvail(i)
+-- Case cliquée dans la semaine « key » (date du lundi ; la semaine en cours sans précision)
+function ns:ToggleAvail(i, key)
   local rec = self:UpdateMyRecord()
-  local a = rec.avail
+  key = key or ns.WeekKey(0)
+  local a = rec.weeks[key] or ZERO21
   local c = a:sub(i, i) == "1" and "0" or "1"
-  rec.avail = a:sub(1, i - 1) .. c .. a:sub(i + 1)
+  rec.weeks[key] = a:sub(1, i - 1) .. c .. a:sub(i + 1)
+  self:SetMyWeeks(rec.weeks)
+end
+-- Recopie la semaine précédente dans la semaine « key » (vide une semaine si src est vide)
+function ns:CopyAvailWeek(key, srcKey)
+  local rec = self:UpdateMyRecord()
+  rec.weeks[key] = rec.weeks[srcKey] or ZERO21
+  self:SetMyWeeks(rec.weeks)
+end
+function ns:SetMyWeeks(weeks)
+  weeks = trimWeeks(weeks) or {}
+  local cur = weeks[ns.WeekKey(0)] or ZERO21
   -- Les disponibilités sont celles du joueur : on les copie sur tous ses personnages
-  for _, r in pairs(self:MyChars()) do r.avail = rec.avail end
+  for _, r in pairs(self:MyChars()) do
+    local w = {}
+    for k, v in pairs(weeks) do w[k] = v end
+    r.weeks, r.avail = w, cur
+  end
   self:GuildBroadcastMe(3)
   self:RefreshHub("guild")
 end
@@ -1317,7 +1385,8 @@ function ns:GuildPlayers()
 end
 
 -- Disponibilités : nombre de joueurs par créneau et rôles (personnage principal)
-function ns:GuildAvailability()
+function ns:GuildAvailability(key)
+  key = key or ns.WeekKey(0)
   local res = {}
   for i = 1, 21 do res[i] = { n = 0, T = 0, H = 0, D = 0, names = {} } end
   local members = self:GuildMembers()
@@ -1327,9 +1396,9 @@ function ns:GuildAvailability()
     local src = p.rec
     for _, n in ipairs(p.chars) do
       local m = members[n]
-      if m and m.byMain and m.avail and (m.t or 0) > (src.t or 0) then src = m end
+      if m and m.byMain and (m.avail or m.weeks) and (m.t or 0) > (src.t or 0) then src = m end
     end
-    local a = src.avail or ""
+    local a = ns.AvailOf(src, key)
     for i = 1, 21 do
       if a:sub(i, i) == "1" then
         local r = res[i]
@@ -1405,7 +1474,9 @@ function ns:GuildExport()
     end
     table.sort(rec)
     local r = roster[name]
-    local avail = (ns.isStr(m.avail) and m.avail:match("^[01]+$") and #m.avail <= 21) and m.avail or ""
+    -- Disponibilités de la semaine en cours (calendrier) pour le site
+    local cur = ns.AvailOf(m, ns.WeekKey(0))
+    local avail = (ns.isStr(cur) and cur:match("^[01]+$") and #cur <= 21) and cur or ""
     lines[#lines + 1] = table.concat({ clean(name), ns.CLASS_SPECS[m.class or ""] and m.class or "", clean(m.race), tonumber(m.level) or 0, clean(m.spec),
       ns.ROLES[m.role or ""] and m.role or "", tonumber(m.ilvl) or 0, tonumber(m.pct) or 0, clean(m.main), table.concat(att), avail, table.concat(profs, ","), clean(m.note),
       m.gear or "", m.pvp or "", table.concat(steps, ","), table.concat(rec, "/"), clean(r and r.rank), m.t or 0 }, ";")

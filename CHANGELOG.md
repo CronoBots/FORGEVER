@@ -9,6 +9,7 @@
 - Guilde : plusieurs membres qui se connectent à quelques secondes d'écart reçoivent tous les fiches.
 - Spé secondaire (OS) : plus de « OS : ? » ; elle s'affiche seulement une fois connue.
 - Temps de recharge regroupés par personnage (les tiens d'abord), avec la date où chacun est prêt ; l'annonce « prêt » dans le chat nomme le personnage.
+- Disponibilités au calendrier : une grille par semaine avec les vraies dates (cette semaine et les 3 suivantes), remplie semaine par semaine ; « Reprendre la semaine d'avant » pour aller vite ; jours passés grisés, aujourd'hui en jaune. Les grilles des versions précédentes valent pour la semaine en cours.
 - Banque de guilde partagée en jeu : chaque ouverture par un membre qui a l'addon met à jour le contenu chez toute la guilde (« vu le … par … ») ; une copie plus ancienne ne remplace jamais une plus récente.
 
 ## 3.9.1
