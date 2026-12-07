@@ -305,37 +305,45 @@ GUILD_TABS.members = function()
     local nameOk = q == "" or ns.Fold(p.main):find(q, 1, true)
     for _, n in ipairs(p.chars) do if q ~= "" and ns.Fold(n):find(q, 1, true) then nameOk = true end end
     if nameOk and passFilter(r.class, r.level, rr.rankIndex) then
-      local online = rr.online
-      for _, n in ipairs(p.chars) do if roster[n] and roster[n].online then online = n end end
+      -- Personnage en tête : celui qui est joué en ce moment (connecté), sinon le principal
+      local members = ns:GuildMembers()
+      local head = roster[p.main] and roster[p.main].online and p.main or nil
+      if not head then for _, n in ipairs(p.chars) do if roster[n] and roster[n].online then head = n; break end end end
+      local online = head ~= nil
+      head = head or p.main
+      local hr = members[head] or r
+      local hrr = roster[head] or rr
       local profs = {}
-      for _, pr in ipairs(r.profs or {}) do if pr.n ~= "Cuisine" and pr.n ~= "Secourisme" and pr.n ~= "Pêche" then profs[#profs + 1] = pr.n .. " " .. pr.r .. (ns.isStr(pr.s) and (" (" .. pr.s .. ")") or "") end end
+      for _, pr in ipairs(hr.profs or {}) do if pr.n ~= "Cuisine" and pr.n ~= "Secourisme" and pr.n ~= "Pêche" then profs[#profs + 1] = pr.n .. " " .. pr.r .. (ns.isStr(pr.s) and (" (" .. pr.s .. ")") or "") end end
       local row = {
-        title = ns.ShortName(p.main), titleColor = classColor(r.class), icon = ns.SpecIcon(r) or classIcon(r.class),
-        sub = string.format("Niv %s · %s · %s%s%s", r.level or "?", ns.SpecLine(r) or className(r.class), ns.RoleText(r.role or "D"),
-          #profs > 0 and ("  ·  " .. table.concat(profs, ", ")) or "", ""),
-        right = string.format("iLvl %.1f", r.ilvl or 0),
-        right2 = (online and online ~= true) and ("|cff4dff66sur " .. ns.ShortName(online) .. "|r") or (rr.rank or ""),
-        online = online and true or false, offline = not online,
-        pct = r.pct, onClick = function() openSheet(p.main) end,
-        _name = ns.ShortName(p.main), _ilvl = r.ilvl or 0, _lvl = r.level or 0, _rank = rr.rankIndex or 99, _on = online and true or false,
+        title = ns.ShortName(head), titleColor = classColor(hr.class), icon = ns.SpecIcon(hr) or classIcon(hr.class),
+        sub = string.format("Niv %s · %s · %s%s%s", hr.level or "?", ns.SpecLine(hr) or className(hr.class), ns.RoleText(hr.role or "D"),
+          #profs > 0 and ("  ·  " .. table.concat(profs, ", ")) or "", head ~= p.main and ("  ·  |cff9a9a9areroll de " .. ns.ShortName(p.main) .. "|r") or ""),
+        right = string.format("iLvl %.1f", hr.ilvl or 0), right2 = hrr.rank or rr.rank or "",
+        online = online, offline = not online,
+        pct = hr.pct, onClick = function() openSheet(head) end,
+        _name = ns.ShortName(head), _ilvl = hr.ilvl or 0, _lvl = hr.level or 0, _rank = rr.rankIndex or 99, _on = online,
       }
       -- (un « nil » au milieu de la liste coupait ipairs : la version ne s'affichait pas sans note)
-      local tip = { "Rôle : " .. (ns.ROLES[r.role or "D"] or ""), "Avancement de l'équipement : " .. string.format("%.0f %%", r.pct or 0) }
+      local tip = { "Rôle : " .. (ns.ROLES[hr.role or "D"] or ""), "Avancement de l'équipement : " .. string.format("%.0f %%", hr.pct or 0) }
       if r.note and r.note ~= "" then tip[#tip + 1] = "Note : " .. r.note end
-      if #alts > 0 then tip[#tip + 1] = "Rerolls : " .. table.concat(alts, ", ") end
-      tip[#tip + 1] = "Version de l'addon : " .. (r.ver or "?")
+      tip[#tip + 1] = "Version de l'addon : " .. (hr.ver or r.ver or "?")
       tip[#tip + 1] = "Clic : sa fiche (équipement, métiers, JcJ, harmonisations)"
       row.tipLines = tip
-      -- Rerolls : chacun sa ligne, en retrait sous le personnage principal (avec son niveau, sa spé, en ligne ou non)
+      -- Ses autres personnages (le principal compris, s'il n'est pas en tête) : une ligne chacun, en retrait
       row._alts = {}
-      for _, n in ipairs(p.chars) do
-        local m = ns:GuildMembers()[n] or {}
+      local others = {}
+      if head ~= p.main then others[#others + 1] = p.main end
+      for _, n in ipairs(p.chars) do if n ~= head then others[#others + 1] = n end end
+      for _, n in ipairs(others) do
+        local m = members[n] or {}
         local ra = roster[n] or {}
+        local role = n == p.main and "Personnage principal" or ("Reroll de " .. ns.ShortName(p.main))
         row._alts[#row._alts + 1] = { indent = 24, title = ns.ShortName(n), titleColor = classColor(m.class), icon = ns.SpecIcon(m) or classIcon(m.class),
-          sub = string.format("Reroll de %s · Niv %s · %s · %s", ns.ShortName(p.main), m.level or "?", ns.SpecLine(m) or className(m.class), ns.RoleText(m.role or "D")),
+          sub = string.format("%s · Niv %s · %s · %s", role, m.level or "?", ns.SpecLine(m) or className(m.class), ns.RoleText(m.role or "D")),
           right = m.ilvl and string.format("iLvl %.1f", m.ilvl) or "", right2 = ra.rank or "",
-          online = ra.online and true or false, offline = not ra.online, pct = m.pct, onClick = function() openSheet(n) end, _on = ra.online and true or false,
-          tipLines = { "Reroll de " .. ns.ShortName(p.main), "Version de l'addon : " .. (m.ver or "?"), "Clic : sa fiche" } }
+          online = false, offline = true, pct = m.pct, onClick = function() openSheet(n) end,
+          tipLines = { role, "Version de l'addon : " .. (m.ver or "?"), "Clic : sa fiche" } }
       end
       list[#list + 1] = row
     end
@@ -1119,7 +1127,7 @@ PAGE_FUNCS.guild = function()
     hub.pageSub:SetText("Ta fiche partagée avec la guilde. « Principal » : clic sur le bouton ci-dessous depuis ton personnage principal.")
     toolButton(x + 4, "Principal", 70, function() ns:SetMain(); ns:ShowHub("guild") end)
   else
-    hub.pageSub:SetText(({ members = "Un joueur par ligne (principal, rerolls au survol). Clic : sa fiche. Recherche en haut pour trouver un nom. Sans l'addon : en bas.",
+    hub.pageSub:SetText(({ members = "Un joueur par ligne : le personnage joué s'il est connecté (sinon le principal), ses autres personnages en dessous. Clic : sa fiche. Sans l'addon : en bas.",
       events = hub.gEvView == "avail" and "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : joueurs disponibles et rôles."
         or "Clic sur une sortie pour t'inscrire : Présent → Peut-être → Absent. Survol : qui vient.",
       specs = "Spécialisation de combat de chaque personnage (fiches de l'addon). Clic sur une spécialisation : ses personnages, en ligne d'abord.",
@@ -1139,3 +1147,6 @@ PAGE_FUNCS.guild = function()
   local list, empty = fn()
   if empty ~= "BOARD" then showRows(list or {}, empty) end
 end
+
+-- (tests : liste d'un onglet de la guilde, sans l'afficher)
+ns._GuildTabList = function(k) return (GUILD_TABS[k])() end
