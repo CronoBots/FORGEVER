@@ -10,6 +10,7 @@
 - Spé secondaire (OS) : plus de « OS : ? » ; elle s'affiche seulement une fois connue.
 - Temps de recharge regroupés par personnage (les tiens d'abord), avec la date où chacun est prêt ; l'annonce « prêt » dans le chat nomme le personnage.
 - Disponibilités au calendrier : une grille par semaine avec les vraies dates (cette semaine et les 3 suivantes), remplie semaine par semaine ; « Reprendre la semaine d'avant » pour aller vite ; jours passés grisés, aujourd'hui en jaune. Les grilles des versions précédentes valent pour la semaine en cours.
+- Personnage principal choisi seul : le premier personnage du compte arrivé au niveau maximum (sinon le plus haut niveau) ; les autres sont ses rerolls. Le bouton « Principal » de Ma fiche permet toujours de le choisir à la main.
 - Membres : le personnage affiché en tête est celui qui est joué (connecté), sinon le principal ; ses autres personnages (principal compris) ont chacun leur ligne en dessous, au lieu d'être cachés dans l'infobulle.
 - Recettes : relues aussi quand le jeu remplit la fenêtre de métier juste après son ouverture ; si un métier n'a encore rien partagé, un rappel (une fois par jour) dit de l'ouvrir une fois.
 - Banque de guilde partagée en jeu : chaque ouverture par un membre qui a l'addon met à jour le contenu chez toute la guilde (« vu le … par … ») ; une copie plus ancienne ne remplace jamais une plus récente.

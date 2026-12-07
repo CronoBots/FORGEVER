@@ -571,7 +571,11 @@ function ns:UpdateMyRecord()
   chars[key] = rec
   local _, class = UnitClass("player")
   local _, race = UnitRace("player")
+  local prevLevel = rec.level
   rec.class, rec.race, rec.level, rec.guild = class, race, UnitLevel("player"), g
+  -- Date d'arrivée au niveau maximum (vue en direct) : sert à choisir le personnage principal
+  local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
+  if (rec.level or 0) >= maxLvl and prevLevel and prevLevel < maxLvl and not rec.lvlMaxAt then rec.lvlMaxAt = time() end
   rec.spec = self:GetProfile().name
   -- Double spécialisation (niveau 40, chez le maître de classe) : nombre de jeux de talents, celui qui est actif,
   -- et la spé vue sur chacun (l'autre est connue dès que tu as changé de spé une fois avec l'addon)
@@ -612,9 +616,13 @@ function ns:UpdateMyRecord()
   rec.weeks = trimWeeks(rec.weeks) or {}
   rec.avail = rec.weeks[ns.WeekKey(0)] or ZERO21
   rec.t = time()
-  -- Principal du compte dans cette guilde
+  -- Principal du compte dans cette guilde : le premier personnage arrivé au niveau maximum (sauf choix à la main)
   self.db.mains = self.db.mains or {}
-  if g and not self.db.mains[g] then self.db.mains[g] = key end
+  if g then
+    local auto = self:AutoMain(g)
+    if not (self.db.mainsManual and self.db.mainsManual[g]) and auto then self.db.mains[g] = auto end
+    if not self.db.mains[g] then self.db.mains[g] = key end
+  end
   return rec
 end
 
@@ -1186,13 +1194,18 @@ local function handle(sender, kind, payload)
       if old then
         -- Fiche publiée par le personnage lui-même : seulement pour le principal qu'il a lui-même déclaré
         if old.by == name then
-          if old.main ~= rec.main then return end
+          -- Changement de principal entre les personnages d'un même joueur : accepté si l'expéditeur était
+          -- déjà rattaché à ce personnage (son reroll déclaré)
+          local s2 = d.members[sender]
+          if old.main ~= rec.main and not (s2 and (s2.main == name or s2.prevMain == name)) then return end
         elseif old.by and old.by ~= sender and old.by ~= rec.main and old.main ~= rec.main then return end
       end
     end
     -- Plus ancienne que la fiche connue : ignorée, sauf si le personnage remplace lui-même la fiche publiée par un autre
     if old and (old.t or 0) > (rec.t or 0) and not (name == sender and old.by ~= name) then return end
     rec.recipes = old and old.recipes or {}
+    -- Ancien principal déclaré (pour accepter ensuite l'échange principal / reroll entre ses personnages)
+    rec.prevMain = (old and old.main ~= rec.main) and old.main or (old and old.prevMain) or nil
     rec.by = sender
     -- Reroll confirmé par son principal (ou un reroll confirmé) : ses disponibilités comptent pour le joueur
     if name ~= sender then rec.byMain = true
@@ -1323,9 +1336,32 @@ end
 function ns:SetMyRole(role)
   local rec = self:UpdateMyRecord(); rec.role = role; self:GuildBroadcastMe(1); self:RefreshHub("guild")
 end
+-- Principal choisi seul : parmi tes personnages de la guilde au niveau maximum, le premier à l'avoir atteint
+-- (date notée en jeu ; sans date, celui qui a le meilleur niveau d'objet) ; sans personnage au niveau maximum,
+-- le plus haut niveau. nil si aucun personnage connu.
+function ns:AutoMain(g)
+  local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
+  local best, bk
+  for name, r in pairs(self:MyChars()) do
+    if r.guild == g then
+      local atMax = (r.level or 0) >= maxLvl
+      -- Clé de tri : au niveau max d'abord, puis la date d'arrivée la plus ancienne (inconnue = avant), puis
+      -- le niveau, puis le niveau d'objet, puis le nom (résultat stable)
+      local k = { atMax and 0 or 1, atMax and (r.lvlMaxAt or 0) or 0, -(r.level or 0), -(r.ilvl or 0), name }
+      local better = not bk
+      if bk then
+        for i = 1, 5 do if k[i] ~= bk[i] then better = k[i] < bk[i]; break end end
+      end
+      if better then best, bk = name, k end
+    end
+  end
+  return best
+end
 function ns:SetMain()
   local g = guildName(); if not g then return end
   self.db.mains = self.db.mains or {}
+  self.db.mainsManual = self.db.mainsManual or {}
+  self.db.mainsManual[g] = true
   self.db.mains[g] = me()
   ns.Print(ns.ShortName(me()) .. " est maintenant ton personnage principal ; tes autres personnages de la guilde sont ses rerolls.")
   self:UpdateMyRecord(); self:GuildBroadcastMe(1)
