@@ -928,7 +928,7 @@ GUILD_TABS.me = function()
   end
   list[#list + 1] = { title = "Spé principale (MS)", quality = 1, icon = ns.SpecIcon({ ms = rec.ms, class = rec.class }) or "Interface\\Icons\\Ability_Warrior_BattleShout",
     sub = (rec.msManual and "Choisie par toi" or "Lue dans tes talents") .. " · clic : changer · sert au butin et à la composition des raids",
-    right = "|cffffd100" .. (rec.ms or "?") .. "|r",
+    right = rec.ms and ("|cffffd100" .. rec.ms .. "|r") or "|cff9a9a9aà choisir|r",
     onClick = function() ns:SetMySpec("ms", nextOf(rec.ms, false)); ns:ShowHub("guild") end }
   list[#list + 1] = { title = "Spé secondaire (OS)", quality = 1, icon = (rec.os and ns.SpecIcon({ ms = rec.os, class = rec.class })) or "Interface\\Icons\\Ability_Warrior_DefensiveStance",
     sub = (rec.dual and "Ta double spé" or "Pas de double spé") .. " · clic : changer (ou « aucune »)",

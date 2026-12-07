@@ -7,6 +7,7 @@
 - Erreurs des dossiers « Mon personnage » et « Guilde » retenues comme celles de la base (plus de fenêtre d'erreur du jeu).
 - Infobulle des PNJ : plus d'erreur avec les valeurs protégées du jeu en combat.
 - Guilde : plusieurs membres qui se connectent à quelques secondes d'écart reçoivent tous les fiches.
+- Spé secondaire (OS) : plus de « OS : ? » ; elle s'affiche seulement une fois connue.
 
 ## 3.9.1
 - **Important : après cette mise à jour, quitte et relance complètement le jeu (un /reload ne suffit pas), puis vérifie dans la liste des addons que les trois « Forever Optimizer » (base, Mon personnage, Guilde) sont cochés.**

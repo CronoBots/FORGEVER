@@ -338,7 +338,8 @@ function ns.SpecLine(m)
   local ms = m.ms or (m.specs and m.specs[1])
   local os = m.os or (m.dual and m.specs and m.specs[2]) or nil
   if ms and ms ~= "" then
-    return "MS : " .. ms .. ((os and os ~= "") and (" · OS : " .. os) or (m.dual and " · OS : ?" or ""))
+    -- OS seulement quand elle est connue (elle s'ajoute dès qu'elle est validée)
+    return "MS : " .. ms .. ((os and os ~= "" and os ~= ms) and (" · OS : " .. os) or "")
   end
   return m.spec
 end
