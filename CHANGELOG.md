@@ -1,6 +1,7 @@
 # Forever Optimizer
 
 ## 3.9.3
+- Nouvelle **fenêtre du donjon** : en entrant dans un donjon ou un raid, une petite fenêtre liste les boss (et l'aile : Strat vivante / UD, LBRS / UBRS…) avec le butin qui améliore ton équipement et son gain ; les boss vaincus sont grisés, les récompenses de quête utiles en bas. Déplaçable, repliable, clic droit sur un objet : liste de souhaits. Réglage « Fenêtre du donjon », commande /wfo donjon.
 - Donjons et raids : Stratholme vivante / mort-vivante (UD), Pic Rochenoire inférieur (LBRS) / supérieur (UBRS), Hache-Tripes Est / Ouest / Nord et les 4 ailes du Monastère écarlate ont chacun leur fiche (boss, butin, quêtes, niveaux). La source d'un objet nomme l'aile (« Baron Rivendare (Stratholme – Mort-vivante) »).
 - Nouvel onglet **Top équipement** : les 5 meilleurs objets du jeu par emplacement pour ta spé (ou une autre spé de ta classe), avec leur source, leur rang, les pièces des sets WoWSims et ce que tu portes déjà.
 - Pièces JcJ : celles de l'autre faction ne sont plus proposées (faction déduite du grade quand la base ne la donne pas).

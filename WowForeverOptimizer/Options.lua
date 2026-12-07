@@ -17,6 +17,7 @@ local LABELS = {
   { "lootSound", "Son de l'alerte de butin", "Joue un son avec l'alerte." },
   { "rollAdvice", "Conseil aux jets de butin", "Besoin si c'est une amélioration, sinon cupidité ou passer." },
   { "instanceSummary", "Résumé en entrant en donjon", "Les améliorations boss par boss, à l'entrée d'un donjon ou d'un raid." },
+  { "dungeonWindow", "Fenêtre du donjon", "En donjon et en raid, une petite fenêtre avec les boss et le butin qui t'améliore (boss vaincus grisés)." },
   { "sellJunk", "Vendre les objets gris", "Chez le marchand, vend seul les objets de qualité médiocre." },
   { "autoRepair", "Réparer automatiquement", "Chez le marchand, avec les fonds de la guilde si ton rang le permet." },
   { "ahAutoScan", "Prix de l'HV à l'ouverture", "Met à jour les prix seul en ouvrant l'hôtel des ventes (une fois par heure au plus)." },

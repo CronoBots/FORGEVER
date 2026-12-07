@@ -177,6 +177,7 @@ ns.DEFAULT_OPTS = {
   minimap = true,        -- bouton sur la minimap
   npcLoot = true,        -- butin utile dans l'infobulle des PNJ et des boss
   instanceSummary = true, -- résumé des améliorations en entrant dans un donjon ou un raid
+  dungeonWindow = true,  -- petite fenêtre en donjon : boss et butin qui t'améliore
   sellJunk = true,       -- vendre les objets gris chez le marchand
   autoRecipes = true,
   trainerAlert = true,   -- rappel des sorts à apprendre au passage de niveau    -- lire ses recettes à la connexion (partagées avec la guilde)

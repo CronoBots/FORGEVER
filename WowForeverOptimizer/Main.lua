@@ -367,7 +367,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   elseif cmd == "reputation" or cmd == "réputation" or cmd == "rep" then
     ns:ShowGuide("rep")
   elseif cmd == "donjon" or cmd == "raid" then
-    ns:InstanceSummary(true)
+    -- Fenêtre du donjon (module Mon personnage), sinon le résumé dans la discussion
+    if ns.UpdateDungeonWindow then ns:UpdateDungeonWindow(true) else ns:InstanceSummary(true) end
   elseif cmd == "zone" then
     local list, zone = ns:ZoneUpgrades(8)
     if #list == 0 then ns.Print("Aucune amélioration à obtenir ici (" .. (zone ~= "" and zone or "zone inconnue") .. ").") end
