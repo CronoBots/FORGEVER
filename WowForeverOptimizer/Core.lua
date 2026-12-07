@@ -195,6 +195,8 @@ function ns:InitDB()
   if (db.optsV or 0) < 2 then db.opts.sellJunk = true; db.opts.autoRepair = true; db.optsV = 2 end
   -- v3.9 : autres spés masquées dans l'infobulle par défaut (une seule fois ; réactivable dans Réglages)
   if (db.optsV or 0) < 3 then db.opts.tooltipSpecs = false; db.optsV = 3 end
+  -- v3.9 : thème « World of Warcraft » par défaut (une fois ; les autres thèmes restent au choix)
+  if (db.optsV or 0) < 4 then db.skin = "wow"; db.optsV = 4 end
   self.db = db
   self.opts = db.opts
   self.charKey = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
