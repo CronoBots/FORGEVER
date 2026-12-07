@@ -135,6 +135,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
       ContainerFrameCombinedBags:HookScript("OnShow", function() ns:ScheduleBagArrows() end)
     end
     pcall(ns.GuildInit, ns)
+    -- Premier lancement : quoi utiliser (tout, guilde, équipement)
+    C_Timer.After(8, function() pcall(ns.AskUsageMode, ns) end)
     pcall(ns.InitRares, ns)
     pcall(ns.InitBags, ns)
     pcall(ns.InitGuildBank, ns)

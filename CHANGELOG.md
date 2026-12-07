@@ -1,6 +1,9 @@
 # Forever Optimizer
 
 ## 3.9.1
+- Choix d'utilisation au premier lancement (et dans Réglages) : tout, guilde seulement (onglet Guilde, métiers, temps de recharge, accès ; infobulles et alertes coupées) ou équipement seulement (sans l'espace guilde). Ce qui n'est pas choisi est masqué et coupé.
+- Équipement présenté comme une armurerie : cadre avec le décor de ta race, personnage en grand (molette pour zoomer), pièces et cases d'enchantement à côté.
+- Rang d'un objet fixé à l'avance parmi tout l'équipement sorti pour ta classe, selon les poids du moment (ne dépend plus de ce que tu portes).
 - Thème « Polaire » (nouveau, par défaut) : sobre et plat, accent bleu froid ; menu regroupé par famille (Mon personnage, Objets, Monde, Activités, Compte et guilde), pages masquables, réglages classés et décrits.
 - Enchantements : actuel, le meilleur et une option plus facile, avec leurs stats en clair, la recette (métier, compétence, source, réputation, zone) et qui sait le faire (toi, tes personnages, ta guilde). Les renforts d'armure du travail du cuir sont proposés.
 - Objets d'intendant : réputation requise (680 objets) dans la source et en condition, avec ta réputation actuelle.

@@ -45,6 +45,7 @@ Mana.lua
 Pet.lua
 Pvp.lua
 Options.lua
+Usage.lua
 Minimap.lua
 Hub.lua
 Export.lua

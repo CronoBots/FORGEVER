@@ -1,0 +1,17 @@
+dofile("tools/test/test_drakotan.lua")
+ns:ShowHub("home")
+ns:SetUsageMode("guild", ns.NavPageKeys())
+assert(ns:UsageMode() == "guild" and ns.db.hiddenPages.upgrades and not ns.db.hiddenPages.guild, "guilde : pages d'équipement masquées")
+assert(ns.opts.tooltip == false and ns.opts.autoRecipes ~= false and ns.opts.cdAlert ~= false, "guilde : infobulles coupées, recettes et recharges gardées")
+WFOHubFrame.page = nil; ns:ShowHub()
+print("page par défaut :", WFOHubFrame.page)
+assert(WFOHubFrame.page == "guild", "guilde : s'ouvre sur la guilde")
+ns:SetUsageMode("gear", ns.NavPageKeys())
+assert(ns.db.hiddenPages.guild and not ns.db.hiddenPages.upgrades and ns.opts.tooltip ~= false, "équipement : guilde masquée")
+ns:SetUsageMode("all", ns.NavPageKeys())
+assert(ns.db.hiddenPages == nil and ns.opts.tooltip ~= false, "tout : rien de masqué")
+ns:ShowHub("settings")
+local found = false
+for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.isHead and tostring(r.head._text):find("Utilisation") then found = true end end
+assert(found, "réglages : section Utilisation")
+print("OK choix d'utilisation")

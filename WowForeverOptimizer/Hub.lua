@@ -44,6 +44,11 @@ local NAV = {
   { "guild", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01" },
 }
+function ns.NavPageKeys()
+  local t = {}
+  for _, n in ipairs(NAV) do if n[1] then t[#t + 1] = n[1] end end
+  return t
+end
 local CATEGORIES = {
   { "all", "Tout" }, { "bags", "Sacs" }, { "dungeon", "Donjons" }, { "raid", "Raids" }, { "quest", "Quêtes" },
   { "rep", "Réputation" }, { "craft", "Métiers" }, { "vendor", "Vendeurs" }, { "pvp", "JcJ" }, { "ah", "HV" },
@@ -2689,9 +2694,22 @@ PAGE_FUNCS.settings = function()
     ns:RebuildHub()
   end, ns.db.accent == "class")
   local q = ns.Fold(hub.query)
+  local usageRows = {}
+  if q == "" then
+    for _, m in ipairs(ns.USAGE_MODES or {}) do
+      usageRows[#usageRows + 1] = { key = "usage:" .. m.key, title = m.label, quality = 1, icon = "Interface\\Icons\\INV_Misc_Gear_01",
+        sub = m.desc, toggle = ns:UsageMode() == m.key,
+        onClick = function() ns:SetUsageMode(m.key, ns.NavPageKeys()); ns:ShowHub("settings") end }
+    end
+  end
+
   local labels, descs, used = {}, {}, {}
   for _, def in ipairs(ns.OPTION_LABELS or {}) do labels[def[1]] = def[2]; descs[def[1]] = def[3] end
   local list = {}
+  if #usageRows > 0 then
+    list[#list + 1] = { header = "Utilisation de l'addon" }
+    for _, r in ipairs(usageRows) do list[#list + 1] = r end
+  end
   local function section(title, keys)
     local rows = {}
     for _, k in ipairs(keys) do
@@ -4587,7 +4605,7 @@ function ns:ShowHub(page)
     -- TEMPORAIRE (diagnostic d'affichage) : état des textes 4 s après la première ouverture
   end
   if page and page ~= hub.page then hub.query = nil; hub.selKey = false; resetScroll() end
-  hub.page = page or hub.page or "home"
+  hub.page = page or hub.page or ((ns.db and ns.db.usageMode == "guild") and "guild" or "home")
   hub.detailOn = DETAIL_PAGES[hub.page] ~= nil
   -- Liste des instances : pas de panneau de détail (il sert au butin d'une instance)
   if hub.page == "instances" and (not hub.instSel or (hub.instTab or "boss") ~= "loot") then hub.detailOn = false end
