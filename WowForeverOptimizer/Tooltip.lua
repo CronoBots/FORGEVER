@@ -59,6 +59,21 @@ local function BuildLines(link)
   end
   lines[#lines + 1] = { string.format("Score |cffffffff%.1f|r", new), right }
 
+  -- Toucher : part utile sous le plafond (c'est elle qui compte dans le score, et elle bouge avec ton équipement)
+  local hitStat = (ns:GetItemStatTable(link) or {}).HIT
+  if ns.isNum(hitStat) and hitStat > 0 and profile.hit and ns.db and ns.db.caps then
+    local per = ns:RatingPerPercent("HIT")
+    local cap = ns.db.caps[profile.hit] or 0
+    local _, curPct = ns:GetCurrentHit(profile.hit)
+    local itemPct = hitStat / (per > 0 and per or 1)
+    local slots = ns.LOC_SLOTS[ns.GetEquipLoc(link) or ""]
+    local cur = slots and ns:Equipped().links[slots[1]]
+    local without = (curPct or 0) - (worn and itemPct or (ns:HitOf(cur) / (per > 0 and per or 1)))
+    local useful = math.max(0, math.min(itemPct, cap - without))
+    lines[#lines + 1] = { string.format("Toucher %.1f %% : %s%.1f %% utile|r", itemPct, useful >= itemPct - 0.05 and "|cff40ff40" or "|cffffd100", useful),
+      string.format("%stu as %.1f %%%s / plafond %g %%|r", GREY, curPct or 0, worn and "" or " portés", cap) }
+  end
+
   -- Objet porté : prochaine amélioration disponible en jeu ; sinon, le meilleur objet de l'emplacement
   local nextUp
   if worn then

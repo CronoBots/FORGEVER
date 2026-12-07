@@ -430,3 +430,29 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     for _, l in ipairs(HELP) do ns.Print(l) end
   end
 end
+
+-- Toucher apporté par les effets actifs (buffs, auras de groupe) : il change le plafond, donc la valeur du toucher
+-- des objets. Quand il change hors combat, les scores sont recalculés (au plus une fois par seconde).
+do
+  local hf, pending, last = CreateFrame("Frame"), false, nil
+  local function hitNow()
+    local fn = GetHitModifier
+    local ok, m = pcall(fn or function() return 0 end)
+    return (ok and ns.isNum(m)) and m or nil
+  end
+  pcall(hf.RegisterUnitEvent or hf.RegisterEvent, hf, "UNIT_AURA", "player")
+  hf:SetScript("OnEvent", function(_, _, unit)
+    if unit and unit ~= "player" then return end
+    if pending or (InCombatLockdown and InCombatLockdown()) or not ns.db then return end
+    pending = true
+    C_Timer.After(1, function()
+      pending = false
+      local m = hitNow()
+      if m and last and math.abs(m - last) > 0.05 then
+        ns:InvalidateCaches("equip")
+        if ns.RefreshHub then pcall(ns.RefreshHub, ns) end
+      end
+      last = m or last
+    end)
+  end)
+end
