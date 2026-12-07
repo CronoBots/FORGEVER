@@ -564,7 +564,7 @@ PAGE_FUNCS.profs = function()
   end
   cur = cur or profs[1]
   toolButton(#profs + 1, "Coûts de fabrication", 120, function() hub.profCost = not hub.profCost; hub.profCd = false; resetScroll(); ns:ShowHub("profs") end, hub.profCost and true or false)
-  toolButton(#profs + 2, "Temps de recharge", 120, function() hub.profCd = not hub.profCd; hub.profCost = false; resetScroll(); ns:ShowHub("profs") end, hub.profCd and true or false)
+  toolButton(#profs + 2, "Recharges (CD)", 120, function() hub.profCd = not hub.profCd; hub.profCost = false; resetScroll(); ns:ShowHub("profs") end, hub.profCd and true or false)
   -- Filtre « D'où vient la recette » pour les recettes à trouver ailleurs
   local SRC_CHOICES = { { false, "Toutes les sources" }, { "v", "Vendeur" }, { "d", "Butin" }, { "r", "Réputation" }, { "q", "Quête" }, { "w", "Monde" } }
   local srcLabel = "toutes"

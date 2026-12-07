@@ -36,13 +36,15 @@ async function auth(slug: string, code: string) {
   if (!g || !code) { await new Promise((r) => setTimeout(r, 400)); return null; }
   const h = await hash(g.id, code);
   let role: string | null = h === g.officer_hash ? "officer" : h === g.member_hash ? "member" : null;
+  // Compte du jeton personnel (jamais celui envoyé par le navigateur) : seul lui donne accès à « mes » inventaires
+  let account: string | null = null;
   // Jeton personnel donné par la connexion automatique (synchroniseur) : « t. » + 24 caractères
   if (!role && code.startsWith("t.")) {
-    const { data: t } = await sb.from("wf_guild_tokens").select("role").eq("guild_id", g.id).eq("token_hash", h).maybeSingle();
-    if (t) { role = t.role === "officer" ? "officer" : "member"; await sb.from("wf_guild_tokens").update({ last_used_at: new Date().toISOString() }).eq("guild_id", g.id).eq("token_hash", h); }
+    const { data: t } = await sb.from("wf_guild_tokens").select("role,account").eq("guild_id", g.id).eq("token_hash", h).maybeSingle();
+    if (t) { role = t.role === "officer" ? "officer" : "member"; account = t.account || null; await sb.from("wf_guild_tokens").update({ last_used_at: new Date().toISOString() }).eq("guild_id", g.id).eq("token_hash", h); }
   }
   if (!role) { await new Promise((r) => setTimeout(r, 400)); return null; }
-  return { g, role };
+  return { g, role, account };
 }
 const nameKey = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 const randomCode = (n: number) => {
@@ -144,6 +146,10 @@ Deno.serve(async (req) => {
   const a = await auth(str(b.slug, 20), str(b.code, 64));
   if (!a) return fail("Guilde ou code incorrect", 403);
   const { g, role } = a;
+  // Ton compte : celui du jeton personnel, sinon l'identifiant aléatoire de ton synchroniseur (16 caractères, jamais
+  // renvoyé aux autres membres) envoyé par l'addon ou par ton lien personnel. Il sert de clé pour tes propres données.
+  const claimed = str(b.account, 40);
+  const myAccount: string | null = a.account || (/^[0-9a-f]{12,40}$/i.test(claimed) ? claimed : null);
   const officer = role === "officer";
 
   if (action === "get") {
@@ -151,7 +157,15 @@ Deno.serve(async (req) => {
       .eq("guild_id", g.id).order("day", { ascending: false }).limit(30);
     const { data: last } = await sb.from("wf_guild_snapshots").select("raw,created_at")
       .eq("guild_id", g.id).order("day", { ascending: false }).limit(1).maybeSingle();
-    const { data: chars } = await sb.from("wf_guild_chars").select("name,export,account,updated_at").eq("guild_id", g.id).limit(500);
+    const { data: charRows } = await sb.from("wf_guild_chars").select("name,export,account,updated_at").eq("guild_id", g.id).limit(500);
+    // Le compte des autres n'est jamais renvoyé ; « mine » dit seulement si le personnage est à toi. Les objets de tes sacs
+    // (8e champ de l'export) ne sont envoyés qu'à toi.
+    const chars = (charRows ?? []).map((c: any) => {
+      const mine = !!myAccount && c.account === myAccount;
+      let exp = String(c.export || "");
+      if (!mine) { const f = exp.split("|"); if (f.length > 7) { f[7] = ""; exp = f.join("|"); } }
+      return { name: c.name, export: exp, updated_at: c.updated_at, mine };
+    });
     const { data: bank } = await sb.from("wf_guild_bank").select("source,seen_at,money,items,names").eq("guild_id", g.id).limit(20);
     const { data: bankLog } = await sb.from("wf_guild_bank_log").select("t,who,kind,item_id,item_name,item_q,qty,money,tab,via")
       .eq("guild_id", g.id).order("t", { ascending: false }).limit(1500);
@@ -164,10 +178,9 @@ Deno.serve(async (req) => {
   }
 
   if (action === "inv_get") {
-    // Inventaires des personnages d'un compte (sacs, banque, porté, or) : seulement ceux du compte demandé
-    const account = str(b.account, 40);
-    if (!account) return json({ inv: [] });
-    const { data } = await sb.from("wf_inventory").select("name,data,updated_at").eq("guild_id", g.id).eq("account", account).limit(60);
+    // Inventaires (sacs, banque, porté, or) : seulement ceux du compte du jeton personnel, jamais celui d'un autre
+    if (!myAccount) return json({ inv: [], error: "Ouvre le site avec ton lien personnel (synchronisation) pour voir tes sacs." });
+    const { data } = await sb.from("wf_inventory").select("name,data,updated_at").eq("guild_id", g.id).eq("account", myAccount).limit(60);
     return json({ inv: data ?? [] });
   }
 
@@ -216,9 +229,10 @@ Deno.serve(async (req) => {
 
   if (action === "inv") {
     // Inventaires (addon) : WFOI1 ^^ C;nom;classe;niveau;or;libres;places;libres banque;places banque;heure;heure banque;sacs;banque;porté
-    const account = str(b.account, 40);
+    const account = myAccount;
+    if (!account) return fail("Compte du synchroniseur manquant", 403);
     const raw = typeof b.raw === "string" ? b.raw.replace(/\^\^/g, "\n") : "";
-    if (!account || !/^WFOI1/.test(raw) || raw.length > 900_000) return fail("Export d'inventaire invalide");
+    if (!/^WFOI1/.test(raw) || raw.length > 900_000) return fail("Export d'inventaire invalide");
     const items = (v: string) => {
       const o: Record<string, number> = {};
       for (const p of (v || "").split(",")) { const [id, n] = p.split(":").map(Number); if (Number.isInteger(id) && id > 0 && id < 10_000_000 && Number.isInteger(n) && n > 0 && n < 1_000_000) o[id] = n; }
@@ -318,8 +332,14 @@ Deno.serve(async (req) => {
       }
     }
     if (contents.length) {
-      const { error } = await sb.from("wf_guild_bank").upsert(contents.slice(0, 20), { onConflict: "guild_id,source" });
-      if (error) return fail(error.message, 500);
+      // Une copie plus ancienne (vue avant celle déjà reçue d'un autre membre) ne remplace pas la plus récente
+      const { data: have } = await sb.from("wf_guild_bank").select("source,seen_at").eq("guild_id", g.id);
+      const seen = new Map((have ?? []).map((h: any) => [h.source, Date.parse(h.seen_at)]));
+      const fresh = contents.slice(0, 20).filter((c) => !seen.has(c.source) || Date.parse(c.seen_at) >= (seen.get(c.source) as number));
+      if (fresh.length) {
+        const { error } = await sb.from("wf_guild_bank").upsert(fresh, { onConflict: "guild_id,source" });
+        if (error) return fail(error.message, 500);
+      }
     }
     // Plusieurs membres envoient le même journal du jeu, à une heure près : une opération déjà connue (mêmes
     // champs, à une heure près) n'est pas ajoutée deux fois ; deux opérations identiques restent deux lignes.
@@ -371,8 +391,14 @@ Deno.serve(async (req) => {
   if (action === "chars") {
     // Exports des personnages d'un compte (synchroniseur) : l'onglet Perso du site se remplit tout seul
     const list = b.chars && typeof b.chars === "object" ? Object.entries(b.chars).slice(0, 60) : [];
-    const account = str(b.account, 40) || null;
-    const rows = list.filter(([n, e]) => typeof n === "string" && n.length <= 60 && typeof e === "string" && /^WFO2\|/.test(e) && e.length < 30_000)
+    const account = myAccount;
+    if (!account) return fail("Compte du synchroniseur manquant", 403);
+    // Un personnage publié par un autre compte depuis moins de 14 jours n'est pas écrasé (synchroniseur réinstallé :
+    // la fiche se libère au bout de 14 jours sans nouvelles)
+    const { data: owned } = await sb.from("wf_guild_chars").select("name,account,updated_at").eq("guild_id", g.id).limit(1000);
+    const fresh14 = Date.now() - 14 * 86400e3;
+    const taken = new Set((owned ?? []).filter((o: any) => o.account && o.account !== account && Date.parse(o.updated_at) > fresh14).map((o: any) => o.name));
+    const rows = list.filter(([n]) => !taken.has(n as string)).filter(([n, e]) => typeof n === "string" && n.length <= 60 && typeof e === "string" && /^WFO2\|/.test(e) && e.length < 30_000)
       .map(([name, e]) => ({ guild_id: g.id, name, export: e as string, account, updated_at: new Date().toISOString() }));
     if (rows.length) {
       const { error } = await sb.from("wf_guild_chars").upsert(rows, { onConflict: "guild_id,name" });

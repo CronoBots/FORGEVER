@@ -172,7 +172,10 @@ async function gLoad(silent) {
   if (!GH.slug) return;
   GH.loading = !silent; GH.lastLoad = Date.now(); if (!silent) gRender();
   try {
-    const j = await gCall({ action: "get", slug: GH.slug, code: GH.code });
+    // Ton identifiant de compte (lien personnel) : le serveur dit seulement quels personnages sont à toi (« mine »)
+    let account = null;
+    try { account = localStorage.getItem("wf_account"); } catch { /* */ }
+    const j = await gCall({ action: "get", slug: GH.slug, code: GH.code, ...(account ? { account } : {}) });
     GH.role = j.role; GH.guild = j.guild; GH.history = j.history || []; GH.posts = j.posts || []; GH.chars = j.chars || []; GH.err = "";
     GH.bank = j.bank || []; GH.bankLog = j.bankLog || []; GH.ah = j.ah || []; GH.rares = j.rares || [];
     if (typeof moreRefresh === "function") moreRefresh();
@@ -237,8 +240,8 @@ function gAutoChar() {
   // Compte connu (lien personnel) : ton personnage principal choisi tout seul (le plus haut niveau, puis le plus récent)
   let account = null;
   try { account = localStorage.getItem("wf_account"); } catch { /* */ }
-  if (account && (!GH.me || !GH.chars.some((c) => c.name === GH.me && c.account === account))) {
-    const own = GH.chars.filter((c) => c.account === account)
+  if (account && (!GH.me || !GH.chars.some((c) => c.name === GH.me && c.mine))) {
+    const own = GH.chars.filter((c) => c.mine)
       .sort((a, b) => (Number(b.export.split("|")[3]) || 0) - (Number(a.export.split("|")[3]) || 0) || String(b.updated_at).localeCompare(String(a.updated_at)));
     const main = own.find((c) => GH.data?.members[c.name]) || own[0];
     if (main) { GH.me = main.name; gSave(); const e = $("#exportCode"); if (e && e.value.trim() !== main.export) { e.value = main.export; try { localStorage.setItem("wf_export", main.export); } catch { /* */ } analyze.silent = true; analyze(); analyze.silent = false; } }
@@ -258,7 +261,7 @@ function gAutoChar() {
 }
 function gMyChars() {
   const mine = GH.me && GH.chars.find((c) => c.name === GH.me);
-  const list = mine?.account ? GH.chars.filter((c) => c.account === mine.account) : mine ? [mine] : [];
+  const list = mine?.mine ? GH.chars.filter((c) => c.mine) : mine ? [mine] : [];
   return list.sort((a, b) => (Number(b.export.split("|")[3]) || 0) - (Number(a.export.split("|")[3]) || 0));
 }
 function gRenderCharPicker() {

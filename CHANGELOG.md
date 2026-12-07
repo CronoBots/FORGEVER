@@ -1,6 +1,7 @@
 # Forever Optimizer
 
 ## 3.9.2
+- **Important : après cette mise à jour, quitte et relance complètement le jeu (un /reload ne suffit pas : deux fichiers ont été ajoutés).**
 - Temps de recharge : une recharge commencée avant le dernier redémarrage de l'ordinateur ne s'affiche plus « dans 49 jours » (horloge du jeu qui fait le tour) ; les échéances aberrantes déjà notées sont oubliées et relues.
 - « Action bloquée par le jeu » : le message ne s'affiche plus pour les actions des autres addons (par exemple OpenMap), seulement si Forever Optimizer est en cause.
 - Rapports d'erreurs : si l'addon rencontre une erreur, un court rapport technique part au développeur par le canal caché de la guilde (une fois par version, rien de visible, rien de personnel). Réglage « Envoyer les erreurs au développeur » dans Réglages › Interface ; /wfo erreurs guilde affiche les rapports reçus.
@@ -10,6 +11,8 @@
 - Spé secondaire (OS) : plus de « OS : ? » ; elle s'affiche seulement une fois connue.
 - Temps de recharge regroupés par personnage (les tiens d'abord), avec la date où chacun est prêt ; l'annonce « prêt » dans le chat nomme le personnage.
 - Disponibilités au calendrier : une grille par semaine avec les vraies dates (cette semaine et les 3 suivantes), remplie semaine par semaine ; « Reprendre la semaine d'avant » pour aller vite ; jours passés grisés, aujourd'hui en jaune. Les grilles des versions précédentes valent pour la semaine en cours.
+- Page des temps de recharge renommée « Recharges (CD) ».
+- Site : tes sacs et ta banque personnelle ne sont visibles que par toi (ton identifiant de compte n'est plus jamais envoyé aux autres membres) ; la banque de guilde garde la copie la plus récente.
 - Rang des objets fiable : les pièces des sets simulés par WoWSims Forever pour chaque spé (effets spéciaux et bonus d'ensemble compris) valent au moins la meilleure autre pièce hors raid de leur emplacement, et les bonus de dégâts d'une école de magie (feu, givre, ombre…) comptent pour les spés concernées. Contrôle sur 26 builds : la pièce de référence est 1re dans 93 % des cas (34 % avant), dans le top 3 dans 100 % (49 % avant). Le butin de raid reste comparé à sa valeur.
 - Listes : déplier une ligne (métier, artisan, classe…) ou changer un filtre garde la position de défilement au lieu de remonter en haut.
 - Artisans : un clic sur un artisan sans recettes partagées ne quitte plus la liste (il dépliait sa fiche et remontait en haut) ; la ligne dépliée explique comment partager ses recettes. Clic droit : sa fiche.

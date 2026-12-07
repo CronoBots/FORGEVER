@@ -97,12 +97,12 @@ function moreAhNote(x) {
 
 // ---------- Sacs et banque ----------
 async function moreLoadInv() {
-  const mine = GH.me && GH.chars.find((c) => c.name === GH.me);
-  const account = mine?.account;
-  if (!account) { MORE.invErr = "Choisis « Je suis » dans l'onglet Guilde, puis synchronise ton personnage."; MORE.inv = []; moreRefresh(); return; }
+  let account = null;
+  try { account = localStorage.getItem("wf_account"); } catch { /* */ }
+  if (!account) { MORE.invErr = "Ouvre le site avec ton lien personnel (synchronisation) : seuls tes propres sacs sont visibles."; MORE.inv = []; moreRefresh(); return; }
   try {
     const j = await gCall({ action: "inv_get", slug: GH.slug, code: GH.code, account });
-    MORE.inv = j.inv || []; MORE.invAt = Date.now(); MORE.invErr = "";
+    MORE.inv = j.inv || []; MORE.invAt = Date.now(); MORE.invErr = j.error || "";
   } catch (e) { MORE.invErr = e.message; MORE.inv = MORE.inv || []; }
   moreRefresh();
 }
