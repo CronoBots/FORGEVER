@@ -50,6 +50,7 @@ local GUILD_NAV = {
   { "g:overview", "Vue d'ensemble", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "En ligne, prochaine sortie, composition" },
   { "g:members", "Membres", "Interface\\Icons\\Achievement_Character_Orc_Male", desc = "Personnages, rerolls, rôles, iLvl" },
   { "g:classes", "Classes", "Interface\\Icons\\INV_Helmet_08", desc = "Personnages par classe et par rôle" },
+  { "g:specs", "Spécialisations", "Interface\\Icons\\Ability_Marksmanship", desc = "Spécialisation de combat de chacun" },
   { "g:me", "Ma fiche", "Interface\\Icons\\INV_Misc_Note_02", desc = "Ton rôle et ce que la guilde voit de toi" },
   { section = "Sorties" },
   { "g:events", "Raids et sorties", "Interface\\Icons\\INV_Misc_Head_Dragon_01", desc = "Inscriptions et disponibilités" },
@@ -58,7 +59,6 @@ local GUILD_NAV = {
   { "g:tasks", "Effort de guilde", "Interface\\Icons\\INV_Misc_Herb_BlackLotus", desc = "Tâches des officiers et parts de chacun" },
   { section = "Artisanat" },
   { "g:crafts", "Artisans", "Interface\\Icons\\Trade_BlackSmithing", desc = "Qui fabrique quoi, par métier" },
-  { "g:specs", "Spécialités", "Interface\\Icons\\Trade_Engineering", desc = "Spécialisations de métier" },
   { "g:cds", "Recharges", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Transmutations, étoffes : prêtes ou non" },
   { "g:bank", "Banque", "Interface\\Icons\\INV_Misc_Bag_08", desc = "Contenu, historique, dons" },
   { section = "Addon" },
@@ -1433,7 +1433,7 @@ local function build()
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
   f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
-  f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll = false, false, false, false
+  f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes = false, false, false, false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
   f.ahVendor, f.board = false, false
   f.rareTab, f.rareOpen = "zone", false
@@ -1729,7 +1729,7 @@ end
 function ns.StyleNavButton(b)
   local s, a = skin(), accent()
   local gk = tostring(hub.gtab)
-  if gk == "crafts" then gk = ({ spec = "specs", cd = "cds" })[hub.gCraftView or "list"] or "crafts" end
+  if gk == "crafts" then gk = ({ cd = "cds" })[hub.gCraftView or "list"] or "crafts" end
   local on = hub.page == b.key or (hub.page == "guild" and b.key == "g:" .. gk)
   if b.desc then b.desc:SetTextColor(rgb(s.muted)); b.desc:SetAlpha((on or b.hover) and 1 or 0.8) end
   if on then b.bg:SetColor(rgb(s.hover)); b.bg:SetShown(true)
@@ -2072,7 +2072,7 @@ end
 ---------------------------------------------------------------------------
 -- Onglets de la guilde : l'essentiel d'abord ; « Raids » regroupe sorties et disponibilités, l'export est dans la vue d'ensemble
 local GTABS = { { "overview", "Vue d'ensemble" }, { "members", "Membres" }, { "gear", "Équipement" }, { "crafts", "Artisans" },
-  { "classes", "Classes" }, { "att", "Accès" }, { "events", "Raids" }, { "tasks", "Effort de guilde" }, { "bank", "Banque" }, { "me", "Ma fiche" } }
+  { "classes", "Classes" }, { "specs", "Spécialisations" }, { "att", "Accès" }, { "events", "Raids" }, { "tasks", "Effort de guilde" }, { "bank", "Banque" }, { "me", "Ma fiche" } }
 local STATUS = { Y = "|cff00ff00Présent|r", M = "|cffffd100Peut-être|r", N = "|cffff4040Absent|r" }
 local NEXT_STATUS = { Y = "M", M = "N", N = "Y" }
 
@@ -2324,9 +2324,9 @@ function ns:ShowHub(page)
   if page and page ~= hub.page then hub.query = nil; hub.selKey = false; resetScroll() end
   if type(page) == "string" and page:sub(1, 2) == "g:" then
     local t = page:sub(3)
-    local sub = ({ crafts = "list", specs = "spec", cds = "cd" })[t]
+    local sub = ({ crafts = "list", cds = "cd" })[t]
     if sub then hub.gCraftView = sub; t = "crafts" end
-    hub.gtab, hub.query, hub.gMember = t, nil, false
+    hub.gtab, hub.query, hub.gMember, hub.gRecipes = t, nil, false, false
     page = "guild"
   end
   -- Guilde seulement : seules la guilde et les réglages existent

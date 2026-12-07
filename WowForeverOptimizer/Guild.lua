@@ -230,6 +230,17 @@ function ns:GuildMembers()
   return out
 end
 
+-- Membres + tes personnages de cette guilde (ta propre fiche n'est pas dans la liste reçue des autres)
+function ns:GuildMembersAndMe()
+  local out = {}
+  for n, m in pairs(self:GuildMembers()) do out[n] = m end
+  local g = guildName()
+  for n, rec in pairs(self:MyChars()) do
+    if rec.guild == g and not out[n] and not tostring(n):find("%-$") then out[n] = rec end
+  end
+  return out
+end
+
 function ns:IsOfficer(full)
   local d = self:GuildDB()
   local r = self:GuildRoster()[full or me()]
@@ -618,7 +629,7 @@ function ns:GuildProfessions()
   local d = self:GuildDB()
   local res = {}
   if not d then return res end
-  for name, m in pairs(self:GuildMembers()) do
+  for name, m in pairs(self:GuildMembersAndMe()) do
     for _, p in ipairs(m.profs or {}) do res[#res + 1] = { name = name, n = p.n, r = p.r, s = p.s, recipes = m.recipes and m.recipes[p.n], addon = true } end
   end
   local have = {}
@@ -1158,7 +1169,7 @@ function ns:GuildCrafters(query)
   local fold = ns.Fold or string.lower
   query = fold(query or "")
   local byItem = {}
-  for name, m in pairs(self:GuildMembers()) do
+  for name, m in pairs(self:GuildMembersAndMe()) do
     for prof, list in pairs(m.recipes or {}) do
       for code in list:gmatch("[^,]+") do
         -- Codes « i123 » / « s456 » seulement (données reçues d'un autre joueur)
