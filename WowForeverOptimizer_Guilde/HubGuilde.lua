@@ -834,23 +834,7 @@ end
 
 -- Accès (clés et harmonisations) : seulement ceux qu'on peut faire aujourd'hui (instance ouverte) et ceux
 -- dont l'instance ouvre dans les 14 jours ; liste dépliante : qui l'a, qui est en cours, qui ne l'a pas
-local ATT_ZONE = { brd = 1584, dm = 2557, strat = 2017, scholo = 2057, ubrs = 1583, mc = 2717, ony = 2159, bwl = 2677, naxx = 3456 }
-local function attState(key)
-  local zid = ATT_ZONE[key]
-  if not zid then return "open" end
-  for _, x in ipairs(ns:InstanceList()) do
-    if x.zid == zid then
-      if x.open then return "open" end
-      if x.date and x.date ~= "9999-12-31" then
-        local y, mo, d = x.date:match("^(%d+)-(%d+)-(%d+)$")
-        local t = y and time({ year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = 12 })
-        if t and t - time() <= 14 * 86400 then return "soon", x.date end
-      end
-      return "closed"
-    end
-  end
-  return "open"
-end
+local function attState(key) return ns:AttuneState(key) end
 GUILD_TABS.att = function()
   local list = {}
   local myRec = ns:UpdateMyRecord()

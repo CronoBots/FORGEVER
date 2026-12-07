@@ -889,10 +889,20 @@ PAGE_FUNCS.attune = function()
   toolButton(#kinds + 1, "Tout déplier", 100, function() for _, a in ipairs(ns.ATTUNEMENTS) do hub.attOpen[a.key] = true end; ns:ShowHub("attune") end)
   toolButton(#kinds + 2, "Tout replier", 100, function() for _, a in ipairs(ns.ATTUNEMENTS) do hub.attOpen[a.key] = false end; ns:ShowHub("attune") end)
   local rec = ns:UpdateMyRecord()
-  local list = {}
+  local groups = { open = {}, soon = {} }
   local doneCount, shown = 0, 0
   for _, a in ipairs(ns.ATTUNEMENTS) do
     if hub.attKind == "all" or a.kind == hub.attKind then
+      local st, when = ns:AttuneState(a.key)
+      if groups[st] then table.insert(groups[st], { a = a, when = when }) end
+    end
+  end
+  local list = {}
+  local function block(entries, header)
+    if #entries == 0 then return end
+    list[#list + 1] = { header = header, count = #entries }
+    for _, e in ipairs(entries) do
+      local a = e.a
       shown = shown + 1
       local p = ns:AttuneProgress(a)
       local manual = rec.attManual and rec.attManual[a.key]
@@ -905,37 +915,41 @@ PAGE_FUNCS.attune = function()
       if open == nil then open = not done and doneSteps > 0 end
       local nx = p.next and p.steps[p.next]
       local sub
-      if done then sub = "|cff00ff00Terminé|r" .. (manual ~= nil and " (coché à la main)" or "")
-      elseif p.total == 0 then sub = "Clé ramassée en jeu (pas de chaîne de quêtes)" .. (manual == false and " · décoché à la main" or "")
-      elseif doneSteps == 0 then sub = "Pas commencé · 1re étape : " .. nx.step.t .. " (" .. nx.step.z .. ")"
+      if done then sub = "|cff4dff66✓ Terminé|r" .. (manual ~= nil and " · coché à la main" or "")
+      elseif p.total == 0 then sub = "Clé à ramasser en jeu (pas de chaîne de quêtes)" .. (manual == false and " · décoché à la main" or "")
+      elseif doneSteps == 0 then sub = "Pas commencé · |cffffd1001re étape :|r " .. nx.step.t .. " |cff9a9a9a(" .. nx.step.z .. ")|r"
       else
-        sub = string.format("%d / %d étapes · suivante : %s (%s)%s", doneSteps, p.total, nx.step.t, nx.step.z,
-          nx.state == "log" and " · |cffffd100dans ton journal|r" or "")
+        sub = string.format("|cffffd100Étape suivante :|r %s |cff9a9a9a(%s)|r%s", nx.step.t, nx.step.z, nx.state == "log" and " · |cff4dff66dans ton journal|r" or "")
       end
+      if e.when then sub = "|cffffd100Ouvre le " .. e.when:gsub("^(%d+)-(%d+)-(%d+)$", "%3/%2") .. "|r · " .. sub end
       list[#list + 1] = { key = "att:" .. a.key, title = a.name, quality = 1, icon = attIcon(a), sub = sub,
         titleColor = done and { 0.3, 1, 0.4 } or nil,
-        right = done and "|cff00ff00Fait|r" or (p.total > 0 and (doneSteps .. " / " .. p.total) or "—"),
-        right2 = p.total > 0 and (open and "replier" or "détail") or "",
+        right = done and "|cff4dff66Fait|r" or (p.total > 0 and (doneSteps .. " / " .. p.total) or "—"),
+        right2 = p.total > 0 and (open and "|TInterface\\Buttons\\UI-MinusButton-Up:18:18|t" or "|TInterface\\Buttons\\UI-PlusButton-Up:18:18|t") or "",
         pct = done and 100 or (p.total > 0 and doneSteps / p.total * 100 or nil),
         onClick = p.total > 0 and function() hub.attOpen[a.key] = not open; ns:ShowHub("attune") end or nil,
         onRightClick = function() ns:ToggleAttManual(a.key); ns:ShowHub("attune") end,
         tipLines = { "Clic : " .. (open and "replier" or "voir") .. " la chaîne · clic droit : corriger ton statut à la main",
-          "(la détection lit tes quêtes terminées et tes objets)" } }
+          "(l'addon lit tes quêtes terminées, ton journal et tes objets)" } }
       if open then
         for i, x in ipairs(p.steps) do
           local st = x.step
           local isNext = i == p.next
-          local state = x.state == "done" and "terminée" or (x.state == "log" and "|cffffd100dans ton journal|r" or (isNext and "à prendre" or "à faire"))
-          list[#list + 1] = { key = "att:" .. a.key .. ":" .. i, title = i .. ". " .. st.t, quality = 1, icon = STEP_ICONS[x.state],
+          local stateTxt = x.state == "done" and "|cff4dff66✓ Faite|r" or (x.state == "log" and "|cffffd100Dans ton journal|r"
+            or (isNext and "|cffffd100► Prochaine étape|r" or "|cff9a9a9aÀ faire|r"))
+          list[#list + 1] = { key = "att:" .. a.key .. ":" .. i, indent = 24, title = st.t, quality = 1, icon = STEP_ICONS[x.state],
             titleColor = x.state == "done" and s.muted or (isNext and acc or s.text),
-            sub = st.z .. " · " .. state .. (st.par and " · dans n'importe quel ordre" or ""),
+            sub = stateTxt .. " · " .. st.z .. (st.par and " · |cff9a9a9adans n'importe quel ordre|r" or ""),
+            right = tostring(i), rightColor = s.muted,
             tip = "Quête n° " .. table.concat(st.q, " ou ") .. (st.alt and (" — " .. st.alt) or "") }
         end
       end
     end
   end
-  hub.pageSub:SetText(string.format("%d sur %d terminées. Clic : étapes · clic droit : corriger le statut.", doneCount, shown))
-  showRows(list, "Aucune harmonisation dans ce filtre. Choisis « Tout ».")
+  block(groups.open, "Disponibles maintenant")
+  block(groups.soon, "Ouvrent bientôt : prépare-toi")
+  hub.pageSub:SetText(string.format("%d sur %d terminées, pour les donjons et raids ouverts. Clic : les étapes · clic droit : corriger ton statut.", doneCount, shown))
+  showRows(list, "Aucune harmonisation disponible dans ce filtre. Choisis « Tout ».")
 end
 
 PAGE_FUNCS.chars = function()

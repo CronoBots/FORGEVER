@@ -96,7 +96,7 @@ for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data.key == "att:ony" 
 check("filtre « Clés de donjon » : Onyxia masquée", keysOnly)
 ns:ShowHub("guild"); WFOHubFrame.gtab = "att"; ns:ShowHub("guild")
 local attRow
-for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.name._text:find("Onyxia", 1, true) then attRow = r end end
+for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead and type(r.name._text) == "string" and r.name._text:find("Onyxia", 1, true) then attRow = r end end
 print("   " .. tostring(attRow and attRow.sub._text))
 check("Guilde → Accès : ton étape affichée", attRow and attRow.sub._text:find("toi : 9/14", 1, true) ~= nil)
 -- Quête rendue : l'étape avance et la fiche est republiée

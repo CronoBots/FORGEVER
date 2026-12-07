@@ -263,6 +263,27 @@ function ns:GuildMembers()
   return out
 end
 
+-- Accès faisable maintenant ? « open » (instance ouverte), « soon » (ouvre dans les 14 jours, avec la date)
+-- ou « closed » (pas encore ouverte sur Forever)
+local ATT_ZONE = { brd = 1584, dm = 2557, strat = 2017, scholo = 2057, ubrs = 1583, mc = 2717, ony = 2159, bwl = 2677, naxx = 3456 }
+function ns:AttuneState(key)
+  local zid = ATT_ZONE[key]
+  if not zid or not self.InstanceList then return "open" end
+  local ok, l = pcall(self.InstanceList, self)
+  for _, x in ipairs(ok and l or {}) do
+    if x.zid == zid then
+      if x.open then return "open" end
+      if x.date and x.date ~= "9999-12-31" then
+        local y, mo, d = x.date:match("^(%d+)-(%d+)-(%d+)$")
+        local t = y and time({ year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = 12 })
+        if t and t - time() <= 14 * 86400 then return "soon", x.date end
+      end
+      return "closed"
+    end
+  end
+  return "open"
+end
+
 -- Texte de la double spé d'une fiche : « double spé : Précision » (l'autre spé que celle active), ou nil
 function ns.DualSpecText(m)
   if not (m and m.dual) then return nil end
