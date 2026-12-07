@@ -160,9 +160,12 @@ function ns:UpdateCharacterSheet()
         pip:SetPoint("BOTTOM", 0, 2)
         button.WFOPip = pip
         -- Étoile : meilleur objet disponible en jeu pour cet emplacement
-        local star = button:CreateTexture(nil, "OVERLAY", nil, 7)
-        star:SetSize(16, 16)
-        star:SetPoint("BOTTOMLEFT", 1, 1)
+        -- Coin supérieur droit, à cheval sur le bord, au-dessus de tout (cadre dédié)
+        local holder = CreateFrame("Frame", nil, button)
+        holder:SetAllPoints(); holder:SetFrameLevel((button:GetFrameLevel() or 1) + 5)
+        local star = holder:CreateTexture(nil, "OVERLAY", nil, 7)
+        star:SetSize(22, 22)
+        star:SetPoint("CENTER", button, "TOPRIGHT", -3, -3)
         setIcon(star, "PetJournal-FavoritesIcon", "Interface\\Common\\FavoritesIcon")
         button.WFOStar = star
       end
@@ -174,7 +177,11 @@ function ns:UpdateCharacterSheet()
         button.WFOPip:Hide()
       end
       local link = e.links[slot]
-      if enabled and link and not pct and ns.SLOT_NAMES[slot] and ns.ITEMS_DB then button.WFOStar:Show() else button.WFOStar:Hide() end
+      local bis = enabled and link and not pct and ns.SLOT_NAMES[slot] and ns.ITEMS_DB
+      if bis then button.WFOStar:Show() else button.WFOStar:Hide() end
+      -- Avec l'étoile, le niveau d'objet passe en bas (le gain n'y est pas : l'objet est déjà le meilleur)
+      il:ClearAllPoints()
+      if bis then il:SetPoint("BOTTOMRIGHT", -1, 2) else il:SetPoint("TOPRIGHT", -1, -2) end
       if enabled and link then
         local lvl = ns.GetItemLevel(link)
         local q = GetInventoryItemQuality and GetInventoryItemQuality("player", slot)
