@@ -40,19 +40,18 @@ check("fiche reçue : équipement et JcJ identiques", m and m.gear == rec.gear a
 ns:ShowHub("guild")
 check("onglet par défaut : vue d'ensemble", WFOHubFrame.gtab == "overview")
 print("   " .. clean(WFOHubFrame.pageSub._text))
-check("résumé : 4 membres, 1 avec l'addon", WFOHubFrame.pageSub._text:find("4 membres", 1, true) and WFOHubFrame.pageSub._text:find("1 avec l'addon", 1, true))
+check("cases : 4 membres, 1 avec l'addon", WFOHubFrame.cards[1].value._text == "4" and WFOHubFrame.cards[4].value._text == "1")
 local classes, heads = 0, {}
 for _, r in ipairs(shown()) do
   if r.isHead then heads[#heads + 1] = clean(r.head._text) end
   if r.data.key and r.data.key:match("^ov:class:") then classes = classes + 1 end
 end
-check("sections Classes, Niveaux, Rangs (" .. table.concat(heads, " / ") .. ")", #heads == 3)
-check("4 classes", classes == 4)
-WFOHubFrame.gMaxOnly = true; ns:ShowHub("guild")
+check("sections (" .. table.concat(heads, " / ") .. ")", #heads == 5 and heads[1]:find("Prochaine sortie"))
+check("composition niveau max par défaut : 2 classes", classes == 2)
+WFOHubFrame.gAllLevels = true; ns:ShowHub("guild")
 classes = 0
 for _, r in ipairs(shown()) do if r.data.key and r.data.key:match("^ov:class:") then classes = classes + 1 end end
-check("niveau max seulement : 2 classes", classes == 2)
-WFOHubFrame.gMaxOnly = false; ns:ShowHub("guild")
+check("tous niveaux : 4 classes", classes == 4)
 -- Clic sur « Prêtre » : membres filtrés
 for _, r in ipairs(shown()) do if r.data.key == "ov:class:PRIEST" then r._scripts.OnClick(r, "LeftButton") end end
 local rows = shown()

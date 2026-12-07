@@ -10,6 +10,7 @@ local HEADER_H, NAV_W, FOOTER_H, PAD = 84, 212, 48, 20
 local DETAIL_W, DETAIL_GAP = 292, 14
 local ROW_H, HEAD_ROW_H = 40, 30
 local LIST_TOP = -100 -- haut des listes, sous le titre, le sous-titre et les onglets
+local showTiles
 local BODY_W = W - NAV_W - 2 * PAD
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 local WHITE = "Interface\\Buttons\\WHITE8x8"
@@ -1105,7 +1106,7 @@ end
 local resetScroll
 local function searchTarget()
   if hub.page == "settings" or hub.page == "lookup" or hub.page == "bags" or (hub.page == "instances" and not hub.instSel) then return hub.page end
-  if hub.page == "guild" and (hub.gtab == "crafts" or hub.gtab == "bank") then return "guild" end
+  if hub.page == "guild" and (hub.gtab == "crafts" or hub.gtab == "bank" or hub.gtab == "members") then return "guild" end
   return "lookup"
 end
 local function onSearch(q)
@@ -1148,6 +1149,7 @@ local function build()
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
   f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
+  f.gAllLevels, f.gEvView = false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
   f.ahVendor = false
   f.rareTab, f.rareOpen = "zone", false
@@ -1610,6 +1612,32 @@ end
 
 local PAGE_FUNCS = {}
 
+-- Quatre cases de chiffres clés en haut de page : { valeur, libellé, icône, pourcentage (barre) }
+showTiles = function(tiles)
+  local s, a = skin(), accent()
+  local cw = (BODY_W - 36) / 4
+  for i, c in ipairs(hub.cards) do
+    local t = tiles[i]
+    if t then
+      c:ClearAllPoints()
+      c:SetPoint("TOPLEFT", hub.body, "TOPLEFT", (i - 1) * (cw + 12), LIST_TOP)
+      c.value:SetText(""); c.value:SetText(t[1]); c.value:SetTextColor(rgb(t[5] or a))
+      c.label:SetText(t[2]); c.label:SetTextColor(rgb(s.muted))
+      c.icon:SetTexture(t[3])
+      c.box:SetColors(s.panel, s.border)
+      if t[4] then
+        c.bar:SetWidth(math.max(2, math.min(1, t[4] / 100) * (cw - 16)))
+        c.bar:SetVertexColor(rgb(a)); c.bar:Show()
+      else
+        c.bar:Hide()
+      end
+      c:Show()
+    else
+      c:Hide()
+    end
+  end
+end
+
 PAGE_FUNCS.home = function()
   local p = ns:Progress()
   local profile = ns:GetProfile()
@@ -1626,24 +1654,7 @@ PAGE_FUNCS.home = function()
     { tostring(#bags.changes), "Améliorations en sac", "Interface\\Icons\\INV_Misc_Bag_08" },
     { tostring(#ns:MissingEnchants()), "À enchanter / renforcer", "Interface\\Icons\\INV_Enchant_EssenceMagicLarge" },
   }
-  local cw = (BODY_W - 36) / 4
-  for i, c in ipairs(hub.cards) do
-    local t = tiles[i]
-    c:ClearAllPoints()
-    c:SetPoint("TOPLEFT", hub.body, "TOPLEFT", (i - 1) * (cw + 12), LIST_TOP)
-    -- Texte vidé puis remis : une police personnalisée chargée après le premier affichage laissait la case vide
-    c.value:SetText(""); c.value:SetText(t[1]); c.value:SetTextColor(rgb(a))
-    c.label:SetText(t[2]); c.label:SetTextColor(rgb(s.muted))
-    c.icon:SetTexture(t[3])
-    c.box:SetColors(s.panel, s.border)
-    if t[4] then
-      c.bar:SetWidth(math.max(2, math.min(1, t[4] / 100) * (cw - 16)))
-      c.bar:SetVertexColor(rgb(a)); c.bar:Show()
-    else
-      c.bar:Hide()
-    end
-    c:Show()
-  end
+  showTiles(tiles)
   placeList(LIST_TOP - 88)
   local list = {}
   local function head(label, n) list[#list + 1] = { header = label, count = n } end
@@ -2657,8 +2668,9 @@ end
 ---------------------------------------------------------------------------
 -- Guilde
 ---------------------------------------------------------------------------
-local GTABS = { { "overview", "Résumé" }, { "members", "Membres" }, { "avail", "Disponibilités" }, { "events", "Sorties" },
-  { "crafts", "Métiers" }, { "att", "Harmonisations" }, { "bank", "Banque" }, { "me", "Ma fiche" }, { "export", "Exporter" } }
+-- Onglets de la guilde : l'essentiel d'abord ; « Raids » regroupe sorties et disponibilités, l'export est dans la vue d'ensemble
+local GTABS = { { "overview", "Vue d'ensemble" }, { "members", "Membres" }, { "events", "Raids" }, { "crafts", "Artisans" },
+  { "att", "Harmonisations" }, { "bank", "Banque" }, { "me", "Ma fiche" } }
 local STATUS = { Y = "|cff00ff00Présent|r", M = "|cffffd100Peut-être|r", N = "|cffff4040Absent|r" }
 local NEXT_STATUS = { Y = "M", M = "N", N = "Y" }
 
@@ -2788,27 +2800,69 @@ GUILD_TABS.overview = function()
   local members = ns:GuildMembers()
   local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
   local total, online, addon, atMax = 0, 0, 0, 0
-  local byClass, byBand, byRank, rankNames = {}, {}, {}, {}
+  local byClass, byBand, byRank, rankNames, onlineList = {}, {}, {}, {}, {}
   for name, r in pairs(roster) do
     total = total + 1
-    if r.online then online = online + 1 end
+    if r.online then online = online + 1; onlineList[#onlineList + 1] = { name = name, r = r } end
     if members[name] then addon = addon + 1 end
     if (r.level or 0) >= maxLvl then atMax = atMax + 1 end
-    if not hub.gMaxOnly or (r.level or 0) >= maxLvl then byClass[r.class or "?"] = (byClass[r.class or "?"] or 0) + 1 end
+    if hub.gAllLevels or (r.level or 0) >= maxLvl then byClass[r.class or "?"] = (byClass[r.class or "?"] or 0) + 1 end
     local b = bandOf(r.level)
     byBand[b] = (byBand[b] or 0) + 1
     local ri = r.rankIndex or 0
     byRank[ri] = (byRank[ri] or 0) + 1
     rankNames[ri] = rankNames[ri] or r.rank
   end
-  hub.pageSub:SetText(string.format("%d membre%s · %d en ligne · %d avec l'addon · %d au niveau %d. Clic sur une ligne : voir ces membres.",
-    total, total > 1 and "s" or "", online, addon, atMax, maxLvl))
+  hub.pageSub:SetText("La guilde en un coup d'œil. Clic sur une ligne pour voir les membres concernés.")
   local list = {}
-  if total == 0 then return list, "La liste de la guilde n'est pas encore chargée : ouvre une fois la fenêtre de guilde du jeu." end
-  -- Classes
+  if total == 0 then return list, "La liste de la guilde n'est pas encore chargée : ouvre une fois la fenêtre de guilde du jeu (touche J)." end
+  showTiles({
+    { tostring(total), "Membres", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
+    { tostring(online), "En ligne", "Interface\\Icons\\Spell_Holy_PrayerOfSpirit", total > 0 and online / total * 100 or 0, { 0.35, 1, 0.45 } },
+    { tostring(atMax), "Au niveau " .. maxLvl, "Interface\\Icons\\Achievement_Level_60", total > 0 and atMax / total * 100 or 0 },
+    { tostring(addon), "Avec l'addon", "Interface\\Icons\\INV_Misc_Book_09", total > 0 and addon / total * 100 or 0 },
+  })
+  placeList(LIST_TOP - 88)
+  -- Prochaine sortie
+  local d = ns:GuildDB()
+  local now, nextEv = time(), nil
+  for _, e in pairs(d.events or {}) do
+    if not e.cancel and (e.date or 0) > now - 3 * 3600 and (not nextEv or e.date < nextEv.date) then nextEv = e end
+  end
+  list[#list + 1] = { header = "Prochaine sortie" }
+  if nextEv then
+    local yes = 0
+    for _, s2 in pairs(nextEv.signups or {}) do if type(s2) == "table" and s2.st == "Y" then yes = yes + 1 end end
+    local mine = nextEv.signups and nextEv.signups[ns.GuildFullName(UnitName("player"))]
+    local day = ns.DAYS[(date("*t", nextEv.date).wday + 5) % 7 + 1]
+    list[#list + 1] = { title = nextEv.raid .. " · " .. day .. " " .. date("%d/%m à %H:%M", nextEv.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+      sub = string.format("%d présent%s%s", yes, yes > 1 and "s" or "", (nextEv.note and nextEv.note ~= "") and (" · " .. nextEv.note) or ""),
+      right = mine and STATUS[mine.st] or "|cffffd100Pas inscrit|r", right2 = "clic : ouvrir les raids",
+      onClick = function() hub.gtab = "events"; resetScroll(); ns:ShowHub("guild") end }
+  else
+    list[#list + 1] = { title = "Aucune sortie prévue", quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+      sub = ns:IsOfficer() and "Crée la prochaine dans l'onglet Raids." or "Les officiers la créent dans l'onglet Raids ; indique tes disponibilités en attendant.",
+      onClick = function() hub.gtab = "events"; resetScroll(); ns:ShowHub("guild") end }
+  end
+  -- En ligne maintenant
+  table.sort(onlineList, function(a, b) if (a.r.level or 0) ~= (b.r.level or 0) then return (a.r.level or 0) > (b.r.level or 0) end return a.name < b.name end)
+  list[#list + 1] = { header = "En ligne maintenant", count = #onlineList }
+  for i, x in ipairs(onlineList) do
+    if i > 12 then
+      list[#list + 1] = { title = string.format("… et %d autres", #onlineList - 12), quality = 1, icon = "Interface\\Icons\\Spell_Holy_PrayerOfSpirit",
+        onClick = function() showMembers(false) end }
+      break
+    end
+    local m = members[x.name]
+    list[#list + 1] = { title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = classIcon(x.r.class), quality = 1,
+      sub = "Niv " .. (x.r.level or "?") .. " · " .. ((m and m.spec) or className(x.r.class)) .. ((x.r.zone and x.r.zone ~= "") and (" · " .. x.r.zone) or ""),
+      right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "", right2 = x.r.rank or "",
+      onClick = function() openSheet(x.name) end, tip = "Clic : sa fiche" }
+  end
+  -- Composition
   local classTotal = 0
   for _, n in pairs(byClass) do classTotal = classTotal + n end
-  list[#list + 1] = { header = "Classes" .. (hub.gMaxOnly and (" · niveau " .. maxLvl .. " seulement") or ""), count = classTotal }
+  list[#list + 1] = { header = hub.gAllLevels and "Composition · tous niveaux" or ("Composition · niveau " .. maxLvl), count = classTotal }
   local order, known = {}, {}
   for _, c in ipairs(CLASS_ORDER) do known[c] = true; if byClass[c] then order[#order + 1] = c end end
   for c in pairs(byClass) do if not known[c] then order[#order + 1] = c end end
@@ -2987,7 +3041,10 @@ GUILD_TABS.members = function()
       seen[n] = true
     end
     seen[p.main] = true
-    if passFilter(r.class, r.level, rr.rankIndex) then
+    local q = hub.query and ns.Fold(hub.query) or ""
+    local nameOk = q == "" or ns.Fold(p.main):find(q, 1, true)
+    for _, n in ipairs(p.chars) do if q ~= "" and ns.Fold(n):find(q, 1, true) then nameOk = true end end
+    if nameOk and passFilter(r.class, r.level, rr.rankIndex) then
       local online = rr.online
       for _, n in ipairs(p.chars) do if roster[n] and roster[n].online then online = n end end
       local profs = {}
@@ -2995,7 +3052,7 @@ GUILD_TABS.members = function()
       local row = {
         title = ns.ShortName(p.main), titleColor = classColor(r.class), icon = classIcon(r.class),
         sub = string.format("Niv %s · %s · %s%s%s", r.level or "?", r.spec or className(r.class), ns.ROLES[r.role or "D"] or "",
-          #profs > 0 and (" · " .. table.concat(profs, ", ")) or "", #alts > 0 and (" · rerolls : " .. table.concat(alts, ", ")) or ""),
+          #profs > 0 and ("  ·  " .. table.concat(profs, ", ")) or "", #alts > 0 and string.format("  ·  |cff9a9a9a+%d reroll%s|r", #alts, #alts > 1 and "s" or "") or ""),
         right = string.format("iLvl %.1f", r.ilvl or 0), right2 = online and ("|cff00ff00en ligne" .. (online ~= true and (" (" .. ns.ShortName(online) .. ")") or "") .. "|r") or (rr.rank or ""),
         pct = r.pct, onClick = function() openSheet(p.main) end,
         _name = ns.ShortName(p.main), _ilvl = r.ilvl or 0, _lvl = r.level or 0, _rank = rr.rankIndex or 99,
@@ -3003,6 +3060,7 @@ GUILD_TABS.members = function()
       -- (un « nil » au milieu de la liste coupait ipairs : la version ne s'affichait pas sans note)
       local tip = { "Rôle : " .. (ns.ROLES[r.role or "D"] or ""), "Avancement de l'équipement : " .. string.format("%.0f %%", r.pct or 0) }
       if r.note and r.note ~= "" then tip[#tip + 1] = "Note : " .. r.note end
+      if #alts > 0 then tip[#tip + 1] = "Rerolls : " .. table.concat(alts, ", ") end
       tip[#tip + 1] = "Version de l'addon : " .. (r.ver or "?")
       tip[#tip + 1] = "Clic : sa fiche (équipement, métiers, JcJ, harmonisations)"
       row.tipLines = tip
@@ -3013,7 +3071,8 @@ GUILD_TABS.members = function()
   local without = {}
   local gameProfs = (ns:GuildDB() or {}).gameProfs or {}
   for name, r in pairs(roster) do
-    if not seen[name] and passFilter(r.class, r.level, r.rankIndex) then
+    local q = hub.query and ns.Fold(hub.query) or ""
+    if not seen[name] and (q == "" or ns.Fold(name):find(q, 1, true)) and passFilter(r.class, r.level, r.rankIndex) then
       local gp = {}
       local gs = ((ns:GuildDB() or {}).gameSpecs or {})[name] or {}
       for _, p in ipairs(gameProfs[name] or {}) do gp[#gp + 1] = p.n .. " " .. p.r .. (gs[p.n] and (" (" .. gs[p.n] .. ")") or "") end
@@ -3111,8 +3170,9 @@ GUILD_TABS.crafts = function()
       table.sort(ws, function(a, b) return a.r > b.r end)
       local t = {}
       for _, w in ipairs(ws) do t[#t + 1] = ns.ShortName(w.name) .. " " .. w.r .. (ns.isStr(w.s) and (" |cffffd100" .. w.s .. "|r") or "") .. (w.addon and "" or "|cff888888*|r") end
-      list[#list + 1] = { title = prof, quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_01", sub = table.concat(t, ", "),
-        right = tostring(#ws), right2 = "meilleur : " .. ws[1].r, onClick = function() hub.query = prof; ns:ShowHub("guild") end }
+      list[#list + 1] = { title = prof, quality = 1, icon = PROF_ICONS[prof] or "Interface\\Icons\\INV_Misc_Note_01", sub = table.concat(t, ", "),
+        right = #ws .. " artisan" .. (#ws > 1 and "s" or ""), right2 = "meilleur : " .. ws[1].r, tip = "Clic : toutes les recettes connues dans la guilde pour ce métier",
+        onClick = function() hub.query = prof; ns:ShowHub("guild") end }
     end
     table.sort(list, function(a, b) return a.title < b.title end)
     if #list > 0 then
@@ -4147,6 +4207,7 @@ end
 
 PAGE_FUNCS.guild = function()
   hub.gtab = hub.gtab or "overview"
+  if hub.gtab == "avail" then hub.gtab, hub.gEvView = "events", "avail" end
   local g = ns.GuildKey()
   hub.pageTitle:SetText("Guilde" .. (g and (" · " .. (GetGuildInfo("player") or "")) or ""))
   clearToolbar()
@@ -4159,14 +4220,14 @@ PAGE_FUNCS.guild = function()
   for i, t in ipairs(GTABS) do
     toolButton(i, t[2], #t[2] * 6 + 18, function()
       -- « Export » ouvre seulement la fenêtre de copie : l'onglet affiché ne change pas
-      if t[1] == "export" then ns:ShowText("Export de la guilde", "Ctrl+C pour copier", ns:GuildExport()) return end
       hub.gtab = t[1]; hub.query = nil; hub.gMember = false; resetScroll(); ns:ShowHub("guild")
     end, hub.gtab == t[1])
     x = i
   end
   local tab = hub.gtab
   if tab == "overview" then
-    toolButton(x + 1, "Niveau max seulement", 140, function() hub.gMaxOnly = not hub.gMaxOnly; ns:ShowHub("guild") end, hub.gMaxOnly)
+    toolButton(x + 1, "Tous niveaux", 100, function() hub.gAllLevels = not hub.gAllLevels; ns:ShowHub("guild") end, hub.gAllLevels)
+    toolButton(x + 2, "Exporter", 80, function() ns:ShowText("Export de la guilde", "Ctrl+C pour copier, puis colle dans le site ou un tableur", ns:GuildExport()) end)
   elseif tab == "members" and hub.gMember then
     toolButton(x + 1, "← Retour à la liste", 130, function() hub.gMember = false; resetScroll(); ns:ShowHub("guild") end)
   elseif tab == "members" then
@@ -4181,10 +4242,12 @@ PAGE_FUNCS.guild = function()
     if hub.gFilter then
       toolButton(x + 2, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
     end
-  elseif tab == "events" and ns:IsOfficer() then
-    toolButton(x + 1, "+ Nouvelle sortie", 120, function()
+  elseif tab == "events" then
+    toolButton(x + 1, "Sorties", 70, function() hub.gEvView = "list"; resetScroll(); ns:ShowHub("guild") end, (hub.gEvView or "list") == "list")
+    toolButton(x + 2, "Disponibilités", 100, function() hub.gEvView = "avail"; resetScroll(); ns:ShowHub("guild") end, hub.gEvView == "avail")
+    if ns:IsOfficer() then toolButton(x + 3, "+ Nouvelle sortie", 120, function()
       editPopup("WFO_GUILD_EVENT", "Nouvelle sortie : raid, jour, heure, note\nEx. : MC samedi 21h Sur Discord · BWL 19/12 20h30", function(t) ns:GuildCreateEvent(t) end)
-    end)
+    end) end
   elseif tab == "bank" then
     for i, v in ipairs({ { "log", "Historique" }, { "content", "Contenu" }, { "members", "Par membre" } }) do
       toolButton(x + i, v[2], 80, function() hub.gbView = v[1]; resetScroll(); ns:ShowHub("guild") end, (hub.gbView or "log") == v[1])
@@ -4199,15 +4262,16 @@ PAGE_FUNCS.guild = function()
     hub.pageSub:SetText("Ta fiche partagée avec la guilde. « Principal » : clic sur le bouton ci-dessous depuis ton personnage principal.")
     toolButton(x + 4, "Principal", 70, function() ns:SetMain(); ns:ShowHub("guild") end)
   else
-    hub.pageSub:SetText(({ members = "Joueurs (principal + rerolls). Clic sur un membre : sa fiche. Les membres sans l'addon sont en bas.",
-      avail = "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : joueurs disponibles et rôles.",
-      events = "Clic sur une sortie : Présent → Peut-être → Absent. Les officiers créent les sorties.",
-      crafts = "Tape un objet ou un métier pour savoir qui peut le fabriquer.",
+    hub.pageSub:SetText(({ members = "Un joueur par ligne (principal, rerolls au survol). Clic : sa fiche. Recherche en haut pour trouver un nom. Sans l'addon : en bas.",
+      events = hub.gEvView == "avail" and "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : joueurs disponibles et rôles."
+        or "Clic sur une sortie pour t'inscrire : Présent → Peut-être → Absent. Survol : qui vient.",
+      crafts = "Qui fabrique quoi. Tape un objet ou un métier dans la recherche en haut pour trouver un artisan.",
       att = "Clés et harmonisations des personnages niv. 55+, avec l'étape atteinte. Clic : ta chaîne · clic droit : corriger.",
       bank = "Dépôts et retraits : banque de guilde et personnage banque (courrier, échanges). Envoyé au site." })[tab] or "")
   end
-  if not GUILD_TABS[tab] then hub.gtab, tab = "members", "members" end
-  local list, empty = GUILD_TABS[tab]()
+  if not GUILD_TABS[tab] then hub.gtab, tab = "overview", "overview" end
+  local fn = (tab == "events" and hub.gEvView == "avail") and GUILD_TABS.avail or GUILD_TABS[tab]
+  local list, empty = fn()
   showRows(list or {}, empty)
 end
 
