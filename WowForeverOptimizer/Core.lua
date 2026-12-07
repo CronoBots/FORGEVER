@@ -466,7 +466,7 @@ function ns:ScoreItem(link, opts)
   local key = opts.profileKey or self:GetProfileKey()
   local rh = opts.replacedHit or 0
   if scoreGen ~= self.gen then wipe(scoreCache); scoreGen = self.gen; scoreCount = 0 end
-  local ck = link .. "\1" .. (opts.slot or 0) .. "\1" .. rh .. "\1" .. key
+  local ck = link .. "\1" .. (opts.slot or 0) .. "\1" .. rh .. "\1" .. key .. (opts.intrinsic and "\1i" or "")
   local hit = scoreCache[ck]
   if hit then return hit, itemStats[link] end
 
@@ -483,7 +483,8 @@ function ns:ScoreItem(link, opts)
     local weight = stat ~= "_raw" and w[stat] or 0
     if weight ~= 0 then
       local v = val
-      if stat == "HIT" and profile.hit then
+      -- « intrinsic » : valeur propre de l'objet, sans tenir compte du toucher déjà porté (classement stable)
+      if stat == "HIT" and profile.hit and not opts.intrinsic then
         local capPct = self.db.caps[profile.hit] or 0
         local capRating = capPct * self:RatingPerPercent("HIT")
         local current = self:GetCurrentHit(profile.hit)

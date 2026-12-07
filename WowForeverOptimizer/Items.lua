@@ -352,7 +352,8 @@ function ns:SlotRank(link, key, mine)
   if not cache or cache.gen ~= self.gen or cache.key ~= key then cache = { gen = self.gen, key = key, groups = {} }; self._slotRank = cache end
   local scores = cache.groups[g.key]
   if not scores then
-    -- Même score que la ligne « Score » de l'infobulle (stats, toucher plafonné, bonus d'ensemble)
+    -- Valeur propre de chaque objet pour la spé : ne dépend pas du reste de l'équipement (toucher déjà porté,
+    -- bonus d'ensemble), pour que le classement d'un objet reste le même quoi que tu portes
     scores = {}
     local idx = self:WearableIndex()
     local seen = {}
@@ -360,7 +361,7 @@ function ns:SlotRank(link, key, mine)
       for _, d in ipairs(idx.byLoc[l] or {}) do
         if not seen[d.id] then
           seen[d.id] = true
-          local sc = self:CompareToEquipped("wfo:" .. d.id, key)
+          local sc = self:ScoreItem("wfo:" .. d.id, { profileKey = key, intrinsic = true })
           if ns.isNum(sc) then scores[#scores + 1] = { id = d.id, s = sc } end
         end
       end
@@ -369,7 +370,7 @@ function ns:SlotRank(link, key, mine)
     cache.groups[g.key] = scores
   end
   if #scores == 0 then return nil end
-  if not ns.isNum(mine) then mine = self:CompareToEquipped(link, key) end
+  mine = self:ScoreItem(link, { profileKey = key, intrinsic = true })
   if not ns.isNum(mine) then return nil end
   local id = ns.GetItemID(link)
   local rank, total, inList = 1, #scores, false
