@@ -100,6 +100,9 @@ function ns:CheckRareUnit(unit)
   local info = npc and ns:RareInfo(npc)
   if not CLASSES[cls] and info then cls = info.rank == 2 and "rareelite" or "rare" end
   if not CLASSES[cls] then return end
+  -- Seulement les ennemis attaquables : jamais un chef de faction amical (Thrall, Cairne…)
+  local okA, attackable = pcall(function() return UnitCanAttack and UnitCanAttack("player", unit) and true or false end)
+  if not okA or not attackable then return end
   local okD, dead = pcall(function() return (UnitIsDead(unit) or (UnitIsPlayer and UnitIsPlayer(unit))) and true or false end)
   if not okD or dead then return end
   local name = UnitName(unit)
@@ -108,7 +111,9 @@ function ns:CheckRareUnit(unit)
   if not key then return end
   local now = GetTime()
   -- Crâne dès que possible, même si l'alerte a déjà été donnée
-  if ns:Opt("rareMark") and SetRaidTarget and GetRaidTargetIndex and not GetRaidTargetIndex(unit) then
+  -- Hors combat seulement (pose de marque protégée en combat dans ce client)
+  if ns:Opt("rareMark") and SetRaidTarget and GetRaidTargetIndex and not GetRaidTargetIndex(unit)
+    and not (InCombatLockdown and InCombatLockdown()) then
     local can = not (IsInGroup and IsInGroup()) or (UnitIsGroupLeader and UnitIsGroupLeader("player"))
       or (UnitIsGroupAssistant and UnitIsGroupAssistant("player"))
     if can then pcall(SetRaidTarget, unit, 8) end

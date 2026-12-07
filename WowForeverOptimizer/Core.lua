@@ -168,7 +168,7 @@ ns.DEFAULT_OPTS = {
   itemCounts = true,     -- infobulle : quantité de l'objet sur chaque personnage et dans la banque de guilde
   rareAlert = true,      -- alerte monstre rare (barres de nom, survol, cible, minimap)
   rareSound = true,      -- son avec l'alerte
-  rareMark = true,       -- crâne sur le rare (seul, chef ou assistant du groupe)
+  rareMark = false,      -- crâne sur le rare (seul, chef ou assistant du groupe) ; désactivé par défaut (action que le jeu peut bloquer)
   rareShare = true,      -- partager les rares avec la guilde et recevoir les leurs
   treasureAlert = true,  -- trésors et coffres signalés sur la minimap
   manaAdjust = true,     -- intelligence ajustée à ton usage réel du mana (classes physiques)
@@ -200,6 +200,8 @@ function ns:InitDB()
   if (db.optsV or 0) < 5 then if db.skin == "wow" then db.skin = nil end; db.optsV = 5 end
   -- 3.9.1 : nouveau thème « Polaire » par défaut (une fois ; les autres thèmes restent au choix)
   if (db.optsV or 0) < 6 then db.skin = "polar"; db.optsV = 6 end
+  -- 3.9.1 : crâne automatique coupé (le jeu a bloqué l'action une fois) ; réactivable dans Réglages
+  if (db.optsV or 0) < 7 then db.opts.rareMark = false; db.optsV = 7 end
   self.db = db
   self.opts = db.opts
   self.charKey = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")

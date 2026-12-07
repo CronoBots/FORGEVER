@@ -41,6 +41,8 @@ end
 -- Monstre rare : alerte, crâne, journal, partage avec la guilde
 UnitExists = function() return true end
 UnitClassification = function() return "rare" end
+UnitCanAttack = function() return true end
+ns.opts.rareMark = true
 UnitIsDead = function() return false end
 UnitIsPlayer = function() return false end
 MOUSE_GUID = "Creature-0-0-0-0-10376-0000"
@@ -149,3 +151,13 @@ do
   check(ok and txt:find("Bonne affaire"), "page HV : filtre bonnes affaires")
   ns.db.ahDeals = false
 end
+-- Chef de faction amical (Thrall) : jamais signalé ni marqué
+UnitCanAttack = function() return false end
+UnitClassification = function() return "worldboss" end
+local marked = false
+SetRaidTarget = function() marked = true end
+GetRaidTargetIndex = function() return nil end
+UnitGUID = function() return "Creature-0-0-0-0-4949-0" end
+ns:CheckRareUnit("target")
+assert(not marked, "Thrall marqué à tort")
+print("OK boss amical ignoré")
