@@ -1611,6 +1611,43 @@ PAGE_FUNCS.gear = function()
   if slot then slotDetail(slot) else setDetail(nil) end
 end
 
+-- Choix de l'emplacement (page Améliorations) : petite liste déroulante sous le bouton
+local GROUP_LABEL = { head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",
+  hands = "Mains", waist = "Taille", legs = "Jambes", feet = "Pieds", finger = "Anneaux", trinket = "Bijoux",
+  mh = "Main droite", oh = "Main gauche", ranged = "Distance / relique" }
+local slotMenu
+local function openSlotMenu(anchor)
+  if not slotMenu then
+    slotMenu = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    slotMenu:SetFrameStrata("FULLSCREEN_DIALOG")
+    pcall(slotMenu.SetBackdrop, slotMenu, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+      edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Gold-Border", tile = true, tileSize = 16, edgeSize = 16,
+      insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+    slotMenu:EnableMouse(true)
+    slotMenu.items = {}
+    local entries = { { nil, "Tous" } }
+    for _, g in ipairs(ns.ITEM_GROUPS) do entries[#entries + 1] = { g.slots[1], GROUP_LABEL[g.key] or g.key } end
+    for i, e in ipairs(entries) do
+      local b = CreateFrame("Button", nil, slotMenu)
+      b:SetSize(170, 20)
+      b:SetPoint("TOPLEFT", 8, -8 - (i - 1) * 20)
+      b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints()
+      pcall(b.hl.SetColorTexture, b.hl, 1, 0.82, 0, 0.18)
+      b.t = text(b, "GameFontHighlight", 13); b.t:SetPoint("LEFT", 6, 0); b.t:SetText(e[2])
+      b:SetScript("OnClick", function()
+        hub.filterSlot = e[1]; slotMenu:Hide(); resetScroll(); ns:ShowHub("upgrades")
+      end)
+      slotMenu.items[i] = b
+    end
+    slotMenu:SetSize(186, 16 + #entries * 20)
+    slotMenu:SetScript("OnHide", function() end)
+  end
+  if slotMenu:IsShown() then slotMenu:Hide() return end
+  slotMenu:ClearAllPoints()
+  slotMenu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+  slotMenu:Show()
+end
+
 PAGE_FUNCS.upgrades = function()
   hub.category = hub.category or "all"
   local slotFilter = hub.filterSlot
@@ -1621,9 +1658,12 @@ PAGE_FUNCS.upgrades = function()
   for i, c in ipairs(CATEGORIES) do
     toolButton(i, c[2], c[1] == "all" and 44 or (#c[2] * 7 + 16), function() hub.category = c[1]; resetScroll(); ns:ShowHub("upgrades") end, hub.category == c[1])
   end
+  -- Emplacement : tous, ou un seul (liste déroulante)
+  local slotLabel = "tous"
   if slotFilter then
-    toolButton(#CATEGORIES + 1, "× emplacement", 96, function() hub.filterSlot = nil; resetScroll(); ns:ShowHub("upgrades") end)
+    for _, g in ipairs(ns.ITEM_GROUPS) do for _, sl in ipairs(g.slots) do if sl == slotFilter then slotLabel = GROUP_LABEL[g.key] or slotLabel end end end
   end
+  toolButton(#CATEGORIES + 1, "Emplacement : " .. slotLabel, 150, function(self) openSlotMenu(self) end)
   local list = {}
   local wantSlots
   if slotFilter then
@@ -3473,6 +3513,7 @@ function ns:ShowHub(page)
   if hub.grid then hub.grid:Hide() end
   hub.armory:Hide()
   if hub.talGrid then hub.talGrid:Hide() end
+  if slotMenu then slotMenu:Hide() end
   hub.scroll:Show()
   hub.detailShown = hub.detailOn and (hub.page == "gear" or hub.selKey) and true or false
   if hub.detailShown then hub.detail:Show() else hub.detail:Hide() end
