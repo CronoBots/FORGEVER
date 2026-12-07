@@ -230,3 +230,25 @@ function ns:BestEasyEnchant(slot, link)
   end
   return best, bestScore
 end
+
+-- Nature de ce qu'on applique : enchantement (enchanteur), renfort d'armure (travail du cuir) ou objet à appliquer
+-- (arcanum, libram…). Les jambes et la tête n'ont pas d'enchantement d'enchanteur en jeu classique.
+function ns:EnchantKind(e)
+  if not e then return "Enchantement" end
+  local r = recipeOf(e)
+  if r and r.skillLine == 165 or (e.nameEN or ""):find("Armor Kit") then return "Renfort d'armure" end
+  if r and r.skillLine == 333 then return "Enchantement" end
+  if r then return "Amélioration" end
+  return "Objet à appliquer"
+end
+
+-- Un enchanteur peut-il enchanter cet emplacement ?
+function ns:SlotHasEnchanting(slot, link)
+  for _, e in ipairs(load()) do
+    if fits(e, slot, link) then
+      local r = recipeOf(e)
+      if r and r.skillLine == 333 then return true end
+    end
+  end
+  return false
+end
