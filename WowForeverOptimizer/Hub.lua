@@ -1727,7 +1727,35 @@ PAGE_FUNCS.profs = function()
     list[#list + 1] = { header = title, count = #rows }
     for i, r in ipairs(rows) do if i <= 80 then list[#list + 1] = row(r, head) end end
   end
-  section("À apprendre maintenant chez le maître", plan.now, "|cff00ff00À apprendre|r · ")
+  -- À apprendre maintenant, regroupé par maître (où et qui) ; clic sur la ligne du maître : repère sur la carte
+  if #plan.now > 0 then
+    local groups, order = {}, {}
+    for _, r in ipairs(plan.now) do
+      local t = r._teachers and r._teachers[1]
+      local k = t and t.id or 0
+      if not groups[k] then groups[k] = { t = t, rows = {}, sure = r._sure }; order[#order + 1] = k end
+      table.insert(groups[k].rows, r)
+    end
+    for _, k in ipairs(order) do
+      local g = groups[k]
+      if g.t then
+        list[#list + 1] = { header = "À apprendre chez " .. g.t.name, count = #g.rows }
+        local alt = {}
+        for _, r in ipairs(g.rows) do
+          for i = 2, math.min(3, #(r._teachers or {})) do local o = r._teachers[i]; if not alt[o.name] then alt[o.name] = ns:TrainerPlace(o) end end
+        end
+        local alts = {}
+        for n, pl in pairs(alt) do alts[#alts + 1] = n .. " · " .. pl end
+        list[#list + 1] = { title = g.t.name .. "  |cff9d9d9d" .. (g.t.sub or "") .. "|r", quality = 1, noWish = true,
+          icon = "Interface\\Icons\\INV_Misc_Map_01", titleColor = { 1, 0.82, 0 },
+          sub = ns:TrainerPlace(g.t) .. (g.sure and " · |cff40ff40vu chez lui|r" or " · |cff9d9d9dd'après son rang|r") .. (#alts > 0 and (" · aussi : " .. table.concat(alts, ", ")) or ""),
+          right2 = "clic : repère", onClick = function() ns:TrainerWaypoint(g.t) end }
+      else
+        list[#list + 1] = { header = "À apprendre (maître introuvable pour ton camp)", count = #g.rows }
+      end
+      for i, r in ipairs(g.rows) do if i <= 80 then list[#list + 1] = row(r, "|cff00ff00À apprendre|r · ") end end
+    end
+  end
   section("Rang de métier suivant", plan.ranks, "")
   section("Bientôt chez le maître (25 prochains points)", plan.soon, "|cffaaaaaaBientôt|r · ")
   section("À trouver ailleurs (vendeurs, quêtes, butin, réputation)", plan.elsewhere, "")

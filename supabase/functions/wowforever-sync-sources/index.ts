@@ -11,7 +11,7 @@ const REPO = "wowsims/forever";
 const BRANCH = "master";
 // Contenu annoncé mais pas encore ouvert : son butin n'est disponible qu'à partir de la date indiquée.
 const SCHEDULED = [
-  { date: "2026-12-09", zones: [2159], factions: [2819] }, // Onyxia, et les Veilleurs (raid Hyjal)
+  { date: "2026-12-09", zones: [2159], factions: [2819], quests: [7490, 7491, 7495, 7496, 7509] }, // Onyxia, et les Veilleurs (raid Hyjal)
 ];
 const PROFESSIONS: Record<number, string> = {
   1: "Alchimie", 2: "Forge", 3: "Enchantement", 4: "Ingénierie", 5: "Herboristerie", 6: "Calligraphie",
@@ -278,7 +278,8 @@ Deno.serve(async (req) => {
     for (const s of srcs) {
       const [t, v] = Object.entries(s)[0] as [string, any];
       const sched = SCHEDULED.find((x) =>
-        (t === "drop" && x.zones.includes(v.zoneId)) || (t === "rep" && x.factions.includes(v.repFactionId)));
+        (t === "drop" && x.zones.includes(v.zoneId)) || (t === "rep" && x.factions.includes(v.repFactionId)) ||
+        (t === "quest" && (x.quests.includes(v.id) || x.zones.includes(v.zoneId))));
       if (sched) gatedDate = gatedDate && gatedDate < sched.date ? gatedDate : sched.date; else anyOpen = true;
     }
     out.push(...srcList(srcs));

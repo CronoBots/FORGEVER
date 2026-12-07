@@ -100,21 +100,25 @@ function ns:AttachAHTab()
   if not t then t = CreateFrame("Button", "WFOAuctionTab", parent, "UIPanelButtonTemplate"); t:SetSize(110, 24) end
   t:SetText("Forever Optimizer")
   if t.GetFontString and t:GetFontString() and PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, t, 0) end
-  t:ClearAllPoints()
-  -- Plusieurs addons ajoutent des onglets : on se place après le plus à droite en bas de la fenêtre
-  local rightmost, rx = last, last and last:GetRight() or 0
-  local okC, kids = pcall(function() return { parent:GetChildren() } end)
-  for _, child in ipairs(okC and kids or {}) do
-    if type(child) == "table" and child ~= t and child.IsObjectType and child:IsObjectType("Button") and child:IsShown() then
-      local okN, n = pcall(child.GetName, child)
-      if okN and n and n:lower():find("tab") then
-        local r, bt = child:GetRight(), child:GetBottom()
-        local pb = parent:GetBottom()
-        if r and bt and pb and math.abs(bt - pb) < 40 and r > rx then rightmost, rx = child, r end
+  -- Plusieurs addons ajoutent des onglets (Auctionator…), parfois après nous : la place est recalculée à chaque
+  -- ouverture de l'HV, juste à droite de l'onglet le plus à droite sous la fenêtre (quel que soit son nom)
+  local function place()
+    local pb = parent:GetBottom()
+    local rightmost, rx = last, last and last:GetRight() or 0
+    local okC, kids = pcall(function() return { parent:GetChildren() } end)
+    for _, child in ipairs(okC and kids or {}) do
+      if type(child) == "table" and child ~= t and child.IsObjectType and child:IsObjectType("Button") and child:IsShown() then
+        local r, top, h = child:GetRight(), child:GetTop(), child:GetHeight()
+        -- Onglet : bouton accroché sous le bord bas de la fenêtre
+        if r and top and pb and h and top <= pb + 12 and top >= pb - 40 and h >= 16 and h <= 48 and r > rx then rightmost, rx = child, r end
       end
     end
+    t:ClearAllPoints()
+    if rightmost then t:SetPoint("TOPLEFT", rightmost, "TOPRIGHT", 2, 0) else t:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", 20, 2) end
   end
-  if rightmost then t:SetPoint("LEFT", rightmost, "RIGHT", -15, 0) else t:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", 20, 2) end
+  place()
+  parent:HookScript("OnShow", function() place(); C_Timer.After(0.5, place); C_Timer.After(2, place) end)
+  C_Timer.After(0.5, place); C_Timer.After(2, place)
   t:SetScript("OnClick", function() showPanel(not (panel and panel:IsShown())) end)
   tab = t
 

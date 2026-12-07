@@ -12,7 +12,9 @@ import json, sys, math
 
 LATER = "9999-12-31"  # objets des prochaines mises à jour (phase 2 des fichiers du jeu), pas encore datés
 SCHEDULED = [  # contenu annoncé : butin disponible à partir de la date (identique à la synchro du site)
-    {"date": "2026-12-09", "zones": [2159], "factions": [2819]},
+    # Onyxia (zone 2159), les Veilleurs (raid Hyjal), et les quêtes de la tête d'Onyxia (récompenses : pendentif,
+    # chevalière, talisman ; Quel'Serrar) qui ne sont faisables qu'avec le raid
+    {"date": "2026-12-09", "zones": [2159], "factions": [2819], "quests": [7490, 7491, 7495, 7496, 7509]},
 ]
 # proto.Stat de WoWSims -> clés de stats de l'addon (les bonus d'école de magie ne sont pas des stats d'objet en jeu)
 STAT = {0: "STR", 1: "AGI", 2: "STA", 3: "INT", 13: "SPI", 14: "AP", 15: "RAP", 16: "FAP", 17: "HIT", 18: "CRIT",
@@ -101,7 +103,8 @@ def main(path):
         for s in srcs:
             t, v = next(iter(s.items()))
             sched = next((x for x in SCHEDULED if (t == "drop" and v.get("zoneId") in x["zones"]) or
-                          (t == "rep" and v.get("repFactionId") in x["factions"])), None)
+                          (t == "rep" and v.get("repFactionId") in x["factions"]) or
+                          (t == "quest" and (v.get("id") in x.get("quests", []) or v.get("zoneId") in x["zones"]))), None)
             if sched: gated = min(gated, sched["date"]) if gated else sched["date"]
             else: any_open = True
         date = gated if (gated and not any_open) else ""

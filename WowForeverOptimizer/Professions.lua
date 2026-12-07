@@ -162,6 +162,7 @@ function ns:ProfessionPlan(p, ahead)
           local cap = ({ Apprentice = 75, Journeyman = 150, Expert = 225, Artisan = 300, Master = 375 })[r.rank] or 0
           if p.max < cap and r.skill <= p.rank + ahead then res.ranks[#res.ranks + 1] = r end
         elseif trainer and skillOk and levelOk then
+          r._teachers, r._sure = self:RecipeTeachers(r, prof, req)
           res.now[#res.now + 1] = r
           res.costNow = res.costNow + (r.cost or 0)
         elseif trainer and r.skill <= p.rank + ahead then
@@ -300,6 +301,13 @@ function ns:ReadProfessionTrainer()
       if ok and ns.isStr(n) then specNames[#specNames + 1] = { n = n, id = sp[1] } end
     end
   end
+  local npc
+  do
+    local g = UnitGUID and UnitGUID("npc")
+    if ns.isStr(g) then local kindG, _, _, _, _, id = strsplit("-", g); if kindG == "Creature" then npc = tonumber(id) end end
+  end
+  self.db.trainerOffers = self.db.trainerOffers or {}
+  local offers = npc and { t = time(), s = {} } or nil
   local n = GetNumTrainerServices() or 0
   for i = 1, n do
     local okI, _, _, kind = pcall(GetTrainerServiceInfo, i)
@@ -316,11 +324,72 @@ function ns:ReadProfessionTrainer()
         local red = type(c) == "table" and ns.isNum(c.r) and c.r > 0.9 and (c.g or 1) < 0.3
         if red and not reason and t:find("^Requi") and not t:find("%d") then reason = t end
       end
+      if offers and okI and ns.isStr(kind) then offers.s[id] = kind end
       if okI and kind == "unavailable" and reason then self.db.trainerBlocked[id] = reason
       elseif okI and (kind == "available" or kind == "used") then self.db.trainerBlocked[id] = nil end
     end
   end
+  if offers and next(offers.s) then self.db.trainerOffers[npc] = offers end
   if self.RefreshHub then pcall(self.RefreshHub, self, "profs") end
+end
+
+-- Maîtres de métier (TrainersData.lua) : { id, name, sub, prof, cap, spec, fac, zone, map, x, y }
+local trainerCache
+function ns:ProfTrainers(prof)
+  if not trainerCache then
+    trainerCache = {}
+    for id, str in pairs(ns.PROF_TRAINERS or {}) do
+      local f = {}
+      for v in (str .. "|"):gmatch("([^|]*)|") do f[#f + 1] = v end
+      local x, y = (f[9] or ""):match("([%d.]+),([%d.]+)")
+      local t = { id = id, name = f[1], sub = f[2], prof = f[3], cap = tonumber(f[4]) or 0, spec = f[5] ~= "" and f[5] or nil,
+        fac = f[6], zone = tonumber(f[7]), map = tonumber(f[8]), x = tonumber(x), y = tonumber(y) }
+      trainerCache[t.prof] = trainerCache[t.prof] or {}
+      table.insert(trainerCache[t.prof], t)
+    end
+  end
+  local fac = myFaction()
+  local out = {}
+  for _, t in ipairs(trainerCache[prof or ""] or {}) do
+    if t.fac == "AH" or t.fac == "" or t.fac == fac then out[#out + 1] = t end
+  end
+  return out
+end
+function ns:TrainerPlace(t)
+  local z = t.zone and ns.ZoneName and ns.ZoneName(t.zone)
+  if not ns.isStr(z) and t.map and C_Map and C_Map.GetMapInfo then
+    local ok, mi = pcall(C_Map.GetMapInfo, t.map); if ok and type(mi) == "table" then z = mi.name end
+  end
+  return (z or "?") .. ((t.x and t.y) and string.format(" (%.1f, %.1f)", t.x, t.y) or "")
+end
+function ns:TrainerWaypoint(t)
+  if not (t and t.map and t.x and C_Map and C_Map.SetUserWaypoint and UiMapPoint) then return end
+  pcall(function()
+    C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(t.map, t.x / 100, t.y / 100))
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
+  end)
+  ns.Print(string.format("Repère placé : %s (%s), %s.", t.name, t.sub or "", ns:TrainerPlace(t)))
+end
+
+-- Maîtres qui enseignent une recette : ceux déjà visités qui la proposent ; sinon ceux dont le rang suffit et la
+-- spécialisation correspond, moins ceux déjà visités qui ne la proposaient pas. Le plus proche (ta carte) d'abord.
+function ns:RecipeTeachers(r, prof, req)
+  local offers = self.db and self.db.trainerOffers or {}
+  local list, sure = {}, {}
+  for _, t in ipairs(self:ProfTrainers(prof)) do
+    local o = offers[t.id]
+    if o and o.s[r.spell] then sure[#sure + 1] = t
+    elseif (t.spec or nil) == (req or nil) and t.cap >= r.skill and not o then list[#list + 1] = t end
+  end
+  if #sure > 0 then return sure, true end
+  local myMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  table.sort(list, function(a, b)
+    local am, bm = a.map == myMap, b.map == myMap
+    if am ~= bm then return am end
+    if a.cap ~= b.cap then return a.cap < b.cap end
+    return a.name < b.name
+  end)
+  return list, false
 end
 
 do
