@@ -36,6 +36,13 @@ function ns:PetStatus()
     local ok, total, spent = pcall(GetPetTrainingPoints)
     if ok then s.tpTotal, s.tpSpent = total, spent end
   end
+  -- Valeurs « secrètes » (en combat ou selon le client) : jamais gardées, elles feraient planter les calculs
+  for _, k in ipairs({ "level", "happy", "dmg", "loyaltyRate", "xp", "xpMax", "tpTotal", "tpSpent" }) do
+    if s[k] ~= nil and not ns.isNum(s[k]) then s[k] = nil end
+  end
+  for _, k in ipairs({ "name", "family", "loyalty" }) do
+    if s[k] ~= nil and not ns.isStr(s[k]) then s[k] = nil end
+  end
   if GetPetFoodTypes then
     local t = { pcall(GetPetFoodTypes) }
     if t[1] then table.remove(t, 1); s.foods = t end

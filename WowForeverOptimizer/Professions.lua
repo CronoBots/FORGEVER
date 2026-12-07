@@ -147,7 +147,11 @@ function ns:ProfessionPlan(p, ahead)
         local skillOk, levelOk = r.skill <= p.rank, (r.level or 0) <= level
         local req = self:RecipeSpec(r.spell, prof)
         local _, repOk = self:RecipeRep(r)
-        if req and req ~= mySpec and r.skill <= p.rank + ahead then
+        local blocked = self.db and self.db.trainerBlocked and self.db.trainerBlocked[r.spell]
+        if blocked and r.skill <= p.rank + ahead and not (req and req == mySpec) then
+          r._why = "le maître ne te l'enseigne pas : " .. blocked
+          res.locked[#res.locked + 1] = r
+        elseif req and req ~= mySpec and r.skill <= p.rank + ahead then
           r._why = "réservé à la spécialisation " .. req .. (mySpec and "" or " (tu n'en as pas)")
           res.locked[#res.locked + 1] = r
         elseif trainer and not repOk and r.skill <= p.rank + ahead then
@@ -276,4 +280,52 @@ function ns:InferProfessionSpec(prof, skillLine)
     end
   end
   return nil
+end
+
+-- Maître de métier ouvert : ce qu'il enseigne et ce qu'il refuse, lu dans la fenêtre du jeu.
+-- Chaque recette « indisponible » alors que ta compétence suffit est bloquée (spécialisation ou autre condition) ;
+-- la raison est la ligne rouge « Requiert … » de l'infobulle officielle du maître.
+function ns:ReadProfessionTrainer()
+  if not (GetNumTrainerServices and GetTrainerServiceInfo and C_TooltipInfo and C_TooltipInfo.GetTrainerService) then return end
+  if C_Trainer and C_Trainer.GetTrainerType and Enum and Enum.TrainerType then
+    local okT, kind = pcall(C_Trainer.GetTrainerType)
+    if okT and kind ~= Enum.TrainerType.Tradeskill then return end
+  end
+  self.db.recipeSpecReq = self.db.recipeSpecReq or {}
+  self.db.trainerBlocked = self.db.trainerBlocked or {}
+  local specNames = {}
+  for _, specs in pairs(ns.PROF_SPECS) do
+    for _, sp in ipairs(specs) do
+      local ok, n = pcall(function() return (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(sp[1])) or (GetSpellInfo and GetSpellInfo(sp[1])) end)
+      if ok and ns.isStr(n) then specNames[#specNames + 1] = { n = n, id = sp[1] } end
+    end
+  end
+  local n = GetNumTrainerServices() or 0
+  for i = 1, n do
+    local okI, _, _, kind = pcall(GetTrainerServiceInfo, i)
+    local okT, tip = pcall(C_TooltipInfo.GetTrainerService, i)
+    local id = okT and type(tip) == "table" and tonumber(tip.id)
+    if id then
+      local reason
+      for _, l in ipairs(type(tip.lines) == "table" and tip.lines or {}) do
+        local t = ns.isStr(l.leftText) and l.leftText or ""
+        for _, s in ipairs(specNames) do
+          if t:find(s.n, 1, true) then self.db.recipeSpecReq[id] = s.id; reason = t end
+        end
+        local c = l.leftColor
+        local red = type(c) == "table" and ns.isNum(c.r) and c.r > 0.9 and (c.g or 1) < 0.3
+        if red and not reason and t:find("^Requi") and not t:find("%d") then reason = t end
+      end
+      if okI and kind == "unavailable" and reason then self.db.trainerBlocked[id] = reason
+      elseif okI and (kind == "available" or kind == "used") then self.db.trainerBlocked[id] = nil end
+    end
+  end
+  if self.RefreshHub then pcall(self.RefreshHub, self, "profs") end
+end
+
+do
+  local tf = CreateFrame("Frame")
+  pcall(tf.RegisterEvent, tf, "TRAINER_SHOW")
+  pcall(tf.RegisterEvent, tf, "TRAINER_UPDATE")
+  tf:SetScript("OnEvent", function() C_Timer.After(0.3, function() if ns.db then pcall(ns.ReadProfessionTrainer, ns) end end) end)
 end

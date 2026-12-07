@@ -1849,7 +1849,7 @@ PAGE_FUNCS.pet = function()
     list[#list + 1] = { header = "État" }
     local stateAt = #list
     local hp, hpMax = UnitHealth and UnitHealth("pet"), UnitHealthMax and UnitHealthMax("pet")
-    if type(hp) == "number" and type(hpMax) == "number" and hpMax > 0 then
+    if ns.isNum(hp) and ns.isNum(hpMax) and hpMax > 0 then
       list[#list + 1] = { title = string.format("Vie : %d / %d", hp, hpMax), quality = 1, icon = "Interface\\Icons\\Spell_Nature_Regenerate",
         pct = hp / hpMax * 100, sub = "Ton familier reprend 30 % de ton armure et 10 % de ta puissance d'attaque." }
     end
