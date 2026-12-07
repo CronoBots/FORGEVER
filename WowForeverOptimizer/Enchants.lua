@@ -84,7 +84,9 @@ function ns:BestEnchant(slot, link)
   end
   -- Lunettes : bonus de dégâts à distance (pas des stats) ; la meilleure est celle de plus haut rang
   if slot == 18 and not best then
-    local rank = { ["Crude Scope"] = 1, ["Standard Scope"] = 2, ["Accurate Scope"] = 3, ["Deadly Scope"] = 4, ["Sniper Scope"] = 5, ["SAF-T Ultra Precision Scope"] = 6 }
+    local rank = { ["Crude Scope"] = 1, ["Standard Scope"] = 2, ["Accurate Scope"] = 3, ["Deadly Scope"] = 4, ["Sniper Scope"] = 5 }
+    -- (la lunette SAF-T de Forever donne du critique, pas des dégâts : sa valeur exacte n'est pas dans les fichiers
+    -- du jeu, elle n'est donc pas proposée d'office ; voir son infobulle)
     local br = 0
     for _, e in ipairs(load()) do
       local r = rank[e.nameEN or ""]
