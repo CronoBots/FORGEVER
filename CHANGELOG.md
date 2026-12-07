@@ -1,6 +1,7 @@
 # Forever Optimizer
 
 ## 3.9.3
+- Guilde › Membres : versions de l'addon en service dans le titre (« 3.9.2 : 5, 3.9.1 : 2 ») ; un membre qui n'a pas la dernière version est signalé « pas à jour » sur sa ligne.
 - Rangs : anneaux et bijoux se portent par deux, les deux meilleurs sont donc tous deux 1ers (« meilleure paire ») ; toutes les pièces des sets simulés par WoWSims sont désormais 1res de leur emplacement.
 
 ## 3.9.2

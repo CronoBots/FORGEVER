@@ -286,9 +286,29 @@ local function memberSheet(name)
   return list
 end
 
+-- Versions de l'addon : comparaison « 3.9.2 » > « 3.9.1 » (morceaux numériques)
+local function verParts(v) local t = {}; for d in tostring(v or ""):gmatch("%d+") do t[#t + 1] = tonumber(d) end; return t end
+local function verNewer(a, b)
+  local x, y = verParts(a), verParts(b)
+  for i = 1, math.max(#x, #y) do
+    local p, q = x[i] or 0, y[i] or 0
+    if p ~= q then return p > q end
+  end
+  return false
+end
+ns._VerNewer = verNewer
+
 GUILD_TABS.members = function()
   if hub.gMember then return memberSheet(hub.gMember) end
   local list = {}
+  -- Version la plus récente connue : la tienne, ou plus récente vue chez un membre
+  -- (une version plus récente que la tienne ne compte que si au moins deux membres l'ont : une fiche bricolée ne marque pas toute la guilde « pas à jour »)
+  local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local latest = (meta and meta("WowForeverOptimizer", "Version")) or ""
+  local seenVer = {}
+  for _, x in pairs(ns:GuildMembers()) do if ns.isStr(x.ver) and x.ver:match("^%d[%d.]*$") then seenVer[x.ver] = (seenVer[x.ver] or 0) + 1 end end
+  for v, n in pairs(seenVer) do if n >= 2 and verNewer(v, latest) then latest = v end end
+  local verCount = {}
   local roster = ns:GuildRoster()
   local seen = {}
   for _, p in ipairs(ns:GuildPlayers()) do
@@ -313,12 +333,18 @@ GUILD_TABS.members = function()
       head = head or p.main
       local hr = members[head] or r
       local hrr = roster[head] or rr
+      -- Version du joueur : la plus récente parmi ses personnages (fiche la plus à jour)
+      local pver = hr.ver or r.ver
+      for _, n in ipairs(p.chars) do local v = (members[n] or {}).ver; if ns.isStr(v) and v:match("^%d") and (not pver or verNewer(v, pver)) then pver = v end end
+      if ns.isStr(pver) and pver ~= "" then verCount[pver] = (verCount[pver] or 0) + 1 end
+      local old = ns.isStr(pver) and pver:match("^%d") and latest ~= "" and verNewer(latest, pver)
       local profs = {}
       for _, pr in ipairs(hr.profs or {}) do if pr.n ~= "Cuisine" and pr.n ~= "Secourisme" and pr.n ~= "Pêche" then profs[#profs + 1] = pr.n .. " " .. pr.r .. (ns.isStr(pr.s) and (" (" .. pr.s .. ")") or "") end end
       local row = {
         title = ns.ShortName(head), titleColor = classColor(hr.class), icon = ns.SpecIcon(hr) or classIcon(hr.class),
         sub = string.format("Niv %s · %s · %s%s%s", hr.level or "?", ns.SpecLine(hr) or className(hr.class), ns.RoleText(hr.role or "D"),
-          #profs > 0 and ("  ·  " .. table.concat(profs, ", ")) or "", head ~= p.main and ("  ·  |cff9a9a9areroll de " .. ns.ShortName(p.main) .. "|r") or ""),
+          #profs > 0 and ("  ·  " .. table.concat(profs, ", ")) or "", head ~= p.main and ("  ·  |cff9a9a9areroll de " .. ns.ShortName(p.main) .. "|r") or "")
+          .. (old and ("  ·  |cffff9933addon " .. pver .. " (pas à jour)|r") or ""),
         right = string.format("iLvl %.1f", hr.ilvl or 0), right2 = hrr.rank or rr.rank or "",
         online = online, offline = not online,
         pct = hr.pct, onClick = function() openSheet(head) end,
@@ -327,7 +353,7 @@ GUILD_TABS.members = function()
       -- (un « nil » au milieu de la liste coupait ipairs : la version ne s'affichait pas sans note)
       local tip = { "Rôle : " .. (ns.ROLES[hr.role or "D"] or ""), "Avancement de l'équipement : " .. string.format("%.0f %%", hr.pct or 0) }
       if r.note and r.note ~= "" then tip[#tip + 1] = "Note : " .. r.note end
-      tip[#tip + 1] = "Version de l'addon : " .. (hr.ver or r.ver or "?")
+      tip[#tip + 1] = "Version de l'addon : " .. (pver or "?") .. (old and (" (la plus récente : " .. latest .. ")") or "")
       tip[#tip + 1] = "Clic : sa fiche (équipement, métiers, JcJ, harmonisations)"
       row.tipLines = tip
       -- Ses autres personnages (le principal compris, s'il n'est pas en tête) : une ligne chacun, en retrait
@@ -379,7 +405,13 @@ GUILD_TABS.members = function()
   local withAddon = list
   list = {}
   for _, x in ipairs(withAddon) do if x._on then nOn = nOn + 1 end end
-  if #withAddon > 0 then list[#list + 1] = { header = string.format("Avec l'addon · %d en ligne", nOn), count = #withAddon } end
+  -- Versions en service, de la plus récente à la plus ancienne (« 3.9.2 : 5 · 3.9.1 : 2 »)
+  local vers = {}
+  for v, n in pairs(verCount) do vers[#vers + 1] = { v = v, n = n } end
+  table.sort(vers, function(a, b) if a.v == b.v then return false end return verNewer(a.v, b.v) end)
+  local vtxt = {}
+  for _, x in ipairs(vers) do vtxt[#vtxt + 1] = x.v .. " : " .. x.n end
+  if #withAddon > 0 then list[#list + 1] = { header = string.format("Avec l'addon · %d en ligne", nOn) .. (#vtxt > 0 and ("  ·  versions " .. table.concat(vtxt, ", ")) or ""), count = #withAddon } end
   for _, x in ipairs(withAddon) do list[#list + 1] = x end
   local wOn = 0
   for _, x in ipairs(without) do if x._on then wOn = wOn + 1 end end
