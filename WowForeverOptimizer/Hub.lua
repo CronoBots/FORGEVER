@@ -2482,7 +2482,9 @@ function ns:ShowHub(page)
     -- Première ouverture : polices personnalisées pas encore prêtes, textes reposés ensuite
     if C_Timer then for _, d in ipairs({ 0.2, 1, 3 }) do C_Timer.After(d, function() pcall(refreshFonts) end) end end
   end
-  if page and page ~= hub.page then hub.query = nil; hub.selKey = false; resetScroll() end
+  -- Même page (déplier une ligne, cocher un filtre…) : la liste garde sa position de défilement
+  local keepScroll = (page == nil or page == hub.page) and hub.scroll and hub.scroll.GetVerticalScroll and hub.scroll:GetVerticalScroll() or 0
+  if page and page ~= hub.page then hub.query = nil; hub.selKey = false; resetScroll(); keepScroll = 0 end
   if type(page) == "string" and page:sub(1, 2) == "g:" then
     local t = page:sub(3)
     local sub = ({ crafts = "list", cds = "cd" })[t]
@@ -2570,6 +2572,16 @@ function ns:ShowHub(page)
   -- Détail : la ligne choisie si elle est toujours dans la liste (la page Équipement gère le sien)
   if hub.detailShown and hub.page ~= "gear" then
     if hub.selData then showDetail(hub.selData) else setDetail(nil) end
+  end
+  -- Position de défilement reprise (le jeu la remet à zéro quand la liste est redessinée), aussi juste après
+  -- l'affichage, quand la hauteur de la liste est connue
+  if ns.isNum(keepScroll) and keepScroll > 0 and hub.scroll.SetVerticalScroll then
+    local function restore()
+      local maxS = hub.scroll.GetVerticalScrollRange and hub.scroll:GetVerticalScrollRange() or keepScroll
+      if ns.isNum(maxS) then hub.scroll:SetVerticalScroll(math.min(keepScroll, math.max(0, maxS))) end
+    end
+    pcall(restore)
+    if C_Timer then C_Timer.After(0, function() pcall(restore) end) end
   end
 end
 
