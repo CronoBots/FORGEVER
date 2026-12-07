@@ -13,10 +13,10 @@ check(ns.OpenDateText("2026-12-09") == "dès le 09/12/2026" and ns.OpenDateText(
 -- Instances
 local list = ns:InstanceList()
 local strat, mc
-for _, x in ipairs(list) do if x.zid == 2017 then strat = x end; if x.zid == 2717 then mc = x end end
+for _, x in ipairs(list) do if x.zid == ns.INSTANCE_WINGS[2017][2].zid then strat = x end; if x.zid == 2717 then mc = x end end
 check(strat and strat.open and strat.min == 58 and strat.count > 50, "Stratholme : ouvert, niv. 58, " .. (strat and strat.count or 0) .. " objets, " .. (strat and strat.ups or 0) .. " améliorations")
 check(mc and not mc.open and mc.date == ns.LATER_DATE, "Cœur du Magma : à venir")
-local groups = ns:InstanceContent(2017)
+local groups = ns:InstanceContent(ns.INSTANCE_WINGS[2017][2].zid)
 local bosses, quests = 0, 0
 for _, g in ipairs(groups) do if g.kind == "boss" then bosses = bosses + 1 else quests = quests + 1 end end
 check(bosses >= 5, "Stratholme : " .. bosses .. " boss, " .. quests .. " quêtes")
@@ -120,7 +120,7 @@ ns.db.ahBudget = 100
 local ok = pcall(ns.ShowHub, ns, "ah")
 check(ok and not clean(WFOHubFrame.free._text):find("Erreur"), "page HV avec budget : " .. clean(WFOHubFrame.rows[1] and WFOHubFrame.rows[1].head._text or ""))
 -- Fiche d'instance façon journal : onglets Boss, Quêtes, Butin ; clic sur un boss
-WFOHubFrame.instSel = 2017; WFOHubFrame.instTab = "boss"; WFOHubFrame.instBoss = false; WFOHubFrame.instMine = false
+WFOHubFrame.instSel = ns.INSTANCE_WINGS[2017][2].zid; WFOHubFrame.instTab = "boss"; WFOHubFrame.instBoss = false; WFOHubFrame.instMine = false
 for _, tab in ipairs({ "loot" }) do
   WFOHubFrame.instTab = tab
   local ok = pcall(ns.ShowHub, ns, "instances")
