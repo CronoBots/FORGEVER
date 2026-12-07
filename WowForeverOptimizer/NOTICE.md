@@ -20,6 +20,8 @@ Copyright (c) 2026 Vincent (CronoBots).
   (foreverdb.net), citées avec leur source dans l'addon ; ForeverDB n'est pas associé à ce projet.
 - **Explications « Pourquoi » de chaque talent (ns.TALENT_WHY, TalentBuildsData.lua)** : rédigées pour l'addon, avec nos
   propres mots, à partir des arbres et effets des talents publiés par ForeverDB (consulté le 07/12/2026).
+- **Sets « meilleur équipement » par spé (BisData.lua)** : sets d'avant raid simulés par WoWSims Forever
+  (ui/specs/*/gear_sets), licence MIT, « Copyright (c) 2022 wowsims team » ; utilisés pour le rang des objets.
 - **Objets, ensembles et enchantements** : base de [WoWSims Forever](https://github.com/wowsims/forever), licence MIT,
   « Copyright (c) 2022 wowsims team » (texte de la licence ci-dessous).
 - **Noms français, conditions et prix** : API officielle Blizzard (namespace WoW Forever).

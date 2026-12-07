@@ -651,29 +651,35 @@ GUILD_TABS.crafts = function()
           local known = (w.r or 0) > 1
           local spec = ns.isStr(w.s) and w.s ~= "" and w.s or nil
           local rkey = "rec:" .. w.name .. ":" .. prof
-          local ropen = n > 0 and gOpen(rkey)
+          local ropen = gOpen(rkey)
           local info = {}
           if spec then info[#info + 1] = "|cffffd100" .. spec .. "|r" end
           if GATHER_PROFS[prof] or MINOR_PROFS[prof] then
             if not w.addon then info[#info + 1] = "|cff888888sans l'addon|r" end
           elseif n > 0 then info[#info + 1] = n .. " recette" .. (n > 1 and "s" or "") .. " · |cff9a9a9a" .. (ropen and "clic : replier" or "clic : voir") .. "|r"
+          elseif w.addon and w.name == ns.GuildMe() then info[#info + 1] = "recettes pas encore lues · ouvre ta fenêtre de " .. prof .. " une fois"
           elseif w.addon then info[#info + 1] = "recettes pas encore lues"
           else info[#info + 1] = "|cff888888sans l'addon : recettes inconnues|r" end
           list[#list + 1] = { key = rkey, indent = 24, title = ns.ShortName(w.name), titleColor = classColor(memberClass(w.name)),
             icon = classIcon(memberClass(w.name)), quality = 1, sub = table.concat(info, "  ·  "),
             right = known and tostring(w.r) or "?", rightColor = (w.r or 0) >= 300 and { 0.3, 1, 0.4 } or nil,
             pct = known and math.min(100, w.r / 3) or nil,
-            tipLines = { n > 0 and "Clic : ses recettes" or "Clic : sa fiche", "Clic droit : sa fiche" },
-            onClick = function()
-              if n > 0 then hub.gOpenT[rkey] = not ropen; ns:ShowHub("guild") else openSheet(w.name) end
-            end,
+            tipLines = { n > 0 and "Clic : ses recettes" or "Clic : déplier", "Clic droit : sa fiche" },
+            -- Clic : déplie sur place (ses recettes, ou pourquoi elles manquent) ; la liste ne bouge pas
+            onClick = function() hub.gOpenT = hub.gOpenT or {}; hub.gOpenT[rkey] = not ropen; ns:ShowHub("guild") end,
             onRightClick = function() openSheet(w.name) end }
-          if ropen then
+          if ropen and n > 0 then
             for _, r in ipairs(recipeRows(w.recipes, prof, "")) do
               r.indent = 48
               r.sub = prof .. " · " .. ns.ShortName(w.name)
               list[#list + 1] = r
             end
+          elseif ropen then
+            local why = not w.addon and "Pas d'addon : le jeu ne donne pas ses recettes."
+              or (w.name == ns.GuildMe() and ("Ouvre une fois ta fenêtre de " .. prof .. " : tes recettes seront lues et partagées."))
+              or ("Ses recettes de " .. prof .. " arriveront quand il ouvrira une fois sa fenêtre de métier.")
+            list[#list + 1] = { indent = 48, title = why, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Note_01",
+              sub = "Clic droit sur son nom : sa fiche", onRightClick = function() openSheet(w.name) end }
           end
         end
       end
