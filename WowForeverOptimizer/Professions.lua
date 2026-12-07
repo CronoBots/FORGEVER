@@ -221,7 +221,7 @@ ns.PROF_SPECS = {
   ["Travail du cuir"] = { { 10656, "Écailles de dragon" }, { 10658, "Élémentaire" }, { 10660, "Tribal" } },
   ["Forge"] = { { 17039, "Forgeron d'épées" }, { 17040, "Forgeron de marteaux" }, { 17041, "Forgeron de haches" },
     { 9787, "Fabricant d'armes" }, { 9788, "Fabricant d'armures" } },
-  ["Ingénierie"] = { { 20219, "Gnome" }, { 20222, "Gobelin" } },
+  ["Ingénierie"] = { { 20219, "Gnome" }, { 20220, "Gnome" }, { 20222, "Gobelin" }, { 20221, "Gobelin" } },
 }
 -- Recettes enseignées uniquement par le maître d'une spécialisation (Requiert … dans le jeu officiel)
 -- clé : sort de la recette ; valeur : sort de la spécialisation

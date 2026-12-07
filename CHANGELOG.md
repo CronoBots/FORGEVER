@@ -10,6 +10,8 @@
 - Infobulle : bloc regroupé et compact ; rang pour ta spé (autres spés en option) ; coût en achetant les composants, coût en fabriquant, marge ; part utile du toucher sous le plafond.
 - Toucher : calculé depuis l'équipement porté, les talents et les effets ; `/wfo toucher` détaille le calcul.
 - Rares : noms du butin en français dès l'ouverture.
+- Maîtres de métier : niveau enseigné corrigé (le titre du maître est un rang au-dessus de ce qu'il enseigne : un « Artisan » forme jusqu'à 225, seul le « Maître » jusqu'à 300) ; vendeurs de plans retirés de la liste des maîtres.
+- JcJ : armure épique indiquée comme « pièce bleue + sceau » avec le rang requis.
 - Corrections : page Familier (icônes, dressage), scan partiel de l'HV fusionné, réglages sans action bloquée, taille de fenêtre limitée à l'écran (clic sur le pourcentage : 100 %), messages d'erreur clairs, `/wfo recettes` relit bien tes recettes.
 
 ## 3.8.0

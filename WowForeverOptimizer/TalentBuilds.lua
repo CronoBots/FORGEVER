@@ -34,7 +34,7 @@ ns.TALENT_BUILDS = {
   HUNTER = {
     {
       key = "bm-raid", spec = 1, role = "group", name = "Maîtrise des bêtes · raid (le plus joué)", split = "31/20/0",
-      source = "Consensus des guides Forever (ForeverDB, Icy Veins, Method) : 68 % des chasseurs BM jouent 31/20/0",
+      source = "Build raid recommandé par Icy Veins et Warcraft Tavern (WoW Forever) : 31/20/0",
       summary = "Le familier fait l'essentiel des dégâts : {BW}, {HAWK} et {FR}. En Précision : {LA}, {CA} et {MS} (indispensables), puis {RK} et {EFF}.",
       steps = {
         [20] = step("DA5 ET3 FF2 UF1"),

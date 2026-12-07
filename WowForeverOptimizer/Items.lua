@@ -229,6 +229,10 @@ function ns:SourceText(d)
     return "Réputation : " .. (name or ("faction " .. a)) .. " (" .. (REP[need] or "?") .. ")" .. mine
   elseif t == "p" then
     local need = ns:PvPRankRequired(d)
+    -- Armure épique : pièce bleue « Premier » améliorée avec le sceau de l'emplacement (annonce Blizzard)
+    if need > 0 and (d.q or 0) >= 4 and d.cls == 4 and d.loc ~= "INVTYPE_CLOAK" and d.loc ~= "INVTYPE_NECK" then
+      return string.format("JcJ : pièce bleue + sceau (rang %d requis, tu es rang %d)", need, ns:PvPRank())
+    end
     if need > 0 then return string.format("JcJ : honneur, rang %d requis (tu es rang %d)", need, ns:PvPRank()) end
     return "JcJ : honneur (aucun rang requis)"
   end

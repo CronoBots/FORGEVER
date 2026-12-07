@@ -28,17 +28,26 @@ local PROFS = {
 local SPECS = { Dragonscale = "Écailles de dragon", Elemental = "Élémentaire", Tribal = "Tribal", Armorsmith = "Fabricant d'armures",
   Weaponsmith = "Fabricant d'armes", Swordsmith = "Forgeron d'épées", Hammersmith = "Forgeron de marteaux", Axesmith = "Forgeron de haches",
   Gnome = "Gnome", Goblin = "Gobelin" }
+-- Compétence maximale enseignée : le titre du maître est un rang AU-DESSUS de ce qu'il enseigne
+-- (un « Compagnon » forme jusqu'à Apprenti 75, un « Expert » jusqu'à Compagnon 150, un « Artisan » jusqu'à Expert 225 ;
+-- seul le « Maître » enseigne Artisan 300). Vérifié : wow-professions.com/forever, warcrafttavern.com/forever.
 local function rankCap(sub)
-  if sub:find("Journeyman") then return 150 end
-  if sub:find("Expert") then return 225 end
-  if sub:find("Superior") then return 225 end
-  if sub:find("Artisan") or sub:find("Master") or sub:find("Trainer") then return 300 end
+  if sub:find("Journeyman") then return 75 end
+  if sub:find("Expert") then return 150 end
+  if sub:find("Superior") then return 150 end
+  if sub:find("Artisan") then return 225 end
+  if sub:find("Master") or sub:find("Trainer") then return 300 end
   return nil
+end
+-- Vrai maître (drapeau « Maître » du PNJ) : écarte les vendeurs de plans qui portent un titre de métier
+local function isTrainer(x)
+  local f = tonumber(x[K.npcFlags] or 0) or 0
+  return math.floor(f / 16) % 2 == 1
 end
 local out, n = {}, 0
 for id, x in pairs(npcs) do
   local sub = x[K.subName]
-  if type(sub) == "string" and not sub:find("Supplies") and not sub:find("Merchant") and not sub:find("Collector") and not sub:find("Vendor") then
+  if type(sub) == "string" and isTrainer(x) and not sub:find("Supplies") and not sub:find("Merchant") and not sub:find("Collector") and not sub:find("Vendor") then
     local prof
     for _, p in ipairs(PROFS) do if sub:find(p[1], 1, true) then prof = p[2]; break end end
     local cap = prof and rankCap(sub)
