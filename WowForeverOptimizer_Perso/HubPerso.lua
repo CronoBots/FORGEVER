@@ -578,15 +578,29 @@ PAGE_FUNCS.profs = function()
   if hub.profCd then
     if ns.ReadCooldowns then pcall(ns.ReadCooldowns, ns) end
     local rows = ns:AllCooldowns()
-    hub.pageSub:SetText("Transmutations, étoffe lunaire, tamis à sel… : les tiens et ceux de la guilde (membres avec l'addon).")
-    local list, ready = {}, 0
+    hub.pageSub:SetText("Transmutations, étoffe lunaire, tamis à sel… : par personnage, les tiens d'abord, puis la guilde (membres avec l'addon).")
+    -- Regroupés par personnage : on voit tout de suite sur quel personnage est chaque recharge
+    local by, order, ready = {}, {}, 0
     for _, r in ipairs(rows) do
-      local txt, ok = ns:CooldownText(r.e)
-      if ok then ready = ready + 1 end
-      list[#list + 1] = { title = r.label, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-        sub = r.who .. (r.mine and " · ton personnage" or " · guilde"), right = txt }
+      if not by[r.who] then by[r.who] = { mine = r.mine, rows = {} }; order[#order + 1] = r.who end
+      table.insert(by[r.who].rows, r)
     end
-    if #list > 0 then table.insert(list, 1, { header = string.format("%d prêt%s sur %d", ready, ready > 1 and "s" or "", #list) }) end
+    table.sort(order, function(a, b)
+      if (by[a].mine and true or false) ~= (by[b].mine and true or false) then return by[a].mine and true or false end
+      return a < b
+    end)
+    local list = {}
+    for _, who in ipairs(order) do
+      local g = by[who]
+      list[#list + 1] = { header = who .. (g.mine and " · ton personnage" or " · guilde"), count = #g.rows }
+      for _, r in ipairs(g.rows) do
+        local txt, ok = ns:CooldownText(r.e)
+        if ok then ready = ready + 1 end
+        list[#list + 1] = { title = r.label, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+          sub = who .. " · " .. (ok and "prêt maintenant" or ("prêt le " .. date("%d/%m à %H:%M", r.e))), right = txt }
+      end
+    end
+    if #rows > 0 then hub.pageSub:SetText(string.format("%d prêt%s sur %d · par personnage, les tiens d'abord, puis la guilde (membres avec l'addon).", ready, ready > 1 and "s" or "", #rows)) end
     showRows(list, "Aucun temps de recharge connu. Fais une transmutation, de l'étoffe lunaire ou utilise ton tamis à sel une fois : l'addon le note ensuite.")
     return
   end
