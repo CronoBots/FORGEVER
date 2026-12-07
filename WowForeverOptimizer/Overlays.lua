@@ -130,8 +130,10 @@ function ns:UpdateCharacterSheet()
   local e = self:Equipped()
   -- Emplacements qui ont une amélioration disponible en jeu (pastille verte, comme Upgrado / ForeverGear)
   local upSlots = {}
+  local computed = false
   if enabled and ns.ITEMS_DB then
     local ok, best = pcall(self.BestInGame, self, 1)
+    computed = ok and type(best) == "table" and #best > 0
     local key = self:GetProfileKey()
     for _, r in ipairs(ok and best or {}) do
       local top = r.list[1]
@@ -177,7 +179,7 @@ function ns:UpdateCharacterSheet()
         button.WFOPip:Hide()
       end
       local link = e.links[slot]
-      local bis = enabled and link and not pct and ns.SLOT_NAMES[slot] and ns.ITEMS_DB
+      local bis = computed and enabled and link and not pct and ns.SLOT_NAMES[slot]
       if bis then button.WFOStar:Show() else button.WFOStar:Hide() end
       -- Avec l'étoile, le niveau d'objet passe en bas (le gain n'y est pas : l'objet est déjà le meilleur)
       il:ClearAllPoints()

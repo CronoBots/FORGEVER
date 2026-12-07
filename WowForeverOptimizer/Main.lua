@@ -71,7 +71,14 @@ local function Flush()
   if d.combat then ns:InvalidateCaches("equip") end
   if d.bags then ns:CheckNewLoot() end
   if d.bags or d.equip or d.level or d.profil then ns:ScheduleBagArrows() end
-  if d.equip or d.level then ns:UpdateCharacterSheet() end
+  if d.equip or d.level then
+    ns:UpdateCharacterSheet()
+    -- Les infos d'un objet qu'on vient d'équiper arrivent parfois après : on refait la fiche un peu plus tard
+    if C_Timer then
+      C_Timer.After(1.5, function() ns:InvalidateCaches("equip"); ns:UpdateCharacterSheet() end)
+      C_Timer.After(5, function() ns:InvalidateCaches("equip"); ns:UpdateCharacterSheet() end)
+    end
+  end
   if d.quest then ns:CheckQuestRewards() end
   if d.questoffer then ns:CheckQuestOffer() end
   -- Quête acceptée ou rendue : progression des harmonisations (le jeu marque la quête terminée juste après)
