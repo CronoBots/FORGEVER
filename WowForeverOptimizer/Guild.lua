@@ -413,6 +413,7 @@ function ns:UpdateMyRecord()
   rec.recipes = rec.recipes or {}
   rec.attAuto, rec.attStep = self:DetectAttunements()
   rec.gear, rec.pvp = myGear(), myPvP()
+  rec.cdStr = self.CooldownString and self:CooldownString() or ""
   rec.attManual = rec.attManual or {}
   rec.avail = rec.avail or string.rep("0", 21)
   rec.t = time()
@@ -646,7 +647,7 @@ local function encodeRecord(name, rec, main)
   return table.concat({ name, rec.class or "", rec.race or "", rec.level or 0, esc(rec.spec), rec.role or "D",
     string.format("%.1f", rec.ilvl or 0), string.format("%.0f", rec.pct or 0), main or "", attString(rec),
     rec.avail or "", esc(rec.note), rec.t or 0, ver, table.concat(profs, ","), attStepString(rec),
-    rec.gear or "", rec.pvp or "", profSpecString(rec) }, "^")
+    rec.gear or "", rec.pvp or "", profSpecString(rec), rec.cdStr or "" }, "^")
 end
 local function decodeRecord(s)
   local f = { strsplit("^", s) }
@@ -684,7 +685,9 @@ local function decodeRecord(s)
   end
   return f[1], { class = f[2], race = f[3], level = tonumber(f[4]), spec = f[5], role = f[6], ilvl = tonumber(f[7]),
     pct = tonumber(f[8]), main = f[9] ~= "" and f[9] or nil, att = att, avail = f[11], note = f[12], t = tonumber(f[13]) or 0,
-    ver = f[14], profs = profs, attStep = attStep, gear = gear ~= "" and gear or nil, pvp = pvp }
+    ver = f[14], profs = profs, attStep = attStep, gear = gear ~= "" and gear or nil, pvp = pvp,
+    -- Temps de recharge des fabrications (20e champ, 3.9) : « clé:échéance,… »
+    cds = ns.ParseCooldownString and ns.ParseCooldownString(f[20]) or nil }
 end
 
 -- Sortie : id^raid^date^chef^note^t^annulée

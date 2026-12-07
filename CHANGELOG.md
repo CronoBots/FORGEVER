@@ -3,6 +3,7 @@
 ## 3.9.0 (non publiée)
 - Talents : arbres dessinés comme dans le jeu (icônes par palier, flèches de prérequis, rangs prévus, clic +1 / clic droit −1) ; l'ancienne liste des talents est retirée.
 - JcJ (nouvelle page) : rang tel que Forever le donne, titre selon la faction, prochain palier, monnaies (honneur, marques), victoires honorables, réputations des champs de bataille, récompenses par rang, classement de la guilde. Objets JcJ proposés selon ton rang.
+- Métiers › Temps de recharge (nouveau) : transmutations, étoffe lunaire, tamis à sel et toute recette à temps de recharge vue dans la fenêtre de métier ; tes personnages et ta guilde (membres avec l'addon) ; « prêt » ou temps restant ; annonce dans le chat quand c'est prêt.
 - Améliorations : choix de l'emplacement (tous, tête, cou… anneaux, bijoux, armes).
 - Listes : Ctrl + clic essaie l'objet sur ton personnage (cabine d'essayage), Alt + clic ouvre Wowhead / JudgeHype.
 - Métiers : spécialisation détectée et affichée ; recettes de spé, de réputation non atteinte ou refusées par le maître classées dans « Pas accessible pour toi » avec la raison ; recettes à apprendre regroupées par maître (zone, position, repère au clic) ; lecture du maître confirmée dans le chat ; recettes colorées selon la qualité.

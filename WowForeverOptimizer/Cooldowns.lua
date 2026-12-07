@@ -1,0 +1,209 @@
+local ADDON, ns = ...
+
+-- Temps de recharge des fabrications (transmutations, étoffe lunaire, tamis à sel…) : les tiens, ceux de tes
+-- autres personnages et ceux de la guilde (membres qui ont l'addon). Les durées viennent du jeu lui-même
+-- (temps de recharge du sort ou de l'objet), jamais d'un tableau écrit à la main.
+
+-- Fabrications à temps de recharge connues (sort de la recette). Les transmutations partagent un seul temps.
+ns.CD_SPELLS = {
+  { key = "tr", spells = { 17187, 11479, 11480, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566 }, label = "Transmutation" },
+  { key = "moon", spells = { 18560 } }, -- Étoffe lunaire
+}
+-- Objets dont l'utilisation a un temps de recharge
+ns.CD_ITEMS = {
+  { key = "salt", item = 15846 }, -- Tamis à sel
+}
+
+local function now() return time() end
+
+local function spellName(id)
+  if C_Spell and C_Spell.GetSpellName then
+    local ok, n = pcall(C_Spell.GetSpellName, id)
+    if ok and ns.isStr(n) then return n end
+  end
+  if GetSpellInfo then
+    local ok, n = pcall(GetSpellInfo, id)
+    if ok and ns.isStr(n) then return n end
+  end
+  return nil
+end
+
+local function knows(id)
+  for _, fn in ipairs({ IsPlayerSpell, IsSpellKnown }) do
+    if fn then local ok, k = pcall(fn, id); if ok and k == true then return true end end
+  end
+  return false
+end
+
+-- Temps restant (secondes) d'un sort, 0 si prêt, nil si inconnu ; le temps global (1,5 s) est ignoré
+local function spellRemaining(id)
+  local start, dur
+  if C_Spell and C_Spell.GetSpellCooldown then
+    local ok, info = pcall(C_Spell.GetSpellCooldown, id)
+    if ok and type(info) == "table" then start, dur = info.startTime, info.duration end
+  elseif GetSpellCooldown then
+    local ok, a, b = pcall(GetSpellCooldown, id)
+    if ok then start, dur = a, b end
+  end
+  if not (ns.isNum(start) and ns.isNum(dur)) then return nil end
+  if dur <= 2 or start <= 0 then return 0 end
+  return math.max(0, start + dur - GetTime())
+end
+
+local function itemRemaining(id)
+  local fn = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+  if not fn then return nil end
+  local ok, start, dur = pcall(fn, id)
+  if not (ok and ns.isNum(start) and ns.isNum(dur)) then return nil end
+  if dur <= 2 or start <= 0 then return 0 end
+  return math.max(0, start + dur - GetTime())
+end
+
+local function hasItem(id)
+  local fn = (C_Item and C_Item.GetItemCount) or GetItemCount
+  if not fn then return false end
+  local ok, n = pcall(fn, id, true)
+  return ok and ns.isNum(n) and n > 0
+end
+
+local function store()
+  ns.db.cds = ns.db.cds or {}
+  ns.db.cds[ns.charKey] = ns.db.cds[ns.charKey] or {}
+  return ns.db.cds[ns.charKey]
+end
+
+-- Relit les temps de recharge du personnage connecté
+function ns:ReadCooldowns()
+  if not (self.db and self.charKey) then return end
+  local s = store()
+  for _, c in ipairs(ns.CD_SPELLS) do
+    local known
+    for _, id in ipairs(c.spells) do if knows(id) then known = id; break end end
+    if known then
+      local rem = spellRemaining(known)
+      if rem then s[c.key] = { e = rem > 0 and (now() + math.floor(rem)) or 0, id = known } end
+    end
+  end
+  for _, c in ipairs(ns.CD_ITEMS) do
+    if hasItem(c.item) then
+      local rem = itemRemaining(c.item)
+      if rem then s[c.key] = { e = rem > 0 and (now() + math.floor(rem)) or 0, item = c.item } end
+    end
+  end
+  -- Recettes à temps de recharge vues dans la fenêtre de métier (toutes, même hors de la liste ci-dessus)
+  if GetNumTradeSkills and GetTradeSkillCooldown then
+    local okN, n = pcall(GetNumTradeSkills)
+    for i = 1, (okN and ns.isNum(n)) and n or 0 do
+      local okC, rem = pcall(GetTradeSkillCooldown, i)
+      if okC and ns.isNum(rem) and rem > 0 then
+        local okI, name = pcall(GetTradeSkillInfo, i)
+        local link = GetTradeSkillRecipeLink and select(2, pcall(GetTradeSkillRecipeLink, i))
+        local sid = ns.isStr(link) and tonumber(link:match("enchant:(%d+)"))
+        local key = sid and ("s" .. sid) or nil
+        for _, c in ipairs(ns.CD_SPELLS) do for _, id in ipairs(c.spells) do if id == sid then key = c.key end end end
+        if key and okI and ns.isStr(name) then s[key] = { e = now() + math.floor(rem), id = sid, n = name } end
+      end
+    end
+  end
+  self:CheckCooldownsReady()
+end
+
+-- Nom affiché d'un temps de recharge
+function ns:CooldownLabel(key, entry)
+  for _, c in ipairs(ns.CD_SPELLS) do
+    if c.key == key then return c.label or spellName(c.spells[1]) or key end
+  end
+  for _, c in ipairs(ns.CD_ITEMS) do
+    if c.key == key then
+      local n = ns.ItemLinkOrName and ns:ItemLinkOrName(c.item)
+      return (ns.isStr(n) and n:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")) or "Objet"
+    end
+  end
+  if entry and ns.isStr(entry.n) then return entry.n end
+  local sid = tonumber(tostring(key):match("^s(%d+)$"))
+  return (sid and spellName(sid)) or tostring(key)
+end
+
+-- Texte « prêt » ou « dans 1 j 4 h »
+function ns:CooldownText(e)
+  local rem = (e or 0) - now()
+  if rem <= 0 then return "|cff40ff40prêt|r", true end
+  local d, h, m = math.floor(rem / 86400), math.floor(rem % 86400 / 3600), math.floor(rem % 3600 / 60)
+  if d > 0 then return string.format("dans %d j %d h", d, h), false end
+  if h > 0 then return string.format("dans %d h %02d", h, m), false end
+  return string.format("dans %d min", math.max(1, m)), false
+end
+
+-- Annonce dans le chat quand un temps de recharge du personnage connecté se termine (une fois)
+function ns:CheckCooldownsReady()
+  if not (self.db and self.charKey) then return end
+  local s = store()
+  for key, c in pairs(s) do
+    if (c.e or 0) > 0 and c.e <= now() and not c.told then
+      c.told = true
+      ns.Print(self:CooldownLabel(key, c) .. " : |cff40ff40prêt|r.")
+    elseif (c.e or 0) > now() then
+      c.told = nil
+    end
+  end
+end
+
+-- Partage avec la guilde : « clé:échéance,… » (20e champ de la fiche)
+function ns:CooldownString()
+  if not (self.db and self.db.cds and self.charKey) then return "" end
+  local t = {}
+  for key, c in pairs(self.db.cds[self.charKey] or {}) do
+    if tostring(key):match("^[%a%d]+$") then t[#t + 1] = key .. ":" .. math.floor(c.e or 0) end
+  end
+  table.sort(t)
+  return table.concat(t, ",")
+end
+function ns.ParseCooldownString(s)
+  if not (ns.isStr(s) and #s <= 300) then return nil end
+  local out = {}
+  for key, e in s:gmatch("([%a%d]+):(%d+)") do out[key] = { e = tonumber(e) } end
+  return next(out) and out or nil
+end
+
+-- Toutes les lignes : tes personnages puis la guilde, les prêts d'abord
+function ns:AllCooldowns()
+  local rows, seen = {}, {}
+  for char, list in pairs(self.db and self.db.cds or {}) do
+    for key, c in pairs(list) do
+      rows[#rows + 1] = { who = char:match("^[^-]+") or char, mine = true, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
+      seen[(char:match("^[^-]+") or char) .. key] = true
+    end
+  end
+  for name, m in pairs(self.GuildMembers and self:GuildMembers() or {}) do
+    for key, c in pairs(m.cds or {}) do
+      local who = name:match("^[^-]+") or name
+      if not seen[who .. key] then
+        rows[#rows + 1] = { who = who, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
+      end
+    end
+  end
+  table.sort(rows, function(a, b)
+    local ar, br = a.e <= now(), b.e <= now()
+    if ar ~= br then return ar end
+    if a.e ~= b.e then return a.e < b.e end
+    return a.who < b.who
+  end)
+  return rows
+end
+
+-- Lectures : connexion, fin d'un sort ou d'un objet, fenêtre de métier ; vérification « prêt » chaque minute
+do
+  local f = CreateFrame("Frame")
+  for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE" }) do
+    pcall(f.RegisterEvent, f, ev)
+  end
+  local pending = false
+  f:SetScript("OnEvent", function()
+    if pending or not ns.db then return end
+    pending = true
+    C_Timer.After(2, function() pending = false; pcall(ns.ReadCooldowns, ns) end)
+  end)
+  if C_Timer and C_Timer.NewTicker then
+    C_Timer.NewTicker(60, function() if ns.db then pcall(ns.CheckCooldownsReady, ns) end end)
+  end
+end

@@ -1059,7 +1059,7 @@ local function build()
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "log"
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
-  f.profCost, f.costOpen = false, false
+  f.profCost, f.profCd, f.costOpen = false, false, false
   f.ahVendor = false
   f.rareTab, f.rareOpen = "zone", false
   f.talBuild = false
@@ -1934,8 +1934,24 @@ PAGE_FUNCS.profs = function()
     toolButton(i, p.name .. " " .. p.rank .. "/" .. p.max, 90, function() hub.profSel = p.skillLine; resetScroll(); ns:ShowHub("profs") end, p.skillLine == hub.profSel)
   end
   cur = cur or profs[1]
-  toolButton(#profs + 1, "Coûts de fabrication", 120, function() hub.profCost = not hub.profCost; resetScroll(); ns:ShowHub("profs") end, hub.profCost and true or false)
-  if hub.profCost then return PAGE_CRAFT_COSTS(cur, #profs + 2) end
+  toolButton(#profs + 1, "Coûts de fabrication", 120, function() hub.profCost = not hub.profCost; hub.profCd = false; resetScroll(); ns:ShowHub("profs") end, hub.profCost and true or false)
+  toolButton(#profs + 2, "Temps de recharge", 120, function() hub.profCd = not hub.profCd; hub.profCost = false; resetScroll(); ns:ShowHub("profs") end, hub.profCd and true or false)
+  if hub.profCost then return PAGE_CRAFT_COSTS(cur, #profs + 3) end
+  if hub.profCd then
+    if ns.ReadCooldowns then pcall(ns.ReadCooldowns, ns) end
+    local rows = ns:AllCooldowns()
+    hub.pageSub:SetText("Transmutations, étoffe lunaire, tamis à sel… : les tiens et ceux de la guilde (membres avec l'addon).")
+    local list, ready = {}, 0
+    for _, r in ipairs(rows) do
+      local txt, ok = ns:CooldownText(r.e)
+      if ok then ready = ready + 1 end
+      list[#list + 1] = { title = r.label, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+        sub = r.who .. (r.mine and " · ton personnage" or " · guilde"), right = txt }
+    end
+    if #list > 0 then table.insert(list, 1, { header = string.format("%d prêt%s sur %d", ready, ready > 1 and "s" or "", #list) }) end
+    showRows(list, "Aucun temps de recharge connu. Fais une transmutation, de l'étoffe lunaire ou utilise ton tamis à sel une fois : l'addon le note ensuite.")
+    return
+  end
   local plan = ns:ProfessionPlan(cur, 25)
   local spec = plan.spec
   hub.pageSub:SetText(string.format("%s %d/%d%s · %d recettes connues sur %d. %s", cur.name, cur.rank, cur.max, spec and (" · |cffffd100" .. spec .. "|r") or "", plan.known, plan.total,
