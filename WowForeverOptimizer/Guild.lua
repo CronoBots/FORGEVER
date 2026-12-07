@@ -99,14 +99,36 @@ ns.DAYS = { "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim" }
 ns.SLOTS = { "Après-midi", "Soirée", "Nuit" }
 ns.SLOT_HOURS = { "14 h – 18 h", "18 h – 21 h", "21 h – 0 h" }
 ns.ROLES = { T = "Tank", H = "Soigneur", D = "DPS" }
--- Icônes de rôle du jeu (celles de la recherche de groupe : bouclier, croix, épées), dans le texte : « |T…|t ».
--- Fichier présent dans tous les clients ; coordonnées = GetTexCoordsForRole (sur 64) × 4
-local ROLE_TC = { T = "0:76:88:164", H = "80:156:4:80", D = "80:156:88:164" }
+-- Icônes de rôle du jeu (bouclier, croix, épées), dans le texte. Ordre : l'atlas du client s'il existe
+-- (« roleicon-tiny-* »), sinon la texture de la recherche de groupe avec les coordonnées que le jeu lui-même
+-- donne (GetTexCoordsForRole), pour tomber juste quelle que soit la version du fichier.
+local ROLE_ATLAS = { T = { "roleicon-tiny-tank", "UI-LFG-RoleIcon-Tank" }, H = { "roleicon-tiny-healer", "UI-LFG-RoleIcon-Healer" },
+  D = { "roleicon-tiny-dps", "UI-LFG-RoleIcon-DPS" } }
+local ROLE_KEY = { T = "TANK", H = "HEALER", D = "DAMAGER" }
+local roleCache = {}
 function ns.RoleIcon(role, size)
-  local tc = ROLE_TC[role or ""]
-  if not tc then return "" end
+  if not ROLE_KEY[role or ""] then return "" end
   size = size or 14
-  return "|TInterface\\LFGFrame\\UI-LFG-ICON-ROLES:" .. size .. ":" .. size .. ":0:0:256:256:" .. tc .. "|t"
+  local k = role .. size
+  if roleCache[k] then return roleCache[k] end
+  local out
+  if C_Texture and C_Texture.GetAtlasInfo then
+    for _, a in ipairs(ROLE_ATLAS[role]) do
+      local ok, info = pcall(C_Texture.GetAtlasInfo, a)
+      if ok and info then out = "|A:" .. a .. ":" .. size .. ":" .. size .. "|a"; break end
+    end
+  end
+  if not out and GetTexCoordsForRole then
+    local ok, l, r, t, b = pcall(GetTexCoordsForRole, ROLE_KEY[role])
+    if ok and l then
+      out = string.format("|TInterface\\LFGFrame\\UI-LFG-ICON-ROLES:%d:%d:0:0:1000:1000:%d:%d:%d:%d|t", size, size,
+        math.floor(l * 1000), math.floor(r * 1000), math.floor(t * 1000), math.floor(b * 1000))
+    end
+  end
+  out = out or ({ T = "|TInterface\\Icons\\Ability_Defend:" .. size .. "|t", H = "|TInterface\\Icons\\Spell_Holy_FlashHeal:" .. size .. "|t",
+    D = "|TInterface\\Icons\\Ability_DualWield:" .. size .. "|t" })[role]
+  roleCache[k] = out
+  return out
 end
 -- Icône + nom (« [bouclier] Tank »)
 function ns.RoleText(role, size) return ns.RoleIcon(role, size) .. " " .. (ns.ROLES[role or ""] or "") end
