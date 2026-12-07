@@ -976,10 +976,15 @@ local function talentButton(g, i)
     if e.spell and GameTooltip.SetSpellByID then shown = pcall(GameTooltip.SetSpellByID, GameTooltip, e.spell) end
     if not shown then GameTooltip:AddLine(e.name, 1, 1, 1) end
     GameTooltip:AddLine(" ")
+    if self.whyTalent then
+      GameTooltip:AddLine("Pourquoi : " .. self.whyTalent, 0.55, 0.85, 1, true)
+      GameTooltip:AddLine(" ")
+    end
     local cmp = self.grid.cmp
     if cmp then
       local want = cmp[e] or 0
       GameTooltip:AddLine(string.format("Toi : %d/%d · build : %d/%d", e.rank, e.max, want, e.max), 1, 0.82, 0)
+      if want == 0 then GameTooltip:AddLine("Pas pris dans ce build : les points vont à des talents plus utiles pour cet usage.", 0.6, 0.6, 0.6, true) end
       if want > e.rank then GameTooltip:AddLine(string.format("À prendre : %d point(s)", want - e.rank), 0.3, 1, 0.4)
       elseif e.rank > want then GameTooltip:AddLine(string.format("En trop par rapport au build : %d point(s)", e.rank - want), 1, 0.4, 0.4) end
     else
@@ -1077,6 +1082,18 @@ local function drawTalentGrid(g, trees, cmp)
         nb = nb + 1
         local b = talentButton(g, nb)
         b.e, b.tree = e, t
+        -- « Pourquoi » de ce talent : sa place dans l'arbre (rangée puis colonne), comme les builds conseillés
+        if not t._order then
+          local sorted = {}
+          for _, o in ipairs(t.talents) do sorted[#sorted + 1] = o end
+          table.sort(sorted, function(a2, b2) if a2.tier ~= b2.tier then return a2.tier < b2.tier end return a2.column < b2.column end)
+          t._order = {}
+          for k, o in ipairs(sorted) do t._order[o] = k end
+        end
+        local _, myCls = UnitClass("player")
+        local W = ns.TALENT_WHY and ns.TALENT_WHY[myCls or ""]
+        -- (seulement si l'arbre du jeu a le même nombre de talents que nos données : sinon, rien plutôt qu'une erreur)
+        b.whyTalent = W and W[ti] and #W[ti] == #t.talents and W[ti][t._order[e]] or false
         local cx, cy = pos(e.tier, e.column)
         b:ClearAllPoints()
         b:SetSize(size, size)

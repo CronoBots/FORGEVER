@@ -6,6 +6,7 @@
 - Accès de la guilde : seulement les clés et harmonisations des donjons et raids ouverts (et ceux qui ouvrent dans les 14 jours, avec la date). Clic : tous les membres niveau 55+ qui l'ont, en cours (étape) ou pas commencé, en ligne d'abord ; nombre de membres sans l'addon.
 - Addon complet : la guilde a son propre menu à gauche (avec « Retour à mon personnage »), plus de barre d'onglets qui déborde.
 - Membres : icône officielle de la spécialisation principale à gauche de chaque personnage.
+- Talents : au survol de chaque talent, « Pourquoi » le prendre (ce qu'il fait et à qui il sert), pour les 9 classes ; dans la comparaison avec un build conseillé, ce qui n'y est pas pris est signalé.
 - Hôtel des ventes : deux vues (« Acheter : améliorations », « Vendre : mes objets »), chiffres clés en cases, filtres par emplacement et par type (tissu, cuir, mailles, plaques, armes, bijoux), état du scan dans le sous-titre, sections vides masquées, libellés clairs.
 - Étoile de la fiche de personnage = meilleure pièce dans l'absolu ; une amélioration qui ne gagne que grâce au plafond de toucher est expliquée.
 - JcJ : rang lu sur la barre de rang du jeu (corrige un rang affiché un cran trop bas) ; page refaite : rang, progression vers le suivant, victoires et honneur en cases, prochain rang mis en avant, récompenses débloquées / prochaine / verrouillées.
