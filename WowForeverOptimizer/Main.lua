@@ -134,7 +134,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     if ContainerFrameCombinedBags then
       ContainerFrameCombinedBags:HookScript("OnShow", function() ns:ScheduleBagArrows() end)
     end
-    pcall(ns.GuildInit, ns)
+    -- Équipement seulement : pas d'espace guilde (ni échanges avec la guilde)
+    if ns.db.usageMode ~= "gear" then pcall(ns.GuildInit, ns) end
     -- Premier lancement : quoi utiliser (tout, guilde, équipement)
     C_Timer.After(8, function() pcall(ns.AskUsageMode, ns) end)
     pcall(ns.InitRares, ns)
@@ -147,7 +148,11 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     C_Timer.After(30, function() pcall(ns.StartItemNameScan, ns) end)
     C_Timer.After(2, function() ns:CheckNewLoot(); ns:RecordProgress() end) -- état initial des sacs (pas d'alerte au chargement)
     local profile = ns:GetProfile()
-    ns.Print("chargé — spé : " .. profile.name .. ". Tape |cffffd100/wfo|r pour ouvrir l'optimiseur.")
+    if ns.db.usageMode == "guild" then
+      ns.Print("Forever Guilde chargé. Tape |cffffd100/wfo|r pour ouvrir la guilde.")
+    else
+      ns.Print("chargé — spé : " .. profile.name .. ". Tape |cffffd100/wfo|r pour ouvrir l'optimiseur.")
+    end
   elseif event == "PLAYER_LOGOUT" then
     -- Dernière chance avant l'écriture de la sauvegarde : exports pour le synchroniseur du site
     pcall(ns.WriteSync, ns)

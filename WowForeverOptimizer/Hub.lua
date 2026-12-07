@@ -44,6 +44,23 @@ local NAV = {
   { "guild", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01" },
 }
+-- Mode « guilde seulement » : un menu à part, rien de l'optimiseur (onglets de la guilde en pages du menu)
+local GUILD_NAV = {
+  { section = "Guilde" },
+  { "g:overview", "Vue d'ensemble", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
+  { "g:members", "Membres", "Interface\\Icons\\Achievement_Character_Orc_Male" },
+  { "g:gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
+  { "g:crafts", "Artisans", "Interface\\Icons\\Trade_BlackSmithing" },
+  { "g:att", "Accès", "Interface\\Icons\\INV_Misc_Key_03" },
+  { "g:events", "Raids", "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
+  { "g:bank", "Banque", "Interface\\Icons\\INV_Misc_Bag_08" },
+  { "g:me", "Ma fiche", "Interface\\Icons\\INV_Misc_Note_02" },
+  { section = "Addon" },
+  { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01" },
+}
+local function guildOnly() return ns.db and ns.db.usageMode == "guild" end
+ns.GuildOnlyMode = guildOnly
+
 function ns.NavPageKeys()
   local t = {}
   for _, n in ipairs(NAV) do if n[1] then t[#t + 1] = n[1] end end
@@ -1406,8 +1423,12 @@ local function build()
   local navList = {}
   -- Pages masquées dans Réglages > Pages du menu (jamais le tableau de bord ni les réglages)
   local hidden = (ns.db and ns.db.hiddenPages) or {}
-  for _, n in ipairs(NAV) do
-    if n.section or ((not n.hunter or myClass == "HUNTER") and not hidden[n[1]]) then navList[#navList + 1] = n end
+  if guildOnly() then
+    for _, n in ipairs(GUILD_NAV) do navList[#navList + 1] = n end
+  else
+    for _, n in ipairs(NAV) do
+      if n.section or ((not n.hunter or myClass == "HUNTER") and not hidden[n[1]]) then navList[#navList + 1] = n end
+    end
   end
   -- Retire les titres de section restés sans page
   for i = #navList, 1, -1 do
@@ -1552,7 +1573,7 @@ end
 ---------------------------------------------------------------------------
 function ns.StyleNavButton(b)
   local s, a = skin(), accent()
-  local on = hub.page == b.key
+  local on = hub.page == b.key or (hub.page == "guild" and b.key == "g:" .. tostring(hub.gtab))
   if on then b.bg:SetColor(rgb(s.hover)); b.bg:SetShown(true)
   elseif b.hover then b.bg:SetColor(rgb(s.hover, 0.55)); b.bg:SetShown(true)
   else b.bg:SetShown(false) end
@@ -1575,11 +1596,12 @@ local function applySkin()
   hd.line:SetVertexColor(a[1], a[2], a[3], 0.3)
   hd.glow:SetVertexColor(a[1], a[2], a[3], s.flat and 0 or 0.22)
   -- Thème épuré : nom en casse normale, filet neutre sous l'en-tête
+  local brand = guildOnly() and "Forever Guilde" or "Forever Optimizer"
   if s.flat then
-    hd.brand:SetText("Forever Optimizer")
+    hd.brand:SetText(brand)
     hd.line:SetVertexColor(rgb(s.border))
   else
-    hd.brand:SetText("FOREVER OPTIMIZER")
+    hd.brand:SetText(brand:upper())
   end
   hd.brand:SetTextColor(rgb(s.text)); hd.tagline:SetTextColor(rgb(s.muted))
   for _, b in ipairs(hub.headerButtons) do b:Restyle() end
@@ -2727,6 +2749,11 @@ PAGE_FUNCS.settings = function()
       list[#list + 1] = { header = title }
       for _, r in ipairs(rows) do list[#list + 1] = r end
     end
+  end
+  if guildOnly() then
+    -- Guilde seulement : uniquement ce qui sert à la guilde
+    section("Guilde", { "autoRecipes", "cdAlert", "minimap" })
+    return showRows(list)
   end
   for _, sec in ipairs(OPTION_SECTIONS) do section(sec[1], sec[2]) end
   -- Options ajoutées plus tard dans Options.lua sans section : « Autres »
@@ -4474,7 +4501,7 @@ PAGE_FUNCS.guild = function()
     return
   end
   local x = 0
-  for i, t in ipairs(GTABS) do
+  for i, t in ipairs(guildOnly() and {} or GTABS) do
     toolButton(i, t[2], #t[2] * 6 + 18, function()
       -- « Export » ouvre seulement la fenêtre de copie : l'onglet affiché ne change pas
       hub.gtab = t[1]; hub.query = nil; hub.gMember = false; resetScroll(); ns:ShowHub("guild")
@@ -4605,7 +4632,14 @@ function ns:ShowHub(page)
     -- TEMPORAIRE (diagnostic d'affichage) : état des textes 4 s après la première ouverture
   end
   if page and page ~= hub.page then hub.query = nil; hub.selKey = false; resetScroll() end
-  hub.page = page or hub.page or ((ns.db and ns.db.usageMode == "guild") and "guild" or "home")
+  if type(page) == "string" and page:sub(1, 2) == "g:" then
+    hub.gtab, hub.query, hub.gMember = page:sub(3), nil, false
+    page = "guild"
+  end
+  -- Guilde seulement : seules la guilde et les réglages existent
+  if guildOnly() and page ~= nil and page ~= "guild" and page ~= "settings" then page = "guild" end
+  hub.page = page or hub.page or (guildOnly() and "guild" or "home")
+  if guildOnly() and hub.page ~= "guild" and hub.page ~= "settings" then hub.page = "guild" end
   hub.detailOn = DETAIL_PAGES[hub.page] ~= nil
   -- Liste des instances : pas de panneau de détail (il sert au butin d'une instance)
   if hub.page == "instances" and (not hub.instSel or (hub.instTab or "boss") ~= "loot") then hub.detailOn = false end
@@ -4622,8 +4656,20 @@ function ns:ShowHub(page)
   if hub.detailShown then hub.detail:Show() else hub.detail:Hide() end
   placeList(LIST_TOP)
   local profile = self:GetProfile()
-  hub.subtitle:SetText((UnitName("player") or "") .. "  ·  " .. profile.name)
-  hub.profileText:SetText("Profil : " .. profile.name)
+  if guildOnly() then
+    hub.subtitle:SetText((UnitName("player") or "") .. "  ·  " .. ((GetGuildInfo and GetGuildInfo("player")) or "sans guilde"))
+    hub.profileText:SetText("")
+    for k, fb in ipairs(hub.footerButtons) do if k < #hub.footerButtons then fb:Hide() else fb:Show() end end
+    local last = hub.footerButtons[#hub.footerButtons]
+    if last then last:ClearAllPoints(); last:SetPoint("LEFT", PAD - 10, 0) end
+  else
+    hub.subtitle:SetText((UnitName("player") or "") .. "  ·  " .. profile.name)
+    hub.profileText:SetText("Profil : " .. profile.name)
+    for k, fb in ipairs(hub.footerButtons) do
+      fb:Show()
+      if k > 1 then fb:ClearAllPoints(); fb:SetPoint("LEFT", hub.footerButtons[k - 1], "RIGHT", 2, 0) end
+    end
+  end
   -- Recherche de l'en-tête : texte de la page et invite adaptée
   local sb = hub.searchBox
   if sb:GetText() ~= (hub.query or "") then sb:SetText(hub.query or "") end

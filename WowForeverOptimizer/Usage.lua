@@ -5,12 +5,11 @@ local ADDON, ns = ...
 
 ns.USAGE_MODES = {
   { key = "all", label = "Tout", desc = "Équipement, guilde, métiers, donjons, HV, rares… : l'addon complet." },
-  { key = "guild", label = "Guilde seulement", desc = "Onglet Guilde, métiers, temps de recharge et accès. Rien d'autre : pas d'infobulles ni d'alertes." },
+  { key = "guild", label = "Guilde seulement", desc = "Forever Guilde : membres, équipement, artisans, temps de recharge, accès, raids, banque. Rien de l'optimiseur (ni infobulles, ni alertes, ni pages)." },
   { key = "gear", label = "Équipement seulement", desc = "Optimisation de l'équipement, talents, donjons, HV, rares… sans l'espace guilde." },
 }
 
 -- Pages gardées en mode guilde ; options coupées par mode
-local GUILD_PAGES = { home = true, guild = true, profs = true, attune = true, chars = true, settings = true }
 local GEAR_ONLY_OFF = { "autoRecipes", "rareShare" }
 local GUILD_ONLY_OFF = { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot", "bagArrows", "charSheet", "autoEquip",
   "manaAdjust", "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "sellJunk", "autoRepair", "ahAutoScan",
@@ -26,17 +25,22 @@ function ns:SetUsageMode(mode, pages)
   -- Ce que l'ancien mode avait coupé revient à son réglage par défaut ; tes autres réglages ne bougent pas
   local prevOff = (prev == "guild" and GUILD_ONLY_OFF) or (prev == "gear" and GEAR_ONLY_OFF) or {}
   for _, k in ipairs(prevOff) do opts[k] = (ns.DEFAULT_OPTS or {})[k] end
-  local hidden = {}
   if mode == "guild" then
     for _, k in ipairs(GUILD_ONLY_OFF) do opts[k] = false end
-    for _, key in ipairs(pages or {}) do if not GUILD_PAGES[key] then hidden[key] = true end end
   elseif mode == "gear" then
     for _, k in ipairs(GEAR_ONLY_OFF) do opts[k] = false end
-    hidden.guild = true
   end
-  self.db.hiddenPages = next(hidden) and hidden or nil
+  -- Les pages se règlent par le menu de chaque mode (guilde : menu à part ; équipement : sans la guilde)
+  if mode == "gear" then self.db.hiddenPages = self.db.hiddenPages or {}; self.db.hiddenPages.guild = true
+  elseif self.db.hiddenPages then self.db.hiddenPages.guild = nil end
   if ns.OptionsChanged then pcall(ns.OptionsChanged) end
   if self.RebuildHub then pcall(self.RebuildHub, self) end
+  -- Changement après le premier choix : rechargement pour activer ou couper l'espace guilde et les infobulles
+  if ((prev and prev ~= mode) or (not prev and mode ~= "all")) and StaticPopupDialogs and StaticPopup_Show then
+    StaticPopupDialogs.WFO_USAGE_RELOAD = { text = "Recharger l'interface pour appliquer ce changement ?", button1 = "Recharger", button2 = "Plus tard",
+      OnAccept = function() ReloadUI() end, timeout = 0, whileDead = true, hideOnEscape = true }
+    StaticPopup_Show("WFO_USAGE_RELOAD")
+  end
   local m
   for _, x in ipairs(ns.USAGE_MODES) do if x.key == mode then m = x end end
   ns.Print("Utilisation : " .. (m and m.label or mode) .. ". À changer quand tu veux dans Réglages.")

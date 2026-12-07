@@ -24,9 +24,13 @@ local function load()
     for k, v in (f[7] or ""):gmatch("(%u+)=([%d%.%-]+)") do stats[k] = tonumber(v) end
     -- Effets sans stats dans les fichiers du jeu, mais chiffrables : hâte 1 % (Rapidité), esquive 1 % (Protection)
     if f[8] == "Arcanum of Rapidity" and not next(stats) then stats.HASTE = 1 end
+    -- Lunettes à dégâts : +N dégâts par tir, comptés en DPS de l'arme (tir toutes les 2,9 s environ)
+    local SCOPE_DMG = { ["Crude Scope"] = 1, ["Standard Scope"] = 2, ["Accurate Scope"] = 3, ["Deadly Scope"] = 5, ["Sniper Scope"] = 7 }
+    local dmg = SCOPE_DMG[f[8] or ""]
+    if dmg and not next(stats) then stats.DPS = dmg / 2.9 end
     if f[8] == "Arcanum of Protection" and not next(stats) then stats.DODGE = 1 end
     list[#list + 1] = { effect = tonumber(f[1]) or 0, spell = tonumber(f[2]) or 0, item = tonumber(f[3]), type = tonumber(f[4]) or 0,
-      slots = slots, weapon = tonumber(f[6]) or 0, stats = stats, nameEN = f[8] }
+      slots = slots, weapon = tonumber(f[6]) or 0, stats = stats, nameEN = f[8], dmg = dmg }
   end
   return list
 end
@@ -221,7 +225,7 @@ function ns:EnchantHowTo(e)
   if r then
     local srcs = {}
     for c in r.src:gmatch("%a") do srcs[#srcs + 1] = (ns.PROF_SOURCE_FR or {})[c] or c end
-    local line = (PROF_FR[r.skillLine] or "Métier") .. " " .. (r.skill or 0) .. " · recette : " .. (#srcs > 0 and table.concat(srcs, ", ") or "?")
+    local line = (PROF_FR[r.skillLine] or "Métier") .. " " .. (r.skill or 0) .. " · recette : " .. (#srcs > 0 and table.concat(srcs, ", ") or "source pas encore connue")
     local rep, repOk = ns.RecipeRep and ns:RecipeRep(r)
     if rep then line = line .. " · " .. rep .. (repOk and " ✓" or "") end
     local where = ns.RecipeWhere and ns:RecipeWhere(r) or {}
@@ -257,11 +261,24 @@ end
 function ns:EnchantStatsText(e)
   if not e or not e.stats then return "" end
   local t = {}
+  if e.dmg then t[#t + 1] = string.format("+%d dégâts à distance par tir", e.dmg) end
   for k, v in pairs(e.stats) do
-    local label = (ns.STAT_LABELS[k] or k):gsub(" %(par 1 %%%)", "")
-    t[#t + 1] = string.format("+%s %s%s", v, label, ns.PERCENT_STATS[k] and " %" or "")
+    if k == "DPS" and e.dmg then
+      -- (déjà dit en dégâts par tir)
+    elseif ns.PERCENT_STATS[k] then
+      local per = (self.RatingPerPercent and self:RatingPerPercent(k)) or (ns.RATING_FALLBACK[k] or 1)
+      local label = ({ HIT = "de toucher", CRIT = "de critique", HASTE = "de hâte", EXP = "d'expertise" })[k] or k
+      t[#t + 1] = string.format("+%s %% %s", (string.format("%.1f", v / per):gsub("%.0$", "")), label)
+    else
+      t[#t + 1] = string.format("+%s %s", v, ns.STAT_LABELS[k] or k)
+    end
   end
   table.sort(t)
+  if #t == 0 then
+    -- Effet sans stats (dégâts de feu, vol de vie, Croisé…) : la description du sort dans le jeu
+    local d = C_Spell and C_Spell.GetSpellDescription and select(2, pcall(C_Spell.GetSpellDescription, e.spell))
+    if ns.isStr(d) and d ~= "" then return d end
+  end
   return table.concat(t, ", ")
 end
 

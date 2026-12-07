@@ -152,6 +152,8 @@ end
 
 local function OnTooltipItem(tooltip)
   if not tooltip or not tooltip.AddLine then return end
+  -- Guilde seulement : aucune ligne dans les infobulles
+  if ns.db and ns.db.usageMode == "guild" then return end
   local link = GetTooltipLink(tooltip)
   if not link then return end
   local id = tonumber(link:match("item:(%d+)"))

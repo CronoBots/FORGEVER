@@ -166,6 +166,12 @@ def main(path):
         raw = {str(i): v for i, v in enumerate(e.get("stats") or []) if v}
         st = {}
         stats_of(raw, st)
+        # Bonus en pourcentage des fichiers du jeu (PseudoStat de WoWSims) convertis en score : toucher 10 et critique 14
+        # par point de pourcentage (table gtCombatRatings de Forever), comme ns.RATING_FALLBACK
+        ps = e.get("pseudoStats") or []
+        def pv(i): return ps[i] if i < len(ps) else 0
+        if pv(24) or pv(12): st["HIT"] = st.get("HIT", 0) + max(pv(24), pv(12)) * 10
+        if pv(25) or pv(14): st["CRIT"] = st.get("CRIT", 0) + max(pv(25), pv(14)) * 14
         stat_str = ",".join(f"{k}={round(v, 1):g}" for k, v in sorted(st.items()) if round(v, 1))
         ench.append("|".join(str(x) for x in [e.get("effectId", 0), e.get("spellId", 0), e.get("itemId", 0) or "", e.get("type", 0),
                     ",".join(str(t) for t in e.get("extraTypes") or []), e.get("enchantType", 0) or "", stat_str,

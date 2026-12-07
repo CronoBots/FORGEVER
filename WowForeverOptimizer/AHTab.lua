@@ -85,6 +85,7 @@ local function button(parent, text, w, onClick, tip)
 end
 
 function ns:AttachAHTab()
+  if self.db and self.db.usageMode == "guild" then return end
   local parent = AuctionHouseFrame or AuctionFrame
   if not parent or tab then return end
   -- Onglet à droite du dernier onglet existant (Blizzard, puis ceux d'autres addons)
