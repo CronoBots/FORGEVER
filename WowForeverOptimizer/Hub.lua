@@ -1547,7 +1547,7 @@ local function build()
   f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
   f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes, f.gOpenT, f.gSpecAll, f.gRole = false, false, false, false, false, {}, false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
-  f.ahVendor, f.board = false, false
+  f.ahVendor, f.board, f.ahSlot, f.ahType = false, false, false, false
   f.rareTab, f.rareOpen = "zone", false
   f.talBuild = false
   f.auditToken, f.shots, f.lastShot, f.lastShotT = 0, 0, false, 0

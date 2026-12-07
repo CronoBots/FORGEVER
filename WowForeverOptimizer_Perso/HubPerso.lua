@@ -225,47 +225,83 @@ PAGE_FUNCS.ah = function()
   local budget = (ns.db.ahBudget or 0) * 10000
   local byValue = ns.db.ahSort == "value"
   hub.pageTitle:SetText("Hôtel des ventes")
-  hub.pageSub:SetText((ns:IsAHOpen() and "Hôtel des ventes ouvert : lance le scan pour lire les objets équipables en vente."
-    or ((t and t > 0) and ("Scan du " .. date("%d/%m à %H:%M", t) .. " (ouvre l'HV pour l'actualiser).")
-    or "Ouvre l'hôtel des ventes (commissaire-priseur), puis lance le scan."))
-    .. " Le budget choisit le meilleur achat.")
+  local scanTxt = ns:IsScanning() and (ns.ahStatus or "Scan en cours…")
+    or ((t and t > 0) and ("Dernier scan : " .. date("%d/%m à %H:%M", t)) or "Pas encore de scan")
+  hub.pageSub:SetText(scanTxt .. (ns:IsAHOpen() and (ns:IsScanning() and "" or " · HV ouvert : clique sur « Scanner » pour actualiser.")
+    or " · Ouvre l'hôtel des ventes pour actualiser les prix."))
   clearToolbar()
-  local b = toolButton(1, ns:IsScanning() and "Scan en cours…" or "Scanner", 90, function() ns:ScanAH() end, ns:IsAHOpen())
+  -- Deux vues : ce qu'il faut acheter (améliorations) / ce qu'il faut vendre (tes sacs, revente)
+  toolButton(1, "Acheter : améliorations", 150, function() hub.ahVendor = false; resetScroll(); ns:ShowHub("ah") end, not hub.ahVendor)
+  toolButton(2, "Vendre : mes objets", 130, function() hub.ahVendor = true; resetScroll(); ns:ShowHub("ah") end, hub.ahVendor and true or false)
+  local b = toolButton(3, ns:IsScanning() and "Scan en cours…" or "Scanner", 90, function() ns:ScanAH() end)
   b:SetUsable(ns:IsAHOpen() and not ns:IsScanning())
-  toolButton(2, "Budget : " .. ((ns.db.ahBudget or 0) > 0 and ns.MoneyText(budget) or "illimité"), 140, function()
-    local cur, nxt = ns.db.ahBudget or 0, 1
-    for i, v in ipairs(AH_BUDGETS) do if v == cur then nxt = i % #AH_BUDGETS + 1 end end
-    ns.db.ahBudget = AH_BUDGETS[nxt]; resetScroll(); ns:ShowHub("ah")
-  end)
-  toolButton(3, byValue and "Tri : meilleur rapport gain / prix" or "Tri : plus gros gain", 170, function()
-    ns.db.ahSort = byValue and "gain" or "value"; resetScroll(); ns:ShowHub("ah")
-  end)
-  toolButton(4, "Bonnes affaires", 110, function() ns.db.ahDeals = not ns.db.ahDeals; resetScroll(); ns:ShowHub("ah") end, ns.db.ahDeals)
-  toolButton(5, "Comparer marchand / HV", 120, function() hub.ahVendor = not hub.ahVendor; resetScroll(); ns:ShowHub("ah") end, hub.ahVendor and true or false)
-  if ns.ahStatus then toolButton(6, ns.ahStatus, 200, function() end) end
+  if not hub.ahVendor then
+    toolButton(4, "Budget : " .. ((ns.db.ahBudget or 0) > 0 and ns.MoneyText(budget) or "illimité"), 140, function()
+      local cur, nxt = ns.db.ahBudget or 0, 1
+      for i, v in ipairs(AH_BUDGETS) do if v == cur then nxt = i % #AH_BUDGETS + 1 end end
+      ns.db.ahBudget = AH_BUDGETS[nxt]; resetScroll(); ns:ShowHub("ah")
+    end)
+    toolButton(5, byValue and "Tri : rapport gain / prix" or "Tri : plus gros gain", 150, function()
+      ns.db.ahSort = byValue and "gain" or "value"; resetScroll(); ns:ShowHub("ah")
+    end)
+    toolButton(6, "Bonnes affaires", 110, function() ns.db.ahDeals = not ns.db.ahDeals; resetScroll(); ns:ShowHub("ah") end, ns.db.ahDeals)
+    -- Filtres : emplacement et type
+    local SLOT_CHOICES = { { false, "Tous les emplacements" }, { "INVTYPE_HEAD", "Tête" }, { "INVTYPE_NECK", "Cou" }, { "INVTYPE_SHOULDER", "Épaules" },
+      { "INVTYPE_CLOAK", "Dos" }, { "INVTYPE_CHEST", "Torse" }, { "INVTYPE_WRIST", "Poignets" }, { "INVTYPE_HAND", "Mains" },
+      { "INVTYPE_WAIST", "Taille" }, { "INVTYPE_LEGS", "Jambes" }, { "INVTYPE_FEET", "Pieds" }, { "INVTYPE_FINGER", "Doigts" },
+      { "INVTYPE_TRINKET", "Bijoux" }, { "weapon", "Armes" }, { "ranged", "Distance" } }
+    local TYPE_CHOICES = { { false, "Tous les types" }, { "a1", "Tissu" }, { "a2", "Cuir" }, { "a3", "Mailles" }, { "a4", "Plaques" },
+      { "w", "Armes" }, { "j", "Bijoux, anneaux, cous, dos" } }
+    local function lbl(t, v) for _, c in ipairs(t) do if c[1] == v then return c[2] end end return t[1][2] end
+    toolButton(7, "Emplacement : " .. lbl(SLOT_CHOICES, hub.ahSlot or false):lower(), 150, function(self)
+      openChoiceMenu(self, SLOT_CHOICES, function(v) hub.ahSlot = v; resetScroll(); ns:ShowHub("ah") end)
+    end, hub.ahSlot and true or false)
+    toolButton(8, "Type : " .. lbl(TYPE_CHOICES, hub.ahType or false):lower(), 120, function(self)
+      openChoiceMenu(self, TYPE_CHOICES, function(v) hub.ahType = v; resetScroll(); ns:ShowHub("ah") end)
+    end, hub.ahType and true or false)
+  end
+  local M = ns.MoneyText
+  local resale, cheaper, bags = ns:PriceCompareList()
+  -- Chiffres clés
+  local sellGain, sellN = 0, 0
+  for _, c in ipairs(bags) do if c.better then sellGain = sellGain + c.better * c.count; sellN = sellN + 1 end end
+  local bestUp, deals = 0, 0
+  for _, x in ipairs(ups) do if (x.pct or 0) > bestUp then bestUp = x.pct end; if x.deal then deals = deals + 1 end end
+  showTiles({
+    { tostring(#ups), "Améliorations en vente", "Interface\\Icons\\Spell_ChargePositive" },
+    { bestUp > 0 and string.format("+%.0f %%", bestUp) or "—", "Meilleur gain en vente", "Interface\\Icons\\INV_Misc_Trophy_03" },
+    { sellN > 0 and M(math.floor(sellGain + 0.5)) or "—", sellN .. " objet" .. (sellN > 1 and "s" or "") .. " à vendre à l'HV", "Interface\\Icons\\INV_Misc_Coin_02" },
+    { tostring(deals), "Bonnes affaires", "Interface\\Icons\\INV_Misc_Coin_01" },
+  })
+  placeList(LIST_TOP - 88)
   if hub.ahVendor then
-    -- Comparaison marchand / hôtel des ventes : achat, revente, et où vendre ce que tu as dans tes sacs
-    local M = ns.MoneyText
-    local resale, cheaper, bags = ns:PriceCompareList()
-    hub.pageSub:SetText("Prix marchand comparé à l'HV (après la commission de 5 %).")
-    local vl = {}
+    -- Où vendre ce que tu as dans tes sacs, puis les occasions marchand ↔ HV
     local function vrow(c, right, right2, color)
       local adv = table.concat(c.advice or {}, " ")
-      return { id = c.id, sub = (c.buy and ("Marchand " .. M(c.buy) .. " · ") or "") .. "HV " .. M(math.floor(c.ah + 0.5))
-          .. (c.sell and (" · rachat " .. M(c.sell)) or "") .. (c.count and (" · " .. c.count .. " dans tes sacs") or ""),
-        right = right, right2 = right2, rightColor = color, tipLines = { adv } }
+      return { id = c.id, sub = (c.count and (c.count .. " dans tes sacs · ") or "") .. "HV " .. M(math.floor(c.ah + 0.5)) .. " l'unité"
+          .. (c.sell and (" · le marchand t'en donne " .. M(c.sell)) or "") .. (c.buy and (" · prix marchand " .. M(c.buy)) or ""),
+        right = right, right2 = right2, rightColor = color, tipLines = adv ~= "" and { adv } or nil }
     end
-    vl[#vl + 1] = { header = "Dans tes sacs : où vendre", count = #bags }
-    for i, c in ipairs(bags) do
-      if i > 60 then break end
-      if c.better then vl[#vl + 1] = vrow(c, "+" .. M(math.floor(c.better * c.count + 0.5)), "à l'HV", { 0.3, 1, 0.4 })
-      else vl[#vl + 1] = vrow(c, M(c.sell * c.count), "au marchand", { 1, 0.82, 0 }) end
+    local vl, atAH, atVendor = {}, {}, {}
+    for _, c in ipairs(bags) do if c.better then atAH[#atAH + 1] = c else atVendor[#atVendor + 1] = c end end
+    if #atAH > 0 then
+      vl[#vl + 1] = { header = string.format("À vendre à l'HV · %s de plus qu'au marchand", M(math.floor(sellGain + 0.5))), count = #atAH }
+      for i, c in ipairs(atAH) do if i <= 60 then vl[#vl + 1] = vrow(c, "+" .. M(math.floor(c.better * c.count + 0.5)), "de plus à l'HV", { 0.3, 1, 0.4 }) end end
     end
-    vl[#vl + 1] = { header = "Revente rentable : acheter au marchand, vendre à l'HV", count = #resale }
-    for i, c in ipairs(resale) do if i <= 60 then vl[#vl + 1] = vrow(c, "+" .. M(math.floor(c.resale + 0.5)), "par unité", { 0.3, 1, 0.4 }) end end
-    vl[#vl + 1] = { header = "Moins cher à l'HV que chez le marchand", count = #cheaper }
-    for i, c in ipairs(cheaper) do if i <= 60 then vl[#vl + 1] = vrow(c, "−" .. M(math.floor(c.save + 0.5)), "par unité", { 0.3, 1, 0.4 }) end end
-    showRows(vl, "Pas encore de prix à comparer : scanne l'HV (et « Prix des composants » dans Métiers), et passe chez des marchands.")
+    if #atVendor > 0 then
+      vl[#vl + 1] = { header = "À vendre au marchand (l'HV ne rapporte pas plus)", count = #atVendor }
+      for i, c in ipairs(atVendor) do if i <= 60 then vl[#vl + 1] = vrow(c, M(c.sell * c.count), "au marchand", { 1, 0.82, 0 }) end end
+    end
+    if #resale > 0 then
+      vl[#vl + 1] = { header = "Revente : acheter au marchand, revendre à l'HV", count = #resale }
+      for i, c in ipairs(resale) do if i <= 60 then vl[#vl + 1] = vrow(c, "+" .. M(math.floor(c.resale + 0.5)), "par unité", { 0.3, 1, 0.4 }) end end
+    end
+    if #cheaper > 0 then
+      vl[#vl + 1] = { header = "Moins cher à l'HV que chez le marchand", count = #cheaper }
+      for i, c in ipairs(cheaper) do if i <= 60 then vl[#vl + 1] = vrow(c, "−" .. M(math.floor(c.save + 0.5)), "par unité", { 0.3, 1, 0.4 }) end end
+    end
+    hub.pageSub:SetText(scanTxt .. " · Prix de l'HV après la commission de 5 %.")
+    showRows(vl, "Pas encore de prix à comparer : scanne l'HV, et passe chez des marchands (leurs prix sont notés).")
     return
   end
   local function row(x, prefix)
@@ -289,8 +325,28 @@ PAGE_FUNCS.ah = function()
   end
   -- Toutes les offres dans le budget (prix unitaire)
   local all = {}
+  local WEAPON_LOCS = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_2HWEAPON = true,
+    INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true }
+  local RANGED_LOCS = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true, INVTYPE_RELIC = true }
+  local JEWEL_LOCS = { INVTYPE_NECK = true, INVTYPE_FINGER = true, INVTYPE_TRINKET = true, INVTYPE_CLOAK = true }
+  local function passFilters(x)
+    local d = ns.DBItem(x.id)
+    local loc = d and d.loc or (x.link and ns.GetEquipLoc(x.link)) or ""
+    if loc == "INVTYPE_ROBE" then loc = "INVTYPE_CHEST" end
+    local sl = hub.ahSlot
+    if sl == "weapon" then if not WEAPON_LOCS[loc] then return false end
+    elseif sl == "ranged" then if not RANGED_LOCS[loc] then return false end
+    elseif sl and loc ~= sl then return false end
+    local ty = hub.ahType
+    if ty == "w" then return WEAPON_LOCS[loc] or RANGED_LOCS[loc] or false end
+    if ty == "j" then return JEWEL_LOCS[loc] or false end
+    if ty and ty:sub(1, 1) == "a" then
+      return d and d.cls == 4 and d.sub == tonumber(ty:sub(2)) and not JEWEL_LOCS[loc] or false
+    end
+    return true
+  end
   for _, x in ipairs(ups) do
-    if (budget == 0 or (x.price and x.price <= budget)) and (not ns.db.ahDeals or x.deal) then all[#all + 1] = x end
+    if (budget == 0 or (x.price and x.price <= budget)) and (not ns.db.ahDeals or x.deal) and passFilters(x) then all[#all + 1] = x end
   end
   if byValue then
     table.sort(all, function(a, c) return a.gain / math.max(1, a.price or 1) > c.gain / math.max(1, c.price or 1) end)
