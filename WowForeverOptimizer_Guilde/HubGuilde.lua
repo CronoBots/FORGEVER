@@ -517,12 +517,20 @@ local function gOpen(key)
   if hub.gOpenT[key] == nil and hub.gSpecAll and key:find("^spec:") then return true end
   return hub.gOpenT[key] and true or false
 end
-local function groupRow(key, title, icon, color, sub, count, open)
+local function groupRow(key, title, icon, color, sub, count, open, pct)
   return { key = key, title = title, titleColor = color, icon = icon, quality = 1, sub = sub,
-    right = tostring(count),
-    right2 = open and "|TInterface\\Buttons\\UI-MinusButton-Up:16:16|t" or "|TInterface\\Buttons\\UI-PlusButton-Up:16:16|t",
+    right = tostring(count) .. "  " .. (open and "|TInterface\\Buttons\\UI-MinusButton-Up:20:20|t" or "|TInterface\\Buttons\\UI-PlusButton-Up:20:20|t"),
+    right2 = "", pct = pct, barColor = color,
     tip = open and "Clic : replier" or "Clic : déplier",
     onClick = function() hub.gOpenT = hub.gOpenT or {}; hub.gOpenT[key] = not open; ns:ShowHub("guild") end }
+end
+-- « 2 tanks · 1 soin · 3 DPS » (rôles des fiches de l'addon), vide si aucun
+local function rolesText(roles)
+  local t = {}
+  if roles.T > 0 then t[#t + 1] = roles.T .. " tank" .. (roles.T > 1 and "s" or "") end
+  if roles.H > 0 then t[#t + 1] = roles.H .. " soin" .. (roles.H > 1 and "s" or "") end
+  if roles.D > 0 then t[#t + 1] = roles.D .. " DPS" end
+  return table.concat(t, " · ")
 end
 local function setAllOpen(prefix, keys, v)
   hub.gOpenT = hub.gOpenT or {}
@@ -654,12 +662,14 @@ end
 local ROLE_SHORT = { T = "Tank", H = "Soin", D = "DPS" }
 local function memberRow(name, r, m, cls, extraSub)
   local sub = {}
-  sub[#sub + 1] = "Niv " .. (r.level or "?")
+  local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
+  if (r.level or 0) < maxLvl then sub[#sub + 1] = "Niv " .. (r.level or "?") end
   if m and m.spec then sub[#sub + 1] = (m.spec:match("[–%-]%s*(.+)$") or m.spec) end
   if m and ns.DualSpecText(m) then sub[#sub + 1] = "|cffffd100" .. ns.DualSpecText(m) .. "|r" end
   if m and ROLE_SHORT[m.role or ""] then sub[#sub + 1] = ROLE_SHORT[m.role] end
   if extraSub then sub[#sub + 1] = extraSub end
   if not m then sub[#sub + 1] = "|cff888888sans l'addon|r" end
+  if #sub == 0 then sub[1] = "|cff888888—|r" end
   return { key = "m:" .. name, indent = 24, title = ns.ShortName(name), titleColor = classColor(cls), icon = classIcon(cls), quality = 1,
     sub = table.concat(sub, " · "), right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "",
     right2 = r.rank or "", online = r.online and true or false, offline = not r.online,
@@ -704,7 +714,7 @@ GUILD_TABS.specs = function()
     for _, x in ipairs(g.list) do if x.r.online then on = on + 1 end; if roles[x.m.role or ""] then roles[x.m.role] = roles[x.m.role] + 1 end end
     local open = gOpen("spec:" .. k)
     list[#list + 1] = groupRow("spec:" .. k, g.spec, classIcon(g.class), classColor(g.class),
-      string.format("%d personnage%s · %d en ligne · %dT %dH %dD", #g.list, #g.list > 1 and "s" or "", on, roles.T, roles.H, roles.D), #g.list, open)
+      string.format("%d personnage%s · %d en ligne%s", #g.list, #g.list > 1 and "s" or "", on, rolesText(roles) ~= "" and (" · " .. rolesText(roles)) or ""), #g.list, open)
     if open then for _, x in ipairs(g.list) do list[#list + 1] = memberRow(x.name, x.r, x.m, g.class) end end
   end
   if #unknown > 0 then
@@ -734,15 +744,18 @@ GUILD_TABS.classes = function()
   for _, c in ipairs(CLASS_ORDER) do known[c] = true; if by[c] then order[#order + 1] = c end end
   for c in pairs(by) do if not known[c] then order[#order + 1] = c end end
   local list = {}
+  local total, biggest = 0, 1
+  for _, l in pairs(by) do total = total + #l; biggest = math.max(biggest, #l) end
   for _, c in ipairs(order) do
     local l = by[c]
     table.sort(l, byOnline)
     local on, roles = 0, { T = 0, H = 0, D = 0 }
     for _, x in ipairs(l) do if x.r.online then on = on + 1 end; if x.m and roles[x.m.role or ""] then roles[x.m.role] = roles[x.m.role] + 1 end end
     local open = gOpen("class:" .. c)
+    local rt = rolesText(roles)
     list[#list + 1] = groupRow("class:" .. c, className(c), classIcon(c), classColor(c),
-      string.format("%d personnage%s · %d en ligne%s", #l, #l > 1 and "s" or "", on,
-        (roles.T + roles.H + roles.D > 0) and string.format(" · %dT %dH %dD", roles.T, roles.H, roles.D) or ""), #l, open)
+      string.format("%d personnage%s · |cff4dff66%d en ligne|r%s · %.0f %% de la guilde", #l, #l > 1 and "s" or "", on, rt ~= "" and (" · " .. rt) or "", #l / math.max(1, total) * 100),
+      #l, open, #l / math.max(1, biggest) * 100)
     if open then for _, x in ipairs(l) do list[#list + 1] = memberRow(x.name, x.r, x.m, c) end end
   end
   return list, "La liste de la guilde n'est pas encore chargée : ouvre une fois la fenêtre de guilde du jeu (touche J)."
