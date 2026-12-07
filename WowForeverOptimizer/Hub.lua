@@ -830,7 +830,7 @@ local function slotDetail(slot)
   local up = bestBySlot()[slot]
   if up then
     info.tags[#info.tags + 1] = { string.format("+%.0f %% possible", up.pct), { 0.3, 1, 0.4 } }
-    info.lines[#info.lines + 1] = { "Meilleure amélioration", itemName(up.d.id) .. "\n" .. ns:SourceText(up.d) }
+    info.lines[#info.lines + 1] = { "Amélioration", itemName(up.d.id) .. "\n" .. ns:SourceText(up.d) }
   else
     info.lines[#info.lines + 1] = { "Amélioration", "Tu portes déjà le meilleur disponible.", { 0.3, 1, 0.4 } }
   end
@@ -1596,7 +1596,8 @@ PAGE_FUNCS.trainer = function()
   local now, soon, cost, petNow = ns:TrainerList(6)
   hub.pageTitle:SetText("Maître de classe")
   hub.pageSub:SetText(#now > 0 and string.format("%d sort%s à apprendre maintenant pour %s (prix de base : les réductions de réputation s'appliquent chez le maître).",
-    #now, #now > 1 and "s" or "", ns.MoneyText(cost)) or "Rien à apprendre pour l'instant. Les prochains sorts sont listés ci-dessous.")
+    #now, #now > 1 and "s" or "", ns.MoneyText(cost)) or (#soon > 0 and "Rien à apprendre pour l'instant. Les prochains sorts sont listés ci-dessous."
+    or "Tu connais tous les sorts de ta classe disponibles chez le maître."))
   clearToolbar()
   local list = {}
   local function row(e, head)
@@ -1612,7 +1613,7 @@ PAGE_FUNCS.trainer = function()
       icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Détail dans la page Familier", noWish = true,
       onClick = function() ns:ShowHub("pet") end }
   end
-  showRows(list, "Aucune donnée de maître pour ta classe.")
+  showRows(list, "Rien à apprendre chez ton maître de classe : tout est déjà appris.")
 end
 
 -- Métiers : recettes à apprendre chez le maître, rang suivant, bientôt, et ailleurs (vendeurs, quêtes, butin)
