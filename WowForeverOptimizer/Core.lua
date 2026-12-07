@@ -197,7 +197,9 @@ function ns:InitDB()
   -- v3.9 : autres spés masquées dans l'infobulle par défaut (une seule fois ; réactivable dans Réglages)
   if (db.optsV or 0) < 3 then db.opts.tooltipSpecs = false; db.optsV = 3 end
   -- v3.9 : retour au thème d'origine (le thème « World of Warcraft » essayé est retiré)
-  if (db.optsV or 0) < 5 then if db.skin == "wow" or db.skin == nil then db.skin = "night" end; db.optsV = 5 end
+  if (db.optsV or 0) < 5 then if db.skin == "wow" then db.skin = nil end; db.optsV = 5 end
+  -- 3.9.1 : nouveau thème « Polaire » par défaut (une fois ; les autres thèmes restent au choix)
+  if (db.optsV or 0) < 6 then db.skin = "polar"; db.optsV = 6 end
   self.db = db
   self.opts = db.opts
   self.charKey = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")

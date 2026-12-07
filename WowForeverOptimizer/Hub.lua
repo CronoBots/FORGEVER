@@ -99,9 +99,15 @@ local SKINS = {
     panel = { 0.075, 0.08, 0.095 }, row = { 0.082, 0.088, 0.104 }, hover = { 0.115, 0.122, 0.145 }, border = { 0.18, 0.19, 0.23 },
     text = { 0.9, 0.9, 0.92 }, muted = { 0.6, 0.62, 0.68 }, accent = { 0.3, 0.8, 1 }, art = { 0.85, 0.9, 1 }, artA = 0.35 },
 }
+-- « Polaire » (défaut) : ardoise neutre, filets d'1 px, aucun décor, un seul accent bleu froid.
+-- Inspiré de la mise en page sobre de Polestar et des réglages en cartes de OneForAll.
+SKINS.polar = { label = "Polaire", flat = true,
+  bg = { 0.102, 0.110, 0.122 }, header = { 0.118, 0.126, 0.140 }, side = { 0.082, 0.088, 0.098 },
+  panel = { 0.125, 0.133, 0.148 }, row = { 0.113, 0.121, 0.134 }, hover = { 0.155, 0.166, 0.184 }, border = { 0.195, 0.207, 0.226 },
+  text = { 0.965, 0.972, 0.982 }, muted = { 0.620, 0.645, 0.685 }, accent = { 0.36, 0.69, 1.0 }, art = { 1, 1, 1 }, artA = 0 }
 local slotMenu -- liste déroulante des emplacements (page Améliorations)
-local SKIN_ORDER = { "night", "gold", "emerald", "dark" }
-local function skin() return SKINS[(ns.db and ns.db.skin) or "night"] or SKINS.night end
+local SKIN_ORDER = { "polar", "night", "gold", "emerald", "dark" }
+local function skin() return SKINS[(ns.db and ns.db.skin) or "polar"] or SKINS.polar end
 local function accent()
   if ns.db and ns.db.accent == "class" then
     local _, class = UnitClass("player")
@@ -1108,7 +1114,7 @@ local function build()
 
   -- Boutons de droite : taille, thème, fermer
   local function cycleSkin()
-    local cur = (ns.db.skin or "night")
+    local cur = (ns.db.skin or "polar")
     local idx = 1
     for i, k in ipairs(SKIN_ORDER) do if k == cur then idx = i end end
     ns.db.skin = SKIN_ORDER[idx % #SKIN_ORDER + 1]
@@ -1343,7 +1349,14 @@ local function applySkin()
   hd.art:SetVertexColor(s.art[1], s.art[2], s.art[3], s.artA)
   hd.fadeL:SetVertexColor(rgb(s.header)); hd.fadeB:SetVertexColor(rgb(s.bg))
   hd.line:SetVertexColor(a[1], a[2], a[3], 0.3)
-  hd.glow:SetVertexColor(a[1], a[2], a[3], 0.22)
+  hd.glow:SetVertexColor(a[1], a[2], a[3], s.flat and 0 or 0.22)
+  -- Thème épuré : nom en casse normale, filet neutre sous l'en-tête
+  if s.flat then
+    hd.brand:SetText("Forever Optimizer")
+    hd.line:SetVertexColor(rgb(s.border))
+  else
+    hd.brand:SetText("FOREVER OPTIMIZER")
+  end
   hd.brand:SetTextColor(rgb(s.text)); hd.tagline:SetTextColor(rgb(s.muted))
   for _, b in ipairs(hub.headerButtons) do b:Restyle() end
   hub.scaleText:SetTextColor(rgb(s.muted))
@@ -2209,12 +2222,14 @@ PAGE_FUNCS.pvp = function()
   local need = P[nextR]
   local prevNeed = p.rank > 0 and P[p.rank] or 0
   local pct
-  if ns.isNum(have) and p.rank < 14 then pct = math.max(0, math.min(100, (have - prevNeed) / (need - prevNeed) * 100))
+  if p.rankCur and p.rankMax and p.rankMax > 0 then pct = math.min(100, p.rankCur / p.rankMax * 100)
+  elseif ns.isNum(have) and p.rank < 14 then pct = math.max(0, math.min(100, (have - prevNeed) / (need - prevNeed) * 100))
   elseif ns.isNum(p.progress) then pct = p.progress * 100 end
   list[#list + 1] = { title = p.rank > 0 and ((ns.isStr(p.rankName) and p.rankName or "Rang") .. "  |cff9d9d9drang " .. p.rank .. "|r") or "Aucun rang",
     quality = 1, icon = badge(p.rank), noWish = true,
-    sub = p.rank >= 14 and "Rang maximum atteint." or string.format("Prochain : rang %d — %s points de rang au total%s",
-      nextR, int(need), ns.isNum(have) and (" · il t'en manque " .. int(math.max(0, need - have))) or ""),
+    sub = p.rank >= 14 and "Rang maximum atteint." or (p.rankCur and string.format("Points de rang : %s / %s · total %s / %s pour le rang %d",
+      int(p.rankCur), int(p.rankMax), int(have), int(need), nextR) or string.format("Prochain : rang %d — %s points de rang au total%s",
+      nextR, int(need), ns.isNum(have) and (" · il t'en manque " .. int(math.max(0, need - have))) or "")),
     right = ns.isNum(have) and int(have) or "", right2 = ns.isNum(have) and "points de rang" or "", pct = pct }
   if p.rank < 14 then
     list[#list + 1] = { title = "Rang " .. nextR .. " (" .. (ns:PvPRankTitle(nextR, p.horde) or "") .. ") : " .. ns.PVP_RANK_REWARDS[nextR], quality = 1, icon = badge(nextR), noWish = true,
@@ -2356,7 +2371,7 @@ PAGE_FUNCS.settings = function()
   hub.pageSub:SetText("Clic sur une ligne pour activer ou couper. La recherche en haut filtre les réglages.")
   clearToolbar()
   for i, key in ipairs(SKIN_ORDER) do
-    toolButton(i, SKINS[key].label, 90, function() ns.db.skin = key; ns:RebuildHub() end, (ns.db.skin or "night") == key)
+    toolButton(i, SKINS[key].label, 90, function() ns.db.skin = key; ns:RebuildHub() end, (ns.db.skin or "polar") == key)
   end
   toolButton(#SKIN_ORDER + 1, "Couleur de classe", 120, function()
     -- (« x and nil or y » renvoie toujours y : le bouton ne se désactivait jamais)

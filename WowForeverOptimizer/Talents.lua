@@ -104,12 +104,27 @@ function ns:TraitTrees()
   diag("nodes", #nodes)
   diag("dump", table.concat(dump, ";"))
   if #nodes == 0 then return nil end
+  -- Positions aberrantes des données de Forever (un zéro de trop : 102800 au lieu de 10280) ramenées
+  -- avant tout découpage, sinon elles créent un faux arbre
+  local function median(key)
+    local vals = {}
+    for _, n in ipairs(nodes) do vals[#vals + 1] = n[key] end
+    table.sort(vals)
+    return vals[math.ceil(#vals / 2)] or 0
+  end
+  for _, key in ipairs({ "x", "y" }) do
+    local med = median(key)
+    for _, n in ipairs(nodes) do
+      local guard = 0
+      while med > 0 and n[key] > med * 4 and guard < 3 do n[key] = n[key] / 10; guard = guard + 1 end
+    end
+  end
   -- Arbres : groupes de positions X séparés par un écart de plus d'une case et demie
   table.sort(nodes, function(a, b) return a.x < b.x end)
   local step
   for i = 2, #nodes do
     local dx = nodes[i].x - nodes[i - 1].x
-    if dx > 0 and (not step or dx < step) then step = dx end
+    if dx > 100 and (not step or dx < step) then step = dx end
   end
   step = step or 600
   -- Les trois spécialisations sont séparées par les deux plus grands écarts horizontaux
@@ -146,7 +161,8 @@ function ns:TraitTrees()
     local t = { tab = ti, name = specName(ti), spent = 0, talents = {} }
     for _, n in ipairs(g) do
       -- Palier : points requis (0, 5, 10…) quand le jeu les donne, sinon la ligne de la mise en page
-      local tier = (n.gate and n.gate > 0) and (math.floor(n.gate / 5) + 1) or rowOf(n.y)
+      -- Ligne de la mise en page du jeu (les points requis ne suivent pas les lignes dans Forever)
+      local tier = rowOf(n.y)
       local e = { tab = ti, index = n.id, name = n.name, icon = n.icon, spell = n.spell,
         tier = tier, column = math.min(4, colOf(n.x)),
         rank = n.rank, max = n.max, edges = n.edges, gate = n.gate }

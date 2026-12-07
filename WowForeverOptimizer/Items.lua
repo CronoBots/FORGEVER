@@ -133,8 +133,12 @@ function ns:FactionStanding(id)
 end
 -- Rang JcJ du personnage (0 à 14). Forever : le rang débloque l'achat (annonce Blizzard « PvP » de WoW Forever).
 function ns:PvPRank()
-  -- Forever renvoie directement le numéro du rang (1 à 14)
+  -- Forever : le rang est le « niveau d'honneur » du client (UnitHonorLevel) ; UnitPVPRank n'existe pas.
   local r = 0
+  if UnitHonorLevel then
+    local ok, v = pcall(UnitHonorLevel, "player")
+    if ok and ns.isNum(v) and v > 0 then return math.min(14, v) end
+  end
   if UnitPVPRank then
     local ok, v = pcall(UnitPVPRank, "player")
     if ok and ns.isNum(v) and v > 0 then r = v end

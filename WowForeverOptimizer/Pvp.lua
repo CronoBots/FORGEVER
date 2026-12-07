@@ -83,14 +83,21 @@ function ns:PvPInfo()
       if type(k) == "string" and type(v) == "function" and (k:find("PVPRank") or k:find("PvpRank") or k:find("RankPoint") or k:find("PVPLifetime") or k:find("Honor")) then keys[#keys + 1] = k end
     end
     table.sort(keys)
-    self.db.pvpDiag = { t = time(), keys = table.concat(keys, ","), unitRank = tostring(call(UnitPVPRank, "player")),
+    self.db.pvpDiag = { t = time(), keys = table.concat(keys, ","), unitRank = tostring(call(UnitPVPRank, "player")), honorLevel = tostring(call(UnitHonorLevel, "player")),
+      honor = tostring(call(UnitHonor, "player")) .. "/" .. tostring(call(UnitHonorMax, "player")),
       life = table.concat({ tostring(p.hk), tostring(p.highest) }, ",") }
+  end
+  -- Points de rang du rang en cours (comme le panneau JcJ du jeu : « 360 / 1050 ») et total de la saison
+  local cur, max = num(call(UnitHonor, "player")), num(call(UnitHonorMax, "player"))
+  if cur and max and max > 0 then
+    p.rankCur, p.rankMax = cur, max
+    p.rankPoints = (p.rank > 0 and ns.PVP_RANK_POINTS[p.rank] or 0) + cur
   end
   p.currencies = pvpCurrencies()
   -- Points de rang : monnaie dont le nom contient « rang »
   for _, c in ipairs(p.currencies) do
     local low = c.name:lower()
-    if low:find("rang", 1, true) or low:find("rank", 1, true) then p.rankPoints = c.qty end
+    if (low:find("rang", 1, true) or low:find("rank", 1, true)) and not p.rankCur then p.rankPoints = c.qty end
     if (low:find("honneur", 1, true) or low:find("honor", 1, true)) and not low:find("marque", 1, true) and not low:find("mark", 1, true) then p.honor = c.qty end
   end
   p.reps = {}
