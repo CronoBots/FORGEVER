@@ -2,7 +2,7 @@
 ## Notes: Espace guilde : membres et rerolls, sorties et inscriptions, accès, équipement, artisans, spécialités, recharges, effort de guilde, banque.
 ## IconTexture: Interface\Icons\INV_Shirt_GuildTabard_01
 ## Interface: 16001
-## Version: 3.9.1
+## Version: 3.9.2
 ## Author: Vincent
 ## Dependencies: WowForeverOptimizer
 ## X-License: GPL-3.0-or-later
