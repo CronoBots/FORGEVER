@@ -208,7 +208,7 @@ function ns:UpdateCharacterSheet()
       for _, n in pairs(CHAR_SLOTS) do local b = _G[n]; if b and b.WFOStar and b.WFOStar:IsShown() then bis = bis + 1 end end
       self.avgText:SetText(string.format("|cff33ccffForever Optimizer|r  iLvl moyen %.1f%s%s", self:AverageItemLevel(),
         bis > 0 and string.format("  ·  |cffffd100%d au meilleur|r", bis) or "",
-        miss > 0 and string.format("  ·  |cffff4040%d sans enchantement ni renfort|r", miss) or ""))
+        miss > 0 and string.format("  ·  |cffff4040%d sans enchantement, renfort ni lunette|r", miss) or ""))
       self.avgText:Show()
     else
       self.avgText:Hide()

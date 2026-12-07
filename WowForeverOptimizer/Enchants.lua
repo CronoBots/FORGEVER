@@ -238,6 +238,7 @@ function ns:EnchantKind(e)
   local r = recipeOf(e)
   if r and r.skillLine == 165 or (e.nameEN or ""):find("Armor Kit") then return "Renfort d'armure" end
   if r and r.skillLine == 333 then return "Enchantement" end
+  if (r and r.skillLine == 202) or (e.nameEN or ""):find("Scope") then return "Lunette (ingénierie)" end
   if r then return "Amélioration" end
   return "Objet à appliquer"
 end
@@ -251,4 +252,11 @@ function ns:SlotHasEnchanting(slot, link)
     end
   end
   return false
+end
+
+-- Mot pour « rien d'appliqué » selon l'emplacement
+function ns:EnchantSlotWord(slot, link)
+  if self:SlotHasEnchanting(slot, link) then return "enchantement", "Enchantement" end
+  if slot == 18 then return "lunette", "Lunette" end
+  return "renfort ni arcanum", "Appliqué"
 end
