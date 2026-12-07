@@ -53,8 +53,11 @@ function ns:EnchantName(e)
   elseif GetSpellInfo then
     local ok, n = pcall(GetSpellInfo, e.spell); if ok and ns.isStr(n) then name = n end
   end
-  -- Noms internes de Forever (« Objet +AGI Jambe R1 ») : on préfère le nom de l'objet à appliquer
-  if (not name or name:find("^Objet ") or name:find(" R%d+$")) and e.item then
+  -- Objet appliqué (lunette, renfort, pièce de forge, arcanum) : son nom d'objet plutôt que le nom du sort
+  -- (« Lunette de précision ultra SAF-T » et non « Bonus de crit. à distance +2 ») ; noms internes de Forever aussi
+  local itemKind = e.type == 14 or (e.nameEN or ""):find("Kit") or (e.nameEN or ""):find("Scope") or (e.nameEN or ""):find("Spike")
+    or (e.nameEN or ""):find("Spurs") or (e.nameEN or ""):find("Arcan") or (e.nameEN or ""):find("Chain") or (e.nameEN or ""):find("Counterweight")
+  if (itemKind or not name or name:find("^Objet ") or name:find(" R%d+$")) and e.item then
     local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     local ok, n = pcall(GetInfo, e.item)
     if ok and ns.isStr(n) and n ~= "" then name = n
@@ -222,6 +225,14 @@ function ns:EnchantHowTo(e)
   if a.me then return "|cff40ff40Tu sais le faire.|r", true end
   if #a.alts > 0 then return "|cff40ff40Ton personnage " .. names(a.alts) .. " sait le faire.|r", true end
   if #a.guild > 0 then return "|cff40ff40Guilde : " .. names(a.guild) .. "|r", true end
+  -- Recettes nouvelles de Forever dont la source n'est pas encore connue (données vérifiées sur les bases Forever)
+  local NOTE = {
+    [1310308] = "Ingénierie 300 · schéma lié, source inconnue à ce jour. 1 barre de légionite + 12 barres de thorium lourd. Demande à un ingénieur ou cherche-la à l'HV.",
+  }
+  if NOTE[e.spell] then
+    local price = e.item and ns.AHPrice and ns:AHPrice(e.item)
+    return NOTE[e.spell] .. (price and (" HV : " .. ns.MoneyText(price) .. ".") or ""), false
+  end
   if r then
     local srcs = {}
     for c in r.src:gmatch("%a") do srcs[#srcs + 1] = (ns.PROF_SOURCE_FR or {})[c] or c end
