@@ -6,6 +6,9 @@
 - Objets d'intendant : réputation requise (680 objets) dans la source et en condition, avec ta réputation actuelle.
 - Infobulle de fabrication plus claire : coût en achetant les composants, coût en fabriquant les sous-composants, gain ou perte en vendant à l'HV (commission de 5 % déduite). Une copie identique dans les sacs affiche le même conseil que l'objet porté.
 - Noms des boss et des vendeurs en français (QuestieDB).
+- Fiche du personnage : étoile sur les objets déjà au meilleur disponible en jeu, nombre d'emplacements au meilleur ; niveau d'objet en haut et gain en bas (plus de chiffres superposés) ; anneaux et bijoux : le gain ne s'affiche que sur celui qu'il bat.
+- Talents › Builds conseillés : le build est dessiné dans les arbres, comparé à tes talents (vert : à prendre, rouge : en trop, « toi / build ») ; choix du build dans une liste ; l'ordre des points reste dans « Ordre des points ».
+- Fiche d'emplacement : texte coupé avant les boutons (plus de chevauchement) ; enchantements à appliquer (arcanums) sous leur nom d'objet.
 - JcJ : rang et points de rang lus correctement ; talents : arbres corrigés ; objets JcJ de l'autre faction retirés.
 - Métiers : filtre des recettes à trouver par source (vendeur, butin, réputation, quête, monde).
 - Rares : chefs de faction amicaux ignorés (plus d'action bloquée près de Thrall ou Vol'jin).

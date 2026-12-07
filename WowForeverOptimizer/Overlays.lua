@@ -112,11 +112,11 @@ local function slotTexts(button, slot)
   end)
   local lock = button:CreateTexture(nil, "OVERLAY", nil, 7)
   lock:SetSize(14, 14)
-  lock:SetPoint("TOPRIGHT", -1, -1)
+  lock:SetPoint("BOTTOMRIGHT", -1, 1)
   setIcon(lock, "Padlock", "Interface\\Buttons\\LockButton-Locked-Up")
   button.WFOLock = lock
   local il = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-  il:SetPoint("BOTTOMRIGHT", -1, 2)
+  il:SetPoint("TOPRIGHT", -1, -2)
   local en = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   en:SetPoint("TOPLEFT", 1, -1)
   en:SetText("|cffff4040E|r")
@@ -132,8 +132,22 @@ function ns:UpdateCharacterSheet()
   local upSlots = {}
   if enabled and ns.ITEMS_DB then
     local ok, best = pcall(self.BestInGame, self, 1)
+    local key = self:GetProfileKey()
     for _, r in ipairs(ok and best or {}) do
-      if r.list[1] then for _, sl in ipairs(r.group.slots) do upSlots[sl] = r.list[1].pct end end
+      local top = r.list[1]
+      if top then
+        for _, sl in ipairs(r.group.slots) do
+          if #r.group.slots == 1 or not top.s then
+            upSlots[sl] = top.pct
+          else
+            -- Paire (anneaux, bijoux) : l'amélioration ne vaut que pour l'objet qu'elle bat vraiment
+            local cur = e.links[sl]
+            local okS, cs = pcall(self.ScoreItem, self, cur, { slot = sl, profileKey = key })
+            cs = (okS and ns.isNum(cs)) and cs or 0
+            if not cur or top.s > cs + 0.05 then upSlots[sl] = cs > 0 and ((top.s - cs) / cs * 100) or 100 end
+          end
+        end
+      end
     end
   end
   for slot, name in pairs(CHAR_SLOTS) do
@@ -143,8 +157,14 @@ function ns:UpdateCharacterSheet()
       if self:IsLocked(slot) then lock:Show() else lock:Hide() end
       if not button.WFOPip then
         local pip = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        pip:SetPoint("BOTTOMLEFT", 1, 2)
+        pip:SetPoint("BOTTOM", 0, 2)
         button.WFOPip = pip
+        -- Étoile : meilleur objet disponible en jeu pour cet emplacement
+        local star = button:CreateTexture(nil, "OVERLAY", nil, 7)
+        star:SetSize(16, 16)
+        star:SetPoint("BOTTOMLEFT", 1, 1)
+        setIcon(star, "PetJournal-FavoritesIcon", "Interface\\Common\\FavoritesIcon")
+        button.WFOStar = star
       end
       local pct = upSlots[slot]
       if pct and not self:IsLocked(slot) then
@@ -154,6 +174,7 @@ function ns:UpdateCharacterSheet()
         button.WFOPip:Hide()
       end
       local link = e.links[slot]
+      if enabled and link and not pct and ns.SLOT_NAMES[slot] and ns.ITEMS_DB then button.WFOStar:Show() else button.WFOStar:Hide() end
       if enabled and link then
         local lvl = ns.GetItemLevel(link)
         local q = GetInventoryItemQuality and GetInventoryItemQuality("player", slot)
@@ -174,7 +195,10 @@ function ns:UpdateCharacterSheet()
     end
     if enabled then
       local miss = #self:MissingEnchants()
-      self.avgText:SetText(string.format("|cff33ccffForever Optimizer|r  iLvl moyen %.1f%s", self:AverageItemLevel(),
+      local bis = 0
+      for _, n in pairs(CHAR_SLOTS) do local b = _G[n]; if b and b.WFOStar and b.WFOStar:IsShown() then bis = bis + 1 end end
+      self.avgText:SetText(string.format("|cff33ccffForever Optimizer|r  iLvl moyen %.1f%s%s", self:AverageItemLevel(),
+        bis > 0 and string.format("  ·  |cffffd100%d au meilleur|r", bis) or "",
         miss > 0 and string.format("  ·  |cffff4040%d sans enchantement|r", miss) or ""))
       self.avgText:Show()
     else

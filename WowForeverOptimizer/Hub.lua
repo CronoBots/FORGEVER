@@ -428,7 +428,11 @@ local function setDetail(info)
   end
   y = y - ((info.tags and #info.tags > 0) and 34 or 6)
   -- Lignes « libellé : valeur »
+  -- Place jusqu'aux boutons du bas : au-delà, les lignes sont coupées (jamais par-dessus les boutons)
+  local ph = p:GetHeight()
+  local limit = (ns.isNum(ph) and ph > 200) and -(ph - ((info.primary and 64 or 0) + (info.secondary and 44 or 0) + 16)) or nil
   for i, kv in ipairs(info.lines or {}) do
+    if limit and y < limit + 14 then break end
     local l = p.lines[i]
     if not l then
       l = { k = text(p, "GameFontHighlightSmall", 11), v = text(p, "GameFontHighlight", 12) }
@@ -438,7 +442,14 @@ local function setDetail(info)
     l.k:SetText(kv[1]); l.k:SetTextColor(rgb(s.muted)); l.k:ClearAllPoints(); l.k:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y - 1); l.k:Show()
     l.v:SetText(kv[2] or ""); l.v:SetTextColor(rgb(kv[3] or s.text)); l.v:ClearAllPoints(); l.v:SetPoint("TOPLEFT", p, "TOPLEFT", 104, y); l.v:Show()
     local hgt = l.v:GetStringHeight()
-    y = y - math.max(20, ((ns.isNum(hgt) and hgt > 0) and hgt or 14) + 8)
+    hgt = (ns.isNum(hgt) and hgt > 0) and hgt or 14
+    if limit and y - hgt < limit then
+      -- Coupe la valeur à la place qui reste
+      local room = y - limit
+      if room < 14 then l.k:Hide(); l.v:Hide(); break end
+      l.v:SetHeight(room); l.v:SetMaxLines(math.max(1, math.floor(room / 14)))
+    elseif l.v.SetMaxLines then l.v:SetMaxLines(0); l.v:SetHeight(0) end
+    y = y - math.max(20, hgt + 8)
   end
   if info.primary then p.primary.text:SetText(info.primary[1]); p.primary:SetScript("OnClick", info.primary[2]); p.primary:Restyle() end
   if info.secondary then p.secondary.text:SetText(info.secondary[1]); p.secondary:SetScript("OnClick", info.secondary[2]); p.secondary:Restyle() end
@@ -789,6 +800,7 @@ local function talentButton(g, i)
   if b then return b end
   b = CreateFrame("Button", nil, g)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  b.grid = g
   b.border = b:CreateTexture(nil, "BACKGROUND"); b.border:SetPoint("TOPLEFT", -2, 2); b.border:SetPoint("BOTTOMRIGHT", 2, -2)
   b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetAllPoints(); pcall(b.tex.SetTexCoord, b.tex, 0.08, 0.92, 0.08, 0.92)
   b.rankBg = b:CreateTexture(nil, "OVERLAY"); b.rankBg:SetSize(22, 14); b.rankBg:SetPoint("BOTTOMRIGHT", 4, -4)
@@ -801,14 +813,22 @@ local function talentButton(g, i)
     if e.spell and GameTooltip.SetSpellByID then shown = pcall(GameTooltip.SetSpellByID, GameTooltip, e.spell) end
     if not shown then GameTooltip:AddLine(e.name, 1, 1, 1) end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(string.format("Appris %d/%d · prévu %d/%d", e.rank, e.max, ns:PlannedRank(e), e.max), 1, 0.82, 0)
-    if self.why then GameTooltip:AddLine(self.why, 0.6, 0.6, 0.6, true) end
-    GameTooltip:AddLine("Clic : +1 point prévu · clic droit : −1", 0.6, 0.6, 0.6)
+    local cmp = self.grid.cmp
+    if cmp then
+      local want = cmp[e] or 0
+      GameTooltip:AddLine(string.format("Toi : %d/%d · build : %d/%d", e.rank, e.max, want, e.max), 1, 0.82, 0)
+      if want > e.rank then GameTooltip:AddLine(string.format("À prendre : %d point(s)", want - e.rank), 0.3, 1, 0.4)
+      elseif e.rank > want then GameTooltip:AddLine(string.format("En trop par rapport au build : %d point(s)", e.rank - want), 1, 0.4, 0.4) end
+    else
+      GameTooltip:AddLine(string.format("Appris %d/%d · prévu %d/%d", e.rank, e.max, ns:PlannedRank(e), e.max), 1, 0.82, 0)
+      if self.why then GameTooltip:AddLine(self.why, 0.6, 0.6, 0.6, true) end
+      GameTooltip:AddLine("Clic : +1 point prévu · clic droit : −1", 0.6, 0.6, 0.6)
+    end
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   b:SetScript("OnClick", function(self, btn)
-    if not self.e then return end
+    if not self.e or self.grid.cmp then return end
     ns:PlanTalent(self.tree, self.e, btn == "RightButton" and -1 or 1)
     ns:ShowHub("talents")
   end)
@@ -822,7 +842,9 @@ local function talentLine(g, i)
   return l
 end
 
-local function drawTalentGrid(g, trees)
+-- cmp (facultatif) : rang visé par talent (build conseillé) ; l'arbre montre alors tes rangs face au build
+local function drawTalentGrid(g, trees, cmp)
+  g.cmp = cmp or false
   for _, b in ipairs(g.buttons) do b:Hide() end
   for _, l in ipairs(g.lines) do l:Hide() end
   local W = g:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W - 16 end
@@ -848,8 +870,12 @@ local function drawTalentGrid(g, trees)
       p.icon:SetTexture(t.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
       p.title:SetText(t.name)
       local planned = 0
-      for _, e in ipairs(t.talents) do planned = planned + ns:PlannedRank(e) end
-      p.count:SetText(t.spent .. (planned ~= t.spent and (" → |cffffd100" .. planned .. "|r") or ""))
+      for _, e in ipairs(t.talents) do planned = planned + (cmp and (cmp[e] or 0) or ns:PlannedRank(e)) end
+      if cmp then
+        p.count:SetText(t.spent .. " / " .. (planned == t.spent and "|cff40ff40" or "|cffffd100") .. planned .. "|r")
+      else
+        p.count:SetText(t.spent .. (planned ~= t.spent and (" → |cffffd100" .. planned .. "|r") or ""))
+      end
       local x0 = (ti - 1) * (pw + gap) + (pw - cell * 4) / 2
       local function pos(tier, col)
         local cx = x0 + (col - 1) * cell + cell / 2
@@ -864,7 +890,7 @@ local function drawTalentGrid(g, trees)
           local ex, ey = pos(e.tier, e.column)
           local src
           for _, o in ipairs(t.talents) do if o.tier == pq.tier and o.column == pq.column then src = o end end
-          local col = (src and math.max(src.rank, ns:PlannedRank(src)) >= src.max) and gold or grey
+          local col = (src and math.max(src.rank, cmp and (cmp[src] or 0) or ns:PlannedRank(src)) >= src.max) and gold or grey
           if sx ~= ex then
             nl = nl + 1
             local l = talentLine(g, nl)
@@ -893,6 +919,20 @@ local function drawTalentGrid(g, trees)
         b:SetSize(size, size)
         b:SetPoint("CENTER", g, "TOPLEFT", cx, -cy)
         b.tex:SetTexture(e.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        if cmp then
+          local want = cmp[e] or 0
+          local red = { 1, 0.35, 0.35 }
+          local active = e.rank > 0 or want > 0
+          pcall(b.tex.SetDesaturated, b.tex, not active)
+          local bc = (want > e.rank and green) or (e.rank > want and red) or (active and gold) or grey
+          pcall(b.border.SetColorTexture, b.border, bc[1], bc[2], bc[3], 1)
+          pcall(b.rankBg.SetColorTexture, b.rankBg, 0, 0, 0, 0.85)
+          local hex = (want > e.rank and "40ff40") or (e.rank > want and "ff5959") or "ffd100"
+          b.rankBg:SetWidth(want ~= e.rank and 30 or 22)
+          b.rank:SetText(want ~= e.rank and string.format("|cff%s%d/%d|r", hex, e.rank, want) or tostring(e.rank))
+          b.rankBg:SetShown(active); b.rank:SetShown(active)
+          b:Show()
+        else
         local pr = ns:PlannedRank(e)
         local canUp, why = ns:CanPlanUp(trees, t, e)
         b.why = (not canUp and pr < e.max) and why or nil
@@ -903,9 +943,11 @@ local function drawTalentGrid(g, trees)
         pcall(b.rankBg.SetColorTexture, b.rankBg, 0, 0, 0, 0.85)
         b.rank:SetText(pr > e.rank and string.format("|cff40ff40%d|r", pr) or tostring(e.rank))
         b.rank:SetTextColor(bc[1], bc[2], bc[3])
+        b.rankBg:SetWidth(22)
         b.rankBg:SetShown(active or canUp)
         b.rank:SetShown(active or canUp)
         b:Show()
+        end
       end
     else
       p:Hide()
@@ -1020,7 +1062,7 @@ local function slotDetail(slot)
     end
     local function how(e)
       local ok, t = pcall(ns.EnchantHowTo, ns, e)
-      return ok and t and ("\n|cffb0b0b0" .. t .. "|r") or ""
+      return ok and t and ("\n|cff9a9a9a" .. t .. "|r") or ""
     end
     if x.status == "missing" or x.status == "better" then
       if x.status == "missing" then
@@ -2142,17 +2184,50 @@ PAGE_FUNCS.talents = function()
   clearToolbar()
   if #trees == 0 then hub.pageSub:SetText(""); showText("Arbres de talents pas encore reçus. Ouvre la fenêtre des talents du jeu une fois, puis reviens.") return end
   local builds = ns:ClassBuilds()
-  if hub.talTab ~= "builds" then hub.talTab = "trees" end
+  if hub.talTab ~= "builds" and hub.talTab ~= "order" then hub.talTab = "trees" end
   local n = 0
   n = n + 1; toolButton(n, "Arbres", 80, function() hub.talTab = "trees"; resetScroll(); ns:ShowHub("talents") end, hub.talTab == "trees")
-  if #builds > 0 then n = n + 1; toolButton(n, "Builds conseillés", 120, function() hub.talTab = "builds"; resetScroll(); ns:ShowHub("talents") end, hub.talTab == "builds") end
+  if #builds > 0 then n = n + 1; toolButton(n, "Builds conseillés", 120, function() hub.talTab = "builds"; resetScroll(); ns:ShowHub("talents") end, hub.talTab == "builds" or hub.talTab == "order") end
   n = n + 1; toolButton(n, "Copier mes talents", 120, function() ns:CopyTalentsToPlan(); ns:ShowHub("talents") end)
   n = n + 1; toolButton(n, "Effacer le plan", 100, function() ns:ResetTalentPlan(); ns:ShowHub("talents") end)
   local budget, total = ns:TalentBudget(), ns:PlannedTotal(trees)
   local nxt = ns:TalentNext(trees)
   local list = {}
 
-  if hub.talTab == "builds" then
+  -- Build conseillé dessiné dans les arbres, comparé à tes talents
+  if hub.talTab == "builds" and #builds > 0 then
+    clearToolbar()
+    local chosenKey = hub.talBuild or ns:ChosenBuildKey()
+    local cur
+    for _, bd in ipairs(builds) do if bd.key == chosenKey then cur = bd end end
+    cur = cur or builds[1]
+    n = 0
+    n = n + 1; toolButton(n, "Arbres", 80, function() hub.talTab = "trees"; resetScroll(); ns:ShowHub("talents") end, false)
+    n = n + 1; toolButton(n, "Build : " .. cur.name, 220, function(self)
+      local entries = {}
+      for _, bd in ipairs(builds) do entries[#entries + 1] = { bd.key, bd.name .. "  " .. bd.split } end
+      openChoiceMenu(self, entries, function(v) hub.talBuild = v; ns:ShowHub("talents") end)
+    end, true)
+    n = n + 1; toolButton(n, "Suivre ce build", 110, function() ns:ApplyBuild(cur); hub.talTab = "trees"; ns:Print("Plan de talents : " .. cur.name .. "."); ns:ShowHub("talents") end)
+    n = n + 1; toolButton(n, "Ordre des points", 120, function() hub.talTab = "order"; resetScroll(); ns:ShowHub("talents") end)
+    local seq = ns:BuildSequence(cur, trees)
+    local want = {}
+    for _, st in ipairs(seq) do if (want[st.e] or 0) < st.rank then want[st.e] = st.rank end end
+    local toTake, extra = 0, 0
+    for _, t in ipairs(trees) do for _, e in ipairs(t.talents) do
+      local w = want[e] or 0
+      if w > e.rank then toTake = toTake + (w - e.rank) elseif e.rank > w then extra = extra + (e.rank - w) end
+    end end
+    hub.pageSub:SetText(string.format("%s (%s) · %.0f %% déjà en place · |cff40ff40vert : %d à prendre|r · |cffff5959rouge : %d en trop|r · toi / build",
+      cur.name, cur.split, ns:BuildMatch(cur, trees), toTake, extra))
+    hub.scroll:Hide()
+    for _, r in ipairs(hub.rows) do r:Hide() end
+    hub.talGrid:Show()
+    drawTalentGrid(hub.talGrid, trees, want)
+    return
+  end
+
+  if hub.talTab == "order" then
     -- Build suivi : celui choisi, sinon le premier conseillé pour ta spécialisation
     local chosenKey = hub.talBuild or ns:ChosenBuildKey()
     local cur

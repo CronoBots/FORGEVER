@@ -28,3 +28,17 @@ if trees[1] then
   print("prévu", before, "->", ns:PlannedRank(b.e))
 end
 print("OK arbres de talents")
+-- Builds conseillés : arbres en comparaison (toi / build), clic sans effet
+if #ns:ClassBuilds() > 0 then
+  WFOHubFrame.talTab = "builds"; ns:ShowHub("talents")
+  assert(g.cmp, "arbres en mode comparaison")
+  local diff = 0
+  for _, b in ipairs(g.buttons) do if b._shown ~= false and b.e and b.rank._text and b.rank._text:find("/") then diff = diff + 1 end end
+  print("sous-titre :", WFOHubFrame.pageSub._text, "| talents différents :", diff)
+  local b = g.buttons[1]; local before = ns:PlannedRank(b.e)
+  b._scripts.OnClick(b, "LeftButton")
+  assert(ns:PlannedRank(b.e) == before, "pas de modification du plan en comparaison")
+  WFOHubFrame.talTab = "order"; ns:ShowHub("talents")
+  assert(not g.cmp or not g._shown, "ordre des points : liste")
+  print("OK build conseillé dessiné dans les arbres")
+end

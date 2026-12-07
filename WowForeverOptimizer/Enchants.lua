@@ -46,6 +46,14 @@ function ns:EnchantName(e)
   elseif GetSpellInfo then
     local ok, n = pcall(GetSpellInfo, e.spell); if ok and ns.isStr(n) then name = n end
   end
+  -- Noms internes de Forever (« Objet +AGI Jambe R1 ») : on préfère le nom de l'objet à appliquer
+  if (not name or name:find("^Objet ") or name:find(" R%d+$")) and e.item then
+    local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local ok, n = pcall(GetInfo, e.item)
+    if ok and ns.isStr(n) and n ~= "" then name = n
+    elseif C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, e.item) end
+  end
+  if name and (name:find("^Objet ") or name:find(" R%d+$")) and e.nameEN then name = e.nameEN end
   return name or e.nameEN or ("Enchantement " .. e.effect)
 end
 
@@ -147,7 +155,10 @@ local function whoKnows(e, r)
     if r and r.spell then codes["s" .. r.spell] = true end
     if e.item then codes["i" .. e.item] = true end
     if r and r.creates then codes["i" .. r.creates] = true end
+    local mine = {}
+    for k in pairs(ns.db and ns.db.inv or {}) do mine[tostring(k):match("^[^%-]+") or k] = true end
     for name, m in pairs(ok and members or {}) do
+      if mine[tostring(name):match("^[^%-]+") or name] then m = {} end
       for _, list in pairs(m.recipes or {}) do
         for code in tostring(list):gmatch("[^,]+") do
           if codes[code] then guild[#guild + 1] = (tostring(name):match("^[^%-]+") or name); break end
@@ -166,33 +177,33 @@ local function access(e)
   return { r = r, me = me, alts = alts, guild = guild, easy = easy and true or false }
 end
 
--- Texte « comment l'avoir », sur une ou deux lignes
+-- Texte court « comment l'avoir » (une ligne) ; easy = quelqu'un de chez toi le fait ou la recette est simple à avoir
 function ns:EnchantHowTo(e)
   if not e then return nil end
   local a = access(e)
   local r = a.r
-  local parts = {}
-  if a.me then parts[#parts + 1] = "|cff40ff40Tu sais le faire.|r" end
-  if #a.alts > 0 then parts[#parts + 1] = "Tes personnages : " .. table.concat(a.alts, ", ") end
-  if #a.guild > 0 then
+  local function names(t)
     local g = {}
-    for i = 1, math.min(#a.guild, 4) do g[i] = a.guild[i] end
-    parts[#parts + 1] = "Guilde : " .. table.concat(g, ", ") .. (#a.guild > 4 and (" +" .. (#a.guild - 4)) or "")
+    for i = 1, math.min(#t, 3) do g[i] = t[i] end
+    return table.concat(g, ", ") .. (#t > 3 and (" +" .. (#t - 3)) or "")
   end
+  if a.me then return "|cff40ff40Tu sais le faire.|r", true end
+  if #a.alts > 0 then return "|cff40ff40Ton personnage " .. names(a.alts) .. " sait le faire.|r", true end
+  if #a.guild > 0 then return "|cff40ff40Guilde : " .. names(a.guild) .. "|r", true end
   if r then
     local srcs = {}
     for c in r.src:gmatch("%a") do srcs[#srcs + 1] = (ns.PROF_SOURCE_FR or {})[c] or c end
-    local line = (PROF_FR[r.skillLine] or "Métier") .. " " .. (r.skill or 0) .. (#srcs > 0 and (" · recette : " .. table.concat(srcs, ", ")) or "")
+    local line = (PROF_FR[r.skillLine] or "Métier") .. " " .. (r.skill or 0) .. " · recette : " .. (#srcs > 0 and table.concat(srcs, ", ") or "?")
     local rep, repOk = ns.RecipeRep and ns:RecipeRep(r)
     if rep then line = line .. " · " .. rep .. (repOk and " ✓" or "") end
     local where = ns.RecipeWhere and ns:RecipeWhere(r) or {}
-    if #where > 0 then line = line .. " (" .. table.concat(where, ", ", 1, math.min(#where, 2)) .. ")" end
-    parts[#parts + 1] = line
-  elseif not (a.me or #a.alts > 0 or #a.guild > 0) then
-    parts[#parts + 1] = "Recette inconnue de l'addon : demande à un enchanteur."
+    if #where > 0 then line = line .. " (" .. where[1] .. ")" end
+    if not a.easy then line = line .. " · |cffff8000personne chez toi ne la connaît|r" end
+    return line, a.easy
   end
-  if not a.easy and r then parts[#parts + 1] = "|cffff8000Personne chez toi ne la connaît : rare à trouver.|r" end
-  return table.concat(parts, "\n"), a.easy
+  -- Pas de recette : objet à appliquer soi-même (arcanum, libram…)
+  local price = e.item and ns.AHPrice and ns:AHPrice(e.item)
+  return "Objet à appliquer" .. (price and (" · HV : " .. ns.MoneyText(price)) or " · cherche-le à l'HV"), false
 end
 
 -- Stats de l'enchantement en clair : « +7 Agilité »
