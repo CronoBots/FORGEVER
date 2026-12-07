@@ -3,6 +3,7 @@
 ## 3.9.1
 - L'addon est livré en trois dossiers : la base (données, calculs, réglages, partage avec la guilde), « Mon personnage » et « Guilde ». Au premier lancement, une fenêtre de bienvenue propose Tout, Mon personnage ou Guilde seulement ; la partie non choisie est désactivée et n'est plus chargée du tout. Changement à tout moment dans Réglages › Utilisation de l'addon (rechargement de l'interface). Redémarrer le jeu une fois après la mise à jour.
 - Guilde : Artisans, Classes, Spécialisations (de combat, nouvelle page) et Recharges présentés en cartes, chaque groupe avec les noms des personnages en dessous (niveau et spécialisation du métier, rôle, iLvl, en ligne, temps restant ; survol : détails, clic : sa fiche).
+- Membres : en ligne d'abord (quel que soit le tri), pastille verte sur l'icône des connectés, icône grisée hors ligne, blocs « Avec l'addon » et « Sans l'addon » avec le nombre en ligne.
 - Artisans : clic sur un artisan → toutes ses recettes connues (filtrables) ; « Qui sait fabriquer… ? » : tape un objet dans la recherche pour voir qui le fait (tes personnages compris).
 - Banque : seule la banque de guilde est partagée. L'ancien « personnage banque » est retiré et ce qu'il avait noté est effacé ; tes sacs et ta banque personnelle restent privés.
 - Ton personnage n'apparaît plus deux fois (ancienne fiche au prénom seul fusionnée, chez toi et chez les autres membres).

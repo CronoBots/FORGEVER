@@ -34,6 +34,8 @@ local function passFilter(class, level, rankIndex)
   return true
 end
 local function memberSort(a, b)
+  -- En ligne d'abord, quel que soit le tri
+  if (a._on and 1 or 0) ~= (b._on and 1 or 0) then return a._on and true or false end
   local k = hub.gSort
   if k == "name" then return a._name < b._name end
   if k == "rank" then if a._rank ~= b._rank then return a._rank < b._rank end return a._name < b._name end
@@ -112,7 +114,7 @@ GUILD_TABS.overview = function()
       break
     end
     local m = members[x.name]
-    list[#list + 1] = { title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = classIcon(x.r.class), quality = 1,
+    list[#list + 1] = { title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = classIcon(x.r.class), quality = 1, online = true,
       sub = "Niv " .. (x.r.level or "?") .. " · " .. ((m and m.spec) or className(x.r.class)) .. ((x.r.zone and x.r.zone ~= "") and (" · " .. x.r.zone) or ""),
       right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "", right2 = x.r.rank or "",
       onClick = function() openSheet(x.name) end, tip = "Clic : sa fiche" }
@@ -311,9 +313,11 @@ GUILD_TABS.members = function()
         title = ns.ShortName(p.main), titleColor = classColor(r.class), icon = classIcon(r.class),
         sub = string.format("Niv %s · %s · %s%s%s", r.level or "?", r.spec or className(r.class), ns.ROLES[r.role or "D"] or "",
           #profs > 0 and ("  ·  " .. table.concat(profs, ", ")) or "", #alts > 0 and string.format("  ·  |cff9a9a9a+%d reroll%s|r", #alts, #alts > 1 and "s" or "") or ""),
-        right = string.format("iLvl %.1f", r.ilvl or 0), right2 = online and ("|cff00ff00en ligne" .. (online ~= true and (" (" .. ns.ShortName(online) .. ")") or "") .. "|r") or (rr.rank or ""),
+        right = string.format("iLvl %.1f", r.ilvl or 0),
+        right2 = online and ("|cff4dff66En ligne" .. (online ~= true and (" sur " .. ns.ShortName(online)) or "") .. "|r") or (rr.rank or ""),
+        online = online and true or false, offline = not online,
         pct = r.pct, onClick = function() openSheet(p.main) end,
-        _name = ns.ShortName(p.main), _ilvl = r.ilvl or 0, _lvl = r.level or 0, _rank = rr.rankIndex or 99,
+        _name = ns.ShortName(p.main), _ilvl = r.ilvl or 0, _lvl = r.level or 0, _rank = rr.rankIndex or 99, _on = online and true or false,
       }
       -- (un « nil » au milieu de la liste coupait ipairs : la version ne s'affichait pas sans note)
       local tip = { "Rôle : " .. (ns.ROLES[r.role or "D"] or ""), "Avancement de l'équipement : " .. string.format("%.0f %%", r.pct or 0) }
@@ -327,6 +331,7 @@ GUILD_TABS.members = function()
   end
   table.sort(list, memberSort)
   local without = {}
+  local nOn = 0
   local gameProfs = (ns:GuildDB() or {}).gameProfs or {}
   for name, r in pairs(roster) do
     local q = hub.query and ns.Fold(hub.query) or ""
@@ -336,11 +341,21 @@ GUILD_TABS.members = function()
       for _, p in ipairs(gameProfs[name] or {}) do gp[#gp + 1] = p.n .. " " .. p.r .. (gs[p.n] and (" (" .. gs[p.n] .. ")") or "") end
       without[#without + 1] = { title = ns.ShortName(name), titleColor = classColor(r.class), icon = classIcon(r.class),
         sub = "Niv " .. (r.level or "?") .. " · " .. (r.rank or "") .. (#gp > 0 and (" · " .. table.concat(gp, ", ")) or "") .. " · |cff888888n'a pas encore l'addon|r",
-        right = r.online and "|cff00ff00en ligne|r" or "", onClick = function() openSheet(name) end,
-        _name = ns.ShortName(name), _ilvl = -1, _lvl = r.level or 0, _rank = r.rankIndex or 99 }
+        right = r.online and "|cff4dff66En ligne|r" or "", online = r.online and true or false, offline = not r.online,
+        onClick = function() openSheet(name) end,
+        _name = ns.ShortName(name), _ilvl = -1, _lvl = r.level or 0, _rank = r.rankIndex or 99, _on = r.online and true or false }
     end
   end
   table.sort(without, memberSort)
+  -- Deux blocs : avec l'addon, puis sans ; chacun « en ligne d'abord » avec un titre
+  local withAddon = list
+  list = {}
+  for _, x in ipairs(withAddon) do if x._on then nOn = nOn + 1 end end
+  if #withAddon > 0 then list[#list + 1] = { header = string.format("Avec l'addon · %d en ligne", nOn), count = #withAddon } end
+  for _, x in ipairs(withAddon) do list[#list + 1] = x end
+  local wOn = 0
+  for _, x in ipairs(without) do if x._on then wOn = wOn + 1 end end
+  if #without > 0 then list[#list + 1] = { header = string.format("Sans l'addon · %d en ligne", wOn), count = #without } end
   for _, x in ipairs(without) do list[#list + 1] = x end
   if hub.gFilter then
     hub.pageSub:SetText(string.format("Filtre : %s · %d personnage%s. Clic sur un membre : sa fiche.", filterLabel(hub.gFilter), #list, #list > 1 and "s" or ""))

@@ -9,7 +9,7 @@ local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label)
 local function clean(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local function shown()
   local t = {}
-  for _, r in ipairs(WFOHubFrame.rows) do if r._shown then t[#t + 1] = r end end
+  for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not (WFOHubFrame.gtab == "members" and not WFOHubFrame.gMember and r.isHead) then t[#t + 1] = r end end
   return t
 end
 FireEvent("PLAYER_LOGIN"); RunTimers()

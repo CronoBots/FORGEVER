@@ -765,6 +765,11 @@ local function makeRow(parent)
   r.bar:SetPoint("BOTTOMLEFT", r.iconBorder, "BOTTOMRIGHT", 10, -4)
   r.star = r:CreateTexture(nil, "OVERLAY"); r.star:SetTexture(MEDIA .. "circle"); r.star:SetSize(9, 9)
   r.star:SetPoint("TOPLEFT", r.iconBorder, "TOPLEFT", -3, 3); r.star:Hide()
+  -- Pastille « en ligne » : point vert cerclé de sombre, en bas à droite de l'icône
+  r.dotRing = r:CreateTexture(nil, "OVERLAY", nil, 1); r.dotRing:SetTexture("Interface\\COMMON\\Indicator-Gray"); r.dotRing:SetSize(16, 16)
+  r.dotRing:SetPoint("CENTER", r.iconBorder, "BOTTOMRIGHT", -2, 2); r.dotRing:SetVertexColor(0, 0, 0, 0.9); r.dotRing:Hide()
+  r.dot = r:CreateTexture(nil, "OVERLAY", nil, 2); r.dot:SetTexture("Interface\\COMMON\\Indicator-Green"); r.dot:SetSize(13, 13)
+  r.dot:SetPoint("CENTER", r.dotRing, "CENTER"); r.dot:Hide()
   -- Titre de section
   r.head = text(r, "GameFontNormal", 11, "bold"); r.head:SetPoint("BOTTOMLEFT", 6, 7)
   r.headCount = text(r, "GameFontHighlightSmall", 11, "medium"); r.headCount:SetPoint("BOTTOMRIGHT", -10, 7); r.headCount:SetJustifyH("RIGHT")
@@ -793,6 +798,7 @@ end
 -- data : { id, link, icon, title, quality, sub, right, rightColor, right2, pct, onClick, tip, toggle } ou { header, count }
 local function fillRow(r, d)
   r.data = d
+  if r.dot then r.dot:SetShown(d.online and true or false); r.dotRing:SetShown(d.online and true or false); r.icon:SetDesaturated(d.offline and true or false); r.icon:SetAlpha(d.offline and 0.55 or 1) end
   -- Nom d'objet pas encore chargé par le jeu : recalculé à chaque affichage (arrive quelques instants après)
   if d.titleItem then d.title = (d.titlePrefix or "") .. ns:ItemLinkOrName(d.titleItem) end
   local s = skin()
