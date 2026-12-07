@@ -75,6 +75,46 @@ zoneTo = {}
 for z, al in alias.items():
     for a in al:
         if a not in zids or a == z: zoneTo.setdefault(a, set()).add(z)
+# Suites de quêtes : parent = quête préalable (du même camp si possible), enfants = inverse
+def facOf(q):
+    low = (g(q, 6) or 0) & 0xFFFF
+    if low == 0 or (low & 77 and low & 178): return ''
+    return 'A' if low & 77 else ('H' if low & 178 else '')
+def prereqs(q):
+    out = []
+    for k in (13, 12):
+        for v in (g(q, k) or {}).values():
+            if isinstance(v, int) and v in Q: out.append(v)
+    return out
+children = {}
+for qid, q in Q.items():
+    for p in prereqs(q): children.setdefault(p, []).append(qid)
+def parentOf(qid):
+    q = Q[qid]; f = facOf(q)
+    ps = prereqs(q)
+    for p in ps:
+        if facOf(Q[p]) in ('', f) or f == '': return p
+    return ps[0] if ps else None
+def chainOf(qid):
+    up, cur, seen = [], qid, {qid}
+    while len(up) < 12:
+        p = parentOf(cur)
+        if p is None or p in seen: break
+        up.insert(0, p); seen.add(p); cur = p
+    down, cur = [], qid
+    f = facOf(Q[qid])
+    while len(down) < 12:
+        ch = [c for c in children.get(cur, []) if c not in seen and (facOf(Q[c]) in ('', f) or f == '')]
+        nxt = g(Q[cur], 22)
+        if isinstance(nxt, int) and nxt in Q and nxt not in seen: ch.insert(0, nxt)
+        if not ch: break
+        cur = ch[0]; down.append(cur); seen.add(cur)
+    full = up + [qid] + down
+    return full if len(full) > 1 else []
+def qname(i):
+    return g(QF.get(i), 1) or g(Q[i], 1) or str(i)
+def clean(x): return str(x).replace('|', '/').replace(';', ',').replace('~', '-').replace('"', "'").replace('\\', '')
+
 out = {}
 for qid, q in Q.items():
     z = g(q, 17)
@@ -98,13 +138,15 @@ for qid, q in Q.items():
     fr = QF.get(qid)
     name = g(fr, 1) or nameEN
     obj = g(g(fr, 2), 1) or g(g(q, 8), 1) or ''
-    rec = '|'.join(esc(x) for x in (qid, g(q, 5) or '', g(q, 4) or '', fac, npc or '', npcName, npcZone, ','.join(map(str, pre)), name, obj[:220]))
+    ch = chainOf(qid)
+    chain = ';'.join(f"{c}~{clean(qname(c))}" for c in ch)
+    rec = '|'.join(esc(x) for x in (qid, g(q, 5) or '', g(q, 4) or '', fac, npc or '', npcName, npcZone, ','.join(map(str, pre)), name, obj[:220])) + '|' + chain
     for zz in zs: out.setdefault(zz, []).append((g(q, 5) or 0, rec))
 lines = ['local ADDON, ns = ...', '',
          '-- Quêtes de chaque donjon et raid : niveau, niveau requis, camp, PNJ qui la donne (et sa zone), quêtes préalables,',
          '-- nom et objectif en français. Source : QuestieDB (WoW Forever, frFR), licence GPL-3.0.',
          '-- Généré par tools/gen_inst_quests.py. Ne pas modifier à la main.',
-         '-- Champs : quête|niveau|requis|camp|pnj|nom du pnj|zone du pnj|préalables|nom|objectif',
+         '-- Champs : quête|niveau|requis|camp|pnj|nom du pnj|zone du pnj|préalables|nom|objectif|suite (quête~nom;…)',
          'ns.INST_QUESTS = {']
 total = 0
 for zz in sorted(out):

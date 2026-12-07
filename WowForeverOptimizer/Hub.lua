@@ -3662,7 +3662,8 @@ local function drawInstQuests(v, zid, quests, keep)
     r.name:SetText(q.name); r.name:SetTextColor(rgb(r.sel and accent() or (q.done and s.muted or s.text)))
     local ups = 0
     for _, x in ipairs(q.items or {}) do if x.wear and x.gain > 0.05 then ups = ups + 1 end end
-    r.sub:SetText(string.format("%sniv. %d|r%s%s", q.state == "low" and "|cffff6666" or "", q.level or 0,
+    r.sub:SetText(string.format("%sniv. %d|r%s%s%s", q.state == "low" and "|cffff6666" or "", q.level or 0,
+      (q.chain and q.step) and string.format("  ·  étape %d/%d", q.step, #q.chain) or "",
       q.npcName and ("  ·  " .. q.npcName) or "", ups > 0 and "  ·  |cff59ff70récompense pour toi|r" or ""))
     r.sub:SetTextColor(rgb(s.muted))
     pcall(r.bg.SetColorTexture, r.bg, rgb(r.sel and s.hover or s.row))
@@ -3695,6 +3696,16 @@ local function drawInstQuests(v, zid, quests, keep)
     local t = {}
     for _, p in ipairs(sel.preNames) do t[#t + 1] = (p.done and "|cff59ff70" or "|cffff9a40") .. p.name .. "|r" end
     lines[#lines + 1] = "|cff9a9a9aAvant|r  " .. table.concat(t, ", ")
+  end
+  if sel.chain and sel.step then
+    local done = 0
+    for _, c in ipairs(sel.chain) do if c.done then done = done + 1 end end
+    local t = {}
+    for _, c in ipairs(sel.chain) do
+      t[#t + 1] = (c.cur and "|cffffd100► " or (c.done and "|cff59ff70✓ " or "|cff8a8f98")) .. c.name .. "|r"
+    end
+    lines[#lines + 1] = string.format("|cff9a9a9aSuite de quêtes|r  étape %d sur %d  ·  %d faite%s", sel.step, #sel.chain, done, done > 1 and "s" or "")
+    lines[#lines + 1] = table.concat(t, "  ›  ")
   end
   if ns.isStr(sel.obj) and sel.obj ~= "" then lines[#lines + 1] = "|cff9a9a9aObjectif|r  " .. sel.obj end
   v.qinfo:ClearAllPoints(); v.qinfo:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -94); v.qinfo:SetWidth(W - RX - 8)

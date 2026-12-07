@@ -31,3 +31,10 @@ print(clean(v.qinfo._text))
 assert(qn > 0 and v.qinfo._shown, "quêtes en journal")
 local n, d = ns:InstanceQuestCount(2057); print("Scholomance :", d .. "/" .. n .. " quêtes")
 print("OK quêtes des instances")
+-- Suite de quêtes : Le gambit de l'aube (Scholomance)
+for _, q in ipairs(ns:InstanceQuests(2057)) do
+  if q.qid == 4771 then print("suite :", q.step, "/", q.chain and #q.chain); assert(q.chain and q.step and q.step > 1, "étape dans la suite") end
+end
+WFOHubFrame.instQuest = 4771; ns:ShowHub("instances")
+print(clean(v.qinfo._text))
+print("OK suites de quêtes")

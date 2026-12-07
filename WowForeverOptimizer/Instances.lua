@@ -244,6 +244,16 @@ function ns:InstanceQuests(zid)
     local q = { qid = tonumber(f[1]), level = tonumber(f[2]) or 0, req = tonumber(f[3]) or 0, fac = f[4] ~= "" and f[4] or nil,
       npc = tonumber(f[5]), npcName = f[6] ~= "" and f[6] or nil, npcZone = tonumber(f[7]), pre = {}, obj = f[10] }
     for p in (f[8] or ""):gmatch("%d+") do q.pre[#q.pre + 1] = tonumber(p) end
+    -- Suite de quêtes : toutes les étapes dans l'ordre, celle-ci comprise
+    if f[11] and f[11] ~= "" then
+      q.chain = {}
+      for cid, cname in f[11]:gmatch("(%d+)~([^;]*)") do
+        cid = tonumber(cid)
+        q.chain[#q.chain + 1] = { qid = cid, name = ns.QuestTitle(cid, cname), done = questDone(cid), cur = cid == q.qid }
+        if cid == q.qid then q.step = #q.chain end
+      end
+      if #q.chain < 2 then q.chain = nil end
+    end
     if q.qid and (not q.fac or not fac or q.fac == fac) then
       q.name = ns.QuestTitle(q.qid, f[9])
       if q.npc then q.npcName = ns.NpcName(q.npc) or q.npcName end
@@ -266,7 +276,9 @@ function ns:InstanceQuests(zid)
     q.preNames = {}
     for _, p in ipairs(q.pre) do
       local other = byId[p]
-      q.preNames[#q.preNames + 1] = { qid = p, name = other and other.name or ns.QuestTitle(p, nil), done = questDone(p) }
+      local fromChain
+      for _, c in ipairs(q.chain or {}) do if c.qid == p then fromChain = c.name end end
+      q.preNames[#q.preNames + 1] = { qid = p, name = other and other.name or ns.QuestTitle(p, fromChain), done = questDone(p) }
     end
     q.state = q.done and "done" or (q.inLog and "log") or ((q.req > lvl) and "low") or ((not preOk) and "pre") or "ok"
   end
