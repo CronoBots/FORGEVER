@@ -456,6 +456,9 @@ local function itemDetail(d)
   if ns.isNum(pct) then info.tags[#info.tags + 1] = { string.format("%+.0f %%", pct), pct > 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 } } end
   if db then info.tags[#info.tags + 1] = { CATEGORY_NAMES[categoryOf(db)] or "Autre", accent() } end
   if db and not ns:IsOpen(db) then info.tags[#info.tags + 1] = { "Bientôt", { 1, 0.55, 0.2 } } end
+  if db and ns.PvPRankRequired and ns:PvPRankRequired(db) > ns:PvPRank() then
+    info.tags[#info.tags + 1] = { string.format("Rang JcJ %d requis", ns:PvPRankRequired(db)), { 1, 0.55, 0.2 } }
+  end
   if db and not ns:CanWear(db) then info.tags[#info.tags + 1] = { "Pas pour toi", { 1, 0.4, 0.4 } } end
   if id and ns:Wishlist()[id] then info.tags[#info.tags + 1] = { "Liste de souhaits", accent() } end
   info.lines[#info.lines + 1] = { "Source", db and ns:SourceText(db) or (d.sub or "—") }

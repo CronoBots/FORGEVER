@@ -162,9 +162,17 @@ function ns:ProfessionPlan(p, ahead)
           local cap = ({ Apprentice = 75, Journeyman = 150, Expert = 225, Artisan = 300, Master = 375 })[r.rank] or 0
           if p.max < cap and r.skill <= p.rank + ahead then res.ranks[#res.ranks + 1] = r end
         elseif trainer and skillOk and levelOk then
-          r._teachers, r._sure = self:RecipeTeachers(r, prof, req)
-          res.now[#res.now + 1] = r
-          res.costNow = res.costNow + (r.cost or 0)
+          local tl, sure, gm = self:RecipeTeachers(r, prof, req)
+          r._teachers, r._sure = tl, sure
+          if #tl == 0 then
+            -- Tous les maîtres possibles visités, aucun ne la propose
+            r._why = gm and "réservée à un maître de spécialisation qui ne te l'enseigne pas" or "aucun maître visité ne la propose"
+            res.locked[#res.locked + 1] = r
+          else
+            if gm and not sure and not req then r._why = "pas chez les maîtres ordinaires : maître de spécialisation" end
+            res.now[#res.now + 1] = r
+            res.costNow = res.costNow + (r.cost or 0)
+          end
         elseif trainer and r.skill <= p.rank + ahead then
           res.soon[#res.soon + 1] = r
         elseif not trainer and r.src ~= "" and r.skill <= p.rank + ahead then
@@ -225,6 +233,7 @@ ns.SPEC_RECIPES = {
   [10619] = 10656, [10650] = 10656,   -- Gantelets / Cuirasse en écailles de dragon : Écailles de dragon
   [10630] = 10658, [10632] = 10658,   -- Gantelets de la mer, Casque de feu : Élémentaire
   [10621] = 10660, [10647] = 10660,   -- Heaume tête-de-loup, Cuirasse à plumes : Tribal
+  [24655] = 10656, [24654] = 10656,   -- Gantelets en écailles de dragon vert, Jambières en écailles de dragon bleu : Écailles de dragon
 }
 local function knows(id)
   for _, fn in ipairs({ IsPlayerSpell, IsSpellKnown }) do
@@ -244,6 +253,7 @@ end
 -- Spécialisation exigée par une recette : lue dans l'infobulle officielle du sort (« Requiert Travail du cuir tribal »),
 -- gardée en mémoire. Renvoie le nom court de la spécialisation (Tribal…) ou nil.
 local specNameCache = {}
+local trainerCache
 local function specSpellName(id)
   if specNameCache[id] == nil then
     local ok, n = pcall(function() return (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)) or (GetSpellInfo and GetSpellInfo(id)) end)
@@ -295,31 +305,49 @@ end
 -- la raison est la ligne rouge « Requiert … » de l'infobulle officielle du maître.
 function ns:ReadProfessionTrainer()
   if not (GetNumTrainerServices and GetTrainerServiceInfo) then return end
-  local hasTip = C_TooltipInfo and C_TooltipInfo.GetTrainerService
-  if C_Trainer and C_Trainer.GetTrainerType and Enum and Enum.TrainerType then
-    local okT, kind = pcall(C_Trainer.GetTrainerType)
-    if okT and kind ~= Enum.TrainerType.Tradeskill then return end
-  end
+  local diag = { t = time(), step = "début" }
+  self.db.trainerDiag = diag
   self.db.recipeSpecReq = self.db.recipeSpecReq or {}
   self.db.trainerBlocked = self.db.trainerBlocked or {}
+  self.db.trainerOffers = self.db.trainerOffers or {}
+  -- Quel maître ? identifiant du PNJ, sinon son nom (les deux viennent de la base des maîtres de métier)
+  local npc, tname
+  do
+    local okG, g = pcall(UnitGUID, "npc")
+    if okG and ns.isStr(g) then local kindG, _, _, _, _, id = strsplit("-", g); if kindG == "Creature" then npc = tonumber(id) end end
+    local okN, n = pcall(UnitName, "npc")
+    if okN and ns.isStr(n) then tname = n end
+  end
+  self:ProfTrainers("") -- remplit le cache
+  local trainer
+  for _, list in pairs(trainerCache or {}) do
+    for _, t in ipairs(list) do
+      if (npc and t.id == npc) or (not npc and tname and t.name == tname) then trainer = t end
+    end
+  end
+  if not trainer and tname then
+    for _, list in pairs(trainerCache or {}) do for _, t in ipairs(list) do if t.name == tname then trainer = t end end end
+  end
+  diag.npc, diag.name, diag.found = npc, tname, trainer and trainer.id or false
+  if not trainer then diag.step = "pas un maître de métier connu"; return end -- maître de classe, de monte…
   local specNames = {}
   for _, specs in pairs(ns.PROF_SPECS) do
     for _, sp in ipairs(specs) do
-      local ok, n = pcall(function() return (C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(sp[1])) or (GetSpellInfo and GetSpellInfo(sp[1])) end)
-      if ok and ns.isStr(n) then specNames[#specNames + 1] = { n = n, id = sp[1] } end
+      local n = specSpellName(sp[1])
+      if n then specNames[#specNames + 1] = { n = n, id = sp[1] } end
     end
   end
-  local npc
-  do
-    local g = UnitGUID and UnitGUID("npc")
-    if ns.isStr(g) then local kindG, _, _, _, _, id = strsplit("-", g); if kindG == "Creature" then npc = tonumber(id) end end
-  end
-  self.db.trainerOffers = self.db.trainerOffers or {}
-  local offers = npc and { t = time(), s = {}, n = {} } or nil
-  local n = GetNumTrainerServices() or 0
-  for i = 1, n do
+  local hasTip = C_TooltipInfo and C_TooltipInfo.GetTrainerService
+  local offers = { t = time(), s = {}, n = {} }
+  local total, avail = 0, 0
+  local okC, n = pcall(GetNumTrainerServices)
+  for i = 1, (okC and tonumber(n)) or 0 do
     local okI, sname, _, kind = pcall(GetTrainerServiceInfo, i)
-    if offers and okI and ns.isStr(sname) and kind ~= "header" then offers.n[sname] = kind end
+    if okI and ns.isStr(sname) and kind ~= "header" then
+      offers.n[sname] = kind
+      total = total + 1
+      if kind == "available" then avail = avail + 1 end
+    end
     local okT, tip = false, nil
     if hasTip then okT, tip = pcall(C_TooltipInfo.GetTrainerService, i) end
     local id = okT and type(tip) == "table" and tonumber(tip.id)
@@ -327,25 +355,33 @@ function ns:ReadProfessionTrainer()
       local reason
       for _, l in ipairs(type(tip.lines) == "table" and tip.lines or {}) do
         local t = ns.isStr(l.leftText) and l.leftText or ""
-        for _, s in ipairs(specNames) do
-          if t:find(s.n, 1, true) then self.db.recipeSpecReq[id] = s.id; reason = t end
+        for _, sp in ipairs(specNames) do
+          if t:find(sp.n, 1, true) then self.db.recipeSpecReq[id] = sp.id; reason = t end
         end
         local c = l.leftColor
         local red = type(c) == "table" and ns.isNum(c.r) and c.r > 0.9 and (c.g or 1) < 0.3
         if red and not reason and t:find("^Requi") and not t:find("%d") then reason = t end
       end
-      if offers and okI and ns.isStr(kind) then offers.s[id] = kind end
+      if okI and ns.isStr(kind) then offers.s[id] = kind end
       if okI and kind == "unavailable" and reason then self.db.trainerBlocked[id] = reason
       elseif okI and (kind == "available" or kind == "used") then self.db.trainerBlocked[id] = nil end
     end
   end
-  -- Maître visité : on garde ce qu'il propose, même s'il n'a rien de neuf pour toi (fenêtre presque vide)
-  if offers and (next(offers.s) or next(offers.n)) then self.db.trainerOffers[npc] = offers end
+  diag.total, diag.avail, diag.step = total, avail, "lu"
+  if total > 0 then
+    self.db.trainerOffers[trainer.id] = offers
+    -- Une fois par ouverture : ce que le maître a vraiment pour toi
+    local key = trainer.id .. ":" .. total .. ":" .. avail
+    if self._lastTrainerMsg ~= key then
+      self._lastTrainerMsg = key
+      ns.Print(string.format("Maître lu : %s — %d recette(s) à apprendre maintenant ; la page Métiers est mise à jour.", trainer.name, avail))
+    end
+  end
+  if self.InvalidateCaches then pcall(self.InvalidateCaches, self, "profs") end
   if self.RefreshHub then pcall(self.RefreshHub, self, "profs") end
 end
 
 -- Maîtres de métier (TrainersData.lua) : { id, name, sub, prof, cap, spec, fac, zone, map, x, y }
-local trainerCache
 function ns:ProfTrainers(prof)
   if not trainerCache then
     trainerCache = {}
@@ -386,15 +422,32 @@ end
 -- spécialisation correspond, moins ceux déjà visités qui ne la proposaient pas. Le plus proche (ta carte) d'abord.
 function ns:RecipeTeachers(r, prof, req)
   local offers = self.db and self.db.trainerOffers or {}
-  local list, sure = {}, {}
-  for _, t in ipairs(self:ProfTrainers(prof)) do
-    local o = offers[t.id]
-    local sn = o and o.n and r.spell and C_Spell and C_Spell.GetSpellName and select(2, pcall(C_Spell.GetSpellName, r.spell))
-    local offered = o and ((o.s and o.s[r.spell]) or (ns.isStr(sn) and o.n[sn]))
-    if offered then sure[#sure + 1] = t
-    elseif (t.spec or nil) == (req or nil) and t.cap >= r.skill and not o then list[#list + 1] = t end
+  local sn
+  if r.spell and C_Spell and C_Spell.GetSpellName then
+    local ok, n = pcall(C_Spell.GetSpellName, r.spell)
+    if ok and ns.isStr(n) then sn = n end
   end
-  if #sure > 0 then return sure, true end
+  local function offered(o) return o and ((o.s and o.s[r.spell]) or (sn and o.n and o.n[sn])) end
+  local trainers = self:ProfTrainers(prof)
+  -- Un maître ordinaire de rang suffisant, visité, ne l'a pas dans sa liste : c'est une recette de maître de spécialisation
+  local genericMiss = false
+  for _, t in ipairs(trainers) do
+    local o = offers[t.id]
+    if o and not t.spec and t.cap >= r.skill and not offered(o) then genericMiss = true end
+  end
+  local list, sure = {}, {}
+  for _, t in ipairs(trainers) do
+    local o = offers[t.id]
+    if offered(o) then sure[#sure + 1] = t
+    elseif not o and t.cap >= r.skill then
+      if req then
+        if t.spec == req then list[#list + 1] = t end
+      elseif genericMiss then
+        if t.spec then list[#list + 1] = t end
+      elseif not t.spec then list[#list + 1] = t end
+    end
+  end
+  if #sure > 0 then return sure, true, genericMiss end
   local myMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
   table.sort(list, function(a, b)
     local am, bm = a.map == myMap, b.map == myMap
@@ -402,7 +455,7 @@ function ns:RecipeTeachers(r, prof, req)
     if a.cap ~= b.cap then return a.cap < b.cap end
     return a.name < b.name
   end)
-  return list, false
+  return list, false, genericMiss
 end
 
 do

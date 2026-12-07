@@ -36,7 +36,7 @@ function ns:UpgradesAmong(ids, max)
   local out = {}
   for id in tostring(ids or ""):gmatch("%d+") do
     local d = ns.DBItem(tonumber(id))
-    if d and self:CanWear(d) and self:IsOpen(d) then
+    if d and self:CanWear(d) and self:IsOpen(d) and (not self.PvPOk or self:PvPOk(d)) then
       local diff, pct = self:UpgradeGain("wfo:" .. d.id)
       if diff and diff > 0.05 then out[#out + 1] = { d = d, gain = diff, pct = pct } end
     end

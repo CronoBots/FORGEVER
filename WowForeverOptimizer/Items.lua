@@ -118,6 +118,49 @@ function ns:CanWear(d, maxLevel)
   return true
 end
 
+-- Niveau de réputation actuel (1 haï … 8 exalté), nil si inconnu
+function ns:FactionStanding(id)
+  if id <= 0 then return nil end
+  if C_Reputation and C_Reputation.GetFactionDataByID then
+    local ok, f = pcall(C_Reputation.GetFactionDataByID, id)
+    if ok and type(f) == "table" and ns.isNum(f.reaction) then return f.reaction end
+  end
+  if GetFactionInfoByID then
+    local ok, _, _, st = pcall(GetFactionInfoByID, id)
+    if ok and ns.isNum(st) then return st end
+  end
+  return nil
+end
+-- Rang JcJ du personnage (0 à 14). Forever : le rang débloque l'achat (annonce Blizzard « PvP » de WoW Forever).
+function ns:PvPRank()
+  local r = 0
+  if UnitPVPRank then
+    local ok, v = pcall(UnitPVPRank, "player")
+    if ok and ns.isNum(v) and v >= 5 then r = v - 4 end -- 5 = rang 1 dans l'API classique
+  end
+  if GetPVPRankInfo and r > 0 then
+    local ok, _, num = pcall(GetPVPRankInfo, r + 4)
+    if ok and ns.isNum(num) and num > 0 then r = num end
+  end
+  return r
+end
+-- Rang JcJ requis pour acheter un objet JcJ (bleus « Premier » : aucun rang ; épiques : selon l'emplacement)
+local PVP_EPIC_RANK = { INVTYPE_WRIST = 8, INVTYPE_WAIST = 8, INVTYPE_FEET = 9, INVTYPE_HAND = 10,
+  INVTYPE_LEGS = 12, INVTYPE_SHOULDER = 12, INVTYPE_CHEST = 13, INVTYPE_ROBE = 13, INVTYPE_HEAD = 13 }
+function ns:PvPRankRequired(d)
+  if not (d and ns.isStr(d.src) and d.src:sub(1, 1) == "p") then return 0 end
+  if d.loc == "INVTYPE_CLOAK" then return 3 end
+  if d.loc == "INVTYPE_NECK" then return 4 end
+  if d.loc == "INVTYPE_TRINKET" then return 2 end
+  if (d.q or 0) >= 4 then
+    if d.cls == 2 or d.loc == "INVTYPE_RANGED" or d.loc == "INVTYPE_RANGEDRIGHT" or d.loc == "INVTYPE_SHIELD"
+      or d.loc == "INVTYPE_HOLDABLE" or d.loc == "INVTYPE_RELIC" then return 14 end
+    return PVP_EPIC_RANK[d.loc] or 14
+  end
+  return 0
+end
+function ns:PvPOk(d) return self:PvPRankRequired(d) <= self:PvPRank() end
+
 -- Contenu ouvert à la date du jour (relue à chaque fois : la session peut passer minuit)
 function ns:IsOpen(d, today)
   return not d.date or d.date <= (today or date("%Y-%m-%d"))
@@ -178,9 +221,14 @@ function ns:SourceText(d)
     return "Artisanat : " .. (PROF[tonumber(a) or 0] or "métier")
   elseif t == "r" then
     local name = ns.FactionName(tonumber(a) or 0)
-    return "Réputation : " .. (name or ("faction " .. a)) .. " (" .. (REP[tonumber(b) or 0] or "?") .. ")"
+    local cur = ns:FactionStanding(tonumber(a) or 0)
+    local need = tonumber(b) or 0
+    local mine = cur and (cur >= need and " · |cff40ff40atteint|r" or (" · tu es " .. (REP[cur] or (cur <= 3 and "inamical" or "?")))) or ""
+    return "Réputation : " .. (name or ("faction " .. a)) .. " (" .. (REP[need] or "?") .. ")" .. mine
   elseif t == "p" then
-    return "JcJ"
+    local need = ns:PvPRankRequired(d)
+    if need > 0 then return string.format("JcJ : honneur, rang %d requis (tu es rang %d)", need, ns:PvPRank()) end
+    return "JcJ : honneur (aucun rang requis)"
   end
   return "Source inconnue"
 end
@@ -231,14 +279,15 @@ ns.ITEM_GROUPS = GROUPS
 -- le maniement de deux armes est appris)
 function ns:WearableIndex()
   local p = self:PlayerInfo()
-  local dw, today = self:CanDW(), date("%Y-%m-%d")
+  local dw, today, pvp = self:CanDW(), date("%Y-%m-%d"), self:PvPRank()
   local idx = self._wearable
-  if idx and idx.level == p.level and idx.dw == dw and idx.today == today then return idx end
-  idx = { level = p.level, dw = dw, today = today, byLoc = {} }
+  if idx and idx.level == p.level and idx.dw == dw and idx.today == today and idx.pvp == pvp then return idx end
+  idx = { level = p.level, dw = dw, today = today, pvp = pvp, byLoc = {} }
   for id in pairs(ns.ITEMS_DB or {}) do
     local d = ns.DBItem(id)
     -- Sans source dans les fichiers du jeu = rien à aller chercher (objet pas réellement obtenable)
-    if d and d.loc and d.src ~= "" and self:CanWear(d) and self:IsOpen(d, today) then
+    -- Objet JcJ dont le rang requis n'est pas atteint : pas « disponible maintenant »
+    if d and d.loc and d.src ~= "" and self:CanWear(d) and self:IsOpen(d, today) and self:PvPRankRequired(d) <= pvp then
       local l = idx.byLoc[d.loc]
       if not l then l = {}; idx.byLoc[d.loc] = l end
       l[#l + 1] = d
