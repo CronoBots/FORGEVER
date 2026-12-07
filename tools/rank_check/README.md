@@ -1,0 +1,10 @@
+# Contrôle des rangs d'objets
+
+Compare le rang donné par l'addon aux pièces des sets « meilleur équipement » simulés par WoWSims Forever.
+
+1. `python3 tools/gen_bis.py <wowsims-forever>` régénère `WowForeverOptimizer/BisData.lua`.
+2. Pour chaque classe : `CLS=HUNTER python3 tools/test/runlua.py tools/rank_check/rank.lua`
+   (colonnes : profil, set, emplacement, objet, base, rang, total).
+
+Mesure du 07/12/2026 (414 pièces, 26 builds) : rang 1 pour 93 % (avant : 34 %), top 3 pour 100 % (avant : 49 %) ;
+les rangs 2 restants sont la 2e bague ou le 2e bijou d'une paire.

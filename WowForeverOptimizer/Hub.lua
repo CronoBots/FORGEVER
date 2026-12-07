@@ -528,7 +528,8 @@ local function rankTag(link)
   if not (ok and ns.isNum(r) and ns.isNum(t) and t > 1) then return nil end
   local f = (r - 1) / (t - 1)
   local col = r == 1 and { 1, 0.82, 0.25 } or f <= 0.1 and { 0.3, 1, 0.4 } or f <= 0.35 and { 0.55, 0.85, 1 } or { 0.75, 0.75, 0.75 }
-  return { (r == 1 and "★ " or "") .. string.format("Rang %d / %d pour ta spé", r, t), col }, r, t
+  local sim = ns.IsSimBis and ns:IsSimBis(ns.GetItemID(link))
+  return { (r == 1 and "★ " or "") .. string.format("Rang %d / %d pour ta spé", r, t) .. (sim and " · dans le set simulé par WoWSims" or ""), col }, r, t
 end
 
 -- Qui peut fabriquer l'objet : toi, tes personnages (recettes lues), ta guilde (addon)

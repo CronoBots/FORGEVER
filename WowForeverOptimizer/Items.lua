@@ -374,8 +374,15 @@ table.insert(RANK_GROUPS, { key = "oh", slots = { 17 }, locs = { INVTYPE_WEAPONO
 local SLOT_LABEL = { ["2h"] = "Deux mains", head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",
   hands = "Mains", waist = "Taille", legs = "Jambes", feet = "Pieds", finger = "Anneaux", trinket = "Bijoux",
   mh = "Une main", oh = "Main gauche", ranged = "Distance" }
-function ns:SlotRank(link, key, mine)
-  key = key or self:GetProfileKey()
+-- Butin de raid (zone de raid, ou contenu annoncé à une date) : jamais devancé d'office par une pièce d'avant raid
+local function isRaidItem(d)
+  if not d then return false end
+  if ns.isStr(d.date) and d.date ~= "" then return true end
+  local z = ns.isStr(d.src) and tonumber(d.src:match("^d:(%-?%d+):"))
+  return z and ns.INSTANCES and ns.INSTANCES[z] == 2 or false
+end
+-- Classement d'un groupe d'emplacements pour une spé (mis en cache) : renvoie le groupe et { list, bestPre }
+local function groupEntry(self, link, key)
   local loc = ns.GetEquipLoc(link)
   if not ns.isStr(loc) or loc == "" then return nil end
   if loc == "INVTYPE_ROBE" then loc = "INVTYPE_CHEST" end
@@ -388,11 +395,12 @@ function ns:SlotRank(link, key, mine)
   -- Classement fixe : ne change qu'avec la spé, les poids ou le jour (contenu ouvert), pas avec ton équipement
   local wv = ns.WEIGHTS_SOURCE or ""
   if not cache or cache.key ~= key or cache.wv ~= wv or cache.day ~= date("%Y-%m-%d") then cache = { key = key, wv = wv, day = date("%Y-%m-%d"), groups = {} }; self._slotRank = cache end
-  local scores = cache.groups[g.key]
-  if not scores then
+  local entry = cache.groups[g.key]
+  if not entry then
     -- Valeur propre de chaque objet pour la spé : ne dépend pas du reste de l'équipement (toucher déjà porté,
     -- bonus d'ensemble), pour que le classement d'un objet reste le même quoi que tu portes
-    scores = {}
+    local scores = {}
+    local bis = (ns.BIS_SETS and ns.BIS_SETS[key]) or {}
     local idx = self:RankIndex()
     local seen = {}
     for l in pairs(g.locs) do
@@ -400,15 +408,47 @@ function ns:SlotRank(link, key, mine)
         if not seen[d.id] then
           seen[d.id] = true
           local sc = self:ScoreItem("wfo:" .. d.id, { profileKey = key, intrinsic = true })
-          if ns.isNum(sc) then scores[#scores + 1] = { id = d.id, s = sc } end
+          if ns.isNum(sc) then scores[#scores + 1] = { id = d.id, s = sc, bis = bis[d.id] and true or false, raid = isRaidItem(d) } end
         end
       end
     end
+    -- Pièces des sets d'avant raid simulés par WoWSims pour cette spé (effets spéciaux et bonus d'ensemble
+    -- compris) : elles valent au moins la meilleure autre pièce hors raid de l'emplacement. Le butin de raid
+    -- reste comparé à sa valeur, pour passer devant quand il est meilleur.
+    local bestPre = 0
+    for _, x in ipairs(scores) do if not x.bis and not x.raid and x.s > bestPre then bestPre = x.s end end
+    for _, x in ipairs(scores) do if x.bis and x.s < bestPre + 0.1 then x.s = bestPre + 0.1 end end
     table.sort(scores, function(a, b) return a.s > b.s end)
-    cache.groups[g.key] = scores
+    entry = { list = scores, bestPre = bestPre }
+    cache.groups[g.key] = entry
   end
+  return g, entry
+end
+-- Valeur de classement d'un objet pour une spé : sa valeur propre, et pour une pièce d'un set simulé par WoWSims,
+-- au moins la meilleure autre pièce hors raid de son emplacement
+function ns:RankScore(link, key)
+  key = key or self:GetProfileKey()
+  local sc = self:ScoreItem(link, { profileKey = key, intrinsic = true })
+  if not ns.isNum(sc) then return nil end
+  local id = ns.GetItemID(link)
+  if id and ns.BIS_SETS and ns.BIS_SETS[key] and ns.BIS_SETS[key][id] then
+    local _, e = groupEntry(self, link, key)
+    if e and sc < e.bestPre + 0.1 then sc = e.bestPre + 0.1 end
+  end
+  return sc
+end
+-- Pièce d'un set simulé par WoWSims pour cette spé
+function ns:IsSimBis(id, key)
+  key = key or self:GetProfileKey()
+  return (ns.BIS_SETS and ns.BIS_SETS[key] and ns.BIS_SETS[key][id]) and true or false
+end
+function ns:SlotRank(link, key)
+  key = key or self:GetProfileKey()
+  local g, entry = groupEntry(self, link, key)
+  if not g then return nil end
+  local scores = entry.list
   if #scores == 0 then return nil end
-  mine = self:ScoreItem(link, { profileKey = key, intrinsic = true })
+  local mine = self:RankScore(link, key)
   if not ns.isNum(mine) then return nil end
   local id = ns.GetItemID(link)
   local rank, total, inList = 1, #scores, false

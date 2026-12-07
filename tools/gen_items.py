@@ -19,7 +19,10 @@ SCHEDULED = [  # contenu annoncé : butin disponible à partir de la date (ident
 # proto.Stat de WoWSims -> clés de stats de l'addon (les bonus d'école de magie ne sont pas des stats d'objet en jeu)
 STAT = {0: "STR", 1: "AGI", 2: "STA", 3: "INT", 13: "SPI", 14: "AP", 15: "RAP", 16: "FAP", 17: "HIT", 18: "CRIT",
         19: "HASTE", 21: "EXP", 22: "DEF", 23: "BLOCK", 24: "BLOCKVAL", 25: "DODGE", 26: "PARRY", 27: "ARMOR",
-        28: "ARMOR", 31: "MP5"}
+        28: "ARMOR", 31: "MP5",
+        # Bonus de dégâts d'une école de magie (arcanes, feu, givre, sacré, nature, ombre) : comptés pour les spés
+        # qui lancent surtout des sorts de cette école (poids des profils, Data.lua)
+        6: "SPARC", 7: "SPFIRE", 8: "SPFROST", 9: "SPHOLY", 10: "SPNAT", 11: "SPSHA"}
 SLOT = {1: "INVTYPE_HEAD", 2: "INVTYPE_NECK", 3: "INVTYPE_SHOULDER", 4: "INVTYPE_CLOAK", 5: "INVTYPE_CHEST",
         6: "INVTYPE_WRIST", 7: "INVTYPE_HAND", 8: "INVTYPE_WAIST", 9: "INVTYPE_LEGS", 10: "INVTYPE_FEET",
         11: "INVTYPE_FINGER", 12: "INVTYPE_TRINKET"}

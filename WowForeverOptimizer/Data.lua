@@ -46,6 +46,7 @@ ns.STAT_ORDER = {
   "HIT", "CRIT", "HASTE", "EXP",
   "DEF", "DODGE", "PARRY", "BLOCK", "BLOCKVAL",
   "MP5", "ARMOR", "DPS", "FAP",
+  "SPARC", "SPFIRE", "SPFROST", "SPHOLY", "SPNAT", "SPSHA",
 }
 
 ns.STAT_LABELS = {
@@ -55,6 +56,8 @@ ns.STAT_LABELS = {
   HIT = "Toucher (par 1 %)", CRIT = "Critique (par 1 %)", HASTE = "Hâte (par 1 %)", EXP = "Expertise (par 1 %)",
   DEF = "Défense", DODGE = "Esquive", PARRY = "Parade", BLOCK = "Blocage", BLOCKVAL = "Valeur de blocage",
   MP5 = "Mana / 5 s", ARMOR = "Armure", DPS = "DPS de l'arme", FAP = "PA en forme farouche",
+  SPARC = "Dégâts des sorts d'arcanes", SPFIRE = "Dégâts des sorts de feu", SPFROST = "Dégâts des sorts de givre",
+  SPHOLY = "Dégâts des sorts du sacré", SPNAT = "Dégâts des sorts de nature", SPSHA = "Dégâts des sorts d'ombre",
 }
 
 -- Ces stats sont pondérées « par 1 % » puis converties en points de score.
@@ -82,6 +85,8 @@ ns.DEFAULT_CAPS = { melee = 8, ranged = 8, spell = 17 }
 --   * SP (puissance des sorts « dégâts et soins ») = 1 pour les soigneurs.
 --   * DPS d'arme = 14 : 14 points de PA ajoutent 1 DPS à l'arme.
 --     Mis à 0 pour les druides farouches (les formes ignorent l'arme) et les lanceurs de sorts.
+--   * Bonus de dégâts d'une école (SPARC, SPFIRE, SPFROST, SPHOLY, SPNAT, SPSHA) : valent la puissance des sorts
+--     pour les spés qui lancent surtout des sorts de cette école (moitié chacune pour les spés à deux écoles).
 local P = {}
 ns.PROFILES = P
 ns.WEIGHTS_SOURCE = "WoWSims Forever via swingtimer.com — build 1.60.1.71139 (2026-12-03)"
@@ -144,11 +149,11 @@ P.PRIEST_DISC = healer{ class = "PRIEST", name = "Prêtre – Discipline",
 P.PRIEST_HOLY = healer{ class = "PRIEST", name = "Prêtre – Sacré",
   w = { HEAL = 1, SP = 1, INT = 4.097, MP5 = 3.5, CRIT = 11.57, SPI = 1.59 } }
 P.PRIEST_SHADOW = caster{ class = "PRIEST", name = "Prêtre – Ombre",
-  w = { SP = 1, SPDMG = 1, INT = 0.261, CRIT = 13.968, HIT = 12.536 } }
+  w = { SP = 1, SPDMG = 1, SPSHA = 1, INT = 0.261, CRIT = 13.968, HIT = 12.536 } }
 
 -- Chaman
 P.SHAMAN_ELE = caster{ class = "SHAMAN", name = "Chaman – Élémentaire",
-  w = { SP = 1, SPDMG = 1, INT = 0.257, CRIT = 10.272, HIT = 13.778 } }
+  w = { SP = 1, SPDMG = 1, SPNAT = 1, INT = 0.257, CRIT = 10.272, HIT = 13.778 } }
 P.SHAMAN_ENH = melee{ class = "SHAMAN", name = "Chaman – Amélioration",
   w = { AP = 1, STR = 2.16, AGI = 1.408, CRIT = 24.704, HIT = 11.459, HASTE = 26.766, DPS = 14 } }
 P.SHAMAN_RESTO = healer{ class = "SHAMAN", name = "Chaman – Restauration",
@@ -156,33 +161,33 @@ P.SHAMAN_RESTO = healer{ class = "SHAMAN", name = "Chaman – Restauration",
 
 -- Mage
 P.MAGE_ARCANE = caster{ class = "MAGE", name = "Mage – Arcanes",
-  w = { SP = 1, SPDMG = 1, INT = 1.04, CRIT = 10.963, HIT = 16.342, SPI = 0.206 } }
+  w = { SP = 1, SPDMG = 1, SPARC = 1, INT = 1.04, CRIT = 10.963, HIT = 16.342, SPI = 0.206 } }
 P.MAGE_ARCANE_FIRE = caster{ class = "MAGE", name = "Mage – Arcanes / Feu",
-  w = { SP = 1, SPDMG = 1, INT = 0.828, CRIT = 12.425, HIT = 18.122, SPI = 0.107 } }
+  w = { SP = 1, SPDMG = 1, SPARC = 0.5, SPFIRE = 0.5, INT = 0.828, CRIT = 12.425, HIT = 18.122, SPI = 0.107 } }
 P.MAGE_FIRE = caster{ class = "MAGE", name = "Mage – Feu",
-  w = { SP = 1, SPDMG = 1, INT = 0.305, CRIT = 11.778, HIT = 17.297 } }
+  w = { SP = 1, SPDMG = 1, SPFIRE = 1, INT = 0.305, CRIT = 11.778, HIT = 17.297 } }
 P.MAGE_FROSTFIRE = caster{ class = "MAGE", name = "Mage – Éclair de givrefeu",
-  w = { SP = 1, SPDMG = 1, INT = 0.265, CRIT = 13.601, HIT = 16.984, SPI = 0.031 } }
+  w = { SP = 1, SPDMG = 1, SPFIRE = 0.5, SPFROST = 0.5, INT = 0.265, CRIT = 13.601, HIT = 16.984, SPI = 0.031 } }
 P.MAGE_FROST = caster{ class = "MAGE", name = "Mage – Givre (Incinération)",
-  w = { SP = 1, SPDMG = 1, INT = 0.246, CRIT = 9.743, HIT = 15.872, SPI = 0.033 } }
+  w = { SP = 1, SPDMG = 1, SPFROST = 1, INT = 0.246, CRIT = 9.743, HIT = 15.872, SPI = 0.033 } }
 P.MAGE_FROST_AM = caster{ class = "MAGE", name = "Mage – Givre (Méditation des Arcanes)",
-  w = { SP = 1, SPDMG = 1, INT = 0.195, CRIT = 9.66, HIT = 16.28, SPI = 0.013 } }
+  w = { SP = 1, SPDMG = 1, SPFROST = 1, INT = 0.195, CRIT = 9.66, HIT = 16.28, SPI = 0.013 } }
 
 -- Démoniste
 P.WARLOCK_AFF = caster{ class = "WARLOCK", name = "Démoniste – Affliction",
-  w = { SP = 1, SPDMG = 1, INT = 0.383, CRIT = 10.087, HIT = 6.203, SPI = 0.009 } }
+  w = { SP = 1, SPDMG = 1, SPSHA = 1, INT = 0.383, CRIT = 10.087, HIT = 6.203, SPI = 0.009 } }
 P.WARLOCK_SMRUIN = caster{ class = "WARLOCK", name = "Démoniste – SM / Ruine",
-  w = { SP = 1, SPDMG = 1, INT = 0.453, CRIT = 13.094, HIT = 11.168, SPI = 0.119 } }
+  w = { SP = 1, SPDMG = 1, SPSHA = 1, INT = 0.453, CRIT = 13.094, HIT = 11.168, SPI = 0.119 } }
 P.WARLOCK_DEMO = caster{ class = "WARLOCK", name = "Démoniste – Démonologie (Marque de l'ombre)",
-  w = { SP = 1, SPDMG = 1, INT = 0.525, CRIT = 12.016, HIT = 13.421, SPI = 0.129 } }
+  w = { SP = 1, SPDMG = 1, SPSHA = 1, INT = 0.525, CRIT = 12.016, HIT = 13.421, SPI = 0.129 } }
 P.WARLOCK_DEMO_FIRE = caster{ class = "WARLOCK", name = "Démoniste – Démonologie (Marque du feu)",
-  w = { SP = 1, SPDMG = 1, INT = 0.503, CRIT = 7.743, HIT = 12.498, SPI = 0.082 } }
+  w = { SP = 1, SPDMG = 1, SPFIRE = 1, INT = 0.503, CRIT = 7.743, HIT = 12.498, SPI = 0.082 } }
 P.WARLOCK_DESTRO = caster{ class = "WARLOCK", name = "Démoniste – Destruction",
-  w = { SP = 1, SPDMG = 1, INT = 0.374, CRIT = 10.066, HIT = 13.028, SPI = 0.135 } }
+  w = { SP = 1, SPDMG = 1, SPSHA = 0.5, SPFIRE = 0.5, INT = 0.374, CRIT = 10.066, HIT = 13.028, SPI = 0.135 } }
 
 -- Druide
 P.DRUID_BALANCE = caster{ class = "DRUID", name = "Druide – Équilibre",
-  w = { SP = 1, SPDMG = 1, INT = 0.185, CRIT = 9.213, HIT = 10.327 } }
+  w = { SP = 1, SPDMG = 1, SPNAT = 0.5, SPARC = 0.5, INT = 0.185, CRIT = 9.213, HIT = 10.327 } }
 P.DRUID_FERAL = melee{ class = "DRUID", name = "Druide – Farouche (chat)",
   w = { AP = 1, FAP = 1, STR = 2.4, AGI = 2.599, CRIT = 27.36, HIT = 22.023, HASTE = 6.004 } }
 P.DRUID_BEAR = tank{ class = "DRUID", name = "Druide – Farouche (ours, menace)",

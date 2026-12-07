@@ -12,6 +12,7 @@
 Data.lua
 SetsData.lua
 ItemsData.lua
+BisData.lua
 InstQuestsData.lua
 RepReqsData.lua
 NpcNamesFR.lua

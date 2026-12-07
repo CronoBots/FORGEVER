@@ -19,8 +19,9 @@ for _, key in ipairs(ns:ClassProfileKeys()) do
     local rows = {}
     for _, id in ipairs(sample) do
       local link = "wfo:" .. id
-      -- Le rang est la valeur propre de l'objet (sans le toucher déjà porté ni les ensembles)
-      local shown = ns:ScoreItem(link, { profileKey = key, intrinsic = true })
+      -- Le rang suit la valeur de classement : valeur propre de l'objet (sans le toucher déjà porté ni les ensembles),
+      -- relevée pour les pièces des sets simulés par WoWSims (au moins la meilleure autre pièce hors raid)
+      local shown = ns:RankScore(link, key)
       local r, total, label, best = ns:SlotRank(link, key)
       if ns.isNum(shown) and r then
         checked = checked + 1
