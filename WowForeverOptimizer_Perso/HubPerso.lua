@@ -711,7 +711,15 @@ PAGE_FUNCS.talents = function()
     hub.scroll:Hide()
     for _, r in ipairs(hub.rows) do r:Hide() end
     hub.talGrid:Show()
+    hub.talGrid.buildRole = cur.role
     drawTalentGrid(hub.talGrid, trees, want)
+    -- Résumé de l'arbre complet choisi : points par arbre et talents ultimes visés
+    local parts = {}
+    for ti, t in ipairs(trees) do
+      local pts = hub.talGrid.treePts[ti] or 0
+      if pts > 0 then parts[#parts + 1] = t.name .. " " .. pts end
+    end
+    hub.pageSub:SetText(hub.pageSub:GetText() .. "\n|cff9a9a9a" .. table.concat(parts, " · ") .. " · survol d'un talent : pourquoi il est pris (ou non) dans ce build.|r")
     return
   end
 

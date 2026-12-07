@@ -944,6 +944,7 @@ local function buildTalentGrid(f)
   g:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
   g:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", 0, 0)
   g.panels, g.buttons, g.lines = {}, {}, {}
+  g.buildRole, g.treePts, g.treeRank = false, {}, {}
   for i = 1, 3 do
     local p = CreateFrame("Frame", nil, g)
     p.bg = p:CreateTexture(nil, "BACKGROUND")
@@ -956,6 +957,62 @@ local function buildTalentGrid(f)
   end
   g:Hide()
   return g
+end
+
+-- Explication d'un talent selon le build choisi : pris ou non, pour quel usage, et sa place dans l'arbre.
+-- Les « étiquettes » viennent du texte de chaque talent (JcJ, contrôle, survie, tank, soin, mana, confort, montée…).
+local ROLE_LABEL = { group = "les dégâts en groupe et en raid", heal = "les soins en groupe", tank = "le tank", level = "la montée de niveau", pvp = "le JcJ" }
+local ROLE_IN = { group = "en groupe et en raid", heal = "pour un soigneur", tank = "pour un tank", level = "en montée de niveau", pvp = "en JcJ" }
+local function talentTags(why)
+  local w = (why or ""):lower()
+  local t = {}
+  local function has(...) for _, k in ipairs({ ... }) do if w:find(k, 1, true) then return true end end end
+  t.pvp = has("jcj")
+  t.cc = has("contrôle", "étourdi", "immobilis", "silence", "neutralise", "désoriente", "ralenti", "assommer", "cécité", "interrupt")
+  t.surv = has("survie", "esquive", "parade", "armure", "moins de dégâts reçus", "vie maximale", "+10 % de vie", "endurance")
+  t.tank = has("tank", "menace", "défense", "blocage", "bouclier")
+  t.heal = has("soign", "soins")
+  t.mana = has("mana", "moins cher", "coûte moins", "endurance du soigneur", "économie")
+  t.comfort = has("confort", "déplacement", "portée", "plus rapide en félin", "vitesse de déplacement", "mobilité")
+  t.level = has("montée de niveau", "solo", "victime")
+  t.dps = has("gain direct", "dégâts", "critique", "hâte", "vitesse d'attaque", "puissance d'attaque", "toucher", "agilité", "force")
+  t.capstone = has("talent ultime")
+  t.group = has("groupe", "raid")
+  return t
+end
+function ns.TalentWhyContext(why, role, want, max, treePts, treeRank, isLast)
+  local tags = talentTags(why)
+  local usage = ROLE_LABEL[role or ""] or "cet usage"
+  local inUse = ROLE_IN[role or ""] or "pour cet usage"
+  local tree = treeRank == 1 and ("Arbre principal du build (" .. treePts .. " points).")
+    or (treePts > 0 and ("Arbre d'appoint du build (" .. treePts .. " points).") or "")
+  if want and want > 0 then
+    local head
+    if tags.capstone or isLast then
+      head = "Talent ultime de cet arbre : c'est pour lui que le build y met " .. treePts .. " points."
+      tree = ""
+    elseif (role == "pvp" and (tags.pvp or tags.cc or tags.surv or tags.dps)) or (role == "tank" and (tags.tank or tags.surv))
+      or (role == "heal" and (tags.heal or tags.mana)) or (role == "level" and (tags.level or tags.mana or tags.dps or tags.surv))
+      or (role == "group" and (tags.dps or tags.group or tags.mana)) then
+      head = "Pris pour " .. usage .. "."
+    elseif tags.comfort or tags.pvp or tags.cc then
+      head = "Pris surtout pour débloquer la rangée suivante (5 points par rangée) : son effet compte peu " .. inUse .. "."
+    else
+      head = "Pris pour " .. usage .. "."
+    end
+    if max and want < max then head = head .. " " .. want .. "/" .. max .. " seulement : les autres points rapportent plus ailleurs." end
+    return head .. (tree ~= "" and (" " .. tree) or "")
+  end
+  if (treePts or 0) == 0 then return "Pas pris : ce build ne met aucun point dans cet arbre." end
+  local why2
+  if tags.pvp and role ~= "pvp" then why2 = "surtout utile en JcJ"
+  elseif tags.tank and role ~= "tank" then why2 = "sert surtout au tank"
+  elseif tags.heal and role ~= "heal" and not tags.dps then why2 = "sert surtout au soigneur"
+  elseif tags.level and role ~= "level" then why2 = "utile surtout en montée de niveau"
+  elseif tags.comfort then why2 = "confort, sans gain " .. inUse
+  elseif tags.cc and role ~= "pvp" then why2 = "contrôle, peu utile " .. inUse
+  else why2 = "les points vont à des talents plus rentables " .. inUse end
+  return "Pas pris : " .. why2 .. "."
 end
 
 local function talentButton(g, i)
@@ -977,14 +1034,19 @@ local function talentButton(g, i)
     if not shown then GameTooltip:AddLine(e.name, 1, 1, 1) end
     GameTooltip:AddLine(" ")
     if self.whyTalent then
-      GameTooltip:AddLine("Pourquoi : " .. self.whyTalent, 0.55, 0.85, 1, true)
+      GameTooltip:AddLine((self.grid.cmp and "À quoi il sert : " or "Pourquoi : ") .. self.whyTalent, 0.55, 0.85, 1, true)
       GameTooltip:AddLine(" ")
     end
     local cmp = self.grid.cmp
     if cmp then
       local want = cmp[e] or 0
       GameTooltip:AddLine(string.format("Toi : %d/%d · build : %d/%d", e.rank, e.max, want, e.max), 1, 0.82, 0)
-      if want == 0 then GameTooltip:AddLine("Pas pris dans ce build : les points vont à des talents plus utiles pour cet usage.", 0.6, 0.6, 0.6, true) end
+      local g2 = self.grid
+      local lastTier = 0
+      for _, o in ipairs(self.tree and self.tree.talents or {}) do if o.tier > lastTier then lastTier = o.tier end end
+      local ctx = ns.TalentWhyContext(self.whyTalent, g2.buildRole, want, e.max, (g2.treePts and g2.treePts[self.treeIndex]) or 0,
+        (g2.treeRank and g2.treeRank[self.treeIndex]) or 3, e.tier == lastTier)
+      GameTooltip:AddLine(ctx, want > 0 and 0.3 or 0.75, want > 0 and 1 or 0.75, want > 0 and 0.45 or 0.75, true)
       if want > e.rank then GameTooltip:AddLine(string.format("À prendre : %d point(s)", want - e.rank), 0.3, 1, 0.4)
       elseif e.rank > want then GameTooltip:AddLine(string.format("En trop par rapport au build : %d point(s)", e.rank - want), 1, 0.4, 0.4) end
     else
@@ -1013,6 +1075,20 @@ end
 -- cmp (facultatif) : rang visé par talent (build conseillé) ; l'arbre montre alors tes rangs face au build
 local function drawTalentGrid(g, trees, cmp)
   g.cmp = cmp or false
+  -- Points du build par arbre, et ordre des arbres (1 = principal)
+  g.treePts, g.treeRank = {}, {}
+  if cmp then
+    for ti2, t2 in ipairs(trees) do
+      local n2 = 0
+      for _, e2 in ipairs(t2.talents) do n2 = n2 + (cmp[e2] or 0) end
+      g.treePts[ti2] = n2
+    end
+    for ti2 in ipairs(trees) do
+      local r2 = 1
+      for tj, n3 in pairs(g.treePts) do if tj ~= ti2 and n3 > g.treePts[ti2] then r2 = r2 + 1 end end
+      g.treeRank[ti2] = r2
+    end
+  end
   for _, b in ipairs(g.buttons) do b:Hide() end
   for _, l in ipairs(g.lines) do l:Hide() end
   local W = g:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W - 16 end
@@ -1081,7 +1157,7 @@ local function drawTalentGrid(g, trees, cmp)
       for _, e in ipairs(t.talents) do
         nb = nb + 1
         local b = talentButton(g, nb)
-        b.e, b.tree = e, t
+        b.e, b.tree, b.treeIndex = e, t, ti
         -- « Pourquoi » de ce talent : sa place dans l'arbre (rangée puis colonne), comme les builds conseillés
         if not t._order then
           local sorted = {}
