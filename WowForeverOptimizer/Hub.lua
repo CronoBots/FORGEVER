@@ -732,7 +732,7 @@ local function makeSlot(parent, slot, side)
 end
 
 -- Arbres de talents dessinés comme dans le jeu : trois colonnes, icônes placées par palier et colonne,
--- flèches des prérequis, rang prévu / maximum. Clic : +1 point prévu · clic droit : -1.
+-- flèches des prérequis, rang prévu / maximum. Clic : +1 point prévu · clic droit : −1.
 local TREE_TINT = { { 0.10, 0.16, 0.30 }, { 0.22, 0.17, 0.30 }, { 0.10, 0.24, 0.22 } }
 local function buildTalentGrid(f)
   local g = CreateFrame("Frame", nil, f.body)
@@ -772,7 +772,7 @@ local function talentButton(g, i)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(string.format("Appris %d/%d · prévu %d/%d", e.rank, e.max, ns:PlannedRank(e), e.max), 1, 0.82, 0)
     if self.why then GameTooltip:AddLine(self.why, 0.6, 0.6, 0.6, true) end
-    GameTooltip:AddLine("Clic : +1 point prévu · clic droit : -1", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine("Clic : +1 point prévu · clic droit : −1", 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1513,9 +1513,8 @@ PAGE_FUNCS.home = function()
   hub.pageTitle:SetText("Accueil")
   hub.pageSub:SetText(profile.name .. " · niveau " .. (UnitLevel("player") or "?") .. " · " .. (ns.ITEMS_COUNT or 0) .. " objets du jeu analysés")
   clearToolbar()
-  toolButton(1, "Équiper le meilleur (sacs)", 170, function() ns:EquipBest() end)
-  toolButton(2, "Enregistrer le set", 130, function() ns:SaveEquipmentSet() end)
-  toolButton(3, "Ouvrir le guide", 110, function() ns:ShowGuide() end)
+  toolButton(1, "Équiper le meilleur", 170, function() ns:EquipBest() end)
+  toolButton(2, "Enregistrer l'ensemble", 130, function() ns:SaveEquipmentSet() end)
   local bags = ns:ComputeBestSet()
   local tiles = {
     { string.format("%.0f %%", p.pct), "Vers le meilleur possible", "Interface\\Icons\\Spell_ChargePositive", p.pct },
@@ -1603,7 +1602,7 @@ PAGE_FUNCS.gear = function()
   hub.pageSub:SetText("Clic sur un emplacement : enchantement et meilleure amélioration. Glisse le personnage pour le tourner.")
   clearToolbar()
   toolButton(1, "Équiper le meilleur", 140, function() ns:EquipBest() end)
-  toolButton(2, "Enregistrer le set", 130, function() ns:SaveEquipmentSet() end)
+  toolButton(2, "Enregistrer l'ensemble", 130, function() ns:SaveEquipmentSet() end)
   hub.scroll:Hide()
   for _, r in ipairs(hub.rows) do r:Hide() end
   hub.armory:Show()
@@ -1653,7 +1652,7 @@ PAGE_FUNCS.upgrades = function()
   local slotFilter = hub.filterSlot
   hub.pageTitle:SetText("Améliorations")
   hub.pageSub:SetText((slotFilter and ("Emplacement : " .. (ns.SLOT_NAMES[slotFilter] or "") .. " · ") or "") ..
-    "Toutes les améliorations disponibles pour ta classe, ta faction et ton niveau, de la plus forte à la plus faible.")
+    "De la plus forte à la plus faible, pour ta classe, ta faction et ton niveau.")
   clearToolbar()
   for i, c in ipairs(CATEGORIES) do
     toolButton(i, c[2], c[1] == "all" and 44 or (#c[2] * 7 + 16), function() hub.category = c[1]; resetScroll(); ns:ShowHub("upgrades") end, hub.category == c[1])
@@ -1698,7 +1697,7 @@ PAGE_FUNCS.upgrades = function()
       end
     end
   end
-  showRows(list, "Aucune amélioration dans cette catégorie.")
+  showRows(list, "Rien dans cette catégorie. Essaie « Tout » ou un autre emplacement.")
 end
 
 -- Budgets proposés (en pièces d'or) ; 0 = sans limite
@@ -1724,13 +1723,13 @@ PAGE_FUNCS.ah = function()
     ns.db.ahSort = byValue and "gain" or "value"; resetScroll(); ns:ShowHub("ah")
   end)
   toolButton(4, "Bonnes affaires", 110, function() ns.db.ahDeals = not ns.db.ahDeals; resetScroll(); ns:ShowHub("ah") end, ns.db.ahDeals)
-  toolButton(5, "Marchand ou HV ?", 120, function() hub.ahVendor = not hub.ahVendor; resetScroll(); ns:ShowHub("ah") end, hub.ahVendor and true or false)
+  toolButton(5, "Comparer marchand / HV", 120, function() hub.ahVendor = not hub.ahVendor; resetScroll(); ns:ShowHub("ah") end, hub.ahVendor and true or false)
   if ns.ahStatus then toolButton(6, ns.ahStatus, 200, function() end) end
   if hub.ahVendor then
     -- Comparaison marchand / hôtel des ventes : achat, revente, et où vendre ce que tu as dans tes sacs
     local M = ns.MoneyText
     local resale, cheaper, bags = ns:PriceCompareList()
-    hub.pageSub:SetText("Prix marchand (noté à chaque visite) et rachat par le marchand, comparés au prix de l'HV après sa commission de 5 %.")
+    hub.pageSub:SetText("Prix marchand comparé à l'HV (après la commission de 5 %).")
     local vl = {}
     local function vrow(c, right, right2, color)
       local adv = table.concat(c.advice or {}, " ")
@@ -1783,7 +1782,7 @@ PAGE_FUNCS.ah = function()
     if i > 200 then break end
     list[#list + 1] = row(x)
   end
-  showRows(list, (t and t > 0) and "Aucune amélioration en vente au dernier scan." or "Pas encore de scan.")
+  showRows(list, (t and t > 0) and "Aucune amélioration en vente au dernier scan." or "Pas encore de scan. Ouvre l'hôtel des ventes puis clique sur « Scanner ».")
 end
 
 PAGE_FUNCS.wish = function()
@@ -1800,7 +1799,7 @@ PAGE_FUNCS.wish = function()
       right2 = pct and string.format("%+.0f %%", pct) or "", pct = pct, _g = diff or -1e9 }
   end
   table.sort(list, function(a, b) return a._g > b._g end)
-  showRows(list, "Ta liste de souhaits est vide.")
+  showRows(list, "Ta liste est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.")
 end
 
 PAGE_FUNCS.progress = function()
@@ -1814,7 +1813,7 @@ end
 PAGE_FUNCS.trainer = function()
   local now, soon, cost, petNow = ns:TrainerList(6)
   hub.pageTitle:SetText("Maître de classe")
-  hub.pageSub:SetText(#now > 0 and string.format("%d sort%s à apprendre maintenant pour %s (prix de base : les réductions de réputation s'appliquent chez le maître).",
+  hub.pageSub:SetText(#now > 0 and string.format("%d sort%s à apprendre pour %s (avant réduction de réputation).",
     #now, #now > 1 and "s" or "", ns.MoneyText(cost)) or (#soon > 0 and "Rien à apprendre pour l'instant. Les prochains sorts sont listés ci-dessous."
     or "Tu connais tous les sorts de ta classe disponibles chez le maître."))
   clearToolbar()
@@ -1851,7 +1850,7 @@ local function PAGE_CRAFT_COSTS(cur, btn)
   local fold = ns.Fold or string.lower
   local open = ns:IsAHOpen()
   local scanning = ns.IsReagentScanning and ns:IsReagentScanning()
-  local b = toolButton(btn, scanning and "Recherche en cours…" or "Prix des composants (HV)", 150, function() ns:ScanReagentPrices() end)
+  local b = toolButton(btn, scanning and "Scan en cours…" or "Prix des composants (HV)", 150, function() ns:ScanReagentPrices() end)
   if b.SetUsable then b:SetUsable(open and not scanning) end
   local recipes = {}
   for key, r in pairs(ns:CraftDB()) do
@@ -1999,7 +1998,7 @@ PAGE_FUNCS.profs = function()
         list[#list + 1] = { title = g.t.name .. "  |cff9d9d9d" .. (g.t.sub or "") .. "|r", quality = 1, noWish = true,
           icon = "Interface\\Icons\\INV_Misc_Map_01", titleColor = { 1, 0.82, 0 },
           sub = ns:TrainerPlace(g.t) .. (g.sure and " · |cff40ff40vu chez lui|r" or " · |cff9d9d9dd'après son rang|r") .. (#alts > 0 and (" · aussi : " .. table.concat(alts, ", ")) or ""),
-          right2 = "clic : repère", onClick = function() ns:TrainerWaypoint(g.t) end }
+          right2 = "clic : placer un repère", onClick = function() ns:TrainerWaypoint(g.t) end }
       else
         list[#list + 1] = { header = "À apprendre (maître introuvable pour ton camp)", count = #g.rows }
       end
@@ -2018,7 +2017,7 @@ PAGE_FUNCS.talents = function()
   local trees = ns:TalentTrees()
   hub.pageTitle:SetText("Talents")
   clearToolbar()
-  if #trees == 0 then hub.pageSub:SetText(""); showText("Le jeu n'a pas encore donné tes arbres de talents (ouvre la fenêtre des talents une fois, puis reviens).") return end
+  if #trees == 0 then hub.pageSub:SetText(""); showText("Arbres de talents pas encore reçus. Ouvre la fenêtre des talents du jeu une fois, puis reviens.") return end
   local builds = ns:ClassBuilds()
   if hub.talTab ~= "builds" then hub.talTab = "trees" end
   local n = 0
@@ -2036,7 +2035,7 @@ PAGE_FUNCS.talents = function()
     local cur
     for _, bd in ipairs(builds) do if bd.key == chosenKey then cur = bd end end
     cur = cur or builds[1]
-    hub.pageSub:SetText(string.format("%d points à placer (niveau %d). Clic : détail d'un build · bouton « Suivre » : remplit ton plan.", budget, UnitLevel("player") or 0))
+    hub.pageSub:SetText(string.format("%d points à placer (niv. %d). Clic : détail d'un build · « Suivre ce build » remplit ton plan.", budget, UnitLevel("player") or 0))
     list[#list + 1] = { header = "Builds pour ta classe (ta spécialisation en premier)", count = #builds }
     for _, bd in ipairs(builds) do
       local pct = ns:BuildMatch(bd, trees)
@@ -2075,7 +2074,7 @@ PAGE_FUNCS.talents = function()
     return
   end
 
-  hub.pageSub:SetText(string.format("Plan : %d / %d points. Clic : +1 point prévu · clic droit : -1. %s", total, budget,
+  hub.pageSub:SetText(string.format("Plan : %d / %d points. Clic : +1 point prévu · clic droit : −1. %s", total, budget,
     nxt[1] and ("Prochain point à mettre : " .. nxt[1].e.name .. " (" .. nxt[1].tree.name .. ").") or "Ton personnage suit déjà le plan."))
   if hub.talTab == "trees" then
     hub.scroll:Hide()
@@ -2122,7 +2121,7 @@ PAGE_FUNCS.pet = function()
       for _, sp in ipairs(s.spells) do list[#list + 1] = { spellID = sp.id, title = sp.name .. (sp.rank and (" (" .. sp.rank .. ")") or ""), quality = 1, icon = sp.icon or (sp.id and ns:SpellIcon(sp.id)) or "Interface\\Icons\\Ability_Hunter_Pet_Bear", noWish = true } end
     end
   else
-    hub.pageSub:SetText("Aucun familier appelé.")
+    hub.pageSub:SetText("Aucun familier appelé : appelle-le pour voir son état.")
   end
   -- Techniques à apprendre chez le dresseur de familiers (données du maître de classe)
   local _, _, _, petNow, petCost = ns:TrainerList(0)
@@ -2178,7 +2177,7 @@ PAGE_FUNCS.pvp = function()
     local t = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1 "):reverse()
     return (t:gsub("^ ", ""))
   end
-  hub.pageSub:SetText(p.rank > 0 and string.format("Rang %d%s. Les points de rang font monter ton rang ; l'honneur sert à acheter (il ne fait pas monter le rang).",
+  hub.pageSub:SetText(p.rank > 0 and string.format("Rang %d%s. Les points de rang font monter le rang ; l'honneur sert à acheter.",
     p.rank, ns.isStr(p.rankName) and (" · " .. p.rankName) or "") or "Pas encore de rang. Chaque victoire honorable rapporte de l'honneur et des points de rang.")
   clearToolbar()
   local list = {}
@@ -2250,7 +2249,7 @@ PAGE_FUNCS.pvp = function()
         sub = m.rank > 0 and ("rang " .. m.rank .. " · " .. (ns:PvPRankTitle(m.rank, p.horde) or "")) or "sans rang", right = int(m.hk), right2 = "victoires" }
     end
   end
-  showRows(list, "Aucune donnée JcJ.")
+  showRows(list, "Aucune donnée JcJ : ouvre l'onglet JcJ du personnage une fois.")
 end
 
 PAGE_FUNCS.attune = function()
@@ -2393,7 +2392,7 @@ end
 ---------------------------------------------------------------------------
 PAGE_FUNCS.lookup = function()
   hub.pageTitle:SetText("Recherche")
-  hub.pageSub:SetText("Tous les objets équipables du jeu (nom anglais, ou français s'il est déjà connu) : où les obtenir et ce qu'ils te rapportent.")
+  hub.pageSub:SetText("Tous les objets équipables : où les obtenir et ce qu'ils te rapportent.")
   clearToolbar()
   hub.lookMine = hub.lookMine == nil and true or hub.lookMine
   toolButton(1, "Seulement pour moi", 140, function() hub.lookMine = not hub.lookMine; resetScroll(); ns:ShowHub("lookup") end, hub.lookMine)
@@ -2667,7 +2666,7 @@ local function memberSheet(name)
   list[#list + 1] = { header = "Équipement", count = gear and count or nil }
   if not gear then
     list[#list + 1] = { title = "Pas encore partagé", quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark",
-      sub = "L'équipement est partagé à partir de la version 3.5 de l'addon." }
+      sub = "Ce membre doit mettre l'addon à jour pour partager son équipement." }
   else
     for _, slot in ipairs(SHEET_SLOTS) do
       local g = gear[slot]
@@ -3117,7 +3116,7 @@ end
 PAGE_FUNCS.upcoming = function()
   clearToolbar()
   hub.pageTitle:SetText("À venir")
-  hub.pageSub:SetText("Objets des prochaines mises à jour que ta classe pourra porter, avec leur gain pour ta spé (comparé à ce que tu portes).")
+  hub.pageSub:SetText("Objets des prochaines mises à jour que ta classe pourra porter, avec leur gain.")
   toolButton(1, "Seulement mes améliorations", 180, function() hub.upMine = not hub.upMine; resetScroll(); ns:ShowHub("upcoming") end, hub.upMine)
   local list = {}
   local cur, n = nil, 0
@@ -3164,7 +3163,7 @@ PAGE_FUNCS.rares = function()
     local rares = ns:RareList(hub.rareTab)
     local total = 0
     for _ in pairs(ns.RARES_DB or {}) do total = total + 1 end
-    hub.pageSub:SetText(string.format("%d rares sur %d dans la base. Clic : butin et positions · le repère se place sur ta carte. En vert : ce qui t'améliore.", #rares, total))
+    hub.pageSub:SetText(string.format("%d rares sur %d. Clic : butin, positions et repère sur la carte. En vert : ce qui t'améliore.", #rares, total))
     local log = ns:RareLog()
     local list, lastZone = {}, nil
     for _, r in ipairs(rares) do
@@ -3214,7 +3213,7 @@ PAGE_FUNCS.rares = function()
     showRows(list, hub.rareTab == "zone" and "Aucun rare connu sur cette carte. Essaie « Mon niveau » ou « Tous »." or "Aucun rare.")
     return
   end
-  hub.pageSub:SetText("Alerte, son et crâne dès qu'un rare apparaît ; ta guilde reçoit l'alerte avec la position. Liste : du plus récent au plus ancien.")
+  hub.pageSub:SetText("Rares vus, du plus récent au plus ancien. Ta guilde reçoit tes alertes avec la position.")
   local rows = {}
   for key, r in pairs(ns:RareLog()) do rows[#rows + 1] = { key = key, r = r } end
   table.sort(rows, function(a, b) return (a.r.t or 0) > (b.r.t or 0) end)
