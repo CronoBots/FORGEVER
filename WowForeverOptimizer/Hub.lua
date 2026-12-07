@@ -746,20 +746,21 @@ local function makeSlot(parent, slot, side)
   b.glow = b:CreateTexture(nil, "BACKGROUND"); b.glow:SetTexture(MEDIA .. "glow"); b.glow:SetSize(76, 76); b.glow:SetPoint("CENTER"); b.glow:Hide()
   b.border = b:CreateTexture(nil, "BORDER"); b.border:SetTexture(WHITE); b.border:SetAllPoints()
   b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 1, -1); b.icon:SetPoint("BOTTOMRIGHT", -1, 1); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  b.ilvl = text(b, "GameFontHighlightSmall", 10, "bold"); b.ilvl:SetPoint("BOTTOMRIGHT", -2, 2); b.ilvl:SetJustifyH("RIGHT")
+  b.ilvl = text(b, "GameFontHighlightSmall", 10, "bold"); b.ilvl:SetPoint("TOPRIGHT", -2, -2); b.ilvl:SetJustifyH("RIGHT")
   b.dot = b:CreateTexture(nil, "OVERLAY"); b.dot:SetTexture(MEDIA .. "circle"); b.dot:SetSize(10, 10); b.dot:SetPoint("TOPLEFT", -3, 3)
   b.dot:SetVertexColor(1, 0.25, 0.25); b.dot:Hide()
   -- Gain possible, du côté du personnage
   -- Case d'enchantement à côté de la pièce (icône de l'enchantement, « + » s'il manque), comme une armurerie
   local e = CreateFrame("Button", nil, parent.over or parent)
-  e:SetSize(22, 22)
-  e.bg = e:CreateTexture(nil, "BACKGROUND"); e.bg:SetAllPoints(); e.bg:SetTexture(WHITE); e.bg:SetVertexColor(0.05, 0.06, 0.08, 0.9)
-  e.edge = e:CreateTexture(nil, "BORDER"); e.edge:SetPoint("TOPLEFT", -1, 1); e.edge:SetPoint("BOTTOMRIGHT", 1, -1); e.edge:SetTexture(WHITE)
+  e:SetSize(20, 20)
+  -- Contour fin (couche du dessous, 1 px plus grande) puis fond sombre par-dessus : une case, pas un carré plein
+  e.edge = e:CreateTexture(nil, "BACKGROUND", nil, 0); e.edge:SetPoint("TOPLEFT", -1, 1); e.edge:SetPoint("BOTTOMRIGHT", 1, -1); e.edge:SetTexture(WHITE)
+  e.bg = e:CreateTexture(nil, "BACKGROUND", nil, 1); e.bg:SetAllPoints(); e.bg:SetTexture(WHITE); e.bg:SetVertexColor(0.06, 0.07, 0.09, 0.95)
   e.icon = e:CreateTexture(nil, "ARTWORK"); e.icon:SetAllPoints(); e.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  e.plus = text(e, "GameFontHighlight", 14, "bold"); e.plus:SetPoint("CENTER", 0, 1); e.plus:SetText("+")
-  if side == "left" then e:SetPoint("BOTTOMLEFT", b, "BOTTOMRIGHT", 6, 0)
-  elseif side == "right" then e:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", -6, 0)
-  else e:SetPoint("BOTTOM", b, "TOP", 0, 6) end
+  e.plus = text(e, "GameFontHighlight", 12, "bold"); e.plus:SetPoint("CENTER", 0, 1); e.plus:SetText("+")
+  if side == "left" then e:SetPoint("LEFT", b, "RIGHT", 6, 0)
+  elseif side == "right" then e:SetPoint("RIGHT", b, "LEFT", -6, 0)
+  else e:SetPoint("BOTTOM", b, "TOP", 0, 5) end
   e:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(self.title or "", 1, 1, 1)
@@ -772,10 +773,11 @@ local function makeSlot(parent, slot, side)
   e:Hide()
   b.ench = e
   -- Sur un calque au-dessus du personnage 3D (son arme passait par-dessus les pourcentages)
-  b.gain = text(parent.over or parent, "GameFontHighlightSmall", 11, "bold")
-  if side == "left" then b.gain:SetPoint("LEFT", b, "RIGHT", 34, 0)
-  elseif side == "right" then b.gain:SetPoint("RIGHT", b, "LEFT", -34, 0); b.gain:SetJustifyH("RIGHT")
-  else b.gain:SetPoint("TOP", b, "BOTTOM", 0, -3); b.gain:SetJustifyH("CENTER") end
+  -- Gain possible : petit, en bas de la pièce (comme la fiche du jeu), pour laisser la place au personnage
+  b.gainBg = b:CreateTexture(nil, "OVERLAY", nil, 1); b.gainBg:SetTexture(WHITE); b.gainBg:SetVertexColor(0, 0, 0, 0.7)
+  b.gainBg:SetPoint("BOTTOMLEFT", 1, 1); b.gainBg:SetPoint("BOTTOMRIGHT", -1, 1); b.gainBg:SetHeight(12); b.gainBg:Hide()
+  b.gain = text(b, "GameFontHighlightSmall", 10, "bold")
+  b.gain:SetPoint("BOTTOM", b, "BOTTOM", 0, 2); b.gain:SetJustifyH("CENTER")
   local ok, _, tex = pcall(GetInventorySlotInfo, SLOT_FRAME[slot])
   b.emptyTex = (ok and tex) or "Interface\\Icons\\INV_Misc_QuestionMark"
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -984,14 +986,14 @@ local function buildArmory(f)
   a:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", -(DETAIL_W + DETAIL_GAP), 0)
   -- Décor du personnage : fond de la cabine d'essayage du jeu selon la race (repli : aucun)
   a.backdrop = a:CreateTexture(nil, "BACKGROUND", nil, -2)
-  a.backdrop:SetPoint("TOPLEFT", 52, -18); a.backdrop:SetPoint("BOTTOMRIGHT", -52, 46)
+  a.backdrop:SetPoint("TOPLEFT", 72, -18); a.backdrop:SetPoint("BOTTOMRIGHT", -72, 50)
   a.backdropShade = a:CreateTexture(nil, "BACKGROUND", nil, -1)
   a.backdropShade:SetAllPoints(a.backdrop); a.backdropShade:SetTexture(WHITE)
   a.halo = a:CreateTexture(nil, "BACKGROUND"); a.halo:SetTexture(MEDIA .. "glow"); a.halo:SetSize(330, 330); a.halo:SetPoint("CENTER", 0, 10)
   a.floor = a:CreateTexture(nil, "BACKGROUND", nil, 1); a.floor:SetTexture(MEDIA .. "glow"); a.floor:SetSize(220, 44); a.floor:SetPoint("BOTTOM", 0, 52)
   a.floor:SetVertexColor(0, 0, 0, 0.6)
   local m = CreateFrame("DressUpModel", nil, a)
-  m:SetPoint("TOPLEFT", 60, -24); m:SetPoint("BOTTOMRIGHT", -60, 56)
+  m:SetPoint("TOPLEFT", 72, -20); m:SetPoint("BOTTOMRIGHT", -72, 52)
   m:EnableMouse(true)
   m.facing = 0
   -- Glisser pour tourner le personnage
@@ -1080,9 +1082,9 @@ local function updateArmory()
       e:Hide()
     end
     local up = best[slot]
-    if locked then b.gain:SetText("verrouillé"); b.gain:SetTextColor(rgb(s.muted))
-    elseif up then b.gain:SetText(string.format("+%.0f %%", up.pct)); b.gain:SetTextColor(0.3, 1, 0.4)
-    else b.gain:SetText("") end
+    if locked then b.gain:SetText("verr."); b.gain:SetTextColor(rgb(s.muted)); b.gainBg:Show()
+    elseif up then b.gain:SetText(string.format("+%.0f%%", up.pct)); b.gain:SetTextColor(0.3, 1, 0.4); b.gainBg:Show()
+    else b.gain:SetText(""); b.gainBg:Hide() end
     if hub.selKey == "slot:" .. slot then b.glow:SetVertexColor(acc[1], acc[2], acc[3], 0.55); b.glow:Show() else b.glow:Hide() end
   end
   a.halo:SetVertexColor(acc[1], acc[2], acc[3], 0.12)
