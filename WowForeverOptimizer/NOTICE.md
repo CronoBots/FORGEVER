@@ -10,6 +10,7 @@ Copyright (c) 2026 Vincent (CronoBots).
   Utilisés selon les conditions GPL-3 indiquées par l'équipe Questie (voir le LICENSE.md de QuestieDB).
   Questie et son logo ne sont pas utilisés ; Forever Optimizer n'est pas un projet de l'équipe Questie.
 - **Maîtres de métier (TrainersData.lua)** : noms, titres, positions et zones tirés de QuestieDB (mêmes conditions GPL-3).
+- **Noms français des PNJ (NpcNamesFR.lua)** : tirés de QuestieDB (l10n Forever, frFR), mêmes conditions GPL-3.
 - **Sorts du maître de classe (TrainerData.lua) et recettes des métiers (RecipesData.lua)** : addon « What's Training? »,
   version WoW Forever, licence MIT, Copyright (c) 2019 ses auteurs (texte de la licence ci-dessous).
 - **Réputations requises chez les intendants (RepReqsData.lua)** : données « Armory » de l'addon

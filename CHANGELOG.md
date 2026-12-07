@@ -1,5 +1,15 @@
 # Forever Optimizer
 
+## 3.9.1
+- Thème « Polaire » (nouveau, par défaut) : sobre et plat, accent bleu froid ; menu regroupé par famille (Mon personnage, Objets, Monde, Activités, Compte et guilde), pages masquables, réglages classés et décrits.
+- Enchantements : actuel, le meilleur et une option plus facile, avec leurs stats en clair, la recette (métier, compétence, source, réputation, zone) et qui sait le faire (toi, tes personnages, ta guilde). Les renforts d'armure du travail du cuir sont proposés.
+- Objets d'intendant : réputation requise (680 objets) dans la source et en condition, avec ta réputation actuelle.
+- Infobulle de fabrication plus claire : coût en achetant les composants, coût en fabriquant les sous-composants, gain ou perte en vendant à l'HV (commission de 5 % déduite). Une copie identique dans les sacs affiche le même conseil que l'objet porté.
+- Noms des boss et des vendeurs en français (QuestieDB).
+- JcJ : rang et points de rang lus correctement ; talents : arbres corrigés ; objets JcJ de l'autre faction retirés.
+- Métiers : filtre des recettes à trouver par source (vendeur, butin, réputation, quête, monde).
+- Rares : chefs de faction amicaux ignorés (plus d'action bloquée près de Thrall ou Vol'jin).
+
 ## 3.9.0
 - Talents : arbres dessinés comme dans le jeu (icônes par palier, flèches de prérequis, rangs prévus, clic +1 / clic droit −1) ; l'ancienne liste des talents est retirée.
 - JcJ (nouvelle page) : rang tel que Forever le donne, titre selon la faction, prochain palier, monnaies (honneur, marques), victoires honorables, réputations des champs de bataille, récompenses par rang, classement de la guilde. Objets JcJ proposés selon ton rang.

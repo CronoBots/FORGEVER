@@ -500,7 +500,10 @@ local function itemDetail(d)
   -- Objet fabriqué : ce qu'il coûte en achetant tous les composants
   if id and ns.CraftTooltipLines then
     local okC, cl = pcall(ns.CraftTooltipLines, ns, id)
-    if okC and cl then for _, x in ipairs(cl) do info.lines[#info.lines + 1] = { x[1], x[2] } end end
+    if okC and cl then
+      for _, x in ipairs(cl) do info.lines[#info.lines + 1] = { x[1], x[2] } end
+      if cl.note then info.lines[#info.lines + 1] = { "", cl.note, { 0.6, 0.6, 0.6 } } end
+    end
   end
   -- Intelligence ajustée à ton usage du mana (si l'objet en a)
   if db and db.stats and db.stats.INT and ns.ManaFactor then
@@ -1011,14 +1014,26 @@ local function slotDetail(slot)
   local x
   for _, e in ipairs(okA and adv or {}) do if e.slot == slot then x = e end end
   if x then
-    if x.status == "missing" then
-      info.tags[#info.tags + 1] = { "Sans enchantement", { 1, 0.35, 0.35 } }
-      info.lines[#info.lines + 1] = { "Enchantement", "aucun → " .. ns:EnchantName(x.best), { 1, 0.6, 0.6 } }
-    elseif x.status == "better" then
-      info.tags[#info.tags + 1] = { "Enchantement à revoir", accent() }
-      info.lines[#info.lines + 1] = { "Enchantement", ns:EnchantName(x.cur) .. " → " .. ns:EnchantName(x.best) }
+    local function ench(e)
+      local st = ns:EnchantStatsText(e)
+      return ns:EnchantName(e) .. (st ~= "" and ("  |cff9a9a9a" .. st .. "|r") or "")
+    end
+    local function how(e)
+      local ok, t = pcall(ns.EnchantHowTo, ns, e)
+      return ok and t and ("\n|cffb0b0b0" .. t .. "|r") or ""
+    end
+    if x.status == "missing" or x.status == "better" then
+      if x.status == "missing" then
+        info.tags[#info.tags + 1] = { "Sans enchantement", { 1, 0.35, 0.35 } }
+        info.lines[#info.lines + 1] = { "Enchantement", "aucun", { 1, 0.6, 0.6 } }
+      else
+        info.tags[#info.tags + 1] = { "Meilleur enchantement possible", accent() }
+        info.lines[#info.lines + 1] = { "Actuel", ench(x.cur) }
+      end
+      info.lines[#info.lines + 1] = { "Le meilleur", ench(x.best) .. how(x.best) }
+      if x.easy then info.lines[#info.lines + 1] = { "Plus facile", ench(x.easy) .. how(x.easy) } end
     else
-      info.lines[#info.lines + 1] = { "Enchantement", x.cur and ns:EnchantName(x.cur) or "enchanté", { 0.3, 1, 0.4 } }
+      info.lines[#info.lines + 1] = { "Enchantement", (x.cur and ench(x.cur) or "enchanté") .. "  ✓", { 0.3, 1, 0.4 } }
     end
   end
   if ns:IsLocked(slot) then info.tags[#info.tags + 1] = { "Verrouillé", skin().muted } end

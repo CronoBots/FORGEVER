@@ -9,9 +9,9 @@ ns.AHPrice = function(_, id) return P[id] end
 ns.VendorPrice = function() return nil end
 local l = ns:CraftTooltipLines(90001)
 for _, x in ipairs(l) do print(x[1], "|", x[2]) end
-assert(l[1][1]:find("achetés") and l[1][2]:find("7"), "tout acheté = 2×1 po + 5 po = 7 po")
+assert(l[1][1]:find("achetant") and l[1][2]:find("7"), "tout acheté = 2×1 po + 5 po = 7 po")
 assert(l[2] and l[2][1]:find("sous%-composants"), "moins cher en fabriquant le sous-composant (4 po)")
-assert(l[3] and l[3][2]:find("marge"), "marge affichée")
+assert(l[3] and (l[3][2]:find("gain") or l[3][2]:find("perte")) and l.note, "gain ou perte affiché")
 P[90003] = nil
 l = ns:CraftTooltipLines(90001)
 assert(l[1][2]:find("1 sans prix"), "composant sans prix signalé")

@@ -13,6 +13,7 @@ Data.lua
 SetsData.lua
 ItemsData.lua
 RepReqsData.lua
+NpcNamesFR.lua
 Core.lua
 Items.lua
 Enchants.lua

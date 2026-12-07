@@ -108,6 +108,11 @@ local function BuildLines(link)
     local e = ns:Equipped()
     local slot
     for sl, l in pairs(e.links) do if l == link then slot = sl end end
+    -- Copie identique dans les sacs : même objet que celui porté, même conseil
+    if not slot then
+      local id = ns.GetItemID(link)
+      for sl, l in pairs(e.links) do if id and ns.GetItemID(l) == id then slot = sl end end
+    end
     if slot and ns.ITEMS_DB then
       for _, r in ipairs(ns:BestInGame(1)) do
         for _, sl in ipairs(r.group.slots) do
@@ -186,6 +191,7 @@ local function OnTooltipItem(tooltip)
     if okC and cl and #cl > 0 then
       head()
       for _, x in ipairs(cl) do dbl("|cffffd100" .. x[1] .. "|r", x[2]) end
+      if cl.note then tooltip:AddLine("|cff9a9a9a" .. cl.note .. "|r", nil, nil, nil, true) end
     end
   end
   -- Prix : hôtel des ventes (dernier scan, moyenne), marchand, revente

@@ -231,17 +231,23 @@ function ns:CraftTooltipLines(id)
   local function m(v) return M(math.floor(v + 0.5)) end
   local out = {}
   if (rc.buyMissing or 0) == 0 then
-    out[#out + 1] = { "Composants achetés (HV / marchand)", m(rc.buyUnit) }
+    out[#out + 1] = { "Coût en achetant les composants", m(rc.buyUnit) }
   else
-    out[#out + 1] = { "Composants achetés", string.format("|cffff8000%d sans prix|r — lance « Prix des composants » à l'HV", rc.buyMissing) }
+    out[#out + 1] = { "Coût en achetant les composants", string.format("|cffff8000%d sans prix|r — lance « Prix des composants » à l'HV", rc.buyMissing) }
   end
   if rc.missing == 0 and (rc.buyMissing or 0) == 0 and rc.unit < rc.buyUnit * 0.99 then
-    out[#out + 1] = { "En fabriquant les sous-composants", "|cff40ff40" .. m(rc.unit) .. "|r" }
+    out[#out + 1] = { "Coût en fabriquant aussi les sous-composants", "|cff40ff40" .. m(rc.unit) .. "|r" }
   elseif rc.missing == 0 and (rc.buyMissing or 0) > 0 then
     out[#out + 1] = { "Coût de fabrication", m(rc.unit) }
   end
   if rc.margin then
-    out[#out + 1] = { "Revente à l'HV (après 5 %)", (rc.margin >= 0 and "|cff40ff40marge +" or "|cffff6060marge -") .. m(math.abs(rc.margin)) .. "|r" }
+    -- margin = prix HV moins la commission de 5 %, moins le coût le plus bas
+    if rc.margin >= 0 then
+      out[#out + 1] = { "Fabriquer pour vendre à l'HV", "|cff40ff40gain " .. m(rc.margin) .. "|r" }
+    else
+      out[#out + 1] = { "Fabriquer pour vendre à l'HV", "|cffff6060perte " .. m(-rc.margin) .. "|r" }
+    end
+    out.note = "= prix à l'HV − commission de 5 % − coût de fabrication"
   end
   return out
 end

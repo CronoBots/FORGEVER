@@ -200,7 +200,7 @@ ns.ZoneName = zoneName
 function ns.NpcName(id)
   id = tonumber(id) or 0
   local learned = ns.db and ns.db.npcNames and ns.db.npcNames[id]
-  return learned or (ns.ITEMS_NPC and ns.ITEMS_NPC[id])
+  return learned or (ns.ITEMS_NPC_FR and ns.ITEMS_NPC_FR[id]) or (ns.ITEMS_NPC and ns.ITEMS_NPC[id])
 end
 
 -- Réputation requise chez l'intendant (RepReqsData.lua) : faction, niveau requis, niveau actuel, atteint ?
