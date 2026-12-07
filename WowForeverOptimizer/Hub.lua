@@ -1905,10 +1905,13 @@ local function build()
   f.closeButton = makeButton(ft, "Fermer", 84, 30, function() f:Hide() end, "secondary"); f.closeButton:SetPoint("RIGHT", -PAD, 0)
   f.profileText = text(ft, "GameFontHighlightSmall", 11, "medium"); f.profileText:SetPoint("RIGHT", f.closeButton, "LEFT", -14, 0)
   f.profileText:SetJustifyH("RIGHT"); f.profileText:SetWidth(230); f.profileText:SetWordWrap(false)
+  -- Pied retiré : rapport, guide et export restent en commandes (/wfo analyse, /wfo guide, /wfo export), la croix
+  -- de l'en-tête ferme, le profil est déjà sous le nom ; la liste gagne la hauteur du pied
+  ft:Hide(); ft.Show = function() end
 
   -- Contenu : titre, sous-titre, onglets, liste
   local body = CreateFrame("Frame", nil, f)
-  body:SetPoint("TOPLEFT", NAV_W + PAD, -(HEADER_H + 16)); body:SetPoint("BOTTOMRIGHT", -PAD, FOOTER_H + 8)
+  body:SetPoint("TOPLEFT", NAV_W + PAD, -(HEADER_H + 16)); body:SetPoint("BOTTOMRIGHT", -PAD, 14)
   f.body = body
   f.pageTitle = text(body, "GameFontNormalLarge", 22, "bold"); f.pageTitle:SetPoint("TOPLEFT", 0, 0)
   f.pageSub = text(body, "GameFontHighlightSmall", 12); f.pageSub:SetPoint("TOPLEFT", 0, -31); f.pageSub:SetPoint("RIGHT", body, "RIGHT", 0, 0)

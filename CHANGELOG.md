@@ -1,6 +1,8 @@
 # Forever Optimizer
 
 ## 3.9.3
+- Rang, améliorations et infobulle enfin d'accord : une pièce des sets simulés par WoWSims garde partout la valeur que lui donne son rang ; un objet moins bien classé que ta pièce n'est plus proposé comme amélioration.
+- Fenêtre : pied retiré (rapport, guide, export, recharger, profil, fermer) ; la liste gagne la place. Restent /wfo analyse, /wfo guide, /wfo export, et la croix en haut pour fermer.
 - Équipement : bouton **Vue armurerie**, le personnage sur toute la largeur avec le nom de chaque pièce (couleur de qualité) et son enchantement en vert dessous, comme l'armurerie de Blizzard ; clic sur une pièce : son détail.
 - Hôtel des ventes : la fenêtre de l'addon ne s'ouvre plus d'elle-même après un scan ; la mise à jour des prix se fait en arrière-plan (une ligne dans la discussion), le détail reste dans l'onglet Forever Optimizer de l'HV ou /wfo hv.
 - Top équipement : 5 objets par emplacement puis « Voir plus » jusqu'au classement complet ; tes pièces portées apparaissent avec leur rang et leur écart au 1er.

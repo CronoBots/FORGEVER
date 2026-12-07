@@ -150,9 +150,12 @@ check(ns.NpcName(10558) == "Chanteloge Forresten", "nom de PNJ appris en jeu")
 do
   local data = ns:AHData()
   local today = math.floor(time() / 86400)
-  data.hist = { [22673] = (today - 3) .. ":1000000," .. (today - 2) .. ":1000000," .. (today - 1) .. ":1000000" }
-  data.prices = { [22673] = { p = 700000, n = 1 } }
-  local deal, avg = ns:AHDeal(22673, 700000)
+  -- Une amélioration réelle pour ce personnage (la liste dépend des sets WoWSims et de l'équipement porté)
+  local up = (ns:AllUpgrades()[1] or {}).d
+  local DID = up and up.id or 22673
+  data.hist = { [DID] = (today - 3) .. ":1000000," .. (today - 2) .. ":1000000," .. (today - 1) .. ":1000000" }
+  data.prices = { [DID] = { p = 700000, n = 1 } }
+  local deal, avg = ns:AHDeal(DID, 700000)
   check(deal and math.floor(deal + 0.5) == 30 and avg == 1000000, "bonne affaire : -" .. tostring(deal and math.floor(deal)) .. " % sous la moyenne")
   ns.db.ahDeals = true; ns.db.ahBudget = 0
   local ok = pcall(ns.ShowHub, ns, "ah")

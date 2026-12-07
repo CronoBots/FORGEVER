@@ -520,6 +520,12 @@ function ns:ScoreItem(link, opts)
       score = score + weight * v
     end
   end
+  -- Pièce d'un set simulé par WoWSims pour cette spé : au moins la valeur que lui donne le classement (rang),
+  -- pour que gain, améliorations, infobulle et rang disent la même chose
+  if not opts.intrinsic and ns.BisFloor then
+    local okF, floor = pcall(ns.BisFloor, self, link, key)
+    if okF and ns.isNum(floor) and floor > score then score = floor end
+  end
   if scoreCount < CACHE_MAX then scoreCache[ck] = score; scoreCount = scoreCount + 1 end
   return score, stats
 end

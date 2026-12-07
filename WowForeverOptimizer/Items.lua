@@ -462,6 +462,15 @@ function ns:RankScore(link, key)
   end
   return sc
 end
+-- Valeur plancher d'une pièce d'un set simulé par WoWSims (celle du classement), nil sinon
+function ns:BisFloor(link, key)
+  key = key or self:GetProfileKey()
+  local id = ns.GetItemID(link)
+  if not (id and ns.BIS_SETS and ns.BIS_SETS[key] and ns.BIS_SETS[key][id]) then return nil end
+  local _, e = groupEntry(self, link, key)
+  return e and (e.bestPre + 0.1) or nil
+end
+
 -- Pièce d'un set simulé par WoWSims pour cette spé
 function ns:IsSimBis(id, key)
   key = key or self:GetProfileKey()
