@@ -97,6 +97,20 @@ for _, r in ipairs(rows) do
 end
 out[#out + 1] = "}"
 out[#out + 1] = ""
+-- Noms (français si connus) du butin, affichés tant que le jeu n'a pas encore chargé l'objet
+local frI = l10n.itemLookup.frFR or {}
+if type(frI) == "function" then frI = frI() end
+local seen, ids = {}, {}
+for _, r in ipairs(rows) do for id in r.drops:gmatch("%d+") do id = tonumber(id); if not seen[id] then seen[id] = true; ids[#ids + 1] = id end end end
+table.sort(ids)
+out[#out + 1] = "ns.RARE_ITEM_NAMES = {"
+for _, id in ipairs(ids) do
+  local fr = frI[id]
+  local nm = (type(fr) == "table" and fr[1]) or (type(fr) == "string" and fr) or (items[id] and items[id][IK.name])
+  if nm then out[#out + 1] = string.format("  [%d] = %s,", id, q(nm)) end
+end
+out[#out + 1] = "}"
+out[#out + 1] = ""
 local f = assert(io.open(OUT, "w"))
 f:write(table.concat(out, "\n"))
 f:close()

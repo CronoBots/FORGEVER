@@ -609,6 +609,8 @@ end
 -- data : { id, link, icon, title, quality, sub, right, rightColor, right2, pct, onClick, tip, toggle } ou { header, count }
 local function fillRow(r, d)
   r.data = d
+  -- Nom d'objet pas encore chargé par le jeu : recalculé à chaque affichage (arrive quelques instants après)
+  if d.titleItem then d.title = (d.titlePrefix or "") .. ns:ItemLinkOrName(d.titleItem) end
   local s = skin()
   local isHead = d.header ~= nil
   r.isHead = isHead
@@ -2905,7 +2907,7 @@ PAGE_FUNCS.rares = function()
         for _, d in ipairs(r.drops) do
           local g = gains[d]
           list[#list + 1] = { id = d, key = "rdrop:" .. r.id .. ":" .. d, quality = 1, icon = itemIcon(d),
-            title = "    " .. ns:ItemLinkOrName(d), sub = g and string.format("|cff40ff40amélioration pour ta spé : %+.1f (%+.0f %%)|r", g.gain, g.pct) or "butin",
+            titleItem = d, titlePrefix = "    ", title = "    " .. ns:ItemLinkOrName(d), sub = g and string.format("|cff40ff40amélioration pour ta spé : %+.1f (%+.0f %%)|r", g.gain, g.pct) or "butin",
             right = g and string.format("+%.1f", g.gain) or "", rightColor = g and { 0.3, 1, 0.4 } or nil }
         end
         if #r.drops == 0 then list[#list + 1] = { title = "    Butin : rien de notable connu (objets communs).", quality = 1, noWish = true } end
