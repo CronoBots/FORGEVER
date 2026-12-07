@@ -832,38 +832,90 @@ GUILD_TABS.gear = function()
   return list, hub.gGearAll and "Aucun membre avec l'addon pour l'instant." or ("Aucun membre niveau " .. maxLvl .. " avec l'addon. « Niveau 60 seulement » : voir tous les niveaux.")
 end
 
+-- Accès (clés et harmonisations) : seulement ceux qu'on peut faire aujourd'hui (instance ouverte) et ceux
+-- dont l'instance ouvre dans les 14 jours ; liste dépliante : qui l'a, qui est en cours, qui ne l'a pas
+local ATT_ZONE = { brd = 1584, dm = 2557, strat = 2017, scholo = 2057, ubrs = 1583, mc = 2717, ony = 2159, bwl = 2677, naxx = 3456 }
+local function attState(key)
+  local zid = ATT_ZONE[key]
+  if not zid then return "open" end
+  for _, x in ipairs(ns:InstanceList()) do
+    if x.zid == zid then
+      if x.open then return "open" end
+      if x.date and x.date ~= "9999-12-31" then
+        local y, mo, d = x.date:match("^(%d+)-(%d+)-(%d+)$")
+        local t = y and time({ year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = 12 })
+        if t and t - time() <= 14 * 86400 then return "soon", x.date end
+      end
+      return "closed"
+    end
+  end
+  return "open"
+end
 GUILD_TABS.att = function()
   local list = {}
   local myRec = ns:UpdateMyRecord()
+  local roster, members = ns:GuildRoster(), ns:GuildMembersAndMe()
+  local groups = { open = {}, soon = {} }
   for _, a in ipairs(ns.ATTUNEMENTS) do
-    local steps = ns:AttuneSteps(a)
-    local total = steps and #steps or 0
-    -- Ont l'accès / en cours (étape publiée par les versions 3.5 et plus) / rien
-    local done, going, missing = {}, {}, {}
-    for name, m in pairs(ns:GuildMembers()) do
-      if (m.level or 0) >= 55 then
-        local st = (m.attStep and m.attStep[a.key]) or 0
-        if m.att and m.att[a.key] then done[#done + 1] = ns.ShortName(name)
-        elseif st > 0 and total > 0 then going[#going + 1] = ns.ShortName(name) .. " (" .. st .. "/" .. total .. ")"
-        else missing[#missing + 1] = ns.ShortName(name) end
+    local st, date0 = attState(a.key)
+    if groups[st] then table.insert(groups[st], { a = a, date = date0 }) end
+  end
+  local function block(entries, header)
+    if #entries == 0 then return end
+    list[#list + 1] = { header = header }
+    for _, e in ipairs(entries) do
+      local a = e.a
+      local steps = ns:AttuneSteps(a)
+      local total = steps and #steps or 0
+      local done, going, missing, unknown = {}, {}, {}, 0
+      for name, r in pairs(roster) do
+        if (r.level or 0) >= 55 then
+          local m = members[name]
+          if not m then unknown = unknown + 1
+          else
+            local stp = (m.attStep and m.attStep[a.key]) or 0
+            local has = (m.att and m.att[a.key]) or (m == myRec and ns.AttOf(myRec, a.key))
+            local x = { name = name, r = r, m = m, step = stp }
+            if has then done[#done + 1] = x elseif stp > 0 and total > 0 then going[#going + 1] = x else missing[#missing + 1] = x end
+          end
+        end
+      end
+      local known = #done + #going + #missing
+      local key = "att:" .. a.key
+      local open = gOpen(key)
+      local mine = ns.AttOf(myRec, a.key)
+      local myStep = (myRec.attStep and myRec.attStep[a.key]) or 0
+      local me = mine and "|cff4dff66toi : fait|r" or ((myStep > 0 and total > 0) and ("|cffffd100toi : " .. myStep .. "/" .. total .. "|r") or "|cffff6060toi : à faire|r")
+      local sub = me .. " · |cff4dff66" .. #done .. " l'ont|r" .. (#going > 0 and (" · |cffffd100" .. #going .. " en cours|r") or "")
+        .. (#missing > 0 and (" · " .. #missing .. " à faire") or "") .. (unknown > 0 and (" · |cff9a9a9a" .. unknown .. " sans l'addon|r") or "")
+      if e.date then sub = "|cffffd100Ouvre le " .. e.date:gsub("^(%d+)-(%d+)-(%d+)$", "%3/%2") .. "|r · " .. sub end
+      local row = groupRow(key, a.name, attIcon(a), mine and { 0.3, 1, 0.4 } or nil, sub, #done .. " / " .. known, open,
+        known > 0 and (#done / known * 100) or nil)
+      row.onRightClick = function() ns:ToggleAttManual(a.key); ns:ShowHub("guild") end
+      row.tipLines = { open and "Clic : replier" or "Clic : voir qui l'a", "Clic droit : corriger ton statut à la main" }
+      list[#list + 1] = row
+      if open then
+        local function add(t, label, color)
+          table.sort(t, function(p, q) if (p.r.online and 1 or 0) ~= (q.r.online and 1 or 0) then return p.r.online and true or false end return p.name < q.name end)
+          for _, x in ipairs(t) do
+            list[#list + 1] = { indent = 24, title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = classIcon(x.r.class), quality = 1,
+              sub = label(x), right = "", right2 = x.r.rank or "", online = x.r.online and true or false, offline = not x.r.online,
+              tip = "Clic : sa fiche", onClick = function() openSheet(x.name) end, rightColor = color }
+          end
+        end
+        add(done, function() return "|cff4dff66✓ Fait|r" end)
+        add(going, function(x) return "|cffffd100En cours : étape " .. x.step .. " / " .. total .. "|r" end)
+        add(missing, function() return "|cffff6060Pas commencé|r" end)
+        if unknown > 0 then
+          list[#list + 1] = { indent = 24, title = unknown .. " membre" .. (unknown > 1 and "s" or "") .. " niveau 55+ sans l'addon", quality = 1,
+            icon = "Interface\\Icons\\INV_Misc_QuestionMark", sub = "|cff9a9a9aLe jeu ne partage pas les quêtes : état inconnu tant qu'ils n'ont pas l'addon|r" }
+        end
       end
     end
-    local mine = ns.AttOf(myRec, a.key)
-    local myStep = (myRec.attStep and myRec.attStep[a.key]) or 0
-    local me = mine and "|cff00ff00fait|r" or ((myStep > 0 and total > 0) and ("|cffffd100" .. myStep .. "/" .. total .. " étapes|r") or "|cffff4040à faire|r")
-    list[#list + 1] = { title = a.name, quality = 1, icon = attIcon(a),
-      sub = "Toi : " .. me .. ((myRec.attManual[a.key] ~= nil) and " (corrigé à la main)" or "") ..
-        " · " .. #done .. " l'ont" .. (#going > 0 and (" · " .. #going .. " en cours") or ""),
-      right = #done .. " / " .. (#done + #going + #missing), right2 = #going > 0 and (#going .. " en cours") or "",
-      pct = (#done + #going + #missing) > 0 and (#done / (#done + #going + #missing) * 100) or nil,
-      onClick = function() hub.attOpen[a.key] = true; ns:ShowHub("attune") end,
-      onRightClick = function() ns:ToggleAttManual(a.key) end,
-      tipLines = { "|cff00ff00Ont :|r " .. (#done > 0 and table.concat(done, ", ") or "—"),
-        "|cffffd100En cours :|r " .. (#going > 0 and table.concat(going, ", ") or "—"),
-        "|cffff4040Pas commencé :|r " .. (#missing > 0 and table.concat(missing, ", ") or "—"),
-        "Clic : ta chaîne de quêtes étape par étape · clic droit : corriger ton statut à la main." } }
   end
-  return list
+  block(groups.open, "Disponibles maintenant")
+  block(groups.soon, "Ouvrent bientôt (préparez l'accès)")
+  return list, "Aucun accès disponible pour le moment."
 end
 
 GUILD_TABS.me = function()
@@ -1059,7 +1111,7 @@ PAGE_FUNCS.guild = function()
         cd = hub.pageSub:GetText() })[hub.gCraftView or "list"]
         or "Métier : ses artisans · artisan : ses recettes · clic droit : sa fiche. Niveaux connus pour les membres avec l'addon.",
       gear = "Équipement des membres avec l'addon : niveau d'objet, avancement vers le meilleur possible, pièces sans enchantement ou renfort. Clic : sa fiche.",
-      att = "Clés et harmonisations des personnages niveau 55+, avec l'étape atteinte. Clic : ta chaîne · clic droit : corriger ton statut.",
+      att = "Clés et harmonisations des donjons et raids ouverts. Clic : qui l'a, qui est en cours, qui ne l'a pas · clic droit : corriger ton statut.",
       classes = hub.gRole and "Rôle choisi dans « Ma fiche » (membres avec l'addon). Clic sur une classe : ses personnages, MS / OS et iLvl."
         or "Personnages par classe. Clic sur une classe : ses personnages, en ligne d'abord, avec MS / OS, rôle et iLvl.",
       tasks = "Tâches publiées par les officiers. Clic : indiquer combien tu as apporté. La barre montre l'avancement de la guilde.",
