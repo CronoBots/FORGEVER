@@ -29,6 +29,26 @@ G._scripts.OnClick(G, "LeftButton")
 G._scripts.OnClick(G, "LeftButton")
 check("bouton guilde : second clic, fenêtre fermée", not hub:IsShown())
 
+-- Deux côtés séparés : aucun lien de l'un vers l'autre dans la fenêtre
+ns:ShowHub("home")
+check("menu Mon personnage : plus d'entrée « Guilde »", hub.navButtons.guild == nil and hub.navButtons.upgrades ~= nil and not hub.navGuild)
+ns:ShowHub("guild")
+check("menu de la guilde : plus d'entrée « Mon personnage »", hub.navGuild and hub.navButtons.home == nil and hub.navButtons["g:crafts"] ~= nil)
+check("côté guilde : en-tête « Forever Guilde », sans bouton de spé", hub.specButton:IsShown() == false)
+ns:ShowHub("settings")
+check("réglages ouverts depuis la guilde : le menu de la guilde reste", hub.page == "settings" and hub.navGuild)
+G._scripts.OnClick(G, "LeftButton")
+check("bouton guilde depuis ses réglages : fenêtre fermée", not hub:IsShown())
+ns:ShowHub("guild"); hub.gtab = "overview"
+hub.searchBox._scripts.OnTextChanged(hub.searchBox, true)
+hub.searchBox:SetText("Thrallia")
+local okS = pcall(function() hub.searchBox._scripts.OnEnterPressed(hub.searchBox) end)
+ns:ShowHub("guild")
+check("recherche depuis la guilde : reste dans la guilde", hub.page == "guild" and hub.navGuild)
+P._scripts.OnClick(P, "LeftButton")
+check("bouton personnage depuis la guilde : dernière page de Mon personnage, menu normal", hub.page == "home" and not hub.navGuild)
+hub:Hide()
+
 -- Infobulles
 local lines = {}
 local oldAdd = ns.TrAdd

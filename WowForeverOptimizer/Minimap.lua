@@ -28,18 +28,18 @@ local function onUpdate(button)
   place(button)
 end
 
--- Fenêtre ouverte sur l'espace guilde ?
+-- Fenêtre ouverte du côté de la guilde (ses réglages compris) ?
 local function onGuild()
   local h = WFOHubFrame
-  return h and h:IsShown() and h.page == "guild"
+  return h and h:IsShown() and (h.page == "guild" or h.side == "guild")
 end
 
 -- Bouton personnage : ouvre la fenêtre sur la dernière page de « Mon personnage » (ou la referme si elle y est déjà)
 function ns:ToggleHubPerso()
   local h = WFOHubFrame
   if h and h:IsShown() and not onGuild() then h:Hide() return end
-  local last = h and h.page
-  self:ShowHub((type(last) == "string" and last ~= "guild") and last or "home")
+  local last = h and h.lastPerso
+  self:ShowHub(type(last) == "string" and last or "home")
 end
 
 -- Bouton guilde : ouvre l'espace guilde (dernier onglet vu), ou le referme s'il est déjà affiché

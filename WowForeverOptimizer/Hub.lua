@@ -67,6 +67,10 @@ local GUILD_NAV = {
 local PAGE_FUNCS = {}
 local function guildOnly() return ns.UsageMode and ns:UsageMode() == "guild" end
 ns.GuildOnlyMode = guildOnly
+-- Côté de la fenêtre : la guilde (bouton « Guilde » de la minimap, /wfo guilde) ou « Mon personnage » (bouton logo).
+-- Deux boutons séparés : chaque côté a son menu, son en-tête et sa recherche, sans lien vers l'autre.
+-- Les réglages restent du côté d'où on les ouvre. Guilde seulement : toujours la guilde.
+local function guildSide() return guildOnly() or (hub ~= nil and hub.side == "guild") end
 
 function ns.NavPageKeys()
   local t = {}
@@ -1630,7 +1634,8 @@ ns._HubItemDetail = itemDetail -- (tests)
 local resetScroll
 local function searchTarget()
   if hub.page == "settings" or hub.page == "lookup" or hub.page == "bags" or (hub.page == "instances" and not hub.instSel) then return hub.page end
-  if hub.page == "guild" and (hub.gtab == "crafts" or hub.gtab == "bank" or hub.gtab == "members" or hub.gtab == "gear") then return "guild" end
+  -- Côté guilde : la recherche reste dans la guilde (membres, ou l'onglet qui sait chercher)
+  if hub.page == "guild" then return "guild" end
   -- Sans « Mon personnage », pas de page de recherche d'objets : la recherche va aux membres de la guilde
   if not PAGE_FUNCS.lookup then return "guild" end
   return "lookup"
@@ -1675,16 +1680,13 @@ local function buildNav(f, guildMenu)
   -- Pages masquées dans Réglages > Pages du menu (jamais le tableau de bord ni les réglages)
   local hidden = (ns.db and ns.db.hiddenPages) or {}
   if guildMenu then
-    -- Menu de la guilde : seul (Guilde seulement) ou ouvert depuis l'addon complet, avec le retour
-    if not guildOnly() then
-      navList[#navList + 1] = { section = "Forever Optimizer" }
-      navList[#navList + 1] = { "home", "Mon personnage", "Interface\\Icons\\INV_Misc_Book_09", desc = "Équipement, objets, donjons, métiers…" }
-    end
+    -- Menu de la guilde (sans lien vers « Mon personnage » : chacun son bouton sur la minimap)
     for _, n in ipairs(GUILD_NAV) do navList[#navList + 1] = n end
   else
-    local noGuild = not PAGE_FUNCS.guild
     for _, n in ipairs(NAV) do
-      if n.section == "Compte et guilde" and noGuild then navList[#navList + 1] = { section = "Compte" }
+      -- Pas de lien vers la guilde : elle a son propre bouton (minimap, /wfo guilde)
+      if n.section == "Compte et guilde" then navList[#navList + 1] = { section = "Compte" }
+      elseif n[1] == "guild" then -- (rien)
       elseif n.section or ((not n.hunter or myClass == "HUNTER") and not hidden[n[1]] and PAGE_FUNCS[n[1]]) then navList[#navList + 1] = n end
     end
   end
@@ -2105,7 +2107,7 @@ local function applySkin()
   hd.line:SetVertexColor(a[1], a[2], a[3], 0.3)
   hd.glow:SetVertexColor(a[1], a[2], a[3], s.flat and 0 or 0.22)
   -- Thème épuré : nom en casse normale, filet neutre sous l'en-tête
-  local brand = guildOnly() and "Forever Guilde" or "Forever Optimizer"
+  local brand = guildSide() and "Forever Guilde" or "Forever Optimizer"
   if s.flat then
     hd.brand:SetText(brand)
     hd.line:SetVertexColor(rgb(s.border))
@@ -2408,7 +2410,7 @@ PAGE_FUNCS.settings = function()
   local pageRows = {}
   for _, n in ipairs(NAV) do
     local key = n[1]
-    if key and key ~= "home" and key ~= "settings" and not (gearOnly and key == "guild") and (q == "" or ns.Fold(n[2]):find(q, 1, true)) then
+    if key and key ~= "home" and key ~= "settings" and key ~= "guild" and (q == "" or ns.Fold(n[2]):find(q, 1, true)) then
       local hiddenNow = ns.db.hiddenPages and ns.db.hiddenPages[key]
       pageRows[#pageRows + 1] = { key = "page:" .. key, title = n[2], quality = 1, icon = n[3], toggle = not hiddenNow,
         sub = "Afficher cette page dans le menu",
@@ -2728,8 +2730,9 @@ function ns:ShowHub(page)
   if not PAGE_FUNCS[hub.page] then
     hub.page = (PAGE_FUNCS.home and "home") or (PAGE_FUNCS.guild and "guild") or "settings"
   end
-  -- Addon complet : dans la guilde, le menu devient celui de la guilde (avec le retour) ; ailleurs, le menu normal
-  local wantGuild = guildOnly() or hub.page == "guild"
+  -- Côté de la fenêtre : la guilde ou « Mon personnage » (les réglages restent du côté d'où on vient)
+  if hub.page == "guild" then hub.side = "guild" elseif hub.page ~= "settings" then hub.side = "perso"; hub.lastPerso = hub.page end
+  local wantGuild = guildSide()
   if wantGuild ~= (hub.navGuild and true or false) then buildNav(hub, wantGuild) end
   hub.detailOn = DETAIL_PAGES[hub.page] ~= nil
   -- Liste des instances : pas de panneau de détail (il sert au butin d'une instance)
@@ -2754,7 +2757,7 @@ function ns:ShowHub(page)
   if hub.detailShown then hub.detail:Show() else hub.detail:Hide() end
   placeList(LIST_TOP)
   local profile = self:GetProfile()
-  if guildOnly() then
+  if guildSide() then
     hub.subtitle:SetText((UnitName("player") or "") .. "  ·  " .. ((GetGuildInfo and GetGuildInfo("player")) or "sans guilde"))
     hub.specButton:Hide()
     hub.profileText:SetText("")
