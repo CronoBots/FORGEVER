@@ -1,5 +1,5 @@
 -- Anneaux et bijoux : les deux meilleurs forment la meilleure paire (tous deux 1ers) ; toutes les pièces WoWSims sont 1res
--- dans les spés classées par la simulation (les autres suivent la majorité des sources : test_bis_consensus.lua)
+-- dans les variantes classées par la simulation (les 28 spés des guides suivent les sources : test_bis_consensus.lua)
 dofile("tools/test/wowmock.lua")
 -- Date figée avant l'ouverture des raids : les sets comparés sont ceux d'avant raid
 local T0 = os.time({ year = 2026, month = 12, day = 8, hour = 12 })
@@ -27,6 +27,6 @@ for cls, list in pairs(byClass) do
     end
   end
 end
-check(string.format("pièces WoWSims classées 1res : %d / %d", first, total), total > 300 and first == total)
+check(string.format("pièces WoWSims des variantes classées 1res : %d / %d", first, total), total >= 80 and first == total)
 check("« meilleure paire » seulement pour anneaux et bijoux", pairs1 > 0 and other == 0)
 if fails > 0 then os.exit(1) end

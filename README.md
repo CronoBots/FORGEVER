@@ -79,11 +79,14 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 
 ## Classement des objets (rang par emplacement)
 
-- **Spés simulées par WoWSims Forever** (guerriers, mages, voleurs, démonistes, chasseurs, druide Farouche, paladins Protection et Vindicte) : les pièces du set d'avant raid simulé par WoWSims passent en tête de leur emplacement (`BisData.lua`, `tools/gen_bis.py`).
-- **Soigneurs, chamans, druide Équilibre et prêtre Ombre** : WoWSims ne les simule pas, ou avec un set que la plupart des guides contredisent. Les objets que la majorité de 5 sources de confiance mettent en premier dans leur liste d'avant raid passent en tête. Ces sources sont WoWSims Forever, Icy Veins, Wowhead, Method et Overgear (`BisConsensus.lua`, `tools/gen_consensus.py`, listes dans `tools/bis_sources/`).
+- **Les 28 spés que traitent les guides** : dans chaque emplacement, l'objet que le plus grand nombre de 5 sources de confiance mettent en premier dans leur liste d'avant raid passe en tête (les deux premiers pour les anneaux et les bijoux). Ces sources sont WoWSims Forever, Icy Veins, Wowhead, Method et Overgear (`BisConsensus.lua`, `tools/gen_consensus.py`, listes dans `tools/bis_sources/`).
+  - À égalité de 1ers choix : l'objet que le plus de sources citent, puis le mieux placé dans leurs listes ; ex aequo parfaits (6 emplacements au relevé du 08/12/2026) : les poids de stats de la spé départagent.
+  - Le choix se fait dans le jeu, parmi les objets que le personnage peut porter et obtenir : un objet réservé à l'autre camp ou pas encore ouvert laisse la place au suivant des sources.
+- **Variantes que les guides ne traitent pas** (Fureur deux mains, Survie en mêlée ou à distance, Givrefeu, Arcanes / Feu, Givre avec Méditation des Arcanes, Combat Attaque sournoise ou Venin, Hémorragie / Coup du destin, Shockadin, Démonologie Marque de l'ombre, SM / Ruine) : les pièces du set d'avant raid simulé par WoWSims passent en tête (`BisData.lua`, `tools/gen_bis.py`).
 - Le reste suit les poids de stats. Le butin de raid garde sa valeur et passe devant quand il est meilleur.
-- Un objet en tête dit pourquoi : « simulation WoWSims » ou « 1er choix de 4 sources sur 5 ».
-- `tools/test/test_bis_consensus.lua` contrôle chaque spé face à la majorité des sources.
+- Un objet en tête dit pourquoi : « 1er choix de 4 sources sur 5 », « cité par 3 sources sur 5 », « ex aequo entre les sources, départagé par les stats » ou « simulation WoWSims ».
+- Sources examinées et écartées (conditions d'utilisation, simulateur en double, listes fausses) : voir `tools/bis_sources/README.md`.
+- `tools/test/test_bis_consensus.lua` contrôle chaque spé face aux sources, dans les deux camps.
 
 ## Ensembles, effets et conversions (v1.5)
 
@@ -208,6 +211,6 @@ GNU GPL version 3 ou ultérieure (depuis la version 3.8.0 ; MIT auparavant). Dé
 Liste complète et licences : `WowForeverOptimizer/NOTICE.md` (dont OneForAll - Forever pour les réputations, ForeverDB pour les builds et les arbres de talents, QuestieDB pour les maîtres de métier, les noms de PNJ et les quêtes).
 - Sorts du maître de classe (TrainerData.lua) : addon « What's Training? » (Sveng), version WoW Forever, licence MIT, Copyright (c) 2019. Régénérer avec `python3 tools/gen_trainer.py <WhatsTraining/Classes/Camelot>`.
 - Objets, ensembles et enchantements : WoWSims Forever (licence MIT), fichiers du jeu.
-- Classement d'avant raid des soigneurs, chamans, Équilibre et Ombre : listes de WoWSims Forever, Icy Veins, Wowhead, Method et Overgear (relevé du 08/12/2026, voir `tools/bis_sources/`).
+- Classement d'avant raid des 28 spés : listes de WoWSims Forever, Icy Veins, Wowhead, Method et Overgear (relevé du 08/12/2026, voir `tools/bis_sources/`).
 - Noms français, conditions et prix : API officielle Blizzard (namespace WoW Forever).
 - Harmonisations : numéros, titres et zones des quêtes vérifiés dans l'API officielle Blizzard (namespace WoW Forever) ; ordre des chaînes de WoW classique.

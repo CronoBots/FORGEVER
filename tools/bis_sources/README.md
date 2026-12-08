@@ -1,8 +1,11 @@
 # Listes « meilleur équipement d'avant raid » des guides
 
-Ces fichiers servent à `tools/gen_consensus.py`, qui écrit `WowForeverOptimizer/BisConsensus.lua`. C'est le
-classement des objets pour les spés que WoWSims Forever ne simule pas ou simule mal : soigneurs, chamans, druide
-Équilibre et prêtre Ombre. Les autres spés gardent la simulation WoWSims (`BisData.lua`, `tools/gen_bis.py`).
+Ces fichiers servent à `tools/gen_consensus.py`, qui écrit `WowForeverOptimizer/BisConsensus.lua` : le classement
+des objets des 28 spés que traitent les guides. Dans chaque emplacement, l'objet que le plus grand nombre de sources
+met en premier passe en tête (les deux premiers pour les anneaux et les bijoux) ; à égalité, celui que le plus de
+sources citent, puis le mieux placé dans leurs listes ; ex aequo parfaits : poids de stats de la spé, dans le jeu.
+Le set WoWSims compte comme une source. Les variantes que les guides ne traitent pas (Fureur deux mains, Survie en
+mêlée…) gardent la simulation WoWSims (`BisData.lua`, `tools/gen_bis.py`).
 
 ## Les 5 sources de confiance
 
@@ -18,8 +21,20 @@ Chaque fichier donne, pour chacune des 28 spés, l'adresse de la page, sa date d
 et pour chaque emplacement les objets du meilleur au moins bon. Les numéros d'objet viennent des liens Wowhead des
 pages. Relevé du 8 décembre 2026, avant l'ouverture des raids.
 
-Sources écartées : celles qui interdisent la reprise de leurs données, les classements automatiques par poids de
-stats, les sites de vente de services et les projets non vérifiés.
+## Sources examinées et écartées (8 décembre 2026)
+
+| Source | Raison |
+|---|---|
+| [MythicSim](https://mythicsim.com/wow-forever/bis) | Simulateur sérieux (40 builds de Forever), mais ses conditions d'utilisation interdisent de reprendre ses classements en masse sans autorisation écrite (mythicsim.com/terms). |
+| [Mobalytics](https://mobalytics.gg/wow-forever/bis-lists/restoration-shaman) | Conditions d'utilisation : consultation privée et non commerciale seulement (mobalytics.gg/terms). |
+| GearQuest Forever | Sa licence interdit de copier ses données ; classe avec des poids de stats repris d'une base TBC. |
+| [Swing Timer](https://swingtimer.com/) | Au niveau 60, simule avec le moteur de WoWSims Forever (page d'accueil du site) : compterait deux fois la même simulation. |
+| [ConquestCapped](https://conquestcapped.com/guides/wow-forever/) | Moins fiable : d'accord avec les 5 sources sur 59 % des objets (les 5 sources entre elles : 74 à 80 %). Avec lui, moins d'emplacements décidés par les 1ers choix (397 au lieu de 401) et moins de majorités absolues (354 au lieu de 368). |
+| [foreverwow.com](https://foreverwow.com/bis-list/) | Listes du 7 novembre ; met en tête des objets de bas niveau (prêtre Sacré : anneau Electrocutioner Lagnut, niveau 29). |
+| [wowtbc.gg](https://wowtbc.gg/warcraftforever/bis-list/holy-priest/) | Fiable (d'accord avec les 5 sources sur 73 % des objets) mais n'apporte pas de majorité : en 6e source, plus d'égalités (17 emplacements au lieu de 10) et moins d'emplacements décidés par les 1ers choix (396 au lieu de 401) ; avec ConquestCapped en 7e, 402, au prix d'une source moins fiable. Listes sans date. |
+| [Warcraft Tavern](https://www.warcrafttavern.com/forever/guides/restoration-shaman/) | Pas de liste d'équipement d'avant raid pour Forever. |
+| Timesaver, RankedBoost | Classements automatiques par poids de stats (accord 19 à 24 %). |
+| BISGuide Forever, Eternadex, WoW Forever Progress | Projets récents faits à la main (erreurs visibles pour Eternadex) ou qui recomptent les guides déjà repris. |
 
 ## Mettre à jour (après l'ouverture des raids, quand les guides ont changé)
 
@@ -29,5 +44,6 @@ stats, les sites de vente de services et les projets non vérifiés.
    Pour Wowhead, ouvrir chaque page dans un navigateur et exécuter `wowhead_extract.js` dans la console. Le site
    bloque les téléchargements automatiques.
 2. `python3 tools/gen_bis.py <wowsims-forever>` si WoWSims a publié de nouveaux sets.
-3. `python3 tools/gen_consensus.py` régénère `BisConsensus.lua` et `tools/test/bis_majority.lua`.
-4. `bash tools/test/run_all.sh` : `test_bis_consensus.lua` vérifie que chaque spé suit la majorité des sources.
+3. `python3 tools/gen_consensus.py` régénère `BisConsensus.lua` et `tools/test/bis_heads.lua` (il dit combien
+   d'emplacements sont décidés par les 1ers choix, les citations, la place moyenne ou les poids de stats).
+4. `bash tools/test/run_all.sh` : `test_bis_consensus.lua` vérifie que chaque spé suit les sources, dans les deux camps.

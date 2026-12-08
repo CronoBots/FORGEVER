@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Génère WowForeverOptimizer/BisData.lua : les pièces des sets « meilleur équipement » simulés par WoWSims Forever
-(ui/specs/<classe>/<spé>/gear_sets), par profil de l'addon. Ces pièces passent en tête du classement de leur
-emplacement (rang fixe), car elles viennent de simulations complètes (effets spéciaux et bonus d'ensemble compris).
+(ui/specs/<classe>/<spé>/gear_sets), par profil de l'addon. Elles viennent de simulations complètes (effets spéciaux et
+bonus d'ensemble compris). Pour les 28 spés des guides, le set est l'une des 5 sources du classement
+(tools/gen_consensus.py) ; pour les variantes que les guides ne traitent pas, ses pièces passent en tête.
 
 Usage : python3 tools/gen_bis.py chemin/vers/wowsims-forever
 """
@@ -60,7 +61,8 @@ for f in sorted(glob.glob(os.path.join(ROOT, "ui/specs/**/gear_sets/*.gear.*"), 
     for p in profs: out.setdefault(p, set()).update(ids)
 lines = ["local ADDON, ns = ...", "",
          "-- Pièces des sets « meilleur équipement » simulés par WoWSims Forever, par profil (généré par tools/gen_bis.py,",
-         "-- ne pas modifier à la main). Elles passent en tête du classement de leur emplacement.", "ns.BIS_SETS = {"]
+         "-- ne pas modifier à la main). L'une des 5 sources du classement (BisConsensus.lua) ; en tête pour les variantes que",
+         "-- les guides ne traitent pas.", "ns.BIS_SETS = {"]
 for p in sorted(out):
     lines.append(f"  {p} = {{ {', '.join(f'[{i}] = true' for i in sorted(out[p]))} }},")
 lines += ["}", ""]

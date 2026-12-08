@@ -20,10 +20,11 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Explications « Pourquoi » de chaque talent (ns.TALENT_WHY, TalentBuildsData.lua)** : rédigées pour l'addon, avec nos
   propres mots, à partir des arbres et effets des talents publiés par ForeverDB (consulté le 07/12/2026).
 - **Sets « meilleur équipement » par spé (BisData.lua)** : sets d'avant raid simulés par WoWSims Forever
-  (ui/specs/*/gear_sets), licence MIT, « Copyright (c) 2022 wowsims team » ; utilisés pour le rang des objets.
-- **Classement d'avant raid des soigneurs, chamans, druide Équilibre et prêtre Ombre (BisConsensus.lua)** : pour chaque
-  emplacement, nombre de sources qui mettent un objet en premier dans leur liste « meilleur équipement d'avant raid »,
-  relevée le 08/12/2026 : WoWSims Forever (sets ci-dessus),
+  (ui/specs/*/gear_sets), licence MIT, « Copyright (c) 2022 wowsims team » ; l'une des 5 sources du classement
+  ci-dessous, et classement des variantes que les guides ne traitent pas.
+- **Classement d'avant raid des 28 spés (BisConsensus.lua)** : pour chaque emplacement, nombre de sources qui mettent
+  un objet en premier dans leur liste « meilleur équipement d'avant raid », et nombre de sources qui le citent,
+  relevées le 08/12/2026 : WoWSims Forever (sets ci-dessus),
   [Icy Veins](https://www.icy-veins.com/wow-forever/), [Wowhead](https://www.wowhead.com/forever/guides/classes),
   [Method](https://www.method.gg/wow-forever/class-guides) et [Overgear](https://overgear.com/guides/wow-forever/pre-raid-bis/).
   Seuls des numéros d'objet et des décomptes sont repris, ni textes ni images. Ces sites ne sont pas associés à ce

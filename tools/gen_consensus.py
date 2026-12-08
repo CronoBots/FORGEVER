@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Génère WowForeverOptimizer/BisConsensus.lua : le classement d'avant raid des 5 sources de confiance, pour les spés
-que WoWSims Forever ne simule pas ou simule mal (soigneurs, chamans, druide Équilibre, prêtre Ombre).
+"""Génère WowForeverOptimizer/BisConsensus.lua : le classement d'avant raid des 5 sources de confiance, pour les 28 spés
+que traitent les guides.
 
 Les 5 sources : WoWSims Forever (sets simulés, lus dans BisData.lua, voir tools/gen_bis.py) et les listes « meilleur
 équipement d'avant raid » d'Icy Veins, Wowhead, Method et Overgear (relevées dans tools/bis_sources/*.json).
-Pour chaque spé et chaque emplacement, on compte les sources qui mettent un objet en premier (les deux premiers pour
-les anneaux et les bijoux ; toutes les pièces du set WoWSims). Un objet mis en premier par la majorité des sources
-qui classent l'emplacement (au moins 3 sources) passe en tête du classement de l'addon. Le reste suit les poids de stats.
+Pour chaque spé et chaque emplacement, chaque objet reçoit :
+  - ses 1ers choix : les sources qui le mettent en premier (les deux premiers pour les anneaux et les bijoux ; toutes
+    les pièces du set WoWSims) ;
+  - ses citations : les sources qui le listent, à n'importe quelle place ;
+  - sa place moyenne dans les listes qui le citent.
+Les objets sont rangés par 1ers choix, puis citations, puis place moyenne. Dans le jeu, l'addon met en tête de
+l'emplacement le premier de cette liste que le personnage peut porter et obtenir (camp, date d'ouverture), les deux
+premiers pour les anneaux et les bijoux. Les variantes que les guides ne traitent pas (Fureur deux mains, Survie en
+mêlée, Givrefeu…) gardent le set simulé par WoWSims.
 
-Écrit aussi tools/test/bis_majority.lua (objets de la majorité pour les 28 spés), que contrôle
-tools/test/test_bis_consensus.lua.
+Écrit aussi tools/test/bis_heads.lua (objets en tête pour les 28 spés), que contrôle tools/test/test_bis_consensus.lua.
 
 Usage : python3 tools/gen_consensus.py [AAAA-MM-JJ]
   La date (aujourd'hui par défaut) écarte les objets pas encore ouverts en jeu (date d'ouverture de ItemsData.lua).
@@ -61,15 +66,9 @@ PROF = {"affliction-warlock": "WARLOCK_AFF", "arcane-mage": "MAGE_ARCANE", "arms
         "protection-warrior": "WARRIOR_PROT", "restoration-druid": "DRUID_RESTO", "restoration-shaman": "SHAMAN_RESTO",
         "retribution-paladin": "PALADIN_RET", "shadow-priest": "PRIEST_SHADOW", "subtlety-rogue": "ROGUE_SUB",
         "survival-hunter": "HUNTER_SV_WEAVE"}
-# Spés classées par la majorité des sources : pas de set WoWSims (Équilibre, druide Restauration, Ombre, Amélioration,
-# chaman Restauration), ou un set que la majorité des guides contredit (set « soigneur » commun aux prêtres Sacré et
-# Discipline, set « budget » Élémentaire, paladin Sacré)
-CONSENSUS = ["DRUID_BALANCE", "DRUID_RESTO", "PALADIN_HOLY", "PRIEST_DISC", "PRIEST_HOLY", "PRIEST_SHADOW",
-             "SHAMAN_ELE", "SHAMAN_ENH", "SHAMAN_RESTO"]
-
 # WoWSims : pièces des sets simulés (BisData.lua)
 sims = {}
-for m in re.finditer(r"(\w+) = \{([^}]*)\}", open(os.path.join(ADDON, "BisData.lua"), encoding="utf-8").read()):
+for m in re.finditer(r"^  (\w+) = \{([^}]*)\}", open(os.path.join(ADDON, "BisData.lua"), encoding="utf-8").read(), re.M):
     sims[m.group(1)] = [int(x) for x in re.findall(r"\[(\d+)\]", m.group(2))]
 guides = {}
 for f in sorted(glob.glob(os.path.join(ROOT, "tools", "bis_sources", "*.json"))):
@@ -104,51 +103,67 @@ for spec, prof in PROF.items():
                 if i not in tmp[g]: tmp[g].append(i)
         for g, l in tmp.items(): lists[(spec, g)][s] = l
 
-def votes(spec, g):
-    """{objet: (sources qui le mettent en premier, sources qui classent l'emplacement)}"""
+def ranking(spec, g):
+    """Objets de l'emplacement, du plus soutenu au moins soutenu : [(objet, 1ers choix, sources qui classent
+    l'emplacement, sources qui le citent, place moyenne)]. Rien si moins de 2 sources classent l'emplacement."""
     by = lists.get((spec, g), {})
+    n = len(by)
+    if n < 2: return []
     k = 2 if g in PAIRED else 1
-    top = defaultdict(int)
+    top, cited, places = defaultdict(int), defaultdict(int), defaultdict(list)
     for s, l in by.items():
-        for i in (l if s == "wowsims" else l[:k]): top[i] += 1
-    return {i: (t, len(by)) for i, t in top.items()}
+        for pos, i in enumerate(l):
+            cited[i] += 1
+            places[i].append(1 if s == "wowsims" else pos + 1)
+            if s == "wowsims" or pos < k: top[i] += 1
+    rows = [(i, top[i], n, cited[i], sum(places[i]) / len(places[i])) for i in cited if top[i] >= 1 or cited[i] >= 2]
+    rows.sort(key=lambda r: (-r[1], -r[3], r[4], r[0]))
+    return rows
 
-def majority(t, n): return n >= 3 and t * 2 > n
+def key_of(r): return (r[1], r[3], round(r[4], 3))
 
 # Données de l'addon
 out = ["local ADDON, ns = ...", "",
        "-- Classement d'avant raid des 5 sources de confiance (WoWSims Forever, Icy Veins, Wowhead, Method, Overgear ; voir",
-       "-- NOTICE.md) pour les spés que WoWSims ne simule pas ou simule mal. Généré par tools/gen_consensus.py depuis",
-       "-- tools/bis_sources/ (ne pas modifier à la main).",
-       "-- [objet] = { sources qui le mettent en premier, sources qui classent son emplacement } (les deux premiers pour",
-       "-- les anneaux et les bijoux). Mis en premier par la majorité (au moins 3 sources) : en tête de son emplacement.",
+       "-- NOTICE.md), pour les 28 spés que traitent les guides. Généré par tools/gen_consensus.py depuis tools/bis_sources/",
+       "-- (ne pas modifier à la main). Par emplacement, du plus soutenu au moins soutenu :",
+       "-- { objet, sources qui le mettent en premier (les deux premiers pour les anneaux et les bijoux), sources qui",
+       "-- classent l'emplacement, sources qui le citent, rang } ; même rang : ex aequo. En tête dans le jeu : le premier",
+       "-- que le personnage peut porter et obtenir (les deux premiers pour les anneaux et les bijoux), les ex aequo",
+       "-- départagés par les poids de stats de la spé.",
        f'ns.BIS_CONSENSUS_DATE = "{TODAY}"',
        "ns.BIS_CONSENSUS = {"]
-spec_of = {p: s for s, p in PROF.items()}
-for prof in CONSENSUS:
-    spec = spec_of[prof]
-    out.append(f"  {prof} = {{")
-    for g in ORDER:
-        v = votes(spec, g)
-        if not v: continue
-        cells = sorted(v.items(), key=lambda kv: (-kv[1][0], kv[0]))
-        out.append("    " + " ".join(f"[{i}] = {{ {t}, {n} }}," for i, (t, n) in cells) + f" -- {g}")
-    out.append("  },")
-out += ["}", ""]
-open(os.path.join(ADDON, "BisConsensus.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out))
-
-# Objets de la majorité pour les 28 spés (contrôle de l'addon)
-fx = ["-- Objets mis en premier par la majorité des 5 sources de confiance, par spé (généré par tools/gen_consensus.py).",
-      "-- { profil, groupe, objet, sources qui le mettent en premier, sources qui classent l'emplacement }", "return {"]
-report = []
+fx = ["-- Objets en tête de chaque emplacement d'après les 5 sources de confiance, par spé (généré par tools/gen_consensus.py).",
+      "-- { profil, groupe, objet, 1ers choix, sources qui classent l'emplacement, sources qui le citent }", "return {"]
+report, how, ties = [], defaultdict(int), []
 for spec, prof in sorted(PROF.items(), key=lambda kv: kv[1]):
-    n = 0
+    out.append(f"  {prof} = {{")
+    nh = 0
     for g in ORDER:
-        for i, (t, m) in sorted(votes(spec, g).items()):
-            if majority(t, m): fx.append(f'  {{ "{prof}", "{g}", {i}, {t}, {m} }},'); n += 1
-    report.append(f"{prof}:{n}")
+        rows = ranking(spec, g)
+        if not rows: continue
+        # Rang dans les sources (ex aequo : même rang, départagés dans le jeu par les poids de stats de la spé)
+        rank, prev = [], None
+        for j, r in enumerate(rows):
+            rank.append(rank[-1] if prev is not None and key_of(r) == prev else j + 1); prev = key_of(r)
+        lk = g if g[0].isalpha() else f'["{g}"]'
+        out.append(f"    {lk} = {{ " + " ".join(f"{{ {r[0]}, {r[1]}, {r[2]}, {r[3]}, {rk} }}," for r, rk in zip(rows, rank)) + " },")
+        k = 2 if g in PAIRED else 1
+        nxt = rows[k] if len(rows) > k else None
+        for j, r in enumerate(rows[:k]):
+            if nxt and key_of(r) == key_of(nxt):
+                how["ex aequo (poids de stats)"] += 1; ties.append(f"{prof}/{g}/{r[0]}"); continue
+            fx.append(f'  {{ "{prof}", "{g}", {r[0]}, {r[1]}, {r[2]}, {r[3]} }},'); nh += 1
+            if not nxt or r[1] > nxt[1]: how["1ers choix"] += 1
+            elif r[3] > nxt[3]: how["citations"] += 1
+            else: how["place moyenne"] += 1
+    out.append("  },")
+    report.append(f"{prof}:{nh}")
+out += ["}", ""]
 fx += ["}", ""]
-open(os.path.join(ROOT, "tools", "test", "bis_majority.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(fx))
+open(os.path.join(ADDON, "BisConsensus.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out))
+open(os.path.join(ROOT, "tools", "test", "bis_heads.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(fx))
 print("sources :", ", ".join(["wowsims"] + sorted(guides)), "| date :", TODAY)
 print("écartés (hors base, pas encore ouverts, main gauche à une main) :", dict(skipped))
-print("objets de la majorité :", " ".join(report))
+print("objets en tête :", " ".join(report))
+print("décidés par :", dict(how), ("| ex aequo : " + " ".join(ties)) if ties else "")

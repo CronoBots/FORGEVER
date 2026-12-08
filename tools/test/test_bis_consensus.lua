@@ -1,14 +1,15 @@
--- Classement d'avant raid (3.9.3), une ligne par spé :
--- * spés que WoWSims ne simule pas ou simule mal (BisConsensus.lua) : chaque objet que la majorité des 5 sources de
---   confiance mettent en premier est classé 1er de son emplacement ;
--- * autres spés : la simulation WoWSims reste d'accord avec la majorité des sources sur au moins 3 objets sur 4.
--- Le détail d'un objet dit pourquoi il est en tête (« 1er choix de 4 sources sur 5 », « simulation WoWSims »).
+-- Classement d'avant raid (3.9.4), une ligne par spé :
+-- * les 28 spés que traitent les guides (BisConsensus.lua) : dans chaque emplacement, l'objet que le plus des 5 sources
+--   de confiance mettent en premier (à égalité : le plus cité, puis le mieux placé) est classé 1er, dans les deux
+--   camps ; anneaux et bijoux : les deux premiers ; ex aequo parfaits départagés par les poids de stats ;
+-- * variantes que les guides ne traitent pas (Fureur deux mains, Survie en mêlée…) : set simulé par WoWSims.
+-- Le détail d'un objet dit pourquoi il est en tête (« 1er choix de 4 sources sur 5 », « cité par 3 sources sur 5 »…).
 dofile("tools/test/wowmock.lua")
 -- Date figée avant l'ouverture des raids : les listes des sources sont celles d'avant raid
 local T0 = os.time({ year = 2026, month = 12, day = 8, hour = 12 })
 time = function(t) return t and os.time(t) or T0 end
 date = function(f, t) return os.date(f, t or T0) end
-local MAJ = dofile("tools/test/bis_majority.lua")
+local HEADS = dofile("tools/test/bis_heads.lua")
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 local function load(cls, fac)
@@ -17,31 +18,51 @@ local function load(cls, fac)
   FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
   return n
 end
+local PAIRED = { finger = true, trinket = true }
 
--- 1) Chaque spé face à la majorité des sources (objets que le personnage peut porter et obtenir, dans les deux camps)
+-- 1) Objets en tête d'après les sources : classés 1ers dans chaque camp où le personnage peut les obtenir ;
+--    et dans chaque emplacement, autant de pièces en tête que d'objets des sources disponibles (2 pour les paires)
 local byClass, classes = {}, {}
-for _, row in ipairs(MAJ) do
+for _, row in ipairs(HEADS) do
   local c = row[1]:match("^(%u+)_")
   if not byClass[c] then byClass[c] = {}; classes[#classes + 1] = c end
   table.insert(byClass[c], row)
 end
 table.sort(classes)
-local res, order, consensus = {}, {}, nil
+local res, order, consensus, countBad, notFirst = {}, {}, nil, {}, {}
 for _, cls in ipairs(classes) do
   for _, fac in ipairs({ "Horde", "Alliance" }) do
     local ns = load(cls, fac)
     consensus = ns.BIS_CONSENSUS
     local idx = ns:RankIndex()
+    local listed = {}
+    for _, l in pairs(idx.byLoc) do for _, d in ipairs(l) do listed[d.id] = true end end
     for _, row in ipairs(byClass[cls]) do
       local prof, g, id = row[1], row[2], row[3]
-      local d = ns.DBItem(id)
-      local listed = false
-      for _, x in ipairs(d and idx.byLoc[d.loc] or {}) do if x.id == id then listed = true; break end end
-      if listed then
+      if listed[id] then
         local ok, r = pcall(ns.SlotRank, ns, "wfo:" .. id, prof)
         local k = prof .. "#" .. g .. "#" .. id
         if res[k] == nil then order[#order + 1] = row; res[k] = true end
         res[k] = res[k] and ok and r == 1
+      end
+    end
+    -- Choix fait dans le jeu, camp par camp
+    for prof, groups in pairs(ns.BIS_CONSENSUS) do
+      if prof:match("^(%u+)_") == cls then
+        for g, list in pairs(groups) do
+          local avail, heads = 0, 0
+          for _, v in ipairs(list) do
+            if listed[v[1]] then
+              avail = avail + 1
+              if ns:IsRankBis(v[1], prof) then
+                heads = heads + 1
+                local ok, r = pcall(ns.SlotRank, ns, "wfo:" .. v[1], prof)
+                if not (ok and r == 1) then notFirst[#notFirst + 1] = fac .. ":" .. prof .. ":" .. g .. ":" .. v[1] end
+              end
+            end
+          end
+          if heads ~= math.min(avail, PAIRED[g] and 2 or 1) then countBad[#countBad + 1] = fac .. ":" .. prof .. ":" .. g end
+        end
       end
     end
   end
@@ -57,62 +78,116 @@ for _, row in ipairs(order) do
 end
 table.sort(profs)
 for _, prof in ipairs(profs) do
-  local p, isCons = per[prof], consensus[prof] ~= nil
-  local label = string.format("%-17s %2d / %2d objets de la majorité classés 1ers (%s)%s", prof, p.ok, p.n,
-    isCons and "classement des sources" or "simulation WoWSims", #p.miss > 0 and ("  écarts : " .. table.concat(p.miss, " ")) or "")
-  if isCons then check(label, p.n >= 8 and p.ok == p.n)
-  else check(label, p.n >= 8 and p.ok * 4 >= p.n * 3) end
+  local p = per[prof]
+  check(string.format("%-17s %2d / %2d objets des sources classés 1ers%s", prof, p.ok, p.n,
+    #p.miss > 0 and ("  écarts : " .. table.concat(p.miss, " ")) or ""), p.n >= 12 and p.ok == p.n)
 end
-check("28 spés contrôlées", #profs == 28)
-for _, k in ipairs({ "SHAMAN_ELE", "SHAMAN_ENH", "SHAMAN_RESTO", "PRIEST_HOLY", "PRIEST_DISC", "PALADIN_HOLY" }) do
-  check("classée par les sources : " .. k, consensus[k] ~= nil)
-end
+check("28 spés classées par les sources", #profs == 28)
+check("dans le jeu, chaque pièce en tête est 1re (deux camps)" .. (#notFirst > 0 and (" : " .. table.concat(notFirst, " ")) or ""), #notFirst == 0)
+check("dans le jeu, une pièce en tête par emplacement (deux pour les paires)" .. (#countBad > 0 and (" : " .. table.concat(countBad, " ")) or ""), #countBad == 0)
 
--- 2) Données : objets connus, profils connus
+-- 2) Données : profils et emplacements connus, objets de la base, votes cohérents et bien rangés
 local ns = load("PRIEST", "Horde")
-local unknown, badProf = {}, {}
-for prof, t in pairs(ns.BIS_CONSENSUS) do
-  if not (ns.PROFILES and ns.PROFILES[prof]) then badProf[#badProf + 1] = prof end
-  for id, v in pairs(t) do
-    if not ns.ITEMS_DB[id] or type(v) ~= "table" or not (v[1] >= 1 and v[1] <= v[2] and v[2] <= 5) then unknown[#unknown + 1] = id end
+local GROUPS = { head = 1, neck = 1, shoulder = 1, back = 1, chest = 1, wrist = 1, hands = 1, waist = 1, legs = 1, feet = 1,
+  finger = 1, trinket = 1, ["2h"] = 1, mh = 1, oh = 1, ranged = 1 }
+local bad, nprof = {}, 0
+for prof, groups in pairs(ns.BIS_CONSENSUS) do
+  nprof = nprof + 1
+  if not (ns.PROFILES and ns.PROFILES[prof]) then bad[#bad + 1] = prof end
+  for g, list in pairs(groups) do
+    if not GROUPS[g] then bad[#bad + 1] = prof .. ":" .. g end
+    local prev
+    for i, v in ipairs(list) do
+      local id, t, n, c, r = v[1], v[2], v[3], v[4], v[5]
+      local okv = ns.ITEMS_DB[id] and t >= 0 and t <= c and c <= n and n >= 2 and n <= 5 and r >= 1 and r <= i
+      if prev then
+        okv = okv and (prev[2] > t or (prev[2] == t and prev[4] >= c)) and prev[5] <= r
+      end
+      if not okv then bad[#bad + 1] = prof .. ":" .. g .. ":" .. tostring(id) end
+      prev = v
+    end
   end
 end
-check("données : profils de l'addon" .. (#badProf > 0 and (" (inconnus : " .. table.concat(badProf, ", ") .. ")") or ""), #badProf == 0)
-check("données : objets de la base, votes cohérents" .. (#unknown > 0 and (" (" .. table.concat(unknown, ", ") .. ")") or ""), #unknown == 0)
+check("données : 28 profils, emplacements connus, objets de la base, votes rangés" .. (#bad > 0 and (" (" .. table.concat(bad, ", ") .. ")") or ""),
+  nprof == 28 and #bad == 0)
 check("données : date du relevé", type(ns.BIS_CONSENSUS_DATE) == "string" and ns.BIS_CONSENSUS_DATE:match("^%d%d%d%d%-%d%d%-%d%d$") ~= nil)
 
--- 3) Pourquoi en tête
-local first, weak
-for id, v in pairs(ns.BIS_CONSENSUS.PRIEST_HOLY) do
-  if v[2] >= 3 and v[1] * 2 > v[2] then first = first or id elseif v[1] == 1 then weak = weak or id end
+-- 3) Variantes que les guides ne traitent pas : set simulé par WoWSims
+local variants = {}
+for prof in pairs(ns.BIS_SETS) do if not ns.BIS_CONSENSUS[prof] then variants[#variants + 1] = prof end end
+table.sort(variants)
+local vOk = #variants >= 10
+for _, prof in ipairs(variants) do
+  local id = next(ns.BIS_SETS[prof])
+  vOk = vOk and ns:IsSimBis(id, prof) and ns:IsRankBis(id, prof) and ns:BisReason(id, prof) == "simulation WoWSims"
 end
-local v = ns.BIS_CONSENSUS.PRIEST_HOLY[first]
-check("raison : « 1er choix de N sources sur M »", ns:BisReason(first, "PRIEST_HOLY") == string.format("1er choix de %d sources sur %d", v[1], v[2]))
-check("raison : rien pour un objet choisi par une seule source", weak and ns:BisReason(weak, "PRIEST_HOLY") == nil)
-check("en tête : premier choix de la majorité", ns:IsRankBis(first, "PRIEST_HOLY") and not ns:IsRankBis(weak, "PRIEST_HOLY"))
+check("variantes classées par la simulation WoWSims : " .. table.concat(variants, ", "), vOk)
+check("Fureur deux mains, Survie en mêlée, Givrefeu : variantes WoWSims",
+  ns.BIS_CONSENSUS.WARRIOR_FURY_2H == nil and ns.BIS_CONSENSUS.HUNTER_SV_MELEE == nil and ns.BIS_CONSENSUS.MAGE_FROSTFIRE == nil
+  and ns.BIS_SETS.WARRIOR_FURY_2H ~= nil and ns.BIS_SETS.HUNTER_SV_MELEE ~= nil and ns.BIS_SETS.MAGE_FROSTFIRE ~= nil)
+
+-- 4) Pourquoi en tête (prêtre)
+local function headOf(prof, g, rank)
+  for _, v in ipairs(ns.BIS_CONSENSUS[prof][g]) do if v[5] == rank then return v end end
+end
+local holy = ns.BIS_CONSENSUS.PRIEST_HOLY
+local clear, cited, other
+for g, list in pairs(holy) do
+  local k = PAIRED[g] and 2 or 1
+  local v, nxt = list[1], list[k + 1]
+  if k == 1 and nxt and v[2] >= 2 and v[2] > nxt[2] then clear = clear or v end
+  if k == 1 and nxt and v[2] == nxt[2] and v[4] > nxt[4] then cited = cited or v end
+  if nxt and not other and not ns:IsRankBis(nxt[1], "PRIEST_HOLY") then other = nxt end
+end
+check("raison : « 1er choix de N sources sur M »", clear and ns:BisReason(clear[1], "PRIEST_HOLY") == string.format("1er choix de %d sources sur %d", clear[2], clear[3]))
+check("raison : « cité par N sources sur M » quand les 1ers choix sont à égalité",
+  cited and ns:BisReason(cited[1], "PRIEST_HOLY") == string.format("cité par %d sources sur %d", cited[4], cited[3]))
+check("raison : rien pour un objet qui n'est pas en tête", other and ns:BisReason(other[1], "PRIEST_HOLY") == nil)
+-- Ex aequo parfait (prêtre Sacré, pieds) : les poids de stats départagent
+local feet = holy.feet
+local a, b = feet[1], feet[2]
+local sa = ns:ScoreItem("wfo:" .. a[1], { profileKey = "PRIEST_HOLY", intrinsic = true })
+local sb = ns:ScoreItem("wfo:" .. b[1], { profileKey = "PRIEST_HOLY", intrinsic = true })
+local win = (sa >= sb) and a or b
+check("ex aequo (prêtre Sacré, pieds) : le meilleur pour les stats en tête, « ex aequo entre les sources, départagé par les stats »",
+  a[5] == b[5] and ns:IsRankBis(win[1], "PRIEST_HOLY") and not ns:IsRankBis((win == a and b or a)[1], "PRIEST_HOLY")
+  and ns:BisReason(win[1], "PRIEST_HOLY") == "ex aequo entre les sources, départagé par les stats")
 local simHoly
 for id in pairs(ns.BIS_SETS.PRIEST_HOLY or {}) do if not ns:IsRankBis(id, "PRIEST_HOLY") then simHoly = id; break end end
 check("prêtre Sacré : le set WoWSims n'impose plus son classement", simHoly ~= nil and not ns:IsSimBis(simHoly, "PRIEST_HOLY")
   and ns:BisReason(simHoly, "PRIEST_HOLY") == nil)
-local simArcane = next(ns.BIS_SETS.MAGE_ARCANE)
-check("mage Arcanes : « simulation WoWSims »", ns:BisReason(simArcane, "MAGE_ARCANE") == "simulation WoWSims"
-  and ns:IsSimBis(simArcane, "MAGE_ARCANE") and ns:IsRankBis(simArcane, "MAGE_ARCANE"))
 -- Infobulle d'un prêtre Sacré : la raison suit le rang
 ns._detected, ns._detectedByPoints = "PRIEST_HOLY", true
 ns:InvalidateCaches("profil")
 local t = { out = {} }
 function t:AddLine(l) self.out[#self.out + 1] = l end
-function t:AddDoubleLine(a, b) self.out[#self.out + 1] = a .. "  ||  " .. b end
-t.GetItem = function() return "x", "|cffa335ee|Hitem:" .. first .. "::::::::60:::::|h[x]|h|r" end
+function t:AddDoubleLine(x, y) self.out[#self.out + 1] = x .. "  ||  " .. y end
+t.GetItem = function() return "x", "|cffa335ee|Hitem:" .. clear[1] .. "::::::::60:::::|h[x]|h|r" end
 pcall(ns._OnTooltipItem, t)
 local txt = table.concat(t.out, "\n")
-check("infobulle : « Rang · … · 1er choix de " .. v[1] .. " sources sur " .. v[2] .. " »",
-  txt:find("1er choix de " .. v[1] .. " sources sur " .. v[2], 1, true) ~= nil)
+check("infobulle : « Rang · … · 1er choix de " .. clear[2] .. " sources sur " .. clear[3] .. " »",
+  txt:find("1er choix de " .. clear[2] .. " sources sur " .. clear[3], 1, true) ~= nil)
 
--- 4) Anglais
+-- 5) Chasseur Maîtrise des bêtes : la majorité des sources passe devant le set WoWSims
+local hn = load("HUNTER", "Horde")
+local neck = hn.BIS_CONSENSUS.HUNTER_BM.neck[1]
+local simNeck
+for id in pairs(hn.BIS_SETS.HUNTER_BM) do
+  local d = hn.DBItem(id)
+  if d and d.loc == "INVTYPE_NECK" then simNeck = id end
+end
+check(string.format("Maîtrise des bêtes, cou : Marque de Fordring en tête (%d sources sur %d), pas le pendentif WoWSims", neck[2], neck[3]),
+  neck[1] == 15411 and hn:IsRankBis(15411, "HUNTER_BM") and simNeck and simNeck ~= 15411 and not hn:IsRankBis(simNeck, "HUNTER_BM")
+  and hn:SlotRank("wfo:15411", "HUNTER_BM") == 1)
+
+-- 6) Anglais
 dofile("WowForeverOptimizer_English/Locale.lua")
 local en = load("PRIEST", "Horde")
 check("anglais : « first choice of 4 sources out of 5 »", en.Tr("1er choix de 4 sources sur 5") == "first choice of 4 sources out of 5")
+check("anglais : « first choice of one source out of 5 »", en.Tr("1er choix d'une source sur 5") == "first choice of one source out of 5")
+check("anglais : « cited by 3 sources out of 5 »", en.Tr("cité par 3 sources sur 5") == "cited by 3 sources out of 5")
+check("anglais : « tied between the sources, decided by stats »",
+  en.Tr("ex aequo entre les sources, départagé par les stats") == "tied between the sources, decided by stats")
 check("anglais : « Ranked first for your spec: WoWSims simulation »",
   en.Tr("En tête pour ta spé : simulation WoWSims") == "Ranked first for your spec: WoWSims simulation")
 WFO_LOCALE = nil

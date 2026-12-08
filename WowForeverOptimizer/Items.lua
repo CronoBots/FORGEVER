@@ -630,21 +630,65 @@ local function isRaidItem(d)
   local z = ns.isStr(d.src) and tonumber(d.src:match("^d:(%-?%d+):"))
   return z and ns.INSTANCES and ns.INSTANCES[z] == 2 or false
 end
--- Pièces mises en tête du classement d'une spé. Spés que WoWSims ne simule pas ou simule mal (BisConsensus.lua) :
--- les objets que la majorité des 5 sources de confiance mettent en premier (au moins 3 sources classent
--- l'emplacement). Autres spés : les pièces du set simulé par WoWSims (BisData.lua).
-local function consensusFirst(v) return v[2] >= 3 and v[1] * 2 > v[2] end
-local headSets = {}
-local function headSet(key)
-  local c = ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[key]
-  if not c then return ns.BIS_SETS and ns.BIS_SETS[key] end
-  local s = headSets[key]
-  if not s then
-    s = {}
-    for id, v in pairs(c) do if consensusFirst(v) then s[id] = true end end
-    headSets[key] = s
+-- Pièces mises en tête du classement d'une spé, avec la raison.
+-- Les 28 spés que traitent les guides (BisConsensus.lua) : dans chaque emplacement, l'objet que le plus des 5 sources
+-- de confiance mettent en premier (à égalité : le plus cité par les sources, puis le mieux placé dans leurs listes),
+-- parmi ceux que le personnage peut porter et obtenir (camp, date d'ouverture) ; les deux premiers pour les anneaux et
+-- les bijoux ; des ex aequo parfaits sont départagés par les poids de stats de la spé.
+-- Variantes que les guides ne traitent pas (Fureur deux mains, Survie en mêlée, Givrefeu…) : pièces du set simulé par
+-- WoWSims (BisData.lua).
+-- Renvoie { [objet] = raison ou true }, et vrai pour un classement des sources.
+local function headReason(v, nxt, tied)
+  if tied then return "ex aequo entre les sources, départagé par les stats" end
+  if not nxt or v[2] > nxt[2] then
+    if v[2] >= 2 then return string.format("1er choix de %d sources sur %d", v[2], v[3]) end
+    if v[2] == 1 then return string.format("1er choix d'une source sur %d", v[3]) end
   end
-  return s
+  return string.format("cité par %d sources sur %d", v[4], v[3])
+end
+local function headSet(self, key)
+  local c = ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[key]
+  if not c then return ns.BIS_SETS and ns.BIS_SETS[key], false end
+  local idx = self:RankIndex()
+  local heads = idx.heads
+  if not heads then heads = {}; idx.heads = heads end
+  local hk = key .. "|" .. (ns.WEIGHTS_SOURCE or "")
+  local s = heads[hk]
+  if s then return s, true end
+  local ids = idx.ids
+  if not ids then
+    ids = {}
+    for _, l in pairs(idx.byLoc) do for _, d in ipairs(l) do ids[d.id] = true end end
+    idx.ids = ids
+  end
+  s = {}
+  for g, list in pairs(c) do
+    local k = PAIRED[g] and 2 or 1
+    -- Objets que le personnage peut porter et obtenir, dans l'ordre des sources
+    local ok = {}
+    for _, v in ipairs(list) do if ids[v[1]] then ok[#ok + 1] = v end end
+    local nxt = ok[k + 1]
+    local last = ok[k]
+    if last and nxt and nxt[5] == last[5] then
+      -- Ex aequo à la dernière place en tête : les poids de stats de la spé départagent ces objets
+      local r = last[5]
+      local tied, keep = {}, {}
+      for _, v in ipairs(ok) do
+        if v[5] == r then tied[#tied + 1] = v elseif v[5] < r then keep[#keep + 1] = v end
+      end
+      local sc = {}
+      for _, v in ipairs(tied) do
+        sc[v] = tonumber((self:ScoreItem("wfo:" .. v[1], { profileKey = key, intrinsic = true }))) or 0
+      end
+      table.sort(tied, function(a, b) if sc[a] ~= sc[b] then return sc[a] > sc[b] end return a[1] < b[1] end)
+      for _, v in ipairs(keep) do s[v[1]] = headReason(v, tied[1]) end
+      for i = 1, k - #keep do if tied[i] then s[tied[i][1]] = headReason(tied[i], nil, true) end end
+    else
+      for i = 1, k do if ok[i] then s[ok[i][1]] = headReason(ok[i], nxt) end end
+    end
+  end
+  heads[hk] = s
+  return s, true
 end
 -- Classement complet d'un groupe d'emplacements pour une spé (mis en cache)
 local function groupList(self, g, key)
@@ -660,7 +704,7 @@ local function groupList(self, g, key)
     -- Valeur propre de chaque objet pour la spé : ne dépend pas du reste de l'équipement (toucher déjà porté,
     -- bonus d'ensemble), pour que le classement d'un objet reste le même quoi que tu portes
     local scores = {}
-    local bis = headSet(key) or {}
+    local bis = headSet(self, key) or {}
     local idx = self:RankIndex()
     local seen = {}
     for l in pairs(g.locs) do
@@ -672,8 +716,8 @@ local function groupList(self, g, key)
         end
       end
     end
-    -- Pièces mises en tête pour cette spé (set d'avant raid simulé par WoWSims, effets spéciaux et bonus
-    -- d'ensemble compris, ou premier choix de la majorité des sources) : elles valent au moins la meilleure
+    -- Pièces mises en tête pour cette spé (choix des 5 sources de confiance, ou set d'avant raid simulé par
+    -- WoWSims pour une variante que les guides ne traitent pas) : elles valent au moins la meilleure
     -- autre pièce hors raid de l'emplacement. Le butin de raid reste comparé à sa valeur, pour passer devant
     -- quand il est meilleur.
     local bestPre = 0
@@ -697,13 +741,13 @@ local function groupEntry(self, link, key)
   if not g then return nil end
   return g, groupList(self, g, key)
 end
--- Valeur de classement d'un objet pour une spé : sa valeur propre, et pour une pièce mise en tête (set WoWSims
--- ou premier choix de la majorité des sources), au moins la meilleure autre pièce hors raid de son emplacement
+-- Valeur de classement d'un objet pour une spé : sa valeur propre, et pour une pièce mise en tête (choix des
+-- sources ou set WoWSims), au moins la meilleure autre pièce hors raid de son emplacement
 function ns:RankScore(link, key)
   key = key or self:GetProfileKey()
   local sc = self:ScoreItem(link, { profileKey = key, intrinsic = true })
   if not ns.isNum(sc) then return nil end
-  local id, head = ns.GetItemID(link), headSet(key)
+  local id, head = ns.GetItemID(link), headSet(self, key)
   if id and head and head[id] then
     local _, e = groupEntry(self, link, key)
     if e and sc < e.bestPre + 0.1 then sc = e.bestPre + 0.1 end
@@ -713,30 +757,31 @@ end
 -- Valeur plancher d'une pièce mise en tête (celle du classement), nil sinon
 function ns:BisFloor(link, key)
   key = key or self:GetProfileKey()
-  local id, head = ns.GetItemID(link), headSet(key)
+  local id, head = ns.GetItemID(link), headSet(self, key)
   if not (id and head and head[id]) then return nil end
   local _, e = groupEntry(self, link, key)
   return e and (e.bestPre + 0.1) or nil
 end
 
--- Pièce mise en tête du classement de cette spé (set WoWSims ou premier choix de la majorité des sources)
+-- Pièce mise en tête du classement de cette spé (choix des sources ou set WoWSims)
 function ns:IsRankBis(id, key)
-  local head = headSet(key or self:GetProfileKey())
+  local head = headSet(self, key or self:GetProfileKey())
   return (id and head and head[id]) and true or false
 end
--- Pièce d'un set simulé par WoWSims, pour une spé classée par la simulation
+-- Pièce d'un set simulé par WoWSims, pour une variante classée par la simulation (que les guides ne traitent pas)
 function ns:IsSimBis(id, key)
   key = key or self:GetProfileKey()
   if ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[key] then return false end
   return (ns.BIS_SETS and ns.BIS_SETS[key] and ns.BIS_SETS[key][id]) and true or false
 end
--- Pourquoi une pièce est en tête du classement : « simulation WoWSims » ou « 1er choix de 4 sources sur 5 », nil sinon
+-- Pourquoi une pièce est en tête du classement (« 1er choix de 4 sources sur 5 », « cité par 3 sources sur 5 »,
+-- « simulation WoWSims »…), nil sinon
 function ns:BisReason(id, key)
   key = key or self:GetProfileKey()
-  local v = ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[key] and ns.BIS_CONSENSUS[key][id]
-  if v and consensusFirst(v) then return string.format("1er choix de %d sources sur %d", v[1], v[2]) end
-  if ns:IsSimBis(id, key) then return "simulation WoWSims" end
-  return nil
+  local head, sources = headSet(self, key)
+  local why = id and head and head[id]
+  if not why then return nil end
+  return sources and why or "simulation WoWSims"
 end
 function ns:SlotRank(link, key)
   key = key or self:GetProfileKey()

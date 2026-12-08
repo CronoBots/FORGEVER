@@ -1,7 +1,8 @@
 local ADDON, ns = ...
 
 -- Pièces des sets « meilleur équipement » simulés par WoWSims Forever, par profil (généré par tools/gen_bis.py,
--- ne pas modifier à la main). Elles passent en tête du classement de leur emplacement.
+-- ne pas modifier à la main). L'une des 5 sources du classement (BisConsensus.lua) ; en tête pour les variantes que
+-- les guides ne traitent pas.
 ns.BIS_SETS = {
   DRUID_BEAR = { [10418] = true, [13258] = true, [14557] = true, [15855] = true, [18531] = true, [23198] = true, [226796] = true, [226798] = true, [226799] = true, [226801] = true, [226803] = true, [226804] = true, [260216] = true, [272415] = true, [287040] = true },
   DRUID_FERAL = { [13340] = true, [13965] = true, [15065] = true, [19049] = true, [19323] = true, [19325] = true, [19491] = true, [220606] = true, [226788] = true, [226790] = true, [226792] = true, [226794] = true, [252484] = true, [272396] = true, [272408] = true, [280065] = true },

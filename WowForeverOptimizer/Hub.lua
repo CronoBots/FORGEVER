@@ -2560,7 +2560,7 @@ PAGE_FUNCS.settings = function()
     { "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer" },
     { "Commandes", "/wfo aide : toutes les commandes" },
     { "Sources des données", "Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "") },
-    { "Classement des objets", "set simulé par WoWSims Forever ; soigneurs, chamans, druide Équilibre et prêtre Ombre : 1er choix de la majorité de 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear) ; ensuite, poids de stats" },
+    { "Classement des objets", "en tête de chaque emplacement, l'objet mis en premier par le plus grand nombre des 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear) ; variantes que les guides ne traitent pas : set simulé par WoWSims Forever ; ensuite, poids de stats" },
     { "Langue", ns.LANG == "en" and "English · untick « Forever Optimizer · English » in the AddOns list for French"
       or "Français · coche « Forever Optimizer · English » dans la liste des addons (écran des personnages) pour l'anglais" },
     { "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal" },
