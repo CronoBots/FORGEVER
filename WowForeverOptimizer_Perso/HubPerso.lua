@@ -1977,8 +1977,6 @@ PAGE_FUNCS.rares = function()
   tab(1, "zone", "Ma zone"); tab(2, "level", "Mon niveau"); tab(3, "all", "Tous"); tab(4, "seen", "Vus (" .. seenN .. ")")
   toolButton(5, ns:Opt("rareAlert") and "Alertes activées" or "Alertes coupées", 120, function()
     ns.opts.rareAlert = not ns.opts.rareAlert; ns:ShowHub("rares") end, nil)
-  toolButton(6, ns:Opt("rareShare") and "Partage guilde activé" or "Partage guilde coupé", 120, function()
-    ns.opts.rareShare = not ns.opts.rareShare; ns:ShowHub("rares") end, nil)
   fitToolbar()
   if hub.rareTab ~= "seen" then
     local rares = ns:RareList(hub.rareTab)

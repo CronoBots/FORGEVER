@@ -28,19 +28,14 @@ check("date affichée : jour de l'ouverture dans le fuseau du joueur", ns.OpenDa
 check("autre date : inchangée", ns.OpenDateText({ date = "2027-01-15" }) == "dès le 15/01/2027")
 check("nom officiel : Profondeurs des Saisons", ns.ANNOUNCED_RAIDS[1].name == "Profondeurs des Saisons")
 
--- 2) Alertes de rares reçues : texte nettoyé, classe connue, position bornée, 3 alertes par membre au plus
-ns:OnRareMessage("WFOR", "1^900001^|cffff0000Faux|r nom^bizarre^0^50^150", "GUILD", "Autre-Hurlesang")
-local r = ns:RareLog()[900001]
-check("alerte reçue enregistrée", r ~= nil)
-check("nom sans codes d'affichage", r and not r.name:find("|", 1, true))
-check("classe inconnue → rare", r and r.cls == "rare")
-check("position hors carte ignorée", r and r.x == 50 and r.y == nil)
-for i = 2, 6 do ns:OnRareMessage("WFOR", "1^90000" .. i .. "^Rare " .. i .. "^rareelite^0^10^10", "GUILD", "Autre-Hurlesang") end
-local n = 0
-for i = 1, 6 do if ns:RareLog()[900000 + i] then n = n + 1 end end
-check("3 alertes au plus par membre en peu de temps (" .. n .. ")", n == 3)
-ns:OnRareMessage("WFOR", "1^900007^Rare 7^rare^0^10^10", "GUILD", "Encore-Hurlesang")
-check("un autre membre peut encore alerter", ns:RareLog()[900007] ~= nil)
+-- 2) Rares : plus aucun partage avec la guilde ; les rares reçus autrefois sont retirés du journal, les tiens restent
+check("pas de réception d'alertes de la guilde", ns.OnRareMessage == nil)
+check("réglage « Partager les rares » effacé", ns.opts.rareShare == nil)
+ns.db.rares = { [900001] = { name = "Reçu", by = "Autre", n = 1 }, [900002] = { name = "À moi", n = 1 } }
+ns.db.optsV = 7
+ns:InitDB()
+check("rare reçu d'un membre retiré du journal", ns.db.rares[900001] == nil)
+check("ton rare gardé", ns.db.rares[900002] ~= nil and ns.db.optsV == 8)
 
 -- 3) Classements par emplacement : oubliés quand les poids, le profil ou le niveau changent
 for _, what in ipairs({ "poids", "profil", "level" }) do

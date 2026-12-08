@@ -57,13 +57,12 @@ C_ChatInfo.SendAddonMessage = function(p, m, c) sent = { p, m, c } end
 CHAT = {}
 ns:CheckRareUnit("mouseover")
 check(marked == nil, "aucun crâne posé par l'addon (SetRaidTarget protégée)")
-check(sent and sent[1] == "WFOR" and sent[3] == "GUILD", "alerte envoyée à la guilde")
+check(sent == nil, "rien envoyé à la guilde (partage des rares retiré)")
 local log = ns:RareLog()
 check(log[10376] and log[10376].n == 1, "rare noté dans le journal")
 ns:CheckRareUnit("mouseover")
 check(log[10376].n == 1, "pas de deuxième alerte dans les 5 minutes")
-ns:OnRareMessage("WFOR", "1^9999^Grand rare^1423^45.2^60.1", "GUILD", "Ami-Hurlesang")
-check(log[9999] and log[9999].by == "Ami", "alerte reçue d'un membre : " .. tostring(log[9999] and log[9999].name))
+check(ns.OnRareMessage == nil and ns.opts.rareShare == nil, "plus d'alertes de rares reçues de la guilde, ni de réglage")
 
 -- Inventaires : sacs du personnage, quantités par personnage
 ns:ScanInventory()

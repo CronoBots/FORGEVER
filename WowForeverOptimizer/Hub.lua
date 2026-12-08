@@ -102,7 +102,7 @@ local OPTION_SECTIONS = {
   { "Sacs et personnage", { "bagArrows", "charSheet", "autoEquip", "manaAdjust" } },
   { "Butin, quêtes et donjons", { "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "bossAlert" } },
   { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair" } },
-  { "Monstres rares et trésors", { "rareAlert", "rareSound", "rareShare", "treasureAlert" } },
+  { "Monstres rares et trésors", { "rareAlert", "rareSound", "treasureAlert" } },
   { "Classe et métiers", { "trainerAlert", "petAlert", "cdAlert", "autoRecipes" } },
   { "Interface", { "minimap", "shareErrors" } },
 }
@@ -2439,7 +2439,7 @@ PAGE_FUNCS.settings = function()
     local keys = {}
     for _, k in ipairs(sec[2]) do
       -- Mon personnage : pas d'options de partage avec la guilde
-      if not (gearOnly and (k == "autoRecipes" or k == "rareShare")) then keys[#keys + 1] = k end
+      if not (gearOnly and k == "autoRecipes") then keys[#keys + 1] = k end
       used[k] = true
     end
     section(sec[1], keys)

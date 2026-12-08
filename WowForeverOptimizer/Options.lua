@@ -23,7 +23,6 @@ local LABELS = {
   { "autoRepair", "Réparer automatiquement", "Chez le marchand, avec les fonds de la guilde si ton rang le permet." },
   { "rareAlert", "Alerte de monstre rare", "Message dès qu'un rare apparaît (barres de nom, survol, cible, minimap)." },
   { "rareSound", "Son de l'alerte de rare", "Joue un son avec l'alerte." },
-  { "rareShare", "Partager les rares avec la guilde", "Envoie tes alertes et reçoit celles de la guilde, avec la position." },
   { "treasureAlert", "Alerte de trésor", "Message, son et point sur la carte quand la minimap montre un coffre." },
   { "trainerAlert", "Rappel des sorts à apprendre", "En gagnant un niveau, liste les sorts disponibles chez ton maître." },
   { "petAlert", "Rappel pour nourrir le familier", "Chasseur : prévient quand ton familier n'est pas content." },

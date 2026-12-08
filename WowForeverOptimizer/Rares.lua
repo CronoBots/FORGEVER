@@ -1,23 +1,12 @@
 local ADDON, ns = ...
 
 -- Monstres rares : repérés sur les barres de nom, au survol, en cible ou sur la minimap (vignettes du jeu).
--- Alerte à l'écran + son + crâne (si tu peux marquer), butin utile pour ta spé, journal des rares vus,
--- et partage avec la guilde (les membres avec l'addon reçoivent l'alerte avec la position).
+-- Alerte à l'écran + son, butin utile pour ta spé, journal des rares vus. Rien n'est envoyé à la guilde.
 
-local PREFIX = "WFOR"
 local CLASSES = { rare = "Rare", rareelite = "Rare élite", worldboss = "Boss mondial" }
 local QUIET = 300 -- même rare : une alerte toutes les 5 minutes au plus
 
 local lastAlert = {}
--- Alertes reçues de la guilde : au plus 3 par membre toutes les 5 minutes
-local SENDER_MAX = 3
-local fromSender = {}
--- Texte reçu d'un autre joueur : sans codes d'affichage (|T, |c, |H…) ni caractères de contrôle, longueur bornée
-local function cleanText(v, n)
-  if type(v) ~= "string" then return nil end
-  v = v:gsub("[|%c]", ""):sub(1, n)
-  return v ~= "" and v or nil
-end
 
 local function npcIdFromGUID(guid)
   if not ns.isStr(guid) then return nil end
@@ -69,21 +58,13 @@ function ns:RareLog()
   return self.db.rares
 end
 
-local function record(npc, name, cls, zone, x, y, by)
+local function record(npc, name, cls, zone, x, y)
   local log = ns:RareLog()
   local key = npc or name
   local r = log[key] or { name = name, n = 0 }
-  r.name, r.cls, r.zone, r.x, r.y, r.t, r.by = name, cls, zone, x, y, time(), by
+  r.name, r.cls, r.zone, r.x, r.y, r.t, r.by = name, cls, zone, x, y, time(), nil
   r.n = (r.n or 0) + 1
   log[key] = r
-end
-
-local function shareGuild(npc, name, cls, mapID, x, y)
-  if not (ns:Opt("rareShare") and IsInGuild and IsInGuild()) then return end
-  local fn = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
-  if not fn then return end
-  local msg = table.concat({ 1, npc or 0, (name or ""):gsub("%^", ""), cls or "", mapID or 0, x or "", y or "" }, "^")
-  pcall(fn, PREFIX, msg, "GUILD")
 end
 
 -- Noms des PNJ dans la langue du jeu, appris en les croisant (les fichiers du jeu ne donnent que l'anglais)
@@ -133,7 +114,6 @@ function ns:CheckRareUnit(unit)
   ns.Print("|cffff8000" .. head .. "|r — " .. zone .. posText(x, y))
   local loot = lootText(npc)
   if loot then ns.Print("  Butin utile pour toi : " .. loot) end
-  shareGuild(npc, name, cls, mapID, x, y)
 end
 
 -- Vignettes (icônes de la minimap) : rares annoncés par le jeu, même hors de vue
@@ -188,64 +168,20 @@ function ns:CheckVignettes()
           ns.Print("|cffff8000Rare sur la carte :|r " .. v.name .. " — " .. zone .. posText(vx, vy))
           local loot = lootText(npc)
           if loot then ns.Print("  Butin utile pour toi : " .. loot) end
-          shareGuild(npc, v.name, "rare", mapID, vx, vy)
         end
       end
     end
   end
 end
 
--- Alerte reçue d'un membre de la guilde
-function ns:OnRareMessage(prefix, msg, channel, sender)
-  if prefix ~= PREFIX or channel ~= "GUILD" or not ns:Opt("rareShare") then return end
-  local who = ns.ShortName and ns.ShortName(sender) or sender
-  if who == UnitName("player") then return end
-  local v, npc, name, cls, mapID, x, y = strsplit("^", msg)
-  name = cleanText(name, 60)
-  if v ~= "1" or not name then return end
-  if not CLASSES[cls] then cls = "rare" end
-  npc = tonumber(npc)
-  if npc and (npc ~= npc or npc < 0 or npc > 10000000) then npc = nil end
-  local key = (npc and npc > 0) and npc or name
-  local now = GetTime()
-  if lastAlert[key] and now - lastAlert[key] < QUIET then return end
-  -- Limite par expéditeur (un membre ne peut pas inonder l'écran d'alertes)
-  local fs = fromSender[who] or {}
-  local recent = {}
-  for _, tt in ipairs(fs) do if now - tt < QUIET then recent[#recent + 1] = tt end end
-  if #recent >= SENDER_MAX then fromSender[who] = recent; return end
-  recent[#recent + 1] = now
-  fromSender[who] = recent
-  lastAlert[key] = now
-  local zone
-  mapID = tonumber(mapID)
-  if mapID and mapID > 0 and C_Map and C_Map.GetMapInfo then
-    local ok, info = pcall(C_Map.GetMapInfo, mapID)
-    zone = ok and info and info.name
-  end
-  x, y = tonumber(x), tonumber(y)
-  if x and (x < 0 or x > 100) then x = nil end
-  if y and (y < 0 or y > 100) then y = nil end
-  record(npc and npc > 0 and npc or nil, name, cls, zone or "?", x, y, who)
-  alert("|cff40c0ffGuilde : " .. who .. " a repéré " .. name .. "|r")
-  ns.Print(string.format("|cff40c0ffGuilde|r : %s a repéré |cffff8000%s|r — %s%s", who, name, zone or "?", posText(x, y)))
-  -- Point sur la carte du monde, si le jeu le permet
-  if mapID and x and y and C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
-    pcall(function() C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(mapID, x / 100, y / 100)) end)
-  end
-end
-
 function ns:InitRares()
-  if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX)
-  elseif RegisterAddonMessagePrefix then pcall(RegisterAddonMessagePrefix, PREFIX) end
   local f = CreateFrame("Frame")
   for _, ev in ipairs({ "NAME_PLATE_UNIT_ADDED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED", "VIGNETTE_MINIMAP_UPDATED",
-    "VIGNETTES_UPDATED", "CHAT_MSG_ADDON", "ZONE_CHANGED_NEW_AREA" }) do pcall(f.RegisterEvent, f, ev) end
+    "VIGNETTES_UPDATED", "ZONE_CHANGED_NEW_AREA" }) do pcall(f.RegisterEvent, f, ev) end
   f:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     if event == "NAME_PLATE_UNIT_ADDED" then pcall(ns.CheckRareUnit, ns, a1)
     elseif event == "UPDATE_MOUSEOVER_UNIT" then pcall(ns.CheckRareUnit, ns, "mouseover")
     elseif event == "PLAYER_TARGET_CHANGED" then pcall(ns.CheckRareUnit, ns, "target")
-    elseif event == "CHAT_MSG_ADDON" then pcall(ns.OnRareMessage, ns, a1, a2, a3, a4)
     elseif event == "ZONE_CHANGED_NEW_AREA" then seenVignette = {}
     else pcall(ns.CheckVignettes, ns) end
   end)

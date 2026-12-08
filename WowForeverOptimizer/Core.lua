@@ -347,7 +347,6 @@ ns.DEFAULT_OPTS = {
   rareAlert = true,      -- alerte monstre rare (barres de nom, survol, cible, minimap)
   rareSound = true,      -- son avec l'alerte
   shareErrors = true,    -- envoyer les erreurs de l'addon au développeur, par le canal caché de la guilde
-  rareShare = true,      -- partager les rares avec la guilde et recevoir les leurs
   treasureAlert = true,  -- trésors et coffres signalés sur la minimap
   manaAdjust = true,     -- intelligence ajustée à ton usage réel du mana (classes physiques)
   petAlert = true,       -- chasseur : rappel quand le familier est malheureux
@@ -381,6 +380,13 @@ function ns:InitDB()
   -- 3.9.3 : option « Crâne sur le rare » retirée (SetRaidTarget est une fonction protégée) : réglage effacé
   db.opts.rareMark = nil
   if (db.optsV or 0) < 7 then db.optsV = 7 end
+  -- 3.9.3 : plus de partage des rares avec la guilde : réglage effacé, et les rares reçus des autres membres
+  -- retirés du journal (une fois ; tes propres rares restent)
+  db.opts.rareShare = nil
+  if (db.optsV or 0) < 8 then
+    for k, r in pairs(db.rares or {}) do if type(r) == "table" and r.by then db.rares[k] = nil end end
+    db.optsV = 8
+  end
   self.db = db
   self.opts = db.opts
   self.charKey = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
