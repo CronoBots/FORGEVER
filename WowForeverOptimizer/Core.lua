@@ -345,10 +345,7 @@ ns.DEFAULT_OPTS = {
   trainerAlert = true,   -- rappel des sorts à apprendre au passage de niveau    -- lire ses recettes à la connexion (partagées avec la guilde)
   autoRepair = true,     -- réparer automatiquement chez le marchand (fonds de la guilde d'abord, si autorisé)
   itemCounts = true,     -- infobulle : quantité de l'objet sur chaque personnage et dans la banque de guilde
-  rareAlert = true,      -- alerte monstre rare (barres de nom, survol, cible, minimap)
-  rareSound = true,      -- son avec l'alerte
   shareErrors = true,    -- envoyer les erreurs de l'addon au développeur, par le canal caché de la guilde
-  treasureAlert = true,  -- trésors et coffres signalés sur la minimap
   manaAdjust = true,     -- intelligence ajustée à ton usage réel du mana (classes physiques)
   petAlert = true,       -- chasseur : rappel quand le familier est malheureux
   cdAlert = true,        -- annonce quand un temps de recharge de fabrication est prêt
@@ -378,16 +375,11 @@ function ns:InitDB()
   if (db.optsV or 0) < 5 then if db.skin == "wow" then db.skin = nil end; db.optsV = 5 end
   -- 3.9.1 : nouveau thème « Polaire » par défaut (une fois ; les autres thèmes restent au choix)
   if (db.optsV or 0) < 6 then db.skin = "polar"; db.optsV = 6 end
-  -- 3.9.3 : option « Crâne sur le rare » retirée (SetRaidTarget est une fonction protégée) : réglage effacé
-  db.opts.rareMark = nil
-  if (db.optsV or 0) < 7 then db.optsV = 7 end
-  -- 3.9.3 : plus de partage des rares avec la guilde : réglage effacé, et les rares reçus des autres membres
-  -- retirés du journal (une fois ; tes propres rares restent)
-  db.opts.rareShare = nil
-  if (db.optsV or 0) < 8 then
-    for k, r in pairs(db.rares or {}) do if type(r) == "table" and r.by then db.rares[k] = nil end end
-    db.optsV = 8
-  end
+  -- 3.9.3 : détection des monstres rares et des trésors retirée de l'addon : réglages, journaux et envoi au site
+  -- effacés
+  for _, k in ipairs({ "rareMark", "rareShare", "rareAlert", "rareSound", "treasureAlert" }) do db.opts[k] = nil end
+  db.rares, db.treasures, db.syncRares = nil, nil, nil
+  if (db.optsV or 0) < 9 then db.optsV = 9 end
   self.db = db
   self.opts = db.opts
   self.charKey = nil

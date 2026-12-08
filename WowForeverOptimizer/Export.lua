@@ -286,10 +286,9 @@ function ns:WriteSync()
     local okB2, gb = pcall(self.GuildBankExport, self)
     if okB2 and ns.isStr(gb) then db.syncBank = gb:gsub("[\"\\]", "") end
   end
-  -- Hôtel des ventes, inventaires et monstres rares : envoyés au site par le synchroniseur
+  -- Hôtel des ventes et inventaires : envoyés au site par le synchroniseur
   local okA, ah = pcall(self.SyncAHString, self); if okA and ns.isStr(ah) then db.syncAH = ah end
   local okI, inv = pcall(self.SyncInvString, self); if okI and ns.isStr(inv) then db.syncInv = inv end
-  local okR, rr = pcall(self.SyncRaresString, self); if okR and ns.isStr(rr) then db.syncRares = rr end
   db.syncAt = time()
 end
 
@@ -344,15 +343,4 @@ function ns:SyncInvString()
   return #lines > 1 and table.concat(lines, "^^") or nil
 end
 
--- WFOR1 ^^ R;clé;nom;classification;zone;x;y;heure;vu par;nombre ^^ T;nom@zone;nom;;zone;x;y;heure;;nombre
-function ns:SyncRaresString()
-  local lines = { "WFOR1" }
-  for key, r in pairs((self.db and self.db.rares) or {}) do
-    lines[#lines + 1] = table.concat({ "R", clean(key), clean(r.name), clean(r.cls), clean(r.zone), r.x or "", r.y or "", r.t or 0, clean(r.by), r.n or 1 }, ";")
-  end
-  for key, r in pairs((self.db and self.db.treasures) or {}) do
-    lines[#lines + 1] = table.concat({ "T", clean(key), clean(r.name), "", clean(r.zone), r.x or "", r.y or "", r.t or 0, "", r.n or 1 }, ";")
-  end
-  return #lines > 1 and table.concat(lines, "^^") or nil
-end
 

@@ -207,7 +207,6 @@ GNU GPL version 3 ou ultérieure (depuis la version 3.8.0 ; MIT auparavant). Dé
 
 ## Crédits
 Liste complète et licences : `WowForeverOptimizer/NOTICE.md` (dont OneForAll - Forever pour les réputations, ForeverDB pour les builds et les arbres de talents, QuestieDB pour les maîtres de métier, les noms de PNJ et les quêtes).
-- Monstres rares (RaresData.lua) : QuestieDB (données WoW Forever, noms français), licence GPL-3. Régénérer avec `QDB=<chemin QuestieDB> python3 tools/test/runlua.py tools/gen_rares.lua`.
 - Sorts du maître de classe (TrainerData.lua) : addon « What's Training? » (Sveng), version WoW Forever, licence MIT, Copyright (c) 2019. Régénérer avec `python3 tools/gen_trainer.py <WhatsTraining/Classes/Camelot>`.
 - Objets, ensembles et enchantements : WoWSims Forever (licence MIT), fichiers du jeu.
 - Noms français, conditions et prix : API officielle Blizzard (namespace WoW Forever).

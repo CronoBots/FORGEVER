@@ -11,7 +11,7 @@ ns.USAGE_MODES = {
     points = { "Tout ce qui est dans « Mon personnage »", "Tout ce qui est dans « Guilde »", "Recommandé si tu ne sais pas encore" } },
   { key = "gear", label = "Mon personnage", icon = "Interface\\Icons\\INV_Chest_Plate06",
     desc = "Tout pour ton personnage, sans l'espace guilde.",
-    points = { "Équipement, améliorations, talents, sorts", "Donjons et raids, monstres rares, harmonisations", "Métiers, hôtel des ventes, sacs, JcJ", "Infobulles et alertes" } },
+    points = { "Équipement, améliorations, talents, sorts", "Donjons et raids, harmonisations", "Métiers, hôtel des ventes, sacs, JcJ", "Infobulles et alertes" } },
   { key = "guild", label = "Guilde seulement", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01",
     desc = "Uniquement l'espace guilde, rien d'autre à l'écran.",
     points = { "Membres, rerolls, rôles, équipement", "Sorties, inscriptions, accès", "Métiers, spécialités, recharges", "Effort de guilde, banque" } },
@@ -21,7 +21,7 @@ ns.USAGE_MODES = {
 local GEAR_ONLY_OFF = { "autoRecipes" }
 local GUILD_ONLY_OFF = { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot", "bagArrows", "charSheet", "autoEquip",
   "manaAdjust", "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "bossAlert", "sellJunk", "autoRepair",
-  "rareAlert", "rareSound", "treasureAlert", "trainerAlert", "petAlert" }
+  "trainerAlert", "petAlert" }
 
 local function modulesFor(mode)
   return mode ~= "guild", mode ~= "gear" -- perso, guilde

@@ -24,8 +24,6 @@ Optimizer.lua
 Extras.lua
 Guide.lua
 Instances.lua
-RaresData.lua
-Rares.lua
 Bags.lua
 GuildBank.lua
 Auction.lua

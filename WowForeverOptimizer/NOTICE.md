@@ -5,11 +5,10 @@ Copyright (c) 2026 Vincent (CronoBots).
 
 ## Données et code de tiers
 
-- **Monstres rares (RaresData.lua)** : liste, niveaux, positions, noms français et butin tirés de
+- **Maîtres de métier (TrainersData.lua)** : noms, titres, positions et zones tirés de
   [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever), par l'équipe Questie et ses contributeurs.
   Utilisés selon les conditions GPL-3 indiquées par l'équipe Questie (voir le LICENSE.md de QuestieDB).
   Questie et son logo ne sont pas utilisés ; Forever Optimizer n'est pas un projet de l'équipe Questie.
-- **Maîtres de métier (TrainersData.lua)** : noms, titres, positions et zones tirés de QuestieDB (mêmes conditions GPL-3).
 - **Noms français des PNJ (NpcNamesFR.lua)** : tirés de QuestieDB (l10n Forever, frFR), mêmes conditions GPL-3.
 - **Quêtes des donjons et raids (InstQuestsData.lua)** : niveau, camp, donneur, préalables, nom et objectif en français, tirés de QuestieDB (l10n Forever, frFR), mêmes conditions GPL-3. Généré par tools/gen_inst_quests.py.
 - **Sorts du maître de classe (TrainerData.lua) et recettes des métiers (RecipesData.lua)** : addon « What's Training? »,

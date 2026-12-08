@@ -1,4 +1,4 @@
--- Donjons et raids, objets à venir, monstres rares, sacs de tous les personnages, banque de guilde
+-- Donjons et raids, objets à venir, sacs de tous les personnages, banque de guilde
 dofile("tools/test/test_drakotan.lua")
 local function clean(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")) end
 local function check(cond, msg) if cond then print("ok   " .. msg) else print("ÉCHEC " .. msg) end end
@@ -23,7 +23,7 @@ local bosses, quests = 0, 0
 for _, g in ipairs(groups) do if g.kind == "boss" then bosses = bosses + 1 else quests = quests + 1 end end
 check(bosses >= 5, "Stratholme : " .. bosses .. " boss, " .. quests .. " quêtes")
 -- Pages
-for _, p in ipairs({ "instances", "upcoming", "rares", "bags" }) do
+for _, p in ipairs({ "instances", "upcoming", "bags" }) do
   local ok, err = pcall(ns.ShowHub, ns, p)
   local n = 0
   for _, r in ipairs(WFOHubFrame.rows or {}) do if r._shown and not r.isHead then n = n + 1 end end
@@ -40,29 +40,8 @@ if row then
   check(n > 0, "contenu de " .. clean(WFOHubFrame.pageTitle._text) .. " : " .. n .. " boss")
 end
 
--- Monstre rare : alerte, journal, partage avec la guilde ; jamais de crâne posé par l'addon (fonction protégée)
 UnitExists = function() return true end
-UnitClassification = function() return "rare" end
-UnitCanAttack = function() return true end
-UnitIsDead = function() return false end
-UnitIsPlayer = function() return false end
-MOUSE_GUID = "Creature-0-0-0-0-10376-0000"
-local marked
-GetRaidTargetIndex = function() return nil end
-SetRaidTarget = function(_, i) marked = i end
 IsInGuild = function() return true end
-local sent
-C_ChatInfo = C_ChatInfo or {}
-C_ChatInfo.SendAddonMessage = function(p, m, c) sent = { p, m, c } end
-CHAT = {}
-ns:CheckRareUnit("mouseover")
-check(marked == nil, "aucun crâne posé par l'addon (SetRaidTarget protégée)")
-check(sent == nil, "rien envoyé à la guilde (partage des rares retiré)")
-local log = ns:RareLog()
-check(log[10376] and log[10376].n == 1, "rare noté dans le journal")
-ns:CheckRareUnit("mouseover")
-check(log[10376].n == 1, "pas de deuxième alerte dans les 5 minutes")
-check(ns.OnRareMessage == nil and ns.opts.rareShare == nil, "plus d'alertes de rares reçues de la guilde, ni de réglage")
 
 -- Inventaires : sacs du personnage, quantités par personnage
 ns:ScanInventory()
@@ -164,13 +143,3 @@ do
   check(ok and txt:find("Bonne affaire"), "page HV : filtre bonnes affaires")
   ns.db.ahDeals = false
 end
--- Chef de faction amical (Thrall) : jamais signalé ni marqué
-UnitCanAttack = function() return false end
-UnitClassification = function() return "worldboss" end
-local marked = false
-SetRaidTarget = function() marked = true end
-GetRaidTargetIndex = function() return nil end
-UnitGUID = function() return "Creature-0-0-0-0-4949-0" end
-ns:CheckRareUnit("target")
-assert(not marked, "Thrall marqué à tort")
-print("OK boss amical ignoré")

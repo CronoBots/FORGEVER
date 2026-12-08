@@ -42,7 +42,7 @@ check("emplacement anglais", ns.SLOT_ALIASES.head == 1 and ns.SLOT_ALIASES.mainh
 check("PNJ en anglais", ns.NpcName(247207) == "Blackmaw Behemoth" or ns.NpcName(247207) == nil)
 -- Toutes les pages
 local pages = { "home", "gear", "upgrades", "progress", "talents", "spells", "pet", "search", "wishlist", "bags", "ah",
-  "instances", "rares", "attune", "future", "prof", "pvp", "chars", "settings" }
+  "instances", "attune", "future", "prof", "pvp", "chars", "settings" }
 local okAll = true
 for _, p in ipairs(pages) do
   local ok, err = pcall(ns.ShowHub, ns, p)

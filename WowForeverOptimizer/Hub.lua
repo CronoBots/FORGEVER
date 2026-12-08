@@ -33,7 +33,6 @@ local NAV = {
   { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
   { section = "Monde" },
   { "instances", "Donjons et raids", "Interface\\Icons\\INV_Misc_Key_10" },
-  { "rares", "Monstres rares", "Interface\\Icons\\INV_Misc_Head_Dragon_Bronze" },
   { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
   { "upcoming", "Objets à venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
   { section = "Activités" },
@@ -106,7 +105,6 @@ local OPTION_SECTIONS = {
   { "Sacs et personnage", { "bagArrows", "charSheet", "autoEquip", "manaAdjust" } },
   { "Butin, quêtes et donjons", { "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "bossAlert" } },
   { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair" } },
-  { "Monstres rares et trésors", { "rareAlert", "rareSound", "treasureAlert" } },
   { "Classe et métiers", { "trainerAlert", "petAlert", "cdAlert", "autoRecipes" } },
   { "Interface", { "minimap", "minimapGuild", "shareErrors" } },
 }
@@ -1784,7 +1782,7 @@ local function buildNav(f, guildMenu)
         local d = n.desc or ({ home = "Résumé et priorités", gear = "Ton personnage et ses pièces", upgrades = "Pour toi et classement complet",
           progress = "Avancement vers le meilleur", talents = "Arbres et builds conseillés", trainer = "Sorts que tu peux apprendre",
           pet = "Familiers et techniques", lookup = "Tous les objets du jeu", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
-          ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin, quêtes", rares = "Où et quand", attune = "Clés et quêtes d'accès",
+          ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin, quêtes", attune = "Clés et quêtes d'accès",
           upcoming = "Ce qui arrive bientôt", profs = "Recettes et coûts", pvp = "Rang et récompenses", chars = "Tous tes personnages",
           guild = "Membres, artisans, raids", settings = "Utilisation, alertes" })[n[1]]
         if d then
@@ -1834,7 +1832,6 @@ local function build()
   f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes, f.gOpenT, f.gSpecAll, f.gRole = false, false, false, false, false, {}, false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
   f.ahVendor, f.board, f.ahSlot, f.ahType, f.bankGrid, f.gbTab, f.gbWho = false, false, false, false, false, 1, false
-  f.rareTab, f.rareOpen = "zone", false
   f.talBuild = false
   f.auditToken, f.shots, f.lastShot, f.lastShotT = 0, 0, false, 0
   f.gFilter, f.gSort, f.gMember, f.gMaxOnly = false, "ilvl", false, false -- guilde : filtre, tri, fiche ouverte

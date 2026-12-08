@@ -119,13 +119,6 @@ function ns:PruneSavedData()
     local v = ns.WFOVersion()
     if v ~= "?" then for k, sv in pairs(db.errSent) do if sv ~= v then db.errSent[k] = nil end end end
   end
-  -- Journal des rares : entrées de plus de 90 jours retirées
-  if type(db.rares) == "table" then
-    local oldR = time() - 90 * 86400
-    for k, r in pairs(db.rares) do
-      if type(r) ~= "table" or (tonumber(r.t) or 0) < oldR then db.rares[k] = nil end
-    end
-  end
   for _, g in pairs(type(db.guild) == "table" and db.guild or {}) do
     if type(g) == "table" and type(g.events) == "table" then
       for id, e in pairs(g.events) do
@@ -218,7 +211,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     C_Timer.After(60, function() pcall(ns.ReportPendingErrors, ns) end)
     -- Premier lancement : fenêtre de bienvenue (Tout, Mon personnage, Guilde seulement)
     C_Timer.After(6, function() pcall(ns.AskUsageMode, ns) end)
-    pcall(ns.InitRares, ns)
+    pcall(ns.InitNpcNames, ns)
     pcall(ns.InitBags, ns)
     pcall(ns.InitGuildBank, ns)
     pcall(ns.InitProfessions, ns)
@@ -337,7 +330,7 @@ local HELP = {
   "|cffffd100/wfo guide|r : guide (progression, donjons, raids, quêtes, réputations, métiers et recettes…)",
   "|cffffd100/wfo donjon|r : améliorations du donjon où tu es, boss par boss",
   "|cffffd100/wfo donjons|r : quêtes et butin de chaque donjon et raid · |cffffd100/wfo avenir|r : objets des prochaines mises à jour",
-  "|cffffd100/wfo rares|r : monstres rares vus · |cffffd100/wfo sacs|r : sacs et banques de tes personnages · |cffffd100/wfo trier|r : trier les sacs",
+  "|cffffd100/wfo sacs|r : sacs et banques de tes personnages · |cffffd100/wfo trier|r : trier les sacs",
   "|cffffd100/wfo progression|r, |cffffd100/wfo reputation|r : onglets du guide · |cffffd100/wfo metiers|r : recettes à apprendre",
 }
 
@@ -372,7 +365,7 @@ local HELP_EN = {
   "|cffffd100/wfo guide|r: guide (progress, dungeons, raids, quests, reputations, professions and recipes…)",
   "|cffffd100/wfo dungeon|r: upgrades in the dungeon you are in, boss by boss",
   "|cffffd100/wfo dungeons|r: quests and loot of every dungeon and raid · |cffffd100/wfo upcoming|r: items from upcoming updates",
-  "|cffffd100/wfo rares|r: rare monsters seen · |cffffd100/wfo bags|r: bags and banks of your characters · |cffffd100/wfo sort|r: sort the bags",
+  "|cffffd100/wfo bags|r: bags and banks of your characters · |cffffd100/wfo sort|r: sort the bags",
   "|cffffd100/wfo progress|r, |cffffd100/wfo reputation|r: guide tabs · |cffffd100/wfo professions|r: recipes to learn",
   "|cffffd100/wfo choose|r: choose which parts of the addon to load · |cffffd100/wfo errors|r: addon errors",
 }
@@ -418,8 +411,6 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowHub("instances")
   elseif cmd == "avenir" or cmd == "bientot" or cmd == "bientôt" then
     ns:ShowHub("upcoming")
-  elseif cmd == "rares" or cmd == "rare" then
-    ns:ShowHub("rares")
   elseif cmd == "sacs" or cmd == "banque" or cmd == "bags" then
     ns:ShowHub("bags")
   elseif cmd == "toucher" or cmd == "hit" then

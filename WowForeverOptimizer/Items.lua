@@ -424,6 +424,35 @@ function ns:ResolveNpcNames(ids, retries)
   end
 end
 
+-- Noms des PNJ dans la langue du jeu, appris en les croisant (barres de nom, survol, cible) : seulement ceux qui
+-- font tomber des objets de l'addon (les fichiers du jeu ne donnent que l'anglais). Lecture de noms, aucune action.
+local function npcIdOf(unit)
+  local guid = ns.SafeGUID and ns.SafeGUID(unit)
+  if not ns.isStr(guid) then return nil end
+  local kind, _, _, _, _, id = strsplit("-", guid)
+  if kind == "Creature" or kind == "Vehicle" then return tonumber(id) end
+  return nil
+end
+function ns:LearnNpcName(unit)
+  if not (self.db and ns.ITEMS_NPC and unit and UnitExists and UnitExists(unit)) then return end
+  local npc = npcIdOf(unit)
+  if not (npc and ns.ITEMS_NPC[npc]) then return end
+  local name = UnitName(unit)
+  if issecretvalue and name ~= nil and issecretvalue(name) then return end
+  if ns.isStr(name) and name ~= "" and name ~= UNKNOWNOBJECT then
+    self.db.npcNames = self.db.npcNames or {}
+    self.db.npcNames[npc] = name
+  end
+end
+function ns:InitNpcNames()
+  local f = CreateFrame("Frame")
+  for _, ev in ipairs({ "NAME_PLATE_UNIT_ADDED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED" }) do pcall(f.RegisterEvent, f, ev) end
+  f:SetScript("OnEvent", function(_, event, unit)
+    local u = (event == "UPDATE_MOUSEOVER_UNIT" and "mouseover") or (event == "PLAYER_TARGET_CHANGED" and "target") or unit
+    pcall(ns.LearnNpcName, ns, u)
+  end)
+end
+
 -- Réputation requise chez l'intendant (RepReqsData.lua) : faction, niveau requis, niveau actuel, atteint ?
 -- Factions propres à un camp (champs de bataille) : un objet vendu des deux côtés a une entrée par camp
 local SIDE_FACTION = { [729] = "Horde", [889] = "Horde", [510] = "Horde", [730] = "Alliance", [890] = "Alliance", [509] = "Alliance" }

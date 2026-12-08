@@ -1,5 +1,5 @@
--- Corrections de l'audit du 8 décembre 2026 : ouverture des raids à heure précise, alertes de rares reçues de la
--- guilde, classements après un changement de poids, réputation selon le camp, heures « am/pm », ns:Print en méthode.
+-- Corrections de l'audit du 8 décembre 2026 : ouverture des raids à heure précise, détection des rares retirée,
+-- classements après un changement de poids, réputation selon le camp, heures « am/pm », ns:Print en méthode.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 function GetTime() return NOW end
@@ -28,14 +28,9 @@ check("date affichée : jour de l'ouverture dans le fuseau du joueur", ns.OpenDa
 check("autre date : inchangée", ns.OpenDateText({ date = "2027-01-15" }) == "dès le 15/01/2027")
 check("nom officiel : Profondeurs des Saisons", ns.ANNOUNCED_RAIDS[1].name == "Profondeurs des Saisons")
 
--- 2) Rares : plus aucun partage avec la guilde ; les rares reçus autrefois sont retirés du journal, les tiens restent
+-- 2) Rares : détection retirée (voir test_no_rares.lua) ; plus de réception d'alertes de la guilde
 check("pas de réception d'alertes de la guilde", ns.OnRareMessage == nil)
 check("réglage « Partager les rares » effacé", ns.opts.rareShare == nil)
-ns.db.rares = { [900001] = { name = "Reçu", by = "Autre", n = 1 }, [900002] = { name = "À moi", n = 1 } }
-ns.db.optsV = 7
-ns:InitDB()
-check("rare reçu d'un membre retiré du journal", ns.db.rares[900001] == nil)
-check("ton rare gardé", ns.db.rares[900002] ~= nil and ns.db.optsV == 8)
 
 -- 3) Classements par emplacement : oubliés quand les poids, le profil ou le niveau changent
 for _, what in ipairs({ "poids", "profil", "level" }) do

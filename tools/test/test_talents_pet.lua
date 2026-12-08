@@ -44,17 +44,6 @@ local okP = pcall(ns.ShowHub, ns, "pet")
 local n = 0
 for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead then n = n + 1 end end
 check(okP and n >= 6 and not clean(WFOHubFrame.free._text):find("Erreur"), "page Familier : " .. n .. " lignes · " .. clean(WFOHubFrame.pageSub._text))
--- Trésor sur la minimap
-C_VignetteInfo = { GetVignettes = function() return { "v1" } end,
-  GetVignetteInfo = function() return { name = "Coffre usé", atlasName = "VignetteLoot", objectGUID = "GameObject-0-0-0-0-123-0" } end,
-  GetVignettePosition = function() return nil end }
-CHAT = {}
-ns:CheckVignettes()
-local tr = 0
-for _ in pairs(ns.db.treasures or {}) do tr = tr + 1 end
-check(tr == 1, "trésor noté")
-local okR = pcall(ns.ShowHub, ns, "rares")
-check(okR and not clean(WFOHubFrame.free._text):find("Erreur"), "page rares et trésors")
 -- Intelligence ajustée : 10 combats sans jamais passer sous 20 % de mana → intelligence comptée à 25 %
 ns:SetOverride("HUNTER_BM")
 local log = ns:ManaLog()
