@@ -190,15 +190,18 @@ PAGE_FUNCS.upgrades = function()
     "Ce qui t'améliore, du plus fort au plus faible. « Classement par emplacement » : les meilleurs objets du jeu.")
   clearToolbar()
   upViewTabs()
-  for i, c in ipairs(CATEGORIES) do
-    toolButton(i + 2, c[2], c[1] == "all" and 44 or (#c[2] * 7 + 16), function() hub.category = c[1]; resetScroll(); ns:ShowHub("upgrades") end, hub.category == c[1])
-  end
+  -- Source : une liste déroulante (dix onglets débordaient de la fenêtre)
+  local catLabel = "Tout"
+  for _, c in ipairs(CATEGORIES) do if c[1] == hub.category then catLabel = c[2] end end
+  toolButton(3, "Source : " .. catLabel, 130, function(self)
+    openChoiceMenu(self, CATEGORIES, function(v) hub.category = v; resetScroll(); ns:ShowHub("upgrades") end)
+  end)
   -- Emplacement : tous, ou un seul (liste déroulante)
   local slotLabel = "tous"
   if slotFilter then
     for _, g in ipairs(ns.ITEM_GROUPS) do for _, sl in ipairs(g.slots) do if sl == slotFilter then slotLabel = GROUP_LABEL[g.key] or slotLabel end end end
   end
-  toolButton(#CATEGORIES + 3, "Emplacement : " .. slotLabel, 150, function(self) openSlotMenu(self) end)
+  toolButton(4, "Emplacement : " .. slotLabel, 150, function(self) openSlotMenu(self) end)
   local list = {}
   local wantSlots
   local slotSet
