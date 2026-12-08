@@ -197,76 +197,7 @@ function ns:IsBankAlt() return false end
 function ns:ToggleBankAlt() end
 function ns:UpdateBankAltContents() end
 
--- Courrier : ce que l'on retire d'un message (objet ou or) est un dépôt de l'expéditeur
-local function hookMail()
-  local function fromInbox(index, attach)
-    if not ns.db or not ns:IsBankAlt() or not GetInboxHeaderInfo then return end
-    local _, _, sender, _, money = GetInboxHeaderInfo(index)
-    if attach then
-      local link = GetInboxItemLink and GetInboxItemLink(index, attach)
-      local _, _, _, count = GetInboxItem(index, attach)
-      local id = itemIdOf(link)
-      if id then addLog({ kind = "deposit", who = sender or "?", item = id, qty = tonumber(count) or 1, via = "courrier" }) end
-    elseif (money or 0) > 0 then
-      addLog({ kind = "deposit", who = sender or "?", money = money, via = "courrier" })
-    end
-  end
-  if TakeInboxItem then hooksecurefunc("TakeInboxItem", function(i, a) pcall(fromInbox, i, a) end) end
-  if TakeInboxMoney then hooksecurefunc("TakeInboxMoney", function(i) pcall(fromInbox, i, nil) end) end
-  if AutoLootMailItem then
-    -- Tout prendre : simple écoute après l'appel (jamais de remplacement d'une fonction du jeu, qui « contaminerait »
-    -- l'interface de Blizzard) ; le serveur retire le message après coup, il est encore lisible à cet instant
-    hooksecurefunc("AutoLootMailItem", function(i)
-      pcall(function()
-        for a = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do if GetInboxItemLink(i, a) then fromInbox(i, a) end end
-        fromInbox(i, nil)
-      end)
-    end)
-  end
-  -- Envoi : retrait au profit du destinataire
-  if SendMail then
-    hooksecurefunc("SendMail", function(to)
-      if not ns.db or not ns:IsBankAlt() then return end
-      pcall(function()
-        for a = 1, (ATTACHMENTS_MAX_SEND or 12) do
-          local link = GetSendMailItemLink and GetSendMailItemLink(a)
-          local id = itemIdOf(link)
-          if id then
-            local _, _, _, count = GetSendMailItem(a)
-            addLog({ kind = "withdraw", who = to or "?", item = id, qty = tonumber(count) or 1, via = "courrier" })
-          end
-        end
-        local m = GetSendMailMoney and GetSendMailMoney() or 0
-        if m > 0 then addLog({ kind = "withdraw", who = to or "?", money = m, via = "courrier" }) end
-      end)
-    end)
-  end
-end
-
--- Échange : noté à la fin de l'échange (objets et or des deux côtés)
-local trade
-local function snapTrade()
-  if not (ns.db and ns:IsBankAlt()) then trade = nil; return end
-  local t = { who = UnitName("NPC") or "?", give = {}, get = {} }
-  for i = 1, (MAX_TRADABLE_ITEMS or 6) do
-    local l1 = GetTradePlayerItemLink and GetTradePlayerItemLink(i)
-    local l2 = GetTradeTargetItemLink and GetTradeTargetItemLink(i)
-    if itemIdOf(l1) then t.give[#t.give + 1] = { itemIdOf(l1), select(3, GetTradePlayerItemInfo(i)) or 1 } end
-    if itemIdOf(l2) then t.get[#t.get + 1] = { itemIdOf(l2), select(3, GetTradeTargetItemInfo(i)) or 1 } end
-  end
-  t.giveMoney = tonumber(GetPlayerTradeMoney and GetPlayerTradeMoney()) or 0
-  t.getMoney = tonumber(GetTargetTradeMoney and GetTargetTradeMoney()) or 0
-  trade = t
-end
-local function commitTrade()
-  local t = trade
-  trade = nil
-  if not t then return end
-  for _, x in ipairs(t.get) do addLog({ kind = "deposit", who = t.who, item = x[1], qty = tonumber(x[2]) or 1, via = "échange" }) end
-  for _, x in ipairs(t.give) do addLog({ kind = "withdraw", who = t.who, item = x[1], qty = tonumber(x[2]) or 1, via = "échange" }) end
-  if t.getMoney > 0 then addLog({ kind = "deposit", who = t.who, money = t.getMoney, via = "échange" }) end
-  if t.giveMoney > 0 then addLog({ kind = "withdraw", who = t.who, money = t.giveMoney, via = "échange" }) end
-end
+-- (Courrier et échanges d'un personnage « banque » : retirés en 3.9, seule la banque de guilde du jeu est suivie)
 
 ---------------------------------------------------------------------------
 -- Historique pour l'affichage et le site
@@ -332,8 +263,8 @@ function ns:InitGuildBank()
   end
   self.db.bankAlts = nil
   local f = CreateFrame("Frame")
-  for _, ev in ipairs({ "GUILDBANKFRAME_OPENED", "GUILDBANKBAGSLOTS_CHANGED", "GUILDBANKLOG_UPDATE", "GUILDBANK_UPDATE_MONEY",
-    "TRADE_ACCEPT_UPDATE", "TRADE_CLOSED", "UI_INFO_MESSAGE", "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "GUILD_ROSTER_UPDATE" }) do
+  -- Banque de guilde du jeu seulement (plus d'écoute des sacs, de l'or, des échanges ni de la liste de la guilde)
+  for _, ev in ipairs({ "GUILDBANKFRAME_OPENED", "GUILDBANKBAGSLOTS_CHANGED", "GUILDBANKLOG_UPDATE", "GUILDBANK_UPDATE_MONEY" }) do
     pcall(f.RegisterEvent, f, ev)
   end
   local busy = false
@@ -345,15 +276,6 @@ function ns:InitGuildBank()
       if not busy then busy = true; C_Timer.After(0.5, function() busy = false; pcall(ns.ReadGuildBankContents, ns) end) end
     elseif event == "GUILDBANKLOG_UPDATE" then
       pcall(ns.ReadGuildBankLogs, ns)
-    elseif event == "TRADE_ACCEPT_UPDATE" then
-      if a1 == 1 or a2 == 1 then pcall(snapTrade) end
-    elseif event == "UI_INFO_MESSAGE" then
-      local msg = type(a2) == "string" and a2 or a1
-      if ERR_TRADE_COMPLETE and msg == ERR_TRADE_COMPLETE then pcall(commitTrade) end
-    elseif event == "TRADE_CLOSED" then
-      C_Timer.After(1, function() trade = nil end)
-    else
-      C_Timer.After(1.5, function() pcall(ns.UpdateBankAltContents, ns) end)
     end
   end)
 end

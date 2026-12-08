@@ -70,6 +70,17 @@ check("alerte : nom du boss et objet", WFOBossAlert and clean(WFOBossAlert.title
 check("ligne du boss mise en avant", st.focus == bossNpc)
 WFOBossAlert:Hide(); FireEvent("PLAYER_TARGET_CHANGED")
 check("une seule alerte par boss", not WFOBossAlert._shown)
+-- Monstre ordinaire survolé (presque tous les survols) : sortie immédiate, rien n'est recalculé
+local calls, oldGM = 0, ns.GroupMembersWithAddon
+ns.GroupMembersWithAddon = function(...) calls = calls + 1; return oldGM(...) end
+UnitGUID = function(u) if u == "mouseover" then return "Creature-0-0-0-0-99999-0000" end return oldGUID and oldGUID(u) end
+FireEvent("UPDATE_MOUSEOVER_UNIT")
+check("monstre ordinaire survolé : fenêtre du donjon pas recalculée", calls == 0)
+st.alerted = {}; st.focus = nil; WFOBossAlert:Hide()
+UnitGUID = function(u) if u == "mouseover" then return "Creature-0-0-0-0-" .. tostring(bossNpc) .. "-0000" end return oldGUID and oldGUID(u) end
+FireEvent("UPDATE_MOUSEOVER_UNIT")
+check("boss survolé : alerte toujours donnée", calls > 0 and WFOBossAlert._shown)
+ns.GroupMembersWithAddon = oldGM
 UnitGUID, UnitIsDead = oldGUID, oldDead
 -- Boss vaincu : grisé, ses objets repliés
 InCombatLockdown = function() return false end

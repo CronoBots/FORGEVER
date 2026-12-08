@@ -1763,7 +1763,7 @@ local function buildNav(f, guildMenu)
     -- Menu de la guilde : seul (Guilde seulement) ou ouvert depuis l'addon complet, avec le retour
     if not guildOnly() then
       navList[#navList + 1] = { section = "Forever Optimizer" }
-      navList[#navList + 1] = { "home", "Retour à mon personnage", "Interface\\Icons\\INV_Misc_Book_09", desc = "Équipement, objets, donjons, métiers…" }
+      navList[#navList + 1] = { "home", "Mon personnage", "Interface\\Icons\\INV_Misc_Book_09", desc = "Équipement, objets, donjons, métiers…" }
     end
     for _, n in ipairs(GUILD_NAV) do navList[#navList + 1] = n end
   else
@@ -1854,6 +1854,7 @@ local function buildNav(f, guildMenu)
       b.badge.box = roundRect(b.badge, "ARTWORK", 0, 9)
       b.badge.text = text(b.badge, "GameFontHighlightSmall", 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
       b.badge:Hide()
+      ns.FitNavLabel(b, 0)
       b.key = n[1]
       b:SetScript("OnClick", function() ns:ShowHub(n[1]) end)
       b:SetScript("OnEnter", function(self) self.hover = true; if hub then ns.StyleNavButton(self) end end)
@@ -2181,6 +2182,18 @@ local function applySkin()
   hub.free:SetTextColor(rgb(s.text))
 end
 
+-- Libellé d'une ligne du menu : jamais sous la pastille ni hors du menu (longue traduction, zoom) ; coupé avec « … »
+function ns.FitNavLabel(b, badgeW)
+  if not (b and b.label and b.icon) then return end
+  local bw, iw = b:GetWidth(), b.icon:GetWidth()
+  if not (ns.isNum(bw) and bw > 0) then return end
+  local room = bw - 12 - (ns.isNum(iw) and iw or 18) - 10 - 8 - ((badgeW or 0) > 0 and (badgeW + 6) or 0)
+  if room > 24 then
+    b.label:SetWidth(room)
+    if b.label.SetWordWrap then b.label:SetWordWrap(false) end
+  end
+end
+
 -- Compteurs de la navigation (calculs déjà en cache)
 local function updateBadges()
   local counts = {}
@@ -2197,14 +2210,17 @@ local function updateBadges()
   end
   for key, b in pairs(hub.navButtons) do
     local c = counts[key]
+    local badgeW = 0
     if c then
       b.badge.text:SetText(""); b.badge.text:SetText(c > 99 and "99+" or tostring(c))
       local tw = b.badge.text:GetStringWidth()
-      b.badge:SetWidth(math.max(22, ((ns.isNum(tw) and tw > 0) and tw or 14) + 12))
+      badgeW = math.max(22, ((ns.isNum(tw) and tw > 0) and tw or 14) + 12)
+      b.badge:SetWidth(badgeW)
       b.badge:Show()
     else
       b.badge:Hide()
     end
+    ns.FitNavLabel(b, badgeW)
   end
 end
 

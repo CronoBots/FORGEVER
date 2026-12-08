@@ -99,6 +99,45 @@ local function Flush()
   if (d.equip or d.level or d.profil) and ns.GuildKey() then ns:UpdateMyRecord(); ns:GuildBroadcastMe(30) end
 end
 
+-- Sauvegarde allégée à chaque connexion : rien de ce qui est encore lu ou envoyé au site n'est retiré
+--  · erreurs notées il y a plus de 30 jours (et la marque « déjà signalée dans cette session », qui ne doit pas
+--    survivre à la session) ; rapports d'erreurs déjà envoyés pour une ancienne version de l'addon
+--  · sorties de guilde passées depuis plus de 30 jours (le site garde les siennes ; la guilde ne renvoie que
+--    les sorties à venir)
+function ns:PruneSavedData()
+  local db = self.db
+  if not db then return end
+  local old = time() - 30 * 86400
+  if type(db.errLog) == "table" then
+    for k, e in pairs(db.errLog) do
+      if type(e) ~= "table" or (tonumber(e.t) or 0) < old then db.errLog[k] = nil else e._sentSession = nil end
+    end
+  end
+  if type(db.errSent) == "table" and ns.WFOVersion then
+    local v = ns.WFOVersion()
+    if v ~= "?" then for k, sv in pairs(db.errSent) do if sv ~= v then db.errSent[k] = nil end end end
+  end
+  for _, g in pairs(type(db.guild) == "table" and db.guild or {}) do
+    if type(g) == "table" and type(g.events) == "table" then
+      for id, e in pairs(g.events) do
+        if type(e) ~= "table" or (tonumber(e.date) or 0) < old then g.events[id] = nil end
+      end
+    end
+  end
+end
+
+-- Signature de l'équipement porté (les 19 liens) : ce qui change quand une pièce ou un enchantement change
+local lastEquipSig
+local equipParts = {}
+local function equipSignature()
+  for slot = 1, 19 do
+    local ok, link = pcall(GetInventoryItemLink, "player", slot)
+    equipParts[slot] = (ok and ns.isStr(link)) and link or ""
+  end
+  return table.concat(equipParts, "\31")
+end
+ns._EquipSignature = equipSignature
+
 local function Mark(what)
   dirty[what] = true
   if not pending then
@@ -116,7 +155,12 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     ns:InitOptions()
     ns:InitMinimap()
     ns:InitGuide()
-    for e in pairs(EVENTS) do pcall(self.RegisterEvent, self, e) end
+    for e in pairs(EVENTS) do
+      -- Équipement des autres joueurs du groupe ou du raid : jamais transmis à l'addon (moins d'appels en raid)
+      if not (e == "UNIT_INVENTORY_CHANGED" and self.RegisterUnitEvent and pcall(self.RegisterUnitEvent, self, e, "player")) then
+        pcall(self.RegisterEvent, self, e)
+      end
+    end
     pcall(self.RegisterEvent, self, "START_LOOT_ROLL")
     -- Jeu en anglais (ou autre langue) et interface encore en français : une seule indication, en anglais
     if ns.LANG == "fr" and GetLocale and GetLocale() ~= "frFR" and not ns.db.langHint then
@@ -158,6 +202,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     for _, k in ipairs({ "uiAudit", "uiAuditErr", "uiAuditRun", "pvpDiag", "guildTradeDiag", "talentDiag", "petDiag", "hitDiag" }) do ns.db[k] = nil end
     if ns.db.opts then ns.db.opts.devShots = nil end
     ns.db.blocked = nil -- (ancien relevé de toutes les actions bloquées, de tous les addons)
+    pcall(ns.PruneSavedData, ns)
     -- Erreurs notées avant que la guilde soit prête : rapport au développeur une minute après la connexion
     C_Timer.After(60, function() pcall(ns.ReportPendingErrors, ns) end)
     -- Premier lancement : fenêtre de bienvenue (Tout, Mon personnage, Guilde seulement)
@@ -223,6 +268,13 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
   elseif ns.db then
     local what = EVENTS[event]
     if event == "UNIT_INVENTORY_CHANGED" and arg1 ~= "player" then return end
+    -- Le jeu envoie aussi UNIT_INVENTORY_CHANGED quand un objet entre dans un sac ou qu'une pile change : on ne
+    -- recalcule l'équipement que si une pièce portée a vraiment changé (objet, enchantement, nom chargé)
+    if what == "equip" then
+      local sig = equipSignature()
+      if event == "UNIT_INVENTORY_CHANGED" and sig == lastEquipSig then return end
+      lastEquipSig = sig
+    end
     -- Noms d'objets chargés : utiles seulement si une fenêtre qui les affiche est ouverte
     if what == "iteminfo" and not ((ns.IsMainShown and ns:IsMainShown()) or (ns.IsHubShown and ns:IsHubShown())
       or (ns.IsGuideShown and ns:IsGuideShown())) then return end

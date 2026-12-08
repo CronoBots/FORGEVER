@@ -25,6 +25,10 @@ function Frame:SetScript(n, fn) self._scripts[n] = fn end
 function Frame:GetScript(n) return self._scripts[n] end
 function Frame:HookScript(n, fn) self._hooks[n] = self._hooks[n] or {}; table.insert(self._hooks[n], fn) end
 function Frame:RegisterEvent(e) self._events[e] = true; EVENT_FRAMES[self] = true end
+function Frame:RegisterUnitEvent(e, ...)
+  self._events[e] = true; EVENT_FRAMES[self] = true
+  local u = rawget(self, "_units") or {}; rawset(self, "_units", u); u[e] = { ... }
+end
 function Frame:CreateFontString() return Frame.new() end
 function Frame:CreateTexture() return Frame.new() end
 function Frame:SetText(t) self._text = t end

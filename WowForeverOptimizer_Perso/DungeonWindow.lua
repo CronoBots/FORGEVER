@@ -548,6 +548,15 @@ local function checkBossAlert(unit)
   if InCombatLockdown and InCombatLockdown() then return end
   local npc = npcOf(unit)
   if not npc or state.killed[npc] then return end
+  -- Déjà signalé et déjà mis en avant : rien à refaire à chaque survol
+  if state.alerted[npc] and state.focus == npc then return end
+  -- Monstre ordinaire (presque tous les survols) : sortie immédiate, sans recalculer la fenêtre du donjon
+  local okC, groups = pcall(ns.InstanceContent, ns, state.zid)
+  local isBoss = false
+  for _, g in ipairs(okC and type(groups) == "table" and groups or {}) do
+    if g.kind == "boss" and g.npc == npc then isBoss = true; break end
+  end
+  if not isBoss then return end
   local okD, dead = pcall(UnitIsDead, unit)
   if okD and dead == true then return end
   local bosses = build(state.zid)

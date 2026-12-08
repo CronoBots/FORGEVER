@@ -280,10 +280,15 @@ function ns:SyncAHString()
   for k, d in pairs(db.ah) do if k:sub(-#fg) == fg and (not data or (d.t or 0) > (data.t or 0)) then data = d end end
   if not (data and data.t and data.t > 0 and next(data.prices)) then return nil end
   local lines, n = { "WFOA1|" .. fg .. "|" .. data.t }, 0
+  -- Le site refuse un envoi de plus de 900 000 caractères : on s'arrête avant (850 000), sinon tout l'envoi serait perdu
+  local size = #lines[1]
   for id, p in pairs(data.prices) do
     n = n + 1
     if n > 6000 then break end
-    lines[#lines + 1] = "P;" .. id .. ";" .. math.floor(p.p or 0) .. ";" .. (p.n or 0) .. ";" .. ((data.hist and data.hist[id]) or "")
+    local line = "P;" .. id .. ";" .. math.floor(p.p or 0) .. ";" .. (p.n or 0) .. ";" .. ((data.hist and data.hist[id]) or "")
+    size = size + #line + 2
+    if size > 850000 then break end
+    lines[#lines + 1] = line
   end
   return table.concat(lines, "^^")
 end

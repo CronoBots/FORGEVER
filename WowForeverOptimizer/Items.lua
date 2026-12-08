@@ -136,6 +136,27 @@ function ns:CanWear(d, maxLevel)
   return true
 end
 
+-- Tri rapide sur la ligne brute de la base, sans la lire : écarte une pièce que la classe ne portera jamais à ce
+-- niveau (sans source, emplacement inconnu, niveau requis, classes, type d'armure ou d'arme). Les pièces retenues
+-- passent ensuite les contrôles complets (CanWear…) : mêmes listes qu'avant, sans garder en mémoire les ~4 500
+-- fiches lues pour rien à chaque connexion.
+local function rawMayWear(raw, class, maxLevel)
+  if type(raw) ~= "string" then return true end
+  if raw:sub(-1) == "|" then return false end -- 15e champ (source) vide
+  local loc, cls, sub, req, mask = raw:match("^([^|]*)|([^|]*)|([^|]*)|([^|]*)|[^|]*|[^|]*|([^|]*)|")
+  local bit = CLASS_BIT[class]
+  if not loc or not bit then return true end -- format ou classe inattendus : lecture complète
+  if not LOCS[tonumber(loc) or 0] then return false end
+  if (tonumber(req) or 1) > maxLevel then return false end
+  mask = tonumber(mask) or 0
+  if mask ~= 0 and (mask % (bit * 2)) < bit then return false end
+  cls, sub = tonumber(cls) or 4, tonumber(sub) or 0
+  if cls == 4 then return (ARMOR_OK[class] or {})[sub] and true or false end
+  if cls == 2 then return (WEAPON_OK[class] or {})[sub] and true or false end
+  return true
+end
+ns._RawMayWear = rawMayWear
+
 -- Niveau de réputation actuel (1 haï … 8 exalté), nil si inconnu
 function ns:FactionStanding(id)
   if id <= 0 then return nil end
@@ -491,8 +512,9 @@ function ns:WearableIndex()
   local idx = self._wearable
   if idx and idx.level == p.level and idx.dw == dw and idx.today == today and idx.pvp == pvp then return idx end
   idx = { level = p.level, dw = dw, today = today, pvp = pvp, byLoc = {} }
-  for id in pairs(ns.ITEMS_DB or {}) do
-    local d = ns.DBItem(id)
+  local pre = not ns._noRawFilter
+  for id, raw in pairs(ns.ITEMS_DB or {}) do
+    local d = (not pre or rawMayWear(raw, p.class, p.level)) and ns.DBItem(id)
     -- Sans source dans les fichiers du jeu = rien à aller chercher (objet pas réellement obtenable)
     -- Objet JcJ dont le rang requis n'est pas atteint : pas « disponible maintenant »
     if d and d.loc and d.src ~= "" and self:CanWear(d) and self:IsOpen(d, today) and self:PvPRankRequired(d) <= pvp then
@@ -514,8 +536,9 @@ function ns:RankIndex()
   local idx = self._rankIdx
   if idx and idx.today == today and idx.class == class then return idx end
   idx = { today = today, class = class, byLoc = {} }
-  for id in pairs(ns.ITEMS_DB or {}) do
-    local d = ns.DBItem(id)
+  local pre = not ns._noRawFilter
+  for id, raw in pairs(ns.ITEMS_DB or {}) do
+    local d = (not pre or rawMayWear(raw, class, maxLvl)) and ns.DBItem(id)
     if d and d.loc and d.src ~= "" and self:CanWear(d, maxLvl) and self:IsOpen(d, today) then
       local l = idx.byLoc[d.loc]
       if not l then l = {}; idx.byLoc[d.loc] = l end
@@ -548,10 +571,13 @@ local function isRaidItem(d)
 end
 -- Classement complet d'un groupe d'emplacements pour une spé (mis en cache)
 local function groupList(self, g, key)
-  local cache = self._slotRank
-  -- Classement fixe : ne change qu'avec la spé, les poids ou le jour (contenu ouvert), pas avec ton équipement
-  local wv = ns.WEIGHTS_SOURCE or ""
-  if not cache or cache.key ~= key or cache.wv ~= wv or cache.day ~= date("%Y-%m-%d") then cache = { key = key, wv = wv, day = date("%Y-%m-%d"), groups = {} }; self._slotRank = cache end
+  -- Classement fixe : ne change qu'avec la spé, les poids ou le jour (contenu ouvert), pas avec ton équipement.
+  -- Un classement gardé par spé : l'infobulle « toutes les spés » ne recalcule plus tout à chaque objet survolé.
+  local wv, day = ns.WEIGHTS_SOURCE or "", date("%Y-%m-%d")
+  local all = self._slotRanks
+  if not all or all.wv ~= wv or all.day ~= day then all = { wv = wv, day = day, byKey = {} }; self._slotRanks = all end
+  local cache = all.byKey[key]
+  if not cache then cache = { key = key, wv = wv, day = day, groups = {} }; all.byKey[key] = cache end
   local entry = cache.groups[g.key]
   if not entry then
     -- Valeur propre de chaque objet pour la spé : ne dépend pas du reste de l'équipement (toucher déjà porté,

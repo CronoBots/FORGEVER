@@ -61,7 +61,19 @@ local function recordHistory(data)
     if not found then out[#out + 1] = day .. ":" .. math.floor(p.p) end
     data.hist[id] = table.concat(out, ",")
   end
+  -- Objets plus en vente : leurs jours de plus de 14 jours sont retirés aussi (sinon l'historique gardait
+  -- pour toujours chaque objet vu une fois, et la sauvegarde grossissait de semaine en semaine)
+  for id, h in pairs(data.hist) do
+    if not data.prices[id] then
+      local out = {}
+      for d, v in tostring(h):gmatch("(%d+):(%d+)") do
+        if day - tonumber(d) < HIST_DAYS then out[#out + 1] = d .. ":" .. v end
+      end
+      data.hist[id] = #out > 0 and table.concat(out, ",") or nil
+    end
+  end
 end
+ns._AHRecordHistory = recordHistory
 
 -- Moyenne des jours précédents (sans aujourd'hui), nombre de jours, prix le plus bas vu
 function ns:AHHistory(id)

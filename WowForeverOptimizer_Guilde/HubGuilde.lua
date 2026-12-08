@@ -520,6 +520,7 @@ GUILD_TABS.events = function()
   local list = {}
   local now = time()
   local myName = ns.GuildMe()
+  local allMembers = ns:GuildMembersAndMe() -- une fois pour toute la page (pas à chaque inscription)
   local evs = {}
   for _, e in pairs(d.events) do if not e.cancel and (e.date or 0) > now - 6 * 3600 then evs[#evs + 1] = e end end
   table.sort(evs, function(a, b) return a.date < b.date end)
@@ -533,7 +534,7 @@ GUILD_TABS.events = function()
         c[s.st] = c[s.st] + 1
         local role = roles[s.role or "D"] and (s.role or "D") or "D"
         if s.st == "Y" then roles[role] = roles[role] + 1 end
-        local mm = ns:GuildMembersAndMe()[s.char or who]
+        local mm = allMembers[s.char or who]
         local msn = mm and (mm.ms or (mm.specs and mm.specs[1]))
         names[s.st][#names[s.st] + 1] = ns.RoleIcon(role) .. " " .. ns.ShortName(s.char or who) .. (msn and (" (MS " .. msn .. ")") or "")
       end
@@ -1041,6 +1042,7 @@ GUILD_TABS.att = function()
   local list = {}
   local myRec = ns:UpdateMyRecord()
   local roster, members = ns:GuildRoster(), ns:GuildMembersAndMe()
+  local myName = ns.GuildMe() -- une fois pour toute la page (pas pour chaque accès × chaque membre)
   local groups = { open = {}, soon = {} }
   for _, a in ipairs(ns.ATTUNEMENTS) do
     local st, date0 = attState(a.key)
@@ -1060,7 +1062,7 @@ GUILD_TABS.att = function()
           if not m then unknown = unknown + 1
           else
             local stp = (m.attStep and m.attStep[a.key]) or 0
-            local mine = name == ns.GuildMe()
+            local mine = name == myName
             local has = (mine and myRec and ns.AttOf(myRec, a.key)) or (not mine and m.att and m.att[a.key])
             local x = { name = name, r = r, m = m, step = stp }
             if has then done[#done + 1] = x elseif stp > 0 and total > 0 then going[#going + 1] = x else missing[#missing + 1] = x end

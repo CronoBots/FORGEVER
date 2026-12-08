@@ -138,7 +138,10 @@ function ns:InitPet()
   local f = CreateFrame("Frame")
   for _, ev in ipairs({ "CRAFT_SHOW", "CRAFT_UPDATE", "PET_STABLE_SHOW", "PET_STABLE_UPDATE", "UNIT_HAPPINESS", "UNIT_PET",
     "PET_UI_UPDATE", "UNIT_PET_EXPERIENCE", "PLAYER_REGEN_ENABLED", "TRAINER_SHOW", "TRAINER_UPDATE", "CHAT_MSG_SYSTEM" }) do pcall(f.RegisterEvent, f, ev) end
+  -- Familiers des autres joueurs du groupe : ignorés (UNIT_PET donne le maître, les autres le familier)
+  local MINE = { player = true, pet = true }
   f:SetScript("OnEvent", function(_, event, msg)
+    if (event == "UNIT_PET" or event == "UNIT_HAPPINESS" or event == "UNIT_PET_EXPERIENCE") and msg and not MINE[msg] then return end
     if event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then C_Timer.After(0.2, function() pcall(ns.ReadPetTrainer, ns) end)
     elseif event == "CHAT_MSG_SYSTEM" then pcall(ns.OnLearnMessage, ns, msg); return
     elseif event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then

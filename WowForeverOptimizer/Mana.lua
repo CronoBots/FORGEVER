@@ -58,7 +58,9 @@ end
 
 function ns:InitMana()
   local f = CreateFrame("Frame")
-  for _, ev in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "UNIT_POWER_UPDATE" }) do pcall(f.RegisterEvent, f, ev) end
+  for _, ev in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do pcall(f.RegisterEvent, f, ev) end
+  -- Mana du joueur seulement : en raid, l'événement de tous les membres arriverait des centaines de fois par seconde
+  if not (f.RegisterUnitEvent and pcall(f.RegisterUnitEvent, f, "UNIT_POWER_UPDATE", "player")) then pcall(f.RegisterEvent, f, "UNIT_POWER_UPDATE") end
   f:SetScript("OnEvent", onEvent)
   ns._manaFactor = ns:ManaFactor()
 end

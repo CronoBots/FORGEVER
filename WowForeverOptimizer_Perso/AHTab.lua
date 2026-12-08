@@ -43,14 +43,21 @@ function ns:AHUpdateAll()
   end)
 end
 
-local function refresh()
+-- Le compteur d'une seconde ne met à jour que l'état ; les listes (prix, améliorations, reventes) ne sont
+-- recalculées que si quelque chose a changé, toutes les 5 s pendant un scan, ou une fois par minute (« il y a … »)
+local lastSig, lastFull = nil, -1e9
+local function refresh(force)
   if not (panel and panel:IsShown()) then return end
-  local gt, gn, rt, rn, rwant = lastScans()
   local busy = ns:IsScanning() or (ns.IsReagentScanning and ns:IsReagentScanning())
-  panel.gear:SetText(string.format("|cffffd100Équipement|r : %d objet%s, dernier scan : %s.", gn, gn > 1 and "s" or "", when(gt)))
-  panel.reag:SetText(string.format("|cffffd100Composants de tes recettes|r : %d prix sur %d, dernière mise à jour : %s.", rn, rwant, when(rt)))
   panel.status:SetText(ns.ahStatus or (busy and "Recherche en cours…" or ""))
   for _, b in ipairs(panel.buttons) do pcall(b.SetEnabled, b, not busy) end
+  local now = GetTime and GetTime() or 0
+  local sig = table.concat({ tostring(ns.gen or 0), tostring(ns:AHData().t or 0), busy and "1" or "0" }, ":")
+  if not (force == true or sig ~= lastSig or (busy and now - lastFull >= 5) or now - lastFull >= 60) then return end
+  lastSig, lastFull = sig, now
+  local gt, gn, rt, rn, rwant = lastScans()
+  panel.gear:SetText(string.format("|cffffd100Équipement|r : %d objet%s, dernier scan : %s.", gn, gn > 1 and "s" or "", when(gt)))
+  panel.reag:SetText(string.format("|cffffd100Composants de tes recettes|r : %d prix sur %d, dernière mise à jour : %s.", rn, rwant, when(rt)))
   -- Aperçu : meilleures améliorations et reventes
   local ups = ns:AHUpgrades()
   local lines = {}
@@ -65,13 +72,13 @@ local function refresh()
   end
   panel.preview:SetText(#lines > 0 and table.concat(lines, "\n") or "|cff999999Rien à montrer pour l'instant : lance une mise à jour.|r")
 end
-ns.RefreshAHTab = refresh
+ns.RefreshAHTab = function() refresh(true) end
 
 local function showPanel(on)
   if not panel then return end
   if on then panel:Show() else panel:Hide() end
   if tab then tab:SetAlpha(on and 1 or 0.85) end
-  if on then refresh() end
+  if on then refresh(true) end
 end
 
 local function button(parent, text, w, onClick, tip)
@@ -142,13 +149,13 @@ function ns:AttachAHTab()
   p.gear = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); p.gear:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -16)
   p.reag = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); p.reag:SetPoint("TOPLEFT", p.gear, "BOTTOMLEFT", 0, -6)
   p.buttons = {}
-  local b1 = button(p, "Tout mettre à jour", 160, function() ns:AHUpdateAll(); C_Timer.After(0.2, refresh) end,
+  local b1 = button(p, "Tout mettre à jour", 160, function() ns:AHUpdateAll(); C_Timer.After(0.2, function() refresh(true) end) end,
     "Lit l'équipement en vente, puis le prix de chaque composant de tes recettes. Compte une à deux minutes.")
   b1:SetPoint("TOPLEFT", p.reag, "BOTTOMLEFT", 0, -16)
-  local b2 = button(p, "Équipement seulement", 160, function() ns:ScanAH(); C_Timer.After(0.2, refresh) end,
+  local b2 = button(p, "Équipement seulement", 160, function() ns:ScanAH(); C_Timer.After(0.2, function() refresh(true) end) end,
     "Objets équipables à ton niveau : améliorations et budget.")
   b2:SetPoint("LEFT", b1, "RIGHT", 8, 0)
-  local b3 = button(p, "Composants seulement", 160, function() ns:ScanReagentPrices(); C_Timer.After(0.2, refresh) end,
+  local b3 = button(p, "Composants seulement", 160, function() ns:ScanReagentPrices(); C_Timer.After(0.2, function() refresh(true) end) end,
     "Une recherche par composant de tes recettes (sans prix marchand), au rythme autorisé par le jeu.")
   b3:SetPoint("LEFT", b2, "RIGHT", 8, 0)
   local b4 = button(p, "Ouvrir dans l'addon", 150, function() ns:ShowHub("ah") end, "Page Hôtel des ventes de l'addon : améliorations, budget, marchand ou HV.")
