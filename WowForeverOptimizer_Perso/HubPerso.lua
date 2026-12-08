@@ -100,7 +100,7 @@ PAGE_FUNCS.gear = function()
   if wide then
     -- Pas de panneau de détail : un clic sur une pièce repasse en vue détaillée sur cette pièce
     hub.detailShown = false; hub.detail:Hide()
-    hub.pageSub:SetText("Vue armurerie : nom et enchantement de chaque pièce. Clic sur une pièce : son détail. Glisse le personnage pour le tourner.")
+    hub.pageSub:SetText("Vue armurerie : nom et enchantement de chaque pièce. Clic sur une pièce : son détail. Personnage : glisser pour tourner, molette pour zoomer, double-clic pour revenir.")
     return
   end
   local slot = type(hub.selKey) == "string" and tonumber(hub.selKey:match("^slot:(%d+)$"))

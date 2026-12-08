@@ -1,6 +1,7 @@
 # Forever Optimizer
 
 ## 3.9.3
+- Vue armurerie : le personnage revient de face et sans zoom à chaque ouverture (un coup de molette en faisant défiler la page le zoomait) ; double-clic : vue de départ.
 - Fenêtre de donjon enrichie : portrait de chaque boss ; objets marqués « BiS » (set WoWSims), infobulle avec ton gain, le rang de l'objet et la comparaison avec ta pièce ; **besoins du groupe** (« aussi : Kern +5.1 » sous chaque objet, et une partie « Utile au groupe » pour le butin qui sert aux autres membres ayant l'addon) ; quêtes avec leur état (à prendre, en cours 1/5, préalable à faire) et qui les donne.
 - Noms des boss en français : les boss propres à WoW Forever (Repaire des Noiregueules…), absents des traductions, sont maintenant demandés au jeu dans sa langue (fenêtre de donjon, Instances).
 - Guilde : nouvel onglet **Vitrine 3D**, les joueurs connectés côte à côte sur le décor de leur race : en 3D toi, les membres de ton groupe (leur vrai personnage) et ceux de ta race (ta silhouette avec leur équipement) ; les autres en portrait de race avec l'emblème de leur classe (le jeu ne sait pas montrer un personnage éloigné). Glisser : tourner, molette : zoom, clic : sa fiche. En bas : qui est connecté sans l'addon. Les fiches partagent maintenant le sexe du personnage.

@@ -1321,10 +1321,19 @@ local function buildArmory(f)
   m.facing, m.zoom = 0, 0
   -- Glisser pour tourner le personnage, molette pour zoomer
   m:SetScript("OnMouseDown", function(self) self.dragX = GetCursorPosition() end)
-  m:SetScript("OnMouseUp", function(self) self.dragX = nil end)
+  m:SetScript("OnMouseUp", function(self)
+    self.dragX = nil
+    -- Double-clic : vue de départ (de face, sans zoom)
+    local t = GetTime and GetTime() or 0
+    if self.lastUp and t - self.lastUp < 0.35 then
+      self.zoom, self.facing = 0, 0; pcall(self.SetPortraitZoom, self, 0); pcall(self.SetFacing, self, 0)
+    end
+    self.lastUp = t
+  end)
   m:SetScript("OnHide", function(self) self.dragX = nil end)
+  -- Double-clic : vue de départ
   m:SetScript("OnMouseWheel", function(self, delta)
-    self.zoom = math.max(0, math.min(0.9, (self.zoom or 0) + delta * 0.1))
+    self.zoom = math.max(0, math.min(0.7, (self.zoom or 0) + delta * 0.1))
     pcall(self.SetPortraitZoom, self, self.zoom)
   end)
   m:SetScript("OnUpdate", function(self)
@@ -1498,6 +1507,13 @@ local function updateArmory()
   if dash then spec = spec:sub(dash + #" – ") end
   a.header:SetText(string.format("|cffffd100%s|r  |cffb0b0b0Niveau %d  ·  %s|r", UnitName("player") or "", UnitLevel("player") or 0, spec))
   pcall(a.model.SetUnit, a.model, "player")
+  -- Page rouverte : personnage de face, sans zoom (un coup de molette en faisant défiler la page le zoomait)
+  if hub.armoryReset then
+    hub.armoryReset = false
+    a.model.zoom, a.model.facing = 0, 0
+    pcall(a.model.SetFacing, a.model, 0)
+  end
+  pcall(a.model.SetPortraitZoom, a.model, a.model.zoom or 0)
   local okP, p = pcall(ns.Progress, ns)
   if okP and p then
     a.summary:SetText(string.format("iLvl %.1f  ·  %.0f %% du meilleur possible", p.ilvl or 0, p.pct or 0)
@@ -1772,7 +1788,7 @@ local function build()
   f.availWeek = 0 -- disponibilités : semaine affichée (0 = celle-ci)
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "content"
-  f.showcase, f.gShowPage = false, 1
+  f.showcase, f.gShowPage, f.armoryReset = false, 1, true
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
   f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
@@ -2622,7 +2638,8 @@ function ns:ShowHub(page)
   end
   -- Même page (déplier une ligne, cocher un filtre…) : la liste garde sa position de défilement
   local keepScroll = (page == nil or page == hub.page) and hub.scroll and hub.scroll.GetVerticalScroll and hub.scroll:GetVerticalScroll() or 0
-  if page and page ~= hub.page then hub.query = nil; hub.selKey = false; hub.gearDetail = false; resetScroll(); keepScroll = 0 end
+  if page and page ~= hub.page then hub.query = nil; hub.selKey = false; hub.gearDetail = false; hub.armoryReset = true; resetScroll(); keepScroll = 0 end
+  if not hub:IsShown() then hub.armoryReset = true end
   if type(page) == "string" and page:sub(1, 2) == "g:" then
     local t = page:sub(3)
     local sub = ({ crafts = "list", cds = "cd" })[t]
