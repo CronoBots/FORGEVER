@@ -1,0 +1,9 @@
+# Archives et copies de travail locales
+*.tar
+*.zip
+_to_delete/
+# Python
+__pycache__/
+*.pyc
+# Notes de version générées par le workflow de publication
+RELEASE_NOTES.md
