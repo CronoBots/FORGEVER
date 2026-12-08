@@ -96,6 +96,17 @@ local shown = 0
 for _, b in ipairs(WFODungeonFrame.lines) do if b._shown then shown = shown + 1 end end
 check("repliée : titre seul", shown == 0)
 ns.db.dungeonWin.folded = false
+-- Spé du personnage : nommée dans le sous-titre, et suivie quand elle change (talents, double spé, choix)
+local spec0 = ns.SpecOnly(ns:GetProfile().name)
+ns:RefreshDungeonWindow()
+check("sous-titre : la spé utilisée pour les gains", clean(WFODungeonFrame.sub._text):find(spec0, 1, true) == 1)
+ns:SetOverride("PALADIN_PROT")
+RunTimers()
+check("spé changée (Protection) : fenêtre recalculée pour la nouvelle spé", clean(WFODungeonFrame.sub._text):find("^Protection") ~= nil)
+ns:SetOverride(nil)
+FireEvent("ACTIVE_TALENT_GROUP_CHANGED")
+RunTimers()
+check("changement de jeu de talents : fenêtre suivie", clean(WFODungeonFrame.sub._text):find(spec0, 1, true) == 1)
 -- Sortie
 INSIDE = false; ns:UpdateDungeonWindow()
 check("en sortant : fenêtre fermée", not WFODungeonFrame._shown)

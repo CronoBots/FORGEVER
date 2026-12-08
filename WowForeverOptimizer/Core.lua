@@ -613,6 +613,8 @@ function ns:SetOverride(key)
   self.db.overrideTree[self.charKey] = tree
   self:InvalidateCaches("profil")
   if self.RefreshUI then self:RefreshUI() end
+  -- Fenêtre du donjon ouverte : gains recalculés pour la spé choisie
+  if self._DungeonSpecChanged then pcall(self._DungeonSpecChanged) end
   return true
 end
 

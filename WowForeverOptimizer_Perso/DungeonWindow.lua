@@ -432,8 +432,12 @@ function ns:RefreshDungeonWindow()
   local nUp = 0
   for _, b in ipairs(bosses) do if not state.killed[b.npc] then nUp = nUp + 1 end end
   local acc = hex(ACC())
-  win.sub:SetText((#bosses == 0 and "Aucune amélioration pour ta spé ici"
-    or string.format("|cff%s%d|r ", acc, #bosses) .. (#bosses > 1 and "boss ont une amélioration pour ta spé" or "boss a une amélioration pour ta spé")
+  -- Spé pour laquelle les gains sont calculés (celle de ce personnage, suivie quand elle change)
+  local profile, pkey = ns:GetProfile()
+  state.profileKey = pkey
+  local spec = ns.SpecOnly and ns.SpecOnly(profile.name) or profile.name
+  win.sub:SetText("|cffffffff" .. tostring(spec or "") .. "|r · " .. (#bosses == 0 and "aucune amélioration ici"
+    or string.format("|cff%s%d|r ", acc, #bosses) .. (#bosses > 1 and "boss avec une amélioration" or "boss avec une amélioration")
       .. string.format("%s", nUp < #bosses and (" · " .. (#bosses - nUp) .. " vaincu" .. ((#bosses - nUp) > 1 and "s" or "")) or ""))
     .. (nGroup > 0 and string.format(" · %d du groupe avec l'addon", nGroup) or ""))
   if folded then win:SetHeight(TOP - 6); win.rule:Hide() return end
@@ -636,11 +640,28 @@ local function killedByName(name)
 end
 ns._DungeonKilledByName = killedByName
 
+-- Spé changée (talents lus après l'entrée dans l'instance, double spé, choix dans la fenêtre de l'addon) : gains
+-- recalculés pour la nouvelle spé, une fois les caches de l'addon remis à zéro (hors combat)
+local function specChanged()
+  if not (win and win:IsShown() and C_Timer) then return end
+  C_Timer.After(1.5, function()
+    if not (win and win:IsShown()) then return end
+    if InCombatLockdown and InCombatLockdown() then dirty = true return end
+    local _, key = ns:GetProfile()
+    if key ~= state.profileKey then ns:RefreshDungeonWindow() end
+  end)
+end
+ns._DungeonSpecChanged = specChanged
+
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
-  "ENCOUNTER_END", "BOSS_KILL", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED" }) do pcall(ev.RegisterEvent, ev, e) end
+  "ENCOUNTER_END", "BOSS_KILL", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_TALENT_UPDATE",
+  "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
-  if e == "PLAYER_ENTERING_WORLD" or e == "ZONE_CHANGED_NEW_AREA" then
+  if e == "PLAYER_TALENT_UPDATE" or e == "CHARACTER_POINTS_CHANGED" or e == "ACTIVE_TALENT_GROUP_CHANGED"
+    or e == "PLAYER_SPECIALIZATION_CHANGED" then
+    specChanged()
+  elseif e == "PLAYER_ENTERING_WORLD" or e == "ZONE_CHANGED_NEW_AREA" then
     if C_Timer and C_Timer.After then C_Timer.After(2, function() pcall(update) end) else pcall(update) end
   elseif e == "PLAYER_TARGET_CHANGED" then pcall(checkUnit, "target"); pcall(deadUnit, "target"); pcall(checkBossAlert, "target")
   elseif e == "UPDATE_MOUSEOVER_UNIT" then pcall(checkUnit, "mouseover"); pcall(deadUnit, "mouseover"); pcall(checkBossAlert, "mouseover")

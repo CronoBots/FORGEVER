@@ -1181,12 +1181,12 @@ GUILD_TABS.me = function()
     return opts[1]
   end
   list[#list + 1] = { title = "Spé principale (MS)", quality = 1, icon = ns.SpecIcon({ ms = rec.ms, class = rec.class }) or "Interface\\Icons\\Ability_Warrior_BattleShout",
-    sub = (rec.msManual and "Choisie par toi" or "Lue dans tes talents") .. " · clic : changer · sert au butin et à la composition des raids",
-    right = rec.ms and ("|cffffd100" .. rec.ms .. "|r") or "|cff9a9a9aà choisir|r",
+    sub = (rec.msManual and "Choisie par toi" or "Lue dans tes talents") .. " · clic : changer · donne ton rôle, sert au butin et à la composition des raids",
+    right = rec.ms and ("|cffffd100" .. rec.ms .. "|r") or "|cff9a9a9aà choisir|r", right2 = rec.ms and ns.RoleText(rec.role or "D") or nil,
     onClick = function() ns:SetMySpec("ms", nextOf(rec.ms, false)); ns:ShowHub("guild") end }
   list[#list + 1] = { title = "Spé secondaire (OS)", quality = 1, icon = (rec.os and ns.SpecIcon({ ms = rec.os, class = rec.class })) or "Interface\\Icons\\Ability_Warrior_DefensiveStance",
     sub = (rec.dual and "Ta double spé" or "Pas de double spé") .. " · clic : changer (ou « aucune »)",
-    right = rec.os and ("|cffffd100" .. rec.os .. "|r") or "|cff9a9a9aaucune|r",
+    right = rec.os and ("|cffffd100" .. rec.os .. "|r") or "|cff9a9a9aaucune|r", right2 = rec.os and ns.RoleText(rec.roleOS or "D") or nil,
     onClick = function() local n = nextOf(rec.os, true); ns:SetMySpec("os", n or nil); ns:ShowHub("guild") end }
   list[#list + 1] = { title = "Note pour la guilde", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_02", sub = rec.note and rec.note ~= "" and rec.note or "Aucune · clic : écrire une note",
     onClick = function() editPopup("WFO_GUILD_NOTE", "Ta note pour la guilde (60 caractères) :", function(t) ns:SetMyNote(t); ns:ShowHub("guild") end) end }
@@ -1698,14 +1698,11 @@ PAGE_FUNCS.guild = function()
       end
     end
   elseif tab == "me" then
-    local rec = ns:UpdateMyRecord()
-    toolButton(x + 1, ns.RoleIcon("T") .. " Tank", 66, function() ns:SetMyRole("T") end, rec.role == "T")
-    toolButton(x + 2, ns.RoleIcon("H") .. " Soigneur", 86, function() ns:SetMyRole("H") end, rec.role == "H")
-    toolButton(x + 3, ns.RoleIcon("D") .. " DPS", 62, function() ns:SetMyRole("D") end, rec.role == "D")
+    -- (rôle : plus de choix à la main, il suit la spé principale)
   end
   if tab == "me" then
-    hub.pageSub:SetText("Ta fiche partagée avec la guilde. Sur ton personnage principal, clique sur « Définir comme principal ».")
-    toolButton(x + 4, "Définir comme principal", 160, function() ns:SetMain(); ns:ShowHub("guild") end)
+    hub.pageSub:SetText("Ta fiche partagée avec la guilde. Ton rôle suit ta spé principale (MS). Sur ton main : « Définir comme principal ».")
+    toolButton(x + 1, "Définir comme principal", 160, function() ns:SetMain(); ns:ShowHub("guild") end)
   else
     hub.pageSub:SetText(({ members = "Un joueur par ligne (son personnage connecté s'il y en a un). Point vert : en ligne. Clic : sa fiche.",
       events = hub.gEvView == "avail" and "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : joueurs disponibles et rôles."

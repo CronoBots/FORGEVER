@@ -165,6 +165,26 @@ end
 function ns.RoleText(role, size) return ns.RoleIcon(role, size) .. " " .. (ns.ROLES[role or ""] or "") end
 local DEFAULT_ROLE = { WARRIOR = "T", PALADIN = "H", PRIEST = "H", DRUID = "H", SHAMAN = "H" }
 
+-- Rôle d'après la spé (plus de choix à la main) : Protection et ours (menace) → tank ; Sacré, Discipline,
+-- Restauration → soigneur ; le reste → DPS (Shockadin, Survie en mêlée… compris). « Combat farouche » : ours ou
+-- chat selon le profil actif du personnage (« Druide – Farouche (ours, menace) » ou « (chat) »).
+function ns.RoleOfSpec(spec, active)
+  if not ns.isStr(spec) or spec == "" then return nil end
+  local s = ns.Fold(ns.SpecOnly(spec))
+  if s:find("^protection") or s:find("ours") or s:find("menace") then return "T" end
+  if s:find("^sacre") or s:find("^discipline") or s:find("^restauration") then return "H" end
+  if s:find("farouche") then
+    local a = ns.Fold(ns.SpecOnly(ns.isStr(active) and active or ""))
+    if a:find("farouche") and (a:find("ours") or a:find("menace")) then return "T" end
+  end
+  return "D"
+end
+-- Rôle d'un personnage : celui de sa spé principale (sinon de sa spé active) ; à défaut, celui reçu
+function ns.CharRole(m)
+  if type(m) ~= "table" then return "D" end
+  return ns.RoleOfSpec(m.ms or (type(m.specs) == "table" and m.specs[1]) or m.spec, m.spec) or m.role or "D"
+end
+
 local SECONDARY = { ["Cuisine"] = "Cuisine", Cooking = "Cuisine", ["Secourisme"] = "Secourisme", ["First Aid"] = "Secourisme",
   ["Pêche"] = "Pêche", Fishing = "Pêche" }
 local PRIMARY = { ["Alchimie"] = "Alchimie", Alchemy = "Alchimie", ["Forge"] = "Forge", Blacksmithing = "Forge",
@@ -599,7 +619,13 @@ function ns:UpdateMyRecord()
   end
   local ok, p = pcall(self.Progress, self)
   if ok and p then rec.ilvl, rec.pct = p.ilvl, p.pct end
-  rec.role = rec.role or DEFAULT_ROLE[class] or "D"
+  -- Rôle : celui de la MS (et celui de l'OS, affiché dans « Ma fiche »)
+  rec.role = ns.RoleOfSpec(rec.ms or rec.specs[active], rec.spec) or rec.role or DEFAULT_ROLE[class] or "D"
+  rec.roleOS = rec.os and ns.RoleOfSpec(rec.os, rec.spec) or nil
+  -- Fiches déjà gardées (tes autres personnages, membres reçus d'anciennes versions) : rôle d'après leur MS
+  for _, r in pairs(chars) do if r ~= rec then r.role = ns.CharRole(r) end end
+  local gdb = g and self.GuildDB and self:GuildDB()
+  if gdb and gdb.members then for _, m in pairs(gdb.members) do m.role = ns.CharRole(m) end end
   local profs, complete = scanProfessions()
   if not complete then
     -- Lecture partielle : les métiers déjà connus et absents de la lecture sont gardés
@@ -931,7 +957,8 @@ local function decodeRecord(s)
     end
   end
   return clean(f[1], 60), { class = f[2], race = clean(f[3], 24), level = num(f[4], 1, 70), spec = clean(f[5], 30),
-    role = ns.ROLES[f[6] or ""] and f[6] or nil, ilvl = num(f[7], 0, 400), pct = num(f[8], 0, 200),
+    role = ns.RoleOfSpec(ms or (specs and specs[1]) or clean(f[5], 30), clean(f[5], 30)) or (ns.ROLES[f[6] or ""] and f[6] or nil),
+    ilvl = num(f[7], 0, 400), pct = num(f[8], 0, 200),
     main = clean(f[9], 60), att = att, avail = avail, note = clean(f[12], 200) or "",
     t = num(f[13], 0, 4e9) or 0,
     ver = clean(f[14], 12), profs = profs, attStep = attStep, gear = gear ~= "" and gear or nil, pvp = pvp,
