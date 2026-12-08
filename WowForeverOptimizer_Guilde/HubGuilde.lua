@@ -858,7 +858,7 @@ GUILD_TABS.crafts = function()
         end
       end
     end
-    return list, "Aucun métier connu pour l'instant. Les recettes sont lues automatiquement à la connexion des membres qui ont l'addon ; ouvre la fenêtre de guilde du jeu pour les autres."
+    return list, "Aucun métier connu pour l'instant. Les recettes d'un membre qui a l'addon sont lues quand il ouvre sa fenêtre de métier ; ouvre la fenêtre de guilde du jeu pour les autres."
   end
   for i, c in ipairs(ns:GuildCrafters(q)) do
     if i > 200 then break end

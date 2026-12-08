@@ -107,6 +107,8 @@ function ns:GuildTaskMessage(d, sender, kind, payload)
     local title = ns.GuildClean and ns.GuildClean(f[2], 80) or f[2]
     if not id or id == "" or #id > 40 or not title or tt > now() + 600 then return end
     local t = all[id]
+    -- Renvoyée par un officier : les autres n'ont plus besoin de la renvoyer à l'arrivant
+    if self:IsOfficer(sender) and ns.GuildHeard then ns.GuildHeard("T", id, tt) end
     if t and (t.t or 0) >= tt then return end
     if not self:IsOfficer(sender) then return end
     t = t or { id = id, contrib = {} }
@@ -125,14 +127,17 @@ function ns:GuildTaskMessage(d, sender, kind, payload)
   end
 end
 
--- Quelqu'un arrive : officiers → tâches ouvertes ; chacun → ses parts
-function ns:GuildTasksResend(d)
+-- Quelqu'un arrive : officiers → tâches ouvertes (sauf celles qu'un autre officier vient de renvoyer,
+-- depuis « since ») ; chacun → ses parts
+function ns:GuildTasksResend(d, since)
   local mine = me()
   local officer = self:IsOfficer()
   local cut = now() - 30 * 86400
   for id, t in pairs(tasks(d)) do
     if (t.t or 0) > cut then
-      if officer and (t.state or 0) == 0 then send("T", encode(t)) end
+      if officer and (t.state or 0) == 0 and not (since and ns.GuildHeardSince and ns.GuildHeardSince("T", id, t.t, since)) then
+        send("T", encode(t))
+      end
       local c = t.contrib and t.contrib[mine]
       if c and (t.state or 0) == 0 then send("C", id .. "^" .. (c.n or 0) .. "^" .. (c.t or 0)) end
     end

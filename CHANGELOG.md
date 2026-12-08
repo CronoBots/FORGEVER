@@ -1,6 +1,15 @@
 # Forever Optimizer
 
 ## 3.9.3
+- **Règles de Blizzard respectées** : l'addon ne pose plus de marqueur (crâne) sur les monstres rares, et n'ouvre plus jamais une fenêtre de métier tout seul ; ces deux actions sont réservées au joueur depuis la mise à jour Midnight (warcraft.wiki.gg : SetRaidTarget, C_TradeSkillUI.OpenTradeSkill). Tes recettes sont lues quand tu ouvres toi-même ta fenêtre de métier, et un rappel indique celles qui restent à ouvrir. Le réglage « Marquer les rares » disparaît.
+- **Raids de Forever** : ouverture le 10 décembre à 0 h 01 (heure de Paris), à la minute près, au lieu du 9 décembre à minuit ; nom officiel « Profondeurs des Saisons » (annonce de Blizzard, news.blizzard.com).
+- Canal de la guilde beaucoup moins chargé : à chaque connexion, les membres ne renvoient plus toutes leurs recettes. Chaque fiche porte une empreinte de ses listes de recettes, et seules celles qui manquent sont redemandées. Les sorties, tâches et contenu de la banque ne sont renvoyés que par un seul membre. Les versions précédentes de l'addon restent servies comme avant.
+- Alertes de rares reçues de la guilde : texte nettoyé, position vérifiée, 3 alertes au plus par membre en peu de temps ; les alertes de plus de 90 jours sont retirées de la sauvegarde.
+- Classements par emplacement recalculés dès que les poids, le profil ou le niveau changent (ils restaient sur les anciens poids jusqu'au /reload).
+- Réputation exigée par un objet : la faction de ton camp (Loup-de-givre, Chanteguerres, Défenseurs de la Profanation pour la Horde ; Garde Foudrepique, Sentinelles d'Aile-argent, Ligue d'Arathor pour l'Alliance).
+- Sorties : « 21h avec 10 amis » n'est plus lu comme 10 h du matin (« am »/« pm » seulement en fin de mot).
+- Bijoux « Blackhand's Breadth » et « Eye of the Beast » : +1 % de critique bien compté (Wowhead Forever).
+- Messages de l'addon dans la discussion : plus de « table: … » à la place du texte.
 - **Plus léger et plus fluide** : environ 2 Mo de mémoire en moins et une connexion plus rapide (seules les pièces que ta classe peut porter sont lues dans la base au démarrage) ; l'équipement n'est plus recalculé quand un objet entre dans tes sacs, seulement quand une pièce portée change ; en raid, le mana, l'équipement et les familiers des autres joueurs ne sont plus suivis ; l'alerte avant un boss ne recalcule plus rien au survol des monstres ordinaires ; l'onglet de l'hôtel des ventes ne recalcule son aperçu que quand les prix changent ; pages Sorties et Accès de la guilde plus rapides ; classement des autres spés gardé pour l'infobulle.
 - Sauvegarde plus légère : l'historique des prix garde 14 jours aussi pour les objets qui ne sont plus en vente ; erreurs et sorties de guilde de plus de 30 jours retirées ; l'envoi des prix au site reste toujours sous la limite acceptée par le serveur.
 - Menu de la guilde : « Mon personnage » (le libellé ne passait plus sous le compteur et sortait du menu) ; les libellés trop longs du menu sont coupés avec « … ».

@@ -231,7 +231,7 @@ function ns:GuideText(tab)
       local bosses = groupBy(z.items, function(x)
         local _, _, npc = ns.ParseSource(x.d.src)
         local n = tonumber(npc) or 0
-        return n, (ns.ITEMS_NPC and ns.ITEMS_NPC[n]) or "Monstres de l'instance"
+        return n, ns.NpcName(n) or "Monstres de l'instance"
       end)
       for _, b in ipairs(bosses) do
         add("  |cffffffff" .. b.label .. "|r")
@@ -486,7 +486,7 @@ function ns:InstanceSummary(force)
   for i = 1, math.min(8, #found) do
     local n = found[i]
     local x = found[n]
-    ns.Print(string.format("  %s : %s %s", (ns.ITEMS_NPC and ns.ITEMS_NPC[n]) or "Monstres", self:ItemLinkOrName(x.d.id), gainText(x)))
+    ns.Print(string.format("  %s : %s %s", ns.NpcName(n) or "Monstres", self:ItemLinkOrName(x.d.id), gainText(x)))
   end
 end
 

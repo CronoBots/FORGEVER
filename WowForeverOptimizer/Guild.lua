@@ -700,47 +700,14 @@ function ns:ScanRecipes()
   end
   -- Composants de chaque recette (coût de fabrication)
   if prof and self.ScanCraftReagents then pcall(self.ScanCraftReagents, self, prof) end
-  if self._autoScan then self:AutoScanDone() end
 end
 
 ---------------------------------------------------------------------------
--- Recettes lues automatiquement à la connexion
+-- Recettes : lues quand le joueur ouvre lui-même sa fenêtre de métier (TRADE_SKILL_SHOW, voir Main.lua).
+-- L'addon n'ouvre jamais un métier tout seul : C_TradeSkillUI.OpenTradeSkill exige une action du joueur
+-- (warcraft.wiki.gg/wiki/API_C_TradeSkillUI.OpenTradeSkill). Un rappel dit d'ouvrir les métiers pas encore lus.
 ---------------------------------------------------------------------------
--- Le jeu ne donne la liste des recettes que quand la fenêtre du métier est ouverte. À la connexion (hors combat),
--- l'addon ouvre chaque métier principal pendant une seconde, invisible, lit les recettes et referme. Une fois par jour.
--- Si le client ne le permet pas, il suffit d'ouvrir ses métiers une fois : la lecture se fait aussi à ce moment-là.
-local autoQueue, autoHidden = {}, nil
-function ns:IsAutoScanning() return self._autoScan ~= nil end
-
-local function hideTradeFrames(hide)
-  for _, name in ipairs({ "ProfessionsFrame", "TradeSkillFrame", "CraftFrame" }) do
-    local f = _G[name]
-    if f and f.SetAlpha then f:SetAlpha(hide and 0 or 1) end
-  end
-end
-
-local function autoNext()
-  local skillLine = table.remove(autoQueue, 1)
-  if not skillLine or InCombatLockdown() then
-    ns._autoScan = nil
-    C_Timer.After(0.3, function() hideTradeFrames(false) end)
-    return
-  end
-  ns._autoScan = skillLine
-  hideTradeFrames(true)
-  local ok = pcall(C_TradeSkillUI.OpenTradeSkill, skillLine)
-  -- Sécurité : si la fenêtre ne s'ouvre pas, on passe au métier suivant
-  C_Timer.After(4, function() if ns._autoScan == skillLine then ns:AutoScanDone() end end)
-  if not ok then ns:AutoScanDone() end
-end
-
--- Appelé après la lecture d'une fenêtre ouverte par l'addon
-function ns:AutoScanDone()
-  if not self._autoScan then return end
-  self._autoScan = nil
-  if C_TradeSkillUI and C_TradeSkillUI.CloseTradeSkill then pcall(C_TradeSkillUI.CloseTradeSkill) end
-  C_Timer.After(0.5, autoNext)
-end
+function ns:IsAutoScanning() return false end
 
 -- Le jeu ne donne les recettes que fenêtre ouverte : si un métier à recettes n'a encore rien partagé,
 -- un message dit simplement de l'ouvrir une fois (au plus une fois par jour)
@@ -761,29 +728,11 @@ function ns:RecipeReminder()
   ns.Print("Guilde : ouvre une fois ta fenêtre de " .. table.concat(missing, " et de ") .. " pour partager tes recettes avec la guilde (le jeu ne les donne que fenêtre ouverte).")
 end
 
+-- Ancien nom (/wfo recettes) : plus aucune ouverture automatique, seulement le rappel des métiers à ouvrir
 function ns:AutoScanRecipes(force)
-  if not (C_TradeSkillUI and C_TradeSkillUI.OpenTradeSkill and GetProfessions and GetProfessionInfo) then return end
   if self.opts and self.opts.autoRecipes == false then return end
-  if InCombatLockdown() or self._autoScan then return end
-  local rec = self:MyChars()[me()]
-  if not rec then return end
-  rec.recipesT = rec.recipesT or {}
-  local r = { pcall(GetProfessions) }
-  if not r[1] then return end
-  wipe(autoQueue)
-  for i = 2, 3 do -- deux métiers principaux (la cuisine et le secourisme n'ont pas d'objets à demander à la guilde)
-    if r[i] then
-      local ok, name, _, _, _, _, _, skillLine = pcall(GetProfessionInfo, r[i]) -- nom, icône, rang, max, sorts, décalage, ligne
-      local prof = ok and profName(name)
-      -- Herboristerie et dépeçage n'ont pas de recettes ; une tentative par jour et par métier, réussie ou non
-      local gather = prof == "Herboristerie" or prof == "Dépeçage"
-      if prof and skillLine and not gather and (force or time() - (rec.recipesT[prof] or 0) > 86400) then
-        rec.recipesT[prof] = time()
-        autoQueue[#autoQueue + 1] = skillLine
-      end
-    end
-  end
-  if #autoQueue > 0 then autoNext() end
+  if force and self.db then self.db.recipeHint = nil end
+  pcall(self.RecipeReminder, self)
 end
 
 ---------------------------------------------------------------------------
@@ -863,6 +812,25 @@ local function profSpecString(rec)
   for _, p in ipairs(rec.profs or {}) do if ns.isStr(p.s) and p.s ~= "" then t[#t + 1] = esc(p.n) .. "=" .. esc(p.s) end end
   return table.concat(t, ",")
 end
+-- Empreinte d'une liste de recettes : courte (« hachage.longueur »), pour savoir sans la recevoir si la copie
+-- qu'on a est à jour. Modulo 2^31 - 1 : reste un entier signé 32 bits (string.format %x du client).
+local function recipeSig(list)
+  if not ns.isStr(list) or list == "" then return nil end
+  local h = 5381
+  for i = 1, #list do h = (h * 33 + list:byte(i)) % 2147483647 end
+  return string.format("%x.%d", h, #list)
+end
+ns.RecipeSig = recipeSig
+-- Empreintes des recettes (25e champ, 3.9.3) : « métier=empreinte,… » ; ignoré par les versions plus anciennes
+local function recipeSigString(rec)
+  local t = {}
+  for prof, list in pairs(rec.recipes or {}) do
+    local s = recipeSig(list)
+    if s and profName(prof) == prof then t[#t + 1] = esc(prof) .. "=" .. s end
+  end
+  table.sort(t)
+  return table.concat(t, ",")
+end
 local function weeksString(rec)
   local t = {}
   for k, v in pairs(trimWeeks(rec.weeks) or {}) do t[#t + 1] = k .. ":" .. v end
@@ -885,7 +853,9 @@ local function encodeRecord(name, rec, main)
     -- Disponibilités par semaine (23e champ, 3.9.2) : « lundi:grille,… » ; « - » = calendrier vide
     weeksString(rec),
     -- Sexe du personnage (24e champ, 3.9.3) : 2 homme, 3 femme ; sert à l'aperçu 3D des membres
-    rec.sex or "" }, "^")
+    rec.sex or "",
+    -- Empreintes des listes de recettes (25e champ, 3.9.3) : l'arrivant ne redemande que celles qui lui manquent
+    recipeSigString(rec) }, "^")
 end
 -- Texte reçu : sans « | » (codes d'affichage du jeu) ni caractères de contrôle, longueur bornée ; vide → nil
 local function clean(v, n)
@@ -949,6 +919,15 @@ local function decodeRecord(s)
   local os = f[22] and clean(f[22]:match(";(.*)$"), 30) or nil
   if os and os == ms then os = nil end
   local avail = f[11] and f[11]:match("^[01]+$") and #f[11] <= 21 and f[11] or ""
+  -- Empreintes des recettes (25e champ) : métiers connus seulement, 12 au plus
+  local rsig, nsig = nil, 0
+  if f[25] and #f[25] <= 400 then
+    for pn, s in f[25]:gmatch("([^,=]+)=(%x+%.%d+)") do
+      nsig = nsig + 1
+      if nsig > 12 then break end
+      if profName(pn) == pn and #s <= 16 then rsig = rsig or {}; rsig[pn] = s end
+    end
+  end
   return clean(f[1], 60), { class = f[2], race = clean(f[3], 24), level = num(f[4], 1, 70), spec = clean(f[5], 30),
     role = ns.ROLES[f[6] or ""] and f[6] or nil, ilvl = num(f[7], 0, 400), pct = num(f[8], 0, 200),
     main = clean(f[9], 60), att = att, avail = avail, note = clean(f[12], 200) or "",
@@ -956,7 +935,8 @@ local function decodeRecord(s)
     ver = clean(f[14], 12), profs = profs, attStep = attStep, gear = gear ~= "" and gear or nil, pvp = pvp,
     -- Temps de recharge des fabrications (20e champ, 3.9) : « clé:échéance,… »
     cds = ns.ParseCooldownString and ns.ParseCooldownString(f[20]) or nil,
-    dual = dual, specs = specs, ms = ms, os = os, weeks = decodeWeeks(f[23]), sex = num(f[24], 2, 3) }
+    dual = dual, specs = specs, ms = ms, os = os, weeks = decodeWeeks(f[23]), sex = num(f[24], 2, 3),
+    rsig = rsig }
 end
 
 -- Sortie : id^raid^date^chef^note^t^annulée
@@ -1053,12 +1033,57 @@ function ns:GuildBroadcastMe(delay, full)
       if rec.guild == g then
         local _, r = decodeRecord(encodeRecord(name, rec, main ~= name and main or nil))
         r.recipes = rec.recipes
+        r.rsig = nil
         r.seen = time()
         d.members[name] = r
       end
     end
     self:RefreshHub("guild")
   end)
+end
+
+-- Listes de recettes à redemander (« W ») : empreinte reçue dans une fiche ≠ copie qu'on a.
+-- Regroupées par expéditeur, demandées après quelques secondes (les listes envoyées juste après la fiche
+-- arrivent souvent entre-temps), et oubliées si un autre membre les a déjà demandées.
+local want, wantPending = {}, false
+local answered = {} -- listes déjà renvoyées sur demande (une fois toutes les 20 s au plus)
+local function wantRecipes(sender, name, prof, sig)
+  want[sender] = want[sender] or {}
+  want[sender][name .. "=" .. prof] = sig
+  if wantPending then return end
+  wantPending = true
+  C_Timer.After(3 + math.random() * 3, function()
+    wantPending = false
+    local list = want
+    want = {}
+    local d = ns:GuildDB()
+    if not d then return end
+    for target, keys in pairs(list) do
+      local ask = {}
+      for key, s in pairs(keys) do
+        local name, prof = key:match("^(.-)=(.+)$")
+        local m = name and d.members[name]
+        if m and m.by == target and recipeSig(m.recipes and m.recipes[prof]) ~= s and #ask < 24 then ask[#ask + 1] = key end
+      end
+      if #ask > 0 then
+        table.sort(ask)
+        send("W", target .. "^" .. table.concat(ask, ","))
+      end
+    end
+  end)
+end
+
+-- Données communes renvoyées à un arrivant (sorties, tâches, banque) : un seul membre suffit.
+-- On note ce qu'on entend passer, pour ne pas renvoyer ce qu'un autre vient de renvoyer.
+local heard = { E = {}, T = {}, K = {} }
+function ns.GuildHeard(kind, id, t)
+  local h = heard[kind]
+  if h and id then h[id] = { at = GetTime(), t = tonumber(t) or 0 } end
+end
+-- Déjà renvoyé par un autre membre depuis « since », dans une version au moins aussi récente que « t » ?
+function ns.GuildHeardSince(kind, id, t, since)
+  local x = heard[kind] and heard[kind][id]
+  return (x and x.at >= (since or 0) and x.t >= (tonumber(t) or 0)) and true or false
 end
 
 -- Inscription à une sortie : id^statut(Y/M/N)^rôle^personnage
@@ -1090,10 +1115,21 @@ function ns:ParseEventText(txt)
   local t = date("*t", now)
   local day, month = rest:match("(%d%d?)/(%d%d?)")
   local hour, min = rest:match("(%d%d?)[hH:](%d*)")
-  -- 9pm, 9:30pm, 10 am
-  local h12, m12, ap = rest:lower():match("(%d%d?):?(%d*)%s*([ap])m")
-  if h12 then
-    hour = (tonumber(h12) % 12) + (ap == "p" and 12 or 0); min = m12
+  -- 9pm, 9:30pm, 10 am : « am »/« pm » doit finir le mot (« 10 amis », « 3 améliorations » ne sont pas des heures)
+  local apS, apE
+  do
+    local low, init = rest:lower(), 1
+    while true do
+      local s, e, h12, m12, ap = low:find("(%d%d?):?(%d*)%s*([ap])m", init)
+      if not s then break end
+      local nx = low:sub(e + 1, e + 1)
+      if nx == "" or (nx:byte() < 128 and nx:match("[%s%p]")) then
+        hour = (tonumber(h12) % 12) + (ap == "p" and 12 or 0); min = m12
+        apS, apE = s, e
+        break
+      end
+      init = e + 1
+    end
   end
   local target
   if day then
@@ -1115,7 +1151,8 @@ function ns:ParseEventText(txt)
   tt.hour, tt.min = tonumber(hour) or 20, tonumber(min) or 0
   target = time(tt)
   if target < now and not day then tt.day = tt.day + 7; target = time(tt) end
-  local note = rest:gsub("%d%d?/%d%d?", ""):gsub("%d%d?:?%d*%s*[aApP][mM]", ""):gsub("%d%d?[hH:]%d*", "")
+  local note = apS and (rest:sub(1, apS - 1) .. rest:sub(apE + 1)) or rest
+  note = note:gsub("%d%d?/%d%d?", ""):gsub("%d%d?[hH:]%d*", "")
   note = note:gsub("%a+", function(w) w = w:lower(); if DAY_WORDS[w] or TOMORROW[w] then return "" end end)
   note = note:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
   return raid, target, note
@@ -1174,6 +1211,8 @@ local function onEvent(d, sender, s)
   local t, when, now = tonumber(f[6]) or 0, tonumber(f[3]), time()
   -- Heure d'envoi pas dans le futur, date de sortie à un an au plus, nom de raid présent
   if t > now + 600 or not when or math.abs(when - now) > 366 * 86400 or not clean(f[2], 60) then return end
+  -- Renvoyée par un officier (ou son auteur) : les autres n'ont plus besoin de la renvoyer à l'arrivant
+  if ns:IsOfficer(sender) or (e and e.by == sender) then ns.GuildHeard("E", id, t) end
   if e and (e.t or 0) >= t then return end
   -- Création ou annulation : officier, ou l'auteur d'origine
   if not ns:IsOfficer(sender) and not (e and e.by == sender) then return end
@@ -1228,6 +1267,14 @@ local function handle(sender, kind, payload)
     elseif old and old.byMain and rec.main and old.main == rec.main then rec.byMain = true end
     rec.seen = time()
     d.members[name] = rec
+    -- Empreintes des recettes (versions récentes) : on ne redemande que les listes qu'on n'a pas à jour
+    local sig = rec.rsig
+    rec.rsig = nil
+    if sig then
+      for prof, s in pairs(sig) do
+        if recipeSig(rec.recipes[prof]) ~= s then wantRecipes(sender, name, prof, s) end
+      end
+    end
     local first = name:match("^(%S+) ")
     if first then
       for _, k in ipairs({ first, first .. "-" }) do
@@ -1274,27 +1321,62 @@ local function handle(sender, kind, payload)
     if r and r.rankIndex == 0 and rank and rank >= 0 and rank <= 9 and rank == math.floor(rank) and t > (d.officerRankT or 0) then
       d.officerRank, d.officerRankT = rank, t
     end
+  elseif kind == "W" then
+    -- Listes de recettes demandées par un membre : « destinataire^perso=métier,… »
+    local target, keys = payload:match("^(.-)%^(.*)$")
+    if not target or #keys > 1200 then return end
+    if target ~= me() then
+      -- Demandées à quelqu'un d'autre : sa réponse passe par la guilde, inutile de les demander à notre tour
+      local w = want[target]
+      if w then for key in keys:gmatch("[^,]+") do w[key] = nil end end
+      return
+    end
+    local g, n = guildName(), 0
+    for key in keys:gmatch("[^,]+") do
+      n = n + 1
+      if n > 24 then break end
+      local name, prof = key:match("^(.-)=(.+)$")
+      local rec = name and ns:MyChars()[name]
+      local list = rec and rec.guild == g and rec.recipes and rec.recipes[prof]
+      if list then
+        local k = g .. "^" .. name .. "^" .. prof
+        -- Plusieurs demandes rapprochées pour la même liste : un seul envoi (toute la guilde le reçoit)
+        if (answered[k] or -1e9) < GetTime() - 20 then
+          answered[k], sentRecipes[k] = GetTime(), list
+          send("R", name .. "^" .. prof .. "^" .. list)
+        end
+      end
+    end
   elseif kind == "Q" then
+    -- Arrivant d'une version d'avant 3.9.3 (demande vide) : il attend toutes nos recettes. Les versions
+    -- récentes (« 2 ») comparent les empreintes de nos fiches et ne demandent (« W ») que les listes qui leur manquent.
+    if payload == "" then ns._qFull = true end
     -- Plusieurs arrivées rapprochées : une seule réponse groupée (au plus une toutes les 30 s), jamais aucune.
     -- Une demande reçue pendant l'attente est servie par la réponse déjà prévue.
     if ns._qPending then return end
     local wait = math.max(0, (ns._lastQ or -1e9) + 30 - GetTime())
     ns._qPending = true
-    -- Quelqu'un vient d'arriver : on lui renvoie nos fiches (recettes comprises) et, pour les officiers,
-    -- les sorties à venir ; le maître de guilde renvoie le rang des officiers
+    local qT = GetTime()
+    -- Quelqu'un vient d'arriver : on lui renvoie nos fiches et, pour les officiers, les sorties à venir ;
+    -- le maître de guilde renvoie le rang des officiers
     C_Timer.After(wait, function()
     ns._qPending, ns._lastQ = false, GetTime()
-    ns:GuildBroadcastMe(2 + math.random() * 6, true)
-    C_Timer.After(3 + math.random() * 8, function()
+    local full = ns._qFull
+    ns._qFull = nil
+    ns:GuildBroadcastMe(2 + math.random() * 6, full)
+    -- Données communes : après un délai tiré au hasard, et seulement ce qu'aucun autre membre n'a déjà renvoyé
+    C_Timer.After(3 + math.random() * 12, function()
       local t0 = time()
       if d.officerRankT and ns:CanSetOfficerRank() then send("O", d.officerRank .. "^" .. d.officerRankT) end
       for _, e in pairs(d.events) do
-        if (e.date or 0) > t0 - 3600 and (e.by == me() or ns:IsOfficer()) then send("E", encodeEvent(e)) end
+        if (e.date or 0) > t0 - 3600 and (e.by == me() or ns:IsOfficer()) and not ns.GuildHeardSince("E", e.id, e.t, qT) then
+          send("E", encodeEvent(e))
+        end
         local s = e.signups and e.signups[me()]
         if s and (e.date or 0) > t0 - 3600 then send("S", e.id .. "^" .. s.st .. "^" .. (s.role or "D") .. "^" .. (s.char or me()) .. "^" .. (s.t or 0)) end
       end
-      if ns.GuildTasksResend then pcall(ns.GuildTasksResend, ns, d) end
-      if ns.GuildBankResend then pcall(ns.GuildBankResend, ns) end
+      if ns.GuildTasksResend then pcall(ns.GuildTasksResend, ns, d, qT) end
+      if ns.GuildBankResend then pcall(ns.GuildBankResend, ns, qT) end
     end)
     end)
   end
@@ -1336,12 +1418,11 @@ function ns:GuildInit()
   C_Timer.After(8, function()
     if not guildName() then return end
     self:UpdateMyRecord()
-    send("Q", "")
+    -- « 2 » : on sait comparer les empreintes de recettes (les versions plus anciennes ignorent ce contenu)
+    send("Q", "2")
     self:GuildBroadcastMe(1)
     self:QueryGuildTradeSkills()
   end)
-  -- Lecture automatique de tes recettes, une fois l'interface chargée
-  C_Timer.After(20, function() if guildName() then pcall(self.AutoScanRecipes, self) end end)
   -- Métier dont les recettes ne sont toujours pas connues : rappel (une fois par jour) d'ouvrir sa fenêtre
   C_Timer.After(45, function() if guildName() then pcall(self.RecipeReminder, self) end end)
 end

@@ -93,9 +93,30 @@ function Connect-Guild($state, [string]$txt, $chars) {
     $r = Invoke-RestMethod -Method Post -Uri $Url -Headers @{ apikey = $Key } -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($json)) -TimeoutSec 60
     Set-StateValue $state 'slug' $r.slug; Set-StateValue $state 'code' $r.code
     $script:Slug = $r.slug; $script:Code = $r.code
+    Set-StateValue $state 'guild' $guild
     Write-Log "Guilde connectée automatiquement : $guild ($($r.role))."
     return $true
   } catch { Write-Log "Connexion de la guilde : $($_.Exception.Message)"; return $false }
+}
+# Nom de guilde comparable, comme le fait le serveur (espaces réduits, minuscules)
+function Get-NameKey([string]$s) {
+  if (-not $s) { return '' }
+  return ($s.Trim() -replace '\s+', ' ').ToLowerInvariant()
+}
+# Guilde de l'espace connecté : retenue à la connexion, sinon demandée une fois au serveur
+function Get-ConnectedGuild($state) {
+  if ($state.guild) { return [string]$state.guild }
+  try {
+    $r = Send-Wfo @{ action = 'get' }
+    if ($r.guild -and $r.guild.name) { Set-StateValue $state 'guild' ([string]$r.guild.name); return [string]$r.guild.name }
+  } catch { Write-Log "Guilde connectée : $($_.Exception.Message)" }
+  return ''
+}
+# Guilde écrite en tête d'un export de l'addon (« WFOG2|guilde@…|… », « WFOB1|guilde|… »)
+function Get-HeaderGuild([string]$raw) {
+  $f = $raw -split '\|'
+  if ($f.Count -lt 2) { return '' }
+  return Get-NameKey (($f[1] -split '@')[0])
 }
 # Lien personnel (une seule fois) : ouvre le site connecté à ta guilde et à tes personnages, à ouvrir aussi sur le téléphone
 function Show-PersonalLink($state) {
@@ -114,6 +135,7 @@ function Invoke-Sync([switch]$Force) {
   $accounts = Find-Accounts
   if (-not $accounts) { Write-Log 'WoW Forever introuvable (dossier _forever_\WTF\Account).'; return 'WoW Forever introuvable sur ce PC.' }
   $sent = 0; $msg = @()
+  $connected = $null
   foreach ($acc in $accounts) {
     foreach ($f in (Get-ChildItem -Path $acc -Filter 'WowForeverOptimizer.lua' -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Directory.Name -eq 'SavedVariables' })) {
       $stamp = $f.LastWriteTimeUtc.Ticks.ToString()
@@ -124,6 +146,9 @@ function Invoke-Sync([switch]$Force) {
       $chars = @{}
       foreach ($m in [regex]::Matches($txt, '\["([^"\]]+)"\]\s*=\s*"(WFO2\|(?:[^"\\]|\\.)*)"')) { $chars[$m.Groups[1].Value] = ConvertFrom-LuaString $m.Groups[2].Value }
       if (-not (Connect-Guild $state $txt $chars)) { continue }
+      # La liste et la banque ne partent que vers l'espace de leur guilde (sauvegarde écrite par un personnage d'une
+      # autre guilde : rien n'est envoyé, au lieu de mélanger les deux guildes)
+      if ($null -eq $connected) { $connected = Get-NameKey (Get-ConnectedGuild $state) }
       if ($chars.Count -gt 0) {
         try { $r = Send-Wfo @{ action = 'chars'; chars = $chars; account = $state.account }; $msg += "$($chars.Count) personnage(s)"; $sent++ }
         catch { $ok = $false; Write-Log "Envoi des personnages : $($_.Exception.Message)" }
@@ -131,8 +156,12 @@ function Invoke-Sync([switch]$Force) {
       # Guilde : ["syncGuild"] = "WFOG2|…" (lignes séparées par ^^)
       $g = [regex]::Match($txt, '\["syncGuild"\]\s*=\s*"((?:[^"\\]|\\.)*)"')
       if ($g.Success) {
-        try { $r = Send-Wfo @{ action = 'publish'; raw = (ConvertFrom-LuaString $g.Groups[1].Value); auto = $true }; $msg += 'guilde'; $sent++ }
-        catch { $ok = $false; Write-Log "Envoi de la guilde : $($_.Exception.Message)" }
+        $raw = ConvertFrom-LuaString $g.Groups[1].Value
+        if (-not $connected -or (Get-HeaderGuild $raw) -ne $connected) { Write-Log "Liste de la guilde « $(Get-HeaderGuild $raw) » non envoyée : ce n'est pas la guilde de l'espace connecté." }
+        else {
+          try { $r = Send-Wfo @{ action = 'publish'; raw = $raw; auto = $true }; $msg += 'guilde'; $sent++ }
+          catch { $ok = $false; Write-Log "Envoi de la guilde : $($_.Exception.Message)" }
+        }
       }
       # Objets vus en jeu (client français) : ["syncItems"] = { [id] = "Nom~niveau requis", … }
       $blk = [regex]::Match($txt, '\["syncItems"\]\s*=\s*\{(.*?)\n\s*\}', 'Singleline')
@@ -157,8 +186,12 @@ function Invoke-Sync([switch]$Force) {
       # Banque de guilde : ["syncBank"] = "WFOB1|…" (contenu + journal des dépôts et retraits)
       $gb = [regex]::Match($txt, '\["syncBank"\]\s*=\s*"((?:[^"\\]|\\.)*)"')
       if ($gb.Success) {
-        try { $r = Send-Wfo @{ action = 'bank'; raw = (ConvertFrom-LuaString $gb.Groups[1].Value) }; $msg += "banque de guilde (+$($r.added))"; $sent++ }
-        catch { $ok = $false; Write-Log "Envoi de la banque : $($_.Exception.Message)" }
+        $raw = ConvertFrom-LuaString $gb.Groups[1].Value
+        if (-not $connected -or (Get-HeaderGuild $raw) -ne $connected) { Write-Log "Banque de la guilde « $(Get-HeaderGuild $raw) » non envoyée : ce n'est pas la guilde de l'espace connecté." }
+        else {
+          try { $r = Send-Wfo @{ action = 'bank'; raw = $raw }; $msg += "banque de guilde (+$($r.added))"; $sent++ }
+          catch { $ok = $false; Write-Log "Envoi de la banque : $($_.Exception.Message)" }
+        }
       }
       # Hôtel des ventes, inventaires de tes personnages, monstres rares et trésors (addon 3.8)
       foreach ($pair in @(@('syncAH', 'ah', 'prix HV'), @('syncInv', 'inv', 'inventaires'), @('syncRares', 'rares', 'rares'))) {

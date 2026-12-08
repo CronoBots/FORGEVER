@@ -21,7 +21,7 @@ ns.USAGE_MODES = {
 local GEAR_ONLY_OFF = { "autoRecipes", "rareShare" }
 local GUILD_ONLY_OFF = { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot", "bagArrows", "charSheet", "autoEquip",
   "manaAdjust", "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "bossAlert", "sellJunk", "autoRepair",
-  "rareAlert", "rareSound", "rareMark", "rareShare", "treasureAlert", "trainerAlert", "petAlert" }
+  "rareAlert", "rareSound", "rareShare", "treasureAlert", "trainerAlert", "petAlert" }
 
 local function modulesFor(mode)
   return mode ~= "guild", mode ~= "gear" -- perso, guilde

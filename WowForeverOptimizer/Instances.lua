@@ -2,7 +2,8 @@ local ADDON, ns = ...
 
 -- Donjons et raids : niveaux, butin par boss, quêtes, ouverture ; objets des prochaines mises à jour.
 -- Niveaux : guide des donjons de Classic ; nouveaux donjons de Forever : liste officielle de Blizzard
--- (forum EU, après la correction de Krol'dok). Ouvertures : feuille de route officielle (raids le 9 décembre 2026).
+-- (forum EU, après la correction de Krol'dok). Ouvertures : annonce officielle de Blizzard
+-- (raids le 10 décembre 2026 à 0 h 01, heure de Paris : news.blizzard.com/fr-fr/article/24320506, voir ns.OPEN_AT).
 
 local LATER = "9999-12-31" -- objets des mises à jour suivantes, sans date annoncée (voir tools/gen_items.py)
 ns.LATER_DATE = LATER
@@ -129,15 +130,17 @@ ns.INSTANCE_OPEN = { [2159] = "2026-12-09" }
 
 -- Raids annoncés dont le butin n'est pas encore dans les fichiers du jeu
 ns.ANNOUNCED_RAIDS = {
-  { name = "Profondeurs des tertres", size = 10, date = "2026-12-09", where = "Mont Hyjal" },
+  { name = "Profondeurs des Saisons", size = 10, date = "2026-12-09", where = "Mont Hyjal" },
   { name = "Sommet d'Hyjal", size = 20, date = "2026-12-09", where = "Mont Hyjal" },
 }
 
--- « dès le 09/12 » ou « date non annoncée »
+-- « dès le 10/12/2026 » ou « date non annoncée » ; ouverture à heure précise : jour de l'ouverture dans ton fuseau
 function ns.OpenDateText(d)
   local dt = type(d) == "table" and d.date or d
   if not dt then return "disponible" end
   if dt == LATER then return "prochaine mise à jour (date non annoncée)" end
+  local o = ns.OPEN_AT and ns.OPEN_AT[dt]
+  if o then return "dès le " .. date("%d/%m/%Y", o.at) end
   local y, m, dd = tostring(dt):match("(%d+)-(%d+)-(%d+)")
   if not y then return tostring(dt) end
   return "dès le " .. dd .. "/" .. m .. "/" .. y
@@ -189,8 +192,8 @@ end
 -- Liste des instances triée par niveau, avec l'état d'ouverture et le nombre d'améliorations pour le joueur
 function ns:InstanceList()
   local c = self._instList
-  if c and c.gen == self.gen and c.day == date("%Y-%m-%d") then return c.list end
-  local today = date("%Y-%m-%d")
+  local today = ns.ContentToday()
+  if c and c.gen == self.gen and c.day == today then return c.list end
   local out = {}
   for zid, z in pairs(self:InstanceIndex()) do
     local info = ns.INSTANCE_INFO[zid] or { 60, 60, ns.INSTANCES[zid] == 2 and 40 or 5 }
@@ -284,7 +287,7 @@ end
 function ns:UpcomingItems()
   local c = self._upcoming
   if c and c.gen == self.gen then return c.list end
-  local today = date("%Y-%m-%d")
+  local today = ns.ContentToday()
   local list = {}
   for id in pairs(ns.ITEMS_DB or {}) do
     local d = ns.DBItem(id)

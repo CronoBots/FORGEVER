@@ -9,6 +9,15 @@ local CLASSES = { rare = "Rare", rareelite = "Rare élite", worldboss = "Boss mo
 local QUIET = 300 -- même rare : une alerte toutes les 5 minutes au plus
 
 local lastAlert = {}
+-- Alertes reçues de la guilde : au plus 3 par membre toutes les 5 minutes
+local SENDER_MAX = 3
+local fromSender = {}
+-- Texte reçu d'un autre joueur : sans codes d'affichage (|T, |c, |H…) ni caractères de contrôle, longueur bornée
+local function cleanText(v, n)
+  if type(v) ~= "string" then return nil end
+  v = v:gsub("[|%c]", ""):sub(1, n)
+  return v ~= "" and v or nil
+end
 
 local function npcIdFromGUID(guid)
   if not ns.isStr(guid) then return nil end
@@ -110,14 +119,8 @@ function ns:CheckRareUnit(unit)
   local key = npc or name
   if not key then return end
   local now = GetTime()
-  -- Crâne dès que possible, même si l'alerte a déjà été donnée
-  -- Hors combat seulement (pose de marque protégée en combat dans ce client)
-  if ns:Opt("rareMark") and SetRaidTarget and GetRaidTargetIndex and not GetRaidTargetIndex(unit)
-    and not (InCombatLockdown and InCombatLockdown()) then
-    local can = not (IsInGroup and IsInGroup()) or (UnitIsGroupLeader and UnitIsGroupLeader("player"))
-      or (UnitIsGroupAssistant and UnitIsGroupAssistant("player"))
-    if can then pcall(SetRaidTarget, unit, 8) end
-  end
+  -- Pas de marque automatique : SetRaidTarget est une fonction protégée (12.0.0, active dans Forever),
+  -- l'addon ne pose jamais de crâne lui-même (warcraft.wiki.gg/wiki/API_SetRaidTarget)
   if lastAlert[key] and now - lastAlert[key] < QUIET then return end
   lastAlert[key] = now
   local mapID, zone, x, y = zoneAndPos(unit)
@@ -198,11 +201,21 @@ function ns:OnRareMessage(prefix, msg, channel, sender)
   local who = ns.ShortName and ns.ShortName(sender) or sender
   if who == UnitName("player") then return end
   local v, npc, name, cls, mapID, x, y = strsplit("^", msg)
-  if v ~= "1" or not ns.isStr(name) or name == "" then return end
+  name = cleanText(name, 60)
+  if v ~= "1" or not name then return end
+  if not CLASSES[cls] then cls = "rare" end
   npc = tonumber(npc)
+  if npc and (npc ~= npc or npc < 0 or npc > 10000000) then npc = nil end
   local key = (npc and npc > 0) and npc or name
   local now = GetTime()
   if lastAlert[key] and now - lastAlert[key] < QUIET then return end
+  -- Limite par expéditeur (un membre ne peut pas inonder l'écran d'alertes)
+  local fs = fromSender[who] or {}
+  local recent = {}
+  for _, tt in ipairs(fs) do if now - tt < QUIET then recent[#recent + 1] = tt end end
+  if #recent >= SENDER_MAX then fromSender[who] = recent; return end
+  recent[#recent + 1] = now
+  fromSender[who] = recent
   lastAlert[key] = now
   local zone
   mapID = tonumber(mapID)
@@ -211,6 +224,8 @@ function ns:OnRareMessage(prefix, msg, channel, sender)
     zone = ok and info and info.name
   end
   x, y = tonumber(x), tonumber(y)
+  if x and (x < 0 or x > 100) then x = nil end
+  if y and (y < 0 or y > 100) then y = nil end
   record(npc and npc > 0 and npc or nil, name, cls, zone or "?", x, y, who)
   alert("|cff40c0ffGuilde : " .. who .. " a repéré " .. name .. "|r")
   ns.Print(string.format("|cff40c0ffGuilde|r : %s a repéré |cffff8000%s|r — %s%s", who, name, zone or "?", posText(x, y)))

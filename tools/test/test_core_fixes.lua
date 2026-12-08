@@ -121,18 +121,21 @@ CanDualWield = function() return false end
 -- Date : contenu annoncé visible dès le jour J, sans recharger
 local gated = findAll(function(d) return d.date and d.loc and d.src ~= "" and ns:CanWear(d) end)[1]
 if gated then
-  local realDate = date
-  local fake
+  local realDate, realTime = date, time
+  local fake, fakeT
   date = function(f, t) if f == "%Y-%m-%d" and fake then return fake end return realDate(f, t) end
+  -- L'heure suit la date simulée (ouvertures à heure précise : ns.OPEN_AT)
+  time = function(x) if x then return realTime(x) end return fakeT or realTime() end
+  local AT = ns.OPEN_AT["2026-12-09"].at
   local function indexed()
     for _, d in ipairs(ns:WearableIndex().byLoc[gated.loc] or {}) do if d.id == gated.id then return true end end
     return false
   end
-  fake = "2026-12-08"
+  fake, fakeT = "2026-12-08", AT - 86400
   ok(not indexed(), "objet du " .. gated.date .. " : caché la veille")
-  fake = gated.date
+  fake, fakeT = gated.date, AT + 400 * 86400
   ok(indexed(), "objet du " .. gated.date .. " : visible le jour même (index reconstruit)")
-  date = realDate
+  date, time = realDate, realTime
 end
 
 ---------------------------------------------------------------------------

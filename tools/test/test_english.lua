@@ -24,6 +24,8 @@ check("chat traduit", CHAT[#CHAT]:find("Bags sorted", 1, true) ~= nil)
 -- Début de ligne mis en majuscule (ns.CapFirst) : la phrase est quand même traduite, avec sa majuscule
 check("majuscule de début de ligne : traduite", ns.Tr(ns.CapFirst("niveau le plus haut : Gus (117)")) == "Highest skill: Gus (117)")
 check("majuscule accentuée : traduite", ns.Tr(ns.CapFirst("éditer les poids")) == "Edit the weights")
+check("raid : Profondeurs des Saisons", ns.Tr("Profondeurs des Saisons") == "Barrow Deeps")
+check("/wfo recettes : traduit", ns.Tr("Ouvre une fois chacune de tes fenêtres de métier : tes recettes sont lues et partagées à ce moment-là.") == "Open each of your profession windows once: your recipes are read and shared at that moment.")
 check("artisans : membres au maximum", ns.Tr("3 membres au maximum · le plus de recettes : Ana (3)") == "3 members at max skill · most recipes: Ana (3)")
 check("membres : « +2 rerolls »", ns.Tr("+2 rerolls") == "+2 alts")
 local lines = {}

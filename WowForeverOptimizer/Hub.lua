@@ -102,7 +102,7 @@ local OPTION_SECTIONS = {
   { "Sacs et personnage", { "bagArrows", "charSheet", "autoEquip", "manaAdjust" } },
   { "Butin, quêtes et donjons", { "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "bossAlert" } },
   { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair" } },
-  { "Monstres rares et trésors", { "rareAlert", "rareSound", "rareMark", "rareShare", "treasureAlert" } },
+  { "Monstres rares et trésors", { "rareAlert", "rareSound", "rareShare", "treasureAlert" } },
   { "Classe et métiers", { "trainerAlert", "petAlert", "cdAlert", "autoRecipes" } },
   { "Interface", { "minimap", "shareErrors" } },
 }

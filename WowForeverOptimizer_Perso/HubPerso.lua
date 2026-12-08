@@ -819,7 +819,7 @@ PAGE_FUNCS.talents = function()
       for _, bd in ipairs(builds) do entries[#entries + 1] = { bd.key, bd.name .. "  " .. bd.split } end
       openChoiceMenu(self, entries, function(v) hub.talBuild = v; ns:ShowHub("talents") end)
     end, true)
-    n = n + 1; toolButton(n, "Suivre ce build", 110, function() ns:ApplyBuild(cur); hub.talTab = "trees"; ns:Print("Plan de talents : " .. cur.name .. "."); ns:ShowHub("talents") end)
+    n = n + 1; toolButton(n, "Suivre ce build", 110, function() ns:ApplyBuild(cur); hub.talTab = "trees"; ns.Print("Plan de talents : " .. cur.name .. "."); ns:ShowHub("talents") end)
     n = n + 1; toolButton(n, "Ordre des points", 120, function() hub.talTab = "order"; resetScroll(); ns:ShowHub("talents") end)
     local seq = ns:BuildSequence(cur, trees)
     local want = {}
@@ -870,7 +870,7 @@ PAGE_FUNCS.talents = function()
     list[#list + 1] = { header = cur.name .. " : point par point", count = #seq }
     list[#list + 1] = { title = "Suivre ce build", quality = 1, icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", titleColor = { 0.3, 1, 0.4 },
       sub = "Remplit ton plan avec les " .. math.min(budget, #seq) .. " points de ton niveau (rien n'est appris : tu cliques toi-même dans le jeu).",
-      onClick = function() ns:ApplyBuild(cur); hub.talTab = "trees"; ns:Print("Plan de talents : " .. cur.name .. "."); ns:ShowHub("talents") end }
+      onClick = function() ns:ApplyBuild(cur); hub.talTab = "trees"; ns.Print("Plan de talents : " .. cur.name .. "."); ns:ShowHub("talents") end }
     list[#list + 1] = { title = "En bref", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_01", sub = ns.BuildText(cur.summary), tip = cur.source }
     local m = {}
     for k in pairs(missing) do m[#m + 1] = k end

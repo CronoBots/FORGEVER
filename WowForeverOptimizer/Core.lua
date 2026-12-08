@@ -165,7 +165,9 @@ function ns.CapFirst(s)
   return s
 end
 
-function ns.Print(msg)
+function ns.Print(msg, ...)
+  -- Appel en méthode (ns:Print(texte)) : le texte est le deuxième argument
+  if msg == ns then msg = ... end
   DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[Forever Optimizer]|r " .. ns.Tr(tostring(msg)))
 end
 
@@ -345,7 +347,6 @@ ns.DEFAULT_OPTS = {
   rareAlert = true,      -- alerte monstre rare (barres de nom, survol, cible, minimap)
   rareSound = true,      -- son avec l'alerte
   shareErrors = true,    -- envoyer les erreurs de l'addon au développeur, par le canal caché de la guilde
-  rareMark = false,      -- crâne sur le rare (seul, chef ou assistant du groupe) ; désactivé par défaut (action que le jeu peut bloquer)
   rareShare = true,      -- partager les rares avec la guilde et recevoir les leurs
   treasureAlert = true,  -- trésors et coffres signalés sur la minimap
   manaAdjust = true,     -- intelligence ajustée à ton usage réel du mana (classes physiques)
@@ -377,8 +378,9 @@ function ns:InitDB()
   if (db.optsV or 0) < 5 then if db.skin == "wow" then db.skin = nil end; db.optsV = 5 end
   -- 3.9.1 : nouveau thème « Polaire » par défaut (une fois ; les autres thèmes restent au choix)
   if (db.optsV or 0) < 6 then db.skin = "polar"; db.optsV = 6 end
-  -- 3.9.1 : crâne automatique coupé (le jeu a bloqué l'action une fois) ; réactivable dans Réglages
-  if (db.optsV or 0) < 7 then db.opts.rareMark = false; db.optsV = 7 end
+  -- 3.9.3 : option « Crâne sur le rare » retirée (SetRaidTarget est une fonction protégée) : réglage effacé
+  db.opts.rareMark = nil
+  if (db.optsV or 0) < 7 then db.optsV = 7 end
   self.db = db
   self.opts = db.opts
   self.charKey = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
@@ -565,6 +567,8 @@ function ns:InvalidateCaches(what)
   if what == nil or what == "profil" then self._detected = nil; self._classKeys = nil end
   if what == nil or what == "level" then self._usable = nil; self._player = nil end
   if what == nil or what == "bags" or what == "level" then self._bags = nil end
+  -- Classement fixe par emplacement (SlotRank, SlotTop, BisFloor) : refait quand les poids, la spé ou le niveau changent
+  if what == nil or what == "poids" or what == "profil" or what == "level" then self._slotRanks = nil end
 end
 
 ---------------------------------------------------------------------------

@@ -8,7 +8,9 @@ local later, open = 0, 0
 for id in pairs(ns.ITEMS_DB) do local d = ns.DBItem(id); if d.date == ns.LATER_DATE then later = later + 1 elseif not d.date then open = open + 1 end end
 check(later > 500 and open > 6000, "base : " .. open .. " objets ouverts, " .. later .. " à venir")
 for _, x in ipairs(ns:AllUpgrades()) do if x.d.date == ns.LATER_DATE then print("ÉCHEC objet à venir proposé comme amélioration : " .. x.d.id) break end end
-check(ns.OpenDateText("2026-12-09") == "dès le 09/12/2026" and ns.OpenDateText(ns.LATER_DATE):find("non annoncée"), "textes de date")
+-- Raids : ouverture à heure précise (10/12 à 0 h 01 à Paris), affichée dans le fuseau de l'ordinateur
+check(ns.OpenDateText("2026-12-09") == "dès le " .. os.date("%d/%m/%Y", ns.OPEN_AT["2026-12-09"].at)
+  and ns.OpenDateText("2027-01-15") == "dès le 15/01/2027" and ns.OpenDateText(ns.LATER_DATE):find("non annoncée"), "textes de date")
 
 -- Instances
 local list = ns:InstanceList()
@@ -38,11 +40,10 @@ if row then
   check(n > 0, "contenu de " .. clean(WFOHubFrame.pageTitle._text) .. " : " .. n .. " boss")
 end
 
--- Monstre rare : alerte, crâne, journal, partage avec la guilde
+-- Monstre rare : alerte, journal, partage avec la guilde ; jamais de crâne posé par l'addon (fonction protégée)
 UnitExists = function() return true end
 UnitClassification = function() return "rare" end
 UnitCanAttack = function() return true end
-ns.opts.rareMark = true
 UnitIsDead = function() return false end
 UnitIsPlayer = function() return false end
 MOUSE_GUID = "Creature-0-0-0-0-10376-0000"
@@ -55,7 +56,7 @@ C_ChatInfo = C_ChatInfo or {}
 C_ChatInfo.SendAddonMessage = function(p, m, c) sent = { p, m, c } end
 CHAT = {}
 ns:CheckRareUnit("mouseover")
-check(marked == 8, "crâne posé sur le rare")
+check(marked == nil, "aucun crâne posé par l'addon (SetRaidTarget protégée)")
 check(sent and sent[1] == "WFOR" and sent[3] == "GUILD", "alerte envoyée à la guilde")
 local log = ns:RareLog()
 check(log[10376] and log[10376].n == 1, "rare noté dans le journal")

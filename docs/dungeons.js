@@ -1,7 +1,8 @@
 // WOWFOREVER — onglet Donjons : chaque donjon et raid (niveaux, ouverture, butin boss par boss, quêtes) et objets
 // des prochaines mises à jour, avec le gain pour TON personnage (onglet Perso importé) ou le score de ta spé.
 // Niveaux : guide des donjons de Classic ; nouveaux donjons de Forever : liste officielle de Blizzard.
-// Ouvertures : feuille de route officielle (raids du 9 décembre 2026).
+// Ouvertures : annonce officielle de Blizzard (raids le 10 décembre 2026 à 0 h 01, heure de Paris :
+// news.blizzard.com/fr-fr/article/24320506).
 
 const DG_INFO = {
   2437: [13, 18, 5], 16919: [13, 18, 5], 16611: [15, 20, 5], 718: [17, 24, 5], 1581: [17, 26, 5], 209: [22, 30, 5],
@@ -12,7 +13,7 @@ const DG_INFO = {
   2159: [60, 60, 40], 2717: [60, 60, 40], 2677: [60, 60, 40], 1977: [60, 60, 20], 3429: [60, 60, 20], 3428: [60, 60, 40], 3456: [60, 60, 40],
 };
 const DG_ANNOUNCED = [
-  { name: "Profondeurs des tertres", size: 10, date: "2026-12-09", where: "Mont Hyjal" },
+  { name: "Profondeurs des Saisons", size: 10, date: "2026-12-09", where: "Mont Hyjal" },
   { name: "Sommet d'Hyjal", size: 20, date: "2026-12-09", where: "Mont Hyjal" },
 ];
 // Noms français absents de l'API (zones propres à Forever)

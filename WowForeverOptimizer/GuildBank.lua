@@ -159,8 +159,11 @@ function ns:ShareGuildBank()
   end)
 end
 -- Quelqu'un arrive : on lui renvoie le contenu, seulement si on l'a vu soi-même depuis moins de 7 jours
-function ns:GuildBankResend()
+-- Quelqu'un arrive : contenu vu soi-même dans les 7 derniers jours, sauf si un autre membre vient de
+-- renvoyer un contenu au moins aussi récent (depuis « since »)
+function ns:GuildBankResend(since)
   local c = self:GBank().contents["Banque de guilde"]
+  if since and ns.GuildHeardSince and c and ns.GuildHeardSince("K", "bank", c.t, since) then return end
   if c and not c.who and (c.t or 0) > time() - 7 * 86400 and ns._guildSend then ns._guildSend("K", encodeContents(c)) end
 end
 -- Réception : gardée si plus récente que la nôtre ; objets et quantités vérifiés
@@ -168,6 +171,7 @@ function ns:GuildBankMessage(sender, payload)
   local t, money, list = strsplit("^", payload)
   t, money = tonumber(t), tonumber(money)
   if not (t and money and list) or t > time() + 600 or t < time() - 60 * 86400 or money < 0 or money > 1e12 then return end
+  if ns.GuildHeard then ns.GuildHeard("K", "bank", t) end
   local b = self:GBank()
   local cur = b.contents["Banque de guilde"]
   if cur and (cur.t or 0) >= t then return end

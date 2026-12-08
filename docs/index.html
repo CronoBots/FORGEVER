@@ -118,7 +118,7 @@
         <li><b>Objets et disponibilité en jeu</b> : fichiers du jeu WoW Forever, via la base open source de
           <a href="https://github.com/wowsims/forever" target="_blank" rel="noopener">WoWSims Forever</a> (mise à jour avec les correctifs du jeu, vérifiée chaque jour).
           Pour chaque objet, elle déduit s'il est obtenable avec le contenu ouvert à partir de ses sources : butin, quêtes, artisanat, vendeurs, réputation.
-          Le butin des raids annoncés (Onyxia, Veilleurs d'Hyjal) apparaît à leur date d'ouverture, le 9 décembre 2026. <span id="syncInfo"></span></li>
+          Le butin des raids annoncés (Onyxia, Veilleurs d'Hyjal) apparaît à leur ouverture, le 10 décembre 2026 à 0 h 01 (heure de Paris). <span id="syncInfo"></span></li>
         <li><b>API officielle Blizzard</b> (<code>static-forever-eu</code>) : noms français, effets « Équipé : » et liaison des objets. Elle ne suffit pas seule : son build (1.60.1.70399) est en retard sur le jeu, environ la moitié des objets y manquent (erreur 404), et son Journal d'aventure, qui listerait le contenu ouvert, est vide.</li>
         <li><b>Poids des stats</b> : simulations WoWSims Forever publiées par
           <a href="https://swingtimer.com/wow-forever/stat-weights/" target="_blank" rel="noopener">swingtimer.com</a>
@@ -139,7 +139,7 @@
       <ul>
         <li>Les effets « Équipé : » et « Utiliser : » écrits en texte (bijoux, procs) ne sont pas chiffrés ; ils sont affichés à part.</li>
         <li>Les profils tank sont simulés pour la menace, pas pour la survie.</li>
-        <li>Le plafond de toucher n'est pas appliqué ici (le site ne connaît pas ton toucher actuel) ; l'addon, lui, l'applique.</li>
+        <li>Le plafond de toucher est appliqué : le toucher hors équipement (talents, race) vient de ton personnage importé ; sans import, seul le bonus de race est compté.</li>
         <li>Le filtre « ma classe peut porter » suit les règles d'armes et d'armures de Classic, que Forever semble conserver.</li>
       </ul>
     </div>
@@ -157,9 +157,9 @@
 </div>
 
 <footer>Données de jeu © Blizzard Entertainment. Site non officiel.</footer>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 <script src="guild.js?v=30"></script>
-<script src="dungeons.js?v=26"></script>
+<script src="dungeons.js?v=27"></script>
 <script src="more.js?v=2"></script>
 </body>
 </html>

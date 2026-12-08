@@ -234,10 +234,23 @@ function cleanEnchantName(n) {
   return n.replace(/^Enchant (2H )?(Weapon|Shield|Chest|Bracer|Boots|Gloves|Cloak|Off-Hand)? ?- ?/i, "");
 }
 
-const TODAY = new Date().toISOString().slice(0, 10);
+// Ouvertures annoncées à une heure précise, le même instant dans toutes les régions : date des données
+// (calendrier américain de WoWSims) → instant exact. Raids de Forever : 10 décembre 2026 à 0 h 01, heure de Paris
+// (news.blizzard.com/fr-fr/article/24320506 ; en anglais « December 9 », heure américaine).
+const OPEN_AT = { "2026-12-09": Date.parse("2026-12-09T23:01:00Z") };
+// Date du jour pour le contenu : avant l'heure d'ouverture, pas encore ouvert ; après, ouvert quel que soit le fuseau
+function contentToday() {
+  let t = new Date().toISOString().slice(0, 10);
+  for (const [d, at] of Object.entries(OPEN_AT)) {
+    if (Date.now() < at && t >= d) t = new Date(at - 86400e3).toISOString().slice(0, 10);
+    else if (Date.now() >= at && t < d) t = d;
+  }
+  return t;
+}
+const TODAY = contentToday();
 // Disponible en jeu : phase 1 WoWSims et, pour le contenu annoncé, date d'ouverture atteinte.
 // Quêtes qui demandent un butin de raid pas encore ouvert (tête d'Onyxia, souffle d'Onyxia) : récompenses disponibles à
-// l'ouverture du raid (Repaire d'Onyxia : 9 décembre 2026), quand ce sont les seules sources de l'objet
+// l'ouverture du raid (Repaire d'Onyxia : 10 décembre 2026, 0 h 01 heure de Paris), quand ce sont les seules sources de l'objet
 const GATED_QUESTS = { 7491: "2026-12-09", 7496: "2026-12-09", 7509: "2026-12-09" };
 function gateByQuest(it) {
   const src = it.sources || [];
@@ -381,7 +394,11 @@ function obtainHtml(it) {
   </div>`;
 }
 const CLASS_NAMES_FR = { 1: "Guerrier", 2: "Paladin", 3: "Chasseur", 4: "Voleur", 5: "Prêtre", 7: "Chaman", 8: "Mage", 9: "Démoniste", 11: "Druide" };
-function fmtDate(d) { return new Date(d + "T12:00:00").toLocaleDateString("fr", { day: "numeric", month: "long" }); }
+// Date affichée : jour d'ouverture à Paris pour une ouverture à heure précise (« 10 décembre »), sinon la date des données
+function fmtDate(d) {
+  if (OPEN_AT[d]) return new Date(OPEN_AT[d]).toLocaleDateString("fr", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
+  return new Date(d + "T12:00:00").toLocaleDateString("fr", { day: "numeric", month: "long" });
+}
 
 function profile() { return PROFILES[$("#profile").value] || PROFILES.GENERIC; }
 function profileClass() { return profile().cls; }

@@ -23,6 +23,9 @@ STAT = {0: "STR", 1: "AGI", 2: "STA", 3: "INT", 13: "SPI", 14: "AP", 15: "RAP", 
         # Bonus de dégâts d'une école de magie (arcanes, feu, givre, sacré, nature, ombre) : comptés pour les spés
         # qui lancent surtout des sorts de cette école (poids des profils, Data.lua)
         6: "SPARC", 7: "SPFIRE", 8: "SPFROST", 9: "SPHOLY", 10: "SPNAT", 11: "SPSHA"}
+# Bonus « Équipé » absents des stats de la base WoWSims, vérifiés sur Wowhead Forever (score : 14 par % de critique)
+# https://www.wowhead.com/forever/item=13965 (critique mêlée et distance +1,0 %), https://www.wowhead.com/forever/item=13968 (critique des sorts +1,0 %)
+ITEM_FIX = {13965: {"CRIT": 14}, 13968: {"CRIT": 14}}
 SLOT = {1: "INVTYPE_HEAD", 2: "INVTYPE_NECK", 3: "INVTYPE_SHOULDER", 4: "INVTYPE_CLOAK", 5: "INVTYPE_CHEST",
         6: "INVTYPE_WRIST", 7: "INVTYPE_HAND", 8: "INVTYPE_WAIST", 9: "INVTYPE_LEGS", 10: "INVTYPE_FEET",
         11: "INVTYPE_FINGER", 12: "INVTYPE_TRINKET"}
@@ -129,6 +132,13 @@ def main(path):
             raw = (e.get("scalingOptions") or {}).get("0", {}).get("stats")
             up = uptime(e) if raw else None
             if raw and up: stats_of(raw, st, up)
+        # Bonus en pourcentage portés par l'objet (« Équipé : critique +1 % ») : même conversion que les enchantements
+        ps = it.get("pseudoStats") or so.get("pseudoStats") or []
+        def ipv(i): return ps[i] if i < len(ps) else 0
+        if ipv(24) or ipv(12): st["HIT"] = st.get("HIT", 0) + max(ipv(24), ipv(12)) * 10
+        if ipv(25) or ipv(14): st["CRIT"] = st.get("CRIT", 0) + max(ipv(25), ipv(14)) * 14
+        for k, v in ITEM_FIX.get(it["id"], {}).items():
+            if not st.get(k): st[k] = v
         mask = 0
         for c in it.get("classAllowlist") or []: mask |= CLASS_BIT.get(c, 0)
         stat_str = ",".join(f"{k}={round(v, 1):g}" for k, v in sorted(st.items()) if round(v, 1))

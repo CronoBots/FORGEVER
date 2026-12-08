@@ -221,9 +221,24 @@ function ns:PvPRankRequired(d)
 end
 function ns:PvPOk(d) return self:PvPRankRequired(d) <= self:PvPRank() end
 
+-- Ouvertures annoncées à une heure précise, le même instant dans toutes les régions : date des données
+-- (calendrier américain de WoWSims) → instant exact. Raids de Forever : 10 décembre 2026 à 0 h 01, heure de Paris,
+-- soit le 9 décembre à 23 h 01 UTC (news.blizzard.com/fr-fr/article/24320506 ; en anglais « December 9 »).
+ns.OPEN_AT = { ["2026-12-09"] = { at = 1796857260, before = "2026-12-08" } }
+-- Date du jour pour le contenu du jeu : celle de l'ordinateur, sauf autour d'une ouverture à heure précise
+-- (avant l'heure : pas encore ouvert même si la date est atteinte ; après : ouvert quel que soit le fuseau)
+function ns.ContentToday()
+  local today, now = date("%Y-%m-%d"), time()
+  for d, o in pairs(ns.OPEN_AT) do
+    if now < o.at and today >= d then today = o.before
+    elseif now >= o.at and today < d then today = d end
+  end
+  return today
+end
+
 -- Contenu ouvert à la date du jour (relue à chaque fois : la session peut passer minuit)
 function ns:IsOpen(d, today)
-  return not d.date or d.date <= (today or date("%Y-%m-%d"))
+  return not d.date or d.date <= (today or ns.ContentToday())
 end
 
 ---------------------------------------------------------------------------
@@ -405,13 +420,24 @@ function ns:ResolveNpcNames(ids, retries)
 end
 
 -- Réputation requise chez l'intendant (RepReqsData.lua) : faction, niveau requis, niveau actuel, atteint ?
+-- Factions propres à un camp (champs de bataille) : un objet vendu des deux côtés a une entrée par camp
+local SIDE_FACTION = { [729] = "Horde", [889] = "Horde", [510] = "Horde", [730] = "Alliance", [890] = "Alliance", [509] = "Alliance" }
 function ns:RepRequirement(id)
   local r = ns.REP_REQS and id and ns.REP_REQS[id]
   if not r then return nil end
-  local fid, need = r:match("^(%d+):(%d+)$")
-  fid, need = tonumber(fid), tonumber(need)
+  local okF, side = pcall(function() return UnitFactionGroup and UnitFactionGroup("player") end)
+  if not okF or not ns.isStr(side) then side = nil end
+  -- Factions de l'objet pour le camp du joueur ; la première déjà atteinte, sinon la première
+  local fid, need, cur
+  for f, n in r:gmatch("(%d+):(%d+)") do
+    f, n = tonumber(f), tonumber(n)
+    if not (side and SIDE_FACTION[f] and SIDE_FACTION[f] ~= side) then
+      local c = self:FactionStanding(f)
+      if not fid then fid, need, cur = f, n, c end
+      if c and c >= n then fid, need, cur = f, n, c; break end
+    end
+  end
   if not fid then return nil end
-  local cur = self:FactionStanding(fid)
   return { id = fid, need = need, cur = cur, ok = cur and cur >= need or false,
     name = (ns.FactionName and ns.FactionName(fid)) or ("faction " .. fid), needText = REP[need] or "?", curText = cur and (REP[cur] or (cur <= 3 and "inamical" or "?")) or nil }
 end
@@ -508,7 +534,7 @@ ns.ITEM_GROUPS = GROUPS
 -- le maniement de deux armes est appris)
 function ns:WearableIndex()
   local p = self:PlayerInfo()
-  local dw, today, pvp = self:CanDW(), date("%Y-%m-%d"), self:PvPRank()
+  local dw, today, pvp = self:CanDW(), ns.ContentToday(), self:PvPRank()
   local idx = self._wearable
   if idx and idx.level == p.level and idx.dw == dw and idx.today == today and idx.pvp == pvp then return idx end
   idx = { level = p.level, dw = dw, today = today, pvp = pvp, byLoc = {} }
@@ -530,7 +556,7 @@ end
 -- Base du classement : tout l'équipement du jeu sorti à ce jour que ta classe peut porter au niveau maximum
 -- (sans tenir compte de ton niveau, de ton rang JcJ ni de ce que tu portes) : un classement fixe pour la spé
 function ns:RankIndex()
-  local today = date("%Y-%m-%d")
+  local today = ns.ContentToday()
   local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
   local _, class = UnitClass("player")
   local idx = self._rankIdx
@@ -573,7 +599,7 @@ end
 local function groupList(self, g, key)
   -- Classement fixe : ne change qu'avec la spé, les poids ou le jour (contenu ouvert), pas avec ton équipement.
   -- Un classement gardé par spé : l'infobulle « toutes les spés » ne recalcule plus tout à chaque objet survolé.
-  local wv, day = ns.WEIGHTS_SOURCE or "", date("%Y-%m-%d")
+  local wv, day = ns.WEIGHTS_SOURCE or "", ns.ContentToday()
   local all = self._slotRanks
   if not all or all.wv ~= wv or all.day ~= day then all = { wv = wv, day = day, byKey = {} }; self._slotRanks = all end
   local cache = all.byKey[key]

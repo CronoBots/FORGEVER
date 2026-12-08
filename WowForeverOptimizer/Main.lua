@@ -117,6 +117,13 @@ function ns:PruneSavedData()
     local v = ns.WFOVersion()
     if v ~= "?" then for k, sv in pairs(db.errSent) do if sv ~= v then db.errSent[k] = nil end end end
   end
+  -- Journal des rares : entrées de plus de 90 jours retirées
+  if type(db.rares) == "table" then
+    local oldR = time() - 90 * 86400
+    for k, r in pairs(db.rares) do
+      if type(r) ~= "table" or (tonumber(r.t) or 0) < oldR then db.rares[k] = nil end
+    end
+  end
   for _, g in pairs(type(db.guild) == "table" and db.guild or {}) do
     if type(g) == "table" and type(g.events) == "table" then
       for id, e in pairs(g.events) do
@@ -530,9 +537,10 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   elseif cmd == "harmo" or cmd == "harmonisations" or cmd == "acces" or cmd == "accès" or cmd == "attune" then
     ns:ShowHub("attune")
   elseif cmd == "recettes" then
+    -- Le jeu ne donne les recettes que fenêtre ouverte, et seul le joueur peut l'ouvrir : rappel, puis annuaire
+    ns.Print("Ouvre une fois chacune de tes fenêtres de métier : tes recettes sont lues et partagées à ce moment-là.")
     ns:AutoScanRecipes(true)
     ns:QueryGuildTradeSkills()
-    ns.Print("Lecture de tes recettes et de l'annuaire des métiers de la guilde…")
   elseif cmd == "lien" or cmd == "link" then
     local id = tonumber(rest) or (rest and ns.GetItemID(rest))
     if id then ns:ShowItemLinks(id) else ns.Print("Exemple : /wfo lien 13404 ou /wfo lien [objet]") end
