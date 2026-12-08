@@ -86,8 +86,12 @@ PAGE_FUNCS.gear = function()
   toolButton(1, "Équiper le meilleur", 140, function() ns:EquipBest() end)
   toolButton(2, "Enregistrer l'ensemble", 130, function() ns:SaveEquipmentSet() end)
   -- Vue armurerie : le personnage sur toute la largeur, nom et enchantement de chaque pièce (comme le site de Blizzard)
-  local wide = ns.db.armoryView and true or false
-  toolButton(3, "Vue armurerie", 110, function() ns.db.armoryView = not ns.db.armoryView; hub.selKey = false; ns:ShowHub("gear") end, wide)
+  -- Vue armurerie par défaut (ns.db.armoryView vaut false seulement si le joueur choisit la vue détaillée)
+  -- Clic sur une pièce : vue détaillée de cette pièce jusqu'à ce qu'on quitte la page
+  local wide = ns.db.armoryView ~= false and hub.gearDetail ~= true
+  toolButton(3, "Vue armurerie", 110, function()
+    if wide then hub.gearDetail = true else hub.gearDetail = false; ns.db.armoryView = nil end
+    hub.selKey = false; ns:ShowHub("gear") end, wide)
   hub.scroll:Hide()
   for _, r in ipairs(hub.rows) do r:Hide() end
   if hub.armory.layout then hub.armory.layout(wide) end

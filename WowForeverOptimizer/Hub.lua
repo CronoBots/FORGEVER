@@ -944,7 +944,7 @@ local function makeSlot(parent, slot, side)
     if IsShiftKeyDown and IsShiftKeyDown() then linkInChat(slotLink(self.slot)) return end
     hub.selKey = "slot:" .. self.slot
     -- Vue armurerie : on repasse en vue détaillée pour montrer la pièce
-    if ns.db and ns.db.armoryView then ns.db.armoryView = false end
+    hub.gearDetail = true
     ns:ShowHub("gear")
   end)
   return b
@@ -1254,7 +1254,17 @@ local function raceBackdrop(parent, H)
     return ok
   end
   local race = UnitRace and select(2, UnitRace("player")) or "Human"
-  if not load(race or "Human") and DRESS_ALT[race] then load(DRESS_ALT[race]) end
+  local loaded = race or "Human"
+  if not load(loaded) and DRESS_ALT[race] then loaded = DRESS_ALT[race]; load(loaded) end
+  -- Décor à la taille du cadre : en vue armurerie (cadre large), il couvre toute la largeur comme sur le site
+  -- de Blizzard (agrandi en gardant ses proportions, le haut et le bas débordent et sont coupés)
+  clip.fit = function(w)
+    local hh = h
+    local s2 = math.max(hh / 383, (math.max(1, (w or 0) - 6)) / 318)
+    sc = s2
+    pic:SetSize(318 * sc, 383 * sc); pic:ClearAllPoints(); pic:SetPoint("CENTER")
+    load(loaded)
+  end
   -- Assombri, fondu en bas et en haut dans le fond du cadre (nom lisible, pas de bord net)
   local ov = CreateFrame("Frame", nil, clip); ov:SetAllPoints(); ov:SetFrameLevel(pic:GetFrameLevel() + 1)
   local shade = ov:CreateTexture(nil, "BACKGROUND"); shade:SetAllPoints(); pcall(shade.SetColorTexture, shade, 0, 0, 0, 0.42)
@@ -1355,6 +1365,7 @@ local function buildArmory(f)
     local aw = a:GetWidth()
     if not (ns.isNum(aw) and aw > 400) then aw = wide and BODY_W or (BODY_W - DETAIL_W - DETAIL_GAP) end
     box:SetWidth(wide and math.max(350, aw) or 350)
+    if a.bg and a.bg.fit then pcall(a.bg.fit, wide and math.max(350, aw) or 350) end
     m:ClearAllPoints()
     if wide then m:SetPoint("TOP", box, "TOP", 0, -40); m:SetSize(250, H - 100)
     else m:SetPoint("TOPLEFT", 58, -40); m:SetPoint("BOTTOMRIGHT", -58, 60) end
@@ -2597,7 +2608,7 @@ function ns:ShowHub(page)
   end
   -- Même page (déplier une ligne, cocher un filtre…) : la liste garde sa position de défilement
   local keepScroll = (page == nil or page == hub.page) and hub.scroll and hub.scroll.GetVerticalScroll and hub.scroll:GetVerticalScroll() or 0
-  if page and page ~= hub.page then hub.query = nil; hub.selKey = false; resetScroll(); keepScroll = 0 end
+  if page and page ~= hub.page then hub.query = nil; hub.selKey = false; hub.gearDetail = false; resetScroll(); keepScroll = 0 end
   if type(page) == "string" and page:sub(1, 2) == "g:" then
     local t = page:sub(3)
     local sub = ({ crafts = "list", cds = "cd" })[t]
