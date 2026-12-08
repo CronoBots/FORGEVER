@@ -16,10 +16,11 @@ local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 check("sexe reçu dans la fiche", ns:GuildMembers()["Glaras-Hurlesang"].sex == 3)
 check("ma fiche porte mon sexe", ns:UpdateMyRecord().sex == 3)
-ns.db.gShowcase = true
-ns:ShowHub("guild"); WFOHubFrame.gtab = "members"; ns:ShowHub("guild")
+ns:ShowHub("g:showcase")
 local sc = WFOHubFrame.showcase
 check("vitrine affichée", sc and sc:IsShown())
 local c = sc and sc.cells[1]
 check("première cellule : un joueur connecté", c and c.who ~= nil and c:IsShown())
+check("clic : sa fiche", (function() c:GetScript("OnClick")(c); return WFOHubFrame.gMember == c.who and WFOHubFrame.gtab == "members" end)())
+check("vitrine cachée sur la fiche", not sc:IsShown())
 if fails > 0 then os.exit(1) end
