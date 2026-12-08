@@ -126,11 +126,12 @@ local function gearSummary()
   }
   setDetail(info)
 end
+ns._GearSummary = gearSummary
 
 -- Équipement : personnage en 3D et emplacements, détail de l'emplacement choisi à droite
 PAGE_FUNCS.gear = function()
   hub.pageTitle:SetText("Équipement")
-  hub.pageSub:SetText("Clic sur une pièce : ce qu'on peut y appliquer et sa meilleure amélioration. Personnage : glisser pour tourner, molette pour zoomer.")
+  hub.pageSub:SetText("Clic sur une pièce : son détail à droite. Personnage : glisser pour tourner, molette pour zoomer.")
   clearToolbar()
   -- (Équiper le meilleur : Tableau de bord ; ensembles : gestionnaire d'équipement du jeu)
   hub.scroll:Hide()
@@ -1974,7 +1975,7 @@ end
 ---------------------------------------------------------------------------
 PAGE_FUNCS.upcoming = function()
   clearToolbar()
-  hub.pageTitle:SetText("Prochaines mises à jour")
+  hub.pageTitle:SetText("Objets à venir")
   hub.pageSub:SetText("Objets des prochaines mises à jour que ta classe pourra porter, avec leur gain.")
   toolButton(1, "Seulement mes améliorations", 180, function() hub.upMine = not hub.upMine; resetScroll(); ns:ShowHub("upcoming") end, hub.upMine)
   local list = {}

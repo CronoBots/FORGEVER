@@ -35,7 +35,7 @@ local NAV = {
   { "instances", "Donjons et raids", "Interface\\Icons\\INV_Misc_Key_10" },
   { "rares", "Monstres rares", "Interface\\Icons\\INV_Misc_Head_Dragon_Bronze" },
   { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
-  { "upcoming", "Prochaines mises à jour", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
+  { "upcoming", "Objets à venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
   { section = "Activités" },
   { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing" },
   { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
@@ -1379,7 +1379,8 @@ local function buildArmory(f)
   for _, slot in ipairs(ARMORY_LEFT) do a.slots[slot] = makeSlot(box, slot, "left") end
   for _, slot in ipairs(ARMORY_RIGHT) do a.slots[slot] = makeSlot(box, slot, "right") end
   for _, slot in ipairs(ARMORY_BOTTOM) do a.slots[slot] = makeSlot(box, slot, "bottom") end
-  local step = math.min(46, math.max(40, (H - 40 - 60) / 7.2))
+  -- Colonnes sur toute la hauteur du cadre : la dernière pièce de chaque colonne sur la même ligne que les armes
+  local step = math.min(56, math.max(40, (H - 40 - 38 - 14) / 7))
   for i, slot in ipairs(ARMORY_LEFT) do
     local b = a.slots[slot]; b:SetSize(38, 38); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("TOPLEFT", box, "TOPLEFT", 12, -40 - (i - 1) * step)
   end
@@ -2939,7 +2940,11 @@ function ns:RefreshHubItems()
   for _, r in ipairs(hub.rows) do
     if r:IsShown() and r.data then fillRow(r, r.data) end
   end
-  if hub.page == "gear" then updateArmory()
+  if hub.page == "gear" then
+    -- Page Équipement : le panneau de droite aussi (noms des composants, des améliorations)
+    updateArmory()
+    local slot = type(hub.selKey) == "string" and tonumber(hub.selKey:match("^slot:(%d+)$"))
+    if slot then slotDetail(slot) elseif ns._GearSummary then ns._GearSummary() end
   elseif hub.detailShown and hub.selData then showDetail(hub.selData) end
   -- Banque de guilde en quadrillage : liserés de qualité et recherche, une fois les objets chargés
   if hub.bankGrid and hub.bankGrid:IsShown() and ns._RefreshBankGrid then ns._RefreshBankGrid() end
