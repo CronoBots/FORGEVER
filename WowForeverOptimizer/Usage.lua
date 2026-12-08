@@ -14,7 +14,7 @@ ns.USAGE_MODES = {
     points = { "Équipement, améliorations, talents, sorts", "Donjons et raids, monstres rares, harmonisations", "Métiers, hôtel des ventes, sacs, JcJ", "Infobulles et alertes" } },
   { key = "guild", label = "Guilde seulement", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01",
     desc = "Uniquement l'espace guilde, rien d'autre à l'écran.",
-    points = { "Membres, rerolls, rôles, équipement", "Sorties, inscriptions, accès", "Artisans, spécialités, recharges", "Effort de guilde, banque" } },
+    points = { "Membres, rerolls, rôles, équipement", "Sorties, inscriptions, accès", "Métiers, spécialités, recharges", "Effort de guilde, banque" } },
 }
 
 -- Options coupées par mode (celles des parties non chargées n'ont de toute façon plus d'effet)

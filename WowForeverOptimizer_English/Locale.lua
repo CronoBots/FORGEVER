@@ -802,6 +802,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Métiers de récolte"] = "Gathering professions",
   ["Métiers secondaires"] = "Secondary professions",
   ["Métiers, hôtel des ventes, sacs, JcJ"] = "Professions, auction house, bags, PvP",
+  ["Métiers, spécialités, recharges"] = "Professions, specialties, cooldowns",
   ["Mêlée"] = "Melee",
   ["N'a pas encore l'addon"] = "Does not have the addon yet",
   ["Nain"] = "Dwarf",

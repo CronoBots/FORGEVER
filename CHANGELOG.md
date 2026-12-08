@@ -58,6 +58,7 @@
 - Améliorations : nouvelle vue **Classement par emplacement**, à côté de « Pour moi » : les meilleurs objets du jeu par emplacement pour ta spé (ou une autre spé de ta classe), avec leur source, leur rang, les pièces des sets WoWSims et ce que tu portes déjà.
 - Pièces JcJ : celles de l'autre faction ne sont plus proposées (faction déduite du grade quand la base ne la donne pas).
 - Guilde › Membres : versions de l'addon en service dans le titre (« 3.9.2 : 5, 3.9.1 : 2 ») ; un membre qui n'a pas la dernière version est signalé « pas à jour » sur sa ligne.
+- Guilde : l'onglet « Artisans » s'appelle désormais « Métiers », dans l'addon comme sur le site.
 - **Deux boutons sur la minimap** : le logo pour ton personnage et le tabard pour la guilde, chacun déplaçable à part et avec son réglage (Réglages › Interface ; /wfo minimap, /wfo minimap guilde). Seuls les boutons des parties choisies s'affichent (Tout : les deux ; Mon personnage ; Guilde seulement).
 - **Recherche de recettes de la guilde** : chaque recette montre l'effet de l'enchantement (« +9 Agilité ») et le coût de ses composants, au meilleur prix connu de chacun (marchand, hôtel des ventes, fabrication) ; l'infobulle détaille les composants et leur prix. Même chose dans la liste des recettes d'un artisan.
 - Rangs : anneaux et bijoux se portent par deux, les deux meilleurs sont donc tous deux 1ers (« meilleure paire ») ; toutes les pièces des sets simulés par WoWSims sont désormais 1res de leur emplacement.

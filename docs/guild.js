@@ -301,7 +301,7 @@ function gRenderCharPicker() {
 
 // ---------- Rendu ----------
 const GVIEWS = [["home", "🏠", "Accueil"], ["members", "👥", "Membres"], ["events", "📅", "Sorties"], ["loot", "💎", "Loot"],
-  ["crafts", "🔨", "Artisanat"], ["bank", "🏦", "Banque"], ["avail", "🕒", "Dispos"], ["att", "🔑", "Accès"], ["settings", "⚙", "Réglages"]];
+  ["crafts", "🔨", "Métiers"], ["bank", "🏦", "Banque"], ["avail", "🕒", "Dispos"], ["att", "🔑", "Accès"], ["settings", "⚙", "Réglages"]];
 
 function gRender() {
   const out = $("#guildApp");
@@ -703,7 +703,7 @@ function gBankHtml() {
   return `<div class="card"><h3>🏦 Banque de guilde</h3><div class="g-filter">${seg}${search}</div>${body}</div>`;
 }
 
-// ---------- Artisanat ----------
+// ---------- Métiers ----------
 async function gRecipeNames(ids) {
   const miss = ids.filter((id) => !GH.recipeNames.has(id) && !BY_ID.has(id));
   for (let i = 0; i < miss.length; i += 150) {
