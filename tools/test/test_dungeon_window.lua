@@ -31,6 +31,28 @@ end
 local l = lines()
 for i = 1, math.min(8, #l) do print("  " .. l[i]) end
 check("boss et objets listés", #l >= 3)
+-- Groupe : un guerrier de la guilde avec l'addon, sans équipement → le butin lui sert
+local mates = ns:GuildMembers()
+mates["Kern Blyethuf-"] = { class = "WARRIOR", level = 60, spec = "Guerrier – Armes", gear = string.rep("0.0,", 18) .. "0.0" }
+ns.GuildMembers = function() return mates end
+IsInGroup = function() return true end; IsInRaid = function() return false end
+UnitExists = function(u) return u == "party1" or u == "player" end
+UnitIsUnit = function(a, b) return a == b end
+local oldUnitName = UnitName
+UnitName = function(u) if u == "party1" then return "Kern Blyethuf" end return oldUnitName(u) end
+local grp = ns:GroupMembersWithAddon()
+check("membre du groupe avec l'addon trouvé", #grp == 1 and grp[1].rec.class == "WARRIOR")
+local someArmor
+for id in pairs(ns.ITEMS_DB) do local d = ns.DBItem(id); if d and d.loc == "INVTYPE_CHEST" and d.cls == 4 and d.sub == 4 and d.req >= 55 then someArmor = id; break end end
+check("plaques : utile au guerrier", someArmor and ns:MemberUpgrade(grp[1].rec, someArmor) ~= nil)
+check("plaques : inutile à un mage", someArmor and ns:MemberUpgrade({ class = "MAGE", level = 60, spec = "", gear = grp[1].rec.gear }, someArmor) == nil)
+ns:RefreshDungeonWindow()
+local txt = table.concat(lines(), "\n")
+check("ligne « Utile au groupe » ou « aussi : »", txt:find("Utile au groupe", 1, true) or txt:find("aussi :", 1, true))
+check("sous-titre : membres du groupe", clean(WFODungeonFrame.sub._text):find("du groupe avec l'addon", 1, true) ~= nil)
+local LL = table.concat(lines(), "\n")
+check("quêtes : état et donneur", LL:find("à prendre", 1, true) and LL:find("Donnée par", 1, true))
+IsInGroup = function() return false end
 -- Boss vaincu : grisé, ses objets repliés
 InCombatLockdown = function() return false end
 FireEvent("BOSS_KILL", 0, ns.NpcName(10440))

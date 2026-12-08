@@ -1344,7 +1344,8 @@ local function resolveNextPortrait()
         displayCache()[b.npc] = id
         portraitBusy = false
         portraitModel:Hide()
-        if hub.page == "instances" and hub:IsShown() and not hub._portraitRedraw then
+        if ns.RefreshDungeonWindow and WFODungeonFrame and WFODungeonFrame:IsShown() then pcall(ns.RefreshDungeonWindow, ns) end
+        if hub and hub.page == "instances" and hub:IsShown() and not hub._portraitRedraw then
           hub._portraitRedraw = true
           C_Timer.After(0.3, function() hub._portraitRedraw = false; if hub.page == "instances" and hub:IsShown() then ns:ShowHub("instances") end end)
         end
@@ -1373,6 +1374,8 @@ local function setBossPortrait(tex, npc, fallback)
   end
   return false
 end
+
+ns.SetBossPortrait = setBossPortrait
 
 -- Indication « il y en a d'autres : molette » en bas d'une colonne
 local HINTS = setmetatable({}, { __mode = "k" })

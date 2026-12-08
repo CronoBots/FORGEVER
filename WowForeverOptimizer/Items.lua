@@ -236,6 +236,103 @@ function ns.NpcName(id)
   return learned or (ns.ITEMS_NPC_FR and ns.ITEMS_NPC_FR[id]) or (ns.ITEMS_NPC and ns.ITEMS_NPC[id])
 end
 
+-- Un autre personnage (membre de la guilde) peut-il porter cet objet ? Même règles que pour toi, avec sa classe.
+function ns.ClassCanWear(d, class, level)
+  if not (d and class and CLASS_BIT[class]) then return false end
+  if (d.req or 0) > (level or 60) then return false end
+  if d.mask ~= 0 and (d.mask % (CLASS_BIT[class] * 2)) < CLASS_BIT[class] then return false end
+  if d.cls == 4 then
+    if not (ARMOR_OK[class] or {})[d.sub] then return false end
+    local late = LATE_ARMOR[class]
+    if late and d.sub == late and (level or 60) < 40 then return false end
+  elseif d.cls == 2 then
+    if not (WEAPON_OK[class] or {})[d.sub] then return false end
+    if d.loc == "INVTYPE_WEAPONOFFHAND" and not ns.DUAL_WIELD[class] then return false end
+  end
+  local ex = ns.CLASS_EXCLUDED_LOCS and ns.CLASS_EXCLUDED_LOCS[class]
+  if ex and ex[d.loc or ""] then return false end
+  return true
+end
+-- Profil (spé) d'un membre d'après sa fiche : le nom de spé partagé, sinon la spé par défaut de sa classe
+function ns.ProfileKeyOf(rec)
+  if not (rec and rec.class) then return nil end
+  for k, p in pairs(ns.PROFILES or {}) do
+    if p.class == rec.class and p.name == rec.spec then return k end
+  end
+  local c = ns.CLASSES and ns.CLASSES[rec.class]
+  return c and c.default or nil
+end
+local function scoreOf(id, key)
+  if not id or id == 0 then return 0 end
+  local ref = (ns.ITEMS_DB and ns.ITEMS_DB[id]) and ("wfo:" .. id) or ("item:" .. id)
+  local ok, v = pcall(ns.ScoreItem, ns, ref, { profileKey = key, intrinsic = true })
+  return ok and ns.isNum(v) and v or 0
+end
+-- Gain de cet objet pour un membre (d'après l'équipement qu'il partage) : gain, % ; nil s'il ne lui sert pas.
+-- Valeurs intrinsèques (sans le plafond de toucher, qu'on ne connaît pas pour les autres) : indicatives.
+function ns:MemberUpgrade(rec, id)
+  local d = ns.DBItem and ns.DBItem(id)
+  if not (d and d.loc and rec and rec.gear) then return nil end
+  if not ns.ClassCanWear(d, rec.class, rec.level) then return nil end
+  local gear = ns.ParseGear(rec.gear)
+  if not gear then return nil end
+  local key = ns.ProfileKeyOf(rec)
+  if not key then return nil end
+  local function worn(sl) return gear[sl] and gear[sl].id or nil end
+  local new = scoreOf(id, key)
+  if new <= 0 then return nil end
+  local old
+  local slots = ns.LOC_SLOTS[d.loc]
+  if slots then
+    for _, sl in ipairs(slots) do
+      if worn(sl) == id then return nil end
+      local v = scoreOf(worn(sl), key)
+      if not old or v < old then old = v end
+    end
+  elseif ns.TWOH_LOCS[d.loc] then
+    if worn(16) == id then return nil end
+    old = scoreOf(worn(16), key) + scoreOf(worn(17), key)
+  elseif ns.MH_LOCS[d.loc] then
+    if worn(16) == id or worn(17) == id then return nil end
+    old = scoreOf(worn(16), key)
+    if d.loc == "INVTYPE_WEAPON" and ns.DUAL_WIELD[rec.class] and worn(17) then old = math.min(old, scoreOf(worn(17), key)) end
+  elseif ns.OH_LOCS[d.loc] then
+    if worn(17) == id then return nil end
+    old = scoreOf(worn(17), key)
+  else return nil end
+  local gain = new - (old or 0)
+  if gain <= 0.05 then return nil end
+  return gain, (old and old > 0) and (gain / old * 100) or 100
+end
+-- Membres du groupe (ou du raid) qui ont l'addon, toi exclu : { name, rec }
+function ns:GroupMembersWithAddon()
+  local out = {}
+  if not (IsInGroup and IsInGroup()) then return out end
+  local members = self:GuildMembers() or {}
+  local raid = IsInRaid and IsInRaid()
+  local n = raid and (GetNumGroupMembers and GetNumGroupMembers() or 0) or 4
+  local meName = ns.GuildMe and ns.GuildMe()
+  for i = 1, n do
+    local u = (raid and "raid" or "party") .. i
+    if UnitExists and UnitExists(u) and not (UnitIsUnit and UnitIsUnit(u, "player")) then
+      local nm = UnitName(u)
+      if ns.isStr(nm) then
+        local full = ns.GuildFullName and ns.GuildFullName(nm)
+        local rec = full and members[full]
+        if not rec then
+          -- Forever : UnitName peut ne donner que le prénom ; la guilde a « Prénom Nom »
+          for k, r in pairs(members) do
+            local short = k:gsub("%-.*$", "")
+            if short == nm or short:sub(1, #nm + 1) == nm .. " " then full, rec = k, r; break end
+          end
+        end
+        if rec and full ~= meName then out[#out + 1] = { name = full, rec = rec, unit = u } end
+      end
+    end
+  end
+  return out
+end
+
 -- Noms des PNJ dans la langue du jeu demandés au client (bulle d'info d'un lien « unit: »), pour les PNJ sans nom
 -- français connu (PNJ propres à WoW Forever, absents de QuestieDB). Le client peut répondre après coup : on réessaie.
 local function clientNpcName(npc)

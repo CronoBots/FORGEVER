@@ -1,6 +1,7 @@
 # Forever Optimizer
 
 ## 3.9.3
+- Fenêtre de donjon enrichie : portrait de chaque boss ; objets marqués « BiS » (set WoWSims), infobulle avec ton gain, le rang de l'objet et la comparaison avec ta pièce ; **besoins du groupe** (« aussi : Kern +5.1 » sous chaque objet, et une partie « Utile au groupe » pour le butin qui sert aux autres membres ayant l'addon) ; quêtes avec leur état (à prendre, en cours 1/5, préalable à faire) et qui les donne.
 - Noms des boss en français : les boss propres à WoW Forever (Repaire des Noiregueules…), absents des traductions, sont maintenant demandés au jeu dans sa langue (fenêtre de donjon, Instances).
 - Guilde : nouvel onglet **Vitrine 3D**, les joueurs connectés côte à côte en personnage 3D (race, sexe et équipement partagés par l'addon), 12 par page, clic : sa fiche. Les fiches partagent maintenant le sexe du personnage.
 - Guilde › Banque : le contenu s'ouvre par défaut, rangé par catégorie (consommables, composants d'artisanat, recettes, équipement, quête, divers) puis par nom, avec le type précis de chaque objet ; historique et « par membre » ensuite.

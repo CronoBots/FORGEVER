@@ -5,7 +5,7 @@
 local ADDON, ns = "WowForeverOptimizer", WFO_NS
 if not ns then return end
 
-local W, ROW, MAX_ITEMS, MAX_BOSSES = 300, 18, 3, 10
+local W, ROW, HEAD, MAX_ITEMS, MAX_BOSSES = 320, 18, 24, 3, 10
 local win
 local state = { zid = nil, parent = nil, wing = nil, manual = false, killed = {}, closed = false, zone = nil }
 
@@ -74,17 +74,69 @@ local function upgradesOf(items)
   return out
 end
 
+-- Membres du groupe qui ont l'addon, et ce que cet objet leur apporterait
+local function groupNeeds(id, group)
+  local out = {}
+  for _, g in ipairs(group) do
+    local ok, gain, pct = pcall(ns.MemberUpgrade, ns, g.rec, id)
+    if ok and gain then out[#out + 1] = { name = g.name, class = g.rec.class, gain = gain, pct = pct } end
+  end
+  table.sort(out, function(a, b) return a.gain > b.gain end)
+  return out
+end
+
+-- Avancement d'une quête du journal : « 1/5 » (premier objectif pas encore fait), ou « à rendre »
+local function questProgress(qid)
+  if not (C_QuestLog and C_QuestLog.GetQuestObjectives) then return nil end
+  local ok, objs = pcall(C_QuestLog.GetQuestObjectives, qid)
+  if not ok or type(objs) ~= "table" or #objs == 0 then return nil end
+  local all = true
+  for _, o in ipairs(objs) do
+    if type(o) == "table" and not o.finished then
+      all = false
+      if ns.isNum(o.numFulfilled) and ns.isNum(o.numRequired) and o.numRequired > 0 then
+        return string.format("%d/%d", o.numFulfilled, o.numRequired)
+      end
+    end
+  end
+  return all and "à rendre" or nil
+end
+
 local function build(zid)
   local bosses, quests, nothing = {}, {}, 0
   local ok, groups = pcall(ns.InstanceContent, ns, zid)
   if not ok or type(groups) ~= "table" then groups = {} end
+  local okG, group = pcall(ns.GroupMembersWithAddon, ns)
+  if not okG or type(group) ~= "table" then group = {} end
+  local forGroup = {} -- objets qui ne t'améliorent pas mais servent à d'autres du groupe
   for _, g in ipairs(groups) do
-    local ups = upgradesOf(g.items)
     if g.kind == "boss" then
+      local ups = upgradesOf(g.items)
+      for _, x in ipairs(ups) do x.group = groupNeeds(x.d.id, group) end
+      if #group > 0 then
+        local mine = {}
+        for _, x in ipairs(ups) do mine[x.d.id] = true end
+        for _, x in ipairs(g.items or {}) do
+          if not mine[x.d.id] and ns:IsOpen(x.d) then
+            local need = groupNeeds(x.d.id, group)
+            if #need > 0 then forGroup[#forGroup + 1] = { d = x.d, npc = g.npc, group = need, best = need[1].gain } end
+          end
+        end
+      end
       if #ups > 0 then bosses[#bosses + 1] = { npc = g.npc, name = g.name, ups = ups, best = ups[1].gain }
       elseif ns.NpcName(g.npc) then nothing = nothing + 1 end
-    elseif #ups > 0 and not g.done then
-      quests[#quests + 1] = { qid = g.qid, name = g.name, ups = ups, best = ups[1].gain }
+    end
+  end
+  -- Quêtes de l'instance dont la récompense t'améliore : état (à prendre, en cours, préalable…) et donneur
+  local okQ, qlist = pcall(ns.InstanceQuests, ns, zid)
+  for _, q in ipairs(okQ and type(qlist) == "table" and qlist or {}) do
+    if q.state ~= "done" then
+      local ups = upgradesOf(q.items)
+      if #ups > 0 then
+        q.ups, q.best = ups, ups[1].gain
+        if q.state == "log" then q.progress = questProgress(q.qid) end
+        quests[#quests + 1] = q
+      end
     end
   end
   -- Le plus gros gain d'abord ; monstres de l'instance à la fin
@@ -93,8 +145,13 @@ local function build(zid)
     if ta ~= tb then return tb end
     return a.best > b.best
   end)
-  table.sort(quests, function(a, b) return a.best > b.best end)
-  return bosses, quests, nothing
+  local order = { log = 1, ok = 2, pre = 3, low = 4 }
+  table.sort(quests, function(a, b)
+    if (order[a.state] or 9) ~= (order[b.state] or 9) then return (order[a.state] or 9) < (order[b.state] or 9) end
+    return a.best > b.best
+  end)
+  table.sort(forGroup, function(a, b) return a.best > b.best end)
+  return bosses, quests, nothing, forGroup, #group
 end
 
 ---------------------------------------------------------------------------
@@ -118,14 +175,34 @@ local function makeLine(parent)
   b.text:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
   b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.06)
   b:SetScript("OnEnter", function(self)
+    if self.tipText then
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:SetText(self.tipText[1], 1, 1, 1)
+      for k = 2, #self.tipText do GameTooltip:AddLine(self.tipText[k], 0.8, 0.8, 0.8, true) end
+      GameTooltip:Show(); return
+    end
     if not self.id then return end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     local okL = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.id)
     if not okL then GameTooltip:SetText(ns:ItemLinkOrName(self.id)) end
-    GameTooltip:AddLine("|cff9a9a9aClic droit : liste de souhaits|r")
+    local x = self.entry
+    if x then
+      GameTooltip:AddLine(" ")
+      if x.gain then GameTooltip:AddLine(string.format("Pour toi : |cff40ff40+%.1f|r (+%.0f %%) %s", x.gain, x.pct or 0, ns:GetProfile().name or ""), 1, 0.82, 0) end
+      local okR, r, t, _, _, pair = pcall(ns.SlotRank, ns, "wfo:" .. self.id)
+      if okR and r then GameTooltip:AddLine(string.format("Rang %d / %d de l'emplacement%s", r, t, pair and " (paire)" or ""), 0.8, 0.8, 0.8) end
+      if ns.IsSimBis and ns:IsSimBis(self.id) then GameTooltip:AddLine("Dans le set WoWSims de ta spé", 1, 0.6, 0.24) end
+      for _, g in ipairs(x.group or {}) do
+        local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[g.class or ""]
+        GameTooltip:AddDoubleLine(ns.ShortName(g.name), string.format("+%.1f (+%.0f %%)", g.gain, g.pct or 0),
+          cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1, 0.25, 1, 0.25)
+      end
+    end
+    GameTooltip:AddLine("|cff9a9a9aMaj+clic : lier · clic droit : liste de souhaits|r")
     GameTooltip:Show()
+    -- Comparaison avec ce que tu portes (Maj enfoncée ou réglage « toujours comparer » du jeu)
+    if GameTooltip_ShowCompareItem then pcall(GameTooltip_ShowCompareItem, GameTooltip) end
   end)
-  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide(); if ShoppingTooltip1 then ShoppingTooltip1:Hide() end; if ShoppingTooltip2 then ShoppingTooltip2:Hide() end end)
   b:SetScript("OnClick", function(self, button)
     if not self.id then return end
     if button == "RightButton" and ns.ToggleWish then ns:ToggleWish(self.id); ns:RefreshDungeonWindow() return end
@@ -199,7 +276,8 @@ local function line(i)
   if not b then b = makeLine(win); win.lines[i] = b end
   b:ClearAllPoints()
   b:SetPoint("LEFT", win, "LEFT", 10, 0); b:SetPoint("RIGHT", win, "RIGHT", -10, 0)
-  b.id = nil
+  b.id, b.entry, b.tipText = nil, nil, nil
+  b:SetHeight(ROW); b.icon:SetSize(14, 14); pcall(b.icon.SetTexCoord, b.icon, 0.08, 0.92, 0.08, 0.92)
   b:Show()
   return b
 end
@@ -211,9 +289,44 @@ local function itemLine(i, y, x, indent)
   local GetIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
   b.icon:SetTexture((GetIcon and GetIcon(x.d.id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
   local wish = ns.Wishlist and ns:Wishlist()[x.d.id]
-  b.text:SetText(ns:ItemLinkOrName(x.d.id) .. (wish and " |cffffd100★|r" or ""))
-  b.right:SetText(string.format("|cff40ff40+%.1f|r |cff9a9a9a(+%.0f %%)|r", x.gain, x.pct or 0))
-  b.id = x.d.id
+  local bis = ns.IsSimBis and ns:IsSimBis(x.d.id)
+  b.text:SetText(ns:ItemLinkOrName(x.d.id) .. (bis and " |cffff9a3cBiS|r" or "") .. (wish and " |cffffd100★|r" or ""))
+  if x.gain then b.right:SetText(string.format("|cff40ff40+%.1f|r |cff9a9a9a(+%.0f %%)|r", x.gain, x.pct or 0))
+  else b.right:SetText("") end
+  b.id, b.entry = x.d.id, x
+end
+
+-- « aussi pour : Kern +5.1 · Sneezy +2.0 » (membres du groupe avec l'addon)
+local function groupText(list, maxN)
+  local parts = {}
+  for k, g in ipairs(list or {}) do
+    if k > (maxN or 3) then parts[#parts + 1] = "+" .. (#list - k + 1); break end
+    local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[g.class or ""]
+    local hex = cc and string.format("%02x%02x%02x", cc.r * 255, cc.g * 255, cc.b * 255) or "ffffff"
+    parts[#parts + 1] = string.format("|cff%s%s|r |cff40ff40+%.1f|r", hex, (ns.ShortName(g.name):gsub(" .*$", "")), g.gain)
+  end
+  return table.concat(parts, "  ")
+end
+local function subLine(i, y, text, indent)
+  local b = line(i)
+  b:SetPoint("TOP", win, "TOP", 0, -y)
+  b:SetHeight(14)
+  b.icon:Hide()
+  b.text:ClearAllPoints(); b.text:SetPoint("LEFT", indent or 31, 0); b.text:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
+  b.text:SetText(text); b.right:SetText("")
+  return b
+end
+
+local function bossLine(i, y, npc, text, right, dead)
+  local b = line(i)
+  b:SetPoint("TOP", win, "TOP", 0, -y)
+  b:SetHeight(HEAD)
+  b.icon:Show(); b.icon:ClearAllPoints(); b.icon:SetPoint("LEFT", 0, 0); b.icon:SetSize(HEAD - 2, HEAD - 2)
+  if ns.SetBossPortrait then pcall(ns.SetBossPortrait, b.icon, npc) else b.icon:SetTexture("Interface\\Icons\\INV_Misc_Bone_Skull_02") end
+  if b.icon.SetDesaturated then b.icon:SetDesaturated(dead and true or false) end
+  b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.icon, "RIGHT", 6, 0); b.text:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
+  b.text:SetText(text); b.right:SetText(right or "")
+  return b
 end
 
 local function headLine(i, y, text, right)
@@ -236,37 +349,68 @@ function ns:RefreshDungeonWindow()
   win.prev:SetShown(list ~= nil); win.next:SetShown(list ~= nil)
   local folded = ns.db.dungeonWin and ns.db.dungeonWin.folded
   win.fold.t:SetText(folded and "+" or "–")
-  local bosses, quests, nothing = build(state.zid)
+  local bosses, quests, nothing, forGroup, nGroup = build(state.zid)
   local nUp = 0
   for _, b in ipairs(bosses) do if not state.killed[b.npc] then nUp = nUp + 1 end end
-  win.sub:SetText(#bosses == 0 and "Aucune amélioration pour ta spé ici"
+  win.sub:SetText((#bosses == 0 and "Aucune amélioration pour ta spé ici"
     or string.format("%d boss %s une amélioration pour ta spé%s", #bosses, #bosses > 1 and "ont" or "a",
       nUp < #bosses and (" · " .. (#bosses - nUp) .. " vaincu" .. ((#bosses - nUp) > 1 and "s" or "")) or ""))
+    .. (nGroup > 0 and string.format(" · %d du groupe avec l'addon", nGroup) or ""))
   if folded then win:SetHeight(42) return end
-  local y, i = 42, 0
+  local y, i = 44, 0
   for k, b in ipairs(bosses) do
     if k > MAX_BOSSES then break end
     local dead = state.killed[b.npc]
     local bname = ns.NpcName(b.npc) or "Monstres de l'instance"
     i = i + 1
-    headLine(i, y, (dead and "|cff7a7a7a" or "|cffffd100") .. bname .. "|r" .. (dead and " |cff7a7a7a· vaincu|r" or ""),
-      #b.ups > MAX_ITEMS and ("|cff9a9a9a+" .. (#b.ups - MAX_ITEMS) .. " autres|r") or "")
-    y = y + ROW
+    bossLine(i, y, b.npc, (dead and "|cff7a7a7a" or "|cffffd100") .. bname .. "|r" .. (dead and " |cff7a7a7a· vaincu|r" or ""),
+      #b.ups > MAX_ITEMS and ("|cff9a9a9a+" .. (#b.ups - MAX_ITEMS) .. " autres|r") or "", dead)
+    y = y + HEAD
     if not dead then
       for j = 1, math.min(MAX_ITEMS, #b.ups) do
-        i = i + 1; itemLine(i, y, b.ups[j]); y = y + ROW
+        local x = b.ups[j]
+        i = i + 1; itemLine(i, y, x, 28); y = y + ROW
+        if x.group and #x.group > 0 then i = i + 1; subLine(i, y, "|cff9a9a9aaussi :|r " .. groupText(x.group), 47); y = y + 14 end
       end
     end
+    y = y + 2
   end
   if #bosses > MAX_BOSSES then i = i + 1; headLine(i, y, "|cff9a9a9a" .. (#bosses - MAX_BOSSES) .. " autres boss : page Donjons et raids|r"); y = y + ROW end
   if nothing > 0 then i = i + 1; headLine(i, y, string.format("|cff7a7a7a%d boss sans amélioration pour toi|r", nothing)); y = y + ROW end
+  -- Butin qui ne t'améliore pas mais sert à d'autres membres du groupe (aide au partage)
+  if #forGroup > 0 then
+    y = y + 4
+    i = i + 1; headLine(i, y, "|cff5cb0ffUtile au groupe|r"); y = y + ROW
+    for k, x in ipairs(forGroup) do
+      if k > 5 then i = i + 1; headLine(i, y, "|cff9a9a9a+" .. (#forGroup - 5) .. " autres objets|r"); y = y + ROW; break end
+      i = i + 1; itemLine(i, y, x, 12); y = y + ROW
+      i = i + 1; subLine(i, y, groupText(x.group) .. "  |cff7a7a7a· " .. (ns.NpcName(x.npc) or "monstres") .. "|r", 31); y = y + 14
+    end
+  end
   if #quests > 0 then
     y = y + 4
     i = i + 1; headLine(i, y, "|cff5cb0ffQuêtes de l'instance|r"); y = y + ROW
+    local STATE = { log = "|cff40ff40en cours|r", ok = "|cffffd100à prendre|r", pre = "|cffff9a3cpréalable à faire|r", low = "|cff9a9a9aniveau trop bas|r" }
     for k, q in ipairs(quests) do
       if k > 4 then break end
-      i = i + 1; headLine(i, y, "|cffd0d0d0" .. q.name .. "|r"); y = y + ROW
-      i = i + 1; itemLine(i, y, q.ups[1]); y = y + ROW
+      local right = q.state == "log" and q.progress and ("|cff40ff40" .. q.progress .. "|r") or STATE[q.state] or ""
+      i = i + 1
+      local h = headLine(i, y, "|cffd0d0d0" .. q.name .. "|r", right)
+      local tip = { q.name }
+      if q.obj and q.obj ~= "" then tip[#tip + 1] = q.obj end
+      if q.npcName then tip[#tip + 1] = "Donnée par " .. q.npcName .. (q.npcZone and ns.ZoneName and (" (" .. (ns.ZoneName(q.npcZone) or "?") .. ")") or "") end
+      for _, pq in ipairs(q.preNames or {}) do if not pq.done then tip[#tip + 1] = "Préalable : " .. pq.name end end
+      h.tipText = tip
+      y = y + ROW
+      if q.state ~= "log" and q.npcName then
+        i = i + 1
+        local pre
+        for _, pq in ipairs(q.preNames or {}) do if not pq.done and not pre then pre = pq.name end end
+        subLine(i, y, "|cff9a9a9a" .. (q.state == "pre" and pre and ("Avant : " .. pre)
+          or ("Donnée par " .. q.npcName .. (q.npcZone and ns.ZoneName and (" · " .. (ns.ZoneName(q.npcZone) or "")) or ""))) .. "|r", 12)
+        y = y + 14
+      end
+      i = i + 1; itemLine(i, y, q.ups[1], 12); y = y + ROW
     end
   end
   win:SetHeight(y + 8)
