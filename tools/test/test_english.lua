@@ -6,6 +6,7 @@ local ALL = {}
 local mk = MockFrame.CreateFontString
 MockFrame.CreateFontString = function(self, ...) local f = mk(self, ...); ALL[#ALL + 1] = f; return f end
 dofile("WowForeverOptimizer_English/Locale.lua")
+dofile("WowForeverOptimizer_English/QuestNames.lua")
 ns = LoadAddon("WowForeverOptimizer")
 FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
@@ -24,6 +25,13 @@ local lines = {}
 local tt = { AddLine = function(_, t) lines[#lines + 1] = t end, AddDoubleLine = function(_, a, b) lines[#lines + 1] = a .. "|" .. b end }
 ns.TrAdd(tt, "Clic : détail"); ns.TrAdd2(tt, "Rang", "Hôtel des ventes")
 check("infobulles traduites", lines[1] == "Click: details" and lines[2] == "Rank|Auction House")
+check("quêtes : nom anglais du jeu", ns.QuestTitle(5243, "Les vestiges de Gladestone") ~= "Les vestiges de Gladestone" and ns.QuestTitle(2, "x") == "Sharptalon's Claw")
+check("commandes en anglais dans les textes", ns.Tr("inconnue. Tape /wfo aide pour la liste.") == "unknown. Type /wfo help for the list." and ns.Tr("/wfo souhaits") == "/wfo wishlist")
+SlashCmdList.WFOPTIMIZER("help")
+check("aide en anglais", CHAT[#CHAT]:find("/wfo choose", 1, true) ~= nil)
+local raid, when = ns:ParseEventText("MC saturday 9pm On Discord")
+check("sortie en anglais : samedi 21 h", raid == "MC" and date("*t", when).wday == 7 and date("*t", when).hour == 21)
+check("emplacement anglais", ns.SLOT_ALIASES.head == 1 and ns.SLOT_ALIASES.mainhand == 16)
 check("PNJ en anglais", ns.NpcName(247207) == "Blackmaw Behemoth" or ns.NpcName(247207) == nil)
 -- Toutes les pages
 local pages = { "home", "gear", "upgrades", "progress", "talents", "spells", "pet", "search", "wishlist", "bags", "ah",

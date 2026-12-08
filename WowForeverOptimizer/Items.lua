@@ -405,11 +405,8 @@ function ns:SourceText(d)
     if npc and z then return kind .. " : " .. npc .. " (" .. z .. ")" end
     return kind .. " : " .. (npc or z or "monstres")
   elseif t == "q" then
-    local title
-    if C_QuestLog and C_QuestLog.GetTitleForQuestID then
-      local ok, n = pcall(C_QuestLog.GetTitleForQuestID, tonumber(b) or 0)
-      if ok and ns.isStr(n) then title = n end
-    end
+    local title = ns.QuestTitle and ns.QuestTitle(tonumber(b) or 0, nil)
+    if title and title:find("^Quête n° ") then title = nil end
     local wz = ns.WingOf and ns.WingOf(a, "q", b)
     local z = (wz and ns.InstanceName(wz)) or zoneName(a)
     return "Quête : " .. (title or ("n° " .. b)) .. (z and (" (" .. z .. ")") or "")

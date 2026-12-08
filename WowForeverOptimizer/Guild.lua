@@ -1077,7 +1077,11 @@ end
 -- Création d'une sortie (officiers) : texte libre « MC samedi 21h note »
 -- Jours reconnus : mots entiers seulement (« venez » ou « merci » ne sont pas des jours)
 local DAY_WORDS = { lundi = 2, lun = 2, mardi = 3, mar = 3, mercredi = 4, mer = 4, jeudi = 5, jeu = 5,
-  vendredi = 6, ven = 6, samedi = 7, sam = 7, dimanche = 1, dim = 1 }
+  vendredi = 6, ven = 6, samedi = 7, sam = 7, dimanche = 1, dim = 1,
+  -- Anglais (interface en anglais) : /wfo event MC saturday 9pm
+  sunday = 1, sun = 1, monday = 2, mon = 2, tuesday = 3, tue = 3, wednesday = 4, wed = 4, thursday = 5, thu = 5,
+  friday = 6, fri = 6, saturday = 7, sat = 7 }
+local TOMORROW = { demain = true, tomorrow = true }
 function ns:ParseEventText(txt)
   txt = (txt or ""):gsub("^%s+", "")
   local raid, rest = txt:match("^(%S+)%s*(.*)$")
@@ -1086,6 +1090,11 @@ function ns:ParseEventText(txt)
   local t = date("*t", now)
   local day, month = rest:match("(%d%d?)/(%d%d?)")
   local hour, min = rest:match("(%d%d?)[hH:](%d*)")
+  -- 9pm, 9:30pm, 10 am
+  local h12, m12, ap = rest:lower():match("(%d%d?):?(%d*)%s*([ap])m")
+  if h12 then
+    hour = (tonumber(h12) % 12) + (ap == "p" and 12 or 0); min = m12
+  end
   local target
   if day then
     target = time({ year = t.year, month = tonumber(month), day = tonumber(day), hour = 20, min = 0 })
@@ -1094,7 +1103,7 @@ function ns:ParseEventText(txt)
     -- Premier jour cité dans le texte
     local wd, tomorrow
     for w in rest:lower():gmatch("%a+") do
-      if w == "demain" then tomorrow = true end
+      if TOMORROW[w] then tomorrow = true end
       if not wd and DAY_WORDS[w] then wd = DAY_WORDS[w] end
     end
     local add = 0
@@ -1106,8 +1115,8 @@ function ns:ParseEventText(txt)
   tt.hour, tt.min = tonumber(hour) or 20, tonumber(min) or 0
   target = time(tt)
   if target < now and not day then tt.day = tt.day + 7; target = time(tt) end
-  local note = rest:gsub("%d%d?/%d%d?", ""):gsub("%d%d?[hH:]%d*", "")
-  note = note:gsub("%a+", function(w) w = w:lower(); if DAY_WORDS[w] or w == "demain" then return "" end end)
+  local note = rest:gsub("%d%d?/%d%d?", ""):gsub("%d%d?:?%d*%s*[aApP][mM]", ""):gsub("%d%d?[hH:]%d*", "")
+  note = note:gsub("%a+", function(w) w = w:lower(); if DAY_WORDS[w] or TOMORROW[w] then return "" end end)
   note = note:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
   return raid, target, note
 end
@@ -1117,12 +1126,16 @@ function ns:GuildCreateEvent(txt)
   if not d then ns.Print("Tu n'es pas dans une guilde.") return end
   if not self:IsOfficer() then ns.Print("Seuls les officiers peuvent créer une sortie (rang réglé par le maître de guilde dans Guilde → Ma fiche).") return end
   local raid, when, note = self:ParseEventText(txt)
-  if not raid then ns.Print("Exemple : /wfo sortie MC samedi 21h Sur Discord") return end
+  if not raid then
+    ns.Print(ns.LANG == "en" and "Example: /wfo event MC saturday 9pm On Discord" or "Exemple : /wfo sortie MC samedi 21h Sur Discord")
+    return
+  end
   local id = string.format("%x%03d", time(), math.random(0, 999))
   local e = { id = id, raid = raid, date = when, by = me(), note = note, t = now(), signups = {} }
   d.events[id] = e
   send("E", encodeEvent(e))
-  ns.Print(string.format("Sortie créée : %s le %s.", raid, date("%d/%m à %H:%M", when)))
+  ns.Print(ns.LANG == "en" and string.format("Event created: %s on %s.", raid, date("%m/%d at %H:%M", when))
+    or string.format("Sortie créée : %s le %s.", raid, date("%d/%m à %H:%M", when)))
   self:ShowHub("guild")
 end
 

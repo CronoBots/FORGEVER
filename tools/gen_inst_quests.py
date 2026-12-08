@@ -140,13 +140,19 @@ for qid, q in Q.items():
     obj = g(g(fr, 2), 1) or g(g(q, 8), 1) or ''
     ch = chainOf(qid)
     chain = ';'.join(f"{c}~{clean(qname(c))}" for c in ch)
+    # Anglais officiel du jeu (base de QuestieDB) pour l'interface en anglais : nom, objectif, PNJ, noms de la suite
+    objEN = g(g(q, 8), 1) or ''
+    npcEN = (g(N[npc], 1) or '') if npc and npc in N else ''
+    chainEN = ';'.join(f"{c}~{clean(g(Q.get(c), 1) or str(c))}" for c in ch)
     rec = '|'.join(esc(x) for x in (qid, g(q, 5) or '', g(q, 4) or '', fac, npc or '', npcName, npcZone, ','.join(map(str, pre)), name, obj[:220])) + '|' + chain
+    rec += '|' + '|'.join(esc(x) for x in (nameEN, objEN[:220], npcEN)) + '|' + chainEN
     for zz in zs: out.setdefault(zz, []).append((g(q, 5) or 0, rec))
 lines = ['local ADDON, ns = ...', '',
          '-- Quêtes de chaque donjon et raid : niveau, niveau requis, camp, PNJ qui la donne (et sa zone), quêtes préalables,',
          '-- nom et objectif en français. Source : QuestieDB (WoW Forever, frFR), licence GPL-3.0.',
          '-- Généré par tools/gen_inst_quests.py. Ne pas modifier à la main.',
          '-- Champs : quête|niveau|requis|camp|pnj|nom du pnj|zone du pnj|préalables|nom|objectif|suite (quête~nom;…)',
+         '--          |nom anglais|objectif anglais|pnj anglais|suite en anglais (interface en anglais, noms officiels du jeu)',
          'ns.INST_QUESTS = {']
 total = 0
 for zz in sorted(out):

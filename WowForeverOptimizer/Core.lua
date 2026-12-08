@@ -40,6 +40,12 @@ do
     end
     for _, l in pairs(index) do table.sort(l, function(a, b) return #a[1] > #b[1] end) end
   end
+  local CMD_FR_EN = { souhaits = "wishlist", sortie = "event", choix = "choose", bienvenue = "choose", avenir = "upcoming",
+    donjons = "dungeons", donjon = "dungeon", metiers = "professions", ["métiers"] = "professions", recettes = "recipes",
+    chercher = "bis", vendre = "sell", verrou = "lock", sauver = "save", progression = "progress", harmo = "attune",
+    sacs = "bags", erreurs = "errors", trier = "sort", poids = "weights", profil = "spec", equiper = "equip",
+    analyse = "scan", lien = "link", maitre = "trainer", ["maître"] = "trainer", infobulle = "tooltip", aide = "help",
+    hv = "ah", guilde = "guild", familier = "pet", exporter = "export" }
   local function wordByte(b) return b and (b >= 128 or (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)) end
   -- Texte simple (sans codes) : à chaque début de mot, l'expression connue la plus longue est remplacée
   local function plain(s)
@@ -90,6 +96,12 @@ do
       if not done then out[#out + 1] = s:sub(cs, ce) end
       i = ce + 1
     end
+    -- Commandes : /wfo souhaits → /wfo wishlist… (les deux sont acceptées)
+    out = { (table.concat(out):gsub("/wfo (%S+)", function(c)
+      local base, tail = c:match("^([%a\128-\255]+)(.*)$")
+      local en = base and CMD_FR_EN[base]
+      return "/wfo " .. (en and (en .. tail) or c)
+    end):gsub("(/wfo spec) liste", "%1 list")) }
     -- Typographie anglaise : pas d'espace avant « : ; ! ? », guillemets droits, « n° » → « # »
     local r = table.concat(out):gsub("(%S) ([:;!?])", "%1%2"):gsub("« ", "\""):gsub(" »", "\""):gsub("«", "\""):gsub("»", "\""):gsub("n° ?", "#")
     if memoN > 4000 then memo, memoN = {}, 0 end

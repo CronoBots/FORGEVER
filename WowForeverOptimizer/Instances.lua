@@ -270,11 +270,8 @@ function ns:_InstanceContent(zid)
   end)
   local quests = {}
   for qid, ids in pairs(z.quests) do
-    local title
-    if C_QuestLog and C_QuestLog.GetTitleForQuestID then
-      local ok, v = pcall(C_QuestLog.GetTitleForQuestID, qid)
-      if ok and ns.isStr(v) then title = v end
-    end
+    local title = ns.QuestTitle(qid, nil)
+    if title and title:find("^Quête n° ") then title = nil end
     local done = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted and select(2, pcall(C_QuestLog.IsQuestFlaggedCompleted, qid))
     quests[#quests + 1] = { kind = "quest", qid = qid, name = title or ("Quête n° " .. qid), done = done == true, items = entries(ids) }
   end
@@ -317,7 +314,35 @@ local function questInLog(qid)
   local ok, v = pcall(C_QuestLog.GetLogIndexForQuestID, qid)
   return ok and ns.isNum(v) and v > 0
 end
+-- Noms anglais officiels des quêtes (interface en anglais) : tirés de la base des quêtes d'instance
+local questEN
+local function enTitle(qid)
+  if not questEN then
+    questEN = {}
+    for _, list in pairs(ns.INST_QUESTS or {}) do
+      for _, raw in ipairs(list) do
+        local f = {}
+        for x in (raw .. "|"):gmatch("([^|]*)|") do f[#f + 1] = x end
+        local id = tonumber(f[1])
+        if id and f[12] and f[12] ~= "" then questEN[id] = f[12] end
+        for cid, cn in (f[15] or ""):gmatch("(%d+)~([^;]*)") do
+          cid = tonumber(cid)
+          if cid and cn ~= "" and not questEN[cid] then questEN[cid] = cn end
+        end
+      end
+    end
+  end
+  return questEN[qid]
+end
+ns.QuestTitleEN = enTitle
+
 function ns.QuestTitle(qid, fallback)
+  -- Interface en anglais : le nom anglais du jeu, même si le client est en français
+  if ns.LANG == "en" then
+    local id = tonumber(qid) or 0
+    local en = (type(WFO_LOCALE) == "table" and type(WFO_LOCALE.quests) == "table" and WFO_LOCALE.quests[id]) or enTitle(id)
+    if en then return en end
+  end
   if C_QuestLog and C_QuestLog.GetTitleForQuestID then
     local ok, v = pcall(C_QuestLog.GetTitleForQuestID, qid)
     if ok and ns.isStr(v) and v ~= "" then return v end
@@ -354,6 +379,11 @@ function ns:InstanceQuests(zid)
     for x in (raw .. "|"):gmatch("([^|]*)|") do f[#f + 1] = x end
     local q = { qid = tonumber(f[1]), level = tonumber(f[2]) or 0, req = tonumber(f[3]) or 0, fac = f[4] ~= "" and f[4] or nil,
       npc = tonumber(f[5]), npcName = f[6] ~= "" and f[6] or nil, npcZone = tonumber(f[7]), pre = {}, obj = f[10] }
+    -- Interface en anglais : objectif et donneur sous leur nom anglais officiel
+    if ns.LANG == "en" then
+      if f[13] and f[13] ~= "" then q.obj = f[13] end
+      if f[14] and f[14] ~= "" then q.npcName = f[14] end
+    end
     for p in (f[8] or ""):gmatch("%d+") do q.pre[#q.pre + 1] = tonumber(p) end
     -- Suite de quêtes : toutes les étapes dans l'ordre, celle-ci comprise
     if f[11] and f[11] ~= "" then
@@ -367,7 +397,7 @@ function ns:InstanceQuests(zid)
     end
     if q.qid and (not q.fac or not fac or q.fac == fac) then
       q.name = ns.QuestTitle(q.qid, f[9])
-      if q.npc then q.npcName = ns.NpcName(q.npc) or q.npcName end
+      if q.npc and not (ns.LANG == "en" and f[14] and f[14] ~= "") then q.npcName = ns.NpcName(q.npc) or q.npcName end
       byId[q.qid] = q
       out[#out + 1] = q; seen[q.qid] = true
     end

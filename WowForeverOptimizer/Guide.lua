@@ -242,11 +242,8 @@ function ns:GuideText(tab)
     local quests = groupBy(all, function(x)
       local t, z, q = ns.ParseSource(x.d.src)
       if t == "q" then
-        local title
-        if C_QuestLog and C_QuestLog.GetTitleForQuestID then
-          local ok, v = pcall(C_QuestLog.GetTitleForQuestID, tonumber(q) or 0)
-          if ok and ns.isStr(v) then title = v end
-        end
+        local title = ns.QuestTitle and ns.QuestTitle(tonumber(q) or 0, nil)
+        if title and title:find("^Quête n° ") then title = nil end
         local zn = ns.ZoneName(z)
         return q, (title or ("Quête n° " .. q)) .. (zn and (" |cffaaaaaa— " .. zn .. "|r") or "")
       end

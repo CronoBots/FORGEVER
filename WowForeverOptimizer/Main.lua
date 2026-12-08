@@ -271,6 +271,51 @@ local HELP = {
   "|cffffd100/wfo progression|r, |cffffd100/wfo reputation|r : onglets du guide · |cffffd100/wfo metiers|r : recettes à apprendre",
 }
 
+-- Aide en anglais (interface en anglais) : commandes anglaises, toutes acceptées aussi en français
+local HELP_EN = {
+  "|cffffd100/wfo|r: open / close the window (home, equipment, upgrades, auction house…)",
+  "|cffffd100/wfo ah|r: Auction House page",
+  "|cffffd100/wfo wishlist|r: wishlist",
+  "|cffffd100/wfo guild|r: guild space (members, availability, events, professions, access)",
+  "|cffffd100/wfo event MC saturday 9pm note|r: create an event (officers)",
+  "|cffffd100/wfo scan|r: list the upgrades in your bags",
+  "|cffffd100/wfo equip|r: equip the best set (out of combat)",
+  "|cffffd100/wfo spec|r [key / auto / list]: choose the spec",
+  "|cffffd100/wfo weights|r: edit the weights",
+  "|cffffd100/wfo import|r STR=1, AGI=0.5, HIT=15 …: import weights",
+  "|cffffd100/wfo cap|r melee / ranged / spell <n>: change a hit cap (%)",
+  "|cffffd100/wfo export|r: code to paste on the Forever Optimizer website (gear + bags)",
+  "|cffffd100/wfo stats|r: raw stats of the hovered item (debugging)",
+  "|cffffd100/wfo trainer|r: spells to learn from your class trainer (and their cost)",
+  "|cffffd100/wfo attune|r: attunements and keys, quest chain step by step",
+  "|cffffd100/wfo recipes|r: read your recipes now and share them with the guild",
+  "|cffffd100/wfo link 13404|r (or [item]): Wowhead and JudgeHype links to copy",
+  "|cffffd100/wfo tooltip|r: turn the score in tooltips on / off",
+  "|cffffd100/wfo bis|r: best items to go get in game, slot by slot",
+  "|cffffd100/wfo sell|r: bag items useless for all your specs",
+  "|cffffd100/wfo options|r: options (bag arrows, character sheet, quests, alerts…)",
+  "|cffffd100/wfo zone|r: upgrades to get in the current zone",
+  "|cffffd100/wfo lock|r <slot>: lock / unlock (also Alt + right-click on the character sheet)",
+  "|cffffd100/wfo pawn|r: export the weights in Pawn format (import: /wfo import ( Pawn: v1: … ))",
+  "|cffffd100/wfo save|r: save the current gear in the equipment manager",
+  "|cffffd100/wfo minimap|r: show / hide the minimap button",
+  "|cffffd100/wfo guide|r: guide (progress, dungeons, raids, quests, reputations, professions and recipes…)",
+  "|cffffd100/wfo dungeon|r: upgrades in the dungeon you are in, boss by boss",
+  "|cffffd100/wfo dungeons|r: quests and loot of every dungeon and raid · |cffffd100/wfo upcoming|r: items from upcoming updates",
+  "|cffffd100/wfo rares|r: rare monsters seen · |cffffd100/wfo bags|r: bags and banks of your characters · |cffffd100/wfo sort|r: sort the bags",
+  "|cffffd100/wfo progress|r, |cffffd100/wfo reputation|r: guide tabs · |cffffd100/wfo professions|r: recipes to learn",
+  "|cffffd100/wfo choose|r: choose which parts of the addon to load · |cffffd100/wfo errors|r: addon errors",
+}
+-- Commandes anglaises → commande interne (les commandes françaises restent valables)
+local CMD_EN = {
+  wishlist = "souhaits", event = "sortie", choose = "choix", setup = "choix", welcome = "choix",
+  upcoming = "avenir", future = "avenir", dungeons = "donjons", dungeon = "donjon", professions = "metiers",
+  recipes = "recettes", find = "chercher", sell = "vendre", lock = "verrou", unlock = "verrou", save = "sauver",
+  progress = "progression", reputations = "reputation", attunements = "harmo", attunement = "harmo", keys = "harmo",
+  bank = "sacs", errors = "erreurs", sort = "trier", weights = "poids", spec = "profil", profile = "profil",
+  equip = "equiper", scan = "analyse", link = "lien", trainer = "maitre", tooltip = "infobulle", help = "aide",
+}
+
 local function HoveredLink()
   if TooltipUtil and TooltipUtil.GetDisplayedItem then
     local ok, _, l = pcall(TooltipUtil.GetDisplayedItem, GameTooltip)
@@ -287,6 +332,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   msg = strtrim(msg or "")
   local cmd, rest = msg:match("^(%S*)%s*(.-)$")
   cmd = (cmd or ""):lower()
+  cmd = CMD_EN[cmd] or cmd
 
   if cmd == "" then
     ns:ToggleHub()
@@ -341,7 +387,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   elseif cmd == "ancien" or cmd == "classic" then
     ns:ToggleMain()
   elseif cmd == "aide" or cmd == "help" then
-    for _, l in ipairs(HELP) do ns.Print(l) end
+    for _, l in ipairs(ns.LANG == "en" and HELP_EN or HELP) do ns.Print(l) end
   elseif cmd == "analyse" or cmd == "scan" then
     ns:ShowReport()
   elseif cmd == "equiper" or cmd == "équiper" or cmd == "equip" then
@@ -484,7 +530,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     if #junk == 0 then ns.Print("Aucun objet inutile dans tes sacs.") end
     for _, it in ipairs(junk) do ns.Print("Inutile : " .. it.link) end
   elseif cmd == "" or cmd == "aide" or cmd == "help" or cmd == "?" then
-    for _, l in ipairs(HELP) do ns.Print(l) end
+    for _, l in ipairs(ns.LANG == "en" and HELP_EN or HELP) do ns.Print(l) end
   else
     ns.Print(string.format("Commande « %s » inconnue. Tape /wfo aide pour la liste.", cmd))
   end

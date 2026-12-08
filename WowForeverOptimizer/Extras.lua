@@ -7,6 +7,10 @@ local SLOT_ALIASES = {
   tete = 1, ["tête"] = 1, cou = 2, epaules = 3, ["épaules"] = 3, dos = 15, cape = 15, torse = 5, poignets = 9,
   mains = 10, taille = 6, ceinture = 6, jambes = 7, pieds = 8, doigt1 = 11, doigt2 = 12, anneau1 = 11, anneau2 = 12,
   bijou1 = 13, bijou2 = 14, md = 16, ["main droite"] = 16, mg = 17, ["main gauche"] = 17, distance = 18, relique = 18,
+  -- Anglais (interface en anglais) : /wfo lock head
+  head = 1, neck = 2, shoulder = 3, shoulders = 3, back = 15, cloak = 15, chest = 5, wrist = 9, wrists = 9, hands = 10,
+  gloves = 10, waist = 6, belt = 6, legs = 7, feet = 8, finger1 = 11, finger2 = 12, ring1 = 11, ring2 = 12,
+  trinket1 = 13, trinket2 = 14, mainhand = 16, mh = 16, offhand = 17, oh = 17, ranged = 18, relic = 18,
 }
 ns.SLOT_ALIASES = SLOT_ALIASES
 

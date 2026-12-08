@@ -11,3 +11,4 @@
 ## X-Curse-Project-ID: 1856932
 
 Locale.lua
+QuestNames.lua
