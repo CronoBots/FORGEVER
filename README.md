@@ -1,9 +1,9 @@
 # Forever Optimizer
 
-Trois parties pour **World of Warcraft: Forever** :
+Deux parties pour **World of Warcraft: Forever** :
 
 - **L'addon en jeu**, en trois dossiers livrés ensemble : **`WowForeverOptimizer/`** (la base : données, calculs, réglages, partage avec la guilde), **`WowForeverOptimizer_Perso/`** (« Mon personnage » : infobulles, améliorations, HV, talents…) et **`WowForeverOptimizer_Guilde/`** (« Guilde »).
-- **`docs/`** : le site compagnon, pensé pour mobile. Il calcule l'**équipement optimal complet** (combinaisons et bonus d'ensemble compris), propose les enchantements, recherche les objets et analyse ton personnage. Par défaut, il ne propose que les objets **disponibles en jeu maintenant**.
+- **`docs/`** : l'ancien site compagnon est fermé. Il n'en reste que l'avis de fermeture et la dernière version du synchroniseur Windows, qui se retire d'elle-même des PC où il était installé.
 - **`supabase/functions/`** : les synchros, qui tournent dans Supabase.
   - `wowforever-sync-sources` (chaque jour) : objets et disponibilité tirés des fichiers du jeu, via la base open source [WoWSims Forever](https://github.com/wowsims/forever). La phase de chaque objet est déduite de ses sources (butin, quêtes, artisanat, vendeurs, réputation).
   - `wowforever-sync-items` (en continu) : API officielle Blizzard (`static-forever-eu`), pour les noms français, les effets et la liaison. La clé API reste dans les secrets Supabase et n'apparaît jamais dans ce repo.
@@ -86,7 +86,6 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 ## Ensembles, effets et conversions (v1.5)
 
 - **Ensembles :** les pièces viennent des fichiers du jeu. Les bonus viennent des sorts que le jeu attache à chaque palier (table ItemSetSpell, lue dans le code de WoWSims Forever), avec leur valeur exacte (table SpellEffect, build 1.60.1.71309) : 261 paliers chiffrés de cette façon. Le texte officiel français de l'API Blizzard reste affiché ; il sert de secours quand aucun sort n'est lisible, et de contrôle : 170 paliers comparés, 2 écarts, dus au texte de l'API qui omet un des deux effets du palier (Grande tenue de la genèse, Grande tenue du Cœur-Farouche). Les effets temporaires (procs, affaiblissements sur la cible) ne sont jamais comptés comme des stats permanentes. L'addon connaît 155 ensembles chiffrables (`SetsData.lua`).
-- **Optimisation globale (site) :** l'outil part du meilleur objet par emplacement, puis teste chaque échange, les paires d'armes et les ensembles de 2, 3, 4… pièces. Il garde tout changement qui augmente le score total.
 - **Addon :** chaque comparaison tient compte des bonus d'ensemble gagnés ou perdus.
 - **Effets d'objets :** les effets qui donnent des stats sont comptés à leur valeur moyenne estimée (« Utiliser » = durée ÷ recharge ; proc à N par minute = 1 − e^(−N × durée)).
 - **Conversions officielles :** table gtCombatRatings des fichiers du jeu Forever : 1 % = 10 toucher, 14 critique, 10 hâte, 10 expertise, 12 esquive, 15 parade, 5 blocage.
@@ -97,7 +96,6 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 - **Race :** les 10 races de Forever et leur faction viennent de l'API officielle, dont les deux races Éolides. Les races autorisées pour chaque objet viennent aussi de l'API.
 - **Traits raciaux qui changent la valeur des objets :** Humain (Esprit ×1,1), Nain (+1 % de toucher), Elfe de la nuit (+1 % d'esquive). Forever n'a pas de spécialisation d'arme raciale.
 - **Classe :** restrictions de classe des fichiers du jeu, plus les règles d'armure et d'armes.
-- **Export `WFO2` :** inclut la race. Le site règle alors tout seul la race et la faction.
 
 ## Présentation façon armurerie (v1.7)
 
@@ -174,7 +172,6 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 - `/wfo guilde` (ou page Guilde de la fenêtre). Depuis la 3.9.1 : Vue d'ensemble, Membres, Équipement, Métiers, Classes, Accès, Raids, Effort de guilde, Banque, Ma fiche.
 - Synchronisation par le canal d'addon de la guilde (chaque membre doit avoir l'addon). Un joueur ne publie que ses propres personnages ; seuls les officiers (rang réglable) créent ou annulent les sorties.
 - Accès détectés automatiquement (données de WoW classique, à confirmer dans Forever) : clés BRD, Hache-tripes, Stratholme, Scholomance, UBRS ; Cœur du Magma, Onyxia, Aile noire, Naxxramas.
-- Page du site `guilde.html` : colle l'export pour voir la guilde sur mobile.
 
 ## Nouveautés v3.3 — Nouvelle fenêtre
 - **Présentation :** bannière étoilée, navigation par sections avec compteurs (améliorations, sacs, souhaits, HV), onglets soulignés, pied de fenêtre avec les actions courantes. Thèmes Nuit étoilée, Taverne, Émeraude et Graphite (bouton « Thème » en haut), couleur de classe en option, taille réglable (− / +).

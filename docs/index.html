@@ -2,165 +2,21 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#171a21">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Optimiseur d'équipement WoW Forever : meilleurs objets disponibles en jeu, enchantements conseillés, analyse de personnage.">
-<link rel="preconnect" href="https://pnizdddritizjbsksoir.supabase.co">
-<link rel="preconnect" href="https://render.worldofwarcraft.com">
-<title>Forever Optimizer — compagnon WoW Forever</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="icon-180.png">
-<meta name="apple-mobile-web-app-title" content="Forever Optimizer">
-<link rel="stylesheet" href="style.css?v=28">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Forever Optimizer : site fermé</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #15120d; color: #e8dcc0; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 30rem; padding: 2rem; text-align: center; }
+  h1 { color: #ffd100; font-size: 1.4rem; margin: 0 0 1rem; }
+  p { margin: 0 0 .8rem; }
+</style>
 </head>
 <body>
-<header class="top">
-  <div class="brand">
-    <span class="logo">⚔</span>
-    <div>
-      <h1>Forever Optimizer</h1>
-      <p class="sub">Compagnon complet pour World of Warcraft: Forever</p>
-    </div>
-  </div>
-  <div class="spec">
-    <label for="race">Race</label>
-    <select id="race" aria-label="Race"><option value="">Toutes races</option></select>
-    <label for="cls">Classe</label>
-    <select id="cls" aria-label="Classe"></select>
-    <label for="profile">Spécialisation</label>
-    <select id="profile" aria-label="Spécialisation" title="Les conseils (statistiques, meilleur équipement, score) suivent cette spé. Importer ton personnage depuis l'addon la règle toute seule."></select>
-    <label for="maxlvl">Niveau</label>
-    <input id="maxlvl" type="number" min="1" max="60" value="60" inputmode="numeric" aria-label="Niveau">
-  </div>
-  <div id="raceNote" class="racenote"></div>
-  <div id="specNote" class="racenote"></div>
-</header>
-
-<nav class="tabs" role="tablist">
-  <button class="tab active" data-tab="best"><span class="ic" aria-hidden="true">⚔</span><span class="lb">Meilleur équipement</span><span class="lbs">Meilleur</span></button>
-  <button class="tab" data-tab="search"><span class="ic" aria-hidden="true">🔍</span><span class="lb">Objets</span><span class="lbs">Objets</span></button>
-  <button class="tab" data-tab="dungeons"><span class="ic" aria-hidden="true">🏰</span><span class="lb">Donjons et raids</span><span class="lbs">Donjons</span></button>
-  <button class="tab" data-tab="char"><span class="ic" aria-hidden="true">👤</span><span class="lb">Mon personnage</span><span class="lbs">Perso</span></button>
-  <button class="tab" data-tab="guild"><span class="ic" aria-hidden="true">🛡</span><span class="lb">Guilde</span><span class="lbs">Guilde</span></button>
-  <button class="tab" data-tab="more"><span class="ic" aria-hidden="true">☰</span><span class="lb">Plus</span><span class="lbs">Plus</span></button>
-  <button class="tab desk-only" data-tab="about"><span class="ic" aria-hidden="true">ℹ</span><span class="lb">Sources</span><span class="lbs">Infos</span></button>
-</nav>
-
 <main>
-  <div id="status" class="status"><span class="spinner"></span> Chargement des objets WoW Forever…</div>
-  <div id="onboard" class="onboard" hidden>
-    <b>Bienvenue !</b> 1. Choisis ta race, ta classe, ta spécialisation et ton niveau en haut. 2. Pour des conseils sur <i>ton</i> équipement, importe ton personnage depuis l'addon (onglet <a href="#" data-goto="char">Perso</a>) : race, niveau et spé se règlent alors tout seuls, la spé d'après tes talents.
-    <button type="button" class="onboard-x" aria-label="Masquer">✕</button>
-  </div>
-
-  <section id="tab-best" class="panel active">
-    <div class="filters">
-      <label><input type="checkbox" id="hideBop"> Seulement des objets échangeables (hôtel des ventes)</label>
-    </div>
-    <div id="bestList" class="slots"></div>
-  </section>
-
-  <section id="tab-search" class="panel">
-    <div class="filters">
-      <input id="q" type="search" aria-label="Chercher un objet" placeholder="Nom de l'objet (ex. diablosaure)" autocomplete="off">
-      <select id="slotFilter" aria-label="Emplacement"><option value="">Tous les emplacements</option></select>
-      <select id="srcFilter" aria-label="Source">
-        <option value="">Toutes les sources</option><option value="dungeon">Donjons</option><option value="raid">Raids</option>
-        <option value="quest">Quêtes</option><option value="vendor">Vendeurs</option><option value="rep">Réputations</option>
-        <option value="craft">Artisanat</option><option value="pvp">JcJ</option><option value="world">Butin du monde</option>
-      </select>
-      <select id="sortBy" aria-label="Trier par"><option value="score">Trier : meilleur score</option><option value="ilvl">Trier : niveau d'objet</option><option value="lvl">Trier : niveau requis</option></select>
-      <label><input type="checkbox" id="searchLive" checked> Disponibles en jeu</label>
-      <label><input type="checkbox" id="searchUsable" checked> Portables par ma classe</label>
-    </div>
-    <div id="searchResults"></div>
-  </section>
-
-  <section id="tab-dungeons" class="panel">
-    <div id="dungeonApp"><p class="meta">Chargement…</p></div>
-  </section>
-
-  <section id="tab-char" class="panel">
-    <div id="charAuto"></div>
-    <p>Dans le jeu, tape <code>/wfo export</code> (ou le bouton « Exporter vers le site » de l'addon), copie le texte avec Ctrl+C et colle-le ici.</p>
-    <textarea id="exportCode" rows="3" placeholder="WFO2|WARRIOR|WARRIOR_FURY|60|Nom|2|…"></textarea>
-    <div class="btns">
-      <button id="paste" class="btn ghost" type="button">📋 Coller</button>
-      <button id="analyze" class="btn" type="button">Analyser mon personnage</button>
-    </div>
-    <p class="meta">L'Armurerie de Blizzard n'est pas accessible aux applications : l'API officielle des profils Forever est fermée. L'export de l'addon la remplace, enchantements compris. Ton dernier code reste mémorisé sur cet appareil.</p>
-    <div id="charResult"></div>
-  </section>
-
-  <section id="tab-guild" class="panel">
-    <div id="guildApp"></div>
-  </section>
-
-  <section id="tab-ah" class="panel" hidden>
-    <div class="note">
-      <h2>Hôtel des ventes : pas encore disponible</h2>
-      <p>L'API officielle de Blizzard ne publie pas encore les données « dynamiques » de WoW Forever : royaumes, hôtel des ventes et fiches de personnage.
-      Testé le 5 décembre 2026 : l'espace <code>dynamic-forever-eu</code> répond 404 et <code>dynamic-camelot-eu</code> 403.</p>
-      <p>Dès que Blizzard les ouvre, les prix pourront s'afficher ici. En attendant, l'onglet « Mon personnage » remplace la fiche perso grâce à l'export de l'addon.</p>
-    </div>
-  </section>
-
-  <section id="tab-more" class="panel">
-    <div id="moreApp"></div>
-  </section>
-
-  <section id="tab-about" class="panel">
-    <div class="note">
-      <h2>D'où viennent les données</h2>
-      <ul>
-        <li><b>Objets et disponibilité en jeu</b> : fichiers du jeu WoW Forever, via la base open source de
-          <a href="https://github.com/wowsims/forever" target="_blank" rel="noopener">WoWSims Forever</a> (mise à jour avec les correctifs du jeu, vérifiée chaque jour).
-          Pour chaque objet, elle déduit s'il est obtenable avec le contenu ouvert à partir de ses sources : butin, quêtes, artisanat, vendeurs, réputation.
-          Le butin des raids annoncés (Onyxia, Veilleurs d'Hyjal) apparaît à leur ouverture, le 10 décembre 2026 à 0 h 01 (heure de Paris). <span id="syncInfo"></span></li>
-        <li><b>API officielle Blizzard</b> (<code>static-forever-eu</code>) : noms français, effets « Équipé : » et liaison des objets. Elle ne suffit pas seule : son build (1.60.1.70399) est en retard sur le jeu, environ la moitié des objets y manquent (erreur 404), et son Journal d'aventure, qui listerait le contenu ouvert, est vide.</li>
-        <li><b>Poids des stats</b> : simulations WoWSims Forever publiées par
-          <a href="https://swingtimer.com/wow-forever/stat-weights/" target="_blank" rel="noopener">swingtimer.com</a>
-          (build 1.60.1.71139, calcul du 2026-12-03, 20 000 combats par build).</li>
-        <li><b>Conversions</b> : 14 points de critique = 1 % (vérifié avec l'API : les Gantelets diablosaures passent de « +1 % de critique » en Classic à 14 de critique dans Forever). 10 points de toucher = 1 % (vérifié de la même façon : le Talisman de perfidie de Prestor passe de « +1 % de toucher » à 10 de toucher).</li>
-        <li><b>Ensembles</b> : pièces d'après les fichiers du jeu ; bonus d'après l'API officielle Blizzard (texte français de chaque bonus), convertis en stats quand le texte est une stat simple (ex. « +20 à la force », « Améliore vos chances de toucher de 1,0 % » = 10 de toucher). Les bonus à effet sont affichés mais pas chiffrés.</li>
-        <li><b>Conversions officielles</b> (table gtCombatRatings des fichiers du jeu Forever, identique du niveau 1 au 60) : 1 % = 10 toucher, 14 critique, 10 hâte, 10 expertise, 12 esquive, 15 parade, 5 blocage.</li>
-        <li><b>Effets d'objets</b> (fichiers du jeu via WoWSims) : les effets qui donnent des stats sont comptés à leur valeur moyenne estimée — « Utiliser » = durée ÷ temps de recharge, procs à N par minute = 1 − e^(−N × durée). Les procs de dégâts et à chance fixe ne sont pas chiffrés. Case « Compter les effets estimés » pour les exclure.</li>
-        <li><b>Optimisation</b> : l'équipement optimal part du meilleur objet par emplacement puis teste tous les échanges et les ensembles de 2, 3, 4… pièces, et garde chaque changement qui augmente le score total (bonus d'ensemble compris).</li>
-        <li><b>Faction et race</b> : objets réservés à une faction d'après les fichiers du jeu (restriction de l'objet, ou vendeurs, quêtes et réputations d'une seule faction) ; races autorisées d'après l'API officielle ; liste des races et de leur faction d'après l'API officielle (dont les deux races Éolides). Traits raciaux qui changent la valeur des objets d'après les fichiers du jeu : Humain (Esprit ×1,1), Nain (+1 % de toucher), Elfe de la nuit (+1 % d'esquive).</li>
-        <li><b>Enchantements</b> : fichiers du jeu via WoWSims Forever (stats et disponibilité), noms français via l'API Blizzard. Le conseil choisit l'enchantement disponible qui apporte le plus selon les poids de ta spé ; les enchantements à effet (Croisé, Arme ardente…) ne se chiffrent pas en stats et sont listés à part.</li>
-        <li><b>Icônes</b> : serveur d'images officiel de Blizzard.</li>
-        <li><b>Règles du jeu</b> : 14 PA = 1 DPS d'arme, d'où un poids de 14 pour le DPS de l'arme (0 pour les druides farouches et les lanceurs de sorts).</li>
-      </ul>
-      <h2>Hôtel des ventes</h2>
-      <p>L'API officielle ne publie pas encore les prix de l'hôtel des ventes de WoW Forever. En jeu, le scan de l'hôtel des ventes de l'addon (<code>/wfo hv</code>) liste les améliorations en vente avec leur prix.</p>
-      <h2>Limites</h2>
-      <ul>
-        <li>Les effets « Équipé : » et « Utiliser : » écrits en texte (bijoux, procs) ne sont pas chiffrés ; ils sont affichés à part.</li>
-        <li>Les profils tank sont simulés pour la menace, pas pour la survie.</li>
-        <li>Le plafond de toucher est appliqué : le toucher hors équipement (talents, race) vient de ton personnage importé ; sans import, seul le bonus de race est compté.</li>
-        <li>Le filtre « ma classe peut porter » suit les règles d'armes et d'armures de Classic, que Forever semble conserver.</li>
-      </ul>
-    </div>
-  </section>
+  <h1>Ce site est fermé</h1>
+  <p>Le site compagnon de Forever Optimizer n'existe plus.</p>
+  <p>L'addon en jeu continue : il s'installe avec l'application CurseForge (version de jeu WoW Forever, recherche « Forever Optimizer »).</p>
 </main>
-<div id="sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-label="Fiche d'objet">
-  <div class="sheet-box">
-    <button id="sheetClose" class="sheet-x" type="button" aria-label="Fermer">✕</button>
-    <div id="sheetBody" class="sheet-body"></div>
-    <div class="sheet-nav">
-      <button id="sheetPrev" type="button" aria-label="Objet précédent">«</button>
-      <button id="sheetNext" type="button" aria-label="Objet suivant">»</button>
-    </div>
-  </div>
-</div>
-
-<footer>Données de jeu © Blizzard Entertainment. Site non officiel.</footer>
-<script src="app.js?v=29"></script>
-<script src="guild.js?v=31"></script>
-<script src="dungeons.js?v=27"></script>
-<script src="more.js?v=2"></script>
 </body>
 </html>

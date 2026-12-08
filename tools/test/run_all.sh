@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tous les tests : règles d'équipement (addon + site) puis scénarios Lua. Code de sortie 1 au moindre échec.
+# Tous les tests : règles d'équipement de l'addon, synchroniseur retiré, puis scénarios Lua. Code de sortie 1 au moindre échec.
 cd "$(dirname "$0")/../.." || exit 1
 # Python 3 : PYTHON si défini, sinon le premier qui fonctionne (sous Windows, « python3 » n'est souvent qu'un raccourci vers le Store)
 PY=${PYTHON:-}
