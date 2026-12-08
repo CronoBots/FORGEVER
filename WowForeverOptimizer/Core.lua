@@ -26,6 +26,13 @@ do
         all[fr] = en
         local f1, e1 = fr:sub(1, 1), en:sub(1, 1)
         local alt = f1:match("%u") and (f1:lower() .. fr:sub(2)) or (f1:match("%l") and (f1:upper() .. fr:sub(2)))
+        -- Initiale accentuée (é → É : 0xC3 0xA9 → 0xC3 0x89) : seule la variante majuscule sert (début de ligne)
+        local b1, b2 = fr:byte(1, 2)
+        if not alt and b1 == 195 and b2 and b2 >= 160 and b2 <= 190 and b2 ~= 183 then
+          alt = string.char(195, b2 - 32) .. fr:sub(3)
+          if PHRASES[alt] == nil then all[alt] = e1:upper() .. en:sub(2) end
+          alt = nil
+        end
         if alt and PHRASES[alt] == nil then
           all[alt] = f1:match("%u") and (e1:lower() .. en:sub(2)) or (e1:upper() .. en:sub(2))
         end
@@ -123,6 +130,39 @@ do
   function ns.TrAdd(tt, t, ...) return tt:AddLine(ns.Tr(t), ...) end
   function ns.TrAdd2(tt, a, b, ...) return tt:AddDoubleLine(ns.Tr(a), ns.Tr(b), ...) end
   function ns.TrTip(tt, t, ...) return tt:SetText(ns.Tr(t), ...) end
+end
+
+-- Début de ligne en majuscule (« niveau connu : 2 / 4 » → « Niveau connu : 2 / 4 ») : les couleurs et les icônes
+-- en tête sont sautées ; « iLvl » garde sa minuscule. Le reste de la ligne ne change pas.
+function ns.CapFirst(s)
+  if type(s) ~= "string" or s == "" then return s end
+  local i, n = 1, #s
+  while i <= n do
+    local c = s:sub(i, i)
+    if c == " " then i = i + 1
+    elseif c == "|" then
+      local nx = s:sub(i + 1, i + 1)
+      if nx == "c" then i = i + 10
+      elseif nx == "r" then i = i + 2
+      elseif nx == "T" or nx == "A" then
+        local _, e = s:find(nx == "T" and "|t" or "|a", i + 2, true)
+        if not e then return s end
+        i = e + 1
+      else return s end
+    else break end
+  end
+  if i > n then return s end
+  local b = s:byte(i)
+  if b >= 97 and b <= 122 then
+    if s:find("^iLvl", i) then return s end
+    return s:sub(1, i - 1) .. string.char(b - 32) .. s:sub(i + 1)
+  end
+  -- Minuscule accentuée (é, à, ç… : 0xC3 0xA0–0xBE) → majuscule (0xC3 0x80–0x9E)
+  local b2 = s:byte(i + 1)
+  if b == 195 and b2 and b2 >= 160 and b2 <= 190 and b2 ~= 183 then
+    return s:sub(1, i - 1) .. string.char(195, b2 - 32) .. s:sub(i + 2)
+  end
+  return s
 end
 
 function ns.Print(msg)

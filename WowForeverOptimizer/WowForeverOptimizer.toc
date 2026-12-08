@@ -4,7 +4,7 @@
 ## Author: Vincent
 ## Version: 3.9.2
 ## SavedVariables: WFO_DB
-## IconTexture: Interface\Icons\INV_Misc_Gear_01
+## IconTexture: Interface\AddOns\WowForeverOptimizer\Media\logo
 ## AddonCompartmentFunc: WFO_OnCompartmentClick
 ## X-License: GPL-3.0-or-later
 ## X-Curse-Project-ID: 1856932

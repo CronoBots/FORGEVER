@@ -4,6 +4,8 @@ local ADDON, ns = ...
 -- Maj + clic = analyse dans le chat. Se déplace autour de la minimap en le faisant glisser.
 
 local RADIUS_PAD = 10
+-- Logo de l'addon : Media\logo.tga, 64 × 64, rond (fond transparent)
+ns.LOGO = "Interface\\AddOns\\WowForeverOptimizer\\Media\\logo"
 
 local function place(button)
   local angle = math.rad(ns.db.minimap.angle or 210)
@@ -32,10 +34,12 @@ function ns:InitMinimap()
   b:RegisterForDrag("LeftButton")
   b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
+  -- Logo du projet (le même que sur CurseForge), déjà rond : il remplit l'anneau sans coins qui dépassent
   local icon = b:CreateTexture(nil, "BACKGROUND")
-  icon:SetTexture("Interface\\Icons\\INV_Misc_Gear_01")
-  icon:SetSize(20, 20)
+  icon:SetTexture(ns.LOGO)
+  icon:SetSize(21, 21)
   icon:SetPoint("CENTER", 0, 1)
+  b.icon = icon
   local border = b:CreateTexture(nil, "OVERLAY")
   border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
   border:SetSize(53, 53)

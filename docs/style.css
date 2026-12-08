@@ -320,6 +320,9 @@ body.noscroll { overflow: hidden; }
 .g-row .n { font-weight: 600; }
 .g-row .s { color: var(--muted); font-size: 13px; }
 .g-row .r { text-align: right; font-size: 13px; white-space: nowrap; }
+/* Grade et iLvl mis en avant (liste des membres) */
+.g-row .g-rank { margin-left: 6px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 9px; font-size: 12px; font-weight: 600; color: var(--text); background: var(--panel2); }
+.g-row .g-ilvl { color: var(--accent); font-size: 14px; }
 .g-av { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 2px solid; display: grid; place-items: center; font-weight: 700; background: var(--panel2); }
 .g-filter { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .g-filter input, .g-filter select { flex: 1; min-width: 180px; }

@@ -22,7 +22,7 @@ ns:ShowHub("guild")
 local hidden = ns._GuildTabList("members")
 local nMox, nGl, sub = 0, 0, ""
 for _, r in ipairs(hidden) do if r.title == "Mox" then nMox = nMox + 1; sub = r.sub end; if r.title == "Glaras" then nGl = nGl + 1 end end
-check("rerolls masqués : Mox seul, « +1 perso » sur sa ligne", nMox == 1 and nGl == 0 and sub:find("+1 perso", 1, true) ~= nil)
+check("rerolls masqués : Mox seul, « reroll de Glaras » sur sa ligne, sans « +1 »", nMox == 1 and nGl == 0 and sub:find("reroll de Glaras", 1, true) ~= nil and not sub:find("+1", 1, true))
 check("niveau affiché même au maximum : « Niv 60 » sur la ligne de Mox", sub:find("Niv 60", 1, true) ~= nil)
 ns.db.gShowAlts = true
 local list = ns._GuildTabList and ns._GuildTabList("members")

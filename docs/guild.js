@@ -467,9 +467,9 @@ function gMembersHtml() {
       const profs = m.profs.filter((x) => !["Cuisine", "Secourisme", "Pêche"].includes(x.n)).map((x) => `${esc(x.n)} ${x.r}${x.s ? ` (${esc(x.s)})` : ""}`).join(", ");
       const att = [...m.att].filter((c) => c === "1").length;
       return `<button type="button" class="g-row" data-member="${esc(m.name)}"><div class="g-av" style="border-color:${cc}">${esc(gshort(m.name)[0] || "?")}</div><div class="g-mid">
-        <div class="n" style="color:${cc}">${esc(gshort(m.name))}${m.rank ? ` <span class="meta">· ${esc(m.rank)}</span>` : ""}</div>
-        <div class="s">${m.level} · ${esc(m.spec || cn)} · ${GROLE[m.role] || ""}${profs ? "<br>" + profs : ""}${p.alts.length ? `<br>Rerolls : ${p.alts.map((a) => `<span style="color:${gcls(a.class)[1]}">${esc(gshort(a.name))}</span> ${a.level}`).join(", ")}` : ""}</div></div>
-        <div class="r">iLvl ${fmt(m.ilvl, 1)}<br><span class="meta">${Math.round(m.pct)} % · 🔑 ${att}</span></div></button>`;
+        <div class="n" style="color:${cc}">${esc(gshort(m.name))}${m.rank ? ` <span class="g-rank">${esc(m.rank)}</span>` : ""}</div>
+        <div class="s">Niv ${m.level} · ${esc(m.spec || cn)} · ${GROLE[m.role] || ""}${profs ? " · " + profs : ""}${p.alts.length ? ` · +${p.alts.length} reroll${p.alts.length > 1 ? "s" : ""} (${p.alts.map((a) => `<span style="color:${gcls(a.class)[1]}">${esc(gshort(a.name))}</span> ${a.level}`).join(", ")})` : ""}</div></div>
+        <div class="r"><b class="g-ilvl">iLvl ${fmt(m.ilvl, 1)}</b><br><span class="meta">${Math.round(m.pct)} % · 🔑 ${att}</span></div></button>`;
     }).join("")}</div></div>`;
 }
 function gOpenMember(name) {

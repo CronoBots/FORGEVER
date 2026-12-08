@@ -78,7 +78,7 @@ check("16 objets portés affichés", items == 16)
 print("   arme : " .. clean(weapon and weapon.sub._text))
 check("arme : emplacement et enchantement", weapon and clean(weapon.sub._text):find("Main droite", 1, true) and not clean(weapon.sub._text):find("sans enchantement", 1, true)
   and weapon.data.hyper == "item:279910:2646")
-check("JcJ : 3 074 victoires, Légionnaire rang 8", hk == "3 074" and rank == "Légionnaire / rang 8")
+check("JcJ : 3 074 victoires, Légionnaire rang 8 (majuscule en début de ligne)", hk == "3 074" and rank == "Légionnaire / Rang 8")
 check("sections Équipement, Métiers, JcJ, Harmonisations", table.concat(sheetHeads, ","):find("Équipement,Métiers,JcJ,Harmonisations", 1, true) ~= nil)
 -- Membre sans l'addon : fiche réduite
 WFOHubFrame.gMember = "Sansaddon-Hurlesang"; ns:ShowHub("guild")

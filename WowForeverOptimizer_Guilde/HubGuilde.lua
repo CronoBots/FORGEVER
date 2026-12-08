@@ -386,6 +386,7 @@ GUILD_TABS.members = function()
         _parts = parts, _profs = profs, _old = old and pver or nil,
         sub = "",
         right = hr.ilvl and string.format("iLvl %.1f", hr.ilvl) or "—", right2 = hrr.rank or rr.rank or "",
+        rightColor = hr.ilvl and "accent" or nil, right2Strong = true,
         online = online, offline = not online,
         pct = hr.pct, onClick = function() openSheet(head) end,
         _name = ns.ShortName(head), _ilvl = hr.ilvl or 0, _lvl = hr.level or 0, _rank = rr.rankIndex or 99, _on = online,
@@ -404,10 +405,12 @@ GUILD_TABS.members = function()
       -- Rerolls masqués (réglage de la barre) : sauf si la recherche vise l'un d'eux
       local q2 = hub.query and ns.Fold(hub.query) or ""
       local wanted = q2 ~= "" and not ns.Fold(head):find(q2, 1, true)
+      local nAlts = 0
       if #others > 0 and not (ns.db and ns.db.gShowAlts) and not wanted then
         local names = {}
         for _, n in ipairs(others) do names[#names + 1] = ns.ShortName(n) .. (n == p.main and " (principal)" or "") end
-        table.insert(row._parts, "|cff9a9a9a+" .. #others .. " personnage" .. (#others > 1 and "s" or "") .. "|r")
+        -- Nombre de rerolls (le principal, déjà nommé par « reroll de … », n'est pas compté)
+        nAlts = #others - (head ~= p.main and 1 or 0)
         table.insert(row.tipLines, #row.tipLines, "Autres personnages : " .. table.concat(names, ", ") .. " (bouton « Afficher les rerolls »)")
         others = {}
       end
@@ -417,11 +420,13 @@ GUILD_TABS.members = function()
         local role = n == p.main and "Personnage principal" or ("Reroll de " .. ns.ShortName(p.main))
         row._alts[#row._alts + 1] = { indent = 24, title = ns.ShortName(n), titleColor = classColor(m.class), icon = ns.SpecIcon(m) or classIcon(m.class),
           sub = string.format("%s · Niv %s · %s · %s", role, m.level or "?", ns.SpecLine(m) or className(m.class), ns.RoleText(m.role or "D")),
-          right = m.ilvl and string.format("iLvl %.1f", m.ilvl) or "", right2 = ra.rank or "",
+          right = m.ilvl and string.format("iLvl %.1f", m.ilvl) or "", right2 = ra.rank or "", rightColor = m.ilvl and "accent" or nil, right2Strong = true,
           online = false, offline = true, pct = m.pct, onClick = function() openSheet(n) end,
           tipLines = { role, "Version de l'addon : " .. (m.ver or "?"), "Clic : sa fiche" } }
       end
       if #row._profs > 0 then row._parts[#row._parts + 1] = table.concat(row._profs, ", ") end
+      -- « +1 reroll » juste avant l'avis de mise à jour
+      if nAlts > 0 then row._parts[#row._parts + 1] = "|cff9a9a9a+" .. nAlts .. " reroll" .. (nAlts > 1 and "s" or "") .. "|r" end
       if row._old then row._parts[#row._parts + 1] = "|cffff9933addon " .. row._old .. " à mettre à jour|r" end
       row.sub = table.concat(row._parts, " · ")
       list[#list + 1] = row
@@ -455,7 +460,7 @@ GUILD_TABS.members = function()
       if #gp > 0 then wparts[#wparts + 1] = table.concat(gp, ", ") end
       without[#without + 1] = { title = ns.ShortName(name), titleColor = classColor(r.class), icon = classIcon(r.class),
         sub = table.concat(wparts, " · "),
-        right = "—", right2 = r.rank or "", online = r.online and true or false, offline = not r.online,
+        right = "—", right2 = r.rank or "", right2Strong = true, online = r.online and true or false, offline = not r.online,
         onClick = function() openSheet(name) end,
         _name = ns.ShortName(name), _ilvl = -1, _lvl = r.level or 0, _rank = r.rankIndex or 99, _on = r.online and true or false }
     end
@@ -780,17 +785,30 @@ GUILD_TABS.crafts = function()
       local ws = byProf[prof]
       table.sort(ws, function(a, b) if (a.r or 0) ~= (b.r or 0) then return (a.r or 0) > (b.r or 0) end return a.name < b.name end)
       local maxed, known, specs = 0, 0, {}
+      local mostN, most = 0, {}
       for _, w in ipairs(ws) do
         if (w.r or 0) >= 300 then maxed = maxed + 1 end
         if (w.r or 0) > 1 then known = known + 1 end
         if ns.isStr(w.s) and w.s ~= "" then specs[w.s] = (specs[w.s] or 0) + 1 end
+        local nr = 0
+        if ns.isStr(w.recipes) then for _ in w.recipes:gmatch("[^,]+") do nr = nr + 1 end end
+        if nr > mostN then mostN, most = nr, { w.name } elseif nr > 0 and nr == mostN then most[#most + 1] = w.name end
       end
       local sp = {}
       for k, n in pairs(specs) do sp[#sp + 1] = "|cffffd100" .. k .. "|r" .. (n > 1 and (" ×" .. n) or "") end
       table.sort(sp)
-      local top = ws[1] and (ws[1].r or 0) > 1 and ("meilleur : " .. ns.ShortName(ws[1].name) .. " " .. ws[1].r) or nil
+      -- Qui connaît le plus de recettes (ex aequo : deux noms, puis « +N ») ; sans recettes connues (récolte),
+      -- le niveau le plus haut, seulement si personne n'est au maximum
+      local top
+      if mostN > 0 then
+        local names = {}
+        for i = 1, math.min(2, #most) do names[i] = ns.ShortName(most[i]) end
+        top = "le plus de recettes : " .. table.concat(names, ", ") .. (#most > 2 and (" +" .. (#most - 2)) or "") .. " (" .. mostN .. ")"
+      elseif maxed == 0 and ws[1] and (ws[1].r or 0) > 1 then
+        top = "niveau le plus haut : " .. ns.ShortName(ws[1].name) .. " (" .. ws[1].r .. ")"
+      end
       local parts = {}
-      if maxed > 0 then parts[#parts + 1] = "|cff4dff66" .. maxed .. " au maximum|r" end
+      if maxed > 0 then parts[#parts + 1] = "|cff4dff66" .. maxed .. " membre" .. (maxed > 1 and "s" or "") .. " au maximum|r" end
       if top then parts[#parts + 1] = top end
       if #sp > 0 then parts[#parts + 1] = table.concat(sp, ", ") end
       if known < #ws then parts[#parts + 1] = "|cff9a9a9aniveau connu : " .. known .. " / " .. #ws .. "|r" end

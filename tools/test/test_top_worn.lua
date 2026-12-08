@@ -11,7 +11,7 @@ local function rows()
 end
 local worn, more = 0, nil
 for _, r in ipairs(rows()) do
-  if clean(r.sub._text):find("porté") then worn = worn + 1 end
+  if clean(r.sub._text):find("[Pp]orté") then worn = worn + 1 end
   if clean(r.name._text):find("^Voir ") and not more then more = r end
 end
 print("pièces portées affichées :", worn)

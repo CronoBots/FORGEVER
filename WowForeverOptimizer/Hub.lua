@@ -842,7 +842,7 @@ local function fillRow(r, d)
   local plain = d.title and not d.id
   local qc = plain and s.border or (QCOLOR[q or 1] or QCOLOR[1])
   r.iconBorder:SetVertexColor(qc[1], qc[2], qc[3], 1)
-  local sub = d.sub or ""
+  local sub = ns.CapFirst(d.sub or "")
   r.sub:SetText(sub); r.sub:SetTextColor(rgb(s.muted))
   -- Sans sous-titre, le nom est centré verticalement
   r.name:ClearAllPoints()
@@ -854,9 +854,13 @@ local function fillRow(r, d)
   else
     r.switch:Hide()
     r.right:SetText(d.right or "")
-    if d.rightColor then r.right:SetTextColor(unpack(d.rightColor)) else r.right:SetTextColor(rgb(s.text)) end
-    r.right2:SetText((type(d.right2) == "function" and d.right2() or d.right2) or "")
-    r.right2:SetTextColor(rgb(s.muted))
+    if d.rightColor == "accent" then r.right:SetTextColor(rgb(accent()))
+    elseif d.rightColor then r.right:SetTextColor(unpack(d.rightColor)) else r.right:SetTextColor(rgb(s.text)) end
+    r.right2:SetText(ns.CapFirst((type(d.right2) == "function" and d.right2() or d.right2) or ""))
+    -- Deuxième valeur mise en avant (ex. : grade de guilde) : texte clair et plus gras au lieu du gris
+    local kind2 = d.right2Strong and "medium" or "regular"
+    if allTexts[r.right2] and allTexts[r.right2][1] ~= kind2 then setFont(r.right2, kind2, 11); allTexts[r.right2][1] = kind2 end
+    r.right2:SetTextColor(rgb(d.right2Strong and s.text or s.muted))
   end
   local w = r:GetWidth()
   w = (ns.isNum(w) and w > 0) and w or (BODY_W - 20)
@@ -2642,7 +2646,7 @@ local function showBoard(groups, emptyText, top)
     c.box:SetColors(s.panel, s.border)
     c.icon:SetTexture(g.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
     c.title:SetText(g.title or ""); c.title:SetTextColor(rgb(g.color or s.text)); c.title:SetWidth(cw - 90)
-    c.sub:SetText(g.sub or ""); c.sub:SetTextColor(rgb(s.muted)); c.sub:SetWidth(cw - 50)
+    c.sub:SetText(ns.CapFirst(g.sub or "")); c.sub:SetTextColor(rgb(s.muted)); c.sub:SetWidth(cw - 50)
     c.count:Set(tostring(g.count or #(g.names or {})), g.color or a)
     c.line:SetVertexColor(1, 1, 1, 0.07)
     for _, r in ipairs(c.rows) do r:Hide() end

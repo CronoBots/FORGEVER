@@ -21,6 +21,11 @@ local tl = ns.Tr(link)
 check("lien : vrai lien, nom anglais", tl:find("|Hitem:18686::::::::60:::::|h[", 1, true) ~= nil and tl:find("Bone Golem Shoulders", 1, true) ~= nil)
 ns.Print("Sacs triés")
 check("chat traduit", CHAT[#CHAT]:find("Bags sorted", 1, true) ~= nil)
+-- Début de ligne mis en majuscule (ns.CapFirst) : la phrase est quand même traduite, avec sa majuscule
+check("majuscule de début de ligne : traduite", ns.Tr(ns.CapFirst("niveau le plus haut : Gus (117)")) == "Highest skill: Gus (117)")
+check("majuscule accentuée : traduite", ns.Tr(ns.CapFirst("éditer les poids")) == "Edit the weights")
+check("artisans : membres au maximum", ns.Tr("3 membres au maximum · le plus de recettes : Ana (3)") == "3 members at max skill · most recipes: Ana (3)")
+check("membres : « +2 rerolls »", ns.Tr("+2 rerolls") == "+2 alts")
 local lines = {}
 local tt = { AddLine = function(_, t) lines[#lines + 1] = t end, AddDoubleLine = function(_, a, b) lines[#lines + 1] = a .. "|" .. b end }
 ns.TrAdd(tt, "Clic : détail"); ns.TrAdd2(tt, "Rang", "Hôtel des ventes")

@@ -741,7 +741,7 @@ function capsHtml(cfg, profKey) {
     const kind = { melee: "mêlée", ranged: "distance", spell: "sorts" }[p.hit];
     const state = h > cap + 0.05 ? `<span class="warnc">+${fmt(h - cap, 1)} % au-delà, perdus</span>` : h >= cap - 0.05 ? `<span class="up">✓ atteint</span>`
       : `<span class="down">il manque ${fmt(cap - h, 1)} % (${Math.ceil((cap - h) * RATING_PER_PCT.HIT)} de score de toucher)</span>`;
-    const parts = `équipement ${fmt(t.HIT, 1)} %${bh.v ? ` + ${bh.src === "race" ? "race" : "talents et race"} ${fmt(bh.v, 1)} %` : ""}`;
+    const parts = `Équipement ${fmt(t.HIT, 1)} %${bh.v ? ` + ${bh.src === "race" ? "race" : "talents et race"} ${fmt(bh.v, 1)} %` : ""}`;
     // Sous le plafond : l'échange le moins coûteux qui l'atteint, avec ce qu'il coûte au score
     let fill = "";
     if (h < cap - 0.05) {
@@ -1099,7 +1099,7 @@ function renderBest() {
   $("#bestList").innerHTML = `<div class="card summary">
       ${dollHtml("best", res.cfg, {
         title: "Équipement optimal", subtitle: esc(profile().name),
-        kpis: `<div class="dkpi"><span>Score</span><b>${fmt(res.score, 0)}</b></div><div class="dkpi"><span>dont ensembles</span><b>${fmt(setPts, 0)}</b></div><div class="dkpi"><span>iLvl moyen</span><b>${ilvls.length ? fmt(ilvls.reduce((a, b) => a + b, 0) / ilvls.length, 1) : "—"}</b></div>`,
+        kpis: `<div class="dkpi"><span>Score</span><b>${fmt(res.score, 0)}</b></div><div class="dkpi"><span>Dont ensembles</span><b>${fmt(setPts, 0)}</b></div><div class="dkpi"><span>iLvl moyen</span><b>${ilvls.length ? fmt(ilvls.reduce((a, b) => a + b, 0) / ilvls.length, 1) : "—"}</b></div>`,
         extra, worn: res.counts,
       })}
       <p class="meta center">Touche un objet pour voir sa fiche.</p>
