@@ -160,6 +160,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     ns:InitDB()
   elseif event == "PLAYER_LOGIN" then
     if not ns.db then ns:InitDB() end
+    ns:RefreshCharKey()
     ns:InitTooltip()
     ns:InitOptions()
     ns:InitMinimap()

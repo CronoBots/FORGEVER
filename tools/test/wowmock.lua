@@ -75,7 +75,7 @@ end
 -- Joueur
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 function UnitClass() return "Chasseur", PLAYER.class end
-function UnitName() return PLAYER.name end
+function UnitName() return PLAYER.name, PLAYER.surname end
 function UnitLevel() return PLAYER.level end
 function UnitFactionGroup() return PLAYER.faction end
 function UnitRace() return "Orc", "Orc", 2 end

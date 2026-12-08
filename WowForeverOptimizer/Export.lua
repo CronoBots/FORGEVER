@@ -25,7 +25,7 @@ function ns:BuildExportString()
       bags[#bags + 1] = tostring(it.itemID)
     end
   end
-  local name = (UnitName("player") or "?"):gsub("[|]", "")
+  local name = ((ns.PlayerFullName and ns:PlayerFullName()) or UnitName("player") or "?"):gsub("[|]", "")
   local _, _, raceID = UnitRace("player")
   -- Toucher hors équipement (talents, race), lu sur le personnage : « mêlée/distance/sorts » en %
   local function mod(f) if not f then return 0 end local ok, m = pcall(f); return (ok and type(m) == "number" and m > 0 and m < 30) and m or 0 end
@@ -246,7 +246,7 @@ function ns:WriteSync()
   if not db then return end
   db.syncChars = db.syncChars or {}
   local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName() or ""):gsub("[%s%-]", "")
-  local full = (UnitName("player") or "?") .. (realm ~= "" and ("-" .. realm) or "")
+  local full = ((ns.PlayerFullName and ns:PlayerFullName()) or UnitName("player") or "?") .. (realm ~= "" and ("-" .. realm) or "")
   -- Même nom que dans la liste de la guilde (prénom + nom sur Forever), pour que le site relie les deux
   if IsInGuild and IsInGuild() and ns.GuildMe then local okM, m = pcall(ns.GuildMe); if okM and ns.isStr(m) then full = m end end
   -- Une seule entrée par personnage : nom complet lu → l'ancienne entrée au prénom seul est retirée ; nom complet

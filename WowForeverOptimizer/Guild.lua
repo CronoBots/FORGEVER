@@ -216,11 +216,14 @@ function ns.ShortName(full)
   if n and r == realm() then return n end
   return full
 end
--- Ton nom tel que la guilde le voit (prénom + nom sur Forever) : retrouvé dans la liste de la guilde
+-- Ton nom tel que la guilde le voit (prénom + nom sur Forever) : lu directement (UnitName rend aussi le nom de
+-- famille sur Forever), sinon retrouvé dans la liste de la guilde
 local meCache, meFirst
 local function me()
   local first = UnitName("player")
   if not first then return nil end
+  local own = ns.PlayerFullName and ns:PlayerFullName()
+  if ns.isStr(own) and own:find(" ", 1, true) then return fullName(own) end
   if meCache and meFirst == first and GetNumGuildMembers and GetGuildRosterInfo then
     -- Toujours dans la liste de la guilde ? (sinon on cherche à nouveau)
     for i = 1, GetNumGuildMembers() or 0 do

@@ -1512,7 +1512,7 @@ local function updateArmory()
   local spec = (ns:GetProfile() or {}).name or ""
   local dash = spec:find(" – ", 1, true)
   if dash then spec = spec:sub(dash + #" – ") end
-  a.header:SetText(string.format("|cffffd100%s|r  |cffb0b0b0Niveau %d  ·  %s|r", UnitName("player") or "", UnitLevel("player") or 0, spec))
+  a.header:SetText(string.format("|cffffd100%s|r  |cffb0b0b0Niveau %d  ·  %s|r", ns:PlayerFullName() or "", UnitLevel("player") or 0, spec))
   -- Page rouverte : personnage de face, sans zoom (un coup de molette en faisant défiler la page le zoomait),
   -- remis à zéro AVANT de poser la caméra (sinon le gros plan d'avant restait)
   if hub.armoryReset then
@@ -2785,14 +2785,14 @@ function ns:ShowHub(page)
   placeList(LIST_TOP)
   local profile = self:GetProfile()
   if guildSide() then
-    hub.subtitle:SetText((UnitName("player") or "") .. "  ·  " .. ((GetGuildInfo and GetGuildInfo("player")) or "sans guilde"))
+    hub.subtitle:SetText((self:PlayerFullName() or "") .. "  ·  " .. ((GetGuildInfo and GetGuildInfo("player")) or "sans guilde"))
     hub.specButton:Hide()
     hub.profileText:SetText("")
     for k, fb in ipairs(hub.footerButtons) do if k < #hub.footerButtons then fb:Hide() else fb:Show() end end
     local last = hub.footerButtons[#hub.footerButtons]
     if last then last:ClearAllPoints(); last:SetPoint("LEFT", PAD - 10, 0) end
   else
-    hub.subtitle:SetText(UnitName("player") or "")
+    hub.subtitle:SetText(self:PlayerFullName() or "")
     hub.specButton:Update(self:SpecState())
     hub.specButton:Show()
     hub.profileText:SetText("Profil : " .. profile.name)

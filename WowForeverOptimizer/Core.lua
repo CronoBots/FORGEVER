@@ -390,7 +390,61 @@ function ns:InitDB()
   end
   self.db = db
   self.opts = db.opts
-  self.charKey = (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+  self.charKey = nil
+  self:RefreshCharKey()
+end
+
+-- Nom du personnage connecté. Sur Forever, UnitName rend le prénom puis le nom de famille (à la place du
+-- royaume des autres versions du jeu) : warcraft.wiki.gg, API UnitName (forever 1.60.1). Le nom de famille est
+-- gardé pour ce personnage (GUID) : sa clé ne change plus d'une connexion à l'autre, même s'il arrive tard.
+function ns:PlayerFullName()
+  local first, last = UnitName("player")
+  if not isStr(first) or first == "" then return nil end
+  local db = self.db
+  local guid = UnitGUID and UnitGUID("player")
+  if isStr(last) and last ~= "" then
+    if db and isStr(guid) then db.surnames = db.surnames or {}; db.surnames[guid] = last end
+  elseif db and db.surnames and isStr(guid) then
+    last = db.surnames[guid]
+  end
+  return (isStr(last) and last ~= "") and (first .. " " .. last) or first
+end
+
+-- Clé d'un personnage passée du prénom seul (« Drakotan- ») au nom complet (« Drakotan Hurlesang- ») : ses données
+-- suivent, une fois (tables de la sauvegarde rangées par personnage, jeux de talents « #2 » compris, et artisans
+-- des recettes). Déjà là sous le nom complet : on garde celles-là.
+function ns:MigrateCharKey(old, new)
+  local db = self.db
+  if not (db and isStr(old) and isStr(new) and old ~= new) then return 0 end
+  local moved = 0
+  local function move(t, a, b)
+    if type(t) ~= "table" or t[a] == nil then return end
+    if t[b] == nil then t[b] = t[a] end
+    t[a] = nil
+    moved = moved + 1
+  end
+  for name, t in pairs(db) do
+    if type(t) == "table" and name ~= "guild" and name ~= "gchars" and name ~= "syncChars" then
+      move(t, old, new)
+      move(t, old .. "#2", new .. "#2")
+    end
+  end
+  for _, c in pairs(db.crafts or {}) do if type(c) == "table" then move(c.by, old, new) end end
+  return moved
+end
+
+-- Clé du personnage : « Prénom Nom-Royaume » (royaume vide sur Forever). Nom de famille pas encore lu au
+-- chargement : relu à la connexion, et les données gardées au prénom seul suivent.
+function ns:RefreshCharKey()
+  local realm = (GetRealmName and GetRealmName()) or "?"
+  local first = UnitName("player") or "?"
+  local key = (self:PlayerFullName() or first) .. "-" .. realm
+  local old = self.charKey
+  if old == key then return key end
+  self:MigrateCharKey(old or (first .. "-" .. realm), key)
+  self.charKey = key
+  if old and self.InvalidateCaches then pcall(self.InvalidateCaches, self, "profil") end
+  return key
 end
 
 function ns:Opt(name) return self.opts and self.opts[name] end

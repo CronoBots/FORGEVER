@@ -353,9 +353,10 @@ function ns:GroupMembersWithAddon()
   for i = 1, n do
     local u = (raid and "raid" or "party") .. i
     if UnitExists and UnitExists(u) and not (UnitIsUnit and UnitIsUnit(u, "player")) then
-      local nm = UnitName(u)
+      local nm, sur = UnitName(u)
       if ns.isStr(nm) then
-        local full = ns.GuildFullName and ns.GuildFullName(nm)
+        -- Forever : UnitName rend aussi le nom de famille (warcraft.wiki.gg, API UnitName)
+        local full = ns.GuildFullName and ns.GuildFullName((ns.isStr(sur) and sur ~= "") and (nm .. " " .. sur) or nm)
         local rec = full and members[full]
         if not rec then
           -- Forever : UnitName peut ne donner que le prénom ; la guilde a « Prénom Nom »
