@@ -12,7 +12,7 @@ local Frame = {}
 Frame.__index = function(self, k)
   local v = rawget(Frame, k)
   if v then return v end
-  if k == "Text" or k == "TitleText" or k == "isFallback" or k == "WFOArrow" or k == "WFOIlvl" or k == "WFOEnch" or k == "WFOLock" or k == "WFOPip" or k == "size" or k == "EnumerateValidItems" or k == "GetBagID" or k == "SetupMenu" or k == "GenerateMenu" or k == "rewardsFrame" or k == "grid" or k == "searchBox" or k == "gquery" or k == "gtab" or k == "names" or k == "data" or k == "active" or k == "filterSlot" or k == "category" or k == "page" or k == "label" or k == "SetBackdrop" or k == "SetEnabled" or k == "query" or k == "lookMine" or k == "tmogView" or k == "tmogSel" or k == "tmogFilter" then return nil end
+  if k == "Text" or k == "TitleText" or k == "isFallback" or k == "WFOArrow" or k == "WFOIlvl" or k == "WFOEnch" or k == "WFOLock" or k == "WFOPip" or k == "size" or k == "EnumerateValidItems" or k == "GetBagID" or k == "SetupMenu" or k == "GenerateMenu" or k == "rewardsFrame" or k == "grid" or k == "searchBox" or k == "gquery" or k == "gtab" or k == "names" or k == "data" or k == "active" or k == "filterSlot" or k == "category" or k == "page" or k == "label" or k == "SetBackdrop" or k == "SetEnabled" or k == "query" or k == "lookMine" or k == "tmogView" or k == "tmogSel" or k == "tmogFilter" or k == "tmogType" then return nil end
   if k:match("^Get") or k:match("^Is") then return function() return 0 end end
   return function(s) return s end
 end

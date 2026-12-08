@@ -2625,7 +2625,7 @@ PAGE_FUNCS.settings = function()
     { "Sources des données", "Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "")
       .. " · expertise : préréglages WoWSims Forever" .. " (2026-12-08)" },
     { "Classement des objets", "en tête de chaque emplacement, l'objet mis en premier par le plus grand nombre des 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear) ; variantes que les guides ne traitent pas : set simulé par WoWSims Forever ; ensuite, poids de stats" },
-    { "Transmogrification", "sets et pièces lus dans la garde-robe du jeu, ceux de Wowhead Forever (wowhead.com/forever/transmog-sets) : ta classe, ton camp, les apparences que tu as collectées" },
+    { "Transmogrification", "sets et pièces lus dans la garde-robe du jeu, ceux de Wowhead Forever (wowhead.com/forever/transmog-sets) : les types d'armure que ta classe peut porter, ton camp, les apparences que tu as collectées ; règle du matériau (même type d'armure que la pièce portée à l'emplacement) : method.gg, warcrafttavern.com" },
     { "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal" },
   }
   for _, h in ipairs(help) do
