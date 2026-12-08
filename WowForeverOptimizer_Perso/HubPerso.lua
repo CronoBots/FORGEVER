@@ -174,22 +174,31 @@ local function openSlotMenu(anchor)
   slotMenu:Show()
 end
 
+-- Deux vues d'une même page : ce qui t'améliore par rapport à ce que tu portes, et le classement de chaque emplacement
+local function upViewTabs()
+  local top = hub.upView == "top"
+  toolButton(1, "Pour moi", 70, function() hub.upView = "mine"; resetScroll(); ns:ShowHub("upgrades") end, not top)
+  toolButton(2, "Classement par emplacement", 190, function() hub.upView = "top"; resetScroll(); ns:ShowHub("upgrades") end, top)
+end
+local topPage
 PAGE_FUNCS.upgrades = function()
+  if hub.upView == "top" and topPage then return topPage() end
   hub.category = hub.category or "all"
   local slotFilter = hub.filterSlot
   hub.pageTitle:SetText("Améliorations")
   hub.pageSub:SetText((slotFilter and ("Emplacement : " .. (ns.SLOT_NAMES[slotFilter] or "") .. " · ") or "") ..
-    "De la plus forte à la plus faible, pour ta classe, ta faction et ton niveau.")
+    "Ce qui t'améliore, du plus fort au plus faible. « Classement par emplacement » : les meilleurs objets du jeu.")
   clearToolbar()
+  upViewTabs()
   for i, c in ipairs(CATEGORIES) do
-    toolButton(i, c[2], c[1] == "all" and 44 or (#c[2] * 7 + 16), function() hub.category = c[1]; resetScroll(); ns:ShowHub("upgrades") end, hub.category == c[1])
+    toolButton(i + 2, c[2], c[1] == "all" and 44 or (#c[2] * 7 + 16), function() hub.category = c[1]; resetScroll(); ns:ShowHub("upgrades") end, hub.category == c[1])
   end
   -- Emplacement : tous, ou un seul (liste déroulante)
   local slotLabel = "tous"
   if slotFilter then
     for _, g in ipairs(ns.ITEM_GROUPS) do for _, sl in ipairs(g.slots) do if sl == slotFilter then slotLabel = GROUP_LABEL[g.key] or slotLabel end end end
   end
-  toolButton(#CATEGORIES + 1, "Emplacement : " .. slotLabel, 150, function(self) openSlotMenu(self) end)
+  toolButton(#CATEGORIES + 3, "Emplacement : " .. slotLabel, 150, function(self) openSlotMenu(self) end)
   local list = {}
   local wantSlots
   local slotSet
@@ -236,7 +245,7 @@ end
 
 -- Top équipement : les meilleurs objets du jeu par emplacement pour une spé (même classement que l'infobulle),
 -- 5 par emplacement puis « Voir plus » jusqu'à la liste complète ; tes pièces portées avec leur rang
-PAGE_FUNCS.top = function()
+topPage = function()
   local keys = ns:ClassProfileKeys()
   local key = hub.topSpec
   local valid = false
@@ -244,20 +253,21 @@ PAGE_FUNCS.top = function()
   if not valid then key = ns:GetProfileKey(); hub.topSpec = nil end
   local prof = ns.PROFILES[key] or {}
   local specName = ns.isStr(prof.name) and (prof.name:match("–%s*(.+)$") or prof.name) or ""
-  hub.pageTitle:SetText("Top équipement")
-  hub.pageSub:SetText("Les meilleurs objets que tu peux obtenir, par emplacement, pour " .. specName ..
-    ". Même classement que l'infobulle ; tes pièces portées apparaissent avec leur rang.")
+  hub.pageTitle:SetText("Améliorations")
+  hub.pageSub:SetText("Classement des objets que tu peux obtenir, par emplacement, pour " .. specName ..
+    " (même rang que l'infobulle). Tes pièces portées y figurent avec leur rang.")
   clearToolbar()
+  upViewTabs()
   local entries = {}
   for _, k in ipairs(keys) do
     local pr = ns.PROFILES[k]
     entries[#entries + 1] = { k, ((pr.name:match("–%s*(.+)$")) or pr.name) .. (k == ns:GetProfileKey() and " (ta spé)" or "") }
   end
-  toolButton(1, "Spé : " .. specName, math.max(150, #specName * 7 + 50), function(self)
-    openChoiceMenu(self, entries, function(v) hub.topSpec = v; resetScroll(); ns:ShowHub("top") end)
+  toolButton(3, "Spé : " .. specName, math.max(150, #specName * 7 + 50), function(self)
+    openChoiceMenu(self, entries, function(v) hub.topSpec = v; resetScroll(); ns:ShowHub("upgrades") end)
   end)
   if type(hub.topMore) ~= "table" then hub.topMore = {} end
-  toolButton(2, "Tout replier", 100, function() hub.topMore = {}; ns:ShowHub("top") end)
+  toolButton(4, "Tout replier", 100, function() hub.topMore = {}; ns:ShowHub("upgrades") end)
   -- Pièces portées, rangées par groupe de classement (anneaux et bijoux : deux)
   local worn, wornBy = {}, {}
   for _, l in pairs(ns:Equipped().links or {}) do
@@ -307,11 +317,14 @@ PAGE_FUNCS.top = function()
       local more = math.min(20, g.useful - #g.items)
       list[#list + 1] = { title = "Voir " .. more .. " de plus (" .. (g.useful - #g.items) .. " restants)", quality = 1, noWish = true,
         icon = "Interface\\Buttons\\UI-PlusButton-Up", sub = "Classement complet de l'emplacement " .. g.label,
-        onClick = function() hub.topMore[g.key] = #g.items + 20; ns:ShowHub("top") end }
+        onClick = function() hub.topMore[g.key] = #g.items + 20; ns:ShowHub("upgrades") end }
     end
   end
   showRows(list, "Aucun objet classé pour cette spé.")
 end
+
+-- Ancien nom de page (commande, liens) : la vue « Classement » d'Améliorations
+PAGE_FUNCS.top = function() hub.upView = "top"; hub.page = "upgrades"; return topPage() end
 
 -- Budgets proposés (en pièces d'or) ; 0 = sans limite
 local AH_BUDGETS = { 0, 10, 25, 50, 100, 250, 500, 1000 }

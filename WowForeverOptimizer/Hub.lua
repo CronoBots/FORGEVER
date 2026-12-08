@@ -22,7 +22,6 @@ local NAV = {
   { "home", "Tableau de bord", "Interface\\Icons\\INV_Misc_Book_09" },
   { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
   { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive" },
-  { "top", "Top équipement", "Interface\\Icons\\INV_Misc_Trophy_03" },
   { "progress", "Progression", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
   { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
   { "trainer", "Sorts à apprendre", "Interface\\Icons\\INV_Misc_Book_11" },
@@ -1704,7 +1703,7 @@ local function buildNav(f, guildMenu)
       if rich then
         b.icon:SetSize(26, 26)
         b.label:ClearAllPoints(); b.label:SetPoint("BOTTOMLEFT", b.icon, "RIGHT", 10, 1)
-        local d = n.desc or ({ home = "Résumé et priorités", gear = "Ton personnage et ses pièces", upgrades = "Meilleures pièces à obtenir", top = "Top 5 par emplacement",
+        local d = n.desc or ({ home = "Résumé et priorités", gear = "Ton personnage et ses pièces", upgrades = "Pour toi et classement complet",
           progress = "Avancement vers le meilleur", talents = "Arbres et builds conseillés", trainer = "Sorts que tu peux apprendre",
           pet = "Familiers et techniques", lookup = "Tous les objets du jeu", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
           ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin, quêtes", rares = "Où et quand", attune = "Clés et quêtes d'accès",

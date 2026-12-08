@@ -24,9 +24,9 @@ check("du meilleur au moins bon", sorted)
 check("anneaux : les deux premiers sont 1ers (paire)", ring and ring.items[1].rank == 1 and ring.items[2].rank == 1 and ring.items[2].pair)
 local other = ns:ClassProfileKeys()[1] ~= key and ns:ClassProfileKeys()[1] or ns:ClassProfileKeys()[2]
 check("autre spé de la classe", other and #ns:SlotTop(5, other) > 0)
-ns:ShowHub("top")
+ns:ShowHub("upgrades"); WFOHubFrame.upView = "top"; ns:ShowHub("upgrades")
 local n, heads = 0, 0
 for _, r in ipairs(WFOHubFrame.rows or {}) do if r._shown then if r.isHead then heads = heads + 1 else n = n + 1 end end end
 print("page top : titre=" .. tostring(WFOHubFrame.pageTitle._text) .. ", lignes=" .. n .. ", sections=" .. heads)
-check("page « Top équipement » : titre, sections et 5 objets par section", WFOHubFrame.pageTitle._text == "Top équipement" and heads >= 12 and n >= heads * 4)
+check("page « Top équipement » : titre, sections et 5 objets par section", WFOHubFrame.pageTitle._text == "Améliorations" and heads >= 12 and n >= heads * 4)
 if fails > 0 then os.exit(1) end

@@ -3,7 +3,7 @@ dofile("tools/test/test_drakotan.lua")
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 local clean = function(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-ns:ShowHub("top")
+ns:ShowHub("upgrades"); WFOHubFrame.upView = "top"; ns:ShowHub("upgrades")
 local function rows()
   local t = {}
   for _, r in ipairs(WFOHubFrame.rows or {}) do if r._shown and not r.isHead then t[#t + 1] = r end end
