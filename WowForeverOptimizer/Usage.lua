@@ -20,7 +20,7 @@ ns.USAGE_MODES = {
 -- Options coupées par mode (celles des parties non chargées n'ont de toute façon plus d'effet)
 local GEAR_ONLY_OFF = { "autoRecipes", "rareShare" }
 local GUILD_ONLY_OFF = { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot", "bagArrows", "charSheet", "autoEquip",
-  "manaAdjust", "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "sellJunk", "autoRepair",
+  "manaAdjust", "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "bossAlert", "sellJunk", "autoRepair",
   "rareAlert", "rareSound", "rareMark", "rareShare", "treasureAlert", "trainerAlert", "petAlert" }
 
 local function modulesFor(mode)

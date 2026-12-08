@@ -100,7 +100,7 @@ local SEARCH_HINTS = { guildBank = "Rechercher dans la banque", instances = "Rec
 local OPTION_SECTIONS = {
   { "Infobulles", { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot" } },
   { "Sacs et personnage", { "bagArrows", "charSheet", "autoEquip", "manaAdjust" } },
-  { "Butin, quêtes et donjons", { "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow" } },
+  { "Butin, quêtes et donjons", { "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "bossAlert" } },
   { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair" } },
   { "Monstres rares et trésors", { "rareAlert", "rareSound", "rareMark", "rareShare", "treasureAlert" } },
   { "Classe et métiers", { "trainerAlert", "petAlert", "cdAlert", "autoRecipes" } },
@@ -110,7 +110,7 @@ local OPTION_ICONS = {
   tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", ahAutoScan = "Interface\\Icons\\INV_Misc_Coin_01", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
   bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
   lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
-  rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", instanceSummary = "Interface\\Icons\\INV_Misc_Head_Dragon_01", dungeonWindow = "Interface\\Icons\\INV_Misc_Key_10",
+  rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", instanceSummary = "Interface\\Icons\\INV_Misc_Head_Dragon_01", dungeonWindow = "Interface\\Icons\\INV_Misc_Key_10", bossAlert = "Interface\\Icons\\Ability_Warrior_BattleShout",
   cdAlert = "Interface\\Icons\\INV_Misc_PocketWatch_01", sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = "Interface\\Icons\\INV_Misc_Map_01", shareErrors = "Interface\\Icons\\INV_Misc_Note_02",
 }
 
@@ -255,6 +255,11 @@ local function shadow(owner)
   local r = piece(1 - F, 1, F, 1 - F); r:SetPoint("TOPLEFT", tr, "BOTTOMLEFT"); r:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT")
   local c = piece(F, 1 - F, F, 1 - F); c:SetPoint("TOPLEFT", tl, "BOTTOMRIGHT"); c:SetPoint("BOTTOMRIGHT", br, "TOPLEFT")
 end
+
+-- Thème partagé avec les petites fenêtres de l'addon (fenêtre du donjon, alerte de boss) : mêmes couleurs,
+-- police, cadres arrondis et ombre que la fenêtre principale, et le thème choisi par le joueur
+ns.Theme = { skin = function() return skin() end, accent = function() return accent() end, rgb = rgb,
+  font = function(fs, kind, size) setFont(fs, kind, size) end, box = box, shadow = shadow, fade = fade, MEDIA = MEDIA, WHITE = WHITE }
 
 ---------------------------------------------------------------------------
 -- Boutons : « primary » (doré plein), « secondary » (contour), « ghost » (texte seul), « tab » (onglet souligné),

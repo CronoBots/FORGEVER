@@ -5,7 +5,7 @@
 local ADDON, ns = "WowForeverOptimizer", WFO_NS
 if not ns then return end
 
-local W, ROW, HEAD, MAX_ITEMS, MAX_BOSSES = 320, 18, 24, 3, 10
+local W, ROW, HEAD, TOP, PAD, MAX_ITEMS, MAX_BOSSES = 330, 21, 30, 52, 12, 3, 10
 local win
 local state = { zid = nil, parent = nil, wing = nil, manual = false, killed = {}, closed = false, zone = nil }
 
@@ -164,16 +164,37 @@ local function savePos()
   ns.db.dungeonWin.p, ns.db.dungeonWin.rp, ns.db.dungeonWin.x, ns.db.dungeonWin.y = p, rp, x, y
 end
 
+---------------------------------------------------------------------------
+-- Présentation : thème de la fenêtre principale (couleurs, police Inter, coins arrondis, ombre)
+---------------------------------------------------------------------------
+local T = ns.Theme
+local function S() return T and T.skin() or { bg = { 0.1, 0.11, 0.12 }, header = { 0.12, 0.13, 0.14 }, panel = { 0.12, 0.13, 0.15 },
+  hover = { 0.16, 0.17, 0.18 }, border = { 0.2, 0.21, 0.23 }, text = { 0.96, 0.97, 0.98 }, muted = { 0.62, 0.65, 0.69 } } end
+local function ACC() return T and T.accent() or { 0.36, 0.69, 1 } end
+local function hex(c) return string.format("%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5)) end
+local function fs(parent, kind, size, layer)
+  local f = ns.TrFS(parent:CreateFontString(nil, layer or "OVERLAY", "GameFontHighlightSmall"))
+  if T then T.font(f, kind, size) end
+  f:SetJustifyH("LEFT"); f:SetWordWrap(false)
+  return f
+end
+local GREEN = "4dff66"
+local QUALITY = { [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 }, { 1, 0.5, 0 } }
+
 local function makeLine(parent)
   local b = CreateFrame("Button", nil, parent)
   b:SetHeight(ROW)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(14, 14); b.icon:SetPoint("LEFT", 0, 0); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  b.text = ns.TrFS(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")); b.text:SetPoint("LEFT", b.icon, "RIGHT", 5, 0)
-  b.text:SetJustifyH("LEFT"); b.text:SetWordWrap(false)
-  b.right = ns.TrFS(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")); b.right:SetPoint("RIGHT", 0, 0); b.right:SetJustifyH("RIGHT")
-  b.text:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
-  b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.06)
+  b.sel = b:CreateTexture(nil, "BACKGROUND"); b.sel:SetAllPoints(); b.sel:SetColorTexture(1, 1, 1, 0); b.sel:Hide()
+  b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetWidth(2); b.bar:SetPoint("TOPLEFT", -PAD + 2, -2); b.bar:SetPoint("BOTTOMLEFT", -PAD + 2, 2); b.bar:Hide()
+  b.edge = b:CreateTexture(nil, "ARTWORK"); b.edge:SetSize(18, 18); b.edge:SetColorTexture(1, 1, 1, 1)
+  b.icon = b:CreateTexture(nil, "ARTWORK", nil, 1); b.icon:SetSize(16, 16); b.icon:SetPoint("LEFT", 0, 0); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.edge:SetPoint("CENTER", b.icon, "CENTER")
+  b.text = fs(b, "regular", 12); b.text:SetPoint("LEFT", b.icon, "RIGHT", 7, 0)
+  b.right = fs(b, "medium", 12); b.right:SetPoint("RIGHT", 0, 0); b.right:SetJustifyH("RIGHT")
+  b.text:SetPoint("RIGHT", b.right, "LEFT", -8, 0)
+  b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetPoint("TOPLEFT", -PAD + 4, 0); b.hl:SetPoint("BOTTOMRIGHT", PAD - 4, 0)
+  b.hl:SetColorTexture(1, 1, 1, 0.05)
   b:SetScript("OnEnter", function(self)
     if self.tipText then
       GameTooltip:SetOwner(self, "ANCHOR_LEFT"); ns.TrTip(GameTooltip, self.tipText[1], 1, 1, 1)
@@ -211,73 +232,96 @@ local function makeLine(parent)
   return b
 end
 
+-- Petit bouton texte de l'en-tête (‹ › – ×) : discret, couleur du thème au survol
+local function headBtn(parent, label, tip, onClick)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(20, 20)
+  b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); b.bg:SetColorTexture(1, 1, 1, 0)
+  b.t = fs(b, "medium", 14); b.t:SetPoint("CENTER", 0, 0); b.t:SetJustifyH("CENTER"); b.t:SetText(label)
+  b:SetScript("OnClick", onClick)
+  b:SetScript("OnEnter", function(self)
+    self.bg:SetColorTexture(1, 1, 1, 0.08); self.t:SetTextColor(T and T.rgb(S().text) or 1, select(2, T and T.rgb(S().text) or 1, 1))
+    GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrTip(GameTooltip, type(tip) == "function" and tip() or tip); GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function(self) self.bg:SetColorTexture(1, 1, 1, 0); local m = S().muted; self.t:SetTextColor(m[1], m[2], m[3]); GameTooltip:Hide() end)
+  return b
+end
+
 local function create()
-  local f = CreateFrame("Frame", "WFODungeonFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  local f = CreateFrame("Frame", "WFODungeonFrame", UIParent)
   f:SetSize(W, 80)
   f:SetFrameStrata("MEDIUM")
   f:SetClampedToScreen(true)
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos() end)
-  if f.SetBackdrop then
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-    f:SetBackdropColor(0.05, 0.06, 0.09, 0.9); f:SetBackdropBorderColor(0.36, 0.69, 1, 0.45)
+  -- Cadre : fond et bordure arrondis du thème, ombre douce, bandeau d'en-tête
+  if T then
+    T.shadow(f)
+    f.frame = T.box(f, "BACKGROUND", 8)
+    f.headBg = f:CreateTexture(nil, "BACKGROUND", nil, 2)
+    f.headBg:SetPoint("TOPLEFT", 1, -1); f.headBg:SetPoint("TOPRIGHT", -1, -1); f.headBg:SetHeight(TOP - 8)
+    f.headBg:SetTexture(T.WHITE)
   end
+  f.rule = f:CreateTexture(nil, "ARTWORK"); f.rule:SetHeight(1); f.rule:SetPoint("TOPLEFT", 1, -TOP + 7); f.rule:SetPoint("TOPRIGHT", -1, -TOP + 7)
+  f.mark = f:CreateTexture(nil, "ARTWORK"); f.mark:SetSize(3, 16); f.mark:SetPoint("TOPLEFT", PAD, -11)
   local pos = ns.db and ns.db.dungeonWin
   if pos and pos.p then f:SetPoint(pos.p, UIParent, pos.rp or pos.p, pos.x or 0, pos.y or 0)
   else f:SetPoint("RIGHT", UIParent, "RIGHT", -240, 120) end
 
-  f.title = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
-  f.title:SetPoint("TOPLEFT", 10, -8); f.title:SetPoint("RIGHT", -64, 0); f.title:SetJustifyH("LEFT"); f.title:SetWordWrap(false)
-  f.sub = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
-  f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -2); f.sub:SetPoint("RIGHT", -10, 0); f.sub:SetJustifyH("LEFT"); f.sub:SetWordWrap(false)
+  f.title = fs(f, "bold", 14); f.title:SetPoint("TOPLEFT", PAD + 9, -11); f.title:SetPoint("RIGHT", -96, 0)
+  f.sub = fs(f, "regular", 11); f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -3); f.sub:SetPoint("RIGHT", -PAD, 0)
 
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-  close:SetSize(22, 22); close:SetPoint("TOPRIGHT", -2, -2)
-  close:SetScript("OnClick", function() state.closed = true; f:Hide() end)
+  local close = headBtn(f, "×", "Fermer (la fenêtre revient à la prochaine instance, ou /wfo donjon)", function() state.closed = true; f:Hide() end)
+  close:SetPoint("TOPRIGHT", -8, -8)
   -- Replier / déplier (le titre reste)
-  local fold = CreateFrame("Button", nil, f)
-  fold:SetSize(16, 16); fold:SetPoint("RIGHT", close, "LEFT", -2, 0)
-  fold.t = ns.TrFS(fold:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); fold.t:SetPoint("CENTER")
-  fold:SetScript("OnClick", function()
+  f.fold = headBtn(f, "–", function() return ns.db.dungeonWin and ns.db.dungeonWin.folded and "Déplier" or "Replier" end, function()
     ns.db.dungeonWin = ns.db.dungeonWin or {}
     ns.db.dungeonWin.folded = not ns.db.dungeonWin.folded
     ns:RefreshDungeonWindow()
   end)
-  fold:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrTip(GameTooltip, ns.db.dungeonWin and ns.db.dungeonWin.folded and "Déplier" or "Replier"); GameTooltip:Show() end)
-  fold:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  f.fold = fold
+  f.fold:SetPoint("RIGHT", close, "LEFT", -2, 0)
   -- Aile précédente / suivante (Stratholme vivante ou mort-vivante, Pic Rochenoire inférieur ou supérieur…)
-  local function wingBtn(label, dir)
-    local b = CreateFrame("Button", nil, f)
-    b:SetSize(16, 16)
-    b.t = ns.TrFS(b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); b.t:SetPoint("CENTER"); b.t:SetText(label)
-    b:SetScript("OnClick", function()
-      local list = wings(state.parent)
-      if not list then return end
-      state.wing = ((state.wing or 1) - 1 + dir) % #list + 1
-      state.manual = true
-      ns:RefreshDungeonWindow()
-    end)
-    b:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrTip(GameTooltip, dir > 0 and "Aile suivante" or "Aile précédente"); GameTooltip:Show() end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    return b
+  local function wingStep(dir)
+    local list = wings(state.parent)
+    if not list then return end
+    state.wing = ((state.wing or 1) - 1 + dir) % #list + 1
+    state.manual = true
+    ns:RefreshDungeonWindow()
   end
-  f.next = wingBtn("›", 1); f.next:SetPoint("RIGHT", fold, "LEFT", -2, 0)
-  f.prev = wingBtn("‹", -1); f.prev:SetPoint("RIGHT", f.next, "LEFT", 0, 0)
+  f.next = headBtn(f, "›", "Aile suivante", function() wingStep(1) end); f.next:SetPoint("RIGHT", f.fold, "LEFT", -2, 0)
+  f.prev = headBtn(f, "‹", "Aile précédente", function() wingStep(-1) end); f.prev:SetPoint("RIGHT", f.next, "LEFT", 0, 0)
+  f.btns = { close, f.fold, f.next, f.prev }
 
   f.lines = {}
   f:Hide()
   return f
 end
 
+-- Couleurs du thème courant (le joueur peut changer de thème à tout moment)
+local function paint()
+  local s, a = S(), ACC()
+  if win.frame then win.frame:SetColors(s.bg, s.border, 0.97) end
+  if win.headBg then win.headBg:SetVertexColor(s.header[1], s.header[2], s.header[3], 0.9) end
+  win.rule:SetColorTexture(s.border[1], s.border[2], s.border[3], 1)
+  win.mark:SetColorTexture(a[1], a[2], a[3], 1)
+  win.title:SetTextColor(s.text[1], s.text[2], s.text[3])
+  win.sub:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
+  for _, b in ipairs(win.btns) do b.t:SetTextColor(s.muted[1], s.muted[2], s.muted[3]) end
+end
+
 local function line(i)
   local b = win.lines[i]
   if not b then b = makeLine(win); win.lines[i] = b end
   b:ClearAllPoints()
-  b:SetPoint("LEFT", win, "LEFT", 10, 0); b:SetPoint("RIGHT", win, "RIGHT", -10, 0)
+  b:SetPoint("LEFT", win, "LEFT", PAD, 0); b:SetPoint("RIGHT", win, "RIGHT", -PAD, 0)
   b.id, b.entry, b.tipText = nil, nil, nil
-  b:SetHeight(ROW); b.icon:SetSize(14, 14); pcall(b.icon.SetTexCoord, b.icon, 0.08, 0.92, 0.08, 0.92)
+  b:SetHeight(ROW); b.icon:SetSize(16, 16); pcall(b.icon.SetTexCoord, b.icon, 0.08, 0.92, 0.08, 0.92)
+  pcall(b.icon.SetMask, b.icon, "")
+  if b.icon.SetDesaturated then b.icon:SetDesaturated(false) end
+  b.edge:Hide(); b.sel:Hide(); b.bar:Hide()
+  if T then T.font(b.text, "regular", 12); T.font(b.right, "medium", 12) end
+  local m = S().text; b.text:SetTextColor(m[1], m[2], m[3]); b.right:SetTextColor(m[1], m[2], m[3])
   b:Show()
   return b
 end
@@ -285,117 +329,155 @@ end
 local function itemLine(i, y, x, indent)
   local b = line(i)
   b:SetPoint("TOP", win, "TOP", 0, -y)
-  b.icon:Show(); b.icon:ClearAllPoints(); b.icon:SetPoint("LEFT", indent or 12, 0)
+  b.icon:Show(); b.icon:ClearAllPoints(); b.icon:SetPoint("LEFT", indent or 0, 0)
   local GetIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
   b.icon:SetTexture((GetIcon and GetIcon(x.d.id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
+  -- Liseré de la couleur de qualité autour de l'icône
+  local q = QUALITY[x.d.q or 2] or QUALITY[2]
+  b.edge:SetColorTexture(q[1], q[2], q[3], 0.9); b.edge:Show()
   local wish = ns.Wishlist and ns:Wishlist()[x.d.id]
   local bis = ns.IsSimBis and ns:IsSimBis(x.d.id)
-  b.text:SetText(ns:ItemLinkOrName(x.d.id) .. (bis and " |cffff9a3cBiS|r" or "") .. (wish and " |cffffd100★|r" or ""))
-  if x.gain then b.right:SetText(string.format("|cff40ff40+%.1f|r |cff9a9a9a(+%.0f %%)|r", x.gain, x.pct or 0))
+  b.text:SetText(ns:ItemLinkOrName(x.d.id) .. (bis and ("  |cff" .. hex(ACC()) .. "BiS|r") or "") .. (wish and " |cffffd100★|r" or ""))
+  if x.gain then b.right:SetText(string.format("|cff%s+%.1f|r  |cff%s%.0f %%|r", GREEN, x.gain, hex(S().muted), x.pct or 0))
   else b.right:SetText("") end
   b.id, b.entry = x.d.id, x
 end
 
--- « aussi pour : Kern +5.1 · Sneezy +2.0 » (membres du groupe avec l'addon)
+-- « aussi : Kern +5.1 · Sneezy +2.0 » (membres du groupe avec l'addon)
 local function groupText(list, maxN)
   local parts = {}
   for k, g in ipairs(list or {}) do
     if k > (maxN or 3) then parts[#parts + 1] = "+" .. (#list - k + 1); break end
     local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[g.class or ""]
-    local hex = cc and string.format("%02x%02x%02x", cc.r * 255, cc.g * 255, cc.b * 255) or "ffffff"
-    parts[#parts + 1] = string.format("|cff%s%s|r |cff40ff40+%.1f|r", hex, (ns.ShortName(g.name):gsub(" .*$", "")), g.gain)
+    local h = cc and string.format("%02x%02x%02x", cc.r * 255, cc.g * 255, cc.b * 255) or "ffffff"
+    parts[#parts + 1] = string.format("|cff%s%s|r |cff%s+%.1f|r", h, (ns.ShortName(g.name):gsub(" .*$", "")), GREEN, g.gain)
   end
-  return table.concat(parts, "  ")
+  return table.concat(parts, "   ")
 end
 local function subLine(i, y, text, indent)
   local b = line(i)
   b:SetPoint("TOP", win, "TOP", 0, -y)
-  b:SetHeight(14)
+  b:SetHeight(15)
   b.icon:Hide()
-  b.text:ClearAllPoints(); b.text:SetPoint("LEFT", indent or 31, 0); b.text:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
+  b.text:ClearAllPoints(); b.text:SetPoint("LEFT", indent or 23, 0); b.text:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
+  if T then T.font(b.text, "regular", 11) end
+  local m = S().muted; b.text:SetTextColor(m[1], m[2], m[3])
   b.text:SetText(text); b.right:SetText("")
   return b
 end
 
-local function bossLine(i, y, npc, text, right, dead)
+local function bossLine(i, y, npc, name, right, dead, current)
   local b = line(i)
   b:SetPoint("TOP", win, "TOP", 0, -y)
   b:SetHeight(HEAD)
-  b.icon:Show(); b.icon:ClearAllPoints(); b.icon:SetPoint("LEFT", 0, 0); b.icon:SetSize(HEAD - 2, HEAD - 2)
+  b.icon:Show(); b.icon:ClearAllPoints(); b.icon:SetPoint("LEFT", 0, 0); b.icon:SetSize(HEAD - 4, HEAD - 4)
+  pcall(b.icon.SetTexCoord, b.icon, 0, 1, 0, 1)
   if ns.SetBossPortrait then pcall(ns.SetBossPortrait, b.icon, npc) else b.icon:SetTexture("Interface\\Icons\\INV_Misc_Bone_Skull_02") end
+  pcall(b.icon.SetMask, b.icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
   if b.icon.SetDesaturated then b.icon:SetDesaturated(dead and true or false) end
-  b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.icon, "RIGHT", 6, 0); b.text:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
-  b.text:SetText(text); b.right:SetText(right or "")
+  b.icon:SetAlpha(dead and 0.5 or 1)
+  b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.icon, "RIGHT", 8, 0); b.text:SetPoint("RIGHT", b.right, "LEFT", -8, 0)
+  if T then T.font(b.text, "medium", 13); T.font(b.right, "regular", 11) end
+  local s, a = S(), ACC()
+  local c = dead and s.muted or s.text
+  b.text:SetTextColor(c[1], c[2], c[3]); b.right:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
+  b.text:SetText(name); b.right:SetText(right or "")
+  -- Boss en cible avec une amélioration : ligne mise en avant
+  if current and not dead then
+    b.sel:SetColorTexture(a[1], a[2], a[3], 0.12); b.sel:Show()
+    b.bar:SetColorTexture(a[1], a[2], a[3], 1); b.bar:Show()
+  end
   return b
 end
 
-local function headLine(i, y, text, right)
+local function headLine(i, y, text, right, muted)
   local b = line(i)
   b:SetPoint("TOP", win, "TOP", 0, -y)
   b.icon:Hide()
   b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 0, 0); b.text:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
+  if T then T.font(b.text, muted and "regular" or "medium", muted and 11 or 12); T.font(b.right, "regular", 11) end
+  local s = S()
+  local c = muted and s.muted or s.text
+  b.text:SetTextColor(c[1], c[2], c[3]); b.right:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
   b.text:SetText(text); b.right:SetText(right or "")
+  return b
+end
+-- Titre de partie : texte discret et filet jusqu'au bord
+local function section(i, y, text)
+  local b = headLine(i, y, text, nil, true)
+  b.text:SetPoint("RIGHT", b, "LEFT", 0, 0)
+  b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 0, 0)
+  b.right:SetText("")
+  b.bar:ClearAllPoints(); b.bar:SetHeight(1); b.bar:SetPoint("LEFT", b.text, "RIGHT", 8, 0); b.bar:SetPoint("RIGHT", 0, 0)
+  local s = S(); b.bar:SetColorTexture(s.border[1], s.border[2], s.border[3], 1); b.bar:Show()
   return b
 end
 
 function ns:RefreshDungeonWindow()
   if not win or not state.zid then return end
   -- Restaure l'ancrage du texte (les lignes d'objets le décalent après l'icône)
-  for _, b in ipairs(win.lines) do b:Hide(); b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.icon, "RIGHT", 5, 0); b.text:SetPoint("RIGHT", b.right, "LEFT", -6, 0) end
+  for _, b in ipairs(win.lines) do
+    b:Hide(); b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.icon, "RIGHT", 7, 0); b.text:SetPoint("RIGHT", b.right, "LEFT", -8, 0)
+    b.bar:ClearAllPoints(); b.bar:SetWidth(2); b.bar:SetPoint("TOPLEFT", -PAD + 2, -2); b.bar:SetPoint("BOTTOMLEFT", -PAD + 2, 2)
+  end
+  paint()
   local list = wings(state.parent)
   if list then state.zid = list[state.wing or 1].zid end
   local name = ns.InstanceName and ns.InstanceName(state.zid) or "Donjon"
-  win.title:SetText("|cff5cb0ff" .. name .. "|r")
+  win.title:SetText(name)
   win.prev:SetShown(list ~= nil); win.next:SetShown(list ~= nil)
   local folded = ns.db.dungeonWin and ns.db.dungeonWin.folded
   win.fold.t:SetText(folded and "+" or "–")
   local bosses, quests, nothing, forGroup, nGroup = build(state.zid)
   local nUp = 0
   for _, b in ipairs(bosses) do if not state.killed[b.npc] then nUp = nUp + 1 end end
+  local acc = hex(ACC())
   win.sub:SetText((#bosses == 0 and "Aucune amélioration pour ta spé ici"
-    or string.format("%d boss %s une amélioration pour ta spé%s", #bosses, #bosses > 1 and "ont" or "a",
-      nUp < #bosses and (" · " .. (#bosses - nUp) .. " vaincu" .. ((#bosses - nUp) > 1 and "s" or "")) or ""))
+    or string.format("|cff%s%d|r ", acc, #bosses) .. (#bosses > 1 and "boss ont une amélioration pour ta spé" or "boss a une amélioration pour ta spé")
+      .. string.format("%s", nUp < #bosses and (" · " .. (#bosses - nUp) .. " vaincu" .. ((#bosses - nUp) > 1 and "s" or "")) or ""))
     .. (nGroup > 0 and string.format(" · %d du groupe avec l'addon", nGroup) or ""))
-  if folded then win:SetHeight(42) return end
-  local y, i = 44, 0
+  if folded then win:SetHeight(TOP - 6); win.rule:Hide() return end
+  win.rule:Show()
+  local y, i = TOP + 2, 0
   for k, b in ipairs(bosses) do
     if k > MAX_BOSSES then break end
     local dead = state.killed[b.npc]
     local bname = ns.NpcName(b.npc) or "Monstres de l'instance"
     i = i + 1
-    bossLine(i, y, b.npc, (dead and "|cff7a7a7a" or "|cffffd100") .. bname .. "|r" .. (dead and " |cff7a7a7a· vaincu|r" or ""),
-      #b.ups > MAX_ITEMS and ("|cff9a9a9a+" .. (#b.ups - MAX_ITEMS) .. " autres|r") or "", dead)
+    local right = dead and "Vaincu" or string.format("jusqu'à |cff%s+%.1f|r", GREEN, b.best)
+    bossLine(i, y, b.npc, bname, right, dead, state.focus == b.npc)
     y = y + HEAD
     if not dead then
       for j = 1, math.min(MAX_ITEMS, #b.ups) do
         local x = b.ups[j]
-        i = i + 1; itemLine(i, y, x, 28); y = y + ROW
-        if x.group and #x.group > 0 then i = i + 1; subLine(i, y, "|cff9a9a9aaussi :|r " .. groupText(x.group), 47); y = y + 14 end
+        i = i + 1; itemLine(i, y, x, 30); y = y + ROW
+        if x.group and #x.group > 0 then i = i + 1; subLine(i, y, "aussi :  " .. groupText(x.group), 53); y = y + 15 end
       end
+      if #b.ups > MAX_ITEMS then i = i + 1; subLine(i, y, "+" .. (#b.ups - MAX_ITEMS) .. " autres objets", 53); y = y + 15 end
     end
-    y = y + 2
+    y = y + 4
   end
-  if #bosses > MAX_BOSSES then i = i + 1; headLine(i, y, "|cff9a9a9a" .. (#bosses - MAX_BOSSES) .. " autres boss : page Donjons et raids|r"); y = y + ROW end
-  if nothing > 0 then i = i + 1; headLine(i, y, string.format("|cff7a7a7a%d boss sans amélioration pour toi|r", nothing)); y = y + ROW end
+  if #bosses > MAX_BOSSES then i = i + 1; headLine(i, y, (#bosses - MAX_BOSSES) .. " autres boss : page Donjons et raids", nil, true); y = y + ROW end
+  if nothing > 0 then i = i + 1; headLine(i, y, string.format("%d boss sans amélioration pour toi", nothing), nil, true); y = y + ROW end
   -- Butin qui ne t'améliore pas mais sert à d'autres membres du groupe (aide au partage)
   if #forGroup > 0 then
-    y = y + 4
-    i = i + 1; headLine(i, y, "|cff5cb0ffUtile au groupe|r"); y = y + ROW
+    y = y + 6
+    i = i + 1; section(i, y, "Utile au groupe"); y = y + ROW
     for k, x in ipairs(forGroup) do
-      if k > 5 then i = i + 1; headLine(i, y, "|cff9a9a9a+" .. (#forGroup - 5) .. " autres objets|r"); y = y + ROW; break end
-      i = i + 1; itemLine(i, y, x, 12); y = y + ROW
-      i = i + 1; subLine(i, y, groupText(x.group) .. "  |cff7a7a7a· " .. (ns.NpcName(x.npc) or "monstres") .. "|r", 31); y = y + 14
+      if k > 5 then i = i + 1; headLine(i, y, "+" .. (#forGroup - 5) .. " autres objets", nil, true); y = y + ROW; break end
+      i = i + 1; itemLine(i, y, x, 0); y = y + ROW
+      i = i + 1; subLine(i, y, groupText(x.group) .. "   · " .. (ns.NpcName(x.npc) or "monstres"), 23); y = y + 15
     end
   end
   if #quests > 0 then
-    y = y + 4
-    i = i + 1; headLine(i, y, "|cff5cb0ffQuêtes de l'instance|r"); y = y + ROW
-    local STATE = { log = "|cff40ff40en cours|r", ok = "|cffffd100à prendre|r", pre = "|cffff9a3cpréalable à faire|r", low = "|cff9a9a9aniveau trop bas|r" }
+    y = y + 6
+    i = i + 1; section(i, y, "Quêtes de l'instance"); y = y + ROW
+    local STATE = { log = "|cff" .. GREEN .. "en cours|r", ok = "|cffffd100à prendre|r", pre = "|cffff9a3cpréalable à faire|r", low = "niveau trop bas" }
     for k, q in ipairs(quests) do
       if k > 4 then break end
-      local right = q.state == "log" and q.progress and ("|cff40ff40" .. q.progress .. "|r") or STATE[q.state] or ""
+      local right = q.state == "log" and q.progress and ("|cff" .. GREEN .. q.progress .. "|r") or STATE[q.state] or ""
       i = i + 1
-      local h = headLine(i, y, "|cffd0d0d0" .. q.name .. "|r", right)
+      local h = headLine(i, y, q.name, right)
       local tip = { q.name }
       if q.obj and q.obj ~= "" then tip[#tip + 1] = q.obj end
       if q.npcName then tip[#tip + 1] = "Donnée par " .. q.npcName .. (q.npcZone and ns.ZoneName and (" (" .. (ns.ZoneName(q.npcZone) or "?") .. ")") or "") end
@@ -406,15 +488,78 @@ function ns:RefreshDungeonWindow()
         i = i + 1
         local pre
         for _, pq in ipairs(q.preNames or {}) do if not pq.done and not pre then pre = pq.name end end
-        subLine(i, y, "|cff9a9a9a" .. (q.state == "pre" and pre and ("Avant : " .. pre)
-          or ("Donnée par " .. q.npcName .. (q.npcZone and ns.ZoneName and (" · " .. (ns.ZoneName(q.npcZone) or "")) or ""))) .. "|r", 12)
-        y = y + 14
+        subLine(i, y, (q.state == "pre" and pre and ("Avant : " .. pre)
+          or ("Donnée par " .. q.npcName .. (q.npcZone and ns.ZoneName and (" · " .. (ns.ZoneName(q.npcZone) or "")) or ""))), 0)
+        y = y + 15
       end
-      i = i + 1; itemLine(i, y, q.ups[1], 12); y = y + ROW
+      i = i + 1; itemLine(i, y, q.ups[1], 0); y = y + ROW
     end
   end
-  win:SetHeight(y + 8)
+  win:SetHeight(y + 10)
 end
+
+---------------------------------------------------------------------------
+-- Alerte avant un boss : en ciblant (ou survolant) un boss encore en vie, hors combat, qui peut faire tomber une
+-- amélioration pour toi : bandeau en haut de l'écran avec l'objet et le gain, un son, et sa ligne mise en avant.
+-- Une seule fois par boss et par instance. Réglage « Alerte avant un boss ».
+---------------------------------------------------------------------------
+local alert
+local function makeAlert()
+  local a = CreateFrame("Frame", "WFOBossAlert", UIParent)
+  a:SetSize(380, 64); a:SetPoint("TOP", UIParent, "TOP", 0, -150); a:SetFrameStrata("HIGH")
+  if T then T.shadow(a); a.frame = T.box(a, "BACKGROUND", 8) end
+  a.bar = a:CreateTexture(nil, "ARTWORK"); a.bar:SetWidth(3); a.bar:SetPoint("TOPLEFT", 1, -10); a.bar:SetPoint("BOTTOMLEFT", 1, 10)
+  a.edge = a:CreateTexture(nil, "ARTWORK"); a.edge:SetSize(42, 42); a.edge:SetPoint("LEFT", 14, 0)
+  a.icon = a:CreateTexture(nil, "ARTWORK", nil, 1); a.icon:SetSize(40, 40); a.icon:SetPoint("CENTER", a.edge); a.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  a.kicker = fs(a, "medium", 11); a.kicker:SetPoint("TOPLEFT", a.edge, "TOPRIGHT", 12, -1); a.kicker:SetPoint("RIGHT", -14, 0)
+  a.title = fs(a, "bold", 14); a.title:SetPoint("TOPLEFT", a.kicker, "BOTTOMLEFT", 0, -3); a.title:SetPoint("RIGHT", -14, 0)
+  a.line = fs(a, "regular", 12); a.line:SetPoint("TOPLEFT", a.title, "BOTTOMLEFT", 0, -3); a.line:SetPoint("RIGHT", -14, 0)
+  a:SetScript("OnUpdate", function(self, dt)
+    self.t = (self.t or 0) + dt
+    local left = (self.dur or 8) - self.t
+    if left <= 0 then self:Hide() elseif left < 1 then self:SetAlpha(left) end
+  end)
+  a:Hide()
+  return a
+end
+local function showAlert(boss)
+  alert = alert or makeAlert()
+  local s, ac, x = S(), ACC(), boss.ups[1]
+  if alert.frame then alert.frame:SetColors(s.panel, ac, 0.98) end
+  alert.bar:SetColorTexture(ac[1], ac[2], ac[3], 1)
+  local q = QUALITY[x.d.q or 2] or QUALITY[2]
+  alert.edge:SetColorTexture(q[1], q[2], q[3], 1)
+  local GetIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+  alert.icon:SetTexture((GetIcon and GetIcon(x.d.id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
+  alert.kicker:SetTextColor(ac[1], ac[2], ac[3])
+  alert.kicker:SetText(#boss.ups > 1 and string.format("Ce boss peut faire tomber %d améliorations pour toi", #boss.ups)
+    or "Ce boss peut faire tomber une amélioration pour toi")
+  alert.title:SetTextColor(s.text[1], s.text[2], s.text[3])
+  alert.title:SetText(ns.NpcName(boss.npc) or "")
+  alert.line:SetTextColor(s.text[1], s.text[2], s.text[3])
+  alert.line:SetText(ns:ItemLinkOrName(x.d.id) .. string.format("   |cff%s+%.1f|r  |cff%s%.0f %%|r", GREEN, x.gain, hex(s.muted), x.pct or 0))
+  alert.t, alert.dur = 0, 8
+  alert:SetAlpha(1); alert:Show()
+  if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master") end
+end
+state.alerted = state.alerted or {}
+local function checkBossAlert(unit)
+  if not state.parent or not ns:Opt("bossAlert") then return end
+  if InCombatLockdown and InCombatLockdown() then return end
+  local npc = npcOf(unit)
+  if not npc or state.killed[npc] then return end
+  local okD, dead = pcall(UnitIsDead, unit)
+  if okD and dead == true then return end
+  local bosses = build(state.zid)
+  for _, b in ipairs(bosses) do
+    if b.npc == npc then
+      if state.focus ~= npc then state.focus = npc; if win and win:IsShown() then ns:RefreshDungeonWindow() end end
+      if not state.alerted[npc] then state.alerted[npc] = true; showAlert(b) end
+      return
+    end
+  end
+end
+ns._DungeonBossAlert = checkBossAlert
 
 -- Entrée et sortie d'instance, aile, boss vaincus
 local function update(force)
@@ -430,6 +575,7 @@ local function update(force)
   local key = parent .. ":" .. tostring(iname)
   if state.zone ~= key then
     state.zone, state.parent, state.killed, state.closed, state.manual = key, parent, {}, false, false
+    state.alerted, state.focus = {}, nil
     state.wing = wingFromText(parent, iname) or wingFromText(parent, GetSubZoneText and GetSubZoneText()) or 1
   end
   state.zid = parent
@@ -487,8 +633,8 @@ for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_T
 ev:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
   if e == "PLAYER_ENTERING_WORLD" or e == "ZONE_CHANGED_NEW_AREA" then
     if C_Timer and C_Timer.After then C_Timer.After(2, function() pcall(update) end) else pcall(update) end
-  elseif e == "PLAYER_TARGET_CHANGED" then pcall(checkUnit, "target"); pcall(deadUnit, "target")
-  elseif e == "UPDATE_MOUSEOVER_UNIT" then pcall(checkUnit, "mouseover"); pcall(deadUnit, "mouseover")
+  elseif e == "PLAYER_TARGET_CHANGED" then pcall(checkUnit, "target"); pcall(deadUnit, "target"); pcall(checkBossAlert, "target")
+  elseif e == "UPDATE_MOUSEOVER_UNIT" then pcall(checkUnit, "mouseover"); pcall(deadUnit, "mouseover"); pcall(checkBossAlert, "mouseover")
   elseif e == "ENCOUNTER_END" then if a5 == 1 then pcall(killedByName, a2) end
   elseif e == "BOSS_KILL" then pcall(killedByName, a2)
   elseif e == "PLAYER_EQUIPMENT_CHANGED" then

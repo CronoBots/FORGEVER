@@ -53,6 +53,24 @@ check("sous-titre : membres du groupe", clean(WFODungeonFrame.sub._text):find("d
 local LL = table.concat(lines(), "\n")
 check("quêtes : état et donneur", LL:find("à prendre", 1, true) and LL:find("Donnée par", 1, true))
 IsInGroup = function() return false end
+-- Alerte avant un boss : cible = boss vivant qui peut faire tomber une amélioration → bandeau une seule fois
+InCombatLockdown = function() return false end
+local bossNpc
+for _, g in ipairs(ns:InstanceContent(st.zid)) do
+  if g.kind == "boss" and g.npc and ns.NpcName(g.npc) then
+    for _, x in ipairs(g.items or {}) do if x.wear and x.gain > 0.05 and ns:IsOpen(x.d) then bossNpc = bossNpc or g.npc end end
+  end
+end
+local oldGUID, oldDead = UnitGUID, UnitIsDead
+UnitGUID = function(u) if u == "target" then return "Creature-0-0-0-0-" .. tostring(bossNpc) .. "-0000" end return oldGUID and oldGUID(u) end
+UnitIsDead = function() return false end
+FireEvent("PLAYER_TARGET_CHANGED")
+check("alerte affichée pour le boss ciblé", bossNpc and WFOBossAlert and WFOBossAlert._shown and st.alerted[bossNpc])
+check("alerte : nom du boss et objet", WFOBossAlert and clean(WFOBossAlert.title._text) == ns.NpcName(bossNpc) and clean(WFOBossAlert.line._text):find("+", 1, true))
+check("ligne du boss mise en avant", st.focus == bossNpc)
+WFOBossAlert:Hide(); FireEvent("PLAYER_TARGET_CHANGED")
+check("une seule alerte par boss", not WFOBossAlert._shown)
+UnitGUID, UnitIsDead = oldGUID, oldDead
 -- Boss vaincu : grisé, ses objets repliés
 InCombatLockdown = function() return false end
 FireEvent("BOSS_KILL", 0, ns.NpcName(10440))

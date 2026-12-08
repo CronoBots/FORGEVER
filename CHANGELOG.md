@@ -1,6 +1,8 @@
 # Forever Optimizer
 
 ## 3.9.3
+- Fenêtre du donjon redessinée dans le thème de l'addon (couleurs du thème choisi, police Inter, coins arrondis, ombre, en-tête avec filet) : portraits ronds, « jusqu'à +X » par boss, objets avec liseré de qualité, gain et part, parties « Utile au groupe » et « Quêtes de l'instance » titrées, boss vaincus estompés.
+- **Alerte avant un boss** : en ciblant ou survolant, hors combat, un boss qui peut faire tomber une amélioration pour toi, un bandeau en haut de l'écran (boss, objet, gain) et un son ; sa ligne est mise en avant dans la fenêtre du donjon. Une fois par boss et par instance, réglage « Alerte avant un boss ».
 - **Interface en anglais** : nouveau module « Forever Optimizer · English » à cocher dans la liste des addons (écran des personnages), comme « Mon personnage » et « Guilde ». Toute l'interface passe en anglais avec les termes officiels du jeu (zones, donjons, classes, spés, métiers, caractéristiques, rangs JcJ) ; les objets s'affichent sous leur nom anglais et les boss sous leur nom anglais officiel. Décoché : tout reste en français. Un joueur dont le jeu n'est pas en français reçoit une fois l'indication en anglais. Les noms des quêtes, leurs objectifs et leurs donneurs viennent aussi de l'anglais officiel du jeu (QuestieDB). Commandes en anglais (/wfo help, wishlist, dungeon, event MC saturday 9pm, lock head…), les commandes françaises restent valables.
 - Réglages › Aide : ligne de crédit « Créé par Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal ».
 - Spé : suit tes talents de WoW Forever (arbre « Traits ») dès qu'ils changent ; une spé choisie à la main dans un autre arbre que celui de tes points est retirée (message), la spé détectée reprend.
