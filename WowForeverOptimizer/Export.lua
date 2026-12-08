@@ -257,6 +257,12 @@ function ns:WriteSync()
     local okG, g = pcall(self.GuildExport, self)
     if okG and ns.isStr(g) and g:match("^WFOG2|") then db.syncGuild = g:gsub("[\"\\]", ""):gsub("\n", "^^") end
   end
+  -- Code de guilde de la guilde de ce personnage (preuve d'appartenance lue par le synchroniseur pour se connecter
+  -- au site de la guilde ; même guilde que la liste ci-dessus)
+  if self.GuildKeyLine and IsInGuild and IsInGuild() then
+    local okK, k = pcall(self.GuildKeyLine, self)
+    db.syncGuildKey = okK and ns.isStr(k) and k:match("^WFOK1|") and k or nil
+  end
   -- Banque de guilde : contenu et journal des dépôts / retraits
   if self.GuildBankExport then
     local okB2, gb = pcall(self.GuildBankExport, self)

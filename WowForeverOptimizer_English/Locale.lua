@@ -1242,6 +1242,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Tête"] = "Head",
   ["Un espoir en lambeaux"] = "A Shred of Hope",
   ["Un joueur par ligne (son personnage connecté s'il y en a un). Point vert : en ligne. Clic : sa fiche"] = "One player per line (their online character if there is one). Green dot: online. Click: their sheet",
+  ["Un membre a quitté la guilde : nouveau code de guilde créé. Son accès au site sera coupé à ta prochaine synchronisation."] = "A member left the guild: new guild code created. Their access to the website will be cut off at your next sync.",
   ["Une Note chiffonnée"] = "A Crumpled Up Note",
   ["Une main"] = "One-Hand",
   ["Une recherche par composant de tes recettes (sans prix marchand), au rythme autorisé par le jeu"] = "One search per reagent in your recipes (without a vendor price), at the pace the game allows",

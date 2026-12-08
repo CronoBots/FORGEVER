@@ -149,7 +149,23 @@ function gCtx(m) {
 }
 
 // ---------- Serveur ----------
+// Clé aléatoire de ce navigateur (jamais montrée) : le serveur s'en sert pour reconnaître tes messages
+function gDevice() {
+  try {
+    let d = localStorage.getItem("wf_device");
+    if (!/^[0-9a-f]{32}$/.test(d || "")) {
+      d = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem("wf_device", d);
+    }
+    return d;
+  } catch { return null; }
+}
 async function gCall(body) {
+  // Ton compte (lien personnel) et ce navigateur : tes messages restent les tiens, quel que soit le personnage choisi
+  let account = null;
+  try { account = localStorage.getItem("wf_account"); } catch { /* */ }
+  const device = gDevice();
+  body = { ...(account ? { account } : {}), ...(device ? { device } : {}), ...body };
   const r = await fetchRetry(GUILD_FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY }, body: JSON.stringify(body) });
   let j = {};
   try { j = await r.json(); } catch { /* */ }
@@ -430,7 +446,9 @@ function gComposer(kind, ph, ph2) {
 }
 function gPostHtml(p) {
   const replies = GH.posts.filter((r) => r.parent_id === p.id).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  // « mine » vient du serveur (ton compte ou ce navigateur) : seul l'auteur réel ou un officier peut supprimer
   const mine = GH.me && p.author === GH.me, off = GH.role === "officer";
+  const own = p.mine === true || (p.mine === undefined && mine);
   const joined = p.data?.join || [];
   const st = { open: "", taken: `<span class="badge tag">pris en charge${p.data?.taker ? " par " + esc(gshort(p.data.taker)) : ""}</span>`, done: `<span class="badge tag up">terminé</span>`, closed: `<span class="badge off">fermé</span>` }[p.status] || "";
   let actions = "";
@@ -440,7 +458,7 @@ function gPostHtml(p) {
     if (p.status === "taken" && (mine || p.data?.taker === GH.me || off)) actions += `<button class="btn ghost sm" data-g="done" data-id="${p.id}" type="button">Terminé</button>`;
   }
   if (GH.me) actions += `<button class="btn ghost sm" data-g="reply" data-id="${p.id}" type="button">Répondre</button>`;
-  if (mine || off) actions += `<button class="btn ghost sm" data-g="del" data-id="${p.id}" type="button" aria-label="Supprimer">🗑</button>`;
+  if (own || off) actions += `<button class="btn ghost sm" data-g="del" data-id="${p.id}" type="button" aria-label="Supprimer">🗑</button>`;
   const crafters = p.kind === "craft" && p.data?.crafters?.length ? `<div class="meta">Artisans qui connaissent la recette : ${p.data.crafters.map((n) => esc(gshort(n))).join(", ")}</div>` : "";
   return `<div class="g-post">
     <div class="g-post-h"><b>${esc(p.title || "")}</b> ${st}</div>
@@ -448,7 +466,7 @@ function gPostHtml(p) {
     ${crafters}
     ${p.kind === "lfg" ? `<div class="meta">Participants (${joined.length + 1}) : ${[p.author, ...joined].map((n) => esc(gshort(n))).join(", ")}</div>` : ""}
     <div class="meta">${esc(gshort(p.author))} · ${esc(ago(p.created_at))}</div>
-    ${replies.map((r) => `<div class="g-reply"><b>${esc(gshort(r.author))}</b> ${esc(r.body || "")} <span class="meta">· ${esc(ago(r.created_at))}</span>${(GH.me === r.author || off) ? ` <button class="lnk" data-g="del" data-id="${r.id}" type="button">supprimer</button>` : ""}</div>`).join("")}
+    ${replies.map((r) => `<div class="g-reply"><b>${esc(gshort(r.author))}</b> ${esc(r.body || "")} <span class="meta">· ${esc(ago(r.created_at))}</span>${(r.mine === true || (r.mine === undefined && GH.me === r.author) || off) ? ` <button class="lnk" data-g="del" data-id="${r.id}" type="button">supprimer</button>` : ""}</div>`).join("")}
     ${actions ? `<div class="g-actions">${actions}</div>` : ""}
   </div>`;
 }
@@ -795,10 +813,24 @@ function gSettingsHtml() {
       <p>Identifiant de la guilde : <code>${esc(GH.slug)}</code></p>
       <p class="meta">Envoie ce lien et le <b>code membre</b> à tes joueurs (Discord, chuchotement) :</p>
       <div class="g-copy"><input readonly value="${esc(invite)}"><button class="btn ghost sm" type="button" data-g="copy" data-text="${esc(invite)}">Copier</button></div></div>` : ""}
-    ${off ? `<div class="card"><h3>🔒 Codes d'accès</h3><p class="meta">Change un code si un joueur quitte la guilde : les autres devront entrer le nouveau.</p>
+    ${off && !GH.local ? gSyncersHtml() : ""}
+    ${off ? `<div class="card"><h3>🔒 Codes d'accès</h3><p class="meta">Codes à taper sur le site (sans la synchronisation). Change-les si un joueur quitte la guilde : tous les accès sont alors coupés, sauf le tien. Les synchroniseurs des membres se reconnectent seuls avec le code de guilde de l'addon ; un ancien membre ne le peut plus.</p>
       <label>Nouveau code membre<input id="gNewMc" autocomplete="off"></label><label>Nouveau code officier<input id="gNewOc" type="password" autocomplete="off"></label>
       <button class="btn ghost" type="button" data-g="codes">Enregistrer</button></div>` : ""}
     <div class="card"><button class="btn ghost" type="button" data-g="logout">${GH.local ? "Fermer l'affichage local" : "Quitter cet espace sur cet appareil"}</button></div>`;
+}
+
+// Synchroniseurs connectés à l'espace (officiers) : qui, depuis quand, dernière utilisation ; « Couper » retire l'accès
+function gSyncersHtml() {
+  const list = GH.syncers;
+  const rows = list ? list.map((t) => `<tr><td>${esc((t.chars || t.char || "?").split(",").map(gshort).join(", "))}${t.me ? ` <span class="badge tag">toi</span>` : ""}</td>
+      <td>${t.role === "officer" ? "officier" : "membre"}</td><td class="meta">${esc(ago(t.last_used_at || t.created_at))}</td>
+      <td>${t.me ? "" : `<button class="btn ghost sm" type="button" data-g="revoke" data-id="${t.id}">Couper</button>`}</td></tr>`).join("") : "";
+  return `<div class="card"><h3>🔑 Synchroniseurs connectés</h3>
+    <p class="meta">Chaque membre qui a installé la synchronisation a son propre accès. Celui d'un membre qui quitte la guilde est coupé tout seul (nouveau code de guilde tiré en jeu par un officier) ; tu peux aussi en couper un ici.</p>
+    ${list ? (list.length ? `<table class="g-table"><thead><tr><th>Personnages</th><th>Rôle</th><th>Utilisé</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="meta">Aucun synchroniseur connecté.</p>`)
+        + `<button class="btn ghost sm" type="button" data-g="syncers">Actualiser la liste</button>`
+      : `<button class="btn ghost" type="button" data-g="syncers">Afficher la liste</button>`}</div>`;
 }
 
 // ---------- Événements ----------
@@ -868,8 +900,24 @@ function gBind() {
       }
       case "copy": try { await navigator.clipboard.writeText(b.dataset.text); gToast("Lien copié"); } catch { /* */ } break;
       case "codes": {
-        const j = await gAct({ action: "codes", memberCode: $("#gNewMc").value, officerCode: $("#gNewOc").value }, "Codes enregistrés");
-        if (j && $("#gNewOc").value.trim()) { GH.code = $("#gNewOc").value.trim(); gSave(); }
+        const oc = $("#gNewOc").value.trim();
+        const j = await gAct({ action: "codes", memberCode: $("#gNewMc").value, officerCode: $("#gNewOc").value });
+        if (j) {
+          if (oc) { GH.code = oc; gSave(); }
+          gToast(j.revoked ? `Codes enregistrés : ${j.revoked} accès coupé${j.revoked > 1 ? "s" : ""}` : "Codes enregistrés");
+          GH.syncers = null; gRender();
+        }
+        break;
+      }
+      case "syncers": {
+        const j = await gAct({ action: "tokens" });
+        if (j) { GH.syncers = j.tokens || []; gRender(); }
+        break;
+      }
+      case "revoke": {
+        if (!confirm("Couper l'accès de ce synchroniseur ? (il pourra se reconnecter seul s'il est toujours dans la guilde)")) return;
+        const j = await gAct({ action: "revoke", id }, "Accès coupé");
+        if (j) { GH.syncers = j.tokens || []; gRender(); }
         break;
       }
       case "logout":

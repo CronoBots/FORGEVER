@@ -1893,5 +1893,6 @@
  "Rangement pas encore connu : il s'affiche dès qu'un membre ouvre la banque de guilde avec la dernière version de l'addon": "Layout not known yet: it appears as soon as a member opens the guild bank with the latest version of the addon",
  "Les onglets et les cases de la banque, comme dans le jeu": "The bank's tabs and slots, as in the game",
  "La recherche estompe les autres objets": "Searching dims the other items",
- "piles": "stacks"
+ "piles": "stacks",
+ "Un membre a quitté la guilde : nouveau code de guilde créé. Son accès au site sera coupé à ta prochaine synchronisation.": "A member left the guild: new guild code created. Their access to the website will be cut off at your next sync."
 }

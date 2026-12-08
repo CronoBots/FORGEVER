@@ -278,6 +278,8 @@ function ns:GuildRoster()
   rosterComplete = n > 0 and count == n
   return roster
 end
+-- Liste de la guilde complète (hors ligne compris) lors de la dernière lecture ?
+function ns.GuildRosterComplete() return rosterComplete end
 
 -- Fiches des membres encore dans la guilde. Un membre parti est ignoré dès que la liste de la guilde est
 -- complète, et sa fiche est supprimée après 30 jours sans nouvelles.
@@ -965,7 +967,7 @@ pump = function(waited)
   local m = queue[1]
   local fn = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
   if fn and IsInGuild and IsInGuild() then
-    local ok, res = pcall(fn, PREFIX, m.text, "GUILD")
+    local ok, res = pcall(fn, PREFIX, m.text, m.chan or "GUILD")
     -- Refus du client (false, ou un code autre que 0 = Enum.SendAddonMessageResult.Success) : le message
     -- reste en tête de file et on réessaie 1 s plus tard (5 essais au plus)
     if ok and (res == false or (type(res) == "number" and res ~= 0)) and m.tries < 5 then
@@ -979,9 +981,13 @@ pump = function(waited)
   tokens = tokens - 1
   later(0.2)
 end
-local function send(kind, payload)
+-- « chan » : canal caché de la guilde (par défaut) ou des officiers (« OFFICER », messages courts seulement ; refusé
+-- par le jeu si ton rang n'y a pas accès : un seul nouvel essai)
+local function send(kind, payload, chan)
   local body = kind .. "~" .. payload
-  if #body <= 250 then
+  if chan == "OFFICER" then
+    if #body <= 250 then queue[#queue + 1] = { text = PROTO .. "~" .. body, tries = 4, chan = chan } end
+  elseif #body <= 250 then
     queue[#queue + 1] = { text = PROTO .. "~" .. body, tries = 0 }
   else
     msgId = (msgId % 999) + 1
@@ -1075,7 +1081,7 @@ end
 
 -- Données communes renvoyées à un arrivant (sorties, tâches, banque) : un seul membre suffit.
 -- On note ce qu'on entend passer, pour ne pas renvoyer ce qu'un autre vient de renvoyer.
-local heard = { E = {}, T = {}, K = {} }
+local heard = { E = {}, T = {}, K = {}, Y = {} }
 function ns.GuildHeard(kind, id, t)
   local h = heard[kind]
   if h and id then h[id] = { at = GetTime(), t = tonumber(t) or 0 } end
@@ -1230,9 +1236,14 @@ local function validRecipes(list)
   return true
 end
 
-local function handle(sender, kind, payload)
+local function handle(sender, kind, payload, channel)
   local d = ns:GuildDB()
   if not d then return end
+  if (kind == "Y" or kind == "Z") and ns.GuildKeyMessage then
+    -- Code de guilde (preuve d'appartenance pour le site) : envoyé par un officier
+    pcall(ns.GuildKeyMessage, ns, d, sender, kind, payload, channel)
+    return
+  end
   if kind == "P" then
     local name, rec = decodeRecord(payload)
     if not name then return end
@@ -1383,6 +1394,7 @@ local function handle(sender, kind, payload)
       end
       if ns.GuildTasksResend then pcall(ns.GuildTasksResend, ns, d, qT) end
       if ns.GuildBankResend then pcall(ns.GuildBankResend, ns, qT, bankT ~= math.huge and bankT or 0) end
+      if ns.GuildKeyResend then pcall(ns.GuildKeyResend, ns, d, qT) end
     end)
     end)
   end
@@ -1390,11 +1402,13 @@ local function handle(sender, kind, payload)
 end
 
 function ns:OnGuildMessage(prefix, msg, channel, sender)
-  if prefix ~= PREFIX or channel ~= "GUILD" then return end
+  if prefix ~= PREFIX or (channel ~= "GUILD" and channel ~= "OFFICER") then return end
   sender = fullName(sender)
   if sender == me() then return end
   local proto, kind, rest = msg:match("^(%d+)~(%a)~(.*)$")
   if tonumber(proto) ~= PROTO then return end
+  -- Canal des officiers : seulement le code des officiers (« Z »), qui n'arrive jamais par le canal de la guilde
+  if (channel == "OFFICER") ~= (kind == "Z") then return end
   if kind == "M" then
     local id, i, n, chunk = rest:match("^(%d+)~(%d+)~(%d+)~(.*)$")
     i, n = tonumber(i), tonumber(n)
@@ -1413,7 +1427,7 @@ function ns:OnGuildMessage(prefix, msg, channel, sender)
       if k then pcall(handle, sender, k, payload) end
     end
   else
-    pcall(handle, sender, kind, rest)
+    pcall(handle, sender, kind, rest, channel)
   end
 end
 
@@ -1430,6 +1444,8 @@ function ns:GuildInit()
     self:GuildBroadcastMe(1)
     self:QueryGuildTradeSkills()
   end)
+  -- Code de guilde : créé par un officier s'il n'existe pas encore, renouvelé quand un membre part
+  if self.GuildKeyInit then pcall(self.GuildKeyInit, self) end
   -- Métier dont les recettes ne sont toujours pas connues : rappel (une fois par jour) d'ouvrir sa fenêtre
   C_Timer.After(45, function() if guildName() then pcall(self.RecipeReminder, self) end end)
 end
