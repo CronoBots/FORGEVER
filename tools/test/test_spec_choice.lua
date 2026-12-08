@@ -1,0 +1,160 @@
+-- Spé : bien en vue (bouton de l'en-tête, ligne du Tableau de bord), menu « Automatique » + spés de la classe,
+-- choix manuel qui tient tant que les talents ne changent pas d'arbre, rappel des variantes, Fureur selon l'arme
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
+ns = LoadAddon("WowForeverOptimizer")
+FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local fails = 0
+local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+
+-- Arbre réel du chasseur dans un C_Traits simulé
+local F = dofile("tools/test/fixture_hunter_tree.lua")
+local N, list = {}, {}
+for _, n in ipairs(F.nodes) do
+  local id, max, spell, spec, row, col, name = n[1], n[2], n[3], n[4], n[5], n[6], n[7]
+  N[id] = { ID = id, posX = (spec - 1) * 3600 + (col - 1) * 600, posY = (row - 1) * 600, maxRanks = max, activeRank = 0,
+    entryIDs = { id }, visibleEdges = {}, conditionIDs = F.gates[id] and { id } or {}, _spell = spell, _name = name }
+  list[#list + 1] = id
+end
+for _, ed in ipairs(F.edges) do table.insert(N[ed[1]].visibleEdges, { targetNode = ed[2] }) end
+table.sort(list)
+C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+C_Traits = {
+  GetConfigInfo = function() return { treeIDs = { 1091 } } end,
+  GetTreeNodes = function() return list end,
+  GetNodeInfo = function(_, i) return N[i] end,
+  GetEntryInfo = function(_, e) return { definitionID = e } end,
+  GetDefinitionInfo = function(d) return { spellID = N[d]._spell, overrideName = N[d]._name } end,
+  GetConditionInfo = function(_, c) return { spentAmountRequired = F.gates[c] } end,
+  GetTreeCurrencyInfo = function() return { { quantity = 0, spent = 51 } } end,
+}
+local function learn(target) for _, n in pairs(N) do n.activeRank = 0 end; for e, r in pairs(target) do N[e.index].activeRank = r end end
+local function find(key) for _, b in ipairs(ns:ClassBuilds()) do if b.key == key then return b end end end
+local function talentsChanged() ns:InvalidateCaches("profil") end
+
+-- Talents de Drakotan : Maîtrise des bêtes 31/20/0
+local trees = ns:TalentTrees()
+learn(ns:BuildTarget(find("bm-raid"), trees))
+talentsChanged()
+
+-- 1) État de la spé
+local st = ns:SpecState()
+check("spé détectée d'après les talents : Maîtrise des bêtes (31/20/0), automatique",
+  st.key == "HUNTER_BM" and st.auto and st.split == "31/20/0" and st.short == "Maîtrise des bêtes")
+
+-- 2) En-tête : nom du personnage, puis un bouton avec la spé et « auto »
+ns:ShowHub("home")
+local hub = WFOHubFrame
+local sb = hub.specButton
+check("en-tête : nom seul, puis bouton de spé visible", hub.subtitle:GetText() == "Drakotan" and sb:IsShown())
+check("bouton : « Maîtrise des bêtes » · « auto » · flèche", sb.text:GetText() == "Maîtrise des bêtes" and sb.tag:GetText() == "auto" and sb.arrow:GetText() == "▼")
+GameTooltip._lines = {}
+local tipLines = {}
+local oldAdd = GameTooltip.AddLine
+GameTooltip.AddLine = function(self, t) tipLines[#tipLines + 1] = t end
+sb:GetScript("OnEnter")(sb)
+GameTooltip.AddLine = oldAdd
+local tip = table.concat(tipLines, " | ")
+print("  infobulle :", tip)
+check("infobulle : d'où vient la spé, à quoi elle sert, comment la changer", tip:find("d'après tes talents (31/20/0)", 1, true) ~= nil
+  and tip:find("statistiques, de l'équipement et des talents", 1, true) ~= nil and tip:find("Clic : changer de spé", 1, true) ~= nil)
+
+-- 3) Tableau de bord : ligne claire et bouton « Changer de spé »
+local sub = hub.pageSub:GetText()
+print("  tableau de bord :", sub)
+check("Tableau de bord : « Spé : Maîtrise des bêtes, détectée d'après tes talents (31/20/0) »",
+  sub:find("^Spé : Maîtrise des bêtes, détectée d'après tes talents %(31/20/0%)") ~= nil)
+local change
+for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text:GetText() == "Changer de spé" then change = b end end
+check("bouton « Changer de spé » dans la barre du Tableau de bord", change ~= nil)
+change:GetScript("OnClick")(change)
+local m = ns._specMenu
+check("clic : menu des spés ouvert sous le bouton", m and m:IsShown() and m.anchor == change)
+
+-- 4) Menu : « Automatique » coché en tête, puis les spés de la classe, variantes comprises
+local entries = ns:SpecChoices()
+local labels = {}
+for _, e in ipairs(entries) do labels[#labels + 1] = e.label end
+print("  menu :", table.concat(labels, " / "))
+check("« Automatique » en tête, coché", entries[1].key == "AUTO" and entries[1].checked)
+check("spés et variantes de la classe : 5 choix après « Automatique »", #entries == 6 and labels[2] == "Maîtrise des bêtes" and labels[6] == "Survie (mêlée)")
+local mine = {}
+for _, e in ipairs(entries) do if e.mine then mine[#mine + 1] = e.key end end
+check("« tes talents » : seulement l'arbre où sont tes points", table.concat(mine, ",") == "HUNTER_BM")
+check("séparation entre les arbres", entries[3].gap and entries[4].gap and not entries[5].gap and not entries[6].gap)
+local row1 = m.rows[1]
+print("  ligne Automatique :", row1.sub:GetText())
+check("ligne « Automatique » : « D'après tes talents (31/20/0) : Maîtrise des bêtes »", row1.sub:GetText() == "D'après tes talents (31/20/0) : Maîtrise des bêtes")
+check("coche sur « Automatique » seulement", row1.check:GetText() == "✓" and m.rows[2].check:GetText() == "")
+
+-- 5) Choix d'une spé d'un autre arbre : elle tient (avant : retirée aussitôt)
+CHAT = {}
+m.rows[6]:GetScript("OnClick")(m.rows[6])
+check("menu refermé après le choix", not m:IsShown())
+st = ns:SpecState()
+check("spé choisie : Survie (mêlée), plus automatique", st.key == "HUNTER_SV_MELEE" and not st.auto)
+check("message dans la discussion", CHAT[1] and CHAT[1]:find("Spé choisie : Chasseur – Survie (mêlée)", 1, true) ~= nil)
+check("en-tête : « Survie (mêlée) » · « choisie »", sb.text:GetText() == "Survie (mêlée)" and sb.tag:GetText() == "choisie")
+talentsChanged()
+check("le choix tient après une mise à jour des talents (mêmes points)", ns:GetProfileKey() == "HUNTER_SV_MELEE")
+ns:ShowHub("home")
+check("Tableau de bord : « choisie par toi »", hub.pageSub:GetText():find("^Spé : Survie %(mêlée%), choisie par toi") ~= nil)
+
+-- 6) Talents passés dans un autre arbre depuis le choix : retour à l'automatique, avec un message
+CHAT = {}
+learn(ns:BuildTarget(find("mm-group"), ns:TalentTrees()))
+talentsChanged()
+check("talents en Précision : choix retiré, spé automatique « Précision »", ns:GetProfileKey() == "HUNTER_MM" and not ns:HasOverride())
+check("message : talents changés d'arbre", CHAT[1] and CHAT[1]:find("Tes talents ont changé d'arbre", 1, true) ~= nil)
+
+-- 7) Retour à « Automatique » depuis le menu
+learn(ns:BuildTarget(find("bm-raid"), ns:TalentTrees()))
+talentsChanged()
+ns:PickSpec("HUNTER_SV")
+ns:PickSpec("AUTO")
+check("« Automatique » : spé de nouveau d'après les talents", ns:GetProfileKey() == "HUNTER_BM" and not ns:HasOverride())
+
+-- 8) Arbre qui se joue de plusieurs façons : rappel une fois
+local sv
+for _, b in ipairs(ns:ClassBuilds()) do if b.key:match("^sv%-") then sv = b; break end end
+learn(ns:BuildTarget(sv, ns:TalentTrees()))
+talentsChanged()
+CHAT = {}
+ns:SpecVariantHint()
+print("  rappel :", CHAT[1])
+check("Survie : rappel des autres façons de la jouer", ns:GetProfileKey() == "HUNTER_SV" and CHAT[1]
+  and CHAT[1]:find("« Survie (alternance mêlée / distance) » ou « Survie (mêlée) »", 1, true) ~= nil)
+CHAT = {}
+ns:SpecVariantHint()
+check("rappel une seule fois", #CHAT == 0)
+learn(ns:BuildTarget(find("bm-raid"), ns:TalentTrees()))
+talentsChanged()
+CHAT = {}
+ns:SpecVariantHint()
+check("Maîtrise des bêtes (une seule façon) : pas de rappel", #CHAT == 0)
+
+-- 9) Guerrier Fureur : deux mains ou deux armes d'après l'arme portée
+PLAYER.class = "WARRIOR"
+ns.TraitTrees = function() return { { tab = 1, spent = 5 }, { tab = 2, spent = 31 }, { tab = 3, spent = 0 } } end
+EQUIPPED[16] = LINK(19364); INSTANT[19364] = "INVTYPE_2HWEAPON"
+talentsChanged()
+check("Fureur + arme à deux mains : « Fureur (deux mains) »", ns:GetProfileKey() == "WARRIOR_FURY_2H")
+st = ns:SpecState()
+check("spé automatique, d'après l'arme", st.auto and st.byWeapon)
+EQUIPPED[16] = LINK(19019); INSTANT[19019] = "INVTYPE_WEAPON"
+check("arme changée : détectée", ns:WeaponStyleChanged() == true)
+FireEvent("PLAYER_EQUIPMENT_CHANGED", 16); RunTimers()
+check("Fureur + arme à une main : « Fureur (2 armes) »", ns:GetProfileKey() == "WARRIOR_FURY")
+ns:ShowHub("home")
+check("Tableau de bord : « détectée d'après tes talents et ton arme »", hub.pageSub:GetText():find("détectée d'après tes talents et ton arme", 1, true) ~= nil)
+ns:PickSpec("WARRIOR_FURY_2H")
+EQUIPPED[16] = LINK(19019)
+check("choix manuel : l'arme ne change plus la spé", not ns:WeaponStyleChanged() or ns:GetProfileKey() == "WARRIOR_FURY_2H")
+FireEvent("PLAYER_EQUIPMENT_CHANGED", 16); RunTimers()
+check("choix manuel gardé après un changement d'arme", ns:GetProfileKey() == "WARRIOR_FURY_2H")
+ns:PickSpec("AUTO")
+ns.TraitTrees = function() return { { tab = 1, spent = 31 }, { tab = 2, spent = 20 }, { tab = 3, spent = 0 } } end
+talentsChanged()
+check("Armes : l'arme ne change rien", ns:GetProfileKey() == "WARRIOR_ARMS" and not ns:WeaponStyleChanged())
+
+if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("SPÉ OK") end

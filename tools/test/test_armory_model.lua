@@ -1,19 +1,14 @@
--- Vue armurerie : personnage en entier (cadre en hauteur, la caméra du jeu suit la largeur du cadre), caméra
--- d'origine remise à chaque réouverture (le gros plan d'un coup de molette ne reste plus)
+-- Personnage de la page Équipement : caméra d'origine remise à chaque réouverture (le gros plan d'un coup de
+-- molette ne reste plus), molette pour zoomer puis revenir au personnage entier
 dofile("tools/test/wowmock.lua")
--- Tailles posées sur les cadres (le simulateur ne les garde pas)
-MockFrame.SetSize = function(self, w, h) rawset(self, "_w", w); rawset(self, "_h", h); return self end
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 ns = LoadAddon("WowForeverOptimizer")
 FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 
-ns.db.armoryView = nil -- par défaut : vue armurerie
 ns:ShowHub("gear")
 local m = WFOHubFrame.armory.model
-print("  cadre du personnage :", m._w, "x", m._h)
-check("cadre en hauteur (largeur ≤ 65 % de la hauteur)", m._w and m._h and m._h > 200 and m._w <= m._h * 0.65)
 
 -- Appels de caméra, dans l'ordre
 local log = {}

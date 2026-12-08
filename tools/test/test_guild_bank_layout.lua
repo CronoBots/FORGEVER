@@ -131,8 +131,9 @@ list = ns._GuildTabList("bank"); ids = {}
 for _, d in ipairs(list) do if d.id then ids[#ids + 1] = d.id end end
 check("recherche : seulement les objets trouvés, onglet vide masqué", table.concat(ids, ",") == "2589,14047" and list[#list].id == 14047)
 hub.query = nil
-hub.gbView = "content"
-check("ancien réglage « Contenu » : vue en liste", ns._GuildTabList("bank")[2].header == "Tissus")
+hub.gbView, ns.db.gbLayout = "content", "list"
+check("« Contenu » avec la liste choisie : vue en liste", ns._GuildTabList("bank")[2].header == "Tissus")
+ns.db.gbLayout = nil
 
 -- 7) Quadrillage : chaque objet dans sa case, onglets à droite
 hub.gbView, hub.gbTab = "grid", 1
@@ -155,7 +156,9 @@ local saved = c.layout
 c.layout = nil
 hub.gbTab = 1
 ns:ShowHub("guild")
-check("copie sans rangement (ancienne version) : message", g:IsShown() and g.msg:GetText():find("Rangement pas encore connu", 1, true) ~= nil)
+local fb = ns._GuildTabList("bank")
+check("copie sans rangement (ancienne version) : liste à la place du quadrillage, avec une note",
+  not g:IsShown() and hub.scroll:IsShown() and fb and fb[1].title == "Quadrillage pas encore disponible")
 c.layout = saved
 hub.gbView = "log"
 ns:ShowHub("guild")
@@ -163,5 +166,28 @@ check("autre vue : quadrillage masqué, liste revenue", not g:IsShown() and hub.
 hub.gbView = "grid"
 ns:ShowHub("settings")
 check("autre page : quadrillage masqué", not g:IsShown())
+
+-- 8) Vue par défaut : quadrillage ; choix « Quadrillage » / « Liste » encadré, bien visible, et retenu
+local function btn(label)
+  for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text:GetText() == label then return b end end
+end
+hub.gbView, hub.gbTab, ns.db.gbLayout = "content", 1, nil
+ns:ShowHub("guild")
+check("par défaut : quadrillage", g:IsShown() and not hub.scroll:IsShown())
+local bq, bl, bc = btn("Quadrillage"), btn("Liste"), btn("Contenu")
+check("boutons « Quadrillage » et « Liste » encadrés (pas de simples onglets), quadrillage en cours",
+  bq and bl and bq.style == "secondary" and bl.style == "secondary" and bq.active and not bl.active)
+check("onglet « Contenu » actif, à côté de « Historique » et « Par membre »", bc and bc.active and btn("Historique") and btn("Par membre"))
+bl:GetScript("OnClick")(bl)
+check("clic sur « Liste » : liste affichée, choix retenu", not g:IsShown() and hub.scroll:IsShown() and ns.db.gbLayout == "list")
+hub.gbView = "content"
+ns:ShowHub("guild")
+check("réouverture : la liste choisie reste", not g:IsShown() and btn("Liste").active)
+btn("Historique"):GetScript("OnClick")(btn("Historique"))
+check("historique : pas de choix de disposition", hub.gbView == "log" and btn("Quadrillage") == nil)
+btn("Contenu"):GetScript("OnClick")(btn("Contenu"))
+check("retour au contenu : dernière disposition (liste)", not g:IsShown() and btn("Liste").active)
+btn("Quadrillage"):GetScript("OnClick")(btn("Quadrillage"))
+check("clic sur « Quadrillage » : quadrillage, redevenu le choix par défaut", g:IsShown() and ns.db.gbLayout == nil)
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") else print("RANGEMENT OK") end

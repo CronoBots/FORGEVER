@@ -64,9 +64,11 @@ local function Flush()
   pending = false
   local d = dirty
   dirty = {}
+  -- Guerrier Fureur sans choix manuel : arme à deux mains ↔ deux armes change la spé suivie
+  if d.equip and ns.WeaponStyleChanged and ns:WeaponStyleChanged() then d.profil = true end
   if d.level then ns:InvalidateCaches("level") end
   if d.level then pcall(ns.TrainerLevelUp, ns) end
-  if d.profil then ns:InvalidateCaches("profil") end
+  if d.profil then ns:InvalidateCaches("profil"); pcall(ns.SpecVariantHint, ns) end
   if d.equip then ns:InvalidateCaches("equip") end
   if d.bags then ns:InvalidateCaches("bags") end
   -- Les conversions de score se mesurent hors combat : ce qui a été calculé en combat (toucher, scores) est refait
@@ -206,7 +208,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     end
     ns.db.usageV2 = true
     -- Anciens relevés de mise au point (retirés en 3.9.1) : effacés de la sauvegarde
-    for _, k in ipairs({ "uiAudit", "uiAuditErr", "uiAuditRun", "pvpDiag", "guildTradeDiag", "talentDiag", "petDiag", "hitDiag" }) do ns.db[k] = nil end
+    -- (armoryView : vue armurerie large, retirée en 3.9.3)
+    for _, k in ipairs({ "uiAudit", "uiAuditErr", "uiAuditRun", "pvpDiag", "guildTradeDiag", "talentDiag", "petDiag", "hitDiag", "armoryView" }) do ns.db[k] = nil end
     if ns.db.opts then ns.db.opts.devShots = nil end
     ns.db.blocked = nil -- (ancien relevé de toutes les actions bloquées, de tous les addons)
     pcall(ns.PruneSavedData, ns)
@@ -223,11 +226,16 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     -- Noms français et niveaux requis de toute la base, pour le site (une fois, en arrière-plan)
     C_Timer.After(30, function() pcall(ns.StartItemNameScan, ns) end)
     C_Timer.After(2, function() ns:CheckNewLoot(); ns:RecordProgress() end) -- état initial des sacs (pas d'alerte au chargement)
-    local profile = ns:GetProfile()
     if ns:UsageMode() == "guild" then
       ns.Print("chargé (Guilde seulement). Tape |cffffd100/wfo|r pour ouvrir la guilde.")
     else
-      ns.Print("chargé — spé : " .. profile.name .. ". Tape |cffffd100/wfo|r pour ouvrir l'optimiseur.")
+      -- Spé annoncée quand les talents sont lus (ils arrivent parfois quelques secondes après la connexion)
+      C_Timer.After(4, function()
+        local okS, st = pcall(ns.SpecState, ns)
+        local how = okS and st and (st.auto and (st.split and (" (d'après tes talents " .. st.split .. ")") or "") or " (choisie)") or ""
+        ns.Print("chargé — spé : " .. ((okS and st and st.name) or ns:GetProfile().name) .. how .. ". Tape |cffffd100/wfo|r pour ouvrir l'optimiseur.")
+        pcall(ns.SpecVariantHint, ns)
+      end)
     end
   elseif event == "PLAYER_LOGOUT" then
     -- Dernière chance avant l'écriture de la sauvegarde : exports pour le synchroniseur du site

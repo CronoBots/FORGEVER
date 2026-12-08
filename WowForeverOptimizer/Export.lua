@@ -66,8 +66,10 @@ function ns:BuildExportString()
     for i, x in ipairs(nxt) do nxt[i] = clean(x) end
     tal = tal .. table.concat(nxt, "/")
   end
+  -- Origine de la spé, pour le site : A = détectée (talents, arme), C = choisie dans l'addon
+  local src = self:HasOverride() and "C" or "A"
   return table.concat({ "WFO2", class or "?", key, UnitLevel("player") or 0, name, tonumber(raceID) or 0,
-    table.concat(eq, ","), table.concat(bags, ","), hit, tal }, "|")
+    table.concat(eq, ","), table.concat(bags, ","), hit, tal, src }, "|")
 end
 
 local exportFrame

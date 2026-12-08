@@ -14,7 +14,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Forever Optimizer">
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
 <header class="top">
@@ -31,11 +31,12 @@
     <label for="cls">Classe</label>
     <select id="cls" aria-label="Classe"></select>
     <label for="profile">Spécialisation</label>
-    <select id="profile" aria-label="Spécialisation"></select>
+    <select id="profile" aria-label="Spécialisation" title="Les conseils (statistiques, meilleur équipement, score) suivent cette spé. Importer ton personnage depuis l'addon la règle toute seule."></select>
     <label for="maxlvl">Niveau</label>
     <input id="maxlvl" type="number" min="1" max="60" value="60" inputmode="numeric" aria-label="Niveau">
   </div>
   <div id="raceNote" class="racenote"></div>
+  <div id="specNote" class="racenote"></div>
 </header>
 
 <nav class="tabs" role="tablist">
@@ -51,7 +52,7 @@
 <main>
   <div id="status" class="status"><span class="spinner"></span> Chargement des objets WoW Forever…</div>
   <div id="onboard" class="onboard" hidden>
-    <b>Bienvenue !</b> 1. Choisis ta race, ta classe, ta spécialisation et ton niveau en haut. 2. Pour des conseils sur <i>ton</i> équipement, importe ton personnage depuis l'addon (onglet <a href="#" data-goto="char">Perso</a>).
+    <b>Bienvenue !</b> 1. Choisis ta race, ta classe, ta spécialisation et ton niveau en haut. 2. Pour des conseils sur <i>ton</i> équipement, importe ton personnage depuis l'addon (onglet <a href="#" data-goto="char">Perso</a>) : race, niveau et spé se règlent alors tout seuls, la spé d'après tes talents.
     <button type="button" class="onboard-x" aria-label="Masquer">✕</button>
   </div>
 
@@ -157,7 +158,7 @@
 </div>
 
 <footer>Données de jeu © Blizzard Entertainment. Site non officiel.</footer>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 <script src="guild.js?v=30"></script>
 <script src="dungeons.js?v=27"></script>
 <script src="more.js?v=2"></script>

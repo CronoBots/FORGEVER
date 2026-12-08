@@ -1176,7 +1176,9 @@ function parseExport(code) {
     const [split, build, pctT, next] = parts[9].split(";");
     if (/^\d+(\/\d+)*$/.test(split || "")) talents = { split, build: build || "", pct: Number(pctT) || 0, next: (next || "").split("/").map((x) => x.trim()).filter(Boolean) };
   }
-  return { cls, prof, level: Number(level) || 60, name, race, equipped, enchants, bags, hit, talents };
+  // Origine de la spé (addon 3.9.3) : A = détectée d'après les talents (ou l'arme), C = choisie dans l'addon
+  const specSrc = v2 && /^[AC]$/.test(parts[10] || "") ? parts[10] : "";
+  return { cls, prof, level: Number(level) || 60, name, race, equipped, enchants, bags, hit, talents, specSrc };
 }
 
 function talentsHtml(t, level) {
@@ -1201,6 +1203,7 @@ function analyze() {
   try { d = parseExport($("#exportCode").value); } catch (e) { out.innerHTML = `<p class="down">${esc(e.message)}</p>`; return; }
   try { localStorage.setItem("wf_export", $("#exportCode").value.trim()); } catch { /* */ }
   CHAR_HIT = d.hit ? { cls: d.cls, ...d.hit } : null;
+  IMPORTED = PROFILES[d.prof] ? { prof: d.prof, src: d.specSrc, split: d.talents?.split || "", name: d.name } : null;
   $("#onboard").hidden = true;
   // Un nouveau personnage importé fixe la spé, le niveau et la race pour tout le site (Meilleur équipement compris).
   // Un simple recalcul (changement de réglage, démarrage) garde ce que tu as choisi, par exemple niveau 40.
@@ -1303,7 +1306,9 @@ function analyze() {
   }
   const avg = ilvlN ? ilvlSum / ilvlN : 0;
   const gainAll = best.score - cur.score;
+  updateSpecNote();
   out.innerHTML = `<div class="card summary">
+      ${specLineHtml(key)}
       ${dollHtml("char", curCfg, {
         title: `<span class="cls-${esc(d.cls)}">${esc(d.name)}</span>`,
         subtitle: `${d.level} ${esc(RACES.get(d.race)?.name_fr || "")} ${esc(CLASS_FR[d.cls] || d.cls)}<br>${esc(p.name)}`,
@@ -1370,11 +1375,39 @@ function updateClassLabels() {
   if (sel) [...sel.options].forEach((o) => { if (o.value !== "") o.textContent = SLOTS[Number(o.value)].name; });
 }
 
+// Spé du personnage importé et d'où elle vient : détectée par l'addon d'après ses talents, choisie dans l'addon,
+// ou changée ici sur le site (avec un lien pour revenir à celle de l'addon)
+let IMPORTED = null;
+function specShort(key) { return PROFILES[key] ? PROFILES[key].name.replace(/^[^–-]+[–-]\s*/, "") : ""; }
+function specOrigin(imp) {
+  if (imp.src === "C") return "choisie dans l'addon";
+  return imp.split ? `détectée par l'addon d'après tes talents (${esc(imp.split)})` : "reprise de l'addon";
+}
+function specLineHtml(key) {
+  const imp = IMPORTED;
+  if (!imp) return "";
+  const same = key === imp.prof;
+  const how = same ? specOrigin(imp)
+    : `changée ici · l'addon indique ${esc(specShort(imp.prof))} · <a href="#" data-specreset>revenir à ${esc(specShort(imp.prof))}</a>`;
+  return `<div class="specline"><div><span class="lbl">Spécialisation</span><b>${esc(specShort(key))}</b>
+    <span class="meta">${how}. Le score, les conseils et le plan optimal suivent cette spé.</span></div>
+    <button type="button" class="btn ghost sm" data-specchange>Changer de spé</button></div>`;
+}
+function updateSpecNote() {
+  const n = $("#specNote"); if (!n) return;
+  const imp = IMPORTED, key = $("#profile").value;
+  if (!imp) { n.innerHTML = ""; return; }
+  const who = esc(imp.name || "ton personnage");
+  if (key === imp.prof) n.innerHTML = `Spé de ${who} : ${specOrigin(imp).replace("tes talents", "ses talents")}.`;
+  else if (PROFILES[key]?.cls === PROFILES[imp.prof].cls) n.innerHTML = `Spé changée ici (l'addon indique ${esc(specShort(imp.prof))} pour ${who}) · <a href="#" data-specreset>revenir à ${esc(specShort(imp.prof))}</a>`;
+  else n.innerHTML = `Classe changée ici · <a href="#" data-specreset>revenir à ${who}</a>`;
+}
+
 // Spés de la classe (nom sans la classe : « Maîtrise des bêtes »), en gardant la dernière choisie pour cette classe
 function fillSpecs(cls, key) {
   const sel = $("#profile");
   const keys = ORDER.filter((k) => PROFILES[k].cls === cls);
-  sel.innerHTML = keys.map((k) => `<option value="${k}">${esc(PROFILES[k].name.replace(/^[^–-]+[–-]\s*/, ""))}</option>`).join("");
+  sel.innerHTML = keys.map((k) => `<option value="${k}">${esc(specShort(k))}</option>`).join("");
   let last = null; try { last = localStorage.getItem("wf_spec_" + cls); } catch { /* */ }
   sel.value = key && keys.includes(key) ? key : last && keys.includes(last) ? last : keys[0];
 }
@@ -1390,6 +1423,7 @@ function rerender() {
   const lv = $("#maxlvl"); const n = Math.min(60, Math.max(1, Math.round(Number(lv.value) || 60))); if (String(n) !== lv.value) lv.value = n;
   try { localStorage.setItem("wf_profile", $("#profile").value); localStorage.setItem("wf_lvl", $("#maxlvl").value); localStorage.setItem("wf_race", $("#race")?.value || ""); } catch { /* */ }
   updateRaceNote();
+  updateSpecNote();
   SCORE_CACHE.clear();
   clearTimeout(renderTimer);
   renderTimer = setTimeout(() => {
@@ -1412,6 +1446,16 @@ async function main() {
     const go = e.target.closest("[data-goto]");
     if (go) { e.preventDefault(); document.querySelector(`.tab[data-tab="${go.dataset.goto}"]`)?.click(); }
     if (e.target.closest(".onboard-x")) { $("#onboard").hidden = true; try { localStorage.setItem("wf_onboarded", "1"); } catch { /* */ } }
+    // Spé : « Changer de spé » mène au choix en haut de la page ; « revenir à… » reprend la spé de l'addon
+    if (e.target.closest("[data-specchange]")) {
+      const sel = $("#profile");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      sel.focus({ preventScroll: true });
+      try { sel.showPicker?.(); } catch { /* le navigateur ouvre la liste au clic */ }
+      sel.classList.add("flash"); setTimeout(() => sel.classList.remove("flash"), 1800);
+    }
+    const sr = e.target.closest("[data-specreset]");
+    if (sr && IMPORTED) { e.preventDefault(); setProfile(IMPORTED.prof); rerender(); }
   });
   $("#sheetClose").addEventListener("click", closeSheet);
   $("#sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") closeSheet(); });

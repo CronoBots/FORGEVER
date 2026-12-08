@@ -951,14 +951,7 @@ local function makeSlot(parent, slot, side)
   b:SetScript("OnClick", function(self, button)
     if button == "RightButton" and IsAltKeyDown and IsAltKeyDown() and ns.SLOT_NAMES[self.slot] then ns:ToggleLock(self.slot); ns:RefreshHub() return end
     if IsShiftKeyDown and IsShiftKeyDown() then linkInChat(slotLink(self.slot)) return end
-    -- Pièce déjà ouverte : nouveau clic = retour à la vue armurerie
-    if hub.gearDetail and hub.selKey == "slot:" .. self.slot then
-      hub.gearDetail, hub.selKey = false, false; ns.db.armoryView = nil
-      ns:ShowHub("gear") return
-    end
     hub.selKey = "slot:" .. self.slot
-    -- Vue armurerie : on repasse en vue détaillée pour montrer la pièce
-    hub.gearDetail = true
     ns:ShowHub("gear")
   end)
   return b
@@ -1308,9 +1301,10 @@ end
 local ARMORY_UP = 34
 -- Caractéristiques sous le personnage (comme la fiche du jeu) : vert = augmentée par un bonus, rouge = diminuée
 local ARMORY_STATS = { { 1, "Force" }, { 2, "Agilité" }, { 3, "Endurance" }, { 4, "Intelligence" }, { 5, "Esprit" } }
--- Largeur du personnage / hauteur : le personnage entier tient dans le cadre, tête et pieds compris
-local ARMORY_MODEL_RATIO = 0.6
-ns._ARMORY_MODEL_RATIO = ARMORY_MODEL_RATIO
+-- Cadre de 420 px : les pièces à gauche et à droite, écartées du personnage ; le personnage garde une zone de
+-- 342 px de large (la caméra du jeu règle sa taille sur la largeur : plus large, il serait coupé en haut et en bas)
+local ARMORY_W, ARMORY_MODEL_W = 420, 342
+ns._ARMORY_W, ns._ARMORY_MODEL_W = ARMORY_W, ARMORY_MODEL_W
 local function buildArmory(f)
   local a = CreateFrame("Frame", nil, f.body)
   a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP + ARMORY_UP)
@@ -1322,7 +1316,7 @@ local function buildArmory(f)
   -- Place pour le bandeau des caractéristiques (46 px) sous le cadre : tout tient dans la fenêtre
   H = math.min(440, H - 18 - 46)
   local box = CreateFrame("Frame", nil, a)
-  box:SetSize(350, H); box:SetPoint("TOP", a, "TOP", 0, 0)
+  box:SetSize(ARMORY_W, H); box:SetPoint("TOP", a, "TOP", 0, 0)
   a.box = box
   a.panel = box:CreateTexture(nil, "BACKGROUND", nil, -4); a.panel:SetAllPoints(); a.panel:SetTexture(WHITE)
   a.panel:SetVertexColor(PANEL_RGB[1], PANEL_RGB[2], PANEL_RGB[3], 0.97)
@@ -1336,11 +1330,8 @@ local function buildArmory(f)
   local top = CreateFrame("Frame", nil, box); top:SetAllPoints(); top:SetFrameLevel(a.bg:GetFrameLevel() + 4)
   a.header = text(top, "GameFontNormal", 13, "medium"); a.header:SetPoint("TOP", 0, -10); a.header:SetJustifyH("CENTER")
   local m = CreateFrame("DressUpModel", nil, box)
-  -- Cadre en hauteur, comme la fiche du personnage du jeu : la caméra du jeu règle la taille du personnage sur la
-  -- largeur du cadre, un cadre carré coupait la tête et les pieds (grandes races surtout)
-  local mh = H - 100
-  m:SetPoint("TOP", box, "TOP", 0, -40)
-  m:SetSize(math.floor(mh * ARMORY_MODEL_RATIO), mh)
+  -- Personnage au centre du cadre, dans une zone de largeur fixe : il y tient en entier, tête et pieds compris
+  m:SetPoint("TOP", box, "TOP", 0, -40); m:SetPoint("BOTTOM", box, "BOTTOM", 0, 60); m:SetWidth(ARMORY_MODEL_W)
   m:SetFrameLevel(a.bg:GetFrameLevel() + 4)
   m:EnableMouse(true); pcall(m.EnableMouseWheel, m, true)
   m.facing, m.zoom = 0, 0
@@ -1401,7 +1392,7 @@ local function buildArmory(f)
     if n == 8 then st.sep:SetPoint("TOPLEFT", st, "TOPLEFT", 5 * cw, -6); st.sep:SetPoint("BOTTOMLEFT", st, "BOTTOMLEFT", 5 * cw, 6); st.sep:Show() else st.sep:Hide() end
     st.n = n
   end
-  st.place(350)
+  st.place(ARMORY_W)
   a.stats = st
   a.summary = text(a, "GameFontHighlightSmall", 11, "medium"); a.summary:SetPoint("TOP", st, "BOTTOM", 0, -4); a.summary:SetJustifyH("CENTER")
   a.halo = box:CreateTexture(nil, "BACKGROUND"); a.halo:Hide()
@@ -1425,50 +1416,14 @@ local function buildArmory(f)
   for i, slot in ipairs(ARMORY_BOTTOM) do
     local b = a.slots[slot]; b:SetSize(38, 38); b:SetFrameLevel(box.over:GetFrameLevel()); b:SetPoint("BOTTOM", box, "BOTTOM", (i - 2) * 46, 14)
   end
-  -- Noms des pièces et enchantements à côté des icônes (vue armurerie, comme le site de Blizzard)
-  for slot, b in pairs(a.slots) do
-    -- Une ligne chacun, coupée proprement (« … ») : les noms longs ne débordent plus sur la pièce suivante
-    b.lbl = text(box.over, "GameFontHighlight", 11, "medium"); b.lbl:SetWordWrap(false); b.lbl:Hide()
-    b.lbl2 = text(box.over, "GameFontHighlightSmall", 10); b.lbl2:SetWordWrap(false); b.lbl2:Hide()
-    if b.lbl.SetMaxLines then b.lbl:SetMaxLines(1); b.lbl2:SetMaxLines(1) end
-    local side = (slot == 16 and "mh") or (slot == 18 and "ranged") or (slot == 17 and "oh") or nil
-    for _, l in ipairs(ARMORY_LEFT) do if l == slot then side = "left" end end
-    for _, r in ipairs(ARMORY_RIGHT) do if r == slot then side = "right" end end
-    b.side = side
-  end
-  -- Vue normale (cadre de 350 px, panneau de détail à droite) ou vue armurerie (toute la largeur, noms des pièces)
-  a.layout = function(wide)
+  -- Mise en page : cadre du personnage, panneau de détail de la pièce choisie à droite (seule vue de la page)
+  a.layout = function()
     a:ClearAllPoints()
     a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP + ARMORY_UP)
-    a:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", wide and 0 or -(DETAIL_W + DETAIL_GAP), 0)
-    -- Largeur calculée (celle du cadre n'est à jour qu'après l'affichage : elle donnait des noms trop étroits)
-    local aw = wide and BODY_W or (BODY_W - DETAIL_W - DETAIL_GAP)
-    box:SetWidth(wide and math.max(350, aw) or 350)
-    if a.bg and a.bg.fit then pcall(a.bg.fit, wide and math.max(350, aw) or 350) end
-    if a.stats then a.stats.place(wide and math.max(350, aw) or 350) end
-    m:ClearAllPoints()
-    -- Le modèle occupe tout le cadre (les pièces et les noms sont au-dessus) : en le faisant tourner,
-    -- l'arme et les épaules ne sont plus coupées par les bords d'une zone étroite
-    m:SetPoint("TOPLEFT", box, "TOPLEFT", 4, -40); m:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -4, 60)
-    -- Largeur des noms : de l'icône jusqu'au bord du personnage (zone centrale de 260 px)
-    local lw = math.max(80, (math.max(350, aw) - 220) / 2 - 58)
-    for slot, b in pairs(a.slots) do
-      b.lbl:ClearAllPoints(); b.lbl2:ClearAllPoints()
-      if b.side == "left" then
-        b.lbl:SetPoint("TOPLEFT", b, "TOPRIGHT", 10, -1); b.lbl:SetJustifyH("LEFT"); b.lbl:SetWidth(lw)
-        b.lbl2:SetPoint("TOPLEFT", b.lbl, "BOTTOMLEFT", 0, -2); b.lbl2:SetJustifyH("LEFT"); b.lbl2:SetWidth(lw)
-      elseif b.side == "right" then
-        b.lbl:SetPoint("TOPRIGHT", b, "TOPLEFT", -10, -1); b.lbl:SetJustifyH("RIGHT"); b.lbl:SetWidth(lw)
-        b.lbl2:SetPoint("TOPRIGHT", b.lbl, "BOTTOMRIGHT", 0, -2); b.lbl2:SetJustifyH("RIGHT"); b.lbl2:SetWidth(lw)
-      elseif b.side == "mh" then
-        b.lbl:SetPoint("TOPRIGHT", b, "TOPLEFT", -10, -1); b.lbl:SetJustifyH("RIGHT"); b.lbl:SetWidth(180)
-        b.lbl2:SetPoint("TOPRIGHT", b.lbl, "BOTTOMRIGHT", 0, -2); b.lbl2:SetJustifyH("RIGHT"); b.lbl2:SetWidth(180)
-      elseif b.side == "ranged" then
-        b.lbl:SetPoint("TOPLEFT", b, "TOPRIGHT", 10, -1); b.lbl:SetJustifyH("LEFT"); b.lbl:SetWidth(180)
-        b.lbl2:SetPoint("TOPLEFT", b.lbl, "BOTTOMLEFT", 0, -2); b.lbl2:SetJustifyH("LEFT"); b.lbl2:SetWidth(180)
-      end
-    end
-    a.wide = wide
+    a:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", -(DETAIL_W + DETAIL_GAP), 0)
+    box:SetWidth(ARMORY_W)
+    if a.bg and a.bg.fit then pcall(a.bg.fit, ARMORY_W) end
+    if a.stats then a.stats.place(ARMORY_W) end
   end
   a:Hide()
   return a
@@ -1540,23 +1495,6 @@ local function updateArmory()
     local starred = link and ns.SLOT_NAMES[slot] and (rank1 or (not up and not locked)) and true or false
     b.star:SetShown(starred)
     if starred then nStar = nStar + 1 end
-    -- Vue armurerie : nom de la pièce (couleur de qualité) et enchantement en dessous ; pas de case d'enchantement
-    if a.wide and link and b.side and b.side ~= "oh" then
-      local nm, q = itemName(ns.GetItemID(link), link)
-      local qc = QCOLOR[q or 1] or QCOLOR[1]
-      b.lbl:SetText(nm or ""); b.lbl:SetTextColor(qc[1], qc[2], qc[3]); b.lbl:Show()
-      local en = curId > 0 and ns.EnchantByEffect and ns.EnchantByEffect(curId)
-      local etxt
-      if en then
-        local st = ns:EnchantStatsText(en)
-        etxt = "|cff1eff00Enchanté : " .. ((st ~= "" and st) or ns:EnchantName(en)) .. "|r"
-      elseif curId > 0 then etxt = "|cff1eff00Enchanté|r"
-      elseif missingUseful then etxt = "|cffff6060Sans enchantement|r" end
-      b.lbl2:SetText(etxt or ""); b.lbl2:SetShown(etxt ~= nil)
-      if b.ench then b.ench:Hide() end
-    else
-      b.lbl:Hide(); b.lbl2:Hide()
-    end
     if hub.selKey == "slot:" .. slot then b.glow:SetVertexColor(acc[1], acc[2], acc[3], 0.55); b.glow:Show() else b.glow:Hide() end
   end
   for _, t in ipairs(a.panelEdge or {}) do t:SetVertexColor(rgb(s.border)) end
@@ -1693,10 +1631,12 @@ local function slotDetail(slot)
         v = v .. "\n\n" .. (all and "|cff4dff66Tu as tout (sacs et banque)|r" or "|cffffd100Composants|r |cff9a9a9a(tu en as, sacs et banque)|r") .. "\n" .. table.concat(t, "\n")
       end
       info.lines[#info.lines + 1] = { "À faire", v, block = true }
-    else
+    elseif (x.curId or 0) > 0 then
+      -- Bonus réellement posé sur la pièce (nom inconnu de la base : « Bonus appliqué »)
       local v = x.cur and ench(x.cur, OK, generic) or (OK .. "Bonus appliqué|r")
       info.lines[#info.lines + 1] = { label, v .. "\n" .. OK .. "✓ Déjà le meilleur que tu puisses avoir|r", block = true }
     end
+    -- Rien de posé et rien d'utile à poser (« none ») : on ne parle pas de bonus pour cette pièce
   end
   if ns:IsLocked(slot) then info.tags[#info.tags + 1] = { "Verrouillé", skin().muted } end
   local up = bestBySlot()[slot]
@@ -1903,7 +1843,7 @@ local function build()
   f.attOpen, f.attKind = {}, "all" -- harmonisations : chaînes dépliées, filtre
   f.availWeek = 0 -- disponibilités : semaine affichée (0 = celle-ci)
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
-  f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "list"
+  f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "content"
   f.armoryReset = true
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
@@ -1954,8 +1894,51 @@ local function build()
   end
   if masked then hd.logo:SetSize(42, 42) else hd.logo:SetSize(30, 30); hd.logo:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
   hd.brand = text(hd, "GameFontNormal", 20, "bold"); hd.brand:SetPoint("LEFT", hd.medal, "RIGHT", 14, 9); hd.brand:SetText("FOREVER OPTIMIZER")
-  hd.tagline = text(hd, "GameFontHighlightSmall", 11); hd.tagline:SetPoint("TOPLEFT", hd.brand, "BOTTOMLEFT", 1, -4)
+  hd.tagline = text(hd, "GameFontHighlightSmall", 11); hd.tagline:SetPoint("TOPLEFT", hd.brand, "BOTTOMLEFT", 1, -6)
   f.title, f.subtitle = hd.brand, hd.tagline
+  -- Spé du personnage, bien en vue à côté de son nom : clic → menu des spés (« Automatique » en tête)
+  local sp = CreateFrame("Button", nil, hd)
+  sp:SetSize(140, 18)
+  sp:SetPoint("LEFT", hd.tagline, "RIGHT", 8, 0)
+  sp.box = box(sp, "BACKGROUND", 6)
+  sp.text = text(sp, "GameFontHighlightSmall", 11, "medium"); sp.text:SetPoint("LEFT", 9, 0); sp.text:SetWordWrap(false)
+  sp.tag = text(sp, "GameFontHighlightSmall", 10); sp.tag:SetPoint("LEFT", sp.text, "RIGHT", 6, 0); sp.tag:SetWordWrap(false)
+  sp.arrow = text(sp, "GameFontHighlightSmall", 7); sp.arrow:SetPoint("RIGHT", -8, 0); sp.arrow:SetText("▼")
+  function sp:Restyle()
+    local s, a = skin(), accent()
+    self.box:SetColors(self.hover and s.hover or s.row, a)
+    self.text:SetTextColor(rgb(s.text))
+    self.tag:SetTextColor(rgb(self.auto and s.muted or a))
+    self.arrow:SetTextColor(rgb(self.hover and a or s.muted))
+  end
+  function sp:Update(st)
+    self.st, self.auto = st, st.auto
+    self.text:SetText(st.short)
+    self.tag:SetText(st.auto and "auto" or "choisie")
+    local w1, w2 = self.text:GetStringWidth(), self.tag:GetStringWidth()
+    w1, w2 = ns.isNum(w1) and w1 or 90, ns.isNum(w2) and w2 or 30
+    self:SetWidth(math.ceil(9 + w1 + 6 + w2 + 22))
+    self:Restyle()
+  end
+  sp:SetScript("OnEnter", function(self)
+    self.hover = true; self:Restyle()
+    local st = self.st
+    if not st then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+    ns.TrAdd(GameTooltip, "Ta spécialisation : " .. st.name, 1, 0.82, 0)
+    if st.auto then
+      ns.TrAdd(GameTooltip, st.byWeapon and "Détectée automatiquement d'après tes talents et ton arme."
+        or (st.split and ("Détectée automatiquement d'après tes talents (" .. st.split .. ").") or "Détectée automatiquement."), 0.55, 0.9, 0.55, true)
+    else
+      ns.TrAdd(GameTooltip, "Choisie par toi. « Automatique » la fait de nouveau suivre tes talents.", 1, 0.82, 0.4, true)
+    end
+    ns.TrAdd(GameTooltip, "Elle décide des statistiques, de l'équipement et des talents conseillés.", 0.75, 0.75, 0.75, true)
+    ns.TrAdd(GameTooltip, "Clic : changer de spé", 0.5, 0.5, 0.5)
+    GameTooltip:Show()
+  end)
+  sp:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); GameTooltip:Hide() end)
+  sp:SetScript("OnClick", function(self) ns:OpenSpecMenu(self) end)
+  hd.spec, f.specButton = sp, sp
 
   -- Boutons de droite : taille, thème, fermer
   local function cycleSkin()
@@ -2176,6 +2159,7 @@ local function applySkin()
     hd.brand:SetText(brand:upper())
   end
   hd.brand:SetTextColor(rgb(s.text)); hd.tagline:SetTextColor(rgb(s.muted))
+  hd.spec:Restyle()
   for _, b in ipairs(hub.headerButtons) do b:Restyle() end
   hub.scaleText:SetTextColor(rgb(s.muted))
   styleSearch(hub.searchBox)
@@ -2256,10 +2240,11 @@ resetScroll = function()
   if hub.scroll.SetVerticalScroll then hub.scroll:SetVerticalScroll(0) end
 end
 -- « active » booléen : onglet ou bascule (souligné) ; nil : bouton d'action (contour)
-local function toolButton(i, label, w, onClick, active)
+-- style « secondary » avec « active » : choix encadré (contour doré sur le choix en cours)
+local function toolButton(i, label, w, onClick, active, style)
   local b = hub.toolButtons[i]
   if not b then b = makeButton(hub.toolbar, label, w, 28, onClick, "secondary"); hub.toolButtons[i] = b end
-  b.style = (active == nil) and "secondary" or "tab"
+  b.style = style or ((active == nil) and "secondary" or "tab")
   b.text:SetText(label)
   -- Largeur mesurée sur le texte affiché
   local tw = b.text.GetStringWidth and b.text:GetStringWidth()
@@ -2772,7 +2757,7 @@ function ns:ShowHub(page)
   end
   -- Même page (déplier une ligne, cocher un filtre…) : la liste garde sa position de défilement
   local keepScroll = (page == nil or page == hub.page) and hub.scroll and hub.scroll.GetVerticalScroll and hub.scroll:GetVerticalScroll() or 0
-  if page and page ~= hub.page then hub.query = nil; hub.selKey = false; hub.gearDetail = false; hub.armoryReset = true; resetScroll(); keepScroll = 0 end
+  if page and page ~= hub.page then hub.query = nil; hub.selKey = false; hub.armoryReset = true; resetScroll(); keepScroll = 0 end
   if not hub:IsShown() then hub.armoryReset = true end
   if type(page) == "string" and page:sub(1, 2) == "g:" then
     local t = page:sub(3)
@@ -2805,6 +2790,7 @@ function ns:ShowHub(page)
   if hub.instView then hub.instView:Hide() end
   if slotMenu then slotMenu:Hide() end
   if ns._CloseChoiceMenu then ns._CloseChoiceMenu() end
+  if ns._specMenu then ns._specMenu:Hide() end
   hub.scroll:Show()
   hub.detailShown = hub.detailOn and (hub.page == "gear" or hub.selKey) and true or false
   if hub.detailShown then hub.detail:Show() else hub.detail:Hide() end
@@ -2812,12 +2798,15 @@ function ns:ShowHub(page)
   local profile = self:GetProfile()
   if guildOnly() then
     hub.subtitle:SetText((UnitName("player") or "") .. "  ·  " .. ((GetGuildInfo and GetGuildInfo("player")) or "sans guilde"))
+    hub.specButton:Hide()
     hub.profileText:SetText("")
     for k, fb in ipairs(hub.footerButtons) do if k < #hub.footerButtons then fb:Hide() else fb:Show() end end
     local last = hub.footerButtons[#hub.footerButtons]
     if last then last:ClearAllPoints(); last:SetPoint("LEFT", PAD - 10, 0) end
   else
-    hub.subtitle:SetText((UnitName("player") or "") .. "  ·  " .. profile.name)
+    hub.subtitle:SetText(UnitName("player") or "")
+    hub.specButton:Update(self:SpecState())
+    hub.specButton:Show()
     hub.profileText:SetText("Profil : " .. profile.name)
     for k, fb in ipairs(hub.footerButtons) do
       fb:Show()
@@ -2882,6 +2871,84 @@ end
 function ns:IsHubShown() return hub and hub:IsShown() end
 
 -- Mise à jour de la page affichée (seulement si la fenêtre est ouverte ; « only » = cette page seulement)
+-- Menu des spés (bouton de l'en-tête, Tableau de bord) : « Automatique » (d'après tes talents) en tête, puis les
+-- spés de la classe arbre par arbre, variantes comprises ; « tes talents » : celles de l'arbre où sont tes points
+function ns:OpenSpecMenu(anchor)
+  local m = ns._specMenu
+  if m and m:IsShown() and m.anchor == anchor then m:Hide() return end
+  if not m then
+    local catcher = CreateFrame("Button", nil, UIParent)
+    catcher:SetAllPoints(UIParent); catcher:SetFrameStrata("FULLSCREEN"); catcher:Hide()
+    m = CreateFrame("Frame", "WFOSpecMenu", UIParent)
+    m:SetFrameStrata("FULLSCREEN_DIALOG"); m:EnableMouse(true)
+    m.box = box(m, "BACKGROUND", 8)
+    m.title = text(m, "GameFontNormal", 12, "bold"); m.title:SetPoint("TOPLEFT", 12, -10)
+    m.note = text(m, "GameFontHighlightSmall", 10); m.note:SetPoint("TOPLEFT", m.title, "BOTTOMLEFT", 0, -3)
+    m.rows, m.lines = {}, {}
+    catcher:SetScript("OnClick", function() m:Hide() end)
+    m:SetScript("OnShow", function() catcher:Show() end)
+    m:SetScript("OnHide", function() catcher:Hide() end)
+    if UISpecialFrames then tinsert(UISpecialFrames, "WFOSpecMenu") end
+    ns._specMenu = m
+  end
+  local s, a = skin(), accent()
+  m.box:SetColors(s.panel, s.border)
+  m.title:SetText("Ta spécialisation"); m.title:SetTextColor(rgb(s.text))
+  m.note:SetText("Elle décide des statistiques, de l'équipement et des talents conseillés."); m.note:SetTextColor(rgb(s.muted))
+  local entries, st = self:SpecChoices()
+  for _, r in ipairs(m.rows) do r:Hide() end
+  for _, l in ipairs(m.lines) do l:Hide() end
+  local y, width, nl = -46, math.max(260, math.ceil((m.note:GetStringWidth() or 0) + 24)), 0
+  for i, e in ipairs(entries) do
+    if e.gap or i == 2 then
+      nl = nl + 1
+      local l = m.lines[nl]
+      if not l then l = m:CreateTexture(nil, "ARTWORK"); l:SetTexture(WHITE); l:SetHeight(1); m.lines[nl] = l end
+      l:ClearAllPoints(); l:SetPoint("TOPLEFT", 10, y - 3); l:SetPoint("TOPRIGHT", -10, y - 3); l:SetVertexColor(rgb(s.border)); l:Show()
+      y = y - 7
+    end
+    local r = m.rows[i]
+    if not r then
+      r = CreateFrame("Button", nil, m)
+      r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetAllPoints(); r.hl:SetTexture(WHITE); r.hl:SetVertexColor(1, 1, 1, 0.07)
+      r.check = text(r, "GameFontHighlight", 12, "bold"); r.check:SetPoint("LEFT", 10, 0)
+      r.label = text(r, "GameFontHighlight", 12, "medium"); r.label:SetPoint("LEFT", 28, 0); r.label:SetWordWrap(false)
+      r.sub = text(r, "GameFontHighlightSmall", 10); r.sub:SetWordWrap(false)
+      r.tag = text(r, "GameFontHighlightSmall", 10); r.tag:SetPoint("RIGHT", -10, 0); r.tag:SetJustifyH("RIGHT")
+      m.rows[i] = r
+    end
+    local auto = e.key == "AUTO"
+    local h = auto and 36 or 22
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", 4, y); r:SetPoint("TOPRIGHT", -4, y); r:SetHeight(h)
+    r.check:SetText(e.checked and "✓" or ""); r.check:SetTextColor(rgb(a))
+    r.label:SetText(e.label); r.label:SetTextColor(rgb(e.checked and a or s.text))
+    r.label:ClearAllPoints()
+    if auto then
+      r.label:SetPoint("TOPLEFT", 28, -4)
+      r.sub:ClearAllPoints(); r.sub:SetPoint("TOPLEFT", r.label, "BOTTOMLEFT", 0, -3)
+      local det = ns.SpecShortName(st.detected or st.key)
+      r.sub:SetText(st.split and ("D'après tes talents (" .. st.split .. ") : " .. det) or ("Détectée : " .. det))
+      r.sub:SetTextColor(rgb(s.muted)); r.sub:Show()
+      r.tag:SetText("")
+    else
+      r.label:SetPoint("LEFT", 28, 0)
+      r.sub:Hide()
+      r.tag:SetText(e.mine and "tes talents" or ""); r.tag:SetTextColor(rgb(s.muted))
+    end
+    local need = 28 + (r.label:GetStringWidth() or 0) + 16 + (r.tag:GetStringWidth() or 0) + 14
+    if auto then need = math.max(need, 28 + (r.sub:GetStringWidth() or 0) + 14) end
+    width = math.max(width, math.ceil(need))
+    local key = e.key
+    r:SetScript("OnClick", function() m:Hide(); ns:PickSpec(key) end)
+    r:Show()
+    y = y - h
+  end
+  m:SetSize(width + 8, -y + 8)
+  m.anchor = anchor
+  m:ClearAllPoints(); m:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -4)
+  m:Show()
+end
+
 function ns:RefreshHub(only)
   if not (hub and hub:IsShown()) then return end
   if only and hub.page ~= only then return end

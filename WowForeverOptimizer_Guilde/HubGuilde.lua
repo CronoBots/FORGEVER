@@ -334,10 +334,12 @@ GUILD_TABS.members = function()
   local roster = ns:GuildRoster()
   local members = ns:GuildMembers() -- lu une fois (la table est reconstruite à chaque appel)
   local seen = {}
+  -- Hors ligne masqués : bouton de la barre (gardé d'une session à l'autre) ou filtre « en ligne » de la vue d'ensemble
+  local onlineOnly = (hub.gFilter and hub.gFilter.online) or (ns.db and ns.db.gHideOffline) or false
   -- Un joueur passe le filtre si l'un de ses personnages y correspond (classe, niveau, rang de la liste du jeu)
   local function charPass(n)
     local ro, m = roster[n] or {}, members[n] or {}
-    if hub.gFilter and hub.gFilter.online and not ro.online then return false end
+    if onlineOnly and not ro.online then return false end
     return passFilter(ro.class or m.class, ro.level or m.level, ro.rankIndex)
   end
   for _, p in ipairs(ns:GuildPlayers()) do
@@ -447,7 +449,7 @@ GUILD_TABS.members = function()
   local gameProfs = (ns:GuildDB() or {}).gameProfs or {}
   for name, r in pairs(roster) do
     local q = hub.query and ns.Fold(hub.query) or ""
-    if not seen[name] and (q == "" or ns.Fold(name):find(q, 1, true)) and passFilter(r.class, r.level, r.rankIndex) and not (hub.gFilter and hub.gFilter.online and not r.online) then
+    if not seen[name] and (q == "" or ns.Fold(name):find(q, 1, true)) and passFilter(r.class, r.level, r.rankIndex) and not (onlineOnly and not r.online) then
       local gp = {}
       local gs = ((ns:GuildDB() or {}).gameSpecs or {})[name] or {}
       -- Métiers vus par le jeu : niveau seulement s'il est connu (le jeu donne souvent « 1 » pour un membre hors addon)
@@ -1366,19 +1368,39 @@ end
 
 -- Banque de guilde : contenu (liste dans l'ordre des cases, ou quadrillage comme dans le jeu), historique des dépôts
 -- et retraits, bilan par membre
+-- Vue de la banque : quadrillage par défaut, ou la dernière disposition choisie (gardée d'une session à l'autre)
+-- Rangement des cases inconnu (banque lue par une ancienne version de l'addon) : pas de quadrillage possible,
+-- la liste est montrée à la place
+local function bankHasLayout()
+  local c = ns:GBank().contents["Banque de guilde"]
+  return c and c.layout and #c.layout > 0 and true or false
+end
+local function bankView()
+  local v = hub.gbView
+  if v == nil or v == "content" then v = (ns.db and ns.db.gbLayout == "list") and "list" or "grid" end
+  if v == "grid" and not bankHasLayout() then v = "list" end
+  return v
+end
+ns._BankView = bankView
+
 GUILD_TABS.bank = function()
   local b = ns:GBank()
   local list = {}
   local q = hub.query and ns.Fold(hub.query) or ""
-  local view = hub.gbView or "list"
-  if view == "content" then view = "list" end
+  local view = bankView()
   local c = b.contents["Banque de guilde"]
   if view == "grid" then
     if not c then return list, BANK_NOT_SEEN end
     showBankGrid(c, q)
     return nil, "BOARD"
   elseif view == "list" then
-    if not (c and c.layout and #c.layout > 0) then return bankByCategory(b, q, list) end
+    if not (c and c.layout and #c.layout > 0) then
+      if c then
+        list[#list + 1] = { title = "Quadrillage pas encore disponible", quality = 0, icon = BAG_ICON,
+          sub = "Il s'affiche dès qu'un membre ouvre la banque de guilde avec la dernière version de l'addon." }
+      end
+      return bankByCategory(b, q, list)
+    end
     list[#list + 1] = { title = "Banque de guilde", quality = 1, icon = BAG_ICON, sub = bankSeen(c),
       tip = "Mise à jour à chaque ouverture de la banque par un membre qui a l'addon.", right = ns.MoneyText(c.money or 0) }
     -- Onglet par onglet, dans l'ordre des cases du jeu (colonne par colonne) ; un même objet sur une seule ligne,
@@ -1488,8 +1510,11 @@ PAGE_FUNCS.guild = function()
       ns.db.gShowAlts = not ns.db.gShowAlts; ns:ShowHub("guild") end, showAlts and true or false)
     toolButton(x + 3, "En ligne d'abord", 120, function()
       ns.db.gOnlineFirst = not ns.db.gOnlineFirst; ns:ShowHub("guild") end, ns.db and ns.db.gOnlineFirst and true or false)
+    -- Membres hors ligne cachés (le choix est gardé)
+    toolButton(x + 4, "Masquer hors ligne", 130, function()
+      ns.db.gHideOffline = not ns.db.gHideOffline; resetScroll(); ns:ShowHub("guild") end, ns.db and ns.db.gHideOffline and true or false)
     if hub.gFilter then
-      toolButton(x + 4, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
+      toolButton(x + 5, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
     end
   elseif tab == "crafts" and hub.gCraftView == "cd" then
     -- Recharges : déplier ou replier toutes les fabrications
@@ -1547,9 +1572,24 @@ PAGE_FUNCS.guild = function()
       editPopup("WFO_GUILD_TASK", "Nouvelle tâche : ce qu'il faut faire et l'objectif\nEx. : Farmer [Lotus noir] 40  (maj-clic sur un objet pour le lier)", function(t) ns:GuildCreateTask(t) end)
     end) end
   elseif tab == "bank" then
-    local cur = (hub.gbView == nil or hub.gbView == "content") and "list" or hub.gbView
-    for i, v in ipairs({ { "list", "Liste" }, { "grid", "Quadrillage" }, { "log", "Historique" }, { "members", "Par membre" } }) do
-      toolButton(x + i, v[2], 80, function() hub.gbView = v[1]; resetScroll(); ns:ShowHub("guild") end, cur == v[1])
+    -- Onglets : contenu, historique, bilan par membre ; puis, pour le contenu, le choix encadré
+    -- « Quadrillage » (comme la fenêtre du jeu, par défaut) ou « Liste », bien visible et retenu
+    local cur = bankView()
+    local content = cur == "grid" or cur == "list"
+    for i, v in ipairs({ { "content", "Contenu" }, { "log", "Historique" }, { "members", "Par membre" } }) do
+      toolButton(x + i, v[2], 80, function()
+        hub.gbView = v[1]
+        resetScroll(); ns:ShowHub("guild") end, (v[1] == "content" and content) or cur == v[1])
+    end
+    if content then
+      local canGrid = bankHasLayout()
+      for i, v in ipairs({ { "grid", "Quadrillage" }, { "list", "Liste" } }) do
+        local bt = toolButton(x + 3 + i, v[2], 90, function()
+          hub.gbView = v[1]
+          if ns.db then ns.db.gbLayout = (v[1] == "list") and "list" or nil end
+          resetScroll(); ns:ShowHub("guild") end, cur == v[1], "secondary")
+        if v[1] == "grid" and not canGrid then bt:SetUsable(false) end
+      end
     end
   elseif tab == "me" then
     local rec = ns:UpdateMyRecord()
@@ -1573,7 +1613,7 @@ PAGE_FUNCS.guild = function()
       classes = hub.gRole and "Membres ayant choisi ce rôle dans « Ma fiche ». Clic sur une classe : ses personnages."
         or "Personnages par classe. Clic sur une classe : ses personnages, en ligne d'abord.",
       tasks = "Tâches publiées par les officiers. Clic sur une tâche : indiquer ta contribution.",
-      bank = (hub.gbView == "grid") and "Les onglets et les cases de la banque, comme dans le jeu. Maj + clic sur un objet : lien. La recherche estompe les autres objets."
+      bank = (bankView() == "grid") and "Les onglets et les cases de la banque, comme dans le jeu. Maj + clic sur un objet : lien. La recherche estompe les autres objets."
         or "Contenu et journal de la banque de guilde. Tes sacs et ta banque personnelle restent privés." })[tab] or "")
   end
   if not GUILD_TABS[tab] then hub.gtab, tab = "overview", "overview" end

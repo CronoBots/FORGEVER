@@ -102,7 +102,7 @@ check(WFO_DB.syncBank and WFO_DB.syncBank:match("^WFOB1"), "synchronisation : ba
 -- Onglet Banque de la guilde
 ns:ShowHub("guild")
 WFOHubFrame.gtab = "bank"
-for _, v in ipairs({ "log", "content", "members" }) do
+for _, v in ipairs({ "log", "list", "members" }) do
   WFOHubFrame.gbView = v
   local ok = pcall(ns.ShowHub, ns, "guild")
   local n = 0

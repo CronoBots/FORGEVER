@@ -164,6 +164,14 @@ details.set li.on { color: var(--good); }
 
 .racenote { width: 100%; color: var(--muted); font-size: 12px; }
 .racenote:empty { display: none; }
+.racenote a { color: var(--accent); }
+/* Spé du personnage importé : d'où elle vient, bouton pour la changer */
+.specline { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap;
+  padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
+.specline .btn { margin-top: 0; width: auto; }
+.specline .lbl { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-right: 6px; }
+.specline .meta { display: block; margin-top: 2px; }
+#profile.flash { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 640px) {
   /* Classe | Spécialisation, puis Race | Niveau */
   .spec { grid-template-columns: 1fr 1fr; }
@@ -367,7 +375,7 @@ body.noscroll { overflow: hidden; }
 @media (max-width: 520px) { .g-grid { grid-template-columns: 52px repeat(7, 1fr); } .g-grid .c small { display: none; } }
 
 /* La spé, la race et le niveau ne servent pas dans l'espace de guilde */
-body[data-tab="guild"] .top .spec, body[data-tab="guild"] #raceNote, body[data-tab="guild"] #onboard { display: none; }
+body[data-tab="guild"] .top .spec, body[data-tab="guild"] #raceNote, body[data-tab="guild"] #specNote, body[data-tab="guild"] #onboard { display: none; }
 .caps { margin: 14px 0; }
 .caps h3 { margin: 0 0 8px; font-size: 15px; }
 .cap { margin-bottom: 8px; }

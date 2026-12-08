@@ -10,10 +10,16 @@ PAGE_FUNCS.home = function()
   local profile = ns:GetProfile()
   local s, a = skin(), accent()
   hub.pageTitle:SetText("Tableau de bord")
-  hub.pageSub:SetText(profile.name .. " · niveau " .. (UnitLevel("player") or "?") .. " · " .. (ns.ITEMS_COUNT or 0) .. " objets du jeu analysés")
+  -- Spé en clair, avec d'où elle vient (talents, arme ou choix) ; « Changer de spé » ouvre le même menu que l'en-tête
+  local st = ns:SpecState()
+  local how = st.auto and (st.byWeapon and "détectée d'après tes talents et ton arme"
+    or (st.split and ("détectée d'après tes talents (" .. st.split .. ")") or "détectée automatiquement")) or "choisie par toi"
+  hub.pageSub:SetText("Spé : " .. st.short .. ", " .. how .. " · niveau " .. (UnitLevel("player") or "?") .. " · " .. (ns.ITEMS_COUNT or 0) .. " objets du jeu analysés")
   clearToolbar()
   toolButton(1, "Équiper le meilleur", 170, function() ns:EquipBest() end)
   toolButton(2, "Enregistrer l'ensemble", 130, function() ns:SaveEquipmentSet() end)
+  local specB
+  specB = toolButton(3, "Changer de spé", 120, function() ns:OpenSpecMenu(specB) end)
   local bags = ns:ComputeBestSet()
   local tiles = {
     { string.format("%.0f %%", p.pct), "Vers le meilleur possible", "Interface\\Icons\\Spell_ChargePositive", p.pct },
@@ -78,25 +84,17 @@ PAGE_FUNCS.home = function()
   showRows(list, "Tu portes déjà le meilleur équipement disponible en jeu. Bravo !")
 end
 
--- Équipement : vue armurerie (personnage en 3D et emplacements), détail de l'emplacement choisi à droite
+-- Équipement : personnage en 3D et emplacements, détail de l'emplacement choisi à droite
 PAGE_FUNCS.gear = function()
   hub.pageTitle:SetText("Équipement")
-  hub.pageSub:SetText("Clic sur une pièce : ce qu'on peut y appliquer et sa meilleure amélioration. Clic sur la pièce choisie : retour à la vue armurerie.")
+  hub.pageSub:SetText("Clic sur une pièce : ce qu'on peut y appliquer et sa meilleure amélioration. Personnage : glisser pour tourner, molette pour zoomer.")
   clearToolbar()
-  -- Vue armurerie par défaut ; clic sur une pièce : vue détaillée de cette pièce jusqu'à ce qu'on quitte la page.
   -- (Équiper le meilleur : Tableau de bord ; ensembles : gestionnaire d'équipement du jeu)
-  local wide = ns.db.armoryView ~= false and hub.gearDetail ~= true
   hub.scroll:Hide()
   for _, r in ipairs(hub.rows) do r:Hide() end
-  if hub.armory.layout then hub.armory.layout(wide) end
+  if hub.armory.layout then hub.armory.layout() end
   hub.armory:Show()
   updateArmory()
-  if wide then
-    -- Pas de panneau de détail : un clic sur une pièce repasse en vue détaillée sur cette pièce
-    hub.detailShown = false; hub.detail:Hide()
-    hub.pageSub:SetText("Vue armurerie : nom et enchantement de chaque pièce. Clic sur une pièce : son détail. Personnage : glisser pour tourner, molette pour zoomer, double-clic pour revenir.")
-    return
-  end
   local slot = type(hub.selKey) == "string" and tonumber(hub.selKey:match("^slot:(%d+)$"))
   if slot then slotDetail(slot) else setDetail(nil) end
 end

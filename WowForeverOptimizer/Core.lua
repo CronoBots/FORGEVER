@@ -397,7 +397,33 @@ function ns:Opt(name) return self.opts and self.opts[name] end
 ---------------------------------------------------------------------------
 -- Profil (spé)
 ---------------------------------------------------------------------------
+-- Fureur : « deux mains » ou « deux armes », d'après l'arme portée en main droite (nil : pas d'arme connue)
+function ns:FuryWeaponKey()
+  local link = GetInventoryItemLink and GetInventoryItemLink("player", 16)
+  local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  if not (isStr(link) and GetInstant) then return nil end
+  local ok, _, _, _, loc = pcall(GetInstant, link)
+  if not (ok and isStr(loc)) then return nil end
+  return (loc == "INVTYPE_2HWEAPON") and "WARRIOR_FURY_2H" or "WARRIOR_FURY"
+end
+
+-- Arme changée d'un guerrier Fureur sans choix manuel : la spé détectée change (deux mains / deux armes)
+function ns:WeaponStyleChanged()
+  local k = self._detected
+  if k ~= "WARRIOR_FURY" and k ~= "WARRIOR_FURY_2H" then return false end
+  local w = self:FuryWeaponKey()
+  return w ~= nil and w ~= k
+end
+
+local detectBase
 function ns:DetectProfileKey()
+  self._split = nil
+  local k = detectBase(self)
+  if k == "WARRIOR_FURY" then k = self:FuryWeaponKey() or k end
+  return k
+end
+
+detectBase = function(self)
   local _, class = UnitClass("player")
   local cinfo = ns.CLASSES[class]
   if not cinfo then return "GENERIC" end
@@ -407,12 +433,17 @@ function ns:DetectProfileKey()
   local okT, trees = pcall(self.TraitTrees, self)
   if okT and type(trees) == "table" and #trees > 0 then
     local bestIdx, bestPts = nil, 0
+    local pts = { 0, 0, 0 }
     for _, t in ipairs(trees) do
       if (t.spent or 0) > bestPts then bestIdx, bestPts = t.tab, t.spent end
+      if isNum(t.tab) and t.tab >= 1 and t.tab <= 3 then pts[t.tab] = t.spent or 0 end
     end
-    if bestIdx and cinfo.tabs[bestIdx] then self._detectedByPoints = true; return cinfo.tabs[bestIdx] end
+    -- Répartition des points (« 31/20/0 ») : montrée avec la spé détectée
+    if bestPts > 0 then self._split = table.concat(pts, "/") end
+    if bestIdx and cinfo.tabs[bestIdx] then self._detectedByPoints = true; self._detectedTree = bestIdx; return cinfo.tabs[bestIdx] end
   end
   self._detectedByPoints = false
+  self._detectedTree = nil
 
   -- Client moderne : spécialisation
   if GetSpecialization then
@@ -436,22 +467,91 @@ function ns:DetectProfileKey()
           if pts and pts > bestPts then bestIdx, bestPts = i, pts end
         end
       end
-      if bestIdx and cinfo.tabs[bestIdx] then self._detectedByPoints = true; return cinfo.tabs[bestIdx] end
+      if bestIdx and cinfo.tabs[bestIdx] then self._detectedByPoints = true; self._detectedTree = bestIdx; return cinfo.tabs[bestIdx] end
     end
   end
 
   return cinfo.default
 end
 
--- Arbre de talents d'un profil (HUNTER_SV_MELEE → arbre de HUNTER_SV)
+-- Arbre de talents d'un profil (HUNTER_SV_MELEE → arbre de HUNTER_SV) ; builds hybrides (deux arbres) : aucun
+local EXTRA_TREE = { DRUID_BEAR = 2, PALADIN_SHOCK = 1 }
 local function treeOfKey(key)
   local p = ns.PROFILES[key]
   local c = p and ns.CLASSES[p.class]
+  if EXTRA_TREE[key] and c then return EXTRA_TREE[key] end
   for i, t in ipairs(c and c.tabs or {}) do
     if key == t or key:sub(1, #t + 1) == t .. "_" then return i end
   end
 end
 ns._TreeOfKey = treeOfKey
+
+-- Nom de la spé sans la classe : « Chasseur – Maîtrise des bêtes » → « Maîtrise des bêtes »
+function ns.SpecShortName(key)
+  local p = ns.PROFILES[key]
+  local n = p and p.name or tostring(key or "")
+  return n:match("– (.+)$") or n
+end
+
+-- Spé en cours, pour l'afficher : nom, nom court, automatique ou choisie, répartition des points, arbre des talents
+function ns:SpecState()
+  local p, key = self:GetProfile()
+  local auto = not self:HasOverride()
+  return { key = key, name = p.name, short = ns.SpecShortName(key), auto = auto, split = self._split,
+    tree = self._detectedTree, detected = self._detected, byWeapon = auto and (key == "WARRIOR_FURY" or key == "WARRIOR_FURY_2H") }
+end
+
+-- Choix de spé proposés (menu de l'en-tête, Tableau de bord) : « Automatique », puis les spés de la classe dans
+-- l'ordre des arbres, variantes comprises ; « mine » : dans l'arbre où sont tes points
+function ns:SpecChoices()
+  local st = self:SpecState()
+  local _, class = UnitClass("player")
+  local list = { { key = "AUTO", label = "Automatique", checked = st.auto } }
+  local prevTree = false
+  for _, key in ipairs(ns.PROFILE_ORDER) do
+    local p = ns.PROFILES[key]
+    if p and p.class == class then
+      local tr = treeOfKey(key)
+      list[#list + 1] = { key = key, label = ns.SpecShortName(key), checked = (not st.auto) and key == st.key,
+        mine = st.tree ~= nil and tr == st.tree, gap = prevTree ~= false and tr ~= prevTree }
+      prevTree = tr
+    end
+  end
+  return list, st
+end
+
+-- Choix dans le menu : « AUTO » ou une spé ; message dans la discussion, fenêtre redessinée
+function ns:PickSpec(key)
+  if key == "AUTO" then self:SetOverride(nil) else self:SetOverride(key) end
+  local st = self:SpecState()
+  if ns.Print then
+    ns.Print(st.auto and ("Spé détectée automatiquement : " .. st.name .. ".") or ("Spé choisie : " .. st.name .. ". « Automatique » la fait de nouveau suivre tes talents."))
+  end
+  if self.RefreshHub then pcall(self.RefreshHub, self) end
+end
+
+-- Arbre qui se joue de plusieurs façons (chat ou ours, Survie à distance ou en mêlée…) : rappel une seule fois par
+-- personnage et par arbre, tant que la spé est automatique (la Fureur suit l'arme portée : pas de rappel)
+function ns:SpecVariantHint()
+  if not (self.db and self.charKey) then return end
+  local st = self:SpecState()
+  if not (st.auto and st.tree and not st.byWeapon) then return end
+  local others = {}
+  local _, class = UnitClass("player")
+  for _, key in ipairs(ns.PROFILE_ORDER) do
+    local p = ns.PROFILES[key]
+    if p and p.class == class and key ~= st.key and treeOfKey(key) == st.tree then others[#others + 1] = "« " .. ns.SpecShortName(key) .. " »" end
+  end
+  if #others == 0 then return end
+  self.db.specHint = self.db.specHint or {}
+  local mark = st.key
+  if self.db.specHint[self.charKey] == mark then return end
+  self.db.specHint[self.charKey] = mark
+  if ns.Print then
+    ns.Print("Spé détectée d'après tes talents : « " .. st.short .. " ». Tu joues cet arbre autrement ? Choisis " .. table.concat(others, " ou ")
+      .. " : clic sur ta spé en haut de la fenêtre (/wfo).")
+  end
+end
 
 function ns:HasOverride()
   local key = self.db and self.db.override[self.charKey]
@@ -461,15 +561,30 @@ end
 -- Détection de la spé : mise en cache (elle lit les arbres de talents), recalculée aux changements de talents
 function ns:GetProfileKey()
   local k = self._detected
-  if not k then k = self:DetectProfileKey(); self._detected = k end
+  if not k then
+    k = self:DetectProfileKey(); self._detected = k
+    -- Talents pas encore lus par le jeu (juste après la connexion) : nouvel essai quelques secondes plus tard
+    if not self._detectedByPoints and C_Traits and C_Timer and (self._detectRetry or 0) < 6 then
+      self._detectRetry = (self._detectRetry or 0) + 1
+      C_Timer.After(3, function()
+        if self._detected == k and not self._detectedByPoints then
+          self:InvalidateCaches("profil")
+          if self:GetProfileKey() ~= k and self.RefreshHub then pcall(self.RefreshHub, self) end
+        end
+      end)
+    end
+  end
   if self:HasOverride() then
-    -- Spé choisie à la main : gardée tant qu'elle est dans l'arbre où sont tes points ; talents passés dans un
-    -- autre arbre → le choix manuel est retiré et la spé détectée reprend (message une fois)
+    -- Spé choisie à la main : gardée, même d'un autre arbre, tant que tes points restent dans l'arbre où ils
+    -- étaient au moment du choix ; talents passés dans un autre arbre depuis → le choix manuel est retiré et la spé
+    -- détectée reprend (message une fois). Ancien choix sans arbre noté : l'arbre de la spé choisie.
     local ov = self.db.override[self.charKey]
-    local to, td = treeOfKey(ov), treeOfKey(k)
+    local made = self.db.overrideTree and self.db.overrideTree[self.charKey]
+    local to, td = made or treeOfKey(ov), treeOfKey(k)
     local po, pd = ns.PROFILES[ov], ns.PROFILES[k]
     if self._detectedByPoints and to and td and to ~= td and po and pd and po.class == pd.class then
       self.db.override[self.charKey] = nil
+      if self.db.overrideTree then self.db.overrideTree[self.charKey] = nil end
       local p = ns.PROFILES[k]
       if ns.Print then ns.Print("Tes talents ont changé d'arbre : spé détectée « " .. (p and p.name or k) .. " » (le choix manuel est retiré).") end
     else
@@ -487,6 +602,14 @@ end
 function ns:SetOverride(key)
   if key ~= nil and not ns.PROFILES[key] then return false end
   self.db.override[self.charKey] = key
+  -- Arbre de tes points au moment du choix : le choix tient tant que tes talents n'en changent pas
+  self.db.overrideTree = self.db.overrideTree or {}
+  local tree
+  if key ~= nil then
+    local okD = pcall(self.DetectProfileKey, self)
+    tree = okD and self._detectedByPoints and self._detectedTree or nil
+  end
+  self.db.overrideTree[self.charKey] = tree
   self:InvalidateCaches("profil")
   if self.RefreshUI then self:RefreshUI() end
   return true
