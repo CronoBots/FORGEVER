@@ -1,4 +1,4 @@
--- Planificateur de talents et page Familier
+-- Page Talents (lecture seule) et page Familier
 dofile("tools/test/test_drakotan.lua")
 local function check(c, m) print((c and "ok   " or "ÉCHEC ") .. m) end
 local function clean(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
@@ -14,15 +14,8 @@ function GetTalentInfo(tab, i) local t = T[tab][i]; return t[1], "icon", t[2], t
 function GetTalentPrereqs(tab, i) local p = T[tab][i].pre; if p then return p[1], p[2], true end end
 local trees = ns:TalentTrees()
 check(#trees == 2 and #trees[1].talents == 3, "arbres lus")
-local e1, e3 = trees[1].talents[1], trees[1].talents[3]
-check(not ns:CanPlanUp(trees, trees[1], e3), "palier 2 bloqué tant qu'il manque 5 points plus haut")
-for _ = 1, 3 do ns:PlanTalent(trees[1], e1, 1) end
-trees = ns:TalentTrees()
-check(ns:PlannedRank(trees[1].talents[1]) == 5, "plan : Esprit de l'aigle 5/5")
-check(ns:CanPlanUp(trees, trees[1], trees[1].talents[3]), "palier 2 ouvert avec prérequis au maximum")
-ns:PlanTalent(trees[1], trees[1].talents[1], -1); ns:PlanTalent(trees[1], trees[1].talents[1], -1); ns:PlanTalent(trees[1], trees[1].talents[1], -1)
-check(ns:PlannedRank(ns:TalentTrees()[1].talents[1]) == 2, "pas sous le rang appris")
-local nxt = ns:TalentNext(ns:TalentTrees())
+-- Plus de plan rempli à la main : les fonctions de clic +1 / −1 n'existent plus
+check(ns.PlanTalent == nil and ns.CanPlanUp == nil and ns.ResetTalentPlan == nil, "arbres en lecture seule (pas de plan à la main)")
 local ok = pcall(ns.ShowHub, ns, "talents")
 check(ok and not clean(WFOHubFrame.free._text):find("Erreur"), "page Talents : " .. clean(WFOHubFrame.pageSub._text):sub(1, 80))
 -- Familier

@@ -20,25 +20,32 @@ for _, t in ipairs(trees) do total = total + #t.talents end
 for _, b in ipairs(g.buttons or {}) do if b._shown ~= false and b.e then shown = shown + 1 end end
 print("icônes", shown, "talents", total)
 assert(#trees == 0 or shown == total, "une icône par talent")
--- clic : +1 prévu
+-- Lecture seule : un clic ne change rien, et les rangs montrés sont ceux appris
 if trees[1] then
   local b = g.buttons[1]
-  local before = ns:PlannedRank(b.e)
-  b._scripts.OnClick(b, "LeftButton")
-  print("prévu", before, "->", ns:PlannedRank(b.e))
+  assert(not (b._scripts and b._scripts.OnClick), "pas de clic sur un talent")
+  assert(b.rank._text == tostring(b.e.rank), "rang appris affiché")
 end
+local labels = {}
+for _, bt in ipairs(WFOHubFrame.toolButtons) do if bt:IsShown() then labels[#labels + 1] = bt.text:GetText() end end
+print("barre :", table.concat(labels, " | "))
+assert(labels[1] == "Mes talents" and (labels[2] == nil or labels[2] == "Talents conseillés") and #labels <= 2, "deux choix seulement")
+print("sous-titre :", WFOHubFrame.pageSub._text)
+assert((WFOHubFrame.pageSub._text or ""):find("Tes talents", 1, true), "sous-titre : tes talents")
 print("OK arbres de talents")
--- Builds conseillés : arbres en comparaison (toi / build), clic sans effet
+-- Talents conseillés : arbres en comparaison (toi / build), sans clic, niveaux du build dans l'infobulle
 if #ns:ClassBuilds() > 0 then
   WFOHubFrame.talTab = "builds"; ns:ShowHub("talents")
   assert(g.cmp, "arbres en mode comparaison")
   local diff = 0
   for _, b in ipairs(g.buttons) do if b._shown ~= false and b.e and b.rank._text and b.rank._text:find("/") then diff = diff + 1 end end
   print("sous-titre :", WFOHubFrame.pageSub._text, "| talents différents :", diff)
-  local b = g.buttons[1]; local before = ns:PlannedRank(b.e)
-  b._scripts.OnClick(b, "LeftButton")
-  assert(ns:PlannedRank(b.e) == before, "pas de modification du plan en comparaison")
-  WFOHubFrame.talTab = "order"; ns:ShowHub("talents")
-  assert(not g.cmp or not g._shown, "ordre des points : liste")
+  local labels2 = {}
+  for _, bt in ipairs(WFOHubFrame.toolButtons) do if bt:IsShown() then labels2[#labels2 + 1] = bt.text:GetText() end end
+  print("barre :", table.concat(labels2, " | "))
+  for _, l in ipairs(labels2) do assert(not l:find("Copier") and not l:find("Effacer") and not l:find("Suivre") and not l:find("Ordre"), "pas de bouton " .. l) end
+  local withOrder = 0
+  for e in pairs(g.order or {}) do withOrder = withOrder + 1 end
+  print("talents avec leurs niveaux :", withOrder, "(arbre de test : noms inventés, absents du build)")
   print("OK build conseillé dessiné dans les arbres")
 end

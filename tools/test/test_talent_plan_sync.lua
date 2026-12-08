@@ -68,7 +68,7 @@ ns.db.talentBuild = nil
 ns:ShowHub("talents")
 local sub = WFOHubFrame.pageSub._text or ""
 print("  page :", sub)
-check("page : « Plan : 51 / 51 », personnage qui suit le plan", sub:find("Plan : 51 / 51", 1, true) ~= nil and sub:find("suit déjà le plan", 1, true) ~= nil)
+check("page : « Tes talents : 31/20/0 · 51 / 51 points », rien à placer", sub:find("51 / 51 points", 1, true) ~= nil and not sub:find("à placer", 1, true))
 ns.db.talentBuild = nil
 local fb, pct = ns:FollowedBuild(ns:ClassBuilds(), ns:TalentTrees())
 check("sans choix : build le plus proche de tes talents (raid), pas le premier de la liste", fb == raid and pct >= 99.9)
@@ -76,8 +76,11 @@ WFOHubFrame.talTab = "builds"
 ns:ShowHub("talents")
 local bsub = WFOHubFrame.pageSub._text or ""
 print("  builds :", (bsub:gsub("\n.*", "")))
-check("onglet « Builds conseillés » : build de tes talents, 100 %, rien en vert ni en rouge", bsub:find(raid.name, 1, true) ~= nil
+check("onglet « Talents conseillés » : build de tes talents, 100 %, rien en vert ni en rouge", bsub:find(raid.name, 1, true) ~= nil
   and bsub:find("100 %", 1, true) ~= nil and bsub:find("0 à prendre", 1, true) ~= nil and bsub:find("0 en trop", 1, true) ~= nil)
+local ord, first = 0, nil
+for e, o in pairs(WFOHubFrame.talGrid.order or {}) do ord = ord + 1; if o[1] == 10 then first = e end end
+check("talents conseillés : niveau de chaque talent du build (1er point au niveau 10)", ord > 10 and first ~= nil)
 WFOHubFrame.talTab = "trees"
 
 -- 4) Talents qui ne suivent aucun build à 100 % : le plan reprend tes talents tels quels

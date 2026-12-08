@@ -986,7 +986,8 @@ local function makeSlot(parent, slot, side)
 end
 
 -- Arbres de talents dessinés comme dans le jeu : trois colonnes, icônes placées par palier et colonne,
--- flèches des prérequis, rang prévu / maximum. Clic : +1 point prévu · clic droit : −1.
+-- flèches des prérequis, tes rangs appris (ou comparés au build conseillé). Lecture seule : aucun clic ne
+-- change de talent, tu les apprends dans la fenêtre du jeu.
 local TREE_TINT = { { 0.10, 0.16, 0.30 }, { 0.22, 0.17, 0.30 }, { 0.10, 0.24, 0.22 } }
 local function buildTalentGrid(f)
   local g = CreateFrame("Frame", nil, f.body)
@@ -1069,7 +1070,6 @@ local function talentButton(g, i)
   local b = g.buttons[i]
   if b then return b end
   b = CreateFrame("Button", nil, g)
-  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b.grid = g
   b.border = b:CreateTexture(nil, "BACKGROUND"); b.border:SetPoint("TOPLEFT", -2, 2); b.border:SetPoint("BOTTOMRIGHT", 2, -2)
   b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetAllPoints(); pcall(b.tex.SetTexCoord, b.tex, 0.08, 0.92, 0.08, 0.92)
@@ -1084,7 +1084,7 @@ local function talentButton(g, i)
     if not shown then ns.TrAdd(GameTooltip, e.name, 1, 1, 1) end
     ns.TrAdd(GameTooltip, " ")
     if self.whyTalent then
-      ns.TrAdd(GameTooltip, (self.grid.cmp and "À quoi il sert : " or "Pourquoi : ") .. self.whyTalent, 0.55, 0.85, 1, true)
+      ns.TrAdd(GameTooltip, "À quoi il sert : " .. self.whyTalent, 0.55, 0.85, 1, true)
       ns.TrAdd(GameTooltip, " ")
     end
     local cmp = self.grid.cmp
@@ -1099,19 +1099,17 @@ local function talentButton(g, i)
       ns.TrAdd(GameTooltip, ctx, want > 0 and 0.3 or 0.75, want > 0 and 1 or 0.75, want > 0 and 0.45 or 0.75, true)
       if want > e.rank then ns.TrAdd(GameTooltip, string.format("À prendre : %d point(s)", want - e.rank), 0.3, 1, 0.4)
       elseif e.rank > want then ns.TrAdd(GameTooltip, string.format("En trop par rapport au build : %d point(s)", e.rank - want), 1, 0.4, 0.4) end
+      -- Ordre des points du build : niveaux où il prend ce talent
+      local o = g2.order and g2.order[e]
+      if o then
+        ns.TrAdd(GameTooltip, o[1] == o[2] and string.format("Pris au niveau %d", o[1]) or string.format("Pris aux niveaux %d à %d", o[1], o[2]), 0.6, 0.6, 0.6)
+      end
     else
-      ns.TrAdd(GameTooltip, string.format("Appris %d/%d · prévu %d/%d", e.rank, e.max, ns:PlannedRank(e), e.max), 1, 0.82, 0)
-      if self.why then ns.TrAdd(GameTooltip, self.why, 0.6, 0.6, 0.6, true) end
-      ns.TrAdd(GameTooltip, "Clic : +1 point prévu · clic droit : −1", 0.6, 0.6, 0.6)
+      ns.TrAdd(GameTooltip, string.format("Appris %d/%d", e.rank, e.max), 1, 0.82, 0)
     end
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  b:SetScript("OnClick", function(self, btn)
-    if not self.e or self.grid.cmp then return end
-    ns:PlanTalent(self.tree, self.e, btn == "RightButton" and -1 or 1)
-    ns:ShowHub("talents")
-  end)
   g.buttons[i] = b
   return b
 end
@@ -1163,12 +1161,12 @@ local function drawTalentGrid(g, trees, cmp)
       pcall(p.bg.SetColorTexture, p.bg, c[1], c[2], c[3], 0.55)
       p.icon:SetTexture(t.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
       p.title:SetText(t.name)
-      local planned = 0
-      for _, e in ipairs(t.talents) do planned = planned + (cmp and (cmp[e] or 0) or ns:PlannedRank(e)) end
       if cmp then
+        local planned = 0
+        for _, e in ipairs(t.talents) do planned = planned + (cmp[e] or 0) end
         p.count:SetText(t.spent .. " / " .. (planned == t.spent and "|cff40ff40" or "|cffffd100") .. planned .. "|r")
       else
-        p.count:SetText(t.spent .. (planned ~= t.spent and (" → |cffffd100" .. planned .. "|r") or ""))
+        p.count:SetText(tostring(t.spent))
       end
       local x0 = (ti - 1) * (pw + gap) + (pw - cell * 4) / 2
       local function pos(tier, col)
@@ -1184,7 +1182,7 @@ local function drawTalentGrid(g, trees, cmp)
           local ex, ey = pos(e.tier, e.column)
           local src
           for _, o in ipairs(t.talents) do if o.tier == pq.tier and o.column == pq.column then src = o end end
-          local col = (src and math.max(src.rank, cmp and (cmp[src] or 0) or ns:PlannedRank(src)) >= src.max) and gold or grey
+          local col = (src and math.max(src.rank, cmp and (cmp[src] or 0) or 0) >= src.max) and gold or grey
           if sx ~= ex then
             nl = nl + 1
             local l = talentLine(g, nl)
@@ -1243,19 +1241,17 @@ local function drawTalentGrid(g, trees, cmp)
           b.rankBg:SetShown(active); b.rank:SetShown(active)
           b:Show()
         else
-        local pr = ns:PlannedRank(e)
-        local canUp, why = ns:CanPlanUp(trees, t, e)
-        b.why = (not canUp and pr < e.max) and why or nil
-        local active = e.rank > 0 or pr > 0
-        pcall(b.tex.SetDesaturated, b.tex, not active and not canUp)
-        local bc = (pr > e.rank and green) or (e.rank > 0 and gold) or (canUp and { 0.6, 0.6, 0.6 }) or grey
+        -- Tes talents tels qu'appris : doré au rang maximum, vert en cours, gris sinon (comme la fenêtre du jeu)
+        local active = e.rank > 0
+        pcall(b.tex.SetDesaturated, b.tex, not active)
+        local bc = (e.rank >= e.max and gold) or (active and green) or grey
         pcall(b.border.SetColorTexture, b.border, bc[1], bc[2], bc[3], 1)
         pcall(b.rankBg.SetColorTexture, b.rankBg, 0, 0, 0, 0.85)
-        b.rank:SetText(pr > e.rank and string.format("|cff40ff40%d|r", pr) or tostring(e.rank))
+        b.rank:SetText(tostring(e.rank))
         b.rank:SetTextColor(bc[1], bc[2], bc[3])
         b.rankBg:SetWidth(22)
-        b.rankBg:SetShown(active or canUp)
-        b.rank:SetShown(active or canUp)
+        b.rankBg:SetShown(active)
+        b.rank:SetShown(active)
         b:Show()
         end
       end

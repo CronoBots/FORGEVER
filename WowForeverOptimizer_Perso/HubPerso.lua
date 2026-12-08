@@ -830,115 +830,84 @@ PAGE_FUNCS.profs = function()
   showRows(list, "Tu connais déjà toutes les recettes accessibles à ce niveau de compétence.")
 end
 
--- Talents : plan de points (clic +1, clic droit -1), prochain point à mettre
+-- Talents : « Mes talents » (tes talents appris) et « Talents conseillés » (build de ForeverDB comparé à tes talents).
+-- Arbres en lecture seule : rien ne se remplit à la main, tu apprends tes talents dans la fenêtre du jeu.
 PAGE_FUNCS.talents = function()
   local trees = ns:TalentTrees()
   hub.pageTitle:SetText("Talents")
   clearToolbar()
   if #trees == 0 then hub.pageSub:SetText(""); showText("Arbres de talents pas encore reçus. Ouvre la fenêtre des talents du jeu une fois, puis reviens.") return end
   local builds = ns:ClassBuilds()
-  -- Plan qui ne tient plus dans tes points (talents changés depuis) : remis sur tes talents appris
-  if ns.TalentPlanSync then pcall(ns.TalentPlanSync, ns, trees) end
-  if hub.talTab ~= "builds" and hub.talTab ~= "order" then hub.talTab = "trees" end
+  -- Build suivi périmé (talents changés depuis) : remis sur celui qui correspond à tes talents, sans message
+  if ns.TalentPlanSync then pcall(ns.TalentPlanSync, ns, trees, true) end
+  if hub.talTab ~= "builds" or #builds == 0 then hub.talTab = "trees" end
   local n = 0
-  n = n + 1; toolButton(n, "Arbres", 80, function() hub.talTab = "trees"; resetScroll(); ns:ShowHub("talents") end, hub.talTab == "trees")
-  if #builds > 0 then n = n + 1; toolButton(n, "Builds conseillés", 120, function() hub.talTab = "builds"; resetScroll(); ns:ShowHub("talents") end, hub.talTab == "builds" or hub.talTab == "order") end
-  n = n + 1; toolButton(n, "Copier mes talents", 120, function() ns:CopyTalentsToPlan(); ns:ShowHub("talents") end)
-  n = n + 1; toolButton(n, "Effacer le plan", 100, function() ns:ResetTalentPlan(); ns:ShowHub("talents") end)
-  local budget, total = ns:TalentBudget(), ns:PlannedTotal(trees)
-  local nxt = ns:TalentNext(trees)
-  local list = {}
+  n = n + 1; toolButton(n, "Mes talents", 100, function() hub.talTab = "trees"; resetScroll(); ns:ShowHub("talents") end, hub.talTab == "trees")
+  if #builds > 0 then
+    n = n + 1; toolButton(n, "Talents conseillés", 140, function() hub.talTab = "builds"; resetScroll(); ns:ShowHub("talents") end, hub.talTab == "builds")
+  end
+  -- Build montré et suivi : celui choisi dans le menu, sinon celui qui correspond le mieux à tes talents
+  local cur = #builds > 0 and (ns:FollowedBuild(builds, trees, ns:ChosenBuildKey()) or builds[1]) or nil
+  local seq = cur and ns:BuildSequence(cur, trees) or {}
+  local budget = ns:TalentBudget()
+  hub.scroll:Hide()
+  for _, r in ipairs(hub.rows) do r:Hide() end
+  hub.talGrid:Show()
 
-  -- Build conseillé dessiné dans les arbres, comparé à tes talents
-  if hub.talTab == "builds" and #builds > 0 then
-    clearToolbar()
-    -- Build montré : celui choisi, sinon celui qui correspond le mieux à tes talents
-    local cur = ns:FollowedBuild(builds, trees, hub.talBuild or ns:ChosenBuildKey()) or builds[1]
-    n = 0
-    n = n + 1; toolButton(n, "Arbres", 80, function() hub.talTab = "trees"; resetScroll(); ns:ShowHub("talents") end, false)
-    n = n + 1; toolButton(n, "Build : " .. cur.name, 220, function(self)
-      local entries = {}
-      for _, bd in ipairs(builds) do entries[#entries + 1] = { bd.key, bd.name .. "  " .. bd.split } end
-      openChoiceMenu(self, entries, function(v) hub.talBuild = v; ns:ShowHub("talents") end)
-    end, true)
-    n = n + 1; toolButton(n, "Suivre ce build", 110, function() ns:ApplyBuild(cur); hub.talTab = "trees"; ns.Print("Plan de talents : " .. cur.name .. "."); ns:ShowHub("talents") end)
-    n = n + 1; toolButton(n, "Ordre des points", 120, function() hub.talTab = "order"; resetScroll(); ns:ShowHub("talents") end)
-    local seq = ns:BuildSequence(cur, trees)
-    local want = {}
-    for _, st in ipairs(seq) do if (want[st.e] or 0) < st.rank then want[st.e] = st.rank end end
+  if hub.talTab == "builds" and cur then
+    -- Plusieurs builds : menu pour en choisir un (il devient le build suivi)
+    if #builds > 1 then
+      n = n + 1; toolButton(n, "Build : " .. cur.name .. "  ▾", 240, function(self)
+        local entries = {}
+        for _, bd in ipairs(builds) do entries[#entries + 1] = { bd.key, bd.name .. "  " .. bd.split } end
+        openChoiceMenu(self, entries, function(v)
+          for _, bd in ipairs(builds) do if bd.key == v then ns:ApplyBuild(bd) end end
+          ns:ShowHub("talents")
+        end)
+      end, false, "secondary")
+    end
+    local want, order = {}, {}
+    for i, st in ipairs(seq) do
+      if (want[st.e] or 0) < st.rank then want[st.e] = st.rank end
+      -- Niveaux où le build prend ce talent (1er point au niveau 10)
+      local o = order[st.e]
+      if o then o[2] = i + 9 else order[st.e] = { i + 9, i + 9 } end
+    end
     local toTake, extra = 0, 0
     for _, t in ipairs(trees) do for _, e in ipairs(t.talents) do
       local w = want[e] or 0
       if w > e.rank then toTake = toTake + (w - e.rank) elseif e.rank > w then extra = extra + (e.rank - w) end
     end end
-    hub.pageSub:SetText(string.format("%s (%s) · %.0f %% déjà en place · |cff40ff40vert : %d à prendre|r · |cffff5959rouge : %d en trop|r · toi / build",
-      cur.name, cur.split, ns:BuildMatch(cur, trees), toTake, extra))
-    hub.scroll:Hide()
-    for _, r in ipairs(hub.rows) do r:Hide() end
-    hub.talGrid:Show()
     hub.talGrid.buildRole = cur.role
+    hub.talGrid.order = order
     drawTalentGrid(hub.talGrid, trees, want)
-    -- Résumé de l'arbre complet choisi : points par arbre et talents ultimes visés
+    -- Résumé : points par arbre du build
     local parts = {}
     for ti, t in ipairs(trees) do
       local pts = hub.talGrid.treePts[ti] or 0
       if pts > 0 then parts[#parts + 1] = t.name .. " " .. pts end
     end
-    hub.pageSub:SetText(hub.pageSub:GetText() .. "\n|cff9a9a9a" .. table.concat(parts, " · ") .. " · survol d'un talent : pourquoi il est pris (ou non) dans ce build.|r")
+    hub.pageSub:SetText(string.format("%s (%s) · %.0f %% déjà en place · |cff40ff40vert : %d à prendre|r · |cffff5959rouge : %d en trop|r · toi / build",
+      cur.name, cur.split, ns:BuildMatch(cur, trees), toTake, extra)
+      .. "\n|cff9a9a9a" .. table.concat(parts, " · ") .. " · survol d'un talent : pourquoi il est pris, et à quel niveau.|r")
     return
   end
 
-  if hub.talTab == "order" then
-    -- Build suivi : celui choisi, sinon celui qui correspond le mieux à tes talents
-    local cur = ns:FollowedBuild(builds, trees, hub.talBuild or ns:ChosenBuildKey()) or builds[1]
-    hub.pageSub:SetText(string.format("%d points à placer (niv. %d). Clic : détail d'un build · « Suivre ce build » remplit ton plan.", budget, UnitLevel("player") or 0))
-    list[#list + 1] = { header = "Builds pour ta classe (ta spécialisation en premier)", count = #builds }
-    for _, bd in ipairs(builds) do
-      local pct = ns:BuildMatch(bd, trees)
-      local isCur = bd == cur
-      list[#list + 1] = { key = "build:" .. bd.key, title = bd.name .. "  |cff999999" .. bd.split .. "|r", quality = 1,
-        icon = trees[bd.spec] and trees[bd.spec].icon or "Interface\\Icons\\INV_Misc_Book_09",
-        titleColor = isCur and { 1, 0.82, 0 } or nil,
-        sub = string.format("%.0f %% déjà en place · %s", pct, ({ group = "dégâts en groupe", heal = "soins en groupe", tank = "tank", level = "montée de niveau", pvp = "JcJ" })[bd.role] or ""),
-        right = isCur and "affiché" or "", pct = pct,
-        tipLines = { ns.BuildText(bd.summary), "|cff999999Source : " .. bd.source .. "|r", bd.flex and ("|cff99ccffVariante :|r " .. ns.BuildText(bd.flex)) or nil },
-        onClick = function() hub.talBuild = bd.key; ns:ShowHub("talents") end }
+  -- Mes talents : tes rangs appris ; prochain point conseillé d'après le build suivi
+  hub.talGrid.order = false
+  drawTalentGrid(hub.talGrid, trees)
+  local spent, per = 0, {}
+  for i, t in ipairs(trees) do spent = spent + (t.spent or 0); per[i] = t.spent or 0 end
+  local free = math.max(0, budget - spent)
+  local nextTxt = ""
+  if free > 0 and cur then
+    for i = 1, math.min(#seq, budget) do
+      local st = seq[i]
+      if st.e.rank < st.rank then nextTxt = string.format(" Prochain point conseillé : %s (%s).", st.e.name, st.t.name); break end
     end
-    -- Détail du build affiché
-    local seq, missing = ns:BuildSequence(cur, trees)
-    list[#list + 1] = { header = cur.name .. " : point par point", count = #seq }
-    list[#list + 1] = { title = "Suivre ce build", quality = 1, icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", titleColor = { 0.3, 1, 0.4 },
-      sub = "Remplit ton plan avec les " .. math.min(budget, #seq) .. " points de ton niveau (rien n'est appris : tu cliques toi-même dans le jeu).",
-      onClick = function() ns:ApplyBuild(cur); hub.talTab = "trees"; ns.Print("Plan de talents : " .. cur.name .. "."); ns:ShowHub("talents") end }
-    list[#list + 1] = { title = "En bref", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_01", sub = ns.BuildText(cur.summary), tip = cur.source }
-    local m = {}
-    for k in pairs(missing) do m[#m + 1] = k end
-    if #m > 0 then
-      list[#list + 1] = { title = "|cffff8000Talents introuvables dans ton arbre|r", quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark",
-        sub = table.concat(m, ", ") .. " (le jeu a peut-être changé : le build est appliqué sans eux)." }
-    end
-    for i, st in ipairs(seq) do
-      local lvl = i + 9
-      local done = st.e.rank >= st.rank
-      local note = st.rank == 1 and cur.notes and st.code and cur.notes[st.code]
-      list[#list + 1] = { title = string.format("Niveau %d : %s %d/%d", lvl, st.e.name, st.rank, st.e.max), quality = 1, icon = st.e.icon,
-        titleColor = done and { 0.3, 1, 0.4 } or (i <= budget and { 1, 0.82, 0 } or { 0.65, 0.65, 0.65 }),
-        sub = (done and "appris" or (i <= budget and "|cffffd100à placer maintenant|r" or "plus tard")) .. " · " .. st.t.name .. (note and (" · " .. ns.BuildText(note)) or ""),
-        right = done and "ok" or (i <= budget and "à faire" or ""), spellID = st.e.spell, noWish = true }
-    end
-    showRows(list)
-    return
   end
-
-  hub.pageSub:SetText(string.format("Plan : %d / %d points. Clic : +1 point prévu · clic droit : −1. %s", total, budget,
-    nxt[1] and ("Prochain point à mettre : " .. nxt[1].e.name .. " (" .. nxt[1].tree.name .. ").") or "Ton personnage suit déjà le plan."))
-  if hub.talTab == "trees" then
-    hub.scroll:Hide()
-    for _, r in ipairs(hub.rows) do r:Hide() end
-    hub.talGrid:Show()
-    drawTalentGrid(hub.talGrid, trees)
-    return
-  end
+  hub.pageSub:SetText(string.format("Tes talents : %s · %d / %d points%s.%s Survol d'un talent : son détail.", table.concat(per, "/"), spent, budget,
+    free > 0 and string.format(" (%d à placer dans la fenêtre des talents du jeu)", free) or "", nextTxt))
 end
 
 -- Familier du chasseur
