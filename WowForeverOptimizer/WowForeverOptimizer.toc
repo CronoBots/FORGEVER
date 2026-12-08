@@ -2,7 +2,7 @@
 ## Title: |cff33ccffForever|r Optimizer
 ## Notes: Base de Forever Optimizer : données, calculs, réglages et partage avec la guilde. Les écrans sont dans « Mon personnage » et « Guilde ».
 ## Author: Vincent
-## Version: 3.9.2
+## Version: 3.9.3
 ## SavedVariables: WFO_DB
 ## IconTexture: Interface\AddOns\WowForeverOptimizer\Media\logo
 ## AddonCompartmentFunc: WFO_OnCompartmentClick

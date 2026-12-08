@@ -1,6 +1,7 @@
 # Forever Optimizer
 
 ## 3.9.3
+- **Important : après cette mise à jour, quitte et relance complètement le jeu (un /reload ne suffit pas : des fichiers ont été ajoutés, dont le nouveau module « Forever Optimizer · English »).**
 - **Règles de Blizzard respectées** : l'addon ne pose plus de marqueur (crâne) sur les monstres rares, et n'ouvre plus jamais une fenêtre de métier tout seul ; ces deux actions sont réservées au joueur depuis la mise à jour Midnight (warcraft.wiki.gg : SetRaidTarget, C_TradeSkillUI.OpenTradeSkill). Tes recettes sont lues quand tu ouvres toi-même ta fenêtre de métier, et un rappel indique celles qui restent à ouvrir. Le réglage « Marquer les rares » disparaît.
 - **Raids de Forever** : ouverture le 10 décembre à 0 h 01 (heure de Paris), à la minute près, au lieu du 9 décembre à minuit ; nom officiel « Profondeurs des Saisons » (annonce de Blizzard, news.blizzard.com).
 - **Talents : la page suit tes vrais talents**. Un plan qui ne tenait plus dans tes points (talents changés depuis, par exemple « Plan : 59 / 51 points » et « 31 → 35 ») est remis sur tes talents appris, avec le build conseillé qui leur correspond (une ligne dans la discussion). Le build affiché et suivi par défaut est celui qui correspond le mieux à tes talents (par exemple Maîtrise des bêtes · raid 31/20/0, 100 % en place), et plus le premier de la liste. Les builds ForeverDB comparent tes talents du moment (ils restaient sur ceux lus à la connexion).

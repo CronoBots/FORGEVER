@@ -4,7 +4,7 @@
 ## Notes: English interface for Forever Optimizer. Tick it in the AddOns list to play in English, untick it for French.
 ## Notes-frFR: Interface de Forever Optimizer en anglais. Coche-le dans la liste des addons pour l'anglais, décoche-le pour le français.
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
-## Version: 3.9.2
+## Version: 3.9.3
 ## Author: Vincent
 ## DefaultState: disabled
 ## X-License: GPL-3.0-or-later

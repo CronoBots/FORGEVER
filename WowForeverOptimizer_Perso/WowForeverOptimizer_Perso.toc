@@ -2,7 +2,7 @@
 ## Notes: Équipement, améliorations, talents, sorts, objets, hôtel des ventes, donjons et raids, monstres rares, harmonisations, métiers, JcJ, infobulles et alertes.
 ## IconTexture: Interface\Icons\INV_Chest_Plate06
 ## Interface: 16001
-## Version: 3.9.2
+## Version: 3.9.3
 ## Author: Vincent
 ## Dependencies: WowForeverOptimizer
 ## X-License: GPL-3.0-or-later
