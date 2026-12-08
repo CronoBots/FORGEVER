@@ -725,7 +725,7 @@ function ns:UpdateMyRecord()
   rec.cdStr = self.CooldownString and self:CooldownString() or ""
   rec.attManual = rec.attManual or {}
   -- Disponibilités : passage au calendrier (l'ancienne grille devient celle de la semaine en cours), semaines
-  -- passées oubliées ; « avail » = la semaine en cours (pour les versions précédentes et le site)
+  -- passées oubliées ; « avail » = la semaine en cours (pour les versions précédentes)
   if rec.weeks == nil and ns.isStr(rec.avail) and rec.avail:find("1", 1, true) then rec.weeks = { [ns.WeekKey(0)] = rec.avail } end
   rec.weeks = trimWeeks(rec.weeks) or {}
   rec.avail = rec.weeks[ns.WeekKey(0)] or ZERO21
@@ -1443,11 +1443,8 @@ end
 local function handle(sender, kind, payload, channel)
   local d = ns:GuildDB()
   if not d then return end
-  if (kind == "Y" or kind == "Z") and ns.GuildKeyMessage then
-    -- Code de guilde (preuve d'appartenance pour le site) : envoyé par un officier
-    pcall(ns.GuildKeyMessage, ns, d, sender, kind, payload, channel)
-    return
-  end
+  -- Ancien code de guilde du site (retiré en 3.9.3) : messages des versions précédentes ignorés
+  if kind == "Y" or kind == "Z" then return end
   if kind == "P" then
     local name, rec = decodeRecord(payload)
     if not name then return end
@@ -1657,7 +1654,6 @@ local function handle(sender, kind, payload, channel)
       end
       if ns.GuildTasksResend then pcall(ns.GuildTasksResend, ns, d, qT) end
       if ns.GuildBankResend then pcall(ns.GuildBankResend, ns, qT, bankT ~= math.huge and bankT or 0) end
-      if ns.GuildKeyResend then pcall(ns.GuildKeyResend, ns, d, qT) end
     end)
     end)
   end
@@ -1716,8 +1712,6 @@ function ns:GuildInit()
     local d = relaySynced and ns:GuildDB()
     if d then d.relaySince = math.max(d.relaySince or 0, time() - RELAY_MARGIN) end
   end)
-  -- Code de guilde : créé par un officier s'il n'existe pas encore, renouvelé quand un membre part
-  if self.GuildKeyInit then pcall(self.GuildKeyInit, self) end
   -- Métier dont les recettes ne sont toujours pas connues : rappel (une fois par jour) d'ouvrir sa fenêtre
   C_Timer.After(45, function() if guildName() then pcall(self.RecipeReminder, self) end end)
 end
@@ -1889,46 +1883,6 @@ function ns:GuildCrafters(query)
   end
   table.sort(out, function(a, b) if a.prof ~= b.prof then return a.prof < b.prof end return a.name < b.name end)
   return out
-end
-
--- Export texte de la guilde (site compagnon, tableur)
--- WFOG2 : les 13 champs de WFOG1, puis équipement, JcJ, étapes des accès, recettes, rang, date de la fiche
--- Texte libre : sans séparateurs ni caractères échappés dans la sauvegarde (le synchroniseur relit le fichier)
-local function clean(v) return (tostring(v or ""):gsub("[;\r\n|\"\\%^]", " ")) end
-function ns:GuildExport()
-  local d = self:GuildDB()
-  if not d then return "" end
-  local lines = { "WFOG2|" .. clean(guildName()) .. "|" .. clean(realm()) .. "|" .. time() }
-  local roster = self:GuildRoster()
-  for name, m in pairs(self:GuildMembers()) do
-    local profs = {}
-    for _, p in ipairs(m.profs or {}) do profs[#profs + 1] = clean(p.n):gsub("[:,]", " ") .. ":" .. (p.r or 0) .. (ns.isStr(p.s) and (":" .. (clean(p.s):gsub("[:,]", " "))) or "") end
-    local att, steps = {}, {}
-    for _, a in ipairs(ns.ATTUNEMENTS) do
-      att[#att + 1] = attOf(m, a.key) and "1" or ((m.att and m.att[a.key]) and "1" or "0")
-      steps[#steps + 1] = tostring(m.attStep and m.attStep[a.key] or 0)
-    end
-    local rec = {}
-    for prof, list in pairs(m.recipes or {}) do
-      if ns.isStr(list) and list ~= "" then rec[#rec + 1] = clean(prof) .. "~" .. list end
-    end
-    table.sort(rec)
-    local r = roster[name]
-    -- Disponibilités de la semaine en cours (calendrier) pour le site
-    local cur = ns.AvailOf(m, ns.WeekKey(0))
-    local avail = (ns.isStr(cur) and cur:match("^[01]+$") and #cur <= 21) and cur or ""
-    lines[#lines + 1] = table.concat({ clean(name), ns.CLASS_SPECS[m.class or ""] and m.class or "", clean(m.race), tonumber(m.level) or 0, clean(m.spec),
-      ns.ROLES[m.role or ""] and m.role or "", tonumber(m.ilvl) or 0, tonumber(m.pct) or 0, clean(m.main), table.concat(att), avail, table.concat(profs, ","), clean(m.note),
-      m.gear or "", m.pvp or "", table.concat(steps, ","), table.concat(rec, "/"), clean(r and r.rank), m.t or 0 }, ";")
-  end
-  for id, e in pairs(d.events) do
-    if not e.cancel then
-      local s = {}
-      for who, x in pairs(e.signups or {}) do if ST_OK[x.st] then s[#s + 1] = clean(who):gsub("[:,]", " ") .. ":" .. x.st .. ":" .. (ns.ROLES[x.role or ""] and x.role or "") .. ":" .. (clean(x.char):gsub("[:,]", " ")) end end
-      lines[#lines + 1] = "E;" .. table.concat({ clean(e.raid), e.date or 0, clean(e.by), clean(e.note), table.concat(s, ","), clean(e.id or id) }, ";")
-    end
-  end
-  return table.concat(lines, "\n")
 end
 
 ---------------------------------------------------------------------------

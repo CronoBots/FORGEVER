@@ -42,7 +42,6 @@ ns:Wishlist()[15045] = true
 ns:TrainerBlocked()[12345] = "Requiert Amical"
 ns.db.crafts = { [15045] = { n = "Armure", p = "Travail du cuir", by = { [DK] = true } } }
 ns:UpdateMyRecord()
-ns:WriteSync()
 check("sa fiche à son nom", ns:MyChars()["Drakotan Hurlesang"] and ns:MyChars()["Drakotan Hurlesang"].class == "HUNTER")
 
 -- Session 2 : reroll Zork (même compte, même sauvegarde)
@@ -65,10 +64,6 @@ local rec = ns:UpdateMyRecord()
 check("fiche de Zork : mage, à son nom", ns:MyChars()["Zork Ombrelune"] == rec and rec.class == "MAGE")
 check("fiche de Drakotan intacte", ns:MyChars()["Drakotan Hurlesang"].class == "HUNTER")
 check("Drakotan reconnu comme ton personnage", ns:IsMyCharName("Drakotan Hurlesang", "HUNTER"))
-ns:WriteSync()
-local s = ns.db.syncChars
-check("export vers le site : une entrée par personnage, chacune la sienne",
-  s["Drakotan Hurlesang"] and s["Drakotan Hurlesang"]:find("^WFO2|HUNTER|") and s["Zork Ombrelune"] and s["Zork Ombrelune"]:find("^WFO2|MAGE|"))
 check("noms de famille retenus pour chacun", ns.db.surnames[DRAKO.guid] == "Hurlesang" and ns.db.surnames[ZORK.guid] == "Ombrelune")
 ns:SetOverride("MAGE_FROST")
 

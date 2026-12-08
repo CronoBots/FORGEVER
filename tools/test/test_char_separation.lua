@@ -81,18 +81,4 @@ check("métier abandonné : plus parmi les artisans (tes autres personnages gard
 check("métier abandonné : recettes plus partagées avec la guilde", rec.recipes["Couture"] == nil)
 check("métier encore là : gardé", ns.db.crafts[ITEM].by[A] == true)
 
--- 5) Export : une seule entrée par personnage
-ns.db.syncChars = { ["Drakotan"] = "WFO2|ancien" }
-local realMe = ns.GuildMe
-ns.GuildMe = function() return "Drakotan Hurlesang" end
-ns:WriteSync()
-check("nom complet lu : l'entrée au prénom seul est retirée", ns.db.syncChars["Drakotan"] == nil and ns.db.syncChars["Drakotan Hurlesang"] ~= nil)
-ns.GuildMe = function() return nil end
-local realInGuild = IsInGuild
-IsInGuild = function() return false end
-ns:WriteSync()
-check("nom complet pas lu : l'entrée au nom complet est mise à jour (pas de doublon)", ns.db.syncChars["Drakotan"] == nil)
-IsInGuild = realInGuild
-ns.GuildMe = realMe
-
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("SÉPARATION OK") end

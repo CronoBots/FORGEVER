@@ -48,47 +48,6 @@ for _, t in ipairs({ "members", "avail", "events", "crafts", "att", "me" }) do
 end
 WFOHubFrame.gquery = "15003"; ns:ShowHub("guild")
 print("disponibilité grille sam soirée :", clean(WFOHubFrame.grid and WFOHubFrame.grid.cells[17].text._text or "?"))
-print(ns:GuildExport():sub(1, 200))
--- Export WFOG2 : en-tête, 19 champs par personnage, recettes et équipement présents, sortie avec son identifiant
-do
-  local ex = ns:GuildExport()
-  assert(ex:match("^WFOG2|"), "ÉCHEC en-tête WFOG2")
-  for line in ex:gmatch("[^\n]+") do
-    if not line:match("^WFOG") and not line:match("^E;") then
-      local n = select(2, line:gsub(";", "")) + 1
-      if n ~= 19 then print("ÉCHEC export : " .. n .. " champs") end
-      local f = {}
-      for x in (line .. ";"):gmatch("(.-);") do f[#f + 1] = x end
-      if f[1] == "Drakotan-Hurlesang" and not f[17]:match("~i15") then print("ÉCHEC export : recettes absentes") end
-      if f[14] == "" then print("ÉCHEC export : équipement absent") end
-    elseif line:match("^E;") then
-      local n = select(2, line:gsub(";", "")) + 1
-      if n ~= 7 then print("ÉCHEC export sortie : " .. n .. " champs") end
-    end
-  end
-  print("export WFOG2 vérifié")
-end
--- Synchronisation : exports rangés dans la sauvegarde à la déconnexion
-do
-  FireEvent("PLAYER_LOGOUT")
-  local db = WFO_DB
-  local n = 0
-  for name, code in pairs(db.syncChars or {}) do n = n + 1; if not code:match("^WFO2|") or code:find('"') then print("ÉCHEC sync perso " .. name) end end
-  if n == 0 then print("ÉCHEC sync : aucun personnage") end
-  if not (db.syncGuild and db.syncGuild:match("^WFOG2|") and not db.syncGuild:find("\n") and db.syncGuild:find("%^%^")) then print("ÉCHEC sync guilde") end
-  print("sync vérifiée : " .. n .. " perso, guilde " .. #(db.syncGuild or "") .. " caractères")
-end
--- Objets vus en jeu (client français) : nom et niveau requis rangés pour le synchroniseur
-do
-  function GetLocale() return "frFR" end
-  local real = C_Item.GetItemInfo
-  C_Item.GetItemInfo = function(id) if id == 13404 then return "Masque de l'Ombre", nil, 3, 60, 58 end return real(id) end
-  ns:NoteItem("|cffffffff|Hitem:13404::::|h[x]|h|r")
-  local n = 0
-  for id, v in pairs(WFO_DB.syncItems or {}) do n = n + 1; if not v:match("^[^~]+~%d+~%d+$") then print("ÉCHEC syncItems " .. id .. " " .. v) end end
-  if n == 0 then print("ÉCHEC syncItems vide") end
-  print("syncItems : " .. n)
-end
 -- Marchand : coût (or et monnaies) et grade requis
 do
   function GetLocale() return "frFR" end
@@ -105,30 +64,4 @@ do
   local v = WFO_DB.syncVendor and WFO_DB.syncVendor[272452]
   if v ~= "0~15000:Points d'honneur/3:Marque d'honneur du goulet des Chanteguerres~Rang requis : Sergent-chef" then print("ÉCHEC marchand " .. tostring(v)) end
   print("marchand : " .. tostring(v))
-end
--- Collecte en arrière-plan des noms de toute la base
-do
-  function GetLocale() return "frFR" end
-  local real = C_Item.GetItemInfo
-  C_Item.GetItemInfo = function(id) return "Objet " .. id, nil, 3, 60, 58 end
-  -- Hors instance ; les objets en mémoire sont lus sans requête, les autres à 2 requêtes par seconde
-  local realInst = IsInInstance
-  IsInInstance = function() return false end
-  local asked = {}
-  local loaded = {}
-  C_Item.IsItemDataCachedByID = function(id) return id % 10 ~= 0 or loaded[id] == true end
-  C_Item.RequestLoadItemDataByID = function(id) asked[#asked + 1] = id; loaded[id] = true end
-  WFO_DB.syncScanV = nil
-  ns:StartItemNameScan()
-  local before = #asked
-  RunTimers()
-  for _ = 1, 3000 do RunTimers() end
-  print("requêtes au serveur : " .. #asked .. " (au plus 2 par seconde)")
-  IsInInstance = realInst
-  local n = 0
-  for _ in pairs(WFO_DB.syncItems) do n = n + 1 end
-  if n < ns.ITEMS_COUNT then print("ÉCHEC collecte : " .. n .. " / " .. ns.ITEMS_COUNT) end
-  if WFO_DB.syncScanV ~= 1 then print("ÉCHEC collecte non terminée") end
-  print("collecte : " .. n)
-  C_Item.GetItemInfo = real
 end

@@ -45,19 +45,6 @@ check(data.hist[300] == (day - 2) .. ":90", "historique : objet disparu récemme
 check(data.hist[100]:find((day - 3) .. ":450", 1, true) and not data.hist[100]:find((day - 20) .. ":", 1, true)
   and data.hist[100]:find(day .. ":500", 1, true), "historique : objet en vente mis à jour (14 jours)")
 
--- 4. Envoi des prix au site : jamais au-delà de 850 000 caractères (le serveur refuse au-delà de 900 000)
-local k = next(ns.db.ah or {}) or "Hurlesang-Horde"
-ns.db.ah = ns.db.ah or {}
-local big = { t = time(), prices = {}, hist = {} }
-local h = {}
-for d = day - 13, day do h[#h + 1] = d .. ":123456789" end
-local hs = table.concat(h, ",")
-for id = 1, 5900 do big.prices[100000 + id] = { p = 123456, n = 99 }; big.hist[100000 + id] = hs end
-ns.db.ah["Test-" .. (PLAYER.faction or "Horde")] = big
-local s = ns:SyncAHString()
-check(s and #s <= 850000 and s:find("^WFOA1|"), "envoi HV : " .. (s and #s or 0) .. " caractères (≤ 850 000)")
-ns.db.ah["Test-" .. (PLAYER.faction or "Horde")] = nil
-
 -- 5. Sauvegarde allégée à la connexion
 local now = time()
 ns.db.errLog = { old = { n = 1, t = now - 40 * 86400 }, recent = { n = 2, t = now - 86400, _sentSession = true } }

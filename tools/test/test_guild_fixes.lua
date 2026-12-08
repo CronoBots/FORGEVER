@@ -76,7 +76,6 @@ msg("Usurpateur-Hurlesang", "1~S~ev1^Y^D^Drakotan-Hurlesang^5")
 check("inscription au nom d'un autre personnage : refusée", not (e.signups and e.signups["Usurpateur-Hurlesang"]))
 msg("Usurpateur-Hurlesang", "1~S~ev1^Y^T^Usurpateur-Hurlesang^6")
 check("inscription valide : acceptée", e.signups["Usurpateur-Hurlesang"] and e.signups["Usurpateur-Hurlesang"].st == "Y")
-check("export de la guilde sans erreur", pcall(ns.GuildExport, ns))
 
 -- 4. Recettes : codes « i123 » / « s456 » et métier connu seulement
 msg("Drakotan-Hurlesang", "1~R~Drakotan-Hurlesang^Forge^iabc,s")

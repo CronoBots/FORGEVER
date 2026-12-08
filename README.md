@@ -44,7 +44,6 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 | `/wfo poids` | Éditeur de poids |
 | `/wfo import STR=1, AGI=0.55, CRIT=13, HIT=15` | Importer des poids |
 | `/wfo cap spell 16` | Changer un plafond de toucher (`melee`, `ranged`, `spell`) |
-| `/wfo export` | Code à coller sur le site (équipement + sacs) |
 | `/wfo stats` | Stats brutes de l'objet survolé (débogage) |
 | `/wfo infobulle` | Activer / couper le score dans les infobulles |
 | `/wfo chercher` | Meilleurs objets à aller chercher en jeu, emplacement par emplacement, avec leur source |

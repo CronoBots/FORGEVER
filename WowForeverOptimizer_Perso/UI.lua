@@ -84,10 +84,8 @@ local function CreateMain()
   local b3 = MakeButton(f, "Poids des stats", 150, function() ns:ToggleWeights() end)
   b3:SetPoint("LEFT", b2, "RIGHT", 6, 0)
 
-  local b4 = MakeButton(f, "Exporter vers le site", 150, function() ns:ShowExport() end)
-  b4:SetPoint("TOPRIGHT", -16, -164)
   local b5 = MakeButton(f, "Options", 80, function() ns:OpenOptions() end)
-  b5:SetPoint("RIGHT", b4, "LEFT", -6, 0)
+  b5:SetPoint("TOPRIGHT", -16, -164)
   local b6 = MakeButton(f, "Guide", 70, function() ns:ShowGuide() end)
   b6:SetPoint("RIGHT", b5, "LEFT", -6, 0)
 

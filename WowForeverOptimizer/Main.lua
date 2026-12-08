@@ -3,7 +3,6 @@ local ADDON, ns = ...
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_LOGIN")
-f:RegisterEvent("PLAYER_LOGOUT")
 
 -- Chaque événement n'invalide que ce qu'il change ; les mises à jour visibles sont regroupées (une par 0,2 s).
 local EVENTS = {
@@ -101,11 +100,10 @@ local function Flush()
   if (d.equip or d.level or d.profil) and ns.GuildKey() then ns:UpdateMyRecord(); ns:GuildBroadcastMe(30) end
 end
 
--- Sauvegarde allégée à chaque connexion : rien de ce qui est encore lu ou envoyé au site n'est retiré
+-- Sauvegarde allégée à chaque connexion : rien de ce qui est encore lu n'est retiré
 --  · erreurs notées il y a plus de 30 jours (et la marque « déjà signalée dans cette session », qui ne doit pas
 --    survivre à la session) ; rapports d'erreurs déjà envoyés pour une ancienne version de l'addon
---  · sorties de guilde passées depuis plus de 30 jours (le site garde les siennes ; la guilde ne renvoie que
---    les sorties à venir)
+--  · sorties de guilde passées depuis plus de 30 jours (la guilde ne renvoie que les sorties à venir)
 function ns:PruneSavedData()
   local db = self.db
   if not db then return end
@@ -217,8 +215,6 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     pcall(ns.InitProfessions, ns)
     pcall(ns.InitPet, ns)
     pcall(ns.InitMana, ns)
-    -- Noms français et niveaux requis de toute la base, pour le site (une fois, en arrière-plan)
-    C_Timer.After(30, function() pcall(ns.StartItemNameScan, ns) end)
     C_Timer.After(2, function() ns:CheckNewLoot(); ns:RecordProgress() end) -- état initial des sacs (pas d'alerte au chargement)
     if ns:UsageMode() == "guild" then
       ns.Print("chargé (Guilde seulement). Tape |cffffd100/wfo|r pour ouvrir la guilde.")
@@ -231,9 +227,6 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
         pcall(ns.SpecVariantHint, ns)
       end)
     end
-  elseif event == "PLAYER_LOGOUT" then
-    -- Dernière chance avant l'écriture de la sauvegarde : exports pour le synchroniseur du site
-    pcall(ns.WriteSync, ns)
   elseif event == "AUCTION_HOUSE_SHOW" then
     C_Timer.After(0.1, function() ns:AttachAHButton(); ns:RefreshHub("ah"); if ns.AHOnOpen then pcall(ns.AHOnOpen, ns) end end)
   elseif event == "AUCTION_HOUSE_CLOSED" then
@@ -269,7 +262,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
   elseif event == "GUILD_TRADESKILL_UPDATE" then
     if ns.db and ns.GuildKey() then C_Timer.After(0.5, function() pcall(ns.ReadGuildTradeSkills, ns) end) end
   elseif event == "MERCHANT_SHOW" then
-    -- Prix chez le marchand (or, honneur, marques…) et grade JcJ requis : pour le site, via le synchroniseur
+    -- Prix chez le marchand (or, honneur, marques…) et grade JcJ requis : comparaison avec les marchands
     C_Timer.After(0.5, function() pcall(ns.ScanMerchant, ns) end)
     if ns.db then pcall(OnMerchant) end
   elseif event == "START_LOOT_ROLL" then
@@ -312,7 +305,6 @@ local HELP = {
   "|cffffd100/wfo poids|r : éditer les poids",
   "|cffffd100/wfo import|r STR=1, AGI=0.5, HIT=15 … : importer des poids",
   "|cffffd100/wfo cap|r melee / ranged / spell <n> : changer un plafond de toucher (%)",
-  "|cffffd100/wfo export|r : code à coller sur le site Forever Optimizer (équipement + sacs)",
   "|cffffd100/wfo stats|r : stats brutes de l'objet survolé (débogage)",
   "|cffffd100/wfo maitre|r : sorts à apprendre chez ton maître de classe (et leur coût)",
   "|cffffd100/wfo harmo|r : harmonisations et clés, chaîne de quêtes étape par étape",
@@ -347,7 +339,6 @@ local HELP_EN = {
   "|cffffd100/wfo weights|r: edit the weights",
   "|cffffd100/wfo import|r STR=1, AGI=0.5, HIT=15 …: import weights",
   "|cffffd100/wfo cap|r melee / ranged / spell <n>: change a hit cap (%)",
-  "|cffffd100/wfo export|r: code to paste on the Forever Optimizer website (gear + bags)",
   "|cffffd100/wfo stats|r: raw stats of the hovered item (debugging)",
   "|cffffd100/wfo trainer|r: spells to learn from your class trainer (and their cost)",
   "|cffffd100/wfo attune|r: attunements and keys, quest chain step by step",
@@ -453,8 +444,6 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowReport()
   elseif cmd == "equiper" or cmd == "équiper" or cmd == "equip" then
     ns:EquipBest()
-  elseif cmd == "export" or cmd == "exporter" then
-    ns:ShowExport()
   elseif cmd == "poids" or cmd == "weights" then
     ns:ToggleWeights()
   elseif cmd == "profil" or cmd == "spec" then

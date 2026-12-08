@@ -5,7 +5,8 @@ print("spé cuir", s); assert(s == "Tribal")
 assert(ns:ProfessionSpec("Forge") == nil)
 ns:ShowHub("profs")
 print("page", WFOHubFrame.pageSub._text)
--- Aller-retour guilde : la spé voyage dans le 19e champ, ignoré par les anciennes versions
-if ns.UpdateMyRecord then pcall(ns.UpdateMyRecord, ns) end
-local ex = ns:GuildExport()
-print("export", ex:match("Travail du cuir:%d+:[^,;]*") or "(pas de métier dans l'export)")
+-- La spé voyage avec la fiche de guilde
+local okR, rec = pcall(ns.UpdateMyRecord, ns)
+local sp
+for _, p in ipairs(okR and type(rec) == "table" and rec.profs or {}) do if p.n == "Travail du cuir" then sp = p.s end end
+print("fiche", sp or "(pas de métier dans la fiche)")

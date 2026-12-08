@@ -52,7 +52,7 @@ do
     chercher = "bis", vendre = "sell", verrou = "lock", sauver = "save", progression = "progress", harmo = "attune",
     sacs = "bags", erreurs = "errors", trier = "sort", poids = "weights", profil = "spec", equiper = "equip",
     analyse = "scan", lien = "link", maitre = "trainer", ["maître"] = "trainer", infobulle = "tooltip", aide = "help",
-    hv = "ah", guilde = "guild", familier = "pet", exporter = "export" }
+    hv = "ah", guilde = "guild", familier = "pet" }
   local function wordByte(b) return b and (b >= 128 or (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)) end
   -- Texte simple (sans codes) : à chaque début de mot, l'expression connue la plus longue est remplacée
   local function plain(s)
@@ -379,6 +379,11 @@ function ns:InitDB()
   -- effacés
   for _, k in ipairs({ "rareMark", "rareShare", "rareAlert", "rareSound", "treasureAlert", "rareBossAlert" }) do db.opts[k] = nil end
   db.rares, db.treasures, db.syncRares = nil, nil, nil
+  -- 3.9.3 : site compagnon fermé : exports pour son synchroniseur et code de guilde effacés (les prix des
+  -- marchands, « syncVendor », restent : l'addon s'en sert)
+  for _, k in ipairs({ "syncChars", "syncGuild", "syncGuildKey", "syncBank", "syncAH", "syncInv", "syncAt",
+      "syncItems", "syncItemsN", "syncScanV" }) do db[k] = nil end
+  for _, g in pairs(type(db.guild) == "table" and db.guild or {}) do if type(g) == "table" then g.gkey = nil end end
   if (db.optsV or 0) < 9 then db.optsV = 9 end
   self.db = db
   self.opts = db.opts
@@ -416,7 +421,7 @@ function ns:MigrateCharKey(old, new)
     moved = moved + 1
   end
   for name, t in pairs(db) do
-    if type(t) == "table" and name ~= "guild" and name ~= "gchars" and name ~= "syncChars" then
+    if type(t) == "table" and name ~= "guild" and name ~= "gchars" then
       move(t, old, new)
       move(t, old .. "#2", new .. "#2")
     end

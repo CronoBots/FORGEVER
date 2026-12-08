@@ -1,5 +1,0 @@
-dofile("tools/test/test_hub.lua")
-ns:ScanInventory()
-ns:WriteSync()
-print("AH", (ns.db.syncAH or "nil"):sub(1, 160))
-print("INV", (ns.db.syncInv or "nil"):sub(1, 200))

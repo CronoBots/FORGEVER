@@ -23,8 +23,6 @@ check("réglages des rares et trésors effacés", db.opts.rareAlert == nil and d
   and db.opts.rareShare == nil and db.opts.rareMark == nil)
 check("journaux des rares et trésors effacés", db.rares == nil and db.treasures == nil)
 check("plus d'envoi des rares au site", db.syncRares == nil)
-ns:WriteSync()
-check("export vers le site : pas de rares", db.syncRares == nil)
 
 -- 2) Plus aucun code de détection
 check("plus de détection (unités, minimap, base des rares)", ns.CheckRareUnit == nil and ns.CheckVignettes == nil and ns.RareLog == nil

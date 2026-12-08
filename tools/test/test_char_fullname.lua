@@ -43,12 +43,8 @@ check("artisan d'une recette : suit", db.crafts[15045].by[NEW] and db.crafts[150
 check("reroll pas encore reconnecté : ses données restent à lui", db.inv["Zork-"].money == 5 and db.crafts[15045].by["Zork-"])
 check("fiches de guilde (déjà au nom complet) : intactes", db.gchars["Drakotan Hurlesang"] ~= nil)
 
--- Nom dans la guilde et l'export, même hors guilde (plus besoin de la liste de la guilde)
+-- Nom dans la guilde, même hors guilde (plus besoin de la liste de la guilde)
 check("nom pour la guilde : prénom + nom", ns.GuildMe() == "Drakotan Hurlesang")
-ns:WriteSync()
-local syncKey
-for k in pairs(db.syncChars) do syncKey = k end
-check("export vers le site : au nom complet", syncKey == "Drakotan Hurlesang" and db.syncChars[syncKey]:find("|Drakotan Hurlesang|", 1, true) ~= nil)
 local who = table.concat(ns.HubCraftersOf(15045), ",")
 print("  artisans :", who)
 check("artisans : toi (pas ton nom en double), ton reroll", (","..who..","):find(",toi,", 1, true) and (","..who..","):find(",Zork,", 1, true) and not who:find("Drakotan", 1, true))

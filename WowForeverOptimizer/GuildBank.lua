@@ -5,7 +5,7 @@ local ADDON, ns = ...
 --    Le jeu ne garde que les 25 dernières opérations par onglet : l'addon les conserve toutes.
 --  * Rien d'autre : les sacs et la banque personnelle des joueurs ne sont jamais lus ni partagés (seule la banque
 --    de guilde du jeu est commune). L'ancien « personnage banque » (3.8) est retiré.
--- Tout est envoyé au site par le synchroniseur (onglet Guilde > Banque).
+-- Visible dans la page Guilde > Banque de l'addon.
 
 local MAX_LOG = 4000
 local KINDS = { deposit = "Dépôt", withdraw = "Retrait", move = "Déplacement", repair = "Réparation",
@@ -320,7 +320,7 @@ function ns:UpdateBankAltContents() end
 -- (Courrier et échanges d'un personnage « banque » : retirés en 3.9, seule la banque de guilde du jeu est suivie)
 
 ---------------------------------------------------------------------------
--- Historique pour l'affichage et le site
+-- Historique pour l'affichage
 ---------------------------------------------------------------------------
 -- Bilan par membre : { who, depItems, wdItems, depMoney, wdMoney }
 function ns:GuildBankTotals()
@@ -340,38 +340,6 @@ function ns:GuildBankTotals()
   for _, r in pairs(by) do out[#out + 1] = r end
   table.sort(out, function(a, b) return (a.depItems + a.depMoney / 10000) > (b.depItems + b.depMoney / 10000) end)
   return out
-end
-
--- Texte pour le synchroniseur : WFOB1|guilde|heure|langue ; C;source;heure;or;id:n,… ; L;heure;qui;type;objet;qté;or;onglet;via
-function ns:GuildBankExport()
-  if not (IsInGuild and IsInGuild()) then return nil end
-  local b = self:GBank()
-  if #b.log == 0 and next(b.contents) == nil then return nil end
-  local function clean(s) return (tostring(s or ""):gsub("[;|\r\n\"\\%^]", " ")) end
-  local lines = { "WFOB1|" .. clean(realmKey()) .. "|" .. time() .. "|" .. (GetLocale and GetLocale() or "") }
-  for src, c in pairs(b.contents) do
-    local parts = {}
-    for id, n in pairs(c.items or {}) do parts[#parts + 1] = id .. ":" .. n end
-    lines[#lines + 1] = table.concat({ "C", clean(src), c.t or 0, c.money or 0, table.concat(parts, ",") }, ";")
-  end
-  local from = math.max(1, #b.log - 1500)
-  local used = {}
-  for _, c in pairs(b.contents) do for id in pairs(c.items or {}) do used[id] = true end end
-  for i = from, #b.log do
-    local e = b.log[i]
-    if e.item then used[e.item] = true end
-    lines[#lines + 1] = table.concat({ "L", e.t or 0, clean(e.who), clean(e.kind), e.item or "", e.qty or "", e.money or "",
-      e.tab or "", clean(e.via) }, ";")
-  end
-  -- Noms et qualité des objets (le site ne connaît que l'équipement) : N;id:qualité:nom
-  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-  for id in pairs(used) do
-    local ok, name, _, q = pcall(GetInfo, id)
-    if ok and ns.isStr(name) and name ~= "" then
-      lines[#lines + 1] = "N;" .. id .. ":" .. (tonumber(q) or 1) .. ":" .. clean(name):gsub("[:,]", " ")
-    end
-  end
-  return table.concat(lines, "^^")
 end
 
 function ns:InitGuildBank()

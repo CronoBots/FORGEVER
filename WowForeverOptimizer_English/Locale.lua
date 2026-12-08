@@ -693,7 +693,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Les onglets et les cases de la banque, comme dans le jeu"] = "The bank's tabs and slots, as in the game",
   ["Les ordres de Blackhand"] = "Blackhand's Command",
   ["Les points de rang font monter ton rang (et débloquent des achats) ; l'honneur sert de monnaie chez les intendants"] = "Rank points raise your rank (and unlock purchases); honor is the currency at quartermasters",
-  ["Les prix servent aux améliorations à acheter, aux coûts de fabrication et à la comparaison avec les marchands. Ils sont partagés avec ta guilde sur le site"] = "Prices are used for upgrades to buy, crafting costs and the comparison with vendors. They are shared with your guild on the website",
+  ["Les prix servent aux améliorations à acheter, aux coûts de fabrication et à la comparaison avec les marchands"] = "Prices are used for upgrades to buy, crafting costs and the comparison with vendors",
   ["Les véritables maîtres (1/6"] = "The True Masters (1/6",
   ["Les véritables maîtres (2/6"] = "The True Masters (2/6",
   ["Les véritables maîtres (3/6"] = "The True Masters (3/6",

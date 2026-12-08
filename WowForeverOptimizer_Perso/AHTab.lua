@@ -145,7 +145,7 @@ function ns:AttachAHTab()
   title:SetPoint("TOPLEFT", 18, -16); title:SetText("Forever Optimizer · prix utilisés par l'addon")
   local sub = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6); sub:SetWidth(620); sub:SetJustifyH("LEFT")
-  sub:SetText("Les prix servent aux améliorations à acheter, aux coûts de fabrication et à la comparaison avec les marchands. Ils sont partagés avec ta guilde sur le site.")
+  sub:SetText("Les prix servent aux améliorations à acheter, aux coûts de fabrication et à la comparaison avec les marchands.")
   p.gear = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); p.gear:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -16)
   p.reag = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); p.reag:SetPoint("TOPLEFT", p.gear, "BOTTOMLEFT", 0, -6)
   p.buttons = {}

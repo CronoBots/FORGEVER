@@ -163,8 +163,6 @@ local function OnTooltipItem(tooltip)
   local link = GetTooltipLink(tooltip)
   if not link then return end
   local id = tonumber(link:match("item:(%d+)"))
-  -- Nom français et niveau requis de l'objet survolé, pour le site (synchroniseur)
-  if ns.NoteItem then pcall(ns.NoteItem, ns, link) end
   local lines
   if ns.opts and ns.opts.tooltip then
     if lineGen ~= ns.gen then wipe(lineCache); lineGen = ns.gen end

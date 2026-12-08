@@ -103,16 +103,17 @@ ns:TalentPlanSync(trees, true)
 trees = ns:TalentTrees()
 check("talents hors build : plan = talents appris", drop ~= nil and ns:PlannedTotal(trees) == 51 and #ns:TalentNext(trees) == 0)
 
--- 5) Sauvegarde pour le site : build suivi = le plus proche, plan périmé remis sans message
+-- 5) Aucun build choisi : build suivi = le plus proche de tes talents, plan périmé remis sans message
 learn(raidTarget)
 ns:ApplyBuild(grp)
 ns.db.talentBuild = nil
 CHAT = {}
-ns:WriteSync()
-local line
-for _, v in pairs(WFO_DB.syncChars or {}) do line = v end
-print("  site :", line and line:match("|([^|]*)$") or "?")
-check("site : build de tes talents, 100 %", line and line:find(";100;", 1, true) ~= nil and line:find(raid.name, 1, true) ~= nil)
-check("site : aucun message pendant la sauvegarde", #CHAT == 0)
+trees = ns:TalentTrees()
+ns:TalentPlanSync(trees, true)
+local fb = ns:FollowedBuild(ns:ClassBuilds(), trees)
+local pct = fb and ns:BuildMatch(fb, trees) or 0
+print("  build suivi :", fb and fb.name or "?", pct)
+check("build suivi : celui de tes talents, 100 %", fb and fb.name == raid.name and pct >= 99.5)
+check("aucun message pendant la remise du plan", #CHAT == 0)
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("PLAN DE TALENTS OK") end

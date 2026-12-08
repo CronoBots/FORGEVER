@@ -74,10 +74,6 @@ check(#b.log == 4, "nouvelle opération ajoutée seule")
 check(ns:GuildBankCount(12345) == 5, "contenu : 5 objets dans la banque")
 local tot = ns:GuildBankTotals()
 check(tot[1].who == "Ami" and tot[1].depItems == 5 and tot[1].depMoney == 50000, "bilan : Ami a déposé 5 objets et 5 po")
-local ex = ns:GuildBankExport()
-check(ex and ex:match("^WFOB1|Les Testeurs|") and ex:find("C;Banque de guilde;") and select(2, ex:gsub("%^%^L;", "")) == 4, "export pour le site")
-ns:WriteSync()
-check(WFO_DB.syncBank and WFO_DB.syncBank:match("^WFOB1"), "synchronisation : banque écrite")
 -- Onglet Banque de la guilde
 ns:ShowHub("guild")
 WFOHubFrame.gtab = "bank"

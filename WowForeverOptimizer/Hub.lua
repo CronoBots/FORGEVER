@@ -1403,7 +1403,7 @@ local function raceBackdrop(parent, H, forRace)
     if not load(loaded) then loaded = DRESS_ALT[r2] or "Human"; load(loaded) end
   end
   clip.race = race
-  -- Décor à la taille du cadre : en vue armurerie (cadre large), il couvre toute la largeur comme sur le site
+  -- Décor à la taille du cadre : en vue armurerie (cadre large), il couvre toute la largeur comme sur l'armurerie
   -- de Blizzard (agrandi en gardant ses proportions, le haut et le bas débordent et sont coupés)
   clip.fit = function(w)
     local hh = h
@@ -2118,7 +2118,7 @@ local function build()
   f.footer, f.footerButtons = ft, {}
   local prev
   for _, act in ipairs({ { "Rapport détaillé", function() ns:ShowReport() end }, { "Guide", function() ns:ShowGuide() end },
-      { "Exporter", function() ns:ShowExport() end }, { "Recharger l'interface", function() ReloadUI() end } }) do
+      { "Recharger l'interface", function() ReloadUI() end } }) do
     local b = makeButton(ft, act[1], 110, 28, act[2], "ghost")
     local tw = b.text:GetStringWidth()
     b:SetWidth((ns.isNum(tw) and tw > 0) and math.ceil(tw + 20) or 110)
