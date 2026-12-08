@@ -528,6 +528,26 @@ function ns:SourceText(d)
   return "Source inconnue"
 end
 
+-- Résumé d'une source : catégorie et lieu (instance, zone, métier, faction), pour regrouper les pièces d'un set.
+-- Un vendeur qui exige une réputation compte comme « Réputation ».
+function ns:SourceBrief(d)
+  local t, a, b, c = ns.ParseSource(d and d.src)
+  if t == "d" then
+    local wz = ns.WingOf and ns.WingOf(a, "d", b)
+    return c == "2" and "Raid" or (c == "1" and "Donjon" or "Butin"), (wz and ns.InstanceName(wz)) or zoneName(a)
+  elseif t == "q" then
+    local wz = ns.WingOf and ns.WingOf(a, "q", b)
+    return "Quête", (wz and ns.InstanceName(wz)) or zoneName(a)
+  elseif t == "v" then
+    local rq = d.id and self:RepRequirement(d.id)
+    if rq then return "Réputation", rq.name end
+    return "Vendeur", zoneName(a)
+  elseif t == "c" then return "Artisanat", PROF[tonumber(a) or 0]
+  elseif t == "r" then return "Réputation", ns.FactionName(tonumber(a) or 0)
+  elseif t == "p" then return "JcJ", nil end
+  return nil
+end
+
 -- Lien affichable : lien réel si le client connaît l'objet, sinon nom provisoire (et demande de chargement)
 local pendingLoad = {}
 function ns:ItemLinkOrName(id)

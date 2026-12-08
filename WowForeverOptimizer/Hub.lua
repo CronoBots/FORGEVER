@@ -99,7 +99,7 @@ local DETAIL_PAGES = {
   instances = "Choisis un objet pour voir ce qu'il te rapporte.",
   upcoming = "Choisis un objet pour voir ce qu'il te rapporte.",
 }
-local SEARCH_HINTS = { transmog = "Rechercher un set", guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Rechercher une recette, un métier", members = "Rechercher un membre" }
+local SEARCH_HINTS = { transmog = "Rechercher un set ou un lieu", guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Rechercher une recette, un métier", members = "Rechercher un membre" }
 -- Réglages : sections et icônes (une option nouvelle sans section va dans « Autres »)
 local OPTION_SECTIONS = {
   { "Infobulles", { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot" } },
@@ -866,7 +866,9 @@ local function rowOnEnter(self)
   elseif d.tip then ns.TrAdd(GameTooltip, d.tip, 1, 1, 1, true) end
   local extra = type(d.extraTip) == "function" and d.extraTip() or d.extraTip
   if extra then ns.TrAdd(GameTooltip, extra, 0.6, 0.8, 1, true) end
-  for _, l in ipairs(d.tipLines or {}) do ns.TrAdd(GameTooltip, l, 1, 1, 1, true) end
+  -- (lignes calculées au survol si la page les donne sous forme de fonction)
+  local lines = type(d.tipLines) == "function" and d.tipLines() or d.tipLines
+  for _, l in ipairs(lines or {}) do ns.TrAdd(GameTooltip, l, 1, 1, 1, true) end
   if d.id and not d.noWish then
     ns.TrAdd(GameTooltip, (hub.detailOn and "Clic : détail · " or "") .. "clic droit : liste de souhaits", 0.5, 0.5, 0.5)
     ns.TrAdd(GameTooltip, "Maj + clic : lien · Ctrl + clic : essayer · Alt + clic : liens web", 0.5, 0.5, 0.5)
