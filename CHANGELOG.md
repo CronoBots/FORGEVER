@@ -1,6 +1,7 @@
 # Forever Optimizer
 
 ## 3.9.3
+- Réglages › Aide : ligne de crédit « Créé par Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal ».
 - Spé : suit tes talents de WoW Forever (arbre « Traits ») dès qu'ils changent ; une spé choisie à la main dans un autre arbre que celui de tes points est retirée (message), la spé détectée reprend.
 - Hôtel des ventes : plus aucun scan automatique (ni à l'ouverture, ni avec /wfo hv) ; uniquement sur demande, avec les boutons « Scanner », « Tout mettre à jour » ou « Prix des composants ». L'option correspondante disparaît.
 - Détail d'une pièce : un seul conseil « À faire » (le meilleur enchantement si quelqu'un chez toi peut le faire, sinon le plus facile), avec ses composants et combien tu en as dans tes sacs et ta banque (✓ ou manquants).

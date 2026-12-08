@@ -2450,6 +2450,7 @@ PAGE_FUNCS.settings = function()
     { "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer" },
     { "Commandes", "/wfo aide : toutes les commandes" },
     { "Sources des données", "Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "") },
+    { "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal" },
   }
   for _, h in ipairs(help) do
     if q == "" or ns.Fold(h[1] .. " " .. h[2]):find(q, 1, true) then
