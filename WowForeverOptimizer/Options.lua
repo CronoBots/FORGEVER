@@ -28,7 +28,8 @@ local LABELS = {
   { "petAlert", "Rappel pour nourrir le familier", "Chasseur : prévient quand ton familier n'est pas content." },
   { "cdAlert", "Annonce des temps de recharge", "Message quand une transmutation, l'étoffe lunaire ou le tamis à sel est prêt." },
   { "autoRecipes", "Partager tes recettes avec la guilde", "Lit tes recettes quand tu ouvres ta fenêtre de métier, et rappelle d'ouvrir celles pas encore lues." },
-  { "minimap", "Bouton sur la minimap", "Clic : fenêtre · clic droit : réglages." },
+  { "minimap", "Bouton « Mon personnage » sur la minimap", "Logo de l'addon. Clic : ton personnage · clic droit : réglages." },
+  { "minimapGuild", "Bouton « Guilde » sur la minimap", "Tabard de guilde. Clic : espace guilde · clic droit : réglages." },
   { "shareErrors", "Envoyer les erreurs au développeur", "Si l'addon rencontre une erreur, un court rapport technique part par le canal caché de la guilde (rien d'autre, rien de visible)." },
 }
 

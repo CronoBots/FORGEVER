@@ -332,7 +332,7 @@ local HELP = {
   "|cffffd100/wfo verrou|r <emplacement> : verrouiller / libérer (aussi Alt + clic droit sur la fiche perso)",
   "|cffffd100/wfo pawn|r : exporter les poids au format Pawn (import : /wfo import ( Pawn: v1: … ))",
   "|cffffd100/wfo sauver|r : enregistrer l'équipement actuel dans le gestionnaire d'équipement",
-  "|cffffd100/wfo minimap|r : afficher / cacher le bouton de la minimap",
+  "|cffffd100/wfo minimap|r : afficher / cacher le bouton « Mon personnage » de la minimap (|cffffd100/wfo minimap guilde|r : le bouton « Guilde »)",
   "|cffffd100/wfo guide|r : guide (progression, donjons, raids, quêtes, réputations, métiers et recettes…)",
   "|cffffd100/wfo donjon|r : améliorations du donjon où tu es, boss par boss",
   "|cffffd100/wfo donjons|r : quêtes et butin de chaque donjon et raid · |cffffd100/wfo avenir|r : objets des prochaines mises à jour",
@@ -367,7 +367,7 @@ local HELP_EN = {
   "|cffffd100/wfo lock|r <slot>: lock / unlock (also Alt + right-click on the character sheet)",
   "|cffffd100/wfo pawn|r: export the weights in Pawn format (import: /wfo import ( Pawn: v1: … ))",
   "|cffffd100/wfo save|r: save the current gear in the equipment manager",
-  "|cffffd100/wfo minimap|r: show / hide the minimap button",
+  "|cffffd100/wfo minimap|r: show / hide the character minimap button (|cffffd100/wfo minimap guild|r: the guild button)",
   "|cffffd100/wfo guide|r: guide (progress, dungeons, raids, quests, reputations, professions and recipes…)",
   "|cffffd100/wfo dungeon|r: upgrades in the dungeon you are in, boss by boss",
   "|cffffd100/wfo dungeons|r: quests and loot of every dungeon and raid · |cffffd100/wfo upcoming|r: items from upcoming updates",
@@ -509,7 +509,9 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   elseif cmd == "sauver" or cmd == "save" then
     ns:SaveEquipmentSet()
   elseif cmd == "minimap" then
-    ns.opts.minimap = not ns.opts.minimap
+    -- « /wfo minimap » : bouton personnage ; « /wfo minimap guilde » : bouton guilde
+    local key = (rest and (rest:lower():find("^guil") or rest:lower():find("^gui"))) and "minimapGuild" or "minimap"
+    ns.opts[key] = not ns.opts[key]
     ns:UpdateMinimapButton()
   elseif cmd == "import" and ns:IsPawnString(rest) then
     local weights, count = ns:ParsePawn(rest)

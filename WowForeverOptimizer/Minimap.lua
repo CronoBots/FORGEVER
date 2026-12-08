@@ -1,14 +1,19 @@
 local ADDON, ns = ...
 
--- Bouton de la minimap (sans bibliothèque externe) : clic gauche = fenêtre, clic droit = options,
--- Maj + clic = analyse dans le chat. Se déplace autour de la minimap en le faisant glisser.
+-- Boutons de la minimap (sans bibliothèque externe) : un pour « Mon personnage » (logo de l'addon), un pour la
+-- guilde (tabard). Chacun se déplace autour de la minimap en le faisant glisser, a son propre réglage, et n'apparaît
+-- que si son dossier est chargé (Tout : les deux ; Mon personnage ; Guilde seulement).
+-- Personnage : clic = fenêtre, Maj + clic = améliorations dans le chat, Ctrl + clic = guide, clic droit = réglages.
+-- Guilde : clic = espace guilde, clic droit = réglages.
 
 local RADIUS_PAD = 10
 -- Logo de l'addon : Media\logo.tga, 64 × 64, rond (fond transparent)
 ns.LOGO = "Interface\\AddOns\\WowForeverOptimizer\\Media\\logo"
+ns.GUILD_ICON = "Interface\\Icons\\INV_Shirt_GuildTabard_01"
 
 local function place(button)
-  local angle = math.rad(ns.db.minimap.angle or 210)
+  local pos = ns.db[button.dbKey]
+  local angle = math.rad(pos.angle or button.defAngle)
   local r = (Minimap:GetWidth() / 2) + RADIUS_PAD
   button:ClearAllPoints()
   button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r, math.sin(angle) * r)
@@ -19,43 +24,83 @@ local function onUpdate(button)
   local scale = Minimap:GetEffectiveScale()
   local cx, cy = GetCursorPosition()
   cx, cy = cx / scale, cy / scale
-  ns.db.minimap.angle = math.deg(math.atan2 and math.atan2(cy - my, cx - mx) or math.atan(cy - my, cx - mx))
+  ns.db[button.dbKey].angle = math.deg(math.atan2 and math.atan2(cy - my, cx - mx) or math.atan(cy - my, cx - mx))
   place(button)
 end
 
-function ns:InitMinimap()
-  self.db.minimap = self.db.minimap or { angle = 210 }
-  if not Minimap or self.minimapButton then return end
-  local b = CreateFrame("Button", "WFOMinimapButton", Minimap)
+-- Fenêtre ouverte sur l'espace guilde ?
+local function onGuild()
+  local h = WFOHubFrame
+  return h and h:IsShown() and h.page == "guild"
+end
+
+-- Bouton personnage : ouvre la fenêtre sur la dernière page de « Mon personnage » (ou la referme si elle y est déjà)
+function ns:ToggleHubPerso()
+  local h = WFOHubFrame
+  if h and h:IsShown() and not onGuild() then h:Hide() return end
+  local last = h and h.page
+  self:ShowHub((type(last) == "string" and last ~= "guild") and last or "home")
+end
+
+-- Bouton guilde : ouvre l'espace guilde (dernier onglet vu), ou le referme s'il est déjà affiché
+function ns:ToggleHubGuild()
+  if onGuild() then WFOHubFrame:Hide() return end
+  self:ShowHub("guild")
+end
+
+local function makeButton(name, dbKey, defAngle, icon, square)
+  local b = CreateFrame("Button", name, Minimap)
+  b.dbKey, b.defAngle = dbKey, defAngle
   b:SetSize(31, 31)
   b:SetFrameStrata("MEDIUM")
   b:SetFrameLevel(8)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:RegisterForDrag("LeftButton")
   b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-
-  -- Logo du projet (le même que sur CurseForge), déjà rond : il remplit l'anneau sans coins qui dépassent
-  local icon = b:CreateTexture(nil, "BACKGROUND")
-  icon:SetTexture(ns.LOGO)
-  icon:SetSize(21, 21)
-  icon:SetPoint("CENTER", 0, 1)
-  b.icon = icon
+  local ic = b:CreateTexture(nil, "BACKGROUND")
+  ic:SetTexture(icon)
+  if square then
+    -- Icône carrée du jeu : bords coupés et arrondie, pour tenir dans l'anneau comme le logo
+    ic:SetSize(20, 20); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if b.CreateMaskTexture and ic.AddMaskTexture then
+      pcall(function()
+        local m = b:CreateMaskTexture()
+        m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        m:SetAllPoints(ic); ic:AddMaskTexture(m)
+      end)
+    end
+  else
+    ic:SetSize(21, 21)
+  end
+  ic:SetPoint("CENTER", 0, 1)
+  b.icon = ic
   local border = b:CreateTexture(nil, "OVERLAY")
   border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
   border:SetSize(53, 53)
   border:SetPoint("TOPLEFT")
+  b:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", onUpdate) end)
+  b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return b
+end
 
+function ns:InitMinimap()
+  self.db.minimap = self.db.minimap or { angle = 210 }
+  -- Bouton guilde : juste à côté du bouton personnage au départ (30° plus bas), déplaçable à part
+  self.db.minimapGuild = self.db.minimapGuild or { angle = (self.db.minimap.angle or 210) + 30 }
+  if not Minimap or self.minimapButton then return end
+
+  -- Mon personnage
+  local b = makeButton("WFOMinimapButton", "minimap", 210, ns.LOGO)
   b:SetScript("OnClick", function(_, button)
     if button == "RightButton" then ns:OpenOptions()
     elseif IsShiftKeyDown and IsShiftKeyDown() then SlashCmdList.WFOPTIMIZER("chercher")
     elseif IsControlKeyDown and IsControlKeyDown() then ns:ShowGuide()
-    else ns:ToggleHub() end
+    else ns:ToggleHubPerso() end
   end)
-  b:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", onUpdate) end)
-  b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    ns.TrAdd(GameTooltip, "|cff33ccffForever|r Optimizer")
+    ns.TrAdd(GameTooltip, "|cff33ccffForever|r Optimizer · Mon personnage")
     local profile = ns:GetProfile()
     ns.TrAdd(GameTooltip, profile.name, 1, 1, 1)
     local ok, ilvl = pcall(ns.AverageItemLevel, ns)
@@ -67,19 +112,43 @@ function ns:InitMinimap()
       ns.TrAdd(GameTooltip, n > 0 and (n .. " emplacement(s) à améliorer en jeu") or "Meilleur équipement disponible porté", 0.2, 1, 0.2)
     end
     ns.TrAdd(GameTooltip, " ")
-    ns.TrAdd(GameTooltip, "Clic gauche : fenêtre de l'optimiseur", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Clic gauche : ton personnage (fenêtre)", 1, 0.82, 0)
     ns.TrAdd(GameTooltip, "Maj + clic : améliorations dans le chat", 1, 0.82, 0)
     ns.TrAdd(GameTooltip, "Ctrl + clic : guide (donjons, quêtes, réputations…)", 1, 0.82, 0)
-    ns.TrAdd(GameTooltip, "Clic droit : options · glisser : déplacer", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Clic droit : réglages · glisser : déplacer", 1, 0.82, 0)
     GameTooltip:Show()
   end)
-  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   self.minimapButton = b
   place(b)
+
+  -- Guilde
+  local g = makeButton("WFOMinimapGuildButton", "minimapGuild", 240, ns.GUILD_ICON, true)
+  g:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then ns:OpenOptions() else ns:ToggleHubGuild() end
+  end)
+  g:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    ns.TrAdd(GameTooltip, "|cff33ccffForever|r Optimizer · Guilde")
+    local okG, gname = pcall(GetGuildInfo, "player")
+    if okG and ns.isStr(gname) then ns.TrAdd(GameTooltip, gname, 1, 1, 1) else ns.TrAdd(GameTooltip, "Pas de guilde", 0.8, 0.8, 0.8) end
+    local okN, total, online = pcall(GetNumGuildMembers)
+    if okN and ns.isNum(total) and total > 0 and ns.isNum(online) then
+      ns.TrAdd(GameTooltip, string.format("%d en ligne sur %d membres", online, total), 0.2, 1, 0.2)
+    end
+    ns.TrAdd(GameTooltip, " ")
+    ns.TrAdd(GameTooltip, "Clic gauche : espace guilde", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Clic droit : réglages · glisser : déplacer", 1, 0.82, 0)
+    GameTooltip:Show()
+  end)
+  self.minimapGuildButton = g
+  place(g)
   self:UpdateMinimapButton()
 end
 
+-- Chaque bouton : son dossier chargé et son réglage coché
 function ns:UpdateMinimapButton()
-  if not self.minimapButton then return end
-  if self:Opt("minimap") then self.minimapButton:Show() else self.minimapButton:Hide() end
+  local mode = self.UsageMode and self:UsageMode() or "all"
+  local perso, guild = mode ~= "guild", (mode == "all" or mode == "guild")
+  if self.minimapButton then self.minimapButton:SetShown((perso and self:Opt("minimap")) and true or false) end
+  if self.minimapGuildButton then self.minimapGuildButton:SetShown((guild and self:Opt("minimapGuild")) and true or false) end
 end

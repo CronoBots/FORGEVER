@@ -104,14 +104,14 @@ local OPTION_SECTIONS = {
   { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair" } },
   { "Monstres rares et trésors", { "rareAlert", "rareSound", "treasureAlert" } },
   { "Classe et métiers", { "trainerAlert", "petAlert", "cdAlert", "autoRecipes" } },
-  { "Interface", { "minimap", "shareErrors" } },
+  { "Interface", { "minimap", "minimapGuild", "shareErrors" } },
 }
 local OPTION_ICONS = {
   tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", ahAutoScan = "Interface\\Icons\\INV_Misc_Coin_01", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
   bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
   lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
   rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", instanceSummary = "Interface\\Icons\\INV_Misc_Head_Dragon_01", dungeonWindow = "Interface\\Icons\\INV_Misc_Key_10", bossAlert = "Interface\\Icons\\Ability_Warrior_BattleShout",
-  cdAlert = "Interface\\Icons\\INV_Misc_PocketWatch_01", sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = "Interface\\Icons\\INV_Misc_Map_01", shareErrors = "Interface\\Icons\\INV_Misc_Note_02",
+  cdAlert = "Interface\\Icons\\INV_Misc_PocketWatch_01", sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = "Interface\\AddOns\\WowForeverOptimizer\\Media\\logo", minimapGuild = "Interface\\Icons\\INV_Shirt_GuildTabard_01", shareErrors = "Interface\\Icons\\INV_Misc_Note_02",
 }
 
 ---------------------------------------------------------------------------
@@ -2387,7 +2387,7 @@ PAGE_FUNCS.settings = function()
   end
   if guildOnly() then
     -- Guilde seulement : uniquement ce qui sert à la guilde
-    section("Guilde", { "autoRecipes", "cdAlert", "minimap" })
+    section("Guilde", { "autoRecipes", "cdAlert", "minimapGuild" })
     return showRows(list)
   end
   local gearOnly = ns:UsageMode() == "gear"
@@ -2395,7 +2395,7 @@ PAGE_FUNCS.settings = function()
     local keys = {}
     for _, k in ipairs(sec[2]) do
       -- Mon personnage : pas d'options de partage avec la guilde
-      if not (gearOnly and k == "autoRecipes") then keys[#keys + 1] = k end
+      if not (gearOnly and (k == "autoRecipes" or k == "minimapGuild")) then keys[#keys + 1] = k end
       used[k] = true
     end
     section(sec[1], keys)
@@ -2426,7 +2426,7 @@ PAGE_FUNCS.settings = function()
   end
   local helpRows = {}
   local help = {
-    { "Bouton de la minimap", "Clic : cette fenêtre · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : options" },
+    { "Boutons de la minimap", "Logo : ton personnage (Maj + clic : améliorations dans le chat · Ctrl + clic : guide) · tabard : espace guilde · clic droit : réglages · glisser : déplacer" },
     { "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet" },
     { "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer" },
     { "Commandes", "/wfo aide : toutes les commandes" },
