@@ -58,5 +58,6 @@ AHTab.lua
 UI.lua
 HubPerso.lua
 DungeonWindow.lua
+Transmog.lua
 HubGuilde.lua
 Main.lua

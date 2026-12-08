@@ -21,6 +21,7 @@ local NAV = {
   { section = "Mon personnage" },
   { "home", "Tableau de bord", "Interface\\Icons\\INV_Misc_Book_09" },
   { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
+  { "transmog", "Transmogrification", "Interface\\Icons\\INV_Chest_Cloth_17" },
   { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive" },
   { "progress", "Progression", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
   { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
@@ -98,7 +99,7 @@ local DETAIL_PAGES = {
   instances = "Choisis un objet pour voir ce qu'il te rapporte.",
   upcoming = "Choisis un objet pour voir ce qu'il te rapporte.",
 }
-local SEARCH_HINTS = { guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Rechercher une recette, un métier", members = "Rechercher un membre" }
+local SEARCH_HINTS = { transmog = "Rechercher un set", guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Rechercher une recette, un métier", members = "Rechercher un membre" }
 -- Réglages : sections et icônes (une option nouvelle sans section va dans « Autres »)
 local OPTION_SECTIONS = {
   { "Infobulles", { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot" } },
@@ -1792,7 +1793,7 @@ ns._HubItemDetail = itemDetail -- (tests)
 ---------------------------------------------------------------------------
 local resetScroll
 local function searchTarget()
-  if hub.page == "settings" or hub.page == "lookup" or hub.page == "bags" or (hub.page == "instances" and not hub.instSel) then return hub.page end
+  if hub.page == "settings" or hub.page == "lookup" or hub.page == "bags" or hub.page == "transmog" or (hub.page == "instances" and not hub.instSel) then return hub.page end
   -- Côté guilde : la recherche reste dans la guilde (membres, ou l'onglet qui sait chercher)
   if hub.page == "guild" then return "guild" end
   -- Sans « Mon personnage », pas de page de recherche d'objets : la recherche va aux membres de la guilde
@@ -2624,6 +2625,7 @@ PAGE_FUNCS.settings = function()
     { "Sources des données", "Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "")
       .. " · expertise : préréglages WoWSims Forever" .. " (2026-12-08)" },
     { "Classement des objets", "en tête de chaque emplacement, l'objet mis en premier par le plus grand nombre des 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear) ; variantes que les guides ne traitent pas : set simulé par WoWSims Forever ; ensuite, poids de stats" },
+    { "Transmogrification", "sets et pièces lus dans la garde-robe du jeu, ceux de Wowhead Forever (wowhead.com/forever/transmog-sets) : ta classe, ton camp, les apparences que tu as collectées" },
     { "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal" },
   }
   for _, h in ipairs(help) do
@@ -2932,6 +2934,7 @@ function ns:ShowHub(page)
   if hub.board then hub.board:Hide() end
   if hub.bankGrid then hub.bankGrid:Hide() end
   hub.armory:Hide()
+  if hub.tmogView then hub.tmogView:Hide() end
   -- Panneau de détail et filet de la barre à leur place habituelle (la page Équipement les déplace)
   hub.detail:ClearAllPoints()
   hub.detail:SetPoint("TOPRIGHT", hub.body, "TOPRIGHT", 0, LIST_TOP); hub.detail:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
