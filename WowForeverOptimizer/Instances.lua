@@ -343,7 +343,7 @@ function ns.QuestTitle(qid, fallback)
   -- Interface en anglais : le nom anglais du jeu, même si le client est en français
   if ns.LANG == "en" then
     local id = tonumber(qid) or 0
-    local en = (type(WFO_LOCALE) == "table" and type(WFO_LOCALE.quests) == "table" and WFO_LOCALE.quests[id]) or enTitle(id)
+    local en = (ns.QUEST_NAMES_EN and ns.QUEST_NAMES_EN[id]) or enTitle(id)
     if en then return en end
   end
   if C_QuestLog and C_QuestLog.GetTitleForQuestID then

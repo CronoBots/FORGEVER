@@ -132,10 +132,16 @@ local function headOf(prof, g, rank)
 end
 local holy = ns.BIS_CONSENSUS.PRIEST_HOLY
 local clear, cited, other
-for g, list in pairs(holy) do
+-- Emplacements dans un ordre fixe (pairs change d'ordre d'une exécution à l'autre) ; une tête des sources que le
+-- personnage ne peut pas obtenir (autre camp, 2 mains moins bonne que main droite + main gauche) n'est pas classée 1re
+local slots = {}
+for g in pairs(holy) do slots[#slots + 1] = g end
+table.sort(slots)
+for _, g in ipairs(slots) do
+  local list = holy[g]
   local k = PAIRED[g] and 2 or 1
   local v, nxt = list[1], list[k + 1]
-  if k == 1 and nxt and v[2] >= 2 and v[2] > nxt[2] then clear = clear or v end
+  if k == 1 and nxt and v[2] >= 2 and v[2] > nxt[2] and ns:IsRankBis(v[1], "PRIEST_HOLY") then clear = clear or v end
   if k == 1 and nxt and v[2] == nxt[2] and v[4] > nxt[4] then cited = cited or v end
   if nxt and not other and not ns:IsRankBis(nxt[1], "PRIEST_HOLY") then other = nxt end
 end
@@ -182,7 +188,7 @@ check(string.format("Maîtrise des bêtes, cou : Marque de Fordring en tête (%d
   and hn:SlotRank("wfo:15411", "HUNTER_BM") == 1)
 
 -- 6) Anglais
-dofile("WowForeverOptimizer_English/Locale.lua")
+WFO_DB = { lang = "en" }
 local en = load("PRIEST", "Horde")
 check("anglais : « first choice of 4 sources out of 5 »", en.Tr("1er choix de 4 sources sur 5") == "first choice of 4 sources out of 5")
 check("anglais : « first choice of one source out of 5 »", en.Tr("1er choix d'une source sur 5") == "first choice of one source out of 5")

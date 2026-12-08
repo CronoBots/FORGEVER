@@ -8,17 +8,21 @@ local GetItemInfoF = C_Item_.GetItemInfo or GetItemInfo
 local pairs, ipairs, type, pcall, tonumber, max, min = pairs, ipairs, type, pcall, tonumber, math.max, math.min
 
 ---------------------------------------------------------------------------
--- Langue : français par défaut ; anglais quand le module « Forever Optimizer · English »
--- (WowForeverOptimizer_English) est coché dans la liste des addons. Ce module, chargé avant la base, remplit
--- WFO_LOCALE.phrases : expression française → anglais officiel du jeu. La traduction se fait à l'affichage
+-- Langue : français ou anglais, choisie au démarrage par ns.SetLanguage (Modules.lua : langue du client du jeu,
+-- ou celle des Réglages). Locale.lua et QuestNames.lua, chargés juste avant, remplissent WFO_LOCALE :
+-- expression française → anglais officiel du jeu, et noms anglais des quêtes. La traduction se fait à l'affichage
 -- (textes de la fenêtre, infobulles, chat) : les calculs et les comparaisons gardent les textes d'origine.
 ---------------------------------------------------------------------------
-local PHRASES = type(WFO_LOCALE) == "table" and type(WFO_LOCALE.phrases) == "table" and WFO_LOCALE.phrases or nil
-ns.LANG = PHRASES and "en" or "fr"
+-- (gardé ici : un ancien dossier « English » encore installé peut remplacer la variable globale plus tard)
+local LOCALE = type(WFO_LOCALE) == "table" and WFO_LOCALE or nil
+local PHRASES
+ns.LANG = "fr"
 do
   local index = {}      -- premier mot → { { fr, en }, … } du plus long au plus court
   local memo, memoN = {}, 0
-  if PHRASES then
+  local langSet = false -- avant le choix, les textes créés restent prêts à être traduits
+  local function buildIndex()
+    index = {}
     -- Même expression en début de phrase ou au milieu : variante avec l'initiale en majuscule / minuscule
     local all = {}
     for fr, en in pairs(PHRASES) do
@@ -46,6 +50,20 @@ do
       end
     end
     for _, l in pairs(index) do table.sort(l, function(a, b) return #a[1] > #b[1] end) end
+  end
+  -- « en » : interface en anglais ; sinon français, et les textes anglais sont libérés de la mémoire
+  function ns.SetLanguage(lang)
+    langSet = true
+    memo, memoN = {}, 0
+    if lang == "en" and LOCALE and type(LOCALE.phrases) == "table" then
+      PHRASES, ns.LANG = LOCALE.phrases, "en"
+      ns.QUEST_NAMES_EN = type(LOCALE.quests) == "table" and LOCALE.quests or nil
+      buildIndex()
+    else
+      PHRASES, ns.LANG, ns.QUEST_NAMES_EN, index = nil, "fr", nil, {}
+      LOCALE = nil
+    end
+    WFO_LOCALE = nil
   end
   local CMD_FR_EN = { souhaits = "wishlist", sortie = "event", choix = "choose", bienvenue = "choose", avenir = "upcoming",
     donjons = "dungeons", donjon = "dungeon", metiers = "professions", ["métiers"] = "professions", recettes = "recipes",
@@ -118,7 +136,7 @@ do
   -- Textes affichés traduits : un FontString ou un bouton dont SetText passe par la traduction
   local wrapped = setmetatable({}, { __mode = "k" })
   function ns.TrFS(fs)
-    if PHRASES and fs and fs.SetText and not wrapped[fs] then
+    if (PHRASES or not langSet) and fs and fs.SetText and not wrapped[fs] then
       local set, fmt = fs.SetText, fs.SetFormattedText
       wrapped[fs] = true
       fs.SetText = function(self, t, ...) return set(self, ns.Tr(t), ...) end
@@ -177,13 +195,13 @@ do
   local prev = geterrorhandler and geterrorhandler()
   local function ours(msg)
     if type(msg) ~= "string" then return false end
-    -- Base et modules (WowForeverOptimizer_Perso, WowForeverOptimizer_Guilde)
+    -- Ce dossier (et les anciens dossiers d'avant 3.9.4, WowForeverOptimizer_Perso, _Guilde…)
     if msg:find("WowForeverOptimizer[_%a]*[/\\]") then return true end
     local ok, st = pcall(debugstack, 3, 6, 0)
     return ok and type(st) == "string" and st:find("WowForeverOptimizer[_%a]*[/\\]") ~= nil
   end
   function ns:LogError(msg)
-    -- Chemin court : « Guide.lua:12 » pour la base, « WowForeverOptimizer_Perso/HubPerso.lua:12 » pour un module
+    -- Chemin court : « Guide.lua:12 »
     msg = tostring(msg or "?"):gsub("^.-Interface[/\\]AddOns[/\\]", ""):gsub("^WowForeverOptimizer[/\\]", "")
     ns._errBuffer = ns._errBuffer or {}
     local log = (ns.db and ns.db.errLog) or ns._errBuffer

@@ -1,9 +1,9 @@
--- (module « Mon personnage » : utilise l'espace de l'addon principal)
 -- Petite fenêtre en donjon : les boss de l'instance (ou de l'aile) et leur butin qui améliore ton équipement,
 -- les boss déjà vaincus grisés, les récompenses de quête utiles en bas. Ouverte seule en entrant, déplaçable,
 -- repliable ; réglage « Fenêtre du donjon », commande /wfo donjon.
-local ADDON, ns = "WowForeverOptimizer", WFO_NS
-if not ns then return end
+local ADDON, ns = ...
+-- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
+ns.DeferModule("perso", function()
 
 local W, ROW, HEAD, TOP, PAD, MAX_ITEMS, MAX_BOSSES = 330, 21, 30, 52, 12, 3, 10
 local win
@@ -684,4 +684,5 @@ ev:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
     pcall(deadUnit, "target")
     if dirty and win and win:IsShown() then dirty = false; ns:RefreshDungeonWindow() end
   end
+end)
 end)

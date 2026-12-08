@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère WowForeverOptimizer_English/QuestNames.lua : nom anglais officiel de chaque quête de WoW Forever
+"""Génère WowForeverOptimizer/QuestNames.lua : nom anglais officiel de chaque quête de WoW Forever
 (base de QuestieDB, licence GPL-3.0), pour l'interface en anglais quand le client du joueur est dans une autre langue.
 Usage : python3 tools/i18n/gen_quest_names_en.py <QuestieDB>"""
 import os, re, sys
@@ -18,5 +18,5 @@ out = ["-- Forever Optimizer · English — noms anglais officiels des quêtes d
        "WFO_LOCALE = WFO_LOCALE or {}", "WFO_LOCALE.quests = {"]
 for k in sorted(names): out.append(f"  [{k}] = {q(names[k])},")
 out.append("}")
-open(os.path.join(ROOT, 'WowForeverOptimizer_English/QuestNames.lua'), 'w', encoding='utf-8').write("\n".join(out) + "\n")
+open(os.path.join(ROOT, 'WowForeverOptimizer/QuestNames.lua'), 'w', encoding='utf-8').write("\n".join(out) + "\n")
 print(len(names), "quêtes")

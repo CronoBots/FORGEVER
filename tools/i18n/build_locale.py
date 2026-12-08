@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Construit WowForeverOptimizer_English/Locale.lua à partir de tools/i18n/en.json (français → anglais officiel).
+"""Construit WowForeverOptimizer/Locale.lua à partir de tools/i18n/en.json (français → anglais officiel).
 
 Ajouter une traduction : une ligne "expression française": "English" dans en.json, puis relancer ce script.
 --missing : liste les expressions des fichiers de l'addon qui n'ont pas encore de traduction."""
@@ -12,7 +12,7 @@ def q(s):
 
 if '--missing' in sys.argv:
     DATA = {'ItemsData.lua','BisData.lua','InstQuestsData.lua','RepReqsData.lua','NpcNamesFR.lua','SetsData.lua','RecipesData.lua',
-            'TrainersData.lua','TrainerData.lua','TalentBuildsData.lua','Locale.lua'}
+            'TrainersData.lua','TrainerData.lua','TalentBuildsData.lua','Locale.lua','QuestNames.lua'}
     lit = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
     spec = re.compile(r'%[-+ #0]*\d*(?:\.\d+)?[sdifgx]|%%|\\n|\|c[0-9a-fA-F]{8}|\|r|\|T[^|]*\|t')
     miss = {}
@@ -31,12 +31,13 @@ if '--missing' in sys.argv:
 
 out = ["-- Forever Optimizer · English — généré par tools/i18n/build_locale.py depuis tools/i18n/en.json (ne pas modifier à la main)",
        "-- Interface en anglais : expressions françaises de l'addon → anglais officiel du jeu (zones, donjons, classes, spés,",
-       "-- métiers, caractéristiques et rangs tels que le client anglais les affiche). Chargé avant la base (OptionalDeps) :",
-       "-- la base traduit ses textes à l'affichage quand ce module est coché dans la liste des addons.",
+       "-- métiers, caractéristiques et rangs tels que le client anglais les affiche). Chargé avant Core.lua : l'addon",
+       "-- traduit ses textes à l'affichage quand la langue est l'anglais (client anglais, ou Réglages › Langue) ;",
+       "-- en français, ces textes sont libérés de la mémoire au démarrage.",
        'WFO_LOCALE = { lang = "en", phrases = {']
 for k in sorted(d):
     if len(re.findall(r'[A-Za-zÀ-ÿ]', k)) < 2 or k == d[k]: continue
     out.append(f"  [{q(k)}] = {q(d[k])},")
 out.append("} }")
-open(os.path.join(ROOT, 'WowForeverOptimizer_English/Locale.lua'), 'w', encoding='utf-8').write("\n".join(out) + "\n")
-print(f"{len(out) - 6} expressions")
+open(os.path.join(ROOT, 'WowForeverOptimizer/Locale.lua'), 'w', encoding='utf-8').write("\n".join(out) + "\n")
+print(f"{len(out) - 7} expressions")

@@ -13,7 +13,7 @@ GetInstanceInfo = function() return INAME, "party", 1 end
 GetSubZoneText = function() return "" end
 check("module chargé", ns.UpdateDungeonWindow ~= nil)
 -- Le jeu bloque tout addon qui s'abonne au journal de combat : jamais
-local src = io.open("WowForeverOptimizer_Perso/DungeonWindow.lua"):read("a")
+local src = io.open("WowForeverOptimizer/DungeonWindow.lua"):read("a")
 check("pas d'abonnement au journal de combat", not src:find('"COMBAT_LOG_EVENT', 1, true))
 ns:UpdateDungeonWindow()
 check("hors instance : pas de fenêtre", not (WFODungeonFrame and WFODungeonFrame._shown))

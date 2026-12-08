@@ -54,8 +54,8 @@ for _, l in ipairs(CHAT) do help[#help + 1] = tostring(l) end
 check("aide : plus de /wfo export", #help > 5 and not table.concat(help, "\n"):find("wfo export", 1, true))
 local files = {}
 for _, f in ipairs({ "WowForeverOptimizer/Main.lua", "WowForeverOptimizer/Hub.lua", "WowForeverOptimizer/Export.lua",
-    "WowForeverOptimizer/GuildBank.lua", "WowForeverOptimizer_Perso/UI.lua", "WowForeverOptimizer_Perso/AHTab.lua",
-    "WowForeverOptimizer_Perso/Tooltip.lua" }) do
+    "WowForeverOptimizer/GuildBank.lua", "WowForeverOptimizer/UI.lua", "WowForeverOptimizer/AHTab.lua",
+    "WowForeverOptimizer/Tooltip.lua" }) do
   local src = io.open(f, "r"):read("a")
   for _, p in ipairs({ "sur le site", "vers le site", "au site", "pour le site", "synchroniseur" }) do
     if src:find(p, 1, true) then files[#files + 1] = f .. " (" .. p .. ")" end

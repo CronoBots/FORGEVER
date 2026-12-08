@@ -2,10 +2,8 @@
 -- est dans sa spé secondaire ; et avec la seule partie « Guilde » installée. Principal choisi seul (plus de bouton).
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "DRUID", level = 60, faction = "Horde", name = "Tani", surname = "Côt" }
-LOADED_ADDONS["WowForeverOptimizer_Perso"] = nil
-LOADED_ADDONS["WowForeverOptimizer_Guilde"] = true
-WFO_DB = { mainsManual = { ["Les Forever@Hurlesang"] = true }, mains = { ["Les Forever@Hurlesang"] = "Autre Perso" } }
-ns = LoadAddon("WowForeverOptimizer", { "WowForeverOptimizer_Guilde" })
+WFO_DB = { usageMode = "guild", mainsManual = { ["Les Forever@Hurlesang"] = true }, mains = { ["Les Forever@Hurlesang"] = "Autre Perso" } }
+ns = LoadAddon("WowForeverOptimizer")
 local TREE = 3
 ns.TraitTrees = function() local t = {} for i = 1, 3 do t[i] = { tab = i, spent = (i == TREE) and 40 or 5 } end return t end
 FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()

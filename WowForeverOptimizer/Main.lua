@@ -149,8 +149,12 @@ end
 f:SetScript("OnEvent", function(self, event, arg1, ...)
   if event == "ADDON_LOADED" and arg1 == ADDON then
     ns:InitDB()
+    -- Langue, puis les parties du choix d'utilisation (Mon personnage, Guilde) : avant tout affichage
+    ns:ApplyLanguage()
+    ns:RunModules()
   elseif event == "PLAYER_LOGIN" then
     if not ns.db then ns:InitDB() end
+    if not ns.SessionUsageMode() then ns:ApplyLanguage(); ns:RunModules() end
     ns:RefreshCharKey()
     ns:InitTooltip()
     ns:InitOptions()
@@ -163,15 +167,11 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
       end
     end
     pcall(self.RegisterEvent, self, "START_LOOT_ROLL")
-    -- Jeu en anglais (ou autre langue) et interface encore en français : une seule indication, en anglais
-    if ns.LANG == "fr" and GetLocale and GetLocale() ~= "frFR" and not ns.db.langHint then
-      local GetInfo = (C_AddOns and C_AddOns.GetAddOnInfo) or GetAddOnInfo
-      local okI, name = pcall(GetInfo or function() end, "WowForeverOptimizer_English")
-      if okI and name then
-        ns.db.langHint = true
-        DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[Forever Optimizer]|r English interface: tick |cffffd100Forever Optimizer · English|r in the AddOns list (character screen), then log in again.")
-      end
-    end
+    -- Anciens dossiers Mon personnage / Guilde / English (avant 3.9.4) : désactivés, une indication
+    pcall(ns.RetireOldFolders, ns)
+    ns.db.langHint = nil -- (ancienne indication « coche le module English », retirée en 3.9.4)
+    -- Ancien dossier English encore coché : chargé après l'addon, il a recréé ses textes ; la langue est déjà choisie
+    WFO_LOCALE = nil
     for _, ev in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW", "CHAT_MSG_ADDON", "PLAYER_GUILD_UPDATE",
       "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_UPDATE", "CRAFT_SHOW", "CRAFT_UPDATE", "GUILD_TRADESKILL_UPDATE", "GUILD_RECIPE_KNOWN_BY_MEMBERS" }) do pcall(self.RegisterEvent, self, ev) end
     -- Repères : sacs à l'ouverture, fiche du personnage à l'affichage
@@ -193,12 +193,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     -- (Mon personnage seulement : voir plus bas)
     -- Mon personnage seulement : pas d'espace guilde (ni échanges avec la guilde)
     if ns:UsageMode() ~= "gear" then pcall(ns.GuildInit, ns) end
-    -- Choix fait avant le découpage en dossiers (3.9) : appliqué une fois aux dossiers
-    if ns.db.usageMode and not ns.db.usageV2 then
-      ns.db.usageV2 = true
-      if ns.db.usageMode ~= ns:UsageMode() then C_Timer.After(6, function() pcall(ns.SetUsageMode, ns, ns.db.usageMode) end) end
-    end
-    ns.db.usageV2 = true
+    ns.db.usageV2 = nil -- (ancien report du choix d'utilisation sur les dossiers, retiré en 3.9.4)
     -- Anciens relevés de mise au point (retirés en 3.9.1) : effacés de la sauvegarde
     -- (armoryView : vue armurerie large, retirée en 3.9.3)
     for _, k in ipairs({ "uiAudit", "uiAuditErr", "uiAuditRun", "pvpDiag", "guildTradeDiag", "talentDiag", "petDiag", "hitDiag", "armoryView" }) do ns.db[k] = nil end

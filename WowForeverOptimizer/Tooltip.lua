@@ -1,6 +1,6 @@
--- (module « Mon personnage » : utilise l'espace de l'addon principal)
-local ADDON, ns = "WowForeverOptimizer", WFO_NS
-if not ns then return end
+local ADDON, ns = ...
+-- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
+ns.DeferModule("perso", function()
 
 local function GetTooltipLink(tooltip)
   local link
@@ -237,3 +237,4 @@ function ns:InitTooltip()
     if ItemRefTooltip then ItemRefTooltip:HookScript("OnTooltipSetItem", OnTooltipItem) end
   end
 end
+end)

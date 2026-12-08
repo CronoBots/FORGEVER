@@ -1,8 +1,10 @@
 -- Forever Optimizer — Guilde : membres, sorties, accès, artisans, recharges, effort de guilde, banque
--- Pages de la fenêtre principale : chargées avec ce dossier ; elles utilisent les outils de la fenêtre
--- (dossier WowForeverOptimizer) par son environnement partagé.
-local ns = WFO_NS
-if not (ns and ns.HubEnv) then return end
+-- Pages de la fenêtre principale ; elles utilisent les outils de la fenêtre (Hub.lua) par son environnement
+-- partagé.
+local _, ns = ...
+-- Partie « Guilde » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
+ns.DeferModule("guild", function()
+if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
 local GUILD_TABS = {}
@@ -1749,3 +1751,4 @@ end
 
 -- (tests : liste d'un onglet de la guilde, sans l'afficher)
 ns._GuildTabList = function(k) return (GUILD_TABS[k])() end
+end)

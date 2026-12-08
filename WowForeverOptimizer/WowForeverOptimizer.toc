@@ -1,6 +1,7 @@
 ## Interface: 16001
 ## Title: |cff33ccffForever|r Optimizer
-## Notes: Base de Forever Optimizer : données, calculs, réglages et partage avec la guilde. Les écrans sont dans « Mon personnage » et « Guilde ».
+## Notes: Gear upgrades, talents, dungeons, professions and a guild space for WoW Forever. Interface in French or English, following your game language.
+## Notes-frFR: Améliorations d'équipement, talents, donjons, métiers et espace guilde pour WoW Forever. Interface en français ou en anglais, selon la langue du jeu.
 ## Author: Vincent
 ## Version: 3.9.3
 ## SavedVariables: WFO_DB
@@ -8,7 +9,6 @@
 ## AddonCompartmentFunc: WFO_OnCompartmentClick
 ## X-License: GPL-3.0-or-later
 ## X-Curse-Project-ID: 1856932
-## OptionalDeps: WowForeverOptimizer_English
 
 Data.lua
 SetsData.lua
@@ -18,6 +18,8 @@ BisConsensus.lua
 InstQuestsData.lua
 RepReqsData.lua
 NpcNamesFR.lua
+Locale.lua
+QuestNames.lua
 Core.lua
 Items.lua
 Enchants.lua
@@ -50,4 +52,11 @@ Minimap.lua
 Hub.lua
 Export.lua
 Modules.lua
+Tooltip.lua
+Overlays.lua
+AHTab.lua
+UI.lua
+HubPerso.lua
+DungeonWindow.lua
+HubGuilde.lua
 Main.lua

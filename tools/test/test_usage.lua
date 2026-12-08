@@ -1,17 +1,21 @@
--- Choix d'utilisation : trois dossiers (base, Mon personnage, Guilde) ; le choix active ou désactive les dossiers
+-- Choix d'utilisation : un seul dossier ; le choix est enregistré et s'applique au rechargement (les parties non
+-- choisies ne tournent pas : test_one_addon.lua). Aucun dossier n'est plus activé ni désactivé.
 dofile("tools/test/test_drakotan.lua")
 assert(ns:UsageMode() == "all", "tout chargé : mode Tout")
 assert(WFOWelcomeFrame and WFOWelcomeFrame._shown, "premier lancement : fenêtre de bienvenue")
 ns:SetUsageMode("guild")
-assert(ADDON_STATE.WowForeverOptimizer_Perso.on == false and ADDON_STATE.WowForeverOptimizer_Guilde.on == true, "guilde : dossier Mon personnage désactivé")
-assert(ADDON_STATE.WowForeverOptimizer_Perso.char == nil, "désactivé pour tous les personnages")
+assert(ns.db.usageMode == "guild", "guilde : choix enregistré")
+assert(next(ADDON_STATE) == nil, "aucun dossier activé ni désactivé")
+assert(ns:UsageMode() == "all", "jusqu'au rechargement, la session garde son mode")
 assert(LAST_POPUP == "WFO_USAGE_RELOAD", "guilde : rechargement proposé")
 assert(ns.opts.tooltip == false and ns.opts.autoRecipes ~= false and ns.opts.cdAlert ~= false, "guilde : infobulles coupées, recettes et recharges gardées")
 assert(not WFOWelcomeFrame._shown, "bienvenue fermée après le choix")
 ns:SetUsageMode("gear")
-assert(ADDON_STATE.WowForeverOptimizer_Perso.on == true and ADDON_STATE.WowForeverOptimizer_Guilde.on == false, "mon personnage : dossier Guilde désactivé")
+assert(ns.db.usageMode == "gear" and LAST_POPUP == "WFO_USAGE_RELOAD", "mon personnage : enregistré, rechargement proposé")
+LAST_POPUP = nil
 ns:SetUsageMode("all")
-assert(ADDON_STATE.WowForeverOptimizer_Perso.on and ADDON_STATE.WowForeverOptimizer_Guilde.on, "tout : les deux dossiers")
+assert(ns.db.usageMode == "all" and LAST_POPUP == nil, "retour au mode de la session : pas de rechargement")
+assert(next(ADDON_STATE) == nil, "toujours aucun dossier touché")
 assert(ns.opts.tooltip ~= false, "tout : infobulles revenues")
 ns:ShowHub("settings")
 local found = false

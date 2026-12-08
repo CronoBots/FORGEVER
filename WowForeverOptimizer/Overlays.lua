@@ -1,6 +1,6 @@
--- (module « Mon personnage » : utilise l'espace de l'addon principal)
-local ADDON, ns = "WowForeverOptimizer", WFO_NS
-if not ns then return end
+local ADDON, ns = ...
+-- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
+ns.DeferModule("perso", function()
 
 -- Repères visuels dans l'interface du jeu :
 --   * flèche verte sur les améliorations dans les sacs ;
@@ -346,3 +346,4 @@ function ns:CheckNewLoot()
   end
   known = now
 end
+end)

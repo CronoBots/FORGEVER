@@ -1,6 +1,4 @@
 local ADDON, ns = ...
--- Espace partagé avec les modules « Mon personnage » et « Guilde » (dossiers à part, chargés après celui-ci)
-WFO_NS = ns
 
 -- Clés renvoyées par GetItemStats -> stat interne
 ns.STAT_KEYS = {

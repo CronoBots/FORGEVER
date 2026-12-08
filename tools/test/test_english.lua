@@ -1,12 +1,11 @@
--- Interface en anglais (module WowForeverOptimizer_English) : traduction à l'affichage, toutes les pages
+-- Interface en anglais (Réglages › Langue, ou client du jeu anglais) : traduction à l'affichage, toutes les pages
 -- s'affichent sans erreur, liens et codes préservés, et il ne reste (presque) plus de français à l'écran
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 local ALL = {}
 local mk = MockFrame.CreateFontString
 MockFrame.CreateFontString = function(self, ...) local f = mk(self, ...); ALL[#ALL + 1] = f; return f end
-dofile("WowForeverOptimizer_English/Locale.lua")
-dofile("WowForeverOptimizer_English/QuestNames.lua")
+WFO_DB = { lang = "en" }
 ns = LoadAddon("WowForeverOptimizer")
 FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0

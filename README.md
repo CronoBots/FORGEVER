@@ -1,6 +1,6 @@
 # Forever Optimizer
 
-Addon pour **World of Warcraft: Forever**, en quatre dossiers livrés ensemble : **`WowForeverOptimizer/`** (la base : données, calculs, réglages, partage avec la guilde), **`WowForeverOptimizer_Perso/`** (« Mon personnage » : infobulles, améliorations, HV, talents…), **`WowForeverOptimizer_Guilde/`** (« Guilde ») et **`WowForeverOptimizer_English/`** (interface en anglais).
+Addon pour **World of Warcraft: Forever**, en un seul dossier, **`WowForeverOptimizer/`** : la base (données, calculs, réglages, partage avec la guilde), « Mon personnage » (infobulles, améliorations, HV, talents…), « Guilde » et les textes anglais. Interface en français ou en anglais selon la langue du jeu, modifiable dans Réglages › Langue.
 
 L'ancien site compagnon et ses synchros Supabase sont fermés (décembre 2026). Il ne reste dans **`docs/`** que l'avis de fermeture et la dernière version du synchroniseur Windows, qui se retire d'elle-même des PC où il était installé.
 
@@ -22,11 +22,12 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 ## Installation
 
 1. Le plus simple : application CurseForge, version de jeu WoW Forever, recherche « Forever Optimizer ».
-2. À la main : copie les **trois** dossiers `WowForeverOptimizer`, `WowForeverOptimizer_Perso` et `WowForeverOptimizer_Guilde` dans
-   `World of Warcraft\_forever_\Interface\AddOns\`
+2. À la main : copie le dossier `WowForeverOptimizer` dans `World of Warcraft\_forever_\Interface\AddOns\`.
+   Les anciens dossiers `WowForeverOptimizer_Perso`, `WowForeverOptimizer_Guilde` et `WowForeverOptimizer_English` (avant 3.9.4)
+   ne servent plus : l'addon les désactive, tu peux les supprimer.
 3. Quitte et relance complètement le jeu. Le message `[Forever Optimizer] chargé` apparaît dans le chat.
 
-**Utilisation :** au premier lancement, une fenêtre propose **Tout**, **Mon personnage** ou **Guilde seulement**. La partie non choisie n'est pas chargée et le menu s'adapte. Changement à tout moment : `/wfo choix` ou Réglages › Utilisation de l'addon.
+**Utilisation :** au premier lancement, une fenêtre propose **Tout**, **Mon personnage** ou **Guilde seulement**. La partie non choisie ne tourne pas et le menu s'adapte (au rechargement de l'interface). Changement à tout moment : `/wfo choix` ou Réglages › Utilisation de l'addon.
 
 ## Commandes
 

@@ -1,7 +1,7 @@
--- Guilde seulement : le dossier Mon personnage n'est pas chargé
-LOADED_ADDONS = { WowForeverOptimizer = true, WowForeverOptimizer_Perso = false, WowForeverOptimizer_Guilde = true }
+-- Guilde seulement : la partie Mon personnage ne tourne pas
+WFO_DB = { usageMode = "guild" }
 dofile("tools/test/test_drakotan.lua")
-assert(ns:UsageMode() == "guild", "mode guilde d'après les dossiers chargés")
+assert(ns:UsageMode() == "guild", "mode guilde d'après le choix enregistré")
 assert(not ns.UpgradeTooltipLines or true)
 WFOHubFrame = WFOHubFrame -- (fenêtre créée au besoin)
 ns:ShowHub()
@@ -18,7 +18,7 @@ assert(WFOHubFrame.navButtons["g:tasks"] and WFOHubFrame.navButtons["g:cds"] and
 print("lignes du menu : ", WFOHubFrame.navButtons["g:members"]:GetHeight())
 ns:ShowHub("g:cds"); assert(WFOHubFrame.gCraftView == "cd", "Recharges")
 ns:ShowHub("settings"); assert(WFOHubFrame.page == "settings", "réglages")
--- Fonctions du module absent : remplacées par des fonctions vides
+-- Fonctions de la partie qui ne tourne pas : remplacées par des fonctions vides
 ns:UpdateCharacterSheet(); ns:InitTooltip(); ns:ShowReport()
 print("marque :", WFOHubFrame.title._text)
 print("OK guilde seulement")

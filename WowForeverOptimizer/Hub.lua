@@ -2519,6 +2519,20 @@ PAGE_FUNCS.settings = function()
         onClick = function() if ns:UsageMode() ~= m.key then ns:SetUsageMode(m.key) end end }
     end
   end
+  -- Langue : automatique (celle du jeu), français ou anglais ; s'applique au rechargement
+  local langRows = {}
+  local langChoice = ns.LanguageChoice and ns:LanguageChoice() or "auto"
+  for _, c in ipairs(ns.LANGUAGE_CHOICES or {}) do
+    if q == "" or ns.Fold("Langue language " .. c.label):find(q, 1, true) then
+      local cur = langChoice == c.key
+      local sub = c.desc
+      if c.key == "auto" then sub = sub .. " |cff9a9a9a(ton jeu : " .. (ns.ClientLanguage() == "fr" and "français" or "anglais") .. ")|r" end
+      langRows[#langRows + 1] = { key = "lang:" .. c.key, title = c.label, quality = 1,
+        icon = "Interface\\Icons\\INV_Scroll_03",
+        sub = sub .. (cur and "  |cff4dff66(choix actuel)|r" or ""), toggle = cur,
+        onClick = function() if not cur then ns:SetLanguageChoice(c.key); ns:ShowHub("settings") end end }
+    end
+  end
 
   local labels, descs, used = {}, {}, {}
   for _, def in ipairs(ns.OPTION_LABELS or {}) do labels[def[1]] = def[2]; descs[def[1]] = def[3] end
@@ -2526,6 +2540,10 @@ PAGE_FUNCS.settings = function()
   if #usageRows > 0 then
     list[#list + 1] = { header = "Utilisation de l'addon" }
     for _, r in ipairs(usageRows) do list[#list + 1] = r end
+  end
+  if #langRows > 0 then
+    list[#list + 1] = { header = "Langue" }
+    for _, r in ipairs(langRows) do list[#list + 1] = r end
   end
   local function section(title, keys)
     local rows = {}
@@ -2593,8 +2611,6 @@ PAGE_FUNCS.settings = function()
     { "Sources des données", "Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "")
       .. " · expertise : préréglages WoWSims Forever" .. " (2026-12-08)" },
     { "Classement des objets", "en tête de chaque emplacement, l'objet mis en premier par le plus grand nombre des 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear) ; variantes que les guides ne traitent pas : set simulé par WoWSims Forever ; ensuite, poids de stats" },
-    { "Langue", ns.LANG == "en" and "English · untick « Forever Optimizer · English » in the AddOns list for French"
-      or "Français · coche « Forever Optimizer · English » dans la liste des addons (écran des personnages) pour l'anglais" },
     { "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal" },
   }
   for _, h in ipairs(help) do

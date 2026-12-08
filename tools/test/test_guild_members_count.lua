@@ -60,7 +60,7 @@ check("Zed : « sans l'addon »", zed ~= nil and clean(zed.sub):find("sans l'add
 
 -- Plus de « joueur » dans les libellés visibles de la guilde (commentaires exclus)
 local bad = {}
-for line in io.lines("WowForeverOptimizer_Guilde/HubGuilde.lua") do
+for line in io.lines("WowForeverOptimizer/HubGuilde.lua") do
   local code = line:gsub("%-%-.*$", "")
   for s in code:gmatch('"([^"]*)"') do if s:lower():find("joueur", 1, true) then bad[#bad + 1] = s end end
 end

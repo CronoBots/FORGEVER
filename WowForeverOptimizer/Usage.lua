@@ -1,9 +1,9 @@
 local ADDON, ns = ...
 
 -- Choix d'utilisation : Tout, Mon personnage ou Guilde seulement. Demandé une fois (fenêtre de bienvenue),
--- modifiable dans Réglages. Chaque partie est un dossier à part (WowForeverOptimizer_Perso, WowForeverOptimizer_Guilde) :
--- celle qui n'est pas choisie est désactivée dans la liste des addons du jeu et n'est plus chargée du tout.
--- La base (ce dossier) reste toujours chargée : elle calcule et partage les données dont la guilde a besoin.
+-- modifiable dans Réglages. La partie qui n'est pas choisie n'est jamais exécutée (Modules.lua) ; un nouveau choix
+-- s'applique au rechargement de l'interface. La base reste toujours active : elle calcule et partage les données
+-- dont la guilde a besoin.
 
 ns.USAGE_MODES = {
   { key = "all", label = "Tout", icon = "Interface\\Icons\\INV_Misc_Gear_01",
@@ -23,35 +23,23 @@ local GUILD_ONLY_OFF = { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts",
   "manaAdjust", "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "bossAlert", "sellJunk", "autoRepair",
   "trainerAlert", "petAlert" }
 
-local function modulesFor(mode)
-  return mode ~= "guild", mode ~= "gear" -- perso, guilde
-end
-
--- Mode réel : ce qui est chargé (si le joueur a coché ou décoché un dossier dans la liste des addons, c'est ce qui compte)
+-- Mode de cette session : celui avec lequel les parties ont été lancées (un nouveau choix attend le rechargement)
 function ns:UsageMode()
-  local p = ns.PersoLoaded and ns.PersoLoaded()
-  local g = ns.GuildLoaded and ns.GuildLoaded()
-  if p == nil then return self.db and self.db.usageMode or "all" end
-  if p and g then return "all" elseif g then return "guild" elseif p then return "gear" end
-  return "none"
+  local m = ns.SessionUsageMode and ns.SessionUsageMode()
+  if m then return m end
+  m = self.db and self.db.usageMode
+  return (m == "gear" or m == "guild") and m or "all"
 end
 function ns:UsageLabel(mode)
   for _, m in ipairs(ns.USAGE_MODES) do if m.key == (mode or self:UsageMode()) then return m.label end end
   return "Base seule"
 end
 
-local function setAddOn(name, on)
-  local A = C_AddOns or {}
-  local f = on and (A.EnableAddOn or EnableAddOn) or (A.DisableAddOn or DisableAddOn)
-  -- Sans nom de personnage : pour tous tes personnages
-  if f then pcall(f, name) end
-end
-
 local function askReload(label)
   if not (StaticPopupDialogs and StaticPopup_Show) then return end
   StaticPopupDialogs.WFO_USAGE_RELOAD = {
-    text = "|cff5cb0ffForever Optimizer|r\n\n« " .. label .. " » est choisi.\nL'interface doit être rechargée pour l'appliquer.",
-    button1 = "Recharger maintenant", button2 = "Plus tard",
+    text = ns.Tr("|cff5cb0ffForever Optimizer|r\n\n« " .. label .. " » est choisi.\nL'interface doit être rechargée pour l'appliquer."),
+    button1 = ns.Tr("Recharger maintenant"), button2 = ns.Tr("Plus tard"),
     OnAccept = function() ReloadUI() end, timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3 }
   StaticPopup_Show("WFO_USAGE_RELOAD")
 end
@@ -68,15 +56,30 @@ function ns:SetUsageMode(mode)
   if mode == "guild" then for _, k in ipairs(GUILD_ONLY_OFF) do opts[k] = false end
   elseif mode == "gear" then for _, k in ipairs(GEAR_ONLY_OFF) do opts[k] = false end end
   if ns.OptionsChanged then pcall(ns.OptionsChanged) end
-  -- Dossiers activés ou désactivés dans la liste des addons (pris en compte au rechargement)
-  local p, g = modulesFor(mode)
-  setAddOn(ns.MODULE_PERSO, p)
-  setAddOn(ns.MODULE_GUILD, g)
   if self.HideWelcome then self:HideWelcome() end
   if mode ~= cur then
     askReload(self:UsageLabel(mode))
   else
     ns.Print("Utilisation : " .. self:UsageLabel(mode) .. ". À changer quand tu veux dans Réglages.")
+  end
+end
+
+-- Langue de l'interface : « auto » (celle du client du jeu), « fr » ou « en » ; appliquée au rechargement
+ns.LANGUAGE_CHOICES = {
+  { key = "auto", label = "Automatique", desc = "La langue de ton jeu : français sur un client français, anglais sinon." },
+  { key = "fr", label = "Français", desc = "Interface en français, quelle que soit la langue du jeu." },
+  { key = "en", label = "English", desc = "Interface in English, whatever your game language." },
+}
+function ns:SetLanguageChoice(key)
+  if not self.db then return end
+  if key ~= "fr" and key ~= "en" then key = "auto" end
+  self.db.lang = key ~= "auto" and key or nil
+  self.db.langV2 = true
+  local want = key == "auto" and ns.ClientLanguage() or key
+  for _, c in ipairs(ns.LANGUAGE_CHOICES) do
+    if c.key == key then
+      if want ~= ns.LANG then askReload(c.label) else ns.Print("Langue : " .. c.label .. ".") end
+    end
   end
 end
 
@@ -99,7 +102,7 @@ local function build()
   title:SetPoint("TOP", 0, -26); title:SetText("Bienvenue dans |cff5cb0ffForever|r Optimizer")
   local sub = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
   sub:SetPoint("TOP", title, "BOTTOM", 0, -10); sub:SetWidth(W - 80)
-  sub:SetText("Que veux-tu utiliser ? Ce que tu ne choisis pas n'est pas chargé du tout.\n|cff9a9a9aTu peux changer à tout moment : Réglages › Utilisation de l'addon, ou /wfo choix.|r")
+  sub:SetText("Que veux-tu utiliser ? Ce que tu ne choisis pas ne tourne pas du tout.\n|cff9a9a9aTu peux changer à tout moment : Réglages › Utilisation de l'addon, ou /wfo choix.|r")
   local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", -4, -4)
   -- Fermer sans choisir : tout reste comme avant (Tout)
   close:HookScript("OnClick", function() if ns.db and not ns.db.usageMode then ns.db.usageMode = ns:UsageMode() end end)

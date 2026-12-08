@@ -1,8 +1,10 @@
 -- Forever Optimizer — Mon personnage : équipement, objets, donjons, métiers, JcJ…
--- Pages de la fenêtre principale : chargées avec ce dossier ; elles utilisent les outils de la fenêtre
--- (dossier WowForeverOptimizer) par son environnement partagé.
-local ns = WFO_NS
-if not (ns and ns.HubEnv) then return end
+-- Pages de la fenêtre principale ; elles utilisent les outils de la fenêtre (Hub.lua) par son environnement
+-- partagé.
+local _, ns = ...
+-- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
+ns.DeferModule("perso", function()
+if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
 PAGE_FUNCS.home = function()
@@ -2012,4 +2014,4 @@ PAGE_FUNCS.bags = function()
   end
   showRows(list)
 end
-
+end)

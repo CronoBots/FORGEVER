@@ -1,6 +1,6 @@
--- (module « Mon personnage » : utilise l'espace de l'addon principal)
-local ADDON, ns = "WowForeverOptimizer", WFO_NS
-if not ns then return end
+local ADDON, ns = ...
+-- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
+ns.DeferModule("perso", function()
 
 -- Onglet « Forever Optimizer » dans la fenêtre officielle de l'hôtel des ventes, comme les autres addons :
 -- mise à jour des prix utilisés par l'addon (équipement, composants), état des derniers scans,
@@ -189,3 +189,4 @@ function ns:AHOnOpen()
     end
   end)
 end
+end)

@@ -134,32 +134,38 @@ function setfenv(level, env)
   end
   return f
 end
-LOADED_ADDONS = LOADED_ADDONS or { WowForeverOptimizer = true, WowForeverOptimizer_Perso = true, WowForeverOptimizer_Guilde = true }
+LOADED_ADDONS = LOADED_ADDONS or { WowForeverOptimizer = true }
+-- Dossiers présents dans Interface\AddOns ; ENABLED_ADDONS : ceux cochés (anciens dossiers d'avant 3.9.4 :
+-- voir test_one_addon.lua)
+INSTALLED_ADDONS = INSTALLED_ADDONS or { WowForeverOptimizer = true }
 ADDON_STATE = {}
 C_AddOns = C_AddOns or {}
+C_AddOns.GetAddOnInfo = function(n)
+  if INSTALLED_ADDONS[n] then return n, n, "", true, nil end
+  return nil, nil, nil, false, "MISSING"
+end
+C_AddOns.GetAddOnEnableState = function(n)
+  local s = ADDON_STATE[n]
+  if s then return s.on and 2 or 0 end
+  return (ENABLED_ADDONS and ENABLED_ADDONS[n]) and 2 or 0
+end
 C_AddOns.EnableAddOn = function(n, c) ADDON_STATE[n] = { on = true, char = c } end
 C_AddOns.DisableAddOn = function(n, c) ADDON_STATE[n] = { on = false, char = c } end
-function LoadAddon(dir, modules)
+function LoadAddon(dir)
   local ns = {}
+  -- (l'addon ne crée plus WFO_NS depuis 3.9.4 : gardé ici pour GetItemInfoInstant ci-dessus)
   WFO_NS = ns
+  -- Un seul dossier : base, « Mon personnage », « Guilde » et textes anglais ; les parties choisies se lancent à
+  -- ADDON_LOADED (ns:RunModules), selon WFO_DB.usageMode
   for line in io.lines(dir .. "/WowForeverOptimizer.toc") do
     if line:match("%.lua$") then
       local chunk = assert(loadfile(dir .. "/" .. line))
       chunk("WowForeverOptimizer", ns)
     end
   end
-  -- Modules (dossiers voisins) : les pages de la fenêtre s'exécutent dans l'environnement partagé (setfenv en jeu)
-  for _, m in ipairs(modules or { "WowForeverOptimizer_Perso", "WowForeverOptimizer_Guilde" }) do
-    if LOADED_ADDONS[m] then
-      local mdir = dir .. "/../" .. m
-      for line in io.lines(mdir .. "/" .. m .. ".toc") do
-        if line:match("%.lua$") then
-          local chunk = assert(loadfile(mdir .. "/" .. line))
-          chunk(m, {})
-        end
-      end
-    end
-  end
+  -- Sans GetLocale imité, les tests tournent comme sur un client français (langue « automatique » → français) ;
+  -- un test qui imite GetLocale avant LoadAddon garde la détection réelle
+  if not GetLocale then ns.ClientLanguage = function() return "fr" end end
   return ns
 end
 C_AddOns = C_AddOns or {}
