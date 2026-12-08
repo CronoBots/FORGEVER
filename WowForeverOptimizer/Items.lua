@@ -444,12 +444,59 @@ function ns:LearnNpcName(unit)
     self.db.npcNames[npc] = name
   end
 end
+-- Boss rares de donjon et de raid (Krân, Échine-de-pierre, Panzor l'Invincible, les Pierre-du-pic…) : ils
+-- n'apparaissent pas à chaque passage. Seulement dans une instance de groupe ou de raid : un ennemi rare ou rare élite
+-- vu (barre de nom, survol, cible) donne un bandeau, un son et son butin qui t'améliore. Hors instance, rien : la
+-- détection des rares du monde est retirée. Lecture seule, aucune action (pas de marque : SetRaidTarget est protégée).
+-- API (warcraft.wiki.gg) : IsInInstance → type « party » ou « raid » ; UnitClassification → « rare », « rareelite ».
+local RARE_BOSS = { rare = "Boss rare", rareelite = "Boss rare élite" }
+local RARE_QUIET = 900 -- même boss : une alerte par passage (au plus une toutes les 15 minutes)
+local rareLast = {}
+function ns:CheckInstanceRare(unit)
+  if not (self.db and self:Opt("rareBossAlert") and unit and UnitExists and UnitExists(unit)) then return end
+  local okI, inInst, kind = pcall(IsInInstance)
+  if not okI or not inInst or (kind ~= "party" and kind ~= "raid") then return end
+  local okC, cls = pcall(UnitClassification, unit)
+  if not okC or not ns.isStr(cls) or not RARE_BOSS[cls] then return end
+  -- Ennemi vivant seulement (jamais un joueur ni un PNJ amical)
+  local okA, foe = pcall(function()
+    return (UnitCanAttack("player", unit) and not UnitIsDead(unit) and not UnitIsPlayer(unit)) and true or false
+  end)
+  if not okA or not foe then return end
+  local npc = npcIdOf(unit)
+  local name = UnitName(unit)
+  if not ns.isStr(name) or name == "" then name = npc and ns.NpcName and ns.NpcName(npc) or nil end
+  local key = npc or name
+  if not key then return end
+  local now = GetTime()
+  if rareLast[key] and now - rareLast[key] < RARE_QUIET then return end
+  rareLast[key] = now
+  local lvl = UnitLevel(unit)
+  local head = RARE_BOSS[cls] .. " dans l'instance : " .. (name or "?")
+    .. ((ns.isNum(lvl) and lvl > 0) and (" (niv. " .. lvl .. ")") or "")
+  if RaidNotice_AddMessage and RaidWarningFrame then
+    pcall(RaidNotice_AddMessage, RaidWarningFrame, ns.Tr("|cffff8000" .. head .. "|r"),
+      ChatTypeInfo and ChatTypeInfo.RAID_WARNING or { r = 1, g = 0.5, b = 0 })
+  end
+  if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master") end
+  if FlashClientIcon then pcall(FlashClientIcon) end
+  ns.Print("|cffff8000" .. head .. "|r — il n'apparaît pas à chaque passage.")
+  local loot = npc and ns.NPC_LOOT and ns.NPC_LOOT[npc]
+  local okU, ups = pcall(ns.UpgradesAmong, ns, loot, 2)
+  if loot and okU and type(ups) == "table" and #ups > 0 then
+    local parts = {}
+    for _, x in ipairs(ups) do parts[#parts + 1] = ns:ItemLinkOrName(x.d.id) .. string.format(" |cff00ff00+%.0f %%|r", x.pct or 0) end
+    ns.Print("  Butin utile pour toi : " .. table.concat(parts, ", "))
+  end
+end
+
 function ns:InitNpcNames()
   local f = CreateFrame("Frame")
   for _, ev in ipairs({ "NAME_PLATE_UNIT_ADDED", "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED" }) do pcall(f.RegisterEvent, f, ev) end
   f:SetScript("OnEvent", function(_, event, unit)
     local u = (event == "UPDATE_MOUSEOVER_UNIT" and "mouseover") or (event == "PLAYER_TARGET_CHANGED" and "target") or unit
     pcall(ns.LearnNpcName, ns, u)
+    pcall(ns.CheckInstanceRare, ns, u)
   end)
 end
 

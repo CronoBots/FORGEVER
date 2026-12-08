@@ -340,6 +340,7 @@ ns.DEFAULT_OPTS = {
   instanceSummary = true, -- résumé des améliorations en entrant dans un donjon ou un raid
   dungeonWindow = true,
   bossAlert = true,      -- alerte avant un boss qui peut faire tomber une amélioration  -- petite fenêtre en donjon : boss et butin qui t'améliore
+  rareBossAlert = true,  -- bandeau et son quand un boss rare de donjon ou de raid est là
   sellJunk = true,       -- vendre les objets gris chez le marchand
   autoRecipes = true,
   trainerAlert = true,   -- rappel des sorts à apprendre au passage de niveau    -- lire ses recettes à la connexion (partagées avec la guilde)
