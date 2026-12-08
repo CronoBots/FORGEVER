@@ -57,7 +57,8 @@ function ns.DBItem(id)
   if not raw then parsed[id] = false; return nil end
   local f = split(raw)
   local stats = {}
-  for k, v in (f[9] or ""):gmatch("(%u+)=([%d%.%-]+)") do stats[k] = tonumber(v) end
+  -- Clés de stats : majuscules, chiffres permis après la première lettre (« MP5 », régénération de mana)
+  for k, v in (f[9] or ""):gmatch("(%u[%u%d]*)=([%d%.%-]+)") do stats[k] = tonumber(v) end
   local dps = tonumber(f[10]) or 0
   if dps > 0 then stats.DPS = dps end
   d = {

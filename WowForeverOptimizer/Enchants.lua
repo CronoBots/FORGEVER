@@ -21,7 +21,8 @@ local function load()
     local slots = {}
     for t in pairs(types) do for _, s in ipairs(ENCH_SLOT[t] or {}) do slots[s] = true end end
     local stats = {}
-    for k, v in (f[7] or ""):gmatch("(%u+)=([%d%.%-]+)") do stats[k] = tonumber(v) end
+    -- Clés de stats : majuscules, chiffres permis après la première lettre (« MP5 », régénération de mana)
+    for k, v in (f[7] or ""):gmatch("(%u[%u%d]*)=([%d%.%-]+)") do stats[k] = tonumber(v) end
     -- Effets sans stats dans les fichiers du jeu, mais chiffrables : hâte 1 % (Rapidité), esquive 1 % (Protection)
     if f[8] == "Arcanum of Rapidity" and not next(stats) then stats.HASTE = 1 end
     -- Lunettes à dégâts : +N dégâts par tir, comptés en DPS de l'arme (tir toutes les 2,9 s environ)
