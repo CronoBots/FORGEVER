@@ -1350,8 +1350,10 @@ local function buildArmory(f)
   end
   -- Noms des pièces et enchantements à côté des icônes (vue armurerie, comme le site de Blizzard)
   for slot, b in pairs(a.slots) do
-    b.lbl = text(box.over, "GameFontHighlight", 12, "medium"); b.lbl:SetWordWrap(true); b.lbl:Hide()
-    b.lbl2 = text(box.over, "GameFontHighlightSmall", 10); b.lbl2:SetWordWrap(true); b.lbl2:Hide()
+    -- Une ligne chacun, coupée proprement (« … ») : les noms longs ne débordent plus sur la pièce suivante
+    b.lbl = text(box.over, "GameFontHighlight", 11, "medium"); b.lbl:SetWordWrap(false); b.lbl:Hide()
+    b.lbl2 = text(box.over, "GameFontHighlightSmall", 10); b.lbl2:SetWordWrap(false); b.lbl2:Hide()
+    if b.lbl.SetMaxLines then b.lbl:SetMaxLines(1); b.lbl2:SetMaxLines(1) end
     local side = (slot == 16 and "mh") or (slot == 18 and "ranged") or (slot == 17 and "oh") or nil
     for _, l in ipairs(ARMORY_LEFT) do if l == slot then side = "left" end end
     for _, r in ipairs(ARMORY_RIGHT) do if r == slot then side = "right" end end
@@ -1362,14 +1364,15 @@ local function buildArmory(f)
     a:ClearAllPoints()
     a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
     a:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", wide and 0 or -(DETAIL_W + DETAIL_GAP), 0)
-    local aw = a:GetWidth()
-    if not (ns.isNum(aw) and aw > 400) then aw = wide and BODY_W or (BODY_W - DETAIL_W - DETAIL_GAP) end
+    -- Largeur calculée (celle du cadre n'est à jour qu'après l'affichage : elle donnait des noms trop étroits)
+    local aw = wide and BODY_W or (BODY_W - DETAIL_W - DETAIL_GAP)
     box:SetWidth(wide and math.max(350, aw) or 350)
     if a.bg and a.bg.fit then pcall(a.bg.fit, wide and math.max(350, aw) or 350) end
     m:ClearAllPoints()
-    if wide then m:SetPoint("TOP", box, "TOP", 0, -40); m:SetSize(250, H - 100)
+    if wide then m:SetPoint("TOP", box, "TOP", 0, -40); m:SetSize(220, H - 100)
     else m:SetPoint("TOPLEFT", 58, -40); m:SetPoint("BOTTOMRIGHT", -58, 60) end
-    local lw = math.max(80, (math.max(350, aw) - 250) / 2 - 70)
+    -- Largeur des noms : de l'icône jusqu'au bord du personnage (zone centrale de 260 px)
+    local lw = math.max(80, (math.max(350, aw) - 220) / 2 - 58)
     for slot, b in pairs(a.slots) do
       b.lbl:ClearAllPoints(); b.lbl2:ClearAllPoints()
       if b.side == "left" then
