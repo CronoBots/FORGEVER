@@ -235,6 +235,18 @@ function ns:DetectProfileKey()
   local cinfo = ns.CLASSES[class]
   if not cinfo then return "GENERIC" end
 
+  -- Forever : arbre de talents (Traits) — l'arbre qui a le plus de points décide (la « spécialisation » du
+  -- client ne suit pas les talents dépensés)
+  local okT, trees = pcall(self.TraitTrees, self)
+  if okT and type(trees) == "table" and #trees > 0 then
+    local bestIdx, bestPts = nil, 0
+    for _, t in ipairs(trees) do
+      if (t.spent or 0) > bestPts then bestIdx, bestPts = t.tab, t.spent end
+    end
+    if bestIdx and cinfo.tabs[bestIdx] then self._detectedByPoints = true; return cinfo.tabs[bestIdx] end
+  end
+  self._detectedByPoints = false
+
   -- Client moderne : spécialisation
   if GetSpecialization then
     local ok, idx = pcall(GetSpecialization)
@@ -257,12 +269,22 @@ function ns:DetectProfileKey()
           if pts and pts > bestPts then bestIdx, bestPts = i, pts end
         end
       end
-      if bestIdx and cinfo.tabs[bestIdx] then return cinfo.tabs[bestIdx] end
+      if bestIdx and cinfo.tabs[bestIdx] then self._detectedByPoints = true; return cinfo.tabs[bestIdx] end
     end
   end
 
   return cinfo.default
 end
+
+-- Arbre de talents d'un profil (HUNTER_SV_MELEE → arbre de HUNTER_SV)
+local function treeOfKey(key)
+  local p = ns.PROFILES[key]
+  local c = p and ns.CLASSES[p.class]
+  for i, t in ipairs(c and c.tabs or {}) do
+    if key == t or key:sub(1, #t + 1) == t .. "_" then return i end
+  end
+end
+ns._TreeOfKey = treeOfKey
 
 function ns:HasOverride()
   local key = self.db and self.db.override[self.charKey]
@@ -271,9 +293,22 @@ end
 
 -- Détection de la spé : mise en cache (elle lit les arbres de talents), recalculée aux changements de talents
 function ns:GetProfileKey()
-  if self:HasOverride() then return self.db.override[self.charKey] end
   local k = self._detected
   if not k then k = self:DetectProfileKey(); self._detected = k end
+  if self:HasOverride() then
+    -- Spé choisie à la main : gardée tant qu'elle est dans l'arbre où sont tes points ; talents passés dans un
+    -- autre arbre → le choix manuel est retiré et la spé détectée reprend (message une fois)
+    local ov = self.db.override[self.charKey]
+    local to, td = treeOfKey(ov), treeOfKey(k)
+    local po, pd = ns.PROFILES[ov], ns.PROFILES[k]
+    if self._detectedByPoints and to and td and to ~= td and po and pd and po.class == pd.class then
+      self.db.override[self.charKey] = nil
+      local p = ns.PROFILES[k]
+      if ns.Print then ns.Print("Tes talents ont changé d'arbre : spé détectée « " .. (p and p.name or k) .. " » (le choix manuel est retiré).") end
+    else
+      return ov
+    end
+  end
   return k
 end
 

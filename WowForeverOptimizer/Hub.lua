@@ -1307,7 +1307,8 @@ local function buildArmory(f)
   -- pièces de 38 px en deux colonnes, armes en bas, case d'enchantement de 19 px à côté de chaque pièce
   local H = a:GetHeight()
   if not (ns.isNum(H) and H > 200) then H = 481 end
-  H = math.min(481, H - 18)
+  -- Place pour le bandeau des caractéristiques (46 px) sous le cadre : tout tient dans la fenêtre
+  H = math.min(440, H - 18 - 46)
   local box = CreateFrame("Frame", nil, a)
   box:SetSize(350, H); box:SetPoint("TOP", a, "TOP", 0, 0)
   a.box = box
@@ -1545,6 +1546,7 @@ local function updateArmory()
   if dash then spec = spec:sub(dash + #" – ") end
   a.header:SetText(string.format("|cffffd100%s|r  |cffb0b0b0Niveau %d  ·  %s|r", UnitName("player") or "", UnitLevel("player") or 0, spec))
   pcall(a.model.SetUnit, a.model, "player")
+  if (a.model.zoom or 0) <= 0 and a.model.RefreshCamera then pcall(a.model.RefreshCamera, a.model) end
   -- Page rouverte : personnage de face, sans zoom (un coup de molette en faisant défiler la page le zoomait)
   if hub.armoryReset then
     hub.armoryReset = false

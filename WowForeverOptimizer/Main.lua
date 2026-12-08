@@ -12,6 +12,8 @@ local EVENTS = {
   PLAYER_LEVEL_UP = "level",
   PLAYER_TALENT_UPDATE = "profil", ACTIVE_TALENT_GROUP_CHANGED = "profil", PLAYER_SPECIALIZATION_CHANGED = "profil",
   CHARACTER_POINTS_CHANGED = "profil",
+  -- Forever : talents sur l'arbre « Traits » du client moderne
+  TRAIT_CONFIG_UPDATED = "profil", TRAIT_NODE_CHANGED = "profil", TRAIT_TREE_CURRENCY_INFO_UPDATED = "profil",
   PLAYER_REGEN_ENABLED = "combat",
   QUEST_COMPLETE = "quest", QUEST_ITEM_UPDATE = "quest",
   GET_ITEM_INFO_RECEIVED = "iteminfo",
