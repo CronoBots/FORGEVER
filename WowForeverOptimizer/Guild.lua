@@ -272,6 +272,22 @@ function ns:MyChars()
   return self.db.gchars
 end
 
+-- Prénom seul : « Drakotan Hurlesang », « Drakotan-Royaume », « Drakotan- » → « Drakotan »
+function ns.FirstName(n) return (tostring(n or ""):match("^([^%- ]+)")) or tostring(n or "") end
+-- Ce nom (membre de la guilde, « Prénom Nom ») est-il l'un de tes personnages ? Fiche à ce nom complet : oui ;
+-- personnage gardé au prénom seul (nom complet pas encore lu) : même prénom. Sert à ne pas lister tes
+-- personnages deux fois (une fois comme toi ou ton reroll, une fois comme membre de la guilde).
+function ns:IsMyCharName(name)
+  if not (ns.isStr(name) and self.db) then return false end
+  local chars = self:MyChars()
+  if chars[name] then return true end
+  local f = ns.FirstName(name)
+  for k in pairs(chars) do
+    if not tostring(k):find(" ", 1, true) and ns.FirstName(k) == f then return true end
+  end
+  return false
+end
+
 local function esc(s) return (tostring(s or ""):gsub("[%^~\n|]", "")) end
 
 ---------------------------------------------------------------------------
@@ -582,7 +598,12 @@ function ns:UpdateMyRecord()
       local old = chars[short]
       chars[short] = nil
       if not chars[key] then chars[key] = old
-      else for k, v in pairs(old) do if chars[key][k] == nil then chars[key][k] = v end end end
+      else
+        -- Fiche au prénom seul plus récente (MS / OS, note, accès corrigés pendant que le nom complet n'était pas
+        -- lu) : ses valeurs l'emportent ; sinon elle ne fait que compléter
+        local newer = (old.t or 0) > (chars[key].t or 0)
+        for k, v in pairs(old) do if newer or chars[key][k] == nil then chars[key][k] = v end end
+      end
       for gk, m in pairs(self.db.mains or {}) do if m == short then self.db.mains[gk] = key end end
     end
     -- Même chose dans la liste des membres de la guilde (ta fiche reçue sous l'ancien nom)
@@ -635,6 +656,17 @@ function ns:UpdateMyRecord()
   end
   rec.profs = profs
   rec.recipes = rec.recipes or {}
+  -- Métier abandonné (lecture complète des métiers) : ses recettes ne sont plus partagées avec la guilde, et ce
+  -- personnage n'est plus compté parmi ceux qui savent les fabriquer
+  if complete then
+    local have = {}
+    for _, p in ipairs(profs) do have[p.n] = true end
+    for pn in pairs(rec.recipes) do if profName(pn) == pn and not have[pn] then rec.recipes[pn] = nil end end
+    local ck = self.charKey or "?"
+    for _, c in pairs(self.db.crafts or {}) do
+      if type(c) == "table" and type(c.by) == "table" and c.by[ck] and ns.isStr(c.p) and profName(c.p) == c.p and not have[c.p] then c.by[ck] = nil end
+    end
+  end
   rec.attAuto, rec.attStep = self:DetectAttunements()
   rec.gear, rec.pvp = myGear(), myPvP()
   rec.cdStr = self.CooldownString and self:CooldownString() or ""

@@ -143,7 +143,7 @@ function ns:ProfessionPlan(p, ahead)
         local skillOk, levelOk = r.skill <= p.rank, (r.level or 0) <= level
         local req = self:RecipeSpec(r.spell, prof)
         local _, repOk = self:RecipeRep(r)
-        local blocked = self.db and self.db.trainerBlocked and self.db.trainerBlocked[r.spell]
+        local blocked = self:TrainerBlocked()[r.spell]
         if blocked and r.skill <= p.rank + ahead and not (req and req == mySpec) then
           r._why = "le maître ne te l'enseigne pas : " .. blocked
           res.locked[#res.locked + 1] = r
@@ -297,6 +297,17 @@ function ns:InferProfessionSpec(prof, skillLine)
 end
 
 -- Maître de métier ouvert : ce qu'il enseigne et ce qu'il refuse, lu dans la fenêtre du jeu.
+-- Recettes que le maître refuse à CE personnage (réputation, spécialisation…), avec la raison : propres à chaque
+-- personnage (l'ancienne liste commune à tout le compte, mélangée entre personnages, est abandonnée)
+function ns:TrainerBlocked()
+  if not (self.db and self.charKey) then return {} end
+  self.db.trainerBlocked = nil
+  self.db.trainerBlockedBy = self.db.trainerBlockedBy or {}
+  local t = self.db.trainerBlockedBy[self.charKey]
+  if not t then t = {}; self.db.trainerBlockedBy[self.charKey] = t end
+  return t
+end
+
 -- Chaque recette « indisponible » alors que ta compétence suffit est bloquée (spécialisation ou autre condition) ;
 -- la raison est la ligne rouge « Requiert … » de l'infobulle officielle du maître.
 function ns:ReadProfessionTrainer()
@@ -304,7 +315,7 @@ function ns:ReadProfessionTrainer()
   local diag = { t = time(), step = "début" }
   self.db.trainerDiag = diag
   self.db.recipeSpecReq = self.db.recipeSpecReq or {}
-  self.db.trainerBlocked = self.db.trainerBlocked or {}
+  local blockedList = self:TrainerBlocked()
   self.db.trainerOffers = self.db.trainerOffers or {}
   -- Quel maître ? identifiant du PNJ, sinon son nom (les deux viennent de la base des maîtres de métier)
   local npc, tname
@@ -359,12 +370,19 @@ function ns:ReadProfessionTrainer()
         if red and not reason and t:find("^Requi") and not t:find("%d") then reason = t end
       end
       if okI and ns.isStr(kind) then offers.s[id] = kind end
-      if okI and kind == "unavailable" and reason then self.db.trainerBlocked[id] = reason
-      elseif okI and (kind == "available" or kind == "used") then self.db.trainerBlocked[id] = nil end
+      if okI and kind == "unavailable" and reason then blockedList[id] = reason
+      elseif okI and (kind == "available" or kind == "used") then blockedList[id] = nil end
     end
   end
   diag.total, diag.avail, diag.step = total, avail, "lu"
   if total > 0 then
+    -- Ce que le maître propose : réuni avec ce qu'il a montré à tes autres personnages (le filtre de la fenêtre du
+    -- maître peut cacher des recettes à l'un et pas à l'autre)
+    local old = self.db.trainerOffers[trainer.id]
+    if type(old) == "table" then
+      for k, v in pairs(old.s or {}) do if offers.s[k] == nil then offers.s[k] = v end end
+      for k, v in pairs(old.n or {}) do if offers.n[k] == nil then offers.n[k] = v end end
+    end
     self.db.trainerOffers[trainer.id] = offers
     -- Une fois par ouverture : ce que le maître a vraiment pour toi
     local key = trainer.id .. ":" .. total .. ":" .. avail

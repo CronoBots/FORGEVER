@@ -282,11 +282,11 @@ function ns:ApplyBuild(build)
   wipe(plan)
   for e, r in pairs(target) do plan[e.tab .. ":" .. e.index] = math.max(r, e.rank) end
   self.db.talentBuild = self.db.talentBuild or {}
-  self.db.talentBuild[ns.charKey or "?"] = build.key
+  self.db.talentBuild[ns:TalentGroupKey()] = build.key
 end
 
 function ns:ChosenBuildKey()
-  return self.db.talentBuild and self.db.talentBuild[ns.charKey or "?"]
+  return self.db.talentBuild and self.db.talentBuild[ns:TalentGroupKey()]
 end
 
 -- Build suivi : celui choisi avec « Suivre ce build », sinon celui qui correspond le mieux à tes talents appris
@@ -319,7 +319,7 @@ function ns:TalentPlanSync(trees, quiet)
   local budget = self:TalentBudget()
   if self:PlannedTotal(trees) <= budget then return false end
   -- L'ancien choix ne correspond plus à tes talents : le build qui leur correspond le mieux le remplace
-  if self.db.talentBuild then self.db.talentBuild[ns.charKey or "?"] = nil end
+  if self.db.talentBuild then self.db.talentBuild[ns:TalentGroupKey()] = nil end
   local b, pct = self:FollowedBuild(self:ClassBuilds(), trees)
   local applied
   if b and pct > 0 then
@@ -328,7 +328,7 @@ function ns:TalentPlanSync(trees, quiet)
   end
   if not applied then
     self:CopyTalentsToPlan(trees)
-    if self.db.talentBuild then self.db.talentBuild[ns.charKey or "?"] = nil end
+    if self.db.talentBuild then self.db.talentBuild[ns:TalentGroupKey()] = nil end
   end
   if not quiet and ns.Print then
     if applied then

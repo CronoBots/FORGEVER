@@ -236,7 +236,7 @@ end
 
 function ns:TalentPlan()
   self.db.talentPlan = self.db.talentPlan or {}
-  local k = ns.charKey or "?"
+  local k = ns:TalentGroupKey()
   self.db.talentPlan[k] = self.db.talentPlan[k] or {}
   return self.db.talentPlan[k]
 end

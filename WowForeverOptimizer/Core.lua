@@ -546,16 +546,25 @@ function ns:SpecVariantHint()
   if #others == 0 then return end
   self.db.specHint = self.db.specHint or {}
   local mark = st.key
-  if self.db.specHint[self.charKey] == mark then return end
-  self.db.specHint[self.charKey] = mark
+  if self.db.specHint[self:TalentGroupKey()] == mark then return end
+  self.db.specHint[self:TalentGroupKey()] = mark
   if ns.Print then
     ns.Print("Spé détectée d'après tes talents : « " .. st.short .. " ». Tu joues cet arbre autrement ? Choisis " .. table.concat(others, " ou ")
       .. " : clic sur ta spé en haut de la fenêtre (/wfo).")
   end
 end
 
+-- Clé du jeu de talents actif de ce personnage : la clé du personnage pour le premier (données déjà gardées),
+-- « …#2 » pour le second (double spé). Choix de spé, plan de talents et build suivi sont propres à chaque jeu.
+function ns:TalentGroupKey()
+  local k = self.charKey or "?"
+  local function call(f) if not f then return nil end local ok, v = pcall(f); return ok and tonumber(v) or nil end
+  local g = call(GetActiveTalentGroup) or call(GetActiveSpecGroup) or 1
+  return (g and g > 1) and (k .. "#" .. g) or k
+end
+
 function ns:HasOverride()
-  local key = self.db and self.db.override[self.charKey]
+  local key = self.db and self.db.override[self:TalentGroupKey()]
   return key ~= nil and ns.PROFILES[key] ~= nil
 end
 
@@ -579,13 +588,13 @@ function ns:GetProfileKey()
     -- Spé choisie à la main : gardée, même d'un autre arbre, tant que tes points restent dans l'arbre où ils
     -- étaient au moment du choix ; talents passés dans un autre arbre depuis → le choix manuel est retiré et la spé
     -- détectée reprend (message une fois). Ancien choix sans arbre noté : l'arbre de la spé choisie.
-    local ov = self.db.override[self.charKey]
-    local made = self.db.overrideTree and self.db.overrideTree[self.charKey]
+    local ov = self.db.override[self:TalentGroupKey()]
+    local made = self.db.overrideTree and self.db.overrideTree[self:TalentGroupKey()]
     local to, td = made or treeOfKey(ov), treeOfKey(k)
     local po, pd = ns.PROFILES[ov], ns.PROFILES[k]
     if self._detectedByPoints and to and td and to ~= td and po and pd and po.class == pd.class then
-      self.db.override[self.charKey] = nil
-      if self.db.overrideTree then self.db.overrideTree[self.charKey] = nil end
+      self.db.override[self:TalentGroupKey()] = nil
+      if self.db.overrideTree then self.db.overrideTree[self:TalentGroupKey()] = nil end
       local p = ns.PROFILES[k]
       if ns.Print then ns.Print("Tes talents ont changé d'arbre : spé détectée « " .. (p and p.name or k) .. " » (le choix manuel est retiré).") end
     else
@@ -602,7 +611,7 @@ end
 
 function ns:SetOverride(key)
   if key ~= nil and not ns.PROFILES[key] then return false end
-  self.db.override[self.charKey] = key
+  self.db.override[self:TalentGroupKey()] = key
   -- Arbre de tes points au moment du choix : le choix tient tant que tes talents n'en changent pas
   self.db.overrideTree = self.db.overrideTree or {}
   local tree
@@ -610,7 +619,7 @@ function ns:SetOverride(key)
     local okD = pcall(self.DetectProfileKey, self)
     tree = okD and self._detectedByPoints and self._detectedTree or nil
   end
-  self.db.overrideTree[self.charKey] = tree
+  self.db.overrideTree[self:TalentGroupKey()] = tree
   self:InvalidateCaches("profil")
   if self.RefreshUI then self:RefreshUI() end
   -- Fenêtre du donjon ouverte : gains recalculés pour la spé choisie

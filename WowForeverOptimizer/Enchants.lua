@@ -185,13 +185,18 @@ ns.EnchantList = load
 -- Qui sait le faire : toi, tes autres personnages (recettes lues), ta guilde (addon)
 local function whoKnows(e, r)
   local me, alts, guild = false, {}, {}
+  local seenAlt = {}
   if r and r.spell and ns.TrainerKnown and ns.TrainerKnown(r.spell) then me = true end
   local crafts = ns.db and ns.db.crafts or {}
   for _, key in ipairs({ e.item or false, r and r.creates or false, r and r.spell and ("s" .. r.spell) or false }) do
     local c = key and crafts[key]
     if c and c.by then
       for who in pairs(c.by) do
-        if who == ns.charKey then me = true else alts[#alts + 1] = (tostring(who):match("^[^%-]+") or who) end
+        if who == ns.charKey then me = true
+        else
+          local f = ns.FirstName(who)
+          if not seenAlt[f] then seenAlt[f] = true; alts[#alts + 1] = f end
+        end
       end
     end
   end
@@ -201,13 +206,18 @@ local function whoKnows(e, r)
     if r and r.spell then codes["s" .. r.spell] = true end
     if e.item then codes["i" .. e.item] = true end
     if r and r.creates then codes["i" .. r.creates] = true end
-    local mine = {}
-    for k in pairs(ns.db and ns.db.inv or {}) do mine[tostring(k):match("^[^%-]+") or k] = true end
+    -- Tes personnages vus dans la guilde : comptés avec toi ou tes rerolls, pas une seconde fois dans la guilde
+    local myFirst = ns.FirstName(ns.charKey)
     for name, m in pairs(ok and members or {}) do
-      if mine[tostring(name):match("^[^%-]+") or name] then m = {} end
+      local mineChar = ns.IsMyCharName and ns:IsMyCharName(name)
       for _, list in pairs(m.recipes or {}) do
-        for code in tostring(list):gmatch("[^,]+") do
-          if codes[code] then guild[#guild + 1] = (tostring(name):match("^[^%-]+") or name); break end
+        local hit = false
+        for code in tostring(list):gmatch("[^,]+") do if codes[code] then hit = true; break end end
+        if hit then
+          if not mineChar then guild[#guild + 1] = (tostring(name):match("^[^%-]+") or name)
+          elseif ns.FirstName(name) == myFirst then me = true
+          elseif not seenAlt[ns.FirstName(name)] then seenAlt[ns.FirstName(name)] = true; alts[#alts + 1] = ns.FirstName(name) end
+          break
         end
       end
     end

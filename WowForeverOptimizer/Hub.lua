@@ -556,13 +556,19 @@ local function craftersOf(id)
     if not seen[n] then seen[n] = true; out[#out + 1] = n end
   end
   local c = ns.db and ns.db.crafts and ns.db.crafts[id]
-  if c and c.by then for who in pairs(c.by) do if who == ns.charKey then add("toi") else add(who) end end end
+  if c and c.by then for who in pairs(c.by) do if who == ns.charKey then add("toi") else add(ns.FirstName(who)) end end end
   if ns.GuildMembers then
     local ok, members = pcall(ns.GuildMembers, ns)
     local code = "i" .. id
     for n, m in pairs(ok and members or {}) do
       for _, list in pairs(m.recipes or {}) do
-        if ("," .. tostring(list) .. ","):find("," .. code .. ",", 1, true) then add(n); break end
+        if ("," .. tostring(list) .. ","):find("," .. code .. ",", 1, true) then
+          -- Tes personnages vus dans la guilde : une seule fois (« toi » ou leur prénom, comme tes rerolls)
+          if ns.IsMyCharName and ns:IsMyCharName(n) then
+            add(ns.FirstName(n) == ns.FirstName(ns.charKey) and "toi" or ns.FirstName(n))
+          else add(n) end
+          break
+        end
       end
     end
   end
