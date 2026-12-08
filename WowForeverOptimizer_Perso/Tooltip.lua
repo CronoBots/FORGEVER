@@ -49,8 +49,8 @@ local function BuildLines(link)
     local ok, r, t, l, b, pr = pcall(ns.SlotRank, ns, link, key, new)
     if ok and r then rank, total, label, best, pair = r, t, l, b, pr end
   end
-  local sim = ns.IsSimBis and ns:IsSimBis(ns.GetItemID(link), key)
-  lines[#lines + 1] = { "|cff33ccffForever Optimizer|r", label and (GREY .. "Rang · " .. label .. (sim and " · set simulé WoWSims" or "") .. "|r") or nil }
+  local why = ns.BisReason and ns:BisReason(ns.GetItemID(link), key)
+  lines[#lines + 1] = { "|cff33ccffForever Optimizer|r", label and (GREY .. "Rang · " .. label .. (why and (" · " .. why) or "") .. "|r") or nil }
   local function specLine(k, isMine)
     local n, o = new, old
     if not isMine then n, o = ns:CompareToEquipped(link, k) end

@@ -648,8 +648,8 @@ local function rankTag(link)
   if not (ok and ns.isNum(r) and ns.isNum(t) and t > 1) then return nil end
   local f = (r - 1) / (t - 1)
   local col = r == 1 and { 1, 0.82, 0.25 } or f <= 0.1 and { 0.3, 1, 0.4 } or f <= 0.35 and { 0.55, 0.85, 1 } or { 0.75, 0.75, 0.75 }
-  local sim = ns.IsSimBis and ns:IsSimBis(ns.GetItemID(link))
-  return { (r == 1 and "★ " or "") .. string.format("Rang %d / %d", r, t) .. (pair and " (paire)" or "") .. (sim and " · set WoWSims" or ""), col }, r, t, pair
+  local why = ns.BisReason and ns:BisReason(ns.GetItemID(link))
+  return { (r == 1 and "★ " or "") .. string.format("Rang %d / %d", r, t) .. (pair and " (paire)" or "") .. (why and (" · " .. why) or ""), col }, r, t, pair
 end
 
 -- Qui peut fabriquer l'objet : toi, tes personnages (recettes lues), ta guilde (addon)
@@ -2560,6 +2560,7 @@ PAGE_FUNCS.settings = function()
     { "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer" },
     { "Commandes", "/wfo aide : toutes les commandes" },
     { "Sources des données", "Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "") },
+    { "Classement des objets", "set simulé par WoWSims Forever ; soigneurs, chamans, druide Équilibre et prêtre Ombre : 1er choix de la majorité de 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear) ; ensuite, poids de stats" },
     { "Langue", ns.LANG == "en" and "English · untick « Forever Optimizer · English » in the AddOns list for French"
       or "Français · coche « Forever Optimizer · English » dans la liste des addons (écran des personnages) pour l'anglais" },
     { "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal" },

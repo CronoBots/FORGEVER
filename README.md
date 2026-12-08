@@ -77,6 +77,14 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 
 **Plafonds de toucher** (contre un boss de raid) : mêlée 8 %, distance 8 %, sorts 17 %. Ce sont les valeurs affichées sur la feuille de personnage du client Forever. Tu peux les changer avec `/wfo cap`.
 
+## Classement des objets (rang par emplacement)
+
+- **Spés simulées par WoWSims Forever** (guerriers, mages, voleurs, démonistes, chasseurs, druide Farouche, paladins Protection et Vindicte) : les pièces du set d'avant raid simulé par WoWSims passent en tête de leur emplacement (`BisData.lua`, `tools/gen_bis.py`).
+- **Soigneurs, chamans, druide Équilibre et prêtre Ombre** : WoWSims ne les simule pas, ou avec un set que la plupart des guides contredisent. Les objets que la majorité de 5 sources de confiance mettent en premier dans leur liste d'avant raid passent en tête. Ces sources sont WoWSims Forever, Icy Veins, Wowhead, Method et Overgear (`BisConsensus.lua`, `tools/gen_consensus.py`, listes dans `tools/bis_sources/`).
+- Le reste suit les poids de stats. Le butin de raid garde sa valeur et passe devant quand il est meilleur.
+- Un objet en tête dit pourquoi : « simulation WoWSims » ou « 1er choix de 4 sources sur 5 ».
+- `tools/test/test_bis_consensus.lua` contrôle chaque spé face à la majorité des sources.
+
 ## Ensembles, effets et conversions (v1.5)
 
 - **Ensembles :** les pièces viennent des fichiers du jeu. Les bonus viennent des sorts que le jeu attache à chaque palier (table ItemSetSpell, lue dans le code de WoWSims Forever), avec leur valeur exacte (table SpellEffect, build 1.60.1.71309) : 261 paliers chiffrés de cette façon. Le texte officiel français de l'API Blizzard reste affiché ; il sert de secours quand aucun sort n'est lisible, et de contrôle : 170 paliers comparés, 2 écarts, dus au texte de l'API qui omet un des deux effets du palier (Grande tenue de la genèse, Grande tenue du Cœur-Farouche). Les effets temporaires (procs, affaiblissements sur la cible) ne sont jamais comptés comme des stats permanentes. L'addon connaît 155 ensembles chiffrables (`SetsData.lua`).
@@ -200,5 +208,6 @@ GNU GPL version 3 ou ultérieure (depuis la version 3.8.0 ; MIT auparavant). Dé
 Liste complète et licences : `WowForeverOptimizer/NOTICE.md` (dont OneForAll - Forever pour les réputations, ForeverDB pour les builds et les arbres de talents, QuestieDB pour les maîtres de métier, les noms de PNJ et les quêtes).
 - Sorts du maître de classe (TrainerData.lua) : addon « What's Training? » (Sveng), version WoW Forever, licence MIT, Copyright (c) 2019. Régénérer avec `python3 tools/gen_trainer.py <WhatsTraining/Classes/Camelot>`.
 - Objets, ensembles et enchantements : WoWSims Forever (licence MIT), fichiers du jeu.
+- Classement d'avant raid des soigneurs, chamans, Équilibre et Ombre : listes de WoWSims Forever, Icy Veins, Wowhead, Method et Overgear (relevé du 08/12/2026, voir `tools/bis_sources/`).
 - Noms français, conditions et prix : API officielle Blizzard (namespace WoW Forever).
 - Harmonisations : numéros, titres et zones des quêtes vérifiés dans l'API officielle Blizzard (namespace WoW Forever) ; ordre des chaînes de WoW classique.

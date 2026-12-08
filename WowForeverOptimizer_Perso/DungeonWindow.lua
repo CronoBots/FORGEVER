@@ -211,7 +211,8 @@ local function makeLine(parent)
       if x.gain then ns.TrAdd(GameTooltip, string.format("Pour toi : |cff40ff40+%.1f|r (+%.0f %%) %s", x.gain, x.pct or 0, ns:GetProfile().name or ""), 1, 0.82, 0) end
       local okR, r, t, _, _, pair = pcall(ns.SlotRank, ns, "wfo:" .. self.id)
       if okR and r then ns.TrAdd(GameTooltip, string.format("Rang %d / %d de l'emplacement%s", r, t, pair and " (paire)" or ""), 0.8, 0.8, 0.8) end
-      if ns.IsSimBis and ns:IsSimBis(self.id) then ns.TrAdd(GameTooltip, "Dans le set WoWSims de ta spé", 1, 0.6, 0.24) end
+      local why = ns.BisReason and ns:BisReason(self.id)
+      if why then ns.TrAdd(GameTooltip, "En tête pour ta spé : " .. why, 1, 0.6, 0.24) end
       for _, g in ipairs(x.group or {}) do
         local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[g.class or ""]
         ns.TrAdd2(GameTooltip, ns.ShortName(g.name), string.format("+%.1f (+%.0f %%)", g.gain, g.pct or 0),
@@ -336,7 +337,7 @@ local function itemLine(i, y, x, indent)
   local q = QUALITY[x.d.q or 2] or QUALITY[2]
   b.edge:SetColorTexture(q[1], q[2], q[3], 0.9); b.edge:Show()
   local wish = ns.Wishlist and ns:Wishlist()[x.d.id]
-  local bis = ns.IsSimBis and ns:IsSimBis(x.d.id)
+  local bis = ns.IsRankBis and ns:IsRankBis(x.d.id)
   b.text:SetText(ns:ItemLinkOrName(x.d.id) .. (bis and ("  |cff" .. hex(ACC()) .. "BiS|r") or "") .. (wish and " |cffffd100★|r" or ""))
   if x.gain then b.right:SetText(string.format("|cff%s+%.1f|r  |cff%s%.0f %%|r", GREEN, x.gain, hex(S().muted), x.pct or 0))
   else b.right:SetText("") end

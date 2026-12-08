@@ -1,5 +1,10 @@
 -- Anneaux et bijoux : les deux meilleurs forment la meilleure paire (tous deux 1ers) ; toutes les pièces WoWSims sont 1res
+-- dans les spés classées par la simulation (les autres suivent la majorité des sources : test_bis_consensus.lua)
 dofile("tools/test/wowmock.lua")
+-- Date figée avant l'ouverture des raids : les sets comparés sont ceux d'avant raid
+local T0 = os.time({ year = 2026, month = 12, day = 8, hour = 12 })
+time = function(t) return t and os.time(t) or T0 end
+date = function(f, t) return os.date(f, t or T0) end
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 local BIS = dofile("tools/rank_check/bis.lua")
@@ -11,7 +16,7 @@ for cls, list in pairs(byClass) do
   local ns = LoadAddon("WowForeverOptimizer")
   FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
   for _, b in ipairs(list) do
-    if ns.DBItem(b[4]) then
+    if ns.DBItem(b[4]) and not (ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[b[1]]) then
       local ok, r, _, _, _, pair = pcall(ns.SlotRank, ns, "wfo:" .. b[4], b[1])
       if ok and r then
         total = total + 1

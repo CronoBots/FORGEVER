@@ -337,7 +337,7 @@ topPage = function()
       local d = ns.DBItem(x.id)
       local tags = {}
       if worn[x.id] then tags[#tags + 1] = "|cff40ff40porté|r" end
-      if x.bis then tags[#tags + 1] = "|cffffd100set WoWSims|r" end
+      if x.bis then tags[#tags + 1] = "|cffffd100" .. (ns:BisReason(x.id, key) or "BiS") .. "|r" end
       if wish[x.id] then tags[#tags + 1] = "dans ta liste" end
       list[#list + 1] = { id = x.id,
         sub = (d and ns:SourceText(d) or "") .. (#tags > 0 and ("  ·  " .. table.concat(tags, " · ")) or ""),
