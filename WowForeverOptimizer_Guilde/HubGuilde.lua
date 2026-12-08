@@ -356,7 +356,7 @@ local function dressModel(m, name, rec, mode, unit)
       if g.id and g.id > 0 then pcall(m.TryOn, m, "item:" .. g.id) end
     end
   end
-  if m.SetPortraitZoom then pcall(m.SetPortraitZoom, m, 0) end
+  m.zoom = 0
   if m.SetFacing then pcall(m.SetFacing, m, 0) end
 end
 local function raceIcon(rec)
@@ -382,7 +382,8 @@ local function buildShowcase()
     c.m:EnableMouse(true); c.m:EnableMouseWheel(true)
     c.m:SetScript("OnMouseWheel", function(self, d)
       self.zoom = math.max(0, math.min(0.8, (self.zoom or 0) + d * 0.1))
-      if self.SetPortraitZoom then pcall(self.SetPortraitZoom, self, self.zoom) end
+      if self.zoom <= 0 then self.dressKey = nil; if c.who then ns:ShowHub("guild") end
+      elseif self.SetPortraitZoom then pcall(self.SetPortraitZoom, self, self.zoom) end
     end)
     c.m:SetScript("OnMouseDown", function(self, btn)
       if btn ~= "LeftButton" or not self.GetFacing then return end

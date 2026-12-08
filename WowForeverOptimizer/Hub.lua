@@ -1335,7 +1335,7 @@ local function buildArmory(f)
     -- Double-clic : vue de départ (de face, sans zoom)
     local t = GetTime and GetTime() or 0
     if self.lastUp and t - self.lastUp < 0.35 then
-      self.zoom, self.facing = 0, 0; pcall(self.SetPortraitZoom, self, 0); pcall(self.SetFacing, self, 0)
+      self.zoom, self.facing = 0, 0; pcall(self.SetUnit, self, "player"); pcall(self.SetFacing, self, 0)
     end
     self.lastUp = t
   end)
@@ -1343,7 +1343,9 @@ local function buildArmory(f)
   -- Double-clic : vue de départ
   m:SetScript("OnMouseWheel", function(self, delta)
     self.zoom = math.max(0, math.min(0.7, (self.zoom or 0) + delta * 0.1))
-    pcall(self.SetPortraitZoom, self, self.zoom)
+    -- Revenu à 0 : vue de départ (caméra d'origine, personnage en entier)
+    if self.zoom <= 0 then pcall(self.SetUnit, self, "player"); pcall(self.SetFacing, self, self.facing or 0)
+    else pcall(self.SetPortraitZoom, self, self.zoom) end
   end)
   m:SetScript("OnUpdate", function(self)
     if not self.dragX then return end
@@ -1550,7 +1552,8 @@ local function updateArmory()
     a.model.zoom, a.model.facing = 0, 0
     pcall(a.model.SetFacing, a.model, 0)
   end
-  pcall(a.model.SetPortraitZoom, a.model, a.model.zoom or 0)
+  -- Zoom seulement s'il a été demandé (molette) : SetPortraitZoom passe la caméra en gros plan, même à 0
+  if (a.model.zoom or 0) > 0 then pcall(a.model.SetPortraitZoom, a.model, a.model.zoom) end
   local okP, p = pcall(ns.Progress, ns)
   local st = a.stats
   if st then
