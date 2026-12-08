@@ -331,10 +331,10 @@ function ns:TalentNext(trees)
   return out
 end
 
-function ns:CopyTalentsToPlan()
+function ns:CopyTalentsToPlan(trees)
   local plan = self:TalentPlan()
   wipe(plan)
-  for _, t in ipairs(self:TalentTrees()) do for _, e in ipairs(t.talents) do if e.rank > 0 then plan[key(e)] = e.rank end end end
+  for _, t in ipairs(trees or self:TalentTrees()) do for _, e in ipairs(t.talents) do if e.rank > 0 then plan[key(e)] = e.rank end end end
 end
 
 function ns:ResetTalentPlan() wipe(self:TalentPlan()) end

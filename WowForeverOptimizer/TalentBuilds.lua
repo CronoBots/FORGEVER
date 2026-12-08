@@ -176,6 +176,10 @@ end
 function ns:BuildSequence(build, trees)
   trees = trees or self:TalentTrees()
   local by = findBySpell(trees)
+  -- Talents de l'arbre lu maintenant (rangs à jour), par arbre et nœud : les builds décodés une fois (ForeverDB,
+  -- gardés en cache) pointent vers l'arbre lu à ce moment-là, dont les rangs ne bougent plus
+  local byKey = {}
+  for _, t in ipairs(trees) do for _, e in ipairs(t.talents) do byKey[t.tab .. ":" .. tostring(e.index)] = { t = t, e = e } end end
   local ranks, seq, missing = {}, {}, {}
   local function rankOf(_, e) return ranks[e] or 0 end
   local function legal(x, r)
@@ -194,7 +198,10 @@ function ns:BuildSequence(build, trees)
     local pending = {}
     for _, p in ipairs(build.steps[lvl]) do
       local x
-      if p.e then x = { t = p.t, e = p.e }; p = { p.e.spell, p.rank }
+      if p.e then
+        local fresh = byKey[p.e.tab .. ":" .. tostring(p.e.index)]
+        x = fresh and { t = fresh.t, e = fresh.e } or { t = p.t, e = p.e }
+        p = { p.e.spell, p.rank }
       else x = p[1] and by[p[1]]; if x then x.code = p[3] end end
       if not x then
         missing[p[3] or tostring(p[1])] = true
@@ -280,4 +287,55 @@ end
 
 function ns:ChosenBuildKey()
   return self.db.talentBuild and self.db.talentBuild[ns.charKey or "?"]
+end
+
+-- Build suivi : celui choisi avec « Suivre ce build », sinon celui qui correspond le mieux à tes talents appris
+-- (à égalité : ta spécialisation principale d'abord, dans l'ordre de la liste), jamais simplement le premier
+function ns:FollowedBuild(builds, trees, chosenKey)
+  builds = builds or self:ClassBuilds()
+  if #builds == 0 then return nil, 0 end
+  trees = trees or self:TalentTrees()
+  chosenKey = chosenKey or self:ChosenBuildKey()
+  for _, b in ipairs(builds) do
+    if b.key == chosenKey then
+      local ok, pct = pcall(self.BuildMatch, self, b, trees)
+      return b, ok and pct or 0
+    end
+  end
+  local best, bestPct
+  for _, b in ipairs(builds) do
+    local ok, pct = pcall(self.BuildMatch, self, b, trees)
+    if ok and ns.isNum(pct) and (not bestPct or pct > bestPct + 0.001) then best, bestPct = b, pct end
+  end
+  return best or builds[1], bestPct or 0
+end
+
+-- Plan qui ne tient plus dans tes points (talents changés depuis, ancien build) : remis sur tes talents appris,
+-- avec le build conseillé qui leur correspond (s'il tient dans tes points), sinon tes talents tels quels.
+-- Renvoie true quand le plan a été remis.
+function ns:TalentPlanSync(trees, quiet)
+  trees = trees or self:TalentTrees()
+  if not trees or #trees == 0 then return false end
+  local budget = self:TalentBudget()
+  if self:PlannedTotal(trees) <= budget then return false end
+  -- L'ancien choix ne correspond plus à tes talents : le build qui leur correspond le mieux le remplace
+  if self.db.talentBuild then self.db.talentBuild[ns.charKey or "?"] = nil end
+  local b, pct = self:FollowedBuild(self:ClassBuilds(), trees)
+  local applied
+  if b and pct > 0 then
+    self:ApplyBuild(b)
+    if self:PlannedTotal(trees) <= budget then applied = b end
+  end
+  if not applied then
+    self:CopyTalentsToPlan(trees)
+    if self.db.talentBuild then self.db.talentBuild[ns.charKey or "?"] = nil end
+  end
+  if not quiet and ns.Print then
+    if applied then
+      ns.Print(string.format("Plan de talents remis sur tes talents actuels : %s (%.0f %% déjà en place).", applied.name, pct))
+    else
+      ns.Print("Plan de talents remis sur tes talents actuels.")
+    end
+  end
+  return true
 end

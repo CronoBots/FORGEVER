@@ -1,0 +1,115 @@
+-- Plan de talents périmé (talents changés depuis) : remis sur les talents appris, avec le build conseillé qui leur
+-- correspond ; build suivi par défaut = le plus proche de tes talents, pas le premier de la liste
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
+ns = LoadAddon("WowForeverOptimizer")
+FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local fails = 0
+local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+
+-- Arbre réel du chasseur dans un C_Traits simulé
+local F = dofile("tools/test/fixture_hunter_tree.lua")
+local N, list = {}, {}
+for _, n in ipairs(F.nodes) do
+  local id, max, spell, spec, row, col, name = n[1], n[2], n[3], n[4], n[5], n[6], n[7]
+  N[id] = { ID = id, posX = (spec - 1) * 3600 + (col - 1) * 600, posY = (row - 1) * 600, maxRanks = max, activeRank = 0,
+    entryIDs = { id }, visibleEdges = {}, conditionIDs = F.gates[id] and { id } or {}, _spell = spell, _name = name }
+  list[#list + 1] = id
+end
+for _, ed in ipairs(F.edges) do table.insert(N[ed[1]].visibleEdges, { targetNode = ed[2] }) end
+table.sort(list)
+C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+C_Traits = {
+  GetConfigInfo = function() return { treeIDs = { 1091 } } end,
+  GetTreeNodes = function() return list end,
+  GetNodeInfo = function(_, i) return N[i] end,
+  GetEntryInfo = function(_, e) return { definitionID = e } end,
+  GetDefinitionInfo = function(d) return { spellID = N[d]._spell, overrideName = N[d]._name } end,
+  GetConditionInfo = function(_, c) return { spentAmountRequired = F.gates[c] } end,
+  GetTreeCurrencyInfo = function() return { { quantity = 0, spent = 51 } } end,
+}
+local function learn(target) for _, n in pairs(N) do n.activeRank = 0 end; for e, r in pairs(target) do N[e.index].activeRank = r end end
+local function find(key) for _, b in ipairs(ns:ClassBuilds()) do if b.key == key then return b end end end
+
+local trees = ns:TalentTrees()
+local raid, grp, mm = find("bm-raid"), find("bm-group"), find("mm-group")
+check("builds du chasseur trouvés (raid le plus joué, ForeverDB donjon et raid, Précision)", raid ~= nil and grp ~= nil and mm ~= nil)
+
+-- 0) Builds ForeverDB (décodés une fois, en cache) : comparés aux talents lus maintenant, pas à ceux du décodage
+learn(ns:BuildTarget(grp, trees))
+trees = ns:TalentTrees()
+check("build ForeverDB : talents appris depuis le décodage vus (100 %)", ns:BuildMatch(grp, trees) >= 99.9)
+learn({})
+trees = ns:TalentTrees()
+check("build ForeverDB : talents retirés vus (0 %)", ns:BuildMatch(grp, trees) < 0.1)
+
+-- 1) Cas réel : plan « donjon et raid » (35/16) suivi autrefois, talents appris = build raid le plus joué (31/20/0)
+ns:ApplyBuild(grp)
+local raidTarget = ns:BuildTarget(raid, trees)
+learn(raidTarget)
+trees = ns:TalentTrees()
+check("ancien plan : plus de points que le jeu n'en donne (" .. ns:PlannedTotal(trees) .. " / 51)", ns:PlannedTotal(trees) > ns:TalentBudget())
+CHAT = {}
+local changed = ns:TalentPlanSync(trees)
+trees = ns:TalentTrees()
+check("plan remis", changed == true)
+check("plan = tes talents (51 / 51), plus rien à placer", ns:PlannedTotal(trees) == 51 and #ns:TalentNext(trees) == 0)
+check("build suivi : « raid (le plus joué) », 100 % en place", ns:ChosenBuildKey() == "bm-raid" and ns:BuildMatch(raid, trees) >= 99.9)
+print("  discussion :", CHAT[1])
+check("message dans la discussion", CHAT[1] and CHAT[1]:find("Plan de talents remis sur tes talents actuels", 1, true) ~= nil)
+
+-- 2) Plan qui tient dans les points : rien n'est touché
+CHAT = {}
+check("plan à jour : rien de changé, aucun message", ns:TalentPlanSync(trees) == false and #CHAT == 0)
+
+-- 3) Page Talents : plan affiché = talents, build montré = le plus proche
+ns:ApplyBuild(grp)
+ns.db.talentBuild = nil
+ns:ShowHub("talents")
+local sub = WFOHubFrame.pageSub._text or ""
+print("  page :", sub)
+check("page : « Plan : 51 / 51 », personnage qui suit le plan", sub:find("Plan : 51 / 51", 1, true) ~= nil and sub:find("suit déjà le plan", 1, true) ~= nil)
+ns.db.talentBuild = nil
+local fb, pct = ns:FollowedBuild(ns:ClassBuilds(), ns:TalentTrees())
+check("sans choix : build le plus proche de tes talents (raid), pas le premier de la liste", fb == raid and pct >= 99.9)
+WFOHubFrame.talTab = "builds"
+ns:ShowHub("talents")
+local bsub = WFOHubFrame.pageSub._text or ""
+print("  builds :", (bsub:gsub("\n.*", "")))
+check("onglet « Builds conseillés » : build de tes talents, 100 %, rien en vert ni en rouge", bsub:find(raid.name, 1, true) ~= nil
+  and bsub:find("100 %", 1, true) ~= nil and bsub:find("0 à prendre", 1, true) ~= nil and bsub:find("0 en trop", 1, true) ~= nil)
+WFOHubFrame.talTab = "trees"
+
+-- 4) Talents qui ne suivent aucun build à 100 % : le plan reprend tes talents tels quels
+local moved = {}
+for e, r in pairs(raidTarget) do moved[e] = r end
+local drop
+for e, r in pairs(moved) do if r == 1 and e.tier >= 3 then drop = e; break end end
+if drop then
+  moved[drop] = nil
+  for _, t in ipairs(ns:TalentTrees()) do
+    if t.tab == 3 then
+      for _, e in ipairs(t.talents) do if e.tier == 1 and e.max >= 1 then moved[e] = 1; break end end
+    end
+  end
+end
+learn(moved)
+ns:ApplyBuild(mm)
+trees = ns:TalentTrees()
+ns:TalentPlanSync(trees, true)
+trees = ns:TalentTrees()
+check("talents hors build : plan = talents appris", drop ~= nil and ns:PlannedTotal(trees) == 51 and #ns:TalentNext(trees) == 0)
+
+-- 5) Sauvegarde pour le site : build suivi = le plus proche, plan périmé remis sans message
+learn(raidTarget)
+ns:ApplyBuild(grp)
+ns.db.talentBuild = nil
+CHAT = {}
+ns:WriteSync()
+local line
+for _, v in pairs(WFO_DB.syncChars or {}) do line = v end
+print("  site :", line and line:match("|([^|]*)$") or "?")
+check("site : build de tes talents, 100 %", line and line:find(";100;", 1, true) ~= nil and line:find(raid.name, 1, true) ~= nil)
+check("site : aucun message pendant la sauvegarde", #CHAT == 0)
+
+if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("PLAN DE TALENTS OK") end

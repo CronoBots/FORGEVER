@@ -40,10 +40,10 @@ function ns:BuildExportString()
     local bname, pct, nxt = "", 0, {}
     local okB, builds = pcall(self.ClassBuilds, self)
     if okB and builds and #builds > 0 then
-      local chosen = self.ChosenBuildKey and self:ChosenBuildKey()
-      local b
-      for _, x in ipairs(builds) do if x.key == chosen then b = x end end
-      b = b or builds[1]
+      -- Plan périmé remis sur les talents appris (sans message), puis build suivi : choisi, sinon le plus proche
+      if self.TalentPlanSync then pcall(self.TalentPlanSync, self, trees, true) end
+      local okF, fb = pcall(self.FollowedBuild, self, builds, trees)
+      local b = (okF and fb) or builds[1]
       local okM, p = pcall(self.BuildMatch, self, b, trees)
       pct = okM and p or 0
       bname = b.name .. " " .. (b.split or "")

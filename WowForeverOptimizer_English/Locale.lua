@@ -886,6 +886,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Plafond de toucher"] = "Hit cap",
   ["Plafonds actuels : mêlée"] = "Current caps: melee",
   ["Plan de talents"] = "Talent plan",
+  ["Plan de talents remis sur tes talents actuels"] = "Talent plan reset to your current talents",
   ["Plaques"] = "Plate",
   ["Plus avantageux de le fabriquer"] = "Cheaper to craft it",
   ["Plus tard"] = "Later",

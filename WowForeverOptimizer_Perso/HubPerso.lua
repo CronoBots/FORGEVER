@@ -795,6 +795,8 @@ PAGE_FUNCS.talents = function()
   clearToolbar()
   if #trees == 0 then hub.pageSub:SetText(""); showText("Arbres de talents pas encore reçus. Ouvre la fenêtre des talents du jeu une fois, puis reviens.") return end
   local builds = ns:ClassBuilds()
+  -- Plan qui ne tient plus dans tes points (talents changés depuis) : remis sur tes talents appris
+  if ns.TalentPlanSync then pcall(ns.TalentPlanSync, ns, trees) end
   if hub.talTab ~= "builds" and hub.talTab ~= "order" then hub.talTab = "trees" end
   local n = 0
   n = n + 1; toolButton(n, "Arbres", 80, function() hub.talTab = "trees"; resetScroll(); ns:ShowHub("talents") end, hub.talTab == "trees")
@@ -808,10 +810,8 @@ PAGE_FUNCS.talents = function()
   -- Build conseillé dessiné dans les arbres, comparé à tes talents
   if hub.talTab == "builds" and #builds > 0 then
     clearToolbar()
-    local chosenKey = hub.talBuild or ns:ChosenBuildKey()
-    local cur
-    for _, bd in ipairs(builds) do if bd.key == chosenKey then cur = bd end end
-    cur = cur or builds[1]
+    -- Build montré : celui choisi, sinon celui qui correspond le mieux à tes talents
+    local cur = ns:FollowedBuild(builds, trees, hub.talBuild or ns:ChosenBuildKey()) or builds[1]
     n = 0
     n = n + 1; toolButton(n, "Arbres", 80, function() hub.talTab = "trees"; resetScroll(); ns:ShowHub("talents") end, false)
     n = n + 1; toolButton(n, "Build : " .. cur.name, 220, function(self)
@@ -847,11 +847,8 @@ PAGE_FUNCS.talents = function()
   end
 
   if hub.talTab == "order" then
-    -- Build suivi : celui choisi, sinon le premier conseillé pour ta spécialisation
-    local chosenKey = hub.talBuild or ns:ChosenBuildKey()
-    local cur
-    for _, bd in ipairs(builds) do if bd.key == chosenKey then cur = bd end end
-    cur = cur or builds[1]
+    -- Build suivi : celui choisi, sinon celui qui correspond le mieux à tes talents
+    local cur = ns:FollowedBuild(builds, trees, hub.talBuild or ns:ChosenBuildKey()) or builds[1]
     hub.pageSub:SetText(string.format("%d points à placer (niv. %d). Clic : détail d'un build · « Suivre ce build » remplit ton plan.", budget, UnitLevel("player") or 0))
     list[#list + 1] = { header = "Builds pour ta classe (ta spécialisation en premier)", count = #builds }
     for _, bd in ipairs(builds) do

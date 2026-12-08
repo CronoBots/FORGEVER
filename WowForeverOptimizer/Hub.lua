@@ -1308,6 +1308,9 @@ end
 local ARMORY_UP = 34
 -- Caractéristiques sous le personnage (comme la fiche du jeu) : vert = augmentée par un bonus, rouge = diminuée
 local ARMORY_STATS = { { 1, "Force" }, { 2, "Agilité" }, { 3, "Endurance" }, { 4, "Intelligence" }, { 5, "Esprit" } }
+-- Largeur du personnage / hauteur : le personnage entier tient dans le cadre, tête et pieds compris
+local ARMORY_MODEL_RATIO = 0.6
+ns._ARMORY_MODEL_RATIO = ARMORY_MODEL_RATIO
 local function buildArmory(f)
   local a = CreateFrame("Frame", nil, f.body)
   a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP + ARMORY_UP)
@@ -1333,7 +1336,11 @@ local function buildArmory(f)
   local top = CreateFrame("Frame", nil, box); top:SetAllPoints(); top:SetFrameLevel(a.bg:GetFrameLevel() + 4)
   a.header = text(top, "GameFontNormal", 13, "medium"); a.header:SetPoint("TOP", 0, -10); a.header:SetJustifyH("CENTER")
   local m = CreateFrame("DressUpModel", nil, box)
-  m:SetPoint("TOPLEFT", 4, -40); m:SetPoint("BOTTOMRIGHT", -4, 60)
+  -- Cadre en hauteur, comme la fiche du personnage du jeu : la caméra du jeu règle la taille du personnage sur la
+  -- largeur du cadre, un cadre carré coupait la tête et les pieds (grandes races surtout)
+  local mh = H - 100
+  m:SetPoint("TOP", box, "TOP", 0, -40)
+  m:SetSize(math.floor(mh * ARMORY_MODEL_RATIO), mh)
   m:SetFrameLevel(a.bg:GetFrameLevel() + 4)
   m:EnableMouse(true); pcall(m.EnableMouseWheel, m, true)
   m.facing, m.zoom = 0, 0
@@ -1344,7 +1351,9 @@ local function buildArmory(f)
     -- Double-clic : vue de départ (de face, sans zoom)
     local t = GetTime and GetTime() or 0
     if self.lastUp and t - self.lastUp < 0.35 then
-      self.zoom, self.facing = 0, 0; pcall(self.SetUnit, self, "player"); pcall(self.SetFacing, self, 0)
+      self.zoom, self.facing = 0, 0; pcall(self.SetUnit, self, "player")
+      if self.RefreshCamera then pcall(self.RefreshCamera, self) end
+      pcall(self.SetFacing, self, 0)
     end
     self.lastUp = t
   end)
@@ -1353,7 +1362,10 @@ local function buildArmory(f)
   m:SetScript("OnMouseWheel", function(self, delta)
     self.zoom = math.max(0, math.min(0.7, (self.zoom or 0) + delta * 0.1))
     -- Revenu à 0 : vue de départ (caméra d'origine, personnage en entier)
-    if self.zoom <= 0 then pcall(self.SetUnit, self, "player"); pcall(self.SetFacing, self, self.facing or 0)
+    if self.zoom <= 0 then
+      pcall(self.SetUnit, self, "player")
+      if self.RefreshCamera then pcall(self.RefreshCamera, self) end
+      pcall(self.SetFacing, self, self.facing or 0)
     else pcall(self.SetPortraitZoom, self, self.zoom) end
   end)
   m:SetScript("OnUpdate", function(self)
@@ -1554,16 +1566,21 @@ local function updateArmory()
   local dash = spec:find(" – ", 1, true)
   if dash then spec = spec:sub(dash + #" – ") end
   a.header:SetText(string.format("|cffffd100%s|r  |cffb0b0b0Niveau %d  ·  %s|r", UnitName("player") or "", UnitLevel("player") or 0, spec))
-  pcall(a.model.SetUnit, a.model, "player")
-  if (a.model.zoom or 0) <= 0 and a.model.RefreshCamera then pcall(a.model.RefreshCamera, a.model) end
-  -- Page rouverte : personnage de face, sans zoom (un coup de molette en faisant défiler la page le zoomait)
+  -- Page rouverte : personnage de face, sans zoom (un coup de molette en faisant défiler la page le zoomait),
+  -- remis à zéro AVANT de poser la caméra (sinon le gros plan d'avant restait)
   if hub.armoryReset then
     hub.armoryReset = false
     a.model.zoom, a.model.facing = 0, 0
-    pcall(a.model.SetFacing, a.model, 0)
   end
-  -- Zoom seulement s'il a été demandé (molette) : SetPortraitZoom passe la caméra en gros plan, même à 0
-  if (a.model.zoom or 0) > 0 then pcall(a.model.SetPortraitZoom, a.model, a.model.zoom) end
+  pcall(a.model.SetUnit, a.model, "player")
+  -- Sans zoom : caméra d'origine du jeu (personnage en entier) ; zoom seulement s'il a été demandé (molette) :
+  -- SetPortraitZoom passe la caméra en gros plan, même à 0
+  if (a.model.zoom or 0) <= 0 then
+    if a.model.RefreshCamera then pcall(a.model.RefreshCamera, a.model) end
+  else
+    pcall(a.model.SetPortraitZoom, a.model, a.model.zoom)
+  end
+  pcall(a.model.SetFacing, a.model, a.model.facing or 0)
   local okP, p = pcall(ns.Progress, ns)
   local st = a.stats
   if st then
