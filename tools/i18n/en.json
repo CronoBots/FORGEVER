@@ -1880,5 +1880,18 @@
  "étape": "step",
  "étourdi": "stun",
  "‹ Semaine précédente": "‹ Previous week",
- "► Prochaine étape": "► Next step"
+ "► Prochaine étape": "► Next step",
+ "Liste": "List",
+ "Quadrillage": "Grid",
+ "Quantité": "Quantity",
+ "Maj + clic : lien": "Shift + click: link",
+ "Maj + clic sur un objet : lien": "Shift + click an item: link",
+ "Onglet que le membre qui a ouvert la banque ne peut pas voir": "Tab the member who opened the bank cannot view",
+ "Cet onglet n'est pas visible pour le membre qui a ouvert la banque": "This tab is not viewable by the member who opened the bank",
+ "Pas encore reçu : il arrive à la prochaine ouverture de la banque": "Not received yet: it arrives the next time the bank is opened",
+ "Contenu de cet onglet pas encore reçu : il arrive à la prochaine ouverture de la banque": "This tab's contents have not been received yet: they arrive the next time the bank is opened",
+ "Rangement pas encore connu : il s'affiche dès qu'un membre ouvre la banque de guilde avec la dernière version de l'addon": "Layout not known yet: it appears as soon as a member opens the guild bank with the latest version of the addon",
+ "Les onglets et les cases de la banque, comme dans le jeu": "The bank's tabs and slots, as in the game",
+ "La recherche estompe les autres objets": "Searching dims the other items",
+ "piles": "stacks"
 }

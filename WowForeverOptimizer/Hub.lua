@@ -1886,14 +1886,14 @@ local function build()
   f.attOpen, f.attKind = {}, "all" -- harmonisations : chaînes dépliées, filtre
   f.availWeek = 0 -- disponibilités : semaine affichée (0 = celle-ci)
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
-  f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "content"
+  f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "list"
   f.armoryReset = true
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
   f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
   f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes, f.gOpenT, f.gSpecAll, f.gRole = false, false, false, false, false, {}, false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
-  f.ahVendor, f.board, f.ahSlot, f.ahType = false, false, false, false
+  f.ahVendor, f.board, f.ahSlot, f.ahType, f.bankGrid, f.gbTab = false, false, false, false, false, 1
   f.rareTab, f.rareOpen = "zone", false
   f.talBuild = false
   f.auditToken, f.shots, f.lastShot, f.lastShotT = 0, 0, false, 0
@@ -2782,6 +2782,7 @@ function ns:ShowHub(page)
   for _, c in ipairs(hub.cards) do c:Hide() end
   if hub.grid then hub.grid:Hide() end
   if hub.board then hub.board:Hide() end
+  if hub.bankGrid then hub.bankGrid:Hide() end
   hub.armory:Hide()
   if hub.talGrid then hub.talGrid:Hide() end
   if hub.instView then hub.instView:Hide() end
@@ -2899,6 +2900,8 @@ function ns:RefreshHubItems()
   end
   if hub.page == "gear" then updateArmory()
   elseif hub.detailShown and hub.selData then showDetail(hub.selData) end
+  -- Banque de guilde en quadrillage : liserés de qualité et recherche, une fois les objets chargés
+  if hub.bankGrid and hub.bankGrid:IsShown() and ns._RefreshBankGrid then ns._RefreshBankGrid() end
 end
 
 

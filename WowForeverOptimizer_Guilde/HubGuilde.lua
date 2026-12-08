@@ -1166,69 +1166,257 @@ GUILD_TABS.me = function()
   return list
 end
 
--- Banque de guilde : contenu, historique des dépôts et retraits, bilan par membre
+-- Banque de guilde en quadrillage, comme la fenêtre du jeu (Blizzard_GuildBankUI) : 7 colonnes de 14 cases ; dans
+-- une colonne, cases 1 à 7 de haut en bas à gauche, 8 à 14 à droite. Onglets à droite, comme dans le jeu.
+local GB_CELL, GB_VGAP, GB_SUB, GB_GROUP, GB_TOP, GB_TAB = 40, 5, 6, 12, 30, 34
+local GB_W = 7 * (2 * GB_CELL + GB_SUB) + 6 * GB_GROUP
+local BAG_ICON = "Interface\\Icons\\INV_Misc_Bag_10_Blue"
+local BANK_NOT_SEEN = "La banque de guilde n'est pas encore vue : ouvre-la une fois au banquier de guilde."
+-- Case (1 à 98) → colonne (1 à 7), côté (0 : gauche, 1 : droite) et ligne (0 à 6)
+local function bankCellPos(slot)
+  local g = math.ceil(slot / 14)
+  local idx = slot - (g - 1) * 14
+  return g, idx > 7 and 1 or 0, (idx - 1) % 7
+end
+ns._BankCellPos = bankCellPos
+local function slotItem(L, slot)
+  local v = L and not L.hidden and L.slots and L.slots[slot]
+  local id, cnt = nil, nil
+  if ns.isStr(v) then id, cnt = v:match("^(%d+):(%d+)$") end
+  return tonumber(id), tonumber(cnt)
+end
+local function bankSeen(c)
+  return "Vu le " .. date("%d/%m à %H:%M", c.t or 0) .. " par " .. (c.who and ns.ShortName(c.who) or "toi")
+end
+
+local function buildBankGrid()
+  local f = CreateFrame("Frame", nil, hub.body)
+  f:SetPoint("TOPLEFT", 0, LIST_TOP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -16, 0)
+  f.title = text(f, "GameFontNormal", 14, "bold"); f.title:SetPoint("TOPLEFT", 2, -4); f.title:SetWidth(300); f.title:SetWordWrap(false)
+  f.info = text(f, "GameFontHighlightSmall", 11); f.info:SetPoint("TOPRIGHT", f, "TOPLEFT", GB_W, -6); f.info:SetWidth(GB_W - 310)
+  f.info:SetJustifyH("RIGHT"); f.info:SetWordWrap(false)
+  f.msg = text(f, "GameFontHighlight", 12); f.msg:SetPoint("TOPLEFT", 2, -GB_TOP - 8); f.msg:SetWidth(GB_W - 4)
+  f.cells, f.tabs = {}, {}
+  for s = 1, ns.GBANK_SLOTS or 98 do
+    local g, side, row = bankCellPos(s)
+    local c = CreateFrame("Button", nil, f)
+    c:SetSize(GB_CELL, GB_CELL)
+    c:SetPoint("TOPLEFT", (g - 1) * (2 * GB_CELL + GB_SUB + GB_GROUP) + side * (GB_CELL + GB_SUB), -GB_TOP - row * (GB_CELL + GB_VGAP))
+    c.box = box(c, "BACKGROUND", 4)
+    c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetPoint("TOPLEFT", 2, -2); c.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    c.count = text(c, "GameFontHighlightSmall", 11, "bold"); c.count:SetPoint("BOTTOMRIGHT", -3, 3); c.count:SetWidth(GB_CELL - 4)
+    c.count:SetJustifyH("RIGHT")
+    c:SetScript("OnEnter", function(self)
+      if not self.id then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetHyperlink("item:" .. self.id)
+      if (self.cnt or 1) > 1 then ns.TrAdd(GameTooltip, "Quantité : " .. self.cnt, 1, 1, 1) end
+      ns.TrAdd(GameTooltip, "Maj + clic : lien", 0.5, 0.5, 0.5)
+      GameTooltip:Show()
+    end)
+    c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    c:SetScript("OnClick", function(self)
+      if self.id and IsModifiedClick and IsModifiedClick("CHATLINK") then
+        local _, _, link = itemName(self.id)
+        linkInChat(link)
+      end
+    end)
+    f.cells[s] = c
+  end
+  for i = 1, 8 do
+    local t = CreateFrame("Button", nil, f)
+    t:SetSize(GB_TAB, GB_TAB)
+    t:SetPoint("TOPLEFT", GB_W + 12, -GB_TOP - (i - 1) * (GB_TAB + 5))
+    t.box = box(t, "BACKGROUND", 5)
+    t.icon = t:CreateTexture(nil, "ARTWORK"); t.icon:SetPoint("TOPLEFT", 3, -3); t.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+    t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    t:SetScript("OnEnter", function(self)
+      if not self.L then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      ns.TrAdd(GameTooltip, self.L.name or "", 1, 1, 1)
+      if self.L.hidden then ns.TrAdd(GameTooltip, "Onglet que le membre qui a ouvert la banque ne peut pas voir", 0.75, 0.75, 0.75, true)
+      elseif self.L.missing then ns.TrAdd(GameTooltip, "Pas encore reçu : il arrive à la prochaine ouverture de la banque", 0.75, 0.75, 0.75, true) end
+      GameTooltip:Show()
+    end)
+    t:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    t:SetScript("OnClick", function(self) hub.gbTab = self.idx; ns:ShowHub("guild") end)
+    f.tabs[i] = t
+  end
+  return f
+end
+
+-- Affiche l'onglet choisi : chaque objet dans sa case ; la recherche estompe les autres
+local function showBankGrid(c, q)
+  if not hub.bankGrid then hub.bankGrid = buildBankGrid() end
+  local f, s, a = hub.bankGrid, skin(), accent()
+  for _, r in ipairs(hub.rows) do r:Hide() end
+  hub.free:SetText(""); hub.scroll:Hide()
+  local layout = c.layout or {}
+  local n = math.min(#layout, #f.tabs)
+  hub.gbTab = math.max(1, math.min(hub.gbTab or 1, math.max(1, n)))
+  local L = layout[hub.gbTab]
+  for i, t in ipairs(f.tabs) do
+    local T = i <= n and layout[i] or nil
+    t.L, t.idx = T, i
+    if T then
+      t.icon:SetTexture(T.icon or BAG_ICON)
+      t.icon:SetDesaturated((T.hidden or T.missing) and true or false)
+      t.box:SetColors(s.panel, i == hub.gbTab and a or s.border)
+      t:Show()
+    else t:Hide() end
+  end
+  f.title:SetText(L and L.name or "Banque de guilde"); f.title:SetTextColor(rgb(a))
+  f.info:SetText(bankSeen(c) .. " · " .. ns.MoneyText(c.money or 0)); f.info:SetTextColor(rgb(s.muted))
+  local open = L and not L.hidden and not L.missing
+  local hits = 0
+  for slot, cell in ipairs(f.cells) do
+    local id, cnt = slotItem(open and L or nil, slot)
+    cell.id, cell.cnt = id, cnt
+    if id then
+      local name, quality = itemName(id)
+      local hit = q == "" or (name ~= nil and ns.Fold(name):find(q, 1, true) ~= nil)
+      if hit then hits = hits + 1 end
+      cell.icon:SetTexture(itemIcon(id)); cell.icon:SetAlpha(hit and 1 or 0.15); cell.icon:Show()
+      cell.count:SetText((cnt and cnt > 1) and tostring(cnt) or ""); cell.count:SetAlpha(hit and 1 or 0.3)
+      local qc = quality and quality >= 2 and QCOLOR[quality]
+      cell.box:SetColors(s.panel, (hit and qc) or s.border)
+    else
+      cell.icon:Hide(); cell.count:SetText("")
+      cell.box:SetColors(s.panel, s.border, 0.55)
+    end
+    cell:SetShown(open and true or false)
+  end
+  local msg = ""
+  if not L then msg = "Rangement pas encore connu : il s'affiche dès qu'un membre ouvre la banque de guilde avec la dernière version de l'addon."
+  elseif L.hidden then msg = "Cet onglet n'est pas visible pour le membre qui a ouvert la banque."
+  elseif L.missing then msg = "Contenu de cet onglet pas encore reçu : il arrive à la prochaine ouverture de la banque." end
+  f.msg:SetText(msg); f.msg:SetTextColor(rgb(s.muted))
+  local sb = hub.searchBox
+  if sb and sb.count then
+    sb.count:SetText(q ~= "" and (hits == 0 and "aucun résultat" or (hits .. " résultat" .. (hits > 1 and "s" or ""))) or "")
+  end
+  f:Show()
+end
+
+ns._RefreshBankGrid = function()
+  local c = ns:GBank().contents["Banque de guilde"]
+  if c then showBankGrid(c, hub.query and ns.Fold(hub.query) or "") end
+end
+
+-- Copie sans rangement (envoyée par une version plus ancienne de l'addon) : objets rangés par catégorie
+local function bankByCategory(b, q, list)
+  local merged = {}
+  for src, c in pairs(b.contents) do
+    for id, n in pairs(c.items or {}) do
+      local m = merged[id] or { n = 0, where = {} }
+      m.n = m.n + n; m.where[#m.where + 1] = src
+      merged[id] = m
+    end
+    list[#list + 1] = { title = src, quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_10_Blue",
+      sub = "Vu le " .. date("%d/%m à %H:%M", c.t or 0) .. " par " .. (c.who and ns.ShortName(c.who) or "toi")
+        , tip = "Mise à jour à chaque ouverture de la banque par un membre qui a l'addon.", right = ns.MoneyText(c.money or 0) }
+  end
+  local ids = {}
+  for id, m in pairs(merged) do
+    local name = itemName(id) or ""
+    if q == "" or ns.Fold(name):find(q, 1, true) then ids[#ids + 1] = { id = id, m = m, name = name } end
+  end
+  -- Rangé par catégorie, comme on cherche dans une banque : consommables, composants, recettes, équipement, divers ;
+  -- dans chaque catégorie par ordre alphabétique. Sous-ligne : le type précis (Potion, Tissu, Plaques…).
+  local CATS = {
+    { key = "cons", label = "Consommables", classes = { [0] = true } },
+    { key = "mat", label = "Composants d'artisanat", classes = { [7] = true, [5] = true, [3] = true } },
+    { key = "rec", label = "Recettes et patrons", classes = { [9] = true } },
+    { key = "gear", label = "Équipement", classes = { [2] = true, [4] = true } },
+    { key = "quest", label = "Objets de quête", classes = { [12] = true } },
+    { key = "misc", label = "Divers", classes = {} },
+  }
+  local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  local byCat = {}
+  for _, x in ipairs(ids) do
+    local okI, _, _, isub, _, _, classID = false, nil, nil, nil, nil, nil, nil
+    if GetInstant then okI, _, _, isub, _, _, classID = pcall(GetInstant, x.id) end
+    local cat = "misc"
+    if okI then for _, c in ipairs(CATS) do if c.classes[classID] then cat = c.key end end end
+    x.subType = okI and ns.isStr(isub) and isub ~= "" and isub or nil
+    byCat[cat] = byCat[cat] or {}
+    table.insert(byCat[cat], x)
+  end
+  for _, c in ipairs(CATS) do
+    local l = byCat[c.key]
+    if l and #l > 0 then
+      table.sort(l, function(a, d)
+        if (a.name ~= "") ~= (d.name ~= "") then return a.name ~= "" end
+        if a.name ~= d.name then return a.name < d.name end
+        return a.id < d.id
+      end)
+      list[#list + 1] = { header = c.label, count = #l }
+      for _, x in ipairs(l) do
+        -- Provenance seulement si elle apprend quelque chose (pas « Banque de guilde » sur chaque ligne)
+        local w = x.m.where or {}
+        local only = #w == 1 and w[1] == "Banque de guilde"
+        local where = (not only and #w > 0) and table.concat(w, ", ") or nil
+        list[#list + 1] = { id = x.id, sub = (x.subType and where) and (x.subType .. " · " .. where) or x.subType or where, right = "×" .. x.m.n }
+      end
+    end
+  end
+  return list, BANK_NOT_SEEN
+end
+
+-- Banque de guilde : contenu (liste dans l'ordre des cases, ou quadrillage comme dans le jeu), historique des dépôts
+-- et retraits, bilan par membre
 GUILD_TABS.bank = function()
   local b = ns:GBank()
   local list = {}
   local q = hub.query and ns.Fold(hub.query) or ""
-  local view = hub.gbView or "content"
-  if view == "content" then
-    local merged = {}
-    for src, c in pairs(b.contents) do
-      for id, n in pairs(c.items or {}) do
-        local m = merged[id] or { n = 0, where = {} }
-        m.n = m.n + n; m.where[#m.where + 1] = src
-        merged[id] = m
-      end
-      list[#list + 1] = { title = src, quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_10_Blue",
-        sub = "Vu le " .. date("%d/%m à %H:%M", c.t or 0) .. " par " .. (c.who and ns.ShortName(c.who) or "toi")
-          , tip = "Mise à jour à chaque ouverture de la banque par un membre qui a l'addon.", right = ns.MoneyText(c.money or 0) }
-    end
-    local ids = {}
-    for id, m in pairs(merged) do
-      local name = itemName(id) or ""
-      if q == "" or ns.Fold(name):find(q, 1, true) then ids[#ids + 1] = { id = id, m = m, name = name } end
-    end
-    -- Rangé par catégorie, comme on cherche dans une banque : consommables, composants, recettes, équipement, divers ;
-    -- dans chaque catégorie par ordre alphabétique. Sous-ligne : le type précis (Potion, Tissu, Plaques…).
-    local CATS = {
-      { key = "cons", label = "Consommables", classes = { [0] = true } },
-      { key = "mat", label = "Composants d'artisanat", classes = { [7] = true, [5] = true, [3] = true } },
-      { key = "rec", label = "Recettes et patrons", classes = { [9] = true } },
-      { key = "gear", label = "Équipement", classes = { [2] = true, [4] = true } },
-      { key = "quest", label = "Objets de quête", classes = { [12] = true } },
-      { key = "misc", label = "Divers", classes = {} },
-    }
+  local view = hub.gbView or "list"
+  if view == "content" then view = "list" end
+  local c = b.contents["Banque de guilde"]
+  if view == "grid" then
+    if not c then return list, BANK_NOT_SEEN end
+    showBankGrid(c, q)
+    return nil, "BOARD"
+  elseif view == "list" then
+    if not (c and c.layout and #c.layout > 0) then return bankByCategory(b, q, list) end
+    list[#list + 1] = { title = "Banque de guilde", quality = 1, icon = BAG_ICON, sub = bankSeen(c),
+      tip = "Mise à jour à chaque ouverture de la banque par un membre qui a l'addon.", right = ns.MoneyText(c.money or 0) }
+    -- Onglet par onglet, dans l'ordre des cases du jeu (colonne par colonne) ; un même objet sur une seule ligne,
+    -- à la place de sa première case, avec le total de ses piles
     local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
-    local byCat = {}
-    for _, x in ipairs(ids) do
-      local okI, _, _, isub, _, _, classID = false, nil, nil, nil, nil, nil, nil
-      if GetInstant then okI, _, _, isub, _, _, classID = pcall(GetInstant, x.id) end
-      local cat = "misc"
-      if okI then for _, c in ipairs(CATS) do if c.classes[classID] then cat = c.key end end end
-      x.subType = okI and ns.isStr(isub) and isub ~= "" and isub or nil
-      byCat[cat] = byCat[cat] or {}
-      table.insert(byCat[cat], x)
-    end
-    for _, c in ipairs(CATS) do
-      local l = byCat[c.key]
-      if l and #l > 0 then
-        table.sort(l, function(a, d)
-          if (a.name ~= "") ~= (d.name ~= "") then return a.name ~= "" end
-          if a.name ~= d.name then return a.name < d.name end
-          return a.id < d.id
-        end)
-        list[#list + 1] = { header = c.label, count = #l }
-        for _, x in ipairs(l) do
-          -- Provenance seulement si elle apprend quelque chose (pas « Banque de guilde » sur chaque ligne)
-          local w = x.m.where or {}
-          local only = #w == 1 and w[1] == "Banque de guilde"
-          local where = (not only and #w > 0) and table.concat(w, ", ") or nil
-          list[#list + 1] = { id = x.id, sub = (x.subType and where) and (x.subType .. " · " .. where) or x.subType or where, right = "×" .. x.m.n }
+    for _, L in ipairs(c.layout) do
+      local rows, seen = {}, {}
+      for slot = 1, ns.GBANK_SLOTS or 98 do
+        local id, cnt = slotItem(L, slot)
+        if id then
+          local r = seen[id]
+          if r == nil then
+            local name = itemName(id) or ""
+            r = (q == "" or ns.Fold(name):find(q, 1, true)) and { id = id, n = 0, stacks = 0 } or false
+            seen[id] = r
+            if r then rows[#rows + 1] = r end
+          end
+          if r then r.n = r.n + (cnt or 1); r.stacks = r.stacks + 1 end
+        end
+      end
+      if #rows > 0 or (q == "" and (L.hidden or L.missing)) then
+        list[#list + 1] = { header = L.name, count = #rows }
+        if L.hidden or L.missing then
+          list[#list + 1] = { title = L.hidden and "Onglet que le membre qui a ouvert la banque ne peut pas voir"
+            or "Pas encore reçu : il arrive à la prochaine ouverture de la banque", quality = 0, icon = L.icon or BAG_ICON }
+        end
+        for _, r in ipairs(rows) do
+          local sub
+          if GetInstant then
+            local okI, _, _, isub = pcall(GetInstant, r.id)
+            sub = okI and ns.isStr(isub) and isub ~= "" and isub or nil
+          end
+          if r.stacks > 1 then sub = (sub and (sub .. " · ") or "") .. r.stacks .. " piles" end
+          list[#list + 1] = { id = r.id, sub = sub, right = "×" .. r.n }
         end
       end
     end
-    return list, "La banque de guilde n'est pas encore vue : ouvre-la une fois au banquier de guilde."
+    return list, BANK_NOT_SEEN
   elseif view == "members" then
     for _, r in ipairs(ns:GuildBankTotals()) do
       if q == "" or ns.Fold(r.who):find(q, 1, true) then
@@ -1359,8 +1547,9 @@ PAGE_FUNCS.guild = function()
       editPopup("WFO_GUILD_TASK", "Nouvelle tâche : ce qu'il faut faire et l'objectif\nEx. : Farmer [Lotus noir] 40  (maj-clic sur un objet pour le lier)", function(t) ns:GuildCreateTask(t) end)
     end) end
   elseif tab == "bank" then
-    for i, v in ipairs({ { "content", "Contenu" }, { "log", "Historique" }, { "members", "Par membre" } }) do
-      toolButton(x + i, v[2], 80, function() hub.gbView = v[1]; resetScroll(); ns:ShowHub("guild") end, (hub.gbView or "content") == v[1])
+    local cur = (hub.gbView == nil or hub.gbView == "content") and "list" or hub.gbView
+    for i, v in ipairs({ { "list", "Liste" }, { "grid", "Quadrillage" }, { "log", "Historique" }, { "members", "Par membre" } }) do
+      toolButton(x + i, v[2], 80, function() hub.gbView = v[1]; resetScroll(); ns:ShowHub("guild") end, cur == v[1])
     end
   elseif tab == "me" then
     local rec = ns:UpdateMyRecord()
@@ -1384,7 +1573,8 @@ PAGE_FUNCS.guild = function()
       classes = hub.gRole and "Membres ayant choisi ce rôle dans « Ma fiche ». Clic sur une classe : ses personnages."
         or "Personnages par classe. Clic sur une classe : ses personnages, en ligne d'abord.",
       tasks = "Tâches publiées par les officiers. Clic sur une tâche : indiquer ta contribution.",
-      bank = "Contenu et journal de la banque de guilde. Tes sacs et ta banque personnelle restent privés." })[tab] or "")
+      bank = (hub.gbView == "grid") and "Les onglets et les cases de la banque, comme dans le jeu. Maj + clic sur un objet : lien. La recherche estompe les autres objets."
+        or "Contenu et journal de la banque de guilde. Tes sacs et ta banque personnelle restent privés." })[tab] or "")
   end
   if not GUILD_TABS[tab] then hub.gtab, tab = "overview", "overview" end
   local fn = (tab == "events" and hub.gEvView == "avail") and GUILD_TABS.avail

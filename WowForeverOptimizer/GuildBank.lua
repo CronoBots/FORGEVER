@@ -107,27 +107,40 @@ function ns:ReadGuildBankLogs()
   return mergeGameLog(entries)
 end
 
+-- Rangement de la banque : 98 cases par onglet, comme la fenêtre du jeu (Blizzard_GuildBankUI : 7 colonnes de
+-- 14 cases ; dans une colonne, cases 1 à 7 de haut en bas à gauche, 8 à 14 à droite)
+local SLOTS = 98
+ns.GBANK_SLOTS = SLOTS
+
 function ns:ReadGuildBankContents()
   if not hasGuildBank() then return end
   local items = {}
   local tabs = GetNumGuildBankTabs() or 0
-  local names = {}
+  local names, layout = {}, {}
   for tab = 1, tabs do
-    local okT, name, _, viewable = pcall(GetGuildBankTabInfo, tab)
-    names[tab] = okT and name or ("Onglet " .. tab)
+    local okT, name, icon, viewable = pcall(GetGuildBankTabInfo, tab)
+    names[tab] = okT and ns.isStr(name) and name ~= "" and name or ("Onglet " .. tab)
+    -- Chaque onglet : son nom, son icône et ce que contient chaque case (« objet:quantité »)
+    local L = { name = names[tab], icon = okT and tonumber(icon) or nil, slots = {} }
     if not okT or viewable ~= false then
-      for slot = 1, (MAX_GUILDBANK_SLOTS_PER_TAB or 98) do
+      for slot = 1, SLOTS do
         local link = GetGuildBankItemLink(tab, slot)
         local id = itemIdOf(link)
         if id then
           local _, count = GetGuildBankItemInfo(tab, slot)
-          items[id] = (items[id] or 0) + (tonumber(count) or 1)
+          count = tonumber(count) or 1
+          items[id] = (items[id] or 0) + count
+          L.slots[slot] = id .. ":" .. count
         end
       end
+    else
+      L.hidden = true
     end
+    layout[tab] = L
   end
   local b = self:GBank()
-  b.contents["Banque de guilde"] = { items = items, money = GetGuildBankMoney and GetGuildBankMoney() or 0, t = time(), tabs = names }
+  b.contents["Banque de guilde"] = { items = items, money = GetGuildBankMoney and GetGuildBankMoney() or 0, t = time(), tabs = names,
+    layout = layout }
   -- Partagé avec la guilde : chacun voit le contenu vu en dernier par n'importe quel membre
   self:ShareGuildBank()
 end
@@ -135,9 +148,25 @@ end
 ---------------------------------------------------------------------------
 -- Partage du contenu entre membres (canal caché de la guilde) : t^or^id:n,id:n,…
 -- Chacun garde la copie la plus récente, avec le nom de celui qui l'a vue.
+-- Rangement (3.9.3) : un message « G » par onglet, après le « K » : onglet^nb d'onglets^t^nom^icône^case.objet.qté,…
+-- (« x » : onglet que celui qui a ouvert la banque ne peut pas voir). Ignoré par les versions plus anciennes.
 ---------------------------------------------------------------------------
 local MAX_IDS = 700
+local MAX_TABS = 8
 local shareTimer, lastShared = false, 0
+local function cleanName(s) return (tostring(s or ""):gsub("[%^~|%c,;]", ""):sub(1, 40)) end
+local function encodeTab(c, tab, L, n)
+  local parts = {}
+  if L.hidden then parts[1] = "x" else
+    for slot = 1, SLOTS do
+      local v = L.slots and L.slots[slot]
+      local id, cnt
+      if ns.isStr(v) then id, cnt = v:match("^(%d+):(%d+)$") end
+      if id and cnt then parts[#parts + 1] = slot .. "." .. id .. "." .. cnt end
+    end
+  end
+  return table.concat({ tab, n, math.floor(c.t or 0), cleanName(L.name), tonumber(L.icon) or "", table.concat(parts, ",") }, "^")
+end
 local function encodeContents(c)
   local parts = {}
   for id, n in pairs(c.items or {}) do
@@ -147,6 +176,12 @@ local function encodeContents(c)
   table.sort(parts)
   return math.floor(c.t or 0) .. "^" .. math.floor(c.money or 0) .. "^" .. table.concat(parts, ",")
 end
+-- Contenu (lu par toutes les versions) puis rangement, onglet par onglet
+local function sendContents(c)
+  ns._guildSend("K", encodeContents(c))
+  local n = math.min(#(c.layout or {}), MAX_TABS)
+  for tab = 1, n do ns._guildSend("G", encodeTab(c, tab, c.layout[tab], n)) end
+end
 -- Envoi groupé : quelques secondes après la dernière modification, au plus une fois par minute
 function ns:ShareGuildBank()
   if not (ns._guildSend and IsInGuild and IsInGuild()) or shareTimer then return end
@@ -155,16 +190,26 @@ function ns:ShareGuildBank()
   C_Timer.After(wait, function()
     shareTimer, lastShared = false, GetTime()
     local c = ns:GBank().contents["Banque de guilde"]
-    if c and not c.who then ns._guildSend("K", encodeContents(c)) end
+    if c and not c.who then sendContents(c) end
   end)
 end
--- Quelqu'un arrive : on lui renvoie le contenu, seulement si on l'a vu soi-même depuis moins de 7 jours
--- Quelqu'un arrive : contenu vu soi-même dans les 7 derniers jours, sauf si un autre membre vient de
--- renvoyer un contenu au moins aussi récent (depuis « since »)
-function ns:GuildBankResend(since)
+-- Quelqu'un arrive : contenu vu soi-même dans les 7 derniers jours, sauf si l'arrivant a déjà cette copie
+-- (« known » : heure de la sienne) ou si un autre membre vient de renvoyer une copie au moins aussi récente
+-- (depuis « since »)
+function ns:GuildBankResend(since, known)
   local c = self:GBank().contents["Banque de guilde"]
-  if since and ns.GuildHeardSince and c and ns.GuildHeardSince("K", "bank", c.t, since) then return end
-  if c and not c.who and (c.t or 0) > time() - 7 * 86400 and ns._guildSend then ns._guildSend("K", encodeContents(c)) end
+  if not c or c.who or (c.t or 0) <= time() - 7 * 86400 or not ns._guildSend then return end
+  if known and known >= (c.t or 0) then return end
+  if since and ns.GuildHeardSince and ns.GuildHeardSince("K", "bank", c.t, since) then return end
+  sendContents(c)
+end
+-- Heure de la copie qu'on a (envoyée dans la demande « Q » : on ne reçoit la banque que si elle a changé).
+-- Rangement incomplet (un message d'onglet perdu) : 0, pour qu'il soit renvoyé.
+function ns:GuildBankKnownTime()
+  local c = self.db and self:GBank().contents["Banque de guilde"]
+  if not c then return 0 end
+  for _, L in ipairs(c.layout or {}) do if L.missing then return 0 end end
+  return math.floor(c.t or 0)
 end
 -- Réception : gardée si plus récente que la nôtre ; objets et quantités vérifiés
 function ns:GuildBankMessage(sender, payload)
@@ -183,6 +228,29 @@ function ns:GuildBankMessage(sender, payload)
     if id > 0 and id < 10000000 and c > 0 and c < 1000000 then items[id] = c end
   end
   b.contents["Banque de guilde"] = { items = items, money = math.floor(money), t = t, who = ns.GuildClean and ns.GuildClean(sender, 60) or sender }
+end
+-- Rangement d'un onglet : accepté pour la copie de même heure (le « K » qui le précède), cases et objets vérifiés
+function ns:GuildBankTabMessage(sender, payload)
+  local tab, n, t, name, icon, list = strsplit("^", payload)
+  tab, n, t = tonumber(tab), tonumber(n), tonumber(t)
+  if not (tab and n and t and list) or n < 1 or n > MAX_TABS or tab < 1 or tab > n or tab ~= math.floor(tab) then return end
+  local c = self:GBank().contents["Banque de guilde"]
+  if not c or math.floor(c.t or 0) ~= t then return end
+  c.layout = c.layout or {}
+  for k = n + 1, #c.layout do c.layout[k] = nil end
+  local L = { name = cleanName(name) ~= "" and cleanName(name) or ("Onglet " .. tab), icon = tonumber(icon), slots = {} }
+  if list == "x" then L.hidden = true else
+    local k = 0
+    for slot, id, cnt in list:gmatch("(%d+)%.(%d+)%.(%d+)") do
+      slot, id, cnt = tonumber(slot), tonumber(id), tonumber(cnt)
+      k = k + 1
+      if k > SLOTS then break end
+      if slot >= 1 and slot <= SLOTS and id > 0 and id < 10000000 and cnt > 0 and cnt < 1000000 then L.slots[slot] = id .. ":" .. cnt end
+    end
+  end
+  c.layout[tab] = L
+  -- Onglets encore absents (message perdu) : vides en attendant, pour garder la numérotation
+  for k = 1, n do c.layout[k] = c.layout[k] or { name = "Onglet " .. k, slots = {}, missing = true } end
 end
 
 function ns:QueryGuildBank()

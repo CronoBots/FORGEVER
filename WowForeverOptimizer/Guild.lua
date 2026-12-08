@@ -1307,6 +1307,9 @@ local function handle(sender, kind, payload)
   elseif kind == "K" and ns.GuildBankMessage then
     -- Contenu de la banque de guilde vu par un membre
     pcall(ns.GuildBankMessage, ns, sender, payload)
+  elseif kind == "G" and ns.GuildBankTabMessage then
+    -- Rangement d'un onglet de la banque (case par case), juste après le contenu
+    pcall(ns.GuildBankTabMessage, ns, sender, payload)
   elseif kind == "X" and ns.GuildErrorMessage then
     -- Rapport d'erreur d'un membre : gardé pour le développeur, rien d'affiché
     pcall(ns.GuildErrorMessage, ns, sender, payload)
@@ -1349,8 +1352,11 @@ local function handle(sender, kind, payload)
     end
   elseif kind == "Q" then
     -- Arrivant d'une version d'avant 3.9.3 (demande vide) : il attend toutes nos recettes. Les versions
-    -- récentes (« 2 ») comparent les empreintes de nos fiches et ne demandent (« W ») que les listes qui leur manquent.
+    -- récentes (« 2^heure de sa copie de la banque ») comparent les empreintes de nos fiches et ne demandent (« W »)
+    -- que les listes qui leur manquent ; la banque ne leur est renvoyée que si leur copie est plus ancienne.
     if payload == "" then ns._qFull = true end
+    local known = tonumber((select(2, strsplit("^", payload)))) or 0
+    ns._qBankT = math.min(ns._qBankT or math.huge, known)
     -- Plusieurs arrivées rapprochées : une seule réponse groupée (au plus une toutes les 30 s), jamais aucune.
     -- Une demande reçue pendant l'attente est servie par la réponse déjà prévue.
     if ns._qPending then return end
@@ -1361,8 +1367,8 @@ local function handle(sender, kind, payload)
     -- le maître de guilde renvoie le rang des officiers
     C_Timer.After(wait, function()
     ns._qPending, ns._lastQ = false, GetTime()
-    local full = ns._qFull
-    ns._qFull = nil
+    local full, bankT = ns._qFull, ns._qBankT
+    ns._qFull, ns._qBankT = nil, nil
     ns:GuildBroadcastMe(2 + math.random() * 6, full)
     -- Données communes : après un délai tiré au hasard, et seulement ce qu'aucun autre membre n'a déjà renvoyé
     C_Timer.After(3 + math.random() * 12, function()
@@ -1376,7 +1382,7 @@ local function handle(sender, kind, payload)
         if s and (e.date or 0) > t0 - 3600 then send("S", e.id .. "^" .. s.st .. "^" .. (s.role or "D") .. "^" .. (s.char or me()) .. "^" .. (s.t or 0)) end
       end
       if ns.GuildTasksResend then pcall(ns.GuildTasksResend, ns, d, qT) end
-      if ns.GuildBankResend then pcall(ns.GuildBankResend, ns, qT) end
+      if ns.GuildBankResend then pcall(ns.GuildBankResend, ns, qT, bankT ~= math.huge and bankT or 0) end
     end)
     end)
   end
@@ -1418,8 +1424,9 @@ function ns:GuildInit()
   C_Timer.After(8, function()
     if not guildName() then return end
     self:UpdateMyRecord()
-    -- « 2 » : on sait comparer les empreintes de recettes (les versions plus anciennes ignorent ce contenu)
-    send("Q", "2")
+    -- « 2 » : on sait comparer les empreintes de recettes ; puis l'heure de notre copie de la banque
+    -- (les versions plus anciennes ignorent ce contenu)
+    send("Q", "2^" .. (ns.GuildBankKnownTime and ns:GuildBankKnownTime() or 0))
     self:GuildBroadcastMe(1)
     self:QueryGuildTradeSkills()
   end)
