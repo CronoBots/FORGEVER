@@ -9,7 +9,6 @@ move-folders:
 
 ignore:
   - docs
-  - supabase
   - tools
   - README.md
   - .github

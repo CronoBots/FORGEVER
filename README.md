@@ -1,13 +1,8 @@
 # Forever Optimizer
 
-Deux parties pour **World of Warcraft: Forever** :
+Addon pour **World of Warcraft: Forever**, en quatre dossiers livrés ensemble : **`WowForeverOptimizer/`** (la base : données, calculs, réglages, partage avec la guilde), **`WowForeverOptimizer_Perso/`** (« Mon personnage » : infobulles, améliorations, HV, talents…), **`WowForeverOptimizer_Guilde/`** (« Guilde ») et **`WowForeverOptimizer_English/`** (interface en anglais).
 
-- **L'addon en jeu**, en trois dossiers livrés ensemble : **`WowForeverOptimizer/`** (la base : données, calculs, réglages, partage avec la guilde), **`WowForeverOptimizer_Perso/`** (« Mon personnage » : infobulles, améliorations, HV, talents…) et **`WowForeverOptimizer_Guilde/`** (« Guilde »).
-- **`docs/`** : l'ancien site compagnon est fermé. Il n'en reste que l'avis de fermeture et la dernière version du synchroniseur Windows, qui se retire d'elle-même des PC où il était installé.
-- **`supabase/functions/`** : les synchros, qui tournent dans Supabase.
-  - `wowforever-sync-sources` (chaque jour) : objets et disponibilité tirés des fichiers du jeu, via la base open source [WoWSims Forever](https://github.com/wowsims/forever). La phase de chaque objet est déduite de ses sources (butin, quêtes, artisanat, vendeurs, réputation).
-  - `wowforever-sync-items` (en continu) : API officielle Blizzard (`static-forever-eu`), pour les noms français, les effets et la liaison. La clé API reste dans les secrets Supabase et n'apparaît jamais dans ce repo.
-  - Pourquoi pas l'API Blizzard seule : son build (1.60.1.70399) est en retard sur le jeu, environ la moitié des objets y manquent, et son Journal d'aventure, qui listerait le contenu ouvert, est vide.
+L'ancien site compagnon et ses synchros Supabase sont fermés (décembre 2026). Il ne reste dans **`docs/`** que l'avis de fermeture et la dernière version du synchroniseur Windows, qui se retire d'elle-même des PC où il était installé.
 
 ---
 

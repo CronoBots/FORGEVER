@@ -1,6 +1,7 @@
 local ADDON, ns = ...
 
--- Bonus d'ensemble chiffrables de WoW Forever, générés depuis la base WOWFOREVER (Supabase) :
+-- Bonus d'ensemble chiffrables de WoW Forever, générés une fois depuis l'ancienne base du site (Supabase, supprimée
+-- en décembre 2026 ; ce fichier est désormais la référence) :
 --   pièces = fichiers du jeu (via WoWSims Forever) ;
 --   bonus = sorts que le jeu attache à chaque palier (ItemSetSpell) et leur valeur exacte (SpellEffect),
 --   build 1.60.1.71309, contrôlés contre le texte officiel de l'API Blizzard (static-forever-eu) ;
