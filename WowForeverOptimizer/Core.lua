@@ -7,8 +7,114 @@ local GetDetailedILvlF = C_Item_.GetDetailedItemLevelInfo or GetDetailedItemLeve
 local GetItemInfoF = C_Item_.GetItemInfo or GetItemInfo
 local pairs, ipairs, type, pcall, tonumber, max, min = pairs, ipairs, type, pcall, tonumber, math.max, math.min
 
+---------------------------------------------------------------------------
+-- Langue : français par défaut ; anglais quand le module « Forever Optimizer · English »
+-- (WowForeverOptimizer_English) est coché dans la liste des addons. Ce module, chargé avant la base, remplit
+-- WFO_LOCALE.phrases : expression française → anglais officiel du jeu. La traduction se fait à l'affichage
+-- (textes de la fenêtre, infobulles, chat) : les calculs et les comparaisons gardent les textes d'origine.
+---------------------------------------------------------------------------
+local PHRASES = type(WFO_LOCALE) == "table" and type(WFO_LOCALE.phrases) == "table" and WFO_LOCALE.phrases or nil
+ns.LANG = PHRASES and "en" or "fr"
+do
+  local index = {}      -- premier mot → { { fr, en }, … } du plus long au plus court
+  local memo, memoN = {}, 0
+  if PHRASES then
+    -- Même expression en début de phrase ou au milieu : variante avec l'initiale en majuscule / minuscule
+    local all = {}
+    for fr, en in pairs(PHRASES) do
+      if type(fr) == "string" and type(en) == "string" then
+        all[fr] = en
+        local f1, e1 = fr:sub(1, 1), en:sub(1, 1)
+        local alt = f1:match("%u") and (f1:lower() .. fr:sub(2)) or (f1:match("%l") and (f1:upper() .. fr:sub(2)))
+        if alt and PHRASES[alt] == nil then
+          all[alt] = f1:match("%u") and (e1:lower() .. en:sub(2)) or (e1:upper() .. en:sub(2))
+        end
+      end
+    end
+    for fr, en in pairs(all) do
+      local w = fr:match("^[%w\128-\255]+")
+      if w then
+        index[w] = index[w] or {}
+        table.insert(index[w], { fr, en })
+      end
+    end
+    for _, l in pairs(index) do table.sort(l, function(a, b) return #a[1] > #b[1] end) end
+  end
+  local function wordByte(b) return b and (b >= 128 or (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)) end
+  -- Texte simple (sans codes) : à chaque début de mot, l'expression connue la plus longue est remplacée
+  local function plain(s)
+    local out, i, n = {}, 1, #s
+    while i <= n do
+      local ws, we = s:find("[%w\128-\255]+", i)
+      if not ws then out[#out + 1] = s:sub(i); break end
+      if ws > i then out[#out + 1] = s:sub(i, ws - 1) end
+      local hit
+      for _, c in ipairs(index[s:sub(ws, we)] or {}) do
+        local k = c[1]
+        if s:sub(ws, ws + #k - 1) == k and not wordByte(s:byte(ws + #k)) then hit = c; break end
+      end
+      if hit then out[#out + 1] = hit[2]; i = ws + #hit[1]
+      else out[#out + 1] = s:sub(ws, we); i = we + 1 end
+    end
+    return table.concat(out)
+  end
+  -- Nom anglais d'un objet dans un lien affiché (le lien reste un vrai lien, seul le texte montré change)
+  local function linkText(id, shown)
+    local en = ns.ITEMS_NAME and ns.ITEMS_NAME[tonumber(id) or 0]
+    return en and ("[" .. en .. "]") or shown
+  end
+  function ns.Tr(s)
+    if not PHRASES or type(s) ~= "string" or s == "" then return s end
+    local m = memo[s]
+    if m then return m end
+    local out, i, n = {}, 1, #s
+    while i <= n do
+      -- Codes protégés : liens (|H…|h…|h), textures (|T…|t), couleurs (|cff…, |r), retours (|n)
+      local cs = s:find("|", i, true)
+      if not cs then out[#out + 1] = plain(s:sub(i)); break end
+      if cs > i then out[#out + 1] = plain(s:sub(i, cs - 1)) end
+      local nx = s:sub(cs + 1, cs + 1)
+      local ce, done
+      if nx == "H" then
+        local hs, he = s:find("|h.-|h", cs + 2)
+        if hs then
+          local payload, shown = s:sub(cs + 2, hs - 1), s:sub(hs + 2, he - 2)
+          local id = payload:match("^item:(%d+)")
+          out[#out + 1] = "|H" .. payload .. "|h" .. (id and linkText(id, shown) or shown) .. "|h"
+          ce, done = he, true
+        end
+      elseif nx == "T" then ce = select(2, s:find("|t", cs + 2, true))
+      elseif nx == "c" then ce = cs + 9
+      elseif nx == "r" or nx == "n" then ce = cs + 1 end
+      ce = ce or cs
+      if not done then out[#out + 1] = s:sub(cs, ce) end
+      i = ce + 1
+    end
+    -- Typographie anglaise : pas d'espace avant « : ; ! ? », guillemets droits, « n° » → « # »
+    local r = table.concat(out):gsub("(%S) ([:;!?])", "%1%2"):gsub("« ", "\""):gsub(" »", "\""):gsub("«", "\""):gsub("»", "\""):gsub("n° ?", "#")
+    if memoN > 4000 then memo, memoN = {}, 0 end
+    memo[s], memoN = r, memoN + 1
+    return r
+  end
+  -- Textes affichés traduits : un FontString ou un bouton dont SetText passe par la traduction
+  local wrapped = setmetatable({}, { __mode = "k" })
+  function ns.TrFS(fs)
+    if PHRASES and fs and fs.SetText and not wrapped[fs] then
+      local set, fmt = fs.SetText, fs.SetFormattedText
+      wrapped[fs] = true
+      fs.SetText = function(self, t, ...) return set(self, ns.Tr(t), ...) end
+      if fmt then fs.SetFormattedText = function(self, f, ...) return set(self, ns.Tr(string.format(f, ...))) end end
+    end
+    return fs
+  end
+  -- Lignes d'infobulle ajoutées par l'addon
+  function ns.TrAdd(tt, t, ...) return tt:AddLine(ns.Tr(t), ...) end
+  function ns.TrAdd2(tt, a, b, ...) return tt:AddDoubleLine(ns.Tr(a), ns.Tr(b), ...) end
+  function ns.TrTip(tt, t, ...) return tt:SetText(ns.Tr(t), ...) end
+end
+
 function ns.Print(msg)
-  DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[Forever Optimizer]|r " .. tostring(msg))
+  DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[Forever Optimizer]|r " .. ns.Tr(tostring(msg)))
 end
 
 -- Erreurs de l'addon : notées (pour la correction) et retenues, pour ne jamais déclencher l'avertissement

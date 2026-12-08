@@ -169,35 +169,35 @@ local function makeLine(parent)
   b:SetHeight(ROW)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(14, 14); b.icon:SetPoint("LEFT", 0, 0); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.text:SetPoint("LEFT", b.icon, "RIGHT", 5, 0)
+  b.text = ns.TrFS(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")); b.text:SetPoint("LEFT", b.icon, "RIGHT", 5, 0)
   b.text:SetJustifyH("LEFT"); b.text:SetWordWrap(false)
-  b.right = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.right:SetPoint("RIGHT", 0, 0); b.right:SetJustifyH("RIGHT")
+  b.right = ns.TrFS(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")); b.right:SetPoint("RIGHT", 0, 0); b.right:SetJustifyH("RIGHT")
   b.text:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
   b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.06)
   b:SetScript("OnEnter", function(self)
     if self.tipText then
-      GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:SetText(self.tipText[1], 1, 1, 1)
-      for k = 2, #self.tipText do GameTooltip:AddLine(self.tipText[k], 0.8, 0.8, 0.8, true) end
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT"); ns.TrTip(GameTooltip, self.tipText[1], 1, 1, 1)
+      for k = 2, #self.tipText do ns.TrAdd(GameTooltip, self.tipText[k], 0.8, 0.8, 0.8, true) end
       GameTooltip:Show(); return
     end
     if not self.id then return end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     local okL = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.id)
-    if not okL then GameTooltip:SetText(ns:ItemLinkOrName(self.id)) end
+    if not okL then ns.TrTip(GameTooltip, ns:ItemLinkOrName(self.id)) end
     local x = self.entry
     if x then
-      GameTooltip:AddLine(" ")
-      if x.gain then GameTooltip:AddLine(string.format("Pour toi : |cff40ff40+%.1f|r (+%.0f %%) %s", x.gain, x.pct or 0, ns:GetProfile().name or ""), 1, 0.82, 0) end
+      ns.TrAdd(GameTooltip, " ")
+      if x.gain then ns.TrAdd(GameTooltip, string.format("Pour toi : |cff40ff40+%.1f|r (+%.0f %%) %s", x.gain, x.pct or 0, ns:GetProfile().name or ""), 1, 0.82, 0) end
       local okR, r, t, _, _, pair = pcall(ns.SlotRank, ns, "wfo:" .. self.id)
-      if okR and r then GameTooltip:AddLine(string.format("Rang %d / %d de l'emplacement%s", r, t, pair and " (paire)" or ""), 0.8, 0.8, 0.8) end
-      if ns.IsSimBis and ns:IsSimBis(self.id) then GameTooltip:AddLine("Dans le set WoWSims de ta spé", 1, 0.6, 0.24) end
+      if okR and r then ns.TrAdd(GameTooltip, string.format("Rang %d / %d de l'emplacement%s", r, t, pair and " (paire)" or ""), 0.8, 0.8, 0.8) end
+      if ns.IsSimBis and ns:IsSimBis(self.id) then ns.TrAdd(GameTooltip, "Dans le set WoWSims de ta spé", 1, 0.6, 0.24) end
       for _, g in ipairs(x.group or {}) do
         local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[g.class or ""]
-        GameTooltip:AddDoubleLine(ns.ShortName(g.name), string.format("+%.1f (+%.0f %%)", g.gain, g.pct or 0),
+        ns.TrAdd2(GameTooltip, ns.ShortName(g.name), string.format("+%.1f (+%.0f %%)", g.gain, g.pct or 0),
           cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1, 0.25, 1, 0.25)
       end
     end
-    GameTooltip:AddLine("|cff9a9a9aMaj+clic : lier · clic droit : liste de souhaits|r")
+    ns.TrAdd(GameTooltip, "|cff9a9a9aMaj+clic : lier · clic droit : liste de souhaits|r")
     GameTooltip:Show()
     -- Comparaison avec ce que tu portes (Maj enfoncée ou réglage « toujours comparer » du jeu)
     if GameTooltip_ShowCompareItem then pcall(GameTooltip_ShowCompareItem, GameTooltip) end
@@ -227,9 +227,9 @@ local function create()
   if pos and pos.p then f:SetPoint(pos.p, UIParent, pos.rp or pos.p, pos.x or 0, pos.y or 0)
   else f:SetPoint("RIGHT", UIParent, "RIGHT", -240, 120) end
 
-  f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  f.title = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
   f.title:SetPoint("TOPLEFT", 10, -8); f.title:SetPoint("RIGHT", -64, 0); f.title:SetJustifyH("LEFT"); f.title:SetWordWrap(false)
-  f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  f.sub = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
   f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -2); f.sub:SetPoint("RIGHT", -10, 0); f.sub:SetJustifyH("LEFT"); f.sub:SetWordWrap(false)
 
   local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
@@ -238,20 +238,20 @@ local function create()
   -- Replier / déplier (le titre reste)
   local fold = CreateFrame("Button", nil, f)
   fold:SetSize(16, 16); fold:SetPoint("RIGHT", close, "LEFT", -2, 0)
-  fold.t = fold:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); fold.t:SetPoint("CENTER")
+  fold.t = ns.TrFS(fold:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); fold.t:SetPoint("CENTER")
   fold:SetScript("OnClick", function()
     ns.db.dungeonWin = ns.db.dungeonWin or {}
     ns.db.dungeonWin.folded = not ns.db.dungeonWin.folded
     ns:RefreshDungeonWindow()
   end)
-  fold:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(ns.db.dungeonWin and ns.db.dungeonWin.folded and "Déplier" or "Replier"); GameTooltip:Show() end)
+  fold:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrTip(GameTooltip, ns.db.dungeonWin and ns.db.dungeonWin.folded and "Déplier" or "Replier"); GameTooltip:Show() end)
   fold:SetScript("OnLeave", function() GameTooltip:Hide() end)
   f.fold = fold
   -- Aile précédente / suivante (Stratholme vivante ou mort-vivante, Pic Rochenoire inférieur ou supérieur…)
   local function wingBtn(label, dir)
     local b = CreateFrame("Button", nil, f)
     b:SetSize(16, 16)
-    b.t = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); b.t:SetPoint("CENTER"); b.t:SetText(label)
+    b.t = ns.TrFS(b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); b.t:SetPoint("CENTER"); b.t:SetText(label)
     b:SetScript("OnClick", function()
       local list = wings(state.parent)
       if not list then return end
@@ -259,7 +259,7 @@ local function create()
       state.manual = true
       ns:RefreshDungeonWindow()
     end)
-    b:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(dir > 0 and "Aile suivante" or "Aile précédente"); GameTooltip:Show() end)
+    b:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrTip(GameTooltip, dir > 0 and "Aile suivante" or "Aile précédente"); GameTooltip:Show() end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return b
   end

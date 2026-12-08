@@ -117,9 +117,9 @@ local function slotTexts(button, slot)
   lock:SetPoint("BOTTOMRIGHT", -1, 1)
   setIcon(lock, "Padlock", "Interface\\Buttons\\LockButton-Locked-Up")
   button.WFOLock = lock
-  local il = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+  local il = ns.TrFS(button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall"))
   il:SetPoint("TOPRIGHT", -1, -2)
-  local en = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  local en = ns.TrFS(button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"))
   en:SetPoint("TOPLEFT", 1, -1)
   en:SetText("|cffff4040E|r")
   button.WFOIlvl, button.WFOEnch = il, en
@@ -162,7 +162,7 @@ function ns:UpdateCharacterSheet()
       local il, en, lock = slotTexts(button, slot)
       if self:IsLocked(slot) then lock:Show() else lock:Hide() end
       if not button.WFOPip then
-        local pip = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        local pip = ns.TrFS(button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"))
         pip:SetPoint("BOTTOM", 0, 2)
         button.WFOPip = pip
         -- Étoile : meilleur objet disponible en jeu pour cet emplacement
@@ -207,7 +207,7 @@ function ns:UpdateCharacterSheet()
   if holder then
     if not self.avgText then
       -- Petite police, largeur limitée au cadre du personnage (le texte débordait du cadre)
-      self.avgText = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+      self.avgText = ns.TrFS(holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
       self.avgText:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 4, 6)
       self.avgText:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -4, 6)
       self.avgText:SetJustifyH("CENTER")

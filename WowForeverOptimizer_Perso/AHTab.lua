@@ -75,11 +75,11 @@ local function showPanel(on)
 end
 
 local function button(parent, text, w, onClick, tip)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  local b = ns.TrFS(CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
   b:SetSize(w, 26); b:SetText(text)
   b:SetScript("OnClick", onClick)
   if tip then
-    b:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(text, 1, 1, 1); GameTooltip:AddLine(tip, nil, nil, nil, true); GameTooltip:Show() end)
+    b:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrAdd(GameTooltip, text, 1, 1, 1); ns.TrAdd(GameTooltip, tip, nil, nil, nil, true); GameTooltip:Show() end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   end
   return b
@@ -99,7 +99,7 @@ function ns:AttachAHTab()
     local okT, f = pcall(CreateFrame, "Button", t and nil or "WFOAuctionTab", parent, tpl)
     if okT and f then t = f; break end
   end
-  if not t then t = CreateFrame("Button", "WFOAuctionTab", parent, "UIPanelButtonTemplate"); t:SetSize(110, 24) end
+  if not t then t = ns.TrFS(CreateFrame("Button", "WFOAuctionTab", parent, "UIPanelButtonTemplate")); t:SetSize(110, 24) end
   t:SetText("Forever Optimizer")
   if t.GetFontString and t:GetFontString() and PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, t, 0) end
   -- Plusieurs addons ajoutent des onglets (Auctionator…), parfois après nous : la place est recalculée à chaque
@@ -134,13 +134,13 @@ function ns:AttachAHTab()
     p:SetBackdropColor(0.05, 0.06, 0.09, 0.97); p:SetBackdropBorderColor(0.3, 0.6, 0.9, 0.9)
   end
   p:EnableMouse(true)
-  local title = p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  local title = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
   title:SetPoint("TOPLEFT", 18, -16); title:SetText("Forever Optimizer · prix utilisés par l'addon")
-  local sub = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  local sub = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6); sub:SetWidth(620); sub:SetJustifyH("LEFT")
   sub:SetText("Les prix servent aux améliorations à acheter, aux coûts de fabrication et à la comparaison avec les marchands. Ils sont partagés avec ta guilde sur le site.")
-  p.gear = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); p.gear:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -16)
-  p.reag = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); p.reag:SetPoint("TOPLEFT", p.gear, "BOTTOMLEFT", 0, -6)
+  p.gear = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); p.gear:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -16)
+  p.reag = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); p.reag:SetPoint("TOPLEFT", p.gear, "BOTTOMLEFT", 0, -6)
   p.buttons = {}
   local b1 = button(p, "Tout mettre à jour", 160, function() ns:AHUpdateAll(); C_Timer.After(0.2, refresh) end,
     "Lit l'équipement en vente, puis le prix de chaque composant de tes recettes. Compte une à deux minutes.")
@@ -154,9 +154,9 @@ function ns:AttachAHTab()
   local b4 = button(p, "Ouvrir dans l'addon", 150, function() ns:ShowHub("ah") end, "Page Hôtel des ventes de l'addon : améliorations, budget, marchand ou HV.")
   b4:SetPoint("LEFT", b3, "RIGHT", 8, 0)
   p.buttons = { b1, b2, b3 }
-  p.status = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); p.status:SetPoint("TOPLEFT", b1, "BOTTOMLEFT", 0, -12)
-  local ph = p:CreateFontString(nil, "OVERLAY", "GameFontNormal"); ph:SetPoint("TOPLEFT", p.status, "BOTTOMLEFT", 0, -16); ph:SetText("Aperçu")
-  p.preview = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); p.preview:SetPoint("TOPLEFT", ph, "BOTTOMLEFT", 0, -6)
+  p.status = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")); p.status:SetPoint("TOPLEFT", b1, "BOTTOMLEFT", 0, -12)
+  local ph = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontNormal")); ph:SetPoint("TOPLEFT", p.status, "BOTTOMLEFT", 0, -16); ph:SetText("Aperçu")
+  p.preview = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); p.preview:SetPoint("TOPLEFT", ph, "BOTTOMLEFT", 0, -6)
   p.preview:SetWidth(620); p.preview:SetJustifyH("LEFT"); p.preview:SetSpacing(4)
   local close = CreateFrame("Button", nil, p, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", -2, -2)
   close:SetScript("OnClick", function() showPanel(false) end)

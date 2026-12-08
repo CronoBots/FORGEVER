@@ -116,7 +116,7 @@ function ns:AddCountLines(tooltip, id, head)
   -- Une ligne par groupe de deux, pour rester compact
   for i = 1, #parts, 2 do
     local l, r = i == 1 and ("Possédé (" .. total .. ")") or " ", parts[i] .. (parts[i + 1] and ("  ·  " .. parts[i + 1]) or "")
-    if tooltip.AddDoubleLine then tooltip:AddDoubleLine(l, r, 1, 1, 1, 1, 1, 1) else tooltip:AddLine(l .. "  " .. r) end
+    if tooltip.AddDoubleLine then ns.TrAdd2(tooltip, l, r, 1, 1, 1, 1, 1, 1) else ns.TrAdd(tooltip, l .. "  " .. r) end
   end
 end
 

@@ -118,6 +118,15 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     ns:InitGuide()
     for e in pairs(EVENTS) do pcall(self.RegisterEvent, self, e) end
     pcall(self.RegisterEvent, self, "START_LOOT_ROLL")
+    -- Jeu en anglais (ou autre langue) et interface encore en français : une seule indication, en anglais
+    if ns.LANG == "fr" and GetLocale and GetLocale() ~= "frFR" and not ns.db.langHint then
+      local GetInfo = (C_AddOns and C_AddOns.GetAddOnInfo) or GetAddOnInfo
+      local okI, name = pcall(GetInfo or function() end, "WowForeverOptimizer_English")
+      if okI and name then
+        ns.db.langHint = true
+        DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[Forever Optimizer]|r English interface: tick |cffffd100Forever Optimizer · English|r in the AddOns list (character screen), then log in again.")
+      end
+    end
     for _, ev in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW", "CHAT_MSG_ADDON", "PLAYER_GUILD_UPDATE",
       "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_UPDATE", "CRAFT_SHOW", "CRAFT_UPDATE", "GUILD_TRADESKILL_UPDATE", "GUILD_RECIPE_KNOWN_BY_MEMBERS" }) do pcall(self.RegisterEvent, self, ev) end
     -- Repères : sacs à l'ouverture, fiche du personnage à l'affichage

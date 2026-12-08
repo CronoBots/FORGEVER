@@ -1442,13 +1442,13 @@ local function instCard(v, i)
     if not self.info then return end
     local x = self.info
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(x.name, 1, 0.86, 0.45)
-    GameTooltip:AddLine(string.format("%s · niveau %s · %d joueurs", x.raid and "Raid" or "Donjon", x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max), x.size), 0.85, 0.88, 0.92)
-    GameTooltip:AddLine(string.format("%d objets · %d améliorations pour toi", x.count, x.ups), 0.85, 0.88, 0.92)
+    ns.TrAdd(GameTooltip, x.name, 1, 0.86, 0.45)
+    ns.TrAdd(GameTooltip, string.format("%s · niveau %s · %d joueurs", x.raid and "Raid" or "Donjon", x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max), x.size), 0.85, 0.88, 0.92)
+    ns.TrAdd(GameTooltip, string.format("%d objets · %d améliorations pour toi", x.count, x.ups), 0.85, 0.88, 0.92)
     local qn, qd = ns:InstanceQuestCount(x.zid)
-    if qn > 0 then GameTooltip:AddLine(string.format("%d quêtes pour ton camp · %d rendues", qn, qd), 0.85, 0.88, 0.92) end
-    if not x.open then GameTooltip:AddLine("Ouverture : " .. ns.OpenDateText(x.date), 1, 0.6, 0.25) end
-    GameTooltip:AddLine("Clic : boss, butin et quêtes", 0.6, 0.6, 0.6)
+    if qn > 0 then ns.TrAdd(GameTooltip, string.format("%d quêtes pour ton camp · %d rendues", qn, qd), 0.85, 0.88, 0.92) end
+    if not x.open then ns.TrAdd(GameTooltip, "Ouverture : " .. ns.OpenDateText(x.date), 1, 0.6, 0.25) end
+    ns.TrAdd(GameTooltip, "Clic : boss, butin et quêtes", 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end)
   c:SetScript("OnLeave", function(self) edge(self, skin().border, 1); GameTooltip:Hide() end)
@@ -1498,7 +1498,7 @@ local function lootCell(v, i)
     if not self.data then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.data.id)
-    GameTooltip:AddLine("Ctrl + clic : essayer · Maj + clic : lien · clic droit : liste de souhaits", 0.6, 0.6, 0.6, true)
+    ns.TrAdd(GameTooltip, "Ctrl + clic : essayer · Maj + clic : lien · clic droit : liste de souhaits", 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
   end)
   c:SetScript("OnLeave", function(self) pcall(self.bg.SetColorTexture, self.bg, rgb(skin().row)); GameTooltip:Hide() end)

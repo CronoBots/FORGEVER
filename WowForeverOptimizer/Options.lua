@@ -45,10 +45,10 @@ end
 ns.OptionsChanged = function() onChange() end
 
 local function BuildPanel(parent)
-  local title = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  local title = ns.TrFS(parent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
   title:SetPoint("TOPLEFT", 16, -16)
   title:SetText("Forever Optimizer")
-  local sub = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  local sub = ns.TrFS(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
   sub:SetText("Poids : " .. ns.WEIGHTS_SOURCE .. "  ·  " .. (ns.ITEMS_COUNT or 0) .. " objets du jeu intégrés")
   parent.checks = {}
@@ -56,7 +56,7 @@ local function BuildPanel(parent)
   for _, def in ipairs(LABELS) do
     local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     cb:SetPoint("TOPLEFT", 14, y)
-    local t = cb.Text or cb:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local t = cb.Text or ns.TrFS(cb:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
     if not cb.Text then t:SetPoint("LEFT", cb, "RIGHT", 2, 0) end
     t:SetText(def[2])
     cb:SetScript("OnClick", function(self)

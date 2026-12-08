@@ -178,19 +178,19 @@ local function OnTooltipItem(tooltip)
     end
   end
   local function dbl(a, b)
-    if tooltip.AddDoubleLine then tooltip:AddDoubleLine(a, b, 1, 1, 1, 1, 1, 1) else tooltip:AddLine(a .. "  " .. b) end
+    if tooltip.AddDoubleLine then ns.TrAdd2(tooltip, a, b, 1, 1, 1, 1, 1, 1) else ns.TrAdd(tooltip, a .. "  " .. b) end
   end
   local started = false
   local function head()
     if started then return end
     started = true
-    tooltip:AddLine(" ")
-    if not (lines and #lines > 0) then tooltip:AddLine("|cff33ccffForever Optimizer|r") end
+    ns.TrAdd(tooltip, " ")
+    if not (lines and #lines > 0) then ns.TrAdd(tooltip, "|cff33ccffForever Optimizer|r") end
   end
   if lines and #lines > 0 then
     head()
     for _, l in ipairs(lines) do
-      if l[2] then dbl(l[1], l[2]) else tooltip:AddLine(l[1], 1, 1, 1) end
+      if l[2] then dbl(l[1], l[2]) else ns.TrAdd(tooltip, l[1], 1, 1, 1) end
     end
   end
   -- Objet que tu sais fabriquer : coût de revient et marge
@@ -199,7 +199,7 @@ local function OnTooltipItem(tooltip)
     if okC and cl and #cl > 0 then
       head()
       for _, x in ipairs(cl) do dbl("|cffffd100" .. x[1] .. "|r", x[2]) end
-      if cl.note then tooltip:AddLine("|cff9a9a9a" .. cl.note .. "|r", nil, nil, nil, true) end
+      if cl.note then ns.TrAdd(tooltip, "|cff9a9a9a" .. cl.note .. "|r", nil, nil, nil, true) end
     end
   end
   -- Prix : hôtel des ventes (dernier scan, moyenne), marchand, revente
@@ -218,10 +218,10 @@ local function OnTooltipItem(tooltip)
     if okV and c and c.ah then
       head()
       if c.buy then dbl("Marchand", ns.MoneyText(c.buy) .. (c.save and " |cff40ff40(moins cher à l'HV)|r" or " |cff40ff40(moins cher ici)|r")) end
-      if c.resale then tooltip:AddLine(string.format("|cff40ff40Revente : +%s par unité (marchand → HV)|r", ns.MoneyText(math.floor(c.resale + 0.5)))) end
+      if c.resale then ns.TrAdd(tooltip, string.format("|cff40ff40Revente : +%s par unité (marchand → HV)|r", ns.MoneyText(math.floor(c.resale + 0.5)))) end
       if c.sell then
-        if c.better then tooltip:AddLine(string.format("|cff40ff40Vends-le à l'HV : +%s de plus qu'au marchand|r", ns.MoneyText(math.floor(c.better + 0.5))))
-        else tooltip:AddLine("|cffffd100Vends-le au marchand : il paie plus que l'HV après commission|r") end
+        if c.better then ns.TrAdd(tooltip, string.format("|cff40ff40Vends-le à l'HV : +%s de plus qu'au marchand|r", ns.MoneyText(math.floor(c.better + 0.5))))
+        else ns.TrAdd(tooltip, "|cffffd100Vends-le au marchand : il paie plus que l'HV après commission|r") end
       end
     end
   end

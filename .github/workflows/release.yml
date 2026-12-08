@@ -39,7 +39,7 @@ jobs:
           v=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' WowForeverOptimizer/WowForeverOptimizer.toc | tr -d '\r')
           if [ -z "$v" ]; then echo "Version introuvable dans le .toc"; exit 1; fi
           # Les trois dossiers doivent annoncer la même version
-          for t in WowForeverOptimizer_Perso/WowForeverOptimizer_Perso.toc WowForeverOptimizer_Guilde/WowForeverOptimizer_Guilde.toc; do
+          for t in WowForeverOptimizer_Perso/WowForeverOptimizer_Perso.toc WowForeverOptimizer_Guilde/WowForeverOptimizer_Guilde.toc WowForeverOptimizer_English/WowForeverOptimizer_English.toc; do
             m=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' "$t" | tr -d '\r')
             [ "$m" = "$v" ] || { echo "Version de $t ($m) différente de la base ($v) : publication annulée."; exit 1; }
           done
@@ -64,7 +64,7 @@ jobs:
       - name: Vérifier l'étiquette poussée à la main (même version dans les trois .toc)
         if: github.ref_type == 'tag'
         run: |
-          for t in WowForeverOptimizer/WowForeverOptimizer.toc WowForeverOptimizer_Perso/WowForeverOptimizer_Perso.toc WowForeverOptimizer_Guilde/WowForeverOptimizer_Guilde.toc; do
+          for t in WowForeverOptimizer/WowForeverOptimizer.toc WowForeverOptimizer_Perso/WowForeverOptimizer_Perso.toc WowForeverOptimizer_Guilde/WowForeverOptimizer_Guilde.toc WowForeverOptimizer_English/WowForeverOptimizer_English.toc; do
             m=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' "$t" | tr -d '\r')
             [ "$m" = "${GITHUB_REF_NAME#v}" ] || { echo "$t annonce $m, l'étiquette $GITHUB_REF_NAME : publication annulée."; exit 1; }
           done

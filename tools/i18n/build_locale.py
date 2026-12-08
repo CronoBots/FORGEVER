@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Construit WowForeverOptimizer_English/Locale.lua à partir de tools/i18n/en.json (français → anglais officiel).
+
+Ajouter une traduction : une ligne "expression française": "English" dans en.json, puis relancer ce script.
+--missing : liste les expressions des fichiers de l'addon qui n'ont pas encore de traduction."""
+import json, re, sys, glob, os
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+d = json.load(open(os.path.join(ROOT, 'tools/i18n/en.json'), encoding='utf-8'))
+
+def q(s):
+    return '"' + re.sub(r'(?<!\\)"', r'\\"', s) + '"'
+
+if '--missing' in sys.argv:
+    DATA = {'ItemsData.lua','BisData.lua','InstQuestsData.lua','RepReqsData.lua','NpcNamesFR.lua','SetsData.lua','RecipesData.lua',
+            'TrainersData.lua','TrainerData.lua','RaresData.lua','TalentBuildsData.lua','Locale.lua'}
+    lit = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
+    spec = re.compile(r'%[-+ #0]*\d*(?:\.\d+)?[sdifgx]|%%|\\n|\|c[0-9a-fA-F]{8}|\|r|\|T[^|]*\|t')
+    miss = {}
+    for f in glob.glob(os.path.join(ROOT, 'WowForeverOptimizer*/*.lua')):
+        if os.path.basename(f) in DATA: continue
+        for ln, line in enumerate(open(f, encoding='utf-8'), 1):
+            code = line.split('--')[0] if '"' not in line.split('--')[0][-1:] else line
+            for m in lit.finditer(code):
+                for p in spec.split(m.group(1)):
+                    p = p.strip(" \t·:,;.–—-()[]«»/|+=*\"'?!…→←✓★•>")
+                    if re.search(r'[à-ÿ]', p) and p not in d and len(p) > 2:
+                        miss.setdefault(p, f"{os.path.relpath(f, ROOT)}:{ln}")
+    for p, w in sorted(miss.items(), key=lambda x: x[1]): print(f"{w}\t{p}")
+    print(f"{len(miss)} expression(s) sans traduction", file=sys.stderr)
+    sys.exit(0)
+
+out = ["-- Forever Optimizer · English — généré par tools/i18n/build_locale.py depuis tools/i18n/en.json (ne pas modifier à la main)",
+       "-- Interface en anglais : expressions françaises de l'addon → anglais officiel du jeu (zones, donjons, classes, spés,",
+       "-- métiers, caractéristiques et rangs tels que le client anglais les affiche). Chargé avant la base (OptionalDeps) :",
+       "-- la base traduit ses textes à l'affichage quand ce module est coché dans la liste des addons.",
+       'WFO_LOCALE = { lang = "en", phrases = {']
+for k in sorted(d):
+    if len(re.findall(r'[A-Za-zÀ-ÿ]', k)) < 2 or k == d[k]: continue
+    out.append(f"  [{q(k)}] = {q(d[k])},")
+out.append("} }")
+open(os.path.join(ROOT, 'WowForeverOptimizer_English/Locale.lua'), 'w', encoding='utf-8').write("\n".join(out) + "\n")
+print(f"{len(out) - 6} expressions")

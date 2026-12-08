@@ -91,11 +91,11 @@ function ns:ShowText(title, hintText, str)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     tinsert(UISpecialFrames, "WFOExportFrame")
-    local t = f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local t = f.TitleText or ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
     if not f.TitleText then t:SetPoint("TOP", 0, -5) end
     f.title = t
 
-    local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local hint = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     hint:SetPoint("TOPLEFT", 16, -32)
     hint:SetWidth(420); hint:SetJustifyH("LEFT")
     f.hint = hint

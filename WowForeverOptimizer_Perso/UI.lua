@@ -5,7 +5,7 @@ if not ns then return end
 local main, weightsFrame
 
 local function MakeButton(parent, text, width, onClick)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  local b = ns.TrFS(CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
   b:SetSize(width, 24)
   b:SetText(text)
   b:SetScript("OnClick", onClick)
@@ -27,7 +27,7 @@ local function MakeWindow(name, w, h, title)
   tinsert(UISpecialFrames, name)
   local t = f.TitleText
   if not t then
-    t = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    t = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
     t:SetPoint("TOP", 0, -5)
   end
   t:SetText(title)
@@ -40,7 +40,7 @@ end
 local function CreateMain()
   local f = MakeWindow("WFOMainFrame", 500, 560, "Forever Optimizer")
 
-  local label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  local label = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
   label:SetPoint("TOPLEFT", 18, -38)
   label:SetText("Profil :")
 
@@ -71,7 +71,7 @@ local function CreateMain()
   end
   f.dd = dd
 
-  local status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  local status = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   status:SetPoint("TOPLEFT", 18, -66)
   status:SetWidth(460)
   status:SetJustifyH("LEFT")
@@ -94,7 +94,7 @@ local function CreateMain()
   local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
   cb:SetPoint("TOPLEFT", 14, -164)
   cb:SetSize(24, 24)
-  local cbText = cb.Text or cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  local cbText = cb.Text or ns.TrFS(cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   if not cb.Text then cbText:SetPoint("LEFT", cb, "RIGHT", 2, 0) end
   cbText:SetText("Afficher le score dans les infobulles")
   cb:SetScript("OnClick", function(self) ns.opts.tooltip = self:GetChecked() and true or false end)
@@ -106,7 +106,7 @@ local function CreateMain()
   local content = CreateFrame("Frame", nil, sf)
   content:SetSize(440, 10)
   sf:SetScrollChild(content)
-  local text = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  local text = ns.TrFS(content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   text:SetPoint("TOPLEFT", 2, -2)
   text:SetWidth(436)
   text:SetJustifyH("LEFT")
@@ -206,7 +206,7 @@ local function CreateWeights()
   local f = MakeWindow("WFOWeightsFrame", 340, 660, "Poids des stats")
   f.boxes = {}
 
-  local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  local hint = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   hint:SetPoint("TOPLEFT", 16, -32)
   hint:SetWidth(310)
   hint:SetJustifyH("LEFT")
@@ -214,7 +214,7 @@ local function CreateWeights()
 
   local y = -80
   for _, stat in ipairs(ns.STAT_ORDER) do
-    local l = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local l = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     l:SetPoint("TOPLEFT", 20, y - 4)
     l:SetText(ns.STAT_LABELS[stat])
     local eb = CreateFrame("EditBox", nil, f, "InputBoxTemplate")

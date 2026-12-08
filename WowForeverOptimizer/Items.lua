@@ -232,6 +232,8 @@ ns.ZoneName = zoneName
 -- Nom d'un PNJ : appris en jeu (langue du client) sinon celui des fichiers du jeu (anglais)
 function ns.NpcName(id)
   id = tonumber(id) or 0
+  -- Interface en anglais : le nom anglais officiel (fichiers du jeu) d'abord
+  if ns.LANG == "en" and ns.ITEMS_NPC and ns.ITEMS_NPC[id] then return ns.ITEMS_NPC[id] end
   local learned = ns.db and ns.db.npcNames and ns.db.npcNames[id]
   return learned or (ns.ITEMS_NPC_FR and ns.ITEMS_NPC_FR[id]) or (ns.ITEMS_NPC and ns.ITEMS_NPC[id])
 end

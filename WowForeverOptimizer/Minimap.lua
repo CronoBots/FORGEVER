@@ -51,22 +51,22 @@ function ns:InitMinimap()
   b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine("|cff33ccffForever|r Optimizer")
+    ns.TrAdd(GameTooltip, "|cff33ccffForever|r Optimizer")
     local profile = ns:GetProfile()
-    GameTooltip:AddLine(profile.name, 1, 1, 1)
+    ns.TrAdd(GameTooltip, profile.name, 1, 1, 1)
     local ok, ilvl = pcall(ns.AverageItemLevel, ns)
-    if ok then GameTooltip:AddLine(string.format("iLvl moyen %.1f", ilvl), 0.8, 0.8, 0.8) end
+    if ok then ns.TrAdd(GameTooltip, string.format("iLvl moyen %.1f", ilvl), 0.8, 0.8, 0.8) end
     local ok2, best = pcall(ns.BestInGame, ns, 1)
     if ok2 then
       local n = 0
       for _, r in ipairs(best) do if r.list[1] then n = n + 1 end end
-      GameTooltip:AddLine(n > 0 and (n .. " emplacement(s) à améliorer en jeu") or "Meilleur équipement disponible porté", 0.2, 1, 0.2)
+      ns.TrAdd(GameTooltip, n > 0 and (n .. " emplacement(s) à améliorer en jeu") or "Meilleur équipement disponible porté", 0.2, 1, 0.2)
     end
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Clic gauche : fenêtre de l'optimiseur", 1, 0.82, 0)
-    GameTooltip:AddLine("Maj + clic : améliorations dans le chat", 1, 0.82, 0)
-    GameTooltip:AddLine("Ctrl + clic : guide (donjons, quêtes, réputations…)", 1, 0.82, 0)
-    GameTooltip:AddLine("Clic droit : options · glisser : déplacer", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, " ")
+    ns.TrAdd(GameTooltip, "Clic gauche : fenêtre de l'optimiseur", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Maj + clic : améliorations dans le chat", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Ctrl + clic : guide (donjons, quêtes, réputations…)", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Clic droit : options · glisser : déplacer", 1, 0.82, 0)
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)

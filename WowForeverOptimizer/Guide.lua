@@ -376,13 +376,13 @@ function ns:ShowGuide(tab)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     tinsert(UISpecialFrames, "WFOGuideFrame")
-    local t = f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local t = f.TitleText or ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
     if not f.TitleText then t:SetPoint("TOP", 0, -5) end
     t:SetText("Guide des améliorations — quêtes, donjons, butin, récompenses")
     local prev
     f.tabs = {}
     for _, def in ipairs(TABS) do
-      local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+      local b = ns.TrFS(CreateFrame("Button", nil, f, "UIPanelButtonTemplate"))
       b:SetSize(def[1] == "progress" and 92 or 72, 22)
       if prev then b:SetPoint("LEFT", prev, "RIGHT", 4, 0) else b:SetPoint("TOPLEFT", 14, -30) end
       b:SetText(def[2])
@@ -396,7 +396,7 @@ function ns:ShowGuide(tab)
     local content = CreateFrame("Frame", nil, sf)
     content:SetSize(500, 10)
     sf:SetScrollChild(content)
-    local text = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local text = ns.TrFS(content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     text:SetPoint("TOPLEFT", 2, -2)
     text:SetWidth(496)
     text:SetJustifyH("LEFT"); text:SetJustifyV("TOP")
@@ -441,9 +441,9 @@ local function OnTooltipUnit(tooltip)
   if not loot then return end
   local ups = ns:UpgradesAmong(loot, 3)
   if #ups == 0 then return end
-  tooltip:AddLine("|cff33ccffButin utile pour toi :|r")
+  ns.TrAdd(tooltip, "|cff33ccffButin utile pour toi :|r")
   for _, x in ipairs(ups) do
-    tooltip:AddLine("  " .. ns:ItemLinkOrName(x.d.id) .. "  " .. gainText(x))
+    ns.TrAdd(tooltip, "  " .. ns:ItemLinkOrName(x.d.id) .. "  " .. gainText(x))
   end
 end
 

@@ -170,7 +170,7 @@ end
 local allTexts = setmetatable({}, { __mode = "k" })
 local function text(parent, template, size, kind)
   template = template or "GameFontHighlight"
-  local fs = parent:CreateFontString(nil, "OVERLAY", template)
+  local fs = ns.TrFS(parent:CreateFontString(nil, "OVERLAY", template))
   local def = TEMPLATE_FONT[template] or TEMPLATE_FONT.GameFontHighlight
   setFont(fs, kind or def[1], size or def[2])
   fs:SetJustifyH("LEFT")
@@ -301,7 +301,7 @@ local function makeButton(parent, label, w, h, onClick, style)
   b.line:SetPoint("BOTTOMLEFT", 8, -1); b.line:SetPoint("BOTTOMRIGHT", -8, -1); b.line:Hide()
   b:SetScript("OnEnter", function(self)
     self.hover = true; styleButton(self)
-    if self.tip then GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:AddLine(self.tip, 1, 1, 1, true); GameTooltip:Show() end
+    if self.tip then GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); ns.TrAdd(GameTooltip, self.tip, 1, 1, 1, true); GameTooltip:Show() end
   end)
   b:SetScript("OnLeave", function(self) self.hover = false; styleButton(self); if self.tip then GameTooltip:Hide() end end)
   b:SetScript("OnClick", onClick)
@@ -699,13 +699,13 @@ local function rowOnEnter(self)
   elseif d.hyper then GameTooltip:SetHyperlink(d.hyper)
   elseif d.spellID then GameTooltip:SetSpellByID(d.spellID)
   elseif d.id then GameTooltip:SetHyperlink("item:" .. d.id)
-  elseif d.tip then GameTooltip:AddLine(d.tip, 1, 1, 1, true) end
+  elseif d.tip then ns.TrAdd(GameTooltip, d.tip, 1, 1, 1, true) end
   local extra = type(d.extraTip) == "function" and d.extraTip() or d.extraTip
-  if extra then GameTooltip:AddLine(extra, 0.6, 0.8, 1, true) end
-  for _, l in ipairs(d.tipLines or {}) do GameTooltip:AddLine(l, 1, 1, 1, true) end
+  if extra then ns.TrAdd(GameTooltip, extra, 0.6, 0.8, 1, true) end
+  for _, l in ipairs(d.tipLines or {}) do ns.TrAdd(GameTooltip, l, 1, 1, 1, true) end
   if d.id and not d.noWish then
-    GameTooltip:AddLine((hub.detailOn and "Clic : détail · " or "") .. "clic droit : liste de souhaits", 0.5, 0.5, 0.5)
-    GameTooltip:AddLine("Maj + clic : lien · Ctrl + clic : essayer · Alt + clic : liens web", 0.5, 0.5, 0.5)
+    ns.TrAdd(GameTooltip, (hub.detailOn and "Clic : détail · " or "") .. "clic droit : liste de souhaits", 0.5, 0.5, 0.5)
+    ns.TrAdd(GameTooltip, "Maj + clic : lien · Ctrl + clic : essayer · Alt + clic : liens web", 0.5, 0.5, 0.5)
   end
   GameTooltip:Show()
 end
@@ -905,9 +905,9 @@ local function makeSlot(parent, slot, side)
   else e:SetPoint("BOTTOM", b, "TOP", 0, 3) end
   e:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(self.title or "", 1, 1, 1)
-    if self.sub then GameTooltip:AddLine(self.sub, 0.7, 0.7, 0.7, true) end
-    GameTooltip:AddLine("Clic : détail de l'emplacement", 0.5, 0.5, 0.5)
+    ns.TrAdd(GameTooltip, self.title or "", 1, 1, 1)
+    if self.sub then ns.TrAdd(GameTooltip, self.sub, 0.7, 0.7, 0.7, true) end
+    ns.TrAdd(GameTooltip, "Clic : détail de l'emplacement", 0.5, 0.5, 0.5)
     GameTooltip:Show()
   end)
   e:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -934,8 +934,8 @@ local function makeSlot(parent, slot, side)
     -- Pièce portée : infobulle de l'objet porté (pas de comparaison automatique avec… lui-même)
     local shown = false
     if l and GameTooltip.SetInventoryItem then shown = pcall(GameTooltip.SetInventoryItem, GameTooltip, "player", self.slot) end
-    if l and not shown then GameTooltip:SetHyperlink(l) elseif not l then GameTooltip:AddLine(slotLabel(self.slot) .. " — vide", 1, 1, 1) end
-    GameTooltip:AddLine("Clic : détail · Alt + clic droit : verrouiller · Maj + clic : lien", 0.5, 0.5, 0.5)
+    if l and not shown then GameTooltip:SetHyperlink(l) elseif not l then ns.TrAdd(GameTooltip, slotLabel(self.slot) .. " — vide", 1, 1, 1) end
+    ns.TrAdd(GameTooltip, "Clic : détail · Alt + clic droit : verrouiller · Maj + clic : lien", 0.5, 0.5, 0.5)
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1051,28 +1051,28 @@ local function talentButton(g, i)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     local shown = false
     if e.spell and GameTooltip.SetSpellByID then shown = pcall(GameTooltip.SetSpellByID, GameTooltip, e.spell) end
-    if not shown then GameTooltip:AddLine(e.name, 1, 1, 1) end
-    GameTooltip:AddLine(" ")
+    if not shown then ns.TrAdd(GameTooltip, e.name, 1, 1, 1) end
+    ns.TrAdd(GameTooltip, " ")
     if self.whyTalent then
-      GameTooltip:AddLine((self.grid.cmp and "À quoi il sert : " or "Pourquoi : ") .. self.whyTalent, 0.55, 0.85, 1, true)
-      GameTooltip:AddLine(" ")
+      ns.TrAdd(GameTooltip, (self.grid.cmp and "À quoi il sert : " or "Pourquoi : ") .. self.whyTalent, 0.55, 0.85, 1, true)
+      ns.TrAdd(GameTooltip, " ")
     end
     local cmp = self.grid.cmp
     if cmp then
       local want = cmp[e] or 0
-      GameTooltip:AddLine(string.format("Toi : %d/%d · build : %d/%d", e.rank, e.max, want, e.max), 1, 0.82, 0)
+      ns.TrAdd(GameTooltip, string.format("Toi : %d/%d · build : %d/%d", e.rank, e.max, want, e.max), 1, 0.82, 0)
       local g2 = self.grid
       local lastTier = 0
       for _, o in ipairs(self.tree and self.tree.talents or {}) do if o.tier > lastTier then lastTier = o.tier end end
       local ctx = ns.TalentWhyContext(self.whyTalent, g2.buildRole, want, e.max, (g2.treePts and g2.treePts[self.treeIndex]) or 0,
         (g2.treeRank and g2.treeRank[self.treeIndex]) or 3, e.tier == lastTier)
-      GameTooltip:AddLine(ctx, want > 0 and 0.3 or 0.75, want > 0 and 1 or 0.75, want > 0 and 0.45 or 0.75, true)
-      if want > e.rank then GameTooltip:AddLine(string.format("À prendre : %d point(s)", want - e.rank), 0.3, 1, 0.4)
-      elseif e.rank > want then GameTooltip:AddLine(string.format("En trop par rapport au build : %d point(s)", e.rank - want), 1, 0.4, 0.4) end
+      ns.TrAdd(GameTooltip, ctx, want > 0 and 0.3 or 0.75, want > 0 and 1 or 0.75, want > 0 and 0.45 or 0.75, true)
+      if want > e.rank then ns.TrAdd(GameTooltip, string.format("À prendre : %d point(s)", want - e.rank), 0.3, 1, 0.4)
+      elseif e.rank > want then ns.TrAdd(GameTooltip, string.format("En trop par rapport au build : %d point(s)", e.rank - want), 1, 0.4, 0.4) end
     else
-      GameTooltip:AddLine(string.format("Appris %d/%d · prévu %d/%d", e.rank, e.max, ns:PlannedRank(e), e.max), 1, 0.82, 0)
-      if self.why then GameTooltip:AddLine(self.why, 0.6, 0.6, 0.6, true) end
-      GameTooltip:AddLine("Clic : +1 point prévu · clic droit : −1", 0.6, 0.6, 0.6)
+      ns.TrAdd(GameTooltip, string.format("Appris %d/%d · prévu %d/%d", e.rank, e.max, ns:PlannedRank(e), e.max), 1, 0.82, 0)
+      if self.why then ns.TrAdd(GameTooltip, self.why, 0.6, 0.6, 0.6, true) end
+      ns.TrAdd(GameTooltip, "Clic : +1 point prévu · clic droit : −1", 0.6, 0.6, 0.6)
     end
     GameTooltip:Show()
   end)
@@ -1960,7 +1960,7 @@ local function build()
   local reset = CreateFrame("Button", nil, hd)
   reset:SetAllPoints(f.scaleText)
   reset:SetScript("OnClick", function() setScale(1) end)
-  reset:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:AddLine("Clic : revenir à 100 %", 1, 1, 1); GameTooltip:Show() end)
+  reset:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); ns.TrAdd(GameTooltip, "Clic : revenir à 100 %", 1, 1, 1); GameTooltip:Show() end)
   reset:SetScript("OnLeave", function() GameTooltip:Hide() end)
   local minus = makeButton(hd, "−", 28, 30, function() setScale((ns.db.hubScale or 1) - 0.05) end, "ghost"); minus:SetPoint("RIGHT", f.scaleText, "LEFT", 0, 0)
   minus.tip = "Réduire la fenêtre"
@@ -2450,6 +2450,8 @@ PAGE_FUNCS.settings = function()
     { "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer" },
     { "Commandes", "/wfo aide : toutes les commandes" },
     { "Sources des données", "Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "") },
+    { "Langue", ns.LANG == "en" and "English · untick « Forever Optimizer · English » in the AddOns list for French"
+      or "Français · coche « Forever Optimizer · English » dans la liste des addons (écran des personnages) pour l'anglais" },
     { "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal" },
   }
   for _, h in ipairs(help) do
@@ -2505,9 +2507,9 @@ local function buildGrid()
       c.text:ClearAllPoints(); c.text:SetPoint("TOP", 0, -5)
       c:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(ns.DAYS[dIdx] .. " " .. date("%d/%m", ns.WeekStart(hub.availWeek or 0) + (dIdx - 1) * 86400) .. " · " .. slot .. " (" .. ns.SLOT_HOURS[sIdx] .. ")")
-        GameTooltip:AddLine(self.names or "Personne", 1, 1, 1, true)
-        GameTooltip:AddLine("Clic : ajouter / retirer ta disponibilité", 0.5, 0.5, 0.5)
+        ns.TrAdd(GameTooltip, ns.DAYS[dIdx] .. " " .. date("%d/%m", ns.WeekStart(hub.availWeek or 0) + (dIdx - 1) * 86400) .. " · " .. slot .. " (" .. ns.SLOT_HOURS[sIdx] .. ")")
+        ns.TrAdd(GameTooltip, self.names or "Personne", 1, 1, 1, true)
+        ns.TrAdd(GameTooltip, "Clic : ajouter / retirer ta disponibilité", 0.5, 0.5, 0.5)
         GameTooltip:Show()
       end)
       c:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2593,7 +2595,7 @@ local function boardRow(c, j)
     if self.d and self.d.tip then
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       for k, l in ipairs(type(self.d.tip) == "table" and self.d.tip or { self.d.tip }) do
-        if k == 1 then GameTooltip:AddLine(l, 1, 1, 1) else GameTooltip:AddLine(l, 0.75, 0.75, 0.75, true) end
+        if k == 1 then ns.TrAdd(GameTooltip, l, 1, 1, 1) else ns.TrAdd(GameTooltip, l, 0.75, 0.75, 0.75, true) end
       end
       GameTooltip:Show()
     end

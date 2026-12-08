@@ -8,6 +8,7 @@
 ## AddonCompartmentFunc: WFO_OnCompartmentClick
 ## X-License: GPL-3.0-or-later
 ## X-Curse-Project-ID: 1856932
+## OptionalDeps: WowForeverOptimizer_English
 
 Data.lua
 SetsData.lua
