@@ -713,11 +713,33 @@ local function skillOf(kind, id)
   end
   return recipeSkill[kind] and recipeSkill[kind][id] or nil
 end
+-- Enchantements : emplacement enchanté, d'après le nom de la recette (français ou anglais), sinon d'après les
+-- enchantements des fichiers du jeu (type d'emplacement, type d'arme : deux mains, bouclier, main gauche). Le nom
+-- d'abord : dans ces fichiers, un même sort sert parfois à plusieurs enchantements (bracelets, bouclier, arme 2M).
+local ENCH_CAT = { [1] = "Tête", [2] = "Cou", [3] = "Épaules", [4] = "Dos", [5] = "Torse", [6] = "Poignets", [7] = "Mains",
+  [9] = "Jambes", [10] = "Pieds", [13] = "Arme", [14] = "Arme à distance" }
+local ENCH_WEAPON = { [1] = "Arme à deux mains", [4] = "Arme à deux mains", [2] = "Bouclier", [5] = "Main gauche" }
+local ENCH_WORDS = { -- (nom replié : minuscules, sans accents ; du plus précis au plus général)
+  { "arme 2m", "Arme à deux mains" }, { "deux mains", "Arme à deux mains" }, { "2h weapon", "Arme à deux mains" },
+  { "main gauche", "Main gauche" }, { "off-hand", "Main gauche" }, { "bouclier", "Bouclier" }, { "shield", "Bouclier" },
+  { "bottes", "Pieds" }, { "boots", "Pieds" }, { "gants", "Mains" }, { "gloves", "Mains" }, { "bracelets", "Poignets" },
+  { "brassards", "Poignets" }, { "bracer", "Poignets" }, { "cape", "Dos" }, { "cloak", "Dos" }, { "plastron", "Torse" },
+  { "chest", "Torse" }, { "arme", "Arme" }, { "weapon", "Arme" },
+}
+local function enchantCategory(spell, name)
+  local n = ns.Fold(name)
+  if n:find("^ench") then
+    for _, w in ipairs(ENCH_WORDS) do if n:find(w[1], 1, true) then return w[2] end end
+  end
+  local e = ns.EnchantBySpell and ns.EnchantBySpell(spell)
+  if e then return (e.type == 13 and ENCH_WEAPON[e.weapon or 0]) or ENCH_CAT[e.type or 0] end
+  return nil
+end
 -- Catégorie d'une recette, comme les titres de la fenêtre de métier du jeu : type d'objet (potions, élixirs…),
--- emplacement pour l'équipement (tête, torse…), type d'arme ; enchantements : partie enchantée (« Enchanter des bottes »)
+-- emplacement pour l'équipement (tête, torse…), type d'arme ; enchantements : emplacement enchanté (bottes, arme…)
 local function recipeCategory(kind, id, name)
   if kind ~= "i" then
-    local head = ns.isStr(name) and name:match("^(.-)%s+%-%s+") or nil
+    local head = enchantCategory(id, name) or (ns.isStr(name) and name:match("^(.-)%s+%-%s+")) or nil
     return head or "Autres"
   end
   local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
@@ -731,7 +753,7 @@ local function recipeCategory(kind, id, name)
   if ns.isStr(isub) and isub ~= "" and isub ~= itype then return isub end
   return ns.isStr(itype) and itype ~= "" and itype or "Autres"
 end
-
+ns._RecipeCategory = recipeCategory
 -- Recette : son effet (enchantement : « +9 Agilité ») et le coût de ses composants (meilleur prix connu de chacun :
 -- marchand, hôtel des ventes, fabrication). Renvoie l'effet court (pour la ligne), le coût (texte) et les lignes
 -- de l'infobulle (effet, composants avec leur prix, coût total).
@@ -806,6 +828,7 @@ local function recipeRows(codes, prof, q)
   end
   return out
 end
+ns._RecipeRows = recipeRows
 
 GUILD_TABS.crafts = function()
   local q = hub.query or ""
