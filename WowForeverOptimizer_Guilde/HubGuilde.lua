@@ -320,93 +320,195 @@ local function verNewer(a, b)
 end
 ns._VerNewer = verNewer
 
--- Vitrine 3D : les joueurs connectés (avec l'addon) côte à côte, en personnage 3D avec leur race, leur sexe et
--- leur équipement partagé. Onglet « Vitrine 3D » du menu Guilde.
-local RACE_ID = { Human = 1, Orc = 2, Dwarf = 3, NightElf = 4, Scourge = 5, Tauren = 6, Gnome = 7, Troll = 8 }
+-- Vitrine 3D : les joueurs connectés (avec l'addon) côte à côte. Onglet « Vitrine 3D » du menu Guilde.
+-- Le client WoW Forever ne sait pas changer la race d'un modèle 3D : seul un personnage que le jeu « voit » peut
+-- être montré tel quel. Donc : toi ; un membre de ton groupe (son vrai personnage) ; un membre de ta race et de ton
+-- sexe (ta silhouette avec son équipement, signalé) ; sinon son portrait de race avec l'emblème de sa classe.
 local SHOW_COLS, SHOW_ROWS = 6, 2
 local SHOW_N = SHOW_COLS * SHOW_ROWS
-local function dressModel(m, name, rec)
-  local key = name .. (rec.race or "") .. tostring(rec.sex) .. (rec.gear or "")
+local RACE_ICON = { Human = "Human", Orc = "Orc", Dwarf = "Dwarf", NightElf = "Nightelf", Scourge = "Undead",
+  Tauren = "Tauren", Gnome = "Gnome", Troll = "Troll" }
+-- Unité du groupe qui correspond à ce membre (nil s'il n'est pas dans ton groupe)
+local function groupUnitOf(name)
+  local okG, grp = pcall(ns.GroupMembersWithAddon, ns)
+  for _, g in ipairs(okG and type(grp) == "table" and grp or {}) do
+    if g.name == name and (not UnitIsVisible or UnitIsVisible(g.unit)) then return g.unit end
+  end
+end
+-- Comment montrer ce membre : "me", "unit", "approx" ou "portrait"
+local function showMode(name, rec)
+  if name == ns.GuildMe() then return "me" end
+  local u = groupUnitOf(name)
+  if u then return "unit", u end
+  local myRace = UnitRace and select(2, UnitRace("player"))
+  local mySex = UnitSex and UnitSex("player")
+  if rec.race and rec.race == myRace and (not rec.sex or rec.sex == mySex) and rec.gear then return "approx" end
+  return "portrait"
+end
+local function dressModel(m, name, rec, mode, unit)
+  local key = mode .. (unit or "") .. name .. (rec.gear or "")
   if m.dressKey == key then return end
   m.dressKey = key
-  pcall(m.SetUnit, m, "player")
-  if name == ns.GuildMe() then return end -- toi : ton vrai personnage
-  local rid = RACE_ID[rec.race or ""]
-  if rid and m.SetCustomRace then pcall(m.SetCustomRace, m, rid, rec.sex == 3 and 1 or 0) end
-  pcall(m.Undress, m)
-  for _, g in pairs(ns.ParseGear(rec.gear) or {}) do
-    if g.id and g.id > 0 then pcall(m.TryOn, m, "item:" .. g.id) end
+  pcall(m.SetUnit, m, unit or "player")
+  if mode == "approx" then
+    pcall(m.Undress, m)
+    for _, g in pairs(ns.ParseGear(rec.gear) or {}) do
+      if g.id and g.id > 0 then pcall(m.TryOn, m, "item:" .. g.id) end
+    end
   end
+  if m.SetPortraitZoom then pcall(m.SetPortraitZoom, m, 0) end
+  if m.SetFacing then pcall(m.SetFacing, m, 0) end
+end
+local function raceIcon(rec)
+  local r = RACE_ICON[rec.race or ""]
+  if not r then return nil end
+  return "Interface\\Icons\\Achievement_Character_" .. r .. "_" .. (rec.sex == 3 and "Female" or "Male")
 end
 local function buildShowcase()
   local f = CreateFrame("Frame", nil, hub.body)
   f:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -16, 4)
+  f.foot = text(f, "GameFontHighlightSmall", 11); f.foot:SetPoint("BOTTOMLEFT", 2, 0); f.foot:SetPoint("RIGHT", -2, 0)
+  f.foot:SetJustifyH("LEFT"); f.foot:SetWordWrap(true); f.foot:SetTextColor(0.6, 0.6, 0.65)
   f.cells = {}
   for i = 1, SHOW_N do
     local c = CreateFrame("Button", nil, f)
-    c.bg = c:CreateTexture(nil, "BACKGROUND"); c.bg:SetAllPoints(); pcall(c.bg.SetColorTexture, c.bg, 1, 1, 1, 0.04)
+    c.frame = c:CreateTexture(nil, "BACKGROUND"); c.frame:SetAllPoints(); pcall(c.frame.SetColorTexture, c.frame, 1, 1, 1, 0.03)
+    c.deco = raceBackdrop(c, 520)
+    c.line = c:CreateTexture(nil, "OVERLAY"); c.line:SetPoint("BOTTOMLEFT", 3, 3); c.line:SetPoint("BOTTOMRIGHT", -3, 3); c.line:SetHeight(2)
     c.m = CreateFrame("DressUpModel", nil, c)
-    c.m:SetPoint("TOPLEFT", 2, -2); c.m:SetPoint("BOTTOMRIGHT", -2, 36)
-    -- Sans moyen de changer la race du modèle (client sans SetCustomRace) : grande icône de classe à la place
-    c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(64, 64); c.icon:SetPoint("CENTER", 0, 16); c.icon:Hide()
-    c.name = text(c, "GameFontNormal", 12, "medium"); c.name:SetPoint("BOTTOM", 0, 19); c.name:SetWordWrap(false)
-    c.sub = text(c, "GameFontHighlightSmall", 10); c.sub:SetPoint("BOTTOM", 0, 5); c.sub:SetWordWrap(false)
+    c.m:SetFrameLevel(c.deco:GetFrameLevel() + 6)
+    c.m:SetPoint("TOPLEFT", 4, -4); c.m:SetPoint("BOTTOMRIGHT", -4, 52)
+    -- Tourner (glisser) et zoomer (molette) ; le clic simple ouvre sa fiche
+    c.m:EnableMouse(true); c.m:EnableMouseWheel(true)
+    c.m:SetScript("OnMouseWheel", function(self, d)
+      self.zoom = math.max(0, math.min(0.8, (self.zoom or 0) + d * 0.1))
+      if self.SetPortraitZoom then pcall(self.SetPortraitZoom, self, self.zoom) end
+    end)
+    c.m:SetScript("OnMouseDown", function(self, btn)
+      if btn ~= "LeftButton" or not self.GetFacing then return end
+      self.dragX, self.moved = GetCursorPosition(), false
+      self.face0 = self:GetFacing() or 0
+      self:SetScript("OnUpdate", function(me)
+        local x = GetCursorPosition()
+        if math.abs(x - me.dragX) > 3 then me.moved = true end
+        me:SetFacing(me.face0 + (x - me.dragX) / (80 * me:GetEffectiveScale()))
+      end)
+    end)
+    c.m:SetScript("OnMouseUp", function(self)
+      self:SetScript("OnUpdate", nil)
+      if not self.moved and c.who then openSheet(c.who) end
+    end)
+    c.m:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
+    c.m:SetScript("OnEnter", function() c:GetScript("OnEnter")(c) end)
+    c.m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- Portrait (membre que le jeu ne peut pas montrer en 3D) : visage de sa race et emblème de sa classe
+    c.top = CreateFrame("Frame", nil, c); c.top:SetAllPoints(); c.top:SetFrameLevel(c.deco:GetFrameLevel() + 7)
+    c.icon = c.top:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(88, 88); c.icon:SetPoint("CENTER", 0, 30); c.icon:Hide()
+    c.badge = c.top:CreateTexture(nil, "OVERLAY"); c.badge:SetSize(30, 30); c.badge:SetPoint("BOTTOMRIGHT", c.icon, "BOTTOMRIGHT", 8, -8); c.badge:Hide()
+    c.note = text(c.top, "GameFontHighlightSmall", 10); c.note:SetPoint("TOP", c.icon, "BOTTOM", 0, -14)
+    c.note:SetJustifyH("CENTER"); c.note:SetTextColor(0.55, 0.55, 0.6)
+    c.name = text(c.top, "GameFontNormal", 13, "medium"); c.name:SetPoint("BOTTOM", 0, 36); c.name:SetWordWrap(false)
+    c.sub = text(c.top, "GameFontHighlightSmall", 11); c.sub:SetPoint("BOTTOM", 0, 21); c.sub:SetWordWrap(false)
+    c.zone = text(c.top, "GameFontHighlightSmall", 10); c.zone:SetPoint("BOTTOM", 0, 8); c.zone:SetWordWrap(false); c.zone:SetTextColor(0.55, 0.55, 0.6)
     c:SetScript("OnClick", function(self) if self.who then openSheet(self.who) end end)
-    c:SetScript("OnEnter", function(self) if self.who then GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(ns.ShortName(self.who), 1, 1, 1); if self.zone then GameTooltip:AddLine(self.zone, 0.8, 0.8, 0.8) end; GameTooltip:AddLine("Clic : sa fiche", 0.6, 0.6, 0.6); GameTooltip:Show() end end)
+    c:SetScript("OnEnter", function(self)
+      if not self.who then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(ns.ShortName(self.who), 1, 1, 1)
+      for _, l in ipairs(self.tip or {}) do GameTooltip:AddLine(l, 0.75, 0.75, 0.8, true) end
+      GameTooltip:AddLine("Clic : sa fiche" .. (self.mode ~= "portrait" and " · glisser : tourner · molette : zoom" or ""), 0.55, 0.55, 0.6)
+      GameTooltip:Show()
+    end)
     c:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.cells[i] = c
   end
   return f
 end
-local function layoutShowcase(f)
+-- Grandes cases quand il y a peu de monde (une rangée), deux rangées au-delà de 6
+local function layoutShowcase(f, n)
   local W = f:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W - 16 end
   local H = f:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 480 end
-  local cw, ch = math.floor(W / SHOW_COLS), math.floor(H / SHOW_ROWS)
+  H = H - 22 -- ligne du bas (connectés sans l'addon)
+  local rows = n > SHOW_COLS and 2 or 1
+  local cols = math.max(1, math.ceil(n / rows))
+  local cw = math.floor(math.min(W / cols, rows == 1 and 230 or W / cols))
+  local ch = math.floor(H / rows)
   for i, c in ipairs(f.cells) do
-    local col, row = (i - 1) % SHOW_COLS, math.floor((i - 1) / SHOW_COLS)
-    c:ClearAllPoints(); c:SetSize(cw - 6, ch - 6); c:SetPoint("TOPLEFT", f, "TOPLEFT", col * cw, -row * ch)
-    c.name:SetWidth(cw - 12); c.sub:SetWidth(cw - 12)
+    local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
+    c:ClearAllPoints(); c:SetSize(cw - 8, ch - 8); c:SetPoint("TOPLEFT", f, "TOPLEFT", col * cw, -row * ch)
+    c.name:SetWidth(cw - 16); c.sub:SetWidth(cw - 16); c.zone:SetWidth(cw - 16); c.note:SetWidth(cw - 24)
+    if c.deco.fit then pcall(c.deco.fit, cw - 8) end
+    local big = math.min(110, math.floor(cw * 0.5))
+    c.icon:SetSize(big, big)
   end
 end
 -- Joueurs connectés ayant l'addon (un personnage par joueur), du plus haut iLvl au plus bas
 local function showcaseWho()
   local roster, members = ns:GuildRoster(), ns:GuildMembersAndMe()
-  local who = {}
+  local who, seen = {}, {}
   for _, p in ipairs(ns:GuildPlayers()) do
     local head
     for _, n in ipairs({ p.main, unpack(p.chars or {}) }) do if not head and roster[n] and roster[n].online and members[n] then head = n end end
     if head then who[#who + 1] = head end
+    for _, n in ipairs({ p.main, unpack(p.chars or {}) }) do seen[n] = true end
   end
   table.sort(who, function(a, b) return ((members[a] or {}).ilvl or 0) > ((members[b] or {}).ilvl or 0) end)
-  return who, roster, members
+  -- Connectés sans l'addon (pour la ligne du bas)
+  local others = {}
+  for n, r in pairs(roster) do if r.online and not members[n] then others[#others + 1] = ns.ShortName(n) end end
+  table.sort(others)
+  return who, roster, members, others
 end
 local function showShowcase()
-  local who, roster, members = showcaseWho()
+  local who, roster, members, others = showcaseWho()
   local pages = math.max(1, math.ceil(#who / SHOW_N))
   hub.gShowPage = math.min(math.max(1, hub.gShowPage or 1), pages)
   if #who == 0 then return 0, pages end
   hub.showcase = hub.showcase or buildShowcase()
-  layoutShowcase(hub.showcase)
   local base = (hub.gShowPage - 1) * SHOW_N
+  layoutShowcase(hub.showcase, math.min(SHOW_N, #who - base))
   for i, c in ipairs(hub.showcase.cells) do
     local n = who[base + i]
     if n then
       local m = members[n] or {}
+      local r = roster[n] or {}
       local cc = classColor(m.class)
-      c.who, c.zone = n, roster[n] and roster[n].zone ~= "" and roster[n].zone or nil
+      local mode, unit = showMode(n, m)
+      c.who, c.mode = n, mode
+      c.deco.setRace(m.race or "Human")
+      c.line:SetColorTexture(cc[1], cc[2], cc[3], 0.9)
       c.name:SetText(ns.ShortName(n)); c.name:SetTextColor(cc[1], cc[2], cc[3])
-      c.sub:SetText((m.ilvl and string.format("iLvl %.1f", m.ilvl) or "") .. ((m.level or 60) < 60 and (" · niv. " .. m.level) or ""))
-      local can = n == ns.GuildMe() or (c.m.SetCustomRace ~= nil and RACE_ID[m.race or ""] ~= nil)
-      if can then c.icon:Hide(); c.m:Show(); dressModel(c.m, n, m)
-      else c.m:Hide(); c.icon:SetTexture(classIcon(m.class)); c.icon:Show() end
+      local spec = ns.SpecOnly(m.spec) or className(m.class)
+      c.sub:SetText(string.format("%s%s · iLvl %.1f", (m.level or 60) < 60 and ("niv. " .. m.level .. " · ") or "", spec or "", m.ilvl or 0))
+      c.zone:SetText(r.zone ~= "" and r.zone or "")
+      local tip = {}
+      if mode == "portrait" then
+        c.m:Hide()
+        local ri = raceIcon(m)
+        if not (ri and c.icon:SetTexture(ri) ~= false) then c.icon:SetTexture(classIcon(m.class)) end
+        c.icon:Show()
+        c.badge:SetTexture(classIcon(m.class)); c.badge:SetShown(ri ~= nil)
+        c.note:SetText("En 3D quand il est\ndans ton groupe"); c.note:Show()
+        tip[#tip + 1] = "Le jeu ne peut montrer en 3D que les personnages proches de toi : invite-le dans ton groupe pour le voir."
+      else
+        c.icon:Hide(); c.badge:Hide(); c.note:Hide()
+        c.m:Show(); dressModel(c.m, n, m, mode, unit)
+        if mode == "approx" then tip[#tip + 1] = "Aperçu : ta silhouette avec son équipement (même race que toi). Son vrai visage s'affiche quand il est dans ton groupe." end
+        if mode == "unit" then tip[#tip + 1] = "Son vrai personnage (dans ton groupe)." end
+      end
+      if r.zone and r.zone ~= "" then table.insert(tip, 1, r.zone) end
+      c.tip = tip
       c:Show()
     else c.who = nil; c:Hide() end
   end
+  local foot = #others > 0 and string.format("Aussi connecté%s sans l'addon : %s", #others > 1 and "s" or "",
+    table.concat(others, ", ", 1, math.min(#others, 12)) .. (#others > 12 and (" et " .. (#others - 12) .. " autres") or "")) or ""
+  hub.showcase.foot:SetText(foot)
   hub.showcase:Show()
   return #who, pages
 end
 
--- Onglet « Vitrine 3D » : la guilde connectée en personnages 3D, 12 par page
+-- Onglet « Vitrine 3D » : la guilde connectée, 12 par page
 GUILD_TABS.showcase = function()
   local n = showShowcase()
   if n == 0 then return {}, "Personne de connecté avec l'addon pour l'instant. Les joueurs apparaissent ici dès qu'ils se connectent." end
@@ -1466,7 +1568,7 @@ PAGE_FUNCS.guild = function()
       att = "Clés et harmonisations. Clic : qui l'a, qui y travaille · clic droit : corriger ton statut.",
       classes = hub.gRole and "Membres ayant choisi ce rôle dans « Ma fiche ». Clic sur une classe : ses personnages."
         or "Personnages par classe. Clic sur une classe : ses personnages, en ligne d'abord.",
-      showcase = "Les joueurs connectés avec l'addon, en 3D avec leur race et leur équipement. Clic : sa fiche.",
+      showcase = "Les joueurs connectés avec l'addon. En 3D : toi, ton groupe et ceux de ta race ; les autres en portrait. Clic : sa fiche.",
       tasks = "Tâches publiées par les officiers. Clic sur une tâche : indiquer ta contribution.",
       bank = "Contenu et journal de la banque de guilde. Tes sacs et ta banque personnelle restent privés." })[tab] or "")
   end

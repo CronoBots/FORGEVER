@@ -1236,7 +1236,7 @@ local DRESS_PIECES = { { 0, 0, 256, 255, 1, 255 / 256 }, { 256, 0, 62, 255, 62 /
   { 0, -255, 256, 128, 1, 1 }, { 256, -255, 62, 128, 62 / 64, 1 } }
 local DRESS_ALT = { Gnome = "Dwarf", Troll = "Orc", Goblin = "Orc", Worgen = "Human" }
 local PANEL_RGB = { 0.045, 0.045, 0.055 }
-local function raceBackdrop(parent, H)
+local function raceBackdrop(parent, H, forRace)
   local clip = CreateFrame("Frame", nil, parent)
   clip:SetPoint("TOPLEFT", 3, -3); clip:SetPoint("BOTTOMRIGHT", -3, 3)
   clip:SetFrameLevel((parent:GetFrameLevel() or 1) + 1)
@@ -1254,9 +1254,17 @@ local function raceBackdrop(parent, H)
     end
     return ok
   end
-  local race = UnitRace and select(2, UnitRace("player")) or "Human"
+  local race = forRace or (UnitRace and select(2, UnitRace("player"))) or "Human"
   local loaded = race or "Human"
-  if not load(loaded) and DRESS_ALT[race] then loaded = DRESS_ALT[race]; load(loaded) end
+  if not load(loaded) then loaded = DRESS_ALT[race] or "Human"; load(loaded) end
+  -- Autre race (vitrine des membres) : même cadre, autre décor
+  clip.setRace = function(r2)
+    r2 = r2 or "Human"
+    if r2 == clip.race then return end
+    clip.race = r2; loaded = r2
+    if not load(loaded) then loaded = DRESS_ALT[r2] or "Human"; load(loaded) end
+  end
+  clip.race = race
   -- Décor à la taille du cadre : en vue armurerie (cadre large), il couvre toute la largeur comme sur le site
   -- de Blizzard (agrandi en gardant ses proportions, le haut et le bas débordent et sont coupés)
   clip.fit = function(w)

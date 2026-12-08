@@ -21,6 +21,13 @@ local sc = WFOHubFrame.showcase
 check("vitrine affichée", sc and sc:IsShown())
 local c = sc and sc.cells[1]
 check("première cellule : un joueur connecté", c and c.who ~= nil and c:IsShown())
+local glaras
+for _, cc in ipairs(sc.cells) do if cc.who == "Glaras-Hurlesang" then glaras = cc end end
+check("autre race, hors groupe : portrait", glaras and glaras.mode == "portrait" and glaras.icon:IsShown())
+local mine
+for _, cc in ipairs(sc.cells) do if cc.who == ns.GuildMe() then mine = cc end end
+check("toi : modèle 3D", mine and mine.mode == "me")
+check("ligne du bas présente", sc.foot ~= nil)
 check("clic : sa fiche", (function() c:GetScript("OnClick")(c); return WFOHubFrame.gMember == c.who and WFOHubFrame.gtab == "members" end)())
 check("vitrine cachée sur la fiche", not sc:IsShown())
 if fails > 0 then os.exit(1) end
