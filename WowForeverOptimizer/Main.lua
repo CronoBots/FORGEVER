@@ -484,6 +484,41 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   elseif cmd == "lien" or cmd == "link" then
     local id = tonumber(rest) or (rest and ns.GetItemID(rest))
     if id then ns:ShowItemLinks(id) else ns.Print("Exemple : /wfo lien 13404 ou /wfo lien [objet]") end
+  elseif cmd == "harvest" or cmd == "recolte" then
+    -- Relevé des noms du client dans sa langue (zones, cartes, classes, races) : lancé une fois avec le jeu en
+    -- français et une fois en anglais, il sert à compléter la traduction (rangé dans la sauvegarde, par langue)
+    local loc = GetLocale and GetLocale() or "?"
+    local h = { areas = {}, maps = {}, classes = {}, races = {}, t = time() }
+    if C_Map and C_Map.GetAreaInfo then
+      for id = 1, 20000 do
+        local ok, n = pcall(C_Map.GetAreaInfo, id)
+        if ok and ns.isStr(n) and n ~= "" then h.areas[id] = n end
+      end
+    end
+    if C_Map and C_Map.GetMapInfo then
+      for id = 1, 3000 do
+        local ok, mi = pcall(C_Map.GetMapInfo, id)
+        if ok and type(mi) == "table" and ns.isStr(mi.name) then h.maps[id] = mi.name end
+      end
+    end
+    for _, fn in ipairs({ "LocalizedClassList" }) do
+      if _G[fn] then
+        local ok, t = pcall(_G[fn], false); if ok and type(t) == "table" then for k, v in pairs(t) do h.classes[k] = v end end
+        local okF, tf = pcall(_G[fn], true); if okF and type(tf) == "table" then for k, v in pairs(tf) do h.classes[k .. "_F"] = v end end
+      end
+    end
+    if C_CreatureInfo and C_CreatureInfo.GetRaceInfo then
+      for id = 1, 40 do
+        local ok, r = pcall(C_CreatureInfo.GetRaceInfo, id)
+        if ok and type(r) == "table" and ns.isStr(r.raceName) then h.races[r.clientFileString or id] = r.raceName end
+      end
+    end
+    ns.db.harvest = ns.db.harvest or {}
+    ns.db.harvest[loc] = h
+    local na, nm = 0, 0
+    for _ in pairs(h.areas) do na = na + 1 end
+    for _ in pairs(h.maps) do nm = nm + 1 end
+    DEFAULT_CHAT_FRAME:AddMessage(string.format("|cff33ccff[Forever Optimizer]|r %s : %d zones, %d cartes relevées. Tape /reload pour les enregistrer.", loc, na, nm))
   elseif cmd == "stats" then
     local link = HoveredLink()
     if not link then ns.Print("Survole un objet puis retape /wfo stats (via une macro ou un raccourci).") return end
