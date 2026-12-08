@@ -45,6 +45,15 @@ check("détail de la pièce rempli de nouveau tout seul", hub.selKey == "slot:1"
 GetItemInfo = realInfo; C_Item.GetItemInfo = realCInfo
 ns.BestInGame = realBest
 
+-- Objet inconnu du jeu (réponse « échec ») : pas de nouveau remplissage, donc pas de demandes en boucle
+local calls, realRefresh = 0, ns.RefreshHubItems
+ns.RefreshHubItems = function(...) calls = calls + 1; return realRefresh(...) end
+FireEvent("GET_ITEM_INFO_RECEIVED", 1, false); RunTimers()
+check("objet inconnu du jeu : pas de nouveau remplissage", calls == 0)
+FireEvent("GET_ITEM_INFO_RECEIVED", 2, true); RunTimers()
+check("objet reçu : remplissage", calls == 1)
+ns.RefreshHubItems = realRefresh
+
 -- Textes de la page qui tiennent sur une ligne, menu sans nom coupé
 check("sous-titre de la page Équipement court (une ligne)", #hub.pageSub:GetText() <= 110)
 local navOk = false

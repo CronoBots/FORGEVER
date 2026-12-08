@@ -290,6 +290,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
       if event == "UNIT_INVENTORY_CHANGED" and sig == lastEquipSig then return end
       lastEquipSig = sig
     end
+    -- Objet inconnu du jeu (réponse « échec ») : rien à remplir, et pas de nouvelle demande en boucle
+    if what == "iteminfo" and select(1, ...) == false then return end
     -- Noms d'objets chargés : utiles seulement si une fenêtre qui les affiche est ouverte
     if what == "iteminfo" and not ((ns.IsMainShown and ns:IsMainShown()) or (ns.IsHubShown and ns:IsHubShown())
       or (ns.IsGuideShown and ns:IsGuideShown())) then return end
