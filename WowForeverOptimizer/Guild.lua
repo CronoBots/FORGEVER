@@ -810,7 +810,7 @@ function ns:ReadGuildTradeSkills()
     end
   end
   if next(out) then
-    d.gameProfs, d.gameProfsT = out, time(); self:RefreshHub("guild")
+    d.gameProfs, d.gameProfsT = out, time(); self:RefreshHubSoon("guild")
     C_Timer.After(3, function() pcall(ns.QueryGuildSpecs, ns) end)
   end
   return next(out) ~= nil
@@ -1282,7 +1282,7 @@ local function handle(sender, kind, payload)
     end)
     end)
   end
-  ns:RefreshHub("guild")
+  ns:RefreshHubSoon("guild")
 end
 
 function ns:OnGuildMessage(prefix, msg, channel, sender)

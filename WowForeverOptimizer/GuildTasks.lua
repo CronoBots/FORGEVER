@@ -44,7 +44,8 @@ function ns:ParseTaskText(txt)
   local goal = tonumber(txt:match("(%d+)%s*$"))
   local body = goal and txt:gsub("%s*%d+%s*$", "") or txt
   local item = itemFrom(body)
-  local title = body:gsub("|c%x+|Hitem:[^|]+|h%[(.-)%]|h|r", "%1"):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+  -- Lien d'objet (anciens « |cffxxxxxx » et nouveaux « |cnIQ4: » codes couleur) : son nom seul
+  local title = body:gsub("|H[^|]+|h%[(.-)%]|h", "%1"):gsub("|c[^|]-:", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
   if title == "" then return nil end
   return title:sub(1, 80), item, goal and math.max(1, math.min(99999, goal)) or 1
 end

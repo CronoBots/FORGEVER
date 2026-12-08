@@ -23,6 +23,7 @@ local function filterLabel(f)
   if f.class then return className(f.class) end
   if f.band then return LEVEL_BANDS[f.band][3] end
   if f.rank then return f.rankName or ("rang " .. f.rank) end
+  if f.online then return "en ligne" end
   return ""
 end
 local function passFilter(class, level, rankIndex)
@@ -66,7 +67,12 @@ local function showMembers(filter)
   resetScroll()
   ns:ShowHub("guild")
 end
-local function openSheet(name) hub.gMember = name; resetScroll(); ns:ShowHub("guild") end
+-- Fiche d'un membre, depuis n'importe quelle page ; « ← Retour » ramène à la page d'où l'on vient
+local function openSheet(name)
+  if hub.gtab ~= "members" or not hub.gMember then hub.gBack = hub.gtab end
+  hub.gtab, hub.gMember, hub.query = "members", name, nil
+  resetScroll(); ns:ShowHub("guild")
+end
 
 GUILD_TABS.overview = function()
   local roster = ns:GuildRoster()
@@ -96,14 +102,14 @@ GUILD_TABS.overview = function()
     { tostring(total), "Membres", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
     { tostring(online), "En ligne", "Interface\\Icons\\Spell_Holy_PrayerOfSpirit", total > 0 and online / total * 100 or 0, { 0.35, 1, 0.45 } },
     { tostring(atMax), "Au niveau " .. maxLvl, "Interface\\Icons\\Achievement_Level_60", total > 0 and atMax / total * 100 or 0 },
-    { tostring(addonPlayers), addonPlayers > 1 and "Joueurs avec l'addon" or "Joueur avec l'addon", "Interface\\Icons\\INV_Misc_Book_09", total > 0 and addon / total * 100 or 0 },
+    { tostring(addonPlayers), addonPlayers > 1 and "Joueurs avec l'addon" or "Joueur avec l'addon", "Interface\\Icons\\INV_Misc_Book_09" },
   })
   placeList(LIST_TOP - 88)
   -- Prochaine sortie
   local d = ns:GuildDB()
   local now, nextEv = time(), nil
   for _, e in pairs(d.events or {}) do
-    if not e.cancel and (e.date or 0) > now - 3 * 3600 and (not nextEv or e.date < nextEv.date) then nextEv = e end
+    if not e.cancel and (e.date or 0) > now - 6 * 3600 and (not nextEv or e.date < nextEv.date) then nextEv = e end
   end
   list[#list + 1] = { header = "Prochaine sortie" }
   if nextEv then
@@ -126,7 +132,7 @@ GUILD_TABS.overview = function()
   for i, x in ipairs(onlineList) do
     if i > 12 then
       list[#list + 1] = { title = string.format("… et %d autres", #onlineList - 12), quality = 1, icon = "Interface\\Icons\\Spell_Holy_PrayerOfSpirit",
-        onClick = function() showMembers(false) end }
+        onClick = function() showMembers({ online = true }) end }
       break
     end
     local m = members[x.name]
@@ -279,7 +285,8 @@ local function memberSheet(name)
       pct = done and 100 or ((total > 0 and st > 0) and (st / total * 100) or nil) }
   end
   -- Autres personnages du même joueur
-  local main = m.main or name
+  -- Tes propres personnages : le principal vient de tes réglages (ta copie locale n'a pas le champ « main »)
+  local main = m.main or ((ns:MyChars()[name] and ns.db.mains and ns.db.mains[ns.GuildKey()]) or name)
   local alts = {}
   for n, x in pairs(ns:GuildMembers()) do
     if n ~= name and (n == main or (x.main or n) == main) then alts[#alts + 1] = n end
@@ -325,13 +332,20 @@ GUILD_TABS.members = function()
   for v, n in pairs(seenVer) do if n >= 2 and verNewer(v, latest) then latest = v end end
   local verCount = {}
   local roster = ns:GuildRoster()
+  local members = ns:GuildMembers() -- lu une fois (la table est reconstruite à chaque appel)
   local seen = {}
+  -- Un joueur passe le filtre si l'un de ses personnages y correspond (classe, niveau, rang de la liste du jeu)
+  local function charPass(n)
+    local ro, m = roster[n] or {}, members[n] or {}
+    if hub.gFilter and hub.gFilter.online and not ro.online then return false end
+    return passFilter(ro.class or m.class, ro.level or m.level, ro.rankIndex)
+  end
   for _, p in ipairs(ns:GuildPlayers()) do
     local r = p.rec
     local rr = roster[p.main] or {}
     local alts = {}
     for _, n in ipairs(p.chars) do
-      local m = ns:GuildMembers()[n] or {}
+      local m = members[n] or {}
       alts[#alts + 1] = ns.ShortName(n) .. " (" .. className(m.class) .. " " .. (m.level or "?") .. ")"
       seen[n] = true
     end
@@ -339,9 +353,10 @@ GUILD_TABS.members = function()
     local q = hub.query and ns.Fold(hub.query) or ""
     local nameOk = q == "" or ns.Fold(p.main):find(q, 1, true)
     for _, n in ipairs(p.chars) do if q ~= "" and ns.Fold(n):find(q, 1, true) then nameOk = true end end
-    if nameOk and passFilter(r.class, r.level, rr.rankIndex) then
+    local hit = charPass(p.main)
+    for _, n in ipairs(p.chars) do hit = hit or charPass(n) end
+    if nameOk and hit then
       -- Personnage en tête : celui qui est joué en ce moment (connecté), sinon le principal
-      local members = ns:GuildMembers()
       local head = roster[p.main] and roster[p.main].online and p.main or nil
       if not head then for _, n in ipairs(p.chars) do if roster[n] and roster[n].online then head = n; break end end end
       local online = head ~= nil
@@ -428,7 +443,7 @@ GUILD_TABS.members = function()
   local gameProfs = (ns:GuildDB() or {}).gameProfs or {}
   for name, r in pairs(roster) do
     local q = hub.query and ns.Fold(hub.query) or ""
-    if not seen[name] and (q == "" or ns.Fold(name):find(q, 1, true)) and passFilter(r.class, r.level, r.rankIndex) then
+    if not seen[name] and (q == "" or ns.Fold(name):find(q, 1, true)) and passFilter(r.class, r.level, r.rankIndex) and not (hub.gFilter and hub.gFilter.online and not r.online) then
       local gp = {}
       local gs = ((ns:GuildDB() or {}).gameSpecs or {})[name] or {}
       -- Métiers vus par le jeu : niveau seulement s'il est connu (le jeu donne souvent « 1 » pour un membre hors addon)
@@ -458,7 +473,7 @@ GUILD_TABS.members = function()
   table.sort(vers, function(a, b) if a.v == b.v then return false end return verNewer(a.v, b.v) end)
   local vtxt = {}
   for _, x in ipairs(vers) do vtxt[#vtxt + 1] = x.v .. " : " .. x.n end
-  if #withAddon > 0 then list[#list + 1] = { header = string.format("Avec l'addon · %d en ligne", nOn) .. (#vtxt > 1 and (" · versions " .. table.concat(vtxt, ", ")) or ""), count = #withAddon } end
+  if #withAddon > 0 then list[#list + 1] = { header = string.format("Avec l'addon · %d en ligne", nOn) .. (#vtxt > 1 and (" · versions " .. table.concat(vtxt, ", ")) or ""), count = (function() local n = 0; for _, x in ipairs(withAddon) do if not x.indent then n = n + 1 end end; return n end)() } end
   for _, x in ipairs(withAddon) do list[#list + 1] = x end
   local wOn = 0
   for _, x in ipairs(without) do if x._on then wOn = wOn + 1 end end
@@ -466,7 +481,7 @@ GUILD_TABS.members = function()
   for _, x in ipairs(without) do list[#list + 1] = x end
   if hub.gFilter then
     local n = 0
-    for _, x in ipairs(list) do if not x.header then n = n + 1 end end
+    for _, x in ipairs(list) do if not x.header and not x.indent then n = n + 1 end end
     hub.pageSub:SetText(string.format("Filtre : %s · %d joueur%s. Clic sur un joueur : sa fiche.", filterLabel(hub.gFilter), n, n > 1 and "s" or ""))
   end
   return list, (hub.gFilter and "Aucun membre ne correspond à ce filtre.")
@@ -485,7 +500,7 @@ GUILD_TABS.avail = function()
   local res = ns:GuildAvailability(key)
   local best = {}
   for i = 1, 21 do best[#best + 1] = { i = i, r = res[i] } end
-  table.sort(best, function(a, b) return a.r.n > b.r.n end)
+  table.sort(best, function(a, b) if a.r.n ~= b.r.n then return a.r.n > b.r.n end return a.i < b.i end)
   local list = {}
   for k = 1, 3 do
     local b = best[k]
@@ -1045,7 +1060,8 @@ GUILD_TABS.att = function()
           if not m then unknown = unknown + 1
           else
             local stp = (m.attStep and m.attStep[a.key]) or 0
-            local has = (m.att and m.att[a.key]) or (m == myRec and ns.AttOf(myRec, a.key))
+            local mine = name == ns.GuildMe()
+            local has = (mine and myRec and ns.AttOf(myRec, a.key)) or (not mine and m.att and m.att[a.key])
             local x = { name = name, r = r, m = m, step = stp }
             if has then done[#done + 1] = x elseif stp > 0 and total > 0 then going[#going + 1] = x else missing[#missing + 1] = x end
           end
@@ -1138,7 +1154,8 @@ GUILD_TABS.bank = function()
   local b = ns:GBank()
   local list = {}
   local q = hub.query and ns.Fold(hub.query) or ""
-  if hub.gbView == "content" then
+  local view = hub.gbView or "content"
+  if view == "content" then
     local merged = {}
     for src, c in pairs(b.contents) do
       for id, n in pairs(c.items or {}) do
@@ -1155,16 +1172,47 @@ GUILD_TABS.bank = function()
       local name = itemName(id) or ""
       if q == "" or ns.Fold(name):find(q, 1, true) then ids[#ids + 1] = { id = id, m = m, name = name } end
     end
-    table.sort(ids, function(a, c) return a.name < c.name end)
-    if #ids > 0 then list[#list + 1] = { header = "Objets", count = #ids } end
-    -- Provenance seulement si elle apprend quelque chose (pas « Banque de guilde » sur chaque ligne)
+    -- Rangé par catégorie, comme on cherche dans une banque : consommables, composants, recettes, équipement, divers ;
+    -- dans chaque catégorie par ordre alphabétique. Sous-ligne : le type précis (Potion, Tissu, Plaques…).
+    local CATS = {
+      { key = "cons", label = "Consommables", classes = { [0] = true } },
+      { key = "mat", label = "Composants d'artisanat", classes = { [7] = true, [5] = true, [3] = true } },
+      { key = "rec", label = "Recettes et patrons", classes = { [9] = true } },
+      { key = "gear", label = "Équipement", classes = { [2] = true, [4] = true } },
+      { key = "quest", label = "Objets de quête", classes = { [12] = true } },
+      { key = "misc", label = "Divers", classes = {} },
+    }
+    local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    local byCat = {}
     for _, x in ipairs(ids) do
-      local w = x.m.where or {}
-      local only = #w == 1 and w[1] == "Banque de guilde"
-      list[#list + 1] = { id = x.id, sub = (not only and #w > 0) and table.concat(w, ", ") or nil, right = "×" .. x.m.n }
+      local okI, _, _, isub, _, _, classID = false, nil, nil, nil, nil, nil, nil
+      if GetInstant then okI, _, _, isub, _, _, classID = pcall(GetInstant, x.id) end
+      local cat = "misc"
+      if okI then for _, c in ipairs(CATS) do if c.classes[classID] then cat = c.key end end end
+      x.subType = okI and ns.isStr(isub) and isub ~= "" and isub or nil
+      byCat[cat] = byCat[cat] or {}
+      table.insert(byCat[cat], x)
+    end
+    for _, c in ipairs(CATS) do
+      local l = byCat[c.key]
+      if l and #l > 0 then
+        table.sort(l, function(a, d)
+          if (a.name ~= "") ~= (d.name ~= "") then return a.name ~= "" end
+          if a.name ~= d.name then return a.name < d.name end
+          return a.id < d.id
+        end)
+        list[#list + 1] = { header = c.label, count = #l }
+        for _, x in ipairs(l) do
+          -- Provenance seulement si elle apprend quelque chose (pas « Banque de guilde » sur chaque ligne)
+          local w = x.m.where or {}
+          local only = #w == 1 and w[1] == "Banque de guilde"
+          local where = (not only and #w > 0) and table.concat(w, ", ") or nil
+          list[#list + 1] = { id = x.id, sub = (x.subType and where) and (x.subType .. " · " .. where) or x.subType or where, right = "×" .. x.m.n }
+        end
+      end
     end
     return list, "La banque de guilde n'est pas encore vue : ouvre-la une fois au banquier de guilde."
-  elseif hub.gbView == "members" then
+  elseif view == "members" then
     for _, r in ipairs(ns:GuildBankTotals()) do
       if q == "" or ns.Fold(r.who):find(q, 1, true) then
         list[#list + 1] = { title = ns.ShortName(r.who), quality = 1, icon = "Interface\\Icons\\INV_Misc_Coin_02",
@@ -1179,12 +1227,12 @@ GUILD_TABS.bank = function()
     local what = e.money and ns.MoneyText(e.money) or ((e.item and (itemName(e.item) or ("objet " .. e.item)) or "?") .. " ×" .. (e.qty or 1))
     if q == "" or ns.Fold((e.who or "") .. " " .. what):find(q, 1, true) then
       local dep = e.kind == "deposit" or e.kind == "depositSummary"
-      list[#list + 1] = { id = e.item, title = e.item and nil or what, quality = 1,
+      list[#list + 1] = { id = e.item, title = (not e.item) and what or nil, quality = 1,
         icon = e.money and "Interface\\Icons\\INV_Misc_Coin_01" or nil,
         sub = string.format("%s · %s · %s%s", ns.ShortName(e.who or "?"), ns.GBANK_KINDS[e.kind] or e.kind or "?", e.via or "",
           e.tab and (" · onglet " .. e.tab) or ""),
-        right = (dep and "+" or "-") .. (e.money and ns.MoneyText(e.money) or ("×" .. (e.qty or 1))),
-        rightColor = dep and { 0.3, 1, 0.4 } or { 1, 0.45, 0.45 }, right2 = date("%d/%m %H:%M", e.t or 0) }
+        right = ((e.kind == "move") and "" or (dep and "+" or "-")) .. (e.money and ns.MoneyText(e.money) or ("×" .. (e.qty or 1))),
+        rightColor = (e.kind == "move") and { 0.75, 0.75, 0.75 } or (dep and { 0.3, 1, 0.4 } or { 1, 0.45, 0.45 }), right2 = date("%d/%m %H:%M", e.t or 0) }
       if #list >= 300 then break end
     end
   end
@@ -1215,7 +1263,11 @@ PAGE_FUNCS.guild = function()
     toolButton(x + 1, "Niveau " .. ((GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60) .. " seulement", 130, function() hub.gAllLevels = not hub.gAllLevels; ns:ShowHub("guild") end, not hub.gAllLevels)
     toolButton(x + 2, "Exporter", 80, function() ns:ShowText("Export de la guilde", "Ctrl+C pour copier, puis colle dans le site ou un tableur", ns:GuildExport()) end)
   elseif tab == "members" and hub.gMember then
-    toolButton(x + 1, "← Retour à la liste", 130, function() hub.gMember = false; resetScroll(); ns:ShowHub("guild") end)
+    toolButton(x + 1, "← Retour", 90, function()
+      hub.gMember = false
+      if hub.gBack and hub.gBack ~= "members" then hub.gtab = hub.gBack end
+      hub.gBack = nil
+      resetScroll(); ns:ShowHub("guild") end)
   elseif tab == "members" then
     local label = "iLvl"
     for _, s in ipairs(SORTS) do if s[1] == hub.gSort then label = s[2] end end
@@ -1271,7 +1323,7 @@ PAGE_FUNCS.guild = function()
       function() hub.gAllLevels = not hub.gAllLevels; ns:ShowHub("guild") end, not hub.gAllLevels)
     toolButton(x + 2, "Tout déplier", 100, function()
       hub.gOpenT = hub.gOpenT or {}
-      if tab == "classes" then for _, c in ipairs(CLASS_ORDER) do hub.gOpenT["class:" .. c] = true end
+      if tab == "classes" then for _, c in ipairs(CLASS_ORDER) do hub.gOpenT["class:" .. c] = true end; hub.gOpenT["class:?"] = true
       else hub.gSpecAll = true end
       ns:ShowHub("guild") end)
     toolButton(x + 3, "Tout replier", 100, function() hub.gOpenT = {}; hub.gSpecAll = false; ns:ShowHub("guild") end)
@@ -1288,8 +1340,8 @@ PAGE_FUNCS.guild = function()
       editPopup("WFO_GUILD_TASK", "Nouvelle tâche : ce qu'il faut faire et l'objectif\nEx. : Farmer [Lotus noir] 40  (maj-clic sur un objet pour le lier)", function(t) ns:GuildCreateTask(t) end)
     end) end
   elseif tab == "bank" then
-    for i, v in ipairs({ { "log", "Historique" }, { "content", "Contenu" }, { "members", "Par membre" } }) do
-      toolButton(x + i, v[2], 80, function() hub.gbView = v[1]; resetScroll(); ns:ShowHub("guild") end, (hub.gbView or "log") == v[1])
+    for i, v in ipairs({ { "content", "Contenu" }, { "log", "Historique" }, { "members", "Par membre" } }) do
+      toolButton(x + i, v[2], 80, function() hub.gbView = v[1]; resetScroll(); ns:ShowHub("guild") end, (hub.gbView or "content") == v[1])
     end
   elseif tab == "me" then
     local rec = ns:UpdateMyRecord()

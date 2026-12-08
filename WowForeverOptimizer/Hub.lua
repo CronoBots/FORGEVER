@@ -1592,6 +1592,8 @@ local function onSearch(q)
   if target == "guild" and not (hub.gtab == "crafts" or hub.gtab == "bank" or hub.gtab == "members" or hub.gtab == "gear") then
     hub.gtab, hub.gMember = "members", false
   end
+  -- Recherche tapée sur la fiche d'un membre : retour à la liste filtrée
+  if target == "guild" and hub.gtab == "members" and q ~= "" then hub.gMember = false end
   if target ~= hub.page then hub.selKey = false end
   hub.page = target -- (sans passer par le changement de page, qui viderait la recherche)
   hub.query = q
@@ -1746,7 +1748,7 @@ local function build()
   f.attOpen, f.attKind = {}, "all" -- harmonisations : chaînes dépliées, filtre
   f.availWeek = 0 -- disponibilités : semaine affichée (0 = celle-ci)
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
-  f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "log"
+  f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "content"
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
   f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
@@ -2708,6 +2710,21 @@ function ns:RefreshHub(only)
   if not (hub and hub:IsShown()) then return end
   if only and hub.page ~= only then return end
   self:ShowHub(hub.page)
+end
+
+-- Rafraîchissement regroupé (messages de la guilde en rafale) : une seule reconstruction toutes les 0,3 s,
+-- et jamais en combat (fait à la sortie du combat)
+local soonPending = false
+function ns:RefreshHubSoon(only)
+  if soonPending or not (hub and hub:IsShown()) then return end
+  if only and hub.page ~= only then return end
+  soonPending = true
+  local function run()
+    if InCombatLockdown and InCombatLockdown() then C_Timer.After(1, run) return end
+    soonPending = false
+    ns:RefreshHub(only)
+  end
+  if C_Timer and C_Timer.After then C_Timer.After(0.3, run) else soonPending = false; ns:RefreshHub(only) end
 end
 
 -- Changement de thème : la fenêtre existante est repeinte (la recréer laissait l'ancienne en mémoire, WoW ne
