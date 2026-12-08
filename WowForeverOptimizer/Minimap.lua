@@ -1,8 +1,8 @@
 local ADDON, ns = ...
 
--- Boutons de la minimap (sans bibliothèque externe) : un pour « Mon personnage » (logo de l'addon), un pour la
--- guilde (tabard). Chacun se déplace autour de la minimap en le faisant glisser, a son propre réglage, et n'apparaît
--- que si son dossier est chargé (Tout : les deux ; Mon personnage ; Guilde seulement).
+-- Boutons de la minimap (sans bibliothèque externe) : un pour « Mon personnage » (icône de la classe du personnage),
+-- un pour la guilde (tabard). Chacun se déplace autour de la minimap en le faisant glisser, a son propre réglage,
+-- et n'apparaît que si son dossier est chargé (Tout : les deux ; Mon personnage ; Guilde seulement).
 -- Personnage : clic = fenêtre, Maj + clic = améliorations dans le chat, Ctrl + clic = guide, clic droit = réglages.
 -- Guilde : clic = espace guilde, clic droit = réglages.
 
@@ -10,6 +10,20 @@ local RADIUS_PAD = 10
 -- Logo de l'addon : Media\logo.tga, 64 × 64, rond (fond transparent)
 ns.LOGO = "Interface\\AddOns\\WowForeverOptimizer\\Media\\logo"
 ns.GUILD_ICON = "Interface\\Icons\\INV_Shirt_GuildTabard_01"
+
+-- Bouton « Mon personnage » : icône officielle de la classe du personnage connecté, présentée comme le tabard de la
+-- guilde (icône du jeu arrondie dans l'anneau), lisible en petit ; le logo de l'addon (texte) ne l'était pas à cette
+-- taille. Classe inconnue ou icône absente du jeu : le logo.
+function ns.PersoMinimapIcon()
+  local _, cls = UnitClass("player")
+  if not (ns.isStr(cls) and cls ~= "") then return ns.LOGO, false end
+  local path = "Interface\\Icons\\ClassIcon_" .. cls:sub(1, 1) .. cls:sub(2):lower()
+  if GetFileIDFromPath then
+    local ok, id = pcall(GetFileIDFromPath, path)
+    if ok and not id then return ns.LOGO, false end
+  end
+  return path, true
+end
 
 local function place(button)
   local pos = ns.db[button.dbKey]
@@ -91,7 +105,7 @@ function ns:InitMinimap()
   if not Minimap or self.minimapButton then return end
 
   -- Mon personnage
-  local b = makeButton("WFOMinimapButton", "minimap", 210, ns.LOGO)
+  local b = makeButton("WFOMinimapButton", "minimap", 210, ns.PersoMinimapIcon())
   b:SetScript("OnClick", function(_, button)
     if button == "RightButton" then ns:OpenOptions()
     elseif IsShiftKeyDown and IsShiftKeyDown() then SlashCmdList.WFOPTIMIZER("chercher")

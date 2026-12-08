@@ -1,4 +1,4 @@
--- Minimap : deux boutons séparés, « Mon personnage » (logo) et « Guilde » (tabard), chacun avec son réglage, sa
+-- Minimap : deux boutons séparés, « Mon personnage » (icône de la classe) et « Guilde » (tabard), chacun avec son réglage, sa
 -- place et son clic ; seulement ceux dont le dossier est chargé
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
@@ -82,5 +82,16 @@ check("Guilde seulement : bouton guilde seul", G:IsShown() and not P:IsShown())
 ns.UsageMode = function() return "gear" end; ns:UpdateMinimapButton()
 check("Mon personnage seulement : bouton personnage seul", P:IsShown() and not G:IsShown())
 ns.UsageMode = realMode; ns:UpdateMinimapButton()
+
+-- Icône du bouton personnage : celle de la classe du personnage (icône du jeu arrondie, lisible en petit), plus le
+-- logo de l'addon (texte illisible dans le petit cercle)
+local path, square = ns.PersoMinimapIcon()
+check("bouton personnage : icône de la classe (chasseur), arrondie comme le tabard", path:find("ClassIcon_Hunter$") ~= nil and square == true)
+PLAYER.class = "MAGE"
+check("autre personnage (mage) : son icône", (ns.PersoMinimapIcon()):find("ClassIcon_Mage$") ~= nil)
+GetFileIDFromPath = function() return nil end
+check("icône absente du jeu : logo de l'addon", ns.PersoMinimapIcon() == ns.LOGO)
+GetFileIDFromPath = nil
+PLAYER.class = "HUNTER"
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("MINIMAP OK") end
