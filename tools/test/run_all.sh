@@ -1,10 +1,19 @@
 #!/bin/sh
 # Tous les tests : règles d'équipement (addon + site) puis scénarios Lua. Code de sortie 1 au moindre échec.
 cd "$(dirname "$0")/../.." || exit 1
+# Python 3 : PYTHON si défini, sinon le premier qui fonctionne (sous Windows, « python3 » n'est souvent qu'un raccourci vers le Store)
+PY=${PYTHON:-}
+if [ -z "$PY" ]; then
+  for c in python3 python py; do
+    if "$c" -c "import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)" >/dev/null 2>&1; then PY=$c; break; fi
+  done
+fi
+[ -n "$PY" ] || { echo "Python 3 introuvable"; exit 1; }
+export PYTHONUTF8=1
 fail=0
-python3 tools/test/check_rules.py || fail=1
+"$PY" tools/test/check_rules.py || fail=1
 for t in tools/test/test_*.lua; do
-  out=$(python3 tools/test/runlua.py "$t" 2>&1); rc=$?
+  out=$("$PY" tools/test/runlua.py "$t" 2>&1); rc=$?
   if [ $rc -ne 0 ] || echo "$out" | grep -q "LUA ERROR\|FAIL\|ÉCHEC\|Traceback"; then echo "ÉCHEC $t"; echo "$out" | grep -m3 "LUA ERROR\|FAIL\|ÉCHEC"; fail=1; else echo "OK    $t"; fi
 done
 exit $fail

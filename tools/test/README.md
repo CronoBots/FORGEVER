@@ -7,4 +7,6 @@ Exécute l'addon avec une simulation de l'API WoW, grâce à la bibliothèque Lu
 
 À lancer depuis la racine du dépôt.
 
+Sous Windows : installer Python 3 et Lua 5.4 (`winget install Python.Python.3.12` puis `winget install DEVCOM.Lua`), puis lancer les tests depuis Git Bash. `runlua.py` trouve `lua54.dll` à côté de `lua.exe` (ou via la variable `LUA_LIB`), et `run_all.sh` prend le premier Python 3 qui fonctionne (`python3`, `python` ou `py`, ou la variable `PYTHON`).
+
 Tout lancer : `sh tools/test/run_all.sh` (règles d'équipement de l'addon et du site comparées à une référence par classe, puis tous les scénarios).
