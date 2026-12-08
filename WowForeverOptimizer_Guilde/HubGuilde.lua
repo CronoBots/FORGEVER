@@ -375,10 +375,9 @@ GUILD_TABS.members = function()
           profs[#profs + 1] = pr.n .. ((tonumber(pr.r) or 0) < 300 and (" " .. pr.r) or "") .. (ns.isStr(pr.s) and (" (" .. pr.s .. ")") or "")
         end
       end
-      -- Ligne courte et lisible : ce qui compte d'abord (niveau s'il n'est pas au max, spé, rôle), puis reroll, métiers, version
-      local maxL = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
+      -- Ligne courte et lisible : ce qui compte d'abord (niveau, spé, rôle), puis reroll, métiers, version
       local parts = {}
-      if (hr.level or 0) < maxL then parts[#parts + 1] = "Niv " .. (hr.level or "?") end
+      parts[#parts + 1] = "Niv " .. (hr.level or "?")
       parts[#parts + 1] = (ns.SpecLine(hr) or className(hr.class)):gsub("^MS : ", "")
       parts[#parts + 1] = ns.RoleText(hr.role or "D")
       if head ~= p.main then parts[#parts + 1] = "|cff9a9a9areroll de " .. ns.ShortName(p.main) .. "|r" end
@@ -451,9 +450,8 @@ GUILD_TABS.members = function()
         local lv = tonumber(p.r) or 0
         gp[#gp + 1] = p.n .. (lv > 1 and (" " .. lv) or "") .. (gs[p.n] and (" (" .. gs[p.n] .. ")") or "")
       end
-      local maxL = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
       local wparts = {}
-      wparts[#wparts + 1] = ((r.level or 0) < maxL and ("Niv " .. (r.level or "?") .. " · ") or "") .. className(r.class)
+      wparts[#wparts + 1] = "Niv " .. (r.level or "?") .. " · " .. className(r.class)
       if #gp > 0 then wparts[#wparts + 1] = table.concat(gp, ", ") end
       without[#without + 1] = { title = ns.ShortName(name), titleColor = classColor(r.class), icon = classIcon(r.class),
         sub = table.concat(wparts, " · "),
@@ -861,8 +859,7 @@ end
 local ROLE_SHORT = { T = "Tank", H = "Soigneur", D = "DPS" }
 local function memberRow(name, r, m, cls, extraSub)
   local sub = {}
-  local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
-  if (r.level or 0) < maxLvl then sub[#sub + 1] = "Niv " .. (r.level or "?") end
+  sub[#sub + 1] = "Niv " .. (r.level or "?")
   if m and ns.SpecLine(m) then sub[#sub + 1] = ns.SpecOnly(ns.SpecLine(m)) end
   if m and ROLE_SHORT[m.role or ""] then sub[#sub + 1] = ns.RoleText(m.role) end
   if extraSub then sub[#sub + 1] = extraSub end
@@ -1017,7 +1014,7 @@ GUILD_TABS.gear = function()
         end
       end
       list[#list + 1] = { title = ns.ShortName(name), titleColor = classColor(m.class), icon = classIcon(m.class), quality = 1,
-        sub = string.format("%s%s%s", (m.level or 0) < maxLvl and ("Niv " .. (m.level or "?") .. " · ") or "",
+        sub = string.format("%s%s%s", "Niv " .. (m.level or "?") .. " · ",
           ((ns.SpecLine(m) or m.spec or className(m.class)):gsub("^MS : ", "")),
           gear and (missing > 0 and string.format("  ·  |cffff6060%d pièce%s sans enchantement ni renfort|r", missing, missing > 1 and "s" or "") or "  ·  |cff59ff70tout est enchanté|r")
             or "  ·  |cff888888équipement pas encore partagé|r"),
