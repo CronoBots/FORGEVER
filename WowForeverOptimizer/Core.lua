@@ -340,7 +340,6 @@ ns.DEFAULT_OPTS = {
   instanceSummary = true, -- résumé des améliorations en entrant dans un donjon ou un raid
   dungeonWindow = true,
   bossAlert = true,      -- alerte avant un boss qui peut faire tomber une amélioration  -- petite fenêtre en donjon : boss et butin qui t'améliore
-  rareBossAlert = true,  -- bandeau et son quand un boss rare de donjon ou de raid est là
   sellJunk = true,       -- vendre les objets gris chez le marchand
   autoRecipes = true,
   trainerAlert = true,   -- rappel des sorts à apprendre au passage de niveau    -- lire ses recettes à la connexion (partagées avec la guilde)
@@ -378,7 +377,7 @@ function ns:InitDB()
   if (db.optsV or 0) < 6 then db.skin = "polar"; db.optsV = 6 end
   -- 3.9.3 : détection des monstres rares et des trésors retirée de l'addon : réglages, journaux et envoi au site
   -- effacés
-  for _, k in ipairs({ "rareMark", "rareShare", "rareAlert", "rareSound", "treasureAlert" }) do db.opts[k] = nil end
+  for _, k in ipairs({ "rareMark", "rareShare", "rareAlert", "rareSound", "treasureAlert", "rareBossAlert" }) do db.opts[k] = nil end
   db.rares, db.treasures, db.syncRares = nil, nil, nil
   if (db.optsV or 0) < 9 then db.optsV = 9 end
   self.db = db

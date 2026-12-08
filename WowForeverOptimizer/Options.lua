@@ -19,7 +19,6 @@ local LABELS = {
   { "instanceSummary", "Résumé en entrant en donjon", "Les améliorations boss par boss, à l'entrée d'un donjon ou d'un raid." },
   { "dungeonWindow", "Fenêtre du donjon", "En donjon et en raid, une petite fenêtre avec les boss et le butin qui t'améliore (boss vaincus grisés)." },
   { "bossAlert", "Alerte avant un boss", "En ciblant un boss qui peut faire tomber une amélioration pour toi, un bandeau et un son avant le combat." },
-  { "rareBossAlert", "Alerte des boss rares", "En donjon et en raid, un bandeau et un son quand un boss rare est là (il n'apparaît pas à chaque passage), avec son butin qui t'améliore." },
   { "sellJunk", "Vendre les objets gris", "Chez le marchand, vend seul les objets de qualité médiocre." },
   { "autoRepair", "Réparer automatiquement", "Chez le marchand, avec les fonds de la guilde si ton rang le permet." },
   { "trainerAlert", "Rappel des sorts à apprendre", "En gagnant un niveau, liste les sorts disponibles chez ton maître." },
