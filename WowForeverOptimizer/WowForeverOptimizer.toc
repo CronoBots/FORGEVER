@@ -12,6 +12,7 @@
 
 Data.lua
 SetsData.lua
+LooksData.lua
 ItemsData.lua
 BisData.lua
 BisConsensus.lua

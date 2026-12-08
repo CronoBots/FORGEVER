@@ -5,21 +5,27 @@ if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
 ---------------------------------------------------------------------------
--- Transmogrification : les sets d'objets de WoW Forever essayés sur ton personnage en 3D.
+-- Transmogrification : les sets et ensembles d'objets de WoW Forever essayés sur ton personnage en 3D.
 -- Pourquoi pas la garde-robe du jeu : sur Forever, elle ne montre que ce que tu as déjà collecté (interface de
 -- Blizzard, Blizzard_Collections/Camelot/Blizzard_Wardrobe.lua : « In Camelot we dont want to show uncollected
 -- appearances », C_TransmogCollection.SetUncollectedShown(false) ; l'onglet Sets n'apparaît que si
--- C_TransmogSets.HasAnyValidSets()). C_TransmogSets ne donne donc que les sets commencés (un seul, relevé en jeu).
--- Les sets viennent de la base d'objets de l'addon (fichiers du jeu via WoWSims Forever : chaque objet porte son
--- numéro d'ensemble) ; leur nom, du jeu (C_Item.GetItemSetInfo) ; l'apparence collectée ou non, du jeu
--- (C_TransmogCollection.PlayerHasTransmog). Fonctions vérifiées dans la documentation d'API du client Forever
--- (Blizzard_APIDocumentationGenerated, dépôt Gethe/wow-ui-source, branche forever).
+-- C_TransmogSets.HasAnyValidSets()). C_TransmogSets ne donne donc que les sets commencés (un seul, relevé en jeu),
+-- et la table des sets de transmogrification du client Forever (TransmogSet, wago.tools, build 1.60.1.71309) n'en
+-- définit que 9, tous de la boutique.
+-- Deux sortes de sets :
+--  - les sets officiels (numéro d'ensemble de chaque objet, fichiers du jeu via WoWSims Forever ; nom : le jeu,
+--    C_Item.GetItemSetInfo) ;
+--  - les ensembles d'apparence sans numéro officiel : pièces du même type d'armure dont le nom a la même racine
+--    (« Armure / Bottes / Gants corrompus en cuir »…), au moins 3 emplacements (LooksData.lua, tools/gen_looks.py).
+-- L'apparence collectée ou non vient du jeu (C_TransmogCollection.PlayerHasTransmog). Fonctions vérifiées dans la
+-- documentation d'API du client Forever (Blizzard_APIDocumentationGenerated, Gethe/wow-ui-source, branche forever).
 -- Règle de Forever : on ne transmogrifie qu'en gardant le type d'armure de la pièce portée à cet emplacement
 -- (tissu → tissu, cuir → cuir, mailles → mailles, plaques → plaques ; method.gg, warcrafttavern.com, mobalytics.gg).
 -- Sont donc proposés les sets de tous les types d'armure que ta classe peut porter (mailles et plaques : dès le
 -- niveau 40), de ton camp, sans pièce réservée à une autre classe ; chaque pièce dit si tu portes le bon
 -- matériau à son emplacement. Seules les pièces visibles comptent (pas les bagues, colliers ni bijoux).
--- L'essayage se fait sur un modèle 3D de la fenêtre (DressUpModel:TryOn avec le lien de l'objet), sans rien équiper.
+-- L'essayage se fait sur un modèle 3D de la fenêtre (DressUpModel:TryOn avec le lien de l'objet), sans rien équiper ;
+-- les pièces sont posées dans des cases autour du personnage, comme sur la fiche du personnage du jeu.
 ---------------------------------------------------------------------------
 -- Pièces visibles sur le personnage, de la tête aux pieds, puis les armes (pas les bagues, colliers ni bijoux)
 local SLOT_ORDER = { INVTYPE_HEAD = 1, INVTYPE_SHOULDER = 2, INVTYPE_CLOAK = 3, INVTYPE_CHEST = 4, INVTYPE_ROBE = 4, INVTYPE_BODY = 5,
@@ -35,7 +41,13 @@ local INV_SLOT = { INVTYPE_HEAD = 1, INVTYPE_SHOULDER = 3, INVTYPE_CHEST = 5, IN
 local ARMOR_NAME = { "Tissu", "Cuir", "Mailles", "Plaques" }
 local ARMOR_PART = { "du tissu", "du cuir", "des mailles", "des plaques" }
 local VIEW_W = DETAIL_W + 40
-local PIECE = 30
+-- Cases autour du personnage, comme la fiche du personnage du jeu : tête, épaules, torse, poignets à gauche ;
+-- mains, taille, jambes, pieds à droite (les 8 emplacements des sets de Forever) ; le reste (cape, armes) dessous
+local DOLL = { INVTYPE_HEAD = 1, INVTYPE_SHOULDER = 2, INVTYPE_CHEST = 3, INVTYPE_ROBE = 3, INVTYPE_WRIST = 4,
+  INVTYPE_HAND = 5, INVTYPE_WAIST = 6, INVTYPE_LEGS = 7, INVTYPE_FEET = 8 }
+local DOLL_SLOT = { "HeadSlot", "ShoulderSlot", "ChestSlot", "WristSlot", "HandsSlot", "WaistSlot", "LegsSlot", "FeetSlot" }
+local DOLL_NAME = { "Tête", "Épaules", "Torse", "Poignets", "Mains", "Taille", "Jambes", "Pieds" }
+local SLOT, MODEL_TOP, MODEL_BOTTOM = 36, 92, 60
 
 -- Type d'armure d'une pièce de la base : 1 tissu, 2 cuir, 3 mailles, 4 plaques ; nil pour une cape, une chemise,
 -- un tabard, une arme…
@@ -78,49 +90,64 @@ local function hasLook(itemID)
   return ok and v == true
 end
 
+-- Un set (officiel ou ensemble d'apparence) tel que ton personnage le voit ; nil s'il n'est pas pour toi
+-- (type d'armure que ta classe ne porte pas, pièce réservée à une autre classe ou à l'autre camp)
+local function makeSet(id, ids, name, me, random)
+  local pieces, count, kinds, other, ilvl = {}, {}, {}, false, 0
+  for _, iid in ipairs(ids) do
+    local d = ns.DBItem(iid)
+    if d then
+      if not ns.ClassAllowed(d, me.class) or (d.fac ~= 0 and me.fac ~= 0 and d.fac ~= me.fac) then other = true end
+      local order = SLOT_ORDER[d.loc or ""]
+      if order then
+        local armor = armorOf(d)
+        if armor then count[armor] = (count[armor] or 0) + 1 end
+        -- (pièce sans source connue d'un ensemble à enchantement aléatoire : butin dans le monde)
+        local kind = (d.src ~= "" and ns.SourceBrief and ns:SourceBrief(d)) or (random and "Butin") or nil
+        if kind then kinds[kind] = (kinds[kind] or 0) + 1 end
+        ilvl = math.max(ilvl, d.ilvl or 0)
+        pieces[#pieces + 1] = { itemID = iid, loc = d.loc, order = order, quality = d.q, armor = armor, have = hasLook(iid),
+          random = random or nil }
+      end
+    end
+  end
+  -- Type du set : celui de la majorité de ses pièces d'armure (les plus lourdes l'emportent à égalité)
+  local armor, best = nil, 0
+  for t = 4, 1, -1 do if (count[t] or 0) > best then armor, best = t, count[t] end end
+  if not (armor and me.canType[armor]) or other then return nil end
+  -- Groupe : la façon d'obtenir la plupart de ses pièces (raid, donjon, JcJ…)
+  local kind, kn = nil, 0
+  for k, n in pairs(kinds) do
+    if n > kn or (n == kn and (KIND_ORDER[k] or 9) < (KIND_ORDER[kind] or 9)) then kind, kn = k, n end
+  end
+  table.sort(pieces, function(x, y) if x.order ~= y.order then return x.order < y.order end return x.itemID < y.itemID end)
+  local have, q = 0, 1
+  for _, p in ipairs(pieces) do
+    if p.have then have = have + 1 end
+    q = math.max(q, p.quality or 1)
+  end
+  return { id = id, name = name, label = kind, ilvl = ilvl, pieces = pieces, have = have, total = #pieces, armor = armor,
+    quality = q }
+end
+
 -- Sets proposés à ton personnage (gardés le temps de la session ; relus quand ta collection change)
 local cache
 function ns.TransmogSets()
   if not (ns.ITEMS_DB and ns.DBItem) then return nil end
   if cache then return cache end
   local class = select(2, UnitClass("player")) or ""
-  local canType = ns.ARMOR_OK and ns.ARMOR_OK[class] or {}
   local faction = UnitFactionGroup and UnitFactionGroup("player")
-  local fac = faction == "Alliance" and 1 or (faction == "Horde" and 2 or 0)
+  local me = { class = class, canType = ns.ARMOR_OK and ns.ARMOR_OK[class] or {},
+    fac = faction == "Alliance" and 1 or (faction == "Horde" and 2 or 0) }
   local out = {}
   for setID, ids in pairs(itemSets()) do
-    local pieces, count, kinds, other, ilvl = {}, {}, {}, false, 0
-    for _, id in ipairs(ids) do
-      local d = ns.DBItem(id)
-      if d then
-        -- Pièce réservée à une autre classe ou à l'autre camp : set jamais complet pour toi
-        if not ns.ClassAllowed(d, class) or (d.fac ~= 0 and fac ~= 0 and d.fac ~= fac) then other = true end
-        local order = SLOT_ORDER[d.loc or ""]
-        if order then
-          local armor = armorOf(d)
-          if armor then count[armor] = (count[armor] or 0) + 1 end
-          local kind = d.src ~= "" and ns.SourceBrief and ns:SourceBrief(d)
-          if kind then kinds[kind] = (kinds[kind] or 0) + 1 end
-          ilvl = math.max(ilvl, d.ilvl or 0)
-          pieces[#pieces + 1] = { itemID = id, loc = d.loc, order = order, quality = d.q, armor = armor, have = hasLook(id) }
-        end
-      end
-    end
-    -- Type du set : celui de la majorité de ses pièces d'armure (les plus lourdes l'emportent à égalité)
-    local armor, best = nil, 0
-    for t = 4, 1, -1 do if (count[t] or 0) > best then armor, best = t, count[t] end end
-    if armor and canType[armor] and not other then
-      -- Groupe : la façon d'obtenir la plupart de ses pièces (raid, donjon, JcJ…)
-      local kind, kn = nil, 0
-      for k, n in pairs(kinds) do
-        if n > kn or (n == kn and (KIND_ORDER[k] or 9) < (KIND_ORDER[kind] or 9)) then kind, kn = k, n end
-      end
-      table.sort(pieces, function(x, y) if x.order ~= y.order then return x.order < y.order end return x.itemID < y.itemID end)
-      local have = 0
-      for _, p in ipairs(pieces) do if p.have then have = have + 1 end end
-      out[#out + 1] = { id = setID, name = setName(setID), label = kind, ilvl = ilvl, pieces = pieces, have = have,
-        total = #pieces, armor = armor }
-    end
+    local s = makeSet(setID, ids, setName(setID), me)
+    if s then out[#out + 1] = s end
+  end
+  -- Ensembles d'apparence (sans numéro officiel) : nom dans la langue de l'addon
+  for _, L in ipairs(ns.LOOKS or {}) do
+    local s = makeSet(L.k, L.i or {}, (ns.LANG == "en" and L.en) or L.fr or L.k, me, L.r == 1)
+    if s then s.look = true; out[#out + 1] = s end
   end
   -- Du type le plus lourd au plus léger, puis raid, donjon, JcJ…, puis du meilleur niveau d'objet au plus faible
   table.sort(out, function(x, y)
@@ -129,7 +156,7 @@ function ns.TransmogSets()
     if kx ~= ky then return kx < ky end
     if x.ilvl ~= y.ilvl then return x.ilvl > y.ilvl end
     if x.name ~= y.name then return x.name < y.name end
-    return x.id < y.id
+    return tostring(x.id) < tostring(y.id)
   end)
   cache = out
   return out
@@ -174,8 +201,8 @@ local function matText(set, worn, short)
     if m ~= nil then n = n + 1; if m then ok = ok + 1 end end
   end
   if n == 0 then return nil end
-  if ok == n then return short and "|cff4dff66bon matériau|r" or "|cff4dff66bon matériau partout|r" end
-  return string.format(short and "|cffffb84dmatériau %d / %d|r" or "|cffffb84d%d / %d emplacements au bon matériau|r", ok, n)
+  if ok == n then return short and "|cff4dff66bon matériau partout|r" or "|cff4dff66Bon matériau partout pour ce que tu portes|r" end
+  return string.format(short and "|cffffb84d%d / %d au bon matériau|r" or "|cffffb84d%d / %d au bon matériau pour ce que tu portes|r", ok, n)
 end
 -- Mailles ou plaques avant le niveau 40 : pas encore portables
 local function lateArmor(t)
@@ -185,7 +212,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Comment obtenir chaque pièce : la source de la base de l'addon (donjon ou raid et son boss, quête, vendeur,
--- artisanat, réputation, JcJ : WoWSims Forever, QuestieDB), sinon ce qu'en dit la garde-robe du jeu
+-- artisanat, réputation, JcJ : WoWSims Forever, QuestieDB)
 ---------------------------------------------------------------------------
 -- Recette d'artisanat (source « c:métier:sort ») : compétence requise et où apprendre la recette
 -- (données des métiers de Forever, RecipesData.lua)
@@ -219,7 +246,8 @@ local function recipeText(spell)
     .. (rep and (" · " .. rep) or "")
 end
 -- Source d'une pièce : catégorie, lieu (pour le résumé du set) et, avec « full », le texte complet (réputation et
--- date d'ouverture relues à chaque fois)
+-- date d'ouverture relues à chaque fois). Pièce à enchantement aléatoire sans source connue : butin dans le monde
+-- (objets verts « … de l'aigle », « … du singe » : base WoWSims Forever, randomSuffixOptions).
 local function pieceSource(p, full)
   local d = p.itemID and ns.DBItem and ns.DBItem(p.itemID)
   if d and d.src ~= "" and ns.SourceText then
@@ -232,6 +260,7 @@ local function pieceSource(p, full)
     if ns.IsOpen and not ns:IsOpen(d) and ns.OpenDateText then full = full .. " · |cffffb84d" .. ns.OpenDateText(d) .. "|r" end
     return kind, place, full
   end
+  if p.random then return "Butin", nil, "Butin dans le monde (objet à enchantement aléatoire)" end
 end
 -- Résumé d'un set : chaque façon d'obtenir ses pièces, avec ses lieux (« Donjon : Scholomance, Stratholme · Quête ») ;
 -- gardé avec le set (relu quand la liste des sets l'est)
@@ -248,7 +277,11 @@ local function howSet(set)
   local parts = {}
   for _, k in ipairs(order) do
     local l = by[k].list
-    parts[#parts + 1] = k .. (#l > 0 and (" : " .. table.concat(l, ", ", 1, math.min(#l, 3)) .. (#l > 3 and "…" or "")) or "")
+    if #l > 0 then
+      parts[#parts + 1] = k .. " : " .. table.concat(l, ", ", 1, math.min(#l, 3)) .. (#l > 3 and "…" or "")
+    else
+      parts[#parts + 1] = (k == "Butin" and set.pieces[1] and set.pieces[1].random) and "Butin dans le monde" or k
+    end
   end
   set.how = #parts > 0 and table.concat(parts, " · ") or "Source inconnue"
   return set.how
@@ -296,8 +329,14 @@ end
 
 local function pieceTip(b)
   local p = b.piece
-  if not p then return end
   GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+  -- Case vide : l'emplacement, sans pièce de ce set
+  if not p then
+    ns.TrAdd(GameTooltip, b.slotName or "", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Pas de pièce de ce set à cet emplacement", 0.7, 0.7, 0.7)
+    GameTooltip:Show()
+    return
+  end
   if p.itemID then GameTooltip:SetHyperlink("item:" .. p.itemID) end
   ns.TrAdd(GameTooltip, p.have and "|cff4dff66✓ Apparence collectée|r" or "|cff9a9a9aApparence pas encore collectée|r", 1, 1, 1)
   local _, _, how = pieceSource(p, true)
@@ -319,6 +358,54 @@ local function pieceTip(b)
   GameTooltip:Show()
 end
 
+-- Case d'une pièce : icône (grisée si l'apparence n'est pas collectée), liseré de sa qualité, ✓ collectée,
+-- ✗ rouge sur fond sombre si ce n'est pas le matériau que tu portes ; vide : le dessin de l'emplacement du jeu
+local function slotButton(parent)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(SLOT, SLOT)
+  b.piece, b.emptyTex = false, false
+  b.edge = b:CreateTexture(nil, "BACKGROUND"); b.edge:SetPoint("TOPLEFT", -1, 1); b.edge:SetPoint("BOTTOMRIGHT", 1, -1); b.edge:SetTexture(WHITE)
+  b.empty = b:CreateTexture(nil, "BORDER"); b.empty:SetAllPoints()
+  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.badBg = b:CreateTexture(nil, "OVERLAY"); b.badBg:SetTexture(MEDIA .. "circle"); b.badBg:SetSize(16, 16)
+  b.badBg:SetPoint("CENTER", b, "TOPLEFT", 2, -2); b.badBg:SetVertexColor(0.12, 0.02, 0.02, 0.95)
+  b.mat = text(b, "GameFontHighlightSmall", 11, "bold"); b.mat:SetPoint("CENTER", b.badBg, "CENTER", 0, 0)
+  b.okBg = b:CreateTexture(nil, "OVERLAY"); b.okBg:SetTexture(MEDIA .. "circle"); b.okBg:SetSize(16, 16)
+  b.okBg:SetPoint("CENTER", b, "BOTTOMRIGHT", -2, 2); b.okBg:SetVertexColor(0.02, 0.1, 0.03, 0.95)
+  b.check = text(b, "GameFontHighlightSmall", 11, "bold"); b.check:SetPoint("CENTER", b.okBg, "CENTER", 0, 0)
+  b:SetScript("OnEnter", pieceTip)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:SetScript("OnClick", function(self)
+    local p = self.piece
+    if not (p and p.itemID) then return end
+    local _, _, link = itemName(p.itemID)
+    link = link or ("item:" .. p.itemID)
+    if IsShiftKeyDown and IsShiftKeyDown() then linkInChat(link) return end
+    if IsControlKeyDown and IsControlKeyDown() and DressUpItemLink then pcall(DressUpItemLink, link) end
+  end)
+  return b
+end
+
+-- Remplit une case : la pièce p, ou rien (case vide à l'emplacement « name », dessin « emptyTex »)
+local function fillSlot(b, p, worn)
+  b.piece = p or false
+  if p then
+    b.empty:Hide()
+    b.icon:SetTexture(itemIcon(p.itemID) or "Interface\\Icons\\INV_Misc_QuestionMark"); b.icon:Show()
+    b.icon:SetDesaturated(not p.have)
+    local qc = QCOLOR[p.quality or 1] or QCOLOR[1]
+    b.edge:SetVertexColor(qc[1], qc[2], qc[3], 1)
+    b.check:SetText(p.have and "|cff4dff66✓|r" or ""); b.okBg:SetShown(p.have and true or false)
+    local bad = matOK(p, worn) == false
+    b.mat:SetText(bad and "|cffff6060✗|r" or ""); b.badBg:SetShown(bad)
+  else
+    b.icon:Hide()
+    if b.emptyTex then b.empty:SetTexture(b.emptyTex); b.empty:SetAlpha(0.45); b.empty:Show() else b.empty:Hide() end
+    b.edge:SetVertexColor(0.25, 0.25, 0.28, 0.9)
+    b.check:SetText(""); b.okBg:Hide(); b.mat:SetText(""); b.badBg:Hide()
+  end
+end
+
 local function buildView()
   local v = CreateFrame("Frame", nil, hub.body)
   v:SetWidth(VIEW_W)
@@ -327,12 +414,15 @@ local function buildView()
   local ok, bg = pcall(raceBackdrop, v, H - HEADER_H - FOOTER_H + LIST_TOP)
   v.bg = ok and bg or nil
   local top = CreateFrame("Frame", nil, v); top:SetAllPoints(); top:SetFrameLevel((v.bg and v.bg:GetFrameLevel() or v:GetFrameLevel()) + 4)
-  v.title = text(top, "GameFontNormal", 13, "medium"); v.title:SetPoint("TOPLEFT", 12, -10); v.title:SetPoint("TOPRIGHT", -12, -10)
+  v.title = text(top, "GameFontNormal", 14, "medium"); v.title:SetPoint("TOPLEFT", 12, -10); v.title:SetPoint("TOPRIGHT", -12, -10)
   v.title:SetJustifyH("CENTER")
-  v.sub = text(top, "GameFontHighlightSmall", 11); v.sub:SetPoint("TOP", v.title, "BOTTOM", 0, -3); v.sub:SetWidth(VIEW_W - 24)
+  -- (lignes espacées, 4 au plus : collectées, matériau, comment l'obtenir)
+  v.sub = text(top, "GameFontHighlightSmall", 11); v.sub:SetPoint("TOP", v.title, "BOTTOM", 0, -5); v.sub:SetWidth(VIEW_W - 24)
   v.sub:SetJustifyH("CENTER")
+  pcall(v.sub.SetSpacing, v.sub, 3)
+  pcall(v.sub.SetMaxLines, v.sub, 4)
   local m = CreateFrame("DressUpModel", nil, v)
-  m:SetPoint("TOPLEFT", 10, -86); m:SetPoint("BOTTOMRIGHT", -10, 92)
+  m:SetPoint("TOPLEFT", 10, -MODEL_TOP); m:SetPoint("BOTTOMRIGHT", -10, MODEL_BOTTOM)
   m:SetFrameLevel(top:GetFrameLevel())
   m:EnableMouse(true); pcall(m.EnableMouseWheel, m, true)
   m.facing, m.zoom = 0, 0
@@ -358,69 +448,83 @@ local function buildView()
     pcall(self.SetFacing, self, self.facing)
   end)
   v.model = m
-  -- Pièces du set, sous le personnage
-  v.pieces = {}
-  for i = 1, 12 do
-    local b = CreateFrame("Button", nil, top)
-    b:SetSize(PIECE, PIECE)
-    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    b.edge = b:CreateTexture(nil, "BACKGROUND"); b.edge:SetPoint("TOPLEFT", -1, 1); b.edge:SetPoint("BOTTOMRIGHT", 1, -1); b.edge:SetTexture(WHITE)
-    b.check = text(b, "GameFontHighlightSmall", 10, "medium"); b.check:SetPoint("BOTTOMRIGHT", 2, -2)
-    b.mat = text(b, "GameFontHighlightSmall", 10, "medium"); b.mat:SetPoint("TOPLEFT", -2, 2)
-    b:SetScript("OnEnter", pieceTip)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    b:SetScript("OnClick", function(self)
-      local p = self.piece
-      if not (p and p.itemID) then return end
-      local _, _, link = itemName(p.itemID)
-      link = link or ("item:" .. p.itemID)
-      if IsShiftKeyDown and IsShiftKeyDown() then linkInChat(link) return end
-      if IsControlKeyDown and IsControlKeyDown() and DressUpItemLink then pcall(DressUpItemLink, link) end
-    end)
-    b:Hide()
-    v.pieces[i] = b
+  -- Cases des 8 emplacements, de part et d'autre du personnage (au-dessus du modèle : le clic y va à la case),
+  -- puis 4 cases dessous pour une pièce d'un autre emplacement (cape, arme…)
+  v.slots, v.extra, v.pieces = {}, {}, {}
+  local PD = C_PaperDollInfo
+  for i = 1, 8 do
+    local b = slotButton(top)
+    local left, row = i <= 4, (i - 1) % 4
+    b:SetPoint("TOPLEFT", v, "TOPLEFT", left and 12 or (VIEW_W - 12 - SLOT), -(MODEL_TOP + 22 + row * (SLOT + 22)))
+    b.slotName = DOLL_NAME[i]
+    if PD and PD.GetInventorySlotInfo then
+      local okI, _, tex = pcall(PD.GetInventorySlotInfo, DOLL_SLOT[i])
+      b.emptyTex = okI and tex or false
+    end
+    v.slots[i] = b
+    v.pieces[#v.pieces + 1] = b
   end
-  v.alone = flatButton(top, "Set seul", 130, 24, function()
-    ns.db.tmogAlone = not (ns.db.tmogAlone ~= false)
+  for i = 1, 4 do
+    local b = slotButton(top)
+    b:Hide()
+    v.extra[i] = b
+    v.pieces[#v.pieces + 1] = b
+  end
+  -- Légende des marques, au-dessus des boutons
+  v.legend = text(top, "GameFontHighlightSmall", 10); v.legend:SetPoint("BOTTOM", v, "BOTTOM", 0, 42)
+  v.legend:SetText("✓ apparence collectée · ✗ autre matériau que ta pièce portée")
+  v.legend:SetTextColor(0.62, 0.62, 0.66)
+  -- Deux choix côte à côte (celui en cours encadré), et la vue de départ
+  local function mode(alone)
+    ns.db.tmogAlone = alone
     view.refresh()
     dress()
-  end)
+  end
+  v.alone = flatButton(top, "Set seul", 104, 24, function() mode(true) end)
   v.alone:SetPoint("BOTTOMLEFT", 12, 12)
-  v.reset = flatButton(top, "Vue de départ", 130, 24, function() m.zoom, m.facing = 0, 0; dress() end)
+  v.alone.tip = "Le set seul, sur ton personnage déshabillé"
+  v.gear = flatButton(top, "Avec mon équipement", 164, 24, function() mode(false) end)
+  v.gear:SetPoint("LEFT", v.alone, "RIGHT", 4, 0)
+  v.gear.tip = "Le set par-dessus ce que tu portes"
+  v.reset = flatButton(top, "", 28, 24, function() m.zoom, m.facing = 0, 0; dress() end)
   v.reset:SetPoint("BOTTOMRIGHT", -12, 12)
-  -- Textes et pièces du set choisi
+  v.reset.tip = "Vue de départ (aussi : double-clic sur le personnage)"
+  v.reset.icon = v.reset:CreateTexture(nil, "ARTWORK"); v.reset.icon:SetSize(16, 16); v.reset.icon:SetPoint("CENTER")
+  v.reset.icon:SetTexture("Interface\\Buttons\\UI-RefreshButton")
+  -- Textes et cases du set choisi
   v.refresh = function()
     local set = selectedSet()
-    v.alone.text:SetText(ns.db.tmogAlone ~= false and "Set seul" or "Avec mon équipement")
-    for _, b in ipairs(v.pieces) do b:Hide(); b.piece = nil end
+    local alone = ns.db.tmogAlone ~= false
+    v.alone:SetActive(alone); v.gear:SetActive(not alone)
+    v.worn = v.worn or wornArmor()
+    local used, extras = {}, {}
+    for _, p in ipairs(set and set.pieces or {}) do
+      local k = DOLL[p.loc or ""]
+      if k and not used[k] then used[k] = p else extras[#extras + 1] = p end
+    end
+    for i = 1, 8 do fillSlot(v.slots[i], used[i], v.worn) end
+    local n = math.min(#extras, #v.extra)
+    for i, b in ipairs(v.extra) do
+      if i <= n then
+        fillSlot(b, extras[i], v.worn)
+        b:ClearAllPoints()
+        b:SetPoint("BOTTOMLEFT", v, "BOTTOM", -(n * SLOT + (n - 1) * 8) / 2 + (i - 1) * (SLOT + 8), MODEL_BOTTOM + 4)
+        b:Show()
+      else
+        b.piece = false; b:Hide()
+      end
+    end
     if not set then
-      v.title:SetText("Transmogrification")
+      v.title:SetText("Transmogrification"); v.title:SetTextColor(1, 0.82, 0)
       v.sub:SetText("Choisis un set dans la liste pour l'essayer.\nGlisser : tourner · molette : zoom")
       return
     end
     v.title:SetText(set.name)
-    v.worn = v.worn or wornArmor()
+    local qc = QCOLOR[set.quality or 1] or QCOLOR[1]
+    v.title:SetTextColor(qc[1], qc[2], qc[3])
     local mt = matText(set, v.worn)
-    v.sub:SetText(string.format("%d / %d apparences collectées", set.have, set.total) .. (mt and ("\n" .. mt) or "")
-      .. "\n|cffffd100" .. howSet(set) .. "|r")
-    local n = math.min(#set.pieces, #v.pieces)
-    local gap = 4
-    local perRow = math.min(n, 8)
-    local rowW = perRow * PIECE + (perRow - 1) * gap
-    for i = 1, n do
-      local b, p = v.pieces[i], set.pieces[i]
-      b.piece = p
-      b.icon:SetTexture(itemIcon(p.itemID) or "Interface\\Icons\\INV_Misc_QuestionMark")
-      b.icon:SetDesaturated(not p.have)
-      local qc = QCOLOR[p.quality or 1] or QCOLOR[1]
-      b.edge:SetVertexColor(qc[1], qc[2], qc[3], 1)
-      b.check:SetText(p.have and "|cff4dff66✓|r" or "")
-      b.mat:SetText(matOK(p, v.worn) == false and "|cffff6060✗|r" or "")
-      local row, col = math.floor((i - 1) / 8), (i - 1) % 8
-      b:ClearAllPoints()
-      b:SetPoint("BOTTOMLEFT", v, "BOTTOM", -rowW / 2 + col * (PIECE + gap), 46 + (row == 0 and (n > 8 and PIECE + gap or 0) or 0))
-      b:Show()
-    end
+    v.sub:SetText((set.have == set.total and "|cff4dff66" or "") .. string.format("%d / %d apparences collectées", set.have, set.total)
+      .. (set.have == set.total and "|r" or "") .. (mt and ("\n" .. mt) or "") .. "\n|cffffd100" .. howSet(set) .. "|r")
   end
   -- Collection changée (nouvelle apparence) : liste relue ; équipement changé : matériaux portés relus
   local ev = CreateFrame("Frame")
@@ -447,9 +551,26 @@ end
 ---------------------------------------------------------------------------
 local FILTERS = { { "all", "Tous" }, { "done", "Collectés" }, { "todo", "À collecter" } }
 
+-- Infobulle d'une ligne (calculée au survol) : comment obtenir le set, puis chaque pièce, son matériau et sa source
+local function setTip(s)
+  local t = { "|cffffd100Comment l'obtenir :|r " .. howSet(s) }
+  if s.look then t[#t + 1] = "|cff9a9a9aEnsemble d'apparence : pas un set officiel du jeu, sans bonus d'ensemble|r" end
+  for _, p in ipairs(s.pieces) do
+    local nm = p.itemID and itemName(p.itemID) or nil
+    local m, worn = matOK(p, view.worn)
+    local _, _, how = pieceSource(p, true)
+    t[#t + 1] = (p.have and "|cff4dff66✓|r " or "|cff9a9a9a·|r ") .. (nm or ("objet " .. tostring(p.itemID or "?")))
+      .. (m == false and ("  |cffff6060✗ " .. (worn and worn ~= 0 and ("tu portes " .. ARMOR_PART[worn]) or (worn == 0 and "tu portes autre chose" or "rien d'équipé")) .. "|r") or "")
+    t[#t + 1] = "      |cffb0b0b0" .. (how or "Source inconnue") .. "|r"
+  end
+  t[#t + 1] = "|cff9a9a9aBon matériau : même type d'armure que ta pièce portée à cet emplacement (règle de Forever)|r"
+  t[#t + 1] = "|cff9a9a9aClic : l'essayer sur ton personnage|r"
+  return t
+end
+
 PAGE_FUNCS.transmog = function()
   hub.pageTitle:SetText("Transmogrification")
-  hub.pageSub:SetText("Les sets de Forever des armures que tu peux porter, essayés en 3D, même ceux que tu n'as pas encore. Clic : l'essayer · ✗ : mauvais matériau à cet emplacement")
+  hub.pageSub:SetText("Les sets et ensembles de Forever que tu peux porter, collectés ou non. Clic : l'essayer en 3D sur ton personnage")
   clearToolbar()
   hub.tmogFilter = hub.tmogFilter or "all"
   for i, f in ipairs(FILTERS) do
@@ -482,7 +603,7 @@ PAGE_FUNCS.transmog = function()
   view:SetPoint("TOPRIGHT", hub.body, "TOPRIGHT", 0, LIST_TOP); view:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
   view:Show()
   local q = ns.Fold(hub.query)
-  local list, lastLabel, shown = {}, false, 0
+  local list, lastLabel, shown, first, selShown = {}, false, 0, nil, false
   for _, s in ipairs(sets) do
     local keep = (hub.tmogFilter == "all") or (hub.tmogFilter == "done" and s.have == s.total) or (hub.tmogFilter == "todo" and s.have < s.total)
     if keep and hub.tmogType then keep = s.armor == hub.tmogType end
@@ -495,36 +616,25 @@ PAGE_FUNCS.transmog = function()
       local label = s.armor and (ARMOR_NAME[s.armor] .. (lateArmor(s.armor) and " (dès le niveau 40)" or "")) or "Autres sets"
       if s.label and s.label ~= "" then label = label .. " · " .. s.label end
       if label ~= lastLabel then list[#list + 1] = { header = label }; lastLabel = label end
-      local first = s.pieces[1]
-      local status = (s.have == s.total and "|cff4dff66collecté|r") or (s.have > 0 and "commencé") or "à collecter"
-      -- Infobulle (calculée au survol) : comment obtenir le set, puis chaque pièce, son matériau et sa source
-      local function tip()
-        local t = { "|cffffd100Comment l'obtenir :|r " .. howSet(s) }
-        for _, p in ipairs(s.pieces) do
-          local nm = p.itemID and itemName(p.itemID) or nil
-          local m, worn = matOK(p, view.worn)
-          local _, _, how = pieceSource(p, true)
-          t[#t + 1] = (p.have and "|cff4dff66✓|r " or "|cff9a9a9a·|r ") .. (nm or ("objet " .. tostring(p.itemID or "?")))
-            .. (m == false and ("  |cffff6060✗ " .. (worn and worn ~= 0 and ("tu portes " .. ARMOR_PART[worn]) or (worn == 0 and "tu portes autre chose" or "rien d'équipé")) .. "|r") or "")
-          t[#t + 1] = "      |cffb0b0b0" .. (how or "Source inconnue") .. "|r"
-        end
-        t[#t + 1] = "|cff9a9a9aClic : l'essayer sur ton personnage|r"
-        return t
-      end
-      list[#list + 1] = { key = "tmog:" .. s.id, title = s.name, quality = first and first.quality or 1,
-        icon = first and itemIcon(first.itemID) or nil,
-        sub = howSet(s) .. " · " .. status,
+      local p1 = s.pieces[1]
+      list[#list + 1] = { key = "tmog:" .. s.id, title = s.name, quality = s.quality or (p1 and p1.quality) or 1,
+        icon = p1 and itemIcon(p1.itemID) or nil,
+        sub = howSet(s),
         right = s.have .. " / " .. s.total, rightColor = s.have == s.total and { 0.3, 1, 0.4 } or nil,
         right2 = matText(s, view.worn, true),
-        pct = s.total > 0 and (100 * s.have / s.total) or 0, tip = s.name, tipLines = tip, noWish = true,
+        pct = s.total > 0 and (100 * s.have / s.total) or 0, tip = s.name, tipLines = function() return setTip(s) end, noWish = true,
         onClick = function()
           hub.tmogSel, hub.selKey = s.id, "tmog:" .. s.id
           for _, r in ipairs(hub.rows) do if r:IsShown() then paintRow(r) end end
           view.refresh(); dress()
         end }
       shown = shown + 1
+      first = first or s
+      if s.id == hub.tmogSel then selShown = true end
     end
   end
+  -- Toujours un set sur le personnage : le premier de la liste si aucun (ou s'il n'est plus dans la liste)
+  if not selShown then hub.tmogSel = first and first.id or nil end
   if hub.searchBox and hub.searchBox.count then hub.searchBox.count:SetText(q ~= "" and tostring(shown) or "") end
   hub.selKey = hub.tmogSel and ("tmog:" .. hub.tmogSel) or false
   showRows(list, "Aucun set ne correspond à ce filtre.")

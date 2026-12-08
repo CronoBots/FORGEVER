@@ -38,6 +38,16 @@ MockFrame.TryOn = function(self, x)
   return 0
 end
 local function tries() local t = {} for _, l in ipairs(LOG) do if l:find("^try:") then t[#t + 1] = l:sub(5) end end return table.concat(t, ",") end
+-- Dessin des emplacements vides : celui du jeu (C_PaperDollInfo.GetInventorySlotInfo, fiche du personnage de Forever)
+C_PaperDollInfo = { GetInventorySlotInfo = function(name) return 1, "tex:" .. name, false end }
+-- Largeur d'un texte (6 px par caractère) et ancres posées, pour la place des noms dans les listes
+MockFrame.GetStringWidth = function(self) return #(self._text or "") * 6 end
+MockFrame.SetTexture = function(self, t) rawset(self, "_tex", t); return true end
+MockFrame.SetPoint = function(self, point, a, b, c, d)
+  local pts = rawget(self, "_pts") or {}; rawset(self, "_pts", pts)
+  pts[point] = { a, b, c, d }
+  return self
+end
 
 ns = LoadAddon("WowForeverOptimizer")
 FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
@@ -102,18 +112,29 @@ local tb = WFOHubFrame.toolButtons
 check("choix par type : Tous les types, Mailles, Cuir, Tissu", tb[4] and clean(tb[4].text._text) == "Tous les types"
   and clean(tb[5].text._text) == "Mailles" and clean(tb[6].text._text) == "Cuir" and clean(tb[7].text._text) == "Tissu")
 local row = rows["tmog:186"]
-check("ligne du set : nom, « 2 / 8 », commencé", row and clean(row.name._text) == "Armure de traqueur des bêtes" and row.data.right == "2 / 8"
-  and clean(row.data.sub):find("commencé", 1, true) ~= nil)
-check("set complet : « collecté »", rows["tmog:1"] and clean(rows["tmog:1"].data.sub):find("collecté", 1, true) ~= nil)
-check("matériau du set à droite : « matériau 2 / 8 » (mains et pieds en mailles)", clean(row.data.right2) == "matériau 2 / 8")
-check("comment l'obtenir, sur la ligne : donjon (" .. clean(row.data.sub) .. ")", clean(row.data.sub):find("^Donjon") ~= nil)
+check("ligne du set : nom, « 2 / 8 »", row and clean(row.name._text) == "Armure de traqueur des bêtes" and row.data.right == "2 / 8")
+check("set complet : « 6 / 6 » en vert", rows["tmog:1"] and rows["tmog:1"].data.right == "6 / 6" and rows["tmog:1"].data.rightColor ~= nil)
+check("matériau du set à droite : « 2 / 8 au bon matériau » (mains et pieds en mailles)", clean(row.data.right2) == "2 / 8 au bon matériau")
+-- Place du nom : jusqu'à « 2 / 8 » (largeur réelle + 26), plus 140 px fixes ; la ligne du dessous jusqu'au matériau
+local nameR, subR = row.name._pts and row.name._pts.RIGHT, row.sub._pts and row.sub._pts.RIGHT
+check("nom jusqu'à la valeur de droite (" .. tostring(nameR and nameR[3]) .. ") ; ligne du dessous jusqu'au matériau (" .. tostring(subR and subR[3]) .. ")",
+  nameR and nameR[3] == -(5 * 6 + 26) and subR and subR[3] == -(#"|cffffb84d2 / 8 au bon matériau|r" * 6 + 26))
+check("comment l'obtenir, sur la ligne : donjon, sans état répété (" .. clean(row.data.sub) .. ")", clean(row.data.sub):find("^Donjon") ~= nil
+  and not clean(row.data.sub):find("collecter", 1, true))
 local function tipOf(r) local t = r.data.tipLines; if type(t) == "function" then t = t() end return clean(table.concat(t or {}, "\n")) end
-check("infobulle du set : comment l'obtenir et « ✗ tu portes du tissu » sur le plastron",
+check("infobulle du set : comment l'obtenir, « ✗ tu portes du tissu » sur le plastron, la règle du matériau",
   tipOf(row):find("Comment l'obtenir :", 1, true) ~= nil and tipOf(row):find("✗ tu portes du tissu", 1, true) ~= nil
-  and tipOf(row):find("✗ rien d'équipé", 1, true) ~= nil)
+  and tipOf(row):find("✗ rien d'équipé", 1, true) ~= nil
+  and tipOf(row):find("Bon matériau : même type d'armure que ta pièce portée à cet emplacement", 1, true) ~= nil
+  and not tipOf(row):find("Ensemble d'apparence", 1, true))
 local view = WFOHubFrame.tmogView
 check("cadre du personnage affiché", view and view._shown)
-check("sans set choisi : invitation à choisir", clean(view.sub._text):find("Choisis un set", 1, true) ~= nil)
+check("à l'ouverture : le premier set de la liste est choisi et essayé (" .. tostring(WFOHubFrame.tmogSel) .. ")",
+  WFOHubFrame.tmogSel == sets[1].id and clean(view.title._text) == sets[1].name and WFOHubFrame.selKey == "tmog:" .. sets[1].id)
+check("cases : 4 à gauche (tête, épaules, torse, poignets), 4 à droite (mains, taille, jambes, pieds)",
+  view.slots[1]._pts.TOPLEFT[3] == 12 and view.slots[4]._pts.TOPLEFT[3] == 12 and view.slots[5]._pts.TOPLEFT[3] > 200
+  and view.slots[8]._pts.TOPLEFT[3] == view.slots[5]._pts.TOPLEFT[3] and view.slots[2]._pts.TOPLEFT[4] < view.slots[1]._pts.TOPLEFT[4])
+check("légende des marques sous le personnage", clean(view.legend._text) == "✓ apparence collectée · ✗ autre matériau que ta pièce portée")
 
 -- 3) Essayer un set
 local ALL = "item:16677,item:16679,item:16674,item:16681,item:16676,item:16680,item:16678,item:16675"
@@ -122,11 +143,28 @@ row.data.onClick()
 check("clic : personnage déshabillé puis les 8 pièces essayées par leur lien", LOG[1] == "unit:player" and LOG[2] == "undress" and tries() == ALL)
 check("cadre : nom du set, « 2 / 8 apparences collectées », le matériau et comment l'obtenir", clean(view.title._text) == "Armure de traqueur des bêtes"
   and clean(view.sub._text):find("2 / 8 apparences collectées", 1, true) ~= nil
-  and clean(view.sub._text):find("2 / 8 emplacements au bon matériau", 1, true) ~= nil
+  and clean(view.sub._text):find("2 / 8 au bon matériau pour ce que tu portes", 1, true) ~= nil
   and clean(view.sub._text):find("Donjon", 1, true) ~= nil)
-check("pièces sous le personnage : 8, le casque collecté", view.pieces[8]._shown and not view.pieces[9]._shown
-  and view.pieces[1].piece.itemID == 16677 and view.pieces[1].piece.have == true and view.pieces[2].piece.have == false)
-check("casque : ✗ (rien sur la tête) ; bottes : pas de ✗", clean(view.pieces[1].mat._text) == "✗" and clean(view.pieces[8].mat._text) == "")
+check("pièces dans leurs cases : casque en haut à gauche, bottes en bas à droite ; rien dessous", view.pieces[1].piece.itemID == 16677
+  and view.slots[3].piece.itemID == 16674 and view.slots[8].piece.itemID == 16675 and not view.pieces[9]._shown
+  and view.pieces[1].piece.have == true and view.pieces[2].piece.have == false)
+check("casque : ✗ sur fond sombre (rien sur la tête) ; bottes : pas de ✗", clean(view.pieces[1].mat._text) == "✗" and view.pieces[1].badBg._shown
+  and clean(view.pieces[8].mat._text) == "" and not view.pieces[8].badBg._shown)
+check("casque collecté : ✓ ; plastron pas encore : icône grisée", clean(view.pieces[1].check._text) == "✓" and view.pieces[1].okBg._shown
+  and not view.pieces[3].okBg._shown)
+-- Set de 3 pièces (Profanateurs : épaules, taille, pieds) : les autres cases montrent le dessin de l'emplacement
+rows["tmog:483"].data.onClick()
+check("set de 3 pièces : cases vides avec le dessin de l'emplacement du jeu", view.slots[1].piece == false and view.slots[1].empty._shown
+  and view.slots[1].empty._tex == "tex:HeadSlot" and not view.slots[1].icon._shown and view.slots[2].piece ~= nil and view.slots[2].icon._shown)
+do
+  local T2 = {}
+  local add = GameTooltip.AddLine
+  GameTooltip.AddLine = function(self, t) T2[#T2 + 1] = clean(t) end
+  view.slots[1]._scripts.OnEnter(view.slots[1])
+  GameTooltip.AddLine = add
+  check("case vide : « Tête », « Pas de pièce de ce set à cet emplacement »", table.concat(T2, "\n") == "Tête\nPas de pièce de ce set à cet emplacement")
+end
+row.data.onClick()
 local TT = {}
 GameTooltip.AddLine = function(self, t) TT[#TT + 1] = clean(t) end
 view.pieces[3]._scripts.OnEnter(view.pieces[3])
@@ -139,13 +177,19 @@ TT = {}
 view.pieces[8]._scripts.OnEnter(view.pieces[8])
 check("infobulle des bottes : « Bon matériau : tu portes des mailles à cet emplacement »",
   table.concat(TT, "\n"):find("Bon matériau : tu portes des mailles à cet emplacement", 1, true) ~= nil)
--- Avec ton équipement : pas déshabillé
+-- Deux choix côte à côte, celui en cours encadré
+check("« Set seul » encadré, « Avec mon équipement » à côté", view.alone.active and not view.gear.active
+  and clean(view.alone.text._text) == "Set seul" and clean(view.gear.text._text) == "Avec mon équipement")
 LOG = {}
-view.alone._scripts.OnClick(view.alone)
+view.gear._scripts.OnClick(view.gear)
 check("« Avec mon équipement » : set essayé par-dessus, sans déshabiller", ns.db.tmogAlone == false and not table.concat(LOG, ","):find("undress", 1, true)
-  and tries() == ALL and clean(view.alone.text._text) == "Avec mon équipement")
+  and tries() == ALL and view.gear.active and not view.alone.active)
 view.alone._scripts.OnClick(view.alone)
-check("retour à « Set seul »", ns.db.tmogAlone == true and clean(view.alone.text._text) == "Set seul")
+check("retour à « Set seul »", ns.db.tmogAlone == true and view.alone.active and not view.gear.active)
+LOG = {}
+view.reset._scripts.OnClick(view.reset)
+check("vue de départ : personnage rechargé et set reposé", LOG[1] == "unit:player" and tries() == ALL
+  and view.reset.tip:find("double-clic", 1, true) ~= nil)
 -- Objet pas encore reçu du serveur : nouvel essai
 LOG = {}; PENDING["item:16674"] = true
 row.data.onClick()
@@ -158,7 +202,7 @@ check("nouvel essai après un instant", tries() == ALL)
 EQUIPPED[1] = "item:16677"
 FireEvent("PLAYER_EQUIPMENT_CHANGED", 1); RunTimers()
 rows = scan()
-check("casque en mailles mis : « matériau 3 / 8 »", rows["tmog:186"] and clean(rows["tmog:186"].data.right2) == "matériau 3 / 8")
+check("casque en mailles mis : « 3 / 8 au bon matériau »", rows["tmog:186"] and clean(rows["tmog:186"].data.right2) == "3 / 8 au bon matériau")
 HAVE[16679] = true
 FireEvent("TRANSMOG_COLLECTION_UPDATED"); RunTimers()
 rows = scan()
@@ -171,13 +215,40 @@ rows = scan()
 check("filtre « Collectés » : seulement le set complet", count() == 1 and rows["tmog:1"] ~= nil)
 WFOHubFrame.tmogFilter = "all"; tb[6]._scripts.OnClick(tb[6])
 rows = scan()
-local onlyLeather = true
-for _, r in pairs(rows) do if byId[tonumber(r.data.key:match("%d+"))].armor ~= 2 then onlyLeather = false end end
-check("choix « Cuir » : seulement des sets en cuir, dont Ombre-ruse", WFOHubFrame.tmogType == 2 and onlyLeather and rows["tmog:184"] ~= nil)
+local onlyLeather, byKey = true, {}
+for _, s in ipairs(ns.TransmogSets()) do byKey["tmog:" .. tostring(s.id)] = s end
+for _, r in pairs(rows) do if not byKey[r.data.key] or byKey[r.data.key].armor ~= 2 then onlyLeather = false end end
+check("choix « Cuir » : seulement des sets en cuir, dont Ombre-ruse et l'ensemble corrompu en cuir", WFOHubFrame.tmogType == 2 and onlyLeather
+  and rows["tmog:184"] ~= nil and rows["tmog:name:Wicked Leather:2"] ~= nil)
 tb[4]._scripts.OnClick(tb[4])
-WFOHubFrame.query = "traqueur"; ns:ShowHub("transmog")
-check("« Tous les types » puis recherche « traqueur » : un set", not WFOHubFrame.tmogType and count() == 1)
+WFOHubFrame.query = "traqueur des bêtes"; ns:ShowHub("transmog")
+check("« Tous les types » puis recherche « traqueur des bêtes » : un set", not WFOHubFrame.tmogType and count() == 1)
+WFOHubFrame.query = "corrompu"; ns:ShowHub("transmog")
+rows = scan()
+check("recherche « corrompu » : l'ensemble corrompu en cuir", rows["tmog:name:Wicked Leather:2"] ~= nil)
 WFOHubFrame.query = ""
+
+-- 5 bis) Ensembles d'apparence sans numéro officiel (LooksData.lua) : mêmes règles que les sets
+local wl, abj, pvpH, pvpA
+for _, s in ipairs(ns.TransmogSets()) do
+  if s.id == "name:Wicked Leather:2" then wl = s end
+  if s.id == "name:Abjurer's:1" then abj = s end
+  if s.id == "pvp:epic:2:Chain:3" then pvpH = s end
+  if s.id == "pvp:epic:1:Chain:3" then pvpA = s end
+end
+check("« Ensemble corrompu en cuir » : 8 pièces de cuir du travail du cuir, dont les bottes et épaulières de Forever",
+  wl and wl.look and wl.name == "Ensemble corrompu en cuir" and wl.total == 8 and wl.armor == 2 and wl.label == "Artisanat")
+check("verts « d'abjurateur » (enchantement aléatoire) : ensemble de tissu, groupe « Butin »", abj and abj.look and abj.armor == 1
+  and abj.label == "Butin")
+WFOHubFrame.query = "abjurateur"; ns:ShowHub("transmog")
+rows = scan()
+local ar = rows["tmog:name:Abjurer's:1"]
+check("ligne « Ensemble d'abjurateur » : « Butin dans le monde », infobulle « ensemble d'apparence »", ar
+  and clean(ar.data.sub) == "Butin dans le monde" and tipOf(ar):find("Ensemble d'apparence : pas un set officiel du jeu", 1, true) ~= nil
+  and tipOf(ar):find("Butin dans le monde (objet à enchantement aléatoire)", 1, true) ~= nil)
+WFOHubFrame.query = ""
+check("JcJ de Classic : épique Horde en mailles (« General's » + « Warlord's ») pour un chasseur horde, pas celui de l'Alliance",
+  pvpH and pvpH.total >= 5 and not pvpA)
 -- Avant le niveau 40 : mailles signalées
 PLAYER.level = 30; ns.InvalidateTransmog(); ns:ShowHub("transmog")
 local _, h30 = scan()
@@ -212,9 +283,18 @@ check("anglais : matériau", en.Tr("Mauvais matériau : il faut porter du cuir �
   and en.Tr("Bon matériau : tu portes des plaques à cet emplacement") == "Right material: you wear plate in this slot"
   and en.Tr("1 / 2 emplacements au bon matériau") == "1 / 2 slots in the right material"
   and en.Tr("Mailles (dès le niveau 40)") == "Mail (from level 40)" and en.Tr("(rien d'équipé)") == "(nothing equipped)")
-check("anglais : sous-titre et messages", en.Tr("Les sets de Forever des armures que tu peux porter, essayés en 3D, même ceux que tu n'as pas encore. Clic : l'essayer · ✗ : mauvais matériau à cet emplacement")
-    == "Forever's sets of the armor you can wear, tried on in 3D, even those you don't have yet. Click: try it on · ✗: wrong material in this slot"
-  and en.Tr("Aucun set d'un type d'armure que tu peux porter.") == "No set of an armor type you can wear.")
+check("anglais : sous-titre et messages", en.Tr("Les sets et ensembles de Forever que tu peux porter, collectés ou non. Clic : l'essayer en 3D sur ton personnage")
+    == "Forever's sets and outfits you can wear, collected or not. Click: try it on your character in 3D"
+  and en.Tr("3 / 8 au bon matériau") == "3 / 8 in the right material"
+  and en.Tr("3 / 8 au bon matériau pour ce que tu portes") == "3 / 8 in the right material for what you wear"
+  and en.Tr("Pas de pièce de ce set à cet emplacement") == "No piece of this set in this slot"
+  and en.Tr("Butin dans le monde (objet à enchantement aléatoire)") == "World drop (random enchantment item)"
+  and en.Tr("Aucun set d'un type d'armure que tu peux porter.") == "No set of an armor type you can wear."
+  and en.Tr("✓ apparence collectée · ✗ autre matériau que ta pièce portée") == "✓ appearance collected · ✗ different material from your worn piece"
+  and en.Tr("Ensemble d'apparence : pas un set officiel du jeu, sans bonus d'ensemble") == "Look-alike outfit: not an official game set, no set bonus")
+local enWL
+for _, s in ipairs(en.TransmogSets() or {}) do if s.id == "name:Wicked Leather:2" then enWL = s end end
+check("anglais : nom anglais des ensembles (« Wicked Leather set »)", enWL and enWL.name == "Wicked Leather set")
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) end
 print("TRANSMOGRIFICATION OK")

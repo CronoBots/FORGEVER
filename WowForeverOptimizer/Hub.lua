@@ -1013,7 +1013,6 @@ local function fillRow(r, d)
   -- Sans sous-titre, le nom est centré verticalement
   r.name:ClearAllPoints()
   if sub == "" then r.name:SetPoint("LEFT", r.iconBorder, "RIGHT", 10, 0) else r.name:SetPoint("TOPLEFT", r.iconBorder, "TOPRIGHT", 10, -1) end
-  r.name:SetPoint("RIGHT", r, "RIGHT", d.toggle ~= nil and -70 or -140, 0)
   if d.toggle ~= nil then
     r.right:SetText(""); r.right2:SetText("")
     setSwitch(r.switch, d.toggle)
@@ -1030,6 +1029,18 @@ local function fillRow(r, d)
   end
   local w = r:GetWidth()
   w = (ns.isNum(w) and w > 0) and w or (BODY_W - 20)
+  -- Le nom va jusqu'à la valeur de droite de sa ligne, la ligne du dessous jusqu'à la sienne : la place réservée
+  -- est la largeur réelle de ces valeurs (140 px fixes coupaient les noms longs à côté d'un simple « 4 / 8 »)
+  local function inset(fs)
+    if d.toggle ~= nil then return 70 end
+    local t = fs:GetText()
+    if not t or t == "" then return 14 end
+    local tw = fs:GetStringWidth()
+    if not (ns.isNum(tw) and tw > 0) then return 140 end
+    return math.min(tw + 26, math.floor(w * 0.6))
+  end
+  r.name:SetPoint("RIGHT", r, "RIGHT", -inset(r.right), 0)
+  r.sub:SetPoint("RIGHT", r, "RIGHT", -inset(r.right2), 0)
   if d.pct and d.pct > 0 then
     r.bar:SetWidth(math.max(2, math.min(1, d.pct / 100) * math.max(10, w - 190)))
     local bc = d.barColor

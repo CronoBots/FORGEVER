@@ -11,7 +11,7 @@ def q(s):
     return '"' + re.sub(r'(?<!\\)"', r'\\"', s) + '"'
 
 if '--missing' in sys.argv:
-    DATA = {'ItemsData.lua','BisData.lua','InstQuestsData.lua','RepReqsData.lua','NpcNamesFR.lua','SetsData.lua','RecipesData.lua',
+    DATA = {'ItemsData.lua','BisData.lua','InstQuestsData.lua','RepReqsData.lua','NpcNamesFR.lua','SetsData.lua','LooksData.lua','RecipesData.lua',
             'TrainersData.lua','TrainerData.lua','TalentBuildsData.lua','Locale.lua','QuestNames.lua'}
     lit = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
     spec = re.compile(r'%[-+ #0]*\d*(?:\.\d+)?[sdifgx]|%%|\\n|\|c[0-9a-fA-F]{8}|\|r|\|T[^|]*\|t')
