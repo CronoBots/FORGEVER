@@ -1004,24 +1004,35 @@ PAGE_FUNCS.pvp = function()
   local list = {}
   local have = p.rankPoints
   local need = P[nextR]
+  -- Rang maximum : celui de la saison (le jeu ne donne plus de seuil) ou le rang 14
+  local top = p.rank >= 14 or (p.rankCur ~= nil and p.rankMax == 0)
   local pct
-  if p.rankCur and p.rankMax and p.rankMax > 0 then pct = math.min(100, p.rankCur / p.rankMax * 100)
+  if p.rankCur then pct = top and 100 or math.min(100, p.rankCur / p.rankMax * 100)
   elseif ns.isNum(have) and p.rank < 14 then pct = math.max(0, math.min(100, (have - (p.rank > 0 and P[p.rank] or 0)) / (need - (p.rank > 0 and P[p.rank] or 0)) * 100))
   elseif ns.isNum(p.progress) then pct = p.progress * 100 end
   showTiles({
     { p.rank > 0 and ("Rang " .. p.rank) or "Aucun", p.rank > 0 and (p.rankName or "") or "Pas encore de rang", badge(p.rank) },
-    { pct and string.format("%.0f %%", pct) or "—", p.rank < 14 and ("Vers le rang " .. nextR) or "Rang maximum", badge(nextR), pct },
+    { pct and string.format("%.0f %%", pct) or "—", top and "Rang maximum" or ("Vers le rang " .. nextR), badge(top and p.rank or nextR), pct },
     { int(p.hk), "Victoires honorables", "Interface\\Icons\\Ability_Warrior_Rampage" },
     { int(p.honor), "Honneur", "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2") },
   })
   placeList(LIST_TOP - 88)
-  if p.rank < 14 then
+  if not top then
     list[#list + 1] = { header = "Prochain rang" }
     list[#list + 1] = { title = "Rang " .. nextR .. " · " .. (ns:PvPRankTitle(nextR, p.horde) or ""), quality = 1, icon = badge(nextR), noWish = true,
       titleColor = accent(), pct = pct,
       sub = "Débloque : |cffffd100" .. ns.PVP_RANK_REWARDS[nextR] .. "|r" .. (p.rankCur and string.format(" · %s / %s points de rang", int(p.rankCur), int(p.rankMax))
-        or (ns.isNum(have) and string.format(" · il manque %s points de rang", int(math.max(0, need - have))) or "")),
+        or (ns.isNum(have) and string.format(" · il manque %s points de rang", int(math.max(0, need - have))) or " · points de rang pas encore lus par le jeu")),
       right = p.rankCur and (int(math.max(0, p.rankMax - p.rankCur)) .. " à faire") or "", right2 = "points de rang" }
+    -- Plafond de la semaine (le jeu limite le rang atteignable chaque semaine) et rang maximum de la saison
+    if p.weekRank and p.weekRank > 0 then
+      local capped = p.rank >= p.weekRank
+      local left = (p.weekPoints and p.rankPoints) and math.max(0, p.weekPoints - p.rankPoints)
+      local season = (p.seasonMax and p.seasonMax > 0 and p.seasonMax < 14) and (" · rang maximum de la saison : " .. p.seasonMax) or ""
+      list[#list + 1] = { title = "Plafond de la semaine : rang " .. p.weekRank, quality = 1, icon = badge(math.min(14, p.weekRank)), noWish = true,
+        sub = (capped and "Atteint : pas de nouveau rang avant la semaine prochaine" or "Points de rang encore possibles avant ce plafond") .. season,
+        right = capped and "|cffffd100Atteint|r" or int(left), right2 = not capped and "points de rang" or nil }
+    end
   end
   list[#list + 1] = { header = "Monnaies" }
   if #p.currencies == 0 then
@@ -1058,7 +1069,7 @@ PAGE_FUNCS.pvp = function()
     local isNext = r == nextR and not ok
     list[#list + 1] = { title = ns.PVP_RANK_REWARDS[r], quality = 1, icon = badge(r), noWish = true,
       titleColor = ok and { 0.3, 1, 0.4 } or (isNext and accent() or { 0.65, 0.65, 0.65 }),
-      sub = "Rang " .. r .. " · " .. (ns:PvPRankTitle(r, p.horde) or "") .. " · " .. int(P[r]) .. " points de rang au total",
+      sub = "Rang " .. r .. " · " .. (ns:PvPRankTitle(r, p.horde) or "") .. " · " .. int(ns:PvPRankTotal(r)) .. " points de rang au total",
       right = ok and "|cff4dff66✓ Débloqué|r" or (isNext and "|cffffd100Prochain|r" or "|cff9a9a9aVerrouillé|r"),
       offline = not ok and not isNext }
   end

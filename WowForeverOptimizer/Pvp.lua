@@ -59,6 +59,14 @@ local function pvpCurrencies()
   return out
 end
 
+-- Points de rang cumulés pour atteindre le rang r : ceux du jeu (même calcul que son panneau JcJ), sinon la table
+function ns:PvPRankTotal(r)
+  if not (ns.isNum(r) and r > 0) then return 0 end
+  r = math.min(14, math.floor(r))
+  local MF = C_MajorFactions
+  return num(MF and call(MF.GetTotalReputationForRenownLevel, ns.PVP_RANK_FACTION, r)) or ns.PVP_RANK_POINTS[r]
+end
+
 function ns:PvPInfo()
   local p = { rank = self:PvPRank() }
   local fac = UnitFactionGroup and call(UnitFactionGroup, "player")
@@ -71,11 +79,14 @@ function ns:PvPInfo()
   p.yHK, p.yDK, p.yHonor = call(GetPVPYesterdayStats)
   p.wHK, p.wHonor = call(GetPVPThisWeekStats)
   p.lwHK, p.lwDK, p.lwHonor, p.lwRank = call(GetPVPLastWeekStats)
-  -- Points de rang du rang en cours (comme le panneau JcJ du jeu : « 360 / 1050 ») et total de la saison
-  local cur, max = num(call(UnitHonor, "player")), num(call(UnitHonorMax, "player"))
-  if cur and max and max > 0 then
-    p.rankCur, p.rankMax = cur, max
-    p.rankPoints = (p.rank > 0 and ns.PVP_RANK_POINTS[p.rank] or 0) + cur
+  -- Points de rang du rang en cours (comme le panneau JcJ du jeu : « 360 / 1050 »), total de la saison et plafond
+  -- de la semaine (faction n° 2800, voir ns:PvPProgression)
+  local info = self:PvPProgression()
+  if info then
+    p.rankCur, p.rankMax = num(info.renownReputationEarned) or 0, num(info.renownLevelThreshold) or 0 -- (0 : rang maximum)
+    p.seasonMax, p.weekRank = num(info.maxLevel), num(info.currentWeekProgressiveMaxLevel)
+    p.rankPoints = self:PvPRankTotal(p.rank) + p.rankCur
+    if p.weekRank and p.weekRank > 0 then p.weekPoints = self:PvPRankTotal(p.weekRank) end
   end
   p.currencies = pvpCurrencies()
   -- Points de rang : monnaie dont le nom contient « rang »

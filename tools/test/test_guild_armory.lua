@@ -2,7 +2,8 @@
 -- (équipement et enchantements, JcJ, harmonisations) partagée dans les fiches de guilde (champs 17 et 18)
 dofile("tools/test/test_drakotan.lua")
 function GetPVPLifetimeStats() return 3074, 12, 8 end
-function UnitPVPRank() return 8 end -- Forever : numéro direct
+-- Rang de Forever : faction des points de rang n° 2800 (comme le panneau JcJ du jeu)
+C_MajorFactions = { GetMajorFactionProgressionInfo = function(id) if id == 2800 then return { renownLevel = 8, renownReputationEarned = 0, renownLevelThreshold = 1950 } end end }
 function GetPVPRankInfo(r) return "Légionnaire", r - 4 end
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end

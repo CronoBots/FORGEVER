@@ -605,11 +605,11 @@ local function myGear()
   end
   return table.concat(t, ",")
 end
--- JcJ : victoires honorables (à vie) et rang (valeur de UnitPVPRank, 0 = aucun) : « hk.rang »
+-- JcJ : victoires honorables (à vie) et rang (0 = aucun ; rang de Forever, voir ns:PvPRank) : « hk.rang »
 local function myPvP()
   local hk, rank = 0, 0
   if GetPVPLifetimeStats then local ok, a = pcall(GetPVPLifetimeStats); if ok and ns.isNum(a) then hk = math.floor(a) end end
-  if UnitPVPRank then local ok, r = pcall(UnitPVPRank, "player"); if ok and ns.isNum(r) then rank = math.floor(r) end end
+  if ns.PvPRank then local ok, r = pcall(ns.PvPRank, ns); if ok and ns.isNum(r) then rank = math.floor(r) end end
   return hk .. "." .. rank
 end
 -- Équipement d'une fiche, emplacement -> { id, ench } (nil si la fiche n'en a pas)

@@ -178,32 +178,29 @@ function ns:FactionStanding(id)
   end
   return nil
 end
+-- Points de rang de Forever : une faction « à renommée » (n° 2800), lue comme le fait le panneau JcJ du jeu
+-- (interface de Forever, Camelot/PVPRankFrame.lua : C_MajorFactions.GetMajorFactionProgressionInfo(2800) ;
+-- renownLevel = rang, 0 = sans rang ; renownReputationEarned / renownLevelThreshold = points du rang en cours ;
+-- currentWeekProgressiveMaxLevel = rang maximum de la semaine ; maxLevel = rang maximum de la saison).
+ns.PVP_RANK_FACTION = 2800
+function ns:PvPProgression()
+  local MF = C_MajorFactions
+  if not (MF and MF.GetMajorFactionProgressionInfo) then return nil end
+  local ok, info = pcall(MF.GetMajorFactionProgressionInfo, ns.PVP_RANK_FACTION)
+  if ok and type(info) == "table" and ns.isNum(info.renownLevel) then return info end
+  return nil
+end
 -- Rang JcJ du personnage (0 à 14). Forever : le rang débloque l'achat (annonce Blizzard « PvP » de WoW Forever).
+-- (UnitHonor, UnitHonorMax et UnitHonorLevel du client sont le niveau d'honneur de la version moderne du jeu :
+-- 5 500 points par niveau, sans rapport avec les rangs de Forever ; ils ne servent plus.)
 function ns:PvPRank()
-  -- 1) Le plus sûr : la barre de rang du jeu (UnitHonorMax = points pour passer au rang suivant). Chaque écart
-  --    entre deux rangs est unique (750, 900, 1050…) : il dit exactement à quel rang tu es.
-  if UnitHonorMax and ns.PVP_RANK_POINTS then
-    local ok, mx = pcall(UnitHonorMax, "player")
-    if ok and ns.isNum(mx) and mx > 0 then
-      local P = ns.PVP_RANK_POINTS
-      if mx == P[1] then return 0 end
-      for r = 1, #P - 1 do if P[r + 1] - P[r] == mx then return r end end
-      -- Rang 14 (dernier) : pas d'écart suivant ; reconnu par le meilleur rang atteint
-      if GetPVPLifetimeStats then
-        local ok2, _, hi = pcall(GetPVPLifetimeStats)
-        if ok2 and ns.isNum(hi) and hi >= 14 then return 14 end
-      end
-    end
-  end
-  -- 2) Forever : le « niveau d'honneur » du client (UnitHonorLevel) ; UnitPVPRank n'existe pas.
+  local info = self:PvPProgression()
+  if info then return math.max(0, math.min(14, math.floor(info.renownLevel))) end
+  -- Client sans cette faction : rang du jeu, sinon meilleur rang de la saison
   local r = 0
-  if UnitHonorLevel then
-    local ok, v = pcall(UnitHonorLevel, "player")
-    if ok and ns.isNum(v) and v > 0 then return math.min(14, v) end
-  end
   if UnitPVPRank then
     local ok, v = pcall(UnitPVPRank, "player")
-    if ok and ns.isNum(v) and v > 0 then r = v end
+    if ok and ns.isNum(v) and v > 0 then r = v > 14 and v - 4 or v end -- (Classic : rang + 4)
   end
   -- Repli : meilleur rang de la saison (Forever : numéro direct)
   if r == 0 and GetPVPLifetimeStats then
