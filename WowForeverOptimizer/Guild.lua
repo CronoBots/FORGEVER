@@ -573,6 +573,7 @@ function ns:UpdateMyRecord()
   local _, race = UnitRace("player")
   local prevLevel = rec.level
   rec.class, rec.race, rec.level, rec.guild = class, race, UnitLevel("player"), g
+  rec.sex = UnitSex and UnitSex("player") or nil
   -- Date d'arrivée au niveau maximum (vue en direct) : sert à choisir le personnage principal
   local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
   if (rec.level or 0) >= maxLvl and prevLevel and prevLevel < maxLvl and not rec.lvlMaxAt then rec.lvlMaxAt = time() end
@@ -882,7 +883,9 @@ local function encodeRecord(name, rec, main)
     -- Spé principale et secondaire (22e champ) : « MS;OS »
     (rec.ms or rec.os) and (esc(rec.ms or "") .. ";" .. esc(rec.os or "")) or "",
     -- Disponibilités par semaine (23e champ, 3.9.2) : « lundi:grille,… » ; « - » = calendrier vide
-    weeksString(rec) }, "^")
+    weeksString(rec),
+    -- Sexe du personnage (24e champ, 3.9.3) : 2 homme, 3 femme ; sert à l'aperçu 3D des membres
+    rec.sex or "" }, "^")
 end
 -- Texte reçu : sans « | » (codes d'affichage du jeu) ni caractères de contrôle, longueur bornée ; vide → nil
 local function clean(v, n)
@@ -953,7 +956,7 @@ local function decodeRecord(s)
     ver = clean(f[14], 12), profs = profs, attStep = attStep, gear = gear ~= "" and gear or nil, pvp = pvp,
     -- Temps de recharge des fabrications (20e champ, 3.9) : « clé:échéance,… »
     cds = ns.ParseCooldownString and ns.ParseCooldownString(f[20]) or nil,
-    dual = dual, specs = specs, ms = ms, os = os, weeks = decodeWeeks(f[23]) }
+    dual = dual, specs = specs, ms = ms, os = os, weeks = decodeWeeks(f[23]), sex = num(f[24], 2, 3) }
 end
 
 -- Sortie : id^raid^date^chef^note^t^annulée

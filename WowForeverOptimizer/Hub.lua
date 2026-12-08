@@ -1763,6 +1763,7 @@ local function build()
   f.availWeek = 0 -- disponibilités : semaine affichée (0 = celle-ci)
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "content"
+  f.showcase = false
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
   f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
@@ -2637,6 +2638,7 @@ function ns:ShowHub(page)
   hub.detailEmpty = DETAIL_PAGES[hub.page] or false
   for _, c in ipairs(hub.cards) do c:Hide() end
   if hub.grid then hub.grid:Hide() end
+  if hub.showcase then hub.showcase:Hide() end
   if hub.board then hub.board:Hide() end
   hub.armory:Hide()
   if hub.talGrid then hub.talGrid:Hide() end

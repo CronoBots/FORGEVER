@@ -320,8 +320,80 @@ local function verNewer(a, b)
 end
 ns._VerNewer = verNewer
 
+-- Vitrine 3D : les joueurs connectés (avec l'addon) côte à côte, en personnage 3D avec leur race, leur sexe et
+-- leur équipement partagé. Pour le plaisir : bouton « Vitrine 3D » de la page Membres.
+local RACE_ID = { Human = 1, Orc = 2, Dwarf = 3, NightElf = 4, Scourge = 5, Tauren = 6, Gnome = 7, Troll = 8 }
+local SHOW_N, SHOW_H = 6, 196
+local function dressModel(m, name, rec)
+  local key = name .. (rec.race or "") .. tostring(rec.sex) .. (rec.gear or "")
+  if m.dressKey == key then return end
+  m.dressKey = key
+  pcall(m.SetUnit, m, "player")
+  if name == ns.GuildMe() then return end -- toi : ton vrai personnage
+  local rid = RACE_ID[rec.race or ""]
+  if rid and m.SetCustomRace then pcall(m.SetCustomRace, m, rid, rec.sex == 3 and 1 or 0) end
+  pcall(m.Undress, m)
+  for _, g in pairs(ns.ParseGear(rec.gear) or {}) do
+    if g.id and g.id > 0 then pcall(m.TryOn, m, "item:" .. g.id) end
+  end
+end
+local function buildShowcase()
+  local f = CreateFrame("Frame", nil, hub.body)
+  f:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); f:SetPoint("RIGHT", hub.body, "RIGHT", -16, 0); f:SetHeight(SHOW_H - 8)
+  f.cells = {}
+  local w = math.floor((BODY_W - 16) / SHOW_N)
+  for i = 1, SHOW_N do
+    local c = CreateFrame("Button", nil, f)
+    c:SetSize(w - 6, SHOW_H - 12); c:SetPoint("TOPLEFT", (i - 1) * w, 0)
+    c.bg = c:CreateTexture(nil, "BACKGROUND"); c.bg:SetAllPoints(); pcall(c.bg.SetColorTexture, c.bg, 1, 1, 1, 0.04)
+    c.m = CreateFrame("DressUpModel", nil, c)
+    c.m:SetPoint("TOPLEFT", 2, -2); c.m:SetPoint("BOTTOMRIGHT", -2, 34)
+    -- Sans moyen de changer la race du modèle (client sans SetCustomRace) : grande icône de classe à la place
+    c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(64, 64); c.icon:SetPoint("CENTER", 0, 14); c.icon:Hide()
+    c.name = text(c, "GameFontNormal", 12, "medium"); c.name:SetPoint("BOTTOM", 0, 17); c.name:SetWidth(w - 12); c.name:SetWordWrap(false)
+    c.sub = text(c, "GameFontHighlightSmall", 10); c.sub:SetPoint("BOTTOM", 0, 4); c.sub:SetWidth(w - 12); c.sub:SetWordWrap(false)
+    c:SetScript("OnClick", function(self) if self.who then openSheet(self.who) end end)
+    c:SetScript("OnEnter", function(self) if self.who then GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(ns.ShortName(self.who), 1, 1, 1); GameTooltip:AddLine("Clic : sa fiche", 0.6, 0.6, 0.6); GameTooltip:Show() end end)
+    c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.cells[i] = c
+  end
+  return f
+end
+local function showShowcase()
+  local roster, members = ns:GuildRoster(), ns:GuildMembersAndMe()
+  local who = {}
+  for _, p in ipairs(ns:GuildPlayers()) do
+    local head
+    for _, n in ipairs({ p.main, unpack(p.chars or {}) }) do if not head and roster[n] and roster[n].online and members[n] then head = n end end
+    if head then who[#who + 1] = head end
+  end
+  table.sort(who, function(a, b) return ((members[a] or {}).ilvl or 0) > ((members[b] or {}).ilvl or 0) end)
+  if #who == 0 then return false end
+  hub.showcase = hub.showcase or buildShowcase()
+  for i, c in ipairs(hub.showcase.cells) do
+    local n = who[i]
+    if n then
+      local m = members[n] or {}
+      local cc = classColor(m.class)
+      c.who = n
+      c.name:SetText(ns.ShortName(n)); c.name:SetTextColor(cc[1], cc[2], cc[3])
+      c.sub:SetText((m.ilvl and string.format("iLvl %.1f", m.ilvl) or "") .. ((m.level or 60) < 60 and (" · niv. " .. m.level) or ""))
+      local can = n == ns.GuildMe() or (c.m.SetCustomRace ~= nil and RACE_ID[m.race or ""] ~= nil)
+      if can then c.icon:Hide(); c.m:Show(); dressModel(c.m, n, m)
+      else c.m:Hide(); c.icon:SetTexture(classIcon(m.class)); c.icon:Show() end
+      c:Show()
+    else c.who = nil; c:Hide() end
+  end
+  hub.showcase:Show()
+  return true
+end
+
 GUILD_TABS.members = function()
   if hub.gMember then return memberSheet(hub.gMember) end
+  if ns.db and ns.db.gShowcase and not hub.gFilter and (hub.query or "") == "" then
+    local okS, shown = pcall(showShowcase)
+    if okS and shown then placeList(LIST_TOP - SHOW_H) end
+  end
   local list = {}
   -- Version la plus récente connue : la tienne, ou plus récente vue chez un membre
   -- (une version plus récente que la tienne ne compte que si au moins deux membres l'ont : une fiche bricolée ne marque pas toute la guilde « pas à jour »)
@@ -1279,10 +1351,11 @@ PAGE_FUNCS.guild = function()
     end)
     -- Autres personnages des joueurs (rerolls) : masqués par défaut, le nombre reste sur la ligne du joueur
     local showAlts = ns.db and ns.db.gShowAlts
+    toolButton(x + 3, "Vitrine 3D", 90, function() ns.db.gShowcase = not ns.db.gShowcase; resetScroll(); ns:ShowHub("guild") end, ns.db.gShowcase and true or false)
     toolButton(x + 2, "Afficher les rerolls", 130, function()
       ns.db.gShowAlts = not ns.db.gShowAlts; ns:ShowHub("guild") end, showAlts and true or false)
     if hub.gFilter then
-      toolButton(x + 3, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
+      toolButton(x + 4, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
     end
   elseif tab == "crafts" and hub.gCraftView == "cd" then
     -- Recharges : déplier ou replier toutes les fabrications
