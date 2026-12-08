@@ -1026,11 +1026,14 @@ PAGE_FUNCS.pvp = function()
       right = p.rankCur and (int(math.max(0, p.rankMax - p.rankCur)) .. " à faire") or "", right2 = "points de rang" }
     -- Plafond de la semaine (le jeu limite le rang atteignable chaque semaine) et rang maximum de la saison
     if p.weekRank and p.weekRank > 0 then
-      local capped = p.rank >= p.weekRank
       local left = (p.weekPoints and p.rankPoints) and math.max(0, p.weekPoints - p.rankPoints)
-      local season = (p.seasonMax and p.seasonMax > 0 and p.seasonMax < 14) and (" · rang maximum de la saison : " .. p.seasonMax) or ""
+      local capped = (left and left == 0) or (not left and p.rank >= p.weekRank)
+      local parts = { capped and "Atteint : pas de nouveau rang avant la semaine prochaine" or "Points de rang encore possibles avant ce plafond" }
+      if p.weekPoints and p.rankPoints then parts[#parts + 1] = string.format("progression totale : %s / %s", int(p.rankPoints), int(p.weekPoints)) end
+      if p.weekRaise then parts[#parts + 1] = string.format("plafond relevé de %s cette semaine", int(p.weekRaise)) end
+      if p.seasonMax and p.seasonMax > 0 and p.seasonMax < 14 then parts[#parts + 1] = "rang maximum de la saison : " .. p.seasonMax end
       list[#list + 1] = { title = "Plafond de la semaine : rang " .. p.weekRank, quality = 1, icon = badge(math.min(14, p.weekRank)), noWish = true,
-        sub = (capped and "Atteint : pas de nouveau rang avant la semaine prochaine" or "Points de rang encore possibles avant ce plafond") .. season,
+        sub = table.concat(parts, " · "),
         right = capped and "|cffffd100Atteint|r" or int(left), right2 = not capped and "points de rang" or nil }
     end
   end

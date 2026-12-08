@@ -67,8 +67,28 @@ local r8 = find(list, "sub", "Rang 8 ·")
 check("récompenses : total du rang 8 lu dans le jeu", r8 and r8.sub:find("10 200 points de rang au total", 1, true))
 check("aucun « 5 500 » sur la page", not find(list, "sub", "5 500") and not find(list, "right", "5 500"))
 
+-- 1 bis) Valeurs relevées dans l'onglet JcJ du jeu (Drakotan, 8 décembre 2026) : « Rang 2 - Grunt »,
+-- « Points de rang : 360 / 1050 », « Progression de rang totale : 2010 / 12150 »,
+-- « Augmentation du plafond cette semaine : 1950 », « Récompenses au rang 3 : Cape de faction »
+INFO = { renownLevel = 2, renownReputationEarned = 360, renownLevelThreshold = 1050,
+  currentWeekProgressiveMaxLevel = 9, previousWeekProgressiveMaxLevel = 8, maxLevel = 14 }
+p = ns:PvPInfo()
+check("jeu : rang 2 Grunt, 360 / 1050", p.rank == 2 and p.rankName == "Grunt" and p.rankCur == 360 and p.rankMax == 1050)
+check("jeu : progression totale 2010 / 12150, plafond +1950", p.rankPoints == 2010 and p.weekPoints == 12150 and p.weekRaise == 1950)
+ns:ShowHub("pvp")
+v1, l1 = card(1); v2, l2 = card(2)
+check("jeu : cases « Rang 2 » Grunt, « 34 % » vers le rang 3", v1 == "Rang 2" and l1 == "Grunt" and v2 == "34 %" and l2 == "Vers le rang 3")
+list = rows()
+nextRow = find(list, "name", "Rang 3")
+check("jeu : rang 3 débloque la cape de faction, 360 / 1 050, 690 à faire", nextRow and nextRow.sub:find("Cape de faction", 1, true)
+  and nextRow.sub:find("360 / 1 050 points de rang", 1, true) and nextRow.right == "690 à faire")
+week = find(list, "name", "Plafond de la semaine")
+check("jeu : plafond rang 9, 2 010 / 12 150, relevé de 1 950, encore 10 140", week and week.name == "Plafond de la semaine : rang 9"
+  and week.sub:find("progression totale : 2 010 / 12 150", 1, true) and week.sub:find("plafond relevé de 1 950 cette semaine", 1, true)
+  and not week.sub:find("saison", 1, true) and week.right == "10 140")
+
 -- 2) Plafond de la semaine atteint
-INFO = { renownLevel = 8, renownReputationEarned = 100, renownLevelThreshold = 1950, currentWeekProgressiveMaxLevel = 8, maxLevel = 14 }
+INFO = { renownLevel = 8, renownReputationEarned = 0, renownLevelThreshold = 1950, currentWeekProgressiveMaxLevel = 8, maxLevel = 14 }
 ns:ShowHub("pvp")
 week = find(rows(), "name", "Plafond de la semaine")
 check("plafond atteint", week and week.right == "Atteint" and week.sub:find("semaine prochaine", 1, true) and not week.sub:find("saison", 1, true))
@@ -114,7 +134,8 @@ FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); Run
 check("anglais : plafond de la semaine", en.Tr("Plafond de la semaine : rang 8") == "Weekly cap: rank 8"
   and en.Tr("Atteint : pas de nouveau rang avant la semaine prochaine · rang maximum de la saison : 10")
     == "Reached: no new rank until next week · season's maximum rank: 10"
-  and en.Tr("Points de rang encore possibles avant ce plafond") == "Rank points still possible before this cap"
+  and en.Tr("Points de rang encore possibles avant ce plafond · progression totale : 2 010 / 12 150 · plafond relevé de 1 950 cette semaine")
+    == "Rank points still possible before this cap · total progress: 2 010 / 12 150 · cap raised by 1 950 this week"
   and en.Tr("Débloque : x · points de rang pas encore lus par le jeu") == "Unlocks: x · rank points not read by the game yet")
 
 if fails > 0 then error(fails .. " échec(s)") end

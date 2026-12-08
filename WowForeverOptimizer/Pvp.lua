@@ -86,7 +86,14 @@ function ns:PvPInfo()
     p.rankCur, p.rankMax = num(info.renownReputationEarned) or 0, num(info.renownLevelThreshold) or 0 -- (0 : rang maximum)
     p.seasonMax, p.weekRank = num(info.maxLevel), num(info.currentWeekProgressiveMaxLevel)
     p.rankPoints = self:PvPRankTotal(p.rank) + p.rankCur
-    if p.weekRank and p.weekRank > 0 then p.weekPoints = self:PvPRankTotal(p.weekRank) end
+    -- Plafond de la semaine en points (« Progression de rang totale : 2010 / 12150 » du jeu) et sa hausse depuis
+    -- la semaine dernière (« Augmentation du plafond cette semaine : 1950 »)
+    if p.weekRank and p.weekRank > 0 then
+      p.weekPoints = self:PvPRankTotal(p.weekRank)
+      local prev = num(info.previousWeekProgressiveMaxLevel)
+      local raise = prev and p.weekPoints - self:PvPRankTotal(prev)
+      if raise and raise > 0 then p.weekRaise = raise end
+    end
   end
   p.currencies = pvpCurrencies()
   -- Points de rang : monnaie dont le nom contient « rang »
