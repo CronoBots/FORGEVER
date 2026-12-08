@@ -2559,7 +2559,8 @@ PAGE_FUNCS.settings = function()
     { "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet" },
     { "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer" },
     { "Commandes", "/wfo aide : toutes les commandes" },
-    { "Sources des données", "Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "") },
+    { "Sources des données", "Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "")
+      .. " · expertise : préréglages WoWSims Forever" .. " (2026-12-08)" },
     { "Classement des objets", "en tête de chaque emplacement, l'objet mis en premier par le plus grand nombre des 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear) ; variantes que les guides ne traitent pas : set simulé par WoWSims Forever ; ensuite, poids de stats" },
     { "Langue", ns.LANG == "en" and "English · untick « Forever Optimizer · English » in the AddOns list for French"
       or "Français · coche « Forever Optimizer · English » dans la liste des addons (écran des personnages) pour l'anglais" },

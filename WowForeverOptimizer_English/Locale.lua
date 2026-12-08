@@ -1583,6 +1583,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["et de"] = "and",
   ["ex aequo entre les sources, départagé par les stats"] = "tied between the sources, decided by stats",
   ["exalté"] = "exalted",
+  ["expertise : préréglages WoWSims Forever"] = "expertise: WoWSims Forever presets",
   ["exporter les poids au format Pawn (import : /wfo import ( Pawn: v1"] = "export the weights in Pawn format (import: /wfo import ( Pawn: v1",
   ["faite"] = "done",
   ["faveur"] = "favor",

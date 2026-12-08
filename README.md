@@ -72,7 +72,8 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 
 - Les profils de **tank** (guerrier, paladin, ours) sont simulés **pour la menace**, pas pour la survie. L'endurance et la défense y valent presque rien.
 - Les **chasseurs** et le **paladin Vindicte** ont un poids de toucher à 0, parce que leur équipement simulé était déjà au plafond. Sous le plafond, ajuste ce poids avec `/wfo poids`.
-- Aucune simulation ne chiffre l'expertise, ni la hâte des lanceurs de sorts ou des chasseurs à distance : elles valent donc 0.
+- **Expertise** (« réduit le risque d'être esquivé ou paré ») : swingtimer.com ne la publie pas. Sa valeur vient des préréglages de poids de WoWSims Forever ([code source](https://github.com/wowsims/forever), `ui/specs/*/presets.ts`, relevé du 08/12/2026) : par exemple 1 % d'expertise vaut 23,5 PA pour un guerrier Fureur et 54,5 PA pour un paladin Vindicte. Pour le guerrier Protection et l'ours, ces préréglages mêlent la menace et les dégâts subis. Le paladin Protection n'a aucun préréglage : l'expertise y vaut 0.
+- Aucune simulation ne chiffre la hâte des lanceurs de sorts ou des chasseurs à distance : elle vaut donc 0.
 - Les valeurs négatives ou proches de 0 (bruit statistique) sont ramenées à 0.
 
 **Plafonds de toucher** (contre un boss de raid) : mêlée 8 %, distance 8 %, sorts 17 %. Ce sont les valeurs affichées sur la feuille de personnage du client Forever. Tu peux les changer avec `/wfo cap`.

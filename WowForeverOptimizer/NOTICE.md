@@ -31,6 +31,9 @@ Copyright (c) 2026 Vincent (CronoBots).
   projet. Généré par tools/gen_consensus.py ; listes et adresses des pages dans tools/bis_sources/.
 - **Objets, ensembles et enchantements** : base de [WoWSims Forever](https://github.com/wowsims/forever), licence MIT,
   « Copyright (c) 2022 wowsims team » (texte de la licence ci-dessous).
+- **Poids de l'expertise (Data.lua)** : préréglages de poids de [WoWSims Forever](https://github.com/wowsims/forever)
+  (ui/specs/*/presets.ts et ui/specs/druid/feral_ep.ts, commit ee21e3521a du 08/12/2026), licence MIT ; seuls des
+  nombres sont repris, convertis en points de puissance d'attaque par 1 %.
 - **Enchantements présents sur les serveurs et lien avec leur recette (Enchants.lua, NOT_IN_GAME et RECIPE_BY_NAME)** :
   infobulles d'objets (« PTR Only ») et noms anglais des sorts de recette de
   [Wowhead Forever](https://www.wowhead.com/forever), lus le 08/12/2026 ; seuls des numéros sont repris. Généré par
