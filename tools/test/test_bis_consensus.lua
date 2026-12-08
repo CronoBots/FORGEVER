@@ -131,8 +131,18 @@ local function headOf(prof, g, rank)
   for _, v in ipairs(ns.BIS_CONSENSUS[prof][g]) do if v[5] == rank then return v end end
 end
 local holy = ns.BIS_CONSENSUS.PRIEST_HOLY
+-- Exemples pris parmi les objets que le prêtre peut porter et obtenir, comme le fait l'addon : un 1er choix sans
+-- source connue (bâton 812, amulette 1443) n'est pas en tête. Emplacements parcourus dans un ordre fixe, car
+-- l'ordre de pairs() change d'une exécution à l'autre.
+local holyIds = {}
+for _, l in pairs(ns:RankIndex().byLoc) do for _, d in ipairs(l) do holyIds[d.id] = true end end
+local holyGroups = {}
+for g in pairs(holy) do holyGroups[#holyGroups + 1] = g end
+table.sort(holyGroups)
 local clear, cited, other
-for g, list in pairs(holy) do
+for _, g in ipairs(holyGroups) do
+  local list = {}
+  for _, v in ipairs(holy[g]) do if holyIds[v[1]] then list[#list + 1] = v end end
   local k = PAIRED[g] and 2 or 1
   local v, nxt = list[1], list[k + 1]
   if k == 1 and nxt and v[2] >= 2 and v[2] > nxt[2] then clear = clear or v end
