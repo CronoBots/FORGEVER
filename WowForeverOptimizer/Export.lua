@@ -63,7 +63,15 @@ function ns:ScanMerchant()
     local id = ns.isStr(link) and tonumber(link:match("item:(%d+)"))
     local equip = id and select(9, (C_Item and C_Item.GetItemInfo or GetItemInfo)(id))
     if id and ns.isStr(equip) and equip ~= "" then
-      local _, _, price = GetMerchantItemInfo(i)
+      -- Forever : C_MerchantFrame.GetItemInfo (documentée, table) ; l'ancienne fonction globale en secours
+      local price
+      if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+        local okI, info = pcall(C_MerchantFrame.GetItemInfo, i)
+        price = okI and type(info) == "table" and info.price or nil
+      elseif GetMerchantItemInfo then
+        local okI, _, _, p = pcall(GetMerchantItemInfo, i)
+        price = okI and p or nil
+      end
       local costs = {}
       for j = 1, (GetMerchantItemCostInfo and GetMerchantItemCostInfo(i)) or 0 do
         local _, value, clink, cname = GetMerchantItemCostItem(i, j)

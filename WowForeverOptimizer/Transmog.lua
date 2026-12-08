@@ -5,22 +5,29 @@ if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
 ---------------------------------------------------------------------------
--- Transmogrification : les sets d'apparence de WoW Forever essayés sur ton personnage en 3D.
--- Les sets et leurs pièces sont lus dans la garde-robe du jeu (C_TransmogSets, C_TransmogCollection : fonctions du
--- client Forever 1.60.1, permises aux addons, warcraft.wiki.gg) : les mêmes que la liste de Wowhead Forever
--- (wowhead.com/forever/transmog-sets), dans la langue du jeu, avec les pièces que tu as déjà collectées.
+-- Transmogrification : les sets d'objets de WoW Forever essayés sur ton personnage en 3D.
+-- Pourquoi pas la garde-robe du jeu : sur Forever, elle ne montre que ce que tu as déjà collecté (interface de
+-- Blizzard, Blizzard_Collections/Camelot/Blizzard_Wardrobe.lua : « In Camelot we dont want to show uncollected
+-- appearances », C_TransmogCollection.SetUncollectedShown(false) ; l'onglet Sets n'apparaît que si
+-- C_TransmogSets.HasAnyValidSets()). C_TransmogSets ne donne donc que les sets commencés (un seul, relevé en jeu).
+-- Les sets viennent de la base d'objets de l'addon (fichiers du jeu via WoWSims Forever : chaque objet porte son
+-- numéro d'ensemble) ; leur nom, du jeu (C_Item.GetItemSetInfo) ; l'apparence collectée ou non, du jeu
+-- (C_TransmogCollection.PlayerHasTransmog). Fonctions vérifiées dans la documentation d'API du client Forever
+-- (Blizzard_APIDocumentationGenerated, dépôt Gethe/wow-ui-source, branche forever).
 -- Règle de Forever : on ne transmogrifie qu'en gardant le type d'armure de la pièce portée à cet emplacement
 -- (tissu → tissu, cuir → cuir, mailles → mailles, plaques → plaques ; method.gg, warcrafttavern.com, mobalytics.gg).
 -- Sont donc proposés les sets de tous les types d'armure que ta classe peut porter (mailles et plaques : dès le
--- niveau 40), de ton camp, sans les pièces réservées à une autre classe ; chaque pièce dit si tu portes le bon
--- matériau à son emplacement. Ceux des extensions suivantes (que Forever n'a pas) sont écartés.
--- L'essayage se fait sur un modèle 3D de la fenêtre (DressUpModel:TryOn), sans rien équiper.
+-- niveau 40), de ton camp, sans pièce réservée à une autre classe ; chaque pièce dit si tu portes le bon
+-- matériau à son emplacement. Seules les pièces visibles comptent (pas les bagues, colliers ni bijoux).
+-- L'essayage se fait sur un modèle 3D de la fenêtre (DressUpModel:TryOn avec le lien de l'objet), sans rien équiper.
 ---------------------------------------------------------------------------
-local CLASS_BIT = { WARRIOR = 0x1, PALADIN = 0x2, HUNTER = 0x4, ROGUE = 0x8, PRIEST = 0x10, DEATHKNIGHT = 0x20, SHAMAN = 0x40,
-  MAGE = 0x80, WARLOCK = 0x100, MONK = 0x200, DRUID = 0x400 }
--- Ordre des pièces, de la tête aux pieds, puis les armes
+-- Pièces visibles sur le personnage, de la tête aux pieds, puis les armes (pas les bagues, colliers ni bijoux)
 local SLOT_ORDER = { INVTYPE_HEAD = 1, INVTYPE_SHOULDER = 2, INVTYPE_CLOAK = 3, INVTYPE_CHEST = 4, INVTYPE_ROBE = 4, INVTYPE_BODY = 5,
-  INVTYPE_TABARD = 6, INVTYPE_WRIST = 7, INVTYPE_HAND = 8, INVTYPE_WAIST = 9, INVTYPE_LEGS = 10, INVTYPE_FEET = 11 }
+  INVTYPE_TABARD = 6, INVTYPE_WRIST = 7, INVTYPE_HAND = 8, INVTYPE_WAIST = 9, INVTYPE_LEGS = 10, INVTYPE_FEET = 11,
+  INVTYPE_WEAPON = 21, INVTYPE_2HWEAPON = 21, INVTYPE_WEAPONMAINHAND = 21, INVTYPE_WEAPONOFFHAND = 22, INVTYPE_SHIELD = 22,
+  INVTYPE_HOLDABLE = 22, INVTYPE_RANGED = 23, INVTYPE_RANGEDRIGHT = 23, INVTYPE_THROWN = 23 }
+-- Ordre des groupes d'un même type d'armure : selon la façon d'obtenir la plupart des pièces (ns:SourceBrief)
+local KIND_ORDER = { Raid = 1, Donjon = 2, JcJ = 3, ["Réputation"] = 4, Artisanat = 5, ["Quête"] = 6, Vendeur = 7, Butin = 8 }
 -- Emplacement du personnage où le matériau porté compte (cape, chemise, tabard, armes : toute pièce convient)
 local INV_SLOT = { INVTYPE_HEAD = 1, INVTYPE_SHOULDER = 3, INVTYPE_CHEST = 5, INVTYPE_ROBE = 5, INVTYPE_WAIST = 6, INVTYPE_LEGS = 7,
   INVTYPE_FEET = 8, INVTYPE_WRIST = 9, INVTYPE_HAND = 10 }
@@ -30,149 +37,116 @@ local ARMOR_PART = { "du tissu", "du cuir", "des mailles", "des plaques" }
 local VIEW_W = DETAIL_W + 40
 local PIECE = 30
 
-local function hasBit(mask, bit)
-  if not mask or mask == 0 then return true end
-  return math.floor(mask / bit) % 2 == 1
-end
--- Masque d'une seule classe (sets d'une classe : ses pièces lui sont réservées)
-local function oneClass(mask)
-  if not mask or mask <= 0 then return false end
-  while mask % 2 == 0 do mask = mask / 2 end
-  return mask == 1
+-- Type d'armure d'une pièce de la base : 1 tissu, 2 cuir, 3 mailles, 4 plaques ; nil pour une cape, une chemise,
+-- un tabard, une arme…
+local function armorOf(d)
+  if not d or d.loc == "INVTYPE_CLOAK" then return nil end
+  if d.cls == 4 and d.sub and d.sub >= 1 and d.sub <= 4 then return d.sub end
 end
 
--- Type d'armure d'une pièce : 1 tissu, 2 cuir, 3 mailles, 4 plaques ; nil pour une cape, une chemise, un tabard,
--- une arme… La base de l'addon d'abord (fichiers du jeu, WoWSims Forever), sinon le jeu.
-local function armorOf(itemID, loc, d)
-  if not itemID or loc == "INVTYPE_CLOAK" or (d and d.loc == "INVTYPE_CLOAK") then return nil end
-  local cls, sub
-  if d then cls, sub = d.cls, d.sub
-  elseif GetItemInfoInstant then cls, sub = select(6, GetItemInfoInstant(itemID)) end
-  if cls == 4 and sub and sub >= 1 and sub <= 4 then return sub end
-end
-
--- Pièces d'un set : source (apparence d'objet), objet, emplacement, type d'armure, collectée ou non
-local function readPieces(setID)
-  local TS, TC = C_TransmogSets, C_TransmogCollection
-  local list = {}
-  local ok, prim = pcall(TS.GetSetPrimaryAppearances, setID)
-  if not ok or type(prim) ~= "table" or #prim == 0 then
-    -- Sans apparences principales : toutes les sources du set
-    local ok2, srcs = pcall(TS.GetAllSourceIDs or function() end, setID)
-    prim = {}
-    if ok2 and type(srcs) == "table" then for _, s in ipairs(srcs) do prim[#prim + 1] = { appearanceID = s } end end
-  end
-  for _, a in ipairs(prim) do
-    local src = type(a) == "table" and a.appearanceID or nil
-    if src then
-      local info
-      if TC and TC.GetSourceInfo then
-        local ok3, v = pcall(TC.GetSourceInfo, src)
-        if ok3 and type(v) == "table" then info = v end
-      end
-      local itemID = info and info.itemID
-      local d = itemID and ns.DBItem and ns.DBItem(itemID) or nil
-      local loc
-      if itemID and GetItemInfoInstant then loc = select(4, GetItemInfoInstant(itemID)) end
-      if (not loc or loc == "") and d then loc = d.loc end
-      local have = a.collected
-      if have == nil and info then have = info.isCollected end
-      list[#list + 1] = { source = src, itemID = itemID, loc = loc, order = SLOT_ORDER[loc or ""] or 20, have = have and true or false,
-        quality = info and info.quality, armor = armorOf(itemID, loc, d), d = d, srcType = info and info.sourceType }
+-- Sets de la base : numéro d'ensemble → objets (12e champ de chaque objet de ItemsData.lua, lu une seule fois sans
+-- décoder tout l'objet)
+local SET_FIELD = "^" .. string.rep("[^|]*|", 11) .. "(%d+)|"
+local setItems
+local function itemSets()
+  if setItems then return setItems end
+  setItems = {}
+  for id, raw in pairs(ns.ITEMS_DB or {}) do
+    local s = type(raw) == "string" and tonumber(raw:match(SET_FIELD))
+    if s and s > 0 then
+      local t = setItems[s] or {}
+      setItems[s] = t
+      t[#t + 1] = id
     end
   end
-  table.sort(list, function(x, y) if x.order ~= y.order then return x.order < y.order end return x.source < y.source end)
-  return list
+  return setItems
+end
+-- Nom du set dans la langue du jeu
+local function setName(id)
+  local C = C_Item
+  if C and C.GetItemSetInfo then
+    local ok, n = pcall(C.GetItemSetInfo, id)
+    if ok and type(n) == "string" and n ~= "" then return n end
+  end
+  return "Set n° " .. id
+end
+-- Apparence de l'objet déjà collectée ?
+local function hasLook(itemID)
+  local TC = C_TransmogCollection
+  if not (TC and TC.PlayerHasTransmog) then return false end
+  local ok, v = pcall(TC.PlayerHasTransmog, itemID)
+  return ok and v == true
 end
 
 -- Sets proposés à ton personnage (gardés le temps de la session ; relus quand ta collection change)
 local cache
--- Ce que la dernière lecture a trouvé à chaque étape (affiché si la liste est vide)
-local diag = {}
-function ns.TransmogDiag() return diag end
--- Liste des sets du jeu : tous les sets, sinon les sets de base, sinon ceux que le jeu dit utilisables
-local function allSets(TS)
-  for _, fn in ipairs({ "GetAllSets", "GetBaseSets", "GetUsableSets" }) do
-    if TS[fn] then
-      local ok, l = pcall(TS[fn])
-      if ok and type(l) == "table" and #l > 0 then return l end
-    end
-  end
-  return {}
-end
 function ns.TransmogSets()
-  local TS = C_TransmogSets
-  if not (TS and (TS.GetAllSets or TS.GetBaseSets) and TS.GetSetPrimaryAppearances) then return nil end
+  if not (ns.ITEMS_DB and ns.DBItem) then return nil end
   if cache then return cache end
-  local all = allSets(TS)
-  diag = { all = #all, side = 0, era = 0, first = 0, pieces = 0, wear = 0, free = 0 }
   local class = select(2, UnitClass("player")) or ""
-  local bit = CLASS_BIT[class] or 0
   local canType = ns.ARMOR_OK and ns.ARMOR_OK[class] or {}
   local faction = UnitFactionGroup and UnitFactionGroup("player")
   local fac = faction == "Alliance" and 1 or (faction == "Horde" and 2 or 0)
-  -- Tous les sets de ton camp (pas seulement ceux de ta classe : le type d'armure décide plus bas)
-  local mine, first = {}, nil
-  for _, s in ipairs(all) do
-    -- (camp requis : texte vide ou absent pour un set des deux camps)
-    local rf = type(s) == "table" and s.requiredFaction
-    if type(s) == "table" and s.setID and s.name and s.name ~= ""
-      and (type(rf) ~= "string" or rf == "" or rf == faction)
-      and not (s.hiddenUntilCollected and not s.collected) then
-      mine[#mine + 1] = s
-      local e = s.expansionID or 0
-      if not first or e < first then first = e end
-    end
-  end
-  diag.side, diag.first = #mine, first or 0
   local out = {}
-  for _, s in ipairs(mine) do
-    -- Extensions suivantes écartées (Forever n'en a pas les objets) : seuls ceux de la plus ancienne sont gardés
-    if (s.expansionID or 0) == first then
-      diag.era = diag.era + 1
-      local pieces = readPieces(s.setID)
-      if #pieces > 0 then diag.pieces = diag.pieces + 1 end
-      -- Type du set : celui de la majorité de ses pièces d'armure (les plus lourdes l'emportent à égalité)
-      local count, known, other = {}, false, false
-      for _, p in ipairs(pieces) do
-        if p.armor then count[p.armor] = (count[p.armor] or 0) + 1 end
-        if p.d then
-          known = true
-          if not (ns.ClassAllowed and ns.ClassAllowed(p.d, class)) or (p.d.fac ~= 0 and fac ~= 0 and p.d.fac ~= fac) then other = true end
+  for setID, ids in pairs(itemSets()) do
+    local pieces, count, kinds, other, ilvl = {}, {}, {}, false, 0
+    for _, id in ipairs(ids) do
+      local d = ns.DBItem(id)
+      if d then
+        -- Pièce réservée à une autre classe ou à l'autre camp : set jamais complet pour toi
+        if not ns.ClassAllowed(d, class) or (d.fac ~= 0 and fac ~= 0 and d.fac ~= fac) then other = true end
+        local order = SLOT_ORDER[d.loc or ""]
+        if order then
+          local armor = armorOf(d)
+          if armor then count[armor] = (count[armor] or 0) + 1 end
+          local kind = d.src ~= "" and ns.SourceBrief and ns:SourceBrief(d)
+          if kind then kinds[kind] = (kinds[kind] or 0) + 1 end
+          ilvl = math.max(ilvl, d.ilvl or 0)
+          pieces[#pieces + 1] = { itemID = id, loc = d.loc, order = order, quality = d.q, armor = armor, have = hasLook(id) }
         end
       end
-      local armor, best = nil, 0
-      for t = 4, 1, -1 do if (count[t] or 0) > best then armor, best = t, count[t] end end
-      local keep = #pieces > 0 and (not armor or canType[armor])
-      if keep then diag.wear = diag.wear + 1 end
-      -- Pièces réservées à une autre classe (ou à l'autre camp) : jamais transmogrifiables pour toi.
-      -- Pièces absentes de la base : un set d'une seule autre classe est écarté (ses pièces lui sont réservées).
-      if keep then
-        if known then keep = not other
-        else keep = hasBit(s.classMask, bit) or not oneClass(s.classMask) end
+    end
+    -- Type du set : celui de la majorité de ses pièces d'armure (les plus lourdes l'emportent à égalité)
+    local armor, best = nil, 0
+    for t = 4, 1, -1 do if (count[t] or 0) > best then armor, best = t, count[t] end end
+    if armor and canType[armor] and not other then
+      -- Groupe : la façon d'obtenir la plupart de ses pièces (raid, donjon, JcJ…)
+      local kind, kn = nil, 0
+      for k, n in pairs(kinds) do
+        if n > kn or (n == kn and (KIND_ORDER[k] or 9) < (KIND_ORDER[kind] or 9)) then kind, kn = k, n end
       end
-      if keep then
-        diag.free = diag.free + 1
-        local have = 0
-        for _, p in ipairs(pieces) do if p.have then have = have + 1 end; p.d = nil end
-        out[#out + 1] = { id = s.setID, name = s.name, label = s.label, variant = s.description, order = s.uiOrder or 0,
-          pieces = pieces, have = have, total = #pieces, armor = armor }
-      end
+      table.sort(pieces, function(x, y) if x.order ~= y.order then return x.order < y.order end return x.itemID < y.itemID end)
+      local have = 0
+      for _, p in ipairs(pieces) do if p.have then have = have + 1 end end
+      out[#out + 1] = { id = setID, name = setName(setID), label = kind, ilvl = ilvl, pieces = pieces, have = have,
+        total = #pieces, armor = armor }
     end
   end
-  -- Du type le plus lourd au plus léger (les sets sans type, à la fin), puis comme dans le jeu
+  -- Du type le plus lourd au plus léger, puis raid, donjon, JcJ…, puis du meilleur niveau d'objet au plus faible
   table.sort(out, function(x, y)
-    if (x.armor or 0) ~= (y.armor or 0) then return (x.armor or 0) > (y.armor or 0) end
-    if (x.label or "") ~= (y.label or "") then return (x.label or "~") < (y.label or "~") end
-    if x.order ~= y.order then return x.order < y.order end
-    return x.name < y.name
+    if x.armor ~= y.armor then return x.armor > y.armor end
+    local kx, ky = KIND_ORDER[x.label or ""] or 9, KIND_ORDER[y.label or ""] or 9
+    if kx ~= ky then return kx < ky end
+    if x.ilvl ~= y.ilvl then return x.ilvl > y.ilvl end
+    if x.name ~= y.name then return x.name < y.name end
+    return x.id < y.id
   end)
-  -- Liste vide (garde-robe pas encore chargée par le jeu ?) : relue à la prochaine ouverture
-  if #out > 0 then cache = out end
+  cache = out
   return out
 end
 function ns.InvalidateTransmog() cache = nil end
 
+-- Type d'armure d'un objet porté : la base de l'addon, sinon le jeu (C_Item.GetItemInfoInstant) ; 0 : autre chose
+local function wornType(id)
+  local d = ns.DBItem and ns.DBItem(id)
+  if d then return armorOf(d) or 0 end
+  local f = C_Item and C_Item.GetItemInfoInstant
+  if f then
+    local ok, _, _, _, loc, _, cls, sub = pcall(f, id)
+    if ok and cls == 4 and loc ~= "INVTYPE_CLOAK" and sub and sub >= 1 and sub <= 4 then return sub end
+  end
+  return 0
+end
 -- Matériau porté à chaque emplacement : 1 à 4 (type d'armure), 0 (autre chose), false (rien d'équipé)
 local function wornArmor()
   local w = {}
@@ -180,7 +154,7 @@ local function wornArmor()
     if w[slot] == nil then
       local link = GetInventoryItemLink and GetInventoryItemLink("player", slot)
       local id = link and tonumber(tostring(link):match("item:(%d+)"))
-      w[slot] = id and (armorOf(id, nil, ns.DBItem and ns.DBItem(id)) or 0) or false
+      w[slot] = id and wornType(id) or false
     end
   end
   return w
@@ -244,19 +218,6 @@ local function recipeText(spell)
     .. (#where > 0 and (" (" .. table.concat(where, ", ", 1, math.min(#where, 2)) .. ")") or "")
     .. (rep and (" · " .. rep) or "")
 end
--- Garde-robe du jeu (pièce absente de la base) : boss et instance, sinon le type de source dans la langue du jeu
-local function gameSource(p)
-  local TC = C_TransmogCollection
-  if TC and TC.GetAppearanceSourceDrops and p.source then
-    local ok, drops = pcall(TC.GetAppearanceSourceDrops, p.source)
-    local e = ok and type(drops) == "table" and drops[1]
-    if type(e) == "table" and (e.encounter or e.instance) then
-      return "Butin", e.instance, "Butin : " .. (e.encounter or "?") .. (e.instance and (" (" .. e.instance .. ")") or "")
-    end
-  end
-  local label = p.srcType and _G["TRANSMOG_SOURCE_" .. p.srcType]
-  if type(label) == "string" and label ~= "" then return label, nil, label end
-end
 -- Source d'une pièce : catégorie, lieu (pour le résumé du set) et, avec « full », le texte complet (réputation et
 -- date d'ouverture relues à chaque fois)
 local function pieceSource(p, full)
@@ -271,7 +232,6 @@ local function pieceSource(p, full)
     if ns.IsOpen and not ns:IsOpen(d) and ns.OpenDateText then full = full .. " · |cffffb84d" .. ns.OpenDateText(d) .. "|r" end
     return kind, place, full
   end
-  return gameSource(p)
 end
 -- Résumé d'un set : chaque façon d'obtenir ses pièces, avec ses lieux (« Donjon : Scholomance, Stratholme · Quête ») ;
 -- gardé avec le set (relu quand la liste des sets l'est)
@@ -311,10 +271,10 @@ local function apply(tries)
   if ns.db.tmogAlone ~= false then pcall(m.Undress, m) end
   local pending = false
   for _, p in ipairs(set.pieces) do
-    if p.itemID and GetItemInfo then GetItemInfo(p.itemID) end -- (demande l'objet au jeu s'il ne l'a pas encore)
-    local ok, res = pcall(m.TryOn, m, p.source)
-    if (not ok or res == 2) and p.itemID then ok, res = pcall(m.TryOn, m, "item:" .. p.itemID) end
-    if res == 3 then pending = true end
+    -- (demande l'objet au jeu s'il ne l'a pas encore ; résultat 3 : données pas encore reçues, Enum.ItemTryOnReason)
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, p.itemID) end
+    local ok, res = pcall(m.TryOn, m, "item:" .. p.itemID)
+    if ok and res == 3 then pending = true end
   end
   -- Objets pas encore reçus du serveur : nouvel essai un peu plus tard
   tries = tries or 0
@@ -464,16 +424,18 @@ local function buildView()
   end
   -- Collection changée (nouvelle apparence) : liste relue ; équipement changé : matériaux portés relus
   local ev = CreateFrame("Frame")
-  for _, e in ipairs({ "TRANSMOG_COLLECTION_UPDATED", "TRANSMOG_COLLECTION_SOURCE_ADDED", "TRANSMOG_SETS_UPDATE_FAVORITE",
+  for _, e in ipairs({ "TRANSMOG_COLLECTION_UPDATED", "TRANSMOG_COLLECTION_SOURCE_ADDED",
     "PLAYER_EQUIPMENT_CHANGED" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
+  -- (une seule relecture par seconde, même si le jeu envoie plusieurs événements)
+  local waiting = false
   ev:SetScript("OnEvent", function(_, e)
     if e ~= "PLAYER_EQUIPMENT_CHANGED" then cache = nil end
     v.worn = nil
-    if hub:IsShown() and hub.page == "transmog" and C_Timer and not ev.wait then
-      ev.wait = true
-      C_Timer.After(1, function() ev.wait = false; if hub:IsShown() and hub.page == "transmog" then ns:ShowHub("transmog") end end)
+    if hub:IsShown() and hub.page == "transmog" and C_Timer and not waiting then
+      waiting = true
+      C_Timer.After(1, function() waiting = false; if hub:IsShown() and hub.page == "transmog" then ns:ShowHub("transmog") end end)
     end
   end)
   hub.tmogView = v
@@ -484,41 +446,23 @@ end
 -- Page « Transmogrification »
 ---------------------------------------------------------------------------
 local FILTERS = { { "all", "Tous" }, { "done", "Collectés" }, { "todo", "À collecter" } }
-local retried
 
 PAGE_FUNCS.transmog = function()
   hub.pageTitle:SetText("Transmogrification")
-  hub.pageSub:SetText("Les sets des armures que tu peux porter, essayés en 3D. Clic : l'essayer · ✗ : mauvais matériau à cet emplacement")
+  hub.pageSub:SetText("Les sets de Forever des armures que tu peux porter, essayés en 3D, même ceux que tu n'as pas encore. Clic : l'essayer · ✗ : mauvais matériau à cet emplacement")
   clearToolbar()
   hub.tmogFilter = hub.tmogFilter or "all"
   for i, f in ipairs(FILTERS) do
     toolButton(i, f[2], 90, function() hub.tmogFilter = f[1]; ns:ShowHub("transmog") end, hub.tmogFilter == f[1])
   end
   local sets = ns.TransmogSets()
-  if not sets then
+  if not sets or #sets == 0 then
     if view then view:Hide() end
     placeList()
-    showText("La garde-robe du jeu n'est pas disponible sur ce client : les sets ne peuvent pas être lus.")
+    showText(sets and "Aucun set d'un type d'armure que tu peux porter." or "La base d'objets de l'addon n'est pas chargée.")
     return
   end
   view = view or buildView()
-  -- Aucun set : ce que la lecture a trouvé à chaque étape, et une nouvelle lecture un peu plus tard (le jeu peut
-  -- charger la garde-robe après l'ouverture de la fenêtre)
-  if #sets == 0 then
-    view:Hide()
-    placeList()
-    local d = ns.TransmogDiag()
-    showText("Aucun set d'un type d'armure que tu peux porter dans la garde-robe du jeu.\n\n|cff9a9a9aLu dans la garde-robe du jeu :"
-      .. "\n· sets : " .. (d.all or 0) .. "\n· de ton camp : " .. (d.side or 0)
-      .. "\n· de Forever : " .. (d.era or 0) .. " (extension " .. (d.first or 0) .. ")"
-      .. "\n· avec des pièces : " .. (d.pieces or 0) .. "\n· d'un type d'armure que tu peux porter : " .. (d.wear or 0)
-      .. "\n· sans pièce réservée à une autre classe : " .. (d.free or 0) .. "|r")
-    if not retried and C_Timer then
-      retried = true
-      C_Timer.After(3, function() if hub:IsShown() and hub.page == "transmog" then ns:ShowHub("transmog") end end)
-    end
-    return
-  end
   -- Types d'armure présents : un choix par type (encadré, à part des filtres) s'il y en a plusieurs
   local types, seen = {}, {}
   for _, s in ipairs(sets) do if s.armor and not seen[s.armor] then seen[s.armor] = true; types[#types + 1] = s.armor end end
@@ -543,11 +487,11 @@ PAGE_FUNCS.transmog = function()
     local keep = (hub.tmogFilter == "all") or (hub.tmogFilter == "done" and s.have == s.total) or (hub.tmogFilter == "todo" and s.have < s.total)
     if keep and hub.tmogType then keep = s.armor == hub.tmogType end
     if keep and q ~= "" then
-      keep = ns.Fold(s.name .. " " .. (s.label or "") .. " " .. (s.variant or "") .. " " .. (ARMOR_NAME[s.armor or 0] or "")
+      keep = ns.Fold(s.name .. " " .. (s.label or "") .. " " .. (ARMOR_NAME[s.armor or 0] or "")
         .. " " .. howSet(s)):find(q, 1, true) ~= nil
     end
     if keep then
-      -- Groupes : type d'armure (mailles et plaques : dès le niveau 40), puis le groupe du jeu
+      -- Groupes : type d'armure (mailles et plaques : dès le niveau 40), puis raid, donjon, JcJ…
       local label = s.armor and (ARMOR_NAME[s.armor] .. (lateArmor(s.armor) and " (dès le niveau 40)" or "")) or "Autres sets"
       if s.label and s.label ~= "" then label = label .. " · " .. s.label end
       if label ~= lastLabel then list[#list + 1] = { header = label }; lastLabel = label end
@@ -569,7 +513,7 @@ PAGE_FUNCS.transmog = function()
       end
       list[#list + 1] = { key = "tmog:" .. s.id, title = s.name, quality = first and first.quality or 1,
         icon = first and itemIcon(first.itemID) or nil,
-        sub = (s.variant and s.variant ~= "" and (s.variant .. " · ") or "") .. howSet(s) .. " · " .. status,
+        sub = howSet(s) .. " · " .. status,
         right = s.have .. " / " .. s.total, rightColor = s.have == s.total and { 0.3, 1, 0.4 } or nil,
         right2 = matText(s, view.worn, true),
         pct = s.total > 0 and (100 * s.have / s.total) or 0, tip = s.name, tipLines = tip, noWish = true,

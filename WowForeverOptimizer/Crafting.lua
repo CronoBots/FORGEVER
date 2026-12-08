@@ -36,9 +36,8 @@ function ns:ScanCraftReagents(prof)
   if not self.db then return 0 end
   local n = 0
   -- Interface moderne
-  if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs and C_TradeSkillUI.GetRecipeSchematic then
-    local ok, ids = pcall(C_TradeSkillUI.GetAllRecipeIDs)
-    for _, rid in ipairs(ok and ids or {}) do
+  if C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo and C_TradeSkillUI.GetRecipeSchematic then
+    for _, rid in ipairs(ns.RecipeIDs()) do
       local okI, ri = pcall(C_TradeSkillUI.GetRecipeInfo, rid)
       if okI and ri and ri.learned then
         local okS, sc = pcall(C_TradeSkillUI.GetRecipeSchematic, rid, false)
@@ -66,7 +65,7 @@ function ns:ScanCraftReagents(prof)
         local reagents = {}
         for j = 1, GetTradeSkillNumReagents(i) or 0 do
           local id = itemIdOf(GetTradeSkillReagentItemLink and GetTradeSkillReagentItemLink(i, j))
-          local _, _, count = GetTradeSkillReagentInfo(i, j)
+          local _, _, _, count = pcall(GetTradeSkillReagentInfo, i, j)
           if id and (count or 0) > 0 then reagents[id] = (reagents[id] or 0) + count end
         end
         local lo, hi = 1, 1
@@ -86,7 +85,7 @@ function ns:ScanCraftReagents(prof)
         local reagents = {}
         for j = 1, GetCraftNumReagents(i) or 0 do
           local id = itemIdOf(GetCraftReagentItemLink and GetCraftReagentItemLink(i, j))
-          local _, _, count = GetCraftReagentInfo(i, j)
+          local _, _, _, count = pcall(GetCraftReagentInfo, i, j)
           if id and (count or 0) > 0 then reagents[id] = (reagents[id] or 0) + count end
         end
         store(key, name, prof, 1, reagents); n = n + 1
@@ -400,7 +399,7 @@ function ns:ScanReagentPrices()
     elseif ev == "AUCTION_ITEM_LIST_UPDATE" then
       local best
       for i = 1, (GetNumAuctionItems and GetNumAuctionItems("list")) or 0 do
-        local _, _, qty, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = GetAuctionItemInfo("list", i)
+        local _, _, _, qty, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = pcall(GetAuctionItemInfo, "list", i)
         if itemID == cur and buyout and buyout > 0 then local u = buyout / math.max(1, qty or 1); if not best or u < best then best = u end end
       end
       record(best)

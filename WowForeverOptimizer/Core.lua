@@ -70,7 +70,7 @@ do
     chercher = "bis", vendre = "sell", verrou = "lock", sauver = "save", progression = "progress", harmo = "attune",
     sacs = "bags", erreurs = "errors", trier = "sort", poids = "weights", profil = "spec", equiper = "equip",
     analyse = "scan", lien = "link", maitre = "trainer", ["maître"] = "trainer", infobulle = "tooltip", aide = "help",
-    hv = "ah", guilde = "guild", familier = "pet" }
+    hv = "ah", guilde = "guild", familier = "pet", verif = "check", ["vérif"] = "check" }
   local function wordByte(b) return b and (b >= 128 or (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)) end
   -- Texte simple (sans codes) : à chaque début de mot, l'expression connue la plus longue est remplacée
   local function plain(s)
@@ -252,6 +252,49 @@ local function isStr(v)
   return type(v) == "string"
 end
 ns.isStr = isStr
+
+-- Lignes de la fenêtre Compétences du personnage : { name, header, expanded, rank, max } dans l'ordre du jeu.
+-- Forever : C_SkillInfo (documentée ; sa fenêtre Compétences s'en sert, Camelot/SkillsFrame.lua) ;
+-- l'ancienne fonction globale GetSkillLineInfo en secours.
+function ns.SkillLines()
+  local out = {}
+  local SI = C_SkillInfo
+  if SI and SI.GetNumSkillLines and SI.GetSkillLineInfo then
+    local okN, n = pcall(SI.GetNumSkillLines)
+    for i = 1, (okN and isNum(n)) and n or 0 do
+      local ok, s = pcall(SI.GetSkillLineInfo, i)
+      if ok and type(s) == "table" and isStr(s.name) then
+        out[#out + 1] = { name = s.name, header = s.isHeader and true or false, expanded = not s.isCollapsed,
+          rank = isNum(s.rank) and s.rank or 0, max = isNum(s.maxRank) and s.maxRank or 0 }
+      end
+    end
+  elseif GetNumSkillLines and GetSkillLineInfo then
+    local okN, n = pcall(GetNumSkillLines)
+    for i = 1, (okN and isNum(n)) and n or 0 do
+      local ok, name, header, expanded, rank, _, _, max = pcall(GetSkillLineInfo, i)
+      if ok and isStr(name) then
+        out[#out + 1] = { name = name, header = header and true or false, expanded = expanded and true or false,
+          rank = isNum(rank) and rank or 0, max = isNum(max) and max or 0 }
+      end
+    end
+  end
+  return out
+end
+
+-- Recettes de la fenêtre de métier ouverte (identifiants). C_TradeSkillUI.GetAllRecipeIDs n'est pas documentée
+-- pour Forever ; la fenêtre des métiers de Blizzard y lit GetFilteredRecipeIDs (Blizzard_Professions.lua),
+-- qui suit les filtres de la fenêtre : servie en secours.
+function ns.RecipeIDs()
+  local T = C_TradeSkillUI
+  if not T then return {} end
+  for _, fn in ipairs({ T.GetAllRecipeIDs or false, T.GetFilteredRecipeIDs or false }) do
+    if fn then
+      local ok, ids = pcall(fn)
+      if ok and type(ids) == "table" and #ids > 0 then return ids end
+    end
+  end
+  return {}
+end
 
 -- Texte pour la recherche : minuscules et sans accents (string.lower de Lua 5.1 ne touche pas aux lettres
 -- accentuées UTF-8 : « Équiper » ne passait pas en « équiper »)
@@ -515,9 +558,19 @@ detectBase = function(self)
   self._detectedByPoints = false
   self._detectedTree = nil
 
-  -- Client moderne : spécialisation
-  if GetSpecialization then
-    local ok, idx = pcall(GetSpecialization)
+  -- Client moderne : spécialisation choisie. Forever : C_SpecializationInfo.GetSpecialization, lue seulement si le
+  -- jeu permet de choisir une spé pour la classe (même règle que la fiche du personnage de Blizzard,
+  -- Camelot/PaperDollFrame.lua : IsSpecSelectionEnabled) ; l'ancienne fonction globale en secours
+  local S = C_SpecializationInfo
+  local specFn = S and S.GetSpecialization
+  if specFn and S.IsSpecSelectionEnabled then
+    local _, _, classID = UnitClass("player")
+    local okE, on = pcall(S.IsSpecSelectionEnabled, classID)
+    if not (okE and on) then specFn = nil end
+  end
+  specFn = specFn or GetSpecialization
+  if specFn then
+    local ok, idx = pcall(specFn)
     if ok and isNum(idx) and idx > 0 and cinfo.specs[idx] then
       return cinfo.specs[idx]
     end
@@ -628,7 +681,9 @@ end
 function ns:TalentGroupKey()
   local k = self.charKey or "?"
   local function call(f) if not f then return nil end local ok, v = pcall(f); return ok and tonumber(v) or nil end
-  local g = call(GetActiveTalentGroup) or call(GetActiveSpecGroup) or 1
+  -- Forever : C_SpecializationInfo.GetActiveSpecGroup (documentée) ; les anciennes fonctions globales en secours
+  local S = C_SpecializationInfo
+  local g = call(S and S.GetActiveSpecGroup) or call(GetActiveTalentGroup) or call(GetActiveSpecGroup) or 1
   return (g and g > 1) and (k .. "#" .. g) or k
 end
 

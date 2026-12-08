@@ -342,13 +342,36 @@ function ns:GuildRoster()
   if not (IsInGuild and IsInGuild()) or not GetNumGuildMembers then return roster end
   local n = GetNumGuildMembers() or 0
   local count = 0
-  for i = 1, n do
-    local name, rank, rankIndex, level, _, zone, note, _, online, _, class = GetGuildRosterInfo(i)
-    if name then
-      local full = fullName(name)
-      roster[full] = { rank = rank, rankIndex = rankIndex, level = level, zone = zone, note = note, online = online, class = class }
-      count = count + 1
+  if GetGuildRosterInfo then
+    for i = 1, n do
+      local ok, name, rank, rankIndex, level, _, zone, note, _, online, _, class = pcall(GetGuildRosterInfo, i)
+      if ok and ns.isStr(name) then
+        local full = fullName(name)
+        roster[full] = { rank = rank, rankIndex = rankIndex, level = level, zone = zone, note = note, online = online, class = class }
+        count = count + 1
+      end
     end
+  elseif C_Club and C_Club.GetGuildClubId and C_Club.GetClubMembers and C_Club.GetMemberInfo then
+    -- GetGuildRosterInfo n'est pas documentée pour Forever : la liste de guilde de Blizzard y lit C_Club
+    -- (Blizzard_Communities/GuildRoster.lua). guildRankOrder 1 = maître de guilde (rankIndex 0 de l'ancienne API).
+    local okC, club = pcall(C_Club.GetGuildClubId)
+    local okM, ids = pcall(C_Club.GetClubMembers, okC and club or nil)
+    local P = Enum and Enum.ClubMemberPresence or {}
+    local inGame = { [P.Online or 1] = true, [P.Away or 4] = true, [P.Busy or 5] = true }
+    for _, id in ipairs(okC and club and okM and type(ids) == "table" and ids or {}) do
+      local ok, m = pcall(C_Club.GetMemberInfo, club, id)
+      if ok and type(m) == "table" and ns.isStr(m.name) then
+        local class
+        if m.classID and C_CreatureInfo and C_CreatureInfo.GetClassInfo then
+          local okI, ci = pcall(C_CreatureInfo.GetClassInfo, m.classID)
+          class = okI and type(ci) == "table" and ci.classFile or nil
+        end
+        roster[fullName(m.name)] = { rank = m.guildRank, rankIndex = ns.isNum(m.guildRankOrder) and m.guildRankOrder - 1 or 99,
+          level = m.level, zone = m.zone, note = m.memberNote, online = inGame[m.presence] or false, class = class }
+        count = count + 1
+      end
+    end
+    n = math.max(n, count)
   end
   -- Complète seulement si le client a donné tous les membres (hors ligne compris)
   rosterComplete = n > 0 and count == n
@@ -507,12 +530,11 @@ local function scanProfessions()
       end
     end
   end
-  if #out == 0 and GetNumSkillLines and GetSkillLineInfo then
-    for i = 1, GetNumSkillLines() do
-      local name, header, expanded, rank, _, _, max = GetSkillLineInfo(i)
-      if header then
-        if not expanded then complete = false end
-      else add(name, rank, max) end
+  if #out == 0 then
+    for _, s in ipairs(ns.SkillLines()) do
+      if s.header then
+        if not s.expanded then complete = false end
+      else add(s.name, s.rank, s.max) end
     end
   end
   return out, complete and #out > 0
@@ -664,8 +686,9 @@ function ns:UpdateMyRecord()
   -- Double spécialisation (niveau 40, chez le maître de classe) : nombre de jeux de talents, celui qui est actif,
   -- et la spé vue sur chacun (l'autre est connue dès que tu as changé de spé une fois avec l'addon)
   local function call(f) if not f then return nil end local okc, v = pcall(f); return okc and tonumber(v) or nil end
-  local nGroups = call(GetNumTalentGroups) or call(GetNumSpecGroups) or 1
-  local active = call(GetActiveTalentGroup) or call(GetActiveSpecGroup) or 1
+  local S = C_SpecializationInfo
+  local nGroups = call(GetNumSpecGroups) or call(GetNumTalentGroups) or 1
+  local active = call(S and S.GetActiveSpecGroup) or call(GetActiveTalentGroup) or call(GetActiveSpecGroup) or 1
   rec.specs = rec.specs or {}
   for k, v in pairs(rec.specs) do if type(v) == "string" and v:byte(1) and v:byte(1) >= 128 and v:byte(1) < 192 then rec.specs[k] = nil end end
   if rec.ms and rec.ms:byte(1) and rec.ms:byte(1) >= 128 and rec.ms:byte(1) < 192 then rec.ms = nil end
@@ -756,11 +779,10 @@ function ns:ScanRecipes()
   local rec = self:MyChars()[me()]
   if not rec then return end
   local prof, list = nil, {}
-  if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs and C_TradeSkillUI.GetBaseProfessionInfo then
+  if C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo and C_TradeSkillUI.GetBaseProfessionInfo then
     local ok, info = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
     prof = ok and info and profName(info.professionName)
-    local ok2, ids = pcall(C_TradeSkillUI.GetAllRecipeIDs)
-    for _, rid in ipairs(ok2 and ids or {}) do
+    for _, rid in ipairs(ns.RecipeIDs()) do
       local ok3, ri = pcall(C_TradeSkillUI.GetRecipeInfo, rid)
       if ok3 and ri and ri.learned then
         local out
@@ -775,7 +797,7 @@ function ns:ScanRecipes()
   if #list == 0 and GetNumTradeSkills and GetTradeSkillLine then
     prof = profName((GetTradeSkillLine()))
     for i = 1, GetNumTradeSkills() or 0 do
-      local _, kind = GetTradeSkillInfo(i)
+      local _, _, kind = pcall(GetTradeSkillInfo, i)
       if kind and kind ~= "header" and kind ~= "subheader" then
         local link = GetTradeSkillItemLink and GetTradeSkillItemLink(i)
         local id = link and link:match("item:(%d+)")
@@ -787,8 +809,8 @@ function ns:ScanRecipes()
   if #list == 0 and GetNumCrafts and GetCraftDisplaySkillLine then
     prof = profName((GetCraftDisplaySkillLine()))
     for i = 1, GetNumCrafts() or 0 do
-      local _, _, kind = GetCraftInfo(i)
-      if kind ~= "header" then
+      local okI, _, _, kind = pcall(GetCraftInfo, i)
+      if okI and kind ~= "header" then
         local link = GetCraftItemLink and GetCraftItemLink(i)
         local sp = link and (link:match("enchant:(%d+)") or link:match("spell:(%d+)"))
         local id = link and link:match("item:(%d+)")
@@ -854,12 +876,35 @@ end
 -- Annuaire des métiers de la guilde (fourni par le jeu) : métiers et niveaux de tous les membres,
 -- y compris ceux qui n'ont pas l'addon. Les recettes, elles, ne viennent que des membres qui ont l'addon.
 ---------------------------------------------------------------------------
+-- Forever : la liste de guilde de Blizzard montre les métiers de chaque membre d'après C_Club (profession1Name,
+-- profession1Rank, profession2… : Blizzard_Communities/CommunitiesMemberList.lua) ; l'ancienne liste en secours.
+local function clubTradeSkills()
+  local out = {}
+  local C = C_Club
+  if not (C and C.GetGuildClubId and C.GetClubMembers and C.GetMemberInfo) then return out end
+  local okC, club = pcall(C.GetGuildClubId)
+  local okM, ids = pcall(C.GetClubMembers, okC and club or nil)
+  for _, id in ipairs(okC and club and okM and type(ids) == "table" and ids or {}) do
+    local ok, m = pcall(C.GetMemberInfo, club, id)
+    if ok and type(m) == "table" and ns.isStr(m.name) then
+      for _, k in ipairs({ "profession1", "profession2" }) do
+        local p = ns.isStr(m[k .. "Name"]) and profName(m[k .. "Name"])
+        if p then
+          local who = fullName(m.name)
+          out[who] = out[who] or {}
+          table.insert(out[who], { n = p, r = tonumber(m[k .. "Rank"]) or 0, m = 0 })
+        end
+      end
+    end
+  end
+  return out
+end
+
 function ns:ReadGuildTradeSkills()
-  if not (GetNumGuildTradeSkill and GetGuildTradeSkillInfo) then return false end
   local d = self:GuildDB()
   if not d then return false end
   local out, current = {}, nil
-  local n = GetNumGuildTradeSkill() or 0
+  local n = (GetNumGuildTradeSkill and GetGuildTradeSkillInfo and GetNumGuildTradeSkill()) or 0
   for i = 1, n do
     local r = { pcall(GetGuildTradeSkillInfo, i) }
     if r[1] then
@@ -874,6 +919,7 @@ function ns:ReadGuildTradeSkills()
       end
     end
   end
+  if not next(out) then out = clubTradeSkills() end
   if next(out) then
     d.gameProfs, d.gameProfsT = out, time(); self:RefreshHubSoon("guild")
     C_Timer.After(3, function() pcall(ns.QueryGuildSpecs, ns) end)
@@ -1930,11 +1976,15 @@ function ns:SpecMarkerRecipes()
 end
 
 local specQueue, specBusy = {}, false
+-- Forever : C_GuildInfo.QueryGuildMembersForRecipe (documentée) ; l'ancienne fonction globale en secours
+local function queryRecipeFn()
+  return (C_GuildInfo and C_GuildInfo.QueryGuildMembersForRecipe) or QueryGuildMembersForRecipe
+end
 local function nextSpecQuery()
   if specBusy or #specQueue == 0 then return end
   local q = table.remove(specQueue, 1)
   specBusy = q
-  pcall(QueryGuildMembersForRecipe, q.line, q.recipe)
+  pcall(queryRecipeFn(), q.line, q.recipe)
   C_Timer.After(4, function() if specBusy == q then specBusy = false; nextSpecQuery() end end)
 end
 
@@ -1960,7 +2010,7 @@ function ns:OnGuildRecipeMembers()
 end
 
 function ns:QueryGuildSpecs(force)
-  if not (QueryGuildMembersForRecipe and GetGuildRecipeMember and self.db and IsInGuild and IsInGuild()) then return end
+  if not (queryRecipeFn() and GetGuildRecipeMember and self.db and IsInGuild and IsInGuild()) then return end
   local d = self:GuildDB()
   if not d or (not force and d.gameSpecsT and time() - d.gameSpecsT < 86400) then return end
   local markers = self:SpecMarkerRecipes()

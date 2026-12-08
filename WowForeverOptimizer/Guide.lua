@@ -92,10 +92,9 @@ function ns:PlayerProfessions()
       end
     end
   end
-  if next(out) == nil and GetNumSkillLines and GetSkillLineInfo then
-    for i = 1, GetNumSkillLines() do
-      local name, header, _, rank, _, _, maxRank = GetSkillLineInfo(i)
-      if not header and PROF_IDS[name] then out[PROF_IDS[name]] = { rank = rank, max = maxRank } end
+  if next(out) == nil then
+    for _, s in ipairs(ns.SkillLines()) do
+      if not s.header and PROF_IDS[s.name] then out[PROF_IDS[s.name]] = { rank = s.rank, max = s.max } end
     end
   end
   return out

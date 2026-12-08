@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tous les tests : règles d'équipement de l'addon, synchroniseur retiré, puis scénarios Lua. Code de sortie 1 au moindre échec.
+# Tous les tests : règles d'équipement de l'addon, API du jeu, synchroniseur retiré, puis scénarios Lua. Code de sortie 1 au moindre échec.
 cd "$(dirname "$0")/../.." || exit 1
 # Python 3 : PYTHON si défini, sinon le premier qui fonctionne (sous Windows, « python3 » n'est souvent qu'un raccourci vers le Store)
 PY=${PYTHON:-}
@@ -12,6 +12,8 @@ fi
 export PYTHONUTF8=1
 fail=0
 "$PY" tools/test/check_rules.py || fail=1
+# Fonctions et événements du jeu utilisés : connus de l'API de Forever, ou justifiés et protégés (tools/forever_api)
+"$PY" tools/forever_api/check_api.py || fail=1
 "$PY" tools/test/check_sync_hash.py || fail=1
 for t in tools/test/test_*.lua; do
   out=$("$PY" tools/test/runlua.py "$t" 2>&1); rc=$?

@@ -167,6 +167,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
       end
     end
     pcall(self.RegisterEvent, self, "START_LOOT_ROLL")
+    -- Contrôle de l'API du jeu, en silence (résultat dans la sauvegarde ; /wfo verif l'affiche)
+    C_Timer.After(20, function() pcall(ns.CheckGameAPI, ns) end)
     -- Anciens dossiers Mon personnage / Guilde / English (avant 3.9.4) : désactivés, une indication
     pcall(ns.RetireOldFolders, ns)
     ns.db.langHint = nil -- (ancienne indication « coche le module English », retirée en 3.9.4)
@@ -319,6 +321,7 @@ local HELP = {
   "|cffffd100/wfo donjons|r : quêtes et butin de chaque donjon et raid · |cffffd100/wfo avenir|r : objets des prochaines mises à jour",
   "|cffffd100/wfo sacs|r : sacs et banques de tes personnages · |cffffd100/wfo trier|r : trier les sacs",
   "|cffffd100/wfo progression|r, |cffffd100/wfo reputation|r : onglets du guide · |cffffd100/wfo metiers|r : recettes à apprendre",
+  "|cffffd100/wfo verif|r : vérifier que le jeu fournit toutes les fonctions utilisées par l'addon",
 }
 
 -- Aide en anglais (interface en anglais) : commandes anglaises, toutes acceptées aussi en français
@@ -353,6 +356,7 @@ local HELP_EN = {
   "|cffffd100/wfo dungeons|r: quests and loot of every dungeon and raid · |cffffd100/wfo upcoming|r: items from upcoming updates",
   "|cffffd100/wfo bags|r: bags and banks of your characters · |cffffd100/wfo sort|r: sort the bags",
   "|cffffd100/wfo progress|r, |cffffd100/wfo reputation|r: guide tabs · |cffffd100/wfo professions|r: recipes to learn",
+  "|cffffd100/wfo check|r: check that the game provides every function the addon uses",
   "|cffffd100/wfo choose|r: choose which parts of the addon to load · |cffffd100/wfo errors|r: addon errors",
 }
 -- Commandes anglaises → commande interne (les commandes françaises restent valables)
@@ -363,6 +367,7 @@ local CMD_EN = {
   progress = "progression", reputations = "reputation", attunements = "harmo", attunement = "harmo", keys = "harmo",
   bank = "sacs", errors = "erreurs", sort = "trier", weights = "poids", spec = "profil", profile = "profil",
   equip = "equiper", scan = "analyse", link = "lien", trainer = "maitre", tooltip = "infobulle", help = "aide",
+  check = "verif",
 }
 
 local function HoveredLink()
@@ -373,6 +378,68 @@ local function HoveredLink()
   local ok, _, l = pcall(GameTooltip.GetItem, GameTooltip)
   if ok and ns.isStr(l) then return l end
   return nil
+end
+
+-- Contrôle de l'API du jeu : chaque fonction et chaque événement du jeu que l'addon utilise existe-t-il dans ce
+-- client ? Listes écrites par tools/forever_api/check_api.py (ApiList.lua). Fait en silence à chaque connexion,
+-- résultat gardé dans la sauvegarde (WFO_DB.apiCheck) pour la correction ; /wfo verif l'affiche.
+local apiFrame
+function ns:CheckGameAPI()
+  local function missing(names)
+    local out = {}
+    for _, name in ipairs(names or {}) do
+      local t, k = name:match("^([%w_]+)%.([%w_]+)$")
+      local v
+      if t then
+        local tbl = _G[t]
+        v = type(tbl) == "table" and tbl[k] or nil
+      else
+        v = _G[name]
+      end
+      if type(v) ~= "function" then out[#out + 1] = name end
+    end
+    return out
+  end
+  -- Un événement inconnu du client refuse l'enregistrement (erreur) : c'est le test
+  if not apiFrame then
+    apiFrame = CreateFrame("Frame")
+    apiFrame:SetScript("OnEvent", function() end) -- (désinscrit aussitôt ; rien à faire d'un événement reçu entre-temps)
+  end
+  local function missingEvents(names)
+    local out = {}
+    for _, e in ipairs(names or {}) do
+      if not pcall(apiFrame.RegisterEvent, apiFrame, e) then out[#out + 1] = e end
+    end
+    apiFrame:UnregisterAllEvents()
+    return out
+  end
+  local A = C_AddOns
+  local r = {
+    t = time(),
+    v = (A and A.GetAddOnMetadata and A.GetAddOnMetadata(ADDON, "Version")) or "?",
+    n = #(ns.API_USED or {}) + #(ns.API_EVENTS or {}),
+    nOld = #(ns.API_FALLBACK or {}) + #(ns.API_EVENTS_FALLBACK or {}),
+    miss = missing(ns.API_USED), missEv = missingEvents(ns.API_EVENTS),
+    old = missing(ns.API_FALLBACK), oldEv = missingEvents(ns.API_EVENTS_FALLBACK),
+  }
+  if self.db then self.db.apiCheck = r end
+  return r
+end
+
+local function printGameAPI(r)
+  local miss = #r.miss + #r.missEv
+  if miss == 0 then
+    ns.Print(string.format("Contrôle du jeu : %d fonctions et événements de Forever utilisés par l'addon, tous présents.", r.n))
+  else
+    ns.Print(string.format("|cffff8080Contrôle du jeu : %d / %d fonctions et événements de Forever absents de ce client|r (à signaler sur la page CurseForge de l'addon) :", miss, r.n))
+    local names = {}
+    for _, n in ipairs(r.miss) do names[#names + 1] = n end
+    for _, n in ipairs(r.missEv) do names[#names + 1] = n end
+    for i = 1, #names, 6 do ns.Print("|cffff8080" .. table.concat(names, ", ", i, math.min(#names, i + 5)) .. "|r") end
+  end
+  local old = #r.old + #r.oldEv
+  ns.Print(string.format("|cff9d9d9dAnciennes fonctions essayées en secours : %d / %d présentes (leur absence est normale sur Forever).|r",
+    r.nOld - old, r.nOld))
 end
 
 SLASH_WFOPTIMIZER1 = "/wfo"
@@ -422,6 +489,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
       if n <= 8 then ns.Print(string.format("|cffff8080%d×|r %s", e.n or 1, msg)) end
     end
     ns.Print(n == 0 and "Aucune erreur de l'addon notée." or (n .. " erreur(s) notée(s), enregistrées pour la correction (aucune n'a gêné le jeu)."))
+  elseif cmd == "verif" or cmd == "vérif" or cmd == "verifier" or cmd == "vérifier" then
+    printGameAPI(ns:CheckGameAPI())
   elseif cmd == "talents" or cmd == "talent" then
     ns:ShowHub("talents")
   elseif cmd == "familier" or cmd == "pet" then

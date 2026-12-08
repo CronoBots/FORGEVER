@@ -601,7 +601,8 @@ local function taskPopup(t)
   local myName = ns.GuildMe()
   local cur = ((t.contrib or {})[myName] or {}).n or 0
   local have = 0
-  if t.item and GetItemCount then local ok, c = pcall(GetItemCount, t.item, true); have = ok and tonumber(c) or 0 end
+  local countFn = (C_Item and C_Item.GetItemCount) or GetItemCount
+  if t.item and countFn then local ok, c = pcall(countFn, t.item, true); have = ok and tonumber(c) or 0 end
   StaticPopupDialogs.WFO_TASK_PART = {
     text = "« " .. tostring(t.title or ""):gsub("%%", "%%%%") .. " »\n\nCombien en as-tu apporté en tout ?" .. (t.item and ("\n|cff9a9a9a(tu en as " .. have .. " sur toi et en banque)|r") or ""),
     button1 = "Valider", button2 = CANCEL or "Annuler", hasEditBox = true, editBoxWidth = 120,

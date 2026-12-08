@@ -48,6 +48,7 @@ Pet.lua
 Pvp.lua
 Options.lua
 Usage.lua
+ApiList.lua
 Minimap.lua
 Hub.lua
 Export.lua

@@ -221,16 +221,18 @@ local function scanLegacy()
     -- nom, niveau min, niveau max, page, utilisable seulement, qualité min (2 = verte)
     pcall(QueryAuctionItems, "", nil, UnitLevel("player"), page, true, 2, false, false, nil)
   end
-  ahFrame:RegisterEvent("AUCTION_ITEM_LIST_UPDATE")
-  ahFrame:RegisterEvent("AUCTION_HOUSE_CLOSED")
+  -- Ancien hôtel des ventes seulement (absent de Forever) : événement inconnu du client moderne, enregistrement protégé
+  pcall(ahFrame.RegisterEvent, ahFrame, "AUCTION_ITEM_LIST_UPDATE")
+  pcall(ahFrame.RegisterEvent, ahFrame, "AUCTION_HOUSE_CLOSED")
   ahFrame:SetScript("OnEvent", function(_, event)
     if event == "AUCTION_HOUSE_CLOSED" then finish(data, count) return end
     if not waiting then return end
     waiting = false
-    local n, all = GetNumAuctionItems("list")
+    local okN, n, all = pcall(GetNumAuctionItems, "list")
+    if not okN then n, all = 0, nil end
     total = all or n
     for i = 1, n or 0 do
-      local _, _, qty, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = GetAuctionItemInfo("list", i)
+      local _, _, _, qty, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = pcall(GetAuctionItemInfo, "list", i)
       local link = GetAuctionItemLink and GetAuctionItemLink("list", i)
       if itemID and buyout and buyout > 0 then
         local unit = buyout / math.max(1, qty or 1)

@@ -131,8 +131,18 @@ end
 -- Jets de dés de butin de groupe : conseil (l'addon ne lance jamais les dés à ta place)
 ---------------------------------------------------------------------------
 function ns:AdviseRoll(rollID)
-  if not self:Opt("rollAdvice") or not GetLootRollItemLink then return end
-  local link = GetLootRollItemLink(rollID)
+  if not self:Opt("rollAdvice") then return end
+  -- Lien de l'objet : GetLootRollItemLink (non documentée pour Forever), sinon les données d'infobulle du jet
+  -- (C_TooltipInfo.GetLootRollItem, documentée ; champ hyperlink lu par TooltipUtil.lua de Blizzard)
+  local link
+  if GetLootRollItemLink then
+    local ok, l = pcall(GetLootRollItemLink, rollID)
+    link = ok and l or nil
+  end
+  if not ns.isStr(link) and C_TooltipInfo and C_TooltipInfo.GetLootRollItem then
+    local ok, d = pcall(C_TooltipInfo.GetLootRollItem, rollID)
+    link = ok and type(d) == "table" and d.hyperlink or nil
+  end
   if not ns.isStr(link) or not ns.GetEquipLoc(link) then return end
   local i = ns.ItemInfo(link)
   -- Base intégrée, puis ligne rouge de l'infobulle (objets à suffixe aléatoire, absents de la base)

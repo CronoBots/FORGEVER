@@ -104,7 +104,23 @@ function ns:ReadCooldowns()
       if rem then s[c.key] = { e = rem > 0 and (now() + math.floor(rem)) or 0, item = c.item } end
     end
   end
-  -- Recettes à temps de recharge vues dans la fenêtre de métier (toutes, même hors de la liste ci-dessus)
+  -- Recettes à temps de recharge vues dans la fenêtre de métier (toutes, même hors de la liste ci-dessus).
+  -- Forever : C_TradeSkillUI.GetRecipeCooldown(recette) = secondes restantes, isDayCooldown, charges, maxCharges
+  -- (fenêtre des métiers de Blizzard, Blizzard_ProfessionsRecipeSchematicForm.lua) ; l'identifiant de la
+  -- recette est celui de son sort.
+  local T = C_TradeSkillUI
+  if T and T.GetRecipeCooldown and T.GetRecipeInfo then
+    for _, rid in ipairs(ns.RecipeIDs()) do
+      local okC, rem, _, charges = pcall(T.GetRecipeCooldown, rid)
+      if okC and ns.isNum(rem) and rem > 0 and rem <= MAX_CD and not (ns.isNum(charges) and charges > 0) then
+        local okI, ri = pcall(T.GetRecipeInfo, rid)
+        local name = okI and type(ri) == "table" and ri.name
+        local key = "s" .. rid
+        for _, c in ipairs(ns.CD_SPELLS) do for _, id in ipairs(c.spells) do if id == rid then key = c.key end end end
+        if ns.isStr(name) then s[key] = { e = now() + math.floor(rem), id = rid, n = name } end
+      end
+    end
+  end
   if GetNumTradeSkills and GetTradeSkillCooldown then
     local okN, n = pcall(GetNumTradeSkills)
     for i = 1, (okN and ns.isNum(n)) and n or 0 do
@@ -231,7 +247,7 @@ end
 -- Lectures : connexion, fin d'un sort ou d'un objet, fenêtre de métier ; vérification « prêt » chaque minute
 do
   local f = CreateFrame("Frame")
-  for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE" }) do
+  for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_UPDATE" }) do
     pcall(f.RegisterEvent, f, ev)
   end
   local pending = false

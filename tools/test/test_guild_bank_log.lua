@@ -134,7 +134,9 @@ local g = hub.bankGrid
 check("un seul onglet : pas de bouton d'onglet (il ressemblait à un objet)", not g.tabs[1]:IsShown())
 check("cases occupées dans l'en-tête", g.info:GetText():find("^2/98 cases") ~= nil)
 print("  dernier mouvement :", g.recent[1]:GetText())
-check("derniers mouvements sous le quadrillage : jour, heure, qui, quoi", g.recent[1]:GetText():find("Aujourd'hui vers", 1, true) ~= nil
+-- (mouvement d'il y a une heure : « Hier » quand le test tourne juste après minuit)
+local recentDay = (g.recent[1]:GetText():find("Aujourd'hui vers", 1, true) or g.recent[1]:GetText():find("Hier vers", 1, true)) ~= nil
+check("derniers mouvements sous le quadrillage : jour, heure, qui, quoi", recentDay
   and g.recent[1]:GetText():find("Thrallia", 1, true) ~= nil and g.recent[1]:GetText():find("Réparation", 1, true) ~= nil)
 check("bouton « Tout l'historique »", g.more:IsShown())
 g.more:GetScript("OnClick")(g.more)

@@ -23,17 +23,23 @@ end
 function ns:PetStatus()
   if not (UnitExists and UnitExists("pet")) then return nil end
   local s = { name = UnitName("pet"), level = UnitLevel("pet"), family = UnitCreatureFamily and UnitCreatureFamily("pet") }
-  if GetPetHappiness then
-    local ok, h, dmg, rate = pcall(GetPetHappiness)
+  -- Forever : C_PetInfo (documentée ; fiche du personnage et maître des familiers de Blizzard s'en servent),
+  -- les anciennes fonctions globales en secours
+  local PI = C_PetInfo or {}
+  local happyFn = PI.GetPetHappiness or GetPetHappiness
+  if happyFn then
+    local ok, h, dmg, rate = pcall(happyFn)
     if ok then s.happy, s.dmg, s.loyaltyRate = h, dmg, rate end
   end
-  if GetPetLoyalty then local ok, l = pcall(GetPetLoyalty); if ok then s.loyalty = l end end
+  local loyaltyFn = PI.GetPetLoyalty or GetPetLoyalty
+  if loyaltyFn then local ok, l = pcall(loyaltyFn); if ok then s.loyalty = l end end
   if GetPetExperience then
     local ok, cur, max = pcall(GetPetExperience)
     if ok then s.xp, s.xpMax = cur, max end
   end
-  if GetPetTrainingPoints then
-    local ok, total, spent = pcall(GetPetTrainingPoints)
+  local pointsFn = PI.GetPetTrainingPoints or GetPetTrainingPoints
+  if pointsFn then
+    local ok, total, spent = pcall(pointsFn)
     if ok then s.tpTotal, s.tpSpent = total, spent end
   end
   -- Valeurs « secrètes » (en combat ou selon le client) : jamais gardées, elles feraient planter les calculs
@@ -43,9 +49,19 @@ function ns:PetStatus()
   for _, k in ipairs({ "name", "family", "loyalty" }) do
     if s[k] ~= nil and not ns.isStr(s[k]) then s[k] = nil end
   end
-  if GetPetFoodTypes then
+  if PI.GetPetFoodTypes then
+    -- Une liste de noms (documentation de Forever : foodTypes, table de textes)
+    local ok, t = pcall(PI.GetPetFoodTypes)
+    if ok and type(t) == "table" then
+      s.foods = {}
+      for _, v in ipairs(t) do if ns.isStr(v) then s.foods[#s.foods + 1] = v end end
+    end
+  elseif GetPetFoodTypes then
     local t = { pcall(GetPetFoodTypes) }
-    if t[1] then table.remove(t, 1); s.foods = t end
+    if t[1] then
+      s.foods = {}
+      for i = 2, #t do if ns.isStr(t[i]) then s.foods[#s.foods + 1] = t[i] end end
+    end
   end
   -- Techniques connues (grimoire du familier)
   s.spells = {}
@@ -107,13 +123,28 @@ end
 
 -- Écurie ouverte : familiers rangés
 function ns:ReadStable()
-  if not GetStablePetInfo then return end
-  local d = charDB()
+  local SI = C_StableInfo
   local list = {}
-  for i = 0, (GetNumStableSlots and GetNumStableSlots() or 2) do
-    local ok, icon, name, level, family, loyalty = pcall(GetStablePetInfo, i)
-    if ok and ns.isStr(name) then list[#list + 1] = { slot = i, icon = icon, name = name, level = level, family = family, loyalty = loyalty } end
+  if SI and SI.GetStablePetInfo then
+    -- Forever (interface de Blizzard, Camelot/Blizzard_StableUI.lua) : case 1 = familier actuel,
+    -- cases 2 à 1 + GetNumStableSlots() = écurie ; chaque familier est une table (name, icon, level, familyName…)
+    local okN, n = pcall(SI.GetNumStableSlots or function() return 2 end)
+    for i = 1, 1 + ((okN and tonumber(n)) or 2) do
+      local ok, p = pcall(SI.GetStablePetInfo, i)
+      if ok and type(p) == "table" and ns.isStr(p.name) then
+        list[#list + 1] = { slot = i - 1, icon = p.icon, name = p.name, level = p.level, family = p.familyName,
+          loyalty = ns.isStr(p.loyaltyName) and p.loyaltyName or nil }
+      end
+    end
+  elseif GetStablePetInfo then
+    for i = 0, (GetNumStableSlots and GetNumStableSlots() or 2) do
+      local ok, icon, name, level, family, loyalty = pcall(GetStablePetInfo, i)
+      if ok and ns.isStr(name) then list[#list + 1] = { slot = i, icon = icon, name = name, level = level, family = family, loyalty = loyalty } end
+    end
+  else
+    return
   end
+  local d = charDB()
   d.stable, d.stableT = list, time()
 end
 

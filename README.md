@@ -53,6 +53,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 | `/wfo choix` | Choisir l'utilisation : Tout, Mon personnage ou Guilde seulement |
 | `/wfo guilde` | Ouvre l'espace de la guilde |
 | `/wfo hv` | Page de l'hôtel des ventes |
+| `/wfo verif` | Vérifier que le jeu fournit toutes les fonctions utilisées par l'addon (fait aussi tout seul à chaque connexion) |
 
 ## Poids des stats — d'où viennent les chiffres
 
@@ -166,11 +167,12 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 
 - Les procs de dégâts et les bonus d'ensemble à effet ne sont pas chiffrés.
 - Si une stat d'objet n'est pas reconnue, `/wfo stats` l'affiche en orange. Signale-la pour qu'on l'ajoute dans `Data.lua`.
+- Si `/wfo verif` signale des fonctions du jeu absentes, une partie de l'addon peut rester vide : signale la liste affichée sur la page CurseForge de l'addon.
 
 ## Nouveautés v3.0
 - **Fenêtre principale** (bouton de la minimap ou `/wfo`) : navigation à gauche — Accueil, Équipement, Améliorations, Hôtel des ventes, Liste de souhaits, Progression, Personnages, Réglages. Thèmes sombre / doré, couleur de classe, taille réglable.
 - **Hôtel des ventes** : bouton « WFO : scanner les améliorations » sur la fenêtre de l'HV (ou `/wfo hv`). Liste les améliorations en vente avec prix et gain ; les prix apparaissent aussi dans Améliorations et la liste de souhaits.
-- **Transmogrification** : les sets d'apparence de tous les types d'armure que ta classe peut porter (garde-robe du jeu, ceux de Wowhead Forever) essayés sur ton personnage en 3D, seuls ou par-dessus ton équipement, avec les apparences déjà collectées et, pour chaque pièce, si tu portes le bon matériau à son emplacement (on ne transmogrifie que tissu sur tissu, cuir sur cuir, mailles sur mailles, plaques sur plaques), et comment obtenir chaque set et chaque pièce (donjon et boss, quête, vendeur, artisanat, réputation).
+- **Transmogrification** : les sets d'objets de Forever de tous les types d'armure que ta classe peut porter (base de l'addon : la garde-robe du jeu ne montre que ce que tu as déjà collecté) essayés sur ton personnage en 3D, même ceux que tu n'as pas encore, seuls ou par-dessus ton équipement, avec les apparences déjà collectées et, pour chaque pièce, si tu portes le bon matériau à son emplacement (on ne transmogrifie que tissu sur tissu, cuir sur cuir, mailles sur mailles, plaques sur plaques), et comment obtenir chaque set et chaque pièce (donjon et boss, quête, vendeur, artisanat, réputation).
 - **Équipement** : emplacement par emplacement, enchantement manquant ou meilleur enchantement pour ta spé, et meilleure amélioration (clic = toutes les améliorations de cet emplacement).
 - **Améliorations** filtrées par source : sacs, donjons, raids, quêtes, réputation, métiers, vendeurs, JcJ, HV.
 - **Liste de souhaits** (clic droit sur un objet) avec alerte au butin ; **Personnages** : résumé de tous tes personnages.
