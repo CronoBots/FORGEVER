@@ -218,6 +218,45 @@ function ns:RecipeCost(key)
   return out
 end
 
+-- Sort d'une recette d'après l'objet qu'elle crée (données des recettes de Forever : sort|compétence|objet créé|…)
+local spellOfItem
+function ns.RecipeSpellOfItem(item)
+  if not item then return nil end
+  if not spellOfItem then
+    spellOfItem = {}
+    for _, rows in pairs(ns.RECIPES or {}) do
+      for _, raw in ipairs(rows) do
+        local sp, it = raw:match("^(%d+)|%d*|(%d+)|")
+        if sp and not spellOfItem[tonumber(it)] then spellOfItem[tonumber(it)] = tonumber(sp) end
+      end
+    end
+  end
+  return spellOfItem[item]
+end
+
+-- Coût des composants d'une recette (sort, ou objet créé) au meilleur prix connu de chacun (marchand, hôtel des
+-- ventes, fabrication) : { total, missing, lines = { { id, n, unit, src } } } ou nil si ses composants sont inconnus.
+-- Les composants d'une recette ne changent pas : gardés pour la session (les prix, eux, sont relus à chaque fois).
+local matsCache = {}
+function ns:RecipeMatsCost(spell, item)
+  spell = spell or ns.RecipeSpellOfItem(item)
+  local key = spell and ("s" .. spell) or item
+  if not key then return nil end
+  local reag = matsCache[key]
+  if not reag then
+    local ok, r = pcall(self.RecipeReagents, self, spell, item)
+    if not (ok and r) then return nil end
+    reag = r; matsCache[key] = r
+  end
+  local out = { total = 0, missing = 0, lines = {} }
+  for _, r in ipairs(reag) do
+    local c = self:ItemCost(r.id)
+    if c.unit then out.total = out.total + c.unit * r.n else out.missing = out.missing + 1 end
+    out.lines[#out.lines + 1] = { id = r.id, n = r.n, unit = c.unit, src = c.src }
+  end
+  return out
+end
+
 local SRC = { vendor = "marchand", ah = "hôtel des ventes", craft = "fabrication" }
 ns.CRAFT_SRC = SRC
 

@@ -44,6 +44,17 @@ function ns.EnchantByEffect(id)
   return byEffect[id]
 end
 
+-- Enchantement par son sort (recette d'enchanteur : « s1248599 » -> Agilité excellente sur les brassards)
+local bySpell
+function ns.EnchantBySpell(id)
+  if not id then return nil end
+  if not bySpell then
+    bySpell = {}
+    for _, e in ipairs(load()) do if e.spell > 0 and not bySpell[e.spell] then bySpell[e.spell] = e end end
+  end
+  return bySpell[id]
+end
+
 -- Nom de l'enchantement dans la langue du jeu (nom du sort), sinon nom anglais des fichiers du jeu
 function ns:EnchantName(e)
   if not e then return "?" end

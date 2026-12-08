@@ -710,6 +710,33 @@ local function recipeCategory(kind, id, name)
   return ns.isStr(itype) and itype ~= "" and itype or "Autres"
 end
 
+-- Recette : son effet (enchantement : « +9 Agilité ») et le coût de ses composants (meilleur prix connu de chacun :
+-- marchand, hôtel des ventes, fabrication). Renvoie l'effet court (pour la ligne), le coût (texte) et les lignes
+-- de l'infobulle (effet, composants avec leur prix, coût total).
+local function recipeExtras(kind, id)
+  local bonus = ""
+  if kind == "s" and ns.EnchantBySpell then
+    local e = ns.EnchantBySpell(id)
+    if e then local ok, t = pcall(ns.EnchantStatsText, ns, e); if ok and ns.isStr(t) then bonus = t end end
+  end
+  local tip, cost = {}, nil
+  if bonus ~= "" then tip[#tip + 1] = "Effet : |cffffffff" .. bonus .. "|r" end
+  local okC, c = pcall(ns.RecipeMatsCost, ns, kind == "s" and id or nil, kind == "i" and id or nil)
+  if okC and c then
+    if c.total > 0 then cost = ns.MoneyText(c.total) .. (c.missing > 0 and " +" or "") end
+    tip[#tip + 1] = "Composants :"
+    for _, l in ipairs(c.lines) do
+      tip[#tip + 1] = "  " .. l.n .. " × " .. (itemName(l.id) or ("objet n° " .. l.id)) .. "  "
+        .. (l.unit and ("|cffffffff" .. ns.MoneyText(l.unit * l.n) .. "|r") or "|cff9a9a9aprix inconnu|r")
+    end
+    if cost then
+      tip[#tip + 1] = "Coût des composants : |cffffd100" .. ns.MoneyText(c.total) .. "|r" .. (c.missing > 0 and " |cff9a9a9a(sans les prix inconnus)|r" or "")
+    else tip[#tip + 1] = "|cff9a9a9aCoût inconnu : prix des composants pas encore relevés (hôtel des ventes).|r" end
+  end
+  -- Effet long (description d'un effet spécial) : seulement dans l'infobulle
+  return (#bonus <= 40) and bonus or "", cost, tip
+end
+
 -- Recettes d'un artisan, rangées comme dans la fenêtre de métier : par catégorie (la plus avancée d'abord),
 -- puis de la recette la plus haute à la plus basse. Titres de catégorie (header) entre les groupes.
 local function recipeRows(codes, prof, q)
@@ -727,9 +754,12 @@ local function recipeRows(codes, prof, q)
       name = name or ("#" .. id)
       if q == "" or ns.Fold(name):find(q, 1, true) then
         local sk = skillOf(kind, id)
-        rows[#rows + 1] = { id = kind == "i" and id or nil, noWish = true, title = kind ~= "i" and name or nil, quality = 1, _n = name,
+        local bonus, cost, tip = recipeExtras(kind, id)
+        rows[#rows + 1] = { id = kind == "i" and id or nil, spellID = kind ~= "i" and id or nil, noWish = true, title = kind ~= "i" and name or nil, quality = 1, _n = name,
           icon = kind ~= "i" and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)) or "Interface\\Icons\\Trade_Engraving") or nil,
-          sub = prof, right = sk and ("|cff9a9a9a" .. sk .. "|r") or "", _sk = sk or 0, _cat = recipeCategory(kind, id, name) }
+          sub = prof .. (bonus ~= "" and (" · |cffffd100" .. bonus .. "|r") or ""), tipLines = tip,
+          right = cost or (sk and ("|cff9a9a9a" .. sk .. "|r") or ""), right2 = cost and sk and ("compétence " .. sk) or nil,
+          _sk = sk or 0, _cat = recipeCategory(kind, id, name) }
       end
     end
   end
@@ -866,10 +896,14 @@ GUILD_TABS.crafts = function()
     if i > 200 then break end
     local who = {}
     for _, n in ipairs(c.who) do who[#who + 1] = ns.ShortName(n) end
-    list[#list + 1] = { id = c.kind == "i" and c.id or nil, noWish = true, title = c.kind ~= "i" and c.name or nil, quality = 1,
+    -- Effet (enchantements) et coût des composants, comme dans la fenêtre de métier
+    local bonus, cost, tip = recipeExtras(c.kind, c.id)
+    table.insert(tip, 1, "Peut le fabriquer : |cff4dff66" .. table.concat(who, ", ") .. "|r")
+    local nWho = #c.who .. " artisan" .. (#c.who > 1 and "s" or "")
+    list[#list + 1] = { id = c.kind == "i" and c.id or nil, spellID = c.kind ~= "i" and c.id or nil, noWish = true, title = c.kind ~= "i" and c.name or nil, quality = 1,
       icon = c.kind ~= "i" and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(c.id)) or "Interface\\Icons\\Trade_Engraving") or nil,
-      sub = c.prof .. " · |cff4dff66" .. table.concat(who, ", ") .. "|r", right = #c.who .. " artisan" .. (#c.who > 1 and "s" or ""),
-      tip = "Peut le fabriquer : " .. table.concat(who, ", ") }
+      sub = c.prof .. (bonus ~= "" and (" · |cffffd100" .. bonus .. "|r") or "") .. " · |cff4dff66" .. table.concat(who, ", ") .. "|r",
+      right = cost or nWho, right2 = cost and nWho or nil, tipLines = tip, tip = "Peut le fabriquer : " .. table.concat(who, ", ") }
   end
   return list, "Personne dans la guilde ne connaît une recette qui correspond à « " .. q .. " »."
 end
