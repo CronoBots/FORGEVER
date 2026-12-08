@@ -1637,8 +1637,32 @@ local function slotDetail(slot)
         info.tags[#info.tags + 1] = { "Meilleur possible : " .. word:gsub(" ni ", " / "), accent() }
         info.lines[#info.lines + 1] = { label .. " actuel", ench(x.cur, nil, generic), block = true }
       end
-      info.lines[#info.lines + 1] = { "Le meilleur", ench(x.best, OK, generic) .. how(x.best), block = true }
-      if x.easy then info.lines[#info.lines + 1] = { "Plus facile à avoir", ench(x.easy, nil, generic) .. how(x.easy), block = true } end
+      -- Un seul conseil : le meilleur si quelqu'un chez toi peut le faire (ou recette simple), sinon le plus facile
+      local okH, _, bestEasy = pcall(ns.EnchantHowTo, ns, x.best)
+      local pick = ((okH and bestEasy) or not x.easy) and x.best or x.easy
+      local v = ench(pick, OK, generic) .. how(pick)
+      -- Ce qu'il faut : composants (ou l'objet à appliquer) et combien tu en as dans tes sacs et ta banque
+      local mats = {}
+      local okR, reag = pcall(ns.RecipeReagents, ns, pick.spell, pick.item)
+      if okR and reag then
+        for _, r in ipairs(reag) do mats[#mats + 1] = r end
+      elseif pick.item then
+        mats[1] = { id = pick.item, n = 1 }
+      end
+      if #mats > 0 then
+        local all = true
+        local t = {}
+        for _, r in ipairs(mats) do
+          local have = ns:OwnedCount(r.id)
+          local nm = itemName(r.id) or ("objet " .. r.id)
+          local ok = have >= r.n
+          if not ok then all = false end
+          t[#t + 1] = string.format("%s%d × %s|r  %s", "|cffd0d0d0", r.n, nm,
+            ok and string.format("|cff4dff66✓ %d|r", have) or string.format("|cffff6060%d / %d|r", have, r.n))
+        end
+        v = v .. "\n\n" .. (all and "|cff4dff66Tu as tout (sacs et banque)|r" or "|cffffd100Composants|r |cff9a9a9a(tu en as, sacs et banque)|r") .. "\n" .. table.concat(t, "\n")
+      end
+      info.lines[#info.lines + 1] = { "À faire", v, block = true }
     else
       local v = x.cur and ench(x.cur, OK, generic) or (OK .. "Bonus appliqué|r")
       info.lines[#info.lines + 1] = { label, v .. "\n" .. OK .. "✓ Déjà le meilleur que tu puisses avoir|r", block = true }

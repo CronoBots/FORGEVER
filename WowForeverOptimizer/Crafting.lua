@@ -100,6 +100,35 @@ end
 -- Prix d'un objet : marchand, hôtel des ventes, fabrication
 ---------------------------------------------------------------------------
 -- Prix marchand (en cuivre) d'un objet vendu contre de l'or seulement, vu chez un marchand
+-- Composants d'un enchantement (ou de toute recette par son sort) : lus de la recette déjà vue dans une fenêtre de
+-- métier, sinon demandés au jeu (fiche de la recette, même si personne ne la connaît ici). { { id, n }, … } ou nil.
+function ns:RecipeReagents(spell, item)
+  local r = (spell and db()["s" .. spell]) or (item and db()[item])
+  local out = {}
+  if r and type(r.r) == "table" and next(r.r) then
+    for id, n in pairs(r.r) do out[#out + 1] = { id = id, n = n } end
+  elseif spell and C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic then
+    local okS, sc = pcall(C_TradeSkillUI.GetRecipeSchematic, spell, false)
+    if okS and type(sc) == "table" then
+      for _, slot in ipairs(sc.reagentSlotSchematics or {}) do
+        local basic = slot.reagentType == nil or slot.reagentType == 1 or (Enum and Enum.CraftingReagentType and slot.reagentType == Enum.CraftingReagentType.Basic)
+        local first = slot.reagents and slot.reagents[1]
+        if basic and first and first.itemID and (slot.quantityRequired or 0) > 0 then out[#out + 1] = { id = first.itemID, n = slot.quantityRequired } end
+      end
+    end
+  end
+  if #out == 0 then return nil end
+  table.sort(out, function(a, b) return a.id < b.id end)
+  return out
+end
+-- Combien tu en as (sacs + banque du personnage ; la banque est connue une fois ouverte)
+function ns:OwnedCount(id)
+  local GetCount = (C_Item and C_Item.GetItemCount) or GetItemCount
+  if not GetCount then return 0 end
+  local ok, n = pcall(GetCount, id, true)
+  return ok and ns.isNum(n) and n or 0
+end
+
 function ns:VendorPrice(id)
   local v = self.db and self.db.syncVendor and self.db.syncVendor[id]
   if not ns.isStr(v) then return nil end
