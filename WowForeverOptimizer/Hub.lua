@@ -429,6 +429,11 @@ local function buildDetail(f)
   if p.name.SetMaxLines then p.name:SetMaxLines(2) end
   p.kind = text(p, "GameFontHighlightSmall", 11); p.kind:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -4); p.kind:SetWidth(DETAIL_W - 104)
   p.tags, p.lines = {}, {}
+  -- Composants d'un bonus à poser : en-tête, aide des clics, pied (prix), lignes cliquables (créées à la demande)
+  p.matRows = {}
+  p.matHead = text(p, "GameFontHighlight", 12); p.matHead:Hide()
+  p.matHint = text(p, "GameFontHighlightSmall", 10); p.matHint:SetJustifyH("RIGHT"); p.matHint:Hide()
+  p.matFoot = text(p, "GameFontHighlightSmall", 11); p.matFoot:SetWidth(DETAIL_W - 36); p.matFoot:SetWordWrap(false); p.matFoot:Hide()
   p.primary = makeButton(p, "", DETAIL_W - 32, 32, nil, "primary"); p.primary:SetPoint("BOTTOM", 0, 54)
   p.secondary = makeButton(p, "", DETAIL_W - 32, 30, nil, "secondary"); p.secondary:SetPoint("BOTTOM", 0, 16)
   p.empty = text(p, "GameFontHighlight", 12); p.empty:SetPoint("CENTER", 0, 20); p.empty:SetWidth(DETAIL_W - 60); p.empty:SetJustifyH("CENTER")
@@ -436,13 +441,112 @@ local function buildDetail(f)
   return p
 end
 
--- info : { icon, name, q, nameColor, kind, tags = { { texte, couleur } }, lines = { { libellé, valeur, couleur } }, primary = { texte, fn }, secondary = { … } }
+-- Composants d'un bonus à poser (« À faire ») : une ligne par objet (icône, combien tu en as) ; clic → recherche dans
+-- la fenêtre de l'hôtel des ventes (ouverte), Maj + clic → lien dans la discussion. L'achat reste à toi.
+local MAT_H = 20
+local LOADING = "Objet en chargement…"
+local function matOnEnter(self)
+  self.hl:Show()
+  local m = self.mat
+  if not m then return end
+  GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+  GameTooltip:SetHyperlink("item:" .. m.id)
+  ns.TrAdd(GameTooltip, " ")
+  ns.TrAdd(GameTooltip, string.format("Il en faut %d · tu en as %d (sacs et banque)", m.n, ns:OwnedCount(m.id)), 1, 0.82, 0)
+  local ah, vend = ns:AHPrice(m.id), ns:VendorPrice(m.id)
+  if ah then ns.TrAdd(GameTooltip, "Prix vu à l'hôtel des ventes : " .. ns.MoneyText(ah), 1, 1, 1) end
+  if vend then ns.TrAdd(GameTooltip, "Vendu par les marchands : " .. ns.MoneyText(vend), 1, 1, 1) end
+  ns.TrAdd(GameTooltip, ns:IsAHOpen() and "Clic : le chercher à l'hôtel des ventes"
+    or "Clic, avec l'hôtel des ventes ouvert : l'y chercher", 0.5, 0.5, 0.5)
+  ns.TrAdd(GameTooltip, "Maj + clic : lien dans la discussion", 0.5, 0.5, 0.5)
+  GameTooltip:Show()
+end
+local function matOnLeave(self) self.hl:Hide(); GameTooltip:Hide() end
+local function matOnClick(self)
+  local m = self.mat
+  if not m then return end
+  if (IsModifiedClick and IsModifiedClick("CHATLINK")) or (IsShiftKeyDown and IsShiftKeyDown()) then
+    local _, _, link = itemName(m.id)
+    linkInChat(link)
+    return
+  end
+  ns:SearchAH(m.id)
+end
+local function matRow(p, i)
+  local r = p.matRows[i]
+  if r then return r end
+  r = CreateFrame("Button", nil, p)
+  r:SetHeight(MAT_H)
+  r.hl = r:CreateTexture(nil, "BACKGROUND"); r.hl:SetTexture(WHITE); r.hl:SetAllPoints(r); r.hl:SetVertexColor(1, 1, 1, 0.07); r.hl:Hide()
+  r.ib = r:CreateTexture(nil, "ARTWORK", nil, 1); r.ib:SetTexture(WHITE); r.ib:SetSize(18, 18); r.ib:SetPoint("LEFT", r, "LEFT", 4, 0)
+  r.ic = r:CreateTexture(nil, "ARTWORK", nil, 2); r.ic:SetSize(16, 16); r.ic:SetPoint("CENTER", r.ib, "CENTER"); r.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  r.count = text(r, "GameFontHighlight", 12); r.count:SetPoint("RIGHT", r, "RIGHT", -4, 0); r.count:SetJustifyH("RIGHT")
+  r.name = text(r, "GameFontHighlight", 12); r.name:SetPoint("LEFT", r.ib, "RIGHT", 6, 0); r.name:SetPoint("RIGHT", r.count, "LEFT", -8, 0)
+  r.name:SetWordWrap(false)
+  r:SetScript("OnEnter", matOnEnter); r:SetScript("OnLeave", matOnLeave); r:SetScript("OnClick", matOnClick)
+  p.matRows[i] = r
+  return r
+end
+local function hideMats(p)
+  for _, r in ipairs(p.matRows) do r:Hide(); r.mat = nil end
+  p.matHead:Hide(); p.matHint:Hide(); p.matFoot:Hide()
+end
+-- Dessine les composants sous le texte du bloc ; renvoie la position y sous la dernière ligne montrée.
+-- Jamais par-dessus les boutons du bas : le pied (prix) part d'abord, puis les dernières lignes (« … et N autres »)
+local function drawMats(p, kv, y, limit)
+  local s = skin()
+  if limit and y - 18 - MAT_H < limit then return y end
+  p.matHead:ClearAllPoints(); p.matHead:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y)
+  if kv.matsAll then
+    p.matHead:SetText("|cff4dff66Tu as tout|r |cff9a9a9a(sacs et banque)|r")
+  else
+    p.matHead:SetText("|cffffd100Composants|r")
+    p.matHint:ClearAllPoints(); p.matHint:SetPoint("TOPRIGHT", p, "TOPRIGHT", -18, y - 1)
+    p.matHint:SetText("clic : chercher à l'HV"); p.matHint:SetTextColor(rgb(s.muted)); p.matHint:Show()
+  end
+  p.matHead:Show()
+  y = y - 18
+  local n = #kv.mats
+  local fit = limit and math.floor((y - limit) / MAT_H) or n
+  local shown = (fit >= n) and n or math.max(0, fit - 1)
+  for i = 1, shown do
+    local m = kv.mats[i]
+    local r = matRow(p, i)
+    r.mat = m
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", p, "TOPLEFT", 14, y); r:SetWidth(DETAIL_W - 28)
+    local nm, q = itemName(m.id)
+    local qc = QCOLOR[(nm ~= LOADING) and q or 1] or QCOLOR[1]
+    r.ib:SetVertexColor(qc[1], qc[2], qc[3], 0.9)
+    r.ic:SetTexture(itemIcon(m.id))
+    r.name:SetText(m.n .. " × " .. nm); r.name:SetTextColor(rgb(s.text))
+    r.count:SetText(m.have >= m.n and ("|cff4dff66✓ " .. m.have .. "|r") or string.format("|cffff6060%d / %d|r", m.have, m.n))
+    r:Show()
+    y = y - MAT_H
+  end
+  local foot
+  if shown < n then
+    foot = string.format("… et %d autre%s", n - shown, (n - shown) > 1 and "s" or "")
+  elseif kv.matsCost then
+    foot = "Il te manque pour " .. ns.MoneyText(kv.matsCost)
+      .. (((kv.matsUnknown or 0) > 0) and string.format(" (prix inconnu pour %d)", kv.matsUnknown) or "")
+  end
+  if foot and (not limit or y - 16 >= limit) then
+    p.matFoot:ClearAllPoints(); p.matFoot:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y - 3)
+    p.matFoot:SetText(foot); p.matFoot:SetTextColor(rgb(s.muted)); p.matFoot:Show()
+    y = y - 18
+  end
+  return y - 4
+end
+ns._DrawDetailMats = drawMats
+
+-- info : { icon, name, q, nameColor, kind, tags = { { texte, couleur } }, lines = { { libellé, valeur, couleur, mats = … } }, primary = { texte, fn }, secondary = { … } }
 local function setDetail(info)
   local p, s, a = hub.detail, skin(), accent()
   local show = info ~= nil
   for _, x in ipairs({ p.icon, p.iconBorder, p.name, p.kind, p.glow }) do if show then x:Show() else x:Hide() end end
   for _, t in ipairs(p.tags) do t:Hide() end
   for _, l in ipairs(p.lines) do l.k:Hide(); l.v:Hide(); if l.sep then l.sep:Hide(); l.ib:Hide(); l.ic:Hide() end end
+  hideMats(p)
   if show and info.primary then p.primary:Show() else p.primary:Hide() end
   if show and info.secondary then p.secondary:Show() else p.secondary:Hide() end
   if not show then
@@ -514,13 +618,17 @@ local function setDetail(info)
     local hgt = l.v:GetStringHeight()
     hgt = (ns.isNum(hgt) and hgt > 0) and hgt or 14
     if blk then hgt = math.max(hgt, kv.icon and 34 or 0) + 6 end
+    local cut = false
     if limit and y - hgt < limit then
       -- Coupe la valeur à la place qui reste
       local room = y - limit
       if room < 14 then l.k:Hide(); l.v:Hide(); break end
       l.v:SetHeight(room); l.v:SetMaxLines(math.max(1, math.floor(room / 14)))
+      cut = true
     elseif l.v.SetMaxLines then l.v:SetMaxLines(0); l.v:SetHeight(0) end
     y = y - math.max(20, hgt + 8)
+    -- Composants du bloc (icône, quantité, clic → hôtel des ventes), sous son texte
+    if kv.mats and not cut then y = drawMats(p, kv, y + 2, limit) end
   end
   if info.primary then p.primary.text:SetText(info.primary[1]); p.primary:SetScript("OnClick", info.primary[2]); p.primary:Restyle() end
   if info.secondary then p.secondary.text:SetText(info.secondary[1]); p.secondary:SetScript("OnClick", info.secondary[2]); p.secondary:Restyle() end
@@ -1580,7 +1688,8 @@ local function slotDetail(slot)
         info.tags[#info.tags + 1] = { "Sans " .. word, { 1, 0.35, 0.35 } }
         info.lines[#info.lines + 1] = { label .. " actuel", "|cffff6060Aucun|r", block = true }
       else
-        info.tags[#info.tags + 1] = { "Meilleur possible : " .. word:gsub(" ni ", " / "), accent() }
+        -- (court : « Meilleur possible : enchantement / renfort d'armure » était coupé dans l'étiquette)
+        info.tags[#info.tags + 1] = { "Bonus à améliorer", accent() }
         info.lines[#info.lines + 1] = { label .. " actuel", ench(x.cur, nil, generic), block = true }
       end
       -- Un seul conseil : le meilleur si quelqu'un chez toi peut le faire (ou recette simple), sinon le plus facile
@@ -1595,20 +1704,19 @@ local function slotDetail(slot)
       elseif pick.item then
         mats[1] = { id = pick.item, n = 1 }
       end
-      if #mats > 0 then
-        local all = true
-        local t = {}
-        for _, r in ipairs(mats) do
-          local have = ns:OwnedCount(r.id)
-          local nm = itemName(r.id) or ("objet " .. r.id)
-          local ok = have >= r.n
-          if not ok then all = false end
-          t[#t + 1] = string.format("%s%d × %s|r  %s", "|cffd0d0d0", r.n, nm,
-            ok and string.format("|cff4dff66✓ %d|r", have) or string.format("|cffff6060%d / %d|r", have, r.n))
+      -- Composants : une ligne par objet (icône, combien tu en as), clic → recherche à l'hôtel des ventes
+      local rows, all, cost, unknown = {}, true, 0, 0
+      for _, r in ipairs(mats) do
+        local have = ns:OwnedCount(r.id)
+        if have < r.n then
+          all = false
+          local unit = ns:AHPrice(r.id) or ns:VendorPrice(r.id)
+          if unit then cost = cost + unit * (r.n - have) else unknown = unknown + 1 end
         end
-        v = v .. "\n\n" .. (all and "|cff4dff66Tu as tout (sacs et banque)|r" or "|cffffd100Composants|r |cff9a9a9a(tu en as, sacs et banque)|r") .. "\n" .. table.concat(t, "\n")
+        rows[#rows + 1] = { id = r.id, n = r.n, have = have }
       end
-      info.lines[#info.lines + 1] = { "À faire", v, block = true }
+      info.lines[#info.lines + 1] = { "À faire", v, block = true, mats = #rows > 0 and rows or nil, matsAll = all,
+        matsCost = (not all and cost > 0) and cost or nil, matsUnknown = unknown }
     elseif (x.curId or 0) > 0 then
       -- Bonus réellement posé sur la pièce (nom inconnu de la base : « Bonus appliqué »)
       local v = x.cur and ench(x.cur, OK, generic) or (OK .. "Bonus appliqué|r")

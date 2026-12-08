@@ -337,6 +337,43 @@ function ns:AHBudgetPlan(budget)
   return plan, used, gain
 end
 
+-- Recherche d'un objet dans la fenêtre de l'hôtel des ventes de Blizzard, lancée par ton clic (composants d'un
+-- enchantement…) : la liste s'affiche dans la fenêtre du jeu, l'achat reste à toi. Vrai si la recherche est partie.
+function ns:SearchAH(id)
+  id = tonumber(id)
+  if not id then return false end
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local okN, name = pcall(GetInfo or function() end, id)
+  if not (okN and ns.isStr(name) and name ~= "") then
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    ns.Print("Nom de l'objet pas encore reçu du jeu : clique à nouveau dans un instant.")
+    return false
+  end
+  if not self:IsAHOpen() then
+    ns.Print("Ouvre l'hôtel des ventes, puis clique à nouveau sur « " .. name .. " » : il y sera cherché.")
+    return false
+  end
+  -- Fenêtre moderne : onglet « Acheter », nom dans la barre de recherche, recherche lancée
+  local f = AuctionHouseFrame
+  if f and f:IsShown() and f.SearchBar then
+    if f.SetDisplayMode and AuctionHouseFrameDisplayMode and AuctionHouseFrameDisplayMode.Buy then
+      pcall(f.SetDisplayMode, f, AuctionHouseFrameDisplayMode.Buy)
+    end
+    local sb = f.SearchBar
+    if sb.SetSearchText then pcall(sb.SetSearchText, sb, name)
+    elseif sb.SearchBox and sb.SearchBox.SetText then sb.SearchBox:SetText(name) end
+    if sb.StartSearch and pcall(sb.StartSearch, sb) then return true end
+  end
+  -- Ancienne fenêtre : onglet « Parcourir », nom, recherche
+  if AuctionFrame and AuctionFrame:IsShown() and BrowseName and AuctionFrameBrowse_Search then
+    if AuctionFrameTab1 and AuctionFrameTab_OnClick then pcall(AuctionFrameTab_OnClick, AuctionFrameTab1) end
+    BrowseName:SetText(name)
+    if pcall(AuctionFrameBrowse_Search) then return true end
+  end
+  ns.Print("Recherche impossible dans cette fenêtre de l'hôtel des ventes : cherche « " .. name .. " » à la main.")
+  return false
+end
+
 -- Prix le plus bas vu à l'hôtel des ventes pour un objet (nil si jamais vu)
 function ns:AHPrice(id)
   local data = self.db and self.db.ah and self.db.ah[realmKey()]
