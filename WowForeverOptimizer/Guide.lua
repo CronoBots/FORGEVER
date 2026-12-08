@@ -431,11 +431,18 @@ local function npcIdFromGUID(guid)
   return nil
 end
 
-local function OnTooltipUnit(tooltip)
+-- Appelée par le jeu dans un appel sécurisé : en combat, l'unité (ou son GUID) peut être une valeur secrète,
+-- que le code d'un addon ne doit jamais passer à UnitGUID (erreur « Secret values are only allowed during
+-- untainted execution »). Le GUID des données de l'infobulle sert d'abord, s'il est lisible ; sinon l'unité,
+-- seulement si elle n'est pas secrète ; sinon rien.
+local function OnTooltipUnit(tooltip, data)
   if not ns.opts or not ns.opts.npcLoot or not ns.NPC_LOOT then return end
-  local unit
-  if tooltip.GetUnit then local ok, _, u = pcall(tooltip.GetUnit, tooltip); if ok then unit = u end end
-  local guid = ns.SafeGUID(unit)
+  local guid = type(data) == "table" and data.guid
+  if not ns.isStr(guid) then
+    local unit
+    if tooltip and tooltip.GetUnit then local ok, _, u = pcall(tooltip.GetUnit, tooltip); if ok then unit = u end end
+    guid = ns.SafeGUID(unit)
+  end
   local id = npcIdFromGUID(guid)
   local loot = id and ns.NPC_LOOT[id]
   if not loot then return end
@@ -449,7 +456,11 @@ end
 
 function ns:InitGuide()
   if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, OnTooltipUnit)
+    -- Jamais d'erreur dans l'infobulle du jeu : un imprévu est seulement noté dans le journal de l'addon (/wfo erreurs)
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)
+      local ok, err = pcall(OnTooltipUnit, tooltip, data)
+      if not ok and ns.LogError then pcall(ns.LogError, ns, err) end
+    end)
   elseif GameTooltip then
     GameTooltip:HookScript("OnTooltipSetUnit", OnTooltipUnit)
   end

@@ -2353,6 +2353,19 @@ end
 resetScroll = function()
   if hub.scroll.SetVerticalScroll then hub.scroll:SetVerticalScroll(0) end
 end
+-- Bouton n° i de la barre, créé caché (avec ceux d'avant qui manquent) s'il n'existe pas encore. Une page qui
+-- remplit sa barre dans le désordre (n° 4 avant les n° 2 et 3) ou saute un numéro trouvait un bouton précédent
+-- absent (erreur « attempt to index local 'prevB' ») ; le bouton créé ici garde la chaîne des ancrages, et la
+-- page le reprend quand elle le remplit.
+local function toolSlot(i)
+  local b = hub.toolButtons[i]
+  if b then return b end
+  b = makeButton(hub.toolbar, "", 10, 28, nil, "secondary")
+  hub.toolButtons[i] = b
+  if i <= 1 then b:SetPoint("LEFT", 0, 0) else b:SetPoint("LEFT", toolSlot(i - 1), "RIGHT", 6, 0) end
+  b:Hide()
+  return b
+end
 -- « active » booléen : onglet ou bascule (souligné) ; nil : bouton d'action (contour)
 -- style « secondary » avec « active » : choix encadré (contour doré sur le choix en cours)
 local function toolButton(i, label, w, onClick, active, style)
@@ -2370,7 +2383,7 @@ local function toolButton(i, label, w, onClick, active, style)
   b:ClearAllPoints()
   if i == 1 then b:SetPoint("LEFT", 0, 0)
   else
-    local prevB = hub.toolButtons[i - 1]
+    local prevB = toolSlot(i - 1)
     b:SetPoint("LEFT", prevB, "RIGHT", (b.style ~= prevB.style) and 14 or (b.style == "tab" and 2 or 6), 0)
   end
   b:SetActive(active and true or false)
@@ -3240,6 +3253,7 @@ do
   GET.applySkin = function() return applySkin end; SET.applySkin = function(v) applySkin = v end
   GET.updateBadges = function() return updateBadges end; SET.updateBadges = function(v) updateBadges = v end
   GET.clearToolbar = function() return clearToolbar end; SET.clearToolbar = function(v) clearToolbar = v end
+  GET.toolSlot = function() return toolSlot end; SET.toolSlot = function(v) toolSlot = v end
   GET.toolButton = function() return toolButton end; SET.toolButton = function(v) toolButton = v end
   GET.fitToolbar = function() return fitToolbar end; SET.fitToolbar = function(v) fitToolbar = v end
   GET.placeList = function() return placeList end; SET.placeList = function(v) placeList = v end
