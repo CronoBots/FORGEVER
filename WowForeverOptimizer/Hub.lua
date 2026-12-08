@@ -564,7 +564,7 @@ local function craftersOf(id)
       for _, list in pairs(m.recipes or {}) do
         if ("," .. tostring(list) .. ","):find("," .. code .. ",", 1, true) then
           -- Tes personnages vus dans la guilde : une seule fois (« toi » ou leur prénom, comme tes rerolls)
-          if ns.IsMyCharName and ns:IsMyCharName(n) then
+          if ns.IsMyCharName and ns:IsMyCharName(n, m.class) then
             add(ns.FirstName(n) == ns.FirstName(ns.charKey) and "toi" or ns.FirstName(n))
           else add(n) end
           break

@@ -358,12 +358,16 @@ function ns:GroupMembersWithAddon()
         -- Forever : UnitName rend aussi le nom de famille (warcraft.wiki.gg, API UnitName)
         local full = ns.GuildFullName and ns.GuildFullName((ns.isStr(sur) and sur ~= "") and (nm .. " " .. sur) or nm)
         local rec = full and members[full]
-        if not rec then
-          -- Forever : UnitName peut ne donner que le prénom ; la guilde a « Prénom Nom »
+        if not rec and not (ns.isStr(sur) and sur ~= "") then
+          -- Nom de famille pas rendu : la guilde a « Prénom Nom ». Seulement si un seul membre de cette classe a ce
+          -- prénom (deux joueurs de la guilde peuvent avoir le même)
+          local _, cls = UnitClass(u)
+          local found, n = nil, 0
           for k, r in pairs(members) do
             local short = k:gsub("%-.*$", "")
-            if short == nm or short:sub(1, #nm + 1) == nm .. " " then full, rec = k, r; break end
+            if (short == nm or short:sub(1, #nm + 1) == nm .. " ") and (not cls or not r.class or r.class == cls) then found, n = k, n + 1 end
           end
+          if n == 1 then full, rec = found, members[found] end
         end
         if rec and full ~= meName then out[#out + 1] = { name = full, rec = rec, unit = u } end
       end

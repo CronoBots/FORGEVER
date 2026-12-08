@@ -346,11 +346,18 @@ end
 -- « aussi : Kern +5.1 · Sneezy +2.0 » (membres du groupe avec l'addon)
 local function groupText(list, maxN)
   local parts = {}
+  -- Prénom seul, sauf si deux joueurs du groupe ont le même : nom complet
+  local firsts = {}
+  for _, g in ipairs(list or {}) do
+    local f = (ns.ShortName(g.name):gsub(" .*$", ""))
+    firsts[f] = (firsts[f] or 0) + 1
+  end
   for k, g in ipairs(list or {}) do
     if k > (maxN or 3) then parts[#parts + 1] = "+" .. (#list - k + 1); break end
     local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[g.class or ""]
     local h = cc and string.format("%02x%02x%02x", cc.r * 255, cc.g * 255, cc.b * 255) or "ffffff"
-    parts[#parts + 1] = string.format("|cff%s%s|r |cff%s+%.1f|r", h, (ns.ShortName(g.name):gsub(" .*$", "")), GREEN, g.gain)
+    local f = (ns.ShortName(g.name):gsub(" .*$", ""))
+    parts[#parts + 1] = string.format("|cff%s%s|r |cff%s+%.1f|r", h, firsts[f] > 1 and ns.ShortName(g.name) or f, GREEN, g.gain)
   end
   return table.concat(parts, "   ")
 end

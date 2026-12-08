@@ -209,7 +209,7 @@ local function whoKnows(e, r)
     -- Tes personnages vus dans la guilde : comptés avec toi ou tes rerolls, pas une seconde fois dans la guilde
     local myFirst = ns.FirstName(ns.charKey)
     for name, m in pairs(ok and members or {}) do
-      local mineChar = ns.IsMyCharName and ns:IsMyCharName(name)
+      local mineChar = ns.IsMyCharName and ns:IsMyCharName(name, m.class)
       for _, list in pairs(m.recipes or {}) do
         local hit = false
         for code in tostring(list):gmatch("[^,]+") do if codes[code] then hit = true; break end end

@@ -277,18 +277,36 @@ end
 
 -- Prénom seul : « Drakotan Hurlesang », « Drakotan-Royaume », « Drakotan- » → « Drakotan »
 function ns.FirstName(n) return (tostring(n or ""):match("^([^%- ]+)")) or tostring(n or "") end
--- Ce nom (membre de la guilde, « Prénom Nom ») est-il l'un de tes personnages ? Fiche à ce nom complet : oui ;
--- personnage gardé au prénom seul (nom complet pas encore lu) : même prénom. Sert à ne pas lister tes
+-- Ce nom (membre de la guilde, « Prénom Nom ») est-il l'un de tes personnages ? Sert à ne pas lister tes
 -- personnages deux fois (une fois comme toi ou ton reroll, une fois comme membre de la guilde).
-function ns:IsMyCharName(name)
+-- Fiche à ce nom complet, ou ton personnage connecté : oui. Personnage gardé au prénom seul (pas reconnecté depuis
+-- la lecture du nom complet) : même prénom ET même classe, et aucun de tes personnages déjà connu sous un nom
+-- complet avec ce prénom. Un autre joueur de la guilde qui a le même prénom qu'un de tes personnages n'est pas toi.
+function ns:IsMyCharName(name, class)
   if not (ns.isStr(name) and self.db) then return false end
   local chars = self:MyChars()
-  if chars[name] then return true end
-  local f = ns.FirstName(name)
-  for k in pairs(chars) do
-    if not tostring(k):find(" ", 1, true) and ns.FirstName(k) == f then return true end
+  local short = ns.ShortName(name)
+  if chars[name] or chars[short] then return true end
+  local own = self.PlayerFullName and self:PlayerFullName()
+  if ns.isStr(own) and own:find(" ", 1, true) then
+    if own == short then return true end
   end
-  return false
+  if not class then
+    local d = self:GuildDB()
+    local m = d and (d.members[name] or d.members[fullName(short)])
+    class = m and m.class or nil
+  end
+  local f = ns.FirstName(name)
+  local candidate = false
+  for k, c in pairs(chars) do
+    local ks = tostring(k)
+    if ns.FirstName(ks) == f then
+      if ks:find(" ", 1, true) then return false end
+      if not (class and type(c) == "table" and c.class and c.class ~= class) then candidate = true end
+    end
+  end
+  if candidate and ns.isStr(own) and own:find(" ", 1, true) and ns.FirstName(own) == f then return false end
+  return candidate
 end
 
 local function esc(s) return (tostring(s or ""):gsub("[%^~\n|]", "")) end

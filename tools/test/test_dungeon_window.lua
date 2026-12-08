@@ -40,6 +40,8 @@ UnitExists = function(u) return u == "party1" or u == "player" end
 UnitIsUnit = function(a, b) return a == b end
 local oldUnitName = UnitName
 UnitName = function(u) if u == "party1" then return "Kern Blyethuf" end return oldUnitName(u) end
+local oldUnitClass = UnitClass
+UnitClass = function(u) if u == "party1" then return "Guerrier", "WARRIOR" end return oldUnitClass(u) end
 local grp = ns:GroupMembersWithAddon()
 check("membre du groupe avec l'addon trouvé", #grp == 1 and grp[1].rec.class == "WARRIOR")
 local someArmor
