@@ -1,5 +1,6 @@
--- Page Équipement : une seule vue (la vue armurerie large est retirée) : personnage en entier dans le cadre de
--- 350 px, panneau de détail de la pièce choisie à droite
+-- Page Équipement : une seule vue (la vue armurerie large est retirée) : personnage en entier dans le cadre,
+-- panneau de détail à droite aligné en haut sur le cadre, sans filet de barre derrière ; sans pièce choisie, le
+-- panneau résume l'équipement (enchantements qui manquent, plus grosses améliorations)
 dofile("tools/test/test_drakotan.lua")
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
@@ -7,9 +8,50 @@ ns.db.armoryView = true -- ancien réglage : sans effet
 ns:ShowHub("gear")
 local hub = WFOHubFrame
 local a = hub.armory
-check("cadre de 420 px : pièces écartées du personnage, qui garde une zone de 342 px (entier dans le cadre)",
-  ns._ARMORY_W == 420 and ns._ARMORY_MODEL_W == 342)
+check("cadre sur toute la largeur à gauche du panneau (442 px) : pièces écartées, personnage dans 342 px (entier)",
+  ns._ARMORY_W == 442 and ns._ARMORY_MODEL_W == 342)
 check("panneau de détail affiché", hub.detail:IsShown())
+-- Ancrages du panneau de détail et du cadre
+local pts = {}
+rawset(hub.detail, "ClearAllPoints", function(self) pts.detail = {} return self end)
+rawset(hub.detail, "SetPoint", function(self, p, rel, rp, x, y) pts.detail[p] = y return self end)
+rawset(a, "ClearAllPoints", function(self) pts.armory = {} return self end)
+rawset(a, "SetPoint", function(self, p, rel, rp, x, y) pts.armory[p] = y return self end)
+ns:ShowHub("gear")
+print("  haut du cadre :", pts.armory.TOPLEFT, " haut du panneau :", pts.detail.TOPRIGHT)
+check("haut du panneau de détail aligné sur le haut du cadre", pts.detail.TOPRIGHT ~= nil and pts.detail.TOPRIGHT == pts.armory.TOPLEFT)
+check("filet de la barre de boutons masqué (il passait derrière le cadre)", not hub.toolLine:IsShown())
+-- Sans pièce choisie : résumé de l'équipement
+local function lineKeys()
+  local t = {}
+  for _, l in ipairs(hub.detail.lines) do if l.k:IsShown() then t[#t + 1] = l.k:GetText() end end
+  return table.concat(t, " / ")
+end
+print("  résumé :", hub.detail.name:GetText(), "·", lineKeys())
+check("sans pièce choisie : résumé « Ton équipement » au lieu d'un panneau vide", type(hub.selKey) ~= "string"
+  and hub.detail.name:GetText() == "Ton équipement" and not hub.detail.empty:IsShown())
+check("résumé : « À enchanter » puis « Plus grosses améliorations »", lineKeys() == "À enchanter / Plus grosses améliorations")
+check("boutons du résumé : « Voir les améliorations » et « Équiper le meilleur »",
+  hub.detail.primary:IsShown() and hub.detail.primary.text:GetText() == "Voir les améliorations"
+  and hub.detail.secondary.text:GetText() == "Équiper le meilleur")
+-- Améliorations : une ligne par objet (deux bagues visées par le même objet : une seule ligne)
+local realBest = ns.BestInGame
+ns.BestInGame = function() return {
+  { group = { key = "ring", slots = { 11, 12 } }, list = { { d = { id = 19325 }, pct = 4, gain = 4 } } },
+  { group = { key = "head", slots = { 1 } }, list = { { d = { id = 16866 }, pct = 9, gain = 9 } } },
+} end
+ns:ShowHub("gear")
+local ups
+for _, l in ipairs(hub.detail.lines) do if l.k:GetText() == "Plus grosses améliorations" then ups = l.v:GetText() end end
+print("  améliorations :", ups)
+local _, nLines = (ups or ""):gsub("\n", "")
+check("améliorations triées (la plus grosse d'abord), une ligne par objet", ups and ups:find("^|cff4dff66%+9 %%") ~= nil and nLines == 1)
+ns.BestInGame = realBest
+-- Autre page : panneau et filet remis à leur place
+ns:ShowHub("upgrades")
+check("autre page : panneau de détail redescendu sous la barre, filet de nouveau affiché",
+  pts.detail.TOPRIGHT ~= pts.armory.TOPLEFT and hub.toolLine:IsShown())
+ns:ShowHub("gear")
 local noLabels = true
 for _, b in pairs(a.slots) do if rawget(b, "lbl") or rawget(b, "lbl2") then noLabels = false end end
 check("plus de noms de pièces autour du personnage (vue large retirée)", noLabels)

@@ -84,6 +84,49 @@ PAGE_FUNCS.home = function()
   showRows(list, "Tu portes déjà le meilleur équipement disponible en jeu. Bravo !")
 end
 
+-- Sans pièce choisie : résumé de l'équipement (enchantements qui manquent, plus grosses améliorations) au lieu
+-- d'un panneau vide
+local function gearSummary()
+  local okP, p = pcall(ns.Progress, ns)
+  local okA, adv = pcall(ns.EnchantAdvice, ns)
+  local miss, better = {}, {}
+  for _, x in ipairs(okA and adv or {}) do
+    if x.status == "missing" then miss[#miss + 1] = slotLabel(x.slot)
+    elseif x.status == "better" then better[#better + 1] = slotLabel(x.slot) end
+  end
+  local ench = #miss > 0 and table.concat(miss, " · ") or "|cff4dff66✓ Rien ne manque|r"
+  if #better > 0 then ench = ench .. "\n|cff9a9a9aMieux possible : " .. table.concat(better, " · ") .. "|r" end
+  -- Une ligne par objet (les deux doigts ou bijoux visés par le même objet : une seule fois)
+  local ups, seen = {}, {}
+  for slot, up in pairs(bestBySlot()) do
+    if ns.SLOT_NAMES[slot] and not ns:IsLocked(slot) and up.d and not seen[up.d.id] then
+      seen[up.d.id] = true
+      ups[#ups + 1] = { slot = slot, up = up }
+    end
+  end
+  table.sort(ups, function(x, y) if x.up.pct ~= y.up.pct then return x.up.pct > y.up.pct end return x.slot < y.slot end)
+  local t = {}
+  for i = 1, math.min(4, #ups) do
+    local x = ups[i]
+    local nm, q = itemName(x.up.d.id)
+    local qc = QCOLOR[q or 1] or QCOLOR[1]
+    t[#t + 1] = string.format("|cff4dff66+%.0f %%|r  %s : |cff%02x%02x%02x%s|r", x.up.pct, slotLabel(x.slot),
+      math.floor(qc[1] * 255), math.floor(qc[2] * 255), math.floor(qc[3] * 255), nm or ("objet " .. x.up.d.id))
+  end
+  local info = {
+    name = "Ton équipement", nameColor = accent(), icon = "Interface\\Icons\\INV_Chest_Plate06", q = 1,
+    kind = "Clic sur une pièce autour de ton personnage : son détail.",
+    tags = okP and p and { { string.format("%.0f %% du meilleur possible", p.pct or 0), accent() } } or nil,
+    lines = {
+      { "À enchanter", ench, block = true },
+      { "Plus grosses améliorations", #t > 0 and table.concat(t, "\n") or "|cff4dff66✓ Tu portes déjà le meilleur disponible.|r", block = true },
+    },
+    primary = { "Voir les améliorations", function() hub.filterSlot = false; hub.category = "all"; ns:ShowHub("upgrades") end },
+    secondary = { "Équiper le meilleur", function() ns:EquipBest() end },
+  }
+  setDetail(info)
+end
+
 -- Équipement : personnage en 3D et emplacements, détail de l'emplacement choisi à droite
 PAGE_FUNCS.gear = function()
   hub.pageTitle:SetText("Équipement")
@@ -96,7 +139,7 @@ PAGE_FUNCS.gear = function()
   hub.armory:Show()
   updateArmory()
   local slot = type(hub.selKey) == "string" and tonumber(hub.selKey:match("^slot:(%d+)$"))
-  if slot then slotDetail(slot) else setDetail(nil) end
+  if slot then slotDetail(slot) else gearSummary() end
 end
 
 -- Petite liste déroulante générique : entries = { { valeur, libellé }, … }

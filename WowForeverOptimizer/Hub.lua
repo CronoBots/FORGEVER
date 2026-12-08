@@ -1301,9 +1301,10 @@ end
 local ARMORY_UP = 34
 -- Caractéristiques sous le personnage (comme la fiche du jeu) : vert = augmentée par un bonus, rouge = diminuée
 local ARMORY_STATS = { { 1, "Force" }, { 2, "Agilité" }, { 3, "Endurance" }, { 4, "Intelligence" }, { 5, "Esprit" } }
--- Cadre de 420 px : les pièces à gauche et à droite, écartées du personnage ; le personnage garde une zone de
--- 342 px de large (la caméra du jeu règle sa taille sur la largeur : plus large, il serait coupé en haut et en bas)
-local ARMORY_W, ARMORY_MODEL_W = 420, 342
+-- Cadre sur toute la largeur à gauche du panneau de détail (mêmes marges que le reste de la page) : les pièces à
+-- gauche et à droite, écartées du personnage ; le personnage garde une zone de 342 px de large (la caméra du jeu
+-- règle sa taille sur la largeur : plus large, il serait coupé en haut et en bas)
+local ARMORY_W, ARMORY_MODEL_W = BODY_W - DETAIL_W - DETAIL_GAP, 342
 ns._ARMORY_W, ns._ARMORY_MODEL_W = ARMORY_W, ARMORY_MODEL_W
 local function buildArmory(f)
   local a = CreateFrame("Frame", nil, f.body)
@@ -1316,7 +1317,7 @@ local function buildArmory(f)
   -- Place pour le bandeau des caractéristiques (46 px) sous le cadre : tout tient dans la fenêtre
   H = math.min(440, H - 18 - 46)
   local box = CreateFrame("Frame", nil, a)
-  box:SetSize(ARMORY_W, H); box:SetPoint("TOP", a, "TOP", 0, 0)
+  box:SetSize(ARMORY_W, H); box:SetPoint("TOPLEFT", a, "TOPLEFT", 0, 0)
   a.box = box
   a.panel = box:CreateTexture(nil, "BACKGROUND", nil, -4); a.panel:SetAllPoints(); a.panel:SetTexture(WHITE)
   a.panel:SetVertexColor(PANEL_RGB[1], PANEL_RGB[2], PANEL_RGB[3], 0.97)
@@ -1424,6 +1425,11 @@ local function buildArmory(f)
     box:SetWidth(ARMORY_W)
     if a.bg and a.bg.fit then pcall(a.bg.fit, ARMORY_W) end
     if a.stats then a.stats.place(ARMORY_W) end
+    -- Pas de barre de boutons sur cette page : le panneau de détail monte aussi, à la hauteur du cadre, et le filet
+    -- de la barre (qui passait derrière le cadre) est masqué
+    f.detail:ClearAllPoints()
+    f.detail:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", 0, LIST_TOP + ARMORY_UP); f.detail:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", 0, 0)
+    f.toolLine:Hide()
   end
   a:Hide()
   return a
@@ -2786,6 +2792,10 @@ function ns:ShowHub(page)
   if hub.board then hub.board:Hide() end
   if hub.bankGrid then hub.bankGrid:Hide() end
   hub.armory:Hide()
+  -- Panneau de détail et filet de la barre à leur place habituelle (la page Équipement les déplace)
+  hub.detail:ClearAllPoints()
+  hub.detail:SetPoint("TOPRIGHT", hub.body, "TOPRIGHT", 0, LIST_TOP); hub.detail:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
+  hub.toolLine:Show()
   if hub.talGrid then hub.talGrid:Hide() end
   if hub.instView then hub.instView:Hide() end
   if slotMenu then slotMenu:Hide() end
