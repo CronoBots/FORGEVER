@@ -1306,7 +1306,7 @@ local function buildArmory(f)
   local top = CreateFrame("Frame", nil, box); top:SetAllPoints(); top:SetFrameLevel(a.bg:GetFrameLevel() + 4)
   a.header = text(top, "GameFontNormal", 13, "medium"); a.header:SetPoint("TOP", 0, -10); a.header:SetJustifyH("CENTER")
   local m = CreateFrame("DressUpModel", nil, box)
-  m:SetPoint("TOPLEFT", 58, -40); m:SetPoint("BOTTOMRIGHT", -58, 60)
+  m:SetPoint("TOPLEFT", 4, -40); m:SetPoint("BOTTOMRIGHT", -4, 60)
   m:SetFrameLevel(a.bg:GetFrameLevel() + 4)
   m:EnableMouse(true); pcall(m.EnableMouseWheel, m, true)
   m.facing, m.zoom = 0, 0
@@ -1369,8 +1369,9 @@ local function buildArmory(f)
     box:SetWidth(wide and math.max(350, aw) or 350)
     if a.bg and a.bg.fit then pcall(a.bg.fit, wide and math.max(350, aw) or 350) end
     m:ClearAllPoints()
-    if wide then m:SetPoint("TOP", box, "TOP", 0, -40); m:SetSize(220, H - 100)
-    else m:SetPoint("TOPLEFT", 58, -40); m:SetPoint("BOTTOMRIGHT", -58, 60) end
+    -- Le modèle occupe tout le cadre (les pièces et les noms sont au-dessus) : en le faisant tourner,
+    -- l'arme et les épaules ne sont plus coupées par les bords d'une zone étroite
+    m:SetPoint("TOPLEFT", box, "TOPLEFT", 4, -40); m:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -4, 60)
     -- Largeur des noms : de l'icône jusqu'au bord du personnage (zone centrale de 260 px)
     local lw = math.max(80, (math.max(350, aw) - 220) / 2 - 58)
     for slot, b in pairs(a.slots) do
