@@ -93,16 +93,31 @@ GUILD_TABS.overview = function()
     rankNames[ri] = rankNames[ri] or r.rank
   end
   hub.pageSub:SetText("La guilde en un coup d'œil. Clic sur une ligne pour voir les membres concernés.")
-  -- Joueurs (et non personnages) avec l'addon : même compte que la page Membres
-  local addonPlayers = 0
-  for _ in ipairs(ns.GuildPlayers and ns:GuildPlayers() or {}) do addonPlayers = addonPlayers + 1 end
+  -- Un membre = une personne : son principal et ses rerolls (connus par les fiches de l'addon) comptent une fois,
+  -- comme sur la page Membres ; un personnage sans l'addon compte pour un membre
+  local memberOf = {}
+  for _, p in ipairs(ns.GuildPlayers and ns:GuildPlayers() or {}) do
+    memberOf[p.main] = p.main
+    for _, n in ipairs(p.chars) do memberOf[n] = p.main end
+  end
+  local people, peopleOn, people60, peopleAddon = {}, {}, {}, {}
+  for name, r in pairs(roster) do
+    local who = memberOf[name] or name
+    people[who] = true
+    if r.online then peopleOn[who] = true end
+    if (r.level or 0) >= maxLvl then people60[who] = true end
+    if members[name] then peopleAddon[who] = true end
+  end
+  local function count(t) local n = 0; for _ in pairs(t) do n = n + 1 end; return n end
+  local nPeople, nOn, n60, nAddon = count(people), count(peopleOn), count(people60), count(peopleAddon)
   local list = {}
   if total == 0 then return list, "La liste de la guilde n'est pas encore chargée : ouvre une fois la fenêtre de guilde du jeu (touche J)." end
+  local function pct(n) return nPeople > 0 and n / nPeople * 100 or 0 end
   showTiles({
-    { tostring(total), "Membres", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
-    { tostring(online), "En ligne", "Interface\\Icons\\Spell_Holy_PrayerOfSpirit", total > 0 and online / total * 100 or 0, { 0.35, 1, 0.45 } },
-    { tostring(atMax), "Au niveau " .. maxLvl, "Interface\\Icons\\Achievement_Level_60", total > 0 and atMax / total * 100 or 0 },
-    { tostring(addonPlayers), addonPlayers > 1 and "Joueurs avec l'addon" or "Joueur avec l'addon", "Interface\\Icons\\INV_Misc_Book_09" },
+    { tostring(nPeople), "Membres", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
+    { tostring(nOn), "Membres en ligne", "Interface\\Icons\\Spell_Holy_PrayerOfSpirit", pct(nOn), { 0.35, 1, 0.45 } },
+    { tostring(n60), "Membres au niveau " .. maxLvl, "Interface\\Icons\\Achievement_Level_60", pct(n60) },
+    { tostring(nAddon), nAddon > 1 and "Membres avec l'addon" or "Membre avec l'addon", "Interface\\Icons\\INV_Misc_Book_09", pct(nAddon) },
   })
   placeList(LIST_TOP - 88)
   -- Prochaine sortie
@@ -128,7 +143,8 @@ GUILD_TABS.overview = function()
   end
   -- En ligne maintenant
   table.sort(onlineList, function(a, b) if (a.r.level or 0) ~= (b.r.level or 0) then return (a.r.level or 0) > (b.r.level or 0) end return a.name < b.name end)
-  list[#list + 1] = { header = "En ligne maintenant", count = #onlineList }
+  -- Un membre connecté par ligne, sous le personnage qu'il joue : « reroll de … » et « sans l'addon » le disent
+  list[#list + 1] = { header = "Membres en ligne", count = nOn }
   for i, x in ipairs(onlineList) do
     if i > 12 then
       list[#list + 1] = { title = string.format("… et %d autres", #onlineList - 12), quality = 1, icon = "Interface\\Icons\\Spell_Holy_PrayerOfSpirit",
@@ -136,8 +152,12 @@ GUILD_TABS.overview = function()
       break
     end
     local m = members[x.name]
+    local who = memberOf[x.name]
+    local tags = ""
+    if who and who ~= x.name then tags = tags .. " · |cff9a9a9areroll de " .. ns.ShortName(who) .. "|r" end
+    if not m then tags = tags .. " · |cff9a9a9asans l'addon|r" end
     list[#list + 1] = { title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = ns.SpecIcon(m, x.r.class) or classIcon(x.r.class), quality = 1, online = true,
-      sub = "Niv " .. (x.r.level or "?") .. " · " .. ((m and ns.SpecLine(m)) or className(x.r.class)) .. ((x.r.zone and x.r.zone ~= "") and (" · " .. x.r.zone) or ""),
+      sub = "Niv " .. (x.r.level or "?") .. " · " .. ((m and ns.SpecLine(m)) or className(x.r.class)) .. ((x.r.zone and x.r.zone ~= "") and (" · " .. x.r.zone) or "") .. tags,
       right = (m and m.ilvl) and string.format("iLvl %.1f", m.ilvl) or "", right2 = x.r.rank or "",
       onClick = function() openSheet(x.name) end, tip = "Clic : sa fiche" }
   end
@@ -487,7 +507,7 @@ GUILD_TABS.members = function()
   if hub.gFilter then
     local n = 0
     for _, x in ipairs(list) do if not x.header and not x.indent then n = n + 1 end end
-    hub.pageSub:SetText(string.format("Filtre : %s · %d joueur%s. Clic sur un joueur : sa fiche.", filterLabel(hub.gFilter), n, n > 1 and "s" or ""))
+    hub.pageSub:SetText(string.format("Filtre : %s · %d membre%s. Clic sur un membre : sa fiche.", filterLabel(hub.gFilter), n, n > 1 and "s" or ""))
   end
   return list, (hub.gFilter and "Aucun membre ne correspond à ce filtre.")
     or (((hub.query or "") ~= "") and ("Aucun membre ne correspond à « " .. hub.query .. " ».")
@@ -513,7 +533,7 @@ GUILD_TABS.avail = function()
       local day, slot = math.floor((b.i - 1) / 3) + 1, (b.i - 1) % 3 + 1
       list[#list + 1] = { title = "Meilleur créneau n°" .. k .. " : " .. ns.DAYS[day] .. " " .. date("%d/%m", start + (day - 1) * 86400) .. " " .. ns.SLOTS[slot]:lower() .. " (" .. ns.SLOT_HOURS[slot] .. ")",
         quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-        sub = string.format("%d joueur%s : %d tank%s · %d soigneur%s · %d DPS", b.r.n, b.r.n > 1 and "s" or "", b.r.T, b.r.T > 1 and "s" or "", b.r.H, b.r.H > 1 and "s" or "", b.r.D),
+        sub = string.format("%d membre%s : %d tank%s · %d soigneur%s · %d DPS", b.r.n, b.r.n > 1 and "s" or "", b.r.T, b.r.T > 1 and "s" or "", b.r.H, b.r.H > 1 and "s" or "", b.r.D),
         right = tostring(b.r.n), tipLines = { table.concat(b.r.names, ", ") } }
     end
   end
@@ -1703,8 +1723,8 @@ PAGE_FUNCS.guild = function()
   if tab == "me" then
     hub.pageSub:SetText("Ta fiche partagée avec la guilde. Ton rôle suit ta spé principale (MS). Ton personnage principal est choisi seul : le premier arrivé au niveau 60.")
   else
-    hub.pageSub:SetText(({ members = "Un joueur par ligne (son personnage connecté s'il y en a un). Point vert : en ligne. Clic : sa fiche.",
-      events = hub.gEvView == "avail" and "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : joueurs disponibles et rôles."
+    hub.pageSub:SetText(({ members = "Un membre par ligne, sous le personnage qu'il joue (principal ou reroll). Point vert : en ligne. Clic : sa fiche.",
+      events = hub.gEvView == "avail" and "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : membres disponibles et rôles."
         or "Clic sur une sortie pour t'inscrire : Présent → Peut-être → Absent. Survol : qui vient.",
       specs = "Spécialisation de combat de chaque personnage (fiches de l'addon). Clic sur une spécialisation : ses personnages, en ligne d'abord.",
       crafts = hub.gRecipes and "Recettes connues. Tape un nom dans la recherche en haut pour filtrer." or ({

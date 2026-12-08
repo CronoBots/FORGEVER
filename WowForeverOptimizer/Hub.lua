@@ -810,9 +810,12 @@ local function paintRow(r)
 end
 
 -- Infobulle d'une ligne de liste : à côté du pointeur (et non au bout de la ligne, loin de la souris), sous la
--- ligne si elle est dans le haut de l'écran, au-dessus sinon
+-- ligne si elle est dans le haut de l'écran, au-dessus sinon.
+-- « ANCHOR_PRESERVE » : le jeu ne déplace jamais une infobulle ainsi ancrée. Avec « ANCHOR_NONE », quand ses
+-- infobulles de comparaison ne tenaient pas à côté (anneaux, bijoux : deux pièces portées), il la faisait glisser
+-- en la ré-ancrant « sans ancre » : elle perdait sa place et disparaissait (GameTooltip_AnchorComparisonTooltips).
 local function tipNearCursor(owner)
-  GameTooltip:SetOwner(owner, "ANCHOR_NONE")
+  GameTooltip:SetOwner(owner, "ANCHOR_PRESERVE")
   GameTooltip:ClearAllPoints()
   local sc = owner:GetEffectiveScale() or 1
   if sc <= 0 then sc = 1 end
@@ -830,13 +833,32 @@ local function tipNearCursor(owner)
 end
 ns._TipNearCursor = tipNearCursor
 
+-- Ta pièce portée, montrée dans une liste : son emplacement. Une ligne d'objet du jeu (sans lien) vaut ta pièce de
+-- même numéro ; un lien précis (suffixe, enchantement) doit être exactement le tien ; jamais la pièce d'un membre.
+local function ownSlot(d)
+  if d.hyper or not (d.id or d.link) then return nil end
+  local ok, e = pcall(ns.Equipped, ns)
+  if not ok or type(e) ~= "table" or type(e.links) ~= "table" then return nil end
+  for slot, l in pairs(e.links) do
+    if (d.link and l == d.link) or (not d.link and ns.GetItemID(l) == d.id) then return slot end
+  end
+end
+
 local function rowOnEnter(self)
   self.hover = true; paintRow(self)
   local d = self.data
   if not d or self.isHead then return end
   tipNearCursor(self)
+  -- Ta pièce portée : infobulle de l'objet porté, que le jeu ne compare pas avec… elle-même (avec un simple lien,
+  -- la même pièce s'affichait deux fois)
+  local slot, own = ownSlot(d), false
+  if slot and GameTooltip.SetInventoryItem then
+    local ok, has = pcall(GameTooltip.SetInventoryItem, GameTooltip, "player", slot)
+    own = ok and has and true or false
+  end
   -- « hyper » : objet avec son enchantement (« item:ID:ENCH »), pour la fiche d'un membre de la guilde
-  if d.link then GameTooltip:SetHyperlink(d.link)
+  if own then -- déjà fait
+  elseif d.link then GameTooltip:SetHyperlink(d.link)
   elseif d.hyper then GameTooltip:SetHyperlink(d.hyper)
   elseif d.spellID then GameTooltip:SetSpellByID(d.spellID)
   elseif d.id then GameTooltip:SetHyperlink("item:" .. d.id)
@@ -849,6 +871,11 @@ local function rowOnEnter(self)
     ns.TrAdd(GameTooltip, "Maj + clic : lien · Ctrl + clic : essayer · Alt + clic : liens web", 0.5, 0.5, 0.5)
   end
   GameTooltip:Show()
+  -- Ta pièce : pas de comparaison, sauf si tu la demandes (Maj)
+  local shop = GameTooltip.shoppingTooltips
+  if slot and type(shop) == "table" and not (IsModifiedClick and IsModifiedClick("COMPAREITEMS")) then
+    for _, t in ipairs(shop) do pcall(t.Hide, t) end
+  end
 end
 local function rowOnLeave(self)
   self.hover = false; paintRow(self)
@@ -1082,6 +1109,10 @@ local function makeSlot(parent, slot, side)
     if l and not shown then GameTooltip:SetHyperlink(l) elseif not l then ns.TrAdd(GameTooltip, slotLabel(self.slot) .. " — vide", 1, 1, 1) end
     ns.TrAdd(GameTooltip, "Clic : détail · Alt + clic droit : verrouiller · Maj + clic : lien", 0.5, 0.5, 0.5)
     GameTooltip:Show()
+    local shop = GameTooltip.shoppingTooltips
+    if l and type(shop) == "table" and not (IsModifiedClick and IsModifiedClick("COMPAREITEMS")) then
+      for _, t in ipairs(shop) do pcall(t.Hide, t) end
+    end
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   b:SetScript("OnClick", function(self, button)

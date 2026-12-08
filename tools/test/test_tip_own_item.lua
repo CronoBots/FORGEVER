@@ -1,0 +1,60 @@
+-- Infobulle des listes (Améliorations, Classement par emplacement…) :
+--  - ancrée en « ANCHOR_PRESERVE » : le jeu ne la déplace plus pour caser ses comparaisons. En « ANCHOR_NONE », les
+--    anneaux et bijoux (deux pièces portées à comparer) la faisaient disparaître ;
+--  - ta pièce portée s'affiche comme objet porté, sans comparaison avec elle-même ;
+--  - un autre objet, ou la pièce d'un membre de la guilde, garde son lien et la comparaison du jeu.
+dofile("tools/test/test_drakotan.lua")
+local fails = 0
+local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+
+-- Infobulle imitée : ce qu'on lui demande
+local log
+local function reset() log = { anchors = {}, inv = {}, hyper = {}, hidden = 0 } end
+reset()
+GameTooltip.SetOwner = function(_, _, anchor) table.insert(log.anchors, anchor) end
+GameTooltip.SetInventoryItem = function(_, unit, slot) table.insert(log.inv, unit .. ":" .. slot); return true end
+GameTooltip.SetHyperlink = function(_, l) table.insert(log.hyper, l) end
+local function shop() return { Hide = function() log.hidden = log.hidden + 1 end } end
+GameTooltip.shoppingTooltips = { shop(), shop() }
+
+ns:ShowHub("upgrades"); WFOHubFrame.upView = "top"; ns:ShowHub("upgrades")
+local rows = {}
+for _, r in ipairs(WFOHubFrame.rows or {}) do
+  if r._shown and not r.isHead and r.data then rows[r.data.link or ("item:" .. tostring(r.data.id))] = r end
+end
+local function hover(r) reset(); r:GetScript("OnEnter")(r) end
+
+-- Anneau que tu ne portes pas (1er de la liste) : lien du jeu, comparaison laissée au jeu
+local julio = rows["item:19325"]
+check("ligne « Anneau de Don Julio » trouvée", julio ~= nil)
+hover(julio)
+check("ancrage conservé (ANCHOR_PRESERVE), jamais « sans ancre »", log.anchors[1] == "ANCHOR_PRESERVE")
+check("anneau non porté : infobulle de son lien", log.hyper[1] == "item:19325" and #log.inv == 0)
+check("anneau non porté : comparaison du jeu gardée", log.hidden == 0)
+
+-- Ton anneau porté (ligne « porté », avec ton lien) : objet porté, pas de comparaison
+local masonsLink = EQUIPPED[11]
+local masons = rows[masonsLink]
+check("ligne de ton anneau porté trouvée", masons ~= nil)
+hover(masons)
+check("anneau porté : infobulle de l'objet porté (emplacement 11)", log.inv[1] == "player:11" and #log.hyper == 0)
+check("anneau porté : comparaisons masquées", log.hidden == 2)
+
+-- Ta pièce portée dans le classement (ligne sans lien) : objet porté aussi
+local mask = rows["item:13404"]
+check("ligne « Mask of the Unforgiven » (portée) trouvée", mask ~= nil)
+hover(mask)
+check("pièce portée sans lien : objet porté (emplacement 1)", log.inv[1] == "player:1" and #log.hyper == 0)
+
+-- Même objet, autre exemplaire : pièce d'un membre (avec son enchantement) ou autre lien → son propre lien
+local saved = julio.data
+julio.data = { id = 13404, hyper = "item:13404:1234" }
+hover(julio)
+check("pièce d'un membre : son lien, pas ta pièce", log.hyper[1] == "item:13404:1234" and #log.inv == 0 and log.hidden == 0)
+julio.data = { id = 13404, link = "|cff0070dd|Hitem:13404:999::::::::60:::::|h[x]|h|r" }
+hover(julio)
+check("autre exemplaire (autre lien) : son lien", log.hyper[1] == julio.data.link and #log.inv == 0)
+julio.data = saved
+
+if fails > 0 then os.exit(1) end
+print("INFOBULLE DES LISTES OK")

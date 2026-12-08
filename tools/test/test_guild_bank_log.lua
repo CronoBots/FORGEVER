@@ -148,7 +148,8 @@ ns:ShowHub("guild")
 local row
 for _, r in ipairs(hub.rows) do if r:IsShown() and r.data and r.data.id then row = r break end end
 row:GetScript("OnEnter")(row)
-check("infobulle des lignes : placée près du pointeur", anchor == "ANCHOR_NONE")
+-- (« ANCHOR_PRESERVE » : position choisie par l'addon, que le jeu ne déplace pas pour ses comparaisons)
+check("infobulle des lignes : placée près du pointeur", anchor == "ANCHOR_PRESERVE")
 
 -- 8) Noms : « Banque de guilde » et « Cooldown » dans le menu de la guilde, sans boutons dans la vue d'ensemble
 check("menu : « Banque de guilde » et « Cooldown »", hub.navButtons["g:bank"].label:GetText() == "Banque de guilde"
