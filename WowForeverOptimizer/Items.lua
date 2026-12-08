@@ -236,6 +236,54 @@ function ns.NpcName(id)
   return learned or (ns.ITEMS_NPC_FR and ns.ITEMS_NPC_FR[id]) or (ns.ITEMS_NPC and ns.ITEMS_NPC[id])
 end
 
+-- Noms des PNJ dans la langue du jeu demandés au client (bulle d'info d'un lien « unit: »), pour les PNJ sans nom
+-- français connu (PNJ propres à WoW Forever, absents de QuestieDB). Le client peut répondre après coup : on réessaie.
+local function clientNpcName(npc)
+  local link = string.format("unit:Creature-0-0-0-0-%d-0000000000", npc)
+  local name
+  if C_TooltipInfo and C_TooltipInfo.GetHyperlink then
+    local ok, data = pcall(C_TooltipInfo.GetHyperlink, link)
+    local line = ok and type(data) == "table" and type(data.lines) == "table" and data.lines[1]
+    if type(line) == "table" then
+      if line.leftText == nil and TooltipUtil and TooltipUtil.SurfaceArgs then pcall(TooltipUtil.SurfaceArgs, line) end
+      name = line.leftText
+    end
+  end
+  if issecretvalue and name ~= nil and issecretvalue(name) then return nil end
+  if not ns.isStr(name) or name == "" or name == UNKNOWNOBJECT or name == UNKNOWN or name == RETRIEVING_DATA then return nil end
+  return name
+end
+ns._ClientNpcName = clientNpcName
+local resolveTried = {}
+function ns:ResolveNpcNames(ids, retries)
+  if not (GetLocale and GetLocale() ~= "enUS" and GetLocale() ~= "enGB") then return end
+  if not (self.db and C_TooltipInfo and C_TooltipInfo.GetHyperlink) then return end
+  self.db.npcNames = self.db.npcNames or {}
+  local missing = {}
+  for _, id in ipairs(ids or {}) do
+    id = tonumber(id)
+    if id and id > 0 and not self.db.npcNames[id] and not (ns.ITEMS_NPC_FR and ns.ITEMS_NPC_FR[id])
+      and (retries or not resolveTried[id]) then
+      resolveTried[id] = true
+      local n = clientNpcName(id)
+      if n then self.db.npcNames[id] = n else missing[#missing + 1] = id end
+    end
+  end
+  retries = retries or 2
+  if #missing > 0 and retries > 0 and C_Timer then
+    -- Le client a demandé les noms au serveur : nouvel essai un peu plus tard
+    C_Timer.After(3, function()
+      local before = 0; for _ in pairs(ns.db.npcNames) do before = before + 1 end
+      ns:ResolveNpcNames(missing, retries - 1)
+      local after = 0; for _ in pairs(ns.db.npcNames) do after = after + 1 end
+      if after > before then
+        if ns.UpdateDungeonWindow then pcall(ns.UpdateDungeonWindow, ns, true) end
+        if ns.RefreshHubSoon then pcall(ns.RefreshHubSoon, ns) end
+      end
+    end)
+  end
+end
+
 -- Réputation requise chez l'intendant (RepReqsData.lua) : faction, niveau requis, niveau actuel, atteint ?
 function ns:RepRequirement(id)
   local r = ns.REP_REQS and id and ns.REP_REQS[id]

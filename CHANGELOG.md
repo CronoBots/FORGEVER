@@ -1,6 +1,7 @@
 # Forever Optimizer
 
 ## 3.9.3
+- Noms des boss en français : les boss propres à WoW Forever (Repaire des Noiregueules…), absents des traductions, sont maintenant demandés au jeu dans sa langue (fenêtre de donjon, Instances).
 - Guilde : nouvel onglet **Vitrine 3D**, les joueurs connectés côte à côte en personnage 3D (race, sexe et équipement partagés par l'addon), 12 par page, clic : sa fiche. Les fiches partagent maintenant le sexe du personnage.
 - Guilde › Banque : le contenu s'ouvre par défaut, rangé par catégorie (consommables, composants d'artisanat, recettes, équipement, quête, divers) puis par nom, avec le type précis de chaque objet ; historique et « par membre » ensuite.
 - Guilde : la fiche d'un membre s'ouvre depuis toutes les pages (vue d'ensemble, classes, équipement, accès, artisans) avec un retour à la page d'origine ; les filtres de la vue d'ensemble trouvent aussi les rerolls ; recherche possible depuis une fiche ; « … et N autres » montre les membres en ligne ; compteurs par joueur ; rafraîchissements regroupés (plus de saccades quand la guilde envoie ses fiches) ; titres de tâches avec lien d'objet propres chez tous.

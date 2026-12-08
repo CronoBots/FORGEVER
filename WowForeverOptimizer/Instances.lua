@@ -252,6 +252,12 @@ function ns:_InstanceContent(zid)
     end)
     return list
   end
+  -- Noms des boss dans la langue du jeu, demandés au client (PNJ propres à WoW Forever sans traduction connue)
+  if ns.ResolveNpcNames then
+    local need = {}
+    for npc in pairs(z.bosses) do if ns.ITEMS_NPC and ns.ITEMS_NPC[npc] then need[#need + 1] = npc end end
+    pcall(ns.ResolveNpcNames, ns, need)
+  end
   for npc, ids in pairs(z.bosses) do
     groups[#groups + 1] = { kind = "boss", npc = npc, name = ns.NpcName(npc) or "Monstres de l'instance",
       items = entries(ids) }

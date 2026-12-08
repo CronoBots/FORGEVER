@@ -247,7 +247,7 @@ function ns:RefreshDungeonWindow()
   for k, b in ipairs(bosses) do
     if k > MAX_BOSSES then break end
     local dead = state.killed[b.npc]
-    local bname = ns.NpcName(b.npc) and b.name or "Monstres de l'instance"
+    local bname = ns.NpcName(b.npc) or "Monstres de l'instance"
     i = i + 1
     headLine(i, y, (dead and "|cff7a7a7a" or "|cffffd100") .. bname .. "|r" .. (dead and " |cff7a7a7a· vaincu|r" or ""),
       #b.ups > MAX_ITEMS and ("|cff9a9a9a+" .. (#b.ups - MAX_ITEMS) .. " autres|r") or "")
