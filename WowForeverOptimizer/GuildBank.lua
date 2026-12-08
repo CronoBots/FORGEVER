@@ -104,6 +104,8 @@ function ns:ReadGuildBankLogs()
       entries[#entries + 1] = e
     end
   end
+  -- Heure de la dernière lecture (affichée dans l'historique : « journal lu le… »)
+  ns:GBank().logT = time()
   return mergeGameLog(entries)
 end
 
@@ -112,17 +114,35 @@ end
 local SLOTS = 98
 ns.GBANK_SLOTS = SLOTS
 
+-- Onglets dont le jeu a envoyé le contenu pendant cette ouverture de la banque (les autres renvoient des cases
+-- vides : leur dernier contenu connu est gardé)
+local loadedTabs = {}
+
 function ns:ReadGuildBankContents()
   if not hasGuildBank() then return end
   local items = {}
   local tabs = GetNumGuildBankTabs() or 0
   local names, layout = {}, {}
+  local old = self:GBank().contents["Banque de guilde"]
+  local oldLayout = old and not old.who and old.layout or {}
+  local okC, cur = false, nil
+  if GetCurrentGuildBankTab then okC, cur = pcall(GetCurrentGuildBankTab) end
   for tab = 1, tabs do
     local okT, name, icon, viewable = pcall(GetGuildBankTabInfo, tab)
     names[tab] = okT and ns.isStr(name) and name ~= "" and name or ("Onglet " .. tab)
     -- Chaque onglet : son nom, son icône et ce que contient chaque case (« objet:quantité »)
     local L = { name = names[tab], icon = okT and tonumber(icon) or nil, slots = {} }
-    if not okT or viewable ~= false then
+    local prev = oldLayout[tab]
+    local loaded = loadedTabs[tab] or (okC and cur == tab)
+    if not loaded and prev and prev.name == L.name and not prev.hidden and next(prev.slots or {}) then
+      -- Onglet pas encore reçu du jeu : dernier contenu connu
+      for slot, v in pairs(prev.slots) do
+        L.slots[slot] = v
+        local id, cnt = tostring(v):match("^(%d+):(%d+)$")
+        id, cnt = tonumber(id), tonumber(cnt)
+        if id and cnt then items[id] = (items[id] or 0) + cnt end
+      end
+    elseif not okT or viewable ~= false then
       for slot = 1, SLOTS do
         local link = GetGuildBankItemLink(tab, slot)
         local id = itemIdOf(link)
@@ -253,14 +273,42 @@ function ns:GuildBankTabMessage(sender, payload)
   for k = 1, n do c.layout[k] = c.layout[k] or { name = "Onglet " .. k, slots = {}, missing = true } end
 end
 
-function ns:QueryGuildBank()
-  if not hasGuildBank() then return end
-  for tab = 1, (GetNumGuildBankTabs() or 0) do
-    if QueryGuildBankTab then pcall(QueryGuildBankTab, tab) end
-    if QueryGuildBankLog then pcall(QueryGuildBankLog, tab) end
+-- Ouverture de la banque : contenu de chaque onglet puis journaux (objets de chaque onglet, puis or), une demande
+-- à la fois, comme quand on clique sur les onglets de la fenêtre du jeu. Le jeu ne répond qu'aux demandes faites
+-- près du banquier, et ne connaît la liste des onglets qu'un instant après l'ouverture : on attend qu'elle arrive.
+local STEP, bankOpen, scanRun = 0.7, false, 0
+local function moneyLogTab() return (tonumber(MAX_GUILDBANK_TABS) or 8) + 1 end
+function ns:QueryGuildBank(try)
+  if not hasGuildBank() or not bankOpen then return end
+  scanRun = scanRun + 1
+  local run = scanRun
+  local tabs = math.min(GetNumGuildBankTabs() or 0, MAX_TABS)
+  if tabs == 0 then
+    -- Liste des onglets pas encore arrivée : nouvel essai (5 au plus)
+    if (try or 1) < 5 then C_Timer.After(1, function() if run == scanRun then ns:QueryGuildBank((try or 1) + 1) end end) end
+    return
   end
-  if QueryGuildBankLog then pcall(QueryGuildBankLog, (MAX_GUILDBANK_TABS or 8) + 1) end -- journal de l'or
+  local steps = {}
+  for tab = 1, tabs do steps[#steps + 1] = { "tab", tab } end
+  for tab = 1, tabs do steps[#steps + 1] = { "log", tab } end
+  steps[#steps + 1] = { "log", moneyLogTab() }
+  for i, st in ipairs(steps) do
+    C_Timer.After((i - 1) * STEP, function()
+      if run ~= scanRun or not bankOpen then return end
+      if st[1] == "tab" then
+        loadedTabs[st[2]] = true
+        if QueryGuildBankTab then pcall(QueryGuildBankTab, st[2]) end
+      elseif QueryGuildBankLog then pcall(QueryGuildBankLog, st[2]) end
+    end)
+  end
+  -- Fin : tout relire (au cas où le jeu n'a pas prévenu)
+  C_Timer.After(#steps * STEP + 1, function()
+    if run ~= scanRun then return end
+    pcall(ns.ReadGuildBankLogs, ns)
+    if bankOpen then pcall(ns.ReadGuildBankContents, ns) end
+  end)
 end
+ns._GuildBankOpen = function() return bankOpen end
 
 ---------------------------------------------------------------------------
 -- Personnage « banque » de la guilde
@@ -335,19 +383,43 @@ function ns:InitGuildBank()
   end
   self.db.bankAlts = nil
   local f = CreateFrame("Frame")
-  -- Banque de guilde du jeu seulement (plus d'écoute des sacs, de l'or, des échanges ni de la liste de la guilde)
-  for _, ev in ipairs({ "GUILDBANKFRAME_OPENED", "GUILDBANKBAGSLOTS_CHANGED", "GUILDBANKLOG_UPDATE", "GUILDBANK_UPDATE_MONEY" }) do
+  -- Banque de guilde du jeu seulement (plus d'écoute des sacs, de l'or, des échanges ni de la liste de la guilde).
+  -- Ouverture et fermeture : événements de la banque de guilde, ou du gestionnaire d'interactions (banquier de
+  -- guilde = 10) selon la version du jeu.
+  for _, ev in ipairs({ "GUILDBANKFRAME_OPENED", "GUILDBANKFRAME_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
+    "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "GUILDBANKBAGSLOTS_CHANGED", "GUILDBANKLOG_UPDATE", "GUILDBANK_UPDATE_MONEY",
+    "GUILDBANK_UPDATE_TABS" }) do
     pcall(f.RegisterEvent, f, ev)
   end
+  local GUILD_BANKER = (Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.GuildBanker) or 10
   local busy = false
+  local function opened()
+    if bankOpen then return end
+    bankOpen = true
+    loadedTabs = {}
+    C_Timer.After(1, function() ns:QueryGuildBank() end)
+  end
+  local function closed()
+    if not bankOpen then return end
+    bankOpen = false
+    scanRun = scanRun + 1
+    loadedTabs = {}
+    pcall(ns.ReadGuildBankLogs, ns)
+    if ns.RefreshHub then pcall(ns.RefreshHub, ns, "guild") end
+  end
   f:SetScript("OnEvent", function(_, event, a1, a2)
     if not ns.db then return end
-    if event == "GUILDBANKFRAME_OPENED" then
-      ns:QueryGuildBank()
-    elseif event == "GUILDBANKBAGSLOTS_CHANGED" or event == "GUILDBANK_UPDATE_MONEY" then
+    if event == "GUILDBANKFRAME_OPENED" or (event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" and a1 == GUILD_BANKER) then
+      opened()
+    elseif event == "GUILDBANKFRAME_CLOSED" or (event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" and a1 == GUILD_BANKER) then
+      closed()
+    elseif event == "GUILDBANKBAGSLOTS_CHANGED" or event == "GUILDBANK_UPDATE_MONEY" or event == "GUILDBANK_UPDATE_TABS" then
+      -- Banque ouverte sans l'événement d'ouverture (autre version du jeu) : on le déduit du contenu reçu
+      if not bankOpen and event ~= "GUILDBANK_UPDATE_MONEY" then opened() end
       if not busy then busy = true; C_Timer.After(0.5, function() busy = false; pcall(ns.ReadGuildBankContents, ns) end) end
     elseif event == "GUILDBANKLOG_UPDATE" then
       pcall(ns.ReadGuildBankLogs, ns)
+      if ns.RefreshHub then pcall(ns.RefreshHub, ns, "guild") end
     end
   end)
 end

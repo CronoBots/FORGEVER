@@ -58,8 +58,8 @@ local GUILD_NAV = {
   { "g:tasks", "Effort de guilde", "Interface\\Icons\\INV_Misc_Herb_BlackLotus", desc = "Tâches des officiers et parts de chacun" },
   { section = "Artisanat" },
   { "g:crafts", "Métiers", "Interface\\Icons\\Trade_BlackSmithing", desc = "Qui fabrique quoi, par métier" },
-  { "g:cds", "Recharges (CD)", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Transmutations, étoffes : prêtes ou non" },
-  { "g:bank", "Banque", "Interface\\Icons\\INV_Misc_Bag_08", desc = "Contenu, historique, dons" },
+  { "g:cds", "Cooldown", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Transmutations, étoffes : prêtes ou non" },
+  { "g:bank", "Banque de guilde", "Interface\\Icons\\INV_Misc_Bag_08", desc = "Contenu, historique, dons" },
   { section = "Addon" },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01", desc = "Utilisation, alertes, icône" },
 }
@@ -698,11 +698,32 @@ local function paintRow(r)
   if sel then r.sel:Show() else r.sel:Hide() end
 end
 
+-- Infobulle d'une ligne de liste : à côté du pointeur (et non au bout de la ligne, loin de la souris), sous la
+-- ligne si elle est dans le haut de l'écran, au-dessus sinon
+local function tipNearCursor(owner)
+  GameTooltip:SetOwner(owner, "ANCHOR_NONE")
+  GameTooltip:ClearAllPoints()
+  local sc = owner:GetEffectiveScale() or 1
+  if sc <= 0 then sc = 1 end
+  local tsc = GameTooltip:GetEffectiveScale() or 1
+  if tsc <= 0 then tsc = 1 end
+  local cx = (GetCursorPosition()) / sc
+  local x = math.max(0, cx - (owner:GetLeft() or 0) + 20) * sc / tsc
+  local _, cy = owner:GetCenter()
+  local screenH = ((UIParent and UIParent:GetHeight()) or 0) * ((UIParent and UIParent:GetEffectiveScale()) or 1) / sc
+  if (cy or 0) > screenH / 2 then
+    GameTooltip:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", x, -2)
+  else
+    GameTooltip:SetPoint("BOTTOMLEFT", owner, "TOPLEFT", x, 2)
+  end
+end
+ns._TipNearCursor = tipNearCursor
+
 local function rowOnEnter(self)
   self.hover = true; paintRow(self)
   local d = self.data
   if not d or self.isHead then return end
-  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  tipNearCursor(self)
   -- « hyper » : objet avec son enchantement (« item:ID:ENCH »), pour la fiche d'un membre de la guilde
   if d.link then GameTooltip:SetHyperlink(d.link)
   elseif d.hyper then GameTooltip:SetHyperlink(d.hyper)
@@ -1806,7 +1827,7 @@ local function build()
   f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
   f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes, f.gOpenT, f.gSpecAll, f.gRole = false, false, false, false, false, {}, false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
-  f.ahVendor, f.board, f.ahSlot, f.ahType, f.bankGrid, f.gbTab = false, false, false, false, false, 1
+  f.ahVendor, f.board, f.ahSlot, f.ahType, f.bankGrid, f.gbTab, f.gbWho = false, false, false, false, false, 1, false
   f.rareTab, f.rareOpen = "zone", false
   f.talBuild = false
   f.auditToken, f.shots, f.lastShot, f.lastShotT = 0, 0, false, 0
@@ -2453,7 +2474,7 @@ end
 ---------------------------------------------------------------------------
 -- Onglets de la guilde : l'essentiel d'abord ; « Raids » regroupe sorties et disponibilités, l'export est dans la vue d'ensemble
 local GTABS = { { "overview", "Vue d'ensemble" }, { "members", "Membres" }, { "gear", "Équipement" }, { "crafts", "Métiers" },
-  { "classes", "Classes" }, { "att", "Accès" }, { "events", "Raids" }, { "tasks", "Effort de guilde" }, { "bank", "Banque" }, { "me", "Ma fiche" } }
+  { "classes", "Classes" }, { "att", "Accès" }, { "events", "Raids" }, { "tasks", "Effort de guilde" }, { "bank", "Banque de guilde" }, { "me", "Ma fiche" } }
 local STATUS = { Y = "|cff00ff00Présent|r", M = "|cffffd100Peut-être|r", N = "|cffff4040Absent|r" }
 local NEXT_STATUS = { Y = "M", M = "N", N = "Y" }
 
@@ -2576,7 +2597,7 @@ local function boardRow(c, j)
   r:SetScript("OnEnter", function(self)
     if self.d and (self.d.onClick or self.d.tip) then self.hl:SetVertexColor(1, 1, 1, 0.06); self.hl:Show() end
     if self.d and self.d.tip then
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      tipNearCursor(self)
       for k, l in ipairs(type(self.d.tip) == "table" and self.d.tip or { self.d.tip }) do
         if k == 1 then ns.TrAdd(GameTooltip, l, 1, 1, 1) else ns.TrAdd(GameTooltip, l, 0.75, 0.75, 0.75, true) end
       end
