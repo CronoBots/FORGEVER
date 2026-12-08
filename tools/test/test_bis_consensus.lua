@@ -157,8 +157,9 @@ for id in pairs(ns.BIS_SETS.PRIEST_HOLY or {}) do if not ns:IsRankBis(id, "PRIES
 check("prêtre Sacré : le set WoWSims n'impose plus son classement", simHoly ~= nil and not ns:IsSimBis(simHoly, "PRIEST_HOLY")
   and ns:BisReason(simHoly, "PRIEST_HOLY") == nil)
 -- Infobulle d'un prêtre Sacré : la raison suit le rang
-ns._detected, ns._detectedByPoints = "PRIEST_HOLY", true
 ns:InvalidateCaches("profil")
+ns._detected, ns._detectedByPoints = "PRIEST_HOLY", true
+assert(ns:GetProfileKey() == "PRIEST_HOLY", "spé forcée")
 local t = { out = {} }
 function t:AddLine(l) self.out[#self.out + 1] = l end
 function t:AddDoubleLine(x, y) self.out[#self.out + 1] = x .. "  ||  " .. y end

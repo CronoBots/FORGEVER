@@ -31,6 +31,13 @@ Copyright (c) 2026 Vincent (CronoBots).
   projet. Généré par tools/gen_consensus.py ; listes et adresses des pages dans tools/bis_sources/.
 - **Objets, ensembles et enchantements** : base de [WoWSims Forever](https://github.com/wowsims/forever), licence MIT,
   « Copyright (c) 2022 wowsims team » (texte de la licence ci-dessous).
+- **Enchantements présents sur les serveurs et lien avec leur recette (Enchants.lua, NOT_IN_GAME et RECIPE_BY_NAME)** :
+  infobulles d'objets (« PTR Only ») et noms anglais des sorts de recette de
+  [Wowhead Forever](https://www.wowhead.com/forever), lus le 08/12/2026 ; seuls des numéros sont repris. Généré par
+  tools/check_enchants.py. Résultat recoupé avec les données de l'addon
+  [Crafter's Journal](https://www.curseforge.com/wow/addons/crafters-journal) (venturaaa_, GPL-3), dont rien n'est
+  copié dans l'addon ; deux recettes apprises d'office en prenant Enchantement (bracelets +2 Endurance et +3 Défense,
+  « basic » chez Crafter's Journal) sont gardées sur cette base.
 - **Noms français, conditions et prix** : API officielle Blizzard (namespace WoW Forever).
 - **Police Inter** : SIL Open Font License 1.1 (`Media/Fonts/OFL.txt`).
 

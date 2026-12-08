@@ -9,6 +9,31 @@ local ENCH_SLOT = { [1] = { 1 }, [3] = { 3 }, [4] = { 15 }, [5] = { 5 }, [6] = {
 -- Froid glacial, Impie, Frappe et Impact supérieurs
 ns.PROC_ENCHANTS = { [1900] = true, [803] = true, [1898] = true, [1894] = true, [1899] = true, [1897] = true, [1896] = true }
 
+-- DÉBUT NOT_IN_GAME
+-- Généré par tools/check_enchants.py (Wowhead Forever, 2026-12-08), ne pas modifier à la main.
+-- Enchantements des fichiers du jeu absents des serveurs : objet « PTR Only » sur Wowhead Forever et aucune
+-- recette Forever avec une source. Jamais conseillés.
+local NOT_IN_GAME = {
+  [273590] = true, [273591] = true, [273592] = true, [273593] = true, [273596] = true, [273597] = true, [273598] = true, [273599] = true, [273602] = true, [273605] = true,
+  [273607] = true, [273608] = true, [273609] = true, [273610] = true,
+}
+-- FIN NOT_IN_GAME
+
+-- DÉBUT RECIPE_BY_NAME
+-- Généré par tools/check_enchants.py (Wowhead Forever, 2026-12-08), ne pas modifier à la main.
+-- Objet de l'enchantement → sort de sa recette Forever, quand seul le nom anglais les relie (même nom sur
+-- Wowhead Forever, mêmes valeurs dans la description de la recette).
+local RECIPE_BY_NAME = {
+  [273458] = 7418, [273459] = 7420, [273460] = 7426, [273461] = 7428, [273463] = 7454, [273464] = 7457,
+  [273466] = 7748, [273470] = 7779, [273475] = 7857, [273477] = 7861, [273480] = 13378, [273485] = 13485,
+  [273486] = 13501, [273491] = 13538, [273492] = 13607, [273497] = 13626, [273498] = 13631, [273501] = 13640,
+  [273502] = 13642, [273503] = 13644, [273505] = 13648, [273509] = 13659, [273510] = 13661, [273511] = 13663,
+  [273517] = 13700, [273519] = 13794, [273520] = 13815, [273522] = 13822, [273523] = 13836, [273526] = 13858,
+  [273529] = 13887, [273530] = 13890, [273532] = 13905, [273534] = 13917, [273537] = 13935, [273539] = 13939,
+  [273540] = 13941, [273544] = 13948, [273623] = 1248640, [289559] = 1328948,
+}
+-- FIN RECIPE_BY_NAME
+
 local list
 local function load()
   if list then return list end
@@ -16,22 +41,25 @@ local function load()
   for _, raw in ipairs(ns.ENCHANTS_DB or {}) do
     local f = {}
     for x in (raw .. "|"):gmatch("([^|]*)|") do f[#f + 1] = x end
-    local types = { [tonumber(f[4]) or 0] = true }
-    for t in (f[5] or ""):gmatch("%d+") do types[tonumber(t)] = true end
-    local slots = {}
-    for t in pairs(types) do for _, s in ipairs(ENCH_SLOT[t] or {}) do slots[s] = true end end
-    local stats = {}
-    -- Clés de stats : majuscules, chiffres permis après la première lettre (« MP5 », régénération de mana)
-    for k, v in (f[7] or ""):gmatch("(%u[%u%d]*)=([%d%.%-]+)") do stats[k] = tonumber(v) end
-    -- Effets sans stats dans les fichiers du jeu, mais chiffrables : hâte 1 % (Rapidité), esquive 1 % (Protection)
-    if f[8] == "Arcanum of Rapidity" and not next(stats) then stats.HASTE = 1 end
-    -- Lunettes à dégâts : +N dégâts par tir, comptés en DPS de l'arme (tir toutes les 2,9 s environ)
-    local SCOPE_DMG = { ["Crude Scope"] = 1, ["Standard Scope"] = 2, ["Accurate Scope"] = 3, ["Deadly Scope"] = 5, ["Sniper Scope"] = 7 }
-    local dmg = SCOPE_DMG[f[8] or ""]
-    if dmg and not next(stats) then stats.DPS = dmg / 2.9 end
-    if f[8] == "Arcanum of Protection" and not next(stats) then stats.DODGE = 1 end
-    list[#list + 1] = { effect = tonumber(f[1]) or 0, spell = tonumber(f[2]) or 0, item = tonumber(f[3]), type = tonumber(f[4]) or 0,
-      slots = slots, weapon = tonumber(f[6]) or 0, stats = stats, nameEN = f[8], dmg = dmg }
+    -- Enchantement absent des serveurs de Forever (liste NOT_IN_GAME ci-dessus) : ignoré
+    if not NOT_IN_GAME[tonumber(f[3]) or 0] then
+      local types = { [tonumber(f[4]) or 0] = true }
+      for t in (f[5] or ""):gmatch("%d+") do types[tonumber(t)] = true end
+      local slots = {}
+      for t in pairs(types) do for _, s in ipairs(ENCH_SLOT[t] or {}) do slots[s] = true end end
+      local stats = {}
+      -- Clés de stats : majuscules, chiffres permis après la première lettre (« MP5 », régénération de mana)
+      for k, v in (f[7] or ""):gmatch("(%u[%u%d]*)=([%d%.%-]+)") do stats[k] = tonumber(v) end
+      -- Effets sans stats dans les fichiers du jeu, mais chiffrables : hâte 1 % (Rapidité), esquive 1 % (Protection)
+      if f[8] == "Arcanum of Rapidity" and not next(stats) then stats.HASTE = 1 end
+      -- Lunettes à dégâts : +N dégâts par tir, comptés en DPS de l'arme (tir toutes les 2,9 s environ)
+      local SCOPE_DMG = { ["Crude Scope"] = 1, ["Standard Scope"] = 2, ["Accurate Scope"] = 3, ["Deadly Scope"] = 5, ["Sniper Scope"] = 7 }
+      local dmg = SCOPE_DMG[f[8] or ""]
+      if dmg and not next(stats) then stats.DPS = dmg / 2.9 end
+      if f[8] == "Arcanum of Protection" and not next(stats) then stats.DODGE = 1 end
+      list[#list + 1] = { effect = tonumber(f[1]) or 0, spell = tonumber(f[2]) or 0, item = tonumber(f[3]), type = tonumber(f[4]) or 0,
+        slots = slots, weapon = tonumber(f[6]) or 0, stats = stats, nameEN = f[8], dmg = dmg }
+    end
   end
   return list
 end
@@ -166,6 +194,7 @@ local function recipeOf(e)
     end
   end
   local r = recipeIndex.spell[e.spell] or (e.item and recipeIndex.item[e.item])
+    or (e.item and RECIPE_BY_NAME[e.item] and recipeIndex.spell[RECIPE_BY_NAME[e.item]])
   if r then return r end
   -- Repli : même nom de sort (le sort de l'effet et celui de la recette n'ont pas toujours le même numéro)
   local GetName = (C_Spell and C_Spell.GetSpellName) or GetSpellInfo
