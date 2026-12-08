@@ -919,10 +919,11 @@ local function weeksString(rec)
   if #t == 0 then return rec.weeks and "-" or "" end
   return table.concat(t, ",")
 end
-local function encodeRecord(name, rec, main)
+-- « ver » : version de l'addon du membre (fiche transmise pour un autre), sinon la nôtre
+local function encodeRecord(name, rec, main, ver)
   local profs = {}
   for _, p in ipairs(rec.profs or {}) do profs[#profs + 1] = esc(p.n) .. ":" .. (p.r or 0) .. ":" .. (p.m or 0) end
-  local ver = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or ""
+  ver = ver or (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or ""
   return table.concat({ name, rec.class or "", rec.race or "", rec.level or 0, esc(rec.spec), rec.role or "D",
     string.format("%.1f", rec.ilvl or 0), string.format("%.0f", rec.pct or 0), main or "", attString(rec),
     rec.avail or "", esc(rec.note), rec.t or 0, ver, table.concat(profs, ","), attStepString(rec),
@@ -1149,7 +1150,7 @@ local function wantRecipes(sender, name, prof, sig)
       for key, s in pairs(keys) do
         local name, prof = key:match("^(.-)=(.+)$")
         local m = name and d.members[name]
-        if m and m.by == target and recipeSig(m.recipes and m.recipes[prof]) ~= s and #ask < 24 then ask[#ask + 1] = key end
+        if m and (m.by == target or m.relayed == target) and recipeSig(m.recipes and m.recipes[prof]) ~= s and #ask < 24 then ask[#ask + 1] = key end
       end
       if #ask > 0 then
         table.sort(ask)
@@ -1161,7 +1162,7 @@ end
 
 -- Données communes renvoyées à un arrivant (sorties, tâches, banque) : un seul membre suffit.
 -- On note ce qu'on entend passer, pour ne pas renvoyer ce qu'un autre vient de renvoyer.
-local heard = { E = {}, T = {}, K = {}, Y = {} }
+local heard = { E = {}, T = {}, K = {}, Y = {}, N = {} }
 function ns.GuildHeard(kind, id, t)
   local h = heard[kind]
   if h and id then h[id] = { at = GetTime(), t = tonumber(t) or 0 } end
@@ -1170,6 +1171,95 @@ end
 function ns.GuildHeardSince(kind, id, t, since)
   local x = heard[kind] and heard[kind][id]
   return (x and x.at >= (since or 0) and x.t >= (tonumber(t) or 0)) and true or false
+end
+
+-- Fiches des membres hors ligne, transmises à celui qui arrive. Sans ça, chacun ne connaît que les membres
+-- croisés en ligne depuis qu'il a l'addon : un joueur qui vient de l'installer voyait moins de métiers que les autres.
+-- L'arrivant dit depuis quand il est à jour (« Q~2^banque^depuis ») ; un seul membre connecté répond : il annonce
+-- (« N~arrivant^nombre^jusqu'à ») puis envoie (« V~auteur^fiche ») les fiches de membres hors ligne changées depuis,
+-- 60 au plus (la suite à la connexion suivante). Les autres, entendant l'annonce, n'envoient rien.
+-- Une fiche transmise n'en remplace qu'une plus ancienne, et la fiche envoyée par le membre lui-même l'emporte
+-- toujours ensuite. Recettes : redemandées (« W ») au membre qui a transmis, vérifiées par leur empreinte.
+local RELAY_MAX, RELAY_AGE, RELAY_MARGIN = 60, 90 * 86400, 3600
+local relayPending = {}   -- arrivant -> { depuis } (réponse prévue)
+local relayWant = {}      -- « perso=métier » -> empreinte attendue d'une liste de recettes transmise
+local relayIn             -- transmission annoncée vers nous : { from, count, got, upto }
+local relayAskT           -- heure de notre demande (« Q »)
+local relaySynced = false -- tout reçu pendant cette session : à la déconnexion, on est à jour
+
+local function cdString(cds)
+  local t = {}
+  for key, c in pairs(cds or {}) do
+    if tostring(key):match("^[%a%d]+$") and type(c) == "table" and tonumber(c.e) then t[#t + 1] = key .. ":" .. math.floor(c.e) end
+  end
+  table.sort(t)
+  return table.concat(t, ",")
+end
+-- Fiche reçue (décodée) remise au format d'envoi : accès (« att » reçu), temps de recharge, version du membre
+local function relayPayload(name, m)
+  local view = setmetatable({ attAuto = m.att, cdStr = cdString(m.cds) }, { __index = m })
+  return (m.by or name) .. "^" .. encodeRecord(name, view, m.main, m.ver or "")
+end
+
+local function relayTo(target, since)
+  local d = ns:GuildDB()
+  if not (d and guildName()) then return end
+  local roster = ns:GuildRoster()
+  -- Liste de la guilde incomplète : on ne sait pas qui est hors ligne
+  if not ns.GuildRosterComplete() or not roster[target] then return end
+  local mine, list = ns:MyChars(), {}
+  local floor = math.max(since, time() - RELAY_AGE)
+  for name, m in pairs(d.members) do
+    local r, pub = roster[name], m.by and roster[m.by]
+    -- Membres hors ligne (ceux en ligne envoient leur fiche eux-mêmes), ni les nôtres, ni ceux de l'arrivant
+    if r and not r.online and not (pub and pub.online) and not mine[name] and name ~= target and m.by ~= target
+      and m.main ~= target and (m.t or 0) > floor and ns.CLASS_SPECS[m.class or ""] then
+      list[#list + 1] = name
+    end
+  end
+  local function tOf(n) return d.members[n].t or 0 end
+  table.sort(list, function(a, b) if tOf(a) ~= tOf(b) then return tOf(a) < tOf(b) end return a < b end)
+  -- Trop de fiches : les plus anciennes d'abord, jusqu'à une date que l'arrivant reprendra la fois suivante
+  local upto = 0
+  if #list > RELAY_MAX then
+    local cut = tOf(list[RELAY_MAX + 1])
+    for i = #list, RELAY_MAX + 1, -1 do list[i] = nil end
+    while #list > 1 and tOf(list[#list]) >= cut do list[#list] = nil end
+    upto = tOf(list[#list])
+  end
+  send("N", target .. "^" .. #list .. "^" .. upto)
+  for _, name in ipairs(list) do send("V", relayPayload(name, d.members[name])) end
+end
+
+-- « depuis » reçu d'un arrivant : réponse après un délai tiré au hasard, si personne ne l'a déjà annoncée
+function ns:GuildRelayAsked(target, since)
+  if not target or target == me() then return end
+  since = math.max(0, math.floor(tonumber(since) or 0))
+  local p = relayPending[target]
+  if p then p.since = math.min(p.since, since) return end
+  local qT = GetTime()
+  relayPending[target] = { since = since }
+  C_Timer.After(4 + math.random() * 12, function()
+    local x = relayPending[target]
+    relayPending[target] = nil
+    if not x or ns.GuildHeardSince("N", target, 0, qT) then return end
+    pcall(relayTo, target, x.since)
+  end)
+end
+
+-- Transmission reçue en entier : à jour jusqu'à « upto » (envoi partiel) ou jusqu'à notre demande
+local function relayDone()
+  local d, x = ns:GuildDB(), relayIn
+  relayIn = nil
+  if not (d and x) then return end
+  if (x.upto or 0) > 0 then d.relaySince = x.upto
+  else d.relaySince = math.max(d.relaySince or 0, (relayAskT or time()) - RELAY_MARGIN); relaySynced = true end
+end
+-- Heure envoyée avec « Q » : fiches changées depuis (0 = toutes)
+local function relaySince()
+  local d = ns:GuildDB()
+  relayAskT = time()
+  return math.max(0, math.floor(d and d.relaySince or 0))
 end
 
 -- Inscription à une sortie : id^statut(Y/M/N)^rôle^personnage
@@ -1329,7 +1419,9 @@ local function handle(sender, kind, payload, channel)
     if not name then return end
     -- Date dans le futur (message forgé ou horloge faussée) : refusée, elle bloquerait les vraies mises à jour
     if (rec.t or 0) > math.max(time(), now()) + 600 then return end
-    local old = d.members[name]
+    -- Copie transmise par un autre membre : ne fait pas foi, la fiche envoyée par le joueur la remplace toujours
+    local stored = d.members[name]
+    local old = stored and not stored.relayed and stored or nil
     -- Un joueur ne publie que ses personnages : lui-même ou un reroll présent dans la guilde
     if name ~= sender then
       -- Reroll : présent dans la guilde, et son principal est l'expéditeur, ou le principal de l'expéditeur si
@@ -1349,7 +1441,7 @@ local function handle(sender, kind, payload, channel)
     end
     -- Plus ancienne que la fiche connue : ignorée, sauf si le personnage remplace lui-même la fiche publiée par un autre
     if old and (old.t or 0) > (rec.t or 0) and not (name == sender and old.by ~= name) then return end
-    rec.recipes = old and old.recipes or {}
+    rec.recipes = stored and stored.recipes or {}
     -- Ancien principal déclaré (pour accepter ensuite l'échange principal / reroll entre ses personnages)
     rec.prevMain = (old and old.main ~= rec.main) and old.main or (old and old.prevMain) or nil
     rec.by = sender
@@ -1376,10 +1468,58 @@ local function handle(sender, kind, payload, channel)
   elseif kind == "R" then
     local name, prof, list = payload:match("^(.-)%^(.-)%^(.*)$")
     local m = name and d.members[name]
-    -- Métier connu et codes de recettes valides seulement
-    if m and m.by == sender and profName(prof) == prof and validRecipes(list) then
-      m.recipes = m.recipes or {}
-      m.recipes[prof] = list
+    -- Métier connu et codes de recettes valides seulement ; envoyée par le joueur, ou par le membre qui a transmis
+    -- sa fiche (alors identique à l'empreinte annoncée dans la fiche)
+    if m and profName(prof) == prof and validRecipes(list) then
+      local key = name .. "=" .. prof
+      if m.by == sender or (m.relayed == sender and relayWant[key] and relayWant[key] == recipeSig(list)) then
+        m.recipes = m.recipes or {}
+        m.recipes[prof] = list
+        relayWant[key] = nil
+      end
+    end
+  elseif kind == "N" then
+    -- Annonce d'une transmission de fiches : « arrivant^nombre^jusqu'à »
+    local target, count, upto = strsplit("^", payload)
+    count, upto = tonumber(count), tonumber(upto) or 0
+    if not (ns.isStr(target) and target ~= "" and count) then return end
+    ns.GuildHeard("N", target, 0)
+    if target == me() and relayAskT then
+      relayIn = { from = sender, count = math.max(0, math.min(math.floor(count), RELAY_MAX)), got = 0, upto = upto }
+      if relayIn.count == 0 then relayDone() end
+    end
+  elseif kind == "V" then
+    -- Fiche d'un membre hors ligne, transmise par « sender » : « auteur^fiche »
+    if relayIn and relayIn.from == sender then
+      relayIn.got = relayIn.got + 1
+      if relayIn.got >= relayIn.count then relayDone() end
+    end
+    local by, body = payload:match("^(.-)%^(.*)$")
+    by = clean(by, 60)
+    local name, rec = nil, nil
+    if body then name, rec = decodeRecord(body) end
+    if not (by and name and rec) or name == me() or name == sender or ns:MyChars()[name] then return end
+    -- Membre encore dans la guilde et hors ligne (en ligne, il envoie sa fiche lui-même)
+    local r = ns:GuildRoster()[name]
+    if not r or r.online then return end
+    if (rec.t or 0) > math.max(time(), now()) + 600 then return end
+    local old = d.members[name]
+    if old and (old.t or 0) >= (rec.t or 0) then return end
+    rec.recipes = old and old.recipes or {}
+    rec.cds = rec.cds or (old and old.cds) or nil
+    rec.by, rec.relayed = by, sender
+    if by ~= name and rec.main == by then rec.byMain = true
+    elseif old and old.byMain and rec.main and old.main == rec.main then rec.byMain = true end
+    rec.prevMain = (old and old.main ~= rec.main) and old.main or (old and old.prevMain) or nil
+    rec.seen = math.max(old and old.seen or 0, math.min(time(), rec.t or 0))
+    d.members[name] = rec
+    local sig = rec.rsig
+    rec.rsig = nil
+    for prof, s in pairs(sig or {}) do
+      if recipeSig(rec.recipes[prof]) ~= s then
+        relayWant[name .. "=" .. prof] = s
+        wantRecipes(sender, name, prof, s)
+      end
     end
   elseif kind == "S" then
     local id, st, role, char, t = strsplit("^", payload)
@@ -1432,11 +1572,17 @@ local function handle(sender, kind, payload, channel)
       local name, prof = key:match("^(.-)=(.+)$")
       local rec = name and ns:MyChars()[name]
       local list = rec and rec.guild == g and rec.recipes and rec.recipes[prof]
+      if name and not rec then
+        -- Liste d'un membre hors ligne dont on a transmis la fiche
+        local m, r = d.members[name], ns:GuildRoster()[name]
+        if m and r and not r.online and m.recipes and profName(prof) == prof then list = m.recipes[prof] end
+      end
       if list then
         local k = g .. "^" .. name .. "^" .. prof
         -- Plusieurs demandes rapprochées pour la même liste : un seul envoi (toute la guilde le reçoit)
         if (answered[k] or -1e9) < GetTime() - 20 then
-          answered[k], sentRecipes[k] = GetTime(), list
+          answered[k] = GetTime()
+          if rec then sentRecipes[k] = list end
           send("R", name .. "^" .. prof .. "^" .. list)
         end
       end
@@ -1447,6 +1593,9 @@ local function handle(sender, kind, payload, channel)
     -- que les listes qui leur manquent ; la banque ne leur est renvoyée que si leur copie est plus ancienne.
     if payload == "" then ns._qFull = true end
     local known = tonumber((select(2, strsplit("^", payload)))) or 0
+    -- Versions qui reçoivent les fiches transmises : « depuis » (3e champ) → fiches des membres hors ligne
+    local since = tonumber((select(3, strsplit("^", payload))))
+    if since then ns:GuildRelayAsked(sender, since) end
     ns._qBankT = math.min(ns._qBankT or math.huge, known)
     -- Plusieurs arrivées rapprochées : une seule réponse groupée (au plus une toutes les 30 s), jamais aucune.
     -- Une demande reçue pendant l'attente est servie par la réponse déjà prévue.
@@ -1520,9 +1669,18 @@ function ns:GuildInit()
     self:UpdateMyRecord()
     -- « 2 » : on sait comparer les empreintes de recettes ; puis l'heure de notre copie de la banque
     -- (les versions plus anciennes ignorent ce contenu)
-    send("Q", "2^" .. (ns.GuildBankKnownTime and ns:GuildBankKnownTime() or 0))
+    -- puis depuis quand nos fiches des membres sont à jour (fiches des absents transmises)
+    send("Q", "2^" .. (ns.GuildBankKnownTime and ns:GuildBankKnownTime() or 0) .. "^" .. relaySince())
     self:GuildBroadcastMe(1)
     self:QueryGuildTradeSkills()
+  end)
+  -- Déconnexion après une transmission complète : les fiches changées pendant la session sont arrivées en direct,
+  -- la prochaine demande part de maintenant
+  local lf = CreateFrame("Frame")
+  pcall(lf.RegisterEvent, lf, "PLAYER_LOGOUT")
+  lf:SetScript("OnEvent", function()
+    local d = relaySynced and ns:GuildDB()
+    if d then d.relaySince = math.max(d.relaySince or 0, time() - RELAY_MARGIN) end
   end)
   -- Code de guilde : créé par un officier s'il n'existe pas encore, renouvelé quand un membre part
   if self.GuildKeyInit then pcall(self.GuildKeyInit, self) end
