@@ -1,6 +1,7 @@
 # Forever Optimizer
 
 ## 3.9.3
+- Espace guilde revu page par page : lignes des membres plus courtes et lisibles (niveau seulement s'il n'est pas au max, spé, rôle, reroll, métiers de fabrication ; récolte et métiers secondaires sur la fiche), membres sans l'addon sans le rang répété ni les faux niveaux « 1 » de métier, bouton « Afficher les rerolls », vue d'ensemble qui compte les joueurs avec l'addon (comme la page Membres), spé complète dans Équipement, « Tamis à sel » sans crochet, Recharges avec Tout déplier / Tout replier, banque sans « Banque de guilde » sur chaque objet, sous-titres qui ne sont plus coupés, rang des officiers visible des officiers seulement.
 - Rang, améliorations et infobulle enfin d'accord : une pièce des sets simulés par WoWSims garde partout la valeur que lui donne son rang ; un objet moins bien classé que ta pièce n'est plus proposé comme amélioration.
 - Fenêtre : pied retiré (rapport, guide, export, recharger, profil, fermer) ; la liste gagne la place. Restent /wfo analyse, /wfo guide, /wfo export, et la croix en haut pour fermer.
 - Équipement : bouton **Vue armurerie**, le personnage sur toute la largeur avec le nom de chaque pièce (couleur de qualité) et son enchantement en vert dessous, comme l'armurerie de Blizzard ; clic sur une pièce : son détail.

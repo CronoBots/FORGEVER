@@ -29,7 +29,7 @@ for _, x in ipairs(list or {}) do
 end
 print(header)
 check("titre : versions en service", header and header:find("versions") and header:find("3.9.1 : 1") ~= nil)
-check("membre en 3.9.1 signalé « pas à jour »", glaras and glaras.sub:find("pas à jour") ~= nil)
-check("membre à jour non signalé", mox and not mox.sub:find("pas à jour"))
+check("membre en 3.9.1 signalé « à mettre à jour »", glaras and glaras.sub:find("à mettre à jour") ~= nil)
+check("membre à jour non signalé", mox and not mox.sub:find("à mettre à jour"))
 check("comparaison numérique (3.10.0 > 3.9.2)", ns._VerNewer("3.10.0", "3.9.2") and not ns._VerNewer("3.9.2", "3.9.2"))
 if fails > 0 then os.exit(1) end
