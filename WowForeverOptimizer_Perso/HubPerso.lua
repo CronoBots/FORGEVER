@@ -81,17 +81,11 @@ end
 -- Équipement : vue armurerie (personnage en 3D et emplacements), détail de l'emplacement choisi à droite
 PAGE_FUNCS.gear = function()
   hub.pageTitle:SetText("Équipement")
-  hub.pageSub:SetText("Clic sur une pièce : ce qu'on peut y appliquer et sa meilleure amélioration. Glisse le personnage pour le tourner.")
+  hub.pageSub:SetText("Clic sur une pièce : ce qu'on peut y appliquer et sa meilleure amélioration. Clic sur la pièce choisie : retour à la vue armurerie.")
   clearToolbar()
-  toolButton(1, "Équiper le meilleur", 140, function() ns:EquipBest() end)
-  toolButton(2, "Enregistrer l'ensemble", 130, function() ns:SaveEquipmentSet() end)
-  -- Vue armurerie : le personnage sur toute la largeur, nom et enchantement de chaque pièce (comme le site de Blizzard)
-  -- Vue armurerie par défaut (ns.db.armoryView vaut false seulement si le joueur choisit la vue détaillée)
-  -- Clic sur une pièce : vue détaillée de cette pièce jusqu'à ce qu'on quitte la page
+  -- Vue armurerie par défaut ; clic sur une pièce : vue détaillée de cette pièce jusqu'à ce qu'on quitte la page.
+  -- (Équiper le meilleur : Tableau de bord ; ensembles : gestionnaire d'équipement du jeu)
   local wide = ns.db.armoryView ~= false and hub.gearDetail ~= true
-  toolButton(3, "Vue armurerie", 110, function()
-    if wide then hub.gearDetail = true else hub.gearDetail = false; ns.db.armoryView = nil end
-    hub.selKey = false; ns:ShowHub("gear") end, wide)
   hub.scroll:Hide()
   for _, r in ipairs(hub.rows) do r:Hide() end
   if hub.armory.layout then hub.armory.layout(wide) end

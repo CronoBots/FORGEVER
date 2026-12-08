@@ -943,6 +943,11 @@ local function makeSlot(parent, slot, side)
   b:SetScript("OnClick", function(self, button)
     if button == "RightButton" and IsAltKeyDown and IsAltKeyDown() and ns.SLOT_NAMES[self.slot] then ns:ToggleLock(self.slot); ns:RefreshHub() return end
     if IsShiftKeyDown and IsShiftKeyDown() then linkInChat(slotLink(self.slot)) return end
+    -- Pièce déjà ouverte : nouveau clic = retour à la vue armurerie
+    if hub.gearDetail and hub.selKey == "slot:" .. self.slot then
+      hub.gearDetail, hub.selKey = false, false; ns.db.armoryView = nil
+      ns:ShowHub("gear") return
+    end
     hub.selKey = "slot:" .. self.slot
     -- Vue armurerie : on repasse en vue détaillée pour montrer la pièce
     hub.gearDetail = true
@@ -1291,9 +1296,13 @@ local function raceBackdrop(parent, H, forRace)
   return clip
 end
 
+-- La page Équipement n'a pas de barre de boutons : le cadre du personnage monte à sa place
+local ARMORY_UP = 34
+-- Caractéristiques sous le personnage (comme la fiche du jeu) : vert = augmentée par un bonus, rouge = diminuée
+local ARMORY_STATS = { { 1, "Force" }, { 2, "Agilité" }, { 3, "Endurance" }, { 4, "Intelligence" }, { 5, "Esprit" } }
 local function buildArmory(f)
   local a = CreateFrame("Frame", nil, f.body)
-  a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
+  a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP + ARMORY_UP)
   a:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", -(DETAIL_W + DETAIL_GAP), 0)
   -- Cadre du personnage, taille fixe (350 × 481 au plus), centré : décor de la race sur tout le cadre, personnage,
   -- pièces de 38 px en deux colonnes, armes en bas, case d'enchantement de 19 px à côté de chaque pièce
@@ -1344,7 +1353,34 @@ local function buildArmory(f)
     pcall(self.SetFacing, self, self.facing)
   end)
   a.model = m
-  a.summary = text(a, "GameFontHighlightSmall", 11, "medium"); a.summary:SetPoint("TOP", box, "BOTTOM", 0, -4); a.summary:SetJustifyH("CENTER")
+  -- Bandeau sous le personnage : caractéristiques, puis iLvl, part du meilleur possible et pièces au meilleur
+  local st = CreateFrame("Frame", nil, a, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  st:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -6); st:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, -6); st:SetHeight(40)
+  st.bg = st:CreateTexture(nil, "BACKGROUND"); st.bg:SetAllPoints(); st.bg:SetTexture(WHITE)
+  st.bg:SetVertexColor(PANEL_RGB[1], PANEL_RGB[2], PANEL_RGB[3], 0.97)
+  st.cols = {}
+  for k = 1, 8 do
+    local c = CreateFrame("Frame", nil, st); c:SetSize(80, 36)
+    c.lbl = text(c, "GameFontNormalSmall", 11, "medium"); c.lbl:SetPoint("TOP", 0, -3); c.lbl:SetJustifyH("CENTER")
+    c.val = text(c, "GameFontHighlight", 14, "medium"); c.val:SetPoint("TOP", c.lbl, "BOTTOM", 0, -2); c.val:SetJustifyH("CENTER")
+    st.cols[k] = c
+  end
+  st.sep = st:CreateTexture(nil, "ARTWORK"); st.sep:SetTexture(WHITE); st.sep:SetWidth(1); st.sep:SetVertexColor(1, 1, 1, 0.12)
+  -- Place les colonnes : 5 caractéristiques, puis (si la place le permet) iLvl, meilleur possible, au meilleur
+  st.place = function(w)
+    local n = w >= 560 and 8 or 5
+    local cw = w / n
+    for k, c in ipairs(st.cols) do
+      c:ClearAllPoints()
+      if k <= n then c:SetWidth(cw); c:SetPoint("TOPLEFT", st, "TOPLEFT", (k - 1) * cw, -2); c:Show() else c:Hide() end
+    end
+    st.sep:ClearAllPoints()
+    if n == 8 then st.sep:SetPoint("TOPLEFT", st, "TOPLEFT", 5 * cw, -6); st.sep:SetPoint("BOTTOMLEFT", st, "BOTTOMLEFT", 5 * cw, 6); st.sep:Show() else st.sep:Hide() end
+    st.n = n
+  end
+  st.place(350)
+  a.stats = st
+  a.summary = text(a, "GameFontHighlightSmall", 11, "medium"); a.summary:SetPoint("TOP", st, "BOTTOM", 0, -4); a.summary:SetJustifyH("CENTER")
   a.halo = box:CreateTexture(nil, "BACKGROUND"); a.halo:Hide()
   a.floor = box:CreateTexture(nil, "BACKGROUND"); a.floor:Hide()
   a.backdrop = box:CreateTexture(nil, "BACKGROUND"); a.backdrop:Hide()
@@ -1380,12 +1416,13 @@ local function buildArmory(f)
   -- Vue normale (cadre de 350 px, panneau de détail à droite) ou vue armurerie (toute la largeur, noms des pièces)
   a.layout = function(wide)
     a:ClearAllPoints()
-    a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
+    a:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP + ARMORY_UP)
     a:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", wide and 0 or -(DETAIL_W + DETAIL_GAP), 0)
     -- Largeur calculée (celle du cadre n'est à jour qu'après l'affichage : elle donnait des noms trop étroits)
     local aw = wide and BODY_W or (BODY_W - DETAIL_W - DETAIL_GAP)
     box:SetWidth(wide and math.max(350, aw) or 350)
     if a.bg and a.bg.fit then pcall(a.bg.fit, wide and math.max(350, aw) or 350) end
+    if a.stats then a.stats.place(wide and math.max(350, aw) or 350) end
     m:ClearAllPoints()
     -- Le modèle occupe tout le cadre (les pièces et les noms sont au-dessus) : en le faisant tourner,
     -- l'arme et les épaules ne sont plus coupées par les bords d'une zone étroite
@@ -1515,7 +1552,31 @@ local function updateArmory()
   end
   pcall(a.model.SetPortraitZoom, a.model, a.model.zoom or 0)
   local okP, p = pcall(ns.Progress, ns)
-  if okP and p then
+  local st = a.stats
+  if st then
+    st.bg:SetVertexColor(PANEL_RGB[1], PANEL_RGB[2], PANEL_RGB[3], 0.97)
+    for k, def in ipairs(ARMORY_STATS) do
+      local c = st.cols[k]
+      c.lbl:SetText(def[2]); c.lbl:SetTextColor(1, 0.82, 0)
+      local ok, base, val, pos, neg = pcall(UnitStat, "player", def[1])
+      if ok and ns.isNum(val) then
+        c.val:SetText(tostring(math.floor(val + 0.5)))
+        if ns.isNum(neg) and neg < 0 then c.val:SetTextColor(1, 0.3, 0.3)
+        elseif ns.isNum(pos) and pos > 0 then c.val:SetTextColor(0.25, 1, 0.25)
+        else c.val:SetTextColor(1, 1, 1) end
+      else c.val:SetText("—"); c.val:SetTextColor(0.6, 0.6, 0.6) end
+    end
+    local extra = {
+      { "iLvl", okP and p and string.format("%.1f", p.ilvl or 0) or "—" },
+      { "Du meilleur", okP and p and string.format("%.0f %%", p.pct or 0) or "—" },
+      { "★ Au meilleur", tostring(nStar) },
+    }
+    for k, e in ipairs(extra) do
+      local c = st.cols[5 + k]
+      c.lbl:SetText(e[1]); c.lbl:SetTextColor(rgb(s.muted)); c.val:SetText(e[2]); c.val:SetTextColor(1, 0.82, 0)
+    end
+  end
+  if st and st.n == 8 then a.summary:SetText("") elseif okP and p then
     a.summary:SetText(string.format("iLvl %.1f  ·  %.0f %% du meilleur possible", p.ilvl or 0, p.pct or 0)
       .. (nStar > 0 and string.format("  ·  |cffffd100★ %d au meilleur|r", nStar) or ""))
     a.summary:SetTextColor(rgb(s.muted))

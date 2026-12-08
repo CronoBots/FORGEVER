@@ -47,8 +47,8 @@ local function guildEmpty()
   return "La liste de la guilde n'est pas encore chargée : ouvre une fois la fenêtre de guilde du jeu (touche J)."
 end
 local function memberSort(a, b)
-  -- En ligne d'abord, quel que soit le tri
-  if (a._on and 1 or 0) ~= (b._on and 1 or 0) then return a._on and true or false end
+  -- En ligne d'abord : seulement si le joueur le demande (bouton « En ligne d'abord »)
+  if ns.db and ns.db.gOnlineFirst and (a._on and 1 or 0) ~= (b._on and 1 or 0) then return a._on and true or false end
   local k = hub.gSort
   if k == "name" then return a._name < b._name end
   if k == "rank" then if a._rank ~= b._rank then return a._rank < b._rank end return a._name < b._name end
@@ -1476,8 +1476,10 @@ PAGE_FUNCS.guild = function()
     local showAlts = ns.db and ns.db.gShowAlts
     toolButton(x + 2, "Afficher les rerolls", 130, function()
       ns.db.gShowAlts = not ns.db.gShowAlts; ns:ShowHub("guild") end, showAlts and true or false)
+    toolButton(x + 3, "En ligne d'abord", 120, function()
+      ns.db.gOnlineFirst = not ns.db.gOnlineFirst; ns:ShowHub("guild") end, ns.db and ns.db.gOnlineFirst and true or false)
     if hub.gFilter then
-      toolButton(x + 3, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
+      toolButton(x + 4, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
     end
   elseif tab == "crafts" and hub.gCraftView == "cd" then
     -- Recharges : déplier ou replier toutes les fabrications
@@ -1557,7 +1559,7 @@ PAGE_FUNCS.guild = function()
     hub.pageSub:SetText("Ta fiche partagée avec la guilde. Sur ton personnage principal, clique sur « Définir comme principal ».")
     toolButton(x + 4, "Définir comme principal", 160, function() ns:SetMain(); ns:ShowHub("guild") end)
   else
-    hub.pageSub:SetText(({ members = "Un joueur par ligne, le personnage connecté en tête. Clic : sa fiche.",
+    hub.pageSub:SetText(({ members = "Un joueur par ligne (son personnage connecté s'il y en a un). Point vert : en ligne. Clic : sa fiche.",
       events = hub.gEvView == "avail" and "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : joueurs disponibles et rôles."
         or "Clic sur une sortie pour t'inscrire : Présent → Peut-être → Absent. Survol : qui vient.",
       specs = "Spécialisation de combat de chaque personnage (fiches de l'addon). Clic sur une spécialisation : ses personnages, en ligne d'abord.",

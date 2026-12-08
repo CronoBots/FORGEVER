@@ -13,5 +13,8 @@ for slot, b in pairs(a.slots) do
 end
 print("étoiles :", n, a.summary._text)
 check("les pièces 1res de leur emplacement ont l'étoile", same)
-check("résumé : nombre au meilleur", n == 0 or tostring(a.summary._text):find("au meilleur") ~= nil)
+local starCol = a.stats and a.stats.cols[8]
+check("résumé : nombre au meilleur", n == 0 or tostring(a.summary._text):find("au meilleur") ~= nil
+  or (a.stats.n == 8 and tostring(starCol.val._text) == tostring(n)))
+check("caractéristiques sous le personnage", a.stats and a.stats.cols[1].lbl._text == "Force" and a.stats.cols[5].lbl._text == "Esprit")
 if fails > 0 then os.exit(1) end
