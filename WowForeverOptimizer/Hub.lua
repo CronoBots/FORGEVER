@@ -102,7 +102,7 @@ local OPTION_SECTIONS = {
   { "Infobulles", { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot" } },
   { "Sacs et personnage", { "bagArrows", "charSheet", "autoEquip", "manaAdjust" } },
   { "Butin, quêtes et donjons", { "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow" } },
-  { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair", "ahAutoScan" } },
+  { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair" } },
   { "Monstres rares et trésors", { "rareAlert", "rareSound", "rareMark", "rareShare", "treasureAlert" } },
   { "Classe et métiers", { "trainerAlert", "petAlert", "cdAlert", "autoRecipes" } },
   { "Interface", { "minimap", "shareErrors" } },

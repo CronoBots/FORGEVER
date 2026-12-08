@@ -280,8 +280,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   if cmd == "" then
     ns:ToggleHub()
   elseif cmd == "hv" or cmd == "ah" then
-    if ns:IsAHOpen() then ns:ScanAH() end
-    ns:ShowHub("ah")
+    ns:ShowHub("ah") -- le scan ne part que sur le bouton « Scanner »
   elseif cmd == "guilde" or cmd == "guild" then
     ns:ShowHub("guild")
   elseif cmd == "bienvenue" or cmd == "choix" then

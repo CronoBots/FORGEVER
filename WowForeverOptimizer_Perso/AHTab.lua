@@ -51,7 +51,6 @@ local function refresh()
   panel.reag:SetText(string.format("|cffffd100Composants de tes recettes|r : %d prix sur %d, dernière mise à jour : %s.", rn, rwant, when(rt)))
   panel.status:SetText(ns.ahStatus or (busy and "Recherche en cours…" or ""))
   for _, b in ipairs(panel.buttons) do pcall(b.SetEnabled, b, not busy) end
-  pcall(panel.auto.SetChecked, panel.auto, ns:Opt("ahAutoScan") ~= false)
   -- Aperçu : meilleures améliorations et reventes
   local ups = ns:AHUpgrades()
   local lines = {}
@@ -155,13 +154,7 @@ function ns:AttachAHTab()
   local b4 = button(p, "Ouvrir dans l'addon", 150, function() ns:ShowHub("ah") end, "Page Hôtel des ventes de l'addon : améliorations, budget, marchand ou HV.")
   b4:SetPoint("LEFT", b3, "RIGHT", 8, 0)
   p.buttons = { b1, b2, b3 }
-  local auto = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate")
-  auto:SetPoint("TOPLEFT", b1, "BOTTOMLEFT", -4, -10); auto:SetSize(24, 24)
-  local al = auto:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); al:SetPoint("LEFT", auto, "RIGHT", 2, 0)
-  al:SetText("Tout mettre à jour automatiquement à l'ouverture de l'hôtel des ventes (au plus une fois par heure)")
-  auto:SetScript("OnClick", function(self) ns.db.opts.ahAutoScan = self:GetChecked() and true or false end)
-  p.auto = auto
-  p.status = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); p.status:SetPoint("TOPLEFT", auto, "BOTTOMLEFT", 4, -8)
+  p.status = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); p.status:SetPoint("TOPLEFT", b1, "BOTTOMLEFT", 0, -12)
   local ph = p:CreateFontString(nil, "OVERLAY", "GameFontNormal"); ph:SetPoint("TOPLEFT", p.status, "BOTTOMLEFT", 0, -16); ph:SetText("Aperçu")
   p.preview = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); p.preview:SetPoint("TOPLEFT", ph, "BOTTOMLEFT", 0, -6)
   p.preview:SetWidth(620); p.preview:SetJustifyH("LEFT"); p.preview:SetSpacing(4)
@@ -177,8 +170,9 @@ function ns:AttachAHTab()
 end
 
 -- Ouverture de l'hôtel des ventes : mise à jour seule si la dernière date de plus d'une heure (option)
+-- Jamais de scan automatique (demande du joueur) : uniquement les boutons « Scanner » / « Tout mettre à jour »
 function ns:AHOnOpen()
-  if ns:Opt("ahAutoScan") == false then return end
+  do return end
   local gt = (ns:AHData().t or 0)
   if time() - gt < AUTO_EVERY then return end
   C_Timer.After(1.5, function()

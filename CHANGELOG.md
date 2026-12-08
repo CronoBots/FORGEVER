@@ -1,6 +1,7 @@
 # Forever Optimizer
 
 ## 3.9.3
+- Hôtel des ventes : plus aucun scan automatique (ni à l'ouverture, ni avec /wfo hv) ; uniquement sur demande, avec les boutons « Scanner », « Tout mettre à jour » ou « Prix des composants ». L'option correspondante disparaît.
 - Détail d'une pièce : un seul conseil « À faire » (le meilleur enchantement si quelqu'un chez toi peut le faire, sinon le plus facile), avec ses composants et combien tu en as dans tes sacs et ta banque (✓ ou manquants).
 - Équipement : plus de barre de boutons (Équiper le meilleur reste au Tableau de bord) ; le personnage monte et gagne un bandeau de caractéristiques comme la fiche du jeu (Force, Agilité, Endurance, Intelligence, Esprit ; vert = augmentée), avec iLvl, part du meilleur et pièces au meilleur. Clic sur la pièce ouverte : retour à la vue armurerie.
 - Guilde › Membres : le tri (iLvl, niveau, rang, nom) s'applique à toute la liste ; « En ligne d'abord » devient un bouton au choix.

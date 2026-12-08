@@ -20,7 +20,6 @@ local LABELS = {
   { "dungeonWindow", "Fenêtre du donjon", "En donjon et en raid, une petite fenêtre avec les boss et le butin qui t'améliore (boss vaincus grisés)." },
   { "sellJunk", "Vendre les objets gris", "Chez le marchand, vend seul les objets de qualité médiocre." },
   { "autoRepair", "Réparer automatiquement", "Chez le marchand, avec les fonds de la guilde si ton rang le permet." },
-  { "ahAutoScan", "Prix de l'HV à l'ouverture", "Met à jour les prix seul en ouvrant l'hôtel des ventes (une fois par heure au plus)." },
   { "rareAlert", "Alerte de monstre rare", "Message dès qu'un rare apparaît (barres de nom, survol, cible, minimap)." },
   { "rareSound", "Son de l'alerte de rare", "Joue un son avec l'alerte." },
   { "rareMark", "Crâne sur le rare", "Pose un crâne si tu es seul, chef ou assistant du groupe." },
