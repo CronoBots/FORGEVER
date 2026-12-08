@@ -767,8 +767,9 @@ end
 function ns:BestInGame(n, key)
   n = n or 3
   key = key or self:GetProfileKey()
-  local cache = self._bestInGame
-  if cache and cache.gen == self.gen and cache.key == key and cache.n == n then return cache.res end
+  -- Cache par spé : l'avancement envoyé à la guilde se calcule pour la spé principale, le guide pour la spé active
+  local cache, ck = self._bestInGame, key .. "#" .. n
+  if cache and cache.gen == self.gen and cache[ck] then return cache[ck] end
   local idx = self:WearableIndex()
   local e = self:Equipped()
   local worn = {}
@@ -815,6 +816,7 @@ function ns:BestInGame(n, key)
     local twoH = e.links[16] and ns.TWOH_LOCS[ns.GetEquipLoc(e.links[16]) or ""]
     res[#res + 1] = { group = g, list = top, skipped = allLocked or (g.key == "oh" and twoH) or nil }
   end
-  self._bestInGame = { gen = self.gen, key = key, n = n, res = res }
+  if not (cache and cache.gen == self.gen) then cache = { gen = self.gen }; self._bestInGame = cache end
+  cache[ck] = res
   return res
 end

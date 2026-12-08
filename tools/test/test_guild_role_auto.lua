@@ -42,7 +42,7 @@ ns:ShowHub("guild")
 local labels = {}
 for _, bt in ipairs(hub.toolButtons) do if bt:IsShown() then labels[#labels + 1] = bt.text:GetText() end end
 print("  barre :", table.concat(labels, " | "))
-check("barre : seulement « Définir comme principal »", #labels == 1 and labels[1] == "Définir comme principal")
+check("barre : plus de bouton « Définir comme principal » (principal choisi seul)", #labels == 0)
 local msRow, osRow
 for _, r in ipairs(ns._GuildTabList("me")) do
   if r.title == "Spé principale (MS)" then msRow = r end

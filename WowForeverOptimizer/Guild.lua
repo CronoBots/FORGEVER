@@ -179,6 +179,25 @@ function ns.RoleOfSpec(spec, active)
   end
   return "D"
 end
+-- Profil de l'addon d'une spé de fiche : nom de profil (« Farouche (chat) », « Restauration ») ou nom d'arbre choisi
+-- dans « Ma fiche » (« Combat farouche ») ; un arbre seul prend la spé active quand elle est dans cet arbre (ours,
+-- deux mains…), sinon le profil de l'arbre
+function ns.ProfileKeyOfSpec(class, spec, activeKey)
+  if not (ns.isStr(spec) and spec ~= "") then return nil end
+  local cinfo = ns.CLASSES[class or ""]
+  if not cinfo then return nil end
+  for k, p in pairs(ns.PROFILES) do
+    if p.class == class and ns.SpecOnly(p.name) == spec then return k end
+  end
+  for i, n in ipairs(ns.CLASS_SPECS[class] or {}) do
+    if n == spec then
+      local tree = ns._TreeOfKey
+      if activeKey and tree and tree(activeKey) == i then return activeKey end
+      return cinfo.tabs[i]
+    end
+  end
+  return nil
+end
 -- Rôle d'un personnage : celui de sa spé principale (sinon de sa spé active) ; à défaut, celui reçu
 function ns.CharRole(m)
   if type(m) ~= "table" then return "D" end
@@ -659,8 +678,21 @@ function ns:UpdateMyRecord()
     rec.ms = rec.specs[1] or rec.specs[active]
     rec.os = rec.dual and rec.specs[2] or nil
   end
-  local ok, p = pcall(self.Progress, self)
-  if ok and p then rec.ilvl, rec.pct = p.ilvl, p.pct end
+  -- Avancement de l'équipement : celui de la spé principale (le rôle montré à la guilde). Dans la spé secondaire
+  -- (un druide soigneur passé en chat…), le meilleur des deux : l'équipement porté mesuré pour la MS, ou la valeur
+  -- gardée la dernière fois que tu jouais ta MS (son équipement est alors dans tes sacs)
+  local activeKey = self:GetProfileKey()
+  local msKey = ns.ProfileKeyOfSpec(class, rec.ms, activeKey) or activeKey
+  local tree = ns._TreeOfKey
+  local inMS = msKey == activeKey or (tree and tree(msKey) ~= nil and tree(msKey) == tree(activeKey))
+  local ok, p = pcall(self.Progress, self, msKey)
+  if ok and p then
+    rec.ilvl = p.ilvl
+    -- Valeur gardée spé par spé (mesurée quand la spé était jouée)
+    rec.pctBy = type(rec.pctBy) == "table" and rec.pctBy or {}
+    if inMS then rec.pct = p.pct; rec.pctBy[msKey] = math.floor(p.pct * 10 + 0.5) / 10
+    else rec.pct = math.max(p.pct, tonumber(rec.pctBy[msKey]) or 0) end
+  end
   -- Rôle : celui de la MS (et celui de l'OS, affiché dans « Ma fiche »)
   rec.role = ns.RoleOfSpec(rec.ms or rec.specs[active], rec.spec) or rec.role or DEFAULT_ROLE[class] or "D"
   rec.roleOS = rec.os and ns.RoleOfSpec(rec.os, rec.spec) or nil
@@ -698,11 +730,13 @@ function ns:UpdateMyRecord()
   rec.weeks = trimWeeks(rec.weeks) or {}
   rec.avail = rec.weeks[ns.WeekKey(0)] or ZERO21
   rec.t = time()
-  -- Principal du compte dans cette guilde : le premier personnage arrivé au niveau maximum (sauf choix à la main)
+  -- Principal du compte dans cette guilde : le premier personnage arrivé au niveau maximum, toujours choisi seul
+  -- (l'ancien bouton « Définir comme principal » est retiré, son choix aussi)
   self.db.mains = self.db.mains or {}
+  self.db.mainsManual = nil
   if g then
     local auto = self:AutoMain(g)
-    if not (self.db.mainsManual and self.db.mainsManual[g]) and auto then self.db.mains[g] = auto end
+    if auto then self.db.mains[g] = auto end
     if not self.db.mains[g] then self.db.mains[g] = key end
   end
   return rec
@@ -1714,15 +1748,6 @@ function ns:AutoMain(g)
     end
   end
   return best
-end
-function ns:SetMain()
-  local g = guildName(); if not g then return end
-  self.db.mains = self.db.mains or {}
-  self.db.mainsManual = self.db.mainsManual or {}
-  self.db.mainsManual[g] = true
-  self.db.mains[g] = me()
-  ns.Print(ns.ShortName(me()) .. " est maintenant ton personnage principal ; tes autres personnages de la guilde sont ses rerolls.")
-  self:UpdateMyRecord(); self:GuildBroadcastMe(1)
 end
 -- Case cliquée dans la semaine « key » (date du lundi ; la semaine en cours sans précision)
 function ns:ToggleAvail(i, key)

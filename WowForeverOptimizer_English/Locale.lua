@@ -1213,6 +1213,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Ta double spé"] = "Your dual spec",
   ["Ta fiche partagée avec la guilde. Sur ton personnage principal, clique sur « Définir comme principal"] = "Your sheet shared with the guild. On your main character, click \"Set as main",
   ["Ta fiche partagée avec la guilde. Ton rôle suit ta spé principale (MS). Sur ton main : « Définir comme principal"] = "Your sheet shared with the guild. Your role follows your main spec (MS). On your main: “Set as main",
+  ["Ta fiche partagée avec la guilde. Ton rôle suit ta spé principale (MS). Ton personnage principal est choisi seul : le premier arrivé au niveau 60"] = "Your sheet shared with the guild. Your role follows your main spec (MS). Your main character is picked automatically: the first one to reach level 60",
   ["Ta liste est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter"] = "Your list is empty. Right-click an item (Upgrades, Search, Dungeons) to add it",
   ["Ta note pour la guilde (60 caractères"] = "Your note for the guild (60 characters",
   ["Ta part"] = "Your share",

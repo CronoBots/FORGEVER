@@ -112,8 +112,9 @@ end
 ---------------------------------------------------------------------------
 -- Progression : score porté, score possible en jeu, historique jour après jour
 ---------------------------------------------------------------------------
-function ns:EquippedScore()
-  local key = self:GetProfileKey()
+-- key : spé pour laquelle compter (par défaut la spé active)
+function ns:EquippedScore(key)
+  key = key or self:GetProfileKey()
   local e = self:Equipped()
   local s = 0
   for slot = 1, 18 do
@@ -124,10 +125,12 @@ function ns:EquippedScore()
   return s
 end
 
-function ns:Progress()
-  local cur = self:EquippedScore()
+-- key : spé pour laquelle mesurer l'avancement (par défaut la spé active ; la fiche de guilde passe la spé principale)
+function ns:Progress(key)
+  key = key or self:GetProfileKey()
+  local cur = self:EquippedScore(key)
   local gain, slotsTotal, slotsBest = 0, 0, 0
-  local res = self:BestInGame(1)
+  local res = self:BestInGame(1, key)
   -- Meilleure main droite à deux mains : la main gauche n'est plus portée, son gain ne s'ajoute pas
   local mhTwoH = false
   for _, r in ipairs(res) do

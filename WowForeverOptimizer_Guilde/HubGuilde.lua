@@ -1701,8 +1701,7 @@ PAGE_FUNCS.guild = function()
     -- (rôle : plus de choix à la main, il suit la spé principale)
   end
   if tab == "me" then
-    hub.pageSub:SetText("Ta fiche partagée avec la guilde. Ton rôle suit ta spé principale (MS). Sur ton main : « Définir comme principal ».")
-    toolButton(x + 1, "Définir comme principal", 160, function() ns:SetMain(); ns:ShowHub("guild") end)
+    hub.pageSub:SetText("Ta fiche partagée avec la guilde. Ton rôle suit ta spé principale (MS). Ton personnage principal est choisi seul : le premier arrivé au niveau 60.")
   else
     hub.pageSub:SetText(({ members = "Un joueur par ligne (son personnage connecté s'il y en a un). Point vert : en ligne. Clic : sa fiche.",
       events = hub.gEvView == "avail" and "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : joueurs disponibles et rôles."
