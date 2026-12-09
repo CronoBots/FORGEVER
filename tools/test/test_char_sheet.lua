@@ -1,6 +1,7 @@
 -- Fiche du personnage du jeu (demandé le 09/12/2026) : plus de niveau d'objet, de « +X % » ni de flèche verte sur
--- les pièces ; la case d'enchantement à côté de chaque pièce, comme sur la page Équipement de FORGEVER, centrée et en
--- couleur (vert : le meilleur, or : mieux possible, rouge : il en manque un, avec ce qu'il faut poser et sa recette)
+-- les pièces ; la case d'enchantement à côté de chaque pièce. Dessin du 10/12/2026 (capture à l'appui) : en bas de la
+-- pièce, à 4 px ; enchantement posé : image officielle (icône de son sort), contour bleu ; manquant : « + » doré,
+-- contour sombre ; ce qu'il faut poser et sa recette au survol
 dofile("tools/test/test_drakotan.lua")
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
@@ -10,6 +11,12 @@ local proto = getmetatable(UIParent)
 rawset(proto, "SetPoint", function(self, p, rel, rp, x, y) rawset(self, "_pt", { p, rel, rp, x, y }); return self end)
 rawset(proto, "SetColorTexture", function(self, r, g, b) rawset(self, "_rgb", { r, g, b }) end)
 rawset(proto, "SetDesaturated", function(self, v) rawset(self, "_desat", v and true or false) end)
+rawset(proto, "SetTexture", function(self, t) rawset(self, "_tex", t) end)
+-- Icônes : celle d'un sort et celle d'un objet se distinguent
+C_Spell = C_Spell or {}
+C_Spell.GetSpellTexture = function(id) return "sort:" .. tostring(id) end
+C_Item = C_Item or {}
+C_Item.GetItemIconByID = function(id) return "objet:" .. tostring(id) end
 
 local NAMES = {
   [1] = "CharacterHeadSlot", [2] = "CharacterNeckSlot", [3] = "CharacterShoulderSlot", [15] = "CharacterBackSlot",
@@ -41,19 +48,21 @@ for _, x in ipairs(ns:EnchantAdvice()) do adv[x.slot] = x end
 local chest = CharacterChestSlot.WFOEnchBox
 check("torse enchanté : case avec l'icône de l'enchantement", chest:IsShown() and chest.icon._shown and not chest.plus._shown
   and type(chest.title) == "string" and chest.title ~= "" and not chest.icon._desat)
-local C = ns.ENCH_BOX_COLORS
+local C = ns.ENCH_SHEET_EDGES
 local function edgeIs(box, c) local e = box.edge._rgb; return e and e[1] == c[1] and e[2] == c[2] and e[3] == c[3] end
-check("torse : contour vert (le meilleur) ou or (mieux possible)", (adv[5].status == "better" and chest.state == "better" and edgeIs(chest, C.better))
-  or (adv[5].status ~= "better" and chest.state == "best" and edgeIs(chest, C.best)))
+check("torse enchanté : contour bleu", edgeIs(chest, C.on) and (chest.state == "best" or chest.state == "better"))
+local en = ns.EnchantByEffect(ns.GetEnchantID(EQUIPPED[5]))
+check("torse : image officielle de l'enchantement (icône de son sort " .. tostring(en and en.spell) .. ")",
+  en and chest.icon._tex == "sort:" .. en.spell)
 local missing, missOk, recipeOk, lastMissing = 0, true, true, nil
 for slot, n in pairs(NAMES) do
   local x = adv[slot]
   local box = _G[n].WFOEnchBox
   if x and x.status == "missing" then
     missing = missing + 1; lastMissing = box
-    -- Ce qu'il faut poser, en gris (ou « + » si son icône est inconnue), dans un contour rouge
-    local look = (box.icon._shown and box.icon._desat and not box.plus._shown) or (box.plus._shown and not box.icon._shown)
-    if not (box:IsShown() and look and box.state == "missing" and edgeIs(box, C.missing) and box.title:find("^Sans ")) then missOk = false end
+    -- « + » doré dans un contour sombre (ce qu'il faut poser : au survol)
+    local look = box.plus._shown and not box.icon._shown
+    if not (box:IsShown() and look and box.state == "missing" and edgeIs(box, C.off) and box.title:find("^Sans ")) then missOk = false end
     -- Survol : l'enchantement à poser, sa recette et comment l'avoir
     local pick = ns:EnchantPick(x)
     if not (box.sub and box.sub:find("À poser : ", 1, true) and box.sub:find(ns:EnchantName(pick), 1, true)) then recipeOk = false end
@@ -61,7 +70,7 @@ for slot, n in pairs(NAMES) do
     if r and not box.sub:find("Recette : ", 1, true) then recipeOk = false end
   end
 end
-check("enchantement utile manquant : case rouge (" .. missing .. " pièces)", missing > 0 and missOk)
+check("enchantement utile manquant : « + » doré, contour sombre (" .. missing .. " pièces)", missing > 0 and missOk)
 check("enchantement manquant : quoi poser et sa recette au survol", missing > 0 and recipeOk)
 print("  exemple :", lastMissing and lastMissing.title, lastMissing and lastMissing.sub)
 check("bijou (rien à poser) : pas de case", adv[13] == nil and not CharacterTrinket0Slot.WFOEnchBox:IsShown())
@@ -69,10 +78,10 @@ check("total sous le personnage sans « (E) »", ns.avgText._text:find(missing .
   and not ns.avgText._text:find("(E)", 1, true))
 
 -- Case tournée vers le personnage : à droite des pièces de gauche, à gauche des pièces de droite, au-dessus des armes
-local function side(n) local pt = _G[n].WFOEnchBox._pt; return pt and pt[1] .. ">" .. pt[3] end
-check("case de la tête à droite de la pièce, centrée", side("CharacterHeadSlot") == "LEFT>RIGHT")
-check("case des pieds à gauche de la pièce, centrée", side("CharacterFeetSlot") == "RIGHT>LEFT")
-check("case de l'arme au-dessus de la pièce", side("CharacterMainHandSlot") == "BOTTOM>TOP")
+local function side(n) local pt = _G[n].WFOEnchBox._pt; return pt and pt[1] .. ">" .. pt[3] .. ":" .. tostring(pt[4]) end
+check("case de la tête à droite de la pièce, en bas, à 4 px", side("CharacterHeadSlot") == "BOTTOMLEFT>BOTTOMRIGHT:4")
+check("case des pieds à gauche de la pièce, en bas, à 4 px", side("CharacterFeetSlot") == "BOTTOMRIGHT>BOTTOMLEFT:-4")
+check("case de l'arme au-dessus de la pièce", side("CharacterMainHandSlot") == "BOTTOM>TOP:0")
 
 -- Survol : nom de l'enchantement ; clic : FORGEVER ouvert sur la pièce
 local lines = {}
@@ -105,4 +114,4 @@ ns.BestInGame = realBest
 local info = ns:EnchantBoxInfo(5, EQUIPPED[5], adv[5])
 check("page Équipement : même enchantement pour le torse", info and info.title == chest.title and info.icon ~= nil and info.state == chest.state)
 
-if fails > 0 then print("ÉCHEC " .. fails .. " vérification(s)") else print("OK fiche du personnage : cases d'enchantement en couleur, avec la recette") end
+if fails > 0 then print("ÉCHEC " .. fails .. " vérification(s)") else print("OK fiche du personnage : cases d'enchantement (image officielle, « + » doré), avec la recette") end

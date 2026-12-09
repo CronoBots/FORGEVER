@@ -112,9 +112,12 @@ local BOTTOM_ROW = { [16] = true, [17] = true, [18] = true }
 -- la page Équipement de FORGEVER. Plus de niveau d'objet ni de pourcentage sur l'icône (demandé le 09/12/2026 : la
 -- fiche restait chargée), ni de flèche verte (elle faisait penser à une amélioration dans les sacs) ; le détail est
 -- dans l'infobulle et dans FORGEVER.
--- Case d'enchantement : 20 px, centrée à hauteur de la pièce, un peu à l'écart de son cadre doré ; contour de 2 px à
--- la couleur de son état (vert : le meilleur, or : mieux possible, rouge : il en manque un).
-local BOX, BOX_GAP = 20, 7
+-- Case d'enchantement (dessin demandé le 10/12/2026, capture à l'appui) : 18 px, en bas de la pièce, à 4 px de son
+-- cadre ; fond sombre et contour fin. Enchantement posé : son image officielle (icône de son sort), contour bleu ;
+-- enchantement utile manquant : « + » doré. Le détail (mieux possible, quoi poser, recette) est au survol.
+local BOX, BOX_GAP = 18, 4
+local EDGE_ON, EDGE_OFF = { 0.25, 0.55, 1 }, { 0.28, 0.25, 0.20 }
+ns.ENCH_SHEET_EDGES = { on = EDGE_ON, off = EDGE_OFF }
 local function slotMarks(button, slot)
   if button.WFOLock then return end
   -- Alt + clic droit : verrouiller / libérer l'emplacement
@@ -131,17 +134,17 @@ local function slotMarks(button, slot)
   e:SetSize(BOX, BOX)
   e:SetFrameLevel((button:GetFrameLevel() or 1) + 6)
   e.edge = e:CreateTexture(nil, "BACKGROUND", nil, 0)
-  e.edge:SetPoint("TOPLEFT", -2, 2); e.edge:SetPoint("BOTTOMRIGHT", 2, -2)
-  e.edge:SetColorTexture(0.28, 0.25, 0.20, 1)
+  e.edge:SetPoint("TOPLEFT", -1, 1); e.edge:SetPoint("BOTTOMRIGHT", 1, -1)
+  e.edge:SetColorTexture(EDGE_OFF[1], EDGE_OFF[2], EDGE_OFF[3], 0.9)
   local bg = e:CreateTexture(nil, "BACKGROUND", nil, 1)
   bg:SetAllPoints(); bg:SetColorTexture(0.06, 0.07, 0.09, 1)
   e.icon = e:CreateTexture(nil, "ARTWORK")
   e.icon:SetAllPoints(); e.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  e.plus = ns.TrFS(e:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
-  e.plus:SetPoint("CENTER", 0, 1); e.plus:SetText("+")
-  if RIGHT_COLUMN[slot] then e:SetPoint("RIGHT", button, "LEFT", -BOX_GAP, 0)
+  e.plus = ns.TrFS(e:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+  e.plus:SetPoint("CENTER", 0, 1); e.plus:SetText("+"); e.plus:SetTextColor(0.85, 0.7, 0.35)
+  if RIGHT_COLUMN[slot] then e:SetPoint("BOTTOMRIGHT", button, "BOTTOMLEFT", -BOX_GAP, 0)
   elseif BOTTOM_ROW[slot] then e:SetPoint("BOTTOM", button, "TOP", 0, BOX_GAP)
-  else e:SetPoint("LEFT", button, "RIGHT", BOX_GAP, 0) end
+  else e:SetPoint("BOTTOMLEFT", button, "BOTTOMRIGHT", BOX_GAP, 0) end
   e:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     ns.TrAdd(GameTooltip, self.title or "", 1, 1, 1)
@@ -213,23 +216,22 @@ function ns:UpdateCharacterSheet()
       if enabled and link then local okR, rr = pcall(self.SlotRank, self, link); rank1 = okR and rr == 1 end
       local bis = computed and enabled and link and (rank1 or (not pct and not locked)) and ns.SLOT_NAMES[slot]
       if bis then button.WFOStar:Show() else button.WFOStar:Hide() end
-      -- Case d'enchantement : l'enchantement posé (contour vert, ou or s'il existe mieux) ; s'il en manque un utile,
-      -- contour rouge et, en gris, l'icône de ce qu'il faut poser (« + » si son icône est inconnue)
+      -- Case d'enchantement : l'image officielle de l'enchantement posé (contour bleu), ou « + » doré s'il en manque
+      -- un utile ; ce qu'il faut poser, sa recette, ou ce qui serait mieux : au survol
       local box = button.WFOEnchBox
       local okB, info = false, nil
       if enabled and link then okB, info = pcall(self.EnchantBoxInfo, self, slot, link, advice[slot]) end
       if okB and info then
         local missing = info.state == "missing"
         if missing then toEnchant = toEnchant + 1 end
-        if info.icon then
-          box.icon:SetTexture(info.icon); box.icon:SetDesaturated(missing); box.icon:SetAlpha(missing and 0.55 or 1)
+        local c = missing and EDGE_OFF or EDGE_ON
+        if not missing and info.icon then
+          box.icon:SetTexture(info.icon); box.icon:SetDesaturated(false); box.icon:SetAlpha(1)
           box.icon:Show(); box.plus:Hide()
         else
           box.icon:Hide(); box.plus:Show()
         end
-        local c = ns.ENCH_BOX_COLORS[info.state] or ns.ENCH_BOX_COLORS.best
-        box.edge:SetColorTexture(c[1], c[2], c[3], 1)
-        box.plus:SetTextColor(c[1], c[2], c[3])
+        box.edge:SetColorTexture(c[1], c[2], c[3], 0.9)
         box.state = info.state
         box.title, box.sub = info.title, info.sub
         box:Show()

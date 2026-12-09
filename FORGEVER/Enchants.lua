@@ -183,12 +183,14 @@ function ns:EnchantPick(x)
   return ((okH and bestEasy) or not x.easy) and x.best or x.easy
 end
 
+-- Image officielle d'un enchantement : l'icône de son sort (celle du jeu) ; à défaut, celle de son objet (formule,
+-- parchemin, renfort)
 local function enchIcon(en)
-  local itemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
-  if en and en.item and itemIcon then local ok, ic = pcall(itemIcon, en.item); if ok and ic then return ic end end
-  if en and en.spell and C_Spell and C_Spell.GetSpellTexture then
+  if en and en.spell and en.spell > 0 and C_Spell and C_Spell.GetSpellTexture then
     local ok, ic = pcall(C_Spell.GetSpellTexture, en.spell); if ok and ic then return ic end
   end
+  local itemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+  if en and en.item and itemIcon then local ok, ic = pcall(itemIcon, en.item); if ok and ic then return ic end end
 end
 
 -- Lignes « quoi poser et comment l'avoir » : nom et effet, recette (formule d'enchantement ou patron du renfort),
