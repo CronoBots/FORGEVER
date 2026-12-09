@@ -26,6 +26,7 @@ ns.UPDATE_NOTES = {
       { g = 3, t = "Interface anglaise complète", d = "Plus aucun texte en français quand ton jeu est en anglais." },
       { g = 4, t = "Spés coupées", d = "Les spés longues (« Maîtrise des bê… ») arrivent maintenant en entier chez les autres membres." },
       { g = 4, t = "Cooldowns sur le bon personnage", d = "Un personnage n'affiche plus les cooldowns d'un autre personnage du même prénom." },
+      { g = 4, t = "Banque de guilde vide", d = "Un membre resté sur une ancienne version ne peut plus vider la banque chez toute la guilde." },
       { g = 4, t = "Menus déroulants", d = "Ils se referment d'un clic ailleurs ou avec Échap." },
     },
     en = {
@@ -51,6 +52,7 @@ ns.UPDATE_NOTES = {
       { g = 3, t = "Complete English interface", d = "No French text left when your game is in English." },
       { g = 4, t = "Cut-off specs", d = "Long specs (\"Beast Maste…\") now reach other members in full." },
       { g = 4, t = "Cooldowns on the right character", d = "A character no longer shows the cooldowns of another character with the same first name." },
+      { g = 4, t = "Empty guild bank", d = "A member still on an old version can no longer empty the bank for the whole guild." },
       { g = 4, t = "Drop-down menus", d = "They close when you click elsewhere or press Escape." },
     },
   },

@@ -120,6 +120,12 @@ ns.GBANK_SLOTS = SLOTS
 -- rend des cases vides (c'est ce qui effaçait la banque : « 0/98 cases »).
 local loadedTabs, askedTab = {}, nil
 
+-- Copie « vide » : aucun objet et 0 or. C'est ce que lit une version de l'addon antérieure à la 3.9.4 quand elle
+-- lit la banque avant la réponse du jeu ; une vraie banque de guilde a presque toujours de l'or. Une telle copie ne
+-- remplace jamais une banque connue (ni à la lecture, ni à la réception d'un autre membre).
+local function blank(c) return type(c) == "table" and next(c.items or {}) == nil and (tonumber(c.money) or 0) <= 0 end
+ns._GuildBankBlank = blank
+
 -- Numéro de l'objet d'une case quand le jeu n'a pas encore son lien : l'infobulle de la case
 -- (C_TooltipInfo.GetGuildBankItem, documentée dans le client Forever)
 local function tipItemId(tab, slot)
@@ -146,7 +152,8 @@ function ns:ReadGuildBankContents()
   local tabs = GetNumGuildBankTabs() or 0
   local names, layout, seen = {}, {}, {}
   local old = self:GBank().contents["Banque de guilde"]
-  local oldLayout = old and not old.who and old.layout or {}
+  -- (dernier contenu connu, lu par toi ou reçu d'un autre membre)
+  local oldLayout = old and old.layout or {}
   local pending = 0
   for tab = 1, tabs do
     local okT, name, icon, viewable = pcall(GetGuildBankTabInfo, tab)
@@ -198,10 +205,14 @@ function ns:ReadGuildBankContents()
     self._gbRetry = true
     C_Timer.After(1.5, function() ns._gbRetry = nil; if ns._GuildBankOpen() then pcall(ns.ReadGuildBankContents, ns) end end)
   end
+  local money = GetGuildBankMoney and tonumber(GetGuildBankMoney()) or 0
+  -- Rien de neuf du jeu (aucun onglet reçu, 0 or), ou lecture vide alors qu'on connaît la banque : la réponse du jeu
+  -- n'est pas encore arrivée, rien n'est remplacé ni envoyé
+  if old and ((money <= 0 and next(loadedTabs) == nil) or (blank({ items = items, money = money }) and not blank(old))) then return end
   local b = self:GBank()
   -- (« by » : ton nom, pour afficher qui a fait la dernière mise à jour ; « who » reste vide = copie lue par toi)
   local okN, by = pcall(ns.PlayerFullName, ns)
-  b.contents["Banque de guilde"] = { items = items, money = GetGuildBankMoney and GetGuildBankMoney() or 0, t = time(), tabs = names,
+  b.contents["Banque de guilde"] = { items = items, money = money, t = time(), tabs = names,
     layout = layout, by = okN and ns.isStr(by) and by or nil }
   -- Partagé avec la guilde : chacun voit le contenu vu en dernier par n'importe quel membre
   self:ShareGuildBank()
@@ -261,7 +272,7 @@ end
 -- (depuis « since »)
 function ns:GuildBankResend(since, known)
   local c = self:GBank().contents["Banque de guilde"]
-  if not c or c.who or (c.t or 0) <= time() - 7 * 86400 or not ns._guildSend then return end
+  if not c or c.who or blank(c) or (c.t or 0) <= time() - 7 * 86400 or not ns._guildSend then return end
   if known and known >= (c.t or 0) then return end
   if since and ns.GuildHeardSince and ns.GuildHeardSince("K", "bank", c.t, since) then return end
   sendContents(c)
@@ -270,7 +281,7 @@ end
 -- Rangement incomplet (un message d'onglet perdu) : 0, pour qu'il soit renvoyé.
 function ns:GuildBankKnownTime()
   local c = self.db and self:GBank().contents["Banque de guilde"]
-  if not c then return 0 end
+  if not c or blank(c) then return 0 end
   for _, L in ipairs(c.layout or {}) do if L.missing then return 0 end end
   return math.floor(c.t or 0)
 end
@@ -279,16 +290,23 @@ function ns:GuildBankMessage(sender, payload)
   local t, money, list = strsplit("^", payload)
   t, money = tonumber(t), tonumber(money)
   if not (t and money and list) or t > time() + 600 or t < time() - 60 * 86400 or money < 0 or money > 1e12 then return end
-  if ns.GuildHeard then ns.GuildHeard("K", "bank", t) end
   local b = self:GBank()
   local cur = b.contents["Banque de guilde"]
-  if cur and (cur.t or 0) >= t then return end
   local items, n = {}, 0
   for id, c in list:gmatch("(%d+):(%d+)") do
     id, c = tonumber(id), tonumber(c)
     n = n + 1
     if n > MAX_IDS then break end
     if id > 0 and id < 10000000 and c > 0 and c < 1000000 then items[id] = c end
+  end
+  local new = { items = items, money = math.floor(money) }
+  -- (une copie vide ne compte pas comme « renvoyée » : les autres membres renvoient quand même la vraie)
+  if ns.GuildHeard and not blank(new) then ns.GuildHeard("K", "bank", t) end
+  if cur then
+    -- Copie vide (version ancienne qui a lu trop tôt) : la banque connue est gardée
+    if blank(new) and not blank(cur) then return end
+    -- Plus ancienne que la nôtre : ignorée, sauf si la nôtre est une copie vide
+    if (cur.t or 0) >= t and not (blank(cur) and not blank(new)) then return end
   end
   b.contents["Banque de guilde"] = { items = items, money = math.floor(money), t = t, who = ns.GuildClean and ns.GuildClean(sender, 60) or sender }
 end

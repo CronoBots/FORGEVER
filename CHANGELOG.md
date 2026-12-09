@@ -32,6 +32,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 ### Corrections
 - **Spés coupées.** Les spés longues (« Maîtrise des bê… ») arrivent maintenant en entier chez les autres membres.
 - **Cooldowns sur le bon personnage.** Un personnage n'affiche plus les cooldowns d'un autre personnage du même prénom.
+- **Banque de guilde vide.** Un membre resté sur une ancienne version ne peut plus vider la banque chez toute la guilde.
 - **Menus déroulants.** Ils se referment d'un clic ailleurs ou avec Échap.
 
 ## 3.9.4

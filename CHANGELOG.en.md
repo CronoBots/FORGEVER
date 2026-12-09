@@ -32,6 +32,7 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 ### Fixes
 - **Cut-off specs.** Long specs ("Beast Maste…") now reach other members in full.
 - **Cooldowns on the right character.** A character no longer shows the cooldowns of another character with the same first name.
+- **Empty guild bank.** A member still on an old version can no longer empty the bank for the whole guild.
 - **Drop-down menus.** They close when you click elsewhere or press Escape.
 
 ## 3.9.4
