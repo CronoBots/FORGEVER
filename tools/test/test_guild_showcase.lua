@@ -37,16 +37,16 @@ end
 
 -- Membres connectés avec l'addon : mort-vivant femme, tauren homme, trolle (dans ton groupe)
 local now = time()
-local function P(name, class, race, sex, gear)
-  return "1~P~" .. table.concat({ name, class, race, 60, "Spé", "D", "60.0", "80", "", "000000000",
+local function P(name, class, race, sex, gear, spec)
+  return "1~P~" .. table.concat({ name, class, race, 60, spec or "Spé", "D", "60.0", "80", "", "000000000",
     string.rep("0", 21), "", now, "3.9.4", "", "", gear, "", "", "", "", "", "-", sex }, "^")
 end
 ns = LoadAddon("WowForeverOptimizer")
 FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
-for _, m in ipairs({ { "Glaras-Hurlesang", "PRIEST", "Scourge", "3" }, { "Tauri-Hurlesang", "WARRIOR", "Tauren", "2" },
+for _, m in ipairs({ { "Glaras-Hurlesang", "PRIEST", "Scourge", "3" }, { "Tauri-Hurlesang", "WARRIOR", "Tauren", "2", "Armes (Fureur)" },
   { "Mira-Hurlesang", "MAGE", "Troll", "3" } }) do
   table.insert(GUILD_ROSTER, { m[1], "Membre", 3, 60, "", "", "", "", true, 0, m[2] })
-  ns:OnGuildMessage("WFOG", P(m[1], m[2], m[3], m[4], "1001.0,1002.0,,,1005.0"), "GUILD", m[1])
+  ns:OnGuildMessage("WFOG", P(m[1], m[2], m[3], m[4], "1001.0,1002.0,,,1005.0", m[5]), "GUILD", m[1])
 end
 UNITS.party1 = { race = 8, sex = 3, name = "Mira" }
 CLOCK = CLOCK + 30
@@ -69,6 +69,19 @@ check("même sexe que toi, hors groupe : ta silhouette tauren (race 6) avec son 
 check("aperçu signalé « Approximatif »", tauri.flag:GetText() == "Approximatif")
 check("autre sexe, personne de sa race près de toi : portrait", glaras.mode == "portrait" and glaras.icon._shown and not glaras.ms._shown
   and glaras.note:GetText():find("près de toi", 1, true) ~= nil)
+check("formulation neutre (« ce personnage », pas « il »)", glaras.note:GetText() == "En 3D quand ce personnage est près de toi")
+
+-- Retouches d'après la capture du 09/12 (cases étroites)
+local W = WFOHubFrame
+check("pas de liste ni de barre de défilement sous la vitrine", not W.scroll._shown)
+check("sous-titre court, avec le nombre de connectés", W.pageSub:GetText():find("^4 connectés avec l'addon%. ") ~= nil
+  and #W.pageSub:GetText() < 110)
+check("spé sans sa variante, niveau d'objet sur sa ligne", tauri.sub:GetText() == "Armes" and tauri.lvl:GetText() == "iLvl 60.0")
+local okFrame = true
+for _, c in ipairs({ me, tauri, mira }) do
+  if not (c.msH > 0 and c.msH <= c.textW * 2.4 + 1 and c.msBottom < 72) then okFrame = false end
+end
+check("scène pas plus haute que 2,4 × sa largeur, posée sur le bloc du nom", okFrame)
 local lines = {}
 local addLine = GameTooltip.AddLine
 GameTooltip.AddLine = function(self, t, ...) lines[#lines + 1] = t; return addLine(self, t, ...) end

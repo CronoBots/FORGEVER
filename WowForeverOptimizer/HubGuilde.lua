@@ -348,6 +348,7 @@ ns._VerNewer = verNewer
 -- un aperçu signalé : ton personnage dans sa race avec son équipement (même sexe que toi), ou un joueur proche de
 -- sa race et de son sexe avec son équipement ; sinon son portrait de race avec l'emblème de sa classe.
 local SHOW_COLS, SHOW_ROWS = 6, 2
+local showN = 0 -- connectés avec l'addon (sous-titre de l'onglet)
 local SHOW_N = SHOW_COLS * SHOW_ROWS
 -- Comment montrer ce membre : "me", "unit" (son vrai personnage), "approx" (ta silhouette dans sa race), "borrow"
 -- (un joueur proche de sa race et de son sexe) ou "portrait" ; puis l'unité dessinée et la race imposée
@@ -404,14 +405,16 @@ local function raceIcon(rec)
   return ok and atlas or nil
 end
 local SHOW_TIP = {
-  unit = "Son vrai personnage : il est près de toi (groupe, cible ou nom affiché).",
-  approx = "Aperçu : sa race et son équipement, sur ta silhouette. Son vrai visage s'affiche quand il est près de toi.",
-  borrow = "Aperçu : sa race, son sexe et son équipement, sur un personnage proche. Son vrai visage s'affiche quand il est près de toi.",
-  portrait = "En 3D quand il est près de toi, ou quand un personnage de sa race et de son sexe l'est (le jeu ne sait pas changer le sexe d'un aperçu).",
+  unit = "Son vrai personnage, près de toi (groupe, cible ou nom affiché).",
+  approx = "Aperçu : sa race et son équipement, sur ta silhouette. Son vrai visage s'affiche quand ce personnage est près de toi.",
+  borrow = "Aperçu : sa race, son sexe et son équipement, sur un personnage proche. Son vrai visage s'affiche quand ce personnage est près de toi.",
+  portrait = "En 3D quand ce personnage est près de toi, ou quand un autre de sa race et de son sexe l'est (le jeu ne sait pas changer le sexe d'un aperçu).",
 }
+-- Bloc du bas de chaque case : nom, spé, niveau d'objet, zone
+local SHOW_TEXT_H = 72
 local function buildShowcase()
   local f = CreateFrame("Frame", nil, hub.body)
-  f:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -16, 4)
+  f:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -2, 4)
   f.foot = text(f, "GameFontHighlightSmall", 11); f.foot:SetPoint("BOTTOMLEFT", 2, 0); f.foot:SetPoint("RIGHT", -2, 0)
   f.foot:SetJustifyH("LEFT"); f.foot:SetWordWrap(true); f.foot:SetTextColor(0.6, 0.6, 0.65)
   f.cells = {}
@@ -424,21 +427,23 @@ local function buildShowcase()
     c.ms = ns.NewModelScene(c, function() if c.who then openSheet(c.who) end end)
     if c.ms then
       c.ms:SetFrameLevel(c.deco:GetFrameLevel() + 6)
-      c.ms:SetPoint("TOPLEFT", 4, -4); c.ms:SetPoint("BOTTOMRIGHT", -4, 52)
+      c.ms:SetPoint("TOPLEFT", 4, -4); c.ms:SetPoint("BOTTOMRIGHT", -4, SHOW_TEXT_H) -- (reposée par layoutShowcase)
       pcall(c.ms.HookScript, c.ms, "OnEnter", function() c:GetScript("OnEnter")(c) end)
       pcall(c.ms.HookScript, c.ms, "OnLeave", function() GameTooltip:Hide() end)
     end
-    c.actor, c.dressKey, c.who, c.zoneText = false, false, false, false
+    c.actor, c.dressKey, c.who, c.zoneText, c.textW, c.msBottom, c.msH = false, false, false, false, 0, 0, 0
     -- Portrait (membre que le jeu ne peut pas montrer en 3D) : visage de sa race et emblème de sa classe
     c.top = CreateFrame("Frame", nil, c); c.top:SetAllPoints(); c.top:SetFrameLevel(c.deco:GetFrameLevel() + 7)
     c.icon = c.top:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(88, 88); c.icon:SetPoint("CENTER", 0, 30); c.icon:Hide()
     c.badge = c.top:CreateTexture(nil, "OVERLAY"); c.badge:SetSize(30, 30); c.badge:SetPoint("BOTTOMRIGHT", c.icon, "BOTTOMRIGHT", 8, -8); c.badge:Hide()
     c.note = text(c.top, "GameFontHighlightSmall", 10); c.note:SetPoint("TOP", c.icon, "BOTTOM", 0, -14)
-    c.note:SetJustifyH("CENTER"); c.note:SetTextColor(0.55, 0.55, 0.6)
+    c.note:SetJustifyH("CENTER"); c.note:SetWordWrap(true); c.note:SetTextColor(0.55, 0.55, 0.6)
     -- « Approximatif » en haut : ce n'est pas son vrai visage
     c.flag = text(c.top, "GameFontHighlightSmall", 10); c.flag:SetPoint("TOPRIGHT", -8, -7); c.flag:SetTextColor(0.62, 0.62, 0.66)
-    c.name = text(c.top, "GameFontNormal", 13, "medium"); c.name:SetPoint("BOTTOM", 0, 36); c.name:SetWordWrap(false)
-    c.sub = text(c.top, "GameFontHighlightSmall", 11); c.sub:SetPoint("BOTTOM", 0, 21); c.sub:SetWordWrap(false)
+    -- Nom, spé, niveau (d'objet), zone : une ligne chacun, pour ne rien couper dans une case étroite
+    c.name = text(c.top, "GameFontNormal", 13, "medium"); c.name:SetPoint("BOTTOM", 0, 50); c.name:SetWordWrap(false)
+    c.sub = text(c.top, "GameFontHighlightSmall", 11); c.sub:SetPoint("BOTTOM", 0, 35); c.sub:SetWordWrap(false)
+    c.lvl = text(c.top, "GameFontHighlightSmall", 11); c.lvl:SetPoint("BOTTOM", 0, 21); c.lvl:SetWordWrap(false); c.lvl:SetTextColor(0.78, 0.78, 0.82)
     c.zone = text(c.top, "GameFontHighlightSmall", 10); c.zone:SetPoint("BOTTOM", 0, 8); c.zone:SetWordWrap(false); c.zone:SetTextColor(0.55, 0.55, 0.6)
     c:SetScript("OnClick", function(self) if self.who then openSheet(self.who) end end)
     c:SetScript("OnEnter", function(self)
@@ -457,18 +462,37 @@ local function buildShowcase()
 end
 -- Grandes cases quand il y a peu de monde (une rangée), deux rangées au-delà de 6
 local function layoutShowcase(f, n)
-  local W = f:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W - 16 end
+  local W = f:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W - 2 end
   local H = f:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 480 end
   H = H - 22 -- ligne du bas (connectés sans l'addon)
   local rows = n > SHOW_COLS and 2 or 1
   local cols = math.max(1, math.ceil(n / rows))
   local cw = math.floor(math.min(W / cols, rows == 1 and 230 or W / cols))
   local ch = math.floor(H / rows)
+  -- Scène du personnage : dans la cabine d'essayage du jeu, il occupe environ 60 % de la hauteur de la scène,
+  -- centré. Scène au plus 2,4 fois plus haute que large (au-delà, ses épaules sortent d'une case étroite),
+  -- descendue pour que ses pieds touchent presque le nom ; case pas plus haute que la scène.
+  local cellW, maxH = cw - 6, ch - 6
+  local mw = cellW - 8
+  local mh = math.floor(math.min(mw * 2.4, (maxH - 4 - SHOW_TEXT_H) / 0.8))
+  local bottom = math.max(4, SHOW_TEXT_H + 6 - math.floor(mh * 0.21))
+  mh = math.max(40, math.min(mh, maxH - 4 - bottom))
+  local cellH = math.min(maxH, bottom + mh + 12)
+  -- Une seule rangée : cases au milieu de la place libre
+  local x0 = math.max(0, math.floor((W - cols * cw) / 2))
+  local y0 = rows == 1 and math.max(0, math.floor((H - cellH - 6) / 2)) or 0
   for i, c in ipairs(f.cells) do
     local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
-    c:ClearAllPoints(); c:SetSize(cw - 8, ch - 8); c:SetPoint("TOPLEFT", f, "TOPLEFT", col * cw, -row * ch)
-    c.name:SetWidth(cw - 16); c.sub:SetWidth(cw - 16); c.zone:SetWidth(cw - 16); c.note:SetWidth(cw - 24)
-    if c.deco.fit then pcall(c.deco.fit, cw - 8) end
+    c:ClearAllPoints(); c:SetSize(cellW, cellH); c:SetPoint("TOPLEFT", f, "TOPLEFT", x0 + col * cw, -y0 - row * ch)
+    local tw = cellW - 8
+    c.name:SetWidth(tw); c.sub:SetWidth(tw); c.lvl:SetWidth(tw); c.zone:SetWidth(tw); c.note:SetWidth(cellW - 16)
+    c.textW = tw
+    if c.ms then
+      c.ms:ClearAllPoints()
+      c.ms:SetPoint("BOTTOMLEFT", 4, bottom); c.ms:SetPoint("BOTTOMRIGHT", -4, bottom); c.ms:SetHeight(mh)
+    end
+    c.msBottom, c.msH = bottom, mh
+    if c.deco.fit then pcall(c.deco.fit, cellW) end
     local big = math.min(110, math.floor(cw * 0.5))
     c.icon:SetSize(big, big)
   end
@@ -508,9 +532,19 @@ local function showShowcase()
       c.who = n
       c.deco.setRace(m.race or "Human")
       c.line:SetColorTexture(cc[1], cc[2], cc[3], 0.9)
-      c.name:SetText(ns.ShortName(n)); c.name:SetTextColor(cc[1], cc[2], cc[3])
+      -- Nom trop long pour la case : « Prénom N. » (le nom entier est dans l'infobulle)
+      local full = ns.ShortName(n)
+      c.name:SetText(full); c.name:SetTextColor(cc[1], cc[2], cc[3])
+      local nw = c.name:GetStringWidth()
+      if ns.isNum(nw) and c.textW > 0 and nw > c.textW then
+        local first, last = full:match("^(%S+)%s+(%S)")
+        if first then c.name:SetText(first .. " " .. last .. ".") end
+      end
+      -- Spé sans sa variante entre parenthèses (« Assassinat (Mutilation) » → « Assassinat »)
       local spec = ns.SpecOnly(m.spec) or className(m.class)
-      c.sub:SetText(string.format("%s%s · iLvl %.1f", (m.level or 60) < 60 and ("niv. " .. m.level .. " · ") or "", spec or "", m.ilvl or 0))
+      if ns.isStr(spec) then spec = spec:gsub("%s*%b()", "") end
+      c.sub:SetText(spec or "")
+      c.lvl:SetText(string.format("%siLvl %.1f", (m.level or 60) < 60 and ("niv. " .. m.level .. " · ") or "", m.ilvl or 0))
       c.zoneText = ns.isStr(r.zone) and r.zone ~= "" and r.zone or false
       c.zone:SetText(c.zoneText or "")
       if mode ~= "portrait" and not (c.ms and dressCell(c, n, m, mode, unit, raceID)) then mode = "portrait" end
@@ -523,7 +557,7 @@ local function showShowcase()
         if not shown then c.icon:SetTexture(classIcon(m.class)) end
         c.icon:Show()
         c.badge:SetTexture(classIcon(m.class)); c.badge:SetShown(shown and true or false)
-        c.note:SetText("En 3D quand il est\nprès de toi"); c.note:Show()
+        c.note:SetText("En 3D quand ce personnage est près de toi"); c.note:Show()
         c.flag:SetText("")
       else
         c.icon:Hide(); c.badge:Hide(); c.note:Hide()
@@ -545,7 +579,10 @@ ns._ShowcaseWho = showcaseWho
 GUILD_TABS.showcase = function()
   local n = showShowcase()
   if n == 0 then return {}, "Personne de connecté avec l'addon pour l'instant. Les membres apparaissent ici dès qu'ils se connectent." end
-  return {}, nil
+  -- Pas de liste sous la vitrine : sa barre de défilement (poignée vide en haut à droite) est cachée
+  for _, r in ipairs(hub.rows) do r:Hide() end
+  hub.free:SetText(""); hub.scroll:Hide()
+  return {}, "BOARD"
 end
 -- Un membre arrive près de toi (nom affiché, groupe, cible) : la vitrine ouverte le montre tel qu'il est
 do
@@ -2003,6 +2040,7 @@ PAGE_FUNCS.guild = function()
     end
   elseif tab == "showcase" then
     local who = showcaseWho()
+    showN = #who
     local pages = math.max(1, math.ceil(#who / SHOW_N))
     if pages > 1 then
       local pg = math.min(hub.gShowPage or 1, pages)
@@ -2028,7 +2066,8 @@ PAGE_FUNCS.guild = function()
       classes = hub.gRole and "Membres ayant choisi ce rôle dans « Ma fiche ». Clic sur une classe : ses personnages."
         or "Personnages par classe. Clic sur une classe : ses personnages, en ligne d'abord.",
       tasks = "Tâches publiées par les officiers. Clic sur une tâche : indiquer ta contribution.",
-      showcase = "Les membres connectés avec l'addon. Près de toi : leur vrai personnage ; sinon un aperçu de leur race et de leur équipement. Clic : sa fiche.",
+      showcase = showN > 0 and (showN .. (showN > 1 and " connectés avec l'addon" or " connecté avec l'addon")
+        .. ". Près de toi, leur vrai personnage ; sinon un aperçu. Clic : sa fiche.") or "Les membres connectés avec l'addon, en 3D.",
       bank = ({ grid = "Cases et onglets comme dans le jeu. Maj + clic sur un objet : lien. La recherche estompe les autres objets.",
         log = "Dépôts et retraits, du plus récent au plus ancien. Lu dans le journal du jeu à chaque ouverture de la banque.",
         members = "Ce que chacun a déposé et retiré. Clic sur un membre : ses opérations." })[bankView()]
