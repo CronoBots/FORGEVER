@@ -10,6 +10,7 @@
 - **Améliorations : les BiS par emplacement.** La page montre, pour ta spé (ou une autre spé de ta classe), les 5 meilleurs objets de chaque emplacement, notés « BiS 1 » à « BiS 5 » (même rang que l'infobulle), et ta pièce portée juste dessous si elle n'en fait pas partie, avec son rang et l'écart au BiS 1. La vue « Pour moi » et le bouton « Voir plus » sont retirés. La pastille d'Améliorations compte tes pièces portées hors des 5 BiS. « Voir les BiS » d'une pièce (page Équipement) n'affiche que son emplacement.
 - **Menus déroulants.** Le choix de la spé ou de l'emplacement se referme d'un clic ailleurs, avec Échap et à la fermeture de la fenêtre : ouvert sans rien choisir, il restait affiché par-dessus le jeu. Il prend aussi la largeur de son plus long choix.
 - **Guilde : pastille sur « Cooldown ».** Le menu de la guilde affiche à côté de « Cooldown » le nombre de temps de recharge prêts chez les artisans avec l'addon (transmutations, étoffes, tamis à sel…), le même compte que la page.
+- **Banque de guilde : « Contenu » et « Historique » seulement.** L'historique est séparé en deux parties, « Dépôts » et « Retraits » (objets, or, réparations), avec leur nombre. Le contenu indique toujours, sous le titre, la date et l'heure de la dernière mise à jour et le membre qui l'a faite. La vue « Par membre » est retirée.
 
 ## 3.9.4
 - **Important : après cette mise à jour, quitte et relance complètement le jeu (un /reload ne suffit pas : la liste des fichiers de l'addon a changé).**

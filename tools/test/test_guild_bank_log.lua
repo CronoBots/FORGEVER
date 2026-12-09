@@ -91,39 +91,47 @@ check("banque fermée : plus aucune demande", #CALLS == 0)
 -- 4) Historique : ligne d'info, jour par jour, opérations colorées
 ns:ShowHub("guild")
 local hub = WFOHubFrame
-hub.gtab, hub.gbView, hub.query = "bank", "log", nil
+hub.gtab, hub.gbView, hub.gbPart, hub.query = "bank", "log", "dep", nil
 local list = ns._GuildTabList("bank")
-check("en tête : le journal (lu le…, nombre d'opérations)", list[1].title == "Journal de la banque" and list[1].sub:find("5 opérations", 1, true) ~= nil)
+check("en tête : le journal (lu le…, nombre de dépôts)", list[1].title == "Journal de la banque" and list[1].sub:find("3 dépôts", 1, true) ~= nil)
 local heads = {}
 for _, d in ipairs(list) do if d.header then heads[#heads + 1] = d.header end end
 print("  jours :", table.concat(heads, " | "))
 check("regroupé par jour, le plus récent d'abord", heads[1] == "Aujourd'hui" or heads[1] == "Hier")
-local dep, wd
-for _, d in ipairs(list) do
-  if d.id == 13446 and d.right == "+×5" then dep = d end
-  if d.id == 13446 and d.right == "-×2" then wd = d end
+local function signs(l)
+  local s = {}
+  for _, d in ipairs(l) do if d.right and d.title ~= "Journal de la banque" then s[d.right:sub(1, 1)] = true end end
+  return s
 end
+local dep, wd, repair
+for _, d in ipairs(list) do if d.id == 13446 and d.right == "+×5" then dep = d end end
+check("dépôts : que des dépôts (signe +)", signs(list)["+"] and not signs(list)["-"])
+hub.gbPart = "wd"
+local wdList = ns._GuildTabList("bank")
+for _, d in ipairs(wdList) do
+  if d.id == 13446 and d.right == "-×2" then wd = d end
+  if d.sub and d.sub:find("Réparation", 1, true) then repair = d end
+end
+check("retraits : que des retraits (signe -), réparation comprise", signs(wdList)["-"] and not signs(wdList)["+"] and repair ~= nil
+  and wdList[1].sub:find("2 retraits", 1, true) ~= nil)
 check("dépôt et retrait : signe, couleur et heure approchée", dep and wd and dep.rightColor[2] > 0.9 and wd.rightColor[1] > 0.9
   and dep.right2:find("^vers %d+ h$") ~= nil)
 check("un seul onglet nommé ou plusieurs : l'onglet est indiqué", dep.sub:find("Consommables", 1, true) ~= nil)
+check("pas de « Dépôt » / « Retrait » répété sur chaque ligne", not dep.sub:find("Dépôt", 1, true) and not wd.sub:find("Retrait", 1, true))
 
--- 5) Par membre : clic → ses opérations, avec un bouton pour revenir à tout le monde
+-- 5) Deux onglets seulement (« Contenu », « Historique ») ; l'historique en deux parties : dépôts et retraits
+hub.gbPart = "dep"
+ns:ShowHub("guild")
+local function tb(label)
+  for _, bt in ipairs(hub.toolButtons) do if bt:IsShown() and bt.text:GetText() == label then return bt end end
+end
+check("onglets « Contenu » et « Historique », plus de « Par membre »", tb("Contenu") and tb("Historique") and tb("Par membre") == nil)
+check("parties « Dépôts (3) » et « Retraits (2) », dépôts en cours", tb("Dépôts (3)") and tb("Retraits (2)") and tb("Dépôts (3)").active
+  and tb("Dépôts (3)").style == "secondary")
+tb("Retraits (2)"):GetScript("OnClick")(tb("Retraits (2)"))
+check("clic sur « Retraits » : retraits affichés", hub.gbPart == "wd" and hub.pageSub:GetText():find("^Retraits") ~= nil)
 hub.gbView = "members"
-list = ns._GuildTabList("bank")
-local thr
-for _, d in ipairs(list) do if d.title == "Thrallia" then thr = d end end
-check("bilan de Thrallia", thr and thr.sub:find("Retraits : 2 objets", 1, true) ~= nil and thr.onClick ~= nil)
-thr.onClick()
-check("clic : historique de Thrallia seulement", hub.gbView == "log" and hub.gbWho ~= nil)
-list = ns._GuildTabList("bank")
-local others = 0
-for _, d in ipairs(list) do if d.sub and d.right and not d.sub:find("^Thrallia") and d.title ~= "Journal de la banque" then others = others + 1 end end
-check("aucune opération d'un autre membre", others == 0)
-local back
-for _, bt in ipairs(hub.toolButtons) do if bt:IsShown() and bt.text:GetText() == "× Thrallia" then back = bt end end
-check("bouton « × Thrallia » dans la barre", back ~= nil)
-back:GetScript("OnClick")(back)
-check("retour à tout le monde", not hub.gbWho)
+check("ancienne vue « Par membre » : historique", ns._BankView() == "log")
 
 -- 6) Quadrillage : un seul onglet → pas de bouton d'onglet ; cases occupées ; derniers mouvements
 c = b.contents["Banque de guilde"]

@@ -1562,9 +1562,12 @@ local function slotItem(L, slot)
   if ns.isStr(v) then id, cnt = v:match("^(%d+):(%d+)$") end
   return tonumber(id), tonumber(cnt)
 end
+-- Dernière mise à jour du contenu : quand et par qui (copie reçue d'un membre, ou lue par toi)
 local function bankSeen(c)
-  return "Vu le " .. date("%d/%m à %H:%M", c.t or 0) .. " par " .. (c.who and ns.ShortName(c.who) or "toi")
+  local by = c.who and ns.ShortName(c.who) or (ns.isStr(c.by) and (ns.ShortName(c.by) .. " (toi)")) or "toi"
+  return "Mis à jour le " .. date("%d/%m à %H:%M", c.t or 0) .. " par " .. by
 end
+ns._BankSeen = bankSeen
 
 local function buildBankGrid()
   local f = CreateFrame("Frame", nil, hub.body)
@@ -1630,7 +1633,7 @@ local function buildBankGrid()
     l:SetWidth(GB_W - 4); l:SetWordWrap(false)
     f.recent[i] = l
   end
-  f.more = flatButton(f, "Tout l'historique ›", 140, 24, function() hub.gbView, hub.gbWho = "log", false; resetScroll(); ns:ShowHub("guild") end)
+  f.more = flatButton(f, "Tout l'historique ›", 140, 24, function() hub.gbView = "log"; resetScroll(); ns:ShowHub("guild") end)
   f.more:SetPoint("TOPRIGHT", f, "TOPLEFT", GB_W, -y + 4)
   return f
 end
@@ -1672,7 +1675,7 @@ local function showBankGrid(c, q)
   local used = 0
   if open then for slot = 1, #f.cells do if slotItem(L, slot) then used = used + 1 end end end
   f.title:SetText(L and L.name or "Banque de guilde"); f.title:SetTextColor(rgb(a))
-  f.info:SetText((open and (used .. "/" .. #f.cells .. " cases · ") or "") .. bankSeen(c) .. " · " .. ns.MoneyText(c.money or 0))
+  f.info:SetText((open and (used .. "/" .. #f.cells .. " cases · ") or "") .. ns.MoneyText(c.money or 0))
   f.info:SetTextColor(rgb(s.muted))
   local hits = 0
   for slot, cell in ipairs(f.cells) do
@@ -1732,7 +1735,7 @@ local function bankByCategory(b, q, list)
       merged[id] = m
     end
     list[#list + 1] = { title = src, quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_10_Blue",
-      sub = "Vu le " .. date("%d/%m à %H:%M", c.t or 0) .. " par " .. (c.who and ns.ShortName(c.who) or "toi")
+      sub = bankSeen(c)
         , tip = "Mise à jour à chaque ouverture de la banque par un membre qui a l'addon.", right = ns.MoneyText(c.money or 0) }
   end
   local ids = {}
@@ -1782,8 +1785,8 @@ local function bankByCategory(b, q, list)
   return list, BANK_NOT_SEEN
 end
 
--- Banque de guilde : contenu (liste dans l'ordre des cases, ou quadrillage comme dans le jeu), historique des dépôts
--- et retraits, bilan par membre
+-- Banque de guilde : contenu (liste dans l'ordre des cases, ou quadrillage comme dans le jeu) et historique, en deux
+-- parties : dépôts et retraits
 -- Vue de la banque : quadrillage par défaut, ou la dernière disposition choisie (gardée d'une session à l'autre)
 -- Rangement des cases inconnu (banque lue par une ancienne version de l'addon) : pas de quadrillage possible,
 -- la liste est montrée à la place
@@ -1793,25 +1796,54 @@ local function bankHasLayout()
 end
 local function bankView()
   local v = hub.gbView
-  if v == nil or v == "content" then v = (ns.db and ns.db.gbLayout == "list") and "list" or "grid" end
+  if v == "members" then v = "log" end -- (ancienne vue « Par membre », retirée)
+  if v ~= "log" and v ~= "grid" and v ~= "list" then v = (ns.db and ns.db.gbLayout == "list") and "list" or "grid" end
   if v == "grid" and not bankHasLayout() then v = "list" end
   return v
 end
 ns._BankView = bankView
 
--- Journal : quand il a été lu, combien d'opérations sont gardées, depuis quand
-local function logInfoRow(b)
-  local first = b.log[1] and b.log[1].t
+-- Journal : dépôts d'un côté ; retraits (objets, or, réparations, achats d'onglet) de l'autre ; les déplacements
+-- d'un onglet à l'autre ne sont ni l'un ni l'autre
+local function logPart(e)
+  if e.kind == "deposit" or e.kind == "depositSummary" then return "dep" end
+  if e.kind == "move" then return nil end
+  return "wd"
+end
+local function bankPart() return hub.gbPart == "wd" and "wd" or "dep" end
+local function logCounts(b)
+  local n = { dep = 0, wd = 0 }
+  for _, e in ipairs(b.log or {}) do local k = logPart(e); if k then n[k] = n[k] + 1 end end
+  return n
+end
+-- Quand le journal a été lu, combien d'opérations de cette partie sont gardées, depuis quand
+local function logInfoRow(b, part, n)
+  local first
+  for _, e in ipairs(b.log) do if logPart(e) == part then first = e.t; break end end
+  local word = part == "wd" and "retrait" or "dépôt"
   return { title = "Journal de la banque", quality = 1, icon = "Interface\\Icons\\INV_Misc_Book_09",
     sub = (b.logT and ("Lu le " .. date("%d/%m à %H:%M", b.logT)) or "Lu à l'ouverture de la banque")
-      .. " · " .. #b.log .. " opération" .. (#b.log > 1 and "s" or "") .. (first and (" depuis le " .. date("%d/%m", first)) or ""),
+      .. " · " .. n .. " " .. word .. (n > 1 and "s" or "") .. (first and (" depuis le " .. date("%d/%m", first)) or ""),
     tip = { "Journal de la banque de guilde", "Lu à chaque ouverture de la banque de guilde. Le jeu ne garde que les 25 dernières opérations de chaque onglet : l'addon les conserve toutes." } }
 end
-local function logEmptyText(b)
+local function logEmptyText(b, part)
   if not b.logT then
     return "Journal pas encore lu : ouvre la banque de guilde chez le banquier, l'addon lit son journal et le garde (le jeu ne conserve que les 25 dernières opérations de chaque onglet)."
   end
-  return "Aucun dépôt ni retrait dans le journal de la banque (lu le " .. date("%d/%m à %H:%M", b.logT) .. ")."
+  return (part == "wd" and "Aucun retrait" or "Aucun dépôt") .. " dans le journal de la banque (lu le " .. date("%d/%m à %H:%M", b.logT) .. ")."
+end
+
+-- Sous-titre : pour le contenu, l'heure de la dernière mise à jour et qui l'a faite, toujours ; pour l'historique,
+-- la partie montrée
+local function bankSub()
+  if bankView() == "log" then
+    return bankPart() == "wd"
+      and "Retraits (objets, or, réparations), du plus récent au plus ancien. Lus dans le journal du jeu à chaque ouverture de la banque."
+      or "Dépôts (objets et or), du plus récent au plus ancien. Lus dans le journal du jeu à chaque ouverture de la banque."
+  end
+  local c = ns:GBank().contents["Banque de guilde"]
+  if not c then return "Contenu de la banque de guilde. Tes sacs et ta banque personnelle restent privés." end
+  return bankSeen(c) .. ". " .. (bankView() == "grid" and "Maj + clic sur un objet : lien." or "À chaque ouverture de la banque par un membre avec l'addon.")
 end
 
 GUILD_TABS.bank = function()
@@ -1870,52 +1902,41 @@ GUILD_TABS.bank = function()
       end
     end
     return list, BANK_NOT_SEEN
-  elseif view == "members" then
-    local totals = ns:GuildBankTotals()
-    if #totals > 0 then list[#list + 1] = logInfoRow(b) end
-    for _, r in ipairs(totals) do
-      if q == "" or ns.Fold(r.who):find(q, 1, true) then
-        list[#list + 1] = { title = ns.ShortName(r.who), quality = 1, icon = "Interface\\Icons\\INV_Misc_Coin_02",
-          titleColor = classColor(memberClass(ns.GuildFullName and ns.GuildFullName(r.who) or r.who)),
-          sub = string.format("Dépôts : %d objet%s, %s · Retraits : %d objet%s, %s", r.depItems, r.depItems > 1 and "s" or "", ns.MoneyText(r.depMoney), r.wdItems, r.wdItems > 1 and "s" or "", ns.MoneyText(r.wdMoney)),
-          right = r.last > 0 and date("%d/%m", r.last) or "", right2 = "dernière opération",
-          tip = "Clic : ses opérations", onClick = function() hub.gbView, hub.gbWho = "log", r.who; resetScroll(); ns:ShowHub("guild") end }
-      end
-    end
-    return list, logEmptyText(b)
   end
-  -- Historique : jour par jour, le plus récent en haut. Heure approchée : le jeu donne « il y a N heures ».
+  -- Historique : dépôts ou retraits, jour par jour, le plus récent en haut. Heure approchée : le jeu donne
+  -- « il y a N heures ».
+  local part = bankPart()
   local names = {}
   for i, L in ipairs(c and c.layout or {}) do names[i] = L.name end
   local function tabLabel(t) return t and (names[t] or ("Onglet " .. t)) or nil end
-  local who = hub.gbWho
   local today, yest = date("%d/%m/%Y"), date("%d/%m/%Y", time() - 86400)
   local lastDay, shown = nil, 0
-  if #b.log > 0 then list[#list + 1] = logInfoRow(b) end
+  local n = logCounts(b)[part]
+  if n > 0 then list[#list + 1] = logInfoRow(b, part, n) end
   for i = #b.log, 1, -1 do
     local e = b.log[i]
     local what = e.money and ns.MoneyText(e.money) or ((e.item and (itemName(e.item) or ("objet " .. e.item)) or "?") .. " ×" .. (e.qty or 1))
-    if (not who or e.who == who) and (q == "" or ns.Fold((e.who or "") .. " " .. what):find(q, 1, true)) then
+    if logPart(e) == part and (q == "" or ns.Fold((e.who or "") .. " " .. what):find(q, 1, true)) then
       local day = date("%d/%m/%Y", e.t or 0)
       if day ~= lastDay then
         lastDay = day
         list[#list + 1] = { header = day == today and "Aujourd'hui" or day == yest and "Hier" or date("%d/%m/%Y", e.t or 0) }
       end
-      local dep = e.kind == "deposit" or e.kind == "depositSummary"
-      local where
-      if e.kind == "move" then where = (tabLabel(e.tab) or "?") .. " → " .. (tabLabel(e.tab2) or "?")
-      elseif not e.money and #names > 1 then where = tabLabel(e.tab) end
+      local dep = part == "dep"
+      local where = (not e.money and #names > 1) and tabLabel(e.tab) or nil
+      -- Genre seulement s'il apprend quelque chose (réparation, achat d'onglet), pas « Dépôt » sur chaque ligne
+      local kind = (e.kind ~= "deposit" and e.kind ~= "depositSummary" and e.kind ~= "withdraw") and ns.GBANK_KINDS[e.kind] or nil
       list[#list + 1] = { id = e.item, title = (not e.item) and what or nil, quality = 1,
         icon = e.money and "Interface\\Icons\\INV_Misc_Coin_01" or nil,
-        sub = ns.ShortName(e.who or "?") .. " · " .. (ns.GBANK_KINDS[e.kind] or e.kind or "?") .. (where and (" · " .. where) or ""),
-        right = ((e.kind == "move") and "" or (dep and "+" or "-")) .. (e.money and ns.MoneyText(e.money) or ("×" .. (e.qty or 1))),
-        rightColor = (e.kind == "move") and { 0.75, 0.75, 0.75 } or (dep and { 0.3, 1, 0.4 } or { 1, 0.45, 0.45 }),
+        sub = ns.ShortName(e.who or "?") .. (kind and (" · " .. kind) or "") .. (where and (" · " .. where) or ""),
+        right = (dep and "+" or "-") .. (e.money and ns.MoneyText(e.money) or ("×" .. (e.qty or 1))),
+        rightColor = dep and { 0.3, 1, 0.4 } or { 1, 0.45, 0.45 },
         right2 = "vers " .. date("%H", e.t or 0) .. " h" }
       shown = shown + 1
       if shown >= 300 then break end
     end
   end
-  return list, logEmptyText(b)
+  return list, logEmptyText(b, part)
 end
 
 PAGE_FUNCS.guild = function()
@@ -2015,27 +2036,30 @@ PAGE_FUNCS.guild = function()
       editPopup("WFO_GUILD_TASK", "Nouvelle tâche : ce qu'il faut faire et l'objectif\nEx. : Farmer [Lotus noir] 40  (maj-clic sur un objet pour le lier)", function(t) ns:GuildCreateTask(t) end)
     end) end
   elseif tab == "bank" then
-    -- Onglets : contenu, historique, bilan par membre ; puis, pour le contenu, le choix encadré
-    -- « Quadrillage » (comme la fenêtre du jeu, par défaut) ou « Liste », bien visible et retenu
+    -- Deux onglets : « Contenu » et « Historique ». Sous le contenu, le choix encadré « Quadrillage » (comme la
+    -- fenêtre du jeu, par défaut) ou « Liste », retenu ; sous l'historique, « Dépôts » ou « Retraits »
     local cur = bankView()
     local content = cur == "grid" or cur == "list"
-    for i, v in ipairs({ { "content", "Contenu" }, { "log", "Historique" }, { "members", "Par membre" } }) do
+    for i, v in ipairs({ { "content", "Contenu" }, { "log", "Historique" } }) do
       toolButton(x + i, v[2], 80, function()
-        hub.gbView, hub.gbWho = v[1], false
+        hub.gbView = v[1]
         resetScroll(); ns:ShowHub("guild") end, (v[1] == "content" and content) or cur == v[1])
-    end
-    -- Historique d'un seul membre (clic dans « Par membre ») : bouton pour revenir à tout le monde
-    if cur == "log" and hub.gbWho then
-      toolButton(x + 4, "× " .. ns.ShortName(hub.gbWho), 110, function() hub.gbWho = false; resetScroll(); ns:ShowHub("guild") end, true, "secondary")
     end
     if content then
       local canGrid = bankHasLayout()
       for i, v in ipairs({ { "grid", "Quadrillage" }, { "list", "Liste" } }) do
-        local bt = toolButton(x + 3 + i, v[2], 90, function()
+        local bt = toolButton(x + 2 + i, v[2], 90, function()
           hub.gbView = v[1]
           if ns.db then ns.db.gbLayout = (v[1] == "list") and "list" or nil end
           resetScroll(); ns:ShowHub("guild") end, cur == v[1], "secondary")
         if v[1] == "grid" and not canGrid then bt:SetUsable(false) end
+      end
+    else
+      local n, part = logCounts(ns:GBank()), bankPart()
+      for i, v in ipairs({ { "dep", "Dépôts" }, { "wd", "Retraits" } }) do
+        toolButton(x + 2 + i, v[2] .. " (" .. n[v[1]] .. ")", 100, function()
+          hub.gbPart = v[1]
+          resetScroll(); ns:ShowHub("guild") end, part == v[1], "secondary")
       end
     end
   elseif tab == "showcase" then
@@ -2068,10 +2092,7 @@ PAGE_FUNCS.guild = function()
       tasks = "Tâches publiées par les officiers. Clic sur une tâche : indiquer ta contribution.",
       showcase = showN > 0 and (showN .. (showN > 1 and " connectés avec l'addon" or " connecté avec l'addon")
         .. ". Près de toi, leur vrai personnage ; sinon un aperçu. Clic : sa fiche.") or "Les membres connectés avec l'addon, en 3D.",
-      bank = ({ grid = "Cases et onglets comme dans le jeu. Maj + clic sur un objet : lien. La recherche estompe les autres objets.",
-        log = "Dépôts et retraits, du plus récent au plus ancien. Lu dans le journal du jeu à chaque ouverture de la banque.",
-        members = "Ce que chacun a déposé et retiré. Clic sur un membre : ses opérations." })[bankView()]
-        or "Contenu de la banque de guilde. Tes sacs et ta banque personnelle restent privés." })[tab] or "")
+      bank = bankSub() })[tab] or "")
   end
   if not GUILD_TABS[tab] then hub.gtab, tab = "overview", "overview" end
   local fn = (tab == "events" and hub.gEvView == "avail") and GUILD_TABS.avail

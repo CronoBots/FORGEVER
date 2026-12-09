@@ -12,6 +12,7 @@ The French changelog (CHANGELOG.md) has the full details. Each version published
 - **Upgrades: BiS per slot.** For your spec (or another spec of your class), the page shows the 5 best items of each slot, labelled "BiS 1" to "BiS 5" (same rank as the tooltip), and your worn piece right below if it is not among them, with its rank and how far it is from BiS 1. The "For me" view and the "See more" button are gone. The Upgrades badge counts your worn pieces outside the top 5. "See the BiS" on a piece (Equipment page) shows only its slot.
 - **Drop-down menus.** The spec or slot choice closes with a click elsewhere, with Escape and when the window closes: opened without picking anything, it stayed on screen over the game. It also widens to fit its longest choice.
 - **Guild: badge on "Cooldown".** The guild menu shows next to "Cooldown" how many crafting cooldowns are ready among members with the addon (transmutes, cloths, salt shaker…), the same count as the page.
+- **Guild bank: just "Contents" and "History".** The history is split in two parts, "Deposits" and "Withdrawals" (items, gold, repairs), with their count. The contents always show, under the title, the date and time of the last update and the member who made it. The "By member" view is removed.
 
 ## 3.9.4
 - **Important: after this update, fully exit and restart the game (a /reload is not enough: the addon's file list changed).**

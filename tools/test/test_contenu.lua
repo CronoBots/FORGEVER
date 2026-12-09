@@ -77,8 +77,8 @@ check(tot[1].who == "Ami" and tot[1].depItems == 5 and tot[1].depMoney == 50000,
 -- Onglet Banque de la guilde
 ns:ShowHub("guild")
 WFOHubFrame.gtab = "bank"
-for _, v in ipairs({ "log", "list", "members" }) do
-  WFOHubFrame.gbView = v
+for _, v in ipairs({ "log", "list", "wd" }) do
+  WFOHubFrame.gbView, WFOHubFrame.gbPart = v == "wd" and "log" or v, v == "wd" and "wd" or "dep"
   local ok = pcall(ns.ShowHub, ns, "guild")
   local n = 0
   for _, r in ipairs(WFOHubFrame.rows or {}) do if r._shown and not r.isHead then n = n + 1 end end

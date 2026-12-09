@@ -121,7 +121,12 @@ hub.gtab, hub.gbView, hub.query = "bank", "list", nil
 local list = ns._GuildTabList("bank")
 local ids = {}
 for _, d in ipairs(list) do if d.id then ids[#ids + 1] = d.id end end
-check("première ligne : la banque (heure, or)", list[1].title == "Banque de guilde" and list[1].sub:find("^Vu le") ~= nil)
+print("  mise à jour :", list[1].sub)
+check("première ligne : la banque (mise à jour : quand et par qui, or)", list[1].title == "Banque de guilde"
+  and list[1].sub:find("^Mis à jour le %d%d/%d%d à %d%d:%d%d par ") ~= nil)
+ns:ShowHub("guild")
+check("sous-titre : toujours la dernière mise à jour et qui", hub.pageSub:GetText():find("Mis à jour le", 1, true) ~= nil
+  and hub.pageSub:GetText():find(" par ", 1, true) ~= nil)
 check("titre de l'onglet avec son nombre d'objets", list[2].header == "Tissus" and list[2].count == 4)
 check("ordre des cases du jeu", table.concat(ids, ",") == "2589,13444,14047,12345")
 check("objet en deux piles : total et nombre de piles", list[3].right == "×40" and list[3].sub == "Tissu · 2 piles")
@@ -177,7 +182,8 @@ check("par défaut : quadrillage", g:IsShown() and not hub.scroll:IsShown())
 local bq, bl, bc = btn("Quadrillage"), btn("Liste"), btn("Contenu")
 check("boutons « Quadrillage » et « Liste » encadrés (pas de simples onglets), quadrillage en cours",
   bq and bl and bq.style == "secondary" and bl.style == "secondary" and bq.active and not bl.active)
-check("onglet « Contenu » actif, à côté de « Historique » et « Par membre »", bc and bc.active and btn("Historique") and btn("Par membre"))
+check("onglet « Contenu » actif, à côté de « Historique » (plus de « Par membre »)", bc and bc.active and btn("Historique") and btn("Par membre") == nil)
+check("quadrillage : la mise à jour est dans le sous-titre", hub.pageSub:GetText():find("^Mis à jour le") ~= nil)
 bl:GetScript("OnClick")(bl)
 check("clic sur « Liste » : liste affichée, choix retenu", not g:IsShown() and hub.scroll:IsShown() and ns.db.gbLayout == "list")
 hub.gbView = "content"

@@ -199,8 +199,10 @@ function ns:ReadGuildBankContents()
     C_Timer.After(1.5, function() ns._gbRetry = nil; if ns._GuildBankOpen() then pcall(ns.ReadGuildBankContents, ns) end end)
   end
   local b = self:GBank()
+  -- (« by » : ton nom, pour afficher qui a fait la dernière mise à jour ; « who » reste vide = copie lue par toi)
+  local okN, by = pcall(ns.PlayerFullName, ns)
   b.contents["Banque de guilde"] = { items = items, money = GetGuildBankMoney and GetGuildBankMoney() or 0, t = time(), tabs = names,
-    layout = layout }
+    layout = layout, by = okN and ns.isStr(by) and by or nil }
   -- Partagé avec la guilde : chacun voit le contenu vu en dernier par n'importe quel membre
   self:ShareGuildBank()
 end
