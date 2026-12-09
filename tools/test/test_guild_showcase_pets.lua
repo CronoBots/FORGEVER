@@ -108,7 +108,7 @@ local tauriR = tauri and rawget(tauri, "_w") / rawget(tauri.ms, "_w") or 0
 check("guerrier : pas de familier", tauri and not tauri.pet._shown)
 local zyra = cellOf("Zyra-Hurlesang")
 check("démoniste : son diablotin d'après son apparence (4449)", zyra and zyra.pet._shown and zyra.petActor and zyra.petActor.display == 4449)
-check("un familier élargit la place de son maître", zyra and rawget(zyra, "_w") / rawget(zyra.ms, "_w") > tauriR + 0.4)
+check("un familier élargit la place de son maître", zyra and rawget(zyra, "_w") >= (zyra.textW + 8) * 1.4)
 local lines = {}
 local addLine = GameTooltip.AddLine
 GameTooltip.AddLine = function(self, t, ...) lines[#lines + 1] = t; return addLine(self, t, ...) end
@@ -119,8 +119,8 @@ check("infobulle : son familier, et plus de « molette : zoom »", tip:find("Fam
 local me = cellOf(ns.GuildMe())
 check("pas de zoom : molette coupée sur le personnage et le familier", me.ms._wheel == false and me.pet._wheel == false
   and type(me.ms.OnMouseWheel) == "function")
-check("toi : ton familier dessiné tel qu'il est (scène 718, « pet »)", me.pet._shown and me.pet.sceneID == 718
-  and me.petActor and me.petActor.tag == "pet" and me.petActor.model and me.petActor.model[1] == "pet")
+check("toi : ton familier dessiné comme à l'écurie (scène 718, apparence 1234, pas l'unité « pet »)", me.pet._shown
+  and me.pet.sceneID == 718 and me.petActor and me.petActor.tag == "pet" and me.petActor.display == 1234 and not me.petActor.model)
 check("familier à droite du personnage", (me.pet._lastPoint or {})[4] and me.pet._lastPoint[4] > 0)
 
 -- 4. Pages : 10 connectés, une rangée par page

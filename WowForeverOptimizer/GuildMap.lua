@@ -7,13 +7,15 @@ local _, ns = ...
 -- En donjon ou en raid, le jeu ne donne pas de coordonnées : c'est l'entrée de l'instance qui part (les entrées que
 -- la carte du jeu affiche, C_EncounterJournal.GetDungeonEntrancesForMap), sinon le dernier endroit dehors avant
 -- d'y entrer. En champ de bataille ou en arène : son nom seulement.
--- Membres sans l'addon, ou qui ne partagent pas leur position : la zone de la liste de guilde du jeu
--- (GetGuildRosterInfo), au centre de la zone et marquée « approximative » ; un donjon de la liste : son entrée.
+-- Seulement les membres qui ont l'addon (fiche reçue, ou position reçue pendant la session). L'un d'eux qui ne
+-- partage pas sa position : la zone de la liste de guilde du jeu (GetGuildRosterInfo), au centre de la zone et
+-- marquée « approximative » ; un donjon de la liste : son entrée.
 -- Sources : MapDocumentation.lua, MapConstantsDocumentation.lua et EncounterJournalDocumentation.lua de Forever ;
 -- points sur la carte du jeu par un fournisseur de données (MapCanvasDataProviderMixin, Blizzard_MapCanvas).
 
 local TICK, SEND_MIN, SEND_MAX, SEND_GAP = 10, 20, 120, 5 -- secondes
 local KEEP = 330   -- position oubliée sans nouvelles depuis 5 min 30 (envoi toutes les 2 min au plus)
+local withAddon = {} -- membres dont un message « L » est arrivé pendant la session
 local MOVE = 0.01  -- déplacement qui mérite un envoi : 1 % de la carte
 -- Enum.UIMapType (MapConstantsDocumentation.lua de Forever)
 local UIMT = { cosmic = 0, world = 1, continent = 2, zone = 3, dungeon = 4 }
@@ -237,6 +239,7 @@ function ns:GuildMapMessage(sender, payload)
   if not (ns.isStr(sender) and ns.isStr(payload)) then return end
   local map, x, y, kind, inst = payload:match("^(%d*)%^(%d*)%^(%d*)%^(%a)%^?(.*)$")
   if not (kind == "o" or kind == "i" or kind == "p" or kind == "h") then return end
+  withAddon[sender] = true
   local known = pos[sender] ~= nil
   if kind == "h" then
     pos[sender] = nil
@@ -259,12 +262,14 @@ function ns:GuildMapMembers(target)
   local roster = ns:GuildRoster() or {}
   local idx = ns:GuildMapIndex()
   local myName = ns.GuildMe and ns.GuildMe()
+  local recs = ns.GuildMembersAndMe and ns:GuildMembersAndMe() or {}
   local now = GetTime()
   local on, off = {}, {}
   for name, r in pairs(roster) do
     local e = pos[name]
     if e and (now - e.t > KEEP or not r.online) then pos[name], e = nil, nil end
-    if r.online then
+    -- (membres sans l'addon : ni sur la carte, ni ailleurs)
+    if r.online and (name == myName or e or withAddon[name] or recs[name]) then
       local m = { name = name, class = r.class, level = r.level, zone = r.zone, me = name == myName }
       if m.me then e = ns:GuildMapMyPosition() end
       local map, x, y
@@ -345,7 +350,7 @@ function ns.GuildMapTooltip(owner, m)
     GameTooltip:AddLine(m.zone, 0.8, 0.8, 0.85)
   end
   if m.approx then
-    ns.TrAdd(GameTooltip, "Position approximative : sa zone dans la liste de guilde (sans l'addon, ou partage de position coupé)", 0.6, 0.6, 0.65, true)
+    ns.TrAdd(GameTooltip, "Position approximative : sa zone dans la liste de guilde (partage de position coupé)", 0.6, 0.6, 0.65, true)
   end
   if owner.openSheet then ns.TrAdd(GameTooltip, "Clic : sa fiche", 0.55, 0.55, 0.6) end
   GameTooltip:Show()

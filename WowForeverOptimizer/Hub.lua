@@ -898,6 +898,9 @@ local function rowOnEnter(self)
   self.hover = true; paintRow(self)
   local d = self.data
   if not d or self.isHead then return end
+  -- Objet (ou sort) : sa description et la comparaison seulement au survol de son icône ; le reste de la ligne
+  -- est juste surligné
+  if (d.link or d.hyper or d.spellID or d.id) and not self.onIcon then return end
   tipNearCursor(self)
   -- Ta pièce portée : infobulle de l'objet porté, que le jeu ne compare pas avec… elle-même (avec un simple lien,
   -- la même pièce s'affichait deux fois)
@@ -985,6 +988,14 @@ local function makeRow(parent)
   r.sel:SetPoint("TOPLEFT", 0, -7); r.sel:SetPoint("BOTTOMLEFT", 0, 7); r.sel:Hide()
   r.iconBorder = r:CreateTexture(nil, "ARTWORK", nil, 0); r.iconBorder:SetTexture(WHITE); r.iconBorder:SetSize(30, 30); r.iconBorder:SetPoint("LEFT", 10, 0)
   r.icon = r:CreateTexture(nil, "ARTWORK", nil, 1); r.icon:SetSize(28, 28); r.icon:SetPoint("CENTER", r.iconBorder, "CENTER"); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  -- Icône survolée : infobulle de l'objet (rowOnEnter) ; ses clics sont ceux de la ligne
+  r.onIcon = false
+  r.iconHit = CreateFrame("Button", nil, r)
+  r.iconHit:SetAllPoints(r.iconBorder)
+  r.iconHit:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  r.iconHit:SetScript("OnEnter", function() r.onIcon = true; rowOnEnter(r) end)
+  r.iconHit:SetScript("OnLeave", function() r.onIcon = false; rowOnLeave(r) end)
+  r.iconHit:SetScript("OnClick", function(_, button) rowOnClick(r, button) end)
   r.name = text(r, "GameFontNormal", 13, "medium"); r.name:SetWordWrap(false)
   r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetWordWrap(false)
   r.sub:SetPoint("BOTTOMLEFT", r.iconBorder, "BOTTOMRIGHT", 10, 1); r.sub:SetPoint("RIGHT", r, "RIGHT", -140, 0)
@@ -1037,7 +1048,7 @@ local function fillRow(r, d)
   local s = skin()
   local isHead = d.header ~= nil
   r.isHead = isHead
-  for _, x in ipairs({ r.icon, r.iconBorder, r.name, r.sub, r.right, r.right2 }) do if isHead then x:Hide() else x:Show() end end
+  for _, x in ipairs({ r.icon, r.iconBorder, r.iconHit, r.name, r.sub, r.right, r.right2 }) do if isHead then x:Hide() else x:Show() end end
   r.sep:SetVertexColor(rgb(s.border, isHead and 0.9 or 0.45))
   if isHead then
     r.head:SetText(d.header); r.head:SetTextColor(rgb(accent())); r.head:Show()

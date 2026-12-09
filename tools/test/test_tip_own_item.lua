@@ -22,11 +22,15 @@ local rows = {}
 for _, r in ipairs(WFOHubFrame.rows or {}) do
   if r._shown and not r.isHead and r.data then rows[r.data.link or ("item:" .. tostring(r.data.id))] = r end
 end
-local function hover(r) reset(); r:GetScript("OnEnter")(r) end
+-- (description et comparaison : au survol de l'icône de la ligne seulement)
+local function hover(r) reset(); r.iconHit:GetScript("OnEnter")(r.iconHit) end
 
 -- Anneau que tu ne portes pas (1er de la liste) : lien du jeu, comparaison laissée au jeu
 local julio = rows["item:19325"]
 check("ligne « Anneau de Don Julio » trouvée", julio ~= nil)
+reset(); julio:GetScript("OnEnter")(julio)
+check("survol de la ligne hors de l'icône : surlignée, sans infobulle", julio.hover and #log.hyper == 0 and #log.inv == 0 and #log.anchors == 0)
+julio:GetScript("OnLeave")(julio)
 hover(julio)
 check("ancrage conservé (ANCHOR_PRESERVE), jamais « sans ancre »", log.anchors[1] == "ANCHOR_PRESERVE")
 check("anneau non porté : infobulle de son lien", log.hyper[1] == "item:19325" and #log.inv == 0)

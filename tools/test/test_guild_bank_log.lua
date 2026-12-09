@@ -157,7 +157,7 @@ hub.gbView = "log"
 ns:ShowHub("guild")
 local row
 for _, r in ipairs(hub.rows) do if r:IsShown() and r.data and r.data.id then row = r break end end
-row:GetScript("OnEnter")(row)
+row.iconHit:GetScript("OnEnter")(row.iconHit)
 -- (« ANCHOR_PRESERVE » : position choisie par l'addon, que le jeu ne déplace pas pour ses comparaisons)
 check("infobulle des lignes : placée près du pointeur", anchor == "ANCHOR_PRESERVE")
 

@@ -8,7 +8,7 @@ if setfenv then setfenv(1, ns.HubEnv) end
 local GUILD_TABS = ns._GuildTabs
 if not GUILD_TABS then return end
 
-local FOOT_H, DOT, LABELS_MAX = 46, 14, 24
+local DOT, LABELS_MAX = 9, 24
 
 -- Fiche d'un membre (comme depuis les autres onglets) : « ← Retour » ramène à la carte
 local function openSheet(name)
@@ -30,17 +30,14 @@ local function buildMap()
   f.pins = CreateFrame("Frame", nil, f.view); f.pins:SetAllPoints()
   f.pins:SetFrameLevel((f.view:GetFrameLevel() or 0) + 5)
   f.empty = text(f.pins, "GameFontHighlight", 13); f.empty:SetPoint("CENTER"); f.empty:SetTextColor(0.85, 0.85, 0.9)
-  f.foot = text(f, "GameFontHighlightSmall", 11); f.foot:SetPoint("BOTTOMLEFT", 2, 0); f.foot:SetPoint("RIGHT", -2, 0)
-  f.foot:SetJustifyH("LEFT"); f.foot:SetWordWrap(true); f.foot:SetTextColor(0.6, 0.6, 0.65)
   f.tileKey, f.vw, f.vh = false, 0, 0
   return f
 end
 
--- Fond de la carte, à la plus grande taille qui tient au-dessus du bas de page
+-- Fond de la carte, à la plus grande taille qui tient dans la page (rien dessous)
 local function drawTiles(f, mapID)
   local W = f:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W - 2 end
   local H = f:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 480 end
-  H = H - FOOT_H
   local okL, layers = pcall(C_Map.GetMapArtLayers, mapID)
   local L = okL and type(layers) == "table" and type(layers[1]) == "table" and layers[1] or {}
   local lw, lh = ns.isNum(L.layerWidth) and L.layerWidth or 1002, ns.isNum(L.layerHeight) and L.layerHeight or 668
@@ -68,25 +65,6 @@ local function drawTiles(f, mapID)
   for i = cols * rows + 1, #f.tiles do f.tiles[i]:Hide() end
 end
 
--- Membres qui ne sont pas sur cette carte : par continent, en champ de bataille, position inconnue
-local function elsewhere(off)
-  local groups, order = {}, {}
-  for _, m in ipairs(off) do
-    local where
-    if m.kind == "p" then where = "en champ de bataille"
-    elseif m.map then
-      local c = ns.GuildMapContinentOf(m.map)
-      local ci = c and ns.GuildMapInfo(c)
-      where = ci and ci.name or "ailleurs"
-    else where = "position inconnue" end
-    if not groups[where] then groups[where] = {}; order[#order + 1] = where end
-    table.insert(groups[where], ns.ShortName(m.name))
-  end
-  local parts = {}
-  for _, w in ipairs(order) do parts[#parts + 1] = w .. " : " .. table.concat(groups[w], ", ") end
-  return parts
-end
-
 -- Points des membres sur la carte ; plusieurs au même endroit (entrée d'un donjon, centre d'une zone) : en rosace
 local function drawDots(f, mapID)
   local on, off = ns:GuildMapMembers(mapID)
@@ -105,7 +83,7 @@ local function drawDots(f, mapID)
     stack[k] = j + 1
     local ox, oy = 0, 0
     if j > 0 then
-      local a, r = j * 2.4, 7 + 3 * math.floor(j / 6)
+      local a, r = j * 2.4, 5 + 2 * math.floor(j / 6)
       ox, oy = math.cos(a) * r, math.sin(a) * r
     end
     d:ClearAllPoints(); d:SetPoint("CENTER", f.pins, "TOPLEFT", m.x * f.vw + ox, -m.y * f.vh + oy)
@@ -119,17 +97,12 @@ local function drawDots(f, mapID)
   return on, off
 end
 
--- Points, bas de page et sous-titre (aussi toutes les 10 s et à chaque position reçue, carte ouverte)
+-- Points et sous-titre (aussi toutes les 10 s et à chaque position reçue, carte ouverte) ; rien sous la carte
 local function fill(f)
-  local on, off = drawDots(f, hub.gMapID)
+  local on = drawDots(f, hub.gMapID)
   local others = 0
   for _, m in ipairs(on) do if not m.me then others = others + 1 end end
   f.empty:SetText(others == 0 and "Personne d'autre de la guilde en ligne sur cette carte." or "")
-  local parts = elsewhere(off)
-  -- (textes de la fenêtre : traduits à l'affichage)
-  local where = #parts > 0 and ("Ailleurs — " .. table.concat(parts, " · ")) or false
-  f.foot:SetText((where and (where .. "\n") or "")
-    .. "Contour doré : en donjon ou en raid (montré à l'entrée) · point pâle : sa zone seulement (sans l'addon ou sans partage) · contour blanc : toi.")
   hub.pageSub:SetText((others > 0 and (others .. (others > 1 and " membres sur cette carte. " or " membre sur cette carte. ")) or "")
     .. "Survol : où ; clic : sa fiche.")
 end
@@ -144,7 +117,7 @@ GUILD_TABS.map = function()
   hub.gmap = hub.gmap or buildMap()
   local f = hub.gmap
   f:Show()
-  -- Liste de guilde du jeu : zones des membres sans l'addon remises à jour (le jeu limite la fréquence)
+  -- Liste de guilde du jeu : zones de ceux qui ne partagent pas leur position remises à jour (le jeu limite la fréquence)
   if GetTime() - rosterAsk > 30 then
     rosterAsk = GetTime()
     if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
@@ -159,12 +132,12 @@ GUILD_TABS.map = function()
   local valid = false
   for _, c in ipairs(choices) do if c.id == hub.gMapID then valid = true end end
   if not valid then
-    -- Au départ : ton continent
+    -- Au départ : Azeroth (tout le monde d'un coup), sinon ton continent
     local me = ns:GuildMapMyPosition()
-    hub.gMapID = (me and me.map and ns.GuildMapContinentOf(me.map)) or (choices[1] and choices[1].id) or false
+    hub.gMapID = idx.world or (me and me.map and ns.GuildMapContinentOf(me.map)) or (choices[1] and choices[1].id) or false
   end
   if not hub.gMapID then
-    f.view:Hide(); f.foot:SetText("")
+    f.view:Hide()
     f.empty:SetParent(f); f.empty:ClearAllPoints(); f.empty:SetPoint("CENTER")
     f.empty:SetText("La carte du monde n'est pas disponible pour l'instant : ouvre-la une fois dans le jeu (touche M).")
     hub.pageSub:SetText("")

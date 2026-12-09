@@ -79,9 +79,11 @@ check("sous-titre court, avec le nombre de connectés", W.pageSub:GetText():find
 check("spé sans sa variante, niveau d'objet sur sa ligne", tauri.sub:GetText() == "Armes" and tauri.lvl:GetText() == "iLvl 60.0")
 local okFrame = true
 for _, c in ipairs({ me, tauri, mira }) do
-  if not (c.msH > 0 and c.msH <= c.textW * 2.4 + 1 and c.msBottom < 72) then okFrame = false end
+  -- (scène plus haute que large : 2,4 fois, plus large que sa place pour un personnage plus grand)
+  if not (c.msH > c.textW * 2.4 and c.msBottom < 72) then okFrame = false end
 end
-check("scène pas plus haute que 2,4 × sa largeur, posée sur le bloc du nom", okFrame)
+check("scène sur toute la hauteur libre, posée sur le bloc du nom", okFrame)
+check("pas de ligne sur ceux qui n'ont pas l'addon sous la vitrine", rawget(W.showcase, "foot") == nil)
 local lines = {}
 local addLine = GameTooltip.AddLine
 GameTooltip.AddLine = function(self, t, ...) lines[#lines + 1] = t; return addLine(self, t, ...) end

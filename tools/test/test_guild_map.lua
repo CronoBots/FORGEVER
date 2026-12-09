@@ -80,6 +80,7 @@ MockFrame.ClearAllPoints = function(self) self._pt = nil end
 MockFrame.SetScale = function(self, s) self._scale = s end
 MockFrame.SetColorTexture = function(self, ...) self._color = { ... } end
 MockFrame.SetTexture = function(self, t) self._tex = t end
+MockFrame.SetSize = function(self, w, h) self._w, self._h = w, h end
 
 ns = LoadAddon("WowForeverOptimizer")
 FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
@@ -127,6 +128,7 @@ ns.opts.mapShare = true
 local function L(name, body) ns:OnGuildMessage("WFOG", "1~L~" .. body, "GUILD", name .. "-Hurlesang") end
 L("Aube", "1413^5000^5000^o^"); L("Dun", "1454^5000^6000^i^Gouffre de Ragefeu")
 L("Elo", "1429^5000^5000^o^"); L("Fen", "0^^^p^Vallée d'Alterac"); L("Gor", "1411^1000^1000^o^")
+L("Cael", "0^^^h^") -- (addon, partage coupé)
 ME.x = 0.4
 local on, off = ns:GuildMapMembers(1414)
 local by = {}
@@ -134,15 +136,15 @@ for _, m in ipairs(on) do by[m.name:match("^[^-]+")] = m end
 for _, m in ipairs(off) do by[m.name:match("^[^-]+")] = by[m.name:match("^[^-]+")] or m end
 local names = {}
 for _, m in ipairs(on) do names[#names + 1] = m.name:match("^[^-]+") end
-check("Kalimdor : toi, Aube, Brax, Cael, Dun (" .. table.concat(names, ", ") .. ")", table.concat(names, ",") == "Aube,Brax,Cael,Drakotan,Dun")
+check("Kalimdor : toi, Aube, Cael, Dun ; pas Brax, sans l'addon (" .. table.concat(names, ", ") .. ")", table.concat(names, ",") == "Aube,Cael,Drakotan,Dun")
 check("Aube (addon, Les Tarides 50/50) : à sa place sur le continent", near(by.Aube.x, 0.525) and near(by.Aube.y, 0.55) and not by.Aube.approx)
-check("Brax (sans l'addon, Orgrimmar) : centre d'Orgrimmar, approximatif", near(by.Brax.x, 0.625) and near(by.Brax.y, 0.375) and by.Brax.approx)
-check("Cael (sans l'addon, au Gouffre de Ragefeu) : à l'entrée du donjon", near(by.Cael.x, 0.625) and near(by.Cael.y, 0.38)
+check("Brax, Hil (sans l'addon) : nulle part, ni sur la carte ni ailleurs", by.Brax == nil and by.Hil == nil)
+check("Cael (addon, partage coupé, au Gouffre de Ragefeu) : à l'entrée du donjon", near(by.Cael.x, 0.625) and near(by.Cael.y, 0.38)
   and by.Cael.kind == "i" and not by.Cael.approx)
 check("Dun (addon, en donjon) : à l'entrée aussi", near(by.Dun.x, 0.625) and by.Dun.kind == "i" and by.Dun.inst == "Gouffre de Ragefeu")
 check("toi : ta position du moment", by.Drakotan.me and near(by.Drakotan.x, 0.64) and near(by.Drakotan.y, 0.49))
-check("ailleurs : Elo (autre continent), Fen (champ de bataille), Hil (position inconnue)", #off == 3
-  and by.Elo.map == 1429 and not by.Elo.x and by.Fen.kind == "p" and by.Hil.map == nil)
+check("ailleurs : Elo (autre continent), Fen (champ de bataille)", #off == 2
+  and by.Elo.map == 1429 and not by.Elo.x and by.Fen.kind == "p")
 check("Gor (hors ligne) : nulle part", by.Gor == nil)
 local onW = ns:GuildMapMembers(947)
 local elo
@@ -161,27 +163,29 @@ local f = W.gmap
 check("onglet Carte affiché, sans liste dessous", f and f._shown and not W.scroll._shown)
 local labels = {}
 for _, bt in ipairs(W.toolButtons) do if bt._shown then labels[#labels + 1] = bt.text:GetText() end end
-check("boutons : Kalimdor (5), Royaumes de l'Est (1), Azeroth (6) (" .. table.concat(labels, " | ") .. ")",
-  table.concat(labels, "|") == "Kalimdor (5)|Royaumes de l'Est (1)|Azeroth (6)")
-check("ton continent choisi au départ", W.gMapID == 1414 and W.toolButtons[1].active)
+check("boutons : Kalimdor (4), Royaumes de l'Est (1), Azeroth (5) (" .. table.concat(labels, " | ") .. ")",
+  table.concat(labels, "|") == "Kalimdor (4)|Royaumes de l'Est (1)|Azeroth (5)")
+check("Azeroth choisie au départ", W.gMapID == 947 and W.toolButtons[3].active)
+local wdots = 0
+for _, d in ipairs(f.dots) do if d._shown then wdots = wdots + 1 end end
+check("Azeroth : tous ceux qui ont une position (5)", wdots == 5)
+check("rien sous la carte : ni « Ailleurs », ni légende", rawget(f, "foot") == nil)
+check("points plus petits (9)", f.dots[1]._w == 9)
+W.toolButtons[1]._scripts.OnClick(W.toolButtons[1])
 local tiles = 0
 for _, t in ipairs(f.tiles) do if t._shown then tiles = tiles + 1 end end
 check("fond : 12 tuiles du jeu, rangée par rangée", tiles == 12 and f.tiles[5]._tex == 141405 and f.tiles[5]._pt and f.tiles[5]._pt[4] == 0)
 local dots = {}
 for _, d in ipairs(f.dots) do if d._shown then dots[#dots + 1] = d end end
-check("5 points sur Kalimdor, avec leur nom", #dots == 5 and dots[1].label._shown)
+check("Kalimdor : 4 points, avec leur nom", W.gMapID == 1414 and #dots == 4 and dots[1].label._shown)
 local cael, dun
 for _, d in ipairs(dots) do
   if d.member.name:find("^Cael") then cael = d elseif d.member.name:find("^Dun") then dun = d end
 end
 check("deux membres à la même entrée : points écartés", cael and dun and cael._pt and dun._pt
   and (cael._pt[4] ~= dun._pt[4] or cael._pt[5] ~= dun._pt[5]))
-check("contour doré en donjon, point pâle sans l'addon", dun.ring._color[1] == 1 and dun.ring._color[2] == 0.82
-  and (function() for _, d in ipairs(dots) do if d.member.approx then return d.fill._color[4] == 0.45 end end end)())
-local foot = f.foot:GetText()
-check("bas de page : qui est ailleurs", foot:find("Royaumes de l'Est : Elo", 1, true) and foot:find("en champ de bataille : Fen", 1, true)
-  and foot:find("position inconnue : Hil", 1, true))
-check("sous-titre : 4 membres sur cette carte", W.pageSub:GetText():find("^4 membres sur cette carte%.") ~= nil)
+check("contour doré en donjon", dun.ring._color[1] == 1 and dun.ring._color[2] == 0.82)
+check("sous-titre : 3 membres sur cette carte", W.pageSub:GetText():find("^3 membres sur cette carte%.") ~= nil)
 -- Infobulle et clic
 GameTooltip.lines = {}
 GameTooltip.AddLine = function(self, t) table.insert(self.lines, t) end
@@ -189,10 +193,10 @@ dun._scripts.OnEnter(dun)
 local tip = table.concat(GameTooltip.lines, " | ")
 check("infobulle : nom, donjon, « montré à l'entrée », clic", tip:find("^Dun") and tip:find("Gouffre de Ragefeu", 1, true)
   and tip:find("entrée", 1, true) and tip:find("Clic : sa fiche", 1, true))
-local brax
-for _, d in ipairs(dots) do if d.member.name:find("^Brax") then brax = d end end
-brax._scripts.OnClick(brax)
-check("clic sur un point : sa fiche, retour vers la carte", W.gtab == "members" and W.gMember == "Brax-Hurlesang" and W.gBack == "map")
+local aubeDot
+for _, d in ipairs(dots) do if d.member.name:find("^Aube") then aubeDot = d end end
+aubeDot._scripts.OnClick(aubeDot)
+check("clic sur un point : sa fiche, retour vers la carte", W.gtab == "members" and W.gMember == "Aube-Hurlesang" and W.gBack == "map")
 check("carte cachée sur les autres onglets", not f._shown)
 ns:ShowHub("g:map")
 W.toolButtons[2]._scripts.OnClick(W.toolButtons[2])
@@ -227,7 +231,7 @@ end
 local pins = shownPins()
 local aube
 for _, d in ipairs(pins) do if d.member.name:find("^Aube") then aube = d end end
-check("carte du jeu : 4 points sur Kalimdor (toi : la flèche du jeu)", #pins == 4)
+check("carte du jeu : 3 points sur Kalimdor (toi : la flèche du jeu ; personne sans l'addon)", #pins == 3)
 check("point de taille fixe quel que soit le zoom (échelle 1/2 au zoom 2), à sa place", aube and aube._scale == 0.5
   and aube._pt and aube._pt[2] ~= nil and near(aube._pt[4], 1050) and near(aube._pt[5], -0.55 * 668 * 2))
 ns.opts.mapPins = false
