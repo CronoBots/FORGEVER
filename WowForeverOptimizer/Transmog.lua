@@ -48,6 +48,17 @@ local DOLL = { INVTYPE_HEAD = 1, INVTYPE_SHOULDER = 2, INVTYPE_CHEST = 3, INVTYP
 local DOLL_SLOT = { "HeadSlot", "ShoulderSlot", "ChestSlot", "WristSlot", "HandsSlot", "WaistSlot", "LegsSlot", "FeetSlot" }
 local DOLL_NAME = { "Tête", "Épaules", "Torse", "Poignets", "Mains", "Taille", "Jambes", "Pieds" }
 local SLOT, MODEL_TOP, MODEL_BOTTOM = 36, 92, 60
+-- Aperçu dans une autre race : la scène de la cabine d'essayage de Forever (interface de Blizzard pour Forever,
+-- DressUpFrames.lua : DRESS_UP_FRAME_MODEL_SCENE_ID = 596) et ton personnage dans la race choisie, comme l'aperçu de
+-- changement de race de la boutique du jeu (Blizzard_CatalogShop_SharedUtil.lua : SetModelByUnit("player", …,
+-- customRaceID)). Le jeu ne permet pas de changer le sexe de ton personnage (l'ancien SetCustomRace n'existe plus) :
+-- « Ta cible » montre le set sur le joueur ciblé, avec sa race et son sexe.
+local DRESS_SCENE = 596
+local RACES = { 1, 3, 4, 7, 2, 5, 6, 8 } -- Alliance : Humain, Nain, Elfe de la nuit, Gnome · Horde : Orc, Mort-vivant, Tauren, Troll
+local RACE_FILE = { "Human", "Orc", "Dwarf", "NightElf", "Scourge", "Tauren", "Gnome", "Troll" }
+-- (noms de secours si le jeu ne les donne pas ; le jeu les donne dans sa langue, affichés tels quels)
+local RACE_FR = { "Humain", "Orc", "Nain", "Elfe de la nuit", "Mort-vivant", "Tauren", "Gnome", "Troll" }
+local RACE_EN = { "Human", "Orc", "Dwarf", "Night Elf", "Undead", "Tauren", "Gnome", "Troll" }
 -- Icônes des infobulles du jeu, dont la police n'a ni ✓ ni ✗ : celles de la vérification « Prêt ? » du groupe
 -- (interface de Forever, ReadyCheck.lua : READY_CHECK_READY_TEXTURE, READY_CHECK_NOT_READY_TEXTURE)
 local ICON_OK, ICON_NO = "|A:UI-LFG-ReadyMark:14:14|a", "|A:UI-LFG-DeclineMark:14:14|a"
@@ -320,7 +331,7 @@ end
 -- Pièces du set choisi posées sur le personnage du cadre (déshabillé d'abord en « Set seul »)
 local function apply(tries)
   if not view then return end
-  local m, set, tok = view.model, selectedSet(), dressToken
+  local m, set, tok = view.actor or view.model, selectedSet(), dressToken
   if not set then return end
   if ns.db.tmogAlone ~= false then pcall(m.Undress, m) end
   local pending = false
@@ -342,6 +353,21 @@ local function dress()
   if not view then return end
   local m = view.model
   dressToken = dressToken + 1
+  -- Autre race ou ta cible : la scène de la cabine d'essayage du jeu ; si elle échoue, retour à ta race
+  if view.race then
+    local actor = view.raceActor and view.raceActor()
+    if actor then view.actor = actor; m:Hide(); apply(0); return end
+    if view.race ~= "target" and not view.raceWarned then
+      view.raceWarned = true
+      ns.Print("L'aperçu dans une autre race n'a pas pu s'afficher : ton personnage reste dans sa race.")
+    end
+    view.race = false
+    if view.refreshRaces then view.refreshRaces() end
+  end
+  view.actor = false
+  if view.scene then view.scene:Hide() end
+  if view.bg and view.bg.setRace and UnitRace then pcall(view.bg.setRace, select(2, UnitRace("player"))) end
+  m:Show()
   pcall(m.SetUnit, m, "player")
   if m.RefreshCamera then pcall(m.RefreshCamera, m) end
   pcall(m.SetFacing, m, m.facing or 0)
@@ -469,6 +495,117 @@ local function buildView()
     pcall(self.SetFacing, self, self.facing)
   end)
   v.model = m
+  -- Race de l'aperçu : la tienne (le modèle ci-dessus), une autre race ou ta cible (scène de la cabine d'essayage)
+  local myRaceID = UnitRace and select(3, UnitRace("player")) or nil
+  local mySex = UnitSex and UnitSex("player") or 2
+  -- (false plutôt que nil : état explicite du cadre)
+  v.race, v.actor, v.scene, v.sceneTried, v.raceWarned = false, false, false, false, false
+  local function raceInfo(id)
+    local okI, info = false, nil
+    if C_CreatureInfo and C_CreatureInfo.GetRaceInfo then okI, info = pcall(C_CreatureInfo.GetRaceInfo, id) end
+    info = okI and type(info) == "table" and info or {}
+    return ns.isStr(info.raceName) and info.raceName or (ns.LANG == "en" and RACE_EN or RACE_FR)[id],
+      ns.isStr(info.clientFileString) and info.clientFileString or RACE_FILE[id]
+  end
+  v.raceActor = function()
+    if not v.sceneTried then
+      v.sceneTried = true
+      local okS, ms = pcall(CreateFrame, "ModelScene", nil, v, "ModelSceneMixinTemplate")
+      v.scene = okS and ms or false
+      if v.scene then
+        ms:SetAllPoints(m); ms:SetFrameLevel(m:GetFrameLevel())
+        ms.normalIntensity, ms.highlightIntensity = 0.75, 1.2
+        -- (la scène tourne et zoome elle-même ; double-clic : vue de départ, comme le modèle)
+        pcall(ms.HookScript, ms, "OnMouseUp", function()
+          local t = GetTime and GetTime() or 0
+          if ms.lastUp and t - ms.lastUp < 0.35 then ms.lastUp = nil; dress() else ms.lastUp = t end
+        end)
+      end
+    end
+    local ms = v.scene
+    if not ms then return nil end
+    local unit, file, sex = "player", nil, mySex
+    if v.race == "target" then
+      if not (UnitIsPlayer and UnitIsPlayer("target")) then return nil end
+      unit, file, sex = "target", select(2, UnitRace("target")), UnitSex("target")
+    else
+      file = select(2, raceInfo(v.race))
+    end
+    pcall(ms.ClearScene, ms); pcall(ms.ReleaseAllActors, ms)
+    if not pcall(ms.TransitionToModelSceneID, ms, DRESS_SCENE, CAMERA_TRANSITION_TYPE_IMMEDIATE, CAMERA_MODIFICATION_TYPE_DISCARD, true) then return nil end
+    local okA, actor = pcall(ms.GetPlayerActor, ms, nil, nil, file, sex)
+    if not okA or type(actor) ~= "table" then return nil end
+    -- Le jeu charge le personnage en différé : le set est reposé une fois le modèle prêt
+    if actor.SetOnModelLoadedCallback then
+      pcall(actor.SetOnModelLoadedCallback, actor, function() if view and view:IsShown() and view.actor == actor then apply(0) end end)
+    end
+    local okM, res = pcall(actor.SetModelByUnit, actor, unit, false, true, false, true, false, unit == "player" and v.race or nil)
+    if not okM or res == false then return nil end
+    ms:Show()
+    if v.bg and v.bg.setRace and file then pcall(v.bg.setRace, file) end
+    return actor
+  end
+  -- Rangée d'icônes au-dessus du personnage : les 8 races (la tienne d'abord sélectionnée), puis ta cible
+  v.races = {}
+  local list = {}
+  for _, id in ipairs(RACES) do list[#list + 1] = id end
+  list[#list + 1] = "target"
+  local RI, RG = 20, 3
+  local rowW = #list * RI + (#list - 1) * RG + 8
+  local sexName = mySex == 3 and "female" or "male"
+  for i, id in ipairs(list) do
+    local b = CreateFrame("Button", nil, top)
+    b:SetSize(RI, RI)
+    b:SetPoint("TOPLEFT", v, "TOP", -rowW / 2 + (i - 1) * (RI + RG) + (id == "target" and 8 or 0), -(MODEL_TOP - 2))
+    b.sel = b:CreateTexture(nil, "BACKGROUND"); b.sel:SetPoint("TOPLEFT", -2, 2); b.sel:SetPoint("BOTTOMRIGHT", 2, -2)
+    pcall(b.sel.SetColorTexture, b.sel, 1, 0.82, 0, 0.95)
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints()
+    local name, file = nil, nil
+    if id == "target" then
+      b.icon:SetTexture("Interface\\Icons\\Ability_Hunter_SniperShot")
+    else
+      name, file = raceInfo(id)
+      local okT = GetRaceAtlas and pcall(b.icon.SetAtlas, b.icon, GetRaceAtlas(file:lower(), sexName))
+      if not okT then b.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark") end
+    end
+    b.id = id
+    b:SetScript("OnClick", function()
+      if id == "target" and not (UnitIsPlayer and UnitIsPlayer("target")) then
+        ns.Print("Cible d'abord un joueur (par exemple de l'autre sexe) : le set s'affiche sur sa race et son sexe.")
+        return
+      end
+      v.race = (id ~= myRaceID) and id or false
+      v.refreshRaces()
+      dress()
+    end)
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+      if id == "target" then
+        ns.TrAdd(GameTooltip, "Ta cible", 1, 0.82, 0)
+        ns.TrAdd(GameTooltip, "Le set sur le joueur que tu cibles, avec sa race et son sexe.", 1, 1, 1, true)
+        ns.TrAdd(GameTooltip, "Pour un autre sexe : cible un joueur de l'autre sexe, puis clique ici.", 0.7, 0.7, 0.7, true)
+      else
+        GameTooltip:AddLine(name or "", 1, 0.82, 0) -- (nom du jeu, déjà dans sa langue : pas de traduction)
+        if id == myRaceID then ns.TrAdd(GameTooltip, "Ta race", 1, 1, 1)
+        else
+          ns.TrAdd(GameTooltip, "Ton personnage dans cette race, avec le set.", 1, 1, 1, true)
+          ns.TrAdd(GameTooltip, "Même sexe : le jeu ne permet pas d'en changer (pour l'autre sexe : « Ta cible »).", 0.7, 0.7, 0.7, true)
+        end
+      end
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    v.races[#v.races + 1] = b
+  end
+  v.refreshRaces = function()
+    local cur = v.race or myRaceID
+    for _, b in ipairs(v.races) do
+      local on = b.id == cur
+      b.sel:SetShown(on)
+      b.icon:SetAlpha(on and 1 or 0.72)
+    end
+  end
+  v.refreshRaces()
   -- Cases des 8 emplacements, de part et d'autre du personnage (au-dessus du modèle : le clic y va à la case),
   -- puis 4 cases dessous pour une pièce d'un autre emplacement (cape, arme…)
   v.slots, v.extra, v.pieces = {}, {}, {}
