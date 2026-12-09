@@ -32,6 +32,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **/wfo verif** liste aussi les fonctions de race et de sexe des aperçus 3D que le jeu propose.
 
 ### Corrections
+- **Spés coupées.** Une spé un peu longue arrivait coupée chez les autres membres (« Maîtrise des bê », « Assassinat (Mutilat » dans la vitrine 3D et la liste des membres) : elle est maintenant reçue en entier, et les fiches déjà reçues sont complétées.
 - **Temps de recharge sur le bon personnage.** Quand plusieurs personnages d'un joueur ont le même prénom, l'un d'eux pouvait garder ceux des autres depuis le passage au nom complet : par exemple un chasseur affiché avec un tamis à sel « prêt », une transmutation et de l'étoffe lunaire, alors que le vrai tamis, chez son personnage travailleur du cuir, était en recharge. Un temps de recharge n'est plus montré ni partagé que pour un personnage qui a le métier correspondant, et ces restes sont effacés à la connexion.
 - **Menus déroulants.** Le choix de la spé ou de l'emplacement se referme d'un clic ailleurs, avec Échap et à la fermeture de la fenêtre : ouvert sans rien choisir, il restait affiché par-dessus le jeu. Il prend aussi la largeur de son plus long choix.
 

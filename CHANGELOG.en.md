@@ -32,6 +32,7 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **/wfo check** also lists the race and sex functions the game offers for 3D previews.
 
 ### Fixes
+- **Cut-off specs.** A slightly long spec reached other members cut off ("Maîtrise des bê", "Assassinat (Mutilat" in the 3D showcase and the member list): it now arrives whole, and sheets already received are completed.
 - **Cooldowns on the right character.** When several characters of one player share a first name, one of them could keep the others' cooldowns since the switch to full names: for example a hunter shown with a "ready" Salt Shaker, a transmute and Mooncloth, while the real Salt Shaker, on their leatherworker, was on cooldown. A cooldown is now only shown and shared for a character who has the matching profession, and these leftovers are cleared at login.
 - **Drop-down menus.** The spec or slot choice closes with a click elsewhere, with Escape and when the window closes: opened without picking anything, it stayed on screen over the game. It also widens to fit its longest choice.
 

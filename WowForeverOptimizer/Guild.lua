@@ -307,12 +307,52 @@ end
 ns.GuildKey = guildName
 
 -- Base de la guilde courante (partagée par tous tes personnages de cette guilde)
+-- Spé coupée par l'ancienne limite de 30 octets (« Chasseur – Maîtrise des bê », « Voleur – Assassinat (Mutilat ») :
+-- complétée d'après une spé du même joueur reçue en entier (principale, secondaire, double spé) ou le nom d'un arbre
+-- de sa classe qui commence pareil. Rien ne correspond : laissée telle quelle.
+local function fixSpec(s, m)
+  if not (ns.isStr(s) and type(m) == "table") then return s end
+  local head, tail = "", s
+  for _, sep in ipairs({ " – ", " - " }) do
+    local i = s:find(sep, 1, true)
+    if i then head, tail = s:sub(1, i + #sep - 1), s:sub(i + #sep); break end
+  end
+  if tail == "" then return s end
+  local cands = {}
+  for _, c in ipairs({ m.ms or false, m.os or false, m.specs and m.specs[1] or false, m.specs and m.specs[2] or false }) do
+    if ns.isStr(c) then cands[#cands + 1] = ns.SpecOnly(c) end
+  end
+  -- Déjà entière : un arbre de la classe, ou une variante fermée (« Assassinat (Mutilation) »)
+  for _, c in ipairs(ns.CLASS_SPECS[m.class] or {}) do
+    if c == tail then return s end
+    cands[#cands + 1] = c
+  end
+  if tail:find("%b()%s*$") then return s end
+  for _, c in ipairs(cands) do
+    if ns.isStr(c) and #c > #tail and c:sub(1, #tail) == tail then return head .. c end
+  end
+  return s
+end
+function ns.FixSpecs(m)
+  if type(m) ~= "table" then return m end
+  if m.specs then m.specs[1], m.specs[2] = fixSpec(m.specs[1], m), fixSpec(m.specs[2], m) end
+  m.spec = fixSpec(m.spec, m)
+  return m
+end
+ns._FixSpec = fixSpec
+
+local specsFixed = setmetatable({}, { __mode = "k" })
 function ns:GuildDB()
   local g = guildName()
   if not g then return nil end
   self.db.guild = self.db.guild or {}
   local d = self.db.guild[g]
   if not d then d = { members = {}, events = {}, officerRank = 1 }; self.db.guild[g] = d end
+  -- Fiches gardées d'avant la 3.9.5 : spés coupées complétées (une fois par session)
+  if not specsFixed[d] then
+    specsFixed[d] = true
+    for _, m in pairs(d.members or {}) do pcall(ns.FixSpecs, m) end
+  end
   return d
 end
 
@@ -1149,7 +1189,14 @@ end
 -- Texte reçu : sans « | » (codes d'affichage du jeu) ni caractères de contrôle, longueur bornée ; vide → nil
 local function clean(v, n)
   if type(v) ~= "string" then return nil end
-  v = v:gsub("[|%c]", ""):sub(1, n)
+  v = v:gsub("[|%c]", "")
+  if #v > n then
+    -- Coupé entre deux lettres : un caractère accentué (2 à 4 octets) n'est jamais coupé en deux
+    v = v:sub(1, n):gsub("[\192-\255][\128-\191]*$", function(t)
+      local b = t:byte(1)
+      return #t < (b >= 240 and 4 or b >= 224 and 3 or 2) and "" or t
+    end)
+  end
   return v ~= "" and v or nil
 end
 ns.GuildClean = clean
@@ -1203,9 +1250,10 @@ local function decodeRecord(s)
   -- Champs reçus d'un autre joueur : classe et rôle connus, nombres bornés, textes sans codes d'affichage
   if not (ns.CLASS_SPECS[f[2]] and f[1] ~= "" and #f[1] <= 60) then return nil end
   local dual = f[21] and tonumber((f[21]:match("^([12]):"))) or nil
-  local specs = dual and { clean(f[21]:match("^%d:([^;]*)"), 30), clean(f[21]:match(";(.*)$"), 30) } or nil
-  local ms = f[22] and clean(f[22]:match("^([^;]*)"), 30) or nil
-  local os = f[22] and clean(f[22]:match(";(.*)$"), 30) or nil
+  -- Spés : 60 octets (jusqu'à la 3.9.4, 30 : « Chasseur – Maîtrise des bêtes » en fait 33, et arrivait coupée)
+  local specs = dual and { clean(f[21]:match("^%d:([^;]*)"), 60), clean(f[21]:match(";(.*)$"), 60) } or nil
+  local ms = f[22] and clean(f[22]:match("^([^;]*)"), 60) or nil
+  local os = f[22] and clean(f[22]:match(";(.*)$"), 60) or nil
   if os and os == ms then os = nil end
   local avail = f[11] and f[11]:match("^[01]+$") and #f[11] <= 21 and f[11] or ""
   -- Empreintes des recettes (25e champ) : métiers connus seulement, 12 au plus
@@ -1221,8 +1269,8 @@ local function decodeRecord(s)
   local pet
   local pd, ps, pn = (f[27] or ""):match("^(%d+)%.(%d+)%.(.*)$")
   if pd and #f[27] <= 60 and num(pd, 1, 1e7) then pet = { d = tonumber(pd), s = num(ps, 1, 1e6), n = clean(pn, 30) } end
-  return clean(f[1], 60), { class = f[2], race = clean(f[3], 24), level = num(f[4], 1, 70), spec = clean(f[5], 30),
-    role = ns.RoleOfSpec(ms or (specs and specs[1]) or clean(f[5], 30), clean(f[5], 30)) or (ns.ROLES[f[6] or ""] and f[6] or nil),
+  local rec = { class = f[2], race = clean(f[3], 24), level = num(f[4], 1, 70), spec = clean(f[5], 60),
+    role = ns.RoleOfSpec(ms or (specs and specs[1]) or clean(f[5], 60), clean(f[5], 60)) or (ns.ROLES[f[6] or ""] and f[6] or nil),
     ilvl = num(f[7], 0, 400), pct = num(f[8], 0, 200),
     main = clean(f[9], 60), att = att, avail = avail, note = clean(f[12], 200) or "",
     t = num(f[13], 0, 4e9) or 0,
@@ -1233,6 +1281,8 @@ local function decodeRecord(s)
     rsig = rsig, pet = (f[2] == "HUNTER" or f[2] == "WARLOCK") and pet or nil,
     -- Apparence portée (28e champ) : gardée seulement si elle se lit, longueur bornée
     look = (ns.isStr(f[28]) and #f[28] <= 400 and ns.ParseLook(f[28])) and f[28] or nil }
+  ns.FixSpecs(rec)
+  return clean(f[1], 60), rec
 end
 
 -- Sortie : id^raid^date^chef^note^t^annulée

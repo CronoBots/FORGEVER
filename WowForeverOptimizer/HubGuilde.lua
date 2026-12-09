@@ -675,7 +675,8 @@ local function showShowcase()
       fitText(c.name, (ns.isNum(nw) and c.textW > 0 and nw > c.textW and first) and (first .. " " .. last .. ".") or full, c.textW)
       -- Spé sans sa variante entre parenthèses (« Assassinat (Mutilation) » → « Assassinat »)
       local spec = ns.SpecOnly(m.spec) or className(m.class)
-      if ns.isStr(spec) then spec = spec:gsub("%s*%b()", "") end
+      -- (parenthèse coupée par une ancienne fiche, « Assassinat (Mutilat » : retirée aussi)
+      if ns.isStr(spec) then spec = spec:gsub("%s*%b()", ""):gsub("%s*%(.*$", "") end
       fitText(c.sub, spec or "", c.textW)
       -- (niveau seulement avant 60, sans « niv. » : « 49 · iLvl 45.2 »)
       fitText(c.lvl, string.format("%siLvl %.1f", (m.level or 60) < 60 and (m.level .. " · ") or "", m.ilvl or 0), c.textW)
