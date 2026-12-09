@@ -4,7 +4,8 @@
 # - une étiquette « v* » poussée à la main (ou créée dans Releases) publie aussi.
 # Verrou : rien n'est publié tant que la variable du dépôt CF_PUBLISH ne vaut pas « true »
 # (Settings > Secrets and variables > Actions > Variables). Elle reste absente tant que CurseForge n'a pas validé le projet.
-# Une publication par jour au plus (jour de Paris) : une deuxième le même jour est refusée ; relancer le workflow le lendemain.
+# Une publication par jour au plus (jour de Paris) : une deuxième le même jour est refusée ; relancer le workflow le lendemain,
+# sauf demande expresse : case « Publier même si une version est déjà partie aujourd'hui » cochée au lancement manuel.
 name: Publication CurseForge
 
 on:
@@ -13,6 +14,11 @@ on:
     paths: ["FORGEVER/FORGEVER.toc"]
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      force_today:
+        description: "Publier même si une version est déjà partie aujourd'hui (seulement sur demande expresse)"
+        type: boolean
+        default: false
 
 concurrency:
   group: publication
@@ -35,6 +41,7 @@ jobs:
           CF_PUBLISH_VAR: ${{ vars.CF_PUBLISH }}
           CF_PUBLISH_SECRET: ${{ secrets.CF_PUBLISH }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE_TODAY: ${{ inputs.force_today }}
         run: |
           v=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' FORGEVER/FORGEVER.toc | tr -d '\r')
           if [ -z "$v" ]; then echo "Version introuvable dans le .toc"; exit 1; fi
@@ -63,7 +70,12 @@ jobs:
           last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" --jq '[.[] | select(.draft == false) | .published_at] | sort | last // ""') \
             || { echo "Liste des releases illisible : publication annulée."; exit 1; }
           if [ -n "$last" ] && [ "$(TZ=Europe/Paris date -d "$last" +%F)" = "$(TZ=Europe/Paris date +%F)" ]; then
+            # Seule exception : lancement manuel avec la case cochée
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$FORCE_TODAY" = "true" ]; then
+              echo "::warning::Deuxième publication du jour, demandée expressément (case cochée au lancement)."
+            else
             stop "Une version a déjà été publiée aujourd'hui ($(TZ=Europe/Paris date -d "$last" '+%d/%m à %H:%M'), heure de Paris) : au plus une publication par jour. Demain, relance ce workflow (Actions > Publication CurseForge > Run workflow) pour publier v$v."
+            fi
           fi
           # Nouvelle version poussée sur main : étiquette légère sur ce commit (une étiquette annotée plus récente que
           # le commit est ignorée par le packager)

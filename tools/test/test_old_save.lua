@@ -25,6 +25,10 @@ check("paquet : FORGEVER-vX.Y.Z.zip avec les deux dossiers", pkg:find("\npackage
   and pkg:find("FORGEVER/FORGEVER: FORGEVER", 1, true) ~= nil
   and pkg:find("FORGEVER/WowForeverOptimizer: WowForeverOptimizer", 1, true) ~= nil)
 check("publication : version lue dans FORGEVER/FORGEVER.toc", read(".github/workflows/release.yml"):find("FORGEVER/FORGEVER.toc", 1, true) ~= nil)
+local wf = read(".github/workflows/release.yml")
+check("publication : une par jour, sauf case « forcer » cochée au lancement manuel (jamais sur un push)",
+  wf:find("force_today:", 1, true) ~= nil and wf:find("default: false", 1, true) ~= nil
+  and wf:find('[ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$FORCE_TODAY" = "true" ]', 1, true) ~= nil)
 check("publication : zip court FORGEVER-vX.Y.Z.zip, affiché vX.Y.Z (sans « -forever »)",
   read(".github/workflows/release.yml"):find([[args: '-n "{package-name}-{project-version}:{project-version}"']], 1, true) ~= nil)
 -- Aucun chemin d'image vers l'ancien dossier
