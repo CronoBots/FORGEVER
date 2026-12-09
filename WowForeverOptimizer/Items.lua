@@ -50,6 +50,11 @@ local function pvpFaction(id)
   return t and PVP_TITLE_FAC[t] or 0
 end
 ns._PvPFaction = pvpFaction
+-- Quêtes d'une zone ajoutée par Forever dont la base WoWSims donne un camp démenti en jeu : la Terrasse du
+-- Façonneur (zone 16985). « Mapping the Way Forward » (95925) y est marquée Alliance, mais sa récompense, le
+-- Trident du tueur de bêtes, est portée par des chasseurs de la Horde ; les cinq quêtes de la zone y sont marquées
+-- tantôt Alliance, tantôt Horde. Leurs récompenses valent pour les deux camps.
+local NEUTRAL_QUEST_ZONES = { [16985] = true }
 function ns.DBItem(id)
   local d = parsed[id]
   if d ~= nil then return d or nil end
@@ -74,6 +79,7 @@ function ns.DBItem(id)
   -- Sets JcJ « Premier » de Forever : un set par camp, pièces bleues sans grade dans leur nom (« Premier Chain
   -- Breastplate ») ; camp lu dans le nom du set du jeu (361 « Champion's Pursuit » : Horde)
   if d.fac == 0 and d.set > 0 and ns.SET_FACTION and ns.SET_FACTION[d.set] then d.fac = ns.SET_FACTION[d.set] end
+  if d.fac ~= 0 and NEUTRAL_QUEST_ZONES[tonumber(d.src:match("^q:(%d+):")) or 0] then d.fac = 0 end
   parsed[id] = d
   return d
 end
