@@ -348,11 +348,16 @@ function layout(f)
   f.updateThumb()
 end
 
--- list : notes à montrer (sinon celles de la version installée) ; since : version que le joueur avait
+-- list : notes à montrer ; since : version que le joueur avait. Sans list (/wfo notes) : les notes de la version
+-- installée ; s'il y en a de plus récentes (addon de développement, avant la publication), celles-ci, comme les
+-- verra un joueur qui met à jour depuis la version installée.
 function ns:ShowUpdateNotes(list, since)
   if InCombatLockdown and InCombatLockdown() then C_Timer.After(5, function() ns:ShowUpdateNotes(list, since) end) return end
   local cur = installed()
-  list = list or pick(cur or "999", nil)
+  if not list then
+    local ahead = cur and pick("999", cur) or {}
+    if #ahead > 0 then list, since = ahead, cur else list = pick(cur or "999", nil) end
+  end
   if not list or #list == 0 then ns.Print("Pas de notes de mise à jour pour cette version.") return end
   frame = frame or build()
   frame.title:SetText("Quoi de neuf")

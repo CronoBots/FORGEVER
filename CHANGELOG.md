@@ -7,10 +7,11 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon change de dossier.
 
 ### Nouveautés
-- **Nouveau nom : FORGEVER.** Nouveau nom, nouveau logo et nouveau dossier. Rien à faire : tes réglages et tes données suivent tout seuls, et `/wfo` marche toujours. <!-- jeu: Nouveau nom : FORGEVER | Nouveau nom, nouveau logo, nouveau dossier : tes réglages suivent tout seuls. | logo -->
+- **Nouveau nom : FORGEVER.** Nouveau nom, nouveau logo et nouveau dossier. Rien à faire : tes réglages et tes données suivent tout seuls, et `/wfo` marche toujours. <!-- jeu: Nouveau nom : FORGEVER | Nouveau logo, nouveau dossier, et tes réglages suivent tout seuls. | logo -->
 - **Fenêtre des nouveautés.** Après chaque mise à jour, l'essentiel en un coup d'œil, dans ta langue. Relis-la avec `/wfo notes` ou d'un clic sur le numéro de version.
 - **Tout se désactive.** « Mon personnage » et « Guilde » se coupent dans Réglages › Modules, comme l'onglet de l'hôtel des ventes, les messages de spé et chaque partage avec la guilde.
 - **Carte de la guilde.** Tes guildiens en ligne sur une seule carte du monde, zones comprises, à la couleur de leur classe ; en donjon, à son entrée. Survol : où ils sont ; clic : leur fiche. <!-- jeu: Carte de la guilde | Tes guildiens en ligne sur la carte du monde, à la couleur de leur classe. | INV_Misc_Map_01 -->
+- **Objets reçus à l'écran.** Chaque objet que tu reçois s'affiche un instant près de ton personnage, avec son prix de revente. Se coupe dans les Réglages. <!-- jeu: Objets reçus à l'écran | Chaque objet reçu s'affiche un instant, avec son prix de revente. | INV_Misc_Bag_10 -->
 - **Vitrine 3D.** Les membres connectés côte à côte, en 3D, dans leur tenue, avec le familier des chasseurs et des démonistes. <!-- jeu: Vitrine 3D | Les membres connectés côte à côte, en 3D, dans leur équipement. | INV_Misc_Statue_02 -->
 - **Essayage sur d'autres races.** La page Transmogrification montre les sets sur les 8 races, et sur l'autre sexe quand un joueur de cette race est près de toi.
 - **Prix de l'hôtel des ventes partagés.** Un membre lit les prix, toute la guilde en profite pendant 7 jours : améliorations en vente, coût des composants et infobulles prennent le prix le plus récent. <!-- jeu: Prix de l'HV partagés | Un membre lit les prix, toute la guilde en profite pendant 7 jours. | INV_Misc_Coin_01 -->
@@ -18,6 +19,8 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 
 ### Améliorations
 - **Cooldowns en tableau.** Un artisan par ligne, une colonne par cooldown : « Prêt » en vert, sinon le temps restant. <!-- jeu: Cooldowns en tableau | Un artisan par ligne, une colonne par cooldown : qui est prêt saute aux yeux. | INV_Misc_PocketWatch_01 -->
+- **Fenêtre plus grande.** Plus de place dans la fenêtre de l'addon ; elle se réduit toute seule sur un petit écran.
+- **Infobulles plus courtes.** Prix arrondis, fabrication en deux lignes, et plus de conseil de vente sur un objet lié.
 - **Menu plus clair.** « Mon personnage » passe de 19 à 14 entrées : les pages proches sont réunies en onglets, et les lignes sont plus grandes.
 - **BiS par emplacement.** Les 5 meilleurs objets de chaque emplacement pour ta spé, avec ta pièce portée et son rang.
 - **Donjons et raids illustrés.** De grandes cartes avec l'écran de chargement du donjon, tes quêtes et ton niveau.
@@ -32,6 +35,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 ### Corrections
 - **Spés coupées.** Les spés longues (« Maîtrise des bê… ») arrivent maintenant en entier chez les autres membres.
 - **Cooldowns sur le bon personnage.** Un personnage n'affiche plus les cooldowns d'un autre personnage du même prénom.
+- **Transmutations regroupées.** Les recettes d'alchimie qui partagent la transmutation n'ajoutent plus de colonnes aux cooldowns.
 - **Banque de guilde vide.** Un membre resté sur une ancienne version ne peut plus vider la banque chez toute la guilde.
 - **Menus déroulants.** Ils se referment d'un clic ailleurs ou avec Échap.
 

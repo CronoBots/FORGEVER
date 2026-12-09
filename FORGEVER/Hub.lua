@@ -5,7 +5,8 @@ local ADDON, ns = ...
 -- Textures dessinées par tools/art/make_art.mjs (Media\*.tga) ; police Inter (Media\Fonts, licence OFL).
 -- Clic : détail · Maj + clic : lien dans le chat · clic droit : liste de souhaits.
 
-local W, H = 1000, 680
+-- Taille de la fenêtre (agrandie le 09/12/2026 : 1000 × 680 auparavant) ; réduite à l'ouverture si l'écran est trop petit
+local W, H = 1120, 760
 local HEADER_H, NAV_W, FOOTER_H, PAD = 84, 212, 48, 20
 local DETAIL_W, DETAIL_GAP = 292, 14
 local ROW_H, HEAD_ROW_H = 40, 30
@@ -145,7 +146,7 @@ local SEARCH_HINTS = { transmog = "Rechercher un set ou un lieu", guildBank = "R
 local OPTION_SECTIONS = {
   { "Infobulles", { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot" } },
   { "Sacs et personnage", { "bagArrows", "charSheet", "autoEquip", "manaAdjust" } },
-  { "Butin, quêtes et donjons", { "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "bossAlert" } },
+  { "Butin, quêtes et donjons", { "lootToast", "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "bossAlert" } },
   { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair", "ahTab" } },
   { "Classe et métiers", { "trainerAlert", "petAlert", "cdAlert", "autoRecipes" } },
   { "Interface", { "minimap", "specMessages" } },
@@ -156,7 +157,7 @@ local COMMON_OPTIONS = { "shareErrors", "updateNotes" }
 local OPTION_ICONS = {
   tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", ahAutoScan = "Interface\\Icons\\INV_Misc_Coin_01", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
   bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
-  lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
+  lootToast = "Interface\\Icons\\INV_Misc_Bag_10", lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
   rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", instanceSummary = "Interface\\Icons\\INV_Misc_Head_Dragon_01", dungeonWindow = "Interface\\Icons\\INV_Misc_Key_10", bossAlert = "Interface\\Icons\\Ability_Warrior_BattleShout",  cdAlert = "Interface\\Icons\\INV_Misc_PocketWatch_01", sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = MEDIA .. "logo", minimapGuild = "Interface\\Icons\\INV_Shirt_GuildTabard_01", mapShare = "Interface\\Icons\\INV_Misc_Map_01", ahShare = "Interface\\Icons\\INV_Misc_Coin_02", mapPins = "Interface\\Icons\\INV_Misc_Spyglass_02", shareErrors = "Interface\\Icons\\INV_Misc_Note_02",
   ahTab = "Interface\\Icons\\INV_Misc_Coin_04", specMessages = "Interface\\Icons\\INV_Letter_15", updateNotes = "Interface\\Icons\\INV_Misc_Note_02",
   recordShare = "Interface\\Icons\\INV_Misc_Book_09", guildBankShare = "Interface\\Icons\\INV_Box_02",
@@ -2370,13 +2371,18 @@ local function build()
     ns.db.skin = SKIN_ORDER[idx % #SKIN_ORDER + 1]
     ns:RebuildHub()
   end
-  local function setScale(v)
-    -- Jamais plus grand que l'écran (sinon le bas de la fenêtre sort de l'écran)
+  -- Jamais plus grand que l'écran (sinon le bas ou le côté de la fenêtre sort de l'écran)
+  local function fit(v)
     local maxS = 1.5
     local uh = UIParent and UIParent.GetHeight and UIParent:GetHeight()
-    local fh = f.GetHeight and f:GetHeight()
-    if ns.isNum(uh) and ns.isNum(fh) and fh > 0 then maxS = math.min(maxS, (uh - 20) / fh) end
-    ns.db.hubScale = math.max(0.7, math.min(maxS, v))
+    local uw = UIParent and UIParent.GetWidth and UIParent:GetWidth()
+    if ns.isNum(uh) and uh > 0 then maxS = math.min(maxS, (uh - 20) / H) end
+    if ns.isNum(uw) and uw > 0 then maxS = math.min(maxS, (uw - 20) / W) end
+    return math.max(0.6, math.min(maxS, v))
+  end
+  f.fitScale = fit
+  local function setScale(v)
+    ns.db.hubScale = fit(v)
     f:SetScale(ns.db.hubScale)
     f.scaleText:SetText(string.format("%d %%", math.floor(ns.db.hubScale * 100 + 0.5)))
   end
@@ -2546,8 +2552,10 @@ local function build()
     local p = ns.db.hubPos
     f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
   end
-  f:SetScale(ns.db.hubScale or 1)
-  f.scaleText:SetText(string.format("%d %%", math.floor((ns.db.hubScale or 1) * 100 + 0.5)))
+  -- (petit écran : la fenêtre est réduite pour tenir, sans changer le réglage enregistré)
+  local sc = fit(ns.db.hubScale or 1)
+  f:SetScale(sc)
+  f.scaleText:SetText(string.format("%d %%", math.floor(sc * 100 + 0.5)))
   return f
 end
 
@@ -3167,7 +3175,16 @@ function ns:CooldownTable()
     if not colOf[r.key] then
       -- Nom propre d'une autre recette : texte du lien sans crochets ni couleurs
       local lb = tostring(r.label or r.key):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")
-      cols[#cols + 1] = { key = r.key, label = lb:match("%[(.-)%]") or lb }; colOf[r.key] = #cols
+      -- (icône : celle du sort de la recette)
+      local sid = tonumber(tostring(r.key):match("^s(%d+)$"))
+      local ic
+      if sid then
+        local get = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
+        local okT, t = false, nil
+        if get then okT, t = pcall(get, sid) end
+        ic = okT and (ns.isNum(t) or ns.isStr(t)) and t or nil
+      end
+      cols[#cols + 1] = { key = r.key, label = lb:match("%[(.-)%]") or lb, icon = ic }; colOf[r.key] = #cols
     end
     local p = by[r.who]
     if not p then

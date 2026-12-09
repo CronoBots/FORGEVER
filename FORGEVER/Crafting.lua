@@ -288,33 +288,26 @@ function ns:ComponentAdvice(line)
   return table.concat(parts, " ")
 end
 
--- Infobulle d'un objet fabriqué : coût de revient et marge
--- Renvoie une liste de { gauche, droite } : coût en achetant tous les composants, coût le plus bas, marge
+-- Infobulle d'un objet fabriqué : coût de revient (le plus bas : sous-composants fabriqués s'ils reviennent moins
+-- cher) et bénéfice ou perte à l'HV (prix à l'HV moins la commission de 5 %, moins ce coût).
+-- Renvoie une liste de { gauche, droite }.
 function ns:CraftTooltipLines(id)
   if not (self.db and self.db.crafts and self.db.crafts[id]) then return nil end
   local rc = self:RecipeCost(id)
   if not rc then return nil end
-  local M = ns.MoneyText
-  local function m(v) return M(math.floor(v + 0.5)) end
+  local function m(v) return ns.MoneyShort(math.floor(v + 0.5)) end
   local out = {}
-  if (rc.buyMissing or 0) == 0 then
-    out[#out + 1] = { "Coût en achetant les composants", m(rc.buyUnit) }
-  else
-    out[#out + 1] = { "Coût en achetant les composants", string.format("|cffff8000%d sans prix|r — lance « Prix des composants » à l'HV", rc.buyMissing) }
-  end
-  if rc.missing == 0 and (rc.buyMissing or 0) == 0 and rc.unit < rc.buyUnit * 0.99 then
-    out[#out + 1] = { "Coût en fabriquant aussi les sous-composants", "|cff40ff40" .. m(rc.unit) .. "|r" }
-  elseif rc.missing == 0 and (rc.buyMissing or 0) > 0 then
+  if rc.missing == 0 then
     out[#out + 1] = { "Coût de fabrication", m(rc.unit) }
+  elseif (rc.buyMissing or 0) == 0 then
+    out[#out + 1] = { "Coût de fabrication", m(rc.buyUnit) }
+  else
+    local n = rc.buyMissing or rc.missing
+    out[#out + 1] = { "Coût de fabrication", string.format("|cffff8000%d composant%s sans prix|r", n, n > 1 and "s" or "") }
   end
   if rc.margin then
-    -- margin = prix HV moins la commission de 5 %, moins le coût le plus bas
-    if rc.margin >= 0 then
-      out[#out + 1] = { "Fabriquer pour vendre à l'HV", "|cff40ff40gain " .. m(rc.margin) .. "|r" }
-    else
-      out[#out + 1] = { "Fabriquer pour vendre à l'HV", "|cffff6060perte " .. m(-rc.margin) .. "|r" }
-    end
-    out.note = "= prix à l'HV − commission de 5 % − coût de fabrication"
+    if rc.margin >= 0 then out[#out + 1] = { "Bénéfice à l'HV", "|cff40ff40+" .. m(rc.margin) .. "|r" }
+    else out[#out + 1] = { "Perte à l'HV", "|cffff6060−" .. m(-rc.margin) .. "|r" } end
   end
   return out
 end

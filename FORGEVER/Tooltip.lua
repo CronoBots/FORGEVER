@@ -50,7 +50,7 @@ local function BuildLines(link)
     if ok and r then rank, total, label, best, pair = r, t, l, b, pr end
   end
   local why = ns.BisReason and ns:BisReason(ns.GetItemID(link), key)
-  lines[#lines + 1] = { "|cff33ccffFORGEVER|r", label and (GREY .. "Rang · " .. label .. (why and (" · " .. why) or "") .. "|r") or nil }
+  lines[#lines + 1] = { "|cff33ccffFORGEVER|r", label and (GREY .. label .. (why and (" · " .. why) or "") .. "|r") or nil }
   local function specLine(k, isMine)
     local n, o = new, old
     if not isMine then n, o = ns:CompareToEquipped(link, k) end
@@ -101,8 +101,10 @@ local function BuildLines(link)
     local cur = slots and ns:Equipped().links[slots[1]]
     local without = (curPct or 0) - (worn and itemPct or (ns:HitOf(cur) / (per > 0 and per or 1)))
     local useful = math.max(0, math.min(itemPct, cap - without))
-    lines[#lines + 1] = { string.format("Toucher %.1f %% : %s%.1f %% utile|r", itemPct, useful >= itemPct - 0.05 and "|cff40ff40" or "|cffffd100", useful),
-      string.format("%stu as %.1f %% / plafond %g %%|r", GREY, curPct or 0, cap) }
+    local all = useful >= itemPct - 0.05
+    lines[#lines + 1] = { all and string.format("Toucher : |cff40ff40%.1f %% utile|r", useful)
+        or string.format("Toucher : |cffffd100%.1f %% utile sur %.1f %%|r", useful, itemPct),
+      string.format("%stu es à %.1f / %g %%|r", GREY, curPct or 0, cap) }
   end
 
   -- Objet porté : prochaine amélioration disponible en jeu ; sinon, le meilleur objet de l'emplacement
@@ -156,6 +158,27 @@ local function BuildLines(link)
   return lines
 end
 
+-- Objet lié (« Lié », lié au compte) : il ne se vend pas à l'HV, pas de conseil de vente
+local BOUND
+local function isBound(tooltip)
+  if not BOUND then
+    BOUND = { ["Lié"] = true, ["Soulbound"] = true }
+    for _, k in ipairs({ "ITEM_SOULBOUND", "ITEM_ACCOUNTBOUND", "ITEM_BNETACCOUNTBOUND", "ITEM_BIND_TO_ACCOUNT", "ITEM_BIND_TO_BNETACCOUNT" }) do
+      local v = rawget(_G, k)
+      if ns.isStr(v) then BOUND[v] = true end
+    end
+  end
+  local okN, name = pcall(function() return tooltip.GetName and tooltip:GetName() end)
+  if not (okN and ns.isStr(name)) then return false end
+  for i = 2, 8 do
+    local fs = rawget(_G, name .. "TextLeft" .. i)
+    local okT, t = pcall(function() return fs and fs.GetText and fs:GetText() end)
+    if okT and ns.isStr(t) and BOUND[t] then return true end
+  end
+  return false
+end
+ns._TooltipBound = isBound -- pour les tests
+
 local function OnTooltipItem(tooltip)
   if not tooltip or not tooltip.AddLine then return end
   -- Guilde seulement : aucune ligne dans les infobulles
@@ -197,7 +220,6 @@ local function OnTooltipItem(tooltip)
     if okC and cl and #cl > 0 then
       head()
       for _, x in ipairs(cl) do dbl("|cffffd100" .. x[1] .. "|r", x[2]) end
-      if cl.note then ns.TrAdd(tooltip, "|cff9a9a9a" .. cl.note .. "|r", nil, nil, nil, true) end
     end
   end
   -- Prix : hôtel des ventes (dernier scan, moyenne), marchand, revente
@@ -206,20 +228,20 @@ local function OnTooltipItem(tooltip)
     if okP and price then
       head()
       local okD, deal, avg = pcall(ns.AHDeal, ns, id, price)
-      dbl("Hôtel des ventes", ns.MoneyText(price)
-        .. ((okD and avg) and (" |cff9d9d9d(moy. " .. ns.MoneyText(avg) .. ")|r") or "")
-        .. ((okD and deal) and string.format(" |cff00ff00−%.0f %%|r", deal) or ""))
+      -- Moyenne seulement quand le prix du moment est une bonne affaire
+      dbl("Hôtel des ventes", ns.MoneyShort(price)
+        .. ((okD and deal) and string.format(" |cff00ff00(−%.0f %% sous la moyenne)|r", deal) or ""))
     end
   end
   if ns.db and ns.PriceCompare then
     local okV, c = pcall(ns.PriceCompare, ns, id)
     if okV and c and c.ah then
       head()
-      if c.buy then dbl("Marchand", ns.MoneyText(c.buy) .. (c.save and " |cff40ff40(moins cher à l'HV)|r" or " |cff40ff40(moins cher ici)|r")) end
-      if c.resale then ns.TrAdd(tooltip, string.format("|cff40ff40Revente : +%s par unité (marchand → HV)|r", ns.MoneyText(math.floor(c.resale + 0.5)))) end
-      if c.sell then
-        if c.better then ns.TrAdd(tooltip, string.format("|cff40ff40Vends-le à l'HV : +%s de plus qu'au marchand|r", ns.MoneyText(math.floor(c.better + 0.5))))
-        else ns.TrAdd(tooltip, "|cffffd100Vends-le au marchand : il paie plus que l'HV après commission|r") end
+      if c.buy then dbl("Marchand", ns.MoneyShort(c.buy) .. (c.save and " |cff40ff40(moins cher à l'HV)|r" or " |cff40ff40(moins cher ici)|r")) end
+      if c.resale then dbl("|cff40ff40Revente marchand → HV|r", string.format("|cff40ff40+%s l'unité|r", ns.MoneyShort(math.floor(c.resale + 0.5)))) end
+      if c.sell and not isBound(tooltip) then
+        if c.better then dbl("|cff40ff40Rapporte plus à l'HV|r", string.format("|cff40ff40+%s|r", ns.MoneyShort(math.floor(c.better + 0.5))))
+        else ns.TrAdd(tooltip, "|cffffd100Rapporte plus au marchand qu'à l'HV|r") end
       end
     end
   end

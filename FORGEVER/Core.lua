@@ -421,6 +421,7 @@ ns.DEFAULT_OPTS = {
   questReward = true,    -- meilleure récompense de quête
   lootAlert = true,      -- alerte quand on ramasse une amélioration
   lootSound = true,      -- son avec l'alerte
+  lootToast = true,      -- objets reçus affichés un instant à l'écran, avec leur prix de revente
   autoEquip = false,     -- équiper tout seul les améliorations déjà liées (hors combat)
   rollAdvice = true,     -- conseil aux jets de dés de butin de groupe
   minimap = true,        -- bouton « Mon personnage » sur la minimap

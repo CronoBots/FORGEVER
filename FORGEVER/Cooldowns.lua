@@ -49,6 +49,28 @@ local function needOf(key)
   end
   return recipeSkill[sid]
 end
+-- Les recettes d'alchimie à temps de recharge partagent celui des transmutations (constaté en jeu le 09/12/2026 :
+-- Transmutation : Feu élémentaire, une recette « Écaille… » et une transmutation propre à Forever affichaient le
+-- même temps que la transmutation, chacune dans sa colonne). Une recette d'alchimie, ou toute recette dont
+-- l'échéance tombe à la même minute que la transmutation, compte comme la transmutation. Rend une copie.
+local SAME = 90
+function ns.MergeCooldowns(list)
+  if type(list) ~= "table" then return {} end
+  local out, tr = {}, list.tr
+  for k, c in pairs(list) do if type(c) == "table" then out[k] = c end end
+  for k, c in pairs(list) do
+    if type(c) == "table" and k ~= "tr" and tostring(k):match("^s%d+$") then
+      local e = tonumber(c.e) or 0
+      if needOf(k) == "alch" or (type(tr) == "table" and math.abs(e - (tonumber(tr.e) or 0)) <= SAME) then
+        out[k] = nil
+        local cur = out.tr
+        if not cur or (tonumber(cur.e) or 0) < e then out.tr = { e = e, id = c.id or (cur and cur.id) } end
+      end
+    end
+  end
+  return out
+end
+
 -- false seulement si les métiers du personnage sont connus (au moins un nom reconnu) et qu'aucun ne convient ;
 -- métiers inconnus ou temps de recharge dont le métier n'est pas connu : true
 function ns.CooldownFits(key, profs)
@@ -195,6 +217,10 @@ function ns:ReadCooldowns()
       end
     end
   end
+  -- Recettes d'alchimie : une seule transmutation
+  local merged = ns.MergeCooldowns(s)
+  for k in pairs(s) do if not merged[k] then s[k] = nil end end
+  if merged.tr then s.tr = s.tr and s.tr.e == merged.tr.e and s.tr or merged.tr end
   self:CheckCooldownsReady()
 end
 
@@ -282,7 +308,7 @@ function ns:AllCooldowns()
     local gc = self.db and self.db.gchars
     local own = type(gc) == "table" and gc[tostring(char):match("^(.-)%-[^%-]*$") or char]
     local cls = type(own) == "table" and own.class or nil
-    for key, c in pairs(list) do
+    for key, c in pairs(ns.MergeCooldowns(list)) do
       if ns.CooldownFits(key, profs) then
         rows[#rows + 1] = { who = name, mine = true, class = cls, profs = profs, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
         seen[name .. key] = true
@@ -295,7 +321,7 @@ function ns:AllCooldowns()
   for name, m in pairs(self.GuildMembers and self:GuildMembers() or {}) do
     local who = short(name)
     local mineChar = self.IsMyCharName and self:IsMyCharName(name, m.class)
-    for key, c in pairs(m.cds or {}) do
+    for key, c in pairs(ns.MergeCooldowns(m.cds)) do
       -- Fiche d'une version précédente : un temps de recharge d'un métier que ce personnage n'a pas n'est pas montré
       if not seen[who .. key] and not (mineChar and seen[first(name) .. key]) and ns.CooldownFits(key, m.profs) then
         rows[#rows + 1] = { who = who, class = m.class, profs = m.profs, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }

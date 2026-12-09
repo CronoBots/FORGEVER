@@ -13,6 +13,7 @@ local LABELS = {
   { "autoEquip", "Équiper les améliorations liées", "Hors combat, équipe seul un objet déjà lié qui t'améliore." },
   { "manaAdjust", "Intelligence selon ton usage du mana", "Pour les classes qui utilisent peu de mana (chasseur, chaman amélioration…)." },
   { "questReward", "Meilleure récompense de quête", "Signale le choix qui t'améliore le plus, sinon le plus cher à revendre." },
+  { "lootToast", "Objets reçus à l'écran", "Chaque objet que tu reçois s'affiche un instant à côté de ton personnage, avec son prix de revente." },
   { "lootAlert", "Alerte d'amélioration ramassée", "Message quand tu ramasses un objet qui t'améliore." },
   { "lootSound", "Son de l'alerte de butin", "Joue un son avec l'alerte." },
   { "rollAdvice", "Conseil aux jets de butin", "Besoin si c'est une amélioration, sinon cupidité ou passer." },

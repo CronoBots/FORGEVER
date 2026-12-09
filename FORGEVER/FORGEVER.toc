@@ -59,6 +59,7 @@ Export.lua
 Modules.lua
 Tooltip.lua
 Overlays.lua
+LootToast.lua
 AHTab.lua
 UI.lua
 HubBank.lua

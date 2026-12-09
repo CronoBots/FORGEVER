@@ -26,6 +26,13 @@ local COIN = {
   s = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t",
   c = "|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t",
 }
+-- Montant arrondi pour les infobulles : pièces d'or seules à partir de 100 po, or et argent à partir de 1 po
+function ns.MoneyShort(copper)
+  copper = math.floor(tonumber(copper) or 0)
+  if copper >= 1000000 then return ns.MoneyText(math.floor(copper / 10000 + 0.5) * 10000) end
+  if copper >= 10000 then return ns.MoneyText(math.floor(copper / 100 + 0.5) * 100) end
+  return ns.MoneyText(copper)
+end
 function ns.MoneyText(copper)
   copper = math.floor(tonumber(copper) or 0)
   local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100

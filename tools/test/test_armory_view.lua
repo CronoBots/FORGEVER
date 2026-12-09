@@ -8,8 +8,8 @@ ns.db.armoryView = true -- ancien réglage : sans effet
 ns:ShowHub("gear")
 local hub = WFOHubFrame
 local a = hub.armory
-check("cadre sur toute la largeur à gauche du panneau (442 px) : pièces écartées, personnage dans 342 px (entier)",
-  ns._ARMORY_W == 442 and ns._ARMORY_MODEL_W == 342)
+check("cadre sur toute la largeur à gauche du panneau (562 px, fenêtre de 1120 px) : pièces écartées, personnage dans 342 px (entier)",
+  ns._ARMORY_W == 562 and ns._ARMORY_MODEL_W == 342)
 check("panneau de détail affiché", hub.detail:IsShown())
 -- Ancrages du panneau de détail et du cadre
 local pts = {}

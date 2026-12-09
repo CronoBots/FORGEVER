@@ -65,6 +65,25 @@ for _, r in ipairs(WFOHubFrame.rows) do
   if r._shown and type(r.colFS) == "table" then for _, fs in ipairs(r.colFS) do if fs._shown then stray = true end end end
 end
 check("autre page : plus de colonnes", not stray)
+
+-- Recettes d'alchimie qui partagent la transmutation (constaté le 09/12/2026 : Kusunagi Motoko, trois colonnes de
+-- plus au même « 1 j 2 h ») : une seule colonne « Transmutation » ; une autre recette, à une autre heure, garde la sienne
+local tr = now + 86400 + 7200
+d.members["Kusunagi Motoko"] = { class = "PALADIN", profs = { { n = "Alchimie" }, { n = "Forge" } },
+  cds = { tr = { e = tr }, s25146 = { e = tr }, s22430 = { e = tr + 20 }, s1317279 = { e = tr } } }
+list = ns:CooldownTable()
+rowOf = {}
+for _, r in ipairs(list) do if r.title then rowOf[r.title] = r end end
+check("alchimie : une seule colonne de transmutation (" .. #list[1].cols .. " colonnes)", #list[1].cols == 3
+  and rowOf["Kusunagi Motoko"] and rowOf["Kusunagi Motoko"].cols[1].text == "1 j 2 h")
+local m = ns.MergeCooldowns({ tr = { e = tr }, s25146 = { e = tr }, s1317279 = { e = tr + 30 }, s99999 = { e = tr + 7200 }, moon = { e = 5 } })
+check("fusion : transmutations réunies, autre recette et étoffe gardées", m.tr and m.tr.e == tr + 30 and not m.s25146 and not m.s1317279
+  and m.s99999 and m.moon)
+m = ns.MergeCooldowns({ s25146 = { e = tr, id = 25146 } })
+check("transmutation seule (recette d'alchimie) : colonne Transmutation", m.tr and m.tr.e == tr and not m.s25146)
+d.members["Kusunagi Motoko"].cds.s99999 = { e = tr + 7200 }
+list = ns:CooldownTable()
+check("autre recette à temps de recharge : sa colonne en plus", #list[1].cols == 4)
 ns.GuildMembers = realMembers
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("OK tableau des temps de recharge") end
