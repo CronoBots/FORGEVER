@@ -384,6 +384,41 @@ end
 -- client ? Listes écrites par tools/forever_api/check_api.py (ApiList.lua). Fait en silence à chaque connexion,
 -- résultat gardé dans la sauvegarde (WFO_DB.apiCheck) pour la correction ; /wfo verif l'affiche.
 local apiFrame
+
+-- Aperçus 3D : fonctions du jeu dont le nom parle de race ou de sexe, sur l'ancien modèle (DressUpModel) et sur le
+-- personnage d'une scène (ModelScene, comme la cabine d'essayage). La documentation de Forever n'en a aucune pour
+-- le sexe (SetCustomRace n'y est plus), mais elle oublie des fonctions qui existent : le client lui-même le dit.
+-- Lecture seule : deux cadres cachés créés une fois, aucun modèle chargé.
+local modelProbe
+local function modelFunctions()
+  if not modelProbe then
+    modelProbe = {}
+    local okD, dm = pcall(CreateFrame, "DressUpModel")
+    if okD and type(dm) == "table" then pcall(dm.Hide, dm); modelProbe.dress = dm end
+    local okS, ms = pcall(CreateFrame, "ModelScene")
+    if okS and type(ms) == "table" then
+      pcall(ms.Hide, ms)
+      local okA, actor = pcall(ms.CreateActor, ms)
+      if okA and actor then modelProbe.actor = actor end
+    end
+  end
+  local function names(o)
+    local mt = o and getmetatable(o)
+    local idx = type(mt) == "table" and rawget(mt, "__index")
+    if type(idx) ~= "table" then return nil end
+    local out = {}
+    for k, v in pairs(idx) do
+      if type(k) == "string" and type(v) == "function"
+        and (k:find("Race") or k:find("Sex") or k:find("Gender") or k:find("Custom")) then out[#out + 1] = k end
+    end
+    table.sort(out)
+    return out
+  end
+  local res = { dress = names(modelProbe.dress), actor = names(modelProbe.actor) }
+  if not res.dress and not res.actor then modelProbe = nil end -- (rien lu : nouvel essai au prochain contrôle)
+  return res
+end
+
 function ns:CheckGameAPI()
   local function missing(names)
     local out = {}
@@ -422,6 +457,8 @@ function ns:CheckGameAPI()
     miss = missing(ns.API_USED), missEv = missingEvents(ns.API_EVENTS),
     old = missing(ns.API_FALLBACK), oldEv = missingEvents(ns.API_EVENTS_FALLBACK),
   }
+  local okM, m3d = pcall(modelFunctions)
+  r.model3d = okM and m3d or nil
   if self.db then self.db.apiCheck = r end
   return r
 end
@@ -440,6 +477,12 @@ local function printGameAPI(r)
   local old = #r.old + #r.oldEv
   ns.Print(string.format("|cff9d9d9dAnciennes fonctions essayées en secours : %d / %d présentes (leur absence est normale sur Forever).|r",
     r.nOld - old, r.nOld))
+  local m = r.model3d
+  if m then
+    local function list(t) return t == nil and "?" or (#t == 0 and "aucune" or table.concat(t, ", ")) end
+    ns.Print("|cff9d9d9dAperçus 3D, fonctions de race ou de sexe du jeu — modèle du personnage : " .. list(m.dress)
+      .. " ; personnage de la scène : " .. list(m.actor) .. ".|r")
+  end
 end
 
 SLASH_WFOPTIMIZER1 = "/wfo"

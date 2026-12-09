@@ -169,4 +169,21 @@ said = table.concat(CHAT, "\n")
 check("/wfo check (anglais) : tout présent", said:find("2 fonctions et événements de Forever utilisés par l'addon, tous présents", 1, true) ~= nil)
 MockFrame.RegisterEvent = reg
 
+-- Aperçus 3D : fonctions de race ou de sexe lues sur les cadres du jeu (sans script à taper)
+local function obj(methods) return setmetatable({ Hide = function() end }, { __index = methods }) end
+local ACTOR = obj({ SetModelByUnit = function() end, SetCustomRace = function() end, SetGender = function() end })
+local cf = CreateFrame
+CreateFrame = function(kind, ...)
+  if kind == "DressUpModel" then return obj({ SetUnit = function() end, TryOn = function() end, SetCustomRace = function() end }) end
+  if kind == "ModelScene" then local f = obj({ CreateActor = function() return ACTOR end }); return f end
+  return cf(kind, ...)
+end
+res = ns:CheckGameAPI()
+check("3D : fonctions de race ou de sexe du modèle du personnage", res.model3d and res.model3d.dress and table.concat(res.model3d.dress, ",") == "SetCustomRace")
+check("3D : celles du personnage de la scène, triées", res.model3d and res.model3d.actor and table.concat(res.model3d.actor, ",") == "SetCustomRace,SetGender")
+wipe(CHAT); SlashCmdList.WFOPTIMIZER("verif")
+said = table.concat(CHAT, "\n")
+check("/wfo verif : ligne des aperçus 3D", said:find("modèle du personnage : SetCustomRace ; personnage de la scène : SetCustomRace, SetGender.", 1, true) ~= nil)
+CreateFrame = cf
+
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") end
