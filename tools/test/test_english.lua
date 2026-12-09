@@ -2,9 +2,14 @@
 -- s'affichent sans erreur, liens et codes préservés, et il ne reste (presque) plus de français à l'écran
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
-local ALL = {}
+local ALL, FRAMES, TIPS = {}, {}, {}
 local mk = MockFrame.CreateFontString
 MockFrame.CreateFontString = function(self, ...) local f = mk(self, ...); ALL[#ALL + 1] = f; return f end
+local mkf = MockFrame.new
+MockFrame.new = function(name) local f = mkf(name); FRAMES[#FRAMES + 1] = f; return f end
+GameTooltip.AddLine = function(_, t) TIPS[#TIPS + 1] = t end
+GameTooltip.AddDoubleLine = function(_, a, b) TIPS[#TIPS + 1] = a; TIPS[#TIPS + 1] = b end
+GameTooltip.SetText = function(_, t) TIPS[#TIPS + 1] = t end
 WFO_DB = { lang = "en" }
 ns = LoadAddon("WowForeverOptimizer")
 FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
@@ -24,6 +29,12 @@ check("chat traduit", CHAT[#CHAT]:find("Bags sorted", 1, true) ~= nil)
 check("majuscule de début de ligne : traduite", ns.Tr(ns.CapFirst("niveau le plus haut : Gus (117)")) == "Highest skill: Gus (117)")
 check("majuscule accentuée : traduite", ns.Tr(ns.CapFirst("éditer les poids")) == "Edit the weights")
 check("raid : Profondeurs des Saisons", ns.Tr("Profondeurs des Saisons") == "Barrow Deeps")
+-- Expression suivie de « … », « ’ » ou d'une espace insécable : traduite (ces signes séparent les mots)
+check("expression suivie de « … » : traduite", ns.Tr("Pour les classes qui utilisent peu de mana (chasseur, chaman amélioration…).") == "For classes that use little mana (hunter, enhancement shaman…).")
+check("« … » en fin de mot : traduit", ns.Tr("Ctrl + clic : guide (donjons, quêtes, réputations…)") == "Ctrl + click: guide (dungeons, quests, reputations…)")
+check("mot accentué intact (pas coupé)", ns.Tr("Forgefer") == "Ironforge" and ns.Tr("Hôtel des ventes") == "Auction House")
+check("dates : « le 09/12 à 23:27 » → « on 09/12 at 23:27 »", ns.Tr("Prêt le 09/12 à 23:27") == "Ready on 09/12 at 23:27" and ns.Tr("le 09/12 à 23:27") == "on 09/12 at 23:27")
+check("pièces sans enchantement : traduit", ns.Tr("5 pièces sans enchantement, renfort ou lunette") == "5 items without enchant, armor kit or scope")
 check("/wfo recettes : traduit", ns.Tr("Ouvre une fois chacune de tes fenêtres de métier : tes recettes sont lues et partagées à ce moment-là.") == "Open each of your profession windows once: your recipes are read and shared at that moment.")
 check("artisans : membres au maximum", ns.Tr("3 membres au maximum · le plus de recettes : Ana (3)") == "3 members at max skill · most recipes: Ana (3)")
 check("membres : « +2 rerolls »", ns.Tr("+2 rerolls") == "+2 alts")
@@ -39,24 +50,41 @@ local raid, when = ns:ParseEventText("MC saturday 9pm On Discord")
 check("sortie en anglais : samedi 21 h", raid == "MC" and date("*t", when).wday == 7 and date("*t", when).hour == 21)
 check("emplacement anglais", ns.SLOT_ALIASES.head == 1 and ns.SLOT_ALIASES.mainhand == 16)
 check("PNJ en anglais", ns.NpcName(247207) == "Blackmaw Behemoth" or ns.NpcName(247207) == nil)
--- Toutes les pages
-local pages = { "home", "gear", "upgrades", "progress", "talents", "spells", "pet", "search", "wishlist", "bags", "ah",
-  "instances", "attune", "future", "prof", "pvp", "chars", "settings" }
+-- Toutes les pages du menu (leur liste réelle), les onglets de la guilde, les réglages des deux côtés ; infobulles
+-- de chaque élément survolé
+local function hoverAll()
+  for i = 1, #FRAMES do
+    local f = FRAMES[i]
+    local h = rawget(f, "_scripts") and f._scripts.OnEnter
+    if h then pcall(h, f) end
+  end
+end
+local pages, shown = {}, 0
+for _, p in ipairs(ns.NavPageKeys()) do pages[#pages + 1] = p end
+pages[#pages + 1] = "top"
+for _, t in ipairs({ "overview", "members", "avail", "events", "tasks", "crafts", "specs", "classes", "cds", "gear", "att", "me", "bank" }) do
+  pages[#pages + 1] = "g:" .. t
+end
+pages[#pages + 1] = "settings:guild"; pages[#pages + 1] = "settings:perso"
 local okAll = true
 for _, p in ipairs(pages) do
   local ok, err = pcall(ns.ShowHub, ns, p)
-  if not ok then okAll = false; print("   page " .. p .. " : " .. tostring(err)) end
+  local free = WFOHubFrame and WFOHubFrame.free and tostring(WFOHubFrame.free._text or "")
+  if not ok or (free and free:find("could not be shown", 1, true)) then okAll = false; print("   page " .. p .. " : " .. tostring(err or free)) end
+  if ok then shown = shown + 1 end
+  hoverAll()
 end
-for _, t in ipairs({ "overview", "members", "classes", "events", "att", "gear", "tasks", "crafts", "cd", "bank", "me" }) do
-  local ok, err = pcall(function() WFOHubFrame.gtab = t; ns:ShowHub("guild") end)
-  if not ok then okAll = false; print("   guilde " .. t .. " : " .. tostring(err)) end
-end
-check("toutes les pages s'affichent en anglais", okAll)
+check("les " .. #pages .. " pages et onglets s'affichent en anglais", okAll and shown == #pages and #pages >= 33)
+check("la page Transmogrification existe (liste du menu réelle)", WFOHubFrame and ns.NavPageKeys and (function()
+  for _, p in ipairs(ns.NavPageKeys()) do if p == "transmog" then return true end end end)())
 -- Français restant à l'écran
 local FR = { "é", "è", "à", "ù", "ç", "ê", "û", "ô", " le ", " la ", " les ", " des ", " du ", " pour ", " avec ", " sans ", " ton ", " ta ", " tes " }
 local left, seen = {}, {}
-for _, f in ipairs(ALL) do
-  local t = f._text
+local all = {}
+for _, f in ipairs(ALL) do all[#all + 1] = f._text end
+for _, f in ipairs(FRAMES) do all[#all + 1] = rawget(f, "_text") end
+for _, t in ipairs(TIPS) do all[#all + 1] = t end
+for _, t in ipairs(all) do
   if type(t) == "string" and t ~= "" and not seen[t] then
     seen[t] = true
     local plain = t:gsub("|H.-|h.-|h", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")

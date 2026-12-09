@@ -1,5 +1,9 @@
 # Forever Optimizer
 
+## 3.9.5
+- **Interface anglaise complète.** Les phrases suivies de « … » (ou d'une apostrophe typographique) restaient en français : elles sont maintenant traduites, comme « For classes that use little mana (hunter, enhancement shaman…) ». Les dates s'affichent « on 09/12 at 23:27 » au lieu de « le 09/12 à 23:27 », et les dernières phrases oubliées sont traduites. Vérifié sur les 9 classes, toutes les pages et leurs infobulles : plus aucun texte en français en anglais.
+- **Journal des changements en anglais.** Sur CurseForge, les notes de chaque version s'affichent d'abord en anglais (CHANGELOG.en.md), puis en français : un joueur anglophone trouvait le journal uniquement en français. Un test bloque une version dont les notes anglaises manquent.
+
 ## 3.9.4
 - **Important : après cette mise à jour, quitte et relance complètement le jeu (un /reload ne suffit pas : la liste des fichiers de l'addon a changé).**
 - **Un seul addon.** « Mon personnage », « Guilde » et l'anglais ne sont plus des dossiers à part : tout est dans le dossier WowForeverOptimizer, avec une seule description et une seule mise à jour. Ton choix d'utilisation (Tout, Mon personnage, Guilde seulement) devient un réglage : la partie que tu ne choisis pas ne tourne pas du tout, comme avant. Les anciens dossiers WowForeverOptimizer_Perso, WowForeverOptimizer_Guilde et WowForeverOptimizer_English sont désactivés tout seuls, avec un message, et tu peux les supprimer du dossier Interface\AddOns.

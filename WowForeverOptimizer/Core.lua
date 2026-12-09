@@ -21,6 +21,20 @@ do
   local index = {}      -- premier mot → { { fr, en }, … } du plus long au plus court
   local memo, memoN = {}, 0
   local langSet = false -- avant le choix, les textes créés restent prêts à être traduits
+  -- Mots : lettres ASCII, chiffres et caractères accentués. Les signes UTF-8 commençant par 0xC2 (espace insécable,
+  -- « », ·, °) ou 0xE2 (…, ’, –, —) séparent les mots, comme une espace : « amélioration… » se traduit.
+  local function sepLead(b) return b == 194 or b == 226 end
+  -- Fin du mot qui commence en ws (we : fin de la suite [%w\128-\255]+) ; un signe seul est un mot d'un caractère
+  local function wordEnd(s, ws, we)
+    local b = s:byte(ws)
+    if sepLead(b) then return ws + (b == 194 and 1 or 2) end
+    for p = ws + 1, we do if sepLead(s:byte(p)) then return p - 1 end end
+    return we
+  end
+  local function firstWord(s)
+    local ws, we = s:find("^[%w\128-\255]+")
+    return ws and s:sub(ws, wordEnd(s, ws, we)) or nil
+  end
   local function buildIndex()
     index = {}
     -- Même expression en début de phrase ou au milieu : variante avec l'initiale en majuscule / minuscule
@@ -43,7 +57,7 @@ do
       end
     end
     for fr, en in pairs(all) do
-      local w = fr:match("^[%w\128-\255]+")
+      local w = firstWord(fr)
       if w then
         index[w] = index[w] or {}
         table.insert(index[w], { fr, en })
@@ -71,7 +85,7 @@ do
     sacs = "bags", erreurs = "errors", trier = "sort", poids = "weights", profil = "spec", equiper = "equip",
     analyse = "scan", lien = "link", maitre = "trainer", ["maître"] = "trainer", infobulle = "tooltip", aide = "help",
     hv = "ah", guilde = "guild", familier = "pet", verif = "check", ["vérif"] = "check" }
-  local function wordByte(b) return b and (b >= 128 or (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)) end
+  local function wordByte(b) return b and not sepLead(b) and (b >= 128 or (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)) end
   -- Texte simple (sans codes) : à chaque début de mot, l'expression connue la plus longue est remplacée
   local function plain(s)
     local out, i, n = {}, 1, #s
@@ -79,6 +93,7 @@ do
       local ws, we = s:find("[%w\128-\255]+", i)
       if not ws then out[#out + 1] = s:sub(i); break end
       if ws > i then out[#out + 1] = s:sub(i, ws - 1) end
+      we = wordEnd(s, ws, we)
       local hit
       for _, c in ipairs(index[s:sub(ws, we)] or {}) do
         local k = c[1]
@@ -129,7 +144,8 @@ do
       return "/wfo " .. (en and (en .. tail) or c)
     end):gsub("(/wfo spec) liste", "%1 list")) }
     -- Typographie anglaise : pas d'espace avant « : ; ! ? », guillemets droits, « n° » → « # »
-    local r = table.concat(out):gsub("(%S) ([:;!?])", "%1%2"):gsub("« ", "\""):gsub(" »", "\""):gsub("«", "\""):gsub("»", "\""):gsub("n° ?", "#")
+    -- Dates « le 09/12 à 23:27 » : « on 09/12 at 23:27 » (jour/mois, comme partout dans l'addon)
+    local r = table.concat(out):gsub("(%d%d/%d%d) à (%d%d?[:h]%d%d)", "%1 at %2"):gsub("%f[%w]le (%d%d/%d%d)", "on %1"):gsub("(%S) ([:;!?])", "%1%2"):gsub("« ", "\""):gsub(" »", "\""):gsub("«", "\""):gsub("»", "\""):gsub("n° ?", "#")
     if memoN > 4000 then memo, memoN = {}, 0 end
     memo[s], memoN = r, memoN + 1
     return r

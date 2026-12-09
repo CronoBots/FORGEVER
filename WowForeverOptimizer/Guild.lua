@@ -1460,7 +1460,7 @@ function ns:GuildCreateEvent(txt)
   local e = { id = id, raid = raid, date = when, by = me(), note = note, t = now(), signups = {} }
   d.events[id] = e
   send("E", encodeEvent(e))
-  ns.Print(ns.LANG == "en" and string.format("Event created: %s on %s.", raid, date("%m/%d at %H:%M", when))
+  ns.Print(ns.LANG == "en" and string.format("Event created: %s on %s.", raid, date("%d/%m at %H:%M", when))
     or string.format("Sortie créée : %s le %s.", raid, date("%d/%m à %H:%M", when)))
   self:ShowHub("guild")
 end
