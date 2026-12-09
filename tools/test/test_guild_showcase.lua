@@ -67,9 +67,8 @@ check("même sexe que toi, hors groupe : ta silhouette tauren (race 6) avec son 
   and model(tauri)[1] == "player" and model(tauri)[7] == 6 and tauri.actor.file == "Tauren"
   and table.concat(tauri.actor.log, ",") == "undress,item:1001,item:1002,item:1005")
 check("aperçu signalé « Approximatif »", tauri.flag:GetText() == "Approximatif")
-check("autre sexe, personne de sa race près de toi : portrait", glaras.mode == "portrait" and glaras.icon._shown and not glaras.ms._shown
-  and glaras.note:GetText():find("près de toi", 1, true) ~= nil)
-check("formulation neutre (« ce personnage », pas « il »)", glaras.note:GetText() == "En 3D quand ce personnage est près de toi")
+check("autre sexe, personne de sa race près de toi : portrait", glaras.mode == "portrait" and glaras.icon._shown and not glaras.ms._shown)
+check("portrait : texte court sous le visage (le détail est dans l'infobulle)", glaras.note:GetText() == "En 3D à proximité")
 
 -- Retouches d'après la capture du 09/12 (cases étroites)
 local W = WFOHubFrame
@@ -79,10 +78,13 @@ check("sous-titre court, avec le nombre de connectés", W.pageSub:GetText():find
 check("spé sans sa variante, niveau d'objet sur sa ligne", tauri.sub:GetText() == "Armes" and tauri.lvl:GetText() == "iLvl 60.0")
 local okFrame = true
 for _, c in ipairs({ me, tauri, mira }) do
-  -- (scène plus haute que large : 2,4 fois, plus large que sa place pour un personnage plus grand)
-  if not (c.msH > c.textW * 2.4 and c.msBottom < 72) then okFrame = false end
+  -- (scène 2,4 fois plus haute que large ; personnage de 1,44 fois sa largeur, sa largeur au plus la moitié de sa
+  -- taille : il tient dans sa colonne ; pieds au ras du bloc du nom)
+  if not (c.msH == math.floor(c.msW * 2.4) and c.msW * 0.72 <= c.textW + 0.5
+    and math.abs(c.msBottom + math.floor(c.msH * 0.2) - 90) <= 1) then okFrame = false end
 end
-check("scène sur toute la hauteur libre, posée sur le bloc du nom", okFrame)
+check("chaque personnage tient dans sa colonne (pas sur ses voisins), pieds sur son nom", okFrame)
+check("une seule page : la vitrine monte, sans le filet de la barre vide", not W.toolLine._shown)
 check("pas de ligne sur ceux qui n'ont pas l'addon sous la vitrine", rawget(W.showcase, "foot") == nil)
 local lines = {}
 local addLine = GameTooltip.AddLine

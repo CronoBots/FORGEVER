@@ -33,6 +33,8 @@ MockFrame.EnableMouseWheel = function(self, on) rawset(self, "_wheel", on) end
 MockFrame.SetPoint = function(self, ...) rawset(self, "_lastPoint", { ... }) end
 -- Tailles gardées pour les cases et les scènes (largeurs comparées)
 MockFrame.SetSize = function(self, w, h) rawset(self, "_w", w); rawset(self, "_h", h) end
+MockFrame.SetFrameLevel = function(self, l) rawset(self, "_lvl", l) end
+MockFrame.GetFrameLevel = function(self) return rawget(self, "_lvl") or 1 end
 
 ns = LoadAddon("WowForeverOptimizer")
 FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
@@ -85,9 +87,10 @@ check("vitrine affichée, un seul cadre avec un seul décor", sc and sc._shown a
 local cells, shown = {}, {}
 for _, c in ipairs(sc.cells) do if c.who and c._shown then cells[c.who] = c; shown[#shown + 1] = c end end
 local sameRow, prevX = true, -1
+local rowY = shown[1] and (shown[1]._lastPoint or {})[5]
 for _, c in ipairs(shown) do
   local p = c._lastPoint or {}
-  if not (p[1] == "BOTTOMLEFT" and p[2] == sc.stage and p[5] == 4 and p[4] > prevX) then sameRow = false end
+  if not (p[1] == "BOTTOMLEFT" and p[2] == sc.stage and p[5] == rowY and (p[5] or 0) >= 4 and p[4] > prevX) then sameRow = false end
   prevX = p[4] or prevX
 end
 print("  page 1 :", #shown, "personnages")
@@ -109,6 +112,7 @@ check("guerrier : pas de familier", tauri and not tauri.pet._shown)
 local zyra = cellOf("Zyra-Hurlesang")
 check("démoniste : son diablotin d'après son apparence (4449)", zyra and zyra.pet._shown and zyra.petActor and zyra.petActor.display == 4449)
 check("un familier élargit la place de son maître", zyra and rawget(zyra, "_w") >= (zyra.textW + 8) * 1.4)
+check("familier devant son maître (au-dessus de sa scène)", zyra and zyra.pet:GetFrameLevel() > zyra.ms:GetFrameLevel())
 local lines = {}
 local addLine = GameTooltip.AddLine
 GameTooltip.AddLine = function(self, t, ...) lines[#lines + 1] = t; return addLine(self, t, ...) end

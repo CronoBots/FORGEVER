@@ -118,18 +118,18 @@ local function cellOf(name)
 end
 local ayla = cellOf("Ayla-Hurlesang")
 local applied, tried = ayla.actor.applied, ayla.actor.tried
-check("aperçu : tenue remise par apparence (tête, torse, arme), pas ses objets", ayla and ayla.mode == "approx"
+check("aperçu : tenue remise par apparence (tête, torse), pas ses objets", ayla and ayla.mode == "approx"
   and applied[1] and applied[1].info.appearanceID == 9001 and applied[5] and applied[5].info.appearanceID == 9005
-  and applied[16] and applied[16].info.appearanceID == 9016 and #tried == 0)
+  and #tried == 0)
 check("sans tabard ni chemise : emplacements vidés (apparence portée)", ayla.actor.emptied[19] and ayla.actor.emptied[4]
   and not ayla.actor.emptied[1] and not ayla.actor.emptied[5])
-check("arme principale : arme seule (pas d'arme liée), autres emplacements sans enfant", applied[16] and applied[16].info.secondaryAppearanceID == -1
-  and applied[16].ignoreChild == false and applied[1].ignoreChild == true)
+check("armes pas montrées dans la vitrine (rangées dans le dos, elles dépassaient des têtes)", applied[16] == nil
+  and ayla.actor.emptied[16] and ayla.actor.emptied[17] and ayla.actor.emptied[18] and applied[1].ignoreChild == true)
 local bors = cellOf("Bors-Hurlesang")
 applied, tried = bors.actor.applied, bors.actor.tried
 check("sans tabard ni chemise : les tiens ne restent pas sur ta silhouette (objets équipés)", bors.actor.emptied[19] and bors.actor.emptied[4]
-  and not bors.actor.emptied[1] and not bors.actor.emptied[16])
-check("fiche d'avant 3.9.5 : ses objets équipés", bors and #tried == 3 and tried[1]:find("^item:10") ~= nil and next(applied) == nil)
+  and not bors.actor.emptied[1] and bors.actor.emptied[16])
+check("fiche d'avant 3.9.5 : ses objets équipés, sans l'arme", bors and #tried == 2 and tried[1]:find("^item:10") ~= nil and next(applied) == nil)
 local lines = {}
 local addLine = GameTooltip.AddLine
 GameTooltip.AddLine = function(self, t, ...) lines[#lines + 1] = t; return addLine(self, t, ...) end
