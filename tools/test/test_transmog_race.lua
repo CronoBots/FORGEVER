@@ -1,7 +1,7 @@
--- Transmogrification : aperçu du set dans une autre race, ou sur ta cible (autre race et autre sexe).
+-- Transmogrification : aperçu du set dans une autre race (vérifié en jeu pour les 8 races).
 -- Comme la cabine d'essayage de Forever (interface de Blizzard pour Forever, DressUpFrames.lua : scène 596) et
 -- l'aperçu de changement de race de la boutique (SetModelByUnit("player", …, customRaceID)) ; ta propre race garde
--- l'ancien modèle (DressUpModel), inchangé. Le jeu ne change pas le sexe de ton personnage : « Ta cible » le permet.
+-- l'ancien modèle (DressUpModel), inchangé.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 local fails = 0
@@ -29,11 +29,8 @@ local FILES = { "Human", "Orc", "Dwarf", "NightElf", "Scourge", "Tauren", "Gnome
 C_CreatureInfo = { GetRaceInfo = function(id) return { raceName = NAMES[id], clientFileString = FILES[id], raceID = id } end }
 local ATLAS = {}
 function GetRaceAtlas(race, gender) ATLAS[#ATLAS + 1] = race .. "-" .. gender; return "raceicon-" .. race .. "-" .. gender end
-function UnitSex(u) return u == "target" and 3 or 2 end
-local TARGET = false
-function UnitIsPlayer(u) return u == "target" and TARGET end
-local ur = UnitRace
-function UnitRace(u) if u == "target" then return "Elfe de la nuit", "NightElf", 4 end return "Orc", "Orc", 2 end
+function UnitSex() return 2 end
+function UnitRace() return "Orc", "Orc", 2 end
 
 ns = LoadAddon("WowForeverOptimizer")
 FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
@@ -44,9 +41,9 @@ local set = view and ns.TransmogSets()[1]
 check("un set est choisi", set and WFOHubFrame.tmogSel == set.id)
 local nPieces = set and #set.pieces or 0
 
--- 1) Rangée des races : 8 races puis ta cible ; la tienne (Orc) sélectionnée
+-- 1) Rangée des races : les 8 races ; la tienne (Orc) sélectionnée
 local rb = view.races or {}
-check("9 icônes : les 8 races puis « Ta cible »", #rb == 9 and rb[9].id == "target" and rb[5].id == 2)
+check("8 icônes : les 8 races, sans « Ta cible »", #rb == 8 and rb[5].id == 2 and rb[8].id == 8)
 check("icônes des races du jeu, au sexe de ton personnage (" .. table.concat(ATLAS, ",") .. ")",
   #ATLAS == 8 and ATLAS[1] == "human-male" and ATLAS[6] == "scourge-male" and ATLAS[4] == "gnome-male")
 local function selected() local t = {} for _, b in ipairs(rb) do if b.sel._shown then t[#t + 1] = tostring(b.id) end end return table.concat(t, ",") end
@@ -91,9 +88,8 @@ view.alone:GetScript("OnClick")(view.alone)
 local lines = {}
 GameTooltip.AddLine = function(_, t) lines[#lines + 1] = t end
 tauren:GetScript("OnEnter")(tauren)
-check("infobulle d'une race : son nom, le set sur ton personnage, même sexe", lines[1] == "Tauren"
-  and table.concat(lines, "\n"):find("Ton personnage dans cette race", 1, true) ~= nil
-  and table.concat(lines, "\n"):find("Même sexe", 1, true) ~= nil)
+check("infobulle d'une race : son nom, le set sur ton personnage", lines[1] == "Tauren"
+  and lines[2] == "Ton personnage dans cette race, avec le set." and #lines == 2)
 lines = {}
 rb[5]:GetScript("OnEnter")(rb[5])
 check("infobulle de ta race : « Ta race »", lines[1] == "Orc" and lines[2] == "Ta race")
@@ -105,23 +101,25 @@ check("ta race : modèle de ta race affiché, scène cachée", view.model._shown
 check("ta race : personnage rechargé et set essayé dessus", LOG[1] == "unit:player" and LOG[2] == "undress")
 check("décor de ta race", view.bg and view.bg.race == "Orc")
 
--- 5) Ta cible : sans joueur ciblé, un message et rien ne change ; avec un joueur, sa race et son sexe
-local tgt = rb[9]
-local nChat = #CHAT
-tgt:GetScript("OnClick")(tgt)
-check("cible sans joueur : message, rien ne change", #CHAT == nChat + 1 and CHAT[#CHAT]:find("Cible d'abord un joueur", 1, true) ~= nil and selected() == "2")
-TARGET = true
-ACTOR_LOG, SCENE_LOG = {}, {}
-tgt:GetScript("OnClick")(tgt)
-mdl = nil
-for _, a in ipairs(ACTOR_LOG) do if a[1] == "model" then mdl = a end end
-check("cible : le set sur le joueur ciblé (SetModelByUnit(\"target\"), sans race imposée)", mdl and mdl[2] == "target" and mdl[8] == nil)
-check("cible : personnage de la scène à sa race et son sexe (elfe de la nuit, femme)", SCENE_LOG[2] and SCENE_LOG[2][4] == "NightElf" and SCENE_LOG[2][5] == 3)
-check("« Ta cible » sélectionnée", selected() == "target")
+-- 5) Chacune des 8 races : SetModelByUnit avec son numéro, personnage de la scène à sa race
+local allOK = true
+for _, b in ipairs(rb) do
+  if b.id ~= 2 then
+    ACTOR_LOG, SCENE_LOG = {}, {}
+    b:GetScript("OnClick")(b)
+    mdl = nil
+    for _, a in ipairs(ACTOR_LOG) do if a[1] == "model" then mdl = a end end
+    if not (mdl and mdl[2] == "player" and mdl[8] == b.id and SCENE_LOG[2] and SCENE_LOG[2][4] == FILES[b.id] and selected() == tostring(b.id)) then
+      allOK = false; print("   race " .. b.id .. " : mauvais appel")
+    end
+  end
+end
+check("les 7 autres races : chacune son numéro et sa scène", allOK)
+rb[5]:GetScript("OnClick")(rb[5])
 
 -- 6) Scène indisponible : retour à ta race, prévenu une fois
 actorOK = false
-nChat = #CHAT
+local nChat = #CHAT
 rb[1]:GetScript("OnClick")(rb[1])
 check("scène indisponible : ta race, modèle affiché, un message", selected() == "2" and view.model._shown and #CHAT == nChat + 1
   and CHAT[#CHAT]:find("n'a pas pu s'afficher", 1, true) ~= nil)

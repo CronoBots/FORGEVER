@@ -34,9 +34,8 @@ ns.API_USED = {
   "IsInInstance", "IsInRaid", "IsModifiedClick", "IsShiftKeyDown", "QueryGuildBankLog",
   "QueryGuildBankTab", "QueryGuildRecipes", "RepairAllItems", "SetPortraitTextureFromCreatureDisplayID", "UnitClass",
   "UnitCreatureFamily", "UnitExists", "UnitFactionGroup", "UnitGUID", "UnitHealth",
-  "UnitHealthMax", "UnitIsDead", "UnitIsPlayer", "UnitIsUnit", "UnitLevel",
-  "UnitName", "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitRace",
-  "UnitSex",
+  "UnitHealthMax", "UnitIsDead", "UnitIsUnit", "UnitLevel", "UnitName",
+  "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitRace", "UnitSex",
 }
 ns.API_EVENTS = {
   "ACTIVE_TALENT_GROUP_CHANGED", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "ADDON_LOADED",

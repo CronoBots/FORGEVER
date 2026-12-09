@@ -5,7 +5,7 @@ The French changelog (CHANGELOG.md) has the full details. Each version published
 ## 3.9.5
 - **Complete English interface.** Sentences followed by "…" (or a typographic apostrophe) stayed in French; they are now translated, like "For classes that use little mana (hunter, enhancement shaman…)". Dates read "on 09/12 at 23:27" instead of "le 09/12 à 23:27", and the last few forgotten sentences are translated. Checked for all 9 classes, every page and every tooltip: no French text left in English.
 - **English changelog.** CurseForge release notes now come in English first, then French.
-- **Transmogrification: try sets on another race, or on your target.** A row of icons above the character: the 8 races, then "Your target". Click a race to see your character in that race wearing the set, in the game's own dressing room scene, like the shop's race change preview; the background follows the race. The game cannot change your character's sex: target a player, for example of the other sex, and click "Your target" to see the set on them, with their race and sex.
+- **Transmogrification: try sets on another race.** A row of icons above the character: the 8 races. Click a race to see your character in that race wearing the set, in the game's own dressing room scene, like the shop's race change preview; the background follows the race.
 
 ## 3.9.4
 - **Important: after this update, fully exit and restart the game (a /reload is not enough: the addon's file list changed).**
