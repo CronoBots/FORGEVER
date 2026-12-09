@@ -2547,6 +2547,19 @@ local function updateBadges()
     end
     if hub.trainerN > 0 then counts.trainer = hub.trainerN end
   end
+  -- Menu de la guilde : cooldowns prêts des artisans avec l'addon (transmutations, étoffes, tamis…) sur « Cooldown »,
+  -- le même compte que la page (« N prêts sur M »)
+  if hub.navGuild and ns.AllCooldowns and ns.CooldownText then
+    local ok5, all = pcall(ns.AllCooldowns, ns)
+    local ready = 0
+    if ok5 and type(all) == "table" then
+      for _, r in ipairs(all) do
+        local okT, _, isReady = pcall(ns.CooldownText, ns, r.e)
+        if okT and isReady then ready = ready + 1 end
+      end
+    end
+    if ready > 0 then counts["g:cds"] = ready end
+  end
   hub.pageCounts = counts
   -- Page en onglet d'une entrée (Sorts à apprendre → Talents) : son compteur va sur l'entrée ; la liste de
   -- souhaits (un simple total, rien à faire) reste sur son onglet
