@@ -14,14 +14,15 @@ ns.DeferModule("perso", function()
 
 -- Le jeu n'affiche un modèle 3D que dans un carré (pas de masque rond possible). Constaté en jeu le 09/12/2026 :
 --  * à la taille du cercle, les coins du carré débordent de l'anneau (joueur et familier) ;
---  * à 90 % (joueur), rien ne déborde, mais les bords du carré se voient à l'intérieur du cercle.
+--  * à 90 % (joueur), les bords du carré se voient à l'intérieur du cercle, et le coin en bas à droite déborde encore
+--    un peu (l'épaule) ; à 85 %, plus rien ne déborde.
 -- D'où : un carré assez petit pour que ses coins restent sous l'anneau (fit), et ses bords fondus dans le fond sombre
 -- (bandes en dégradé, de la couleur du fond, par-dessus le modèle) : le visage sort doucement de l'ombre.
 local BG = { 0.075, 0.08, 0.105 } -- fond du cercle, et couleur des fondus
 local FADE = 0.16                 -- largeur des fondus : 16 % du côté du modèle
 
 local SPECS = {
-  player = { opt = "portrait3D", unit = "player", size = 60, fit = 0.9, mask = "UI-HUD-UnitFrame-Player-Portrait-Mask",
+  player = { opt = "portrait3D", unit = "player", size = 60, fit = 0.85, mask = "UI-HUD-UnitFrame-Player-Portrait-Mask",
     parts = function()
       local f = rawget(_G, "PlayerFrame")
       local c = type(f) == "table" and f.PlayerFrameContainer
