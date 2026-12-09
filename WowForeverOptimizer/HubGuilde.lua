@@ -1492,37 +1492,10 @@ GUILD_TABS.classes = function()
   return list, guildEmpty()
 end
 
--- Temps de recharge : une ligne par fabrication (dépliée), les artisans en dessous avec leur nom complet
+-- Temps de recharge : tableau, un artisan par ligne, une colonne par fabrication (transmutation, étoffe lunaire,
+-- tamis à sel…) ; voir ns:CooldownTable (Hub.lua)
 GUILD_TABS.cds = function()
-  if ns.ReadCooldowns then pcall(ns.ReadCooldowns, ns) end
-  local by, order, ready, total = {}, {}, 0, 0
-  for _, r in ipairs(ns:AllCooldowns()) do
-    if not by[r.label] then by[r.label] = {}; order[#order + 1] = r.label end
-    table.insert(by[r.label], r)
-  end
-  local list = {}
-  for _, label in ipairs(order) do
-    local rows, ok = {}, 0
-    for _, r in ipairs(by[label]) do
-      local txt, isReady = ns:CooldownText(r.e)
-      total = total + 1
-      if isReady then ok = ok + 1; ready = ready + 1 end
-      rows[#rows + 1] = { indent = 24, title = ns.ShortName(r.who) .. (r.mine and "  |cff9a9a9a(toi)|r" or ""), titleColor = classColor(memberClass(ns.GuildFullName(r.who))),
-        icon = classIcon(memberClass(ns.GuildFullName(r.who))), quality = 1, noWish = true,
-        sub = (not isReady) and ("Prêt le " .. date("%d/%m à %H:%M", r.e)) or nil,
-        right = isReady and "|cff59ff70Prêt|r" or ("|cffffd100" .. txt .. "|r") }
-    end
-    local key = "cd:" .. label
-    hub.gOpenT = hub.gOpenT or {}
-    if hub.gOpenT[key] == nil then hub.gOpenT[key] = true end
-    local open = hub.gOpenT[key]
-    -- Nom propre : texte du lien sans crochets ni couleurs (« [Tamis à sel] » → « Tamis à sel »)
-    local clean = tostring(label):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")
-    clean = clean:match("%[(.-)%]") or clean:gsub("^%[", ""):gsub("%]$", "")
-    list[#list + 1] = groupRow(key, clean, "Interface\\Icons\\INV_Misc_PocketWatch_01", ok > 0 and { 0.35, 1, 0.45 } or nil,
-      ok == 0 and "|cff9a9a9aaucun prêt|r" or ("|cff59ff70" .. ok .. " prêt" .. (ok > 1 and "s" or "") .. "|r"), #rows, open)
-    if open then for _, r in ipairs(rows) do list[#list + 1] = r end end
-  end
+  local list, ready, total = ns:CooldownTable()
   hub.pageSub:SetText(string.format("Cooldowns des artisans avec l'addon : %d prêt%s sur %d.", ready, ready > 1 and "s" or "", total))
   return list, "Aucun cooldown connu. Ils apparaissent quand un artisan avec l'addon fait une transmutation, de l'étoffe lunaire ou utilise un tamis à sel."
 end

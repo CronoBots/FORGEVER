@@ -1,0 +1,67 @@
+-- Temps de recharge en tableau : une ligne par personnage, trois colonnes (transmutation, étoffe lunaire, tamis à
+-- sel), case « Prêt », temps restant ou « — » ; tes personnages d'abord, puis ceux qui ont le plus de prêts.
+dofile("tools/test/test_drakotan.lua")
+local fails = 0
+local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+local now = time()
+
+-- Toi : transmutation prête (alchimiste) ; la guilde : Orizine Taal (tamis en recharge, transmutation prête),
+-- Gondar Jin (tamis prêt), Lunelle Couture (étoffe lunaire en recharge)
+IsPlayerSpell = function(id) return id == 17187 end
+C_Spell = C_Spell or {}
+C_Spell.GetSpellCooldown = function() return { startTime = 0, duration = 0 } end
+C_Item = C_Item or {}; C_Item.GetItemCount = function() return 0 end
+local name = ns.charKey:match("^(.-)%-[^%-]*$")
+ns.db.gchars[name] = ns.db.gchars[name] or {}
+ns.db.gchars[name].profs = { { n = "Alchimie" } }
+ns.db.gchars[name].class = ns.db.gchars[name].class or "HUNTER"
+local d = ns:GuildDB()
+d.members["Orizine Taal"] = { class = "DRUID", profs = { { n = "Travail du cuir" }, { n = "Alchimie" } },
+  cds = { salt = { e = now + 2 * 86400 + 3600 }, tr = { e = 0 } } }
+d.members["Gondar Jin"] = { class = "WARRIOR", profs = { { n = "Travail du cuir" } }, cds = { salt = { e = now - 60 } } }
+d.members["Lunelle Couture"] = { class = "MAGE", profs = { { n = "Couture" } }, cds = { moon = { e = now + 5 * 3600 } } }
+local realMembers = ns.GuildMembers
+ns.GuildMembers = function() return d.members end
+
+local list, ready, total = ns:CooldownTable()
+local head = list[1]
+check("en-tête : trois colonnes", head and head.header and head.cols and #head.cols == 3
+  and head.cols[1] == "Transmutation" and head.cols[2] == "Étoffe lunaire" and head.cols[3] == "Tamis à sel")
+local rowOf = {}
+for i = 2, #list do rowOf[list[i].title] = list[i] end
+local me = list[2]
+check("ton personnage en premier", me and me.sub == "ton personnage" and me.cols[1].text == "Prêt")
+local taal = rowOf["Orizine Taal"]
+check("Orizine Taal : transmutation prête, tamis dans 2 j, pas d'étoffe", taal and taal.cols[1].text == "Prêt"
+  and tostring(taal.cols[3].text):find("2 j", 1, true) and taal.cols[2].text == "—")
+check("Gondar Jin : tamis prêt seulement", rowOf["Gondar Jin"] and rowOf["Gondar Jin"].cols[3].text == "Prêt" and rowOf["Gondar Jin"].cols[1].text == "—")
+check("Lunelle : étoffe lunaire dans 5 h", rowOf["Lunelle Couture"] and tostring(rowOf["Lunelle Couture"].cols[2].text):find("5 h", 1, true))
+check("classe : icône et couleur", taal.icon:find("Druid", 1, true) ~= nil and type(taal.titleColor) == "table")
+check("infobulle : date du tamis", table.concat(taal.tipLines, "\n"):find("Tamis à sel : prêt le", 1, true) ~= nil)
+-- Ordre : toi, puis le plus de prêts (Orizine Taal, Gondar Jin), puis la recharge la plus proche (Lunelle)
+check("ordre : toi, Orizine Taal, Gondar Jin, Lunelle", list[3].title == "Orizine Taal" and list[4].title == "Gondar Jin" and list[5].title == "Lunelle Couture")
+check("compte : 3 prêts sur 5", ready == 3 and total == 5)
+
+-- Page Cooldown de la guilde : colonnes affichées dans les lignes
+ns:ShowHub("g:cds")
+local heads, cells = nil, {}
+for _, r in ipairs(WFOHubFrame.rows) do
+  if r._shown and r.isHead and type(r.colFS) == "table" then
+    heads = {}
+    for i = 1, 3 do heads[i] = r.colFS[i] and r.colFS[i]._shown ~= false and r.colFS[i]._text end
+  elseif r._shown and r.data and r.data.title == "Orizine Taal" then
+    for i = 1, 3 do cells[i] = type(r.colFS) == "table" and r.colFS[i] and r.colFS[i]._text end
+  end
+end
+check("page : titres des colonnes", heads and heads[1] == "Transmutation" and heads[3] == "Tamis à sel")
+check("page : cases d'Orizine Taal", cells[1] == "Prêt" and cells[2] == "—" and tostring(cells[3]):find("2 j", 1, true))
+-- Une ligne reprise par une autre page n'en garde pas les colonnes
+ns:ShowHub("g:members")
+local stray = false
+for _, r in ipairs(WFOHubFrame.rows) do
+  if r._shown and type(r.colFS) == "table" then for _, fs in ipairs(r.colFS) do if fs._shown then stray = true end end end
+end
+check("autre page : plus de colonnes", not stray)
+ns.GuildMembers = realMembers
+
+if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("OK tableau des temps de recharge") end

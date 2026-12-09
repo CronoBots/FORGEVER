@@ -1039,9 +1039,41 @@ local function setSwitch(sw, on)
   sw:Show()
 end
 
--- data : { id, link, icon, title, quality, sub, right, rightColor, right2, pct, onClick, tip, toggle } ou { header, count }
+-- Colonnes d'un tableau (ex. temps de recharge : une par fabrication), à droite de la ligne, de même largeur ;
+-- sur une ligne de titre, leurs intitulés. cols = { { text, color } ou "texte", … } ; rend la place prise
+local function setCols(r, cols, w, head)
+  if type(r.colFS) ~= "table" then r.colFS = {} end
+  local n = type(cols) == "table" and #cols or 0
+  local cw = n > 0 and math.floor(math.min(140, (w * 0.6) / n)) or 0
+  for i = 1, math.max(n, #r.colFS) do
+    local fs = r.colFS[i]
+    if i <= n then
+      if not fs then fs = text(r, "GameFontHighlight", 12, "medium"); fs:SetWordWrap(false); r.colFS[i] = fs end
+      local kind, size = head and "bold" or "medium", head and 11 or 12
+      if not allTexts[fs] or allTexts[fs][1] ~= kind or allTexts[fs][2] ~= size then setFont(fs, kind, size); allTexts[fs] = { kind, size } end
+      fs:SetJustifyH("CENTER")
+      fs:ClearAllPoints()
+      local x = -12 - (n - i) * cw
+      if head then fs:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", x, 7) else fs:SetPoint("RIGHT", r, "RIGHT", x, 0) end
+      fs:SetWidth(cw - 6)
+      local c = cols[i]
+      fs:SetText(type(c) == "table" and (c.text or "") or tostring(c or ""))
+      local col = type(c) == "table" and c.color
+      if col then fs:SetTextColor(col[1], col[2], col[3]) elseif head then fs:SetTextColor(rgb(skin().muted)) else fs:SetTextColor(rgb(skin().text)) end
+      fs:Show()
+    elseif fs then
+      fs:Hide()
+    end
+  end
+  return n > 0 and (12 + n * cw) or nil
+end
+
+-- data : { id, link, icon, title, quality, sub, right, rightColor, right2, pct, onClick, tip, toggle, cols }
+-- ou { header, count, cols }
 local function fillRow(r, d)
   r.data = d
+  local rw = r:GetWidth()
+  rw = (ns.isNum(rw) and rw > 0) and rw or (BODY_W - 20)
   -- Retrait des lignes enfants (listes dépliantes) : l'icône et les textes se décalent
   r.iconBorder:ClearAllPoints(); r.iconBorder:SetPoint("LEFT", 10 + (d.indent or 0), 0)
   if r.dot then r.dot:SetShown(d.online and true or false); r.dotRing:SetShown(d.online and true or false); r.icon:SetDesaturated(d.offline and true or false); r.icon:SetAlpha(d.offline and 0.55 or 1) end
@@ -1055,6 +1087,10 @@ local function fillRow(r, d)
   if isHead then
     r.head:SetText(d.header); r.head:SetTextColor(rgb(accent())); r.head:Show()
     r.headCount:SetText(d.count and tostring(d.count) or ""); r.headCount:SetTextColor(rgb(s.muted)); r.headCount:Show()
+    -- Titres de colonnes : le nombre passe juste après le titre de la section
+    local colsW = setCols(r, d.cols, rw, true)
+    r.headCount:ClearAllPoints()
+    if colsW then r.headCount:SetPoint("LEFT", r.head, "RIGHT", 8, 0) else r.headCount:SetPoint("BOTTOMRIGHT", -10, 7) end
     r.bar:Hide(); r.star:Hide(); r.switch:Hide(); if r.mark then r.mark:Hide() end
     r:EnableMouse(false)
     paintRow(r)
@@ -1105,6 +1141,8 @@ local function fillRow(r, d)
   end
   r.name:SetPoint("RIGHT", r, "RIGHT", -inset(r.right), 0)
   r.sub:SetPoint("RIGHT", r, "RIGHT", -inset(r.right2), 0)
+  local colsW = setCols(r, d.cols, w, false)
+  if colsW then r.name:SetPoint("RIGHT", r, "RIGHT", -(colsW + 8), 0); r.sub:SetPoint("RIGHT", r, "RIGHT", -(colsW + 8), 0) end
   if r.mark then
     if d.mark then
       local nw, maxW = r.name:GetStringWidth(), r.name:GetWidth()
@@ -3075,6 +3113,62 @@ end
 local function className(class)
   return (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class or ""]) or class or "?"
 end
+
+-- Temps de recharge en tableau : une ligne par personnage (les tiens d'abord, puis ceux qui ont le plus de prêts),
+-- une colonne par fabrication : transmutation, étoffe lunaire, tamis à sel, puis les autres recettes à temps de
+-- recharge vues (rares). Case : « Prêt », le temps restant, ou « — » (pas de temps connu pour ce personnage).
+local CD_COLS = { { key = "tr", label = "Transmutation" }, { key = "moon", label = "Étoffe lunaire" }, { key = "salt", label = "Tamis à sel" } }
+local READY_C, WAIT_C, NONE_C = { 0.35, 1, 0.44 }, { 1, 0.82, 0 }, { 0.42, 0.44, 0.5 }
+function ns:CooldownTable()
+  if self.ReadCooldowns then pcall(self.ReadCooldowns, self) end
+  local cols, colOf = {}, {}
+  for i, c in ipairs(CD_COLS) do cols[i] = { key = c.key, label = c.label }; colOf[c.key] = i end
+  local by, order, ready, total = {}, {}, 0, 0
+  for _, r in ipairs(self:AllCooldowns()) do
+    if not colOf[r.key] then
+      -- Nom propre d'une autre recette : texte du lien sans crochets ni couleurs
+      local lb = tostring(r.label or r.key):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")
+      cols[#cols + 1] = { key = r.key, label = lb:match("%[(.-)%]") or lb }; colOf[r.key] = #cols
+    end
+    local p = by[r.who]
+    if not p then
+      p = { who = r.who, mine = r.mine, class = r.class, e = {}, ready = 0, next = math.huge }
+      by[r.who] = p; order[#order + 1] = p
+    end
+    p.class = p.class or r.class
+    p.e[r.key] = r.e
+    local _, ok = self:CooldownText(r.e)
+    total = total + 1
+    if ok then ready = ready + 1; p.ready = p.ready + 1 else p.next = math.min(p.next, r.e) end
+  end
+  table.sort(order, function(a, b)
+    if (a.mine and true or false) ~= (b.mine and true or false) then return a.mine and true or false end
+    if a.ready ~= b.ready then return a.ready > b.ready end
+    if a.next ~= b.next then return a.next < b.next end
+    return a.who < b.who
+  end)
+  local heads = {}
+  for i, c in ipairs(cols) do heads[i] = c.label end
+  local list = {}
+  if #order > 0 then list[1] = { header = "Artisans", count = #order, cols = heads } end
+  for _, p in ipairs(order) do
+    local cells, tips = {}, {}
+    for i, c in ipairs(cols) do
+      local e = p.e[c.key]
+      if e then
+        local txt, ok = self:CooldownText(e)
+        cells[i] = ok and { text = "Prêt", color = READY_C } or { text = txt, color = WAIT_C }
+        tips[#tips + 1] = c.label .. " : " .. (ok and "|cff59ff70prêt|r" or ("prêt le " .. date("%d/%m à %H:%M", e)))
+      else
+        cells[i] = { text = "—", color = NONE_C }
+      end
+    end
+    list[#list + 1] = { title = ns.ShortName(p.who), titleColor = classColor(p.class), icon = classIcon(p.class), quality = 1,
+      noWish = true, sub = p.mine and "ton personnage" or nil, cols = cells, tipLines = tips }
+  end
+  return list, ready, total
+end
+
 
 -- Grille des disponibilités (7 jours × 6 créneaux de 3 h) : nombre de joueurs et rôles ; clic = ta disponibilité
 local GRID_ROW = 30

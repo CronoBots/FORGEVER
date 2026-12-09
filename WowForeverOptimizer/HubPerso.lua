@@ -683,31 +683,10 @@ PAGE_FUNCS.profs = function()
   end
   if hub.profCost then return PAGE_CRAFT_COSTS(cur, #profs + 3) end
   if hub.profCd then
-    if ns.ReadCooldowns then pcall(ns.ReadCooldowns, ns) end
-    local rows = ns:AllCooldowns()
-    hub.pageSub:SetText("Transmutations, étoffe lunaire, tamis à sel… : par personnage, les tiens d'abord, puis la guilde (membres avec l'addon).")
-    -- Regroupés par personnage : on voit tout de suite sur quel personnage est chaque recharge
-    local by, order, ready = {}, {}, 0
-    for _, r in ipairs(rows) do
-      if not by[r.who] then by[r.who] = { mine = r.mine, rows = {} }; order[#order + 1] = r.who end
-      table.insert(by[r.who].rows, r)
-    end
-    table.sort(order, function(a, b)
-      if (by[a].mine and true or false) ~= (by[b].mine and true or false) then return by[a].mine and true or false end
-      return a < b
-    end)
-    local list = {}
-    for _, who in ipairs(order) do
-      local g = by[who]
-      list[#list + 1] = { header = who .. (g.mine and " · ton personnage" or " · guilde"), count = #g.rows }
-      for _, r in ipairs(g.rows) do
-        local txt, ok = ns:CooldownText(r.e)
-        if ok then ready = ready + 1 end
-        list[#list + 1] = { title = r.label, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-          sub = who .. " · " .. (ok and "prêt maintenant" or ("prêt le " .. date("%d/%m à %H:%M", r.e))), right = txt }
-      end
-    end
-    if #rows > 0 then hub.pageSub:SetText(string.format("%d prêt%s sur %d · par personnage, les tiens d'abord, puis la guilde (membres avec l'addon).", ready, ready > 1 and "s" or "", #rows)) end
+    -- Tableau : un personnage par ligne (les tiens d'abord, puis la guilde), une colonne par fabrication
+    local list, ready, total = ns:CooldownTable()
+    hub.pageSub:SetText(total > 0 and string.format("%d prêt%s sur %d · les tiens d'abord, puis la guilde (membres avec l'addon).", ready, ready > 1 and "s" or "", total)
+      or "Transmutations, étoffe lunaire, tamis à sel… : par personnage, les tiens d'abord, puis la guilde (membres avec l'addon).")
     showRows(list, "Aucun temps de recharge connu. Fais une transmutation, de l'étoffe lunaire ou utilise ton tamis à sel une fois : l'addon le note ensuite.")
     return
   end
