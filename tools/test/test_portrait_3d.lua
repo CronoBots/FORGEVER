@@ -18,7 +18,7 @@ local realCreate = CreateFrame
 CreateFrame = function(kind, ...)
   local f = realCreate(kind, ...)
   if kind == "PlayerModel" then
-    for _, m in ipairs({ "SetUnit", "SetPortraitZoom", "SetFrameLevel", "EnableMouse", "SetSize", "ClearModel" }) do
+    for _, m in ipairs({ "SetUnit", "SetPortraitZoom", "SetFrameLevel", "EnableMouse", "SetSize", "ClearModel", "SetCamDistanceScale" }) do
       rawset(f, m, function(_, v) calls[#calls + 1] = m; rawset(f, "_" .. m, v) end)
     end
   end
@@ -35,8 +35,14 @@ check("sous l'anneau du cadre (niveau 4, l'anneau au niveau 5)", m and rawget(m,
 check("ne prend pas les clics : le cadre se clique comme avant", m and rawget(m, "_EnableMouse") == false)
 check("coins sous l'anneau même en mouvement : 45 px pour une image de 60 (à 60, 54 et 51, ils débordaient)", m and rawget(m, "_SetSize") == 45)
 check("bords du carré fondus dans le fond (4 dégradés, par-dessus le visage, dans le cercle)", m and type(m.fades) == "table" and #m.fades == 4)
-check("fondu du bas à peine marqué (2 px, 7 sur les autres bords) : plus de grosse ombre sous le visage",
-  m and m.fadeSize.BOTTOM == 2 and m.fadeSize.TOP == 7 and m.fadeSize.LEFT == 7)
+check("fondus fins (3 px, 2 en bas) : le visage n'est plus mangé par l'ombre",
+  m and m.fadeSize.BOTTOM == 2 and m.fadeSize.TOP == 3 and m.fadeSize.LEFT == 3)
+check("caméra approchée (0,8) : visage aussi grand que sur l'image fixe, malgré le carré à 75 %", m and rawget(m, "_SetCamDistanceScale") == 0.8)
+local iUnit, iZoom, iCam
+for i, c in ipairs(calls) do
+  if c == "SetUnit" then iUnit = i elseif c == "SetPortraitZoom" then iZoom = i elseif c == "SetCamDistanceScale" then iCam = i end
+end
+check("cadrage posé après le chargement de l'unité", iUnit and iZoom and iCam and iZoom > iUnit and iCam > iUnit)
 check("image fixe transparente", rawget(portrait, "_a") == 0)
 check("fond rond derrière le visage", m and m.bg ~= nil)
 
@@ -111,6 +117,7 @@ local tm = ns._TargetPortrait3D()
 check("cible : modèle 3D de ta cible", tm and tm:IsShown() and rawget(tm, "_SetUnit") == "target")
 check("cible : sous l'anneau (niveau 500, conteneur au niveau 501)", tm and rawget(tm, "_SetFrameLevel") == 500)
 check("cible : coins dans le cercle (41 px pour 58, demi-diagonale = rayon), bords fondus", tm and rawget(tm, "_SetSize") == 41 and #tm.fades == 4)
+check("cible : caméra approchée d'autant (0,75)", tm and rawget(tm, "_SetCamDistanceScale") == 0.75)
 check("cible : image fixe transparente, clics laissés au cadre", rawget(tp, "_a") == 0 and rawget(tm, "_EnableMouse") == false)
 calls = {}
 FireEvent("PLAYER_TARGET_CHANGED")

@@ -21,23 +21,29 @@ ns.DeferModule("perso", function()
 --    à gauche déborde ; à 75 %, les coins sont à peine plus loin que le cercle : sous l'anneau même en mouvement.
 -- Même taille pour tous les cadres (le familier et la cible bougent aussi).
 local FIT = 0.75
+-- Mais le visage, cadré pour tout le cercle, ne remplissait plus que la moitié du cercle, assombri par les fondus
+-- (« l'avatar c'est beaucoup moins bien qu'avant », 09/12/2026). La caméra s'approche donc d'autant : le visage
+-- garde la taille qu'il avait à la taille du cercle (celle de l'image fixe du jeu), seul le carré reste petit.
+-- (SetCamDistanceScale : distance de la caméra, < 1 = plus près ; même réglage que les portraits d'ElvUI.)
+local CAM = 0.8
 -- D'où : un carré assez petit pour que ses coins restent sous l'anneau (fit), et ses bords fondus dans le fond sombre
 -- (bandes en dégradé, de la couleur du fond, par-dessus le modèle) : le visage sort doucement de l'ombre.
 local BG = { 0.075, 0.08, 0.105 } -- fond du cercle, et couleur des fondus
-local FADE = 0.16                 -- largeur des fondus : 16 % du côté du modèle
+-- Fondus fins (7 %, 3 px pour le personnage) : à 16 %, ils mangeaient le visage sur tout le tour
+local FADE = 0.07                 -- largeur des fondus : 7 % du côté du modèle
 -- En bas, un fondu à peine marqué : 16 % assombrissait tout le bas du cercle sous le visage, en plus de la bande
 -- sombre entre le carré et l'anneau (« trop gros fondu noir en dessous du personnage », vu en jeu le 09/12/2026)
 local FADE_BOTTOM = 0.05
 
 local SPECS = {
-  player = { opt = "portrait3D", unit = "player", size = 60, fit = FIT, mask = "UI-HUD-UnitFrame-Player-Portrait-Mask",
+  player = { opt = "portrait3D", unit = "player", size = 60, fit = FIT, cam = CAM, mask = "UI-HUD-UnitFrame-Player-Portrait-Mask",
     parts = function()
       local f = rawget(_G, "PlayerFrame")
       local c = type(f) == "table" and f.PlayerFrameContainer
       local t = type(c) == "table" and c.PlayerPortrait
       if type(t) == "table" and t.SetAlpha then return f, c, t end
     end },
-  pet = { opt = "petPortrait3D", unit = "pet", size = 37, fit = FIT, mask = "CircleMask",
+  pet = { opt = "petPortrait3D", unit = "pet", size = 37, fit = FIT, cam = CAM, mask = "CircleMask",
     parts = function()
       local f = rawget(_G, "PetFrame")
       local t = type(f) == "table" and (rawget(f, "Portrait") or rawget(_G, "PetPortrait"))
@@ -48,6 +54,7 @@ local SPECS = {
 -- cible plus fin à cet endroit). À 70 %, la demi-diagonale du carré égale le rayon du cercle : les coins restent dans
 -- le cercle, quel que soit l'anneau.
 local TARGET_FIT = 0.7
+local TARGET_CAM = 0.75 -- caméra approchée d'autant (carré encore un peu plus petit)
 local function targetParts(name)
   return function()
     local f = rawget(_G, name)
@@ -56,9 +63,9 @@ local function targetParts(name)
     if type(t) == "table" and t.SetAlpha then return f, c, t end
   end
 end
-SPECS.target = { opt = "targetPortrait3D", unit = "target", size = 58, fit = TARGET_FIT, mask = "CircleMask", far = true,
+SPECS.target = { opt = "targetPortrait3D", unit = "target", size = 58, fit = TARGET_FIT, cam = TARGET_CAM, mask = "CircleMask", far = true,
   parts = targetParts("TargetFrame") }
-SPECS.focus = { opt = "targetPortrait3D", unit = "focus", size = 58, fit = TARGET_FIT, mask = "CircleMask", far = true,
+SPECS.focus = { opt = "targetPortrait3D", unit = "focus", size = 58, fit = TARGET_FIT, cam = TARGET_CAM, mask = "CircleMask", far = true,
   parts = targetParts("FocusFrame") }
 local ORDER = { "player", "pet", "target", "focus" }
 local BY_UNIT = {}
@@ -135,11 +142,12 @@ local function update(key, reload)
   local lvl = tonumber(ref:GetFrameLevel())
   if lvl then model:SetFrameLevel(math.max(0, lvl - 1)) end
   if reload or not model:IsShown() then
-    model:SetCamDistanceScale(1)
-    model:SetPortraitZoom(1)
-    model:SetPosition(0, 0, 0)
     model:ClearModel()
     model:SetUnit(spec.unit)
+    -- Cadrage après le chargement de l'unité (comme oUF et ElvUI) : visage de face, caméra approchée
+    model:SetPortraitZoom(1)
+    model:SetCamDistanceScale(spec.cam or 1)
+    model:SetPosition(0, 0, 0)
     model.wfoUnit = spec.unit
   end
   model:Show()
