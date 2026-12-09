@@ -89,6 +89,10 @@ jobs:
       - name: Empaqueter et publier
         if: steps.gate.outputs.publish == 'true'
         uses: BigWigsMods/packager@v2
+        # Nom court : FORGEVER-v3.9.5.zip, affiché « v3.9.5 » (par défaut le packager ajoutait « -forever » aux deux,
+        # comme pour toute version qui n'est pas celle du jeu moderne : « {package-name}-{project-version}{classic} »)
+        with:
+          args: '-n "{package-name}-{project-version}:{project-version}"'
         env:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
           GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
