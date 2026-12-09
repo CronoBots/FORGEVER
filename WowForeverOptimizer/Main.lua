@@ -483,6 +483,16 @@ local function printGameAPI(r)
     ns.Print("|cff9d9d9dAperçus 3D, fonctions de race ou de sexe du jeu — modèle du personnage : " .. list(m.dress)
       .. " ; personnage de la scène : " .. list(m.actor) .. "." .. (m.err and (" (" .. m.err .. ")") or "") .. "|r")
   end
+  -- Carte de la guilde : continents, zones et entrées des donjons que le jeu fournit (membres en donjon placés à l'entrée)
+  if ns.GuildMapIndex then
+    local ok, idx = pcall(ns.GuildMapIndex, ns)
+    if ok and type(idx) == "table" then
+      local z = 0
+      for _ in pairs(idx.zones or {}) do z = z + 1 end
+      ns.Print(string.format("|cff9d9d9dCarte de la guilde : %d continents, %d zones, %d entrées de donjons et de raids.|r",
+        #(idx.conts or {}), z, idx.entrances or 0))
+    end
+  end
 end
 
 SLASH_WFOPTIMIZER1 = "/wfo"

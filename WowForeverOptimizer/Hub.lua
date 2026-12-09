@@ -67,6 +67,7 @@ local GUILD_NAV = {
   { "g:members", "Membres", "Interface\\Icons\\Achievement_Character_Orc_Male", desc = "Personnages, rerolls, rôles, iLvl" },
   { "g:classes", "Classes", "Interface\\Icons\\INV_Helmet_08", desc = "Personnages par classe et par rôle" },
   { "g:showcase", "Vitrine 3D", "Interface\\Icons\\INV_Misc_Statue_02", desc = "Les connectés en 3D, côte à côte" },
+  { "g:map", "Carte", "Interface\\Icons\\INV_Misc_Map_01", desc = "Où sont les membres en ligne" },
   { "g:me", "Ma fiche", "Interface\\Icons\\INV_Misc_Note_02", desc = "Ton rôle et ce que la guilde voit de toi" },
   { section = "Sorties" },
   { "g:events", "Raids et sorties", "Interface\\Icons\\INV_Misc_Head_Dragon_01", desc = "Inscriptions et disponibilités" },
@@ -150,13 +151,13 @@ local OPTION_SECTIONS = {
   { "Interface", { "minimap" } },
 }
 -- Réglages de la partie Guilde, et ceux qui valent pour toute l'addon (affichés des deux côtés)
-local GUILD_OPTIONS = { "autoRecipes", "cdAlert", "minimapGuild" }
+local GUILD_OPTIONS = { "autoRecipes", "cdAlert", "mapShare", "mapPins", "minimapGuild" }
 local COMMON_OPTIONS = { "shareErrors" }
 local OPTION_ICONS = {
   tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", ahAutoScan = "Interface\\Icons\\INV_Misc_Coin_01", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
   bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
   lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
-  rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", instanceSummary = "Interface\\Icons\\INV_Misc_Head_Dragon_01", dungeonWindow = "Interface\\Icons\\INV_Misc_Key_10", bossAlert = "Interface\\Icons\\Ability_Warrior_BattleShout",  cdAlert = "Interface\\Icons\\INV_Misc_PocketWatch_01", sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = "Interface\\AddOns\\WowForeverOptimizer\\Media\\logo", minimapGuild = "Interface\\Icons\\INV_Shirt_GuildTabard_01", shareErrors = "Interface\\Icons\\INV_Misc_Note_02",
+  rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", instanceSummary = "Interface\\Icons\\INV_Misc_Head_Dragon_01", dungeonWindow = "Interface\\Icons\\INV_Misc_Key_10", bossAlert = "Interface\\Icons\\Ability_Warrior_BattleShout",  cdAlert = "Interface\\Icons\\INV_Misc_PocketWatch_01", sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = "Interface\\AddOns\\WowForeverOptimizer\\Media\\logo", minimapGuild = "Interface\\Icons\\INV_Shirt_GuildTabard_01", mapShare = "Interface\\Icons\\INV_Misc_Map_01", mapPins = "Interface\\Icons\\INV_Misc_Spyglass_02", shareErrors = "Interface\\Icons\\INV_Misc_Note_02",
 }
 
 ---------------------------------------------------------------------------
@@ -2163,6 +2164,7 @@ local function build()
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "content"
   f.armoryReset = true
   f.showcase, f.gShowPage = false, 1 -- vitrine 3D de la guilde (cadre, page)
+  f.gmap, f.gMapID = false, false -- carte de la guilde (cadre, carte affichée)
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
   f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
@@ -3274,6 +3276,7 @@ function ns:ShowHub(page)
   for _, c in ipairs(hub.cards) do c:Hide() end
   if hub.grid then hub.grid:Hide() end
   if hub.showcase then hub.showcase:Hide() end
+  if hub.gmap then hub.gmap:Hide() end
   if hub.board then hub.board:Hide() end
   if hub.bankGrid then hub.bankGrid:Hide() end
   hub.armory:Hide()

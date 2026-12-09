@@ -62,4 +62,6 @@ HubPerso.lua
 DungeonWindow.lua
 Transmog.lua
 HubGuilde.lua
+GuildMap.lua
+HubGuildeMap.lua
 Main.lua

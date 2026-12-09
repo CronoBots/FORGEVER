@@ -25,6 +25,8 @@ local LABELS = {
   { "petAlert", "Rappel pour nourrir le familier", "Chasseur : prévient quand ton familier n'est pas content." },
   { "cdAlert", "Annonce des temps de recharge", "Message quand une transmutation, l'étoffe lunaire ou le tamis à sel est prêt." },
   { "autoRecipes", "Partager tes recettes avec la guilde", "Lit tes recettes quand tu ouvres ta fenêtre de métier, et rappelle d'ouvrir celles pas encore lues." },
+  { "mapShare", "Partager ta position avec la guilde", "Ta place sur la carte de la guilde (en donjon : son entrée). Sans partage, la guilde voit seulement ta zone, comme dans la liste de guilde du jeu." },
+  { "mapPins", "Membres sur la carte du monde", "Les membres de la guilde en ligne, en points de la couleur de leur classe, sur la carte du jeu (touche M)." },
   { "minimap", "Bouton « Mon personnage » sur la minimap", "Icône de ta classe. Clic : ton personnage · clic droit : réglages." },
   { "minimapGuild", "Bouton « Guilde » sur la minimap", "Tabard de guilde. Clic : espace guilde · clic droit : réglages." },
   { "shareErrors", "Envoyer les erreurs au développeur", "Si l'addon rencontre une erreur, un court rapport technique part par le canal caché de la guilde (rien d'autre, rien de visible)." },
@@ -37,6 +39,8 @@ local function onChange()
   if ns.UpdateBagArrows then ns:UpdateBagArrows() end
   if ns.UpdateCharacterSheet then ns:UpdateCharacterSheet() end
   if ns.UpdateMinimapButton then ns:UpdateMinimapButton() end
+  if ns._GuildMapPinsRefresh then pcall(ns._GuildMapPinsRefresh) end
+  if ns._GuildMapSend then pcall(ns._GuildMapSend) end
 end
 
 ns.OptionsChanged = function() onChange() end

@@ -1651,6 +1651,10 @@ local function handle(sender, kind, payload, channel)
   elseif kind == "G" and ns.GuildBankTabMessage then
     -- Rangement d'un onglet de la banque (case par case), juste après le contenu
     pcall(ns.GuildBankTabMessage, ns, sender, payload)
+  elseif kind == "L" and ns.GuildMapMessage then
+    -- Position d'un membre sur la carte (GuildMap.lua) : gardée en mémoire seulement
+    pcall(ns.GuildMapMessage, ns, sender, payload)
+    return
   elseif kind == "X" and ns.GuildErrorMessage then
     -- Rapport d'erreur d'un membre : gardé pour le développeur, rien d'affiché
     pcall(ns.GuildErrorMessage, ns, sender, payload)

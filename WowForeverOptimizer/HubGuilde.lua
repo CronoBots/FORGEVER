@@ -8,6 +8,7 @@ if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
 local GUILD_TABS = {}
+ns._GuildTabs = GUILD_TABS -- (onglet « Carte » : HubGuildeMap.lua)
 
 -- Filtres, tri et vue d'ensemble des membres (toute la liste de guilde du jeu, addon ou pas)
 local LEVEL_BANDS = { { 60, 999, "Niveau 60" }, { 50, 59, "Niveaux 50 à 59" }, { 40, 49, "Niveaux 40 à 49" },
