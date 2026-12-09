@@ -67,7 +67,13 @@ function ns.DBItem(id)
     fac = tonumber(f[8]) or 0, stats = stats, dps = dps, speed = tonumber(f[11]) or 0, set = tonumber(f[12]) or 0,
     unique = f[13] == "1", date = f[14] ~= "" and f[14] or nil, src = f[15] or "",
   }
+  -- Objet vert à enchantement aléatoire marqué JcJ par la base WoWSims (« Champion's Armor of the Bear »,
+  -- « Warlord's Axe ») : butin dans le monde, sans camp (LooksData.lua, tools/gen_looks.py)
+  if d.src == "p" and ns.NOT_PVP and ns.NOT_PVP[id] then d.src = "" end
   if d.fac == 0 and d.src:sub(1, 1) == "p" then d.fac = pvpFaction(id) end
+  -- Sets JcJ « Premier » de Forever : un set par camp, pièces bleues sans grade dans leur nom (« Premier Chain
+  -- Breastplate ») ; camp lu dans le nom du set du jeu (361 « Champion's Pursuit » : Horde)
+  if d.fac == 0 and d.set > 0 and ns.SET_FACTION and ns.SET_FACTION[d.set] then d.fac = ns.SET_FACTION[d.set] end
   parsed[id] = d
   return d
 end

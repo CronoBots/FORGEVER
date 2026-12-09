@@ -4,17 +4,28 @@ d'ensemble officiel (ItemSet), pour la page Transmogrification.
 
 Un ensemble = des pièces visibles (tête, épaules, torse, poignets, mains, taille, jambes, pieds) du même type
 d'armure dont le nom anglais a la même racine : « Wicked Leather Armor / Boots / Gloves… » (en français « Armure
-corrompue en cuir », « Bottes corrompues en cuir »…), « Abjurer's Robe / Boots… ». Au moins 3 emplacements.
-Pièces JcJ de Classic : regroupées par rang comme les sets de Classic (« General's » + « Warlord's » = épique Horde).
+corrompue en cuir », « Bottes corrompues en cuir »…), « Abjurer's Robe / Boots… ». Au moins 3 emplacements, sans
+compter les objets des prochaines mises à jour (date 9999-12-31 de la base).
+Pas d'ensemble avec les pièces JcJ : sur Forever, elles sont toutes « Premier », dans des sets officiels un par camp
+(skill-capped.com, « Every major PvP piece starts with the word Premier ») ; les anciennes pièces à grade de Classic
+(« Warlord's Chain Chestpiece »…) ne sont plus vendues.
+
+Écrit aussi :
+- ns.SET_FACTION : camp des sets JcJ, lu dans le nom du set du jeu (table ItemSet de Forever : 361 « Champion's
+  Pursuit » = Horde, 362 « Lieutenant Commander's Pursuit » = Alliance ; les pièces bleues « Premier Chain… » n'ont
+  pas de grade dans leur nom) ;
+- ns.NOT_PVP : objets à enchantement aléatoire que la base WoWSims marque JcJ alors que ce sont des objets verts
+  trouvés dans le monde (« Champion's Armor of the Bear »…).
 
 Sources :
 - objets : base de l'addon (ItemsData.lua, fichiers du jeu via WoWSims Forever : seulement les objets de Forever) ;
 - objets à enchantement aléatoire (« randomSuffixOptions ») : base WoWSims Forever (db.json) ;
+- nom et camp des sets JcJ : table ItemSet du client Forever (wago.tools, build 1.60.1.71309, en anglais) ;
 - noms français : table ItemSparse du client Forever (wago.tools, produit « wowf », build 1.60.1.71309), à défaut
   l'API d'infobulles de Wowhead Forever en français (nether.wowhead.com/forever/fr/tooltip/item/<id>), gardée dans
   tools/looks/names_fr.json pour ne pas la relire.
 
-Usage : python tools/gen_looks.py <ItemSparse_fr.csv> <db.json WoWSims>
+Usage : python tools/gen_looks.py <ItemSparse_fr.csv> <db.json WoWSims> <ItemSet_en.csv> [--list]
 """
 import collections, csv, json, os, re, sys, time, urllib.request
 
@@ -29,15 +40,15 @@ VISIBLE = {"INVTYPE_HEAD", "INVTYPE_SHOULDER", "INVTYPE_CHEST", "INVTYPE_WRIST",
            "INVTYPE_LEGS", "INVTYPE_FEET"}
 # Mot de partie du corps resté devant le nom de la pièce (« Shoulder Pads », « Leg Guards »)
 BODY = {"Shoulder", "Leg", "Arm", "Wrist", "Chest", "Head", "Hand", "Foot", "Waist"}
-# Grades JcJ de Classic : rang (rare / épique) et camp ; une pièce « <grade> <matière> <pièce> »
-PVP_TIER = {
-    "Knight-Lieutenant": ("rare", 1), "Knight-Captain": ("rare", 1), "Lieutenant Commander": ("rare", 1),
-    "Marshal": ("epic", 1), "Field Marshal": ("epic", 1),
-    "Blood Guard": ("rare", 2), "Legionnaire": ("rare", 2), "Champion": ("rare", 2),
-    "General": ("epic", 2), "Warlord": ("epic", 2),
+# Grade JcJ en tête du nom d'un set du jeu → camp (1 Alliance, 2 Horde), comme ns._PvPFaction (Items.lua)
+PVP_TITLE_FAC = {
+    "Private": 1, "Corporal": 1, "Knight": 1, "Knight-Lieutenant": 1, "Knight-Captain": 1, "Knight-Champion": 1,
+    "Lieutenant Commander": 1, "Commander": 1, "Marshal": 1, "Field Marshal": 1, "Grand Marshal": 1,
+    "Scout": 2, "Grunt": 2, "Sergeant Major": 1, "Senior Sergeant": 2, "First Sergeant": 2, "Stone Guard": 2,
+    "Blood Guard": 2, "Legionnaire": 2, "Centurion": 2, "Champion": 2, "Lieutenant General": 2, "General": 2,
+    "Warlord": 2, "High Warlord": 2,
 }
-# Grade qui donne son nom au set (pièces de tête et d'épaules, comme dans Classic)
-PVP_TOP = {"Lieutenant Commander", "Field Marshal", "Champion", "Warlord"}
+LATER = "9999-12-31"  # objets des prochaines mises à jour (gen_items.py)
 
 
 def read_items():
@@ -53,29 +64,20 @@ def read_items():
         loc = LOCS[int(f[0]) - 1]
         if loc not in VISIBLE or f[1] != "4" or f[2] not in ("1", "2", "3", "4"): continue
         out.append(dict(id=i, loc=loc, sub=int(f[2]), ilvl=int(f[4] or 0), fac=int(f[7] or 0),
-                        set=int(f[11] or 0), src=f[14] if len(f) > 14 else "", name=NAMES.get(i, "")))
+                        set=int(f[11] or 0), date=f[13], src=f[14] if len(f) > 14 else "", name=NAMES.get(i, "")))
     return out
 
 
 def group_key(n):
-    """Racine du nom anglais : (genre, racine, grade JcJ) ; None si le nom ne suit pas « <racine> <pièce> »."""
+    """Racine du nom anglais : (genre, racine) ; None si le nom ne suit pas « <racine> <pièce> »."""
     if not n: return None
     if " of " in n:
-        return ("of", "of " + n.split(" of ", 1)[1], None)
-    for title in sorted(PVP_TIER, key=len, reverse=True):
-        if n.startswith(title + "'s "):
-            rest = n[len(title) + 3:].split()
-            if len(rest) >= 2:  # une matière avant la pièce : « General's Dreadweave Boots »
-                w = rest[:-1]
-                if len(w) > 1 and w[-1] in BODY: w = w[:-1]
-                tier, fac = PVP_TIER[title]
-                return ("pvp", tier + ":" + str(fac) + ":" + " ".join(w), title)
-            break
+        return ("of", "of " + n.split(" of ", 1)[1])
     w = n.split()
     if len(w) < 2: return None
     w = w[:-1]
     if len(w) > 1 and w[-1] in BODY: w = w[:-1]
-    return ("name", " ".join(w), None)
+    return ("name", " ".join(w))
 
 
 # Terminaisons d'accord ramenées à une même clé (« ombreuse / ombreux », « impériale / impériaux »,
@@ -193,17 +195,36 @@ def fetch_fr(ids, cache):
 
 
 def main():
-    sparse_fr, wsdb = sys.argv[1], sys.argv[2]
+    sparse_fr, wsdb, itemset = sys.argv[1], sys.argv[2], sys.argv[3]
     FR = {int(r["ID"]): r["Display_lang"] for r in csv.DictReader(open(sparse_fr, encoding="utf-8"))}
-    random_ids = {i["id"] for i in json.load(open(wsdb, encoding="utf-8"))["items"] if i.get("randomSuffixOptions")}
+    W = json.load(open(wsdb, encoding="utf-8"))["items"]
+    random_ids = {i["id"] for i in W if i.get("randomSuffixOptions")}
     items = read_items()
+    in_db = {it["id"] for it in items}
+    # Verts à enchantement aléatoire dont la seule source est « pvp » : butin dans le monde (toute la base, pas que
+    # les pièces visibles : l'addon s'en sert pour tous les objets)
+    src = open(ITEMS, encoding="utf-8").read().split("ns.ITEMS_DB = {", 1)[1].split("\n}\n", 1)[0]
+    all_db = {int(k) for k in re.findall(r'\[(\d+)\] = "', src)}
+    not_pvp = sorted(i["id"] for i in W if i["id"] in all_db and i.get("randomSuffixOptions") and i.get("sources")
+                     and all(next(iter(x)) == "pvp" for x in i["sources"]))
     groups = collections.defaultdict(list)
     for it in items:
         if it["set"]: continue  # déjà dans un set officiel (ItemSet)
+        if it["date"] == LATER: continue  # pas encore dans le jeu
+        if it["src"].startswith("p") and it["id"] not in not_pvp: continue  # pièce JcJ : sets « Premier » officiels
         k = group_key(it["name"])
         if not k: continue
-        it["title"] = k[2]
         groups[(k[0], k[1], it["sub"])].append(it)
+    # Camp des sets JcJ : grade en tête du nom du set du jeu (« Champion's Pursuit »), sets de la base faits de pièces JcJ
+    pvp_sets = collections.defaultdict(list)
+    for it in items:
+        if it["set"]: pvp_sets[it["set"]].append(it["src"].startswith("p"))
+    set_fac = {}
+    for r in csv.DictReader(open(itemset, encoding="utf-8")):
+        sid, name = int(r["ID"]), r["Name_lang"]
+        if not (pvp_sets.get(sid) and all(pvp_sets[sid])): continue
+        title = next((t for t in sorted(PVP_TITLE_FAC, key=len, reverse=True) if name.startswith(t + "'s ")), None)
+        if title: set_fac[sid] = PVP_TITLE_FAC[title]
     looks = []
     for (kind, key, sub), its in groups.items():
         # Même nom à plusieurs niveaux (réputation, JcJ) : une seule pièce, la plus haute
@@ -225,16 +246,9 @@ def main():
     rows, bad = [], []
     for kind, key, sub, its in sorted(looks, key=lambda x: (x[2], x[1])):
         def fr(i): return FR.get(i) or cache.get(str(i)) or ""
-        pool = its
-        if kind == "pvp":  # nom du set : celui des pièces du grade le plus haut (tête, épaules)
-            top = [it for it in its if it["title"] in PVP_TOP]
-            pool = top or its
         en = key.split(":")[-1]
-        if kind == "pvp":
-            tops = [it["title"] for it in its if it["title"] in PVP_TOP]
-            en = (tops[0] + "'s " if tops else "") + en
         en = ("Set " + en) if en.startswith("of ") else (en + " set")
-        frn = [fr(it["id"]) for it in pool]
+        frn = [fr(it["id"]) for it in its]
         # Noms pas traduits dans le client (« [Vestments of the Atal'ai Prophet] ») : le jeu les montre en anglais,
         # l'ensemble garde donc son nom anglais
         title = en if frn and all(n.startswith("[") for n in frn) else fr_title([n for n in frn if not n.startswith("[")])
@@ -249,12 +263,20 @@ def main():
         f.write("local ADDON, ns = ...\n\n")
         f.write("-- Ensembles d'apparence de WoW Forever sans numéro d'ensemble officiel (générés par tools/gen_looks.py ;\n")
         f.write("-- ne pas modifier à la main) : pièces visibles du même type d'armure dont le nom anglais a la même racine\n")
-        f.write("-- (« Wicked Leather Armor / Boots… »), au moins 3 emplacements ; pièces JcJ de Classic regroupées par rang.\n")
+        f.write("-- (« Wicked Leather Armor / Boots… »), au moins 3 emplacements déjà dans le jeu ; pas de pièce JcJ.\n")
         f.write("-- Objets : base de l'addon (fichiers du jeu via WoWSims Forever). Noms français : client Forever (table\n")
         f.write("-- ItemSparse, wago.tools, build 1.60.1.71309), à défaut Wowhead Forever (API d'infobulles en français).\n")
         f.write("-- k : clé stable · fr / en : nom de l'ensemble · r = 1 : pièces à enchantement aléatoire (butin dans le monde)\n")
-        f.write("ns.LOOKS = {\n" + "\n".join(rows) + "\n}\n")
+        f.write("ns.LOOKS = {\n" + "\n".join(rows) + "\n}\n\n")
+        f.write("-- Camp des sets JcJ (1 Alliance, 2 Horde) : grade en tête du nom du set dans le jeu (table ItemSet de Forever,\n")
+        f.write("-- wago.tools, build 1.60.1.71309). Sur Forever chaque camp a son set « Premier » (intendants de Hurlevent et\n")
+        f.write("-- d'Orgrimmar) ; les pièces bleues n'ont pas de grade dans leur nom (« Premier Chain Breastplate »).\n")
+        f.write("ns.SET_FACTION = { " + ", ".join("[%d] = %d" % (k, v) for k, v in sorted(set_fac.items())) + " }\n\n")
+        f.write("-- Objets à enchantement aléatoire que la base WoWSims marque JcJ : objets verts trouvés dans le monde\n")
+        f.write("-- (« Champion's Armor of the Bear »…), sans grade ni camp\n")
+        f.write("ns.NOT_PVP = { " + ", ".join("[%d] = true" % i for i in not_pvp) + " }\n")
     print(len(rows), "ensembles écrits dans", os.path.relpath(OUT, ROOT), "; sans nom français :", bad)
+    print(len(set_fac), "sets JcJ avec un camp ;", len(not_pvp), "objets verts pas JcJ :", not_pvp)
     if "--list" in sys.argv:
         for r in rows: print(r[:150])
 

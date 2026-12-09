@@ -122,11 +122,24 @@ check("nom jusqu'à la valeur de droite (" .. tostring(nameR and nameR[3]) .. ")
 check("comment l'obtenir, sur la ligne : donjon, sans état répété (" .. clean(row.data.sub) .. ")", clean(row.data.sub):find("^Donjon") ~= nil
   and not clean(row.data.sub):find("collecter", 1, true))
 local function tipOf(r) local t = r.data.tipLines; if type(t) == "function" then t = t() end return clean(table.concat(t or {}, "\n")) end
-check("infobulle du set : comment l'obtenir, « ✗ tu portes du tissu » sur le plastron, la règle du matériau",
-  tipOf(row):find("Comment l'obtenir :", 1, true) ~= nil and tipOf(row):find("✗ tu portes du tissu", 1, true) ~= nil
-  and tipOf(row):find("✗ rien d'équipé", 1, true) ~= nil
-  and tipOf(row):find("Bon matériau : même type d'armure que ta pièce portée à cet emplacement", 1, true) ~= nil
-  and not tipOf(row):find("Ensemble d'apparence", 1, true))
+-- Infobulle compacte : pièces regroupées sous leur source (chaque source une fois), icônes du jeu (sa police n'a ni
+-- ✓ ni ✗ : atlas de la vérification « Prêt ? », ReadyCheck.lua de l'interface de Forever)
+local OK_I, NO_I = "|A:UI-LFG-ReadyMark:14:14|a", "|A:UI-LFG-DeclineMark:14:14|a"
+do
+  local tip = tipOf(row)
+  local lines = {}
+  for l in (tip .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = l end
+  local seen, dup, heads = {}, false, 0
+  for _, l in ipairs(lines) do
+    if not l:find("^   ") and l:find("^Donjon") then heads = heads + 1; if seen[l] then dup = true end; seen[l] = true end
+  end
+  check("infobulle du set : sources une seule fois (" .. heads .. "), pièces dessous, « tu portes du tissu » sur le plastron, règle du matériau",
+    heads >= 1 and heads < 8 and not dup and tip:find(NO_I .. " tu portes du tissu", 1, true) ~= nil
+    and tip:find(NO_I .. " rien d'équipé", 1, true) ~= nil and tip:find("   " .. OK_I .. " ", 1, true) ~= nil
+    and tip:find("Il faut le même type d'armure que ta pièce portée (règle de Forever)", 1, true) ~= nil
+    and not tip:find("Ensemble d'apparence", 1, true) and not tip:find("Comment l'obtenir", 1, true))
+  check("infobulle du set : ni ✓ ni ✗ (carrés vides dans la police du jeu)", not tip:find("✓", 1, true) and not tip:find("✗", 1, true))
+end
 local view = WFOHubFrame.tmogView
 check("cadre du personnage affiché", view and view._shown)
 check("à l'ouverture : le premier set de la liste est choisi et essayé (" .. tostring(WFOHubFrame.tmogSel) .. ")",
@@ -173,6 +186,8 @@ check("infobulle du plastron : « Mauvais matériau : il faut porter des mailles
   tt:find("Mauvais matériau : il faut porter des mailles à cet emplacement", 1, true) ~= nil and tt:find("(tu portes du tissu)", 1, true) ~= nil)
 check("infobulle du plastron : « Apparence pas encore collectée » et « Comment l'obtenir : Donjon … »",
   tt:find("Apparence pas encore collectée", 1, true) ~= nil and tt:find("Comment l'obtenir : Donjon", 1, true) ~= nil)
+check("infobulle du plastron : icône du jeu, ni ✓ ni ✗", tt:find(NO_I .. " Mauvais matériau", 1, true) ~= nil
+  and not tt:find("✓", 1, true) and not tt:find("✗", 1, true))
 TT = {}
 view.pieces[8]._scripts.OnEnter(view.pieces[8])
 check("infobulle des bottes : « Bon matériau : tu portes des mailles à cet emplacement »",
@@ -229,12 +244,13 @@ check("recherche « corrompu » : l'ensemble corrompu en cuir", rows["tmog:name:
 WFOHubFrame.query = ""
 
 -- 5 bis) Ensembles d'apparence sans numéro officiel (LooksData.lua) : mêmes règles que les sets
-local wl, abj, pvpH, pvpA
+local wl, abj, champ
+byId = {}
 for _, s in ipairs(ns.TransmogSets()) do
+  byId[s.id] = s
   if s.id == "name:Wicked Leather:2" then wl = s end
   if s.id == "name:Abjurer's:1" then abj = s end
-  if s.id == "pvp:epic:2:Chain:3" then pvpH = s end
-  if s.id == "pvp:epic:1:Chain:3" then pvpA = s end
+  if s.id == "name:Champion's:3" then champ = s end
 end
 check("« Ensemble corrompu en cuir » : 8 pièces de cuir du travail du cuir, dont les bottes et épaulières de Forever",
   wl and wl.look and wl.name == "Ensemble corrompu en cuir" and wl.total == 8 and wl.armor == 2 and wl.label == "Artisanat")
@@ -245,10 +261,61 @@ rows = scan()
 local ar = rows["tmog:name:Abjurer's:1"]
 check("ligne « Ensemble d'abjurateur » : « Butin dans le monde », infobulle « ensemble d'apparence »", ar
   and clean(ar.data.sub) == "Butin dans le monde" and tipOf(ar):find("Ensemble d'apparence : pas un set officiel du jeu", 1, true) ~= nil
-  and tipOf(ar):find("Butin dans le monde (objet à enchantement aléatoire)", 1, true) ~= nil)
+  and tipOf(ar):find("Butin dans le monde (enchantement aléatoire)", 1, true) ~= nil)
+do
+  local n = 0
+  for _ in tipOf(ar):gmatch("Butin dans le monde %(enchantement aléatoire%)") do n = n + 1 end
+  check("infobulle « d'abjurateur » : la source une seule fois pour les " .. #abj.pieces .. " pièces (" .. n .. ")", n == 1 and #abj.pieces >= 8)
+end
 WFOHubFrame.query = ""
-check("JcJ de Classic : épique Horde en mailles (« General's » + « Warlord's ») pour un chasseur horde, pas celui de l'Alliance",
-  pvpH and pvpH.total >= 5 and not pvpA)
+-- JcJ de Forever : sets « Premier » officiels, un par camp (le camp vient du nom du set du jeu, LooksData.lua) ;
+-- plus d'ensemble fait des anciennes pièces à grade (« Warlord's Chain Chestpiece »), plus vendues
+do
+  local pvpLook = false
+  for _, L in ipairs(ns.LOOKS) do if L.k:find("^pvp:") then pvpLook = true end end
+  check("pas d'ensemble fait des anciennes pièces JcJ à grade", not pvpLook)
+end
+check("chasseur horde : sets JcJ de la Horde (361 « Champion's Pursuit », 396 « Warlord's Pursuit »), pas ceux de l'Alliance (362, 395)",
+  byId[361] ~= nil and byId[396] ~= nil and byId[362] == nil and byId[395] == nil)
+check("pièces « Premier » bleues : camp du set (Premier Chain Breastplate : Horde ; Premier Chainmail Boots : Alliance)",
+  ns.DBItem(272490).fac == 2 and ns.DBItem(272713).fac == 1 and ns.DBItem(272490).src == "p")
+-- Verts « Champion's … » à enchantement aléatoire : butin dans le monde, pas JcJ (la base WoWSims les marque JcJ)
+check("verts « Champion's Armor » : sans camp ni JcJ, ensemble « de champion » groupe « Butin »", ns.DBItem(7538).fac == 0
+  and ns.DBItem(7538).src == "" and champ and champ.label == "Butin" and ns:SourceBrief(ns.DBItem(7538)) == nil)
+-- Pièces pas encore dans le jeu : pas montrées, comptées dans l'infobulle ; un ensemble garde 3 emplacements
+do
+  local looks = ns.LOOKS
+  ns.LOOKS = { { k = "test:plus-tard", fr = "Ensemble test", en = "Test set", r = 0, i = { 15083, 15084, 15085, 15086, 15087, 15088, 252479, 252556, 16982 } },
+    { k = "test:trop-peu", fr = "Ensemble court", en = "Short set", r = 0, i = { 15083, 15084, 16982, 19149 } } }
+  ns.InvalidateTransmog()
+  local later, short
+  for _, s in ipairs(ns.TransmogSets()) do
+    if s.id == "test:plus-tard" then later = s end
+    if s.id == "test:trop-peu" then short = s end
+  end
+  local has
+  for _, p in ipairs(later and later.pieces or {}) do if p.itemID == 16982 then has = true end end
+  check("pièce de la prochaine mise à jour (16982) écartée et comptée", later and later.total == 8 and not has and later.later == 1)
+  check("ensemble réduit à 2 emplacements disponibles : pas proposé", short == nil)
+  WFOHubFrame.query = "ensemble test"; ns:ShowHub("transmog")
+  local tr = scan()["tmog:test:plus-tard"]
+  local lt = tr and tipOf(tr) or ""
+  WFOHubFrame.query = ""
+  check("infobulle : « 1 autre pièce : prochaine mise à jour (date non annoncée) »",
+    lt:find("1 autre pièce : prochaine mise à jour (date non annoncée)", 1, true) ~= nil)
+  ns.LOOKS = looks
+  ns.InvalidateTransmog()
+end
+-- Jour d'ouverture de contenu (raids) : liste relue
+do
+  local a = ns.TransmogSets()
+  local ct = ns.ContentToday
+  ns.ContentToday = function() return "2099-01-01" end
+  local b = ns.TransmogSets()
+  ns.ContentToday = ct
+  check("nouveau jour de contenu : liste des sets relue", a ~= b)
+  ns.InvalidateTransmog()
+end
 -- Avant le niveau 40 : mailles signalées
 PLAYER.level = 30; ns.InvalidateTransmog(); ns:ShowHub("transmog")
 local _, h30 = scan()
@@ -270,6 +337,12 @@ PLAYER.faction = "Alliance"; ns._player = nil; ns.InvalidateTransmog()
 local ali, okA = ns.TransmogSets(), true
 for _, s in ipairs(ali) do for _, p in ipairs(s.pieces) do if ns.DBItem(p.itemID).fac == 2 then okA = false end end end
 check("Alliance : aucun objet de la Horde", okA and #ali > 0)
+do
+  local aById = {}
+  for _, s in ipairs(ali) do aById[s.id] = s end
+  check("chasseur alliance : 362 « Lieutenant Commander's Pursuit » et 395, pas 361 ni 396 ; verts « de champion » aussi",
+    aById[362] ~= nil and aById[395] ~= nil and aById[361] == nil and aById[396] == nil and aById["name:Champion's:3"] ~= nil)
+end
 PLAYER.faction = "Horde"; ns._player = nil; ns.InvalidateTransmog()
 
 -- 8) Anglais
@@ -288,7 +361,10 @@ check("anglais : sous-titre et messages", en.Tr("Les sets et ensembles de Foreve
   and en.Tr("3 / 8 au bon matériau") == "3 / 8 in the right material"
   and en.Tr("3 / 8 au bon matériau pour ce que tu portes") == "3 / 8 in the right material for what you wear"
   and en.Tr("Pas de pièce de ce set à cet emplacement") == "No piece of this set in this slot"
-  and en.Tr("Butin dans le monde (objet à enchantement aléatoire)") == "World drop (random enchantment item)"
+  and en.Tr("Butin dans le monde (enchantement aléatoire)") == "World drop (random enchantment)"
+  and en.Tr("1 autre pièce : prochaine mise à jour (date non annoncée)") == "1 other piece: next update (date not announced)"
+  and en.Tr("|cff9a9a9aIl faut le même type d'armure que ta pièce portée (règle de Forever)|r") == "|cff9a9a9aSame armor type as your worn piece needed (Forever's rule)|r"
+  and en.Tr(NO_I .. " |cffff6060tu portes autre chose|r") == NO_I .. " |cffff6060you wear something else|r"
   and en.Tr("Aucun set d'un type d'armure que tu peux porter.") == "No set of an armor type you can wear."
   and en.Tr("✓ apparence collectée · ✗ autre matériau que ta pièce portée") == "✓ appearance collected · ✗ different material from your worn piece"
   and en.Tr("Ensemble d'apparence : pas un set officiel du jeu, sans bonus d'ensemble") == "Look-alike outfit: not an official game set, no set bonus")

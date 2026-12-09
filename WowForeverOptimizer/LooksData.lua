@@ -2,7 +2,7 @@ local ADDON, ns = ...
 
 -- Ensembles d'apparence de WoW Forever sans numéro d'ensemble officiel (générés par tools/gen_looks.py ;
 -- ne pas modifier à la main) : pièces visibles du même type d'armure dont le nom anglais a la même racine
--- (« Wicked Leather Armor / Boots… »), au moins 3 emplacements ; pièces JcJ de Classic regroupées par rang.
+-- (« Wicked Leather Armor / Boots… »), au moins 3 emplacements déjà dans le jeu ; pas de pièce JcJ.
 -- Objets : base de l'addon (fichiers du jeu via WoWSims Forever). Noms français : client Forever (table
 -- ItemSparse, wago.tools, build 1.60.1.71309), à défaut Wowhead Forever (API d'infobulles en français).
 -- k : clé stable · fr / en : nom de l'ensemble · r = 1 : pièces à enchantement aléatoire (butin dans le monde)
@@ -32,11 +32,9 @@ ns.LOOKS = {
   { k = "name:Filigreed Shining:1", fr = "Ensemble brillant filigrané", en = "Filigreed Shining set", r = 0, i = { 253985,253911,253947 } },
   { k = "name:Filigreed Silky:1", fr = "Ensemble soyeux filigrané", en = "Filigreed Silky set", r = 0, i = { 253977,253903,253939 } },
   { k = "name:Flame:1", fr = "Ensemble des flammes", en = "Flame set", r = 0, i = { 253953,253965,253917,253929,253991,253893 } },
-  { k = "name:Flarecore:1", fr = "Ensemble Coeur-de-braise", en = "Flarecore set", r = 0, i = { 16980,19156,18263,16979,19165 } },
   { k = "name:Frostweave:1", fr = "Ensemble tisse-givre", en = "Frostweave set", r = 0, i = { 13868,13869,13870,13871 } },
   { k = "name:Gaea's:1", fr = "Ensemble de Gaïa", en = "Gaea's set", r = 1, i = { 14271,14273,14275,14277,14268,14272,14276,14274,14269 } },
   { k = "name:Ghostweave:1", fr = "Ensemble en tisse-fantôme", en = "Ghostweave set", r = 0, i = { 254135,254127,14141,14142,14143,254073,14144,254129 } },
-  { k = "name:Glacial:1", fr = "Ensemble glaciaire", en = "Glacial set", r = 0, i = { 23032,22968,22652,22655,22654,22700 } },
   { k = "name:Gossamer:1", fr = "Ensemble de tulle", en = "Gossamer set", r = 1, i = { 7520,7523,7517,7518,7525,7521,7526,7519,7522 } },
   { k = "name:Hibernal:1", fr = "Ensemble hivernal", en = "Hibernal set", r = 0, i = { 8115,8111,8106,8113,8108,8110,8114,8112,8107 } },
   { k = "name:High Councillor's:1", fr = "Ensemble de grand conseiller", en = "High Councillor's set", r = 1, i = { 10139,10142,10135,10143,10136,10140,10144,10141,10137 } },
@@ -63,25 +61,15 @@ ns.LOOKS = {
   { k = "name:Silky:1", fr = "Ensemble soyeux", en = "Silky set", r = 0, i = { 253951,253963,253915,253927,253989,253891 } },
   { k = "name:Sorcerer:1", fr = "Ensemble de sorcier", en = "Sorcerer set", r = 1, i = { 9878,9881,9874,9884,9880,9883,9876 } },
   { k = "name:Swarmtender's:1", fr = "Ensemble de couve-colonie", en = "Swarmtender's set", r = 0, i = { 275607,275608,275609 } },
-  { k = "name:Sylvan:1", fr = "Ensemble sylvestre", en = "Sylvan set", r = 0, i = { 22757,22758,22756 } },
   { k = "name:Venomshroud:1", fr = "Ensemble du voile vénéneux", en = "Venomshroud set", r = 0, i = { 14441,14443,14437,14439,14442,14446,14444,14438 } },
   { k = "name:Venomspew:1", fr = "Ensemble de crache-venin", en = "Venomspew set", r = 0, i = { 275604,275605,275606 } },
   { k = "name:Windchaser:1", fr = "Ensemble chasse-vent", en = "Windchaser set", r = 0, i = { 14436,14432,14427,14434,14429,14431,14435,14433,14428 } },
   { k = "name:Wizardweave:1", fr = "Ensemble en tisse-sorcier", en = "Wizardweave set", r = 0, i = { 14130,14128,14132 } },
-  { k = "pvp:epic:1:Dreadweave:1", fr = "Ensemble de grand maréchal en tisse-effroi", en = "Field Marshal's Dreadweave set", r = 0, i = { 17580,17581,17582,17584,17585,17579,17583 } },
-  { k = "pvp:epic:1:Satin:1", fr = "Ensemble de grand maréchal en satin", en = "Field Marshal's Satin set", r = 0, i = { 17604,17605,17606,17608,17609,17603,17607 } },
-  { k = "pvp:epic:1:Silk:1", fr = "Ensemble de grand maréchal en soie", en = "Field Marshal's Silk set", r = 0, i = { 16444,16443,16438,16440,16439,16442,16437 } },
-  { k = "pvp:epic:2:Dreadweave:1", fr = "Ensemble de seigneur de guerre en tisse-effroi", en = "Warlord's Dreadweave set", r = 0, i = { 17591,17590,17592,17587,17588,17589,17593,17586 } },
-  { k = "pvp:epic:2:Satin:1", fr = "Ensemble de seigneur de guerre en satin", en = "Warlord's Satin set", r = 0, i = { 17623,17622,17624,17619,17620,17621,17625,17618 } },
-  { k = "pvp:epic:2:Silk:1", fr = "Ensemble de seigneur de guerre en soie", en = "Warlord's Silk set", r = 0, i = { 16533,16536,16535,16538,16540,16537,16534,16539 } },
   { k = "of:of the Atal'ai Prophet:1", fr = "Set of the Atal'ai Prophet", en = "Set of the Atal'ai Prophet", r = 0, i = { 10806,10808,10807 } },
-  { k = "pvp:rare:1:Dreadweave:1", fr = "Ensemble de lieutenant-commandant en tisse-effroi", en = "Lieutenant Commander's Dreadweave set", r = 0, i = { 17569,17568,17563,17564,17565,17567,17562 } },
-  { k = "pvp:rare:2:Dreadweave:1", fr = "Ensemble de champion en tisse-effroi", en = "Champion's Dreadweave set", r = 0, i = { 17570,17573,17572,17575,17577,17574,17571,17576 } },
   { k = "name:Adventurer's:2", fr = "Ensemble d'aventurier", en = "Adventurer's set", r = 1, i = { 10261,10263,10264,10256,10260,10259,10262,10257 } },
   { k = "name:Big Voodoo:2", fr = "Ensemble du grand vaudou", en = "Big Voodoo set", r = 0, i = { 8201,8200,8202 } },
   { k = "name:Bileblister:2", fr = "Ensemble de cloque-bilieuse", en = "Bileblister set", r = 0, i = { 275610,275611,275612 } },
   { k = "name:Blue Suede:2", fr = "Ensemble en suédine bleue", en = "Blue Suede set", r = 0, i = { 252482,252554,252480,252559,252546,252481,252478,252467 } },
-  { k = "name:Bramblewood:2", fr = "Ensemble de la ronceraie", en = "Bramblewood set", r = 0, i = { 22759,22761,22760 } },
   { k = "name:Brawler's Leather:2", fr = "Ensemble de bagarreur en cuir", en = "Brawler's Leather set", r = 0, i = { 252504,252512,252490,252508,252494,252428,252500,252516,252439 } },
   { k = "name:Cabalist:2", fr = "Ensemble de cabaliste", en = "Cabalist set", r = 1, i = { 7529,7532,7527,7534,7530,7535,7528,7531 } },
   { k = "name:Chieftain's:2", fr = "Ensemble de chef", en = "Chieftain's set", r = 1, i = { 9953,9955,9950,9949,9952,9947,9954,9948 } },
@@ -104,7 +92,6 @@ ns.LOOKS = {
   { k = "name:Nightshade:2", fr = "Ensemble de belladone", en = "Nightshade set", r = 1, i = { 10226,10228,10220,10223,10225,10221,10227,10222 } },
   { k = "name:Nocturnal:2", fr = "Ensemble de noctambule", en = "Nocturnal set", r = 1, i = { 15156,15158,15159,15157,15152 } },
   { k = "name:Peerless:2", fr = "Ensemble sans pareil", en = "Peerless set", r = 1, i = { 15430,15432,15433,15425,15429,15428,15431,15426 } },
-  { k = "name:Polar:2", fr = "Ensemble polaire", en = "Polar set", r = 0, i = { 23020,22941,22661,22663,22662,22701 } },
   { k = "name:Potent:2", fr = "Ensemble tout-puissant", en = "Potent set", r = 0, i = { 15175,15177,15170,15172,15174,15178,15176,15171,279906 } },
   { k = "name:Praetorian:2", fr = "Ensemble prétorien", en = "Praetorian set", r = 1, i = { 15185,15187,15182,15184,15180,15186,15181 } },
   { k = "name:Pratt's Handcrafted:2", fr = "Ensemble artisanal de Pratt", en = "Pratt's Handcrafted set", r = 0, i = { 19041,9631,9630 } },
@@ -131,12 +118,6 @@ ns.LOOKS = {
   { k = "name:Wild Leather:2", fr = "Ensemble en cuir sauvage", en = "Wild Leather set", r = 1, i = { 8214,8210,8211,8212,8213 } },
   { k = "name:Wisdom's Leather:2", fr = "Ensemble de sagesse en cuir", en = "Wisdom's Leather set", r = 0, i = { 252507,252515,252493,252511,252499,252433,252503,252519,252444 } },
   { k = "name:Wolf Rider's:2", fr = "Ensemble de chevaucheur de loup", en = "Wolf Rider's set", r = 1, i = { 15373,15375,15377,15372,15369,15374,15370 } },
-  { k = "pvp:epic:1:Dragonhide:2", fr = "Ensemble de grand maréchal en peau de dragon", en = "Field Marshal's Dragonhide set", r = 0, i = { 16451,16449,16452,16445,16448,16447,16450,16459 } },
-  { k = "pvp:epic:1:Leather:2", fr = "Ensemble de grand maréchal en cuir", en = "Field Marshal's Leather set", r = 0, i = { 16455,16457,16453,16460,16454,16458,16456,16446 } },
-  { k = "pvp:epic:2:Dragonhide:2", fr = "Ensemble de seigneur de guerre en peau de dragon", en = "Warlord's Dragonhide set", r = 0, i = { 16550,16551,16549,16553,16555,16556,16552,16554 } },
-  { k = "pvp:epic:2:Leather:2", fr = "Ensemble de seigneur de guerre en cuir", en = "Warlord's Leather set", r = 0, i = { 16561,16562,16563,16559,16560,16557,16564,16558 } },
-  { k = "pvp:rare:1:Leather:2", fr = "Ensemble de lieutenant-commandant en cuir", en = "Lieutenant Commander's Leather set", r = 0, i = { 16418,16420,16417,16394,16396,16398,16419,16392 } },
-  { k = "pvp:rare:2:Leather:2", fr = "Ensemble de champion en cuir", en = "Champion's Leather set", r = 0, i = { 23257,23258,22879,22864,16500,22880,22856 } },
   { k = "name:Acolyte's Chain:3", fr = "Ensemble d'acolyte en anneaux", en = "Acolyte's Chain set", r = 0, i = { 250501,250491,250516,250496 } },
   { k = "name:Acolyte's Silvered Chain:3", fr = "Ensemble d'acolyte en anneaux argentés", en = "Acolyte's Silvered Chain set", r = 0, i = { 250531,250521,250526 } },
   { k = "name:Ancient:3", fr = "Ensemble des anciens", en = "Ancient set", r = 1, i = { 15602,15608,15601,15600,15605,15606,15607,15599 } },
@@ -162,7 +143,6 @@ ns.LOOKS = {
   { k = "name:Hard Gold:3", fr = "Ensemble doré dur", en = "Hard Gold set", r = 0, i = { 250537,250539,250538 } },
   { k = "name:Heavy Scorpid:3", fr = "Ensemble en écailles de scorpide épaisses", en = "Heavy Scorpid set", r = 0, i = { 15080,15081,15076,15077,15078,15082,15079,252594 } },
   { k = "name:Hero's:3", fr = "Ensemble de héros", en = "Hero's set", r = 0, i = { 8308,8310,8303,8302,8305,8306,8309,8307 } },
-  { k = "name:Icy Scale:3", fr = "Ensemble glacécaille", en = "Icy Scale set", r = 0, i = { 23033,22967,22664,22665,22666,22702 } },
   { k = "name:Impenetrable:3", fr = "Ensemble impénétrable", en = "Impenetrable set", r = 1, i = { 15664,15666,15660,15659,15662,15663,15665,15658 } },
   { k = "name:Ironhide:3", fr = "Ensemble en cuiracier", en = "Ironhide set", r = 1, i = { 15645,15647,15640,15639,15644,15641,15646,15642 } },
   { k = "name:Jazeraint:3", fr = "Ensemble jazeran", en = "Jazeraint set", r = 1, i = { 9902,9904,9897,9900,9901,9903,9895 } },
@@ -198,19 +178,12 @@ ns.LOOKS = {
   { k = "name:Veteran's Silvered Chain:3", fr = "Ensemble de vétéran en anneaux argentés", en = "Veteran's Silvered Chain set", r = 0, i = { 250528,250518,250523 } },
   { k = "name:Warmonger's:3", fr = "Ensemble de belliciste", en = "Warmonger's set", r = 1, i = { 9963,9965,9957,9956,9960,9961,9964,9962 } },
   { k = "name:Warstrike:3", fr = "Ensemble de choc martial", en = "Warstrike set", r = 0, i = { 14814,14817,14811,14810,14815,14808,14816,14809 } },
-  { k = "pvp:epic:1:Chain:3", fr = "Ensemble de grand maréchal en anneaux", en = "Field Marshal's Chain set", r = 0, i = { 16465,16468,16466,16461,16463,16464,16467,16462 } },
-  { k = "pvp:epic:2:Chain:3", fr = "Ensemble de seigneur de guerre en anneaux", en = "Warlord's Chain set", r = 0, i = { 16566,16568,16565,16570,16571,16572,16567,16569 } },
-  { k = "pvp:epic:2:Mail:3", fr = "Ensemble de seigneur de guerre en mailles", en = "Warlord's Mail set", r = 0, i = { 16578,16580,16577,16576,16574,16575,16579,16573 } },
-  { k = "pvp:rare:1:Chain:3", fr = "Ensemble de lieutenant-commandant en anneaux", en = "Lieutenant Commander's Chain set", r = 0, i = { 16428,16427,16425,16402,16403,16400,16426,16401 } },
-  { k = "pvp:rare:2:Chain:3", fr = "Ensemble de champion en anneaux", en = "Champion's Chain set", r = 0, i = { 16528,16525,16517,16530,16529,16527,16531 } },
-  { k = "pvp:rare:2:Mail:3", fr = "Ensemble de champion en mailles", en = "Champion's Mail set", r = 0, i = { 16521,16524,16522,16519,16523,16518 } },
   { k = "name:Alabaster Plate:4", fr = "Ensemble d'albâtre en plaques", en = "Alabaster Plate set", r = 0, i = { 8317,8319,8311,8314,8315,8318,8316 } },
   { k = "name:Bloodforged:4", fr = "Ensemble de forge-sang", en = "Bloodforged set", r = 1, i = { 14952,14955,14948,14956,14949,14950,14953,14951 } },
   { k = "name:Brutish:4", fr = "Ensemble brutal", en = "Brutish set", r = 1, i = { 14907,14909,14904,14910,14905,14906,14908,14911 } },
   { k = "name:Chromite:4", fr = "Ensemble chromite", en = "Chromite set", r = 0, i = { 8142,8144,8138,8137,8139,8140,8143,8141 } },
   { k = "name:Clutchlord's:4", fr = "Ensemble de couverain", en = "Clutchlord's set", r = 0, i = { 275625,275626,275627 } },
   { k = "name:Commander's:4", fr = "Ensemble de commandant", en = "Commander's set", r = 1, i = { 10379,10383,10378,10377,10380,10381,10382,10376 } },
-  { k = "name:Dark Iron:4", fr = "Ensemble en sombrefer", en = "Dark Iron set", r = 0, i = { 19148,11605,11604,17014,19164,17013,20039 } },
   { k = "name:Darkrune:4", fr = "Ensemble de sombrerune", en = "Darkrune set", r = 0, i = { 20551,20550,20549 } },
   { k = "name:Defiler's Lamellar:4", fr = "Ensemble lamellaire de Profanateur", en = "Defiler's Lamellar set", r = 0, i = { 20184,20177,20181 } },
   { k = "name:Embossed Plate:4", fr = "Ensemble en plaques estampées", en = "Embossed Plate set", r = 1, i = { 9969,9971,9966,9972,9967,9968,9970,9973 } },
@@ -227,7 +200,6 @@ ns.LOOKS = {
   { k = "name:Heroic:4", fr = "Ensemble héroïque", en = "Heroic set", r = 1, i = { 14935,14937,14931,14938,14933,14934,14936,14932 } },
   { k = "name:High Chief's:4", fr = "Ensemble de grand chef", en = "High Chief's set", r = 1, i = { 14961,14963,14958,14965,14959,14960,14962,14957 } },
   { k = "name:Hyperion:4", fr = "Ensemble d'Hypérion", en = "Hyperion set", r = 1, i = { 10388,10390,10384,10391,10386,10387,10389,10385 } },
-  { k = "name:Icebane:4", fr = "Ensemble plaie-de-glace", en = "Icebane set", r = 0, i = { 23019,22940,22669,22671,22670,22699 } },
   { k = "name:Imbued Plate:4", fr = "Ensemble imprégné en plaques", en = "Imbued Plate set", r = 0, i = { 10372,10374,10368,10375,10369,10370,10373,10371 } },
   { k = "name:Jade:4", fr = "Ensemble de jade", en = "Jade set", r = 1, i = { 14919,14921,14915,14914,14917,14918,14920,14913 } },
   { k = "name:Jouster's:4", fr = "Ensemble de jouteur", en = "Jouster's set", r = 0, i = { 8161,8163,8157,8156,8158,8159,8162,8160 } },
@@ -252,10 +224,13 @@ ns.LOOKS = {
   { k = "name:Warbringer's:4", fr = "Ensemble de porteguerre", en = "Warbringer's set", r = 1, i = { 14944,14946,14939,14941,14942,14943,14945,14940 } },
   { k = "name:Warder's:4", fr = "Ensemble de grand gardien", en = "Warder's set", r = 0, i = { 250578,250583,250553,250573,250548,250563 } },
   { k = "name:Warleader's:4", fr = "Ensemble de chef de guerre", en = "Warleader's set", r = 0, i = { 14866,14868,14862,14869,14863,14864,14865 } },
-  { k = "pvp:epic:1:Lamellar:4", fr = "Ensemble lamellaire de grand maréchal", en = "Field Marshal's Lamellar set", r = 0, i = { 16474,16476,16473,16469,16471,16470,16475,16472 } },
-  { k = "pvp:epic:1:Plate:4", fr = "Ensemble de grand maréchal en plaques", en = "Field Marshal's Plate set", r = 0, i = { 16478,16480,16477,16481,16484,16482,16479,16483 } },
-  { k = "pvp:epic:2:Plate:4", fr = "Ensemble de seigneur de guerre en plaques", en = "Warlord's Plate set", r = 0, i = { 16542,16544,16541,16546,16548,16547,16543,16545 } },
-  { k = "pvp:rare:1:Lamellar:4", fr = "Ensemble lamellaire de lieutenant-commandant", en = "Lieutenant Commander's Lamellar set", r = 0, i = { 16434,16436,16433,16412,16410,16411,16435,16409 } },
-  { k = "pvp:rare:1:Plate:4", fr = "Ensemble de lieutenant-commandant en plaques", en = "Lieutenant Commander's Plate set", r = 0, i = { 16429,16432,16430,16406,16431,16405 } },
-  { k = "pvp:rare:2:Plate:4", fr = "Ensemble de champion en plaques", en = "Champion's Plate set", r = 0, i = { 16514,16516,16513,16510,16515,16509 } },
 }
+
+-- Camp des sets JcJ (1 Alliance, 2 Horde) : grade en tête du nom du set dans le jeu (table ItemSet de Forever,
+-- wago.tools, build 1.60.1.71309). Sur Forever chaque camp a son set « Premier » (intendants de Hurlevent et
+-- d'Orgrimmar) ; les pièces bleues n'ont pas de grade dans leur nom (« Premier Chain Breastplate »).
+ns.SET_FACTION = { [281] = 2, [282] = 1, [301] = 2, [343] = 1, [344] = 1, [345] = 2, [346] = 1, [348] = 1, [361] = 2, [362] = 1, [381] = 1, [382] = 2, [383] = 2, [384] = 1, [386] = 2, [387] = 2, [388] = 1, [389] = 1, [390] = 2, [391] = 2, [392] = 1, [393] = 2, [394] = 1, [395] = 1, [396] = 2, [397] = 1, [398] = 2, [401] = 1, [402] = 1, [522] = 2, [539] = 2, [546] = 2, [549] = 2, [551] = 1, [2072] = 2, [2073] = 2, [2074] = 1, [2075] = 1, [2076] = 2, [2077] = 1, [2078] = 1, [2079] = 2, [2080] = 2, [2081] = 1, [2082] = 2, [2083] = 2, [2084] = 2, [2085] = 2, [2086] = 1, [2087] = 1, [2088] = 1, [2089] = 1, [2090] = 2, [2091] = 2, [2092] = 1, [2093] = 1, [2094] = 2, [2095] = 2, [2096] = 1, [2097] = 1 }
+
+-- Objets à enchantement aléatoire que la base WoWSims marque JcJ : objets verts trouvés dans le monde
+-- (« Champion's Armor of the Bear »…), sans grade ni camp
+ns.NOT_PVP = { [7536] = true, [7538] = true, [7539] = true, [7540] = true, [7541] = true, [7543] = true, [7544] = true, [7545] = true, [7546] = true, [15238] = true }

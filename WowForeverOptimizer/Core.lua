@@ -100,7 +100,7 @@ do
     if m then return m end
     local out, i, n = {}, 1, #s
     while i <= n do
-      -- Codes protégés : liens (|H…|h…|h), textures (|T…|t), couleurs (|cff…, |r), retours (|n)
+      -- Codes protégés : liens (|H…|h…|h), textures (|T…|t), icônes (|A…|a), couleurs (|cff…, |r), retours (|n)
       local cs = s:find("|", i, true)
       if not cs then out[#out + 1] = plain(s:sub(i)); break end
       if cs > i then out[#out + 1] = plain(s:sub(i, cs - 1)) end
@@ -115,6 +115,7 @@ do
           ce, done = he, true
         end
       elseif nx == "T" then ce = select(2, s:find("|t", cs + 2, true))
+      elseif nx == "A" then ce = select(2, s:find("|a", cs + 2, true)) -- icône d'atlas (|A:nom:h:l|a)
       elseif nx == "c" then ce = cs + 9
       elseif nx == "r" or nx == "n" then ce = cs + 1 end
       ce = ce or cs

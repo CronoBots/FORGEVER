@@ -48,6 +48,9 @@ local DOLL = { INVTYPE_HEAD = 1, INVTYPE_SHOULDER = 2, INVTYPE_CHEST = 3, INVTYP
 local DOLL_SLOT = { "HeadSlot", "ShoulderSlot", "ChestSlot", "WristSlot", "HandsSlot", "WaistSlot", "LegsSlot", "FeetSlot" }
 local DOLL_NAME = { "Tête", "Épaules", "Torse", "Poignets", "Mains", "Taille", "Jambes", "Pieds" }
 local SLOT, MODEL_TOP, MODEL_BOTTOM = 36, 92, 60
+-- Icônes des infobulles du jeu, dont la police n'a ni ✓ ni ✗ : celles de la vérification « Prêt ? » du groupe
+-- (interface de Forever, ReadyCheck.lua : READY_CHECK_READY_TEXTURE, READY_CHECK_NOT_READY_TEXTURE)
+local ICON_OK, ICON_NO = "|A:UI-LFG-ReadyMark:14:14|a", "|A:UI-LFG-DeclineMark:14:14|a"
 
 -- Type d'armure d'une pièce de la base : 1 tissu, 2 cuir, 3 mailles, 4 plaques ; nil pour une cape, une chemise,
 -- un tabard, une arme…
@@ -90,16 +93,26 @@ local function hasLook(itemID)
   return ok and v == true
 end
 
--- Un set (officiel ou ensemble d'apparence) tel que ton personnage le voit ; nil s'il n'est pas pour toi
--- (type d'armure que ta classe ne porte pas, pièce réservée à une autre classe ou à l'autre camp)
-local function makeSet(id, ids, name, me, random)
-  local pieces, count, kinds, other, ilvl = {}, {}, {}, false, 0
+-- Un set (officiel ou ensemble d'apparence) tel que ton personnage le voit ; nil s'il n'est pas pour toi.
+-- Set écarté : pièce réservée à une autre classe, ou type d'armure que ta classe ne porte pas.
+-- Pièce écartée : réservée à l'autre camp (sets JcJ « Premier » : un par camp, LooksData.lua) ou pas encore dans le
+-- jeu (prochaine mise à jour, raid pas encore ouvert : ns:IsOpen) ; ces dernières sont comptées pour l'infobulle.
+-- Un ensemble d'apparence doit garder au moins 3 emplacements.
+local function makeSet(id, ids, name, me, random, look)
+  local pieces, count, kinds, other, ilvl, later, slots, nslots = {}, {}, {}, false, 0, {}, {}, 0
   for _, iid in ipairs(ids) do
     local d = ns.DBItem(iid)
     if d then
-      if not ns.ClassAllowed(d, me.class) or (d.fac ~= 0 and me.fac ~= 0 and d.fac ~= me.fac) then other = true end
+      if not ns.ClassAllowed(d, me.class) then other = true end
       local order = SLOT_ORDER[d.loc or ""]
+      if order and d.fac ~= 0 and me.fac ~= 0 and d.fac ~= me.fac then order = nil end
+      if order and ns.IsOpen and not ns:IsOpen(d, me.today) then
+        later[#later + 1] = d.date
+        order = nil
+      end
       if order then
+        local sk = d.loc == "INVTYPE_ROBE" and "INVTYPE_CHEST" or d.loc
+        if not slots[sk] then slots[sk] = true; nslots = nslots + 1 end
         local armor = armorOf(d)
         if armor then count[armor] = (count[armor] or 0) + 1 end
         -- (pièce sans source connue d'un ensemble à enchantement aléatoire : butin dans le monde)
@@ -114,7 +127,7 @@ local function makeSet(id, ids, name, me, random)
   -- Type du set : celui de la majorité de ses pièces d'armure (les plus lourdes l'emportent à égalité)
   local armor, best = nil, 0
   for t = 4, 1, -1 do if (count[t] or 0) > best then armor, best = t, count[t] end end
-  if not (armor and me.canType[armor]) or other then return nil end
+  if not (armor and me.canType[armor]) or other or (look and nslots < 3) then return nil end
   -- Groupe : la façon d'obtenir la plupart de ses pièces (raid, donjon, JcJ…)
   local kind, kn = nil, 0
   for k, n in pairs(kinds) do
@@ -126,18 +139,22 @@ local function makeSet(id, ids, name, me, random)
     if p.have then have = have + 1 end
     q = math.max(q, p.quality or 1)
   end
+  -- Pièces pas encore dans le jeu : combien, et la date d'ouverture la plus proche
+  table.sort(later)
   return { id = id, name = name, label = kind, ilvl = ilvl, pieces = pieces, have = have, total = #pieces, armor = armor,
-    quality = q }
+    quality = q, later = #later > 0 and #later or nil, laterDate = later[1] }
 end
 
--- Sets proposés à ton personnage (gardés le temps de la session ; relus quand ta collection change)
-local cache
+-- Sets proposés à ton personnage (gardés le temps de la session ; relus quand ta collection change, et le jour où
+-- du contenu ouvre : ns.ContentToday)
+local cache, cacheDay
 function ns.TransmogSets()
   if not (ns.ITEMS_DB and ns.DBItem) then return nil end
-  if cache then return cache end
+  local today = ns.ContentToday and ns.ContentToday() or nil
+  if cache and cacheDay == today then return cache end
   local class = select(2, UnitClass("player")) or ""
   local faction = UnitFactionGroup and UnitFactionGroup("player")
-  local me = { class = class, canType = ns.ARMOR_OK and ns.ARMOR_OK[class] or {},
+  local me = { class = class, canType = ns.ARMOR_OK and ns.ARMOR_OK[class] or {}, today = today,
     fac = faction == "Alliance" and 1 or (faction == "Horde" and 2 or 0) }
   local out = {}
   for setID, ids in pairs(itemSets()) do
@@ -146,7 +163,7 @@ function ns.TransmogSets()
   end
   -- Ensembles d'apparence (sans numéro officiel) : nom dans la langue de l'addon
   for _, L in ipairs(ns.LOOKS or {}) do
-    local s = makeSet(L.k, L.i or {}, (ns.LANG == "en" and L.en) or L.fr or L.k, me, L.r == 1)
+    local s = makeSet(L.k, L.i or {}, (ns.LANG == "en" and L.en) or L.fr or L.k, me, L.r == 1, true)
     if s then s.look = true; out[#out + 1] = s end
   end
   -- Du type le plus lourd au plus léger, puis raid, donjon, JcJ…, puis du meilleur niveau d'objet au plus faible
@@ -158,7 +175,7 @@ function ns.TransmogSets()
     if x.name ~= y.name then return x.name < y.name end
     return tostring(x.id) < tostring(y.id)
   end)
-  cache = out
+  cache, cacheDay = out, today
   return out
 end
 function ns.InvalidateTransmog() cache = nil end
@@ -260,7 +277,11 @@ local function pieceSource(p, full)
     if ns.IsOpen and not ns:IsOpen(d) and ns.OpenDateText then full = full .. " · |cffffb84d" .. ns.OpenDateText(d) .. "|r" end
     return kind, place, full
   end
-  if p.random then return "Butin", nil, "Butin dans le monde (objet à enchantement aléatoire)" end
+  if p.random then return "Butin", nil, "Butin dans le monde (enchantement aléatoire)" end
+end
+-- Texte d'une source pour une infobulle du jeu : ✓ (réputation atteinte, ns:SourceText) en icône
+local function tipText(s)
+  return (tostring(s or "Source inconnue"):gsub("✓", ICON_OK))
 end
 -- Résumé d'un set : chaque façon d'obtenir ses pièces, avec ses lieux (« Donjon : Scholomance, Stratholme · Quête ») ;
 -- gardé avec le set (relu quand la liste des sets l'est)
@@ -338,17 +359,17 @@ local function pieceTip(b)
     return
   end
   if p.itemID then GameTooltip:SetHyperlink("item:" .. p.itemID) end
-  ns.TrAdd(GameTooltip, p.have and "|cff4dff66✓ Apparence collectée|r" or "|cff9a9a9aApparence pas encore collectée|r", 1, 1, 1)
+  ns.TrAdd(GameTooltip, p.have and (ICON_OK .. " |cff4dff66Apparence collectée|r") or "|cff9a9a9aApparence pas encore collectée|r", 1, 1, 1)
   local _, _, how = pieceSource(p, true)
-  ns.TrAdd(GameTooltip, "|cffffd100Comment l'obtenir :|r " .. (how or "Source inconnue"), 1, 1, 1, true)
+  ns.TrAdd(GameTooltip, "|cffffd100Comment l'obtenir :|r " .. tipText(how), 1, 1, 1, true)
   -- Règle du matériau : même type d'armure que la pièce portée à cet emplacement
   local m, worn = matOK(p, view and view.worn or {})
   if m ~= nil then
     local need = ARMOR_PART[p.armor]
     if m then
-      ns.TrAdd(GameTooltip, "|cff4dff66✓ Bon matériau : tu portes " .. need .. " à cet emplacement|r", 1, 1, 1)
+      ns.TrAdd(GameTooltip, ICON_OK .. " |cff4dff66Bon matériau : tu portes " .. need .. " à cet emplacement|r", 1, 1, 1)
     else
-      ns.TrAdd(GameTooltip, "|cffff6060✗ Mauvais matériau : il faut porter " .. need .. " à cet emplacement|r", 1, 1, 1)
+      ns.TrAdd(GameTooltip, ICON_NO .. " |cffff6060Mauvais matériau : il faut porter " .. need .. " à cet emplacement|r", 1, 1, 1)
       ns.TrAdd(GameTooltip, worn and worn ~= 0 and ("(tu portes " .. ARMOR_PART[worn] .. ")")
         or (worn == 0 and "(tu portes autre chose)" or "(rien d'équipé)"), 0.7, 0.7, 0.7)
     end
@@ -552,18 +573,39 @@ end
 local FILTERS = { { "all", "Tous" }, { "done", "Collectés" }, { "todo", "À collecter" } }
 
 -- Infobulle d'une ligne (calculée au survol) : comment obtenir le set, puis chaque pièce, son matériau et sa source
+-- Lignes courtes (l'infobulle les coupe sinon) ; pièces regroupées par façon de les obtenir : chaque source une seule
+-- fois, ses pièces dessous ; icônes du jeu à la place de ✓ / ✗ (absents de sa police)
 local function setTip(s)
-  local t = { "|cffffd100Comment l'obtenir :|r " .. howSet(s) }
+  local t = {}
   if s.look then t[#t + 1] = "|cff9a9a9aEnsemble d'apparence : pas un set officiel du jeu, sans bonus d'ensemble|r" end
+  local groups, order = {}, {}
   for _, p in ipairs(s.pieces) do
-    local nm = p.itemID and itemName(p.itemID) or nil
-    local m, worn = matOK(p, view.worn)
     local _, _, how = pieceSource(p, true)
-    t[#t + 1] = (p.have and "|cff4dff66✓|r " or "|cff9a9a9a·|r ") .. (nm or ("objet " .. tostring(p.itemID or "?")))
-      .. (m == false and ("  |cffff6060✗ " .. (worn and worn ~= 0 and ("tu portes " .. ARMOR_PART[worn]) or (worn == 0 and "tu portes autre chose" or "rien d'équipé")) .. "|r") or "")
-    t[#t + 1] = "      |cffb0b0b0" .. (how or "Source inconnue") .. "|r"
+    how = tipText(how)
+    if not groups[how] then groups[how] = {}; order[#order + 1] = how end
+    table.insert(groups[how], p)
   end
-  t[#t + 1] = "|cff9a9a9aBon matériau : même type d'armure que ta pièce portée à cet emplacement (règle de Forever)|r"
+  local bad = false
+  for _, how in ipairs(order) do
+    t[#t + 1] = "|cffffd100" .. how .. "|r"
+    for _, p in ipairs(groups[how]) do
+      local nm = p.itemID and itemName(p.itemID) or nil
+      local m, worn = matOK(p, view.worn)
+      local line = "   " .. (p.have and ICON_OK or "|cff9a9a9a·|r") .. " " .. (nm or ("objet " .. tostring(p.itemID or "?")))
+      if m == false then
+        bad = true
+        line = line .. "  " .. ICON_NO .. " |cffff6060" .. (worn and worn ~= 0 and ("tu portes " .. ARMOR_PART[worn])
+          or (worn == 0 and "tu portes autre chose" or "rien d'équipé")) .. "|r"
+      end
+      t[#t + 1] = line
+    end
+  end
+  -- Pièces du set pas encore dans le jeu (pas montrées)
+  if s.later then
+    t[#t + 1] = "|cffffb84d" .. s.later .. (s.later > 1 and " autres pièces : " or " autre pièce : ")
+      .. (ns.OpenDateText and ns.OpenDateText(s.laterDate) or "plus tard") .. "|r"
+  end
+  if bad then t[#t + 1] = ICON_NO .. " |cff9a9a9aIl faut le même type d'armure que ta pièce portée (règle de Forever)|r" end
   t[#t + 1] = "|cff9a9a9aClic : l'essayer sur ton personnage|r"
   return t
 end
