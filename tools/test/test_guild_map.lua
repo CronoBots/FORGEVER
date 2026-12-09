@@ -1,8 +1,8 @@
 -- Carte de la guilde (onglet « Carte » et carte du monde du jeu) : chaque addon envoie la position de son joueur
 -- (message « L ») ; en donjon, l'entrée du donjon ; en champ de bataille, son nom seulement ; partage coupé : les
 -- autres l'oublient. Membres sans l'addon : la zone de la liste de guilde (centre de la zone, approximatif) ou
--- l'entrée du donjon de la liste. Onglet : un bouton par continent et le monde, fond de carte en tuiles du jeu,
--- un point par membre en ligne (clic : sa fiche), les autres listés « Ailleurs ».
+-- l'entrée du donjon de la liste. Onglet : une seule carte, le monde, en tuiles du jeu, avec chaque continent
+-- détaillé (zones) posé à sa place, bords fondus ; un point par membre en ligne (clic : sa fiche).
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 CLOCK = 1000
@@ -75,12 +75,16 @@ GUILD_ROSTER = {
 }
 
 -- Points posés et couleurs (le cadre imité ne les garde pas)
-MockFrame.SetPoint = function(self, ...) self._pt = { ... } end
-MockFrame.ClearAllPoints = function(self) self._pt = nil end
+MockFrame.SetPoint = function(self, ...) self._pt = { ... }; local l = rawget(self, "_pts") or {}; rawset(self, "_pts", l); table.insert(l, { ... }) end
+MockFrame.ClearAllPoints = function(self) self._pt, self._pts = nil, nil end
 MockFrame.SetScale = function(self, s) self._scale = s end
 MockFrame.SetColorTexture = function(self, ...) self._color = { ... } end
 MockFrame.SetTexture = function(self, t) self._tex = t end
 MockFrame.SetSize = function(self, w, h) self._w, self._h = w, h end
+MockFrame.SetTexCoord = function(self, ...) self._tc = { ... } end
+MockFrame.SetVertexColor = function(self, ...) self._vc = { ... }; self._grad = nil end
+MockFrame.SetGradient = function(self, o, a, b) self._grad = { o, a, b }; self._vc = nil end
+CreateColor = CreateColor or function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
@@ -156,28 +160,46 @@ for _, m in ipairs(on) do if m.name:find("^Aube") then by.Aube = m end end
 check("Aube coupe son partage : sa zone seulement (centre des Tarides)", by.Aube.approx and near(by.Aube.x, 0.525) and near(by.Aube.y, 0.55))
 L("Aube", "1413^5000^5000^o^")
 
--- 5. Onglet « Carte » de la guilde
+-- 5. Onglet « Carte » de la guilde : une seule carte, le monde, avec les continents détaillés posés dessus
 ns:ShowHub("g:map")
 local W = WFOHubFrame
 local f = W.gmap
 check("onglet Carte affiché, sans liste dessous", f and f._shown and not W.scroll._shown)
 local labels = {}
 for _, bt in ipairs(W.toolButtons) do if bt._shown then labels[#labels + 1] = bt.text:GetText() end end
-check("boutons : Kalimdor (4), Royaumes de l'Est (1), Azeroth (5) (" .. table.concat(labels, " | ") .. ")",
-  table.concat(labels, "|") == "Kalimdor (4)|Royaumes de l'Est (1)|Azeroth (5)")
-check("Azeroth choisie au départ", W.gMapID == 947 and W.toolButtons[3].active)
+check("une seule carte : pas de boutons de continents (" .. table.concat(labels, " | ") .. ")", #labels == 0)
+check("la carte monte à la place des boutons, sans filet", rawget(f, "_pts") and f._pts[1][5] == -100 + 40 and not W.toolLine._shown)
+check("carte : Azeroth (le monde)", W.gMapID == 947)
 local wdots = 0
 for _, d in ipairs(f.dots) do if d._shown then wdots = wdots + 1 end end
 check("Azeroth : tous ceux qui ont une position (5)", wdots == 5)
 check("rien sous la carte : ni « Ailleurs », ni légende", rawget(f, "foot") == nil)
 check("points plus petits (9)", f.dots[1]._w == 9)
-W.toolButtons[1]._scripts.OnClick(W.toolButtons[1])
 local tiles = 0
 for _, t in ipairs(f.tiles) do if t._shown then tiles = tiles + 1 end end
-check("fond : 12 tuiles du jeu, rangée par rangée", tiles == 12 and f.tiles[5]._tex == 141405 and f.tiles[5]._pt and f.tiles[5]._pt[4] == 0)
+check("fond : 12 tuiles du monde, rangée par rangée", tiles == 12 and f.tiles[5]._tex == 94705 and f.tiles[5]._pt and f.tiles[5]._pt[4] == 0)
+-- Continents détaillés : morceaux de leurs tuiles, dans leur partie terrestre (zones + 1 %), à leur place sur le monde
+-- (Kalimdor : moitié gauche du monde, zones de 45 à 70 % / 35 à 70 %, Orgrimmar compris ; Royaumes de l'Est : moitié droite, Elwynn)
+local vw, vh = f.vw, f.vh
+local kal, ek, inside, coords, faded, opaque = 0, 0, true, true, 0, 0
+for _, p in ipairs(f.pieces) do
+  if p._shown then
+    local x, y = p._pt[4], -p._pt[5]
+    local cont = math.floor(p._tex / 100)
+    local box = cont == 1414 and { 0.44 * 0.5, 0.71 * 0.5, 0.34, 0.71 } or { 0.5 + 0.39 * 0.5, 0.5 + 0.51 * 0.5, 0.74, 0.86 }
+    if cont == 1414 then kal = kal + 1 elseif cont == 1415 then ek = ek + 1 end
+    if x < box[1] * vw - 0.5 or x + p._w > box[2] * vw + 0.5 or y < box[3] * vh - 0.5 or y + p._h > box[4] * vh + 0.5 then inside = false end
+    local tc = rawget(p, "_tc")
+    if not (tc and tc[1] >= -1e-6 and tc[2] <= 1 + 1e-6 and tc[3] >= -1e-6 and tc[4] <= 1 + 1e-6 and tc[2] > tc[1]) then coords = false end
+    if rawget(p, "_grad") then faded = faded + 1 elseif rawget(p, "_vc") and p._vc[4] == 1 then opaque = opaque + 1 end
+  end
+end
+check("continents détaillés posés : Kalimdor (" .. kal .. " morceaux) et Royaumes de l'Est (" .. ek .. ")", kal > 0 and ek > 0)
+check("morceaux dans la partie terrestre de leur continent, à sa place sur le monde", inside)
+check("morceaux : coordonnées dans leur tuile", coords)
+check("bords fondus (" .. faded .. " morceaux en dégradé), cœur opaque (" .. opaque .. ")", faded > 0 and opaque > 0)
 local dots = {}
 for _, d in ipairs(f.dots) do if d._shown then dots[#dots + 1] = d end end
-check("Kalimdor : 4 points, avec leur nom", W.gMapID == 1414 and #dots == 4 and dots[1].label._shown)
 local cael, dun
 for _, d in ipairs(dots) do
   if d.member.name:find("^Cael") then cael = d elseif d.member.name:find("^Dun") then dun = d end
@@ -185,7 +207,7 @@ end
 check("deux membres à la même entrée : points écartés", cael and dun and cael._pt and dun._pt
   and (cael._pt[4] ~= dun._pt[4] or cael._pt[5] ~= dun._pt[5]))
 check("contour doré en donjon", dun.ring._color[1] == 1 and dun.ring._color[2] == 0.82)
-check("sous-titre : 3 membres sur cette carte", W.pageSub:GetText():find("^3 membres sur cette carte%.") ~= nil)
+check("sous-titre : 4 membres sur cette carte", W.pageSub:GetText():find("^4 membres sur cette carte%.") ~= nil)
 -- Infobulle et clic
 GameTooltip.lines = {}
 GameTooltip.AddLine = function(self, t) table.insert(self.lines, t) end
@@ -198,12 +220,9 @@ for _, d in ipairs(dots) do if d.member.name:find("^Aube") then aubeDot = d end 
 aubeDot._scripts.OnClick(aubeDot)
 check("clic sur un point : sa fiche, retour vers la carte", W.gtab == "members" and W.gMember == "Aube-Hurlesang" and W.gBack == "map")
 check("carte cachée sur les autres onglets", not f._shown)
+check("filet des onglets remis sur les autres pages", W.toolLine._shown)
 ns:ShowHub("g:map")
-W.toolButtons[2]._scripts.OnClick(W.toolButtons[2])
-dots = {}
-for _, d in ipairs(f.dots) do if d._shown then dots[#dots + 1] = d end end
-check("Royaumes de l'Est : Elo seule", W.gMapID == 1415 and #dots == 1 and dots[1].member.name == "Elo-Hurlesang")
-check("tuiles de cette carte", f.tiles[1]._tex == 141501)
+check("retour sur la carte : le monde, mêmes continents", W.gMapID == 947 and f.pieces[1]._shown)
 
 -- 6. Points sur la carte du monde du jeu
 MapCanvasDataProviderMixin = { GetMap = function(self) return self.owningMap end, OnAdded = function(self, m) self.owningMap = m end }

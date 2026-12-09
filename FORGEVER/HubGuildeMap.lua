@@ -1,7 +1,10 @@
 local _, ns = ...
--- Guilde, onglet « Carte » : un continent (ou le monde) avec les membres en ligne. Positions : GuildMap.lua.
+-- Guilde, onglet « Carte » : une seule carte, le monde, avec les membres en ligne. Positions : GuildMap.lua.
 -- Fond : les tuiles de la carte du jeu (C_Map.GetMapArtLayers et GetMapArtLayerTextures), posées comme le fait
 -- MapCanvasDetailLayerMixin:RefreshDetailTiles dans l'interface de Forever (rangée par rangée, de gauche à droite).
+-- Sur le monde, chaque continent est redessiné avec sa propre carte (zones et frontières) : sa partie terrestre
+-- (réunion des rectangles de ses zones), posée à la place que lui donne le jeu sur le monde (C_Map.GetMapRectOnMap,
+-- le calcul qui place aussi les points des membres), bords fondus dans la carte du monde.
 ns.DeferModule("guild", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
@@ -9,6 +12,11 @@ local GUILD_TABS = ns._GuildTabs
 if not GUILD_TABS then return end
 
 local DOT, LABELS_MAX = 9, 24
+-- Continents posés sur le monde : marge autour des zones (part du continent), largeur du fondu (part de la plus
+-- petite dimension du continent découpé), tranches du fondu en hauteur
+local PAD, FEATHER, SLICES = 0.01, 0.08, 6
+-- Place gagnée en haut : pas de boutons d'onglets sur cette page
+local MAP_UP = 40
 
 -- Fiche d'un membre (comme depuis les autres onglets) : « ← Retour » ramène à la carte
 local function openSheet(name)
@@ -22,11 +30,10 @@ end
 
 local function buildMap()
   local f = CreateFrame("Frame", nil, hub.body)
-  f:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -2, 4)
   f.view = CreateFrame("Frame", nil, f)
   pcall(f.view.SetClipsChildren, f.view, true)
   f.back = f.view:CreateTexture(nil, "BACKGROUND", nil, -8); f.back:SetAllPoints(); f.back:SetColorTexture(0, 0, 0, 0.6)
-  f.tiles, f.dots = {}, {}
+  f.tiles, f.pieces, f.dots = {}, {}, {}
   f.pins = CreateFrame("Frame", nil, f.view); f.pins:SetAllPoints()
   f.pins:SetFrameLevel((f.view:GetFrameLevel() or 0) + 5)
   f.empty = text(f.pins, "GameFontHighlight", 13); f.empty:SetPoint("CENTER"); f.empty:SetTextColor(0.85, 0.85, 0.9)
@@ -34,35 +41,142 @@ local function buildMap()
   return f
 end
 
--- Fond de la carte, à la plus grande taille qui tient dans la page (rien dessous)
-local function drawTiles(f, mapID)
-  local W = f:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W - 2 end
-  local H = f:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 480 end
+-- Dessin d'une carte du jeu : taille de la couche, des tuiles, et les tuiles
+local function artOf(mapID)
   local okL, layers = pcall(C_Map.GetMapArtLayers, mapID)
   local L = okL and type(layers) == "table" and type(layers[1]) == "table" and layers[1] or {}
-  local lw, lh = ns.isNum(L.layerWidth) and L.layerWidth or 1002, ns.isNum(L.layerHeight) and L.layerHeight or 668
-  local tw, th = ns.isNum(L.tileWidth) and L.tileWidth or 256, ns.isNum(L.tileHeight) and L.tileHeight or 256
-  local s = math.min(W / lw, H / lh)
-  local vw, vh = math.floor(lw * s), math.floor(lh * s)
+  local function n(v, d) return ns.isNum(v) and v > 0 and v or d end
+  local okT, tex = pcall(C_Map.GetMapArtLayerTextures, mapID, 1)
+  return { lw = n(L.layerWidth, 1002), lh = n(L.layerHeight, 668), tw = n(L.tileWidth, 256), th = n(L.tileHeight, 256),
+    tex = okT and type(tex) == "table" and tex or {} }
+end
+
+-- Rectangle d'une carte sur une autre (gauche, droite, haut, bas)
+local function rectOn(map, target)
+  if not (C_Map and C_Map.GetMapRectOnMap) then return nil end
+  local ok, l, r, t, b = pcall(C_Map.GetMapRectOnMap, map, target)
+  if ok and ns.isNum(l) and ns.isNum(r) and ns.isNum(t) and ns.isNum(b) and r > l and b > t then return l, r, t, b end
+end
+
+-- Partie terrestre d'un continent, sur sa propre carte : réunion des rectangles de ses zones, plus une marge
+local lands = {}
+local function landOf(cont)
+  if lands[cont] ~= nil then return lands[cont] end
+  local idx = ns:GuildMapIndex()
+  local u0, u1, v0, v1
+  for _, z in pairs(idx.zones) do
+    if z.cont == cont and z.map ~= cont then
+      local l, r, t, b = rectOn(z.map, cont)
+      -- (une zone posée loin hors du continent ne l'agrandit pas)
+      if l and l > -0.1 and r < 1.1 and t > -0.1 and b < 1.1 then
+        u0, u1 = math.min(u0 or l, l), math.max(u1 or r, r)
+        v0, v1 = math.min(v0 or t, t), math.max(v1 or b, b)
+      end
+    end
+  end
+  local res = false
+  if u0 and u1 - u0 > 0.05 and v1 - v0 > 0.05 then
+    res = { math.max(0, u0 - PAD), math.min(1, u1 + PAD), math.max(0, v0 - PAD), math.min(1, v1 + PAD) }
+  end
+  if idx.ok then lands[cont] = res end
+  return res
+end
+
+-- Transparence d'un morceau, de gauche (a1) à droite (a2)
+local function setAlpha(t, a1, a2)
+  if math.abs(a1 - a2) < 0.005 then t:SetVertexColor(1, 1, 1, a1); return end
+  if not (CreateColor and pcall(t.SetGradient, t, "HORIZONTAL", CreateColor(1, 1, 1, a1), CreateColor(1, 1, 1, a2))) then
+    t:SetVertexColor(1, 1, 1, (a1 + a2) / 2)
+  end
+end
+
+-- Coupes triées, sans doublon
+local function cuts(list)
+  table.sort(list)
+  local out = {}
+  for _, v in ipairs(list) do if not out[1] or v - out[#out] > 0.01 then out[#out + 1] = v end end
+  return out
+end
+
+-- Un continent détaillé sur le monde. Découpé en morceaux : un par tuile du jeu, et la bande du bord en plus
+-- (en largeur : dégradé exact ; en hauteur : par tranches). n : morceaux déjà posés ; rend le nouveau total.
+local function drawContinent(f, cont, world, n)
+  local l, r, t, b = rectOn(cont, world)
+  local land = l and landOf(cont)
+  if not land then return n end
+  local A = artOf(cont)
+  if not next(A.tex) then return n end
+  local sx, sy = (r - l) * f.vw / A.lw, (b - t) * f.vh / A.lh
+  local ox, oy = l * f.vw, t * f.vh
+  local X0, X1, Y0, Y1 = land[1] * A.lw, land[2] * A.lw, land[3] * A.lh, land[4] * A.lh
+  local F = math.max(1, FEATHER * math.min(X1 - X0, Y1 - Y0))
+  local function ramp(v, lo, hi)
+    local d = math.min(v - lo, hi - v) / F
+    return d <= 0 and 0 or (d >= 1 and 1 or d)
+  end
+  local xs, ys = { X0, X0 + F, X1 - F, X1 }, { Y0, Y1 }
+  for i = 1, SLICES do ys[#ys + 1] = Y0 + F * i / SLICES; ys[#ys + 1] = Y1 - F * i / SLICES end
+  for k = 1, math.ceil(A.lw / A.tw) do local x = k * A.tw; if x > X0 and x < X1 then xs[#xs + 1] = x end end
+  for k = 1, math.ceil(A.lh / A.th) do local y = k * A.th; if y > Y0 and y < Y1 then ys[#ys + 1] = y end end
+  xs, ys = cuts(xs), cuts(ys)
+  local cols = math.ceil(A.lw / A.tw)
+  for j = 1, #ys - 1 do
+    local y0, y1 = ys[j], ys[j + 1]
+    local yc = (y0 + y1) / 2
+    local bv, row = ramp(yc, Y0, Y1), math.floor(yc / A.th)
+    for i = 1, #xs - 1 do
+      local x0, x1 = xs[i], xs[i + 1]
+      local aL, aR = ramp(x0, X0, X1) * bv, ramp(x1, X0, X1) * bv
+      local col = math.floor((x0 + x1) / 2 / A.tw)
+      local file = A.tex[row * cols + col + 1]
+      if file and aL + aR > 0.002 then
+        n = n + 1
+        local p = f.pieces[n]
+        if not p then p = f.view:CreateTexture(nil, "BACKGROUND", nil, -6); f.pieces[n] = p end
+        p:SetTexture(file, nil, nil, "TRILINEAR")
+        local tx, ty = col * A.tw, row * A.th
+        p:SetTexCoord((x0 - tx) / A.tw, (x1 - tx) / A.tw, (y0 - ty) / A.th, (y1 - ty) / A.th)
+        p:ClearAllPoints(); p:SetSize((x1 - x0) * sx, (y1 - y0) * sy)
+        p:SetPoint("TOPLEFT", f.view, "TOPLEFT", ox + x0 * sx, -(oy + y0 * sy))
+        setAlpha(p, aL, aR)
+        p:Show()
+      end
+    end
+  end
+  return n
+end
+
+-- Fond de la carte, à la plus grande taille qui tient dans la page (rien dessous) ; sur le monde, les continents
+-- détaillés par-dessus
+local function drawTiles(f, mapID)
+  local W = f:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W - 2 end
+  local H = f:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 480 + MAP_UP end
+  local A = artOf(mapID)
+  local s = math.min(W / A.lw, H / A.lh)
+  local vw, vh = math.floor(A.lw * s), math.floor(A.lh * s)
   f.view:ClearAllPoints(); f.view:SetSize(vw, vh); f.view:SetPoint("TOP", f, "TOP", 0, 0)
   f.vw, f.vh = vw, vh
-  local key = mapID .. ":" .. vw .. "x" .. vh
+  local idx = ns:GuildMapIndex()
+  local key = mapID .. ":" .. vw .. "x" .. vh .. ":" .. tostring(idx.ok)
   if f.tileKey == key then return end
   f.tileKey = key
-  local okT, tex = pcall(C_Map.GetMapArtLayerTextures, mapID, 1)
-  tex = okT and type(tex) == "table" and tex or {}
-  local cols, rows = math.ceil(lw / tw), math.ceil(lh / th)
+  local cols, rows = math.ceil(A.lw / A.tw), math.ceil(A.lh / A.th)
   for row = 1, rows do
     for col = 1, cols do
       local i = (row - 1) * cols + col
       local t = f.tiles[i]
       if not t then t = f.view:CreateTexture(nil, "BACKGROUND", nil, -7); f.tiles[i] = t end
-      t:ClearAllPoints(); t:SetSize(tw * s, th * s)
-      t:SetPoint("TOPLEFT", f.view, "TOPLEFT", (col - 1) * tw * s, -(row - 1) * th * s)
-      if tex[i] then t:SetTexture(tex[i], nil, nil, "TRILINEAR"); t:Show() else t:Hide() end
+      t:ClearAllPoints(); t:SetSize(A.tw * s, A.th * s)
+      t:SetPoint("TOPLEFT", f.view, "TOPLEFT", (col - 1) * A.tw * s, -(row - 1) * A.th * s)
+      if A.tex[i] then t:SetTexture(A.tex[i], nil, nil, "TRILINEAR"); t:Show() else t:Hide() end
     end
   end
   for i = cols * rows + 1, #f.tiles do f.tiles[i]:Hide() end
+  local n = 0
+  if mapID == idx.world then
+    for _, c in ipairs(idx.conts) do n = drawContinent(f, c.id, mapID, n) end
+  end
+  for i = n + 1, #f.pieces do f.pieces[i]:Hide() end
 end
 
 -- Points des membres sur la carte ; plusieurs au même endroit (entrée d'un donjon, centre d'une zone) : en rosace
@@ -116,26 +230,20 @@ GUILD_TABS.map = function()
   hub.free:SetText(""); hub.scroll:Hide()
   hub.gmap = hub.gmap or buildMap()
   local f = hub.gmap
+  -- Pas de boutons d'onglets : la carte monte à leur place
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP + MAP_UP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -2, 4)
+  hub.toolLine:Hide()
   f:Show()
   -- Liste de guilde du jeu : zones de ceux qui ne partagent pas leur position remises à jour (le jeu limite la fréquence)
   if GetTime() - rosterAsk > 30 then
     rosterAsk = GetTime()
     if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
   end
+  -- Une seule carte : le monde (Azeroth) ; sans carte du monde, ton continent
   local idx = ns:GuildMapIndex()
-  local choices = {}
-  for _, c in ipairs(idx.conts) do choices[#choices + 1] = { id = c.id, name = c.name } end
-  if idx.world then
-    local wi = ns.GuildMapInfo(idx.world)
-    choices[#choices + 1] = { id = idx.world, name = wi and wi.name or "Monde" }
-  end
-  local valid = false
-  for _, c in ipairs(choices) do if c.id == hub.gMapID then valid = true end end
-  if not valid then
-    -- Au départ : Azeroth (tout le monde d'un coup), sinon ton continent
-    local me = ns:GuildMapMyPosition()
-    hub.gMapID = idx.world or (me and me.map and ns.GuildMapContinentOf(me.map)) or (choices[1] and choices[1].id) or false
-  end
+  local me = ns:GuildMapMyPosition()
+  hub.gMapID = idx.world or (me and me.map and ns.GuildMapContinentOf(me.map)) or (idx.conts[1] and idx.conts[1].id) or false
   if not hub.gMapID then
     f.view:Hide()
     f.empty:SetParent(f); f.empty:ClearAllPoints(); f.empty:SetPoint("CENTER")
@@ -144,17 +252,6 @@ GUILD_TABS.map = function()
     return {}, "BOARD"
   end
   f.view:Show(); f.empty:SetParent(f.pins); f.empty:ClearAllPoints(); f.empty:SetPoint("CENTER")
-  -- Un bouton par continent, et le monde ; entre parenthèses : membres en ligne qui y sont
-  local _, all = ns:GuildMapMembers(nil)
-  local counts, total = {}, 0
-  for _, m in ipairs(all) do
-    local c = m.map and ns.GuildMapContinentOf(m.map)
-    if c then counts[c] = (counts[c] or 0) + 1; total = total + 1 end
-  end
-  for i, c in ipairs(choices) do
-    local n = (c.id == idx.world) and total or (counts[c.id] or 0)
-    toolButton(i, c.name .. (n > 0 and (" (" .. n .. ")") or ""), 110, function() hub.gMapID = c.id; ns:ShowHub("guild") end, hub.gMapID == c.id)
-  end
   drawTiles(f, hub.gMapID)
   fill(f)
   return {}, "BOARD"
