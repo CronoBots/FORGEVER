@@ -84,11 +84,12 @@ function ns:InitOptions()
   self.optionsPanel = panel
 end
 
-function ns:OpenOptions()
+-- side : « perso » ou « guild » (réglages de cette partie de l'addon) ; sans précision, la partie affichée
+function ns:OpenOptions(side)
   -- Page « Réglages » de la fenêtre de l'addon. Settings.OpenToCategory est une action protégée dans WoW Forever :
   -- l'appeler depuis un addon déclenche « Action bloquée » (OpenSettingsPanel), on ne l'utilise donc jamais.
   if self.ShowHub then
-    local ok = pcall(self.ShowHub, self, "settings")
+    local ok = pcall(self.ShowHub, self, (side == "perso" or side == "guild") and ("settings:" .. side) or "settings")
     if ok then return end
   end
   -- Secours : fenêtre autonome

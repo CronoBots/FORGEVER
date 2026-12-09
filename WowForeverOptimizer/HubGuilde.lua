@@ -518,28 +518,66 @@ end
 
 GUILD_TABS.avail = function()
   showGrid()
-  placeList(LIST_TOP - 176)
+  placeList(LIST_TOP - (ns.AVAIL_GRID_H or 200) - 8)
   local off = hub.availWeek or 0
   local key = ns.WeekKey(off)
   local start = ns.WeekStart(off)
   hub.pageSub:SetText(string.format("Semaine du %s au %s%s · clique sur les créneaux où tu es disponible. Chaque semaine est indépendante.",
     date("%d/%m", start), date("%d/%m", start + 6 * 86400), off == 0 and " (cette semaine)" or (off == 1 and " (semaine prochaine)" or "")))
   local res = ns:GuildAvailability(key)
+  local NS = #ns.SLOTS
+  local function dayOf(i) return math.floor((i - 1) / NS) + 1, (i - 1) % NS + 1 end
+  -- Membres d'un créneau : rôle et nom en couleur de classe
+  local function whoText(who, sep)
+    local t = {}
+    for _, w in ipairs(who) do t[#t + 1] = ns.RoleIcon(w.role, 12) .. " " .. ns.AvailName(w) end
+    return table.concat(t, sep)
+  end
   local best = {}
-  for i = 1, 21 do best[#best + 1] = { i = i, r = res[i] } end
+  for i = 1, ns.AVAIL_N do best[#best + 1] = { i = i, r = res[i] } end
   table.sort(best, function(a, b) if a.r.n ~= b.r.n then return a.r.n > b.r.n end return a.i < b.i end)
   local list = {}
+  if #res.players == 0 then
+    return list, "Personne n'a encore indiqué ses disponibilités pour cette semaine : clique sur les cases de la grille pour indiquer les tiennes."
+  end
+  -- Meilleurs créneaux : qui est là, pas seulement combien
   for k = 1, 3 do
     local b = best[k]
     if b and b.r.n > 0 then
-      local day, slot = math.floor((b.i - 1) / 3) + 1, (b.i - 1) % 3 + 1
+      local day, slot = dayOf(b.i)
       list[#list + 1] = { title = "Meilleur créneau n°" .. k .. " : " .. ns.DAYS[day] .. " " .. date("%d/%m", start + (day - 1) * 86400) .. " " .. ns.SLOTS[slot]:lower() .. " (" .. ns.SLOT_HOURS[slot] .. ")",
         quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-        sub = string.format("%d membre%s : %d tank%s · %d soigneur%s · %d DPS", b.r.n, b.r.n > 1 and "s" or "", b.r.T, b.r.T > 1 and "s" or "", b.r.H, b.r.H > 1 and "s" or "", b.r.D),
-        right = tostring(b.r.n), tipLines = { table.concat(b.r.names, ", ") } }
+        sub = whoText(b.r.who, "   "),
+        right = tostring(b.r.n), right2 = string.format("%s%d %s%d %s%d", ns.RoleIcon("T", 12), b.r.T, ns.RoleIcon("H", 12), b.r.H, ns.RoleIcon("D", 12), b.r.D),
+        tipLines = { string.format("%d membre%s : %d tank%s · %d soigneur%s · %d DPS", b.r.n, b.r.n > 1 and "s" or "", b.r.T, b.r.T > 1 and "s" or "", b.r.H, b.r.H > 1 and "s" or "", b.r.D),
+          whoText(b.r.who, "\n") } }
     end
   end
-  return list, "Personne n'a encore indiqué ses disponibilités pour cette semaine : clique sur les cases de la grille pour indiquer les tiennes."
+  -- Liste des membres : chacun avec ses créneaux de la semaine, jour par jour
+  list[#list + 1] = { header = "Membres disponibles cette semaine", count = #res.players }
+  for _, w in ipairs(res.players) do
+    local parts, lastDay = {}, nil
+    for _, i in ipairs(w.slots) do
+      local day, slot = dayOf(i)
+      if day ~= lastDay then parts[#parts + 1] = ns.DAYS[day] .. " " .. ns.SLOTS[slot]:lower(); lastDay = day
+      else parts[#parts] = parts[#parts] .. ", " .. ns.SLOTS[slot]:lower() end
+    end
+    local n = #w.slots
+    list[#list + 1] = { key = "avail:" .. w.name, title = ns.ShortName(w.name), titleColor = classColor(w.class),
+      icon = ns.SpecIcon(w.rec, w.class) or classIcon(w.class), quality = 1,
+      sub = ns.RoleText(w.role, 12) .. "  ·  " .. table.concat(parts, " · "),
+      right = n .. " créneau" .. (n > 1 and "x" or ""), onClick = function() openSheet(w.name) end, tip = "Clic : sa fiche" }
+  end
+  -- Membres avec l'addon qui n'ont rien coché cette semaine
+  if #res.none > 0 then
+    list[#list + 1] = { header = "Pas encore indiqué cette semaine", count = #res.none }
+    for _, w in ipairs(res.none) do
+      list[#list + 1] = { key = "avail:" .. w.name, title = ns.ShortName(w.name), titleColor = classColor(w.class),
+        icon = ns.SpecIcon(w.rec, w.class) or classIcon(w.class), quality = 1, sub = ns.RoleText(w.role, 12) .. "  ·  aucun créneau coché",
+        onClick = function() openSheet(w.name) end, tip = "Clic : sa fiche" }
+    end
+  end
+  return list
 end
 
 GUILD_TABS.events = function()

@@ -96,13 +96,40 @@ local ATT_BY_KEY = {}
 for i, a in ipairs(ns.ATTUNEMENTS) do a.bit = i; ATT_BY_KEY[a.key] = a end
 
 ns.DAYS = { "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim" }
-ns.SLOTS = { "Après-midi", "Soirée", "Nuit" }
-ns.SLOT_HOURS = { "14 h – 18 h", "18 h – 21 h", "21 h – 0 h" }
+-- Créneaux de 3 h, de 9 h à 3 h du matin (« Fin de nuit » : après minuit, la nuit qui suit ce jour-là)
+ns.SLOTS = { "Matin", "Midi", "Après-midi", "Soirée", "Nuit", "Fin de nuit" }
+ns.SLOT_HOURS = { "9 h – 12 h", "12 h – 15 h", "15 h – 18 h", "18 h – 21 h", "21 h – 0 h", "0 h – 3 h" }
+local NSLOTS = #ns.SLOTS
+ns.AVAIL_N = 7 * NSLOTS
 
--- Disponibilités au calendrier : une grille (7 jours × 3 créneaux) par semaine, repérée par la date de son lundi
--- (« 2026-12-07 »). Cette semaine et les 3 suivantes ; chaque semaine se remplit à part.
+-- Disponibilités au calendrier : une grille (7 jours × 6 créneaux, case = (jour - 1) × 6 + créneau) par semaine,
+-- repérée par la date de son lundi (« 2026-12-07 »). Cette semaine et les 3 suivantes ; chaque semaine se remplit à part.
 ns.AVAIL_WEEKS = 4
-local ZERO21 = string.rep("0", 21)
+local ZERO = string.rep("0", ns.AVAIL_N)
+-- Grille des versions d'avant 3.9.4 (7 jours × 3 créneaux : 14 h – 18 h, 18 h – 21 h, 21 h – 0 h) : ses créneaux
+-- deviennent Après-midi, Soirée et Nuit. Elle reste envoyée aux membres qui ont encore ces versions.
+local OLD_TO_NEW = { 3, 4, 5 }
+local function upgradeGrid(v)
+  if type(v) ~= "string" or not v:match("^[01]+$") then return nil end
+  if #v == ns.AVAIL_N then return v end
+  if #v > 21 then return nil end
+  v = v .. string.rep("0", 21 - #v)
+  local t = {}
+  for i = 1, ns.AVAIL_N do t[i] = "0" end
+  for d = 0, 6 do
+    for o = 1, 3 do if v:sub(d * 3 + o, d * 3 + o) == "1" then t[d * NSLOTS + OLD_TO_NEW[o]] = "1" end end
+  end
+  return table.concat(t)
+end
+local function downgradeGrid(v)
+  v = upgradeGrid(v) or ZERO
+  local t = {}
+  for d = 0, 6 do
+    for o = 1, 3 do local i = d * NSLOTS + OLD_TO_NEW[o]; t[#t + 1] = v:sub(i, i) end
+  end
+  return table.concat(t)
+end
+ns.AvailUpgrade, ns.AvailDowngrade = upgradeGrid, downgradeGrid
 -- Lundi 12 h de la semaine « offset » (0 = celle-ci) : midi évite les décalages d'heure d'été
 function ns.WeekStart(offset)
   local d = date("*t")
@@ -117,17 +144,18 @@ local function trimWeeks(weeks)
   for o = 0, ns.AVAIL_WEEKS - 1 do keep[ns.WeekKey(o)] = true end
   local out
   for k, v in pairs(weeks) do
-    if keep[k] and type(v) == "string" and #v == 21 and v:match("^[01]+$") and v ~= ZERO21 then out = out or {}; out[k] = v end
+    local g = keep[k] and upgradeGrid(v)
+    if g and g ~= ZERO then out = out or {}; out[k] = g end
   end
   return out
 end
 ns.TrimAvailWeeks = trimWeeks
 -- Disponibilités d'une fiche pour une semaine. Fiche d'une version sans calendrier : sa grille vaut pour la semaine en cours.
 function ns.AvailOf(m, key)
-  if not m then return ZERO21 end
-  if type(m.weeks) == "table" then return m.weeks[key] or ZERO21 end
-  if key == ns.WeekKey(0) and ns.isStr(m.avail) and #m.avail == 21 then return m.avail end
-  return ZERO21
+  if not m then return ZERO end
+  if type(m.weeks) == "table" then return upgradeGrid(m.weeks[key]) or ZERO end
+  if key == ns.WeekKey(0) and ns.isStr(m.avail) then return upgradeGrid(m.avail) or ZERO end
+  return ZERO
 end
 ns.ROLES = { T = "Tank", H = "Soigneur", D = "DPS" }
 -- Icônes de rôle du jeu (bouclier, croix, épées), dans le texte. Ordre : l'atlas du client s'il existe
@@ -748,10 +776,11 @@ function ns:UpdateMyRecord()
   rec.cdStr = self.CooldownString and self:CooldownString() or ""
   rec.attManual = rec.attManual or {}
   -- Disponibilités : passage au calendrier (l'ancienne grille devient celle de la semaine en cours), semaines
-  -- passées oubliées ; « avail » = la semaine en cours (pour les versions précédentes)
+  -- passées oubliées, grilles de 3 créneaux passées à 6 ; « avail » = la semaine en cours en 3 créneaux (pour les
+  -- versions précédentes)
   if rec.weeks == nil and ns.isStr(rec.avail) and rec.avail:find("1", 1, true) then rec.weeks = { [ns.WeekKey(0)] = rec.avail } end
   rec.weeks = trimWeeks(rec.weeks) or {}
-  rec.avail = rec.weeks[ns.WeekKey(0)] or ZERO21
+  rec.avail = downgradeGrid(rec.weeks[ns.WeekKey(0)])
   rec.t = time()
   -- Principal du compte dans cette guilde : le premier personnage arrivé au niveau maximum, toujours choisi seul
   -- (l'ancien bouton « Définir comme principal » est retiré, son choix aussi)
@@ -992,9 +1021,11 @@ local function recipeSigString(rec)
   table.sort(t)
   return table.concat(t, ",")
 end
-local function weeksString(rec)
+-- Semaines envoyées : « lundi:grille,… » ; « - » = calendrier vide. old : grilles de 3 créneaux (champ 23, lu par
+-- les versions d'avant 3.9.4), sinon de 6 créneaux (champ 26)
+local function weeksString(rec, old)
   local t = {}
-  for k, v in pairs(trimWeeks(rec.weeks) or {}) do t[#t + 1] = k .. ":" .. v end
+  for k, v in pairs(trimWeeks(rec.weeks) or {}) do t[#t + 1] = k .. ":" .. (old and downgradeGrid(v) or v) end
   table.sort(t)
   if #t == 0 then return rec.weeks and "-" or "" end
   return table.concat(t, ",")
@@ -1006,18 +1037,20 @@ local function encodeRecord(name, rec, main, ver)
   ver = ver or (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or ""
   return table.concat({ name, rec.class or "", rec.race or "", rec.level or 0, esc(rec.spec), rec.role or "D",
     string.format("%.1f", rec.ilvl or 0), string.format("%.0f", rec.pct or 0), main or "", attString(rec),
-    rec.avail or "", esc(rec.note), rec.t or 0, ver, table.concat(profs, ","), attStepString(rec),
+    downgradeGrid(ns.AvailOf(rec, ns.WeekKey(0))), esc(rec.note), rec.t or 0, ver, table.concat(profs, ","), attStepString(rec),
     rec.gear or "", rec.pvp or "", profSpecString(rec), rec.cdStr or "",
     -- Double spé (21e champ, 3.9) : « actif:spé1;spé2 » ; vide sans double spé
     rec.dual and (rec.dual .. ":" .. esc((rec.specs or {})[1] or "") .. ";" .. esc((rec.specs or {})[2] or "")) or "",
     -- Spé principale et secondaire (22e champ) : « MS;OS »
     (rec.ms or rec.os) and (esc(rec.ms or "") .. ";" .. esc(rec.os or "")) or "",
-    -- Disponibilités par semaine (23e champ, 3.9.2) : « lundi:grille,… » ; « - » = calendrier vide
-    weeksString(rec),
+    -- Disponibilités par semaine (23e champ, 3.9.2) : « lundi:grille,… » ; « - » = calendrier vide (3 créneaux)
+    weeksString(rec, true),
     -- Sexe du personnage (24e champ, 3.9.3) : 2 homme, 3 femme ; sert à l'aperçu 3D des membres
     rec.sex or "",
     -- Empreintes des listes de recettes (25e champ, 3.9.3) : l'arrivant ne redemande que celles qui lui manquent
-    recipeSigString(rec) }, "^")
+    recipeSigString(rec),
+    -- Disponibilités par semaine en créneaux de 3 h (26e champ, 3.9.4) : 6 créneaux par jour
+    weeksString(rec) }, "^")
 end
 -- Texte reçu : sans « | » (codes d'affichage du jeu) ni caractères de contrôle, longueur bornée ; vide → nil
 local function clean(v, n)
@@ -1034,9 +1067,9 @@ local function num(v, lo, hi)
 end
 -- Disponibilités reçues : semaines gardées seulement si la date et la grille sont valides ; nil = version sans calendrier
 local function decodeWeeks(s)
-  if not ns.isStr(s) or s == "" or #s > 200 then return nil end
+  if not ns.isStr(s) or s == "" or #s > 400 then return nil end
   local w = {}
-  for k, v in s:gmatch("(%d%d%d%d%-%d%d%-%d%d):([01]+)") do if #v == 21 then w[k] = v end end
+  for k, v in s:gmatch("(%d%d%d%d%-%d%d%-%d%d):([01]+)") do if #v == 21 or #v == ns.AVAIL_N then w[k] = v end end
   return trimWeeks(w) or {}
 end
 local function decodeRecord(s)
@@ -1098,7 +1131,7 @@ local function decodeRecord(s)
     ver = clean(f[14], 12), profs = profs, attStep = attStep, gear = gear ~= "" and gear or nil, pvp = pvp,
     -- Temps de recharge des fabrications (20e champ, 3.9) : « clé:échéance,… »
     cds = ns.ParseCooldownString and ns.ParseCooldownString(f[20]) or nil,
-    dual = dual, specs = specs, ms = ms, os = os, weeks = decodeWeeks(f[23]), sex = num(f[24], 2, 3),
+    dual = dual, specs = specs, ms = ms, os = os, weeks = decodeWeeks(f[26]) or decodeWeeks(f[23]), sex = num(f[24], 2, 3),
     rsig = rsig }
 end
 
@@ -1793,7 +1826,7 @@ end
 function ns:ToggleAvail(i, key)
   local rec = self:UpdateMyRecord()
   key = key or ns.WeekKey(0)
-  local a = rec.weeks[key] or ZERO21
+  local a = rec.weeks[key] or ZERO
   local c = a:sub(i, i) == "1" and "0" or "1"
   rec.weeks[key] = a:sub(1, i - 1) .. c .. a:sub(i + 1)
   self:SetMyWeeks(rec.weeks)
@@ -1801,12 +1834,12 @@ end
 -- Recopie la semaine précédente dans la semaine « key » (vide une semaine si src est vide)
 function ns:CopyAvailWeek(key, srcKey)
   local rec = self:UpdateMyRecord()
-  rec.weeks[key] = rec.weeks[srcKey] or ZERO21
+  rec.weeks[key] = rec.weeks[srcKey] or ZERO
   self:SetMyWeeks(rec.weeks)
 end
 function ns:SetMyWeeks(weeks)
   weeks = trimWeeks(weeks) or {}
-  local cur = weeks[ns.WeekKey(0)] or ZERO21
+  local cur = downgradeGrid(weeks[ns.WeekKey(0)])
   -- Les disponibilités sont celles du joueur : on les copie sur tous ses personnages
   for _, r in pairs(self:MyChars()) do
     local w = {}
@@ -1864,11 +1897,12 @@ function ns:GuildPlayers()
   return out
 end
 
--- Disponibilités : nombre de joueurs par créneau et rôles (personnage principal)
+-- Disponibilités : nombre de joueurs par créneau, rôles et qui (personnage principal : nom, classe, rôle) ;
+-- res.players : chaque joueur qui a indiqué au moins un créneau, avec ses cases ; res.none : ceux qui n'ont rien indiqué
 function ns:GuildAvailability(key)
   key = key or ns.WeekKey(0)
-  local res = {}
-  for i = 1, 21 do res[i] = { n = 0, T = 0, H = 0, D = 0, names = {} } end
+  local res = { players = {}, none = {} }
+  for i = 1, ns.AVAIL_N do res[i] = { n = 0, T = 0, H = 0, D = 0, names = {}, who = {} } end
   local members = self:GuildMembers()
   for _, p in ipairs(self:GuildPlayers()) do
     -- Disponibilités du joueur : celles de sa fiche la plus récente (le principal, ou un reroll confirmé par
@@ -1879,15 +1913,23 @@ function ns:GuildAvailability(key)
       if m and m.byMain and (m.avail or m.weeks) and (m.t or 0) > (src.t or 0) then src = m end
     end
     local a = ns.AvailOf(src, key)
-    for i = 1, 21 do
+    local who = { name = p.main, class = p.rec.class, role = p.rec.role or "D", rec = p.rec, slots = {} }
+    for i = 1, ns.AVAIL_N do
       if a:sub(i, i) == "1" then
         local r = res[i]
         r.n = r.n + 1
-        r[p.rec.role or "D"] = (r[p.rec.role or "D"] or 0) + 1
+        r[who.role] = (r[who.role] or 0) + 1
         r.names[#r.names + 1] = ns.ShortName(p.main)
+        r.who[#r.who + 1] = who
+        who.slots[#who.slots + 1] = i
       end
     end
+    if #who.slots > 0 then res.players[#res.players + 1] = who else res.none[#res.none + 1] = who end
   end
+  local function byName(x, y) return ns.ShortName(x.name) < ns.ShortName(y.name) end
+  for i = 1, ns.AVAIL_N do table.sort(res[i].who, byName) end
+  table.sort(res.players, function(x, y) if #x.slots ~= #y.slots then return #x.slots > #y.slots end return byName(x, y) end)
+  table.sort(res.none, byName)
   return res
 end
 

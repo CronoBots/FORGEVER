@@ -107,7 +107,7 @@ function ns:InitMinimap()
   -- Mon personnage
   local b = makeButton("WFOMinimapButton", "minimap", 210, ns.PersoMinimapIcon())
   b:SetScript("OnClick", function(_, button)
-    if button == "RightButton" then ns:OpenOptions()
+    if button == "RightButton" then ns:OpenOptions("perso")
     elseif IsShiftKeyDown and IsShiftKeyDown() then SlashCmdList.WFOPTIMIZER("chercher")
     elseif IsControlKeyDown and IsControlKeyDown() then ns:ShowGuide()
     else ns:ToggleHubPerso() end
@@ -129,7 +129,7 @@ function ns:InitMinimap()
     ns.TrAdd(GameTooltip, "Clic gauche : ton personnage (fenêtre)", 1, 0.82, 0)
     ns.TrAdd(GameTooltip, "Maj + clic : améliorations dans le chat", 1, 0.82, 0)
     ns.TrAdd(GameTooltip, "Ctrl + clic : guide (donjons, quêtes, réputations…)", 1, 0.82, 0)
-    ns.TrAdd(GameTooltip, "Clic droit : réglages · glisser : déplacer", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Clic droit : réglages de ton personnage · glisser : déplacer", 1, 0.82, 0)
     GameTooltip:Show()
   end)
   self.minimapButton = b
@@ -138,7 +138,7 @@ function ns:InitMinimap()
   -- Guilde
   local g = makeButton("WFOMinimapGuildButton", "minimapGuild", 240, ns.GUILD_ICON, true)
   g:SetScript("OnClick", function(_, button)
-    if button == "RightButton" then ns:OpenOptions() else ns:ToggleHubGuild() end
+    if button == "RightButton" then ns:OpenOptions("guild") else ns:ToggleHubGuild() end
   end)
   g:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -151,7 +151,7 @@ function ns:InitMinimap()
     end
     ns.TrAdd(GameTooltip, " ")
     ns.TrAdd(GameTooltip, "Clic gauche : espace guilde", 1, 0.82, 0)
-    ns.TrAdd(GameTooltip, "Clic droit : réglages · glisser : déplacer", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Clic droit : réglages de la guilde · glisser : déplacer", 1, 0.82, 0)
     GameTooltip:Show()
   end)
   self.minimapGuildButton = g

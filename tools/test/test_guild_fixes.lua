@@ -121,8 +121,9 @@ msg("Drakotan-Hurlesang", P("Petithrall-Hurlesang", "WARRIOR", "Drakotan-Hurlesa
 msg("Petithrall-Hurlesang", P("Petithrall-Hurlesang", "WARRIOR", "Drakotan-Hurlesang", now + 20, avail17))
 msg("Usurpateur-Hurlesang", P("Usurpateur-Hurlesang", "ROGUE", "Drakotan-Hurlesang", now + 30, "1" .. string.rep("0", 20)))
 local res = ns:GuildAvailability()
-check("dispo cochée depuis le reroll : comptée pour le joueur", res[17].n == 1 and res[17].names[1] == "Drakotan")
-check("dispo d'un reroll non confirmé par le principal : ignorée", res[1].n == 0)
+-- (grilles d'avant 3.9.4 : case 17 = samedi 18 h – 21 h → case 34 ; case 1 = lundi 14 h – 18 h → case 3)
+check("dispo cochée depuis le reroll : comptée pour le joueur", res[34].n == 1 and res[34].names[1] == "Drakotan")
+check("dispo d'un reroll non confirmé par le principal : ignorée", res[3].n == 0)
 
 -- 8. Membres partis : ignorés (liste de la guilde complète), supprimés après 30 jours
 d.members["Parti-Hurlesang"] = { class = "MAGE", level = 60, seen = time() - 40 * 86400, t = 1 }

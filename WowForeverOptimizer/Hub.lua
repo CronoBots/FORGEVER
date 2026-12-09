@@ -107,8 +107,11 @@ local OPTION_SECTIONS = {
   { "Butin, quêtes et donjons", { "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "bossAlert" } },
   { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair" } },
   { "Classe et métiers", { "trainerAlert", "petAlert", "cdAlert", "autoRecipes" } },
-  { "Interface", { "minimap", "minimapGuild", "shareErrors" } },
+  { "Interface", { "minimap" } },
 }
+-- Réglages de la partie Guilde, et ceux qui valent pour toute l'addon (affichés des deux côtés)
+local GUILD_OPTIONS = { "autoRecipes", "cdAlert", "minimapGuild" }
+local COMMON_OPTIONS = { "shareErrors" }
 local OPTION_ICONS = {
   tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", ahAutoScan = "Interface\\Icons\\INV_Misc_Coin_01", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
   bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
@@ -1854,7 +1857,7 @@ local function buildNav(f, guildMenu)
   local hidden = (ns.db and ns.db.hiddenPages) or {}
   if guildMenu then
     -- Menu de la guilde (sans lien vers « Mon personnage » : chacun son bouton sur la minimap)
-    for _, n in ipairs(GUILD_NAV) do navList[#navList + 1] = n end
+    for _, n in ipairs(GUILD_NAV) do if n.section or not hidden[n[1]] then navList[#navList + 1] = n end end
   else
     for _, n in ipairs(NAV) do
       -- Pas de lien vers la guilde : elle a son propre bouton (minimap, /wfo guilde)
@@ -2525,8 +2528,15 @@ local STEP_ICONS = { done = "Interface\\RaidFrame\\ReadyCheck-Ready", log = "Int
 local function attIcon(a) return ATT_ICONS[a.key] or (a.items and itemIcon(a.items[1])) or "Interface\\Icons\\INV_Misc_Key_03" end
 
 PAGE_FUNCS.settings = function()
-  hub.pageTitle:SetText("Réglages")
-  hub.pageSub:SetText("Clic sur une ligne pour activer ou couper. La recherche en haut filtre les réglages.")
+  -- Chaque partie a ses réglages : ceux de la guilde depuis l'espace guilde, ceux du personnage depuis
+  -- « Mon personnage » ; utilisation, langue, thème et envoi des erreurs valent pour toute l'addon (des deux côtés)
+  local onGuild = guildSide()
+  local both = not guildOnly() and PAGE_FUNCS.guild and PAGE_FUNCS.home
+  hub.pageTitle:SetText(both and (onGuild and "Réglages · Guilde" or "Réglages · Mon personnage") or "Réglages")
+  hub.pageSub:SetText(both and (onGuild
+      and "Réglages de l'espace guilde. Ceux de ton personnage : clic droit sur le bouton « Mon personnage » de la minimap."
+      or "Réglages de ton personnage. Ceux de la guilde : clic droit sur le bouton « Guilde » de la minimap.")
+    or "Clic sur une ligne pour activer ou couper. La recherche en haut filtre les réglages.")
   clearToolbar()
   for i, key in ipairs(SKIN_ORDER) do
     toolButton(i, SKINS[key].label, 90, function() ns.db.skin = key; ns:RebuildHub() end, (ns.db.skin or "polar") == key)
@@ -2590,17 +2600,63 @@ PAGE_FUNCS.settings = function()
       for _, r in ipairs(rows) do list[#list + 1] = r end
     end
   end
-  if guildOnly() then
-    -- Guilde seulement : uniquement ce qui sert à la guilde
-    section("Guilde", { "autoRecipes", "cdAlert", "minimapGuild" })
+  -- Pages du menu de cette partie : chacun garde seulement celles qui lui servent
+  local function pageSection(nav, skip)
+    local pageRows = {}
+    for _, n in ipairs(nav) do
+      local key = n[1]
+      if key and not skip[key] and (q == "" or ns.Fold(n[2]):find(q, 1, true)) then
+        local hiddenNow = ns.db.hiddenPages and ns.db.hiddenPages[key]
+        pageRows[#pageRows + 1] = { key = "page:" .. key, title = n[2], quality = 1, icon = n[3], toggle = not hiddenNow,
+          sub = n.desc or "Afficher cette page dans le menu",
+          onClick = function()
+            ns.db.hiddenPages = ns.db.hiddenPages or {}
+            ns.db.hiddenPages[key] = not ns.db.hiddenPages[key] or nil
+            buildNav(hub, hub.navGuild)
+            ns:RebuildHub(); ns:ShowHub("settings")
+          end }
+      end
+    end
+    if #pageRows > 0 then
+      list[#list + 1] = { header = "Pages du menu" }
+      for _, r in ipairs(pageRows) do list[#list + 1] = r end
+    end
+  end
+  local function helpSection(help)
+    local helpRows = {}
+    for _, h in ipairs(help) do
+      if q == "" or ns.Fold(h[1] .. " " .. h[2]):find(q, 1, true) then
+        helpRows[#helpRows + 1] = { title = h[1], quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark", sub = h[2], tip = h[2] }
+      end
+    end
+    if #helpRows > 0 then
+      list[#list + 1] = { header = "Aide" }
+      for _, r in ipairs(helpRows) do list[#list + 1] = r end
+    end
+  end
+  local CREATOR = { "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal" }
+  if onGuild then
+    -- Espace guilde : uniquement ce qui sert à la guilde
+    section("Guilde", GUILD_OPTIONS)
+    section("Toute l'addon", COMMON_OPTIONS)
+    pageSection(GUILD_NAV, { settings = true, ["g:overview"] = true })
+    helpSection({
+      { "Bouton « Guilde » de la minimap", "Tabard : espace guilde · clic droit : ces réglages · glisser : déplacer" },
+      { "Disponibilités", "Raids et sorties › Disponibilités : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand" },
+      { "Partage", "Fiches, recettes, disponibilités et banque de guilde passent par le canal caché de la guilde, entre membres qui ont l'addon" },
+      { "Commandes", "/wfo guilde : l'espace guilde · /wfo aide : toutes les commandes" },
+      CREATOR,
+    })
     return showRows(list)
   end
-  local gearOnly = ns:UsageMode() == "gear"
+  -- Mon personnage : pas d'options de la guilde (annonce des temps de recharge seulement si la partie Guilde ne tourne pas)
+  local guildKeys = {}
+  for _, k in ipairs(GUILD_OPTIONS) do guildKeys[k] = true; used[k] = true end
+  for _, k in ipairs(COMMON_OPTIONS) do used[k] = true end
   for _, sec in ipairs(OPTION_SECTIONS) do
     local keys = {}
     for _, k in ipairs(sec[2]) do
-      -- Mon personnage : pas d'options de partage avec la guilde
-      if not (gearOnly and (k == "autoRecipes" or k == "minimapGuild")) then keys[#keys + 1] = k end
+      if not guildKeys[k] or (k == "cdAlert" and not PAGE_FUNCS.guild) then keys[#keys + 1] = k end
       used[k] = true
     end
     section(sec[1], keys)
@@ -2609,29 +2665,10 @@ PAGE_FUNCS.settings = function()
   local rest = {}
   for _, def in ipairs(ns.OPTION_LABELS or {}) do if not used[def[1]] then rest[#rest + 1] = def[1] end end
   section("Autres", rest)
-  -- Pages du menu : chacun garde seulement celles qui lui servent
-  local pageRows = {}
-  for _, n in ipairs(NAV) do
-    local key = n[1]
-    if key and key ~= "home" and key ~= "settings" and key ~= "guild" and (q == "" or ns.Fold(n[2]):find(q, 1, true)) then
-      local hiddenNow = ns.db.hiddenPages and ns.db.hiddenPages[key]
-      pageRows[#pageRows + 1] = { key = "page:" .. key, title = n[2], quality = 1, icon = n[3], toggle = not hiddenNow,
-        sub = "Afficher cette page dans le menu",
-        onClick = function()
-          ns.db.hiddenPages = ns.db.hiddenPages or {}
-          ns.db.hiddenPages[key] = not ns.db.hiddenPages[key] or nil
-          buildNav(hub, hub.navGuild)
-          ns:RebuildHub(); ns:ShowHub("settings")
-        end }
-    end
-  end
-  if #pageRows > 0 then
-    list[#list + 1] = { header = "Pages du menu" }
-    for _, r in ipairs(pageRows) do list[#list + 1] = r end
-  end
-  local helpRows = {}
-  local help = {
-    { "Boutons de la minimap", "Logo : ton personnage (Maj + clic : améliorations dans le chat · Ctrl + clic : guide) · tabard : espace guilde · clic droit : réglages · glisser : déplacer" },
+  section("Toute l'addon", COMMON_OPTIONS)
+  pageSection(NAV, { home = true, settings = true, guild = true })
+  helpSection({
+    { "Bouton « Mon personnage » de la minimap", "Clic : ton personnage · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : ces réglages · glisser : déplacer" },
     { "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet" },
     { "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer" },
     { "Commandes", "/wfo aide : toutes les commandes" },
@@ -2639,17 +2676,8 @@ PAGE_FUNCS.settings = function()
       .. " · expertise : préréglages WoWSims Forever" .. " (2026-12-08)" },
     { "Classement des objets", "en tête de chaque emplacement, l'objet mis en premier par le plus grand nombre des 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear) ; variantes que les guides ne traitent pas : set simulé par WoWSims Forever ; ensuite, poids de stats" },
     { "Transmogrification", "sets d'objets de la base de l'addon (fichiers du jeu, WoWSims Forever), car la garde-robe de Forever ne montre que les apparences déjà collectées (interface de Blizzard) ; nom des sets et apparences collectées : le jeu ; règle du matériau (même type d'armure que la pièce portée à l'emplacement) : method.gg, warcrafttavern.com" },
-    { "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal" },
-  }
-  for _, h in ipairs(help) do
-    if q == "" or ns.Fold(h[1] .. " " .. h[2]):find(q, 1, true) then
-      helpRows[#helpRows + 1] = { title = h[1], quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark", sub = h[2], tip = h[2] }
-    end
-  end
-  if #helpRows > 0 then
-    list[#list + 1] = { header = "Aide" }
-    for _, r in ipairs(helpRows) do list[#list + 1] = r end
-  end
+    CREATOR,
+  })
   showRows(list, "Aucun réglage ne correspond.")
 end
 
@@ -2665,6 +2693,12 @@ local function classColor(class)
   local c = (C_ClassColor and C_ClassColor.GetClassColor and class and C_ClassColor.GetClassColor(class)) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class or ""])
   return c and { c.r, c.g, c.b } or { 1, 1, 1 }
 end
+-- Nom court d'un membre dans la couleur de sa classe (disponibilités : { name, class })
+function ns.AvailName(w)
+  local c = classColor(w and w.class)
+  return string.format("|cff%02x%02x%02x%s|r", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255),
+    ns.ShortName(w and w.name or "?"))
+end
 local function classIcon(class)
   if not class or class == "" then return "Interface\\Icons\\INV_Misc_QuestionMark" end
   return "Interface\\Icons\\ClassIcon_" .. class:sub(1, 1) .. class:sub(2):lower()
@@ -2673,28 +2707,34 @@ local function className(class)
   return (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class or ""]) or class or "?"
 end
 
--- Grille des disponibilités (7 jours × 3 créneaux) : nombre de joueurs et rôles ; clic = ta disponibilité
+-- Grille des disponibilités (7 jours × 6 créneaux de 3 h) : nombre de joueurs et rôles ; clic = ta disponibilité
+local GRID_ROW = 30
+ns.AVAIL_GRID_H = 20 + 6 * GRID_ROW
 local function buildGrid()
   local g = CreateFrame("Frame", nil, hub.body)
-  g:SetPoint("TOPLEFT", 0, LIST_TOP); g:SetPoint("RIGHT", hub.body, "RIGHT", 0, 0); g:SetHeight(168)
+  g:SetPoint("TOPLEFT", 0, LIST_TOP); g:SetPoint("RIGHT", hub.body, "RIGHT", 0, 0); g:SetHeight(ns.AVAIL_GRID_H)
   g.cells, g.heads = {}, {}
   local colW = (BODY_W - 90) / 7
   for dIdx, day in ipairs(ns.DAYS) do
     local h = text(g, "GameFontNormal"); h:SetPoint("TOPLEFT", 90 + (dIdx - 1) * colW, 0); h:SetWidth(colW); h:SetJustifyH("CENTER"); h:SetText(day)
     g.heads[dIdx] = h
   end
+  local NS = #ns.SLOTS
   for sIdx, slot in ipairs(ns.SLOTS) do
-    local l = text(g, "GameFontHighlightSmall"); l:SetPoint("TOPLEFT", 0, -22 - (sIdx - 1) * 48)
+    local y = -18 - (sIdx - 1) * GRID_ROW
+    local l = text(g, "GameFontHighlightSmall"); l:SetPoint("LEFT", g, "TOPLEFT", 0, y - (GRID_ROW - 3) / 2)
     l:SetText(slot .. "\n|cff999999" .. ns.SLOT_HOURS[sIdx] .. "|r")
     for dIdx = 1, 7 do
-      local i = (dIdx - 1) * 3 + sIdx
-      local c = flatButton(g, "", colW - 4, 44, function() ns:ToggleAvail(i, ns.WeekKey(hub.availWeek or 0)) end)
-      c:SetPoint("TOPLEFT", 90 + (dIdx - 1) * colW + 2, -18 - (sIdx - 1) * 48)
-      c.sub = text(c, "GameFontHighlightSmall"); c.sub:SetPoint("BOTTOM", 0, 4)
-      c.text:ClearAllPoints(); c.text:SetPoint("TOP", 0, -5)
+      local i = (dIdx - 1) * NS + sIdx
+      local c = flatButton(g, "", colW - 4, GRID_ROW - 3, function() ns:ToggleAvail(i, ns.WeekKey(hub.availWeek or 0)) end)
+      c:SetPoint("TOPLEFT", 90 + (dIdx - 1) * colW + 2, y)
+      -- Une ligne : nombre de membres à gauche, rôles à droite
+      c.sub = text(c, "GameFontHighlightSmall"); c.sub:SetPoint("RIGHT", -5, 0)
+      c.text:ClearAllPoints(); c.text:SetPoint("LEFT", 7, 0)
       c:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         ns.TrAdd(GameTooltip, ns.DAYS[dIdx] .. " " .. date("%d/%m", ns.WeekStart(hub.availWeek or 0) + (dIdx - 1) * 86400) .. " · " .. slot .. " (" .. ns.SLOT_HOURS[sIdx] .. ")")
+        if sIdx == NS then ns.TrAdd(GameTooltip, "Après minuit, dans la nuit qui suit ce jour", 0.6, 0.6, 0.6, true) end
         ns.TrAdd(GameTooltip, self.names or "Personne", 1, 1, 1, true)
         ns.TrAdd(GameTooltip, "Clic : ajouter / retirer ta disponibilité", 0.5, 0.5, 0.5)
         GameTooltip:Show()
@@ -2721,15 +2761,18 @@ local function showGrid()
     hub.grid.heads[dIdx]:SetText((past and "|cff6f6f6f" or (date("%Y-%m-%d", dt) == today and "|cffffd100" or "")) .. ns.DAYS[dIdx] .. " " .. date("%d/%m", dt) .. ((past or date("%Y-%m-%d", dt) == today) and "|r" or ""))
   end
   local max = 1
-  for i = 1, 21 do max = math.max(max, res[i].n) end
+  for i = 1, ns.AVAIL_N do max = math.max(max, res[i].n) end
   local a = accent()
-  for i = 1, 21 do
+  for i = 1, ns.AVAIL_N do
     local r, c = res[i], hub.grid.cells[i]
     local k = r.n / max
     paint(c, { 0.1 + 0.05 * k, 0.12 + 0.45 * k, 0.12 + 0.15 * k, 1 }, mine:sub(i, i) == "1" and a or skin().border)
     c.text:SetText(r.n > 0 and tostring(r.n) or "–")
-    c.sub:SetText(r.n > 0 and string.format("%s%d %s%d %s%d", ns.RoleIcon("T", 12), r.T, ns.RoleIcon("H", 12), r.H, ns.RoleIcon("D", 12), r.D) or "")
-    c.names = #r.names > 0 and table.concat(r.names, ", ") or nil
+    c.sub:SetText(r.n > 0 and string.format("%s%d %s%d %s%d", ns.RoleIcon("T", 11), r.T, ns.RoleIcon("H", 11), r.H, ns.RoleIcon("D", 11), r.D) or "")
+    -- Infobulle : chaque membre avec son rôle, en couleur de classe
+    local t = {}
+    for _, w in ipairs(r.who or {}) do t[#t + 1] = ns.RoleIcon(w.role, 12) .. " " .. ns.AvailName(w) end
+    c.names = #t > 0 and table.concat(t, "\n") or nil
   end
   hub.grid:Show()
 end
@@ -2925,6 +2968,14 @@ function ns:ShowHub(page)
     if sub then hub.gCraftView = sub; t = "crafts" end
     hub.gtab, hub.query, hub.gMember, hub.gRecipes = t, nil, false, false
     page = "guild"
+  end
+  -- Réglages d'une partie (clic droit sur son bouton de la minimap) : la fenêtre passe de ce côté
+  if page == "settings:guild" or page == "settings:perso" then
+    local side = page:sub(10)
+    if side == "guild" and not PAGE_FUNCS.guild then side = "perso" end
+    if side == "perso" and not PAGE_FUNCS.home then side = "guild" end
+    if hub.page ~= "settings" or hub.side ~= side then hub.query = nil; hub.selKey = false; resetScroll(); keepScroll = 0 end
+    hub.side, page = side, "settings"
   end
   -- Guilde seulement : seules la guilde et les réglages existent
   if guildOnly() and page ~= nil and page ~= "guild" and page ~= "settings" then page = "guild" end
