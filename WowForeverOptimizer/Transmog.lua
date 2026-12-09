@@ -48,12 +48,9 @@ local DOLL = { INVTYPE_HEAD = 1, INVTYPE_SHOULDER = 2, INVTYPE_CHEST = 3, INVTYP
 local DOLL_SLOT = { "HeadSlot", "ShoulderSlot", "ChestSlot", "WristSlot", "HandsSlot", "WaistSlot", "LegsSlot", "FeetSlot" }
 local DOLL_NAME = { "Tête", "Épaules", "Torse", "Poignets", "Mains", "Taille", "Jambes", "Pieds" }
 local SLOT, MODEL_TOP, MODEL_BOTTOM = 36, 92, 60
--- Aperçu dans une autre race : la scène de la cabine d'essayage de Forever (interface de Blizzard pour Forever,
--- DressUpFrames.lua : DRESS_UP_FRAME_MODEL_SCENE_ID = 596) et ton personnage dans la race choisie, comme l'aperçu de
--- changement de race de la boutique du jeu (Blizzard_CatalogShop_SharedUtil.lua : SetModelByUnit("player", …,
--- customRaceID)). Vérifié en jeu pour les 8 races. Le sexe reste celui de ton personnage (l'ancien SetCustomRace, qui
--- le changeait, n'existe plus dans le jeu).
-local DRESS_SCENE = 596
+-- Aperçu dans une autre race, ou sur l'autre sexe : scène de la cabine d'essayage du jeu (ns.SetSceneActor, Hub.lua).
+-- Autre race : ton personnage dans cette race. Autre sexe : le jeu ne sait pas changer le sexe de ton personnage ;
+-- l'addon prend un vrai joueur proche de cette race et de l'autre sexe (ns.LookAlike) et lui essaie le set.
 local RACES = { 1, 3, 4, 7, 2, 5, 6, 8 } -- Alliance : Humain, Nain, Elfe de la nuit, Gnome · Horde : Orc, Mort-vivant, Tauren, Troll
 local RACE_FILE = { "Human", "Orc", "Dwarf", "NightElf", "Scourge", "Tauren", "Gnome", "Troll" }
 -- (noms de secours si le jeu ne les donne pas ; le jeu les donne dans sa langue, affichés tels quels)
@@ -353,9 +350,17 @@ local function dress()
   if not view then return end
   local m = view.model
   dressToken = dressToken + 1
+  -- Autre sexe : un vrai joueur proche de cette race et de l'autre sexe ; personne : on le dit, retour à ton sexe
+  if view.otherSex then
+    local actor, why = view.sceneActor()
+    if actor then view.actor = actor; m:Hide(); apply(0); return end
+    if view.noLook then view.noLook(why) end
+    view.otherSex = false
+    if view.refreshRaces then view.refreshRaces() end
+  end
   -- Autre race : la scène de la cabine d'essayage du jeu ; si elle échoue, retour à ta race
   if view.race then
-    local actor = view.raceActor and view.raceActor()
+    local actor = view.sceneActor and view.sceneActor()
     if actor then view.actor = actor; m:Hide(); apply(0); return end
     if not view.raceWarned then
       view.raceWarned = true
@@ -495,11 +500,14 @@ local function buildView()
     pcall(self.SetFacing, self, self.facing)
   end)
   v.model = m
-  -- Race de l'aperçu : la tienne (le modèle ci-dessus) ou une autre race (scène de la cabine d'essayage)
+  -- Race de l'aperçu : la tienne (le modèle ci-dessus) ou une autre race (scène de la cabine d'essayage) ;
+  -- autre sexe : un vrai joueur proche (même scène)
   local myRaceID = UnitRace and select(3, UnitRace("player")) or nil
   local mySex = UnitSex and UnitSex("player") or 2
+  local otherSex = mySex == 3 and 2 or 3
   -- (false plutôt que nil : état explicite du cadre)
   v.race, v.actor, v.scene, v.sceneTried, v.raceWarned = false, false, false, false, false
+  v.otherSex, v.lookName = false, false
   local function raceInfo(id)
     local okI, info = false, nil
     if C_CreatureInfo and C_CreatureInfo.GetRaceInfo then okI, info = pcall(C_CreatureInfo.GetRaceInfo, id) end
@@ -507,43 +515,51 @@ local function buildView()
     return ns.isStr(info.raceName) and info.raceName or (ns.LANG == "en" and RACE_EN or RACE_FR)[id],
       ns.isStr(info.clientFileString) and info.clientFileString or RACE_FILE[id]
   end
-  v.raceActor = function()
+  -- Personnage de la scène : ton personnage dans une autre race, ou un vrai joueur proche de l'autre sexe
+  -- (nil, "nolook" : personne de cette race et de l'autre sexe près de toi)
+  v.sceneActor = function()
     if not v.sceneTried then
       v.sceneTried = true
-      local okS, ms = pcall(CreateFrame, "ModelScene", nil, v, "ModelSceneMixinTemplate")
-      v.scene = okS and ms or false
-      if v.scene then
-        ms:SetAllPoints(m); ms:SetFrameLevel(m:GetFrameLevel())
-        ms.normalIntensity, ms.highlightIntensity = 0.75, 1.2
-        -- (la scène tourne et zoome elle-même ; double-clic : vue de départ, comme le modèle)
-        pcall(ms.HookScript, ms, "OnMouseUp", function()
-          local t = GetTime and GetTime() or 0
-          if ms.lastUp and t - ms.lastUp < 0.35 then ms.lastUp = nil; dress() else ms.lastUp = t end
-        end)
-      end
+      -- (la scène tourne et zoome elle-même ; double-clic : vue de départ, comme le modèle)
+      v.scene = ns.NewModelScene and ns.NewModelScene(v, nil, function() dress() end) or false
+      if v.scene then v.scene:SetAllPoints(m); v.scene:SetFrameLevel(m:GetFrameLevel()) end
     end
     local ms = v.scene
     if not ms then return nil end
-    local file = select(2, raceInfo(v.race))
-    pcall(ms.ClearScene, ms); pcall(ms.ReleaseAllActors, ms)
-    if not pcall(ms.TransitionToModelSceneID, ms, DRESS_SCENE, CAMERA_TRANSITION_TYPE_IMMEDIATE, CAMERA_MODIFICATION_TYPE_DISCARD, true) then return nil end
-    local okA, actor = pcall(ms.GetPlayerActor, ms, nil, nil, file, mySex)
-    if not okA or type(actor) ~= "table" then return nil end
+    local raceID = v.race or myRaceID
+    local file = select(2, raceInfo(raceID))
     -- Le jeu charge le personnage en différé : le set est reposé une fois le modèle prêt
-    if actor.SetOnModelLoadedCallback then
-      pcall(actor.SetOnModelLoadedCallback, actor, function() if view and view:IsShown() and view.actor == actor then apply(0) end end)
+    local function loaded(actor) if view and view:IsShown() and view.actor == actor then apply(0) end end
+    local actor
+    if v.otherSex then
+      local u = ns.LookAlike and ns.LookAlike(raceID, otherSex)
+      if not u then return nil, "nolook" end
+      v.lookName = UnitName(u) or false
+      actor = ns.SetSceneActor(ms, u, file, otherSex, nil, loaded)
+    else
+      actor = ns.SetSceneActor(ms, "player", file, mySex, v.race, loaded)
     end
-    local okM, res = pcall(actor.SetModelByUnit, actor, "player", false, true, false, true, false, v.race)
-    if not okM or res == false then return nil end
+    if not actor then return nil end
     ms:Show()
     if v.bg and v.bg.setRace and file then pcall(v.bg.setRace, file) end
     return actor
   end
-  -- Rangée d'icônes au-dessus du personnage : les 8 races (la tienne d'abord sélectionnée)
+  -- Personne de cette race et de l'autre sexe près de toi : on le dit (nom de la race en fin, dans la langue du jeu)
+  v.noLook = function(why)
+    if why ~= "nolook" then return end
+    local name = raceInfo(v.race or myRaceID)
+    ns.Print((otherSex == 3 and "Aucun personnage féminin de cette race près de toi : cible-en un pour voir le set sur l'autre sexe"
+      or "Aucun personnage masculin de cette race près de toi : cible-en un pour voir le set sur l'autre sexe") .. " (" .. (name or "") .. ").")
+  end
+  -- Rangée d'icônes au-dessus du personnage : les 8 races (la tienne d'abord sélectionnée), puis l'autre sexe
   v.races = {}
   local RI, RG = 20, 3
-  local rowW = #RACES * RI + (#RACES - 1) * RG
-  local sexName = mySex == 3 and "female" or "male"
+  local rowW = (#RACES + 1) * RI + #RACES * RG + 8
+  local function sexName(sx) return sx == 3 and "female" or "male" end
+  local function setRaceIcon(tex, file, sx)
+    local okT = GetRaceAtlas and pcall(tex.SetAtlas, tex, GetRaceAtlas(file:lower(), sexName(sx)))
+    if not okT then tex:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark") end
+  end
   for i, id in ipairs(RACES) do
     local b = CreateFrame("Button", nil, top)
     b:SetSize(RI, RI)
@@ -552,9 +568,8 @@ local function buildView()
     pcall(b.sel.SetColorTexture, b.sel, 1, 0.82, 0, 0.95)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints()
     local name, file = raceInfo(id)
-    local okT = GetRaceAtlas and pcall(b.icon.SetAtlas, b.icon, GetRaceAtlas(file:lower(), sexName))
-    if not okT then b.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark") end
-    b.id = id
+    setRaceIcon(b.icon, file, mySex)
+    b.id, b.file = id, file
     b:SetScript("OnClick", function()
       v.race = (id ~= myRaceID) and id or false
       v.refreshRaces()
@@ -563,19 +578,47 @@ local function buildView()
     b:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
       GameTooltip:AddLine(name or "", 1, 0.82, 0) -- (nom du jeu, déjà dans sa langue : pas de traduction)
-      ns.TrAdd(GameTooltip, id == myRaceID and "Ta race" or "Ton personnage dans cette race, avec le set.", 1, 1, 1, true)
+      if v.otherSex then ns.TrAdd(GameTooltip, "Un joueur proche de cette race et de l'autre sexe, avec le set.", 1, 1, 1, true)
+      else ns.TrAdd(GameTooltip, id == myRaceID and "Ta race" or "Ton personnage dans cette race, avec le set.", 1, 1, 1, true) end
       GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     v.races[#v.races + 1] = b
   end
+  -- Autre sexe : icône de la race affichée, à l'autre sexe ; un vrai joueur proche de cette race et de l'autre sexe
+  local sx = CreateFrame("Button", nil, top)
+  sx:SetSize(RI, RI)
+  sx:SetPoint("TOPLEFT", v, "TOP", -rowW / 2 + #RACES * (RI + RG) + 8, -(MODEL_TOP - 2))
+  sx.sel = sx:CreateTexture(nil, "BACKGROUND"); sx.sel:SetPoint("TOPLEFT", -2, 2); sx.sel:SetPoint("BOTTOMRIGHT", 2, -2)
+  pcall(sx.sel.SetColorTexture, sx.sel, 1, 0.82, 0, 0.95)
+  sx.icon = sx:CreateTexture(nil, "ARTWORK"); sx.icon:SetAllPoints()
+  sx:SetScript("OnClick", function()
+    v.otherSex = not v.otherSex
+    v.refreshRaces()
+    dress()
+  end)
+  sx:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    ns.TrAdd(GameTooltip, "Autre sexe", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Le set sur un vrai joueur de cette race et de l'autre sexe, près de toi : ta cible, ton groupe ou ton raid, ou un joueur dont le nom est affiché. Son visage, sa peau et ses cheveux sont les siens.", 1, 1, 1, true)
+    ns.TrAdd(GameTooltip, "Le jeu ne permet pas de changer le sexe de ton personnage : l'addon prend l'apparence d'un vrai joueur.", 0.7, 0.7, 0.7, true)
+    if v.otherSex and v.actor and v.lookName then GameTooltip:AddLine(ns.Tr("Joueur affiché :") .. " " .. v.lookName, 0.55, 0.55, 0.6) end
+    GameTooltip:Show()
+  end)
+  sx:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  v.sexButton = sx
   v.refreshRaces = function()
     local cur = v.race or myRaceID
+    local shown = v.otherSex and otherSex or mySex
     for _, b in ipairs(v.races) do
       local on = b.id == cur
       b.sel:SetShown(on)
       b.icon:SetAlpha(on and 1 or 0.72)
+      setRaceIcon(b.icon, b.file, shown)
     end
+    setRaceIcon(sx.icon, select(2, raceInfo(cur)), otherSex)
+    sx.sel:SetShown(v.otherSex and true or false)
+    sx.icon:SetAlpha(v.otherSex and 1 or 0.72)
   end
   v.refreshRaces()
   -- Cases des 8 emplacements, de part et d'autre du personnage (au-dessus du modèle : le clic y va à la case),

@@ -342,6 +342,226 @@ local function verNewer(a, b)
 end
 ns._VerNewer = verNewer
 
+-- Vitrine 3D : les joueurs connectés (avec l'addon) côte à côte. Onglet « Vitrine 3D » du menu Guilde.
+-- Scène de la cabine d'essayage du jeu (ns.SetSceneActor, Hub.lua). Le jeu ne dessine tel qu'il est (sexe, peau,
+-- visage, cheveux, transmogrification) qu'un joueur proche : groupe ou raid, cible, nom affiché. Pour les autres,
+-- un aperçu signalé : ton personnage dans sa race avec son équipement (même sexe que toi), ou un joueur proche de
+-- sa race et de son sexe avec son équipement ; sinon son portrait de race avec l'emblème de sa classe.
+local SHOW_COLS, SHOW_ROWS = 6, 2
+local SHOW_N = SHOW_COLS * SHOW_ROWS
+-- Comment montrer ce membre : "me", "unit" (son vrai personnage), "approx" (ta silhouette dans sa race), "borrow"
+-- (un joueur proche de sa race et de son sexe) ou "portrait" ; puis l'unité dessinée et la race imposée
+local function showMode(name, rec)
+  if name == ns.GuildMe() then return "me", "player" end
+  local u = ns.LookUnitOf and ns.LookUnitOf(name)
+  if u then return "unit", u end
+  local raceID = ns.RaceIDOf and ns.RaceIDOf(rec.race)
+  if not raceID or not ns.isStr(rec.gear) or rec.gear == "" then return "portrait" end
+  local mySex = UnitSex and UnitSex("player") or 2
+  local myRace = UnitRace and select(3, UnitRace("player"))
+  -- (fiche d'avant 3.9.3 : sexe non transmis, compté comme le tien)
+  if (rec.sex or mySex) == mySex then return "approx", "player", raceID ~= myRace and raceID or nil end
+  local look = ns.LookAlike and ns.LookAlike(raceID, rec.sex)
+  if look then return "borrow", look end
+  return "portrait"
+end
+-- Son équipement sur le personnage de la scène (aperçus seulement) ; objets pas encore reçus : nouvel essai
+local function wearGear(actor, rec, tries)
+  local pending = false
+  pcall(actor.Undress, actor)
+  for _, g in pairs(ns.ParseGear(rec.gear) or {}) do
+    if g.id and g.id > 0 then
+      if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, g.id) end
+      local ok, res = pcall(actor.TryOn, actor, "item:" .. g.id)
+      if ok and res == 3 then pending = true end
+    end
+  end
+  tries = tries or 0
+  if pending and tries < 3 and C_Timer then C_Timer.After(0.8, function() wearGear(actor, rec, tries + 1) end) end
+end
+local function dressCell(c, name, rec, mode, unit, raceID)
+  -- (même membre, même façon, même équipement : rien à recharger ; le jeton d'un joueur proche peut changer)
+  local key = mode .. "|" .. name .. "|" .. (rec.gear or "")
+  if c.dressKey == key and c.actor then return true end
+  local file, sex
+  if mode == "me" or mode == "approx" then
+    file, sex = rec.race or (UnitRace and select(2, UnitRace("player"))), UnitSex and UnitSex("player") or 2
+  else
+    file, sex = select(2, UnitRace(unit)), UnitSex(unit)
+  end
+  local preview = mode == "approx" or mode == "borrow"
+  local actor = ns.SetSceneActor(c.ms, unit, file, sex, raceID, function(a) if preview and c.actor == a then wearGear(a, rec) end end)
+  c.actor = actor or false
+  if not actor then c.dressKey = false; return false end
+  c.dressKey = key
+  if preview then wearGear(actor, rec) end
+  return true
+end
+-- Portrait de sa race et de son sexe (icônes du jeu, GetRaceAtlas : SharedUtils.lua de Forever)
+local function raceIcon(rec)
+  if not (ns.isStr(rec.race) and GetRaceAtlas) then return nil end
+  local ok, atlas = pcall(GetRaceAtlas, rec.race:lower(), rec.sex == 3 and "female" or "male")
+  return ok and atlas or nil
+end
+local SHOW_TIP = {
+  unit = "Son vrai personnage : il est près de toi (groupe, cible ou nom affiché).",
+  approx = "Aperçu : sa race et son équipement, sur ta silhouette. Son vrai visage s'affiche quand il est près de toi.",
+  borrow = "Aperçu : sa race, son sexe et son équipement, sur un personnage proche. Son vrai visage s'affiche quand il est près de toi.",
+  portrait = "En 3D quand il est près de toi, ou quand un personnage de sa race et de son sexe l'est (le jeu ne sait pas changer le sexe d'un aperçu).",
+}
+local function buildShowcase()
+  local f = CreateFrame("Frame", nil, hub.body)
+  f:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -16, 4)
+  f.foot = text(f, "GameFontHighlightSmall", 11); f.foot:SetPoint("BOTTOMLEFT", 2, 0); f.foot:SetPoint("RIGHT", -2, 0)
+  f.foot:SetJustifyH("LEFT"); f.foot:SetWordWrap(true); f.foot:SetTextColor(0.6, 0.6, 0.65)
+  f.cells = {}
+  for i = 1, SHOW_N do
+    local c = CreateFrame("Button", nil, f)
+    c.frame = c:CreateTexture(nil, "BACKGROUND"); c.frame:SetAllPoints(); pcall(c.frame.SetColorTexture, c.frame, 1, 1, 1, 0.03)
+    c.deco = raceBackdrop(c, 520)
+    c.line = c:CreateTexture(nil, "OVERLAY"); c.line:SetPoint("BOTTOMLEFT", 3, 3); c.line:SetPoint("BOTTOMRIGHT", -3, 3); c.line:SetHeight(2)
+    -- Scène : glisser pour tourner, molette pour zoomer, clic pour sa fiche
+    c.ms = ns.NewModelScene(c, function() if c.who then openSheet(c.who) end end)
+    if c.ms then
+      c.ms:SetFrameLevel(c.deco:GetFrameLevel() + 6)
+      c.ms:SetPoint("TOPLEFT", 4, -4); c.ms:SetPoint("BOTTOMRIGHT", -4, 52)
+      pcall(c.ms.HookScript, c.ms, "OnEnter", function() c:GetScript("OnEnter")(c) end)
+      pcall(c.ms.HookScript, c.ms, "OnLeave", function() GameTooltip:Hide() end)
+    end
+    c.actor, c.dressKey, c.who, c.zoneText = false, false, false, false
+    -- Portrait (membre que le jeu ne peut pas montrer en 3D) : visage de sa race et emblème de sa classe
+    c.top = CreateFrame("Frame", nil, c); c.top:SetAllPoints(); c.top:SetFrameLevel(c.deco:GetFrameLevel() + 7)
+    c.icon = c.top:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(88, 88); c.icon:SetPoint("CENTER", 0, 30); c.icon:Hide()
+    c.badge = c.top:CreateTexture(nil, "OVERLAY"); c.badge:SetSize(30, 30); c.badge:SetPoint("BOTTOMRIGHT", c.icon, "BOTTOMRIGHT", 8, -8); c.badge:Hide()
+    c.note = text(c.top, "GameFontHighlightSmall", 10); c.note:SetPoint("TOP", c.icon, "BOTTOM", 0, -14)
+    c.note:SetJustifyH("CENTER"); c.note:SetTextColor(0.55, 0.55, 0.6)
+    -- « Approximatif » en haut : ce n'est pas son vrai visage
+    c.flag = text(c.top, "GameFontHighlightSmall", 10); c.flag:SetPoint("TOPRIGHT", -8, -7); c.flag:SetTextColor(0.62, 0.62, 0.66)
+    c.name = text(c.top, "GameFontNormal", 13, "medium"); c.name:SetPoint("BOTTOM", 0, 36); c.name:SetWordWrap(false)
+    c.sub = text(c.top, "GameFontHighlightSmall", 11); c.sub:SetPoint("BOTTOM", 0, 21); c.sub:SetWordWrap(false)
+    c.zone = text(c.top, "GameFontHighlightSmall", 10); c.zone:SetPoint("BOTTOM", 0, 8); c.zone:SetWordWrap(false); c.zone:SetTextColor(0.55, 0.55, 0.6)
+    c:SetScript("OnClick", function(self) if self.who then openSheet(self.who) end end)
+    c:SetScript("OnEnter", function(self)
+      if not self.who then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine(ns.ShortName(self.who), 1, 1, 1)
+      if self.zoneText then GameTooltip:AddLine(self.zoneText, 0.75, 0.75, 0.8, true) end
+      if SHOW_TIP[self.mode] then ns.TrAdd(GameTooltip, SHOW_TIP[self.mode], 0.75, 0.75, 0.8, true) end
+      ns.TrAdd(GameTooltip, self.mode ~= "portrait" and "Clic : sa fiche · glisser : tourner · molette : zoom" or "Clic : sa fiche", 0.55, 0.55, 0.6)
+      GameTooltip:Show()
+    end)
+    c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.cells[i] = c
+  end
+  return f
+end
+-- Grandes cases quand il y a peu de monde (une rangée), deux rangées au-delà de 6
+local function layoutShowcase(f, n)
+  local W = f:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W - 16 end
+  local H = f:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 480 end
+  H = H - 22 -- ligne du bas (connectés sans l'addon)
+  local rows = n > SHOW_COLS and 2 or 1
+  local cols = math.max(1, math.ceil(n / rows))
+  local cw = math.floor(math.min(W / cols, rows == 1 and 230 or W / cols))
+  local ch = math.floor(H / rows)
+  for i, c in ipairs(f.cells) do
+    local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
+    c:ClearAllPoints(); c:SetSize(cw - 8, ch - 8); c:SetPoint("TOPLEFT", f, "TOPLEFT", col * cw, -row * ch)
+    c.name:SetWidth(cw - 16); c.sub:SetWidth(cw - 16); c.zone:SetWidth(cw - 16); c.note:SetWidth(cw - 24)
+    if c.deco.fit then pcall(c.deco.fit, cw - 8) end
+    local big = math.min(110, math.floor(cw * 0.5))
+    c.icon:SetSize(big, big)
+  end
+end
+-- Joueurs connectés ayant l'addon (un personnage par joueur), du plus haut iLvl au plus bas
+local function showcaseWho()
+  local roster, members = ns:GuildRoster(), ns:GuildMembersAndMe()
+  local who = {}
+  for _, p in ipairs(ns:GuildPlayers()) do
+    local head
+    for _, n in ipairs({ p.main, unpack(p.chars or {}) }) do if not head and roster[n] and roster[n].online and members[n] then head = n end end
+    if head then who[#who + 1] = head end
+  end
+  table.sort(who, function(a, b) return ((members[a] or {}).ilvl or 0) > ((members[b] or {}).ilvl or 0) end)
+  -- Connectés sans l'addon (pour la ligne du bas)
+  local others = {}
+  for n, r in pairs(roster) do if r.online and not members[n] then others[#others + 1] = ns.ShortName(n) end end
+  table.sort(others)
+  return who, roster, members, others
+end
+local function showShowcase()
+  local who, roster, members, others = showcaseWho()
+  local pages = math.max(1, math.ceil(#who / SHOW_N))
+  hub.gShowPage = math.min(math.max(1, hub.gShowPage or 1), pages)
+  if #who == 0 then return 0, pages end
+  hub.showcase = hub.showcase or buildShowcase()
+  local base = (hub.gShowPage - 1) * SHOW_N
+  layoutShowcase(hub.showcase, math.min(SHOW_N, #who - base))
+  for i, c in ipairs(hub.showcase.cells) do
+    local n = who[base + i]
+    if n then
+      local m = members[n] or {}
+      local r = roster[n] or {}
+      local cc = classColor(m.class)
+      local mode, unit, raceID = showMode(n, m)
+      if c.who ~= n then c.dressKey = false end
+      c.who = n
+      c.deco.setRace(m.race or "Human")
+      c.line:SetColorTexture(cc[1], cc[2], cc[3], 0.9)
+      c.name:SetText(ns.ShortName(n)); c.name:SetTextColor(cc[1], cc[2], cc[3])
+      local spec = ns.SpecOnly(m.spec) or className(m.class)
+      c.sub:SetText(string.format("%s%s · iLvl %.1f", (m.level or 60) < 60 and ("niv. " .. m.level .. " · ") or "", spec or "", m.ilvl or 0))
+      c.zoneText = ns.isStr(r.zone) and r.zone ~= "" and r.zone or false
+      c.zone:SetText(c.zoneText or "")
+      if mode ~= "portrait" and not (c.ms and dressCell(c, n, m, mode, unit, raceID)) then mode = "portrait" end
+      c.mode = mode
+      if mode == "portrait" then
+        if c.ms then c.ms:Hide() end
+        c.actor, c.dressKey = false, false
+        local atlas = raceIcon(m)
+        local shown = atlas and pcall(c.icon.SetAtlas, c.icon, atlas)
+        if not shown then c.icon:SetTexture(classIcon(m.class)) end
+        c.icon:Show()
+        c.badge:SetTexture(classIcon(m.class)); c.badge:SetShown(shown and true or false)
+        c.note:SetText("En 3D quand il est\nprès de toi"); c.note:Show()
+        c.flag:SetText("")
+      else
+        c.icon:Hide(); c.badge:Hide(); c.note:Hide()
+        c.ms:Show()
+        c.flag:SetText((mode == "approx" or mode == "borrow") and "Approximatif" or "")
+      end
+      c:Show()
+    else c.who = false; c.actor, c.dressKey = false, false; c:Hide() end
+  end
+  local foot = #others > 0 and string.format("Aussi connecté%s sans l'addon : %s", #others > 1 and "s" or "",
+    table.concat(others, ", ", 1, math.min(#others, 12)) .. (#others > 12 and (" et " .. (#others - 12) .. " autres") or "")) or ""
+  hub.showcase.foot:SetText(foot)
+  hub.showcase:Show()
+  return #who, pages
+end
+ns._ShowcaseWho = showcaseWho
+
+-- Onglet « Vitrine 3D » : la guilde connectée, 12 par page
+GUILD_TABS.showcase = function()
+  local n = showShowcase()
+  if n == 0 then return {}, "Personne de connecté avec l'addon pour l'instant. Les membres apparaissent ici dès qu'ils se connectent." end
+  return {}, nil
+end
+-- Un membre arrive près de toi (nom affiché, groupe, cible) : la vitrine ouverte le montre tel qu'il est
+do
+  local ev = CreateFrame("Frame")
+  local queued = false
+  ev:SetScript("OnEvent", function()
+    if queued or not (hub and hub:IsShown() and hub.page == "guild" and hub.gtab == "showcase") then return end
+    queued = true
+    C_Timer.After(1, function()
+      queued = false
+      if hub:IsShown() and hub.page == "guild" and hub.gtab == "showcase" then ns:ShowHub("guild") end
+    end)
+  end)
+  for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "GROUP_ROSTER_UPDATE", "PLAYER_TARGET_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
+end
+
 GUILD_TABS.members = function()
   if hub.gMember then return memberSheet(hub.gMember) end
   local list = {}
@@ -1781,6 +2001,15 @@ PAGE_FUNCS.guild = function()
         if v[1] == "grid" and not canGrid then bt:SetUsable(false) end
       end
     end
+  elseif tab == "showcase" then
+    local who = showcaseWho()
+    local pages = math.max(1, math.ceil(#who / SHOW_N))
+    if pages > 1 then
+      local pg = math.min(hub.gShowPage or 1, pages)
+      toolButton(x + 1, "‹ Précédents", 96, function() hub.gShowPage = math.max(1, pg - 1); ns:ShowHub("guild") end, false)
+      toolButton(x + 2, string.format("Page %d / %d", pg, pages), 84, function() end, false)
+      toolButton(x + 3, "Suivants ›", 86, function() hub.gShowPage = math.min(pages, pg + 1); ns:ShowHub("guild") end, false)
+    end
   elseif tab == "me" then
     -- (rôle : plus de choix à la main, il suit la spé principale)
   end
@@ -1799,6 +2028,7 @@ PAGE_FUNCS.guild = function()
       classes = hub.gRole and "Membres ayant choisi ce rôle dans « Ma fiche ». Clic sur une classe : ses personnages."
         or "Personnages par classe. Clic sur une classe : ses personnages, en ligne d'abord.",
       tasks = "Tâches publiées par les officiers. Clic sur une tâche : indiquer ta contribution.",
+      showcase = "Les membres connectés avec l'addon. Près de toi : leur vrai personnage ; sinon un aperçu de leur race et de leur équipement. Clic : sa fiche.",
       bank = ({ grid = "Cases et onglets comme dans le jeu. Maj + clic sur un objet : lien. La recherche estompe les autres objets.",
         log = "Dépôts et retraits, du plus récent au plus ancien. Lu dans le journal du jeu à chaque ouverture de la banque.",
         members = "Ce que chacun a déposé et retiré. Clic sur un membre : ses opérations." })[bankView()]

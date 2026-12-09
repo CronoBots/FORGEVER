@@ -50,6 +50,7 @@ local GUILD_NAV = {
   { "g:overview", "Vue d'ensemble", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "En ligne, prochaine sortie, composition" },
   { "g:members", "Membres", "Interface\\Icons\\Achievement_Character_Orc_Male", desc = "Personnages, rerolls, rôles, iLvl" },
   { "g:classes", "Classes", "Interface\\Icons\\INV_Helmet_08", desc = "Personnages par classe et par rôle" },
+  { "g:showcase", "Vitrine 3D", "Interface\\Icons\\INV_Misc_Statue_02", desc = "Les connectés en 3D, côte à côte" },
   { "g:me", "Ma fiche", "Interface\\Icons\\INV_Misc_Note_02", desc = "Ton rôle et ce que la guilde voit de toi" },
   { section = "Sorties" },
   { "g:events", "Raids et sorties", "Interface\\Icons\\INV_Misc_Head_Dragon_01", desc = "Inscriptions et disponibilités" },
@@ -1477,6 +1478,80 @@ local function raceBackdrop(parent, H, forRace)
   return clip
 end
 
+-- Personnages en 3D (Transmogrification, vitrine de la guilde) : la scène de la cabine d'essayage de Forever
+-- (interface de Blizzard pour Forever, DressUpFrames.lua : DRESS_UP_FRAME_MODEL_SCENE_ID = 596). Ton personnage
+-- peut y prendre une autre race, comme l'aperçu de changement de race de la boutique du jeu
+-- (Blizzard_CatalogShop_SharedUtil.lua : SetModelByUnit("player", …, customRaceID)), vérifié en jeu pour les 8 races.
+-- Le sexe, la peau, le visage et les cheveux ne se changent pas : aucune fonction du jeu (/wfo verif en jeu le
+-- 09/12/2026 : rien sur le sexe ni l'apparence, ni sur le modèle ni sur le personnage de la scène). Seul un vrai
+-- joueur proche les donne : le jeu le dessine tel qu'il est (SetModelByUnit de sa cible, de son groupe, d'un joueur
+-- dont le nom est affiché), comme le font les addons d'essayage (Dresser, Dressing Room Functions).
+local MODEL_SCENE = 596
+local RACE_IDS = { Human = 1, Orc = 2, Dwarf = 3, NightElf = 4, Scourge = 5, Tauren = 6, Gnome = 7, Troll = 8 }
+function ns.RaceIDOf(file) return RACE_IDS[file or ""] end
+-- Joueurs que le jeu peut dessiner : ta cible, ta focalisation, le joueur sous la souris, ton groupe ou ton raid,
+-- les joueurs dont le nom est affiché au-dessus de la tête (barres d'info)
+local LOOK_UNITS = { "target", "focus", "mouseover" }
+for i = 1, 4 do LOOK_UNITS[#LOOK_UNITS + 1] = "party" .. i end
+for i = 1, 40 do LOOK_UNITS[#LOOK_UNITS + 1] = "raid" .. i end
+for i = 1, 40 do LOOK_UNITS[#LOOK_UNITS + 1] = "nameplate" .. i end
+-- Premier joueur proche (toi exclu) pour lequel test(unit) est vrai
+function ns.LookUnit(test)
+  if not (UnitExists and UnitIsPlayer) then return nil end
+  for _, u in ipairs(LOOK_UNITS) do
+    local ok, yes = pcall(function()
+      return UnitExists(u) and UnitIsPlayer(u) and not (UnitIsUnit and UnitIsUnit(u, "player"))
+        and (not UnitIsVisible or UnitIsVisible(u)) and test(u)
+    end)
+    if ok and yes then return u end
+  end
+end
+-- Un joueur proche de cette race et de ce sexe (2 homme, 3 femme)
+function ns.LookAlike(raceID, sex)
+  return ns.LookUnit(function(u) return select(3, UnitRace(u)) == raceID and UnitSex(u) == sex end)
+end
+-- Nom complet (celui de la guilde, « Prénom Nom ») d'un joueur dessinable ; Forever : UnitName rend aussi le nom
+-- de famille (warcraft.wiki.gg, API UnitName)
+function ns.LookUnitOf(fullName)
+  if not ns.isStr(fullName) or not ns.GuildFullName then return nil end
+  return ns.LookUnit(function(u)
+    local nm, sur = UnitName(u)
+    return ns.isStr(nm) and ns.GuildFullName((ns.isStr(sur) and sur ~= "") and (nm .. " " .. sur) or nm) == fullName
+  end)
+end
+-- Scène de la cabine d'essayage, à la place d'un cadre ; elle tourne (glisser) et zoome (molette) d'elle-même.
+-- onClick : clic sans glisser ; onDouble : double-clic
+function ns.NewModelScene(parent, onClick, onDouble)
+  local okS, ms = pcall(CreateFrame, "ModelScene", nil, parent, "ModelSceneMixinTemplate")
+  if not okS or type(ms) ~= "table" then return nil end
+  ms.normalIntensity, ms.highlightIntensity = 0.75, 1.2
+  pcall(ms.HookScript, ms, "OnMouseDown", function() ms.downX = GetCursorPosition and GetCursorPosition() or 0 end)
+  pcall(ms.HookScript, ms, "OnMouseUp", function()
+    local x = GetCursorPosition and GetCursorPosition() or 0
+    local moved = ms.downX and math.abs(x - ms.downX) > 4
+    local t = GetTime and GetTime() or 0
+    if onDouble and ms.lastUp and t - ms.lastUp < 0.35 then ms.lastUp = nil; onDouble(); return end
+    ms.lastUp = t
+    if onClick and not moved then onClick() end
+  end)
+  return ms
+end
+-- Personnage de la scène : unit dessinée telle qu'elle est (raceID : ton personnage dans cette race), au cadrage de
+-- la cabine d'essayage pour sa race et son sexe ; onLoaded(actor) quand le jeu a fini de le charger
+function ns.SetSceneActor(ms, unit, file, sex, raceID, onLoaded)
+  if not ms then return nil end
+  pcall(ms.ClearScene, ms); pcall(ms.ReleaseAllActors, ms)
+  if not pcall(ms.TransitionToModelSceneID, ms, MODEL_SCENE, CAMERA_TRANSITION_TYPE_IMMEDIATE, CAMERA_MODIFICATION_TYPE_DISCARD, true) then return nil end
+  local okA, actor = pcall(ms.GetPlayerActor, ms, nil, nil, file, sex)
+  if not okA or type(actor) ~= "table" then return nil end
+  if onLoaded and actor.SetOnModelLoadedCallback then
+    pcall(actor.SetOnModelLoadedCallback, actor, function() onLoaded(actor) end)
+  end
+  local okM, res = pcall(actor.SetModelByUnit, actor, unit, false, true, false, true, false, raceID)
+  if not okM or res == false then return nil end
+  return actor
+end
+
 -- La page Équipement n'a pas de barre de boutons : le cadre du personnage monte à sa place
 local ARMORY_UP = 34
 -- Cadre sur toute la largeur à gauche du panneau de détail (mêmes marges que le reste de la page) : les pièces à
@@ -1977,6 +2052,7 @@ local function build()
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "content"
   f.armoryReset = true
+  f.showcase, f.gShowPage = false, 1 -- vitrine 3D de la guilde (cadre, page)
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending = false, nil, false
   f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
@@ -2995,6 +3071,7 @@ function ns:ShowHub(page)
   hub.detailEmpty = DETAIL_PAGES[hub.page] or false
   for _, c in ipairs(hub.cards) do c:Hide() end
   if hub.grid then hub.grid:Hide() end
+  if hub.showcase then hub.showcase:Hide() end
   if hub.board then hub.board:Hide() end
   if hub.bankGrid then hub.bankGrid:Hide() end
   hub.armory:Hide()

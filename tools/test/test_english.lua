@@ -62,7 +62,7 @@ end
 local pages, shown = {}, 0
 for _, p in ipairs(ns.NavPageKeys()) do pages[#pages + 1] = p end
 pages[#pages + 1] = "top"
-for _, t in ipairs({ "overview", "members", "avail", "events", "tasks", "crafts", "specs", "classes", "cds", "gear", "att", "me", "bank" }) do
+for _, t in ipairs({ "overview", "members", "avail", "events", "tasks", "crafts", "specs", "classes", "cds", "gear", "att", "me", "bank", "showcase" }) do
   pages[#pages + 1] = "g:" .. t
 end
 pages[#pages + 1] = "settings:guild"; pages[#pages + 1] = "settings:perso"

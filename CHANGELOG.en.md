@@ -5,7 +5,9 @@ The French changelog (CHANGELOG.md) has the full details. Each version published
 ## 3.9.5
 - **Complete English interface.** Sentences followed by "…" (or a typographic apostrophe) stayed in French; they are now translated, like "For classes that use little mana (hunter, enhancement shaman…)". Dates read "on 09/12 at 23:27" instead of "le 09/12 à 23:27", and the last few forgotten sentences are translated. Checked for all 9 classes, every page and every tooltip: no French text left in English.
 - **English changelog.** CurseForge release notes now come in English first, then French.
-- **Transmogrification: try sets on another race.** A row of icons above the character: the 8 races. Click a race to see your character in that race wearing the set, in the game's own dressing room scene, like the shop's race change preview; the background follows the race.
+- **Transmogrification: try sets on another race, and on the other sex.** A row of icons above the character: the 8 races, then "Other sex". Click a race to see your character in that race wearing the set, in the game's own dressing room scene, like the shop's race change preview; the background follows the race. "Other sex": the game cannot change your character's sex, skin or hair (checked in game with /wfo check), so the addon uses a real player of that race and the other sex near you (your target, your party or raid, a player whose name is shown) and tries the set on them. If nobody is around, it tells you.
+- **Guild: 3D showcase.** Online members with the addon, side by side in 3D. Near you (party, target, name shown): their real character. Otherwise a preview marked "Approximate": your figure in their race with their gear, or a nearby player of their race and sex with their gear; failing that, their portrait. It updates when a member comes near you. Click: their sheet.
+- **/wfo check** also lists the race and sex functions the game offers for 3D previews.
 
 ## 3.9.4
 - **Important: after this update, fully exit and restart the game (a /reload is not enough: the addon's file list changed).**

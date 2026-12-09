@@ -1,0 +1,99 @@
+-- Vitrine 3D des membres connectés (onglet « Vitrine 3D » de la guilde), dans la scène de la cabine d'essayage :
+-- toi ; un membre près de toi (groupe, cible, nom affiché) : son vrai personnage ; un membre de ton sexe : ta
+-- silhouette dans sa race avec son équipement ; de l'autre sexe : un joueur proche de sa race et de son sexe avec
+-- son équipement ; sinon son portrait. Clic : sa fiche. Un joueur qui arrive près de toi : vitrine mise à jour.
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
+CLOCK = 1000
+function GetTime() return CLOCK end
+local fails = 0
+local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+
+-- Joueurs proches : unité -> { race, sexe, nom }
+local NAMES = { "Humain", "Orc", "Nain", "Elfe de la nuit", "Mort-vivant", "Tauren", "Gnome", "Troll" }
+local FILES = { "Human", "Orc", "Dwarf", "NightElf", "Scourge", "Tauren", "Gnome", "Troll" }
+local UNITS = {}
+function UnitSex(u) if u and UNITS[u] then return UNITS[u].sex end return 2 end
+function UnitRace(u) if u and UNITS[u] then local x = UNITS[u]; return NAMES[x.race], FILES[x.race], x.race end return "Orc", "Orc", 2 end
+function UnitExists(u) return u == "player" or UNITS[u] ~= nil end
+function UnitIsPlayer(u) return u == "player" or UNITS[u] ~= nil end
+function UnitIsVisible() return true end
+function UnitIsUnit(a, b) return a == b end
+local un = UnitName
+function UnitName(u) if u and UNITS[u] then return UNITS[u].name end return un(u) end
+function GetRaceAtlas(race, gender) return "raceicon-" .. race .. "-" .. gender end
+CAMERA_TRANSITION_TYPE_IMMEDIATE, CAMERA_MODIFICATION_TYPE_DISCARD = 1, 1
+-- Personnage de chaque scène (un par case) : ce qu'il reçoit
+MockFrame.TransitionToModelSceneID = function(self, id) self.sceneID = id end
+MockFrame.GetPlayerActor = function(self, _, _, file, sex)
+  local a = { file = file, sex = sex, log = {} }
+  a.SetModelByUnit = function(me, ...) me.model = { ... }; return true end
+  a.Undress = function(me) me.log[#me.log + 1] = "undress" end
+  a.TryOn = function(me, x) me.log[#me.log + 1] = x; return 0 end
+  a.SetOnModelLoadedCallback = function(me, fn) me.loaded = fn end
+  self.actorMade = a
+  return a
+end
+
+-- Membres connectés avec l'addon : mort-vivant femme, tauren homme, trolle (dans ton groupe)
+local now = time()
+local function P(name, class, race, sex, gear)
+  return "1~P~" .. table.concat({ name, class, race, 60, "Spé", "D", "60.0", "80", "", "000000000",
+    string.rep("0", 21), "", now, "3.9.4", "", "", gear, "", "", "", "", "", "-", sex }, "^")
+end
+ns = LoadAddon("WowForeverOptimizer")
+FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+for _, m in ipairs({ { "Glaras-Hurlesang", "PRIEST", "Scourge", "3" }, { "Tauri-Hurlesang", "WARRIOR", "Tauren", "2" },
+  { "Mira-Hurlesang", "MAGE", "Troll", "3" } }) do
+  table.insert(GUILD_ROSTER, { m[1], "Membre", 3, 60, "", "", "", "", true, 0, m[2] })
+  ns:OnGuildMessage("WFOG", P(m[1], m[2], m[3], m[4], "1001.0,1002.0,,,1005.0"), "GUILD", m[1])
+end
+UNITS.party1 = { race = 8, sex = 3, name = "Mira" }
+CLOCK = CLOCK + 30
+
+ns:ShowHub("g:showcase")
+local sc = WFOHubFrame.showcase
+check("vitrine affichée", sc and sc._shown)
+local cells = {}
+for _, c in ipairs(sc and sc.cells or {}) do if c.who then cells[c.who] = c end end
+local me, tauri, mira, glaras = cells[ns.GuildMe()], cells["Tauri-Hurlesang"], cells["Mira-Hurlesang"], cells["Glaras-Hurlesang"]
+check("4 cases : toi et les 3 membres connectés", me and tauri and mira and glaras)
+local function model(c) return c and c.actor and c.actor.model or {} end
+check("toi : ton personnage, scène 596 de la cabine d'essayage", me.mode == "me" and model(me)[1] == "player" and model(me)[7] == nil
+  and me.ms.sceneID == 596 and me.flag:GetText() == "")
+check("membre de ton groupe : son vrai personnage (party1), trolle", mira.mode == "unit" and model(mira)[1] == "party1"
+  and mira.actor.file == "Troll" and mira.actor.sex == 3 and #mira.actor.log == 0)
+check("même sexe que toi, hors groupe : ta silhouette tauren (race 6) avec son équipement", tauri.mode == "approx"
+  and model(tauri)[1] == "player" and model(tauri)[7] == 6 and tauri.actor.file == "Tauren"
+  and table.concat(tauri.actor.log, ",") == "undress,item:1001,item:1002,item:1005")
+check("aperçu signalé « Approximatif »", tauri.flag:GetText() == "Approximatif")
+check("autre sexe, personne de sa race près de toi : portrait", glaras.mode == "portrait" and glaras.icon._shown and not glaras.ms._shown
+  and glaras.note:GetText():find("près de toi", 1, true) ~= nil)
+local lines = {}
+local addLine = GameTooltip.AddLine
+GameTooltip.AddLine = function(self, t, ...) lines[#lines + 1] = t; return addLine(self, t, ...) end
+tauri:GetScript("OnEnter")(tauri)
+check("infobulle d'un aperçu : ce qui est vrai, ce qui ne l'est pas", table.concat(lines, "\n"):find("Aperçu : sa race et son équipement, sur ta silhouette", 1, true) ~= nil)
+GameTooltip.AddLine = addLine
+
+-- Une morte-vivante (pas de la guilde) arrive près de toi : Glaras montrée sur elle, avec son équipement
+UNITS.nameplate2 = { race = 5, sex = 3, name = "Passante" }
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate2"); RunTimers()
+check("joueur proche de sa race et de son sexe : aperçu sur lui (nameplate2), son équipement", glaras.mode == "borrow"
+  and model(glaras)[1] == "nameplate2" and glaras.actor.file == "Scourge" and glaras.actor.sex == 3
+  and table.concat(glaras.actor.log, ",") == "undress,item:1001,item:1002,item:1005" and glaras.ms._shown and not glaras.icon._shown)
+-- Mira quitte ton groupe, mais son nom est affiché près de toi : toujours son vrai personnage
+local before = mira.actor
+UNITS.party1 = nil; UNITS.nameplate4 = { race = 8, sex = 3, name = "Mira" }
+ns:ShowHub("guild")
+check("membre proche (nom affiché) : son vrai personnage, sans rechargement", mira.mode == "unit" and mira.actor == before)
+-- Modèle chargé après coup : l'équipement de l'aperçu est reposé
+tauri.actor.log = {}
+tauri.actor.loaded(tauri.actor)
+check("modèle chargé : équipement reposé", table.concat(tauri.actor.log, ",") == "undress,item:1001,item:1002,item:1005")
+
+check("ligne du bas présente", sc.foot ~= nil)
+tauri:GetScript("OnClick")(tauri)
+check("clic : sa fiche", WFOHubFrame.gMember == "Tauri-Hurlesang" and WFOHubFrame.gtab == "members")
+check("vitrine cachée sur la fiche", not sc._shown)
+if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("VITRINE 3D OK") end

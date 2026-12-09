@@ -1,7 +1,7 @@
--- Transmogrification : aperçu du set dans une autre race (vérifié en jeu pour les 8 races).
+-- Transmogrification : aperçu du set dans une autre race (vérifié en jeu pour les 8 races), et sur l'autre sexe.
 -- Comme la cabine d'essayage de Forever (interface de Blizzard pour Forever, DressUpFrames.lua : scène 596) et
 -- l'aperçu de changement de race de la boutique (SetModelByUnit("player", …, customRaceID)) ; ta propre race garde
--- l'ancien modèle (DressUpModel), inchangé.
+-- l'ancien modèle (DressUpModel), inchangé. Autre sexe : un vrai joueur proche (cible, groupe, nom affiché).
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 local fails = 0
@@ -29,8 +29,16 @@ local FILES = { "Human", "Orc", "Dwarf", "NightElf", "Scourge", "Tauren", "Gnome
 C_CreatureInfo = { GetRaceInfo = function(id) return { raceName = NAMES[id], clientFileString = FILES[id], raceID = id } end }
 local ATLAS = {}
 function GetRaceAtlas(race, gender) ATLAS[#ATLAS + 1] = race .. "-" .. gender; return "raceicon-" .. race .. "-" .. gender end
-function UnitSex() return 2 end
-function UnitRace() return "Orc", "Orc", 2 end
+-- Joueurs proches : unité -> { race, sexe, nom }
+local UNITS = {}
+function UnitSex(u) if u and UNITS[u] then return UNITS[u].sex end return 2 end
+function UnitRace(u) if u and UNITS[u] then local x = UNITS[u]; return NAMES[x.race], FILES[x.race], x.race end return "Orc", "Orc", 2 end
+function UnitExists(u) return u == "player" or UNITS[u] ~= nil end
+function UnitIsPlayer(u) return u == "player" or UNITS[u] ~= nil end
+function UnitIsVisible() return true end
+function UnitIsUnit(a, b) return a == b end
+local un = UnitName
+function UnitName(u) if u and UNITS[u] then return UNITS[u].name end return un(u) end
 
 ns = LoadAddon("WowForeverOptimizer")
 FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
@@ -44,8 +52,9 @@ local nPieces = set and #set.pieces or 0
 -- 1) Rangée des races : les 8 races ; la tienne (Orc) sélectionnée
 local rb = view.races or {}
 check("8 icônes : les 8 races, sans « Ta cible »", #rb == 8 and rb[5].id == 2 and rb[8].id == 8)
-check("icônes des races du jeu, au sexe de ton personnage (" .. table.concat(ATLAS, ",") .. ")",
-  #ATLAS == 8 and ATLAS[1] == "human-male" and ATLAS[6] == "scourge-male" and ATLAS[4] == "gnome-male")
+check("icônes des races du jeu, au sexe de ton personnage (" .. table.concat(ATLAS, ",", 1, 8) .. ")",
+  ATLAS[1] == "human-male" and ATLAS[6] == "scourge-male" and ATLAS[4] == "gnome-male" and ATLAS[8] == "troll-male")
+check("bouton « Autre sexe » : ta race à l'autre sexe (orc-female)", ATLAS[#ATLAS] == "orc-female" and view.sexButton ~= nil)
 local function selected() local t = {} for _, b in ipairs(rb) do if b.sel._shown then t[#t + 1] = tostring(b.id) end end return table.concat(t, ",") end
 check("ta race sélectionnée au départ (Orc)", selected() == "2")
 check("modèle de ta race affiché, pas de scène", view.model._shown and not view.scene)
@@ -115,6 +124,48 @@ for _, b in ipairs(rb) do
   end
 end
 check("les 7 autres races : chacune son numéro et sa scène", allOK)
+rb[5]:GetScript("OnClick")(rb[5])
+
+-- 7) Autre sexe : un vrai joueur proche de cette race et de l'autre sexe, sinon un message et ton sexe
+local sx = view.sexButton
+local function lastModel() local r; for _, a in ipairs(ACTOR_LOG) do if a[1] == "model" then r = a end end return r end
+ACTOR_LOG, SCENE_LOG = {}, {}
+local nC = #CHAT
+sx:GetScript("OnClick")(sx)
+check("autre sexe, personne autour : message (race en fin), ton sexe, ton modèle", #CHAT == nC + 1
+  and CHAT[#CHAT]:find("Aucun personnage féminin de cette race près de toi", 1, true) ~= nil and CHAT[#CHAT]:find("(Orc)", 1, true) ~= nil
+  and not view.otherSex and view.model._shown and not sx.sel._shown)
+UNITS.nameplate3 = { race = 2, sex = 3, name = "Mira" }
+UNITS.nameplate5 = { race = 2, sex = 2, name = "Grom" }
+ACTOR_LOG, SCENE_LOG = {}, {}
+sx:GetScript("OnClick")(sx)
+local mdl2 = lastModel()
+check("autre sexe : le joueur proche orc femme (nom affiché), sans race imposée", mdl2 and mdl2[2] == "nameplate3" and mdl2[8] == nil)
+check("autre sexe : personnage de la scène orc, femme", SCENE_LOG[2] and SCENE_LOG[2][4] == "Orc" and SCENE_LOG[2][5] == 3)
+local tries = 0
+for _, a in ipairs(ACTOR_LOG) do if a[1] == "try" then tries = tries + 1 end end
+check("autre sexe : déshabillé puis le set essayé sur ce joueur", ACTOR_LOG[3] and ACTOR_LOG[3][1] == "undress" and tries == nPieces)
+check("autre sexe : bouton sélectionné, icônes des races à l'autre sexe", view.otherSex and sx.sel._shown and ATLAS[#ATLAS - 1] == "troll-female")
+lines = {}
+sx:GetScript("OnEnter")(sx)
+check("infobulle « Autre sexe » : vrai joueur, nom du joueur affiché", lines[1] == "Autre sexe" and table.concat(lines, "\n"):find("Joueur affiché : Mira", 1, true) ~= nil)
+-- Autre race avec l'autre sexe : personne → message, ta silhouette dans cette race
+nC = #CHAT
+ACTOR_LOG, SCENE_LOG = {}, {}
+rb[7]:GetScript("OnClick")(rb[7])
+mdl2 = lastModel()
+check("tauren femme absente : message (Tauren), ton personnage tauren", #CHAT == nC + 1 and CHAT[#CHAT]:find("(Tauren)", 1, true) ~= nil
+  and mdl2 and mdl2[2] == "player" and mdl2[8] == 6 and not view.otherSex)
+UNITS.target = { race = 6, sex = 3, name = "Nala" }
+ACTOR_LOG, SCENE_LOG = {}, {}
+sx:GetScript("OnClick")(sx)
+mdl2 = lastModel()
+check("ta cible tauren femme : choisie en premier", mdl2 and mdl2[2] == "target" and SCENE_LOG[2][4] == "Tauren" and SCENE_LOG[2][5] == 3)
+ACTOR_LOG, SCENE_LOG = {}, {}
+sx:GetScript("OnClick")(sx)
+mdl2 = lastModel()
+check("autre sexe désactivé : ton personnage tauren", mdl2 and mdl2[2] == "player" and mdl2[8] == 6 and not view.otherSex)
+UNITS = {}
 rb[5]:GetScript("OnClick")(rb[5])
 
 -- 6) Scène indisponible : retour à ta race, prévenu une fois
