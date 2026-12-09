@@ -1593,6 +1593,30 @@ function ns.NewModelScene(parent, onClick, onDouble)
   end)
   return ms
 end
+-- Sans zoom (vitrine de la guilde) : la molette ne fait rien, comme les scènes « NoZoom » du jeu
+-- (NoZoomModelSceneMixin, ModelSceneMixin.lua de Forever)
+function ns.NoSceneZoom(ms)
+  if not ms then return end
+  ms.OnMouseWheel = function() end
+  pcall(ms.EnableMouseWheel, ms, false)
+end
+-- Familier dans une scène, comme la fenêtre de l'écurie de Forever (StablePetModelSceneMixin:UpdatePetModel,
+-- Blizzard_StableUI) : scène du familier (718 par défaut), son personnage « pet », dessiné par son numéro
+-- d'affichage (SetModelByCreatureDisplayID) ou, s'il est près de toi, tel qu'il est (SetModelByUnit)
+local PET_SCENE = 718
+function ns.SetScenePet(ms, unit, displayID, sceneID)
+  if not ms then return nil end
+  pcall(ms.ClearScene, ms); pcall(ms.ReleaseAllActors, ms)
+  if not pcall(ms.TransitionToModelSceneID, ms, sceneID or PET_SCENE, CAMERA_TRANSITION_TYPE_IMMEDIATE, CAMERA_MODIFICATION_TYPE_DISCARD, true) then return nil end
+  local okA, actor = pcall(ms.GetActorByTag, ms, "pet")
+  if not okA or type(actor) ~= "table" then return nil end
+  local ok, res
+  if unit then ok, res = pcall(actor.SetModelByUnit, actor, unit)
+  elseif ns.isNum(displayID) then ok, res = pcall(actor.SetModelByCreatureDisplayID, actor, displayID)
+  else return nil end
+  if not ok or res == false then return nil end
+  return actor
+end
 -- Personnage de la scène : unit dessinée telle qu'elle est (raceID : ton personnage dans cette race), au cadrage de
 -- la cabine d'essayage pour sa race et son sexe ; onLoaded(actor) quand le jeu a fini de le charger
 function ns.SetSceneActor(ms, unit, file, sex, raceID, onLoaded)

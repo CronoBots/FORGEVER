@@ -655,6 +655,93 @@ local function myGear()
   end
   return table.concat(t, ",")
 end
+-- Apparence portée, transmogrifications actives comprises, pour les aperçus 3D de la guilde : un personnage de scène
+-- invisible habillé comme toi (SetModelByUnit("player")) en donne la liste par emplacement (GetItemTransmogInfoList :
+-- apparence, apparence secondaire, illusion), comme le bouton « lien » de la cabine d'essayage de Forever
+-- (Blizzard_SharedXMLGame/DressUpModelFrameMixin.lua). Gardée par personnage, envoyée dans la fiche (28e champ) ;
+-- chez les autres, l'aperçu la remet avec SetItemTransmogInfo (DressUpItemTransmogInfoList, DressUpFrames.lua).
+-- Format : par emplacement 1 à 19, « apparence » ou « apparence.illusion[.secondaire] », vide si rien.
+local function lookString(list)
+  if type(list) ~= "table" then return nil end
+  local t, any = {}, false
+  for slot = 1, GEAR_SLOTS do
+    local info = list[slot]
+    local a = type(info) == "table" and ns.isNum(info.appearanceID) and info.appearanceID > 0 and info.appearanceID < 1e7
+      and math.floor(info.appearanceID) or 0
+    local i = (a > 0 and ns.isNum(info.illusionID) and info.illusionID > 0) and math.floor(info.illusionID) or 0
+    local s = (a > 0 and ns.isNum(info.secondaryAppearanceID) and info.secondaryAppearanceID > 0) and math.floor(info.secondaryAppearanceID) or 0
+    if a > 0 then any = true end
+    t[slot] = a == 0 and "" or (i > 0 or s > 0) and (a .. "." .. i .. (s > 0 and ("." .. s) or "")) or tostring(a)
+  end
+  return any and table.concat(t, ",") or nil
+end
+ns._LookString = lookString
+-- Apparence d'une fiche, emplacement -> { a, i, s } (nil si la fiche n'en a pas)
+function ns.ParseLook(s)
+  if not ns.isStr(s) or s == "" then return nil end
+  local out, slot, any = {}, 0, false
+  for part in (s .. ","):gmatch("([^,]*),") do
+    slot = slot + 1
+    if slot > GEAR_SLOTS then break end
+    local a, i, sec = part:match("^(%d+)%.?(%d*)%.?(%d*)$")
+    a = tonumber(a)
+    if a and a > 0 and a < 1e7 then
+      out[slot] = { a = a, i = tonumber(i) or 0, s = tonumber(sec) or 0 }
+      any = true
+    end
+  end
+  return any and out or nil
+end
+local function wornLooks()
+  ns.db.wornLook = ns.db.wornLook or {}
+  return ns.db.wornLook
+end
+local function myLook()
+  local s = ns.db and wornLooks()[ns.charKey or "?"]
+  return ns.isStr(s) and s or ""
+end
+local lookScene, lookActor
+function ns:ReadWornLook()
+  if not (self.db and CreateFrame and guildName()) then return end
+  if not lookScene then
+    local ok, ms = pcall(CreateFrame, "ModelScene", nil, UIParent)
+    if not ok or type(ms) ~= "table" then return end
+    lookScene = ms
+    ms:SetSize(1, 1); ms:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", -10, -10); ms:SetAlpha(0)
+    local okA, a = pcall(ms.CreateActor, ms)
+    lookActor = okA and a or nil
+    ns._LookScene = ms
+  end
+  if not lookActor then return end
+  lookScene:Show()
+  -- (forme normale, pour un druide transformé : ses objets restent visibles)
+  if not pcall(lookActor.SetModelByUnit, lookActor, "player", false, true, false, true) then lookScene:Hide() return end
+  local waited = 0
+  lookScene:SetScript("OnUpdate", function(sc, el)
+    waited = waited + (el or 0)
+    local ok, list = pcall(lookActor.GetItemTransmogInfoList, lookActor)
+    local s = ok and lookString(list)
+    if not (s or waited > 3) then return end
+    sc:SetScript("OnUpdate", nil); sc:Hide()
+    if not s or wornLooks()[ns.charKey or "?"] == s then return end
+    wornLooks()[ns.charKey or "?"] = s
+    -- Fiche mise à jour et renvoyée ; vitrine ouverte redessinée
+    ns:UpdateMyRecord()
+    ns:GuildBroadcastMe(10)
+    if ns.RefreshHubSoon then pcall(ns.RefreshHubSoon, ns, "guild") end
+  end)
+end
+do
+  -- Relue à la connexion, après un changement d'équipement et après une transmogrification
+  local f, pending = CreateFrame("Frame"), false
+  for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "TRANSMOGRIFY_SUCCESS" }) do pcall(f.RegisterEvent, f, ev) end
+  f:SetScript("OnEvent", function(_, event, login, reload)
+    if event == "PLAYER_ENTERING_WORLD" and not (login or reload) then return end
+    if pending then return end
+    pending = true
+    C_Timer.After(2, function() pending = false; pcall(ns.ReadWornLook, ns) end)
+  end)
+end
 -- JcJ : victoires honorables (à vie) et rang (0 = aucun ; rang de Forever, voir ns:PvPRank) : « hk.rang »
 local function myPvP()
   local hk, rank = 0, 0
@@ -707,6 +794,8 @@ function ns:UpdateMyRecord()
   local prevLevel = rec.level
   rec.class, rec.race, rec.level, rec.guild = class, race, UnitLevel("player"), g
   rec.sex = UnitSex and UnitSex("player") or nil
+  -- Familier (chasseur, démoniste) : son apparence, pour la vitrine 3D (Pet.lua)
+  rec.pet = ns.MyPetLook and ns:MyPetLook() or nil
   -- Date d'arrivée au niveau maximum (vue en direct) : sert à choisir le personnage principal
   local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
   if (rec.level or 0) >= maxLvl and prevLevel and prevLevel < maxLvl and not rec.lvlMaxAt then rec.lvlMaxAt = time() end
@@ -773,6 +862,7 @@ function ns:UpdateMyRecord()
   end
   rec.attAuto, rec.attStep = self:DetectAttunements()
   rec.gear, rec.pvp = myGear(), myPvP()
+  rec.look = myLook()
   rec.cdStr = self.CooldownString and self:CooldownString() or ""
   rec.attManual = rec.attManual or {}
   -- Disponibilités : passage au calendrier (l'ancienne grille devient celle de la semaine en cours), semaines
@@ -1050,7 +1140,11 @@ local function encodeRecord(name, rec, main, ver)
     -- Empreintes des listes de recettes (25e champ, 3.9.3) : l'arrivant ne redemande que celles qui lui manquent
     recipeSigString(rec),
     -- Disponibilités par semaine en créneaux de 3 h (26e champ, 3.9.4) : 6 créneaux par jour
-    weeksString(rec) }, "^")
+    weeksString(rec),
+    -- Familier (27e champ, 3.9.5) : « apparence.scène.nom » ; vide sans familier
+    (type(rec.pet) == "table" and ns.isNum(rec.pet.d)) and (math.floor(rec.pet.d) .. "." .. math.floor(rec.pet.s or 0) .. "." .. esc(rec.pet.n)) or "",
+    -- Apparence portée, transmogrifications comprises (28e champ, 3.9.5) : voir lookString
+    ns.isStr(rec.look) and rec.look or "" }, "^")
 end
 -- Texte reçu : sans « | » (codes d'affichage du jeu) ni caractères de contrôle, longueur bornée ; vide → nil
 local function clean(v, n)
@@ -1123,6 +1217,10 @@ local function decodeRecord(s)
       if profName(pn) == pn and #s <= 16 then rsig = rsig or {}; rsig[pn] = s end
     end
   end
+  -- Familier (27e champ) : numéro d'affichage et scène bornés, nom sans codes d'affichage
+  local pet
+  local pd, ps, pn = (f[27] or ""):match("^(%d+)%.(%d+)%.(.*)$")
+  if pd and #f[27] <= 60 and num(pd, 1, 1e7) then pet = { d = tonumber(pd), s = num(ps, 1, 1e6), n = clean(pn, 30) } end
   return clean(f[1], 60), { class = f[2], race = clean(f[3], 24), level = num(f[4], 1, 70), spec = clean(f[5], 30),
     role = ns.RoleOfSpec(ms or (specs and specs[1]) or clean(f[5], 30), clean(f[5], 30)) or (ns.ROLES[f[6] or ""] and f[6] or nil),
     ilvl = num(f[7], 0, 400), pct = num(f[8], 0, 200),
@@ -1132,7 +1230,9 @@ local function decodeRecord(s)
     -- Temps de recharge des fabrications (20e champ, 3.9) : « clé:échéance,… »
     cds = ns.ParseCooldownString and ns.ParseCooldownString(f[20]) or nil,
     dual = dual, specs = specs, ms = ms, os = os, weeks = decodeWeeks(f[26]) or decodeWeeks(f[23]), sex = num(f[24], 2, 3),
-    rsig = rsig }
+    rsig = rsig, pet = (f[2] == "HUNTER" or f[2] == "WARLOCK") and pet or nil,
+    -- Apparence portée (28e champ) : gardée seulement si elle se lit, longueur bornée
+    look = (ns.isStr(f[28]) and #f[28] <= 400 and ns.ParseLook(f[28])) and f[28] or nil }
 end
 
 -- Sortie : id^raid^date^chef^note^t^annulée

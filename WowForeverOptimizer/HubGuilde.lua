@@ -349,14 +349,15 @@ local function verNewer(a, b)
 end
 ns._VerNewer = verNewer
 
--- Vitrine 3D : les joueurs connectés (avec l'addon) côte à côte. Onglet « Vitrine 3D » du menu Guilde.
+-- Vitrine 3D : les joueurs connectés (avec l'addon) côte à côte dans un même cadre, leur familier à côté d'eux
+-- (chasseur, démoniste) ; pas de zoom. Onglet « Vitrine 3D » du menu Guilde.
 -- Scène de la cabine d'essayage du jeu (ns.SetSceneActor, Hub.lua). Le jeu ne dessine tel qu'il est (sexe, peau,
 -- visage, cheveux, transmogrification) qu'un joueur proche : groupe ou raid, cible, nom affiché. Pour les autres,
 -- un aperçu signalé : ton personnage dans sa race avec son équipement (même sexe que toi), ou un joueur proche de
 -- sa race et de son sexe avec son équipement ; sinon son portrait de race avec l'emblème de sa classe.
-local SHOW_COLS, SHOW_ROWS = 6, 2
+-- Une seule rangée par page : 7 personnages au plus, 6,6 places (un familier prend 0,6 place de plus)
+local SHOW_N, SHOW_MAXW, PET_W = 7, 6.6, 0.6
 local showN = 0 -- connectés avec l'addon (sous-titre de l'onglet)
-local SHOW_N = SHOW_COLS * SHOW_ROWS
 -- Comment montrer ce membre : "me", "unit" (son vrai personnage), "approx" (ta silhouette dans sa race), "borrow"
 -- (un joueur proche de sa race et de son sexe) ou "portrait" ; puis l'unité dessinée et la race imposée
 local function showMode(name, rec)
@@ -373,23 +374,47 @@ local function showMode(name, rec)
   if look then return "borrow", look end
   return "portrait"
 end
--- Son équipement sur le personnage de la scène (aperçus seulement) ; objets pas encore reçus : nouvel essai
+-- Sa tenue sur le personnage de la scène (aperçus seulement) : son apparence portée, transmogrifications comprises,
+-- remise comme la cabine d'essayage (SetItemTransmogInfo, arme principale avec son arme liée) ; fiche d'avant 3.9.5 :
+-- ses objets équipés. Données pas encore reçues (résultat 3, Enum.ItemTryOnReason) : nouvel essai.
+-- Emplacements qu'il laisse vides (tabard, chemise…) : vidés un par un (UndressSlot), pour ne jamais garder les
+-- tiens sur ta silhouette.
 local function wearGear(actor, rec, tries)
-  local pending = false
+  local pending, worn = false, {}
   pcall(actor.Undress, actor)
-  for _, g in pairs(ns.ParseGear(rec.gear) or {}) do
-    if g.id and g.id > 0 then
-      if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, g.id) end
-      local ok, res = pcall(actor.TryOn, actor, "item:" .. g.id)
-      if ok and res == 3 then pending = true end
+  local look = ns.ParseLook and ns.ParseLook(rec.look)
+  if look and actor.SetItemTransmogInfo and ItemUtil and ItemUtil.CreateItemTransmogInfo then
+    for slot, l in pairs(look) do
+      worn[slot] = true
+      local okI, info = pcall(ItemUtil.CreateItemTransmogInfo, l.a, l.s, l.i)
+      -- (arme principale sans arme liée : « arme seule », ItemTransmogInfoMixin:ConfigureSecondaryForMainHand)
+      if okI and info and slot == 16 and l.s == 0 and info.ConfigureSecondaryForMainHand then
+        pcall(info.ConfigureSecondaryForMainHand, info, false)
+      end
+      if okI and info then
+        local ok, res = pcall(actor.SetItemTransmogInfo, actor, info, slot, slot ~= 16)
+        if ok and res == 3 then pending = true end
+      end
     end
+  else
+    for slot, g in pairs(ns.ParseGear(rec.gear) or {}) do
+      if g.id and g.id > 0 then
+        worn[slot] = true
+        if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, g.id) end
+        local ok, res = pcall(actor.TryOn, actor, "item:" .. g.id)
+        if ok and res == 3 then pending = true end
+      end
+    end
+  end
+  if actor.UndressSlot then
+    for slot = 1, 19 do if not worn[slot] then pcall(actor.UndressSlot, actor, slot) end end
   end
   tries = tries or 0
   if pending and tries < 3 and C_Timer then C_Timer.After(0.8, function() wearGear(actor, rec, tries + 1) end) end
 end
 local function dressCell(c, name, rec, mode, unit, raceID)
   -- (même membre, même façon, même équipement : rien à recharger ; le jeton d'un joueur proche peut changer)
-  local key = mode .. "|" .. name .. "|" .. (rec.gear or "")
+  local key = mode .. "|" .. name .. "|" .. (rec.gear or "") .. "|" .. (rec.look or "")
   if c.dressKey == key and c.actor then return true end
   local file, sex
   if mode == "me" or mode == "approx" then
@@ -415,51 +440,101 @@ local SHOW_TIP = {
   unit = "Son vrai personnage, près de toi (groupe, cible ou nom affiché).",
   approx = "Aperçu : sa race et son équipement, sur ta silhouette. Son vrai visage s'affiche quand ce personnage est près de toi.",
   borrow = "Aperçu : sa race, son sexe et son équipement, sur un personnage proche. Son vrai visage s'affiche quand ce personnage est près de toi.",
+  -- (fiche 3.9.5 et plus : son apparence portée, transmogrifications comprises)
+  approxT = "Aperçu : sa race et sa tenue (transmogrifications comprises), sur ta silhouette. Son vrai visage s'affiche quand ce personnage est près de toi.",
+  borrowT = "Aperçu : sa race, son sexe et sa tenue (transmogrifications comprises), sur un personnage proche. Son vrai visage s'affiche quand ce personnage est près de toi.",
   portrait = "En 3D quand ce personnage est près de toi, ou quand un autre de sa race et de son sexe l'est (le jeu ne sait pas changer le sexe d'un aperçu).",
 }
--- Bloc du bas de chaque case : nom, spé, niveau d'objet, zone
+-- Bloc sous chaque personnage : nom, spé, niveau d'objet, zone
 local SHOW_TEXT_H = 72
+-- Familier à côté de son maître (chasseur, démoniste) : le tien s'il est là, celui d'un membre de ton groupe ou de
+-- ton raid tel qu'il est, sinon son apparence envoyée dans sa fiche (Pet.lua). Renvoie l'unité à dessiner et
+-- l'apparence gardée.
+local PET_CLASSES = { HUNTER = true, WARLOCK = true }
+local function petOf(rec, mode, unit)
+  if not PET_CLASSES[rec.class or ""] then return nil end
+  local pu
+  if mode == "me" then pu = "pet"
+  elseif mode == "unit" and ns.isStr(unit) then
+    local p, r = unit:match("^party(%d)$"), unit:match("^raid(%d+)$")
+    pu = (p and ("partypet" .. p)) or (r and ("raidpet" .. r)) or nil
+  end
+  if pu and not (UnitExists and UnitExists(pu)) then pu = nil end
+  local look = type(rec.pet) == "table" and ns.isNum(rec.pet.d) and rec.pet or nil
+  if not (pu or look) then return nil end
+  return pu, look
+end
+-- Pages : les personnages tiennent sur une seule rangée ; un familier prend 0,6 place de plus
+local function petWeight(name, rec)
+  if not PET_CLASSES[rec.class or ""] then return 0 end
+  local mine = name == ns.GuildMe() and UnitExists and UnitExists("pet")
+  return ((type(rec.pet) == "table" and rec.pet.d) or mine) and PET_W or 0
+end
+local function showPages(who, members)
+  local pages, cur, w = {}, {}, 0
+  for _, n in ipairs(who) do
+    local x = 1 + petWeight(n, members[n] or {})
+    if #cur > 0 and (w + x > SHOW_MAXW or #cur >= SHOW_N) then pages[#pages + 1] = cur; cur, w = {}, 0 end
+    cur[#cur + 1] = n; w = w + x
+  end
+  if #cur > 0 then pages[#pages + 1] = cur end
+  return pages
+end
 local function buildShowcase()
   local f = CreateFrame("Frame", nil, hub.body)
   f:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -2, 4)
   f.foot = text(f, "GameFontHighlightSmall", 11); f.foot:SetPoint("BOTTOMLEFT", 2, 0); f.foot:SetPoint("RIGHT", -2, 0)
   f.foot:SetJustifyH("LEFT"); f.foot:SetWordWrap(true); f.foot:SetTextColor(0.6, 0.6, 0.65)
+  -- Un seul cadre pour toute la guilde : le décor de la cabine d'essayage (ta race) sur toute la largeur
+  local stage = CreateFrame("Frame", nil, f)
+  stage:SetPoint("TOPLEFT", 0, 0); stage:SetPoint("BOTTOMRIGHT", 0, 22)
+  stage.bg = stage:CreateTexture(nil, "BACKGROUND"); stage.bg:SetAllPoints(); pcall(stage.bg.SetColorTexture, stage.bg, 1, 1, 1, 0.03)
+  local SH = f:GetHeight(); if not (ns.isNum(SH) and SH > 100) then SH = 440 end
+  stage.deco = raceBackdrop(stage, SH - 22)
+  f.stage = stage
   f.cells = {}
   for i = 1, SHOW_N do
-    local c = CreateFrame("Button", nil, f)
-    c.frame = c:CreateTexture(nil, "BACKGROUND"); c.frame:SetAllPoints(); pcall(c.frame.SetColorTexture, c.frame, 1, 1, 1, 0.03)
-    c.deco = raceBackdrop(c, 520)
-    c.line = c:CreateTexture(nil, "OVERLAY"); c.line:SetPoint("BOTTOMLEFT", 3, 3); c.line:SetPoint("BOTTOMRIGHT", -3, 3); c.line:SetHeight(2)
-    -- Scène : glisser pour tourner, molette pour zoomer, clic pour sa fiche
-    c.ms = ns.NewModelScene(c, function() if c.who then openSheet(c.who) end end)
-    if c.ms then
-      c.ms:SetFrameLevel(c.deco:GetFrameLevel() + 6)
-      c.ms:SetPoint("TOPLEFT", 4, -4); c.ms:SetPoint("BOTTOMRIGHT", -4, SHOW_TEXT_H) -- (reposée par layoutShowcase)
-      pcall(c.ms.HookScript, c.ms, "OnEnter", function() c:GetScript("OnEnter")(c) end)
-      pcall(c.ms.HookScript, c.ms, "OnLeave", function() GameTooltip:Hide() end)
+    local c = CreateFrame("Button", nil, stage)
+    c:SetFrameLevel(stage.deco:GetFrameLevel() + 4)
+    c.line = c:CreateTexture(nil, "OVERLAY"); c.line:SetHeight(2)
+    -- Personnage, et son familier à sa droite : glisser pour tourner, clic pour sa fiche ; pas de zoom
+    local function click() if c.who then openSheet(c.who) end end
+    c.ms = ns.NewModelScene(c, click)
+    c.pet = ns.NewModelScene(c, click)
+    local function scene(ms, lvl)
+      if not ms then return end
+      ns.NoSceneZoom(ms)
+      ms:SetFrameLevel(c:GetFrameLevel() + lvl)
+      pcall(ms.HookScript, ms, "OnEnter", function() c:GetScript("OnEnter")(c) end)
+      pcall(ms.HookScript, ms, "OnLeave", function() GameTooltip:Hide() end)
     end
+    scene(c.pet, 1); scene(c.ms, 2)
+    if c.pet then c.pet:Hide() end
     c.actor, c.dressKey, c.who, c.zoneText, c.textW, c.msBottom, c.msH = false, false, false, false, 0, 0, 0
+    c.petActor, c.petKey, c.petName = false, false, false
     -- Portrait (membre que le jeu ne peut pas montrer en 3D) : visage de sa race et emblème de sa classe
-    c.top = CreateFrame("Frame", nil, c); c.top:SetAllPoints(); c.top:SetFrameLevel(c.deco:GetFrameLevel() + 7)
+    c.top = CreateFrame("Frame", nil, c); c.top:SetAllPoints(); c.top:SetFrameLevel(c:GetFrameLevel() + 5)
     c.icon = c.top:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(88, 88); c.icon:SetPoint("CENTER", 0, 30); c.icon:Hide()
     c.badge = c.top:CreateTexture(nil, "OVERLAY"); c.badge:SetSize(30, 30); c.badge:SetPoint("BOTTOMRIGHT", c.icon, "BOTTOMRIGHT", 8, -8); c.badge:Hide()
     c.note = text(c.top, "GameFontHighlightSmall", 10); c.note:SetPoint("TOP", c.icon, "BOTTOM", 0, -14)
     c.note:SetJustifyH("CENTER"); c.note:SetWordWrap(true); c.note:SetTextColor(0.55, 0.55, 0.6)
-    -- « Approximatif » en haut : ce n'est pas son vrai visage
-    c.flag = text(c.top, "GameFontHighlightSmall", 10); c.flag:SetPoint("TOPRIGHT", -8, -7); c.flag:SetTextColor(0.62, 0.62, 0.66)
-    -- Nom, spé, niveau (d'objet), zone : une ligne chacun, pour ne rien couper dans une case étroite
-    c.name = text(c.top, "GameFontNormal", 13, "medium"); c.name:SetPoint("BOTTOM", 0, 50); c.name:SetWordWrap(false)
-    c.sub = text(c.top, "GameFontHighlightSmall", 11); c.sub:SetPoint("BOTTOM", 0, 35); c.sub:SetWordWrap(false)
-    c.lvl = text(c.top, "GameFontHighlightSmall", 11); c.lvl:SetPoint("BOTTOM", 0, 21); c.lvl:SetWordWrap(false); c.lvl:SetTextColor(0.78, 0.78, 0.82)
-    c.zone = text(c.top, "GameFontHighlightSmall", 10); c.zone:SetPoint("BOTTOM", 0, 8); c.zone:SetWordWrap(false); c.zone:SetTextColor(0.55, 0.55, 0.6)
+    -- « Approximatif » au-dessus de la tête : ce n'est pas son vrai visage
+    c.flag = text(c.top, "GameFontHighlightSmall", 10); c.flag:SetTextColor(0.62, 0.62, 0.66)
+    -- Nom, spé, niveau (d'objet), zone : une ligne chacun, sous le personnage (placés par layoutShowcase)
+    c.name = text(c.top, "GameFontNormal", 13, "medium"); c.name:SetWordWrap(false)
+    c.sub = text(c.top, "GameFontHighlightSmall", 11); c.sub:SetWordWrap(false)
+    c.lvl = text(c.top, "GameFontHighlightSmall", 11); c.lvl:SetWordWrap(false); c.lvl:SetTextColor(0.78, 0.78, 0.82)
+    c.zone = text(c.top, "GameFontHighlightSmall", 10); c.zone:SetWordWrap(false); c.zone:SetTextColor(0.55, 0.55, 0.6)
     c:SetScript("OnClick", function(self) if self.who then openSheet(self.who) end end)
     c:SetScript("OnEnter", function(self)
       if not self.who then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       GameTooltip:AddLine(ns.ShortName(self.who), 1, 1, 1)
       if self.zoneText then GameTooltip:AddLine(self.zoneText, 0.75, 0.75, 0.8, true) end
-      if SHOW_TIP[self.mode] then ns.TrAdd(GameTooltip, SHOW_TIP[self.mode], 0.75, 0.75, 0.8, true) end
-      ns.TrAdd(GameTooltip, self.mode ~= "portrait" and "Clic : sa fiche · glisser : tourner · molette : zoom" or "Clic : sa fiche", 0.55, 0.55, 0.6)
+      local tip = SHOW_TIP[(self.mode or "") .. (self.hasLook and "T" or "")] or SHOW_TIP[self.mode]
+      if tip then ns.TrAdd(GameTooltip, tip, 0.75, 0.75, 0.8, true) end
+      if self.petName then ns.TrAdd(GameTooltip, "Familier : " .. self.petName, 0.75, 0.75, 0.8) end
+      ns.TrAdd(GameTooltip, self.mode ~= "portrait" and "Clic : sa fiche · glisser : tourner" or "Clic : sa fiche", 0.55, 0.55, 0.6)
       GameTooltip:Show()
     end)
     c:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -467,41 +542,50 @@ local function buildShowcase()
   end
   return f
 end
--- Grandes cases quand il y a peu de monde (une rangée), deux rangées au-delà de 6
-local function layoutShowcase(f, n)
+-- Tous sur une rangée, dans le même cadre : la largeur se partage entre les personnages (160 px au plus chacun,
+-- au milieu s'il y a peu de monde), un familier prend 0,6 place de plus à droite de son maître
+local function layoutShowcase(f, pets)
+  local n = #pets
   local W = f:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W - 2 end
-  local H = f:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 480 end
+  local H = f:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 440 end
   H = H - 22 -- ligne du bas (connectés sans l'addon)
-  local rows = n > SHOW_COLS and 2 or 1
-  local cols = math.max(1, math.ceil(n / rows))
-  local cw = math.floor(math.min(W / cols, rows == 1 and 230 or W / cols))
-  local ch = math.floor(H / rows)
-  -- Scène du personnage : dans la cabine d'essayage du jeu, il occupe environ 60 % de la hauteur de la scène,
-  -- centré. Scène au plus 2,4 fois plus haute que large (au-delà, ses épaules sortent d'une case étroite),
-  -- descendue pour que ses pieds touchent presque le nom ; case pas plus haute que la scène.
-  local cellW, maxH = cw - 6, ch - 6
-  local mw = cellW - 8
-  local mh = math.floor(math.min(mw * 2.4, (maxH - 4 - SHOW_TEXT_H) / 0.8))
+  local units = 0
+  for i = 1, n do units = units + 1 + (pets[i] and PET_W or 0) end
+  local u = math.floor(math.min(160, (W - 8) / math.max(1, units)))
+  -- Scène du personnage : dans la cabine d'essayage du jeu, il occupe environ 60 % de sa hauteur, centré.
+  -- Scène au plus 2,4 fois plus haute que large (la caméra règle sa taille sur la largeur), descendue pour que ses
+  -- pieds touchent presque son nom.
+  local mw = u - 8
+  local mh = math.floor(math.min(mw * 2.4, (H - 8 - SHOW_TEXT_H) / 0.8))
   local bottom = math.max(4, SHOW_TEXT_H + 6 - math.floor(mh * 0.21))
-  mh = math.max(40, math.min(mh, maxH - 4 - bottom))
-  local cellH = math.min(maxH, bottom + mh + 12)
-  -- Une seule rangée : cases au milieu de la place libre
-  local x0 = math.max(0, math.floor((W - cols * cw) / 2))
-  local y0 = rows == 1 and math.max(0, math.floor((H - cellH - 6) / 2)) or 0
+  mh = math.max(40, math.min(mh, H - 8 - bottom))
+  local x = math.max(0, math.floor((W - units * u) / 2))
+  if f.stage.deco.fit then pcall(f.stage.deco.fit, W) end
   for i, c in ipairs(f.cells) do
-    local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
-    c:ClearAllPoints(); c:SetSize(cellW, cellH); c:SetPoint("TOPLEFT", f, "TOPLEFT", x0 + col * cw, -y0 - row * ch)
-    local tw = cellW - 8
-    c.name:SetWidth(tw); c.sub:SetWidth(tw); c.lvl:SetWidth(tw); c.zone:SetWidth(tw); c.note:SetWidth(cellW - 16)
+    local cw = u + (pets[i] and math.floor(u * PET_W) or 0)
+    c:ClearAllPoints(); c:SetSize(cw, bottom + mh + 4); c:SetPoint("BOTTOMLEFT", f.stage, "BOTTOMLEFT", x, 4)
+    if i <= n then x = x + cw end
+    local cx, tw = math.floor(u / 2), u - 8
+    for k, fs in ipairs({ c.name, c.sub, c.lvl, c.zone }) do
+      fs:ClearAllPoints(); fs:SetPoint("BOTTOM", c, "BOTTOMLEFT", cx, ({ 50, 35, 21, 8 })[k]); fs:SetWidth(tw)
+    end
+    c.line:ClearAllPoints(); c.line:SetPoint("BOTTOM", c, "BOTTOMLEFT", cx, 1); c.line:SetWidth(math.floor(tw * 0.7))
+    c.note:SetWidth(u - 12)
     c.textW = tw
     if c.ms then
-      c.ms:ClearAllPoints()
-      c.ms:SetPoint("BOTTOMLEFT", 4, bottom); c.ms:SetPoint("BOTTOMRIGHT", -4, bottom); c.ms:SetHeight(mh)
+      c.ms:ClearAllPoints(); c.ms:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 4, bottom); c.ms:SetSize(mw, mh)
+    end
+    -- Familier : scène carrée qui déborde un peu sur celle du maître (le personnage n'en occupe que le milieu),
+    -- posée à hauteur de ses pieds
+    if c.pet then
+      local pw = math.floor(u * 0.9)
+      c.pet:ClearAllPoints(); c.pet:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", math.floor(u * 0.7), bottom + math.floor(mh * 0.12))
+      c.pet:SetSize(pw, pw)
     end
     c.msBottom, c.msH = bottom, mh
-    if c.deco.fit then pcall(c.deco.fit, cellW) end
-    local big = math.min(110, math.floor(cw * 0.5))
-    c.icon:SetSize(big, big)
+    local big = math.min(110, math.floor(u * 0.6))
+    c.icon:SetSize(big, big); c.icon:ClearAllPoints(); c.icon:SetPoint("CENTER", c, "BOTTOMLEFT", cx, bottom + math.floor(mh * 0.5))
+    c.flag:ClearAllPoints(); c.flag:SetPoint("BOTTOM", c, "BOTTOMLEFT", cx, bottom + math.floor(mh * 0.84))
   end
 end
 -- Joueurs connectés ayant l'addon (un personnage par joueur), du plus haut iLvl au plus bas
@@ -520,26 +604,51 @@ local function showcaseWho()
   table.sort(others)
   return who, roster, members, others
 end
+-- Familier de la case : dessiné tel qu'il est s'il est près de toi, sinon d'après son apparence ; même familier :
+-- rien à recharger
+local function dressPet(c, p)
+  if not (p.pet and c.pet) then
+    if c.pet then c.pet:Hide() end
+    c.petActor, c.petKey = false, false
+    return false
+  end
+  local key = p.pu and ("u:" .. p.pu .. ":" .. tostring(UnitName and UnitName(p.pu))) or ("d:" .. p.look.d)
+  if not (c.petKey == key and c.petActor) then
+    local actor = ns.SetScenePet(c.pet, p.pu, p.look and p.look.d, p.look and p.look.s)
+    if not actor and p.pu and p.look then
+      actor = ns.SetScenePet(c.pet, nil, p.look.d, p.look.s); key = "d:" .. p.look.d
+    end
+    c.petActor, c.petKey = actor or false, actor and key or false
+  end
+  c.pet:SetShown(c.petActor and true or false)
+  return c.petActor and true or false
+end
 local function showShowcase()
   local who, roster, members, others = showcaseWho()
-  local pages = math.max(1, math.ceil(#who / SHOW_N))
-  hub.gShowPage = math.min(math.max(1, hub.gShowPage or 1), pages)
-  if #who == 0 then return 0, pages end
+  local pages = showPages(who, members)
+  hub.gShowPage = math.min(math.max(1, hub.gShowPage or 1), math.max(1, #pages))
+  if #who == 0 then return 0, 1 end
   hub.showcase = hub.showcase or buildShowcase()
-  local base = (hub.gShowPage - 1) * SHOW_N
-  layoutShowcase(hub.showcase, math.min(SHOW_N, #who - base))
+  -- Façon de montrer chacun de la page, et son familier
+  local plan, pets = {}, {}
+  for i, n in ipairs(pages[hub.gShowPage] or {}) do
+    local m = members[n] or {}
+    local mode, unit, raceID = showMode(n, m)
+    local pu, look = petOf(m, mode, unit)
+    plan[i] = { n = n, m = m, mode = mode, unit = unit, raceID = raceID, pu = pu, look = look, pet = (pu or look) and true or false }
+    pets[i] = plan[i].pet
+  end
+  layoutShowcase(hub.showcase, pets)
   for i, c in ipairs(hub.showcase.cells) do
-    local n = who[base + i]
-    if n then
-      local m = members[n] or {}
+    local p = plan[i]
+    if p then
+      local n, m, mode = p.n, p.m, p.mode
       local r = roster[n] or {}
       local cc = classColor(m.class)
-      local mode, unit, raceID = showMode(n, m)
-      if c.who ~= n then c.dressKey = false end
+      if c.who ~= n then c.dressKey, c.petKey = false, false end
       c.who = n
-      c.deco.setRace(m.race or "Human")
       c.line:SetColorTexture(cc[1], cc[2], cc[3], 0.9)
-      -- Nom trop long pour la case : « Prénom N. » (le nom entier est dans l'infobulle)
+      -- Nom trop long pour la place : « Prénom N. » (le nom entier est dans l'infobulle)
       local full = ns.ShortName(n)
       c.name:SetText(full); c.name:SetTextColor(cc[1], cc[2], cc[3])
       local nw = c.name:GetStringWidth()
@@ -554,8 +663,9 @@ local function showShowcase()
       c.lvl:SetText(string.format("%siLvl %.1f", (m.level or 60) < 60 and ("niv. " .. m.level .. " · ") or "", m.ilvl or 0))
       c.zoneText = ns.isStr(r.zone) and r.zone ~= "" and r.zone or false
       c.zone:SetText(c.zoneText or "")
-      if mode ~= "portrait" and not (c.ms and dressCell(c, n, m, mode, unit, raceID)) then mode = "portrait" end
+      if mode ~= "portrait" and not (c.ms and dressCell(c, n, m, mode, p.unit, p.raceID)) then mode = "portrait" end
       c.mode = mode
+      c.hasLook = ns.ParseLook(m.look) ~= nil
       if mode == "portrait" then
         if c.ms then c.ms:Hide() end
         c.actor, c.dressKey = false, false
@@ -571,16 +681,25 @@ local function showShowcase()
         c.ms:Show()
         c.flag:SetText((mode == "approx" or mode == "borrow") and "Approximatif" or "")
       end
+      -- Son familier à côté de lui (chasseur, démoniste)
+      dressPet(c, p)
+      c.petName = c.petActor and ((p.pu and UnitName and UnitName(p.pu)) or (p.look and p.look.n)) or false
+      if not ns.isStr(c.petName) then c.petName = false end
       c:Show()
-    else c.who = false; c.actor, c.dressKey = false, false; c:Hide() end
+    else
+      c.who = false; c.actor, c.dressKey, c.petActor, c.petKey, c.petName = false, false, false, false, false
+      if c.pet then c.pet:Hide() end
+      c:Hide()
+    end
   end
   local foot = #others > 0 and string.format("Aussi connecté%s sans l'addon : %s", #others > 1 and "s" or "",
     table.concat(others, ", ", 1, math.min(#others, 12)) .. (#others > 12 and (" et " .. (#others - 12) .. " autres") or "")) or ""
   hub.showcase.foot:SetText(foot)
   hub.showcase:Show()
-  return #who, pages
+  return #who, #pages
 end
 ns._ShowcaseWho = showcaseWho
+ns._ShowcasePages = function() local who, _, members = showcaseWho(); return showPages(who, members) end
 
 -- Onglet « Vitrine 3D » : la guilde connectée, 12 par page
 GUILD_TABS.showcase = function()
@@ -2086,7 +2205,7 @@ PAGE_FUNCS.guild = function()
   elseif tab == "showcase" then
     local who = showcaseWho()
     showN = #who
-    local pages = math.max(1, math.ceil(#who / SHOW_N))
+    local pages = math.max(1, #ns._ShowcasePages())
     if pages > 1 then
       local pg = math.min(hub.gShowPage or 1, pages)
       toolButton(x + 1, "‹ Précédents", 96, function() hub.gShowPage = math.max(1, pg - 1); ns:ShowHub("guild") end, false)
