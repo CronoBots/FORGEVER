@@ -21,6 +21,7 @@ QueryAuctionItems verifier recherche de l'ancien hôtel des ventes ; C_AuctionHo
 CanSendAuctionQuery verifier ancien hôtel des ventes ; C_AuctionHouse en premier
 GetNumAuctionItems verifier ancien hôtel des ventes ; C_AuctionHouse en premier
 GetAuctionItemInfo verifier ancien hôtel des ventes ; C_AuctionHouse en premier
+GetQuestLogIndexByID verifier appelée par l'interface de Blizzard mais absente du client Forever (/wfo verif, 09/12/2026) ; C_QuestLog.IsOnQuest en premier
 GetAuctionItemLink verifier ancien hôtel des ventes ; C_AuctionHouse en premier
 AUCTION_ITEM_LIST_UPDATE verifier événement de l'ancien hôtel des ventes, enregistrement protégé
 

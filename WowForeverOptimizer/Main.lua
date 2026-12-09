@@ -458,7 +458,7 @@ function ns:CheckGameAPI()
     old = missing(ns.API_FALLBACK), oldEv = missingEvents(ns.API_EVENTS_FALLBACK),
   }
   local okM, m3d = pcall(modelFunctions)
-  r.model3d = okM and m3d or nil
+  r.model3d = okM and m3d or { err = tostring(m3d):sub(1, 120) }
   if self.db then self.db.apiCheck = r end
   return r
 end
@@ -481,7 +481,7 @@ local function printGameAPI(r)
   if m then
     local function list(t) return t == nil and "?" or (#t == 0 and "aucune" or table.concat(t, ", ")) end
     ns.Print("|cff9d9d9dAperçus 3D, fonctions de race ou de sexe du jeu — modèle du personnage : " .. list(m.dress)
-      .. " ; personnage de la scène : " .. list(m.actor) .. ".|r")
+      .. " ; personnage de la scène : " .. list(m.actor) .. "." .. (m.err and (" (" .. m.err .. ")") or "") .. "|r")
   end
 end
 
