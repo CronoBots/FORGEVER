@@ -179,15 +179,17 @@ local tiles = 0
 for _, t in ipairs(f.tiles) do if t._shown then tiles = tiles + 1 end end
 check("fond : 12 tuiles du monde, rangée par rangée", tiles == 12 and f.tiles[5]._tex == 94705 and f.tiles[5]._pt and f.tiles[5]._pt[4] == 0)
 -- Continents détaillés : morceaux de leurs tuiles, dans leur partie terrestre (zones + 1 %), à leur place sur le monde
--- (Kalimdor : moitié gauche du monde, zones de 45 à 70 % / 35 à 70 %, Orgrimmar compris ; Royaumes de l'Est : moitié droite, Elwynn)
+-- (Kalimdor : moitié gauche du monde, zones de 45 à 70 % / 35 à 70 %, Orgrimmar compris ; Royaumes de l'Est :
+-- moitié droite, Elwynn, et 9 % du monde de plus à l'ouest pour couvrir le nom peint sur le monde)
 local vw, vh = f.vw, f.vh
 local kal, ek, inside, coords, faded, opaque = 0, 0, true, true, 0, 0
+local ekLeft
 for _, p in ipairs(f.pieces) do
   if p._shown then
     local x, y = p._pt[4], -p._pt[5]
     local cont = math.floor(p._tex / 100)
-    local box = cont == 1414 and { 0.44 * 0.5, 0.71 * 0.5, 0.34, 0.71 } or { 0.5 + 0.39 * 0.5, 0.5 + 0.51 * 0.5, 0.74, 0.86 }
-    if cont == 1414 then kal = kal + 1 elseif cont == 1415 then ek = ek + 1 end
+    local box = cont == 1414 and { 0.44 * 0.5, 0.71 * 0.5, 0.34, 0.71 } or { 0.5 + 0.39 * 0.5 - 0.09, 0.5 + 0.51 * 0.5, 0.74, 0.86 }
+    if cont == 1414 then kal = kal + 1 elseif cont == 1415 then ek = ek + 1; ekLeft = math.min(ekLeft or x, x) end
     if x < box[1] * vw - 0.5 or x + p._w > box[2] * vw + 0.5 or y < box[3] * vh - 0.5 or y + p._h > box[4] * vh + 0.5 then inside = false end
     local tc = rawget(p, "_tc")
     if not (tc and tc[1] >= -1e-6 and tc[2] <= 1 + 1e-6 and tc[3] >= -1e-6 and tc[4] <= 1 + 1e-6 and tc[2] > tc[1]) then coords = false end
@@ -196,6 +198,7 @@ for _, p in ipairs(f.pieces) do
 end
 check("continents détaillés posés : Kalimdor (" .. kal .. " morceaux) et Royaumes de l'Est (" .. ek .. ")", kal > 0 and ek > 0)
 check("morceaux dans la partie terrestre de leur continent, à sa place sur le monde", inside)
+check("Royaumes de l'Est : étendus à l'ouest sur le nom peint du monde", ekLeft and math.abs(ekLeft - (0.5 + 0.39 * 0.5 - 0.09) * vw) < 1)
 check("morceaux : coordonnées dans leur tuile", coords)
 check("bords fondus (" .. faded .. " morceaux en dégradé), cœur opaque (" .. opaque .. ")", faded > 0 and opaque > 0)
 local dots = {}

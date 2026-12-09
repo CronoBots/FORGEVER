@@ -15,6 +15,10 @@ local DOT, LABELS_MAX = 9, 24
 -- Continents posés sur le monde : marge autour des zones (part du continent), largeur du fondu (part de la plus
 -- petite dimension du continent découpé), tranches du fondu en hauteur
 local PAD, FEATHER, SLICES = 0.01, 0.08, 6
+-- Nom du continent peint sur la carte du monde, en partie hors de ses zones : le continent redessiné le couvre
+-- aussi, sinon on lit deux fois son nom (Royaumes de l'Est : nom du monde à l'ouest de la côte, décalé de celui de
+-- la carte du continent ; constaté en jeu le 09/12/2026). En part de la carte du monde : gauche, droite, haut, bas.
+local EXTEND = { [1415] = { 0.09, 0, 0, 0 } }
 -- Place gagnée en haut : pas de boutons d'onglets sur cette page
 local MAP_UP = 40
 
@@ -108,7 +112,10 @@ local function drawContinent(f, cont, world, n)
   if not next(A.tex) then return n end
   local sx, sy = (r - l) * f.vw / A.lw, (b - t) * f.vh / A.lh
   local ox, oy = l * f.vw, t * f.vh
-  local X0, X1, Y0, Y1 = land[1] * A.lw, land[2] * A.lw, land[3] * A.lh, land[4] * A.lh
+  local e = EXTEND[cont] or { 0, 0, 0, 0 }
+  local u0, u1 = math.max(0, land[1] - e[1] / (r - l)), math.min(1, land[2] + e[2] / (r - l))
+  local v0, v1 = math.max(0, land[3] - e[3] / (b - t)), math.min(1, land[4] + e[4] / (b - t))
+  local X0, X1, Y0, Y1 = u0 * A.lw, u1 * A.lw, v0 * A.lh, v1 * A.lh
   local F = math.max(1, FEATHER * math.min(X1 - X0, Y1 - Y0))
   local function ramp(v, lo, hi)
     local d = math.min(v - lo, hi - v) / F
