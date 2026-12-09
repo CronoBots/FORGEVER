@@ -434,7 +434,7 @@ function ns:ResolveNpcNames(ids, retries)
       ns:ResolveNpcNames(missing, retries - 1)
       local after = 0; for _ in pairs(ns.db.npcNames) do after = after + 1 end
       if after > before then
-        if ns.UpdateDungeonWindow then pcall(ns.UpdateDungeonWindow, ns, true) end
+        if ns.RefreshDungeonWindow and WFODungeonFrame and WFODungeonFrame:IsShown() then pcall(ns.RefreshDungeonWindow, ns) end
         if ns.RefreshHubSoon then pcall(ns.RefreshHubSoon, ns) end
       end
     end)

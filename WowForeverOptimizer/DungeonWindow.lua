@@ -1,6 +1,7 @@
 -- Petite fenêtre en donjon : les boss de l'instance (ou de l'aile) et leur butin qui améliore ton équipement,
 -- les boss déjà vaincus grisés, les récompenses de quête utiles en bas. Ouverte seule en entrant, déplaçable,
--- repliable ; réglage « Fenêtre du donjon », commande /wfo donjon.
+-- repliable ; réglage « Ouvrir la fenêtre du donjon en entrant » (aussi Maj + clic sur sa croix), commande /wfo donjon.
+-- Réglage coupé : la fenêtre ne s'ouvre plus seule, mais boss vaincus et alertes avant un boss restent suivis.
 local ADDON, ns = ...
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("perso", function()
@@ -273,7 +274,21 @@ local function create()
   f.title = fs(f, "bold", 14); f.title:SetPoint("TOPLEFT", PAD + 9, -11); f.title:SetPoint("RIGHT", -96, 0)
   f.sub = fs(f, "regular", 11); f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -3); f.sub:SetPoint("RIGHT", -PAD, 0)
 
-  local close = headBtn(f, "×", "Fermer (la fenêtre revient à la prochaine instance, ou /wfo donjon)", function() state.closed = true; f:Hide() end)
+  -- Fermer ; Maj + clic : ne plus l'ouvrir seule en entrant (réglage « Ouvrir la fenêtre du donjon en entrant »)
+  local close = headBtn(f, "×", function()
+    return ns:Opt("dungeonWindow") and "Fermer : elle revient à la prochaine instance (ou /wfo donjon). Maj + clic : ne plus l'ouvrir seule en entrant."
+      or "Fermer. Elle ne s'ouvre plus seule en entrant : /wfo donjon pour l'ouvrir."
+  end, function()
+    state.closed = true; f:Hide()
+    if ns:Opt("dungeonWindow") and IsShiftKeyDown and IsShiftKeyDown() then
+      ns.opts.dungeonWindow = false
+      ns.Print("Fenêtre du donjon : elle ne s'ouvrira plus seule en entrant. /wfo donjon pour l'ouvrir ; Réglages › « Ouvrir la fenêtre du donjon en entrant » pour la remettre.")
+    elseif ns:Opt("dungeonWindow") and ns.db and not ns.db.dungeonWinHint then
+      -- Première fermeture : comment ne plus la voir s'ouvrir seule
+      ns.db.dungeonWinHint = true
+      ns.Print("Fenêtre du donjon fermée : elle revient à la prochaine instance. Pour qu'elle ne s'ouvre plus seule : Maj + clic sur sa croix, ou Réglages › « Ouvrir la fenêtre du donjon en entrant ».")
+    end
+  end)
   close:SetPoint("TOPRIGHT", -8, -8)
   -- Replier / déplier (le titre reste)
   f.fold = headBtn(f, "–", function() return ns.db.dungeonWin and ns.db.dungeonWin.folded and "Déplier" or "Replier" end, function()
@@ -584,10 +599,10 @@ ns._DungeonBossAlert = checkBossAlert
 
 -- Entrée et sortie d'instance, aile, boss vaincus
 local function update(force)
-  if not ns:Opt("dungeonWindow") and not force then if win then win:Hide() end return end
   local parent, zone, iname = parentZone()
   if not parent then
     state.zid, state.parent, state.killed, state.closed, state.manual, state.zone = nil, nil, {}, false, false, nil
+    state.byHand = false
     if win then win:Hide() end
     if force then ns.Print("Tu n'es pas dans un donjon connu de la base.") end
     return
@@ -596,11 +611,14 @@ local function update(force)
   local key = parent .. ":" .. tostring(iname)
   if state.zone ~= key then
     state.zone, state.parent, state.killed, state.closed, state.manual = key, parent, {}, false, false
+    state.byHand = false
     state.alerted, state.focus = {}, nil
     state.wing = wingFromText(parent, iname) or wingFromText(parent, GetSubZoneText and GetSubZoneText()) or 1
   end
   state.zid = parent
-  if force then state.closed = false end
+  if force then state.closed, state.byHand = false, true end
+  -- Pas d'ouverture seule en entrant (réglage coupé) : seulement sur demande, boss et alertes suivis quand même
+  if not ns:Opt("dungeonWindow") and not state.byHand then if win then win:Hide() end return end
   if state.closed then return end
   win = win or create()
   win:Show()

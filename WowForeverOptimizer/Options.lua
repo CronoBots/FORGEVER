@@ -17,7 +17,7 @@ local LABELS = {
   { "lootSound", "Son de l'alerte de butin", "Joue un son avec l'alerte." },
   { "rollAdvice", "Conseil aux jets de butin", "Besoin si c'est une amélioration, sinon cupidité ou passer." },
   { "instanceSummary", "Résumé en entrant en donjon", "Les améliorations boss par boss, à l'entrée d'un donjon ou d'un raid." },
-  { "dungeonWindow", "Fenêtre du donjon", "En donjon et en raid, une petite fenêtre avec les boss et le butin qui t'améliore (boss vaincus grisés)." },
+  { "dungeonWindow", "Ouvrir la fenêtre du donjon en entrant", "En donjon et en raid, une petite fenêtre avec les boss et le butin qui t'améliore (boss vaincus grisés). Décoché : elle ne s'ouvre que sur demande (/wfo donjon) ; les alertes avant un boss restent. Aussi : Maj + clic sur sa croix." },
   { "bossAlert", "Alerte avant un boss", "En ciblant un boss qui peut faire tomber une amélioration pour toi, un bandeau et un son avant le combat." },
   { "sellJunk", "Vendre les objets gris", "Chez le marchand, vend seul les objets de qualité médiocre." },
   { "autoRepair", "Réparer automatiquement", "Chez le marchand, avec les fonds de la guilde si ton rang le permet." },

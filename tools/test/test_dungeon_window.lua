@@ -109,6 +109,46 @@ ns:SetOverride(nil)
 FireEvent("ACTIVE_TALENT_GROUP_CHANGED")
 RunTimers()
 check("changement de jeu de talents : fenêtre suivie", clean(WFODungeonFrame.sub._text):find(spec0, 1, true) == 1)
+-- Réglage « Ouvrir la fenêtre du donjon en entrant » coupé : pas d'ouverture seule, donjon suivi quand même
+local function reenter() INSIDE = false; ns:UpdateDungeonWindow(); INSIDE = true; ns:UpdateDungeonWindow() end
+ns.opts.dungeonWindow = false
+reenter()
+check("réglage coupé : fenêtre pas ouverte en entrant", not WFODungeonFrame._shown)
+check("réglage coupé : donjon suivi quand même (boss vaincus, alertes)", st.parent == 2017)
+ns:UpdateDungeonWindow(true)
+check("/wfo donjon : ouverte sur demande", WFODungeonFrame._shown)
+ns:UpdateDungeonWindow()
+check("ouverte à la main : reste ouverte (changement de sous-zone)", WFODungeonFrame._shown)
+ns.opts.dungeonWindow = true
+reenter()
+check("réglage remis : ouverte en entrant", WFODungeonFrame._shown)
+-- Croix : clic simple = fermée pour cette instance, conseil la première fois ; Maj + clic = plus d'ouverture seule
+local close = WFODungeonFrame.btns[1]
+local said = {}
+local print0 = ns.Print
+ns.Print = function(m) said[#said + 1] = m end
+close:GetScript("OnClick")(close)
+check("croix : fermée, réglage gardé", not WFODungeonFrame._shown and ns.opts.dungeonWindow == true)
+check("première fermeture : comment ne plus la voir s'ouvrir seule", said[1] and said[1]:find("Maj + clic", 1, true) ~= nil)
+ns:UpdateDungeonWindow()
+check("fermée : pas rouverte dans la même instance", not WFODungeonFrame._shown)
+reenter()
+said = {}
+close:GetScript("OnClick")(close)
+check("conseil donné une seule fois", #said == 0)
+reenter()
+IsShiftKeyDown = function() return true end
+close:GetScript("OnClick")(close)
+IsShiftKeyDown = function() return false end
+check("Maj + clic sur la croix : fermée, plus d'ouverture seule en entrant", not WFODungeonFrame._shown and ns.opts.dungeonWindow == false
+  and said[1] and said[1]:find("ne s'ouvrira plus seule", 1, true) ~= nil)
+reenter()
+check("instance suivante : pas rouverte", not WFODungeonFrame._shown)
+ns.Print = print0
+ns.opts.dungeonWindow = true
+-- Noms des boss reçus après coup : jamais de réouverture forcée (Items.lua)
+check("noms des boss reçus : pas de réouverture forcée", not ns.UpdateDungeonWindow or not io.open("WowForeverOptimizer/Items.lua"):read("*a"):find("UpdateDungeonWindow, ns, true", 1, true))
+
 -- Sortie
 INSIDE = false; ns:UpdateDungeonWindow()
 check("en sortant : fenêtre fermée", not WFODungeonFrame._shown)
