@@ -152,13 +152,13 @@ local OPTION_SECTIONS = {
 }
 -- Réglages de la partie Guilde, et ceux qui valent pour toute l'addon (affichés des deux côtés)
 local GUILD_OPTIONS = { "recordShare", "autoRecipes", "cdAlert", "ahShare", "guildBankShare", "mapShare", "mapPins", "minimapGuild" }
-local COMMON_OPTIONS = { "shareErrors" }
+local COMMON_OPTIONS = { "shareErrors", "updateNotes" }
 local OPTION_ICONS = {
   tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", ahAutoScan = "Interface\\Icons\\INV_Misc_Coin_01", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
   bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
   lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
   rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", instanceSummary = "Interface\\Icons\\INV_Misc_Head_Dragon_01", dungeonWindow = "Interface\\Icons\\INV_Misc_Key_10", bossAlert = "Interface\\Icons\\Ability_Warrior_BattleShout",  cdAlert = "Interface\\Icons\\INV_Misc_PocketWatch_01", sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = "Interface\\AddOns\\WowForeverOptimizer\\Media\\logo", minimapGuild = "Interface\\Icons\\INV_Shirt_GuildTabard_01", mapShare = "Interface\\Icons\\INV_Misc_Map_01", ahShare = "Interface\\Icons\\INV_Misc_Coin_02", mapPins = "Interface\\Icons\\INV_Misc_Spyglass_02", shareErrors = "Interface\\Icons\\INV_Misc_Note_02",
-  ahTab = "Interface\\Icons\\INV_Misc_Coin_04", specMessages = "Interface\\Icons\\INV_Letter_15",
+  ahTab = "Interface\\Icons\\INV_Misc_Coin_04", specMessages = "Interface\\Icons\\INV_Letter_15", updateNotes = "Interface\\Icons\\INV_Misc_Note_02",
   recordShare = "Interface\\Icons\\INV_Misc_Book_09", guildBankShare = "Interface\\Icons\\INV_Box_02",
 }
 
@@ -2388,6 +2388,14 @@ local function build()
   f.version:SetPoint("BOTTOMLEFT", 22, 18)
   f.version:SetText("Version " .. ((C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or ""))
   f.versionPill = pill(nav); f.versionPill:SetPoint("LEFT", f.version, "RIGHT", 8, 0)
+  -- Clic sur le numéro de version : les nouveautés de cette version (WhatsNew.lua)
+  local vb = CreateFrame("Button", nil, nav); vb:SetAllPoints(f.version); f.versionButton = vb
+  vb:SetScript("OnClick", function() if ns.ShowUpdateNotes then ns:ShowUpdateNotes() end end)
+  vb:SetScript("OnEnter", function(b)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(b, "ANCHOR_TOP"); ns.TrAdd(GameTooltip, "Nouveautés de cette version"); GameTooltip:Show()
+  end)
+  vb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
   -- Pied de fenêtre : actions, profil, fermer
   local ft = CreateFrame("Frame", nil, f)

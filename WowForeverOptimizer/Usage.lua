@@ -99,7 +99,7 @@ local function build()
   end
   tinsert(UISpecialFrames, "WFOWelcomeFrame")
   local title = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge"))
-  title:SetPoint("TOP", 0, -26); title:SetText("Bienvenue dans |cff5cb0ffForever|r Optimizer")
+  title:SetPoint("TOP", 0, -26); title:SetText("Bienvenue dans |cff5cb0ffFORGEVER|r")
   local sub = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
   sub:SetPoint("TOP", title, "BOTTOM", 0, -10); sub:SetWidth(W - 80)
   sub:SetText("Que veux-tu utiliser ? Ce que tu ne choisis pas ne tourne pas du tout.\n|cff9a9a9aTu peux changer à tout moment : Réglages › Modules, ou /wfo choix.|r")

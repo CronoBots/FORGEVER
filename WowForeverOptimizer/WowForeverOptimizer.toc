@@ -50,6 +50,8 @@ Pet.lua
 Pvp.lua
 Options.lua
 Usage.lua
+UpdateNotes.lua
+WhatsNew.lua
 ApiList.lua
 Minimap.lua
 Hub.lua

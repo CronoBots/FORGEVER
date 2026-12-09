@@ -56,6 +56,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 | `/wfo guilde` | Ouvre l'espace de la guilde |
 | `/wfo hv` | Page de l'hôtel des ventes |
 | `/wfo verif` | Vérifier que le jeu fournit toutes les fonctions utilisées par l'addon (fait aussi tout seul à chaque connexion) |
+| `/wfo notes` | Les nouveautés de cette version (la fenêtre s'ouvre seule à la première connexion après une mise à jour, dans la langue de l'interface) |
 
 ## Poids des stats — d'où viennent les chiffres
 

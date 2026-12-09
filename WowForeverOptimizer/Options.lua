@@ -25,6 +25,7 @@ local LABELS = {
   { "trainerAlert", "Rappel des sorts à apprendre", "En gagnant un niveau, liste les sorts disponibles chez ton maître." },
   { "petAlert", "Rappel pour nourrir le familier", "Chasseur : prévient quand ton familier n'est pas content." },
   { "cdAlert", "Annonce des temps de recharge", "Message quand une transmutation, l'étoffe lunaire ou le tamis à sel est prêt." },
+  { "updateNotes", "Nouveautés après une mise à jour", "À la première connexion après une mise à jour, une fenêtre montre ce qui est nouveau ou modifié, dans la langue de l'interface. /wfo notes la rouvre à tout moment." },
   { "specMessages", "Messages de spé dans la discussion", "« Spé détectée… » à la connexion et quand tes talents changent d'arbre. Ta spé reste détectée, sans message." },
   { "recordShare", "Partager ta fiche avec la guilde", "Équipement, métiers, talents et recettes de tes personnages, vus par les membres qui ont l'addon. Coupé : ta fiche est retirée chez eux ; tu vois toujours les leurs." },
   { "guildBankShare", "Partager la banque de guilde", "Son contenu et son historique, lus quand tu ouvres la banque, partent aux membres qui ont l'addon. Ceux que lisent les autres te parviennent dans tous les cas." },

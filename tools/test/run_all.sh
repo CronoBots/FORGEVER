@@ -15,6 +15,9 @@ fail=0
 # Fonctions et événements du jeu utilisés : connus de l'API de Forever, ou justifiés et protégés (tools/forever_api)
 "$PY" tools/forever_api/check_api.py || fail=1
 "$PY" tools/test/check_sync_hash.py || fail=1
+# Notes de version : celles du jeu (UpdateNotes.lua) à jour, celles de CurseForge constructibles pour la version du .toc
+"$PY" tools/notes/notes.py lua --check || fail=1
+"$PY" tools/notes/notes.py release > /dev/null || fail=1
 for t in tools/test/test_*.lua; do
   out=$("$PY" tools/test/runlua.py "$t" 2>&1); rc=$?
   if [ $rc -ne 0 ] || echo "$out" | grep -q "LUA ERROR\|FAIL\|ÉCHEC\|Traceback"; then echo "ÉCHEC $t"; echo "$out" | grep -m3 "LUA ERROR\|FAIL\|ÉCHEC"; fail=1; else echo "OK    $t"; fi

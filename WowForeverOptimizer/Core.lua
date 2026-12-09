@@ -434,6 +434,7 @@ ns.DEFAULT_OPTS = {
   guildBankShare = true, -- envoyer à la guilde le contenu de la banque de guilde quand tu l'ouvres (GuildBank.lua)
   recordShare = true,    -- envoyer ta fiche à la guilde (équipement, métiers, talents…) ; coupé : elle est retirée chez les autres
   specMessages = true,   -- messages « Spé détectée… » dans la discussion (à la connexion, changement d'arbre)
+  updateNotes = true,    -- fenêtre des nouveautés à la première connexion après une mise à jour (WhatsNew.lua)
   ahAutoScan = false, -- plus utilisé : le scan de l'HV ne part que sur demande
   tooltipRank = true,    -- infobulle : rang de l'objet parmi les objets du jeu pour son emplacement     -- hôtel des ventes : prix mis à jour seuls à l'ouverture (une fois par heure au plus)
 }

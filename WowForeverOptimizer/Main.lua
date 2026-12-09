@@ -206,6 +206,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     C_Timer.After(60, function() pcall(ns.ReportPendingErrors, ns) end)
     -- Premier lancement : fenêtre de bienvenue (Tout, Mon personnage, Guilde seulement)
     C_Timer.After(6, function() pcall(ns.AskUsageMode, ns) end)
+    -- Première connexion après une mise à jour : les nouveautés (décidé avant que la bienvenue note un choix)
+    pcall(ns.CheckUpdateNotes, ns)
     pcall(ns.InitNpcNames, ns)
     pcall(ns.InitBags, ns)
     pcall(ns.InitGuildBank, ns)
@@ -322,6 +324,7 @@ local HELP = {
   "|cffffd100/wfo sacs|r : sacs et banques de tes personnages",
   "|cffffd100/wfo progression|r, |cffffd100/wfo reputation|r : onglets du guide · |cffffd100/wfo metiers|r : recettes à apprendre",
   "|cffffd100/wfo verif|r : vérifier que le jeu fournit toutes les fonctions utilisées par l'addon",
+  "|cffffd100/wfo notes|r : les nouveautés de cette version",
 }
 
 -- Aide en anglais (interface en anglais) : commandes anglaises, toutes acceptées aussi en français
@@ -357,6 +360,7 @@ local HELP_EN = {
   "|cffffd100/wfo bags|r: bags and banks of your characters",
   "|cffffd100/wfo progress|r, |cffffd100/wfo reputation|r: guide tabs · |cffffd100/wfo professions|r: recipes to learn",
   "|cffffd100/wfo check|r: check that the game provides every function the addon uses",
+  "|cffffd100/wfo notes|r: what's new in this version",
   "|cffffd100/wfo choose|r: choose which parts of the addon to load · |cffffd100/wfo errors|r: addon errors",
 }
 -- Commandes anglaises → commande interne (les commandes françaises restent valables)
@@ -553,6 +557,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowHub("wish")
   elseif cmd == "ancien" or cmd == "classic" then
     ns:ToggleMain()
+  elseif cmd == "notes" or cmd == "nouveautes" or cmd == "nouveautés" then
+    ns:ShowUpdateNotes()
   elseif cmd == "aide" or cmd == "help" then
     for _, l in ipairs(ns.LANG == "en" and HELP_EN or HELP) do ns.Print(l) end
   elseif cmd == "analyse" or cmd == "scan" then

@@ -42,7 +42,7 @@ FORGEVER reads your character and shows what to do next: which item is an upgrad
 3. On first launch, choose what to load: **All**, **My character** or **Guild only**. Change it any time in **Settings › Modules**; a part that is off does not run at all.
 4. The interface follows your game language (English or French). Change it in **Settings › Language**.
 
-Every page and tab you don't use can be hidden in **Settings › Menu pages**. Updating from a version older than 3.9.4: quit and restart the game completely (a /reload is not enough).
+After each update, a window shows what is new, in your game language (`/wfo notes` opens it again). Every page and tab you don't use can be hidden in **Settings › Menu pages**. Updating from a version older than 3.9.4: quit and restart the game completely (a /reload is not enough).
 
 ## My character
 
@@ -118,6 +118,7 @@ Your own bags and bank are never sent. Nothing leaves the game: no website, no e
 | `/wfo guild` | Guild space |
 | `/wfo ah` | Auction house page |
 | `/wfo choose` | Choose what to load |
+| `/wfo notes` | What's new in this version |
 | `/wfo help` | All commands |
 
 ## Compatibility and feedback
@@ -150,7 +151,7 @@ FORGEVER lit ton personnage et te montre quoi faire ensuite : quel objet est une
 3. Au premier lancement, choisis ce qui se charge : **Tout**, **Mon personnage** ou **Guilde seulement**. Modifiable à tout moment dans **Réglages › Modules** ; une partie coupée ne tourne pas du tout.
 4. L'interface suit la langue de ton jeu (français ou anglais) ; modifiable dans **Réglages › Langue**.
 
-Chaque page et chaque onglet dont tu ne te sers pas se masque dans **Réglages › Pages du menu**. Mise à jour depuis une version d'avant la 3.9.4 : quitte et relance complètement le jeu (un /reload ne suffit pas).
+Après chaque mise à jour, une fenêtre montre les nouveautés, dans la langue de ton jeu (`/wfo notes` la rouvre). Chaque page et chaque onglet dont tu ne te sers pas se masque dans **Réglages › Pages du menu**. Mise à jour depuis une version d'avant la 3.9.4 : quitte et relance complètement le jeu (un /reload ne suffit pas).
 
 ## Mon personnage
 
@@ -226,6 +227,7 @@ Tes sacs et ta banque ne partent jamais. Rien ne sort du jeu : aucun site, aucun
 | `/wfo guilde` | Espace guilde |
 | `/wfo hv` | Page de l'hôtel des ventes |
 | `/wfo choix` | Choisir ce qui se charge |
+| `/wfo notes` | Les nouveautés de cette version |
 | `/wfo aide` | Toutes les commandes |
 
 ## Compatibilité et contact
