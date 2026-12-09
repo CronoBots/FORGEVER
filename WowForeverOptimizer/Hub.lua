@@ -2240,18 +2240,9 @@ local function build()
   hd.line:SetPoint("BOTTOMLEFT", 0, 0); hd.line:SetPoint("BOTTOMRIGHT", 0, 0)
   hd.glow = hd:CreateTexture(nil, "ARTWORK", nil, 0); hd.glow:SetTexture(MEDIA .. "glow"); hd.glow:SetSize(120, 120); hd.glow:SetPoint("CENTER", hd, "LEFT", 48, 0)
   hd.medal = hd:CreateTexture(nil, "ARTWORK", nil, 1); hd.medal:SetTexture(MEDIA .. "medallion"); hd.medal:SetSize(56, 56); hd.medal:SetPoint("CENTER", hd, "LEFT", 48, 0)
-  hd.logo = hd:CreateTexture(nil, "ARTWORK", nil, 2); hd.logo:SetTexture("Interface\\Icons\\INV_Misc_Gear_01"); hd.logo:SetPoint("CENTER", hd.medal, "CENTER")
-  local masked = false
-  if hd.CreateMaskTexture then
-    local ok, m = pcall(hd.CreateMaskTexture, hd)
-    if ok and m and hd.logo.AddMaskTexture then
-      m:SetTexture(MEDIA .. "circle", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-      m:SetAllPoints(hd.logo)
-      hd.logo:AddMaskTexture(m)
-      masked = true
-    end
-  end
-  if masked then hd.logo:SetSize(42, 42) else hd.logo:SetSize(30, 30); hd.logo:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+  -- Côté « Mon personnage » : le médaillon FORGEVER (Media\logo_big.tga, 128 × 128) à la place du cadre
+  hd.logo = hd:CreateTexture(nil, "ARTWORK", nil, 2); hd.logo:SetTexture(MEDIA .. "logo_big"); hd.logo:SetSize(66, 66)
+  hd.logo:SetPoint("CENTER", hd.medal, "CENTER")
   -- Côté guilde : le tabard de la guilde à la place du logo (fond rond à sa couleur, emblème par-dessus)
   hd.tabBg = hd:CreateTexture(nil, "ARTWORK", nil, 2); hd.tabBg:SetTexture(MEDIA .. "circle"); hd.tabBg:SetSize(42, 42)
   hd.tabBg:SetPoint("CENTER", hd.medal, "CENTER"); hd.tabBg:Hide()
@@ -2551,9 +2542,9 @@ function ns._UpdateBrand()
       hd.emblem:SetTexture("Interface\\Icons\\INV_Shirt_GuildTabard_01"); hd.emblem:SetTexCoord(0.08, 0.92, 0.08, 0.92)
       hd.emblem:SetVertexColor(1, 1, 1)
     end
-    hd.tabBg:Show(); hd.emblem:Show(); hd.logo:Hide()
+    hd.medal:Show(); hd.tabBg:Show(); hd.emblem:Show(); hd.logo:Hide()
   elseif hd.emblem then
-    hd.tabBg:Hide(); hd.emblem:Hide(); hd.logo:Show()
+    hd.medal:Hide(); hd.tabBg:Hide(); hd.emblem:Hide(); hd.logo:Show()
   end
 end
 local function applySkin()

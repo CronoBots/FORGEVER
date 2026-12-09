@@ -16,6 +16,62 @@ ns.CD_ITEMS = {
 
 local function now() return time() end
 
+-- Métier sans lequel un temps de recharge connu n'existe pas (transmutation : alchimie, étoffe lunaire : couture,
+-- tamis à sel : travail du cuir). Sert à écarter les restes d'avant les clés au nom complet : les personnages d'un
+-- même joueur qui ont le même prénom (« Orizine Taal », « Orizine Morka »…) partageaient une seule clé, et le premier
+-- reconnecté a hérité des temps de recharge des autres (un chasseur mineur avec le tamis à sel d'un autre, « prêt »).
+local NEED = { tr = "alch", moon = "tail", salt = "lw" }
+local PROF = { ["Alchimie"] = "alch", Alchemy = "alch", ["Couture"] = "tail", Tailoring = "tail",
+  ["Travail du cuir"] = "lw", Leatherworking = "lw", ["Forge"] = "bs", Blacksmithing = "bs",
+  ["Enchantement"] = "ench", Enchanting = "ench", ["Ingénierie"] = "eng", Engineering = "eng",
+  ["Herboristerie"] = "herb", Herbalism = "herb", ["Minage"] = "mine", Mining = "mine", ["Dépeçage"] = "skin", Skinning = "skin",
+  ["Calligraphie"] = "insc", Inscription = "insc", ["Joaillerie"] = "jc", Jewelcrafting = "jc",
+  ["Cuisine"] = "cook", Cooking = "cook", ["Secourisme"] = "fa", ["First Aid"] = "fa", ["Pêche"] = "fish", Fishing = "fish" }
+-- Autres recettes à temps de recharge (lues dans la fenêtre de métier, clé « s » + sort) : leur métier d'après les
+-- recettes connues de l'addon (RecipesData.lua, rangées par ligne de compétence du jeu)
+local SKILL = { [171] = "alch", [197] = "tail", [165] = "lw", [164] = "bs", [333] = "ench", [202] = "eng", [182] = "herb",
+  [186] = "mine", [393] = "skin", [773] = "insc", [755] = "jc", [185] = "cook", [129] = "fa", [356] = "fish" }
+local recipeSkill
+local function needOf(key)
+  if NEED[key] then return NEED[key] end
+  local sid = tonumber(tostring(key):match("^s(%d+)$"))
+  if not sid then return nil end
+  if not recipeSkill then
+    recipeSkill = {}
+    for line, list in pairs(ns.RECIPES or {}) do
+      if SKILL[line] and type(list) == "table" then
+        for _, row in ipairs(list) do
+          local id = type(row) == "string" and tonumber(row:match("^(%d+)"))
+          if id then recipeSkill[id] = SKILL[line] end
+        end
+      end
+    end
+  end
+  return recipeSkill[sid]
+end
+-- false seulement si les métiers du personnage sont connus (au moins un nom reconnu) et qu'aucun ne convient ;
+-- métiers inconnus ou temps de recharge dont le métier n'est pas connu : true
+function ns.CooldownFits(key, profs)
+  if type(profs) ~= "table" then return true end
+  local need = needOf(key)
+  if not need then return true end
+  local known = false
+  for _, p in ipairs(profs) do
+    local k = type(p) == "table" and PROF[p.n]
+    if k == need then return true end
+    if k then known = true end
+  end
+  return not known
+end
+
+-- Métiers d'un de tes personnages (« Prénom Nom-Royaume » → sa fiche de guilde « Prénom Nom »)
+local function ownProfs(key)
+  local chars = ns.db and ns.db.gchars
+  local name = tostring(key or ""):match("^(.-)%-[^%-]*$") or tostring(key or "")
+  local r = type(chars) == "table" and chars[name]
+  return type(r) == "table" and r.profs or nil
+end
+
 -- Temps restant à partir du départ et de la durée donnés par le jeu. Une recharge commencée avant le dernier
 -- redémarrage de l'ordinateur a un départ « dans le futur » : l'horloge du jeu (en millièmes de seconde, sur
 -- 32 bits) a fait le tour, soit 49,7 jours d'écart. On le retire, et une valeur encore aberrante est ignorée.
@@ -88,8 +144,12 @@ end
 function ns:ReadCooldowns()
   if not (self.db and self.charKey) then return end
   local s = store()
-  -- Échéances aberrantes notées par une version précédente (plus de 30 jours) : oubliées, relues ci-dessous
-  for k, c in pairs(s) do if type(c) == "table" and (c.e or 0) > now() + MAX_CD then s[k] = nil end end
+  -- Échéances aberrantes notées par une version précédente (plus de 30 jours) : oubliées, relues ci-dessous ;
+  -- temps de recharge d'un métier que ce personnage n'a pas (hérité d'un autre personnage) : oublié
+  local profs = ownProfs(self.charKey)
+  for k, c in pairs(s) do
+    if type(c) == "table" and ((c.e or 0) > now() + MAX_CD or not ns.CooldownFits(k, profs)) then s[k] = nil end
+  end
   for _, c in ipairs(ns.CD_SPELLS) do
     local known
     for _, id in ipairs(c.spells) do if knows(id) then known = id; break end end
@@ -218,10 +278,13 @@ function ns:AllCooldowns()
     local f = first(char)
     -- Clé au nom complet (« Drakotan Hurlesang- ») : ce nom ; ancienne clé au prénom seul : le nom complet de tes fiches
     local name = tostring(char):find(" ", 1, true) and short(char) or (full[f] or f)
+    local profs = ownProfs(char)
     for key, c in pairs(list) do
-      rows[#rows + 1] = { who = name, mine = true, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
-      seen[name .. key] = true
-      seen[f .. key] = true
+      if ns.CooldownFits(key, profs) then
+        rows[#rows + 1] = { who = name, mine = true, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
+        seen[name .. key] = true
+        seen[f .. key] = true
+      end
     end
   end
   -- Tes personnages vus dans la guilde ne sont comptés qu'une fois ; un autre joueur qui a le même prénom qu'un de
@@ -230,7 +293,8 @@ function ns:AllCooldowns()
     local who = short(name)
     local mineChar = self.IsMyCharName and self:IsMyCharName(name, m.class)
     for key, c in pairs(m.cds or {}) do
-      if not seen[who .. key] and not (mineChar and seen[first(name) .. key]) then
+      -- Fiche d'une version précédente : un temps de recharge d'un métier que ce personnage n'a pas n'est pas montré
+      if not seen[who .. key] and not (mineChar and seen[first(name) .. key]) and ns.CooldownFits(key, m.profs) then
         rows[#rows + 1] = { who = who, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
       end
     end

@@ -7,7 +7,7 @@ local ADDON, ns = ...
 -- Guilde : clic = espace guilde, clic droit = réglages.
 
 local RADIUS_PAD = 10
--- Logo de l'addon : Media\logo.tga, 64 × 64, rond (fond transparent)
+-- Logo de l'addon : Media\logo.tga, 64 × 64, médaillon FORGEVER (fond transparent) ; logo_big.tga (128) pour l'en-tête
 ns.LOGO = "Interface\\AddOns\\WowForeverOptimizer\\Media\\logo"
 ns.GUILD_ICON = "Interface\\Icons\\INV_Shirt_GuildTabard_01"
 
