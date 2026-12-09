@@ -14,7 +14,7 @@ Two modules in one addon: optimize your character (gear, talents, dungeons, prof
 
 ## Description
 
-# Forever Optimizer: Character & Guild
+# Forever Optimizer
 
 The all-in-one companion for World of Warcraft: Forever — gear, talents, auction house, professions, dungeons, attunements, PvP and guild, in one window.
 
