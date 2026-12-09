@@ -1,6 +1,10 @@
--- Membres de la guilde : bouton « Masquer hors ligne » (choix gardé) ; un joueur reste visible si l'un de ses
--- personnages est connecté
+-- Membres de la guilde : « Tous » / « En ligne » (choix gardé) ; un joueur reste visible si l'un de ses
+-- personnages est connecté. Une seule liste (avec et sans l'addon mêlés), logo de l'addon à côté du nom ;
+-- cases à cocher « Rerolls » et « En ligne en premier » ; tri tout à droite, en liste déroulante
 dofile("tools/test/wowmock.lua")
+-- (dernier point d'ancrage gardé : position du bouton de tri)
+local setPoint = MockFrame.SetPoint
+MockFrame.SetPoint = function(self, ...) rawset(self, "_lastPoint", { ... }); if type(setPoint) == "function" then return setPoint(self, ...) end end
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 CLOCK = 1000
 function GetTime() return CLOCK end
@@ -30,6 +34,13 @@ end
 local function btn(label)
   for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text:GetText() == label then return b end end
 end
+-- Bouton dont le texte (case à cocher comprise) se termine par ce libellé
+local function btnEnd(label)
+  for _, b in ipairs(hub.toolButtons) do
+    local t = b:IsShown() and b.text:GetText() or ""
+    if t:sub(-#label) == label then return b end
+  end
+end
 
 ns:ShowHub("guild")
 hub = WFOHubFrame
@@ -37,15 +48,38 @@ hub.gtab = "members"
 ns:ShowHub("guild")
 local all = names()
 check("par défaut : membres hors ligne affichés", all.Dormeur and all.Sansaddon and all.Thrallia)
-local b = btn("Masquer hors ligne")
-check("bouton « Masquer hors ligne » dans la barre, pas actif", b ~= nil and not b.active)
+check("« Tous » choisi, « En ligne » à côté", btn("Tous") and btn("Tous").active and btn("En ligne") and not btn("En ligne").active
+  and btn("Tous").style == "seg")
+local list = ns._GuildTabList("members")
+local heads, marked, unmarked = 0, {}, {}
+for _, r in ipairs(list) do
+  if r.header then heads = heads + 1 end
+  if r.title and not r.indent then if r.mark then marked[r.title] = true else unmarked[r.title] = true end end
+end
+check("une seule liste : pas de blocs « Avec l'addon » / « Sans l'addon »", heads == 0)
+check("logo de l'addon à côté du nom des membres qui l'ont, pas des autres", marked.Mox and marked.Dormeur and unmarked.Sansaddon
+  and not marked.Sansaddon)
+print("  sous-titre :", hub.pageSub:GetText())
+check("sous-titre : en ligne, avec l'addon", hub.pageSub:GetText():find("en ligne sur", 1, true) ~= nil
+  and hub.pageSub:GetText():find("avec l'addon", 1, true) ~= nil)
+local alts, first = btnEnd("Rerolls"), btnEnd("En ligne en premier")
+check("cases à cocher « Rerolls » et « En ligne en premier », décochées", alts and first and alts.text:GetText():find("CheckBox%-Up")
+  and first.text:GetText():find("CheckBox%-Up"))
+alts:GetScript("OnClick")(alts)
+check("clic sur « Rerolls » : cochée", ns.db.gShowAlts == true and btnEnd("Rerolls").text:GetText():find("CheckBox%-Check") ~= nil)
+btnEnd("Rerolls"):GetScript("OnClick")(btnEnd("Rerolls"))
+local sort = btn("Trier par : iLvl")
+local p = sort and rawget(sort, "_lastPoint")
+check("tri tout à droite de la barre", sort ~= nil and (p ~= nil and p[1] == "RIGHT"))
+local b = btn("En ligne")
 b:GetScript("OnClick")(b)
-check("clic : choix gardé, bouton actif", ns.db.gHideOffline == true and btn("Masquer hors ligne").active)
+check("clic sur « En ligne » : choix gardé, bouton actif", ns.db.gHideOffline == true and btn("En ligne").active and not btn("Tous").active)
+check("« En ligne en premier » masqué quand seuls les membres en ligne sont affichés", btnEnd("En ligne en premier") == nil)
 local on = names()
 check("hors ligne cachés (avec et sans l'addon)", not on.Dormeur and not on.Sansaddon and not on.Petithrall)
 check("en ligne toujours là", on.Thrallia and on.Drakotan)
 check("joueur dont un reroll est connecté : visible (Mox, reroll de Glaras)", on.Mox == true)
-btn("Masquer hors ligne"):GetScript("OnClick")(btn("Masquer hors ligne"))
-check("nouveau clic : tout le monde revient", names().Dormeur and not ns.db.gHideOffline)
+btn("Tous"):GetScript("OnClick")(btn("Tous"))
+check("« Tous » : tout le monde revient", names().Dormeur and not ns.db.gHideOffline)
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("HORS LIGNE OK") end

@@ -14,6 +14,12 @@ local LEVEL_BANDS = { { 60, 999, "Niveau 60" }, { 50, 59, "Niveaux 50 à 59" }, 
   { 20, 39, "Niveaux 20 à 39" }, { 1, 19, "Niveaux 1 à 19" } }
 local CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 local SORTS = { { "ilvl", "iLvl" }, { "level", "niveau" }, { "rank", "rang" }, { "name", "nom" } }
+-- Logo de l'addon, à côté du nom des membres qui l'ont
+local ADDON_MARK = "Interface\\AddOns\\WowForeverOptimizer\\Media\\logo"
+-- Case à cocher dans le texte d'un bouton
+local function checkBox(on)
+  return on and "|TInterface\\Buttons\\UI-CheckBox-Check:18:18:0:0|t " or "|TInterface\\Buttons\\UI-CheckBox-Up:18:18:0:0|t "
+end
 local RACE_NAMES = { Human = "Humain", Dwarf = "Nain", NightElf = "Elfe de la nuit", Gnome = "Gnome", Orc = "Orc",
   Scourge = "Mort-vivant", Tauren = "Tauren", Troll = "Troll" }
 local function bandOf(level)
@@ -49,7 +55,7 @@ local function guildEmpty()
   return "La liste de la guilde n'est pas encore chargée : ouvre une fois la fenêtre de guilde du jeu (touche J)."
 end
 local function memberSort(a, b)
-  -- En ligne d'abord : seulement si le joueur le demande (bouton « En ligne d'abord »)
+  -- En ligne en premier : seulement si c'est demandé (case « En ligne en premier »)
   if ns.db and ns.db.gOnlineFirst and (a._on and 1 or 0) ~= (b._on and 1 or 0) then return a._on and true or false end
   local k = hub.gSort
   if k == "name" then return a._name < b._name end
@@ -667,13 +673,13 @@ GUILD_TABS.members = function()
         _parts = parts, _profs = profs, _old = old and pver or nil,
         sub = "",
         right = hr.ilvl and string.format("iLvl %.1f", hr.ilvl) or "—", right2 = hrr.rank or rr.rank or "",
-        rightColor = hr.ilvl and "accent" or nil, right2Strong = true,
+        rightColor = hr.ilvl and "accent" or nil, right2Strong = true, mark = ADDON_MARK,
         online = online, offline = not online,
         pct = hr.pct, onClick = function() openSheet(head) end,
         _name = ns.ShortName(head), _ilvl = hr.ilvl or 0, _lvl = hr.level or 0, _rank = rr.rankIndex or 99, _on = online,
       }
       -- (un « nil » au milieu de la liste coupait ipairs : la version ne s'affichait pas sans note)
-      local tip = { "Rôle : " .. (ns.ROLES[hr.role or "D"] or ""), "Avancement de l'équipement : " .. string.format("%.0f %%", hr.pct or 0) }
+      local tip = { "|T" .. ADDON_MARK .. ":14:14|t A l'addon", "Rôle : " .. (ns.ROLES[hr.role or "D"] or ""), "Avancement de l'équipement : " .. string.format("%.0f %%", hr.pct or 0) }
       if r.note and r.note ~= "" then tip[#tip + 1] = "Note : " .. r.note end
       tip[#tip + 1] = "Version de l'addon : " .. (pver or "?") .. (old and (" (la plus récente : " .. latest .. ")") or "")
       tip[#tip + 1] = "Clic : sa fiche (équipement, métiers, JcJ, harmonisations)"
@@ -692,7 +698,7 @@ GUILD_TABS.members = function()
         for _, n in ipairs(others) do names[#names + 1] = ns.ShortName(n) .. (n == p.main and " (principal)" or "") end
         -- Nombre de rerolls (le principal, déjà nommé par « reroll de … », n'est pas compté)
         nAlts = #others - (head ~= p.main and 1 or 0)
-        table.insert(row.tipLines, #row.tipLines, "Autres personnages : " .. table.concat(names, ", ") .. " (bouton « Afficher les rerolls »)")
+        table.insert(row.tipLines, #row.tipLines, "Autres personnages : " .. table.concat(names, ", ") .. " (case « Rerolls » pour les afficher)")
         others = {}
       end
       for _, n in ipairs(others) do
@@ -713,18 +719,8 @@ GUILD_TABS.members = function()
       list[#list + 1] = row
     end
   end
-  table.sort(list, memberSort)
-  -- Rerolls insérés sous leur principal, après le tri
-  do
-    local out = {}
-    for _, row in ipairs(list) do
-      out[#out + 1] = row
-      for _, a in ipairs(row._alts or {}) do out[#out + 1] = a end
-    end
-    list = out
-  end
-  local without = {}
-  local nOn = 0
+  -- Membres sans l'addon (liste du jeu), dans la même liste
+  local nAddon = #list
   local gameProfs = (ns:GuildDB() or {}).gameProfs or {}
   for name, r in pairs(roster) do
     local q = hub.query and ns.Fold(hub.query) or ""
@@ -739,30 +735,36 @@ GUILD_TABS.members = function()
       local wparts = {}
       wparts[#wparts + 1] = "Niv " .. (r.level or "?") .. " · " .. className(r.class)
       if #gp > 0 then wparts[#wparts + 1] = table.concat(gp, ", ") end
-      without[#without + 1] = { title = ns.ShortName(name), titleColor = classColor(r.class), icon = classIcon(r.class),
+      list[#list + 1] = { title = ns.ShortName(name), titleColor = classColor(r.class), icon = classIcon(r.class),
         sub = table.concat(wparts, " · "),
         right = "—", right2 = r.rank or "", right2Strong = true, online = r.online and true or false, offline = not r.online,
-        onClick = function() openSheet(name) end,
+        onClick = function() openSheet(name) end, tipLines = { "N'a pas l'addon", "Clic : sa fiche" },
         _name = ns.ShortName(name), _ilvl = -1, _lvl = r.level or 0, _rank = r.rankIndex or 99, _on = r.online and true or false }
     end
   end
-  table.sort(without, memberSort)
-  -- Deux blocs : avec l'addon, puis sans ; chacun « en ligne d'abord » avec un titre
-  local withAddon = list
-  list = {}
-  for _, x in ipairs(withAddon) do if x._on then nOn = nOn + 1 end end
-  -- Versions en service, de la plus récente à la plus ancienne (« 3.9.2 : 5 · 3.9.1 : 2 »)
+  table.sort(list, memberSort)
+  local nShown, nOn = #list, 0
+  for _, x in ipairs(list) do if x._on then nOn = nOn + 1 end end
+  -- Rerolls insérés sous leur principal, après le tri
+  do
+    local out = {}
+    for _, row in ipairs(list) do
+      out[#out + 1] = row
+      for _, a in ipairs(row._alts or {}) do out[#out + 1] = a end
+    end
+    list = out
+  end
+  -- Sous-titre : combien en ligne, combien avec l'addon (son logo à côté du nom), versions en service
   local vers = {}
   for v, n in pairs(verCount) do vers[#vers + 1] = { v = v, n = n } end
   table.sort(vers, function(a, b) if a.v == b.v then return false end return verNewer(a.v, b.v) end)
   local vtxt = {}
   for _, x in ipairs(vers) do vtxt[#vtxt + 1] = x.v .. " : " .. x.n end
-  if #withAddon > 0 then list[#list + 1] = { header = string.format("Avec l'addon · %d en ligne", nOn) .. (#vtxt > 1 and (" · versions " .. table.concat(vtxt, ", ")) or ""), count = (function() local n = 0; for _, x in ipairs(withAddon) do if not x.indent then n = n + 1 end end; return n end)() } end
-  for _, x in ipairs(withAddon) do list[#list + 1] = x end
-  local wOn = 0
-  for _, x in ipairs(without) do if x._on then wOn = wOn + 1 end end
-  if #without > 0 then list[#list + 1] = { header = string.format("Sans l'addon · %d en ligne", wOn), count = #without } end
-  for _, x in ipairs(without) do list[#list + 1] = x end
+  if nShown > 0 then
+    hub.pageSub:SetText(string.format("%d en ligne%s · |T%s:14:14|t %d avec l'addon%s. Clic : sa fiche.", nOn,
+      onlineOnly and "" or (" sur " .. nShown), ADDON_MARK, nAddon,
+      #vtxt > 1 and (" (versions " .. table.concat(vtxt, ", ") .. ")") or ""))
+  end
   if hub.gFilter then
     local n = 0
     for _, x in ipairs(list) do if not x.header and not x.indent then n = n + 1 end end
@@ -1968,26 +1970,39 @@ PAGE_FUNCS.guild = function()
       hub.gBack = nil
       resetScroll(); ns:ShowHub("guild") end)
   elseif tab == "members" then
+    -- À gauche, qui afficher : « Tous » ou « En ligne » (choix gardé) ; puis deux cases à cocher : les rerolls sous
+    -- leur joueur, et « En ligne en premier » (seulement avec « Tous ») ; tout à droite, le tri (liste déroulante)
+    local hide = ns.db and ns.db.gHideOffline and true or false
+    toolButton(x + 1, "Tous", 50, function() ns.db.gHideOffline = false; resetScroll(); ns:ShowHub("guild") end, not hide, "seg")
+    toolButton(x + 2, "En ligne", 70, function() ns.db.gHideOffline = true; resetScroll(); ns:ShowHub("guild") end, hide, "seg")
+    local showAlts = ns.db and ns.db.gShowAlts and true or false
+    toolButton(x + 3, checkBox(showAlts) .. "Rerolls", 90, function()
+      ns.db.gShowAlts = not ns.db.gShowAlts; ns:ShowHub("guild") end, nil, "ghost")
+    local n = x + 3
+    if not hide then
+      n = n + 1
+      toolButton(n, checkBox(ns.db and ns.db.gOnlineFirst) .. "En ligne en premier", 150, function()
+        ns.db.gOnlineFirst = not ns.db.gOnlineFirst; ns:ShowHub("guild") end, nil, "ghost")
+    end
+    if hub.gFilter then
+      n = n + 1
+      toolButton(n, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
+    end
     local label = "iLvl"
     for _, s in ipairs(SORTS) do if s[1] == hub.gSort then label = s[2] end end
-    toolButton(x + 1, "Tri : " .. label, 80, function()
-      local idx = 1
-      for i, s in ipairs(SORTS) do if s[1] == hub.gSort then idx = i end end
-      hub.gSort = SORTS[idx % #SORTS + 1][1]
-      ns:ShowHub("guild")
+    local sb = toolButton(n + 1, "Trier par : " .. label, 120, function(self)
+      local entries = {}
+      for _, s in ipairs(SORTS) do entries[#entries + 1] = { s[1], ns.CapFirst(s[2]) } end
+      if ns._OpenChoiceMenu then
+        ns._OpenChoiceMenu(self, entries, function(v) hub.gSort = v; ns:ShowHub("guild") end)
+      else
+        local idx = 1
+        for i, s in ipairs(SORTS) do if s[1] == hub.gSort then idx = i end end
+        hub.gSort = SORTS[idx % #SORTS + 1][1]
+        ns:ShowHub("guild")
+      end
     end)
-    -- Autres personnages des joueurs (rerolls) : masqués par défaut, le nombre reste sur la ligne du joueur
-    local showAlts = ns.db and ns.db.gShowAlts
-    toolButton(x + 2, "Afficher les rerolls", 130, function()
-      ns.db.gShowAlts = not ns.db.gShowAlts; ns:ShowHub("guild") end, showAlts and true or false)
-    toolButton(x + 3, "En ligne d'abord", 120, function()
-      ns.db.gOnlineFirst = not ns.db.gOnlineFirst; ns:ShowHub("guild") end, ns.db and ns.db.gOnlineFirst and true or false)
-    -- Membres hors ligne cachés (le choix est gardé)
-    toolButton(x + 4, "Masquer hors ligne", 130, function()
-      ns.db.gHideOffline = not ns.db.gHideOffline; resetScroll(); ns:ShowHub("guild") end, ns.db and ns.db.gHideOffline and true or false)
-    if hub.gFilter then
-      toolButton(x + 5, "× " .. filterLabel(hub.gFilter), 90, function() hub.gFilter = false; resetScroll(); ns:ShowHub("guild") end)
-    end
+    sb:ClearAllPoints(); sb:SetPoint("RIGHT", hub.toolbar, "RIGHT", -8, 0)
   elseif tab == "crafts" and hub.gCraftView == "cd" then
     -- (cooldowns : pas de barre d'outils, chaque fabrication se replie d'un clic)
   elseif tab == "crafts" and not hub.gRecipes then
@@ -2078,7 +2093,7 @@ PAGE_FUNCS.guild = function()
   if tab == "me" then
     hub.pageSub:SetText("Ta fiche partagée avec la guilde. Ton rôle suit ta spé principale (MS). Ton personnage principal est choisi seul : le premier arrivé au niveau 60.")
   else
-    hub.pageSub:SetText(({ members = "Un membre par ligne, sous le personnage qu'il joue (principal ou reroll). Point vert : en ligne. Clic : sa fiche.",
+    hub.pageSub:SetText(({ members = "Un membre par ligne, sous le personnage joué. Point vert : en ligne. Logo de l'addon : membre qui l'a. Clic : sa fiche.",
       events = hub.gEvView == "avail" and "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : membres disponibles et rôles."
         or "Clic sur une sortie pour t'inscrire : Présent → Peut-être → Absent. Survol : qui vient.",
       specs = "Spécialisation de combat de chaque personnage (fiches de l'addon). Clic sur une spécialisation : ses personnages, en ligne d'abord.",

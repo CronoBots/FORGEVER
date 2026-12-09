@@ -198,6 +198,7 @@ local function openChoiceMenu(anchor, entries, onPick)
   choiceMenu:Show()
 end
 ns._CloseChoiceMenu = function() if choiceMenu then choiceMenu:Hide() end end
+ns._OpenChoiceMenu = openChoiceMenu -- (tri des membres de la guilde)
 
 -- Choix de l'emplacement (page Améliorations) : petite liste déroulante sous le bouton
 local GROUP_LABEL = { head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",

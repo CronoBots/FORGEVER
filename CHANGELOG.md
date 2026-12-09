@@ -11,6 +11,7 @@
 - **Menus déroulants.** Le choix de la spé ou de l'emplacement se referme d'un clic ailleurs, avec Échap et à la fermeture de la fenêtre : ouvert sans rien choisir, il restait affiché par-dessus le jeu. Il prend aussi la largeur de son plus long choix.
 - **Guilde : pastille sur « Cooldown ».** Le menu de la guilde affiche à côté de « Cooldown » le nombre de temps de recharge prêts chez les artisans avec l'addon (transmutations, étoffes, tamis à sel…), le même compte que la page.
 - **Banque de guilde : « Contenu » et « Historique » seulement.** L'historique est séparé en deux parties, « Dépôts » et « Retraits » (objets, or, réparations), avec leur nombre. Le contenu indique toujours, sous le titre, la date et l'heure de la dernière mise à jour et le membre qui l'a faite. La vue « Par membre » est retirée.
+- **Guilde › Membres : une seule liste, barre plus claire.** Les membres avec et sans l'addon ne sont plus séparés : le logo de l'addon s'affiche à côté du nom de ceux qui l'ont. À gauche, « Tous » ou « En ligne » ; deux cases à cocher, « Rerolls » et « En ligne en premier » ; le tri est tout à droite, en liste déroulante (iLvl, niveau, rang, nom). Le sous-titre donne le nombre de membres en ligne et avec l'addon.
 
 ## 3.9.4
 - **Important : après cette mise à jour, quitte et relance complètement le jeu (un /reload ne suffit pas : la liste des fichiers de l'addon a changé).**

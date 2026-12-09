@@ -13,6 +13,7 @@ The French changelog (CHANGELOG.md) has the full details. Each version published
 - **Drop-down menus.** The spec or slot choice closes with a click elsewhere, with Escape and when the window closes: opened without picking anything, it stayed on screen over the game. It also widens to fit its longest choice.
 - **Guild: badge on "Cooldown".** The guild menu shows next to "Cooldown" how many crafting cooldowns are ready among members with the addon (transmutes, cloths, salt shaker…), the same count as the page.
 - **Guild bank: just "Contents" and "History".** The history is split in two parts, "Deposits" and "Withdrawals" (items, gold, repairs), with their count. The contents always show, under the title, the date and time of the last update and the member who made it. The "By member" view is removed.
+- **Guild › Members: one list, clearer bar.** Members with and without the addon are no longer separated: the addon logo shows next to the name of those who have it. On the left, "All" or "Online"; two check boxes, "Alts" and "Online first"; the sort is on the far right, as a drop-down (iLvl, level, rank, name). The subtitle gives how many members are online and have the addon.
 
 ## 3.9.4
 - **Important: after this update, fully exit and restart the game (a /reload is not enough: the addon's file list changed).**

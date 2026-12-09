@@ -993,6 +993,8 @@ local function makeRow(parent)
   r.bar:SetPoint("BOTTOMLEFT", r.iconBorder, "BOTTOMRIGHT", 10, -4)
   r.star = r:CreateTexture(nil, "OVERLAY"); r.star:SetTexture(MEDIA .. "circle"); r.star:SetSize(9, 9)
   r.star:SetPoint("TOPLEFT", r.iconBorder, "TOPLEFT", -3, 3); r.star:Hide()
+  -- Signe juste après le nom (« mark » : ex. logo de l'addon à côté d'un membre qui l'a)
+  r.mark = r:CreateTexture(nil, "OVERLAY"); r.mark:SetSize(14, 14); r.mark:Hide()
   -- Pastille « en ligne » : point vert cerclé de sombre, en bas à droite de l'icône
   r.dotRing = r:CreateTexture(nil, "OVERLAY", nil, 1); r.dotRing:SetTexture("Interface\\COMMON\\Indicator-Gray"); r.dotRing:SetSize(16, 16)
   r.dotRing:SetPoint("CENTER", r.iconBorder, "BOTTOMRIGHT", -2, 2); r.dotRing:SetVertexColor(0, 0, 0, 0.9); r.dotRing:Hide()
@@ -1039,7 +1041,7 @@ local function fillRow(r, d)
   if isHead then
     r.head:SetText(d.header); r.head:SetTextColor(rgb(accent())); r.head:Show()
     r.headCount:SetText(d.count and tostring(d.count) or ""); r.headCount:SetTextColor(rgb(s.muted)); r.headCount:Show()
-    r.bar:Hide(); r.star:Hide(); r.switch:Hide()
+    r.bar:Hide(); r.star:Hide(); r.switch:Hide(); if r.mark then r.mark:Hide() end
     r:EnableMouse(false)
     paintRow(r)
     r:Show()
@@ -1089,6 +1091,16 @@ local function fillRow(r, d)
   end
   r.name:SetPoint("RIGHT", r, "RIGHT", -inset(r.right), 0)
   r.sub:SetPoint("RIGHT", r, "RIGHT", -inset(r.right2), 0)
+  if r.mark then
+    if d.mark then
+      local nw, maxW = r.name:GetStringWidth(), r.name:GetWidth()
+      nw = ns.isNum(nw) and nw or 0
+      if ns.isNum(maxW) and maxW > 0 then nw = math.min(nw, maxW) end
+      r.mark:SetTexture(d.mark)
+      r.mark:ClearAllPoints(); r.mark:SetPoint("LEFT", r.name, "LEFT", nw + 6, 0)
+      r.mark:Show()
+    else r.mark:Hide() end
+  end
   if d.pct and d.pct > 0 then
     r.bar:SetWidth(math.max(2, math.min(1, d.pct / 100) * math.max(10, w - 190)))
     local bc = d.barColor
