@@ -73,152 +73,107 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Terrasse du Façonneur.** Les récompenses de ses quêtes sont pour les deux camps.
 
 ## 3.9.3
-- **Important : après cette mise à jour, quitte et relance complètement le jeu (un /reload ne suffit pas : des fichiers ont été ajoutés, dont le nouveau module « Forever Optimizer · English »).**
-- **Règles de Blizzard respectées** : l'addon ne pose plus de marqueur (crâne) sur les monstres, et n'ouvre plus jamais une fenêtre de métier tout seul ; ces deux actions sont réservées au joueur depuis la mise à jour Midnight (warcraft.wiki.gg : SetRaidTarget, C_TradeSkillUI.OpenTradeSkill). Tes recettes sont lues quand tu ouvres toi-même ta fenêtre de métier, et un rappel indique celles qui restent à ouvrir. Le réglage « Marquer les rares » disparaît.
-- **Raids de Forever** : ouverture le 10 décembre à 0 h 01 (heure de Paris), à la minute près, au lieu du 9 décembre à minuit ; nom officiel « Profondeurs des Saisons » (annonce de Blizzard, news.blizzard.com).
-- **Talents : deux vues, « Mes talents » et « Talents conseillés », en lecture seule.** « Mes talents » montre tes talents appris (doré au rang maximum, vert en cours), les points qui te restent à placer dans la fenêtre des talents du jeu et le prochain point conseillé. « Talents conseillés » dessine le build ForeverDB dans les arbres, comparé à tes talents (vert : à prendre, rouge : en trop), avec un menu pour choisir le build quand il y en a plusieurs ; l'infobulle d'un talent dit pourquoi il est pris et à quel niveau. Le build suivi par défaut est celui qui correspond le mieux à tes talents du moment (par exemple Maîtrise des bêtes · raid 31/20/0, 100 % en place), et plus le premier de la liste. Plus de plan à remplir à la main en cliquant sur les talents, ni de boutons « Copier mes talents », « Effacer le plan », « Suivre ce build » ou « Ordre des points ».
-- **Ta spé, bien en vue et facile à changer**. En haut de la fenêtre, à côté de ton nom, un bouton montre ta spé (« Maîtrise des bêtes · auto ») ; un clic ouvre le menu des spés : « Automatique — d'après tes talents (31/20/0) » en tête, puis les spés de ta classe et leurs variantes (Survie à distance ou en mêlée, Farouche chat ou ours…), celles de l'arbre de tes talents marquées « tes talents ». Le Tableau de bord le dit aussi (« Spé : Maîtrise des bêtes, détectée d'après tes talents (31/20/0) ») avec un bouton « Changer de spé ». Une spé choisie à la main tient, même d'un autre arbre que tes talents, jusqu'à ce que tes talents changent d'arbre. Guerrier Fureur : « deux mains » ou « deux armes » suit l'arme que tu portes. Un arbre qui se joue de plusieurs façons est signalé une fois dans la discussion. À la connexion, la spé annoncée attend que le jeu ait lu tes talents (elle pouvait être fausse quelques secondes, puis rester en mémoire). `/wfo spec` reste disponible.
-- **Équipement : une seule vue**, le personnage en entier dans son cadre avec le détail de la pièce choisie à droite. La vue armurerie large (noms autour du personnage) est retirée : le jeu y grossissait le personnage, coupé en haut et en bas. Les pièces sont un peu plus écartées du personnage, le cadre et le panneau de droite sont alignés (même hauteur, sans trait qui passe derrière), et la vue de départ revient à chaque réouverture, même après un zoom à la molette. Sans pièce choisie, le panneau de droite résume l'équipement : enchantements qui manquent, plus grosses améliorations, avec « Voir les améliorations » et « Équiper le meilleur ». Les pièces se répartissent sur toute la hauteur du cadre (la dernière de chaque colonne à la ligne des armes), le texte sous le titre tient sur une ligne, et les noms des composants et des améliorations se remplissent tout seuls dès que le jeu les reçoit (plus de « Objet en chargement… » qui reste affiché). Menu : « Objets à venir » au lieu de « Prochaines mises à jour », qui était coupé.
-- Détail d'une pièce : plus de « Bonus appliqué · déjà le meilleur que tu puisses avoir » quand rien n'est posé sur la pièce et qu'il n'existe rien d'utile à y poser (des épaules quand aucune inscription n'est disponible, par exemple).
-- **Détail d'une pièce : composants cliquables.** Sous l'enchantement ou le renfort conseillé, chaque composant a sa ligne avec son icône, « 4 × Grand éclat brillant » et combien tu en as (sacs et banque : « 0 / 4 » en rouge, « ✓ 20 » en vert). Un clic le cherche dans la fenêtre de l'hôtel des ventes du jeu quand elle est ouverte (onglet Acheter, nom dans la recherche) : tu n'as plus qu'à choisir l'offre et acheter toi-même. Hôtel des ventes fermé : un message te dit de l'ouvrir puis de cliquer à nouveau. Maj + clic : lien dans la discussion ; survol : l'objet, combien il en faut et son prix vu à l'hôtel des ventes ou chez les marchands. En dessous, ce qui manque coûte « Il te manque pour … » (d'après les derniers prix vus). Les lignes ne passent jamais sous les boutons du bas.
-- Détail d'une pièce : l'étiquette « Meilleur possible : enchantement / renf… », coupée, devient « Bonus à améliorer ».
-- **Guilde : tout le monde voit les mêmes membres et les mêmes métiers.** Jusqu'ici, chacun ne connaissait que les membres croisés en ligne depuis qu'il a l'addon : un joueur qui venait de l'installer voyait moins d'enchanteurs que les autres. Maintenant, à ta connexion, un membre connecté te transmet les fiches des membres hors ligne (métiers, équipement, disponibilités…) changées depuis ta dernière connexion, et leurs recettes. Un seul membre s'en charge, 60 fiches au plus à la fois (la suite à la connexion suivante). Une fiche transmise ne remplace jamais une fiche plus récente, et celle que le membre envoie lui-même l'emporte toujours. Les membres doivent avoir cette version pour transmettre.
-- Guilde › Membres : bouton « Masquer hors ligne » (le choix est gardé) ; un joueur reste visible si l'un de ses personnages est connecté.
-- **Guilde : l'avancement de l'équipement d'un membre est celui de sa spé principale**, celle du rôle affiché. Un druide soigneur passé dans ses talents farouches montrait « Avancement de l'équipement : 0 % » (son équipement de soigneur était mesuré pour le chat) ; il montre maintenant l'avancement de son équipement de soigneur. Quand il porte l'équipement de son autre spé, la valeur vue la dernière fois qu'il jouait sa spé principale est gardée. Fonctionne aussi avec la seule partie « Guilde » installée.
-- Guilde › Ma fiche : plus de bouton « Définir comme principal ». Ton personnage principal est toujours choisi seul (le premier arrivé au niveau 60) ; un ancien choix fait à la main est retiré.
-- **Site compagnon fermé.** L'addon ne prépare plus rien pour lui : plus de bouton ni de commande « Exporter » (/wfo export), plus de code de guilde échangé entre les membres, plus de collecte des noms d'objets en arrière-plan (elle interrogeait le serveur du jeu), plus d'exports écrits dans la sauvegarde à la déconnexion. Ta sauvegarde est nettoyée à la connexion, sauf les prix des marchands, qui servent toujours aux coûts de fabrication. Le synchroniseur Windows installé depuis le site se retire tout seul du PC, avec un message.
-- Canal de la guilde beaucoup moins chargé : à chaque connexion, les membres ne renvoient plus toutes leurs recettes. Chaque fiche porte une empreinte de ses listes de recettes, et seules celles qui manquent sont redemandées. Les sorties, tâches et contenu de la banque ne sont renvoyés que par un seul membre. Les versions précédentes de l'addon restent servies comme avant.
-- **Guilde › Banque : vue « Quadrillage » (par défaut) et vue « Liste »**, deux boutons encadrés bien visibles à côté des onglets « Contenu », « Historique » et « Par membre » ; ton choix est gardé. Le quadrillage montre chaque onglet de la banque comme la fenêtre du jeu : 7 colonnes de 14 cases, chaque objet dans sa case avec sa quantité et le liseré de sa qualité, les onglets à droite (survol : l'objet ; Maj + clic : son lien ; la recherche estompe les autres objets). La liste suit le même rangement : onglet par onglet, dans l'ordre des cases, un même objet regroupé avec le total de ses piles. Le rangement est partagé avec la guilde quand un membre ouvre la banque ; un membre qui a déjà la dernière copie ne la reçoit plus à chaque connexion. Tant qu'aucun membre n'a ouvert la banque avec cette version, la liste rangée par catégorie s'affiche à la place du quadrillage, avec une note.
-- **Monstres rares et trésors retirés de l'addon** : plus d'alerte (rares sur les barres de nom, au survol, en cible ou sur la minimap, coffres de la minimap), plus de page « Monstres rares et trésors » ni de commande /wfo rares, plus de réglages, de journal ni d'envoi au site. Ta sauvegarde est nettoyée à la connexion. Les noms français des PNJ (sources des objets) s'apprennent toujours en les croisant.
-- Boss rares de donjon et de raid (Krân et Échine-de-pierre à Stratholme, Panzor l'Invincible, les Pierre-du-pic, Zerillis…) : traités comme les autres boss, dans la page des donjons et la fenêtre du donjon avec leur butin, et avec l'alerte avant un boss quand ils peuvent faire tomber une amélioration pour toi. Pas d'alerte de rare à part.
-- **Régénération de mana (PM5) enfin comptée** : elle n'était jamais lue dans la base des objets ni des enchantements (315 pièces, et l'enchantement de bracelets « Régénération de mana »). Les pièces de soigneur à mana remontent dans le classement, les gains et les améliorations (prêtre Sacré : 3,5 de soins par point de PM5 ; paladin Sacré 2,7 ; chaman Restauration 3,31 ; druide Restauration 1,09, d'après les simulations WoWSims Forever publiées par Swing Timer).
-- Classements par emplacement recalculés dès que les poids, le profil ou le niveau changent (ils restaient sur les anciens poids jusqu'au /reload).
-- **Classement des objets fiable pour les soigneurs, les chamans, le druide Équilibre et le prêtre Ombre.** WoWSims Forever ne simule pas ces spés, ou les simule avec un set que la plupart des guides contredisent. Dans ces spés, les objets que la majorité des 5 sources de confiance mettent en premier dans leur liste d'avant raid passent maintenant en tête de leur emplacement ; le reste suit les poids de stats. Ces 5 sources sont WoWSims Forever, Icy Veins, Wowhead, Method et Overgear, relevées le 8 décembre. Exemples : le prêtre Sacré suivait ces sources sur 2 objets sur 11, le chaman Restauration sur 3 sur 16 ; c'est maintenant tous. Les autres spés gardent la simulation WoWSims. Un objet en tête dit pourquoi, dans l'infobulle, le détail d'une pièce, Top équipement et la fenêtre du donjon : « 1er choix de 4 sources sur 5 » ou « simulation WoWSims ». Sources citées dans Réglages › Aide.
-- Réputation exigée par un objet : la faction de ton camp (Loup-de-givre, Chanteguerres, Défenseurs de la Profanation pour la Horde ; Garde Foudrepique, Sentinelles d'Aile-argent, Ligue d'Arathor pour l'Alliance).
-- Sorties : « 21h avec 10 amis » n'est plus lu comme 10 h du matin (« am »/« pm » seulement en fin de mot).
-- Bijoux « Blackhand's Breadth » et « Eye of the Beast » : +1 % de critique bien compté (Wowhead Forever).
-- Messages de l'addon dans la discussion : plus de « table: … » à la place du texte.
-- **Plus léger et plus fluide** : environ 2 Mo de mémoire en moins et une connexion plus rapide (seules les pièces que ta classe peut porter sont lues dans la base au démarrage) ; l'équipement n'est plus recalculé quand un objet entre dans tes sacs, seulement quand une pièce portée change ; en raid, le mana, l'équipement et les familiers des autres joueurs ne sont plus suivis ; l'alerte avant un boss ne recalcule plus rien au survol des monstres ordinaires ; l'onglet de l'hôtel des ventes ne recalcule son aperçu que quand les prix changent ; pages Sorties et Accès de la guilde plus rapides ; classement des autres spés gardé pour l'infobulle.
-- Sauvegarde plus légère : l'historique des prix garde 14 jours aussi pour les objets qui ne sont plus en vente ; erreurs et sorties de guilde de plus de 30 jours retirées ; l'envoi des prix au site reste toujours sous la limite acceptée par le serveur.
-- Menu de la guilde : « Mon personnage » (le libellé ne passait plus sous le compteur et sortait du menu) ; les libellés trop longs du menu sont coupés avec « … ».
-- **Nouveau logo** : le bouton de la minicarte et la liste des addons affichent le logo de Forever Optimizer (le même que sur CurseForge), rond, à la place de l'engrenage carré qui dépassait de l'anneau.
-- Guilde › Membres : iLvl dans la couleur du thème et grade en clair et en gras, pour les repérer d'un coup d'œil ; « +1 reroll » (au lieu de « +1 personnage ») placé juste avant l'avis de mise à jour de l'addon.
-- Guilde › Artisans : « 3 membres au maximum » (au lieu de « 3 au maximum ») ; « le plus de recettes : Nom (152) » indique qui connaît le plus de recettes du métier (ex aequo : les deux noms) ; pour un métier de récolte sans personne au maximum, « niveau le plus haut : Nom (117) ».
-- Majuscules : chaque ligne de la fenêtre commence par une majuscule (« Niveau connu : 2 / 4 », « Clic : ouvrir les raids »…), aussi en anglais.
-- Fenêtre du donjon redessinée dans le thème de l'addon (couleurs du thème choisi, police Inter, coins arrondis, ombre, en-tête avec filet) : portraits ronds, « jusqu'à +X » par boss, objets avec liseré de qualité, gain et part, parties « Utile au groupe » et « Quêtes de l'instance » titrées, boss vaincus estompés.
-- **Alerte avant un boss** : en ciblant ou survolant, hors combat, un boss qui peut faire tomber une amélioration pour toi, un bandeau en haut de l'écran (boss, objet, gain) et un son ; sa ligne est mise en avant dans la fenêtre du donjon. Une fois par boss et par instance, réglage « Alerte avant un boss ».
-- **Interface en anglais** : nouveau module « Forever Optimizer · English » à cocher dans la liste des addons (écran des personnages), comme « Mon personnage » et « Guilde ». Toute l'interface passe en anglais avec les termes officiels du jeu (zones, donjons, classes, spés, métiers, caractéristiques, rangs JcJ) ; les objets s'affichent sous leur nom anglais et les boss sous leur nom anglais officiel. Décoché : tout reste en français. Un joueur dont le jeu n'est pas en français reçoit une fois l'indication en anglais. Les noms des quêtes, leurs objectifs et leurs donneurs viennent aussi de l'anglais officiel du jeu (QuestieDB). Commandes en anglais (/wfo help, wishlist, dungeon, event MC saturday 9pm, lock head…), les commandes françaises restent valables.
-- Réglages › Aide : ligne de crédit « Créé par Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal ».
-- Spé : suit tes talents de WoW Forever (arbre « Traits ») dès qu'ils changent ; une spé choisie à la main dans un autre arbre que celui de tes points est retirée (message), la spé détectée reprend.
-- Hôtel des ventes : plus aucun scan automatique (ni à l'ouverture, ni avec /wfo hv) ; uniquement sur demande, avec les boutons « Scanner », « Tout mettre à jour » ou « Prix des composants ». L'option correspondante disparaît.
-- Détail d'une pièce : un seul conseil « À faire » (le meilleur enchantement si quelqu'un chez toi peut le faire, sinon le plus facile), avec ses composants et combien tu en as dans tes sacs et ta banque (✓ ou manquants).
-- Équipement : plus de barre de boutons (Équiper le meilleur reste au Tableau de bord) ; le personnage monte, avec dessous une seule ligne : iLvl, part du meilleur et pièces au meilleur.
-- Guilde › Membres : le tri (iLvl, niveau, rang, nom) s'applique à toute la liste ; « En ligne d'abord » devient un bouton au choix.
-- Vue armurerie : le personnage revient de face et sans zoom à chaque ouverture (un coup de molette en faisant défiler la page le zoomait) ; double-clic : vue de départ.
-- Fenêtre de donjon enrichie : portrait de chaque boss ; objets marqués « BiS » (set WoWSims), infobulle avec ton gain, le rang de l'objet et la comparaison avec ta pièce ; **besoins du groupe** (« aussi : Kern +5.1 » sous chaque objet, et une partie « Utile au groupe » pour le butin qui sert aux autres membres ayant l'addon) ; quêtes avec leur état (à prendre, en cours 1/5, préalable à faire) et qui les donne.
-- Noms des boss en français : les boss propres à WoW Forever (Repaire des Noiregueules…), absents des traductions, sont maintenant demandés au jeu dans sa langue (fenêtre de donjon, Instances).
-- Guilde › Banque : le contenu s'ouvre par défaut, rangé par catégorie (consommables, composants d'artisanat, recettes, équipement, quête, divers) puis par nom, avec le type précis de chaque objet ; historique et « par membre » ensuite.
-- Guilde : la fiche d'un membre s'ouvre depuis toutes les pages (vue d'ensemble, classes, équipement, accès, artisans) avec un retour à la page d'origine ; les filtres de la vue d'ensemble trouvent aussi les rerolls ; recherche possible depuis une fiche ; « … et N autres » montre les membres en ligne ; compteurs par joueur ; rafraîchissements regroupés (plus de saccades quand la guilde envoie ses fiches) ; titres de tâches avec lien d'objet propres chez tous.
-- Espace guilde revu page par page : lignes des membres plus courtes et lisibles (niveau, spé, rôle, reroll, métiers de fabrication ; récolte et métiers secondaires sur la fiche), membres sans l'addon sans le rang répété ni les faux niveaux « 1 » de métier, bouton « Afficher les rerolls », vue d'ensemble qui compte les joueurs avec l'addon (comme la page Membres), spé complète dans Équipement, « Tamis à sel » sans crochet, Recharges avec Tout déplier / Tout replier, banque sans « Banque de guilde » sur chaque objet, sous-titres qui ne sont plus coupés, rang des officiers visible des officiers seulement.
-- Rang, améliorations et infobulle enfin d'accord : une pièce des sets simulés par WoWSims garde partout la valeur que lui donne son rang ; un objet moins bien classé que ta pièce n'est plus proposé comme amélioration.
-- Fenêtre : pied retiré (rapport, guide, export, recharger, profil, fermer) ; la liste gagne la place. Restent /wfo analyse, /wfo guide, /wfo export, et la croix en haut pour fermer.
-- Équipement : **vue armurerie par défaut**, avec le décor de la race sur toute la largeur, le personnage au centre avec le nom de chaque pièce (couleur de qualité) et son enchantement en vert dessous, comme l'armurerie de Blizzard ; clic sur une pièce : son détail.
-- Hôtel des ventes : la fenêtre de l'addon ne s'ouvre plus d'elle-même après un scan ; la mise à jour des prix se fait en arrière-plan (une ligne dans la discussion), le détail reste dans l'onglet Forever Optimizer de l'HV ou /wfo hv.
-- Classement par emplacement : 5 objets par emplacement puis « Voir plus » jusqu'au classement complet ; tes pièces portées apparaissent avec leur rang et leur écart au 1er.
-- Guilde › Membres : les rerolls sont masqués par défaut (« +2 persos » sur la ligne du joueur, noms dans l'infobulle) ; bouton « Rerolls » pour les afficher.
-- Guilde › Artisans : recettes rangées comme la fenêtre de métier du jeu (par catégorie : potions, élixirs, tête, torse…, la plus avancée d'abord), avec le niveau de chaque recette.
-- Barre de recherche : invites plus claires selon la page, nombre de résultats, Échap efface puis quitte, résultats mis à jour après une courte pause pendant la frappe.
-- Équipement : étoile sur les pièces au meilleur, comme sur la fiche du personnage du jeu, et leur nombre sous le personnage ; étiquettes du panneau de détail qui ne débordent plus, rang plus court, effet d'enchantement non répété.
-- Nouvelle **fenêtre du donjon** : en entrant dans un donjon ou un raid, une petite fenêtre liste les boss (et l'aile : Strat vivante / UD, LBRS / UBRS…) avec le butin qui améliore ton équipement et son gain ; les boss vaincus sont grisés, les récompenses de quête utiles en bas. Déplaçable, repliable, clic droit sur un objet : liste de souhaits. Réglage « Fenêtre du donjon », commande /wfo donjon.
-- Donjons et raids : Stratholme vivante / mort-vivante (UD), Pic Rochenoire inférieur (LBRS) / supérieur (UBRS), Hache-Tripes Est / Ouest / Nord et les 4 ailes du Monastère écarlate ont chacun leur fiche (boss, butin, quêtes, niveaux). La source d'un objet nomme l'aile (« Baron Rivendare (Stratholme – Mort-vivante) »).
-- Améliorations : nouvelle vue **Classement par emplacement**, à côté de « Pour moi » : les meilleurs objets du jeu par emplacement pour ta spé (ou une autre spé de ta classe), avec leur source, leur rang, les pièces des sets WoWSims et ce que tu portes déjà.
-- Pièces JcJ : celles de l'autre faction ne sont plus proposées (faction déduite du grade quand la base ne la donne pas).
-- Guilde › Membres : versions de l'addon en service dans le titre (« 3.9.2 : 5, 3.9.1 : 2 ») ; un membre qui n'a pas la dernière version est signalé « pas à jour » sur sa ligne.
-- Guilde : l'onglet « Artisans » s'appelle désormais « Métiers », dans l'addon comme sur le site.
-- **Banque de guilde : historique et bilan par membre réparés.** Le journal du jeu n'était jamais demandé (la liste des onglets n'est connue qu'un instant après l'ouverture) : l'addon attend maintenant qu'elle arrive, puis demande le contenu de chaque onglet, leurs journaux et celui de l'or, une demande à la fois. Un onglet pas encore reçu garde son dernier contenu connu au lieu d'apparaître vide.
-- Banque de guilde : historique jour par jour (Aujourd'hui, Hier…) avec l'heure approchée, l'onglet et le membre ; clic sur un membre dans « Par membre » : ses opérations seulement. Sous le quadrillage : cases occupées et derniers mouvements ; plus de bouton d'onglet quand la banque n'en a qu'un.
-- Guilde : « Banque » devient « Banque de guilde », « Recharges (CD) » devient « Cooldown » (sans les boutons déplier / replier) ; la vue d'ensemble n'a plus les boutons « Niveau 60 seulement » et « Exporter ».
-- Infobulles des listes : affichées à côté du pointeur, et non plus au bout de la ligne.
-- **Guilde › Ma fiche : le rôle est automatique.** Plus de boutons Tank / Soigneur / DPS : le rôle suit la spé principale (Protection et ours → tank ; Sacré, Discipline, Restauration → soigneur ; le reste → DPS), celui de l'OS est affiché à côté. Les fiches des autres membres, même envoyées par une ancienne version, et tes autres personnages suivent la même règle.
-- **Plusieurs personnages : chacun ses données.** Double spé : choix de spé, plan de talents et build suivi propres à chaque jeu de talents (changer de jeu n'efface plus le plan). Recettes refusées par un maître de métier (réputation…) : propres à chaque personnage ; ce qu'un maître propose est réuni d'une visite à l'autre. Tes personnages vus dans la guilde ne sont plus listés deux fois parmi les artisans et les enchanteurs. Métier abandonné : plus compté ni partagé avec la guilde. Fiche gardée au prénom seul : ses derniers choix ne sont plus perdus à la fusion. Export vers le site : une seule entrée par personnage.
-- **Prénom et nom de famille** : chaque personnage est reconnu par son nom complet (« Drakotan Hurlesang »), lu directement dans le jeu (sur Forever, le jeu donne le nom de famille avec le prénom), au lieu du seul prénom. Deux personnages au même prénom ne partagent plus rien ; les données déjà gardées (sacs, cooldowns, spé, talents, liste d'envies…) suivent toutes seules à la connexion de chaque personnage. Le nom complet s'affiche en haut de la fenêtre et part tel quel vers la guilde et le site, même hors guilde. Un joueur de ta guilde qui a le même prénom qu'un de tes personnages n'est plus pris pour toi : ses cooldowns et ses recettes restent affichés à son nom, et dans le groupe il est reconnu par son nom complet (fenêtre du donjon : nom complet quand deux joueurs du groupe ont le même prénom).
-- **Fenêtre du donjon : elle suit la spé du personnage.** La spé utilisée pour les gains est écrite en tête, et la fenêtre se recalcule quand la spé change (talents lus après l'entrée dans l'instance, double spé, choix dans l'addon).
-- **Deux boutons sur la minimap** : l'icône de ta classe pour ton personnage (comme le tabard, lisible dans le petit cercle ; elle suit le personnage connecté) et le tabard pour la guilde, chacun déplaçable à part et avec son réglage (Réglages › Interface ; /wfo minimap, /wfo minimap guilde). Seuls les boutons des parties choisies s'affichent (Tout : les deux ; Mon personnage ; Guilde seulement). La fenêtre ne mélange plus les deux : le menu de la guilde n'a plus d'entrée « Mon personnage » et celui de ton personnage n'a plus d'entrée « Guilde » ; chaque bouton ouvre sa partie et la referme.
-- **Recherche de recettes de la guilde** : chaque recette montre l'effet de l'enchantement (« +9 Agilité ») et le coût de ses composants, au meilleur prix connu de chacun (marchand, hôtel des ventes, fabrication) ; l'infobulle détaille les composants et leur prix. Même chose dans la liste des recettes d'un artisan.
-- Rangs : anneaux et bijoux se portent par deux, les deux meilleurs sont donc tous deux 1ers (« meilleure paire ») ; toutes les pièces des sets simulés par WoWSims sont désormais 1res de leur emplacement.
+### Important
+- **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : des fichiers ont été ajoutés.
+
+### Nouveautés
+- **Fenêtre du donjon.** En entrant dans un donjon ou un raid, ses boss et le butin qui t'améliore, avec ton gain.
+- **Alerte avant un boss.** Un bandeau et un son quand un boss peut faire tomber une amélioration pour toi.
+- **Classement par emplacement.** Les meilleurs objets du jeu pour ta spé, avec ta pièce et son rang.
+- **Talents en deux vues.** « Mes talents » et « Talents conseillés », avec les points qu'il te reste à placer.
+- **Ta spé en haut de la fenêtre.** Un clic pour en changer ; « Automatique » suit tes talents.
+- **Interface en anglais.** Un module à cocher dans la liste des addons.
+- **Deux boutons sur la minicarte.** Un pour ton personnage, un pour ta guilde.
+
+### Améliorations
+- **La même guilde pour tous.** Chacun voit les mêmes membres et les mêmes métiers, même juste après l'installation.
+- **Rôle automatique.** Il suit ta spé principale.
+- **Chaque personnage a ses données.** Reconnu par son prénom et son nom, avec sa spé et ses talents.
+- **Banque de guilde.** Quadrillage ou liste, historique jour par jour et bilan par membre.
+- **Recettes de la guilde.** L'effet de chaque enchantement et le coût de ses composants.
+- **Classement des soigneurs.** Fiable aussi pour les soigneurs, les chamans, le druide Équilibre et le prêtre Ombre.
+- **Régénération de mana.** Enfin comptée sur les pièces et les enchantements.
+- **Hôtel des ventes.** Plus aucun scan automatique : seulement quand tu le demandes.
+- **Plus léger.** Moins de mémoire et une connexion plus rapide.
+- **Nouveau logo.** Rond, sur la minicarte et dans la liste des addons.
+
+### Corrections
+- **Règles de Blizzard.** L'addon ne pose plus de marqueur sur les monstres et n'ouvre plus de fenêtre de métier tout seul.
+- **Raids de Forever.** Ouverture le 10 décembre à 0 h 01, heure de Paris.
+- **Pièces JcJ.** Celles de l'autre camp ne sont plus proposées.
+- **Messages de l'addon.** Plus de « table: … » à la place du texte.
 
 ## 3.9.2
-- **Important : après cette mise à jour, quitte et relance complètement le jeu (un /reload ne suffit pas : deux fichiers ont été ajoutés).**
-- Temps de recharge : une recharge commencée avant le dernier redémarrage de l'ordinateur ne s'affiche plus « dans 49 jours » (horloge du jeu qui fait le tour) ; les échéances aberrantes déjà notées sont oubliées et relues.
-- « Action bloquée par le jeu » : le message ne s'affiche plus pour les actions des autres addons (par exemple OpenMap), seulement si Forever Optimizer est en cause.
-- Rapports d'erreurs : si l'addon rencontre une erreur, un court rapport technique part au développeur par le canal caché de la guilde (une fois par version, rien de visible, rien de personnel). Réglage « Envoyer les erreurs au développeur » dans Réglages › Interface ; /wfo erreurs guilde affiche les rapports reçus.
-- Erreurs des dossiers « Mon personnage » et « Guilde » retenues comme celles de la base (plus de fenêtre d'erreur du jeu).
-- Infobulle des PNJ : plus d'erreur avec les valeurs protégées du jeu en combat.
-- Guilde : plusieurs membres qui se connectent à quelques secondes d'écart reçoivent tous les fiches.
-- Spé secondaire (OS) : plus de « OS : ? » ; elle s'affiche seulement une fois connue.
-- Temps de recharge regroupés par personnage (les tiens d'abord), avec la date où chacun est prêt ; l'annonce « prêt » dans le chat nomme le personnage.
-- Disponibilités au calendrier : une grille par semaine avec les vraies dates (cette semaine et les 3 suivantes), remplie semaine par semaine ; « Reprendre la semaine d'avant » pour aller vite ; jours passés grisés, aujourd'hui en jaune. Les grilles des versions précédentes valent pour la semaine en cours.
-- Page des temps de recharge renommée « Recharges (CD) ».
-- Site : tes sacs et ta banque personnelle ne sont visibles que par toi (ton identifiant de compte n'est plus jamais envoyé aux autres membres) ; la banque de guilde garde la copie la plus récente.
-- Rang des objets fiable : les pièces des sets simulés par WoWSims Forever pour chaque spé (effets spéciaux et bonus d'ensemble compris) valent au moins la meilleure autre pièce hors raid de leur emplacement, et les bonus de dégâts d'une école de magie (feu, givre, ombre…) comptent pour les spés concernées. Contrôle sur 26 builds : la pièce de référence est 1re dans 93 % des cas (34 % avant), dans le top 3 dans 100 % (49 % avant). Le butin de raid reste comparé à sa valeur.
-- Listes : déplier une ligne (métier, artisan, classe…) ou changer un filtre garde la position de défilement au lieu de remonter en haut.
-- Artisans : un clic sur un artisan sans recettes partagées ne quitte plus la liste (il dépliait sa fiche et remontait en haut) ; la ligne dépliée explique comment partager ses recettes. Clic droit : sa fiche.
-- Personnage principal choisi seul : le premier personnage du compte arrivé au niveau maximum (sinon le plus haut niveau) ; les autres sont ses rerolls. Le bouton « Principal » de Ma fiche permet toujours de le choisir à la main.
-- Membres : le personnage affiché en tête est celui qui est joué (connecté), sinon le principal ; ses autres personnages (principal compris) ont chacun leur ligne en dessous, au lieu d'être cachés dans l'infobulle.
-- Recettes : relues aussi quand le jeu remplit la fenêtre de métier juste après son ouverture ; si un métier n'a encore rien partagé, un rappel (une fois par jour) dit de l'ouvrir une fois.
-- Banque de guilde partagée en jeu : chaque ouverture par un membre qui a l'addon met à jour le contenu chez toute la guilde (« vu le … par … ») ; une copie plus ancienne ne remplace jamais une plus récente.
+### Important
+- **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : deux fichiers ont été ajoutés.
+
+### Nouveautés
+- **Disponibilités au calendrier.** Une grille par semaine avec les vraies dates, sur quatre semaines.
+- **Banque de guilde partagée.** Chaque ouverture par un membre met le contenu à jour pour toute la guilde.
+
+### Améliorations
+- **Temps de recharge.** Regroupés par personnage, avec la date où chacun est prêt.
+- **Personnage principal.** Choisi tout seul : le premier arrivé au niveau maximum.
+- **Membres.** Le personnage connecté en tête, ses autres personnages juste en dessous.
+- **Listes.** Déplier une ligne ne te ramène plus en haut.
+- **Rang des objets.** Les pièces des meilleurs sets de chaque spé sont bien classées.
+
+### Corrections
+- **Temps de recharge.** Plus de « dans 49 jours » après un redémarrage de l'ordinateur.
+- **« Action bloquée ».** Le message n'apparaît plus pour les actions des autres addons.
+- **Infobulle des PNJ.** Plus d'erreur en combat.
+- **Spé secondaire.** Plus de « OS : ? ».
 
 ## 3.9.1
-- **Important : après cette mise à jour, quitte et relance complètement le jeu (un /reload ne suffit pas), puis vérifie dans la liste des addons que les trois « Forever Optimizer » (base, Mon personnage, Guilde) sont cochés.**
-- Trois dossiers, un seul téléchargement : la base (données, calculs, réglages, partage avec la guilde), « Mon personnage » et « Guilde ». Au premier lancement, une fenêtre de bienvenue propose Tout, Mon personnage ou Guilde seulement ; la partie non choisie n'est plus chargée du tout et le menu s'adapte. Changement à tout moment dans Réglages › Utilisation de l'addon, ou avec /wfo choix.
-- Guilde : son propre menu à gauche (Vue d'ensemble, Membres, Équipement, Artisans, Classes, Accès, Raids, Effort de guilde, Banque, Ma fiche), avec « Retour à mon personnage » dans la version complète.
-- Membres : en ligne d'abord, pastille verte sur l'icône des connectés, icône grisée hors ligne, blocs « Avec l'addon » et « Sans l'addon », icône officielle de la spécialisation de chacun, double spécialisation indiquée.
-- Spécialisation principale et secondaire (« MS » et « OS ») : lues dans la double spécialisation, modifiables dans « Ma fiche », affichées dans les membres, les classes, les fiches et à côté des noms dans les inscriptions aux sorties.
-- Artisans : liste dépliante par métier → artisans (niveau, spécialisation de métier, nombre de recettes) → toutes leurs recettes. « Qui sait fabriquer… ? » : tape un objet dans la recherche pour voir qui le fait. Recharges : une ligne par fabrication avec le nom complet des artisans.
-- Classes : liste dépliante par classe, filtre par rôle (tank, soin, dégâts) pour tout le monde ; rôles avec les icônes du jeu.
-- Accès : seulement les donjons et raids ouverts (ou qui ouvrent dans les 14 jours) ; clic : tous les membres niveau 55+ qui l'ont, en cours ou pas commencé.
-- Effort de guilde (nouveau) : les officiers publient des tâches avec un objectif (plantes, composants, patrons…) ; chacun indique sa part ; barre d'avancement et meilleurs contributeurs.
-- Banque : seule la banque de guilde est partagée ; tes sacs et ta banque personnelle restent privés, y compris sur le site. L'ancien « personnage banque » est retiré et ce qu'il avait noté est effacé.
-- Ton personnage n'apparaît plus deux fois dans la guilde.
-- Talents : au survol de chaque talent, à quoi il sert (9 classes) ; dans un build conseillé, l'explication suit le build et l'arbre complet (pris pour cet usage, pour débloquer la rangée suivante, talent ultime, ou pourquoi il n'est pas pris). Une explication n'est affichée que si l'arbre du jeu correspond exactement à nos données.
-- Hôtel des ventes : deux vues (« Acheter : améliorations », « Vendre : mes objets »), filtres par emplacement et par type, état du scan, gains calculés après la commission de 5 %.
-- JcJ : rang lu sur la barre de rang du jeu (corrige un rang affiché trop bas) ; page refaite avec le prochain rang et les récompenses débloquées, suivantes et verrouillées.
-- Progression : chiffres clés, « à faire tout de suite », objectifs cliquables, évolution jour par jour ; la main gauche et les emplacements verrouillés ne faussent plus le compte avec une arme à deux mains.
-- Harmonisations : seulement les donjons et raids ouverts, étapes en retrait avec leur état.
-- Étoile de la fiche de personnage = meilleure pièce dans l'absolu ; une amélioration qui ne gagne que grâce au toucher au-dessus du plafond est expliquée.
-- Fiche d'un objet en sections : rang pour ta spé, Pour ta spé, Comment l'obtenir (conditions, HV, fabrication, qui peut le faire), Tu portes.
-- Équipement présenté comme une armurerie : décor de ta race, personnage en grand, pièces et enchantements à côté. Rang d'un objet fixé parmi tout l'équipement de ta classe.
-- Thème « Polaire » (par défaut), menu regroupé par famille, pages masquables, réglages classés et décrits.
-- Enchantements : actuel, le meilleur et une option plus facile, avec la recette et qui sait le faire ; un emplacement n'est signalé « à compléter » que s'il existe quelque chose d'utile pour ta spé. La lunette SAF-T n'est plus conseillée tant qu'on ne sait pas où trouver son schéma.
-- Objets d'intendant : réputation requise (680 objets) avec ta réputation actuelle.
-- Infobulle de fabrication : coût en achetant les composants ou en les fabriquant, gain ou perte à l'HV après commission.
-- Donjons et raids façon journal : carte par instance, boss et butin, 550 quêtes de donjon et de raid avec leur état, leurs étapes et leurs récompenses ; noms des boss et des vendeurs en français.
-- Talents › Builds conseillés dessinés dans les arbres et comparés à tes talents.
-- Métiers : filtre des recettes à trouver par source. Rares : chefs de faction amicaux ignorés.
-- Fiabilité : messages de guilde vérifiés (textes, nombres et dates bornés), anciens relevés de mise au point retirés de la sauvegarde.
+### Important
+- **Après cette mise à jour, quitte et relance complètement le jeu.** Puis vérifie dans la liste des addons que les trois dossiers sont cochés.
+
+### Nouveautés
+- **Mon personnage et Guilde.** Deux parties à choisir au premier lancement, chacune avec son menu.
+- **Espace guilde.** Vue d'ensemble, membres, métiers, classes, accès, raids, banque de guilde et ta fiche.
+- **Effort de guilde.** Les officiers publient des objectifs, chacun indique sa part.
+- **Donjons et raids.** Une carte par instance, avec ses boss, son butin et ses quêtes.
+- **Équipement façon armurerie.** Ton personnage en grand, ses pièces et ses enchantements autour.
+- **Thème Polaire.** Nouveau thème par défaut, menu regroupé, pages masquables.
+
+### Améliorations
+- **Talents.** Au survol, à quoi sert chaque talent ; les builds conseillés dessinés dans les arbres.
+- **Hôtel des ventes.** Deux vues, Acheter et Vendre, avec les gains après commission.
+- **JcJ.** Ton rang, le suivant et ses récompenses.
+- **Enchantements.** L'actuel, le meilleur et une option plus facile, avec qui sait le faire.
+- **Infobulle de fabrication.** Le coût, et le gain ou la perte à l'hôtel des ventes.
+- **Banque privée.** Seule la banque de guilde est partagée ; tes sacs et ta banque restent à toi.
+
+### Corrections
+- **Ton personnage.** Il n'apparaît plus deux fois dans la guilde.
+- **Rang JcJ.** Il n'est plus affiché trop bas.
 
 ## 3.9.0
-- Talents : arbres dessinés comme dans le jeu (icônes par palier, flèches de prérequis, rangs prévus, clic +1 / clic droit −1) ; l'ancienne liste des talents est retirée.
-- JcJ (nouvelle page) : rang tel que Forever le donne, titre selon la faction, prochain palier, monnaies (honneur, marques), victoires honorables, réputations des champs de bataille, récompenses par rang, classement de la guilde. Objets JcJ proposés selon ton rang.
-- Métiers › Temps de recharge (nouveau) : transmutations, étoffe lunaire, tamis à sel et toute recette à temps de recharge vue dans la fenêtre de métier ; tes personnages et ta guilde (membres avec l'addon) ; « prêt » ou temps restant ; annonce dans le chat quand c'est prêt.
-- Améliorations : choix de l'emplacement (tous, tête, cou… anneaux, bijoux, armes).
-- Listes : Ctrl + clic essaie l'objet sur ton personnage (cabine d'essayage), Alt + clic ouvre Wowhead / JudgeHype.
-- Métiers : spécialisation détectée et affichée ; recettes de spé, de réputation non atteinte ou refusées par le maître classées dans « Pas accessible pour toi » avec la raison ; recettes à apprendre regroupées par maître (zone, position, repère au clic) ; lecture du maître confirmée dans le chat ; recettes colorées selon la qualité.
-- Guilde : spécialisation de métier des membres sans l'addon, via l'annuaire des recettes du jeu.
-- Infobulle : bloc regroupé et compact ; rang pour ta spé (autres spés en option) ; coût en achetant les composants, coût en fabriquant, marge ; part utile du toucher sous le plafond.
-- Toucher : calculé depuis l'équipement porté, les talents et les effets ; `/wfo toucher` détaille le calcul.
-- Rares : noms du butin en français dès l'ouverture.
-- Maîtres de métier : niveau enseigné corrigé (le titre du maître est un rang au-dessus de ce qu'il enseigne : un « Artisan » forme jusqu'à 225, seul le « Maître » jusqu'à 300) ; vendeurs de plans retirés de la liste des maîtres.
-- JcJ : armure épique indiquée comme « pièce bleue + sceau » avec le rang requis.
-- Corrections : page Familier (icônes, dressage), scan partiel de l'HV fusionné, réglages sans action bloquée, taille de fenêtre limitée à l'écran (clic sur le pourcentage : 100 %), messages d'erreur clairs, `/wfo recettes` relit bien tes recettes.
+### Nouveautés
+- **Talents dessinés.** Les arbres comme dans le jeu, avec les flèches de prérequis.
+- **Page JcJ.** Ton rang, ton titre, tes monnaies et les récompenses de chaque rang.
+- **Temps de recharge.** Transmutations, étoffe lunaire et tamis à sel, pour toi et ta guilde.
+
+### Améliorations
+- **Améliorations par emplacement.** Choisis l'emplacement à regarder.
+- **Cabine d'essayage.** Ctrl + clic essaie un objet sur ton personnage.
+- **Métiers.** Ta spécialisation, et les recettes hors de portée avec la raison.
+- **Infobulle plus compacte.** Le rang pour ta spé et le coût de fabrication.
+- **Toucher.** Calculé d'après ton équipement, tes talents et tes effets.
+
+### Corrections
+- **Maîtres de métier.** Le bon niveau enseigné.
+- **Taille de la fenêtre.** Elle ne dépasse plus de l'écran.
 
 ## 3.8.0
-- Monstres rares : base de 359 rares de WoW Forever (rare et rare élite) avec niveau, zone, positions et butin, noms en français. Page « Monstres rares » : onglets Ma zone, Mon niveau, Tous et Vus ; clic sur un rare : son butin (avec le gain pour ta spé) et ses positions, et un repère placé sur ta carte. Un rare de la base est reconnu même quand le jeu ne le signale pas comme rare. Données : QuestieDB (licence GPL-3).
-- Infobulle : rang de l'objet parmi tous les objets du jeu de son emplacement pour ta spé (« Rang : 5e sur 204 (Tête) »), avec le meilleur objet. Option dans les réglages.
-- Erreurs : celles de l'addon sont notées et retenues, pour ne plus déclencher l'avertissement « Vos add-ons subissent un grand nombre d'erreurs » ; `/wfo erreurs` les liste. Lecture des valeurs « secrètes » du combat (mana, niveau, nom des rares) sécurisée.
-- Talents : onglets aux noms des spécialisations (« Maîtrise des bêtes » au lieu de « Chasseur ») ; un arbre coupé par une colonne vide n'apparaît plus comme un 4e arbre.
-- Familier : section État avec la vie du familier ; icônes réelles des techniques.
-- Licence : GNU GPL version 3 ou ultérieure (MIT auparavant). Détail dans NOTICE.md.
+### Nouveautés
+- **Monstres rares.** Les rares de Forever avec leur zone et leur butin.
+- **Rang des objets.** L'infobulle donne le rang de l'objet pour ta spé, et le meilleur de l'emplacement.
+
+### Améliorations
+- **Moins d'alertes d'erreur.** Les erreurs de l'addon sont retenues ; `/wfo erreurs` les liste.
+- **Talents.** Les onglets portent le nom des spécialisations.
+- **Licence.** L'addon passe sous licence GNU GPL version 3.
 
 ## 3.7.0
 - Nom affiché : **Forever Optimizer** (nom du projet sur CurseForge). Le dossier reste `WowForeverOptimizer` : tes réglages et données sont conservés.

@@ -71,3 +71,106 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **Pages in error.** No more "This page could not be displayed" on first opening.
 - **Guild bank.** Its contents are no longer wiped ("0/98 slots").
 - **Shaper's Terrace.** Its quest rewards are for both factions.
+
+## 3.9.3
+### Important
+- **After this update, fully exit and restart the game.** A /reload is not enough: files were added.
+
+### New
+- **Dungeon window.** When you enter a dungeon or raid, its bosses and the loot that upgrades you, with your gain.
+- **Boss alert.** A banner and a sound when a boss can drop an upgrade for you.
+- **Rankings by slot.** The best items in the game for your spec, with your own piece and its rank.
+- **Talents in two views.** "My talents" and "Recommended talents", with the points you have left to spend.
+- **Your spec at the top of the window.** One click to change it; "Automatic" follows your talents.
+- **English interface.** A module to tick in the addon list.
+- **Two minimap buttons.** One for your character, one for your guild.
+
+### Improvements
+- **The same guild for everyone.** Everyone sees the same members and professions, even right after installing.
+- **Automatic role.** It follows your main spec.
+- **Each character has its own data.** Known by first and last name, with its own spec and talents.
+- **Guild bank.** Grid or list, day-by-day history and a summary per member.
+- **Guild recipes.** Each enchant's effect and the cost of its reagents.
+- **Healer rankings.** Reliable for healers, shamans, Balance druids and Shadow priests too.
+- **Mana regeneration.** Finally counted on items and enchants.
+- **Auction house.** No more automatic scans: only when you ask.
+- **Lighter.** Less memory and a faster login.
+- **New logo.** Round, on the minimap and in the addon list.
+
+### Fixes
+- **Blizzard rules.** The addon no longer marks mobs or opens a profession window by itself.
+- **Forever raids.** Opening on December 10 at 0:01, Paris time.
+- **PvP pieces.** Those of the other faction are no longer suggested.
+- **Addon messages.** No more "table: …" instead of the text.
+
+## 3.9.2
+### Important
+- **After this update, fully exit and restart the game.** A /reload is not enough: two files were added.
+
+### New
+- **Availability calendar.** One grid per week with the real dates, over four weeks.
+- **Shared guild bank.** Each time a member opens it, the contents update for the whole guild.
+
+### Improvements
+- **Cooldowns.** Grouped by character, with the date each one is ready.
+- **Main character.** Picked on its own: the first to reach max level.
+- **Members.** The logged-in character on top, their other characters right below.
+- **Lists.** Expanding a row no longer takes you back to the top.
+- **Item ranks.** Pieces of each spec's best sets are ranked correctly.
+
+### Fixes
+- **Cooldowns.** No more "in 49 days" after restarting your computer.
+- **"Action blocked".** The message no longer shows for other addons' actions.
+- **NPC tooltip.** No more errors in combat.
+- **Off-spec.** No more "OS: ?".
+
+## 3.9.1
+### Important
+- **After this update, fully exit and restart the game.** Then check in the addon list that all three folders are ticked.
+
+### New
+- **My character and Guild.** Two parts to choose at first launch, each with its own menu.
+- **Guild space.** Overview, members, professions, classes, attunements, raids, guild bank and your profile.
+- **Guild effort.** Officers post goals, everyone logs their share.
+- **Dungeons and raids.** One card per instance, with its bosses, loot and quests.
+- **Armory-style gear.** Your character in full, with pieces and enchants around them.
+- **Polar theme.** New default theme, grouped menu, pages you can hide.
+
+### Improvements
+- **Talents.** On hover, what each talent does; recommended builds drawn in the trees.
+- **Auction house.** Two views, Buy and Sell, with profits after the cut.
+- **PvP.** Your rank, the next one and its rewards.
+- **Enchants.** Your current one, the best and an easier option, with who can make it.
+- **Crafting tooltip.** The cost, and the profit or loss at the auction house.
+- **Private bank.** Only the guild bank is shared; your bags and bank stay yours.
+
+### Fixes
+- **Your character.** No longer listed twice in the guild.
+- **PvP rank.** No longer shown too low.
+
+## 3.9.0
+### New
+- **Talent trees.** Drawn like in the game, with prerequisite arrows.
+- **PvP page.** Your rank, title, currencies and the rewards of each rank.
+- **Cooldowns.** Transmutes, mooncloth and salt shaker, for you and your guild.
+
+### Improvements
+- **Upgrades by slot.** Pick the slot you want to look at.
+- **Dressing room.** Ctrl + click tries an item on your character.
+- **Professions.** Your specialization, and out-of-reach recipes with the reason.
+- **More compact tooltip.** Your spec's rank and the crafting cost.
+- **Hit.** Worked out from your gear, talents and effects.
+
+### Fixes
+- **Profession trainers.** The right level taught.
+- **Window size.** It no longer goes off screen.
+
+## 3.8.0
+### New
+- **Rare mobs.** Forever's rares with their zone and loot.
+- **Item rank.** The tooltip shows the item's rank for your spec, and the best in its slot.
+
+### Improvements
+- **Fewer error warnings.** The addon's errors are caught; `/wfo erreurs` lists them.
+- **Talents.** Tabs carry the specialization names.
+- **License.** The addon is now under the GNU GPL version 3.
