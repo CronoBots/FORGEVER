@@ -4,7 +4,7 @@ ns.DeferModule("perso", function()
 
 -- Repères visuels dans l'interface du jeu :
 --   * flèche verte sur les améliorations dans les sacs ;
---   * niveau d'objet et enchantement manquant sur la fiche du personnage ;
+--   * sur la fiche du personnage : flèche verte (il existe mieux), étoile (le meilleur) et cases d'enchantement ;
 --   * meilleure récompense de quête ;
 --   * alerte quand on ramasse une amélioration (et équipement automatique, si activé).
 
@@ -104,10 +104,15 @@ local CHAR_SLOTS = {
   [13] = "CharacterTrinket0Slot", [14] = "CharacterTrinket1Slot", [16] = "CharacterMainHandSlot",
   [17] = "CharacterSecondaryHandSlot", [18] = "CharacterRangedSlot",
 }
-local QCOLOR = { [0] = "9d9d9d", [1] = "ffffff", [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000" }
+-- Côté de la fiche où est la pièce : sa case d'enchantement se place vers le personnage
+local RIGHT_COLUMN = { [10] = true, [6] = true, [7] = true, [8] = true, [11] = true, [12] = true, [13] = true, [14] = true }
+local BOTTOM_ROW = { [16] = true, [17] = true, [18] = true }
 
-local function slotTexts(button, slot)
-  if button.WFOIlvl then return button.WFOIlvl, button.WFOEnch, button.WFOLock end
+-- Repères d'une pièce, créés une fois : verrou, flèche verte (il existe mieux), étoile (déjà le meilleur) et case
+-- d'enchantement à côté, comme sur la page Équipement de FORGEVER. Plus de niveau d'objet ni de pourcentage sur
+-- l'icône (demandé le 09/12/2026 : la fiche restait chargée) ; le détail est dans l'infobulle et dans FORGEVER.
+local function slotMarks(button, slot)
+  if button.WFOLock then return end
   -- Alt + clic droit : verrouiller / libérer l'emplacement
   button:HookScript("OnClick", function(_, mouse)
     if mouse == "RightButton" and IsAltKeyDown and IsAltKeyDown() then ns:ToggleLock(slot) end
@@ -117,20 +122,57 @@ local function slotTexts(button, slot)
   lock:SetPoint("BOTTOMRIGHT", -1, 1)
   setIcon(lock, "Padlock", "Interface\\Buttons\\LockButton-Locked-Up")
   button.WFOLock = lock
-  local il = ns.TrFS(button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall"))
-  il:SetPoint("TOPRIGHT", -1, -2)
-  local en = ns.TrFS(button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"))
-  en:SetPoint("TOPLEFT", 1, -1)
-  en:SetText("|cffff4040E|r")
-  button.WFOIlvl, button.WFOEnch = il, en
-  return il, en, lock
+  -- Flèche verte, comme dans les sacs : il existe mieux en jeu pour cette pièce
+  local up = button:CreateTexture(nil, "OVERLAY", nil, 7)
+  up:SetSize(15, 15)
+  up:SetPoint("TOPLEFT", 1, -1)
+  setIcon(up, ARROW_ATLAS, ARROW_TEXTURE)
+  up:Hide()
+  button.WFOUp = up
+  -- Case d'enchantement : contour fin, fond sombre, icône de l'enchantement posé ou « + » s'il manque
+  local e = CreateFrame("Button", nil, button)
+  e:SetSize(18, 18)
+  e:SetFrameLevel((button:GetFrameLevel() or 1) + 6)
+  local edge = e:CreateTexture(nil, "BACKGROUND", nil, 0)
+  edge:SetPoint("TOPLEFT", -1, 1); edge:SetPoint("BOTTOMRIGHT", 1, -1)
+  edge:SetColorTexture(0.28, 0.25, 0.20, 0.9)
+  local bg = e:CreateTexture(nil, "BACKGROUND", nil, 1)
+  bg:SetAllPoints(); bg:SetColorTexture(0.06, 0.07, 0.09, 0.95)
+  e.icon = e:CreateTexture(nil, "ARTWORK")
+  e.icon:SetAllPoints(); e.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  e.plus = ns.TrFS(e:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
+  e.plus:SetPoint("CENTER", 0, 1); e.plus:SetText("+"); e.plus:SetTextColor(0.85, 0.7, 0.35)
+  if RIGHT_COLUMN[slot] then e:SetPoint("BOTTOMRIGHT", button, "BOTTOMLEFT", -3, 0)
+  elseif BOTTOM_ROW[slot] then e:SetPoint("BOTTOM", button, "TOP", 0, 3)
+  else e:SetPoint("BOTTOMLEFT", button, "BOTTOMRIGHT", 3, 0) end
+  e:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    ns.TrAdd(GameTooltip, self.title or "", 1, 1, 1)
+    if self.sub then ns.TrAdd(GameTooltip, self.sub, 0.7, 0.7, 0.7, true) end
+    if ns.ShowHubSlot then ns.TrAdd(GameTooltip, "Clic : détail de l'emplacement", 0.5, 0.5, 0.5) end
+    GameTooltip:Show()
+  end)
+  e:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  e:SetScript("OnClick", function() if ns.ShowHubSlot then ns:ShowHubSlot(slot) end end)
+  e:Hide()
+  button.WFOEnchBox = e
+  -- Étoile : meilleur objet disponible en jeu pour cet emplacement
+  -- Coin supérieur droit, à cheval sur le bord, au-dessus de tout (cadre dédié)
+  local holder = CreateFrame("Frame", nil, button)
+  holder:SetAllPoints(); holder:SetFrameLevel((button:GetFrameLevel() or 1) + 5)
+  local star = holder:CreateTexture(nil, "OVERLAY", nil, 7)
+  star:SetSize(22, 22)
+  star:SetPoint("CENTER", button, "TOPRIGHT", -3, -3)
+  setIcon(star, "PetJournal-FavoritesIcon", "Interface\\Common\\FavoritesIcon")
+  star:Hide()
+  button.WFOStar = star
 end
 
 function ns:UpdateCharacterSheet()
   if not (CharacterFrame and CharacterFrame:IsShown()) then return end
   local enabled = self:Opt("charSheet")
   local e = self:Equipped()
-  -- Emplacements qui ont une amélioration disponible en jeu (pastille verte, comme Upgrado / ForeverGear)
+  -- Emplacements qui ont une amélioration disponible en jeu (flèche verte)
   local upSlots = {}
   local computed = false
   if enabled and ns.ITEMS_DB then
@@ -154,51 +196,38 @@ function ns:UpdateCharacterSheet()
       end
     end
   end
-  local missing = {}
-  if enabled then for _, sl in ipairs(self:MissingEnchants()) do missing[sl] = true end end
+  -- Conseils d'enchantement (mêmes cases que la page Équipement de FORGEVER)
+  local advice = {}
+  if enabled then
+    local okA, adv = pcall(self.EnchantAdvice, self)
+    for _, x in ipairs(okA and type(adv) == "table" and adv or {}) do advice[x.slot] = x end
+  end
+  local toEnchant = 0
   for slot, name in pairs(CHAR_SLOTS) do
     local button = _G[name]
     if button then
-      local il, en, lock = slotTexts(button, slot)
-      if self:IsLocked(slot) then lock:Show() else lock:Hide() end
-      if not button.WFOPip then
-        local pip = ns.TrFS(button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"))
-        pip:SetPoint("BOTTOM", 0, 2)
-        button.WFOPip = pip
-        -- Étoile : meilleur objet disponible en jeu pour cet emplacement
-        -- Coin supérieur droit, à cheval sur le bord, au-dessus de tout (cadre dédié)
-        local holder = CreateFrame("Frame", nil, button)
-        holder:SetAllPoints(); holder:SetFrameLevel((button:GetFrameLevel() or 1) + 5)
-        local star = holder:CreateTexture(nil, "OVERLAY", nil, 7)
-        star:SetSize(22, 22)
-        star:SetPoint("CENTER", button, "TOPRIGHT", -3, -3)
-        setIcon(star, "PetJournal-FavoritesIcon", "Interface\\Common\\FavoritesIcon")
-        button.WFOStar = star
-      end
+      slotMarks(button, slot)
+      local locked = self:IsLocked(slot)
+      if locked then button.WFOLock:Show() else button.WFOLock:Hide() end
       local pct = upSlots[slot]
-      if pct and not self:IsLocked(slot) then
-        button.WFOPip:SetText(string.format("|cff00ff00+%d%%|r", math.floor(math.min(pct, 999) + 0.5)))
-        button.WFOPip:Show()
-      else
-        button.WFOPip:Hide()
-      end
+      if pct and not locked then button.WFOUp:Show() else button.WFOUp:Hide() end
       local link = e.links[slot]
       -- Étoile : meilleure pièce du jeu pour ta spé dans l'absolu (rang fixe 1er, comme l'infobulle), ou rien de mieux à obtenir
       local rank1 = false
       if enabled and link then local okR, rr = pcall(self.SlotRank, self, link); rank1 = okR and rr == 1 end
-      local bis = computed and enabled and link and (rank1 or (not pct and not self:IsLocked(slot))) and ns.SLOT_NAMES[slot]
+      local bis = computed and enabled and link and (rank1 or (not pct and not locked)) and ns.SLOT_NAMES[slot]
       if bis then button.WFOStar:Show() else button.WFOStar:Hide() end
-      -- Avec l'étoile, le niveau d'objet passe en bas (le gain n'y est pas : l'objet est déjà le meilleur)
-      il:ClearAllPoints()
-      if bis then il:SetPoint("BOTTOMRIGHT", -1, 2) else il:SetPoint("TOPRIGHT", -1, -2) end
-      if enabled and link then
-        local lvl = ns.GetItemLevel(link)
-        local q = GetInventoryItemQuality and GetInventoryItemQuality("player", slot)
-        il:SetText(lvl and ("|cff" .. (QCOLOR[ns.isNum(q) and q or 1] or "ffffff") .. lvl .. "|r") or "")
-        il:Show()
-        if missing[slot] then en:Show() else en:Hide() end
+      -- Case d'enchantement : l'enchantement posé, ou « + » quand quelque chose d'utile manque
+      local box = button.WFOEnchBox
+      local okB, info = false, nil
+      if enabled and link then okB, info = pcall(self.EnchantBoxInfo, self, slot, link, advice[slot]) end
+      if okB and info then
+        if info.icon then box.icon:SetTexture(info.icon); box.icon:Show(); box.plus:Hide()
+        else box.icon:Hide(); box.plus:Show(); toEnchant = toEnchant + 1 end
+        box.title, box.sub = info.title, info.sub
+        box:Show()
       else
-        il:Hide(); en:Hide()
+        box:Hide()
       end
     end
   end
@@ -214,12 +243,11 @@ function ns:UpdateCharacterSheet()
       pcall(self.avgText.SetWordWrap, self.avgText, false)
     end
     if enabled then
-      local miss = #self:MissingEnchants()
       local bis = 0
       for _, n in pairs(CHAR_SLOTS) do local b = _G[n]; if b and b.WFOStar and b.WFOStar:IsShown() then bis = bis + 1 end end
       self.avgText:SetText(string.format("iLvl moyen %.1f%s%s", self:AverageItemLevel(),
         bis > 0 and string.format("  ·  |cffffd100%d au meilleur|r", bis) or "",
-        miss > 0 and string.format("  ·  |cffff4040%d à enchanter (E)|r", miss) or ""))
+        toEnchant > 0 and string.format("  ·  |cffff4040%d à enchanter|r", toEnchant) or ""))
       self.avgText:Show()
     else
       self.avgText:Hide()

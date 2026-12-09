@@ -22,6 +22,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Cooldowns en tableau.** Un artisan par ligne, une colonne par cooldown : « Prêt » en vert, sinon le temps restant. <!-- jeu: Cooldowns en tableau | Un artisan par ligne, une colonne par cooldown : qui est prêt saute aux yeux. | INV_Misc_PocketWatch_01 -->
 - **Fenêtre plus grande.** Plus de place dans la fenêtre de l'addon ; elle se réduit toute seule sur un petit écran.
 - **Infobulles plus courtes.** Prix arrondis, fabrication en deux lignes, et plus de conseil de vente sur un objet lié.
+- **Fiche du personnage plus claire.** Une flèche verte quand il existe mieux, et tes enchantements à côté de chaque pièce, comme dans l'addon.
 - **Menu plus clair.** « Mon personnage » passe de 19 à 14 entrées : les pages proches sont réunies en onglets, et les lignes sont plus grandes.
 - **BiS par emplacement.** Les 5 meilleurs objets de chaque emplacement pour ta spé, avec ta pièce portée et son rang.
 - **Donjons et raids illustrés.** De grandes cartes avec l'écran de chargement du donjon, tes quêtes et ton niveau.

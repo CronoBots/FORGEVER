@@ -1857,25 +1857,12 @@ local function updateArmory()
     b.dot:Hide() -- la case « + » à côté de la pièce le dit déjà
     -- Case d'enchantement : l'enchantement posé, ou « + » quand quelque chose d'utile manque
     local e = b.ench
-    local curId = link and ns.GetEnchantID(link) or 0
-    local missingUseful = x and x.status == "missing"
-    if e and link and (curId > 0 or missingUseful) then
-      if curId > 0 then
-        local en = ns.EnchantByEffect and ns.EnchantByEffect(curId)
-        local tex = en and ((en.item and itemIcon(en.item)) or (C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(en.spell)))
-        e.icon:SetTexture(tex or "Interface\\Icons\\INV_Enchant_EssenceMagicLarge"); e.icon:Show(); e.plus:Hide()
-        e.edge:SetVertexColor(0.28, 0.25, 0.20, 0.9)
-        e.title = en and ns:EnchantName(en) or "Bonus appliqué"
-        local st = en and ns:EnchantStatsText(en) or ""
-        e.sub = (st ~= "" and st or nil)
-        if x and x.status == "better" and x.best then e.sub = (e.sub and (e.sub .. "\n") or "") .. "Mieux possible : " .. ns:EnchantName(x.best) end
-      else
-        e.icon:Hide(); e.plus:Show(); e.plus:SetTextColor(0.85, 0.7, 0.35)
-        e.edge:SetVertexColor(0.28, 0.25, 0.20, 0.9)
-        local okW, w = pcall(ns.EnchantSlotWord, ns, slot, link)
-        e.title = "Sans " .. ((okW and w) or "enchantement")
-        e.sub = x.best and ("Le meilleur : " .. ns:EnchantName(x.best)) or nil
-      end
+    local box = e and link and ns:EnchantBoxInfo(slot, link, x)
+    if box then
+      if box.icon then e.icon:SetTexture(box.icon); e.icon:Show(); e.plus:Hide()
+      else e.icon:Hide(); e.plus:Show(); e.plus:SetTextColor(0.85, 0.7, 0.35) end
+      e.edge:SetVertexColor(0.28, 0.25, 0.20, 0.9)
+      e.title, e.sub = box.title, box.sub
       e:Show()
     elseif e then
       e:Hide()
@@ -3480,6 +3467,13 @@ ns._auditLayout = auditLayout
 ---------------------------------------------------------------------------
 -- Ouverture
 ---------------------------------------------------------------------------
+-- FORGEVER ouvert sur la page Équipement, pièce choisie (case d'enchantement de la fiche du personnage du jeu)
+function ns:ShowHubSlot(slot)
+  self:ShowHub("gear")
+  hub.selKey = "slot:" .. slot
+  self:ShowHub("gear")
+end
+
 function ns:ShowHub(page)
   if not hub then
     hub = build()

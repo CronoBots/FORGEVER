@@ -22,6 +22,7 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **Cooldowns as a table.** One crafter per row, one column per cooldown: "Ready" in green, otherwise the time left. <!-- game: Cooldowns as a table | One crafter per row, one column per cooldown: who's ready stands out. | INV_Misc_PocketWatch_01 -->
 - **Larger window.** More room in the addon window; it shrinks on its own on a small screen.
 - **Shorter tooltips.** Rounded prices, crafting on two lines, and no selling advice on bound items.
+- **Clearer character sheet.** A green arrow when something better exists, and your enchants next to each piece, like in the addon.
 - **Clearer menu.** "My character" goes from 19 to 14 entries: related pages are grouped as tabs, and rows are larger.
 - **BiS per slot.** The 5 best items in each slot for your spec, with your worn piece and its rank.
 - **Illustrated dungeons and raids.** Large cards with the dungeon's loading screen, your quests and your level.

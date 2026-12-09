@@ -9,7 +9,7 @@ local LABELS = {
   { "itemCounts", "Quantité sur tes personnages", "Combien tu en as sur chaque personnage et dans la banque de guilde." },
   { "npcLoot", "Butin des PNJ et des boss", "Au survol, leurs objets qui t'améliorent." },
   { "bagArrows", "Flèche sur les améliorations", "Flèche verte sur les objets de tes sacs qui t'améliorent." },
-  { "charSheet", "Fiche du personnage enrichie", "Niveau d'objet, gain possible, meilleur objet (étoile) et enchantement, renfort ou lunette manquant (E) sur la fiche du jeu." },
+  { "charSheet", "Fiche du personnage enrichie", "Sur la fiche du jeu : une flèche verte quand il existe mieux, une étoile sur tes meilleures pièces, et tes enchantements à côté de chaque pièce." },
   { "autoEquip", "Équiper les améliorations liées", "Hors combat, équipe seul un objet déjà lié qui t'améliore." },
   { "manaAdjust", "Intelligence selon ton usage du mana", "Pour les classes qui utilisent peu de mana (chasseur, chaman amélioration…)." },
   { "questReward", "Meilleure récompense de quête", "Signale le choix qui t'améliore le plus, sinon le plus cher à revendre." },

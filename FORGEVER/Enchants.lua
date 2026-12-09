@@ -175,6 +175,32 @@ function ns:EnchantAdvice()
   return out
 end
 
+-- Case d'enchantement d'une pièce portée (page Équipement de FORGEVER et fiche du personnage du jeu) :
+-- l'enchantement posé (icône, nom, stats, mieux possible), ou « + » quand quelque chose d'utile manque ; nil sinon.
+-- x : conseil de ns:EnchantAdvice() pour cet emplacement.
+function ns:EnchantBoxInfo(slot, link, x)
+  if not ns.isStr(link) then return nil end
+  local curId = ns.GetEnchantID(link) or 0
+  if curId > 0 then
+    local en = ns.EnchantByEffect and ns.EnchantByEffect(curId)
+    local tex
+    local itemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+    if en and en.item and itemIcon then local ok, ic = pcall(itemIcon, en.item); if ok and ic then tex = ic end end
+    if not tex and en and en.spell and C_Spell and C_Spell.GetSpellTexture then
+      local ok, ic = pcall(C_Spell.GetSpellTexture, en.spell); if ok and ic then tex = ic end
+    end
+    local st = en and self:EnchantStatsText(en) or ""
+    local sub = st ~= "" and st or nil
+    if x and x.status == "better" and x.best then sub = (sub and (sub .. "\n") or "") .. "Mieux possible : " .. self:EnchantName(x.best) end
+    return { icon = tex or "Interface\\Icons\\INV_Enchant_EssenceMagicLarge", title = en and self:EnchantName(en) or "Bonus appliqué", sub = sub }
+  end
+  if x and x.status == "missing" then
+    local okW, w = pcall(self.EnchantSlotWord, self, slot, link)
+    return { plus = true, title = "Sans " .. ((okW and w) or "enchantement"),
+      sub = x.best and ("Le meilleur : " .. self:EnchantName(x.best)) or nil }
+  end
+end
+
 ---------------------------------------------------------------------------
 -- Où trouver un enchantement : recette (enchantement, travail du cuir pour les renforts d'armure),
 -- qui la connaît (toi, tes personnages, ta guilde), et la meilleure option que tu peux avoir tout de suite
