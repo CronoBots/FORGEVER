@@ -108,7 +108,7 @@ FireEvent("PLAYER_TARGET_CHANGED")
 local tm = ns._TargetPortrait3D()
 check("cible : modèle 3D de ta cible", tm and tm:IsShown() and rawget(tm, "_SetUnit") == "target")
 check("cible : sous l'anneau (niveau 500, conteneur au niveau 501)", tm and rawget(tm, "_SetFrameLevel") == 500)
-check("cible : coins sous l'anneau (44 px pour 58), bords fondus", tm and rawget(tm, "_SetSize") == 44 and #tm.fades == 4)
+check("cible : coins dans le cercle (41 px pour 58, demi-diagonale = rayon), bords fondus", tm and rawget(tm, "_SetSize") == 41 and #tm.fades == 4)
 check("cible : image fixe transparente, clics laissés au cadre", rawget(tp, "_a") == 0 and rawget(tm, "_EnableMouse") == false)
 calls = {}
 FireEvent("PLAYER_TARGET_CHANGED")

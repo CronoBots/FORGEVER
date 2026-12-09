@@ -41,6 +41,10 @@ local SPECS = {
       if type(t) == "table" and t.SetAlpha then return f, f, t end
     end },
 }
+-- Cible : à 75 %, le coin en haut à droite sortait encore de l'anneau (constaté en jeu le 09/12/2026, anneau de la
+-- cible plus fin à cet endroit). À 70 %, la demi-diagonale du carré égale le rayon du cercle : les coins restent dans
+-- le cercle, quel que soit l'anneau.
+local TARGET_FIT = 0.7
 local function targetParts(name)
   return function()
     local f = rawget(_G, name)
@@ -49,9 +53,9 @@ local function targetParts(name)
     if type(t) == "table" and t.SetAlpha then return f, c, t end
   end
 end
-SPECS.target = { opt = "targetPortrait3D", unit = "target", size = 58, fit = FIT, mask = "CircleMask", far = true,
+SPECS.target = { opt = "targetPortrait3D", unit = "target", size = 58, fit = TARGET_FIT, mask = "CircleMask", far = true,
   parts = targetParts("TargetFrame") }
-SPECS.focus = { opt = "targetPortrait3D", unit = "focus", size = 58, fit = FIT, mask = "CircleMask", far = true,
+SPECS.focus = { opt = "targetPortrait3D", unit = "focus", size = 58, fit = TARGET_FIT, mask = "CircleMask", far = true,
   parts = targetParts("FocusFrame") }
 local ORDER = { "player", "pet", "target", "focus" }
 local BY_UNIT = {}
