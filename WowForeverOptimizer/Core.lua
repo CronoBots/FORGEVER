@@ -429,6 +429,7 @@ ns.DEFAULT_OPTS = {
   cdAlert = true,        -- annonce quand un temps de recharge de fabrication est prêt
   mapShare = true,       -- envoyer ta position à la guilde (onglet « Carte ») ; sinon, la guilde voit seulement ta zone
   mapPins = true,        -- membres de la guilde en ligne sur la carte du monde du jeu
+  ahShare = true,        -- envoyer à la guilde les prix de l'hôtel des ventes que tu lis (GuildAH.lua)
   ahAutoScan = false, -- plus utilisé : le scan de l'HV ne part que sur demande
   tooltipRank = true,    -- infobulle : rang de l'objet parmi les objets du jeu pour son emplacement     -- hôtel des ventes : prix mis à jour seuls à l'ouverture (une fois par heure au plus)
 }

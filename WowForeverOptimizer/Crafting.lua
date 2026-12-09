@@ -353,6 +353,8 @@ local function done(n)
   busy = false
   qFrame:UnregisterAllEvents(); qFrame:SetScript("OnEvent", nil); qFrame:SetScript("OnUpdate", nil)
   ns.Print(string.format("Prix des composants : %d objet%s lus à l'hôtel des ventes.", n, n > 1 and "s" or ""))
+  -- Prix lus envoyés à la guilde (GuildAH.lua)
+  if n > 0 and ns.ShareAHPrices then pcall(ns.ShareAHPrices, ns) end
   if ns.RefreshHub then ns:RefreshHub() end
 end
 
@@ -468,6 +470,8 @@ function ns:PriceCompareList()
   local ids = {}
   for id in pairs(data.prices or {}) do ids[id] = true end
   for id in pairs(data.reagents or {}) do ids[id] = true end
+  -- Prix lus par la guilde (moins de 7 jours)
+  for id, e in pairs(data.guild or {}) do if (e.t or 0) >= time() - 7 * 86400 then ids[id] = true end end
   local resale, cheaper, bags = {}, {}, {}
   for id in pairs(ids) do
     local c = self:PriceCompare(id)

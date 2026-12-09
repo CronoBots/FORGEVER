@@ -120,6 +120,8 @@ local function finish(data, count)
   ahFrame:SetScript("OnUpdate", nil)
   setStatus(string.format("Scan terminé : %d offres lues", count))
   ns:InvalidateCaches("bags")
+  -- Prix lus envoyés à la guilde (GuildAH.lua)
+  if ns.ShareAHPrices then pcall(ns.ShareAHPrices, ns) end
   local ups = ns:AHUpgrades()
   -- Scan en arrière-plan (à l'ouverture de l'HV) : une ligne ; scan demandé : le détail des meilleures offres.
   -- La fenêtre de l'addon n'est jamais ouverte d'office : mise à jour seulement si elle est déjà ouverte sur l'HV.
@@ -292,13 +294,25 @@ function ns:IsScanning() return scanning end
 function ns:AHUpgrades()
   local data = self:AHData()
   local out = {}
-  for id, p in pairs(data.prices) do
+  local prices = data.prices
+  if data.guild and next(data.guild) then
+    prices = {}
+    for id, p in pairs(data.prices) do prices[id] = p end
+    local old = time() - 7 * 86400
+    for id, e in pairs(data.guild) do
+      if (e.t or 0) >= old and (e.t or 0) > (data.t or 0) and ns.isNum(e.p) then
+        local own = data.prices[id]
+        prices[id] = { p = e.p, n = own and e.p == own.p and own.n or nil, guild = e.by }
+      end
+    end
+  end
+  for id, p in pairs(prices) do
     local d = ns.DBItem(id)
     if d and self:CanWear(d) then
       local diff, pct, where = self:UpgradeGain("wfo:" .. id)
       if diff and diff > 0.05 then
         local deal, avg = self:AHDeal(id, p.p)
-        out[#out + 1] = { id = id, d = d, price = p.p, count = p.n, gain = diff, pct = pct, where = where, deal = deal, avg = avg }
+        out[#out + 1] = { id = id, d = d, price = p.p, count = p.n, gain = diff, pct = pct, where = where, deal = deal, avg = avg, guild = p.guild }
       end
     end
   end
@@ -380,10 +394,15 @@ end
 function ns:AHPrice(id)
   local data = self.db and self.db.ah and self.db.ah[realmKey()]
   local p = data and data.prices[id]
-  if p then return p.p end
+  local price, t
+  if p then price, t = p.p, data.t or 0 end
   -- Composants cherchés un par un (« Prix des composants »), gardés 7 jours
-  local r = data and data.reagents and data.reagents[id]
-  if r and time() - (r.t or 0) < 7 * 86400 then return r.p end
+  local r = not price and data and data.reagents and data.reagents[id]
+  if r and time() - (r.t or 0) < 7 * 86400 then price, t = r.p, r.t or 0 end
+  -- Prix lu par un membre de la guilde (GuildAH.lua), s'il est plus récent
+  local g = data and data.guild and data.guild[id]
+  if g and ns.isNum(g.p) and time() - (g.t or 0) < 7 * 86400 and (not price or (g.t or 0) > t) then price = g.p end
+  if price then return price end
   -- Prix connus d'Auctionator s'il est installé
   if Auctionator and Auctionator.API and Auctionator.API.v1 and Auctionator.API.v1.GetAuctionPriceByItemID then
     local ok, v = pcall(Auctionator.API.v1.GetAuctionPriceByItemID, "WowForeverOptimizer", id)

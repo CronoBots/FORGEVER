@@ -52,12 +52,21 @@ local function refresh(force)
   panel.status:SetText(ns.ahStatus or (busy and "Recherche en cours…" or ""))
   for _, b in ipairs(panel.buttons) do pcall(b.SetEnabled, b, not busy) end
   local now = GetTime and GetTime() or 0
-  local sig = table.concat({ tostring(ns.gen or 0), tostring(ns:AHData().t or 0), busy and "1" or "0" }, ":")
+  local sig = table.concat({ tostring(ns.gen or 0), tostring(ns:AHData().t or 0), tostring(ns:AHData().ahSyncT or 0), busy and "1" or "0" }, ":")
   if not (force == true or sig ~= lastSig or (busy and now - lastFull >= 5) or now - lastFull >= 60) then return end
   lastSig, lastFull = sig, now
   local gt, gn, rt, rn, rwant = lastScans()
   panel.gear:SetText(string.format("|cffffd100Équipement|r : %d objet%s, dernier scan : %s.", gn, gn > 1 and "s" or "", when(gt)))
   panel.reag:SetText(string.format("|cffffd100Composants de tes recettes|r : %d prix sur %d, dernière mise à jour : %s.", rn, rwant, when(rt)))
+  -- Prix lus par la guilde (GuildAH.lua)
+  local gcount, gtime, gwho = 0, 0, nil
+  if ns.AHGuildInfo then gcount, gtime, gwho = ns:AHGuildInfo() end
+  if panel.guild then
+    local inG = IsInGuild and IsInGuild()
+    panel.guild:SetText(not inG and "" or gcount > 0
+      and string.format("|cffffd100Prix de la guilde|r : %d prix, le dernier lu par %s %s.", gcount, ns.ShortName(gwho or "?"), when(gtime))
+      or "|cffffd100Prix de la guilde|r : aucun pour l'instant. Les prix que tu lis sont partagés avec la guilde.")
+  end
   -- Aperçu : meilleures améliorations et reventes
   local ups = ns:AHUpgrades()
   local lines = {}
@@ -151,7 +160,8 @@ function ns:AttachAHTab()
   p.buttons = {}
   local b1 = button(p, "Tout mettre à jour", 160, function() ns:AHUpdateAll(); C_Timer.After(0.2, function() refresh(true) end) end,
     "Lit l'équipement en vente, puis le prix de chaque composant de tes recettes. Compte une à deux minutes.")
-  b1:SetPoint("TOPLEFT", p.reag, "BOTTOMLEFT", 0, -16)
+  p.guild = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); p.guild:SetPoint("TOPLEFT", p.reag, "BOTTOMLEFT", 0, -6)
+  b1:SetPoint("TOPLEFT", p.guild, "BOTTOMLEFT", 0, -16)
   local b2 = button(p, "Équipement seulement", 160, function() ns:ScanAH(); C_Timer.After(0.2, function() refresh(true) end) end,
     "Objets équipables à ton niveau : améliorations et budget.")
   b2:SetPoint("LEFT", b1, "RIGHT", 8, 0)

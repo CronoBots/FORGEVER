@@ -333,6 +333,12 @@ PAGE_FUNCS.ah = function()
   hub.pageTitle:SetText("Hôtel des ventes")
   local scanTxt = ns:IsScanning() and (ns.ahStatus or "Scan en cours…")
     or ((t and t > 0) and ("Dernier scan : " .. date("%d/%m à %H:%M", t)) or "Pas encore de scan")
+  -- Prix lus par la guilde (GuildAH.lua)
+  local gcount, gtime, gwho = 0, 0, nil
+  if ns.AHGuildInfo then gcount, gtime, gwho = ns:AHGuildInfo() end
+  if gcount > 0 and not ns:IsScanning() then
+    scanTxt = scanTxt .. string.format(" · Guilde : %d prix, dernier lu par %s le %s", gcount, ns.ShortName(gwho or "?"), date("%d/%m à %H:%M", gtime))
+  end
   hub.pageSub:SetText(scanTxt .. (ns:IsAHOpen() and (ns:IsScanning() and "" or " · HV ouvert : clique sur « Scanner » pour actualiser.")
     or " · Ouvre l'hôtel des ventes pour actualiser les prix."))
   clearToolbar()
@@ -416,7 +422,8 @@ PAGE_FUNCS.ah = function()
     return { id = x.id, link = x.link, sub = (prefix or "") .. (wish and "|cffffd100Liste de souhaits|r · " or "")
         .. (x.deal and string.format("|cff00ff00Bonne affaire −%.0f %%|r · ", x.deal) or "") .. ns.MoneyText(x.price)
         .. (x.avg and (" (moy. " .. ns.MoneyText(x.avg) .. ")") or "")
-        .. ((x.count or 1) > 1 and (" · " .. x.count .. " en vente") or "") .. " · vs " .. (x.where or ""),
+        .. ((x.count or 1) > 1 and (" · " .. x.count .. " en vente") or "")
+        .. (x.guild and (" · prix lu par " .. ns.ShortName(x.guild)) or "") .. " · vs " .. (x.where or ""),
       right = string.format("+%.1f", x.gain), rightColor = { 0.12, 1, 0.2 },
       right2 = string.format("+%.0f %%", x.pct) .. (perGold and string.format(" · %.1f/po", perGold) or ""), pct = x.pct }
   end

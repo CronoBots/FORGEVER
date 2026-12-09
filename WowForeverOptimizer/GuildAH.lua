@@ -1,0 +1,221 @@
+local _, ns = ...
+
+-- Prix de l'hôtel des ventes partagés avec la guilde : quand un membre lit les prix (bouton « Scanner » ou
+-- « Prix des composants », toujours à son initiative), son addon envoie les prix lus par le canal caché de la
+-- guilde (message « H »), et chaque addon de la guilde les garde en mémoire, 7 jours au plus. Le prix utilisé
+-- partout (améliorations en vente, composants, infobulles) est alors le plus récent : le tien ou celui de la guilde.
+-- Un membre qui se connecte reçoit les prix lus pendant son absence : il dit depuis quand il est à jour (dans la
+-- demande « Q » de Guild.lua) et un seul membre connecté répond.
+-- Rien n'est acheté, vendu ni cherché à l'hôtel des ventes par l'addon : seuls des prix déjà lus circulent.
+-- Message : « d^à qui^objet.prix.âge,… » (base 36 ; âge en minutes, pour ne pas dépendre de l'horloge de chacun ;
+-- « à qui » : vide pour un scan, « * » pour une réponse à une arrivée).
+
+local KEEP = 7 * 86400   -- prix oubliés au bout de 7 jours
+local BATCH = 100        -- prix par message (environ 6 morceaux de 220 caractères)
+local MAX_SEND = 1000    -- prix envoyés au plus après un scan (environ 70 messages, une minute de file)
+local MAX_RESEND = 600   -- prix renvoyés au plus à un arrivant
+local SAME_GAP = 6 * 3600 -- prix déjà connu de la guilde, identique et de moins de 6 h : pas renvoyé
+local SHARE_GAP = 600    -- un envoi toutes les 10 minutes au plus
+
+local function sharing() return not ns.opts or ns.opts.ahShare ~= false end
+local function inGuild() local ok, g = pcall(IsInGuild); return ok and g and true or false end
+
+---------------------------------------------------------------------------
+-- Base 36 (nombres plus courts dans les messages)
+---------------------------------------------------------------------------
+local DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
+local function b36(n)
+  n = math.floor(tonumber(n) or 0)
+  if n <= 0 then return "0" end
+  local s = ""
+  while n > 0 do
+    local r = n % 36
+    s = DIGITS:sub(r + 1, r + 1) .. s
+    n = math.floor(n / 36)
+  end
+  return s
+end
+ns._b36 = b36
+
+---------------------------------------------------------------------------
+-- Prix gardés : AHData().guild[objet] = { p = prix, t = heure où il a été lu, by = qui l'a lu }
+---------------------------------------------------------------------------
+local function store()
+  if not (ns.db and ns.AHData) then return nil end
+  local d = ns:AHData()
+  d.guild = d.guild or {}
+  return d.guild, d
+end
+local function prune(g)
+  local old = time() - KEEP
+  for id, e in pairs(g) do
+    if type(e) ~= "table" or (e.t or 0) < old then g[id] = nil end
+  end
+end
+
+-- Nombre de prix de la guilde, heure et auteur du plus récent
+function ns:AHGuildInfo()
+  local g = store()
+  if not g then return 0 end
+  local n, newest, by, old = 0, 0, nil, time() - KEEP
+  for _, e in pairs(g) do
+    if (e.t or 0) >= old then
+      n = n + 1
+      if e.t > newest then newest, by = e.t, e.by end
+    end
+  end
+  return n, newest, by
+end
+
+-- Prix de la guilde pour un objet (et l'heure où il a été lu), s'il a moins de 7 jours
+function ns:AHGuildPrice(id)
+  local g = store()
+  local e = g and g[id]
+  if e and (e.t or 0) >= time() - KEEP then return e.p, e.t, e.by end
+end
+
+---------------------------------------------------------------------------
+-- Envoi
+---------------------------------------------------------------------------
+-- Prix lus soi-même : { objet, prix, heure }. « since » : seulement ceux lus après cette heure.
+local function ownPrices(d, since)
+  local out, t0 = {}, time()
+  local gt = d.t or 0
+  if gt > since and gt >= t0 - KEEP then
+    for id, p in pairs(d.prices or {}) do
+      if ns.isNum(id) and type(p) == "table" and ns.isNum(p.p) and p.p >= 1 then out[id] = { id, p.p, gt } end
+    end
+  end
+  for id, r in pairs(d.reagents or {}) do
+    local t = type(r) == "table" and r.t or 0
+    if ns.isNum(id) and t > since and t >= t0 - KEEP and ns.isNum(r.p) and r.p >= 1 then
+      local x = out[id]
+      if not x or t > x[3] then out[id] = { id, r.p, t } end
+    end
+  end
+  return out
+end
+
+local function sendList(list, to, max)
+  table.sort(list, function(a, b) if a[3] ~= b[3] then return a[3] > b[3] end return a[1] < b[1] end)
+  -- Réponse à une arrivée : d'abord une annonce d'un seul message, pour que les autres membres n'y répondent pas
+  -- aussi (les prix suivent en plusieurs morceaux, plus longs à arriver)
+  if to == "*" then ns._guildSend("H", "d^*^") end
+  local now, parts = time(), {}
+  local function flush()
+    if #parts > 0 then ns._guildSend("H", "d^" .. to .. "^" .. table.concat(parts, ",")) end
+    parts = {}
+  end
+  for i = 1, math.min(#list, max) do
+    local x = list[i]
+    parts[#parts + 1] = b36(x[1]) .. "." .. b36(x[2]) .. "." .. b36(math.max(0, now - x[3]) / 60)
+    if #parts >= BATCH then flush() end
+  end
+  flush()
+  return math.min(#list, max)
+end
+
+-- Après un scan : les prix qu'on vient de lire, sauf ceux que la guilde connaît déjà (même prix, moins de 6 h)
+local shareTimer, lastShare = false, -1e9
+local function shareNow()
+  shareTimer, lastShare = false, GetTime()
+  if not (sharing() and inGuild() and ns._guildSend) then return end
+  local g, d = store()
+  if not g then return end
+  local since = d.ahSharedT or 0
+  local list, t0 = {}, time()
+  for id, x in pairs(ownPrices(d, since)) do
+    local e = g[id]
+    if not (e and e.p == math.floor(x[2]) and (e.t or 0) >= t0 - SAME_GAP) then list[#list + 1] = x end
+  end
+  d.ahSharedT = t0
+  if #list > 0 then sendList(list, "", MAX_SEND) end
+end
+function ns:ShareAHPrices()
+  if shareTimer or not (sharing() and inGuild() and ns._guildSend) then return end
+  shareTimer = true
+  C_Timer.After(math.max(5, lastShare + SHARE_GAP - GetTime()), shareNow)
+end
+
+-- Heure jusqu'à laquelle on est à jour (envoyée dans la demande « Q » à la connexion) : la dernière fois qu'on
+-- était connecté à l'écoute de la guilde ; 0 si jamais.
+function ns:GuildAHKnownTime()
+  local _, d = store()
+  return d and math.floor(d.ahSyncT or 0) or 0
+end
+
+-- Arrivant(s) : on garde le plus ancien « à jour depuis » ; réponse dans GuildAHResend (après le délai de Guild.lua)
+local askedSince, heardReply = nil, -1e9
+function ns:GuildAHAsked(since)
+  since = tonumber(since)
+  if not since then return end -- version sans partage des prix
+  askedSince = math.min(askedSince or math.huge, math.max(0, since))
+end
+-- Réponse : prix (les nôtres et ceux de la guilde) lus depuis, 600 au plus, sauf si un autre membre a déjà répondu
+function ns:GuildAHResend(qT)
+  local since = askedSince
+  askedSince = nil
+  if not since or heardReply >= (qT or 0) then return end
+  if not (inGuild() and ns._guildSend) then return end
+  local g, d = store()
+  if not g then return end
+  local best = ownPrices(d, since)
+  for id, e in pairs(g) do
+    local x = best[id]
+    if (e.t or 0) > since and (e.t or 0) >= time() - KEEP and (not x or e.t > x[3]) then best[id] = { id, e.p, e.t } end
+  end
+  -- Partage coupé : on renvoie seulement ce que la guilde a partagé, pas nos propres prix
+  if not sharing() then
+    for id, x in pairs(best) do local e = g[id]; if not (e and e.t == x[3]) then best[id] = nil end end
+  end
+  local list = {}
+  for _, x in pairs(best) do list[#list + 1] = x end
+  if #list > 0 then sendList(list, "*", MAX_RESEND) end
+end
+
+---------------------------------------------------------------------------
+-- Réception
+---------------------------------------------------------------------------
+local refreshPending = false
+function ns:GuildAHMessage(sender, payload)
+  local kind, to, list = strsplit("^", payload)
+  if kind ~= "d" or not list or #list > 4000 then return end
+  if to == "*" then heardReply = GetTime() end
+  local g, d = store()
+  if not g then return end
+  local by = ns.GuildClean and ns.GuildClean(sender, 60) or sender
+  local now, n = time(), 0
+  for a, b, c in list:gmatch("(%w+)%.(%w+)%.(%w+)") do
+    n = n + 1
+    if n > 2 * BATCH then break end
+    local id, p, age = tonumber(a, 36), tonumber(b, 36), tonumber(c, 36)
+    if id and p and age and id > 0 and id < 10000000 and p >= 1 and p < 1e11 and age <= KEEP / 60 then
+      local t = now - age * 60
+      local e = g[id]
+      if not e or t > (e.t or 0) then g[id] = { p = p, t = t, by = by } end
+    end
+  end
+  d.ahSyncT = now
+  -- Pages et infobulles recalculées une fois, après le dernier message d'un envoi
+  if not refreshPending then
+    refreshPending = true
+    C_Timer.After(3, function()
+      refreshPending = false
+      if ns.InvalidateCaches then pcall(ns.InvalidateCaches, ns, "bags") end
+      if ns.RefreshHubSoon then pcall(ns.RefreshHubSoon, ns, "ah") end
+    end)
+  end
+end
+
+---------------------------------------------------------------------------
+-- Connexion et déconnexion : prix trop vieux oubliés ; heure jusqu'à laquelle on était à l'écoute
+---------------------------------------------------------------------------
+local f = CreateFrame("Frame")
+f:RegisterEvent("PLAYER_LOGIN")
+f:RegisterEvent("PLAYER_LOGOUT")
+f:SetScript("OnEvent", function(_, event)
+  local g, d = store()
+  if not g then return end
+  if event == "PLAYER_LOGIN" then prune(g)
+  elseif inGuild() then d.ahSyncT = time() end
+end)

@@ -26,6 +26,7 @@ local LABELS = {
   { "cdAlert", "Annonce des temps de recharge", "Message quand une transmutation, l'étoffe lunaire ou le tamis à sel est prêt." },
   { "autoRecipes", "Partager tes recettes avec la guilde", "Lit tes recettes quand tu ouvres ta fenêtre de métier, et rappelle d'ouvrir celles pas encore lues." },
   { "mapShare", "Partager ta position avec la guilde", "Ta place sur la carte de la guilde (en donjon : son entrée). Sans partage, la guilde voit seulement ta zone, comme dans la liste de guilde du jeu." },
+  { "ahShare", "Partager les prix de l'hôtel des ventes", "Les prix que tu lis à l'hôtel des ventes (« Scanner », « Prix des composants ») partent à la guilde. Ceux que lisent les autres membres te parviennent dans tous les cas : chacun a les prix les plus récents, même sans passer à l'hôtel des ventes." },
   { "mapPins", "Membres sur la carte du monde", "Les membres de la guilde en ligne, en points de la couleur de leur classe, sur la carte du jeu (touche M)." },
   { "minimap", "Bouton « Mon personnage » sur la minimap", "Icône de ta classe. Clic : ton personnage · clic droit : réglages." },
   { "minimapGuild", "Bouton « Guilde » sur la minimap", "Tabard de guilde. Clic : espace guilde · clic droit : réglages." },

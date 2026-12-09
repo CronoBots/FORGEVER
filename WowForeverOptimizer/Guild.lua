@@ -1651,6 +1651,10 @@ local function handle(sender, kind, payload, channel)
   elseif kind == "G" and ns.GuildBankTabMessage then
     -- Rangement d'un onglet de la banque (case par case), juste après le contenu
     pcall(ns.GuildBankTabMessage, ns, sender, payload)
+  elseif kind == "H" and ns.GuildAHMessage then
+    -- Prix de l'hôtel des ventes lus par un membre (GuildAH.lua)
+    pcall(ns.GuildAHMessage, ns, sender, payload)
+    return
   elseif kind == "L" and ns.GuildMapMessage then
     -- Position d'un membre sur la carte (GuildMap.lua) : gardée en mémoire seulement
     pcall(ns.GuildMapMessage, ns, sender, payload)
@@ -1710,6 +1714,7 @@ local function handle(sender, kind, payload, channel)
     -- Versions qui reçoivent les fiches transmises : « depuis » (3e champ) → fiches des membres hors ligne
     local since = tonumber((select(3, strsplit("^", payload))))
     if since then ns:GuildRelayAsked(sender, since) end
+    if ns.GuildAHAsked then pcall(ns.GuildAHAsked, ns, (select(4, strsplit("^", payload)))) end
     ns._qBankT = math.min(ns._qBankT or math.huge, known)
     -- Plusieurs arrivées rapprochées : une seule réponse groupée (au plus une toutes les 30 s), jamais aucune.
     -- Une demande reçue pendant l'attente est servie par la réponse déjà prévue.
@@ -1737,6 +1742,7 @@ local function handle(sender, kind, payload, channel)
       end
       if ns.GuildTasksResend then pcall(ns.GuildTasksResend, ns, d, qT) end
       if ns.GuildBankResend then pcall(ns.GuildBankResend, ns, qT, bankT ~= math.huge and bankT or 0) end
+      if ns.GuildAHResend then pcall(ns.GuildAHResend, ns, qT) end
     end)
     end)
   end
@@ -1782,8 +1788,10 @@ function ns:GuildInit()
     self:UpdateMyRecord()
     -- « 2 » : on sait comparer les empreintes de recettes ; puis l'heure de notre copie de la banque
     -- (les versions plus anciennes ignorent ce contenu)
-    -- puis depuis quand nos fiches des membres sont à jour (fiches des absents transmises)
-    send("Q", "2^" .. (ns.GuildBankKnownTime and ns:GuildBankKnownTime() or 0) .. "^" .. relaySince())
+    -- puis depuis quand nos fiches des membres sont à jour (fiches des absents transmises), puis depuis quand on a
+    -- les prix de l'hôtel des ventes lus par la guilde
+    send("Q", "2^" .. (ns.GuildBankKnownTime and ns:GuildBankKnownTime() or 0) .. "^" .. relaySince()
+      .. "^" .. (ns.GuildAHKnownTime and ns:GuildAHKnownTime() or 0))
     self:GuildBroadcastMe(1)
     self:QueryGuildTradeSkills()
   end)

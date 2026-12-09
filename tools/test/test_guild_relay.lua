@@ -51,7 +51,7 @@ local me = ns.GuildMe()
 local d = ns:GuildDB()
 local T = os.time()
 
-check("demande à la connexion : « depuis » envoyé (3e champ, 0 = tout)", firstQ and firstQ:match("^2%^%d+%^0$") ~= nil)
+check("demande à la connexion : « depuis » envoyé (3e champ, 0 = tout)", firstQ and firstQ:match("^2%^%d+%^0%^") ~= nil)
 
 ---------------------------------------------------------------------------
 -- Côté membre connecté : transmettre les fiches des absents
