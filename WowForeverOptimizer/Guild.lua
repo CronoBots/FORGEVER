@@ -1299,8 +1299,21 @@ ns._guildSend = send
 ---------------------------------------------------------------------------
 local pendingMe, pendingFull
 local sentRecipes = {} -- listes de recettes déjà envoyées pendant cette session
+-- Réglage « Partager ta fiche avec la guilde »
+local function recordShared() return not (ns.opts and ns.opts.recordShare == false) end
+ns._RecordShared = recordShared
+-- Retrait à envoyer (partage coupé) : au début de la session, quand le réglage change, quand quelqu'un arrive ;
+-- pas à chaque changement d'équipement
+local retractDue = true
+local sharedAtLastSend -- réglage lors de la dernière publication de cette session
 -- Publie tes personnages de cette guilde (après « delay » secondes, regroupé). Les listes de recettes ne
 -- partent que si elles ont changé, ou toutes si « full » (réponse à quelqu'un qui arrive).
+-- Réglage « Partager ta fiche » changé depuis la dernière publication : fiche envoyée, ou retrait, sans attendre
+-- (rien encore publié dans cette session : la publication de la connexion appliquera le réglage)
+function ns:GuildRecordShareChanged()
+  if sharedAtLastSend ~= nil and sharedAtLastSend ~= recordShared() then self:GuildBroadcastMe(1, true) end
+end
+
 function ns:GuildBroadcastMe(delay, full)
   local g = guildName()
   if not g then return end
@@ -1316,8 +1329,20 @@ function ns:GuildBroadcastMe(delay, full)
     if not d or guildName() ~= g then return end
     local main = self.db.mains and self.db.mains[g]
     local roster = self:GuildRoster()
+    -- Partage coupé : « U » retire nos fiches chez les autres (et chez un arrivant, à qui un autre membre
+    -- pourrait transmettre une ancienne copie) ; rien d'autre ne part
+    if not recordShared() then
+      local names = {}
+      for name, rec in pairs(self:MyChars()) do
+        if rec.guild == g and (name == me() or roster[name]) and #names < 12 then names[#names + 1] = name end
+      end
+      sentRecipes = {}
+      if #names > 0 and (retractDue or all) then send("U", time() .. "^" .. table.concat(names, ",")) end
+      retractDue = false
+    end
+    sharedAtLastSend = recordShared()
     for name, rec in pairs(self:MyChars()) do
-      if rec.guild == g and (name == me() or roster[name]) then
+      if recordShared() and rec.guild == g and (name == me() or roster[name]) then
         send("P", encodeRecord(name, rec, main ~= name and main or nil))
         for prof, list in pairs(rec.recipes or {}) do
           local key = g .. "^" .. name .. "^" .. prof
@@ -1660,6 +1685,7 @@ local function handle(sender, kind, payload, channel)
     elseif old and old.byMain and rec.main and old.main == rec.main then rec.byMain = true end
     rec.seen = time()
     d.members[name] = rec
+    if d.retracted then d.retracted[name] = nil end
     -- Empreintes des recettes (versions récentes) : on ne redemande que les listes qu'on n'a pas à jour
     local sig = rec.rsig
     rec.rsig = nil
@@ -1675,6 +1701,24 @@ local function handle(sender, kind, payload, channel)
         if o and o.class == rec.class and (o.by == sender or o.by == k or o.by == first) then d.members[k] = nil end
       end
     end
+  elseif kind == "U" then
+    -- Fiche retirée par son joueur (partage coupé) : « heure^nom,nom ». Seulement l'expéditeur lui-même et les
+    -- rerolls qu'il a publiés ; une copie transmise plus ancienne que le retrait est ensuite refusée.
+    local t, names = payload:match("^(%d+)%^(.+)$")
+    t = tonumber(t)
+    if not (t and names) or t > math.max(time(), now()) + 600 then return end
+    local n = 0
+    for name in names:gmatch("[^,]+") do
+      n = n + 1
+      if n > 12 then break end
+      local m = d.members[name]
+      if name == sender or (m and (m.by == sender or m.main == sender)) then
+        d.members[name] = nil
+        d.retracted = d.retracted or {}
+        d.retracted[name] = math.max(d.retracted[name] or 0, t)
+      end
+    end
+    ns:RefreshHub("guild")
   elseif kind == "R" then
     local name, prof, list = payload:match("^(.-)%^(.-)%^(.*)$")
     local m = name and d.members[name]
@@ -1715,6 +1759,7 @@ local function handle(sender, kind, payload, channel)
     if (rec.t or 0) > math.max(time(), now()) + 600 then return end
     local old = d.members[name]
     if old and (old.t or 0) >= (rec.t or 0) then return end
+    if d.retracted and d.retracted[name] and (rec.t or 0) <= d.retracted[name] then return end
     rec.recipes = old and old.recipes or {}
     rec.cds = rec.cds or (old and old.cds) or nil
     rec.by, rec.relayed = by, sender
@@ -1789,7 +1834,7 @@ local function handle(sender, kind, payload, channel)
       if n > 24 then break end
       local name, prof = key:match("^(.-)=(.+)$")
       local rec = name and ns:MyChars()[name]
-      local list = rec and rec.guild == g and rec.recipes and rec.recipes[prof]
+      local list = rec and recordShared() and rec.guild == g and rec.recipes and rec.recipes[prof]
       if name and not rec then
         -- Liste d'un membre hors ligne dont on a transmis la fiche
         local m, r = d.members[name], ns:GuildRoster()[name]
@@ -1828,6 +1873,7 @@ local function handle(sender, kind, payload, channel)
     ns._qPending, ns._lastQ = false, GetTime()
     local full, bankT = ns._qFull, ns._qBankT
     ns._qFull, ns._qBankT = nil, nil
+    retractDue = true
     ns:GuildBroadcastMe(2 + math.random() * 6, full)
     -- Données communes : après un délai tiré au hasard, et seulement ce qu'aucun autre membre n'a déjà renvoyé
     C_Timer.After(3 + math.random() * 12, function()

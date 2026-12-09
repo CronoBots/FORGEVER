@@ -19,6 +19,6 @@ assert(next(ADDON_STATE) == nil, "toujours aucun dossier touché")
 assert(ns.opts.tooltip ~= false, "tout : infobulles revenues")
 ns:ShowHub("settings")
 local found = false
-for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.isHead and tostring(r.head._text):find("Utilisation") then found = true end end
-assert(found, "réglages : section Utilisation")
+for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.isHead and tostring(r.head._text):find("Modules") then found = true end end
+assert(found, "réglages : section Modules")
 print("OK choix d'utilisation")

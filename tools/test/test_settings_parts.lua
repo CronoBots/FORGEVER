@@ -33,7 +33,7 @@ check("titre « Réglages · Guilde »", clean(hub.pageTitle._text) == "Réglage
 check("options de la guilde : recettes, temps de recharge, bouton Guilde", keys["opt:autoRecipes"] and keys["opt:cdAlert"] and keys["opt:minimapGuild"])
 check("aucune option du personnage (infobulles, sacs, butin…)", not keys["opt:tooltip"] and not keys["opt:bagArrows"] and not keys["opt:lootAlert"]
   and not keys["opt:minimap"] and not heads:find("Infobulles", 1, true))
-check("communs : utilisation, langue, envoi des erreurs", heads:find("Utilisation de l'addon", 1, true) and heads:find("Langue", 1, true)
+check("communs : modules, langue, envoi des erreurs", heads:find("Modules", 1, true) and heads:find("Langue", 1, true)
   and keys["opt:shareErrors"] ~= nil)
 check("pages du menu de la guilde (pas celles du personnage)", keys["page:g:bank"] and keys["page:g:events"] and not keys["page:upgrades"]
   and not keys["page:g:overview"] and not keys["page:settings"])

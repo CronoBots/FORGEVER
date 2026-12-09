@@ -146,18 +146,20 @@ local OPTION_SECTIONS = {
   { "Infobulles", { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot" } },
   { "Sacs et personnage", { "bagArrows", "charSheet", "autoEquip", "manaAdjust" } },
   { "Butin, quêtes et donjons", { "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "bossAlert" } },
-  { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair" } },
+  { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair", "ahTab" } },
   { "Classe et métiers", { "trainerAlert", "petAlert", "cdAlert", "autoRecipes" } },
-  { "Interface", { "minimap" } },
+  { "Interface", { "minimap", "specMessages" } },
 }
 -- Réglages de la partie Guilde, et ceux qui valent pour toute l'addon (affichés des deux côtés)
-local GUILD_OPTIONS = { "autoRecipes", "cdAlert", "ahShare", "mapShare", "mapPins", "minimapGuild" }
+local GUILD_OPTIONS = { "recordShare", "autoRecipes", "cdAlert", "ahShare", "guildBankShare", "mapShare", "mapPins", "minimapGuild" }
 local COMMON_OPTIONS = { "shareErrors" }
 local OPTION_ICONS = {
   tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", ahAutoScan = "Interface\\Icons\\INV_Misc_Coin_01", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
   bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
   lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
   rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", instanceSummary = "Interface\\Icons\\INV_Misc_Head_Dragon_01", dungeonWindow = "Interface\\Icons\\INV_Misc_Key_10", bossAlert = "Interface\\Icons\\Ability_Warrior_BattleShout",  cdAlert = "Interface\\Icons\\INV_Misc_PocketWatch_01", sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = "Interface\\AddOns\\WowForeverOptimizer\\Media\\logo", minimapGuild = "Interface\\Icons\\INV_Shirt_GuildTabard_01", mapShare = "Interface\\Icons\\INV_Misc_Map_01", ahShare = "Interface\\Icons\\INV_Misc_Coin_02", mapPins = "Interface\\Icons\\INV_Misc_Spyglass_02", shareErrors = "Interface\\Icons\\INV_Misc_Note_02",
+  ahTab = "Interface\\Icons\\INV_Misc_Coin_04", specMessages = "Interface\\Icons\\INV_Letter_15",
+  recordShare = "Interface\\Icons\\INV_Misc_Book_09", guildBankShare = "Interface\\Icons\\INV_Box_02",
 }
 
 ---------------------------------------------------------------------------
@@ -2889,13 +2891,34 @@ PAGE_FUNCS.settings = function()
     ns:RebuildHub()
   end, ns.db.accent == "class")
   local q = ns.Fold(hub.query)
+  -- Modules : « Mon personnage » et « Guilde », chacun activé ou coupé (au moins un des deux) ; un module coupé ne se
+  -- lance pas du tout (Modules.lua). Choix enregistré tout de suite, appliqué au rechargement de l'interface.
   local usageRows = {}
-  if q == "" then
-    for _, m in ipairs(ns.USAGE_MODES or {}) do
-      usageRows[#usageRows + 1] = { key = "usage:" .. m.key, title = m.label, quality = 1, icon = m.icon or "Interface\\Icons\\INV_Misc_Gear_01",
-        sub = m.desc .. (ns:UsageMode() == m.key and "  |cff4dff66(choix actuel)|r" or "  |cff9a9a9a(clic : choisir, puis recharger l'interface)|r"),
-        toggle = ns:UsageMode() == m.key,
-        onClick = function() if ns:UsageMode() ~= m.key then ns:SetUsageMode(m.key) end end }
+  if q == "" or ns.Fold("modules mon personnage guilde"):find(q, 1, true) then
+    local saved = ns.db.usageMode
+    if saved ~= "gear" and saved ~= "guild" then saved = "all" end
+    local running = ns:UsageMode()
+    local MODULES = {
+      { key = "perso", title = "Mon personnage", icon = "Interface\\Icons\\INV_Chest_Plate06", on = saved ~= "guild", was = running ~= "guild",
+        desc = "Équipement, améliorations, talents, donjons, métiers, hôtel des ventes, sacs, infobulles et alertes." },
+      { key = "guild", title = "Guilde", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", on = saved ~= "gear", was = running ~= "gear",
+        desc = "Espace guilde : membres, vitrine, carte, sorties, artisans, banque de guilde, et ce qui se partage entre membres." },
+    }
+    for i, m in ipairs(MODULES) do
+      local other = MODULES[3 - i]
+      local note = (m.on ~= m.was) and "  |cffffd100(au prochain rechargement de l'interface)|r" or ""
+      usageRows[#usageRows + 1] = { key = "module:" .. m.key, title = m.title, quality = 1, icon = m.icon, toggle = m.on,
+        sub = m.desc .. note,
+        onClick = function()
+          if m.on and not other.on then
+            ns.Print("Il faut garder au moins un module : active « " .. other.title .. " » avant de couper « " .. m.title .. " ».")
+            return
+          end
+          local perso, guild = MODULES[1].on, MODULES[2].on
+          if m.key == "perso" then perso = not perso else guild = not guild end
+          ns:SetUsageMode((perso and guild) and "all" or (perso and "gear") or "guild")
+          ns:ShowHub("settings")
+        end }
     end
   end
   -- Langue : automatique (celle du jeu), français ou anglais ; s'applique au rechargement
@@ -2917,7 +2940,7 @@ PAGE_FUNCS.settings = function()
   for _, def in ipairs(ns.OPTION_LABELS or {}) do labels[def[1]] = def[2]; descs[def[1]] = def[3] end
   local list = {}
   if #usageRows > 0 then
-    list[#list + 1] = { header = "Utilisation de l'addon" }
+    list[#list + 1] = { header = "Modules" }
     for _, r in ipairs(usageRows) do list[#list + 1] = r end
   end
   if #langRows > 0 then

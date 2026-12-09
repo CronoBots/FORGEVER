@@ -21,7 +21,7 @@ ns.USAGE_MODES = {
 local GEAR_ONLY_OFF = { "autoRecipes" }
 local GUILD_ONLY_OFF = { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot", "bagArrows", "charSheet", "autoEquip",
   "manaAdjust", "questReward", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "bossAlert", "sellJunk", "autoRepair",
-  "trainerAlert", "petAlert" }
+  "trainerAlert", "petAlert", "ahTab", "specMessages" }
 
 -- Mode de cette session : celui avec lequel les parties ont été lancées (un nouveau choix attend le rechargement)
 function ns:UsageMode()
@@ -102,7 +102,7 @@ local function build()
   title:SetPoint("TOP", 0, -26); title:SetText("Bienvenue dans |cff5cb0ffForever|r Optimizer")
   local sub = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
   sub:SetPoint("TOP", title, "BOTTOM", 0, -10); sub:SetWidth(W - 80)
-  sub:SetText("Que veux-tu utiliser ? Ce que tu ne choisis pas ne tourne pas du tout.\n|cff9a9a9aTu peux changer à tout moment : Réglages › Utilisation de l'addon, ou /wfo choix.|r")
+  sub:SetText("Que veux-tu utiliser ? Ce que tu ne choisis pas ne tourne pas du tout.\n|cff9a9a9aTu peux changer à tout moment : Réglages › Modules, ou /wfo choix.|r")
   local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", -4, -4)
   -- Fermer sans choisir : tout reste comme avant (Tout)
   close:HookScript("OnClick", function() if ns.db and not ns.db.usageMode then ns.db.usageMode = ns:UsageMode() end end)

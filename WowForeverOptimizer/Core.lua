@@ -430,6 +430,10 @@ ns.DEFAULT_OPTS = {
   mapShare = true,       -- envoyer ta position à la guilde (onglet « Carte ») ; sinon, la guilde voit seulement ta zone
   mapPins = true,        -- membres de la guilde en ligne sur la carte du monde du jeu
   ahShare = true,        -- envoyer à la guilde les prix de l'hôtel des ventes que tu lis (GuildAH.lua)
+  ahTab = true,          -- onglet « Forever Optimizer » dans la fenêtre de l'hôtel des ventes du jeu (AHTab.lua)
+  guildBankShare = true, -- envoyer à la guilde le contenu de la banque de guilde quand tu l'ouvres (GuildBank.lua)
+  recordShare = true,    -- envoyer ta fiche à la guilde (équipement, métiers, talents…) ; coupé : elle est retirée chez les autres
+  specMessages = true,   -- messages « Spé détectée… » dans la discussion (à la connexion, changement d'arbre)
   ahAutoScan = false, -- plus utilisé : le scan de l'HV ne part que sur demande
   tooltipRank = true,    -- infobulle : rang de l'objet parmi les objets du jeu pour son emplacement     -- hôtel des ventes : prix mis à jour seuls à l'ouverture (une fois par heure au plus)
 }
@@ -690,7 +694,7 @@ function ns:SpecVariantHint()
   local mark = st.key
   if self.db.specHint[self:TalentGroupKey()] == mark then return end
   self.db.specHint[self:TalentGroupKey()] = mark
-  if ns.Print then
+  if ns.Print and not (ns.opts and ns.opts.specMessages == false) then
     ns.Print("Spé détectée d'après tes talents : « " .. st.short .. " ». Tu joues cet arbre autrement ? Choisis " .. table.concat(others, " ou ")
       .. " : clic sur ta spé en haut de la fenêtre (/wfo).")
   end
@@ -740,7 +744,7 @@ function ns:GetProfileKey()
       self.db.override[self:TalentGroupKey()] = nil
       if self.db.overrideTree then self.db.overrideTree[self:TalentGroupKey()] = nil end
       local p = ns.PROFILES[k]
-      if ns.Print then ns.Print("Tes talents ont changé d'arbre : spé détectée « " .. (p and p.name or k) .. " » (le choix manuel est retiré).") end
+      if ns.Print and not (ns.opts and ns.opts.specMessages == false) then ns.Print("Tes talents ont changé d'arbre : spé détectée « " .. (p and p.name or k) .. " » (le choix manuel est retiré).") end
     else
       return ov
     end

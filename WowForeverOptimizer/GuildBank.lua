@@ -240,6 +240,7 @@ local function encodeContents(c)
 end
 -- Contenu (lu par toutes les versions) puis rangement, onglet par onglet
 local function sendContents(c)
+  if ns.opts and ns.opts.guildBankShare == false then return end
   ns._guildSend("K", encodeContents(c))
   local n = math.min(#(c.layout or {}), MAX_TABS)
   for tab = 1, n do ns._guildSend("G", encodeTab(c, tab, c.layout[tab], n)) end

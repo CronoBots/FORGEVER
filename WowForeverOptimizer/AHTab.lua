@@ -101,8 +101,20 @@ local function button(parent, text, w, onClick, tip)
   return b
 end
 
+-- Réglage « Onglet dans l'hôtel des ventes » : onglet et panneau cachés (ou remontrés) sans recharger
+function ns:UpdateAHTab()
+  local on = not (self.opts and self.opts.ahTab == false)
+  if not tab then
+    if on and (AuctionHouseFrame or AuctionFrame) then self:AttachAHTab() end
+    return
+  end
+  tab:SetShown(on)
+  if not on and panel and panel:IsShown() then showPanel(false) end
+end
+
 function ns:AttachAHTab()
   if self:UsageMode() == "guild" then return end
+  if self.opts and self.opts.ahTab == false then return end
   local parent = AuctionHouseFrame or AuctionFrame
   if not parent or tab then return end
   -- Onglet à droite du dernier onglet existant (Blizzard, puis ceux d'autres addons)

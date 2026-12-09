@@ -20,10 +20,14 @@ local LABELS = {
   { "dungeonWindow", "Ouvrir la fenêtre du donjon en entrant", "En donjon et en raid, une petite fenêtre avec les boss et le butin qui t'améliore (boss vaincus grisés). Décoché : elle ne s'ouvre que sur demande (/wfo donjon) ; les alertes avant un boss restent. Aussi : Maj + clic sur sa croix." },
   { "bossAlert", "Alerte avant un boss", "En ciblant un boss qui peut faire tomber une amélioration pour toi, un bandeau et un son avant le combat." },
   { "sellJunk", "Vendre les objets gris", "Chez le marchand, vend seul les objets de qualité médiocre." },
+  { "ahTab", "Onglet dans l'hôtel des ventes", "L'onglet « Forever Optimizer » sous la fenêtre de l'hôtel des ventes du jeu (mise à jour des prix). La page Hôtel des ventes de l'addon reste disponible." },
   { "autoRepair", "Réparer automatiquement", "Chez le marchand, avec les fonds de la guilde si ton rang le permet." },
   { "trainerAlert", "Rappel des sorts à apprendre", "En gagnant un niveau, liste les sorts disponibles chez ton maître." },
   { "petAlert", "Rappel pour nourrir le familier", "Chasseur : prévient quand ton familier n'est pas content." },
   { "cdAlert", "Annonce des temps de recharge", "Message quand une transmutation, l'étoffe lunaire ou le tamis à sel est prêt." },
+  { "specMessages", "Messages de spé dans la discussion", "« Spé détectée… » à la connexion et quand tes talents changent d'arbre. Ta spé reste détectée, sans message." },
+  { "recordShare", "Partager ta fiche avec la guilde", "Équipement, métiers, talents et recettes de tes personnages, vus par les membres qui ont l'addon. Coupé : ta fiche est retirée chez eux ; tu vois toujours les leurs." },
+  { "guildBankShare", "Partager la banque de guilde", "Son contenu et son historique, lus quand tu ouvres la banque, partent aux membres qui ont l'addon. Ceux que lisent les autres te parviennent dans tous les cas." },
   { "autoRecipes", "Partager tes recettes avec la guilde", "Lit tes recettes quand tu ouvres ta fenêtre de métier, et rappelle d'ouvrir celles pas encore lues." },
   { "mapShare", "Partager ta position avec la guilde", "Ta place sur la carte de la guilde (en donjon : son entrée). Sans partage, la guilde voit seulement ta zone, comme dans la liste de guilde du jeu." },
   { "ahShare", "Partager les prix de l'hôtel des ventes", "Les prix que tu lis à l'hôtel des ventes (« Scanner », « Prix des composants ») partent à la guilde. Ceux que lisent les autres membres te parviennent dans tous les cas : chacun a les prix les plus récents, même sans passer à l'hôtel des ventes." },
@@ -36,6 +40,9 @@ local LABELS = {
 ns.OPTION_LABELS = LABELS
 local function onChange()
   ns:InvalidateCaches()
+  if ns.UpdateAHTab then pcall(ns.UpdateAHTab, ns) end
+  -- Partage de ta fiche changé : publiée de nouveau, ou retirée chez les autres membres
+  if ns.GuildRecordShareChanged then pcall(ns.GuildRecordShareChanged, ns) end
   if ns.RefreshUI then ns:RefreshUI() end
   if ns.UpdateBagArrows then ns:UpdateBagArrows() end
   if ns.UpdateCharacterSheet then ns:UpdateCharacterSheet() end

@@ -27,7 +27,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
    ne servent plus : l'addon les désactive, tu peux les supprimer.
 3. Quitte et relance complètement le jeu. Le message `[Forever Optimizer] chargé` apparaît dans le chat.
 
-**Utilisation :** au premier lancement, une fenêtre propose **Tout**, **Mon personnage** ou **Guilde seulement**. La partie non choisie ne tourne pas et le menu s'adapte (au rechargement de l'interface). Changement à tout moment : `/wfo choix` ou Réglages › Utilisation de l'addon.
+**Utilisation :** au premier lancement, une fenêtre propose **Tout**, **Mon personnage** ou **Guilde seulement**. La partie non choisie ne tourne pas et le menu s'adapte (au rechargement de l'interface). Changement à tout moment : `/wfo choix` ou Réglages › Modules (interrupteurs « Mon personnage » et « Guilde »). Chaque page du menu, l'onglet de l'hôtel des ventes, les messages de spé et chaque partage avec la guilde se coupent aussi dans Réglages.
 
 ## Commandes
 
