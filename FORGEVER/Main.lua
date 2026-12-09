@@ -372,7 +372,7 @@ local CMD_EN = {
   recipes = "recettes", find = "chercher", sell = "vendre", lock = "verrou", unlock = "verrou", save = "sauver",
   progress = "progression", reputations = "reputation", attunements = "harmo", attunement = "harmo", keys = "harmo",
   bank = "sacs", errors = "erreurs", weights = "poids", spec = "profil", profile = "profil",
-  equip = "equiper", scan = "analyse", link = "lien", trainer = "maitre", tooltip = "infobulle", help = "aide",
+  equip = "equiper", scan = "analyse", link = "lien", studio = "atelier", trainer = "maitre", tooltip = "infobulle", help = "aide",
   check = "verif",
 }
 
@@ -551,6 +551,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns.Print(n == 0 and "Aucune erreur de l'addon notée." or (n .. " erreur(s) notée(s), enregistrées pour la correction (aucune n'a gêné le jeu)."))
   elseif cmd == "verif" or cmd == "vérif" or cmd == "verifier" or cmd == "vérifier" then
     printGameAPI(ns:CheckGameAPI())
+  elseif cmd == "atelier" then -- prototype d'essai : personnage 3D de chaque race et sexe (CharacterStudio.lua)
+    ns:ShowCharacterStudio()
   elseif cmd == "talents" or cmd == "talent" then
     ns:ShowHub("talents")
   elseif cmd == "souhaits" or cmd == "wish" then

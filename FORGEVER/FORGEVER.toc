@@ -67,6 +67,7 @@ HubBank.lua
 HubPerso.lua
 DungeonWindow.lua
 Transmog.lua
+CharacterStudio.lua
 HubGuilde.lua
 GuildMap.lua
 HubGuildeMap.lua
