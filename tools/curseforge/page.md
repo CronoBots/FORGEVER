@@ -212,11 +212,11 @@ Seulement avec les membres de ta guilde qui ont l'addon, par le canal caché des
 - ta position sur la carte de la guilde (« Partager ta position avec la guilde » ; coupée, la guilde ne voit que ta zone, comme dans la liste de guilde du jeu) ;
 - un court rapport technique si l'addon rencontre une erreur (« Envoyer les erreurs au développeur »).
 
-Tes sacs et ta banque ne partent jamais. Rien ne sort du jeu : aucun site, aucun service extérieur.
+Le contenu de tes sacs et de ta banque n'est jamais partagé. Rien ne sort du jeu : aucun site, aucun service extérieur.
 
 ## Sécurité
 
-- Uniquement l'API officielle des addons, aucune automatisation du jeu : les recherches à l'hôtel des ventes ne partent que sur ton clic, et l'équipement ne se fait que sur ton clic, hors combat.
+- Uniquement l'API officielle des addons, aucune automatisation du jeu : une recherche à l'hôtel des ventes ne se lance que quand tu cliques, et un objet ne s'équipe que d'un clic de ta part, hors combat.
 - Gratuit, code source lisible sous licence GPLv3. Sans publicité, sans demande de dons.
 
 ## Commandes

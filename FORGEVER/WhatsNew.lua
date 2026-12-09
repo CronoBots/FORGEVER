@@ -1,6 +1,8 @@
--- Nouveautés : à la première connexion après une mise à jour, une fenêtre montre tout ce qui est nouveau ou modifié
--- depuis la version que le joueur avait, dans la langue de l'interface (notes tirées des journaux : UpdateNotes.lua,
--- généré par tools/notes/notes.py). Une seule fois par version ; /wfo notes ou un clic sur le numéro de version
+-- Nouveautés : à la première connexion après une mise à jour, une fenêtre courte montre ce qui a changé depuis la
+-- version que le joueur avait, dans la langue de l'interface (notes tirées des journaux : UpdateNotes.lua, généré par
+-- tools/notes/notes.py). En haut, ce qu'il faut faire (« Important ») ; puis les points forts en cartes (une icône, un
+-- titre, une phrase) ; le reste tient sur deux lignes qui se déplient (« autres changements », « corrections »), un
+-- titre par ligne et le détail au survol. Une seule fois par version ; /wfo notes ou un clic sur le numéro de version
 -- en bas du menu la rouvrent. Nouvelle installation : rien (la fenêtre de bienvenue s'ouvre déjà).
 local ADDON, ns = ...
 
@@ -39,84 +41,311 @@ local function pick(cur, since)
 end
 ns._PickNotes = pick
 
+-- Notes rangées pour la fenêtre (plusieurs versions d'un coup : la plus récente d'abord). Puce : { g = groupe,
+-- t = titre, d = détail, c/s/i = carte (titre court, une phrase, icône) } ; g : 1 Important, 2 Nouveautés,
+-- 3 Améliorations, 4 Corrections, 0 sans groupe (avant 3.9.5).
+local MAX_CARDS = 6
+local function gather(list)
+  local lang = ns.LANG == "en" and "en" or "fr"
+  local out = { important = {}, cards = {}, more = {}, fixes = {} }
+  for vi, note in ipairs(list or {}) do
+    local items = note[lang] or note.fr or {}
+    for _, it in ipairs(items) do
+      if type(it) == "table" and ns.isStr(it.t) then
+        if it.g == 1 then
+          -- « Important » de la version la plus récente seulement (d'une version à l'autre, c'est le même conseil)
+          if vi == 1 or #out.important == 0 then out.important[#out.important + 1] = it end
+        elseif ns.isStr(it.s) and #out.cards < MAX_CARDS then out.cards[#out.cards + 1] = it
+        elseif it.g == 4 then out.fixes[#out.fixes + 1] = it
+        else out.more[#out.more + 1] = it end
+      end
+    end
+  end
+  return out
+end
+ns._GatherNotes = gather
+
 ---------------------------------------------------------------------------
--- Fenêtre
+-- Présentation : thème de la fenêtre principale (couleurs, police Inter, coins arrondis, ombre)
 ---------------------------------------------------------------------------
-local W, H, PAD = 660, 560, 24
-local CW = W - PAD - 44 -- largeur du texte (barre de défilement à droite)
+local W, PAD, TOP, FOOT, GAP = 640, 26, 92, 66, 10
+local MIN_H = 320
+local BODY_W = W - 2 * PAD - 8 -- (la barre de défilement fine, à droite)
+local CARD_W = math.floor((BODY_W - GAP) / 2)
 local frame
 
+local function S()
+  local T = ns.Theme
+  return T and T.skin() or { bg = { 0.102, 0.11, 0.122 }, panel = { 0.125, 0.133, 0.148 }, hover = { 0.155, 0.166, 0.184 },
+    border = { 0.195, 0.207, 0.226 }, text = { 0.965, 0.972, 0.982 }, muted = { 0.62, 0.645, 0.685 }, header = { 0.118, 0.126, 0.14 } }
+end
+local function ACC() local T = ns.Theme; return T and T.accent() or { 0.36, 0.69, 1 } end
+local function num(v, d) return type(v) == "number" and v or (d or 0) end
+local function media(name) return "Interface\\AddOns\\" .. ADDON .. "\\Media\\" .. name end
+
+-- Texte : police du thème ; « tr » = libellé de l'addon traduit (les notes sont déjà dans la bonne langue)
+local function newFS(f, parent, kind, size, wrap, tr)
+  local x = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  if tr then ns.TrFS(x) end
+  if ns.Theme then ns.Theme.font(x, kind, size) end
+  x:SetJustifyH("LEFT"); x:SetJustifyV("TOP"); x:SetWordWrap(wrap and true or false)
+  if wrap and x.SetSpacing then x:SetSpacing(2) end
+  f.texts[#f.texts + 1] = { fs = x, owner = parent }
+  return x
+end
+local function color(x, c, a) x:SetTextColor(c[1], c[2], c[3], a or 1) end
+local function box(owner, r)
+  local T = ns.Theme
+  if T then return T.box(owner, "BACKGROUND", r) end
+  local t = owner:CreateTexture(nil, "BACKGROUND"); t:SetAllPoints(); t:SetTexture("Interface\\Buttons\\WHITE8x8")
+  return { SetColors = function(_, fill, _, fa) t:SetVertexColor(fill[1], fill[2], fill[3], fa or 1) end,
+    SetShown = function(_, v) if v then t:Show() else t:Hide() end end }
+end
+local function height(x, d) local h = x:GetStringHeight(); return math.max(num(h, d or 14), 1) end
+
+-- Détail d'une puce au survol (infobulle assez large pour un paragraphe)
+local function tipEnter(self)
+  local it = self.item
+  if not it then return end
+  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(340) end
+  GameTooltip:SetText(it.t, 1, 0.82, 0, 1, true)
+  if ns.isStr(it.d) and it.d ~= "" then GameTooltip:AddLine(it.d, 0.9, 0.91, 0.94, true) end
+  GameTooltip:Show()
+end
+local function tipLeave()
+  if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(0) end
+  GameTooltip:Hide()
+end
+
+local layout
+
 local function build()
-  local f = CreateFrame("Frame", "WFOUpdateNotesFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  f:SetSize(W, H); f:SetPoint("CENTER", 0, 30); f:SetFrameStrata("DIALOG"); f:SetToplevel(true)
+  local T = ns.Theme
+  local f = CreateFrame("Frame", "WFOUpdateNotesFrame", UIParent)
+  f:SetSize(W, 480); f:SetPoint("CENTER", 0, 40); f:SetFrameStrata("DIALOG"); f:SetToplevel(true)
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton"); f:SetClampedToScreen(true)
   f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  if f.SetBackdrop then
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-    f:SetBackdropColor(0.06, 0.07, 0.1, 0.97); f:SetBackdropBorderColor(0.36, 0.69, 1, 0.5)
-  end
   tinsert(UISpecialFrames, "WFOUpdateNotesFrame")
-  local logo = f:CreateTexture(nil, "ARTWORK"); logo:SetSize(56, 56); logo:SetPoint("TOPLEFT", PAD - 8, -12)
-  logo:SetTexture("Interface\\AddOns\\" .. ADDON .. "\\Media\\logo_big")
-  f.title = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge"))
-  f.title:SetPoint("TOPLEFT", logo, "TOPRIGHT", 12, -2); f.title:SetJustifyH("LEFT")
-  f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6); f.sub:SetJustifyH("LEFT")
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", -4, -4)
-  local line = f:CreateTexture(nil, "ARTWORK"); line:SetColorTexture(0.36, 0.69, 1, 0.25); line:SetHeight(1)
-  line:SetPoint("TOPLEFT", PAD, -78); line:SetPoint("TOPRIGHT", -PAD, -78)
-  local sf = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-  sf:SetPoint("TOPLEFT", PAD, -90); sf:SetPoint("BOTTOMRIGHT", -34, 58)
-  local content = CreateFrame("Frame", nil, sf); content:SetSize(CW, 10); sf:SetScrollChild(content)
-  f.scroll, f.content, f.pool = sf, content, {}
-  local hint = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"))
-  hint:SetPoint("BOTTOMLEFT", PAD, 24); hint:SetText("Relis ces notes à tout moment : /wfo notes")
-  local ok = ns.TrFS(CreateFrame("Button", nil, f, "UIPanelButtonTemplate")); ok:SetSize(130, 26); ok:SetPoint("BOTTOMRIGHT", -PAD, 18)
-  ok:SetText("Fermer"); ok:SetScript("OnClick", function() f:Hide() end)
+  f.texts, f.cards, f.rows, f.toggles, f.open = {}, {}, {}, {}, {}
+  f.banner, f.labels, f.contentH = false, {}, 0
+  if T then T.shadow(f) end
+  f.frame = box(f, 12)
+  -- En-tête : logo, « Quoi de neuf », version
+  f.logo = f:CreateTexture(nil, "ARTWORK"); f.logo:SetSize(50, 50); f.logo:SetPoint("TOPLEFT", PAD - 4, -18)
+  f.logo:SetTexture(media("logo_big"))
+  f.title = newFS(f, f, "bold", 20, false, true); f.title:SetPoint("TOPLEFT", f.logo, "TOPRIGHT", 14, -6)
+  f.sub = newFS(f, f, "regular", 12, false, true); f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -6)
+  local close = CreateFrame("Button", nil, f); close:SetSize(26, 26); close:SetPoint("TOPRIGHT", -12, -12)
+  close.t = newFS(f, close, "medium", 18); close.t:SetPoint("CENTER", 0, 1); close.t:SetText("×")
+  close:SetScript("OnClick", function() f:Hide() end)
+  close:SetScript("OnEnter", function(self) color(self.t, S().text) end)
+  close:SetScript("OnLeave", function(self) color(self.t, S().muted) end)
+  f.close = close
+  f.headRule = f:CreateTexture(nil, "ARTWORK"); f.headRule:SetHeight(1)
+  f.headRule:SetPoint("TOPLEFT", 1, -(TOP - 10)); f.headRule:SetPoint("TOPRIGHT", -1, -(TOP - 10))
+  -- Corps : défilement à la molette, barre fine à droite (seulement si tout ne tient pas)
+  local sf = CreateFrame("ScrollFrame", nil, f)
+  sf:SetPoint("TOPLEFT", PAD, -TOP); sf:SetPoint("BOTTOMRIGHT", -PAD + 6, FOOT)
+  local content = CreateFrame("Frame", nil, sf); content:SetSize(BODY_W, 10); sf:SetScrollChild(content)
+  f.scroll, f.content = sf, content
+  f.track = f:CreateTexture(nil, "ARTWORK"); f.track:SetWidth(3)
+  f.track:SetPoint("TOPRIGHT", -PAD + 8, -TOP); f.track:SetPoint("BOTTOMRIGHT", -PAD + 8, FOOT)
+  f.thumb = f:CreateTexture(nil, "OVERLAY"); f.thumb:SetWidth(3)
+  local function thumb()
+    local view = num(sf:GetHeight(), 1)
+    local total = num(f.contentH, 0)
+    if total <= view + 1 then f.track:Hide(); f.thumb:Hide(); return end
+    local pos = num(sf:GetVerticalScroll(), 0)
+    local th = math.max(24, view * view / total)
+    f.thumb:SetHeight(th); f.thumb:ClearAllPoints()
+    f.thumb:SetPoint("TOP", f.track, "TOP", 0, -(view - th) * pos / (total - view))
+    f.track:Show(); f.thumb:Show()
+  end
+  f.updateThumb = thumb
+  sf:EnableMouseWheel(true)
+  sf:SetScript("OnMouseWheel", function(self, delta)
+    local max = math.max(0, num(f.contentH, 0) - num(self:GetHeight(), 0))
+    self:SetVerticalScroll(math.min(max, math.max(0, num(self:GetVerticalScroll(), 0) - delta * 48)))
+    thumb()
+  end)
+  -- Pied : rappel, bouton « Compris »
+  f.footRule = f:CreateTexture(nil, "ARTWORK"); f.footRule:SetHeight(1)
+  f.footRule:SetPoint("BOTTOMLEFT", 1, FOOT - 6); f.footRule:SetPoint("BOTTOMRIGHT", -1, FOOT - 6)
+  f.hint = newFS(f, f, "regular", 11, false, true); f.hint:SetPoint("BOTTOMLEFT", PAD, 26)
+  f.hint:SetText("Survole une ligne pour le détail · /wfo notes pour relire")
+  local ok = CreateFrame("Button", nil, f); ok:SetSize(132, 32); ok:SetPoint("BOTTOMRIGHT", -PAD, 16)
+  ok.box = box(ok, 8)
+  ok.t = newFS(f, ok, "bold", 13, false, true); ok.t:SetPoint("CENTER", 0, 0); ok.t:SetJustifyH("CENTER"); ok.t:SetText("Compris")
+  ok:SetScript("OnClick", function() f:Hide() end)
+  ok:SetScript("OnEnter", function(self) local a = ACC(); self.box:SetColors({ math.min(1, a[1] + 0.1), math.min(1, a[2] + 0.1), math.min(1, a[3] + 0.1) }) end)
+  ok:SetScript("OnLeave", function(self) self.box:SetColors(ACC()) end)
   f.okButton = ok
   return f
 end
 
--- Une ligne du texte (titre de version, groupe ou puce), reprise d'une fenêtre à l'autre
-local function piece(f, i, font)
-  local p = f.pool[i]
-  if not p then
-    p = { text = f.content:CreateFontString(nil, "OVERLAY", font), dot = f.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight") }
-    p.text:SetJustifyH("LEFT"); p.text:SetJustifyV("TOP"); p.text:SetSpacing(3)
-    p.dot:SetText("|cff5cb0ff•|r")
-    f.pool[i] = p
-  end
-  p.text:SetFontObject(font); p.text:Show(); p.dot:Hide()
-  return p
+-- Couleurs du thème choisi (repeintes à chaque ouverture : le joueur a pu changer de thème)
+local function paint(f)
+  local s, a = S(), ACC()
+  f.frame:SetColors(s.bg, s.border)
+  f.headRule:SetColorTexture(s.border[1], s.border[2], s.border[3], 1)
+  f.footRule:SetColorTexture(s.border[1], s.border[2], s.border[3], 1)
+  f.track:SetColorTexture(1, 1, 1, 0.06); f.thumb:SetColorTexture(a[1], a[2], a[3], 0.7)
+  color(f.title, s.text); color(f.sub, s.muted); color(f.hint, s.muted); color(f.close.t, s.muted)
+  f.okButton.box:SetColors(a); f.okButton.t:SetTextColor(0.06, 0.07, 0.1)
 end
 
-local function fill(f, list)
-  local lang = ns.LANG == "en" and "en" or "fr"
-  local n, y = 0, -4
-  local function add(font, txt, indent, gap)
-    n = n + 1
-    local p = piece(f, n, font)
-    y = y - (gap or 0)
-    p.text:ClearAllPoints(); p.text:SetPoint("TOPLEFT", indent, y); p.text:SetWidth(CW - indent)
-    p.text:SetText(txt)
-    if indent > 0 then p.dot:ClearAllPoints(); p.dot:SetPoint("TOPLEFT", indent - 14, y); p.dot:Show() end
-    y = y - (p.text:GetStringHeight() or 14) - 8
+-- Morceaux réutilisés d'une ouverture à l'autre ---------------------------------------------------------------
+local function card(f, i)
+  local c = f.cards[i]
+  if c then return c end
+  c = CreateFrame("Button", nil, f.content)
+  c.box = box(c, 10)
+  c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(36, 36); c.icon:SetPoint("TOPLEFT", 14, -14)
+  c.title = newFS(f, c, "bold", 13); c.title:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 12, 0); c.title:SetWidth(CARD_W - 76)
+  c.short = newFS(f, c, "regular", 12, true); c.short:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -5); c.short:SetWidth(CARD_W - 76)
+  c:SetScript("OnEnter", function(self) local s = S(); self.box:SetColors(s.hover, s.border); tipEnter(self) end)
+  c:SetScript("OnLeave", function(self) local s = S(); self.box:SetColors(s.panel, s.border); tipLeave() end)
+  f.cards[i] = c
+  return c
+end
+
+local function row(f, i)
+  local r = f.rows[i]
+  if r then return r end
+  r = CreateFrame("Button", nil, f.content)
+  r.dot = r:CreateTexture(nil, "ARTWORK"); r.dot:SetSize(6, 6); r.dot:SetPoint("TOPLEFT", 14, -8)
+  r.dot:SetTexture(media("circle"))
+  r.text = newFS(f, r, "regular", 12, true); r.text:SetPoint("TOPLEFT", 30, -3); r.text:SetWidth(BODY_W - 44)
+  r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetAllPoints(); r.hl:SetColorTexture(1, 1, 1, 0.04)
+  r:SetScript("OnEnter", tipEnter); r:SetScript("OnLeave", tipLeave)
+  f.rows[i] = r
+  return r
+end
+
+local function toggle(f, key)
+  local t = f.toggles[key]
+  if t then return t end
+  t = CreateFrame("Button", nil, f.content); t:SetSize(BODY_W, 34)
+  t.box = box(t, 8)
+  t.sign = newFS(f, t, "bold", 14); t.sign:SetPoint("LEFT", 14, 0); t.sign:SetWidth(14); t.sign:SetJustifyH("CENTER")
+  t.text = newFS(f, t, "medium", 12, false, true); t.text:SetPoint("LEFT", 36, 0); t.text:SetJustifyV("MIDDLE")
+  t:SetScript("OnClick", function() f.open[key] = not f.open[key]; layout(f) end)
+  t:SetScript("OnEnter", function(self) local s = S(); self.box:SetColors(s.hover, s.border) end)
+  t:SetScript("OnLeave", function(self) local s = S(); self.box:SetColors(s.panel, s.border) end)
+  f.toggles[key] = t
+  return t
+end
+
+-- Mise en page (et à chaque ligne dépliée ou repliée) --------------------------------------------------------
+function layout(f)
+  local d, s, a = f.data, S(), ACC()
+  local y, nc, nr = 0, 0, 0
+  local content = f.content
+  -- Bandeau « Important » : ce qu'il faut faire
+  local imp = d.important[1]
+  if imp then
+    if not f.banner then
+      local b = CreateFrame("Frame", nil, content)
+      b.box = box(b, 10)
+      b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetWidth(3); b.bar:SetPoint("TOPLEFT", 10, -12); b.bar:SetPoint("BOTTOMLEFT", 10, 12)
+      b.title = newFS(f, b, "bold", 13, true); b.title:SetPoint("TOPLEFT", 24, -12); b.title:SetWidth(BODY_W - 40)
+      b.text = newFS(f, b, "regular", 12, true); b.text:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -4); b.text:SetWidth(BODY_W - 40)
+      f.banner = b
+    end
+    local b = f.banner
+    b.box:SetColors({ 0.32, 0.22, 0.07 }, { 0.55, 0.38, 0.12 }, 0.55)
+    b.bar:SetColorTexture(1, 0.72, 0.25, 1)
+    b.title:SetText(imp.t); b.title:SetTextColor(1, 0.82, 0.45)
+    b.text:SetText(imp.d or ""); color(b.text, s.text, 0.85)
+    local h = 12 + height(b.title, 16) + (ns.isStr(imp.d) and imp.d ~= "" and (4 + height(b.text, 14)) or 0) + 12
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, -y); b:SetSize(BODY_W, h); b:Show()
+    y = y + h + 18
+  elseif f.banner then
+    f.banner:Hide()
   end
-  for vi, note in ipairs(list) do
-    if #list > 1 then add("GameFontNormalLarge", "|cff5cb0ffVersion " .. note.v .. "|r", 0, vi > 1 and 14 or 0) end
-    for _, item in ipairs(note[lang] or note.fr or {}) do
-      if type(item) == "table" and item.h then
-        add("GameFontNormal", "|cffffd100" .. item.h .. "|r", 0, 8)
-      elseif type(item) == "table" and item.p then
-        add("GameFontHighlight", item.p, 0)
-      elseif type(item) == "string" then
-        add("GameFontHighlight", item, 18)
+  -- Points forts : cartes sur deux colonnes
+  local function label(key, txt)
+    local l = f.labels[key]
+    if not l then l = newFS(f, content, "bold", 12, false, true); f.labels[key] = l end
+    l:ClearAllPoints(); l:SetPoint("TOPLEFT", 2, -y); l:SetText(txt); color(l, a); l:Show()
+    y = y + 22
+  end
+  for _, l in pairs(f.labels) do l:Hide() end
+  if #d.cards > 0 then
+    label("cards", "Les points forts")
+    for i = 1, #d.cards, 2 do
+      -- Deux cartes par rangée, de même hauteur (la plus haute des deux)
+      local pair, rowH = {}, 64
+      for k = 0, 1 do
+        local it = d.cards[i + k]
+        if it then
+          nc = nc + 1
+          local c = card(f, nc)
+          c.item = it
+          if it.i == "logo" then c.icon:SetTexture(media("logo")); c.icon:SetTexCoord(0, 1, 0, 1)
+          else c.icon:SetTexture("Interface\\Icons\\" .. (it.i or "INV_Misc_Note_01")); c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+          c.title:SetText(it.c or it.t); color(c.title, s.text)
+          c.short:SetText(it.s); color(c.short, s.muted)
+          rowH = math.max(rowH, 14 + height(c.title, 16) + 5 + height(c.short, 30) + 14)
+          pair[#pair + 1] = c
+        end
       end
+      for k, c in ipairs(pair) do
+        c.box:SetColors(s.panel, s.border)
+        c:ClearAllPoints(); c:SetPoint("TOPLEFT", (k - 1) * (CARD_W + GAP), -y); c:SetSize(CARD_W, rowH); c:Show()
+      end
+      y = y + rowH + GAP
+    end
+    y = y + 8
+  end
+  -- Le reste, replié : « N autres changements », « N corrections » ; dépliés, un titre par ligne
+  local any = (#d.more + #d.fixes) > 0
+  if any and #d.cards > 0 then label("rest", "Et aussi") end
+  for _, key in ipairs({ "more", "fixes" }) do
+    local list = d[key]
+    local t = f.toggles[key]
+    if #list > 0 then
+      t = toggle(f, key)
+      t.box:SetColors(s.panel, s.border)
+      t.sign:SetText(f.open[key] and "–" or "+"); color(t.sign, a)
+      if key == "more" then t.text:SetText(#list .. (#list > 1 and " autres changements" or " autre changement"))
+      else t.text:SetText(#list .. (#list > 1 and " corrections" or " correction")) end
+      color(t.text, s.text)
+      t:ClearAllPoints(); t:SetPoint("TOPLEFT", 0, -y); t:Show()
+      y = y + 34 + 6
+      if f.open[key] then
+        y = y + 2
+        for _, it in ipairs(list) do
+          nr = nr + 1
+          local r = row(f, nr)
+          r.item = it
+          r.text:SetText(it.t); color(r.text, s.text)
+          r.dot:SetVertexColor(a[1], a[2], a[3], 0.9)
+          local h = height(r.text, 15) + 8
+          r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetSize(BODY_W, h); r:Show()
+          y = y + h
+        end
+        y = y + 8
+      end
+    elseif t then
+      t:Hide()
     end
   end
-  for i = n + 1, #f.pool do f.pool[i].text:Hide(); f.pool[i].dot:Hide() end
-  f.content:SetHeight(math.max(10, -y + 10))
-  if f.scroll.SetVerticalScroll then f.scroll:SetVerticalScroll(0) end
+  for i = nc + 1, #f.cards do f.cards[i]:Hide() end
+  for i = nr + 1, #f.rows do f.rows[i]:Hide() end
+  -- Hauteur : la fenêtre suit son contenu, puis défile
+  f.contentH = y
+  content:SetHeight(math.max(10, y))
+  -- (au plus la hauteur de l'écran, moins une marge)
+  local maxH = math.max(MIN_H, math.min(720, num(UIParent and UIParent:GetHeight(), 800) - 80))
+  local h = math.max(MIN_H, math.min(maxH, TOP + y + FOOT + 6))
+  f:SetHeight(h)
+  if f.scroll.SetVerticalScroll then
+    local max = math.max(0, y - (h - TOP - FOOT))
+    f.scroll:SetVerticalScroll(math.min(num(f.scroll:GetVerticalScroll(), 0), max))
+  end
+  f.updateThumb()
 end
 
 -- list : notes à montrer (sinon celles de la version installée) ; since : version que le joueur avait
@@ -126,11 +355,17 @@ function ns:ShowUpdateNotes(list, since)
   list = list or pick(cur or "999", nil)
   if not list or #list == 0 then ns.Print("Pas de notes de mise à jour pour cette version.") return end
   frame = frame or build()
-  frame.title:SetText("Nouveautés de |cff5cb0ffFORGEVER|r")
-  local sub = "Version " .. (list[1].v or cur or "")
+  frame.title:SetText("Quoi de neuf")
+  local sub = "|cff5cb0ffFORGEVER|r " .. (list[1].v or cur or "")
   if since and since ~= list[1].v then sub = sub .. "  ·  " .. ns.Tr("Depuis ta version") .. " " .. since end
   frame.sub:SetText(sub)
-  fill(frame, list)
+  frame.data = gather(list)
+  -- Rien en points forts (anciennes notes) : la liste des changements s'ouvre d'elle-même
+  frame.open = { more = #frame.data.cards == 0 }
+  paint(frame)
+  layout(frame)
+  if frame.scroll.SetVerticalScroll then frame.scroll:SetVerticalScroll(0) end
+  frame.updateThumb()
   frame:Show()
 end
 function ns:HideUpdateNotes() if frame then frame:Hide() end end

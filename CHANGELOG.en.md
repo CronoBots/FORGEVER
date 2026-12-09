@@ -4,44 +4,62 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 
 ## 3.9.5
 ### Important
-- **After this update, fully exit and restart the game** (a /reload is not enough: the addon has new files).
+- **After this update, fully exit and restart the game.** A /reload is not enough: the addon moves to a new folder.
 
 ### New
-- **New name: FORGEVER** (formerly Forever Optimizer), in the addon list, the window, chat messages, tooltips and the auction house tab. The folder is now `FORGEVER` too, and the download `FORGEVER-v3.9.5-forever.zip`. Nothing to do on your side: on your first login, all your settings and data are taken over from the old `WowForeverOptimizer` folder, which stays in the package, with no code, just for this handover. `/wfo` still works, and so does `/forgever`.
-- **New logo.** The FORGEVER medallion (golden ring, blue core), the same as on CurseForge, replaces the former logo in the game's addon list, at the top of the window on the "My character" side, in the What's new window and next to members who have the addon.
-- **What's new window.** At your first login after an update, a window shows everything new or changed since your previous version, in the interface language. Read it again any time with `/wfo notes`, or by clicking the version number at the bottom of the menu. Setting "What's new after an update" (Settings › Whole addon). The notes of each file on CurseForge follow one template: version, date, game version, then New, Improvements and Fixes, in English then French.
-- **Everything can be turned off.** Settings › Modules: two switches, "My character" and "Guild" (at least one stays on); a module that is off does not run at all, from the next interface reload. Four new settings, on by default: "Auction house tab" (the FORGEVER tab under the game's window), "Spec messages in chat", "Share the guild bank" (its contents and history when you open it; other members' copies still reach you) and "Share your sheet with the guild". With your sheet off, it is removed from online members and from those who log in later (an older copy relayed by another member is refused); you still see theirs. Every menu page and tab could already be hidden (Settings › Menu pages).
-- **Guild: Map.** New "Map" tab: the map of Azeroth (or a continent) with, for each online member who has the addon, a small dot in their class color and their name beside it. Hover: where the member is; click: their sheet. One button per continent with the number of members there; nothing below the map. Each addon shares its player's position with the guild (on zone change, after moving and every 2 minutes); **in a dungeon or raid, the member is shown at the dungeon entrance** (gold outline), where the game map shows the entrance. A member who does not share their position is placed from the zone in the game's guild list (faded dot, approximate position), or at the entrance of the dungeon they are in; members without the addon are not shown. Members also appear on the game's world map (M key). Two settings in Settings › Guild: "Share your position with the guild" (without sharing, the guild only sees your zone, as in the game's guild list) and "Members on the world map". /wfo check shows how many dungeon and raid entrances the game provides.
-- **Guild: 3D showcase.** Online members with the addon, side by side in one frame, on a single row (7 per page), without zoom; each one fits in their column, above their name, without spilling onto their neighbors, and weapons are not shown (sheathed on the back, they stuck out above the heads). Near you (party, target, name shown): their real character. Otherwise a preview marked "Approximate" above the name: your figure in their race, or a nearby player of their race and sex, wearing their current outfit, active transmogs included (read the way the dressing room reads it and sent by their addon), never keeping your tabard or shirt if they wear none; failing that, their portrait. A hunter or warlock has their pet beside them, in front, drawn as in the stable window (from the look their addon sends). It updates when a member comes near you. Click: their sheet.
-- **Transmogrification: try sets on another race, and on the other sex.** A row of icons above the character: the 8 races, then "Other sex". Click a race to see your character in that race wearing the set, in the game's own dressing room scene, like the shop's race change preview; the background follows the race. "Other sex": the game cannot change your character's sex, skin or hair (checked in game with /wfo check), so the addon uses a real player of that race and the other sex near you (your target, your party or raid, a player whose name is shown) and tries the set on them. If nobody is around, it tells you.
-- **Auction house prices shared with the guild.** When a member reads prices ("Scan", "Reagent prices"), they go to the whole guild through the addon's hidden channel and everyone keeps them for 7 days: upgrades for sale, reagent costs and tooltips use the latest price, yours or the guild's. A member who logs in receives the prices read while they were away. Setting "Share auction house prices" (guild settings).
-- **Bags and bank: your bank like the guild bank.** Each of your characters' bank is kept slot by slot every time it is opened and can be browsed like the guild bank: "Bank" tab as a grid (your bank tabs on the side, the latest transactions below) or as a list, and a "History" tab with deposits and withdrawals, noted by the addon while your bank is open. Clicking a character opens their bank; the "Character" button switches between them. Everything stays on your computer: your bank is never shared with other players. Reading fixed for Forever: the bank tabs (no longer the keyring, counted as bank until now). The "Sort bags" and "Sort bank" buttons and the /wfo sort command are removed.
+- **New name: FORGEVER.** New name, new logo and new folder. Nothing to do: your settings and data come along on their own, and `/wfo` still works. <!-- game: New name: FORGEVER | New name, new logo, new folder: your settings come along on their own. | logo -->
+- **What's new window.** After each update, the essentials at a glance, in your language. Read it again with `/wfo notes` or by clicking the version number.
+- **Everything can be turned off.** "My character" and "Guild" switch off in Settings › Modules, like the auction house tab, spec messages and everything shared with the guild.
+- **Guild map.** Guildmates online on the map, in their class color; in a dungeon, at its entrance. Hover: where they are; click: their profile. <!-- game: Guild map | Guildmates online on the map, in their class color. | INV_Misc_Map_01 -->
+- **3D showcase.** Online members side by side, in 3D, in their outfit, with hunter and warlock pets. <!-- game: 3D showcase | Online members side by side, in 3D, in their gear. | INV_Misc_Statue_02 -->
+- **Try sets on other races.** The Transmogrification page shows sets on all 8 races, and on the other sex when a player of that race is near you.
+- **Shared auction house prices.** One member reads the prices, the whole guild gets them for 7 days: upgrades for sale, reagent costs and tooltips use the latest price. <!-- game: Shared AH prices | One member reads the prices, the whole guild gets them for 7 days. | INV_Misc_Coin_01 -->
+- **Your bank, anywhere.** Each of your characters' banks can be viewed from anywhere, with its history. It stays on your computer and is never shared. <!-- game: Your bank, anywhere | Every one of your characters' banks, viewable from anywhere. | INV_Misc_Bag_08 -->
 
 ### Improvements
-- **Cooldowns as a table.** The guild's Cooldown page and the "Cooldowns (CD)" button of the Professions page show a table: one character per row, one column per craft (Transmute, Mooncloth, Salt Shaker, with the profession icon). "Ready" as a green pill, short time left ("2 d 17 h", "5 h 14 min"), "—" when the character has the profession but no cooldown is known yet, empty when they don't have it. Green dot and zone for crafters online; your characters first, then those with the most cooldowns ready; hover a row for the date and time each cooldown ends.
-- **Clearer "My character" menu: 14 entries instead of 19.** Related pages now share one entry, as tabs to the right of the page title: BiS · Progression · Upcoming items ("Upgrades" entry); Talents · Spells to learn; All items (the former "Search" page) · Wishlist; Dungeons and raids · Attunements. Hovering an entry lists its tabs. Three sections (My character, Items, Activities); "My characters" and "Settings" sit at the bottom of the menu, under a thin line, like "Settings" in the guild menu. Menu rows grow from 23 to 31-34 pixels: easier to read and click. The "Talents" badge counts the spells to learn at your trainer. Commands (/wfo upcoming, /wfo wishlist, /wfo attune…) open the right tab; in Settings › Menu pages each tab can be hidden too, and pages you had hidden stay hidden.
-- **Upgrades: BiS per slot.** For your spec (or another spec of your class), the page shows the 5 best items of each slot, labelled "BiS 1" to "BiS 5" (same rank as the tooltip), and your worn piece right below if it is not among them, with its rank and how far it is from BiS 1. The "For me" view and the "See more" button are gone. The Upgrades badge counts your worn pieces outside the top 5. "See the BiS" on a piece (Equipment page) shows only its slot.
-- **Dungeons and raids: illustrated cards like a dungeon journal.** Two columns of large cards, three rows per page: the dungeon's loading screen as background, its name in large letters on a dark band, your faction crest and your quests for the instance at the top right ("4/6 quests": turned in out of the total), with a green check once they are all turned in; at the bottom, the level (green when it suits you) and your upgrades. New "All" filter. Excavation Site and City of Dalaran use Forever's own loading screens; the other Forever-only dungeons (Hall of Thanes, Ruins of Lordaeron, Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold, Shaper's Terrace) use the illustration from the game's dungeon journal when it has one, otherwise, for now, the loading screen of a similar dungeon.
-- **Guild › Members: one list, clearer bar.** Members with and without the addon are no longer separated: the addon logo shows next to the name of those who have it. On the left, "All" or "Online"; two check boxes, "Alts" and "Online first"; the sort is on the far right, as a drop-down (iLvl, level, rank, name). The subtitle gives how many members are online and have the addon.
-- **Guild bank: just "Contents" and "History".** The history is split in two parts, "Deposits" and "Withdrawals" (items, gold, repairs), with their count. The contents always show, under the title, the date and time of the last update and the member who made it. The "By member" view is removed.
-- **Guild: the guild's name and tabard at the top of the window.** The guild name replaces the generic title and its tabard (colours and emblem) replaces the logo; below, your character and your rank. The page title is the open tab (Members, Guild bank…), without repeating the guild name.
-- **Guild: badge on "Cooldown".** The guild menu shows next to "Cooldown" how many crafting cooldowns are ready among members with the addon (transmutes, cloths, salt shaker…), the same count as the page.
-- **Dungeon window: stop opening it on entering.** Setting "Open the dungeon window on entering" (Settings, Loot, quests and dungeons), or Shift + click on the window's cross; it then only opens with /wfo dungeon. Boss alerts and defeated bosses are still tracked (turning the setting off used to turn them off too). A closed window no longer reopens by itself when the game sends the boss names.
-- **Item lists: description and comparison when hovering the icon.** In lists (upgrades, BiS, gear, items, guild bank…), the item tooltip and its comparison with your piece only show with the mouse on the item's icon; the rest of the row is just highlighted. Clicks are unchanged.
-- **Complete English interface.** Sentences followed by "…" (or a typographic apostrophe) stayed in French; they are now translated, like "For classes that use little mana (hunter, enhancement shaman…)". Dates read "on 09/12 at 23:27" instead of "le 09/12 à 23:27", and the last few forgotten sentences are translated. Checked for all 9 classes, every page and every tooltip: no French text left in English.
-- **Bilingual release notes.** On CurseForge, each version's notes now come in English, then in French, like the project page: an English-speaking player only found French notes. A test blocks any version whose notes are not in both languages.
-- **/wfo check** also lists the race and sex functions the game offers for 3D previews.
+- **Cooldowns as a table.** One crafter per row, one column per cooldown: "Ready" in green, otherwise the time left. <!-- game: Cooldowns as a table | One crafter per row, one column per cooldown: who's ready stands out. | INV_Misc_PocketWatch_01 -->
+- **Clearer menu.** "My character" goes from 19 to 14 entries: related pages are grouped as tabs, and rows are larger.
+- **BiS per slot.** The 5 best items in each slot for your spec, with your worn piece and its rank.
+- **Illustrated dungeons and raids.** Large cards with the dungeon's loading screen, your quests and your level.
+- **Member list.** One single list, the FORGEVER logo next to members who have the addon, and simpler sorting.
+- **Guild bank.** Two tabs: "Contents" and "History" (deposits and withdrawals).
+- **Guild header.** Your guild's name and tabard at the top of the window.
+- **"Cooldown" badge.** The guild menu counts the cooldowns that are ready.
+- **Dungeon window.** It can stop opening when you enter: a setting, or Shift + click on its close button.
+- **Item tooltips.** They show when you hover the item icon, no longer the whole row.
+- **Complete English interface.** No French text left when your game is in English.
 
 ### Fixes
-- **Cut-off specs.** A slightly long spec reached other members cut off ("Maîtrise des bê", "Assassinat (Mutilat" in the 3D showcase and the member list): it now arrives whole, and sheets already received are completed.
-- **Cooldowns on the right character.** When several characters of one player share a first name, one of them could keep the others' cooldowns since the switch to full names: for example a hunter shown with a "ready" Salt Shaker, a transmute and Mooncloth, while the real Salt Shaker, on their leatherworker, was on cooldown. A cooldown is now only shown and shared for a character who has the matching profession, and these leftovers are cleared at login.
-- **Drop-down menus.** The spec or slot choice closes with a click elsewhere, with Escape and when the window closes: opened without picking anything, it stayed on screen over the game. It also widens to fit its longest choice.
+- **Cut-off specs.** Long specs ("Beast Maste…") now reach other members in full.
+- **Cooldowns on the right character.** A character no longer shows the cooldowns of another character with the same first name.
+- **Drop-down menus.** They close when you click elsewhere or press Escape.
 
 ## 3.9.4
-- **Important: after this update, fully exit and restart the game (a /reload is not enough: the addon's file list changed).**
-- **One single addon, automatic language.** "My character", "Guild" and the English module are no longer separate folders. The interface follows your game language: French on a French client, English on any other. Settings › Language lets you pick Français or English whatever your game language. The old WowForeverOptimizer_Perso, _Guilde and _English folders are disabled automatically and can be deleted.
-- **The addon now reads the Forever client, not the old Classic one**: pet (happiness, loyalty, training points, diet), stable, professions and recipes (with cooldowns), guild roster and members' professions, vendor prices, loot roll advice, PvP rank and rank points. **/wfo check** shows whether every game function and event the addon uses exists in your client.
-- **New "Transmogrification" page**: try item sets in 3D, only those your faction can get on Forever today, with how to obtain each piece and Forever's same-armor-type rule checked on what you wear.
-- **Item rankings**: the top item of each slot is the one chosen by most of 5 trusted sources (WoWSims Forever, Icy Veins, Wowhead, Method, Overgear) for all 28 specs; expertise now counts for melee and tank specs; only enchants that exist on WoW Forever are suggested.
-- **Guild**: raid availability in 6 slots of 3 hours with the member list under the grid; guild bank contents no longer wiped ("0/98 slots"); members counted once with their alts; settings split between the guild and your character.
-- **Fixes**: ring and trinket tooltips show again; NPC tooltip errors in combat are gone; Shaper's Terrace quest rewards are available to both factions (Beastslayer's Trident back to 2nd place for Beast Mastery hunters).
+### Important
+- **After this update, fully exit and restart the game.** A /reload is not enough: the addon's file list changed.
+
+### New
+- **One single addon.** "My character", "Guild" and English are now one folder; what you use becomes a setting.
+- **Automatic language.** The interface follows your game language; Settings › Language lets you pick Français or English.
+- **Transmogrification page.** Try on in 3D the sets your faction can get on Forever, with how to obtain each piece.
+- **The addon checks it talks to the game correctly.** At each login it checks the game functions it uses; `/wfo check` shows the result.
+
+### Improvements
+- **Reads the Forever client.** Pet, stable, professions, recipes, guild, vendor prices and loot roll advice now read the Forever client: no more empty pages.
+- **Item rankings.** At the top of each slot, the item chosen by the most trusted sources, for all 28 specs.
+- **Expertise.** It finally counts for melee and tank specs.
+- **Enchants.** Only those that exist on WoW Forever, each with the right recipe.
+- **PvP.** Your real rank and rank points.
+- **Raid availability.** 6 slots of 3 hours a day, with the member list under the grid.
+- **Guild › Professions.** Enchants sorted by slot.
+- **Guild overview.** A member and their alts count once.
+- **Settings per part.** The guild and "My character" each have their own settings.
+- **Long names.** No longer cut short in lists.
+
+### Fixes
+- **Ring and trinket tooltips.** They show again.
+- **Your own piece.** No longer shown twice on hover.
+- **NPC tooltip.** No more errors in combat.
+- **Pages in error.** No more "This page could not be displayed" on first opening.
+- **Guild bank.** Its contents are no longer wiped ("0/98 slots").
+- **Shaper's Terrace.** Its quest rewards are for both factions.

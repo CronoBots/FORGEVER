@@ -18,11 +18,17 @@ local function login(db)
   return ns
 end
 local function shown() return WFOUpdateNotesFrame and WFOUpdateNotesFrame._shown or false end
+-- Texte visible de la fenêtre : textes des cadres affichés (cartes, lignes, bandeau) et intitulés affichés
 local function text()
-  local t = {}
-  for _, p in ipairs(WFOUpdateNotesFrame.pool) do if p.text._shown ~= false then t[#t + 1] = tostring(p.text._text) end end
-  return table.concat(t, "\n")
+  local f, out = WFOUpdateNotesFrame, {}
+  for _, e in ipairs(f.texts) do
+    local vis = (e.owner == f.content) and e.fs._shown ~= false or (e.owner ~= f.content and e.owner._shown ~= false)
+    if vis and e.fs._text then out[#out + 1] = tostring(e.fs._text) end
+  end
+  return table.concat(out, "\n")
 end
+-- Clic sur une des lignes repliées (« autres changements », « corrections »)
+local function unfold(key) local t = WFOUpdateNotesFrame.toggles[key]; t._scripts.OnClick(t) end
 
 local ns = login(nil)
 check("nouvelle installation : bienvenue, pas de nouveautés", WFOWelcomeFrame and WFOWelcomeFrame._shown and not shown())
@@ -30,10 +36,32 @@ check("nouvelle installation : version notée", WFO_DB.notesSeen == "3.9.5")
 
 ns = login({ usageMode = "all", notesSeen = "3.9.4" })
 check("mise à jour 3.9.4 → 3.9.5 : fenêtre ouverte", shown())
-check("titre et version", tostring(WFOUpdateNotesFrame.title._text):find("FORGEVER", 1, true) and tostring(WFOUpdateNotesFrame.sub._text):find("3.9.5", 1, true))
+check("titre et version", tostring(WFOUpdateNotesFrame.title._text) == "Quoi de neuf" and tostring(WFOUpdateNotesFrame.sub._text):find("FORGEVER", 1, true)
+  and tostring(WFOUpdateNotesFrame.sub._text):find("3.9.5", 1, true))
 local fr = text()
-check("notes françaises de la 3.9.5 (groupes et puces)", fr:find("Nouveautés", 1, true) and fr:find("Nouveau nom : FORGEVER", 1, true) and fr:find("Corrections", 1, true))
-check("pas les notes de la 3.9.4 (déjà vues)", not fr:find("Version 3.9.4", 1, true))
+check("en haut, ce qu'il faut faire", fr:find("quitte et relance complètement le jeu", 1, true) and WFOUpdateNotesFrame.banner._shown ~= false)
+local d = WFOUpdateNotesFrame.data
+check("points forts : 6 cartes, titre court et une phrase", #d.cards == 6 and fr:find("Les points forts", 1, true)
+  and fr:find("Carte de la guilde", 1, true) and fr:find("Tes guildiens en ligne sur la carte", 1, true) and fr:find("Cooldowns en tableau", 1, true))
+check("cartes : logo de l'addon ou icône du jeu", d.cards[1].i == "logo" and d.cards[2].i == "INV_Misc_Map_01")
+check("épuré : pas les longs paragraphes", not fr:find("la carte d'Azeroth (ou d'un continent)", 1, true) and not fr:find("Spés coupées", 1, true)
+  and not fr:find("Menu plus clair", 1, true))
+check("le reste replié sur deux lignes", fr:find(#d.more .. " autres changements", 1, true) and fr:find(#d.fixes .. " corrections", 1, true) and #d.fixes >= 3)
+unfold("fixes")
+fr = text()
+check("« corrections » dépliée : un titre par ligne", fr:find("Spés coupées", 1, true) and fr:find("Cooldowns sur le bon personnage", 1, true)
+  and not fr:find("Menu plus clair", 1, true))
+unfold("more")
+fr = text()
+check("« autres changements » dépliée", fr:find("Menu plus clair", 1, true))
+unfold("fixes")
+check("repliée de nouveau", not text():find("Spés coupées", 1, true))
+local row
+for _, r in ipairs(WFOUpdateNotesFrame.rows) do if r._shown ~= false and r.item and r.item.t:find("Menu plus clair", 1, true) then row = r end end
+GameTooltip.lines = nil
+row._scripts.OnEnter(row)
+check("détail au survol d'une ligne", row and row.item.d:find("onglets", 1, true) ~= nil)
+check("pas les notes de la 3.9.4 (déjà vues)", not fr:find("Un seul addon", 1, true))
 check("version vue notée", WFO_DB.notesSeen == "3.9.5")
 
 ns = login(WFO_DB)
@@ -41,13 +69,21 @@ check("connexion suivante : plus de fenêtre", not shown())
 
 ns = login({ usageMode = "all", notesSeen = "3.9.3", lang = "en" })
 local en = text()
-check("depuis 3.9.3, en anglais : 3.9.5 puis 3.9.4", en:find("Version 3.9.5", 1, true) and en:find("Version 3.9.4", 1, true)
-  and en:find("New name: FORGEVER", 1, true) and en:find("One single addon", 1, true) and en:find("Version 3.9.5", 1, true) < en:find("Version 3.9.4", 1, true))
-check("anglais : pas de notes françaises", not en:find("Nouveau nom", 1, true) and not en:find("Nouveautés", 1, true))
+check("depuis 3.9.3, en anglais : points forts de la 3.9.5, le reste replié", en:find("New name: FORGEVER", 1, true) and en:find("Guild map", 1, true)
+  and en:find("Highlights", 1, true) and en:find("more changes", 1, true) and en:find("fixes", 1, true) and not en:find("One single addon", 1, true))
+check("un seul « Important » (le plus récent)", #WFOUpdateNotesFrame.data.important == 1 and en:find("a new folder", 1, true))
+unfold("more")
+en = text()
+check("dépliée : les changements de la 3.9.4 aussi", en:find("One single addon", 1, true) ~= nil)
+check("anglais : pas de notes françaises", not en:find("Nouveau nom", 1, true) and not en:find("Nouveautés", 1, true) and not en:find("Les points forts", 1, true))
 check("anglais : « depuis ta version » traduit", tostring(WFOUpdateNotesFrame.sub._text):find("Since your version 3.9.3", 1, true))
 
 ns = login({ usageMode = "all" })
 check("joueur d'avant la fenêtre (rien de noté) : notes de la version installée", shown() and text():find("Nouveau nom", 1, true))
+-- Anciennes notes sans points forts : la liste des changements est ouverte d'elle-même
+ns:ShowUpdateNotes({ ns.UPDATE_NOTES[2] })
+check("notes sans points forts (3.9.4) : liste ouverte, rien de vide", #WFOUpdateNotesFrame.data.cards == 0 and text():find("Un seul addon", 1, true) ~= nil)
+WFOUpdateNotesFrame:Hide()
 
 ns = login({ usageMode = "all", notesSeen = "3.9.4", opts = { updateNotes = false } })
 check("réglage coupé : pas de fenêtre, version notée quand même", not shown() and WFO_DB.notesSeen == "3.9.5")

@@ -8,6 +8,12 @@
 
 Chaque version a les mêmes notes dans les deux langues. Depuis la 3.9.5 elles sont rangées en groupes
 (### Important, puis Nouveautés / Améliorations / Corrections ; en anglais New / Improvements / Fixes).
+
+Points forts de la fenêtre en jeu : une puce suivie d'un commentaire, invisible sur CurseForge et GitHub,
+    - **Guilde : Carte.** Nouvel onglet… <!-- jeu: Carte de la guilde | Tes guildiens en ligne sur la carte. | INV_Misc_Map_01 -->
+(en anglais « game: » ; titre court | une phrase | nom d’une icône du jeu, ou « logo » pour le logo de l'addon)
+devient une carte : icône, titre court, une phrase. Les autres puces ne montrent que leur titre (le gras), le détail
+au survol. Mêmes puces en points forts dans les deux langues.
 """
 import argparse
 import datetime
@@ -81,10 +87,13 @@ def check_groups(v, fr, en):
                     fail(f"{v} ({lang}) : groupe « {g} » inconnu ; groupes possibles : {', '.join(GROUPS[lang])}")
                 s.append(GROUPS[lang].index(g))
             elif line.startswith("- "):
-                s.append("-")
+                s.append("-*" if CARD_RE.search(line) else "-")
+                card = CARD_RE.search(line)
+                if card and not (2 <= len(card.group(1).split("|")) <= 3):
+                    fail(f"{v} ({lang}) : point fort mal écrit (titre court | une phrase | icône) : {card.group(0)}")
         shape[lang] = s
     if shape["fr"] != shape["en"]:
-        fail(f"{v} : les notes françaises et anglaises n'ont pas les mêmes groupes et puces")
+        fail(f"{v} : les notes françaises et anglaises n'ont pas les mêmes groupes, puces et points forts")
 
 
 def both(v):
@@ -103,6 +112,7 @@ def release(v, date):
     fr, en = both(v)
     d = datetime.date.fromisoformat(date) if date else datetime.date.today()
     page = read(TEMPLATE)
+    en, fr = CARD_RE.sub("", en), CARD_RE.sub("", fr)   # points forts de la fenêtre en jeu : pas sur CurseForge
     for k, val in {"version": v, "game": game_version(), "en": en, "fr": fr,
                    "date_en": f"{MONTHS_EN[d.month - 1]} {d.day}, {d.year}",
                    "date_fr": f"{'1er' if d.day == 1 else d.day} {MONTHS_FR[d.month - 1]} {d.year}"}.items():
@@ -114,6 +124,7 @@ def release(v, date):
 
 # ---------------------------------------------------------------------------------------------------------------
 GOLD, CODE = "|cffffd100", "|cff8fd3ff"
+CARD_RE = re.compile(r"\s*<!--\s*(?:jeu|game)\s*:\s*(.*?)\s*-->")
 
 
 def wow_text(md):
@@ -129,16 +140,51 @@ def lua_str(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
 
 
-def lua_items(body):
-    items = []
+def split_bullet(md):
+    """Titre et détail d'une puce : « **Titre.** suite » → (« Titre », « suite ») ; sans titre en gras (ou gras suivi
+    d'une phrase qui continue), la première phrase sert de titre."""
+    m = re.match(r"^\*\*(.+?)\*\*\s*(.*)$", md, re.S)
+    if m and not re.match(r"^[a-zà-ÿ]", m.group(2)):
+        title, rest = m.group(1), m.group(2)
+    else:
+        plain = md.replace("**", "")
+        m = re.match(r"^(.+?[.!?])(?:\s+(.*))?$", plain, re.S)
+        title, rest = (m.group(1), m.group(2) or "") if m else (plain, "")
+    return re.sub(r"\s*[.:]\s*$", "", title.strip()), rest.strip()
+
+
+def lua_items(body, lang):
+    """Puces de la version pour la fenêtre en jeu : { g = groupe, t = titre, d = détail, c/s/i = carte }.
+    g : 1 Important, 2 Nouveautés, 3 Améliorations, 4 Corrections, 0 sans groupe (avant 3.9.5)."""
+    items, g = [], 0
     for line in body.split("\n"):
         if line.startswith("### "):
-            items.append("{ h = " + lua_str(line[4:].strip()) + " }")
+            g = GROUPS[lang].index(line[4:].strip()) + 1
         elif line.startswith("- "):
-            items.append(lua_str(wow_text(line[2:].strip())))
-        elif line.strip():
-            items.append("{ p = " + lua_str(wow_text(line.strip())) + " }")
-    return items
+            md = line[2:].strip()
+            card = CARD_RE.search(md)
+            md = CARD_RE.sub("", md).strip()
+            title, rest = split_bullet(md)
+            grp = g
+            imp = re.match(r"^Important\s*:\s*(.+)$", title)
+            if grp == 0 and imp:          # avant 3.9.5 : « **Important : …** » en tête
+                grp, title = 1, imp.group(1)[0].upper() + imp.group(1)[1:]
+            it = {"g": grp, "t": wow_text(title), "d": wow_text(rest)}
+            if card:
+                parts = [p.strip() for p in card.group(1).split("|")]
+                it["c"], it["s"] = parts[0], parts[1]
+                if len(parts) > 2 and parts[2]:
+                    it["i"] = parts[2]
+            items.append(it)
+        elif line.strip() and items:
+            # sous-puce ou paragraphe : ajouté au détail de la puce précédente
+            sub = re.sub(r"^\s*-\s+", "• ", line.strip())
+            items[-1]["d"] = (items[-1]["d"] + "\n" + wow_text(sub)).strip()
+    out = []
+    for it in items:
+        fields = ["g = " + str(it["g"])] + [k + " = " + lua_str(it[k]) for k in ("t", "c", "s", "i", "d") if it.get(k)]
+        out.append("{ " + ", ".join(fields) + " }")
+    return out
 
 
 def build_lua():
@@ -154,7 +200,7 @@ def build_lua():
         out.append("  { v = " + lua_str(v) + ",")
         for lang, body in (("fr", fr_s[v]), ("en", en_s[v])):
             out.append(f"    {lang} = {{")
-            out += ["      " + i + "," for i in lua_items(body)]
+            out += ["      " + i + "," for i in lua_items(body, lang)]
             out.append("    },")
         out.append("  },")
     out.append("}")
