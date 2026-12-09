@@ -46,13 +46,13 @@ check("pas d'onglets sur une page seule (tableau de bord)", tabs() == "")
 
 -- 2) Onglets des pages regroupées
 ns:ShowHub("upcoming")
-check("Objets à venir (/wfo avenir) : onglets d'Améliorations", tabs() == "Améliorations | Progression | Objets à venir*")
+check("Objets à venir (/wfo avenir) : onglets d'Améliorations", tabs() == "BiS | Progression | Objets à venir*")
 check("entrée « Améliorations » allumée sur ses onglets", hub.navButtons.upgrades.bar:IsShown() and not hub.navButtons.home.bar:IsShown())
 local b2 = hub.groupTabs.buttons[2]
 b2._scripts.OnClick(b2)
-check("clic sur l'onglet Progression", hub.page == "progress" and tabs() == "Améliorations | Progression* | Objets à venir")
+check("clic sur l'onglet Progression", hub.page == "progress" and tabs() == "BiS | Progression* | Objets à venir")
 hub.navButtons.upgrades._scripts.OnClick(hub.navButtons.upgrades)
-check("clic sur l'entrée : la page Améliorations", hub.page == "upgrades" and tabs():find("^Améliorations%*") ~= nil)
+check("clic sur l'entrée : la page BiS", hub.page == "upgrades" and tabs():find("^BiS%*") ~= nil)
 ns:ShowHub("wish")
 check("Liste de souhaits : onglet de Tous les objets", tabs() == "Tous les objets | Liste de souhaits*" and hub.navButtons.lookup.bar:IsShown())
 check("page Tous les objets renommée (plus « Recherche »)", (function() ns:ShowHub("lookup"); return clean(hub.pageTitle._text) == "Tous les objets" end)())
@@ -88,9 +88,9 @@ check("onglets dans Pages du menu", keys["page:progress"] and keys["page:upcomin
   and keys["page:attune"] and clean(keys["page:upcoming"].sub) == "Onglet de la page « Améliorations »")
 keys["page:upcoming"].onClick()
 ns:ShowHub("upgrades")
-check("onglet masqué : retiré de la barre", tabs() == "Améliorations* | Progression")
+check("onglet masqué : retiré de la barre", tabs() == "BiS* | Progression")
 ns:ShowHub("upcoming")
-check("ouvert quand même par commande : son onglet revient le temps de la visite", tabs() == "Améliorations | Progression | Objets à venir*")
+check("ouvert quand même par commande : son onglet revient le temps de la visite", tabs() == "BiS | Progression | Objets à venir*")
 ns:ShowHub("settings:perso"); keys = shown()
 keys["page:upcoming"].onClick()
 -- Page de l'entrée masquée : ses onglets reviennent en entrées du menu

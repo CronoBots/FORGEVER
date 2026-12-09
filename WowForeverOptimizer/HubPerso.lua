@@ -123,7 +123,7 @@ local function gearSummary()
       { "À enchanter", ench, block = true },
       { "Plus grosses améliorations", #t > 0 and table.concat(t, "\n") or "|cff4dff66✓ Tu portes déjà le meilleur disponible.|r", block = true },
     },
-    primary = { "Voir les améliorations", function() hub.filterSlot = false; hub.category = "all"; ns:ShowHub("upgrades") end },
+    primary = { "Voir les BiS", function() hub.filterSlot = false; ns:ShowHub("upgrades") end },
     secondary = { "Équiper le meilleur", function() ns:EquipBest() end },
   }
   setDetail(info)
@@ -145,6 +145,19 @@ PAGE_FUNCS.gear = function()
   if slot then slotDetail(slot) else gearSummary() end
 end
 
+-- Menu déroulant : refermé par un clic ailleurs (un écran invisible juste dessous prend ce clic) et par Échap.
+-- Sans cela, un menu ouvert sans choisir restait affiché, même la fenêtre fermée.
+local function closeOnClickAway(menu, name)
+  local catcher = CreateFrame("Button", nil, UIParent)
+  catcher:SetAllPoints(UIParent); catcher:SetFrameStrata("FULLSCREEN"); catcher:Hide()
+  if catcher.RegisterForClicks then catcher:RegisterForClicks("AnyUp") end
+  catcher:SetScript("OnClick", function() menu:Hide(); catcher:Hide() end)
+  menu:HookScript("OnShow", function() catcher:Show() end)
+  menu:HookScript("OnHide", function() catcher:Hide() end)
+  menu.catcher = catcher
+  if name and UISpecialFrames then _G[name] = menu; tinsert(UISpecialFrames, name) end
+end
+
 -- Petite liste déroulante générique : entries = { { valeur, libellé }, … }
 local choiceMenu
 local function openChoiceMenu(anchor, entries, onPick)
@@ -156,9 +169,12 @@ local function openChoiceMenu(anchor, entries, onPick)
     pcall(choiceMenu.SetBackdropBorderColor, choiceMenu, 0.25, 0.27, 0.3, 1)
     choiceMenu:EnableMouse(true)
     choiceMenu.items = {}
+    closeOnClickAway(choiceMenu, "WFOChoiceMenu")
   end
   if choiceMenu:IsShown() and choiceMenu.anchor == anchor then choiceMenu:Hide() return end
   for _, b in ipairs(choiceMenu.items) do b:Hide() end
+  -- Largeur : celle du plus long choix (« Survie (alternance mêlée / distance) » débordait du menu)
+  local w = 180
   for i, e in ipairs(entries) do
     local b = choiceMenu.items[i]
     if not b then
@@ -170,10 +186,13 @@ local function openChoiceMenu(anchor, entries, onPick)
     end
     b:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 20)
     b.t:SetText(e[2])
+    local tw = b.t:GetStringWidth()
+    if ns.isNum(tw) and tw + 20 > w then w = math.ceil(tw + 20) end
     b:SetScript("OnClick", function() choiceMenu:Hide(); onPick(e[1]) end)
     b:Show()
   end
-  choiceMenu:SetSize(188, 8 + #entries * 20)
+  for i = 1, #entries do choiceMenu.items[i]:SetWidth(w) end
+  choiceMenu:SetSize(w + 8, 8 + #entries * 20)
   choiceMenu.anchor = anchor
   choiceMenu:ClearAllPoints(); choiceMenu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
   choiceMenu:Show()
@@ -208,7 +227,7 @@ local function openSlotMenu(anchor)
       slotMenu.items[i] = b
     end
     slotMenu:SetSize(186, 16 + #entries * 20)
-    slotMenu:SetScript("OnHide", function() end)
+    closeOnClickAway(slotMenu, "WFOSlotMenu")
   end
   if slotMenu:IsShown() then slotMenu:Hide() return end
   slotMenu:ClearAllPoints()
@@ -216,81 +235,10 @@ local function openSlotMenu(anchor)
   slotMenu:Show()
 end
 
--- Deux vues d'une même page : ce qui t'améliore par rapport à ce que tu portes, et le classement de chaque emplacement
-local function upViewTabs()
-  local top = hub.upView == "top"
-  toolButton(1, "Pour moi", 70, function() hub.upView = "mine"; resetScroll(); ns:ShowHub("upgrades") end, not top)
-  toolButton(2, "Classement par emplacement", 190, function() hub.upView = "top"; resetScroll(); ns:ShowHub("upgrades") end, top)
-end
-local topPage
-PAGE_FUNCS.upgrades = function()
-  if hub.upView == "top" and topPage then return topPage() end
-  hub.category = hub.category or "all"
-  local slotFilter = hub.filterSlot
-  hub.pageTitle:SetText("Améliorations")
-  hub.pageSub:SetText((slotFilter and ("Emplacement : " .. (ns.SLOT_NAMES[slotFilter] or "") .. " · ") or "") ..
-    "Ce qui t'améliore, du plus fort au plus faible. « Classement par emplacement » : les meilleurs objets du jeu.")
-  clearToolbar()
-  upViewTabs()
-  -- Source : une liste déroulante (dix onglets débordaient de la fenêtre)
-  local catLabel = "Tout"
-  for _, c in ipairs(CATEGORIES) do if c[1] == hub.category then catLabel = c[2] end end
-  toolButton(3, "Source : " .. catLabel, 130, function(self)
-    openChoiceMenu(self, CATEGORIES, function(v) hub.category = v; resetScroll(); ns:ShowHub("upgrades") end)
-  end)
-  -- Emplacement : tous, ou un seul (liste déroulante)
-  local slotLabel = "tous"
-  if slotFilter then
-    for _, g in ipairs(ns.ITEM_GROUPS) do for _, sl in ipairs(g.slots) do if sl == slotFilter then slotLabel = GROUP_LABEL[g.key] or slotLabel end end end
-  end
-  toolButton(4, "Emplacement : " .. slotLabel, 150, function(self) openSlotMenu(self) end)
-  local list = {}
-  local wantSlots
-  local slotSet
-  if slotFilter then
-    for _, g in ipairs(ns.ITEM_GROUPS) do
-      for _, sl in ipairs(g.slots) do
-        if sl == slotFilter then
-          wantSlots, slotSet = g.locs, {}
-          for _, s2 in ipairs(g.slots) do slotSet[s2] = true end
-        end
-      end
-    end
-  end
-  local cat = hub.category
-  if cat == "bags" then
-    for _, c in ipairs(ns:ComputeBestSet().changes) do
-      if not slotFilter or (slotSet and slotSet[c.target]) or c.target == slotFilter then
-        list[#list + 1] = { link = c.link, id = ns.GetItemID(c.link), sub = "Dans tes sacs · " .. (ns.SLOT_NAMES[c.target] or ""),
-          right = string.format("+%.1f", c.newScore - c.oldScore), rightColor = { 0.12, 1, 0.2 } }
-      end
-    end
-  elseif cat == "ah" then
-    for _, x in ipairs(ns:AHUpgrades()) do
-      local d = x.d or (x.id and ns.DBItem(x.id))
-      if not wantSlots or (d and wantSlots[d.loc]) then
-        list[#list + 1] = { id = x.id, link = x.link, sub = "Hôtel des ventes · " .. ns.MoneyText(x.price),
-          right = string.format("+%.1f", x.gain), rightColor = { 0.12, 1, 0.2 }, right2 = string.format("+%.0f %%", x.pct), pct = x.pct }
-      end
-    end
-  else
-    for _, x in ipairs(ns:AllUpgrades()) do
-      if (cat == "all" or categoryOf(x.d) == cat) and (not wantSlots or wantSlots[x.d.loc]) then
-        local price = ns:AHPrice(x.d.id)
-        local r, rc, r2 = gainRight(x)
-        local why = ns.UpgradeContext and ns:UpgradeContext(x.d.id)
-        list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d) .. (price and (" · HV " .. ns.MoneyText(price)) or "") .. (why and " · |cffffd100gain dû au toucher au-dessus du plafond|r" or ""),
-          right = r, rightColor = rc, right2 = r2, pct = x.pct, tipLines = why and { why } or nil }
-        if #list >= 150 then break end
-      end
-    end
-  end
-  showRows(list, "Rien dans cette catégorie. Essaie « Tout » ou un autre emplacement.")
-end
-
--- Top équipement : les meilleurs objets du jeu par emplacement pour une spé (même classement que l'infobulle),
--- 5 par emplacement puis « Voir plus » jusqu'à la liste complète ; tes pièces portées avec leur rang
-topPage = function()
+-- Améliorations : les BiS par emplacement. Pour une spé, les 5 meilleurs objets de chaque emplacement (BiS 1 à 5,
+-- même rang que l'infobulle), et ta pièce portée juste dessous si elle n'en fait pas partie, avec son rang.
+local BIS_N = 5
+local function bisPage()
   local keys = ns:ClassProfileKeys()
   local key = hub.topSpec
   local valid = false
@@ -298,21 +246,31 @@ topPage = function()
   if not valid then key = ns:GetProfileKey(); hub.topSpec = nil end
   local prof = ns.PROFILES[key] or {}
   local specName = ns.isStr(prof.name) and (prof.name:match("–%s*(.+)$") or prof.name) or ""
-  hub.pageTitle:SetText("Améliorations")
-  hub.pageSub:SetText("Classement des objets que tu peux obtenir, par emplacement, pour " .. specName ..
-    " (même rang que l'infobulle). Tes pièces portées y figurent avec leur rang.")
+  hub.pageTitle:SetText("BiS par emplacement")
+  hub.pageSub:SetText("Les 5 meilleurs objets de chaque emplacement pour " .. specName ..
+    " (même rang que l'infobulle) ; ta pièce portée dessous si elle n'en fait pas partie.")
   clearToolbar()
-  upViewTabs()
   local entries = {}
   for _, k in ipairs(keys) do
     local pr = ns.PROFILES[k]
     entries[#entries + 1] = { k, ((pr.name:match("–%s*(.+)$")) or pr.name) .. (k == ns:GetProfileKey() and " (ta spé)" or "") }
   end
-  toolButton(3, "Spé : " .. specName, math.max(150, #specName * 7 + 50), function(self)
+  toolButton(1, "Spé : " .. specName, math.max(150, #specName * 7 + 50), function(self)
     openChoiceMenu(self, entries, function(v) hub.topSpec = v; resetScroll(); ns:ShowHub("upgrades") end)
   end)
-  if type(hub.topMore) ~= "table" then hub.topMore = {} end
-  toolButton(4, "Tout replier", 100, function() hub.topMore = {}; ns:ShowHub("upgrades") end)
+  -- Emplacement : tous, ou un seul (liste déroulante, ou « Voir les BiS » d'une pièce de la page Équipement)
+  local want, slotLabel = nil, "tous"
+  if hub.filterSlot then
+    for _, g in ipairs(ns.ITEM_GROUPS) do
+      for _, sl in ipairs(g.slots) do
+        if sl == hub.filterSlot then
+          want, slotLabel = { [g.key] = true }, GROUP_LABEL[g.key] or g.key
+          if g.key == "mh" then want["2h"] = true end -- main droite : armes à une et à deux mains
+        end
+      end
+    end
+  end
+  toolButton(2, "Emplacement : " .. slotLabel, 150, function(self) openSlotMenu(self) end)
   -- Pièces portées, rangées par groupe de classement (anneaux et bijoux : deux)
   local worn, wornBy = {}, {}
   for _, l in pairs(ns:Equipped().links or {}) do
@@ -324,52 +282,46 @@ topPage = function()
     end
   end
   local wish = ns.Wishlist and ns:Wishlist() or {}
-  local limits = { default = 5 }
-  for gk, n in pairs(hub.topMore) do limits[gk] = n end
   local list = {}
-  local ok, top = pcall(ns.SlotTop, ns, limits, key)
+  local ok, top = pcall(ns.SlotTop, ns, BIS_N, key)
   if not ok or type(top) ~= "table" then top = {} end
-  local function rankText(r, pair) return r == 1 and (pair and "1er (paire)" or "1er") or (r .. "e") end
-  local function rankColor(r) return r == 1 and { 1, 0.5, 0 } or (r <= 3 and { 0.64, 0.21, 0.93 } or (r <= 10 and { 0, 0.44, 0.87 } or { 0.62, 0.62, 0.62 })) end
+  local function rankText(r, pair) return "BiS " .. r .. (pair and " (paire)" or "") end
+  local function rankColor(r) return r == 1 and { 1, 0.5, 0 } or (r <= 3 and { 0.64, 0.21, 0.93 } or (r <= BIS_N and { 0, 0.44, 0.87 } or { 0.62, 0.62, 0.62 })) end
   for _, g in ipairs(top) do
-    list[#list + 1] = { header = g.label, count = g.useful }
-    local shown = {}
-    for _, x in ipairs(g.items) do
-      shown[x.id] = true
-      local d = ns.DBItem(x.id)
-      local tags = {}
-      if worn[x.id] then tags[#tags + 1] = "|cff40ff40porté|r" end
-      if x.bis then tags[#tags + 1] = "|cffffd100" .. (ns:BisReason(x.id, key) or "BiS") .. "|r" end
-      if wish[x.id] then tags[#tags + 1] = "dans ta liste" end
-      list[#list + 1] = { id = x.id,
-        sub = (d and ns:SourceText(d) or "") .. (#tags > 0 and ("  ·  " .. table.concat(tags, " · ")) or ""),
-        right = rankText(x.rank, x.pair), rightColor = rankColor(x.rank), right2 = string.format("score %.1f", x.score) }
-    end
-    -- Ta pièce portée, si elle n'est pas déjà dans la liste : avec son rang et l'écart au 1er
-    for _, l in ipairs(wornBy[g.key] or {}) do
-      local id = ns.GetItemID(l)
-      if id and not shown[id] then
-        local okR, r, t, _, _, pair = pcall(ns.SlotRank, ns, l, key)
-        local sc = ns:RankScore(l, key)
-        local best = g.items[1] and g.items[1].score
-        list[#list + 1] = { link = l, id = id,
-          sub = "|cff40ff40porté|r" .. ((sc and best and best > 0) and string.format("  ·  %.0f %% du 1er", sc / best * 100) or ""),
-          right = (okR and r) and rankText(r, pair) or "?", rightColor = (okR and r) and rankColor(r) or nil,
-          right2 = (okR and t) and (sc and string.format("score %.1f · sur %d", sc, t) or ("sur " .. t)) or "" }
+    if not want or want[g.key] then
+      list[#list + 1] = { header = g.label }
+      local shown = {}
+      for _, x in ipairs(g.items) do
+        shown[x.id] = true
+        local d = ns.DBItem(x.id)
+        local tags = {}
+        if worn[x.id] then tags[#tags + 1] = "|cff40ff40porté|r" end
+        if x.bis then tags[#tags + 1] = "|cffffd100" .. (ns:BisReason(x.id, key) or "BiS") .. "|r" end
+        if wish[x.id] then tags[#tags + 1] = "dans ta liste" end
+        list[#list + 1] = { id = x.id,
+          sub = (d and ns:SourceText(d) or "") .. (#tags > 0 and ("  ·  " .. table.concat(tags, " · ")) or ""),
+          right = rankText(x.rank, x.pair), rightColor = rankColor(x.rank), right2 = string.format("score %.1f", x.score) }
       end
-    end
-    if g.useful > #g.items then
-      local more = math.min(20, g.useful - #g.items)
-      list[#list + 1] = { title = "Voir " .. more .. " de plus (" .. (g.useful - #g.items) .. " restants)", quality = 1, noWish = true,
-        icon = "Interface\\Buttons\\UI-PlusButton-Up", sub = "Classement complet de l'emplacement " .. g.label,
-        onClick = function() hub.topMore[g.key] = #g.items + 20; ns:ShowHub("upgrades") end }
+      -- Ta pièce portée hors des 5 BiS : juste dessous, avec son rang et l'écart au BiS 1
+      for _, l in ipairs(wornBy[g.key] or {}) do
+        local id = ns.GetItemID(l)
+        if id and not shown[id] then
+          local okR, r, _, _, _, pair = pcall(ns.SlotRank, ns, l, key)
+          local sc = ns:RankScore(l, key)
+          local best = g.items[1] and g.items[1].score
+          list[#list + 1] = { link = l, id = id,
+            sub = "|cff40ff40ta pièce portée|r" .. ((sc and best and best > 0) and string.format("  ·  %.0f %% du BiS 1", sc / best * 100) or ""),
+            right = (okR and r) and rankText(r, pair) or "?", rightColor = (okR and r) and rankColor(r) or nil,
+            right2 = sc and string.format("score %.1f", sc) or "" }
+        end
+      end
     end
   end
   showRows(list, "Aucun objet classé pour cette spé.")
 end
-
--- Ancien nom de page (commande, liens) : la vue « Classement » d'Améliorations
-PAGE_FUNCS.top = function() hub.upView = "top"; hub.page = "upgrades"; return topPage() end
+PAGE_FUNCS.upgrades = bisPage
+-- Ancien nom de page (commande, liens) : les BiS par emplacement d'Améliorations
+PAGE_FUNCS.top = function() hub.page = "upgrades"; return bisPage() end
 
 -- Budgets proposés (en pièces d'or) ; 0 = sans limite
 local AH_BUDGETS = { 0, 10, 25, 50, 100, 250, 500, 1000 }

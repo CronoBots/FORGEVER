@@ -25,7 +25,7 @@ local NAV = {
   { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
   { "transmog", "Transmogrification", "Interface\\Icons\\INV_Chest_Cloth_17" },
   { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive", tabs = {
-    { "upgrades", "Améliorations" },
+    { "upgrades", "BiS" },
     { "progress", "Progression", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
     { "upcoming", "Objets à venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" } } },
   { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship", tabs = {
@@ -54,7 +54,7 @@ local PAGE_GROUP = {}
 for _, n in ipairs(NAV) do for _, t in ipairs(n.tabs or {}) do PAGE_GROUP[t[1]] = n[1] end end
 -- Description courte de chaque page (menu sur deux niveaux, Réglages › Pages du menu)
 local NAV_DESC = { home = "Résumé et priorités", gear = "Ton personnage et ses pièces", transmog = "Sets à essayer en 3D",
-  upgrades = "Pour toi, progression, à venir", progress = "Avancement vers le meilleur", upcoming = "Ce qui arrive bientôt",
+  upgrades = "BiS, progression, à venir", progress = "Avancement vers le meilleur", upcoming = "Ce qui arrive bientôt",
   talents = "Arbres, builds, sorts à apprendre", trainer = "Sorts que tu peux apprendre", pet = "Familiers et techniques",
   lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
   ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin, harmonisations", attune = "Clés et quêtes d'accès",
@@ -1912,7 +1912,7 @@ local function slotDetail(slot)
   else
     info.lines[#info.lines + 1] = { "Amélioration", "|cff4dff66✓ Tu portes déjà la meilleure pièce disponible.|r", block = true }
   end
-  info.primary = { "Voir les améliorations", function() hub.filterSlot = slot; hub.category = "all"; ns:ShowHub("upgrades") end }
+  info.primary = { "Voir les BiS", function() hub.filterSlot = slot; ns:ShowHub("upgrades") end }
   info.secondary = { ns:IsLocked(slot) and "Libérer l'emplacement" or "Verrouiller l'emplacement", function() ns:ToggleLock(slot); ns:RefreshHub() end }
   setDetail(info)
 end
@@ -2136,7 +2136,12 @@ local function build()
   f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
   f:Hide()
   tinsert(UISpecialFrames, "WFOHubFrame")
-  f:HookScript("OnHide", function() if slotMenu then slotMenu:Hide() end end)
+  -- Fenêtre fermée : ses menus déroulants aussi (emplacement, choix, spé)
+  f:HookScript("OnHide", function()
+    if slotMenu then slotMenu:Hide() end
+    if ns._CloseChoiceMenu then ns._CloseChoiceMenu() end
+    if ns._specMenu then ns._specMenu:Hide() end
+  end)
   -- Champs lus avant d'être remplis (false plutôt que nil)
   f.selKey, f.selData, f.detailOn, f.detailEmpty, f.thumb = false, false, false, false, false
   f.detailShown = false
@@ -2514,8 +2519,16 @@ end
 -- Compteurs de la navigation (calculs déjà en cache)
 local function updateBadges()
   local counts = {}
-  local ok, ups = pcall(ns.AllUpgrades, ns)
-  if ok and type(ups) == "table" and #ups > 0 then counts.upgrades = #ups end
+  -- Améliorations : tes pièces portées hors des 5 BiS de leur emplacement (classement gardé en cache)
+  local ok, out = pcall(function()
+    local n = 0
+    for _, l in pairs(ns:Equipped().links or {}) do
+      local r = ns:SlotRank(l)
+      if ns.isNum(r) and r > 5 then n = n + 1 end
+    end
+    return n
+  end)
+  if ok and ns.isNum(out) and out > 0 then counts.upgrades = out end
   local ok2, set = pcall(ns.ComputeBestSet, ns)
   if ok2 and type(set) == "table" and set.changes and #set.changes > 0 then counts.home = #set.changes end
   local n = 0
@@ -3196,7 +3209,11 @@ function ns:ShowHub(page)
   end
   -- Même page (déplier une ligne, cocher un filtre…) : la liste garde sa position de défilement
   local keepScroll = (page == nil or page == hub.page) and hub.scroll and hub.scroll.GetVerticalScroll and hub.scroll:GetVerticalScroll() or 0
-  if page and page ~= hub.page then hub.query = nil; hub.selKey = false; hub.armoryReset = true; resetScroll(); keepScroll = 0 end
+  -- Autre page : recherche, choix et défilement repartent de zéro ; en quittant Améliorations, plus de filtre d'emplacement
+  if page and page ~= hub.page then
+    if hub.page == "upgrades" then hub.filterSlot = false end
+    hub.query = nil; hub.selKey = false; hub.armoryReset = true; resetScroll(); keepScroll = 0
+  end
   if not hub:IsShown() then hub.armoryReset = true end
   if type(page) == "string" and page:sub(1, 2) == "g:" then
     local t = page:sub(3)

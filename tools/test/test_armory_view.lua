@@ -31,8 +31,8 @@ print("  résumé :", hub.detail.name:GetText(), "·", lineKeys())
 check("sans pièce choisie : résumé « Ton équipement » au lieu d'un panneau vide", type(hub.selKey) ~= "string"
   and hub.detail.name:GetText() == "Ton équipement" and not hub.detail.empty:IsShown())
 check("résumé : « À enchanter » puis « Plus grosses améliorations »", lineKeys() == "À enchanter / Plus grosses améliorations")
-check("boutons du résumé : « Voir les améliorations » et « Équiper le meilleur »",
-  hub.detail.primary:IsShown() and hub.detail.primary.text:GetText() == "Voir les améliorations"
+check("boutons du résumé : « Voir les BiS » et « Équiper le meilleur »",
+  hub.detail.primary:IsShown() and hub.detail.primary.text:GetText() == "Voir les BiS"
   and hub.detail.secondary.text:GetText() == "Équiper le meilleur")
 -- Améliorations : une ligne par objet (deux bagues visées par le même objet : une seule ligne)
 local realBest = ns.BestInGame
