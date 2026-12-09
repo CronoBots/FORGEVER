@@ -1235,6 +1235,10 @@ end
 ---------------------------------------------------------------------------
 -- Donjons et raids, façon journal : cartes illustrées, puis boss à gauche et butin en grille à droite.
 -- Illustrations : écrans de chargement du client (identifiants de fichiers du jeu), sinon un fond uni.
+-- Excavations et Dalaran : écrans de chargement propres à Forever (fichiers 7963777 et 7963775 du jeu).
+-- Autres donjons propres à Forever : l'illustration du journal des donjons du jeu (Forever charge celui de
+-- Blizzard ; EJ_GetInstanceInfo, 5e valeur), sinon, en attendant, l'écran de chargement d'un donjon du même genre
+-- (salles naines, ruines de Lordaeron, cité engloutie, forteresse ogre, prison, repaire de furbolgs, titans).
 ---------------------------------------------------------------------------
 local INST_ART = {
   [2437] = 131862, [718] = 131882, [1581] = 131833, [209] = 131869, [719] = 131823, [717] = 131870, [721] = 131841,
@@ -1242,10 +1246,50 @@ local INST_ART = {
   [1584] = 131824, [1583] = 131825, [2557] = 131835, [2017] = 131871, [2057] = 131868, [2717] = 131851, [2677] = 131827,
   [1977] = 131886, [3429] = 131818, [3428] = 131819, [3456] = 131854,
   [2159] = "Interface\\EncounterJournal\\UI-EJ-DungeonButton-Onyxia",
+  [16732] = 7963777, [16544] = 7963775,
 }
--- Écran de chargement (image 4:3 en haut d'une texture carrée) recadré au format du cadre
+local STAND_IN = { [16919] = 131824, [16611] = 131871, [16550] = 131823, [16842] = 131835, [16620] = 131870, [16554] = 131850, [16667] = 131876 }
+-- Partie utile de chaque image (coordonnées de texture) et son format (largeur / hauteur, en pixels).
+-- Écrans de chargement classiques : 4:3, sans 2 % de bord de chaque côté.
+local ART_LOAD43 = { 0.02, 0.98, 0, 1, 1.28 }
+local ART_LORE = { 0, 0.7617, 0, 0.65625, 1.16 } -- illustration du journal (390 × 336, comme le journal du jeu la montre)
+local ART_REGION = {
+  [2159] = { 0, 0.68, 0, 0.73, 1.86 },           -- bouton du journal des donjons (174 × 93)
+  [16732] = { 0, 1, 0, 1, 2.34 }, [16544] = { 0, 1, 0, 1, 2.34 },
+}
+-- Illustrations du journal des donjons du jeu, par nom d'instance (tier affiché, jamais changé ; lu une fois
+-- trouvé, nouvel essai plus tard tant que le journal ne donne rien)
+local ejLore, ejTry = nil, 0
+local function journalLore(zid)
+  if not ejLore and ejTry < 3 and EJ_GetInstanceByIndex and EJ_GetInstanceInfo then
+    ejTry = ejTry + 1
+    local found = {}
+    for _, raid in ipairs({ false, true }) do
+      for i = 1, 100 do
+        local ok, id, name = pcall(EJ_GetInstanceByIndex, i, raid)
+        if not (ok and id) then break end
+        local ok2, _, _, _, _, lore = pcall(EJ_GetInstanceInfo, id)
+        if ok2 and ns.isStr(name) and lore and lore ~= "" and lore ~= 0 then found[ns.Fold(name)] = lore end
+      end
+    end
+    if next(found) then ejLore = found end
+  end
+  if not ejLore then return nil end
+  local info = ns.INSTANCE_INFO[zid]
+  return ejLore[ns.Fold(ns.InstanceName(zid))] or (info and ejLore[ns.Fold(info[4])]) or nil
+end
+ns._InstArt = function(zid)
+  local key = ns.WingParent and ns.WingParent(zid) or zid
+  return INST_ART[zid] or INST_ART[key] or journalLore(key) or STAND_IN[key]
+end
+-- Recadre l'image au format du cadre, sans la déformer (un peu au-dessus du centre : le décor plutôt que le sol)
 local function setInstArt(tex, zid, w, h)
-  local art = INST_ART[zid] or INST_ART[ns.WingParent and ns.WingParent(zid) or zid]
+  local key = INST_ART[zid] and zid or (ns.WingParent and ns.WingParent(zid)) or zid
+  local art, g = INST_ART[key], nil
+  if not art then
+    local lore = journalLore(key)
+    if lore then art, g = lore, ART_LORE else art = STAND_IN[key] end
+  end
   if not art then
     tex:SetTexture(nil)
     local a = accent()
@@ -1255,13 +1299,37 @@ local function setInstArt(tex, zid, w, h)
   end
   tex:SetTexture(art)
   pcall(tex.SetVertexColor, tex, 1, 1, 1, 1)
-  if type(art) == "string" then pcall(tex.SetTexCoord, tex, 0, 0.68, 0, 0.73) return true end
-  -- Image 4:3 : on garde toute la largeur (moins 2 % de bord) et la hauteur qui donne le format du cadre
-  local ratio = (ns.isNum(w) and ns.isNum(h) and h > 0) and (w / h) or 3.4
-  local vh = math.min(0.9, 1.28 / ratio)
-  local cy = 0.52
-  pcall(tex.SetTexCoord, tex, 0.02, 0.98, math.max(0, cy - vh / 2), math.min(1, cy + vh / 2))
+  g = g or ART_REGION[key] or ART_LOAD43
+  local l, r, t, b, A = g[1], g[2], g[3], g[4], g[5]
+  local R = (ns.isNum(w) and ns.isNum(h) and h > 0) and (w / h) or 3
+  if R >= A then
+    local vh = (b - t) * A / R
+    local top = math.max(t, math.min(b - vh, t + (b - t) * 0.48 - vh / 2))
+    pcall(tex.SetTexCoord, tex, l, r, top, top + vh)
+  else
+    local vw = (r - l) * R / A
+    local left = l + ((r - l) - vw) / 2
+    pcall(tex.SetTexCoord, tex, left, left + vw, t, b)
+  end
   return true
+end
+-- Blason de ton camp devant le nombre de quêtes (premier fichier du jeu trouvé ; rien s'il n'y en a pas)
+local CREST_PATHS = {
+  Horde = { "Interface\\Timer\\Horde-Logo", "Interface\\PVPFrame\\PVP-Currency-Horde", "Interface\\Icons\\PVPCurrency-Honor-Horde" },
+  Alliance = { "Interface\\Timer\\Alliance-Logo", "Interface\\PVPFrame\\PVP-Currency-Alliance", "Interface\\Icons\\PVPCurrency-Honor-Alliance" },
+}
+local crestFound = {}
+local function factionCrest()
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  if not (CREST_PATHS[fac] and GetFileIDFromPath) then return nil end
+  if crestFound[fac] == nil then
+    crestFound[fac] = false
+    for _, p in ipairs(CREST_PATHS[fac]) do
+      local ok, id = pcall(GetFileIDFromPath, p)
+      if ok and id then crestFound[fac] = p; break end
+    end
+  end
+  return crestFound[fac] or nil
 end
 
 local function shade(parent, layer, fromA, toA)
@@ -1411,16 +1479,20 @@ local function instCard(v, i)
   local c = v.cards[i]
   if c then return c end
   c = CreateFrame("Button", nil, v)
+  -- Façon journal des donjons : l'illustration sur toute la carte, le nom en grand sur un bandeau sombre,
+  -- les quêtes de ton camp en haut à droite (coche verte : toutes rendues), le niveau en bas à gauche
   c.art = c:CreateTexture(nil, "BACKGROUND"); c.art:SetAllPoints()
-  c.shade = shade(c, "ARTWORK", 0.15, 0.75); c.shade:SetAllPoints()
-  c.band = c:CreateTexture(nil, "ARTWORK", nil, 3); c.band:SetPoint("TOPLEFT"); c.band:SetPoint("TOPRIGHT"); c.band:SetHeight(34)
-  pcall(c.band.SetColorTexture, c.band, 0, 0, 0, 0.35)
-  c.name = text(c, "GameFontNormalLarge", 16, "bold"); c.name:SetPoint("TOPLEFT", 12, -9); c.name:SetPoint("RIGHT", c, "RIGHT", -170, 0)
-  pcall(c.name.SetShadowOffset, c.name, 1, -1)
-  c.tag = text(c, "GameFontHighlightSmall", 11, "medium"); c.tag:SetPoint("TOPRIGHT", -12, -12); c.tag:SetJustifyH("RIGHT")
-  c.lvl = text(c, "GameFontHighlightSmall", 12, "medium"); c.lvl:SetPoint("BOTTOMLEFT", 12, 9)
-  c.ups = text(c, "GameFontHighlightSmall", 12, "medium"); c.ups:SetPoint("BOTTOMRIGHT", -12, 9); c.ups:SetJustifyH("RIGHT")
-  for _, t in ipairs({ c.name, c.tag, c.lvl, c.ups }) do pcall(t.SetShadowOffset, t, 1, -1) end
+  c.shade = shade(c, "ARTWORK", 0, 0.6); c.shade:SetPoint("BOTTOMLEFT"); c.shade:SetPoint("BOTTOMRIGHT"); c.shade:SetHeight(40)
+  c.band = shade(c, "ARTWORK", 0.85, 0.2); c.band:SetPoint("TOPLEFT"); c.band:SetPoint("TOPRIGHT"); c.band:SetHeight(48)
+  c.name = text(c, "GameFontNormalLarge", 20, "bold"); c.name:SetPoint("TOPLEFT", 14, -12); c.name:SetPoint("RIGHT", c, "RIGHT", -140, 0)
+  c.name:SetJustifyH("LEFT"); pcall(c.name.SetWordWrap, c.name, false)
+  c.tag = text(c, "GameFontHighlight", 13, "medium"); c.tag:SetPoint("TOPRIGHT", -14, -15); c.tag:SetJustifyH("RIGHT")
+  c.crest = c:CreateTexture(nil, "OVERLAY", nil, 2); c.crest:SetSize(20, 20); c.crest:SetPoint("RIGHT", c.tag, "LEFT", -4, 0)
+  c.tick = c:CreateTexture(nil, "OVERLAY", nil, 3); c.tick:SetSize(18, 18); c.tick:SetTexture(INST_ICON.questDone)
+  c.lvl = text(c, "GameFontHighlight", 13, "medium"); c.lvl:SetPoint("BOTTOMLEFT", 14, 10)
+  c.ups = text(c, "GameFontHighlightSmall", 12, "medium"); c.ups:SetPoint("BOTTOMRIGHT", -14, 10); c.ups:SetJustifyH("RIGHT")
+  c.line = c:CreateTexture(nil, "OVERLAY", nil, 4); c.line:SetPoint("BOTTOMLEFT", 1, 1); c.line:SetPoint("BOTTOMRIGHT", -1, 1); c.line:SetHeight(2)
+  for _, t in ipairs({ c.name, c.tag, c.lvl, c.ups }) do pcall(t.SetShadowOffset, t, 1, -1); pcall(t.SetShadowColor, t, 0, 0, 0, 1) end
   c:SetScript("OnEnter", function(self)
     edge(self, accent(), 1)
     if not self.info then return end
@@ -1503,8 +1575,11 @@ local function drawInstCards(v, list)
   local W = v:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W end
   local H = v:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 440 end
   H = H - 20 -- place pour l'indication de défilement
-  local gap, ch = 12, 96
+  -- Trois rangées de deux cartes par page, assez hautes pour voir l'illustration
+  local gap = 12
+  local ch = math.max(104, math.min(168, math.floor((H + gap) / 3) - gap))
   local cw = math.floor((W - gap - 8) / 2)
+  local crest = factionCrest()
   local perPage = math.max(2, math.floor((H + gap) / (ch + gap)) * 2)
   local maxOff = math.max(0, math.ceil((#list - perPage) / 2))
   hub.instOff = math.min(hub.instOff or 0, maxOff)
@@ -1519,12 +1594,22 @@ local function drawInstCards(v, list)
     c:ClearAllPoints(); c:SetSize(cw, ch); c:SetPoint("TOPLEFT", v, "TOPLEFT", col * (cw + gap), -row * (ch + gap))
     c.zid, c.info = x.zid, x
     setInstArt(c.art, x.zid, cw, ch)
-    c.name:SetText(x.name); c.name:SetTextColor(1, 0.86, 0.45)
+    c.name:SetText(x.name); c.name:SetTextColor(1, 0.82, 0.3)
+    -- Quêtes de ton camp : « 4/6 quêtes » (rendues / total), « 3 quêtes » si aucune n'est rendue
     local qn, qd = ns:InstanceQuestCount(x.zid)
-    c.tag:SetText((x.raid and ("Raid · " .. x.size) or "Donjon") .. (qn > 0 and string.format("  ·  %s%d/%d quêtes|r", qd == qn and "|cff59ff70" or "|cffffd100", qd, qn) or ""))
-    c.tag:SetTextColor(0.85, 0.88, 0.92)
+    local word = qn > 1 and "quêtes" or "quête"
+    c.tag:SetText(qn > 0 and ((qd > 0 and (qd .. "/" .. qn) or tostring(qn)) .. " " .. word) or "")
+    c.tag:SetTextColor(0.92, 0.92, 0.92)
+    c.crest:SetShown(qn > 0 and crest ~= nil)
+    if crest then c.crest:SetTexture(crest) end
+    c.tick:ClearAllPoints(); c.tick:SetPoint("RIGHT", c.crest:IsShown() and c.crest or c.tag, "LEFT", -4, 0)
+    c.tick:SetShown(qn > 0 and qd >= qn)
     local forMe = x.open and lvl >= x.min - 2 and lvl <= x.max + 2
-    c.lvl:SetText("niv. " .. (x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max))); c.lvl:SetTextColor(forMe and 0.55 or 0.9, forMe and 1 or 0.9, forMe and 0.6 or 0.9)
+    c.lvl:SetText("niv. " .. (x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max))
+      .. (x.raid and (" · Raid · " .. x.size .. " joueurs") or ""))
+    c.lvl:SetTextColor(forMe and 0.55 or 0.92, forMe and 1 or 0.92, forMe and 0.6 or 0.92)
+    local a = accent()
+    pcall(c.line.SetColorTexture, c.line, a[1], a[2], a[3], 0.85)
     if not x.open then c.ups:SetText(ns.OpenDateText(x.date)); c.ups:SetTextColor(1, 0.6, 0.25)
     elseif x.ups > 0 then c.ups:SetText(string.format("%d amélioration%s · max +%.0f", x.ups, x.ups > 1 and "s" or "", x.best)); c.ups:SetTextColor(0.35, 1, 0.45)
     else c.ups:SetText(x.count .. (x.count > 1 and " objets" or " objet")); c.ups:SetTextColor(0.8, 0.82, 0.86) end
@@ -1882,7 +1967,7 @@ PAGE_FUNCS.instances = function()
   end
   hub.pageTitle:SetText("Donjons et raids")
   hub.pageSub:SetText("Niveaux, ouverture et objets qui t'améliorent. Clic : butin par boss et quêtes.")
-  local filters = { { "level", "À mon niveau" }, { "d", "Donjons" }, { "r", "Raids" }, { "soon", "À venir" } }
+  local filters = { { "level", "À mon niveau" }, { "all", "Tous" }, { "d", "Donjons" }, { "r", "Raids" }, { "soon", "À venir" } }
   for i, f in ipairs(filters) do
     toolButton(i, f[2], 80, function() hub.instFilter = f[1]; hub.instOff = 0; resetScroll(); ns:ShowHub("instances") end, hub.instFilter == f[1])
   end
@@ -1892,6 +1977,7 @@ PAGE_FUNCS.instances = function()
   for _, x in ipairs(ns:InstanceList()) do
     local keep
     if hub.instFilter == "level" then keep = x.open and lvl >= x.min - 3 and lvl <= x.max + 3
+    elseif hub.instFilter == "all" then keep = true
     elseif hub.instFilter == "d" then keep = not x.raid
     elseif hub.instFilter == "r" then keep = x.raid
     else keep = not x.open end

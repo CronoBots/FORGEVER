@@ -95,3 +95,5 @@ UnitPVPRank verifier ancien rang JcJ, si C_MajorFactions ne répond pas
 GetPVPRankProgress verifier ancienne progression de rang
 GetPVPThisWeekStats verifier victoires honorables de la semaine (ancienne API)
 GetPVPLastWeekStats verifier semaine précédente (ancienne API)
+EJ_GetInstanceByIndex verifier instances du journal des donjons du jeu (illustrations des cartes de donjons) ; repli : écrans de chargement
+EJ_GetInstanceInfo verifier illustration d'une instance du journal des donjons du jeu ; repli : écrans de chargement

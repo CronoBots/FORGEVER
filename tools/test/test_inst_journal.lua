@@ -6,6 +6,65 @@ local v = WFOHubFrame.instView
 local n = 0
 for _, c in ipairs(v.cards) do if c._shown then n = n + 1; if n <= 3 then print("carte", clean(c.name._text), "|", clean(c.lvl._text), "|", clean(c.ups._text), "|", clean(c.tag._text)) end end end
 assert(n > 0 and v._shown and not WFOHubFrame.scroll._shown, "cartes affichées à la place de la liste")
+-- Cartes façon journal : grandes, nom en haut, « x/y quêtes » avec le blason du camp, coche si tout est rendu
+local realSetSize, realSetTex = MockFrame.SetSize, MockFrame.SetTexture
+MockFrame.SetSize = function(self, w, h) self._w, self._h = w, h end
+MockFrame.SetTexture = function(self, t) self._tex = t end
+ns:ShowHub("instances")
+local first = v.cards[1]
+local chh = first._h
+print("hauteur d'une carte :", chh)
+assert(chh >= 104 and chh <= 168, "carte assez haute pour l'illustration")
+for _, c in ipairs(v.cards) do
+  if c._shown then
+    local t = clean(c.tag._text)
+    assert(t == "" or t:match("^%d+ quêtes?$") or t:match("^%d+/%d+ quêtes?$"), "nombre de quêtes : " .. t)
+  end
+end
+-- Toutes les instances ont une illustration (écran de chargement du jeu)
+local noArt = {}
+for zid in pairs(ns.INSTANCE_INFO) do if not ns._InstArt(zid) then noArt[#noArt + 1] = zid end end
+assert(#noArt == 0, "instances sans illustration : " .. table.concat(noArt, ", "))
+-- Blason : le premier fichier du jeu trouvé ; coche quand toutes les quêtes sont rendues
+local realFileID = GetFileIDFromPath
+GetFileIDFromPath = function(p) return p == "Interface\\Timer\\Horde-Logo" and 1 or nil end
+local realCount = ns.InstanceQuestCount
+local firstZid = ns:InstanceList()[1].zid
+ns.InstanceQuestCount = function(self, zid) if zid == firstZid then return 4, 4 end return 3, 0 end
+WFOHubFrame.instFilter = "all"; WFOHubFrame.instOff = 0; ns:ShowHub("instances")
+local all, ticks, crests = 0, 0, 0
+for _, c in ipairs(v.cards) do
+  if c._shown then
+    all = all + 1
+    if c.tick._shown then ticks = ticks + 1; assert(clean(c.tag._text) == "4/4 quêtes", "coche : toutes rendues") end
+    if c.crest._shown then crests = crests + 1; assert(c.crest._tex == "Interface\\Timer\\Horde-Logo", "blason de la Horde") end
+  end
+end
+print("Tous :", all, "cartes sur cette page,", ticks, "coche,", crests, "blasons")
+assert(all == 6 and crests == all and ticks == 1, "page de 6 cartes avec blason, une coche")
+-- « Tous » : toutes les instances, page après page
+local seen, count = {}, 0
+for off = 0, 20 do
+  WFOHubFrame.instOff = off; ns:ShowHub("instances")
+  for _, c in ipairs(v.cards) do if c._shown and not seen[c.zid] then seen[c.zid] = true; count = count + 1 end end
+end
+print("Tous :", count, "instances sur", #ns:InstanceList())
+assert(count == #ns:InstanceList(), "« Tous » : toutes les instances")
+-- Donjon propre à Forever : l'illustration du journal des donjons du jeu, trouvée par son nom
+local LORE = "Interface\\EncounterJournal\\UI-EJ-LOREBG-HallofThanes"
+EJ_GetInstanceByIndex = function(i, raid) if not raid and i == 1 then return 1001, "La salle des Thanes" end end
+EJ_GetInstanceInfo = function(id) if id == 1001 then return "La salle des Thanes", "", nil, nil, LORE end end
+WFOHubFrame.instOff = 0; ns:ShowHub("instances")
+local thanes
+for _, c in ipairs(v.cards) do if c._shown and c.zid == 16919 then thanes = c end end
+print("La salle des Thanes :", thanes and thanes.art._tex)
+assert(thanes and thanes.art._tex == LORE and ns._InstArt(16919) == LORE, "illustration du journal du jeu")
+assert(ns._InstArt(1581) == 131833, "écran de chargement gardé en premier")
+EJ_GetInstanceByIndex, EJ_GetInstanceInfo = nil, nil
+GetFileIDFromPath, ns.InstanceQuestCount = realFileID, realCount
+MockFrame.SetSize, MockFrame.SetTexture = realSetSize, realSetTex
+WFOHubFrame.instFilter = "level"; WFOHubFrame.instOff = 0
+print("OK cartes façon journal")
 -- Scholomance : boss à gauche, butin à droite
 WFOHubFrame.instSel = 2057; WFOHubFrame.instTab = "boss"; WFOHubFrame.instBoss = false
 ns:ShowHub("instances")
