@@ -16,34 +16,50 @@ local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local hub
 
--- Menu : regroupé par usage (ton personnage, objets, monde, activités, compte)
+-- Menu : regroupé par usage (ton personnage, objets, activités, compte). Les pages proches sont réunies sous une
+-- seule entrée, en onglets à droite du titre de la page (tabs : la première est la page de l'entrée elle-même) ;
+-- la section « Compte » (pin) est fixée en bas du menu, au-dessus de la version.
 local NAV = {
   { section = "Mon personnage" },
   { "home", "Tableau de bord", "Interface\\Icons\\INV_Misc_Book_09" },
   { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
   { "transmog", "Transmogrification", "Interface\\Icons\\INV_Chest_Cloth_17" },
-  { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive" },
-  { "progress", "Progression", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
-  { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
-  { "trainer", "Sorts à apprendre", "Interface\\Icons\\INV_Misc_Book_11" },
+  { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive", tabs = {
+    { "upgrades", "Améliorations" },
+    { "progress", "Progression", "Interface\\Icons\\INV_Misc_PocketWatch_01" },
+    { "upcoming", "Objets à venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" } } },
+  { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship", tabs = {
+    { "talents", "Talents" },
+    { "trainer", "Sorts à apprendre", "Interface\\Icons\\INV_Misc_Book_11" } } },
   { "pet", "Familier", "Interface\\Icons\\Ability_Hunter_BeastTaming", hunter = true },
   { section = "Objets" },
-  { "lookup", "Recherche", "Interface\\Icons\\INV_Misc_Spyglass_02" },
-  { "wish", "Liste de souhaits", "Interface\\Icons\\INV_Misc_Note_01" },
+  { "lookup", "Tous les objets", "Interface\\Icons\\INV_Misc_Spyglass_02", tabs = {
+    { "lookup", "Tous les objets" },
+    { "wish", "Liste de souhaits", "Interface\\Icons\\INV_Misc_Note_01" } } },
   { "bags", "Sacs et banque", "Interface\\Icons\\INV_Misc_Bag_08" },
   { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
-  { section = "Monde" },
-  { "instances", "Donjons et raids", "Interface\\Icons\\INV_Misc_Key_10" },
-  { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
-  { "upcoming", "Objets à venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
   { section = "Activités" },
+  { "instances", "Donjons et raids", "Interface\\Icons\\INV_Misc_Key_10", tabs = {
+    { "instances", "Donjons et raids" },
+    { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" } } },
   { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing" },
   { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
-  { section = "Compte et guilde" },
+  { section = "Compte", pin = true },
   { "chars", "Mes personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
   { "guild", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01" },
 }
+-- Page → entrée du menu qui la regroupe en onglet (Progression → Améliorations…)
+local PAGE_GROUP = {}
+for _, n in ipairs(NAV) do for _, t in ipairs(n.tabs or {}) do PAGE_GROUP[t[1]] = n[1] end end
+-- Description courte de chaque page (menu sur deux niveaux, Réglages › Pages du menu)
+local NAV_DESC = { home = "Résumé et priorités", gear = "Ton personnage et ses pièces", transmog = "Sets à essayer en 3D",
+  upgrades = "Pour toi, progression, à venir", progress = "Avancement vers le meilleur", upcoming = "Ce qui arrive bientôt",
+  talents = "Arbres, builds, sorts à apprendre", trainer = "Sorts que tu peux apprendre", pet = "Familiers et techniques",
+  lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
+  ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin, harmonisations", attune = "Clés et quêtes d'accès",
+  profs = "Recettes et coûts", pvp = "Rang et récompenses", chars = "Tous tes personnages", guild = "Membres, artisans, raids",
+  settings = "Utilisation, alertes" }
 -- Mode « guilde seulement » : un menu à part, rien de l'optimiseur (onglets de la guilde en pages du menu)
 local GUILD_NAV = {
   { section = "Ma guilde" },
@@ -61,7 +77,7 @@ local GUILD_NAV = {
   { "g:crafts", "Métiers", "Interface\\Icons\\Trade_BlackSmithing", desc = "Qui fabrique quoi, par métier" },
   { "g:cds", "Cooldown", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Transmutations, étoffes : prêtes ou non" },
   { "g:bank", "Banque de guilde", "Interface\\Icons\\INV_Misc_Bag_08", desc = "Contenu, historique, dons" },
-  { section = "Addon" },
+  { section = "Addon", pin = true },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01", desc = "Utilisation, alertes, icône" },
 }
 -- Pages de la fenêtre (remplies ici et par les modules Mon personnage et Guilde)
@@ -74,9 +90,32 @@ ns.GuildOnlyMode = guildOnly
 local function guildSide() return guildOnly() or (hub ~= nil and hub.side == "guild") end
 
 function ns.NavPageKeys()
-  local t = {}
-  for _, n in ipairs(NAV) do if n[1] then t[#t + 1] = n[1] end end
+  local t, seen = {}, {}
+  for _, n in ipairs(NAV) do
+    if n[1] and not seen[n[1]] then seen[n[1]] = true; t[#t + 1] = n[1] end
+    for _, s in ipairs(n.tabs or {}) do if not seen[s[1]] then seen[s[1]] = true; t[#t + 1] = s[1] end end
+  end
   return t
+end
+-- Entrée du menu qui regroupe cette page en onglet (nil : page seule, ou entrée masquée dans les réglages : ses
+-- onglets reviennent alors en entrées du menu)
+local function pageGroup(page)
+  local g = PAGE_GROUP[page or ""]
+  local hidden = (ns.db and ns.db.hiddenPages) or {}
+  if g and not hidden[g] then return g end
+end
+-- Onglets affichés d'une entrée : la page de l'entrée, puis les autres pas masquées (ou ouverte en ce moment)
+local function groupTabList(g, current)
+  local hidden = (ns.db and ns.db.hiddenPages) or {}
+  local out = {}
+  for _, n in ipairs(NAV) do
+    if n[1] == g then
+      for i, t in ipairs(n.tabs or {}) do
+        if PAGE_FUNCS[t[1]] and (i == 1 or not hidden[t[1]] or t[1] == current) then out[#out + 1] = t end
+      end
+    end
+  end
+  return out
 end
 local CATEGORIES = {
   { "all", "Tout" }, { "bags", "Sacs" }, { "dungeon", "Donjons" }, { "raid", "Raids" }, { "quest", "Quêtes" },
@@ -284,6 +323,11 @@ local function styleButton(b)
     b.text:SetTextColor(rgb(b.active and a or (b.hover and s.text or s.muted)))
     b.line:SetVertexColor(rgb(a))
     if b.active then b.line:Show() else b.line:Hide() end
+  elseif st == "seg" then
+    -- Onglet d'une page regroupée : le choix en cours en pastille pleine, liseré doré
+    if b.active then b.box:SetColors(s.hover, a) elseif b.hover then b.box:SetColors(s.hover, nil, 0.6) else b.box:SetShown(false) end
+    b.text:SetTextColor(rgb(b.active and a or (b.hover and s.text or s.muted)))
+    b.line:Hide()
   elseif st == "ghost" then
     if b.hover then b.box:SetColors(s.hover, nil, 0.8) else b.box:SetShown(false) end
     b.text:SetTextColor(rgb(b.hover and s.text or s.muted))
@@ -1936,46 +1980,71 @@ local function buildNav(f, guildMenu)
   else
     for _, n in ipairs(NAV) do
       -- Pas de lien vers la guilde : elle a son propre bouton (minimap, /wfo guilde)
-      if n.section == "Compte et guilde" then navList[#navList + 1] = { section = "Compte" }
-      elseif n[1] == "guild" then -- (rien)
-      elseif n.section or ((not n.hunter or myClass == "HUNTER") and not hidden[n[1]] and PAGE_FUNCS[n[1]]) then navList[#navList + 1] = n end
+      if n[1] == "guild" then -- (rien)
+      elseif n.section then navList[#navList + 1] = n
+      elseif (not n.hunter or myClass == "HUNTER") and PAGE_FUNCS[n[1]] then
+        if not hidden[n[1]] then navList[#navList + 1] = n
+        else
+          -- Page de l'entrée masquée : ses onglets encore affichés reviennent en entrées du menu
+          for i, t in ipairs(n.tabs or {}) do
+            if i > 1 and not hidden[t[1]] and PAGE_FUNCS[t[1]] then navList[#navList + 1] = { t[1], t[2], t[3] or n[3] } end
+          end
+        end
+      end
     end
   end
   -- Retire les titres de section restés sans page
   for i = #navList, 1, -1 do
     if navList[i].section and (i == #navList or navList[i + 1].section) then table.remove(navList, i) end
   end
+  local sig = {}
+  for _, n in ipairs(navList) do sig[#sig + 1] = n.section and ("#" .. n.section) or n[1] end
+  -- Section fixée en bas du menu, au-dessus de la version (Compte : Mes personnages, Réglages)
+  local pinned = {}
+  for i, n in ipairs(navList) do
+    if n.section and n.pin then
+      for j = i + 1, #navList do pinned[#pinned + 1] = navList[j] end
+      for j = #navList, i, -1 do table.remove(navList, j) end
+      break
+    end
+  end
   local pages, sections = 0, 0
   for _, n in ipairs(navList) do if n.section then sections = sections + 1 else pages = pages + 1 end end
+  -- Hauteurs : lignes aussi hautes que possible (34 px au plus) pour que tout tienne sans défiler ;
+  -- s'il en manque encore, la liste défile à la molette au lieu de déborder de la fenêtre
   local avail = H - HEADER_H - 2 - 46 - 8
-  local secH = 20
-  local rowH = math.max(22, math.min(31, math.floor((avail - sections * secH) / pages)))
-  if rowH >= 29 then secH = 26 end
+  local PIN_ROW = 32
+  local pinH = #pinned > 0 and (#pinned * PIN_ROW + 13) or 0
+  local room = avail - 8 - pinH
+  local secH = 26
+  local rowH = pages > 0 and math.floor((room - sections * secH) / pages) or 31
+  if rowH < 29 then secH = 20; rowH = pages > 0 and math.floor((room - sections * secH) / pages) or 22 end
+  rowH = math.max(22, math.min(34, rowH))
   -- Peu de pages (guilde seulement, pages masquées) : lignes sur deux niveaux, nom + description, pour remplir
   -- le menu sans le laisser à moitié vide
   local rich = false
-  if guildMenu or math.floor((avail - sections * 30) / pages) >= 46 then
-    local rh = math.floor((avail - sections * 30) / pages)
+  if pages > 0 and (guildMenu or math.floor((room - sections * 30) / pages) >= 46) then
+    local rh = math.floor((room - sections * 30) / pages)
     if rh >= 40 then rich, secH, rowH = true, 30, math.min(54, rh) end
   end
   if f.navListFrame then f.navListFrame:Hide() end
   -- Menu déjà construit pour ce même état (menu guilde ou perso, mêmes pages) : réutilisé, pas de nouveaux cadres
-  local sig = {}
-  for _, n in ipairs(navList) do sig[#sig + 1] = n.section and ("#" .. n.section) or n[1] end
   local cacheKey = table.concat(sig, ",") .. (rich and "+r" or "")
   f.navCache = type(f.navCache) == "table" and f.navCache or {}
   local cached = f.navCache[cacheKey]
   if cached then
-    f.navListFrame, f.navGuild, f.navButtons, f.navSections = cached.list, guildMenu and true or false, cached.buttons, cached.sections
+    f.navListFrame, f.navGuild, f.navButtons, f.navSections, f.navSeps = cached.list, guildMenu and true or false, cached.buttons, cached.sections, cached.seps
     cached.list:Show()
     if hub == f then applySkinNav() end
     return
   end
-  f.navButtons, f.navSections = {}, {}
-  local list = CreateFrame("Frame", nil, nav)
-  f.navCache[cacheKey] = { list = list, buttons = f.navButtons, sections = f.navSections }
-  f.navListFrame, f.navGuild = list, guildMenu and true or false
-  list:SetPoint("TOPLEFT", 0, -8); list:SetPoint("BOTTOMRIGHT", 0, 46)
+  f.navButtons, f.navSections, f.navSeps = {}, {}, {}
+  local holder = CreateFrame("Frame", nil, nav)
+  holder:SetPoint("TOPLEFT", 0, -8); holder:SetPoint("BOTTOMRIGHT", 0, 46)
+  f.navCache[cacheKey] = { list = holder, buttons = f.navButtons, sections = f.navSections, seps = f.navSeps }
+  f.navListFrame, f.navGuild = holder, guildMenu and true or false
+  local list = CreateFrame("Frame", nil, holder)
+  list:SetPoint("TOPLEFT"); list:SetPoint("BOTTOMRIGHT", 0, pinH)
   if list.SetClipsChildren then list:SetClipsChildren(true) end
   local inner = CreateFrame("Frame", nil, list)
   inner:SetPoint("TOPLEFT"); inner:SetSize(NAV_W, pages * rowH + sections * secH + 8)
@@ -1986,6 +2055,54 @@ local function buildNav(f, guildMenu)
     local nv = math.max(0, math.min(over, cur - d * 30))
     inner:ClearAllPoints(); inner:SetPoint("TOPLEFT", 0, nv)
   end)
+  -- Une ligne du menu : icône, nom, pastille (et description sur deux niveaux)
+  local function navRow(parent, n, y, h, two)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(NAV_W - 16, h - 1); b:SetPoint("TOPLEFT", 8, y)
+    b.navRowH, b.pinned = h, parent ~= inner
+    b.hover = false
+    b.bg = roundRect(b, "BACKGROUND", 0, 6); b.bg:SetShown(false)
+    b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetTexture(WHITE); b.bar:SetWidth(3)
+    b.bar:SetPoint("TOPLEFT", -8, -3); b.bar:SetPoint("BOTTOMLEFT", -8, 3); b.bar:Hide()
+    local iz = h >= 30 and 20 or 18
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(iz, iz); b.icon:SetPoint("LEFT", 12, 0); b.icon:SetTexture(n[3]); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.label = text(b, "GameFontHighlight", 13, "medium"); b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0); b.label:SetText(n[2])
+    b.desc = false
+    if two then
+      b.icon:SetSize(26, 26)
+      b.label:ClearAllPoints(); b.label:SetPoint("BOTTOMLEFT", b.icon, "RIGHT", 10, 1)
+      local d = n.desc or NAV_DESC[n[1]]
+      if d then
+        b.desc = text(b, "GameFontHighlightSmall", 10); b.desc:SetPoint("TOPLEFT", b.icon, "RIGHT", 10, -2); b.desc:SetText(d)
+        b.desc:SetWidth(NAV_W - 16 - 58); b.desc:SetWordWrap(false)
+      else
+        b.label:ClearAllPoints(); b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0)
+      end
+    end
+    b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(28, 18); b.badge:SetPoint("RIGHT", -8, 0)
+    b.badge.box = roundRect(b.badge, "ARTWORK", 0, 9)
+    b.badge.text = text(b.badge, "GameFontHighlightSmall", 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
+    b.badge:Hide()
+    ns.FitNavLabel(b, 0)
+    b.key = n[1]
+    b:SetScript("OnClick", function() ns:ShowHub(n[1]) end)
+    -- Entrée qui regroupe des pages : ses onglets au survol (Talents : Talents · Sorts à apprendre)
+    b:SetScript("OnEnter", function(self)
+      self.hover = true; if hub then ns.StyleNavButton(self) end
+      if n.tabs and GameTooltip then
+        local names = {}
+        for _, t in ipairs(groupTabList(n[1])) do names[#names + 1] = t[2] end
+        if #names > 1 then
+          GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+          ns.TrAdd(GameTooltip, n[2], 1, 0.82, 0)
+          ns.TrAdd(GameTooltip, "Onglets : " .. table.concat(names, " · "), 1, 1, 1, true)
+          GameTooltip:Show()
+        end
+      end
+    end)
+    b:SetScript("OnLeave", function(self) self.hover = false; if hub then ns.StyleNavButton(self) end; if n.tabs and GameTooltip then GameTooltip:Hide() end end)
+    f.navButtons[n[1]] = b
+  end
   local y = -4
   for _, n in ipairs(navList) do
     if n.section then
@@ -1993,43 +2110,19 @@ local function buildNav(f, guildMenu)
       f.navSections[#f.navSections + 1] = t
       y = y - secH
     else
-      local b = CreateFrame("Button", nil, inner)
-      b:SetSize(NAV_W - 16, rowH - 1); b:SetPoint("TOPLEFT", 8, y)
-      b.hover = false
-      b.bg = roundRect(b, "BACKGROUND", 0, 6); b.bg:SetShown(false)
-      b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetTexture(WHITE); b.bar:SetWidth(3)
-      b.bar:SetPoint("TOPLEFT", -8, -3); b.bar:SetPoint("BOTTOMLEFT", -8, 3); b.bar:Hide()
-      b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(18, 18); b.icon:SetPoint("LEFT", 12, 0); b.icon:SetTexture(n[3]); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-      b.label = text(b, "GameFontHighlight", 13, "medium"); b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0); b.label:SetText(n[2])
-      b.desc = false
-      if rich then
-        b.icon:SetSize(26, 26)
-        b.label:ClearAllPoints(); b.label:SetPoint("BOTTOMLEFT", b.icon, "RIGHT", 10, 1)
-        local d = n.desc or ({ home = "Résumé et priorités", gear = "Ton personnage et ses pièces", upgrades = "Pour toi et classement complet",
-          progress = "Avancement vers le meilleur", talents = "Arbres et builds conseillés", trainer = "Sorts que tu peux apprendre",
-          pet = "Familiers et techniques", lookup = "Tous les objets du jeu", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
-          ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin, quêtes", attune = "Clés et quêtes d'accès",
-          upcoming = "Ce qui arrive bientôt", profs = "Recettes et coûts", pvp = "Rang et récompenses", chars = "Tous tes personnages",
-          guild = "Membres, artisans, raids", settings = "Utilisation, alertes" })[n[1]]
-        if d then
-          b.desc = text(b, "GameFontHighlightSmall", 10); b.desc:SetPoint("TOPLEFT", b.icon, "RIGHT", 10, -2); b.desc:SetText(d)
-          b.desc:SetWidth(NAV_W - 16 - 58); b.desc:SetWordWrap(false)
-        else
-          b.label:ClearAllPoints(); b.label:SetPoint("LEFT", b.icon, "RIGHT", 10, 0)
-        end
-      end
-      b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(28, 18); b.badge:SetPoint("RIGHT", -8, 0)
-      b.badge.box = roundRect(b.badge, "ARTWORK", 0, 9)
-      b.badge.text = text(b.badge, "GameFontHighlightSmall", 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
-      b.badge:Hide()
-      ns.FitNavLabel(b, 0)
-      b.key = n[1]
-      b:SetScript("OnClick", function() ns:ShowHub(n[1]) end)
-      b:SetScript("OnEnter", function(self) self.hover = true; if hub then ns.StyleNavButton(self) end end)
-      b:SetScript("OnLeave", function(self) self.hover = false; if hub then ns.StyleNavButton(self) end end)
-      f.navButtons[n[1]] = b
+      navRow(inner, n, y, rowH, rich)
       y = y - rowH
     end
+  end
+  -- Section fixée en bas : un filet, puis ses lignes
+  if #pinned > 0 then
+    local pin = CreateFrame("Frame", nil, holder)
+    pin:SetPoint("BOTTOMLEFT", 0, 0); pin:SetPoint("BOTTOMRIGHT", 0, 0); pin:SetHeight(pinH)
+    local line = pin:CreateTexture(nil, "ARTWORK"); line:SetTexture(WHITE); line:SetHeight(1)
+    line:SetPoint("TOPLEFT", 16, -6); line:SetPoint("TOPRIGHT", -16, -6)
+    f.navSeps[#f.navSeps + 1] = line
+    local py = -13
+    for _, n in ipairs(pinned) do navRow(pin, n, py, PIN_ROW, false); py = py - PIN_ROW end
   end
   if hub == f then applySkinNav() end
 end
@@ -2060,6 +2153,7 @@ local function build()
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
   f.ahVendor, f.board, f.ahSlot, f.ahType, f.bankGrid, f.gbTab, f.gbWho = false, false, false, false, false, 1, false
   f.talBuild = false
+  f.trainerAt, f.trainerN, f.pageCounts = false, 0, false -- compteurs du menu (sorts à apprendre gardés 5 s)
   f.auditToken, f.shots, f.lastShot, f.lastShotT = 0, 0, false, 0
   f.gFilter, f.gSort, f.gMember, f.gMaxOnly = false, "ilvl", false, false -- guilde : filtre, tri, fiche ouverte
   shadow(f)
@@ -2224,9 +2318,7 @@ local function build()
   nav.bgRight = nav:CreateTexture(nil, "BACKGROUND", nil, 1); nav.bgRight:SetTexture(WHITE); nav.bgRight:SetPoint("TOPLEFT", NAV_W / 2, 0); nav.bgRight:SetPoint("BOTTOMRIGHT")
   nav.edge = nav:CreateTexture(nil, "ARTWORK"); nav.edge:SetTexture(WHITE); nav.edge:SetWidth(1); nav.edge:SetPoint("TOPRIGHT"); nav.edge:SetPoint("BOTTOMRIGHT")
   f.nav = nav
-  f.navButtons, f.navSections = {}, {}
-  -- Hauteurs ajustées pour que toutes les pages tiennent au-dessus de la version (17 pages, 5 sections) ;
-  -- s'il en manque encore, la liste défile à la molette au lieu de déborder de la fenêtre
+  f.navButtons, f.navSections, f.navSeps = {}, {}, {}
   f.navListFrame, f.navGuild = false, false
   buildNav(f, guildOnly())
   f.version = text(nav, "GameFontHighlightSmall", 11)
@@ -2264,6 +2356,15 @@ local function build()
   f.pageTitle = text(body, "GameFontNormalLarge", 22, "bold"); f.pageTitle:SetPoint("TOPLEFT", 0, 0)
   f.pageSub = text(body, "GameFontHighlightSmall", 12); f.pageSub:SetPoint("TOPLEFT", 0, -31); f.pageSub:SetPoint("RIGHT", body, "RIGHT", 0, 0)
   f.pageSub:SetWordWrap(false)
+  f.pageTitle:SetWordWrap(false); f.pageTitle:SetWidth(BODY_W)
+  -- Onglets d'une entrée du menu qui regroupe plusieurs pages (Améliorations · Progression · Objets à venir…),
+  -- à droite du titre
+  local gt = CreateFrame("Frame", nil, body)
+  gt:SetPoint("TOPRIGHT", 0, 1); gt:SetSize(10, 30)
+  gt.box = box(gt, "BACKGROUND", 8)
+  gt.buttons = {}
+  gt:Hide()
+  f.groupTabs = gt
   f.toolbar = CreateFrame("Frame", nil, body)
   f.toolbar:SetPoint("TOPLEFT", 0, -55); f.toolbar:SetPoint("TOPRIGHT", 0, -55); f.toolbar:SetHeight(30)
   f.toolLine = body:CreateTexture(nil, "ARTWORK"); f.toolLine:SetTexture(WHITE); f.toolLine:SetHeight(1)
@@ -2328,7 +2429,7 @@ function ns.StyleNavButton(b)
   local s, a = skin(), accent()
   local gk = tostring(hub.gtab)
   if gk == "crafts" then gk = ({ cd = "cds" })[hub.gCraftView or "list"] or "crafts" end
-  local on = hub.page == b.key or (hub.page == "guild" and b.key == "g:" .. gk)
+  local on = hub.page == b.key or (hub.page == "guild" and b.key == "g:" .. gk) or (not hub.navGuild and PAGE_GROUP[hub.page] == b.key)
   if b.desc then b.desc:SetTextColor(rgb(s.muted)); b.desc:SetAlpha((on or b.hover) and 1 or 0.8) end
   if on then b.bg:SetColor(rgb(s.hover)); b.bg:SetShown(true)
   elseif b.hover then b.bg:SetColor(rgb(s.hover, 0.55)); b.bg:SetShown(true)
@@ -2345,6 +2446,7 @@ end
 applySkinNav = function()
   local s = skin()
   for _, t in ipairs(hub.navSections) do t:SetTextColor(rgb(s.muted)) end
+  for _, l in ipairs(hub.navSeps) do l:SetVertexColor(rgb(s.border, 0.8)) end
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
   if ns.UpdateHubBadges then pcall(ns.UpdateHubBadges) end
 end
@@ -2375,6 +2477,9 @@ local function applySkin()
   nav.bgRound:SetColor(rgb(s.side)); nav.bgTop:SetVertexColor(rgb(s.side)); nav.bgRight:SetVertexColor(rgb(s.side))
   nav.edge:SetVertexColor(rgb(s.border, 0.8))
   for _, t in ipairs(hub.navSections) do t:SetTextColor(rgb(s.muted)) end
+  for _, l in ipairs(hub.navSeps) do l:SetVertexColor(rgb(s.border, 0.8)) end
+  hub.groupTabs.box:SetColors(s.row, s.border)
+  for _, b in ipairs(hub.groupTabs.buttons) do b:Restyle() end
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
   hub.version:SetTextColor(rgb(s.muted)); hub.versionPill:Set("Forever", a)
   hub.footer.line:SetVertexColor(rgb(s.border, 0.8))
@@ -2420,8 +2525,26 @@ local function updateBadges()
     local ok3, ah = pcall(ns.AHUpgrades, ns)
     if ok3 and type(ah) == "table" and #ah > 0 then counts.ah = #ah end
   end
+  -- Sorts à apprendre chez le maître (calcul gardé 5 s : chaque clic du menu repasse ici)
+  if ns.TrainerList then
+    local now = (GetTime and GetTime()) or 0
+    if not hub.trainerAt or now - hub.trainerAt > 5 or now < hub.trainerAt then
+      local ok4, list = pcall(ns.TrainerList, ns, 6)
+      hub.trainerN, hub.trainerAt = (ok4 and type(list) == "table") and #list or 0, now
+    end
+    if hub.trainerN > 0 then counts.trainer = hub.trainerN end
+  end
+  hub.pageCounts = counts
+  -- Page en onglet d'une entrée (Sorts à apprendre → Talents) : son compteur va sur l'entrée ; la liste de
+  -- souhaits (un simple total, rien à faire) reste sur son onglet
+  local navCounts = {}
+  for key, c in pairs(counts) do
+    local g = pageGroup(key)
+    local k = (g and key ~= "wish" and hub.navButtons[g]) and g or key
+    navCounts[k] = (navCounts[k] or 0) + c
+  end
   for key, b in pairs(hub.navButtons) do
-    local c = counts[key]
+    local c = navCounts[key]
     local badgeW = 0
     if c then
       b.badge.text:SetText(""); b.badge.text:SetText(c > 99 and "99+" or tostring(c))
@@ -2434,6 +2557,38 @@ local function updateBadges()
     end
     ns.FitNavLabel(b, badgeW)
   end
+end
+
+-- Onglets d'une entrée du menu qui regroupe plusieurs pages, à droite du titre (avec leur compteur)
+local function drawGroupTabs()
+  local gt = hub.groupTabs
+  local g = (not guildSide()) and pageGroup(hub.page)
+  local tabs = g and groupTabList(g, hub.page) or {}
+  if #tabs < 2 or (hub.page == "instances" and hub.instSel) then
+    gt:Hide(); hub.pageTitle:SetWidth(BODY_W)
+    return
+  end
+  local s, x = skin(), 3
+  for i, t in ipairs(tabs) do
+    local b = gt.buttons[i]
+    if not b then b = makeButton(gt, "", 80, 24, nil, "seg"); gt.buttons[i] = b end
+    local c = i > 1 and hub.pageCounts and hub.pageCounts[t[1]] -- (celui de l'entrée est déjà sur sa pastille)
+    b.text:SetText(t[2] .. ((c and c > 0) and (" (" .. (c > 99 and "99+" or tostring(c)) .. ")") or ""))
+    local tw = b.text:GetStringWidth()
+    local w = (ns.isNum(tw) and tw > 0) and math.ceil(tw + 26) or 110
+    b:SetWidth(w); b:ClearAllPoints(); b:SetPoint("LEFT", x, 0)
+    x = x + w + 2
+    b:SetScript("OnClick", function() if hub.page ~= t[1] then ns:ShowHub(t[1]) end end)
+    b.hover = false
+    b:SetActive(hub.page == t[1])
+    b:Show()
+  end
+  for i = #tabs + 1, #gt.buttons do gt.buttons[i]:Hide() end
+  gt:SetWidth(x + 1)
+  gt.box:SetColors(s.row, s.border)
+  gt:Show()
+  -- Titre de la page : coupé avant les onglets, jamais dessous
+  hub.pageTitle:SetWidth(math.max(140, BODY_W - x - 18))
 end
 
 ---------------------------------------------------------------------------
@@ -2676,21 +2831,26 @@ PAGE_FUNCS.settings = function()
       for _, r in ipairs(rows) do list[#list + 1] = r end
     end
   end
-  -- Pages du menu de cette partie : chacun garde seulement celles qui lui servent
+  -- Pages du menu de cette partie : chacun garde seulement celles qui lui servent (onglets compris)
   local function pageSection(nav, skip)
     local pageRows = {}
-    for _, n in ipairs(nav) do
-      local key = n[1]
-      if key and not skip[key] and (q == "" or ns.Fold(n[2]):find(q, 1, true)) then
+    local function add(key, name, icon, sub)
+      if key and not skip[key] and (q == "" or ns.Fold(name):find(q, 1, true)) then
         local hiddenNow = ns.db.hiddenPages and ns.db.hiddenPages[key]
-        pageRows[#pageRows + 1] = { key = "page:" .. key, title = n[2], quality = 1, icon = n[3], toggle = not hiddenNow,
-          sub = n.desc or "Afficher cette page dans le menu",
+        pageRows[#pageRows + 1] = { key = "page:" .. key, title = name, quality = 1, icon = icon, toggle = not hiddenNow,
+          sub = sub,
           onClick = function()
             ns.db.hiddenPages = ns.db.hiddenPages or {}
             ns.db.hiddenPages[key] = not ns.db.hiddenPages[key] or nil
             buildNav(hub, hub.navGuild)
             ns:RebuildHub(); ns:ShowHub("settings")
           end }
+      end
+    end
+    for _, n in ipairs(nav) do
+      add(n[1], n[2], n[3], n.desc or NAV_DESC[n[1] or ""] or "Afficher cette page dans le menu")
+      for i, t in ipairs(n.tabs or {}) do
+        if i > 1 then add(t[1], t[2], t[3] or n[3], "Onglet de la page « " .. n[2] .. " »") end
       end
     end
     if #pageRows > 0 then
@@ -3127,6 +3287,7 @@ function ns:ShowHub(page)
     if ns.LogError then pcall(ns.LogError, ns, err) end
     showText("Cette page n'a pas pu s'afficher. Tape /reload ; si ça recommence, tape /wfo erreurs et envoie le message.\n\n|cff808080" .. tostring(err) .. "|r")
   end
+  pcall(drawGroupTabs)
   pcall(fitToolbar)
   -- Auto-inspection après pose des polices (la largeur des textes n'est juste qu'une fois affichés)
   if C_Timer then

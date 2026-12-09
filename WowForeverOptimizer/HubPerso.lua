@@ -1186,7 +1186,7 @@ end
 -- Recherche : tous les objets du jeu, d'où ils viennent et ce qu'ils te rapportent
 ---------------------------------------------------------------------------
 PAGE_FUNCS.lookup = function()
-  hub.pageTitle:SetText("Recherche")
+  hub.pageTitle:SetText("Tous les objets")
   hub.pageSub:SetText("Tous les objets équipables : où les obtenir et ce qu'ils te rapportent.")
   clearToolbar()
   hub.lookMine = hub.lookMine == nil and true or hub.lookMine
