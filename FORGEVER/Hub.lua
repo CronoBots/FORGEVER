@@ -3214,8 +3214,18 @@ function ns:CooldownTable()
   local list = {}
   if #order > 0 then list[1] = { header = "Artisans", count = #order, cols = heads } end
   local roster = self.GuildRoster and self:GuildRoster() or {}
+  -- Rerolls : chaque personnage garde sa ligne (ses cooldowns sont les siens), avec le nom de son principal dessous
+  -- (même règle que la liste des membres : un principal inconnu de la guilde n'est pas cité)
+  local mainOf = {}
+  local recs = (self.GuildMembersAndMe and self:GuildMembersAndMe()) or (self.GuildMembers and self:GuildMembers()) or {}
+  for name, m in pairs(recs) do
+    local main = type(m) == "table" and m.main
+    if ns.isStr(main) and main ~= "" and main ~= name and recs[main] then mainOf[ns.ShortName(name)] = ns.ShortName(main) end
+  end
   for _, p in ipairs(order) do
     local cells, tips = {}, {}
+    local mainName = mainOf[p.who]
+    if mainName and mainName ~= p.who then tips[1] = "Reroll de " .. mainName else mainName = nil end
     for i, c in ipairs(cols) do
       local e = p.e[c.key]
       if e then
@@ -3235,8 +3245,13 @@ function ns:CooldownTable()
     local rr = roster[full] or roster[p.who]
     local online = (rr and rr.online) or (p.mine and ns.GuildMe and ns.GuildMe() == full) or false
     local zone = rr and rr.online and ns.isStr(rr.zone) and rr.zone ~= "" and rr.zone or nil
+    local subParts = {}
+    if p.mine then subParts[#subParts + 1] = "ton personnage" end
+    if mainName then subParts[#subParts + 1] = "reroll de " .. mainName end
+    if zone and not p.mine then subParts[#subParts + 1] = zone end
     list[#list + 1] = { title = ns.ShortName(p.who), titleColor = classColor(p.class), icon = classIcon(p.class), quality = 1,
-      noWish = true, online = online and true or false, sub = p.mine and "ton personnage" or zone, cols = cells, tipLines = tips }
+      noWish = true, online = online and true or false, sub = #subParts > 0 and table.concat(subParts, " · ") or nil, cols = cells,
+      tipLines = tips, main = mainName }
   end
   return list, ready, total, soonest
 end

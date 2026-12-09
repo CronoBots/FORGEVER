@@ -20,6 +20,9 @@ d.members["Orizine Taal"] = { class = "DRUID", profs = { { n = "Travail du cuir"
   cds = { salt = { e = now + 2 * 86400 + 3600 }, tr = { e = 0 } } }
 d.members["Gondar Jin"] = { class = "WARRIOR", profs = { { n = "Travail du cuir" } }, cds = { salt = { e = now - 60 } } }
 d.members["Lunelle Couture"] = { class = "MAGE", profs = { { n = "Couture" }, { n = "Alchimie" } }, cds = { moon = { e = now + 5 * 3600 } } }
+-- Orizine Taal est le reroll d'Orizine Morka (principal sans cooldown)
+d.members["Orizine Taal"].main = "Orizine Morka"
+d.members["Orizine Morka"] = { class = "HUNTER", profs = { { n = "Ingénierie" } } }
 local realMembers = ns.GuildMembers
 ns.GuildMembers = function() return d.members end
 
@@ -40,6 +43,11 @@ check("Gondar Jin : tamis prêt seulement", rowOf["Gondar Jin"] and rowOf["Gonda
 check("métier sans temps connu : « — »", rowOf["Lunelle Couture"].cols[1].text == "—" and me.cols[2].text == "")
 check("Lunelle : étoffe lunaire « 5 h 00 min »", rowOf["Lunelle Couture"] and rowOf["Lunelle Couture"].cols[2].text == "5 h 00 min")
 check("classe : icône et couleur", taal.icon:find("Druid", 1, true) ~= nil and type(taal.titleColor) == "table")
+-- Rerolls (demandé le 10/12/2026) : ligne au nom du reroll, avec son principal dessous et dans l'infobulle
+check("reroll : son nom en titre, « reroll de Orizine Morka » dessous", taal.title == "Orizine Taal" and taal.sub == "reroll de Orizine Morka"
+  and taal.main == "Orizine Morka" and taal.tipLines[1] == "Reroll de Orizine Morka")
+check("principal sans cooldown : pas de ligne vide ; un non-reroll n'a pas de mention", rowOf["Orizine Morka"] == nil
+  and rowOf["Gondar Jin"].sub == nil and rowOf["Gondar Jin"].main == nil)
 check("infobulle : date du tamis", table.concat(taal.tipLines, "\n"):find("Tamis à sel : prêt le", 1, true) ~= nil)
 -- Ordre : toi, puis le plus de prêts (Orizine Taal, Gondar Jin), puis la recharge la plus proche (Lunelle)
 check("ordre : toi, Orizine Taal, Gondar Jin, Lunelle", list[3].title == "Orizine Taal" and list[4].title == "Gondar Jin" and list[5].title == "Lunelle Couture")
@@ -53,12 +61,13 @@ check("« 2 j » plutôt que « 2 j 0 h »", ns.CooldownShortWait(now + 2 * 8640
 
 -- Page Cooldown de la guilde : colonnes affichées dans les lignes
 ns:ShowHub("g:cds")
-local heads, cells = nil, {}
+local heads, cells, taalSub = nil, {}, nil
 for _, r in ipairs(WFOHubFrame.rows) do
   if r._shown and r.isHead and type(r.colFS) == "table" then
     heads = {}
     for i = 1, 3 do heads[i] = r.colFS[i] and r.colFS[i]._shown ~= false and r.colFS[i]._text end
   elseif r._shown and r.data and r.data.title == "Orizine Taal" then
+    taalSub = r.sub and r.sub._text
     for i = 1, 3 do cells[i] = type(r.colFS) == "table" and r.colFS[i] and r.colFS[i]._text end
   end
 end
@@ -66,6 +75,7 @@ check("page : titres des colonnes", heads and heads[1] == "Transmutation" and he
 check("page : sous-titre avec le prochain prêt", tostring(WFOHubFrame.pageSub._text):find("prochain dans 5 h 00 min", 1, true) ~= nil)
 check("page : pas de bande vide (barre d'outils absente, trait masqué)", WFOHubFrame.toolLine._shown == false)
 check("page : cases d'Orizine Taal", cells[1] == "Prêt" and cells[2] == "" and cells[3] == "2 j 1 h")
+check("page : « reroll de Orizine Morka » sous le nom d'Orizine Taal", tostring(taalSub):lower():find("reroll de orizine morka", 1, true) ~= nil)
 -- Une ligne reprise par une autre page n'en garde pas les colonnes
 ns:ShowHub("g:members")
 local stray = false
