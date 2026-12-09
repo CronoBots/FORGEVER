@@ -83,16 +83,15 @@ jobs:
         if: steps.gate.outputs.publish == 'true'
         run: |
           v=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' WowForeverOptimizer/WowForeverOptimizer.toc | tr -d '\r')
-          # Anglais d'abord (CHANGELOG.en.md, si la version y a sa section), puis le français (CHANGELOG.md)
+          # Toujours les deux langues, comme la page du projet : l'anglais (CHANGELOG.en.md), puis le français (CHANGELOG.md).
+          # Une version sans sa section dans l'un des deux journaux n'est pas publiée.
           sect() { awk -v v="$v" '/^## /{ if (f) exit; if ($2 == v) { f = 1; next } } f' "$1" 2>/dev/null; }
           fr=$(sect CHANGELOG.md); en=$(sect CHANGELOG.en.md)
           [ -n "$(printf '%s' "$fr" | tr -d '[:space:]')" ] || { echo "Section $v introuvable dans CHANGELOG.md"; exit 1; }
+          [ -n "$(printf '%s' "$en" | tr -d '[:space:]')" ] || { echo "Section $v introuvable dans CHANGELOG.en.md"; exit 1; }
           {
-            echo "# FORGEVER $v"; echo
-            if [ -n "$(printf '%s' "$en" | tr -d '[:space:]')" ]; then
-              printf '%s\n\n---\n\n## Français\n\n' "$en"
-            fi
-            printf '%s\n' "$fr"
+            printf '# FORGEVER %s\n\n%s\n\n---\n\n' "$v" "$en"
+            printf '# FORGEVER %s (français)\n\n%s\n' "$v" "$fr"
           } > RELEASE_NOTES.md
 
       - name: Empaqueter et publier
