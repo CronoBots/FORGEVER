@@ -1946,7 +1946,12 @@ PAGE_FUNCS.guild = function()
   hub.gtab = hub.gtab or "overview"
   if hub.gtab == "avail" then hub.gtab, hub.gEvView = "events", "avail" end
   local g = ns.GuildKey()
-  hub.pageTitle:SetText("Guilde" .. (g and (" · " .. (GetGuildInfo("player") or "")) or ""))
+  -- Titre : l'onglet actif (le nom de la guilde est en haut de la fenêtre, avec son tabard)
+  local gk = tostring(hub.gtab)
+  if gk == "crafts" then gk = ({ cd = "cds" })[hub.gCraftView or "list"] or "crafts" end
+  local title = "Guilde"
+  for _, n in ipairs(g and GUILD_NAV or {}) do if n[1] == "g:" .. gk then title = n[2] end end
+  hub.pageTitle:SetText(title)
   clearToolbar()
   if not g then
     hub.pageSub:SetText("")

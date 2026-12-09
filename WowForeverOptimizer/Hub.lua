@@ -2213,6 +2213,11 @@ local function build()
     end
   end
   if masked then hd.logo:SetSize(42, 42) else hd.logo:SetSize(30, 30); hd.logo:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+  -- Côté guilde : le tabard de la guilde à la place du logo (fond rond à sa couleur, emblème par-dessus)
+  hd.tabBg = hd:CreateTexture(nil, "ARTWORK", nil, 2); hd.tabBg:SetTexture(MEDIA .. "circle"); hd.tabBg:SetSize(42, 42)
+  hd.tabBg:SetPoint("CENTER", hd.medal, "CENTER"); hd.tabBg:Hide()
+  hd.emblem = hd:CreateTexture(nil, "ARTWORK", nil, 3); hd.emblem:SetSize(32, 32); hd.emblem:SetPoint("CENTER", hd.medal, "CENTER")
+  hd.emblem:Hide()
   hd.brand = text(hd, "GameFontNormal", 20, "bold"); hd.brand:SetPoint("LEFT", hd.medal, "RIGHT", 14, 9); hd.brand:SetText("FOREVER OPTIMIZER")
   hd.tagline = text(hd, "GameFontHighlightSmall", 11); hd.tagline:SetPoint("TOPLEFT", hd.brand, "BOTTOMLEFT", 1, -6)
   f.title, f.subtitle = hd.brand, hd.tagline
@@ -2469,6 +2474,41 @@ applySkinNav = function()
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
   if ns.UpdateHubBadges then pcall(ns.UpdateHubBadges) end
 end
+-- En-tête : côté guilde, le nom et le tabard de la guilde ; sinon « Forever Optimizer » et le logo.
+-- Thème épuré : nom en casse normale.
+function ns._UpdateBrand()
+  local hd = hub and hub.header
+  if not hd then return end
+  local s = skin()
+  local gname = guildSide() and IsInGuild and IsInGuild() and GetGuildInfo and GetGuildInfo("player")
+  if not (ns.isStr(gname) and gname ~= "") then gname = nil end
+  local brand = gname or (guildSide() and "Forever Guilde" or "Forever Optimizer")
+  hd.brand:SetText(s.flat and brand or brand:upper())
+  -- Tabard (C_GuildInfo.GetGuildTabardInfo) : couleur du fond, emblème et sa couleur ; guilde sans tabard : tabard du jeu
+  local tab
+  if gname and C_GuildInfo and C_GuildInfo.GetGuildTabardInfo then
+    local ok, t = pcall(C_GuildInfo.GetGuildTabardInfo, "player")
+    if ok and type(t) == "table" then tab = t end
+  end
+  if gname and hd.emblem then
+    local okE = false
+    if tab and tab.emblemFileID then
+      okE = pcall(function()
+        hd.tabBg:SetVertexColor(tab.backgroundColor:GetRGB())
+        hd.emblem:SetTexture(tab.emblemFileID); hd.emblem:SetTexCoord(0, 1, 0, 1)
+        hd.emblem:SetVertexColor(tab.emblemColor:GetRGB())
+      end)
+    end
+    if not okE then
+      hd.tabBg:SetVertexColor(0.2245, 0.2088, 0.1794)
+      hd.emblem:SetTexture("Interface\\Icons\\INV_Shirt_GuildTabard_01"); hd.emblem:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      hd.emblem:SetVertexColor(1, 1, 1)
+    end
+    hd.tabBg:Show(); hd.emblem:Show(); hd.logo:Hide()
+  elseif hd.emblem then
+    hd.tabBg:Hide(); hd.emblem:Hide(); hd.logo:Show()
+  end
+end
 local function applySkin()
   local s, a = skin(), accent()
   hub.frameBox:SetColors(s.bg, s.border)
@@ -2478,14 +2518,8 @@ local function applySkin()
   hd.fadeL:SetVertexColor(rgb(s.header)); hd.fadeB:SetVertexColor(rgb(s.bg))
   hd.line:SetVertexColor(a[1], a[2], a[3], 0.3)
   hd.glow:SetVertexColor(a[1], a[2], a[3], s.flat and 0 or 0.22)
-  -- Thème épuré : nom en casse normale, filet neutre sous l'en-tête
-  local brand = guildSide() and "Forever Guilde" or "Forever Optimizer"
-  if s.flat then
-    hd.brand:SetText(brand)
-    hd.line:SetVertexColor(rgb(s.border))
-  else
-    hd.brand:SetText(brand:upper())
-  end
+  if s.flat then hd.line:SetVertexColor(rgb(s.border)) end
+  ns._UpdateBrand()
   hd.brand:SetTextColor(rgb(s.text)); hd.tagline:SetTextColor(rgb(s.muted))
   hd.spec:Restyle()
   for _, b in ipairs(hub.headerButtons) do b:Restyle() end
@@ -3296,7 +3330,13 @@ function ns:ShowHub(page)
   placeList(LIST_TOP)
   local profile = self:GetProfile()
   if guildSide() then
-    hub.subtitle:SetText((self:PlayerFullName() or "") .. "  ·  " .. ((GetGuildInfo and GetGuildInfo("player")) or "sans guilde"))
+    local gname, rankName = nil, nil
+    if GetGuildInfo then gname, rankName = GetGuildInfo("player") end
+    local who = self:PlayerFullName() or ""
+    if not gname then who = who .. "  ·  sans guilde"
+    elseif ns.isStr(rankName) and rankName ~= "" then who = who .. "  ·  " .. rankName end
+    hub.subtitle:SetText(who)
+    pcall(ns._UpdateBrand)
     hub.specButton:Hide()
     hub.profileText:SetText("")
     for k, fb in ipairs(hub.footerButtons) do if k < #hub.footerButtons then fb:Hide() else fb:Show() end end
@@ -3304,6 +3344,7 @@ function ns:ShowHub(page)
     if last then last:ClearAllPoints(); last:SetPoint("LEFT", PAD - 10, 0) end
   else
     hub.subtitle:SetText(self:PlayerFullName() or "")
+    pcall(ns._UpdateBrand)
     hub.specButton:Update(self:SpecState())
     hub.specButton:Show()
     hub.profileText:SetText("Profil : " .. profile.name)
