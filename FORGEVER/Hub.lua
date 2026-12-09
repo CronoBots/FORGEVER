@@ -152,13 +152,14 @@ local OPTION_SECTIONS = {
 }
 -- Réglages de la partie Guilde, et ceux qui valent pour toute l'addon (affichés des deux côtés)
 local GUILD_OPTIONS = { "recordShare", "autoRecipes", "cdAlert", "ahShare", "guildBankShare", "mapShare", "mapPins", "minimapGuild" }
-local COMMON_OPTIONS = { "shareErrors", "updateNotes" }
+local COMMON_OPTIONS = { "fadeMoving", "shareErrors", "updateNotes" }
 local OPTION_ICONS = {
   tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", ahAutoScan = "Interface\\Icons\\INV_Misc_Coin_01", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
   bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
   lootToast = "Interface\\Icons\\INV_Misc_Bag_10", lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
   rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", instanceSummary = "Interface\\Icons\\INV_Misc_Head_Dragon_01", dungeonWindow = "Interface\\Icons\\INV_Misc_Key_10", bossAlert = "Interface\\Icons\\Ability_Warrior_BattleShout",  cdAlert = "Interface\\Icons\\INV_Misc_PocketWatch_01", sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = MEDIA .. "logo", minimapGuild = "Interface\\Icons\\INV_Shirt_GuildTabard_01", mapShare = "Interface\\Icons\\INV_Misc_Map_01", ahShare = "Interface\\Icons\\INV_Misc_Coin_02", mapPins = "Interface\\Icons\\INV_Misc_Spyglass_02", shareErrors = "Interface\\Icons\\INV_Misc_Note_02",
   ahTab = "Interface\\Icons\\INV_Misc_Coin_04", specMessages = "Interface\\Icons\\INV_Letter_15", updateNotes = "Interface\\Icons\\INV_Misc_Note_02",
+  fadeMoving = "Interface\\Icons\\Ability_Rogue_Sprint",
   recordShare = "Interface\\Icons\\INV_Misc_Book_09", guildBankShare = "Interface\\Icons\\INV_Box_02",
 }
 
@@ -2241,6 +2242,35 @@ local function buildNav(f, guildMenu)
   if hub == f then applySkinNav() end
 end
 
+-- Fenêtre transparente quand ton personnage se déplace (demandé le 10/12/2026), pour suivre le jeu derrière : à pied,
+-- à monture, à la nage. Même principe que l'option de la carte du monde du jeu qui s'efface en mouvement
+-- (PlayerMovementFrameFader de Blizzard) : pleine sous la souris. Pleine aussi en vol de taxi (UnitOnTaxi) et sur un
+-- zeppelin ou un bateau (IsPlayerMoving ne compte que tes propres pas), pour s'en servir pendant le voyage.
+local MOVE_ALPHA, FADE_SPEED = 0.35, 4 -- opacité en déplacement ; passage en un quart de seconde
+local function moving() return IsPlayerMoving and IsPlayerMoving() and not (UnitOnTaxi and UnitOnTaxi("player")) or false end
+local function moveAlpha(f)
+  if ns.opts and ns.opts.fadeMoving == false then return 1 end
+  if not moving() then return 1 end
+  if f.IsMouseOver and f:IsMouseOver() == true then return 1 end
+  return MOVE_ALPHA
+end
+local function setupMoveFade(f)
+  -- Cadre enfant : son OnUpdate ne tourne que fenêtre ouverte, et seulement pendant un déplacement ou un fondu
+  local m = CreateFrame("Frame", nil, f)
+  local function step(self, elapsed)
+    local want, cur = moveAlpha(f), f.moveA or 1
+    local d = (tonumber(elapsed) or 0) * FADE_SPEED
+    if cur < want then cur = math.min(want, cur + d) elseif cur > want then cur = math.max(want, cur - d) end
+    if cur ~= f.moveA then f.moveA = cur; f:SetAlpha(cur) end
+    if cur == 1 and not moving() then self:SetScript("OnUpdate", nil) end
+  end
+  m:SetScript("OnEvent", function(self) self:SetScript("OnUpdate", step) end)
+  m:RegisterEvent("PLAYER_STARTED_MOVING"); m:RegisterEvent("PLAYER_STOPPED_MOVING")
+  f:HookScript("OnShow", function() m:SetScript("OnUpdate", step) end)
+  f:HookScript("OnHide", function() f.moveA = 1; f:SetAlpha(1); m:SetScript("OnUpdate", nil) end)
+  f.moveA, f.moveFader = 1, m
+end
+
 local function build()
   local f = CreateFrame("Frame", "WFOHubFrame", UIParent)
   f:SetSize(W, H)
@@ -2250,6 +2280,7 @@ local function build()
   f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
   f:Hide()
   tinsert(UISpecialFrames, "WFOHubFrame")
+  setupMoveFade(f)
   -- Fenêtre fermée : ses menus déroulants aussi (emplacement, choix, spé)
   f:HookScript("OnHide", function()
     if slotMenu then slotMenu:Hide() end
