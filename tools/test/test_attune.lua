@@ -98,7 +98,9 @@ ns:ShowHub("guild"); WFOHubFrame.gtab = "att"; ns:ShowHub("guild")
 local attRow
 for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead and type(r.name._text) == "string" and r.name._text:find("Onyxia", 1, true) then attRow = r end end
 print("   " .. tostring(attRow and attRow.sub._text))
-check("Guilde → Accès : ton étape affichée", attRow and attRow.sub._text:find("toi : 9/14", 1, true) ~= nil)
+-- (avant l'ouverture des raids, la ligne commence par « Ouvre le 10/12 · toi : … » ; depuis le 10/12/2026 à 0 h 01,
+-- heure de Paris, « Toi : … » vient en tête, avec sa majuscule)
+check("Guilde → Accès : ton étape affichée", attRow and attRow.sub._text:lower():find("toi : 9/14", 1, true) ~= nil)
 -- Quête rendue : l'étape avance et la fiche est republiée
 DONE[6582] = true; INLOG[6582] = nil
 SENT = {}

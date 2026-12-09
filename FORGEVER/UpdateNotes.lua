@@ -2,7 +2,7 @@
 -- Généré par tools/notes/notes.py depuis CHANGELOG.md et CHANGELOG.en.md : ne pas modifier à la main.
 local _, ns = ...
 ns.UPDATE_NOTES = {
-  { v = "3.9.6",
+  { v = "3.9.7",
     fr = {
       { g = 3, t = "Membres à mettre à jour", d = "Un petit triangle à côté du nom remplace le numéro de version ; sa version s'affiche au survol." },
       { g = 4, t = "Cadres du personnage, du familier et de la cible", d = "Ils retrouvent l'image du jeu : les portraits 3D sont retirés." },

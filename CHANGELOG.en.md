@@ -2,7 +2,7 @@
 
 Since 3.9.5, every version has the same notes in English and in French (CHANGELOG.md). On CurseForge, each version shows the English notes first, then the French ones, like the project page.
 
-## 3.9.6
+## 3.9.7
 ### Improvements
 - **Members to update.** A small warning sign next to the name replaces the version number; hover to see their version.
 

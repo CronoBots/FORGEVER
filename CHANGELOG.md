@@ -2,7 +2,7 @@
 
 Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (CHANGELOG.en.md). Sur CurseForge, chaque version affiche les notes anglaises d'abord, puis les françaises, comme la page du projet.
 
-## 3.9.6
+## 3.9.7
 ### Améliorations
 - **Membres à mettre à jour.** Un petit triangle à côté du nom remplace le numéro de version ; sa version s'affiche au survol.
 

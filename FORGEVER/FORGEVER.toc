@@ -3,7 +3,7 @@
 ## Notes: Gear upgrades, talents, dungeons, professions and a guild space for WoW Forever. Interface in French or English, following your game language.
 ## Notes-frFR: Améliorations d'équipement, talents, donjons, métiers et espace guilde pour WoW Forever. Interface en français ou en anglais, selon la langue du jeu.
 ## Author: Vincent
-## Version: 3.9.6
+## Version: 3.9.7
 ## SavedVariables: WFO_DB
 ## IconTexture: Interface\AddOns\FORGEVER\Media\logo
 ## AddonCompartmentFunc: WFO_OnCompartmentClick
