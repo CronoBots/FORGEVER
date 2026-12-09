@@ -21,7 +21,7 @@ ns.USAGE_MODES = {
 local GEAR_ONLY_OFF = { "autoRecipes" }
 local GUILD_ONLY_OFF = { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot", "bagArrows", "charSheet", "autoEquip",
   "manaAdjust", "questReward", "lootToast", "lootAlert", "lootSound", "rollAdvice", "instanceSummary", "dungeonWindow", "bossAlert", "sellJunk", "autoRepair",
-  "trainerAlert", "petAlert", "ahTab", "specMessages", "portrait3D" }
+  "trainerAlert", "petAlert", "ahTab", "specMessages", "portrait3D", "petPortrait3D" }
 
 -- Mode de cette session : celui avec lequel les parties ont été lancées (un nouveau choix attend le rechargement)
 function ns:UsageMode()

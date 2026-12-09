@@ -32,7 +32,7 @@ check("modèle 3D créé et affiché", m and m:IsShown())
 check("ton personnage, de face", m and rawget(m, "_SetUnit") == "player" and rawget(m, "_SetPortraitZoom") == 1)
 check("sous l'anneau du cadre (niveau 4, l'anneau au niveau 5)", m and rawget(m, "_SetFrameLevel") == 4)
 check("ne prend pas les clics : le cadre se clique comme avant", m and rawget(m, "_EnableMouse") == false)
-check("tient dans le cercle (54 px pour une image de 60)", m and rawget(m, "_SetSize") == 54)
+check("remplit le cercle (60 px, comme l'image : pas de bords de carré visibles dedans)", m and rawget(m, "_SetSize") == 60)
 check("image fixe transparente", rawget(portrait, "_a") == 0)
 check("fond rond derrière le visage", m and m.bg ~= nil)
 
@@ -62,5 +62,33 @@ ns.OptionsChanged()
 check("réglage remis : visage 3D de nouveau", m:IsShown() and rawget(portrait, "_a") == 0)
 check("activé par défaut, section Interface", ns.DEFAULT_OPTS.portrait3D == true)
 
+-- Familier (demandé le 09/12/2026) : PetFrame porte lui-même l'image ronde (37 px) et l'anneau ; réglage à part
+local pet = CreateFrame("Button", "PetFrame", pf)
+local pp = pet:CreateTexture(nil, "BACKGROUND")
+rawset(pet, "Portrait", pp)
+rawset(pet, "GetFrameLevel", function() return 3 end)
+rawset(pp, "SetAlpha", function(self, a) rawset(self, "_a", a) end)
+rawset(pp, "GetWidth", function() return 37 end)
+ns.opts.petPortrait3D = true
+calls = {}
+FireEvent("UNIT_PET", "player")
+local pm = ns._PetPortrait3D()
+check("familier : modèle 3D de ton familier", pm and pm:IsShown() and rawget(pm, "_SetUnit") == "pet" and pm ~= m)
+check("familier : sous son cadre, donc sous l'anneau (niveau 2, cadre au niveau 3)", pm and rawget(pm, "_SetFrameLevel") == 2)
+check("familier : remplit son cercle (37 px)", pm and rawget(pm, "_SetSize") == 37)
+check("familier : image fixe transparente, clics laissés au cadre", rawget(pp, "_a") == 0 and rawget(pm, "_EnableMouse") == false)
+calls = {}
+FireEvent("UNIT_MODEL_CHANGED", "pet")
+check("familier changé d'apparence : son modèle seul est relu", #calls > 0 and rawget(m, "_SetUnit") == "player")
+-- Réglages séparés : familier coupé, ton portrait reste
+ns.opts.petPortrait3D = false
+ns.OptionsChanged()
+check("familier coupé seul : son image fixe revient, ton visage 3D reste", not pm:IsShown() and rawget(pp, "_a") == 1
+  and m:IsShown() and rawget(portrait, "_a") == 0)
+ns.opts.petPortrait3D = true
+ns.OptionsChanged()
+check("familier remis", pm:IsShown() and rawget(pp, "_a") == 0)
+check("familier : activé par défaut", ns.DEFAULT_OPTS.petPortrait3D == true)
+
 CreateFrame = realCreate
-if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("OK portrait 3D") end
+if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("OK portraits 3D du personnage et du familier") end
