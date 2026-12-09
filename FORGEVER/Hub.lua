@@ -1046,7 +1046,7 @@ end
 local function setCols(r, cols, w, head)
   if type(r.colFS) ~= "table" then r.colFS, r.colCell = {}, {} end
   local n = type(cols) == "table" and #cols or 0
-  local cw = n > 0 and math.floor(math.min(140, (w * 0.6) / n)) or 0
+  local cw = n > 0 and math.floor(math.min(170, (w * 0.6) / n)) or 0
   for i = 1, math.max(n, #r.colFS) do
     local fs, cell = r.colFS[i], r.colCell[i]
     if i <= n then
@@ -2525,6 +2525,10 @@ local function build()
     for _, rg in ipairs({ bar:GetRegions() }) do if rg ~= thumb and rg.SetAlpha then rg:SetAlpha(0) end end
     if thumb then thumb:SetTexture(WHITE); thumb:SetWidth(4); f.thumb = thumb end
   end
+  -- Barre fine visible seulement quand la liste dépasse (sinon un trait restait en haut à droite)
+  sf:HookScript("OnScrollRangeChanged", function(_, _, yr)
+    if f.thumb then f.thumb:SetAlpha((ns.isNum(yr) and yr > 1) and 1 or 0) end
+  end)
   f.free = text(content, "GameFontHighlight", 13)
   f.free:SetPoint("TOPLEFT", 4, -4)
   f.free:SetWidth(BODY_W - 40)
@@ -3144,11 +3148,14 @@ end
 local CD_COLS = { { key = "tr", label = "Transmutation", icon = "Interface\\Icons\\Trade_Alchemy" },
   { key = "moon", label = "Étoffe lunaire", icon = "Interface\\Icons\\Trade_Tailoring" },
   { key = "salt", label = "Tamis à sel", icon = "Interface\\Icons\\Trade_LeatherWorking" } }
-local READY_C, WAIT_C, NONE_C = { 0.35, 1, 0.44 }, { 1, 0.82, 0 }, { 0.42, 0.44, 0.5 }
--- Temps restant court : « 2 j 17 h », « 5 h 14 min », « 12 min » (anglais : « 2 d 17 h »)
+-- Couleurs : prêt (pastille verte), bientôt prêt (moins de 12 h, en or), plus tard (gris clair, l'œil passe dessus)
+local READY_C, SOON_C, WAIT_C, NONE_C = { 0.35, 1, 0.44 }, { 1, 0.82, 0 }, { 0.74, 0.76, 0.82 }, { 0.42, 0.44, 0.5 }
+local SOON = 12 * 3600
+-- Temps restant court : « 2 j 17 h », « 2 j », « 5 h 14 min », « 12 min » (anglais : « 2 d 17 h »)
 local function shortWait(e)
   local rem = math.max(0, (e or 0) - time())
   local d, h, m = math.floor(rem / 86400), math.floor(rem % 86400 / 3600), math.floor(rem % 3600 / 60)
+  if d > 0 and h == 0 then return string.format(ns.LANG == "en" and "%d d" or "%d j", d) end
   if d > 0 then return string.format(ns.LANG == "en" and "%d d %d h" or "%d j %d h", d, h) end
   if h > 0 then return string.format("%d h %02d min", h, m) end
   return string.format("%d min", math.max(1, m))
@@ -3184,6 +3191,9 @@ function ns:CooldownTable()
     total = total + 1
     if ok then ready = ready + 1; p.ready = p.ready + 1 else p.next = math.min(p.next, r.e) end
   end
+  -- Prochain prêt de toute la guilde (sous-titre de la page)
+  local soonest
+  for _, p in ipairs(order) do if p.next < math.huge and (not soonest or p.next < soonest) then soonest = p.next end end
   table.sort(order, function(a, b)
     if (a.mine and true or false) ~= (b.mine and true or false) then return a.mine and true or false end
     if a.ready ~= b.ready then return a.ready > b.ready end
@@ -3201,7 +3211,8 @@ function ns:CooldownTable()
       local e = p.e[c.key]
       if e then
         local _, ok = self:CooldownText(e)
-        cells[i] = ok and { text = "Prêt", color = READY_C, pill = READY_C } or { text = shortWait(e), color = WAIT_C }
+        cells[i] = ok and { text = "Prêt", color = READY_C, pill = READY_C }
+          or { text = shortWait(e), color = (e - time() <= SOON) and SOON_C or WAIT_C }
         tips[#tips + 1] = c.label .. " : " .. (ok and "|cff59ff70prêt|r" or ("prêt le " .. date("%d/%m à %H:%M", e)))
       elseif ns.CooldownFits and ns.CooldownFits(c.key, p.profs) then
         -- A le métier (ou métiers inconnus) : pas encore de temps connu
@@ -3218,8 +3229,9 @@ function ns:CooldownTable()
     list[#list + 1] = { title = ns.ShortName(p.who), titleColor = classColor(p.class), icon = classIcon(p.class), quality = 1,
       noWish = true, online = online and true or false, sub = p.mine and "ton personnage" or zone, cols = cells, tipLines = tips }
   end
-  return list, ready, total
+  return list, ready, total, soonest
 end
+ns.CooldownShortWait = shortWait
 
 
 -- Grille des disponibilités (7 jours × 6 créneaux de 3 h) : nombre de joueurs et rôles ; clic = ta disponibilité

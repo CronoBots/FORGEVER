@@ -23,7 +23,7 @@ d.members["Lunelle Couture"] = { class = "MAGE", profs = { { n = "Couture" }, { 
 local realMembers = ns.GuildMembers
 ns.GuildMembers = function() return d.members end
 
-local list, ready, total = ns:CooldownTable()
+local list, ready, total, soonest = ns:CooldownTable()
 local head = list[1]
 check("en-tête : trois colonnes avec l'icône du métier", head and head.header and head.cols and #head.cols == 3
   and head.cols[1].text == "Transmutation" and head.cols[2].text == "Étoffe lunaire" and head.cols[3].text == "Tamis à sel"
@@ -44,6 +44,12 @@ check("infobulle : date du tamis", table.concat(taal.tipLines, "\n"):find("Tamis
 -- Ordre : toi, puis le plus de prêts (Orizine Taal, Gondar Jin), puis la recharge la plus proche (Lunelle)
 check("ordre : toi, Orizine Taal, Gondar Jin, Lunelle", list[3].title == "Orizine Taal" and list[4].title == "Gondar Jin" and list[5].title == "Lunelle Couture")
 check("compte : 3 prêts sur 5", ready == 3 and total == 5)
+-- Lecture d'un coup d'œil (demandé le 09/12/2026) : bientôt prêt (moins de 12 h) en or, plus tard en gris clair
+local lc, tc = rowOf["Lunelle Couture"].cols[2].color, taal.cols[3].color
+check("bientôt prêt (5 h) en or, dans 2 jours en gris clair", lc and lc[1] == 1 and lc[2] > 0.8 and lc[3] == 0
+  and tc and tc[3] > 0.7 and tc[1] < 0.9)
+check("prochain prêt de la guilde : l'étoffe de Lunelle", soonest == now + 5 * 3600)
+check("« 2 j » plutôt que « 2 j 0 h »", ns.CooldownShortWait(now + 2 * 86400 + 120) == "2 j")
 
 -- Page Cooldown de la guilde : colonnes affichées dans les lignes
 ns:ShowHub("g:cds")
@@ -57,6 +63,8 @@ for _, r in ipairs(WFOHubFrame.rows) do
   end
 end
 check("page : titres des colonnes", heads and heads[1] == "Transmutation" and heads[3] == "Tamis à sel")
+check("page : sous-titre avec le prochain prêt", tostring(WFOHubFrame.pageSub._text):find("prochain dans 5 h 00 min", 1, true) ~= nil)
+check("page : pas de bande vide (barre d'outils absente, trait masqué)", WFOHubFrame.toolLine._shown == false)
 check("page : cases d'Orizine Taal", cells[1] == "Prêt" and cells[2] == "" and cells[3] == "2 j 1 h")
 -- Une ligne reprise par une autre page n'en garde pas les colonnes
 ns:ShowHub("g:members")

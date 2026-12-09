@@ -2076,6 +2076,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["prix à l'HV − commission de 5 % − coût de fabrication"] = "AH price − 5% cut − crafting cost",
   ["prix, dernier lu par"] = "prices, latest read by",
   ["prix, le dernier lu par"] = "prices, the latest read by",
+  ["prochain dans"] = "next in",
   ["prochaine mise à jour (date non annoncée"] = "next update (date not announced",
   ["progression totale :"] = "total progress:",
   ["près de toi"] = "near you",

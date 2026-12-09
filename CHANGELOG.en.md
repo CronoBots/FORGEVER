@@ -19,7 +19,7 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **Your bank, anywhere.** Each of your characters' banks can be viewed from anywhere, with its history. It stays on your computer and is never shared. <!-- game: Your bank, anywhere | Every one of your characters' banks, viewable from anywhere. | INV_Misc_Bag_08 -->
 
 ### Improvements
-- **Cooldowns as a table.** One crafter per row, one column per cooldown: "Ready" in green, otherwise the time left. <!-- game: Cooldowns as a table | One crafter per row, one column per cooldown: who's ready stands out. | INV_Misc_PocketWatch_01 -->
+- **Cooldowns as a table.** One crafter per row, one column per cooldown: "Ready" in green, soon ready in gold, and the next one at the top of the page. <!-- game: Cooldowns as a table | One crafter per row, one column per cooldown: who's ready stands out. | INV_Misc_PocketWatch_01 -->
 - **Larger window.** More room in the addon window; it shrinks on its own on a small screen.
 - **Shorter tooltips.** Rounded prices, crafting on two lines, and no selling advice on bound items.
 - **Clearer character sheet.** A green arrow when something better exists, and your enchants next to each piece, like in the addon.

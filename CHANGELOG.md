@@ -19,7 +19,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Ta banque partout.** La banque de chacun de tes personnages se consulte de n'importe où, avec son historique. Elle reste sur ton ordinateur et n'est jamais partagée. <!-- jeu: Ta banque partout | La banque de chacun de tes personnages, consultable de n'importe où. | INV_Misc_Bag_08 -->
 
 ### Améliorations
-- **Cooldowns en tableau.** Un artisan par ligne, une colonne par cooldown : « Prêt » en vert, sinon le temps restant. <!-- jeu: Cooldowns en tableau | Un artisan par ligne, une colonne par cooldown : qui est prêt saute aux yeux. | INV_Misc_PocketWatch_01 -->
+- **Cooldowns en tableau.** Un artisan par ligne, une colonne par cooldown : « Prêt » en vert, bientôt prêt en or, et le prochain prêt en haut de la page. <!-- jeu: Cooldowns en tableau | Un artisan par ligne, une colonne par cooldown : qui est prêt saute aux yeux. | INV_Misc_PocketWatch_01 -->
 - **Fenêtre plus grande.** Plus de place dans la fenêtre de l'addon ; elle se réduit toute seule sur un petit écran.
 - **Infobulles plus courtes.** Prix arrondis, fabrication en deux lignes, et plus de conseil de vente sur un objet lié.
 - **Fiche du personnage plus claire.** Une flèche verte quand il existe mieux, et tes enchantements à côté de chaque pièce, comme dans l'addon.

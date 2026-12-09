@@ -1495,8 +1495,12 @@ end
 -- Temps de recharge : tableau, un artisan par ligne, une colonne par fabrication (transmutation, étoffe lunaire,
 -- tamis à sel…) ; voir ns:CooldownTable (Hub.lua)
 GUILD_TABS.cds = function()
-  local list, ready, total = ns:CooldownTable()
-  hub.pageSub:SetText(string.format("Cooldowns des artisans avec l'addon : %d prêt%s sur %d.", ready, ready > 1 and "s" or "", total))
+  local list, ready, total, soonest = ns:CooldownTable()
+  local sub = string.format("Cooldowns des artisans avec l'addon : %d prêt%s sur %d", ready, ready > 1 and "s" or "", total)
+  if soonest and ns.CooldownShortWait then sub = sub .. " · prochain dans " .. ns.CooldownShortWait(soonest) end
+  hub.pageSub:SetText(sub .. ".")
+  -- Pas de barre d'outils sur cette page : le tableau remonte juste sous le sous-titre
+  hub.toolLine:Hide(); placeList(LIST_TOP + 40)
   return list, "Aucun cooldown connu. Ils apparaissent quand un artisan avec l'addon fait une transmutation, de l'étoffe lunaire ou utilise un tamis à sel."
 end
 
