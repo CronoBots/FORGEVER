@@ -36,9 +36,9 @@ ns.API_USED = {
   "IsInGroup", "IsInGuild", "IsInInstance", "IsInRaid", "IsModifiedClick",
   "IsShiftKeyDown", "QueryGuildBankLog", "QueryGuildBankTab", "QueryGuildRecipes", "RepairAllItems",
   "SetPortraitTextureFromCreatureDisplayID", "UnitClass", "UnitCreatureFamily", "UnitExists", "UnitFactionGroup",
-  "UnitGUID", "UnitHealth", "UnitHealthMax", "UnitIsDead", "UnitIsPlayer",
-  "UnitIsUnit", "UnitIsVisible", "UnitLevel", "UnitName", "UnitPower",
-  "UnitPowerMax", "UnitPowerType", "UnitRace", "UnitSex",
+  "UnitGUID", "UnitHasVehicleUI", "UnitHealth", "UnitHealthMax", "UnitIsDead",
+  "UnitIsPlayer", "UnitIsUnit", "UnitIsVisible", "UnitLevel", "UnitName",
+  "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitRace", "UnitSex",
 }
 ns.API_EVENTS = {
   "ACTIVE_TALENT_GROUP_CHANGED", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "ADDON_LOADED",
@@ -58,8 +58,9 @@ ns.API_EVENTS = {
   "SKILL_LINES_CHANGED", "SPELL_UPDATE_COOLDOWN", "START_LOOT_ROLL", "TRADE_SKILL_LIST_UPDATE",
   "TRADE_SKILL_SHOW", "TRAINER_SHOW", "TRAINER_UPDATE", "TRAIT_CONFIG_UPDATED",
   "TRAIT_NODE_CHANGED", "TRAIT_TREE_CURRENCY_INFO_UPDATED", "TRANSMOGRIFY_SUCCESS", "TRANSMOG_COLLECTION_SOURCE_ADDED",
-  "TRANSMOG_COLLECTION_UPDATED", "UNIT_AURA", "UNIT_HAPPINESS", "UNIT_INVENTORY_CHANGED",
-  "UNIT_PET", "UNIT_PET_EXPERIENCE", "UNIT_POWER_FREQUENT", "UNIT_POWER_UPDATE",
+  "TRANSMOG_COLLECTION_UPDATED", "UNIT_AURA", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE",
+  "UNIT_HAPPINESS", "UNIT_INVENTORY_CHANGED", "UNIT_MODEL_CHANGED", "UNIT_PET",
+  "UNIT_PET_EXPERIENCE", "UNIT_PORTRAIT_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_POWER_UPDATE",
   "UPDATE_MOUSEOVER_UNIT", "ZONE_CHANGED_NEW_AREA",
 }
 ns.API_FALLBACK = {

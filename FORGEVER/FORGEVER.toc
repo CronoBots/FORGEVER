@@ -60,6 +60,7 @@ Modules.lua
 Tooltip.lua
 Overlays.lua
 LootToast.lua
+Portrait3D.lua
 AHTab.lua
 UI.lua
 HubBank.lua
