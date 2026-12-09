@@ -4,7 +4,7 @@
 ## Notes: Old FORGEVER folder (WowForeverOptimizer before 3.9.5). No code: FORGEVER loads it once, on your first login, to take back your settings and data.
 ## Notes-frFR: Ancien dossier de FORGEVER (WowForeverOptimizer avant 3.9.5). Sans code : FORGEVER le charge une fois, à ta première connexion, pour reprendre tes réglages et tes données.
 ## Author: Vincent
-## Version: 3.9.4
+## Version: 3.9.5
 ## LoadOnDemand: 1
 ## SavedVariables: WFO_DB
 ## X-License: GPL-3.0-or-later
