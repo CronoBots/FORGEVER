@@ -275,14 +275,24 @@ function ns:BuildMatch(build, trees)
 end
 
 -- Le build remplit le plan (jamais sous ce qui est déjà appris)
+-- Empreinte de tes talents appris (rangs, arbre par arbre) au moment où un build est choisi
+local function talentPrint(trees)
+  local t = {}
+  for _, tr in ipairs(trees or {}) do for _, e in ipairs(tr.talents or {}) do t[#t + 1] = e.rank or 0 end end
+  return table.concat(t, ",")
+end
+
 function ns:ApplyBuild(build)
   local trees = self:TalentTrees()
   local target = self:BuildTarget(build, trees)
   local plan = self:TalentPlan()
   wipe(plan)
   for e, r in pairs(target) do plan[e.tab .. ":" .. e.index] = math.max(r, e.rank) end
+  local gk = ns:TalentGroupKey()
   self.db.talentBuild = self.db.talentBuild or {}
-  self.db.talentBuild[ns:TalentGroupKey()] = build.key
+  self.db.talentBuild[gk] = build.key
+  self.db.talentBuildAt = self.db.talentBuildAt or {}
+  self.db.talentBuildAt[gk] = talentPrint(trees)
 end
 
 function ns:ChosenBuildKey()
@@ -316,9 +326,17 @@ end
 function ns:TalentPlanSync(trees, quiet)
   trees = trees or self:TalentTrees()
   if not trees or #trees == 0 then return false end
+  -- Build choisi dans le menu, talents inchangés depuis : il reste, même d'une autre spé (« pas possible de changer
+  -- d'arbre pour voir les autres spés conseillées », 10/12/2026 : son plan dépassait les points du jeu, car un plan
+  -- ne retire jamais un talent appris, et le choix était aussitôt remplacé par le build le plus proche)
+  local gk = ns:TalentGroupKey()
+  local chosen = self.db.talentBuild and self.db.talentBuild[gk]
+  if chosen and self.db.talentBuildAt and self.db.talentBuildAt[gk] == talentPrint(trees) then
+    for _, b in ipairs(self:ClassBuilds()) do if b.key == chosen then return false end end
+  end
   local budget = self:TalentBudget()
   if self:PlannedTotal(trees) <= budget then return false end
-  -- L'ancien choix ne correspond plus à tes talents : le build qui leur correspond le mieux le remplace
+  -- L'ancien choix ne correspond plus à tes talents (changés depuis) : le build qui leur correspond le mieux le remplace
   if self.db.talentBuild then self.db.talentBuild[ns:TalentGroupKey()] = nil end
   local b, pct = self:FollowedBuild(self:ClassBuilds(), trees)
   local applied

@@ -58,6 +58,37 @@ check("build suivi : « raid (le plus joué) », 100 % en place", ns:ChosenBuild
 print("  discussion :", CHAT[1])
 check("message dans la discussion", CHAT[1] and CHAT[1]:find("Plan de talents remis sur tes talents actuels", 1, true) ~= nil)
 
+-- 1 bis) Choisir dans le menu le build d'une autre spé (Précision, alors que tes talents sont en Maîtrise des bêtes) :
+-- il reste affiché et suivi tant que tes talents ne changent pas (avant, il était aussitôt remplacé)
+ns:ApplyBuild(mm)
+trees = ns:TalentTrees()
+CHAT = {}
+check("autre spé choisie : son plan dépasse les points du jeu (un plan ne retire pas un talent appris)", ns:PlannedTotal(trees) > ns:TalentBudget())
+check("autre spé choisie : gardée (talents inchangés depuis le choix), aucun message", ns:TalentPlanSync(trees) == false
+  and ns:ChosenBuildKey() == "mm-group" and #CHAT == 0)
+ns:ShowHub("talents"); WFOHubFrame.talTab = "builds"
+ns:ShowHub("talents")
+check("page « Talents conseillés » : le build choisi est montré", tostring(WFOHubFrame.pageSub._text):find(mm.name, 1, true) ~= nil
+  and ns:ChosenBuildKey() == "mm-group")
+ns:ApplyBuild(grp)
+ns:ShowHub("talents")
+check("puis un autre build du menu : montré à son tour", tostring(WFOHubFrame.pageSub._text):find(grp.name, 1, true) ~= nil
+  and ns:ChosenBuildKey() == "bm-group")
+-- Tes talents changent ensuite (respé, nouveau point) : le choix périmé est remplacé par le build le plus proche
+ns:ApplyBuild(mm)
+local t2 = {}
+for e, r in pairs(raidTarget) do t2[e] = r end
+for e, r in pairs(t2) do if r > 0 then t2[e] = r - 1; break end end
+learn(t2)
+trees = ns:TalentTrees()
+CHAT = {}
+check("talents changés depuis le choix : autre spé remplacée par le build le plus proche", ns:TalentPlanSync(trees, true) == true
+  and ns:ChosenBuildKey() ~= "mm-group")
+learn(raidTarget)
+trees = ns:TalentTrees()
+ns:TalentPlanSync(trees, true)
+WFOHubFrame.talTab = "trees"; WFOHubFrame:Hide()
+
 -- 2) Plan qui tient dans les points : rien n'est touché
 CHAT = {}
 check("plan à jour : rien de changé, aucun message", ns:TalentPlanSync(trees) == false and #CHAT == 0)
@@ -96,8 +127,9 @@ if drop then
     end
   end
 end
-learn(moved)
+-- (Précision choisie autrefois, puis tes talents ont changé : le choix est périmé)
 ns:ApplyBuild(mm)
+learn(moved)
 trees = ns:TalentTrees()
 ns:TalentPlanSync(trees, true)
 trees = ns:TalentTrees()
