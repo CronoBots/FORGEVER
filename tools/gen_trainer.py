@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sorts du maître de classe par niveau (WoW Forever) -> WowForeverOptimizer/TrainerData.lua.
+"""Sorts du maître de classe par niveau (WoW Forever) -> FORGEVER/TrainerData.lua.
 
 Données : addon What's Training? (Classes/Camelot, version Forever), licence MIT, Copyright (c) 2019.
 Usage : python3 tools/gen_trainer.py <dossier Classes/Camelot de WhatsTraining>
@@ -32,6 +32,6 @@ for f in sorted(src.glob("*.lua")):
     total += len(rows)
     out.append(f'  {cls} = "' + ";".join(rows) + '",')
 out.append("}")
-dest = pathlib.Path(__file__).resolve().parents[1] / "WowForeverOptimizer/TrainerData.lua"
+dest = pathlib.Path(__file__).resolve().parents[1] / "FORGEVER/TrainerData.lua"
 dest.write_text("\n".join(out) + "\n", encoding="utf-8")
 print(f"{total} sorts écrits dans {dest}")

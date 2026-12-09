@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère WowForeverOptimizer/ItemsData.lua à partir de la base de WoWSims Forever (fichiers du jeu).
+"""Génère FORGEVER/ItemsData.lua à partir de la base de WoWSims Forever (fichiers du jeu).
 
 Usage : python3 tools/gen_items.py chemin/vers/db.json
 
@@ -197,7 +197,7 @@ def main(path):
     lines += ["}", "", "-- Enchantements disponibles en jeu", "ns.ENCHANTS_DB = {"]
     lines += [f'  "{x}",' for x in ench]
     lines += ["}", ""]
-    open(sys.argv[2] if len(sys.argv) > 2 else "WowForeverOptimizer/ItemsData.lua", "w", encoding="utf-8").write("\n".join(lines))
+    open(sys.argv[2] if len(sys.argv) > 2 else "FORGEVER/ItemsData.lua", "w", encoding="utf-8").write("\n".join(lines))
     print(len(out), "objets,", len(used_npcs), "PNJ")
 
 

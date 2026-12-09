@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère WowForeverOptimizer/BisData.lua : les pièces des sets « meilleur équipement » simulés par WoWSims Forever
+"""Génère FORGEVER/BisData.lua : les pièces des sets « meilleur équipement » simulés par WoWSims Forever
 (ui/specs/<classe>/<spé>/gear_sets), par profil de l'addon. Elles viennent de simulations complètes (effets spéciaux et
 bonus d'ensemble compris). Pour les 28 spés des guides, le set est l'une des 5 sources du classement
 (tools/gen_consensus.py) ; pour les variantes que les guides ne traitent pas, ses pièces passent en tête.
@@ -66,5 +66,5 @@ lines = ["local ADDON, ns = ...", "",
 for p in sorted(out):
     lines.append(f"  {p} = {{ {', '.join(f'[{i}] = true' for i in sorted(out[p]))} }},")
 lines += ["}", ""]
-open("WowForeverOptimizer/BisData.lua", "w", encoding="utf-8").write("\n".join(lines))
+open("FORGEVER/BisData.lua", "w", encoding="utf-8").write("\n".join(lines))
 print(len(out), "profils ;", sum(len(v) for v in out.values()), "pièces ; introuvables :", missing)

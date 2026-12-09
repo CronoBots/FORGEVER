@@ -9,11 +9,11 @@ table.insert(GUILD_ROSTER, { "Orizine-Hurlesang", "Membre", 3, 60, "", "", "", "
 -- Beaucoup de membres hors ligne (envoi limité à 60 fiches par arrivée)
 for i = 1, 70 do table.insert(GUILD_ROSTER, { "Membre" .. i .. "-Hurlesang", "Membre", 3, 60, "", "", "", "", false, 0, "ROGUE" }) end
 function GetTime() return NOW end
-ns = LoadAddon("WowForeverOptimizer")
+ns = LoadAddon("FORGEVER")
 local firstQ
 do
   -- Demande envoyée à la connexion (avant de vider SENT)
-  FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+  FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
   for _, m in ipairs(SENT) do local p = m[2]:match("^%d+~Q~(.*)$"); if p then firstQ = p end end
 end
 local fails = 0

@@ -40,8 +40,8 @@ function UnitIsUnit(a, b) return a == b end
 local un = UnitName
 function UnitName(u) if u and UNITS[u] then return UNITS[u].name end return un(u) end
 
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 ns:ShowHub("transmog")
 local view = WFOHubFrame.tmogView
 check("cadre du personnage affiché", view and view._shown)

@@ -41,8 +41,8 @@ local function P(name, class, race, sex, gear, spec)
   return "1~P~" .. table.concat({ name, class, race, 60, spec or "Spé", "D", "60.0", "80", "", "000000000",
     string.rep("0", 21), "", now, "3.9.4", "", "", gear, "", "", "", "", "", "-", sex }, "^")
 end
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 for _, m in ipairs({ { "Glaras-Hurlesang", "PRIEST", "Scourge", "3" }, { "Tauri-Hurlesang", "WARRIOR", "Tauren", "2", "Armes (Fureur)" },
   { "Mira-Hurlesang", "MAGE", "Troll", "3" } }) do
   table.insert(GUILD_ROSTER, { m[1], "Membre", 3, 60, "", "", "", "", true, 0, m[2] })

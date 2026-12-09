@@ -6,8 +6,8 @@ time = function(t) return t and os.time(t) or T0 end
 date = function(f, t) return os.date(f, t or T0) end
 
 PLAYER = { class = "WARRIOR", level = 60, faction = "Horde", name = "Test" }
-local ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local function check(label, ok) assert(ok, label); print("OK     " .. label) end
 
 -- Valeurs d'1 % relevées dans les préréglages (poids d'un point ÷ poids de la PA × 10)

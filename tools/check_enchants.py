@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Relie chaque enchantement des fichiers du jeu à sa recette WoW Forever et repère ceux qui n'existent pas sur les
-serveurs. Met à jour deux listes de WowForeverOptimizer/Enchants.lua :
+serveurs. Met à jour deux listes de FORGEVER/Enchants.lua :
   - RECIPE_BY_NAME : enchantement → recette, quand seul le nom les relie (numéros de sort différents) ;
   - NOT_IN_GAME : enchantements jamais conseillés.
 
@@ -26,7 +26,7 @@ Usage : python3 tools/check_enchants.py [dossier de cache]
 import datetime, json, os, re, sys, time, urllib.error, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ADDON = os.path.join(ROOT, "WowForeverOptimizer")
+ADDON = os.path.join(ROOT, "FORGEVER")
 CACHE = sys.argv[1] if len(sys.argv) > 1 else None
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36"
 SKILLS = ("333", "165", "164", "202", "197")   # métiers dont Enchants.lua lit les recettes (PROF_FR)

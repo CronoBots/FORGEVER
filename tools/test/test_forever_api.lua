@@ -26,8 +26,8 @@ C_Club = {
 C_CreatureInfo = { GetClassInfo = function(id) return ({ [1] = { classFile = "WARRIOR" }, [3] = { classFile = "HUNTER" }, [5] = { classFile = "PRIEST" } })[id] end }
 function GetNumGuildMembers() return 3 end
 
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
 
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end

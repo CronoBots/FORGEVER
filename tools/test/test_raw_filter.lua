@@ -2,8 +2,8 @@
 -- pour toutes les classes, plusieurs niveaux et les deux factions ; et moins de fiches lues après la connexion.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Test" }
-local ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(c, m) print((c and "OK     " or "ÉCHEC  ") .. m); if not c then fails = fails + 1 end end
 

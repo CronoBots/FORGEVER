@@ -2,8 +2,8 @@
 local CLASS = os.getenv("CLS")
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = CLASS, level = 60, faction = "Horde", name = "Test" }
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local BIS = dofile("tools/rank_check/bis.lua")
 for _, b in ipairs(BIS) do
   local prof, set, slot, id = b[1], b[2], b[3], b[4]

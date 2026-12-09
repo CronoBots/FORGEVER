@@ -1,7 +1,7 @@
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "WARRIOR", level = 30, faction = "Alliance", name = "Test" }
-local ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 -- objet hors base avec une stat inconnue
 INSTANT[999999] = "INVTYPE_HEAD"; CLIENT_STATS[999999] = { ITEM_MOD_STRENGTH_SHORT = 10, ITEM_MOD_WEIRD_STAT = 5 }
 EQUIPPED[1] = LINK(999999)

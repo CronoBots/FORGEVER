@@ -8,8 +8,8 @@ table.insert(GUILD_ROSTER, { "Glaras-Hurlesang", "Raiders", 3, 60, "", "", "", "
 table.insert(GUILD_ROSTER, { "Mox-Hurlesang", "Reroll", 4, 20, "", "", "", "", false, 0, "WARRIOR" })
 table.insert(GUILD_ROSTER, { "Ana-Hurlesang", "Raiders", 3, 60, "", "", "", "", false, 0, "MAGE" })
 table.insert(GUILD_ROSTER, { "Bob-Hurlesang", "Raiders", 3, 60, "", "", "", "", false, 0, "ROGUE" })
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local now = time()
 local function P(name, class, lvl, main, ver)
   return "1~P~" .. table.concat({ name, class, "Orc", lvl, "Spé", "D", "60.0", "80", main or "", "000000000",

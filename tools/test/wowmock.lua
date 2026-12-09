@@ -134,10 +134,10 @@ function setfenv(level, env)
   end
   return f
 end
-LOADED_ADDONS = LOADED_ADDONS or { WowForeverOptimizer = true }
+LOADED_ADDONS = LOADED_ADDONS or { FORGEVER = true }
 -- Dossiers présents dans Interface\AddOns ; ENABLED_ADDONS : ceux cochés (anciens dossiers d'avant 3.9.4 :
 -- voir test_one_addon.lua)
-INSTALLED_ADDONS = INSTALLED_ADDONS or { WowForeverOptimizer = true }
+INSTALLED_ADDONS = INSTALLED_ADDONS or { FORGEVER = true }
 ADDON_STATE = {}
 C_AddOns = C_AddOns or {}
 C_AddOns.GetAddOnInfo = function(n)
@@ -157,10 +157,10 @@ function LoadAddon(dir)
   WFO_NS = ns
   -- Un seul dossier : base, « Mon personnage », « Guilde » et textes anglais ; les parties choisies se lancent à
   -- ADDON_LOADED (ns:RunModules), selon WFO_DB.usageMode
-  for line in io.lines(dir .. "/WowForeverOptimizer.toc") do
+  for line in io.lines(dir .. "/FORGEVER.toc") do
     if line:match("%.lua$") then
       local chunk = assert(loadfile(dir .. "/" .. line))
-      chunk("WowForeverOptimizer", ns)
+      chunk("FORGEVER", ns)
     end
   end
   -- Sans GetLocale imité, les tests tournent comme sur un client français (langue « automatique » → français) ;

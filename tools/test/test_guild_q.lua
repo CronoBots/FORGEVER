@@ -16,8 +16,8 @@ local function run(upTo)
 end
 table.insert(GUILD_ROSTER, { "Arrivant-Hurlesang", "Membre", 3, 60, "", "", "", "", true, 0, "ROGUE" })
 table.insert(GUILD_ROSTER, { "Second-Hurlesang", "Membre", 3, 60, "", "", "", "", true, 0, "MAGE" })
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); run(CLOCK + 60)
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); run(CLOCK + 60)
 local n = 0
 local orig = ns.GuildBroadcastMe
 ns.GuildBroadcastMe = function(...) n = n + 1 end

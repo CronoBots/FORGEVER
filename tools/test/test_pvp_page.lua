@@ -129,8 +129,8 @@ check("repli : page affichée", WFOHubFrame.page == "pvp" and card(1) == "Rang 8
 
 -- 7) Anglais
 EVENT_FRAMES, WFO_DB = {}, { lang = "en", langV2 = true }
-local en = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local en = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 check("anglais : plafond de la semaine", en.Tr("Plafond de la semaine : rang 8") == "Weekly cap: rank 8"
   and en.Tr("Atteint : pas de nouveau rang avant la semaine prochaine · rang maximum de la saison : 10")
     == "Reached: no new rank until next week · season's maximum rank: 10"

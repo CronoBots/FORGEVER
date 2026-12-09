@@ -12,8 +12,8 @@ WFO_DB = {
   syncRares = "WFOR1^^R;462;Vultros",
   optsV = 8,
 }
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 local db = ns.db
@@ -36,7 +36,7 @@ check("réglages par défaut : plus d'alerte de rare ni de trésor", ns.DEFAULT_
   and ns.DEFAULT_OPTS.treasureAlert == nil)
 local left = {}
 for _, f in ipairs({ "Options.lua", "Usage.lua", "Hub.lua", "Main.lua", "Export.lua" }) do
-  local src = io.open("WowForeverOptimizer/" .. f, "r"):read("a")
+  local src = io.open("FORGEVER/" .. f, "r"):read("a")
   if src:find("rareAlert", 1, true) or src:find("treasureAlert", 1, true) or src:find("Monstres rares", 1, true) then left[#left + 1] = f end
 end
 check("réglages et menus : plus de rares ni de trésors" .. (#left > 0 and (" (encore dans " .. table.concat(left, ", ") .. ")") or ""), #left == 0)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère WowForeverOptimizer/LooksData.lua : les « ensembles » d'apparence de WoW Forever qui n'ont pas de numéro
+"""Génère FORGEVER/LooksData.lua : les « ensembles » d'apparence de WoW Forever qui n'ont pas de numéro
 d'ensemble officiel (ItemSet), pour la page Transmogrification.
 
 Un ensemble = des pièces visibles (tête, épaules, torse, poignets, mains, taille, jambes, pieds) du même type
@@ -30,8 +30,8 @@ Usage : python tools/gen_looks.py <ItemSparse_fr.csv> <db.json WoWSims> <ItemSet
 import collections, csv, json, os, re, sys, time, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ITEMS = os.path.join(ROOT, "WowForeverOptimizer", "ItemsData.lua")
-OUT = os.path.join(ROOT, "WowForeverOptimizer", "LooksData.lua")
+ITEMS = os.path.join(ROOT, "FORGEVER", "ItemsData.lua")
+OUT = os.path.join(ROOT, "FORGEVER", "LooksData.lua")
 CACHE = os.path.join(ROOT, "tools", "looks", "names_fr.json")
 
 LOCS = ["INVTYPE_HEAD", "INVTYPE_NECK", "INVTYPE_SHOULDER", "INVTYPE_CLOAK", "INVTYPE_CHEST", "INVTYPE_WRIST",

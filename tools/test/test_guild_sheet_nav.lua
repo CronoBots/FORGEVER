@@ -5,8 +5,8 @@ CLOCK = 1000
 function GetTime() return CLOCK end
 table.insert(GUILD_ROSTER, { "Glaras-Hurlesang", "Membre", 3, 60, "", "", "", "", true, 0, "PALADIN" })
 table.insert(GUILD_ROSTER, { "Petit-Hurlesang", "Reroll", 4, 42, "", "", "", "", false, 0, "WARRIOR" })
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local now = time()
 local function P(name, class, lvl, main)
   return "1~P~" .. table.concat({ name, class, "Orc", lvl, "Spé", "D", "60.0", "80", main or "", "000000000",

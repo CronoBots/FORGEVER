@@ -1,4 +1,4 @@
-# Ajoute ns.TALENT_WHY (why.py) à la fin de WowForeverOptimizer/TalentBuildsData.lua (remplace la version précédente).
+# Ajoute ns.TALENT_WHY (why.py) à la fin de FORGEVER/TalentBuildsData.lua (remplace la version précédente).
 # Lancement : python3 tools/talent_why/gen.py   (depuis la racine du dépôt). Vérifier avant : python3 tools/talent_why/check.py
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
@@ -18,7 +18,7 @@ out.append('ns.TALENT_WHY_MAX = {')
 for c, trees in M.items():
     out.append(f' {c} = {{ ' + ', '.join('"' + ''.join(str(x) for x in t) + '"' for t in trees) + ' },')
 out.append('}')
-p = 'WowForeverOptimizer/TalentBuildsData.lua'
+p = 'FORGEVER/TalentBuildsData.lua'
 b = open(p, encoding='utf-8').read()
 marker = '\n-- ===== Pourquoi chaque talent (tools/talent_why) =====\n'
 if marker in b: b = b[:b.index(marker)]

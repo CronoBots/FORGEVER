@@ -9,8 +9,8 @@ C_TooltipInfo = { GetHyperlink = function(link)
   local id = tonumber(link:match("Creature%-0%-0%-0%-0%-(%d+)%-"))
   return answers[id] and { lines = { { leftText = answers[id] } } } or { lines = {} }
 end }
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 ns:ResolveNpcNames({ 247207, 247231 })

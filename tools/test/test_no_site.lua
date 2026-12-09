@@ -12,8 +12,8 @@ WFO_DB = {
   guild = { ["Les Forever@Hurlesang"] = { members = {}, events = {}, officerRank = 1, gkey = { t = 1, m = "abcdefghij", hist = {} } } },
   optsV = 8,
 }
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 local db = ns.db
@@ -53,9 +53,9 @@ pcall(SlashCmdList.WFOPTIMIZER, "aide")
 for _, l in ipairs(CHAT) do help[#help + 1] = tostring(l) end
 check("aide : plus de /wfo export", #help > 5 and not table.concat(help, "\n"):find("wfo export", 1, true))
 local files = {}
-for _, f in ipairs({ "WowForeverOptimizer/Main.lua", "WowForeverOptimizer/Hub.lua", "WowForeverOptimizer/Export.lua",
-    "WowForeverOptimizer/GuildBank.lua", "WowForeverOptimizer/UI.lua", "WowForeverOptimizer/AHTab.lua",
-    "WowForeverOptimizer/Tooltip.lua" }) do
+for _, f in ipairs({ "FORGEVER/Main.lua", "FORGEVER/Hub.lua", "FORGEVER/Export.lua",
+    "FORGEVER/GuildBank.lua", "FORGEVER/UI.lua", "FORGEVER/AHTab.lua",
+    "FORGEVER/Tooltip.lua" }) do
   local src = io.open(f, "r"):read("a")
   for _, p in ipairs({ "sur le site", "vers le site", "au site", "pour le site", "synchroniseur" }) do
     if src:find(p, 1, true) then files[#files + 1] = f .. " (" .. p .. ")" end

@@ -2,7 +2,7 @@
 
 *Anciennement Forever Optimizer.*
 
-Addon pour **World of Warcraft: Forever**, en un seul dossier, **`WowForeverOptimizer/`** : la base (données, calculs, réglages, partage avec la guilde), « Mon personnage » (infobulles, améliorations, HV, talents…), « Guilde » et les textes anglais. Interface en français ou en anglais selon la langue du jeu, modifiable dans Réglages › Langue.
+Addon pour **World of Warcraft: Forever**, en un seul dossier, **`FORGEVER/`** : la base (données, calculs, réglages, partage avec la guilde), « Mon personnage » (infobulles, améliorations, HV, talents…), « Guilde » et les textes anglais. Interface en français ou en anglais selon la langue du jeu, modifiable dans Réglages › Langue.
 
 L'ancien site compagnon et ses synchros Supabase sont fermés (décembre 2026). Il ne reste dans **`docs/`** que l'avis de fermeture et la dernière version du synchroniseur Windows, qui se retire d'elle-même des PC où il était installé.
 
@@ -24,8 +24,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 ## Installation
 
 1. Le plus simple : application CurseForge, version de jeu WoW Forever, recherche « FORGEVER ».
-2. À la main : copie le dossier `WowForeverOptimizer` dans `World of Warcraft\_forever_\Interface\AddOns\`.
-   Les anciens dossiers `WowForeverOptimizer_Perso`, `WowForeverOptimizer_Guilde` et `WowForeverOptimizer_English` (avant 3.9.4)
+2. À la main : copie les dossiers `FORGEVER` et `WowForeverOptimizer` du zip dans `World of Warcraft\_forever_\Interface\AddOns\`.
+   `WowForeverOptimizer` est l'ancien nom du dossier (jusqu'à 3.9.4) : sans code, il ne sert qu'à reprendre ta sauvegarde
+   à la première connexion sous FORGEVER. Les anciens dossiers `WowForeverOptimizer_Perso`, `WowForeverOptimizer_Guilde` et `WowForeverOptimizer_English` (avant 3.9.4)
    ne servent plus : l'addon les désactive, tu peux les supprimer.
 3. Quitte et relance complètement le jeu. Le message `[FORGEVER] chargé` apparaît dans le chat.
 
@@ -195,7 +196,7 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 - **Noms d'objets :** en attendant la réponse du serveur, le nom anglais de la base s'affiche au lieu de « Objet 12345 ».
 - **Première installation de cette version :** relance complètement le jeu (pas seulement `/reload`), pour qu'il charge les nouvelles textures et la police.
 
-**Crédits graphiques :** textures dessinées par `tools/art/make_art.mjs` (`node tools/art/make_art.mjs` les régénère) ; police [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1, voir `WowForeverOptimizer/Media/Fonts/OFL.txt`).
+**Crédits graphiques :** textures dessinées par `tools/art/make_art.mjs` (`node tools/art/make_art.mjs` les régénère) ; police [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1, voir `FORGEVER/Media/Fonts/OFL.txt`).
 
 ## Nouveautés v3.5 — Harmonisations étape par étape
 - **Page « Harmonisations »** (`/wfo harmo`) : Cœur du Magma, Onyxia (chaîne Alliance ou Horde selon ta faction), Aile noire, Naxxramas et les clés de donjon (Pic Rochenoire supérieur, Profondeurs de Rochenoire, Scholomance, Stratholme, Hache-tripes). Pour chaque chaîne : étapes faites, quête en cours dans ton journal, étape suivante et sa zone. Clic pour déplier, clic droit pour corriger à la main.
@@ -213,10 +214,10 @@ Projet CurseForge : **FORGEVER**. Le dépôt contient `.pkgmeta` et `.github/wor
 **Règle de publication :** les changements sont d'abord installés et testés sur le PC (pas de publication). Ils sont regroupés en une version au plus une fois par jour, avec son entrée dans `CHANGELOG.md`. Seule une correction urgente (addon cassé) part immédiatement.
 
 ## Licence
-GNU GPL version 3 ou ultérieure (depuis la version 3.8.0 ; MIT auparavant). Détail des sources et licences de tiers : `WowForeverOptimizer/NOTICE.md`.
+GNU GPL version 3 ou ultérieure (depuis la version 3.8.0 ; MIT auparavant). Détail des sources et licences de tiers : `FORGEVER/NOTICE.md`.
 
 ## Crédits
-Liste complète et licences : `WowForeverOptimizer/NOTICE.md` (dont OneForAll - Forever pour les réputations, ForeverDB pour les builds et les arbres de talents, QuestieDB pour les maîtres de métier, les noms de PNJ et les quêtes).
+Liste complète et licences : `FORGEVER/NOTICE.md` (dont OneForAll - Forever pour les réputations, ForeverDB pour les builds et les arbres de talents, QuestieDB pour les maîtres de métier, les noms de PNJ et les quêtes).
 - Sorts du maître de classe (TrainerData.lua) : addon « What's Training? » (Sveng), version WoW Forever, licence MIT, Copyright (c) 2019. Régénérer avec `python3 tools/gen_trainer.py <WhatsTraining/Classes/Camelot>`.
 - Objets, ensembles et enchantements : WoWSims Forever (licence MIT), fichiers du jeu. Enchantements absents des serveurs et lien avec leur recette : Wowhead Forever, recoupé avec Crafter's Journal (`python3 tools/check_enchants.py`, à relancer après une mise à jour du jeu).
 - Classement d'avant raid des 28 spés : listes de WoWSims Forever, Icy Veins, Wowhead, Method et Overgear (relevé du 08/12/2026, voir `tools/bis_sources/`).

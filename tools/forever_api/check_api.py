@@ -6,7 +6,7 @@ Chaque nom global appelé par l'addon doit être :
   - ou un nom défini ou appelé par le code Lua de l'interface chargé par Forever ;
   - ou justifié dans allow.txt (fenêtre du jeu, autre addon, fonction non documentée à confirmer en jeu…).
 Chaque événement enregistré doit être documenté pour Forever, ou justifié dans allow.txt.
-Écrit aussi WowForeverOptimizer/ApiList.lua : la liste des fonctions et événements que /wfo verif contrôle en jeu.
+Écrit aussi FORGEVER/ApiList.lua : la liste des fonctions et événements que /wfo verif contrôle en jeu.
 Code de sortie 1 si un nom n'est ni connu ni justifié, ou si une justification ne sert plus."""
 import glob
 import os
@@ -15,7 +15,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-ADDON = os.path.join(ROOT, "WowForeverOptimizer")
+ADDON = os.path.join(ROOT, "FORGEVER")
 DATA = re.compile(r"(Data|NamesFR|QuestNames|Locale|ApiList)\.lua$")
 LUA = set("assert error ipairs pairs pcall xpcall select tonumber tostring type unpack next rawget rawset rawequal "
           "setmetatable getmetatable print require format strsplit strjoin strtrim wipe tinsert tremove date time "

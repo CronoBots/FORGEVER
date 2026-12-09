@@ -8,7 +8,7 @@ local ADDON, ns = ...
 
 local RADIUS_PAD = 10
 -- Logo de l'addon : Media\logo.tga, 64 × 64, médaillon FORGEVER (fond transparent) ; logo_big.tga (128) pour l'en-tête
-ns.LOGO = "Interface\\AddOns\\WowForeverOptimizer\\Media\\logo"
+ns.LOGO = "Interface\\AddOns\\" .. ADDON .. "\\Media\\logo"
 ns.GUILD_ICON = "Interface\\Icons\\INV_Shirt_GuildTabard_01"
 
 -- Bouton « Mon personnage » : icône officielle de la classe du personnage connecté, présentée comme le tabard de la

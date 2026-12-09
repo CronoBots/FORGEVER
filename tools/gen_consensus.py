@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère WowForeverOptimizer/BisConsensus.lua : le classement d'avant raid des 5 sources de confiance, pour les 28 spés
+"""Génère FORGEVER/BisConsensus.lua : le classement d'avant raid des 5 sources de confiance, pour les 28 spés
 que traitent les guides.
 
 Les 5 sources : WoWSims Forever (sets simulés, lus dans BisData.lua, voir tools/gen_bis.py) et les listes « meilleur
@@ -25,7 +25,7 @@ from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TODAY = sys.argv[1] if len(sys.argv) > 1 else datetime.date.today().isoformat()
-ADDON = os.path.join(ROOT, "WowForeverOptimizer")
+ADDON = os.path.join(ROOT, "FORGEVER")
 
 # Base d'objets de l'addon : emplacement et date d'ouverture
 LOCS = ["INVTYPE_HEAD", "INVTYPE_NECK", "INVTYPE_SHOULDER", "INVTYPE_CLOAK", "INVTYPE_CHEST", "INVTYPE_WRIST",

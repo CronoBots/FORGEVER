@@ -82,8 +82,8 @@ MockFrame.SetColorTexture = function(self, ...) self._color = { ... } end
 MockFrame.SetTexture = function(self, t) self._tex = t end
 MockFrame.SetSize = function(self, w, h) self._w, self._h = w, h end
 
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local function sentL()
   local out = {}
   for _, s in ipairs(SENT) do local b = s[2]:match("^1~L~(.*)$"); if b then out[#out + 1] = b end end

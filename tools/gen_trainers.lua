@@ -1,8 +1,8 @@
--- Génère WowForeverOptimizer/TrainersData.lua : maîtres de métier de WoW Forever (nom et titre français, métier,
+-- Génère FORGEVER/TrainersData.lua : maîtres de métier de WoW Forever (nom et titre français, métier,
 -- compétence maximale enseignée, spécialisation, camp, zone, carte, position). Source : QuestieDB (GPL-3).
 -- Usage : python3 tools/test/runlua.py tools/gen_trainers.lua   (QDB=chemin vers QuestieDB)
 local QDB = os.getenv("QDB") or "/home/claude/ext/qdb"
-local OUT = os.getenv("OUT") or "WowForeverOptimizer/TrainersData.lua"
+local OUT = os.getenv("OUT") or "FORGEVER/TrainersData.lua"
 loadstring = loadstring or load
 local modules = {}
 local function module(name) modules[name] = modules[name] or { private = {} } return modules[name] end

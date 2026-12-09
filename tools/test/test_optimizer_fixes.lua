@@ -2,8 +2,8 @@
 -- verrouillage, récompenses de quête, jets de dés, options, noms de sets.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "WARRIOR", level = 60, faction = "Alliance", name = "Testeur" }
-local ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 
 -- Toucher actuel : 8 % (plafond de mêlée par défaut), 10 points = 1 %
 function GetCombatRating() return 80 end

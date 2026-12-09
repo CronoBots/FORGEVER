@@ -3,13 +3,13 @@
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 local sent = {}
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 local realSend = ns._guildSend
 ns._guildSend = function(k, p) sent[#sent + 1] = k .. "~" .. p end
-ns:ReportError("E", "Guide.lua:1: boom", "Guide.lua:1: boom", "WowForeverOptimizer/Guide.lua:1")
+ns:ReportError("E", "Guide.lua:1: boom", "Guide.lua:1: boom", "FORGEVER/Guide.lua:1")
 ns:ReportError("E", "Guide.lua:1: boom", "Guide.lua:1: boom", "")
 check("une erreur n'est envoyée qu'une fois", #sent == 1 and sent[1]:find("^X~E%^") ~= nil)
 ns.opts.shareErrors = false
@@ -28,8 +28,8 @@ local origPrint = ns.Print
 ns.Print = function(m) printed[#printed + 1] = m end
 FireEvent("ADDON_ACTION_BLOCKED", "OpenMap", "PerformEmote()")
 check("action bloquée d'un autre addon : ni message ni rapport", #printed == 0 and #sent == 1)
-FireEvent("ADDON_ACTION_BLOCKED", "WowForeverOptimizer", "SetRaidTarget()")
-FireEvent("ADDON_ACTION_BLOCKED", "WowForeverOptimizer", "SetRaidTarget()")
+FireEvent("ADDON_ACTION_BLOCKED", "FORGEVER", "SetRaidTarget()")
+FireEvent("ADDON_ACTION_BLOCKED", "FORGEVER", "SetRaidTarget()")
 check("action bloquée de cet addon : un message et un rapport", #printed == 1 and #sent == 2 and sent[2]:find("^X~B%^") ~= nil)
 ns.Print = origPrint
 ns._guildSend = realSend

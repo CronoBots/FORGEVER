@@ -3,7 +3,7 @@
     python -X utf8 tools/notes/notes.py release [--version 3.9.5] [--date 2026-12-10]
         notes du fichier publié sur CurseForge, selon release-template.md (anglais, puis français)
     python -X utf8 tools/notes/notes.py lua [--check]
-        WowForeverOptimizer/UpdateNotes.lua : les notes affichées en jeu après une mise à jour (WhatsNew.lua) ;
+        FORGEVER/UpdateNotes.lua : les notes affichées en jeu après une mise à jour (WhatsNew.lua) ;
         --check : échoue si le fichier n'est pas à jour
 
 Chaque version a les mêmes notes dans les deux langues. Depuis la 3.9.5 elles sont rangées en groupes
@@ -16,8 +16,8 @@ import re
 import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-TOC = os.path.join(ROOT, "WowForeverOptimizer", "WowForeverOptimizer.toc")
-LUA = os.path.join(ROOT, "WowForeverOptimizer", "UpdateNotes.lua")
+TOC = os.path.join(ROOT, "FORGEVER", "FORGEVER.toc")
+LUA = os.path.join(ROOT, "FORGEVER", "UpdateNotes.lua")
 TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "release-template.md")
 GROUPS = {"fr": ["Important", "Nouveautés", "Améliorations", "Corrections"],
           "en": ["Important", "New", "Improvements", "Fixes"]}
@@ -181,7 +181,7 @@ def main():
     if a.check:
         old = read(LUA) if os.path.exists(LUA) else ""
         if old != text:
-            fail("WowForeverOptimizer/UpdateNotes.lua n'est pas à jour : python -X utf8 tools/notes/notes.py lua")
+            fail("FORGEVER/UpdateNotes.lua n'est pas à jour : python -X utf8 tools/notes/notes.py lua")
         print("UpdateNotes.lua à jour")
         return
     with open(LUA, "w", encoding="utf-8", newline="\n") as f:

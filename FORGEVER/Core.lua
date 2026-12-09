@@ -210,16 +210,27 @@ end
 -- « Vos add-ons subissent un grand nombre d'erreurs » du jeu. Les erreurs des autres addons passent normalement.
 do
   local prev = geterrorhandler and geterrorhandler()
+  -- Nos fichiers : ce dossier (FORGEVER ; WowForeverOptimizer jusqu'à 3.9.4) et les anciens dossiers d'avant 3.9.4
+  -- (WowForeverOptimizer_Perso, _Guilde…)
+  local OURS = { "FORGEVER[/\\]", "WowForeverOptimizer[_%a]*[/\\]" }
+  local function hasOurs(s)
+    for _, p in ipairs(OURS) do if s:find(p) then return true end end
+    return false
+  end
+  -- « Fichier.lua:12 » de notre code dans une pile d'appels (rapport au développeur)
+  function ns.OurFileLine(stack)
+    if type(stack) ~= "string" then return "" end
+    return stack:match("(FORGEVER[^%]\n]*%.lua%]?:%d+)") or stack:match("(WowForeverOptimizer[^%]\n]*%.lua%]?:%d+)") or ""
+  end
   local function ours(msg)
     if type(msg) ~= "string" then return false end
-    -- Ce dossier (et les anciens dossiers d'avant 3.9.4, WowForeverOptimizer_Perso, _Guilde…)
-    if msg:find("WowForeverOptimizer[_%a]*[/\\]") then return true end
+    if hasOurs(msg) then return true end
     local ok, st = pcall(debugstack, 3, 6, 0)
-    return ok and type(st) == "string" and st:find("WowForeverOptimizer[_%a]*[/\\]") ~= nil
+    return ok and type(st) == "string" and hasOurs(st)
   end
   function ns:LogError(msg)
     -- Chemin court : « Guide.lua:12 »
-    msg = tostring(msg or "?"):gsub("^.-Interface[/\\]AddOns[/\\]", ""):gsub("^WowForeverOptimizer[/\\]", "")
+    msg = tostring(msg or "?"):gsub("^.-Interface[/\\]AddOns[/\\]", ""):gsub("^FORGEVER[/\\]", ""):gsub("^WowForeverOptimizer[/\\]", "")
     ns._errBuffer = ns._errBuffer or {}
     local log = (ns.db and ns.db.errLog) or ns._errBuffer
     if ns.db and not ns.db.errLog then ns.db.errLog = ns._errBuffer; log = ns.db.errLog end
@@ -233,7 +244,7 @@ do
     -- Première fois dans cette session : rapport au développeur par le canal caché de la guilde (voir GuildErrors.lua)
     if not e._sentSession and C_Timer then
       e._sentSession = true
-      local where = e.stack and e.stack:match("(WowForeverOptimizer[^%]\n]*%.lua%]?:%d+)") or ""
+      local where = ns.OurFileLine(e.stack)
       C_Timer.After(5, function() if ns.ReportError then pcall(ns.ReportError, ns, "E", msg, msg, where) end end)
     end
   end
@@ -438,6 +449,27 @@ ns.DEFAULT_OPTS = {
   ahAutoScan = false, -- plus utilisé : le scan de l'HV ne part que sur demande
   tooltipRank = true,    -- infobulle : rang de l'objet parmi les objets du jeu pour son emplacement     -- hôtel des ventes : prix mis à jour seuls à l'ouverture (une fois par heure au plus)
 }
+
+-- Ancienne sauvegarde. Jusqu'à 3.9.4 le dossier de l'addon s'appelait WowForeverOptimizer, et le jeu range la sauvegarde
+-- d'un addon sous le nom de son dossier (SavedVariables\WowForeverOptimizer.lua). Le paquet garde donc un petit dossier
+-- WowForeverOptimizer, sans code et « chargé à la demande », qui déclare cette ancienne sauvegarde (WFO_DB).
+-- Première connexion sous FORGEVER (pas encore de FORGEVER.lua : WFO_DB vide) : il est chargé une fois, et WFO_DB reprend
+-- tous les réglages et données ; à la déconnexion le jeu écrit FORGEVER.lua, et les connexions suivantes ne le chargent plus.
+ns.OLD_SAVE_FOLDER = "WowForeverOptimizer"
+function ns:LoadOldSave()
+  if WFO_DB ~= nil or ADDON == ns.OLD_SAVE_FOLDER then return false end
+  local A = C_AddOns or {}
+  local load, enable = A.LoadAddOn or LoadAddOn, A.EnableAddOn or EnableAddOn
+  if type(load) ~= "function" then return false end
+  local ok, loaded, reason = pcall(load, ns.OLD_SAVE_FOLDER)
+  -- Décoché dans la liste des addons : coché le temps de reprendre la sauvegarde (le dossier n'a pas de code)
+  if ok and not loaded and reason == "DISABLED" and type(enable) == "function" then
+    pcall(enable, ns.OLD_SAVE_FOLDER)
+    ok, loaded = pcall(load, ns.OLD_SAVE_FOLDER)
+  end
+  ns.oldSaveLoaded = (ok and loaded and type(WFO_DB) == "table") and true or false
+  return ns.oldSaveLoaded
+end
 
 function ns:InitDB()
   WFO_DB = WFO_DB or {}

@@ -4,7 +4,7 @@ et Media/logo_big.tga 128 × 128 (en-tête de la fenêtre, fenêtre des nouveaut
 Le médaillon du PNG est opaque à 99 % (alpha 253) : tout ce qui dépasse 250 devient pleinement opaque, pour que
 l'icône ne laisse pas voir le fond. Réduction par moyenne de surface, couleurs pondérées par l'opacité (imgtools).
 
-    python -X utf8 tools/art/make_logo.py tools/art/logo_forgever.png WowForeverOptimizer/Media apercu.png
+    python -X utf8 tools/art/make_logo.py tools/art/logo_forgever.png FORGEVER/Media apercu.png
 """
 import sys
 import imgtools as T

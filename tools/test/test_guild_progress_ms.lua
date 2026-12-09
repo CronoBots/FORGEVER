@@ -3,10 +3,10 @@
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "DRUID", level = 60, faction = "Horde", name = "Tani", surname = "Côt" }
 WFO_DB = { usageMode = "guild", mainsManual = { ["Les Forever@Hurlesang"] = true }, mains = { ["Les Forever@Hurlesang"] = "Autre Perso" } }
-ns = LoadAddon("WowForeverOptimizer")
+ns = LoadAddon("FORGEVER")
 local TREE = 3
 ns.TraitTrees = function() local t = {} for i = 1, 3 do t[i] = { tab = i, spent = (i == TREE) and 40 or 5 } end return t end
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 local function talents(tree) TREE = tree; ns:InvalidateCaches("profil"); ns._detected = nil end

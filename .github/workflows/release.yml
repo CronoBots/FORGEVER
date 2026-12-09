@@ -1,5 +1,5 @@
 # Publication automatique sur CurseForge (et en release GitHub), sans aucun geste manuel :
-# - dès qu'un commit sur main change « ## Version » dans WowForeverOptimizer.toc, l'étiquette vX.Y.Z est créée ici
+# - dès qu'un commit sur main change « ## Version » dans FORGEVER.toc, l'étiquette vX.Y.Z est créée ici
 #   puis le zip est construit et envoyé ;
 # - une étiquette « v* » poussée à la main (ou créée dans Releases) publie aussi.
 # Verrou : rien n'est publié tant que la variable du dépôt CF_PUBLISH ne vaut pas « true »
@@ -10,7 +10,7 @@ name: Publication CurseForge
 on:
   push:
     branches: [main]
-    paths: ["WowForeverOptimizer/WowForeverOptimizer.toc"]
+    paths: ["FORGEVER/FORGEVER.toc"]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -36,7 +36,7 @@ jobs:
           CF_PUBLISH_SECRET: ${{ secrets.CF_PUBLISH }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          v=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' WowForeverOptimizer/WowForeverOptimizer.toc | tr -d '\r')
+          v=$(sed -n 's/^## Version: *\([0-9][0-9.]*\).*/\1/p' FORGEVER/FORGEVER.toc | tr -d '\r')
           if [ -z "$v" ]; then echo "Version introuvable dans le .toc"; exit 1; fi
           # Un seul dossier depuis 3.9.4 : l'étiquette poussée à la main doit annoncer la version du .toc
           if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "$v" ]; then

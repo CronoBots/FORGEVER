@@ -8,7 +8,7 @@ va dans General › Summary.
 
 Règles CurseForge (Moderation Policies) : nom en anglais, sans le nom du jeu ni numéro de version ; résumé d'une
 phrase, différent de la description ; anglais d'abord, puis les autres langues. Nom « FORGEVER », adresse `forgever`
-(avant le 09/12/2026 : « Forever Optimizer », `forever-optimizer`). Le dossier `WowForeverOptimizer` ne change pas.
+(avant le 09/12/2026 : « Forever Optimizer », `forever-optimizer`). Dossier `FORGEVER` depuis 3.9.5 (avant : `WowForeverOptimizer`, gardé vide dans le paquet pour reprendre la sauvegarde).
 Recherche « forgever » sur CurseForge : la famille « ForeverForge » remonte en premier (noms proches).
 
 ## Résumé (Summary, une phrase, 256 caractères au plus)
@@ -37,7 +37,7 @@ FORGEVER reads your character and shows what to do next: which item is an upgrad
 
 ## Getting started
 
-1. Install it with the CurseForge app, or extract the `WowForeverOptimizer` folder into `Interface\AddOns`.
+1. Install it with the CurseForge app, or extract the zip's folders into `Interface\AddOns`.
 2. In game, click the minimap button or type `/wfo` (or `/forgever`).
 3. On first launch, choose what to load: **All**, **My character** or **Guild only**. Change it any time in **Settings › Modules**; a part that is off does not run at all.
 4. The interface follows your game language (English or French). Change it in **Settings › Language**.
@@ -146,7 +146,7 @@ FORGEVER lit ton personnage et te montre quoi faire ensuite : quel objet est une
 
 ## Pour commencer
 
-1. Installe-le avec l'application CurseForge, ou extrais le dossier `WowForeverOptimizer` dans `Interface\AddOns`.
+1. Installe-le avec l'application CurseForge, ou extrais les dossiers du zip dans `Interface\AddOns`.
 2. En jeu, clique sur le bouton de la minicarte ou tape `/wfo` (ou `/forgever`).
 3. Au premier lancement, choisis ce qui se charge : **Tout**, **Mon personnage** ou **Guilde seulement**. Modifiable à tout moment dans **Réglages › Modules** ; une partie coupée ne tourne pas du tout.
 4. L'interface suit la langue de ton jeu (français ou anglais) ; modifiable dans **Réglages › Langue**.

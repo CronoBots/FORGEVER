@@ -18,8 +18,8 @@ local NAMES = {
 }
 C_Spell = { GetSpellName = function(id) return NAMES[id] end, GetSpellTexture = function() return nil end }
 
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local cat = ns._RecipeCategory
 check("fonction de classement présente", type(cat) == "function")
 
@@ -55,8 +55,8 @@ check("groupes : Arme à deux mains, Poignets, Mains, Main gauche, Pieds, Dos, T
 
 -- 6) Anglais
 EVENT_FRAMES, WFO_DB = {}, { lang = "en", langV2 = true }
-local en = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local en = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 check("anglais : noms des groupes", en.Tr("Arme à deux mains") == "Two-Hand" and en.Tr("Main gauche") == "Off Hand" and en.Tr("Arme") == "Weapon"
   and en.Tr("Poignets") == "Wrist" and en.Tr("Arme à distance") == "Ranged")
 

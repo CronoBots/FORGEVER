@@ -25,7 +25,7 @@ local plain = " " .. body:gsub('"[^"]*"', ""):gsub("\n", " ") .. " "
 for _, w in ipairs(FR) do if plain:find(w, 1, true) then left[#left + 1] = w end end
 check("section anglaise sans mots français (hors citations) : " .. table.concat(left, ","), #left == 0)
 -- La version du .toc a aussi sa section (publiée telle quelle si elle est la dernière)
-local toc = read("WowForeverOptimizer/WowForeverOptimizer.toc") or ""
+local toc = read("FORGEVER/FORGEVER.toc") or ""
 local tv = toc:match("## Version: *([%d%.]+)")
 check("version du .toc (" .. tostring(tv) .. ") dans le journal français", fr and fr:find("\n## " .. (tv or "?"):gsub("%.", "%%.") .. "\n") ~= nil)
 check("version du .toc (" .. tostring(tv) .. ") dans le journal anglais", en and en:find("\n## " .. (tv or "?"):gsub("%.", "%%.") .. "\n") ~= nil)

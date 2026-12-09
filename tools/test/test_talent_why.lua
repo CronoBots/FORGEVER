@@ -1,8 +1,8 @@
 -- Explications des talents : autant de textes que de rangs max pour chaque arbre, et aucune explication
 -- quand l'arbre du jeu ne correspond pas exactement (rangs max dans l'ordre)
 local ns = {}
-local f = assert(loadfile("WowForeverOptimizer/TalentBuildsData.lua"))
-f("WowForeverOptimizer", ns)
+local f = assert(loadfile("FORGEVER/TalentBuildsData.lua"))
+f("FORGEVER", ns)
 local ok = true
 for cls, trees in pairs(ns.TALENT_WHY) do
   for ti, list in ipairs(trees) do

@@ -2,7 +2,7 @@
 
 Compare le rang donné par l'addon aux pièces des sets « meilleur équipement » simulés par WoWSims Forever.
 
-1. `python3 tools/gen_bis.py <wowsims-forever>` régénère `WowForeverOptimizer/BisData.lua`.
+1. `python3 tools/gen_bis.py <wowsims-forever>` régénère `FORGEVER/BisData.lua`.
 2. Pour chaque classe : `CLS=HUNTER python3 tools/test/runlua.py tools/rank_check/rank.lua`
    (colonnes : profil, set, emplacement, objet, base, rang, total).
 

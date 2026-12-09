@@ -1,8 +1,8 @@
 -- Temps de recharge : départ « dans le futur » (horloge du jeu qui a fait le tour) corrigé, valeurs aberrantes ignorées
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local T = 1000
 GetTime = function() return T end
 local f = ns._CooldownRemaining

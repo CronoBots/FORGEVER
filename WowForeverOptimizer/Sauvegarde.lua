@@ -1,0 +1,5 @@
+-- Ancien dossier de FORGEVER : jusqu'à 3.9.4 l'addon s'appelait WowForeverOptimizer, et le jeu range la sauvegarde d'un
+-- addon sous le nom de son dossier (WTF\Account\<compte>\SavedVariables\WowForeverOptimizer.lua).
+-- Ce dossier ne contient aucun code : il déclare seulement l'ancienne sauvegarde (WFO_DB). Il est « chargé à la demande »,
+-- donc jamais au démarrage ; FORGEVER le charge une seule fois, à la première connexion sous son nouveau nom (pas encore
+-- de FORGEVER.lua), pour reprendre tous tes réglages et données (FORGEVER/Core.lua, ns:LoadOldSave).

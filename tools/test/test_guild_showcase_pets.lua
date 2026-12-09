@@ -36,8 +36,8 @@ MockFrame.SetSize = function(self, w, h) rawset(self, "_w", w); rawset(self, "_h
 MockFrame.SetFrameLevel = function(self, l) rawset(self, "_lvl", l) end
 MockFrame.GetFrameLevel = function(self) return rawget(self, "_lvl") or 1 end
 
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 
 -- 1. Apparence de ton familier : lue à l'écurie, gardée, envoyée dans ta fiche
 FireEvent("UNIT_PET", "player"); RunTimers()

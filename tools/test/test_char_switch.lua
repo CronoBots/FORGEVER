@@ -24,8 +24,8 @@ local function login(p)
   GetRealmName = function() return "" end
   GetNormalizedRealmName = function() return "" end
   UnitGUID = function(u) if u == "player" then return p.guid end return nil end
-  local n = LoadAddon("WowForeverOptimizer")
-  FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+  local n = LoadAddon("FORGEVER")
+  FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
   return n
 end
 local DK, ZK = "Drakotan Hurlesang-", "Zork Ombrelune-"

@@ -58,7 +58,7 @@ ns.RefreshHubItems = realRefresh
 check("sous-titre de la page Équipement court (une ligne)", #hub.pageSub:GetText() <= 110)
 local navOk = false
 for _, b in ipairs(hub.navButtons or {}) do if b.text and b.text:GetText() == "Objets à venir" then navOk = true end end
-local src = io.open("WowForeverOptimizer/Hub.lua"):read("a")
+local src = io.open("FORGEVER/Hub.lua"):read("a")
 check("menu : « Objets à venir » (plus « Prochaines mises à… » coupé)", navOk or src:find('{ "upcoming", "Objets à venir"', 1, true) ~= nil)
 -- Colonnes de pièces sur toute la hauteur : la dernière sur la même ligne que les armes
 local a = hub.armory

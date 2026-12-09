@@ -49,8 +49,8 @@ MockFrame.SetPoint = function(self, point, a, b, c, d)
   return self
 end
 
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 
 -- 1) Sets proposés, vérifiés sur toute la base
 local sets = ns.TransmogSets()
@@ -347,8 +347,8 @@ PLAYER.faction = "Horde"; ns._player = nil; ns.InvalidateTransmog()
 
 -- 8) Anglais
 EVENT_FRAMES, WFO_DB = {}, { lang = "en", langV2 = true }
-local en = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local en = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 check("anglais : textes de la page", en.LANG == "en" and en.Tr("Set seul") == "Set only" and en.Tr("Avec mon équipement") == "With my gear"
   and en.Tr("À collecter") == "To collect" and en.Tr("Rechercher un set") == "Search a set"
   and en.Tr("1 / 2 apparences collectées") == "1 / 2 appearances collected" and en.Tr("Set n° 186") == "Set no. 186")

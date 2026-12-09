@@ -1,71 +1,12 @@
 ## Interface: 16001
-## Title: |cff33ccffFORGEVER|r
-## Notes: Gear upgrades, talents, dungeons, professions and a guild space for WoW Forever. Interface in French or English, following your game language.
-## Notes-frFR: Améliorations d'équipement, talents, donjons, métiers et espace guilde pour WoW Forever. Interface en français ou en anglais, selon la langue du jeu.
+## Title: |cff33ccffFORGEVER|r |cff8a8f99· old save|r
+## Title-frFR: |cff33ccffFORGEVER|r |cff8a8f99· ancienne sauvegarde|r
+## Notes: Old FORGEVER folder (WowForeverOptimizer before 3.9.5). No code: FORGEVER loads it once, on your first login, to take back your settings and data.
+## Notes-frFR: Ancien dossier de FORGEVER (WowForeverOptimizer avant 3.9.5). Sans code : FORGEVER le charge une fois, à ta première connexion, pour reprendre tes réglages et tes données.
 ## Author: Vincent
 ## Version: 3.9.4
+## LoadOnDemand: 1
 ## SavedVariables: WFO_DB
-## IconTexture: Interface\AddOns\WowForeverOptimizer\Media\logo
-## AddonCompartmentFunc: WFO_OnCompartmentClick
 ## X-License: GPL-3.0-or-later
-## X-Curse-Project-ID: 1856932
 
-Data.lua
-SetsData.lua
-LooksData.lua
-ItemsData.lua
-BisData.lua
-BisConsensus.lua
-InstQuestsData.lua
-RepReqsData.lua
-NpcNamesFR.lua
-Locale.lua
-QuestNames.lua
-Core.lua
-Items.lua
-Enchants.lua
-Optimizer.lua
-Extras.lua
-Guide.lua
-Instances.lua
-Bags.lua
-GuildBank.lua
-Auction.lua
-Guild.lua
-GuildAH.lua
-GuildTasks.lua
-GuildErrors.lua
-TrainerData.lua
-Trainer.lua
-RecipesData.lua
-TrainersData.lua
-Professions.lua
-Crafting.lua
-Cooldowns.lua
-Talents.lua
-TalentBuilds.lua
-TalentBuildsData.lua
-Mana.lua
-Pet.lua
-Pvp.lua
-Options.lua
-Usage.lua
-UpdateNotes.lua
-WhatsNew.lua
-ApiList.lua
-Minimap.lua
-Hub.lua
-Export.lua
-Modules.lua
-Tooltip.lua
-Overlays.lua
-AHTab.lua
-UI.lua
-HubBank.lua
-HubPerso.lua
-DungeonWindow.lua
-Transmog.lua
-HubGuilde.lua
-GuildMap.lua
-HubGuildeMap.lua
-Main.lua
+Sauvegarde.lua

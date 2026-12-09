@@ -13,8 +13,8 @@ for _, b in ipairs(BIS) do local c = b[1]:match("^(%u+)_"); byClass[c] = byClass
 local total, first, pairs1, other = 0, 0, 0, 0
 for cls, list in pairs(byClass) do
   PLAYER = { class = cls, level = 60, faction = "Horde", name = "Test" }
-  local ns = LoadAddon("WowForeverOptimizer")
-  FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+  local ns = LoadAddon("FORGEVER")
+  FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
   for _, b in ipairs(list) do
     if ns.DBItem(b[4]) and not (ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[b[1]]) then
       local ok, r, _, _, _, pair = pcall(ns.SlotRank, ns, "wfo:" .. b[4], b[1])

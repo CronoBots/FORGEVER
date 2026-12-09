@@ -2,8 +2,8 @@
 -- Fiches reçues (même d'anciennes versions) et autres personnages : rôle d'après leur MS.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "PALADIN", level = 60, faction = "Horde", name = "Lumina" }
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 

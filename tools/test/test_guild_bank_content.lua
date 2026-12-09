@@ -1,8 +1,8 @@
 -- Banque de guilde : « Contenu » par défaut, rangé par catégorie puis par nom
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 local CLS = { [13444] = { 0, "Potion" }, [2589] = { 7, "Tissu" }, [14047] = { 7, "Tissu" }, [12345] = { 4, "Plaques" } }

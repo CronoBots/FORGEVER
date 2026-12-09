@@ -10,8 +10,8 @@ local INLOG = { [6582] = true }
 C_QuestLog.IsQuestFlaggedCompleted = function(id) return DONE[id] or false end
 C_QuestLog.IsOnQuest = function(id) return INLOG[id] or false end
 function GetItemCount() return 0 end
-local ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end

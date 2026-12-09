@@ -21,8 +21,8 @@ TooltipDataProcessor.AddTooltipPostCall = function(kind, fn)
   if kind == Enum.TooltipDataType.Unit then UNIT_POSTCALL = fn end
 end
 
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 -- Équipement de niveau ~40 : les objets des PNJ de haut niveau sont des améliorations
 local want = { [1]="INVTYPE_HEAD",[2]="INVTYPE_NECK",[3]="INVTYPE_SHOULDER",[15]="INVTYPE_CLOAK",[5]="INVTYPE_CHEST",[9]="INVTYPE_WRIST",[10]="INVTYPE_HAND",[6]="INVTYPE_WAIST",[7]="INVTYPE_LEGS",[8]="INVTYPE_FEET",[11]="INVTYPE_FINGER",[12]="INVTYPE_FINGER",[13]="INVTYPE_TRINKET",[14]="INVTYPE_TRINKET",[16]="INVTYPE_2HWEAPON",[18]="INVTYPE_RANGEDRIGHT" }
 local ids, used = {}, {}

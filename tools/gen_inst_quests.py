@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère WowForeverOptimizer/InstQuestsData.lua : quêtes de chaque donjon et raid (QuestieDB Forever, GPL-3).
+"""Génère FORGEVER/InstQuestsData.lua : quêtes de chaque donjon et raid (QuestieDB Forever, GPL-3).
 Usage : python3 tools/gen_inst_quests.py <QuestieDB>"""
 import re, sys, os
 
@@ -51,10 +51,10 @@ Q = rows(os.path.join(root, 'data/Forever/foreverQuestDB.lua'))
 N = rows(os.path.join(root, 'data/Forever/foreverNpcDB.lua'))
 QF = rows(os.path.join(root, 'l10n/Forever/lookupQuests/frFR.lua'))
 NF = rows(os.path.join(root, 'l10n/Forever/lookupNpcs/frFR.lua'))
-src = open('WowForeverOptimizer/Instances.lua', encoding='utf-8').read()
+src = open('FORGEVER/Instances.lua', encoding='utf-8').read()
 blk = src[src.index('ns.INSTANCE_INFO = {'):]; blk = blk[:blk.index('\n}')]
 zids = [int(x) for x in re.findall(r'\[(\d+)\] = \{', blk)]
-items = open('WowForeverOptimizer/ItemsData.lua', encoding='utf-8').read()
+items = open('FORGEVER/ItemsData.lua', encoding='utf-8').read()
 rewardQ = {}  # quêtes données comme source d'objets : q:zone:quête
 for z, q in re.findall(r'q:(\d+):(\d+)', items): rewardQ.setdefault(int(z), set()).add(int(q))
 
@@ -161,5 +161,5 @@ for zz in sorted(out):
         lines.append(f'    "{rec}",'); total += 1
     lines.append('  },')
 lines.append('}')
-open('WowForeverOptimizer/InstQuestsData.lua', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+open('FORGEVER/InstQuestsData.lua', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
 print(len(out), 'instances,', total, 'quêtes')

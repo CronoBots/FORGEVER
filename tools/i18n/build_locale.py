@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Construit WowForeverOptimizer/Locale.lua à partir de tools/i18n/en.json (français → anglais officiel).
+"""Construit FORGEVER/Locale.lua à partir de tools/i18n/en.json (français → anglais officiel).
 
 Ajouter une traduction : une ligne "expression française": "English" dans en.json, puis relancer ce script.
 --missing : liste les expressions des fichiers de l'addon qui n'ont pas encore de traduction."""
@@ -16,7 +16,7 @@ if '--missing' in sys.argv:
     lit = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
     spec = re.compile(r'%[-+ #0]*\d*(?:\.\d+)?[sdifgx]|%%|\\n|\|c[0-9a-fA-F]{8}|\|r|\|T[^|]*\|t')
     miss = {}
-    for f in glob.glob(os.path.join(ROOT, 'WowForeverOptimizer*/*.lua')):
+    for f in glob.glob(os.path.join(ROOT, 'FORGEVER*/*.lua')):
         if os.path.basename(f) in DATA: continue
         for ln, line in enumerate(open(f, encoding='utf-8'), 1):
             code = line.split('--')[0] if '"' not in line.split('--')[0][-1:] else line
@@ -39,5 +39,5 @@ for k in sorted(d):
     if len(re.findall(r'[A-Za-zÀ-ÿ]', k)) < 2 or k == d[k]: continue
     out.append(f"  [{q(k)}] = {q(d[k])},")
 out.append("} }")
-open(os.path.join(ROOT, 'WowForeverOptimizer/Locale.lua'), 'w', encoding='utf-8').write("\n".join(out) + "\n")
+open(os.path.join(ROOT, 'FORGEVER/Locale.lua'), 'w', encoding='utf-8').write("\n".join(out) + "\n")
 print(f"{len(out) - 7} expressions")

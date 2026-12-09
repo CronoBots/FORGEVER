@@ -39,8 +39,8 @@ ItemUtil = { CreateItemTransmogInfo = function(a, s, i)
     ConfigureSecondaryForMainHand = function(self, artifact) self.secondaryAppearanceID = artifact and 0 or -1 end }
 end }
 
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 
 -- 1. Lecture à la connexion
 FireEvent("PLAYER_ENTERING_WORLD", true, false); RunTimers()

@@ -6,7 +6,7 @@ time = function(t) return t and os.time(t) or T0 end
 date = function(f, t) return os.date(f, t or T0) end
 
 -- Liste lue dans le fichier : ce que le jeu chargera
-local src = io.open("WowForeverOptimizer/Enchants.lua"):read("a")
+local src = io.open("FORGEVER/Enchants.lua"):read("a")
 local block = src:match("%-%- DÉBUT NOT_IN_GAME\n(.-)%-%- FIN NOT_IN_GAME\n")
 assert(block, "repères NOT_IN_GAME présents")
 local absent, n = {}, 0
@@ -32,8 +32,8 @@ local WEAP = { [16] = { 13361, 13937 }, [17] = { 13361, 12602, 19312 }, [18] = {
 local best, cases = {}, 0
 for _, cls in ipairs(CLASSES) do
   PLAYER = { class = cls, level = 60, faction = "Horde", name = "Test" }
-  local ns = LoadAddon("WowForeverOptimizer")
-  FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+  local ns = LoadAddon("FORGEVER")
+  FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
   for _, e in ipairs(ns.EnchantList()) do
     assert(not absent[e.item or 0], "liste du jeu sans " .. tostring(e.item))
     -- Reliés par le nom : la recette Forever, avec sa source (le sort de l'effet ne la donne pas)

@@ -1,4 +1,4 @@
--- Génère WowForeverOptimizer/RepReqsData.lua : réputation requise pour acheter un objet chez un intendant.
+-- Génère FORGEVER/RepReqsData.lua : réputation requise pour acheter un objet chez un intendant.
 -- Source : données « Armory » de l'addon OneForAll - Forever (Smoergi, GPL-3.0-or-later), tirées de la base
 -- du client WoW Forever (wago.tools). Lancer : OFA=/chemin/Armory.lua python3 tools/test/runlua.py tools/gen_repreqs.lua
 local path = os.getenv("OFA") or "/home/claude/ext/ofa/Armory.lua"
@@ -40,5 +40,5 @@ local out = { "local ADDON, ns = ...", "-- Réputation requise chez l'intendant 
   "ns.REP_REQS = {" }
 for _, r in ipairs(rows) do out[#out + 1] = r end
 out[#out + 1] = "}"
-local f = assert(io.open("WowForeverOptimizer/RepReqsData.lua", "w")); f:write(table.concat(out, "\n") .. "\n"); f:close()
+local f = assert(io.open("FORGEVER/RepReqsData.lua", "w")); f:write(table.concat(out, "\n") .. "\n"); f:close()
 print(n .. " objets avec une réputation requise")

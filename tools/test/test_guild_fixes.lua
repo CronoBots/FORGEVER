@@ -11,8 +11,8 @@ local origAfter = C_Timer.After
 C_Timer.After = function(d, fn) DELAYS[#DELAYS + 1] = d; origAfter(d, fn) end
 table.insert(GUILD_ROSTER, { "Maitre-Hurlesang", "Maître", 0, 60, "", "", "", "", true, 0, "WARRIOR" })
 table.insert(GUILD_ROSTER, { "Usurpateur-Hurlesang", "Membre", 3, 60, "", "", "", "", true, 0, "ROGUE" })
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 
 local fails = 0
 local function check(label, ok)

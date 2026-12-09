@@ -1,8 +1,8 @@
 -- Fenêtre du donjon : instance reconnue, aile choisie (nom d'instance, cible), boss et butin utile, boss vaincus
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "PALADIN", level = 60, faction = "Horde", name = "Test" }
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 local clean = function(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
@@ -13,7 +13,7 @@ GetInstanceInfo = function() return INAME, "party", 1 end
 GetSubZoneText = function() return "" end
 check("module chargé", ns.UpdateDungeonWindow ~= nil)
 -- Le jeu bloque tout addon qui s'abonne au journal de combat : jamais
-local src = io.open("WowForeverOptimizer/DungeonWindow.lua"):read("a")
+local src = io.open("FORGEVER/DungeonWindow.lua"):read("a")
 check("pas d'abonnement au journal de combat", not src:find('"COMBAT_LOG_EVENT', 1, true))
 ns:UpdateDungeonWindow()
 check("hors instance : pas de fenêtre", not (WFODungeonFrame and WFODungeonFrame._shown))
@@ -147,7 +147,7 @@ check("instance suivante : pas rouverte", not WFODungeonFrame._shown)
 ns.Print = print0
 ns.opts.dungeonWindow = true
 -- Noms des boss reçus après coup : jamais de réouverture forcée (Items.lua)
-check("noms des boss reçus : pas de réouverture forcée", not ns.UpdateDungeonWindow or not io.open("WowForeverOptimizer/Items.lua"):read("*a"):find("UpdateDungeonWindow, ns, true", 1, true))
+check("noms des boss reçus : pas de réouverture forcée", not ns.UpdateDungeonWindow or not io.open("FORGEVER/Items.lua"):read("*a"):find("UpdateDungeonWindow, ns, true", 1, true))
 
 -- Sortie
 INSIDE = false; ns:UpdateDungeonWindow()

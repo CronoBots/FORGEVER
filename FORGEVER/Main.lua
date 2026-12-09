@@ -148,6 +148,8 @@ end
 
 f:SetScript("OnEvent", function(self, event, arg1, ...)
   if event == "ADDON_LOADED" and arg1 == ADDON then
+    -- Première connexion sous le nom FORGEVER : reprise de la sauvegarde de l'ancien dossier (Core.lua)
+    ns:LoadOldSave()
     ns:InitDB()
     -- Langue, puis les parties du choix d'utilisation (Mon personnage, Guilde) : avant tout affichage
     ns:ApplyLanguage()
@@ -234,7 +236,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     -- Action réservée au joueur tentée par un addon. Seules les nôtres (base ou modules) nous concernent :
     -- celles des autres addons ne sont ni affichées ni notées (le jeu les signale déjà lui-même).
     local arg2 = ...
-    local mine = type(arg1) == "string" and arg1:find("^WowForeverOptimizer") ~= nil
+    local mine = arg1 == ADDON or (type(arg1) == "string" and arg1:find("^WowForeverOptimizer") ~= nil)
     if ns.db and mine then
       ns.db.blockedOurs = ns.db.blockedOurs or {}
       local k = arg1:gsub("^WowForeverOptimizer_?", "") .. (arg1 == ADDON and "" or " · ") .. tostring(arg2)

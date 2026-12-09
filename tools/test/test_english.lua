@@ -11,8 +11,8 @@ GameTooltip.AddLine = function(_, t) TIPS[#TIPS + 1] = t end
 GameTooltip.AddDoubleLine = function(_, a, b) TIPS[#TIPS + 1] = a; TIPS[#TIPS + 1] = b end
 GameTooltip.SetText = function(_, t) TIPS[#TIPS + 1] = t end
 WFO_DB = { lang = "en" }
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 check("langue : anglais", ns.LANG == "en")

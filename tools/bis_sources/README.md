@@ -1,6 +1,6 @@
 # Listes « meilleur équipement d'avant raid » des guides
 
-Ces fichiers servent à `tools/gen_consensus.py`, qui écrit `WowForeverOptimizer/BisConsensus.lua` : le classement
+Ces fichiers servent à `tools/gen_consensus.py`, qui écrit `FORGEVER/BisConsensus.lua` : le classement
 des objets des 28 spés que traitent les guides. Dans chaque emplacement, l'objet que le plus grand nombre de sources
 met en premier passe en tête (les deux premiers pour les anneaux et les bijoux) ; à égalité, celui que le plus de
 sources citent, puis le mieux placé dans leurs listes ; ex aequo parfaits : poids de stats de la spé, dans le jeu.
@@ -11,7 +11,7 @@ mêlée…) gardent la simulation WoWSims (`BisData.lua`, `tools/gen_bis.py`).
 
 | Source | Fichier | Pages |
 |---|---|---|
-| WoWSims Forever (simulation) | `WowForeverOptimizer/BisData.lua` | https://github.com/wowsims/forever (ui/specs/*/gear_sets) |
+| WoWSims Forever (simulation) | `FORGEVER/BisData.lua` | https://github.com/wowsims/forever (ui/specs/*/gear_sets) |
 | Icy Veins | `icy-veins.json` | https://www.icy-veins.com/wow-forever/ |
 | Wowhead | `wowhead.json` | https://www.wowhead.com/forever/guide/classes/ (pages bis-gear) |
 | Method | `method.json` | https://www.method.gg/wow-forever/class-guides |

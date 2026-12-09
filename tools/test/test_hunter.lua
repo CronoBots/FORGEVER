@@ -1,6 +1,6 @@
 dofile("tools/test/wowmock.lua")
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer")
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER")
 FireEvent("PLAYER_LOGIN")
 RunTimers()
 -- Équipement : pour chaque emplacement, un objet portable de niveau requis ~40 (dans la base)

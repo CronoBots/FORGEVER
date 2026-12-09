@@ -36,7 +36,7 @@ function ns:ReportPendingErrors()
   local cut = (time and time() or 0) - 7 * 86400
   for msg, e in pairs(self.db.errLog or {}) do
     if type(e) == "table" and (e.t or 0) > cut then
-      local where = type(e.stack) == "string" and e.stack:match("(WowForeverOptimizer[^%]\n]*%.lua%]?:%d+)") or ""
+      local where = ns.OurFileLine and ns.OurFileLine(e.stack) or ""
       self:ReportError("E", msg, msg, where)
     end
   end

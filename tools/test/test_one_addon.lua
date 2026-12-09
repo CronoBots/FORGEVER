@@ -1,4 +1,4 @@
--- Un seul addon (3.9.4) : « Mon personnage », « Guilde » et les textes anglais sont dans le dossier WowForeverOptimizer.
+-- Un seul addon (3.9.4) : « Mon personnage », « Guilde » et les textes anglais sont dans le dossier FORGEVER.
 --  - le .toc charge tous les fichiers du dossier, textes anglais avant Core.lua, sans dépendance à un autre dossier ;
 --  - la partie que le choix d'utilisation ne comprend pas ne tourne pas du tout (Guilde seulement : rien de
 --    « Mon personnage » ; Mon personnage : rien de la guilde) ; une erreur dans une partie n'arrête pas les autres ;
@@ -17,22 +17,22 @@ local function boot(db, locale, installed, enabled, before)
   EVENT_FRAMES, CHAT, ADDON_STATE = {}, {}, {}
   WFO_DB = db
   GetLocale = locale and function() return locale end or REAL_LOCALE
-  INSTALLED_ADDONS = installed or { WowForeverOptimizer = true }
+  INSTALLED_ADDONS = installed or { FORGEVER = true }
   ENABLED_ADDONS = enabled
-  local n = LoadAddon("WowForeverOptimizer")
+  local n = LoadAddon("FORGEVER")
   if before then before(n) end
-  FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+  FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
   return n
 end
 
 -- 1) Le dossier et son .toc
 local toc, order = {}, {}
-for line in io.lines("WowForeverOptimizer/WowForeverOptimizer.toc") do
+for line in io.lines("FORGEVER/FORGEVER.toc") do
   if line:match("%.lua$") then toc[line] = true; order[#order + 1] = line end
   check(".toc : aucune dépendance à un autre dossier (" .. line .. ")", not line:match("^## *%a*Dep"))
 end
 local win = package.config:sub(1, 1) == "\\"
-local p = io.popen(win and 'dir /b "WowForeverOptimizer\\*.lua"' or "ls WowForeverOptimizer")
+local p = io.popen(win and 'dir /b "FORGEVER\\*.lua"' or "ls FORGEVER")
 local missing, n = {}, 0
 for f in p:lines() do
   f = f:gsub("\r", "")
@@ -53,7 +53,7 @@ if d then d:close() end
 -- Les anciens dossiers encore installés cherchent WFO_NS pour s'accrocher : l'addon ne le crée plus
 local bad = {}
 for _, f in ipairs(order) do
-  for l in io.lines("WowForeverOptimizer/" .. f) do
+  for l in io.lines("FORGEVER/" .. f) do
     if l:gsub("%-%-.*$", ""):find("WFO_NS%s*=") then bad[#bad + 1] = f end
   end
 end
@@ -132,22 +132,22 @@ check("retour à Automatique (client français, interface déjà en français) :
 ns:SetLanguageChoice("fr")
 check("Français choisi sur un client français : enregistré, rien à recharger", WFO_DB.lang == "fr" and LAST_POPUP == nil)
 -- Plus d'aide « coche le module English » dans les réglages
-local src = io.open("WowForeverOptimizer/Hub.lua"):read("a")
+local src = io.open("FORGEVER/Hub.lua"):read("a")
 check("plus de renvoi au module « Forever Optimizer · English »", not src:find("Forever Optimizer · English", 1, true))
 
 -- 8) Anciens dossiers restés dans Interface\AddOns
-local OLD = { WowForeverOptimizer = true, WowForeverOptimizer_Perso = true, WowForeverOptimizer_Guilde = true, WowForeverOptimizer_English = true }
+local OLD = { FORGEVER = true, WowForeverOptimizer_Perso = true, WowForeverOptimizer_Guilde = true, WowForeverOptimizer_English = true }
 ns = boot({ usageV2 = true }, nil, OLD, { WowForeverOptimizer_Perso = true, WowForeverOptimizer_Guilde = true })
 local s = ADDON_STATE
 check("anciens dossiers désactivés pour tous les personnages",
   s.WowForeverOptimizer_Perso and s.WowForeverOptimizer_Perso.on == false and s.WowForeverOptimizer_Perso.char == nil
   and s.WowForeverOptimizer_Guilde and s.WowForeverOptimizer_Guilde.on == false
-  and s.WowForeverOptimizer_English and s.WowForeverOptimizer_English.on == false and s.WowForeverOptimizer == nil)
+  and s.WowForeverOptimizer_English and s.WowForeverOptimizer_English.on == false and s.FORGEVER == nil)
 check("un message : tout est dans un seul addon, anciens dossiers à supprimer", has(CHAT, "Tout est maintenant dans un seul addon"))
 check("ancien réglage « usageV2 » retiré", WFO_DB.usageV2 == nil)
 ns = boot(WFO_DB, nil, OLD)
 check("connexion suivante : plus de message", not has(CHAT, "Tout est maintenant dans un seul addon"))
-ns = boot({}, nil, { WowForeverOptimizer = true })
+ns = boot({}, nil, { FORGEVER = true })
 check("anciens dossiers absents : rien à faire, aucun message",
   next(ADDON_STATE) == nil and not has(CHAT, "Tout est maintenant dans un seul addon"))
 

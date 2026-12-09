@@ -2,8 +2,8 @@
 -- En jeu (3.9.1) : « Hub.lua:1853: attempt to index local 'prevB' (a nil value) » en ouvrant Guilde › Classes :
 -- la page posait le bouton n° 4 (« Rôle : tous ») avant les n° 2 et 3, jamais créés à la première ouverture.
 dofile("tools/test/wowmock.lua")
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 
 -- Ancrages notés (le banc de test ne place rien)
 function MockFrame:SetPoint(p, rel, ...) local t = rawget(self, "_pts") or {}; rawset(self, "_pts", t); t[#t + 1] = { p, rel, ... }; return self end

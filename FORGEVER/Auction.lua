@@ -405,7 +405,7 @@ function ns:AHPrice(id)
   if price then return price end
   -- Prix connus d'Auctionator s'il est installé
   if Auctionator and Auctionator.API and Auctionator.API.v1 and Auctionator.API.v1.GetAuctionPriceByItemID then
-    local ok, v = pcall(Auctionator.API.v1.GetAuctionPriceByItemID, "WowForeverOptimizer", id)
+    local ok, v = pcall(Auctionator.API.v1.GetAuctionPriceByItemID, ADDON, id)
     if ok and type(v) == "number" and v > 0 then return v end
   end
 end

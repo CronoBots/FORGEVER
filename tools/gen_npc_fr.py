@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Génère WowForeverOptimizer/NpcNamesFR.lua : noms français des PNJ de ns.ITEMS_NPC.
+"""Génère FORGEVER/NpcNamesFR.lua : noms français des PNJ de ns.ITEMS_NPC.
 Usage : python3 tools/gen_npc_fr.py <QuestieDB>/l10n/Forever/lookupNpcs/frFR.lua"""
 import re, sys
-src = open('WowForeverOptimizer/ItemsData.lua', encoding='utf-8').read()
+src = open('FORGEVER/ItemsData.lua', encoding='utf-8').read()
 blk = src[src.index('ns.ITEMS_NPC = {'):]
 blk = blk[:blk.index('\n}')]
 ids = sorted(int(x) for x in re.findall(r'\[(\d+)\] =', blk))
@@ -16,5 +16,5 @@ hdr = '''local ADDON, ns = ...
 if not (GetLocale and GetLocale() == "frFR") then return end
 ns.ITEMS_NPC_FR = {
 '''
-open('WowForeverOptimizer/NpcNamesFR.lua', 'w', encoding='utf-8').write(hdr + '\n'.join(out) + '\n}\n')
+open('FORGEVER/NpcNamesFR.lua', 'w', encoding='utf-8').write(hdr + '\n'.join(out) + '\n}\n')
 print(len(ids), len(out))

@@ -12,8 +12,8 @@ table.insert(GUILD_ROSTER, { "Glaras-Hurlesang", "Raiders", 3, 60, "", "", "", "
 table.insert(GUILD_ROSTER, { "Mox-Hurlesang", "Reroll", 4, 20, "", "Tisse-Brume", "", "", true, 0, "WARRIOR" })
 table.insert(GUILD_ROSTER, { "Ana-Hurlesang", "Raiders", 3, 60, "", "", "", "", false, 0, "MAGE" })
 table.insert(GUILD_ROSTER, { "Zed-Hurlesang", "Membre", 3, 60, "", "Orgrimmar", "", "", true, 0, "ROGUE" })
-ns = LoadAddon("WowForeverOptimizer")
-FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local now = time()
 local function P(name, class, lvl, main)
   return "1~P~" .. table.concat({ name, class, "Orc", lvl, "Spé", "D", "60.0", "80", main or "", "000000000",
@@ -60,7 +60,7 @@ check("Zed : « sans l'addon »", zed ~= nil and clean(zed.sub):find("sans l'add
 
 -- Plus de « joueur » dans les libellés visibles de la guilde (commentaires exclus)
 local bad = {}
-for line in io.lines("WowForeverOptimizer/HubGuilde.lua") do
+for line in io.lines("FORGEVER/HubGuilde.lua") do
   local code = line:gsub("%-%-.*$", "")
   for s in code:gmatch('"([^"]*)"') do if s:lower():find("joueur", 1, true) then bad[#bad + 1] = s end end
 end

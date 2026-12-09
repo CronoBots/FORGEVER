@@ -1,7 +1,7 @@
 -- FORGEVER — Guilde : membres, sorties, accès, artisans, recharges, effort de guilde, banque
 -- Pages de la fenêtre principale ; elles utilisent les outils de la fenêtre (Hub.lua) par son environnement
 -- partagé.
-local _, ns = ...
+local ADDON, ns = ...
 -- Partie « Guilde » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("guild", function()
 if not ns.HubEnv then return end
@@ -16,7 +16,7 @@ local LEVEL_BANDS = { { 60, 999, "Niveau 60" }, { 50, 59, "Niveaux 50 à 59" }, 
 local CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 local SORTS = { { "ilvl", "iLvl" }, { "level", "niveau" }, { "rank", "rang" }, { "name", "nom" } }
 -- Logo de l'addon, à côté du nom des membres qui l'ont
-local ADDON_MARK = "Interface\\AddOns\\WowForeverOptimizer\\Media\\logo"
+local ADDON_MARK = "Interface\\AddOns\\" .. ADDON .. "\\Media\\logo"
 -- Case à cocher dans le texte d'un bouton
 local function checkBox(on)
   return on and "|TInterface\\Buttons\\UI-CheckBox-Check:18:18:0:0|t " or "|TInterface\\Buttons\\UI-CheckBox-Up:18:18:0:0|t "
@@ -748,7 +748,7 @@ GUILD_TABS.members = function()
   -- Version la plus récente connue : la tienne, ou plus récente vue chez un membre
   -- (une version plus récente que la tienne ne compte que si au moins deux membres l'ont : une fiche bricolée ne marque pas toute la guilde « pas à jour »)
   local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-  local latest = (meta and meta("WowForeverOptimizer", "Version")) or ""
+  local latest = (meta and meta(ADDON, "Version")) or ""
   local seenVer = {}
   for _, x in pairs(ns:GuildMembers()) do if ns.isStr(x.ver) and x.ver:match("^%d[%d.]*$") then seenVer[x.ver] = (seenVer[x.ver] or 0) + 1 end end
   for v, n in pairs(seenVer) do if n >= 2 and verNewer(v, latest) then latest = v end end

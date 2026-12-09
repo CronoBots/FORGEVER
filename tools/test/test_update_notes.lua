@@ -13,8 +13,8 @@ local function login(db)
   WFO_DB = db
   if WFOUpdateNotesFrame then WFOUpdateNotesFrame:Hide() end
   if WFOWelcomeFrame then WFOWelcomeFrame:Hide() end
-  ns = LoadAddon("WowForeverOptimizer")
-  FireEvent("ADDON_LOADED", "WowForeverOptimizer"); FireEvent("PLAYER_LOGIN"); RunTimers()
+  ns = LoadAddon("FORGEVER")
+  FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
   return ns
 end
 local function shown() return WFOUpdateNotesFrame and WFOUpdateNotesFrame._shown or false end
@@ -62,7 +62,7 @@ ns = login({ usageMode = "all", notesSeen = "3.9.5" })
 check("retour à une version plus ancienne : rien, version notée", not shown() and WFO_DB.notesSeen == "3.9.4")
 
 -- Les notes de la version du .toc sont dans l'addon (elles sont générées depuis les journaux : notes.py lua --check)
-local toc = io.open("WowForeverOptimizer/WowForeverOptimizer.toc"):read("a")
+local toc = io.open("FORGEVER/FORGEVER.toc"):read("a")
 local tv = toc:match("## Version: *([%d%.]+)")
 local has = false
 for _, n in ipairs(ns.UPDATE_NOTES or {}) do if n.v == tv and #(n.fr or {}) > 0 and #(n.en or {}) > 0 then has = true end end
