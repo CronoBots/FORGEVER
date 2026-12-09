@@ -423,6 +423,7 @@ ns.DEFAULT_OPTS = {
   lootSound = true,      -- son avec l'alerte
   portrait3D = true,     -- visage en 3D sur le cadre du personnage, à la place de l'image fixe
   petPortrait3D = true,  -- de même sur le cadre du familier
+  targetPortrait3D = true, -- de même sur les cadres de la cible et de la focalisation
   lootToast = true,      -- objets reçus affichés un instant à l'écran, avec leur prix de revente
   autoEquip = false,     -- équiper tout seul les améliorations déjà liées (hors combat)
   rollAdvice = true,     -- conseil aux jets de dés de butin de groupe

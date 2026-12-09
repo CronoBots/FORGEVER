@@ -2,13 +2,15 @@ local ADDON, ns = ...
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("perso", function()
 
--- Portraits 3D : sur le cadre de ton personnage (option « portrait3D ») et sur celui de ton familier
--- (« petPortrait3D »), le visage en 3D, animé, à la place de l'image fixe. Cadres de Forever (interface Camelot,
--- Blizzard_UnitFrame/Mainline/PlayerFrame.xml et PetFrame.xml) :
+-- Portraits 3D : sur le cadre de ton personnage (option « portrait3D »), de ton familier (« petPortrait3D ») et de ta
+-- cible et ta focalisation (« targetPortrait3D »), le visage en 3D, animé, à la place de l'image fixe. Cadres de
+-- Forever (interface Camelot, Blizzard_UnitFrame/Mainline/PlayerFrame.xml, PetFrame.xml et TargetFrame.xml) :
 --  * joueur : PlayerFrame.PlayerFrameContainer porte l'image ronde (PlayerPortrait, 60 px) puis l'anneau
 --    (FrameTexture) par-dessus ; le modèle se place juste sous ce conteneur ;
 --  * familier : PetFrame porte lui-même l'image ronde (Portrait, 37 px, masque « CircleMask ») et l'anneau
---    (PetFrameTexture, couche BORDER) ; le modèle se place juste sous PetFrame.
+--    (PetFrameTexture, couche BORDER) ; le modèle se place juste sous PetFrame ;
+--  * cible et focalisation : comme le joueur, TargetFrame.TargetFrameContainer porte l'image ronde (Portrait, 58 px,
+--    masque « CircleMask ») puis l'anneau ; une cible hors de vue (trop loin) garde l'image fixe du jeu.
 -- L'anneau passe ainsi devant le modèle. L'image fixe est seulement rendue transparente ; rien d'autre ne change sur
 -- les cadres du jeu (aucune action protégée, aucun clic intercepté : les cadres se cliquent comme avant).
 
@@ -37,7 +39,28 @@ local SPECS = {
       if type(t) == "table" and t.SetAlpha then return f, f, t end
     end },
 }
-local ORDER = { "player", "pet" }
+local function targetParts(name)
+  return function()
+    local f = rawget(_G, name)
+    local c = type(f) == "table" and f.TargetFrameContainer
+    local t = type(c) == "table" and rawget(c, "Portrait")
+    if type(t) == "table" and t.SetAlpha then return f, c, t end
+  end
+end
+SPECS.target = { opt = "targetPortrait3D", unit = "target", size = 58, fit = 0.85, mask = "CircleMask", far = true,
+  parts = targetParts("TargetFrame") }
+SPECS.focus = { opt = "targetPortrait3D", unit = "focus", size = 58, fit = 0.85, mask = "CircleMask", far = true,
+  parts = targetParts("FocusFrame") }
+local ORDER = { "player", "pet", "target", "focus" }
+local BY_UNIT = {}
+for k, s in pairs(SPECS) do BY_UNIT[s.unit] = k end
+
+-- Unité assez proche pour que le jeu en ait le modèle (sinon le modèle resterait vide) ; en cas de doute : oui
+local function inView(unit)
+  if not UnitIsVisible then return true end
+  local ok, v = pcall(function() return UnitIsVisible(unit) and true or false end)
+  return not ok or v
+end
 
 local function build(spec, frame, portrait)
   local w = tonumber(portrait:GetWidth())
@@ -89,6 +112,7 @@ local function update(key, reload)
   if not frame then return end
   -- En véhicule, les cadres montrent une autre unité : images fixes du jeu
   local on = ns:Opt(spec.opt) and not (UnitHasVehicleUI and UnitHasVehicleUI("player"))
+  if on and spec.far and not inView(spec.unit) then on = false end
   local model = spec.model
   if not on then
     if model then model:Hide() end
@@ -117,12 +141,15 @@ function ns:UpdatePortrait3D(reload)
 end
 ns._Portrait3D = function() return SPECS.player.model end   -- pour les tests
 ns._PetPortrait3D = function() return SPECS.pet.model end
+ns._TargetPortrait3D = function() return SPECS.target.model end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "UNIT_PET", "UNIT_MODEL_CHANGED", "UNIT_PORTRAIT_UPDATE",
-  "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE" }) do ev:RegisterEvent(e) end
+  "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED" }) do ev:RegisterEvent(e) end
 ev:SetScript("OnEvent", function(_, event, unit)
   if event == "PLAYER_ENTERING_WORLD" then ns:UpdatePortrait3D(true) return end
+  if event == "PLAYER_TARGET_CHANGED" then pcall(update, "target", true) return end
+  if event == "PLAYER_FOCUS_CHANGED" then pcall(update, "focus", true) return end
   if not ns.isStr(unit) then return end -- valeur secrète : ignorée
   if event == "UNIT_PET" then
     -- Familier appelé, renvoyé ou changé
@@ -130,8 +157,9 @@ ev:SetScript("OnEvent", function(_, event, unit)
   elseif event == "UNIT_ENTERED_VEHICLE" or event == "UNIT_EXITED_VEHICLE" then
     if unit == "player" then ns:UpdatePortrait3D(true) end
   else
-    -- Image mise à jour par le jeu : modèle gardé ; apparence changée : modèle relu
-    local key = (unit == "player" and "player") or (unit == "pet" and "pet") or nil
+    -- Image mise à jour par le jeu (aussi quand une cible lointaine arrive en vue) : modèle gardé, ou remis s'il
+    -- était retiré ; apparence changée : modèle relu
+    local key = BY_UNIT[unit]
     if key then pcall(update, key, event == "UNIT_MODEL_CHANGED") end
   end
 end)

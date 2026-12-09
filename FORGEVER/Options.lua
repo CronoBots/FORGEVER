@@ -36,6 +36,7 @@ local LABELS = {
   { "mapPins", "Membres sur la carte du monde", "Les membres de la guilde en ligne, en points de la couleur de leur classe, sur la carte du jeu (touche M)." },
   { "portrait3D", "Portrait 3D", "Ton visage en 3D, animé, à la place de l'image fixe sur le cadre de ton personnage." },
   { "petPortrait3D", "Portrait 3D du familier", "Le visage de ton familier en 3D, animé, sur son cadre." },
+  { "targetPortrait3D", "Portrait 3D de la cible", "Le visage de ta cible et de ta focalisation en 3D, animé, quand elle est en vue." },
   { "minimap", "Bouton « Mon personnage » sur la minimap", "Icône de ta classe. Clic : ton personnage · clic droit : réglages." },
   { "minimapGuild", "Bouton « Guilde » sur la minimap", "Tabard de guilde. Clic : espace guilde · clic droit : réglages." },
   { "shareErrors", "Envoyer les erreurs au développeur", "Si l'addon rencontre une erreur, un court rapport technique part par le canal caché de la guilde (rien d'autre, rien de visible)." },

@@ -92,5 +92,48 @@ ns.OptionsChanged()
 check("familier remis", pm:IsShown() and rawget(pp, "_a") == 0)
 check("familier : activé par défaut", ns.DEFAULT_OPTS.petPortrait3D == true)
 
+-- Cible (demandé le 09/12/2026) : TargetFrame.TargetFrameContainer porte l'image ronde (58 px) et l'anneau
+local tf = CreateFrame("Button", "TargetFrame", UIParent)
+local tc = CreateFrame("Frame", nil, tf)
+local tp = tc:CreateTexture(nil, "BACKGROUND")
+tf.TargetFrameContainer = tc
+rawset(tc, "Portrait", tp)
+rawset(tc, "GetFrameLevel", function() return 501 end)
+rawset(tp, "SetAlpha", function(self, a) rawset(self, "_a", a) end)
+local visible = true
+local realVisible = UnitIsVisible
+UnitIsVisible = function(u) if u == "target" then return visible end return true end
+ns.opts.targetPortrait3D = true
+FireEvent("PLAYER_TARGET_CHANGED")
+local tm = ns._TargetPortrait3D()
+check("cible : modèle 3D de ta cible", tm and tm:IsShown() and rawget(tm, "_SetUnit") == "target")
+check("cible : sous l'anneau (niveau 500, conteneur au niveau 501)", tm and rawget(tm, "_SetFrameLevel") == 500)
+check("cible : coins sous l'anneau (49 px pour 58), bords fondus", tm and rawget(tm, "_SetSize") == 49 and #tm.fades == 4)
+check("cible : image fixe transparente, clics laissés au cadre", rawget(tp, "_a") == 0 and rawget(tm, "_EnableMouse") == false)
+calls = {}
+FireEvent("PLAYER_TARGET_CHANGED")
+local relu = false
+for _, c in ipairs(calls) do if c == "SetUnit" then relu = true end end
+check("nouvelle cible : modèle relu", relu)
+-- Cible hors de vue (trop loin : le jeu n'a pas son modèle) : image fixe du jeu, puis 3D quand elle revient en vue
+visible = false
+FireEvent("UNIT_PORTRAIT_UPDATE", "target")
+check("cible hors de vue : image fixe du jeu", not tm:IsShown() and rawget(tp, "_a") == 1)
+visible = true
+calls = {}
+FireEvent("UNIT_PORTRAIT_UPDATE", "target")
+relu = false
+for _, c in ipairs(calls) do if c == "SetUnit" then relu = true end end
+check("cible de nouveau en vue : visage 3D remis", tm:IsShown() and rawget(tp, "_a") == 0 and relu)
+-- Réglage à part : cible coupée, ton portrait et celui du familier restent
+ns.opts.targetPortrait3D = false
+ns.OptionsChanged()
+check("cible coupée seule : image fixe, les autres portraits restent en 3D", not tm:IsShown() and rawget(tp, "_a") == 1
+  and m:IsShown() and pm:IsShown())
+ns.opts.targetPortrait3D = true
+ns.OptionsChanged()
+check("cible : activé par défaut, pas de cadre de focalisation : pas d'erreur", ns.DEFAULT_OPTS.targetPortrait3D == true and tm:IsShown())
+UnitIsVisible = realVisible
+
 CreateFrame = realCreate
-if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("OK portraits 3D du personnage et du familier") end
+if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("OK portraits 3D du personnage, du familier et de la cible") end
