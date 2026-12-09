@@ -319,7 +319,7 @@ local HELP = {
   "|cffffd100/wfo guide|r : guide (progression, donjons, raids, quêtes, réputations, métiers et recettes…)",
   "|cffffd100/wfo donjon|r : améliorations du donjon où tu es, boss par boss",
   "|cffffd100/wfo donjons|r : quêtes et butin de chaque donjon et raid · |cffffd100/wfo avenir|r : objets des prochaines mises à jour",
-  "|cffffd100/wfo sacs|r : sacs et banques de tes personnages · |cffffd100/wfo trier|r : trier les sacs",
+  "|cffffd100/wfo sacs|r : sacs et banques de tes personnages",
   "|cffffd100/wfo progression|r, |cffffd100/wfo reputation|r : onglets du guide · |cffffd100/wfo metiers|r : recettes à apprendre",
   "|cffffd100/wfo verif|r : vérifier que le jeu fournit toutes les fonctions utilisées par l'addon",
 }
@@ -354,7 +354,7 @@ local HELP_EN = {
   "|cffffd100/wfo guide|r: guide (progress, dungeons, raids, quests, reputations, professions and recipes…)",
   "|cffffd100/wfo dungeon|r: upgrades in the dungeon you are in, boss by boss",
   "|cffffd100/wfo dungeons|r: quests and loot of every dungeon and raid · |cffffd100/wfo upcoming|r: items from upcoming updates",
-  "|cffffd100/wfo bags|r: bags and banks of your characters · |cffffd100/wfo sort|r: sort the bags",
+  "|cffffd100/wfo bags|r: bags and banks of your characters",
   "|cffffd100/wfo progress|r, |cffffd100/wfo reputation|r: guide tabs · |cffffd100/wfo professions|r: recipes to learn",
   "|cffffd100/wfo check|r: check that the game provides every function the addon uses",
   "|cffffd100/wfo choose|r: choose which parts of the addon to load · |cffffd100/wfo errors|r: addon errors",
@@ -365,7 +365,7 @@ local CMD_EN = {
   upcoming = "avenir", future = "avenir", dungeons = "donjons", dungeon = "donjon", professions = "metiers",
   recipes = "recettes", find = "chercher", sell = "vendre", lock = "verrou", unlock = "verrou", save = "sauver",
   progress = "progression", reputations = "reputation", attunements = "harmo", attunement = "harmo", keys = "harmo",
-  bank = "sacs", errors = "erreurs", sort = "trier", weights = "poids", spec = "profil", profile = "profil",
+  bank = "sacs", errors = "erreurs", weights = "poids", spec = "profil", profile = "profil",
   equip = "equiper", scan = "analyse", link = "lien", trainer = "maitre", tooltip = "infobulle", help = "aide",
   check = "verif",
 }
@@ -548,9 +548,6 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowHub("talents")
   elseif cmd == "familier" or cmd == "pet" then
     ns:ShowHub("pet")
-  elseif cmd == "trier" or cmd == "sort" then
-    if BankFrame and BankFrame:IsShown() then ns:SortBank() end
-    ns:SortBags()
   elseif cmd == "souhaits" or cmd == "wish" then
     ns:ShowHub("wish")
   elseif cmd == "ancien" or cmd == "classic" then

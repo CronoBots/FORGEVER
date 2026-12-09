@@ -2206,6 +2206,8 @@ local function build()
   f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes, f.gOpenT, f.gSpecAll, f.gRole = false, false, false, false, false, {}, false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
   f.ahVendor, f.board, f.ahSlot, f.ahType, f.bankGrid, f.gbTab, f.gbWho = false, false, false, false, false, 1, false
+  -- Sacs et banque : vue (personnages, banque en quadrillage ou en liste, historique), personnage et onglet de sa banque
+  f.bagView, f.pbWho, f.pbTab, f.pbPart, f.bankGridSrc = "chars", false, 1, "deposit", false
   f.talBuild = false
   f.trainerAt, f.trainerN, f.pageCounts = false, 0, false -- compteurs du menu (sorts à apprendre gardés 5 s)
   f.auditToken, f.shots, f.lastShot, f.lastShotT = 0, 0, false, 0

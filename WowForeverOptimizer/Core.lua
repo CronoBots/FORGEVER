@@ -82,7 +82,7 @@ do
   local CMD_FR_EN = { souhaits = "wishlist", sortie = "event", choix = "choose", bienvenue = "choose", avenir = "upcoming",
     donjons = "dungeons", donjon = "dungeon", metiers = "professions", ["métiers"] = "professions", recettes = "recipes",
     chercher = "bis", vendre = "sell", verrou = "lock", sauver = "save", progression = "progress", harmo = "attune",
-    sacs = "bags", erreurs = "errors", trier = "sort", poids = "weights", profil = "spec", equiper = "equip",
+    sacs = "bags", erreurs = "errors", poids = "weights", profil = "spec", equiper = "equip",
     analyse = "scan", lien = "link", maitre = "trainer", ["maître"] = "trainer", infobulle = "tooltip", aide = "help",
     hv = "ah", guilde = "guild", familier = "pet", verif = "check", ["vérif"] = "check" }
   local function wordByte(b) return b and not sepLead(b) and (b >= 128 or (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)) end

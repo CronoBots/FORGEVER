@@ -59,6 +59,7 @@ Tooltip.lua
 Overlays.lua
 AHTab.lua
 UI.lua
+HubBank.lua
 HubPerso.lua
 DungeonWindow.lua
 Transmog.lua

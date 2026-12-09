@@ -89,7 +89,6 @@ GetAddOnEnableState verifier état d'un addon ; C_AddOns.GetAddOnEnableState en 
 GetMerchantItemInfo verifier prix chez un marchand ; C_MerchantFrame.GetItemInfo en premier
 GetLootRollItemLink verifier objet d'un jet de dés ; C_TooltipInfo.GetLootRollItem en secours
 LEARNED_SPELL_IN_TAB verifier sort appris (métiers à jour) ; SKILL_LINES_CHANGED (Forever) aussi enregistré
-PLAYERBANKBAGSLOTS_CHANGED verifier sacs de banque ; PLAYERBANKSLOTS_CHANGED (Forever) aussi enregistré
 
 # JcJ (Forever : rang et points par C_MajorFactions, faction n° 2800, utilisé en premier)
 UnitPVPRank verifier ancien rang JcJ, si C_MajorFactions ne répond pas

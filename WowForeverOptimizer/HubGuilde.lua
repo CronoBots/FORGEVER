@@ -1646,25 +1646,9 @@ GUILD_TABS.me = function()
   return list
 end
 
--- Banque de guilde en quadrillage, comme la fenêtre du jeu (Blizzard_GuildBankUI) : 7 colonnes de 14 cases ; dans
--- une colonne, cases 1 à 7 de haut en bas à gauche, 8 à 14 à droite. Onglets à droite, comme dans le jeu.
-local GB_CELL, GB_VGAP, GB_SUB, GB_GROUP, GB_TOP, GB_TAB = 40, 5, 6, 12, 30, 34
-local GB_W = 7 * (2 * GB_CELL + GB_SUB) + 6 * GB_GROUP
 local BAG_ICON = "Interface\\Icons\\INV_Misc_Bag_10_Blue"
 local BANK_NOT_SEEN = "La banque de guilde n'est pas encore vue : ouvre-la une fois au banquier de guilde."
--- Case (1 à 98) → colonne (1 à 7), côté (0 : gauche, 1 : droite) et ligne (0 à 6)
-local function bankCellPos(slot)
-  local g = math.ceil(slot / 14)
-  local idx = slot - (g - 1) * 14
-  return g, idx > 7 and 1 or 0, (idx - 1) % 7
-end
-ns._BankCellPos = bankCellPos
-local function slotItem(L, slot)
-  local v = L and not L.hidden and L.slots and L.slots[slot]
-  local id, cnt = nil, nil
-  if ns.isStr(v) then id, cnt = v:match("^(%d+):(%d+)$") end
-  return tonumber(id), tonumber(cnt)
-end
+
 -- Dernière mise à jour du contenu : quand et par qui (copie reçue d'un membre, ou lue par toi)
 local function bankSeen(c)
   local by = c.who and ns.ShortName(c.who) or (ns.isStr(c.by) and (ns.ShortName(c.by) .. " (toi)")) or "toi"
@@ -1672,160 +1656,25 @@ local function bankSeen(c)
 end
 ns._BankSeen = bankSeen
 
-local function buildBankGrid()
-  local f = CreateFrame("Frame", nil, hub.body)
-  f:SetPoint("TOPLEFT", 0, LIST_TOP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -16, 0)
-  f.title = text(f, "GameFontNormal", 14, "bold"); f.title:SetPoint("TOPLEFT", 2, -4); f.title:SetWidth(300); f.title:SetWordWrap(false)
-  f.info = text(f, "GameFontHighlightSmall", 11); f.info:SetPoint("TOPRIGHT", f, "TOPLEFT", GB_W, -6); f.info:SetWidth(GB_W - 310)
-  f.info:SetJustifyH("RIGHT"); f.info:SetWordWrap(false)
-  f.msg = text(f, "GameFontHighlight", 12); f.msg:SetPoint("TOPLEFT", 2, -GB_TOP - 8); f.msg:SetWidth(GB_W - 4)
-  f.cells, f.tabs = {}, {}
-  for s = 1, ns.GBANK_SLOTS or 98 do
-    local g, side, row = bankCellPos(s)
-    local c = CreateFrame("Button", nil, f)
-    c:SetSize(GB_CELL, GB_CELL)
-    c:SetPoint("TOPLEFT", (g - 1) * (2 * GB_CELL + GB_SUB + GB_GROUP) + side * (GB_CELL + GB_SUB), -GB_TOP - row * (GB_CELL + GB_VGAP))
-    c.box = box(c, "BACKGROUND", 4)
-    c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetPoint("TOPLEFT", 2, -2); c.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-    c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    c.count = text(c, "GameFontHighlightSmall", 11, "bold"); c.count:SetPoint("BOTTOMRIGHT", -3, 3); c.count:SetWidth(GB_CELL - 4)
-    c.count:SetJustifyH("RIGHT")
-    c:SetScript("OnEnter", function(self)
-      if not self.id then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetHyperlink("item:" .. self.id)
-      if (self.cnt or 1) > 1 then ns.TrAdd(GameTooltip, "Quantité : " .. self.cnt, 1, 1, 1) end
-      ns.TrAdd(GameTooltip, "Maj + clic : lien", 0.5, 0.5, 0.5)
-      GameTooltip:Show()
-    end)
-    c:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    c:SetScript("OnClick", function(self)
-      if self.id and IsModifiedClick and IsModifiedClick("CHATLINK") then
-        local _, _, link = itemName(self.id)
-        linkInChat(link)
-      end
-    end)
-    f.cells[s] = c
-  end
-  for i = 1, 8 do
-    local t = CreateFrame("Button", nil, f)
-    t:SetSize(GB_TAB, GB_TAB)
-    t:SetPoint("TOPLEFT", GB_W + 12, -GB_TOP - (i - 1) * (GB_TAB + 5))
-    t.box = box(t, "BACKGROUND", 5)
-    t.icon = t:CreateTexture(nil, "ARTWORK"); t.icon:SetPoint("TOPLEFT", 3, -3); t.icon:SetPoint("BOTTOMRIGHT", -3, 3)
-    t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    t:SetScript("OnEnter", function(self)
-      if not self.L then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      ns.TrAdd(GameTooltip, self.L.name or "", 1, 1, 1)
-      if self.L.hidden then ns.TrAdd(GameTooltip, "Onglet que le membre qui a ouvert la banque ne peut pas voir", 0.75, 0.75, 0.75, true)
-      elseif self.L.missing then ns.TrAdd(GameTooltip, "Pas encore reçu : il arrive à la prochaine ouverture de la banque", 0.75, 0.75, 0.75, true) end
-      GameTooltip:Show()
-    end)
-    t:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    t:SetScript("OnClick", function(self) hub.gbTab = self.idx; ns:ShowHub("guild") end)
-    f.tabs[i] = t
-  end
-  -- Sous le quadrillage : les derniers mouvements (journal du jeu) et un accès à tout l'historique
-  local y = GB_TOP + 7 * (GB_CELL + GB_VGAP) + 10
-  f.recentTitle = text(f, "GameFontNormal", 13, "bold"); f.recentTitle:SetPoint("TOPLEFT", 2, -y)
-  f.recentTitle:SetWidth(300); f.recentTitle:SetWordWrap(false)
-  f.recent = {}
-  for i = 1, 4 do
-    local l = text(f, "GameFontHighlightSmall", 12); l:SetPoint("TOPLEFT", 2, -y - 4 - i * 19)
-    l:SetWidth(GB_W - 4); l:SetWordWrap(false)
-    f.recent[i] = l
-  end
-  f.more = flatButton(f, "Tout l'historique ›", 140, 24, function() hub.gbView = "log"; resetScroll(); ns:ShowHub("guild") end)
-  f.more:SetPoint("TOPRIGHT", f, "TOPLEFT", GB_W, -y + 4)
-  return f
-end
-
--- Une opération du journal en une ligne : « Aujourd'hui vers 15 h · Drakotan · Dépôt · Potion ×5 »
-local function logLine(e)
-  local day = date("%d/%m/%Y", e.t or 0)
-  local when = (day == date("%d/%m/%Y") and "Aujourd'hui") or (day == date("%d/%m/%Y", time() - 86400) and "Hier")
-    or date("%d/%m", e.t or 0)
-  local dep = e.kind == "deposit" or e.kind == "depositSummary"
-  local what = e.money and ns.MoneyText(e.money) or ((e.item and (itemName(e.item) or ("objet " .. e.item)) or "?") .. " ×" .. (e.qty or 1))
-  local col = (e.kind == "move") and "|cffbfbfbf" or (dep and "|cff4dff66" or "|cffff7373")
-  return "|cff9a9a9a" .. when .. " vers " .. date("%H", e.t or 0) .. " h|r  ·  " .. ns.ShortName(e.who or "?") .. "  ·  "
-    .. col .. (ns.GBANK_KINDS[e.kind] or e.kind or "?") .. "|r  ·  " .. what
-end
-
--- Affiche l'onglet choisi : chaque objet dans sa case ; la recherche estompe les autres
+-- Banque de guilde en quadrillage (HubBank.lua), avec ses messages et son journal
+local GUILD_GRID
 local function showBankGrid(c, q)
-  if not hub.bankGrid then hub.bankGrid = buildBankGrid() end
-  local f, s, a = hub.bankGrid, skin(), accent()
-  for _, r in ipairs(hub.rows) do r:Hide() end
-  hub.free:SetText(""); hub.scroll:Hide()
-  local layout = c.layout or {}
-  local n = math.min(#layout, #f.tabs)
-  hub.gbTab = math.max(1, math.min(hub.gbTab or 1, math.max(1, n)))
-  local L = layout[hub.gbTab]
-  -- Boutons d'onglet seulement s'il y en a plusieurs (un seul onglet : le bouton ressemblait à un objet)
-  for i, t in ipairs(f.tabs) do
-    local T = (n > 1 and i <= n) and layout[i] or nil
-    t.L, t.idx = T, i
-    if T then
-      t.icon:SetTexture(T.icon or BAG_ICON)
-      t.icon:SetDesaturated((T.hidden or T.missing) and true or false)
-      t.box:SetColors(s.panel, i == hub.gbTab and a or s.border)
-      t:Show()
-    else t:Hide() end
-  end
-  local open = L and not L.hidden and not L.missing
-  local used = 0
-  if open then for slot = 1, #f.cells do if slotItem(L, slot) then used = used + 1 end end end
-  f.title:SetText(L and L.name or "Banque de guilde"); f.title:SetTextColor(rgb(a))
-  f.info:SetText((open and (used .. "/" .. #f.cells .. " cases · ") or "") .. ns.MoneyText(c.money or 0))
-  f.info:SetTextColor(rgb(s.muted))
-  local hits = 0
-  for slot, cell in ipairs(f.cells) do
-    local id, cnt = slotItem(open and L or nil, slot)
-    cell.id, cell.cnt = id, cnt
-    if id then
-      local name, quality = itemName(id)
-      local hit = q == "" or (name ~= nil and ns.Fold(name):find(q, 1, true) ~= nil)
-      if hit then hits = hits + 1 end
-      cell.icon:SetTexture(itemIcon(id)); cell.icon:SetAlpha(hit and 1 or 0.15); cell.icon:Show()
-      cell.count:SetText((cnt and cnt > 1) and tostring(cnt) or ""); cell.count:SetAlpha(hit and 1 or 0.3)
-      local qc = quality and quality >= 2 and QCOLOR[quality]
-      cell.box:SetColors(s.panel, (hit and qc) or s.border)
-    else
-      cell.icon:Hide(); cell.count:SetText("")
-      cell.box:SetColors(s.panel, s.border, 0.55)
-    end
-    cell:SetShown(open and true or false)
-  end
-  local msg = ""
-  if not L then msg = "Rangement pas encore connu : il s'affiche dès qu'un membre ouvre la banque de guilde avec la dernière version de l'addon."
-  elseif L.hidden then msg = "Cet onglet n'est pas visible pour le membre qui a ouvert la banque."
-  elseif L.missing then msg = "Contenu de cet onglet pas encore reçu : il arrive à la prochaine ouverture de la banque." end
-  f.msg:SetText(msg); f.msg:SetTextColor(rgb(s.muted))
-  -- Derniers mouvements (tous onglets), du plus récent au plus ancien
-  local log = ns:GBank().log or {}
-  f.recentTitle:SetText("Derniers mouvements"); f.recentTitle:SetTextColor(rgb(a))
-  for i, l in ipairs(f.recent) do
-    local e = log[#log - i + 1]
-    if e then l:SetText(logLine(e)); l:SetTextColor(rgb(s.text or { 1, 1, 1 }))
-    elseif i == 1 then
-      l:SetText(ns:GBank().logT and "Aucun dépôt ni retrait dans le journal de la banque."
-        or "Pas encore lus : ils arrivent à la prochaine ouverture de la banque de guilde (journal du jeu).")
-      l:SetTextColor(rgb(s.muted))
-    else l:SetText("") end
-  end
-  f.more:SetShown(#log > 0)
-  local sb = hub.searchBox
-  if sb and sb.count then
-    sb.count:SetText(q ~= "" and (hits == 0 and "aucun résultat" or (hits .. " résultat" .. (hits > 1 and "s" or ""))) or "")
-  end
-  f:Show()
-end
-
-ns._RefreshBankGrid = function()
-  local c = ns:GBank().contents["Banque de guilde"]
-  if c then showBankGrid(c, hub.query and ns.Fold(hub.query) or "") end
+  GUILD_GRID = GUILD_GRID or {
+    title = "Banque de guilde", tabKey = "gbTab",
+    notSeen = "Rangement pas encore connu : il s'affiche dès qu'un membre ouvre la banque de guilde avec la dernière version de l'addon.",
+    hidden = "Cet onglet n'est pas visible pour le membre qui a ouvert la banque.",
+    missing = "Contenu de cet onglet pas encore reçu : il arrive à la prochaine ouverture de la banque.",
+    onMore = function() hub.gbView = "log"; resetScroll(); ns:ShowHub("guild") end,
+    refresh = function()
+      local c2 = ns:GBank().contents["Banque de guilde"]
+      if c2 then showBankGrid(c2, hub.query and ns.Fold(hub.query) or "") end
+    end,
+  }
+  local b = ns:GBank()
+  GUILD_GRID.log = b.log or {}
+  GUILD_GRID.logEmpty = b.logT and "Aucun dépôt ni retrait dans le journal de la banque."
+    or "Pas encore lus : ils arrivent à la prochaine ouverture de la banque de guilde (journal du jeu)."
+  showItemGrid(c, q, GUILD_GRID)
 end
 
 -- Copie sans rangement (envoyée par une version plus ancienne de l'addon) : objets rangés par catégorie
@@ -1969,41 +1818,8 @@ GUILD_TABS.bank = function()
     end
     list[#list + 1] = { title = "Banque de guilde", quality = 1, icon = BAG_ICON, sub = bankSeen(c),
       tip = "Mise à jour à chaque ouverture de la banque par un membre qui a l'addon.", right = ns.MoneyText(c.money or 0) }
-    -- Onglet par onglet, dans l'ordre des cases du jeu (colonne par colonne) ; un même objet sur une seule ligne,
-    -- à la place de sa première case, avec le total de ses piles
-    local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
-    for _, L in ipairs(c.layout) do
-      local rows, seen = {}, {}
-      for slot = 1, ns.GBANK_SLOTS or 98 do
-        local id, cnt = slotItem(L, slot)
-        if id then
-          local r = seen[id]
-          if r == nil then
-            local name = itemName(id) or ""
-            r = (q == "" or ns.Fold(name):find(q, 1, true)) and { id = id, n = 0, stacks = 0 } or false
-            seen[id] = r
-            if r then rows[#rows + 1] = r end
-          end
-          if r then r.n = r.n + (cnt or 1); r.stacks = r.stacks + 1 end
-        end
-      end
-      if #rows > 0 or (q == "" and (L.hidden or L.missing)) then
-        list[#list + 1] = { header = L.name, count = #rows }
-        if L.hidden or L.missing then
-          list[#list + 1] = { title = L.hidden and "Onglet que le membre qui a ouvert la banque ne peut pas voir"
-            or "Pas encore reçu : il arrive à la prochaine ouverture de la banque", quality = 0, icon = L.icon or BAG_ICON }
-        end
-        for _, r in ipairs(rows) do
-          local sub
-          if GetInstant then
-            local okI, _, _, isub = pcall(GetInstant, r.id)
-            sub = okI and ns.isStr(isub) and isub ~= "" and isub or nil
-          end
-          if r.stacks > 1 then sub = (sub and (sub .. " · ") or "") .. r.stacks .. " piles" end
-          list[#list + 1] = { id = r.id, sub = sub, right = "×" .. r.n }
-        end
-      end
-    end
+    bankTabRows(c.layout, q, list, "Onglet que le membre qui a ouvert la banque ne peut pas voir",
+      "Pas encore reçu : il arrive à la prochaine ouverture de la banque")
     return list, BANK_NOT_SEEN
   end
   -- Historique : dépôts ou retraits, jour par jour, le plus récent en haut. Heure approchée : le jeu donne

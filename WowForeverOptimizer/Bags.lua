@@ -1,40 +1,87 @@
 local ADDON, ns = ...
 
--- Sacs et banque : inventaire de tous tes personnages (sacs, banque, or), quantités dans les infobulles,
--- tri des sacs et de la banque, place libre.
+-- Sacs et banque : inventaire de tous tes personnages (sacs, banque, or), quantités dans les infobulles, place libre ;
+-- la banque de chaque personnage gardée case par case, avec ses dépôts et retraits. Tout reste sur ton ordinateur
+-- (WFO_DB) : rien de cela n'est jamais envoyé aux autres joueurs.
 
 local function charKey() return ns.charKey or ((UnitName("player") or "?") .. "-" .. (GetRealmName and GetRealmName() or "?")) end
 
-local function bagList(bank)
+-- Sacs du personnage : sac à dos et sacs 1 à 4, plus la sacoche de composants si le jeu en a une (sac 5)
+local function bagList()
   local list = {}
-  if bank then
-    list[1] = BANK_CONTAINER or -1
-    local first = (NUM_BAG_SLOTS or 4) + 1
-    for b = first, first + (NUM_BANKBAGSLOTS or 7) - 1 do list[#list + 1] = b end
-  else
-    for b = 0, (NUM_BAG_SLOTS or 4) do list[#list + 1] = b end
-  end
+  for b = 0, (NUM_BAG_SLOTS or 4) do list[#list + 1] = b end
+  local reagent = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+  if reagent and reagent > (NUM_BAG_SLOTS or 4) then list[#list + 1] = reagent end
   return list
 end
 
--- Lecture d'un ensemble de sacs : { [id] = quantité }, place libre, place totale
-local function readBags(bank)
+local function slotInfo(bag, s)
+  local info = C_Container.GetContainerItemInfo(bag, s)
+  local id = info and (info.itemID or (ns.isStr(info.hyperlink) and tonumber(info.hyperlink:match("item:(%d+)"))))
+  return id, id and (info.stackCount or 1) or 0
+end
+
+-- Lecture des sacs : { [id] = quantité }, place libre, place totale
+local function readBags()
   local items, free, total = {}, 0, 0
   if not C_Container then return items, free, total end
-  for _, bag in ipairs(bagList(bank)) do
+  for _, bag in ipairs(bagList()) do
     local n = C_Container.GetContainerNumSlots(bag) or 0
     total = total + n
     for s = 1, n do
-      local info = C_Container.GetContainerItemInfo(bag, s)
-      local id = info and (info.itemID or (ns.isStr(info.hyperlink) and tonumber(info.hyperlink:match("item:(%d+)"))))
-      if id then
-        items[id] = (items[id] or 0) + (info.stackCount or 1)
-      else
-        free = free + 1
-      end
+      local id, cnt = slotInfo(bag, s)
+      if id then items[id] = (items[id] or 0) + cnt else free = free + 1 end
     end
   end
   return items, free, total
+end
+
+-- Banque du personnage sur Forever : des onglets (sacs 6 à 14 : Enum.BagIndex.CharacterBankTab_1…9), que donne
+-- C_Bank.FetchPurchasedBankTabData (fenêtre de la banque de Forever, Blizzard_UIPanels_Game/Camelot/BankFrame.lua).
+-- Le sac -1 est le trousseau de clés, pas la banque (BagIndexConstantsDocumentation, branche forever).
+local function bankTabs()
+  local tabs = {}
+  local BT = (Enum and Enum.BankType and Enum.BankType.Character) or 0
+  if C_Bank and C_Bank.FetchPurchasedBankTabData then
+    local ok, data = pcall(C_Bank.FetchPurchasedBankTabData, BT)
+    if ok and type(data) == "table" then
+      for _, d in ipairs(data) do
+        if type(d) == "table" and ns.isNum(d.ID) then tabs[#tabs + 1] = { bag = d.ID, name = d.name, icon = d.icon } end
+      end
+    end
+  end
+  if #tabs == 0 and C_Container then
+    local first = (Enum and Enum.BagIndex and Enum.BagIndex.CharacterBankTab_1) or 6
+    for i = 0, 8 do
+      local ok, n = pcall(C_Container.GetContainerNumSlots, first + i)
+      if ok and ns.isNum(n) and n > 0 then tabs[#tabs + 1] = { bag = first + i } end
+    end
+  end
+  return tabs
+end
+
+-- Lecture de la banque (ouverte) : { [id] = quantité }, place libre, place totale, et le rangement case par case,
+-- onglet par onglet ({ name, icon, size, slots = { [case] = "id:quantité" } }, comme la banque de guilde)
+local function readBank()
+  local items, free, total, layout = {}, 0, 0, {}
+  if not C_Container then return items, free, total, layout end
+  for i, t in ipairs(bankTabs()) do
+    local n = C_Container.GetContainerNumSlots(t.bag) or 0
+    if n > 0 then
+      local name = ns.isStr(t.name) and t.name ~= "" and t.name or (i == 1 and "Banque" or ("Sac de banque " .. (i - 1)))
+      local L = { name = name, icon = (ns.isNum(t.icon) and t.icon > 0 or ns.isStr(t.icon)) and t.icon or nil, size = n, slots = {} }
+      for s = 1, n do
+        local id, cnt = slotInfo(t.bag, s)
+        if id then
+          items[id] = (items[id] or 0) + cnt
+          L.slots[s] = id .. ":" .. cnt
+        else free = free + 1 end
+      end
+      total = total + n
+      layout[#layout + 1] = L
+    end
+  end
+  return items, free, total, layout
 end
 
 function ns:Inventories()
@@ -56,7 +103,7 @@ end
 function ns:ScanInventory()
   if not self.db then return end
   local r = self:MyInventory()
-  r.bags, r.free, r.size = readBags(false)
+  r.bags, r.free, r.size = readBags()
   -- Équipement porté : compté aussi (« porté »)
   local worn = {}
   for slot = 1, 19 do
@@ -68,11 +115,36 @@ function ns:ScanInventory()
   r.t = time()
 end
 
+-- Dépôts et retraits : différence avec la lecture précédente (la banque ne change que quand elle est ouverte, et
+-- elle est relue à chaque changement). Les 500 derniers sont gardés.
+local LOG_MAX = 500
+local function noteChanges(r, old, new)
+  local now, log = time(), r.bankLog or {}
+  local ids = {}
+  for id in pairs(old) do ids[#ids + 1] = id end
+  for id in pairs(new) do if old[id] == nil then ids[#ids + 1] = id end end
+  table.sort(ids)
+  for _, id in ipairs(ids) do
+    local d = (new[id] or 0) - (old[id] or 0)
+    if d ~= 0 then log[#log + 1] = { t = now, kind = d > 0 and "deposit" or "withdraw", item = id, qty = math.abs(d) } end
+  end
+  while #log > LOG_MAX do table.remove(log, 1) end
+  r.bankLog = log
+end
+
 function ns:ScanBankInventory()
   if not self.db then return end
+  local items, free, size, layout = readBank()
+  -- Banque pas encore lisible (onglets pas encore connus) : la copie gardée ne change pas
+  if size == 0 then return end
   local r = self:MyInventory()
-  r.bank, r.bankFree, r.bankSize = readBags(true)
+  -- Journal à partir de la 2e lecture case par case (l'ancienne lecture comptait aussi le trousseau de clés) ; une
+  -- lecture toute vide juste après une banque pleine est un contenu pas encore arrivé : pas noté
+  if r.bankLayout and (next(items) ~= nil or next(r.bank or {}) == nil) then noteChanges(r, r.bank or {}, items) end
+  r.bank, r.bankFree, r.bankSize, r.bankLayout = items, free, size, layout
   r.bankT = time()
+  -- (page « Sacs et banque » ouverte : à jour)
+  if ns.RefreshHubSoon then ns:RefreshHubSoon("bags") end
 end
 
 -- Où est cet objet ? { { who, bags, bank, worn }, ... } (personnages du même royaume et de la même faction)
@@ -120,19 +192,6 @@ function ns:AddCountLines(tooltip, id, head)
   end
 end
 
--- Tri : fonctions du jeu quand elles existent
-function ns:SortBags()
-  if InCombatLockdown and InCombatLockdown() then ns.Print("Pas pendant un combat."); return end
-  local fn = (C_Container and C_Container.SortBags) or SortBags
-  if fn then pcall(fn); ns.Print("Sacs triés.") else ns.Print("Le tri des sacs n'existe pas dans ce client.") end
-end
-
-function ns:SortBank()
-  local fn = (C_Container and C_Container.SortBankBags) or SortBankBags
-  if not (BankFrame and BankFrame:IsShown()) then ns.Print("Ouvre ta banque pour la trier."); return end
-  if fn then pcall(fn); ns.Print("Banque triée.") else ns.Print("Le tri de la banque n'existe pas dans ce client.") end
-end
-
 -- Recherche dans tous les inventaires (nom de l'objet, sans accents)
 function ns:SearchInventories(query)
   local q = ns.Fold(query or "")
@@ -166,12 +225,14 @@ function ns:InitBags()
   -- La banque n'est lisible qu'ouverte : on ne la relit pas après sa fermeture (elle paraîtrait vide)
   local bankOpen = false
   for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "PLAYER_EQUIPMENT_CHANGED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
-    "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED" }) do pcall(f.RegisterEvent, f, ev) end
+    "PLAYERBANKSLOTS_CHANGED", "BANK_TABS_CHANGED" }) do pcall(f.RegisterEvent, f, ev) end
   f:SetScript("OnEvent", function(_, event)
     if event == "BANKFRAME_OPENED" then bankOpen = true
     elseif event == "BANKFRAME_CLOSED" then bankOpen = false end
-    if bankOpen and (event == "BANKFRAME_OPENED" or event:find("^PLAYERBANK") or event == "BAG_UPDATE_DELAYED") then
+    if bankOpen and (event == "BANKFRAME_OPENED" or event:find("^PLAYERBANK") or event == "BANK_TABS_CHANGED" or event == "BAG_UPDATE_DELAYED") then
+      -- (une seconde lecture : les onglets arrivent parfois un instant après l'ouverture)
       C_Timer.After(0.3, function() if bankOpen then pcall(ns.ScanBankInventory, ns) end end)
+      if event == "BANKFRAME_OPENED" then C_Timer.After(1.5, function() if bankOpen then pcall(ns.ScanBankInventory, ns) end end) end
     end
     later()
   end)
