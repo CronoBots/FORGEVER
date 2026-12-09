@@ -12,20 +12,24 @@ ns.DeferModule("perso", function()
 -- L'anneau passe ainsi devant le modèle. L'image fixe est seulement rendue transparente ; rien d'autre ne change sur
 -- les cadres du jeu (aucune action protégée, aucun clic intercepté : les cadres se cliquent comme avant).
 
--- Côté du modèle : celui de l'image ronde. Le jeu n'affiche un modèle que dans un carré : un carré plus petit que le
--- cercle laissait voir ses bords à l'intérieur (constaté en jeu le 09/12/2026 avec 90 %) ; à la taille du cercle, ses
--- bords ne le touchent qu'en haut, en bas et sur les côtés, sous l'anneau, et seuls ses coins débordent.
-local FIT = 1
+-- Le jeu n'affiche un modèle 3D que dans un carré (pas de masque rond possible). Constaté en jeu le 09/12/2026 :
+--  * à la taille du cercle, les coins du carré débordent de l'anneau (joueur et familier) ;
+--  * à 90 % (joueur), rien ne déborde, mais les bords du carré se voient à l'intérieur du cercle.
+-- D'où : un carré assez petit pour que ses coins restent sous l'anneau (fit), et ses bords fondus dans le fond sombre
+-- (bandes en dégradé, de la couleur du fond, par-dessus le modèle) : le visage sort doucement de l'ombre.
+local BG = { 0.075, 0.08, 0.105 } -- fond du cercle, et couleur des fondus
+local FADE = 0.16                 -- largeur des fondus : 16 % du côté du modèle
 
 local SPECS = {
-  player = { opt = "portrait3D", unit = "player", size = 60, mask = "UI-HUD-UnitFrame-Player-Portrait-Mask",
+  player = { opt = "portrait3D", unit = "player", size = 60, fit = 0.9, mask = "UI-HUD-UnitFrame-Player-Portrait-Mask",
     parts = function()
       local f = rawget(_G, "PlayerFrame")
       local c = type(f) == "table" and f.PlayerFrameContainer
       local t = type(c) == "table" and c.PlayerPortrait
       if type(t) == "table" and t.SetAlpha then return f, c, t end
     end },
-  pet = { opt = "petPortrait3D", unit = "pet", size = 37, mask = "CircleMask",
+  -- (anneau du familier plus fin : carré plus petit)
+  pet = { opt = "petPortrait3D", unit = "pet", size = 37, fit = 0.8, mask = "CircleMask",
     parts = function()
       local f = rawget(_G, "PetFrame")
       local t = type(f) == "table" and (rawget(f, "Portrait") or rawget(_G, "PetPortrait"))
@@ -37,24 +41,43 @@ local ORDER = { "player", "pet" }
 local function build(spec, frame, portrait)
   local w = tonumber(portrait:GetWidth())
   w = (w and w > 10) and w or spec.size
-  local side = math.floor(w * FIT + 0.5)
+  local side = math.floor(w * spec.fit + 0.5)
   local m = CreateFrame("PlayerModel", nil, frame)
   m:SetSize(side, side)
   m:SetPoint("CENTER", portrait, "CENTER", 0, 0)
   m:EnableMouse(false)
-  -- Fond sombre dans le cercle, derrière le visage (les bords du cercle autour du modèle)
+  -- Le modèle entre le fond (BACKGROUND) et les fondus (OVERLAY)
+  if m.SetModelDrawLayer then pcall(m.SetModelDrawLayer, m, "ARTWORK") end
+  local mask
+  if m.CreateMaskTexture then
+    mask = m:CreateMaskTexture()
+    pcall(mask.SetAtlas, mask, spec.mask)
+    mask:SetPoint("TOPLEFT", portrait, "TOPLEFT", 0, 0); mask:SetPoint("BOTTOMRIGHT", portrait, "BOTTOMRIGHT", 0, 0)
+  end
+  local function round(t) if mask and t.AddMaskTexture then t:AddMaskTexture(mask) end end
+  -- Fond sombre dans le cercle, derrière le visage
   local bg = m:CreateTexture(nil, "BACKGROUND")
   bg:SetPoint("TOPLEFT", portrait, "TOPLEFT", 0, 0); bg:SetPoint("BOTTOMRIGHT", portrait, "BOTTOMRIGHT", 0, 0)
-  bg:SetColorTexture(1, 1, 1, 1)
-  local okG = CreateColor and pcall(bg.SetGradient, bg, "VERTICAL", CreateColor(0.03, 0.035, 0.05, 1), CreateColor(0.17, 0.18, 0.23, 1))
-  if not okG then bg:SetColorTexture(0.08, 0.09, 0.12, 1) end
-  if m.CreateMaskTexture and bg.AddMaskTexture then
-    local mask = m:CreateMaskTexture()
-    pcall(mask.SetAtlas, mask, spec.mask)
-    mask:SetAllPoints(bg)
-    bg:AddMaskTexture(mask)
-  end
+  bg:SetColorTexture(BG[1], BG[2], BG[3], 1)
+  round(bg)
   m.bg = bg
+  -- Bords du carré fondus dans le fond : opaques au bord, transparents vers le visage
+  local e = math.max(3, math.floor(side * FADE + 0.5))
+  local solid, clear = CreateColor and CreateColor(BG[1], BG[2], BG[3], 1), CreateColor and CreateColor(BG[1], BG[2], BG[3], 0)
+  m.fades = {}
+  -- { côté, sens du dégradé, couleur du début (gauche ou bas), couleur de la fin (droite ou haut) }
+  for _, d in ipairs({ { "LEFT", "HORIZONTAL", solid, clear }, { "RIGHT", "HORIZONTAL", clear, solid },
+    { "TOP", "VERTICAL", clear, solid }, { "BOTTOM", "VERTICAL", solid, clear } }) do
+    local t = m:CreateTexture(nil, "OVERLAY")
+    if d[1] == "LEFT" or d[1] == "RIGHT" then
+      t:SetPoint("TOP" .. d[1]); t:SetPoint("BOTTOM" .. d[1]); t:SetWidth(e)
+    else
+      t:SetPoint(d[1] .. "LEFT"); t:SetPoint(d[1] .. "RIGHT"); t:SetHeight(e)
+    end
+    t:SetColorTexture(1, 1, 1, 1)
+    local ok = solid and pcall(t.SetGradient, t, d[2], d[3], d[4])
+    if ok then round(t); m.fades[#m.fades + 1] = t else t:Hide() end
+  end
   return m
 end
 

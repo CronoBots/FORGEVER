@@ -25,6 +25,7 @@ CreateFrame = function(kind, ...)
   return f
 end
 
+CreateColor = CreateColor or function(r, g, b, a) return { r = r, g = g, b = b, a = a } end -- (fonction du jeu)
 ns.opts.portrait3D = true
 ns:UpdatePortrait3D(true)
 local m = ns._Portrait3D()
@@ -32,7 +33,8 @@ check("modèle 3D créé et affiché", m and m:IsShown())
 check("ton personnage, de face", m and rawget(m, "_SetUnit") == "player" and rawget(m, "_SetPortraitZoom") == 1)
 check("sous l'anneau du cadre (niveau 4, l'anneau au niveau 5)", m and rawget(m, "_SetFrameLevel") == 4)
 check("ne prend pas les clics : le cadre se clique comme avant", m and rawget(m, "_EnableMouse") == false)
-check("remplit le cercle (60 px, comme l'image : pas de bords de carré visibles dedans)", m and rawget(m, "_SetSize") == 60)
+check("coins sous l'anneau : 54 px pour une image de 60 (à 60, ils débordaient)", m and rawget(m, "_SetSize") == 54)
+check("bords du carré fondus dans le fond (4 dégradés, par-dessus le visage, dans le cercle)", m and type(m.fades) == "table" and #m.fades == 4)
 check("image fixe transparente", rawget(portrait, "_a") == 0)
 check("fond rond derrière le visage", m and m.bg ~= nil)
 
@@ -75,7 +77,7 @@ FireEvent("UNIT_PET", "player")
 local pm = ns._PetPortrait3D()
 check("familier : modèle 3D de ton familier", pm and pm:IsShown() and rawget(pm, "_SetUnit") == "pet" and pm ~= m)
 check("familier : sous son cadre, donc sous l'anneau (niveau 2, cadre au niveau 3)", pm and rawget(pm, "_SetFrameLevel") == 2)
-check("familier : remplit son cercle (37 px)", pm and rawget(pm, "_SetSize") == 37)
+check("familier : coins sous son anneau plus fin (30 px pour 37)", pm and rawget(pm, "_SetSize") == 30 and #pm.fades == 4)
 check("familier : image fixe transparente, clics laissés au cadre", rawget(pp, "_a") == 0 and rawget(pm, "_EnableMouse") == false)
 calls = {}
 FireEvent("UNIT_MODEL_CHANGED", "pet")
