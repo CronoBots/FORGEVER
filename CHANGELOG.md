@@ -2,6 +2,14 @@
 
 Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (CHANGELOG.en.md). Sur CurseForge, chaque version affiche les notes anglaises d'abord, puis les françaises, comme la page du projet.
 
+## 3.9.6
+### Améliorations
+- **Membres à mettre à jour.** Un petit triangle à côté du nom remplace le numéro de version ; sa version s'affiche au survol.
+
+### Corrections
+- **Cadres du personnage, du familier et de la cible.** Ils retrouvent l'image du jeu : les portraits 3D sont retirés.
+- **Fenêtre des nouveautés.** Ses textes s'affichent dès l'ouverture.
+
 ## 3.9.5
 ### Important
 - **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon change de dossier.
@@ -12,7 +20,6 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Tout se désactive.** « Mon personnage » et « Guilde » se coupent dans Réglages › Modules, comme l'onglet de l'hôtel des ventes, les messages de spé et chaque partage avec la guilde.
 - **Carte de la guilde.** Tes guildiens en ligne sur une seule carte du monde, zones comprises, à la couleur de leur classe ; en donjon, à son entrée. Survol : où ils sont ; clic : leur fiche. <!-- jeu: Carte de la guilde | Tes guildiens en ligne sur la carte du monde, à la couleur de leur classe. | INV_Misc_Map_01 -->
 - **Objets reçus à l'écran.** Chaque objet que tu reçois s'affiche un instant près de ton personnage, avec son prix de revente. Se coupe dans les Réglages. <!-- jeu: Objets reçus à l'écran | Chaque objet reçu s'affiche un instant, avec son prix de revente. | INV_Misc_Bag_10 -->
-- **Portraits 3D.** Ton visage, celui de ton familier et celui de ta cible en 3D, animés, sur leurs cadres. Chacun se coupe dans les Réglages. <!-- jeu: Portraits 3D | Toi, ton familier et ta cible en 3D, animés, sur vos cadres. | INV_Misc_Head_Orc_01 -->
 - **Vitrine 3D.** Les membres connectés côte à côte, en 3D, dans leur tenue, avec le familier des chasseurs et des démonistes. <!-- jeu: Vitrine 3D | Les membres connectés côte à côte, en 3D, dans leur équipement. | INV_Misc_Statue_02 -->
 - **Essayage sur d'autres races.** La page Transmogrification montre les sets sur les 8 races, et sur l'autre sexe quand un joueur de cette race est près de toi.
 - **Prix de l'hôtel des ventes partagés.** Un membre lit les prix, toute la guilde en profite pendant 7 jours : améliorations en vente, coût des composants et infobulles prennent le prix le plus récent. <!-- jeu: Prix de l'HV partagés | Un membre lit les prix, toute la guilde en profite pendant 7 jours. | INV_Misc_Coin_01 -->

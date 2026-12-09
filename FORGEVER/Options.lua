@@ -34,9 +34,6 @@ local LABELS = {
   { "mapShare", "Partager ta position avec la guilde", "Ta place sur la carte de la guilde (en donjon : son entrée). Sans partage, la guilde voit seulement ta zone, comme dans la liste de guilde du jeu." },
   { "ahShare", "Partager les prix de l'hôtel des ventes", "Les prix que tu lis à l'hôtel des ventes (« Scanner », « Prix des composants ») sont envoyés à la guilde. Ceux que lisent les autres membres te parviennent dans tous les cas : chacun a les prix les plus récents, même sans passer à l'hôtel des ventes." },
   { "mapPins", "Membres sur la carte du monde", "Les membres de la guilde en ligne, en points de la couleur de leur classe, sur la carte du jeu (touche M)." },
-  { "portrait3D", "Portrait 3D", "Ton visage en 3D, animé, à la place de l'image fixe sur le cadre de ton personnage." },
-  { "petPortrait3D", "Portrait 3D du familier", "Le visage de ton familier en 3D, animé, sur son cadre." },
-  { "targetPortrait3D", "Portrait 3D de la cible", "Le visage de ta cible et de ta focalisation en 3D, animé, quand elle est en vue." },
   { "minimap", "Bouton « Mon personnage » sur la minimap", "Icône de ta classe. Clic : ton personnage · clic droit : réglages." },
   { "minimapGuild", "Bouton « Guilde » sur la minimap", "Tabard de guilde. Clic : espace guilde · clic droit : réglages." },
   { "shareErrors", "Envoyer les erreurs au développeur", "Si l'addon rencontre une erreur, un court rapport technique part par le canal caché de la guilde (rien d'autre, rien de visible)." },
@@ -52,7 +49,6 @@ local function onChange()
   if ns.UpdateBagArrows then ns:UpdateBagArrows() end
   if ns.UpdateCharacterSheet then ns:UpdateCharacterSheet() end
   if ns.UpdateMinimapButton then ns:UpdateMinimapButton() end
-  if ns.UpdatePortrait3D then pcall(ns.UpdatePortrait3D, ns) end
   if ns._GuildMapPinsRefresh then pcall(ns._GuildMapPinsRefresh) end
   if ns._GuildMapSend then pcall(ns._GuildMapSend) end
 end

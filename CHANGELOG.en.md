@@ -2,6 +2,14 @@
 
 Since 3.9.5, every version has the same notes in English and in French (CHANGELOG.md). On CurseForge, each version shows the English notes first, then the French ones, like the project page.
 
+## 3.9.6
+### Improvements
+- **Members to update.** A small warning sign next to the name replaces the version number; hover to see their version.
+
+### Fixes
+- **Player, pet and target frames.** They show the game's own picture again: 3D portraits are removed.
+- **What's new window.** Its texts show as soon as it opens.
+
 ## 3.9.5
 ### Important
 - **After this update, fully exit and restart the game.** A /reload is not enough: the addon moves to a new folder.
@@ -12,7 +20,6 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **Everything can be turned off.** "My character" and "Guild" switch off in Settings › Modules, like the auction house tab, spec messages and everything shared with the guild.
 - **Guild map.** Guildmates online on a single world map, zones included, in their class color; in a dungeon, at its entrance. Hover: where they are; click: their profile. <!-- game: Guild map | Guildmates online on the world map, in their class color. | INV_Misc_Map_01 -->
 - **Items received on screen.** Each item you receive shows briefly next to your character, with its sell price. Can be turned off in Settings. <!-- game: Items received on screen | Each item you receive shows briefly, with its sell price. | INV_Misc_Bag_10 -->
-- **3D portraits.** Your face, your pet's and your target's in animated 3D on their frames. Each can be turned off in Settings. <!-- game: 3D portraits | You, your pet and your target in animated 3D on your frames. | INV_Misc_Head_Orc_01 -->
 - **3D showcase.** Online members side by side, in 3D, in their outfit, with hunter and warlock pets. <!-- game: 3D showcase | Online members side by side, in 3D, in their gear. | INV_Misc_Statue_02 -->
 - **Try sets on other races.** The Transmogrification page shows sets on all 8 races, and on the other sex when a player of that race is near you.
 - **Shared auction house prices.** One member reads the prices, the whole guild gets them for 7 days: upgrades for sale, reagent costs and tooltips use the latest price. <!-- game: Shared AH prices | One member reads the prices, the whole guild gets them for 7 days. | INV_Misc_Coin_01 -->

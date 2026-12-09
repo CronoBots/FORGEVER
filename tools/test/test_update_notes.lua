@@ -102,14 +102,17 @@ check("anglais : « depuis ta version » traduit", tostring(WFOUpdateNotesFrame.
 ns = login({ usageMode = "all" })
 check("joueur d'avant la fenêtre (rien de noté) : notes de la version installée", shown() and text():find("Nouveau nom", 1, true))
 -- Anciennes notes sans points forts : la liste des changements est ouverte d'elle-même
-ns:ShowUpdateNotes({ ns.UPDATE_NOTES[2] })
+local n394
+for _, n in ipairs(ns.UPDATE_NOTES) do if n.v == "3.9.4" then n394 = n end end
+ns:ShowUpdateNotes({ n394 })
 check("notes sans points forts (3.9.4) : liste ouverte, rien de vide", #WFOUpdateNotesFrame.data.cards == 0 and text():find("Un seul addon", 1, true) ~= nil)
 WFOUpdateNotesFrame:Hide()
 
 ns = login({ usageMode = "all", notesSeen = "3.9.4", opts = { updateNotes = false } })
 check("réglage coupé : pas de fenêtre, version notée quand même", not shown() and WFO_DB.notesSeen == "3.9.5")
 SlashCmdList.WFOPTIMIZER("notes")
-check("/wfo notes : la fenêtre s'ouvre quand même", shown() and text():find("Nouveau nom", 1, true))
+check("/wfo notes : la fenêtre s'ouvre quand même (notes les plus récentes)", shown()
+  and tostring(WFOUpdateNotesFrame.sub._text):find(ns.UPDATE_NOTES[1].v, 1, true) ~= nil)
 WFOUpdateNotesFrame:Hide()
 SlashCmdList.WFOPTIMIZER("nouveautés")
 check("/wfo nouveautés aussi", shown())
@@ -118,9 +121,31 @@ VERSION = "3.9.4"
 ns = login({ usageMode = "all", notesSeen = "3.9.5" })
 check("retour à une version plus ancienne : rien, version notée", not shown() and WFO_DB.notesSeen == "3.9.4")
 SlashCmdList.WFOPTIMIZER("notes")
-check("/wfo notes avant la publication (.toc 3.9.4) : la fenêtre de la 3.9.5, « depuis ta version 3.9.4 »", shown()
-  and tostring(WFOUpdateNotesFrame.sub._text):find("3.9.5", 1, true) and tostring(WFOUpdateNotesFrame.sub._text):find("3.9.4", 1, true)
+check("/wfo notes avant la publication (.toc 3.9.4) : les notes à venir, « depuis ta version 3.9.4 »", shown()
+  and tostring(WFOUpdateNotesFrame.sub._text):find(ns.UPDATE_NOTES[1].v, 1, true) and tostring(WFOUpdateNotesFrame.sub._text):find("3.9.4", 1, true)
   and #WFOUpdateNotesFrame.data.cards == 6)
+WFOUpdateNotesFrame:Hide()
+
+-- 3.9.6 (correctifs, sans points forts) : depuis la 3.9.5, la liste courte ouverte d'elle-même ; depuis la 3.9.4
+-- (la plupart des joueurs), les points forts de la 3.9.5, son conseil « Important », puis les correctifs de la 3.9.6
+VERSION = "3.9.6"
+ns = login({ usageMode = "all", notesSeen = "3.9.5" })
+local t96 = text()
+check("3.9.5 → 3.9.6 : fenêtre ouverte, pas de cartes, changements et corrections ouverts", shown() and #WFOUpdateNotesFrame.data.cards == 0
+  and t96:find("Membres à mettre à jour", 1, true) and t96:find("Fenêtre des nouveautés", 1, true)
+  and t96:find("Cadres du personnage, du familier et de la cible", 1, true))
+check("3.9.5 → 3.9.6 : pas de « quitte et relance » (rien à faire)", #WFOUpdateNotesFrame.data.important == 0)
+check("3.9.6 : plus de carte « Portraits 3D » nulle part", not t96:find("Portraits 3D", 1, true))
+WFOUpdateNotesFrame:Hide()
+ns = login({ usageMode = "all", notesSeen = "3.9.4" })
+local d94 = WFOUpdateNotesFrame.data
+local cardsTxt = {}
+for _, c in ipairs(d94.cards) do cardsTxt[#cardsTxt + 1] = c.c or c.t end
+cardsTxt = table.concat(cardsTxt, " | ")
+check("3.9.4 → 3.9.6 : les 6 points forts de la 3.9.5, sans les portraits 3D", #d94.cards == 6 and cardsTxt:find("Vitrine 3D", 1, true)
+  and not cardsTxt:find("Portraits 3D", 1, true))
+check("3.9.4 → 3.9.6 : « quitte et relance » de la 3.9.5 gardé, sous-titre 3.9.6 depuis 3.9.4", #d94.important == 1
+  and tostring(WFOUpdateNotesFrame.sub._text):find("3.9.6", 1, true) and tostring(WFOUpdateNotesFrame.sub._text):find("3.9.4", 1, true))
 WFOUpdateNotesFrame:Hide()
 
 -- Les notes de la version du .toc sont dans l'addon (elles sont générées depuis les journaux : notes.py lua --check)

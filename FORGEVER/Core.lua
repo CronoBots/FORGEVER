@@ -421,9 +421,6 @@ ns.DEFAULT_OPTS = {
   questReward = true,    -- meilleure récompense de quête
   lootAlert = true,      -- alerte quand on ramasse une amélioration
   lootSound = true,      -- son avec l'alerte
-  portrait3D = true,     -- visage en 3D sur le cadre du personnage, à la place de l'image fixe
-  petPortrait3D = true,  -- de même sur le cadre du familier
-  targetPortrait3D = true, -- de même sur les cadres de la cible et de la focalisation
   lootToast = true,      -- objets reçus affichés un instant à l'écran, avec leur prix de revente
   autoEquip = false,     -- équiper tout seul les améliorations déjà liées (hors combat)
   rollAdvice = true,     -- conseil aux jets de dés de butin de groupe
@@ -500,6 +497,9 @@ function ns:InitDB()
   -- 3.9.3 : détection des monstres rares et des trésors retirée de l'addon : réglages, journaux et envoi au site
   -- effacés
   for _, k in ipairs({ "rareMark", "rareShare", "rareAlert", "rareSound", "treasureAlert", "rareBossAlert" }) do db.opts[k] = nil end
+  -- Après la 3.9.5 : portraits 3D des cadres (personnage, familier, cible) retirés à la demande : réglages effacés,
+  -- les cadres gardent l'image du jeu
+  for _, k in ipairs({ "portrait3D", "petPortrait3D", "targetPortrait3D" }) do db.opts[k] = nil end
   db.rares, db.treasures, db.syncRares = nil, nil, nil
   -- 3.9.3 : site compagnon fermé : exports pour son synchroniseur et code de guilde effacés (les prix des
   -- marchands, « syncVendor », restent : l'addon s'en sert)

@@ -2,6 +2,18 @@
 -- Généré par tools/notes/notes.py depuis CHANGELOG.md et CHANGELOG.en.md : ne pas modifier à la main.
 local _, ns = ...
 ns.UPDATE_NOTES = {
+  { v = "3.9.6",
+    fr = {
+      { g = 3, t = "Membres à mettre à jour", d = "Un petit triangle à côté du nom remplace le numéro de version ; sa version s'affiche au survol." },
+      { g = 4, t = "Cadres du personnage, du familier et de la cible", d = "Ils retrouvent l'image du jeu : les portraits 3D sont retirés." },
+      { g = 4, t = "Fenêtre des nouveautés", d = "Ses textes s'affichent dès l'ouverture." },
+    },
+    en = {
+      { g = 3, t = "Members to update", d = "A small warning sign next to the name replaces the version number; hover to see their version." },
+      { g = 4, t = "Player, pet and target frames", d = "They show the game's own picture again: 3D portraits are removed." },
+      { g = 4, t = "What's new window", d = "Its texts show as soon as it opens." },
+    },
+  },
   { v = "3.9.5",
     fr = {
       { g = 1, t = "Après cette mise à jour, quitte et relance complètement le jeu", d = "Un /reload ne suffit pas : l'addon change de dossier." },
@@ -10,7 +22,6 @@ ns.UPDATE_NOTES = {
       { g = 2, t = "Tout se désactive", d = "« Mon personnage » et « Guilde » se coupent dans Réglages › Modules, comme l'onglet de l'hôtel des ventes, les messages de spé et chaque partage avec la guilde." },
       { g = 2, t = "Carte de la guilde", c = "Carte de la guilde", s = "Tes guildiens en ligne sur la carte du monde, à la couleur de leur classe.", i = "INV_Misc_Map_01", d = "Tes guildiens en ligne sur une seule carte du monde, zones comprises, à la couleur de leur classe ; en donjon, à son entrée. Survol : où ils sont ; clic : leur fiche." },
       { g = 2, t = "Objets reçus à l'écran", c = "Objets reçus à l'écran", s = "Chaque objet reçu s'affiche un instant, avec son prix de revente.", i = "INV_Misc_Bag_10", d = "Chaque objet que tu reçois s'affiche un instant près de ton personnage, avec son prix de revente. Se coupe dans les Réglages." },
-      { g = 2, t = "Portraits 3D", c = "Portraits 3D", s = "Toi, ton familier et ta cible en 3D, animés, sur vos cadres.", i = "INV_Misc_Head_Orc_01", d = "Ton visage, celui de ton familier et celui de ta cible en 3D, animés, sur leurs cadres. Chacun se coupe dans les Réglages." },
       { g = 2, t = "Vitrine 3D", c = "Vitrine 3D", s = "Les membres connectés côte à côte, en 3D, dans leur équipement.", i = "INV_Misc_Statue_02", d = "Les membres connectés côte à côte, en 3D, dans leur tenue, avec le familier des chasseurs et des démonistes." },
       { g = 2, t = "Essayage sur d'autres races", d = "La page Transmogrification montre les sets sur les 8 races, et sur l'autre sexe quand un joueur de cette race est près de toi." },
       { g = 2, t = "Prix de l'hôtel des ventes partagés", c = "Prix de l'HV partagés", s = "Un membre lit les prix, toute la guilde en profite pendant 7 jours.", i = "INV_Misc_Coin_01", d = "Un membre lit les prix, toute la guilde en profite pendant 7 jours : améliorations en vente, coût des composants et infobulles prennent le prix le plus récent." },
@@ -43,7 +54,6 @@ ns.UPDATE_NOTES = {
       { g = 2, t = "Everything can be turned off", d = "\"My character\" and \"Guild\" switch off in Settings › Modules, like the auction house tab, spec messages and everything shared with the guild." },
       { g = 2, t = "Guild map", c = "Guild map", s = "Guildmates online on the world map, in their class color.", i = "INV_Misc_Map_01", d = "Guildmates online on a single world map, zones included, in their class color; in a dungeon, at its entrance. Hover: where they are; click: their profile." },
       { g = 2, t = "Items received on screen", c = "Items received on screen", s = "Each item you receive shows briefly, with its sell price.", i = "INV_Misc_Bag_10", d = "Each item you receive shows briefly next to your character, with its sell price. Can be turned off in Settings." },
-      { g = 2, t = "3D portraits", c = "3D portraits", s = "You, your pet and your target in animated 3D on your frames.", i = "INV_Misc_Head_Orc_01", d = "Your face, your pet's and your target's in animated 3D on their frames. Each can be turned off in Settings." },
       { g = 2, t = "3D showcase", c = "3D showcase", s = "Online members side by side, in 3D, in their gear.", i = "INV_Misc_Statue_02", d = "Online members side by side, in 3D, in their outfit, with hunter and warlock pets." },
       { g = 2, t = "Try sets on other races", d = "The Transmogrification page shows sets on all 8 races, and on the other sex when a player of that race is near you." },
       { g = 2, t = "Shared auction house prices", c = "Shared AH prices", s = "One member reads the prices, the whole guild gets them for 7 days.", i = "INV_Misc_Coin_01", d = "One member reads the prices, the whole guild gets them for 7 days: upgrades for sale, reagent costs and tooltips use the latest price." },

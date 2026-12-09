@@ -383,8 +383,9 @@ function ns:ShowUpdateNotes(list, since)
   if since and since ~= list[1].v then sub = sub .. "  ·  " .. ns.Tr("Depuis ta version") .. " " .. since end
   frame.sub:SetText(sub)
   frame.data = gather(list)
-  -- Rien en points forts (anciennes notes) : la liste des changements s'ouvre d'elle-même
-  frame.open = { more = #frame.data.cards == 0 }
+  -- Rien en points forts (anciennes notes, version de correctifs) : changements et corrections ouverts d'eux-mêmes
+  local none = #frame.data.cards == 0
+  frame.open = { more = none, fixes = none }
   paint(frame)
   layout(frame)
   if frame.scroll.SetVerticalScroll then frame.scroll:SetVerticalScroll(0) end
