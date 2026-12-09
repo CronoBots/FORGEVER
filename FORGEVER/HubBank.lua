@@ -274,7 +274,8 @@ end
 -- Affiche l'onglet choisi : chaque objet dans sa case ; la recherche estompe les autres.
 -- c : { layout = { { name, icon, size, slots = { [case] = "id:quantité" }, hidden, missing }, … }, money }
 -- src : ce qui change d'une banque à l'autre : title, tabKey (onglet retenu), notSeen, hidden, missing (messages),
--- log et logEmpty (derniers mouvements), noWho, onMore (« Tout l'historique »), refresh (objets reçus du jeu)
+-- log et logEmpty (derniers mouvements), noLog (pas de bloc « Derniers mouvements » : banque d'un personnage),
+-- noWho, onMore (« Tout l'historique »), refresh (objets reçus du jeu)
 function showItemGrid(c, q, src)
   if not hub.bankGrid then hub.bankGrid = buildBankGrid() end
   hub.bankGridSrc = src
@@ -338,16 +339,16 @@ function showItemGrid(c, q, src)
   f.msg:SetText(msg); f.msg:SetTextColor(rgb(s.muted))
   -- Derniers mouvements (tous onglets), du plus récent au plus ancien
   local log = src.log or {}
-  f.recentTitle:SetText("Derniers mouvements"); f.recentTitle:SetTextColor(rgb(a))
+  f.recentTitle:SetText(src.noLog and "" or "Derniers mouvements"); f.recentTitle:SetTextColor(rgb(a))
   for i, l in ipairs(f.recent) do
-    local e = log[#log - i + 1]
+    local e = not src.noLog and log[#log - i + 1]
     if e then l:SetText(logLine(e, src.noWho)); l:SetTextColor(rgb(s.text or { 1, 1, 1 }))
-    elseif i == 1 then
+    elseif i == 1 and not src.noLog then
       l:SetText(src.logEmpty or "")
       l:SetTextColor(rgb(s.muted))
     else l:SetText("") end
   end
-  f.more:SetShown(#log > 0)
+  f.more:SetShown(not src.noLog and #log > 0)
   local sb = hub.searchBox
   if sb and sb.count then
     sb.count:SetText(q ~= "" and (hits == 0 and "aucun résultat" or (hits .. " résultat" .. (hits > 1 and "s" or ""))) or "")

@@ -16,13 +16,13 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **3D showcase.** Online members side by side, in 3D, in their outfit, with hunter and warlock pets. <!-- game: 3D showcase | Online members side by side, in 3D, in their gear. | INV_Misc_Statue_02 -->
 - **Try sets on other races.** The Transmogrification page shows sets on all 8 races, and on the other sex when a player of that race is near you.
 - **Shared auction house prices.** One member reads the prices, the whole guild gets them for 7 days: upgrades for sale, reagent costs and tooltips use the latest price. <!-- game: Shared AH prices | One member reads the prices, the whole guild gets them for 7 days. | INV_Misc_Coin_01 -->
-- **Your bank, anywhere.** Each of your characters' banks can be viewed from anywhere, with its history. It stays on your computer and is never shared. <!-- game: Your bank, anywhere | Every one of your characters' banks, viewable from anywhere. | INV_Misc_Bag_08 -->
+- **Your bank, anywhere.** The Bags and bank page opens on your bank, and each of your characters' banks can be viewed from anywhere. It stays on your computer and is never shared. <!-- game: Your bank, anywhere | Every one of your characters' banks, viewable from anywhere. | INV_Misc_Bag_08 -->
 
 ### Improvements
 - **Cooldowns as a table.** One crafter per row, one column per cooldown: "Ready" in green, soon ready in gold, and the next one at the top of the page. <!-- game: Cooldowns as a table | One crafter per row, one column per cooldown: who's ready stands out. | INV_Misc_PocketWatch_01 -->
 - **Larger window.** More room in the addon window; it shrinks on its own on a small screen.
 - **Shorter tooltips.** Rounded prices, crafting on two lines, and no selling advice on bound items.
-- **Clearer character sheet.** A green arrow when something better exists, and your enchants next to each piece, like in the addon.
+- **Clearer character sheet.** Next to each piece, its enchant: green when it is the best, gold when something better exists, red when one is missing, with the recipe to get on hover.
 - **Bank sorted by type.** Equipment, consumables, reagents…: all your tabs together, each item once with its total. "As in game" keeps the tab view. <!-- game: Bank sorted by type | Equipment, consumables, reagents… each item just once. | INV_Misc_Bag_08 -->
 - **Clearer menu.** "My character" goes from 19 to 13 entries: related pages are grouped as tabs, the Pet page is gone, and rows are larger.
 - **BiS per slot.** The 5 best items in each slot for your spec, with your worn piece and its rank.

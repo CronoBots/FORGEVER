@@ -25,6 +25,9 @@ local FIT = 0.75
 -- (bandes en dégradé, de la couleur du fond, par-dessus le modèle) : le visage sort doucement de l'ombre.
 local BG = { 0.075, 0.08, 0.105 } -- fond du cercle, et couleur des fondus
 local FADE = 0.16                 -- largeur des fondus : 16 % du côté du modèle
+-- En bas, un fondu à peine marqué : 16 % assombrissait tout le bas du cercle sous le visage, en plus de la bande
+-- sombre entre le carré et l'anneau (« trop gros fondu noir en dessous du personnage », vu en jeu le 09/12/2026)
+local FADE_BOTTOM = 0.05
 
 local SPECS = {
   player = { opt = "portrait3D", unit = "player", size = 60, fit = FIT, mask = "UI-HUD-UnitFrame-Player-Portrait-Mask",
@@ -93,8 +96,9 @@ local function build(spec, frame, portrait)
   m.bg = bg
   -- Bords du carré fondus dans le fond : opaques au bord, transparents vers le visage
   local e = math.max(3, math.floor(side * FADE + 0.5))
+  local eb = math.max(2, math.floor(side * FADE_BOTTOM + 0.5))
   local solid, clear = CreateColor and CreateColor(BG[1], BG[2], BG[3], 1), CreateColor and CreateColor(BG[1], BG[2], BG[3], 0)
-  m.fades = {}
+  m.fades, m.fadeSize = {}, {}
   -- { côté, sens du dégradé, couleur du début (gauche ou bas), couleur de la fin (droite ou haut) }
   for _, d in ipairs({ { "LEFT", "HORIZONTAL", solid, clear }, { "RIGHT", "HORIZONTAL", clear, solid },
     { "TOP", "VERTICAL", clear, solid }, { "BOTTOM", "VERTICAL", solid, clear } }) do
@@ -102,8 +106,9 @@ local function build(spec, frame, portrait)
     if d[1] == "LEFT" or d[1] == "RIGHT" then
       t:SetPoint("TOP" .. d[1]); t:SetPoint("BOTTOM" .. d[1]); t:SetWidth(e)
     else
-      t:SetPoint(d[1] .. "LEFT"); t:SetPoint(d[1] .. "RIGHT"); t:SetHeight(e)
+      t:SetPoint(d[1] .. "LEFT"); t:SetPoint(d[1] .. "RIGHT"); t:SetHeight(d[1] == "BOTTOM" and eb or e)
     end
+    m.fadeSize[d[1]] = d[1] == "BOTTOM" and eb or e
     t:SetColorTexture(1, 1, 1, 1)
     local ok = solid and pcall(t.SetGradient, t, d[2], d[3], d[4])
     if ok then round(t); m.fades[#m.fades + 1] = t else t:Hide() end

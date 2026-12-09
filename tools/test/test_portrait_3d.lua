@@ -35,6 +35,8 @@ check("sous l'anneau du cadre (niveau 4, l'anneau au niveau 5)", m and rawget(m,
 check("ne prend pas les clics : le cadre se clique comme avant", m and rawget(m, "_EnableMouse") == false)
 check("coins sous l'anneau même en mouvement : 45 px pour une image de 60 (à 60, 54 et 51, ils débordaient)", m and rawget(m, "_SetSize") == 45)
 check("bords du carré fondus dans le fond (4 dégradés, par-dessus le visage, dans le cercle)", m and type(m.fades) == "table" and #m.fades == 4)
+check("fondu du bas à peine marqué (2 px, 7 sur les autres bords) : plus de grosse ombre sous le visage",
+  m and m.fadeSize.BOTTOM == 2 and m.fadeSize.TOP == 7 and m.fadeSize.LEFT == 7)
 check("image fixe transparente", rawget(portrait, "_a") == 0)
 check("fond rond derrière le visage", m and m.bg ~= nil)
 

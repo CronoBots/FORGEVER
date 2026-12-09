@@ -175,29 +175,76 @@ function ns:EnchantAdvice()
   return out
 end
 
--- Case d'enchantement d'une pièce portée (page Équipement de FORGEVER et fiche du personnage du jeu) :
--- l'enchantement posé (icône, nom, stats, mieux possible), ou « + » quand quelque chose d'utile manque ; nil sinon.
+-- Le bonus à conseiller pour un emplacement : le meilleur si quelqu'un chez toi peut le faire (ou recette simple),
+-- sinon le plus facile à avoir. x : conseil de ns:EnchantAdvice().
+function ns:EnchantPick(x)
+  if not x or not x.best then return nil end
+  local okH, _, bestEasy = pcall(self.EnchantHowTo, self, x.best)
+  return ((okH and bestEasy) or not x.easy) and x.best or x.easy
+end
+
+local function enchIcon(en)
+  local itemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+  if en and en.item and itemIcon then local ok, ic = pcall(itemIcon, en.item); if ok and ic then return ic end end
+  if en and en.spell and C_Spell and C_Spell.GetSpellTexture then
+    local ok, ic = pcall(C_Spell.GetSpellTexture, en.spell); if ok and ic then return ic end
+  end
+end
+
+-- Lignes « quoi poser et comment l'avoir » : nom et effet, recette (formule d'enchantement ou patron du renfort),
+-- puis qui sait le faire ou où apprendre la recette
+local function howLines(self, e, lead)
+  local out = {}
+  local st = self:EnchantStatsText(e) or ""
+  out[1] = lead .. "|cff40ff40" .. self:EnchantName(e) .. "|r" .. (st ~= "" and (" (" .. st .. ")") or "")
+  local r = ns.EnchantRecipe and ns.EnchantRecipe(e)
+  if r and r.teach and ns.ItemLinkOrName then
+    local okN, nm = pcall(ns.ItemLinkOrName, ns, r.teach)
+    if okN and ns.isStr(nm) then out[#out + 1] = "Recette : " .. nm end
+  elseif r and ns.RecipeName then
+    local okN, nm = pcall(ns.RecipeName, ns, r)
+    if okN and ns.isStr(nm) then out[#out + 1] = "Recette : " .. nm end
+  end
+  local okH, how = pcall(self.EnchantHowTo, self, e)
+  if okH and ns.isStr(how) then out[#out + 1] = how end
+  return out
+end
+
+-- Case d'enchantement d'une pièce portée (page Équipement de FORGEVER et fiche du personnage du jeu), nil si rien :
+--   state « best »    : l'enchantement posé est déjà le meilleur (contour vert) ;
+--   state « better »  : posé, mais il existe mieux (contour or) ;
+--   state « missing » : rien de posé alors que quelque chose d'utile existe (contour rouge) ; la case montre, en
+--                       gris, l'icône de ce qu'il faut poser, et l'infobulle sa recette et qui peut le faire.
 -- x : conseil de ns:EnchantAdvice() pour cet emplacement.
+ns.ENCH_BOX_COLORS = { best = { 0.30, 0.85, 0.40 }, better = { 1, 0.78, 0.20 }, missing = { 0.95, 0.30, 0.30 } }
 function ns:EnchantBoxInfo(slot, link, x)
   if not ns.isStr(link) then return nil end
   local curId = ns.GetEnchantID(link) or 0
   if curId > 0 then
     local en = ns.EnchantByEffect and ns.EnchantByEffect(curId)
-    local tex
-    local itemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
-    if en and en.item and itemIcon then local ok, ic = pcall(itemIcon, en.item); if ok and ic then tex = ic end end
-    if not tex and en and en.spell and C_Spell and C_Spell.GetSpellTexture then
-      local ok, ic = pcall(C_Spell.GetSpellTexture, en.spell); if ok and ic then tex = ic end
-    end
+    local lines = {}
     local st = en and self:EnchantStatsText(en) or ""
-    local sub = st ~= "" and st or nil
-    if x and x.status == "better" and x.best then sub = (sub and (sub .. "\n") or "") .. "Mieux possible : " .. self:EnchantName(x.best) end
-    return { icon = tex or "Interface\\Icons\\INV_Enchant_EssenceMagicLarge", title = en and self:EnchantName(en) or "Bonus appliqué", sub = sub }
+    if st ~= "" then lines[1] = st end
+    local better = x and x.status == "better" and x.best
+    if better then
+      local okL, more = pcall(howLines, self, x.best, "Mieux possible : ")
+      for _, l in ipairs(okL and more or {}) do lines[#lines + 1] = l end
+    end
+    return { icon = enchIcon(en) or "Interface\\Icons\\INV_Enchant_EssenceMagicLarge",
+      title = en and self:EnchantName(en) or "Bonus appliqué", state = better and "better" or "best",
+      sub = #lines > 0 and table.concat(lines, "\n") or nil }
   end
   if x and x.status == "missing" then
     local okW, w = pcall(self.EnchantSlotWord, self, slot, link)
-    return { plus = true, title = "Sans " .. ((okW and w) or "enchantement"),
-      sub = x.best and ("Le meilleur : " .. self:EnchantName(x.best)) or nil }
+    local pick = self:EnchantPick(x)
+    local lines = {}
+    if pick then
+      local okL, l = pcall(howLines, self, pick, "À poser : ")
+      lines = okL and l or {}
+      if pick ~= x.best then lines[#lines + 1] = "Le meilleur, plus dur à avoir : " .. self:EnchantName(x.best) end
+    end
+    return { plus = true, icon = pick and enchIcon(pick) or nil, state = "missing",
+      title = "Sans " .. ((okW and w) or "enchantement"), sub = #lines > 0 and table.concat(lines, "\n") or nil }
   end
 end
 

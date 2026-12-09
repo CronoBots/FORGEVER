@@ -59,7 +59,7 @@ print("flèche sac 1 :", ContainerFrame1Item1.WFOArrow and ContainerFrame1Item1.
 ns:UpdateCharacterSheet()
 print("fiche tête case d'enchantement :", rawget(CharacterHeadSlot, "WFOEnchBox") and CharacterHeadSlot.WFOEnchBox._shown, "moyenne :", ns.avgText._text)
 local t0 = os.clock(); for i = 1, 200 do ns:UpdateBagArrows() end; print(("Flèches des sacs : %.3f ms par mise à jour"):format((os.clock()-t0)*1000/200))
-print("flèche tête :", CharacterHeadSlot.WFOUp._shown, "verrou :", CharacterHeadSlot.WFOLock._shown)
+print("verrou tête :", CharacterHeadSlot.WFOLock._shown)
 CHAT = {}
 ns:ToggleLock(7)
 print("rapport après verrou jambes contient Jambes ?", ns:BuildReport():find("Jambes : |c") ~= nil)

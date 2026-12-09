@@ -1,6 +1,7 @@
 -- Sacs et banque : plus de tri ; ta banque lue onglet par onglet comme sur Forever (sacs 6 à 14, pas le trousseau
--- de clés -1), gardée case par case, montrée comme la banque de guilde (quadrillage, liste, historique des dépôts et
--- retraits notés par l'addon), pour chacun de tes personnages ; jamais envoyée aux autres joueurs
+-- de clés -1), gardée case par case, montrée par type, comme en jeu ou en liste, pour chacun de tes personnages ;
+-- la page s'ouvre sur la banque, sans historique des dépôts et retraits (retiré le 09/12/2026) ; jamais envoyée aux
+-- autres joueurs
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 ns = LoadAddon("FORGEVER")
@@ -42,7 +43,8 @@ local function labels()
   return table.concat(t, "|")
 end
 print("  barre :", labels())
-check("barre : Personnages, Banque, Historique ; plus de « Trier »", labels() == "Personnages|Banque|Historique")
+check("la page s'ouvre sur ta banque", tostring(hub.pageSub:GetText()):find("^Banque de ") ~= nil)
+check("barre : Banque puis Personnages, sans Historique ni « Trier »", labels() == "Banque|Personnages|Par type|Comme en jeu|Liste")
 
 -- 2) Ouverture de la banque : onglets lus, case par case ; trousseau pas compté
 OPEN = true
@@ -56,35 +58,29 @@ check("noms des onglets sans nom du jeu : « Banque », « Sac de banque 1 » ; 
 check("quantités : 10 potions, 12 tissus ; la clé du trousseau n'est pas dans la banque",
   r.bank[13446] == 10 and r.bank[2589] == 12 and r.bank[7146] == nil)
 check("place : 4 cases prises sur 44", r.bankSize == 44 and r.bankFree == 40)
-check("première lecture : rien de noté dans l'historique", #(r.bankLog or {}) == 0)
 
--- 3) Dépôt de 3 potions, retrait des 12 tissus : notés
+-- 3) Dépôt de 3 potions, retrait des 12 tissus : la copie suit, sans historique
 BANKC[6][4] = { 13446, 3 }
 BANKC[7][3] = nil
 FireEvent("BAG_UPDATE_DELAYED"); RunTimers()
-local log = r.bankLog or {}
-local dep, wd
-for _, e in ipairs(log) do
-  if e.kind == "deposit" and e.item == 13446 then dep = e.qty end
-  if e.kind == "withdraw" and e.item == 2589 then wd = e.qty end
-end
-check("dépôt noté (potion ×3)", dep == 3)
-check("retrait noté (tissu ×12)", wd == 12)
-check("rien d'autre de noté (déplacements et objets restés : rien)", #log == 2)
+check("banque relue (13 potions, plus de tissu)", r.bank[13446] == 13 and r.bank[2589] == nil)
+check("plus d'historique des dépôts et retraits", r.bankLog == nil)
 
 -- 4) Banque fermée : la copie gardée ne bouge plus (elle paraîtrait vide)
 OPEN = false
 FireEvent("BANKFRAME_CLOSED"); FireEvent("BAG_UPDATE_DELAYED"); RunTimers()
-check("banque fermée : copie gardée", r.bankSize == 44 and r.bank[13446] == 13 and #r.bankLog == 2)
+check("banque fermée : copie gardée", r.bankSize == 44 and r.bank[13446] == 13)
 
 -- 5) Quadrillage, comme la banque de guilde
 ns:ShowHub("bags")
 hub.toolButtons[2]:GetScript("OnClick")(hub.toolButtons[2])
+check("« Personnages » : la liste de tes personnages", hub.bagView == "chars" and labels() == "Banque|Personnages")
+hub.toolButtons[1]:GetScript("OnClick")(hub.toolButtons[1])
 -- (depuis le 09/12/2026 : rangée par type par défaut ; « Comme en jeu » garde le quadrillage)
 check("« Banque » : par type par défaut", hub.bagView == "type" and hub.typeGrid and hub.typeGrid:IsShown())
 print("  barre :", labels())
-check("barre : Par type, Comme en jeu et Liste", labels() == "Personnages|Banque|Historique|Par type|Comme en jeu|Liste")
-hub.toolButtons[5]:GetScript("OnClick")(hub.toolButtons[5])
+check("barre : Par type, Comme en jeu et Liste", labels() == "Banque|Personnages|Par type|Comme en jeu|Liste")
+hub.toolButtons[4]:GetScript("OnClick")(hub.toolButtons[4])
 local g = hub.bankGrid
 check("« Comme en jeu » : quadrillage", hub.bagView == "grid" and g and g:IsShown() and not hub.typeGrid:IsShown())
 local function shownCells()
@@ -98,14 +94,14 @@ check("case 1 : la potion, quantité 5", g.cells[1].id == 13446 and g.cells[1].c
 local tabs = 0
 for _, t in ipairs(g.tabs) do if t:IsShown() then tabs = tabs + 1 end end
 check("deux onglets sur le côté", tabs == 2)
-check("derniers mouvements : sans ton nom sur chaque ligne", g.recent[1]:GetText() ~= nil
-  and not g.recent[1]:GetText():find("Drakotan", 1, true) and g.more:IsShown())
+check("pas de « Derniers mouvements » sous le quadrillage", g.recentTitle:GetText() == "" and g.recent[1]:GetText() == ""
+  and not g.more:IsShown())
 g.tabs[2]:GetScript("OnClick")(g.tabs[2])
 check("onglet 2 : « Sac de banque 1 », 16 cases", hub.pbTab == 2 and g.title:GetText() == "Sac de banque 1" and shownCells() == 16)
 check("onglet de la guilde pas touché", (hub.gbTab or 1) == 1)
 
 -- 6) Liste
-hub.toolButtons[6]:GetScript("OnClick")(hub.toolButtons[6])
+hub.toolButtons[5]:GetScript("OnClick")(hub.toolButtons[5])
 local rows = {}
 for _, row in ipairs(hub.rows) do if row:IsShown() and row.data then rows[#rows + 1] = row.data end end
 local pot, meat
@@ -117,29 +113,22 @@ check("liste : la potion sur une ligne (×13, 3 piles), la viande ×20", hub.bag
   and not g:IsShown())
 check("vue retenue (liste)", ns.db.pbLayout == "list")
 
--- 7) Historique : dépôts, retraits
-hub.toolButtons[3]:GetScript("OnClick")(hub.toolButtons[3])
-print("  barre :", labels())
-check("historique : Dépôts (1), Retraits (1)", labels() == "Personnages|Banque|Historique|Dépôts (1)|Retraits (1)")
-local function firstItemRow()
-  for _, row in ipairs(hub.rows) do if row:IsShown() and row.data and row.data.id then return row.data end end
-end
-local d = firstItemRow()
-check("dépôt : potion +×3", d and d.id == 13446 and d.right == "+×3")
-hub.toolButtons[5]:GetScript("OnClick")(hub.toolButtons[5])
-d = firstItemRow()
-check("retrait : tissu -×12", d and d.id == 2589 and d.right == "-×12")
+-- 7) Ancienne vue « Historique » retenue : la banque à la place ; un ancien historique est effacé de la sauvegarde
+hub.bagView = "log"
+ns:ShowHub("bags")
+check("ancienne vue « Historique » : la banque", hub.toolButtons[1].text:GetText() == "Banque" and not labels():find("Historique", 1, true)
+  and hub.rows[1] and hub.rows[1]:IsShown())
 
 -- 8) Un autre de tes personnages : sa banque, depuis la liste des personnages ou le bouton de la barre
 ns:Inventories()["Thrallia-Hurlesang"] = { class = "SHAMAN", money = 100, bank = { [2589] = 7 }, bankSize = 28, bankFree = 27,
   bankT = time(), bankLayout = { { name = "Banque", size = 28, slots = { [1] = "2589:7" } } } }
 hub.bagView = "grid"; hub.pbTab = 1
 ns:ShowHub("bags")
-local sw = hub.toolButtons[7]
+local sw = hub.toolButtons[6]
 check("bouton « Personnage : … › » quand plusieurs banques sont connues", sw and sw:IsShown() and sw.text:GetText():find("Personnage :", 1, true) ~= nil)
 sw:GetScript("OnClick")(sw)
 check("personnage suivant : sa banque", hub.pbWho == "Thrallia-Hurlesang" and g.cells[1].id == 2589)
-hub.toolButtons[1]:GetScript("OnClick")(hub.toolButtons[1])
+hub.toolButtons[2]:GetScript("OnClick")(hub.toolButtons[2])
 local thr
 for _, row in ipairs(hub.rows) do if row:IsShown() and row.data and row.data.key == "char:Thrallia-Hurlesang" then thr = row end end
 hub.pbWho = nil

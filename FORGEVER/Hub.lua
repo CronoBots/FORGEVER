@@ -1227,9 +1227,9 @@ local function makeSlot(parent, slot, side)
   e.bg = e:CreateTexture(nil, "BACKGROUND", nil, 1); e.bg:SetAllPoints(); e.bg:SetTexture(WHITE); e.bg:SetVertexColor(0.06, 0.07, 0.09, 0.95)
   e.icon = e:CreateTexture(nil, "ARTWORK"); e.icon:SetAllPoints(); e.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   e.plus = text(e, "GameFontHighlight", 11, "bold"); e.plus:SetPoint("CENTER", 0, 1); e.plus:SetText("+")
-  if side == "left" then e:SetPoint("BOTTOMLEFT", b, "BOTTOMRIGHT", 3, 0)
-  elseif side == "right" then e:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", -3, 0)
-  else e:SetPoint("BOTTOM", b, "TOP", 0, 3) end
+  if side == "left" then e:SetPoint("LEFT", b, "RIGHT", 5, 0)
+  elseif side == "right" then e:SetPoint("RIGHT", b, "LEFT", -5, 0)
+  else e:SetPoint("BOTTOM", b, "TOP", 0, 5) end
   e:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     ns.TrAdd(GameTooltip, self.title or "", 1, 1, 1)
@@ -1858,9 +1858,12 @@ local function updateArmory()
     local e = b.ench
     local box = e and link and ns:EnchantBoxInfo(slot, link, x)
     if box then
-      if box.icon then e.icon:SetTexture(box.icon); e.icon:Show(); e.plus:Hide()
-      else e.icon:Hide(); e.plus:Show(); e.plus:SetTextColor(0.85, 0.7, 0.35) end
-      e.edge:SetVertexColor(0.28, 0.25, 0.20, 0.9)
+      -- Contour à la couleur de l'état (vert : le meilleur, or : mieux possible, rouge : il en manque un) ; ce qu'il
+      -- faudrait poser est montré en gris
+      if box.icon then e.icon:SetTexture(box.icon); e.icon:SetDesaturated(box.state == "missing"); e.icon:SetAlpha(box.state == "missing" and 0.55 or 1); e.icon:Show() else e.icon:Hide() end
+      if box.icon then e.plus:Hide() else e.plus:Show(); e.plus:SetTextColor(0.95, 0.45, 0.4) end
+      local c = ns.ENCH_BOX_COLORS[box.state] or ns.ENCH_BOX_COLORS.best
+      e.edge:SetVertexColor(c[1], c[2], c[3], 1)
       e.title, e.sub = box.title, box.sub
       e:Show()
     elseif e then
@@ -1964,8 +1967,7 @@ local function slotDetail(slot)
         info.lines[#info.lines + 1] = { label .. " actuel", ench(x.cur, nil, generic), block = true }
       end
       -- Un seul conseil : le meilleur si quelqu'un chez toi peut le faire (ou recette simple), sinon le plus facile
-      local okH, _, bestEasy = pcall(ns.EnchantHowTo, ns, x.best)
-      local pick = ((okH and bestEasy) or not x.easy) and x.best or x.easy
+      local pick = ns:EnchantPick(x)
       local v = ench(pick, OK, generic) .. how(pick)
       -- Ce qu'il faut : composants (ou l'objet à appliquer) et combien tu en as dans tes sacs et ta banque
       local mats = {}
@@ -2263,7 +2265,7 @@ local function build()
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
   f.ahVendor, f.board, f.ahSlot, f.ahType, f.bankGrid, f.gbTab, f.gbWho = false, false, false, false, false, 1, false
   -- Sacs et banque : vue (personnages, banque en quadrillage ou en liste, historique), personnage et onglet de sa banque
-  f.bagView, f.pbWho, f.pbTab, f.pbPart, f.bankGridSrc, f.typeGrid = "chars", false, 1, "deposit", false, false
+  f.bagView, f.pbWho, f.pbTab, f.bankGridSrc, f.typeGrid = false, false, 1, false, false
   f.talBuild = false
   f.trainerAt, f.trainerN, f.pageCounts = false, 0, false -- compteurs du menu (sorts à apprendre gardés 5 s)
   f.auditToken, f.shots, f.lastShot, f.lastShotT = 0, 0, false, 0

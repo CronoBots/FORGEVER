@@ -16,13 +16,13 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Vitrine 3D.** Les membres connectés côte à côte, en 3D, dans leur tenue, avec le familier des chasseurs et des démonistes. <!-- jeu: Vitrine 3D | Les membres connectés côte à côte, en 3D, dans leur équipement. | INV_Misc_Statue_02 -->
 - **Essayage sur d'autres races.** La page Transmogrification montre les sets sur les 8 races, et sur l'autre sexe quand un joueur de cette race est près de toi.
 - **Prix de l'hôtel des ventes partagés.** Un membre lit les prix, toute la guilde en profite pendant 7 jours : améliorations en vente, coût des composants et infobulles prennent le prix le plus récent. <!-- jeu: Prix de l'HV partagés | Un membre lit les prix, toute la guilde en profite pendant 7 jours. | INV_Misc_Coin_01 -->
-- **Ta banque partout.** La banque de chacun de tes personnages se consulte de n'importe où, avec son historique. Elle reste sur ton ordinateur et n'est jamais partagée. <!-- jeu: Ta banque partout | La banque de chacun de tes personnages, consultable de n'importe où. | INV_Misc_Bag_08 -->
+- **Ta banque partout.** La page Sacs et banque s'ouvre sur ta banque, et celle de chacun de tes personnages se consulte de n'importe où. Elle reste sur ton ordinateur et n'est jamais partagée. <!-- jeu: Ta banque partout | La banque de chacun de tes personnages, consultable de n'importe où. | INV_Misc_Bag_08 -->
 
 ### Améliorations
 - **Cooldowns en tableau.** Un artisan par ligne, une colonne par cooldown : « Prêt » en vert, bientôt prêt en or, et le prochain prêt en haut de la page. <!-- jeu: Cooldowns en tableau | Un artisan par ligne, une colonne par cooldown : qui est prêt saute aux yeux. | INV_Misc_PocketWatch_01 -->
 - **Fenêtre plus grande.** Plus de place dans la fenêtre de l'addon ; elle se réduit toute seule sur un petit écran.
 - **Infobulles plus courtes.** Prix arrondis, fabrication en deux lignes, et plus de conseil de vente sur un objet lié.
-- **Fiche du personnage plus claire.** Une flèche verte quand il existe mieux, et tes enchantements à côté de chaque pièce, comme dans l'addon.
+- **Fiche du personnage plus claire.** À côté de chaque pièce, son enchantement : vert s'il est au top, or s'il existe mieux, rouge s'il en manque un, avec la recette à trouver au survol.
 - **Banque rangée par type.** Équipement, consommables, composants… : tous tes onglets réunis, chaque objet une seule fois avec son total. « Comme en jeu » garde la vue par onglet. <!-- jeu: Banque rangée par type | Équipement, consommables, composants… chaque objet une seule fois. | INV_Misc_Bag_08 -->
 - **Menu plus clair.** « Mon personnage » passe de 19 à 13 entrées : les pages proches sont réunies en onglets, la page Familier disparaît, et les lignes sont plus grandes.
 - **BiS par emplacement.** Les 5 meilleurs objets de chaque emplacement pour ta spé, avec ta pièce portée et son rang.

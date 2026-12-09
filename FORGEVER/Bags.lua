@@ -86,6 +86,11 @@ end
 
 function ns:Inventories()
   self.db.inv = self.db.inv or {}
+  -- (historique des dépôts et retraits de la banque personnelle retiré le 09/12/2026 : effacé de la sauvegarde)
+  if not self._bankLogPurged then
+    self._bankLogPurged = true
+    for _, r in pairs(self.db.inv) do if type(r) == "table" then r.bankLog = nil end end
+  end
   return self.db.inv
 end
 
@@ -115,32 +120,12 @@ function ns:ScanInventory()
   r.t = time()
 end
 
--- Dépôts et retraits : différence avec la lecture précédente (la banque ne change que quand elle est ouverte, et
--- elle est relue à chaque changement). Les 500 derniers sont gardés.
-local LOG_MAX = 500
-local function noteChanges(r, old, new)
-  local now, log = time(), r.bankLog or {}
-  local ids = {}
-  for id in pairs(old) do ids[#ids + 1] = id end
-  for id in pairs(new) do if old[id] == nil then ids[#ids + 1] = id end end
-  table.sort(ids)
-  for _, id in ipairs(ids) do
-    local d = (new[id] or 0) - (old[id] or 0)
-    if d ~= 0 then log[#log + 1] = { t = now, kind = d > 0 and "deposit" or "withdraw", item = id, qty = math.abs(d) } end
-  end
-  while #log > LOG_MAX do table.remove(log, 1) end
-  r.bankLog = log
-end
-
 function ns:ScanBankInventory()
   if not self.db then return end
   local items, free, size, layout = readBank()
   -- Banque pas encore lisible (onglets pas encore connus) : la copie gardée ne change pas
   if size == 0 then return end
   local r = self:MyInventory()
-  -- Journal à partir de la 2e lecture case par case (l'ancienne lecture comptait aussi le trousseau de clés) ; une
-  -- lecture toute vide juste après une banque pleine est un contenu pas encore arrivé : pas noté
-  if r.bankLayout and (next(items) ~= nil or next(r.bank or {}) == nil) then noteChanges(r, r.bank or {}, items) end
   r.bank, r.bankFree, r.bankSize, r.bankLayout = items, free, size, layout
   r.bankT = time()
   -- (page « Sacs et banque » ouverte : à jour)

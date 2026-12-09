@@ -58,7 +58,7 @@ if tg then
 end
 check("vue par type : 4 titres de groupe et 6 cases", #shownHeads == 4 and shownHeads[1] == "Équipement" and shownCells == 6)
 local names = {}
-for i = 4, 6 do local b = WFOHubFrame.toolButtons[i]; names[#names + 1] = b and b.text._text or "?" end
+for i = 3, 5 do local b = WFOHubFrame.toolButtons[i]; names[#names + 1] = b and b.text._text or "?" end
 check("boutons : Par type, Comme en jeu, Liste", table.concat(names, " | ") == "Par type | Comme en jeu | Liste")
 
 -- « Comme en jeu » : le quadrillage des onglets ; l'onglet sans icône montre un sac, pas le point d'interrogation

@@ -1937,21 +1937,23 @@ PAGE_FUNCS.upcoming = function()
 end
 
 ---------------------------------------------------------------------------
--- Sacs et banques de tous tes personnages ; la banque de chacun case par case, comme la banque de guilde
--- (quadrillage ou liste), avec ses dépôts et retraits. Rien de cela n'est partagé : tout reste sur ton ordinateur.
+-- Sacs et banques de tous tes personnages ; la banque de chacun par type, case par case comme en jeu, ou en liste.
+-- La page s'ouvre sur ta banque ; plus d'historique des dépôts et retraits (retiré le 09/12/2026 : peu utile).
+-- Rien de cela n'est partagé : tout reste sur ton ordinateur.
 ---------------------------------------------------------------------------
 local BANK_ICON = "Interface\\Icons\\INV_Misc_Bag_10_Blue"
 local PRIVATE = "Gardée sur ton ordinateur, jamais partagée avec les autres joueurs."
 local function myCharKey() return ns.charKey or ((UnitName("player") or "?") .. "-" .. (GetRealmName and GetRealmName() or "?")) end
-local function bagsView()
-  local v = hub.bagView
-  if v ~= "type" and v ~= "grid" and v ~= "list" and v ~= "log" then v = "chars" end
-  return v
-end
 -- Vue de la banque retenue : par type (par défaut), comme en jeu (quadrillage des onglets) ou en liste par type
 local function bankView()
   local v = ns.db and ns.db.pbLayout
   return (v == "list" or v == "grid") and v or "type"
+end
+-- Vue de la page : la banque (par défaut) ou la liste des personnages
+local function bagsView()
+  local v = hub.bagView
+  if v ~= "type" and v ~= "grid" and v ~= "list" and v ~= "chars" then v = bankView() end
+  return v
 end
 -- Personnage dont la banque est montrée : le tien, ou celui choisi parmi ceux dont la banque est connue
 local function bankWho()
@@ -1966,7 +1968,7 @@ local function notSeenText(who)
   return (who == myCharKey() and "Ta banque" or ("La banque de " .. ns.ShortName(who)))
     .. " n'est pas encore connue case par case : ouvre-la une fois chez un banquier, l'addon la garde ensuite en mémoire. " .. PRIVATE
 end
-local BANK_SRC = { tabKey = "pbTab", noWho = true }
+local BANK_SRC = { tabKey = "pbTab", noWho = true, noLog = true }
 
 local function charsList()
   hub.pageSub:SetText("Or, place libre et objets de tes personnages (sacs et banque). Clic sur un personnage : sa banque. Les infobulles disent qui possède quoi.")
@@ -2006,79 +2008,35 @@ local function charsList()
   showRows(list)
 end
 
--- Dépôts ou retraits notés par l'addon, jour par jour, le plus récent en haut
-local function bankLogList(who, r, part, q)
-  local list = {}
-  if not r.bankLayout then return list, notSeenText(who) end
-  local today, yest = date("%d/%m/%Y"), date("%d/%m/%Y", time() - 86400)
-  local log, lastDay, shown = r.bankLog or {}, nil, 0
-  for i = #log, 1, -1 do
-    local e = log[i]
-    if e.kind == part and (q == "" or ns.Fold(itemName(e.item) or ""):find(q, 1, true)) then
-      local day = date("%d/%m/%Y", e.t or 0)
-      if day ~= lastDay then
-        lastDay = day
-        list[#list + 1] = { header = day == today and "Aujourd'hui" or day == yest and "Hier" or day }
-      end
-      local dep = part == "deposit"
-      list[#list + 1] = { id = e.item, right = (dep and "+" or "-") .. "×" .. (e.qty or 1),
-        rightColor = dep and { 0.3, 1, 0.4 } or { 1, 0.45, 0.45 }, right2 = "vers " .. date("%H", e.t or 0) .. " h" }
-      shown = shown + 1
-      if shown >= 300 then break end
-    end
-  end
-  return list, part == "withdraw"
-    and "Aucun retrait noté. L'addon note chaque changement de ta banque quand elle est ouverte, depuis sa première lecture case par case."
-    or "Aucun dépôt noté. L'addon note chaque changement de ta banque quand elle est ouverte, depuis sa première lecture case par case."
-end
-
 PAGE_FUNCS.bags = function()
   clearToolbar()
   hub.pageTitle:SetText("Sacs et banque")
   pcall(ns.ScanInventory, ns)
   local view = bagsView()
-  local onBank = view == "type" or view == "grid" or view == "list"
-  toolButton(1, "Personnages", 90, function() hub.bagView = "chars"; resetScroll(); ns:ShowHub("bags") end, view == "chars")
-  toolButton(2, "Banque", 70, function() hub.bagView = bankView(); resetScroll(); ns:ShowHub("bags") end, onBank)
-  toolButton(3, "Historique", 80, function() hub.bagView = "log"; resetScroll(); ns:ShowHub("bags") end, view == "log")
+  local onBank = view ~= "chars"
+  -- Ta banque d'abord (vue par défaut), puis la liste de tes personnages
+  toolButton(1, "Banque", 70, function() hub.bagView = bankView(); resetScroll(); ns:ShowHub("bags") end, onBank)
+  toolButton(2, "Personnages", 90, function() hub.bagView = "chars"; resetScroll(); ns:ShowHub("bags") end, view == "chars")
   if view == "chars" then charsList() return end
   local who, chars = bankWho()
   local r = ns:Inventories()[who] or {}
   local name = ns.ShortName(who)
   local q = hub.query and ns.Fold(hub.query) or ""
-  local part = hub.pbPart == "withdraw" and "withdraw" or "deposit"
-  if onBank then
-    for i, v in ipairs({ { "type", "Par type" }, { "grid", "Comme en jeu" }, { "list", "Liste" } }) do
-      toolButton(3 + i, v[2], 90, function()
-        hub.bagView = v[1]
-        if ns.db then ns.db.pbLayout = (v[1] ~= "type") and v[1] or nil end
-        resetScroll(); ns:ShowHub("bags") end, view == v[1], "secondary")
-    end
-  else
-    local n = { deposit = 0, withdraw = 0 }
-    for _, e in ipairs(r.bankLog or {}) do if n[e.kind] then n[e.kind] = n[e.kind] + 1 end end
-    for i, v in ipairs({ { "deposit", "Dépôts" }, { "withdraw", "Retraits" } }) do
-      toolButton(3 + i, v[2] .. " (" .. n[v[1]] .. ")", 100, function()
-        hub.pbPart = v[1]
-        resetScroll(); ns:ShowHub("bags") end, part == v[1], "secondary")
-    end
+  for i, v in ipairs({ { "type", "Par type" }, { "grid", "Comme en jeu" }, { "list", "Liste" } }) do
+    toolButton(2 + i, v[2], 90, function()
+      hub.bagView = v[1]
+      if ns.db then ns.db.pbLayout = (v[1] ~= "type") and v[1] or nil end
+      resetScroll(); ns:ShowHub("bags") end, view == v[1], "secondary")
   end
   -- Autre personnage : au suivant dont la banque est connue
   if #chars > 1 then
-    toolButton(7, "Personnage : " .. name .. " ›", 150, function()
+    toolButton(6, "Personnage : " .. name .. " ›", 150, function()
       local i = 1
       for k, w in ipairs(chars) do if w == who then i = k end end
       hub.pbWho = chars[i % #chars + 1]
       resetScroll(); ns:ShowHub("bags") end)
   end
   local seen = r.bankT and r.bankLayout and ("vue le " .. date("%d/%m à %H:%M", r.bankT)) or "pas encore vue"
-  if view == "log" then
-    hub.pageSub:SetText((part == "withdraw" and "Retraits de la banque de " or "Dépôts dans la banque de ") .. name
-      .. " : du plus récent au plus ancien, notés par l'addon quand elle est ouverte. " .. PRIVATE)
-    local list, empty = bankLogList(who, r, part, q)
-    showRows(list, empty)
-    return
-  end
   hub.pageSub:SetText("Banque de " .. name .. ", " .. seen .. ". " .. PRIVATE)
   -- Par type : tous les onglets réunis, rangés en Équipement, Consommables, Composants… (HubBank.lua)
   if view == "type" then
@@ -2089,9 +2047,6 @@ PAGE_FUNCS.bags = function()
   if view == "grid" then
     BANK_SRC.title = "Banque de " .. name
     BANK_SRC.notSeen = notSeenText(who)
-    BANK_SRC.log = r.bankLog or {}
-    BANK_SRC.logEmpty = r.bankLayout and "Aucun dépôt ni retrait noté depuis la première lecture de cette banque." or ""
-    BANK_SRC.onMore = function() hub.bagView = "log"; resetScroll(); ns:ShowHub("bags") end
     BANK_SRC.refresh = function()
       local r2 = ns:Inventories()[who] or {}
       showItemGrid({ layout = r2.bankLayout }, hub.query and ns.Fold(hub.query) or "", BANK_SRC)
