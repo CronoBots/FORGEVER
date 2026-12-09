@@ -1040,29 +1040,58 @@ local function setSwitch(sw, on)
 end
 
 -- Colonnes d'un tableau (ex. temps de recharge : une par fabrication), à droite de la ligne, de même largeur ;
--- sur une ligne de titre, leurs intitulés. cols = { { text, color } ou "texte", … } ; rend la place prise
+-- sur une ligne de titre, leurs intitulés. cols = { { text, color, pill, icon } ou "texte", … } : « pill » = pastille
+-- de couleur derrière le texte (ex. « Prêt »), « icon » = petite icône devant (titres). Rend la place prise.
 local function setCols(r, cols, w, head)
-  if type(r.colFS) ~= "table" then r.colFS = {} end
+  if type(r.colFS) ~= "table" then r.colFS, r.colCell = {}, {} end
   local n = type(cols) == "table" and #cols or 0
   local cw = n > 0 and math.floor(math.min(140, (w * 0.6) / n)) or 0
   for i = 1, math.max(n, #r.colFS) do
-    local fs = r.colFS[i]
+    local fs, cell = r.colFS[i], r.colCell[i]
     if i <= n then
-      if not fs then fs = text(r, "GameFontHighlight", 12, "medium"); fs:SetWordWrap(false); r.colFS[i] = fs end
+      if not fs then
+        cell = CreateFrame("Frame", nil, r); cell:SetSize(80, 22)
+        cell.pill = roundRect(cell, "BACKGROUND", 2, 8)
+        cell.icon = cell:CreateTexture(nil, "ARTWORK"); cell.icon:SetSize(14, 14); cell.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        fs = text(cell, "GameFontHighlight", 12, "medium"); fs:SetWordWrap(false); fs:SetPoint("CENTER")
+        r.colFS[i], r.colCell[i] = fs, cell
+      end
       local kind, size = head and "bold" or "medium", head and 11 or 12
       if not allTexts[fs] or allTexts[fs][1] ~= kind or allTexts[fs][2] ~= size then setFont(fs, kind, size); allTexts[fs] = { kind, size } end
       fs:SetJustifyH("CENTER")
-      fs:ClearAllPoints()
-      local x = -12 - (n - i) * cw
-      if head then fs:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", x, 7) else fs:SetPoint("RIGHT", r, "RIGHT", x, 0) end
-      fs:SetWidth(cw - 6)
+      cell:ClearAllPoints()
+      local x = -12 - (n - i) * cw - math.floor(cw / 2)
+      if head then cell:SetPoint("BOTTOM", r, "BOTTOMRIGHT", x, 3) else cell:SetPoint("CENTER", r, "RIGHT", x, 0) end
+      cell:SetSize(cw - 10, 22)
+      fs:SetWidth(cw - 16)
       local c = cols[i]
-      fs:SetText(type(c) == "table" and (c.text or "") or tostring(c or ""))
+      local t = type(c) == "table" and (c.text or "") or tostring(c or "")
+      fs:SetText(t)
       local col = type(c) == "table" and c.color
       if col then fs:SetTextColor(col[1], col[2], col[3]) elseif head then fs:SetTextColor(rgb(skin().muted)) else fs:SetTextColor(rgb(skin().text)) end
-      fs:Show()
+      -- Pastille : juste la largeur du texte, centrée dans la case
+      local pill = type(c) == "table" and c.pill
+      if pill and t ~= "" then
+        local sw = fs:GetStringWidth()
+        sw = (ns.isNum(sw) and sw > 0) and sw or 36
+        local pw = math.min(cw - 10, math.floor(sw + 22))
+        cell:SetWidth(pw)
+        cell.pill:SetColor(pill[1], pill[2], pill[3], pill[4] or 0.16); cell.pill:SetShown(true)
+      else
+        cell.pill:SetShown(false)
+      end
+      local icon = type(c) == "table" and c.icon
+      if icon then
+        local sw = fs:GetStringWidth()
+        sw = (ns.isNum(sw) and sw > 0) and math.min(sw, cw - 16) or 60
+        cell.icon:SetTexture(icon); cell.icon:ClearAllPoints()
+        cell.icon:SetPoint("RIGHT", cell, "CENTER", -math.floor(sw / 2) - 5, 0); cell.icon:Show()
+      else
+        cell.icon:Hide()
+      end
+      cell:Show(); fs:Show()
     elseif fs then
-      fs:Hide()
+      fs:Hide(); if cell then cell:Hide() end
     end
   end
   return n > 0 and (12 + n * cw) or nil
@@ -3117,12 +3146,22 @@ end
 -- Temps de recharge en tableau : une ligne par personnage (les tiens d'abord, puis ceux qui ont le plus de prêts),
 -- une colonne par fabrication : transmutation, étoffe lunaire, tamis à sel, puis les autres recettes à temps de
 -- recharge vues (rares). Case : « Prêt », le temps restant, ou « — » (pas de temps connu pour ce personnage).
-local CD_COLS = { { key = "tr", label = "Transmutation" }, { key = "moon", label = "Étoffe lunaire" }, { key = "salt", label = "Tamis à sel" } }
+local CD_COLS = { { key = "tr", label = "Transmutation", icon = "Interface\\Icons\\Trade_Alchemy" },
+  { key = "moon", label = "Étoffe lunaire", icon = "Interface\\Icons\\Trade_Tailoring" },
+  { key = "salt", label = "Tamis à sel", icon = "Interface\\Icons\\Trade_LeatherWorking" } }
 local READY_C, WAIT_C, NONE_C = { 0.35, 1, 0.44 }, { 1, 0.82, 0 }, { 0.42, 0.44, 0.5 }
+-- Temps restant court : « 2 j 17 h », « 5 h 14 min », « 12 min » (anglais : « 2 d 17 h »)
+local function shortWait(e)
+  local rem = math.max(0, (e or 0) - time())
+  local d, h, m = math.floor(rem / 86400), math.floor(rem % 86400 / 3600), math.floor(rem % 3600 / 60)
+  if d > 0 then return string.format(ns.LANG == "en" and "%d d %d h" or "%d j %d h", d, h) end
+  if h > 0 then return string.format("%d h %02d min", h, m) end
+  return string.format("%d min", math.max(1, m))
+end
 function ns:CooldownTable()
   if self.ReadCooldowns then pcall(self.ReadCooldowns, self) end
   local cols, colOf = {}, {}
-  for i, c in ipairs(CD_COLS) do cols[i] = { key = c.key, label = c.label }; colOf[c.key] = i end
+  for i, c in ipairs(CD_COLS) do cols[i] = { key = c.key, label = c.label, icon = c.icon }; colOf[c.key] = i end
   local by, order, ready, total = {}, {}, 0, 0
   for _, r in ipairs(self:AllCooldowns()) do
     if not colOf[r.key] then
@@ -3132,10 +3171,10 @@ function ns:CooldownTable()
     end
     local p = by[r.who]
     if not p then
-      p = { who = r.who, mine = r.mine, class = r.class, e = {}, ready = 0, next = math.huge }
+      p = { who = r.who, mine = r.mine, class = r.class, profs = r.profs, e = {}, ready = 0, next = math.huge }
       by[r.who] = p; order[#order + 1] = p
     end
-    p.class = p.class or r.class
+    p.class, p.profs = p.class or r.class, p.profs or r.profs
     p.e[r.key] = r.e
     local _, ok = self:CooldownText(r.e)
     total = total + 1
@@ -3148,23 +3187,32 @@ function ns:CooldownTable()
     return a.who < b.who
   end)
   local heads = {}
-  for i, c in ipairs(cols) do heads[i] = c.label end
+  for i, c in ipairs(cols) do heads[i] = { text = c.label, icon = c.icon } end
   local list = {}
   if #order > 0 then list[1] = { header = "Artisans", count = #order, cols = heads } end
+  local roster = self.GuildRoster and self:GuildRoster() or {}
   for _, p in ipairs(order) do
     local cells, tips = {}, {}
     for i, c in ipairs(cols) do
       local e = p.e[c.key]
       if e then
-        local txt, ok = self:CooldownText(e)
-        cells[i] = ok and { text = "Prêt", color = READY_C } or { text = txt, color = WAIT_C }
+        local _, ok = self:CooldownText(e)
+        cells[i] = ok and { text = "Prêt", color = READY_C, pill = READY_C } or { text = shortWait(e), color = WAIT_C }
         tips[#tips + 1] = c.label .. " : " .. (ok and "|cff59ff70prêt|r" or ("prêt le " .. date("%d/%m à %H:%M", e)))
-      else
+      elseif ns.CooldownFits and ns.CooldownFits(c.key, p.profs) then
+        -- A le métier (ou métiers inconnus) : pas encore de temps connu
         cells[i] = { text = "—", color = NONE_C }
+      else
+        cells[i] = { text = "" }
       end
     end
+    -- En ligne : point vert sur l'icône, et sa zone en dessous du nom
+    local full = ns.GuildFullName and ns.GuildFullName(p.who) or p.who
+    local rr = roster[full] or roster[p.who]
+    local online = (rr and rr.online) or (p.mine and ns.GuildMe and ns.GuildMe() == full) or false
+    local zone = rr and rr.online and ns.isStr(rr.zone) and rr.zone ~= "" and rr.zone or nil
     list[#list + 1] = { title = ns.ShortName(p.who), titleColor = classColor(p.class), icon = classIcon(p.class), quality = 1,
-      noWish = true, sub = p.mine and "ton personnage" or nil, cols = cells, tipLines = tips }
+      noWish = true, online = online and true or false, sub = p.mine and "ton personnage" or zone, cols = cells, tipLines = tips }
   end
   return list, ready, total
 end

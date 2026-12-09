@@ -284,7 +284,7 @@ function ns:AllCooldowns()
     local cls = type(own) == "table" and own.class or nil
     for key, c in pairs(list) do
       if ns.CooldownFits(key, profs) then
-        rows[#rows + 1] = { who = name, mine = true, class = cls, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
+        rows[#rows + 1] = { who = name, mine = true, class = cls, profs = profs, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
         seen[name .. key] = true
         seen[f .. key] = true
       end
@@ -298,7 +298,7 @@ function ns:AllCooldowns()
     for key, c in pairs(m.cds or {}) do
       -- Fiche d'une version précédente : un temps de recharge d'un métier que ce personnage n'a pas n'est pas montré
       if not seen[who .. key] and not (mineChar and seen[first(name) .. key]) and ns.CooldownFits(key, m.profs) then
-        rows[#rows + 1] = { who = who, class = m.class, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
+        rows[#rows + 1] = { who = who, class = m.class, profs = m.profs, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
       end
     end
   end

@@ -19,23 +19,26 @@ local d = ns:GuildDB()
 d.members["Orizine Taal"] = { class = "DRUID", profs = { { n = "Travail du cuir" }, { n = "Alchimie" } },
   cds = { salt = { e = now + 2 * 86400 + 3600 }, tr = { e = 0 } } }
 d.members["Gondar Jin"] = { class = "WARRIOR", profs = { { n = "Travail du cuir" } }, cds = { salt = { e = now - 60 } } }
-d.members["Lunelle Couture"] = { class = "MAGE", profs = { { n = "Couture" } }, cds = { moon = { e = now + 5 * 3600 } } }
+d.members["Lunelle Couture"] = { class = "MAGE", profs = { { n = "Couture" }, { n = "Alchimie" } }, cds = { moon = { e = now + 5 * 3600 } } }
 local realMembers = ns.GuildMembers
 ns.GuildMembers = function() return d.members end
 
 local list, ready, total = ns:CooldownTable()
 local head = list[1]
-check("en-tête : trois colonnes", head and head.header and head.cols and #head.cols == 3
-  and head.cols[1] == "Transmutation" and head.cols[2] == "Étoffe lunaire" and head.cols[3] == "Tamis à sel")
+check("en-tête : trois colonnes avec l'icône du métier", head and head.header and head.cols and #head.cols == 3
+  and head.cols[1].text == "Transmutation" and head.cols[2].text == "Étoffe lunaire" and head.cols[3].text == "Tamis à sel"
+  and tostring(head.cols[1].icon):find("Alchemy", 1, true) and tostring(head.cols[3].icon):find("LeatherWorking", 1, true))
 local rowOf = {}
 for i = 2, #list do rowOf[list[i].title] = list[i] end
 local me = list[2]
-check("ton personnage en premier", me and me.sub == "ton personnage" and me.cols[1].text == "Prêt")
+check("ton personnage en premier, « Prêt » en pastille", me and me.sub == "ton personnage" and me.cols[1].text == "Prêt" and me.cols[1].pill ~= nil)
 local taal = rowOf["Orizine Taal"]
-check("Orizine Taal : transmutation prête, tamis dans 2 j, pas d'étoffe", taal and taal.cols[1].text == "Prêt"
-  and tostring(taal.cols[3].text):find("2 j", 1, true) and taal.cols[2].text == "—")
-check("Gondar Jin : tamis prêt seulement", rowOf["Gondar Jin"] and rowOf["Gondar Jin"].cols[3].text == "Prêt" and rowOf["Gondar Jin"].cols[1].text == "—")
-check("Lunelle : étoffe lunaire dans 5 h", rowOf["Lunelle Couture"] and tostring(rowOf["Lunelle Couture"].cols[2].text):find("5 h", 1, true))
+check("Orizine Taal : transmutation prête, tamis dans 2 j, pas couturier : case vide", taal and taal.cols[1].text == "Prêt"
+  and tostring(taal.cols[3].text) == "2 j 1 h" and taal.cols[2].text == "")
+check("Gondar Jin : tamis prêt seulement", rowOf["Gondar Jin"] and rowOf["Gondar Jin"].cols[3].text == "Prêt" and rowOf["Gondar Jin"].cols[1].text == "")
+-- A le métier mais aucun temps connu : « — »
+check("métier sans temps connu : « — »", rowOf["Lunelle Couture"].cols[1].text == "—" and me.cols[2].text == "")
+check("Lunelle : étoffe lunaire « 5 h 00 min »", rowOf["Lunelle Couture"] and rowOf["Lunelle Couture"].cols[2].text == "5 h 00 min")
 check("classe : icône et couleur", taal.icon:find("Druid", 1, true) ~= nil and type(taal.titleColor) == "table")
 check("infobulle : date du tamis", table.concat(taal.tipLines, "\n"):find("Tamis à sel : prêt le", 1, true) ~= nil)
 -- Ordre : toi, puis le plus de prêts (Orizine Taal, Gondar Jin), puis la recharge la plus proche (Lunelle)
@@ -54,7 +57,7 @@ for _, r in ipairs(WFOHubFrame.rows) do
   end
 end
 check("page : titres des colonnes", heads and heads[1] == "Transmutation" and heads[3] == "Tamis à sel")
-check("page : cases d'Orizine Taal", cells[1] == "Prêt" and cells[2] == "—" and tostring(cells[3]):find("2 j", 1, true))
+check("page : cases d'Orizine Taal", cells[1] == "Prêt" and cells[2] == "" and cells[3] == "2 j 1 h")
 -- Une ligne reprise par une autre page n'en garde pas les colonnes
 ns:ShowHub("g:members")
 local stray = false
