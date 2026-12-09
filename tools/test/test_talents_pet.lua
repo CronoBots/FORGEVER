@@ -1,4 +1,4 @@
--- Page Talents (lecture seule) et page Familier
+-- Page Talents (lecture seule) ; page Familier retirée
 dofile("tools/test/test_drakotan.lua")
 local function check(c, m) print((c and "ok   " or "ÉCHEC ") .. m) end
 local function clean(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
@@ -33,10 +33,9 @@ GetCraftName = function() return "Dressage des bêtes" end
 GetNumCrafts = function() return 2 end
 GetCraftInfo = function(i) if i == 1 then return "Morsure", "Rang 8", "available", 0, true, 15, 56 else return "Grondement", "Rang 7", "unavailable", 0, true, 20, 60 end end
 ns:ReadBeastTraining()
+-- Page Familier retirée (demandé le 09/12/2026 : elle ne servait à rien) : plus dans le menu, /wfo pet ne l'ouvre plus
 local okP = pcall(ns.ShowHub, ns, "pet")
-local n = 0
-for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead then n = n + 1 end end
-check(okP and n >= 6 and not clean(WFOHubFrame.free._text):find("Erreur"), "page Familier : " .. n .. " lignes · " .. clean(WFOHubFrame.pageSub._text))
+check(okP and WFOHubFrame.page ~= "pet", "page Familier retirée : « " .. tostring(WFOHubFrame.page) .. " » à la place")
 -- Intelligence ajustée : 10 combats sans jamais passer sous 20 % de mana → intelligence comptée à 25 %
 ns:SetOverride("HUNTER_BM")
 local log = ns:ManaLog()

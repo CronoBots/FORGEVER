@@ -25,6 +25,183 @@ local function slotItem(L, slot)
   return tonumber(id), tonumber(cnt)
 end
 
+-- Une case d'objet : icône, quantité, infobulle de l'objet, Maj + clic : lien
+local function makeCell(parent)
+  local c = CreateFrame("Button", nil, parent)
+  c:SetSize(GB_CELL, GB_CELL)
+  c.box = box(c, "BACKGROUND", 4)
+  c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetPoint("TOPLEFT", 2, -2); c.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+  c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  c.count = text(c, "GameFontHighlightSmall", 11, "bold"); c.count:SetPoint("BOTTOMRIGHT", -3, 3); c.count:SetWidth(GB_CELL - 4)
+  c.count:SetJustifyH("RIGHT")
+  c:SetScript("OnEnter", function(self)
+    if not self.id then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetHyperlink("item:" .. self.id)
+    if (self.cnt or 1) > 1 then ns.TrAdd(GameTooltip, "Quantité : " .. self.cnt, 1, 1, 1) end
+    ns.TrAdd(GameTooltip, "Maj + clic : lien", 0.5, 0.5, 0.5)
+    GameTooltip:Show()
+  end)
+  c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  c:SetScript("OnClick", function(self)
+    if self.id and IsModifiedClick and IsModifiedClick("CHATLINK") then
+      local _, _, link = itemName(self.id)
+      linkInChat(link)
+    end
+  end)
+  return c
+end
+
+-- Banque de tes personnages rangée par type d'objet (demandé le 09/12/2026) : tous les onglets réunis, un même objet
+-- dans une seule case avec le total de ses piles. Groupes dans cet ordre, d'après la classe de l'objet
+-- (GetItemInfoInstant, Enum.ItemClass : 0 consommable, 1 sac, 2 arme, 3 gemme, 4 armure, 5 réactif, 6 projectile,
+-- 7 artisanat, 8 amélioration, 9 recette, 11 carquois, 12 quête, 15 divers, 19 métier).
+local TYPE_GROUPS = {
+  { "Équipement", { 2, 4 } },
+  { "Consommables", { 0, 8 } },
+  { "Composants", { 5, 7, 19 } },
+  { "Gemmes", { 3 } },
+  { "Recettes", { 9 } },
+  { "Sacs et munitions", { 1, 6, 11 } },
+  { "Objets de quête", { 12 } },
+  { "Divers", {} },
+}
+local GROUP_OF = {}
+for i, g in ipairs(TYPE_GROUPS) do for _, c in ipairs(g[2]) do GROUP_OF[c] = i end end
+
+-- { { label, items = { { id, n (total), stacks, name, quality, kind (sous-type) } } } }, groupes vides absents ; dans
+-- un groupe : par emplacement (équipement), sous-type, qualité (la meilleure d'abord), puis nom
+function ns.BankByType(layout, q)
+  q = q or ""
+  local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  local by = {}
+  for _, L in ipairs(layout or {}) do
+    if not L.hidden and not L.missing then
+      local size = (ns.isNum(L.size) and L.size > 0) and L.size or (ns.GBANK_SLOTS or 98)
+      for slot = 1, size do
+        local id, cnt = slotItem(L, slot)
+        if id then
+          local r = by[id]
+          if not r then r = { id = id, n = 0, stacks = 0 }; by[id] = r end
+          r.n, r.stacks = r.n + (cnt or 1), r.stacks + 1
+        end
+      end
+    end
+  end
+  local groups = {}
+  for id, r in pairs(by) do
+    local name, quality = itemName(id)
+    if q == "" or ns.Fold(name or ""):find(q, 1, true) then
+      local cls, sub, loc, kind = 15, 0, "", nil
+      if GetInstant then
+        local ok, _, _, isub, eloc, _, c, sc = pcall(GetInstant, id)
+        if ok then
+          cls = ns.isNum(c) and c or cls; sub = ns.isNum(sc) and sc or 0
+          loc = ns.isStr(eloc) and eloc or ""; kind = ns.isStr(isub) and isub ~= "" and isub or nil
+        end
+      end
+      local gi = GROUP_OF[cls] or #TYPE_GROUPS
+      r.name, r.quality, r.sub, r.loc, r.kind = name or "", ns.isNum(quality) and quality or 1, sub, loc, kind
+      groups[gi] = groups[gi] or {}
+      local g = groups[gi]
+      g[#g + 1] = r
+    end
+  end
+  local out = {}
+  for gi, g in ipairs(TYPE_GROUPS) do
+    local items = groups[gi]
+    if items then
+      table.sort(items, function(a, b)
+        if a.loc ~= b.loc then return a.loc < b.loc end
+        if a.sub ~= b.sub then return a.sub < b.sub end
+        if a.quality ~= b.quality then return a.quality > b.quality end
+        if a.name ~= b.name then return a.name < b.name end
+        return a.id < b.id
+      end)
+      out[#out + 1] = { label = g[1], items = items }
+    end
+  end
+  return out
+end
+
+-- Vue « Par type » : un titre par groupe (avec son nombre d'objets), puis ses objets en cases, ligne après ligne ;
+-- dans la liste défilante de la fenêtre. La recherche ne garde que les objets trouvés.
+local TG_GAP, TG_HEAD = 6, 28
+function showBankByType(layout, q, emptyText)
+  for _, r in ipairs(hub.rows) do r:Hide() end
+  if hub.bankGrid then hub.bankGrid:Hide() end
+  hub.free:SetText(""); hub.scroll:Show()
+  local content = hub.content
+  local width = hub.scroll:GetWidth()
+  if not (ns.isNum(width) and width > 0) then width = BODY_W - 16 end
+  content:SetWidth(width)
+  local f = hub.typeGrid
+  if not f then
+    f = CreateFrame("Frame", nil, content); f:SetPoint("TOPLEFT", 0, 0)
+    f.heads, f.cells = {}, {}
+    hub.typeGrid = f
+  end
+  f:SetWidth(width)
+  local s, a = skin(), accent()
+  local perRow = math.max(1, math.floor((width - 4 + TG_GAP) / (GB_CELL + TG_GAP)))
+  local groups = ns.BankByType(layout, q)
+  local y, ci, hits = 0, 0, 0
+  for gi, g in ipairs(groups) do
+    local h = f.heads[gi]
+    if not h then
+      h = CreateFrame("Frame", nil, f); h:SetHeight(TG_HEAD)
+      h.label = text(h, "GameFontNormal", 13, "bold"); h.label:SetPoint("BOTTOMLEFT", 2, 7)
+      h.count = text(h, "GameFontHighlightSmall", 11); h.count:SetPoint("LEFT", h.label, "RIGHT", 8, 0)
+      h.line = h:CreateTexture(nil, "ARTWORK"); h.line:SetTexture(WHITE); h.line:SetHeight(1)
+      h.line:SetPoint("BOTTOMLEFT", 0, 1); h.line:SetPoint("BOTTOMRIGHT", 0, 1)
+      f.heads[gi] = h
+    end
+    h:ClearAllPoints(); h:SetPoint("TOPLEFT", 0, -y); h:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+    h.label:SetText(g.label); h.label:SetTextColor(rgb(a))
+    h.count:SetText(tostring(#g.items)); h.count:SetTextColor(rgb(s.muted))
+    h.line:SetVertexColor(rgb(s.border, 0.8))
+    h:Show()
+    y = y + TG_HEAD + 8
+    for k, it in ipairs(g.items) do
+      ci = ci + 1
+      local c = f.cells[ci]
+      if not c then c = makeCell(f); f.cells[ci] = c end
+      local col, row = (k - 1) % perRow, math.floor((k - 1) / perRow)
+      c:ClearAllPoints(); c:SetPoint("TOPLEFT", col * (GB_CELL + TG_GAP), -(y + row * (GB_CELL + TG_GAP)))
+      c.id, c.cnt = it.id, it.n
+      c.icon:SetTexture(itemIcon(it.id)); c.icon:SetAlpha(1); c.icon:Show()
+      c.count:SetText(it.n > 1 and tostring(it.n) or ""); c.count:SetAlpha(1)
+      local qc = it.quality >= 2 and QCOLOR[it.quality]
+      c.box:SetColors(s.panel, qc or s.border)
+      c:Show()
+    end
+    hits = hits + #g.items
+    y = y + math.ceil(#g.items / perRow) * (GB_CELL + TG_GAP) + 12
+  end
+  for i = #groups + 1, #f.heads do f.heads[i]:Hide() end
+  for i = ci + 1, #f.cells do f.cells[i]:Hide() end
+  f:SetHeight(math.max(10, y)); f:Show()
+  content:SetHeight(math.max(10, y))
+  if #groups == 0 and emptyText then hub.free:SetText(emptyText); hub.free:SetTextColor(rgb(s.muted)) end
+  local sb = hub.searchBox
+  if sb and sb.count then
+    sb.count:SetText(q ~= "" and (hits == 0 and "aucun résultat" or (hits .. " résultat" .. (hits > 1 and "s" or ""))) or "")
+  end
+end
+
+-- Liste de la banque rangée par type : un titre par groupe, une ligne par objet (sous-type, piles, total)
+function bankTypeRows(layout, q, list)
+  for _, g in ipairs(ns.BankByType(layout, q)) do
+    list[#list + 1] = { header = g.label, count = #g.items }
+    for _, it in ipairs(g.items) do
+      local sub = it.kind
+      if it.stacks > 1 then sub = (sub and (sub .. " · ") or "") .. it.stacks .. " piles" end
+      list[#list + 1] = { id = it.id, sub = sub, right = "×" .. it.n }
+    end
+  end
+  return list
+end
+
 local function buildBankGrid()
   local f = CreateFrame("Frame", nil, hub.body)
   f:SetPoint("TOPLEFT", 0, LIST_TOP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -16, 0)
@@ -35,29 +212,8 @@ local function buildBankGrid()
   f.cells, f.tabs = {}, {}
   for s = 1, ns.GBANK_SLOTS or 98 do
     local g, side, row = bankCellPos(s)
-    local c = CreateFrame("Button", nil, f)
-    c:SetSize(GB_CELL, GB_CELL)
+    local c = makeCell(f)
     c:SetPoint("TOPLEFT", (g - 1) * (2 * GB_CELL + GB_SUB + GB_GROUP) + side * (GB_CELL + GB_SUB), -GB_TOP - row * (GB_CELL + GB_VGAP))
-    c.box = box(c, "BACKGROUND", 4)
-    c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetPoint("TOPLEFT", 2, -2); c.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-    c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    c.count = text(c, "GameFontHighlightSmall", 11, "bold"); c.count:SetPoint("BOTTOMRIGHT", -3, 3); c.count:SetWidth(GB_CELL - 4)
-    c.count:SetJustifyH("RIGHT")
-    c:SetScript("OnEnter", function(self)
-      if not self.id then return end
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:SetHyperlink("item:" .. self.id)
-      if (self.cnt or 1) > 1 then ns.TrAdd(GameTooltip, "Quantité : " .. self.cnt, 1, 1, 1) end
-      ns.TrAdd(GameTooltip, "Maj + clic : lien", 0.5, 0.5, 0.5)
-      GameTooltip:Show()
-    end)
-    c:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    c:SetScript("OnClick", function(self)
-      if self.id and IsModifiedClick and IsModifiedClick("CHATLINK") then
-        local _, _, link = itemName(self.id)
-        linkInChat(link)
-      end
-    end)
     f.cells[s] = c
   end
   for i = 1, 8 do
@@ -136,7 +292,10 @@ function showItemGrid(c, q, src)
     local T = (n > 1 and i <= n) and layout[i] or nil
     t.L, t.idx = T, i
     if T then
-      t.icon:SetTexture(T.icon or BAG_ICON)
+      local ic = T.icon
+      -- (onglet de banque sans icône choisie : le jeu donne un point d'interrogation rouge, un sac à la place)
+      if ic == 134400 or (ns.isStr(ic) and ic:find("QuestionMark", 1, true)) then ic = nil end
+      t.icon:SetTexture(ic or BAG_ICON)
       t.icon:SetDesaturated((T.hidden or T.missing) and true or false)
       t.box:SetColors(s.panel, i == cur and a or s.border)
       t:Show()

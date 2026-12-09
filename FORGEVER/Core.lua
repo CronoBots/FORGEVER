@@ -84,7 +84,7 @@ do
     chercher = "bis", vendre = "sell", verrou = "lock", sauver = "save", progression = "progress", harmo = "attune",
     sacs = "bags", erreurs = "errors", poids = "weights", profil = "spec", equiper = "equip",
     analyse = "scan", lien = "link", maitre = "trainer", ["maître"] = "trainer", infobulle = "tooltip", aide = "help",
-    hv = "ah", guilde = "guild", familier = "pet", verif = "check", ["vérif"] = "check" }
+    hv = "ah", guilde = "guild", verif = "check", ["vérif"] = "check" }
   local function wordByte(b) return b and not sepLead(b) and (b >= 128 or (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122)) end
   -- Texte simple (sans codes) : à chaque début de mot, l'expression connue la plus longue est remplacée
   local function plain(s)

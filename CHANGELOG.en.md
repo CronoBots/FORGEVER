@@ -23,7 +23,8 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **Larger window.** More room in the addon window; it shrinks on its own on a small screen.
 - **Shorter tooltips.** Rounded prices, crafting on two lines, and no selling advice on bound items.
 - **Clearer character sheet.** A green arrow when something better exists, and your enchants next to each piece, like in the addon.
-- **Clearer menu.** "My character" goes from 19 to 14 entries: related pages are grouped as tabs, and rows are larger.
+- **Bank sorted by type.** Equipment, consumables, reagents…: all your tabs together, each item once with its total. "As in game" keeps the tab view. <!-- game: Bank sorted by type | Equipment, consumables, reagents… each item just once. | INV_Misc_Bag_08 -->
+- **Clearer menu.** "My character" goes from 19 to 13 entries: related pages are grouped as tabs, the Pet page is gone, and rows are larger.
 - **BiS per slot.** The 5 best items in each slot for your spec, with your worn piece and its rank.
 - **Illustrated dungeons and raids.** Large cards with the dungeon's loading screen, your quests and your level.
 - **Member list.** One single list, the FORGEVER logo next to members who have the addon, and simpler sorting.

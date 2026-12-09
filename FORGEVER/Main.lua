@@ -553,8 +553,6 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     printGameAPI(ns:CheckGameAPI())
   elseif cmd == "talents" or cmd == "talent" then
     ns:ShowHub("talents")
-  elseif cmd == "familier" or cmd == "pet" then
-    ns:ShowHub("pet")
   elseif cmd == "souhaits" or cmd == "wish" then
     ns:ShowHub("wish")
   elseif cmd == "ancien" or cmd == "classic" then

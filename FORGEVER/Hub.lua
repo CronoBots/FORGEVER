@@ -32,7 +32,6 @@ local NAV = {
   { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship", tabs = {
     { "talents", "Talents" },
     { "trainer", "Sorts à apprendre", "Interface\\Icons\\INV_Misc_Book_11" } } },
-  { "pet", "Familier", "Interface\\Icons\\Ability_Hunter_BeastTaming", hunter = true },
   { section = "Objets" },
   { "lookup", "Tous les objets", "Interface\\Icons\\INV_Misc_Spyglass_02", tabs = {
     { "lookup", "Tous les objets" },
@@ -2264,7 +2263,7 @@ local function build()
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
   f.ahVendor, f.board, f.ahSlot, f.ahType, f.bankGrid, f.gbTab, f.gbWho = false, false, false, false, false, 1, false
   -- Sacs et banque : vue (personnages, banque en quadrillage ou en liste, historique), personnage et onglet de sa banque
-  f.bagView, f.pbWho, f.pbTab, f.pbPart, f.bankGridSrc = "chars", false, 1, "deposit", false
+  f.bagView, f.pbWho, f.pbTab, f.pbPart, f.bankGridSrc, f.typeGrid = "chars", false, 1, "deposit", false, false
   f.talBuild = false
   f.trainerAt, f.trainerN, f.pageCounts = false, 0, false -- compteurs du menu (sorts à apprendre gardés 5 s)
   f.auditToken, f.shots, f.lastShot, f.lastShotT = 0, 0, false, 0
@@ -3537,6 +3536,7 @@ function ns:ShowHub(page)
   if hub.gmap then hub.gmap:Hide() end
   if hub.board then hub.board:Hide() end
   if hub.bankGrid then hub.bankGrid:Hide() end
+  if hub.typeGrid then hub.typeGrid:Hide() end
   hub.armory:Hide()
   if hub.tmogView then hub.tmogView:Hide() end
   -- Panneau de détail et filet de la barre à leur place habituelle (la page Équipement les déplace)
@@ -3755,6 +3755,8 @@ function ns:RefreshHubItems()
   elseif hub.detailShown and hub.selData then showDetail(hub.selData) end
   -- Banque de guilde en quadrillage : liserés de qualité et recherche, une fois les objets chargés
   if hub.bankGrid and hub.bankGrid:IsShown() and ns._RefreshBankGrid then ns._RefreshBankGrid() end
+  -- Banque par type : noms et qualités arrivés, groupes et tri refaits
+  if hub.typeGrid and hub.typeGrid:IsShown() and hub.page == "bags" then ns:ShowHub("bags") end
 end
 
 

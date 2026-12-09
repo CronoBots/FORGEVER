@@ -32,7 +32,8 @@ local function sections()
 end
 
 -- 1) Le menu
-check("14 entrées pour un chasseur (19 avant)", entries() == 14)
+-- (page Familier retirée le 09/12/2026 : 13 entrées)
+check("13 entrées pour un chasseur (19 avant)", entries() == 13)
 check("plus d'entrée Progression, Objets à venir, Sorts à apprendre, Liste de souhaits, Harmonisations",
   not hub.navButtons.progress and not hub.navButtons.upcoming and not hub.navButtons.trainer and not hub.navButtons.wish
   and not hub.navButtons.attune)
@@ -101,7 +102,7 @@ ns:ShowHub("wish")
 check("… sans barre d'onglets, entrée allumée", tabs() == "" and hub.navButtons.wish.bar:IsShown())
 ns:ShowHub("settings:perso"); keys = shown()
 keys["page:lookup"].onClick()
-check("réaffichée", hub.navButtons.lookup ~= nil and hub.navButtons.wish == nil and entries() == 14)
+check("réaffichée", hub.navButtons.lookup ~= nil and hub.navButtons.wish == nil and entries() == 13)
 
 -- 5) Menu de la guilde : Réglages fixé en bas aussi
 check("guilde : Réglages fixé en bas", (function()

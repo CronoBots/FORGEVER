@@ -564,8 +564,7 @@ PAGE_FUNCS.trainer = function()
   for _, e in ipairs(soon) do list[#list + 1] = row(e, "|cffaaaaaaBientôt|r · ") end
   if petNow and #petNow > 0 then
     list[#list + 1] = { title = string.format("%d technique%s de familier chez le dresseur de familiers", #petNow, #petNow > 1 and "s" or ""), quality = 1,
-      icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Détail dans la page Familier", noWish = true,
-      onClick = function() ns:ShowHub("pet") end }
+      icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Chez le dresseur de familiers de ta ville", noWish = true }
   end
   showRows(list, "Rien à apprendre chez ton maître de classe : tout est déjà appris.")
 end
@@ -849,79 +848,6 @@ PAGE_FUNCS.talents = function()
   end
   hub.pageSub:SetText(string.format("Tes talents : %s · %d / %d points%s.%s Survol d'un talent : son détail.", table.concat(per, "/"), spent, budget,
     free > 0 and string.format(" (%d à placer dans la fenêtre des talents du jeu)", free) or "", nextTxt))
-end
-
--- Familier du chasseur
-PAGE_FUNCS.pet = function()
-  hub.pageTitle:SetText("Familier")
-  clearToolbar()
-  if not ns:IsHunter() then hub.pageSub:SetText(""); showText("Réservé aux chasseurs.") return end
-  local s = ns:PetStatus()
-  local d = ns:PetData()
-  local list = {}
-  if s then
-    hub.pageSub:SetText(string.format("%s · %s niveau %s", s.name or "?", s.family or "", s.level or "?"))
-    list[#list + 1] = { header = "État" }
-    local stateAt = #list
-    local hp, hpMax = UnitHealth and UnitHealth("pet"), UnitHealthMax and UnitHealthMax("pet")
-    if ns.isNum(hp) and ns.isNum(hpMax) and hpMax > 0 then
-      list[#list + 1] = { title = string.format("Vie : %d / %d", hp, hpMax), quality = 1, icon = "Interface\\Icons\\Spell_Nature_Regenerate",
-        pct = hp / hpMax * 100, sub = "Ton familier hérite de 30 % de ton armure et 10 % de ta puissance d'attaque." }
-    end
-    -- Bonheur : seulement si le client le donne (Forever n'a plus de bonheur ni de régime)
-    if s.happy then
-      local foods = (s.foods and #s.foods > 0) and (" Régime : " .. table.concat(s.foods, ", ") .. ".") or ""
-      list[#list + 1] = { title = "Bonheur : " .. (ns.PET_HAPPY[s.happy] or "?"), quality = 1,
-        titleColor = s.happy == 3 and { 0.3, 1, 0.4 } or (s.happy == 2 and { 1, 0.82, 0 } or { 1, 0.4, 0.4 }),
-        icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Il " .. (ns.PET_HAPPY_DMG[s.happy] or "") .. "." .. foods }
-    end
-    if s.loyalty then list[#list + 1] = { title = tostring(s.loyalty), quality = 1, icon = "Interface\\Icons\\Spell_Nature_Reincarnation",
-      sub = (s.loyaltyRate and s.loyaltyRate > 0) and "La loyauté monte (familier content)" or ((s.loyaltyRate and s.loyaltyRate < 0) and "|cffff6060La loyauté baisse : nourris-le|r" or "Loyauté stable") } end
-    if s.xpMax and s.xpMax > 0 then list[#list + 1] = { title = string.format("Expérience : %d / %d", s.xp or 0, s.xpMax), quality = 1,
-      icon = "Interface\\Icons\\INV_Misc_Book_11", pct = (s.xp or 0) / s.xpMax * 100, sub = string.format("%.0f %% du niveau", (s.xp or 0) / s.xpMax * 100) } end
-    if s.tpTotal then list[#list + 1] = { title = string.format("Points d'entraînement : %d libres", (s.tpTotal or 0) - (s.tpSpent or 0)), quality = 1,
-      icon = "Interface\\Icons\\INV_Misc_Note_02", sub = string.format("%d au total, %d dépensés", s.tpTotal or 0, s.tpSpent or 0) } end
-    if #list == stateAt then table.remove(list, stateAt) end
-    if #s.spells > 0 then
-      list[#list + 1] = { header = "Techniques connues", count = #s.spells }
-      for _, sp in ipairs(s.spells) do list[#list + 1] = { spellID = sp.id, title = sp.name .. (sp.rank and (" (" .. sp.rank .. ")") or ""), quality = 1, icon = sp.icon or (sp.id and ns:SpellIcon(sp.id)) or "Interface\\Icons\\Ability_Hunter_Pet_Bear", noWish = true } end
-    end
-  else
-    hub.pageSub:SetText("Aucun familier appelé : appelle-le pour voir son état.")
-  end
-  -- Techniques à apprendre chez le dresseur de familiers (données du maître de classe)
-  local _, _, _, petNow, petCost = ns:TrainerList(0)
-  if petNow and #petNow > 0 then
-    local seen = ns:PetTrainerSeen()
-    list[#list + 1] = { header = "À apprendre chez le dresseur de familiers" .. (seen and "" or " (ouvre-le une fois pour vérifier)"), count = #petNow }
-    for _, e in ipairs(petNow) do
-      local name, rank = ns:SpellLabel(e.id)
-      list[#list + 1] = { spellID = e.id, title = name .. (rank and (" (" .. rank .. ")") or ""), quality = 1, icon = ns:SpellIcon(e.id),
-        sub = "niveau " .. e.lvl, right = ns.MoneyText(e.cost), noWish = true }
-    end
-  end
-  local avail, later = {}, {}
-  for _, t in ipairs(d.training or {}) do
-    if t.kind == "available" then avail[#avail + 1] = t elseif t.kind ~= "used" then later[#later + 1] = t end
-  end
-  if #avail + #later > 0 then
-    list[#list + 1] = { header = "Dressage des bêtes" .. (d.trainingT and (" · lu le " .. date("%d/%m", d.trainingT)) or ""), count = #avail }
-    for _, t in ipairs(avail) do list[#list + 1] = { title = t.name .. (t.rank and (" (" .. t.rank .. ")") or ""), quality = 1, titleColor = { 0.3, 1, 0.4 },
-      icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "À apprendre maintenant", right = t.tp .. " pts" } end
-    for i, t in ipairs(later) do
-      if i > 30 then break end
-      list[#list + 1] = { title = t.name .. (t.rank and (" (" .. t.rank .. ")") or ""), quality = 1, titleColor = { 0.6, 0.6, 0.6 },
-        icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Familier niveau " .. (t.level > 0 and t.level or "?") .. " · ou à apprendre en apprivoisant une bête qui la connaît", right = t.tp .. " pts" }
-    end
-  else
-    list[#list + 1] = { title = "Ouvre « Dressage des bêtes » une fois", quality = 1, icon = "Interface\\Icons\\Ability_Hunter_BeastTraining",
-      sub = "L'addon y lit les techniques que ton familier peut apprendre, leur coût et leur niveau." }
-  end
-  if #(d.stable or {}) > 0 then
-    list[#list + 1] = { header = "Écurie" .. (d.stableT and (" · vue le " .. date("%d/%m", d.stableT)) or ""), count = #d.stable }
-    for _, p in ipairs(d.stable) do list[#list + 1] = { title = p.name, quality = 1, icon = p.icon, sub = (p.family or "") .. " niveau " .. (p.level or "?") .. (ns.isStr(p.loyalty) and (" · " .. p.loyalty) or "") } end
-  end
-  showRows(list)
 end
 
 -- Harmonisations et clés : chaque chaîne de quêtes étape par étape, dépliable (état lu sur le client : quêtes
@@ -2019,10 +1945,14 @@ local PRIVATE = "Gardée sur ton ordinateur, jamais partagée avec les autres jo
 local function myCharKey() return ns.charKey or ((UnitName("player") or "?") .. "-" .. (GetRealmName and GetRealmName() or "?")) end
 local function bagsView()
   local v = hub.bagView
-  if v ~= "grid" and v ~= "list" and v ~= "log" then v = "chars" end
+  if v ~= "type" and v ~= "grid" and v ~= "list" and v ~= "log" then v = "chars" end
   return v
 end
-local function bankView() return (ns.db and ns.db.pbLayout == "list") and "list" or "grid" end
+-- Vue de la banque retenue : par type (par défaut), comme en jeu (quadrillage des onglets) ou en liste par type
+local function bankView()
+  local v = ns.db and ns.db.pbLayout
+  return (v == "list" or v == "grid") and v or "type"
+end
 -- Personnage dont la banque est montrée : le tien, ou celui choisi parmi ceux dont la banque est connue
 local function bankWho()
   local me, list = myCharKey(), {}
@@ -2107,7 +2037,7 @@ PAGE_FUNCS.bags = function()
   hub.pageTitle:SetText("Sacs et banque")
   pcall(ns.ScanInventory, ns)
   local view = bagsView()
-  local onBank = view == "grid" or view == "list"
+  local onBank = view == "type" or view == "grid" or view == "list"
   toolButton(1, "Personnages", 90, function() hub.bagView = "chars"; resetScroll(); ns:ShowHub("bags") end, view == "chars")
   toolButton(2, "Banque", 70, function() hub.bagView = bankView(); resetScroll(); ns:ShowHub("bags") end, onBank)
   toolButton(3, "Historique", 80, function() hub.bagView = "log"; resetScroll(); ns:ShowHub("bags") end, view == "log")
@@ -2118,10 +2048,10 @@ PAGE_FUNCS.bags = function()
   local q = hub.query and ns.Fold(hub.query) or ""
   local part = hub.pbPart == "withdraw" and "withdraw" or "deposit"
   if onBank then
-    for i, v in ipairs({ { "grid", "Quadrillage" }, { "list", "Liste" } }) do
+    for i, v in ipairs({ { "type", "Par type" }, { "grid", "Comme en jeu" }, { "list", "Liste" } }) do
       toolButton(3 + i, v[2], 90, function()
         hub.bagView = v[1]
-        if ns.db then ns.db.pbLayout = (v[1] == "list") and "list" or nil end
+        if ns.db then ns.db.pbLayout = (v[1] ~= "type") and v[1] or nil end
         resetScroll(); ns:ShowHub("bags") end, view == v[1], "secondary")
     end
   else
@@ -2135,7 +2065,7 @@ PAGE_FUNCS.bags = function()
   end
   -- Autre personnage : au suivant dont la banque est connue
   if #chars > 1 then
-    toolButton(6, "Personnage : " .. name .. " ›", 150, function()
+    toolButton(7, "Personnage : " .. name .. " ›", 150, function()
       local i = 1
       for k, w in ipairs(chars) do if w == who then i = k end end
       hub.pbWho = chars[i % #chars + 1]
@@ -2150,6 +2080,12 @@ PAGE_FUNCS.bags = function()
     return
   end
   hub.pageSub:SetText("Banque de " .. name .. ", " .. seen .. ". " .. PRIVATE)
+  -- Par type : tous les onglets réunis, rangés en Équipement, Consommables, Composants… (HubBank.lua)
+  if view == "type" then
+    if not r.bankLayout then showRows({}, notSeenText(who)) return end
+    showBankByType(r.bankLayout, q, q ~= "" and "Aucun objet de cette banque ne correspond à la recherche." or "Banque vide.")
+    return
+  end
   if view == "grid" then
     BANK_SRC.title = "Banque de " .. name
     BANK_SRC.notSeen = notSeenText(who)
@@ -2167,7 +2103,7 @@ PAGE_FUNCS.bags = function()
   if r.bankLayout then
     list[#list + 1] = { title = "Banque de " .. name, quality = 1, icon = BANK_ICON, sub = "Vue le " .. date("%d/%m à %H:%M", r.bankT or 0),
       tip = PRIVATE, right = r.bankSize and ((r.bankSize - (r.bankFree or 0)) .. "/" .. r.bankSize .. " cases") or nil }
-    bankTabRows(r.bankLayout, q, list)
+    bankTypeRows(r.bankLayout, q, list)
   end
   showRows(list, r.bankLayout and (q ~= "" and "Aucun objet de cette banque ne correspond à la recherche." or "Banque vide.") or notSeenText(who))
 end

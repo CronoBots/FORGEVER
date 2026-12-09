@@ -80,10 +80,13 @@ check("banque fermée : copie gardée", r.bankSize == 44 and r.bank[13446] == 13
 -- 5) Quadrillage, comme la banque de guilde
 ns:ShowHub("bags")
 hub.toolButtons[2]:GetScript("OnClick")(hub.toolButtons[2])
-local g = hub.bankGrid
-check("« Banque » : quadrillage par défaut", hub.bagView == "grid" and g and g:IsShown())
+-- (depuis le 09/12/2026 : rangée par type par défaut ; « Comme en jeu » garde le quadrillage)
+check("« Banque » : par type par défaut", hub.bagView == "type" and hub.typeGrid and hub.typeGrid:IsShown())
 print("  barre :", labels())
-check("barre : Quadrillage et Liste", labels() == "Personnages|Banque|Historique|Quadrillage|Liste")
+check("barre : Par type, Comme en jeu et Liste", labels() == "Personnages|Banque|Historique|Par type|Comme en jeu|Liste")
+hub.toolButtons[5]:GetScript("OnClick")(hub.toolButtons[5])
+local g = hub.bankGrid
+check("« Comme en jeu » : quadrillage", hub.bagView == "grid" and g and g:IsShown() and not hub.typeGrid:IsShown())
 local function shownCells()
   local n = 0
   for _, c in ipairs(g.cells) do if c:IsShown() then n = n + 1 end end
@@ -102,7 +105,7 @@ check("onglet 2 : « Sac de banque 1 », 16 cases", hub.pbTab == 2 and g.title:G
 check("onglet de la guilde pas touché", (hub.gbTab or 1) == 1)
 
 -- 6) Liste
-hub.toolButtons[5]:GetScript("OnClick")(hub.toolButtons[5])
+hub.toolButtons[6]:GetScript("OnClick")(hub.toolButtons[6])
 local rows = {}
 for _, row in ipairs(hub.rows) do if row:IsShown() and row.data then rows[#rows + 1] = row.data end end
 local pot, meat
@@ -132,7 +135,7 @@ ns:Inventories()["Thrallia-Hurlesang"] = { class = "SHAMAN", money = 100, bank =
   bankT = time(), bankLayout = { { name = "Banque", size = 28, slots = { [1] = "2589:7" } } } }
 hub.bagView = "grid"; hub.pbTab = 1
 ns:ShowHub("bags")
-local sw = hub.toolButtons[6]
+local sw = hub.toolButtons[7]
 check("bouton « Personnage : … › » quand plusieurs banques sont connues", sw and sw:IsShown() and sw.text:GetText():find("Personnage :", 1, true) ~= nil)
 sw:GetScript("OnClick")(sw)
 check("personnage suivant : sa banque", hub.pbWho == "Thrallia-Hurlesang" and g.cells[1].id == 2589)
