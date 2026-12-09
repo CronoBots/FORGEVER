@@ -5,7 +5,8 @@
 # Verrou : rien n'est publié tant que la variable du dépôt CF_PUBLISH ne vaut pas « true »
 # (Settings > Secrets and variables > Actions > Variables). Elle reste absente tant que CurseForge n'a pas validé le projet.
 # Une publication par jour au plus (jour de Paris) : une deuxième le même jour est refusée ; relancer le workflow le lendemain,
-# sauf demande expresse : case « Publier même si une version est déjà partie aujourd'hui » cochée au lancement manuel.
+# sauf demande expresse : case « Publier même si une version est déjà partie aujourd'hui » cochée au lancement manuel,
+# ou étiquette posée sur un commit dont le message porte la ligne « Publication forcée : AAAA-MM-JJ » (date du jour, Paris).
 name: Publication CurseForge
 
 on:
@@ -70,9 +71,13 @@ jobs:
           last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" --jq '[.[] | select(.draft == false) | .published_at] | sort | last // ""') \
             || { echo "Liste des releases illisible : publication annulée."; exit 1; }
           if [ -n "$last" ] && [ "$(TZ=Europe/Paris date -d "$last" +%F)" = "$(TZ=Europe/Paris date +%F)" ]; then
-            # Seule exception : lancement manuel avec la case cochée
+            # Seules exceptions, sur demande expresse : lancement manuel avec la case cochée, ou étiquette posée sur un
+            # commit dont le message porte la ligne « Publication forcée : AAAA-MM-JJ » à la date du jour (heure de Paris)
+            today=$(TZ=Europe/Paris date +%F)
             if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$FORCE_TODAY" = "true" ]; then
               echo "::warning::Deuxième publication du jour, demandée expressément (case cochée au lancement)."
+            elif [ "$GITHUB_REF_TYPE" = "tag" ] && git log -1 --format=%B "$GITHUB_SHA" | tr -d '\r' | grep -qxF "Publication forcée : $today"; then
+              echo "::warning::Deuxième publication du jour, demandée expressément (ligne « Publication forcée : $today » du commit)."
             else
             stop "Une version a déjà été publiée aujourd'hui ($(TZ=Europe/Paris date -d "$last" '+%d/%m à %H:%M'), heure de Paris) : au plus une publication par jour. Demain, relance ce workflow (Actions > Publication CurseForge > Run workflow) pour publier v$v."
             fi

@@ -29,6 +29,9 @@ local wf = read(".github/workflows/release.yml")
 check("publication : une par jour, sauf case « forcer » cochée au lancement manuel (jamais sur un push)",
   wf:find("force_today:", 1, true) ~= nil and wf:find("default: false", 1, true) ~= nil
   and wf:find('[ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$FORCE_TODAY" = "true" ]', 1, true) ~= nil)
+check("publication : étiquette forcée seulement par la ligne « Publication forcée : » datée du jour",
+  wf:find('[ "$GITHUB_REF_TYPE" = "tag" ] && git log -1 --format=%B "$GITHUB_SHA"', 1, true) ~= nil
+  and wf:find('grep -qxF "Publication forcée : $today"', 1, true) ~= nil)
 check("publication : zip court FORGEVER-vX.Y.Z.zip, affiché vX.Y.Z (sans « -forever »)",
   read(".github/workflows/release.yml"):find([[args: '-n "{package-name}-{project-version}:{project-version}"']], 1, true) ~= nil)
 -- Aucun chemin d'image vers l'ancien dossier
