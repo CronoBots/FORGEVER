@@ -1,4 +1,4 @@
--- Forever Optimizer — Guilde : membres, sorties, accès, artisans, recharges, effort de guilde, banque
+-- FORGEVER — Guilde : membres, sorties, accès, artisans, recharges, effort de guilde, banque
 -- Pages de la fenêtre principale ; elles utilisent les outils de la fenêtre (Hub.lua) par son environnement
 -- partagé.
 local _, ns = ...

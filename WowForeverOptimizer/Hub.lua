@@ -2513,7 +2513,7 @@ applySkinNav = function()
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
   if ns.UpdateHubBadges then pcall(ns.UpdateHubBadges) end
 end
--- En-tête : côté guilde, le nom et le tabard de la guilde ; sinon « Forever Optimizer » et le logo.
+-- En-tête : côté guilde, le nom et le tabard de la guilde ; sinon « FORGEVER » et le logo.
 -- Thème épuré : nom en casse normale.
 function ns._UpdateBrand()
   local hd = hub and hub.header
@@ -2521,7 +2521,7 @@ function ns._UpdateBrand()
   local s = skin()
   local gname = guildSide() and IsInGuild and IsInGuild() and GetGuildInfo and GetGuildInfo("player")
   if not (ns.isStr(gname) and gname ~= "") then gname = nil end
-  local brand = gname or (guildSide() and "Forever Guilde" or "Forever Optimizer")
+  local brand = gname or (guildSide() and "FORGEVER · Guilde" or "FORGEVER")
   hd.brand:SetText(s.flat and brand or brand:upper())
   -- Tabard (C_GuildInfo.GetGuildTabardInfo) : couleur du fond, emblème et sa couleur ; guilde sans tabard : tabard du jeu
   local tab

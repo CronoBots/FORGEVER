@@ -20,7 +20,7 @@ local LABELS = {
   { "dungeonWindow", "Ouvrir la fenêtre du donjon en entrant", "En donjon et en raid, une petite fenêtre avec les boss et le butin qui t'améliore (boss vaincus grisés). Décoché : elle ne s'ouvre que sur demande (/wfo donjon) ; les alertes avant un boss restent. Aussi : Maj + clic sur sa croix." },
   { "bossAlert", "Alerte avant un boss", "En ciblant un boss qui peut faire tomber une amélioration pour toi, un bandeau et un son avant le combat." },
   { "sellJunk", "Vendre les objets gris", "Chez le marchand, vend seul les objets de qualité médiocre." },
-  { "ahTab", "Onglet dans l'hôtel des ventes", "L'onglet « Forever Optimizer » sous la fenêtre de l'hôtel des ventes du jeu (mise à jour des prix). La page Hôtel des ventes de l'addon reste disponible." },
+  { "ahTab", "Onglet dans l'hôtel des ventes", "L'onglet « FORGEVER » sous la fenêtre de l'hôtel des ventes du jeu (mise à jour des prix). La page Hôtel des ventes de l'addon reste disponible." },
   { "autoRepair", "Réparer automatiquement", "Chez le marchand, avec les fonds de la guilde si ton rang le permet." },
   { "trainerAlert", "Rappel des sorts à apprendre", "En gagnant un niveau, liste les sorts disponibles chez ton maître." },
   { "petAlert", "Rappel pour nourrir le familier", "Chasseur : prévient quand ton familier n'est pas content." },
@@ -56,7 +56,7 @@ ns.OptionsChanged = function() onChange() end
 local function BuildPanel(parent)
   local title = ns.TrFS(parent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
   title:SetPoint("TOPLEFT", 16, -16)
-  title:SetText("Forever Optimizer")
+  title:SetText("FORGEVER")
   local sub = ns.TrFS(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
   sub:SetText("Poids : " .. ns.WEIGHTS_SOURCE .. "  ·  " .. (ns.ITEMS_COUNT or 0) .. " objets du jeu intégrés")
@@ -82,7 +82,7 @@ end
 
 function ns:InitOptions()
   local panel = CreateFrame("Frame")
-  panel.name = "Forever Optimizer"
+  panel.name = "FORGEVER"
   BuildPanel(panel)
   if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
     local ok, cat = pcall(Settings.RegisterCanvasLayoutCategory, panel, panel.name)

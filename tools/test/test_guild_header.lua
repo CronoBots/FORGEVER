@@ -1,6 +1,6 @@
 -- En-tête côté guilde : le nom de la guilde à la place de « Forever Guilde », son tabard à la place du logo, ton
 -- personnage et ton rang dessous (le nom de la guilde n'est plus répété) ; titre de la page = onglet actif.
--- Côté « Mon personnage » : « Forever Optimizer » et le logo de l'addon.
+-- Côté « Mon personnage » : « FORGEVER » et le logo de l'addon.
 dofile("tools/test/wowmock.lua")
 -- (texture gardée : emblème affiché)
 MockFrame.SetTexture = function(self, t) rawset(self, "_tex", t) end
@@ -48,7 +48,7 @@ check("guilde sans tabard : tabard du jeu", hd.emblem:IsShown() and tostring(raw
 local P = WFOMinimapButton
 P._scripts.OnClick(P, "LeftButton")
 ns:ShowHub("home")
-check("côté personnage : « FOREVER OPTIMIZER » et le logo", hd.brand:GetText():upper() == "FOREVER OPTIMIZER" and hd.logo:IsShown()
+check("côté personnage : « FORGEVER » et le logo", hd.brand:GetText():upper() == "FORGEVER" and hd.logo:IsShown()
   and not hd.emblem:IsShown())
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("EN-TÊTE GUILDE OK") end

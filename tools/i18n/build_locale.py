@@ -29,7 +29,7 @@ if '--missing' in sys.argv:
     print(f"{len(miss)} expression(s) sans traduction", file=sys.stderr)
     sys.exit(0)
 
-out = ["-- Forever Optimizer · English — généré par tools/i18n/build_locale.py depuis tools/i18n/en.json (ne pas modifier à la main)",
+out = ["-- FORGEVER · English — généré par tools/i18n/build_locale.py depuis tools/i18n/en.json (ne pas modifier à la main)",
        "-- Interface en anglais : expressions françaises de l'addon → anglais officiel du jeu (zones, donjons, classes, spés,",
        "-- métiers, caractéristiques et rangs tels que le client anglais les affiche). Chargé avant Core.lua : l'addon",
        "-- traduit ses textes à l'affichage quand la langue est l'anglais (client anglais, ou Réglages › Langue) ;",

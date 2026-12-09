@@ -497,6 +497,7 @@ end
 
 SLASH_WFOPTIMIZER1 = "/wfo"
 SLASH_WFOPTIMIZER2 = "/optimiseur"
+SLASH_WFOPTIMIZER3 = "/forgever"
 SlashCmdList.WFOPTIMIZER = function(msg)
   msg = strtrim(msg or "")
   local cmd, rest = msg:match("^(%S*)%s*(.-)$")
@@ -685,7 +686,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     local na, nm = 0, 0
     for _ in pairs(h.areas) do na = na + 1 end
     for _ in pairs(h.maps) do nm = nm + 1 end
-    DEFAULT_CHAT_FRAME:AddMessage(string.format("|cff33ccff[Forever Optimizer]|r %s : %d zones, %d cartes relevées. Tape /reload pour les enregistrer.", loc, na, nm))
+    DEFAULT_CHAT_FRAME:AddMessage(string.format("|cff33ccff[FORGEVER]|r %s : %d zones, %d cartes relevées. Tape /reload pour les enregistrer.", loc, na, nm))
   elseif cmd == "stats" then
     local link = HoveredLink()
     if not link then ns.Print("Survole un objet puis retape /wfo stats (via une macro ou un raccourci).") return end

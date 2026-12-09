@@ -6,7 +6,8 @@ recherches à l'HV seulement sur clic, ce qui est partagé). À remplacer par pa
 
 ## Nom du projet
 
-Forever Optimizer (inchangé). Le formulaire de CurseForge déconseille d'y mettre la classe, une catégorie, la version ou le nom du jeu ; « Guild » est une catégorie du projet. Le personnage et la guilde passent par le résumé.
+FORGEVER (adresse `forgever`), changé le 09/12/2026. Description : titres renommés, avec « Formerly Forever
+Optimizer » / « Anciennement Forever Optimizer » ; le nouveau nom arrive en jeu avec la 3.9.5.
 
 ## Résumé
 

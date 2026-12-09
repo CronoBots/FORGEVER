@@ -2,7 +2,7 @@ local ADDON, ns = ...
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("perso", function()
 
--- Onglet « Forever Optimizer » dans la fenêtre officielle de l'hôtel des ventes, comme les autres addons :
+-- Onglet « FORGEVER » dans la fenêtre officielle de l'hôtel des ventes, comme les autres addons :
 -- mise à jour des prix utilisés par l'addon (équipement, composants), état des derniers scans,
 -- et mise à jour automatique à l'ouverture (une fois par heure au plus, option).
 -- Seuls des cadres de l'addon sont créés ; les onglets de Blizzard ne sont pas modifiés (pas de contamination).
@@ -128,7 +128,7 @@ function ns:AttachAHTab()
     if okT and f then t = f; break end
   end
   if not t then t = ns.TrFS(CreateFrame("Button", "WFOAuctionTab", parent, "UIPanelButtonTemplate")); t:SetSize(110, 24) end
-  t:SetText("Forever Optimizer")
+  t:SetText("FORGEVER")
   if t.GetFontString and t:GetFontString() and PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, t, 0) end
   -- Plusieurs addons ajoutent des onglets (Auctionator…), parfois après nous : la place est recalculée à chaque
   -- ouverture de l'HV, juste à droite de l'onglet le plus à droite sous la fenêtre (quel que soit son nom)
@@ -163,7 +163,7 @@ function ns:AttachAHTab()
   end
   p:EnableMouse(true)
   local title = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
-  title:SetPoint("TOPLEFT", 18, -16); title:SetText("Forever Optimizer · prix utilisés par l'addon")
+  title:SetPoint("TOPLEFT", 18, -16); title:SetText("FORGEVER · prix utilisés par l'addon")
   local sub = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6); sub:SetWidth(620); sub:SetJustifyH("LEFT")
   sub:SetText("Les prix servent aux améliorations à acheter, aux coûts de fabrication et à la comparaison avec les marchands.")

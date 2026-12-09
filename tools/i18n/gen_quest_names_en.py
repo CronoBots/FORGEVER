@@ -13,7 +13,7 @@ for line in open(os.path.join(root, 'data/Forever/foreverQuestDB.lua'), encoding
         n = m.group(3).replace('\\\'', "'").replace('\\"', '"')
         if n: names[int(m.group(1))] = n
 def q(s): return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
-out = ["-- Forever Optimizer · English — noms anglais officiels des quêtes de WoW Forever (QuestieDB, GPL-3.0).",
+out = ["-- FORGEVER · English — noms anglais officiels des quêtes de WoW Forever (QuestieDB, GPL-3.0).",
        "-- Généré par tools/i18n/gen_quest_names_en.py. Ne pas modifier à la main.",
        "WFO_LOCALE = WFO_LOCALE or {}", "WFO_LOCALE.quests = {"]
 for k in sorted(names): out.append(f"  [{k}] = {q(names[k])},")

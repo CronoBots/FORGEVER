@@ -128,7 +128,7 @@ local function finish(data, count)
   local auto = ns._ahAutoScan
   ns._ahAutoScan = nil
   ns.Print(string.format("Hôtel des ventes : %d offres lues, %d amélioration(s) en vente%s", count, #ups,
-    (auto and #ups > 0) and " (détail : onglet Forever Optimizer de l'HV ou /wfo hv)." or "."))
+    (auto and #ups > 0) and " (détail : onglet FORGEVER de l'HV ou /wfo hv)." or "."))
   if not auto then
     for i = 1, math.min(5, #ups) do
       local x = ups[i]
@@ -415,6 +415,6 @@ end
 ---------------------------------------------------------------------------
 function ns:AttachAHButton()
   if ns.PersoLoaded and not ns.PersoLoaded() then return end
-  -- Onglet « Forever Optimizer » dans la fenêtre de l'hôtel des ventes (voir AHTab.lua)
+  -- Onglet « FORGEVER » dans la fenêtre de l'hôtel des ventes (voir AHTab.lua)
   if self.AttachAHTab then pcall(self.AttachAHTab, self) end
 end

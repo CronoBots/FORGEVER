@@ -203,7 +203,7 @@ end
 function ns.Print(msg, ...)
   -- Appel en méthode (ns:Print(texte)) : le texte est le deuxième argument
   if msg == ns then msg = ... end
-  DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[Forever Optimizer]|r " .. ns.Tr(tostring(msg)))
+  DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[FORGEVER]|r " .. ns.Tr(tostring(msg)))
 end
 
 -- Erreurs de l'addon : notées (pour la correction) et retenues, pour ne jamais déclencher l'avertissement
@@ -430,7 +430,7 @@ ns.DEFAULT_OPTS = {
   mapShare = true,       -- envoyer ta position à la guilde (onglet « Carte ») ; sinon, la guilde voit seulement ta zone
   mapPins = true,        -- membres de la guilde en ligne sur la carte du monde du jeu
   ahShare = true,        -- envoyer à la guilde les prix de l'hôtel des ventes que tu lis (GuildAH.lua)
-  ahTab = true,          -- onglet « Forever Optimizer » dans la fenêtre de l'hôtel des ventes du jeu (AHTab.lua)
+  ahTab = true,          -- onglet « FORGEVER » dans la fenêtre de l'hôtel des ventes du jeu (AHTab.lua)
   guildBankShare = true, -- envoyer à la guilde le contenu de la banque de guilde quand tu l'ouvres (GuildBank.lua)
   recordShare = true,    -- envoyer ta fiche à la guilde (équipement, métiers, talents…) ; coupé : elle est retirée chez les autres
   specMessages = true,   -- messages « Spé détectée… » dans la discussion (à la connexion, changement d'arbre)

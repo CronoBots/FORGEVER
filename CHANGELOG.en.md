@@ -1,8 +1,9 @@
-# Forever Optimizer — changelog (English)
+# FORGEVER (formerly Forever Optimizer) — changelog (English)
 
 The French changelog (CHANGELOG.md) has the full details. Each version published on CurseForge shows these English notes first, then the French ones.
 
 ## 3.9.5
+- **New name: FORGEVER** (formerly Forever Optimizer), in the addon list, the window, chat messages, tooltips and the auction house tab. Nothing else changes: same folder, same settings, `/wfo` still works, and so does `/forgever`.
 - **Complete English interface.** Sentences followed by "…" (or a typographic apostrophe) stayed in French; they are now translated, like "For classes that use little mana (hunter, enhancement shaman…)". Dates read "on 09/12 at 23:27" instead of "le 09/12 à 23:27", and the last few forgotten sentences are translated. Checked for all 9 classes, every page and every tooltip: no French text left in English.
 - **English changelog.** CurseForge release notes now come in English first, then French.
 - **Transmogrification: try sets on another race, and on the other sex.** A row of icons above the character: the 8 races, then "Other sex". Click a race to see your character in that race wearing the set, in the game's own dressing room scene, like the shop's race change preview; the background follows the race. "Other sex": the game cannot change your character's sex, skin or hair (checked in game with /wfo check), so the addon uses a real player of that race and the other sex near you (your target, your party or raid, a player whose name is shown) and tries the set on them. If nobody is around, it tells you.

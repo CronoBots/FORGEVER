@@ -1,4 +1,4 @@
--- Forever Optimizer — Quadrillage d'une banque : la banque de guilde (Guilde › Banque de guilde) et la banque de tes
+-- FORGEVER — Quadrillage d'une banque : la banque de guilde (Guilde › Banque de guilde) et la banque de tes
 -- personnages (Sacs et banque). Cases comme dans le jeu, onglets sur le côté, derniers mouvements en dessous ; et la
 -- liste onglet par onglet. Utilisé par les deux parties de l'addon (chacune peut être désactivée).
 -- Pages de la fenêtre principale ; elles utilisent les outils de la fenêtre (Hub.lua) par son environnement partagé.

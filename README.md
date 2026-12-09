@@ -1,4 +1,6 @@
-# Forever Optimizer
+# FORGEVER
+
+*Anciennement Forever Optimizer.*
 
 Addon pour **World of Warcraft: Forever**, en un seul dossier, **`WowForeverOptimizer/`** : la base (données, calculs, réglages, partage avec la guilde), « Mon personnage » (infobulles, améliorations, HV, talents…), « Guilde » et les textes anglais. Interface en français ou en anglais selon la langue du jeu, modifiable dans Réglages › Langue.
 
@@ -6,7 +8,7 @@ L'ancien site compagnon et ses synchros Supabase sont fermés (décembre 2026). 
 
 ---
 
-# WOW Forever Optimizer (addon)
+# FORGEVER (addon)
 
 Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.60.1, interface 16001).
 
@@ -21,11 +23,11 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 
 ## Installation
 
-1. Le plus simple : application CurseForge, version de jeu WoW Forever, recherche « Forever Optimizer ».
+1. Le plus simple : application CurseForge, version de jeu WoW Forever, recherche « FORGEVER ».
 2. À la main : copie le dossier `WowForeverOptimizer` dans `World of Warcraft\_forever_\Interface\AddOns\`.
    Les anciens dossiers `WowForeverOptimizer_Perso`, `WowForeverOptimizer_Guilde` et `WowForeverOptimizer_English` (avant 3.9.4)
    ne servent plus : l'addon les désactive, tu peux les supprimer.
-3. Quitte et relance complètement le jeu. Le message `[Forever Optimizer] chargé` apparaît dans le chat.
+3. Quitte et relance complètement le jeu. Le message `[FORGEVER] chargé` apparaît dans le chat.
 
 **Utilisation :** au premier lancement, une fenêtre propose **Tout**, **Mon personnage** ou **Guilde seulement**. La partie non choisie ne tourne pas et le menu s'adapte (au rechargement de l'interface). Changement à tout moment : `/wfo choix` ou Réglages › Modules (interrupteurs « Mon personnage » et « Guilde »). Chaque page du menu, l'onglet de l'hôtel des ventes, les messages de spé et chaque partage avec la guilde se coupent aussi dans Réglages.
 
@@ -201,7 +203,7 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 - **Guilde façon armurerie** : onglet « Vue d'ensemble » (membres, en ligne, avec l'addon ; répartition par classe, niveau et rang, comme l'armurerie officielle) pour toute la liste de guilde du jeu ; onglet « Membres » avec filtre et tri ; fiche de chaque membre qui a l'addon : équipement et enchantements, métiers, JcJ (victoires honorables, rang), harmonisations, autres personnages. L'API publique de Blizzard ne donne pas encore les guildes ni les personnages de WoW Forever : ces données viennent du jeu, partagées par l'addon.
 
 ## Publication sur CurseForge (mises à jour automatiques)
-Projet CurseForge : **Forever Optimizer**. Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/packager). Le Project ID (1856932) est déjà dans les trois `.toc`. Mise en place restante :
+Projet CurseForge : **FORGEVER**. Le dépôt contient `.pkgmeta` et `.github/workflows/release.yml` (BigWigsMods/packager). Le Project ID (1856932) est déjà dans les trois `.toc`. Mise en place restante :
 3. Crée un jeton API sur CurseForge (https://legacy.curseforge.com/account/api-tokens) et enregistre-le dans GitHub → Settings → Secrets and variables → Actions sous le nom `CF_API_KEY`.
 4. Publication automatique : une fois la variable de dépôt `CF_PUBLISH` réglée sur `true` (Settings → Secrets and variables → Actions → Variables), changer `## Version` dans les **trois** `.toc` (la publication est refusée s'ils diffèrent) sur `main` crée l'étiquette `vX.Y.Z`, construit le zip et l'envoie sur CurseForge et en release GitHub. Sans cette variable, rien n'est publié (verrou tant que CurseForge n'a pas validé le projet).
 

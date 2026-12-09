@@ -1,4 +1,4 @@
--- Forever Optimizer · English — généré par tools/i18n/build_locale.py depuis tools/i18n/en.json (ne pas modifier à la main)
+-- FORGEVER · English — généré par tools/i18n/build_locale.py depuis tools/i18n/en.json (ne pas modifier à la main)
 -- Interface en anglais : expressions françaises de l'addon → anglais officiel du jeu (zones, donjons, classes, spés,
 -- métiers, caractéristiques et rangs tels que le client anglais les affiche). Chargé avant Core.lua : l'addon
 -- traduit ses textes à l'affichage quand la langue est l'anglais (client anglais, ou Réglages › Langue) ;
@@ -582,6 +582,8 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Exporter"] = "Export",
   ["Exporter vers le site"] = "Export to the website",
   ["Expérience"] = "Experience",
+  ["FORGEVER · Guilde"] = "FORGEVER · Guild",
+  ["FORGEVER · prix utilisés par l'addon"] = "FORGEVER · prices used by the addon",
   ["Fabricant d'armes"] = "Weaponsmith",
   ["Fabricant d'armures"] = "Armorsmith",
   ["Fabriquer pour vendre à l'HV"] = "Craft to sell on the AH",
@@ -614,8 +616,6 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Flèche sur les améliorations"] = "Arrow on upgrades",
   ["Flèche verte sur les objets de tes sacs qui t'améliorent"] = "Green arrow on bag items that upgrade you",
   ["Force"] = "Strength",
-  ["Forever Guilde"] = "Forever Guild",
-  ["Forever Optimizer · prix utilisés par l'addon"] = "Forever Optimizer · prices used by the addon",
   ["ForeverDB, builds recommandés (décodés sur ton arbre"] = "ForeverDB, recommended builds (decoded on your tree",
   ["Forge"] = "Blacksmithing",
   ["Forgefer"] = "Ironforge",
@@ -737,7 +737,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["L'espace guilde partage automatiquement, entre les membres qui ont l'addon : personnages et rerolls, classes, spés, rôles, iLvl, métiers et recettes, accès (clés, harmonisations), disponibilités et inscriptions aux sorties"] = "The guild space automatically shares, between members who have the addon: characters and alts, classes, specs, roles, iLvl, professions and recipes, access (keys, attunements), availability and event sign-ups",
   ["L'interface doit être rechargée pour l'appliquer"] = "The UI must be reloaded to apply it",
   ["L'interface doit être rechargée pour l'appliquer."] = "The interface must be reloaded to apply it.",
-  ["L'onglet « Forever Optimizer » sous la fenêtre de l'hôtel des ventes du jeu (mise à jour des prix). La page Hôtel des ventes de l'addon reste disponible"] = "The \"Forever Optimizer\" tab under the game's auction house window (price updates). The addon's Auction house page stays available",
+  ["L'onglet « FORGEVER » sous la fenêtre de l'hôtel des ventes du jeu (mise à jour des prix). La page Hôtel des ventes de l'addon reste disponible"] = "The \"FORGEVER\" tab under the game's auction house window (price updates). The addon's Auction house page stays available",
   ["L'épreuve des crânes, Axtroz"] = "The Test of Skulls, Axtroz",
   ["L'épreuve des crânes, Chronalis"] = "The Test of Skulls, Chronalis",
   ["L'épreuve des crânes, Clairvoyant"] = "The Test of Skulls, Scryer",
@@ -1772,7 +1772,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["désactivé"] = "off",
   ["désoriente"] = "disorient",
   ["détail"] = "details",
-  ["détail : onglet Forever Optimizer de l'HV ou /wfo hv"] = "details: Forever Optimizer tab at the AH or /wfo ah",
+  ["détail : onglet FORGEVER de l'HV ou /wfo hv"] = "details: FORGEVER tab at the AH or /wfo ah",
   ["détectée"] = "detected",
   ["détectée automatiquement"] = "detected automatically",
   ["détectée d'après tes talents"] = "detected from your talents",

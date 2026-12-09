@@ -50,7 +50,7 @@ local function BuildLines(link)
     if ok and r then rank, total, label, best, pair = r, t, l, b, pr end
   end
   local why = ns.BisReason and ns:BisReason(ns.GetItemID(link), key)
-  lines[#lines + 1] = { "|cff33ccffForever Optimizer|r", label and (GREY .. "Rang · " .. label .. (why and (" · " .. why) or "") .. "|r") or nil }
+  lines[#lines + 1] = { "|cff33ccffFORGEVER|r", label and (GREY .. "Rang · " .. label .. (why and (" · " .. why) or "") .. "|r") or nil }
   local function specLine(k, isMine)
     local n, o = new, old
     if not isMine then n, o = ns:CompareToEquipped(link, k) end
@@ -183,7 +183,7 @@ local function OnTooltipItem(tooltip)
     if started then return end
     started = true
     ns.TrAdd(tooltip, " ")
-    if not (lines and #lines > 0) then ns.TrAdd(tooltip, "|cff33ccffForever Optimizer|r") end
+    if not (lines and #lines > 0) then ns.TrAdd(tooltip, "|cff33ccffFORGEVER|r") end
   end
   if lines and #lines > 0 then
     head()

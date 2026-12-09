@@ -5,13 +5,15 @@ nouveautés de la 3.9.5 (carte de guilde, vitrine 3D, Réglages › Modules…).
 Règles CurseForge (Moderation Policies, 22/10/2026) : nom en anglais, sans le nom du jeu ni numéro de version ; résumé
 d'une phrase, différent de la description ; anglais d'abord, puis les autres langues.
 
-Le dossier (`WowForeverOptimizer`), l'adresse (`forever-optimizer`) et le nom affiché en jeu ne changent pas.
+Le dossier (`WowForeverOptimizer`) ne change pas. Nom et adresse changés sur CurseForge le 09/12/2026 :
+« FORGEVER », adresse `forgever` (avant : « Forever Optimizer », `forever-optimizer`).
 
 ---
 
 ## Nom du projet
 
-Forever Optimizer (inchangé). Le formulaire de CurseForge déconseille d'y mettre la classe, une catégorie, la version ou le nom du jeu ; « Guild » est une catégorie du projet. Le personnage et la guilde passent par le résumé.
+FORGEVER (anciennement Forever Optimizer ; changé le 09/12/2026). Libre sur CurseForge, mais proche de la
+famille « ForeverForge » qui remonte en premier quand on cherche « forgever ».
 
 ## Résumé (Summary, une phrase)
 
@@ -21,7 +23,9 @@ Two modules in one addon: optimize your character (gear, talents, dungeons, prof
 
 ## Description (à coller telle quelle, en Markdown)
 
-# Forever Optimizer
+# FORGEVER
+
+*Formerly Forever Optimizer.*
 
 **Two modules in one addon for WoW Forever: "My character" and "Guild".** Use both, or only the one you need: Settings › Modules. A module that is off does not run at all.
 
@@ -33,7 +37,7 @@ The interface follows your game language (English or French); change it in Setti
 - **Talents** — trees drawn like in the game, recommended builds compared with yours point by point, what each talent does and why the build takes it. Spells to learn at your trainer.
 - **Dungeons and raids** — a journal with illustrated cards: bosses, loot with your gain, 550 dungeon and raid quests with their status. Attunements step by step (Molten Core, Onyxia, Blackwing Lair, Naxxramas, keys).
 - **Professions** — crafting cost of every recipe, profit when selling, recipes still to learn by source, crafting cooldowns.
-- **Auction house** — a Forever Optimizer tab in the game's auction house window. Upgrades for sale with their gain, what to sell from your bags, vendor or auction house after the 5% cut.
+- **Auction house** — a FORGEVER tab in the game's auction house window. Upgrades for sale with their gain, what to sell from your bags, vendor or auction house after the 5% cut.
 - **Transmogrification** — try item sets in 3D, on your character or on another race, with how to get each piece.
 - **And more** — PvP rank and rewards, progress, rare monster alerts, bags and bank of all your characters, hunter pet.
 
@@ -62,7 +66,7 @@ Your own bags and bank are never sent.
 
 ## Safety
 
-Forever Optimizer only uses the official addon API and does not automate gameplay: auction house searches start only when you click, and gear is equipped only when you click, out of combat. Free, readable code under the GPLv3 license, no ads.
+FORGEVER only uses the official addon API and does not automate gameplay: auction house searches start only when you click, and gear is equipped only when you click, out of combat. Free, readable code under the GPLv3 license, no ads.
 
 ## Commands
 
@@ -70,7 +74,9 @@ Forever Optimizer only uses the official addon API and does not automate gamepla
 
 ---
 
-# Forever Optimizer (français)
+# FORGEVER (français)
+
+*Anciennement Forever Optimizer.*
 
 **Deux modules dans un seul addon pour WoW Forever : « Mon personnage » et « Guilde ».** Utilise les deux, ou seulement celui qui te sert : Réglages › Modules. Un module coupé ne tourne pas du tout.
 
@@ -82,7 +88,7 @@ L'interface suit la langue de ton jeu (français ou anglais) ; modifiable dans R
 - **Talents** : arbres dessinés comme dans le jeu, builds conseillés comparés aux tiens point par point, rôle de chaque talent. Sorts à apprendre chez le maître.
 - **Donjons et raids** : journal en cartes illustrées, boss, butin avec ton gain, 550 quêtes avec leur état. Harmonisations étape par étape.
 - **Métiers** : coût de fabrication, marge à la revente, recettes à apprendre par source, temps de recharge.
-- **Hôtel des ventes** : onglet Forever Optimizer dans la fenêtre du jeu ; améliorations en vente, quoi vendre, marchand ou HV après les 5 % de commission.
+- **Hôtel des ventes** : onglet FORGEVER dans la fenêtre du jeu ; améliorations en vente, quoi vendre, marchand ou HV après les 5 % de commission.
 - **Transmogrification** : essaie les sets en 3D, sur ton personnage ou sur une autre race.
 - **Et aussi** : rang JcJ et récompenses, progression, monstres rares, sacs et banque de tous tes personnages, familier du chasseur.
 

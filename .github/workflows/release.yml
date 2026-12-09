@@ -88,7 +88,7 @@ jobs:
           fr=$(sect CHANGELOG.md); en=$(sect CHANGELOG.en.md)
           [ -n "$(printf '%s' "$fr" | tr -d '[:space:]')" ] || { echo "Section $v introuvable dans CHANGELOG.md"; exit 1; }
           {
-            echo "# Forever Optimizer $v"; echo
+            echo "# FORGEVER $v"; echo
             if [ -n "$(printf '%s' "$en" | tr -d '[:space:]')" ]; then
               printf '%s\n\n---\n\n## Français\n\n' "$en"
             fi

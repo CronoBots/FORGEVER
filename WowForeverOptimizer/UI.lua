@@ -38,7 +38,7 @@ end
 -- Fenêtre principale
 ---------------------------------------------------------------------------
 local function CreateMain()
-  local f = MakeWindow("WFOMainFrame", 500, 560, "Forever Optimizer")
+  local f = MakeWindow("WFOMainFrame", 500, 560, "FORGEVER")
 
   local label = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontNormal"))
   label:SetPoint("TOPLEFT", 18, -38)
