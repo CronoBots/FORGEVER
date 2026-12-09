@@ -114,49 +114,89 @@ end
 local SLOTS = 98
 ns.GBANK_SLOTS = SLOTS
 
--- Onglets dont le jeu a envoyé le contenu pendant cette ouverture de la banque (les autres renvoient des cases
--- vides : leur dernier contenu connu est gardé)
-local loadedTabs = {}
+-- Onglets dont le jeu a envoyé le contenu pendant cette ouverture de la banque : il l'annonce par
+-- GUILDBANKBAGSLOTS_CHANGED après la demande de l'onglet, ou une case lue est occupée. Un onglet qui se lit vide
+-- sans cette confirmation garde son dernier contenu connu : loin du banquier, ou avant la réponse du serveur, le jeu
+-- rend des cases vides (c'est ce qui effaçait la banque : « 0/98 cases »).
+local loadedTabs, askedTab = {}, nil
+
+-- Numéro de l'objet d'une case quand le jeu n'a pas encore son lien : l'infobulle de la case
+-- (C_TooltipInfo.GetGuildBankItem, documentée dans le client Forever)
+local function tipItemId(tab, slot)
+  local T = C_TooltipInfo
+  if not (T and T.GetGuildBankItem) then return nil end
+  local ok, data = pcall(T.GetGuildBankItem, tab, slot)
+  if not (ok and type(data) == "table") then return nil end
+  local id = data.id
+  if issecretvalue and id ~= nil and issecretvalue(id) then return nil end
+  return tonumber(id)
+end
+
+-- Ce que l'addon a vu à la dernière lecture (gardé dans les données de l'addon pour comprendre une banque vide :
+-- banque ouverte ?, onglets, cases occupées, liens lus, événements du jeu reçus)
+local diagEvents = {}
+local function diag(read)
+  if not ns.db then return end
+  ns.db.gbankDiag = { t = time(), open = ns._GuildBankOpen and ns._GuildBankOpen() or false, read = read, ev = diagEvents }
+end
 
 function ns:ReadGuildBankContents()
   if not hasGuildBank() then return end
   local items = {}
   local tabs = GetNumGuildBankTabs() or 0
-  local names, layout = {}, {}
+  local names, layout, seen = {}, {}, {}
   local old = self:GBank().contents["Banque de guilde"]
   local oldLayout = old and not old.who and old.layout or {}
-  local okC, cur = false, nil
-  if GetCurrentGuildBankTab then okC, cur = pcall(GetCurrentGuildBankTab) end
+  local pending = 0
   for tab = 1, tabs do
     local okT, name, icon, viewable = pcall(GetGuildBankTabInfo, tab)
     names[tab] = okT and ns.isStr(name) and name ~= "" and name or ("Onglet " .. tab)
     -- Chaque onglet : son nom, son icône et ce que contient chaque case (« objet:quantité »)
     local L = { name = names[tab], icon = okT and tonumber(icon) or nil, slots = {} }
     local prev = oldLayout[tab]
-    local loaded = loadedTabs[tab] or (okC and cur == tab)
-    if not loaded and prev and prev.name == L.name and not prev.hidden and next(prev.slots or {}) then
-      -- Onglet pas encore reçu du jeu : dernier contenu connu
-      for slot, v in pairs(prev.slots) do
+    if okT and viewable == false then
+      L.hidden = true
+    else
+      local got, found, tex, links = {}, 0, 0, 0
+      for slot = 1, SLOTS do
+        local okI, texture, count = pcall(GetGuildBankItemInfo, tab, slot)
+        local id = itemIdOf(GetGuildBankItemLink(tab, slot))
+        if id then links = links + 1 end
+        if okI and texture then
+          tex = tex + 1
+          id = id or tipItemId(tab, slot)
+          -- (case occupée dont le jeu n'a pas encore l'objet : relue un peu plus tard)
+          if not id then pending = pending + 1 end
+        end
+        if id then
+          count = tonumber(count) or 1
+          got[slot] = id .. ":" .. count
+          found = found + 1
+        end
+      end
+      seen[tab] = tex .. "/" .. links .. "/" .. found
+      if found > 0 then loadedTabs[tab] = true end
+      local keep = not loadedTabs[tab] and prev and not prev.hidden and next(prev.slots or {})
+        and (prev.name == L.name or L.name == "Onglet " .. tab)
+      -- Onglet pas encore reçu du jeu : dernier contenu connu (et son nom, si le jeu ne l'a pas encore donné)
+      if keep then
+        got = prev.slots
+        if L.name == "Onglet " .. tab and ns.isStr(prev.name) then L.name, names[tab] = prev.name, prev.name end
+      end
+      for slot, v in pairs(got) do
         L.slots[slot] = v
         local id, cnt = tostring(v):match("^(%d+):(%d+)$")
         id, cnt = tonumber(id), tonumber(cnt)
         if id and cnt then items[id] = (items[id] or 0) + cnt end
       end
-    elseif not okT or viewable ~= false then
-      for slot = 1, SLOTS do
-        local link = GetGuildBankItemLink(tab, slot)
-        local id = itemIdOf(link)
-        if id then
-          local _, count = GetGuildBankItemInfo(tab, slot)
-          count = tonumber(count) or 1
-          items[id] = (items[id] or 0) + count
-          L.slots[slot] = id .. ":" .. count
-        end
-      end
-    else
-      L.hidden = true
     end
     layout[tab] = L
+  end
+  diag(seen)
+  -- Objets pas encore connus du jeu : nouvelle lecture dans un instant (banque ouverte seulement)
+  if pending > 0 and ns._GuildBankOpen and ns._GuildBankOpen() and C_Timer and not self._gbRetry then
+    self._gbRetry = true
+    C_Timer.After(1.5, function() ns._gbRetry = nil; if ns._GuildBankOpen() then pcall(ns.ReadGuildBankContents, ns) end end)
   end
   local b = self:GBank()
   b.contents["Banque de guilde"] = { items = items, money = GetGuildBankMoney and GetGuildBankMoney() or 0, t = time(), tabs = names,
@@ -296,7 +336,8 @@ function ns:QueryGuildBank(try)
     C_Timer.After((i - 1) * STEP, function()
       if run ~= scanRun or not bankOpen then return end
       if st[1] == "tab" then
-        loadedTabs[st[2]] = true
+        -- (l'onglet ne compte comme reçu qu'à la réponse du jeu : GUILDBANKBAGSLOTS_CHANGED ou cases occupées)
+        askedTab = st[2]
         if QueryGuildBankTab then pcall(QueryGuildBankTab, st[2]) end
       elseif QueryGuildBankLog then pcall(QueryGuildBankLog, st[2]) end
     end)
@@ -364,27 +405,46 @@ function ns:InitGuildBank()
   local function opened()
     if bankOpen then return end
     bankOpen = true
-    loadedTabs = {}
+    loadedTabs, askedTab = {}, nil
     C_Timer.After(1, function() ns:QueryGuildBank() end)
   end
   local function closed()
     if not bankOpen then return end
     bankOpen = false
     scanRun = scanRun + 1
-    loadedTabs = {}
+    loadedTabs, askedTab = {}, nil
     pcall(ns.ReadGuildBankLogs, ns)
     if ns.RefreshHub then pcall(ns.RefreshHub, ns, "guild") end
   end
+  -- Fenêtre de la banque de guilde du jeu affichée (Blizzard_GuildBankUI : GuildBankFrame)
+  local function frameShown()
+    local fr = _G.GuildBankFrame
+    local ok, v = pcall(function() return fr and fr.IsShown and fr:IsShown() end)
+    return ok and v and true or false
+  end
   f:SetScript("OnEvent", function(_, event, a1, a2)
     if not ns.db then return end
+    -- (journal des événements reçus, pour le diagnostic d'une banque vide : 20 derniers)
+    if event ~= "GUILDBANKLOG_UPDATE" then
+      diagEvents[#diagEvents + 1] = date("%H:%M:%S") .. " " .. event .. (a1 ~= nil and (" " .. tostring(a1)) or "")
+      while #diagEvents > 20 do table.remove(diagEvents, 1) end
+    end
     if event == "GUILDBANKFRAME_OPENED" or (event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" and a1 == GUILD_BANKER) then
       opened()
     elseif event == "GUILDBANKFRAME_CLOSED" or (event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" and a1 == GUILD_BANKER) then
       closed()
     elseif event == "GUILDBANKBAGSLOTS_CHANGED" or event == "GUILDBANK_UPDATE_MONEY" or event == "GUILDBANK_UPDATE_TABS" then
-      -- Banque ouverte sans l'événement d'ouverture (autre version du jeu) : on le déduit du contenu reçu
-      if not bankOpen and event ~= "GUILDBANK_UPDATE_MONEY" then opened() end
-      if not busy then busy = true; C_Timer.After(0.5, function() busy = false; pcall(ns.ReadGuildBankContents, ns) end) end
+      -- Banque ouverte sans l'événement d'ouverture (autre version du jeu) : seulement si la fenêtre de la banque du
+      -- jeu est affichée. Ces événements arrivent aussi loin du banquier (cases vides) : ils ne suffisent pas.
+      if not bankOpen and event ~= "GUILDBANK_UPDATE_MONEY" and frameShown() then opened() end
+      if not bankOpen then return end
+      -- Contenu reçu : l'onglet demandé, et celui que montre la fenêtre du jeu
+      if event == "GUILDBANKBAGSLOTS_CHANGED" then
+        if askedTab then loadedTabs[askedTab] = true end
+        local okC, cur = pcall(function() return GetCurrentGuildBankTab and GetCurrentGuildBankTab() end)
+        if okC and tonumber(cur) then loadedTabs[tonumber(cur)] = true end
+      end
+      if not busy then busy = true; C_Timer.After(0.5, function() busy = false; if bankOpen then pcall(ns.ReadGuildBankContents, ns) end end) end
     elseif event == "GUILDBANKLOG_UPDATE" then
       pcall(ns.ReadGuildBankLogs, ns)
       if ns.RefreshHub then pcall(ns.RefreshHub, ns, "guild") end
