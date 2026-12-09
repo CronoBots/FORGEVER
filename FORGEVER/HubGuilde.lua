@@ -17,6 +17,10 @@ local CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN
 local SORTS = { { "ilvl", "iLvl" }, { "level", "niveau" }, { "rank", "rang" }, { "name", "nom" } }
 -- Logo de l'addon, à côté du nom des membres qui l'ont
 local ADDON_MARK = "Interface\\AddOns\\" .. ADDON .. "\\Media\\logo"
+-- Addon à mettre à jour : le triangle « ! » des fenêtres d'alerte du jeu (GameDialogAlertTextureName de
+-- Blizzard_StaticPopup_Game/GameDialog.lua, interface Forever), à côté du logo, plutôt que le numéro de version
+local UPDATE_MARK = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew"
+ns.UPDATE_MARK = UPDATE_MARK
 -- Case à cocher dans le texte d'un bouton
 local function checkBox(on)
   return on and "|TInterface\\Buttons\\UI-CheckBox-Check:18:18:0:0|t " or "|TInterface\\Buttons\\UI-CheckBox-Up:18:18:0:0|t "
@@ -752,7 +756,7 @@ GUILD_TABS.members = function()
   local seenVer = {}
   for _, x in pairs(ns:GuildMembers()) do if ns.isStr(x.ver) and x.ver:match("^%d[%d.]*$") then seenVer[x.ver] = (seenVer[x.ver] or 0) + 1 end end
   for v, n in pairs(seenVer) do if n >= 2 and verNewer(v, latest) then latest = v end end
-  local verCount = {}
+  local nOld = 0
   local roster = ns:GuildRoster()
   local members = ns:GuildMembers() -- lu une fois (la table est reconstruite à chaque appel)
   local seen = {}
@@ -790,8 +794,8 @@ GUILD_TABS.members = function()
       -- Version du joueur : la plus récente parmi ses personnages (fiche la plus à jour)
       local pver = hr.ver or r.ver
       for _, n in ipairs(p.chars) do local v = (members[n] or {}).ver; if ns.isStr(v) and v:match("^%d") and (not pver or verNewer(v, pver)) then pver = v end end
-      if ns.isStr(pver) and pver ~= "" then verCount[pver] = (verCount[pver] or 0) + 1 end
       local old = ns.isStr(pver) and pver:match("^%d") and latest ~= "" and verNewer(latest, pver)
+      if old then nOld = nOld + 1 end
       -- Métiers de fabrication seulement (récolte et métiers secondaires : sur la fiche), sans le niveau quand il est au maximum
       local profs = {}
       for _, pr in ipairs(hr.profs or {}) do
@@ -810,7 +814,7 @@ GUILD_TABS.members = function()
         _parts = parts, _profs = profs, _old = old and pver or nil,
         sub = "",
         right = hr.ilvl and string.format("iLvl %.1f", hr.ilvl) or "—", right2 = hrr.rank or rr.rank or "",
-        rightColor = hr.ilvl and "accent" or nil, right2Strong = true, mark = ADDON_MARK,
+        rightColor = hr.ilvl and "accent" or nil, right2Strong = true, mark = ADDON_MARK, mark2 = old and UPDATE_MARK or nil,
         online = online, offline = not online,
         pct = hr.pct, onClick = function() openSheet(head) end,
         _name = ns.ShortName(head), _ilvl = hr.ilvl or 0, _lvl = hr.level or 0, _rank = rr.rankIndex or 99, _on = online,
@@ -818,7 +822,8 @@ GUILD_TABS.members = function()
       -- (un « nil » au milieu de la liste coupait ipairs : la version ne s'affichait pas sans note)
       local tip = { "|T" .. ADDON_MARK .. ":14:14|t A l'addon", "Rôle : " .. (ns.ROLES[hr.role or "D"] or ""), "Avancement de l'équipement : " .. string.format("%.0f %%", hr.pct or 0) }
       if r.note and r.note ~= "" then tip[#tip + 1] = "Note : " .. r.note end
-      tip[#tip + 1] = "Version de l'addon : " .. (pver or "?") .. (old and (" (la plus récente : " .. latest .. ")") or "")
+      tip[#tip + 1] = (old and ("|T" .. UPDATE_MARK .. ":14:14|t ") or "") .. "Version de l'addon : " .. (pver or "?")
+        .. (old and (" (la plus récente : " .. latest .. ")") or "")
       tip[#tip + 1] = "Clic : sa fiche (équipement, métiers, JcJ, harmonisations)"
       row.tipLines = tip
       -- Ses autres personnages (le principal compris, s'il n'est pas en tête) : une ligne chacun, en retrait
@@ -849,9 +854,8 @@ GUILD_TABS.members = function()
           tipLines = { role, "Version de l'addon : " .. (m.ver or "?"), "Clic : sa fiche" } }
       end
       if #row._profs > 0 then row._parts[#row._parts + 1] = table.concat(row._profs, ", ") end
-      -- « +1 reroll » juste avant l'avis de mise à jour
+      -- « +1 reroll » en fin de ligne (addon pas à jour : le triangle à côté du nom, la version dans l'infobulle)
       if nAlts > 0 then row._parts[#row._parts + 1] = "|cff9a9a9a+" .. nAlts .. " reroll" .. (nAlts > 1 and "s" or "") .. "|r" end
-      if row._old then row._parts[#row._parts + 1] = "|cffff9933addon " .. row._old .. " à mettre à jour|r" end
       row.sub = table.concat(row._parts, " · ")
       list[#list + 1] = row
     end
@@ -891,16 +895,11 @@ GUILD_TABS.members = function()
     end
     list = out
   end
-  -- Sous-titre : combien en ligne, combien avec l'addon (son logo à côté du nom), versions en service
-  local vers = {}
-  for v, n in pairs(verCount) do vers[#vers + 1] = { v = v, n = n } end
-  table.sort(vers, function(a, b) if a.v == b.v then return false end return verNewer(a.v, b.v) end)
-  local vtxt = {}
-  for _, x in ipairs(vers) do vtxt[#vtxt + 1] = x.v .. " : " .. x.n end
+  -- Sous-titre : combien en ligne, combien avec l'addon (son logo à côté du nom), combien à mettre à jour (sans numéros)
   if nShown > 0 then
     hub.pageSub:SetText(string.format("%d en ligne%s · |T%s:14:14|t %d avec l'addon%s. Clic : sa fiche.", nOn,
       onlineOnly and "" or (" sur " .. nShown), ADDON_MARK, nAddon,
-      #vtxt > 1 and (" (versions " .. table.concat(vtxt, ", ") .. ")") or ""))
+      nOld > 0 and (" · |T" .. UPDATE_MARK .. ":14:14|t " .. nOld .. " à mettre à jour") or ""))
   end
   if hub.gFilter then
     local n = 0

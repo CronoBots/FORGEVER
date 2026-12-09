@@ -64,6 +64,27 @@ check("détail au survol d'une ligne", row and row.item.d:find("onglets", 1, tru
 check("pas les notes de la 3.9.4 (déjà vues)", not fr:find("Un seul addon", 1, true))
 check("version vue notée", WFO_DB.notesSeen == "3.9.5")
 
+-- Police encore en chargement à l'ouverture (vu en jeu : cartes et bandeau vides) : police et texte reposés un
+-- instant après l'affichage, comme la fenêtre principale
+local P = getmetatable(UIParent)
+local setText, setFont = rawget(P, "SetText"), rawget(P, "SetFont")
+rawset(P, "SetText", function(self, t) self._text = t; local l = rawget(self, "_log") or {}; l[#l + 1] = t; rawset(self, "_log", l) end)
+rawset(P, "SetFont", function(self) rawset(self, "_fonts", (rawget(self, "_fonts") or 0) + 1); return true end)
+ns = login({ usageMode = "all", notesSeen = "3.9.4" })
+local F = WFOUpdateNotesFrame
+local function redrawn(fs, want)
+  local log = rawget(fs, "_log") or {}
+  for i = 1, #log - 1 do if log[i] == " " and log[i + 1] == want then return true end end
+  return false
+end
+local c1 = F.cards[1]
+check("titre et phrase des cartes reposés après l'affichage (police rechargée)", redrawn(c1.title, c1.item.c or c1.item.t)
+  and redrawn(c1.short, c1.item.s) and (rawget(c1.title, "_fonts") or 0) >= 2)
+check("bandeau « Important » reposé aussi", redrawn(F.banner.title, F.data.important[1].t))
+check("textes toujours là après le rafraîchissement", text():find("Carte de la guilde", 1, true) ~= nil and tostring(c1.short._text) == c1.item.s)
+rawset(P, "SetText", setText); rawset(P, "SetFont", setFont)
+F:Hide()
+
 ns = login(WFO_DB)
 check("connexion suivante : plus de fenêtre", not shown())
 

@@ -90,7 +90,7 @@ local function newFS(f, parent, kind, size, wrap, tr)
   if ns.Theme then ns.Theme.font(x, kind, size) end
   x:SetJustifyH("LEFT"); x:SetJustifyV("TOP"); x:SetWordWrap(wrap and true or false)
   if wrap and x.SetSpacing then x:SetSpacing(2) end
-  f.texts[#f.texts + 1] = { fs = x, owner = parent }
+  f.texts[#f.texts + 1] = { fs = x, owner = parent, kind = kind, size = size }
   return x
 end
 local function color(x, c, a) x:SetTextColor(c[1], c[2], c[3], a or 1) end
@@ -348,6 +348,24 @@ function layout(f)
   f.updateThumb()
 end
 
+-- Police Inter en cours de chargement (première fenêtre de l'addon ouverte après la connexion) : un texte posé à ce
+-- moment reste invisible tant qu'il ne change pas, même plusieurs minutes après (vu en jeu le 09/12/2026 : cartes et
+-- bandeau vides). Comme la fenêtre principale (refreshFonts de Hub.lua), police et texte sont reposés un instant
+-- après l'affichage, puis la mise en page est refaite (hauteur réelle des textes).
+local function refreshTexts(f)
+  if not f:IsShown() then return end
+  for _, e in ipairs(f.texts) do
+    local fs = e.fs
+    if fs:IsVisible() then
+      if ns.Theme then ns.Theme.font(fs, e.kind, e.size) end
+      local t = fs:GetText()
+      if t and t ~= "" then fs:SetText(" "); fs:SetText(t) end
+    end
+  end
+  layout(f)
+end
+ns._RefreshNotesTexts = refreshTexts
+
 -- list : notes à montrer ; since : version que le joueur avait. Sans list (/wfo notes) : les notes de la version
 -- installée ; s'il y en a de plus récentes (addon de développement, avant la publication), celles-ci, comme les
 -- verra un joueur qui met à jour depuis la version installée.
@@ -372,6 +390,9 @@ function ns:ShowUpdateNotes(list, since)
   if frame.scroll.SetVerticalScroll then frame.scroll:SetVerticalScroll(0) end
   frame.updateThumb()
   frame:Show()
+  if C_Timer then
+    for _, delay in ipairs({ 0.2, 1, 3 }) do C_Timer.After(delay, function() pcall(refreshTexts, frame) end) end
+  end
 end
 function ns:HideUpdateNotes() if frame then frame:Hide() end end
 

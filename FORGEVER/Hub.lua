@@ -1009,6 +1009,8 @@ local function makeRow(parent)
   r.star:SetPoint("TOPLEFT", r.iconBorder, "TOPLEFT", -3, 3); r.star:Hide()
   -- Signe juste après le nom (« mark » : ex. logo de l'addon à côté d'un membre qui l'a)
   r.mark = r:CreateTexture(nil, "OVERLAY"); r.mark:SetSize(14, 14); r.mark:Hide()
+  -- Deuxième signe, juste après (« mark2 » : ex. addon à mettre à jour)
+  r.mark2 = r:CreateTexture(nil, "OVERLAY"); r.mark2:SetSize(14, 14); r.mark2:Hide()
   -- Pastille « en ligne » : point vert cerclé de sombre, en bas à droite de l'icône
   r.dotRing = r:CreateTexture(nil, "OVERLAY", nil, 1); r.dotRing:SetTexture("Interface\\COMMON\\Indicator-Gray"); r.dotRing:SetSize(16, 16)
   r.dotRing:SetPoint("CENTER", r.iconBorder, "BOTTOMRIGHT", -2, 2); r.dotRing:SetVertexColor(0, 0, 0, 0.9); r.dotRing:Hide()
@@ -1120,7 +1122,7 @@ local function fillRow(r, d)
     local colsW = setCols(r, d.cols, rw, true)
     r.headCount:ClearAllPoints()
     if colsW then r.headCount:SetPoint("LEFT", r.head, "RIGHT", 8, 0) else r.headCount:SetPoint("BOTTOMRIGHT", -10, 7) end
-    r.bar:Hide(); r.star:Hide(); r.switch:Hide(); if r.mark then r.mark:Hide() end
+    r.bar:Hide(); r.star:Hide(); r.switch:Hide(); if r.mark then r.mark:Hide() end; if r.mark2 then r.mark2:Hide() end
     r:EnableMouse(false)
     paintRow(r)
     r:Show()
@@ -1173,14 +1175,20 @@ local function fillRow(r, d)
   local colsW = setCols(r, d.cols, w, false)
   if colsW then r.name:SetPoint("RIGHT", r, "RIGHT", -(colsW + 8), 0); r.sub:SetPoint("RIGHT", r, "RIGHT", -(colsW + 8), 0) end
   if r.mark then
-    if d.mark then
-      local nw, maxW = r.name:GetStringWidth(), r.name:GetWidth()
-      nw = ns.isNum(nw) and nw or 0
-      if ns.isNum(maxW) and maxW > 0 then nw = math.min(nw, maxW) end
-      r.mark:SetTexture(d.mark)
-      r.mark:ClearAllPoints(); r.mark:SetPoint("LEFT", r.name, "LEFT", nw + 6, 0)
-      r.mark:Show()
-    else r.mark:Hide() end
+    local nw, maxW = r.name:GetStringWidth(), r.name:GetWidth()
+    nw = ns.isNum(nw) and nw or 0
+    if ns.isNum(maxW) and maxW > 0 then nw = math.min(nw, maxW) end
+    -- Signes à la suite du nom : logo de l'addon, puis avis éventuel
+    local x = nw + 6
+    for _, m in ipairs({ { r.mark, d.mark }, { r.mark2, d.mark2 } }) do
+      local tex, file = m[1], m[2]
+      if tex then
+        if file then
+          tex:SetTexture(file); tex:ClearAllPoints(); tex:SetPoint("LEFT", r.name, "LEFT", x, 0); tex:Show()
+          x = x + 17
+        else tex:Hide() end
+      end
+    end
   end
   if d.pct and d.pct > 0 then
     r.bar:SetWidth(math.max(2, math.min(1, d.pct / 100) * math.max(10, w - 190)))

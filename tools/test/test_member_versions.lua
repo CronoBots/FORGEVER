@@ -1,4 +1,5 @@
--- Membres : versions de l'addon en service dans le sous-titre, membre pas à jour signalé
+-- Membres : membre pas à jour signalé par une icône (triangle « ! ») à côté du nom, sans numéro de version dans
+-- la liste ; le sous-titre compte seulement les membres à mettre à jour ; la version reste dans l'infobulle
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 CLOCK = 1000
@@ -27,8 +28,21 @@ for _, x in ipairs(list or {}) do
   if x.title == "Mox" then mox = x end
 end
 print(header)
-check("sous-titre : versions en service", header and header:find("versions") and header:find("3.9.1 : 1") ~= nil)
-check("membre en 3.9.1 signalé « à mettre à jour »", glaras and glaras.sub:find("à mettre à jour") ~= nil)
-check("membre à jour non signalé", mox and not mox.sub:find("à mettre à jour"))
+local ALERT = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew"
+check("sous-titre : nombre à mettre à jour avec l'icône, sans numéros de version", header and header:find("1 à mettre à jour", 1, true)
+  and header:find(ALERT, 1, true) and not header:find("3.9.1", 1, true) and not header:find("versions", 1, true))
+check("membre en 3.9.1 : icône « à mettre à jour » à côté du nom", glaras and glaras.mark2 == ALERT and ns.UPDATE_MARK == ALERT)
+check("membre en 3.9.1 : plus de version dans la ligne", glaras and not glaras.sub:find("3.9.1", 1, true) and not glaras.sub:find("mettre à jour", 1, true))
+local tipOld = glaras and table.concat(glaras.tipLines, "\n") or ""
+check("infobulle : sa version et la plus récente", tipOld:find("3.9.1", 1, true) and tipOld:find("3.9.2", 1, true) and tipOld:find(ALERT, 1, true))
+check("membre à jour non signalé", mox and mox.mark2 == nil and not mox.sub:find("mettre à jour", 1, true))
+-- Affichage : le triangle se montre après le logo, seulement sur la ligne du membre pas à jour
+WFOHubFrame.gtab = "members"; ns:ShowHub("guild")
+local shownOld, shownOk
+for _, r in ipairs(WFOHubFrame.rows or {}) do
+  if r._shown and r.data and r.data.title == "Glaras" then shownOld = r.mark2._shown == true and r.data.mark2 == ALERT end
+  if r._shown and r.data and r.data.title == "Mox" then shownOk = not r.mark2._shown end
+end
+check("liste affichée : triangle sur Glaras, rien sur Mox", shownOld and shownOk)
 check("comparaison numérique (3.10.0 > 3.9.2)", ns._VerNewer("3.10.0", "3.9.2") and not ns._VerNewer("3.9.2", "3.9.2"))
 if fails > 0 then os.exit(1) end

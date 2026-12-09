@@ -36,8 +36,9 @@ ns:ShowHub("guild")
 local gl
 for _, r in ipairs(ns._GuildTabList("members")) do if r.title == "Glaras" and not r.indent then gl = r end end
 local sub = gl and gl.sub or ""
-check("membres : « +1 reroll » juste avant « addon … à mettre à jour »",
-  sub:find("+1 reroll|r · |cffff9933addon 3.9.1 à mettre à jour", 1, true) ~= nil)
+check("membres : « +1 reroll » en fin de ligne, version de l'addon plus écrite (icône à côté du nom)",
+  sub:find("+1 reroll|r", 1, true) ~= nil and not sub:find("3.9.1", 1, true) and not sub:find("mettre à jour", 1, true)
+  and gl.mark2 == ns.UPDATE_MARK)
 check("membres : plus de « personnage » dans la ligne", not sub:find("personnage", 1, true))
 check("membres : iLvl mis en avant (couleur du thème) et grade mis en avant",
   gl and gl.rightColor == "accent" and gl.right2Strong == true and gl.right2 == "Raiders")
