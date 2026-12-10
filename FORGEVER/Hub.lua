@@ -6,6 +6,7 @@ local ADDON, ns = ...
 -- Clic : détail · Maj + clic : lien dans le chat · clic droit : liste de souhaits.
 
 -- Taille de la fenêtre (agrandie le 09/12/2026 : 1000 × 680 auparavant) ; réduite à l'ouverture si l'écran est trop petit
+-- (FOOTER_H : hauteur de l'ancien pied de fenêtre, que la page Transmogrification compte encore pour son décor)
 local W, H = 1120, 760
 local HEADER_H, NAV_W, FOOTER_H, PAD = 84, 212, 48, 20
 local DETAIL_W, DETAIL_GAP = 292, 14
@@ -189,11 +190,14 @@ SKINS.polar = { label = "Polaire", flat = true,
 local slotMenu -- liste déroulante des emplacements (page Améliorations)
 local SKIN_ORDER = { "polar", "night", "gold", "emerald", "dark" }
 local function skin() return SKINS[(ns.db and ns.db.skin) or "polar"] or SKINS.polar end
+-- Couleur de ta classe : demandée au jeu une seule fois (elle ne change jamais ; accent() sert à chaque ligne affichée)
+local classAccent
 local function accent()
   if ns.db and ns.db.accent == "class" then
+    if classAccent then return classAccent end
     local _, class = UnitClass("player")
     local c = (C_ClassColor and C_ClassColor.GetClassColor and C_ClassColor.GetClassColor(class)) or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class])
-    if c then return { c.r, c.g, c.b } end
+    if c then classAccent = { c.r, c.g, c.b }; return classAccent end
   end
   return skin().accent
 end
@@ -226,12 +230,15 @@ local function text(parent, template, size, kind)
   allTexts[fs] = { kind or def[1], size or def[2] }
   return fs
 end
-local function refreshFonts()
+-- ready : polices chargées depuis un moment ; chaque texte reposé est alors marqué (f.ok) et plus jamais refait, sauf
+-- fenêtre rouverte ou police changée (entrée recréée dans allTexts)
+local function refreshFonts(ready)
   for fs, f in pairs(allTexts) do
-    if fs.GetText and fs:IsVisible() then
+    if not f.ok and fs.GetText and fs:IsVisible() then
       local t = fs:GetText()
       setFont(fs, f[1], f[2])
       if t and t ~= "" then ns.SetShownText(fs, " "); ns.SetShownText(fs, t) end
+      f.ok = ready or nil
     end
   end
 end
@@ -661,6 +668,9 @@ local function setDetail(info)
       l.sep:SetVertexColor(1, 1, 1, 0.07); l.sep:Show()
     end
     l.k:SetText(kv[1]); l.k:SetTextColor(rgb(blk and a or s.muted)); l.k:ClearAllPoints(); l.k:SetPoint("TOPLEFT", p, "TOPLEFT", 18, y - 1); l.k:Show()
+    -- Coupe de l'objet précédent retirée avant d'écrire : la hauteur mesurée plus bas est celle du texte entier
+    if l.v.SetMaxLines then l.v:SetMaxLines(0) end
+    l.v:SetHeight(0)
     l.v:SetText(kv[2] or ""); l.v:SetTextColor(rgb(kv[3] or s.text)); l.v:ClearAllPoints()
     if blk then
       y = y - 18
@@ -684,7 +694,7 @@ local function setDetail(info)
       if room < 14 then l.k:Hide(); l.v:Hide(); break end
       l.v:SetHeight(room); l.v:SetMaxLines(math.max(1, math.floor(room / 14)))
       cut = true
-    elseif l.v.SetMaxLines then l.v:SetMaxLines(0); l.v:SetHeight(0) end
+    end
     y = y - math.max(20, hgt + 8)
     -- Composants du bloc (icône, quantité, clic → hôtel des ventes), sous son texte
     if kv.mats and not cut then y = drawMats(p, kv, y + 2, limit) end
@@ -726,7 +736,9 @@ local function craftersOf(id)
     local code = "i" .. id
     for n, m in pairs(ok and members or {}) do
       for _, list in pairs(m.recipes or {}) do
-        if ("," .. tostring(list) .. ","):find("," .. code .. ",", 1, true) then
+        -- (premier tri sans recopier la liste : la plupart ne contiennent pas l'objet)
+        local s = tostring(list)
+        if s:find(code, 1, true) and ("," .. s .. ","):find("," .. code .. ",", 1, true) then
           -- Tes personnages vus dans la guilde : une seule fois (« toi » ou leur prénom, comme tes rerolls)
           if ns.IsMyCharName and ns:IsMyCharName(n, m.class) then
             add(ns.FirstName(n) == ns.FirstName(ns.charKey) and "toi" or ns.FirstName(n))
@@ -1026,11 +1038,10 @@ local function makeRow(parent)
   -- Titre de section
   r.head = text(r, "GameFontNormal", 11, "bold"); r.head:SetPoint("BOTTOMLEFT", 6, 7)
   r.headCount = text(r, "GameFontHighlightSmall", 11, "medium"); r.headCount:SetPoint("BOTTOMRIGHT", -10, 7); r.headCount:SetJustifyH("RIGHT")
-  -- Interrupteur (réglages)
+  -- Interrupteur (réglages seulement : dessiné au premier usage, voir setSwitch)
   local sw = CreateFrame("Frame", nil, r)
   sw:SetSize(38, 20); sw:SetPoint("RIGHT", -12, 0)
-  sw.track = roundRect(sw, "ARTWORK", 0, 10)
-  sw.knob = sw:CreateTexture(nil, "ARTWORK", nil, 3); sw.knob:SetTexture(MEDIA .. "circle"); sw.knob:SetSize(14, 14)
+  sw.track, sw.knob = false, false
   sw:Hide()
   r.switch = sw
   r:SetScript("OnEnter", rowOnEnter)
@@ -1040,6 +1051,10 @@ local function makeRow(parent)
 end
 
 local function setSwitch(sw, on)
+  if sw.track == false then
+    sw.track = roundRect(sw, "ARTWORK", 0, 10)
+    sw.knob = sw:CreateTexture(nil, "ARTWORK", nil, 3); sw.knob:SetTexture(MEDIA .. "circle"); sw.knob:SetSize(14, 14)
+  end
   local s, a = skin(), accent()
   if on then sw.track:SetColor(rgb(a)) else sw.track:SetColor(rgb(s.border)) end
   sw.knob:ClearAllPoints()
@@ -1162,7 +1177,7 @@ local function fillRow(r, d)
     r.right2:SetText(ns.CapFirst((type(d.right2) == "function" and d.right2() or d.right2) or ""))
     -- Deuxième valeur mise en avant (ex. : grade de guilde) : texte clair et plus gras au lieu du gris
     local kind2 = d.right2Strong and "medium" or "regular"
-    if allTexts[r.right2] and allTexts[r.right2][1] ~= kind2 then setFont(r.right2, kind2, 11); allTexts[r.right2][1] = kind2 end
+    if allTexts[r.right2] and allTexts[r.right2][1] ~= kind2 then setFont(r.right2, kind2, 11); allTexts[r.right2] = { kind2, 11 } end
     r.right2:SetTextColor(rgb(d.right2Strong and s.text or s.muted))
   end
   local w = r:GetWidth()
@@ -1844,18 +1859,21 @@ local function buildArmory(f)
   return a
 end
 
+-- Meilleure amélioration de chaque emplacement, et emplacements que BestInGame ne compare pas (verrouillé, main gauche
+-- avec une arme à deux mains)
 local function bestBySlot()
-  local best = {}
+  local best, skipped = {}, {}
   local ok, list = pcall(ns.BestInGame, ns, 1)
   for _, r in ipairs(ok and list or {}) do
-    for _, sl in ipairs(r.group.slots) do best[sl] = r.list[1] end
+    for _, sl in ipairs(r.group.slots) do best[sl] = r.list[1]; if r.skipped then skipped[sl] = true end end
   end
-  return best
+  return best, skipped
 end
 
-local function updateArmory()
+-- keepModel : noms d'objets reçus du serveur, le personnage déjà affiché ne change pas (le recharger le fait clignoter)
+local function updateArmory(keepModel)
   local a, s, acc = hub.armory, skin(), accent()
-  local best = bestBySlot()
+  local best, skipped = bestBySlot()
   local advice = {}
   local okA, adv = pcall(ns.EnchantAdvice, ns)
   for _, x in ipairs(okA and adv or {}) do advice[x.slot] = x end
@@ -1894,10 +1912,10 @@ local function updateArmory()
     if locked then b.gain:SetText("verr."); b.gain:SetTextColor(rgb(s.muted)); b.gainBg:Show()
     elseif up then b.gain:SetText(string.format("+%.0f%%", up.pct)); b.gain:SetTextColor(0.3, 1, 0.4); b.gainBg:Show()
     else b.gain:SetText(""); b.gainBg:Hide() end
-    -- Étoile comme sur la fiche du jeu : 1er de son emplacement pour ta spé, ou rien de mieux à obtenir
+    -- Étoile comme sur la fiche du jeu : 1er de son emplacement pour ta spé, ou rien de mieux à obtenir (si on a comparé)
     local rank1 = false
     if link then local okR, rr = pcall(ns.SlotRank, ns, link); rank1 = okR and rr == 1 end
-    local starred = link and ns.SLOT_NAMES[slot] and (rank1 or (not up and not locked)) and true or false
+    local starred = link and ns.SLOT_NAMES[slot] and (rank1 or (not up and not locked and not skipped[slot])) and true or false
     b.star:SetShown(starred)
     if starred then nStar = nStar + 1 end
     if hub.selKey == "slot:" .. slot then b.glow:SetVertexColor(acc[1], acc[2], acc[3], 0.55); b.glow:Show() else b.glow:Hide() end
@@ -1909,21 +1927,23 @@ local function updateArmory()
   local dash = spec:find(" – ", 1, true)
   if dash then spec = spec:sub(dash + #" – ") end
   a.header:SetText(string.format("|cffffd100%s|r  |cffb0b0b0Niveau %d  ·  %s|r", ns:PlayerFullName() or "", UnitLevel("player") or 0, spec))
-  -- Page rouverte : personnage de face, sans zoom (un coup de molette en faisant défiler la page le zoomait),
-  -- remis à zéro AVANT de poser la caméra (sinon le gros plan d'avant restait)
-  if hub.armoryReset then
-    hub.armoryReset = false
-    a.model.zoom, a.model.facing = 0, 0
+  if not keepModel then
+    -- Page rouverte : personnage de face, sans zoom (un coup de molette en faisant défiler la page le zoomait),
+    -- remis à zéro AVANT de poser la caméra (sinon le gros plan d'avant restait)
+    if hub.armoryReset then
+      hub.armoryReset = false
+      a.model.zoom, a.model.facing = 0, 0
+    end
+    pcall(a.model.SetUnit, a.model, "player")
+    -- Sans zoom : caméra d'origine du jeu (personnage en entier) ; zoom seulement s'il a été demandé (molette) :
+    -- SetPortraitZoom passe la caméra en gros plan, même à 0
+    if (a.model.zoom or 0) <= 0 then
+      if a.model.RefreshCamera then pcall(a.model.RefreshCamera, a.model) end
+    else
+      pcall(a.model.SetPortraitZoom, a.model, a.model.zoom)
+    end
+    pcall(a.model.SetFacing, a.model, a.model.facing or 0)
   end
-  pcall(a.model.SetUnit, a.model, "player")
-  -- Sans zoom : caméra d'origine du jeu (personnage en entier) ; zoom seulement s'il a été demandé (molette) :
-  -- SetPortraitZoom passe la caméra en gros plan, même à 0
-  if (a.model.zoom or 0) <= 0 then
-    if a.model.RefreshCamera then pcall(a.model.RefreshCamera, a.model) end
-  else
-    pcall(a.model.SetPortraitZoom, a.model, a.model.zoom)
-  end
-  pcall(a.model.SetFacing, a.model, a.model.facing or 0)
   local okP, p = pcall(ns.Progress, ns)
   if okP and p then
     a.summary:SetText(string.format("iLvl %.1f  ·  %.0f %% du meilleur possible", p.ilvl or 0, p.pct or 0)
@@ -2062,7 +2082,11 @@ local function searchTarget()
   if not PAGE_FUNCS.lookup then return "guild" end
   return "lookup"
 end
+-- Frappe en cours dans la recherche (seule la dernière lance la recherche) ; toute recherche lancée (Échap, croix) et
+-- tout changement de page périment celle qui attend
+local searchTyped = 0
 local function onSearch(q)
+  searchTyped = searchTyped + 1
   local target = searchTarget()
   if target == "guild" and not (hub.gtab == "crafts" or hub.gtab == "bank" or hub.gtab == "members" or hub.gtab == "gear") then
     hub.gtab, hub.gMember = "members", false
@@ -2075,7 +2099,6 @@ local function onSearch(q)
   resetScroll()
   ns:ShowHub(target)
 end
-local searchTyped = 0 -- frappe en cours dans la recherche (seule la dernière lance la recherche)
 local function styleSearch(sb)
   local s, a = skin(), accent()
   sb.box:SetColors(s.panel, sb.focus and a or s.border)
@@ -2310,7 +2333,7 @@ local function build()
   f.showcase, f.gShowPage = false, 1 -- vitrine 3D de la guilde (cadre, page)
   f.gmap, f.gMapID = false, false -- carte de la guilde (cadre, carte affichée)
   f.instTab, f.instBoss = "boss", false
-  f.profSel, f.talTab, f.fontPending = false, nil, false
+  f.profSel, f.talTab, f.fontPending, f.fontsReady = false, nil, false, false
   f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
   f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes, f.gOpenT, f.gSpecAll, f.gRole = false, false, false, false, false, {}, false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
@@ -2425,7 +2448,7 @@ local function build()
     f.scaleText:SetText(string.format("%d %%", math.floor(ns.db.hubScale * 100 + 0.5)))
   end
   local close = makeButton(hd, "×", 30, 30, function() f:Hide() end, "ghost"); close:SetPoint("RIGHT", -14, 0)
-  setFont(close.text, "regular", 20); close.tip = "Fermer (Échap)"
+  setFont(close.text, "regular", 20); allTexts[close.text] = { "regular", 20 }; close.tip = "Fermer (Échap)"
   local theme = makeButton(hd, "Thème", 62, 30, cycleSkin, "ghost"); theme:SetPoint("RIGHT", close, "LEFT", -4, 0)
   theme.tip = "Changer de thème : Nuit étoilée, Taverne, Émeraude, Graphite"
   local plus = makeButton(hd, "+", 28, 30, function() setScale((ns.db.hubScale or 1) + 0.05) end, "ghost"); plus:SetPoint("RIGHT", theme, "LEFT", -6, 0)
@@ -2470,7 +2493,7 @@ local function build()
     searchTyped = searchTyped + 1
     local tok, q = searchTyped, self:GetText()
     if C_Timer and C_Timer.After then
-      C_Timer.After(0.18, function() if searchTyped == tok then onSearch(q) end end)
+      C_Timer.After(0.18, function() if searchTyped == tok and f:IsShown() then onSearch(q) end end)
     else onSearch(q) end
   end)
   f.searchBox = sb
@@ -2498,29 +2521,6 @@ local function build()
     GameTooltip:SetOwner(b, "ANCHOR_TOP"); ns.TrAdd(GameTooltip, "Nouveautés de cette version"); GameTooltip:Show()
   end)
   vb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-
-  -- Pied de fenêtre : actions, profil, fermer
-  local ft = CreateFrame("Frame", nil, f)
-  ft:SetPoint("BOTTOMLEFT", NAV_W + 1, 1); ft:SetPoint("BOTTOMRIGHT", -1, 1); ft:SetHeight(FOOTER_H)
-  ft.line = ft:CreateTexture(nil, "ARTWORK"); ft.line:SetTexture(WHITE); ft.line:SetHeight(1)
-  ft.line:SetPoint("TOPLEFT", PAD, 0); ft.line:SetPoint("TOPRIGHT", -PAD, 0)
-  f.footer, f.footerButtons = ft, {}
-  local prev
-  for _, act in ipairs({ { "Rapport détaillé", function() ns:ShowReport() end }, { "Guide", function() ns:ShowGuide() end },
-      { "Recharger l'interface", function() ReloadUI() end } }) do
-    local b = makeButton(ft, act[1], 110, 28, act[2], "ghost")
-    local tw = b.text:GetStringWidth()
-    b:SetWidth((ns.isNum(tw) and tw > 0) and math.ceil(tw + 20) or 110)
-    if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0) else b:SetPoint("LEFT", PAD - 10, 0) end
-    prev = b
-    f.footerButtons[#f.footerButtons + 1] = b
-  end
-  f.closeButton = makeButton(ft, "Fermer", 84, 30, function() f:Hide() end, "secondary"); f.closeButton:SetPoint("RIGHT", -PAD, 0)
-  f.profileText = text(ft, "GameFontHighlightSmall", 11, "medium"); f.profileText:SetPoint("RIGHT", f.closeButton, "LEFT", -14, 0)
-  f.profileText:SetJustifyH("RIGHT"); f.profileText:SetWidth(230); f.profileText:SetWordWrap(false)
-  -- Pied retiré : rapport, guide et export restent en commandes (/wfo analyse, /wfo guide, /wfo export), la croix
-  -- de l'en-tête ferme, le profil est déjà sous le nom ; la liste gagne la hauteur du pied
-  ft:Hide(); ft.Show = function() end
 
   -- Contenu : titre, sous-titre, onglets, liste
   local body = CreateFrame("Frame", nil, f)
@@ -2627,7 +2627,6 @@ applySkinNav = function()
   for _, t in ipairs(hub.navSections) do t:SetTextColor(rgb(s.muted)) end
   for _, l in ipairs(hub.navSeps) do l:SetVertexColor(rgb(s.border, 0.8)) end
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
-  if ns.UpdateHubBadges then pcall(ns.UpdateHubBadges) end
 end
 -- En-tête : côté guilde, le nom et le tabard de la guilde ; sinon « FORGEVER » et le logo.
 -- Thème épuré : nom en casse normale.
@@ -2690,10 +2689,6 @@ local function applySkin()
   for _, b in ipairs(hub.groupTabs.buttons) do b:Restyle() end
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
   hub.version:SetTextColor(rgb(s.muted)); hub.versionPill:Set("Forever", a)
-  hub.footer.line:SetVertexColor(rgb(s.border, 0.8))
-  for _, b in ipairs(hub.footerButtons) do b:Restyle() end
-  hub.closeButton:Restyle()
-  hub.profileText:SetTextColor(rgb(s.muted))
   hub.pageTitle:SetTextColor(rgb(s.text)); hub.pageSub:SetTextColor(rgb(s.muted))
   hub.toolLine:SetVertexColor(rgb(s.border, 0.8))
   for _, b in ipairs(hub.toolButtons) do b:Restyle() end
@@ -2719,36 +2714,55 @@ function ns.FitNavLabel(b, badgeW)
   end
 end
 
+-- Améliorations en vente (pastille « Hôtel des ventes ») : compte gardé tant que l'équipement, la spé, les poids (valGen)
+-- et les prix (scan, guilde) n'ont pas bougé, 30 s au plus (prix de guilde périmé, technique apprise)
+local ahBadge = { n = 0 }
+local function ahBadgeCount()
+  local d = ns:AHData()
+  if ns:IsScanning() then return ahBadge.data == d and ahBadge.n or 0 end -- prix vidés pendant le scan : dernier compte
+  local now, gen, t, sync = (GetTime and GetTime()) or 0, ns.valGen, d.t or 0, d.ahSyncT or 0
+  if not (ahBadge.data == d and ahBadge.gen == gen and ahBadge.t == t and ahBadge.sync == sync
+    and now >= ahBadge.at and now - ahBadge.at < 30) then
+    local ok, ah = pcall(ns.AHUpgrades, ns)
+    ahBadge.data, ahBadge.gen, ahBadge.t, ahBadge.sync, ahBadge.at = d, gen, t, sync, now
+    ahBadge.n = (ok and type(ah) == "table") and #ah or 0
+  end
+  return ahBadge.n
+end
+
 -- Compteurs de la navigation (calculs déjà en cache)
 local function updateBadges()
   local counts = {}
-  -- Améliorations : tes pièces portées hors des 5 BiS de leur emplacement (classement gardé en cache)
-  local ok, out = pcall(function()
+  -- (le menu de la guilde n'a aucune de ces pages : rien à compter)
+  if not hub.navGuild then
+    -- Améliorations : tes pièces portées hors des 5 BiS de leur emplacement (classement gardé en cache)
+    local ok, out = pcall(function()
+      local n = 0
+      for _, l in pairs(ns:Equipped().links or {}) do
+        local r = ns:SlotRank(l)
+        if ns.isNum(r) and r > 5 then n = n + 1 end
+      end
+      return n
+    end)
+    if ok and ns.isNum(out) and out > 0 then counts.upgrades = out end
+    local ok2, set = pcall(ns.ComputeBestSet, ns)
+    if ok2 and type(set) == "table" and set.changes and #set.changes > 0 then counts.home = #set.changes end
     local n = 0
-    for _, l in pairs(ns:Equipped().links or {}) do
-      local r = ns:SlotRank(l)
-      if ns.isNum(r) and r > 5 then n = n + 1 end
+    for _ in pairs(ns:Wishlist()) do n = n + 1 end
+    if n > 0 then counts.wish = n end
+    if ns.AHUpgrades then
+      local ok3, c = pcall(ahBadgeCount)
+      if ok3 and c > 0 then counts.ah = c end
     end
-    return n
-  end)
-  if ok and ns.isNum(out) and out > 0 then counts.upgrades = out end
-  local ok2, set = pcall(ns.ComputeBestSet, ns)
-  if ok2 and type(set) == "table" and set.changes and #set.changes > 0 then counts.home = #set.changes end
-  local n = 0
-  for _ in pairs(ns:Wishlist()) do n = n + 1 end
-  if n > 0 then counts.wish = n end
-  if ns.AHUpgrades then
-    local ok3, ah = pcall(ns.AHUpgrades, ns)
-    if ok3 and type(ah) == "table" and #ah > 0 then counts.ah = #ah end
-  end
-  -- Sorts à apprendre chez le maître (calcul gardé 5 s : chaque clic du menu repasse ici)
-  if ns.TrainerList then
-    local now = (GetTime and GetTime()) or 0
-    if not hub.trainerAt or now - hub.trainerAt > 5 or now < hub.trainerAt then
-      local ok4, list = pcall(ns.TrainerList, ns, 6)
-      hub.trainerN, hub.trainerAt = (ok4 and type(list) == "table") and #list or 0, now
+    -- Sorts à apprendre chez le maître (calcul gardé 5 s : chaque clic du menu repasse ici)
+    if ns.TrainerList then
+      local now = (GetTime and GetTime()) or 0
+      if not hub.trainerAt or now - hub.trainerAt > 5 or now < hub.trainerAt then
+        local ok4, list = pcall(ns.TrainerList, ns, 6)
+        hub.trainerN, hub.trainerAt = (ok4 and type(list) == "table") and #list or 0, now
+      end
+      if hub.trainerN > 0 then counts.trainer = hub.trainerN end
     end
-    if hub.trainerN > 0 then counts.trainer = hub.trainerN end
   end
   -- Menu de la guilde : cooldowns prêts des artisans avec l'addon (transmutations, étoffes, tamis…) sur « Cooldown »,
   -- le même compte que la page (« N prêts sur M »)
@@ -3556,12 +3570,13 @@ function ns:ShowHub(page)
   if not hub then
     hub = build()
     -- Première ouverture : polices personnalisées pas encore prêtes, textes reposés ensuite
-    if C_Timer then for _, d in ipairs({ 0.2, 1, 3 }) do C_Timer.After(d, function() pcall(refreshFonts) end) end end
+    if C_Timer then for _, d in ipairs({ 0.2, 1, 3 }) do C_Timer.After(d, function() pcall(refreshFonts); if d == 3 then hub.fontsReady = true end end) end end
   end
   -- Même page (déplier une ligne, cocher un filtre…) : la liste garde sa position de défilement
   local keepScroll = (page == nil or page == hub.page) and hub.scroll and hub.scroll.GetVerticalScroll and hub.scroll:GetVerticalScroll() or 0
   -- Autre page : recherche, choix et défilement repartent de zéro ; en quittant Améliorations, plus de filtre d'emplacement
   if page and page ~= hub.page then
+    searchTyped = searchTyped + 1
     if hub.page == "upgrades" then hub.filterSlot = false end
     hub.query = nil; hub.selKey = false; hub.armoryReset = true; resetScroll(); keepScroll = 0
   end
@@ -3589,6 +3604,8 @@ function ns:ShowHub(page)
   if not PAGE_FUNCS[hub.page] then
     hub.page = (PAGE_FUNCS.home and "home") or (PAGE_FUNCS.guild and "guild") or "settings"
   end
+  -- Onglet de la guilde fixé avant de peindre le menu (sinon rien n'y est surligné à la première ouverture)
+  if hub.page == "guild" then hub.gtab = hub.gtab or "overview" end
   -- Côté de la fenêtre : la guilde ou « Mon personnage » (les réglages restent du côté d'où on vient)
   if hub.page == "guild" then hub.side = "guild" elseif hub.page ~= "settings" then hub.side = "perso"; hub.lastPerso = hub.page end
   local wantGuild = guildSide()
@@ -3619,7 +3636,6 @@ function ns:ShowHub(page)
   hub.detailShown = hub.detailOn and (hub.page == "gear" or hub.selKey) and true or false
   if hub.detailShown then hub.detail:Show() else hub.detail:Hide() end
   placeList(LIST_TOP)
-  local profile = self:GetProfile()
   if guildSide() then
     local gname, rankName = nil, nil
     if GetGuildInfo then gname, rankName = GetGuildInfo("player") end
@@ -3627,22 +3643,11 @@ function ns:ShowHub(page)
     if not gname then who = who .. "  ·  sans guilde"
     elseif ns.isStr(rankName) and rankName ~= "" then who = who .. "  ·  " .. rankName end
     hub.subtitle:SetText(who)
-    pcall(ns._UpdateBrand)
     hub.specButton:Hide()
-    hub.profileText:SetText("")
-    for k, fb in ipairs(hub.footerButtons) do if k < #hub.footerButtons then fb:Hide() else fb:Show() end end
-    local last = hub.footerButtons[#hub.footerButtons]
-    if last then last:ClearAllPoints(); last:SetPoint("LEFT", PAD - 10, 0) end
   else
     hub.subtitle:SetText(self:PlayerFullName() or "")
-    pcall(ns._UpdateBrand)
     hub.specButton:Update(self:SpecState())
     hub.specButton:Show()
-    hub.profileText:SetText("Profil : " .. profile.name)
-    for k, fb in ipairs(hub.footerButtons) do
-      fb:Show()
-      if k > 1 then fb:ClearAllPoints(); fb:SetPoint("LEFT", hub.footerButtons[k - 1], "RIGHT", 2, 0) end
-    end
   end
   -- Recherche de l'en-tête : texte de la page et invite adaptée
   local sb = hub.searchBox
@@ -3652,7 +3657,10 @@ function ns:ShowHub(page)
     or SEARCH_HINTS[searchTarget()] or SEARCH_HINTS.lookup)
   applySkin()
   updateBadges()
-  if not hub:IsShown() then hub:Show(); if hub.Raise then hub:Raise() end end
+  if not hub:IsShown() then
+    for _, f in pairs(allTexts) do f.ok = nil end -- fenêtre rouverte : tous les textes sont reposés une fois
+    hub:Show(); if hub.Raise then hub:Raise() end
+  end
   local ok, err = pcall(PAGE_FUNCS[hub.page])
   -- Ligne choisie disparue de la liste : panneau refermé, liste reposée en pleine largeur
   if ok and hub.detailShown and hub.page ~= "gear" and not hub.selData then
@@ -3678,7 +3686,7 @@ function ns:ShowHub(page)
   -- Textes reposés juste après l'affichage (chiffres invisibles si la police n'était pas prête)
   if C_Timer and not hub.fontPending then
     hub.fontPending = true
-    C_Timer.After(0.15, function() hub.fontPending = false; pcall(refreshFonts) end)
+    C_Timer.After(0.15, function() hub.fontPending = false; pcall(refreshFonts, hub.fontsReady == true) end)
   end
   -- Détail : la ligne choisie si elle est toujours dans la liste (la page Équipement gère le sien)
   if hub.detailShown and hub.page ~= "gear" then
@@ -3818,7 +3826,7 @@ function ns:RefreshHubItems()
   end
   if hub.page == "gear" then
     -- Page Équipement : le panneau de droite aussi (noms des composants, des améliorations)
-    updateArmory()
+    updateArmory(true)
     local slot = type(hub.selKey) == "string" and tonumber(hub.selKey:match("^slot:(%d+)$"))
     if slot then slotDetail(slot) elseif ns._GearSummary then ns._GearSummary() end
   elseif hub.detailShown and hub.selData then showDetail(hub.selData) end

@@ -40,10 +40,9 @@ check("déconnexion : rien d'écrit pour le site", db.syncChars == nil and db.sy
 
 -- 3) Interface : plus de bouton ni de commande « Exporter »
 ns:ShowHub("home")
-local labels = {}
-for _, b in ipairs(WFOHubFrame.footerButtons) do labels[#labels + 1] = b.text and b.text._text or "?" end
-print("  pied de fenêtre :", table.concat(labels, " · "))
-check("pied de fenêtre : plus de bouton « Exporter »", not table.concat(labels, "|"):find("Exporter", 1, true) and #labels == 3)
+local texts, export = 0, nil
+for fs in pairs(ns.HubEnv.allTexts) do texts = texts + 1; if tostring(fs._text):find("Exporter", 1, true) then export = fs._text end end
+check("fenêtre : plus de bouton « Exporter »", export == nil and texts > 50)
 CHAT = {}
 local ok = pcall(SlashCmdList.WFOPTIMIZER, "export")
 check("/wfo export : pas d'erreur, pas de fenêtre d'export", ok and not (WFOExportFrame and WFOExportFrame:IsShown()))

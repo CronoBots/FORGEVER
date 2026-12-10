@@ -1067,7 +1067,7 @@ PAGE_FUNCS.lookup = function()
   local isCached = C_Item and C_Item.IsItemDataCachedByID
   local ids = {}
   for id, en in pairs(ns.ITEMS_NAME or {}) do
-    local hit = ns.Fold(en):find(q, 1, true)
+    local hit = en:lower():find(q, 1, true) -- (noms de la base : anglais, sans accent, rien à replier)
     if not hit and GetInfo and (not isCached or isCached(id)) then
       local ok, fr = pcall(GetInfo, id)
       hit = ok and ns.isStr(fr) and ns.Fold(fr):find(q, 1, true)
@@ -1267,6 +1267,8 @@ end
 -- Portraits des boss : le jeu donne l'apparence d'un PNJ par son numéro (modèle invisible), puis on en fait un
 -- portrait rond. Les apparences trouvées sont gardées d'une session à l'autre.
 local portraitQueue, portraitBusy, portraitModel, portraitTicker = {}, false, nil, nil
+local portraitFailed = {} -- PNJ sans apparence obtenue : pas redemandés avant la prochaine connexion (jamais sauvegardé)
+local dungeonRedraw = false
 local function displayCache()
   if not ns.db then return {} end
   ns.db.displayIDs = ns.db.displayIDs or {}
@@ -1283,7 +1285,10 @@ local function resolveNextPortrait()
   portraitBusy = { npc = npc, t = 0 }
   pcall(portraitModel.ClearModel, portraitModel)
   portraitModel:Show()
-  if not pcall(portraitModel.SetCreature, portraitModel, npc) then portraitBusy = false; return end
+  if not pcall(portraitModel.SetCreature, portraitModel, npc) then
+    portraitFailed[npc] = true; portraitBusy = false; portraitModel:Hide()
+    return
+  end
   if not portraitTicker then
     portraitTicker = CreateFrame("Frame")
     portraitTicker:SetScript("OnUpdate", function(self, el)
@@ -1298,14 +1303,23 @@ local function resolveNextPortrait()
         displayCache()[b.npc] = id
         portraitBusy = false
         portraitModel:Hide()
-        if ns.RefreshDungeonWindow and WFODungeonFrame and WFODungeonFrame:IsShown() then pcall(ns.RefreshDungeonWindow, ns) end
+        -- Fenêtre du donjon : un seul redessin pour tous les portraits trouvés en 0,3 s (comme la page ci-dessous)
+        if not dungeonRedraw and WFODungeonFrame and WFODungeonFrame:IsShown() then
+          dungeonRedraw = true
+          C_Timer.After(0.3, function()
+            dungeonRedraw = false
+            if ns.RefreshDungeonWindow and WFODungeonFrame:IsShown() then pcall(ns.RefreshDungeonWindow, ns) end
+          end)
+        end
         if hub and hub.page == "instances" and hub:IsShown() and not hub._portraitRedraw then
           hub._portraitRedraw = true
           C_Timer.After(0.3, function() hub._portraitRedraw = false; if hub.page == "instances" and hub:IsShown() then ns:ShowHub("instances") end end)
         end
       elseif b.t > 2.5 then
-        displayCache()[b.npc] = 0
+        -- Réponse trop longue (latence, chargement) : nouvel essai à la prochaine connexion
+        portraitFailed[b.npc] = true
         portraitBusy = false
+        portraitModel:Hide()
       end
     end)
   end
@@ -1320,7 +1334,8 @@ local function setBossPortrait(tex, npc, fallback)
   end
   tex:SetTexture(fallback or "Interface\\Icons\\INV_Misc_Bone_Skull_02")
   pcall(tex.SetTexCoord, tex, 0.07, 0.93, 0.07, 0.93)
-  if npc and id == nil then
+  -- (0 : échec enregistré par une ancienne version, réessayé aussi)
+  if npc and not (ns.isNum(id) and id > 0) and not portraitFailed[npc] then
     local queued = false
     for _, x in ipairs(portraitQueue) do if x == npc then queued = true end end
     if not queued and not (portraitBusy and portraitBusy.npc == npc) then portraitQueue[#portraitQueue + 1] = npc end
@@ -1791,12 +1806,9 @@ PAGE_FUNCS.instances = function()
     local groups = ns:InstanceContent(zid)
     local bosses, quests = {}, {}
     for _, g in ipairs(groups) do if g.kind == "boss" then bosses[#bosses + 1] = g else quests[#quests + 1] = g end end
-    -- Boss d'abord (plus gros butin en tête), monstres sans nom à la fin
-    local function upCount(items) local n = 0 for _, x in ipairs(items) do if x.wear and x.gain > 0.05 then n = n + 1 end end return n end
     hub.pageTitle:SetText(ns.InstanceName(zid))
     local lvl = info and (info[1] == info[2] and tostring(info[1]) or (info[1] .. "-" .. info[2])) or "?"
-    local open = true
-    for _, x in ipairs(ns:InstanceList()) do if x.zid == zid then open = x.open; if not x.open then lvl = lvl .. " · " .. ns.OpenDateText(x.date) end end end
+    for _, x in ipairs(ns:InstanceList()) do if x.zid == zid and not x.open then lvl = lvl .. " · " .. ns.OpenDateText(x.date) end end
     hub.pageSub:SetText(string.format("%s · niveau %s · %d joueurs · %d boss · %d quêtes. En vert : ce qui t'améliore pour ta spé.",
       ns.IsRaidInstance(zid) and "Raid" or "Donjon", lvl, info and info[3] or 5, #bosses, math.max(#quests, (ns:InstanceQuestCount(zid)))))
     toolButton(1, "← Instances", 90, function() hub.instSel = false; hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end)
@@ -1817,15 +1829,7 @@ PAGE_FUNCS.instances = function()
       for _, r in ipairs(hub.rows) do r:Hide() end
       hub.instView = hub.instView or buildInstView(hub)
       drawInstQuests(hub.instView, zid, ns:InstanceQuests(zid), keep)
-      do return end
-      for _, q in ipairs(quests) do
-        local items = keep(q.items)
-        if #items > 0 or not hub.instMine then
-          local inLog = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(q.qid)
-          list[#list + 1] = { header = q.name .. (q.done and "  ·  faite" or (inLog and "  ·  dans ton journal" or "")), count = #items }
-          itemEntries(list, items, 12, "Récompense · ")
-        end
-      end
+      return
     elseif hub.instTab == "loot" then
       local all = {}
       for _, g in ipairs(groups) do for _, x in ipairs(keep(g.items)) do x.from = g.name; all[#all + 1] = x end end
@@ -1838,37 +1842,12 @@ PAGE_FUNCS.instances = function()
         if i > 200 then break end
         itemEntries(list, { x }, 1, x.from .. " · ")
       end
-    elseif (hub.instTab or "boss") == "boss" then
+    else
       hub.scroll:Hide()
       for _, r in ipairs(hub.rows) do r:Hide() end
       hub.instView = hub.instView or buildInstView(hub)
       drawInstBosses(hub.instView, zid, bosses, keep)
       return
-    elseif hub.instBoss then
-      -- Butin d'un boss
-      for _, g in ipairs(bosses) do
-        if g.npc == hub.instBoss then
-          list[#list + 1] = { title = "← Tous les boss", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bone_Skull_02", sub = g.name,
-            onClick = function() hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end }
-          list[#list + 1] = { header = g.name, count = #keep(g.items) }
-          itemEntries(list, keep(g.items), 60)
-        end
-      end
-    else
-      -- Liste des boss : nombre d'objets, améliorations, meilleur gain
-      for _, g in ipairs(bosses) do
-        local ups, best = upCount(g.items), 0
-        for _, x in ipairs(g.items) do if x.wear and x.gain > best then best = x.gain end end
-        if ups > 0 or not hub.instMine then
-          list[#list + 1] = { key = "boss:" .. g.npc, title = g.name, quality = 1, icon = "Interface\\Icons\\INV_Misc_Bone_Skull_02",
-            titleColor = ups > 0 and { 0.3, 1, 0.4 } or nil,
-            sub = string.format("%d objet%s · %d pour toi", #g.items, #g.items > 1 and "s" or "", ups),
-            right = ups > 0 and string.format("+%.1f", best) or "", rightColor = { 0.12, 1, 0.2 },
-            right2 = ups > 0 and "meilleur gain" or "",
-            tip = "Clic : butin de ce boss",
-            onClick = function() hub.instBoss = g.npc; resetScroll(); ns:ShowHub("instances") end }
-        end
-      end
     end
     showRows(list, hub.instMine and "Rien ici n'améliore ta spé." or "Aucun objet connu ici.")
     return

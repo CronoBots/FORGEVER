@@ -201,28 +201,29 @@ end
 -- Éditeur de poids
 ---------------------------------------------------------------------------
 local function CreateWeights()
-  local f = MakeWindow("WFOWeightsFrame", 340, 660, "Poids des stats")
+  -- Deux colonnes : sur une seule, les dernières stats passaient sous les boutons et hors de la fenêtre
+  local rows = math.ceil(#ns.STAT_ORDER / 2)
+  local f = MakeWindow("WFOWeightsFrame", 620, 80 + rows * 23 + 52, "Poids des stats")
   f.boxes = {}
 
   local hint = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   hint:SetPoint("TOPLEFT", 16, -32)
-  hint:SetWidth(310)
+  hint:SetWidth(580)
   hint:SetJustifyH("LEFT")
   f.hint = hint
 
-  local y = -80
-  for _, stat in ipairs(ns.STAT_ORDER) do
+  for i, stat in ipairs(ns.STAT_ORDER) do
+    local x, y = 20 + (i > rows and 300 or 0), -80 - ((i - 1) % rows) * 23
     local l = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-    l:SetPoint("TOPLEFT", 20, y - 4)
+    l:SetPoint("TOPLEFT", x, y - 4)
     l:SetText(ns.STAT_LABELS[stat])
     local eb = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
     eb:SetSize(70, 20)
-    eb:SetPoint("TOPRIGHT", -24, y)
+    eb:SetPoint("TOPLEFT", x + 200, y)
     eb:SetAutoFocus(false)
     eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     f.boxes[stat] = eb
-    y = y - 23
   end
 
   local save = MakeButton(f, "Enregistrer", 100, function()
