@@ -1,0 +1,25 @@
+DRUID|balance-group|Default (defaults.siml)|digits|5532220115001321--5553|https://github.com/wowsims/forever/blob/master/ui/specs/druid/balance/defaults.siml
+DRUID|feral-group|Cat (presets.ts)|digits|050021-53200032123012125001-055|https://github.com/wowsims/forever/blob/master/ui/specs/druid/feralcat/presets.ts
+DRUID|feral-tank|Bear (presets.ts)|digits|-50230332123110125511-055|https://github.com/wowsims/forever/blob/master/ui/specs/druid/feralbear/presets.ts
+HUNTER|bm-group|BM (builds/bm.siml)|digits|5320001505101251-00530502014|https://github.com/wowsims/forever/blob/master/ui/specs/hunter/dps/builds/bm.siml
+HUNTER|mm-group|MM (builds/mm.siml)|digits|502-0053552501520051-5|https://github.com/wowsims/forever/blob/master/ui/specs/hunter/dps/builds/mm.siml
+HUNTER|sv-group|SV Weave (builds/sv_weave.siml)|digits|-00530501114-500230230050221051|https://github.com/wowsims/forever/blob/master/ui/specs/hunter/dps/builds/sv_weave.siml
+MAGE|arcane-group|Arcane (presets.ts)|digits|050205223101311531-5500003-003|https://github.com/wowsims/forever/blob/master/ui/specs/mage/dps/presets.ts
+MAGE|fire-group|Fire (presets.ts)|digits|0502052001001-55500001230133031-003|https://github.com/wowsims/forever/blob/master/ui/specs/mage/dps/presets.ts
+MAGE|frost-group|Frost Incin (presets.ts)|digits|203205-5-053500011121331251|https://github.com/wowsims/forever/blob/master/ui/specs/mage/dps/presets.ts
+PALADIN|protection-tank|Default (defaults.siml)|digits|-05302102313501531-50233000201|https://github.com/wowsims/forever/blob/master/ui/specs/paladin/protection/defaults.siml
+PALADIN|retribution-group|Unsealed Wrath (builds/unsealed_wrath.siml)|digits|050050002-503-05233011201301351|https://github.com/wowsims/forever/blob/master/ui/specs/paladin/retribution/builds/unsealed_wrath.siml
+PRIEST|discipline-heal|Disc (presets.ts)|digits|005005031330011531-335020030301|https://github.com/wowsims/forever/blob/master/ui/specs/priest/healer/presets.ts
+PRIEST|holy-heal|Holy (presets.ts)|digits|00500502103-33505003030121531|https://github.com/wowsims/forever/blob/master/ui/specs/priest/healer/presets.ts
+PRIEST|shadow-group|Shadow (defaults.siml)|digits|00530200103-3-50042201251312051|https://github.com/wowsims/forever/blob/master/ui/specs/priest/dps/defaults.siml
+ROGUE|assassination-group|Mutilate (presets.ts)|digits|00530311231251031-32030302020103-001|https://github.com/wowsims/forever/blob/master/ui/specs/rogue/dps/presets.ts
+ROGUE|combat-group|Combat SS (presets.ts)|digits|00530320201-3200132202012321551|https://github.com/wowsims/forever/blob/master/ui/specs/rogue/dps/presets.ts
+ROGUE|subtlety-group|Death Mark (presets.ts)|digits|005320011-320003-025210231321101151|https://github.com/wowsims/forever/blob/master/ui/specs/rogue/dps/presets.ts
+SHAMAN|elemental-group|Standard (defaults.siml)|digits|5500331023001351-05500001-053|https://github.com/wowsims/forever/blob/master/ui/specs/shaman/elemental/defaults.siml
+SHAMAN|enhancement-group|Default (defaults.siml)|digits|053303102-055030110051212151-01|https://github.com/wowsims/forever/blob/master/ui/specs/shaman/enhancement/defaults.siml
+WARLOCK|affliction-group|Aff (Wrack) (builds/aff_wrack.build.json)|digits|25500020135201351-0050203001-05|https://github.com/wowsims/forever/blob/master/ui/specs/warlock/dps/builds/aff_wrack.build.json
+WARLOCK|demonology-group|Demo (Fire Brand) (builds/demo_fire_brand.build.json)|digits|011-0305003201220301351-0050055003|https://github.com/wowsims/forever/blob/master/ui/specs/warlock/dps/builds/demo_fire_brand.build.json
+WARLOCK|destruction-group|Destro (builds/destro.build.json)|digits|2550002013--0050355103101351|https://github.com/wowsims/forever/blob/master/ui/specs/warlock/dps/builds/destro.build.json
+WARRIOR|arms-group|Arms (presets.ts)|digits|30303213132215201-55050000002-2|https://github.com/wowsims/forever/blob/master/ui/specs/warrior/dps/presets.ts
+WARRIOR|fury-group|Fury (presets.ts)|digits|30303213002-050530045122100231|https://github.com/wowsims/forever/blob/master/ui/specs/warrior/dps/presets.ts
+WARRIOR|protection-tank|Offensive (presets.ts)|digits|3-0505000501-050032120331021351|https://github.com/wowsims/forever/blob/master/ui/specs/warrior/protection/presets.ts

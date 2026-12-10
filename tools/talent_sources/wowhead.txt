@@ -1,0 +1,28 @@
+DRUID|balance-group|Best Balance Druid PvE Raid and Dungeon Build|digits|5532220115001301--5053|https://www.wowhead.com/forever/guide/classes/druid/balance/talent-builds-pve-dps
+DRUID|feral-group|Best Feral Druid PvE Dungeon/Raid Build|digits|050022-53200032123012124001-055|https://www.wowhead.com/forever/guide/classes/druid/feral/talent-builds-pve-dps
+DRUID|feral-tank|Best Feral Druid Tank Dungeon and Raiding Builds (1)|digits|050022-50230302123110124011-055|https://www.wowhead.com/forever/guide/classes/druid/feral/talent-builds-pve-tank
+DRUID|restoration-heal|Best Restoration Druid PvE Raid Builds|digits|552022011--0553005103113051|https://www.wowhead.com/forever/guide/classes/druid/restoration/talent-builds-pve-healer
+HUNTER|bm-group|Best Beast Mastery Hunter PvE Dungeon and Raid Build|digits|5320001505101251-00530520014|https://www.wowhead.com/forever/guide/classes/hunter/beast-mastery/talent-builds-pve-dps
+HUNTER|mm-group|Best Marksmanship Hunter PvE Dungeon and Raid Build|digits|502-0053552501520051-5|https://www.wowhead.com/forever/guide/classes/hunter/marksmanship/talent-builds-pve-dps
+HUNTER|sv-group|Best Survival Hunter Melee PvE Dungeon and Raid Build|digits|51202005001-005005-5002302300502201|https://www.wowhead.com/forever/guide/classes/hunter/survival/talent-builds-pve-dps
+MAGE|arcane-group|Best Arcane Mage PvE Raid and Dungeon Build|digits|050205203100311531-525000012001-003|https://www.wowhead.com/forever/guide/classes/mage/arcane/talent-builds-pve-dps
+MAGE|fire-group|Best Fire Mage PvE Raid and Dungeon Build|digits|0502052001001-55500001230133031-003|https://www.wowhead.com/forever/guide/classes/mage/fire/talent-builds-pve-dps
+MAGE|frost-group|Best Frost Mage PvE Raid Build|digits|2032250100003--053500020120331251|https://www.wowhead.com/forever/guide/classes/mage/frost/talent-builds-pve-dps
+PALADIN|holy-heal|Best Holy Paladin PvE Raid Build|digits|50320115022101251-50002-050330002|https://www.wowhead.com/forever/guide/classes/paladin/holy/talent-builds-pve-healer
+PALADIN|protection-tank|Best Protection Paladin PvE Raid Builds|digits|-05302102313501531-50233000201|https://www.wowhead.com/forever/guide/classes/paladin/protection/talent-builds-pve-tank
+PALADIN|retribution-group|Best Retribution Paladin PvE Raid Build|digits|050050002-503-05233011201301351|https://www.wowhead.com/forever/guide/classes/paladin/retribution/talent-builds-pve-dps
+PRIEST|discipline-heal|Best Discipline Priest PvE Raid Build|digits|005005031330011531-0350501303|https://www.wowhead.com/forever/guide/classes/priest/discipline/talent-builds-pve-healer
+PRIEST|holy-heal|Best Holy Priest PvE Raid Build|digits|00500503103-23505003030121531|https://www.wowhead.com/forever/guide/classes/priest/holy/talent-builds-pve-healer
+PRIEST|shadow-group|Best Shadow Priest PvE Raid Build|digits|00530200103-3-50042201251312051|https://www.wowhead.com/forever/guide/classes/priest/shadow/talent-builds-pve-dps
+ROGUE|assassination-group|Best Assassination Rogue PvE Dungeon and Raid Build|digits|00530311231251031-32030302020103-001|https://www.wowhead.com/forever/guide/classes/rogue/assassination/talent-builds-pve-dps
+ROGUE|combat-group|Best Combat Rogue PvE Dungeon and Raid Build|digits|00530320201-3200132202012321551|https://www.wowhead.com/forever/guide/classes/rogue/combat/talent-builds-pve-dps
+ROGUE|subtlety-group|Best Subtlety Rogue PvE Dungeon and Raid Build|digits|005320011-320003-035230031321001151|https://www.wowhead.com/forever/guide/classes/rogue/subtlety/talent-builds-pve-dps
+SHAMAN|elemental-group|Best Elemental Shaman PvE Raid Build|digits|3500331023101351-04-053150001001|https://www.wowhead.com/forever/guide/classes/shaman/elemental/talent-builds-pve-dps
+SHAMAN|enhancement-group|Best Enhancement Shaman PvE Raid Build|digits|053303102-053030310051212251|https://www.wowhead.com/forever/guide/classes/shaman/enhancement/talent-builds-pve-dps
+SHAMAN|restoration-heal|Best Restoration Shaman PvE Raid Build|digits|-2552000100002-5330003315013151|https://www.wowhead.com/forever/guide/classes/shaman/restoration/talent-builds-pve-healer
+WARLOCK|affliction-group|Best Affliction Warlock PvE Raid Build|digits|25500020135201351-0050203001-05|https://www.wowhead.com/forever/guide/classes/warlock/affliction/talent-builds-pve-dps
+WARLOCK|demonology-group|Best Demonology Warlock PvE Raid Build|digits|011-0305003201220301351-0050055003|https://www.wowhead.com/forever/guide/classes/warlock/demonology/talent-builds-pve-dps
+WARLOCK|destruction-group|Best Destruction Warlock PvE Raid Build|digits|2530000013-0004-0050355103101351|https://www.wowhead.com/forever/guide/classes/warlock/destruction/talent-builds-pve-dps
+WARRIOR|arms-group|Best Arms Warrior PvE Build|digits|30303213132215201-05500005002-2|https://www.wowhead.com/forever/guide/classes/warrior/arms/talent-builds-pve-dps
+WARRIOR|fury-group|Best Fury Warrior PvE Raid Build|digits|30303213002-050530045122100231|https://www.wowhead.com/forever/guide/classes/warrior/fury/talent-builds-pve-dps
+WARRIOR|protection-tank|Best Protection Warrior PvE Raid Builds|digits|04-05050005-050530120301021351|https://www.wowhead.com/forever/guide/classes/warrior/protection/talent-builds-pve-tank

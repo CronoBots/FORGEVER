@@ -1,6 +1,9 @@
 dofile("tools/test/test_drakotan.lua")
--- Arbre réel du chasseur (tables du client) dans un C_Traits simulé
-local F = dofile("tools/test/fixture_hunter_tree.lua")
+-- Talents conseillés du chasseur sur l'arbre actuel du jeu (après la refonte des talents) : chaque build du menu
+-- (consensus des guides pour groupe, soins et tank ; ForeverDB pour la montée de niveau et le JcJ) se pose en entier
+local fails = 0
+local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+local F = dofile("tools/test/fixture_trees_live.lua").HUNTER
 local N, list = {}, {}
 for _, n in ipairs(F.nodes) do
   local id, max, spell, spec, row, col, name = n[1], n[2], n[3], n[4], n[5], n[6], n[7]
@@ -22,56 +25,44 @@ C_Traits = {
 }
 local trees = ns:TalentTrees()
 print("arbres", #trees, trees[1].name, trees[2].name, trees[3].name, "budget", ns:TalentBudget())
-local bad = 0
-for _, b in ipairs(ns.TALENT_BUILDS.HUNTER) do
+check("3 arbres, 51 points", #trees == 3 and ns:TalentBudget() == 51)
+
+local builds = ns:ClassBuilds()
+local bad, cons, keys = 0, 0, {}
+for _, b in ipairs(builds) do
   local seq, missing = ns:BuildSequence(b, trees)
   local per = { 0, 0, 0 }
   for _, st in ipairs(seq) do per[st.t.tab] = per[st.t.tab] + 1 end
   local m = {}
-  for k in pairs(missing) do m[#m + 1] = k end
+  for k in pairs(missing) do m[#m + 1] = tostring(k) end
   local split = per[1] .. "/" .. per[2] .. "/" .. per[3]
-  local ok = #seq == 51 and #m == 0 and split == b.split
+  local ok = #seq == 51 and #m == 0 and split == b.split and not keys[b.key]
+  keys[b.key] = true
+  if b.consensus then cons = cons + 1 end
   if not ok then bad = bad + 1 end
-  print(string.format("%-8s %s points=%d split=%s (annoncé %s) manquants=%s", b.key, ok and "OK " or "ERR", #seq, split, b.split, table.concat(m, ",")))
-  -- premiers points
   local first = {}
-  for i = 1, 6 do if seq[i] then first[#first + 1] = seq[i].e.name .. " " .. seq[i].rank end end
-  print("   10-15 :", table.concat(first, ", "))
+  for i = 1, 4 do if seq[i] then first[#first + 1] = seq[i].e.name .. " " .. seq[i].rank end end
+  print(string.format("  %-10s %s %s %s · %s", b.key, ok and "OK " or "ERR", split, b.consensus and "consensus" or "ForeverDB",
+    table.concat(first, ", ")))
 end
-print("builds en erreur", bad)
+check(#builds .. " builds au menu, tous posés en entier (51 points, répartition annoncée)", bad == 0 and #builds >= 9)
+check("Maîtrise des bêtes, Précision, Survie : consensus des guides (3)", cons == 3 and keys["bm-group"] and keys["mm-group"] and keys["sv-group"])
+check("montée de niveau et JcJ : ForeverDB", keys["bm-level"] and keys["mm-pvp"] and keys["sv-level"])
+
+-- Consensus : posé dans l'ordre du build (arbre de la spé d'abord), 1er point au niveau 10, 51e au niveau 60
+local bm
+for _, b in ipairs(builds) do if b.key == "bm-group" then bm = b end end
+local seq = ns:BuildSequence(bm, trees)
+check("consensus Maîtrise des bêtes : les 31 premiers points dans son arbre", (function()
+  for i = 1, 31 do if seq[i].t.tab ~= 1 then return false end end
+  return true end)())
+
 -- Plan suivi au niveau 60, puis page
-ns:ApplyBuild(ns.TALENT_BUILDS.HUNTER[1])
-print("plan total", ns:PlannedTotal(trees))
+ns:ApplyBuild(bm)
+check("plan : 51 points", ns:PlannedTotal(trees) == 51)
 ns:ShowHub("talents")
 print("page", WFOHubFrame.pageSub._text)
--- Chaque étape correspond exactement aux points du niveau (niveau - 9)
-local diff = 0
-for _, b in ipairs(ns.TALENT_BUILDS.HUNTER) do
-  local seq = ns:BuildSequence(b, trees)
-  for lvl, st in pairs(b.steps) do
-    local want, got, nwant = {}, {}, 0
-    for _, p in ipairs(st) do want[p[1]] = p[2]; nwant = nwant + p[2] end
-    for i = 1, lvl - 9 do local s = seq[i]; if s then got[s.e.spell] = s.rank end end
-    local same = nwant == lvl - 9
-    for k, v in pairs(want) do if got[k] ~= v then same = false end end
-    for k, v in pairs(got) do if want[k] ~= v then same = false end end
-    if not same then diff = diff + 1; print("étape différente", b.key, lvl, "points de l'étape", nwant) end
-  end
-end
-print("étapes non conformes", diff)
--- Builds ForeverDB décodés sur l'arbre du chasseur
+WFOHubFrame:Hide()
 local fdb = ns:FdbBuilds(trees)
-print("builds ForeverDB gardés", #fdb, "écartés", #(ns.db.talentBuildsRejected or {}), table.concat(ns.db.talentBuildsRejected or {}, "; "))
-local fbad = 0
-for _, b in ipairs(fdb) do
-  local seq, missing = ns:BuildSequence(b, trees)
-  local m = 0 for _ in pairs(missing) do m = m + 1 end
-  if #seq ~= 51 or m > 0 then fbad = fbad + 1; print("ERR", b.key, #seq, m) end
-end
-print("builds ForeverDB en erreur", fbad)
-for _, b in ipairs(fdb) do if b.key == "sv-group" then
-  local seq = ns:BuildSequence(b, trees)
-  local t = {} for i = 1, #seq do local s = seq[i]; if s.rank == s.e.max or i == #seq then t[#t + 1] = s.e.name .. " " .. s.rank end end
-  print("sv-group", b.split, table.concat(t, ", "))
-end end
-print("liste", #ns:ClassBuilds(), ns:ClassBuilds()[1].key)
+check("builds ForeverDB : tous décodés sur l'arbre actuel (" .. #fdb .. ")", #fdb == 9 and #(ns.db.talentBuildsRejected or {}) == 0)
+if fails > 0 then print("ÉCHEC " .. fails .. " vérification(s)") os.exit(1) else print("OK builds de talents du chasseur") end

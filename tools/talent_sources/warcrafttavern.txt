@@ -1,0 +1,18 @@
+DRUID|balance-group|Standard Balance Druid Build (41/0/10)|wt|A1111122222444556677acdddddeeeeehiiilllllpC2222255511|https://www.warcrafttavern.com/forever/guides/balance-druid/
+DRUID|restoration-heal|Restoration Druid Build|wt|C222221111155544444aaaaabfeeehhhgmmmmmpA222226677444a|https://www.warcrafttavern.com/forever/guides/restoration-druid/
+DRUID|feral-tank|Hybrid Feral Druid Build (9/37/5)|wt|B111114455588899abbcccdeffhjjkkkkkpqC22222A222227766B77|https://www.warcrafttavern.com/forever/guides/feral-druid/
+HUNTER|bm-group|Beast Mastery Talent Build 31/20/0|wt|A11111442B2222266666dA22aaaaaeeeee9fjjhmmmmmpBee44499ee|https://www.warcrafttavern.com/forever/guides/beast-mastery-hunter/
+HUNTER|mm-group|Marksmanship Talent Build 7/39/5|wt|C11111A1111144B22222666664448855555eeeee99999dggpmmmmm|https://www.warcrafttavern.com/forever/guides/marksmanship-hunter/
+HUNTER|sv-group|Survival Talent Build 0/20/31|wt|C111115566699988cdddddhhggmmmmmpB222226666699444eeeed|https://www.warcrafttavern.com/forever/guides/survival-hunter/
+MAGE|arcane-group|Level 60 Arcane Build|wt|A111117766666b4feee9h99iiiiimmmpC222B222221144444a11e1|https://www.warcrafttavern.com/forever/guides/arcane-mage/
+MAGE|fire-group|Level 60 Fire Build|wt|B111112222244444a888ehhhcccmmmpfC22A111116666699977eee|https://www.warcrafttavern.com/forever/guides/fire-mage/
+MAGE|frost-group|Level 60 Frost/Arcane Build|wt|C2221111155544444adfffhii888ccmpA111117766666999eeeB11|https://www.warcrafttavern.com/forever/guides/frost-mage/
+ROGUE|assassination-group|Level 60 Assassination Build|wt|A222227774448aaaaa99eeeeeccccchmmmmmpB11000444C22B66A5B6A5|https://www.warcrafttavern.com/forever/guides/assassination-rogue/
+ROGUE|combat-group|Level 60 Combat Build|wt|B1100066677bb885eefffhdggiiiiimmmmmpA2222277755aa444d|https://www.warcrafttavern.com/forever/guides/combat-rogue/
+ROGUE|subtlety-group|Level 60 Subtlety Ambush Build|wt|C22222555666111888daaaihccmmmmmp9B00011666A2222277755a|https://www.warcrafttavern.com/forever/guides/subtlety-rogue/
+SHAMAN|elemental-group|Standard Elemental Shaman Build (35/5/11)|wt|A222226667787111ccfddhiiigmmmmmpC2222244466aAgB11111A11d|https://www.warcrafttavern.com/forever/guides/elemental-shaman/
+SHAMAN|enhancement-group|Standard Enhancement Shaman Build (12/35/4)|wt|B1111155522a8882edffdiidddmhhmmpmmgA222224447787C2222B2|https://www.warcrafttavern.com/forever/guides/enhancement-shaman/
+SHAMAN|restoration-heal|Standard Restoration Build (0/10/41)|wt|C2222244411a8881eddddidccccchhhpB11111C99911mmmmmB22222|https://www.warcrafttavern.com/forever/guides/restoration-shaman/
+WARLOCK|affliction-group|Level 60 Raid Build (1)|wt|A11111222220088abbbcccccddhiiimmmmmpB22222446669C11111|https://www.warcrafttavern.com/forever/guides/affliction-warlock/
+WARLOCK|demonology-group|Level 60 Raid Builds (1)|wt|A12B11133333666779aaccfffiiihmmmmmpC222226666699999ddd|https://www.warcrafttavern.com/forever/guides/demonology-warlock/
+WARLOCK|destruction-group|Level 60 Raid Builds (1)|wt|A0011111222abbbB3333C222225556666699999adddehiiimmmmmp|https://www.warcrafttavern.com/forever/guides/destruction-warlock/

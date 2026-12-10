@@ -820,6 +820,8 @@ PAGE_FUNCS.talents = function()
     end end
     hub.talGrid.buildRole = cur.role
     hub.talGrid.order = order
+    hub.talGrid.votes, hub.talGrid.voteN = cur.votes or false, cur.guides
+
     drawTalentGrid(hub.talGrid, trees, want)
     -- Résumé : points par arbre du build
     local parts = {}
@@ -829,12 +831,13 @@ PAGE_FUNCS.talents = function()
     end
     hub.pageSub:SetText(string.format("%s (%s) · %.0f %% déjà en place · |cff40ff40vert : %d à prendre|r · |cffff5959rouge : %d en trop|r · toi / build",
       cur.name, cur.split, ns:BuildMatch(cur, trees), toTake, extra)
-      .. "\n|cff9a9a9a" .. table.concat(parts, " · ") .. " · survol d'un talent : pourquoi il est pris, et à quel niveau.|r")
+      .. "\n|cff9a9a9a" .. table.concat(parts, " · ") .. " · survol d'un talent : pourquoi il est pris, et à quel niveau.|r"
+      .. (ns.BuildSourceText(cur) and ("\n|cff9a9a9a" .. ns.BuildSourceText(cur) .. ".|r") or ""))
     return
   end
 
   -- Mes talents : tes rangs appris ; prochain point conseillé d'après le build suivi
-  hub.talGrid.order = false
+  hub.talGrid.order, hub.talGrid.votes = false, false
   drawTalentGrid(hub.talGrid, trees)
   local spent, per = 0, {}
   for i, t in ipairs(trees) do spent = spent + (t.spent or 0); per[i] = t.spent or 0 end

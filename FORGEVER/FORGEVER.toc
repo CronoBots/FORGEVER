@@ -45,6 +45,7 @@ Cooldowns.lua
 Talents.lua
 TalentBuilds.lua
 TalentBuildsData.lua
+TalentConsensusData.lua
 Mana.lua
 Pet.lua
 Pvp.lua

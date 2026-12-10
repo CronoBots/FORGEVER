@@ -7,8 +7,8 @@ FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 
--- Arbre réel du chasseur dans un C_Traits simulé
-local F = dofile("tools/test/fixture_hunter_tree.lua")
+-- Arbre actuel du chasseur dans un C_Traits simulé
+local F = dofile("tools/test/fixture_trees_live.lua").HUNTER -- arbre actuel (après la refonte des talents)
 local N, list = {}, {}
 for _, n in ipairs(F.nodes) do
   local id, max, spell, spec, row, col, name = n[1], n[2], n[3], n[4], n[5], n[6], n[7]
@@ -34,7 +34,7 @@ local function talentsChanged() ns:InvalidateCaches("profil") end
 
 -- Talents de Drakotan : Maîtrise des bêtes 31/20/0
 local trees = ns:TalentTrees()
-learn(ns:BuildTarget(find("bm-raid"), trees))
+learn(ns:BuildTarget(find("bm-group"), trees))
 talentsChanged()
 
 -- 1) État de la spé
@@ -108,7 +108,7 @@ check("talents en Précision : choix retiré, spé automatique « Précision »"
 check("message : talents changés d'arbre", CHAT[1] and CHAT[1]:find("Tes talents ont changé d'arbre", 1, true) ~= nil)
 
 -- 7) Retour à « Automatique » depuis le menu
-learn(ns:BuildTarget(find("bm-raid"), ns:TalentTrees()))
+learn(ns:BuildTarget(find("bm-group"), ns:TalentTrees()))
 talentsChanged()
 ns:PickSpec("HUNTER_SV")
 ns:PickSpec("AUTO")
@@ -127,7 +127,7 @@ check("Survie : rappel des autres façons de la jouer", ns:GetProfileKey() == "H
 CHAT = {}
 ns:SpecVariantHint()
 check("rappel une seule fois", #CHAT == 0)
-learn(ns:BuildTarget(find("bm-raid"), ns:TalentTrees()))
+learn(ns:BuildTarget(find("bm-group"), ns:TalentTrees()))
 talentsChanged()
 CHAT = {}
 ns:SpecVariantHint()

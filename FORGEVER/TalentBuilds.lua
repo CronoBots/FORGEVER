@@ -1,69 +1,16 @@
 local ADDON, ns = ...
 
--- Builds de talents conseillés (WoW Forever 1.60.1), par classe, spécialisation et usage, avec des étapes par niveau.
+-- Builds de talents conseillés, par classe, spécialisation et usage.
+--   Groupe, soins et tank : consensus des guides (TalentConsensusData.lua, tools/gen_talent_consensus.py). Pour
+--   chaque spécialisation, le build principal d'Icy Veins, Wowhead, Method, Warcraft Tavern, WoWSims Forever et
+--   ForeverDB (relevé du 10/12/2026) ; on garde le build de 51 points qui recoupe le plus de points avec eux.
+--   Montée de niveau et JcJ : builds ForeverDB (TalentBuildsData.lua, étapes par niveau).
 -- Les talents sont repérés par leur sort (même identifiant dans toutes les langues ; noms affichés : ceux du jeu).
--- Entre deux étapes, les points sont posés dans l'ordre de la liste, chacun dès que l'arbre le permet
--- (points requis, prérequis, rang précédent). Rien n'est appris automatiquement : le build remplit le plan.
---
--- Sources (consultées le 06/12/2026) :
---   ForeverDB, page Chasseur / talents (builds par niveau, simulateur de DPS vérifié sur le client 71309) ;
---   Icy Veins, Maîtrise des bêtes PvE (points obligatoires en Précision) ; Method (Discipline bestiale pour le mana).
---   Rangs et paliers vérifiés sur les tables de talents du client 1.60.1.
+-- Les points sont posés dans l'ordre de la liste, chacun dès que l'arbre le permet (points requis, prérequis, rang
+-- précédent). Rien n'est appris automatiquement : le build remplit le plan.
 
--- Sorts des talents du chasseur
-local H = {
-  -- Maîtrise des bêtes
-  DA = 19552, ET = 19583, IAM = 19549, FF = 1223755, IRP = 24443, PATH = 19559, BS = 19596, UF = 19616,
-  IMP = 19572, FER = 19598, HAWK = 1293241, SB = 19578, INT = 19577, BD = 19590, FR = 19621, BW = 19574,
-  -- Précision
-  HE = 19498, ICS = 19407, LA = 19426, IST = 1310661, EFF = 19416, CA = 1223984, RK = 415405, IAS = 19454,
-  LW = 415370, TSA = 1299346, MS = 19485, ISS = 19464, RR = 1223987, BAR = 19461, SCAT = 19503, RWS = 19507, SNIPE = 1310687,
-  -- Survie
-  IT = 24293, DEFL = 19295, ENT = 19184, SS = 19159, SURV = 19255, IWC = 19228, CT = 19239, SURE = 19290, DET = 19263,
-  ST = 19376, PE = 1310627, CTR = 19306, RES = 440529, EP = 1310532, SD = 1310496, SK = 1317257, LR = 19168, LAC = 1310533,
-}
-
--- Étape : « TALENT rang, … » (ordre = ordre de pose)
-local function step(s)
-  local out = {}
-  for code, r in s:gmatch("(%u+)%s*(%d)") do out[#out + 1] = { H[code], tonumber(r), code } end
-  return out
-end
-
-ns.TALENT_BUILDS = {
-  HUNTER = {
-    {
-      key = "bm-raid", spec = 1, role = "group", name = "Maîtrise des bêtes · raid (le plus joué)", split = "31/20/0",
-      source = "Build raid recommandé par Icy Veins et Warcraft Tavern (WoW Forever) : 31/20/0",
-      summary = "Le familier fait l'essentiel des dégâts : {BW}, {HAWK} et {FR}. En Précision : {LA}, {CA} et {MS} (indispensables), puis {RK} et {EFF}.",
-      steps = {
-        [20] = step("DA5 ET3 FF2 UF1"),
-        [30] = step("DA5 ET3 FF2 UF5 HAWK1 FER4 BD1"),
-        [40] = step("DA5 ET3 FF2 BS1 UF5 FER5 HAWK1 BD2 INT1 FR5 BW1"),
-        [50] = step("DA5 ET3 FF2 BS1 UF5 FER5 HAWK1 BD2 INT1 FR5 BW1 LA5 CA5"),
-        [60] = step("DA5 ET3 FF2 BS1 UF5 FER5 HAWK1 BD2 INT1 FR5 BW1 LA5 CA5 RK2 EFF3 MS5"),
-      },
-      notes = {
-        DA = "d'abord : plus de vitesse d'attaque après le Tir automatique.",
-        HAWK = "nouvel outil de dégâts (15 points requis).",
-        BD = "régénération du familier, essentielle pour le mana (Method).",
-        BW = "+50 % de dégâts du familier pendant 18 s, toutes les 2 min.",
-        LA = "début des 20 points en Précision : critique, puis {CA} (puissance d'attaque tirée de l'Intelligence) et {MS} (critiques plus forts).",
-      },
-      flex = "Les 3 points de {EFF} peuvent aller dans {IST} si tu ne manques jamais de mana (combats de moins de 2-3 minutes, Icy Veins). {FR} : 4 points suffisent en théorie, 5 est plus sûr quand le familier change souvent de cible.",
-    },
-  },
-}
-
--- Texte d'un build : {CODE} remplacé par le nom du talent dans la langue du jeu
-function ns.BuildText(s)
-  if not s then return nil end
-  return (s:gsub("{(%u+)}", function(code)
-    local id = H[code]
-    local name = id and ((C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(id)) or (GetSpellInfo and GetSpellInfo(id)))
-    return "|cffffd100" .. (ns.isStr(name) and name or code) .. "|r"
-  end))
-end
+-- Builds écrits à la main (aucun pour l'instant : le consensus des guides a remplacé le build chasseur fait main)
+ns.TALENT_BUILDS = {}
 
 ---------------------------------------------------------------------------
 -- Moteur : ordre des points d'un build sur l'arbre réel du jeu
@@ -173,6 +120,48 @@ function ns:FdbBuilds(trees)
   return list
 end
 
+-- Consensus des guides pour ta classe (groupe, soins, tank), posé par sort sur ton arbre (mis en cache par arbre lu).
+-- Un build qui ne passe pas en entier sur ton arbre est écarté : le build ForeverDB du même usage reste alors proposé.
+local consCache = { sig = nil, list = {} }
+function ns:ConsensusBuilds(trees)
+  local _, class = UnitClass("player")
+  local src = self.TALENT_CONSENSUS and self.TALENT_CONSENSUS[class or ""]
+  if not src then return {} end
+  local n = 0
+  for _, t in ipairs(trees) do n = n * 31 + #t.talents end
+  local sig = (class or "") .. ":" .. n .. ":" .. #trees
+  if consCache.sig == sig then return consCache.list end
+  local names = {}
+  for _, b in ipairs(self.TALENT_BUILDS_FDB and self.TALENT_BUILDS_FDB[class] or {}) do names[b.key] = b.name end
+  local list, rejected = {}, {}
+  for _, c in ipairs(src) do
+    local st, votes = {}, {}
+    for sp, r in c.build:gmatch("(%d+):(%d+)") do st[#st + 1] = { tonumber(sp), tonumber(r) } end
+    for sp, v in c.votes:gmatch("(%d+):(%d+)") do votes[tonumber(sp)] = tonumber(v) end
+    local b = { key = c.key, spec = c.spec, role = c.key:match("%-(%a+)$"), name = names[c.key] or c.key,
+      steps = { [60] = st }, consensus = true, votes = votes, guides = c.n, agree = c.agree, from = c.from }
+    local seq, missing = self:BuildSequence(b, trees)
+    local gap = next(missing)
+    if #seq == 51 and not gap then
+      local per = { 0, 0, 0 }
+      for _, x in ipairs(seq) do per[x.t.tab] = (per[x.t.tab] or 0) + 1 end
+      b.split = per[1] .. "/" .. per[2] .. "/" .. per[3]
+      list[#list + 1] = b
+    else
+      rejected[#rejected + 1] = c.key .. " (consensus : " .. (gap or (#seq .. " points posés")) .. ")"
+    end
+  end
+  if ns.db then ns.db.talentConsensusRejected = rejected end
+  consCache.sig, consCache.list = sig, list
+  return list
+end
+
+-- Ligne « d'où vient ce build » (page des talents conseillés)
+function ns.BuildSourceText(b)
+  if not (b and b.consensus) then return nil end
+  return string.format("Consensus de %d guides (%s) : %d %% de points en commun", b.guides or 0, b.from or "", b.agree or 0)
+end
+
 function ns:BuildSequence(build, trees)
   trees = trees or self:TalentTrees()
   local by = findBySpell(trees)
@@ -235,7 +224,10 @@ function ns:ClassBuilds()
   local _, class = UnitClass("player")
   local list = {}
   for _, b in ipairs(self.TALENT_BUILDS[class or ""] or {}) do list[#list + 1] = b end
-  for _, b in ipairs(self:FdbBuilds(self:TalentTrees())) do list[#list + 1] = b end
+  -- Consensus des guides d'abord ; le build ForeverDB du même usage ne sert que s'il n'y a pas de consensus
+  local trees, have = self:TalentTrees(), {}
+  for _, b in ipairs(self:ConsensusBuilds(trees)) do list[#list + 1] = b; have[b.key] = true end
+  for _, b in ipairs(self:FdbBuilds(trees)) do if not have[b.key] then list[#list + 1] = b end end
   local spec = self.ActiveSpecIndex and self:ActiveSpecIndex()
   table.sort(list, function(a, b)
     local sa, sb = a.spec == spec and 0 or 1, b.spec == spec and 0 or 1
@@ -296,7 +288,10 @@ function ns:ApplyBuild(build)
 end
 
 function ns:ChosenBuildKey()
-  return self.db.talentBuild and self.db.talentBuild[ns:TalentGroupKey()]
+  local k = self.db.talentBuild and self.db.talentBuild[ns:TalentGroupKey()]
+  -- Ancien build chasseur fait main, remplacé par le consensus des guides (même usage)
+  if k == "bm-raid" then k = "bm-group" end
+  return k
 end
 
 -- Build suivi : celui choisi avec « Suivre ce build », sinon celui qui correspond le mieux à tes talents appris

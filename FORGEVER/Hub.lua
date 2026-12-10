@@ -1407,6 +1407,12 @@ local function talentButton(g, i)
       if o then
         ns.TrAdd(GameTooltip, o[1] == o[2] and string.format("Pris au niveau %d", o[1]) or string.format("Pris aux niveaux %d à %d", o[1], o[2]), 0.6, 0.6, 0.6)
       end
+      -- Consensus : combien de guides prennent ce talent (au rang du build, ou au moins un point s'il n'est pas pris)
+      local v = g2.votes and e.spell and (g2.votes[e.spell] or 0)
+      if v and g2.voteN and (want > 0 or v > 0) then
+        local who = string.format(v > 1 and "%d guides sur %d le prennent" or "%d guide sur %d le prend", v, g2.voteN)
+        ns.TrAdd(GameTooltip, want > 0 and (who .. ".") or (who .. " : pas assez pour ce build."), 0.6, 0.6, 0.6)
+      end
     else
       ns.TrAdd(GameTooltip, string.format("Appris %d/%d", e.rank, e.max), 1, 0.82, 0)
     end

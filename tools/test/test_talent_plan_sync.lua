@@ -7,8 +7,8 @@ FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 
--- Arbre réel du chasseur dans un C_Traits simulé
-local F = dofile("tools/test/fixture_hunter_tree.lua")
+-- Arbre actuel du chasseur (après la refonte des talents) dans un C_Traits simulé
+local F = dofile("tools/test/fixture_trees_live.lua").HUNTER
 local N, list = {}, {}
 for _, n in ipairs(F.nodes) do
   local id, max, spell, spec, row, col, name = n[1], n[2], n[3], n[4], n[5], n[6], n[7]
@@ -32,8 +32,13 @@ local function learn(target) for _, n in pairs(N) do n.activeRank = 0 end; for e
 local function find(key) for _, b in ipairs(ns:ClassBuilds()) do if b.key == key then return b end end end
 
 local trees = ns:TalentTrees()
-local raid, grp, mm = find("bm-raid"), find("bm-group"), find("mm-group")
-check("builds du chasseur trouvés (raid le plus joué, ForeverDB donjon et raid, Précision)", raid ~= nil and grp ~= nil and mm ~= nil)
+-- raid : consensus des guides Maîtrise des bêtes (31/20/0) ; grp : ancien build ForeverDB « donjon et raid » (35/16),
+-- plus au menu (le consensus du même usage le remplace) mais encore suivi par d'anciens plans ; mm : Précision
+local raid, mm = find("bm-group"), find("mm-group")
+local grp
+for _, b in ipairs(ns:FdbBuilds(trees)) do if b.key == "bm-group" then grp = b end end
+check("builds du chasseur trouvés (consensus Maîtrise des bêtes, ancien ForeverDB donjon et raid, Précision)",
+  raid ~= nil and raid.consensus and raid.split == "31/20/0" and grp ~= nil and grp.decoded and grp.split ~= raid.split and mm ~= nil)
 
 -- 0) Builds ForeverDB (décodés une fois, en cache) : comparés aux talents lus maintenant, pas à ceux du décodage
 learn(ns:BuildTarget(grp, trees))
@@ -54,7 +59,7 @@ local changed = ns:TalentPlanSync(trees)
 trees = ns:TalentTrees()
 check("plan remis", changed == true)
 check("plan = tes talents (51 / 51), plus rien à placer", ns:PlannedTotal(trees) == 51 and #ns:TalentNext(trees) == 0)
-check("build suivi : « raid (le plus joué) », 100 % en place", ns:ChosenBuildKey() == "bm-raid" and ns:BuildMatch(raid, trees) >= 99.9)
+check("build suivi : consensus Maîtrise des bêtes, 100 % en place", ns:ChosenBuildKey() == "bm-group" and ns:BuildMatch(raid, trees) >= 99.9)
 print("  discussion :", CHAT[1])
 check("message dans la discussion", CHAT[1] and CHAT[1]:find("Plan de talents remis sur tes talents actuels", 1, true) ~= nil)
 
@@ -70,9 +75,9 @@ ns:ShowHub("talents"); WFOHubFrame.talTab = "builds"
 ns:ShowHub("talents")
 check("page « Talents conseillés » : le build choisi est montré", tostring(WFOHubFrame.pageSub._text):find(mm.name, 1, true) ~= nil
   and ns:ChosenBuildKey() == "mm-group")
-ns:ApplyBuild(grp)
+ns:ApplyBuild(raid)
 ns:ShowHub("talents")
-check("puis un autre build du menu : montré à son tour", tostring(WFOHubFrame.pageSub._text):find(grp.name, 1, true) ~= nil
+check("puis un autre build du menu : montré à son tour", tostring(WFOHubFrame.pageSub._text):find(raid.name, 1, true) ~= nil
   and ns:ChosenBuildKey() == "bm-group")
 -- Tes talents changent ensuite (respé, nouveau point) : le choix périmé est remplacé par le build le plus proche
 ns:ApplyBuild(mm)
