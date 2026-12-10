@@ -28,7 +28,7 @@ local function addArrow(button, size, link, other)
     setIcon(t, ARROW_ATLAS, ARROW_TEXTURE)
     button.WFOArrow = t
   end
-  -- Option de la page Confort : jaune pour une armure plus légère que celle de ta classe
+  -- Réglage : jaune pour une armure plus légère que celle de ta classe
   local lighter = other and "other" or (link and ns.ConfortOn and ns:ConfortOn("arrowTiers") and ns:LighterArmor(link)) or false
   if lighter ~= (t.wfoLighter or false) then
     t.wfoLighter = lighter

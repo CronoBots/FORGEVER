@@ -6,7 +6,7 @@ local ADDON, ns = ...
 -- La barre ne fait que montrer : aucun bouton n'agit sur le jeu. Repliée, elle n'écoute plus rien ; ouverte, elle
 -- n'écoute que les événements des infos choisies et se relit au plus une fois par seconde.
 
--- Valeur la plus proche dans une liste de choix : OneForAll a des curseurs, la page Confort des choix
+-- Valeur la plus proche dans une liste de choix : OneForAll a des curseurs, la page Réglages des choix
 function ns.ConfortNearest(options)
   return function(v)
     v = tonumber(v)
@@ -21,7 +21,7 @@ local SIZES, nearest = ns.CONFORT_SIZES, ns.ConfortNearest
 local DELAYS = { { 1, "1 seconde" }, { 3, "3 secondes" }, { 5, "5 secondes" }, { 10, "10 secondes" } }
 local ALPHAS = { { 0, "Sans fond" }, { 25, "25 %" }, { 50, "50 %" }, { 75, "75 %" }, { 100, "100 %" } }
 
-ns.ConfortDefine("outils", "Barre d'infos", {
+ns.ConfortDefine("cadres", "Barre d'infos", {
   { key = "infoBar", label = "Barre d'infos en haut de l'écran", desc = "Ton or, tes sacs, ton expérience… d'un coup d'œil. Glisse-la où tu veux.", def = false, ofa = "infoBar",
     more = { { key = "infoBarItems", kind = "action", button = "Choisir…", run = function() ns:ShowInfoBarChoice() end } } },
   { key = "infoBarPinned", parent = "infoBar", label = "Toujours visible", desc = "Sinon, elle se replie quand la souris s'en va et revient quand tu passes dessus.", def = true, ofa = "infoBarPinned", ofaDef = false },
@@ -460,7 +460,7 @@ end)
 ns._InfoBar = function() return bar, folded, texts end -- (tests)
 ns._InfoBarTick = tick
 
--- Choix des infos (clic droit sur la barre, ou bouton de la page Confort)
+-- Choix des infos (clic droit sur la barre, ou bouton de la page Réglages)
 function drawChooser()
   chooser:List(ITEMS, function(r, d)
     local isOn = chosen(d)

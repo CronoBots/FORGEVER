@@ -1,4 +1,4 @@
--- Préparer un donjon : quêtes à prendre avant d'entrer, la plus proche d'abord, première étape d'une suite, repère sur la
+-- Quêtes d'un donjon : celles à prendre avant d'entrer, la plus proche d'abord, première étape d'une suite, repère sur la
 -- carte, « Me guider », quêtes enlevées puis remises, niveau trop bas, page et menu
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "WARRIOR", level = 18, faction = "Horde", name = "Drakotan" }
@@ -83,22 +83,52 @@ ns:PrepHide(first.qid, false); check("remise", #ns:DungeonPrep(zid).hidden == 0)
 -- Niveau trop bas
 PLAYER.level = 5; local low = ns:DungeonPrep(zid); check("niveau 5 : plus tard, rien à prendre", #low.take == 0 and #low.later > 0); PLAYER.level = 60
 
--- Page
-ns:ShowHub("prep"); RunTimers()
-local hub = WFOHubFrame
-check("page ouverte, un donjon proposé", hub.page == "prep" and hub.prepSel and hub.pageTitle._text == "Préparer un donjon", hub.free._text)
-hub.prepSel = zid; ns:ShowHub("prep"); RunTimers()
-local row; for _, x in ipairs(hub.rows) do if x._shown and x.data and x.data.right == "Carte" and not row then row = x end end
-check("une ligne avec sa carte", row ~= nil)
-PIN, OPENED = nil, nil
-if row then row._scripts.OnClick(row, "LeftButton"); check("clic : repère posé, carte ouverte", PIN and OPENED == PIN.m, tostring(OPENED)) end
-if row then
-  local key = row.data.key
-  row._scripts.OnClick(row, "RightButton")
-  local back; for _, x in ipairs(hub.rows) do if x._shown and x.data and x.data.key == key then back = x end end
-  check("clic droit : enlevée, en bas de page", back and tostring(back.data.sub):find("remettre", 1, true), back and back.data.sub)
-  if back then back._scripts.OnClick(back, "LeftButton"); check("clic : remise", #ns:DungeonPrep(zid).hidden == 0) end
+-- Page : dans la fiche du donjon, sous « Quêtes » (demandé le 10/12/2026 : « on ne sait même pas de quoi on parle »)
+local hub, v
+local function clean(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local function fiche(q) ns:ShowHub("instances"); hub = WFOHubFrame; hub.instSel, hub.instTab, hub.instQuest, hub.bossOff = zid, "quests", q or false, 0; ns:ShowHub("instances"); RunTimers(); v = hub.instView end
+local function rowOf(qid) for _, x in ipairs(v.questRows) do if x._shown and x.x and x.x.qid == qid then return x end end end
+local function headOf(part) for _, x in ipairs(v.questRows) do if x._shown and x.x == false and x.part[1] == part then return x end end end
+fiche()
+check("le nom du donjon en titre", hub.page == "instances" and hub.pageTitle._text == ns.InstanceName(zid), hub.pageTitle._text)
+check("une phrase dit quoi faire", clean(hub.pageSub._text):find("Avant d'entrer, va chercher ces", 1, true), hub.pageSub._text)
+local take = ns:DungeonPrep(zid).take
+check("à prendre d'abord, la plus proche choisie", headOf("take") and v.questRows[2].x.qid == take[1].qid and v.questRows[2].sel)
+check("chaque ligne dit où et chez qui", clean(v.questRows[2].sub._text):find(ns.UiMapName(take[1].at.map), 1, true), v.questRows[2].sub._text)
+check("le détail dit où la prendre", clean(v.qinfo._text):find("^Où la prendre"), v.qinfo._text)
+-- Toutes les quêtes du donjon sont dans la liste, une seule fois
+do
+  local seen, dup, n = {}, false, 0
+  for off = 0, 80 do
+    hub.bossOff = off; ns:ShowHub("instances")
+    for _, x in ipairs(v.questRows) do if x._shown and x.x then seen[x.x.qid] = true end end
+  end
+  for _, q in ipairs(ns:InstanceQuests(zid)) do n = n + 1; if not seen[q.qid] then dup = q.name end end
+  check("les " .. n .. " quêtes du donjon sont toutes là", not dup, dup)
+  hub.bossOff = 0; ns:ShowHub("instances")
 end
+PIN, OPENED = nil, nil
+check("bouton « Voir sur la carte »", v.go._shown and v.go.text._text == "Voir sur la carte")
+v.go._scripts.OnClick(v.go); check("clic : repère posé, carte ouverte", PIN and OPENED == PIN.m and PIN.m == take[1].at.map, tostring(OPENED))
+local second = rowOf(take[2].qid); second._scripts.OnClick(second, "LeftButton")
+check("clic sur une autre quête : son détail", hub.instQuest == take[2].qid and v.banner.name._text == (take[2].stepName or take[2].name), v.banner.name._text)
+second = rowOf(take[2].qid); second._scripts.OnClick(second, "RightButton")
+check("clic droit : enlevée", #ns:DungeonPrep(zid).hidden == 1)
+hub.bossOff = 80; ns:ShowHub("instances")
+local back = rowOf(take[2].qid); check("elle est dans « Enlevées de la liste »", back and back.part[1] == "hidden")
+if back then back._scripts.OnClick(back, "RightButton"); check("clic droit : remise", #ns:DungeonPrep(zid).hidden == 0) end
+local guide; for _, b in ipairs(hub.toolButtons) do if b._shown and clean(b.text._text):find("Me guider", 1, true) then guide = b end end
+check("« Me guider » sur la page, et l'infobulle l'explique", guide and tostring(guide.tip):find("repère", 1, true))
+if guide then guide._scripts.OnClick(guide); check("me guider : en route", ns:PrepGuiding() == zid); ns:PrepGuide(false) end
+-- Ouverte par la recherche : la quête demandée est choisie et visible
+do
+  local last; for _, q in ipairs(ns:InstanceQuests(zid)) do last = q end
+  hub.instQuest, hub.instReveal, hub.bossOff = last.qid, true, 0; ns:ShowHub("instances")
+  local r = rowOf(last.qid); check("quête demandée : choisie et visible", r and r.sel and hub.instReveal == false, last.name)
+end
+hub.instTab = "boss"; ns:ShowHub("instances")
+check("boss : plus rien de la page des quêtes", not v.go._shown and not v.rewardHead._shown and not v.questRows[1]._shown)
+fiche()
 -- « Me guider » : repère sur la première, puis seul sur la suivante quand elle est prise
 CHAT = {}; PIN = nil
 ns:PrepGuide(zid, true)
@@ -116,7 +146,7 @@ CHAT = {}; FireEvent("QUEST_ACCEPTED", 1); RunTimers(); RunTimers()
 check("étape dans le journal : dite, le guide reste là", ns:PrepGuiding() == zid and chat("finis d'abord") and not chat("sont prises"), table.concat(CHAT, " / "))
 CHAT = {}; FireEvent("QUEST_ACCEPTED", 1); RunTimers(); RunTimers(); check("sans le répéter", #CHAT == 0)
 for i = 1, 5 do local r5 = ns:DungeonPrep(zid); for _, k in ipairs({ "lost", "inside" }) do for _, x in ipairs(r5[k]) do ON[x.step] = true end end end
-hub.prepSel = zid; ns:ShowHub("prep"); check("page : finir d'abord cette étape", tostring(hub.rows[1].data and hub.rows[1].data.title):find("Finis d'abord", 1, true), hub.rows[1].data and hub.rows[1].data.title)
+fiche(); check("page : finir d'abord cette étape", clean(hub.pageSub._text):find("Finis d'abord", 1, true), hub.pageSub._text)
 local resumed
 for _ = 1, 60 do
   local r6, moved = ns:DungeonPrep(zid), false
@@ -128,10 +158,5 @@ for _ = 1, 60 do
 end
 check("étape rendue : le guide reprend", resumed)
 check("tout pris : guidage fini", ns:PrepGuiding() == false)
-ns:ShowHub("prep"); check("page : « Tout est pris »", hub.rows[1].data and tostring(hub.rows[1].data.title):find("Tout est pris", 1, true), hub.rows[1].data and hub.rows[1].data.title)
--- Depuis la fiche du donjon
-ns:ShowHub("instances"); hub.instSel = zid; hub.instTab = "boss"; ns:ShowHub("instances")
-local btn; for _, b in ipairs(hub.toolButtons) do if b._shown and tostring(b.text and b.text._text):find("Préparer", 1, true) then btn = b end end
-check("bouton « Préparer » sur la fiche du donjon", btn ~= nil)
-if btn then hub.prepSel = false; btn._scripts.OnClick(btn); check("ouvre ce donjon", hub.page == "prep" and hub.prepSel == zid) end
+fiche(); check("page : « Tout est pris »", clean(hub.pageSub._text):find("Tout est pris", 1, true), hub.pageSub._text)
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)"); os.exit(1) end

@@ -657,7 +657,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   elseif cmd == "sortie" then
     ns:GuildCreateEvent(rest)
   elseif cmd == "confort" then
-    ns:ShowHub("confort")
+    ns:ShowSettings("butin")
   elseif cmd == "jeux" or cmd == "jeu" then
     ns:ShowGuildGames()
   elseif cmd == "donjons" or cmd == "raids" or cmd == "instances" then

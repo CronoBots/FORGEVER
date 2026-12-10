@@ -45,8 +45,7 @@ check("réglages de la 3.9.5 effacés, les autres gardés", o.portrait3D == nil 
 check("plus de valeur par défaut", ns.DEFAULT_OPTS.portrait3D == nil and ns.DEFAULT_OPTS.petPortrait3D == nil and ns.DEFAULT_OPTS.targetPortrait3D == nil)
 
 ns:ShowHub("settings")
-local keys = {}
-for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead and r.data and r.data.key then keys[r.data.key] = true end end
-check("réglages : plus de lignes « Portrait 3D »", not keys["opt:portrait3D"] and not keys["opt:petPortrait3D"] and not keys["opt:targetPortrait3D"]
-  and keys["opt:minimap"] == true)
+local _, keys = SettingsShown(ns)
+check("réglages : plus de lignes « Portrait 3D »", not keys.portrait3D and not keys.petPortrait3D and not keys.targetPortrait3D
+  and keys.minimap ~= nil)
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("OK portraits 3D retirés") end

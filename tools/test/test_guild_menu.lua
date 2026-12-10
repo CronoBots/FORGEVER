@@ -41,14 +41,14 @@ local function click(b) b._scripts.OnClick(b, "LeftButton") end
 -- 1) Le menu : quatorze entrées et la roue, rangées par usage
 check("quatorze entrées et la roue", count() == 15 and menu() == "Accueil | Membres | Vitrine | Carte | Ma fiche | Raids | Dispos | Accès | Équipement | Effort | Recettes | Artisans | Courses | Banque | (roue)", menu())
 check("quatre traits entre les groupes", #hub.navSeps == 4)
-check("barre sous la bannière, plus de menu à gauche", rawget(hub, "topNav") ~= nil and rawget(hub, "nav") == nil and #hub.topNav.rows == 1)
-check("page sur toute la largeur", ns.HubEnv.BODY_W == 1080 and ns.HubEnv.LIST_TOP == -60, ns.HubEnv.BODY_W)
+check("barre sous la bannière, plus de menu à gauche", rawget(hub, "topNav") ~= nil and rawget(hub, "nav") == nil)
+check("page sur toute la largeur", ns.HubEnv.BODY_W == 1160 and ns.HubEnv.LIST_TOP == -60, ns.HubEnv.BODY_W)
 check("accueil : pas de titre", not hub.pageTitle:IsShown() and lit() == "g:overview")
 check("plus de barre d'onglets", rawget(hub, "groupTabs") == nil)
 -- Largeurs : toutes les entrées tiennent entre le bord gauche et la roue
 local w = 0
 for k, b in pairs(hub.navButtons) do if k ~= "settings" then w = w + (tonumber(rawget(b, "_w")) or 0) end end
-check("les entrées tiennent sur une ligne", w > 500 and w <= 1010, w)
+check("les entrées tiennent sur une ligne", w > 500 and w <= 1200 - 2 - 28 - 54, w)
 
 -- 2) Un clic : la page, son titre, son entrée allumée (et elle seule)
 local TITLES = { ["g:members"] = "Membres", ["g:showcase"] = "Vitrine 3D", ["g:map"] = "Carte", ["g:me"] = "Ma fiche", ["g:events"] = "Prochains raids",
@@ -102,10 +102,8 @@ check("retour à la liste", clean(hub.pageTitle._text) == "Membres" and not hub.
 
 -- 7) Pages masquées dans les réglages : l'entrée part, la commande l'ouvre encore
 local function toggle(...)
-  for _, k in ipairs({ ... }) do
-    ns:ShowHub("settings:guild")
-    for _, r in ipairs(hub.rows) do if r:IsShown() and r.data and r.data.key == "page:" .. k then r.data.onClick() break end end
-  end
+  ns:ShowHub("settings:guild")
+  for _, k in ipairs({ ... }) do ns:SetConfort("page:" .. k, not ns:Confort("page:" .. k)) end
 end
 toggle("g:map", "g:bank")
 check("carte et banque masquées", hub.navButtons["g:map"] == nil and hub.navButtons["g:bank"] == nil and count() == 13)
@@ -115,22 +113,19 @@ check("ouverte quand même par commande", clean(hub.pageTitle._text) == "Carte" 
 toggle("g:map", "g:bank")
 check("réaffichées", hub.navButtons["g:map"] ~= nil and hub.navButtons["g:bank"] ~= nil and #hub.navSeps == 4)
 
--- 8) Réglages : deux colonnes, une ligne par page
+-- 8) Réglages de la guilde : ses sujets seulement ; « Menu » a une ligne par page
 ns:ShowHub("settings:guild")
-local names, left, right = {}, 0, 0
-for _, r in ipairs(hub.rows) do
-  if r:IsShown() and r.data then
-    if r.data.col == 2 then right = right + 1 else left = left + 1 end
-    if r.data.key and tostring(r.data.key):find("^page:") then names[#names + 1] = clean(r.data.title) end
-  end
-end
-check("réglages : une ligne par page, avec son nom complet", #names == 13 and table.concat(names, " | "):find("Disponibilités", 1, true) ~= nil, table.concat(names, " | "))
-check("réglages : deux colonnes", left > 5 and right > 10, left .. " / " .. right)
+local cats = {}
+for _, b in ipairs(hub.settingsView.nav) do if b:IsShown() then cats[#cats + 1] = clean(b.name._text) end end
+check("sujets : ceux de la guilde", table.concat(cats, " | "):find("Guilde", 1, true) ~= nil and not table.concat(cats, " | "):find("Minicarte", 1, true), table.concat(cats, " | "))
+local names = {}
+for _, x in ipairs((ns._ConfortRows("menu"))) do if x.key then names[#names + 1] = x.label end end
+check("une ligne par page, avec son nom complet", #names == 13 and table.concat(names, " | "):find("Disponibilités", 1, true) ~= nil, table.concat(names, " | "))
 
 -- 9) Retour côté personnage, puis guilde : chacun son menu, la même disposition
 ns:ShowHub("upgrades")
 check("« Mon personnage » : son menu, page et listes à leur place", rawget(hub, "topNav") ~= nil and not hub.navGuild and hub.navButtons["g:members"] == nil
-  and hub.navButtons.upgrades:IsShown() and ns.HubEnv.BODY_W == 1080 and ns.HubEnv.LIST_TOP == -60 and hub.pageTitle:IsShown() and hub.pageSub:IsShown())
+  and hub.navButtons.upgrades:IsShown() and ns.HubEnv.BODY_W == 1160 and ns.HubEnv.LIST_TOP == -60 and hub.pageTitle:IsShown() and hub.pageSub:IsShown())
 ns:ShowHub("g:overview")
 check("guilde : de nouveau son menu", hub.navGuild and hub.navButtons["g:members"]:IsShown() and hub.navButtons.upgrades == nil and count() == 15)
 

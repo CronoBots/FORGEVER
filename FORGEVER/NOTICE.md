@@ -11,6 +11,9 @@ Copyright (c) 2026 Vincent (CronoBots).
   Questie et son logo ne sont pas utilisés ; Forever Optimizer n'est pas un projet de l'équipe Questie.
 - **Noms français des PNJ (NpcNamesFR.lua)** : tirés de QuestieDB (l10n Forever, frFR), mêmes conditions GPL-3.
 - **Quêtes des donjons et raids (InstQuestsData.lua)** : niveau, camp, donneur, préalables, nom et objectif en français, tirés de QuestieDB (l10n Forever, frFR), mêmes conditions GPL-3. Généré par tools/gen_inst_quests.py.
+- **Sets gris, blancs et verts de la transmogrification (LooksData.lua)** : objets et apparences lus dans les tables du client
+  WoW Forever sur [wago.tools](https://wago.tools) ; vendeurs, quêtes et noms français des PNJ tirés de QuestieDB, mêmes
+  conditions GPL-3. Généré par tools/gen_looks.py.
 - **Sorts du maître de classe (TrainerData.lua) et recettes des métiers (RecipesData.lua)** : addon « What's Training? »,
   version WoW Forever, de Sveng (Fusionpit), licence MIT, mention d'origine « Copyright (c) 2019 » (texte de la licence ci-dessous).
 - **Réputations requises chez les intendants (RepReqsData.lua)** : données « Armory » de l'addon

@@ -326,7 +326,7 @@ menu.fn("lmDungeons")
 ns:SetConfort("mapLandmarks", false); T.openMenu()
 check("repères coupés : leurs options quittent le menu", (function() for _, e in ipairs(menu.l) do if e[1] == "lmDungeons" then return false end end return true end)())
 ns:SetConfort("mapLandmarks", true)
-menu.fn(""); check("« Toutes les options » : la page Confort", WFOHubFrame.page == "confort")
+menu.fn(""); check("« Toutes les options » : les réglages de la carte", WFOHubFrame.page == "settings" and ns._ConfortPage.cat == "carte")
 ns:SetConfort("mapButton", false); check("option coupée : bouton caché", not btn:IsShown())
 ns._OpenChoiceMenu = realMenu
 ns:SetConfort("mapButton", true); WorldMapFrame:Show(); T.openMenu() -- (le vrai menu, sans erreur)

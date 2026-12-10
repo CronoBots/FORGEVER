@@ -86,16 +86,13 @@ moving = false
 -- Réglage visible des deux côtés (Mon personnage et Guilde), avec son texte
 local function settingShown(page)
   ns:ShowHub(page)
-  for _, r in ipairs(WFOHubFrame.rows) do
-    if r._shown and not r.isHead and r.data and r.data.key == "opt:fadeMoving" then return true end
-  end
-  return false
+  local _, keys = SettingsShown(ns)
+  return keys.fadeMoving
 end
-check("réglage dans « Toute l'addon » (Mon personnage)", settingShown("settings"))
-check("réglage dans « Toute l'addon » (Guilde)", settingShown("settings:guild"))
-local label
-for _, def in ipairs(ns.OPTION_LABELS or {}) do if def[1] == "fadeMoving" then label = def end end
-check("libellé et explication", label and label[2] == "Fenêtre transparente en déplacement" and label[3]:find("zeppelin", 1, true) ~= nil)
+check("réglage dans Général (Mon personnage)", settingShown("settings:perso") ~= nil)
+local row = settingShown("settings:guild")
+check("réglage dans Général (Guilde)", row ~= nil)
+check("libellé et explication", row and row.label == "Fenêtre transparente en déplacement" and row.tip:find("zeppelin", 1, true) ~= nil)
 
 print(fails == 0 and "FENÊTRE EN DÉPLACEMENT OK" or ("LUA ERROR " .. fails .. " échec(s)"))
 if fails > 0 then os.exit(1) end

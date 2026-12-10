@@ -1,77 +1,250 @@
--- FORGEVER — page Confort : les familles à gauche, leurs options à droite (interrupteur, choix, texte, bouton).
--- Les options et leurs valeurs sont dans Confort.lua et les fichiers Confort*.lua ; ici, seulement l'affichage.
+-- FORGEVER — page Réglages : les sujets à gauche, leurs réglages à droite (interrupteur, choix, texte, bouton), l'aide.
+-- Les réglages et leurs valeurs sont dans Confort.lua et les fichiers Confort*.lua ; ici, l'affichage, et les réglages de
+-- la fenêtre elle-même (langue, thème, parties utilisées, boutons du menu) et de la guilde.
+-- Des deux côtés de la fenêtre : « Mon personnage » et la guilde n'y voient que leurs sujets (ns.CONFORT_CATS, side).
 local ADDON, ns = ...
 
-ns.DeferModule("perso", function()
+ns.DeferModule("any", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
-local NAV_W2 = 184
-local LIST_X = NAV_W2 + 16
-local LIST_W = BODY_W - LIST_X - 4
+local NAV_W2 = 196
+local LIST_X = NAV_W2 + 18
+local LIST_W = BODY_W - LIST_X - 14
 local TOP = LIST_TOP
-local ROW, ROWS_N = 44, 12
-local state = { cat = "butin", off = 0, list = {} }
+local AREA = BODY_H + TOP -- hauteur de la liste
+local HEAD_H, ROW_H, GAP = 38, 42, 4
+local state = { cat = false, off = 0, list = {}, focus = false }
 ns._ConfortPage = state -- (tests)
+local draw
+
+local function side() return (hub and hub.navGuild or not PAGE_FUNCS.home) and "guild" or "perso" end
+local function catShown(c) return c.side == "all" or (c.side or "perso") == side() end
 
 ---------------------------------------------------------------------------
--- Ce qu'on montre : une famille, ou tout ce qui répond à la recherche
+-- Général : apparence, parties de l'addon, messages
 ---------------------------------------------------------------------------
-local function haystack(r, g)
-  local t = { r.label or "", r.desc or "", g.title or "" }
+local LANGS, THEMES = {}, {}
+for i, c in ipairs(ns.LANGUAGE_CHOICES or {}) do LANGS[i] = { c.key, c.label } end
+for i, k in ipairs(SKIN_ORDER) do THEMES[i] = { k, SKINS[k].label } end
+ns.ConfortDefine("general", "Apparence", {
+  { key = "lang", kind = "choice", options = LANGS, def = "auto", label = "Langue", desc = "Automatique : celle de ton jeu. Appliquée au rechargement de l'interface.",
+    get = function() return ns.LanguageChoice and ns:LanguageChoice() or "auto" end, set = function(v) ns:SetLanguageChoice(v) end },
+  { key = "theme", kind = "choice", options = THEMES, def = "polar", label = "Thème", desc = "Les couleurs de la fenêtre.",
+    get = function() return ns.db.skin or "polar" end, set = function(v) ns.db.skin = v; ns:RebuildHub() end },
+  { key = "accent", def = false, label = "Couleur de ta classe", desc = "Les titres et les boutons prennent la couleur de ta classe au lieu de celle du thème.",
+    get = function() return ns.db.accent == "class" end, set = function(v) ns.db.accent = v and "class" or nil; ns:RebuildHub() end },
+  { key = "fadeMoving", opt = "fadeMoving", label = "Fenêtre transparente en déplacement", desc = "Quand tu marches ou chevauches, la fenêtre s'efface pour te laisser suivre le jeu.",
+    tip = "Même avec la souris dessus. Elle reste pleine à l'arrêt, en vol, en zeppelin et en bateau." },
+}, 10)
+
+-- « Mon personnage » et « Guilde » : une partie coupée ne se lance pas du tout (Modules.lua). Choix enregistré tout de
+-- suite, appliqué au rechargement de l'interface ; il en reste toujours une.
+local function part(key, label, desc)
+  local without = key == "perso" and "guild" or "gear" -- (mode où cette partie est coupée)
+  local other = key == "perso" and "guild" or "perso"
+  return { key = "module:" .. key, label = label, desc = desc,
+    get = function() return (ns.db.usageMode or "all") ~= without end,
+    set = function(v)
+      local two = ns:Confort("module:" .. other)
+      if not v and not two then ns.Print("Il faut garder au moins une des deux parties : active l'autre avant de couper celle-ci.") return end
+      ns:SetUsageMode((v and two) and "all" or ((v and key or other) == "perso" and "gear" or "guild"))
+    end,
+    note = function()
+      if ns:Confort("module:" .. key) ~= (ns:UsageMode() ~= without) then return "|cffffd100au prochain rechargement de l'interface|r" end
+    end }
+end
+ns.ConfortDefine("general", "Ce que tu utilises", {
+  part("perso", "Mon personnage", "Équipement, donjons, métiers, hôtel des ventes, infobulles et alertes."),
+  part("guild", "Guilde", "Membres, carte, sorties, artisans, banque de guilde, et ce qui se partage entre membres."),
+}, 20)
+local function notPerso() return side() ~= "perso" end
+ns.ConfortDefine("general", "Messages", {
+  { key = "updateNotes", opt = "updateNotes", label = "Nouveautés après une mise à jour", desc = "Une fenêtre montre ce qui change, à ta première connexion après une mise à jour." },
+  { key = "specMessages", opt = "specMessages", label = "Messages de spé dans la discussion", desc = "« Spé détectée… » à la connexion et quand tes talents changent d'arbre.", hide = notPerso },
+  { key = "shareErrors", opt = "shareErrors", label = "Envoyer les erreurs au développeur", desc = "Un court rapport technique, par le canal caché de la guilde. Rien d'autre, rien de visible." },
+}, 30)
+
+---------------------------------------------------------------------------
+-- Guilde
+---------------------------------------------------------------------------
+ns.ConfortDefine("guilde", "Ce que tu partages avec ta guilde", {
+  { key = "recordShare", opt = "recordShare", label = "Ta fiche", desc = "Équipement, métiers et talents de tes personnages, vus par les membres qui ont l'addon.",
+    tip = "Coupé : ta fiche est retirée chez eux ; tu vois toujours les leurs." },
+  { key = "autoRecipes", opt = "autoRecipes", label = "Tes recettes", desc = "Lues quand tu ouvres ta fenêtre de métier, avec un rappel pour celles pas encore lues." },
+  { key = "mapShare", opt = "mapShare", label = "Ta position sur la carte", desc = "Ta place sur la carte de la guilde (en donjon : son entrée).",
+    tip = "Sans partage, la guilde voit seulement ta zone, comme dans la liste de guilde du jeu." },
+  { key = "guildBankShare", opt = "guildBankShare", label = "La banque de guilde", desc = "Son contenu et son historique, quand tu ouvres la banque.",
+    tip = "Ce que lisent les autres membres te parvient dans tous les cas." },
+  { key = "ahShare", opt = "ahShare", label = "Les prix de l'hôtel des ventes", desc = "Ceux que tu lis : chacun a les prix les plus récents, même sans y passer.",
+    tip = "Ce que lisent les autres membres te parvient dans tous les cas." },
+}, 10)
+ns.ConfortDefine("guilde", "Chez toi", {
+  { key = "mapPins", opt = "mapPins", label = "Membres sur la carte du monde", desc = "Les membres en ligne, en points de la couleur de leur classe (touche M)." },
+  { key = "cdAlertGuilde", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand une transmutation, l'étoffe lunaire ou le tamis à sel est prêt." },
+  { key = "minimapGuildeSeule", opt = "minimapGuild", label = "Bouton « Guilde » sur la minimap", desc = "Tabard de guilde. Clic : espace guilde · clic droit : réglages." },
+}, 20)
+
+---------------------------------------------------------------------------
+-- Menu : chacun garde les boutons qui lui servent (ns.db.hiddenPages)
+---------------------------------------------------------------------------
+local function menuRows(nav, skip)
+  local rows = {}
+  for _, n in ipairs(nav) do
+    local k = n[1]
+    if k and not skip[k] then
+      rows[#rows + 1] = { key = "page:" .. k, label = n.title or n[2], desc = n.desc or ns._NAV_DESC[k] or "", icon = n[3], def = true,
+        hide = function() return nav == NAV and not PAGE_FUNCS[k] end,
+        get = function() return not (ns.db.hiddenPages and ns.db.hiddenPages[k]) end,
+        set = function(v)
+          ns.db.hiddenPages = ns.db.hiddenPages or {}
+          ns.db.hiddenPages[k] = (not v) or nil
+          ns._BuildNav(hub, hub.navGuild)
+          ns:RebuildHub()
+        end }
+    end
+  end
+  return rows
+end
+ns.ConfortDefine("menu", "Boutons affichés", menuRows(NAV, { home = true, settings = true })).side = "perso"
+ns.ConfortDefine("menu", "Boutons affichés", menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true })).side = "guild"
+-- Anciens menus (une entrée par page, jusqu'au 10/12/2026) : un bouton qui réunit plusieurs pages ne disparaît que si
+-- toutes l'étaient
+local function hiddenPagesOnce()
+  local db = ns.db
+  if not db or db.hiddenPagesV2 then return end
+  db.hiddenPagesV2 = true
+  local h = db.hiddenPages
+  if type(h) ~= "table" then return end
+  for _, n in ipairs(NAV) do
+    local all = true
+    for _, v in ipairs(n.views or {}) do if v[1] ~= "recipes" and not h[v[1]] then all = false end end
+    if n.views then
+      if not all then h[n[1]] = nil end
+      for _, v in ipairs(n.views) do if v[1] ~= n[1] then h[v[1]] = nil end end
+    end
+  end
+end
+hiddenPagesOnce()
+
+---------------------------------------------------------------------------
+-- Aide
+---------------------------------------------------------------------------
+local function info(key, label, desc) return { key = key, kind = "info", label = label, desc = desc } end
+ns.ConfortDefine("aide", "Les clics utiles", {
+  info("help:mini", "Bouton « Mon personnage » de la minimap", "Clic : ton personnage · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : ces réglages · glisser : déplacer"),
+  info("help:lists", "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet"),
+  info("help:title", "Un titre avec une flèche", "Clique dessus : il mène aux autres pages du même sujet."),
+  info("help:sheet", "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer"),
+}, 10).side = "perso"
+ns.ConfortDefine("aide", "Les clics utiles", {
+  info("help:gmini", "Bouton « Guilde » de la minimap", "Clic : espace guilde · clic droit : ces réglages · glisser : déplacer"),
+  info("help:avail", "Disponibilités", "Dispos : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand"),
+  info("help:share", "Partage", "Fiches, recettes, disponibilités et banque de guilde passent par le canal caché de la guilde, entre membres qui ont l'addon"),
+}, 10).side = "guild"
+ns.ConfortDefine("aide", "D'où viennent les données", {
+  info("help:data", "Objets, ensembles, enchantements", "Fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "") .. " · expertise : préréglages WoWSims Forever (2026-12-08)"),
+  info("help:rank", "Classement des objets", "En tête de chaque emplacement, l'objet mis en premier par le plus grand nombre des 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear). Variantes que les guides ne traitent pas : set simulé par WoWSims Forever. Ensuite, poids de stats."),
+  info("help:tmog", "Transmogrification", "Sets d'objets des fichiers du jeu (WoWSims Forever), car la garde-robe de Forever ne montre que les apparences déjà collectées. Noms des sets et apparences collectées : le jeu. Règle du matériau (même type d'armure que la pièce portée) : method.gg, warcrafttavern.com"),
+}, 20).side = "perso"
+ns.ConfortDefine("aide", "FORGEVER", {
+  { key = "help:version", kind = "action", button = "Voir les nouveautés", label = "Version " .. ns._Version(), desc = "Ce qui a changé dans cette version.",
+    run = function() if ns.ShowUpdateNotes then ns:ShowUpdateNotes() end end },
+  { key = "help:commands", kind = "action", button = "Afficher", label = "Commandes", desc = "Tout ce que tu peux taper après /wfo, dans la discussion.",
+    run = function() local f = SlashCmdList and SlashCmdList.WFOPTIMIZER; if f then f("aide") end end },
+  info("help:creator", "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal"),
+}, 30)
+
+---------------------------------------------------------------------------
+-- Ce qu'on montre : un sujet, ou tout ce qui répond à la recherche
+---------------------------------------------------------------------------
+local function haystack(r, g, c)
+  local t = { r.label or "", r.desc or "", g.title or "", c.label, c.words or "" }
   if ns.LANG == "en" then for i = 1, #t do t[i] = t[i] .. " " .. ns.Tr(t[i]) end end
   return ns.Fold(table.concat(t, " "))
 end
-local function counts(cat)
-  local on, n = 0, 0
-  for _, g in ipairs(ns.CONFORT_ROWS) do
-    if g.cat == cat then
-      for _, r in ipairs(g.rows) do
-        if not r.kind and not (r.hide and r.hide()) then
-          n = n + 1
-          if ns:Confort(r.key) then on = on + 1 end
-        end
-      end
-    end
+-- Une option qui dépend d'une autre ne s'affiche que quand celle-ci est active
+local function unfolded(r)
+  local p, n = r.parent, 0
+  while p and n < 5 do
+    if not ns:Confort(p) then return false end
+    local pr = ns.ConfortRow(p)
+    p, n = pr and pr.parent, n + 1
   end
-  return on, n
+  return true
 end
+-- Lignes d'un sujet (ou de tous, avec une recherche) ; per : nombre de réglages trouvés dans chaque sujet
 local function compute(cat, q)
-  local out, label = {}, {}
-  for _, c in ipairs(ns.CONFORT_CATS) do label[c.key] = c.label end
-  local words = {}
+  local out, per, words = {}, {}, {}
   for w in ns.Fold(q or ""):gmatch("%S+") do words[#words + 1] = w end
+  local searching = #words > 0
   for _, c in ipairs(ns.CONFORT_CATS) do
-    if #words > 0 or c.key == cat then
+    if catShown(c) and (searching or c.key == cat) then
+      local last
       for _, g in ipairs(ns.CONFORT_ROWS) do
-        if g.cat == c.key then
-          local head
+        if g.cat == c.key and (not g.side or g.side == side()) then
           for _, r in ipairs(g.rows) do
             local ok = not (r.hide and r.hide())
-            if ok and #words > 0 then
-              local h = haystack(r, g)
+            if ok and searching then
+              local h = haystack(r, g, c)
               for _, w in ipairs(words) do if not h:find(w, 1, true) then ok = false end end
-            end
+            elseif ok then ok = unfolded(r) end
             if ok then
-              if not head then
-                head = { header = (#words > 0 and (label[c.key] .. " › ") or "") .. g.title }
-                out[#out + 1] = head
+              if last ~= g.title then
+                last = g.title
+                out[#out + 1] = { header = searching and (ns.Tr(c.label) .. "  ›  " .. ns.Tr(g.title)) or g.title }
               end
               out[#out + 1] = r
+              per[c.key] = (per[c.key] or 0) + 1
             end
           end
         end
       end
     end
   end
-  return out
+  return out, per
 end
 ns._ConfortRows = compute
+-- Tous les réglages de ce côté de la fenêtre, sujet par sujet (recherche unique, Recherche.lua)
+function ns._EachSetting(fn)
+  for _, c in ipairs(ns.CONFORT_CATS) do
+    for _, g in ipairs(catShown(c) and ns.CONFORT_ROWS or {}) do
+      if g.cat == c.key and (not g.side or g.side == side()) then
+        for _, r in ipairs(g.rows) do if r.label and not (r.hide and r.hide()) then fn(r, c) end end
+      end
+    end
+  end
+end
+
+-- Réglages de départ : ce qui a été changé dans un sujet
+local function eachChanged(cat, fn)
+  for _, g in ipairs(ns.CONFORT_ROWS) do
+    if g.cat == cat and (not g.side or g.side == side()) then
+      for _, r in ipairs(g.rows) do
+        if not (r.hide and r.hide()) then
+          local one = { r }
+          for _, m in ipairs(r.more or {}) do one[#one + 1] = m end
+          for _, x in ipairs(one) do
+            local has, def = ns.ConfortDefault(x)
+            if has and ns:Confort(x.key) ~= def then fn(x, def) end
+          end
+        end
+      end
+    end
+  end
+end
+local function changed(cat) local n = 0; eachChanged(cat, function() n = n + 1 end); return n end
+local function resetCat(cat)
+  local todo = {}
+  eachChanged(cat, function(x, def) todo[#todo + 1] = { x.key, def } end)
+  for _, t in ipairs(todo) do ns:SetConfort(t[1], t[2]) end
+  ns:ShowHub("settings")
+end
+ns._SettingsReset = resetCat -- (tests)
 
 ---------------------------------------------------------------------------
 -- Réglages à droite d'une ligne
 ---------------------------------------------------------------------------
-local draw
 local function optionLabel(r, v)
   for _, o in ipairs(r.options or {}) do if o[1] == v then return o[2] end end
   return r.options and r.options[1] and r.options[1][2] or ""
@@ -80,16 +253,14 @@ end
 local function widget(row, i)
   local w = row.ctl[i]
   if w then return w end
-  w = { btn = makeButton(row, "", 100, 24, function(self)
+  w = { btn = makeButton(row, "", 100, 26, function(self)
     local r = row.ctl[i].r
     if not r then return end
     if r.kind == "action" then r.run(self); return end
-    local cur, entries = ns:Confort(r.key), {}
-    for _, o in ipairs(r.options) do entries[#entries + 1] = { o[1], (o[1] == cur and "|cffffd100" or "") .. ns.Tr(o[2]) .. (o[1] == cur and "|r" or "") } end
-    ns._OpenChoiceMenu(self, entries, function(v) ns:SetConfort(r.key, v); draw() end)
+    ns._OpenChoiceMenu(self, r.options, function(v) ns:SetConfort(r.key, v); draw() end, ns:Confort(r.key))
   end), r = false }
   local e = CreateFrame("EditBox", nil, row)
-  e:SetSize(80, 24); e:SetAutoFocus(false); e:SetJustifyH("CENTER"); setFont(e, "medium", 12)
+  e:SetSize(80, 26); e:SetAutoFocus(false); e:SetJustifyH("CENTER"); setFont(e, "medium", 12)
   e.box = box(e, "BACKGROUND", 6)
   e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
@@ -110,7 +281,7 @@ local function widget(row, i)
   return w
 end
 -- Pose un réglage à droite ; renvoie la place prise
-local function place(row, i, r, right, dim)
+local function place(row, i, r, right)
   local w = widget(row, i)
   w.r = r
   local f
@@ -121,46 +292,54 @@ local function place(row, i, r, right, dim)
     f.box:SetColors(skin().row, skin().border); f:SetTextColor(rgb(skin().text))
   else
     f = w.btn; w.edit:Hide()
-    local t = r.kind == "action" and r.button or optionLabel(r, ns:Confort(r.key))
-    f.text:SetText(t)
+    local t = r.kind == "action" and r.button or (ns.Tr(optionLabel(r, ns:Confort(r.key))) .. " ▾")
+    f:SetLabel(t)
     local tw = f.text:GetStringWidth()
-    f:SetWidth(math.max(r.width or 64, (ns.isNum(tw) and tw or #t * 7) + 26))
+    f:SetWidth(math.max(r.width or 64, math.ceil((ns.isNum(tw) and tw or #t * 7) + (f.arrowW or 0) + 26)))
   end
   f:ClearAllPoints(); f:SetPoint("RIGHT", row, "RIGHT", -right, 0)
   if r.kind ~= "text" then f:Restyle() end
-  f:SetAlpha(dim and 0.45 or 1); f:Show()
+  f:Show()
   return f:GetWidth() + 8
 end
 
-local function makeRow(v, i)
+local function makeRow(v)
   local r = CreateFrame("Button", nil, v)
-  r:SetSize(LIST_W - 14, ROW - 4); r:SetPoint("TOPLEFT", LIST_X, TOP - (i - 1) * ROW)
   r.box = box(r, "BACKGROUND", 6)
+  r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(26, 26); r.icon:SetPoint("LEFT", 10, 0); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   r.name = text(r, "GameFontHighlight", 13, "medium"); r.name:SetWordWrap(false)
   r.desc = text(r, "GameFontHighlightSmall", 11); r.desc:SetWordWrap(false)
-  r.head = text(r, "GameFontNormal", 13, "bold"); r.head:SetPoint("BOTTOMLEFT", 4, 6)
+  r.body = text(r, "GameFontHighlightSmall", 12); r.body:SetWordWrap(true); r.body:SetPoint("TOPLEFT", 12, -26); r.body:SetSpacing(2)
+  r.head = text(r, "GameFontNormal", 14, "bold"); r.head:SetPoint("BOTTOMLEFT", 2, 7); r.head:SetWordWrap(false)
+  r.line = r:CreateTexture(nil, "ARTWORK"); r.line:SetTexture(WHITE); r.line:SetHeight(1); r.line:SetPoint("BOTTOMLEFT", 2, 2); r.line:SetPoint("BOTTOMRIGHT", 0, 2)
   local sw = CreateFrame("Frame", nil, r); sw:SetSize(36, 20); sw:SetPoint("RIGHT", -12, 0); sw.track, sw.knob = false, false
   r.switch = sw
   r.ctl, r.x, r.hover = {}, false, false
   function r:Restyle()
     local s = skin()
     if not self.x or self.x.header then self.box:SetShown(false) return end
-    self.box:SetColors(self.hover and s.hover or s.row, s.border)
+    self.box:SetColors(self.hover and s.hover or s.row, state.focus == self.x.key and accent() or s.border)
   end
   r:SetScript("OnEnter", function(self)
     self.hover = true; self:Restyle()
     local x = self.x
-    if not x or x.header then return end
+    if not x or x.header or x.kind == "info" then return end
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT", 12, 0)
     ns.TrAdd(GameTooltip, x.label, 1, 0.82, 0)
     if x.desc then ns.TrAdd(GameTooltip, x.desc, 1, 1, 1, true) end
     if x.tip then ns.TrAdd(GameTooltip, x.tip, 0.75, 0.75, 0.75, true) end
+    local has, def = ns.ConfortDefault(x)
+    if has and ns:Confort(x.key) ~= def then
+      local was = x.kind == "choice" and optionLabel(x, def) or (x.kind == nil and (def and "activé" or "coupé")) or nil
+      if was then ns.TrAdd(GameTooltip, "Au départ : " .. ns.Tr(was), 0.6, 0.7, 0.85) end
+    end
     GameTooltip:Show()
   end)
   r:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); GameTooltip:Hide() end)
   r:SetScript("OnClick", function(self)
     local x = self.x
     if not x or x.header or x.kind then return end
+    state.focus = false
     ns:SetConfort(x.key, not ns:Confort(x.key))
     if PlaySound and SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON then pcall(PlaySound, SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
     draw()
@@ -168,32 +347,53 @@ local function makeRow(v, i)
   return r
 end
 
-local function fill(row, x)
+-- Texte d'aide : toute sa longueur, sur plusieurs lignes
+local function infoHeight(v, x)
+  v.measure:SetText(x.desc)
+  local h = v.measure:GetStringHeight()
+  return 36 + math.max(14, ns.isNum(h) and math.ceil(h) or 14)
+end
+local function heightOf(v, x)
+  if x.header then return HEAD_H end
+  return (x.kind == "info" and infoHeight(v, x) or ROW_H) + GAP
+end
+
+local function fill(row, x, y, h)
   local s = skin()
   row.x = x
+  local nest = (x.parent and (hub.query or "") == "") and 22 or 0
+  row:ClearAllPoints(); row:SetPoint("TOPLEFT", LIST_X + nest, TOP - y); row:SetSize(LIST_W - nest, h - (x.header and 0 or GAP))
   for _, w in ipairs(row.ctl) do w.r = false; w.btn:Hide(); w.edit:Hide() end
+  row.head:SetShown(x.header ~= nil); row.line:SetShown(x.header ~= nil)
+  row.icon:Hide(); row.body:Hide(); row.desc:Hide(); row.switch:Hide()
   if x.header then
-    row.name:Hide(); row.desc:Hide(); row.switch:Hide()
-    row.head:SetText(x.header); row.head:SetTextColor(rgb(accent())); row.head:Show()
+    row.name:Hide()
+    row.head:SetText(x.header); row.head:SetTextColor(rgb(accent())); row.line:SetVertexColor(rgb(s.border))
     row:EnableMouse(false); row:Show(); row:Restyle()
     return
   end
-  row.head:Hide(); row:EnableMouse(true)
-  local off = x.parent and not ns:Confort(x.parent) or false
+  row:EnableMouse(true)
+  row.name:ClearAllPoints(); row.name:SetText(x.label); row.name:SetTextColor(rgb(s.text)); row.name:Show()
+  if x.kind == "info" then
+    row.name:SetPoint("TOPLEFT", 12, -7); row.name:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+    row.body:SetWidth(LIST_W - nest - 24); row.body:SetText(x.desc); row.body:SetTextColor(rgb(s.muted)); row.body:Show()
+    row:Show(); row:Restyle()
+    return
+  end
   local right, n = 12, 0
-  if not x.kind then setSwitch(row.switch, ns:Confort(x.key) and true or false); right = right + 44 else row.switch:Hide() end
-  row.switch:SetAlpha(off and 0.45 or 1)
-  if x.kind then n = 1; right = right + place(row, 1, x, right, off) end
-  -- De droite à gauche : le premier réglage reste le plus à gauche
-  local more = x.more or {}
+  local on = x.kind or ns:Confort(x.key)
+  if not x.kind then setSwitch(row.switch, on and true or false); right = right + 46 end
+  if x.kind then n = 1; right = right + place(row, 1, x, right) end
+  -- De droite à gauche : le premier réglage reste le plus à gauche. Coupée, l'option ne montre que son interrupteur
+  local more = on and x.more or {}
   for i = #more, 1, -1 do
     n = n + 1
-    right = right + place(row, n, more[i], right, off or (not x.kind and not ns:Confort(x.key)))
+    right = right + place(row, n, more[i], right)
   end
-  local left = 12 + (x.parent and 18 or 0)
-  row.name:ClearAllPoints(); row.name:SetPoint("TOPLEFT", left, -5); row.name:SetPoint("RIGHT", row, "RIGHT", -right - 6, 0)
-  row.desc:ClearAllPoints(); row.desc:SetPoint("TOPLEFT", left, -22); row.desc:SetPoint("RIGHT", row, "RIGHT", -right - 6, 0)
-  row.name:SetText(x.label); row.name:SetTextColor(rgb(off and s.muted or s.text)); row.name:Show()
+  local left = 12
+  if x.icon then row.icon:SetTexture(x.icon); row.icon:Show(); left = 46 end
+  row.name:SetPoint("TOPLEFT", left, -6); row.name:SetPoint("RIGHT", row, "RIGHT", -right - 6, 0)
+  row.desc:ClearAllPoints(); row.desc:SetPoint("TOPLEFT", left, -23); row.desc:SetPoint("RIGHT", row, "RIGHT", -right - 6, 0)
   local note = x.note and x.note()
   local d = x.desc or ""
   if note then d = note .. " · " .. d end
@@ -207,66 +407,137 @@ end
 local function build()
   local v = CreateFrame("Frame", nil, hub.body)
   v:SetAllPoints(hub.body)
-  v.nav, v.rows = {}, {}
+  v.nav, v.rows, v.sep = {}, {}, {}
   v.left = CreateFrame("Frame", nil, v); v.left:SetPoint("TOPLEFT", 0, TOP + 12); v.left:SetSize(NAV_W2, BODY_H + TOP) -- (colonne foncée)
+  v.measure = text(v, "GameFontHighlightSmall", 12); v.measure:SetWordWrap(true); v.measure:SetSpacing(2); v.measure:SetWidth(LIST_W - 24); v.measure:SetAlpha(0)
+  v.measure:SetPoint("TOPLEFT", LIST_X, TOP)
   v:EnableMouseWheel(true)
-  v:SetScript("OnMouseWheel", function(_, d) state.off = state.off - d * 2; if ns._CloseChoiceMenu then ns._CloseChoiceMenu() end; draw() end)
-  v.bar = ns._HubSlimBar(v, ROWS_N * ROW - 4, function(p) state.off = p; draw() end)
-  v.bar:SetPoint("TOPRIGHT", v, "TOPLEFT", BODY_W - 2, TOP)
-  v.none = text(v, "GameFontHighlight", 12); v.none:SetPoint("TOPLEFT", LIST_X + 4, TOP - 8); v.none:SetWidth(LIST_W - 30)
+  v:SetScript("OnMouseWheel", function(_, d) state.off, state.focus = state.off - d * 2, false; if ns._CloseChoiceMenu then ns._CloseChoiceMenu() end; draw() end)
+  v.bar = ns._HubSlimBar(v, AREA - 8, function(p) state.off = p; draw() end)
+  v.bar:SetPoint("TOPRIGHT", v, "TOPLEFT", BODY_W, TOP - 4)
+  v.none = text(v, "GameFontHighlight", 13); v.none:SetPoint("TOPLEFT", LIST_X + 4, TOP - 8); v.none:SetWidth(LIST_W - 30)
   return v
 end
-draw = function()
-  local v = hub and hub.confortView
-  if not v or not v:IsShown() then return end
-  local q = hub.query or ""
-  local list = compute(state.cat, q)
-  state.list = list
-  state.off = math.max(0, math.min(state.off, #list - ROWS_N))
-  for i = 1, ROWS_N do
-    local x = list[state.off + i]
-    if x then
-      v.rows[i] = v.rows[i] or makeRow(v, i)
-      fill(v.rows[i], x)
-    elseif v.rows[i] then v.rows[i].x = false; v.rows[i]:Hide() end
-  end
-  v.bar:Set(state.off, ROWS_N, #list)
-  v.none:SetText(#list == 0 and "Aucune option ne correspond à « " .. q .. " »." or "")
-  v.none:SetTextColor(rgb(skin().muted))
-  for i, c in ipairs(ns.CONFORT_CATS) do
-    local on, n = counts(c.key)
-    local b = v.nav[i]
-    if not b then
-      b = ns._HubSideButton(v); b:SetSize(NAV_W2, 34); v.nav[i] = b
+local function drawNav(v, per, q)
+  local y, seps, n = 0, 0, 0
+  for _, l in ipairs(v.sep) do l:Hide() end
+  for _, b in ipairs(v.nav) do b:Hide() end
+  for _, c in ipairs(ns.CONFORT_CATS) do
+    if catShown(c) then
+      n = n + 1
+      if c.gap then
+        seps = seps + 1
+        local l = v.sep[seps]
+        if not l then l = v:CreateTexture(nil, "ARTWORK"); l:SetTexture(WHITE); l:SetHeight(1); l:SetWidth(NAV_W2 - 16); v.sep[seps] = l end
+        l:ClearAllPoints(); l:SetPoint("TOPLEFT", 8, TOP + 12 - y - 4); l:SetVertexColor(rgb(skin().border)); l:Show()
+        y = y + 9
+      end
+      local b = v.nav[n]
+      if not b then b = ns._HubSideButton(v); b:SetSize(NAV_W2, 33); v.nav[n] = b end
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, TOP + 12 - y); y = y + 36
+      b.icon:SetTexture(c.icon); b.name:SetText(c.label); b.num:SetText(q ~= "" and per[c.key] and tostring(per[c.key]) or "")
+      b:SetAlpha(q ~= "" and not per[c.key] and 0.45 or 1)
+      b.key, b.on, b.tip = c.key, q == "" and state.cat == c.key, c.desc
+      b:SetScript("OnClick", function()
+        state.cat, state.off, state.focus = c.key, 0, false
+        hub.query = nil
+        ns:ShowHub("settings")
+      end)
+      b:Restyle(); b:Show()
     end
-    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, TOP + 12 - (i - 1) * 37)
-    b.icon:SetTexture(c.icon); b.name:SetText(c.label); b.num:SetText(n > 0 and (on .. "/" .. n) or "")
-    b.on, b.tip = q == "" and state.cat == c.key, c.desc
-    b:SetScript("OnClick", function()
-      state.cat, state.off = c.key, 0
-      hub.query = nil
-      ns:ShowHub("confort")
-    end)
-    b:Restyle(); b:Show()
   end
 end
-ns._ConfortDraw = function() if draw then draw() end end
+draw = function()
+  local v = hub and hub.settingsView
+  if not v or not v:IsShown() then return end
+  local q = hub.query or ""
+  local list, per = compute(state.cat, q)
+  state.list = list
+  local hs = {}
+  for i, x in ipairs(list) do hs[i] = heightOf(v, x) end
+  -- Dernière position utile : tout ce qui suit tient dans la page
+  local maxOff, sum = #list, 0
+  while maxOff > 0 and sum + hs[maxOff] <= AREA do sum = sum + hs[maxOff]; maxOff = maxOff - 1 end
+  -- Ligne demandée par un lien ou par la recherche : en vue, à peu près au milieu
+  if state.focus and state.seek then
+    for i, x in ipairs(list) do if x.key == state.focus then state.off = i - 5 end end
+    state.seek = false
+  end
+  state.off = math.max(0, math.min(state.off, maxOff))
+  local y, n = 0, 0
+  for i = state.off + 1, #list do
+    -- (un titre ne reste jamais seul en bas de la page)
+    if y + hs[i] + (list[i].header and hs[i + 1] or 0) - GAP > AREA then break end
+    n = n + 1
+    v.rows[n] = v.rows[n] or makeRow(v)
+    fill(v.rows[n], list[i], y, hs[i])
+    y = y + hs[i]
+  end
+  for i = n + 1, #v.rows do v.rows[i].x = false; v.rows[i]:Hide() end
+  v.bar:Set(state.off, n, maxOff + n)
+  v.none:SetText(#list == 0 and "Aucun réglage ne correspond à « " .. q .. " »." or "")
+  v.none:SetTextColor(rgb(skin().muted))
+  drawNav(v, per, q)
+  -- Compteur de la barre de recherche
+  local found = 0
+  for _, k in pairs(per) do found = found + k end
+  hub.searchBox.count:SetText(q ~= "" and (found == 0 and "aucun résultat" or (found .. " résultat" .. (found > 1 and "s" or ""))) or "")
+  -- « Réglages de départ », seulement quand il y a quelque chose à remettre
+  clearToolbar()
+  if q == "" and changed(state.cat) > 0 then
+    toolButton(1, "Réglages de départ", 150, function()
+      local label
+      for _, c in ipairs(ns.CONFORT_CATS) do if c.key == state.cat then label = c.label end end
+      local cat = state.cat
+      StaticPopupDialogs.WFO_SETTINGS_RESET = {
+        text = ns.Tr("|cff5cb0ffFORGEVER|r\n\nRemettre comme au départ tous les réglages de « " .. label .. " » ?"),
+        button1 = YES or ns.Tr("Oui"), button2 = NO or ns.Tr("Non"), OnAccept = function() resetCat(cat) end,
+        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3 }
+      StaticPopup_Show("WFO_SETTINGS_RESET")
+    end, nil, "ghost")
+  end
+  fitToolbar()
+end
 
-PAGE_FUNCS.confort = function()
+PAGE_FUNCS.settings = function()
   for _, r in ipairs(hub.rows) do r:Hide() end
   hub.free:SetText("")
   hub.scroll:Hide()
   clearToolbar()
-  hub.pageTitle:SetText("Confort")
-  local desc
-  for _, c in ipairs(ns.CONFORT_CATS) do if c.key == state.cat then desc = c.desc end end
-  hub.pageSub:SetText((hub.query or "") ~= "" and "Résultats dans toutes les options de confort." or desc)
-  hub.confortView = hub.confortView or build()
+  local both = not guildOnly() and PAGE_FUNCS.guild and PAGE_FUNCS.home
+  hub.pageTitle:SetText(both and (hub.navGuild and "Réglages · Guilde" or "Réglages · Mon personnage") or "Réglages")
+  -- Sujet de l'autre côté de la fenêtre, ou première ouverture : le premier de celui-ci
+  local cur
+  for _, c in ipairs(ns.CONFORT_CATS) do if catShown(c) and (not cur or c.key == state.cat) then cur = c end end
+  if state.cat ~= cur.key then state.cat, state.off = cur.key, 0 end
+  hub.pageSub:SetText((hub.query or "") ~= "" and "Résultats dans tous les réglages." or cur.desc)
+  if (hub.query or "") ~= state.q then state.q, state.off = hub.query or "", 0 end
+  hub.settingsView = hub.settingsView or build()
+  hub.kept = hub.settingsView
   ns:ConfortRefresh()
-  hub.confortView:Show()
-  -- Les familles sur une colonne foncée de toute la hauteur, le sous-titre à sa droite
-  ns._Well(hub.confortView.left, -6, 6, 6, -17); hub.subX = LIST_X + 2
+  hub.settingsView:Show()
+  -- Les sujets sur une colonne foncée de toute la hauteur, le sous-titre à sa droite
+  ns._Well(hub.settingsView.left, -6, 6, 6, -17); hub.subX = LIST_X + 2
   draw()
+end
+
+-- Ouvre les réglages sur un sujet (« carte ») ou sur un réglage, qui s'affiche alors encadré
+function ns:ShowSettings(what)
+  local cat, focus, guildSide
+  for _, c in ipairs(ns.CONFORT_CATS) do if c.key == what then cat, guildSide = c.key, c.side == "guild" end end
+  for _, g in ipairs(ns.CONFORT_ROWS) do
+    for _, r in ipairs(g.rows) do
+      if not cat and r.key == what then
+        -- Option repliée sous une autre qui est coupée : c'est celle-ci qu'on montre
+        while r.parent and not unfolded(r) and ns.ConfortRow(r.parent) do r = ns.ConfortRow(r.parent) end
+        cat, focus, guildSide = g.cat, r.key, g.side == "guild" or g.cat == "guilde"
+      end
+    end
+  end
+  if cat then state.cat, state.off, state.focus, state.seek = cat, 0, focus or false, focus ~= nil end
+  if hub then hub.query = nil end
+  state.q = ""
+  ns:ShowHub(guildSide and "settings:guild" or "settings:perso")
 end
 
 ---------------------------------------------------------------------------

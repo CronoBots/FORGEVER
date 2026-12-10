@@ -18,7 +18,6 @@ assert(ns.db.usageMode == "all" and LAST_POPUP == nil, "retour au mode de la ses
 assert(next(ADDON_STATE) == nil, "toujours aucun dossier touché")
 assert(ns.opts.tooltip ~= false, "tout : infobulles revenues")
 ns:ShowHub("settings")
-local found = false
-for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.isHead and tostring(r.head._text):find("Modules") then found = true end end
-assert(found, "réglages : section Modules")
+local _, keys = SettingsShown(ns)
+assert(keys["module:perso"] and keys["module:guild"], "réglages : « Mon personnage » et « Guilde »")
 print("OK choix d'utilisation")

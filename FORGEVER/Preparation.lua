@@ -1,4 +1,4 @@
--- FORGEVER — Préparer un donjon : les quêtes à prendre avant d'y entrer, la plus proche d'abord, avec leur place sur la
+-- FORGEVER — Quêtes d'un donjon (Donjons › un donjon › Quêtes) : les quêtes à prendre avant d'y entrer, la plus proche d'abord, avec leur place sur la
 -- carte. Quêtes : InstQuestsData.lua et ConfortQuetesData.lua (QuestieDB Forever) ; l'état vient de ton journal de quêtes.
 -- Rien n'est pris à la place du joueur : la page montre où aller, et pose un repère quand on le demande.
 local _, ns = ...
@@ -129,7 +129,8 @@ function ns:DungeonPrep(zid)
           x.stepName = step ~= q.qid and (sq and sq.name or L.questName(step)) or nil
           if x.onStep then r.log[#r.log + 1] = x
           elseif taken[step] then -- (deux quêtes du donjon commencent par la même : une seule ligne)
-            taken[step].also = taken[step].also or {}; table.insert(taken[step].also, name)
+            taken[step].also, taken[step].alsoId = taken[step].also or {}, taken[step].alsoId or {}
+            table.insert(taken[step].also, name); taken[step].alsoId[q.qid] = true
           else
             taken[step] = x
             local best
@@ -221,6 +222,6 @@ f:SetScript("OnEvent", function()
   C_Timer.After(1.5, function()
     pending = false
     if guide then nextStop(false) end
-    ns:RefreshHubSoon("prep")
+    ns:RefreshHubSoon("instances")
   end)
 end)

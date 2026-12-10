@@ -31,15 +31,26 @@ ns.ConfortDefine("infobulles", "Infobulle à la souris", {
   { key = "tipMouseNoFade", parent = "tipMouse", label = "Sans fondu", desc = "L'infobulle disparaît tout de suite quand la souris s'en va.", def = false, ofa = "tipMouseNoFade" },
 })
 -- Déjà dans l'addon : les mêmes réglages que la page Options, réunis ici
-ns.ConfortDefine("infobulles", "Déjà dans FORGEVER", {
+ns.ConfortDefine("equip", "Dans tes sacs", {
   { key = "bagArrows", opt = "bagArrows", label = "Flèche sur les améliorations", desc = "Flèche verte sur les objets de tes sacs qui t'améliorent." },
   { key = "arrowTiers", parent = "bagArrows", label = "Flèche jaune pour une armure plus légère", desc = "Le vert reste pour le meilleur type d'armure de ta classe. Aussi sur les récompenses de quête.", def = false, ofa = "arrowTiers" },
+  { key = "setArrows", opt = "setArrows", label = "Flèche bleue pour tes autres spés", desc = "Sur un objet qui améliore l'équipement enregistré d'une autre spé." },
+}, 10)
+ns.ConfortDefine("equip", "Ton équipement", {
+  { key = "charSheet", opt = "charSheet", label = "Fiche du personnage enrichie", desc = "Une étoile sur tes meilleures pièces et l'enchantement de chaque pièce à côté.",
+    tip = "Enchantement en vert : le meilleur ; en or : il existe mieux ; en rouge : il en manque un." },
+  { key = "setPrompt", opt = "setPrompt", label = "Proposer l'équipement de la spé", desc = "Quand tu changes de spé, un bouton met son équipement en un clic." },
+  { key = "autoEquip", opt = "autoEquip", label = "Équiper les améliorations liées", desc = "Hors combat, équipe seul un objet déjà lié qui t'améliore." },
+  { key = "manaAdjust", opt = "manaAdjust", label = "Intelligence selon ton usage du mana", desc = "Pour les classes qui utilisent peu de mana (chasseur, chaman amélioration…)." },
+}, 20)
+ns.ConfortDefine("infobulles", "Ce que l'objet vaut pour toi", {
   { key = "tooltip", opt = "tooltip", label = "Score dans les infobulles", desc = "Ton gain ou ta perte avec l'objet, comparé à ce que tu portes." },
   { key = "tooltipRank", opt = "tooltipRank", parent = "tooltip", label = "Rang de l'objet", desc = "Sa place parmi tous les objets du jeu pour cet emplacement, pour ta spé." },
+  { key = "tooltipSpecs", opt = "tooltipSpecs", parent = "tooltip", label = "Rang pour les autres spés", desc = "Ajoute une ligne par spécialisation de ta classe." },
   { key = "tooltipBis", opt = "tooltipBis", label = "BiS par classe et spé", desc = "Pour quelles classes et spés l'objet est dans les 5 premiers d'avant raid, d'après 5 sources (guides et simulation)." },
   { key = "itemCounts", opt = "itemCounts", label = "Quantité sur tes personnages", desc = "Combien tu en as sur chaque personnage et dans la banque de guilde." },
   { key = "npcLoot", opt = "npcLoot", label = "Butin des PNJ et des boss", desc = "Au survol, leurs objets qui t'améliorent." },
-})
+}, 10)
 
 ---------------------------------------------------------------------------
 -- Outils communs

@@ -504,11 +504,10 @@ local function openMenu()
     local on = ns:Confort(r.key)
     l[#l + 1] = { r.key, (r.parent and "    " or "") .. (on and (r.label .. CHECK) or ("|cff8a8d95" .. r.label .. "|r")) }
   end
-  l[#l + 1] = { "", "|cffffd100Toutes les options…|r" }
+  l[#l + 1] = { "", "|cffffd100Tous les réglages de la carte…|r" }
   ns._OpenChoiceMenu(button, l, function(key)
     if key == "" then
-      if ns._ConfortPage then ns._ConfortPage.cat, ns._ConfortPage.off = "carte", 0 end
-      ns:ShowHub("confort")
+      ns:ShowSettings("carte")
       if calm() and HideUIPanel then pcall(HideUIPanel, WorldMapFrame) end
       return
     end

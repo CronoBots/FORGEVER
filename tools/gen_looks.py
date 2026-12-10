@@ -25,7 +25,17 @@ Sources :
   l'API d'infobulles de Wowhead Forever en français (nether.wowhead.com/forever/fr/tooltip/item/<id>), gardée dans
   tools/looks/names_fr.json pour ne pas la relire.
 
-Usage : python tools/gen_looks.py <ItemSparse_fr.csv> <db.json WoWSims> <ItemSet_en.csv> [--list]
+Objets gris, blancs et verts de bas niveau (demandé le 10/12/2026 : « vérifier que même les sets de qualité plus basse
+apparaissent ») : la base WoWSims ne garde que l'équipement utile, ils n'y sont pas. Ils viennent des fichiers du client :
+- ItemModifiedAppearance (wago.tools, build 1.60.1.71309) dit si l'apparence se collecte, et comment
+  (Enum.TransmogSource : 2 quête, 3 vendeur, 4 butin dans le monde, 8 métier ; 5 « caché tant que pas collecté », 6 et 9
+  « ne se collecte pas » : laissés de côté) ;
+- sans preuve qu'on peut l'obtenir, pas d'objet : QuestieDB Forever (GPL-3 : vendeurs, quêtes, objet connu) ou une
+  recette de métier de Forever (RecipesData.lua).
+Écrits dans ns.LOOK_ITEMS (objets) et ns.LOOK_NPC (vendeurs).
+
+Usage : python tools/gen_looks.py <ItemSparse_fr.csv> <db.json WoWSims> <ItemSet_en.csv> <ItemSparse_en.csv> <Item.csv>
+        <ItemModifiedAppearance.csv> <dossier QuestieDB> [--list]
 """
 import collections, csv, json, os, re, sys, time, urllib.request
 
@@ -49,6 +59,12 @@ PVP_TITLE_FAC = {
     "Warlord": 2, "High Warlord": 2,
 }
 LATER = "9999-12-31"  # objets des prochaines mises à jour (gen_items.py)
+# Emplacements du client (InventoryType) → celui de l'addon
+INV = {"1": "INVTYPE_HEAD", "3": "INVTYPE_SHOULDER", "5": "INVTYPE_CHEST", "20": "INVTYPE_CHEST", "9": "INVTYPE_WRIST",
+       "10": "INVTYPE_HAND", "6": "INVTYPE_WAIST", "7": "INVTYPE_LEGS", "8": "INVTYPE_FEET"}
+# Objets d'essai de Blizzard, jamais donnés en jeu
+JUNK = re.compile(r"\b(Test|TEST|DNT|Monster|Deprecated|Unused|UNUSED|OLD|Epic|Durability)\b|^\d+ |\b[A-Z]\d\d\b")
+ALLIANCE, HORDE = 1 + 4 + 8 + 64, 2 + 16 + 32 + 128
 
 
 def read_items():
@@ -93,7 +109,12 @@ SUFFIX = [("euses", "eux"), ("euse", "eux"), ("éennes", "éen"), ("éenne", "é
 MASC = [("euses", "eux"), ("euse", "eux"), ("éennes", "éen"), ("éenne", "éen"), ("iennes", "ien"), ("ienne", "ien"),
         ("elles", "el"), ("elle", "el"), ("eilles", "eil"), ("eille", "eil"), ("ettes", "et"), ("ette", "et"),
         ("onnes", "on"), ("onne", "on"), ("ères", "er"), ("ère", "er"), ("ives", "if"), ("ive", "if"), ("antes", "ant"),
-        ("ante", "ant"), ("ées", "é"), ("ée", "é"), ("ales", "al"), ("ale", "al")]
+        ("ante", "ant"), ("ées", "é"), ("ée", "é"), ("ales", "al"), ("ale", "al"), ("aux", "al")]
+# Noms que les règles ci-dessus accordent mal
+TITLE = {"Tattered Cloth": "Ensemble en étoffe rapiécée", "Dusky": "Ensemble mat", "Brigandine": "Ensemble de brigandine",
+         "Darkspear": "Ensemble sombrelance", "Fire Hardened": "Ensemble en acier trempé", "Flimsy Chain": "Ensemble en anneaux fins"}
+# Pièces du client au même début de nom qu'un ensemble de la base, mais d'une autre allure (« Shadow Hood » en tissu)
+APART = {("Shadow", 1)}
 # Pièces au nom masculin singulier : « Casque de la ronceraie » → « Ensemble de la ronceraie », accords compris
 MASC_NOUN = ["casque", "heaume", "plastron", "pantalon", "gilet", "ceinturon", "mantelet", "diadème", "bandeau", "turban",
              "haubert", "camail", "corselet", "kilt", "habit", "chaperon", "masque", "cerclet", "chapeau", "capuchon",
@@ -194,8 +215,104 @@ def fetch_fr(ids, cache):
     return cache
 
 
+def lua_rows(path):
+    """Lignes « [id] = {…} » d'une base de QuestieDB, découpées au premier niveau."""
+    out = {}
+    for line in open(path, encoding="utf-8"):
+        m = re.match(r"\[(\d+)\] = \{(.*)\},?\s*$", line)
+        if not m: continue
+        s, f, deep, cur, quote, i = m.group(2), [], 0, "", None, 0
+        while i < len(s):
+            c = s[i]
+            if quote:
+                cur += c
+                if c == "\\": i += 1; cur += s[i]
+                elif c == quote: quote = None
+            elif c in "\"'": quote = c; cur += c
+            elif c == "," and deep == 0: f.append(cur); cur = ""
+            else:
+                deep += (c == "{") - (c == "}")
+                cur += c
+            i += 1
+        f.append(cur)
+        out[int(m.group(1))] = [None if x == "nil" else x for x in f]
+    return out
+
+
+def unquote(s):
+    return re.sub(r"\\(.)", r"\1", s[1:-1]) if s else ""
+
+
+def read_client(sparse_en, item_csv, modified, questie, in_db):
+    """Objets du client absents de la base : qualité grise, blanche ou verte, apparence collectable, obtention connue."""
+    I = {r["ID"]: r for r in csv.DictReader(open(item_csv, encoding="utf-8"))}
+    how = {int(r["ItemID"]): r["TransmogSourceTypeEnum"] for r in csv.DictReader(open(modified, encoding="utf-8"))
+           if r["ItemAppearanceModifierID"] == "0"}
+    base = os.path.join(questie, "data", "Forever")
+    QI, QN, QQ = (lua_rows(os.path.join(base, n)) for n in ("foreverItemDB.lua", "foreverNpcDB.lua", "foreverQuestDB.lua"))
+    recipe, prof = {}, None
+    for line in open(os.path.join(ROOT, "FORGEVER", "RecipesData.lua"), encoding="utf-8"):
+        m = re.match(r"\s*\[(\d+)\] = \{", line)
+        if m: prof = m.group(1)
+        m = re.match(r'\s*"(\d+)\|[^|]*\|(\d+)\|', line)
+        if m: recipe.setdefault(int(m.group(2)), "c:%s:%s" % (prof, m.group(1)))
+    def ids(s): return [int(x) for x in re.findall(r"\d+", s or "")]
+    def at(row, i): return row[i] if row and len(row) > i else None
+    out = []
+    for r in csv.DictReader(open(sparse_en, encoding="utf-8")):
+        i, it = int(r["ID"]), I.get(r["ID"])
+        if i in in_db or not it or it["ClassID"] != "4" or it["SubclassID"] not in ("1", "2", "3", "4"): continue
+        if r["InventoryType"] not in INV or r["OverallQualityID"] not in ("0", "1", "2"): continue
+        if not r["Display_lang"] or JUNK.search(r["Display_lang"]): continue
+        q, kind, fac, srcs = QI.get(i), how.get(i), 0, None
+        if kind == "8" and i in recipe: srcs = [recipe[i]] * 2
+        elif kind == "3" and at(q, 13):
+            sells = [n for n in ids(q[13]) if n in QN and at(QN[n], 6)]
+            srcs = {"v": sells} if sells else None
+        elif kind == "2" and at(q, 5):
+            side = [None, None]
+            for n in ids(q[5]):
+                mask = int(at(QQ.get(n), 5) or 0)
+                z = int(at(QQ.get(n), 16) or 0)
+                s = "q:%d:%d" % (max(z, 0), n)
+                if mask == 0 or mask & ALLIANCE: side[0] = side[0] or s
+                if mask == 0 or mask & HORDE: side[1] = side[1] or s
+            if side[0] or side[1]:
+                fac = 0 if side[0] and side[1] else (1 if side[0] else 2)
+                srcs = [side[0] or side[1], side[1] or side[0]]
+        elif kind == "4" and q: srcs = ["w", "w"]
+        if not srcs: continue
+        out.append(dict(id=i, loc=INV[r["InventoryType"]], sub=int(it["SubclassID"]), ilvl=int(r["ItemLevel"] or 0), fac=fac,
+                        set=int(r["ItemSet"] or 0), date="", src="", name=r["Display_lang"], q=int(r["OverallQualityID"]),
+                        req=int(r["RequiredLevel"] or 0), srcs=srcs))
+    return out, QN
+
+
+def choose_vendors(its, QN, used):
+    """Vendeur de chaque pièce, un par camp : celui qui vend le plus de pièces de l'ensemble (puis le plus petit niveau)."""
+    sells = collections.Counter(n for it in its if isinstance(it.get("srcs"), dict) for n in it["srcs"]["v"])
+    for it in its:
+        if not isinstance(it.get("srcs"), dict): continue
+        pick = []
+        for camp in "AH":
+            l = [n for n in it["srcs"]["v"] if camp in (QN[n][12] or "")]
+            l.sort(key=lambda n: (-sells[n], int(QN[n][3] or 0), n))
+            pick.append(l[0] if l else None)
+        pick = [pick[0] or pick[1], pick[1] or pick[0]]
+        if not pick[0]:
+            it["srcs"] = None
+            continue
+        out = []
+        for n in pick:
+            zones = re.findall(r"\[(\d+)\]=", QN[n][6] or "")
+            out.append("v:%s:%d" % (QN[n][8] if QN[n][8] not in (None, "0") else (zones[0] if zones else 0), n))
+            used.add(n)
+        it["srcs"] = out
+
+
 def main():
     sparse_fr, wsdb, itemset = sys.argv[1], sys.argv[2], sys.argv[3]
+    sparse_en, item_csv, modified, questie = sys.argv[4:8]
     FR = {int(r["ID"]): r["Display_lang"] for r in csv.DictReader(open(sparse_fr, encoding="utf-8"))}
     W = json.load(open(wsdb, encoding="utf-8"))["items"]
     random_ids = {i["id"] for i in W if i.get("randomSuffixOptions")}
@@ -207,13 +324,16 @@ def main():
     all_db = {int(k) for k in re.findall(r'\[(\d+)\] = "', src)}
     not_pvp = sorted(i["id"] for i in W if i["id"] in all_db and i.get("randomSuffixOptions") and i.get("sources")
                      and all(next(iter(x)) == "pvp" for x in i["sources"]))
+    client, QN = read_client(sparse_en, item_csv, modified, questie, all_db)
+    print(len(client), "objets gris, blancs ou verts du client, collectables et obtenables, absents de la base")
     groups = collections.defaultdict(list)
-    for it in items:
+    for it in items + client:
         if it["set"]: continue  # déjà dans un set officiel (ItemSet)
         if it["date"] == LATER: continue  # pas encore dans le jeu
         if it["src"].startswith("p") and it["id"] not in not_pvp: continue  # pièce JcJ : sets « Premier » officiels
         k = group_key(it["name"])
         if not k: continue
+        if "srcs" in it and (k[1], it["sub"]) in APART: continue
         groups[(k[0], k[1], it["sub"])].append(it)
     # Camp des sets JcJ : grade en tête du nom du set du jeu (« Champion's Pursuit »), sets de la base faits de pièces JcJ
     pvp_sets = collections.defaultdict(list)
@@ -225,7 +345,7 @@ def main():
         if not (pvp_sets.get(sid) and all(pvp_sets[sid])): continue
         title = next((t for t in sorted(PVP_TITLE_FAC, key=len, reverse=True) if name.startswith(t + "'s ")), None)
         if title: set_fac[sid] = PVP_TITLE_FAC[title]
-    looks = []
+    looks, extra, used = [], {}, set()
     for (kind, key, sub), its in groups.items():
         # Même nom à plusieurs niveaux (réputation, JcJ) : une seule pièce, la plus haute
         best = {}
@@ -236,6 +356,10 @@ def main():
         slots = {it["loc"] for it in its}
         # Au moins 3 emplacements, et pas une suite de variantes d'une même pièce (« Black Slippers / Sandals »)
         if len(slots) < 3 or len(its) > len(slots) * 1.5: continue
+        choose_vendors(its, QN, used)
+        its = [it for it in its if it.get("srcs", 1)]
+        if len({it["loc"] for it in its}) < 3: continue
+        extra.update({it["id"]: it for it in its if "srcs" in it})
         looks.append((kind, key, sub, sorted(its, key=lambda x: (LOCS.index(x["loc"]), x["id"]))))
     # Noms français : client Forever, sinon Wowhead Forever
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
@@ -252,6 +376,7 @@ def main():
         # Noms pas traduits dans le client (« [Vestments of the Atal'ai Prophet] ») : le jeu les montre en anglais,
         # l'ensemble garde donc son nom anglais
         title = en if frn and all(n.startswith("[") for n in frn) else fr_title([n for n in frn if not n.startswith("[")])
+        title = TITLE.get(key, title)
         if not title:
             bad.append(key)
             continue
@@ -268,6 +393,25 @@ def main():
         f.write("-- ItemSparse, wago.tools, build 1.60.1.71309), à défaut Wowhead Forever (API d'infobulles en français).\n")
         f.write("-- k : clé stable · fr / en : nom de l'ensemble · r = 1 : pièces à enchantement aléatoire (butin dans le monde)\n")
         f.write("ns.LOOKS = {\n" + "\n".join(rows) + "\n}\n\n")
+        f.write("-- Pièces grises, blanches et vertes que la base d'objets n'a pas : fichiers du client (ItemSparse et\n")
+        f.write("-- ItemModifiedAppearance, wago.tools, build 1.60.1.71309 : apparence collectable), vendeurs et quêtes de QuestieDB\n")
+        f.write("-- Forever (GPL-3), recettes de RecipesData.lua. Champs : emplacement|type d'armure|niveau requis|niveau d'objet|\n")
+        f.write("-- qualité|camp|source Alliance|source Horde (si elle est différente) ; « w » : butin dans le monde\n")
+        f.write("ns.LOOK_ITEMS = {\n")
+        for i, it in sorted(extra.items()):
+            f.write('  [%d] = "%d|%d|%d|%d|%d|%d|%s|%s",\n' % (i, LOCS.index(it["loc"]) + 1, it["sub"], it["req"], it["ilvl"], it["q"],
+                    it["fac"], it["srcs"][0], it["srcs"][1] if it["srcs"][1] != it["srcs"][0] else ""))
+        f.write("}\n")
+        f.write("-- Leurs vendeurs : nom français|nom anglais (QuestieDB Forever)\n")
+        f.write("ns.LOOK_NPC = {\n")
+        frn = {}
+        for line in open(os.path.join(questie, "l10n", "Forever", "lookupNpcs", "frFR.lua"), encoding="utf-8"):
+            m = re.match(r'\s*\[(\d+)\] = \{"((?:[^"\\]|\\.)*)"', line)
+            if m: frn[int(m.group(1))] = re.sub(r"\\(.)", r"\1", m.group(2))
+        for n in sorted(used):
+            en = unquote(QN[n][0])
+            f.write('  [%d] = "%s|%s",\n' % (n, frn.get(n, en).replace('"', '\\"'), en.replace('"', '\\"')))
+        f.write("}\n\n")
         f.write("-- Camp des sets JcJ (1 Alliance, 2 Horde) : grade en tête du nom du set dans le jeu (table ItemSet de Forever,\n")
         f.write("-- wago.tools, build 1.60.1.71309). Sur Forever chaque camp a son set « Premier » (intendants de Hurlevent et\n")
         f.write("-- d'Orgrimmar) ; les pièces bleues n'ont pas de grade dans leur nom (« Premier Chain Breastplate »).\n")
@@ -275,6 +419,7 @@ def main():
         f.write("-- Objets à enchantement aléatoire que la base WoWSims marque JcJ : objets verts trouvés dans le monde\n")
         f.write("-- (« Champion's Armor of the Bear »…), sans grade ni camp\n")
         f.write("ns.NOT_PVP = { " + ", ".join("[%d] = true" % i for i in not_pvp) + " }\n")
+    print(len(extra), "pièces et", len(used), "vendeurs ajoutés")
     print(len(rows), "ensembles écrits dans", os.path.relpath(OUT, ROOT), "; sans nom français :", bad)
     print(len(set_fac), "sets JcJ avec un camp ;", len(not_pvp), "objets verts pas JcJ :", not_pvp)
     if "--list" in sys.argv:

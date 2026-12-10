@@ -5,7 +5,7 @@ local ADDON, ns = ...
 -- joueur sur la carte passe par un bouton sécurisé du jeu, préparé hors combat et caché dès que le combat commence.
 
 local SIZES = ns.CONFORT_SIZES
-ns.ConfortDefine("outils", "Rappel de buffs", {
+ns.ConfortDefine("alertes", "Buffs", {
   { key = "buffReminder", label = "Rappel de tes buffs", desc = "Une petite carte quand un buff manque ou va finir. Hors combat, un clic dessus relance le sort.", def = false, ofa = "buffReminder",
     more = { { key = "buffChoice", kind = "action", button = "Choisir…", run = function() ns:ShowBuffChoice() end } } },
   { key = "buffSleepCities", parent = "buffReminder", label = "Pas dans les capitales", desc = "Aucune carte tant que tu es en ville.", def = true, ofa = "buffSleepCities" },
@@ -14,7 +14,7 @@ ns.ConfortDefine("outils", "Rappel de buffs", {
   { key = "buffScale", parent = "buffReminder", label = "Taille des cartes", desc = "Glisse une carte pour toutes les déplacer, clic droit pour l'ignorer.", kind = "choice", options = SIZES, def = 100, ofa = "buffScale", fromOfa = ns.ConfortNearest(SIZES),
     more = { { key = "buffTest", kind = "action", button = "Essayer", run = function() ns:TestBuffCards() end } } },
 })
-ns.ConfortDefine("outils", "Barres d'action", {
+ns.ConfortDefine("cadres", "Barres d'action", {
   { key = "lowRank", label = "Sorts de rang dépassé", desc = "Après une visite chez ton maître, te propose de mettre le nouveau rang dans tes barres.", def = true, ofa = "lowRank", ofaDef = true,
     more = { { key = "lowRankCheck", kind = "action", button = "Vérifier", run = function() ns:CheckLowRanks(true) end } } },
 })

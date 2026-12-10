@@ -30,7 +30,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
    ne servent plus : l'addon les désactive, tu peux les supprimer.
 3. Quitte et relance complètement le jeu. Le message `[FORGEVER] chargé` apparaît dans le chat.
 
-**Utilisation :** au premier lancement, une fenêtre propose **Tout**, **Mon personnage** ou **Guilde seulement**. La partie non choisie ne tourne pas et le menu s'adapte (au rechargement de l'interface). Changement à tout moment : `/wfo choix` ou Réglages › Modules (interrupteurs « Mon personnage » et « Guilde »). Chaque page du menu, l'onglet de l'hôtel des ventes, les messages de spé et chaque partage avec la guilde se coupent aussi dans Réglages.
+**Utilisation :** au premier lancement, une fenêtre propose **Tout**, **Mon personnage** ou **Guilde seulement**. La partie non choisie ne tourne pas et le menu s'adapte (au rechargement de l'interface). Changement à tout moment : `/wfo choix` ou Réglages › Général (interrupteurs « Mon personnage » et « Guilde »). Chaque page du menu, l'onglet de l'hôtel des ventes, les messages de spé et chaque partage avec la guilde se coupent aussi dans Réglages.
 
 ## Commandes
 
@@ -149,9 +149,9 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
   - flèches des sacs : 0,014 ms par mise à jour ;
   - analyse complète avec la base de 6 610 objets : 34 ms la première fois, puis 0,14 ms tant que rien ne change.
 
-## Page Confort : les petites aides du jeu
+## Réglages : les petites aides du jeu
 
-`/wfo confort` ouvre la page. Chaque aide s'active ou se coupe d'un clic, avec ses réglages en dessous.
+La roue à droite du menu (ou `/wfo confort`) ouvre les réglages : un sujet à gauche, ses options à droite, une recherche, et « Réglages de départ » quand quelque chose a changé. Une option qui dépend d'une autre ne s'affiche qu'avec elle.
 - **Butin et marchands :** vente du gris, réparation, réapprovisionnement, butin plus rapide, sacs pleins, objets de quête oubliés.
 - **Quêtes :** prendre et rendre sans clic superflu, expérience des quêtes terminées, récompense la plus chère, partage en donjon, repères sur les barres de nom.
 - **Carte et voyages :** quêtes, donjons, maîtres de vol, quais, livres et passages sur la carte du monde, zones pas encore explorées, niveaux conseillés, temps de vol.
@@ -165,7 +165,7 @@ FORGEVER fait tout lui-même et ne s'efface devant aucun autre addon d'aide : tu
 
 ## Donjons, raids et ensembles
 
-- **Préparer un donjon :** les quêtes à prendre avant d'entrer, la plus proche d'abord, avec leur place sur la carte. « Me guider » passe seul à la suivante.
+- **Quêtes d'un donjon :** Donjons › un donjon › Quêtes. Celles à prendre avant d'entrer, la plus proche d'abord, avec le donneur et sa place sur la carte, puis celles à prendre sur place, celles de ton journal et celles qui s'ouvrent plus tard. « Me guider » passe seul à la suivante.
 - **Raids de la semaine :** raids déjà faits ou encore libres pour chacun de tes personnages de niveau 60, et entrées de la dernière heure. La guilde voit qui est libre.
 - **Recherche :** un seul champ en haut de la fenêtre pour les pages, les boss, les objets, les recettes et les réglages.
 - **Ensembles par spécialisation :** page Équipement ou `/wfo ensemble`. Un clic remet l'équipement de la spé, proposé aussi quand tu en changes.
@@ -197,9 +197,9 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 - Si `/wfo verif` signale des fonctions du jeu absentes, une partie de l'addon peut rester vide : signale la liste affichée sur la page CurseForge de l'addon.
 
 ## Nouveautés v3.0
-- **Fenêtre principale** (bouton de la minimap ou `/wfo`) : menu en haut, une entrée par page (deux rangées pour ton personnage, une pour la guilde), la roue des réglages à droite. Thèmes sombre / doré, couleur de classe, taille réglable.
+- **Fenêtre principale** (bouton de la minimap ou `/wfo`) : menu en haut sur une rangée, une entrée par sujet, la roue des réglages à droite. Un titre avec une flèche mène aux autres pages du même sujet (Améliorations : liste de souhaits, objets à venir, tous les objets). Thèmes sombre / doré, couleur de classe, taille réglable.
 - **Hôtel des ventes** : bouton « WFO : scanner les améliorations » sur la fenêtre de l'HV (ou `/wfo hv`). Liste les améliorations en vente avec prix et gain ; les prix apparaissent aussi dans Améliorations et la liste de souhaits.
-- **Transmogrification** : les sets d'objets de Forever de tous les types d'armure que ta classe peut porter (base de l'addon : la garde-robe du jeu ne montre que ce que tu as déjà collecté), et les ensembles sans set officiel dont les pièces portent le même nom (« Armure / Bottes / Gants corrompus en cuir »…), essayés sur ton personnage en 3D, même ceux que tu n'as pas encore, seuls ou par-dessus ton équipement, avec les apparences déjà collectées et, pour chaque pièce, si tu portes le bon matériau à son emplacement (on ne transmogrifie que tissu sur tissu, cuir sur cuir, mailles sur mailles, plaques sur plaques), et comment obtenir chaque set et chaque pièce (donjon et boss, quête, vendeur, artisanat, réputation).
+- **Transmogrification** : les sets d'objets de Forever de tous les types d'armure que ta classe peut porter (base de l'addon : la garde-robe du jeu ne montre que ce que tu as déjà collecté), et les ensembles sans set officiel dont les pièces portent le même nom (« Armure / Bottes / Gants corrompus en cuir »…), essayés sur ton personnage en 3D, même ceux que tu n'as pas encore, seuls ou par-dessus ton équipement, avec les apparences déjà collectées et, pour chaque pièce, si tu portes le bon matériau à son emplacement (on ne transmogrifie que tissu sur tissu, cuir sur cuir, mailles sur mailles, plaques sur plaques), et comment obtenir chaque set et chaque pièce (donjon et boss, quête, vendeur, artisanat, réputation). Du gris à l'épique : les pièces grises, blanches et vertes de bas niveau viennent des fichiers du jeu (apparences collectables, wago.tools) et de QuestieDB Forever (GPL-3) pour leurs vendeurs et leurs quêtes. Recherche par nom, lieu, métier ou qualité.
 - **Équipement** : emplacement par emplacement, enchantement manquant ou meilleur enchantement pour ta spé, et meilleure amélioration (clic = toutes les améliorations de cet emplacement).
 - **Améliorations** filtrées par source : sacs, donjons, raids, quêtes, réputation, métiers, vendeurs, JcJ, HV.
 - **Liste de souhaits** (clic droit sur un objet) avec alerte au butin ; **Personnages** : résumé de tous tes personnages.

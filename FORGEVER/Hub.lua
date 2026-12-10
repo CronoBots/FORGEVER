@@ -7,7 +7,7 @@ local ADDON, ns = ...
 
 -- Taille de la fenêtre (agrandie le 09/12/2026 : 1000 × 680 auparavant) ; réduite à l'ouverture si l'écran est trop petit
 -- Bannière, menu sur toute la largeur (TOPNAV_H), puis la page, qui prend toute la largeur
-local W, H = 1120, 760
+local W, H = 1200, 760
 local HEADER_H, TOPNAV_H, PAD = 72, 60, 20
 local DETAIL_W, DETAIL_GAP = 340, 14
 local ROW_H, HEAD_ROW_H = 40, 30
@@ -19,51 +19,52 @@ local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 local WHITE = "Interface\\Buttons\\WHITE8x8"
 local hub
 
--- Menus (demandé le 10/12/2026 : « beaucoup trop de sous-menus, je préfère un menu principal plus chargé », puis « un
--- menu sur le haut pour la partie personnage aussi ») : une entrée par page, aucun onglet, en haut des deux côtés.
--- « Mon personnage » : deux rangées (row : début de la seconde), par usage ; sep : un trait entre deux groupes ; la roue
--- des réglages à droite (pin). n[2] : nom court du menu ; title : nom complet, dans l'infobulle et les réglages ;
--- n[4] : adresse à ouvrir, quand ce n'est pas le nom de la page.
+-- Menus : une rangée en haut des deux côtés, la roue des réglages à droite (pin) ; sep : un trait entre deux groupes.
+-- « Mon personnage » (demandé le 10/12/2026 : moins de boutons) : une entrée par sujet. Les pages d'un même sujet sont ses
+-- vues ; on passe de l'une à l'autre par le titre de la page (ns._TitleViews), sans barre d'onglets. n[2] : nom court du
+-- menu ; title : nom complet, dans l'infobulle et les réglages ; n[4] : adresse à ouvrir, quand ce n'est pas le nom de la
+-- page ; badge : la vue dont le compteur s'affiche sur l'icône (sinon le sien) ; views : { adresse, nom, icône }.
 local NAV = {
   { "home", "Accueil", "Interface\\Icons\\INV_Misc_Book_09", title = "Tableau de bord" },
   { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
   { "transmog", "Transmo", "Interface\\Icons\\INV_Chest_Cloth_17", title = "Transmogrification" },
-  { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
-  { "trainer", "Sorts", "Interface\\Icons\\INV_Misc_Book_11", title = "Sorts à apprendre" },
+  { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship", badge = "trainer", views = {
+    { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
+    { "trainer", "Sorts à apprendre", "Interface\\Icons\\INV_Misc_Book_11" } } },
   { sep = true },
-  { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive" },
-  { "wish", "Souhaits", "Interface\\Icons\\INV_Misc_Note_01", title = "Liste de souhaits" },
-  { "upcoming", "À venir", "Interface\\Icons\\INV_Misc_PocketWatch_02", title = "Objets à venir" },
-  { "lookup", "Objets", "Interface\\Icons\\INV_Misc_Spyglass_02", title = "Tous les objets" },
+  { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive", views = {
+    { "upgrades", "Améliorations", "Interface\\Icons\\Spell_ChargePositive" },
+    { "wish", "Liste de souhaits", "Interface\\Icons\\INV_Misc_Note_01" },
+    { "upcoming", "Objets à venir", "Interface\\Icons\\INV_Misc_PocketWatch_02" },
+    { "lookup", "Tous les objets", "Interface\\Icons\\INV_Misc_Spyglass_02" } } },
   { "bags", "Sacs", "Interface\\Icons\\INV_Misc_Bag_08", title = "Sacs et banque" },
   { "ah", "HV", "Interface\\Icons\\INV_Misc_Coin_02", title = "Hôtel des ventes" },
-  { row = true },
-  { "instances", "Donjons", "Interface\\Icons\\INV_Misc_Key_10", title = "Donjons et raids" },
-  { "prep", "Préparer", "Interface\\Icons\\INV_Misc_Map_01", title = "Préparer un donjon" },
-  { "saves", "Raids faits", "Interface\\Icons\\INV_Misc_Head_Dragon_01", title = "Raids de la semaine" },
-  { "attune", "Accès", "Interface\\Icons\\INV_Misc_Key_03", title = "Harmonisations" },
-  { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
   { sep = true },
-  { "profs", "Recettes", "Interface\\Icons\\Trade_BlackSmithing", "recipes" },
-  { "learn", "À apprendre", "Interface\\Icons\\INV_Scroll_03", title = "Recettes à apprendre" },
-  { "cost", "Coûts", "Interface\\Icons\\INV_Misc_Coin_01", title = "Coûts de fabrication" },
-  { "shop", "Courses", "Interface\\Icons\\INV_Crate_01", title = "Liste de courses" },
+  { "instances", "Donjons", "Interface\\Icons\\INV_Misc_Key_10", title = "Donjons et raids", views = {
+    { "instances", "Donjons et raids", "Interface\\Icons\\INV_Misc_Key_10" },
+    { "saves", "Raids de la semaine", "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
+    { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" } } },
+  { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
+  { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing", "recipes", badge = "shop", views = {
+    { "recipes", "Recettes", "Interface\\Icons\\Trade_BlackSmithing" },
+    { "learn", "Recettes à apprendre", "Interface\\Icons\\INV_Scroll_03" },
+    { "cost", "Coûts de fabrication", "Interface\\Icons\\INV_Misc_Coin_01" },
+    { "shop", "Liste de courses", "Interface\\Icons\\INV_Crate_01" } } },
   { sep = true },
   { "chars", "Persos", "Interface\\Icons\\Achievement_Character_Orc_Male", title = "Mes personnages" },
-  { "confort", "Confort", "Interface\\Icons\\INV_Misc_EngGizmos_30" },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01", pin = true },
 }
 -- Adresses des vues de la page Métiers (HubMetiers.lua) : « learn » → hub.profTab…
 ns._PERSO_VIEWS = { recipes = "book", learn = "learn", cost = "cost", shop = "list" }
--- Description courte de chaque page (infobulles du menu, Réglages › Pages du menu)
+-- Description courte de chaque page (infobulles du menu, recherche, Réglages › Menu)
 local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton personnage et ses pièces", transmog = "Sets à essayer en 3D",
   upgrades = "Les meilleurs objets de chaque emplacement", upcoming = "Ce qui arrive bientôt",
   talents = "Tes arbres et les builds conseillés", trainer = "Sorts que tu peux apprendre",
   lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
-  ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", prep = "Ses quêtes à prendre, et où", saves = "Ceux déjà faits, et la remise à zéro", attune = "Clés et quêtes d'accès",
-  profs = "Toutes les recettes, et les tiennes", learn = "Recettes à apprendre, et où", cost = "Ce que te coûte chaque recette",
+  ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", saves = "Ceux déjà faits, et la remise à zéro", attune = "Clés et quêtes d'accès",
+  profs = "Toutes les recettes, et les tiennes", recipes = "Toutes les recettes, et les tiennes", learn = "Recettes à apprendre, et où", cost = "Ce que te coûte chaque recette",
   shop = "Composants à réunir", pvp = "Rang et récompenses", chars = "Tous tes personnages et leurs recharges",
-  confort = "Petites aides de jeu, à ton goût", settings = "Utilisation, alertes" }
+  settings = "Apparence, aides de jeu, alertes" }
 ns._NAV_DESC = NAV_DESC
 -- Menu de la guilde : horizontal, sous la bannière, une entrée par vue, rangées par usage (sep : un trait entre deux
 -- groupes), la roue des réglages à droite. title : nom complet, en titre de la page.
@@ -112,10 +113,23 @@ function ns._GuildPageKey()
   if t == "bank" and ns._BankView and ns._BankView() == "log" then return "g:banklog" end
   return "g:" .. t
 end
--- Entrée allumée du menu de « Mon personnage » : la page, ou sa vue (Métiers)
-function ns._PersoPageKey()
+-- Entrée du menu de « Mon personnage » où se trouve cette page (« wish » → Améliorations), et sa vue
+function ns._NavView(key)
+  for _, n in ipairs(NAV) do
+    if n[1] then
+      for _, v in ipairs(n.views or {}) do if v[1] == key then return n, v end end
+      if n[1] == key then return n end
+    end
+  end
+end
+-- Vue affichée en ce moment (« wish », « learn »…), et l'entrée du menu qui s'allume
+function ns._PersoView()
   if hub.page ~= "profs" then return hub.page end
-  return ({ learn = "learn", cost = "cost", list = "shop" })[hub.profTab or "book"] or "profs"
+  return ({ learn = "learn", cost = "cost", list = "shop" })[hub.profTab or "book"] or "recipes"
+end
+function ns._PersoPageKey()
+  local n = ns._NavView(ns._PersoView())
+  return n and n[1] or hub.page
 end
 -- Pages de la fenêtre (remplies ici et par les modules Mon personnage et Guilde)
 local PAGE_FUNCS = {}
@@ -129,7 +143,9 @@ local function guildSide() return guildOnly() or (hub ~= nil and hub.side == "gu
 -- Pages de « Mon personnage » ouvertes par leur nom (menu, tests, inspection)
 function ns.NavPageKeys()
   local t = {}
-  for _, n in ipairs(NAV) do if n[1] then t[#t + 1] = n[1] end end
+  for _, n in ipairs(NAV) do
+    if n.views then for _, v in ipairs(n.views) do t[#t + 1] = v[1] end elseif n[1] then t[#t + 1] = n[1] end
+  end
   return t
 end
 -- La page existe (ou la page dont c'est une vue : « learn » → Métiers)
@@ -155,29 +171,7 @@ local DETAIL_PAGES = {
   instances = "Choisis un objet pour voir ce qu'il te rapporte.",
   upcoming = "Choisis un objet pour voir ce qu'il te rapporte.",
 }
-local SEARCH_HINTS = { all = "Rechercher : boss, objet, recette, page…", confort = "Rechercher une option de confort", transmog = "Rechercher un set ou un lieu", guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Rechercher une recette, un métier", members = "Rechercher un membre" }
--- Réglages : sections et icônes (une option nouvelle sans section va dans « Autres »)
-local OPTION_SECTIONS = {
-  { "Infobulles", { "tooltip", "tooltipRank", "tooltipBis", "tooltipSpecs", "itemCounts", "npcLoot" } },
-  { "Sacs et personnage", { "bagArrows", "setArrows", "setPrompt", "charSheet", "autoEquip", "manaAdjust" } },
-  { "Butin, quêtes et donjons", { "lootToast", "questReward", "lootAlert", "lootSound", "rollAdvice", "dungeonWindow", "bossAlert" } },
-  { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair", "ahTab" } },
-  { "Classe et métiers", { "trainerAlert", "petAlert", "cdAlert", "autoRecipes" } },
-  { "Interface", { "minimap", "specMessages" } },
-}
--- Réglages de la partie Guilde, et ceux qui valent pour toute l'addon (affichés des deux côtés)
-local GUILD_OPTIONS = { "recordShare", "autoRecipes", "cdAlert", "ahShare", "guildBankShare", "mapShare", "mapPins", "minimapGuild" }
-ns._GUILD_OPTIONS = GUILD_OPTIONS
-local COMMON_OPTIONS = { "fadeMoving", "shareErrors", "updateNotes" }
-local OPTION_ICONS = {
-  tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", tooltipBis = "Interface\\Icons\\INV_Misc_Ribbon_01", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
-  bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", setArrows = "Interface\\Icons\\INV_Misc_Bag_10", setPrompt = "Interface\\Icons\\INV_Chest_Chain_05", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
-  lootToast = "Interface\\Icons\\INV_Misc_Bag_10", lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
-  rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", dungeonWindow = "Interface\\Icons\\INV_Misc_Key_10", bossAlert = "Interface\\Icons\\Ability_Warrior_BattleShout",  cdAlert = "Interface\\Icons\\INV_Misc_PocketWatch_01", sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = MEDIA .. "logo", minimapGuild = "Interface\\Icons\\INV_Shirt_GuildTabard_01", mapShare = "Interface\\Icons\\INV_Misc_Map_01", ahShare = "Interface\\Icons\\INV_Misc_Coin_02", mapPins = "Interface\\Icons\\INV_Misc_Spyglass_02", shareErrors = "Interface\\Icons\\INV_Misc_Note_02",
-  ahTab = "Interface\\Icons\\INV_Misc_Coin_04", specMessages = "Interface\\Icons\\INV_Letter_15", updateNotes = "Interface\\Icons\\INV_Misc_Note_02",
-  fadeMoving = "Interface\\Icons\\Ability_Rogue_Sprint",
-  recordShare = "Interface\\Icons\\INV_Misc_Book_09", guildBankShare = "Interface\\Icons\\INV_Box_02",
-}
+local SEARCH_HINTS = { all = "Rechercher : boss, objet, recette, page…", guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Rechercher une recette, un métier", members = "Rechercher un membre" }
 
 ---------------------------------------------------------------------------
 -- Thèmes
@@ -431,6 +425,42 @@ local function makeButton(parent, label, w, h, onClick, style)
   function b:Restyle() styleButton(self) end
   styleButton(b)
   return b
+end
+-- Recherche d'une page (recettes, transmogrification) : go(texte) après une courte pause dans la frappe. Pendant la
+-- pause (wait), une page redessinée ne remet pas l'ancien texte.
+function ns._SearchField(parent, w, hint, shown, go)
+  local sb = CreateFrame("EditBox", nil, parent)
+  sb:SetSize(w, 28); sb:SetAutoFocus(false); sb:SetMaxLetters(60)
+  setFont(sb, "regular", 12); sb:SetTextInsets(10, 24, 0, 0); sb:SetJustifyH("LEFT")
+  sb.box = box(sb, "BACKGROUND", 7)
+  sb.hint = text(sb, "GameFontHighlight", 12); sb.hint:SetPoint("LEFT", 10, 0); sb.hint:SetPoint("RIGHT", -8, 0); sb.hint:SetWordWrap(false)
+  sb.hint:SetJustifyH("LEFT"); sb.hint:SetText(hint)
+  sb.typed, sb.wait = 0, false
+  local function run(q) sb.typed, sb.wait = sb.typed + 1, false; go(q) end
+  sb.clear = makeButton(sb, "×", 20, 20, function() sb:SetText(""); sb:ClearFocus(); run("") end, "ghost"); sb.clear:SetPoint("RIGHT", -3, 0)
+  function sb.Look()
+    sb.box:SetColors(skin().panel, skin().border); sb:SetTextColor(rgb(skin().text)); sb.hint:SetTextColor(rgb(skin().muted))
+    if sb:GetText() == "" then sb.hint:Show(); sb.clear:Hide() else sb.hint:Hide(); sb.clear:Show(); sb.clear:Restyle() end
+  end
+  -- Texte de la page, sans toucher à ce qui est en train d'être tapé
+  function sb.Put(q)
+    if not sb.wait and sb:GetText() ~= q then sb:SetText(q) end
+    sb.Look()
+  end
+  sb:SetScript("OnEscapePressed", function(self) if self:GetText() ~= "" then self:SetText(""); run("") else self:ClearFocus() end end)
+  sb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  sb:SetScript("OnTextChanged", function(self, user)
+    sb.Look()
+    if not user then return end
+    self.typed, self.wait = self.typed + 1, true
+    local tok, q = self.typed, self:GetText()
+    C_Timer.After(0.18, function()
+      if sb.typed ~= tok then return end
+      sb.wait = false
+      if shown() then run(q) end
+    end)
+  end)
+  return sb
 end
 -- Compatibilité avec le code des pages (grille des disponibilités)
 local function flatButton(parent, label, w, h, onClick) return makeButton(parent, label, w, h, onClick, "secondary") end
@@ -2202,7 +2232,7 @@ ns._HubItemDetail = itemDetail -- (tests)
 ---------------------------------------------------------------------------
 local resetScroll
 local function searchTarget()
-  if hub.page == "settings" or hub.page == "confort" or hub.page == "lookup" or hub.page == "bags" or hub.page == "transmog" or (hub.page == "instances" and not hub.instSel) then return hub.page end
+  if hub.page == "settings" or hub.page == "lookup" or hub.page == "bags" or (hub.page == "instances" and not hub.instSel) then return hub.page end
   -- Côté guilde : la recherche reste dans la guilde (membres, ou l'onglet qui sait chercher)
   if hub.page == "guild" then return "guild" end
   -- Sans « Mon personnage », pas de page de recherche d'objets : la recherche va aux membres de la guilde
@@ -2214,6 +2244,7 @@ end
 local searchTyped = 0
 local function onSearch(q)
   searchTyped = searchTyped + 1
+  hub.searchBox.wait = false
   -- Recherche unique (Recherche.lua) : la liste sous la barre. Une page qui ne filtre rien elle-même reste affichée
   hub.find = false
   if ns._FindShow then
@@ -2252,45 +2283,30 @@ end
 ---------------------------------------------------------------------------
 -- Construction de la fenêtre
 ---------------------------------------------------------------------------
--- Menu : une barre foncée sous la bannière, une entrée par page. Au survol : le nom complet, ce qu'on y trouve, et côté
--- guilde ce qui s'y passe maintenant (ns._GuildNavInfo). Un trait entre deux groupes ; la roue des réglages, à droite.
--- Guilde : une rangée ; icône encadrée, nom dessous, pastille sur le coin de l'icône. La page ouverte est une languette
--- de la couleur de la page, posée dessus, avec un trait et un losange de la couleur du thème.
--- « Mon personnage » (slim) : deux rangées ; le nom à droite de l'icône, la page ouverte dans un cadre.
-local SLIM_H = 28
-local function topButton(bar, n, slim)
-  slim = slim and not n.pin or false
+-- Menu : une barre foncée sous la bannière, le même des deux côtés. Icône encadrée, nom dessous, compteur sur le coin de
+-- l'icône ; un trait entre deux groupes ; la roue des réglages, à droite. La page ouverte est une languette de la couleur
+-- de la page, posée dessus, avec un trait et un losange de la couleur du thème. Au survol : le nom complet, ce qu'on y
+-- trouve, les autres pages du même sujet, et ce qu'il y a à y faire (ns._GuildNavInfo, ns._PersoNavInfo).
+local function topButton(bar, n)
   local b = CreateFrame("Button", nil, bar)
-  local h = slim and SLIM_H or TOPNAV_H - 4
-  local flatB = not slim and { BOTTOMLEFT = true, BOTTOMRIGHT = true } or nil
-  b:SetSize(n.pin and 50 or 72, h)
-  b.slim, b.pinned, b.key, b.hover, b.navRowH, b.title = slim, n.pin or false, n[1], false, h, n.title or n[2]
+  local flatB = { BOTTOMLEFT = true, BOTTOMRIGHT = true }
+  b:SetSize(n.pin and 50 or 72, TOPNAV_H - 4)
+  b.pinned, b.key, b.hover, b.navRowH, b.title = n.pin or false, n[1], false, TOPNAV_H - 4, n.title or n[2]
   -- Languette : ouverte en bas, elle recouvre le liseré de la page
-  b.edge = roundRect(b, "BACKGROUND", 0, slim and 7 or 8, 0, flatB); b.bg = roundRect(b, "BACKGROUND", 1, slim and 6 or 7, 1, flatB, 0, slim and 0 or -2)
-  b.glow = b:CreateTexture(nil, "BORDER"); b.glow:SetTexture(MEDIA .. "glow"); b.glow:SetSize(slim and 46 or 72, slim and 46 or 72)
+  b.edge = roundRect(b, "BACKGROUND", 0, 8, 0, flatB); b.bg = roundRect(b, "BACKGROUND", 1, 7, 1, flatB, 0, -2)
+  b.glow = b:CreateTexture(nil, "BORDER"); b.glow:SetTexture(MEDIA .. "glow"); b.glow:SetSize(72, 72)
   b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetTexture(WHITE); b.bar:SetHeight(2)
-  local iz = slim and 20 or 26
-  b.frame = b:CreateTexture(nil, "ARTWORK", nil, 1); b.frame:SetTexture(WHITE); b.frame:SetSize(iz + 2, iz + 2)
-  b.icon = b:CreateTexture(nil, "ARTWORK", nil, 2); b.icon:SetSize(iz, iz); b.icon:SetTexture(n[3]); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.bar:SetPoint("TOPLEFT", 7, 0); b.bar:SetPoint("TOPRIGHT", -7, 0); b.bar:Hide()
+  b.gem = b:CreateTexture(nil, "ARTWORK", nil, 1); b.gem:SetTexture(MEDIA .. "losange"); b.gem:SetSize(11, 11); b.gem:SetPoint("CENTER", b, "TOP", 0, -1)
+  b.frame = b:CreateTexture(nil, "ARTWORK", nil, 1); b.frame:SetTexture(WHITE); b.frame:SetSize(28, 28)
+  b.frame:SetPoint("TOP", 0, n.pin and -14 or -8)
+  b.icon = b:CreateTexture(nil, "ARTWORK", nil, 2); b.icon:SetSize(26, 26); b.icon:SetTexture(n[3]); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   b.icon:SetPoint("CENTER", b.frame, "CENTER"); b.glow:SetPoint("CENTER", b.frame, "CENTER")
   b.label = text(b, "GameFontHighlight", 12, "medium"); b.label:SetWordWrap(false); b.label:SetText(n.pin and "" or n[2])
-  b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(18, slim and 13 or 15)
-  b.gem = false
-  if slim then
-    b.bar:SetPoint("BOTTOMLEFT", 8, 0); b.bar:SetPoint("BOTTOMRIGHT", -8, 0)
-    b.frame:SetPoint("LEFT", 6, 0)
-    b.label:SetPoint("LEFT", b.frame, "RIGHT", 6, 0); b.label:SetJustifyH("LEFT")
-    b.badge:SetPoint("CENTER", b.frame, "BOTTOMLEFT", 2, 4)
-  else
-    b.gem = b:CreateTexture(nil, "ARTWORK", nil, 1); b.gem:SetTexture(MEDIA .. "losange"); b.gem:SetSize(11, 11); b.gem:SetPoint("CENTER", b, "TOP", 0, -1)
-    b.bar:SetPoint("TOPLEFT", 7, 0); b.bar:SetPoint("TOPRIGHT", -7, 0)
-    b.frame:SetPoint("TOP", 0, n.pin and -14 or -8)
-    b.label:SetPoint("BOTTOM", 0, 5); b.label:SetJustifyH("CENTER")
-    b.badge:SetPoint("CENTER", b.frame, "TOPRIGHT", 3, -2) -- (par-dessus le coin de l'icône)
-  end
-  b.bar:Hide()
-  b.badge.box = roundRect(b.badge, "ARTWORK", 0, slim and 6 or 7)
-  b.badge.text = text(b.badge, "GameFontHighlightSmall", slim and 9 or 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
+  b.label:SetPoint("BOTTOM", 0, 5); b.label:SetJustifyH("CENTER")
+  b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(18, 15); b.badge:SetPoint("CENTER", b.frame, "TOPRIGHT", 3, -2)
+  b.badge.box = roundRect(b.badge, "ARTWORK", 0, 7)
+  b.badge.text = text(b.badge, "GameFontHighlightSmall", 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
   b.badge:Hide()
   b:SetScript("OnClick", function() ns:ShowHub(n[4] or n[1]) end)
   b:SetScript("OnEnter", function(self)
@@ -2300,15 +2316,25 @@ local function topButton(bar, n, slim)
     ns.TrAdd(GameTooltip, self.title, 1, 0.82, 0)
     local d = n.desc or NAV_DESC[n[1]]
     if d then ns.TrAdd(GameTooltip, d, 1, 1, 1, true) end
-    if hub.navGuild then
-      local okI, info = pcall(ns._GuildNavInfo or function() return {} end)
-      if okI and info[n[1]] then ns.TrAdd(GameTooltip, info[n[1]], 0.55, 0.9, 0.55, true) end
+    -- Les autres pages du même sujet : le titre de la page y mène
+    for i, v in ipairs(n.views or {}) do
+      if i > 1 then GameTooltip:AddLine("|T" .. v[3] .. ":16:16:0:0:64:64:5:59:5:59|t  " .. ns.Tr(v[2]), 0.78, 0.82, 0.88) end
     end
+    local okI, info = pcall((hub.navGuild and ns._GuildNavInfo or ns._PersoNavInfo) or function() return {} end)
+    if okI and info[n[1]] then ns.TrAdd(GameTooltip, info[n[1]], 0.55, 0.9, 0.55, true) end
     if n.pin then ns.TrAdd(GameTooltip, "Version " .. ns._Version(), 0.6, 0.6, 0.6) end
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function(self) self.hover = false; ns.StyleNavButton(self); if GameTooltip then GameTooltip:Hide() end end)
   return b
+end
+-- Ce que disent les compteurs du menu de « Mon personnage »
+function ns._PersoNavInfo()
+  local c = hub.pageCounts or {}
+  local function say(n, one, many) return n and (n .. " " .. (n > 1 and many or one)) or nil end
+  return { home = say(c.home, "pièce de tes sacs à équiper", "pièces de tes sacs à équiper"), talents = say(c.trainer, "sort à apprendre", "sorts à apprendre"),
+    upgrades = say(c.upgrades, "pièce portée hors des 5 meilleures", "pièces portées hors des 5 meilleures"), ah = say(c.ah, "amélioration en vente", "améliorations en vente"),
+    profs = say(c.shop, "fabrication dans ta liste de courses", "fabrications dans ta liste de courses") }
 end
 -- Menu d'un côté de la fenêtre (rebâti en passant de « Mon personnage » à la guilde, et quand une page est masquée ou
 -- réaffichée dans les réglages) ; ses boutons sont gardés
@@ -2318,26 +2344,24 @@ local function buildNav(f, guildMenu)
     for _, b in pairs(side.buttons) do b:Hide() end
     for _, l in ipairs(side.seps) do l:Hide() end
   end
-  local key = guildMenu and "guild" or "perso"
-  local side = bar.sides[key]
+  local side = bar.sides[guildMenu and "guild" or "perso"]
   f.navGuild, f.navButtons, f.navSeps = guildMenu and true or false, {}, {}
-  bar.rows, bar.gear, bar.slim = { {} }, false, not guildMenu
+  bar.row, bar.gear = {}, false
   local hidden = (ns.db and ns.db.hiddenPages) or {}
-  local row, gap = bar.rows[1], false
+  local row, gap = bar.row, false
   for _, n in ipairs(guildMenu and GUILD_NAV or NAV) do
     if n.sep then gap = #row > 0
-    elseif n.row then row, gap = {}, false; bar.rows[2] = row
     elseif not hidden[n[1]] and (guildMenu or hasPage(n[1])) then
       -- Un trait entre deux groupes, jamais deux de suite (toutes les pages d'un groupe masquées)
       if gap and not n.pin then
         local i = #f.navSeps + 1
         local l = side.seps[i]
-        if not l then l = bar:CreateTexture(nil, "ARTWORK"); l:SetTexture(WHITE); l:SetSize(1, guildMenu and 32 or 18); side.seps[i] = l end
+        if not l then l = bar:CreateTexture(nil, "ARTWORK"); l:SetTexture(WHITE); l:SetSize(1, 32); side.seps[i] = l end
         row[#row + 1] = { sep = l }; f.navSeps[i] = l; l:Show()
       end
       gap = false
       local b = side.buttons[n[1]]
-      if not b then b = topButton(bar, n, not guildMenu); side.buttons[n[1]] = b end
+      if not b then b = topButton(bar, n); side.buttons[n[1]] = b end
       b:Show()
       f.navButtons[n[1]] = b
       if n.pin then bar.gear = b else row[#row + 1] = { b = b } end
@@ -2346,43 +2370,39 @@ local function buildNav(f, guildMenu)
   ns._FitTopNav(bar)
   if hub == f then for _, b in pairs(f.navButtons) do ns.StyleNavButton(b) end end
 end
--- Largeurs d'une rangée : chaque entrée à la taille de son nom, la place qui reste partagée entre toutes (les deux
--- rangées de « Mon personnage » finissent ainsi au même endroit)
-local function fitRow(row, slim, y)
+ns._BuildNav = buildNav
+-- Largeurs : chaque entrée à la taille de son nom, la place qui reste partagée entre toutes
+function ns._FitTopNav(bar)
+  if bar.gear then bar.gear:ClearAllPoints(); bar.gear:SetPoint("BOTTOMRIGHT", -14, 0) end
   local GAP, need, n = 15, 0, 0
   local avail = W - 2 - 2 * 14 - 54
-  for _, o in ipairs(row) do
+  for _, o in ipairs(bar.row) do
     if o.b then
       local tw = o.b.label:GetStringWidth()
-      tw = (ns.isNum(tw) and tw > 0) and tw or 50
-      o.need = slim and math.ceil(tw) + 42 or math.max(46, math.ceil(tw) + 12)
+      o.need = math.max(46, math.ceil((ns.isNum(tw) and tw > 0) and tw or 50) + 12)
       need, n = need + o.need, n + 1
     else avail = avail - GAP end
   end
   if n == 0 then return end
-  local add = math.max(0, math.min(30, math.floor((avail - need) / n)))
+  local add = math.max(0, math.min(40, math.floor((avail - need) / n)))
   local k = need > avail and avail / need or 1
-  local extra = (k == 1 and add < 30) and avail - need - add * n or 0 -- (pixels qui restent : un de plus aux premières)
+  local extra = (k == 1 and add < 40) and avail - need - add * n or 0 -- (pixels qui restent : un de plus aux premières)
   local x = 14
-  for _, o in ipairs(row) do
+  for _, o in ipairs(bar.row) do
     local e = o.b or o.sep
     e:ClearAllPoints()
     if o.b then
       local w = math.floor(o.need * k) + add + (extra > 0 and 1 or 0)
       extra = extra - 1
-      e:SetWidth(w); e.label:SetWidth(slim and w - 36 or w - 2)
-      if slim then e:SetPoint("TOPLEFT", x, -y) else e:SetPoint("BOTTOMLEFT", x, 0) end
+      e:SetWidth(w); e.label:SetWidth(w - 2); e:SetPoint("BOTTOMLEFT", x, 0)
       x = x + w
     else
-      if slim then e:SetPoint("TOPLEFT", x + math.floor(GAP / 2), -y - 5) else e:SetPoint("BOTTOMLEFT", x + math.floor(GAP / 2), 12) end
+      e:SetPoint("BOTTOMLEFT", x + math.floor(GAP / 2), 12)
       x = x + GAP
     end
   end
 end
-function ns._FitTopNav(bar)
-  for i, row in ipairs(bar.rows) do fitRow(row, bar.slim, 1 + (i - 1) * (SLIM_H + 2)) end
-  if bar.gear then bar.gear:ClearAllPoints(); bar.gear:SetPoint("BOTTOMRIGHT", -14, 0) end
-end
+
 function ns._Version()
   return (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or (GetAddOnMetadata and GetAddOnMetadata(ADDON, "Version")) or ""
 end
@@ -2428,20 +2448,19 @@ function ns._Well(rel, l, t, r, b)
   end
   ns._PaintDecor()
 end
--- Entrée du menu : la page ouverte en languette claire (guilde) ou dans son cadre (« Mon personnage »), plus discrète au
--- survol
+-- Entrée du menu : la page ouverte en languette claire, plus discrète au survol
 function ns.StyleNavButton(b)
   local on
   if hub.page == "guild" and hub.navGuild then local n = ns._GuildEntry(ns._GuildPageKey()); on = n ~= nil and n[1] == b.key
   else on = (hub.navGuild and hub.page or ns._PersoPageKey()) == b.key end
   local s, a, t = skin(), accent(), ns._Tones()
   local lit = on or b.hover
-  if on then b.bg:SetColor(rgb((b.slim or hub.decor.stripOn) and t.strip or t.card)); b.edge:SetColor(rgb(s.border))
+  if on then b.bg:SetColor(rgb(hub.decor.stripOn and t.strip or t.card)); b.edge:SetColor(rgb(s.border))
   elseif b.hover then b.bg:SetColor(rgb(t.well)); b.edge:SetColor(rgb(s.border, 0.55)) end
   b.bg:SetShown(lit); b.edge:SetShown(lit)
   b.bar:SetVertexColor(rgb(a)); b.glow:SetVertexColor(a[1], a[2], a[3], on and 0.3 or 0.14)
   b.bar:SetShown(on); b.glow:SetShown(lit)
-  if b.gem then b.gem:SetVertexColor(rgb(a)); b.gem:SetShown(on) end
+  b.gem:SetVertexColor(rgb(a)); b.gem:SetShown(on)
   b.frame:SetVertexColor(rgb(on and a or s.border))
   b.icon:SetAlpha(lit and 1 or 0.82)
   b.label:SetTextColor(rgb(on and a or (b.hover and s.text or t.label)))
@@ -2506,12 +2525,12 @@ local function build()
   f.armoryReset = true
   f.showcase, f.gShowPage = false, 1 -- vitrine 3D de la guilde (cadre, page)
   f.gmap, f.gMapID = false, false -- carte de la guilde (cadre, carte affichée)
-  f.instTab, f.instBoss = "boss", false
+  f.instTab, f.instBoss, f.instReveal = "boss", false, false -- (instReveal : quête demandée par la recherche, à montrer)
   f.profSel, f.talTab, f.fontPending, f.fontsReady = false, nil, false, false
   f.profTab, f.costOpen, f.profSrc = false, false, false -- métiers : onglet, coûts dépliés, source des recettes
-  f.confortView = false -- page Confort (HubConfort.lua)
-  f.prepSel = false
+  f.settingsView, f.kept = false, false -- page Réglages (HubConfort.lua) ; cadre à zone de texte de la page affichée
   f.find = false -- mot cherché dans toute l'addon (Recherche.lua), quand la page affichée ne filtre rien elle-même
+  f.tmogQuery, f.tmogQuality = false, false -- page Transmogrification : recherche, qualité
   f.craftView, f.cbQuery, f.lineIcon = false, false, false -- page Métiers (HubMetiers.lua) : cadre, recherche, icône du titre
   f.craftViews, f.bankGrids = {}, {} -- page Métiers et quadrillage de banque : un cadre par côté de la fenêtre
   f.toolFirst, f.titleX = false, 0 -- premier bouton à gauche du titre (« ← Retour »), place de l'icône du titre
@@ -2618,14 +2637,7 @@ local function build()
   sp:SetScript("OnClick", function(self) ns:OpenSpecMenu(self) end)
   hd.spec, f.specButton = sp, sp
 
-  -- Boutons de droite : taille, thème, fermer
-  local function cycleSkin()
-    local cur = (ns.db.skin or "polar")
-    local idx = 1
-    for i, k in ipairs(SKIN_ORDER) do if k == cur then idx = i end end
-    ns.db.skin = SKIN_ORDER[idx % #SKIN_ORDER + 1]
-    ns:RebuildHub()
-  end
+  -- Boutons de droite : taille, fermer (le thème est dans les réglages)
   -- Jamais plus grand que l'écran (sinon le bas ou le côté de la fenêtre sort de l'écran)
   local function fit(v)
     local maxS = 1.5
@@ -2643,9 +2655,7 @@ local function build()
   end
   local close = makeButton(hd, "×", 30, 30, function() f:Hide() end, "ghost"); close:SetPoint("RIGHT", -14, 0)
   setFont(close.text, "regular", 20); allTexts[close.text] = { "regular", 20 }; close.tip = "Fermer (Échap)"
-  local theme = makeButton(hd, "Thème", 62, 30, cycleSkin, "ghost"); theme:SetPoint("RIGHT", close, "LEFT", -4, 0)
-  theme.tip = "Changer de thème : Nuit étoilée, Taverne, Émeraude, Graphite"
-  local plus = makeButton(hd, "+", 28, 30, function() setScale((ns.db.hubScale or 1) + 0.05) end, "ghost"); plus:SetPoint("RIGHT", theme, "LEFT", -6, 0)
+  local plus = makeButton(hd, "+", 28, 30, function() setScale((ns.db.hubScale or 1) + 0.05) end, "ghost"); plus:SetPoint("RIGHT", close, "LEFT", -10, 0)
   plus.tip = "Agrandir la fenêtre"
   f.scaleText = text(hd, "GameFontHighlightSmall", 11, "medium"); f.scaleText:SetWidth(42); f.scaleText:SetJustifyH("CENTER")
   f.scaleText:SetPoint("RIGHT", plus, "LEFT", 0, 0)
@@ -2657,7 +2667,7 @@ local function build()
   reset:SetScript("OnLeave", function() GameTooltip:Hide() end)
   local minus = makeButton(hd, "−", 28, 30, function() setScale((ns.db.hubScale or 1) - 0.05) end, "ghost"); minus:SetPoint("RIGHT", f.scaleText, "LEFT", 0, 0)
   minus.tip = "Réduire la fenêtre"
-  f.headerButtons = { close, theme, plus, minus }
+  f.headerButtons = { close, plus, minus }
 
   -- Recherche (objets du jeu, réglages, recettes de la guilde)
   local sb = CreateFrame("EditBox", "WFOHubSearch", hd)
@@ -2665,7 +2675,7 @@ local function build()
   sb:SetAutoFocus(false); sb:SetMaxLetters(60)
   setFont(sb, "regular", 13)
   sb:SetTextInsets(30, 96, 0, 0)
-  sb.focus = false
+  sb.focus, sb.wait = false, false
   sb.box = box(sb, "BACKGROUND", 8)
   sb.icon = sb:CreateTexture(nil, "ARTWORK"); sb.icon:SetTexture("Interface\\Common\\UI-Searchbox-Icon"); sb.icon:SetSize(14, 14); sb.icon:SetPoint("LEFT", 10, -1)
   sb.hint = text(sb, "GameFontHighlight", 12); sb.hint:SetPoint("LEFT", 32, 0); sb.hint:SetPoint("RIGHT", -10, 0)
@@ -2695,7 +2705,12 @@ local function build()
     searchTyped = searchTyped + 1
     local tok, q = searchTyped, self:GetText()
     if C_Timer and C_Timer.After then
-      C_Timer.After(0.18, function() if searchTyped == tok and f:IsShown() then onSearch(q) end end)
+      self.wait = true -- (page redessinée pendant cette pause : le texte tapé reste)
+      C_Timer.After(0.18, function()
+        if searchTyped ~= tok then return end
+        self.wait = false
+        if f:IsShown() then onSearch(q) end
+      end)
     else onSearch(q) end
   end)
   f.searchBox = sb
@@ -2722,6 +2737,32 @@ local function build()
   f.toolbar = CreateFrame("Frame", nil, body)
   f.toolbar:SetPoint("TOPLEFT", 0, 0); f.toolbar:SetPoint("TOPRIGHT", 0, 0); f.toolbar:SetHeight(30)
   f.toolButtons = {}
+  -- Page qui en a d'autres du même sujet (Améliorations, Donjons…) : son titre dans un cadre, avec une flèche ; un clic
+  -- montre les autres. Le fond est peint sur la page, sous le titre (placeTitle dans fitToolbar).
+  local tv = CreateFrame("Button", nil, body)
+  tv:SetPoint("TOPLEFT", 0, 2); tv:SetSize(200, 32); tv:Hide()
+  tv.box = box(body, "BACKGROUND", 8, tv)
+  tv.arrow = text(tv, "GameFontHighlightSmall", 9); tv.arrow:SetPoint("RIGHT", -13, -1); tv.arrow:SetText("▼")
+  tv.hover, tv.entry = false, false
+  function tv:Restyle()
+    local s = skin()
+    self.box:SetColors(self.hover and s.hover or s.row, self.hover and accent() or s.border)
+    self.arrow:SetTextColor(rgb(accent()))
+  end
+  tv:SetScript("OnEnter", function(self)
+    self.hover = true; self:Restyle()
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT", 0, -4); ns.TrAdd(GameTooltip, "Clic : les autres pages de « " .. self.entry[2] .. " »", 1, 1, 1); GameTooltip:Show()
+  end)
+  tv:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); GameTooltip:Hide() end)
+  tv:SetScript("OnClick", function(self)
+    GameTooltip:Hide()
+    local c, list = hub.pageCounts or {}, {}
+    for _, v in ipairs(self.entry.views) do
+      list[#list + 1] = { v[1], "|T" .. v[3] .. ":18:18:0:0:64:64:5:59:5:59|t  " .. ns.Tr(v[2]) .. (c[v[1]] and v[1] ~= self.entry[1] and ("   |cff8a94a6" .. c[v[1]] .. "|r") or "") }
+    end
+    openChoiceMenu(self, list, function(k) ns:ShowHub(k) end, ns._PersoView())
+  end)
+  f.titleViews = tv
 
   -- Tuiles de l'accueil
   f.cards = {}
@@ -2937,11 +2978,12 @@ local function updateBadges()
   if shop > 0 then counts[hub.navGuild and "g:shop" or "shop"] = shop end
   hub.pageCounts = counts
   for key, b in pairs(hub.navButtons) do
-    local c = counts[key]
+    local n = not hub.navGuild and ns._NavView(key)
+    local c = counts[n and n.badge or key]
     if c then
       b.badge.text:SetText(""); b.badge.text:SetText(c > 99 and "99+" or tostring(c))
       local tw = b.badge.text:GetStringWidth()
-      b.badge:SetWidth(math.max(b.slim and 14 or 17, math.ceil((ns.isNum(tw) and tw > 0) and tw or 14) + 8))
+      b.badge:SetWidth(math.max(17, math.ceil((ns.isNum(tw) and tw > 0) and tw or 14) + 8))
       b.badge:Show()
     else
       b.badge:Hide()
@@ -3041,6 +3083,16 @@ local function fitToolbar()
   local tt, tb, x0 = hub.pageTitle, hub.toolbar, hub.titleX or 0
   local y = -2
   if x0 == 0 then x0 = 2 end
+  -- Autres pages du même sujet : le titre dans son cadre (pas sur une fiche, qui a « ← Retour »)
+  local tv, entry = hub.titleViews, not hub.navGuild and not hub.toolFirst and hub.page ~= "settings" and ns._NavView(ns._PersoView()) or nil
+  if not (entry and entry.views) then entry = nil end
+  tv.entry = entry or false
+  tv:SetShown(entry ~= nil); tv.box:SetShown(entry ~= nil)
+  local frame = entry and 38 or 0 -- (marge à droite du titre, avec la flèche)
+  if entry then
+    x0 = x0 + 10
+    if hub.lineIcon and (hub.titleX or 0) > 0 then hub.lineIcon:ClearAllPoints(); hub.lineIcon:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 9, 0); x0 = 45 end
+  end
   if hub.toolFirst and shown[1] then
     local b = table.remove(shown, 1)
     b:ClearAllPoints(); b:SetPoint("LEFT", tb, "LEFT", 0, 0)
@@ -3060,7 +3112,7 @@ local function fitToolbar()
   local normal = function(b) return (b.style == "tab" and 22 or (b.style == "ghost" and 16 or 28)) + b.arrowW end
   local tight = function(b) return (b.style == "tab" and 12 or (b.style == "ghost" and 8 or 16)) + b.arrowW end
   -- Le titre garde sa place (320 au plus : le nom d'un donjon), les boutons ont le reste
-  local avail = BODY_W - x0 - math.min(320, num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160))) - 24
+  local avail = BODY_W - x0 - math.min(320, num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160))) - 24 - frame
   local pad, mul, scale = normal, 1, 1
   if total(pad, mul) > avail then
     pad, mul = tight, 0.5
@@ -3078,7 +3130,12 @@ local function fitToolbar()
     b:SetWidth(bw); b:ClearAllPoints(); b:SetPoint("LEFT", tb, "LEFT", x, 0)
     x = x + bw
   end
-  tt:SetWidth(math.max(140, BODY_W - x0 - w - (w > 0 and 16 or 0)))
+  local tw = math.max(140, BODY_W - x0 - w - (w > 0 and 16 or 0) - frame)
+  tt:SetWidth(tw)
+  if entry then
+    tv:SetWidth(x0 + math.min(tw, math.ceil(num(tt.GetUnboundedStringWidth and tt:GetUnboundedStringWidth(), num(tt:GetStringWidth(), 160)))) + frame)
+    tv:Restyle()
+  end
 end
 
 local function placeList(top)
@@ -3174,187 +3231,6 @@ local ATT_ICONS = { mc = "Interface\\Icons\\Spell_Fire_Fire", bwl = "Interface\\
 local STEP_ICONS = { done = "Interface\\RaidFrame\\ReadyCheck-Ready", log = "Interface\\GossipFrame\\ActiveQuestIcon",
   todo = "Interface\\GossipFrame\\AvailableQuestIcon" }
 local function attIcon(a) return ATT_ICONS[a.key] or (a.items and itemIcon(a.items[1])) or "Interface\\Icons\\INV_Misc_Key_03" end
-
-PAGE_FUNCS.settings = function()
-  -- Chaque partie a ses réglages : ceux de la guilde depuis l'espace guilde, ceux du personnage depuis
-  -- « Mon personnage » ; utilisation, langue, thème et envoi des erreurs valent pour toute l'addon (des deux côtés)
-  local onGuild = guildSide()
-  local both = not guildOnly() and PAGE_FUNCS.guild and PAGE_FUNCS.home
-  hub.pageTitle:SetText(both and (onGuild and "Réglages · Guilde" or "Réglages · Mon personnage") or "Réglages")
-  -- Les pages du menu et l'aide dans la colonne de droite
-  local col = 2
-  placeList(LIST_TOP - 10) -- (un peu d'air entre le sous-titre et la colonne)
-  hub.pageSub:SetText(both and (onGuild
-      and "Réglages de l'espace guilde. Ceux de ton personnage : clic droit sur le bouton « Mon personnage » de la minimap."
-      or "Réglages de ton personnage. Ceux de la guilde : clic droit sur le bouton « Guilde » de la minimap.")
-    or "Clic sur une ligne pour activer ou couper. La recherche en haut filtre les réglages.")
-  clearToolbar()
-  local themes = {}
-  for i, key in ipairs(SKIN_ORDER) do themes[i] = { key, SKINS[key].label } end
-  ns._ToolCheck(1, "Couleur de classe", ns.db.accent == "class", function()
-    -- (« x and nil or y » renvoie toujours y : le bouton ne se désactivait jamais)
-    if ns.db.accent == "class" then ns.db.accent = nil else ns.db.accent = "class" end
-    ns:RebuildHub()
-  end)
-  ns._ToolChoice(2, "Thème", themes, ns.db.skin or "polar", function(v) ns.db.skin = v; ns:RebuildHub() end)
-  local q = ns.Fold(hub.query)
-  -- Modules : « Mon personnage » et « Guilde », chacun activé ou coupé (au moins un des deux) ; un module coupé ne se
-  -- lance pas du tout (Modules.lua). Choix enregistré tout de suite, appliqué au rechargement de l'interface.
-  local usageRows = {}
-  if q == "" or ns.Fold("modules mon personnage guilde"):find(q, 1, true) then
-    local saved = ns.db.usageMode
-    if saved ~= "gear" and saved ~= "guild" then saved = "all" end
-    local running = ns:UsageMode()
-    local MODULES = {
-      { key = "perso", title = "Mon personnage", icon = "Interface\\Icons\\INV_Chest_Plate06", on = saved ~= "guild", was = running ~= "guild",
-        desc = "Équipement, améliorations, talents, donjons, métiers, hôtel des ventes, sacs, infobulles et alertes." },
-      { key = "guild", title = "Guilde", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", on = saved ~= "gear", was = running ~= "gear",
-        desc = "Espace guilde : membres, vitrine, carte, sorties, artisans, banque de guilde, et ce qui se partage entre membres." },
-    }
-    for i, m in ipairs(MODULES) do
-      local other = MODULES[3 - i]
-      local note = (m.on ~= m.was) and "  |cffffd100(au prochain rechargement de l'interface)|r" or ""
-      usageRows[#usageRows + 1] = { key = "module:" .. m.key, title = m.title, quality = 1, icon = m.icon, toggle = m.on,
-        sub = m.desc .. note,
-        onClick = function()
-          if m.on and not other.on then
-            ns.Print("Il faut garder au moins un module : active « " .. other.title .. " » avant de couper « " .. m.title .. " ».")
-            return
-          end
-          local perso, guild = MODULES[1].on, MODULES[2].on
-          if m.key == "perso" then perso = not perso else guild = not guild end
-          ns:SetUsageMode((perso and guild) and "all" or (perso and "gear") or "guild")
-          ns:ShowHub("settings")
-        end }
-    end
-  end
-  -- Langue : automatique (celle du jeu), français ou anglais ; s'applique au rechargement
-  local langRows = {}
-  local langChoice = ns.LanguageChoice and ns:LanguageChoice() or "auto"
-  for _, c in ipairs(ns.LANGUAGE_CHOICES or {}) do
-    if q == "" or ns.Fold("Langue language " .. c.label):find(q, 1, true) then
-      local cur = langChoice == c.key
-      local sub = c.desc
-      if c.key == "auto" then sub = sub .. " |cff9a9a9a(ton jeu : " .. (ns.ClientLanguage() == "fr" and "français" or "anglais") .. ")|r" end
-      langRows[#langRows + 1] = { key = "lang:" .. c.key, title = c.label, quality = 1,
-        icon = "Interface\\Icons\\INV_Scroll_03",
-        sub = sub .. (cur and "  |cff4dff66(choix actuel)|r" or ""), toggle = cur,
-        onClick = function() if not cur then ns:SetLanguageChoice(c.key); ns:ShowHub("settings") end end }
-    end
-  end
-
-  local labels, descs, used = {}, {}, {}
-  for _, def in ipairs(ns.OPTION_LABELS or {}) do labels[def[1]] = def[2]; descs[def[1]] = def[3] end
-  local list = {}
-  if #usageRows > 0 then
-    list[#list + 1] = { header = "Modules" }
-    for _, r in ipairs(usageRows) do list[#list + 1] = r end
-  end
-  if #langRows > 0 then
-    list[#list + 1] = { header = "Langue" }
-    for _, r in ipairs(langRows) do list[#list + 1] = r end
-  end
-  local function section(title, keys)
-    local rows = {}
-    for _, k in ipairs(keys) do
-      local label = labels[k]
-      if label then
-        used[k] = true
-        if ns.Matches(label, q) then
-          rows[#rows + 1] = { key = "opt:" .. k, title = label, quality = 1, icon = OPTION_ICONS[k] or "Interface\\Icons\\INV_Misc_Gear_01",
-            sub = descs[k], toggle = ns.opts[k] and true or false,
-            onClick = function() ns.opts[k] = not ns.opts[k]; if ns.OptionsChanged then ns.OptionsChanged() end; ns:ShowHub("settings") end }
-        end
-      end
-    end
-    if #rows > 0 then
-      list[#list + 1] = { header = title }
-      for _, r in ipairs(rows) do list[#list + 1] = r end
-    end
-  end
-  -- Pages du menu de cette partie : chacun garde seulement celles qui lui servent
-  local function pageSection(nav, skip)
-    local pageRows = {}
-    local function add(key, name, icon, sub)
-      if key and not skip[key] and ns.Matches(name, q) then
-        local hiddenNow = ns.db.hiddenPages and ns.db.hiddenPages[key]
-        pageRows[#pageRows + 1] = { col = col, key = "page:" .. key, title = name, quality = 1, icon = icon, toggle = not hiddenNow,
-          sub = sub,
-          onClick = function()
-            ns.db.hiddenPages = ns.db.hiddenPages or {}
-            ns.db.hiddenPages[key] = not ns.db.hiddenPages[key] or nil
-            buildNav(hub, hub.navGuild)
-            ns:RebuildHub(); ns:ShowHub("settings")
-          end }
-      end
-    end
-    for _, n in ipairs(nav) do
-      if n[1] then add(n[1], n.title or n[2], n[3], n.desc or NAV_DESC[n[1]] or "Afficher cette page dans le menu") end
-    end
-    if #pageRows > 0 then
-      list[#list + 1] = { header = "Pages du menu", col = col }
-      for _, r in ipairs(pageRows) do list[#list + 1] = r end
-    end
-  end
-  local function helpSection(help)
-    local helpRows = {}
-    for _, h in ipairs(help) do
-      if ns.Matches(h[1], q) or ns.Matches(h[2], q) then
-        helpRows[#helpRows + 1] = { col = col, title = h[1], quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark", sub = h[2], tip = h[2], onClick = h[3] }
-      end
-    end
-    if #helpRows > 0 then
-      list[#list + 1] = { header = "Aide", col = col }
-      for _, r in ipairs(helpRows) do list[#list + 1] = r end
-    end
-  end
-  local CREATOR = { "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal" }
-  local VERSION = { "Version " .. ns._Version(), "Clic : les nouveautés de cette version", function() if ns.ShowUpdateNotes then ns:ShowUpdateNotes() end end }
-  if onGuild then
-    -- Espace guilde : uniquement ce qui sert à la guilde
-    section("Guilde", GUILD_OPTIONS)
-    section("Toute l'addon", COMMON_OPTIONS)
-    pageSection(GUILD_NAV, { settings = true, ["g:overview"] = true })
-    helpSection({
-      { "Bouton « Guilde » de la minimap", "Tabard : espace guilde · clic droit : ces réglages · glisser : déplacer" },
-      { "Disponibilités", "Dispos : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand" },
-      { "Partage", "Fiches, recettes, disponibilités et banque de guilde passent par le canal caché de la guilde, entre membres qui ont l'addon" },
-      { "Commandes", "/wfo guilde : l'espace guilde · /wfo aide : toutes les commandes" },
-      VERSION, CREATOR,
-    })
-    return showRows(list)
-  end
-  -- Mon personnage : pas d'options de la guilde (annonce des temps de recharge seulement si la partie Guilde ne tourne pas)
-  local guildKeys = {}
-  for _, k in ipairs(GUILD_OPTIONS) do guildKeys[k] = true; used[k] = true end
-  for _, k in ipairs(COMMON_OPTIONS) do used[k] = true end
-  for _, sec in ipairs(OPTION_SECTIONS) do
-    local keys = {}
-    for _, k in ipairs(sec[2]) do
-      if not guildKeys[k] or (k == "cdAlert" and not PAGE_FUNCS.guild) then keys[#keys + 1] = k end
-      used[k] = true
-    end
-    section(sec[1], keys)
-  end
-  -- Options ajoutées plus tard dans Options.lua sans section : « Autres »
-  local rest = {}
-  for _, def in ipairs(ns.OPTION_LABELS or {}) do if not used[def[1]] then rest[#rest + 1] = def[1] end end
-  section("Autres", rest)
-  section("Toute l'addon", COMMON_OPTIONS)
-  pageSection(NAV, { home = true, settings = true })
-  helpSection({
-    { "Bouton « Mon personnage » de la minimap", "Clic : ton personnage · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : ces réglages · glisser : déplacer" },
-    { "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet" },
-    { "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer" },
-    { "Commandes", "/wfo aide : toutes les commandes" },
-    { "Sources des données", "Objets, ensembles, enchantements : fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "")
-      .. " · expertise : préréglages WoWSims Forever" .. " (2026-12-08)" },
-    { "Classement des objets", "en tête de chaque emplacement, l'objet mis en premier par le plus grand nombre des 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear) ; variantes que les guides ne traitent pas : set simulé par WoWSims Forever ; ensuite, poids de stats" },
-    { "Transmogrification", "sets d'objets de la base de l'addon (fichiers du jeu, WoWSims Forever), car la garde-robe de Forever ne montre que les apparences déjà collectées (interface de Blizzard) ; nom des sets et apparences collectées : le jeu ; règle du matériau (même type d'armure que la pièce portée à l'emplacement) : method.gg, warcrafttavern.com" },
-    VERSION, CREATOR,
-  })
-  showRows(list, "Aucun réglage ne correspond.")
-end
 
 -- Guilde
 ---------------------------------------------------------------------------
@@ -3777,11 +3653,12 @@ function ns:ShowHub(page)
   -- Même page (déplier une ligne, cocher un filtre…) : la liste garde sa position de défilement
   local keepScroll = (page == nil or page == hub.page) and hub.scroll and hub.scroll.GetVerticalScroll and hub.scroll:GetVerticalScroll() or 0
   if page == "progress" then page = "home" end -- (ancienne page Progression, réunie au tableau de bord)
+  if page == "confort" then page = "settings:perso" end -- (ancienne page Confort, réunie aux réglages)
   -- Autre page : recherche, choix et défilement repartent de zéro ; en quittant Améliorations, plus de filtre d'emplacement
   if page and page ~= hub.page then
-    searchTyped = searchTyped + 1
+    searchTyped = searchTyped + 1; hub.searchBox.wait = false
     if hub.page == "upgrades" then hub.filterSlot = false end
-    hub.query = nil; hub.cbQuery = false; hub.selKey = false; hub.armoryReset = true; resetScroll(); keepScroll = 0
+    hub.query = nil; hub.cbQuery, hub.tmogQuery = false, false; hub.selKey = false; hub.armoryReset = true; resetScroll(); keepScroll = 0
     hub.find = false; if ns._FindHide then ns._FindHide() end
   end
   if not hub:IsShown() then hub.armoryReset = true end
@@ -3839,8 +3716,11 @@ function ns:ShowHub(page)
   ns._Well(false)
   if hub.talGrid then hub.talGrid:Hide() end
   if hub.instView then hub.instView:Hide() end
-  if hub.craftView then hub.craftView:Hide(); ns._CraftTitle(false) end
-  if hub.confortView then hub.confortView:Hide() end
+  -- Cadres qui ont une zone de texte (Métiers, Réglages) : laissés affichés pendant que leur page se redessine. Cacher
+  -- une zone de texte lui retire le clavier, et la lettre suivante partait dans les raccourcis du jeu. La page qui s'en
+  -- sert les garde (hub.kept) ; les autres les cachent une fois dessinées.
+  hub.kept = false
+  if hub.craftView then ns._CraftTitle(false) end
   if slotMenu then slotMenu:Hide() end
   if ns._CloseChoiceMenu then ns._CloseChoiceMenu() end
   if ns._specMenu then ns._specMenu:Hide() end
@@ -3864,7 +3744,7 @@ function ns:ShowHub(page)
   -- Recherche de l'en-tête : texte de la page et invite adaptée
   local sb = hub.searchBox
   local typed = hub.query or hub.find or ""
-  if sb:GetText() ~= typed then sb:SetText(typed) end
+  if sb:GetText() ~= typed and not sb.wait then sb:SetText(typed) end
   sb.hint:SetText((ns._FindOwn and not ns._FindOwn() and SEARCH_HINTS.all) or ((hub.page == "guild" and hub.gtab == "bank") and SEARCH_HINTS.guildBank)
     or ((searchTarget() == "guild" and hub.gtab ~= "crafts") and SEARCH_HINTS.members)
     or SEARCH_HINTS[searchTarget()] or SEARCH_HINTS.lookup)
@@ -3881,6 +3761,9 @@ function ns:ShowHub(page)
     hub.detail:Hide(); placeList(LIST_TOP)
     ok, err = pcall(PAGE_FUNCS[hub.page])
   end
+  if not ok then hub.kept = false end
+  for _, v in pairs(hub.craftViews) do if v ~= hub.kept then v:Hide() end end
+  if hub.settingsView and hub.settingsView ~= hub.kept then hub.settingsView:Hide() end
   if not ok then
     if ns.LogError then pcall(ns.LogError, ns, err) end
     showText("Cette page n'a pas pu s'afficher. Tape /reload ; si ça recommence, tape /wfo erreurs et envoie le message.\n\n|cff808080" .. tostring(err) .. "|r")
@@ -4091,8 +3974,6 @@ do
   GET.WEAPON_LOC_NAMES = function() return WEAPON_LOC_NAMES end; SET.WEAPON_LOC_NAMES = function(v) WEAPON_LOC_NAMES = v end
   GET.DETAIL_PAGES = function() return DETAIL_PAGES end; SET.DETAIL_PAGES = function(v) DETAIL_PAGES = v end
   GET.SEARCH_HINTS = function() return SEARCH_HINTS end; SET.SEARCH_HINTS = function(v) SEARCH_HINTS = v end
-  GET.OPTION_SECTIONS = function() return OPTION_SECTIONS end; SET.OPTION_SECTIONS = function(v) OPTION_SECTIONS = v end
-  GET.OPTION_ICONS = function() return OPTION_ICONS end; SET.OPTION_ICONS = function(v) OPTION_ICONS = v end
   GET.SKINS = function() return SKINS end; SET.SKINS = function(v) SKINS = v end
   GET.slotMenu = function() return slotMenu end; SET.slotMenu = function(v) slotMenu = v end
   GET.SKIN_ORDER = function() return SKIN_ORDER end; SET.SKIN_ORDER = function(v) SKIN_ORDER = v end

@@ -282,7 +282,7 @@ local function OnTooltipItem(tooltip)
       end
     end
   end
-  -- Aides de la page Confort (désenchantement, qui connaît la recette) : voir ConfortInfobulles.lua
+  -- Aides de jeu (désenchantement, qui connaît la recette) : voir ConfortInfobulles.lua
   if ns.db and not isCompareTip(tooltip) then
     for _, fn in ipairs(ns.TOOLTIP_EXTRA or {}) do pcall(fn, tooltip, id, link, head) end
   end

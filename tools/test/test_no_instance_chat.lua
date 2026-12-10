@@ -18,7 +18,7 @@ check("en entrant dans " .. tostring(ns.ZoneName(zid)) .. " : rien dans la discu
 
 -- Réglage retiré (et effacé des sauvegardes)
 local listed = false
-for _, def in ipairs(ns.OPTION_LABELS or {}) do if def[1] == "instanceSummary" then listed = true end end
+for _, g in ipairs(ns.CONFORT_ROWS) do for _, r in ipairs(g.rows) do if r.key == "instanceSummary" or r.opt == "instanceSummary" then listed = true end end end
 check("réglage « Résumé en entrant en donjon » retiré", not listed and ns.DEFAULT_OPTS.instanceSummary == nil and ns.opts.instanceSummary == nil)
 
 -- Sur demande (/wfo donjon sans la fenêtre du donjon) : toujours possible

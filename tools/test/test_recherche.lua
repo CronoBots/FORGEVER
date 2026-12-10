@@ -1,4 +1,4 @@
--- Recherche unique : page, donjon, boss, objet, recette, quête, réglage, confort et membre de la guilde depuis la barre de
+-- Recherche unique : page, donjon, boss, objet, recette, quête, réglage, set et membre de la guilde depuis la barre de
 -- l'en-tête ; le plus proche d'abord, Entrée l'ouvre, flèches, Échap ; une page qui filtre elle-même continue de filtrer
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
@@ -38,8 +38,9 @@ kindTest(ns.IsRaidInstance(zid) and "Raid" or "Donjon", ns.InstanceName(zid), fu
 local qz, quest
 for z in pairs(ns:InstanceIndex()) do for _, x in ipairs(ns:InstanceQuests(z)) do if #x.name > 12 and (not quest or x.name < quest.name) then qz, quest = z, x end end end
 kindTest("Quête", quest.name, function(x) return hub.page == "instances" and hub.instTab == "quests" and x.name == quest.name and tonumber(hub.instQuest) ~= nil, hub.instQuest end)
-kindTest("Réglage", "réparer", function() return hub.page == "settings" and hub.side == "perso" and #hub.query > 4 and sb._text == hub.query, tostring(hub.page) .. " " .. tostring(hub.query) end)
-kindTest("Confort", "butin rapide", function() return hub.page == "confort" and #(hub.query or "") > 3, hub.query end)
+kindTest("Réglage", "réparer", function(x) return hub.page == "settings" and hub.side == "perso" and ns._ConfortPage.focus ~= false and x.name:find("épar") ~= nil, tostring(hub.page) .. " " .. tostring(ns._ConfortPage.focus) end)
+kindTest("Réglage", "butin rapide", function() return hub.page == "settings" and ns._ConfortPage.cat == "butin", ns._ConfortPage.cat end)
+kindTest("Transmo", "ensemble corrompu en cuir", function() return hub.page == "transmog" and hub.tmogSel == "name:Wicked Leather:2", tostring(hub.tmogSel) end)
 ns:ShowHub("home")
 local crown; for id, en in pairs(ns.ITEMS_NAME) do if en:find("Crown") and ns.DBItem(id) and ns:CanWear(ns.DBItem(id)) and (not crown or en < crown) then crown = en end end
 kindTest("Objet", crown, function(x) return hub.page == "lookup" and hub.selKey == "i" .. x.id and hub.detailShown, tostring(hub.selKey) end)

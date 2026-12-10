@@ -266,39 +266,40 @@ open = false; p = ns:PvPInfo()
 check("repliée ensuite : honneur et marque toujours lus", p.honor == 4200 and #p.currencies == 2)
 
 ---------------------------------------------------------------------------
--- 9) Panneau Échap > Options, client anglais, modèles du jeu avec leur propre texte
+-- 9) Échap > Options, réglages en anglais, modèles du jeu avec leur propre texte
 ---------------------------------------------------------------------------
 EVENT_FRAMES, WFO_DB, TIMERS = {}, { lang = "en", langV2 = true }, {}
 local en = LoadAddon("FORGEVER")
-local oCF, made, scrolls = CreateFrame, 0, {}
+local oCF, made = CreateFrame, 0
 CreateFrame = function(kind, name, parent, template)
   local f = oCF(kind, name, parent, template)
-  if template == "UICheckButtonTemplate" then made = made + 1; f.Text = MockFrame.new() end
+  if template == "UIPanelButtonTemplate" then made = made + 1 end
   if template == "BasicFrameTemplateWithInset" then f.TitleText = MockFrame.new() end
-  if kind == "ScrollFrame" then scrolls[#scrolls + 1] = f; f.SetScrollChild = function(s, c) s.child = c end end
-  if parent then rawset(f, "_parent", parent) end
-  f.SetSize = function(s, w, h) rawset(s, "_w", w); rawset(s, "_h", h) end
-  f.SetPoint = function(s, ...) rawset(s, "_pt", { ... }) end
   return f
 end
 FireEvent("ADDON_LOADED", "FORGEVER")
-made, scrolls = 0, {}
+made = 0
 en:InitOptions()
 check("panneau d'options : rien de créé à la connexion", made == 0 and not en.optionsPanel._shown)
-en.opts.tooltip, en.opts.lootSound = true, false
 en.optionsPanel:Show()
-local n, french, low = 0, 0, 0
-for _, def in ipairs(en.OPTION_LABELS) do
-  local cb = en.optionsPanel.checks[def[1]]
-  n = n + (cb and 1 or 0)
-  if not cb or cb.Text._text ~= en.Tr(def[2]) or cb.Text._text:find("[\195\197]") then french = french + 1; print("  ", def[1], cb and cb.Text._text) end
-  if cb and (cb._parent ~= scrolls[1].child or -cb._pt[3] + 26 > scrolls[1].child._h) then low = low + 1 end
+check("ouvert : un bouton vers les réglages", made == 1)
+en.optionsPanel:Hide(); en.optionsPanel:Show()
+check("rouvert : rien de créé deux fois", made == 1)
+-- Tous les réglages des deux côtés, en anglais : aucun texte resté en français
+local n, french = 0, 0
+for _, side in ipairs({ "perso", "guild" }) do
+  en:ShowHub("settings:" .. side)
+  en._EachSetting(function(r, c)
+    n = n + 1
+    local texts = { r.label, r.desc or "", r.tip or "", c.label, c.desc }
+    for _, o in ipairs(r.kind == "choice" and r.key ~= "lang" and r.options or {}) do texts[#texts + 1] = o[2] end
+    for _, t in ipairs(texts) do
+      local e = en.Tr(t)
+      if t ~= "" and r.key ~= "help:creator" and (" " .. e:lower() .. " "):find("[\195\197]") or (" " .. e:lower() .. " "):find("[ '](les?|des|une|dans|avec|pour|ton|tes) ") then french = french + 1; print("  ", r.key, e) end
+    end
+  end)
 end
-check("toutes les options sont là (" .. n .. "), en anglais", n == #en.OPTION_LABELS and n >= 30 and french == 0)
-check("toutes atteignables dans la liste défilante", low == 0)
-check("cases cochées selon les réglages", en.optionsPanel.checks.tooltip._checked == true and en.optionsPanel.checks.lootSound._checked == false)
-en.opts.lootSound = true; en.optionsPanel:Hide(); en.optionsPanel:Show()
-check("rouvert : cases à jour, pas créées deux fois", en.optionsPanel.checks.lootSound._checked == true and made == n)
+check("tous les réglages (" .. n .. ") en anglais", n >= 100 and french == 0, french)
 en:ShowGuide("quest")
 check("titre du Guide en anglais : « " .. tostring(WFOGuideFrame.TitleText._text) .. " »", WFOGuideFrame.TitleText._text:find("^Guide des") == nil)
 CreateFrame = oCF

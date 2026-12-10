@@ -1,5 +1,5 @@
--- Menu de « Mon personnage » (demandé le 10/12/2026 : beaucoup trop de sous-menus, un menu principal plus chargé ; puis un
--- menu en haut, comme la guilde) : une entrée par page, aucun onglet, deux rangées sous la bannière, la roue à droite.
+-- Menu de « Mon personnage » (demandé le 10/12/2026 : « réduire le nombre de boutons et tout faire professionnellement ») :
+-- une rangée, une entrée par sujet, la roue à droite ; les pages d'un même sujet s'ouvrent depuis le titre de la page.
 dofile("tools/test/wowmock.lua")
 MockFrame.SetWidth = function(self, w) rawset(self, "_w", w) end
 MockFrame.SetPoint = function(self, ...) rawset(self, "_lastPoint", { ... }) end
@@ -26,48 +26,73 @@ local function lit()
   table.sort(t)
   return table.concat(t, " ")
 end
--- Une rangée du menu : ses noms, « | » entre deux groupes ; sa largeur
-local function row(i)
+-- La rangée du menu : ses noms, « | » entre deux groupes ; sa largeur
+local function row()
   local t, w = {}, 0
-  for _, o in ipairs(hub.topNav.rows[i] or {}) do
+  for _, o in ipairs(hub.topNav.row) do
     t[#t + 1] = o.sep and "|" or clean(o.b.label._text)
     w = w + (o.sep and 15 or rawget(o.b, "_w"))
   end
   return table.concat(t, " "), w
 end
+-- Autres pages du sujet, proposées par le titre
+local function views()
+  local t = {}
+  hub.titleViews._scripts.OnClick(hub.titleViews)
+  for _, b in ipairs(WFOChoiceMenu.items) do if b._shown then t[#t + 1] = strtrim((clean(b.t._text):gsub("|T.-|t", ""):gsub("%d+$", ""))) end end
+  WFOChoiceMenu:Hide()
+  return table.concat(t, " | ")
+end
 
--- 1) Le menu : toutes les pages, et la place pour elles
-local KEYS = { "home", "gear", "transmog", "talents", "trainer", "upgrades", "wish", "upcoming", "lookup", "bags", "ah", "instances", "prep",
-  "saves", "attune", "pvp", "profs", "learn", "cost", "shop", "chars", "confort", "settings" }
+-- 1) Le menu : onze sujets et la roue, sur une seule rangée
+local KEYS = { "home", "gear", "transmog", "talents", "upgrades", "bags", "ah", "instances", "pvp", "profs", "chars", "settings" }
 local missing = {}
 for _, k in ipairs(KEYS) do if not hub.navButtons[k] then missing[#missing + 1] = k end end
-check("une entrée par page, sans sous-menu", #missing == 0 and entries() == #KEYS, entries() .. " " .. table.concat(missing, " "))
+check("onze entrées et la roue", #missing == 0 and entries() == #KEYS, entries() .. " " .. table.concat(missing, " "))
 check("plus de barre d'onglets, plus de menu à gauche", rawget(hub, "groupTabs") == nil and rawget(hub, "nav") == nil and rawget(hub, "topNav") ~= nil)
-local r1, w1 = row(1)
-local r2, w2 = row(2)
-check("première rangée : toi, puis tes objets", r1 == "Accueil Équipement Transmo Talents Sorts | Améliorations Souhaits À venir Objets Sacs HV", r1)
-check("seconde rangée : sorties, métiers, compte", r2 == "Donjons Préparer Raids faits Accès JcJ | Recettes À apprendre Coûts Courses | Persos Confort", r2)
-check("deux rangées, pas plus, entre le bord et la roue", #hub.topNav.rows == 2 and w1 <= 1036 and w2 <= 1036 and #hub.navSeps == 3, w1 .. " / " .. w2)
+local r1, w1 = row()
+local ALL = "Accueil Équipement Transmo Talents | Améliorations Sacs HV | Donjons JcJ Métiers | Persos"
+check("une rangée : toi, tes objets, tes sorties et métiers, tes personnages", r1 == ALL, r1)
+check("elle tient entre le bord et la roue", w1 <= 1200 - 2 - 2 * 14 - 54 and #hub.navSeps == 3, w1)
 check("la roue des réglages à droite, sans nom", hub.navButtons.settings.pinned and hub.topNav.gear == hub.navButtons.settings
   and clean(hub.navButtons.settings.label._text) == "" and not hub.navButtons.home.pinned)
-check("les deux rangées tiennent dans la barre", hub.navButtons.home.navRowH == 28 and rawget(hub.navButtons.shop, "_lastPoint")[3] == -31
-  and ns.HubEnv.BODY_W == 1080, rawget(hub.navButtons.shop, "_lastPoint")[3])
 
 -- 2) Chaque entrée : un clic ouvre sa page, elle seule s'allume, et le titre dit la même chose
 local TITLES = { home = "Tableau de bord", gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",
   upgrades = "Améliorations", wish = "Liste de souhaits", upcoming = "Objets à venir", lookup = "Tous les objets", bags = "Sacs et banque",
-  ah = "Hôtel des ventes", instances = "Donjons et raids", attune = "Harmonisations", pvp = "JcJ", learn = "Recettes à apprendre",
-  cost = "Coûts de fabrication", shop = "Liste de courses", chars = "Mes personnages", confort = "Confort", settings = "Réglages" }
-for _, k in ipairs(KEYS) do
-  hub.navButtons[k]._scripts.OnClick(hub.navButtons[k], "LeftButton"); RunTimers()
+  ah = "Hôtel des ventes", instances = "Donjons et raids", saves = "Raids de la semaine", attune = "Harmonisations", pvp = "JcJ", learn = "Recettes à apprendre",
+  cost = "Coûts de fabrication", shop = "Liste de courses", chars = "Mes personnages", settings = "Réglages" }
+local function good(k, entry)
   local title = clean(hub.pageTitle._text)
-  check(k .. " : sa page, son entrée allumée", lit() == k and (not TITLES[k] or title:find(TITLES[k], 1, true) == 1)
+  check(k .. " : sa page, son entrée allumée", lit() == entry and (not TITLES[k] or title:find(TITLES[k], 1, true) == 1)
     and not clean(hub.free._text):find("pas pu s'afficher", 1, true), title)
   -- Quatre boutons au plus, sur la ligne du titre (les choix sont dans des listes)
   local n = 0
   for _, b in ipairs(hub.toolButtons) do if b:IsShown() then n = n + 1 end end
   check(k .. " : 4 boutons au plus", n <= 4, n)
 end
+for _, k in ipairs(KEYS) do
+  hub.navButtons[k]._scripts.OnClick(hub.navButtons[k], "LeftButton"); RunTimers()
+  good(k, k)
+end
+
+-- 2 bis) Le titre d'une page qui en a d'autres : un clic les propose, un choix l'ouvre
+local VIEWS = {
+  talents = { "talents", "trainer", list = "Talents | Sorts à apprendre" },
+  upgrades = { "upgrades", "wish", "upcoming", "lookup", list = "Améliorations | Liste de souhaits | Objets à venir | Tous les objets" },
+  instances = { "instances", "saves", "attune", list = "Donjons et raids | Raids de la semaine | Harmonisations" },
+  profs = { "recipes", "learn", "cost", "shop", list = "Recettes | Recettes à apprendre | Coûts de fabrication | Liste de courses" } }
+for entry, v in pairs(VIEWS) do
+  hub.navButtons[entry]._scripts.OnClick(hub.navButtons[entry], "LeftButton"); RunTimers()
+  check(entry .. " : le titre propose les autres pages", hub.titleViews:IsShown() and views() == v.list, views())
+  for _, k in ipairs(v) do ns:ShowHub(k); RunTimers(); good(k, entry); check(k .. " : titre à flèche", hub.titleViews:IsShown()) end
+end
+for _, k in ipairs({ "home", "gear", "transmog", "bags", "ah", "pvp", "chars", "settings" }) do
+  ns:ShowHub(k); check(k .. " : une seule page, titre simple", not hub.titleViews:IsShown())
+end
+ns:ShowHub("instances"); hub.instSel = 1584; ns:ShowHub("instances")
+check("fiche d'un donjon : « ← Retour », titre simple", hub.toolFirst and not hub.titleViews:IsShown())
+hub.instSel = false
 
 -- 3) Anciennes adresses (commandes, liens) : toujours bonnes
 ns:ShowHub("progress")
@@ -75,49 +100,60 @@ check("« Progression » : le tableau de bord, avec l'évolution", hub.page == "
 ns:ShowHub("recipes")
 check("« recettes »", hub.page == "profs" and (hub.profTab or "book") == "book" and lit() == "profs")
 ns:ShowHub("shop")
-check("« Liste de courses »", hub.page == "profs" and hub.profTab == "list" and lit() == "shop")
+check("« Liste de courses »", hub.page == "profs" and hub.profTab == "list" and lit() == "profs")
 hub.profTab = "unknown"; ns:ShowHub("profs")
 check("ancienne vue des métiers inconnue : les recettes", lit() == "profs" and hub.craftView.mid:IsShown())
+ns:ShowHub("confort")
+check("« Confort » : dans les réglages", hub.page == "settings" and lit() == "settings")
 
--- 4) Compteurs : sur l'entrée de la page
+-- 4) Compteurs : sur l'entrée du sujet ; chaque page a le sien dans la liste du titre
 ns:ShowHub("trainer")
 local n = hub.pageCounts and hub.pageCounts.trainer
-check("pastille de « Sorts à apprendre »", type(n) == "number" and n > 0 and hub.navButtons.trainer.badge:IsShown()
-  and clean(hub.navButtons.trainer.badge.text._text) == (n > 99 and "99+" or tostring(n)) and not hub.navButtons.talents.badge:IsShown(), n)
+check("pastille de « Sorts à apprendre » sur Talents", type(n) == "number" and n > 0 and hub.navButtons.talents.badge:IsShown()
+  and clean(hub.navButtons.talents.badge.text._text) == (n > 99 and "99+" or tostring(n)), n)
 ns:ToggleWish(19019)
-ns:ShowHub("lookup")
-check("pastille de « Liste de souhaits »", hub.navButtons.wish.badge:IsShown() and clean(hub.navButtons.wish.badge.text._text) == "1"
-  and not hub.navButtons.lookup.badge:IsShown())
+ns:ShowHub("upgrades")
+check("la liste de souhaits n'allume pas la pastille d'Améliorations", hub.pageCounts.wish == 1
+  and clean(hub.navButtons.upgrades.badge.text._text) ~= "" and hub.navButtons.upgrades.badge:IsShown() == (hub.pageCounts.upgrades ~= nil))
+hub.titleViews._scripts.OnClick(hub.titleViews)
+local wish
+for _, b in ipairs(WFOChoiceMenu.items) do if b._shown and b.t._text:find("Liste de souhaits", 1, true) then wish = clean(b.t._text) end end
+WFOChoiceMenu:Hide()
+check("son compteur est dans la liste du titre", wish and wish:find("1$") ~= nil, wish)
 
--- 5) Réglages › Pages du menu : une ligne par page ; masquée, son entrée part, la commande l'ouvre encore
-local function toggle(k)
-  ns:ShowHub("settings:perso")
-  for _, r in ipairs(hub.rows) do if r._shown and r.data and r.data.key == "page:" .. k then r.data.onClick() return true end end
-end
-check("page à masquer dans les réglages", toggle("upcoming"))
-check("masquée : plus d'entrée", hub.navButtons.upcoming == nil and entries() == #KEYS - 1 and not row(1):find("À venir", 1, true))
+-- 5) Réglages › Menu : une ligne par entrée ; masquée, elle part, la commande l'ouvre encore
+check("une ligne par entrée, sauf l'accueil et les réglages", (function()
+  local l = 0
+  for _, k in ipairs(KEYS) do if ns.ConfortRow("page:" .. k) then l = l + 1 end end
+  return l == #KEYS - 2 and not ns.ConfortRow("page:home") and not ns.ConfortRow("page:settings")
+end)())
+ns:ShowSettings("menu")
+ns:SetConfort("page:upgrades", false)
+local r2 = row()
+check("masquée : plus d'entrée", hub.navButtons.upgrades == nil and entries() == #KEYS - 1 and not r2:find("Améliorations", 1, true), r2)
 ns:ShowHub("upcoming")
 check("ouverte quand même par commande", hub.page == "upcoming" and clean(hub.pageTitle._text) == "Objets à venir" and lit() == "")
-toggle("upcoming")
-check("réaffichée", hub.navButtons.upcoming ~= nil)
-for _, k in ipairs({ "profs", "learn", "cost", "shop" }) do toggle(k) end
-check("groupe entièrement masqué : pas de trait en trop", row(2) == "Donjons Préparer Raids faits Accès JcJ | Persos Confort" and #hub.navSeps == 2, row(2))
-for _, k in ipairs({ "profs", "learn", "cost", "shop" }) do toggle(k) end
-check("métiers réaffichés", row(2) == r2 and #hub.navSeps == 3)
+ns:SetConfort("page:upgrades", true)
+check("réaffichée", hub.navButtons.upgrades ~= nil and row() == ALL)
+for _, k in ipairs({ "upgrades", "bags", "ah" }) do ns:SetConfort("page:" .. k, false) end
+r2 = row()
+check("groupe entièrement masqué : pas de trait en trop", r2 == "Accueil Équipement Transmo Talents | Donjons JcJ Métiers | Persos" and #hub.navSeps == 2, r2)
+for _, k in ipairs({ "upgrades", "bags", "ah" }) do ns:SetConfort("page:" .. k, true) end
+check("groupe réaffiché", row() == ALL and #hub.navSeps == 3)
 
--- 6) Infobulle d'une entrée : son nom et ce qu'on y trouve
+-- 6) Infobulle d'une entrée : son nom, ce qu'on y trouve
 local lines = {}
 GameTooltip.AddLine = function(_, t) lines[#lines + 1] = clean(t) end
-hub.navButtons.cost._scripts.OnEnter(hub.navButtons.cost)
-check("infobulle : nom et description", lines[1] == "Coûts de fabrication" and (lines[2] or "") ~= "", table.concat(lines, " / "))
-hub.navButtons.cost._scripts.OnLeave(hub.navButtons.cost)
+hub.navButtons.profs._scripts.OnEnter(hub.navButtons.profs)
+check("infobulle : nom et description", lines[1] == "Métiers" and (lines[2] or "") ~= "", table.concat(lines, " / "))
+hub.navButtons.profs._scripts.OnLeave(hub.navButtons.profs)
 
--- 7) Menu de la guilde : une rangée (détail : test_guild_menu.lua) ; retour : le sien
+-- 7) Menu de la guilde : le sien (détail : test_guild_menu.lua) ; retour
 ns:ShowHub("g:members")
 local mine = hub.topNav.sides.perso.buttons
-check("guilde : son menu, celui du personnage caché", hub.navGuild and #hub.topNav.rows == 1 and not mine.home._shown and not mine.settings._shown)
+check("guilde : son menu, celui du personnage caché", hub.navGuild and not mine.home._shown and not mine.settings._shown and not hub.titleViews:IsShown())
 ns:ShowHub("wish")
-check("retour côté personnage : ses deux rangées", not hub.navGuild and #hub.topNav.rows == 2 and mine.home._shown and lit() == "wish"
+check("retour côté personnage", not hub.navGuild and mine.home._shown and lit() == "upgrades"
   and not hub.topNav.sides.guild.buttons["g:members"]._shown)
 
 -- 8) Flèche des listes déroulantes : un caractère que la police de l'addon contient, jamais « ▾ »
@@ -127,5 +163,13 @@ check("« Afficher : … » : flèche dessinée à part", b.arrow and b.arrow:Is
 ns:ShowHub("home")
 check("bouton ordinaire : pas de flèche", not b.arrow:IsShown() and b.arrowW == 0)
 
-print(fails == 0 and "MENU OK" or (fails .. " ÉCHEC(S)"))
-if fails > 0 then os.exit(1) end
+-- 9) Joueur qui avait masqué des pages dans l'ancien menu (une entrée par page) : un sujet ne part que si toutes ses pages
+-- l'étaient
+EVENT_FRAMES, WFO_DB = {}, { hiddenPages = { wish = true, upcoming = true, saves = true, pvp = true, profs = true, learn = true, cost = true, shop = true } }
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local h = ns.db.hiddenPages
+check("anciennes pages masquées reprises", not h.upgrades and not h.wish and not h.upcoming and not h.instances and h.pvp and h.profs)
+
+if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) end
+print("MENU OK")

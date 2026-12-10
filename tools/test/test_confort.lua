@@ -34,10 +34,11 @@ check("option changée chez lui ensuite : sans effet ici", (function() OneForAll
 OFA = false; ns:ConfortRefresh()
 check("sans OneForAll : les options reprises marchent ici", ns:ConfortOn("autoAccept") and ns:ConfortOn("thanksBuff"))
 
--- Page
+-- Page Réglages : les aides y sont, chacune dans son sujet
 local hub
 ns:ShowHub("confort"); hub = WFOHubFrame
-local v = hub.confortView
+check("ancienne adresse « confort » : les réglages", hub.page == "settings" and not hub.navGuild, hub.page)
+local v = hub.settingsView
 local function shown(f) return f and f._shown end
 check("page affichée sans erreur", v and shown(v) and v.rows[1] and shown(v.rows[1]), hub.free and hub.free._text)
 local nOpt = 0
@@ -59,19 +60,23 @@ for _, g in ipairs(ns.CONFORT_ROWS) do
   end
 end
 print("options :", nOpt)
-for _, c in ipairs(ns.CONFORT_CATS) do
-  local rows = ns._ConfortRows(c.key, "")
-  ns._ConfortPage.cat, ns._ConfortPage.off = c.key, 0
-  ns:ShowHub("confort")
-  check("famille « " .. c.label .. " » affichée", shown(v) and (hub.free._text or "") == "", hub.free._text)
+for _, side in ipairs({ "perso", "guild" }) do
+  ns:ShowHub("settings:" .. side)
+  for _, c in ipairs(ns.CONFORT_CATS) do
+    if c.side == "all" or (c.side or "perso") == side then
+      ns._ConfortPage.cat, ns._ConfortPage.off = c.key, 0
+      ns:ShowHub("settings")
+      check("sujet « " .. c.label .. " » (" .. side .. ") affiché", shown(v) and (hub.free._text or "") == "" and shown(v.rows[1]) and ns._ConfortPage.cat == c.key and #ns._ConfortRows(c.key) > 1, hub.free._text)
+    end
+  end
 end
-ns._ConfortPage.cat = "quetes"; ns:ShowHub("confort")
+ns:ShowHub("settings:perso"); ns._ConfortPage.cat = "quetes"; ns:ShowHub("settings")
 local row
 for _, r in ipairs(v.rows) do if r.x and r.x.key == "autoTurnIn" then row = r end end
 check("ligne « Rendre les quêtes » trouvée", row ~= nil)
 row._scripts.OnClick(row)
 check("clic : option activée", ns:Confort("autoTurnIn") == true)
-check("recherche : « duels » trouve l'option dans toutes les familles", #ns._ConfortRows("butin", "duels") >= 2)
+check("recherche : « duels » trouve l'option dans tous les sujets", #ns._ConfortRows("butin", "duels") >= 2)
 
 -- Quêtes
 local did = {}
@@ -237,12 +242,12 @@ end
 
 -- Mot-clé tapé puis clic ailleurs : la page est redessinée, la saisie est gardée
 do
-  ns._ConfortPage.cat = "social"; ns:ShowHub("confort")
+  ns._ConfortPage.cat = "social"; ns:ShowHub("settings")
   local box
   local function seek(f)
     for _, w in ipairs(rawget(f, "ctl") or {}) do if w.r and w.r.key == "keyword" then box = w end end
   end
-  for _, r in ipairs(hub.confortView.rows) do seek(r) end
+  for _, r in ipairs(hub.settingsView.rows) do seek(r) end
   check("zone du mot-clé trouvée", box ~= nil)
   if box then
     local e = box.edit
@@ -264,7 +269,7 @@ do
   ns.ShowHub = function(_, p) page = p end
   SlashCmdList.WFOPTIMIZER("confort"); local fr = page; page = nil
   SlashCmdList.WFOPTIMIZER("comfort"); ns.ShowHub = real
-  check("/wfo confort et /wfo comfort ouvrent la page", fr == "confort" and page == "confort", tostring(fr) .. " " .. tostring(page))
+  check("/wfo confort et /wfo comfort ouvrent la page", fr == "settings:perso" and page == "settings:perso" and ns._ConfortPage.cat == "butin", tostring(fr) .. " " .. tostring(page))
 end
 print(fails == 0 and "CONFORT OK" or (fails .. " ÉCHEC(S)"))
 os.exit(fails == 0 and 0 or 1)

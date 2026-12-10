@@ -155,9 +155,8 @@ local has = false
 for _, n in ipairs(ns.UPDATE_NOTES or {}) do if n.v == tv and #(n.fr or {}) > 0 and #(n.en or {}) > 0 then has = true end end
 check("notes en jeu pour la version du .toc (" .. tostring(tv) .. "), en français et en anglais", has)
 ns:ShowHub("settings")
-local keys = {}
-for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead and r.data and r.data.key then keys[r.data.key] = r.data end end
-check("réglage « Nouveautés après une mise à jour » dans les réglages", keys["opt:updateNotes"] ~= nil)
+local _, keys = SettingsShown(ns)
+check("réglage « Nouveautés après une mise à jour » dans les réglages", keys.updateNotes ~= nil)
 WFOHubFrame.versionButton._scripts.OnClick(WFOHubFrame.versionButton)
 check("clic sur le numéro de version : les nouveautés", shown())
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("OK fenêtre des nouveautés") end

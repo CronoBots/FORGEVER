@@ -115,16 +115,14 @@ check("déjà passé à 3.9.4 : l'ancien module ne décide plus", ns.LANG == "fr
 -- 7) Réglages › Langue
 ns = boot({}, "frFR")
 ns:ShowHub("settings")
-local head, rows = false, {}
-for _, r in ipairs(WFOHubFrame.rows) do
-  if r._shown and r.isHead and tostring(r.head._text) == "Langue" then head = true end
-  if r._shown and r.data and r.data.key and r.data.key:find("^lang:") then rows[r.data.key] = r end
-end
-check("Réglages : section « Langue » (Automatique, Français, English)", head and rows["lang:auto"] and rows["lang:fr"] and rows["lang:en"])
-check("Automatique coché par défaut, langue du jeu indiquée", rows["lang:auto"] and rows["lang:auto"].data.toggle
-  and tostring(rows["lang:auto"].data.sub):find("ton jeu : français", 1, true) ~= nil)
+local _, keys = SettingsShown(ns)
+local lang = keys.lang
+local names = {}
+for i, o in ipairs(lang and lang.options or {}) do names[i] = o[1] end
+check("Réglages › Général : « Langue », dans une liste (Automatique, Français, English)", table.concat(names, " ") == "auto fr en")
+check("Automatique au départ", ns:Confort("lang") == "auto")
 LAST_POPUP = nil
-rows["lang:en"].data.onClick()
+ns:SetConfort("lang", "en")
 check("English choisi : enregistré, rechargement proposé", WFO_DB.lang == "en" and LAST_POPUP == "WFO_USAGE_RELOAD")
 LAST_POPUP = nil
 ns:SetLanguageChoice("auto")

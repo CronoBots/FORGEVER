@@ -1,37 +1,49 @@
 local ADDON, ns = ...
 
--- Confort : petites aides de jeu, chacune avec son interrupteur (page « Confort », HubConfort.lua).
+-- Réglages de l'addon et petites aides de jeu, chacune avec son interrupteur (page « Réglages », HubConfort.lua).
 -- Ce fichier est le moteur : liste des options, valeurs, événements. Les aides elles-mêmes sont dans les fichiers
 -- Confort*.lua ; chacune déclare ses options avec ns.ConfortDefine et ne travaille que si son option est active.
 -- Liste des aides demandée le 10/12/2026 d'après la page « Quality of Life » de OneForAll (voir NOTICE.md).
+-- Confort et Réglages réunis en une page (demandé le 10/12/2026) : une option est à un seul endroit, dans son sujet.
 --
 -- Règles de toutes les aides : rien en combat qui touche une fenêtre protégée, aucune action à la place du joueur sans
 -- une option qu'il a activée lui-même, Maj maintenu suspend les automatismes, aucune valeur « secrète » lue.
 
+-- Sujets de la page Réglages, dans l'ordre. side : « guild » (côté guilde), « all » (des deux côtés), sinon « Mon
+-- personnage » ; gap : un trait au-dessus ; words : autres mots pour la recherche
 ns.CONFORT_CATS = {
+  { key = "guilde", side = "guild", label = "Guilde", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Ce que tu partages avec ta guilde, et ce qu'elle t'annonce." },
+  { key = "general", side = "all", label = "Général", icon = "Interface\\Icons\\INV_Misc_Gear_01", desc = "Langue, apparence et parties de l'addon." },
+  { key = "equip", gap = true, label = "Équipement", icon = "Interface\\Icons\\INV_Chest_Plate06", desc = "Flèches dans tes sacs, fiche du personnage, équipement de chaque spé." },
+  { key = "infobulles", label = "Infobulles", icon = "Interface\\Icons\\INV_Scroll_03", desc = "Ce que l'addon ajoute ou retire dans les infobulles du jeu." },
   { key = "butin", label = "Butin et marchands", icon = "Interface\\Icons\\INV_Misc_Bag_10", desc = "Ramasser plus vite, vendre, réparer, se réapprovisionner." },
   { key = "quetes", label = "Quêtes", icon = "Interface\\Icons\\INV_Misc_Note_01", desc = "Prendre et rendre les quêtes, repères sur les monstres." },
-  { key = "infobulles", label = "Infobulles", icon = "Interface\\Icons\\INV_Scroll_03", desc = "Ce que l'addon ajoute ou retire dans les infobulles du jeu." },
-  { key = "carte", label = "Carte du monde", icon = "Interface\\Icons\\INV_Misc_Map_01", desc = "Entrées des donjons, trajets, quêtes et guilde sur la carte." },
-  { key = "minicarte", label = "Minicarte", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Boutons des addons et forme de la minicarte." },
-  { key = "cadres", label = "Interface et cadres", icon = "Interface\\Icons\\INV_Misc_Gear_01", desc = "Fenêtres du jeu, sacs, couleurs de classe." },
-  { key = "social", label = "Social et discussion", icon = "Interface\\Icons\\INV_Letter_15", desc = "Invitations, remerciements, fenêtre de discussion." },
-  { key = "alertes", label = "Alertes et suivis", icon = "Interface\\Icons\\INV_Misc_Bell_01", desc = "Usure, recharges, bateaux, livres et techniques de familier." },
-  { key = "outils", label = "Outils", icon = "Interface\\Icons\\Trade_Engineering", desc = "Barre d'infos, rappels de buffs, sacs pleins, jeux de guilde." },
+  { key = "donjons", label = "Donjons et raids", icon = "Interface\\Icons\\INV_Misc_Key_10", desc = "La petite fenêtre du donjon, l'alerte avant un boss, les jets de butin." },
+  { key = "alertes", label = "Rappels", icon = "Interface\\Icons\\INV_Misc_Bell_01", desc = "Buffs, usure, recharges, sorts à apprendre, bateaux." },
+  { key = "carte", label = "Carte du monde", icon = "Interface\\Icons\\INV_Misc_Map_01", desc = "Entrées des donjons, trajets et quêtes sur la carte." },
+  { key = "minicarte", words = "minimap", label = "Minicarte", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Ses boutons, sa forme et sa place." },
+  { key = "cadres", label = "Interface du jeu", icon = "Interface\\Icons\\INV_Misc_EngGizmos_30", desc = "Barre d'infos, sacs, couleurs de classe, fenêtres du jeu." },
+  { key = "social", label = "Groupe et discussion", icon = "Interface\\Icons\\INV_Letter_15", desc = "Invitations, remerciements, fenêtre de discussion, jeux." },
+  { key = "menu", side = "all", gap = true, label = "Menu", icon = "Interface\\Icons\\INV_Misc_Note_02", desc = "Les boutons du menu : garde seulement ceux qui te servent." },
+  { key = "aide", side = "all", label = "Aide", icon = "Interface\\Icons\\INV_Misc_QuestionMark", desc = "Les boutons, les clics, les commandes et l'origine des données." },
 }
 
 -- Une option : { key, label, desc, def, kind, … }
 --   kind : nil = interrupteur · "choice" (options = { { valeur, texte }, … }) · "slider" (min, max, step, unit)
---          · "text" (max) · "action" (button, run)
+--          · "text" (max) · "action" (button, run) · "info" (texte d'aide, sans réglage)
 --   def : valeur de départ · opt : clé d'une option de ns.opts déjà présente dans l'addon (même réglage, deux pages)
---   cvar : réglage du jeu lui-même (lu et écrit chez lui) · parent : option dont celle-ci dépend (en retrait, grisée)
+--   cvar : réglage du jeu lui-même (lu et écrit chez lui) · get, set : valeur tenue ailleurs (thème, langue…)
+--   parent : option dont celle-ci dépend (en retrait, affichée seulement quand l'autre est active)
 --   more : réglages à droite de la ligne (mêmes champs) · ofa : nom de l'option équivalente de OneForAll
 --   note : fonction qui renvoie une remarque ajoutée à la description
+-- order : place du groupe dans son sujet (50 sans précision, puis l'ordre d'arrivée)
 local LIST, BY_KEY = {}, {}
 ns.CONFORT_ROWS = LIST
-function ns.ConfortDefine(cat, group, rows)
-  local g = { cat = cat, title = group, rows = rows }
-  LIST[#LIST + 1] = g
+function ns.ConfortDefine(cat, group, rows, order)
+  local g = { cat = cat, title = group, rows = rows, order = (order or 50) * 1000 + #LIST }
+  local at = #LIST + 1
+  while at > 1 and LIST[at - 1].order > g.order do at = at - 1 end
+  table.insert(LIST, at, g)
   for _, r in ipairs(rows) do
     if r.key then BY_KEY[r.key] = r end
     for _, m in ipairs(r.more or {}) do if m.key then BY_KEY[m.key] = m; m.owner = r.key end end
@@ -77,6 +89,7 @@ end
 function ns:Confort(key)
   local r = BY_KEY[key]
   if r then
+    if r.get then return r.get() end
     if r.opt then return ns.opts and ns.opts[r.opt] or false end
     if r.cvar then
       local on = cvarOn(r.cvar)
@@ -207,7 +220,10 @@ end
 
 function ns:SetConfort(key, v)
   local r = BY_KEY[key]
-  if r and r.opt then
+  if r and r.set then
+    r.set(v)
+    return true
+  elseif r and r.opt then
     ns.opts[r.opt] = v and true or false
     if ns.OptionsChanged then ns.OptionsChanged() end
   elseif r and r.cvar then
@@ -224,6 +240,13 @@ function ns:SetConfort(key, v)
   if started then sync(); notify(key) end
   if r and r.changed then local ok, err = pcall(r.changed, v); if not ok then report(err) end end
   return true
+end
+-- Valeur de départ : false si ce réglage n'en a pas à lui (réglage du jeu, choix d'utilisation…)
+function ns.ConfortDefault(r)
+  if r.cvar or r.kind == "action" or r.kind == "info" or not r.key then return false end
+  if r.opt then return true, (ns.DEFAULT_OPTS or {})[r.opt] and true or false end
+  if r.get and r.def == nil then return false end
+  return true, r.def
 end
 -- Relit tout (autre addon réglé entre-temps, page ouverte)
 function ns:ConfortRefresh()

@@ -10,15 +10,16 @@ ns.ConfortDefine("alertes", "Chasseur", {
   { key = "petTeachLower", parent = "petTeach", label = "Tous les rangs qui te manquent", desc = "Aussi ceux en dessous de ton meilleur rang, et les techniques peu utiles.", def = false, ofa = "petAlertLower", hide = notHunter },
   { key = "petAlert", opt = "petAlert", label = "Rappel pour nourrir le familier", desc = "Te prévient quand ton familier n'est pas content.", hide = notHunter },
 })
-ns.ConfortDefine("alertes", "Rappels", {
+ns.ConfortDefine("alertes", "Sorts et métiers", {
   { key = "cdAlert", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand une transmutation, l'étoffe lunaire ou le tamis à sel est prêt, aussi sur tes autres personnages." },
   { key = "trainerAlert", opt = "trainerAlert", label = "Rappel des sorts à apprendre", desc = "En gagnant un niveau, la liste de ce que ton maître peut t'enseigner." },
 })
-ns.ConfortDefine("alertes", "Donjons et raids", {
+ns.ConfortDefine("donjons", "Dans l'instance", {
   { key = "dungeonWindow", opt = "dungeonWindow", label = "Ouvrir la fenêtre du donjon en entrant", desc = "Une petite fenêtre avec les boss et le butin qui t'améliore." },
   { key = "dungeonRun", parent = "dungeonWindow", label = "Temps, expérience et or du donjon", desc = "En bas de la fenêtre du donjon, avec ton meilleur temps et l'heure de chaque boss.", def = true, ofa = "runTracker",
     more = { { key = "dungeonRuns", kind = "action", button = "Historique…", run = function() ns:ShowDungeonRuns() end } } },
   { key = "bossAlert", opt = "bossAlert", label = "Alerte avant un boss", desc = "Un bandeau et un son en ciblant un boss qui peut te donner une amélioration." },
+  { key = "rollAdvice", opt = "rollAdvice", label = "Conseil aux jets de butin", desc = "Besoin si c'est une amélioration, sinon cupidité ou passer." },
 })
 
 local function str(v) return ns.isStr(v) and v ~= "" and v or nil end

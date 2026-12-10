@@ -243,7 +243,17 @@ function wipe(t) for k in pairs(t) do t[k] = nil end return t end
 function PickChoice(btn, label)
   btn._scripts.OnClick(btn)
   for _, b in ipairs(WFOChoiceMenu.items) do
-    if b._shown and not b.header and tostring(b.t._text):find(label, 1, true) == 1 then b._scripts.OnClick(b) return true end
+    if b._shown and not b.header and tostring(b.t._text):gsub("^|c%x%x%x%x%x%x%x%x", ""):find(label, 1, true) == 1 then b._scripts.OnClick(b) return true end
   end
   error("choix absent de la liste : " .. label, 2)
+end
+-- Réglages du côté affiché : les titres de leurs groupes (« Général / Langue »), et chaque ligne par sa clé et son option
+function SettingsShown(ns)
+  local heads, keys, seen = {}, {}, {}
+  ns._EachSetting(function(r, c)
+    keys[r.key] = r
+    if r.opt then keys[r.opt] = r end
+    if not seen[c.label] then seen[c.label] = true; heads[#heads + 1] = c.label end
+  end)
+  return table.concat(heads, " / "), keys
 end

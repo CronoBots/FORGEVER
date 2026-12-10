@@ -12,7 +12,8 @@ local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label)
 
 -- 1) Pas de réglage ni d'alerte à part pour les rares, même en donjon
 check("pas de réglage « boss rares » (effacé de la sauvegarde)", ns.db.opts.rareBossAlert == nil and ns.DEFAULT_OPTS.rareBossAlert == nil)
-for _, l in ipairs(ns.OPTION_LABELS) do check("réglages : pas d'alerte de rare (" .. l[1] .. ")", not l[1]:lower():find("rare")) end
+ns:ShowHub("settings")
+ns._EachSetting(function(r) if r.key:lower():find("rareboss", 1, true) or r.key:lower():find("rarealert", 1, true) then check("réglages : pas d'alerte de rare (" .. r.key .. ")", false) end end)
 IsInInstance = function() return true, "party" end
 UnitExists = function(u) return u == "target" or u == "player" end
 UnitGUID = function(u) if u == "target" then return "Creature-0-0-0-0-10393-0000ABCD" end return "Player-0-1" end

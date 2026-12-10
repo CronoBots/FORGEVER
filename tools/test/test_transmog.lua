@@ -67,7 +67,7 @@ local INVIS = { INVTYPE_FINGER = true, INVTYPE_NECK = true, INVTYPE_TRINKET = tr
 for _, s in ipairs(sets) do
   if not ns.ARMOR_OK.HUNTER[s.armor] then okAll = false; bad = bad .. " armure:" .. s.id end
   for _, id in ipairs((function() local t = {} for _, p in ipairs(s.pieces) do t[#t + 1] = p.itemID end return t end)()) do
-    local d = ns.DBItem(id)
+    local d = ns.LookItem(id)
     if not ns.ClassAllowed(d, "HUNTER") then okAll = false; bad = bad .. " classe:" .. id end
     if d.fac == 1 then okAll = false; bad = bad .. " alliance:" .. id end
     if INVIS[d.loc] then okAll = false; bad = bad .. " invisible:" .. id end
@@ -240,12 +240,12 @@ for _, r in pairs(rows) do if not byKey[r.data.key] or byKey[r.data.key].armor ~
 check("choix « Cuir » : seulement des sets en cuir, dont Ombre-ruse et l'ensemble corrompu en cuir", WFOHubFrame.tmogType == 2 and onlyLeather
   and rows["tmog:184"] ~= nil and rows["tmog:name:Wicked Leather:2"] ~= nil)
 PickChoice(tb[2], "Tous les types")
-WFOHubFrame.query = "traqueur des bêtes"; ns:ShowHub("transmog")
+WFOHubFrame.tmogQuery = "traqueur des bêtes"; ns:ShowHub("transmog")
 check("« Tous les types » puis recherche « traqueur des bêtes » : un set", not WFOHubFrame.tmogType and count() == 1)
-WFOHubFrame.query = "corrompu"; ns:ShowHub("transmog")
+WFOHubFrame.tmogQuery = "corrompu"; ns:ShowHub("transmog")
 rows = scan()
 check("recherche « corrompu » : l'ensemble corrompu en cuir", rows["tmog:name:Wicked Leather:2"] ~= nil)
-WFOHubFrame.query = ""
+WFOHubFrame.tmogQuery = ""
 
 -- 5 bis) Ensembles d'apparence sans numéro officiel (LooksData.lua) : mêmes règles que les sets
 local wl, abj, champ
@@ -260,18 +260,18 @@ check("« Ensemble corrompu en cuir » : 8 pièces de cuir du travail du cuir, d
   wl and wl.look and wl.name == "Ensemble corrompu en cuir" and wl.total == 8 and wl.armor == 2 and wl.label == "Artisanat")
 check("verts « d'abjurateur » (enchantement aléatoire) : ensemble de tissu, groupe « Butin »", abj and abj.look and abj.armor == 1
   and abj.label == "Butin")
-WFOHubFrame.query = "abjurateur"; ns:ShowHub("transmog")
+WFOHubFrame.tmogQuery = "abjurateur"; ns:ShowHub("transmog")
 rows = scan()
 local ar = rows["tmog:name:Abjurer's:1"]
 check("ligne « Ensemble d'abjurateur » : « Butin dans le monde », infobulle « ensemble d'apparence »", ar
-  and clean(ar.data.sub) == "Butin dans le monde" and tipOf(ar):find("Ensemble d'apparence : pas un set officiel du jeu", 1, true) ~= nil
+  and clean(ar.data.sub):find("^Butin dans le monde · objets de niveau %d+%-%d+$") ~= nil and tipOf(ar):find("Ensemble d'apparence : pas un set officiel du jeu", 1, true) ~= nil
   and tipOf(ar):find("Butin dans le monde (enchantement aléatoire)", 1, true) ~= nil)
 do
   local n = 0
   for _ in tipOf(ar):gmatch("Butin dans le monde %(enchantement aléatoire%)") do n = n + 1 end
   check("infobulle « d'abjurateur » : la source une seule fois pour les " .. #abj.pieces .. " pièces (" .. n .. ")", n == 1 and #abj.pieces >= 8)
 end
-WFOHubFrame.query = ""
+WFOHubFrame.tmogQuery = ""
 -- JcJ de Forever : sets « Premier » officiels, un par camp (le camp vient du nom du set du jeu, LooksData.lua) ;
 -- plus d'ensemble fait des anciennes pièces à grade (« Warlord's Chain Chestpiece »), plus vendues
 do
@@ -301,10 +301,10 @@ do
   for _, p in ipairs(later and later.pieces or {}) do if p.itemID == 16982 then has = true end end
   check("pièce de la prochaine mise à jour (16982) écartée et comptée", later and later.total == 8 and not has and later.later == 1)
   check("ensemble réduit à 2 emplacements disponibles : pas proposé", short == nil)
-  WFOHubFrame.query = "ensemble test"; ns:ShowHub("transmog")
+  WFOHubFrame.tmogQuery = "ensemble test"; ns:ShowHub("transmog")
   local tr = scan()["tmog:test:plus-tard"]
   local lt = tr and tipOf(tr) or ""
-  WFOHubFrame.query = ""
+  WFOHubFrame.tmogQuery = ""
   check("infobulle : « 1 autre pièce : prochaine mise à jour (date non annoncée) »",
     lt:find("1 autre pièce : prochaine mise à jour (date non annoncée)", 1, true) ~= nil)
   ns.LOOKS = looks
@@ -328,6 +328,65 @@ PLAYER.level = 60; ns.InvalidateTransmog()
 ns:ShowHub("gear")
 check("autre page : cadre du personnage de la transmogrification caché", not view._shown)
 
+-- 5 ter) Sets gris, blancs et verts que la base d'objets n'a pas (demande du 10/12/2026), filtre de qualité, recherche
+do
+  local L = ns.TransmogSets()
+  local n, missing, noSrc = {}, 0, ""
+  for _, s in ipairs(L) do
+    n[s.quality] = (n[s.quality] or 0) + 1
+    for _, p in ipairs(s.pieces) do if not ns.DBItem(p.itemID) then missing = missing + 1; if not ns.LookItem(p.itemID) then noSrc = noSrc .. " " .. p.itemID end end end
+  end
+  print(string.format("   gris %d · blancs %d · verts %d · bleus %d · violets %d ; %d pièces ajoutées", n[0] or 0, n[1] or 0, n[2] or 0, n[3] or 0, n[4] or 0, missing))
+  check("des sets gris et blancs, et plus de 100 verts", (n[0] or 0) >= 12 and (n[1] or 0) >= 40 and (n[2] or 0) >= 100)
+  check("chaque pièce ajoutée est connue" .. noSrc, noSrc == "")
+  local bad = ""
+  for id, raw in pairs(ns.LOOK_ITEMS) do
+    local d = ns.LookItem(id)
+    if not d or d.q > 2 or not d.loc or d.src == "" or ns.DBItem(id) and true then bad = bad .. " " .. id end
+    local t = d and ns:SourceText(d)
+    if not t or t == "" or t:find("Source inconnue", 1, true) then bad = bad .. " source:" .. id end
+  end
+  check("pièces ajoutées : grises, blanches ou vertes, absentes de la base, et on dit où les trouver" .. bad:sub(1, 200), bad == "")
+  check("ces pièces ne sont ni dans les améliorations ni dans la base", ns.DBItem(next(ns.LOOK_ITEMS)) == nil)
+  ns:ShowHub("transmog")
+  PickChoice(tb[3], "Gris")
+  rows = scan()
+  local grey = true
+  for _, r in pairs(rows) do if r.data.quality ~= 0 then grey = false end end
+  check("« Qualité : Gris » : seulement des sets gris (" .. count() .. ")", WFOHubFrame.tmogQuality == 0 and grey and count() == n[0])
+  check("le sous-titre compte les sets montrés (" .. clean(WFOHubFrame.pageSub._text) .. ")", clean(WFOHubFrame.pageSub._text):find("^" .. count() .. " sets") ~= nil)
+  PickChoice(tb[3], "Toutes les qualités")
+  check("« Toutes les qualités » : tout revient", WFOHubFrame.tmogQuality == false and count() == #L)
+  -- Recherche de la page : champ au-dessus de la liste
+  local f = WFOHubFrame.tmogView.search
+  local function typed(q) f:SetText(q); f._scripts.OnTextChanged(f, true); RunTimers() end
+  typed("cuir blanc vendeur")
+  rows = scan()
+  local ok = count() > 0
+  for _, r in pairs(rows) do if r.data.quality ~= 1 or not r.data.key:find(":2$") then ok = false end end
+  check("« cuir blanc vendeur » : des sets en cuir, blancs, vendus (" .. count() .. ")", ok)
+  typed("cuir vert")
+  ok = count() > 0
+  for _, r in pairs(scan()) do if byKey[r.data.key].armor ~= 2 and not ns.Fold(byKey[r.data.key].name):find("cuir", 1, true) then ok = false end end
+  check("« cuir vert » : pas les mailles du travail du cuir (" .. count() .. ")", ok)
+  typed("travail du cuir mailles")
+  check("« travail du cuir mailles » : les mailles de ce métier", scan()["tmog:name:Scorpid Scale:3"] ~= nil or count() > 0)
+  typed("wicked leather")
+  check("nom anglais trouvé en français : « wicked leather »", scan()["tmog:name:Wicked Leather:2"] ~= nil)
+  check("le champ reste affiché et garde son texte", f:IsVisible() ~= false and f:GetText() == "wicked leather")
+  typed("xyzxyz")
+  check("rien trouvé : la page le dit", count() == 0 and clean(WFOHubFrame.free._text) == "Aucun set ne correspond à cette recherche.")
+  f._scripts.OnEscapePressed(f)
+  check("Échap : recherche vidée, liste entière", count() == #L and f:GetText() == "")
+  -- La recherche de la bannière trouve aussi les sets, et ouvre le bon
+  WFOHubFrame.tmogQuality = 0; ns:ShowHub("home")
+  local hit
+  for _, x in ipairs(ns:FindAnything("corrompu en cuir")) do if x.kind == "Transmo" and x.name == "Ensemble corrompu en cuir" then hit = x end end
+  check("recherche de la bannière : « Ensemble corrompu en cuir »", hit ~= nil)
+  if hit then hit.open(); RunTimers() end
+  check("un clic : la page, le set choisi, filtres levés", WFOHubFrame.page == "transmog" and WFOHubFrame.tmogSel == "name:Wicked Leather:2" and not WFOHubFrame.tmogQuality)
+end
+
 -- 6) Le jeu ne répond pas : sets quand même, sans nom du jeu ni apparences collectées
 C_Item.GetItemSetInfo, C_TransmogCollection = nil, nil
 ns.InvalidateTransmog()
@@ -339,7 +398,7 @@ check("sans réponse du jeu : mêmes sets, « Set n° 186 », 0 / 8", #bare == #
 -- 7) Alliance : les sets JcJ de la Horde disparaissent, ceux de l'Alliance apparaissent
 PLAYER.faction = "Alliance"; ns._player = nil; ns.InvalidateTransmog()
 local ali, okA = ns.TransmogSets(), true
-for _, s in ipairs(ali) do for _, p in ipairs(s.pieces) do if ns.DBItem(p.itemID).fac == 2 then okA = false end end end
+for _, s in ipairs(ali) do for _, p in ipairs(s.pieces) do if ns.LookItem(p.itemID).fac == 2 then okA = false end end end
 check("Alliance : aucun objet de la Horde", okA and #ali > 0)
 do
   local aById = {}

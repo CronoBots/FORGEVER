@@ -9,7 +9,7 @@ local ADDON, ns = ...
 --    serveur tire le nombre : l'addon ne peut ni le choisir ni le relancer.
 --  * Chacun des deux addons suit la partie et refuse un coup impossible (mauvais tour, case prise, nombre trop grand).
 
-ns.ConfortDefine("outils", "Jeux", {
+ns.ConfortDefine("social", "Jeux", {
   { key = "guildGames", label = "Jeux entre membres de la guilde", desc = "Death Roll, Haut/Bas et Morpion, pour passer le temps ensemble. Aussi avec /wfo jeux.", def = false, ofa = "guildGames", both = true,
     tip = "L'autre joueur doit avoir activé cette option lui aussi. Les dés sont ceux du jeu : chaque lancer s'affiche comme un /rand.",
     more = { { key = "guildGamesOpen", kind = "action", button = "Jouer…", run = function() ns:ShowGuildGames() end } } },
@@ -464,9 +464,8 @@ function ns:ShowGuildGames()
       ns.Print("Cette fenêtre fait partie de « Mon personnage », qui n'est pas dans ton choix d'utilisation. Pour la changer : /wfo choix.")
       return
     end
-    ns.Print("Active d'abord « Jeux entre membres de la guilde », dans la page Confort.")
-    if ns._ConfortPage then ns._ConfortPage.cat, ns._ConfortPage.off = "outils", 0 end
-    ns:ShowHub("confort")
+    ns.Print("Active d'abord « Jeux entre membres de la guilde », dans les réglages.")
+    ns:ShowSettings("guildGames")
     return
   end
   if win and win:IsShown() then win:Hide() return end

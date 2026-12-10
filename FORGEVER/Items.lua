@@ -298,7 +298,29 @@ function ns.NpcName(id)
   -- Interface en anglais : le nom anglais officiel (fichiers du jeu) d'abord
   if ns.LANG == "en" and ns.ITEMS_NPC and ns.ITEMS_NPC[id] then return ns.ITEMS_NPC[id] end
   local learned = ns.db and ns.db.npcNames and ns.db.npcNames[id]
-  return learned or (ns.ITEMS_NPC_FR and ns.ITEMS_NPC_FR[id]) or (ns.ITEMS_NPC and ns.ITEMS_NPC[id])
+  local known = learned or (ns.ITEMS_NPC_FR and ns.ITEMS_NPC_FR[id]) or (ns.ITEMS_NPC and ns.ITEMS_NPC[id])
+  if known then return known end
+  -- Vendeurs des objets gris et blancs (LooksData.lua) : « nom français|nom anglais »
+  local l = ns.LOOK_NPC and ns.LOOK_NPC[id]
+  return l and l:match(ns.LANG == "en" and "|(.*)$" or "^([^|]*)") or nil
+end
+
+-- Objet d'un ensemble d'apparence : celui de la base, sinon un objet gris, blanc ou vert de LooksData.lua, que la base
+-- n'a pas (elle ne garde que l'équipement utile). Mêmes champs qu'un objet de la base, sans statistiques.
+local lookItems = {}
+function ns.LookItem(id)
+  local d = ns.DBItem(id)
+  if d then return d end
+  d = lookItems[id]
+  if d ~= nil then return d or nil end
+  local raw = ns.LOOK_ITEMS and ns.LOOK_ITEMS[id]
+  if not raw then lookItems[id] = false; return nil end
+  local loc, sub, req, ilvl, q, fac, a, h = raw:match("^(%d+)|(%d+)|(%d+)|(%d+)|(%d+)|(%d+)|([^|]*)|([^|]*)$")
+  local horde = UnitFactionGroup and UnitFactionGroup("player") == "Horde"
+  d = { id = id, loc = LOCS[tonumber(loc) or 0], cls = 4, sub = tonumber(sub), req = tonumber(req), ilvl = tonumber(ilvl), q = tonumber(q),
+    mask = 0, fac = tonumber(fac), stats = {}, dps = 0, speed = 0, set = 0, src = horde and h ~= "" and h or a }
+  lookItems[id] = d
+  return d
 end
 
 -- Un autre personnage (membre de la guilde) peut-il porter cet objet ? Même règles que pour toi, avec sa classe.
@@ -582,6 +604,7 @@ function ns:SourceText(d)
       base = base .. " · " .. rq.name .. " " .. rq.needText .. (rq.ok and " |cff40ff40✓|r" or (rq.curText and (" (tu es " .. rq.curText .. ")") or ""))
     end
     return base
+  elseif t == "w" then return "Butin dans le monde" -- (objets gris, blancs et verts sans source plus précise : LooksData.lua)
   elseif t == "c" then
     return "Artisanat : " .. (PROF[tonumber(a) or 0] or "métier")
   elseif t == "r" then
@@ -618,7 +641,8 @@ function ns:SourceBrief(d)
     return "Vendeur", zoneName(a)
   elseif t == "c" then return "Artisanat", PROF[tonumber(a) or 0]
   elseif t == "r" then return "Réputation", ns.FactionName(tonumber(a) or 0)
-  elseif t == "p" then return "JcJ", nil end
+  elseif t == "p" then return "JcJ", nil
+  elseif t == "w" then return "Butin", nil end
   return nil
 end
 

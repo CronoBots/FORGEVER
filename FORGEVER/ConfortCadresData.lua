@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
--- Données des aides « infobulles » et « récolte » de la page Confort (ConfortInfobulles.lua).
+-- Données des aides « infobulles » et « récolte » (page Réglages, ConfortInfobulles.lua).
 
 ---------------------------------------------------------------------------
 -- Désenchantement

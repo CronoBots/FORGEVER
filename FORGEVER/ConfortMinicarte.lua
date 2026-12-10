@@ -16,8 +16,8 @@ end
 
 ns.ConfortDefine("minicarte", "Boutons de FORGEVER", {
   { key = "minimapPerso", opt = "minimap", label = "Bouton « Mon personnage »", desc = "Icône de ta classe. Clic : ton personnage · clic droit : réglages." },
-  { key = "minimapGuilde", opt = "minimapGuild", label = "Bouton « Guilde »", desc = "Tabard de guilde. Clic : espace guilde · clic droit : réglages." },
-})
+  { key = "minimapGuilde", opt = "minimapGuild", label = "Bouton « Guilde »", desc = "Tabard de guilde. Clic : espace guilde · clic droit : réglages.", hide = function() return not ns.GuildLoaded() end },
+}, 10)
 ns.ConfortDefine("minicarte", "Boutons des autres addons", {
   { key = "mmCollect", label = "Ranger les boutons dans une barre", desc = "Un seul bouton au bord de la minicarte : un clic ouvre la barre avec tous les autres.", def = false, ofa = "mmCollect",
     more = { { key = "mmDir", kind = "choice", options = DIRS, def = "auto", ofa = "mmDir", ofaDef = "auto", changed = function() layout() end } } },
@@ -229,8 +229,7 @@ local function build()
   opener = ns.MakeMinimapButton("WFOMinimapBarButton", "minimapBar", 180, "Interface\\Icons\\INV_Misc_Bag_10", true)
   opener:SetScript("OnClick", function(_, button)
     if button == "RightButton" then
-      if ns._ConfortPage then ns._ConfortPage.cat, ns._ConfortPage.off = "minicarte", 0 end
-      ns:ShowHub("confort")
+      ns:ShowSettings("minicarte")
     elseif bar:IsShown() then closeBar()
     else ns._ConfortBar.open() end
   end)

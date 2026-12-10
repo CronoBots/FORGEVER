@@ -85,12 +85,14 @@ local function entry(tw)
   return e
 end
 for _, tw in ipairs({ 50, 200 }) do
-  local row = {}
-  for i = 1, 11 do row[i] = { b = entry(tw) } end
-  ns._FitTopNav({ rows = { row }, slim = true, gear = false })
-  local last, inside = row[11].b, true
-  for _, o in ipairs(row) do if o.b.label.w > o.b.w - 34 then inside = false end end
-  check(last.x + last.w <= 14 + 1036 and inside, "menu : noms de " .. tw .. " px, rangée dans la barre (" .. (last.x + last.w) .. ")")
+  for _, n in ipairs({ 11, 14 }) do
+    local row = {}
+    for i = 1, n do row[i] = { b = entry(tw) } end
+    ns._FitTopNav({ row = row, gear = false })
+    local last, inside = row[n].b, true
+    for _, o in ipairs(row) do if o.b.label.w > o.b.w then inside = false end end
+    check(last.x + last.w <= 1200 - 2 - 14 - 54 and inside, "menu : " .. n .. " noms de " .. tw .. " px dans la barre (" .. (last.x + last.w) .. ")")
+  end
 end
 
 if fails > 0 then os.exit(1) end

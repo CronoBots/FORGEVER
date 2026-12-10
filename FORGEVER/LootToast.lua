@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
--- Réglages (page Confort) : l'option elle-même existait déjà, la même que dans les Options
+-- Réglages : l'option elle-même existait déjà, la même que dans les Options
 local QUALITY = { { 0, "Tous les objets" }, { 1, "Blancs et mieux" }, { 2, "Verts et mieux" }, { 3, "Bleus et mieux" }, { 4, "Violets et mieux" } }
 ns.ConfortDefine("butin", "Butin à l'écran", {
   { key = "lootToast", opt = "lootToast", label = "Objets reçus à l'écran", desc = "Chaque objet que tu reçois s'affiche un instant, avec son prix de revente." },
@@ -12,6 +12,8 @@ ns.ConfortDefine("butin", "Butin à l'écran", {
     more = { { key = "lootFeedTest", kind = "action", button = "Essayer", run = function() if ns.TestLootToasts then ns:TestLootToasts() end end } } },
   { key = "lootFeedMove", parent = "lootToast", label = "Place à l'écran", desc = "Glisse le cadre où tu veux, clic droit pour finir.", kind = "action", button = "Déplacer", run = function() if ns.MoveLootToasts then ns:MoveLootToasts() end end,
     more = { { key = "lootFeedReset", kind = "action", button = "Replacer", run = function() if ns.MoveLootToasts then ns:MoveLootToasts(true) end end } } },
+  { key = "lootAlert", opt = "lootAlert", label = "Alerte d'amélioration ramassée", desc = "Un message quand tu ramasses un objet qui t'améliore." },
+  { key = "lootSound", opt = "lootSound", parent = "lootAlert", label = "Avec un son", desc = "Joué en même temps que l'alerte." },
 })
 
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)

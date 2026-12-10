@@ -70,7 +70,7 @@ ns.ConfortDefine("social", "Fenêtre de discussion", {
   { key = "chatFont", label = "Taille du texte de la discussion", desc = "« Du jeu » : celle que tu as choisie dans le jeu pour chaque fenêtre.", kind = "choice", def = 0, ofa = "chatFont",
     options = { { 0, "Du jeu" }, { 12, "12" }, { 13, "13" }, { 14, "14" }, { 15, "15" }, { 16, "16" }, { 18, "18" }, { 20, "20" } } },
 })
-ns.ConfortDefine("cadres", "Écran", {
+ns.ConfortDefine("cadres", "À l'écran", {
   { key = "cameraZoom", label = "Reculer davantage la caméra", desc = "La distance maximale que le jeu autorise.", def = true, ofa = "cameraZoom" },
   { key = "hideErrors", label = "Cacher les messages d'erreur rouges", desc = "« Hors de portée », « Pas assez de rage »… Les messages utiles restent (sacs pleins, journal de quêtes plein).", def = false, ofa = "hideErrors" },
 })
@@ -196,7 +196,7 @@ if type(HandleModifiedItemClick) == "function" then
   end)
 end
 
--- Listes d'objets affichées par la page Confort : { titre, aide, ids(), add(id), remove(id), amount(id[, n]) }
+-- Listes d'objets affichées par la page Réglages : { titre, aide, ids(), add(id), remove(id), amount(id[, n]) }
 ns.CONFORT_LISTS = {
   junk = { title = "Liste « À vendre »", hint = "Vendus avec les objets gris, pour ce personnage.", empty = "Aucun objet. Dépose ici un objet de tes sacs, ou fais Alt + clic droit dessus.",
     ids = function() return junk() end, add = function(id) junk()[id] = true end, remove = function(id) junk()[id] = nil end },

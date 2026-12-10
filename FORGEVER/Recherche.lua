@@ -9,9 +9,9 @@ local MAX, PER_KIND = 8, 3
 local PAGE_WORDS = {
   home = "accueil résumé dashboard", gear = "stuff armure ilvl", transmog = "apparence tenue mog skin", talents = "spé build arbre", trainer = "entraîneur maître sort",
   upgrades = "bis meilleur stuff upgrade", wish = "envie favoris wishlist", upcoming = "phase contenu date sortie", lookup = "item loot chercher", bags = "inventaire coffre sac",
-  ah = "hv prix enchère vente auction", instances = "loot butin boss quêtes dungeon raid", prep = "quêtes donneur avant carte trajet", saves = "lockout reset id remise à zéro verrou semaine", attune = "clé accès attunement",
-  pvp = "honneur champ de bataille pvp bg grade", profs = "métier craft fabrication profession", learn = "patron plan formule apprendre", cost = "prix marge bénéfice", shop = "composants matériaux courses",
-  chars = "alts rerolls personnages cooldown", confort = "options aides interface", settings = "options langue thème couleur",
+  ah = "hv prix enchère vente auction", instances = "loot butin boss quêtes donneur préparer avant carte trajet dungeon raid", saves = "lockout reset id remise à zéro verrou semaine", attune = "clé accès attunement",
+  pvp = "honneur champ de bataille pvp bg grade", recipes = "métier craft fabrication profession", learn = "patron plan formule apprendre", cost = "prix marge bénéfice", shop = "composants matériaux courses",
+  chars = "alts rerolls personnages cooldown", settings = "options langue thème couleur confort aides interface",
   ["g:events"] = "sortie inscription calendrier", ["g:avail"] = "planning horaire", ["g:att"] = "clé attunement", ["g:bank"] = "coffre dépôt retrait", ["g:crafts"] = "métier craft",
   ["g:artisans"] = "métier craft artisan", ["g:me"] = "rôle profil", ["g:showcase"] = "3d modèle",
 }
@@ -73,8 +73,7 @@ local function openInstance(zid, tab, what)
   ns:ShowHub("instances")
   hub.instSel, hub.instTab, hub.instBoss, hub.instQuest, hub.bossOff, hub.lootOff = zid, tab, false, false, 0, 0
   if tab == "quests" then
-    hub.instQuest = what
-    for i, x in ipairs(ns:InstanceQuests(zid)) do if x.qid == what then hub.bossOff = math.max(0, i - 4) end end
+    hub.instQuest, hub.instReveal = what, true
   elseif what then
     hub.instBoss = what
     local i = 0
@@ -91,11 +90,16 @@ end
 ---------------------------------------------------------------------------
 local SOURCES = {}
 SOURCES.page = { kind = "Page", run = function(q, words, put)
+  local function add(key, name, short, tex)
+    if not (PAGE_FUNCS[key] or (ns._PERSO_VIEWS[key] and PAGE_FUNCS.profs)) then return end
+    local d = ns._NAV_DESC[key]
+    put(best(name, q, words, both(short .. " " .. (d or "")) .. " " .. (PAGE_WORDS[key] or "")), { name = name, sub = d, icon = tex, open = function() ns:ShowHub(key) end })
+  end
   for _, n in ipairs(PAGE_FUNCS.home and NAV or {}) do
-    if n[1] and (PAGE_FUNCS[n[1]] or (ns._PERSO_VIEWS[n[1]] and PAGE_FUNCS.profs)) then
-      put(best(n.title or n[2], q, words, both(n[2] .. " " .. (ns._NAV_DESC[n[1]] or "")) .. " " .. (PAGE_WORDS[n[1]] or "")),
-        { name = n.title or n[2], sub = ns._NAV_DESC[n[1]], icon = n[3], open = function() ns:ShowHub(n[4] or n[1]) end })
-    end
+    if n.views then
+      -- Les pages réunies sous un même bouton du menu, une par une
+      for _, v in ipairs(n.views) do add(v[1], v[2], n[2], v[3]) end
+    elseif n[1] then add(n[1], n.title or n[2], n[2], n[3]) end
   end
   for _, n in ipairs(PAGE_FUNCS.guild and GUILD_NAV or {}) do
     if n[1] and n[1] ~= "settings" then
@@ -154,30 +158,13 @@ SOURCES.quest = { kind = "Quête", run = function(q, words, put)
     put(rank(x.name, q, words), { name = x.name, sub = x.at.name, icon = "Interface\\GossipFrame\\AvailableQuestIcon", tie = x.at.soon and 1 or 0, open = function() openInstance(x.at.zid, "quests", x.qid) end })
   end
 end }
+-- Réglages du côté affiché ; un clic ouvre leur sujet, le réglage encadré
 SOURCES.setting = { kind = "Réglage", run = function(q, words, put)
-  local guild = {}
-  for _, k in ipairs(ns._GUILD_OPTIONS) do guild[k] = true end
-  for _, def in ipairs(ns.OPTION_LABELS or {}) do
-    local key, label, desc = def[1], def[2], def[3]
-    local g = guild[key] and PAGE_FUNCS.guild
-    if g or (PAGE_FUNCS.home and not guild[key]) then
-      put(best(label, q, words, both(desc or "")), { name = label, sub = desc, icon = OPTION_ICONS[key] or "Interface\\Icons\\INV_Misc_Gear_01",
-        open = function() openFiltered(g and "settings:guild" or "settings:perso", ns.Tr(label)) end })
-    end
-  end
-end }
-SOURCES.confort = { kind = "Confort", run = function(q, words, put)
-  if not PAGE_FUNCS.confort then return end
-  for _, g in ipairs(ns.CONFORT_ROWS or {}) do
-    for _, r in ipairs(g.rows) do
-      if r.label and not (r.hide and r.hide()) then
-        local cat
-        for _, c in ipairs(ns.CONFORT_CATS) do if c.key == g.cat then cat = c end end
-        put(best(r.label, q, words, both(r.desc or "")), { name = r.label, sub = cat and cat.label or g.title, icon = cat and cat.icon or "Interface\\Icons\\INV_Misc_EngGizmos_30",
-          open = function() openFiltered("confort", ns.Tr(r.label)) end })
-      end
-    end
-  end
+  if not ns._EachSetting then return end
+  ns._EachSetting(function(r, c)
+    if r.kind == "info" then return end
+    put(best(r.label, q, words, both(r.desc or "")), { name = r.label, sub = ns.Tr(c.label) .. " · " .. ns.Tr(r.desc or ""), icon = r.icon or c.icon, open = function() ns:ShowSettings(r.key) end })
+  end)
 end }
 SOURCES.recipe = { kind = "Recette", min = 3, run = function(q, words, put)
   for _, l in ipairs(ns.RECIPE_LINES or {}) do
@@ -187,6 +174,18 @@ SOURCES.recipe = { kind = "Recette", min = 3, run = function(q, words, put)
         put(r, { name = ns:RecipeTitle(e), sub = ns.RecipeLineLabel(e.line) .. (e.skill > 0 and " · " .. e.skill or ""), icon = function() return ns:RecipeIcon(e) end, tie = -e.skill,
           open = function() ns:_ShowRecipe(e.spell) end })
       end
+    end
+  end
+end }
+-- Sets et tenues que ton personnage peut porter : un clic l'essaie
+SOURCES.set = { kind = "Transmo", min = 3, run = function(q, words, put)
+  if not (PAGE_FUNCS.transmog and ns.TransmogSets) then return end
+  for _, x in ipairs(ns.TransmogSets() or {}) do
+    local r = rank(x.name, q, words)
+    if not r and x.other then r = rank(x.other, q, words); r = r and math.max(r, 2) end -- (nom dans l'autre langue : après les noms affichés)
+    if r then
+      put(r, { name = x.name, sub = x.have .. " / " .. x.total .. " apparences collectées", icon = function() return x.pieces[1] and itemIcon(x.pieces[1].itemID) end, color = QCOLOR[x.quality or 1],
+        tie = -x.ilvl, open = function() ns.ShowTransmogSet(x.id) end })
     end
   end
 end }
@@ -233,7 +232,7 @@ SOURCES.item = { kind = "Objet", min = 3, run = function(q, words, put)
   end
   return #hits > 400 and #hits or n
 end }
-local ORDER = { "page", "instance", "boss", "member", "setting", "confort", "recipe", "quest", "item" }
+local ORDER = { "page", "instance", "boss", "member", "setting", "recipe", "quest", "set", "item" }
 
 -- Les meilleurs résultats, du plus proche au plus lointain. skip : sortes que la page affichée filtre déjà
 function ns:FindAnything(text, skip, max)
@@ -274,7 +273,7 @@ end
 ---------------------------------------------------------------------------
 -- La page affichée filtre-t-elle son contenu avec la recherche ? Les sortes qu'elle couvre, ou nil
 ---------------------------------------------------------------------------
-local OWN = { settings = { setting = true }, confort = { confort = true }, lookup = { item = true }, bags = {}, transmog = {} }
+local OWN = { settings = { setting = true }, lookup = { item = true }, bags = {} }
 local OWN_GUILD = { crafts = { recipe = true }, bank = {}, members = { member = true }, gear = { member = true } }
 function ns._FindOwn()
   if hub.page == "guild" then return OWN_GUILD[hub.gtab or ""] end

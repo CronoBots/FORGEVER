@@ -16,7 +16,9 @@ if setfenv then setfenv(1, ns.HubEnv) end
 --  - les sets officiels (numéro d'ensemble de chaque objet, fichiers du jeu via WoWSims Forever ; nom : le jeu,
 --    C_Item.GetItemSetInfo) ;
 --  - les ensembles d'apparence sans numéro officiel : pièces du même type d'armure dont le nom a la même racine
---    (« Armure / Bottes / Gants corrompus en cuir »…), au moins 3 emplacements (LooksData.lua, tools/gen_looks.py).
+--    (« Armure / Bottes / Gants corrompus en cuir »…), au moins 3 emplacements (LooksData.lua, tools/gen_looks.py), du
+--    gris à l'épique : les pièces grises, blanches et vertes que la base d'objets n'a pas viennent de LooksData.lua
+--    (ns.LookItem). Sur Forever, l'apparence d'un objet gris ou blanc se collecte aussi.
 -- L'apparence collectée ou non vient du jeu (C_TransmogCollection.PlayerHasTransmog). Fonctions vérifiées dans la
 -- documentation d'API du client Forever (Blizzard_APIDocumentationGenerated, Gethe/wow-ui-source, branche forever).
 -- Règle de Forever : on ne transmogrifie qu'en gardant le type d'armure de la pièce portée à cet emplacement
@@ -109,7 +111,7 @@ end
 local function makeSet(id, ids, name, me, random, look)
   local pieces, count, kinds, other, ilvl, later, slots, nslots = {}, {}, {}, false, 0, {}, {}, 0
   for _, iid in ipairs(ids) do
-    local d = ns.DBItem(iid)
+    local d = ns.LookItem(iid)
     if d then
       if not ns.ClassAllowed(d, me.class) then other = true end
       local order = SLOT_ORDER[d.loc or ""]
@@ -142,7 +144,7 @@ local function makeSet(id, ids, name, me, random, look)
     if n > kn or (n == kn and (KIND_ORDER[k] or 9) < (KIND_ORDER[kind] or 9)) then kind, kn = k, n end
   end
   table.sort(pieces, function(x, y) if x.order ~= y.order then return x.order < y.order end return x.itemID < y.itemID end)
-  local have, q = 0, 1
+  local have, q = 0, 0
   for _, p in ipairs(pieces) do
     if p.have then have = have + 1 end
     q = math.max(q, p.quality or 1)
@@ -172,7 +174,7 @@ function ns.TransmogSets()
   -- Ensembles d'apparence (sans numéro officiel) : nom dans la langue de l'addon
   for _, L in ipairs(ns.LOOKS or {}) do
     local s = makeSet(L.k, L.i or {}, (ns.LANG == "en" and L.en) or L.fr or L.k, me, L.r == 1, true)
-    if s then s.look = true; out[#out + 1] = s end
+    if s then s.look, s.other = true, ns.LANG == "en" and L.fr or L.en; out[#out + 1] = s end
   end
   -- Du type le plus lourd au plus léger, puis raid, donjon, JcJ…, puis du meilleur niveau d'objet au plus faible
   table.sort(out, function(x, y)
@@ -274,7 +276,7 @@ end
 -- date d'ouverture relues à chaque fois). Pièce à enchantement aléatoire sans source connue : butin dans le monde
 -- (objets verts « … de l'aigle », « … du singe » : base WoWSims Forever, randomSuffixOptions).
 local function pieceSource(p, full)
-  local d = p.itemID and ns.DBItem and ns.DBItem(p.itemID)
+  local d = p.itemID and ns.LookItem(p.itemID)
   if d and d.src ~= "" and ns.SourceText then
     local kind, place = ns:SourceBrief(d)
     if not full then return kind, place end
@@ -290,6 +292,15 @@ end
 -- Texte d'une source pour une infobulle du jeu : ✓ (réputation atteinte, ns:SourceText) en icône
 local function tipText(s)
   return (tostring(s or "Source inconnue"):gsub("✓", ICON_OK))
+end
+-- Butin dans le monde : le niveau des pièces dit où chercher (un monstre donne des objets de son niveau, à peu près)
+local function worldDrop(set)
+  local lo, hi
+  for _, p in ipairs(set.pieces) do
+    local d = pieceSource(p) == "Butin" and ns.LookItem(p.itemID)
+    if d and (d.ilvl or 0) > 0 then lo, hi = math.min(lo or 999, d.ilvl), math.max(hi or 0, d.ilvl) end
+  end
+  return "Butin dans le monde" .. (lo and " · objets de niveau " .. (lo == hi and lo or lo .. "-" .. hi) or "")
 end
 -- Résumé d'un set : chaque façon d'obtenir ses pièces, avec ses lieux (« Donjon : Scholomance, Stratholme · Quête ») ;
 -- gardé avec le set (relu quand la liste des sets l'est)
@@ -309,7 +320,7 @@ local function howSet(set)
     if #l > 0 then
       parts[#parts + 1] = k .. " : " .. table.concat(l, ", ", 1, math.min(#l, 3)) .. (#l > 3 and "…" or "")
     else
-      parts[#parts + 1] = (k == "Butin" and set.pieces[1] and set.pieces[1].random) and "Butin dans le monde" or k
+      parts[#parts + 1] = k == "Butin" and worldDrop(set) or k
     end
   end
   set.how = #parts > 0 and table.concat(parts, " · ") or "Source inconnue"
@@ -628,7 +639,7 @@ local function buildView()
   v.refreshRaces()
   -- Cases des 8 emplacements, de part et d'autre du personnage (au-dessus du modèle : le clic y va à la case),
   -- puis 4 cases dessous pour une pièce d'un autre emplacement (cape, arme…)
-  v.slots, v.extra, v.pieces = {}, {}, {}
+  v.slots, v.extra, v.pieces, v.search = {}, {}, {}, false
   local PD = C_PaperDollInfo
   for i = 1, 8 do
     local b = slotButton(top)
@@ -736,6 +747,26 @@ end
 -- Page « Transmogrification »
 ---------------------------------------------------------------------------
 local FILTERS = { { "all", "Tous", "tous" }, { "done", "Collectés", "collectés" }, { "todo", "À collecter", "à collecter" } }
+-- Qualités (celle de la meilleure pièce du set) : nom dans la liste, et mots de la recherche
+local QUALITIES = { [0] = "Gris", "Blancs", "Verts", "Bleus", "Violets", "Orange" }
+local QWORDS = { [0] = "gris médiocre grey poor", "blanc commun white common", "vert inhabituel green uncommon", "bleu rare blue", "violet épique purple epic", "orange légendaire legendary" }
+local AWORDS = { "tissu cloth", "cuir leather", "mailles mail", "plaques plate" }
+-- Un type d'armure ou une qualité se cherche dans le set lui-même : « cuir vert » ne montre pas les mailles du travail du cuir
+local OWN_WORD = {}
+for _, l in ipairs({ AWORDS, QWORDS }) do for _, t in pairs(l) do for w in ns.Fold(t):gmatch("%S+") do OWN_WORD[w] = true end end end
+-- Tous les mots de la recherche sont dans le set, dans n'importe quel ordre (« cuir vert », « set tissu vendeur »)
+local function matches(s, q)
+  if not s.words then
+    local tr = ns.LANG == "en" and ns.Tr or function() return "" end
+    local label, how = s.label or "", howSet(s)
+    s.own = ns.Fold(table.concat({ s.name, s.other or "", AWORDS[s.armor or 0] or "", QWORDS[s.quality or 1] or "" }, " "))
+    s.words = s.own .. " " .. ns.Fold(table.concat({ "set ensemble outfit", label, tr(label), how, tr(how) }, " "))
+  end
+  for w in q:gsub("travail du cuir", "travail"):gmatch("%S+") do
+    if not (OWN_WORD[w] and s.own or s.words):find(w, 1, true) then return false end
+  end
+  return true
+end
 
 -- Infobulle d'une ligne (calculée au survol) : comment obtenir le set, puis chaque pièce, son matériau et sa source
 -- Lignes courtes (l'infobulle les coupe sinon) ; pièces regroupées par façon de les obtenir : chaque source une seule
@@ -777,7 +808,7 @@ end
 
 PAGE_FUNCS.transmog = function()
   hub.pageTitle:SetText("Transmogrification")
-  hub.pageSub:SetText("Les sets et ensembles de Forever que tu peux porter, collectés ou non. Clic : l'essayer en 3D sur ton personnage")
+  hub.pageSub:SetText("Clique sur un set pour l'essayer sur ton personnage.")
   clearToolbar()
   hub.tmogFilter = hub.tmogFilter or "all"
   ns._ToolChoice(1, "Afficher", FILTERS, hub.tmogFilter, function(v) hub.tmogFilter = v; ns:ShowHub("transmog") end)
@@ -789,9 +820,24 @@ PAGE_FUNCS.transmog = function()
     return
   end
   view = view or buildView()
-  -- Types d'armure présents : une liste pour en choisir un, s'il y en a plusieurs
-  local types, seen = {}, {}
-  for _, s in ipairs(sets) do if s.armor and not seen[s.armor] then seen[s.armor] = true; types[#types + 1] = s.armor end end
+  -- Types d'armure et qualités présents : une liste pour en choisir un, s'il y en a plusieurs
+  local types, seen, quals = {}, {}, {}
+  for _, s in ipairs(sets) do
+    if s.armor and not seen[s.armor] then seen[s.armor] = true; types[#types + 1] = s.armor end
+    quals[s.quality] = (quals[s.quality] or 0) + 1
+  end
+  if not quals[hub.tmogQuality or -1] then hub.tmogQuality = false end
+  do
+    local choices = { { false, "Toutes les qualités", "toutes" } }
+    for k = 0, 5 do
+      local c = QCOLOR[k] or QCOLOR[1]
+      if quals[k] then
+        local hex = string.format("|cff%02x%02x%02x", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255))
+        choices[#choices + 1] = { k, hex .. QUALITIES[k] .. "|r |cff9a9a9a(" .. quals[k] .. ")|r", hex .. QUALITIES[k] .. "|r" }
+      end
+    end
+    ns._ToolChoice(#types > 1 and 3 or 2, "Qualité", choices, hub.tmogQuality or false, function(v) hub.tmogQuality = v; resetScroll(); ns:ShowHub("transmog") end)
+  end
   if not seen[hub.tmogType or 0] then hub.tmogType = false end
   if #types > 1 then
     local choices = { { false, "Tous les types", "tous" } }
@@ -801,20 +847,25 @@ PAGE_FUNCS.transmog = function()
   view.worn = wornArmor()
   -- Liste à gauche, personnage à droite
   hub.scroll:ClearAllPoints()
-  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP)
+  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP - 38)
   hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -(VIEW_W + DETAIL_GAP + 4), 0)
+  -- Recherche des sets, au-dessus de la liste (celle de la bannière cherche dans tout FORGEVER)
+  if not view.search then
+    view.search = ns._SearchField(view, 300, "Chercher un set : nom, lieu, métier, couleur…", function() return hub.page == "transmog" and view:IsShown() end,
+      function(q) hub.tmogQuery = q; resetScroll(); ns:ShowHub("transmog") end)
+    view.search:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); view.search:SetPoint("TOPRIGHT", hub.body, "TOPRIGHT", -(VIEW_W + DETAIL_GAP + 4), LIST_TOP)
+  end
+  view.search.Put(hub.tmogQuery or "")
   view:ClearAllPoints()
   view:SetPoint("TOPRIGHT", hub.body, "TOPRIGHT", 0, LIST_TOP); view:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
   view:Show()
-  local q = ns.Fold(hub.query)
+  local q = ns.Fold(hub.tmogQuery or "")
   local list, lastLabel, shown, first, selShown = {}, false, 0, nil, false
   for _, s in ipairs(sets) do
     local keep = (hub.tmogFilter == "all") or (hub.tmogFilter == "done" and s.have == s.total) or (hub.tmogFilter == "todo" and s.have < s.total)
     if keep and hub.tmogType then keep = s.armor == hub.tmogType end
-    if keep and q ~= "" then
-      keep = ns.Fold(s.name .. " " .. (s.label or "") .. " " .. (ARMOR_NAME[s.armor or 0] or "")
-        .. " " .. howSet(s)):find(q, 1, true) ~= nil
-    end
+    if keep and hub.tmogQuality then keep = s.quality == hub.tmogQuality end
+    if keep and q ~= "" then keep = matches(s, q) end
     if keep then
       -- Groupes : type d'armure (mailles et plaques : dès le niveau 40), puis raid, donjon, JcJ…
       local label = s.armor and (ARMOR_NAME[s.armor] .. (lateArmor(s.armor) and " (dès le niveau 40)" or "")) or "Autres sets"
@@ -839,10 +890,27 @@ PAGE_FUNCS.transmog = function()
   end
   -- Toujours un set sur le personnage : le premier de la liste si aucun (ou s'il n'est plus dans la liste)
   if not selShown then hub.tmogSel = first and first.id or nil end
-  if hub.searchBox and hub.searchBox.count then hub.searchBox.count:SetText(q ~= "" and tostring(shown) or "") end
   hub.selKey = hub.tmogSel and ("tmog:" .. hub.tmogSel) or false
-  showRows(list, "Aucun set ne correspond à ce filtre.")
+  hub.pageSub:SetText(string.format("%d set%s que tu peux porter. Clique sur l'un d'eux pour l'essayer.", shown, shown > 1 and "s" or ""))
+  showRows(list, q ~= "" and "Aucun set ne correspond à cette recherche." or "Aucun set ne correspond à ce filtre.")
   view.refresh()
   if view.dressed ~= (hub.tmogSel or false) then dress() end
+end
+-- Un set précis (recherche de la bannière) : filtres levés, le set choisi et sa ligne à l'écran
+function ns.ShowTransmogSet(id)
+  ns:ShowHub("transmog")
+  hub.tmogFilter, hub.tmogType, hub.tmogQuality, hub.tmogQuery, hub.tmogSel = "all", false, false, "", id
+  ns:ShowHub("transmog")
+  local y = 0
+  for _, r in ipairs(hub.rows) do
+    if not r:IsShown() then return end
+    if r.data and r.data.key == "tmog:" .. id then break end
+    y = y + (r.isHead and HEAD_ROW_H or ROW_H)
+  end
+  C_Timer.After(0, function()
+    if hub.page ~= "transmog" then return end
+    local most = hub.scroll:GetVerticalScrollRange()
+    if ns.isNum(most) then hub.scroll:SetVerticalScroll(math.min(math.max(0, y - 90), math.max(0, most))) end
+  end)
 end
 end)

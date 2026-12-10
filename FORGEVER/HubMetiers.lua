@@ -10,7 +10,7 @@ if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
 -- Largeurs : les métiers, les recettes, la recette choisie ; liste de courses : les fabrications, les composants
-local LEFT_W, MID_X, MID_W = 184, 198, 396
+local LEFT_W, MID_X, MID_W = 184, 198, 446
 local RIGHT_X = MID_X + MID_W + 18
 local RIGHT_W = BODY_W - RIGHT_X - 10
 local CRAFT_W = 530
@@ -43,6 +43,8 @@ local function query()
 end
 local function setQuery(q)
   if side() == "guild" then hub.query = q else hub.cbQuery = q end
+  local v = hub.craftViews[side()]
+  if v then v.search.wait = false end
 end
 local function again() ns:ShowHub(pageName()) end
 -- Vue de la page : « book », « fav », « list » (liste de courses), puis selon le côté « learn », « cost » ou « who »
@@ -292,7 +294,7 @@ end
 ---------------------------------------------------------------------------
 -- Colonne de gauche : les métiers
 ---------------------------------------------------------------------------
--- Bouton d'une colonne de menu : icône, nom, nombre à droite (aussi utilisé par la page Confort)
+-- Bouton d'une colonne de menu : icône, nom, nombre à droite (aussi utilisé par la page Réglages)
 local function sideButton(parent)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(LEFT_W, 30)
@@ -1084,29 +1086,9 @@ local function buildView()
   v.mid:SetScript("OnMouseWheel", function(_, delta) local st = LIVE[side()]; st.off = (st.off or 0) - delta * 2; drawRows(v) end)
   v.midBar = slimBar(v.mid, ROWS_N * ROW - 4, function(y) LIVE[side()].off = y; drawRows(v) end); v.midBar:SetPoint("TOPRIGHT", 1, ROWS_TOP)
   -- Recherche dans les recettes : nom, effet ou composant
-  local sb = CreateFrame("EditBox", nil, v.mid)
-  sb:SetSize(MID_W - 12 - 96, 28); sb:SetPoint("TOPLEFT", 0, 0); sb:SetAutoFocus(false); sb:SetMaxLetters(60)
-  setFont(sb, "regular", 12); sb:SetTextInsets(10, 24, 0, 0)
-  sb.box = box(sb, "BACKGROUND", 7)
-  sb.hint = text(sb, "GameFontHighlight", 12); sb.hint:SetPoint("LEFT", 10, 0); sb.hint:SetPoint("RIGHT", -8, 0); sb.hint:SetWordWrap(false)
-  sb.hint:SetText("Nom, effet ou composant…")
-  sb.typed = 0
-  local function go(q) sb.typed = sb.typed + 1; setQuery(q); LIVE[side()].off = 0; again() end
-  sb.clear = makeButton(sb, "×", 20, 20, function() sb:SetText(""); sb:ClearFocus(); go("") end, "ghost"); sb.clear:SetPoint("RIGHT", -3, 0)
-  local function look()
-    sb.box:SetColors(skin().panel, skin().border); sb:SetTextColor(rgb(skin().text)); sb.hint:SetTextColor(rgb(skin().muted))
-    if sb:GetText() == "" then sb.hint:Show(); sb.clear:Hide() else sb.hint:Hide(); sb.clear:Show(); sb.clear:Restyle() end
-  end
-  sb.Look = look
-  sb:SetScript("OnEscapePressed", function(self) if self:GetText() ~= "" then self:SetText(""); go("") else self:ClearFocus() end end)
-  sb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-  sb:SetScript("OnTextChanged", function(self, user)
-    look()
-    if not user then return end
-    self.typed = self.typed + 1
-    local tok, q = self.typed, self:GetText()
-    C_Timer.After(0.18, function() if sb.typed == tok and v.mid:IsShown() then go(q) end end)
-  end)
+  local sb = ns._SearchField(v.mid, MID_W - 12 - 96, "Nom, effet ou composant…", function() return v.mid:IsShown() end,
+    function(q) setQuery(q); LIVE[side()].off = 0; again() end)
+  sb:SetPoint("TOPLEFT", 0, 0)
   v.search = sb
   v.filter = makeButton(v.mid, "Filtrer ▾", 88, 28, function(self)
     local s = saved()
@@ -1139,6 +1121,7 @@ local function view(parts)
   hub.craftViews[k] = hub.craftViews[k] or buildView()
   hub.craftView = hub.craftViews[k]
   local v = hub.craftView
+  hub.kept = v
   for _, k in ipairs({ "left", "mid", "right", "list" }) do if parts[k] then v[k]:Show() else v[k]:Hide() end end
   -- Les métiers sur une colonne foncée de toute la hauteur, le sous-titre à sa droite
   if parts.left then ns._Well(v.left, -6, 6, 6, -17); hub.subX = MID_X + 2 end
@@ -1211,8 +1194,7 @@ function ns:ShowCraftBook(tab)
   if not at and st.sel == nil then st.off = 0 end
   if st.reveal and at and (at <= (st.off or 0) or at > (st.off or 0) + ROWS_N) then st.off = math.max(0, at - 4) end
   st.reveal = nil
-  if v.search:GetText() ~= q then v.search:SetText(q) end
-  v.search.Look()
+  v.search.Put(q)
   v.filter:SetActive(f ~= "all"); v.filter:Restyle()
   if fav then v.filter:Hide() else v.filter:Show() end
   for _, k in ipairs({ "a", "b" }) do v.legend[k]:SetTextColor(rgb(skin().muted)) end

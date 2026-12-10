@@ -45,6 +45,7 @@ ns.ConfortDefine("quetes", "Repères", {
   { key = "questSparkles", label = "Étincelles sur les objets de quête", desc = "Ce que tu peux ramasser brille, comme certains PNJ. Relance le jeu pour les voir partout.", def = false, ofa = "questSparkles" },
 })
 ns.ConfortDefine("quetes", "Récompenses et partage", {
+  { key = "questReward", opt = "questReward", label = "Meilleure récompense de quête", desc = "Signale le choix qui t'améliore le plus, sinon le plus cher à revendre." },
   { key = "questXP", label = "Expérience des quêtes terminées", desc = "Une zone dorée sur ta barre d'expérience : ce que tu gagnes en les rendant. Passe la souris pour la liste.", def = true, ofa = "questXP" },
   { key = "questXPTracked", parent = "questXP", label = "Seulement les quêtes suivies", desc = "Celles affichées à l'écran.", def = false, ofa = "questXPTracked" },
   { key = "questSellCoin", label = "Récompense la plus chère", desc = "Une pièce d'or sur l'objet au choix qui se revend le mieux, aussi dans le journal de quêtes.", def = true, ofa = "questSellCoin", ofaDef = true },
@@ -254,7 +255,7 @@ local function whyNot(q)
   if q.req > me.level or q.lvl > me.level + 10 then return "level" end
   return "before"
 end
--- Pour la page « Préparer un donjon » (Preparation.lua), même si les aides de cette page sont coupées
+-- Pour la vue « Quêtes » d'un donjon (Preparation.lua), même si les aides de cette page sont coupées
 ns._QuestLib = { log = log, mapData = mapData, questInfo = questInfo, available = available, whyNot = whyNot, questName = questName, giverName = giverName,
   refresh = function() log.dirty, log.doneDirty = true, true; readLog(); readMe() end }
 

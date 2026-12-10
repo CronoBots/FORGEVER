@@ -1,4 +1,4 @@
--- Tout se désactive : modules « Mon personnage » et « Guilde » (Réglages › Modules), onglet de l'hôtel des ventes,
+-- Tout se désactive : « Mon personnage » et « Guilde » (Réglages › Général › Ce que tu utilises), onglet de l'hôtel des ventes,
 -- partage de la banque de guilde, partage de ta fiche (retirée chez les autres), messages de spé
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
@@ -17,45 +17,33 @@ end
 for _, k in ipairs({ "ahTab", "guildBankShare", "recordShare", "specMessages" }) do
   check("« " .. k .. " » activé par défaut", ns.opts[k] == true)
 end
-ns:ShowHub("settings")
-local function shown()
-  local heads, keys = {}, {}
-  for _, r in ipairs(WFOHubFrame.rows) do
-    if r._shown and r.isHead then heads[#heads + 1] = clean(r.head._text) end
-    if r._shown and not r.isHead and r.data and r.data.key then keys[r.data.key] = r.data end
-  end
-  return table.concat(heads, " / "), keys
-end
-local heads, keys = shown()
+ns:ShowHub("settings:perso")
+local heads, keys = SettingsShown(ns)
 print("  perso :", heads)
-check("section « Modules » en tête, à la place de « Utilisation de l'addon »", heads:find("^Modules") ~= nil and not heads:find("Utilisation", 1, true))
-check("deux modules activés : Mon personnage et Guilde", keys["module:perso"] and keys["module:perso"].toggle and keys["module:guild"] and keys["module:guild"].toggle)
-check("côté personnage : onglet de l'HV et messages de spé", keys["opt:ahTab"] and keys["opt:specMessages"] and not keys["opt:recordShare"])
+check("« Général » en tête, avec les deux parties activées", heads:find("^Général") ~= nil and keys["module:perso"] and keys["module:guild"]
+  and ns:Confort("module:perso") and ns:Confort("module:guild"))
+check("côté personnage : onglet de l'HV et messages de spé", keys.ahTab and keys.specMessages and not keys.recordShare)
 ns:ShowHub("settings:guild")
-heads, keys = shown()
-check("côté guilde : partage de la fiche et de la banque", keys["opt:recordShare"] and keys["opt:guildBankShare"] and not keys["opt:ahTab"])
+heads, keys = SettingsShown(ns)
+check("côté guilde : partage de la fiche et de la banque", keys.recordShare and keys.guildBankShare and not keys.ahTab)
 
 -- 2) Modules : couper « Guilde » → « Mon personnage » seulement (au rechargement) ; jamais les deux coupés
-ns:ShowHub("settings")
-heads, keys = shown()
-keys["module:guild"].onClick()
+ns:ShowHub("settings:perso")
+heads, keys = SettingsShown(ns)
+ns:SetConfort("module:guild", false)
 check("Guilde coupée : choix « Mon personnage »", ns.db.usageMode == "gear")
-heads, keys = shown()
-check("affiché coupé, appliqué au rechargement", keys["module:guild"].toggle == false and clean(keys["module:guild"].sub):find("rechargement", 1, true) ~= nil)
+check("affiché coupé, appliqué au rechargement", ns:Confort("module:guild") == false and clean(keys["module:guild"].note()):find("rechargement", 1, true) ~= nil)
 local printed = {}
 local realPrint = ns.Print
 ns.Print = function(m) printed[#printed + 1] = m end
-keys["module:perso"].onClick()
+ns:SetConfort("module:perso", false)
 ns.Print = realPrint
-check("dernier module : refusé, avec un message", ns.db.usageMode == "gear" and #printed == 1 and printed[1]:find("au moins un module", 1, true) ~= nil)
-heads, keys = shown()
-keys["module:guild"].onClick()
+check("dernière partie : refusé, avec un message", ns.db.usageMode == "gear" and ns:Confort("module:perso") and #printed == 1 and printed[1]:find("au moins une des deux parties", 1, true) ~= nil)
+ns:SetConfort("module:guild", true)
 check("Guilde réactivée : « Tout »", ns.db.usageMode == "all")
-heads, keys = shown()
-keys["module:perso"].onClick()
+ns:SetConfort("module:perso", false)
 check("Mon personnage coupé : « Guilde seulement »", ns.db.usageMode == "guild")
-heads, keys = shown()
-keys["module:perso"].onClick()
+ns:SetConfort("module:perso", true)
 check("de nouveau « Tout »", ns.db.usageMode == "all")
 
 -- 3) Onglet de l'hôtel des ventes : caché quand le réglage est coupé, remontré ensuite
