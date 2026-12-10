@@ -1199,7 +1199,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Pêche"] = "Fishing",
   ["Quadrillage"] = "Grid",
   ["Quadrillage pas encore disponible"] = "Grid not available yet",
-  ["Quand tu marches ou chevauches, la fenêtre de l'addon s'efface pour te laisser suivre le jeu. Elle reste pleine à l'arrêt, sous la souris, en vol de taxi, en zeppelin et en bateau"] = "While you walk or ride, the addon window fades so you can follow the game. It stays solid when you stop, under the mouse, on a flight path, on a zeppelin and on a boat",
+  ["Quand tu marches ou chevauches, la fenêtre de l'addon s'efface pour te laisser suivre le jeu, même avec la souris dessus. Elle reste pleine à l'arrêt, en vol de taxi, en zeppelin et en bateau"] = "While you walk or ride, the addon window fades so you can follow the game, even with the mouse over it. It stays solid when you stop, on a flight path, on a zeppelin and on a boat",
   ["Quantité"] = "Quantity",
   ["Quantité sur tes personnages"] = "Quantity on your characters",
   ["Que veux-tu utiliser ? Ce que tu ne choisis pas ne tourne pas du tout."] = "What do you want to use? What you don't choose doesn't run at all.",

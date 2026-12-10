@@ -1,5 +1,5 @@
 -- Fenêtre transparente quand ton personnage se déplace (demandé le 10/12/2026) : à pied ou à monture, elle s'efface
--- pour suivre le jeu ; pleine à l'arrêt, sous la souris, en vol de taxi et sur un zeppelin ou un bateau (le
+-- pour suivre le jeu, même la souris dessus ; pleine à l'arrêt, en vol de taxi et sur un zeppelin ou un bateau (le
 -- personnage ne bouge pas lui-même : IsPlayerMoving reste faux), et réglage pour la couper.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
@@ -43,11 +43,16 @@ run(0.4)
 check("en déplacement : fenêtre transparente (" .. string.format("%.2f", alpha()) .. ")", near(alpha(), 0.35))
 check("fondu progressif, pas un saut", mid < 1 and mid > 0.35)
 
--- Souris sur la fenêtre pendant la course : pleine pour la lire ou cliquer
+-- Souris sur la fenêtre pendant le déplacement : elle reste transparente (demandé le 10/12/2026)
 mouse = true; run(0.5)
-check("sous la souris : pleine", near(alpha(), 1))
+check("souris dessus en déplacement : toujours transparente", near(alpha(), 0.35))
 mouse = false; run(0.5)
-check("souris partie : de nouveau transparente", near(alpha(), 0.35))
+check("souris partie : toujours transparente", near(alpha(), 0.35))
+-- Arrêt avec la souris dessus : pleine
+mouse = true; moving = false; FireEvent("PLAYER_STOPPED_MOVING"); run(1)
+check("arrêt, souris dessus : pleine", near(alpha(), 1))
+mouse = false; moving = true; FireEvent("PLAYER_STARTED_MOVING"); run(0.5)
+check("reprise du déplacement : de nouveau transparente", near(alpha(), 0.35))
 
 -- Arrêt : pleine, puis le suivi s'arrête
 moving = false; FireEvent("PLAYER_STOPPED_MOVING")

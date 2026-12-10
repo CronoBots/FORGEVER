@@ -26,7 +26,7 @@ local LABELS = {
   { "petAlert", "Rappel pour nourrir le familier", "Chasseur : prévient quand ton familier n'est pas content." },
   { "cdAlert", "Annonce des temps de recharge", "Message quand une transmutation, l'étoffe lunaire ou le tamis à sel est prêt." },
   { "updateNotes", "Nouveautés après une mise à jour", "À la première connexion après une mise à jour, une fenêtre montre ce qui est nouveau ou modifié, dans la langue de l'interface. /wfo notes la rouvre à tout moment." },
-  { "fadeMoving", "Fenêtre transparente en déplacement", "Quand tu marches ou chevauches, la fenêtre de l'addon s'efface pour te laisser suivre le jeu. Elle reste pleine à l'arrêt, sous la souris, en vol de taxi, en zeppelin et en bateau." },
+  { "fadeMoving", "Fenêtre transparente en déplacement", "Quand tu marches ou chevauches, la fenêtre de l'addon s'efface pour te laisser suivre le jeu, même avec la souris dessus. Elle reste pleine à l'arrêt, en vol de taxi, en zeppelin et en bateau." },
   { "specMessages", "Messages de spé dans la discussion", "« Spé détectée… » à la connexion et quand tes talents changent d'arbre. Ta spé reste détectée, sans message." },
   { "recordShare", "Partager ta fiche avec la guilde", "Équipement, métiers, talents et recettes de tes personnages, vus par les membres qui ont l'addon. Coupé : ta fiche est retirée chez eux ; tu vois toujours les leurs." },
   { "guildBankShare", "Partager la banque de guilde", "Son contenu et son historique, lus quand tu ouvres la banque, sont envoyés aux membres qui ont l'addon. Ce que lisent les autres te parvient dans tous les cas." },

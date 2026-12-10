@@ -2250,14 +2250,14 @@ end
 
 -- Fenêtre transparente quand ton personnage se déplace (demandé le 10/12/2026), pour suivre le jeu derrière : à pied,
 -- à monture, à la nage. Même principe que l'option de la carte du monde du jeu qui s'efface en mouvement
--- (PlayerMovementFrameFader de Blizzard) : pleine sous la souris. Pleine aussi en vol de taxi (UnitOnTaxi) et sur un
--- zeppelin ou un bateau (IsPlayerMoving ne compte que tes propres pas), pour s'en servir pendant le voyage.
+-- (PlayerMovementFrameFader de Blizzard). La souris dessus ne la remet pas pleine tant que tu bouges (demandé le
+-- 10/12/2026). Pleine en vol de taxi (UnitOnTaxi) et sur un zeppelin ou un bateau (IsPlayerMoving ne compte que tes
+-- propres pas), pour s'en servir pendant le voyage.
 local MOVE_ALPHA, FADE_SPEED = 0.35, 4 -- opacité en déplacement ; passage en un quart de seconde
 local function moving() return IsPlayerMoving and IsPlayerMoving() and not (UnitOnTaxi and UnitOnTaxi("player")) or false end
 local function moveAlpha(f)
   if ns.opts and ns.opts.fadeMoving == false then return 1 end
   if not moving() then return 1 end
-  if f.IsMouseOver and f:IsMouseOver() == true then return 1 end
   return MOVE_ALPHA
 end
 local function setupMoveFade(f)
