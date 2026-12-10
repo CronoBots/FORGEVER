@@ -1,0 +1,402 @@
+local ADDON, ns = ...
+
+-- Confort : minicarte. Boutons des addons rangés dans une barre, minicarte carrée, et où la déplacer.
+-- Comportement et leçons étudiés dans OneForAll (GPL-3), écrits ici pour FORGEVER. La minicarte elle-même n'est jamais
+-- déplacée : le Mode Édition du jeu s'en charge, et deux réglages de place se battraient. L'ouvrir depuis un addon
+-- ferait tourner son code sous notre nom (actions bloquées ensuite) : on explique seulement comment y aller.
+
+local DIRS = { { "auto", "Automatique" }, { "left", "Vers la gauche" }, { "right", "Vers la droite" }, { "top", "Vers le haut" }, { "bottom", "Vers le bas" } }
+local CLOSE = { { 0, "Jamais" }, { 5, "Après 5 secondes" }, { 10, "Après 10 secondes" }, { 15, "Après 15 secondes" } }
+local layout, chooseKept
+
+local function addonLoaded(name)
+  local ok, v = pcall(C_AddOns.IsAddOnLoaded, name)
+  return ok and v and true or false
+end
+
+ns.ConfortDefine("minicarte", "Boutons de FORGEVER", {
+  { key = "minimapPerso", opt = "minimap", label = "Bouton « Mon personnage »", desc = "Icône de ta classe. Clic : ton personnage · clic droit : réglages." },
+  { key = "minimapGuilde", opt = "minimapGuild", label = "Bouton « Guilde »", desc = "Tabard de guilde. Clic : espace guilde · clic droit : réglages." },
+})
+ns.ConfortDefine("minicarte", "Boutons des autres addons", {
+  { key = "mmCollect", label = "Ranger les boutons dans une barre", desc = "Un seul bouton au bord de la minicarte : un clic ouvre la barre avec tous les autres.", def = false, ofa = "mmCollect",
+    more = { { key = "mmDir", kind = "choice", options = DIRS, def = "auto", ofa = "mmDir", ofaDef = "auto", changed = function() layout() end } } },
+  { key = "mmAutoClose", parent = "mmCollect", kind = "choice", options = CLOSE, def = 0, ofa = "mmAutoClose", both = true, label = "Refermer la barre toute seule",
+    desc = "Quand la souris n'est plus dessus." },
+  { key = "mmKeep", parent = "mmCollect", kind = "action", button = "Choisir…", label = "Boutons à laisser sur la minicarte", desc = "Ceux que tu veux garder sous les yeux.",
+    run = function(self) chooseKept(self) end },
+  { key = "mmOurs", parent = "mmCollect", label = "Ranger aussi ceux de FORGEVER", desc = "« Mon personnage » et « Guilde » passent dans la barre avec les autres.", def = false },
+})
+ns.ConfortDefine("minicarte", "Forme et place", {
+  { key = "mmSquare", label = "Minicarte carrée", desc = "Avec un fin cadre noir. Les boutons suivent le bord du carré.", def = false, ofa = "mmSquare",
+    note = function() return addonLoaded("ElvUI") and "|cffffd100ElvUI s'occupe déjà de la minicarte|r" or nil end },
+  { key = "mmMove", kind = "action", button = "Comment faire ?", label = "Déplacer la minicarte", desc = "Le jeu sait le faire : Échap, puis Mode Édition.",
+    run = function() ns.Print("Pour déplacer la minicarte : appuie sur Échap, choisis « Mode Édition », fais-la glisser où tu veux, puis enregistre. Tu peux aussi y changer sa taille.") end },
+})
+
+local function num(v) return ns.isNum(v) and v or nil end
+local function points(f)
+  local pts = {}
+  for i = 1, num(f:GetNumPoints()) or 0 do pts[i] = { f:GetPoint(i) } end
+  return pts
+end
+-- LibDBIcon : la bibliothèque commune des boutons de minicarte (absente si aucun addon ne s'en sert)
+local function iconLib()
+  local stub = _G.LibStub
+  if type(stub) ~= "table" then return nil end
+  local ok, lib = pcall(function() return stub("LibDBIcon-1.0", true) end)
+  return ok and type(lib) == "table" and type(lib.objects) == "table" and lib or nil
+end
+
+---------------------------------------------------------------------------
+-- Barre des boutons
+---------------------------------------------------------------------------
+local OURS = { WFOMinimapButton = "Mon personnage", WFOMinimapGuildButton = "Guilde" }
+local PER_ROW, SLOT, PAD = 8, 36, 6
+local taken = {}      -- [bouton] = ce qu'il faut pour le remettre en place
+local hooked = setmetatable({}, { __mode = "k" })
+local bar, opener, ticker, idle
+local proto           -- cadre neuf : ses méthodes sont celles du jeu, même si un addon a changé celles de son bouton
+
+local function kept()
+  local db = ns.db
+  if not db then return {} end
+  db.confortBar = db.confortBar or {}
+  db.confortBar.keep = db.confortBar.keep or {}
+  return db.confortBar.keep
+end
+-- Boutons du jeu et repères posés sur la minicarte (quêtes, minerais, flèches…) : jamais ramassés
+local SKIP = { "^Mini[Mm]ap", "^GameTime", "^TimeManager", "^QueueStatus", "^GarrisonLanding", "^ExpansionLanding", "^LFG", "^BattlefieldMinimap",
+  "^AddonCompartment", "^HelpOpen", "^FeedbackUI", "^WFO", "^FORGEVER", "^Questie", "^HandyNotes", "^GatherMate", "^TomTom", "^TTMinimap",
+  "Pin", "Arrow", "Ping", "Blip", "Node", "Icon%d+$" }
+local function candidate(b, fromLib)
+  if type(b) ~= "table" or not b.GetName or b == opener then return nil end
+  if b.IsForbidden and b:IsForbidden() == true then return nil end
+  local name = b:GetName()
+  if not ns.isStr(name) then return nil end
+  local ok, prot = pcall(b.IsProtected, b)
+  if not ok or prot == true then return nil end
+  if OURS[name] then return ns:ConfortOn("mmOurs") and name or nil end
+  if fromLib or name:find("^LibDBIcon10_") then return name end
+  for _, p in ipairs(SKIP) do if name:find(p) then return nil end end
+  local kind = b:GetObjectType()
+  if kind ~= "Button" and kind ~= "CheckButton" and not b:GetScript("OnMouseUp") then return nil end
+  local w, h = num(b:GetWidth()) or 0, num(b:GetHeight()) or 0
+  if w < 18 or w > 48 or h < 18 or h > 48 or math.abs(w - h) > 6 then return nil end
+  return name
+end
+-- Tous les boutons autour de la minicarte (déjà rangés compris) : { [bouton] = nom }
+local function find()
+  local out, homes = {}, {}
+  for b, t in pairs(taken) do out[b] = t.name end
+  for _, p in ipairs({ Minimap or false, MinimapBackdrop or false, MinimapCluster or false }) do
+    if type(p) == "table" then
+      homes[p] = true
+      -- (pcall : des milliers de repères sur la minicarte font déborder la liste)
+      local kids = { pcall(p.GetChildren, p) }
+      if kids[1] then
+        for i = 2, #kids do
+          local n = candidate(kids[i])
+          if n then out[kids[i]] = n end
+        end
+      end
+    end
+  end
+  local lib = iconLib()
+  for _, b in pairs(lib and lib.objects or {}) do
+    -- Déjà déplacé par un autre addon qui range les boutons : laissé là-bas
+    if type(b) == "table" and not out[b] and b.GetParent and homes[b:GetParent() or false] then
+      local n = candidate(b, true)
+      if n then out[b] = n end
+    end
+  end
+  return out
+end
+local function title(name)
+  if OURS[name] then return OURS[name] end
+  local s = name:gsub("^LibDBIcon10_", ""):gsub("_?[Mm]ini[Mm]ap", ""):gsub("_?Button$", ""):gsub("_", " ")
+  s = strtrim(s)
+  return s ~= "" and s or name
+end
+
+local pending
+local function layoutSoon()
+  if pending then return end
+  pending = true
+  C_Timer.After(0, function() pending = nil; layout() end)
+end
+-- Rangé, un bouton ne se replace plus tout seul : son addon le remettrait sur la minicarte au moindre réglage
+local FIXED = { "SetPoint", "ClearAllPoints", "SetAllPoints", "SetParent", "SetFrameStrata", "SetFrameLevel", "SetAlpha", "SetScale" }
+local function noop() end
+local function take(b, name)
+  proto = proto or CreateFrame("Button")
+  local t = { name = name, parent = b:GetParent(), points = points(b), strata = b:GetFrameStrata(), level = num(b:GetFrameLevel()),
+    alpha = num(b:GetAlpha()) or 1, scale = num(b:GetScale()) or 1, raw = {}, drag = b:GetScript("OnDragStart") and true or false }
+  if b.IsFrameStrataFixed then t.fixS = b:IsFrameStrataFixed() == true; if t.fixS then b:SetFixedFrameStrata(false) end end
+  if b.IsFrameLevelFixed then t.fixL = b:IsFrameLevelFixed() == true; if t.fixL then b:SetFixedFrameLevel(false) end end
+  for _, m in ipairs(FIXED) do t.raw[m] = rawget(b, m) or false; rawset(b, m, noop) end
+  taken[b] = t
+  proto.SetParent(b, bar)
+  proto.SetFrameStrata(b, bar:GetFrameStrata()); proto.SetFrameLevel(b, (num(bar:GetFrameLevel()) or 1) + 2)
+  proto.SetAlpha(b, 1)
+  if t.drag then b:RegisterForDrag() end -- glissé dans la barre, il changerait sa place sur la minicarte sans le montrer
+  if not hooked[b] then
+    hooked[b] = true
+    b:HookScript("OnShow", function() if taken[b] then layoutSoon() end end)
+    b:HookScript("OnHide", function() if taken[b] and bar:IsShown() then layoutSoon() end end)
+  end
+end
+local function release(b)
+  local t = taken[b]
+  if not t then return end
+  taken[b] = nil
+  for m, f in pairs(t.raw) do rawset(b, m, f or nil) end
+  proto.SetParent(b, t.parent)
+  proto.SetFrameStrata(b, t.strata); if t.level then proto.SetFrameLevel(b, t.level) end
+  if t.fixS then b:SetFixedFrameStrata(true) end
+  if t.fixL then b:SetFixedFrameLevel(true) end
+  proto.SetScale(b, t.scale); proto.SetAlpha(b, t.alpha)
+  proto.ClearAllPoints(b)
+  for _, p in ipairs(t.points) do pcall(proto.SetPoint, b, unpack(p, 1, 5)) end
+  if t.drag then b:RegisterForDrag("LeftButton") end
+  -- Forme de la minicarte changée entre-temps : chacun reprend sa place au bord
+  if OURS[t.name] then ns.PlaceMinimapButton(b)
+  else
+    local lib = iconLib()
+    for n, o in pairs(lib and lib.objects or {}) do if o == b and lib.Refresh then pcall(lib.Refresh, lib, n) end end
+  end
+end
+
+-- Sens d'ouverture : celui choisi, sinon vers le milieu de l'écran
+local function direction()
+  local d = ns:Confort("mmDir")
+  if d ~= "auto" then return d end
+  local x = opener:GetCenter()
+  local k = (num(opener:GetEffectiveScale()) or 1) / (num(UIParent:GetEffectiveScale()) or 1)
+  return (num(x) or 0) * k > (num(UIParent:GetWidth()) or 0) / 2 and "left" or "right"
+end
+local ANCHOR = { left = { "RIGHT", "LEFT", -6, 0 }, right = { "LEFT", "RIGHT", 6, 0 }, top = { "BOTTOM", "TOP", 0, 6 }, bottom = { "TOP", "BOTTOM", 0, -6 } }
+layout = function()
+  if not (bar and opener) then return end
+  local list = {}
+  for b, t in pairs(taken) do if b:IsShown() then list[#list + 1] = { b = b, t = t, title = title(t.name) } end end
+  -- Ordre alphabétique : toujours le même, quel que soit l'ordre de chargement des addons
+  table.sort(list, function(a, c) return a.title:lower() < c.title:lower() end)
+  local dir = direction()
+  local tall = dir == "top" or dir == "bottom"
+  local n = math.max(1, #list)
+  local long, wide = math.min(n, PER_ROW), math.ceil(n / PER_ROW)
+  local cols, rows = tall and wide or long, tall and long or wide
+  for i, x in ipairs(list) do
+    local a, c = (i - 1) % PER_ROW, math.floor((i - 1) / PER_ROW)
+    local col, row = tall and c or a, tall and a or c
+    local s = 31 / math.max(18, num(x.b:GetWidth()) or 31)
+    proto.SetScale(x.b, s)
+    proto.ClearAllPoints(x.b)
+    proto.SetPoint(x.b, "CENTER", bar, "TOPLEFT", (PAD + (col + 0.5) * SLOT) / s, -(PAD + (row + 0.5) * SLOT) / s)
+  end
+  bar.none:SetShown(#list == 0)
+  bar:SetSize(#list == 0 and 210 or cols * SLOT + 2 * PAD, rows * SLOT + 2 * PAD)
+  local a = ANCHOR[dir] or ANCHOR.left
+  bar:ClearAllPoints(); bar:SetPoint(a[1], opener, a[2], a[3], a[4])
+end
+
+local function closeBar()
+  if ticker then ticker:Cancel(); ticker = nil end
+  if bar then bar:Hide() end
+end
+-- Referme après quelques secondes sans la souris ; la minuterie ne tourne que barre ouverte
+local function watch()
+  if ticker then ticker:Cancel(); ticker = nil end
+  idle = 0
+  local wait = num(ns:Confort("mmAutoClose")) or 0
+  if wait <= 0 then return end
+  ticker = C_Timer.NewTicker(1, function()
+    if bar:IsMouseOver() == true or opener:IsMouseOver() == true then idle = 0 else idle = idle + 1 end
+    if idle >= wait then closeBar() end
+  end)
+end
+
+local function build()
+  if bar then return end
+  bar = CreateFrame("Frame", "FORGEVERBarreBoutons", UIParent)
+  bar:SetFrameStrata("HIGH"); bar:SetClampedToScreen(true); bar:EnableMouse(true); bar:Hide()
+  bar.none = ns.TrFS(bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  bar.none:SetPoint("CENTER"); bar.none:SetText("Aucun bouton à ranger.")
+  local T = ns.Theme
+  if T then bar.box = T.box(bar, "BACKGROUND", 8); T.font(bar.none, "regular", 12) end
+  ns.db.minimapBar = ns.db.minimapBar or { angle = 180 }
+  opener = ns.MakeMinimapButton("WFOMinimapBarButton", "minimapBar", 180, "Interface\\Icons\\INV_Misc_Bag_10", true)
+  opener:SetScript("OnClick", function(_, button)
+    if button == "RightButton" then
+      if ns._ConfortPage then ns._ConfortPage.cat, ns._ConfortPage.off = "minicarte", 0 end
+      ns:ShowHub("confort")
+    elseif bar:IsShown() then closeBar()
+    else ns._ConfortBar.open() end
+  end)
+  opener:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    ns.TrAdd(GameTooltip, "|cff33ccffFORGEVER|r · Boutons des addons")
+    ns.TrAdd(GameTooltip, "Clic : ouvrir ou fermer la barre", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Clic droit : réglages · glisser : déplacer", 1, 0.82, 0)
+    GameTooltip:Show()
+  end)
+end
+
+-- Range les nouveaux boutons, rend ceux qui ne doivent plus l'être
+local function refresh()
+  if not ns:ConfortOn("mmCollect") or not (Minimap and ns.MakeMinimapButton) then return end
+  ns.ConfortCalm("boutons", function()
+    if not ns:ConfortOn("mmCollect") then return end
+    build()
+    ns.PlaceMinimapButton(opener); opener:Show()
+    local keep, ours = kept(), ns:ConfortOn("mmOurs")
+    for b, t in pairs(taken) do if keep[t.name] or (OURS[t.name] and not ours) then release(b) end end
+    for b, name in pairs(find()) do if not taken[b] and not keep[name] then take(b, name) end end
+    layout()
+  end)
+end
+local function openBar()
+  refresh() -- un addon a pu ajouter son bouton depuis
+  local T = ns.Theme
+  if T and bar.box then local s = T.skin(); bar.box:SetColors(s.panel, s.border, 0.95); bar.none:SetTextColor(T.rgb(s.muted)) end
+  bar:Show(); layout(); watch()
+end
+
+ns.ConfortWhen({ "mmCollect", "mmOurs" }, function(on)
+  if on then
+    refresh()
+    -- Certains addons ne créent leur bouton qu'un moment après la connexion
+    C_Timer.After(5, refresh); C_Timer.After(15, refresh)
+    return
+  end
+  closeBar()
+  ns.ConfortCalm("boutons", function()
+    if ns:ConfortOn("mmCollect") then return end
+    local list = {}
+    for b in pairs(taken) do list[#list + 1] = b end
+    for _, b in ipairs(list) do release(b) end
+    if opener then opener:Hide() end
+  end)
+end)
+local soon
+ns.ConfortEvent("mmCollect", "ADDON_LOADED", function()
+  if soon then return end
+  soon = true
+  C_Timer.After(2, function() soon = nil; refresh() end)
+end)
+
+-- Boutons laissés sur la minicarte : une liste où chaque clic change un bouton, et qui reste ouverte
+chooseKept = function(anchor)
+  local keep, list = kept(), {}
+  for _, name in pairs(find()) do list[#list + 1] = name end
+  if #list == 0 then ns.Print("Aucun bouton d'addon autour de la minicarte pour l'instant.") return end
+  table.sort(list, function(a, b) return title(a):lower() < title(b):lower() end)
+  local entries = {}
+  for _, name in ipairs(list) do
+    entries[#entries + 1] = { name, title(name) .. (keep[name] and "  |cffffd100reste sur la minicarte|r" or "  |cff9d9d9ddans la barre|r") }
+  end
+  ns._OpenChoiceMenu(anchor, entries, function(name)
+    keep[name] = not keep[name] or nil
+    refresh()
+    chooseKept(anchor)
+  end)
+end
+ns._ConfortBar = { open = openBar, close = closeBar, refresh = refresh, taken = taken, title = title, choose = function(a) chooseKept(a) end }
+
+---------------------------------------------------------------------------
+-- Minicarte carrée
+---------------------------------------------------------------------------
+local SQ = { on = false }
+local MASK = "Interface\\ChatFrame\\ChatFrameBackground"
+local ROUND = 186178 -- masque rond, par son numéro : par son chemin, la minicarte restait vide sur Forever
+
+-- Place d'un bouton posé à (x, y) sur un cercle de rayon r : la même direction, au bord du carré (Minimap.lua)
+function ns.MinimapEdge(x, y, r)
+  if not SQ.on then return x, y end
+  local m = math.max(math.abs(x), math.abs(y))
+  if m == 0 then return x, y end
+  return x / m * r, y / m * r
+end
+-- Convention entre addons : cette fonction (absente du jeu) dit la forme de la minicarte, leurs boutons s'y adaptent
+local function shape() return "SQUARE" end
+
+local function ring(alpha)
+  -- Rendus transparents, pas cachés : le jeu montre et cache lui-même ces textures selon l'orientation de la minicarte
+  for _, t in ipairs({ MinimapCompassTexture or false, MinimapCompassTextureUnderlay or false }) do
+    if type(t) == "table" then t:SetAlpha(alpha) end
+  end
+end
+local function dial(on)
+  local d = type(MinimapCluster) == "table" and MinimapCluster.DielFrame
+  if type(d) ~= "table" or not d.GetPoint then return end
+  local _, rel, rp = d:GetPoint(1)
+  local corner = rel == Minimap and rp == "TOPRIGHT"
+  if on then
+    if not corner then SQ.dial = points(d) end
+    d:ClearAllPoints(); d:SetPoint("CENTER", Minimap, "TOPRIGHT", 0, 0)
+  elseif corner and SQ.dial and #SQ.dial > 0 then
+    d:ClearAllPoints()
+    for _, p in ipairs(SQ.dial) do pcall(d.SetPoint, d, unpack(p, 1, 5)) end
+  end
+end
+local function paint()
+  if not SQ.on then return end
+  Minimap:SetMaskTexture(MASK)
+  ring(0); dial(true)
+end
+local function frame()
+  if SQ.frame then return SQ.frame end
+  local f = CreateFrame("Frame", nil, Minimap)
+  f:SetAllPoints(Minimap)
+  local function edge(p1, p2, x1, y1, x2, y2)
+    local t = f:CreateTexture(nil, "OVERLAY")
+    t:SetColorTexture(0, 0, 0, 1)
+    t:SetPoint(p1, f, p1, x1, y1); t:SetPoint(p2, f, p2, x2, y2)
+    return t
+  end
+  edge("TOPLEFT", "TOPRIGHT", -2, 2, 2, 2):SetHeight(2)
+  edge("BOTTOMLEFT", "BOTTOMRIGHT", -2, -2, 2, -2):SetHeight(2)
+  edge("TOPLEFT", "BOTTOMLEFT", -2, 2, -2, -2):SetWidth(2)
+  edge("TOPRIGHT", "BOTTOMRIGHT", 2, 2, 2, -2):SetWidth(2)
+  SQ.frame = f
+  return f
+end
+-- Boutons au nouveau bord : les nôtres, et ceux de la bibliothèque commune
+local function replaceButtons()
+  for _, b in ipairs({ ns.minimapButton or false, ns.minimapGuildButton or false, opener or false }) do if b then ns.PlaceMinimapButton(b) end end
+  local lib = iconLib()
+  if lib and lib.Refresh then for n in pairs(lib.objects) do pcall(lib.Refresh, lib, n) end end
+end
+local function square(want)
+  if want == SQ.on or not (Minimap and Minimap.SetMaskTexture) then return end
+  if want then
+    local other = _G.GetMinimapShape
+    if other and other ~= shape then
+      local ok, v = pcall(other)
+      if ok and v == "SQUARE" then return end -- déjà carrée : un autre addon s'en occupe
+    end
+    if addonLoaded("ElvUI") then return end
+    SQ.on, SQ.prev = true, other
+    _G.GetMinimapShape = shape
+    paint(); frame():Show()
+    if not SQ.hooked and hooksecurefunc and type(MinimapCluster) == "table" then
+      SQ.hooked = true
+      -- Le jeu remet le masque rond (orientation changée) et la lune à sa place (taille changée) : le carré juste après
+      for _, m in ipairs({ "UpdateMinimapConfig", "SetEditModeScale" }) do
+        if type(MinimapCluster[m]) == "function" then hooksecurefunc(MinimapCluster, m, paint) end
+      end
+    end
+  else
+    SQ.on = false
+    if _G.GetMinimapShape == shape then _G.GetMinimapShape = SQ.prev end
+    Minimap:SetMaskTexture(ROUND)
+    if type(MinimapCluster) == "table" and MinimapCluster.UpdateMinimapConfig then pcall(MinimapCluster.UpdateMinimapConfig, MinimapCluster) end
+    ring(1); dial(false); frame():Hide()
+  end
+  replaceButtons()
+end
+ns.ConfortWhen("mmSquare", function()
+  ns.ConfortCalm("minicarteCarree", function() square(ns:ConfortOn("mmSquare")) end)
+end)
+ns._ConfortSquare = SQ -- (tests)

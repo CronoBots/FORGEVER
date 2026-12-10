@@ -270,16 +270,21 @@ function ns:CooldownText(e)
   return string.format("dans %d min", math.max(1, m)), false
 end
 
--- Annonce dans le chat quand un temps de recharge du personnage connecté se termine (une fois)
+-- Annonce dans le chat quand un temps de recharge se termine (une fois), aussi pour tes autres personnages : le leur est
+-- annoncé une semaine au plus après l'échéance, pour ne pas ressortir de vieilles recharges
+local OLD = 7 * 86400
 function ns:CheckCooldownsReady()
   if not (self.db and self.charKey) then return end
-  local s = store()
-  for key, c in pairs(s) do
-    if (c.e or 0) > 0 and c.e <= now() and not c.told then
-      c.told = true
-      if ns.opts and ns.opts.cdAlert ~= false then
-        local who = UnitName and UnitName("player")
-        ns.Print(self:CooldownLabel(key, c) .. (ns.isStr(who) and (" (" .. who .. ")") or "") .. " : |cff40ff40prêt|r.")
+  store()
+  for who, s in pairs(self.db.cds) do
+    local mine = who == self.charKey
+    for key, c in pairs(type(s) == "table" and s or {}) do
+      if type(c) == "table" and (c.e or 0) > 0 and c.e <= now() and not c.told then
+        c.told = true
+        if ns.opts and ns.opts.cdAlert ~= false and (mine or c.e > now() - OLD) then
+          local name = mine and UnitName and UnitName("player") or ns.ShortName(who)
+          ns.Print(self:CooldownLabel(key, c) .. (ns.isStr(name) and (" (" .. name .. ")") or "") .. " : |cff40ff40prêt|r.")
+        end
       end
     end
   end

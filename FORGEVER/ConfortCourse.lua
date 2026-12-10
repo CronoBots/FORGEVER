@@ -1,0 +1,183 @@
+local ADDON, ns = ...
+
+-- Confort, « Alertes et suivis » : la course en donjon. Temps, expérience et or gagnés en bas de la fenêtre du donjon
+-- (DungeonWindow.lua), heure de chaque boss, meilleur temps et historique. Idée étudiée dans OneForAll (GPL-3), écrite
+-- pour FORGEVER. Rien n'est lu dans le journal de combat : les boss vaincus viennent de la fenêtre du donjon.
+
+local RESUME, MAX_RUNS = 30 * 60, 50 -- une instance vide se réinitialise au bout d'une demi-heure ; courses gardées
+-- Dernier boss de chaque donjon connu : il arrête le temps. Ailleurs (donjons propres à Forever), tous les boss de la base
+local FINAL = {}
+for _, id in ipairs({ 639, 3654, 4275, 4829, 1716, 7800, 4421, 4543, 6487, 3975, 3977, 7358, 2748, 7267, 12201, 5709, 9019, 9568, 10363,
+  11492, 11486, 11501, 1853, 10812, 10440, 11520, 11502, 11583, 15727, 15990 }) do FINAL[id] = true end
+
+local cur -- course en cours, gardée par personnage : { key, zid, start, last, open, killed, xp, gold, deaths, partial, copy, done }
+local xpLast, xpMax, purse
+local ticker
+
+local function num(v) return ns.isNum(v) and v or nil end
+local function now() return time() end
+local function char() return ns.ConfortChar() end
+local function runs() local c = char(); c.runs = c.runs or {}; return c.runs end
+local function best() local c = char(); c.runBest = c.runBest or {}; return c.runBest end
+local function clock(s)
+  s = math.max(0, math.floor(s))
+  local h, m = math.floor(s / 3600), math.floor(s / 60) % 60
+  return h > 0 and string.format("%d:%02d:%02d", h, m, s % 60) or string.format("%d:%02d", m, s % 60)
+end
+local function count(t) local n = 0; for _ in pairs(t or {}) do n = n + 1 end return n end
+local function readPurse()
+  xpLast, xpMax = num(UnitXP and UnitXP("player")), num(UnitXPMax and UnitXPMax("player"))
+  purse = num(GetMoney and GetMoney())
+end
+
+-- Fin de la course : elle rejoint l'historique si elle a servi à quelque chose
+local function finish(r)
+  if ticker then ticker:Cancel(); ticker = nil end
+  if not r or r.saved then return end
+  r.open, r.saved = false, true
+  if count(r.killed) == 0 and (r.xp or 0) == 0 then return end
+  local t = runs()
+  table.insert(t, 1, { zid = r.zid, at = r.start, d = r.done or math.max(0, r.last - r.start), full = r.done ~= nil, record = r.record or nil,
+    boss = count(r.killed), xp = r.xp or 0, gold = r.gold or 0, deaths = r.deaths or 0 })
+  while #t > MAX_RUNS do table.remove(t) end
+end
+
+local function run()
+  if ticker or not cur or cur.done or not C_Timer.NewTicker then return end
+  ticker = C_Timer.NewTicker(1, function()
+    if ns.PaintRunFoot and ns:ConfortOn("dungeonRun") then ns.PaintRunFoot() end
+  end)
+end
+local function start(key, zid, partial)
+  cur = { key = key, zid = zid, start = now(), last = now(), open = true, killed = {}, xp = 0, gold = 0, deaths = 0, partial = partial or nil }
+  char().run = cur
+end
+
+-- Entrée, ou retour. Renvoie les boss déjà vaincus quand la course reprend (interface rechargée, course au cadavre)
+function ns.RunEnter(key, zid)
+  if not ns.db then return end
+  if cur and cur.open and cur.key == key then cur.zid = zid return end
+  local r, again = char().run, false
+  if type(r) == "table" and r.start and r.key == key and now() - (r.last or 0) < RESUME then
+    if r.open then
+      cur = r; cur.zid = zid
+      readPurse(); run()
+      return cur.killed
+    end
+    again = count(r.killed) > 0 -- (sorti puis revenu : peut-être la même instance, son temps ne vaut pas un record)
+  end
+  finish(r)
+  readPurse(); start(key, zid, again); run()
+end
+-- Sortie ; en fantôme, la course continue
+function ns.RunLeave(ghost)
+  if not cur then return end
+  cur.last = now()
+  if not ghost then finish(cur) elseif ticker then ticker:Cancel(); ticker = nil end
+  cur = nil
+end
+-- Copie de l'instance (lue sur une créature) : vraie si ce n'est plus la même, la course repart alors de zéro
+function ns.RunCopy(copy)
+  if not cur then return false end
+  local other = cur.copy and cur.copy ~= copy
+  if other then local key, zid = cur.key, cur.zid; finish(cur); start(key, zid); run() end
+  cur.copy = copy
+  return other and true or false
+end
+
+local function allKilled(zid)
+  local z = ns.InstanceIndex and ns:InstanceIndex()[zid]
+  local n = 0
+  for npc in pairs(z and z.bosses or {}) do
+    if npc ~= 0 then
+      if FINAL[npc] or not cur.killed[npc] then return false end -- (dernier boss connu : c'est lui qui décide)
+      n = n + 1
+    end
+  end
+  return n > 1
+end
+function ns.RunBoss(npc, zid)
+  if not cur or cur.killed[npc] then return end
+  local t = now() - cur.start
+  cur.killed[npc], cur.last, cur.zid = t, now(), zid or cur.zid
+  if cur.done or not (FINAL[npc] or allKilled(cur.zid)) then return end
+  cur.done = t
+  if ticker then ticker:Cancel(); ticker = nil end
+  local old = best()[cur.zid]
+  local name = ns.InstanceName and ns.InstanceName(cur.zid) or "Donjon"
+  if not cur.partial and (not old or t < old) then best()[cur.zid] = t; cur.record = old ~= nil end
+  if not ns:ConfortOn("dungeonRun") then return end
+  ns.Print(name .. " : terminé en " .. clock(t) .. "." .. (cur.record and " C'est ton nouveau record !" or old and not cur.partial and " Ton record : " .. clock(old) .. "." or ""))
+end
+function ns.RunBossTime(npc)
+  local t = cur and ns:ConfortOn("dungeonRun") and num(cur.killed[npc])
+  return t and clock(t) or nil
+end
+
+-- Ligne du bas de la fenêtre du donjon : à gauche le temps et ton record, à droite ce que tu as gagné ; nil : rien
+function ns.RunText()
+  if not cur or not ns:ConfortOn("dungeonRun") then return end
+  local old = best()[cur.zid]
+  local left = (cur.done and ns.Tr("Terminé en") .. " " or "") .. clock(cur.done or now() - cur.start)
+  if cur.record then left = left .. " · " .. ns.Tr("nouveau record") elseif old and old ~= cur.done then left = left .. " · " .. ns.Tr("ton record") .. " " .. clock(old) end
+  local right = {}
+  if cur.xp > 0 then right[#right + 1] = "+" .. ns.BigNum(cur.xp) .. " XP" end
+  if cur.gold > 0 then right[#right + 1] = ns.MoneyShort(cur.gold) end
+  return left, table.concat(right, " · ")
+end
+
+local ev = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_XP_UPDATE", "PLAYER_MONEY", "PLAYER_DEAD", "PLAYER_LEAVING_WORLD" }) do pcall(ev.RegisterEvent, ev, e) end
+ev:SetScript("OnEvent", function(_, event)
+  if not cur then return end
+  cur.last = now()
+  if event == "PLAYER_XP_UPDATE" then
+    local xp, max = num(UnitXP("player")), num(UnitXPMax("player"))
+    if xp and xpLast then
+      local d = xp - xpLast
+      if d < 0 then d = xp + (xpMax or xpLast) - xpLast end -- (niveau gagné : la barre est repartie de zéro)
+      cur.xp = cur.xp + math.max(0, d)
+    end
+    xpLast, xpMax = xp, max
+  elseif event == "PLAYER_MONEY" then
+    local m = num(GetMoney())
+    if m and purse and m > purse then cur.gold = cur.gold + m - purse end
+    purse = m
+  elseif event == "PLAYER_DEAD" then cur.deaths = cur.deaths + 1 end
+end)
+-- Connecté hors d'un donjon : la course laissée ouverte à la déconnexion est rangée
+ns.ConfortAtStart(function()
+  C_Timer.After(5, function()
+    local r = char().run
+    if not cur and type(r) == "table" and r.open and not (IsInInstance and IsInInstance()) and not (UnitIsGhost and UnitIsGhost("player")) then finish(r) end
+  end)
+end)
+ns.ConfortWhen("dungeonRun", function() if ns.RefreshDungeonWindow then ns:RefreshDungeonWindow() end end)
+ns._Run = function() return cur, runs(), best() end -- (tests)
+
+---------------------------------------------------------------------------
+-- Historique
+---------------------------------------------------------------------------
+local win, draw
+function draw()
+  win:List(runs(), function(r, x)
+    local name = ns.InstanceName and ns.InstanceName(x.zid) or "Donjon"
+    local info = { clock(x.d) }
+    if x.gold > 0 then info[#info + 1] = ns.MoneyShort(x.gold) end
+    local tip = date("%d/%m à %H:%M", x.at) .. "|n" .. (x.full and "Donjon terminé" or "Quitté avant la fin") .. (x.record and " · nouveau record" or "")
+    tip = tip .. "|nBoss vaincus : " .. x.boss
+    if x.xp > 0 then tip = tip .. "|nExpérience gagnée : " .. ns.BigNum(x.xp) end
+    if x.deaths > 0 then tip = tip .. "|nMorts : " .. x.deaths end
+    r:Fill(x, { icon = x.full and "Interface\\Icons\\INV_Misc_Key_10" or "Interface\\Icons\\INV_Misc_Key_03", name = name, info = table.concat(info, " · "), tip = tip,
+      drop = function() for i, y in ipairs(runs()) do if y == x then table.remove(runs(), i) break end end draw() end, dropTip = "Retirer de l'historique" })
+  end, "Aucun donjon pour l'instant. Le prochain s'inscrira ici.")
+end
+function ns:ShowDungeonRuns()
+  if win and win:IsShown() then win:Hide() return end
+  if not win then
+    win = ns.ToolWindow("FORGEVERDungeonRuns", "Tes derniers donjons", 460, 60, 9, function() draw() end)
+    win.hint:SetText("Passe la souris sur une ligne pour les détails.")
+  end
+  win.off = 0
+  win:Show(); draw()
+end

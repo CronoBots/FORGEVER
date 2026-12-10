@@ -18,7 +18,7 @@ local function setIcon(tex, atlas, file)
   if has and tex.SetAtlas then tex:SetAtlas(atlas) else tex:SetTexture(file) end
 end
 
-local function addArrow(button, size)
+local function addArrow(button, size, link)
   local t = button.WFOArrow
   if not t then
     t = button:CreateTexture(nil, "OVERLAY", nil, 7)
@@ -26,6 +26,13 @@ local function addArrow(button, size)
     t:SetPoint("TOPLEFT", 1, -1)
     setIcon(t, ARROW_ATLAS, ARROW_TEXTURE)
     button.WFOArrow = t
+  end
+  -- Option de la page Confort : jaune pour une armure plus légère que celle de ta classe
+  local lighter = link and ns.ConfortOn and ns:ConfortOn("arrowTiers") and ns:LighterArmor(link) or false
+  if lighter ~= (t.wfoLighter or false) then
+    t.wfoLighter = lighter
+    t:SetDesaturated(lighter)
+    if lighter then t:SetVertexColor(1, 0.82, 0) else t:SetVertexColor(1, 1, 1) end
   end
   return t
 end
@@ -72,17 +79,19 @@ end
 function ns:UpdateBagArrows()
   local enabled = self:Opt("bagArrows")
   bagButtons(function(button, bag, slot)
-    local show = false
+    local show, link = false, nil
     if enabled and bag >= 0 and bag <= NUM_BAGS and C_Container then
       local info = C_Container.GetContainerItemInfo(bag, slot)
-      local link = info and info.hyperlink
+      link = info and info.hyperlink
       if ns.isStr(link) and ns.GetEquipLoc(link) and self:CanUseBagItem(bag, slot, link) then
         show = self:IsUpgrade(link)
       end
     end
-    if show then addArrow(button):Show() elseif button.WFOArrow then button.WFOArrow:Hide() end
+    if show then addArrow(button, nil, link):Show() elseif button.WFOArrow then button.WFOArrow:Hide() end
   end)
 end
+
+if ns.ConfortWhen then ns.ConfortWhen("arrowTiers", function() ns:UpdateBagArrows() end) end
 
 local bagPending = false
 function ns:ScheduleBagArrows()
@@ -325,7 +334,7 @@ function ns:CheckQuestRewards()
   local pick = bestI or priceI
   if not pick then return end
   local b = rewardButton(pick)
-  if b then addArrow(b, 20):Show() end
+  if b then addArrow(b, 20, GetQuestItemLink("choice", pick)):Show() end
   -- Récompense pas encore chargée : pas de « rien n'améliore » trop tôt (QUEST_ITEM_UPDATE reviendra)
   if not bestI and missing then return end
   local link = GetQuestItemLink("choice", pick)

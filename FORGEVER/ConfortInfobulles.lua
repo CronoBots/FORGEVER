@@ -1,0 +1,403 @@
+local ADDON, ns = ...
+
+-- Confort : infobulles. Bonus verts raccourcis, désenchantement, recettes, compétence des herbes et des filons, infobulle
+-- à la souris, cible des joueurs. Comportements étudiés dans OneForAll (GPL-3), écrits ici pour FORGEVER. Les lignes sur
+-- un objet passent par Tooltip.lua (ns.TOOLTIP_EXTRA) : même titre « FORGEVER », même ordre, rien en double.
+-- En combat, le jeu cache des textes aux addons (valeurs « secrètes ») : ils ne sont jamais lus ni comparés.
+
+local CORNERS = {
+  { "TOPLEFT", "En haut à gauche" }, { "TOP", "En haut" }, { "TOPRIGHT", "En haut à droite" },
+  { "BOTTOMLEFT", "En bas à gauche" }, { "BOTTOM", "En bas" }, { "BOTTOMRIGHT", "En bas à droite" },
+}
+
+ns.ConfortDefine("infobulles", "Objets", {
+  { key = "shortStats", label = "Bonus verts en version courte", desc = "« Équipé : Augmente de 1 % vos chances de toucher » devient « +1 % Toucher ». Les lignes que l'addon ne connaît pas restent telles quelles.", def = false, ofa = "shortStats" },
+  { key = "deValue", label = "Valeur du désenchantement", desc = "Ce que rapportent en moyenne ses composants à l'hôtel des ventes. Une estimation, avec tes prix.", def = false, ofa = "deValue" },
+  { key = "deMats", label = "Composants du désenchantement", desc = "Ce que l'objet peut donner, et avec quelles chances.", def = false, ofa = "deMats" },
+  { key = "recipeTip", label = "Qui connaît cette recette", desc = "Sur un plan, une formule ou un patron : toi, tes personnages et les artisans de ta guilde.", def = true, ofa = "recipeTip" },
+  { key = "hideAppearance", label = "Cacher « Apparence non collectée »", desc = "Retire cette ligne du jeu dans l'infobulle des objets.", def = false, ofa = "hideAppearance" },
+  { key = "compareShift", label = "Comparer seulement avec Maj", desc = "L'objet que tu portes ne s'affiche à côté que si tu tiens Maj. C'est un réglage du jeu.", cvar = "alwaysCompareItems", inverse = true, cvarCombat = true },
+})
+ns.ConfortDefine("infobulles", "Dans le monde", {
+  { key = "nodeSkillTip", label = "Compétence des herbes et des filons", desc = "Au survol : le niveau de métier qu'il faut pour les récolter, et le tien.", def = true, ofa = "nodeSkillTip", ofaDef = true },
+  { key = "unitTarget", label = "Cible des joueurs", desc = "Au survol d'un joueur : qui il a pris pour cible.", def = false, ofa = "unitTarget" },
+})
+ns.ConfortDefine("infobulles", "Infobulle à la souris", {
+  { key = "tipMouse", label = "Infobulles à côté de la souris", desc = "Au lieu du coin de l'écran. La liste règle de quel côté elles se placent.", def = false, ofa = "tipMouse",
+    more = { { key = "tipMousePos", kind = "choice", options = CORNERS, def = "BOTTOMRIGHT", ofa = "tipMousePos", ofaDef = "BOTTOMRIGHT" } } },
+  { key = "tipMouseNoDungeon", parent = "tipMouse", label = "Pas en donjon ni en raid", desc = "Là, elles restent à leur place habituelle.", def = false, ofa = "tipMouseNoDungeon" },
+  { key = "tipMouseNoPvP", parent = "tipMouse", label = "Pas en champ de bataille", desc = "Là aussi, la place habituelle.", def = false, ofa = "tipMouseNoPvP" },
+  { key = "tipMouseNoCombat", parent = "tipMouse", label = "Pas en combat", desc = "Elles reviennent à la souris après le combat.", def = false, ofa = "tipMouseNoCombat" },
+  { key = "tipMouseNoFade", parent = "tipMouse", label = "Sans fondu", desc = "L'infobulle disparaît tout de suite quand la souris s'en va.", def = false, ofa = "tipMouseNoFade" },
+})
+-- Déjà dans l'addon : les mêmes réglages que la page Options, réunis ici
+ns.ConfortDefine("infobulles", "Déjà dans FORGEVER", {
+  { key = "bagArrows", opt = "bagArrows", label = "Flèche sur les améliorations", desc = "Flèche verte sur les objets de tes sacs qui t'améliorent." },
+  { key = "arrowTiers", parent = "bagArrows", label = "Flèche jaune pour une armure plus légère", desc = "Le vert reste pour le meilleur type d'armure de ta classe. Aussi sur les récompenses de quête.", def = false, ofa = "arrowTiers" },
+  { key = "tooltip", opt = "tooltip", label = "Score dans les infobulles", desc = "Ton gain ou ta perte avec l'objet, comparé à ce que tu portes." },
+  { key = "tooltipRank", opt = "tooltipRank", parent = "tooltip", label = "Rang de l'objet", desc = "Sa place parmi tous les objets du jeu pour cet emplacement, pour ta spé." },
+  { key = "tooltipBis", opt = "tooltipBis", label = "BiS par classe et spé", desc = "Pour quelles classes et spés l'objet est dans les 5 premiers d'avant raid, d'après 5 sources (guides et simulation)." },
+  { key = "itemCounts", opt = "itemCounts", label = "Quantité sur tes personnages", desc = "Combien tu en as sur chaque personnage et dans la banque de guilde." },
+  { key = "npcLoot", opt = "npcLoot", label = "Butin des PNJ et des boss", desc = "Au survol, leurs objets qui t'améliorent." },
+})
+
+---------------------------------------------------------------------------
+-- Outils communs
+---------------------------------------------------------------------------
+local function num(v) return ns.isNum(v) and v or nil end
+local function secret(v) return issecretvalue and issecretvalue(v) or false end
+local function inCombat() return InCombatLockdown and InCombatLockdown() and true or false end
+local function ask(f, ...)
+  if type(f) ~= "function" then return nil end
+  local ok, v = pcall(f, ...)
+  if ok and not secret(v) then return v end
+end
+-- Ligne à deux colonnes : le côté droit est un nom ou un prix, déjà dans la bonne langue
+local function row(tooltip, left, right, r, g, b)
+  tooltip:AddDoubleLine(ns.Tr(left), right, r or 1, g or 1, b or 1, 1, 1, 1)
+end
+-- Branche une fonction sur les infobulles du jeu, une seule fois et seulement quand l'option sert (le jeu ne sait pas
+-- débrancher : la fonction regarde elle-même si l'option est encore active)
+local plugged = {}
+local function plug(name, method, kind, fn)
+  local T = TooltipDataProcessor
+  if plugged[name] or type(T) ~= "table" or type(T[method]) ~= "function" or kind == nil then return end
+  plugged[name] = true
+  T[method](kind, fn)
+end
+local function tipType(name) return Enum and Enum.TooltipDataType and Enum.TooltipDataType[name] end
+
+---------------------------------------------------------------------------
+-- Bonus verts raccourcis (textes : ConfortCadresData.lua)
+---------------------------------------------------------------------------
+-- Seulement les infobulles du jeu : d'autres addons lisent les bonus dans les leurs, cachées, et il leur faut le vrai texte
+local SHORT_TIPS = { GameTooltip = true, ItemRefTooltip = true, ShoppingTooltip1 = true, ShoppingTooltip2 = true,
+  ItemRefShoppingTooltip1 = true, ItemRefShoppingTooltip2 = true, EmbeddedItemTooltip = true }
+local HEAD = { fr = "^Équip[^%s:]*%s*:%s*", en = "^Equip%s*:%s*" }
+local function shortLang()
+  local l = GetLocale and GetLocale()
+  return l == "frFR" and "fr" or ((l == "enUS" or l == "enGB") and "en") or nil
+end
+local shortMemo, shortN = {}, 0
+local function shorten(text, lang)
+  local s = text:gsub("\194\160", " "):gsub("\226\128\175", " "):gsub("\226\128\153", "'"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  local body, n = s:gsub(HEAD[lang], "")
+  local equip = n > 0
+  body = body:gsub("%s+$", ""):gsub("%.+$", "")
+  if lang == "fr" then
+    body = body:gsub("^%u", string.lower):gsub("(%d),(%d)", "%1.%2"):gsub("(%d)%s+%%", "%1%%")
+    -- Deux tournures dans le jeu : « augmente vos chances… de 1% » et « augmente de 1 % vos chances… »
+    body = body:gsub(ns.SHORT_FLIP[1], ns.SHORT_FLIP[2])
+  else
+    body = body:lower()
+  end
+  body = body:gsub("(%d)%.0%%", "%1%%")
+  for _, rule in ipairs(ns.SHORT_STATS[lang]) do
+    if equip or rule.free then
+      local out, hit = body:gsub(rule[1], rule[2])
+      if hit > 0 then
+        if lang == "fr" then out = out:gsub("(%d)%.(%d)", "%1,%2") end
+        if rule.name then
+          -- Nom d'une compétence ou d'un ennemi : sa majuscule revient (chaque mot en anglais, le premier en français)
+          if lang == "fr" then out = out:gsub("^(%+%S+ )(.+)$", function(a, b) return a .. ns.CapFirst(b) end)
+          else out = out:gsub("%f[%a]%l", string.upper):gsub(ns.SHORT_SMALL[1], ns.SHORT_SMALL[2]) end
+        end
+        return out
+      end
+    end
+  end
+end
+local function shortStat(text, lang)
+  local known = shortMemo[text]
+  if known == nil then
+    if shortN > 600 then shortMemo, shortN = {}, 0 end
+    known = shorten(text, lang) or false
+    shortMemo[text], shortN = known, shortN + 1
+  end
+  return known
+end
+ns._ConfortShort = function(text, lang) return shorten(text, lang or shortLang() or "fr") end -- (tests)
+ns.ConfortWhen("shortStats", function(on)
+  if not on then return end
+  plug("short", "AddTooltipPostCall", tipType("Item"), function(tooltip)
+    local lang = ns:ConfortOn("shortStats") and shortLang()
+    local name = lang and type(tooltip) == "table" and tooltip.GetName and tooltip:GetName()
+    if not (name and SHORT_TIPS[name]) then return end
+    for i = 2, num(ask(tooltip.NumLines, tooltip)) or 0 do
+      local fs = rawget(_G, name .. "TextLeft" .. i)
+      local text = fs and fs:GetText()
+      if ns.isStr(text) and text ~= "" then
+        local out = shortStat(text, lang)
+        if out then fs:SetText(out) end
+      end
+    end
+  end)
+end)
+
+---------------------------------------------------------------------------
+-- Ligne « Apparence non collectée »
+---------------------------------------------------------------------------
+ns.ConfortWhen("hideAppearance", function(on)
+  if not on then return end
+  local T = TooltipDataProcessor
+  plug("look", "AddLinePreCall", type(T) == "table" and T.AllTypes, function(_, line)
+    local text = type(line) == "table" and line.leftText
+    if not (ns:ConfortOn("hideAppearance") and ns.isStr(text)) then return end
+    -- (les deux phrases du jeu : apparence inconnue, ou connue grâce à un autre objet)
+    return text == rawget(_G, "TRANSMOGRIFY_TOOLTIP_APPEARANCE_UNKNOWN") or text == rawget(_G, "TRANSMOGRIFY_TOOLTIP_ITEM_UNKNOWN_APPEARANCE_KNOWN") or nil
+  end)
+end)
+
+---------------------------------------------------------------------------
+-- Désenchantement (chances : ConfortCadresData.lua)
+---------------------------------------------------------------------------
+local WEAPON, ARMOR, RECIPE = 2, 4, 9 -- Enum.ItemClass
+local NOT_GEAR = { INVTYPE_BODY = true, INVTYPE_TABARD = true, INVTYPE_BAG = true, INVTYPE_AMMO = true, INVTYPE_QUIVER = true }
+-- Ce que donne un objet : { { composant, chance, min, max }, … } ou rien s'il ne se désenchante pas
+function ns.DisenchantParts(quality, ilvl, weapon)
+  if not (quality and ilvl) then return nil end
+  if quality == 2 then
+    for _, g in ipairs(ns.DISENCHANT_GREEN) do
+      if ilvl <= g[1] then
+        local much = g[8] and 0.75 or 0.8
+        local out = { { g[2], weapon and 0.2 or much, g[3], g[4] }, { g[5], weapon and much or 0.2, g[6], g[7] } }
+        if g[8] then out[3] = { g[8], 0.05, 1, 1 } end
+        table.sort(out, function(a, b) return a[2] > b[2] end)
+        return out
+      end
+    end
+  end
+  for _, g in ipairs(ns.DISENCHANT_HIGH[quality] or {}) do
+    if ilvl <= g[1] then
+      local out = {}
+      for i = 2, #g do out[#out + 1] = g[i] end
+      return out
+    end
+  end
+end
+-- Valeur moyenne ; second retour : un composant n'a pas de prix connu
+function ns:DisenchantValue(parts)
+  local total, missing = 0, false
+  for _, p in ipairs(parts or {}) do
+    local price = self:AHPrice(p[1])
+    if price then total = total + price * p[2] * (p[3] + p[4]) / 2
+    elseif p[2] >= 0.05 then missing = true end
+  end
+  return total, missing
+end
+local function itemParts(link)
+  local f = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  if not f then return nil end
+  local ok, _, _, quality, ilvl, _, _, _, _, loc, _, _, class = pcall(f, link)
+  if not ok or (class ~= WEAPON and class ~= ARMOR) or NOT_GEAR[loc or ""] then return nil end
+  return ns.DisenchantParts(num(quality), num(ilvl), class == WEAPON)
+end
+local function chanceText(c)
+  local p = c * 100
+  local t = p >= 1 and string.format("%d", math.floor(p + 0.5)) or string.format("%.1f", p)
+  return ns.LANG == "en" and (t .. "%") or (t:gsub("%.", ",") .. " %")
+end
+local function disenchantLines(tooltip, _, link, head)
+  local value, mats = ns:ConfortOn("deValue"), ns:ConfortOn("deMats")
+  if not (value or mats) then return end
+  local parts = itemParts(link)
+  if not parts then return end
+  local total, missing = ns:DisenchantValue(parts)
+  if value and total >= 1 then
+    head()
+    row(tooltip, "Désenchantement", ns.Tr(missing and "au moins " or "environ ") .. ns.MoneyShort(total))
+  elseif mats then
+    head()
+    ns.TrAdd(tooltip, "Désenchantement", 1, 1, 1)
+  end
+  if not mats then return end
+  for _, p in ipairs(parts) do
+    local n = p[3] == p[4] and tostring(p[3]) or (p[3] .. "-" .. p[4])
+    tooltip:AddDoubleLine("  " .. tostring(ns.CraftItemName(p[1])) .. " ×" .. n, chanceText(p[2]), 0.75, 0.75, 0.75, 0.75, 0.75, 0.75)
+  end
+end
+
+---------------------------------------------------------------------------
+-- Plans, formules, patrons : qui connaît la recette
+---------------------------------------------------------------------------
+-- Sort enseigné par chaque recette à lire (RecipesData, 4e champ), dressé au premier survol d'une recette
+local taught
+local function taughtBy(id)
+  if not taught then
+    taught = {}
+    for _, rows in pairs(ns.RECIPES or {}) do
+      for _, raw in ipairs(rows) do
+        local spell, book = raw:match("^(%d+)|%d*|%d*|(%d+)|")
+        if book then taught[tonumber(book)] = tonumber(spell) end
+      end
+    end
+  end
+  return taught[id]
+end
+local function recipeLines(tooltip, id, _, head)
+  if not ns:ConfortOn("recipeTip") then return end
+  local f = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+  if not f then return end
+  local ok, _, _, _, _, _, class = pcall(f, id)
+  if not ok or class ~= RECIPE then return end
+  local spell = taughtBy(id)
+  local e = spell and ns:RecipeByCode("s" .. spell)
+  if not e then return end
+  local mine = {}
+  if ns:RecipeKnown(e) then mine[1] = ns.Tr("toi") end
+  for _, who in ipairs(ns:RecipeAlts(e)) do mine[#mine + 1] = who end
+  head()
+  row(tooltip, "Recette connue par", #mine > 0 and ("|cff40ff40" .. table.concat(mine, ", ") .. "|r") or ("|cff9d9d9d" .. ns.Tr("aucun de tes personnages") .. "|r"))
+  if not (IsInGuild and IsInGuild()) then return end
+  local guild = {}
+  for _, who in ipairs(ns:RecipeKnowers(e)) do
+    if not ns:IsMyCharName(who) then guild[#guild + 1] = ns.ShortName(who) end
+  end
+  table.sort(guild)
+  local text = table.concat(guild, ", ", 1, math.min(3, #guild)) .. (#guild > 3 and (" +" .. (#guild - 3)) or "")
+  row(tooltip, "Dans la guilde", #guild > 0 and ("|cff40c0ff" .. text .. "|r") or ("|cff9d9d9d" .. ns.Tr("aucun artisan connu") .. "|r"))
+end
+
+-- Lignes sur un objet, appelées par Tooltip.lua après les prix
+ns.TOOLTIP_EXTRA = { disenchantLines, recipeLines }
+
+---------------------------------------------------------------------------
+-- Herbes et filons : compétence nécessaire
+---------------------------------------------------------------------------
+local nodes
+local function nodeSkill(text)
+  if not nodes then
+    nodes = {}
+    for line, list in pairs(ns.NODE_SKILLS) do
+      for _, n in ipairs(list) do
+        for i = 2, 3 do nodes[ns.Fold(n[i])] = { line, n[1] } end
+      end
+    end
+  end
+  local n = nodes[ns.Fold((text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("^%s+", ""):gsub("%s+$", "")))]
+  if n then return n[1], n[2] end
+end
+ns._ConfortNode = nodeSkill -- (tests)
+local nodeDone
+local function shows(f, tooltip)
+  if type(f) ~= "function" then return false end
+  local ok, v = pcall(f, tooltip)
+  return ok and (secret(v) or v ~= nil)
+end
+local function nodeLine(tooltip)
+  if nodeDone or not ns:ConfortOn("nodeSkillTip") then return end
+  -- Objet ou unité : pas une plante. (Sur la minicarte, le jeu cache ce texte aux addons : rien à y ajouter.)
+  if shows(tooltip.GetUnit, tooltip) or shows(tooltip.GetItem, tooltip) then return end
+  local fs = rawget(_G, "GameTooltipTextLeft1")
+  local text = fs and fs:GetText()
+  if not ns.isStr(text) or text == "" then return end
+  local line, need = nodeSkill(text)
+  if not line then return end
+  nodeDone = true
+  local label, rank = ns.RecipeLineLabel(line) .. " " .. need, ns:MyProfessionRanks()[line]
+  if rank then
+    local ok = rank >= need
+    ns.TrAdd2(tooltip, label, "la tienne : " .. rank, ok and 0.25 or 1, ok and 1 or 0.3, 0.25, 1, 1, 1)
+  else
+    ns.TrAdd(tooltip, label, 0.62, 0.62, 0.62)
+  end
+  tooltip:Show()
+end
+local nodeHooked
+ns.ConfortWhen("nodeSkillTip", function(on)
+  if not on or nodeHooked or not (GameTooltip and GameTooltip.HookScript) then return end
+  nodeHooked = true
+  GameTooltip:HookScript("OnShow", function(tt) pcall(nodeLine, tt) end)
+  GameTooltip:HookScript("OnTooltipCleared", function() nodeDone = nil end)
+  GameTooltip:HookScript("OnHide", function() nodeDone = nil end)
+end)
+
+---------------------------------------------------------------------------
+-- Cible des joueurs
+---------------------------------------------------------------------------
+local SEEN, AIM = "mouseover", "mouseovertarget"
+local function targetLine(tooltip, data)
+  if not ns:ConfortOn("unitTarget") or tooltip ~= GameTooltip then return end
+  if ask(UnitIsPlayer, SEEN) ~= true or ask(UnitExists, AIM) ~= true then return end
+  -- Infobulle d'un autre joueur que celui sous la souris : rien
+  local guid = type(data) == "table" and data.guid
+  if ns.isStr(guid) and guid ~= (ns.SafeGUID(SEEN) or guid) then return end
+  local name = ask(UnitName, AIM)
+  if not ns.isStr(name) or name == "" then return end
+  local r, g, b = 1, 1, 1
+  if ask(UnitIsUnit, AIM, "player") == true then
+    name, r, g, b = ns.Tr("Toi"), 1, 0.35, 0.3
+  elseif ask(UnitIsPlayer, AIM) == true then
+    local ok, _, class = pcall(UnitClass, AIM)
+    local c = ok and ns.isStr(class) and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if c then r, g, b = c.r, c.g, c.b end
+  end
+  tooltip:AddDoubleLine(ns.Tr("Cible"), name, 1, 0.82, 0, r, g, b)
+end
+ns.ConfortWhen("unitTarget", function(on)
+  if on then plug("target", "AddTooltipPostCall", tipType("Unit"), function(tt, data) pcall(targetLine, tt, data) end) end
+end)
+
+---------------------------------------------------------------------------
+-- Infobulle à la souris
+---------------------------------------------------------------------------
+-- Un cadre d'un pixel suit la souris et l'infobulle s'y accroche : elle n'est replacée qu'une fois, quand le jeu
+-- l'ouvre. Le suivi ne tourne que tant qu'elle est affichée.
+local PLACE = { -- coin de l'infobulle accroché, écart (en bas, on laisse la place du curseur)
+  TOPLEFT = { "BOTTOMRIGHT", -4, 6 }, TOP = { "BOTTOM", 0, 8 }, TOPRIGHT = { "BOTTOMLEFT", 4, 6 },
+  BOTTOMLEFT = { "TOPRIGHT", -4, -20 }, BOTTOM = { "TOP", 0, -24 }, BOTTOMRIGHT = { "TOPLEFT", 18, -20 },
+}
+local mouse
+local function mouseHere()
+  if not ns:ConfortOn("tipMouse") then return false end
+  if inCombat() and ns:ConfortOn("tipMouseNoCombat") then return false end
+  local inside, kind
+  if IsInInstance then inside, kind = IsInInstance() end
+  if inside and (kind == "party" or kind == "raid" or kind == "scenario") and ns:ConfortOn("tipMouseNoDungeon") then return false end
+  if inside and (kind == "pvp" or kind == "arena") and ns:ConfortOn("tipMouseNoPvP") then return false end
+  return true
+end
+local function mouseMove(f)
+  local x, y = GetCursorPosition()
+  local scale = UIParent:GetEffectiveScale()
+  if not (num(x) and num(y) and num(scale)) or scale == 0 then return end
+  f:ClearAllPoints()
+  f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+end
+local function mouseStart(tooltip)
+  if not mouse then
+    mouse = CreateFrame("Frame", nil, UIParent)
+    mouse:SetSize(1, 1); mouse:Hide()
+    mouse:SetScript("OnUpdate", function(self, dt)
+      -- (le jeu place l'infobulle juste avant de la remplir : un court délai avant de conclure qu'elle est fermée)
+      if ask(GameTooltip.IsShown, GameTooltip) then self.gone = 0 else
+        self.gone = self.gone + dt
+        if self.gone > 0.3 then self:Hide(); return end
+      end
+      if not self.still then mouseMove(self) end
+    end)
+    ns._ConfortMouse = mouse -- (tests)
+  end
+  local p = PLACE[ns:Confort("tipMousePos")] or PLACE.BOTTOMRIGHT
+  mouse.gone, mouse.still = 0, false
+  mouseMove(mouse)
+  mouse:Show()
+  tooltip:ClearAllPoints()
+  tooltip:SetPoint(p[1], mouse, "CENTER", p[2], p[3])
+end
+local mouseHooked
+ns.ConfortWhen("tipMouse", function(on)
+  if not on then if mouse then mouse:Hide() end return end
+  if mouseHooked or not (hooksecurefunc and GetCursorPosition and GameTooltip and type(GameTooltip_SetDefaultAnchor) == "function") then return end
+  mouseHooked = true
+  hooksecurefunc("GameTooltip_SetDefaultAnchor", function(tooltip)
+    if tooltip == GameTooltip and mouseHere() then mouseStart(tooltip) elseif mouse and tooltip == GameTooltip then mouse:Hide() end
+  end)
+  if type(GameTooltip.FadeOut) == "function" then
+    hooksecurefunc(GameTooltip, "FadeOut", function(tooltip)
+      if not (mouse and mouse:IsShown() and ns:ConfortOn("tipMouse")) then return end
+      -- Sans fondu : fermée tout de suite. Avec : elle s'efface là où elle est, sans courir après la souris.
+      if ns:ConfortOn("tipMouseNoFade") then tooltip:Hide() else mouse.still = true end
+    end)
+  end
+end)

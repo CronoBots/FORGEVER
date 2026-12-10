@@ -97,6 +97,11 @@ do
   check("recharge remise a zero loin de sa fin : rien d'annonce", said == 2 and s.tr.e == 0)
   NOW = saltEnd + 30; ns:ReadCooldowns(); ns:ReadCooldowns()
   check("tamis a sel : annonce une fois", said == 3)
+  -- Autres personnages : annonces une fois, une semaine au plus apres l'echeance
+  ns.db.cds["Autre Perso-"] = { tr = { e = time() - 3600, id = 17187 }, cloth = { e = time() - 30 * 86400, id = 18560 } }
+  ns:CheckCooldownsReady(); ns:CheckCooldownsReady()
+  check("autre personnage : une seule annonce, pas les vieilles", said == 4 and ns.db.cds["Autre Perso-"].cloth.told)
+  ns.db.cds["Autre Perso-"] = nil
   -- Les anciens noms du jeu retires : le grimoire du client suffit
   IsPlayerSpell, IsSpellKnown = nil, nil
   C_SpellBook = { IsSpellKnown = function(id) return id == 17187 end }

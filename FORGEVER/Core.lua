@@ -83,7 +83,7 @@ do
     end
     WFO_LOCALE = nil
   end
-  local CMD_FR_EN = { souhaits = "wishlist", sortie = "event", choix = "choose", bienvenue = "choose", avenir = "upcoming",
+  local CMD_FR_EN = { souhaits = "wishlist", sortie = "event", confort = "comfort", jeux = "games", choix = "choose", bienvenue = "choose", avenir = "upcoming",
     donjons = "dungeons", donjon = "dungeon", metiers = "professions", ["métiers"] = "professions", recettes = "recipes",
     chercher = "bis", vendre = "sell", verrou = "lock", sauver = "save", progression = "progress", harmo = "attune",
     sacs = "bags", erreurs = "errors", poids = "weights", profil = "spec", equiper = "equip",

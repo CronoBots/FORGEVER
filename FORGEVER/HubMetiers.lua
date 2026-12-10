@@ -741,7 +741,16 @@ local function craftRow(l, i)
   r.del = makeButton(r, "×", 24, 24, function() if r.spell then ns:CraftListSet(r.spell, 0); again() end end, "ghost"); r.del:SetPoint("RIGHT", -4, 0)
   r.del.tip = "Retirer de la liste"
   r.more = makeButton(r, "+", 24, 24, function() if r.spell then ns:CraftListAdd(r.spell, 1); again() end end); r.more:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
-  r.edit = quantityBox(r, 38, function(n) if r.spell and n ~= ns:CraftListGet(r.spell) then ns:CraftListSet(r.spell, n); again() end end)
+  -- La recette est retenue au début de la saisie : la ligne peut en montrer une autre entre-temps (défilement, retrait)
+  r.edit = quantityBox(r, 38, function(n)
+    local spell = r.edit.spell
+    r.edit.spell = false
+    local had = spell and ns:CraftListGet(spell) or 0
+    if had > 0 and n ~= had then ns:CraftListSet(spell, n) end
+    again()
+  end)
+  r.edit.spell = false
+  r.edit:SetScript("OnEditFocusGained", function(self) self.spell = r.spell end)
   r.edit:SetPoint("RIGHT", r.more, "LEFT", -4, 0)
   r.less = makeButton(r, "−", 24, 24, function() if r.spell then ns:CraftListAdd(r.spell, -1); again() end end); r.less:SetPoint("RIGHT", r.edit, "LEFT", -4, 0)
   r.name = text(r, "GameFontHighlight", 12, "medium"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 0); r.name:SetPoint("RIGHT", r.less, "LEFT", -8, 0); r.name:SetWordWrap(false)

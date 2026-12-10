@@ -152,6 +152,22 @@ function ns:CanWear(d, maxLevel)
   return true
 end
 
+-- Armure d'un type plus léger que le meilleur de ta classe à ton niveau (tissu 1, cuir 2, mailles 3, plaques 4) ?
+-- Jamais pour une cape, un bijou, un bouclier ou une arme
+local TYPED = { INVTYPE_HEAD = true, INVTYPE_SHOULDER = true, INVTYPE_CHEST = true, INVTYPE_ROBE = true, INVTYPE_WRIST = true,
+  INVTYPE_HAND = true, INVTYPE_WAIST = true, INVTYPE_LEGS = true, INVTYPE_FEET = true }
+function ns:LighterArmor(link)
+  local i = ns.ItemInfo(link)
+  local sub = i and TYPED[i.loc] and i.sub
+  if not sub or sub < 1 or sub > 4 then return false end
+  local p = self:PlayerInfo()
+  local best = 1
+  for s = 2, 4 do
+    if (ARMOR_OK[p.class] or {})[s] and not (LATE_ARMOR[p.class] == s and p.level < 40) then best = s end
+  end
+  return sub < best
+end
+
 -- Tri rapide sur la ligne brute de la base, sans la lire : écarte une pièce que la classe ne portera jamais à ce
 -- niveau (sans source, emplacement inconnu, niveau requis, classes, type d'armure ou d'arme). Les pièces retenues
 -- passent ensuite les contrôles complets (CanWear…) : mêmes listes qu'avant, sans garder en mémoire les ~4 500

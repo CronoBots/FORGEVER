@@ -87,6 +87,11 @@ C_QuestLog = C_QuestLog or {}
 C_QuestLog.IsQuestTrivial = function(id) return id == 7 end
 C_QuestLog.IsRepeatableQuest = function() return false end
 FireEvent("QUEST_DETAIL"); check("quête acceptée", did.accept == 1)
+C_QuestLog.IsRepeatableQuest = function() return true end
+local before = { did.accept, did.complete, did.reward }
+for _, e in ipairs({ "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE" }) do FireEvent(e) end
+RunTimers(); check("quête répétable ouverte directement : laissée au joueur", did.accept == before[1] and did.complete == before[2] and did.reward == before[3])
+C_QuestLog.IsRepeatableQuest = function() return false end
 SHIFT = true; FireEvent("QUEST_DETAIL"); SHIFT = false
 check("Maj maintenu : à la main", did.accept == 1)
 GetQuestID = function() return 7 end; FireEvent("QUEST_DETAIL"); GetQuestID = function() return 42 end
@@ -123,7 +128,8 @@ local function invite(name, guid) FireEvent("PARTY_INVITE_REQUEST", name, false,
 invite("Orizine Hurlesang"); check("option coupée : rien", accepted == 0)
 ns:SetConfort("inviteOn", true)
 invite("Orizine Fendlaroche"); check("même prénom, autre nom : refusé", accepted == 0)
-invite("Orizine Hurlesang"); check("ami : accepté", accepted == 1 and popup == "PARTY_INVITE")
+invite("Orizine Hurlesang"); check("ami : accepté", accepted == 1 and popup ~= "PARTY_INVITE")
+FireEvent("GROUP_JOINED"); check("fenêtre fermée une fois dans le groupe", popup == "PARTY_INVITE")
 invite("Inconnu Total", "Player-1-AMI"); check("ami reconnu à son identifiant", accepted == 2)
 SHIFT = true; invite("Orizine Hurlesang"); SHIFT = false; check("Maj : fenêtre habituelle", accepted == 2)
 
@@ -180,6 +186,14 @@ for _, n in ipairs(orders) do total = total + n end
 check("acheté exactement ce qui manquait (250)", total == 250 and COUNT[2512] == 400, total)
 orders = {}; FireEvent("MERCHANT_SHOW"); RunTimers(); check("rien à racheter", #orders == 0)
 
+-- Source des prix : les siens, puis Auctionator, puis TSM ; celle choisie passe en premier
+Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return id == 2589 and 120 or nil end } } }
+TSM_API = { GetCustomPriceValue = function(k, s) return k == "DBMinBuyout" and (s == "i:2589" and 90 or s == "i:2592" and 300) or nil end }
+check("prix automatique : Auctionator, puis TSM", ns:AHPrice(2589) == 120 and ns:AHPrice(2592) == 300)
+ns:SetConfort("ahSource", "tsm"); check("TSM choisi : ses prix d'abord", ns:AHPrice(2589) == 90)
+ns:SetConfort("ahSource", "wfo"); check("seulement FORGEVER : aucun prix d'ailleurs", ns:AHPrice(2589) == nil)
+ns:SetConfort("ahSource", "auto")
+
 -- Caméra : valeur du jeu remise quand on coupe
 ns:SetConfort("cameraZoom", true); check("caméra reculée", CVARS.cameraDistanceMaxZoomFactor == "4")
 ns:SetConfort("cameraZoom", false); check("caméra : valeur d'avant remise", CVARS.cameraDistanceMaxZoomFactor == "1.9", CVARS.cameraDistanceMaxZoomFactor)
@@ -193,10 +207,64 @@ check("derniers messages : pas les commandes", #ns._ConfortChat.sent == 1 and ns
 local box = { SetAttribute = function(s, k, x) s[k] = x end, SetText = function(s, t) s.t = t end, SetCursorPosition = function() end }
 ns._ConfortChat.recall(box, "UP"); check("flèche haut : dernier message et son canal", box.t == "bonjour" and box.chatType == "GUILD", box.t)
 
+-- Page rouverte : une aide déjà active n'est pas relancée
+do
+  local runs = 0
+  ns.ConfortWhen("durability", function() runs = runs + 1 end)
+  local n = runs
+  ns:ConfortRefresh(); ns:ConfortRefresh()
+  check("page rouverte : rien n'est relancé", runs == n, runs - n)
+  ns:SetConfort("durabilityPct", 30)
+end
+
+-- Quantité tapée, puis ligne réutilisée par un autre objet : elle va à l'objet du début de la saisie
+do
+  local L, win = ns.CONFORT_LISTS.restock, _G.FORGEVERConfortList
+  for id in pairs(L.ids()) do L.remove(id) end
+  for id, n in pairs({ [100] = 5, [200] = 6, [300] = 7 }) do L.add(id); L.amount(id, n) end
+  if win:IsShown() then win:Hide() end
+  ns:ShowConfortList("restock")
+  local r = win.rows[2]
+  local e = r.edit
+  check("2e ligne : 2e objet", r.id == 200, r.id)
+  e._scripts.OnEditFocusGained(e)
+  L.remove(100); r.id = 300 -- ligne du dessus retirée : celle-ci montre le suivant
+  e:SetText("40"); e._scripts.OnEditFocusLost(e)
+  check("saisie donnée au bon objet", L.amount(200) == 40 and L.amount(300) == 7, tostring(L.amount(200)) .. " " .. tostring(L.amount(300)))
+  r.id = 200; e._scripts.OnEditFocusGained(e); L.remove(200); e:SetText("9"); e._scripts.OnEditFocusLost(e)
+  check("objet retiré pendant la saisie : il ne revient pas", L.ids()[200] == nil)
+end
+
+-- Mot-clé tapé puis clic ailleurs : la page est redessinée, la saisie est gardée
+do
+  ns._ConfortPage.cat = "social"; ns:ShowHub("confort")
+  local box
+  local function seek(f)
+    for _, w in ipairs(rawget(f, "ctl") or {}) do if w.r and w.r.key == "keyword" then box = w end end
+  end
+  for _, r in ipairs(hub.confortView.rows) do seek(r) end
+  check("zone du mot-clé trouvée", box ~= nil)
+  if box then
+    local e = box.edit
+    e._scripts.OnEditFocusGained(e); e:SetText("groupe"); box.r = false
+    e._scripts.OnEditFocusLost(e)
+    check("mot-clé gardé après un clic ailleurs", ns:Confort("keyword") == "groupe", ns:Confort("keyword"))
+    ns:SetConfort("keyword", "inv")
+  end
+end
+
 -- Rien n'est écouté quand tout est coupé
 for _, g in ipairs(ns.CONFORT_ROWS) do for _, r in ipairs(g.rows) do if not r.kind and not r.opt and not r.cvar then ns:SetConfort(r.key, false) end end end
 did = {}; FireEvent("QUEST_DETAIL"); FireEvent("QUEST_PROGRESS")
 check("tout coupé : aucune aide ne travaille", did.accept == nil and did.complete == nil)
 
+do
+  local page
+  local real = ns.ShowHub
+  ns.ShowHub = function(_, p) page = p end
+  SlashCmdList.WFOPTIMIZER("confort"); local fr = page; page = nil
+  SlashCmdList.WFOPTIMIZER("comfort"); ns.ShowHub = real
+  check("/wfo confort et /wfo comfort ouvrent la page", fr == "confort" and page == "confort", tostring(fr) .. " " .. tostring(page))
+end
 print(fails == 0 and "CONFORT OK" or (fails .. " ÉCHEC(S)"))
 os.exit(fails == 0 and 0 or 1)

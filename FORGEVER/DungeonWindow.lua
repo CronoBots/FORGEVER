@@ -334,6 +334,9 @@ local function create()
   f.prev = headBtn(f, "‹", "Aile précédente", function() wingStep(-1) end); f.prev:SetPoint("RIGHT", f.next, "LEFT", 0, 0)
   f.btns = { close, f.fold, f.next, f.prev }
 
+  -- Bas de la fenêtre : la course (ConfortCourse.lua), temps à gauche, gains à droite
+  f.foot = fs(f, "medium", 12); f.foot:SetPoint("BOTTOMLEFT", PAD, 9); f.foot:SetJustifyH("LEFT")
+  f.gain = fs(f, "regular", 11); f.gain:SetPoint("BOTTOMRIGHT", -PAD, 9); f.gain:SetJustifyH("RIGHT")
   f.lines = {}
   f:Hide()
   return f
@@ -348,6 +351,7 @@ local function paint()
   win.mark:SetColorTexture(a[1], a[2], a[3], 1)
   win.title:SetTextColor(s.text[1], s.text[2], s.text[3])
   win.sub:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
+  win.foot:SetTextColor(s.text[1], s.text[2], s.text[3]); win.gain:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
   for _, b in ipairs(win.btns) do b.t:SetTextColor(s.muted[1], s.muted[2], s.muted[3]) end
 end
 
@@ -466,6 +470,18 @@ local function section(i, y, text)
   return b
 end
 
+-- Seules ces deux lignes changent chaque seconde, pas la fenêtre. Vrai si la course est montrée
+local function paintFoot()
+  if not (win and win:IsShown()) then return false end
+  local left, right
+  if ns.RunText and not (ns.db.dungeonWin and ns.db.dungeonWin.folded) then left, right = ns.RunText() end
+  win.foot:SetShown(left ~= nil); win.gain:SetShown(left ~= nil)
+  if not left then return false end
+  ns.SetShownText(win.foot, left); ns.SetShownText(win.gain, right)
+  return true
+end
+ns.PaintRunFoot = paintFoot
+
 function ns:RefreshDungeonWindow()
   if not win or not state.zid then return end
   -- Restaure l'ancrage du texte (les lignes d'objets le décalent après l'icône)
@@ -494,6 +510,7 @@ function ns:RefreshDungeonWindow()
     or string.format("|cff%s%d|r ", acc, #bosses) .. "boss avec une amélioration"
       .. string.format("%s", nUp < #bosses and (" · " .. (#bosses - nUp) .. " vaincu" .. ((#bosses - nUp) > 1 and "s" or "")) or ""))
     .. (nGroup > 0 and string.format(" · %d du groupe avec l'addon", nGroup) or ""))
+  local foot = paintFoot()
   if folded then win:SetHeight(TOP - 6); win.rule:Hide() return end
   win.rule:Show()
   local y, i = TOP + 2, 0
@@ -503,7 +520,8 @@ function ns:RefreshDungeonWindow()
     local bname = ns.NpcName(b.npc) or "Monstres de l'instance"
     i = i + 1
     -- À droite : « Vaincu » seulement ; le nom du boss garde la place (le gain de chaque objet est en dessous)
-    local bl = bossLine(i, y, b.npc, bname, dead and "Vaincu" or "", dead, state.focus == b.npc)
+    local at = dead and ns.RunBossTime and ns.RunBossTime(b.npc)
+    local bl = bossLine(i, y, b.npc, bname, dead and "Vaincu" .. (at and " · " .. at or "") or "", dead, state.focus == b.npc)
     local any = ns.UpgradeChance and ns.UpgradeChance(b.npc, b.ups)
     if any then
       bl.tipText = { bname, string.format("Chance qu'il fasse tomber au moins une de tes améliorations : %s.", ns.ChanceText(any)),
@@ -557,7 +575,7 @@ function ns:RefreshDungeonWindow()
       i = i + 1; itemLine(i, y, q.ups[1], 0); y = y + ROW
     end
   end
-  win:SetHeight(y + 10)
+  win:SetHeight(y + 10 + (foot and 20 or 0))
 end
 
 ---------------------------------------------------------------------------
@@ -646,7 +664,9 @@ local function update(force)
   if not parent then
     -- Vraie sortie (pas un changement de zone dehors). En fantôme : boss vaincus, alertes, aile et fermeture gardés
     if state.parent then
-      if isGhost() then state.leftAt = GetTime()
+      local ghost = isGhost()
+      if ns.RunLeave then pcall(ns.RunLeave, ghost) end
+      if ghost then state.leftAt = GetTime()
       else
         state.killed, state.closed, state.manual, state.zone = {}, false, false, nil
         state.byHand, state.leftAt = false, nil
@@ -670,6 +690,11 @@ local function update(force)
   elseif back then state.recheck = true end
   state.parent = parent
   state.zid = contentZone()
+  if ns.RunEnter then
+    -- (course reprise après /reload : les boss déjà vaincus le restent)
+    local ok, kept = pcall(ns.RunEnter, key, state.zid)
+    for npc in pairs(ok and type(kept) == "table" and kept or {}) do state.killed[npc] = true end
+  end
   if force then state.closed, state.byHand = false, true end
   -- Pas d'ouverture seule en entrant (réglage coupé) : seulement sur demande, boss et alertes suivis quand même
   if not ns:Opt("dungeonWindow") and not state.byHand then
@@ -702,6 +727,7 @@ local function checkCopy(unit)
   local kind, _, _, _, copy = strsplit("-", guid)
   if kind ~= "Creature" or not copy then return end
   local other = state.recheck and state.copy and state.copy ~= copy
+  if ns.RunCopy and ns.RunCopy(copy) then other = true end
   state.copy, state.recheck = copy, false
   if other then
     state.killed, state.alerted, state.focus = {}, {}, nil
@@ -733,6 +759,7 @@ end
 local function markKilled(npc)
   if not npc or state.killed[npc] then return end
   state.killed[npc] = true
+  if ns.RunBoss then pcall(ns.RunBoss, npc, ns.WingOfCreature and ns.WingOfCreature(state.parent, npc) or state.zid) end
   refreshSoon()
 end
 local function deadUnit(unit)

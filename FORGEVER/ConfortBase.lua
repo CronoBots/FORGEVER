@@ -27,6 +27,12 @@ ns.ConfortDefine("butin", "Marchands", {
 })
 ns.ConfortDefine("butin", "Hôtel des ventes", {
   { key = "ahTab", opt = "ahTab", label = "Onglet dans l'hôtel des ventes", desc = "L'onglet « FORGEVER » sous la fenêtre du jeu, pour mettre tes prix à jour." },
+  { key = "ahSource", label = "Prix utilisés par FORGEVER", desc = "Automatique : les tiens et ceux de la guilde, sinon ceux d'Auctionator ou de TradeSkillMaster s'il est installé.", kind = "choice", def = "auto", ofa = "ahSource", both = true,
+    options = { { "auto", "Automatique" }, { "wfo", "Seulement FORGEVER" }, { "auctionator", "Auctionator" }, { "tsm", "TradeSkillMaster" } },
+    note = function()
+      local s = ns:Confort("ahSource")
+      if (s == "tsm" or s == "auctionator") and not ns.AHSourceLoaded(s) then return "|cffffd100Cet addon n'est pas actif : FORGEVER garde ses prix|r" end
+    end },
 })
 ns.ConfortDefine("quetes", "Automatique", {
   { key = "autoAccept", label = "Accepter les quêtes", desc = "Sauf les quêtes grises et répétables. Maj maintenu : à la main.", def = false, ofa = "autoAccept" },
@@ -230,7 +236,7 @@ local function buy(i, id, amount, done)
       local g = itemCount(id) - start
       if g ~= last then last, still = g, 0 else still = still + 1 end
       if g >= got + ordered then t:Cancel(); step()
-      elseif still >= 8 or not merchantOpen then
+      elseif still >= (g > got and 16 or 8) or not merchantOpen then -- (une partie est arrivée : le reste peut tarder)
         t:Cancel()
         if g == got then done(math.max(0, g)) else step() end -- rien n'est venu : refusé, on s'arrête là
       end
@@ -315,7 +321,8 @@ local function takesMarks()
   return false
 end
 ns.ConfortEvent("autoAccept", "QUEST_DETAIL", function()
-  if questPaused() or not AcceptQuest or grey(GetQuestID and GetQuestID()) then return end
+  local id = GetQuestID and GetQuestID()
+  if questPaused() or not AcceptQuest or grey(id) or repeatable(id) then return end
   AcceptQuest()
 end)
 ns.ConfortEvent("autoAccept", "QUEST_ACCEPT_CONFIRM", function()
@@ -325,6 +332,7 @@ ns.ConfortEvent("autoAccept", "QUEST_ACCEPT_CONFIRM", function()
 end)
 ns.ConfortEvent("autoTurnIn", "QUEST_PROGRESS", function()
   if questPaused() or not (IsQuestCompletable and IsQuestCompletable() and CompleteQuest) then return end
+  if repeatable(GetQuestID and GetQuestID()) then return end -- (don d'objets : seulement si tu le décides)
   if takesMarks() then ns.Print("Cette quête prend tes marques d'honneur : rends-la à la main si tu le veux."); return end
   CompleteQuest()
 end)
@@ -337,7 +345,7 @@ end
 ns.ConfortEvent("autoTurnIn", "QUEST_COMPLETE", function()
   if questPaused() or not GetQuestReward then return end
   local n, id = choices()
-  if n > 1 then return end -- une récompense à choisir : c'est toi qui choisis
+  if n > 1 or repeatable(id) then return end -- une récompense à choisir, ou une quête répétable : c'est toi qui décides
   local title = GetTitleText and GetTitleText()
   -- Un instant plus tard, tout est relu : une récompense annoncée en retard n'est jamais prise au hasard
   C_Timer.After(0.3, function()
@@ -423,8 +431,11 @@ ns.ConfortEvent("inviteOn", "PARTY_INVITE_REQUEST", function(_, name, _, _, _, _
   if ns.ConfortPaused() or not AcceptGroup or not str(name) then return end
   if not allowed(ns:Confort("inviteMode"), name, guid) then return end
   AcceptGroup()
-  if StaticPopup_Hide then StaticPopup_Hide("PARTY_INVITE") end
   ns.Print("Invitation de " .. name .. " acceptée.")
+end)
+-- La fenêtre d'invitation n'est fermée qu'une fois dans le groupe : fermée avant, le jeu refuserait l'invitation
+ns.ConfortEvent("inviteOn", "GROUP_JOINED", function()
+  if StaticPopup_Hide then StaticPopup_Hide("PARTY_INVITE") end
 end)
 ns.ConfortEvent("keywordOn", "CHAT_MSG_WHISPER", function(_, text, sender, ...)
   text, sender = str(text), str(sender)
@@ -701,7 +712,7 @@ ns.ConfortWhen("chatAutoHide", function(on, v)
 end)
 
 -- Taille du texte : celle du jeu est notée au premier changement, et remise quand on revient à « Du jeu »
-ns.ConfortWhen("chatFont", function(on, v)
+local function chatFont(on, v)
   local size = on and tonumber(v) or 0
   local c = ns.ConfortChar()
   if size <= 0 and not c.chatFont then return end
@@ -716,7 +727,10 @@ ns.ConfortWhen("chatFont", function(on, v)
     end
   end)
   if size <= 0 then c.chatFont = nil end
-end)
+end
+ns.ConfortWhen("chatFont", chatFont)
+-- Option coupée depuis un autre personnage : la taille du jeu est rendue à celui-ci à sa connexion
+ns.ConfortAtStart(function() if not ns:ConfortOn("chatFont") then chatFont(false) end end)
 
 ---------------------------------------------------------------------------
 -- Caméra, messages d'erreur, usure

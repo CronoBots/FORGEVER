@@ -29,9 +29,13 @@ local function place(button)
   local pos = ns.db[button.dbKey]
   local angle = math.rad(pos.angle or button.defAngle)
   local r = (Minimap:GetWidth() / 2) + RADIUS_PAD
+  local x, y = math.cos(angle) * r, math.sin(angle) * r
+  -- Minicarte carrée (Confort, ConfortMinicarte.lua) : le bouton suit le bord du carré
+  if ns.MinimapEdge then x, y = ns.MinimapEdge(x, y, r) end
   button:ClearAllPoints()
-  button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r, math.sin(angle) * r)
+  button:SetPoint("CENTER", Minimap, "CENTER", x, y)
 end
+ns.PlaceMinimapButton = place
 
 local function onUpdate(button)
   local mx, my = Minimap:GetCenter()
@@ -97,6 +101,7 @@ local function makeButton(name, dbKey, defAngle, icon, square)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return b
 end
+ns.MakeMinimapButton = makeButton -- (bouton de la barre des addons, ConfortMinicarte.lua)
 
 function ns:InitMinimap()
   self.db.minimap = self.db.minimap or { angle = 210 }

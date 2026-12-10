@@ -24,6 +24,29 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Page Confort (Confort*.lua, HubConfort.lua)** : la liste des aides et leur comportement s'inspirent de la page
   « Quality of Life » de [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence
   GPL-3.0-or-later ; code écrit pour FORGEVER, même licence.
+- **Désenchantement, herbes et filons (ConfortCadresData.lua)** : chances de désenchantement (estimation d'après Classic),
+  compétences requises et noms français tirés de [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever)
+  (Smoergi), licence GPL-3.0-or-later. Formulation des bonus verts relevée sur
+  [Wowhead Forever](https://www.wowhead.com/forever). L'idée de la lueur des récoltes vient de l'addon « Lueur »
+  d'Armytille, licence MIT ; l'effet est réécrit avec une image du jeu.
+- **Lieux et voyages (LieuxData.lua)** : entrées des donjons propres à Forever et livres de bibliothèque tirés de OneForAll
+  (GPL-3.0-or-later) ; maîtres de vol et entrées de [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3) ; passages
+  entre zones de Carbonite (GPL-3) ; horaires des bateaux et zeppelins d'« Azeroth Tripview » de Cloverdev (GPL-3) ; lignes
+  telluriques et convergences de « Skyborne Leyline & Convergence Marker » de tr0tsky (licence MIT) ; noms et longueur des
+  vols lus dans les tables du client sur [wago.tools](https://wago.tools). Généré par tools/gen_lieux.py.
+- **Quêtes sur la carte (ConfortQuetesData.lua, ConfortQuetesFRData.lua)** : conditions des quêtes, donneurs et noms français
+  tirés de [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3) ; placement par carte, monstres qui portent les objets
+  de quête, livres des bibliothécaires et niveaux conseillés des zones (ConfortExploration.lua) tirés de
+  [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later. Généré par
+  tools/gen_confort_quests.py.
+- **Zones pas encore explorées (ConfortBrouillardData.lua)** : découpage des cartes, lu dans les tables du client WoW Forever
+  sur [wago.tools](https://wago.tools) ; les images sont celles du jeu, rien n'est copié. Généré par tools/gen_map_overlays.py.
+- **Objets de quête oubliés (ConfortSacsData.lua)** : objets donnés par les monstres et quêtes qui les demandent, tirés de
+  [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3) par OneForAll (GPL-3.0-or-later). Généré par
+  tools/gen_confort_data.py.
+- **Techniques de familier (ConfortFamilierData.lua)** : bêtes qui enseignent chaque rang d'après
+  [Petopia](https://www.wow-petopia.com/forever/) et QuestieDB (GPL-3), sorts lus dans les tables du client sur
+  [wago.tools](https://wago.tools), réunis par OneForAll (GPL-3.0-or-later). Généré par tools/gen_confort_data.py.
 - **Builds de talents conseillés (TalentBuildsData.lua)** : répartitions de points publiées par ForeverDB
   (foreverdb.net), citées avec leur source dans l'addon ; ForeverDB n'est pas associé à ce projet.
 - **Explications « Pourquoi » de chaque talent (ns.TALENT_WHY, TalentBuildsData.lua)** : rédigées pour l'addon, avec nos

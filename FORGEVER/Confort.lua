@@ -180,7 +180,8 @@ local function notify(changed)
     local on, mine = keysOn(w.keys), false
     for _, k in ipairs(w.keys) do
       local r = BY_KEY[k]
-      if k == changed or (r and r.parent == changed) then mine = true end
+      -- (changed absent : simple relecture, rien à relancer)
+      if changed and (k == changed or (r and r.parent == changed)) then mine = true end
     end
     if on ~= w.last or (mine and (on or w.last)) then
       w.last = on
@@ -257,6 +258,11 @@ local function importOneForAll()
   return n
 end
 
+-- fn() une fois, au démarrage, que l'option soit active ou non (remise en ordre)
+local atStart = {}
+ns._ConfortAtStart = atStart -- (tests)
+function ns.ConfortAtStart(fn) atStart[#atStart + 1] = fn end
+
 function ns:ConfortStart()
   if started or not (ns.PersoLoaded and ns.PersoLoaded()) then return end
   pcall(importOneForAll)
@@ -267,6 +273,7 @@ function ns:ConfortStart()
     w.last = on
     if on then local ok, err = pcall(w.fn, true, ns:Confort(w.keys[1])); if not ok then report(err) end end
   end
+  for _, fn in ipairs(atStart) do local ok, err = pcall(fn); if not ok then report(err) end end
 end
 local boot = CreateFrame("Frame")
 boot:RegisterEvent("PLAYER_LOGIN")

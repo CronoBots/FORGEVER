@@ -18,7 +18,10 @@ end
 local UNIT_POSTCALL
 TooltipDataProcessor.AddTooltipPostCall = function(kind, fn)
   table.insert(TOOLTIP_POSTCALLS, fn)
-  if kind == Enum.TooltipDataType.Unit then UNIT_POSTCALL = fn end
+  if kind == Enum.TooltipDataType.Unit then
+    local before = UNIT_POSTCALL -- (plusieurs modules complètent la même infobulle)
+    UNIT_POSTCALL = before and function(...) before(...); fn(...) end or fn
+  end
 end
 
 ns = LoadAddon("FORGEVER")

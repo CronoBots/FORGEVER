@@ -149,6 +149,20 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
   - flèches des sacs : 0,014 ms par mise à jour ;
   - analyse complète avec la base de 6 610 objets : 34 ms la première fois, puis 0,14 ms tant que rien ne change.
 
+## Page Confort : les petites aides du jeu
+
+`/wfo confort` ouvre la page. Chaque aide s'active ou se coupe d'un clic, avec ses réglages en dessous.
+- **Butin et marchands :** vente du gris, réparation, réapprovisionnement, butin plus rapide, sacs pleins, objets de quête oubliés.
+- **Quêtes :** prendre et rendre sans clic superflu, expérience des quêtes terminées, récompense la plus chère, partage en donjon, repères sur les barres de nom.
+- **Carte et voyages :** quêtes, donjons, maîtres de vol, quais, livres et passages sur la carte du monde, zones pas encore explorées, niveaux conseillés, temps de vol.
+- **Cadres et infobulles :** flèches sur les améliorations, bonus courts, désenchantement, recettes, infobulle à la souris, couleurs de classe, fenêtres du jeu à déplacer et à agrandir.
+- **Discussion et groupe :** invitations par mot-clé, duels refusés, copier la discussion, remercier ceux qui te renforcent.
+- **Minicarte :** boutons des autres addons rangés dans une barre, minicarte carrée.
+- **Outils :** barre d'infos, rappel de buffs, rangs de sorts dépassés, jeux entre membres de la guilde (`/wfo jeux`).
+- **Alertes et suivis :** techniques de familier, temps de recharge de tous tes personnages, temps et gains de chaque donjon avec historique.
+
+Avec OneForAll, Questie, BlizzMove ou ElvUI installés, ce qu'ils font déjà n'est pas fait deux fois. Aucune aide n'agit sur une fonction protégée du jeu ni pendant un combat à ta place.
+
 ## Version 2.1 : guide quêtes, donjons, butin, métiers, réputation, progression
 
 `/wfo guide`, le bouton « Guide » de la fenêtre ou Ctrl + clic sur le bouton de la minimap ouvrent le guide. Ses onglets :
