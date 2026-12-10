@@ -240,8 +240,12 @@ end
 -- Formes : rectangles arrondis, ombre, dégradés
 ---------------------------------------------------------------------------
 -- Rectangle aux coins arrondis : 4 quarts de disque (Media\circle) + 3 bandes. « inset » : retrait depuis le bord.
-local function roundRect(owner, layer, sub, r, inset)
-  inset = inset or 0
+-- Rectangle aux coins arrondis, en pièces qui ne se recouvrent pas : la fenêtre devient transparente en déplacement,
+-- et deux fonds superposés s'y verraient plus foncés (ligne sombre signalée le 10/12/2026). square : coins laissés à
+-- angle droit ({ TOPRIGHT = true, … }) ; ri, bi : pixels laissés libres à droite et en bas, pour un liseré qui ne
+-- recouvre pas le fond
+local function roundRect(owner, layer, sub, r, inset, square, ri, bi)
+  inset, square, ri, bi = inset or 0, square or {}, ri or 0, bi or 0
   local o = { t = {} }
   local function tex(file)
     local t = owner:CreateTexture(nil, layer, nil, sub)
@@ -251,17 +255,19 @@ local function roundRect(owner, layer, sub, r, inset)
   end
   for _, c in ipairs({ { "TOPLEFT", 0, 0.5, 0, 0.5, 1, -1 }, { "TOPRIGHT", 0.5, 1, 0, 0.5, -1, -1 },
                        { "BOTTOMLEFT", 0, 0.5, 0.5, 1, 1, 1 }, { "BOTTOMRIGHT", 0.5, 1, 0.5, 1, -1, 1 } }) do
-    local t = tex(MEDIA .. "circle")
-    t:SetTexCoord(c[2], c[3], c[4], c[5])
+    local sq = square[c[1]]
+    local t = tex(sq and WHITE or (MEDIA .. "circle"))
+    if not sq then t:SetTexCoord(c[2], c[3], c[4], c[5]) end
     t:SetSize(r, r)
-    t:SetPoint(c[1], owner, c[1], c[6] * inset, c[7] * inset)
+    t:SetPoint(c[1], owner, c[1], c[6] * inset - (c[6] < 0 and ri or 0), c[7] * inset + (c[7] > 0 and bi or 0))
   end
   local mid = tex(WHITE)
-  mid:SetPoint("TOPLEFT", owner, "TOPLEFT", inset + r, -inset); mid:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -inset - r, inset)
+  mid:SetPoint("TOPLEFT", owner, "TOPLEFT", inset + r, -inset); mid:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -inset - r - ri, inset + bi)
   local left = tex(WHITE)
-  left:SetPoint("TOPLEFT", owner, "TOPLEFT", inset, -inset - r); left:SetPoint("BOTTOMRIGHT", owner, "BOTTOMLEFT", inset + r, inset + r)
+  left:SetPoint("TOPLEFT", owner, "TOPLEFT", inset, -inset - r); left:SetPoint("BOTTOMRIGHT", owner, "BOTTOMLEFT", inset + r, inset + r + bi)
   local right = tex(WHITE)
-  right:SetPoint("TOPRIGHT", owner, "TOPRIGHT", -inset, -inset - r); right:SetPoint("BOTTOMLEFT", owner, "BOTTOMRIGHT", -inset - r, inset + r)
+  right:SetPoint("TOPRIGHT", owner, "TOPRIGHT", -inset - ri, -inset - r)
+  right:SetPoint("BOTTOMLEFT", owner, "BOTTOMRIGHT", -inset - r - ri, inset + r + bi)
   function o:SetColor(cr, cg, cb, ca) for _, t in ipairs(self.t) do t:SetVertexColor(cr, cg, cb, ca or 1) end end
   function o:SetShown(v) for _, t in ipairs(self.t) do if v then t:Show() else t:Hide() end end end
   return o
@@ -2329,9 +2335,8 @@ local function build()
     ns.db.hubPos = { p, rp, x, y }
   end)
   f.header = hd
-  hd.base = roundRect(hd, "BACKGROUND", 2, 9) -- coins du haut arrondis…
-  hd.baseLow = hd:CreateTexture(nil, "BACKGROUND", nil, 2); hd.baseLow:SetTexture(WHITE) -- … bas droit
-  hd.baseLow:SetPoint("TOPLEFT", 0, -20); hd.baseLow:SetPoint("BOTTOMRIGHT", 0, 0)
+  -- Un seul fond : coins du haut arrondis, bas droit ; sa dernière ligne reste au liseré (rien ne se superpose)
+  hd.base = roundRect(hd, "BACKGROUND", 2, 9, 0, { BOTTOMLEFT = true, BOTTOMRIGHT = true }, 0, 1)
   hd.art = hd:CreateTexture(nil, "BACKGROUND", nil, 3); hd.art:SetTexture(MEDIA .. "stars")
   hd.art:SetPoint("TOPLEFT", 0, 0); hd.art:SetPoint("BOTTOMRIGHT", 0, 0)
   hd.art:SetTexCoord(0, 1, 0, HEADER_H / ((W - 2) * 128 / 1024))
@@ -2473,9 +2478,9 @@ local function build()
   -- Navigation par sections
   local nav = CreateFrame("Frame", nil, f)
   nav:SetPoint("TOPLEFT", 1, -HEADER_H - 1); nav:SetPoint("BOTTOMLEFT", 1, 1); nav:SetWidth(NAV_W)
-  nav.bgRound = roundRect(nav, "BACKGROUND", 1, 9) -- seul le coin bas gauche reste arrondi
-  nav.bgTop = nav:CreateTexture(nil, "BACKGROUND", nil, 1); nav.bgTop:SetTexture(WHITE); nav.bgTop:SetPoint("TOPLEFT"); nav.bgTop:SetPoint("BOTTOMRIGHT", 0, 20)
-  nav.bgRight = nav:CreateTexture(nil, "BACKGROUND", nil, 1); nav.bgRight:SetTexture(WHITE); nav.bgRight:SetPoint("TOPLEFT", NAV_W / 2, 0); nav.bgRight:SetPoint("BOTTOMRIGHT")
+  -- Un seul fond : seul le coin bas gauche arrondi ; sa dernière colonne reste au liseré (rien ne se superpose, sinon
+  -- une ligne plus foncée apparaît quand la fenêtre devient transparente en déplacement)
+  nav.bgRound = roundRect(nav, "BACKGROUND", 1, 9, 0, { TOPLEFT = true, TOPRIGHT = true, BOTTOMRIGHT = true }, 1, 0)
   nav.edge = nav:CreateTexture(nil, "ARTWORK"); nav.edge:SetTexture(WHITE); nav.edge:SetWidth(1); nav.edge:SetPoint("TOPRIGHT"); nav.edge:SetPoint("BOTTOMRIGHT")
   f.nav = nav
   f.navButtons, f.navSections, f.navSeps = {}, {}, {}
@@ -2663,7 +2668,7 @@ local function applySkin()
   local s, a = skin(), accent()
   hub.frameBox:SetColors(s.bg, s.border)
   local hd = hub.header
-  hd.base:SetColor(rgb(s.header)); hd.baseLow:SetVertexColor(rgb(s.header))
+  hd.base:SetColor(rgb(s.header))
   hd.art:SetVertexColor(s.art[1], s.art[2], s.art[3], s.artA)
   hd.fadeL:SetVertexColor(rgb(s.header)); hd.fadeB:SetVertexColor(rgb(s.bg))
   hd.line:SetVertexColor(a[1], a[2], a[3], 0.3)
@@ -2677,7 +2682,7 @@ local function applySkin()
   styleSearch(hub.searchBox)
   hub.searchBox.clear:Restyle()
   local nav = hub.nav
-  nav.bgRound:SetColor(rgb(s.side)); nav.bgTop:SetVertexColor(rgb(s.side)); nav.bgRight:SetVertexColor(rgb(s.side))
+  nav.bgRound:SetColor(rgb(s.side))
   nav.edge:SetVertexColor(rgb(s.border, 0.8))
   for _, t in ipairs(hub.navSections) do t:SetTextColor(rgb(s.muted)) end
   for _, l in ipairs(hub.navSeps) do l:SetVertexColor(rgb(s.border, 0.8)) end
