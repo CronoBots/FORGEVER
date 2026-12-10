@@ -491,7 +491,7 @@ drawRows = function(v)
     else
       local s, isHead = skin(), x.e == nil
       for _, k in ipairs({ "icon", "name", "sub", "skill", "bar", "flag", "check" }) do if isHead then r[k]:Hide() else r[k]:Show() end end
-      r.icon:SetAlpha(1); r.name:SetAlpha(1)
+      r.name:SetAlpha(1)
       if x.divider then r.head:SetText("  " .. x.divider .. "  |cff8a8a8a" .. x.n .. "|r"); r.head:SetTextColor(rgb(s.text)); r.head:Show()
       elseif isHead then
         -- (les catégories des recettes pas encore connues sont en gris, comme dans le jeu)
@@ -503,8 +503,7 @@ drawRows = function(v)
         local n, c = nameOf(e, true)
         r.icon:SetTexture(ns:RecipeIcon(e))
         r.name:SetText(n); r.name:SetTextColor(rgb(c))
-        local dim = not x.mine and x.who == 0
-        r.icon:SetAlpha(dim and 0.55 or 1); r.name:SetAlpha(dim and 0.75 or 1)
+        r.name:SetAlpha(not x.mine and x.who == 0 and 0.75 or 1) -- (l'image, elle, reste en pleine couleur)
         local t, isEffect = subOf(x, roster)
         r.sub:SetText(t)
         if isEffect then r.sub:SetTextColor(rgb(accent(), 0.95)) else r.sub:SetTextColor(rgb(s.muted)) end

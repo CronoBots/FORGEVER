@@ -124,14 +124,40 @@ end
 function ns.RecipeCategory(e) return (ns.RECIPE_CATS and ns.RECIPE_CATS[e.cat] or {})[1] or "Autres" end
 function ns.RecipeCategoryOrder(e) return (ns.RECIPE_CATS and ns.RECIPE_CATS[e.cat] or {})[2] or 9999 end
 
+-- Vraie image du jeu (134400 et « QuestionMark » : le « ? » d'une image inconnue)
+local function realIcon(get, id)
+  if not (get and id) then return nil end
+  local ok, t = pcall(get, id)
+  if not ok or t == nil or t == 0 or t == 134400 or t == "" or (ns.isStr(t) and t:find("QuestionMark", 1, true)) then return nil end
+  return t
+end
+-- Image d'une recette (demandé le 10/12/2026 : les vraies) : celle de l'objet créé ; sans objet (enchantements), celle
+-- de son sort, la même que dans la fenêtre de métier du jeu. Jamais de « ? » : en dernier secours, celle du métier
 function ns:RecipeIcon(e)
-  local itemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
-  if e.item and itemIcon then
-    local ok, t = pcall(itemIcon, e.item)
-    if ok and t then return t end
+  if e.icon then return e.icon end
+  local own = realIcon((C_Item and C_Item.GetItemIconByID) or GetItemIcon, e.item)
+  local t = own or realIcon((C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture, e.spell)
+  if own or not e.item then e.icon = t end -- (image de l'objet pas encore donnée par le jeu : redemandée)
+  return t or ns.RecipeLineIcon(e.line)
+end
+-- Contrôle (/wfo verif) : nombre de recettes et de composants affichés, et ceux dont le jeu n'a pas donné l'image
+function ns:CheckRecipeIcons()
+  local n, seen, bad = 0, {}, {}
+  for _, l in ipairs(ns.RECIPE_LINES) do
+    for _, e in ipairs(self:RecipeBook(l[1])) do
+      n = n + 1
+      self:RecipeIcon(e)
+      if not e.icon then bad[#bad + 1] = "s" .. e.spell end
+      for i = 1, #e.reag, 2 do
+        local id = e.reag[i]
+        if not seen[id] then
+          seen[id] = true; n = n + 1
+          if not realIcon((C_Item and C_Item.GetItemIconByID) or GetItemIcon, id) then bad[#bad + 1] = "i" .. id end
+        end
+      end
+    end
   end
-  if e.line == 333 and not e.item then return "Interface\\Icons\\Trade_Engraving" end
-  return ns.SpellIcon and ns:SpellIcon(e.spell) or "Interface\\Icons\\INV_Misc_Note_01"
+  return n, bad
 end
 
 -- Couleur de la recette pour une compétence donnée : « red » (pas encore apprenable), « orange », « yellow », « green », « grey »

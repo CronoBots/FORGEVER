@@ -605,6 +605,14 @@ local function printGameAPI(r)
     ns.Print("|cff9d9d9dAperçus 3D, fonctions de race ou de sexe du jeu — modèle du personnage : " .. list(m.dress)
       .. " ; personnage de la scène : " .. list(m.actor) .. "." .. (m.err and (" (" .. m.err .. ")") or "") .. "|r")
   end
+  -- Images des recettes et de leurs composants
+  if ns.CheckRecipeIcons then
+    local ok, n, bad = pcall(ns.CheckRecipeIcons, ns)
+    if ok then
+      ns.Print(#bad == 0 and string.format("|cff9d9d9dImages des recettes et des composants : %d, toutes données par le jeu.|r", n)
+        or string.format("|cffff8080Images des recettes et des composants : %d sur %d manquent dans ce client|r : %s", #bad, n, table.concat(bad, ", ", 1, math.min(#bad, 12))))
+    end
+  end
   -- Carte de la guilde : continents, zones et entrées des donjons que le jeu fournit (membres en donjon placés à l'entrée)
   if ns.GuildMapIndex then
     local ok, idx = pcall(ns.GuildMapIndex, ns)

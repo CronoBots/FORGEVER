@@ -408,5 +408,45 @@ do
   check("sans réponse du jeu : pas d'erreur", shown(v.right))
 end
 
+-- Vraies images (demande du 10/12/2026) : objet créé, sinon sort de l'enchantement ; jamais l'image du métier à la place
+do
+  C_Spell = C_Spell or {}
+  local I, S, hole = C_Item.GetItemIconByID, C_Spell.GetSpellTexture, {}
+  C_Item.GetItemIconByID = function(id) if hole[id] then return 134400 end return 1000000 + id end
+  C_Spell.GetSpellTexture = function(id) if hole[-id] then return nil end return 9000000 + id end
+  local all, bad, ench = 0, {}, 0
+  for _, l in ipairs(ns.RECIPE_LINES) do
+    for _, x in ipairs(ns:RecipeBook(l[1])) do
+      all, x.icon = all + 1, nil
+      if not x.item then ench = ench + 1 end
+      if ns:RecipeIcon(x) ~= (x.item and 1000000 + x.item or 9000000 + x.spell) then bad[#bad + 1] = x.spell end
+    end
+  end
+  check("chaque recette a sa propre image (" .. all .. ", dont " .. ench .. " sans objet)", all > 1800 and ench > 150 and #bad == 0, table.concat(bad, " "):sub(1, 200))
+  local tot, miss = ns:CheckRecipeIcons()
+  check("contrôle en jeu : recettes et composants, rien ne manque", tot > all and #miss == 0, tot .. " " .. table.concat(miss, " "):sub(1, 200))
+  local p = ns:RecipeBySpell(25124)
+  check("recette d'un objet, pour l'essai", p and p.item ~= nil)
+  hole[p.item], p.icon = true, nil
+  check("image de l'objet pas encore donnée : celle du sort, pas de « ? »", ns:RecipeIcon(p) == 9000000 + p.spell and not p.icon)
+  hole[-p.spell] = true
+  check("ni l'une ni l'autre : celle du métier", ns:RecipeIcon(p) == ns.RecipeLineIcon(333))
+  local _, miss2 = ns:CheckRecipeIcons()
+  check("contrôle en jeu : celle qui manque est citée", miss2[1] == "s" .. p.spell, table.concat(miss2, " "):sub(1, 200))
+  hole = {}
+  check("donnée ensuite : la bonne image", ns:RecipeIcon(p) == 1000000 + p.item and p.icon ~= nil)
+  ns:ShowHub("g:crafts"); v = hub.craftView
+  local function spy(t) t.vu, t.alpha = nil, 1; t.SetTexture = function(o, x) o.vu = x end; t.SetAlpha = function(o, a) o.alpha = a end end
+  for _, r in ipairs(v.rows) do spy(r.icon) end
+  spy(v.right.icon.tex)
+  ns:_ShowRecipe(BRACER)
+  local r, want = rowOf(BRACER), 9000000 + BRACER
+  check("liste et fiche : l'image de l'enchantement", r and r.icon.vu == want and v.right.icon.tex.vu == want, r and (tostring(r.icon.vu) .. " " .. tostring(v.right.icon.tex.vu)))
+  local pale = 0
+  for _, l in ipairs(v.rows) do if l.icon.alpha ~= 1 then pale = pale + 1 end end
+  check("images en pleine couleur, recettes inconnues de la guilde comprises", pale == 0, pale)
+  C_Item.GetItemIconByID, C_Spell.GetSpellTexture = I, S
+end
+
 if fails > 0 then print("ÉCHEC", fails) os.exit(1) end
 print("PAGE MÉTIERS OK")

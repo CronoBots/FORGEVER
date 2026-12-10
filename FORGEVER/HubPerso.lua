@@ -558,6 +558,12 @@ local function PAGE_CRAFT_COSTS(cur, btn)
         "Prix des marchands : notés à chaque visite. Prix de l'hôtel des ventes : scan de l'addon et « Prix des composants », gardés 7 jours (sinon Auctionator).",
         "Les composants que tu possèdes déjà sont signalés : les utiliser ne coûte rien de plus, mais ils ont une valeur de revente." } }
   end
+  -- Image de la recette : objet créé, ou sort d'un enchantement (clé « s… »)
+  local function craftIcon(key)
+    if type(key) == "number" then return itemIcon(key) end
+    local e = ns:RecipeByCode(key)
+    return e and ns:RecipeIcon(e) or "Interface\\Icons\\Trade_Engraving"
+  end
   for _, x in ipairs(recipes) do
     local c, r = x.cost, x.r
     local isOpen = hub.costOpen[x.key]
@@ -569,7 +575,7 @@ local function PAGE_CRAFT_COSTS(cur, btn)
         .. (c.sale and (" · HV " .. M(math.floor(c.sale + 0.5))) or " · pas vu à l'HV")
     end
     local e = { key = "craft:" .. tostring(x.key), title = (r.n or ns.CraftItemName(x.key)), quality = itemQuality(x.key), noWish = true,
-      icon = type(x.key) == "number" and itemIcon(x.key) or "Interface\\Icons\\Trade_Engraving", sub = sub,
+      icon = craftIcon(x.key), sub = sub,
       onClick = function() hub.costOpen[x.key] = not hub.costOpen[x.key]; ns:ShowHub("profs") end }
     if type(x.key) == "number" then e.id = x.key end
     if c.margin then
