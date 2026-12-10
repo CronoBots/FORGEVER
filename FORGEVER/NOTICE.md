@@ -21,6 +21,8 @@ Copyright (c) 2026 Vincent (CronoBots).
   les recettes vendues par les marchands et absentes de « What's Training? » (noms vérifiés sur Wowhead Forever).
   Généré par tools/gen_recipe_details.py. La page Métiers s'inspire de la présentation de OneForAll ; son code est propre
   à FORGEVER.
+- **Effets des enchantements (EnchantEffectsData.lua)** : texte officiel de chaque enchantement, en français et en anglais,
+  lu dans les tables du client WoW Forever sur [wago.tools](https://wago.tools). Généré par tools/gen_enchant_effects.py.
 - **Page Confort (Confort*.lua, HubConfort.lua)** : la liste des aides et leur comportement s'inspirent de la page
   « Quality of Life » de [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence
   GPL-3.0-or-later ; code écrit pour FORGEVER, même licence.

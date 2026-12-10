@@ -163,6 +163,11 @@ function ns:RecipeEffect(e, quiet)
   if not (ok and ns.isNum(sid)) then return nil end
   return spellText(sid, quiet)
 end
+-- Effet officiel d'un enchantement, connu sans attendre le jeu (EnchantEffectsData.lua)
+local function enchantText(spell)
+  local t = ns.ENCHANT_EFFECTS and ns.ENCHANT_EFFECTS[spell]
+  return t and t:match(ns.LANG == "en" and "|(.*)$" or "^([^|]*)") or nil
+end
 -- Version courte pour une ligne de liste : « +9 Agilité », sinon l'effet, sinon la catégorie
 function ns:RecipeShort(e, quiet)
   if not e.item and ns.EnchantBySpell then
@@ -173,7 +178,10 @@ function ns:RecipeShort(e, quiet)
     end
     if e.short then return e.short, true end
   end
-  local t = self:RecipeEffect(e, quiet)
+  local own = not e.item and enchantText(e.spell)
+  if own and own:find("%d") then return own, true end
+  -- Sans chiffre (« Arme impie ») : la description du jeu en dit plus, dès qu'elle est là
+  local t = self:RecipeEffect(e, quiet) or own
   if t then return t, true end
   return ns.RecipeCategory(e), false
 end

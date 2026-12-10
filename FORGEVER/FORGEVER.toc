@@ -25,6 +25,7 @@ QuestNames.lua
 Core.lua
 Items.lua
 Enchants.lua
+EnchantEffectsData.lua
 Optimizer.lua
 Extras.lua
 Guide.lua

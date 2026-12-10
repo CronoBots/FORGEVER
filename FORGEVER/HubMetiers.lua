@@ -220,7 +220,7 @@ local function nameOf(e, short)
     local _, iq = itemName(e.item)
     q = iq or 1
   elseif short then
-    local s = n:gsub("^Enchantement de la ", ""):gsub("^Enchantement d[eu]s? ", ""):gsub("^Enchantement d['’]", ""):gsub("^Enchant ", "")
+    local s = n:gsub("^Ench%. ", "Enchantement "):gsub("^Enchantement de la ", ""):gsub("^Enchantement d[eu]s? ", ""):gsub("^Enchantement d'", ""):gsub("^Enchantement d’", ""):gsub("^Enchant ", "")
     n = ns.CapFirst(s)
   end
   return n, QCOLOR[q] or QCOLOR[1]
@@ -230,6 +230,19 @@ local function recipeLink(e)
   local f = (C_Spell and C_Spell.GetSpellLink) or GetSpellLink
   local ok, l = pcall(f or function() end, e.spell)
   return ok and ns.isStr(l) and l or nil
+end
+
+-- Niveau demandé pour se servir de l'objet fabriqué ; nil : aucun, ou pas encore connu
+local function useLevel(e)
+  if not e.item then return nil end
+  local d = ns.DBItem(e.item)
+  local n = d and d.req
+  if not n then
+    local f = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local ok, _, _, _, _, lvl = pcall(f or function() end, e.item)
+    n = ok and ns.isNum(lvl) and lvl or nil
+  end
+  return n and n > 1 and n or nil
 end
 
 ---------------------------------------------------------------------------
@@ -379,7 +392,8 @@ drawRows = function(v)
         r.icon:SetTexture(ns:RecipeIcon(e))
         r.name:SetText(n); r.name:SetTextColor(rgb(c))
         local t, isEffect = ns:RecipeShort(e)
-        r.sub:SetText(t)
+        local lvl = useLevel(e)
+        r.sub:SetText(t .. (lvl and (" · niv. " .. lvl) or ""))
         if isEffect then r.sub:SetTextColor(rgb(accent(), 0.95)) else r.sub:SetTextColor(rgb(s.muted)) end
         r.skill:SetText(e.skill > 0 and e.skill or "–"); r.skill:SetTextColor(rgb(s.text))
         local tier = ns.RecipeTier(e, ranks[e.line])
@@ -614,6 +628,8 @@ drawDetail = function(v)
   end
   lines[#lines + 1] = { "Compétence", t }
   if (e.lvl or 0) > 0 then lines[#lines + 1] = { "Ton niveau", "niveau " .. e.lvl .. " requis" } end
+  local use = useLevel(e)
+  if use and not (ns.DBItem(e.item) and ns.DBItem(e.item).loc) then lines[#lines + 1] = { "Utiliser", "niveau " .. use .. " requis" } end
   if e.made > 1 then lines[#lines + 1] = { "Quantité", e.made .. " par fabrication" } end
   for _, x in ipairs(ns:RecipeSources(e)) do lines[#lines + 1] = x end
   local alts = ns:RecipeAlts(e)
@@ -992,6 +1008,18 @@ function ns:CraftSideNav(line, onPick)
   hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", MID_X, LIST_TOP)
 end
 
+-- Titre de la page : l'icône du métier à gauche de son nom ; icône fausse : titre à sa place habituelle
+function ns._CraftTitle(tex)
+  local t = hub.lineIcon
+  if not t then
+    if not tex then return end
+    t = icon(hub.body, 46); t:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, 1); hub.lineIcon = t
+  end
+  local x = tex and 58 or 0
+  if tex then t:SetTexture(tex); t:Show() else t:Hide() end
+  hub.pageTitle:ClearAllPoints(); hub.pageTitle:SetPoint("TOPLEFT", x, 0)
+  hub.pageSub:ClearAllPoints(); hub.pageSub:SetPoint("TOPLEFT", x, -31); hub.pageSub:SetPoint("RIGHT", hub.body, "RIGHT", 0, 0)
+end
 -- tab : « book » (recettes), « fav » (favoris) ou « list » (liste de courses)
 function ns:ShowCraftBook(tab)
   for _, r in ipairs(hub.rows) do r:Hide() end
@@ -1042,10 +1070,18 @@ function ns:ShowCraftBook(tab)
   local name = line == 0 and "Tous les métiers" or ns.RecipeLineLabel(line)
   local rank
   for _, p in ipairs(self:MyProfessions()) do if p.skillLine == line then rank = p.rank .. "/" .. p.max end end
+  if not fav then
+    local tex = "Interface\\Icons\\INV_Misc_Book_09"
+    for _, l in ipairs(ns.RECIPE_LINES) do if l[1] == line then tex = l[3] end end
+    local label = ""
+    for _, x in ipairs(FILTERS) do if x[1] == f then label = x[2] end end
+    hub.pageTitle:SetText(name .. " · " .. label)
+    ns._CraftTitle(tex)
+  end
   if fav then hub.pageSub:SetText("Tes recettes favorites : clic sur l'étoile d'une recette pour l'ajouter ou la retirer.")
   elseif d.wide then hub.pageSub:SetText("Rien en " .. name .. " : résultats dans tous les métiers.")
   else
-    hub.pageSub:SetText(name .. (rank and (" " .. rank) or (side() == "perso" and line ~= 0 and " (pas appris sur ce personnage)" or "")) .. " · " .. d.total .. " recettes"
+    hub.pageSub:SetText((rank and ("Compétence " .. rank .. " · ") or (side() == "perso" and line ~= 0 and "Pas appris sur ce personnage · " or "")) .. d.total .. " recettes"
       .. (side() == "perso" and d.known > 0 and (" · " .. d.known .. " connues") or "") .. (d.guild > 0 and (" · " .. d.guild .. " connues dans la guilde") or ""))
   end
   -- Rien à montrer : dire pourquoi

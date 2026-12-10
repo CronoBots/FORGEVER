@@ -29,6 +29,35 @@ local noReag = 0
 for _, l in ipairs(ns.RECIPE_LINES) do for _, x in ipairs(ns:RecipeBook(l[1])) do if #x.reag == 0 then noReag = noReag + 1 end end end
 print("  sans composants :", noReag)
 
+-- Demande de la guilde (10/12/2026) : chaque enchantement dit ce qu'il fait, même si le jeu n'a pas encore répondu
+do
+  local n, without, proc = 0, {}, 0
+  for _, x in ipairs(ns:RecipeBook(333)) do
+    if not x.item then
+      n = n + 1
+      local t, ok = ns:RecipeShort(x)
+      if not ok then without[#without + 1] = x.spell elseif not t:find("%d") then proc = proc + 1 end
+    end
+  end
+  check("effet connu pour chaque enchantement (" .. n .. ")", n > 150 and #without == 0, table.concat(without, " "))
+  check("presque tous chiffrés", proc < n * 0.2, proc)
+  -- Valeurs tirées du client : les mêmes que celles déjà connues de l'addon
+  local bad = {}
+  for spell, t in pairs(ns.ENCHANT_EFFECTS) do
+    local ench = ns.EnchantBySpell(spell)
+    local ok, own = pcall(ns.EnchantStatsText, ns, ench)
+    local a, b = ench and ok and tostring(own), t:match("^[^|]*")
+    if a and a ~= "" then
+      local x, y, s1, s2 = {}, {}, 0, 0
+      for v in a:gmatch("%d+") do s1 = s1 + v end
+      for v in b:gmatch("%d+") do s2 = s2 + v end
+      if s1 ~= s2 then bad[#bad + 1] = spell .. " " .. a .. " / " .. b end
+    end
+    if not t:match("^[^|]+|[^|]+$") or t:find("$", 1, true) then bad[#bad + 1] = spell .. " " .. t end
+  end
+  check("effets du client et de l'addon d'accord, en deux langues", #bad == 0, table.concat(bad, " ; "))
+end
+
 -- Guilde : Orizine (en ligne) et Akkaross (hors ligne) ont l'enchantement
 local function member(who, class, recipes)
   CLOCK = CLOCK + 30
@@ -229,5 +258,19 @@ for _, t in ipairs({ "learn", "cost", "cd" }) do
 end
 ns:ShowHub("gear")
 check("autre page : la page Métiers est cachée", not shown(v))
+-- Titre de la page : le métier et son icône ; ailleurs, le titre reprend sa place
+ns:ShowHub("profs"); ns:_ShowRecipe(BRACER)
+check("titre : le métier et ce qui est montré, avec son icône", txt(hub.pageTitle):find("^Enchantement · ") ~= nil and shown(hub.lineIcon), txt(hub.pageTitle))
+ns:ShowHub("gear"); check("autre page : plus d'icône", not shown(hub.lineIcon))
+do
+  local old = e.name
+  for _, x in ipairs({ { "Ench. d'arme (Essai)", "Arme (Essai)" }, { "Enchantement d’arme (Essai)", "Arme (Essai)" }, { "Ench. de bottes (Essai)", "Bottes (Essai)" } }) do
+    e.name = x[1]; ns:ShowHub("profs"); ns:_ShowRecipe(BRACER)
+    local r = rowOf(BRACER)
+    check("nom court : " .. x[1] .. " → " .. x[2], r and txt(r.name) == x[2], r and txt(r.name))
+  end
+  e.name = old
+end
+
 if fails > 0 then print("ÉCHEC", fails) os.exit(1) end
 print("PAGE MÉTIERS OK")

@@ -2393,7 +2393,7 @@ local function build()
   f.profSel, f.talTab, f.fontPending, f.fontsReady = false, nil, false, false
   f.profTab, f.costOpen, f.profSrc = false, false, false -- métiers : onglet, coûts dépliés, source des recettes
   f.confortView = false -- page Confort (HubConfort.lua)
-  f.craftView, f.cbQuery = false, false -- page Métiers (HubMetiers.lua) : cadre, recherche
+  f.craftView, f.cbQuery, f.lineIcon = false, false, false -- page Métiers (HubMetiers.lua) : cadre, recherche, icône du titre
   f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes, f.gOpenT, f.gSpecAll, f.gRole = false, false, false, false, false, {}, false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
   f.ahVendor, f.board, f.ahSlot, f.ahType, f.bankGrid, f.gbTab, f.gbWho = false, false, false, false, false, 1, false
@@ -3690,7 +3690,7 @@ function ns:ShowHub(page)
   hub.toolLine:Show()
   if hub.talGrid then hub.talGrid:Hide() end
   if hub.instView then hub.instView:Hide() end
-  if hub.craftView then hub.craftView:Hide() end
+  if hub.craftView then hub.craftView:Hide(); ns._CraftTitle(false) end
   if hub.confortView then hub.confortView:Hide() end
   if slotMenu then slotMenu:Hide() end
   if ns._CloseChoiceMenu then ns._CloseChoiceMenu() end
