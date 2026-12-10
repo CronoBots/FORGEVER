@@ -1,0 +1,108 @@
+-- Habillage de la fenêtre de la guilde (demandé le 10/12/2026 : le menu horizontal seul faisait trop simple) : tour et
+-- menu foncés, page claire posée dessus, colonnes foncées, message du jour, ce qui se passe sous chaque entrée du menu.
+-- « Mon personnage » garde sa fenêtre et sa colonne de gauche.
+dofile("tools/test/wowmock.lua")
+MockFrame.SetPoint = function(self, ...) rawset(self, "_lastPoint", { ... }) end
+MockFrame.SetVertexColor = function(self, r, g, b, a) rawset(self, "_vc", { r, g, b, a or 1 }) end
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
+local MOTD = "|cffff0000Raid|r  dimanche, voir |Hitem:1|h[Potion]|h"
+C_GuildInfo = C_GuildInfo or {}
+C_GuildInfo.GetMOTD = function() return MOTD end
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local fails = 0
+local function check(label, ok, info)
+  print((ok and "OK     " or "ÉCHEC  ") .. label .. (info ~= nil and (" · " .. tostring(info)) or "")); if not ok then fails = fails + 1 end
+end
+local function clean(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local moving = false
+IsPlayerMoving = function() return moving end
+
+ns:ShowHub("g:overview")
+local hub = WFOHubFrame
+local d = hub.decor
+local function shown(shape) return shape.t[1]:IsShown() and true or false end
+local function alpha(shape) return shape.t[1]._vc[4] end
+local function lum(c) return c[1] + c[2] + c[3] end
+
+-- 1) Message du jour : texte simple, dans la bande de la page
+check("message du jour : sans couleur ni lien", clean(hub.pageSub._text) == "Message du jour   Raid dimanche, voir [Potion]" and hub.pageSub:IsShown(), clean(hub.pageSub._text))
+check("bande affichée avec lui", shown(d.band) and d.stripOn)
+MOTD = ""
+ns:ShowHub("g:overview")
+check("pas de message : pas de bande, la page commence en haut", not shown(d.band) and not hub.pageSub:IsShown())
+C_GuildInfo.GetMOTD = function() error("pas prêt") end
+ns:ShowHub("g:overview")
+check("message pas encore connu du jeu : la page s'affiche quand même", #hub.rows > 0 and not clean(hub.free._text):find("pas pu", 1, true))
+
+-- 2) Sous chaque entrée du menu : ce qui s'y passe
+local function info(k) return clean(hub.navButtons[k].info._text) end
+check("accueil : connectés", info("g:overview"):find("^%d+ en ligne$") ~= nil, info("g:overview"))
+check("membres : leur nombre", info("g:members"):find("^%d+ membres?$") ~= nil, info("g:members"))
+check("sorties : rien de prévu", info("g:events") == "Rien de prévu", info("g:events"))
+check("métiers et banque : toujours un texte", info("g:crafts") ~= "" and info("g:bank") ~= "", info("g:crafts") .. " / " .. info("g:bank"))
+check("roue des réglages : sans texte", info("settings") == "")
+local G = ns:GuildDB()
+G.events = G.events or {}
+G.events.loin = { raid = "BWL", date = time() + 5 * 86400, signups = {} }
+G.events.pres = { raid = "MC", date = time() + 2 * 86400, signups = {} }
+G.events.annule = { raid = "ZG", date = time() + 3600, cancel = true }
+ns:ShowHub("g:overview")
+check("gardé quelques secondes (rien n'est recompté à chaque clic)", info("g:events") == "Rien de prévu")
+local t0 = GetTime()
+GetTime = function() return t0 + 30 end
+ns:ShowHub("g:overview")
+check("sorties : la plus proche, sans les annulées", info("g:events"):find(date("%d/%m à %H:%M", time() + 2 * 86400), 1, true) ~= nil, info("g:events"))
+ns:GBank().contents["Banque de guilde"] = { items = {}, money = 12345678, t = time() }
+GetTime = function() return t0 + 60 end
+ns:ShowHub("g:overview")
+check("banque : son or", info("g:bank"):find("1235", 1, true) ~= nil, info("g:bank"))
+
+-- 3) Le relief : tour plus foncé que la page, colonne foncée seulement là où la page en a une
+local T = ns._Tones()
+check("du plus foncé au plus clair : tour, colonnes, page, bande", lum(T.deep) < lum(T.well) and lum(T.well) < lum(T.card) and lum(T.card) < lum(T.strip))
+check("plaques des lignes plus claires que leur fond", lum(T.row) > lum(T.card) and lum(T.row2) > lum(T.well))
+check("page posée sur le tour", shown(d.card.fill) and math.abs(lum(hub.frameBox.fill.t[1]._vc) - lum(T.deep)) < 0.001)
+for _, v in ipairs({ { "g:overview", true }, { "g:members", false }, { "g:crafts", true }, { "g:events", false }, { "settings", true }, { "g:classes", false }, { "g:cds", false } }) do
+  ns:ShowHub(v[1])
+  check("colonne foncée : " .. v[1], shown(d.wellBox.fill) == v[2] and d.wellOn == v[2])
+end
+ns:ShowHub("g:members")
+check("bande des onglets présente", shown(d.band))
+local b = hub.navButtons["g:members"]
+check("page ouverte : languette de la couleur de la bande, trait et losange", shown(b.bg) and b.gem:IsShown() and b.bar:IsShown() and math.abs(lum(b.bg.t[1]._vc) - lum(T.strip)) < 0.001)
+check("les autres : sans fond", not shown(hub.navButtons["g:bank"].bg) and not hub.navButtons["g:bank"].gem:IsShown())
+local row
+for _, r in ipairs(hub.rows) do if r:IsShown() and not r.isHead then row = r break end end
+check("chaque ligne sur sa plaque, sans filet", row ~= nil and shown(row.bg) and not row.sep:IsShown())
+
+-- 4) Chaque thème : mêmes écarts
+for _, k in ipairs(ns.SKIN_ORDER or { "polar", "night", "gold", "emerald", "dark" }) do
+  ns.db.skin = k
+  ns:ShowHub("g:overview")
+  local t = ns._Tones()
+  check("thème " .. k .. " : relief gardé", lum(t.deep) < lum(t.well) and lum(t.well) < lum(t.card) and lum(t.card) < lum(t.strip)
+    and math.abs(lum(d.card.fill.t[1]._vc) - lum(t.card)) < 0.001)
+end
+ns.db.skin = nil
+
+-- 5) En déplacement, la fenêtre est transparente : le décor s'efface (des fonds empilés la rendaient presque opaque)
+ns:ShowHub("g:overview")
+local m = rawget(hub, "moveFader")
+local function run(sec) for _ = 1, math.floor(sec * 20 + 0.5) do local u = m._scripts.OnUpdate; if not u then break end u(m, 0.05) end end
+moving = true; FireEvent("PLAYER_STARTED_MOVING"); run(1)
+check("en déplacement : décor effacé", alpha(d.card.fill) < 0.01 and alpha(d.wellBox.fill) < 0.01, alpha(d.card.fill))
+ns:ShowHub("g:crafts")
+check("page changée en déplacement : toujours effacé", alpha(d.card.fill) < 0.01)
+moving = false; FireEvent("PLAYER_STOPPED_MOVING"); run(1)
+check("à l'arrêt : décor plein", alpha(d.card.fill) == 1 and alpha(d.wellBox.fill) == 1)
+
+-- 6) « Mon personnage » : rien de tout cela
+ns:ShowHub("home")
+check("« Mon personnage » : sa fenêtre, sans décor", not shown(d.card.fill) and not shown(d.card.border) and not shown(d.band) and not shown(d.wellBox.fill)
+  and not d.wellMotif:IsShown() and hub.nav:IsShown())
+check("… et ses couleurs", math.abs(lum(hub.frameBox.fill.t[1]._vc) - lum(T.deep)) > 0.001)
+ns:ShowHub("g:overview")
+check("retour à la guilde : décor de nouveau là", shown(d.card.fill) and shown(d.wellBox.fill))
+
+if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("HABILLAGE DE LA GUILDE OK") end

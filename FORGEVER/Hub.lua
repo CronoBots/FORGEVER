@@ -288,9 +288,9 @@ end
 -- Rectangle aux coins arrondis, en pièces qui ne se recouvrent pas : la fenêtre devient transparente en déplacement,
 -- et deux fonds superposés s'y verraient plus foncés (ligne sombre signalée le 10/12/2026). square : coins laissés à
 -- angle droit ({ TOPRIGHT = true, … }) ; ri, bi : pixels laissés libres à droite et en bas, pour un liseré qui ne
--- recouvre pas le fond
-local function roundRect(owner, layer, sub, r, inset, square, ri, bi)
-  inset, square, ri, bi = inset or 0, square or {}, ri or 0, bi or 0
+-- recouvre pas le fond ; on : cadre dont il prend la place (sinon son propriétaire)
+local function roundRect(owner, layer, sub, r, inset, square, ri, bi, on)
+  inset, square, ri, bi, on = inset or 0, square or {}, ri or 0, bi or 0, on or owner
   local o = { t = {} }
   local function tex(file)
     local t = owner:CreateTexture(nil, layer, nil, sub)
@@ -304,22 +304,23 @@ local function roundRect(owner, layer, sub, r, inset, square, ri, bi)
     local t = tex(sq and WHITE or (MEDIA .. "circle"))
     if not sq then t:SetTexCoord(c[2], c[3], c[4], c[5]) end
     t:SetSize(r, r)
-    t:SetPoint(c[1], owner, c[1], c[6] * inset - (c[6] < 0 and ri or 0), c[7] * inset + (c[7] > 0 and bi or 0))
+    t:SetPoint(c[1], on, c[1], c[6] * inset - (c[6] < 0 and ri or 0), c[7] * inset + (c[7] > 0 and bi or 0))
   end
   local mid = tex(WHITE)
-  mid:SetPoint("TOPLEFT", owner, "TOPLEFT", inset + r, -inset); mid:SetPoint("BOTTOMRIGHT", owner, "BOTTOMRIGHT", -inset - r - ri, inset + bi)
+  mid:SetPoint("TOPLEFT", on, "TOPLEFT", inset + r, -inset); mid:SetPoint("BOTTOMRIGHT", on, "BOTTOMRIGHT", -inset - r - ri, inset + bi)
   local left = tex(WHITE)
-  left:SetPoint("TOPLEFT", owner, "TOPLEFT", inset, -inset - r); left:SetPoint("BOTTOMRIGHT", owner, "BOTTOMLEFT", inset + r, inset + r + bi)
+  left:SetPoint("TOPLEFT", on, "TOPLEFT", inset, -inset - r); left:SetPoint("BOTTOMRIGHT", on, "BOTTOMLEFT", inset + r, inset + r + bi)
   local right = tex(WHITE)
-  right:SetPoint("TOPRIGHT", owner, "TOPRIGHT", -inset - ri, -inset - r)
-  right:SetPoint("BOTTOMLEFT", owner, "BOTTOMRIGHT", -inset - r - ri, inset + r + bi)
+  right:SetPoint("TOPRIGHT", on, "TOPRIGHT", -inset - ri, -inset - r)
+  right:SetPoint("BOTTOMLEFT", on, "BOTTOMRIGHT", -inset - r - ri, inset + r + bi)
   function o:SetColor(cr, cg, cb, ca) for _, t in ipairs(self.t) do t:SetVertexColor(cr, cg, cb, ca or 1) end end
   function o:SetShown(v) for _, t in ipairs(self.t) do if v then t:Show() else t:Hide() end end end
   return o
 end
--- Cadre arrondi : bordure d'un pixel + fond
-local function box(owner, layer, r)
-  local b = { border = roundRect(owner, layer, 0, r), fill = roundRect(owner, layer, 1, r - 1, 1) }
+-- Cadre arrondi : bordure d'un pixel + fond (on : cadre dont il prend la place ; sub : sous-couche de la bordure)
+local function box(owner, layer, r, on, sub)
+  sub = sub or 0
+  local b = { border = roundRect(owner, layer, sub, r, 0, nil, 0, 0, on), fill = roundRect(owner, layer, sub + 1, r - 1, 1, nil, 0, 0, on) }
   function b:SetColors(fill, border, fa)
     self.fill:SetShown(true)
     self.fill:SetColor(fill[1], fill[2], fill[3], fa or 1)
@@ -336,6 +337,25 @@ local function fade(owner, layer, sub, dir)
   elseif dir == "up" then t:SetTexCoord(1, 0, 0, 0, 1, 1, 0, 1)
   elseif dir == "left" then t:SetTexCoord(1, 0, 0, 1) end
   return t
+end
+-- Treillis discret des zones foncées (Media\motif, 128 × 128, répété sans raccord)
+function ns._Motif(owner, layer, sub)
+  local t = owner:CreateTexture(nil, layer, nil, sub)
+  t:SetTexture(MEDIA .. "motif", "REPEAT", "REPEAT")
+  function t:Tile(w, h) if ns.isNum(w) and ns.isNum(h) and w > 0 and h > 0 then self:SetTexCoord(0, w / 96, 0, h / 96) end end
+  return t
+end
+-- Tons de la fenêtre de la guilde, tirés du thème, du plus foncé au plus clair : le tour et le menu (deep), les
+-- colonnes et les tuiles (well), la page (card), les lignes (row), la bande des onglets (strip)
+function ns._Tones()
+  local s = skin()
+  if not s.tones then
+    local function mix(a, b, k, m) local t = {} for i = 1, 3 do t[i] = (a[i] + (b[i] - a[i]) * k) * (m or 1) end return t end
+    s.tones = { deep = mix(s.side, s.side, 0, 0.64), well = mix(s.side, s.side, 0, 0.88), card = mix(s.bg, s.panel, 0.5), strip = mix(s.panel, s.hover, 0.4) }
+    -- plaques des lignes de liste : sur la page, et sur une colonne foncée
+    s.tones.row, s.tones.row2 = mix(s.tones.card, s.hover, 0.5), mix(s.tones.well, s.tones.card, 0.95)
+  end
+  return s.tones
 end
 -- Ombre portée douce autour de la fenêtre (9 morceaux de Media\shadow)
 local function shadow(owner)
@@ -968,7 +988,11 @@ local function paintRow(r)
   local s, a = skin(), accent()
   if r.isHead then r.bg:SetShown(false); r.sel:Hide(); return end
   local sel = r.data and hub.selKey and rowKey(r.data) == hub.selKey
-  if sel or r.hover then r.bg:SetColor(rgb(s.hover, sel and 1 or 0.7)); r.bg:SetShown(true) else r.bg:SetShown(false) end
+  -- Côté guilde : chaque ligne sur sa plaque
+  if hub.layoutGuild == true then
+    local t = ns._Tones()
+    r.bg:SetColor(rgb((sel or r.hover) and s.hover or (r.data and r.data.col == 2) and t.row2 or t.row)); r.bg:SetShown(true)
+  elseif sel or r.hover then r.bg:SetColor(rgb(s.hover, sel and 1 or 0.7)); r.bg:SetShown(true) else r.bg:SetShown(false) end
   r.sel:SetVertexColor(rgb(a))
   if sel then r.sel:Show() else r.sel:Hide() end
 end
@@ -1128,8 +1152,10 @@ local function makeRow(parent)
   r.dotRing:SetPoint("CENTER", r.iconBorder, "BOTTOMRIGHT", -2, 2); r.dotRing:SetVertexColor(0, 0, 0, 0.9); r.dotRing:Hide()
   r.dot = r:CreateTexture(nil, "OVERLAY", nil, 2); r.dot:SetTexture("Interface\\COMMON\\Indicator-Green"); r.dot:SetSize(13, 13)
   r.dot:SetPoint("CENTER", r.dotRing, "CENTER"); r.dot:Hide()
-  -- Titre de section
-  r.head = text(r, "GameFontNormal", 11, "bold"); r.head:SetPoint("BOTTOMLEFT", 6, 7)
+  -- Titre de section : losange et nom de la couleur du thème, sur une lueur qui s'efface vers la droite
+  r.headBg = fade(r, "BACKGROUND", 0, "right"); r.headBg:SetPoint("TOPLEFT", 2, -3); r.headBg:SetPoint("BOTTOMRIGHT", r, "BOTTOM", 60, 0); r.headBg:Hide()
+  r.gem = r:CreateTexture(nil, "ARTWORK"); r.gem:SetTexture(MEDIA .. "losange"); r.gem:SetSize(9, 9); r.gem:SetPoint("BOTTOMLEFT", 9, 8); r.gem:Hide()
+  r.head = text(r, "GameFontNormal", 12, "bold"); r.head:SetPoint("BOTTOMLEFT", 24, 6)
   r.headCount = text(r, "GameFontHighlightSmall", 11, "medium"); r.headCount:SetPoint("BOTTOMRIGHT", -10, 7); r.headCount:SetJustifyH("RIGHT")
   -- Interrupteur (réglages seulement : dessiné au premier usage, voir setSwitch)
   local sw = CreateFrame("Frame", nil, r)
@@ -1230,6 +1256,11 @@ local function fillRow(r, d)
   r.isHead = isHead
   for _, x in ipairs({ r.icon, r.iconBorder, r.iconHit, r.name, r.sub, r.right, r.right2 }) do if isHead then x:Hide() else x:Show() end end
   r.sep:SetVertexColor(rgb(s.border, isHead and 0.9 or 0.45))
+  if isHead then
+    local a = accent()
+    r.headBg:SetVertexColor(a[1], a[2], a[3], 0.11); r.gem:SetVertexColor(rgb(a)); r.sep:SetVertexColor(a[1], a[2], a[3], 0.4)
+  end
+  r.headBg:SetShown(isHead); r.gem:SetShown(isHead); r.sep:SetShown(isHead or hub.layoutGuild ~= true)
   if isHead then
     r.head:SetText(d.header); r.head:SetTextColor(rgb(accent())); r.head:Show()
     r.headCount:SetText(d.count and tostring(d.count) or ""); r.headCount:SetTextColor(rgb(s.muted)); r.headCount:Show()
@@ -2303,7 +2334,7 @@ local function buildNav(f, guildMenu)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(NAV_W - 16, h - 1); b:SetPoint("TOPLEFT", 8, y)
     b.navRowH, b.pinned = h, parent ~= inner
-    b.hover = false
+    b.hover, b.top, b.info = false, false, false
     b.bg = roundRect(b, "BACKGROUND", 0, 6); b.bg:SetShown(false)
     b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetTexture(WHITE); b.bar:SetWidth(3)
     b.bar:SetPoint("TOPLEFT", -8, -3); b.bar:SetPoint("BOTTOMLEFT", -8, 3); b.bar:Hide()
@@ -2370,9 +2401,10 @@ local function buildNav(f, guildMenu)
   if hub == f then applySkinNav() end
 end
 
--- Menu de la guilde : une barre sous la bannière. Chaque entrée : icône, nom, pastille ; un trait de la couleur du
--- thème sous celle de la page ouverte. Réglages : la roue, à droite.
-local TOPNAV_H = 42
+-- Menu de la guilde : une barre foncée sous la bannière. Chaque entrée : icône encadrée, nom, pastille, et dessous ce
+-- qui s'y passe maintenant (ns._GuildNavInfo). La page ouverte est une languette de la couleur de la page, posée
+-- dessus, avec un trait et un losange de la couleur du thème. Réglages : la roue, à droite.
+local TOPNAV_H, GUILD_HEAD = 52, 76
 function ns._BuildTopNav(f)
   local bar = f.topNav
   f.navGuild, f.navButtons, f.navSections, f.navSeps = true, {}, {}, {}
@@ -2383,16 +2415,24 @@ function ns._BuildTopNav(f)
       local b = bar.buttons[n[1]]
       if not b then
         b = CreateFrame("Button", nil, bar)
-        b:SetSize(n.pin and 40 or 120, TOPNAV_H - 1)
-        b.top, b.pinned, b.key, b.hover, b.desc, b.navRowH = true, n.pin or false, n[1], false, false, TOPNAV_H - 1
-        b.bg = roundRect(b, "BACKGROUND", 0, 6, 5); b.bg:SetShown(false)
+        local flatB = { BOTTOMLEFT = true, BOTTOMRIGHT = true }
+        b:SetSize(n.pin and 58 or 150, TOPNAV_H - 6)
+        b.top, b.pinned, b.key, b.hover, b.desc, b.navRowH = true, n.pin or false, n[1], false, false, TOPNAV_H - 6
+        -- Languette : ouverte en bas, elle recouvre le liseré de la page
+        b.edge = roundRect(b, "BACKGROUND", 0, 8, 0, flatB); b.bg = roundRect(b, "BACKGROUND", 1, 7, 1, flatB, 0, -2)
+        b.glow = b:CreateTexture(nil, "BORDER"); b.glow:SetTexture(MEDIA .. "glow"); b.glow:SetSize(84, 84)
         b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetTexture(WHITE); b.bar:SetHeight(2)
-        b.bar:SetPoint("BOTTOMLEFT", 10, 0); b.bar:SetPoint("BOTTOMRIGHT", -10, 0); b.bar:Hide()
-        b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(20, 20); b.icon:SetTexture(n[3]); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        if n.pin then b.icon:SetPoint("CENTER") else b.icon:SetPoint("LEFT", 16, 0) end
-        b.label = text(b, "GameFontHighlight", 14, "medium"); b.label:SetPoint("LEFT", b.icon, "RIGHT", 8, 0); b.label:SetText(n.pin and "" or n[2])
-        b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(22, 18); b.badge:SetPoint("RIGHT", -14, 0)
-        b.badge.box = roundRect(b.badge, "ARTWORK", 0, 9)
+        b.bar:SetPoint("TOPLEFT", 7, 0); b.bar:SetPoint("TOPRIGHT", -7, 0); b.bar:Hide()
+        b.gem = b:CreateTexture(nil, "ARTWORK", nil, 1); b.gem:SetTexture(MEDIA .. "losange"); b.gem:SetSize(13, 13); b.gem:SetPoint("CENTER", b, "TOP", 0, -1)
+        b.frame = b:CreateTexture(nil, "ARTWORK", nil, 1); b.frame:SetTexture(WHITE); b.frame:SetSize(30, 30)
+        if n.pin then b.frame:SetPoint("CENTER", 0, -1) else b.frame:SetPoint("LEFT", 14, -1) end
+        b.glow:SetPoint("CENTER", b.frame, "CENTER")
+        b.icon = b:CreateTexture(nil, "ARTWORK", nil, 2); b.icon:SetSize(28, 28); b.icon:SetTexture(n[3]); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        b.icon:SetPoint("CENTER", b.frame, "CENTER")
+        b.label = text(b, "GameFontHighlight", 14, "bold"); b.label:SetPoint("TOPLEFT", b.frame, "TOPRIGHT", 10, 1); b.label:SetText(n.pin and "" or n[2])
+        b.info = text(b, "GameFontHighlightSmall", 11); b.info:SetPoint("BOTTOMLEFT", b.frame, "BOTTOMRIGHT", 10, 0); b.info:SetText("")
+        b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(22, 16); b.badge:SetPoint("LEFT", b.label, "RIGHT", 7, 0)
+        b.badge.box = roundRect(b.badge, "ARTWORK", 0, 8)
         b.badge.text = text(b.badge, "GameFontHighlightSmall", 10, "bold"); b.badge.text:SetPoint("CENTER", 0, 0); b.badge.text:SetJustifyH("CENTER")
         b.badge:Hide()
         b:SetScript("OnClick", function() local t = ns._GuildTabsOf(n)[1]; ns:ShowHub(t and t[1] or n[1]) end)
@@ -2413,9 +2453,9 @@ function ns._BuildTopNav(f)
         bar.buttons[n[1]] = b
       end
       b:ClearAllPoints()
-      if n.pin then b:SetPoint("TOPRIGHT", -12, 0)
-      elseif prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0); prev = b
-      else b:SetPoint("TOPLEFT", 12, 0); prev = b end
+      if n.pin then b:SetPoint("BOTTOMRIGHT", -16, 0)
+      elseif prev then b:SetPoint("BOTTOMLEFT", prev, "BOTTOMRIGHT", 4, 0); prev = b
+      else b:SetPoint("BOTTOMLEFT", 16, 0); prev = b end
       ns.FitNavLabel(b, 0)
       b:Show()
       f.navButtons[n[1]] = b
@@ -2435,6 +2475,64 @@ function ns._VersionLabel(parent)
   vb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   return v, vb
 end
+-- Décor du côté de la guilde : le tour et le menu foncés, la page en carte claire posée dessus, la bande de ses onglets
+-- un ton au-dessus ; dans la page, une colonne foncée (ns._Well). Tout est peint sur la fenêtre, sous les pages.
+function ns._BuildDecor(f)
+  local p = CreateFrame("Frame", nil, f)
+  p:SetPoint("TOPLEFT", 8, -(GUILD_HEAD + TOPNAV_H + 1)); p:SetPoint("BOTTOMRIGHT", -8, 6)
+  local st = CreateFrame("Frame", nil, p)
+  st:SetPoint("TOPLEFT", 1, -1); st:SetPoint("TOPRIGHT", -1, -1); st:SetHeight(43)
+  local w = CreateFrame("Frame", nil, p); w:SetPoint("TOPLEFT"); w:SetSize(10, 10)
+  local d = { page = p, strip = st, well = w, stripOn = false, wellOn = false, k = 1 }
+  d.card = box(f, "BACKGROUND", 9, p, 2)
+  d.band = roundRect(f, "BACKGROUND", 4, 8, 0, { BOTTOMLEFT = true, BOTTOMRIGHT = true }, 0, 0, st)
+  d.line = f:CreateTexture(nil, "BACKGROUND", nil, 5); d.line:SetTexture(WHITE); d.line:SetHeight(1)
+  d.line:SetPoint("BOTTOMLEFT", st, "BOTTOMLEFT"); d.line:SetPoint("BOTTOMRIGHT", st, "BOTTOMRIGHT")
+  d.wellBox = box(f, "BACKGROUND", 8, w, 5)
+  d.wellMotif = ns._Motif(f, "BACKGROUND", 7); d.wellMotif:SetPoint("TOPLEFT", w, "TOPLEFT", 3, -3); d.wellMotif:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -3, 3)
+  f.decor = d
+end
+-- Couleurs du décor ; côté « Mon personnage » : rien. d.k (1 : pleine) : sa force ; la fenêtre transparente en
+-- déplacement l'efface, pour voir le jeu au travers (des fonds empilés la rendaient presque opaque)
+function ns._PaintDecor()
+  local d, s, a, g = hub.decor, skin(), accent(), hub.layoutGuild == true
+  local t = ns._Tones()
+  local k, well = d.k, g and d.wellOn
+  for _, x in ipairs({ { d.card.border, g, s.border }, { d.card.fill, g, t.card }, { d.band, g and d.stripOn, t.strip },
+                       { d.wellBox.border, well, s.border }, { d.wellBox.fill, well, t.well } }) do
+    x[1]:SetShown(x[2] and true or false)
+    if x[2] then x[1]:SetColor(rgb(x[3], k)) end
+  end
+  d.line:SetShown(g and d.stripOn); d.line:SetVertexColor(rgb(s.border, k))
+  d.wellMotif:SetShown(well); d.wellMotif:SetVertexColor(a[1], a[2], a[3], 0.045 * k)
+end
+-- Colonne foncée de la page, posée autour d'un cadre ; sans cadre : pas de colonne
+function ns._Well(rel, l, t, r, b)
+  local d = hub.decor
+  if rel and hub.layoutGuild ~= true then return end
+  d.wellOn = rel and true or false
+  if rel then
+    d.well:ClearAllPoints()
+    d.well:SetPoint("TOPLEFT", rel, "TOPLEFT", l, t); d.well:SetPoint("BOTTOMRIGHT", rel, "BOTTOMRIGHT", r, b)
+    d.wellMotif:Tile(d.well:GetWidth(), d.well:GetHeight())
+  end
+  ns._PaintDecor()
+end
+-- Entrée du menu de la guilde : languette claire pour la page ouverte, plus discrète au survol
+function ns._StyleTopButton(b, on)
+  local s, a, t = skin(), accent(), ns._Tones()
+  local lit = on or b.hover
+  if on then b.bg:SetColor(rgb(hub.decor.stripOn and t.strip or t.card)); b.edge:SetColor(rgb(s.border))
+  elseif b.hover then b.bg:SetColor(rgb(t.well)); b.edge:SetColor(rgb(s.border, 0.55)) end
+  b.bg:SetShown(lit); b.edge:SetShown(lit)
+  b.bar:SetVertexColor(rgb(a)); b.gem:SetVertexColor(rgb(a)); b.glow:SetVertexColor(a[1], a[2], a[3], on and 0.3 or 0.14)
+  b.bar:SetShown(on); b.gem:SetShown(on); b.glow:SetShown(lit)
+  b.frame:SetVertexColor(rgb(on and a or s.border))
+  b.icon:SetAlpha(lit and 1 or 0.82)
+  b.label:SetTextColor(rgb(on and a or s.text))
+  b.info:SetTextColor(rgb(lit and s.text or s.muted))
+  b.badge.box:SetColor(rgb(a)); b.badge.text:SetTextColor(0.1, 0.08, 0.04)
+end
 -- Disposition de la fenêtre. « Mon personnage » : menu à gauche, titre, sous-titre, barre d'outils. Guilde : menu sous
 -- la bannière et page sur toute la largeur ; les onglets à gauche et les outils à droite sur une même ligne, le
 -- sous-titre dessous. BODY_W (largeur de la page) et LIST_TOP (haut des listes) suivent.
@@ -2444,15 +2542,20 @@ function ns._SideLayout(f, guild)
   BODY_W = guild and (W - 2 * PAD) or (W - NAV_W - 2 * PAD)
   LIST_TOP = guild and -60 or -100
   if guild then f.nav:Hide(); f.topNav:Show() else f.topNav:Hide(); f.nav:Show() end
+  f.header:SetHeight(guild and GUILD_HEAD or HEADER_H)
   f.body:ClearAllPoints()
-  f.body:SetPoint("TOPLEFT", guild and PAD or (NAV_W + PAD), -(HEADER_H + (guild and TOPNAV_H + 14 or 16)))
-  f.body:SetPoint("BOTTOMRIGHT", -PAD, 14)
+  f.body:SetPoint("TOPLEFT", guild and PAD or (NAV_W + PAD), -(guild and GUILD_HEAD + TOPNAV_H + 9 or HEADER_H + 16))
+  f.body:SetPoint("BOTTOMRIGHT", -PAD, guild and 17 or 14)
   f.pageTitle:ClearAllPoints(); f.pageTitle:SetPoint("TOPLEFT", 0, guild and -2 or 0)
-  f.pageSub:ClearAllPoints(); f.pageSub:SetPoint("TOPLEFT", guild and 2 or 0, guild and -38 or -31); f.pageSub:SetPoint("RIGHT", f.body, "RIGHT", 0, 0)
+  f.pageSub:ClearAllPoints(); f.pageSub:SetPoint("TOPLEFT", guild and 2 or 0, guild and -41 or -31); f.pageSub:SetPoint("RIGHT", f.body, "RIGHT", 0, 0)
   f.pageTitle:Show(); f.pageSub:Show()
   f.toolbar:ClearAllPoints()
   f.toolbar:SetPoint("TOPLEFT", 0, -55); f.toolbar:SetPoint("TOPRIGHT", 0, -55)
   f.free:SetWidth(BODY_W - 40)
+  if f.bar then
+    f.bar:ClearAllPoints()
+    f.bar:SetPoint("TOPLEFT", f.scroll, "TOPRIGHT", guild and -2 or 6, -16); f.bar:SetPoint("BOTTOMLEFT", f.scroll, "BOTTOMRIGHT", guild and -2 or 6, 16)
+  end
 end
 
 -- Fenêtre transparente quand ton personnage se déplace (demandé le 10/12/2026), pour suivre le jeu derrière : à pied,
@@ -2474,13 +2577,17 @@ local function setupMoveFade(f)
     local want, cur = moveAlpha(f), f.moveA or 1
     local d = (tonumber(elapsed) or 0) * FADE_SPEED
     if cur < want then cur = math.min(want, cur + d) elseif cur > want then cur = math.max(want, cur - d) end
-    if cur ~= f.moveA then f.moveA = cur; f:SetAlpha(cur) end
+    if cur ~= f.moveA then
+      f.moveA = cur; f:SetAlpha(cur)
+      f.decor.k = math.max(0, (cur - MOVE_ALPHA) / (1 - MOVE_ALPHA))
+      if hub and f.layoutGuild == true then ns._PaintDecor() end
+    end
     if cur == 1 and not moving() then self:SetScript("OnUpdate", nil) end
   end
   m:SetScript("OnEvent", function(self) self:SetScript("OnUpdate", step) end)
   m:RegisterEvent("PLAYER_STARTED_MOVING"); m:RegisterEvent("PLAYER_STOPPED_MOVING")
   f:HookScript("OnShow", function() m:SetScript("OnUpdate", step) end)
-  f:HookScript("OnHide", function() f.moveA = 1; f:SetAlpha(1); m:SetScript("OnUpdate", nil) end)
+  f:HookScript("OnHide", function() f.moveA = 1; if f.decor then f.decor.k = 1 end; f:SetAlpha(1); m:SetScript("OnUpdate", nil) end)
   f.moveA, f.moveFader = 1, m
 end
 
@@ -2528,6 +2635,7 @@ local function build()
   f.gFilter, f.gSort, f.gMember, f.gMaxOnly = false, "ilvl", false, false -- guilde : filtre, tri, fiche ouverte
   shadow(f)
   f.frameBox = box(f, "BACKGROUND", 10)
+  ns._BuildDecor(f)
 
   -- Bannière : ciel étoilé, médaillon, nom, recherche et boutons
   local hd = CreateFrame("Frame", nil, f)
@@ -2546,7 +2654,10 @@ local function build()
   hd.art:SetPoint("TOPLEFT", 0, 0); hd.art:SetPoint("BOTTOMRIGHT", 0, 0)
   hd.art:SetTexCoord(0, 1, 0, HEADER_H / ((W - 2) * 128 / 1024))
   hd.fadeL = fade(hd, "BACKGROUND", 4, "right"); hd.fadeL:SetPoint("TOPLEFT"); hd.fadeL:SetPoint("BOTTOMLEFT"); hd.fadeL:SetWidth(440)
-  hd.fadeB = fade(hd, "BACKGROUND", 5, "up"); hd.fadeB:SetPoint("BOTTOMLEFT"); hd.fadeB:SetPoint("BOTTOMRIGHT"); hd.fadeB:SetHeight(28)
+  -- Côté guilde : une lueur de la couleur de son tabard, et son emblème en filigrane
+  hd.tint = fade(hd, "BACKGROUND", 5, "right"); hd.tint:SetPoint("TOPLEFT", 8, 0); hd.tint:SetPoint("BOTTOMLEFT", 8, 1); hd.tint:SetWidth(560)
+  hd.ghost = hd:CreateTexture(nil, "BACKGROUND", nil, 6); hd.ghost:SetSize(126, 75); hd.ghost:SetPoint("CENTER", hd, "LEFT", 440, 0); hd.ghost:Hide()
+  hd.fadeB = fade(hd, "BACKGROUND", 7, "up"); hd.fadeB:SetPoint("BOTTOMLEFT"); hd.fadeB:SetPoint("BOTTOMRIGHT"); hd.fadeB:SetHeight(28)
   hd.line = hd:CreateTexture(nil, "ARTWORK"); hd.line:SetTexture(WHITE); hd.line:SetHeight(1)
   hd.line:SetPoint("BOTTOMLEFT", 0, 0); hd.line:SetPoint("BOTTOMRIGHT", 0, 0)
   hd.glow = hd:CreateTexture(nil, "ARTWORK", nil, 0); hd.glow:SetTexture(MEDIA .. "glow"); hd.glow:SetSize(120, 120); hd.glow:SetPoint("CENTER", hd, "LEFT", 48, 0)
@@ -2692,11 +2803,12 @@ local function build()
   f.navListFrame, f.navGuild = false, false
   -- Menu de la guilde : barre sous la bannière, sur toute la largeur (cachée du côté « Mon personnage »)
   local top = CreateFrame("Frame", nil, f)
-  top:SetPoint("TOPLEFT", 1, -HEADER_H - 1); top:SetPoint("TOPRIGHT", -1, -HEADER_H - 1); top:SetHeight(TOPNAV_H)
-  top.bg = top:CreateTexture(nil, "BACKGROUND"); top.bg:SetTexture(WHITE); top.bg:SetPoint("TOPLEFT"); top.bg:SetPoint("BOTTOMRIGHT", 0, 1)
-  top.edge = top:CreateTexture(nil, "BACKGROUND"); top.edge:SetTexture(WHITE); top.edge:SetHeight(1); top.edge:SetPoint("BOTTOMLEFT"); top.edge:SetPoint("BOTTOMRIGHT")
+  top:SetPoint("TOPLEFT", 1, -GUILD_HEAD - 1); top:SetPoint("TOPRIGHT", -1, -GUILD_HEAD - 1); top:SetHeight(TOPNAV_H)
+  top.motif = ns._Motif(top, "BACKGROUND", 0); top.motif:SetAllPoints(top); top.motif:Tile(W - 2, TOPNAV_H)
+  -- (la bannière fait de l'ombre sur le menu)
+  top.shade = fade(top, "BACKGROUND", 1, "down"); top.shade:SetPoint("TOPLEFT"); top.shade:SetPoint("TOPRIGHT"); top.shade:SetHeight(12)
   top.buttons = {}
-  top.version = ns._VersionLabel(top); top.version:SetPoint("RIGHT", -58, 0)
+  top.version = ns._VersionLabel(top); top.version:SetPoint("RIGHT", -84, -4)
   top:Hide()
   f.topNav = top
   f.layoutGuild = false -- côté dont la disposition est en place (ns._SideLayout)
@@ -2733,7 +2845,10 @@ local function build()
     local c = CreateFrame("Frame", nil, body)
     c:SetSize((BODY_W - 36) / 4, 76)
     c.box = box(c, "BACKGROUND", 8)
-    c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(26, 26); c.icon:SetPoint("TOPRIGHT", -12, -12); c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    c.glow = c:CreateTexture(nil, "BORDER"); c.glow:SetTexture(MEDIA .. "glow"); c.glow:SetSize(100, 74)
+    c.glow:SetPoint("TOPRIGHT", -1, -1); c.glow:SetTexCoord(0, 0.72, 0.25, 0.78)
+    c.iconBorder = c:CreateTexture(nil, "ARTWORK", nil, 0); c.iconBorder:SetTexture(WHITE); c.iconBorder:SetSize(34, 34); c.iconBorder:SetPoint("TOPRIGHT", -13, -12)
+    c.icon = c:CreateTexture(nil, "ARTWORK", nil, 1); c.icon:SetSize(32, 32); c.icon:SetPoint("CENTER", c.iconBorder, "CENTER"); c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     c.value = text(c, "GameFontNormalHuge", 24, "bold"); c.value:SetPoint("TOPLEFT", 14, -11)
     c.label = text(c, "GameFontHighlightSmall", 11); c.label:SetPoint("BOTTOMLEFT", 14, 12); c.label:SetPoint("RIGHT", c, "RIGHT", -10, 0)
     c.label:SetWordWrap(false)
@@ -2747,9 +2862,10 @@ local function build()
   local content = CreateFrame("Frame", nil, sf)
   content:SetSize(BODY_W - 20, 10)
   sf:SetScrollChild(content)
-  f.scroll, f.content, f.rows = sf, content, {}
+  f.scroll, f.content, f.rows, f.bar = sf, content, {}, false
   local bar = (type(sf.ScrollBar) == "table" and sf.ScrollBar) or _G["WFOHubScrollScrollBar"]
   if type(bar) == "table" then
+    f.bar = bar
     local bname = bar.GetName and bar:GetName()
     for _, k in ipairs({ "ScrollUpButton", "ScrollDownButton" }) do
       local btn = (type(bar[k]) == "table" and bar[k]) or (bname and _G[bname .. k])
@@ -2791,8 +2907,9 @@ function ns.StyleNavButton(b)
   local s, a = skin(), accent()
   local on = hub.page == b.key or (not hub.navGuild and PAGE_GROUP[hub.page] == b.key)
   if hub.page == "guild" and hub.navGuild then local n = ns._GuildEntry(ns._GuildPageKey()); on = n ~= nil and n[1] == b.key end
+  if b.top then return ns._StyleTopButton(b, on) end
   if b.desc then b.desc:SetTextColor(rgb(s.muted)); b.desc:SetAlpha((on or b.hover) and 1 or 0.8) end
-  if on and not b.top then b.bg:SetColor(rgb(s.hover)); b.bg:SetShown(true)
+  if on then b.bg:SetColor(rgb(s.hover)); b.bg:SetShown(true)
   elseif b.hover then b.bg:SetColor(rgb(s.hover, 0.55)); b.bg:SetShown(true)
   else b.bg:SetShown(false) end
   b.bar:SetVertexColor(rgb(a))
@@ -2826,18 +2943,30 @@ function ns._UpdateBrand()
     local ok, t = pcall(C_GuildInfo.GetGuildTabardInfo, "player")
     if ok and type(t) == "table" then tab = t end
   end
+  local s2, a = skin(), accent()
+  hd.ghost:Hide(); hd.tint:SetShown(guildSide()); hd.tint:SetVertexColor(a[1], a[2], a[3], s2.flat and 0.10 or 0.16)
   if gname and hd.emblem then
     local okE = false
     if tab and tab.emblemFileID then
       okE = pcall(function()
-        hd.tabBg:SetVertexColor(tab.backgroundColor:GetRGB())
-        hd.emblem:SetTexture(tab.emblemFileID); hd.emblem:SetTexCoord(0, 1, 0, 1)
-        hd.emblem:SetVertexColor(tab.emblemColor:GetRGB())
+        -- Emblème entier : la grande planche du jeu (16 par ligne), comme SetLargeGuildTabardTextures de Blizzard ; le
+        -- fichier emblemFileID n'en est qu'une moitié, il ne sert que sans numéro d'emblème
+        local n = tonumber(tab.emblemStyle)
+        local sheet = n and n >= 0
+        local x, y, z = sheet and (n % 16) / 16 or 0, sheet and math.floor(n / 16) / 16 or 0, sheet and 1 / 16 or 1
+        local file = sheet and "Interface\\GuildFrame\\GuildEmblemsLG_01" or tab.emblemFileID
+        local r, g, b = tab.backgroundColor:GetRGB()
+        hd.tabBg:SetVertexColor(r, g, b); hd.tint:SetVertexColor(r, g, b, 0.42)
+        r, g, b = tab.emblemColor:GetRGB()
+        hd.emblem:SetTexture(file); hd.emblem:SetTexCoord(x, x + z, y, y + z); hd.emblem:SetVertexColor(r, g, b)
+        hd.emblem:SetSize(sheet and 30 or 32, sheet and 34 or 32)
+        hd.ghost:SetTexture(file); hd.ghost:SetTexCoord(x, x + z, y + z * 0.24, y + z * 0.76); hd.ghost:SetVertexColor(r, g, b, 0.14); hd.ghost:Show()
       end)
     end
     if not okE then
       hd.tabBg:SetVertexColor(0.2245, 0.2088, 0.1794)
       hd.emblem:SetTexture("Interface\\Icons\\INV_Shirt_GuildTabard_01"); hd.emblem:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      hd.emblem:SetSize(32, 32)
       hd.emblem:SetVertexColor(1, 1, 1)
     end
     hd.medal:Show(); hd.tabBg:Show(); hd.emblem:Show(); hd.logo:Hide()
@@ -2847,11 +2976,13 @@ function ns._UpdateBrand()
 end
 local function applySkin()
   local s, a = skin(), accent()
-  hub.frameBox:SetColors(s.bg, s.border)
+  local guild = hub.layoutGuild == true
+  hub.frameBox:SetColors(guild and ns._Tones().deep or s.bg, s.border)
+  ns._PaintDecor()
   local hd = hub.header
   hd.base:SetColor(rgb(s.header))
   hd.art:SetVertexColor(s.art[1], s.art[2], s.art[3], s.artA)
-  hd.fadeL:SetVertexColor(rgb(s.header)); hd.fadeB:SetVertexColor(rgb(s.bg))
+  hd.fadeL:SetVertexColor(rgb(s.header)); hd.fadeB:SetVertexColor(rgb(guild and ns._Tones().deep or s.bg))
   hd.line:SetVertexColor(a[1], a[2], a[3], 0.3)
   hd.glow:SetVertexColor(a[1], a[2], a[3], s.flat and 0 or 0.22)
   if s.flat then hd.line:SetVertexColor(rgb(s.border)) end
@@ -2865,17 +2996,17 @@ local function applySkin()
   local nav = hub.nav
   nav.bgRound:SetColor(rgb(s.side))
   nav.edge:SetVertexColor(rgb(s.border, 0.8))
-  hub.topNav.bg:SetVertexColor(rgb(s.side)); hub.topNav.edge:SetVertexColor(rgb(s.border, 0.8)); hub.topNav.version:SetTextColor(rgb(s.muted))
+  hub.topNav.motif:SetVertexColor(a[1], a[2], a[3], 0.07); hub.topNav.shade:SetVertexColor(0, 0, 0, 0.45); hub.topNav.version:SetTextColor(rgb(s.muted))
   for _, t in ipairs(hub.navSections) do t:SetTextColor(rgb(s.muted)) end
   for _, l in ipairs(hub.navSeps) do l:SetVertexColor(rgb(s.border, 0.8)) end
-  hub.groupTabs.box:SetColors(s.row, s.border)
+  hub.groupTabs.box:SetColors(guild and ns._Tones().deep or s.row, s.border)
   for _, b in ipairs(hub.groupTabs.buttons) do b:Restyle() end
   for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
   hub.version:SetTextColor(rgb(s.muted)); hub.versionPill:Set("Forever", a)
   hub.pageTitle:SetTextColor(rgb(s.text)); hub.pageSub:SetTextColor(rgb(s.muted))
   hub.toolLine:SetVertexColor(rgb(s.border, 0.8))
   for _, b in ipairs(hub.toolButtons) do b:Restyle() end
-  for _, c in ipairs(hub.cards) do c.box:SetColors(s.panel, s.border) end
+  for _, c in ipairs(hub.cards) do c.box:SetColors(hub.layoutGuild and ns._Tones().well or s.panel, s.border) end
   local p = hub.detail
   p.box:SetColors(s.panel, s.border)
   p.art:SetVertexColor(s.art[1], s.art[2], s.art[3], s.artA * 0.8)
@@ -2891,8 +3022,9 @@ function ns.FitNavLabel(b, badgeW)
   -- Menu horizontal : c'est le bouton qui s'ajuste à son nom et à sa pastille
   if b.top then
     if b.pinned then return end
-    local tw = b.label:GetStringWidth()
-    b:SetWidth(math.ceil(16 + 20 + 8 + ((ns.isNum(tw) and tw > 0) and tw or 70) + ((badgeW or 0) > 0 and (badgeW + 8) or 0) + 16))
+    local tw, iw = b.label:GetStringWidth(), b.info:GetStringWidth()
+    tw = ((ns.isNum(tw) and tw > 0) and tw or 70) + ((badgeW or 0) > 0 and (badgeW + 7) or 0)
+    b:SetWidth(math.max(150, math.ceil(14 + 30 + 10 + math.max(tw, (ns.isNum(iw) and iw > 0) and iw or 0) + 18)))
     return
   end
   local bw, iw = b:GetWidth(), b.icon:GetWidth()
@@ -2979,13 +3111,18 @@ local function updateBadges()
     local k = (g and key ~= "wish" and key ~= "g:shop" and hub.navButtons[g]) and g or key
     navCounts[k] = (navCounts[k] or 0) + c
   end
+  -- Sous chaque entrée du menu de la guilde : ce qui s'y passe maintenant
+  if hub.navGuild and ns._GuildNavInfo then
+    local okI, info = pcall(ns._GuildNavInfo)
+    for key, b in pairs(hub.navButtons) do if b.info and not b.pinned then b.info:SetText(okI and info[key] or "") end end
+  end
   for key, b in pairs(hub.navButtons) do
     local c = navCounts[key]
     local badgeW = 0
     if c then
       b.badge.text:SetText(""); b.badge.text:SetText(c > 99 and "99+" or tostring(c))
       local tw = b.badge.text:GetStringWidth()
-      badgeW = math.max(22, ((ns.isNum(tw) and tw > 0) and tw or 14) + 12)
+      badgeW = math.max(b.top and 20 or 22, ((ns.isNum(tw) and tw > 0) and tw or 14) + 12)
       b.badge:SetWidth(badgeW)
       b.badge:Show()
     else
@@ -3012,9 +3149,14 @@ local function drawGroupTabs()
   end
   hub.headW = 0
   if guild then
-    -- Accueil : ni titre ni sous-titre, la page commence tout en haut
+    -- Accueil : ni titre ni onglets ; dans la bande, le message du jour de la guilde (pas de message : pas de bande)
     local home = cur == "g:overview" and ns.GuildKey() ~= nil
-    hub.pageTitle:SetShown(#tabs < 2 and not home); hub.pageSub:SetShown(not home)
+    local msg = home and hub.pageSub:GetText() or ""
+    hub.pageTitle:SetShown(#tabs < 2 and not home); hub.pageSub:SetShown(not home or msg ~= "")
+    hub.pageSub:ClearAllPoints(); hub.pageSub:SetPoint("TOPLEFT", home and 4 or hub.subX or 2, home and -8 or -41); hub.pageSub:SetPoint("RIGHT", hub.body, "RIGHT", 0, 0)
+    hub.decor.stripOn = not home or msg ~= ""
+    ns._PaintDecor()
+    for _, b in pairs(hub.navButtons) do ns.StyleNavButton(b) end
   end
   if #tabs < 2 then
     gt:Hide(); hub.pageTitle:SetWidth(BODY_W)
@@ -3039,7 +3181,7 @@ local function drawGroupTabs()
   gt:SetWidth(x + 1)
   gt:ClearAllPoints()
   if guild then gt:SetPoint("TOPLEFT", 0, 0); hub.headW = x + 1 else gt:SetPoint("TOPRIGHT", 0, 1) end
-  gt.box:SetColors(s.row, s.border)
+  gt.box:SetColors(guild and ns._Tones().deep or s.row, s.border)
   gt:Show()
   -- Titre de la page : coupé avant les onglets, jamais dessous
   hub.pageTitle:SetWidth(math.max(140, BODY_W - x - 18))
@@ -3143,7 +3285,8 @@ end
 local function placeList(top)
   hub.scroll:ClearAllPoints()
   hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, top or LIST_TOP)
-  hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", hub.detailShown and -(DETAIL_W + DETAIL_GAP + 16) or -16, 0)
+  -- (côté guilde, la liste va jusqu'au bord : la barre de défilement est dans la marge de la page)
+  hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", hub.detailShown and -(DETAIL_W + DETAIL_GAP + 16) or (hub.layoutGuild and 0 or -16), 0)
 end
 
 local function showRows(list, emptyText)
@@ -3151,13 +3294,14 @@ local function showRows(list, emptyText)
   for _, r in ipairs(hub.rows) do r:Hide() end
   hub.free:SetText("")
   local width = hub.scroll:GetWidth()
-  if not (ns.isNum(width) and width > 0) then width = BODY_W - 16 - (hub.detailShown and (DETAIL_W + DETAIL_GAP) or 0) end
+  if not (ns.isNum(width) and width > 0) then width = BODY_W - (hub.layoutGuild and 0 or 16) - (hub.detailShown and (DETAIL_W + DETAIL_GAP) or 0) end
   content:SetWidth(width)
   -- « col = 2 » : la ligne va dans la colonne de droite (accueil et réglages de la guilde, sur toute la largeur)
   local two = false
   for _, d in ipairs(list) do if d.col == 2 then two = true break end end
-  local GAP = 28
+  local GAP = 24
   local w1 = two and math.floor((width - GAP) * 0.54) or width
+  if two then ns._Well(hub.scroll, w1 + 14, 6, 0, -5) end
   local y1, y2 = 0, 0
   hub.selData = false
   for i, d in ipairs(list) do
@@ -3168,7 +3312,7 @@ local function showRows(list, emptyText)
     r:SetHeight(h - 2)
     r:ClearAllPoints()
     r:SetPoint("TOPLEFT", right and w1 + GAP or 0, -(right and y2 or y1))
-    if two and not right then r:SetWidth(w1) else r:SetPoint("RIGHT", content, "RIGHT", 0, 0) end
+    if two and not right then r:SetWidth(w1) else r:SetPoint("RIGHT", content, "RIGHT", right and -10 or 0, 0) end
     fillRow(r, d)
     if hub.selKey and not d.header and rowKey(d) == hub.selKey then hub.selData = d end
     if right then y2 = y2 + h else y1 = y1 + h end
@@ -3209,8 +3353,8 @@ showTiles = function(tiles, top)
       c:SetPoint("TOPLEFT", hub.body, "TOPLEFT", (i - 1) * (cw + 12), top or LIST_TOP)
       c.value:SetText(""); c.value:SetText(t[1]); c.value:SetTextColor(rgb(t[5] or a))
       c.label:SetText(t[2]); c.label:SetTextColor(rgb(s.muted))
-      c.icon:SetTexture(t[3])
-      c.box:SetColors(s.panel, s.border)
+      c.icon:SetTexture(t[3]); c.iconBorder:SetVertexColor(rgb(s.border)); c.glow:SetVertexColor(a[1], a[2], a[3], 0.16)
+      c.box:SetColors(hub.layoutGuild and ns._Tones().well or s.panel, s.border)
       if t[4] then
         c.bar:SetWidth(math.max(2, math.min(1, t[4] / 100) * (cw - 16)))
         c.bar:SetVertexColor(rgb(a)); c.bar:Show()
@@ -3239,6 +3383,7 @@ PAGE_FUNCS.settings = function()
   hub.pageTitle:SetText(both and (onGuild and "Réglages · Guilde" or "Réglages · Mon personnage") or "Réglages")
   -- Côté guilde (page sur toute la largeur) : les pages du menu et l'aide dans la colonne de droite
   local col = onGuild and 2 or nil
+  if onGuild then placeList(LIST_TOP - 10) end -- (un peu d'air entre le sous-titre et la colonne)
   hub.pageSub:SetText(both and (onGuild
       and "Réglages de l'espace guilde. Ceux de ton personnage : clic droit sur le bouton « Mon personnage » de la minimap."
       or "Réglages de ton personnage. Ceux de la guilde : clic droit sur le bouton « Guilde » de la minimap.")
@@ -3872,6 +4017,8 @@ function ns:ShowHub(page)
   hub.detail:ClearAllPoints()
   hub.detail:SetPoint("TOPRIGHT", hub.body, "TOPRIGHT", 0, LIST_TOP); hub.detail:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
   hub.toolLine:SetShown(not wantGuild)
+  hub.subX = false
+  ns._Well(false)
   if hub.talGrid then hub.talGrid:Hide() end
   if hub.instView then hub.instView:Hide() end
   if hub.craftView then hub.craftView:Hide(); ns._CraftTitle(false) end

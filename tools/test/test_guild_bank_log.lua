@@ -149,6 +149,7 @@ print("  dernier mouvement :", g.recent[1]:GetText(), "/", g.recent[1].sub:GetTe
 -- (mouvement d'il y a une heure : « Hier » quand le test tourne juste après minuit)
 local sub = g.recent[1].sub:GetText()
 local recentDay = (sub:find("Aujourd'hui vers", 1, true) or sub:find("Hier vers", 1, true)) ~= nil
+check("derniers mouvements sur la colonne foncée de la page", hub.decor.wellOn == true)
 check("derniers mouvements à droite du quadrillage : quoi, puis qui et quand", recentDay and g.side ~= nil and g.more == false
   and sub:find("Thrallia", 1, true) ~= nil and sub:find("Réparation", 1, true) ~= nil)
 tab("Historique"):GetScript("OnClick")(tab("Historique"))

@@ -248,8 +248,7 @@ local function buildBankGrid(wide)
   if wide then
     local p = CreateFrame("Frame", nil, f)
     p:SetPoint("TOPLEFT", GB_W + 12 + GB_TAB + 18, 0); p:SetPoint("BOTTOMRIGHT", 0, 0)
-    p.box = box(p, "BACKGROUND", 8)
-    f.side = p
+    f.side = p -- (posé sur la colonne foncée de la page : ns._Well)
     f.recentTitle = text(p, "GameFontNormal", 13, "bold"); f.recentTitle:SetPoint("TOPLEFT", 12, -10); f.recentTitle:SetPoint("RIGHT", -12, 0)
     f.recentTitle:SetWordWrap(false)
     f.recent = {}
@@ -385,7 +384,7 @@ function showItemGrid(c, q, src)
     else l:SetText("") end
   end
   if f.more then f.more:SetShown(not src.noLog and #log > 0) end
-  if f.side then f.side.box:SetColors(s.panel, s.border) end
+  if f.side then ns._Well(f.side, 0, 0, 0, 0) end
   local sb = hub.searchBox
   if sb and sb.count then
     sb.count:SetText(q ~= "" and (hits == 0 and "aucun résultat" or (hits .. " résultat" .. (hits > 1 and "s" or ""))) or "")

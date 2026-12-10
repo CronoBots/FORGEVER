@@ -27,7 +27,14 @@ ns:ShowHub("guild")
 print("  en-tête :", hd.brand:GetText(), "|", hub.subtitle:GetText(), "| titre :", hub.pageTitle:GetText())
 check("nom de la guilde à la place de « Forever Guilde »", hd.brand:GetText():upper() == "LES FOREVER")
 check("tabard de la guilde affiché, logo de l'addon caché", hd.tabBg:IsShown() and hd.emblem:IsShown() and not hd.logo:IsShown())
-check("emblème du tabard : son fichier", rawget(hd.emblem, "_tex") == 132040)
+-- Emblème entier : planche du jeu (16 par ligne), case n° 12 ; le fichier emblemFileID n'en est qu'une moitié
+check("emblème du tabard : entier, dans la planche du jeu", tostring(rawget(hd.emblem, "_tex")):find("GuildEmblemsLG_01", 1, true) ~= nil
+  and tostring(rawget(hd.ghost, "_tex")):find("GuildEmblemsLG_01", 1, true) ~= nil and hd.ghost:IsShown())
+local full = C_GuildInfo.GetGuildTabardInfo
+C_GuildInfo.GetGuildTabardInfo = function(u) local t = full(u); t.emblemStyle = nil; return t end
+ns:ShowHub("guild")
+check("sans numéro d'emblème : le fichier donné par le jeu", rawget(hd.emblem, "_tex") == 132040)
+C_GuildInfo.GetGuildTabardInfo = full
 check("sous le nom : ton personnage et ton rang, sans répéter la guilde", hub.subtitle:GetText():find("Officier", 1, true) ~= nil
   and not hub.subtitle:GetText():find("Les Forever", 1, true))
 check("titre de la page : l'onglet actif (Membres)", hub.pageTitle:GetText() == "Membres")

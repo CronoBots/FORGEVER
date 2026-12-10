@@ -88,6 +88,50 @@ local function openSheet(name)
 end
 ns._GuildOpenSheet = openSheet -- (onglet « Carte » : HubGuildeMap.lua)
 
+-- Prochaine sortie (non annulée, encore affichée 6 h après son début)
+local function nextEvent()
+  local e1
+  for _, e in pairs((ns:GuildDB() or {}).events or {}) do
+    if not e.cancel and (e.date or 0) > time() - 6 * 3600 and (not e1 or e.date < e1.date) then e1 = e end
+  end
+  return e1
+end
+local function dayName(t) return ns.DAYS[(date("*t", t).wday + 5) % 7 + 1] end
+-- Sous chaque entrée du menu : ce qui s'y passe maintenant (gardé 5 s : chaque clic du menu repasse ici)
+local navInfo = { at = -100, v = {} }
+function ns._GuildNavInfo()
+  local now = GetTime()
+  if navInfo.guild == ns.GuildKey() and now - navInfo.at < 5 and now >= navInfo.at then return navInfo.v end
+  local v = {}
+  navInfo = { at = now, v = v, guild = ns.GuildKey() }
+  if not ns.GuildKey() then return v end
+  local memberOf, people, on, nP, nOn = {}, {}, {}, 0, 0
+  for _, p in ipairs(ns.GuildPlayers and ns:GuildPlayers() or {}) do for _, n in ipairs(p.chars) do memberOf[n] = p.main end end
+  for name, r in pairs(ns:GuildRoster()) do
+    local who = memberOf[name] or name
+    if not people[who] then people[who] = true; nP = nP + 1 end
+    if r.online and not on[who] then on[who] = true; nOn = nOn + 1 end
+  end
+  if nP > 0 then
+    v["g:overview"] = nOn .. " en ligne"
+    v["g:members"] = nP .. (nP > 1 and " membres" or " membre")
+  end
+  local e = nextEvent()
+  v["g:events"] = e and (dayName(e.date) .. " " .. date("%d/%m à %H:%M", e.date)) or "Rien de prévu"
+  local seen, n = {}, 0
+  for _, t in pairs(ns:ProfessionMembers()) do
+    for _, m in ipairs(t) do
+      local who = memberOf[m.name] or m.name
+      if not seen[who] then seen[who] = true; n = n + 1 end
+    end
+  end
+  v["g:crafts"] = n > 0 and (n .. (n > 1 and " artisans" or " artisan")) or "Toutes les recettes"
+  local gold = 0
+  for _, c in pairs(ns:GBank().contents) do gold = math.max(gold, tonumber(c.money) or 0) end
+  v["g:bank"] = gold > 0 and ns.MoneyShort(gold) or "Objets et or"
+  return v
+end
+
 GUILD_TABS.overview = function()
   local roster = ns:GuildRoster()
   local members = ns:GuildMembers()
@@ -106,7 +150,14 @@ GUILD_TABS.overview = function()
     byRank[ri] = (byRank[ri] or 0) + 1
     rankNames[ri] = rankNames[ri] or r.rank
   end
-  hub.pageSub:SetText("")
+  -- Message du jour de la guilde, dans la bande en haut de la page
+  local okM, motd = pcall(C_GuildInfo and C_GuildInfo.GetMOTD or function() end)
+  motd = (okM and ns.isStr(motd)) and motd or ""
+  -- (sans couleurs, liens ni images : du texte simple, sur une ligne)
+  for _, p in ipairs({ "|c%x%x%x%x%x%x%x%x", "|cn[^:]*:", "|r", "|H.-|h", "|h", "|T.-|t", "|A.-|a", "|" }) do motd = motd:gsub(p, "") end
+  motd = motd:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+  hub.pageSub:SetText(motd ~= "" and ("|cffffd100Message du jour|r   " .. motd) or "")
+  local top = motd ~= "" and -48 or -4
   -- Un membre = une personne : son principal et ses rerolls (connus par les fiches de l'addon) comptent une fois,
   -- comme sur la page Membres ; un personnage sans l'addon compte pour un membre
   local memberOf = {}
@@ -132,21 +183,17 @@ GUILD_TABS.overview = function()
     { tostring(nOn), "Membres en ligne", "Interface\\Icons\\Spell_Holy_PrayerOfSpirit", pct(nOn), { 0.35, 1, 0.45 } },
     { tostring(n60), "Membres au niveau " .. maxLvl, "Interface\\Icons\\Achievement_Level_60", pct(n60) },
     { tostring(nAddon), nAddon > 1 and "Membres avec l'addon" or "Membre avec l'addon", "Interface\\Icons\\INV_Misc_Book_09", pct(nAddon) },
-  }, 0)
-  placeList(-88)
+  }, top)
+  placeList(top - 94)
   -- Prochaine sortie
   local d = ns:GuildDB()
-  local now, nextEv = time(), nil
-  for _, e in pairs(d.events or {}) do
-    if not e.cancel and (e.date or 0) > now - 6 * 3600 and (not nextEv or e.date < nextEv.date) then nextEv = e end
-  end
+  local nextEv = nextEvent()
   list[#list + 1] = { header = "Prochaine sortie" }
   if nextEv then
     local yes = 0
     for _, s2 in pairs(nextEv.signups or {}) do if type(s2) == "table" and s2.st == "Y" then yes = yes + 1 end end
     local mine = nextEv.signups and nextEv.signups[ns.GuildMe()]
-    local day = ns.DAYS[(date("*t", nextEv.date).wday + 5) % 7 + 1]
-    list[#list + 1] = { title = nextEv.raid .. " · " .. day .. " " .. date("%d/%m à %H:%M", nextEv.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+    list[#list + 1] = { title = nextEv.raid .. " · " .. dayName(nextEv.date) .. " " .. date("%d/%m à %H:%M", nextEv.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
       sub = string.format("%d présent%s%s", yes, yes > 1 and "s" or "", (nextEv.note and nextEv.note ~= "") and (" · " .. nextEv.note) or ""),
       right = mine and STATUS[mine.st] or "|cffffd100Pas inscrit|r", right2 = "clic : ouvrir les raids",
       onClick = function() ns:ShowHub("g:events") end }

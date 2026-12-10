@@ -42,7 +42,6 @@ local function buildMap()
   f.halo = f.pins:CreateTexture(nil, "BACKGROUND"); f.halo:SetTexture(MEDIA .. "circle"); f.halo:SetSize(30, 30); f.halo:Hide()
   local l = CreateFrame("Frame", nil, f); l:SetSize(SIDE_W, 10)
   l:SetPoint("TOPRIGHT", 0, 0); l:SetPoint("BOTTOMRIGHT", 0, 0)
-  l.box = box(l, "BACKGROUND", 8)
   l.head = text(l, "GameFontNormal", 13, "bold"); l.head:SetPoint("TOPLEFT", 12, -10)
   l.count = text(l, "GameFontHighlightSmall", 11, "medium"); l.count:SetPoint("TOPRIGHT", -12, -12)
   l.rows, l.off, l.data, l.dots = {}, 0, {}, {}
@@ -78,7 +77,7 @@ end
 -- Liste des connectés, toi d'abord ; ceux que la carte ne sait pas placer sont à la fin, estompés
 ns._GuildMapList = function(f)
   local l, s = f.list, skin()
-  l.box:SetColors(s.panel, s.border)
+  ns._Well(l, 0, 0, 0, 0) -- (sur la colonne foncée de la page)
   l.head:SetText("En ligne"); l.head:SetTextColor(rgb(accent()))
   l.count:SetText(tostring(#l.data)); l.count:SetTextColor(rgb(s.muted))
   l.off = math.max(0, math.min(l.off, #l.data - SIDE_N))

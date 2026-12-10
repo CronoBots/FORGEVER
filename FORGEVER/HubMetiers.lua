@@ -1074,7 +1074,7 @@ ns._DrawCraftList = function() if hub.craftView and hub.craftView.list:IsShown()
 local function buildView()
   local v = CreateFrame("Frame", nil, hub.body)
   v:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); v:SetSize(BODY_W, VIEW_H)
-  v.left = CreateFrame("Frame", nil, v); v.left:SetPoint("TOPLEFT", 0, 0); v.left:SetSize(LEFT_W, VIEW_H)
+  v.left = CreateFrame("Frame", nil, v); v.left:SetPoint("TOPLEFT", 0, side() == "guild" and 12 or 0); v.left:SetSize(LEFT_W, VIEW_H)
   v.nav = {}
   v.navSep = v.left:CreateTexture(nil, "ARTWORK"); v.navSep:SetTexture(WHITE); v.navSep:SetHeight(1)
   v.mid = CreateFrame("Frame", nil, v); v.mid:SetPoint("TOPLEFT", MID_X, 0); v.mid:SetSize(MID_W, VIEW_H)
@@ -1142,6 +1142,8 @@ local function view(parts)
   hub.craftView = hub.craftViews[k]
   local v = hub.craftView
   for _, k in ipairs({ "left", "mid", "right", "list" }) do if parts[k] then v[k]:Show() else v[k]:Hide() end end
+  -- Côté guilde : les métiers sur une colonne foncée de toute la hauteur, le sous-titre à sa droite
+  if parts.left and k == "guild" then ns._Well(v.left, -6, 6, 6, -17); hub.subX = MID_X + 2 end
   v:Show()
   return v
 end
