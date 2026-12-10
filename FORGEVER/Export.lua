@@ -49,45 +49,34 @@ function ns:ShowText(title, hintText, str)
   exportFrame.eb:HighlightText()
 end
 
--- Marchand ouvert : coût de chaque objet équipable (or, et monnaies : honneur, marques, sceaux…) et grade JcJ requis
--- (ligne « rang » de la bulle d'aide, rouge si pas encore atteint). Client français seulement (textes de la bulle).
--- Lu par l'addon (prix des marchands, Crafting.lua) ; la clé de sauvegarde garde son ancien nom « syncVendor ».
+-- Marchand ouvert : prix à l'unité de chaque objet vendu contre de l'or seulement (lu par VendorPrice, Crafting.lua).
+-- La clé de sauvegarde garde son ancien nom « syncVendor », et la valeur son format « prix~~ ».
 function ns:ScanMerchant()
-  if not (GetLocale and GetLocale() == "frFR") or not GetMerchantNumItems then return end
   local db = self.db or WFO_DB
-  if not db then return end
+  if not (db and GetMerchantNumItems) then return end
   db.syncVendor = db.syncVendor or {}
   local n = 0
   for i = 1, GetMerchantNumItems() or 0 do
     local link = GetMerchantItemLink and GetMerchantItemLink(i)
     local id = ns.isStr(link) and tonumber(link:match("item:(%d+)"))
-    local equip = id and select(9, (C_Item and C_Item.GetItemInfo or GetItemInfo)(id))
-    if id and ns.isStr(equip) and equip ~= "" then
+    if id then
       -- Forever : C_MerchantFrame.GetItemInfo (documentée, table) ; l'ancienne fonction globale en secours
-      local price
+      local price, lot
       if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
         local okI, info = pcall(C_MerchantFrame.GetItemInfo, i)
-        price = okI and type(info) == "table" and info.price or nil
+        if okI and type(info) == "table" then price, lot = info.price, info.stackCount end
       elseif GetMerchantItemInfo then
-        local okI, _, _, p = pcall(GetMerchantItemInfo, i)
-        price = okI and p or nil
+        local okI, _, _, p, q = pcall(GetMerchantItemInfo, i)
+        if okI then price, lot = p, q end
       end
-      local costs = {}
-      for j = 1, (GetMerchantItemCostInfo and GetMerchantItemCostInfo(i)) or 0 do
-        local _, value, clink, cname = GetMerchantItemCostItem(i, j)
-        local name = cname or (ns.isStr(clink) and clink:match("%[(.-)%]")) or "?"
-        costs[#costs + 1] = tostring(value or 0) .. ":" .. tostring(name):gsub("[%^~:/\"\\]", "")
+      -- Le prix affiché est celui du lot (5 fioles, 200 flèches…). Objet payé aussi en monnaies (honneur, marques…) :
+      -- pas noté, et un prix en or déjà connu ailleurs reste
+      price, lot = tonumber(price) or 0, math.max(1, tonumber(lot) or 1)
+      local costs = GetMerchantItemCostInfo and GetMerchantItemCostInfo(i) or 0
+      if price > 0 and costs == 0 then
+        db.syncVendor[id] = math.max(1, math.floor(price / lot + 0.5)) .. "~~"
+        n = n + 1
       end
-      local rank = ""
-      if C_TooltipInfo and C_TooltipInfo.GetMerchantItem then
-        local ok, info = pcall(C_TooltipInfo.GetMerchantItem, i)
-        for _, l in ipairs(ok and info and info.lines or {}) do
-          local t = l.leftText
-          if ns.isStr(t) and t:lower():find("rang") and not t:find("^%+") then rank = t:gsub("[%^~\"\\]", ""); break end
-        end
-      end
-      db.syncVendor[id] = tostring(tonumber(price) or 0) .. "~" .. table.concat(costs, "/") .. "~" .. rank
-      n = n + 1
     end
   end
   return n

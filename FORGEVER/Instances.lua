@@ -175,8 +175,10 @@ local index
 function ns:InstanceIndex()
   if index then return index end
   index = {}
-  for id in pairs(ns.ITEMS_DB or {}) do
-    local d = ns.DBItem(id)
+  for id, raw in pairs(ns.ITEMS_DB or {}) do
+    -- Tri sur la ligne brute (dernier champ : la source) : seuls les objets d'une instance sont lus et gardés en mémoire
+    local rz = type(raw) == "string" and tonumber(raw:match("|[dq]:(%d+)[^|]*$"))
+    local d = rz and (ns.INSTANCES[rz] or ns.INSTANCE_INFO[rz]) and ns.DBItem(id)
     if d and d.src ~= "" then
       local t, a, b = ns.ParseSource(d.src)
       local zid = tonumber(a)
@@ -206,6 +208,19 @@ function ns.IsRaidInstance(zid)
   return (ns.INSTANCES[zid] == 2) or (info and info[3] > 5) or false
 end
 
+-- Instance ouverte aujourd'hui ? Renvoie ouverte, date d'ouverture (si fermée) ; nil si l'index ne la connaît pas.
+-- Ne dépend que du jour : qui ne veut que l'ouverture n'a pas à calculer les gains (InstanceList)
+function ns:InstanceOpen(zid, today)
+  local z = self:InstanceIndex()[zid]
+  if not z then return nil end
+  today = today or ns.ContentToday()
+  local announced = ns.INSTANCE_OPEN[ns.WingParent(zid)]
+  local open
+  if announced then open = announced <= today
+  else open = z.open or (z.date ~= nil and z.date <= today) end
+  return open, (not open) and (announced or z.date) or nil
+end
+
 -- Liste des instances triée par niveau, avec l'état d'ouverture et le nombre d'améliorations pour le joueur
 function ns:InstanceList()
   local c = self._instList
@@ -214,9 +229,7 @@ function ns:InstanceList()
   local out = {}
   for zid, z in pairs(self:InstanceIndex()) do
     local info = ns.INSTANCE_INFO[zid] or { 60, 60, ns.INSTANCES[zid] == 2 and 40 or 5 }
-    local open = z.open or (z.date and z.date <= today)
-    local announced = ns.INSTANCE_OPEN[ns.WingParent(zid)]
-    if announced then open = announced <= today; z.date = announced end
+    local open, when = self:InstanceOpen(zid, today)
     local ups, best = 0, 0
     for _, id in ipairs(z.ids) do
       local d = ns.DBItem(id)
@@ -226,7 +239,7 @@ function ns:InstanceList()
       end
     end
     out[#out + 1] = { zid = zid, name = instName(zid), min = info[1], max = info[2], size = info[3],
-      raid = ns.IsRaidInstance(zid), open = open, date = (not open) and z.date or nil,
+      raid = ns.IsRaidInstance(zid), open = open, date = when,
       count = #z.ids, ups = ups, best = best }
   end
   table.sort(out, function(a, b)
@@ -300,15 +313,27 @@ function ns:_InstanceContent(zid)
   return groups
 end
 
+-- Objets à date d'ouverture : { [objet] = date }, repérés une fois sur les lignes brutes (14e champ) sans lire les autres
+local dated
+function ns.DatedItems()
+  if dated then return dated end
+  dated = {}
+  for id, raw in pairs(ns.ITEMS_DB or {}) do
+    local dt = type(raw) == "string" and raw:match("|(%d+%-%d+%-%d+)|[^|]*$")
+    if dt then dated[id] = dt end
+  end
+  return dated
+end
+
 -- Objets des prochaines mises à jour que la classe pourra porter au niveau 60, avec le gain pour la spé
 function ns:UpcomingItems()
   local c = self._upcoming
   local today = ns.ContentToday()
   if c and c.gen == self.valGen and c.day == today then return c.list end
   local list = {}
-  for id in pairs(ns.ITEMS_DB or {}) do
-    local d = ns.DBItem(id)
-    if d and d.date and d.date > today and d.loc and self:CanWear(d, 60) then
+  for id, dt in pairs(ns.DatedItems()) do
+    local d = dt > today and ns.DBItem(id)
+    if d and d.loc and self:CanWear(d, 60) then
       local diff, pct = self:UpgradeGain("wfo:" .. id)
       list[#list + 1] = { d = d, gain = diff or 0, pct = pct or 0 }
     end

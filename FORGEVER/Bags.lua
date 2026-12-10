@@ -59,6 +59,7 @@ local function bankTabs()
   end
   return tabs
 end
+ns.BankTabs = bankTabs -- (aussi pour « Dans ta banque », Extras.lua)
 
 -- Lecture de la banque (ouverte) : { [id] = quantité }, place libre, place totale, et le rangement case par case,
 -- onglet par onglet ({ name, icon, size, slots = { [case] = "id:quantité" } }, comme la banque de guilde)
@@ -208,7 +209,14 @@ function ns:InitBags()
     C_Timer.After(1, function() pending = false; pcall(ns.ScanInventory, ns) end)
   end
   -- La banque n'est lisible qu'ouverte : on ne la relit pas après sa fermeture (elle paraîtrait vide)
-  local bankOpen = false
+  local bankOpen, bankPending = false, false
+  local function readBankIfOpen() if bankOpen then pcall(ns.ScanBankInventory, ns) end end
+  -- Rangement en rafale : une seule lecture pour tous les changements d'un même instant
+  local function bankLater()
+    if bankPending then return end
+    bankPending = true
+    C_Timer.After(0.3, function() bankPending = false; readBankIfOpen() end)
+  end
   for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "PLAYER_EQUIPMENT_CHANGED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
     "PLAYERBANKSLOTS_CHANGED", "BANK_TABS_CHANGED" }) do pcall(f.RegisterEvent, f, ev) end
   f:SetScript("OnEvent", function(_, event)
@@ -216,8 +224,13 @@ function ns:InitBags()
     elseif event == "BANKFRAME_CLOSED" then bankOpen = false end
     if bankOpen and (event == "BANKFRAME_OPENED" or event:find("^PLAYERBANK") or event == "BANK_TABS_CHANGED" or event == "BAG_UPDATE_DELAYED") then
       -- (une seconde lecture : les onglets arrivent parfois un instant après l'ouverture)
-      C_Timer.After(0.3, function() if bankOpen then pcall(ns.ScanBankInventory, ns) end end)
-      if event == "BANKFRAME_OPENED" then C_Timer.After(1.5, function() if bankOpen then pcall(ns.ScanBankInventory, ns) end end) end
+      bankLater()
+      if event == "BANKFRAME_OPENED" then C_Timer.After(1.5, readBankIfOpen) end
+    end
+    -- Or seul : pas besoin de relire tous les sacs
+    if event == "PLAYER_MONEY" then
+      if ns.db and GetMoney then local r = ns:MyInventory(); r.money, r.t = GetMoney() or r.money, time() end
+      return
     end
     later()
   end)

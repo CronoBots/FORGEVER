@@ -8,12 +8,13 @@ local function isRed(c)
 end
 
 -- Texte rouge dans l'infobulle = objet inutilisable (niveau, armure, classe…).
--- Lire l'infobulle coûte cher : le résultat est gardé par lien jusqu'au prochain niveau.
+-- Lire l'infobulle coûte cher : « utilisable » est gardé par lien jusqu'au prochain niveau. « Inutilisable » n'est pas
+-- gardé : apprendre un maniement d'arme ou un métier peut le changer, sans événement du jeu (peu d'objets concernés).
 function ns:CanUseBagItem(bag, slot, link)
   self._usable = self._usable or {}
-  if link and self._usable[link] ~= nil then return self._usable[link] end
+  if link and self._usable[link] then return true end
   local ok = self:CanUseBagItemRaw(bag, slot)
-  if link then self._usable[link] = ok end
+  if link and ok then self._usable[link] = true end
   return ok
 end
 
@@ -392,8 +393,28 @@ function ns:BuildReport()
   return table.concat(lines, "\n"), res
 end
 
--- Équipe les améliorations liées (les objets « lié quand équipé » sont ignorés)
-function ns:EquipBest(quiet)
+-- Équipe les améliorations liées (les objets « lié quand équipé » sont ignorés).
+-- quiet : équipement automatique, sans clic du joueur. Rien n'est tenté tant qu'il tient quelque chose à la souris, qu'un
+-- sort attend une cible (prendre l'objet lancerait le sort dessus) ou que l'objet est bloqué par le serveur : nouvel essai
+-- une seconde plus tard, dix fois au plus (tries).
+local EQUIP_STEP, EQUIP_TRIES, POPUP_WAITS = 0.4, 10, 150
+local function spellWaiting() return SpellIsTargeting and SpellIsTargeting() and true or false end
+local function cursorBusy() return (GetCursorInfo and GetCursorInfo() ~= nil) or (CursorHasItem and CursorHasItem()) or false end
+-- Cet objet est-il encore accroché au curseur ?
+local function onCursor(link)
+  if not GetCursorInfo then return CursorHasItem and CursorHasItem() or false end
+  local kind, id = GetCursorInfo()
+  return kind == "item" and id == ns.GetItemID(link)
+end
+-- Objet de donjon lié mais encore échangeable : le jeu demande une confirmation, et garde l'objet au curseur jusqu'à la
+-- réponse (vider le curseur fermerait la question : Blizzard_Game/Camelot/EventImplementation.lua, HandleCursorChanged)
+local function confirmOpen()
+  return StaticPopup_Visible and (StaticPopup_Visible("EQUIP_BIND_TRADEABLE") or StaticPopup_Visible("EQUIP_BIND")) and true or false
+end
+local equipPass = 0
+function ns:EquipBest(quiet, tries)
+  equipPass = equipPass + 1
+  local pass = equipPass
   if InCombatLockdown() then if not quiet then ns.Print("Impossible en combat.") end return end
   local res = self:ComputeBestSet()
   local queue, skipped = {}, 0
@@ -410,26 +431,50 @@ function ns:EquipBest(quiet)
     return
   end
 
-  local i, done = 0, 0
+  local i, done, waits, held = 0, 0, 0, nil -- held : objet pris à l'étape d'avant
+  local function finish()
+    if quiet and done == 0 then return end
+    ns.Print(string.format("%d objet(s) équipé(s).%s", done,
+      skipped > 0 and (" " .. skipped .. " objet(s) « lié quand équipé » à mettre à la main.") or ""))
+    ns:InvalidateCaches("equip"); ns:InvalidateCaches("bags")
+    if ns.RefreshUI then ns:RefreshUI() end
+  end
   local function step()
+    -- Compté seulement s'il a quitté le curseur : sinon, confirmation en attente ou refusé par le jeu
+    if held and onCursor(held) then
+      if confirmOpen() then
+        waits = waits + 1
+        if waits > POPUP_WAITS then return finish() end
+        C_Timer.After(EQUIP_STEP, step)
+        return
+      end
+      ClearCursor()
+    elseif held then done = done + 1 end
+    held = nil
     i = i + 1
     local c = queue[i]
-    if not c then
-      ns.Print(string.format("%d objet(s) équipé(s).%s", done,
-        skipped > 0 and (" " .. skipped .. " objet(s) « lié quand équipé » à mettre à la main.") or ""))
-      ns:InvalidateCaches()
-      if ns.RefreshUI then ns:RefreshUI() end
-      return
-    end
+    if not c then return finish() end
     if InCombatLockdown() then ns.Print("Combat : équipement interrompu.") return end
     local info = C_Container.GetContainerItemInfo(c.bag, c.bagSlot)
     if info and info.hyperlink == c.link then
-      ClearCursor()
-      C_Container.PickupContainerItem(c.bag, c.bagSlot)
-      EquipCursorItem(c.target)
-      done = done + 1
+      local busy = spellWaiting() or info.isLocked or (quiet and cursorBusy())
+      if busy and quiet then
+        finish()
+        -- Tout est recalculé au nouvel essai (l'objet a pu bouger) ; un butin arrivé entre-temps relance déjà sa passe
+        if (tries or 0) < EQUIP_TRIES then
+          C_Timer.After(1, function()
+            if pass == equipPass and ns:Opt("autoEquip") then ns:EquipBest(true, (tries or 0) + 1) end
+          end)
+        end
+        return
+      elseif not busy then
+        ClearCursor()
+        C_Container.PickupContainerItem(c.bag, c.bagSlot)
+        EquipCursorItem(c.target)
+        held = c.link
+      end
     end
-    C_Timer.After(0.4, step)
+    C_Timer.After(EQUIP_STEP, step)
   end
   step()
 end

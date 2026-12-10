@@ -174,6 +174,9 @@ function ns:UpdateCharacterSheet()
   local e = self:Equipped()
   -- Emplacements qui ont une amélioration disponible en jeu (pas d'étoile sur ceux-là)
   local upSlots = {}
+  -- Emplacements que la recherche ne compare pas (main gauche d'une spé à deux mains…) : rien de proposé ne veut pas dire
+  -- « rien de mieux »
+  local notCompared = {}
   local computed = false
   if enabled and ns.ITEMS_DB then
     local ok, best = pcall(self.BestInGame, self, 1)
@@ -181,6 +184,7 @@ function ns:UpdateCharacterSheet()
     local key = self:GetProfileKey()
     for _, r in ipairs(ok and best or {}) do
       local top = r.list[1]
+      if r.skipped then for _, sl in ipairs(r.group.slots) do notCompared[sl] = true end end
       if top then
         for _, sl in ipairs(r.group.slots) do
           if #r.group.slots == 1 or not top.s then
@@ -214,7 +218,7 @@ function ns:UpdateCharacterSheet()
       -- Étoile : meilleure pièce du jeu pour ta spé dans l'absolu (rang fixe 1er, comme l'infobulle), ou rien de mieux à obtenir
       local rank1 = false
       if enabled and link then local okR, rr = pcall(self.SlotRank, self, link); rank1 = okR and rr == 1 end
-      local bis = computed and enabled and link and (rank1 or (not pct and not locked)) and ns.SLOT_NAMES[slot]
+      local bis = computed and enabled and link and (rank1 or (not pct and not locked and not notCompared[slot])) and ns.SLOT_NAMES[slot]
       if bis then button.WFOStar:Show() else button.WFOStar:Hide() end
       -- Case d'enchantement : l'image officielle de l'enchantement posé (contour bleu), ou « + » doré s'il en manque
       -- un utile ; ce qu'il faut poser, sa recette, ou ce qui serait mieux : au survol
@@ -294,17 +298,19 @@ local function choiceUsable(i, link)
 end
 
 local arrowHook = false
+local lastAdvice -- dernier conseil écrit, oublié à la fermeture : la fenêtre ouverte envoie plusieurs fois l'événement
 function ns:CheckQuestRewards()
   -- Les boutons de récompense resservent pour la quête suivante : flèche cachée à la fermeture de la fenêtre
   if not arrowHook and QuestFrame and QuestFrame.HookScript then
     arrowHook = true
-    QuestFrame:HookScript("OnHide", hideRewardArrows)
+    QuestFrame:HookScript("OnHide", function() lastAdvice = nil; hideRewardArrows() end)
   end
   hideRewardArrows()
   if not self:Opt("questReward") or not GetNumQuestChoices then return end
   local n = GetNumQuestChoices() or 0
   if n < 2 then return end
   local bestI, bestGain, bestPct, priceI, bestPrice = nil, 0.05, 0, nil, -1
+  local missing = false
   for i = 1, n do
     local link = GetQuestItemLink and GetQuestItemLink("choice", i)
     if ns.isStr(link) then
@@ -314,13 +320,18 @@ function ns:CheckQuestRewards()
       local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
       local ok, _, _, _, _, _, _, _, _, _, _, price = pcall(GetInfo, link)
       if ok and ns.isNum(price) and price > bestPrice then priceI, bestPrice = i, price end
-    end
+    else missing = true end
   end
   local pick = bestI or priceI
   if not pick then return end
   local b = rewardButton(pick)
   if b then addArrow(b, 20):Show() end
+  -- Récompense pas encore chargée : pas de « rien n'améliore » trop tôt (QUEST_ITEM_UPDATE reviendra)
+  if not bestI and missing then return end
   local link = GetQuestItemLink("choice", pick)
+  local advice = link .. (bestI and ":+" or ":=")
+  if advice == lastAdvice then return end
+  lastAdvice = advice
   if bestI then
     ns.Print(string.format("Récompense conseillée : %s  |cff00ff00+%.1f (+%.0f %%)|r", link, bestGain, bestPct))
   else
@@ -331,10 +342,16 @@ end
 ---------------------------------------------------------------------------
 -- Butin : alerte et équipement automatique
 ---------------------------------------------------------------------------
-local known -- liens déjà vus dans les sacs
+local known -- objets déjà vus (sacs et équipement porté)
 
--- Relevé brut des objets équipables des sacs (utilisables ou non) : lien -> nombre, et un emplacement
--- (un objet encore trop haut niveau compte aussi : il ne devient pas « ramassé » au passage de niveau)
+-- Lien sans le niveau du joueur ni sa spé, que le jeu y écrit aussi : ils changent au passage de niveau, pas l'objet
+local function lootKey(link)
+  return (link:gsub("(|Hitem:%d+:[^:|]*:[^:|]*:[^:|]*:[^:|]*:[^:|]*:[^:|]*:[^:|]*:)%d*:%d*", "%1:", 1))
+end
+
+-- Relevé brut des objets des sacs : objet -> nombre, et un emplacement avec son lien. Tous comptent, sans lire leur
+-- infobulle : un objet non équipable peut être dans la liste de souhaits, un objet encore trop haut niveau ne devient
+-- pas « ramassé » au passage de niveau
 local function bagLinks()
   local count, where = {}, {}
   if not C_Container then return count, where end
@@ -342,9 +359,10 @@ local function bagLinks()
     for s = 1, C_Container.GetContainerNumSlots(bag) or 0 do
       local info = C_Container.GetContainerItemInfo(bag, s)
       local link = info and info.hyperlink
-      if ns.isStr(link) and ns.GetEquipLoc(link) then
-        count[link] = (count[link] or 0) + 1
-        where[link] = where[link] or { bag, s }
+      if ns.isStr(link) then
+        local k = lootKey(link)
+        count[k] = (count[k] or 0) + 1
+        where[k] = where[k] or { bag, s, link }
       end
     end
   end
@@ -353,17 +371,24 @@ end
 
 function ns:CheckNewLoot()
   local now, where = bagLinks()
+  -- Pièces portées comptées avec : une pièce qu'on retire ou qu'on remet n'est pas « ramassée »
+  for slot = 1, 19 do
+    local link = GetInventoryItemLink("player", slot)
+    if ns.isStr(link) then local k = lootKey(link); now[k] = (now[k] or 0) + 1 end
+  end
   if known then
     local alerts, ups = 0, 0
-    for link, count in pairs(now) do
-      if count > (known[link] or 0) then
+    for k, count in pairs(now) do
+      local w = where[k]
+      if w and count > (known[k] or 0) then
+        local link = w[3]
         local id = ns.GetItemID(link)
         if id and self.Wishlist and self:Wishlist()[id] then
           ns.Print("|cffffd100Liste de souhaits|r : tu as obtenu " .. link .. " !")
           if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST) or 8959) end
         end
         local up, diff = false, nil
-        if self:CanUseBagItem(where[link][1], where[link][2], link) then up, diff = self:IsUpgrade(link) end
+        if ns.GetEquipLoc(link) and self:CanUseBagItem(w[1], w[2], link) then up, diff = self:IsUpgrade(link) end
         if up then
           ups = ups + 1 -- compté même sans alerte : l'équipement automatique n'en dépend pas
           if self:Opt("lootAlert") and alerts < 3 then

@@ -26,11 +26,7 @@ local LOCS = {
 local QUALITY_COLOR = { [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000" }
 
 local parsed = {}
-local function split(s)
-  local t, n = {}, 0
-  for f in (s .. "|"):gmatch("([^|]*)|") do n = n + 1; t[n] = f end
-  return t
-end
+local ROW = "^" .. string.rep("([^|]*)|", 14) .. "([^|]*)" -- les 15 champs d'une ligne de la base, lus d'un coup
 
 -- Fiche d'un objet de la base (nil s'il n'y est pas)
 -- Pièces JcJ sans faction dans la base : déduite du grade dans le nom (« Warlord's… » Horde, « Field Marshal's… » Alliance).
@@ -60,17 +56,17 @@ function ns.DBItem(id)
   if d ~= nil then return d or nil end
   local raw = ns.ITEMS_DB and ns.ITEMS_DB[id]
   if not raw then parsed[id] = false; return nil end
-  local f = split(raw)
+  local f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15 = raw:match(ROW)
   local stats = {}
   -- Clés de stats : majuscules, chiffres permis après la première lettre (« MP5 », régénération de mana)
-  for k, v in (f[9] or ""):gmatch("(%u[%u%d]*)=([%d%.%-]+)") do stats[k] = tonumber(v) end
-  local dps = tonumber(f[10]) or 0
+  for k, v in (f9 or ""):gmatch("(%u[%u%d]*)=([%d%.%-]+)") do stats[k] = tonumber(v) end
+  local dps = tonumber(f10) or 0
   if dps > 0 then stats.DPS = dps end
   d = {
-    id = id, loc = LOCS[tonumber(f[1]) or 0], cls = tonumber(f[2]) or 4, sub = tonumber(f[3]) or 0,
-    req = tonumber(f[4]) or 1, ilvl = tonumber(f[5]) or 0, q = tonumber(f[6]) or 2, mask = tonumber(f[7]) or 0,
-    fac = tonumber(f[8]) or 0, stats = stats, dps = dps, speed = tonumber(f[11]) or 0, set = tonumber(f[12]) or 0,
-    unique = f[13] == "1", date = f[14] ~= "" and f[14] or nil, src = f[15] or "",
+    id = id, loc = LOCS[tonumber(f1) or 0], cls = tonumber(f2) or 4, sub = tonumber(f3) or 0,
+    req = tonumber(f4) or 1, ilvl = tonumber(f5) or 0, q = tonumber(f6) or 2, mask = tonumber(f7) or 0,
+    fac = tonumber(f8) or 0, stats = stats, dps = dps, speed = tonumber(f11) or 0, set = tonumber(f12) or 0,
+    unique = f13 == "1", date = f14 ~= "" and f14 or nil, src = f15 or "",
   }
   -- Objet vert à enchantement aléatoire marqué JcJ par la base WoWSims (« Champion's Armor of the Bear »,
   -- « Warlord's Axe ») : butin dans le monde, sans camp (LooksData.lua, tools/gen_looks.py)
@@ -112,7 +108,7 @@ function ns.ClassAllowed(d, class)
 end
 -- Ambidextrie (sort 674) chez le maître de classe de Forever : voleur niveau 10, guerrier et chasseur niveau 20.
 -- Pas de chaman (aucune ambidextrie dans ses sorts ni ses talents sur Forever). Sert de repli si le jeu ne répond pas.
-ns.DUAL_WIELD = { WARRIOR = true, ROGUE = true, HUNTER = true }
+ns.DUAL_WIELD = { WARRIOR = 20, ROGUE = 10, HUNTER = 20 }
 
 function ns:PlayerInfo()
   local p = self._player
@@ -150,8 +146,8 @@ function ns:CanWear(d, maxLevel)
     if late and d.sub == late and (maxLevel or p.level) < 40 then return false end
   elseif d.cls == 2 then
     if not (WEAPON_OK[p.class] or {})[d.sub] then return false end
-    -- Arme de main gauche seule : il faut savoir manier deux armes
-    if d.loc == "INVTYPE_WEAPONOFFHAND" and not self:CanDW() then return false end
+    -- Arme de main gauche seule : il faut savoir manier deux armes (niveau visé : la classe l'aura appris d'ici là)
+    if d.loc == "INVTYPE_WEAPONOFFHAND" and (maxLevel or 0) < (ns.DUAL_WIELD[p.class] or 999) and not self:CanDW() then return false end
   end
   return true
 end
@@ -323,16 +319,25 @@ local function scoreOf(id, key)
   local ok, v = pcall(ns.ScoreItem, ns, ref, { profileKey = key, intrinsic = true })
   return ok and ns.isNum(v) and v or 0
 end
+-- Équipement lu et spé d'une fiche, gardés tant qu'elle ne change pas (la fenêtre du donjon les demande pour chaque objet).
+-- Table à part, à clés faibles : les fiches sont dans la sauvegarde et partent à la guilde, rien n'y est ajouté.
+local memberParsed = setmetatable({}, { __mode = "k" })
+local function memberGear(rec)
+  local c = memberParsed[rec]
+  if not c or c.src ~= rec.gear or c.spec ~= rec.spec or c.class ~= rec.class then
+    c = { src = rec.gear, spec = rec.spec, class = rec.class, gear = ns.ParseGear(rec.gear), key = ns.ProfileKeyOf(rec) }
+    memberParsed[rec] = c
+  end
+  return c.gear, c.key
+end
 -- Gain de cet objet pour un membre (d'après l'équipement qu'il partage) : gain, % ; nil s'il ne lui sert pas.
 -- Valeurs intrinsèques (sans le plafond de toucher, qu'on ne connaît pas pour les autres) : indicatives.
 function ns:MemberUpgrade(rec, id)
   local d = ns.DBItem and ns.DBItem(id)
   if not (d and d.loc and rec and rec.gear) then return nil end
   if not ns.ClassCanWear(d, rec.class, rec.level) then return nil end
-  local gear = ns.ParseGear(rec.gear)
-  if not gear then return nil end
-  local key = ns.ProfileKeyOf(rec)
-  if not key then return nil end
+  local gear, key = memberGear(rec)
+  if not (gear and key) then return nil end
   local function worn(sl) return gear[sl] and gear[sl].id or nil end
   local new = scoreOf(id, key)
   if new <= 0 then return nil end
@@ -728,14 +733,27 @@ local function headReason(v, nxt, tied)
   end
   return string.format("cité par %d sources sur %d", v[4], v[3])
 end
+-- Objet cité pour cette spé ? Les autres (97 %) ne peuvent pas être en tête : inutile de chercher les pièces de tête
+local cited = {}
+local function mayHead(key, id)
+  local s = cited[key]
+  if not s then
+    local c = ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[key]
+    if c then
+      s = {}
+      for _, list in pairs(c) do for _, v in ipairs(list) do s[v[1]] = true end end
+    else s = ns.BIS_SETS and ns.BIS_SETS[key] or {} end
+    cited[key] = s
+  end
+  return s[id]
+end
 local function headSet(self, key)
   local c = ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[key]
   if not c then return ns.BIS_SETS and ns.BIS_SETS[key], false end
   local idx = self:RankIndex()
   local heads = idx.heads
   if not heads then heads = {}; idx.heads = heads end
-  local hk = key .. "|" .. (ns.WEIGHTS_SOURCE or "")
-  local s = heads[hk]
+  local s = heads[key]
   if s then return s, true end
   local ids = idx.ids
   if not ids then
@@ -769,7 +787,7 @@ local function headSet(self, key)
       for i = 1, k do if ok[i] then s[ok[i][1]] = headReason(ok[i], nxt) end end
     end
   end
-  heads[hk] = s
+  heads[key] = s
   return s, true
 end
 -- Classement complet d'un groupe d'emplacements pour une spé (mis en cache)
@@ -795,7 +813,12 @@ local function groupList(self, g, key)
         if not seen[d.id] then
           seen[d.id] = true
           local sc = self:ScoreItem("wfo:" .. d.id, { profileKey = key, intrinsic = true })
-          if ns.isNum(sc) then scores[#scores + 1] = { id = d.id, s = sc, bis = bis[d.id] and true or false, raid = isRaidItem(d) } end
+          if ns.isNum(sc) then
+            local x = { id = d.id, s = sc } -- (bis et raid seulement quand c'est vrai : moins de mémoire)
+            if bis[d.id] then x.bis = true end
+            if isRaidItem(d) then x.raid = true end
+            scores[#scores + 1] = x
+          end
         end
       end
     end
@@ -858,8 +881,9 @@ function ns:RankScore(link, key)
   key = key or self:GetProfileKey()
   local sc = self:ScoreItem(link, { profileKey = key, intrinsic = true })
   if not ns.isNum(sc) then return nil end
-  local id, head = ns.GetItemID(link), headSet(self, key)
-  if id and head and head[id] then
+  local id = ns.GetItemID(link)
+  local head = id and mayHead(key, id) and headSet(self, key)
+  if head and head[id] then
     local _, e = groupEntry(self, link, key)
     if e and sc < e.bestPre + 0.1 then sc = e.bestPre + 0.1 end
   end
@@ -868,8 +892,9 @@ end
 -- Valeur plancher d'une pièce mise en tête (celle du classement), nil sinon
 function ns:BisFloor(link, key)
   key = key or self:GetProfileKey()
-  local id, head = ns.GetItemID(link), headSet(self, key)
-  if not (id and head and head[id]) then return nil end
+  local id = ns.GetItemID(link)
+  local head = id and mayHead(key, id) and headSet(self, key)
+  if not (head and head[id]) then return nil end
   local _, e = groupEntry(self, link, key)
   return e and (e.bestPre + 0.1) or nil
 end
@@ -1058,6 +1083,12 @@ function ns:BestInGame(n, key)
   local worn = {}
   for _, l in pairs(e.links) do local id = ns.GetItemID(l); if id then worn[id] = true end end
   local res = {}
+  -- Style d'armes de la spé (même règle que le meilleur set des sacs, Optimizer.lua). Laissé de côté tant que les deux
+  -- armes ne sont pas apprises, et quand une spé à bouclier ou à deux armes porte une arme à deux mains (plus aucune
+  -- arme ne serait proposée)
+  local twoHanded = e.links[16] and ns.TWOH_LOCS[ns.GetEquipLoc(e.links[16]) or ""]
+  local style = ns.PROFILES[key] and ns.PROFILES[key].weapons
+  if (style == "dw" and not self:CanDW()) or (style ~= "2h" and twoHanded) then style = nil end
   local takenUnique -- objet unique proposé en tête pour la main droite : pas proposé aussi pour la main gauche
   for _, g in ipairs(GROUPS) do
     local list = {}
@@ -1065,8 +1096,12 @@ function ns:BestInGame(n, key)
     for _, sl in ipairs(g.slots) do if not self:IsLocked(sl) then allLocked = false end end
     for loc in pairs(g.locs) do
       -- Main gauche : rien à proposer seul quand une arme à deux mains est portée (le groupe « mh » la compare)
-      local twoHanded = e.links[16] and ns.TWOH_LOCS[ns.GetEquipLoc(e.links[16]) or ""]
       local skip = allLocked or (g.key == "oh" and twoHanded) or (g.key == "oh" and loc == "INVTYPE_WEAPON" and not self:CanDW())
+      if style == "2h" then skip = skip or g.key == "oh" or (g.key == "mh" and not ns.TWOH_LOCS[loc])
+      elseif style == "shield" then skip = skip or (g.key == "mh" and ns.TWOH_LOCS[loc]) or (g.key == "oh" and loc ~= "INVTYPE_SHIELD")
+      elseif style == "dw" then
+        skip = skip or (g.key == "mh" and ns.TWOH_LOCS[loc]) or (g.key == "oh" and loc ~= "INVTYPE_WEAPON" and loc ~= "INVTYPE_WEAPONOFFHAND")
+      end
       if not skip then
         for _, d in ipairs(idx.byLoc[loc] or {}) do
           if not worn[d.id] and not (g.key == "oh" and d.unique and d.id == takenUnique) then
@@ -1095,9 +1130,9 @@ function ns:BestInGame(n, key)
       if #top >= n then break end
     end
     if g.key == "mh" and top[1] and top[1].d.unique then takenUnique = top[1].d.id end
-    -- Groupe sans objet à comparer : emplacement(s) verrouillé(s), ou main gauche avec une arme à deux mains portée
-    local twoH = e.links[16] and ns.TWOH_LOCS[ns.GetEquipLoc(e.links[16]) or ""]
-    res[#res + 1] = { group = g, list = top, skipped = allLocked or (g.key == "oh" and twoH) or nil }
+    -- Groupe sans objet à comparer : emplacement(s) verrouillé(s), ou main gauche avec une arme à deux mains (portée, ou
+    -- voulue par la spé)
+    res[#res + 1] = { group = g, list = top, skipped = allLocked or (g.key == "oh" and (twoHanded or style == "2h")) or nil }
   end
   cache[ck] = res
   return res

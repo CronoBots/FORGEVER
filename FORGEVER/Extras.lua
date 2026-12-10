@@ -60,18 +60,20 @@ end
 ---------------------------------------------------------------------------
 function ns:ScanBank()
   if not C_Container then return end
-  local links = {}
-  local bags = { BANK_CONTAINER or -1 }
-  local first = (NUM_BAG_SLOTS or 4) + 1
-  for b = first, first + (NUM_BANKBAGSLOTS or 7) - 1 do bags[#bags + 1] = b end
-  for _, bag in ipairs(bags) do
-    local n = C_Container.GetContainerNumSlots(bag) or 0
+  -- Mêmes onglets que la page « Sacs et banque » (Bags.lua) : sacs 6 à 14 sur Forever, ni le trousseau (-1) ni la
+  -- sacoche de composants (5)
+  local links, size = {}, 0
+  for _, tab in ipairs(ns.BankTabs()) do
+    local n = C_Container.GetContainerNumSlots(tab.bag) or 0
+    size = size + n
     for s = 1, n do
-      local info = C_Container.GetContainerItemInfo(bag, s)
+      local info = C_Container.GetContainerItemInfo(tab.bag, s)
       local link = info and info.hyperlink
       if ns.isStr(link) and ns.GetEquipLoc(link) then links[#links + 1] = link end
     end
   end
+  -- Banque pas encore lisible (onglets pas encore connus) : la liste gardée ne change pas
+  if size == 0 then return end
   self.db.bank = self.db.bank or {}
   self.db.bank[self.charKey] = links
   self:InvalidateCaches("bags")
@@ -143,7 +145,9 @@ function ns:AdviseRoll(rollID)
     local ok, d = pcall(C_TooltipInfo.GetLootRollItem, rollID)
     link = ok and type(d) == "table" and d.hyperlink or nil
   end
-  if not ns.isStr(link) or not ns.GetEquipLoc(link) then return end
+  -- Recette, composant, sac, chemise, tabard… : rien à conseiller (même test que les sacs, Optimizer.lua)
+  local loc = ns.isStr(link) and ns.GetEquipLoc(link)
+  if not (loc and (ns.LOC_SLOTS[loc] or ns.MH_LOCS[loc] or ns.OH_LOCS[loc] or ns.TWOH_LOCS[loc])) then return end
   local i = ns.ItemInfo(link)
   -- Base intégrée, puis ligne rouge de l'infobulle (objets à suffixe aléatoire, absents de la base)
   if (i and i.db and not self:CanWear(i.db)) or not self:CanUseRollItem(rollID) then

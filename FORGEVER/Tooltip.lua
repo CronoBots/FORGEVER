@@ -97,9 +97,11 @@ local function BuildLines(link)
     local cap = ns.db.caps[profile.hit] or 0
     local _, curPct = ns:GetCurrentHit(profile.hit)
     local itemPct = hitStat / (per > 0 and per or 1)
-    local slots = ns.LOC_SLOTS[ns.GetEquipLoc(link) or ""]
-    local cur = slots and ns:Equipped().links[slots[1]]
-    local without = (curPct or 0) - (worn and itemPct or (ns:HitOf(cur) / (per > 0 and per or 1)))
+    -- Pièce que la comparaison remplace vraiment (« where ») : même toucher retiré que dans le score
+    local eq, removed = ns:Equipped().links, 0
+    if where == "deux mains" then removed = ns:HitOf(eq[16]) + ns:HitOf(eq[17])
+    else for sl, nm in pairs(ns.SLOT_NAMES) do if nm == where then removed = ns:HitOf(eq[sl]) end end end
+    local without = (curPct or 0) - (worn and itemPct or removed / (per > 0 and per or 1))
     local useful = math.max(0, math.min(itemPct, cap - without))
     local all = useful >= itemPct - 0.05
     lines[#lines + 1] = { all and string.format("Toucher : |cff40ff40%.1f %% utile|r", useful)

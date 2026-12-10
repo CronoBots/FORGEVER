@@ -10,7 +10,7 @@ WFO_DB = {
   syncScanV = 1,
   syncVendor = { [2321] = "100~~" },
   guild = { ["Les Forever@Hurlesang"] = { members = {}, events = {}, officerRank = 1, gkey = { t = 1, m = "abcdefghij", hist = {} } } },
-  optsV = 8,
+  optsV = 10, -- (avant 10, les prix étaient ceux du lot : effacés une fois, voir test_audit_objets.lua)
 }
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()

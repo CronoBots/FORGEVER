@@ -397,7 +397,8 @@ local function info(link)
   local dbid = tonumber(link:match("^wfo:(%d+)$") or "")
   if dbid then
     local d = ns.DBItem and ns.DBItem(dbid)
-    i = { id = dbid, loc = d and d.loc, ench = 0, ilvl = d and d.ilvl, sub = d and d.sub, db = d }
+    -- La fiche de la base sert elle-même de réponse (pas de copie gardée en plus) : ne jamais écrire dedans
+    if d then d.db = d; i = d else i = { id = dbid } end
     dbInfo[link] = i
     return i
   else
@@ -547,7 +548,9 @@ function ns:InitDB()
   for _, k in ipairs({ "syncChars", "syncGuild", "syncGuildKey", "syncBank", "syncAH", "syncInv", "syncAt",
       "syncItems", "syncItemsN", "syncScanV" }) do db[k] = nil end
   for _, g in pairs(type(db.guild) == "table" and db.guild or {}) do if type(g) == "table" then g.gkey = nil end end
-  if (db.optsV or 0) < 9 then db.optsV = 9 end
+  -- Après la 3.9.7 : prix des marchands gardés à l'unité. Les anciens étaient ceux du lot entier (5 fioles, 200 flèches…)
+  -- et rien ne dit lesquels : effacés une fois, ils reviennent à la prochaine visite de chaque marchand
+  if (db.optsV or 0) < 10 then db.syncVendor = nil; db.optsV = 10 end
   self.db = db
   self.opts = db.opts
   self.charKey = nil
