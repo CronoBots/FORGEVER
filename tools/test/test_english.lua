@@ -17,6 +17,9 @@ local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 check("langue : anglais", ns.LANG == "en")
 check("expression simple", ns.Tr("Hôtel des ventes") == "Auction House")
+-- Taux de butin (fenêtre du donjon, sources des objets)
+check("chance de butin traduite", ns.Tr("Chance de butin : 23 % (Wowhead Forever, 10 271 victoires relevées)") == "Drop chance: 23 % (Wowhead Forever, 10 271 kills recorded)"
+  and ns.Tr("Raid : Onyxia · 23 % de chance"):find("23 %% chance$") ~= nil and ns.Tr("Pic Rochenoire supérieur") == "Upper Blackrock Spire")
 check("plus longue expression d'abord", ns.Tr("Chasseur – Maîtrise des bêtes") == "Hunter – Beast Mastery")
 check("couleurs gardées", ns.Tr("|cff40ff40Tu as tout (sacs et banque)|r") == "|cff40ff40You have everything (bags and bank)|r")
 check("mot dans un mot : intact", ns.Tr("Forgefer") == "Ironforge" and ns.Tr("Forgeron") ~= "Blacksmithingron")

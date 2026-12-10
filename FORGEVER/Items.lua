@@ -493,6 +493,50 @@ function ns:RepRequirement(id)
     name = (ns.FactionName and ns.FactionName(fid)) or ("faction " .. fid), needText = REP[need] or "?", curText = cur and (REP[cur] or (cur <= 3 and "inamical" or "?")) or nil }
 end
 
+---------------------------------------------------------------------------
+-- Chance de butin d'un objet sur un boss : relevé de Wowhead Forever (DropRatesData.lua, ns.DROP_RATES :
+-- [pnj] = "victoires|objet:fois,objet:fois…"), lu à la demande, boss par boss. Rend le pourcentage et le nombre
+-- de victoires relevées, ou nil sans relevé fiable (monstres ordinaires, trop peu de victoires).
+---------------------------------------------------------------------------
+local DROP_MIN_KILLS = 20
+local dropCache = {}
+function ns.DropChance(npc, item)
+  npc, item = tonumber(npc), tonumber(item)
+  local raw = npc and item and ns.DROP_RATES and ns.DROP_RATES[npc]
+  if type(raw) ~= "string" then return nil end
+  local t = dropCache[npc]
+  if not t then
+    local n, list = raw:match("^(%d+)|(.*)$")
+    t = { n = tonumber(n) or 0, c = {} }
+    for id, c in (list or ""):gmatch("(%d+):(%d+)") do t.c[tonumber(id)] = tonumber(c) end
+    dropCache[npc] = t
+  end
+  local c = t.c[item]
+  if not c or t.n < DROP_MIN_KILLS then return nil end
+  return math.min(100, 100 * c / t.n), t.n
+end
+-- « 23 % », « 4.5 % », « < 0.1 % »
+function ns.ChanceText(p)
+  if p >= 9.95 then return string.format("%.0f %%", p) end
+  if p >= 0.05 then return string.format("%.1f %%", p) end
+  return "< 0.1 %"
+end
+-- Chance qu'un boss fasse tomber au moins un des objets de la liste ({ d = { id } }…), en supposant les tirages
+-- indépendants ; nil si aucun n'a de taux relevé
+function ns.UpgradeChance(npc, list)
+  local miss, any = 1, false
+  for _, x in ipairs(list or {}) do
+    local p = x.d and ns.DropChance(npc, x.d.id)
+    if p then miss, any = miss * (1 - p / 100), true end
+  end
+  return any and (100 * (1 - miss)) or nil
+end
+-- « 10 271 » : milliers séparés par une espace
+function ns.BigNum(n)
+  local s = tostring(math.floor(tonumber(n) or 0))
+  return (s:reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", ""))
+end
+
 function ns:SourceText(d)
   local t, a, b, c = ns.ParseSource(d.src)
   if t == "d" then
@@ -500,8 +544,10 @@ function ns:SourceText(d)
     local wz = ns.WingOf and ns.WingOf(a, "d", b)
     local z = (wz and ns.InstanceName(wz)) or zoneName(a)
     local kind = c == "2" and "Raid" or (c == "1" and "Donjon" or "Butin")
-    if npc and z then return kind .. " : " .. npc .. " (" .. z .. ")" end
-    return kind .. " : " .. (npc or z or "monstres")
+    local p = d.id and ns.DropChance(b, d.id)
+    local chance = p and (" · " .. ns.ChanceText(p) .. " de chance") or ""
+    if npc and z then return kind .. " : " .. npc .. " (" .. z .. ")" .. chance end
+    return kind .. " : " .. (npc or z or "monstres") .. chance
   elseif t == "q" then
     local title = ns.QuestTitle and ns.QuestTitle(tonumber(b) or 0, nil)
     if title and title:find("^Quête n° ") then title = nil end

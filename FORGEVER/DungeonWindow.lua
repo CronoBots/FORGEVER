@@ -6,7 +6,7 @@ local ADDON, ns = ...
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("perso", function()
 
-local W, ROW, HEAD, TOP, PAD, MAX_ITEMS, MAX_BOSSES = 330, 21, 30, 52, 12, 3, 10
+local W, ROW, HEAD, TOP, PAD, MAX_ITEMS, MAX_BOSSES = 350, 21, 30, 52, 12, 3, 10
 local win
 local state = { zid = nil, parent = nil, wing = nil, manual = false, killed = {}, closed = false, zone = nil }
 
@@ -117,7 +117,7 @@ local function questProgress(qid)
 end
 
 local function build(zid)
-  local bosses, quests, nothing = {}, {}, 0
+  local bosses, quests = {}, {}
   local ok, groups = pcall(ns.InstanceContent, ns, zid)
   if not ok or type(groups) ~= "table" then groups = {} end
   local okG, group = pcall(ns.GroupMembersWithAddon, ns)
@@ -137,8 +137,7 @@ local function build(zid)
           end
         end
       end
-      if #ups > 0 then bosses[#bosses + 1] = { npc = g.npc, name = g.name, ups = ups, best = ups[1].gain }
-      elseif ns.NpcName(g.npc) then nothing = nothing + 1 end
+      if #ups > 0 then bosses[#bosses + 1] = { npc = g.npc, name = g.name, ups = ups, best = ups[1].gain } end
     end
   end
   -- Quêtes de l'instance dont la récompense t'améliore : état (à prendre, en cours, préalable…) et donneur
@@ -165,7 +164,7 @@ local function build(zid)
     return a.best > b.best
   end)
   table.sort(forGroup, function(a, b) return a.best > b.best end)
-  return bosses, quests, nothing, forGroup, #group
+  return bosses, quests, forGroup, #group
 end
 
 ---------------------------------------------------------------------------
@@ -223,6 +222,9 @@ local function makeLine(parent)
     if x then
       ns.TrAdd(GameTooltip, " ")
       if x.gain then ns.TrAdd(GameTooltip, string.format("Pour toi : |cff40ff40+%.1f|r (+%.0f %%) %s", x.gain, x.pct or 0, ns:GetProfile().name or ""), 1, 0.82, 0) end
+      if self.drop then
+        ns.TrAdd(GameTooltip, string.format("Chance de butin : %s (Wowhead Forever, %s victoires relevées)", ns.ChanceText(self.drop), ns.BigNum(self.kills)), 0.8, 0.8, 0.8)
+      end
       local okR, r, t, _, _, pair = pcall(ns.SlotRank, ns, "wfo:" .. self.id)
       if okR and r then ns.TrAdd(GameTooltip, string.format("Rang %d / %d de l'emplacement%s", r, t, pair and " (paire)" or ""), 0.8, 0.8, 0.8) end
       local why = ns.BisReason and ns:BisReason(self.id)
@@ -344,7 +346,7 @@ local function line(i)
   if not b then b = makeLine(win); win.lines[i] = b end
   b:ClearAllPoints()
   b:SetPoint("LEFT", win, "LEFT", PAD, 0); b:SetPoint("RIGHT", win, "RIGHT", -PAD, 0)
-  b.id, b.entry, b.tipText = nil, nil, nil
+  b.id, b.entry, b.tipText, b.drop, b.kills, b.boss = nil, nil, false, false, false, false
   b:SetHeight(ROW); b.icon:SetSize(16, 16); pcall(b.icon.SetTexCoord, b.icon, 0.08, 0.92, 0.08, 0.92)
   pcall(b.icon.SetMask, b.icon, "")
   if b.icon.SetDesaturated then b.icon:SetDesaturated(false) end
@@ -355,7 +357,8 @@ local function line(i)
   return b
 end
 
-local function itemLine(i, y, x, indent)
+-- npc : boss qui fait tomber l'objet, pour sa chance de butin (rien pour une récompense de quête)
+local function itemLine(i, y, x, indent, npc)
   local b = line(i)
   b:SetPoint("TOP", win, "TOP", 0, -y)
   b.icon:Show(); b.icon:ClearAllPoints(); b.icon:SetPoint("LEFT", indent or 0, 0)
@@ -367,9 +370,12 @@ local function itemLine(i, y, x, indent)
   local wish = ns.Wishlist and ns:Wishlist()[x.d.id]
   local bis = ns.IsRankBis and ns:IsRankBis(x.d.id)
   b.text:SetText(ns:ItemLinkOrName(x.d.id) .. (bis and ("  |cff" .. hex(ACC()) .. "BiS|r") or "") .. (wish and " |cffffd100★|r" or ""))
-  if x.gain then b.right:SetText(string.format("|cff%s+%.1f|r  |cff%s%.0f %%|r", GREEN, x.gain, hex(S().muted), x.pct or 0))
-  else b.right:SetText("") end
-  b.id, b.entry = x.d.id, x
+  local p, kills = nil, nil
+  if npc and ns.DropChance then p, kills = ns.DropChance(npc, x.d.id) end
+  local chance = p and ("|cff" .. hex(S().muted) .. ns.ChanceText(p) .. "|r") or nil
+  if x.gain then b.right:SetText(string.format("|cff%s+%.1f|r", GREEN, x.gain) .. (chance and ("  " .. chance) or ""))
+  else b.right:SetText(chance or "") end
+  b.id, b.entry, b.drop, b.kills = x.d.id, x, p or false, kills or false
 end
 
 -- « aussi : Kern +5.1 · Sneezy +2.0 » (membres du groupe avec l'addon)
@@ -405,7 +411,7 @@ end
 local function bossLine(i, y, npc, name, right, dead, current)
   local b = line(i)
   b:SetPoint("TOP", win, "TOP", 0, -y)
-  b:SetHeight(HEAD)
+  b:SetHeight(HEAD); b.boss = npc
   b.icon:Show(); b.icon:ClearAllPoints(); b.icon:SetPoint("LEFT", 0, 0); b.icon:SetSize(HEAD - 4, HEAD - 4)
   pcall(b.icon.SetTexCoord, b.icon, 0, 1, 0, 1)
   if ns.SetBossPortrait then pcall(ns.SetBossPortrait, b.icon, npc) else b.icon:SetTexture("Interface\\Icons\\INV_Misc_Bone_Skull_02") end
@@ -460,11 +466,12 @@ function ns:RefreshDungeonWindow()
   local list = wings(state.parent)
   if list then state.zid = list[state.wing or 1].zid end
   local name = ns.InstanceName and ns.InstanceName(state.zid) or "Donjon"
-  win.title:SetText(name)
+  -- Titre sans l'abréviation (« Pic Rochenoire supérieur (UBRS) ») : il tient à côté des boutons
+  win.title:SetText((tostring(name):gsub("%s*%b()%s*$", "")))
   win.prev:SetShown(list ~= nil); win.next:SetShown(list ~= nil)
   local folded = ns.db.dungeonWin and ns.db.dungeonWin.folded
   win.fold.t:SetText(folded and "+" or "–")
-  local bosses, quests, nothing, forGroup, nGroup = build(state.zid)
+  local bosses, quests, forGroup, nGroup = build(state.zid)
   local nUp = 0
   for _, b in ipairs(bosses) do if not state.killed[b.npc] then nUp = nUp + 1 end end
   local acc = hex(ACC())
@@ -473,7 +480,7 @@ function ns:RefreshDungeonWindow()
   state.profileKey = pkey
   local spec = ns.SpecOnly and ns.SpecOnly(profile.name) or profile.name
   win.sub:SetText("|cffffffff" .. tostring(spec or "") .. "|r · " .. (#bosses == 0 and "aucune amélioration ici"
-    or string.format("|cff%s%d|r ", acc, #bosses) .. (#bosses > 1 and "boss avec une amélioration" or "boss avec une amélioration")
+    or string.format("|cff%s%d|r ", acc, #bosses) .. "boss avec une amélioration"
       .. string.format("%s", nUp < #bosses and (" · " .. (#bosses - nUp) .. " vaincu" .. ((#bosses - nUp) > 1 and "s" or "")) or ""))
     .. (nGroup > 0 and string.format(" · %d du groupe avec l'addon", nGroup) or ""))
   if folded then win:SetHeight(TOP - 6); win.rule:Hide() return end
@@ -484,13 +491,18 @@ function ns:RefreshDungeonWindow()
     local dead = state.killed[b.npc]
     local bname = ns.NpcName(b.npc) or "Monstres de l'instance"
     i = i + 1
-    local right = dead and "Vaincu" or string.format("jusqu'à |cff%s+%.1f|r", GREEN, b.best)
-    bossLine(i, y, b.npc, bname, right, dead, state.focus == b.npc)
+    -- À droite : « Vaincu » seulement ; le nom du boss garde la place (le gain de chaque objet est en dessous)
+    local bl = bossLine(i, y, b.npc, bname, dead and "Vaincu" or "", dead, state.focus == b.npc)
+    local any = ns.UpgradeChance and ns.UpgradeChance(b.npc, b.ups)
+    if any then
+      bl.tipText = { bname, string.format("Chance qu'il fasse tomber au moins une de tes améliorations : %s.", ns.ChanceText(any)),
+        "Taux de butin relevés sur Wowhead Forever." }
+    end
     y = y + HEAD
     if not dead then
       for j = 1, math.min(MAX_ITEMS, #b.ups) do
         local x = b.ups[j]
-        i = i + 1; itemLine(i, y, x, 30); y = y + ROW
+        i = i + 1; itemLine(i, y, x, 30, b.npc); y = y + ROW
         if x.group and #x.group > 0 then i = i + 1; subLine(i, y, "aussi :  " .. groupText(x.group), 53); y = y + 15 end
       end
       if #b.ups > MAX_ITEMS then i = i + 1; subLine(i, y, "+" .. (#b.ups - MAX_ITEMS) .. " autres objets", 53); y = y + 15 end
@@ -498,14 +510,13 @@ function ns:RefreshDungeonWindow()
     y = y + 4
   end
   if #bosses > MAX_BOSSES then i = i + 1; headLine(i, y, (#bosses - MAX_BOSSES) .. " autres boss : page Donjons et raids", nil, true); y = y + ROW end
-  if nothing > 0 then i = i + 1; headLine(i, y, string.format("%d boss sans amélioration pour toi", nothing), nil, true); y = y + ROW end
   -- Butin qui ne t'améliore pas mais sert à d'autres membres du groupe (aide au partage)
   if #forGroup > 0 then
     y = y + 6
     i = i + 1; section(i, y, "Utile au groupe"); y = y + ROW
     for k, x in ipairs(forGroup) do
       if k > 5 then i = i + 1; headLine(i, y, "+" .. (#forGroup - 5) .. " autres objets", nil, true); y = y + ROW; break end
-      i = i + 1; itemLine(i, y, x, 0); y = y + ROW
+      i = i + 1; itemLine(i, y, x, 0, x.npc); y = y + ROW
       i = i + 1; subLine(i, y, groupText(x.group) .. "   · " .. (ns.NpcName(x.npc) or "monstres"), 23); y = y + 15
     end
   end
@@ -577,7 +588,9 @@ local function showAlert(boss)
   alert.title:SetTextColor(s.text[1], s.text[2], s.text[3])
   alert.title:SetText(ns.NpcName(boss.npc) or "")
   alert.line:SetTextColor(s.text[1], s.text[2], s.text[3])
-  alert.line:SetText(ns:ItemLinkOrName(x.d.id) .. string.format("   |cff%s+%.1f|r  |cff%s%.0f %%|r", GREEN, x.gain, hex(s.muted), x.pct or 0))
+  local p = ns.DropChance and ns.DropChance(boss.npc, x.d.id)
+  alert.line:SetText(ns:ItemLinkOrName(x.d.id) .. string.format("   |cff%s+%.1f|r", GREEN, x.gain)
+    .. (p and string.format("  |cff%s%s de chance|r", hex(s.muted), ns.ChanceText(p)) or string.format("  |cff%s(+%.0f %%)|r", hex(s.muted), x.pct or 0)))
   alert.t, alert.dur = 0, 8
   alert:SetAlpha(1); alert:Show()
   if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master") end
