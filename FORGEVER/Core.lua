@@ -427,7 +427,6 @@ ns.DEFAULT_OPTS = {
   minimap = true,        -- bouton « Mon personnage » sur la minimap
   minimapGuild = true,   -- bouton « Guilde » sur la minimap
   npcLoot = true,        -- butin utile dans l'infobulle des PNJ et des boss
-  instanceSummary = true, -- résumé des améliorations en entrant dans un donjon ou un raid
   dungeonWindow = true,
   bossAlert = true,      -- alerte avant un boss qui peut faire tomber une amélioration  -- petite fenêtre en donjon : boss et butin qui t'améliore
   sellJunk = true,       -- vendre les objets gris chez le marchand
@@ -501,6 +500,8 @@ function ns:InitDB()
   -- Après la 3.9.5 : portraits 3D des cadres (personnage, familier, cible) retirés à la demande : réglages effacés,
   -- les cadres gardent l'image du jeu
   for _, k in ipairs({ "portrait3D", "petPortrait3D", "targetPortrait3D" }) do db.opts[k] = nil end
+  -- Après la 3.9.7 : plus de résumé du donjon dans la discussion en y entrant (la fenêtre du donjon le montre)
+  db.opts.instanceSummary = nil
   db.rares, db.treasures, db.syncRares = nil, nil, nil
   -- 3.9.3 : site compagnon fermé : exports pour son synchroniseur et code de guilde effacés (les prix des
   -- marchands, « syncVendor », restent : l'addon s'en sert)

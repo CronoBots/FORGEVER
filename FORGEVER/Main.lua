@@ -86,7 +86,7 @@ local function Flush()
   if d.questoffer then ns:CheckQuestOffer() end
   -- Quête acceptée ou rendue : progression des harmonisations (le jeu marque la quête terminée juste après)
   if d.questdone then C_Timer.After(1, function() ns:AttuneChanged() end) end
-  if d.zone then ns:InstanceSummary() end
+  -- (plus de résumé du donjon dans la discussion en y entrant, demandé le 10/12/2026 : la fenêtre du donjon le montre)
   if d.equip or d.level or d.profil then ns:RecordProgress() end
   if d.equip or d.bags or d.level or d.profil or d.iteminfo then ns:RefreshGuide() end
   -- Banque ouverte : un objet sorti d'un sac de banque ne déclenche que BAG_UPDATE_DELAYED

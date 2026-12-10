@@ -466,23 +466,18 @@ function ns:InitGuide()
 end
 
 ---------------------------------------------------------------------------
--- En entrant dans un donjon ou un raid : résumé des améliorations, boss par boss
+-- /wfo donjon sans la fenêtre du donjon (partie Mon personnage coupée) : améliorations boss par boss, dans la
+-- discussion, sur demande seulement. Plus rien d'automatique en entrant (demandé le 10/12/2026 : la discussion était
+-- envahie ; la fenêtre du donjon, ouverte en entrant, montre les mêmes boss et leur butin).
 ---------------------------------------------------------------------------
-local lastInstance
-function ns:InstanceSummary(force)
-  if not (force or self:Opt("instanceSummary")) or not ns.INSTANCES then return end
-  local inInstance = IsInInstance and IsInInstance()
+function ns:InstanceSummary()
+  if not ns.INSTANCES then return end
   local zone = GetRealZoneText and GetRealZoneText() or ""
-  if not force and (not inInstance or zone == lastInstance) then
-    if not inInstance then lastInstance = nil end
-    return
-  end
-  lastInstance = zone
   local zid
   for id in pairs(ns.INSTANCES) do
     if ns.ZoneName(id) == zone then zid = id; break end
   end
-  if not zid then if force then ns.Print("Tu n'es pas dans un donjon connu de la base.") end return end
+  if not zid then ns.Print("Tu n'es pas dans un donjon connu de la base.") return end
   local found = {}
   for _, x in ipairs(self:AllUpgrades()) do
     local t, z, npc = ns.ParseSource(x.d.src)
