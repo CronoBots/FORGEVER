@@ -41,7 +41,7 @@ local function click(b) b._scripts.OnClick(b, "LeftButton") end
 -- 1) Le menu : quatorze entrées et la roue, rangées par usage
 check("quatorze entrées et la roue", count() == 15 and menu() == "Accueil | Membres | Vitrine | Carte | Ma fiche | Raids | Dispos | Accès | Équipement | Effort | Recettes | Artisans | Courses | Banque | (roue)", menu())
 check("quatre traits entre les groupes", #hub.navSeps == 4)
-check("barre sous la bannière, menu de gauche caché", hub.topNav:IsShown() and not hub.nav:IsShown())
+check("barre sous la bannière, plus de menu à gauche", rawget(hub, "topNav") ~= nil and rawget(hub, "nav") == nil and #hub.topNav.rows == 1)
 check("page sur toute la largeur", ns.HubEnv.BODY_W == 1080 and ns.HubEnv.LIST_TOP == -60, ns.HubEnv.BODY_W)
 check("accueil : pas de titre", not hub.pageTitle:IsShown() and lit() == "g:overview")
 check("plus de barre d'onglets", rawget(hub, "groupTabs") == nil)
@@ -127,11 +127,11 @@ end
 check("réglages : une ligne par page, avec son nom complet", #names == 13 and table.concat(names, " | "):find("Disponibilités", 1, true) ~= nil, table.concat(names, " | "))
 check("réglages : deux colonnes", left > 5 and right > 10, left .. " / " .. right)
 
--- 9) Retour côté personnage, puis guilde : chacun sa disposition
+-- 9) Retour côté personnage, puis guilde : chacun son menu, la même disposition
 ns:ShowHub("upgrades")
-check("« Mon personnage » : menu à gauche, page et listes à leur place", hub.nav:IsShown() and not hub.topNav:IsShown()
-  and ns.HubEnv.BODY_W == 868 and ns.HubEnv.LIST_TOP == -62 and hub.pageTitle:IsShown() and hub.pageSub:IsShown() and hub.toolLine:IsShown())
+check("« Mon personnage » : son menu, page et listes à leur place", rawget(hub, "topNav") ~= nil and not hub.navGuild and hub.navButtons["g:members"] == nil
+  and hub.navButtons.upgrades:IsShown() and ns.HubEnv.BODY_W == 1080 and ns.HubEnv.LIST_TOP == -60 and hub.pageTitle:IsShown() and hub.pageSub:IsShown())
 ns:ShowHub("g:overview")
-check("guilde : de nouveau le menu horizontal", hub.topNav:IsShown() and not hub.nav:IsShown() and ns.HubEnv.BODY_W == 1080)
+check("guilde : de nouveau son menu", hub.navGuild and hub.navButtons["g:members"]:IsShown() and hub.navButtons.upgrades == nil and count() == 15)
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("MENU DE LA GUILDE OK") end

@@ -41,7 +41,7 @@ for _, c in ipairs(v.cards) do
   end
 end
 print("Tous :", all, "cartes sur cette page,", ticks, "coche,", crests, "blasons")
-assert(all == 6 and crests == all and ticks == 1, "page de 6 cartes avec blason, une coche")
+assert(all == 9 and crests == all and ticks == 1, "page de 9 cartes avec blason, une coche")
 -- « Tous » : toutes les instances, page après page
 local seen, count = {}, 0
 for off = 0, 20 do

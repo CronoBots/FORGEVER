@@ -1,6 +1,6 @@
 -- Fenêtre transparente en déplacement : plus de ligne plus foncée entre le menu et la page (signalé le 10/12/2026,
--- capture à l'appui). En transparence, deux fonds superposés se voient plus foncés : le fond du menu et celui de la
--- bannière sont faits de pièces qui couvrent leur zone une seule fois, liseré compris (ni recouvrement, ni trou).
+-- capture à l'appui). En transparence, deux fonds superposés se voient plus foncés : le fond de la bannière est fait de
+-- pièces qui couvrent leur zone une seule fois, liseré compris (ni recouvrement, ni trou) ; le menu n'a pas de fond à lui.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 ns = LoadAddon("FORGEVER")
@@ -22,7 +22,7 @@ rawset(proto, "SetWidth", function(self, w) rawset(self, "_w", w) end)
 rawset(proto, "SetHeight", function(self, h) rawset(self, "_h", h) end)
 ns:ShowHub("home")
 local f = WFOHubFrame
-if not rawget(f.nav.edge, "_pts") then ns:RebuildHub(); ns:ShowHub("home"); f = WFOHubFrame end
+if not rawget(f.header.line, "_pts") then ns:RebuildHub(); ns:ShowHub("home"); f = WFOHubFrame end
 
 local POS = { TOPLEFT = { 0, 1 }, TOPRIGHT = { 1, 1 }, BOTTOMLEFT = { 0, 0 }, BOTTOMRIGHT = { 1, 0 } }
 local function rect(tex, W, H)
@@ -54,17 +54,12 @@ local function tiles(pieces, W, H)
   return over == 0 and area == W * H, string.format("recouvrement %d px², aire %d / %d", over, area, W * H)
 end
 
-local navPieces = {}
-for _, t in ipairs(f.nav.bgRound.t) do navPieces[#navPieces + 1] = t end
-navPieces[#navPieces + 1] = f.nav.edge
-local ok, why = tiles(navPieces, 212, 600)
-check("menu : fond d'un seul tenant, liseré à côté et non par-dessus (" .. why .. ")", ok)
-check("menu : plus de fonds ajoutés par-dessus", rawget(f.nav, "bgTop") == nil and rawget(f.nav, "bgRight") == nil)
+check("menu : pas de fond à lui, par-dessus celui de la fenêtre", rawget(f.topNav, "bg") == nil and rawget(f.topNav, "box") == nil and rawget(f, "nav") == nil)
 
 local hdPieces = {}
 for _, t in ipairs(f.header.base.t) do hdPieces[#hdPieces + 1] = t end
 hdPieces[#hdPieces + 1] = f.header.line
-ok, why = tiles(hdPieces, 900, 84)
+local ok, why = tiles(hdPieces, 900, 84)
 check("bannière : fond d'un seul tenant, liseré à côté et non par-dessus (" .. why .. ")", ok)
 check("bannière : plus de second fond", rawget(f.header, "baseLow") == nil)
 WFOHubFrame:Hide()

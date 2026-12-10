@@ -56,13 +56,11 @@ ns.RefreshHubItems = realRefresh
 
 -- Textes de la page qui tiennent sur une ligne, menu sans nom coupé
 check("sous-titre de la page Équipement court (une ligne)", #hub.pageSub:GetText() <= 110)
-local navOk = false
-for _, b in ipairs(hub.navButtons or {}) do if b.text and b.text:GetText() == "Objets à venir" then navOk = true end end
-local src = io.open("FORGEVER/Hub.lua"):read("a")
-check("menu : « Objets à venir » (plus « Prochaines mises à… » coupé)", navOk or src:find('{ "upcoming", "Objets à venir"', 1, true) ~= nil)
+check("menu : « À venir », nom complet « Objets à venir » (plus « Prochaines mises à… » coupé)",
+  hub.navButtons.upcoming.label:GetText() == "À venir" and hub.navButtons.upcoming.title == "Objets à venir")
 -- Colonnes de pièces sur toute la hauteur : la dernière sur la même ligne que les armes
 local a = hub.armory
 check("colonnes sur toute la hauteur du cadre (dernière pièce à la ligne des armes)",
-  src:find("(H - 40 - 38 - 14) / 7", 1, true) ~= nil)
+  io.open("FORGEVER/Hub.lua"):read("a"):find("(H - 40 - 38 - 14) / 7", 1, true) ~= nil)
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("NOMS OK") end

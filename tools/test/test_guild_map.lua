@@ -168,7 +168,7 @@ check("onglet Carte affiché, sans liste dessous", f and f._shown and not W.scro
 local labels = {}
 for _, bt in ipairs(W.toolButtons) do if bt._shown then labels[#labels + 1] = bt.text:GetText() end end
 check("une seule carte : pas de boutons de continents (" .. table.concat(labels, " | ") .. ")", #labels == 0)
-check("la carte monte à la place des boutons, sans filet", rawget(f, "_pts") and f._pts[1][5] == -100 + 40 and not W.toolLine._shown)
+check("la carte monte à la place des boutons", rawget(f, "_pts") and f._pts[1][5] == -100 + 40)
 check("carte : Azeroth (le monde)", W.gMapID == 947)
 local wdots = 0
 for _, d in ipairs(f.dots) do if d._shown then wdots = wdots + 1 end end
@@ -223,7 +223,6 @@ for _, d in ipairs(dots) do if d.member.name:find("^Aube") then aubeDot = d end 
 aubeDot._scripts.OnClick(aubeDot)
 check("clic sur un point : sa fiche, retour vers la carte", W.gtab == "members" and W.gMember == "Aube-Hurlesang" and W.gBack == "map")
 check("carte cachée sur les autres onglets", not f._shown)
-check("côté guilde : pas de filet sous les onglets", not W.toolLine._shown)
 ns:ShowHub("g:map")
 check("retour sur la carte : le monde, mêmes continents", W.gMapID == 947 and f.pieces[1]._shown)
 

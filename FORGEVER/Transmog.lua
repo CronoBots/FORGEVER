@@ -47,7 +47,7 @@ local DOLL = { INVTYPE_HEAD = 1, INVTYPE_SHOULDER = 2, INVTYPE_CHEST = 3, INVTYP
   INVTYPE_HAND = 5, INVTYPE_WAIST = 6, INVTYPE_LEGS = 7, INVTYPE_FEET = 8 }
 local DOLL_SLOT = { "HeadSlot", "ShoulderSlot", "ChestSlot", "WristSlot", "HandsSlot", "WaistSlot", "LegsSlot", "FeetSlot" }
 local DOLL_NAME = { "Tête", "Épaules", "Torse", "Poignets", "Mains", "Taille", "Jambes", "Pieds" }
-local SLOT, MODEL_TOP, MODEL_BOTTOM = 36, 92, 60
+local SLOT, MODEL_TOP, MODEL_BOTTOM = 36, 102, 60
 -- Aperçu dans une autre race, ou sur l'autre sexe : scène de la cabine d'essayage du jeu (ns.SetSceneActor, Hub.lua).
 -- Autre race : ton personnage dans cette race. Autre sexe : le jeu ne sait pas changer le sexe de ton personnage ;
 -- l'addon prend un vrai joueur proche de cette race et de l'autre sexe (ns.LookAlike) et lui essaie le set.
@@ -464,7 +464,7 @@ local function buildView()
   v:SetWidth(VIEW_W)
   v.panel = v:CreateTexture(nil, "BACKGROUND", nil, -4); v.panel:SetAllPoints(); v.panel:SetTexture(WHITE)
   v.panel:SetVertexColor(PANEL_RGB[1], PANEL_RGB[2], PANEL_RGB[3], 0.97)
-  local ok, bg = pcall(raceBackdrop, v, H - HEADER_H - FOOTER_H + LIST_TOP)
+  local ok, bg = pcall(raceBackdrop, v, BODY_H + LIST_TOP)
   v.bg = ok and bg or nil
   local top = CreateFrame("Frame", nil, v); top:SetAllPoints(); top:SetFrameLevel((v.bg and v.bg:GetFrameLevel() or v:GetFrameLevel()) + 4)
   v.title = text(top, "GameFontNormal", 14, "medium"); v.title:SetPoint("TOPLEFT", 12, -10); v.title:SetPoint("TOPRIGHT", -12, -10)
@@ -802,7 +802,7 @@ PAGE_FUNCS.transmog = function()
   -- Liste à gauche, personnage à droite
   hub.scroll:ClearAllPoints()
   hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP)
-  hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -(VIEW_W + DETAIL_GAP + 16), 0)
+  hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -(VIEW_W + DETAIL_GAP + 4), 0)
   view:ClearAllPoints()
   view:SetPoint("TOPRIGHT", hub.body, "TOPRIGHT", 0, LIST_TOP); view:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
   view:Show()

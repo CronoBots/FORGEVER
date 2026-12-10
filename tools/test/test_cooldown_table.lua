@@ -4,6 +4,9 @@ dofile("tools/test/test_drakotan.lua")
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
 local now = time()
+-- (heure figée : affichée la seconde d'après, la page dirait « 4 h 59 min » au lieu de « 5 h 00 min »)
+local realTime = time
+time = function(t) if t then return realTime(t) end return now end
 
 -- Toi : transmutation prête (alchimiste) ; la guilde : Orizine Taal (tamis en recharge, transmutation prête),
 -- Gondar Jin (tamis prêt), Lunelle Couture (étoffe lunaire en recharge)

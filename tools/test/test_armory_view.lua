@@ -8,8 +8,8 @@ ns.db.armoryView = true -- ancien réglage : sans effet
 ns:ShowHub("gear")
 local hub = WFOHubFrame
 local a = hub.armory
-check("cadre sur toute la largeur à gauche du panneau (562 px, fenêtre de 1120 px) : pièces écartées, personnage dans 342 px (entier)",
-  ns._ARMORY_W == 562 and ns._ARMORY_MODEL_W == 342)
+check("cadre sur toute la largeur à gauche du panneau (726 px, fenêtre de 1120 px) : pièces écartées, personnage dans 342 px (entier)",
+  ns._ARMORY_W == 726 and ns._ARMORY_MODEL_W == 342)
 check("panneau de détail affiché", hub.detail:IsShown())
 -- Ancrages du panneau de détail et du cadre
 local pts = {}
@@ -20,7 +20,7 @@ rawset(a, "SetPoint", function(self, p, rel, rp, x, y) pts.armory[p] = y return 
 ns:ShowHub("gear")
 print("  haut du cadre :", pts.armory.TOPLEFT, " haut du panneau :", pts.detail.TOPRIGHT)
 check("haut du panneau de détail aligné sur le haut du cadre", pts.detail.TOPRIGHT ~= nil and pts.detail.TOPRIGHT == pts.armory.TOPLEFT)
-check("filet sous le titre, au-dessus du cadre", hub.toolLine:IsShown() and pts.armory.TOPLEFT < -53)
+check("cadre sous la bande du titre et le sous-titre", hub.decor.stripOn and pts.armory.TOPLEFT == -60)
 -- Sans pièce choisie : résumé de l'équipement
 local function lineKeys()
   local t = {}
@@ -50,7 +50,7 @@ ns.BestInGame = realBest
 -- Autre page : panneau et filet remis à leur place
 ns:ShowHub("upgrades")
 check("autre page : panneau de détail et listes à la même hauteur que le cadre",
-  pts.detail.TOPRIGHT == pts.armory.TOPLEFT and hub.toolLine:IsShown())
+  pts.detail.TOPRIGHT == pts.armory.TOPLEFT and hub.decor.stripOn)
 ns:ShowHub("gear")
 local noLabels = true
 for _, b in pairs(a.slots) do if rawget(b, "lbl") or rawget(b, "lbl2") then noLabels = false end end

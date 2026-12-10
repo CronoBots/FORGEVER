@@ -6,11 +6,11 @@ ns.DeferModule("perso", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
-local NAV_X, NAV_W2 = 0, 178
-local LIST_X = NAV_W2 + 14
+local NAV_W2 = 184
+local LIST_X = NAV_W2 + 16
 local LIST_W = BODY_W - LIST_X - 4
 local TOP = LIST_TOP
-local ROW, ROWS_N = 44, 13
+local ROW, ROWS_N = 44, 12
 local state = { cat = "butin", off = 0, list = {} }
 ns._ConfortPage = state -- (tests)
 
@@ -208,6 +208,7 @@ local function build()
   local v = CreateFrame("Frame", nil, hub.body)
   v:SetAllPoints(hub.body)
   v.nav, v.rows = {}, {}
+  v.left = CreateFrame("Frame", nil, v); v.left:SetPoint("TOPLEFT", 0, TOP + 12); v.left:SetSize(NAV_W2, BODY_H + TOP) -- (colonne foncée)
   v:EnableMouseWheel(true)
   v:SetScript("OnMouseWheel", function(_, d) state.off = state.off - d * 2; if ns._CloseChoiceMenu then ns._CloseChoiceMenu() end; draw() end)
   v.bar = ns._HubSlimBar(v, ROWS_N * ROW - 4, function(p) state.off = p; draw() end)
@@ -238,7 +239,7 @@ draw = function()
     if not b then
       b = ns._HubSideButton(v); b:SetSize(NAV_W2, 34); v.nav[i] = b
     end
-    b:ClearAllPoints(); b:SetPoint("TOPLEFT", NAV_X, TOP - (i - 1) * 37)
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, TOP + 12 - (i - 1) * 37)
     b.icon:SetTexture(c.icon); b.name:SetText(c.label); b.num:SetText(n > 0 and (on .. "/" .. n) or "")
     b.on, b.tip = q == "" and state.cat == c.key, c.desc
     b:SetScript("OnClick", function()
@@ -263,6 +264,8 @@ PAGE_FUNCS.confort = function()
   hub.confortView = hub.confortView or build()
   ns:ConfortRefresh()
   hub.confortView:Show()
+  -- Les familles sur une colonne foncée de toute la hauteur, le sous-titre à sa droite
+  ns._Well(hub.confortView.left, -6, 6, 6, -17); hub.subX = LIST_X + 2
   draw()
 end
 

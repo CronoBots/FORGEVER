@@ -9,19 +9,14 @@ ns.DeferModule("any", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
--- Largeurs : la page de la guilde prend toute la fenêtre, celle de « Mon personnage » est à droite du menu. Chaque côté
--- a son cadre (hub.craftViews), construit avec les siennes.
-local LEFT_W, MID_X, MID_W, RIGHT_X, RIGHT_W -- métiers, recettes, recette choisie
-local CRAFT_W, MAT_X, MAT_W                  -- liste de courses : fabrications, composants
-local VIEW_H, ROWS_N                         -- hauteur de la page, recettes affichées
-local function setWidths(guild)
-  if guild then LEFT_W, MID_X, MID_W, CRAFT_W, VIEW_H, ROWS_N = 184, 198, 396, 530, 542, 12
-  else LEFT_W, MID_X, MID_W, CRAFT_W, VIEW_H, ROWS_N = 168, 180, 322, 424, 592, 13 end
-  RIGHT_X = MID_X + MID_W + 18
-  RIGHT_W = BODY_W - RIGHT_X - 10
-  MAT_X = CRAFT_W + 18
-  MAT_W = BODY_W - MAT_X
-end
+-- Largeurs : les métiers, les recettes, la recette choisie ; liste de courses : les fabrications, les composants
+local LEFT_W, MID_X, MID_W = 184, 198, 396
+local RIGHT_X = MID_X + MID_W + 18
+local RIGHT_W = BODY_W - RIGHT_X - 10
+local CRAFT_W = 530
+local MAT_X = CRAFT_W + 18
+local MAT_W = BODY_W - MAT_X
+local VIEW_H, ROWS_N = BODY_H + LIST_TOP, 12 -- hauteur de la page, recettes affichées
 local ROW, ROWS_TOP = 40, -38
 local KNOWN_RGB, GUILD_RGB, MISS_RGB = { 0.3, 1, 0.4 }, { 0.36, 0.85, 0.45 }, { 1, 0.42, 0.38 }
 local TIER_RGB = { red = { 0.85, 0.25, 0.2 }, orange = { 1, 0.5, 0.2 }, yellow = { 1, 0.86, 0.1 }, green = { 0.25, 0.75, 0.25 }, grey = { 0.45, 0.45, 0.45 } }
@@ -1080,7 +1075,7 @@ ns._DrawCraftList = function() if hub.craftView and hub.craftView.list:IsShown()
 local function buildView()
   local v = CreateFrame("Frame", nil, hub.body)
   v:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); v:SetSize(BODY_W, VIEW_H)
-  v.left = CreateFrame("Frame", nil, v); v.left:SetPoint("TOPLEFT", 0, side() == "guild" and 12 or 0); v.left:SetSize(LEFT_W, VIEW_H)
+  v.left = CreateFrame("Frame", nil, v); v.left:SetPoint("TOPLEFT", 0, 12); v.left:SetSize(LEFT_W, VIEW_H)
   v.nav = {}
   v.navSep = v.left:CreateTexture(nil, "ARTWORK"); v.navSep:SetTexture(WHITE); v.navSep:SetHeight(1)
   v.mid = CreateFrame("Frame", nil, v); v.mid:SetPoint("TOPLEFT", MID_X, 0); v.mid:SetSize(MID_W, VIEW_H)
@@ -1141,13 +1136,12 @@ end
 
 local function view(parts)
   local k = side()
-  setWidths(k == "guild")
   hub.craftViews[k] = hub.craftViews[k] or buildView()
   hub.craftView = hub.craftViews[k]
   local v = hub.craftView
   for _, k in ipairs({ "left", "mid", "right", "list" }) do if parts[k] then v[k]:Show() else v[k]:Hide() end end
-  -- Côté guilde : les métiers sur une colonne foncée de toute la hauteur, le sous-titre à sa droite
-  if parts.left and k == "guild" then ns._Well(v.left, -6, 6, 6, -17); hub.subX = MID_X + 2 end
+  -- Les métiers sur une colonne foncée de toute la hauteur, le sous-titre à sa droite
+  if parts.left then ns._Well(v.left, -6, 6, 6, -17); hub.subX = MID_X + 2 end
   v:Show()
   return v
 end
@@ -1159,21 +1153,16 @@ function ns:CraftSideNav(line, onPick)
   hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", MID_X, LIST_TOP)
 end
 
--- Titre de la page : l'icône du métier à gauche de son nom (côté guilde, sur la seule ligne du titre) ; sans icône,
--- le titre à sa place habituelle
+-- Titre de la page : l'icône du métier à gauche de son nom ; sans icône, le titre à sa place habituelle
 function ns._CraftTitle(tex)
-  local guild = side() == "guild"
   local t = hub.lineIcon
   if not t then
     if not tex then return end
-    t = icon(hub.body, 46); hub.lineIcon = t
+    t = icon(hub.body, 28); hub.lineIcon = t
   end
-  local size = guild and 28 or 46
-  t:SetSize(size, size); t:ClearAllPoints(); t:SetPoint("TOPLEFT", hub.body, "TOPLEFT", guild and 2 or 0, guild and -1 or 0)
+  t:ClearAllPoints(); t:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 2, -1)
   if tex then t:SetTexture(tex); t:Show() else t:Hide() end
-  hub.titleX = tex and (guild and 38 or 58) or 0
-  if guild then return end -- (le sous-titre est déjà au-dessus des recettes)
-  hub.pageSub:ClearAllPoints(); hub.pageSub:SetPoint("TOPLEFT", hub.titleX, -33); hub.pageSub:SetPoint("RIGHT", hub.body, "RIGHT", 0, 0)
+  hub.titleX = tex and 38 or 0
 end
 -- tab : « book » (recettes), « fav » (favoris) ou « list » (liste de courses)
 function ns:ShowCraftBook(tab)

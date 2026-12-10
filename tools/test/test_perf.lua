@@ -76,12 +76,22 @@ if #keys >= 2 then
   check(all and all.byKey[keys[1]] and all.byKey[keys[2]], "classement gardé pour deux spés à la fois")
 end
 
--- 7. Menu : libellé jamais sous la pastille (coupé avec « … » s'il est trop long)
-local lbl = { SetWidth = function(self, w) self.w = w end, SetWordWrap = function(self, v) self.wrap = v end }
-local btn = { label = lbl, icon = { GetWidth = function() return 18 end }, GetWidth = function() return 230 end }
-ns.FitNavLabel(btn, 0); local wFree = lbl.w
-ns.FitNavLabel(btn, 22)
-check(wFree and lbl.w and lbl.w == wFree - 28 and lbl.wrap == false, "menu : la place de la pastille est retirée du libellé")
+-- 7. Menu : des noms trop longs (traduction, police plus large) sont coupés, les entrées restent entre le bord et la roue
+local function entry(tw)
+  local e = { label = { GetStringWidth = function() return tw end, SetWidth = function(self, w) self.w = w end } }
+  function e:ClearAllPoints() end
+  function e:SetPoint(_, x) self.x = x end
+  function e:SetWidth(w) self.w = w end
+  return e
+end
+for _, tw in ipairs({ 50, 200 }) do
+  local row = {}
+  for i = 1, 11 do row[i] = { b = entry(tw) } end
+  ns._FitTopNav({ rows = { row }, slim = true, gear = false })
+  local last, inside = row[11].b, true
+  for _, o in ipairs(row) do if o.b.label.w > o.b.w - 34 then inside = false end end
+  check(last.x + last.w <= 14 + 1036 and inside, "menu : noms de " .. tw .. " px, rangée dans la barre (" .. (last.x + last.w) .. ")")
+end
 
 if fails > 0 then os.exit(1) end
 print("OPTIMISATIONS OK")

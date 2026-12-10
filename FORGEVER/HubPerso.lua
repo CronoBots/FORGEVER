@@ -100,16 +100,18 @@ PAGE_FUNCS.home = function()
         right = string.format("+%.1f", c.newScore - c.oldScore), rightColor = { 0.12, 1, 0.2 }, right2 = c.bound and "à équiper" or "lié quand équipé" }
     end
   end
+  historyRows(list)
+  -- Meilleures améliorations : dans la colonne de droite, les dix premières ; rien à gauche : sur toute la largeur
   local ups = ns:AllUpgrades()
   if #ups > 0 then
-    head("Meilleures améliorations à aller chercher", #ups)
+    local col = #list > 0 and 2 or nil
+    list[#list + 1] = { col = col, header = "Meilleures améliorations à aller chercher", count = #ups }
     for i, x in ipairs(ups) do
-      if i > 12 then break end
+      if i > 10 then break end
       local r, rc, r2 = gainRight(x)
-      list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d), right = r, rightColor = rc, right2 = r2, pct = x.pct }
+      list[#list + 1] = { col = col, id = x.d.id, sub = ns:SourceText(x.d), right = r, rightColor = rc, right2 = r2, pct = x.pct }
     end
   end
-  historyRows(list)
   showRows(list, "Tu portes déjà le meilleur équipement disponible en jeu. Bravo !")
 end
 
@@ -1322,13 +1324,13 @@ local function instCard(v, i)
   if c then return c end
   c = CreateFrame("Button", nil, v)
   -- Façon journal des donjons : l'illustration sur toute la carte, le nom en grand sur un bandeau sombre,
-  -- les quêtes de ton camp en haut à droite (coche verte : toutes rendues), le niveau en bas à gauche
+  -- les quêtes de ton camp à droite (coche verte : toutes rendues) au-dessus de ce que tu y gagnes, le niveau en bas à gauche
   c.art = c:CreateTexture(nil, "BACKGROUND"); c.art:SetAllPoints()
-  c.shade = shade(c, "ARTWORK", 0, 0.6); c.shade:SetPoint("BOTTOMLEFT"); c.shade:SetPoint("BOTTOMRIGHT"); c.shade:SetHeight(40)
+  c.shade = shade(c, "ARTWORK", 0, 0.6); c.shade:SetPoint("BOTTOMLEFT"); c.shade:SetPoint("BOTTOMRIGHT"); c.shade:SetHeight(58)
   c.band = shade(c, "ARTWORK", 0.85, 0.2); c.band:SetPoint("TOPLEFT"); c.band:SetPoint("TOPRIGHT"); c.band:SetHeight(48)
-  c.name = text(c, "GameFontNormalLarge", 20, "bold"); c.name:SetPoint("TOPLEFT", 14, -12); c.name:SetPoint("RIGHT", c, "RIGHT", -140, 0)
+  c.name = text(c, "GameFontNormalLarge", 18, "bold"); c.name:SetPoint("TOPLEFT", 14, -12); c.name:SetPoint("RIGHT", c, "RIGHT", -12, 0)
   c.name:SetJustifyH("LEFT"); pcall(c.name.SetWordWrap, c.name, false)
-  c.tag = text(c, "GameFontHighlight", 13, "medium"); c.tag:SetPoint("TOPRIGHT", -14, -15); c.tag:SetJustifyH("RIGHT")
+  c.tag = text(c, "GameFontHighlight", 13, "medium"); c.tag:SetPoint("BOTTOMRIGHT", -14, 30); c.tag:SetJustifyH("RIGHT")
   c.crest = c:CreateTexture(nil, "OVERLAY", nil, 2); c.crest:SetSize(20, 20); c.crest:SetPoint("RIGHT", c.tag, "LEFT", -4, 0)
   c.tick = c:CreateTexture(nil, "OVERLAY", nil, 3); c.tick:SetSize(18, 18); c.tick:SetTexture(INST_ICON.questDone)
   c.lvl = text(c, "GameFontHighlight", 13, "medium"); c.lvl:SetPoint("BOTTOMLEFT", 14, 10)
@@ -1417,22 +1419,22 @@ local function drawInstCards(v, list)
   local W = v:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W end
   local H = v:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 440 end
   H = H - 20 -- place pour l'indication de défilement
-  -- Trois rangées de deux cartes par page, assez hautes pour voir l'illustration
-  local gap = 12
+  -- Trois rangées de trois cartes par page, assez hautes pour voir l'illustration
+  local gap, COLS = 12, 3
   local ch = math.max(104, math.min(168, math.floor((H + gap) / 3) - gap))
-  local cw = math.floor((W - gap - 8) / 2)
+  local cw = math.floor((W - gap * (COLS - 1)) / COLS)
   local crest = factionCrest()
-  local perPage = math.max(2, math.floor((H + gap) / (ch + gap)) * 2)
-  local maxOff = math.max(0, math.ceil((#list - perPage) / 2))
+  local perPage = math.max(1, math.floor((H + gap) / (ch + gap))) * COLS
+  local maxOff = math.max(0, math.ceil((#list - perPage) / COLS))
   hub.instOff = math.min(hub.instOff or 0, maxOff)
-  local first = (hub.instOff or 0) * 2 + 1
+  local first = (hub.instOff or 0) * COLS + 1
   local lvl = UnitLevel("player") or 60
   local n = 0
   for i = first, math.min(#list, first + perPage - 1) do
     local x = list[i]
     n = n + 1
     local c = instCard(v, n)
-    local col, row = (n - 1) % 2, math.floor((n - 1) / 2)
+    local col, row = (n - 1) % COLS, math.floor((n - 1) / COLS)
     c:ClearAllPoints(); c:SetSize(cw, ch); c:SetPoint("TOPLEFT", v, "TOPLEFT", col * (cw + gap), -row * (ch + gap))
     c.zid, c.info = x.zid, x
     setInstArt(c.art, x.zid, cw, ch)

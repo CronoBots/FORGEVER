@@ -1,6 +1,6 @@
 -- Habillage de la fenêtre de la guilde (demandé le 10/12/2026 : le menu horizontal seul faisait trop simple) : tour et
 -- menu foncés, page claire posée dessus, colonnes foncées, message du jour, ce qui se passe sous chaque entrée du menu.
--- « Mon personnage » garde sa fenêtre et sa colonne de gauche.
+-- « Mon personnage » a le même habillage depuis que son menu est en haut aussi.
 dofile("tools/test/wowmock.lua")
 MockFrame.SetPoint = function(self, ...) rawset(self, "_lastPoint", { ... }) end
 MockFrame.SetVertexColor = function(self, r, g, b, a) rawset(self, "_vc", { r, g, b, a or 1 }) end
@@ -102,11 +102,12 @@ check("page changée en déplacement : toujours effacé", alpha(d.card.fill) < 0
 moving = false; FireEvent("PLAYER_STOPPED_MOVING"); run(1)
 check("à l'arrêt : décor plein", alpha(d.card.fill) == 1 and alpha(d.wellBox.fill) == 1)
 
--- 6) « Mon personnage » : rien de tout cela
-ns:ShowHub("home")
-check("« Mon personnage » : sa fenêtre, sans décor", not shown(d.card.fill) and not shown(d.card.border) and not shown(d.band) and not shown(d.wellBox.fill)
-  and not d.wellMotif:IsShown() and hub.nav:IsShown())
-check("… et ses couleurs", math.abs(lum(hub.frameBox.fill.t[1]._vc) - lum(T.deep)) > 0.001)
+-- 6) « Mon personnage » : le même habillage
+for _, v in ipairs({ { "gear", false }, { "recipes", true }, { "confort", true }, { "settings:perso", true }, { "upcoming", false } }) do
+  ns:ShowHub(v[1])
+  check("« Mon personnage » : page posée sur le tour, colonne foncée " .. (v[2] and "là" or "absente") .. " (" .. v[1] .. ")", shown(d.card.fill)
+    and shown(d.band) and shown(d.wellBox.fill) == v[2] and math.abs(lum(hub.frameBox.fill.t[1]._vc) - lum(T.deep)) < 0.001)
+end
 ns:ShowHub("g:overview")
 check("retour à la guilde : décor de nouveau là", shown(d.card.fill) and shown(d.wellBox.fill))
 

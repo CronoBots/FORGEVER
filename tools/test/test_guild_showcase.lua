@@ -84,7 +84,6 @@ for _, c in ipairs({ me, tauri, mira }) do
     and math.abs(c.msBottom + math.floor(c.msH * 0.2) - 90) <= 1) then okFrame = false end
 end
 check("chaque personnage tient dans sa colonne (pas sur ses voisins), pieds sur son nom", okFrame)
-check("une seule page : la vitrine monte, sans le filet de la barre vide", not W.toolLine._shown)
 check("pas de ligne sur ceux qui n'ont pas l'addon sous la vitrine", rawget(W.showcase, "foot") == nil)
 local lines = {}
 local addLine = GameTooltip.AddLine

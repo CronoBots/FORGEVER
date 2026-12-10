@@ -92,9 +92,9 @@ end
 local SOURCES = {}
 SOURCES.page = { kind = "Page", run = function(q, words, put)
   for _, n in ipairs(PAGE_FUNCS.home and NAV or {}) do
-    if n[1] and n[1] ~= "guild" and (PAGE_FUNCS[n[1]] or (ns._PERSO_VIEWS[n[1]] and PAGE_FUNCS.profs)) then
-      put(best(n[2], q, words, both(ns._NAV_DESC[n[1]] or "") .. " " .. (PAGE_WORDS[n[1]] or "")),
-        { name = n[2], sub = ns._NAV_DESC[n[1]], icon = n[3], open = function() ns:ShowHub(n[4] or n[1]) end })
+    if n[1] and (PAGE_FUNCS[n[1]] or (ns._PERSO_VIEWS[n[1]] and PAGE_FUNCS.profs)) then
+      put(best(n.title or n[2], q, words, both(n[2] .. " " .. (ns._NAV_DESC[n[1]] or "")) .. " " .. (PAGE_WORDS[n[1]] or "")),
+        { name = n.title or n[2], sub = ns._NAV_DESC[n[1]], icon = n[3], open = function() ns:ShowHub(n[4] or n[1]) end })
     end
   end
   for _, n in ipairs(PAGE_FUNCS.guild and GUILD_NAV or {}) do
