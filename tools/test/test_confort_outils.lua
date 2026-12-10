@@ -1,0 +1,416 @@
+-- Confort, lot « outils » : barre d'infos, rappel de buffs, rangs dépassés, sacs pleins, objets de quête oubliés, butin à
+-- l'écran, techniques de familier. Chaque aide fait ce qu'elle dit, ne fait rien coupée, ne lance aucun sort et ne jette
+-- rien sans clic ; combat, valeurs secrètes et données absentes compris.
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "MAGE", level = 40, faction = "Horde", name = "Drakotan" }
+NOW = 1000
+function GetTime() return NOW end
+SHIFT, COMBAT = false, false
+IsShiftKeyDown = function() return SHIFT end
+InCombatLockdown = function() return COMBAT end
+C_CVar = { GetCVar = function() return "0" end, GetCVarBool = function() return false end, SetCVar = function() return true end }
+hooksecurefunc = function(a, b, c)
+  if type(a) == "string" then local old = _G[a]; _G[a] = function(...) local r = old(...); b(...); return r end
+  else local old = a[b]; a[b] = function(...) local r = old(...); c(...); return r end end
+end
+-- Valeur « secrète » du jeu
+local SECRET = setmetatable({}, { __eq = function() error("secret comparé") end, __concat = function() error("secret collé") end })
+issecretvalue = function(v) return rawequal(v, SECRET) end
+-- Cadres : place et événements réellement retirés, comme en jeu
+function MockFrame:UnregisterEvent(e) self._events[e] = nil end
+function MockFrame:UnregisterAllEvents() self._events = {} end
+function MockFrame:GetLeft() return 100 end
+function MockFrame:GetTop() return 500 end
+function MockFrame:GetWidth() return 236 end
+function MockFrame:GetHeight() return 48 end
+function MockFrame:GetScale() return 1 end
+function MockFrame:GetCenter() return 300, 400 end
+function MockFrame:IsMouseOver() return MOUSE or false end
+function MockFrame:SetAttribute(k, v) rawset(self, "_attr", rawget(self, "_attr") or {}); self._attr[k] = v end
+local REAL_AFTER, TICKS = C_Timer.After, {}
+C_Timer.NewTicker = function(d, fn)
+  local t = { on = true, fn = fn, d = d }
+  function t:Cancel() self.on = false end
+  TICKS[#TICKS + 1] = t
+  return t
+end
+C_Timer.NewTimer = function(d, fn) local t = {}; function t:Cancel() self.off = true end; REAL_AFTER(d, function() if not t.off then fn() end end); return t end
+local function tickers() local n = 0; for _, t in ipairs(TICKS) do if t.on then n = n + 1 end end return n end
+-- Temps qui passe sans dépasser la date voulue : seulement les minuteries échues
+local function pass(s)
+  local stop = NOW + s
+  while true do
+    local best
+    for i, t in ipairs(TIMERS) do if t.t <= stop and (not best or t.t < TIMERS[best].t) then best = i end end
+    if not best then break end
+    local t = table.remove(TIMERS, best)
+    NOW = math.max(NOW, t.t); t.fn()
+  end
+  NOW = stop
+end
+
+-- Sorts du jeu : nom, rang
+local SPELLS = { [168] = { "Armure de givre", "Rang 1" }, [7302] = { "Armure de glace", "Rang 1" }, [1459] = { "Intelligence des Arcanes", "Rang 1" },
+  [1460] = { "Intelligence des Arcanes", "Rang 2" }, [1461] = { "Intelligence des Arcanes", "Rang 3" }, [23028] = { "Illumination des Arcanes", "Rang 1" },
+  [6117] = { "Armure de mage", "Rang 1" }, [133] = { "Boule de feu", "Rang 1" }, [145] = { "Boule de feu", "Rang 3" }, [2383] = { "Découverte d'herbes" },
+  [17254] = { "Morsure", "Rang 1" }, [17262] = { "Morsure", "Rang 2" }, [17263] = { "Morsure", "Rang 3" }, [2982] = { "Griffe", "Rang 3" } }
+C_Spell = { GetSpellName = function(id) return SPELLS[id] and SPELLS[id][1] end, GetSpellSubtext = function(id) return SPELLS[id] and SPELLS[id][2] end,
+  GetSpellTexture = function() return 1 end, PickupSpell = function(id) CURSOR = { "spell", id } end }
+Enum.SpellBookSpellBank = { Player = 0, Pet = 1 }
+Enum.TooltipDataType.Spell = 1
+BOOK = { 168, 1461, 145, 2383 }
+PETBOOK = {}
+C_SpellBook = { GetNumSpellBookSkillLines = function() return 1 end, GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #BOOK } end,
+  GetSpellBookItemInfo = function(i, bank)
+    local id = (bank == 1 and PETBOOK or BOOK)[i]
+    return id and { name = SPELLS[id][1], subName = SPELLS[id][2], spellID = id } or nil
+  end,
+  HasPetSpells = function() return #PETBOOK end, IsSpellKnown = function() return false end }
+KNOWN = {}
+IsPlayerSpell = function(id) return KNOWN[id] or false end
+IsSpellKnown = IsPlayerSpell
+AURAS = {}
+C_UnitAuras = { GetAuraDataByIndex = function(_, i) return AURAS[i] end }
+TRACK = false
+C_Minimap = { GetNumTrackingTypes = function() return 1 end, GetTrackingInfo = function() return { name = "Découverte d'herbes", active = TRACK, spellID = 2383 } end }
+UnitIsDeadOrGhost = function() return DEAD or false end
+UnitOnTaxi = function() return false end
+MAP = 1411
+C_Map.GetBestMapForUnit = function() return MAP end
+C_Map.GetMapInfo = function() return { parentMapID = 0 } end
+C_Map.GetPlayerMapPosition = function() return POS end
+IsInInstance = function() return INSIDE or false end
+
+-- Sacs et curseur
+local ITEMS = { -- nom, qualité, prix, classe, sous-classe, set
+  [100] = { "Patte de loup", 0, 5, 15, 0 }, [101] = { "Lin", 1, 13, 7, 5 }, [102] = { "Cape verte", 2, 50, 4, 1 }, [103] = { "Épée bleue", 3, 900, 2, 7 },
+  [104] = { "Tête de loup", 1, 2, 12, 0 }, [105] = { "Pièce d'ensemble", 1, 3, 4, 1, 77 }, [106] = { "Recette", 1, 4, 9, 1 }, [107] = { "Sans prix", 1, 0, 15, 0 },
+  [108] = { "Étoffe chère", 1, 1, 7, 5 }, [7005] = { "Couteau à dépecer", 1, 2, 2, 14 }, [182] = { "Tête de Garrick", 1, 0, 12, 0 }, [200] = { "Beau butin", 2, 400, 4, 1 } }
+C_Item.GetItemInfo = function(x)
+  local id = tonumber(x) or tonumber(tostring(x):match("item:(%d+)"))
+  local i = ITEMS[id]
+  if not i then return nil end
+  return i[1], "|Hitem:" .. id .. "|h[" .. i[1] .. "]|h", i[2], 1, 1, "", "", 20, "", 134400, i[3], i[4], i[5], 0, 0, i[6]
+end
+C_Item.GetItemCount = function(id)
+  local n = 0
+  for _, b in pairs(BAGS) do for _, s in pairs(b) do if s.itemID == id then n = n + s.stackCount end end end
+  return n
+end
+C_Item.GetWeaponEnchantInfo = function() return WEAPON or {} end
+GetInventoryItemID = function(_, slot) return slot == 16 and 1 or nil end
+local function put(slot, id, n, bound) BAGS[0][slot] = { itemID = id, stackCount = n or 1, quality = ITEMS[id][2], hyperlink = "|Hitem:" .. id .. "|h[x]|h", isBound = bound or false, isLocked = false } end
+C_Container.GetContainerNumSlots = function(b) return b == 0 and 16 or 0 end
+C_Container.GetContainerNumFreeSlots = function(b) if b > 0 then return 0, 0 end local n = 16; for _ in pairs(BAGS[0]) do n = n - 1 end return n, 0 end
+C_Container.GetContainerItemInfo = function(b, s) return BAGS[b] and BAGS[b][s] end
+C_Container.GetContainerItemQuestInfo = function(b, s) local i = BAGS[b][s]; return { isQuestItem = i and ITEMS[i.itemID][4] == 12, questID = i and STARTS == i.itemID and 9 or nil } end
+CURSOR = nil
+GetCursorInfo = function() if CURSOR then return CURSOR[1], CURSOR[2] end end
+ClearCursor = function() CURSOR = nil end
+C_Container.PickupContainerItem = function(b, s) local i = BAGS[b][s]; if i then CURSOR = { "item", i.itemID, b, s } end end
+DELETED = {}
+DeleteCursorItem = function() DELETED[#DELETED + 1] = CURSOR[2]; BAGS[CURSOR[3]][CURSOR[4]] = nil; CURSOR = nil end
+BARS = {}
+GetActionInfo = function(s) if BARS[s] then return "spell", 133 end end -- (le jeu donne le premier rang)
+C_TooltipInfo.GetAction = function(s) return { type = 1, id = BARS[s] } end
+PlaceAction = function(s) assert(not COMBAT, "case changée en combat"); local old = BARS[s]; BARS[s] = CURSOR[2]; CURSOR = { "spell", old } end
+CASTS = 0
+CastSpellByName = function() CASTS = CASTS + 1 end
+CastSpell, UseContainerItem = CastSpellByName, CastSpellByName
+
+MONEY = 12345
+GetMoney = function() return MONEY end
+UnitXP, UnitXPMax, GetXPExhaustion = function() return 250 end, function() return 1000 end, function() return 500 end
+GetMaxPlayerLevel = function() return 60 end
+GetMinimapZoneText, GetZoneText = function() return "La Croisée" end, function() return "Les Tarides" end
+GetGameTime = function() return 21, 5 end
+GetFramerate = function() return 59.7 end
+GetNetStats = function() return 0, 0, 30, 45 end
+GetInventoryItemDurability = function(s) if s == 5 then return 30, 100 end end
+HasNewMail = function() return MAIL or false end
+GetBindLocation = function() return "Orgrimmar" end
+C_Container.GetItemCooldown = function() return HEARTH_AT or 0, HEARTH_AT and 3600 or 0 end
+UIErrorsFrame = CreateFrame("Frame")
+
+ns = LoadAddon("FORGEVER")
+local fails = 0
+local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
+local function plain(x) return (tostring(x):gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD"); pass(20)
+local function click(b, btn) b._scripts.OnClick(b, btn or "LeftButton") end
+local function rows(w) local out = {}; for _, r in ipairs(w.rows) do if r:IsShown() then out[#out + 1] = r end end return out end
+
+---------------------------------------------------------------------------
+-- Barre d'infos
+---------------------------------------------------------------------------
+check("barre coupée au départ : aucune fenêtre", ns._InfoBar() == nil)
+local before = tickers()
+POS = { GetXY = function() return 0.452, 0.631 end }
+ns:SetConfort("infoBar", true); pass(1)
+local bar, folded, texts = ns._InfoBar()
+check("barre affichée", bar and bar:IsShown() and not folded)
+check("une seule minuterie", tickers() == before + 1, tickers() - before)
+check("or", plain(texts.gold):find("1") ~= nil, texts.gold)
+check("usure : la pièce la plus usée", plain(texts.durability) == "30 %", texts.durability)
+check("expérience", texts.xp == "Niv. 40 · 25 %", texts.xp)
+check("lieu", texts.zone == "La Croisée")
+check("coordonnées", texts.coords == "45, 63", texts.coords)
+check("images par seconde et latence", texts.fps == "60 i/s · 45 ms", texts.fps)
+check("pas de courrier : l'info laisse sa place", not texts.mail and not (bar.btn.mail and bar.btn.mail:IsShown()))
+MAIL = true; FireEvent("UPDATE_PENDING_MAIL"); pass(0.3)
+check("courrier arrivé : montré", texts.mail == "Courrier" and bar.btn.mail:IsShown())
+MONEY = 22345; FireEvent("PLAYER_MONEY"); pass(0.3)
+check("or suivi", plain(texts.gold):find("^2") ~= nil, texts.gold)
+POS = nil; ns._InfoBarTick()
+check("donjon : pas de coordonnées, pas d'erreur", not texts.coords and not bar.btn.coords:IsShown())
+for _, b in pairs(bar.btn) do b._scripts.OnEnter(b); b._scripts.OnLeave(b) end
+check("infobulles sans erreur", true)
+-- Choix des infos
+click(bar, "RightButton")
+local w = FORGEVERInfoBarChoice
+check("clic droit : choix des infos", w and w:IsShown() and #rows(w) == #ns._InfoBarItems)
+for _, r in ipairs(rows(w)) do if r.x.key == "gold" or r.x.key == "hearth" then click(r) end end
+check("or retiré, pierre de foyer non montrée sans la pierre", not bar.btn.gold:IsShown() and not texts.hearth)
+put(1, 101); BAGS[0][2] = { itemID = 6948, stackCount = 1, hyperlink = "|Hitem:6948|h[Pierre de foyer]|h" }
+HEARTH_AT = NOW - 600; ns._InfoBarTick()
+check("pierre de foyer : temps restant", texts.hearth == "50 min", texts.hearth)
+HEARTH_AT = SECRET; ns._InfoBarTick(); check("recharge secrète : info tue", not texts.hearth); HEARTH_AT = nil
+w:Hide()
+-- Repli
+ns:SetConfort("infoBarPinned", false); pass(0.1)
+for _ = 1, 5 do NOW = NOW + 1; ns._InfoBarTick() end
+bar, folded = ns._InfoBar()
+check("souris partie : repliée, plus de minuterie", folded and tickers() == before)
+bar._scripts.OnEnter(bar); bar, folded = ns._InfoBar()
+check("souris dessus : dépliée", not folded and tickers() == before + 1)
+MOUSE = true; for _ = 1, 9 do NOW = NOW + 1; ns._InfoBarTick() end
+bar, folded = ns._InfoBar(); check("reste ouverte sous la souris", not folded); MOUSE = false
+bar._scripts.OnDragStop(bar)
+check("place gardée", type(ns.db.toolBar.pos) == "table")
+ns:SetConfort("infoBar", false)
+check("coupée : cachée, plus rien ne tourne", not bar:IsShown() and tickers() == before)
+
+---------------------------------------------------------------------------
+-- Rappel de buffs
+---------------------------------------------------------------------------
+local cards, secures = ns._BuffCards()
+check("rappel coupé : aucune carte", #cards == 0)
+local keys = {}
+for _, e in ipairs(ns._BuffEntries()) do keys[e.key] = true end
+check("buffs proposés : seulement ceux que le mage connaît", keys[7302] and keys[1459] and keys[2383] and not keys[11426] and not keys[6117])
+ns:SetConfort("buffReminder", true); pass(2)
+local function shown() local n = 0; for _, c in ipairs(cards) do if c:IsShown() then n = n + 1 end end return n end
+check("armure et intelligence manquent : deux cartes", shown() == 2, shown())
+check("bouton sécurisé : son sort, sur soi, au relâchement", secures[1] and secures[1]._attr.type1 == "spell" and secures[1]._attr.unit == "player"
+  and secures[1]._attr.useOnKeyDown == false and (secures[1]._attr.spell == "Armure de givre" or secures[1]._attr.spell == "Intelligence des Arcanes"), secures[1] and secures[1]._attr.spell)
+AURAS = { { name = "Illumination des Arcanes", expirationTime = NOW + 600, duration = 3600 }, { name = "Armure de givre", expirationTime = NOW + 1800, duration = 1800 } }
+FireEvent("UNIT_AURA", "player"); pass(0.5)
+check("version de groupe : compte aussi, plus de carte", shown() == 0 and not secures[1]:IsShown())
+pass(541)
+check("une minute avant la fin : la carte revient toute seule", shown() == 1, shown())
+check("compte à rebours", plain(cards[1].sub:GetText()):find("Temps restant") ~= nil, cards[1].sub:GetText())
+-- Combat : boutons cachés, cartes toujours là ; noms secrets : on ne devine rien
+FireEvent("PLAYER_REGEN_DISABLED"); COMBAT = true
+check("combat : bouton caché", not secures[1]:IsShown() and shown() == 1)
+AURAS = { { name = SECRET, expirationTime = SECRET, duration = SECRET } }
+FireEvent("UNIT_AURA", "player"); pass(1)
+check("noms secrets : l'armure n'est pas dite absente", shown() == 1, shown())
+FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 1461); pass(1.1)
+check("relancé en combat : la carte s'en va", shown() == 0, shown())
+check("rien de montré en combat côté sécurisé", not secures[1]:IsShown())
+COMBAT = false; AURAS = {}; FireEvent("PLAYER_REGEN_ENABLED"); pass(0.5)
+check("après le combat : les vrais buffs reprennent", shown() == 2 and secures[1]:IsShown() and secures[2]:IsShown())
+-- Clic droit : ignorer ; ville ; mort
+secures[1]._scripts.PostClick(secures[1], "RightButton"); check("clic droit : ignoré jusqu'au retour du buff", shown() == 1)
+MAP = 1454; FireEvent("ZONE_CHANGED_NEW_AREA"); pass(0.5); check("capitale : pas de carte", shown() == 0)
+ns:SetConfort("buffSleepCities", false); pass(1.5); check("option coupée : cartes en ville aussi", shown() == 1)
+DEAD = true; FireEvent("PLAYER_DEAD"); pass(0.5); check("mort : pas de carte", shown() == 0)
+DEAD, MAP = false, 1411; FireEvent("PLAYER_ALIVE"); pass(0.5)
+-- Choix
+ns:ShowBuffChoice()
+w = FORGEVERBuffChoice
+local herb
+for _, r in ipairs(rows(w)) do if r.x.key == 2383 then herb = r end end
+check("une ligne par buff connu", herb and #rows(w) == #ns._BuffEntries())
+click(herb); pass(0.5)
+check("pistage coché et éteint : une carte", shown() == 2, shown())
+TRACK = true; FireEvent("MINIMAP_UPDATE_TRACKING"); pass(0.5); check("pistage allumé : plus de carte", shown() == 1)
+local was = herb.btn.text:GetText(); click(herb.btn); check("délai changé au clic", was == "1 min avant" and herb.btn.text:GetText() == "2 min avant", herb.btn.text:GetText())
+w:Hide()
+ns:SetConfort("buffIconOnly", true); pass(1.5); check("icônes seules", not cards[1].name:IsShown() and shown() == 1)
+ns:SetConfort("buffReminder", false)
+check("coupé : plus de carte ni de bouton", shown() == 0 and not secures[1]:IsShown())
+check("aucun sort lancé par l'addon", CASTS == 0)
+
+---------------------------------------------------------------------------
+-- Rangs dépassés
+---------------------------------------------------------------------------
+BARS = { [3] = 133, [61] = 133, [125] = 133 }
+FireEvent("TRAINER_SHOW"); FireEvent("LEARNED_SPELL_IN_SKILL_LINE", 145); pass(3)
+check("chez le maître : la fenêtre attend", FORGEVERLowRanks == nil)
+FireEvent("TRAINER_CLOSED"); pass(2)
+w = FORGEVERLowRanks
+check("en partant : le sort de rang 1 est signalé", w and w:IsShown() and #rows(w) == 1 and plain(rows(w)[1].info:GetText()) == "Rang 1 → 3", w and rows(w)[1] and rows(w)[1].info:GetText())
+COMBAT = true; click(rows(w)[1].btn); check("en combat : rien n'est changé", BARS[3] == 133); COMBAT = false
+click(rows(w)[1].btn)
+check("clic : nouveau rang dans les deux cases, curseur vide", BARS[3] == 145 and BARS[61] == 145 and CURSOR == nil)
+check("barre spéciale du jeu laissée", BARS[125] == 133)
+check("fenêtre refermée", not w:IsShown())
+BARS[4] = 133; ns:CheckLowRanks(true); rows(w)[1].del._scripts.OnClick(rows(w)[1].del)
+check("« garder ce rang » : plus signalé", #ns._LowRanks() == 0 and BARS[4] == 133)
+
+---------------------------------------------------------------------------
+-- Sacs pleins
+---------------------------------------------------------------------------
+BAGS = { [0] = {} }
+put(1, 101, 10); put(2, 100, 2); put(3, 102); put(4, 103, 1, true); put(5, 104); put(6, 105); put(7, 106); put(8, 107); put(9, 108); put(10, 7005)
+ns.AHPrice = function(_, id) return id == 108 and 5000 or nil end
+ERR_INV_FULL = "Les sacs sont pleins."
+GetNumLootItems = function() return LOOT and 1 or 0 end
+GetLootSlotLink = function() return LOOT and "|Hitem:200|h[Beau butin]|h" end
+GetLootSlotInfo = function() return 1, "Beau butin", 1 end
+local looted = 0
+LootSlot = function() looted = looted + 1; LOOT = false end
+LootFrame = CreateFrame("Frame"); LootFrame:Show()
+LOOT = true
+FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+check("option coupée : pas de fenêtre", ns._BagsFull() == nil)
+ns:SetConfort("bagsFull", true)
+FireEvent("UI_ERROR_MESSAGE", 1, "Hors de portée."); pass(1); check("autre message : rien", ns._BagsFull() == nil)
+FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+local win, items = ns._BagsFull()
+local ids = {}
+for _, x in ipairs(items or {}) do ids[#ids + 1] = x.id end
+check("le moins cher d'abord ; quête, ensemble, recette, outil, sans prix, rare et vert jamais", table.concat(ids, ",") == "100,101,108", table.concat(ids, ","))
+check("prix de l'hôtel des ventes compté", items[3].value == 5000)
+check("rien de jeté sans clic", #DELETED == 0)
+click(rows(win)[2].btn); check("objet blanc : un premier clic demande confirmation", #DELETED == 0 and rows(win)[2].btn.text:GetText() == "Sûr ?")
+pass(6); check("sans réponse : la question s'en va", rows(win)[2].btn.text:GetText() == "Jeter")
+click(rows(win)[1].btn); check("objet gris : jeté au clic", #DELETED == 1 and DELETED[1] == 100)
+FireEvent("BAG_UPDATE_DELAYED"); pass(1)
+check("la place libre reprend le butin, la fenêtre se ferme", looted == 1 and not win:IsShown())
+-- La case a changé entre-temps : rien n'est jeté
+LOOT = true; FireEvent("UI_ERROR_MESSAGE", 1, ERR_INV_FULL); pass(1)
+local r1 = rows(win)[1]
+put(1, 103, 1, true)
+click(r1.btn); click(r1.btn)
+check("case changée : objet précieux pas touché", #DELETED == 1 and BAGS[0][1].itemID == 103, #DELETED)
+-- Objets verts quand le joueur l'accepte ; jamais un objet rare lié
+ns:SetConfort("bagsLowOnly", false); ns:SetConfort("bagsAH", false)
+local c = {}
+for _, x in ipairs(ns._BagCandidates()) do c[x.id] = x.value end
+check("sans « gris et blancs » : le vert aussi, le bleu lié jamais", c[102] and not c[103] and not c[104] and not c[7005])
+check("sans l'hôtel des ventes : prix du marchand", c[108] == 1)
+ns.CONFORT_LISTS.never.add(102)
+c = {}; for _, x in ipairs(ns._BagCandidates()) do c[x.id] = true end
+check("liste « jamais proposés »", not c[102] and c[108])
+FireEvent("LOOT_CLOSED"); check("butin fermé : fenêtre fermée", not win:IsShown())
+
+-- Objets de quête oubliés (objet 182 : quête 6)
+DONE, LOG = {}, {}
+C_QuestLog.IsQuestFlaggedCompleted = function(q) return DONE[q] or false end
+C_QuestLog.IsOnQuest = function(q) return LOG[q] or false end
+BAGS = { [0] = {} }; put(1, 182); put(2, 104)
+check("quête pas faite : objet gardé", #ns._QuestLeftovers() == 0)
+DONE[6] = true
+check("quête rendue : proposé ; objet de quête inconnu : jamais", #ns._QuestLeftovers() == 1 and ns._QuestLeftovers()[1].id == 182)
+LOG[6] = true; check("quête de nouveau dans le journal : gardé", #ns._QuestLeftovers() == 0); LOG[6] = nil
+STARTS = 182; check("objet qui donne une quête : gardé", #ns._QuestLeftovers() == 0); STARTS = nil
+ns:ShowQuestLeftovers()
+w = FORGEVERQuestLeftovers
+click(rows(w)[1].btn); check("premier clic : confirmation", #DELETED == 1)
+click(rows(w)[1].btn); pass(1); check("deuxième clic : jeté", #DELETED == 2 and DELETED[2] == 182 and #rows(w) == 0)
+w:Hide()
+
+---------------------------------------------------------------------------
+-- Butin à l'écran
+---------------------------------------------------------------------------
+local LIN = "|cffffffff|Hitem:101::::::::60:::::|h[Lin]|h|r"
+local n0 = #ns._LootToasts()
+FireEvent("CHAT_MSG_LOOT", "Vous recevez le butin : " .. LIN .. ".")
+check("objet blanc montré au départ", #ns._LootToasts() == n0 + 1)
+ns:SetConfort("lootFeedQuality", 2)
+FireEvent("CHAT_MSG_LOOT", "Vous recevez le butin : " .. LIN .. ".")
+check("« verts et mieux » : l'objet blanc est passé", #ns._LootToasts() == n0 + 1)
+ns:SetConfort("lootFeedQuality", 0)
+local function last() local t = ns._LootToasts(); return t[#t] and plain(t[#t].name:GetText()) or "" end
+NOW = NOW + 10; MONEY = MONEY + 250; FireEvent("PLAYER_MONEY")
+local n1 = #ns._LootToasts()
+check("gain sans message de butin (vente) : rien", not last():find("+ 2", 1, true))
+NOW = NOW + 5; FireEvent("CHAT_MSG_MONEY", "Vous ramassez 5 pièces d'argent."); MONEY = MONEY + 500; NOW = NOW + 0.2; FireEvent("PLAYER_MONEY")
+check("or ramassé : la somme", last():find("^%+ 5") ~= nil, last())
+SKILL_RANK_UP = "Votre compétence en %1$s est passée à %2$d."
+local name, rank = ns._SkillGain("Votre compétence en Épées est passée à 134.")
+check("progrès lu", name == "Épées" and rank == 134)
+check("autre message : ignoré", ns._SkillGain("Vous avez appris : Épées.") == nil)
+FireEvent("CHAT_MSG_SKILL", "Votre compétence en Épées est passée à 135."); check("arme : montrée", last() == "Épées 135", last())
+FireEvent("CHAT_MSG_SKILL", "Votre compétence en Dépeçage est passée à 281."); check("métier : montré", last() == "Dépeçage 281", last())
+ns:SetConfort("lootFeedSkillProf", false)
+FireEvent("CHAT_MSG_SKILL", "Votre compétence en Dépeçage est passée à 282."); check("métier coupé : rien", last() == "Dépeçage 281")
+FireEvent("CHAT_MSG_SKILL", SECRET); check("message secret : ignoré", last() == "Dépeçage 281")
+OneForAllDB = { qol = { lootFeed = true } }
+local old = C_AddOns.IsAddOnLoaded
+C_AddOns.IsAddOnLoaded = function(x) return x == "OneForAll" or old(x) end
+FireEvent("CHAT_MSG_SKILL", "Votre compétence en Épées est passée à 136."); check("OneForAll le montre déjà : pas en double", last() == "Dépeçage 281")
+C_AddOns.IsAddOnLoaded = old
+ns:MoveLootToasts(); ns:TestLootToasts(); ns:MoveLootToasts(true)
+check("place et essai sans erreur", true)
+ns:SetConfort("lootToast", false); local t0 = #ns._LootToasts()
+FireEvent("CHAT_MSG_SKILL", "Votre compétence en Épées est passée à 137."); FireEvent("CHAT_MSG_LOOT", "Vous recevez le butin : " .. LIN .. ".")
+check("option coupée : plus rien", #ns._LootToasts() == t0)
+
+---------------------------------------------------------------------------
+-- Techniques de familier (bête 1933 imaginaire : Morsure 2 ; données réelles contrôlées à part)
+---------------------------------------------------------------------------
+local ok = true
+for npc, s in pairs(ns.PET_TEACHERS) do
+  for n, r in s:gmatch("(%d+):(%d+)") do
+    local d = ns.PET_TEACH[tonumber(n)]
+    local top = d and select(2, d[4]:gsub("%d+", "")) or 0
+    if tonumber(r) > top then ok = false end
+  end
+end
+check("données : chaque bête enseigne un rang connu", ok and #ns.PET_TEACH > 15)
+UNITS = { player = { level = 40 } }
+UnitLevel = function(u) return UNITS[u] and UNITS[u].level or 0 end
+UnitGUID = function(u) return UNITS[u] and UNITS[u].guid end
+UnitName = function(u) return UNITS[u] and UNITS[u].name end
+UnitExists = function(u) return UNITS[u] ~= nil end
+UnitIsDead = function(u) return UNITS[u] and UNITS[u].dead or false end
+UnitCreatureFamily = function(u) return UNITS[u] and UNITS[u].family end
+ns.PET_TEACHERS[999001], ns.PET_TEACHERS[999002], ns.PET_TEACHERS[999003] = "1:2", "4:2", "1:3"
+local function beast(npc, level) return { guid = "Creature-0-4440-1-30-" .. npc .. "-0000123456", level = level or 20, name = "Loup gris" } end
+UNITS.nameplate1 = beast(999001)
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); check("un mage n'écoute rien", ns._PetTeachCard() == nil)
+PLAYER.class = "HUNTER"; ns:SetConfort("petTeach", false); ns:SetConfort("petTeach", true); pass(6)
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); check("chasseur sans familier : rien", ns._PetTeachCard() == nil)
+UNITS.pet = { family = "Loup", name = "Croc", level = 40 }
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+local card = ns._PetTeachCard()
+check("bête qui enseigne un rang inconnu : carte", card and card:IsShown() and card.title:GetText() == "Loup gris enseigne Morsure (rang 2)", card and card.title:GetText())
+check("pour quel familier", card and card.sub:GetText():find("Croc", 1, true) ~= nil)
+pass(11); check("partie après dix secondes", not card:IsShown())
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); check("même sorte de bête : pas deux fois de suite", not card:IsShown())
+NOW = NOW + 1000; KNOWN[17262] = true
+FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1"); check("rang déjà connu : rien", not card:IsShown())
+UNITS.target = beast(999002); FireEvent("PLAYER_TARGET_CHANGED"); check("technique peu utile : rien", not card:IsShown())
+UNITS.target = beast(999003, 55); FireEvent("PLAYER_TARGET_CHANGED"); check("bête de plus haut niveau : rien", not card:IsShown())
+UNITS.target = beast(999003); UNITS.target.guid = SECRET; FireEvent("PLAYER_TARGET_CHANGED"); check("identifiant secret : rien", not card:IsShown())
+INSIDE = true; UNITS.target = beast(999003); FireEvent("PLAYER_TARGET_CHANGED"); check("en donjon : rien", not card:IsShown()); INSIDE = false
+PETBOOK = { 17263 }; FireEvent("PLAYER_TARGET_CHANGED"); check("le familier l'utilise déjà : rien", not card:IsShown()); PETBOOK = {}
+FireEvent("CHAT_MSG_SYSTEM", "Vous avez appris : |Hspell:17263|h[Morsure]|h."); FireEvent("PLAYER_TARGET_CHANGED")
+check("apprise à l'instant : rien", not card:IsShown())
+KNOWN[17262] = nil; UNITS.target = beast(999001); FireEvent("PLAYER_TARGET_CHANGED"); check("rang inférieur : rien au départ", not card:IsShown())
+ns:SetConfort("petTeachLower", true); FireEvent("PLAYER_TARGET_CHANGED"); check("« tous les rangs » : signalé", card:IsShown())
+click(card, "RightButton"); NOW = NOW + 901 - 2; UNITS.target = beast(999002); FireEvent("PLAYER_TARGET_CHANGED"); check("pause de 15 minutes", not card:IsShown())
+ns:SetConfort("petTeach", false); NOW = NOW + 5000; FireEvent("PLAYER_TARGET_CHANGED"); check("option coupée : rien", not card:IsShown())
+
+-- Lignes vers les options déjà présentes
+for _, k in ipairs({ "cdAlert", "trainerAlert", "petAlert", "dungeonWindow", "bossAlert", "lootToast" }) do
+  local r = ns.ConfortRow(k)
+  ns:SetConfort(k, false); local off = ns.opts[k] == false; ns:SetConfort(k, true)
+  check("même réglage que dans les Options : " .. k, r and r.opt == k and off and ns.opts[k] == true)
+end
+check("aucun sort lancé, aucun objet jeté sans clic", CASTS == 0 and #DELETED == 2)
+print(fails == 0 and "CONFORT OUTILS OK" or fails .. " ÉCHEC(S)")
+if fails > 0 then os.exit(1) end

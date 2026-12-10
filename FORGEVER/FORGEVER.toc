@@ -56,6 +56,12 @@ Pvp.lua
 Options.lua
 Confort.lua
 ConfortBase.lua
+ConfortBarre.lua
+ConfortBuffs.lua
+ConfortSacsData.lua
+ConfortSacs.lua
+ConfortFamilierData.lua
+ConfortFamilier.lua
 Usage.lua
 UpdateNotes.lua
 WhatsNew.lua

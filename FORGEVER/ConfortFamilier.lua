@@ -1,0 +1,218 @@
+local ADDON, ns = ...
+
+-- Confort, « Alertes et suivis » : techniques de familier à apprendre autour de toi (chasseur), et lignes vers les
+-- rappels que l'addon avait déjà (Options.lua). Comportement étudié dans OneForAll (GPL-3), écrit pour FORGEVER.
+-- Bêtes, rangs et sorts : ConfortFamilierData.lua.
+
+local function notHunter() return not ns:IsHunter() end
+-- L'alerte de OneForAll n'est pas dans ses réglages « Quality of Life » : lue à part, la nôtre se tait si elle marche
+local function elsewhere()
+  local db = ns.ConfortOther()
+  return db and db.petTeachAlerts ~= false or false
+end
+ns.ConfortDefine("alertes", "Chasseur", {
+  { key = "petTeach", label = "Bêtes qui enseignent une technique", desc = "Te prévient quand une bête proche connaît un rang que ton familier peut apprendre.", def = true, hide = notHunter,
+    note = function() return elsewhere() and "|cffffd100Déjà fait par OneForAll|r" or nil end },
+  { key = "petTeachLower", parent = "petTeach", label = "Tous les rangs qui te manquent", desc = "Aussi ceux en dessous de ton meilleur rang, et les techniques peu utiles.", def = false, ofa = "petAlertLower", both = true, hide = notHunter },
+  { key = "petAlert", opt = "petAlert", label = "Rappel pour nourrir le familier", desc = "Te prévient quand ton familier n'est pas content.", hide = notHunter },
+})
+ns.ConfortDefine("alertes", "Rappels", {
+  { key = "cdAlert", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand une transmutation, l'étoffe lunaire ou le tamis à sel est prêt." },
+  { key = "trainerAlert", opt = "trainerAlert", label = "Rappel des sorts à apprendre", desc = "En gagnant un niveau, la liste de ce que ton maître peut t'enseigner." },
+})
+ns.ConfortDefine("alertes", "Donjons et raids", {
+  { key = "dungeonWindow", opt = "dungeonWindow", label = "Ouvrir la fenêtre du donjon en entrant", desc = "Une petite fenêtre avec les boss et le butin qui t'améliore." },
+  { key = "bossAlert", opt = "bossAlert", label = "Alerte avant un boss", desc = "Un bandeau et un son en ciblant un boss qui peut te donner une amélioration." },
+})
+
+local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
+local function num(v) return ns.isNum(v) and v or nil end
+local function now() return GetTime and GetTime() or 0 end
+
+---------------------------------------------------------------------------
+-- Familles de tes familiers (l'actif et ceux de l'écurie), gardées par personnage
+---------------------------------------------------------------------------
+-- Le jeu donne la famille dans sa langue : retrouvée par son nom français ou anglais
+local FAMILY = {}
+for en, fr in pairs({ Bat = "Chauve-souris", Bear = "Ours", ["Bird of Prey"] = "Oiseau de proie", Boar = "Sanglier", ["Carrion Bird"] = "Charognard",
+  Cat = "Félin", ["Core Hound"] = "Chien du Magma", Crab = "Crabe", Crocolisk = "Crocilisque", Fox = "Renard", Gorilla = "Gorille", Hyena = "Hyène",
+  Raptor = "Raptor", Scorpid = "Scorpide", Spider = "Araignée", Tallstrider = "Haut-trotteur", Turtle = "Tortue", ["Wind Serpent"] = "Serpent des vents", Wolf = "Loup" }) do
+  FAMILY[ns.Fold(fr)], FAMILY[ns.Fold(en)] = en, en
+end
+local function family(name) return str(name) and FAMILY[ns.Fold(name)] or nil end
+local function stable()
+  local c, S, found = ns.ConfortChar(), C_StableInfo, {}
+  for _, f in ipairs({ S and S.GetActivePetList or false, S and S.GetStabledPetList or false }) do
+    local ok, list = pcall(f or function() end)
+    for _, p in pairs(ok and type(list) == "table" and list or {}) do
+      local k = type(p) == "table" and family(p.familyName)
+      if k then found[k] = str(p.name) or p.familyName end
+    end
+  end
+  if next(found) then c.petFamilies = found end -- (écurie illisible loin de son maître : la dernière lue reste)
+end
+local function myFamilies()
+  local out = {}
+  for k, n in pairs(ns.ConfortChar().petFamilies or {}) do out[k] = n end
+  if UnitExists("pet") and UnitCreatureFamily then
+    local fam = UnitCreatureFamily("pet")
+    local k = family(fam)
+    if k then out[k] = str((UnitName("pet"))) or fam end
+  end
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Ce que le chasseur et son familier connaissent
+---------------------------------------------------------------------------
+local ABILITY = {} -- [n] = { key, icon, all, fams = {}, spells = { sort de chaque rang } }
+local function ability(n)
+  local a, d = ABILITY[n], ns.PET_TEACH and ns.PET_TEACH[n]
+  if a or not d then return a end
+  a = { key = d[1], icon = "Interface\\Icons\\" .. d[2], all = d[3] == "*", fams = {}, spells = {} }
+  for f in d[3]:gmatch("[^,]+") do a.fams[f] = true end
+  for id in d[4]:gmatch("%d+") do a.spells[#a.spells + 1] = tonumber(id) end
+  ABILITY[n] = a
+  return a
+end
+local function learned()
+  local c = ns.ConfortChar()
+  c.petLearned = c.petLearned or {}
+  return c.petLearned
+end
+local function knows(a, rank)
+  local id = a.spells[rank]
+  return id and (learned()[id] or ns.TrainerKnown(id)) and true or false
+end
+local function bestRank(a)
+  for r = #a.spells, 1, -1 do if knows(a, r) then return r end end
+  return 0
+end
+-- Rang que le familier actif utilise déjà : il te l'apprendra tout seul
+local function petRank(name)
+  local B = C_SpellBook
+  if not (B and B.HasPetSpells and B.GetSpellBookItemInfo) then return 0 end
+  local ok, n = pcall(B.HasPetSpells)
+  local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet or 1
+  for i = 1, ok and num(n) or 0 do
+    local ok2, it = pcall(B.GetSpellBookItemInfo, i, bank)
+    if ok2 and type(it) == "table" and str(it.name) == name then return tonumber((str(it.subName) or ""):match("%d+")) or 1 end
+  end
+  return 0
+end
+
+---------------------------------------------------------------------------
+-- Alerte : une petite carte, dix secondes
+---------------------------------------------------------------------------
+local card, hideTurn = nil, 0
+local pausedUntil = 0
+local function newCard()
+  local T = ns.Theme
+  local c = CreateFrame("Button", "FORGEVERPetTeach", UIParent)
+  c:SetSize(330, 52); c:SetFrameStrata("MEDIUM"); c:SetClampedToScreen(true); c:SetMovable(true)
+  local p = ns.db.petTeachPos
+  if p then c:SetPoint(p.p, UIParent, p.rp, p.x, p.y) else c:SetPoint("TOP", UIParent, "TOP", 0, -110) end
+  T.shadow(c); c.box = T.box(c, "BACKGROUND", 8)
+  c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(34, 34); c.icon:SetPoint("LEFT", 9, 0); c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  local function fs(kind, size)
+    local t = ns.TrFS(c:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
+    T.font(t, kind, size); t:SetJustifyH("LEFT"); t:SetWordWrap(false); t:SetPoint("RIGHT", -10, 0)
+    return t
+  end
+  c.title = fs("bold", 13); c.title:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 10, -2)
+  c.sub = fs("regular", 11); c.sub:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -4)
+  c:RegisterForClicks("LeftButtonUp", "RightButtonUp"); c:RegisterForDrag("LeftButton")
+  c:SetScript("OnDragStart", c.StartMoving)
+  c:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local pt, _, rp, x, y = self:GetPoint()
+    if str(pt) and num(x) and num(y) then ns.db.petTeachPos = { p = pt, rp = str(rp) or pt, x = x, y = y } end
+  end)
+  c:SetScript("OnClick", function(self, btn)
+    if btn == "RightButton" then
+      pausedUntil = now() + 900
+      ns.Print("Techniques de familier : plus d'alerte pendant 15 minutes.")
+    end
+    self:Hide()
+  end)
+  c:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    ns.TrAdd(GameTooltip, "Clic : fermer · Clic droit : pause de 15 minutes · Glisser : déplacer", 0.75, 0.75, 0.75, true)
+    GameTooltip:Show()
+  end)
+  c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return c
+end
+local function showCard(title, sub, icon)
+  card = card or newCard()
+  local s, a = ns.Theme.skin(), ns.Theme.accent()
+  card.box:SetColors(s.bg, a, 0.95); card.title:SetTextColor(a[1], a[2], a[3]); card.sub:SetTextColor(s.text[1], s.text[2], s.text[3])
+  card.icon:SetTexture(icon); card.title:SetText(title); card.sub:SetText(sub)
+  card:Show()
+  if PlaySound and SOUNDKIT and SOUNDKIT.IG_QUEST_LOG_OPEN then pcall(PlaySound, SOUNDKIT.IG_QUEST_LOG_OPEN) end
+  hideTurn = hideTurn + 1
+  local mine = hideTurn
+  C_Timer.After(10, function() if mine == hideTurn then card:Hide() end end)
+end
+ns._PetTeachCard = function() return card end -- (tests)
+
+-- Quête d'apprivoisement du niveau 10 : avec sa baguette dans les sacs, le familier est prêté, pas de conseil
+local RODS = { 15908, 15911, 15913, 15914, 15915, 15916, 15917, 15919, 15920, 15921, 15922, 15923 }
+local function rodInBags()
+  for _, id in ipairs(RODS) do if ns.ConfortItemCount(id) > 0 then return true end end
+  return false
+end
+local told = {} -- [bête] = heure : une alerte par sorte de bête et par quart d'heure
+local function look(unit)
+  -- Numéro de la bête, quand le jeu le donne (jamais dans certains lieux). Presque toujours, on s'arrête ici
+  local guid = ns.SafeGUID(unit)
+  local npc = guid and tonumber(guid:match("^Creature%-.-%-(%d+)%-%x+$"))
+  local teaches = npc and ns.PET_TEACHERS and ns.PET_TEACHERS[npc]
+  if not teaches or now() < pausedUntil or (told[npc] and now() - told[npc] < 900) then return end
+  if elsewhere() or IsInInstance() then return end
+  local me, its = num(UnitLevel("player")), num(UnitLevel(unit))
+  if not me or me < 10 or (its and its > me) or (UnitIsDead and UnitIsDead(unit)) then return end
+  local fams = myFamilies()
+  if not next(fams) then return end
+  local all, best = ns:Confort("petTeachLower"), nil
+  for n, rank in teaches:gmatch("(%d+):(%d+)") do
+    local a = ability(tonumber(n))
+    rank = tonumber(rank)
+    local who
+    for k, pet in pairs(fams) do
+      if a and (a.all or a.fams[k]) then who = who and who .. ", " .. pet or pet end
+    end
+    -- (Dérobade, que presque personne n'entraîne : seulement avec « Tous les rangs qui te manquent »)
+    if who and (all or a.key ~= "Cower") then
+      local mine = bestRank(a)
+      if (rank > mine or (all and not knows(a, rank))) and (not best or rank > best.rank) then best = { a = a, rank = rank, mine = mine, who = who } end
+    end
+  end
+  if not best then return end
+  local name = C_Spell and C_Spell.GetSpellName and str(C_Spell.GetSpellName(best.a.spells[best.rank])) or best.a.key
+  local has = petRank(name)
+  if has == best.rank or (best.rank > best.mine and has > best.rank) or rodInBags() then return end
+  told[npc] = now()
+  showCard((str((UnitName(unit))) or "Cette bête") .. " enseigne " .. name .. " (rang " .. best.rank .. ")",
+    (best.mine > 0 and "Ton rang : " .. best.mine or "Technique inconnue pour toi") .. " · Pour : " .. best.who, best.a.icon)
+end
+ns._PetTeachLook = look -- (tests)
+
+-- « Vous avez appris… : [technique] » : le sort du lien est noté, au cas où le grimoire ne le dirait pas
+local function onLearned(msg)
+  local id = str(msg) and tonumber(msg:match("|Hspell:(%d+)"))
+  if not id then return end
+  for n = 1, #(ns.PET_TEACH or {}) do
+    for _, s in ipairs(ability(n).spells) do if s == id then learned()[id] = true return end end
+  end
+end
+-- Événements à part (pas ConfortEvent) : seul un chasseur les écoute
+local ON = { NAME_PLATE_UNIT_ADDED = look, CHAT_MSG_SYSTEM = onLearned, PLAYER_TARGET_CHANGED = function() look("target") end,
+  UPDATE_MOUSEOVER_UNIT = function() look("mouseover") end, PET_STABLE_SHOW = stable, PET_STABLE_UPDATE = stable, PET_STABLE_CLOSED = stable }
+local ev = CreateFrame("Frame")
+ev:SetScript("OnEvent", function(_, event, arg) ON[event](arg) end)
+ns.ConfortWhen("petTeach", function(on)
+  on = on and ns:IsHunter()
+  for e in pairs(ON) do if on then pcall(ev.RegisterEvent, ev, e) else ev:UnregisterEvent(e) end end
+  if on then C_Timer.After(5, stable) elseif card then card:Hide() end
+end)

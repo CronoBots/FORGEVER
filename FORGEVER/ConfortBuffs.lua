@@ -1,0 +1,542 @@
+local ADDON, ns = ...
+
+-- Confort, « Outils » : rappel de buffs et rangs dépassés dans les barres d'action.
+-- Comportements étudiés dans OneForAll (GPL-3), écrits pour FORGEVER. L'addon ne lance jamais un sort : un clic du
+-- joueur sur la carte passe par un bouton sécurisé du jeu, préparé hors combat et caché dès que le combat commence.
+
+local SIZES = ns.CONFORT_SIZES
+ns.ConfortDefine("outils", "Rappel de buffs", {
+  { key = "buffReminder", label = "Rappel de tes buffs", desc = "Une petite carte quand un buff manque ou va finir. Hors combat, un clic dessus relance le sort.", def = false, ofa = "buffReminder",
+    more = { { key = "buffChoice", kind = "action", button = "Choisir…", run = function() ns:ShowBuffChoice() end } } },
+  { key = "buffSleepCities", parent = "buffReminder", label = "Pas dans les capitales", desc = "Aucune carte tant que tu es en ville.", def = true, ofa = "buffSleepCities", both = true },
+  { key = "buffFlash", parent = "buffReminder", label = "Cartes qui brillent", desc = "Une lueur douce pour les remarquer.", def = true, ofa = "buffFlash", ofaDef = true, both = true },
+  { key = "buffIconOnly", parent = "buffReminder", label = "Icônes seules", desc = "Plus discret : l'icône et le temps restant, sans le nom.", def = false, ofa = "buffIconOnly", both = true },
+  { key = "buffScale", parent = "buffReminder", label = "Taille des cartes", desc = "Glisse une carte pour toutes les déplacer, clic droit pour l'ignorer.", kind = "choice", options = SIZES, def = 100, ofa = "buffScale", both = true, fromOfa = ns.ConfortNearest(SIZES),
+    more = { { key = "buffTest", kind = "action", button = "Essayer", run = function() ns:TestBuffCards() end } } },
+})
+ns.ConfortDefine("outils", "Barres d'action", {
+  { key = "lowRank", label = "Sorts de rang dépassé", desc = "Après une visite chez ton maître, te propose de mettre le nouveau rang dans tes barres.", def = true, ofa = "lowRank", ofaDef = true,
+    more = { { key = "lowRankCheck", kind = "action", button = "Vérifier", run = function() ns:CheckLowRanks(true) end } } },
+})
+
+local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
+local function num(v) return ns.isNum(v) and v or nil end
+local function now() return GetTime and GetTime() or 0 end
+local function calm() return not (InCombatLockdown and InCombatLockdown()) end
+
+local names = {}
+local function spellName(id)
+  if not names[id] then
+    local ok, n = pcall(C_Spell and C_Spell.GetSpellName or function() end, id)
+    names[id] = ok and str(n) or nil
+  end
+  return names[id]
+end
+-- Grimoire : nom → { rang le plus haut, numéro du sort }. Relu quand il change.
+local book, listed
+local function rankOf(id, sub)
+  if not str(sub) and C_Spell and C_Spell.GetSpellSubtext then local ok, t = pcall(C_Spell.GetSpellSubtext, id); sub = ok and t or nil end
+  return str(sub) and tonumber(sub:match("(%d+)")) or nil
+end
+local function spellbook()
+  if book then return book end
+  local B, found = C_SpellBook, {}
+  if not (B and B.GetNumSpellBookSkillLines and B.GetSpellBookSkillLineInfo and B.GetSpellBookItemInfo) then return found end
+  local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+  for line = 1, B.GetNumSpellBookSkillLines() or 0 do
+    local li = B.GetSpellBookSkillLineInfo(line)
+    local from = li and num(li.itemIndexOffset) or 0
+    for i = from + 1, from + (li and num(li.numSpellBookItems) or 0) do
+      local ok, it = pcall(B.GetSpellBookItemInfo, i, bank)
+      local id = ok and type(it) == "table" and (num(it.spellID) or num(it.actionID))
+      local name = id and (str(it.name) or spellName(id))
+      if name then
+        local rank, old = rankOf(id, it.subName), found[name]
+        if not old or (rank or 0) > (old.rank or 0) then found[name] = { rank = rank, id = id } end
+      end
+    end
+  end
+  if next(found) then book, listed = found, nil end -- (grimoire pas encore prêt à la connexion : relu la prochaine fois)
+  return found
+end
+
+---------------------------------------------------------------------------
+-- Buffs proposés, par classe. cast : sorts possibles, le premier connu sert (numéro du rang 1, le nom vient du jeu) ·
+-- same : autres buffs qui comptent aussi (version de groupe, autre armure…) · on : surveillé au départ
+---------------------------------------------------------------------------
+local ARMOR = { 168, 7302, 6117 }
+local ASPECTS = { 13165, 13163, 13161, 20043, 5118, 13159 }
+local AURAS = { 465, 7294, 19746, 19876, 19888, 19891, 20218 }
+local BUFFS = {
+  MAGE = { { cast = { 7302, 168 }, same = ARMOR, on = true }, { cast = { 6117 }, same = ARMOR }, { cast = { 1459 }, same = { 23028 }, on = true },
+    { cast = { 11426 } }, { cast = { 1463 } }, { cast = { 604 }, same = { 1008 } }, { cast = { 1008 }, same = { 604 } } },
+  PRIEST = { { cast = { 1243 }, same = { 21562 }, on = true }, { cast = { 588 }, on = true }, { cast = { 14752 }, same = { 27681 }, on = true },
+    { cast = { 976 }, same = { 27683 } }, { cast = { 6346 } } },
+  DRUID = { { cast = { 1126 }, same = { 21849 }, on = true }, { cast = { 467 } }, { cast = { 16864 }, on = true } },
+  PALADIN = { { cast = { 19740 }, same = { 25782 } }, { cast = { 19742 }, same = { 25894 } }, { cast = { 20217 }, same = { 25898 } },
+    { cast = { 20911 }, same = { 25899 } }, { cast = { 25780 } }, { cast = { 465 }, same = AURAS }, { cast = { 7294 }, same = AURAS } },
+  SHAMAN = { { cast = { 324 } }, { cast = { 8232 }, weapon = 16 }, { cast = { 8024 }, weapon = 16 }, { cast = { 8033 }, weapon = 16 }, { cast = { 8017 }, weapon = 16 } },
+  WARLOCK = { { cast = { 706, 687 }, same = { 687, 706 }, on = true }, { cast = { 19028 } }, { cast = { 6229 } } },
+  WARRIOR = { { cast = { 6673 } } },
+  HUNTER = { { cast = { 19506 }, on = true }, { cast = { 13165 }, same = ASPECTS } },
+  ROGUE = {},
+}
+-- Pour tout le monde : pistage des ressources (l'un des trois suffit) et enchantement temporaire des armes (huile,
+-- pierre, poison) ; celui-ci se pose depuis les sacs, sa carte ne fait que prévenir
+local TRACK = { 2383, 2580, 2481 }
+local COMMON = { { cast = { 2383 }, track = true }, { cast = { 2580 }, track = true }, { cast = { 2481 }, track = true },
+  { key = "main", weapon = 16, label = "Arme principale : huile, pierre ou poison", icon = "INV_Potion_100" },
+  { key = "off", weapon = 17, label = "Arme secondaire : huile, pierre ou poison", icon = "INV_Potion_100" } }
+for _, t in pairs(BUFFS) do for _, e in ipairs(t) do e.key = e.cast[1] end end
+for _, e in ipairs(COMMON) do e.key = e.key or e.cast[1] end
+
+-- Sort à lancer pour cette ligne : numéro et nom, nil si le personnage n'en connaît aucun
+local function castOf(e)
+  local known = spellbook()
+  for _, id in ipairs(e.cast or {}) do
+    local n = spellName(id)
+    if n and known[n] then return known[n].id, n end
+  end
+end
+local function entries()
+  if listed and book then return listed end
+  local _, class = UnitClass("player")
+  local out = {}
+  for _, list in ipairs({ BUFFS[class] or {}, COMMON }) do
+    for _, e in ipairs(list) do if not e.cast or castOf(e) then out[#out + 1] = e end end
+  end
+  listed = out -- (refaite avec le grimoire)
+  return out
+end
+ns._BuffEntries = entries -- (tests)
+
+-- Surveillés par ce personnage : [clé] = secondes avant la fin, false : non
+local WARN = { 0, 30, 60, 120, 300 }
+local function list()
+  local c = ns.ConfortChar()
+  c.buffs = c.buffs or {}
+  return c.buffs
+end
+local function warnOf(e)
+  local v = list()[e.key]
+  if v == nil then return e.on and 60 or nil end
+  return v or nil
+end
+
+---------------------------------------------------------------------------
+-- Temps restant d'un buff : math.huge (présent, sans fin ou fin illisible), secondes, ou nil (absent). En combat, le
+-- jeu peut taire le nom des buffs : on garde alors ce qu'on savait, sans jamais deviner qu'il manque.
+---------------------------------------------------------------------------
+local last = {} -- [clé] = { exp = heure de fin ou nil, dur = durée }
+local function readAuras()
+  local map, blind = {}, false
+  local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+  if not get then return map, true end
+  for i = 1, 60 do
+    local ok, a = pcall(get, "player", i, "HELPFUL")
+    if not ok then blind = true; break end
+    if not a then break end
+    local n = str(a.name)
+    if n then map[n] = { exp = num(a.expirationTime), dur = num(a.duration) } else blind = true end
+  end
+  return map, blind
+end
+local function tracked()
+  local M = C_Minimap
+  if not (M and M.GetNumTrackingTypes and M.GetTrackingInfo) then return true end
+  for i = 1, num(M.GetNumTrackingTypes()) or 0 do
+    local t = M.GetTrackingInfo(i)
+    if type(t) == "table" and t.active == true then
+      for _, id in ipairs(TRACK) do if t.spellID == id or (str(t.name) and t.name == spellName(id)) then return true end end
+    end
+  end
+  return false
+end
+-- Enchantement temporaire d'une arme (le jeu compte en millisecondes) ; main sans arme : rien à rappeler
+local function weaponLeft(slot)
+  local f = C_Item and C_Item.GetWeaponEnchantInfo
+  if not (f and GetInventoryItemID and GetInventoryItemID("player", slot)) then return math.huge end
+  local ok, all = pcall(f, slot == 17 and 1 or 0) -- Enum.WeaponSlot : 0 main principale, 1 main secondaire
+  if not ok or type(all) ~= "table" then return math.huge end
+  for _, x in ipairs(all) do
+    if issecretvalue and (issecretvalue(x.hasEnchant) or issecretvalue(x.enchantType)) then return math.huge end
+    if x.hasEnchant and x.enchantType ~= 1 then return num(x.timeLeft) and x.timeLeft > 0 and x.timeLeft / 1000 or math.huge end -- (1 : permanent)
+  end
+end
+local function remaining(e, map, blind)
+  if e.track then return tracked() and math.huge or nil end
+  if e.weapon then return weaponLeft(e.weapon) end
+  local a
+  for _, ids in ipairs({ e.cast, e.same or {} }) do
+    for _, id in ipairs(ids) do local n = spellName(id); a = a or (n and map[n]) end
+  end
+  if a then
+    -- (heure de fin illisible : celle qu'on connaissait sert encore)
+    if a.exp then last[e.key] = { exp = a.exp > 0 and a.exp or nil, dur = a.dur and a.dur > 0 and a.dur or nil } end
+  elseif not blind then
+    last[e.key] = nil
+    return nil
+  end
+  local l = last[e.key]
+  if not (l and l.exp) then return math.huge end
+  return l.exp > now() and l.exp - now() or nil, l.dur
+end
+
+---------------------------------------------------------------------------
+-- Cartes
+---------------------------------------------------------------------------
+local MAX, CW, CH, GAP, ICON = 4, 236, 48, 6, 34
+local holder
+local cards, secures, snoozed = {}, {}, {}
+local active, pending, turn, testUntil, ticker = false, false, 0, 0, nil
+local check, sync
+
+local function clock(s) return s >= 60 and string.format("%d:%02d", math.floor(s / 60), math.floor(s % 60)) or tostring(math.ceil(s)) end
+local function paint(c)
+  local left = c.exp and c.exp - now() or 0
+  if left > 0 then
+    c.sub:SetText("Temps restant : " .. clock(left)); c.time:SetText(clock(left))
+    c.bar:SetWidth(math.max(1, (CW - 20) * math.min(1, left / (c.dur or 60)))); c.bar:Show()
+  else
+    c.sub:SetText(c.e and c.e.track and "Pistage éteint" or "Buff manquant"); c.time:SetText("!"); c.bar:Hide()
+  end
+end
+local function savePlace()
+  holder:StopMovingOrSizing()
+  local p, _, rp, x, y = holder:GetPoint()
+  if str(p) and num(x) and num(y) then ns.db.buffCards = { p = p, rp = str(rp) or p, x = x, y = y } end
+  sync()
+end
+-- Clic droit : on n'en parle plus jusqu'à ce que le buff revienne
+local function ignore(c) if c.e then snoozed[c.e.key] = true; check() end end
+local function wire(f, card)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", function() holder:StartMoving() end)
+  f:SetScript("OnDragStop", savePlace)
+  f:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    ns.TrAdd(GameTooltip, card.label or "", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, f == card and "Clic droit : ignorer · Glisser : déplacer" or "Clic : lancer · Clic droit : ignorer · Glisser : déplacer", 0.75, 0.75, 0.75, true)
+    GameTooltip:Show()
+  end)
+  f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+local function newCard(i)
+  local T = ns.Theme
+  if not holder then
+    holder = CreateFrame("Frame", "FORGEVERBuffCards", UIParent)
+    holder:SetSize(CW, CH); holder:SetFrameStrata("MEDIUM"); holder:SetClampedToScreen(true); holder:SetMovable(true)
+    local p = ns.db.buffCards
+    if p then holder:SetPoint(p.p, UIParent, p.rp, p.x, p.y) else holder:SetPoint("TOP", UIParent, "TOP", 0, -170) end
+  end
+  local c = CreateFrame("Button", nil, holder)
+  c.e, c.exp, c.dur, c.label = false, false, false, false
+  c.box = T.box(c, "BACKGROUND", 8)
+  c.glow = c:CreateTexture(nil, "BORDER"); c.glow:SetTexture(T.WHITE); c.glow:SetBlendMode("ADD")
+  c.glow:SetPoint("TOPLEFT", 3, -3); c.glow:SetPoint("BOTTOMRIGHT", -3, 3)
+  c.pulse = c.glow:CreateAnimationGroup(); c.pulse:SetLooping("BOUNCE")
+  local a = c.pulse:CreateAnimation("Alpha"); a:SetFromAlpha(0); a:SetToAlpha(1); a:SetDuration(0.9); a:SetSmoothing("IN_OUT")
+  c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(ICON, ICON); c.icon:SetPoint("LEFT", 7, 0); c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  local function fs(kind, size) local t = ns.TrFS(c:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); T.font(t, kind, size); t:SetWordWrap(false); return t end
+  c.name = fs("bold", 13); c.name:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 9, -1); c.name:SetPoint("RIGHT", -8, 0); c.name:SetJustifyH("LEFT")
+  c.sub = fs("regular", 11); c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3); c.sub:SetJustifyH("LEFT")
+  c.time = fs("bold", 13); c.time:SetPoint("CENTER", c.icon, "CENTER", 0, 0)
+  c.bar = c:CreateTexture(nil, "ARTWORK"); c.bar:SetTexture(T.WHITE); c.bar:SetHeight(2); c.bar:SetPoint("BOTTOMLEFT", 10, 2)
+  c:RegisterForClicks("RightButtonUp")
+  c:SetScript("OnClick", function(self) ignore(self) end)
+  wire(c, c)
+  cards[i] = c
+  return c
+end
+local function place(c, i)
+  local T, only = ns.Theme, ns:Confort("buffIconOnly")
+  local s, a = T.skin(), T.accent()
+  c:SetSize(only and ICON + 10 or CW, only and ICON + 10 or CH)
+  c:ClearAllPoints()
+  if i == 1 then c:SetPoint("TOPLEFT") elseif only then c:SetPoint("LEFT", cards[i - 1], "RIGHT", GAP, 0) else c:SetPoint("TOPLEFT", cards[i - 1], "BOTTOMLEFT", 0, -GAP) end
+  c.icon:ClearAllPoints(); c.icon:SetPoint("LEFT", only and 5 or 7, 0)
+  c.name:SetShown(not only); c.sub:SetShown(not only); c.time:SetShown(only and true or false); c.bar:SetAlpha(only and 0 or 1)
+  c.box:SetColors(s.bg, a, 0.95); c.name:SetTextColor(a[1], a[2], a[3]); c.sub:SetTextColor(s.text[1], s.text[2], s.text[3]); c.bar:SetVertexColor(a[1], a[2], a[3])
+  c.glow:SetVertexColor(a[1], a[2], a[3], 0.28)
+  if ns:Confort("buffFlash") then c.glow:Show(); c.pulse:Play() else c.pulse:Stop(); c.glow:Hide() end
+end
+
+-- Boutons sécurisés : posés sur l'écran à la place des cartes, jamais accrochés à elles (une carte liée à un bouton
+-- sécurisé deviendrait protégée et ne pourrait plus se cacher en combat). Créés, réglés, montrés et cachés hors combat.
+function sync()
+  if not calm() then return end
+  for i = 1, MAX do
+    local c, b = cards[i], secures[i]
+    local _, name
+    if c and c:IsShown() and c.e and c.e.cast then _, name = castOf(c.e) end
+    local x, y = c and c:GetLeft(), c and c:GetTop()
+    if active and name and num(x) and num(y) then
+      if not b then
+        b = CreateFrame("Button", "FORGEVERBuffCast" .. i, UIParent, "SecureActionButtonTemplate")
+        b:SetFrameStrata("HIGH"); b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetAttribute("useOnKeyDown", false) -- (au relâchement : glisser la carte ne lance rien)
+        b:SetAttribute("type1", "spell"); b:SetAttribute("unit", "player")
+        b:SetScript("PostClick", function(_, btn) if btn == "RightButton" then ignore(c) end end)
+        wire(b, c)
+        secures[i] = b
+      end
+      b:SetScale(holder:GetScale()); b:SetSize(c:GetWidth(), c:GetHeight())
+      b:ClearAllPoints(); b:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+      b:SetAttribute("spell", name) -- (par son nom : le jeu prend le rang le plus haut)
+      b:Show()
+    elseif b then b:Hide() end
+  end
+end
+
+local function capital()
+  local id = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  for _ = 1, 4 do
+    if not num(id) then return false end
+    if id >= 1453 and id <= 1458 then return true end -- Hurlevent, Orgrimmar, Forgefer, les Pitons, Darnassus, Fossoyeuse
+    local m = C_Map.GetMapInfo and C_Map.GetMapInfo(id)
+    id = m and m.parentMapID
+  end
+  return false
+end
+local function quiet()
+  if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return true end
+  if UnitOnTaxi and UnitOnTaxi("player") then return true end
+  return ns:Confort("buffSleepCities") and capital()
+end
+
+-- Un seul regard à la fois, et le prochain juste au moment utile : quand un buff entre dans son délai d'alerte
+local function later(s)
+  turn = turn + 1
+  local mine = turn
+  C_Timer.After(math.max(0.2, s), function() if mine == turn then check() end end)
+end
+function check()
+  pending = false
+  local due, nextIn = {}, nil
+  if active and not quiet() then
+    local map, blind = readAuras()
+    for _, e in ipairs(entries()) do
+      local warn = warnOf(e)
+      if warn then
+        local left, dur = remaining(e, map, blind)
+        if dur then warn = math.min(warn, dur / 2) end -- (buff court : jamais d'alerte dès qu'il est posé)
+        if left and left > warn then
+          snoozed[e.key] = nil
+          if left < math.huge then nextIn = math.min(nextIn or math.huge, left - warn) end
+        elseif not snoozed[e.key] then
+          due[#due + 1] = { e = e, left = left or 0, dur = dur }
+        end
+      end
+    end
+    table.sort(due, function(a, b) return a.left < b.left end)
+  end
+  if #due == 0 and now() < testUntil then due[1] = { left = 45, dur = 60, test = true } end
+  local timed = false
+  for i = 1, MAX do
+    local d, c = due[i], cards[i]
+    if d then
+      c = c or newCard(i)
+      local id, name
+      if d.test then name = "Exemple de buff" elseif d.e.cast then id, name = castOf(d.e) else name = d.e.label end
+      c.e, c.exp, c.dur, c.label = d.e or false, d.left > 0 and now() + d.left or false, d.dur or false, name
+      c.icon:SetTexture(id and ns:SpellIcon(id) or "Interface\\Icons\\" .. (d.e and d.e.icon or "Spell_Holy_WordFortitude"))
+      c.name:SetText(name or "")
+      if not c:IsShown() then place(c, i) end
+      paint(c); c:Show()
+      timed = timed or d.left > 0
+    elseif c then c:Hide() end
+  end
+  if holder then holder:SetShown(#due > 0) end
+  if timed and not ticker then
+    ticker = C_Timer.NewTicker(1, function()
+      for _, c in ipairs(cards) do if c:IsShown() and c.exp then paint(c) end end
+    end)
+  elseif not timed and ticker then ticker:Cancel(); ticker = nil end
+  sync()
+  if nextIn then later(nextIn + 0.1) end
+end
+local function soon()
+  if pending then return end
+  pending = true
+  C_Timer.After(calm() and 0.3 or 1, check) -- (les buffs changent sans cesse en combat : un regard par seconde suffit)
+end
+ns._CheckBuffs = check
+ns._BuffCards = function() return cards, secures, holder end -- (tests)
+
+-- Événements à part (pas ConfortEvent) : ceux des buffs ne sont demandés que pour le joueur
+local ev = CreateFrame("Frame")
+ev:SetScript("OnEvent", function(_, event, unit, _, spell)
+  if not active then return end
+  if event == "PLAYER_REGEN_DISABLED" then
+    for _, b in pairs(secures) do b:Hide() end -- (encore permis à cet instant)
+    if holder then holder:StopMovingOrSizing() end -- (le bouton caché ne dira plus que la souris l'a lâché)
+    return
+  elseif event == "SPELLS_CHANGED" then book = nil
+  elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+    -- Relancé pendant que les buffs sont illisibles : la durée connue repart de zéro
+    local name = num(spell) and spellName(spell)
+    for _, e in ipairs(name and not calm() and entries() or {}) do
+      local l = last[e.key]
+      if l and l.dur and e.cast and select(2, castOf(e)) == name then l.exp = now() + l.dur end
+    end
+  end
+  soon()
+end)
+ns.ConfortWhen({ "buffReminder", "buffSleepCities", "buffFlash", "buffIconOnly", "buffScale" }, function(on)
+  active = on
+  if ev.UnregisterAllEvents then ev:UnregisterAllEvents() end
+  if on then
+    for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_ENTERING_WORLD",
+      "ZONE_CHANGED_NEW_AREA", "SPELLS_CHANGED", "MINIMAP_UPDATE_TRACKING", "WEAPON_ENCHANT_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
+    for _, e in ipairs({ "UNIT_AURA", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_INVENTORY_CHANGED" }) do pcall(ev.RegisterUnitEvent, ev, e, "player") end
+  end
+  for _, c in ipairs(cards) do c:Hide() end -- (reposées avec les nouveaux réglages)
+  if on and not holder then newCard(1):Hide() end
+  if holder then holder:SetScale((tonumber(ns:Confort("buffScale")) or 100) / 100) end
+  if on then C_Timer.After(1, check) elseif holder then check() end
+end)
+function ns:TestBuffCards()
+  if not self:ConfortOn("buffReminder") then ns.Print("Active d'abord le rappel de tes buffs.") return end
+  testUntil = now() + 10
+  check()
+  C_Timer.After(10.1, check)
+end
+
+-- Choix des buffs : une ligne par buff connu, le bouton règle le moment de l'alerte
+local choice, drawChoice
+local function delayText(s) return s == 0 and "À la fin" or s < 60 and s .. " s avant" or string.format("%d min avant", s / 60) end
+function drawChoice()
+  choice:List(entries(), function(r, e)
+    local warn = warnOf(e)
+    local id, name = castOf(e)
+    r:Fill(e, { check = warn ~= nil, icon = id and ns:SpellIcon(id) or "Interface\\Icons\\" .. (e.icon or "INV_Misc_QuestionMark"), name = name or e.label,
+      link = id and "spell:" .. id or nil, tip = not e.cast and "À poser depuis tes sacs : la carte te prévient seulement." or nil,
+      button = warn and delayText(warn) or nil,
+      act = function()
+        local at = 1
+        for i, w in ipairs(WARN) do if w == warn then at = i end end
+        list()[e.key] = WARN[at % #WARN + 1]
+        drawChoice(); soon()
+      end,
+      click = function()
+        list()[e.key] = not warn and 60 or false
+        snoozed[e.key] = nil
+        drawChoice(); soon()
+      end })
+  end, "Ton personnage ne connaît encore aucun buff à surveiller.")
+end
+function ns:ShowBuffChoice()
+  if choice and choice:IsShown() then choice:Hide() return end
+  if not choice then
+    choice = ns.ToolWindow("FORGEVERBuffChoice", "Buffs à surveiller", 400, 74, 9, function() drawChoice() end)
+    choice.hint:SetText("Pour ce personnage. Coche un buff, puis choisis à droite quand te prévenir.")
+  end
+  book = nil
+  choice:Show(); drawChoice()
+end
+
+---------------------------------------------------------------------------
+-- Rangs dépassés dans les barres : comparés au grimoire après une visite chez le maître, jamais en combat
+---------------------------------------------------------------------------
+-- Sort d'une case : GetActionInfo ne donne que le premier rang, l'infobulle de la case dit lequel est vraiment posé
+local function slotSpell(slot)
+  if not GetActionInfo then return end
+  local kind, id = GetActionInfo(slot)
+  if kind ~= "spell" then return end
+  if C_TooltipInfo and C_TooltipInfo.GetAction then
+    local ok, t = pcall(C_TooltipInfo.GetAction, slot)
+    local spell = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Spell or 1
+    if ok and type(t) == "table" and t.type == spell and num(t.id) then return t.id end
+  end
+  return num(id)
+end
+local function keep()
+  local c = ns.ConfortChar()
+  c.keepRank = c.keepRank or {}
+  return c.keepRank
+end
+local function lowRanks()
+  local out, by, known = {}, {}, spellbook()
+  for slot = 1, 180 do
+    -- (121 à 144 : barres remplacées par le jeu, véhicules et formes spéciales)
+    local id = (slot <= 120 or slot > 144) and slotSpell(slot)
+    local name = id and spellName(id)
+    local best = name and known[name]
+    local rank = best and rankOf(id)
+    if rank and best.rank and best.rank > rank and not keep()[id] then
+      local x = by[id]
+      if not x then x = { id = id, name = name, rank = rank, to = best.id, best = best.rank, slots = {} }; by[id] = x; out[#out + 1] = x end
+      x.slots[#x.slots + 1] = slot
+    end
+  end
+  return out
+end
+ns._LowRanks = lowRanks -- (tests)
+
+local rankWin, drawRanks, found
+local shown = {} -- déjà proposés pendant cette connexion
+local function replace(x)
+  if not calm() then ns.Print("Attends la fin du combat pour changer tes barres.") return false end
+  if GetCursorInfo and GetCursorInfo() then ClearCursor() end
+  for _, slot in ipairs(x.slots) do
+    if slotSpell(slot) == x.id then -- (case changée entre-temps : laissée)
+      C_Spell.PickupSpell(x.to)
+      if GetCursorInfo() == "spell" then PlaceAction(slot) end
+      ClearCursor() -- l'ancien rang est resté sur le curseur
+    end
+  end
+  return true
+end
+local function without(x)
+  for i, y in ipairs(found) do if y == x then table.remove(found, i) break end end
+  if #found == 0 then rankWin:Hide() else drawRanks() end
+end
+function drawRanks()
+  rankWin:List(found, function(r, x)
+    r:Fill(x, { icon = ns:SpellIcon(x.to), name = x.name, info = "Rang " .. x.rank .. " → " .. x.best, link = "spell:" .. x.to,
+      button = "Remplacer", act = function() if replace(x) then without(x) end end,
+      drop = function() keep()[x.id] = true; without(x) end, dropTip = "Garder ce rang, ne plus demander" })
+  end, nil, 40)
+  rankWin.all:Restyle()
+end
+function ns:CheckLowRanks(asked)
+  if asked then book = nil end
+  if not calm() then if asked then ns.Print("Attends la fin du combat pour changer tes barres.") end return end
+  local list, fresh = lowRanks(), false
+  for _, x in ipairs(list) do
+    local k = x.id .. ">" .. x.to
+    if not shown[k] then shown[k], fresh = true, true end
+  end
+  if #list == 0 then
+    if asked then ns.Print("Tes barres ont déjà les meilleurs rangs de tes sorts.") end
+    return
+  end
+  if not (fresh or asked) then return end
+  if not rankWin then
+    rankWin = ns.ToolWindow("FORGEVERLowRanks", "De meilleurs rangs pour tes barres", 440, 74, 8, function() drawRanks() end)
+    rankWin.hint:SetText("Ces sorts de tes barres existent à un rang plus élevé. La croix garde le rang actuel.")
+    rankWin.all = ns.HubEnv.makeButton(rankWin, "Tout remplacer", 130, 26, function()
+      for _, x in ipairs(found) do if not replace(x) then return end end
+      rankWin:Hide()
+    end, "primary")
+    rankWin.all:SetPoint("BOTTOMRIGHT", -14, 12)
+  end
+  found = list
+  rankWin:Show(); drawRanks()
+end
+
+local trainerOpen, waiting = false, false
+local function checkSoon()
+  if waiting then return end
+  waiting = true
+  C_Timer.After(1.5, function()
+    waiting = false
+    if not trainerOpen then book = nil; ns.ConfortCalm("lowRank", function() if ns:ConfortOn("lowRank") then ns:CheckLowRanks() end end) end
+  end)
+end
+ns.ConfortEvent("lowRank", { "TRAINER_SHOW", "TRAINER_CLOSED", "LEARNED_SPELL_IN_SKILL_LINE" }, function(event)
+  -- Pendant la visite, les sorts s'achètent un à un : une seule fenêtre, en partant
+  if event == "TRAINER_SHOW" then trainerOpen = true return end
+  if event == "TRAINER_CLOSED" then trainerOpen = false end
+  checkSoon()
+end)

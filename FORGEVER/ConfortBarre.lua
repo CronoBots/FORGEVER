@@ -1,0 +1,487 @@
+local ADDON, ns = ...
+
+-- Confort, « Outils » : barre d'infos (or, sacs, usure, expérience, lieu, heure…) et petites fenêtres partagées par
+-- les outils (ConfortBuffs.lua, ConfortSacs.lua). Comportement étudié dans OneForAll (GPL-3), écrit pour FORGEVER.
+--
+-- La barre ne fait que montrer : aucun bouton n'agit sur le jeu. Repliée, elle n'écoute plus rien ; ouverte, elle
+-- n'écoute que les événements des infos choisies et se relit au plus une fois par seconde.
+
+-- Valeur la plus proche dans une liste de choix : OneForAll a des curseurs, la page Confort des choix
+function ns.ConfortNearest(options)
+  return function(v)
+    v = tonumber(v)
+    if not v then return nil end
+    local best
+    for _, o in ipairs(options) do if not best or math.abs(o[1] - v) < math.abs(best - v) then best = o[1] end end
+    return best
+  end
+end
+-- Réglages de OneForAll s'il est chargé, pour les aides qu'il range hors de sa page « Quality of Life »
+function ns.ConfortOther()
+  local f = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  local ok, v = pcall(f or function() end, "OneForAll")
+  if ok and v and type(OneForAllDB) == "table" then return OneForAllDB end
+end
+ns.CONFORT_SIZES = { { 80, "80 %" }, { 90, "90 %" }, { 100, "100 %" }, { 110, "110 %" }, { 125, "125 %" }, { 150, "150 %" } }
+local SIZES, nearest = ns.CONFORT_SIZES, ns.ConfortNearest
+local DELAYS = { { 1, "1 seconde" }, { 3, "3 secondes" }, { 5, "5 secondes" }, { 10, "10 secondes" } }
+local ALPHAS = { { 0, "Sans fond" }, { 25, "25 %" }, { 50, "50 %" }, { 75, "75 %" }, { 100, "100 %" } }
+
+ns.ConfortDefine("outils", "Barre d'infos", {
+  { key = "infoBar", label = "Barre d'infos en haut de l'écran", desc = "Ton or, tes sacs, ton expérience… d'un coup d'œil. Glisse-la où tu veux.", def = false, ofa = "infoBar",
+    more = { { key = "infoBarItems", kind = "action", button = "Choisir…", run = function() ns:ShowInfoBarChoice() end } } },
+  { key = "infoBarPinned", parent = "infoBar", label = "Toujours visible", desc = "Sinon, elle se replie quand la souris s'en va et revient quand tu passes dessus.", def = true, ofa = "infoBarPinned", ofaDef = false, both = true },
+  { key = "infoBarDelay", parent = "infoBar", label = "Se replier après", desc = "Quand elle n'est pas toujours visible.", kind = "choice", options = DELAYS, def = 3, ofa = "infoBarDelay", both = true, fromOfa = nearest(DELAYS),
+    hide = function() return ns:Confort("infoBarPinned") and true or false end },
+  { key = "infoBarScale", parent = "infoBar", label = "Taille de la barre", desc = "Du texte et des icônes.", kind = "choice", options = SIZES, def = 100, ofa = "infoBarScale", both = true, fromOfa = nearest(SIZES) },
+  { key = "infoBarAlpha", parent = "infoBar", label = "Opacité du fond", desc = "Le texte reste toujours lisible.", kind = "choice", options = ALPHAS, def = 75, ofa = "infoBarAlpha", both = true, fromOfa = nearest(ALPHAS) },
+})
+
+local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
+local function num(v) return ns.isNum(v) and v or nil end
+local function now() return GetTime and GetTime() or 0 end
+local function store()
+  ns.db.toolBar = ns.db.toolBar or {}
+  ns.db.toolBar.items = ns.db.toolBar.items or {}
+  return ns.db.toolBar
+end
+
+---------------------------------------------------------------------------
+-- Petites fenêtres des outils : titre, aide, liste défilante. Couleurs et police du thème choisi (Hub.lua), connus
+-- seulement une fois l'addon chargé : rien n'est créé avant la première ouverture.
+---------------------------------------------------------------------------
+local ROW = 34
+local function toolRow(f, i)
+  local E = ns.HubEnv
+  local r = CreateFrame("Button", nil, f)
+  r:SetSize(f.w - 28, ROW - 4); r:SetPoint("TOPLEFT", 14, -(f.top + (i - 1) * ROW))
+  r.link, r.tip, r.act, r.x, r.hover = false, false, false, false, false
+  r.box = E.box(r, "BACKGROUND", 6)
+  r.check = r:CreateTexture(nil, "ARTWORK"); r.check:SetSize(18, 18); r.check:SetPoint("LEFT", 8, 0)
+  r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(20, 20); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  r.name = E.text(r, "GameFontHighlight", 12, "medium"); r.name:SetWordWrap(false); r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+  r.info = E.text(r, "GameFontHighlightSmall", 11); r.info:SetJustifyH("RIGHT")
+  r.drop = false
+  r.del = E.makeButton(r, "×", 22, 22, function() if r.drop then r.drop(r.x) end end, "ghost"); r.del:SetPoint("RIGHT", -4, 0)
+  r.btn = E.makeButton(r, "", 84, 22, function() if r.act then r.act(r.x) end end, "secondary")
+  local function paint() r.box:SetColors(r.hover and E.skin().hover or E.skin().row, E.skin().border) end
+  r.Paint = paint
+  r:SetScript("OnEnter", function(self)
+    self.hover = true; paint()
+    if not (self.link or self.tip) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if self.link then pcall(GameTooltip.SetHyperlink, GameTooltip, self.link) end
+    if self.tip then ns.TrAdd(GameTooltip, self.tip, 1, 1, 1, true) end
+    GameTooltip:Show()
+  end)
+  r:SetScript("OnLeave", function(self) self.hover = false; paint(); GameTooltip:Hide() end)
+  -- Contenu : check (true, false ou nil : pas de case), icon, name, color, info, button (texte, nil : sans bouton),
+  -- act (clic du bouton), drop et dropTip (croix à droite), click (clic de la ligne), link, tip
+  function r:Fill(x, c)
+    self.x, self.link, self.tip, self.act, self.drop = x, c.link or false, c.tip or false, c.act or false, c.drop or false
+    self.check:SetShown(c.check ~= nil)
+    if c.check ~= nil then
+      self.check:SetTexture(c.check and "Interface\\Buttons\\UI-CheckBox-Check" or "Interface\\Buttons\\UI-CheckBox-Up")
+    end
+    self.icon:ClearAllPoints(); self.icon:SetPoint("LEFT", c.check ~= nil and 34 or 8, 0)
+    self.icon:SetTexture(c.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    self.name:SetText(c.name or "")
+    local col = c.color or E.skin().text
+    self.name:SetTextColor(col[1], col[2], col[3]); self.name:SetAlpha(c.check == false and 0.6 or 1)
+    self.del:SetShown(c.drop ~= nil); self.del.tip = c.dropTip or false; self.del:Restyle()
+    self.btn:SetShown(c.button ~= nil)
+    self.btn:ClearAllPoints(); self.btn:SetPoint("RIGHT", c.drop and -30 or -4, 0)
+    if c.button then self.btn.text:SetText(c.button); self.btn:Restyle() end
+    self.info:ClearAllPoints(); self.info:SetPoint("RIGHT", c.button and self.btn or self, c.button and "LEFT" or "RIGHT", (c.drop and not c.button) and -34 or -8, 0)
+    self.info:SetText(c.info or ""); self.info:SetTextColor(E.rgb(E.skin().muted))
+    self.name:SetPoint("RIGHT", self.info, "LEFT", -6, 0)
+    self:SetScript("OnClick", c.click and function() c.click(x) end or nil)
+    paint()
+    self:Show()
+  end
+  f.rows[i] = r
+  return r
+end
+
+-- w : largeur · top : place du titre et de l'aide · n : lignes montrées à la fois · redraw : refait la fenêtre
+function ns.ToolWindow(name, title, w, top, n, redraw)
+  local E = ns.HubEnv
+  local f = CreateFrame("Frame", name, UIParent)
+  f.w, f.top, f.n, f.off, f.rows = w, top, n, 0, {}
+  f:SetSize(w, 200); f:SetPoint("CENTER", 0, 40); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetClampedToScreen(true)
+  f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  E.shadow(f); f.box = E.box(f, "BACKGROUND", 10)
+  f.title = E.text(f, "GameFontNormal", 14, "bold"); f.title:SetPoint("TOPLEFT", 14, -12); f.title:SetText(title)
+  f.hint = E.text(f, "GameFontHighlightSmall", 11); f.hint:SetPoint("TOPLEFT", 14, -34); f.hint:SetWidth(w - 28)
+  f.none = E.text(f, "GameFontHighlight", 12); f.none:SetPoint("TOPLEFT", 16, -top - 4); f.none:SetWidth(w - 32)
+  f.close = E.makeButton(f, "×", 26, 24, function() f:Hide() end, "ghost"); f.close:SetPoint("TOPRIGHT", -8, -8)
+  f:EnableMouseWheel(true)
+  f:SetScript("OnMouseWheel", function(self, d) self.off = self.off - d; redraw() end)
+  -- items : tout ce qu'il y a à montrer · fill(ligne, objet) · empty : phrase quand il n'y a rien · foot : place en bas
+  function f:List(items, fill, empty, foot)
+    self.box:SetColors(E.skin().panel, E.skin().border)
+    self.title:SetTextColor(E.rgb(E.accent())); self.hint:SetTextColor(E.rgb(E.skin().muted)); self.none:SetTextColor(E.rgb(E.skin().muted))
+    self.close:Restyle()
+    self.off = math.max(0, math.min(self.off, #items - self.n))
+    for i = 1, self.n do
+      local x = items[self.off + i]
+      local r = self.rows[i]
+      if x then fill(r or toolRow(self, i), x) elseif r then r:Hide() end
+    end
+    self.none:SetText(#items == 0 and empty or "")
+    self:SetHeight(self.top + math.max(1, math.min(#items, self.n)) * ROW + 10 + (foot or 0))
+  end
+  f:Hide()
+  if UISpecialFrames then table.insert(UISpecialFrames, name) end -- Échap ferme
+  return f
+end
+
+---------------------------------------------------------------------------
+-- Infos à montrer : { key, label, icon, on (montrée au départ), events, tick (relue chaque seconde), text(), tip(tt), page }
+-- text() renvoie nil quand il n'y a rien à dire : l'info laisse sa place aux autres.
+---------------------------------------------------------------------------
+local goldStart
+local GREY, GREEN, RED = { 0.75, 0.75, 0.75 }, { 0.3, 1, 0.4 }, { 1, 0.42, 0.38 }
+local function add(tt, t, c) c = c or GREY; ns.TrAdd(tt, t, c[1], c[2], c[3], true) end
+local function add2(tt, a, b, c) c = c or GREY; ns.TrAdd2(tt, a, b, 1, 1, 1, c[1], c[2], c[3]) end
+local function pct(a, b) return math.floor(a / b * 100 + 0.5) end
+local function slots()
+  local C, free, size = C_Container, 0, 0
+  if not (C and C.GetContainerNumFreeSlots) then return end
+  for bag = 0, (NUM_BAG_SLOTS or 4) do
+    local n, f, family = C.GetContainerNumSlots(bag), C.GetContainerNumFreeSlots(bag)
+    -- (carquois et sacs de métier à part : un objet ordinaire n'y entre pas)
+    if num(n) and num(f) and (family == nil or family == 0) then free, size = free + f, size + n end
+  end
+  return free, size
+end
+local function worn()
+  local low
+  if not GetInventoryItemDurability then return end
+  for slot = 1, 19 do
+    local cur, max = GetInventoryItemDurability(slot)
+    if num(cur) and num(max) and max > 0 then low = math.min(low or 1, cur / max) end
+  end
+  return low
+end
+-- Temps avant de pouvoir réutiliser la pierre de foyer : 0 prête, nil sans pierre ou valeur illisible
+local HEARTH = 6948
+local function hearthLeft()
+  local f = C_Container and C_Container.GetItemCooldown
+  if not f or ns.ConfortItemCount(HEARTH) == 0 then return end
+  local start, dur = f(HEARTH)
+  if not (num(start) and num(dur)) then return end
+  if start > now() then start = start - 2 ^ 32 / 1000 end -- (compteur du jeu reparti de zéro : ordinateur allumé longtemps)
+  return start > 0 and math.max(0, start + dur - now()) or 0
+end
+local function minutes(s) return s >= 60 and math.ceil(s / 60) .. " min" or math.ceil(s) .. " s" end
+local function friendsOnline()
+  local n = C_FriendList and C_FriendList.GetNumOnlineFriends and num(C_FriendList.GetNumOnlineFriends()) or 0
+  if BNGetNumFriends then
+    local _, bn = BNGetNumFriends()
+    n = n + (num(bn) or 0)
+  end
+  return n
+end
+
+local ITEMS = {
+  { key = "gold", label = "Ton or", icon = "INV_Misc_Coin_01", on = true, events = { "PLAYER_MONEY" },
+    text = function()
+      local m = num(GetMoney and GetMoney())
+      if not m then return end
+      if not goldStart and m > 0 then goldStart = m end
+      return ns.MoneyShort(m)
+    end,
+    tip = function(tt)
+      local m = num(GetMoney()) or 0
+      local d = m - (goldStart or m)
+      add2(tt, "Depuis ta connexion", (d < 0 and "- " or "+ ") .. ns.MoneyText(math.abs(d)), d < 0 and RED or GREEN)
+      local total, others = m, {}
+      for who, r in pairs(ns:Inventories()) do
+        if who ~= ns.charKey and type(r) == "table" and num(r.money) then
+          total = total + r.money
+          others[#others + 1] = { (tostring(who):gsub("%-[^%-]*$", "")), r.money }
+        end
+      end
+      table.sort(others, function(a, b) return a[2] > b[2] end)
+      for i = 1, math.min(8, #others) do add2(tt, others[i][1], ns.MoneyText(others[i][2])) end
+      if #others > 0 then add2(tt, "Tous tes personnages", ns.MoneyText(total), { 1, 0.82, 0 }) end
+    end },
+  { key = "bags", label = "Places libres", icon = "INV_Misc_Bag_08", on = true, events = { "BAG_UPDATE_DELAYED" }, page = "bags",
+    text = function()
+      local free, size = slots()
+      return free and size > 0 and ((free <= 3 and "|cffff6b61" or "") .. free .. " / " .. size .. (free <= 3 and "|r" or "")) or nil
+    end,
+    tip = function(tt) local free, size = slots(); add(tt, (free or 0) .. " places libres sur " .. (size or 0) .. ", sans les sacs spéciaux.") end },
+  { key = "durability", label = "Usure", icon = "Trade_BlackSmithing", on = true, events = { "UPDATE_INVENTORY_DURABILITY" },
+    text = function()
+      local low = worn()
+      if not low then return end
+      local c = low < 0.2 and "|cffff6b61" or low < 0.5 and "|cffffc04d" or ""
+      return c .. pct(low, 1) .. " %" .. (c ~= "" and "|r" or "")
+    end,
+    tip = function(tt) add(tt, "La durabilité de ta pièce la plus usée.") end },
+  { key = "xp", label = "Expérience", icon = "Spell_Holy_SurgeOfLight", on = true, events = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_EXHAUSTION" },
+    text = function()
+      local xp, max, lvl = num(UnitXP and UnitXP("player")), num(UnitXPMax and UnitXPMax("player")), num(UnitLevel("player"))
+      if not (xp and max and lvl) or max <= 0 or (GetMaxPlayerLevel and lvl >= (num(GetMaxPlayerLevel()) or 60)) then return end
+      return "Niv. " .. lvl .. " · " .. pct(xp, max) .. " %"
+    end,
+    tip = function(tt)
+      local xp, max, rest = num(UnitXP("player")) or 0, num(UnitXPMax("player")) or 0, num(GetXPExhaustion and GetXPExhaustion())
+      add2(tt, "Avant le prochain niveau", (BreakUpLargeNumbers or tostring)(max - xp) .. " points")
+      if rest and max > 0 then add2(tt, "Expérience de repos", pct(rest, max) .. " %", { 0.4, 0.65, 1 }) end
+    end },
+  { key = "zone", label = "Lieu", icon = "INV_Misc_Map_01", on = true, events = { "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" },
+    text = function() return str(GetMinimapZoneText and GetMinimapZoneText()) or str(GetZoneText and GetZoneText()) end,
+    tip = function(tt) local z = str(GetZoneText and GetZoneText()); if z then tt:AddLine(z, 1, 1, 1) end end },
+  { key = "coords", label = "Coordonnées", icon = "INV_Misc_Spyglass_03", on = true, tick = true, events = { "ZONE_CHANGED_NEW_AREA" },
+    text = function()
+      local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+      local p = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
+      if not p then return end -- (donjon, raid : le jeu ne les donne pas)
+      local x, y = p:GetXY()
+      return num(x) and num(y) and string.format("%d, %d", math.floor(x * 100 + 0.5), math.floor(y * 100 + 0.5)) or nil
+    end },
+  { key = "time", label = "Heure locale", icon = "INV_Misc_PocketWatch_01", on = true, tick = true,
+    text = function() return date("%H:%M") end,
+    tip = function(tt)
+      local h, m = GetGameTime()
+      if num(h) and num(m) then add2(tt, "Heure du royaume", string.format("%02d:%02d", h, m)) end
+    end },
+  { key = "fps", label = "Images par seconde et latence", icon = "Spell_Nature_TimeStop", on = true, tick = true,
+    text = function()
+      local fps = num(GetFramerate and GetFramerate())
+      local _, _, home, world = GetNetStats()
+      if not fps then return end
+      return math.floor(fps + 0.5) .. " i/s · " .. (num(world) or num(home) or 0) .. " ms"
+    end,
+    tip = function(tt)
+      local _, _, home, world = GetNetStats()
+      add2(tt, "Latence du royaume", (num(home) or 0) .. " ms"); add2(tt, "Latence du monde", (num(world) or 0) .. " ms")
+    end },
+  { key = "spells", label = "Sorts à apprendre", icon = "INV_Misc_Book_11", events = { "PLAYER_LEVEL_UP", "SPELLS_CHANGED", "TRAINER_CLOSED" }, page = "trainer",
+    text = function()
+      local list = ns:TrainerList(0)
+      return #list > 0 and #list .. (#list > 1 and " sorts" or " sort") or nil
+    end,
+    tip = function(tt)
+      local list, _, cost = ns:TrainerList(0)
+      for i = 1, math.min(10, #list) do
+        local name, rank = ns:SpellLabel(list[i].id)
+        add(tt, name .. (rank and " (" .. rank .. ")" or ""), { 1, 1, 1 })
+      end
+      if #list > 10 then add(tt, "… et " .. (#list - 10) .. " autres") end
+      add2(tt, "Prix chez ton maître", ns.MoneyText(cost), { 1, 0.82, 0 })
+    end },
+  { key = "hearth", label = "Pierre de foyer", icon = "INV_Misc_Rune_01", tick = true, events = { "HEARTHSTONE_BOUND", "BAG_UPDATE_COOLDOWN" },
+    text = function()
+      local left = hearthLeft()
+      return left and (left > 0 and minutes(left) or "Prête") or nil
+    end,
+    tip = function(tt) local home = str(GetBindLocation and GetBindLocation()); if home then add2(tt, "Ton foyer", home, { 1, 1, 1 }) end end },
+  { key = "guild", label = "Guilde en ligne", icon = "INV_Shirt_GuildTabard_01", events = { "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE" }, page = "guild",
+    text = function()
+      if not (IsInGuild and IsInGuild() and GetNumGuildMembers) then return end
+      local _, online = GetNumGuildMembers()
+      return num(online) and tostring(online) or nil
+    end,
+    tip = function(tt) local all, online = GetNumGuildMembers(); add(tt, (num(online) or 0) .. " en ligne sur " .. (num(all) or 0) .. " membres") end },
+  { key = "friends", label = "Amis en ligne", icon = "Spell_Holy_PrayerOfHealing", events = { "FRIENDLIST_UPDATE", "BN_FRIEND_INFO_CHANGED", "BN_FRIEND_ACCOUNT_ONLINE", "BN_FRIEND_ACCOUNT_OFFLINE" },
+    text = function() return tostring(friendsOnline()) end,
+    tip = function(tt)
+      local L, shown = C_FriendList, 0
+      for i = 1, L and L.GetNumFriends and num(L.GetNumFriends()) or 0 do
+        local f = L.GetFriendInfoByIndex(i)
+        if f and f.connected and str(f.name) and shown < 12 then shown = shown + 1; tt:AddDoubleLine(f.name, str(f.area) or "", 1, 1, 1, 0.75, 0.75, 0.75) end
+      end
+    end },
+  { key = "mail", label = "Courrier", icon = "INV_Letter_15", on = true, events = { "UPDATE_PENDING_MAIL", "MAIL_CLOSED" },
+    text = function() return HasNewMail and HasNewMail() and "Courrier" or nil end,
+    tip = function(tt) add(tt, "Du courrier t'attend à la boîte aux lettres.") end },
+}
+ns._InfoBarItems = ITEMS -- (tests)
+local function chosen(d)
+  local v = store().items[d.key]
+  if v == nil then return d.on or false end
+  return v
+end
+
+---------------------------------------------------------------------------
+-- La barre
+---------------------------------------------------------------------------
+local H, GAP = 24, 14
+local bar, chooser, drawChooser
+local active, folded, over, ticker, pending = false, false, 0, nil, false
+local texts, dirty = {}, {}
+local ev = CreateFrame("Frame")
+
+local function layout()
+  local x = 10
+  for _, d in ipairs(ITEMS) do
+    local b = bar.btn[d.key]
+    local t = not folded and chosen(d) and texts[d.key]
+    if t then
+      if not b then b = bar:NewItem(d) end
+      b.text:SetText(t)
+      local w = num(b.text:GetStringWidth())
+      w = 14 + 5 + math.ceil(w and w > 0 and w or #t * 6)
+      b:SetSize(w, H); b:ClearAllPoints(); b:SetPoint("LEFT", x, 0); b:Show()
+      x = x + w + GAP
+    elseif b then b:Hide() end
+  end
+  bar.grip:SetShown(folded or x == 10)
+  if folded or x == 10 then bar:SetSize(90, 10) else bar:SetSize(x - GAP + 10, H) end
+end
+local function draw()
+  pending = false
+  if not active or folded then return end
+  local changed = false
+  for _, d in ipairs(ITEMS) do
+    if chosen(d) and (dirty[d.key] or dirty.all) then
+      local ok, t = pcall(d.text)
+      t = ok and str(t) or false
+      if t ~= texts[d.key] then texts[d.key], changed = t, true end
+    end
+  end
+  if changed or dirty.all then layout() end
+  wipe(dirty)
+end
+local function soon()
+  if pending then return end
+  pending = true
+  C_Timer.After(0.2, draw)
+end
+ev:SetScript("OnEvent", function(_, event)
+  for _, d in ipairs(ITEMS) do
+    for _, e in ipairs(d.events or {}) do if e == event then dirty[d.key] = true end end
+  end
+  soon()
+end)
+
+local setFolded
+local function tick()
+  for _, d in ipairs(ITEMS) do if d.tick then dirty[d.key] = true end end
+  draw()
+  if ns:Confort("infoBarPinned") then return end
+  if bar:IsMouseOver() or (chooser and chooser:IsShown()) then over = now()
+  elseif now() - over >= (tonumber(ns:Confort("infoBarDelay")) or 3) then setFolded(true) end
+end
+-- Écoute et minuterie : seulement pour ce qui est montré, rien une fois repliée ou l'option coupée
+local function listen()
+  if ev.UnregisterAllEvents then ev:UnregisterAllEvents() end
+  if ticker then ticker:Cancel(); ticker = nil end
+  if not active or folded then return end
+  local needTick = not ns:Confort("infoBarPinned")
+  for _, d in ipairs(ITEMS) do
+    if chosen(d) then
+      for _, e in ipairs(d.events or {}) do pcall(ev.RegisterEvent, ev, e) end
+      needTick = needTick or d.tick
+    end
+  end
+  if needTick then ticker = C_Timer.NewTicker(1, tick) end
+end
+function setFolded(v)
+  if v == folded and not dirty.all then return end
+  folded, over = v, now()
+  dirty.all = not v or nil
+  listen()
+  if v then layout() else draw() end
+end
+
+-- Place gardée en points de l'écran, par rapport au milieu du bord haut : elle tient quand la taille ou le contenu change
+local function place()
+  local s, p = bar:GetScale(), store().pos
+  s = num(s) and s > 0 and s or 1
+  bar:ClearAllPoints()
+  bar:SetPoint("TOP", UIParent, "TOP", (p and p[1] or 0) / s, (p and p[2] or -2) / s)
+end
+local function savePlace()
+  bar:StopMovingOrSizing()
+  local s, cx, top = num(bar:GetScale()) or 1, bar:GetCenter(), bar:GetTop()
+  local ux, utop = UIParent:GetCenter(), UIParent:GetTop()
+  if num(cx) and num(top) and num(ux) and num(utop) then
+    store().pos = { math.floor(cx * s - ux + 0.5), math.floor(top * s - utop + 0.5) }
+  end
+  place()
+end
+
+local function create()
+  local T = ns.Theme
+  local b = CreateFrame("Button", "FORGEVERInfoBar", UIParent)
+  b:SetFrameStrata("LOW"); b:SetClampedToScreen(true); b:SetMovable(true); b:SetSize(90, 10)
+  b.btn = {}
+  b.box = T.box(b, "BACKGROUND", 5)
+  b.grip = b:CreateTexture(nil, "ARTWORK"); b.grip:SetTexture(T.WHITE); b.grip:SetSize(40, 2); b.grip:SetPoint("CENTER")
+  local function wire(f)
+    f:RegisterForClicks("LeftButtonUp", "RightButtonUp"); f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function() b:StartMoving() end)
+    f:SetScript("OnDragStop", savePlace)
+  end
+  wire(b)
+  b:SetScript("OnClick", function(_, btn) if btn == "RightButton" then ns:ShowInfoBarChoice() end end)
+  b:SetScript("OnEnter", function() if folded then setFolded(false) end end)
+  function b:NewItem(d)
+    local i = CreateFrame("Button", nil, self)
+    i.icon = i:CreateTexture(nil, "ARTWORK"); i.icon:SetSize(14, 14); i.icon:SetPoint("LEFT")
+    i.icon:SetTexture("Interface\\Icons\\" .. d.icon); i.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    i.text = ns.TrFS(i:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")); i.text:SetPoint("LEFT", 19, 0)
+    T.font(i.text, "medium", 12); i.text:SetTextColor(0.95, 0.95, 0.95); i.text:SetWordWrap(false)
+    wire(i)
+    i:SetScript("OnClick", function(_, btn)
+      if btn == "RightButton" then ns:ShowInfoBarChoice() elseif d.page then ns:ShowHub(d.page) end
+    end)
+    i:SetScript("OnEnter", function(s)
+      GameTooltip:SetOwner(s, "ANCHOR_BOTTOM")
+      ns.TrAdd(GameTooltip, d.label, 1, 0.82, 0)
+      if d.tip then pcall(d.tip, GameTooltip) end
+      add(GameTooltip, (d.page and "Clic : ouvrir la page · " or "") .. "Clic droit : choisir les infos · Glisser : déplacer", { 0.55, 0.55, 0.55 })
+      GameTooltip:Show()
+    end)
+    i:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    self.btn[d.key] = i
+    return i
+  end
+  return b
+end
+
+ns.ConfortWhen({ "infoBar", "infoBarPinned", "infoBarDelay", "infoBarScale", "infoBarAlpha" }, function(on)
+  active = on
+  if not on then
+    listen()
+    if bar then bar:Hide() end
+    if chooser then chooser:Hide() end
+    return
+  end
+  bar = bar or create()
+  bar:SetScale((tonumber(ns:Confort("infoBarScale")) or 100) / 100)
+  local a = (tonumber(ns:Confort("infoBarAlpha")) or 75) / 100
+  local s, c = ns.Theme.skin(), ns.Theme.accent()
+  bar.box:SetColors(s.bg, a >= 1 and s.border or nil, a); bar.grip:SetVertexColor(c[1], c[2], c[3], 0.9)
+  place(); bar:Show()
+  dirty.all = true
+  setFolded(false) -- toujours dépliée d'abord : le joueur voit ce qu'il vient de régler
+end)
+ns._InfoBar = function() return bar, folded, texts end -- (tests)
+ns._InfoBarTick = tick
+
+-- Choix des infos (clic droit sur la barre, ou bouton de la page Confort)
+function drawChooser()
+  chooser:List(ITEMS, function(r, d)
+    local isOn = chosen(d)
+    r:Fill(d, { check = isOn, icon = "Interface\\Icons\\" .. d.icon, name = d.label, click = function()
+      store().items[d.key] = not isOn
+      texts[d.key] = false; dirty.all = true
+      listen(); draw(); drawChooser()
+    end })
+  end)
+end
+function ns:ShowInfoBarChoice()
+  if chooser and chooser:IsShown() then chooser:Hide() return end
+  if not chooser then
+    chooser = ns.ToolWindow("FORGEVERInfoBarChoice", "Infos de la barre", 320, 60, #ITEMS, function() drawChooser() end)
+    chooser.hint:SetText("Coche ce que tu veux voir.")
+  end
+  chooser:Show(); drawChooser()
+end
