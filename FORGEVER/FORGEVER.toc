@@ -56,6 +56,9 @@ Pvp.lua
 Options.lua
 Confort.lua
 ConfortBase.lua
+ConfortCadresData.lua
+ConfortInfobulles.lua
+ConfortCadres.lua
 Usage.lua
 UpdateNotes.lua
 WhatsNew.lua
