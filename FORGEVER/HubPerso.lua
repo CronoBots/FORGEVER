@@ -145,61 +145,6 @@ PAGE_FUNCS.gear = function()
   if slot then slotDetail(slot) else gearSummary() end
 end
 
--- Menu déroulant : refermé par un clic ailleurs (un écran invisible juste dessous prend ce clic) et par Échap.
--- Sans cela, un menu ouvert sans choisir restait affiché, même la fenêtre fermée.
-local function closeOnClickAway(menu, name)
-  local catcher = CreateFrame("Button", nil, UIParent)
-  catcher:SetAllPoints(UIParent); catcher:SetFrameStrata("FULLSCREEN"); catcher:Hide()
-  if catcher.RegisterForClicks then catcher:RegisterForClicks("AnyUp") end
-  catcher:SetScript("OnClick", function() menu:Hide(); catcher:Hide() end)
-  menu:HookScript("OnShow", function() catcher:Show() end)
-  menu:HookScript("OnHide", function() catcher:Hide() end)
-  menu.catcher = catcher
-  if name and UISpecialFrames then _G[name] = menu; tinsert(UISpecialFrames, name) end
-end
-
--- Petite liste déroulante générique : entries = { { valeur, libellé }, … }
-local choiceMenu
-local function openChoiceMenu(anchor, entries, onPick)
-  if not choiceMenu then
-    choiceMenu = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    choiceMenu:SetFrameStrata("FULLSCREEN_DIALOG")
-    pcall(choiceMenu.SetBackdrop, choiceMenu, { bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-    pcall(choiceMenu.SetBackdropColor, choiceMenu, 0.09, 0.1, 0.11, 0.98)
-    pcall(choiceMenu.SetBackdropBorderColor, choiceMenu, 0.25, 0.27, 0.3, 1)
-    choiceMenu:EnableMouse(true)
-    choiceMenu.items = {}
-    closeOnClickAway(choiceMenu, "WFOChoiceMenu")
-  end
-  if choiceMenu:IsShown() and choiceMenu.anchor == anchor then choiceMenu:Hide() return end
-  for _, b in ipairs(choiceMenu.items) do b:Hide() end
-  -- Largeur : celle du plus long choix (« Survie (alternance mêlée / distance) » débordait du menu)
-  local w = 180
-  for i, e in ipairs(entries) do
-    local b = choiceMenu.items[i]
-    if not b then
-      b = CreateFrame("Button", nil, choiceMenu)
-      b:SetSize(180, 20)
-      b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); pcall(b.hl.SetColorTexture, b.hl, 1, 1, 1, 0.08)
-      b.t = text(b, "GameFontHighlight", 13); b.t:SetPoint("LEFT", 8, 0)
-      choiceMenu.items[i] = b
-    end
-    b:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 20)
-    b.t:SetText(e[2])
-    local tw = b.t:GetStringWidth()
-    if ns.isNum(tw) and tw + 20 > w then w = math.ceil(tw + 20) end
-    b:SetScript("OnClick", function() choiceMenu:Hide(); onPick(e[1]) end)
-    b:Show()
-  end
-  for i = 1, #entries do choiceMenu.items[i]:SetWidth(w) end
-  choiceMenu:SetSize(w + 8, 8 + #entries * 20)
-  choiceMenu.anchor = anchor
-  choiceMenu:ClearAllPoints(); choiceMenu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
-  choiceMenu:Show()
-end
-ns._CloseChoiceMenu = function() if choiceMenu then choiceMenu:Hide() end end
-ns._OpenChoiceMenu = openChoiceMenu -- (tri des membres de la guilde)
-
 -- Choix de l'emplacement (page Améliorations) : petite liste déroulante sous le bouton
 local GROUP_LABEL = { head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",
   hands = "Mains", waist = "Taille", legs = "Jambes", feet = "Pieds", finger = "Anneaux", trinket = "Bijoux",
@@ -658,6 +603,18 @@ PAGE_FUNCS.profs = function()
   local profs = ns:MyProfessions()
   hub.pageTitle:SetText("Métiers")
   clearToolbar()
+  -- Recettes, favoris et liste de courses : HubMetiers.lua ; ici « À apprendre », « Coûts de fabrication » et « Recharges »
+  local tab = hub.profTab or "book"
+  if tab == "book" or tab == "fav" or tab == "list" then return ns:ShowCraftBook(tab) end
+  local nTabs = ns:CraftTabs(tab)
+  if tab == "cd" then
+    -- Tableau : un personnage par ligne (les tiens d'abord, puis la guilde), une colonne par fabrication
+    local list, ready, total = ns:CooldownTable()
+    hub.pageSub:SetText(total > 0 and string.format("%d prêt%s sur %d · les tiens d'abord, puis la guilde (membres avec l'addon).", ready, ready > 1 and "s" or "", total)
+      or "Transmutations, étoffe lunaire, tamis à sel… : par personnage, les tiens d'abord, puis la guilde (membres avec l'addon).")
+    showRows(list, "Aucun temps de recharge connu. Fais une transmutation, de l'étoffe lunaire ou utilise ton tamis à sel une fois : l'addon le note ensuite.")
+    return
+  end
   if #profs == 0 then
     hub.pageSub:SetText("")
     showText("Aucun métier appris (ou le client ne donne pas encore tes métiers).")
@@ -667,29 +624,19 @@ PAGE_FUNCS.profs = function()
   local cur
   for i, p in ipairs(profs) do
     if p.skillLine == hub.profSel then cur = p end
-    toolButton(i, p.name .. " " .. p.rank .. "/" .. p.max, 90, function() hub.profSel = p.skillLine; resetScroll(); ns:ShowHub("profs") end, p.skillLine == hub.profSel)
   end
   cur = cur or profs[1]
-  toolButton(#profs + 1, "Coûts de fabrication", 120, function() hub.profCost = not hub.profCost; hub.profCd = false; resetScroll(); ns:ShowHub("profs") end, hub.profCost and true or false)
-  toolButton(#profs + 2, "Recharges (CD)", 120, function() hub.profCd = not hub.profCd; hub.profCost = false; resetScroll(); ns:ShowHub("profs") end, hub.profCd and true or false)
+  ns:CraftSideNav(cur.skillLine, function(l) hub.profSel = l; resetScroll(); ns:ShowHub("profs") end)
   -- Filtre « D'où vient la recette » pour les recettes à trouver ailleurs
   local SRC_CHOICES = { { false, "Toutes les sources" }, { "v", "Vendeur" }, { "d", "Butin" }, { "r", "Réputation" }, { "q", "Quête" }, { "w", "Monde" } }
   local srcLabel = "toutes"
   for _, c in ipairs(SRC_CHOICES) do if c[1] and c[1] == hub.profSrc then srcLabel = c[2]:lower() end end
-  if not hub.profCost and not hub.profCd then
-    toolButton(#profs + 3, "Source : " .. srcLabel, 130, function(self)
+  if tab == "learn" then
+    toolButton(nTabs + 1, "Source : " .. srcLabel, 130, function(self)
       openChoiceMenu(self, SRC_CHOICES, function(v) hub.profSrc = v; resetScroll(); ns:ShowHub("profs") end)
-    end, hub.profSrc and true or false)
+    end, hub.profSrc and true or false, "secondary")
   end
-  if hub.profCost then return PAGE_CRAFT_COSTS(cur, #profs + 3) end
-  if hub.profCd then
-    -- Tableau : un personnage par ligne (les tiens d'abord, puis la guilde), une colonne par fabrication
-    local list, ready, total = ns:CooldownTable()
-    hub.pageSub:SetText(total > 0 and string.format("%d prêt%s sur %d · les tiens d'abord, puis la guilde (membres avec l'addon).", ready, ready > 1 and "s" or "", total)
-      or "Transmutations, étoffe lunaire, tamis à sel… : par personnage, les tiens d'abord, puis la guilde (membres avec l'addon).")
-    showRows(list, "Aucun temps de recharge connu. Fais une transmutation, de l'étoffe lunaire ou utilise ton tamis à sel une fois : l'addon le note ensuite.")
-    return
-  end
+  if tab == "cost" then return PAGE_CRAFT_COSTS(cur, nTabs + 1) end
   local plan = ns:ProfessionPlan(cur, 25)
   local spec = plan.spec
   hub.pageSub:SetText(string.format("%s %d/%d%s · %d recettes connues sur %d. %s", cur.name, cur.rank, cur.max, spec and (" · |cffffd100" .. spec .. "|r") or "", plan.known, plan.total,
@@ -719,7 +666,7 @@ PAGE_FUNCS.profs = function()
       end
     end
     local e = { key = "rec:" .. (r.spell or 0), title = ns:RecipeName(r), quality = q, icon = r.creates and itemIcon(r.creates) or ns:SpellIcon(r.spell),
-      sub = sub, noWish = true }
+      sub = sub, noWish = true, tipLines = { "Clic : voir la recette" }, onClick = r.spell and not r.rank and function() ns:_ShowRecipe(r.spell) end or nil }
     if r.creates then e.id = r.creates end
     if gain then e.right, e.rightColor, e.right2, e.pct = string.format("+%.1f", gain), { 0.12, 1, 0.2 }, string.format("+%.0f %% pour toi", pct), pct
     elseif r.cost and r.cost > 0 then e.right = ns.MoneyText(r.cost) end

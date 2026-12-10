@@ -1217,8 +1217,12 @@ local function recipeExtras(kind, id)
       tip[#tip + 1] = "Coût des composants : |cffffd100" .. ns.MoneyText(c.total) .. "|r" .. (c.missing > 0 and " |cff9a9a9a(sans les prix inconnus)|r" or "")
     else tip[#tip + 1] = "|cff9a9a9aCoût inconnu : prix des composants pas encore relevés (hôtel des ventes).|r" end
   end
+  -- Composants en une ligne (« 3 × Essence de la terre, 1 × … »), et la recette à ouvrir d'un clic
+  local e, mats = ns:RecipeByCode(kind .. id), {}
+  for i = 1, e and #e.reag or 0, 2 do mats[#mats + 1] = e.reag[i + 1] .. " × " .. (itemName(e.reag[i]) or ("objet n° " .. e.reag[i])) end
+  if e then tip[#tip + 1] = "Clic : voir la recette" end
   -- Effet long (description d'un effet spécial) : seulement dans l'infobulle
-  return (#bonus <= 40) and bonus or "", cost, tip
+  return (#bonus <= 40) and bonus or "", cost, tip, table.concat(mats, ", "), e and e.spell
 end
 
 -- Recettes d'un artisan, rangées comme dans la fenêtre de métier : par catégorie (la plus avancée d'abord),
@@ -1238,8 +1242,9 @@ local function recipeRows(codes, prof, q)
       name = name or ("#" .. id)
       if q == "" or ns.Fold(name):find(q, 1, true) then
         local sk = skillOf(kind, id)
-        local bonus, cost, tip = recipeExtras(kind, id)
-        rows[#rows + 1] = { id = kind == "i" and id or nil, spellID = kind ~= "i" and id or nil, noWish = true, title = kind ~= "i" and name or nil, quality = 1, _n = name,
+        local bonus, cost, tip, mats, spell = recipeExtras(kind, id)
+        rows[#rows + 1] = { _bonus = bonus, _mats = mats, onClick = spell and function() ns:_ShowRecipe(spell) end or nil,
+           id = kind == "i" and id or nil, spellID = kind ~= "i" and id or nil, noWish = true, title = kind ~= "i" and name or nil, quality = 1, _n = name,
           icon = kind ~= "i" and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(id)) or "Interface\\Icons\\Trade_Engraving") or nil,
           sub = prof .. (bonus ~= "" and (" · |cffffd100" .. bonus .. "|r") or ""), tipLines = tip,
           right = cost or (sk and ("|cff9a9a9a" .. sk .. "|r") or ""), right2 = cost and sk and ("compétence " .. sk) or nil,
@@ -1362,8 +1367,9 @@ GUILD_TABS.crafts = function()
             for _, r in ipairs(recipeRows(w.recipes, prof, "")) do
               if not r.header then
                 r.indent = 48
-                r.sub = (r.right ~= "" and r._sk > 0) and ("Niveau " .. r._sk) or nil
-                r.right = ""
+                -- Ce que fait la recette et ses composants ; compétence à droite
+                r.sub = (r._bonus ~= "" and ("|cffffd100" .. r._bonus .. "|r") or "") .. ((r._bonus ~= "" and r._mats ~= "") and " · " or "") .. r._mats
+                r.right, r.right2 = r._sk > 0 and tostring(r._sk) or "", nil
               else r.header = "      " .. r.header end
               list[#list + 1] = r
             end
@@ -1384,12 +1390,13 @@ GUILD_TABS.crafts = function()
     local who = {}
     for _, n in ipairs(c.who) do who[#who + 1] = ns.ShortName(n) end
     -- Effet (enchantements) et coût des composants, comme dans la fenêtre de métier
-    local bonus, cost, tip = recipeExtras(c.kind, c.id)
+    local bonus, cost, tip, _, spell = recipeExtras(c.kind, c.id)
     table.insert(tip, 1, "Peut le fabriquer : |cff4dff66" .. table.concat(who, ", ") .. "|r")
     local nWho = #c.who .. " artisan" .. (#c.who > 1 and "s" or "")
     list[#list + 1] = { id = c.kind == "i" and c.id or nil, spellID = c.kind ~= "i" and c.id or nil, noWish = true, title = c.kind ~= "i" and c.name or nil, quality = 1,
       icon = c.kind ~= "i" and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(c.id)) or "Interface\\Icons\\Trade_Engraving") or nil,
       sub = c.prof .. (bonus ~= "" and (" · |cffffd100" .. bonus .. "|r") or "") .. " · |cff4dff66" .. table.concat(who, ", ") .. "|r",
+      onClick = spell and function() ns:_ShowRecipe(spell) end or nil,
       right = cost or nWho, right2 = cost and nWho or nil, tipLines = tip, tip = "Peut le fabriquer : " .. table.concat(who, ", ") }
   end
   return list, "Personne dans la guilde ne connaît une recette qui correspond à « " .. q .. " »."
@@ -1954,12 +1961,14 @@ PAGE_FUNCS.guild = function()
     sb:ClearAllPoints(); sb:SetPoint("RIGHT", hub.toolbar, "RIGHT", -8, 0)
   elseif tab == "crafts" and hub.gCraftView == "cd" then
     -- (cooldowns : pas de barre d'outils, chaque fabrication se replie d'un clic)
-  elseif tab == "crafts" and not hub.gRecipes then
-    toolButton(x + 1, "Qui sait fabriquer… ?", 150, function() if hub.searchBox then hub.searchBox:SetFocus() end end)
-    toolButton(x + 2, "Tout déplier", 100, function()
+  elseif tab == "crafts" and not hub.gRecipes and hub.gCraftView == "who" then
+    x = ns:CraftTabs("who")
+    toolButton(x + 1, "Tout déplier", 100, function()
       local ks = {}; for _, p in ipairs(ns:GuildProfessions()) do ks[#ks + 1] = p.n end
       setAllOpen("prof:", ks, true); ns:ShowHub("guild") end)
-    toolButton(x + 3, "Tout replier", 100, function() hub.gOpenT = {}; ns:ShowHub("guild") end)
+    toolButton(x + 2, "Tout replier", 100, function() hub.gOpenT = {}; ns:ShowHub("guild") end)
+  elseif tab == "crafts" and not hub.gRecipes then
+    -- (recettes, favoris, liste de courses : onglets posés par HubMetiers.lua)
   elseif tab == "crafts" and hub.gRecipes then
     toolButton(x + 1, "← Retour aux artisans", 150, function() hub.gRecipes = false; hub.query = nil; resetScroll(); ns:ShowHub("guild") end)
   elseif tab == "gear" then
@@ -2041,6 +2050,9 @@ PAGE_FUNCS.guild = function()
   end
   if tab == "crafts" and hub.gCraftView == "cd" then
     -- (recharges : sous-titre écrit par GUILD_TABS.cds)
+  elseif tab == "crafts" and not hub.gRecipes and hub.gCraftView ~= "who" then
+    -- Recettes, favoris, liste de courses (HubMetiers.lua)
+    return ns:ShowCraftBook(hub.gCraftView == "shop" and "list" or (hub.gCraftView == "fav" and "fav" or "book"))
   elseif tab == "me" then
     hub.pageSub:SetText("Ta fiche partagée avec la guilde. Ton rôle suit ta spé principale (MS). Ton personnage principal est choisi seul : le premier arrivé au niveau 60.")
   else

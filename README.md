@@ -157,7 +157,8 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 - **Raids :** idem, plus le contenu annoncé avec sa date d'ouverture.
 - **Quêtes :** quêtes qui donnent une amélioration.
 - **Réputations :** ton niveau et ta progression dans chaque faction (ex. honoré 3 500 / 12 000), avec « disponible » ou « il te faut exalté ».
-- **Métiers :** objets fabriqués qui t'améliorent. Tes métiers apparaissent d'abord, avec ton niveau, et chaque objet indique « recette connue » ou « recette à apprendre ».
+- **Page Métiers :** toutes les recettes du jeu par métier, avec leur effet, leurs composants, où les apprendre et qui les connaît dans la guilde ; favoris, liste de courses qui additionne les composants de plusieurs fabrications (à envoyer ou copier) et suivi à l'écran de ce qu'il manque.
+- **Métiers (améliorations) :** objets fabriqués qui t'améliorent. Tes métiers apparaissent d'abord, avec ton niveau, et chaque objet indique « recette connue » ou « recette à apprendre ».
 - **Autres :** vendeurs, JcJ, butin en monde extérieur.
 
 Dans le jeu :
@@ -217,7 +218,7 @@ Projet CurseForge : **FORGEVER**. Le dépôt contient `.pkgmeta` et `.github/wor
 GNU GPL version 3 ou ultérieure (depuis la version 3.8.0 ; MIT auparavant). Détail des sources et licences de tiers : `FORGEVER/NOTICE.md`.
 
 ## Crédits
-Liste complète et licences : `FORGEVER/NOTICE.md` (dont OneForAll - Forever pour les réputations, ForeverDB pour les builds et les arbres de talents, QuestieDB pour les maîtres de métier, les noms de PNJ et les quêtes).
+Liste complète et licences : `FORGEVER/NOTICE.md` (dont OneForAll - Forever pour les réputations et le contrôle des recettes de métier, wago.tools pour les tables du client, ForeverDB pour les builds et les arbres de talents, QuestieDB pour les maîtres de métier, les noms de PNJ et les quêtes).
 - Sorts du maître de classe (TrainerData.lua) : addon « What's Training? » (Sveng), version WoW Forever, licence MIT, Copyright (c) 2019. Régénérer avec `python3 tools/gen_trainer.py <WhatsTraining/Classes/Camelot>`.
 - Objets, ensembles et enchantements : WoWSims Forever (licence MIT), fichiers du jeu. Enchantements absents des serveurs et lien avec leur recette : Wowhead Forever, recoupé avec Crafter's Journal (`python3 tools/check_enchants.py`, à relancer après une mise à jour du jeu).
 - Classement d'avant raid des 28 spés : listes de WoWSims Forever, Icy Veins, Wowhead, Method et Overgear (relevé du 08/12/2026, voir `tools/bis_sources/`).

@@ -29,7 +29,13 @@ local function rows()
   return t
 end
 for n, r in pairs(ns:MyChars()) do r.recipes = r.recipes or {}; r.recipes["Travail du cuir"] = "i2300,i2302,i2303,i2304,i2307,i2308,i2309,i2310,i2311,i2312,i2313,i2314" end
+-- La page s'ouvre sur les recettes connues dans la guilde ; « Artisans » : la liste dépliante
 ns:ShowHub("g:crafts")
+assert(rawget(WFOHubFrame, "craftView") and WFOHubFrame.craftView.mid._shown, "page Métiers, guilde seulement : " .. tostring(WFOHubFrame.free._text))
+WFOHubFrame.craftView.filter._scripts.OnClick(WFOHubFrame.craftView.filter) -- menu déroulant, sans « Mon personnage »
+assert(WFOChoiceMenu and WFOChoiceMenu._shown, "menu « Filtrer »")
+WFOHubFrame.gCraftView = "who"
+ns:ShowHub("guild")
 local before = #rows()
 local prof
 for _, r in ipairs(rows()) do if tostring(r.name._text):find("Travail du cuir") then prof = r end end

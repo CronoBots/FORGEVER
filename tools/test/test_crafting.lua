@@ -19,7 +19,7 @@ print("total", rc.total, "manquants", rc.missing, "marge", math.floor(rc.margin)
 print("infobulle", ns:CraftTooltipLine(7915))
 hub = nil
 ns:ShowHub("profs")
-WFOHubFrame.profCost = true
+WFOHubFrame.profTab = "cost"
 ns:ShowHub("profs")
 print("page", WFOHubFrame.pageSub._text)
 ns.MyProfessions = function() return { { name = "Forge", rank = 250, max = 300, skillLine = 164 } } end

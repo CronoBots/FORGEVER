@@ -1,0 +1,1076 @@
+-- FORGEVER — page Métiers, commune à « Mon personnage » et à la guilde : les métiers à gauche, les recettes au milieu,
+-- tout ce qu'on sait de la recette choisie à droite (effet, composants, où l'apprendre, qui la connaît dans la
+-- guilde), et la liste de courses. Présentation demandée le 10/12/2026 d'après la page Métiers de OneForAll ;
+-- données et calculs : RecipeBook.lua.
+local ADDON, ns = ...
+
+ns.DeferModule("any", function()
+if not ns.HubEnv then return end
+if setfenv then setfenv(1, ns.HubEnv) end
+
+local LEFT_W, MID_X, MID_W = 150, 166, 326
+local RIGHT_X = MID_X + MID_W + 18
+local RIGHT_W = BODY_W - RIGHT_X - 10
+local VIEW_H = 546                    -- hauteur sous la barre d'onglets
+local ROW, ROWS_TOP, ROWS_N = 40, -38, 12
+local KNOWN_RGB, GUILD_RGB, MISS_RGB = { 0.3, 1, 0.4 }, { 0.36, 0.85, 0.45 }, { 1, 0.42, 0.38 }
+local TIER_RGB = { red = { 0.85, 0.25, 0.2 }, orange = { 1, 0.5, 0.2 }, yellow = { 1, 0.86, 0.1 }, green = { 0.25, 0.75, 0.25 }, grey = { 0.45, 0.45, 0.45 } }
+
+---------------------------------------------------------------------------
+-- État de la page, un par côté de la fenêtre (mémorisé d'une session à l'autre : métier, filtre et tri)
+---------------------------------------------------------------------------
+local function side() return hub.side == "guild" and "guild" or "perso" end
+local function pageName() return side() == "guild" and "guild" or "profs" end
+local LIVE = { perso = { off = 0 }, guild = { off = 0 } }
+local function saved()
+  ns.db.craftBook = ns.db.craftBook or {}
+  local s = side()
+  ns.db.craftBook[s] = ns.db.craftBook[s] or {}
+  return ns.db.craftBook[s]
+end
+local function query()
+  if side() == "guild" then return hub.query or "" end
+  return hub.cbQuery or ""
+end
+local function setQuery(q)
+  if side() == "guild" then hub.query = q else hub.cbQuery = q end
+end
+local function again() ns:ShowHub(pageName()) end
+-- Onglet de la page : « book », « fav », « list » (liste de courses), puis selon le côté « learn », « cost », « cd » ou « who »
+local GUILD_TAB = { book = "list", list = "shop" }
+local function setTab(k)
+  if side() == "guild" then hub.gtab, hub.gCraftView, hub.gRecipes = "crafts", GUILD_TAB[k] or k, false
+  else hub.profTab = k end
+end
+
+-- Métier affiché : le dernier choisi, sinon ton premier métier (l'Enchantement du côté de la guilde)
+local function currentLine()
+  local s = saved()
+  if s.line then return s.line end
+  if side() == "perso" then
+    local p = ns:MyProfessions()[1]
+    if p and ns.RecipeLineName(p.skillLine) ~= "" then return p.skillLine end
+  end
+  return 333
+end
+local FILTERS = { { "all", "Toutes les recettes" }, { "guild", "Connues dans la guilde" }, { "mine", "Que tu connais" }, { "new", "Que tu ne connais pas" },
+  { "make", "Que tu peux fabriquer tout de suite" }, { "nobody", "Que personne ne connaît dans la guilde" } }
+local SORTS = { { "skill", "Par niveau de compétence" }, { "name", "Par nom" }, { "cat", "Par catégorie" } }
+local function filterOf() return saved().filter or (side() == "guild" and "guild" or "all") end
+
+---------------------------------------------------------------------------
+-- Recettes à afficher
+---------------------------------------------------------------------------
+local function words(q)
+  local out = {}
+  for w in ns.Fold(q or ""):gmatch("%S+") do out[#out + 1] = w end
+  return out
+end
+local function matches(e, ws)
+  local h = ns:RecipeHaystack(e)
+  for _, w in ipairs(ws) do if not h:find(w, 1, true) then return false end end
+  return true
+end
+
+-- Liste filtrée et triée : { rows = { { e, mine, who } | { header, n } }, total, known, guild, wide }
+-- « wide » : rien dans ce métier, les résultats viennent de tous les métiers
+local function compute(line, filter, sort, q, favOnly)
+  local idx, ranks = ns:GuildRecipeIndex(), ns:MyProfessionRanks()
+  local ws = words(q)
+  local out = { rows = {}, total = 0, known = 0, guild = 0 }
+  local function scan(l)
+    for _, e in ipairs(ns:RecipeBook(l)) do
+      local mine = ns:RecipeKnown(e, ranks)
+      local who = ns:RecipeKnowers(e, idx)
+      out.total = out.total + 1
+      if mine then out.known = out.known + 1 end
+      if #who > 0 then out.guild = out.guild + 1 end
+      local ok
+      if favOnly then ok = ns:RecipeFavorite(e)
+      elseif filter == "guild" then ok = #who > 0
+      elseif filter == "mine" then ok = mine
+      elseif filter == "new" then ok = not mine
+      elseif filter == "nobody" then ok = #who == 0
+      elseif filter == "make" then ok = mine and ns:RecipeCraftable(e) > 0
+      else ok = true end
+      if ok and (#ws == 0 or matches(e, ws)) then out.rows[#out.rows + 1] = { e = e, mine = mine, who = #who } end
+    end
+  end
+  local function scanAll() for _, l in ipairs(ns.RECIPE_LINES) do scan(l[1]) end end
+  if line == 0 or favOnly then scanAll() else scan(line) end
+  if #out.rows == 0 and #ws > 0 and line ~= 0 and not favOnly then
+    local t, k, g = out.total, out.known, out.guild
+    scanAll()
+    out.total, out.known, out.guild, out.wide = t, k, g, #out.rows > 0
+  end
+  local fold = {}
+  for _, x in ipairs(out.rows) do fold[x] = ns:RecipeFold(x.e) end
+  if sort == "cat" then
+    table.sort(out.rows, function(a, b)
+      local ca, cb = ns.RecipeCategoryOrder(a.e), ns.RecipeCategoryOrder(b.e)
+      if a.e.line ~= b.e.line then return a.e.line < b.e.line end
+      if ca ~= cb then return ca < cb end
+      if a.e.skill ~= b.e.skill then return a.e.skill > b.e.skill end
+      if fold[a] ~= fold[b] then return fold[a] < fold[b] end
+      return a.e.spell < b.e.spell
+    end)
+    local l, last = {}, nil
+    for _, x in ipairs(out.rows) do
+      local c = ns.RecipeCategory(x.e)
+      if c ~= last then last = c; l[#l + 1] = { header = c, n = 0 }; l.head = l[#l] end
+      l.head.n = l.head.n + 1
+      l[#l + 1] = x
+    end
+    l.head = nil
+    out.rows = l
+  else
+    table.sort(out.rows, function(a, b)
+      if sort ~= "name" and a.e.skill ~= b.e.skill then return a.e.skill < b.e.skill end
+      if fold[a] ~= fold[b] then return fold[a] < fold[b] end
+      return a.e.spell < b.e.spell
+    end)
+  end
+  return out
+end
+ns._CraftBookRows = compute -- (tests)
+
+---------------------------------------------------------------------------
+-- Morceaux d'interface
+---------------------------------------------------------------------------
+local function icon(parent, size)
+  local t = parent:CreateTexture(nil, "ARTWORK")
+  t:SetSize(size, size); t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  return t
+end
+local function mark(parent, file, size, color)
+  local t = parent:CreateTexture(nil, "OVERLAY")
+  t:SetTexture(MEDIA .. "mark_" .. file); t:SetSize(size, size)
+  if color then t:SetVertexColor(rgb(color)) end
+  return t
+end
+-- Barre de défilement fine : clic ou glissé ; move(position) est appelé avec la nouvelle position
+local function slimBar(parent, h, move)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(10, h)
+  b.thumb = b:CreateTexture(nil, "ARTWORK"); b.thumb:SetTexture(WHITE); b.thumb:SetWidth(4)
+  b.off, b.seen, b.total, b.th = 0, 1, 1, 24
+  function b:Set(off, seen, total)
+    self.off, self.seen, self.total = off, seen, total
+    if total <= seen then self:Hide() return end
+    self.th = math.max(24, h * seen / total)
+    self.thumb:SetHeight(self.th)
+    self.thumb:ClearAllPoints(); self.thumb:SetPoint("TOP", 0, -(h - self.th) * off / (total - seen))
+    self.thumb:SetVertexColor(rgb(accent(), 0.6))
+    self:Show()
+  end
+  local function follow(self)
+    local _, cy = GetCursorPosition()
+    local top, sc = self:GetTop(), self:GetEffectiveScale()
+    if not (ns.isNum(cy) and ns.isNum(top) and ns.isNum(sc) and sc > 0) then return end
+    local k = (top - cy / sc - self.th / 2) / math.max(1, h - self.th)
+    local v = math.floor(math.max(0, math.min(1, k)) * (self.total - self.seen) + 0.5)
+    if v ~= self.off then move(v) end
+  end
+  b:SetScript("OnMouseDown", function(self) follow(self); self:SetScript("OnUpdate", follow) end)
+  b:SetScript("OnMouseUp", function(self) self:SetScript("OnUpdate", nil) end)
+  b:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
+  b:Hide()
+  return b
+end
+-- Encadré titré du panneau de droite
+local function panel(parent, title)
+  local p = CreateFrame("Frame", nil, parent)
+  p:SetWidth(RIGHT_W)
+  p.box = box(p, "BACKGROUND", 8)
+  p.title = text(p, "GameFontNormal", 13, "bold"); p.title:SetPoint("TOPLEFT", 12, -10); p.title:SetText(title)
+  p.right = text(p, "GameFontHighlightSmall", 11); p.right:SetPoint("TOPRIGHT", -12, -12); p.right:SetJustifyH("RIGHT")
+  function p:Restyle(border)
+    self.box:SetColors(skin().panel, border or skin().border)
+    self.title:SetTextColor(rgb(accent())); self.right:SetTextColor(rgb(skin().muted))
+  end
+  return p
+end
+local function quantityBox(parent, w, onSet)
+  local e = CreateFrame("EditBox", nil, parent)
+  e:SetSize(w, 24); e:SetAutoFocus(false); e:SetMaxLetters(3); e:SetNumeric(true); e:SetJustifyH("CENTER")
+  setFont(e, "medium", 12)
+  e.box = box(e, "BACKGROUND", 6)
+  e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  e:SetScript("OnEditFocusLost", function(self) onSet(math.max(1, tonumber(self:GetText()) or 1)) end)
+  function e:Restyle() self.box:SetColors(skin().row, skin().border); self:SetTextColor(rgb(skin().text)) end
+  return e
+end
+
+-- Infobulle d'un objet ou d'un sort, avec des lignes de l'addon en plus
+local function tip(owner, item, spell, lines)
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  if item then GameTooltip:SetHyperlink("item:" .. item)
+  elseif spell and GameTooltip.SetSpellByID then GameTooltip:SetSpellByID(spell) end
+  for _, l in ipairs(lines or {}) do ns.TrAdd(GameTooltip, l, 0.75, 0.75, 0.75, true) end
+  GameTooltip:Show()
+end
+local function hideTip() GameTooltip:Hide() end
+
+-- Nom affiché d'une recette et sa couleur (celle de l'objet fabriqué). Dans la liste, « Enchantement de brassards
+-- (Agilité excellente) » devient « Brassards (Agilité excellente) » : le début est le même pour toutes.
+local function nameOf(e, short)
+  local n, q = ns:RecipeTitle(e), 1
+  if e.item then
+    local _, iq = itemName(e.item)
+    q = iq or 1
+  elseif short then
+    local s = n:gsub("^Enchantement de la ", ""):gsub("^Enchantement d[eu]s? ", ""):gsub("^Enchantement d['’]", ""):gsub("^Enchant ", "")
+    n = ns.CapFirst(s)
+  end
+  return n, QCOLOR[q] or QCOLOR[1]
+end
+local function recipeLink(e)
+  if e.item then local _, _, l = itemName(e.item); return l end
+  local f = (C_Spell and C_Spell.GetSpellLink) or GetSpellLink
+  local ok, l = pcall(f or function() end, e.spell)
+  return ok and ns.isStr(l) and l or nil
+end
+
+---------------------------------------------------------------------------
+-- Colonne de gauche : les métiers
+---------------------------------------------------------------------------
+local function navButton(v, i)
+  local b = v.nav[i]
+  if b then return b end
+  b = CreateFrame("Button", nil, v.left)
+  b:SetSize(LEFT_W, 30)
+  b.box = box(b, "BACKGROUND", 6)
+  b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetTexture(WHITE); b.bar:SetWidth(3)
+  b.bar:SetPoint("TOPLEFT", 0, -6); b.bar:SetPoint("BOTTOMLEFT", 0, 6)
+  b.icon = icon(b, 20); b.icon:SetPoint("LEFT", 9, 0)
+  b.num = text(b, "GameFontHighlightSmall", 11); b.num:SetPoint("RIGHT", -8, 0); b.num:SetJustifyH("RIGHT")
+  b.name = text(b, "GameFontHighlight", 12, "medium"); b.name:SetPoint("LEFT", b.icon, "RIGHT", 8, 0); b.name:SetPoint("RIGHT", b.num, "LEFT", -4, 0)
+  b.name:SetWordWrap(false)
+  b.hover, b.on, b.tip = false, false, false
+  function b:Restyle()
+    local s, a = skin(), accent()
+    if self.on then self.box:SetColors(s.hover, a) elseif self.hover then self.box:SetColors(s.hover) else self.box:SetShown(false) end
+    self.bar:SetVertexColor(rgb(a)); if self.on then self.bar:Show() else self.bar:Hide() end
+    self.name:SetTextColor(rgb(self.on and a or s.text)); self.num:SetTextColor(rgb(s.muted))
+  end
+  b:SetScript("OnEnter", function(self)
+    self.hover = true; self:Restyle()
+    if self.tip then GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TrAdd(GameTooltip, self.tip, 1, 1, 1, true); GameTooltip:Show() end
+  end)
+  b:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); hideTip() end)
+  v.nav[i] = b
+  return b
+end
+-- onlyMine : seulement tes métiers (« À apprendre », « Coûts de fabrication »)
+local function drawNav(v, line, onPick, onlyMine)
+  for _, b in ipairs(v.nav) do b:Hide() end
+  v.navSep:Hide()
+  local ranks, guild = {}, side() == "guild"
+  for _, p in ipairs(ns:MyProfessions()) do ranks[p.skillLine] = p end
+  local workers = {}
+  if guild then for _, p in ipairs(ns:GuildProfessions()) do workers[p.n] = (workers[p.n] or 0) + 1 end end
+  local n, y = 0, 0
+  local function add(l, name, tex, num, tipText)
+    n = n + 1
+    local b = navButton(v, n)
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, -y); y = y + 32
+    b.icon:SetTexture(tex); b.name:SetText(name); b.num:SetText(num or "")
+    b.on, b.hover, b.tip = line == l, false, tipText or false
+    b:SetScript("OnClick", function() onPick(l) end)
+    b:Restyle(); b:Show()
+  end
+  if not onlyMine then add(0, "Tous", "Interface\\Icons\\INV_Misc_Book_09", nil, "Les recettes de tous les métiers") end
+  if not guild then
+    for _, l in ipairs(ns.RECIPE_LINES) do
+      local p = ranks[l[1]]
+      if p then add(l[1], ns.RecipeLineLabel(l[1]), l[3], p.rank, ns.RecipeLineLabel(l[1]) .. " " .. p.rank .. "/" .. p.max) end
+    end
+    if onlyMine then return end
+    if n > 1 then
+      v.navSep:ClearAllPoints(); v.navSep:SetPoint("TOPLEFT", 8, -y - 4); v.navSep:SetPoint("TOPRIGHT", v.left, "TOPRIGHT", -8, -y - 4)
+      v.navSep:SetVertexColor(rgb(skin().border, 0.9)); v.navSep:Show(); y = y + 9
+    end
+  end
+  for _, l in ipairs(ns.RECIPE_LINES) do
+    if guild or not ranks[l[1]] then
+      local w = workers[l[2]]
+      add(l[1], ns.RecipeLineLabel(l[1]), l[3], guild and w and tostring(w) or nil,
+        guild and (w and (w .. (w > 1 and " membres ont ce métier" or " membre a ce métier")) or "Aucun membre connu") or (ns.RecipeLineLabel(l[1]) .. " : pas appris sur ce personnage"))
+    end
+  end
+end
+
+---------------------------------------------------------------------------
+-- Colonne du milieu : recherche, filtre et recettes
+---------------------------------------------------------------------------
+local drawRows, drawDetail, showRecipe
+
+local function makeRecipeRow(v, i)
+  local r = CreateFrame("Button", nil, v.mid)
+  r:SetSize(MID_W - 12, ROW - 3)
+  r:SetPoint("TOPLEFT", 0, ROWS_TOP - (i - 1) * ROW)
+  r.box = box(r, "BACKGROUND", 6)
+  r.bar = r:CreateTexture(nil, "ARTWORK"); r.bar:SetTexture(WHITE); r.bar:SetWidth(3)
+  r.bar:SetPoint("TOPLEFT", 2, -6); r.bar:SetPoint("BOTTOMLEFT", 2, 6)
+  r.icon = icon(r, 28); r.icon:SetPoint("LEFT", 9, 0)
+  r.skill = text(r, "GameFontHighlight", 12, "medium"); r.skill:SetPoint("RIGHT", -10, 0); r.skill:SetJustifyH("RIGHT"); r.skill:SetWidth(26)
+  r.flag = mark(r, "flag", 13, GUILD_RGB); r.flag:SetPoint("RIGHT", r.skill, "LEFT", -6, 0)
+  r.check = mark(r, "check", 13, KNOWN_RGB); r.check:SetPoint("RIGHT", r.flag, "LEFT", -5, 0)
+  r.name = text(r, "GameFontHighlight", 12, "medium"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 1); r.name:SetPoint("RIGHT", r.check, "LEFT", -4, 0)
+  r.name:SetWordWrap(false)
+  r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3); r.sub:SetPoint("RIGHT", r.check, "LEFT", -4, 0)
+  r.sub:SetWordWrap(false)
+  r.head = text(r, "GameFontNormal", 12, "bold"); r.head:SetPoint("BOTTOMLEFT", 4, 5)
+  r.hover, r.x = false, false
+  function r:Restyle()
+    local s, a = skin(), accent()
+    if not self.x or self.x.header then self.box:SetShown(false) return end
+    local on = LIVE[side()].sel == self.x.e.spell
+    self.box:SetColors((on or self.hover) and s.hover or s.row, on and a or s.border)
+  end
+  r:SetScript("OnEnter", function(self)
+    self.hover = true; self:Restyle()
+    if self.x and self.x.e then
+      tip(self, self.x.e.item, self.x.e.spell, { "Clic : détails et composants · Maj + clic : lien dans la discussion", "Clic droit : ajouter à la liste de courses" })
+    end
+  end)
+  r:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); hideTip() end)
+  r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  r:SetScript("OnClick", function(self, btn)
+    local e = self.x and self.x.e
+    if not e then return end
+    if btn == "RightButton" then
+      ns:CraftListAdd(e.spell, 1)
+      ns.Print(ns:RecipeTitle(e) .. " : ajouté à ta liste de courses.")
+      return again()
+    end
+    if IsModifiedClick and IsModifiedClick("CHATLINK") then return linkInChat(recipeLink(e)) end
+    LIVE[side()].sel = e.spell
+    v.right.scroll = 0
+    for _, o in ipairs(v.rows) do o:Restyle() end
+    drawDetail(v)
+  end)
+  return r
+end
+
+drawRows = function(v)
+  local st = LIVE[side()]
+  local rows = st.data.rows
+  st.off = math.max(0, math.min(st.off or 0, #rows - ROWS_N))
+  local ranks = ns:MyProfessionRanks()
+  for i = 1, ROWS_N do
+    local r = v.rows[i]
+    if not r then r = makeRecipeRow(v, i); v.rows[i] = r end
+    local x = rows[st.off + i]
+    r.x = x or false
+    if not x then r:Hide()
+    else
+      local s, isHead = skin(), x.header ~= nil
+      for _, k in ipairs({ "icon", "name", "sub", "skill", "bar", "flag", "check" }) do if isHead then r[k]:Hide() else r[k]:Show() end end
+      if isHead then r.head:SetText(x.header .. "  |cff8a8a8a" .. x.n .. "|r"); r.head:SetTextColor(rgb(accent())); r.head:Show()
+      else
+        r.head:Hide()
+        local e = x.e
+        local n, c = nameOf(e, true)
+        r.icon:SetTexture(ns:RecipeIcon(e))
+        r.name:SetText(n); r.name:SetTextColor(rgb(c))
+        local t, isEffect = ns:RecipeShort(e)
+        r.sub:SetText(t)
+        if isEffect then r.sub:SetTextColor(rgb(accent(), 0.95)) else r.sub:SetTextColor(rgb(s.muted)) end
+        r.skill:SetText(e.skill > 0 and e.skill or "–"); r.skill:SetTextColor(rgb(s.text))
+        local tier = ns.RecipeTier(e, ranks[e.line])
+        if tier then r.bar:SetVertexColor(rgb(TIER_RGB[tier])) else r.bar:Hide() end
+        r.flag:SetAlpha(x.who > 0 and 1 or 0); r.check:SetAlpha(x.mine and 1 or 0)
+      end
+      r:Show(); r:Restyle()
+    end
+  end
+  v.midBar:Set(st.off, ROWS_N, #rows)
+end
+
+-- Ouvre une recette (composant cliqué, ligne d'un artisan, liste de courses) : son métier, elle, visible dans la liste
+showRecipe = function(spell)
+  local e = ns:RecipeBySpell(spell)
+  if not e then return end
+  local st, s = LIVE[side()], saved()
+  s.line, st.sel, st.reveal = e.line, spell, true
+  setQuery("")
+  if hub.craftView then hub.craftView.right.scroll = 0 end
+  setTab("book")
+  again()
+end
+ns._ShowRecipe = function(_, spell) showRecipe(spell) end
+-- Page de la liste de courses, depuis la petite fenêtre de suivi
+function ns:OpenCraftList()
+  if not hub then self:ShowHub() end
+  local p = PAGE_FUNCS.profs and hub.side ~= "guild" and "profs" or (PAGE_FUNCS.guild and "guild") or "profs"
+  if p == "guild" then hub.side, hub.gtab, hub.gCraftView, hub.gRecipes = "guild", "crafts", "shop", false else hub.profTab = "list" end
+  self:ShowHub(p)
+end
+
+---------------------------------------------------------------------------
+-- Colonne de droite : la recette choisie
+---------------------------------------------------------------------------
+-- Ligne « titre : texte » de l'encadré Détails
+local function detailLine(d, i)
+  local l = d.lines[i]
+  if l then return l end
+  l = CreateFrame("Button", nil, d.info)
+  l:SetWidth(RIGHT_W - 24)
+  l.k = text(l, "GameFontHighlightSmall", 12); l.k:SetPoint("TOPLEFT", 0, 0); l.k:SetWidth(96)
+  l.v = text(l, "GameFontHighlightSmall", 12); l.v:SetPoint("TOPLEFT", 100, 0); l.v:SetWidth(RIGHT_W - 24 - 100); l.v:SetJustifyV("TOP")
+  l.way = false
+  l:SetScript("OnEnter", function(self)
+    if not self.way then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TrAdd(GameTooltip, "Clic : placer un repère sur la carte", 1, 1, 1); GameTooltip:Show()
+  end)
+  l:SetScript("OnLeave", hideTip)
+  l:SetScript("OnClick", function(self) if self.way then ns:TrainerWaypoint(self.way) end end)
+  d.lines[i] = l
+  return l
+end
+local function compTip(self)
+  local id = self.id
+  if not id then return end
+  local lines = {}
+  for _, c in ipairs(ns:ItemCounts(id)) do
+    if c.who ~= ns.charKey and c.bags + c.bank > 0 then lines[#lines + 1] = ns.ShortName(c.who) .. " : " .. (c.bags + c.bank) end
+  end
+  local gb = ns.GuildBankCount and ns:GuildBankCount(id)
+  if ns.isNum(gb) and gb > 0 then lines[#lines + 1] = "Banque de guilde : " .. gb end
+  if self.recipe then lines[#lines + 1] = "Clic : voir sa recette" elseif ns:IsAHOpen() then lines[#lines + 1] = "Clic : le chercher à l'hôtel des ventes" end
+  if self.recipe and ns:IsAHOpen() then lines[#lines + 1] = "Clic droit : le chercher à l'hôtel des ventes" end
+  lines[#lines + 1] = "Maj + clic : lien dans la discussion"
+  tip(self, id, nil, lines)
+end
+local function compClick(self, btn)
+  if IsModifiedClick and IsModifiedClick("CHATLINK") then local _, _, l = itemName(self.id); return linkInChat(l) end
+  if self.recipe and btn ~= "RightButton" then return showRecipe(self.recipe) end
+  ns:SearchAH(self.id)
+end
+-- Ligne d'un composant (panneau de droite et liste de courses)
+local function componentRow(parent, w, h)
+  local r = CreateFrame("Button", nil, parent)
+  r:SetSize(w, h)
+  r.box = box(r, "BACKGROUND", 5)
+  r.icon = icon(r, h - 8); r.icon:SetPoint("LEFT", 5, 0)
+  r.num = text(r, "GameFontHighlight", 12, "medium"); r.num:SetPoint("RIGHT", -9, 0); r.num:SetJustifyH("RIGHT")
+  r.name = text(r, "GameFontHighlight", 12); r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0); r.name:SetPoint("RIGHT", r.num, "LEFT", -8, 0)
+  r.name:SetWordWrap(false)
+  r.hover, r.id, r.recipe = false, false, false
+  function r:Restyle() self.box:SetColors(self.hover and skin().hover or skin().row, skin().border) end
+  r:SetScript("OnEnter", function(self) self.hover = true; self:Restyle(); compTip(self) end)
+  r:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); hideTip() end)
+  r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  r:SetScript("OnClick", compClick)
+  return r
+end
+local function fillComponent(r, id, have, need)
+  local n, q = itemName(id)
+  local spell = ns.RecipeSpellOfItem(id)
+  r.id, r.recipe = id, spell and ns:RecipeBySpell(spell) and spell or false
+  r.icon:SetTexture(itemIcon(id))
+  r.name:SetText(n .. (r.recipe and "  |cff8a8a8a›|r" or "")); r.name:SetTextColor(rgb(QCOLOR[q] or QCOLOR[1]))
+  r.num:SetText((have >= need and "|cff4dff66" or "|cffff6b61") .. have .. "|r / " .. need)
+  r.num:SetTextColor(rgb(skin().text))
+  r:Restyle(); r:Show()
+end
+
+-- Chuchoter à un artisan : la discussion s'ouvre avec le message prêt, c'est toi qui l'envoies (Entrée)
+local function whisper(full, e)
+  local who = ns.ShortName(full)
+  local ask = ns.Tr("Salut ! Tu peux me fabriquer :") .. " " .. (recipeLink(e) or ns:RecipeTitle(e)) .. " ?"
+  if ChatFrame_SendTell then
+    ChatFrame_SendTell(who)
+    local eb = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+    if eb and eb.Insert then pcall(eb.Insert, eb, ask) end
+  elseif ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. who .. " " .. ask) end
+end
+local function memberRow(d, i)
+  local m = d.members[i]
+  if m then return m end
+  m = CreateFrame("Frame", nil, d.guild)
+  m:SetSize(RIGHT_W - 24, 26)
+  m.say = makeButton(m, "Chuchoter", 82, 22, nil, "secondary"); m.say:SetPoint("RIGHT", 0, 0)
+  m.name = text(m, "GameFontHighlight", 12); m.name:SetPoint("LEFT", 0, 0); m.name:SetPoint("RIGHT", m.say, "LEFT", -6, 0); m.name:SetWordWrap(false)
+  d.members[i] = m
+  return m
+end
+
+-- Ce que fait la recette : effet officiel ; pour une pièce d'équipement, ses statistiques et son gain pour ta spé
+local function effectText(e)
+  local out = {}
+  local d = e.item and ns.DBItem(e.item)
+  if d and d.loc then
+    local slot = WEAPON_LOC_NAMES[d.loc] or (slotsOf(d.loc) and ns.SLOT_NAMES[slotsOf(d.loc)[1]])
+    out[#out + 1] = (slot and (slot .. " · ") or "") .. "niveau d'objet " .. d.ilvl .. (d.req > 1 and (" · niveau " .. d.req .. " requis") or "")
+    local ok, st = pcall(ns.EnchantStatsText, ns, { stats = d.stats })
+    if ok and ns.isStr(st) and st ~= "" then out[#out + 1] = st end
+    if ns.PersoLoaded() then
+      local okG, gain, pct = pcall(ns.RecipeGain, ns, e.r)
+      if okG and gain then out[#out + 1] = string.format("|cff4dff66+%.1f pour ta spé (+%.0f %%)|r", gain, pct or 0) end
+    end
+  end
+  local short = not e.item and ns:RecipeShort(e)
+  if short and short ~= ns.RecipeCategory(e) then out[#out + 1] = "|cff4dff66" .. short .. "|r" end
+  local full = ns:RecipeEffect(e)
+  if full and full ~= short then out[#out + 1] = full end
+  return table.concat(out, "\n")
+end
+
+local function buildDetailPanel(v)
+  local d = CreateFrame("Frame", nil, v)
+  d:SetPoint("TOPLEFT", RIGHT_X, 0); d:SetSize(BODY_W - RIGHT_X, VIEW_H)
+  d.scroll = 0
+  local sf = CreateFrame("ScrollFrame", nil, d)
+  sf:SetPoint("TOPLEFT", 0, 0); sf:SetSize(RIGHT_W, VIEW_H)
+  local c = CreateFrame("Frame", nil, sf); c:SetSize(RIGHT_W, 10)
+  sf:SetScrollChild(c)
+  d.sf, d.c, d.h = sf, c, 0
+  function d:Scroll(y)
+    self.scroll = math.max(0, math.min(y, self.h - VIEW_H))
+    if self.sf.SetVerticalScroll then self.sf:SetVerticalScroll(self.scroll) end
+    self.bar:Set(self.scroll, VIEW_H, self.h)
+  end
+  d.bar = slimBar(d, VIEW_H - 8, function(y) d:Scroll(y) end); d.bar:SetPoint("TOPRIGHT", 2, -4)
+  d:EnableMouseWheel(true)
+  d:SetScript("OnMouseWheel", function(self, delta) self:Scroll(self.scroll - delta * 50) end)
+
+  -- Bandeau : icône (infobulle complète au survol), nom, catégorie, étoile des favoris
+  local hb = CreateFrame("Button", nil, c); hb:SetSize(44, 44); hb:SetPoint("TOPLEFT", 0, 0)
+  hb.tex = icon(hb, 44); hb.tex:SetAllPoints()
+  hb:SetScript("OnEnter", function(self) if d.e then tip(self, d.e.item, d.e.spell) end end)
+  hb:SetScript("OnLeave", hideTip)
+  hb:SetScript("OnClick", function() if d.e and IsModifiedClick and IsModifiedClick("CHATLINK") then linkInChat(recipeLink(d.e)) end end)
+  d.icon = hb
+  d.star = CreateFrame("Button", nil, c); d.star:SetSize(30, 30); d.star:SetPoint("TOPRIGHT", -2, -6)
+  d.star.tex = mark(d.star, "star", 22); d.star.tex:SetPoint("CENTER")
+  d.star:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    ns.TrAdd(GameTooltip, d.e and ns:RecipeFavorite(d.e) and "Retirer des favoris" or "Ajouter aux favoris", 1, 1, 1); GameTooltip:Show()
+  end)
+  d.star:SetScript("OnLeave", hideTip)
+  d.star:SetScript("OnClick", function() if d.e then ns:ToggleRecipeFavorite(d.e); hideTip(); again() end end)
+  d.name = text(c, "GameFontNormalLarge", 16, "bold"); d.name:SetPoint("TOPLEFT", 54, -3); d.name:SetWidth(RIGHT_W - 54 - 38)
+  if d.name.SetMaxLines then d.name:SetMaxLines(2) end
+  d.cat = text(c, "GameFontHighlightSmall", 11); d.cat:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -5); d.cat:SetWidth(RIGHT_W - 54 - 38)
+
+  d.info = panel(c, "Détails"); d.lines = {}
+  d.effect = panel(c, "Effet"); d.effect.body = text(d.effect, "GameFontHighlight", 12); d.effect.body:SetPoint("TOPLEFT", 12, -32); d.effect.body:SetWidth(RIGHT_W - 24)
+  if d.effect.body.SetSpacing then d.effect.body:SetSpacing(3) end
+  d.comps = panel(c, "Composants"); d.compRows = {}
+  d.guild = panel(c, "Dans ta guilde"); d.members = {}
+  d.guild.note = text(d.guild, "GameFontHighlightSmall", 12); d.guild.note:SetWidth(RIGHT_W - 24)
+  d.guild.off = makeButton(d.guild, "", 120, 22, function() ns.db.craftOffline = not ns.db.craftOffline; drawDetail(v) end, "ghost")
+  d.guild.off:SetPoint("TOPRIGHT", -6, -6)
+
+  -- Quantité et ajout à la liste de courses
+  local q = CreateFrame("Frame", nil, d.info); q:SetSize(RIGHT_W - 24, 26)
+  d.qty = 1
+  q.edit = quantityBox(q, 40, function(n) d.qty = math.min(999, n); q.edit:SetText(d.qty) end)
+  q.less = makeButton(q, "−", 24, 24, function() q.edit:ClearFocus(); d.qty = math.max(1, d.qty - 1); q.edit:SetText(d.qty) end)
+  q.more = makeButton(q, "+", 24, 24, function() q.edit:ClearFocus(); d.qty = math.min(999, d.qty + 1); q.edit:SetText(d.qty) end)
+  q.less:SetPoint("LEFT", 0, 0); q.edit:SetPoint("LEFT", q.less, "RIGHT", 4, 0); q.more:SetPoint("LEFT", q.edit, "RIGHT", 4, 0)
+  q.add = makeButton(q, "+ Liste de courses", 124, 24, function()
+    if q.edit.HasFocus and q.edit:HasFocus() == true then q.edit:ClearFocus() end
+    if d.e then ns:CraftListAdd(d.e.spell, d.qty); d.qty = 1; again() end
+  end, "primary")
+  q.add:SetPoint("LEFT", q.more, "RIGHT", 10, 0)
+  q.note = text(q, "GameFontHighlightSmall", 11); q.note:SetPoint("LEFT", q.add, "RIGHT", 8, 0)
+  d.q = q
+  return d
+end
+
+drawDetail = function(v)
+  local d = v.right
+  local st = LIVE[side()]
+  local e = st.sel and ns:RecipeBySpell(st.sel)
+  if not e then d:Hide() return end
+  if d.e ~= e then d.qty = 1 end
+  d.e = e
+  local s, a = skin(), accent()
+  local ranks = ns:MyProfessionRanks()
+  local who, mine = ns:RecipeKnowers(e), ns:RecipeKnown(e, ranks)
+  -- Bandeau
+  local n, col = nameOf(e)
+  d.icon.tex:SetTexture(ns:RecipeIcon(e))
+  d.name:SetText(n); d.name:SetTextColor(rgb(e.item and col or s.text))
+  d.cat:SetText(ns.RecipeLineLabel(e.line) .. " · " .. ns.RecipeCategory(e) .. (mine and " · |cff4dff66Tu la connais|r" or "")
+    .. (#who > 0 and " · |cff5cd973Connue dans ta guilde|r" or ""))
+  d.cat:SetTextColor(rgb(s.muted))
+  if ns:RecipeFavorite(e) then d.star.tex:SetVertexColor(1, 0.82, 0.15) else d.star.tex:SetVertexColor(0.4, 0.42, 0.46) end
+  local function strH(fs, min) local h = fs:GetStringHeight(); return math.max(min, ns.isNum(h) and h > 0 and h or min) end
+  local y = math.max(48, 3 + strH(d.name, 16) + 5 + strH(d.cat, 12)) + 10
+
+  -- Détails
+  local lines = {}
+  local t = (e.skill > 0 and ("apprendre à " .. e.skill) or "connue d'office")
+  if e.gr > 0 then
+    t = t .. string.format("   |cffffdb1a%d|r  |cff40bf40%d|r  |cff8c8c8c%d|r", e.y, e.g, e.gr)
+  end
+  lines[#lines + 1] = { "Compétence", t }
+  if (e.lvl or 0) > 0 then lines[#lines + 1] = { "Ton niveau", "niveau " .. e.lvl .. " requis" } end
+  if e.made > 1 then lines[#lines + 1] = { "Quantité", e.made .. " par fabrication" } end
+  for _, x in ipairs(ns:RecipeSources(e)) do lines[#lines + 1] = x end
+  local alts = ns:RecipeAlts(e)
+  if #alts > 0 then lines[#lines + 1] = { "Tes persos", table.concat(alts, ", ") } end
+  local can = #e.reag > 0 and ns:RecipeCraftable(e) or 0
+  if can > 0 then lines[#lines + 1] = { "En stock", "de quoi en faire |cff4dff66" .. can .. "|r" } end
+  for _, l in ipairs(d.lines) do l:Hide() end
+  local iy = 32
+  for i, x in ipairs(lines) do
+    local l = detailLine(d, i)
+    l.way = x.way or false
+    l.k:SetText(x[1]); l.v:SetText(x[2] .. (x.way and "  |cff8a8a8a›|r" or ""))
+    l.k:SetTextColor(rgb(a)); l.v:SetTextColor(rgb(s.text))
+    local h = strH(l.v, 14)
+    l:SetHeight(h); l:ClearAllPoints(); l:SetPoint("TOPLEFT", 12, -iy); l:Show()
+    iy = iy + h + 6
+  end
+  local q = d.q
+  q:ClearAllPoints(); q:SetPoint("TOPLEFT", 12, -iy - 2)
+  q.edit:Restyle(); q.less:Restyle(); q.more:Restyle(); q.add:Restyle()
+  q.edit:SetText(d.qty)
+  local inList = ns:CraftListGet(e.spell)
+  q.note:SetText(inList > 0 and (inList .. " dans ta liste") or ""); q.note:SetTextColor(rgb(s.muted))
+  d.info:Restyle(); d.info:SetHeight(iy + 38); d.info:ClearAllPoints(); d.info:SetPoint("TOPLEFT", 0, -y)
+  y = y + iy + 38 + 10
+
+  -- Effet
+  local eff = effectText(e)
+  if eff ~= "" then
+    d.effect:Restyle(); d.effect.body:SetText(eff); d.effect.body:SetTextColor(rgb(s.text))
+    local h = 32 + strH(d.effect.body, 14) + 12
+    d.effect:SetHeight(h); d.effect:ClearAllPoints(); d.effect:SetPoint("TOPLEFT", 0, -y); d.effect:Show()
+    y = y + h + 10
+  else d.effect:Hide() end
+
+  -- Composants
+  for _, r in ipairs(d.compRows) do r:Hide() end
+  if #e.reag > 0 then
+    local total, unknown, cy, k = 0, 0, 32, 0
+    for i = 1, #e.reag, 2 do
+      k = k + 1
+      local id, need = e.reag[i], e.reag[i + 1]
+      local r = d.compRows[k]
+      if not r then r = componentRow(d.comps, RIGHT_W - 20, 30); d.compRows[k] = r end
+      r:ClearAllPoints(); r:SetPoint("TOPLEFT", 10, -cy); cy = cy + 33
+      fillComponent(r, id, ns:OwnedCount(id), need)
+      local u = ns:ItemCost(id).unit
+      if u then total = total + u * need else unknown = unknown + 1 end
+    end
+    d.comps:Restyle()
+    d.comps.right:SetText(total > 0 and ((unknown > 0 and "au moins " or "environ ") .. ns.MoneyText(math.floor(total + 0.5))) or "prix inconnus")
+    d.comps:SetHeight(cy + 8); d.comps:ClearAllPoints(); d.comps:SetPoint("TOPLEFT", 0, -y); d.comps:Show()
+    y = y + cy + 8 + 10
+  else d.comps:Hide() end
+
+  -- Membres de la guilde qui la connaissent : connectés d'abord
+  for _, m in ipairs(d.members) do m:Hide() end
+  if IsInGuild and IsInGuild() then
+    local g = d.guild
+    local roster, me = ns:GuildRoster(), ns.GuildMe()
+    local chars = ns:MyChars()
+    local on, off = {}, {}
+    for _, name in ipairs(who) do
+      local r = roster[name]
+      local x = { name = name, r = r or {}, me = name == me or chars[name] ~= nil }
+      if (r and r.online) or name == me then on[#on + 1] = x else off[#off + 1] = x end
+    end
+    local function byName(l, b) return l.name < b.name end
+    table.sort(on, byName); table.sort(off, byName)
+    local showOff = ns.db.craftOffline and true or false
+    g.title:SetText("Dans ta guilde" .. (#who > 0 and (" (" .. #who .. ")") or ""))
+    g.off.text:SetText(showOff and "Masquer hors ligne" or "Afficher hors ligne")
+    if #off > 0 then g.off:Show(); g.off:Restyle() else g.off:Hide() end
+    local gy, k = 34, 0
+    local function put(x, online)
+      k = k + 1
+      if k > 30 then return end
+      local m = memberRow(d, k)
+      local members = ns:GuildMembersAndMe()
+      local class = x.r.class or (members[x.name] and members[x.name].class)
+      local lvl = x.r.level or (members[x.name] and members[x.name].level)
+      m.name:SetText(ns.ShortName(x.name) .. "|cff9a9a9a" .. (x.me and " (toi)" or "") .. (lvl and (" · niv. " .. lvl) or "")
+        .. (online and ns.isStr(x.r.zone) and x.r.zone ~= "" and (" · " .. x.r.zone) or "") .. "|r")
+      m.name:SetTextColor(rgb(classColor(class) or s.text))
+      m:SetAlpha(online and 1 or 0.55)
+      if online and not x.me then
+        m.say:SetScript("OnClick", function() whisper(x.name, e) end); m.say:Restyle(); m.say:Show()
+      else m.say:Hide() end
+      m:ClearAllPoints(); m:SetPoint("TOPLEFT", 12, -gy); m:Show(); gy = gy + 27
+    end
+    for _, x in ipairs(on) do put(x, true) end
+    if showOff then for _, x in ipairs(off) do put(x, false) end end
+    local note
+    if #who == 0 then note = "Aucun membre connu ne l'a. Les recettes d'un membre arrivent quand il ouvre sa fenêtre de métier avec l'addon."
+    elseif not showOff and #off > 0 then note = (#on == 0 and "Personne en ligne · " or "+ ") .. #off .. " hors ligne" end
+    g.note:SetText(note or ""); g.note:SetTextColor(rgb(s.muted))
+    if note then
+      g.note:ClearAllPoints(); g.note:SetPoint("TOPLEFT", 12, -gy)
+      gy = gy + strH(g.note, 14) + 6
+    end
+    g:Restyle(#who > 0 and { 0.2, 0.5, 0.27 } or nil)
+    if #who > 0 then g.box:SetColors({ 0.05, 0.13, 0.075 }, { 0.2, 0.5, 0.27 }) end
+    g:SetHeight(gy + 8); g:ClearAllPoints(); g:SetPoint("TOPLEFT", 0, -y); g:Show()
+    y = y + gy + 8 + 10
+  else d.guild:Hide() end
+
+  d.h = y
+  d.c:SetHeight(math.max(10, y))
+  d:Show()
+  d:Scroll(d.scroll or 0)
+end
+
+---------------------------------------------------------------------------
+-- Liste de courses
+---------------------------------------------------------------------------
+local LIST_N, LIST_ROW = 11, 44
+local CRAFT_W, MAT_X = 424, 442
+local MAT_W = BODY_W - MAT_X
+
+local function craftRow(l, i)
+  local r = CreateFrame("Button", nil, l)
+  r:SetSize(CRAFT_W - 12, LIST_ROW - 4); r:SetPoint("TOPLEFT", 0, -62 - (i - 1) * LIST_ROW)
+  r.box = box(r, "BACKGROUND", 6)
+  r.icon = icon(r, 28); r.icon:SetPoint("LEFT", 7, 0)
+  r.del = makeButton(r, "×", 24, 24, function() if r.spell then ns:CraftListSet(r.spell, 0); again() end end, "ghost"); r.del:SetPoint("RIGHT", -4, 0)
+  r.del.tip = "Retirer de la liste"
+  r.more = makeButton(r, "+", 24, 24, function() if r.spell then ns:CraftListAdd(r.spell, 1); again() end end); r.more:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
+  r.edit = quantityBox(r, 38, function(n) if r.spell and n ~= ns:CraftListGet(r.spell) then ns:CraftListSet(r.spell, n); again() end end)
+  r.edit:SetPoint("RIGHT", r.more, "LEFT", -4, 0)
+  r.less = makeButton(r, "−", 24, 24, function() if r.spell then ns:CraftListAdd(r.spell, -1); again() end end); r.less:SetPoint("RIGHT", r.edit, "LEFT", -4, 0)
+  r.name = text(r, "GameFontHighlight", 12, "medium"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 0); r.name:SetPoint("RIGHT", r.less, "LEFT", -8, 0); r.name:SetWordWrap(false)
+  r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3); r.sub:SetPoint("RIGHT", r.less, "LEFT", -8, 0); r.sub:SetWordWrap(false)
+  r.hover, r.spell = false, false
+  function r:Restyle() self.box:SetColors(self.hover and skin().hover or skin().row, skin().border) end
+  r:SetScript("OnEnter", function(self) self.hover = true; self:Restyle(); if self.e then tip(self, self.e.item, self.e.spell, { "Clic : voir la recette" }) end end)
+  r:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); hideTip() end)
+  r:SetScript("OnClick", function(self) if self.spell then showRecipe(self.spell) end end)
+  r.e = false
+  return r
+end
+
+-- Envoi de la liste : toujours à ta demande, un choix dans le menu = un envoi
+local function sendMenu(anchor)
+  local entries = {}
+  if IsInGuild and IsInGuild() then entries[#entries + 1] = { "GUILD", "À la guilde" } end
+  if IsInRaid and IsInRaid() == true then entries[#entries + 1] = { "RAID", "Au raid" }
+  elseif IsInGroup and IsInGroup() == true then entries[#entries + 1] = { "PARTY", "Au groupe" } end
+  -- Joueur ciblé : prénom et nom (deuxième valeur de UnitName sur Forever)
+  local full
+  if UnitExists and UnitExists("target") and UnitIsPlayer and UnitIsPlayer("target") and not (UnitIsUnit and UnitIsUnit("target", "player")) then
+    local first, last = UnitName("target")
+    if ns.isStr(first) and first ~= "" then full = (ns.isStr(last) and last ~= "") and (first .. " " .. last) or first end
+  end
+  if full then entries[#entries + 1] = { "WHISPER", "En privé à " .. full } end
+  if #entries == 0 then return ns.Print("Personne à qui l'envoyer : rejoins un groupe ou cible un joueur.") end
+  ns._OpenChoiceMenu(anchor, entries, function(ch) ns:SendCraftList(ch, ch == "WHISPER" and full or nil) end)
+end
+
+local function buildList(v)
+  local l = CreateFrame("Frame", nil, v); l:SetAllPoints(v)
+  l.crafts, l.mats = {}, {}
+  l.sum = text(l, "GameFontHighlight", 13, "medium"); l.sum:SetPoint("TOPLEFT", 0, -7)
+  l.clear = makeButton(l, "Vider", 70, 26, function()
+    if l.armed then l.armed = false; ns:CraftListClear(); again()
+    else
+      l.armed = true; l.clear.text:SetText("Confirmer ?")
+      C_Timer.After(4, function() if l.armed then l.armed = false; l.clear.text:SetText("Vider") end end)
+    end
+  end)
+  l.armed = false
+  l.clear:SetPoint("TOPRIGHT", 0, 0)
+  l.send = makeButton(l, "Envoyer…", 84, 26, function(self) sendMenu(self) end); l.send:SetPoint("RIGHT", l.clear, "LEFT", -6, 0)
+  l.send.tip = "Envoie la liste et ses composants dans la discussion"
+  l.copy = makeButton(l, "Copier", 74, 26, function()
+    ns:ShowText("Liste de courses", "Ctrl+C pour copier, puis colle où tu veux (Discord, notes…)", ns:CraftListText())
+  end); l.copy:SetPoint("RIGHT", l.send, "LEFT", -6, 0)
+  l.track = makeButton(l, "Suivi à l'écran", 110, 26, function() if ns.ToggleCraftTracker then ns:ToggleCraftTracker(); again() end end); l.track:SetPoint("RIGHT", l.copy, "LEFT", -6, 0)
+  l.track.tip = "Petite fenêtre avec les composants qui manquent, mise à jour quand tu en ramasses"
+  l.hCraft = text(l, "GameFontNormal", 13, "bold"); l.hCraft:SetPoint("TOPLEFT", 0, -40); l.hCraft:SetText("À fabriquer")
+  l.hMat = text(l, "GameFontNormal", 13, "bold"); l.hMat:SetPoint("TOPLEFT", MAT_X, -40); l.hMat:SetText("Composants")
+  l.empty = text(l, "GameFontHighlight", 13); l.empty:SetPoint("TOPLEFT", 0, -66); l.empty:SetWidth(BODY_W - 60)
+  if l.empty.SetSpacing then l.empty:SetSpacing(4) end
+  l.offC, l.offM = 0, 0
+  l.barC = slimBar(l, LIST_N * LIST_ROW, function(y) l.offC = y; ns._DrawCraftList() end); l.barC:SetPoint("TOPLEFT", CRAFT_W - 10, -62)
+  l.barM = slimBar(l, LIST_N * LIST_ROW, function(y) l.offM = y; ns._DrawCraftList() end); l.barM:SetPoint("TOPLEFT", BODY_W - 8, -62)
+  l:EnableMouseWheel(true)
+  l:SetScript("OnMouseWheel", function(self, delta)
+    local x, sc, left = (GetCursorPosition()), self:GetEffectiveScale(), self:GetLeft()
+    local onMats = ns.isNum(x) and ns.isNum(sc) and sc > 0 and ns.isNum(left) and (x / sc - left) > MAT_X - 8
+    if onMats then self.offM = self.offM - delta else self.offC = self.offC - delta end
+    ns._DrawCraftList()
+  end)
+  return l
+end
+
+local MAT_ROW = 40
+local MAT_N = math.floor(LIST_N * LIST_ROW / MAT_ROW)
+local function drawList(v)
+  local l = v.list
+  local s, a = skin(), accent()
+  local list, idx = {}, ns:GuildRecipeIndex()
+  for _, x in ipairs(ns:CraftList()) do
+    local e = ns:RecipeBySpell(x.s)
+    if e then list[#list + 1] = { e = e, n = x.n } end
+  end
+  local tot = ns:CraftListTotals()
+  local has = #list > 0
+  for _, b in ipairs({ l.clear, l.send, l.copy, l.hCraft, l.hMat }) do if has then b:Show() else b:Hide() end end
+  for _, b in ipairs({ l.clear, l.send, l.copy, l.track }) do b:Restyle() end
+  if has and ns.ToggleCraftTracker then l.track:Show(); l.track:SetActive(ns.CraftTrackerShown and ns:CraftTrackerShown()) else l.track:Hide() end
+  l.hCraft:SetTextColor(rgb(a)); l.hMat:SetTextColor(rgb(a)); l.empty:SetTextColor(rgb(s.text)); l.sum:SetTextColor(rgb(s.text))
+  if not has then
+    l.sum:SetText("Ta liste de courses est vide.")
+    l.empty:SetText("Choisis une recette dans l'onglet « Recettes », règle la quantité et clique sur « + Liste de courses » (ou clic droit sur une recette).\n\nTu verras ici le total des composants pour toutes tes fabrications, ce que tu as déjà et ce qu'il te manque. Tu peux ensuite envoyer la liste à ta guilde.")
+    l.empty:Show()
+  else
+    l.empty:Hide()
+    local cost = tot.cost > 0 and (" · à acheter : " .. (tot.unknown > 0 and "au moins " or "environ ") .. ns.MoneyText(math.floor(tot.cost + 0.5))) or ""
+    l.sum:SetText(tot.missing == 0 and "|cff4dff66Tu as tous les composants.|r"
+      or (tot.missing .. " composant" .. (tot.missing > 1 and "s" or "") .. " à trouver sur " .. #tot.mats .. cost))
+  end
+  l.offC = math.max(0, math.min(l.offC, #list - LIST_N)); l.offM = math.max(0, math.min(l.offM, #tot.mats - MAT_N))
+  local roster = ns:GuildRoster()
+  for i = 1, LIST_N do
+    local x, r = list[l.offC + i], l.crafts[i]
+    if x and not r then r = craftRow(l, i); l.crafts[i] = r end
+    if x then
+      local e = x.e
+      local n, c = nameOf(e)
+      r.e, r.spell = e, e.spell
+      r.icon:SetTexture(ns:RecipeIcon(e)); r.name:SetText(n); r.name:SetTextColor(rgb(c))
+      -- Qui peut la faire : toi, sinon les artisans de la guilde (en ligne d'abord)
+      local on, off = {}, {}
+      for _, w in ipairs(ns:RecipeKnowers(e, idx)) do
+        local t = (roster[w] and roster[w].online or w == ns.GuildMe()) and on or off
+        t[#t + 1] = ns.ShortName(w)
+      end
+      table.sort(on); table.sort(off)
+      local names = {}
+      for _, w in ipairs(on) do names[#names + 1] = "|cff4dff66" .. w .. "|r" end
+      for _, w in ipairs(off) do names[#names + 1] = w end
+      r.sub:SetText(#names > 0 and ("Par " .. table.concat(names, ", ", 1, math.min(4, #names)) .. (#names > 4 and (" +" .. (#names - 4)) or ""))
+        or (ns:RecipeKnown(e) and "Tu la connais" or (ns.RecipeLineLabel(e.line) .. " · artisan inconnu")))
+      r.sub:SetTextColor(rgb(s.muted))
+      if not (r.edit.HasFocus and r.edit:HasFocus() == true) then r.edit:SetText(x.n) end
+      r.edit:Restyle(); r.less:Restyle(); r.more:Restyle(); r.del:Restyle()
+      r:Show(); r:Restyle()
+    elseif r then r.spell, r.e = false, false; r:Hide() end
+  end
+  for i = 1, MAT_N do
+    local m, r = tot.mats[l.offM + i], l.mats[i]
+    if m and not r then
+      r = componentRow(l, MAT_W - 12, MAT_ROW - 4); r:SetPoint("TOPLEFT", MAT_X, -62 - (i - 1) * MAT_ROW)
+      r.name:ClearAllPoints(); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 1); r.name:SetPoint("RIGHT", r.num, "LEFT", -8, 0)
+      r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2); r.sub:SetPoint("RIGHT", r.num, "LEFT", -8, 0); r.sub:SetWordWrap(false)
+      l.mats[i] = r
+    end
+    if m then
+      fillComponent(r, m.id, m.have + m.others, m.need)
+      local t = {}
+      if m.miss > 0 then t[1] = "il en manque " .. m.miss .. (m.unit and (" · " .. ns.MoneyText(math.floor(m.unit * m.miss + 0.5))) or "") end
+      if m.others > 0 then t[#t + 1] = m.others .. " sur tes autres personnages" end
+      local gb = ns.GuildBankCount and ns:GuildBankCount(m.id)
+      if ns.isNum(gb) and gb > 0 then t[#t + 1] = gb .. " en banque de guilde" end
+      r.sub:SetText(#t > 0 and table.concat(t, " · ") or "complet"); r.sub:SetTextColor(rgb(s.muted))
+    elseif r then r:Hide() end
+  end
+  l.barC:Set(l.offC, LIST_N, #list); l.barM:Set(l.offM, MAT_N, #tot.mats)
+end
+ns._DrawCraftList = function() if hub.craftView and hub.craftView.list:IsShown() then drawList(hub.craftView) end end
+
+---------------------------------------------------------------------------
+-- La page
+---------------------------------------------------------------------------
+local function buildView()
+  local v = CreateFrame("Frame", nil, hub.body)
+  v:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); v:SetSize(BODY_W, VIEW_H)
+  v.left = CreateFrame("Frame", nil, v); v.left:SetPoint("TOPLEFT", 0, 0); v.left:SetSize(LEFT_W, VIEW_H)
+  v.nav = {}
+  v.navSep = v.left:CreateTexture(nil, "ARTWORK"); v.navSep:SetTexture(WHITE); v.navSep:SetHeight(1)
+  v.mid = CreateFrame("Frame", nil, v); v.mid:SetPoint("TOPLEFT", MID_X, 0); v.mid:SetSize(MID_W, VIEW_H)
+  v.rows = {}
+  v.mid:EnableMouseWheel(true)
+  v.mid:SetScript("OnMouseWheel", function(_, delta) local st = LIVE[side()]; st.off = (st.off or 0) - delta * 2; drawRows(v) end)
+  v.midBar = slimBar(v.mid, ROWS_N * ROW - 4, function(y) LIVE[side()].off = y; drawRows(v) end); v.midBar:SetPoint("TOPRIGHT", 1, ROWS_TOP)
+  -- Recherche dans les recettes : nom, effet ou composant
+  local sb = CreateFrame("EditBox", nil, v.mid)
+  sb:SetSize(MID_W - 12 - 96, 28); sb:SetPoint("TOPLEFT", 0, 0); sb:SetAutoFocus(false); sb:SetMaxLetters(60)
+  setFont(sb, "regular", 12); sb:SetTextInsets(10, 24, 0, 0)
+  sb.box = box(sb, "BACKGROUND", 7)
+  sb.hint = text(sb, "GameFontHighlight", 12); sb.hint:SetPoint("LEFT", 10, 0); sb.hint:SetPoint("RIGHT", -8, 0); sb.hint:SetWordWrap(false)
+  sb.hint:SetText("Nom, effet ou composant…")
+  sb.typed = 0
+  local function go(q) sb.typed = sb.typed + 1; setQuery(q); LIVE[side()].off = 0; again() end
+  sb.clear = makeButton(sb, "×", 20, 20, function() sb:SetText(""); sb:ClearFocus(); go("") end, "ghost"); sb.clear:SetPoint("RIGHT", -3, 0)
+  local function look()
+    sb.box:SetColors(skin().panel, skin().border); sb:SetTextColor(rgb(skin().text)); sb.hint:SetTextColor(rgb(skin().muted))
+    if sb:GetText() == "" then sb.hint:Show(); sb.clear:Hide() else sb.hint:Hide(); sb.clear:Show(); sb.clear:Restyle() end
+  end
+  sb.Look = look
+  sb:SetScript("OnEscapePressed", function(self) if self:GetText() ~= "" then self:SetText(""); go("") else self:ClearFocus() end end)
+  sb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  sb:SetScript("OnTextChanged", function(self, user)
+    look()
+    if not user then return end
+    self.typed = self.typed + 1
+    local tok, q = self.typed, self:GetText()
+    C_Timer.After(0.18, function() if sb.typed == tok and v.mid:IsShown() then go(q) end end)
+  end)
+  v.search = sb
+  v.filter = makeButton(v.mid, "Filtrer…", 88, 28, function(self)
+    local s = saved()
+    local entries = {}
+    for _, f in ipairs(FILTERS) do entries[#entries + 1] = { f[1], (filterOf() == f[1] and "|cffffd100" or "") .. f[2] .. (filterOf() == f[1] and "|r" or "") } end
+    for _, f in ipairs(SORTS) do
+      local on = (s.sort or "skill") == f[1]
+      entries[#entries + 1] = { "sort:" .. f[1], (on and "|cffffd100" or "|cffb0b0b0") .. "Trier : " .. f[2] .. "|r" }
+    end
+    ns._OpenChoiceMenu(self, entries, function(k)
+      local so = k:match("^sort:(.+)$")
+      if so then s.sort = so else s.filter = k end
+      LIVE[side()].off = 0
+      again()
+    end)
+  end)
+  v.filter:SetPoint("TOPRIGHT", -12, 0)
+  v.legend = CreateFrame("Frame", nil, v.mid); v.legend:SetPoint("BOTTOMLEFT", 0, 0); v.legend:SetSize(MID_W, 16)
+  local lc = mark(v.legend, "check", 11, KNOWN_RGB); lc:SetPoint("LEFT", 2, 0)
+  v.legend.a = text(v.legend, "GameFontHighlightSmall", 11); v.legend.a:SetPoint("LEFT", lc, "RIGHT", 4, 0); v.legend.a:SetText("tu la connais")
+  local lf = mark(v.legend, "flag", 11, GUILD_RGB); lf:SetPoint("LEFT", v.legend.a, "RIGHT", 14, 0)
+  v.legend.b = text(v.legend, "GameFontHighlightSmall", 11); v.legend.b:SetPoint("LEFT", lf, "RIGHT", 4, 0); v.legend.b:SetText("connue dans la guilde")
+  v.none = text(v.mid, "GameFontHighlight", 12); v.none:SetPoint("TOPLEFT", 4, ROWS_TOP - 8); v.none:SetWidth(MID_W - 24)
+  if v.none.SetSpacing then v.none:SetSpacing(4) end
+  v.right = buildDetailPanel(v)
+  v.list = buildList(v)
+  return v
+end
+
+local function view(parts)
+  hub.craftView = hub.craftView or buildView()
+  local v = hub.craftView
+  for _, k in ipairs({ "left", "mid", "right", "list" }) do if parts[k] then v[k]:Show() else v[k]:Hide() end end
+  v:Show()
+  return v
+end
+
+-- Onglets de la page (barre du haut). Renvoie le nombre de boutons posés
+local TABS = {
+  perso = { { "book", "Recettes" }, { "fav", "Favoris" }, { "learn", "À apprendre" }, { "cost", "Coûts de fabrication" }, { "cd", "Recharges" }, { "list", "Liste de courses" } },
+  guild = { { "book", "Recettes" }, { "fav", "Favoris" }, { "who", "Artisans" }, { "list", "Liste de courses" } },
+}
+function ns:CraftTabs(cur)
+  local n = #self:CraftList()
+  local tabs = TABS[side()]
+  for i, t in ipairs(tabs) do
+    toolButton(i, t[2] .. ((t[1] == "list" and n > 0) and (" (" .. n .. ")") or ""), 90, function()
+      setTab(t[1]); setQuery(""); resetScroll(); again()
+    end, cur == t[1])
+  end
+  return #tabs
+end
+
+-- Métiers à gauche d'une page en liste (« À apprendre », « Coûts de fabrication ») : la liste commence à leur droite
+function ns:CraftSideNav(line, onPick)
+  local v = view({ left = true })
+  drawNav(v, line, onPick, true)
+  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", MID_X, LIST_TOP)
+end
+
+-- tab : « book » (recettes), « fav » (favoris) ou « list » (liste de courses)
+function ns:ShowCraftBook(tab)
+  for _, r in ipairs(hub.rows) do r:Hide() end
+  hub.free:SetText("")
+  hub.scroll:Hide()
+  self:CraftTabs(tab)
+  if tab == "list" then
+    drawList(view({ list = true }))
+    hub.pageSub:SetText("Ajoute des fabrications : l'addon additionne les composants et te dit ce qu'il manque.")
+    return
+  end
+  local v = view({ left = true, mid = true, right = true })
+  local st, s = LIVE[side()], saved()
+  local line, q, fav = currentLine(), query(), tab == "fav"
+  drawNav(v, fav and -1 or line, function(l)
+    s.line, st.off, st.sel = l, 0, nil
+    v.right.scroll = 0
+    setQuery("")
+    setTab("book")
+    again()
+  end)
+  local f = filterOf()
+  st.data = compute(line, f, s.sort, q, fav)
+  -- Recette demandée (composant cliqué…) que le filtre cache : le filtre passe à « toutes »
+  if st.reveal and not fav then
+    local seen
+    for _, x in ipairs(st.data.rows) do if x.e and x.e.spell == st.sel then seen = true end end
+    if not seen then s.filter = "all"; f = "all"; st.data = compute(line, f, s.sort, q, fav) end
+  end
+  -- Recette choisie absente de la liste : la première la remplace
+  local at, first
+  for i, x in ipairs(st.data.rows) do
+    if x.e then
+      first = first or x.e.spell
+      if x.e.spell == st.sel then at = i end
+    end
+  end
+  if not at then st.sel = first; v.right.scroll = 0 end
+  if st.reveal and at and (at <= (st.off or 0) or at > (st.off or 0) + ROWS_N) then st.off = math.max(0, at - 4) end
+  st.reveal = nil
+  if v.search:GetText() ~= q then v.search:SetText(q) end
+  v.search.Look()
+  v.filter:SetActive(f ~= (side() == "guild" and "guild" or "all")); v.filter:Restyle()
+  if fav then v.filter:Hide() else v.filter:Show() end
+  for _, k in ipairs({ "a", "b" }) do v.legend[k]:SetTextColor(rgb(skin().muted)) end
+  -- Sous-titre : métier, niveau, nombre de recettes
+  local d = st.data
+  local name = line == 0 and "Tous les métiers" or ns.RecipeLineLabel(line)
+  local rank
+  for _, p in ipairs(self:MyProfessions()) do if p.skillLine == line then rank = p.rank .. "/" .. p.max end end
+  if fav then hub.pageSub:SetText("Tes recettes favorites : clic sur l'étoile d'une recette pour l'ajouter ou la retirer.")
+  elseif d.wide then hub.pageSub:SetText("Rien en " .. name .. " : résultats dans tous les métiers.")
+  else
+    hub.pageSub:SetText(name .. (rank and (" " .. rank) or (side() == "perso" and line ~= 0 and " (pas appris sur ce personnage)" or "")) .. " · " .. d.total .. " recettes"
+      .. (side() == "perso" and d.known > 0 and (" · " .. d.known .. " connues") or "") .. (d.guild > 0 and (" · " .. d.guild .. " connues dans la guilde") or ""))
+  end
+  -- Rien à montrer : dire pourquoi
+  local none = ""
+  if #d.rows == 0 then
+    if fav then none = q ~= "" and "Aucun favori ne correspond." or "Aucun favori pour l'instant."
+    elseif q ~= "" then none = "Aucune recette ne correspond à « " .. q .. " »." .. (f ~= "all" and "\n\nLe filtre « " .. (function() for _, x in ipairs(FILTERS) do if x[1] == f then return x[2] end end end)() .. " » est actif." or "")
+    elseif f == "guild" then none = "Aucune recette connue dans la guilde pour ce métier.\n\nElles arrivent quand un membre qui a l'addon ouvre sa fenêtre de métier. « Filtrer » montre toutes les recettes du jeu."
+    elseif f == "mine" or f == "make" then none = "Aucune recette. Ouvre une fois ta fenêtre de métier pour que l'addon lise tes recettes."
+    else none = "Aucune recette avec ce filtre." end
+  end
+  v.none:SetText(none); v.none:SetTextColor(rgb(skin().muted))
+  drawRows(v)
+  drawDetail(v)
+  -- Compteur de la recherche de l'en-tête (côté guilde)
+  local sb = hub.searchBox
+  if side() == "guild" and sb and sb.count then
+    local n = #d.rows
+    sb.count:SetText(q ~= "" and (n == 0 and "aucun résultat" or (n .. " résultat" .. (n > 1 and "s" or ""))) or "")
+  end
+end
+
+-- Noms et descriptions arrivés du jeu : seules les lignes affichées sont reposées (au plus une fois par 0,3 s)
+local pending = false
+function ns:RefreshCraftBook()
+  local v = hub and hub.craftView
+  if pending or not (v and hub:IsShown() and v:IsShown()) then return end
+  pending = true
+  C_Timer.After(0.3, function()
+    pending = false
+    if not (hub:IsShown() and v:IsShown()) then return end
+    if v.list:IsShown() then drawList(v)
+    elseif v.mid:IsShown() and LIVE[side()].data then drawRows(v); drawDetail(v) end
+  end)
+end
+local ev = CreateFrame("Frame")
+pcall(ev.RegisterEvent, ev, "SPELL_DATA_LOAD_RESULT")
+ev:RegisterEvent("BAG_UPDATE_DELAYED")
+ev:SetScript("OnEvent", function() ns:RefreshCraftBook() end)
+end)

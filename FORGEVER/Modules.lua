@@ -33,7 +33,7 @@ function ns:RunModules()
   if running then return end
   local mode = self.db and self.db.usageMode
   if mode ~= "gear" and mode ~= "guild" then mode = "all" end
-  running = { mode = mode, perso = mode ~= "guild", guild = mode ~= "gear" }
+  running = { mode = mode, perso = mode ~= "guild", guild = mode ~= "gear", any = true } -- any : commune aux deux (page Métiers)
   for _, d in ipairs(deferred) do
     if running[d.kind] then
       -- Une erreur dans une partie n'empêche pas les autres de se lancer (elle est notée comme les autres)

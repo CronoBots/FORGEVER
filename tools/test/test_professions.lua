@@ -13,6 +13,9 @@ check(plan.total > 100 and #plan.now > 10, ("travail du cuir 245 : %d recettes, 
 for _, r in ipairs(plan.now) do knownSpells[r.spell] = true end
 local plan2 = ns:ProfessionPlan(profs[1], 25)
 check(#plan2.now == 0 and plan2.known >= #plan.now, "recettes connues retirées de la liste")
+-- Onglet « À apprendre » de la page Métiers (la page s'ouvre sur « Recettes » : test_craft_book.lua)
+pcall(ns.ShowHub, ns, "profs")
+WFOHubFrame.profTab = "learn"
 local ok = pcall(ns.ShowHub, ns, "profs")
 local n = 0
 for _, r in ipairs(WFOHubFrame.rows or {}) do if r._shown and not r.isHead then n = n + 1 end end

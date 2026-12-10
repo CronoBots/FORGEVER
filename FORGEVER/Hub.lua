@@ -385,6 +385,61 @@ local function makeButton(parent, label, w, h, onClick, style)
 end
 -- Compatibilité avec le code des pages (grille des disponibilités)
 local function flatButton(parent, label, w, h, onClick) return makeButton(parent, label, w, h, onClick, "secondary") end
+
+-- Menu déroulant : refermé par un clic ailleurs (un écran invisible juste dessous prend ce clic) et par Échap.
+-- Sans cela, un menu ouvert sans choisir restait affiché, même la fenêtre fermée.
+local function closeOnClickAway(menu, name)
+  local catcher = CreateFrame("Button", nil, UIParent)
+  catcher:SetAllPoints(UIParent); catcher:SetFrameStrata("FULLSCREEN"); catcher:Hide()
+  if catcher.RegisterForClicks then catcher:RegisterForClicks("AnyUp") end
+  catcher:SetScript("OnClick", function() menu:Hide(); catcher:Hide() end)
+  menu:HookScript("OnShow", function() catcher:Show() end)
+  menu:HookScript("OnHide", function() catcher:Hide() end)
+  menu.catcher = catcher
+  if name and UISpecialFrames then _G[name] = menu; tinsert(UISpecialFrames, name) end
+end
+
+-- Petite liste déroulante générique : entries = { { valeur, libellé }, … }
+local choiceMenu
+local function openChoiceMenu(anchor, entries, onPick)
+  if not choiceMenu then
+    choiceMenu = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    choiceMenu:SetFrameStrata("FULLSCREEN_DIALOG")
+    pcall(choiceMenu.SetBackdrop, choiceMenu, { bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    pcall(choiceMenu.SetBackdropColor, choiceMenu, 0.09, 0.1, 0.11, 0.98)
+    pcall(choiceMenu.SetBackdropBorderColor, choiceMenu, 0.25, 0.27, 0.3, 1)
+    choiceMenu:EnableMouse(true)
+    choiceMenu.items = {}
+    closeOnClickAway(choiceMenu, "WFOChoiceMenu")
+  end
+  if choiceMenu:IsShown() and choiceMenu.anchor == anchor then choiceMenu:Hide() return end
+  for _, b in ipairs(choiceMenu.items) do b:Hide() end
+  -- Largeur : celle du plus long choix (« Survie (alternance mêlée / distance) » débordait du menu)
+  local w = 180
+  for i, e in ipairs(entries) do
+    local b = choiceMenu.items[i]
+    if not b then
+      b = CreateFrame("Button", nil, choiceMenu)
+      b:SetSize(180, 20)
+      b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); pcall(b.hl.SetColorTexture, b.hl, 1, 1, 1, 0.08)
+      b.t = text(b, "GameFontHighlight", 13); b.t:SetPoint("LEFT", 8, 0)
+      choiceMenu.items[i] = b
+    end
+    b:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 20)
+    b.t:SetText(e[2])
+    local tw = b.t:GetStringWidth()
+    if ns.isNum(tw) and tw + 20 > w then w = math.ceil(tw + 20) end
+    b:SetScript("OnClick", function() choiceMenu:Hide(); onPick(e[1]) end)
+    b:Show()
+  end
+  for i = 1, #entries do choiceMenu.items[i]:SetWidth(w) end
+  choiceMenu:SetSize(w + 8, 8 + #entries * 20)
+  choiceMenu.anchor = anchor
+  choiceMenu:ClearAllPoints(); choiceMenu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+  choiceMenu:Show()
+end
+ns._CloseChoiceMenu = function() if choiceMenu then choiceMenu:Hide() end end
+ns._OpenChoiceMenu = openChoiceMenu -- (tri des membres de la guilde, page Métiers)
 local function paint(f, bg, border)
   if not f.box then return end
   f.style, f.cellBg, f.cellBorder = "cell", bg, border or false
@@ -2334,7 +2389,8 @@ local function build()
   f.gmap, f.gMapID = false, false -- carte de la guilde (cadre, carte affichée)
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending, f.fontsReady = false, nil, false, false
-  f.profCost, f.profCd, f.costOpen, f.profSrc = false, false, false, false
+  f.profTab, f.costOpen, f.profSrc = false, false, false -- métiers : onglet, coûts dépliés, source des recettes
+  f.craftView, f.cbQuery = false, false -- page Métiers (HubMetiers.lua) : cadre, recherche
   f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes, f.gOpenT, f.gSpecAll, f.gRole = false, false, false, false, false, {}, false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
   f.ahVendor, f.board, f.ahSlot, f.ahType, f.bankGrid, f.gbTab, f.gbWho = false, false, false, false, false, 1, false
@@ -3579,7 +3635,7 @@ function ns:ShowHub(page)
   if page and page ~= hub.page then
     searchTyped = searchTyped + 1
     if hub.page == "upgrades" then hub.filterSlot = false end
-    hub.query = nil; hub.selKey = false; hub.armoryReset = true; resetScroll(); keepScroll = 0
+    hub.query = nil; hub.cbQuery = false; hub.selKey = false; hub.armoryReset = true; resetScroll(); keepScroll = 0
   end
   if not hub:IsShown() then hub.armoryReset = true end
   if type(page) == "string" and page:sub(1, 2) == "g:" then
@@ -3631,6 +3687,7 @@ function ns:ShowHub(page)
   hub.toolLine:Show()
   if hub.talGrid then hub.talGrid:Hide() end
   if hub.instView then hub.instView:Hide() end
+  if hub.craftView then hub.craftView:Hide() end
   if slotMenu then slotMenu:Hide() end
   if ns._CloseChoiceMenu then ns._CloseChoiceMenu() end
   if ns._specMenu then ns._specMenu:Hide() end
@@ -3826,6 +3883,7 @@ function ns:RefreshHubItems()
   for _, r in ipairs(hub.rows) do
     if r:IsShown() and r.data then fillRow(r, r.data) end
   end
+  if ns.RefreshCraftBook then ns:RefreshCraftBook() end
   -- Recherche d'une recette : le nom manquant d'un objet de la guilde est arrivé, la liste est refaite
   if hub.page == "guild" and hub.gtab == "crafts" and (hub.query or "") ~= "" and C_Item and C_Item.IsItemDataCachedByID then
     for _, id in ipairs(ns._craftersMissing or {}) do
@@ -3900,6 +3958,8 @@ do
   GET.shadow = function() return shadow end; SET.shadow = function(v) shadow = v end
   GET.styleButton = function() return styleButton end; SET.styleButton = function(v) styleButton = v end
   GET.makeButton = function() return makeButton end; SET.makeButton = function(v) makeButton = v end
+  GET.closeOnClickAway = function() return closeOnClickAway end; SET.closeOnClickAway = function(v) closeOnClickAway = v end
+  GET.openChoiceMenu = function() return openChoiceMenu end; SET.openChoiceMenu = function(v) openChoiceMenu = v end
   GET.flatButton = function() return flatButton end; SET.flatButton = function(v) flatButton = v end
   GET.paint = function() return paint end; SET.paint = function(v) paint = v end
   GET.pill = function() return pill end; SET.pill = function(v) pill = v end

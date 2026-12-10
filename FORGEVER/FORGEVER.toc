@@ -43,6 +43,8 @@ RecipeDetailsData.lua
 TrainersData.lua
 Professions.lua
 Crafting.lua
+RecipeBook.lua
+CraftTracker.lua
 Cooldowns.lua
 Talents.lua
 TalentBuilds.lua
@@ -66,6 +68,7 @@ LootToast.lua
 AHTab.lua
 UI.lua
 HubBank.lua
+HubMetiers.lua
 HubPerso.lua
 DungeonWindow.lua
 Transmog.lua
