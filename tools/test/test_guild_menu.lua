@@ -39,7 +39,7 @@ local function count() local n = 0 for _ in pairs(hub.navButtons) do n = n + 1 e
 local function click(b) b._scripts.OnClick(b, "LeftButton") end
 
 -- 1) Le menu : quatorze entrées et la roue, rangées par usage
-check("quatorze entrées et la roue", count() == 15 and menu() == "Accueil | Membres | Vitrine | Carte | Ma fiche | Raids | Dispos | Accès | Équipement | Effort | Recettes | Artisans | Courses | Banque | (roue)", menu())
+check("quatorze entrées et la roue", count() == 15 and menu() == "Accueil | Membres | Aperçu | Carte | Ma fiche | Raids | Dispos | Accès | Équipement | Effort | Recettes | Artisans | Courses | Banque | (roue)", menu())
 check("quatre traits entre les groupes", #hub.navSeps == 4)
 check("barre sous la bannière, plus de menu à gauche", rawget(hub, "topNav") ~= nil and rawget(hub, "nav") == nil)
 check("page sur toute la largeur", ns.HubEnv.BODY_W == 1160 and ns.HubEnv.LIST_TOP == -60, ns.HubEnv.BODY_W)
@@ -51,7 +51,7 @@ for k, b in pairs(hub.navButtons) do if k ~= "settings" then w = w + (tonumber(r
 check("les entrées tiennent sur une ligne", w > 500 and w <= 1200 - 2 - 28 - 54, w)
 
 -- 2) Un clic : la page, son titre, son entrée allumée (et elle seule)
-local TITLES = { ["g:members"] = "Membres", ["g:showcase"] = "Vitrine 3D", ["g:map"] = "Carte", ["g:me"] = "Ma fiche", ["g:events"] = "Prochains raids",
+local TITLES = { ["g:members"] = "Membres", ["g:showcase"] = "Aperçu 3D", ["g:map"] = "Carte", ["g:me"] = "Ma fiche", ["g:events"] = "Prochains raids",
   ["g:avail"] = "Disponibilités", ["g:att"] = "Accès aux raids", ["g:gear"] = "Équipement des membres", ["g:tasks"] = "Effort de guilde",
   ["g:artisans"] = "Artisans", ["g:shop"] = "Liste de courses", ["g:bank"] = "Banque de guilde", settings = "Réglages" }
 for _, k in ipairs(ORDER) do

@@ -7,7 +7,7 @@ PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 CLOCK = 1000
 function GetTime() return CLOCK end
 local fails = 0
-local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 
 -- Ton familier : Croc, apparence 1234 à l'écurie
 local PET = { name = "Croc" }
@@ -86,15 +86,19 @@ local sc = WFOHubFrame.showcase
 check("vitrine affichée, un seul cadre avec un seul décor", sc and sc._shown and sc.stage and sc.stage.deco)
 local cells, shown = {}, {}
 for _, c in ipairs(sc.cells) do if c.who and c._shown then cells[c.who] = c; shown[#shown + 1] = c end end
-local sameRow, prevX = true, -1
-local rowY = shown[1] and (shown[1]._lastPoint or {})[5]
+-- Demandé le 11/12/2026 : « arrange-toi pour avoir une seule page avec les joueurs dessus »
+local inRows, rowY, prevX, nRows = true, nil, -1, 0
 for _, c in ipairs(shown) do
   local p = c._lastPoint or {}
-  if not (p[1] == "BOTTOMLEFT" and p[2] == sc.stage and p[5] == rowY and (p[5] or 0) >= 4 and p[4] > prevX) then sameRow = false end
+  if p[5] ~= rowY then
+    if rowY and not (p[5] < rowY) then inRows = false end -- (rangée suivante : plus bas)
+    rowY, prevX, nRows = p[5], -1, nRows + 1
+  end
+  if not (p[1] == "BOTTOMLEFT" and p[2] == sc.stage and (p[5] or 0) >= 4 and p[4] > prevX) then inRows = false end
   prevX = p[4] or prevX
 end
-print("  page 1 :", #shown, "personnages")
-check("côte à côte : même cadre, même hauteur, de gauche à droite", #shown >= 4 and sameRow)
+print("  page 1 :", #shown, "personnages,", nRows, "rangées,", shown[1] and shown[1].msW, "de large")
+check("les 10 connectés dans le même cadre, en rangées de gauche à droite", #shown == 10 and nRows == sc.lines and nRows >= 2 and inRows)
 -- Case d'un membre : sur sa page
 local function cellOf(name)
   for i, pg in ipairs(ns._ShowcasePages()) do
@@ -108,13 +112,13 @@ local function cellOf(name)
 end
 local tauri = cellOf("Tauri-Hurlesang")
 local tauriR = tauri and rawget(tauri, "_w") / rawget(tauri.ms, "_w") or 0
-check("guerrier : pas de familier", tauri and not tauri.pet._shown)
+check("guerrier : pas de familier", tauri and not (tauri.pet and tauri.pet._shown))
 local zyra = cellOf("Zyra-Hurlesang")
 check("démoniste : son diablotin d'après son apparence (4449)", zyra and zyra.pet._shown and zyra.petActor and zyra.petActor.display == 4449)
 check("un familier élargit la place de son maître", zyra and rawget(zyra, "_w") >= (zyra.textW + 8) * 1.4)
 -- Demandé le 10/12/2026 : « agrandis aussi les familiers, derrière leur maître »
 check("familier derrière tous les personnages", (function()
-  for _, a in ipairs(sc.cells) do for _, b in ipairs(sc.cells) do if a.pet:GetFrameLevel() >= b.ms:GetFrameLevel() then return false end end end
+  for _, a in ipairs(sc.cells) do for _, b in ipairs(sc.cells) do if a.pet and a.pet:GetFrameLevel() >= b.ms:GetFrameLevel() then return false end end end
   return true
 end)())
 check("familier plus grand : sa scène plus large que la place de son maître", zyra and rawget(zyra.pet, "_w") >= zyra.msW * 1.4)
@@ -134,28 +138,66 @@ check("toi : ton familier dessiné comme à l'écurie (scène 718, apparence 123
   and me.pet.sceneID == 718 and me.petActor and me.petActor.tag == "pet" and me.petActor.display == 1234 and not me.petActor.model)
 check("familier à droite du personnage", (me.pet._lastPoint or {})[4] and me.pet._lastPoint[4] > 0)
 
--- 4. Pages : 10 connectés, une rangée par page
+-- 4. Une seule page
 local pages = ns._ShowcasePages()
 local total = 0
 for _, pg in ipairs(pages) do total = total + #pg end
-check("10 connectés : plusieurs pages d'une rangée, personne d'oublié", #pages >= 2 and total == 10 and #pages[1] <= 7)
+check("10 connectés : une seule page, personne d'oublié", #pages == 1 and total == 10)
+-- De 1 à 40 joueurs : tous placés, dans le cadre, chaque rangée à sa hauteur, le plus grand possible
+do
+  local bad, size = {}, {}
+  for n = 1, 40 do
+    local plan = {}
+    for i = 1, n do plan[i] = { w = i % 5 == 0 and 1.95 or i % 3 == 0 and 0.75 or 1 } end
+    local g = ns._ShowcaseArrange(plan, 1156, 533)
+    local seen = 0
+    for _, row in ipairs(g.rows) do
+      local w = 0
+      for _, i in ipairs(row) do seen = seen + 1; if i ~= seen then bad[#bad + 1] = n .. " ordre" end; w = w + plan[i].w * g.u end
+      if w > 1156 then bad[#bad + 1] = n .. " large" end
+    end
+    if seen ~= n or #g.rows ~= g.lines or g.u < g.sw then bad[#bad + 1] = n .. " place" end
+    if g.lines > 1 and g.t.h + 6 + g.sw * 1.5 > g.rowH then bad[#bad + 1] = n .. " haut" end
+    if size[n - 1] and g.sw > size[n - 1] then bad[#bad + 1] = n .. " taille" end
+    size[n] = g.sw
+    if n == 1 or n == 5 or n == 11 or n == 20 or n == 40 then print("  " .. n .. " joueurs :", g.lines, "rangée(s)", g.sw, "de large") end
+  end
+  check("de 1 à 40 joueurs sur une page, sans dépasser", #bad == 0 and size[40] >= 40, table.concat(bad, ", "):sub(1, 200))
+end
 
 -- Personne sur son voisin : chacun a une place au moins aussi large que son personnage, et la rangée tient dans le cadre
 do
   local bad = 0
   for i, pg in ipairs(pages) do
     WFOHubFrame.gShowPage = i; ns:ShowHub("guild")
-    local right = 0
+    local right, y = 0, nil
     for _, c in ipairs(sc.cells) do
       if c.who and c._shown then
+        if c._lastPoint[5] ~= y then right, y = 0, c._lastPoint[5] end
         if c._lastPoint[4] < right then bad = bad + 1 end
         if c.mode ~= "portrait" and c.textW + 8 < c.msW then bad = bad + 1 end
         right = c._lastPoint[4] + rawget(c, "_w")
       end
     end
-    if right > 1196 or #pg > 7 then bad = bad + 1 end
+    if right > 1196 or #pg > 40 then bad = bad + 1 end
   end
   check("chacun sa place : aucun personnage sur son voisin", bad == 0)
+end
+-- Arme à deux mains (en travers, capture du 11/12/2026) : plus de place, rien hors du cadre
+do
+  local G = C_Item.GetItemInfoInstant
+  local function width(loc)
+    C_Item.GetItemInfoInstant = function(id) return id, "", "", id == 1016 and loc or "INVTYPE_CHEST", 1, 2, 1 end
+    local c = cellOf("Autre1-Hurlesang")
+    local right = 0
+    for _, x in ipairs(sc.cells) do if x.who and x._shown then right = math.max(right, x._lastPoint[4] + rawget(x, "_w")) end end
+    return rawget(c, "_w") / c.msW, right, c
+  end
+  recs["Autre1-Hurlesang"].gear = string.rep(",", 15) .. "1016.0"
+  local one = width("INVTYPE_WEAPON")
+  local two, right, c = width("INVTYPE_2HWEAPON")
+  check("arme à deux mains : place plus large, davantage à droite", two > one * 1.2 and (c.textW + 8) / 2 < rawget(c, "_w") / 2 and right <= 1196, one .. " " .. two)
+  C_Item.GetItemInfoInstant = G
 end
 -- Scène élargie : la caméra voit plus large, le personnage garde sa taille (angle et cadre grandis ensemble)
 do
@@ -172,6 +214,7 @@ end
 -- 5. Familier renvoyé : le dernier connu reste montré ; démoniste : apparence lue sur un modèle invisible
 PET = nil
 ns:ShowHub("guild")
+me = cellOf(ns.GuildMe())
 check("familier renvoyé : son apparence gardée reste montrée", me.pet._shown and me.petActor.display == 1234)
 PLAYER.class = "WARLOCK"
 PET = { name = "Grezz" }

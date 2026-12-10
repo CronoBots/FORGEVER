@@ -72,7 +72,7 @@ local GUILD_NAV = {
   { "g:overview", "Accueil", "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "En ligne, prochaine sortie, composition" },
   { sep = true },
   { "g:members", "Membres", "Interface\\Icons\\Achievement_Character_Orc_Male", desc = "Personnages, rerolls, rôles, iLvl, classes" },
-  { "g:showcase", "Vitrine", "Interface\\Icons\\INV_Misc_Statue_02", title = "Vitrine 3D", desc = "Les connectés en 3D, côte à côte" },
+  { "g:showcase", "Aperçu", "Interface\\Icons\\INV_Misc_Statue_02", title = "Aperçu 3D", desc = "Les connectés en 3D, côte à côte" },
   { "g:map", "Carte", "Interface\\Icons\\INV_Misc_Map_01", desc = "Où sont les membres en ligne" },
   { "g:me", "Ma fiche", "Interface\\Icons\\INV_Misc_Note_02", desc = "Ton rôle et ce que la guilde voit de toi" },
   { sep = true },
@@ -2540,7 +2540,7 @@ local function build()
   -- Donjons (instance choisie, filtre), objets à venir, banque de guilde (vue)
   f.instSel, f.instMine, f.instFilter, f.upMine, f.gbView = false, false, "level", true, "content"
   f.armoryReset = true
-  f.showcase, f.gShowPage = false, 1 -- vitrine 3D de la guilde (cadre, page)
+  f.showcase, f.gShowPage, f.showRank = false, 1, false -- aperçu 3D de la guilde (cadre, page, ordre de la rangée)
   f.gmap, f.gMapID = false, false -- carte de la guilde (cadre, carte affichée)
   f.instTab, f.instBoss, f.instReveal = "boss", false, false -- (instReveal : quête demandée par la recherche, à montrer)
   f.profSel, f.talTab, f.fontPending, f.fontsReady = false, nil, false, false
@@ -3687,6 +3687,7 @@ function ns:ShowHub(page)
     if v then hub[v[2]] = v[3]; t = v[1] end
     hub.gtab, hub.query, hub.cbQuery, hub.gMember, hub.gRecipes, hub.find = t, nil, false, false, false, false
     if ns._FindHide then ns._FindHide() end
+    if t == "showcase" then hub.gShowPage, hub.showRank = 1, false end -- (l'aperçu s'ouvre sur toi)
     page = "guild"
   end
   -- Réglages d'une partie (clic droit sur son bouton de la minimap) : la fenêtre passe de ce côté

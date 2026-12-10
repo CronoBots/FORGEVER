@@ -20,7 +20,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 ### Améliorations
 - **Menu plus simple.** Une seule rangée de boutons sous la bannière, des deux côtés, et une fenêtre plus grande.
 - **Réglages réunis.** Tout est sur une page, rangé par sujet, avec une recherche.
-- **Vitrine 3D.** Chacun tient ses propres armes, personne ne dépasse sur son voisin, et les familiers sont plus grands, derrière leur maître.
+- **La vitrine devient « Aperçu ».** Toute la guilde connectée tient sur une seule page, toi en premier. Chacun tient ses propres armes, et les familiers sont plus grands, derrière leur maître.
 - **Transmogrification.** Les ensembles gris, blancs et verts sont là aussi, avec une recherche et un filtre de qualité.
 - **Chance de butin.** La fenêtre du donjon et les infobulles montrent la chance qu'un objet tombe.
 - **Temps du donjon.** Durée, expérience, or et ton meilleur temps.
@@ -29,7 +29,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Plus rapide.** Les pages s'affichent deux fois plus vite et plus rien n'est recalculé en combat.
 
 ### Corrections
-- **Armes de la vitrine.** Les autres membres n'apparaissent plus avec les tiennes.
+- **Armes en 3D.** Les autres membres n'apparaissent plus avec les tiennes.
 - **Conseils d'armes.** Chaque spé ne voit que les armes de son style : bouclier, deux mains ou deux armes.
 - **Prix de l'hôtel des ventes.** Une lecture interrompue ne fait plus perdre les prix déjà connus.
 - **Améliorations annoncées à tort.** Retirer une pièce ou gagner un niveau n'affiche plus « Amélioration ramassée ».

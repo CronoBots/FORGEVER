@@ -13,7 +13,7 @@ local PAGE_WORDS = {
   pvp = "honneur champ de bataille pvp bg grade", recipes = "métier craft fabrication profession", learn = "patron plan formule apprendre", cost = "prix marge bénéfice", shop = "composants matériaux courses",
   chars = "alts rerolls personnages cooldown", settings = "options langue thème couleur confort aides interface",
   ["g:events"] = "sortie inscription calendrier", ["g:avail"] = "planning horaire", ["g:att"] = "clé attunement", ["g:bank"] = "coffre dépôt retrait", ["g:crafts"] = "métier craft",
-  ["g:artisans"] = "métier craft artisan", ["g:me"] = "rôle profil", ["g:showcase"] = "3d modèle",
+  ["g:artisans"] = "métier craft artisan", ["g:me"] = "rôle profil", ["g:showcase"] = "3d modèle vitrine",
 }
 
 local function both(s) -- texte et sa traduction : un joueur anglais tape des mots anglais

@@ -414,15 +414,16 @@ local function verNewer(a, b)
 end
 ns._VerNewer = verNewer
 
--- Vitrine 3D : les joueurs connectés (avec l'addon) côte à côte dans un même cadre, leur familier derrière eux
--- (chasseur, démoniste) ; pas de zoom. Onglet « Vitrine 3D » du menu Guilde.
+-- Aperçu 3D : les joueurs connectés (avec l'addon) côte à côte dans un même cadre, leur familier derrière eux
+-- (chasseur, démoniste) ; pas de zoom. Page « Aperçu » du menu Guilde (« Vitrine » jusqu'au 11/12/2026).
 -- Scène de la cabine d'essayage du jeu (ns.SetSceneActor, Hub.lua). Le jeu ne dessine tel qu'il est (sexe, peau,
 -- visage, cheveux, transmogrification) qu'un joueur proche : groupe ou raid, cible, nom affiché. Pour les autres,
 -- un aperçu signalé : ton personnage dans sa race avec son équipement (même sexe que toi), ou un joueur proche de
 -- sa race et de son sexe avec son équipement ; sinon son portrait de race avec l'emblème de sa classe.
--- Une seule rangée par page, 5,5 places au plus : un personnage en 3D en prend une, un portrait 0,75, un familier 0,5 de
--- plus (demandé le 10/12/2026 : personne sur son voisin, familiers plus grands, derrière leur maître)
-local SHOW_N, SHOW_MAXW, PET_W, FACE_W = 7, 5.5, 0.5, 0.75
+-- Tout le monde sur une seule page (demandé le 11/12/2026), sur une ou plusieurs rangées ; au-delà de 40, une page de plus.
+-- Un personnage en 3D prend une place, un portrait 0,75 ; en plus, 0,6 pour un familier et 0,35 pour une arme à deux
+-- mains, tenue en travers (demandé le 10/12/2026 : personne sur son voisin, familiers plus grands, derrière leur maître)
+local SHOW_N, PET_W, FACE_W, LONG_W = 40, 0.6, 0.75, 0.35
 -- Armes : celles de chacun, en main (demandé le 10/12/2026). L'arme à distance n'est pas portée en même temps.
 local HANDS = { [16] = "MAINHANDSLOT", [17] = "SECONDARYHANDSLOT" }
 local showN = 0 -- connectés avec l'addon (sous-titre de l'onglet)
@@ -552,8 +553,6 @@ local SHOW_TIP = {
   borrowT = "Aperçu : sa race, son sexe et sa tenue (transmogrifications comprises), sur un personnage proche. Son vrai visage s'affiche quand ce personnage est près de toi.",
   portrait = "En 3D quand ce personnage est près de toi, ou quand un autre de sa race et de son sexe l'est (le jeu ne sait pas changer le sexe d'un aperçu).",
 }
--- Bloc sous chaque personnage : « Approximatif » (aperçu), nom, spé, niveau d'objet, zone
-local SHOW_TEXT_H = 84
 -- Texte trop long pour sa colonne : police plus petite (jusqu'à 2 points de moins), puis coupé avec « … »
 -- (police d'origine de chaque texte, gardée à part)
 local FIT_BASE = setmetatable({}, { __mode = "k" })
@@ -582,18 +581,23 @@ local function petOf(rec)
   if not PET_CLASSES[rec.class or ""] then return nil end
   return type(rec.pet) == "table" and ns.isNum(rec.pet.d) and rec.pet or nil
 end
--- Place prise sur la rangée : moins pour un portrait, plus avec un familier
-local function weightOf(name, rec)
-  return (modeOf(name, rec) == "portrait" and FACE_W or 1) + (petOf(rec) and PET_W or 0)
+-- Arme à deux mains équipée ? (le jeu connaît son emplacement sans charger l'objet)
+local function twoHanded(rec)
+  local g = (ns.ParseGear(rec.gear) or {})[16]
+  if not (g and g.id and g.id > 0 and C_Item and C_Item.GetItemInfoInstant) then return false end
+  local ok, _, _, _, loc = pcall(C_Item.GetItemInfoInstant, g.id)
+  return ok and ns.TWOH_LOCS[loc or ""] or false
 end
-local function showPages(who, members)
-  local pages, cur, w = {}, {}, 0
-  for _, n in ipairs(who) do
-    local x = weightOf(n, members[n] or {})
-    if #cur > 0 and (w + x > SHOW_MAXW + 0.01 or #cur >= SHOW_N) then pages[#pages + 1] = cur; cur, w = {}, 0 end
-    cur[#cur + 1] = n; w = w + x
+-- Place de son personnage sur la rangée, sans son familier : moins pour un portrait, plus pour une arme à deux mains
+local function bodyOf(mode, rec)
+  return mode == "portrait" and FACE_W or (twoHanded(rec) and 1 + LONG_W or 1)
+end
+local function showPages(who)
+  local pages = {}
+  for i, n in ipairs(who) do
+    if (i - 1) % SHOW_N == 0 then pages[#pages + 1] = {} end
+    table.insert(pages[#pages], n)
   end
-  if #cur > 0 then pages[#pages + 1] = cur end
   return pages
 end
 local function buildShowcase()
@@ -605,9 +609,13 @@ local function buildShowcase()
   stage.bg = stage:CreateTexture(nil, "BACKGROUND"); stage.bg:SetAllPoints(); pcall(stage.bg.SetColorTexture, stage.bg, 1, 1, 1, 0.03)
   local SH = f:GetHeight(); if not (ns.isNum(SH) and SH > 100) then SH = 440 end
   stage.deco = raceBackdrop(stage, SH)
+  -- (rien ne sort du cadre : une arme tendue au bord s'arrête avec lui)
+  if stage.SetClipsChildren then pcall(stage.SetClipsChildren, stage, true) end
   f.stage = stage
   f.cells = {}
-  for i = 1, SHOW_N do
+  -- (une case par membre, faite quand elle sert ; la scène du familier aussi)
+  function f.cell(i)
+    if f.cells[i] then return f.cells[i] end
     local c = CreateFrame("Button", nil, stage)
     c:SetFrameLevel(stage.deco:GetFrameLevel() + 4)
     c.line = c:CreateTexture(nil, "OVERLAY"); c.line:SetHeight(2)
@@ -616,20 +624,20 @@ local function buildShowcase()
     c.shade = c:CreateTexture(nil, "BACKGROUND", nil, 2); c.shade:SetTexture(MEDIA .. "glow"); c.shade:SetVertexColor(0, 0, 0, 0.8)
     -- Personnage, et son familier derrière lui : glisser pour tourner, clic pour sa fiche ; pas de zoom
     local function click() if c.who then openSheet(c.who) end end
-    c.ms = ns.NewModelScene(c, click)
-    c.pet = ns.NewModelScene(c, click)
-    local function scene(ms, lvl)
-      if not ms then return end
+    local function scene(lvl)
+      local ms = ns.NewModelScene(c, click)
+      if not ms then return false end
       ns.NoSceneZoom(ms)
       ms:SetFrameLevel(c:GetFrameLevel() + lvl)
       pcall(ms.HookScript, ms, "OnEnter", function() c:GetScript("OnEnter")(c) end)
       pcall(ms.HookScript, ms, "OnLeave", function() GameTooltip:Hide() end)
+      return ms
     end
     -- (tous les familiers derrière tous les personnages)
-    scene(c.pet, 1); scene(c.ms, 2)
+    c.ms, c.pet = scene(2), false
     if c.ms then c.ms.wide = 1 end
-    if c.pet then c.pet:Hide() end
-    c.actor, c.dressKey, c.who, c.zoneText, c.textW, c.msBottom, c.msH = false, false, false, false, 0, 0, 0
+    function c.needPet() if c.pet == false then c.pet = scene(1) or nil end return c.pet end
+    c.actor, c.dressKey, c.who, c.zoneText, c.infoText, c.textW, c.msBottom, c.msH, c.feet = false, false, false, false, false, 0, 0, 0, 0
     c.petActor, c.petKey, c.petName = false, false, false
     -- Portrait (membre que le jeu ne peut pas montrer en 3D) : visage de sa race et emblème de sa classe
     c.top = CreateFrame("Frame", nil, c); c.top:SetAllPoints(); c.top:SetFrameLevel(c:GetFrameLevel() + 5)
@@ -649,6 +657,7 @@ local function buildShowcase()
       if not self.who then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       GameTooltip:AddLine(ns.ShortName(self.who), 1, 1, 1)
+      if self.infoText then ns.TrAdd(GameTooltip, self.infoText, 0.75, 0.75, 0.8) end
       if self.zoneText then GameTooltip:AddLine(self.zoneText, 0.75, 0.75, 0.8, true) end
       local tip = SHOW_TIP[(self.mode or "") .. (self.hasLook and "T" or "")] or SHOW_TIP[self.mode]
       if tip then ns.TrAdd(GameTooltip, tip, 0.75, 0.75, 0.8, true) end
@@ -658,72 +667,116 @@ local function buildShowcase()
     end)
     c:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.cells[i] = c
+    return c
   end
   return f
 end
--- Tous sur une rangée, dans le même cadre : la largeur se partage entre les places (250 px au plus chacune, au milieu s'il
--- y a peu de monde). plan[i] : { mode, pet }.
+-- Hauteur des lignes de texte sous un personnage (« Toi », nom, spé, niveau, zone), selon le nombre de rangées : moins de
+-- lignes quand la place manque, l'infobulle les a toutes. h : place de ce texte en tout.
+local LABELS = { { 66, 50, 35, 21, 8, h = 84 }, { 48, 33, 19, 6, h = 60 }, { 35, 20, 6, h = 47 } }
+-- Rangées : les places (plan[i].w) dans l'ordre, sur lines rangées au plus, la plus longue aussi courte que possible
+local function splitRows(plan, lines)
+  local total, most = 0, 0
+  for _, p in ipairs(plan) do total = total + p.w; most = math.max(most, p.w) end
+  local cap = math.max(total / lines, most)
+  while true do
+    local rows, w, long = { {} }, 0, 0
+    for i, p in ipairs(plan) do
+      if #rows[#rows] > 0 and w + p.w > cap + 0.001 then rows[#rows + 1] = {}; w = 0 end
+      table.insert(rows[#rows], i); w = w + p.w; long = math.max(long, w)
+    end
+    if #rows <= lines then return rows, long end
+    cap = cap + 0.05
+  end
+end
+-- Le nombre de rangées qui montre tout le monde le plus grand : sw, la largeur d'un personnage
+local function arrange(plan, W, H)
+  local best
+  for lines = 1, math.min(5, math.max(1, #plan)) do
+    local rows, long = splitRows(plan, lines)
+    if #rows == lines then
+      local t = LABELS[math.min(lines, #LABELS)]
+      local rowH = math.floor((H - 8) / lines)
+      local u = (W - 36) / math.max(1, long)
+      -- (au-dessus de la tête, un tiers de sa taille pour les épaulières et les armes)
+      local sw = math.max(20, math.floor(math.min(239, (u - 6) * 0.98, (rowH - t.h - 10) / (lines == 1 and 1.78 or 1.55))))
+      if not best or sw > best.sw then
+        best = { lines = lines, rows = rows, t = t, rowH = rowH, sw = sw, u = math.floor(math.min(250, u, sw * 1.25 + 8)) }
+      end
+    end
+  end
+  return best
+end
+ns._ShowcaseArrange = arrange
+-- Tous dans le même cadre, sur les rangées d'arrange. plan[i] : { mode, pet, body }, body : la place de son personnage.
 -- Mesuré sur les captures du 10/12/2026 : la caméra de la cabine d'essayage règle la taille du personnage sur la largeur
 -- de la scène (sw, scène 2,4 fois plus haute que large) : les pieds à 20 % du bas, 1,34 sw de haut, épaulières comprises à
--- peu près sw de large. Une place fait donc sw de large. La scène voit WIDE fois plus large (ns.WidenScene) pour que les
--- armes et les grandes épaulières ne soient pas coupées ; la souris, elle, n'y est prise que dans la colonne.
+-- peu près sw de large. Une place fait donc au moins sw de large. La scène voit WIDE fois plus large (ns.WidenScene) pour
+-- que les armes et les grandes épaulières ne soient pas coupées ; la souris, elle, n'y est prise que dans la colonne.
 local WIDE = 1.7
+local function placeCell(f, c, p, g, x, y)
+  local u, sw, feet = g.u, g.sw, g.t.h + 6
+  local mh = math.floor(sw * 2.4)
+  local bottom = feet - math.floor(mh * 0.2)
+  local col = math.floor(u * p.body)
+  c:ClearAllPoints(); c:SetSize(math.floor(u * p.w), feet + math.floor(mh * 0.62)); c:SetPoint("BOTTOMLEFT", f.stage, "BOTTOMLEFT", x, y)
+  -- Arme à deux mains : le manche dépasse un peu à gauche, le fer davantage à droite
+  local cx = math.floor(u * (p.body > 1 and 0.6 or p.body / 2))
+  local tw = 2 * math.min(cx, col - cx) - 8
+  for k, fs in ipairs({ c.flag, c.name, c.sub, c.lvl, c.zone }) do
+    fs:SetShown(g.t[k] ~= nil)
+    fs:ClearAllPoints(); fs:SetPoint("BOTTOM", c, "BOTTOMLEFT", cx, g.t[k] or 0); fs:SetWidth(tw); fs:SetJustifyH("CENTER")
+  end
+  c.line:ClearAllPoints(); c.line:SetPoint("BOTTOM", c, "BOTTOMLEFT", cx, 1); c.line:SetWidth(math.floor(tw * 0.7))
+  c.note:SetWidth(tw - 4)
+  c.halo:SetSize(math.floor(sw * 1.5), math.floor(sw * 0.5)); c.halo:ClearAllPoints(); c.halo:SetPoint("CENTER", c, "BOTTOMLEFT", cx, feet + 6)
+  c.shade:SetSize(math.floor(sw * 0.95), math.floor(sw * 0.26)); c.shade:ClearAllPoints(); c.shade:SetPoint("CENTER", c, "BOTTOMLEFT", cx, feet + 6)
+  if c.ms then
+    local k = ns.WidenScene(c.ms, WIDE)
+    local w, h = math.floor(sw * k), math.floor(mh * k)
+    c.ms.wide = k
+    c.ms:ClearAllPoints(); c.ms:SetPoint("CENTER", c, "BOTTOMLEFT", cx, bottom + math.floor(mh / 2)); c.ms:SetSize(w, h)
+    local side = math.max(0, math.floor((w - tw) / 2))
+    local out = (h - mh) / 2
+    pcall(c.ms.SetHitRectInsets, c.ms, side, side, math.floor(out + mh * 0.16), math.floor(out + mh * 0.2))
+  end
+  -- Familier : scène carrée derrière son maître, à sa droite (dans la scène de l'écurie, il est centré, occupe 40 % de la
+  -- largeur, les pattes à 20 % du bas : capture du 11/12/2026), un peu plus haut que lui : il est plus loin
+  if p.pet and c.needPet() then
+    local pw = math.floor(sw * 2.1)
+    c.pet:ClearAllPoints(); c.pet:SetPoint("BOTTOM", c, "BOTTOMLEFT", cx + math.floor(sw * 0.65), feet - math.floor(pw * 0.2) + math.floor(sw * 0.07))
+    c.pet:SetSize(pw, pw)
+    pcall(c.pet.SetHitRectInsets, c.pet, math.floor(pw * 0.29), math.floor(pw * 0.29), math.floor(pw * 0.42), math.floor(pw * 0.18))
+  end
+  local big = math.floor(math.min(118, sw * 0.62))
+  c.icon:SetSize(big, big); c.icon:ClearAllPoints(); c.icon:SetPoint("CENTER", c, "BOTTOMLEFT", cx, feet + math.floor(sw * 0.66))
+  c.badge:SetSize(math.max(18, math.floor(big * 0.27)), math.max(18, math.floor(big * 0.27)))
+  c.textW, c.msBottom, c.msH, c.msW, c.feet = tw, bottom, mh, sw, feet
+end
 local function layoutShowcase(f, plan)
   f:ClearAllPoints()
   f:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -2, 4)
-  local n = #plan
   local W = f:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W - 2 end
   local H = f:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 480 end
-  local units = 0
-  for _, p in ipairs(plan) do p.w = (p.mode == "portrait" and FACE_W or 1) + (p.pet and PET_W or 0); units = units + p.w end
-  local u = math.floor(math.min(250, (W - 36) / math.max(1, units)))
-  local feet = SHOW_TEXT_H + 6
-  local avail = H - 8 - feet
-  -- (au-dessus de la tête, un tiers de sa taille pour les épaulières et les armes)
-  local sw = math.max(20, math.floor(math.min((u - 6) * 0.98, avail / 1.78)))
-  local mh = math.floor(sw * 2.4)
-  local lift = math.floor(math.max(0, avail - math.floor(sw * 1.6)) * 0.35)
-  local bottom = feet - math.floor(mh * 0.2)
-  local x = math.max(0, math.floor((W - units * u) / 2))
   if f.stage.deco.fit then pcall(f.stage.deco.fit, W) end
-  for i, c in ipairs(f.cells) do
-    local p = plan[i]
-    local col = math.floor(u * (p and p.mode == "portrait" and FACE_W or 1))
-    local cw = col + (p and p.pet and math.floor(u * PET_W) or 0)
-    c:ClearAllPoints(); c:SetSize(cw, feet + math.floor(mh * 0.62)); c:SetPoint("BOTTOMLEFT", f.stage, "BOTTOMLEFT", x, 4 + lift)
-    if p then x = x + cw end
-    local cx, tw = math.floor(col / 2), col - 8
-    for k, fs in ipairs({ c.flag, c.name, c.sub, c.lvl, c.zone }) do
-      fs:ClearAllPoints(); fs:SetPoint("BOTTOM", c, "BOTTOMLEFT", cx, ({ 66, 50, 35, 21, 8 })[k]); fs:SetWidth(tw); fs:SetJustifyH("CENTER")
+  for _, p in ipairs(plan) do p.w = p.body + (p.pet and PET_W or 0) end
+  local g = arrange(plan, W, H)
+  f.lines = g.lines
+  -- (la hauteur qui reste : le tiers sous la rangée, au lieu de tout au-dessus)
+  local lift = math.floor(math.max(0, g.rowH - g.t.h - 6 - g.sw * 1.6) * 0.35)
+  for r, row in ipairs(g.rows) do
+    local long = 0
+    for _, i in ipairs(row) do long = long + math.floor(g.u * plan[i].w) end
+    local x = math.max(0, math.floor((W - long) / 2))
+    for _, i in ipairs(row) do
+      placeCell(f, f.cell(i), plan[i], g, x, 4 + lift + (g.lines - r) * g.rowH)
+      x = x + math.floor(g.u * plan[i].w)
     end
-    c.line:ClearAllPoints(); c.line:SetPoint("BOTTOM", c, "BOTTOMLEFT", cx, 1); c.line:SetWidth(math.floor(tw * 0.7))
-    c.note:SetWidth(col - 12)
-    c.textW = tw
-    c.halo:SetSize(math.floor(sw * 1.5), math.floor(sw * 0.5)); c.halo:ClearAllPoints(); c.halo:SetPoint("CENTER", c, "BOTTOMLEFT", cx, feet + 6)
-    c.shade:SetSize(math.floor(sw * 0.95), math.floor(sw * 0.26)); c.shade:ClearAllPoints(); c.shade:SetPoint("CENTER", c, "BOTTOMLEFT", cx, feet + 6)
-    if c.ms then
-      local k = ns.WidenScene(c.ms, WIDE)
-      local w, h = math.floor(sw * k), math.floor(mh * k)
-      c.ms.wide = k
-      c.ms:ClearAllPoints(); c.ms:SetPoint("CENTER", c, "BOTTOMLEFT", cx, bottom + math.floor(mh / 2)); c.ms:SetSize(w, h)
-      local side = math.max(0, math.floor((w - (col - 8)) / 2))
-      local out = (h - mh) / 2
-      pcall(c.ms.SetHitRectInsets, c.ms, side, side, math.floor(out + mh * 0.16), math.floor(out + mh * 0.2))
-    end
-    -- Familier : scène carrée derrière son maître, à sa droite (dans la scène de l'écurie, il est centré, occupe de la
-    -- moitié aux deux tiers de la largeur, les pattes à 20 % du bas), un peu plus haut que lui : il est plus loin
-    if c.pet then
-      local pw = math.floor(sw * 1.45)
-      c.pet:ClearAllPoints(); c.pet:SetPoint("BOTTOM", c, "BOTTOMLEFT", cx + math.floor(u * 0.6), feet - math.floor(pw * 0.2) + math.floor(sw * 0.07))
-      c.pet:SetSize(pw, pw)
-      pcall(c.pet.SetHitRectInsets, c.pet, math.floor(pw * 0.2), math.floor(pw * 0.2), math.floor(pw * 0.3), math.floor(pw * 0.18))
-    end
-    c.msBottom, c.msH, c.msW = bottom, mh, sw
-    local big = math.min(118, math.floor(u * 0.55))
-    c.icon:SetSize(big, big); c.icon:ClearAllPoints(); c.icon:SetPoint("CENTER", c, "BOTTOMLEFT", cx, feet + math.floor(sw * 0.66))
   end
 end
--- Joueurs connectés ayant l'addon (un personnage par joueur), du plus haut iLvl au plus bas
+-- Joueurs connectés ayant l'addon (un personnage par joueur) : toi d'abord (11/12/2026 : « où suis-je ? »), puis ceux que
+-- le jeu montre en 3D, puis les portraits ; dans chaque groupe, du plus haut iLvl au plus bas. Le groupe de chacun est
+-- gardé tant que la page reste ouverte : un joueur qui passe près de toi ne déplace pas la rangée.
 local function showcaseWho()
   local roster, members = ns:GuildRoster(), ns:GuildMembersAndMe()
   local who = {}
@@ -733,13 +786,24 @@ local function showcaseWho()
     for _, n in ipairs({ p.main, unpack(p.chars or {}) }) do if not head and roster[n] and roster[n].online and members[n] then head = n end end
     if head then who[#who + 1] = head end
   end
-  table.sort(who, function(a, b) return ((members[a] or {}).ilvl or 0) > ((members[b] or {}).ilvl or 0) end)
+  hub.showRank = hub.showRank or {}
+  local rank = hub.showRank
+  for _, n in ipairs(who) do
+    local mode = not rank[n] and modeOf(n, members[n])
+    if mode then rank[n] = mode == "me" and 1 or mode == "portrait" and 3 or 2 end
+  end
+  table.sort(who, function(a, b)
+    if rank[a] ~= rank[b] then return rank[a] < rank[b] end
+    local x, y = members[a].ilvl or 0, members[b].ilvl or 0
+    if x ~= y then return x > y end
+    return a < b
+  end)
   return who, roster, members
 end
 -- Familier de la case : dessiné tel qu'il est s'il est près de toi, sinon d'après son apparence ; même familier :
 -- rien à recharger
 local function dressPet(c, p)
-  if not (p.pet and c.pet) then
+  if not (p.pet and c.needPet()) then
     if c.pet then c.pet:Hide() end
     c.petActor, c.petKey = false, false
     return false
@@ -754,7 +818,7 @@ local function dressPet(c, p)
 end
 local function showShowcase()
   local who, roster, members = showcaseWho()
-  local pages = showPages(who, members)
+  local pages = showPages(who)
   hub.gShowPage = math.min(math.max(1, hub.gShowPage or 1), math.max(1, #pages))
   if #who == 0 then return 0, 1 end
   hub.showcase = hub.showcase or buildShowcase()
@@ -764,7 +828,7 @@ local function showShowcase()
     local m = members[n] or {}
     local mode, unit, raceID = modeOf(n, m)
     local look = petOf(m)
-    plan[i] = { n = n, m = m, mode = mode, unit = unit, raceID = raceID, look = look, pet = look and true or false }
+    plan[i] = { n = n, m = m, mode = mode, unit = unit, raceID = raceID, look = look, pet = look and true or false, body = bodyOf(mode, m) }
   end
   layoutShowcase(hub.showcase, plan)
   for i, c in ipairs(hub.showcase.cells) do
@@ -790,6 +854,7 @@ local function showShowcase()
       fitText(c.sub, spec or "", c.textW)
       -- (niveau seulement avant 60, sans « niv. » : « 49 · iLvl 45.2 »)
       fitText(c.lvl, string.format("%siLvl %.1f", (m.level or 60) < 60 and (m.level .. " · ") or "", m.ilvl or 0), c.textW)
+      c.infoText = (spec or "") .. " · " .. string.format("iLvl %.1f", m.ilvl or 0)
       c.zoneText = ns.isStr(r.zone) and r.zone ~= "" and r.zone or false
       fitText(c.zone, c.zoneText or "", c.textW)
       if mode ~= "portrait" and not (c.ms and dressCell(c, n, m, mode, p.unit, p.raceID)) then mode = "portrait" end
@@ -804,12 +869,14 @@ local function showShowcase()
         c.icon:Show()
         c.badge:SetTexture(classIcon(m.class)); c.badge:SetShown(shown and true or false)
         -- (court : l'infobulle dit le reste)
-        c.note:SetText("En 3D à proximité"); c.note:Show()
+        c.note:SetText("En 3D à proximité"); c.note:SetShown(hub.showcase.lines == 1)
         c.flag:SetText("")
+        c.halo:Hide(); c.shade:Hide()
       else
         c.icon:Hide(); c.badge:Hide(); c.note:Hide()
-        c.ms:Show()
-        c.flag:SetText((mode == "approx" or mode == "borrow") and "Approximatif" or "")
+        c.ms:Show(); c.halo:Show(); c.shade:Show()
+        c.flag:SetText(mode == "me" and "Toi" or (mode == "approx" or mode == "borrow") and "Approximatif" or "")
+        if mode == "me" then c.flag:SetTextColor(rgb(accent())) else c.flag:SetTextColor(0.62, 0.62, 0.66) end
       end
       -- Son familier derrière lui (chasseur, démoniste)
       dressPet(c, p)
@@ -825,13 +892,13 @@ local function showShowcase()
   hub.showcase:Show()
   return #who, #pages
 end
-ns._ShowcasePages = function() local who, _, members = showcaseWho(); return showPages(who, members) end
+ns._ShowcasePages = function() local who = showcaseWho(); return showPages(who) end
 
--- Onglet « Vitrine 3D » : la guilde connectée, sur une rangée par page
+-- Page « Aperçu 3D » : la guilde connectée, toute sur une page
 GUILD_TABS.showcase = function()
   local n = showShowcase()
   if n == 0 then return {}, "Personne de connecté avec l'addon pour l'instant. Les membres apparaissent ici dès qu'ils se connectent." end
-  -- Pas de liste sous la vitrine : sa barre de défilement (poignée vide en haut à droite) est cachée
+  -- Pas de liste sous les personnages : sa barre de défilement (poignée vide en haut à droite) est cachée
   for _, r in ipairs(hub.rows) do r:Hide() end
   hub.free:SetText(""); hub.scroll:Hide()
   return {}, "BOARD"
@@ -2153,9 +2220,9 @@ PAGE_FUNCS.guild = function()
       end
     end
   elseif tab == "showcase" then
-    local who, _, members = showcaseWho()
+    local who = showcaseWho()
     showN = #who
-    local pages = math.max(1, #showPages(who, members))
+    local pages = math.max(1, #showPages(who)) -- (une seule jusqu'à 40 connectés)
     if pages > 1 then
       local pg = math.min(hub.gShowPage or 1, pages)
       toolButton(x + 1, "‹", 30, function() hub.gShowPage = math.max(1, pg - 1); ns:ShowHub("guild") end):SetUsable(pg > 1)
@@ -2183,7 +2250,7 @@ PAGE_FUNCS.guild = function()
         or "Personnages par classe. Clic sur une classe : ses personnages, en ligne d'abord.",
       tasks = "Tâches publiées par les officiers. Clic sur une tâche : indiquer ta contribution.",
       showcase = showN > 0 and (showN .. (showN > 1 and " connectés avec l'addon" or " connecté avec l'addon")
-        .. ". Près de toi, leur vrai personnage ; sinon un aperçu. Clic : sa fiche.") or "Les membres connectés avec l'addon, en 3D.",
+        .. ". Près de toi, leur vrai visage ; sinon seulement leur tenue. Clic : sa fiche.") or "Les membres connectés avec l'addon, en 3D.",
       bank = bankSub() })[tab] or "")
   end
   if not GUILD_TABS[tab] then hub.gtab, tab = "overview", "overview" end

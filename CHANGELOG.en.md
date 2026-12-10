@@ -20,7 +20,7 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 ### Improvements
 - **Simpler menu.** One single row of buttons under the banner, on both sides, and a larger window.
 - **Settings in one place.** Everything on one page, sorted by topic, with a search.
-- **3D showcase.** Everyone holds their own weapons, nobody overlaps their neighbor, and pets are larger, behind their master.
+- **The showcase is now "Preview".** All online guildmates fit on a single page, with you first. Everyone holds their own weapons, and pets are larger, behind their master.
 - **Transmogrification.** Grey, white and green sets are there too, with a search and a quality filter.
 - **Drop chance.** The dungeon window and tooltips show how likely an item is to drop.
 - **Dungeon timer.** Duration, experience, gold and your best time.
@@ -29,7 +29,7 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **Faster.** Pages show twice as fast and nothing is recalculated in combat.
 
 ### Fixes
-- **Showcase weapons.** Other members no longer appear with yours.
+- **Weapons in 3D.** Other members no longer appear with yours.
 - **Weapon advice.** Each spec only sees weapons that fit its style: shield, two-handed or dual wield.
 - **Auction house prices.** An interrupted scan no longer loses the prices you already had.
 - **False upgrade messages.** Taking off an item or leveling up no longer shows "Upgrade looted".

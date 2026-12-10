@@ -7,7 +7,7 @@ PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 CLOCK = 1000
 function GetTime() return CLOCK end
 local fails = 0
-local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 
 -- Joueurs proches : unité -> { race, sexe, nom }
 local NAMES = { "Humain", "Orc", "Nain", "Elfe de la nuit", "Mort-vivant", "Tauren", "Gnome", "Troll" }
@@ -60,7 +60,11 @@ local me, tauri, mira, glaras = cells[ns.GuildMe()], cells["Tauri-Hurlesang"], c
 check("4 cases : toi et les 3 membres connectés", me and tauri and mira and glaras)
 local function model(c) return c and c.actor and c.actor.model or {} end
 check("toi : ton personnage, scène 596 de la cabine d'essayage", me.mode == "me" and model(me)[1] == "player" and model(me)[7] == nil
-  and me.ms.sceneID == 596 and me.flag:GetText() == "")
+  and me.ms.sceneID == 596 and me.flag:GetText() == "Toi")
+-- « Où suis-je ? » (11/12/2026) : toi en premier, puis ceux que le jeu montre en 3D, puis les portraits
+local function order() local t = {}; for _, c in ipairs(sc.cells) do if c.who then t[#t + 1] = c.who:match("^[^-]+") end end return table.concat(t, " ") end
+local before = order()
+check("toi en premier, les portraits à la fin", sc.cells[1] == me and sc.cells[4] == glaras, before)
 check("membre de ton groupe : son vrai personnage (party1), trolle", mira.mode == "unit" and model(mira)[1] == "party1"
   and mira.actor.file == "Troll" and mira.actor.sex == 3 and #mira.actor.log == 0)
 check("même sexe que toi, hors groupe : ta silhouette tauren (race 6) avec son équipement", tauri.mode == "approx"
@@ -81,7 +85,7 @@ for _, c in ipairs({ me, tauri, mira }) do
   -- (scène 2,4 fois plus haute que large ; personnage de 1,44 fois sa largeur, sa largeur au plus la moitié de sa
   -- taille : il tient dans sa colonne ; pieds au ras du bloc du nom)
   if not (c.msH == math.floor(c.msW * 2.4) and c.msW * 0.72 <= c.textW + 0.5
-    and math.abs(c.msBottom + math.floor(c.msH * 0.2) - 90) <= 1) then okFrame = false end
+    and math.abs(c.msBottom + math.floor(c.msH * 0.2) - c.feet) <= 1) then okFrame = false end
 end
 check("chaque personnage tient dans sa colonne (pas sur ses voisins), pieds sur son nom", okFrame)
 check("pas de ligne sur ceux qui n'ont pas l'addon sous la vitrine", rawget(W.showcase, "foot") == nil)
@@ -98,11 +102,12 @@ FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate2"); RunTimers()
 check("joueur proche de sa race et de son sexe : aperçu sur lui (nameplate2), son équipement", glaras.mode == "borrow"
   and model(glaras)[1] == "nameplate2" and glaras.actor.file == "Scourge" and glaras.actor.sex == 3
   and table.concat(glaras.actor.log, ",") == "undress,item:1001,item:1002,item:1005" and glaras.ms._shown and not glaras.icon._shown)
+check("quelqu'un arrive près de toi : la rangée ne change pas d'ordre", order() == before, order())
 -- Mira quitte ton groupe, mais son nom est affiché près de toi : toujours son vrai personnage
-local before = mira.actor
+local actor = mira.actor
 UNITS.party1 = nil; UNITS.nameplate4 = { race = 8, sex = 3, name = "Mira" }
 ns:ShowHub("guild")
-check("membre proche (nom affiché) : son vrai personnage, sans rechargement", mira.mode == "unit" and mira.actor == before)
+check("membre proche (nom affiché) : son vrai personnage, sans rechargement", mira.mode == "unit" and mira.actor == actor)
 -- Modèle chargé après coup : l'équipement de l'aperçu est reposé
 tauri.actor.log = {}
 tauri.actor.loaded(tauri.actor)
@@ -112,4 +117,7 @@ check("ligne du bas présente", sc.foot ~= nil)
 tauri:GetScript("OnClick")(tauri)
 check("clic : sa fiche", WFOHubFrame.gMember == "Tauri-Hurlesang" and WFOHubFrame.gtab == "members")
 check("vitrine cachée sur la fiche", not sc._shown)
+WFOHubFrame.gShowPage = 2
+ns:ShowHub("g:showcase")
+check("rouverte : sur la première page, la tienne, dans un ordre refait", WFOHubFrame.gShowPage == 1 and sc.cells[1].who == ns.GuildMe())
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("VITRINE 3D OK") end

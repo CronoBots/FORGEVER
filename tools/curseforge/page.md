@@ -34,7 +34,7 @@ FORGEVER reads your character and shows what to do next: which item is an upgrad
 - **Auction house and professions**: what to buy, sell or craft, with the profit after the 5% auction cut.
 - **Dungeons, attunements and PvP**: loot, quests, weekly raids, attunement steps and rank progress.
 - **Game helpers**: looting, selling, repairs, buff reminders, info bar, world map… each with its own switch.
-- **Guild**: members, a map and a 3D showcase of who is online, crafters, raids, guild bank.
+- **Guild**: members, a map and a 3D preview of who is online, crafters, raids, guild bank.
 
 ## Getting started
 
@@ -94,7 +94,7 @@ After each update, a window shows what is new, in your game language (`/wfo note
 Nothing to set up: the addon detects your guild and exchanges data with the members who use it, through the game's hidden addon channel.
 
 - **Members**: one list with spec, dual spec, alts, gear and professions; the FORGEVER logo marks members who have the addon.
-- **Map and 3D showcase**: online members on the map of Azeroth in their class color (in a dungeon, at its entrance), and side by side in 3D.
+- **Map and 3D preview**: online members on the map of Azeroth in their class color (in a dungeon, at its entrance), and side by side in 3D.
 - **Crafters**: every recipe of every member ("who can craft…?"), and the guild's crafting cooldowns that are ready.
 - **Raids**: events, sign-ups, classes by role, attunements and each member's availability.
 - **Guild bank**: contents and history (deposits, withdrawals), kept up to date by whoever opens the bank.
@@ -150,7 +150,7 @@ FORGEVER lit ton personnage et te montre quoi faire ensuite : quel objet est une
 - **Hôtel des ventes et métiers** : quoi acheter, vendre ou fabriquer, avec le gain après les 5 % de commission.
 - **Donjons, harmonisations et JcJ** : butin, quêtes, raids de la semaine, étapes des harmonisations et progression du rang.
 - **Aides de jeu** : butin, vente, réparation, rappel de buffs, barre d'infos, carte du monde… chacune avec son interrupteur.
-- **Guilde** : membres, carte et vitrine 3D de ceux qui sont en ligne, artisans, raids, banque de guilde.
+- **Guilde** : membres, carte et aperçu 3D de ceux qui sont en ligne, artisans, raids, banque de guilde.
 
 ## Pour commencer
 
@@ -210,7 +210,7 @@ Après chaque mise à jour, une fenêtre montre les nouveautés, dans la langue 
 Rien à régler : l'addon détecte ta guilde et échange avec les membres qui l'utilisent, par le canal caché des addons du jeu.
 
 - **Membres** : une seule liste avec spé, double spé, rerolls, équipement et métiers ; le logo FORGEVER signale les membres qui ont l'addon.
-- **Carte et vitrine 3D** : les membres en ligne sur la carte d'Azeroth, à la couleur de leur classe (en donjon, à son entrée), et côte à côte en 3D.
+- **Carte et aperçu 3D** : les membres en ligne sur la carte d'Azeroth, à la couleur de leur classe (en donjon, à son entrée), et côte à côte en 3D.
 - **Artisans** : toutes les recettes de tous les membres (« qui sait fabriquer… ? »), et les temps de recharge prêts dans la guilde.
 - **Raids** : sorties, inscriptions, classes par rôle, harmonisations et disponibilités de chacun.
 - **Banque de guilde** : contenu et historique (dépôts, retraits), tenus à jour par celui qui ouvre la banque.
