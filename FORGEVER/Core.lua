@@ -480,8 +480,7 @@ ns.DEFAULT_OPTS = {
   specMessages = true,   -- messages « Spé détectée… » dans la discussion (à la connexion, changement d'arbre)
   updateNotes = true,    -- fenêtre des nouveautés à la première connexion après une mise à jour (WhatsNew.lua)
   fadeMoving = true,     -- fenêtre de l'addon transparente quand ton personnage se déplace (Hub.lua)
-  ahAutoScan = false, -- plus utilisé : le scan de l'HV ne part que sur demande
-  tooltipRank = true,    -- infobulle : rang de l'objet parmi les objets du jeu pour son emplacement     -- hôtel des ventes : prix mis à jour seuls à l'ouverture (une fois par heure au plus)
+  tooltipRank = true,    -- infobulle : rang de l'objet parmi les objets du jeu pour son emplacement
 }
 
 -- Ancienne sauvegarde. Jusqu'à 3.9.4 le dossier de l'addon s'appelait WowForeverOptimizer, et le jeu range la sauvegarde

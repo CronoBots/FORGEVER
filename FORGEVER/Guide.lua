@@ -207,7 +207,7 @@ function ns:GuideText(tab)
     if #zones == 0 then add("|cffaaaaaaAucune amélioration dans les " .. (want == 2 and "raids" or "donjons") .. " ouverts.|r") end
     -- Contenu annoncé : améliorations disponibles à une date à venir
     local soon = {}
-    for id in pairs(ns.ITEMS_DB or {}) do
+    for id in pairs(ns.DatedItems()) do
       local d = ns.DBItem(id)
       if d and d.date and not self:IsOpen(d) and self:CanWear(d) then
         local t, z = ns.ParseSource(d.src)

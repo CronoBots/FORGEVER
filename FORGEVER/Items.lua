@@ -232,7 +232,7 @@ function ns:PvPRankRequired(d)
   end
   return 0
 end
-function ns:PvPOk(d) return self:PvPRankRequired(d) <= self:PvPRank() end
+function ns:PvPOk(d) local need = self:PvPRankRequired(d); return need == 0 or need <= self:PvPRank() end
 
 -- Ouvertures annoncées à une heure précise, le même instant dans toutes les régions : date des données
 -- (calendrier américain de WoWSims) → instant exact. Raids de Forever : 10 décembre 2026 à 0 h 01, heure de Paris,
@@ -273,9 +273,7 @@ end
 
 -- « d:zone:pnj:difficulté », « q:zone:quête », « v:zone:pnj », « c:métier », « r:faction:niveau », « p »
 function ns.ParseSource(src)
-  local f = {}
-  for x in ((src or "") .. ":"):gmatch("([^:]*):") do f[#f + 1] = x end
-  return f[1], f[2] or "", f[3] or "", f[4] or ""
+  return (src or ""):match("^([^:]*):?([^:]*):?([^:]*):?([^:]*)")
 end
 ns.ZoneName = zoneName
 -- Nom d'un PNJ : appris en jeu (langue du client) sinon celui des fichiers du jeu (anglais)

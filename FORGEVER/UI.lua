@@ -25,11 +25,8 @@ local function MakeWindow(name, w, h, title)
   f:SetClampedToScreen(true)
   f:Hide()
   tinsert(UISpecialFrames, name)
-  local t = f.TitleText
-  if not t then
-    t = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
-    t:SetPoint("TOP", 0, -5)
-  end
+  local t = ns.TrFS(f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
+  if not f.TitleText then t:SetPoint("TOP", 0, -5) end
   t:SetText(title)
   return f
 end
@@ -92,7 +89,7 @@ local function CreateMain()
   local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
   cb:SetPoint("TOPLEFT", 14, -164)
   cb:SetSize(24, 24)
-  local cbText = cb.Text or ns.TrFS(cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  local cbText = ns.TrFS(cb.Text or cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   if not cb.Text then cbText:SetPoint("LEFT", cb, "RIGHT", 2, 0) end
   cbText:SetText("Afficher le score dans les infobulles")
   cb:SetScript("OnClick", function(self) ns.opts.tooltip = self:GetChecked() and true or false end)

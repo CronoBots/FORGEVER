@@ -919,14 +919,13 @@ GUILD_TABS.members = function()
 end
 
 GUILD_TABS.avail = function()
-  showGrid()
+  local res = showGrid()
   placeList(LIST_TOP - (ns.AVAIL_GRID_H or 200) - 8)
   local off = hub.availWeek or 0
   local key = ns.WeekKey(off)
   local start = ns.WeekStart(off)
   hub.pageSub:SetText(string.format("Semaine du %s au %s%s · clique sur les créneaux où tu es disponible. Chaque semaine est indépendante.",
     date("%d/%m", start), date("%d/%m", start + 6 * 86400), off == 0 and " (cette semaine)" or (off == 1 and " (semaine prochaine)" or "")))
-  local res = ns:GuildAvailability(key)
   local NS = #ns.SLOTS
   local function dayOf(i) return math.floor((i - 1) / NS) + 1, (i - 1) % NS + 1 end
   -- Membres d'un créneau : rôle et nom en couleur de classe

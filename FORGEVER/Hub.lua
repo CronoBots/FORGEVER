@@ -155,7 +155,7 @@ local OPTION_SECTIONS = {
 local GUILD_OPTIONS = { "recordShare", "autoRecipes", "cdAlert", "ahShare", "guildBankShare", "mapShare", "mapPins", "minimapGuild" }
 local COMMON_OPTIONS = { "fadeMoving", "shareErrors", "updateNotes" }
 local OPTION_ICONS = {
-  tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", ahAutoScan = "Interface\\Icons\\INV_Misc_Coin_01", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", tooltipBis = "Interface\\Icons\\INV_Misc_Ribbon_01", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+  tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", tooltipBis = "Interface\\Icons\\INV_Misc_Ribbon_01", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
   bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
   lootToast = "Interface\\Icons\\INV_Misc_Bag_10", lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
   rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", dungeonWindow = "Interface\\Icons\\INV_Misc_Key_10", bossAlert = "Interface\\Icons\\Ability_Warrior_BattleShout",  cdAlert = "Interface\\Icons\\INV_Misc_PocketWatch_01", sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = MEDIA .. "logo", minimapGuild = "Interface\\Icons\\INV_Shirt_GuildTabard_01", mapShare = "Interface\\Icons\\INV_Misc_Map_01", ahShare = "Interface\\Icons\\INV_Misc_Coin_02", mapPins = "Interface\\Icons\\INV_Misc_Spyglass_02", shareErrors = "Interface\\Icons\\INV_Misc_Note_02",
@@ -3382,6 +3382,7 @@ local function showGrid()
     c.names = #t > 0 and table.concat(t, "\n") or nil
   end
   hub.grid:Show()
+  return res
 end
 
 -- Tableau de cartes : un groupe par carte (métier, classe, spécialisation…), avec les personnages en dessous.
@@ -3622,7 +3623,8 @@ function ns:ShowHub(page)
   if hub.bankGrid then hub.bankGrid:Hide() end
   if hub.typeGrid then hub.typeGrid:Hide() end
   hub.armory:Hide()
-  if hub.tmogView then hub.tmogView:Hide() end
+  -- (page réaffichée : le personnage 3D reste, le cacher le rechargerait)
+  if hub.tmogView and hub.page ~= "transmog" then hub.tmogView:Hide() end
   -- Panneau de détail et filet de la barre à leur place habituelle (la page Équipement les déplace)
   hub.detail:ClearAllPoints()
   hub.detail:SetPoint("TOPRIGHT", hub.body, "TOPRIGHT", 0, LIST_TOP); hub.detail:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
@@ -3823,6 +3825,13 @@ function ns:RefreshHubItems()
   if not (hub and hub:IsShown()) then return end
   for _, r in ipairs(hub.rows) do
     if r:IsShown() and r.data then fillRow(r, r.data) end
+  end
+  -- Recherche d'une recette : le nom manquant d'un objet de la guilde est arrivé, la liste est refaite
+  if hub.page == "guild" and hub.gtab == "crafts" and (hub.query or "") ~= "" and C_Item and C_Item.IsItemDataCachedByID then
+    for _, id in ipairs(ns._craftersMissing or {}) do
+      local ok, v = pcall(C_Item.IsItemDataCachedByID, id)
+      if ok and v then ns:RefreshHubSoon("guild") break end
+    end
   end
   if hub.page == "gear" then
     -- Page Équipement : le panneau de droite aussi (noms des composants, des améliorations)

@@ -17,13 +17,7 @@ AuctionFrameTab1 absent onglet de l'ancien hôtel des ventes
 AuctionFrameTab_OnClick absent fonction de l'ancien hôtel des ventes
 AuctionFrameBrowse_Search absent fonction de l'ancien hôtel des ventes
 BrowseName absent champ de recherche de l'ancien hôtel des ventes
-QueryAuctionItems verifier recherche de l'ancien hôtel des ventes ; C_AuctionHouse en premier
-CanSendAuctionQuery verifier ancien hôtel des ventes ; C_AuctionHouse en premier
-GetNumAuctionItems verifier ancien hôtel des ventes ; C_AuctionHouse en premier
-GetAuctionItemInfo verifier ancien hôtel des ventes ; C_AuctionHouse en premier
 GetQuestLogIndexByID verifier appelée par l'interface de Blizzard mais absente du client Forever (/wfo verif, 09/12/2026) ; C_QuestLog.IsOnQuest en premier
-GetAuctionItemLink verifier ancien hôtel des ventes ; C_AuctionHouse en premier
-AUCTION_ITEM_LIST_UPDATE verifier événement de l'ancien hôtel des ventes, enregistrement protégé
 
 # Anciennes options de l'interface (Forever : Settings.RegisterAddOnCategory, utilisé en premier)
 InterfaceOptions_AddCategory absent ancien panneau d'options, appelé seulement sans Settings
@@ -42,7 +36,6 @@ GetTradeSkillRecipeLink verifier ancienne fenêtre de métier ; C_TradeSkillUI e
 TRADE_SKILL_UPDATE verifier événement de l'ancienne fenêtre de métier ; TRADE_SKILL_LIST_UPDATE (Forever) aussi enregistré
 GetNumCrafts verifier ancienne fenêtre « Craft » (enchantement, dressage) ; C_TradeSkillUI et le maître des familiers en premier
 GetCraftInfo verifier ancienne fenêtre « Craft »
-GetCraftName verifier ancienne fenêtre « Craft »
 GetCraftDisplaySkillLine verifier ancienne fenêtre « Craft »
 GetCraftItemLink verifier ancienne fenêtre « Craft »
 GetCraftNumReagents verifier ancienne fenêtre « Craft »
@@ -71,9 +64,6 @@ GetNumTalentGroups verifier nombre de jeux de talents ; GetNumSpecGroups (interf
 
 # Familier de chasseur (Forever : C_PetInfo, C_StableInfo, C_SpellBook, utilisés en premier)
 GetPetFoodTypes verifier régime du familier ; C_PetInfo.GetPetFoodTypes en premier
-GetStablePetInfo verifier écurie ; C_StableInfo.GetStablePetInfo en premier
-GetNumStableSlots verifier écurie ; C_StableInfo.GetNumStableSlots en premier
-HasPetSpells verifier techniques du familier ; C_SpellBook.HasPetSpells en premier
 
 # Compétences, sorts, objets, réputations, quêtes (Forever : C_SkillInfo, C_Spell, C_Reputation, C_QuestLog…)
 GetNumSkillLines verifier fenêtre Compétences ; C_SkillInfo.GetNumSkillLines en premier
@@ -88,7 +78,6 @@ GetAddOnMetadata verifier version de l'addon ; C_AddOns.GetAddOnMetadata en prem
 GetAddOnEnableState verifier état d'un addon ; C_AddOns.GetAddOnEnableState en premier
 GetMerchantItemInfo verifier prix chez un marchand ; C_MerchantFrame.GetItemInfo en premier
 GetLootRollItemLink verifier objet d'un jet de dés ; C_TooltipInfo.GetLootRollItem en secours
-LEARNED_SPELL_IN_TAB verifier sort appris (métiers à jour) ; SKILL_LINES_CHANGED (Forever) aussi enregistré
 
 # JcJ (Forever : rang et points par C_MajorFactions, faction n° 2800, utilisé en premier)
 UnitPVPRank verifier ancien rang JcJ, si C_MajorFactions ne répond pas

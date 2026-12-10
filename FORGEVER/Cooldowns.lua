@@ -121,11 +121,18 @@ local function spellName(id)
   return nil
 end
 
+-- Sort connu : grimoire du client (C_SpellBook) ; IsPlayerSpell et IsSpellKnown n'en sont plus que des remplacements
+-- provisoires de Blizzard, gardés en secours
 local function knows(id)
-  for _, fn in ipairs({ IsPlayerSpell, IsSpellKnown }) do
-    if fn then local ok, k = pcall(fn, id); if ok and k == true then return true end end
-  end
-  return false
+  local S = C_SpellBook
+  local ok, k
+  if S and S.IsSpellKnown then ok, k = pcall(C_SpellBook.IsSpellKnown, id)
+  elseif IsPlayerSpell then ok, k = pcall(IsPlayerSpell, id) end
+  if ok and k == true then return true end
+  local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
+  if S and S.IsSpellInSpellBook and bank then ok, k = pcall(C_SpellBook.IsSpellInSpellBook, id, bank, false)
+  elseif IsSpellKnown then ok, k = pcall(IsSpellKnown, id) end
+  return ok and k == true
 end
 
 -- Temps restant (secondes) d'un sort, 0 si prêt, nil si inconnu ; le temps global (1,5 s) est ignoré
@@ -162,6 +169,19 @@ local function store()
   return ns.db.cds[ns.charKey]
 end
 
+-- Note une recharge lue dans le jeu (rem : secondes restantes, 0 = prête). Celle qui vient de finir garde son échéance
+-- jusqu'à son annonce « prêt » (puis 0 à la lecture suivante), et la même recharge relue à quelques secondes près garde
+-- la marque « déjà annoncée ». Un 0 lu loin de l'échéance (recharge remise à zéro) n'annonce rien.
+local function note(s, key, rem, id, item, name)
+  local old = type(s[key]) == "table" and s[key] or nil
+  local oe = old and tonumber(old.e) or 0
+  local c = { e = rem > 0 and (now() + math.floor(rem)) or 0, id = id, item = item, n = name }
+  if rem <= 0 then
+    if oe > 0 and oe <= now() + SAME and not old.told then c.e = math.min(oe, now()) end
+  elseif math.abs(c.e - oe) <= SAME then c.told = old and old.told end
+  s[key] = c
+end
+
 -- Relit les temps de recharge du personnage connecté
 function ns:ReadCooldowns()
   if not (self.db and self.charKey) then return end
@@ -177,13 +197,13 @@ function ns:ReadCooldowns()
     for _, id in ipairs(c.spells) do if knows(id) then known = id; break end end
     if known then
       local rem = spellRemaining(known)
-      if rem then s[c.key] = { e = rem > 0 and (now() + math.floor(rem)) or 0, id = known } end
+      if rem then note(s, c.key, rem, known) end
     end
   end
   for _, c in ipairs(ns.CD_ITEMS) do
     if hasItem(c.item) then
       local rem = itemRemaining(c.item)
-      if rem then s[c.key] = { e = rem > 0 and (now() + math.floor(rem)) or 0, item = c.item } end
+      if rem then note(s, c.key, rem, nil, c.item) end
     end
   end
   -- Recettes à temps de recharge vues dans la fenêtre de métier (toutes, même hors de la liste ci-dessus).
@@ -199,7 +219,7 @@ function ns:ReadCooldowns()
         local name = okI and type(ri) == "table" and ri.name
         local key = "s" .. rid
         for _, c in ipairs(ns.CD_SPELLS) do for _, id in ipairs(c.spells) do if id == rid then key = c.key end end end
-        if ns.isStr(name) then s[key] = { e = now() + math.floor(rem), id = rid, n = name } end
+        if ns.isStr(name) then note(s, key, rem, rid, nil, name) end
       end
     end
   end
@@ -213,14 +233,14 @@ function ns:ReadCooldowns()
         local sid = ns.isStr(link) and tonumber(link:match("enchant:(%d+)"))
         local key = sid and ("s" .. sid) or nil
         for _, c in ipairs(ns.CD_SPELLS) do for _, id in ipairs(c.spells) do if id == sid then key = c.key end end end
-        if key and okI and ns.isStr(name) then s[key] = { e = now() + math.floor(rem), id = sid, n = name } end
+        if key and okI and ns.isStr(name) then note(s, key, rem, sid, nil, name) end
       end
     end
   end
   -- Recettes d'alchimie : une seule transmutation
   local merged = ns.MergeCooldowns(s)
   for k in pairs(s) do if not merged[k] then s[k] = nil end end
-  if merged.tr then s.tr = s.tr and s.tr.e == merged.tr.e and s.tr or merged.tr end
+  if merged.tr and not (s.tr and math.abs((s.tr.e or 0) - merged.tr.e) <= SAME) then s.tr = merged.tr end
   self:CheckCooldownsReady()
 end
 
@@ -261,8 +281,6 @@ function ns:CheckCooldownsReady()
         local who = UnitName and UnitName("player")
         ns.Print(self:CooldownLabel(key, c) .. (ns.isStr(who) and (" (" .. who .. ")") or "") .. " : |cff40ff40prêt|r.")
       end
-    elseif (c.e or 0) > now() then
-      c.told = nil
     end
   end
 end
@@ -319,17 +337,21 @@ function ns:AllCooldowns()
   -- Tes personnages vus dans la guilde ne sont comptés qu'une fois ; un autre joueur qui a le même prénom qu'un de
   -- tes personnages garde ses lignes
   for name, m in pairs(self.GuildMembers and self:GuildMembers() or {}) do
-    local who = short(name)
-    local mineChar = self.IsMyCharName and self:IsMyCharName(name, m.class)
-    for key, c in pairs(ns.MergeCooldowns(m.cds)) do
-      -- Fiche d'une version précédente : un temps de recharge d'un métier que ce personnage n'a pas n'est pas montré
-      if not seen[who .. key] and not (mineChar and seen[first(name) .. key]) and ns.CooldownFits(key, m.profs) then
-        rows[#rows + 1] = { who = who, class = m.class, profs = m.profs, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
+    -- (la plupart des membres n'ont aucun temps de recharge : rien à comparer)
+    if m.cds then
+      local who = short(name)
+      local mineChar = self.IsMyCharName and self:IsMyCharName(name, m.class)
+      for key, c in pairs(ns.MergeCooldowns(m.cds)) do
+        -- Fiche d'une version précédente : un temps de recharge d'un métier que ce personnage n'a pas n'est pas montré
+        if not seen[who .. key] and not (mineChar and seen[first(name) .. key]) and ns.CooldownFits(key, m.profs) then
+          rows[#rows + 1] = { who = who, class = m.class, profs = m.profs, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
+        end
       end
     end
   end
+  local t0 = now() -- une seule heure pour tout le tri : il doit rester cohérent si la seconde change
   table.sort(rows, function(a, b)
-    local ar, br = a.e <= now(), b.e <= now()
+    local ar, br = a.e <= t0, b.e <= t0
     if ar ~= br then return ar end
     if a.e ~= b.e then return a.e < b.e end
     return a.who < b.who

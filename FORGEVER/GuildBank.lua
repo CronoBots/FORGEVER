@@ -29,13 +29,6 @@ local function itemIdOf(link)
   return ns.isStr(link) and tonumber(link:match("item:(%d+)")) or nil
 end
 
-local function addLog(e)
-  local b = ns:GBank()
-  e.t = e.t or time()
-  table.insert(b.log, e)
-  while #b.log > MAX_LOG do table.remove(b.log, 1) end
-end
-
 -- Combien la banque de guilde (toutes sources) en contient
 function ns:GuildBankCount(id)
   if not (self.db and IsInGuild and IsInGuild()) then return 0 end
@@ -56,28 +49,74 @@ local function agoToTime(y, m, d, h)
   return math.floor((time() - secs) / 3600) * 3600
 end
 
+-- Opération sans son heure ni son membre : le jeu ne donne pas toujours le nom à la première lecture (« ? »), il
+-- arrive à la suivante
+local function opKey(e)
+  if e.money then return tostring(e.kind) .. ":or:" .. e.money end
+  return tostring(e.kind) .. ":" .. (e.item or 0) .. ":" .. (e.qty or 1) .. ":" .. (e.tab or 0) .. ":" .. (e.tab2 or 0)
+end
+local function index(have, e)
+  local k = opKey(e) .. "@" .. (e.t or 0)
+  local l = have[k]
+  if l then l[#l + 1] = e else have[k] = { e } end
+end
+-- Même opération à une heure près, retirée de « have » et rendue. exact : même membre ; sinon l'un des deux noms est
+-- encore inconnu
+local DRIFT = { 0, -3600, 3600 }
+local function takeTwin(have, e, exact)
+  local k = opKey(e)
+  for _, dt in ipairs(DRIFT) do
+    local l = have[k .. "@" .. ((e.t or 0) + dt)]
+    for i = 1, l and #l or 0 do
+      local match
+      if exact then match = l[i].who == e.who else match = l[i].who == "?" or e.who == "?" end
+      if match then return table.remove(l, i) end
+    end
+  end
+end
+
 -- Fusion d'une lecture du journal du jeu : seules les lignes nouvelles sont ajoutées. Une même opération peut
 -- dériver d'une heure entre deux lectures ; deux opérations identiques dans la même heure restent deux lignes.
 local function mergeGameLog(entries)
-  local b = ns:GBank()
-  local have = {}
-  for _, e in ipairs(b.log) do
-    if e.via == "jeu" then
-      local k = e.base .. "@" .. e.t
-      have[k] = (have[k] or 0) + 1
+  local log = ns:GBank().log
+  local have, rest, added = {}, {}, 0
+  for _, e in ipairs(log) do index(have, e) end
+  -- D'abord toutes les lignes au même nom : une ligne « ? » ne prend pas la place de celle d'un membre connu
+  for _, e in ipairs(entries) do if not takeTwin(have, e, true) then rest[#rest + 1] = e end end
+  for _, e in ipairs(rest) do
+    local twin = takeTwin(have, e, false)
+    if not twin then log[#log + 1] = e; added = added + 1
+    elseif twin.who == "?" then twin.who = e.who end
+  end
+  if added > 0 then
+    table.sort(log, function(x, y) return (x.t or 0) < (y.t or 0) end)
+    -- Les plus anciennes au-delà du plafond, en une fois
+    local over = #log - MAX_LOG
+    if over > 0 then
+      for i = 1, MAX_LOG do log[i] = log[i + over] end
+      for i = #log, MAX_LOG + 1, -1 do log[i] = nil end
     end
   end
-  local added = 0
-  for _, e in ipairs(entries) do
-    local found
-    for _, dt in ipairs({ 0, -3600, 3600 }) do
-      local k = e.base .. "@" .. (e.t + dt)
-      if (have[k] or 0) > 0 then have[k] = have[k] - 1; found = true; break end
-    end
-    if not found then addLog(e); added = added + 1 end
-  end
-  if added > 0 then table.sort(b.log, function(x, y) return (x.t or 0) < (y.t or 0) end) end
   return added
+end
+
+-- Journal déjà enregistré : lignes du courrier et des échanges (ancien « personnage banque ») retirées, champs devenus
+-- inutiles effacés, et lignes « ? » écrites en double d'une opération dont le nom est connu
+local NOT_BANK = { courrier = true, ["échange"] = true, echange = true }
+local function cleanLog(log)
+  local have, keep, n = {}, {}, 0
+  for _, e in ipairs(log) do
+    if not NOT_BANK[e.via or ""] then
+      e.via, e.base = nil, nil
+      keep[#keep + 1] = e
+      if e.who ~= "?" then index(have, e) end
+    end
+  end
+  local size = #log
+  for _, e in ipairs(keep) do
+    if e.who ~= "?" or not takeTwin(have, e, false) then n = n + 1; log[n] = e end
+  end
+  for i = size, n + 1, -1 do log[i] = nil end
 end
 
 function ns:ReadGuildBankLogs()
@@ -90,8 +129,7 @@ function ns:ReadGuildBankLogs()
       if ok and kind then
         local id = itemIdOf(link)
         local e = { kind = kind, who = who or "?", item = id, qty = tonumber(count) or 1, tab = tab1 or tab,
-          tab2 = tab2, via = "jeu", t = agoToTime(y, m, d, h) }
-        e.base = table.concat({ kind, e.who, id or 0, e.qty, e.tab or 0, tab2 or 0 }, ":")
+          tab2 = tab2, t = agoToTime(y, m, d, h) }
         entries[#entries + 1] = e
       end
     end
@@ -99,9 +137,7 @@ function ns:ReadGuildBankLogs()
   for i = 1, (GetNumGuildBankMoneyTransactions and GetNumGuildBankMoneyTransactions()) or 0 do
     local ok, kind, who, amount, y, m, d, h = pcall(GetGuildBankMoneyTransaction, i)
     if ok and kind then
-      local e = { kind = kind, who = who or "?", money = tonumber(amount) or 0, via = "jeu", t = agoToTime(y, m, d, h) }
-      e.base = table.concat({ kind, e.who, "or", e.money }, ":")
-      entries[#entries + 1] = e
+      entries[#entries + 1] = { kind = kind, who = who or "?", money = tonumber(amount) or 0, t = agoToTime(y, m, d, h) }
     end
   end
   -- Heure de la dernière lecture (affichée dans l'historique : « journal lu le… »)
@@ -145,6 +181,10 @@ local function diag(read)
   if not ns.db then return end
   ns.db.gbankDiag = { t = time(), open = ns._GuildBankOpen and ns._GuildBankOpen() or false, read = read, ev = diagEvents }
 end
+
+-- (définies plus bas, avec le partage)
+local contentSig, shareTime
+local SAME_FOR = 5 * 86400
 
 function ns:ReadGuildBankContents()
   if not hasGuildBank() then return end
@@ -212,10 +252,15 @@ function ns:ReadGuildBankContents()
   local b = self:GBank()
   -- (« by » : ton nom, pour afficher qui a fait la dernière mise à jour ; « who » reste vide = copie lue par toi)
   local okN, by = pcall(ns.PlayerFullName, ns)
-  b.contents["Banque de guilde"] = { items = items, money = money, t = time(), tabs = names,
+  local new = { items = items, money = money, t = time(), tabs = names,
     layout = layout, by = okN and ns.isStr(by) and by or nil }
+  -- Copie reçue d'un membre : c'est celle que la guilde connaît
+  if old and old.who then b.sentSig, b.sentT = contentSig(old), old.t end
+  -- Contenu que la guilde connaît déjà, depuis moins de 5 jours : « shareT » est l'heure de sa copie, rien ne repart
+  if b.sentSig == contentSig(new) and (b.sentT or 0) > time() - SAME_FOR then new.shareT = b.sentT end
+  b.contents["Banque de guilde"] = new
   -- Partagé avec la guilde : chacun voit le contenu vu en dernier par n'importe quel membre
-  self:ShareGuildBank()
+  if not new.shareT then self:ShareGuildBank() end
 end
 
 ---------------------------------------------------------------------------
@@ -228,7 +273,9 @@ local MAX_IDS = 700
 local MAX_TABS = 8
 local shareTimer, lastShared = false, 0
 local function cleanName(s) return (tostring(s or ""):gsub("[%^~|%c,;]", ""):sub(1, 40)) end
-local function encodeTab(c, tab, L, n)
+-- Heure donnée à la guilde pour une copie : celle du contenu qu'elle connaît déjà, sinon celle de la lecture
+shareTime = function(c) return math.floor(c.shareT or c.t or 0) end
+local function encodeTab(t, tab, L, n)
   local parts = {}
   if L.hidden then parts[1] = "x" else
     for slot = 1, SLOTS do
@@ -238,33 +285,45 @@ local function encodeTab(c, tab, L, n)
       if id and cnt then parts[#parts + 1] = slot .. "." .. id .. "." .. cnt end
     end
   end
-  return table.concat({ tab, n, math.floor(c.t or 0), cleanName(L.name), tonumber(L.icon) or "", table.concat(parts, ",") }, "^")
+  return table.concat({ tab, n, t, cleanName(L.name), tonumber(L.icon) or "", table.concat(parts, ",") }, "^")
 end
-local function encodeContents(c)
-  local parts = {}
-  for id, n in pairs(c.items or {}) do
-    if #parts >= MAX_IDS then break end
-    parts[#parts + 1] = id .. ":" .. n
-  end
-  table.sort(parts)
-  return math.floor(c.t or 0) .. "^" .. math.floor(c.money or 0) .. "^" .. table.concat(parts, ",")
+local function encodeContents(c, t)
+  -- (objets dans l'ordre de leur numéro : au-delà de MAX_IDS, ce sont toujours les mêmes qui restent)
+  local ids, parts = {}, {}
+  for id in pairs(c.items or {}) do ids[#ids + 1] = id end
+  table.sort(ids)
+  for i = 1, math.min(#ids, MAX_IDS) do parts[i] = ids[i] .. ":" .. c.items[ids[i]] end
+  return t .. "^" .. math.floor(c.money or 0) .. "^" .. table.concat(parts, ",")
+end
+local function eachTab(c, t, fn)
+  local n = math.min(#(c.layout or {}), MAX_TABS)
+  for tab = 1, n do fn(encodeTab(t, tab, c.layout[tab], n)) end
+end
+-- Empreinte du contenu envoyé, sans son heure
+contentSig = function(c)
+  local all = { encodeContents(c, 0) }
+  eachTab(c, 0, function(s) all[#all + 1] = s end)
+  return ns.RecipeSig(table.concat(all, "~"))
 end
 -- Contenu (lu par toutes les versions) puis rangement, onglet par onglet
 local function sendContents(c)
   if ns.opts and ns.opts.guildBankShare == false then return end
-  ns._guildSend("K", encodeContents(c))
-  local n = math.min(#(c.layout or {}), MAX_TABS)
-  for tab = 1, n do ns._guildSend("G", encodeTab(c, tab, c.layout[tab], n)) end
+  local b, t = ns:GBank(), shareTime(c)
+  ns._guildSend("K", encodeContents(c, t))
+  eachTab(c, t, function(s) ns._guildSend("G", s) end)
+  -- Ce que la guilde connaît maintenant : la même banque relue ne repartira pas
+  c.shareT, b.sentSig, b.sentT = t, contentSig(c), t
 end
--- Envoi groupé : quelques secondes après la dernière modification, au plus une fois par minute
+-- Envoi groupé, au plus une fois par minute : 20 s après la première lecture, quand tous les onglets ont été lus
+-- (environ 13 s), et seulement si la guilde n'a pas déjà ce contenu
 function ns:ShareGuildBank()
   if not (ns._guildSend and IsInGuild and IsInGuild()) or shareTimer then return end
   shareTimer = true
-  local wait = math.max(5, lastShared + 60 - GetTime())
+  local wait = math.max(20, lastShared + 60 - GetTime())
   C_Timer.After(wait, function()
-    shareTimer, lastShared = false, GetTime()
+    shareTimer = false
     local c = ns:GBank().contents["Banque de guilde"]
-    if c and not c.who then sendContents(c) end
+    if c and not c.who and not c.shareT then lastShared = GetTime(); sendContents(c) end
   end)
 end
 -- Quelqu'un arrive : contenu vu soi-même dans les 7 derniers jours, sauf si l'arrivant a déjà cette copie
@@ -273,8 +332,8 @@ end
 function ns:GuildBankResend(since, known)
   local c = self:GBank().contents["Banque de guilde"]
   if not c or c.who or blank(c) or (c.t or 0) <= time() - 7 * 86400 or not ns._guildSend then return end
-  if known and known >= (c.t or 0) then return end
-  if since and ns.GuildHeardSince and ns.GuildHeardSince("K", "bank", c.t, since) then return end
+  if known and known >= shareTime(c) then return end
+  if since and ns.GuildHeardSince and ns.GuildHeardSince("K", "bank", shareTime(c), since) then return end
   sendContents(c)
 end
 -- Heure de la copie qu'on a (envoyée dans la demande « Q » : on ne reçoit la banque que si elle a changé).
@@ -283,7 +342,7 @@ function ns:GuildBankKnownTime()
   local c = self.db and self:GBank().contents["Banque de guilde"]
   if not c or blank(c) then return 0 end
   for _, L in ipairs(c.layout or {}) do if L.missing then return 0 end end
-  return math.floor(c.t or 0)
+  return shareTime(c)
 end
 -- Réception : gardée si plus récente que la nôtre ; objets et quantités vérifiés
 function ns:GuildBankMessage(sender, payload)
@@ -306,7 +365,12 @@ function ns:GuildBankMessage(sender, payload)
     -- Copie vide (version ancienne qui a lu trop tôt) : la banque connue est gardée
     if blank(new) and not blank(cur) then return end
     -- Plus ancienne que la nôtre : ignorée, sauf si la nôtre est une copie vide
-    if (cur.t or 0) >= t and not (blank(cur) and not blank(new)) then return end
+    if (cur.t or 0) >= t and not (blank(cur) and not blank(new)) then
+      -- (la guilde vient pourtant de l'adopter, car plus récente que le contenu partagé : le nôtre, relu depuis,
+      -- repartira à la prochaine arrivée)
+      if cur.shareT and t > cur.shareT then cur.shareT, b.sentSig = nil, nil end
+      return
+    end
   end
   b.contents["Banque de guilde"] = { items = items, money = math.floor(money), t = t, who = ns.GuildClean and ns.GuildClean(sender, 60) or sender }
 end
@@ -372,44 +436,12 @@ function ns:QueryGuildBank(try)
 end
 ns._GuildBankOpen = function() return bankOpen end
 
----------------------------------------------------------------------------
--- Personnage « banque » de la guilde
----------------------------------------------------------------------------
-function ns:IsBankAlt() return false end
-function ns:ToggleBankAlt() end
-function ns:UpdateBankAltContents() end
-
--- (Courrier et échanges d'un personnage « banque » : retirés en 3.9, seule la banque de guilde du jeu est suivie)
-
----------------------------------------------------------------------------
--- Historique pour l'affichage
----------------------------------------------------------------------------
--- Bilan par membre : { who, depItems, wdItems, depMoney, wdMoney }
-function ns:GuildBankTotals()
-  local by = {}
-  for _, e in ipairs(self:GBank().log) do
-    local w = e.who or "?"
-    local r = by[w] or { who = w, depItems = 0, wdItems = 0, depMoney = 0, wdMoney = 0, last = 0 }
-    local dep = e.kind == "deposit" or e.kind == "depositSummary"
-    local wd = e.kind == "withdraw" or e.kind == "repair" or e.kind == "withdrawForTab"
-    if e.money then
-      if dep then r.depMoney = r.depMoney + e.money elseif wd then r.wdMoney = r.wdMoney + e.money end
-    elseif dep then r.depItems = r.depItems + (e.qty or 1) elseif wd then r.wdItems = r.wdItems + (e.qty or 1) end
-    r.last = math.max(r.last, e.t or 0)
-    by[w] = r
-  end
-  local out = {}
-  for _, r in pairs(by) do out[#out + 1] = r end
-  table.sort(out, function(a, b) return (a.depItems + a.depMoney / 10000) > (b.depItems + b.depMoney / 10000) end)
-  return out
-end
-
 function ns:InitGuildBank()
   -- Contenus et opérations venant d'un personnage (ancien « personnage banque ») : effacés, seule la banque
   -- de guilde du jeu reste
   for _, b in pairs(self.db.gbank or {}) do
     for src in pairs(b.contents or {}) do if src ~= "Banque de guilde" then b.contents[src] = nil end end
-    for i = #(b.log or {}), 1, -1 do local e = b.log[i]; if e.via == "courrier" or e.via == "échange" or e.via == "echange" then table.remove(b.log, i) end end
+    if b.log then cleanLog(b.log) end
   end
   self.db.bankAlts = nil
   local f = CreateFrame("Frame")
@@ -468,7 +500,7 @@ function ns:InitGuildBank()
       if not busy then busy = true; C_Timer.After(0.5, function() busy = false; if bankOpen then pcall(ns.ReadGuildBankContents, ns) end end) end
     elseif event == "GUILDBANKLOG_UPDATE" then
       pcall(ns.ReadGuildBankLogs, ns)
-      if ns.RefreshHub then pcall(ns.RefreshHub, ns, "guild") end
+      if ns.RefreshHubSoon then pcall(ns.RefreshHubSoon, ns, "guild") end
     end
   end)
 end

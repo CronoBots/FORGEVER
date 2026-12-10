@@ -345,8 +345,9 @@ PAGE_FUNCS.ah = function()
   -- Deux vues : ce qu'il faut acheter (améliorations) / ce qu'il faut vendre (tes sacs, revente)
   toolButton(1, "Acheter : améliorations", 150, function() hub.ahVendor = false; resetScroll(); ns:ShowHub("ah") end, not hub.ahVendor)
   toolButton(2, "Vendre : mes objets", 130, function() hub.ahVendor = true; resetScroll(); ns:ShowHub("ah") end, hub.ahVendor and true or false)
-  local b = toolButton(3, ns:IsScanning() and "Scan en cours…" or "Scanner", 90, function() ns:ScanAH() end)
-  b:SetUsable(ns:IsAHOpen() and not ns:IsScanning())
+  local scan = ns:IsScanning() or (ns.IsReagentScanning and ns:IsReagentScanning())
+  local b = toolButton(3, scan and "Scan en cours…" or "Scanner", 90, function() ns:ScanAH() end)
+  b:SetUsable(ns:IsAHOpen() and not scan)
   if not hub.ahVendor then
     toolButton(4, "Budget : " .. ((ns.db.ahBudget or 0) > 0 and ns.MoneyText(budget) or "illimité"), 140, function()
       local cur, nxt = ns.db.ahBudget or 0, 1
@@ -430,7 +431,7 @@ PAGE_FUNCS.ah = function()
   local list = {}
   -- Meilleur achat pour le budget (un objet par emplacement)
   if budget > 0 and #ups > 0 then
-    local plan, used, gain = ns:AHBudgetPlan(budget)
+    local plan, used, gain = ns:AHBudgetPlan(budget, ups)
     if #plan > 0 then
       list[#list + 1] = { header = string.format("Meilleur achat pour %s : +%.1f pour %s", ns.MoneyText(budget), gain, ns.MoneyText(used)), count = #plan }
       for _, x in ipairs(plan) do list[#list + 1] = row(x) end
@@ -589,7 +590,7 @@ local function PAGE_CRAFT_COSTS(cur, btn)
   if b.SetUsable then b:SetUsable(open and not scanning) end
   local recipes = {}
   for key, r in pairs(ns:CraftDB()) do
-    if r.p and fold(r.p) == fold(cur.name) then recipes[#recipes + 1] = { key = key, r = r, cost = ns:RecipeCost(key) } end
+    if r.p and ns.CraftKnown(r) and fold(r.p) == fold(cur.name) then recipes[#recipes + 1] = { key = key, r = r, cost = ns:RecipeCost(key) } end
   end
   table.sort(recipes, function(a, b2)
     local ma, mb = a.cost.margin, b2.cost.margin
@@ -777,9 +778,9 @@ PAGE_FUNCS.talents = function()
   hub.pageTitle:SetText("Talents")
   clearToolbar()
   if #trees == 0 then hub.pageSub:SetText(""); showText("Arbres de talents pas encore reçus. Ouvre la fenêtre des talents du jeu une fois, puis reviens.") return end
-  local builds = ns:ClassBuilds()
+  local builds = ns:ClassBuilds(trees)
   -- Build suivi périmé (talents changés depuis) : remis sur celui qui correspond à tes talents, sans message
-  if ns.TalentPlanSync then pcall(ns.TalentPlanSync, ns, trees, true) end
+  if ns.TalentPlanSync then pcall(ns.TalentPlanSync, ns, trees, true, builds) end
   if hub.talTab ~= "builds" or #builds == 0 then hub.talTab = "trees" end
   local n = 0
   n = n + 1; toolButton(n, "Mes talents", 100, function() hub.talTab = "trees"; resetScroll(); ns:ShowHub("talents") end, hub.talTab == "trees")
@@ -1808,7 +1809,8 @@ PAGE_FUNCS.instances = function()
     for _, g in ipairs(groups) do if g.kind == "boss" then bosses[#bosses + 1] = g else quests[#quests + 1] = g end end
     hub.pageTitle:SetText(ns.InstanceName(zid))
     local lvl = info and (info[1] == info[2] and tostring(info[1]) or (info[1] .. "-" .. info[2])) or "?"
-    for _, x in ipairs(ns:InstanceList()) do if x.zid == zid and not x.open then lvl = lvl .. " · " .. ns.OpenDateText(x.date) end end
+    local open, when = ns:InstanceOpen(zid)
+    if open == false and when then lvl = lvl .. " · " .. ns.OpenDateText(when) end
     hub.pageSub:SetText(string.format("%s · niveau %s · %d joueurs · %d boss · %d quêtes. En vert : ce qui t'améliore pour ta spé.",
       ns.IsRaidInstance(zid) and "Raid" or "Donjon", lvl, info and info[3] or 5, #bosses, math.max(#quests, (ns:InstanceQuestCount(zid)))))
     toolButton(1, "← Instances", 90, function() hub.instSel = false; hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end)

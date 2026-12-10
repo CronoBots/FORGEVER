@@ -39,6 +39,7 @@ GuildErrors.lua
 TrainerData.lua
 Trainer.lua
 RecipesData.lua
+RecipeDetailsData.lua
 TrainersData.lua
 Professions.lua
 Crafting.lua

@@ -72,8 +72,6 @@ TX[3] = { "deposit", "Carl", LINK(777), 1, 1, nil, 0, 0, 0, 0 }
 ns:ReadGuildBankLogs()
 check(#b.log == 4, "nouvelle opération ajoutée seule")
 check(ns:GuildBankCount(12345) == 5, "contenu : 5 objets dans la banque")
-local tot = ns:GuildBankTotals()
-check(tot[1].who == "Ami" and tot[1].depItems == 5 and tot[1].depMoney == 50000, "bilan : Ami a déposé 5 objets et 5 po")
 -- Onglet Banque de la guilde
 ns:ShowHub("guild")
 WFOHubFrame.gtab = "bank"

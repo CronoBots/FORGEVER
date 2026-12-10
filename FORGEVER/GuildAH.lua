@@ -152,10 +152,15 @@ function ns:GuildAHAsked(since)
   askedSince = math.min(askedSince or math.huge, math.max(0, since))
 end
 -- Réponse : prix (les nôtres et ceux de la guilde) lus depuis, 600 au plus, sauf si un autre membre a déjà répondu
+local replyPrices
 function ns:GuildAHResend(qT)
   local since = askedSince
   askedSince = nil
-  if not since or heardReply >= (qT or 0) then return end
+  if not since or heardReply >= (qT or 0) or not ns._guildSendWhenTurn then return end
+  -- (décidé quand notre tour arrive dans la file : un autre membre a pu répondre entre-temps)
+  ns._guildSendWhenTurn(function() if heardReply < (qT or 0) then replyPrices(since) end end)
+end
+replyPrices = function(since)
   if not (inGuild() and ns._guildSend) then return end
   local g, d = store()
   if not g then return end

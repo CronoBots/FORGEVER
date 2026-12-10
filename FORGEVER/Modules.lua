@@ -8,7 +8,7 @@ local ADDON, ns = ...
 -- Fonctions des parties : remplacées par des fonctions vides tant que la partie n'est pas lancée (ou pas choisie)
 local function noop() end
 for _, k in ipairs({ "InitTooltip", "CheckNewLoot", "CheckQuestRewards", "ScheduleBagArrows", "UpdateBagArrows", "UpdateCharacterSheet",
-  "AHOnOpen", "RefreshUI", "AttachAHButton" }) do
+  "RefreshUI", "AttachAHButton" }) do
   if not ns[k] then ns[k] = noop end
 end
 -- Fenêtres de « Mon personnage » demandées alors que cette partie n'est pas choisie : on le dit au lieu de ne rien faire

@@ -186,6 +186,7 @@ end
 --    survivre à la session) ; rapports d'erreurs déjà envoyés pour une ancienne version de l'addon
 --  · actions bloquées d'une ancienne version, ou vues il y a plus de 30 jours
 --  · sorties de guilde passées depuis plus de 30 jours (la guilde ne renvoie que les sorties à venir)
+--  · recettes que plus aucun personnage ne connaît, pas relues depuis 30 jours (rouvrir le métier les recrée)
 function ns:PruneSavedData()
   local db = self.db
   if not db then return end
@@ -204,6 +205,9 @@ function ns:PruneSavedData()
     for k, b in pairs(db.blockedOurs) do
       if type(b) ~= "table" or (tonumber(b.t) or 0) < old or (v ~= "?" and b.v ~= v) then db.blockedOurs[k] = nil end
     end
+  end
+  for k, r in pairs(type(db.crafts) == "table" and db.crafts or {}) do
+    if type(r) ~= "table" or (not ns.CraftKnown(r) and (tonumber(r.t) or 0) < old) then db.crafts[k] = nil end
   end
   for _, g in pairs(type(db.guild) == "table" and db.guild or {}) do
     if type(g) == "table" and type(g.events) == "table" then
@@ -289,7 +293,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     -- Anciens relevés de mise au point (retirés en 3.9.1) : effacés de la sauvegarde
     -- (armoryView : vue armurerie large, retirée en 3.9.3)
     for _, k in ipairs({ "uiAudit", "uiAuditErr", "uiAuditRun", "pvpDiag", "guildTradeDiag", "talentDiag", "petDiag", "hitDiag", "armoryView" }) do ns.db[k] = nil end
-    if ns.db.opts then ns.db.opts.devShots = nil end
+    if ns.db.opts then ns.db.opts.devShots, ns.db.opts.ahAutoScan = nil, nil end
     ns.db.blocked = nil -- (ancien relevé de toutes les actions bloquées, de tous les addons)
     pcall(ns.PruneSavedData, ns)
     -- Erreurs notées avant que la guilde soit prête : rapport au développeur une minute après la connexion
@@ -325,7 +329,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
       end)
     end
   elseif event == "AUCTION_HOUSE_SHOW" then
-    C_Timer.After(0.1, function() ns:AttachAHButton(); ns:RefreshHub("ah"); if ns.AHOnOpen then pcall(ns.AHOnOpen, ns) end end)
+    C_Timer.After(0.1, function() ns:AttachAHButton(); ns:RefreshHub("ah") end)
   elseif event == "AUCTION_HOUSE_CLOSED" then
     C_Timer.After(0.1, function() ns:RefreshHub("ah") end)
   elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
@@ -362,7 +366,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
   elseif event == "GUILD_TRADESKILL_UPDATE" then
     if ns.db and ns.GuildKey() then C_Timer.After(0.5, function() pcall(ns.ReadGuildTradeSkills, ns) end) end
   elseif event == "MERCHANT_SHOW" then
-    -- Prix chez le marchand (or, honneur, marques…) et grade JcJ requis : comparaison avec les marchands
+    -- Prix à l'unité des objets vendus contre de l'or (coûts de fabrication, comparaison avec l'HV)
     C_Timer.After(0.5, function() pcall(ns.ScanMerchant, ns) end)
     merchantOpen = true
     if ns.db then pcall(OnMerchant) end
