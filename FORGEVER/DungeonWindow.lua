@@ -42,6 +42,19 @@ local WING_WORDS = {
   [2557] = { { "est", "east" }, { "ouest", "west" }, { "nord", "north" } },
   [796] = { { "cimetière", "graveyard" }, { "bibliothèque", "library" }, { "armurerie", "armory" }, { "cathédrale", "cathedral" } },
 }
+-- Aile d'après la taille du groupe : plus de joueurs que la plus petite aile n'en admet (raid de 10 au Pic Rochenoire :
+-- partie supérieure), l'aile la plus petite qui les accueille
+local function wingBySize(parent)
+  local list = ns.INSTANCE_WINGS and ns.INSTANCE_WINGS[parent]
+  local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+  if not list or n <= 5 then return nil end
+  local best
+  for i, w in ipairs(list) do
+    local size = ns.INSTANCE_INFO[w.zid] and ns.INSTANCE_INFO[w.zid][3] or 5
+    if size >= n and (not best or size < best[2]) then best = { i, size } end
+  end
+  return best and best[1] or nil
+end
 local function wingFromText(parent, text)
   local list = WING_WORDS[parent]
   if not list or not ns.isStr(text) then return nil end
@@ -613,7 +626,7 @@ local function update(force)
     state.zone, state.parent, state.killed, state.closed, state.manual = key, parent, {}, false, false
     state.byHand = false
     state.alerted, state.focus = {}, nil
-    state.wing = wingFromText(parent, iname) or wingFromText(parent, GetSubZoneText and GetSubZoneText()) or 1
+    state.wing = wingFromText(parent, iname) or wingFromText(parent, GetSubZoneText and GetSubZoneText()) or wingBySize(parent) or 1
   end
   state.zid = parent
   if force then state.closed, state.byHand = false, true end
@@ -627,13 +640,14 @@ end
 ns.UpdateDungeonWindow = function(_, force) update(force) end
 ns._DungeonState = state
 
--- Boss reconnu à la cible ou au survol : bascule sur son aile (sauf choix fait à la main)
+-- Boss ou monstre propre à une aile, vu (barre de vie), ciblé ou survolé : bascule sur son aile (sauf choix fait à
+-- la main). Le Pic Rochenoire n'a qu'une carte pour ses deux parties : seuls ses occupants disent où l'on est.
 local function checkUnit(unit)
   if not state.parent or state.manual then return end
   local list = wings(state.parent)
   local npc = list and npcOf(unit)
   if not npc then return end
-  local wz = ns.WingOf and ns.WingOf(state.parent, "d", npc)
+  local wz = ns.WingOfCreature and ns.WingOfCreature(state.parent, npc)
   if not wz then return end
   for n, w in ipairs(list) do
     if w.zid == wz and state.wing ~= n then state.wing = n; ns:RefreshDungeonWindow() end
@@ -682,7 +696,9 @@ ns._DungeonSpecChanged = specChanged
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
   "ENCOUNTER_END", "BOSS_KILL", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_TALENT_UPDATE",
-  "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
+  "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "NAME_PLATE_UNIT_ADDED" }) do
+  pcall(ev.RegisterEvent, ev, e)
+end
 ev:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
   if e == "PLAYER_TALENT_UPDATE" or e == "CHARACTER_POINTS_CHANGED" or e == "ACTIVE_TALENT_GROUP_CHANGED"
     or e == "PLAYER_SPECIALIZATION_CHANGED" then
@@ -691,6 +707,7 @@ ev:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
     if C_Timer and C_Timer.After then C_Timer.After(2, function() pcall(update) end) else pcall(update) end
   elseif e == "PLAYER_TARGET_CHANGED" then pcall(checkUnit, "target"); pcall(deadUnit, "target"); pcall(checkBossAlert, "target")
   elseif e == "UPDATE_MOUSEOVER_UNIT" then pcall(checkUnit, "mouseover"); pcall(deadUnit, "mouseover"); pcall(checkBossAlert, "mouseover")
+  elseif e == "NAME_PLATE_UNIT_ADDED" then if state.parent and ns.isStr(a1) then pcall(checkUnit, a1) end
   elseif e == "ENCOUNTER_END" then if a5 == 1 then pcall(killedByName, a2) end
   elseif e == "BOSS_KILL" then pcall(killedByName, a2)
   elseif e == "PLAYER_EQUIPMENT_CHANGED" then

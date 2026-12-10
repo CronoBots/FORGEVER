@@ -66,10 +66,20 @@ ns.INSTANCE_WINGS = {
     { name = "Pic Rochenoire inférieur (LBRS)", min = 55, max = 60, size = 5,
       npcs = { 10220, 10263, 10268, 10376, 10584, 10596, 16080, 9196, 9217, 9218, 9219, 9236, 9237, 9568, 9596, 9718, 9736 },
       quests = { 4788, 4701, 4724, 4729, 4862, 4981, 4982, 4983, 5001, 5002, 4742, 4743, 4764, 4765, 4766, 4768, 4769,
-        4866, 4867, 4903, 5081, 5089, 7761, 8966, 8989 } },
+        4866, 4867, 4903, 5081, 5089, 7761, 8966, 8989 },
+      -- Monstres qu'on ne croise que dans cette partie (Hache-sanglante, Marque-de-feu, Ronceardente, Pierre-du-pic,
+      -- araignées) : la partie se reconnaît dès le premier (le jeu ne distingue pas les deux parties : même carte, pas
+      -- de sous-zone). Liste : warcraft.wiki.gg « Lower Blackrock Spire » ; identifiants vérifiés sur Wowhead Forever.
+      -- Bouclier-balafré et scarabées/scorpides exclus : on les croise aussi dans l'entrée commune.
+      trash = { 9197, 9198, 9199, 9200, 9201, 9216, 9239, 9240, 9241, 9259, 9260, 9261, 9262, 9263, 9264, 9265, 9266,
+        9267, 9268, 9269, 9583, 9692, 9693, 9696, 9716, 9717, 10221, 10374, 10375, 10601 } },
     { name = "Pic Rochenoire supérieur (UBRS)", min = 58, max = 60, size = 10,
       npcs = { 10264, 10339, 10363, 10429, 10430, 10509, 10899, 16042, 9816 },
-      quests = { 4734, 4735, 4907, 4974, 5047, 5102, 5127, 5160, 6502, 6569, 6602, 8995 } },
+      quests = { 4734, 4735, 4907, 4974, 5047, 5102, 5127, 5160, 6502, 6569, 6602, 8995 },
+      -- Main-Noire, Serres-de-rage, couvoir et chromatiques : seulement en partie supérieure (warcraft.wiki.gg « Upper
+      -- Blackrock Spire (Classic) » ; identifiants vérifiés sur Wowhead Forever)
+      trash = { 9096, 9817, 9818, 9819, 10083, 10161, 10258, 10316, 10317, 10318, 10319, 10366, 10371, 10372, 10442,
+        10447, 10680, 10681, 10683, 10742, 10762, 10814 } },
   },
   [2557] = {
     { name = "Hache-Tripes – Est", min = 55, max = 60, size = 5,
@@ -97,7 +107,7 @@ ns.INSTANCE_WINGS = {
 -- Index des ailes : zone virtuelle -> { parent, n } ; parent -> { npc -> zone virtuelle, quête -> { zones } }
 local wingOf, wingMap = {}, {}
 for parent, list in pairs(ns.INSTANCE_WINGS) do
-  local m = { npc = {}, quest = {}, all = {} }
+  local m = { npc = {}, quest = {}, all = {}, trash = {} }
   for n, w in ipairs(list) do
     local vid = WING_BASE + parent * 10 + n
     w.zid = vid
@@ -105,6 +115,7 @@ for parent, list in pairs(ns.INSTANCE_WINGS) do
     m.all[#m.all + 1] = vid
     ns.INSTANCE_INFO[vid] = { w.min, w.max, w.size, w.name, dungeon = true }
     for _, npc in ipairs(w.npcs) do m.npc[npc] = vid end
+    for _, npc in ipairs(w.trash or {}) do m.trash[npc] = vid end
     for _, q in ipairs(w.quests) do m.quest[q] = m.quest[q] or {}; table.insert(m.quest[q], vid) end
   end
   wingMap[parent] = m
@@ -118,6 +129,12 @@ local function wingsFor(zid, kind, key)
   if kind == "d" then local v = m.npc[key]; if v then return { v } end
   else local v = m.quest[key]; if v then return v end end
   return m.all
+end
+-- Aile où l'on croise cette créature (boss ou monstre propre à l'aile), sinon nil
+function ns.WingOfCreature(zid, npc)
+  local m = wingMap[tonumber(zid) or 0]
+  npc = tonumber(npc) or 0
+  return m and (m.npc[npc] or m.trash[npc]) or nil
 end
 -- Aile unique d'un boss ou d'une quête (pour nommer la source d'un objet), sinon nil
 function ns.WingOf(zid, kind, key)
