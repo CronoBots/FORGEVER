@@ -260,6 +260,7 @@ end
 
 -- fn() une fois, au démarrage, que l'option soit active ou non (remise en ordre)
 local atStart = {}
+ns._ConfortAtStart = atStart -- (tests)
 function ns.ConfortAtStart(fn) atStart[#atStart + 1] = fn end
 
 function ns:ConfortStart()
