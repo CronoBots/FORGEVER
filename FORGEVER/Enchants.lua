@@ -290,6 +290,19 @@ end
 ns.EnchantRecipe = recipeOf
 ns.EnchantList = load
 
+-- Liste de recettes d'un membre (« s123,i456,… ») → ensemble de codes, découpée une seule fois. Valeurs faibles : le
+-- ramasse-miettes libère les ensembles inutilisés, et une liste changée est une autre chaîne (donc relue)
+local listSets = setmetatable({}, { __mode = "v" })
+local function codeSet(list)
+  local set = listSets[list]
+  if not set then
+    set = {}
+    for code in list:gmatch("[^,]+") do set[code] = true end
+    listSets[list] = set
+  end
+  return set
+end
+
 -- Qui sait le faire : toi, tes autres personnages (recettes lues), ta guilde (addon)
 local function whoKnows(e, r)
   local me, alts, guild = false, {}, {}
@@ -317,11 +330,12 @@ local function whoKnows(e, r)
     -- Tes personnages vus dans la guilde : comptés avec toi ou tes rerolls, pas une seconde fois dans la guilde
     local myFirst = ns.FirstName(ns.charKey)
     for name, m in pairs(ok and members or {}) do
-      local mineChar = ns.IsMyCharName and ns:IsMyCharName(name, m.class)
       for _, list in pairs(m.recipes or {}) do
         local hit = false
-        for code in tostring(list):gmatch("[^,]+") do if codes[code] then hit = true; break end end
+        local set = codeSet(tostring(list))
+        for code in pairs(codes) do if set[code] then hit = true; break end end
         if hit then
+          local mineChar = ns.IsMyCharName and ns:IsMyCharName(name, m.class)
           if not mineChar then guild[#guild + 1] = (tostring(name):match("^[^%-]+") or name)
           elseif ns.FirstName(name) == myFirst then me = true
           elseif not seenAlt[ns.FirstName(name)] then seenAlt[ns.FirstName(name)] = true; alts[#alts + 1] = ns.FirstName(name) end

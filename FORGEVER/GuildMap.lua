@@ -19,7 +19,6 @@ local withAddon = {} -- membres dont un message « L » est arrivé pendant la s
 local MOVE = 0.01  -- déplacement qui mérite un envoi : 1 % de la carte
 -- Enum.UIMapType (MapConstantsDocumentation.lua de Forever)
 local UIMT = { cosmic = 0, world = 1, continent = 2, zone = 3, dungeon = 4 }
-ns.GUILD_MAP_TYPES = UIMT
 
 local function sharing() return not ns.opts or ns.opts.mapShare ~= false end
 local function pinsOn() return not ns.opts or ns.opts.mapPins ~= false end
@@ -40,7 +39,6 @@ local function mapInfo(id)
   end
   return c or nil
 end
-ns.GuildMapInfo = mapInfo
 local function bestMap()
   if not (C_Map and C_Map.GetBestMapForUnit) then return nil end
   local ok, id = pcall(C_Map.GetBestMapForUnit, "player")
@@ -57,7 +55,6 @@ local function ancestor(id, mtype)
   end
   return nil
 end
-ns.GuildMapAncestor = ancestor
 function ns.GuildMapContinentOf(id) return ancestor(id, UIMT.continent) end
 -- Noms comparés sans majuscules, espaces ni ponctuation (« Gouffre de Ragefeu », « Hache-tripes »…)
 local function norm(s)
@@ -226,7 +223,7 @@ ns._GuildMapSend = sendPos
 local pos = {} -- [nom complet] = { kind, map, x, y, inst, t }
 local replyPending = false
 local function refreshSoon()
-  if ns._GuildMapRedraw then pcall(ns._GuildMapRedraw) end
+  if ns._GuildMapRedrawSoon then pcall(ns._GuildMapRedrawSoon) end
   if ns._GuildMapPinsRefresh then pcall(ns._GuildMapPinsRefresh) end
 end
 -- Un membre qui arrive : il reçoit ta position sans attendre ton prochain envoi
@@ -254,7 +251,6 @@ function ns:GuildMapMessage(sender, payload)
   end
   refreshSoon()
 end
-function ns:GuildMapForget() wipe(pos) end
 
 -- Membres en ligne : ceux qui sont sur la carte « target » (x, y de 0 à 1) et les autres (ailleurs, en champ de
 -- bataille, position inconnue). Chaque membre : name, class, level, zone, kind (o / i / p), inst, approx, me, map.

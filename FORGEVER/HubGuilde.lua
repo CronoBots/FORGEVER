@@ -86,6 +86,7 @@ local function openSheet(name)
   hub.gtab, hub.gMember, hub.query = "members", name, nil
   resetScroll(); ns:ShowHub("guild")
 end
+ns._GuildOpenSheet = openSheet -- (onglet « Carte » : HubGuildeMap.lua)
 
 GUILD_TABS.overview = function()
   local roster = ns:GuildRoster()
@@ -320,15 +321,15 @@ local function memberSheet(name)
   -- Autres personnages du même joueur
   -- Tes propres personnages : le principal vient de tes réglages (ta copie locale n'a pas le champ « main »)
   local main = m.main or ((ns:MyChars()[name] and ns.db.mains and ns.db.mains[ns.GuildKey()]) or name)
-  local alts = {}
-  for n, x in pairs(ns:GuildMembers()) do
+  local alts, members = {}, ns:GuildMembers()
+  for n, x in pairs(members) do
     if n ~= name and (n == main or (x.main or n) == main) then alts[#alts + 1] = n end
   end
   table.sort(alts)
   if #alts > 0 then
     list[#list + 1] = { header = "Autres personnages", count = #alts }
     for _, n in ipairs(alts) do
-      local x = ns:GuildMembers()[n]
+      local x = members[n]
       list[#list + 1] = { title = ns.ShortName(n) .. (n == main and "  |cffffd100(principal)|r" or ""), titleColor = classColor(x.class),
         icon = classIcon(x.class), quality = 1, sub = "Niveau " .. (x.level or "?") .. " · " .. className(x.class),
         right = x.ilvl and string.format("iLvl %.1f", x.ilvl) or "", onClick = function() openSheet(n) end }
@@ -384,8 +385,8 @@ end
 -- remise comme la cabine d'essayage (SetItemTransmogInfo, arme principale avec son arme liée) ; fiche d'avant 3.9.5 :
 -- ses objets équipés. Données pas encore reçues (résultat 3, Enum.ItemTryOnReason) : nouvel essai.
 -- Emplacements qu'il laisse vides (tabard, chemise…) et armes : vidés un par un (UndressSlot), pour ne jamais garder
--- les tiens sur ta silhouette.
-local function wearGear(actor, rec, tries)
+-- les tiens sur ta silhouette. still() : la case montre toujours ce membre (sinon, plus de nouvel essai).
+local function wearGear(actor, rec, still, tries)
   local pending, worn = false, {}
   pcall(actor.Undress, actor)
   local look = ns.ParseLook and ns.ParseLook(rec.look)
@@ -414,7 +415,9 @@ local function wearGear(actor, rec, tries)
     for slot = 1, 19 do if not worn[slot] then pcall(actor.UndressSlot, actor, slot) end end
   end
   tries = tries or 0
-  if pending and tries < 3 and C_Timer then C_Timer.After(0.8, function() wearGear(actor, rec, tries + 1) end) end
+  if pending and tries < 3 and C_Timer then
+    C_Timer.After(0.8, function() if still() then wearGear(actor, rec, still, tries + 1) end end)
+  end
 end
 -- Son vrai personnage (toi, un joueur proche) : ses armes retirées de la scène aussi
 local function noWeapons(actor)
@@ -431,14 +434,18 @@ local function dressCell(c, name, rec, mode, unit, raceID)
     file, sex = select(2, UnitRace(unit)), UnitSex(unit)
   end
   local preview = mode == "approx" or mode == "borrow"
+  -- (le jeu réutilise ses personnages d'une case à l'autre : les essais en attente de l'ancien membre s'arrêtent)
+  local token = {}
+  c.dressToken = token
+  local function still() return c.dressToken == token and c.actor ~= false end
   local actor = ns.SetSceneActor(c.ms, unit, file, sex, raceID, function(a)
-    if c.actor ~= a then return end
-    if preview then wearGear(a, rec) else noWeapons(a) end
+    if c.actor ~= a or not still() then return end
+    if preview then wearGear(a, rec, still) else noWeapons(a) end
   end)
   c.actor = actor or false
   if not actor then c.dressKey = false; return false end
   c.dressKey = key
-  if preview then wearGear(actor, rec) else noWeapons(actor) end
+  if preview then wearGear(actor, rec, still) else noWeapons(actor) end
   return true
 end
 -- Portrait de sa race et de son sexe (icônes du jeu, GetRaceAtlas : SharedUtils.lua de Forever)
@@ -719,7 +726,6 @@ local function showShowcase()
   hub.showcase:Show()
   return #who, #pages
 end
-ns._ShowcaseWho = showcaseWho
 ns._ShowcasePages = function() local who, _, members = showcaseWho(); return showPages(who, members) end
 
 -- Onglet « Vitrine 3D » : la guilde connectée, 7 par page sur une rangée
@@ -735,8 +741,15 @@ end
 do
   local ev = CreateFrame("Frame")
   local queued = false
-  ev:SetScript("OnEvent", function()
+  -- (test dans le pcall : le jeu peut rendre une valeur secrète)
+  local function isPlayer(u) return UnitIsPlayer(u) and true or false end
+  ev:SetScript("OnEvent", function(_, e, unit)
     if queued or not (hub and hub:IsShown() and hub.page == "guild" and hub.gtab == "showcase") then return end
+    -- Nom d'un PNJ : la vitrine ne montre que des joueurs, rien à refaire
+    if e == "NAME_PLATE_UNIT_ADDED" and UnitIsPlayer then
+      local ok, yes = pcall(isPlayer, unit)
+      if not (ok and yes) then return end
+    end
     queued = true
     C_Timer.After(1, function()
       queued = false
@@ -754,11 +767,12 @@ GUILD_TABS.members = function()
   local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
   local latest = (meta and meta(ADDON, "Version")) or ""
   local seenVer = {}
-  for _, x in pairs(ns:GuildMembers()) do if ns.isStr(x.ver) and x.ver:match("^%d[%d.]*$") then seenVer[x.ver] = (seenVer[x.ver] or 0) + 1 end end
+  local members = ns:GuildMembers() -- lu une fois (la table est reconstruite à chaque appel)
+  for _, x in pairs(members) do if ns.isStr(x.ver) and x.ver:match("^%d[%d.]*$") then seenVer[x.ver] = (seenVer[x.ver] or 0) + 1 end end
   for v, n in pairs(seenVer) do if n >= 2 and verNewer(v, latest) then latest = v end end
   local nOld = 0
   local roster = ns:GuildRoster()
-  local members = ns:GuildMembers() -- lu une fois (la table est reconstruite à chaque appel)
+  local q = hub.query and ns.Fold(hub.query) or ""
   local seen = {}
   -- Hors ligne masqués : bouton de la barre (gardé d'une session à l'autre) ou filtre « en ligne » de la vue d'ensemble
   local onlineOnly = (hub.gFilter and hub.gFilter.online) or (ns.db and ns.db.gHideOffline) or false
@@ -771,14 +785,8 @@ GUILD_TABS.members = function()
   for _, p in ipairs(ns:GuildPlayers()) do
     local r = p.rec
     local rr = roster[p.main] or {}
-    local alts = {}
-    for _, n in ipairs(p.chars) do
-      local m = members[n] or {}
-      alts[#alts + 1] = ns.ShortName(n) .. " (" .. className(m.class) .. " " .. (m.level or "?") .. ")"
-      seen[n] = true
-    end
+    for _, n in ipairs(p.chars) do seen[n] = true end
     seen[p.main] = true
-    local q = hub.query and ns.Fold(hub.query) or ""
     local nameOk = q == "" or ns.Fold(p.main):find(q, 1, true)
     for _, n in ipairs(p.chars) do if q ~= "" and ns.Fold(n):find(q, 1, true) then nameOk = true end end
     local hit = charPass(p.main)
@@ -832,8 +840,7 @@ GUILD_TABS.members = function()
       if head ~= p.main then others[#others + 1] = p.main end
       for _, n in ipairs(p.chars) do if n ~= head then others[#others + 1] = n end end
       -- Rerolls masqués (réglage de la barre) : sauf si la recherche vise l'un d'eux
-      local q2 = hub.query and ns.Fold(hub.query) or ""
-      local wanted = q2 ~= "" and not ns.Fold(head):find(q2, 1, true)
+      local wanted = q ~= "" and not ns.Fold(head):find(q, 1, true)
       local nAlts = 0
       if #others > 0 and not (ns.db and ns.db.gShowAlts) and not wanted then
         local names = {}
@@ -862,12 +869,12 @@ GUILD_TABS.members = function()
   end
   -- Membres sans l'addon (liste du jeu), dans la même liste
   local nAddon = #list
-  local gameProfs = (ns:GuildDB() or {}).gameProfs or {}
+  local gdb = ns:GuildDB() or {}
+  local gameProfs, gameSpecs = gdb.gameProfs or {}, gdb.gameSpecs or {}
   for name, r in pairs(roster) do
-    local q = hub.query and ns.Fold(hub.query) or ""
     if not seen[name] and (q == "" or ns.Fold(name):find(q, 1, true)) and passFilter(r.class, r.level, r.rankIndex) and not (onlineOnly and not r.online) then
       local gp = {}
-      local gs = ((ns:GuildDB() or {}).gameSpecs or {})[name] or {}
+      local gs = gameSpecs[name] or {}
       -- Métiers vus par le jeu : niveau seulement s'il est connu (le jeu donne souvent « 1 » pour un membre hors addon)
       for _, p in ipairs(gameProfs[name] or {}) do
         local lv = tonumber(p.r) or 0
@@ -1094,9 +1101,9 @@ GUILD_TABS.tasks = function()
     or " Les officiers peuvent en publier (herbes à récolter, patrons rares à trouver…).")
 end
 
--- Classe d'un membre (fiche de l'addon ou liste de guilde)
-local function memberClass(name)
-  local m = ns:GuildMembers()[name] or ns:MyChars()[name]
+-- Classe d'un membre (fiche de l'addon ou liste de guilde) ; members : fiches déjà lues (ns:GuildMembers())
+local function memberClass(name, members)
+  local m = members[name] or ns:MyChars()[name]
   if m and m.class then return m.class end
   local r = ns:GuildRoster()[name]
   return r and r.class
@@ -1288,6 +1295,7 @@ GUILD_TABS.crafts = function()
     local function tier(p) return MINOR_PROFS[p] and 3 or GATHER_PROFS[p] and 2 or 1 end
     table.sort(profs, function(a, b) if tier(a) ~= tier(b) then return tier(a) < tier(b) end return a < b end)
     local lastTier
+    local members = ns:GuildMembers() -- lu une fois (la table est reconstruite à chaque appel)
     for _, prof in ipairs(profs) do
       if tier(prof) ~= lastTier then
         lastTier = tier(prof)
@@ -1342,8 +1350,9 @@ GUILD_TABS.crafts = function()
           elseif w.addon and w.name == ns.GuildMe() then info[#info + 1] = "recettes pas encore lues · ouvre ta fenêtre de " .. prof .. " une fois"
           elseif w.addon then info[#info + 1] = "recettes pas encore lues"
           else info[#info + 1] = "|cff888888sans l'addon : recettes inconnues|r" end
-          list[#list + 1] = { key = rkey, indent = 24, title = ns.ShortName(w.name), titleColor = classColor(memberClass(w.name)),
-            icon = classIcon(memberClass(w.name)), quality = 1, sub = table.concat(info, "  ·  "),
+          local cls = memberClass(w.name, members)
+          list[#list + 1] = { key = rkey, indent = 24, title = ns.ShortName(w.name), titleColor = classColor(cls),
+            icon = classIcon(cls), quality = 1, sub = table.concat(info, "  ·  "),
             right = known and tostring(w.r) or "?", rightColor = (w.r or 0) >= 300 and { 0.3, 1, 0.4 } or nil,
             pct = known and math.min(100, w.r / 3) or nil,
             tipLines = { n > 0 and "Clic : ses recettes" or "Clic : déplier", "Clic droit : sa fiche" },
@@ -1506,6 +1515,9 @@ end
 -- Équipement des membres : niveau d'objet, avancement, pièces sans enchantement
 GUILD_TABS.gear = function()
   local list = {}
+  -- « emplacement:objet » → bonus utile ? (plusieurs membres portent le même objet ; gardé pour cet affichage seulement :
+  -- la réponse dépend de ta spé et de qui connaît les recettes)
+  local usefulBy = {}
   local q = hub.query and ns.Fold(hub.query) or ""
   local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
   for name, m in pairs(ns:GuildMembers()) do
@@ -1517,9 +1529,16 @@ GUILD_TABS.gear = function()
           local link = "item:" .. g.id
           local ok, can = pcall(ns.IsEnchantable, ns, slot, link)
           if ok and can then
-            -- Comme pour toi : seulement s'il existe un bonus utile (pas les épaules à résistances)
-            local okB, best, score = pcall(ns.BestEnchant, ns, slot, link)
-            if slot == 18 or not okB or (best and (score or 0) > 0) then missing = missing + 1 end
+            -- Comme pour toi : seulement s'il existe un bonus utile (pas les épaules à résistances). Arme à distance :
+            -- une lunette est toujours utile (pas de calcul, il relirait les recettes de toute la guilde)
+            local k = slot .. ":" .. g.id
+            local useful = slot == 18 or usefulBy[k]
+            if useful == nil then
+              local okB, best, score = pcall(ns.BestEnchant, ns, slot, link)
+              useful = not okB or (best ~= nil and (score or 0) > 0)
+              usefulBy[k] = useful
+            end
+            if useful then missing = missing + 1 end
           end
         end
       end
@@ -1666,7 +1685,6 @@ local function bankSeen(c)
   local by = c.who and ns.ShortName(c.who) or (ns.isStr(c.by) and (ns.ShortName(c.by) .. " (toi)")) or "toi"
   return "Mis à jour le " .. date("%d/%m à %H:%M", c.t or 0) .. " par " .. by
 end
-ns._BankSeen = bankSeen
 
 -- Banque de guilde en quadrillage (HubBank.lua), avec ses messages et son journal
 local GUILD_GRID
@@ -1846,8 +1864,13 @@ GUILD_TABS.bank = function()
   if n > 0 then list[#list + 1] = logInfoRow(b, part, n) end
   for i = #b.log, 1, -1 do
     local e = b.log[i]
-    local what = e.money and ns.MoneyText(e.money) or ((e.item and (itemName(e.item) or ("objet " .. e.item)) or "?") .. " ×" .. (e.qty or 1))
-    if logPart(e) == part and (q == "" or ns.Fold((e.who or "") .. " " .. what):find(q, 1, true)) then
+    local mine = logPart(e) == part
+    -- (nom de l'objet demandé au jeu seulement s'il sert : recherche, ou ligne sans objet)
+    local what
+    if mine and (q ~= "" or not e.item) then
+      what = e.money and ns.MoneyText(e.money) or ((e.item and (itemName(e.item) or ("objet " .. e.item)) or "?") .. " ×" .. (e.qty or 1))
+    end
+    if mine and (q == "" or ns.Fold((e.who or "") .. " " .. what):find(q, 1, true)) then
       local day = date("%d/%m/%Y", e.t or 0)
       if day ~= lastDay then
         lastDay = day
@@ -1887,13 +1910,6 @@ PAGE_FUNCS.guild = function()
     return
   end
   local x = 0
-  for i, t in ipairs({}) do
-    toolButton(i, t[2], #t[2] * 6 + 18, function()
-      -- « Export » ouvre seulement la fenêtre de copie : l'onglet affiché ne change pas
-      hub.gtab = t[1]; hub.query = nil; hub.gMember = false; resetScroll(); ns:ShowHub("guild")
-    end, hub.gtab == t[1])
-    x = i
-  end
   local tab = hub.gtab
   if tab == "overview" then
     -- (vue d'ensemble : pas de barre d'outils)
@@ -2012,9 +2028,9 @@ PAGE_FUNCS.guild = function()
       end
     end
   elseif tab == "showcase" then
-    local who = showcaseWho()
+    local who, _, members = showcaseWho()
     showN = #who
-    local pages = math.max(1, #ns._ShowcasePages())
+    local pages = math.max(1, #showPages(who, members))
     if pages > 1 then
       local pg = math.min(hub.gShowPage or 1, pages)
       toolButton(x + 1, "‹ Précédents", 96, function() hub.gShowPage = math.max(1, pg - 1); ns:ShowHub("guild") end, false)
@@ -2024,15 +2040,16 @@ PAGE_FUNCS.guild = function()
   elseif tab == "me" then
     -- (rôle : plus de choix à la main, il suit la spé principale)
   end
-  if tab == "me" then
+  if tab == "crafts" and hub.gCraftView == "cd" then
+    -- (recharges : sous-titre écrit par GUILD_TABS.cds)
+  elseif tab == "me" then
     hub.pageSub:SetText("Ta fiche partagée avec la guilde. Ton rôle suit ta spé principale (MS). Ton personnage principal est choisi seul : le premier arrivé au niveau 60.")
   else
     hub.pageSub:SetText(({ members = "Un membre par ligne, sous le personnage joué. Point vert : en ligne. Logo de l'addon : membre qui l'a. Clic : sa fiche.",
       events = hub.gEvView == "avail" and "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : membres disponibles et rôles."
         or "Clic sur une sortie pour t'inscrire : Présent → Peut-être → Absent. Survol : qui vient.",
       specs = "Spécialisation de combat de chaque personnage (fiches de l'addon). Clic sur une spécialisation : ses personnages, en ligne d'abord.",
-      crafts = hub.gRecipes and "Recettes connues. Tape un nom dans la recherche en haut pour filtrer." or ({
-        cd = hub.pageSub:GetText() })[hub.gCraftView or "list"]
+      crafts = hub.gRecipes and "Recettes connues. Tape un nom dans la recherche en haut pour filtrer."
         or "Clic sur un métier : ses artisans ; sur un artisan : ses recettes. Clic droit sur un artisan : sa fiche.",
       gear = "Niveau d'objet, avancement vers le meilleur et pièces à enchanter. Clic : son équipement.",
       att = "Clés et harmonisations. Clic : qui l'a, qui y travaille · clic droit : corriger ton statut.",

@@ -23,11 +23,7 @@ local EXTEND = { [1415] = { 0.09, 0, 0, 0 } }
 local MAP_UP = 40
 
 -- Fiche d'un membre (comme depuis les autres onglets) : « ← Retour » ramène à la carte
-local function openSheet(name)
-  if hub.gtab ~= "members" or not hub.gMember then hub.gBack = hub.gtab end
-  hub.gtab, hub.gMember, hub.query = "members", name, nil
-  resetScroll(); ns:ShowHub("guild")
-end
+local openSheet = ns._GuildOpenSheet
 local function tabShown()
   return hub and hub:IsShown() and hub.page == "guild" and hub.gtab == "map" and hub.gmap and hub.gmap:IsShown() and hub.gMapID
 end
@@ -229,6 +225,13 @@ local function fill(f)
 end
 ns._GuildMapRedraw = function()
   if tabShown() then fill(hub.gmap) end
+end
+-- Positions reçues en rafale (connexion d'un membre : tous les autres répondent) : un seul redessin
+local redrawPending = false
+ns._GuildMapRedrawSoon = function()
+  if redrawPending or not tabShown() then return end
+  redrawPending = true
+  C_Timer.After(0.5, function() redrawPending = false; pcall(ns._GuildMapRedraw) end)
 end
 
 local rosterAsk = -1e9
