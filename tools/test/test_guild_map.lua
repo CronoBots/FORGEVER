@@ -223,7 +223,7 @@ for _, d in ipairs(dots) do if d.member.name:find("^Aube") then aubeDot = d end 
 aubeDot._scripts.OnClick(aubeDot)
 check("clic sur un point : sa fiche, retour vers la carte", W.gtab == "members" and W.gMember == "Aube-Hurlesang" and W.gBack == "map")
 check("carte cachée sur les autres onglets", not f._shown)
-check("filet des onglets remis sur les autres pages", W.toolLine._shown)
+check("côté guilde : pas de filet sous les onglets", not W.toolLine._shown)
 ns:ShowHub("g:map")
 check("retour sur la carte : le monde, mêmes continents", W.gMapID == 947 and f.pieces[1]._shown)
 

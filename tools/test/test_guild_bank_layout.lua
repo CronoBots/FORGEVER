@@ -174,7 +174,9 @@ check("autre page : quadrillage masqué", not g:IsShown())
 
 -- 8) Vue par défaut : quadrillage ; choix « Quadrillage » / « Liste » encadré, bien visible, et retenu
 local function btn(label)
-  for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text:GetText() == label then return b end end
+  for _, l in ipairs({ hub.toolButtons, hub.groupTabs.buttons }) do -- (outils à droite, onglets à gauche)
+    for _, b in ipairs(l) do if b:IsShown() and b.text:GetText() == label then return b end end
+  end
 end
 hub.gbView, hub.gbTab, ns.db.gbLayout = "content", 1, nil
 ns:ShowHub("guild")

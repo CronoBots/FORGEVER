@@ -104,12 +104,12 @@ ns:ShowHub("settings:perso"); keys = shown()
 keys["page:lookup"].onClick()
 check("réaffichée", hub.navButtons.lookup ~= nil and hub.navButtons.wish == nil and entries() == 14)
 
--- 5) Menu de la guilde : Réglages fixé en bas aussi
-check("guilde : Réglages fixé en bas", (function()
-  ns:ShowHub("g:members")
-  return hub.navGuild and hub.navButtons.settings and hub.navButtons.settings.pinned and not hub.navButtons["g:members"].pinned
-    and tabs() == ""
-end)())
+-- 5) Menu de la guilde : horizontal, sous la bannière (détail : test_guild_menu.lua) ; retour : le menu de gauche
+ns:ShowHub("g:members")
+check("guilde : menu horizontal, celui de gauche caché", hub.navGuild and hub.topNav._shown and not hub.nav._shown)
+ns:ShowHub("wish")
+check("retour côté personnage : menu de gauche, onglets", not hub.navGuild and hub.nav._shown and not hub.topNav._shown
+  and entries() == 14 and tabs():find("^Tous les objets | ") ~= nil)
 
 print(fails == 0 and "MENU OK" or (fails .. " ÉCHEC(S)"))
 if fails > 0 then os.exit(1) end

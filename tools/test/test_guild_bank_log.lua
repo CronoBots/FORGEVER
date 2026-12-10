@@ -125,7 +125,11 @@ ns:ShowHub("guild")
 local function tb(label)
   for _, bt in ipairs(hub.toolButtons) do if bt:IsShown() and bt.text:GetText() == label then return bt end end
 end
-check("onglets « Contenu » et « Historique », plus de « Par membre »", tb("Contenu") and tb("Historique") and tb("Par membre") == nil)
+local function tab(label)
+  for _, bt in ipairs(hub.groupTabs.buttons) do if bt:IsShown() and bt.text:GetText() == label then return bt end end
+end
+check("onglets « Contenu » et « Historique », plus de « Par membre »", tab("Contenu") and tab("Historique") and tab("Historique").active
+  and tab("Par membre") == nil and tb("Par membre") == nil)
 check("parties « Dépôts (3) » et « Retraits (2) », dépôts en cours", tb("Dépôts (3)") and tb("Retraits (2)") and tb("Dépôts (3)").active
   and tb("Dépôts (3)").style == "secondary")
 tb("Retraits (2)"):GetScript("OnClick")(tb("Retraits (2)"))
@@ -141,14 +145,14 @@ ns:ShowHub("guild")
 local g = hub.bankGrid
 check("un seul onglet : pas de bouton d'onglet (il ressemblait à un objet)", not g.tabs[1]:IsShown())
 check("cases occupées dans l'en-tête", g.info:GetText():find("^2/98 cases") ~= nil)
-print("  dernier mouvement :", g.recent[1]:GetText())
+print("  dernier mouvement :", g.recent[1]:GetText(), "/", g.recent[1].sub:GetText())
 -- (mouvement d'il y a une heure : « Hier » quand le test tourne juste après minuit)
-local recentDay = (g.recent[1]:GetText():find("Aujourd'hui vers", 1, true) or g.recent[1]:GetText():find("Hier vers", 1, true)) ~= nil
-check("derniers mouvements sous le quadrillage : jour, heure, qui, quoi", recentDay
-  and g.recent[1]:GetText():find("Thrallia", 1, true) ~= nil and g.recent[1]:GetText():find("Réparation", 1, true) ~= nil)
-check("bouton « Tout l'historique »", g.more:IsShown())
-g.more:GetScript("OnClick")(g.more)
-check("« Tout l'historique » ouvre l'historique", hub.gbView == "log" and not g:IsShown())
+local sub = g.recent[1].sub:GetText()
+local recentDay = (sub:find("Aujourd'hui vers", 1, true) or sub:find("Hier vers", 1, true)) ~= nil
+check("derniers mouvements à droite du quadrillage : quoi, puis qui et quand", recentDay and g.side ~= nil and g.more == false
+  and sub:find("Thrallia", 1, true) ~= nil and sub:find("Réparation", 1, true) ~= nil)
+tab("Historique"):GetScript("OnClick")(tab("Historique"))
+check("onglet « Historique » : l'historique", hub.gbView == "log" and not g:IsShown())
 
 -- 7) Infobulle d'une ligne : posée près du pointeur, pas au bout de la ligne
 local anchor
@@ -161,15 +165,15 @@ row.iconHit:GetScript("OnEnter")(row.iconHit)
 -- (« ANCHOR_PRESERVE » : position choisie par l'addon, que le jeu ne déplace pas pour ses comparaisons)
 check("infobulle des lignes : placée près du pointeur", anchor == "ANCHOR_PRESERVE")
 
--- 8) Noms : « Banque de guilde » et « Cooldown » dans le menu de la guilde, sans boutons dans la vue d'ensemble
-check("menu : « Banque de guilde » et « Cooldown »", hub.navButtons["g:bank"].label:GetText() == "Banque de guilde"
-  and hub.navButtons["g:cds"].label:GetText() == "Cooldown")
+-- 8) Menu de la guilde : « Banque », et « Cooldown » parmi les onglets de « Métiers » ; pas de boutons sur l'accueil
+check("menu : « Banque »", hub.navButtons["g:bank"].label:GetText() == "Banque" and hub.navButtons["g:cds"] == nil)
 hub.gtab = "overview"
 ns:ShowHub("guild")
 local shown = 0
 for _, bt in ipairs(hub.toolButtons) do if bt:IsShown() then shown = shown + 1 end end
 check("vue d'ensemble : ni « Niveau 60 seulement » ni « Exporter »", shown == 0)
 ns:ShowHub("g:cds")
+check("« Cooldown » : un onglet de « Métiers »", tab("Cooldown") ~= nil and tab("Cooldown").active)
 shown = 0
 for _, bt in ipairs(hub.toolButtons) do if bt:IsShown() then shown = shown + 1 end end
 check("cooldowns : pas de boutons déplier / replier", shown == 0)

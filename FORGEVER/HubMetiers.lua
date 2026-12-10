@@ -9,9 +9,17 @@ ns.DeferModule("any", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
-local LEFT_W, MID_X, MID_W = 168, 180, 322
-local RIGHT_X = MID_X + MID_W + 18
-local RIGHT_W = BODY_W - RIGHT_X - 10
+-- Largeurs : la page de la guilde prend toute la fenêtre, celle de « Mon personnage » est à droite du menu. Chaque côté
+-- a son cadre (hub.craftViews), construit avec les siennes.
+local LEFT_W, MID_X, MID_W, RIGHT_X, RIGHT_W -- métiers, recettes, recette choisie
+local CRAFT_W, MAT_X, MAT_W                  -- liste de courses : fabrications, composants
+local function setWidths(guild)
+  if guild then LEFT_W, MID_X, MID_W, CRAFT_W = 184, 198, 396, 530 else LEFT_W, MID_X, MID_W, CRAFT_W = 168, 180, 322, 424 end
+  RIGHT_X = MID_X + MID_W + 18
+  RIGHT_W = BODY_W - RIGHT_X - 10
+  MAT_X = CRAFT_W + 18
+  MAT_W = BODY_W - MAT_X
+end
 local VIEW_H = 546                    -- hauteur sous la barre d'onglets
 local ROW, ROWS_TOP, ROWS_N = 40, -38, 12
 local KNOWN_RGB, GUILD_RGB, MISS_RGB = { 0.3, 1, 0.4 }, { 0.36, 0.85, 0.45 }, { 1, 0.42, 0.38 }
@@ -898,8 +906,6 @@ end
 -- Liste de courses
 ---------------------------------------------------------------------------
 local LIST_N, LIST_ROW = 11, 44
-local CRAFT_W, MAT_X = 424, 442
-local MAT_W = BODY_W - MAT_X
 
 local function craftRow(l, i)
   local r = CreateFrame("Button", nil, l)
@@ -1130,27 +1136,28 @@ local function buildView()
 end
 
 local function view(parts)
-  hub.craftView = hub.craftView or buildView()
+  local k = side()
+  setWidths(k == "guild")
+  hub.craftViews[k] = hub.craftViews[k] or buildView()
+  hub.craftView = hub.craftViews[k]
   local v = hub.craftView
   for _, k in ipairs({ "left", "mid", "right", "list" }) do if parts[k] then v[k]:Show() else v[k]:Hide() end end
   v:Show()
   return v
 end
 
--- Onglets de la page (barre du haut). Renvoie le nombre de boutons posés
-local TABS = {
-  perso = { { "book", "Recettes" }, { "fav", "Favoris" }, { "learn", "À apprendre" }, { "cost", "Coûts de fabrication" }, { "cd", "Recharges" }, { "list", "Liste de courses" } },
-  guild = { { "book", "Recettes" }, { "fav", "Favoris" }, { "who", "Artisans" }, { "list", "Liste de courses" } },
-}
+-- Onglets de la page (barre du haut). Renvoie le nombre de boutons posés. Côté guilde : ce sont les onglets de
+-- l'entrée « Métiers » du menu (GUILD_NAV, Hub.lua)
+local TABS = { { "book", "Recettes" }, { "fav", "Favoris" }, { "learn", "À apprendre" }, { "cost", "Coûts de fabrication" }, { "cd", "Recharges" }, { "list", "Liste de courses" } }
 function ns:CraftTabs(cur)
+  if side() == "guild" then return 0 end
   local n = #self:CraftList()
-  local tabs = TABS[side()]
-  for i, t in ipairs(tabs) do
+  for i, t in ipairs(TABS) do
     toolButton(i, t[2] .. ((t[1] == "list" and n > 0) and (" (" .. n .. ")") or ""), 90, function()
       setTab(t[1]); setQuery(""); resetScroll(); again()
     end, cur == t[1])
   end
-  return #tabs
+  return #TABS
 end
 
 -- Métiers à gauche d'une page en liste (« À apprendre », « Coûts de fabrication ») : la liste commence à leur droite
@@ -1161,8 +1168,10 @@ function ns:CraftSideNav(line, onPick)
 end
 
 -- Titre de la page : l'icône du métier à gauche de son nom ; icône fausse : titre à sa place habituelle
+-- (côté guilde, les onglets sont à la place du titre : le métier est nommé au début du sous-titre)
 function ns._CraftTitle(tex)
   local t = hub.lineIcon
+  if side() == "guild" then if t then t:Hide() end return end
   if not t then
     if not tex then return end
     t = icon(hub.body, 46); t:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, 1); hub.lineIcon = t
@@ -1226,7 +1235,7 @@ function ns:ShowCraftBook(tab)
   -- Sous-titre : métier, niveau, nombre de recettes
   local d = st.data
   local name = line == 0 and "Tous les métiers" or ns.RecipeLineLabel(line)
-  local rank
+  local rank, head = nil, ""
   for _, p in ipairs(self:MyProfessions()) do if p.skillLine == line then rank = p.rank .. "/" .. p.max end end
   if not fav then
     local tex = "Interface\\Icons\\INV_Misc_Book_09"
@@ -1235,11 +1244,12 @@ function ns:ShowCraftBook(tab)
     for _, x in ipairs(FILTERS) do if x[1] == f then label = x[2] end end
     hub.pageTitle:SetText(name .. " · " .. label)
     ns._CraftTitle(tex)
+    if side() == "guild" then head = "|T" .. tex .. ":14:14:0:0:64:64:5:59:5:59|t " .. name .. " · " .. label .. " · " end
   end
   if fav then hub.pageSub:SetText("Tes recettes favorites : clic sur l'étoile d'une recette pour l'ajouter ou la retirer.")
   elseif d.wide then hub.pageSub:SetText("Rien en " .. name .. " : résultats dans tous les métiers.")
   else
-    hub.pageSub:SetText((rank and ("Compétence " .. rank .. " · ") or (side() == "perso" and line ~= 0 and "Pas appris sur ce personnage · " or "")) .. d.total .. " recettes"
+    hub.pageSub:SetText(head .. (rank and ("Compétence " .. rank .. " · ") or (side() == "perso" and line ~= 0 and "Pas appris sur ce personnage · " or "")) .. d.total .. " recettes"
       .. (side() == "perso" and d.known > 0 and (" · " .. d.known .. " connues") or "") .. (d.guild > 0 and (" · " .. d.guild .. " connues dans la guilde") or ""))
   end
   -- Rien à montrer : dire pourquoi

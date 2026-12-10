@@ -69,8 +69,10 @@ alts:GetScript("OnClick")(alts)
 check("clic sur « Rerolls » : cochée", ns.db.gShowAlts == true and btnEnd("Rerolls").text:GetText():find("CheckBox%-Check") ~= nil)
 btnEnd("Rerolls"):GetScript("OnClick")(btnEnd("Rerolls"))
 local sort = btn("Trier par : iLvl")
-local p = sort and rawget(sort, "_lastPoint")
-check("tri tout à droite de la barre", sort ~= nil and (p ~= nil and p[1] == "RIGHT"))
+local last
+for _, b in ipairs(hub.toolButtons) do if b:IsShown() then last = b end end
+local p = rawget(hub.toolbar, "_lastPoint")
+check("tri tout à droite de la barre, elle-même à droite de la page", sort ~= nil and last == sort and p ~= nil and p[1] == "TOPRIGHT")
 local b = btn("En ligne")
 b:GetScript("OnClick")(b)
 check("clic sur « En ligne » : choix gardé, bouton actif", ns.db.gHideOffline == true and btn("En ligne").active and not btn("Tous").active)

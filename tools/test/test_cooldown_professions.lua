@@ -35,7 +35,7 @@ check("Orizine Taal : transmutation", got["Orizine Taal:tr"] ~= nil)
 check("Orizine Morka : plus de tamis « prêt » ni de transmutation ou d'étoffe", not got["Orizine Morka:salt"] and not got["Orizine Morka:tr"] and not got["Orizine Morka:moon"])
 check("métiers inconnus : la ligne reste", got["Gondar Jin:salt"] ~= nil)
 ns:ShowHub("g:cds")
-local cdb = WFOHubFrame.navButtons["g:cds"]
+local cdb = WFOHubFrame.navButtons["g:crafts"]
 check("pastille : seul le tamis de Gondar Jin est prêt", cdb and cdb.badge.text:GetText() == "1")
 ns.GuildMembers = realMembers
 

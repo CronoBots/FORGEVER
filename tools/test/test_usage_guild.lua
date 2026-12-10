@@ -14,8 +14,7 @@ local keys = {}
 for k in pairs(WFOHubFrame.navButtons) do keys[#keys + 1] = k end
 table.sort(keys)
 print("menu :", table.concat(keys, " "))
-assert(WFOHubFrame.navButtons["g:tasks"] and WFOHubFrame.navButtons["g:cds"] and not WFOHubFrame.navButtons.upgrades, "menu de guilde")
-print("lignes du menu : ", WFOHubFrame.navButtons["g:members"]:GetHeight())
+assert(WFOHubFrame.navGuild and table.concat(keys, " ") == "g:bank g:crafts g:events g:members g:overview settings", "menu de guilde")
 ns:ShowHub("g:cds"); assert(WFOHubFrame.gCraftView == "cd", "Recharges")
 ns:ShowHub("settings"); assert(WFOHubFrame.page == "settings", "réglages")
 -- Fonctions de la partie qui ne tourne pas : remplacées par des fonctions vides

@@ -1,6 +1,6 @@
 -- FORGEVER — Quadrillage d'une banque : la banque de guilde (Guilde › Banque de guilde) et la banque de tes
--- personnages (Sacs et banque). Cases comme dans le jeu, onglets sur le côté, derniers mouvements en dessous ; et la
--- liste onglet par onglet. Utilisé par les deux parties de l'addon (chacune peut être désactivée).
+-- personnages (Sacs et banque). Cases comme dans le jeu, onglets sur le côté, derniers mouvements en dessous (à droite
+-- du côté de la guilde, dont la page est plus large) ; et la liste onglet par onglet. Utilisé par les deux parties de l'addon (chacune peut être désactivée).
 -- Pages de la fenêtre principale ; elles utilisent les outils de la fenêtre (Hub.lua) par son environnement partagé.
 local _, ns = ...
 if not ns.HubEnv then return end
@@ -11,6 +11,7 @@ if setfenv then setfenv(1, ns.HubEnv) end
 local BAG_ICON = "Interface\\Icons\\INV_Misc_Bag_10_Blue"
 local GB_CELL, GB_VGAP, GB_SUB, GB_GROUP, GB_TOP, GB_TAB = 40, 5, 6, 12, 30, 34
 local GB_W = 7 * (2 * GB_CELL + GB_SUB) + 6 * GB_GROUP
+local GB_BIG, GB_RECENT = 44, 13 -- côté guilde : cases plus grandes, derniers mouvements montrés
 -- Case (1 à 98) → colonne (1 à 7), côté (0 : gauche, 1 : droite) et ligne (0 à 6)
 local function bankCellPos(slot)
   local g = math.ceil(slot / 14)
@@ -202,9 +203,12 @@ function bankTypeRows(layout, q, list)
   return list
 end
 
-local function buildBankGrid()
+local function buildBankGrid(wide)
+  local GB_CELL = wide and GB_BIG or GB_CELL
+  local GB_W = 7 * (2 * GB_CELL + GB_SUB) + 6 * GB_GROUP
   local f = CreateFrame("Frame", nil, hub.body)
-  f:SetPoint("TOPLEFT", 0, LIST_TOP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -16, 0)
+  f.wide, f.side = wide, false
+  f:SetPoint("TOPLEFT", 0, LIST_TOP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", wide and 0 or -16, 0)
   f.title = text(f, "GameFontNormal", 14, "bold"); f.title:SetPoint("TOPLEFT", 2, -4); f.title:SetWidth(300); f.title:SetWordWrap(false)
   f.info = text(f, "GameFontHighlightSmall", 11); f.info:SetPoint("TOPRIGHT", f, "TOPLEFT", GB_W, -6); f.info:SetWidth(GB_W - 310)
   f.info:SetJustifyH("RIGHT"); f.info:SetWordWrap(false)
@@ -212,7 +216,7 @@ local function buildBankGrid()
   f.cells, f.tabs = {}, {}
   for s = 1, ns.GBANK_SLOTS or 98 do
     local g, side, row = bankCellPos(s)
-    local c = makeCell(f)
+    local c = makeCell(f); c:SetSize(GB_CELL, GB_CELL)
     c:SetPoint("TOPLEFT", (g - 1) * (2 * GB_CELL + GB_SUB + GB_GROUP) + side * (GB_CELL + GB_SUB), -GB_TOP - row * (GB_CELL + GB_VGAP))
     f.cells[s] = c
   end
@@ -240,6 +244,25 @@ local function buildBankGrid()
     end)
     f.tabs[i] = t
   end
+  -- Côté guilde : les derniers mouvements dans un cadre à droite, deux lignes chacun (tout l'historique : son onglet)
+  if wide then
+    local p = CreateFrame("Frame", nil, f)
+    p:SetPoint("TOPLEFT", GB_W + 12 + GB_TAB + 18, 0); p:SetPoint("BOTTOMRIGHT", 0, 0)
+    p.box = box(p, "BACKGROUND", 8)
+    f.side = p
+    f.recentTitle = text(p, "GameFontNormal", 13, "bold"); f.recentTitle:SetPoint("TOPLEFT", 12, -10); f.recentTitle:SetPoint("RIGHT", -12, 0)
+    f.recentTitle:SetWordWrap(false)
+    f.recent = {}
+    for i = 1, GB_RECENT do
+      local l = text(p, "GameFontHighlightSmall", 12); l:SetPoint("TOPLEFT", 12, -36 - (i - 1) * 39); l:SetPoint("RIGHT", -12, 0)
+      l:SetWordWrap(false)
+      l.sub = text(p, "GameFontHighlightSmall", 11); l.sub:SetPoint("TOPLEFT", l, "BOTTOMLEFT", 0, -3); l.sub:SetPoint("RIGHT", p, "RIGHT", -12, 0)
+      l.sub:SetWordWrap(false)
+      f.recent[i] = l
+    end
+    f.more = false
+    return f
+  end
   -- Sous le quadrillage : les derniers mouvements (journal du jeu) et un accès à tout l'historique
   local y = GB_TOP + 7 * (GB_CELL + GB_VGAP) + 10
   f.recentTitle = text(f, "GameFontNormal", 13, "bold"); f.recentTitle:SetPoint("TOPLEFT", 2, -y)
@@ -248,6 +271,7 @@ local function buildBankGrid()
   for i = 1, 4 do
     local l = text(f, "GameFontHighlightSmall", 12); l:SetPoint("TOPLEFT", 2, -y - 4 - i * 19)
     l:SetWidth(GB_W - 4); l:SetWordWrap(false)
+    l.sub = false -- (une seule ligne par mouvement)
     f.recent[i] = l
   end
   f.more = flatButton(f, "Tout l'historique ›", 140, 24, function()
@@ -259,14 +283,17 @@ local function buildBankGrid()
 end
 
 -- Une opération du journal en une ligne : « Aujourd'hui vers 15 h · Drakotan · Dépôt · Potion ×5 » (sans le nom pour
--- ta propre banque)
-local function logLine(e, noWho)
+-- ta propre banque) ; two : en deux lignes, l'objet puis qui et quand
+local function logLine(e, noWho, two)
   local day = date("%d/%m/%Y", e.t or 0)
   local when = (day == date("%d/%m/%Y") and "Aujourd'hui") or (day == date("%d/%m/%Y", time() - 86400) and "Hier")
     or date("%d/%m", e.t or 0)
   local dep = e.kind == "deposit" or e.kind == "depositSummary"
   local what = e.money and ns.MoneyText(e.money) or ((e.item and (itemName(e.item) or ("objet " .. e.item)) or "?") .. " ×" .. (e.qty or 1))
   local col = (e.kind == "move") and "|cffbfbfbf" or (dep and "|cff4dff66" or "|cffff7373")
+  if two then
+    return what, col .. (ns.GBANK_KINDS[e.kind] or e.kind or "?") .. "|r  ·  " .. ns.ShortName(e.who or "?") .. "  ·  " .. when .. " vers " .. date("%H", e.t or 0) .. " h"
+  end
   return "|cff9a9a9a" .. when .. " vers " .. date("%H", e.t or 0) .. " h|r  ·  " .. (noWho and "" or (ns.ShortName(e.who or "?") .. "  ·  "))
     .. col .. (ns.GBANK_KINDS[e.kind] or e.kind or "?") .. "|r  ·  " .. what
 end
@@ -277,7 +304,10 @@ end
 -- log et logEmpty (derniers mouvements), noLog (pas de bloc « Derniers mouvements » : banque d'un personnage),
 -- noWho, onMore (« Tout l'historique »), refresh (objets reçus du jeu)
 function showItemGrid(c, q, src)
-  if not hub.bankGrid then hub.bankGrid = buildBankGrid() end
+  -- (un quadrillage par côté : celui de la guilde est plus grand)
+  local wide = hub.side == "guild"
+  hub.bankGrids[wide] = hub.bankGrids[wide] or buildBankGrid(wide)
+  hub.bankGrid = hub.bankGrids[wide]
   hub.bankGridSrc = src
   local f, s, a = hub.bankGrid, skin(), accent()
   for _, r in ipairs(hub.rows) do r:Hide() end
@@ -342,13 +372,20 @@ function showItemGrid(c, q, src)
   f.recentTitle:SetText(src.noLog and "" or "Derniers mouvements"); f.recentTitle:SetTextColor(rgb(a))
   for i, l in ipairs(f.recent) do
     local e = not src.noLog and log[#log - i + 1]
-    if e then l:SetText(logLine(e, src.noWho)); l:SetTextColor(rgb(s.text or { 1, 1, 1 }))
+    if l.sub then l.sub:SetText(""); l.sub:SetTextColor(rgb(s.muted)) end
+    l:SetWordWrap(false)
+    if e and f.wide then
+      local what, who = logLine(e, false, true)
+      l:SetText(what); l.sub:SetText(who); l:SetTextColor(rgb(s.text))
+    elseif e then l:SetText(logLine(e, src.noWho)); l:SetTextColor(rgb(s.text or { 1, 1, 1 }))
     elseif i == 1 and not src.noLog then
+      l:SetWordWrap(f.wide and true or false)
       l:SetText(src.logEmpty or "")
       l:SetTextColor(rgb(s.muted))
     else l:SetText("") end
   end
-  f.more:SetShown(not src.noLog and #log > 0)
+  if f.more then f.more:SetShown(not src.noLog and #log > 0) end
+  if f.side then f.side.box:SetColors(s.panel, s.border) end
   local sb = hub.searchBox
   if sb and sb.count then
     sb.count:SetText(q ~= "" and (hits == 0 and "aucun résultat" or (hits .. " résultat" .. (hits > 1 and "s" or ""))) or "")

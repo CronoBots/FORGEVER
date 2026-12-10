@@ -33,7 +33,7 @@ check("sous le nom : ton personnage et ton rang, sans répéter la guilde", hub.
 check("titre de la page : l'onglet actif (Membres)", hub.pageTitle:GetText() == "Membres")
 hub.gtab = "bank"
 ns:ShowHub("guild")
-check("titre de la page : Banque de guilde", hub.pageTitle:GetText() == "Banque de guilde")
+check("titre de la page : Banque", hub.pageTitle:GetText() == "Banque")
 hub.gtab, hub.gCraftView = "crafts", "cd"
 ns:ShowHub("guild")
 check("titre de la page : Cooldown (vue des métiers)", hub.pageTitle:GetText() == "Cooldown")

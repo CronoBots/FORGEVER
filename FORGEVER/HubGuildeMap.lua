@@ -19,8 +19,8 @@ local PAD, FEATHER, SLICES = 0.01, 0.08, 6
 -- aussi, sinon on lit deux fois son nom (Royaumes de l'Est : nom du monde à l'ouest de la côte, décalé de celui de
 -- la carte du continent ; constaté en jeu le 09/12/2026). En part de la carte du monde : gauche, droite, haut, bas.
 local EXTEND = { [1415] = { 0.09, 0, 0, 0 } }
--- Place gagnée en haut : pas de boutons d'onglets sur cette page
-local MAP_UP = 40
+-- Liste des membres en ligne à droite de la carte : largeur, écart, hauteur d'une ligne, lignes visibles
+local SIDE_W, SIDE_GAP, SIDE_ROW, SIDE_N = 236, 18, 34, 15
 
 -- Fiche d'un membre (comme depuis les autres onglets) : « ← Retour » ramène à la carte
 local openSheet = ns._GuildOpenSheet
@@ -38,7 +38,62 @@ local function buildMap()
   f.pins:SetFrameLevel((f.view:GetFrameLevel() or 0) + 5)
   f.empty = text(f.pins, "GameFontHighlight", 13); f.empty:SetPoint("CENTER"); f.empty:SetTextColor(0.85, 0.85, 0.9)
   f.tileKey, f.vw, f.vh = false, 0, 0
+  -- À droite : qui est en ligne et dans quelle zone. Survol : son point est entouré sur la carte ; clic : sa fiche
+  f.halo = f.pins:CreateTexture(nil, "BACKGROUND"); f.halo:SetTexture(MEDIA .. "circle"); f.halo:SetSize(30, 30); f.halo:Hide()
+  local l = CreateFrame("Frame", nil, f); l:SetSize(SIDE_W, 10)
+  l:SetPoint("TOPRIGHT", 0, 0); l:SetPoint("BOTTOMRIGHT", 0, 0)
+  l.box = box(l, "BACKGROUND", 8)
+  l.head = text(l, "GameFontNormal", 13, "bold"); l.head:SetPoint("TOPLEFT", 12, -10)
+  l.count = text(l, "GameFontHighlightSmall", 11, "medium"); l.count:SetPoint("TOPRIGHT", -12, -12)
+  l.rows, l.off, l.data, l.dots = {}, 0, {}, {}
+  l:EnableMouseWheel(true)
+  l:SetScript("OnMouseWheel", function(self, d) self.off = self.off - d * 2; ns._GuildMapList(f) end)
+  f.list = l
   return f
+end
+
+-- Une ligne de la liste : emblème de classe, nom, zone
+local function listRow(f, i)
+  local l = f.list
+  local r = CreateFrame("Button", nil, l)
+  r:SetHeight(SIDE_ROW - 2); r:SetPoint("TOPLEFT", 6, -34 - (i - 1) * SIDE_ROW); r:SetPoint("RIGHT", -6, 0)
+  r.hl = roundRect(r, "BACKGROUND", 2, 6); r.hl:SetShown(false)
+  r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(22, 22); r.icon:SetPoint("LEFT", 6, 0); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  r.name = text(r, "GameFontHighlight", 12, "medium"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 2); r.name:SetPoint("RIGHT", -6, 0); r.name:SetWordWrap(false)
+  r.zone = text(r, "GameFontHighlightSmall", 11); r.zone:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, -2); r.zone:SetPoint("RIGHT", -6, 0); r.zone:SetWordWrap(false)
+  r.m = false
+  r:SetScript("OnEnter", function(self)
+    self.hl:SetColor(rgb(skin().hover)); self.hl:SetShown(true)
+    local d = self.m and l.dots[self.m.name]
+    if d then
+      f.halo:ClearAllPoints(); f.halo:SetPoint("CENTER", d, "CENTER")
+      local a = accent(); f.halo:SetVertexColor(a[1], a[2], a[3], 0.75); f.halo:Show()
+    end
+  end)
+  r:SetScript("OnLeave", function(self) self.hl:SetShown(false); f.halo:Hide() end)
+  r:SetScript("OnClick", function(self) if self.m then openSheet(self.m.name) end end)
+  l.rows[i] = r
+  return r
+end
+-- Liste des connectés, toi d'abord ; ceux que la carte ne sait pas placer sont à la fin, estompés
+ns._GuildMapList = function(f)
+  local l, s = f.list, skin()
+  l.box:SetColors(s.panel, s.border)
+  l.head:SetText("En ligne"); l.head:SetTextColor(rgb(accent()))
+  l.count:SetText(tostring(#l.data)); l.count:SetTextColor(rgb(s.muted))
+  l.off = math.max(0, math.min(l.off, #l.data - SIDE_N))
+  for i = 1, SIDE_N do
+    local m, r = l.data[l.off + i], l.rows[i]
+    if m then
+      r = r or listRow(f, i)
+      r.m = m
+      r.icon:SetTexture(classIcon(m.class))
+      r.name:SetText(ns.ShortName(m.name)); r.name:SetTextColor(ns.GuildMapClassRGB(m.class))
+      r.zone:SetText(ns.isStr(m.zone) and m.zone ~= "" and m.zone or "Zone inconnue"); r.zone:SetTextColor(rgb(s.muted))
+      r:SetAlpha(m.x and 1 or 0.6)
+      r:Show()
+    elseif r then r.m = false; r:Hide() end
+  end
 end
 
 -- Dessin d'une carte du jeu : taille de la couche, des tuiles, et les tuiles
@@ -149,15 +204,18 @@ local function drawContinent(f, cont, world, n)
   return n
 end
 
--- Fond de la carte, à la plus grande taille qui tient dans la page (rien dessous) ; sur le monde, les continents
+-- Fond de la carte, à la plus grande taille qui tient dans la page, à gauche de la liste ; sur le monde, les continents
 -- détaillés par-dessus
 local function drawTiles(f, mapID)
   local W = f:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W - 2 end
-  local H = f:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 480 + MAP_UP end
+  W = W - SIDE_W - SIDE_GAP
+  local H = f:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 540 end
   local A = artOf(mapID)
   local s = math.min(W / A.lw, H / A.lh)
   local vw, vh = math.floor(A.lw * s), math.floor(A.lh * s)
-  f.view:ClearAllPoints(); f.view:SetSize(vw, vh); f.view:SetPoint("TOP", f, "TOP", 0, 0)
+  f.view:ClearAllPoints(); f.view:SetSize(vw, vh); f.view:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  -- (la liste prend la place qui reste)
+  f.list:SetWidth(math.max(SIDE_W, W + SIDE_W - vw))
   f.vw, f.vh = vw, vh
   local idx = ns:GuildMapIndex()
   local key = mapID .. ":" .. vw .. "x" .. vh .. ":" .. tostring(idx.ok)
@@ -186,6 +244,7 @@ end
 local function drawDots(f, mapID)
   local on, off = ns:GuildMapMembers(mapID)
   local stack = {}
+  f.list.dots = {}
   for i, m in ipairs(on) do
     local d = f.dots[i]
     if not d then
@@ -195,6 +254,7 @@ local function drawDots(f, mapID)
       f.dots[i] = d
     end
     ns.GuildMapPaint(d, m)
+    f.list.dots[m.name] = d
     local k = math.floor(m.x * 120) .. ":" .. math.floor(m.y * 120)
     local j = stack[k] or 0
     stack[k] = j + 1
@@ -216,7 +276,12 @@ end
 
 -- Points et sous-titre (aussi toutes les 10 s et à chaque position reçue, carte ouverte) ; rien sous la carte
 local function fill(f)
-  local on = drawDots(f, hub.gMapID)
+  local on, off = drawDots(f, hub.gMapID)
+  local data = {}
+  for _, m in ipairs(on) do if m.me then table.insert(data, 1, m) else data[#data + 1] = m end end
+  for _, m in ipairs(off) do data[#data + 1] = m end
+  f.list.data = data
+  ns._GuildMapList(f)
   local others = 0
   for _, m in ipairs(on) do if not m.me then others = others + 1 end end
   f.empty:SetText(others == 0 and "Personne d'autre de la guilde en ligne sur cette carte." or "")
@@ -240,10 +305,8 @@ GUILD_TABS.map = function()
   hub.free:SetText(""); hub.scroll:Hide()
   hub.gmap = hub.gmap or buildMap()
   local f = hub.gmap
-  -- Pas de boutons d'onglets : la carte monte à leur place
   f:ClearAllPoints()
-  f:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP + MAP_UP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -2, 4)
-  hub.toolLine:Hide()
+  f:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, LIST_TOP); f:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
   f:Show()
   -- Liste de guilde du jeu : zones de ceux qui ne partagent pas leur position remises à jour (le jeu limite la fréquence)
   if GetTime() - rosterAsk > 30 then
@@ -255,13 +318,13 @@ GUILD_TABS.map = function()
   local me = ns:GuildMapMyPosition()
   hub.gMapID = idx.world or (me and me.map and ns.GuildMapContinentOf(me.map)) or (idx.conts[1] and idx.conts[1].id) or false
   if not hub.gMapID then
-    f.view:Hide()
+    f.view:Hide(); f.list:Hide()
     f.empty:SetParent(f); f.empty:ClearAllPoints(); f.empty:SetPoint("CENTER")
     f.empty:SetText("La carte du monde n'est pas disponible pour l'instant : ouvre-la une fois dans le jeu (touche M).")
     hub.pageSub:SetText("")
     return {}, "BOARD"
   end
-  f.view:Show(); f.empty:SetParent(f.pins); f.empty:ClearAllPoints(); f.empty:SetPoint("CENTER")
+  f.view:Show(); f.list:Show(); f.empty:SetParent(f.pins); f.empty:ClearAllPoints(); f.empty:SetPoint("CENTER")
   drawTiles(f, hub.gMapID)
   fill(f)
   return {}, "BOARD"

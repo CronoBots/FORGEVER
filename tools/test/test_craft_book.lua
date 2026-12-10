@@ -157,8 +157,10 @@ ns:ShowHub("guild")
 check("rien trouvé : le texte le dit", #rows() == 0 and txt(v.none):find("zzzz", 1, true) ~= nil and not shown(v.right), txt(v.none))
 hub.query = nil
 
--- Page « Mon personnage »
+-- Page « Mon personnage » (son propre cadre : la page de la guilde est plus large)
 ns:ShowHub("profs")
+check("un cadre par côté de la fenêtre", hub.craftView ~= v and not shown(v))
+v = hub.craftView
 check("page Métiers de « Mon personnage » : toutes les recettes", shown(v.mid) and shown(v.rows[12]) and #rows() >= 6, #rows())
 check("« Mon personnage » : nombre de membres aussi", navOf("Enchantement") and txt(navOf("Enchantement").num) == "2")
 ns.db.craftBook.perso.line = 333
@@ -281,7 +283,7 @@ hub.gOpenT = { ["prof:Enchantement"] = true, ["rec:Orizine-Hurlesang:Enchantemen
 local line
 for _, r in ipairs(ns._GuildTabList("crafts")) do if r.spellID == BRACER then line = r end end
 check("artisan : effet et composants de l'enchantement", line and line.sub:find("+9 Agilité", 1, true) and line.sub:find(e.reag[2] .. " × ", 1, true), line and line.sub)
-ns:ShowHub("g:crafts")
+ns:ShowHub("g:crafts"); v = hub.craftView
 line.onClick()
 check("artisan : clic, la recette s'ouvre", hub.page == "guild" and shown(v.mid) and v.right.e == e)
 
@@ -294,7 +296,7 @@ end
 ns:ShowHub("gear")
 check("autre page : la page Métiers est cachée", not shown(v))
 -- Titre de la page : le métier et son icône ; ailleurs, le titre reprend sa place
-ns:ShowHub("profs"); ns:_ShowRecipe(BRACER)
+ns:ShowHub("profs"); ns:_ShowRecipe(BRACER); v = hub.craftView
 check("titre : le métier et ce qui est montré, avec son icône", txt(hub.pageTitle):find("^Enchantement · ") ~= nil and shown(hub.lineIcon), txt(hub.pageTitle))
 ns:ShowHub("gear"); check("autre page : plus d'icône", not shown(hub.lineIcon))
 do
@@ -335,7 +337,7 @@ do
   check("plus de 95 % des recettes disent où les trouver", none < all * 0.05 and #vague < all * 0.04, none .. " " .. #vague)
   check("jamais plus d'une douzaine de lignes", long <= 12, long)
   -- Fiche d'une recette que personne n'a : qui pourrait l'apprendre, puis comment l'obtenir
-  ns:ShowHub("g:crafts"); ns:_ShowRecipe(13536)
+  ns:ShowHub("g:crafts"); v = hub.craftView; ns:_ShowRecipe(13536)
   local d = v.right
   check("personne ne l'a : la fiche le dit et cite qui peut l'apprendre", txt(d.guild.note):find("Personne ne la connaît encore", 1, true) and txt(d.guild.note):find("Orizine (300)", 1, true), txt(d.guild.note))
   local way
@@ -398,7 +400,7 @@ end
 do
   local G = C_TooltipInfo.GetItemByID
   C_TooltipInfo.GetItemByID = function() return { lines = { { leftText = "Nom" }, { leftText = "Tête", rightText = "Mailles" }, { leftText = "Équipé : essai", leftColor = { r = 0, g = 1, b = 0 } } } } end
-  ns:ShowHub("profs"); ns:_ShowRecipe(25124)
+  ns:ShowHub("profs"); v = hub.craftView; ns:_ShowRecipe(25124)
   local t = txt(v.right.effect.body)
   check("description : l'infobulle du jeu, sans le nom", t:find("Tête · Mailles", 1, true) and t:find("|cff00ff00Équipé : essai|r", 1, true) and not t:find("Nom", 1, true), t)
   C_TooltipInfo.GetItemByID = G
