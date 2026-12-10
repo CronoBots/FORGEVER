@@ -422,7 +422,7 @@ function ns:ReadProfessionTrainer()
     local key = trainer.id .. ":" .. total .. ":" .. avail
     if self._lastTrainerMsg ~= key then
       self._lastTrainerMsg = key
-      ns.Print(string.format("Maître lu : %s — %d recette(s) à apprendre maintenant ; la page Métiers est mise à jour.", trainer.name, avail))
+      ns.Print(string.format("Maître lu : %s — %d recette(s) à apprendre maintenant ; la page « À apprendre » est mise à jour.", trainer.name, avail))
     end
   end
   if self.RefreshHub then pcall(self.RefreshHub, self, "profs") end

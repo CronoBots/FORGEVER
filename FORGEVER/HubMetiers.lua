@@ -13,15 +13,16 @@ if setfenv then setfenv(1, ns.HubEnv) end
 -- a son cadre (hub.craftViews), construit avec les siennes.
 local LEFT_W, MID_X, MID_W, RIGHT_X, RIGHT_W -- métiers, recettes, recette choisie
 local CRAFT_W, MAT_X, MAT_W                  -- liste de courses : fabrications, composants
+local VIEW_H, ROWS_N                         -- hauteur de la page, recettes affichées
 local function setWidths(guild)
-  if guild then LEFT_W, MID_X, MID_W, CRAFT_W = 184, 198, 396, 530 else LEFT_W, MID_X, MID_W, CRAFT_W = 168, 180, 322, 424 end
+  if guild then LEFT_W, MID_X, MID_W, CRAFT_W, VIEW_H, ROWS_N = 184, 198, 396, 530, 542, 12
+  else LEFT_W, MID_X, MID_W, CRAFT_W, VIEW_H, ROWS_N = 168, 180, 322, 424, 592, 13 end
   RIGHT_X = MID_X + MID_W + 18
   RIGHT_W = BODY_W - RIGHT_X - 10
   MAT_X = CRAFT_W + 18
   MAT_W = BODY_W - MAT_X
 end
-local VIEW_H = 546                    -- hauteur sous la barre d'onglets
-local ROW, ROWS_TOP, ROWS_N = 40, -38, 12
+local ROW, ROWS_TOP = 40, -38
 local KNOWN_RGB, GUILD_RGB, MISS_RGB = { 0.3, 1, 0.4 }, { 0.36, 0.85, 0.45 }, { 1, 0.42, 0.38 }
 local TIER_RGB = { red = { 0.85, 0.25, 0.2 }, orange = { 1, 0.5, 0.2 }, yellow = { 1, 0.86, 0.1 }, green = { 0.25, 0.75, 0.25 }, grey = { 0.45, 0.45, 0.45 } }
 
@@ -49,7 +50,7 @@ local function setQuery(q)
   if side() == "guild" then hub.query = q else hub.cbQuery = q end
 end
 local function again() ns:ShowHub(pageName()) end
--- Onglet de la page : « book », « fav », « list » (liste de courses), puis selon le côté « learn », « cost », « cd » ou « who »
+-- Vue de la page : « book », « fav », « list » (liste de courses), puis selon le côté « learn », « cost » ou « who »
 local GUILD_TAB = { book = "list", list = "shop" }
 local function setTab(k)
   if side() == "guild" then hub.gtab, hub.gCraftView, hub.gRecipes = "crafts", GUILD_TAB[k] or k, false
@@ -350,17 +351,18 @@ local function drawNav(v, line, onPick, onlyMine)
   for _, p in ipairs(ns:MyProfessions()) do ranks[p.skillLine] = p end
   local workers = IsInGuild and IsInGuild() and ns:ProfessionMembers() or {}
   local n, y = 0, 0
-  local function add(l, name, tex, p, tipText)
+  local function add(l, name, tex, p, tipText, num)
     n = n + 1
     local b = navButton(v, n)
-    local who = l ~= 0 and workers[ns.RecipeLineName(l)] or nil
+    local who = l > 0 and workers[ns.RecipeLineName(l)] or nil
     local h = p and 38 or 30
     b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, -y); b:SetHeight(h); y = y + h + 2
     b.icon:SetTexture(tex); b.name:SetText(name)
-    b.num:SetText(who and tostring(#who) or "")
-    if who then b.count:SetWidth(#who > 99 and 32 or 24); b.count:Show() else b.count:Hide() end
+    if who then num = #who end
+    b.num:SetText(num and tostring(num) or "")
+    if num then b.count:SetWidth(num > 99 and 32 or 24); b.count:Show() else b.count:Hide() end
     b.name:ClearAllPoints(); b.name:SetPoint("LEFT", b.icon, "RIGHT", 8, p and 7 or 0)
-    if who then b.name:SetPoint("RIGHT", b.count, "LEFT", -4, p and 7 or 0) else b.name:SetPoint("RIGHT", b, "RIGHT", -6, p and 7 or 0) end
+    if num then b.name:SetPoint("RIGHT", b.count, "LEFT", -4, p and 7 or 0) else b.name:SetPoint("RIGHT", b, "RIGHT", -6, p and 7 or 0) end
     b.sub:ClearAllPoints(); b.sub:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -2); b.sub:SetText(p and (p.rank .. " / " .. p.max) or "")
     local t = {}
     if tipText then t[1] = tipText end
@@ -370,12 +372,17 @@ local function drawNav(v, line, onPick, onlyMine)
         if i > 12 then t[#t + 1] = "et " .. (#who - 12) .. " de plus" break end
         t[#t + 1] = ns.ShortName(m.name) .. (m.rank > 0 and (" · " .. m.rank) or "")
       end
-    elseif l ~= 0 and IsInGuild and IsInGuild() then t[#t + 1] = "Aucun membre connu avec ce métier" end
+    elseif l > 0 and IsInGuild and IsInGuild() then t[#t + 1] = "Aucun membre connu avec ce métier" end
     b.on, b.hover, b.tip = line == l, false, #t > 0 and t or false
     b:SetScript("OnClick", function() onPick(l) end)
     b:Restyle(); b:Show()
   end
-  if not onlyMine then add(0, "Tous", "Interface\\Icons\\INV_Misc_Book_09", nil, "Les recettes de tous les métiers") end
+  if not onlyMine then
+    add(0, "Tous", "Interface\\Icons\\INV_Misc_Book_09", nil, "Les recettes de tous les métiers")
+    local n = 0
+    for _ in pairs(ns.db.favRecipes or {}) do n = n + 1 end
+    add(-1, "Favoris", "Interface\\Icons\\Spell_Holy_HolyBolt", nil, "Tes recettes favorites : clic sur l'étoile d'une recette pour l'ajouter", n)
+  end
   if not guild then
     for _, l in ipairs(ns.RECIPE_LINES) do
       local p = ranks[l[1]]
@@ -495,7 +502,7 @@ drawRows = function(v)
       if x.divider then r.head:SetText("  " .. x.divider .. "  |cff8a8a8a" .. x.n .. "|r"); r.head:SetTextColor(rgb(s.text)); r.head:Show()
       elseif isHead then
         -- (les catégories des recettes pas encore connues sont en gris, comme dans le jeu)
-        r.head:SetText((x.shut and "▸  " or "▾  ") .. x.header .. "  |cff8a8a8a" .. x.n .. "|r")
+        r.head:SetText((x.shut and "|TInterface\\Buttons\\UI-PlusButton-Up:16:16|t  " or "|TInterface\\Buttons\\UI-MinusButton-Up:16:16|t  ") .. x.header .. "  |cff8a8a8a" .. x.n .. "|r")
         r.head:SetTextColor(rgb(x.known and accent() or s.muted)); r.head:Show()
       else
         r.head:Hide()
@@ -1009,7 +1016,7 @@ local function drawList(v)
   l.hCraft:SetTextColor(rgb(a)); l.hMat:SetTextColor(rgb(a)); l.empty:SetTextColor(rgb(s.text)); l.sum:SetTextColor(rgb(s.text))
   if not has then
     l.sum:SetText("Ta liste de courses est vide.")
-    l.empty:SetText("Choisis une recette dans l'onglet « Recettes », règle la quantité et clique sur « + Liste de courses » (ou clic droit sur une recette).\n\nTu verras ici le total des composants pour toutes tes fabrications, ce que tu as déjà et ce qu'il te manque. Tu peux ensuite envoyer la liste à ta guilde.")
+    l.empty:SetText("Choisis une recette dans « Recettes », règle la quantité et clique sur « + Liste de courses » (ou clic droit sur une recette).\n\nTu verras ici le total des composants pour toutes tes fabrications, ce que tu as déjà et ce qu'il te manque. Tu peux ensuite envoyer la liste à ta guilde.")
     l.empty:Show()
   else
     l.empty:Hide()
@@ -1106,14 +1113,12 @@ local function buildView()
     C_Timer.After(0.18, function() if sb.typed == tok and v.mid:IsShown() then go(q) end end)
   end)
   v.search = sb
-  v.filter = makeButton(v.mid, "Filtrer…", 88, 28, function(self)
+  v.filter = makeButton(v.mid, "Filtrer ▾", 88, 28, function(self)
     local s = saved()
-    local entries = {}
-    for _, f in ipairs(FILTERS) do entries[#entries + 1] = { f[1], (filterOf() == f[1] and "|cffffd100" or "") .. f[2] .. (filterOf() == f[1] and "|r" or "") } end
-    for _, f in ipairs(SORTS) do
-      local on = (s.sort or "cat") == f[1]
-      entries[#entries + 1] = { "sort:" .. f[1], (on and "|cffffd100" or "|cffb0b0b0") .. "Trier : " .. f[2] .. "|r" }
-    end
+    local entries = { { header = "Afficher" } }
+    for _, f in ipairs(FILTERS) do entries[#entries + 1] = { f[1], f[2], on = filterOf() == f[1] } end
+    entries[#entries + 1] = { header = "Trier" }
+    for _, f in ipairs(SORTS) do entries[#entries + 1] = { "sort:" .. f[1], f[2], on = (s.sort or "cat") == f[1] } end
     ns._OpenChoiceMenu(self, entries, function(k)
       local so = k:match("^sort:(.+)$")
       if so then s.sort = so else s.filter = k end
@@ -1147,20 +1152,6 @@ local function view(parts)
   return v
 end
 
--- Onglets de la page (barre du haut). Renvoie le nombre de boutons posés. Côté guilde : ce sont les onglets de
--- l'entrée « Métiers » du menu (GUILD_NAV, Hub.lua)
-local TABS = { { "book", "Recettes" }, { "fav", "Favoris" }, { "learn", "À apprendre" }, { "cost", "Coûts de fabrication" }, { "cd", "Recharges" }, { "list", "Liste de courses" } }
-function ns:CraftTabs(cur)
-  if side() == "guild" then return 0 end
-  local n = #self:CraftList()
-  for i, t in ipairs(TABS) do
-    toolButton(i, t[2] .. ((t[1] == "list" and n > 0) and (" (" .. n .. ")") or ""), 90, function()
-      setTab(t[1]); setQuery(""); resetScroll(); again()
-    end, cur == t[1])
-  end
-  return #TABS
-end
-
 -- Métiers à gauche d'une page en liste (« À apprendre », « Coûts de fabrication ») : la liste commence à leur droite
 function ns:CraftSideNav(line, onPick)
   local v = view({ left = true })
@@ -1168,27 +1159,29 @@ function ns:CraftSideNav(line, onPick)
   hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", MID_X, LIST_TOP)
 end
 
--- Titre de la page : l'icône du métier à gauche de son nom ; icône fausse : titre à sa place habituelle
--- (côté guilde, les onglets sont à la place du titre : le métier est nommé au début du sous-titre)
+-- Titre de la page : l'icône du métier à gauche de son nom (côté guilde, sur la seule ligne du titre) ; sans icône,
+-- le titre à sa place habituelle
 function ns._CraftTitle(tex)
+  local guild = side() == "guild"
   local t = hub.lineIcon
-  if side() == "guild" then if t then t:Hide() end return end
   if not t then
     if not tex then return end
-    t = icon(hub.body, 46); t:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, 1); hub.lineIcon = t
+    t = icon(hub.body, 46); hub.lineIcon = t
   end
-  local x = tex and 58 or 0
+  local size = guild and 28 or 46
+  t:SetSize(size, size); t:ClearAllPoints(); t:SetPoint("TOPLEFT", hub.body, "TOPLEFT", guild and 2 or 0, guild and -1 or 0)
   if tex then t:SetTexture(tex); t:Show() else t:Hide() end
-  hub.pageTitle:ClearAllPoints(); hub.pageTitle:SetPoint("TOPLEFT", x, 0)
-  hub.pageSub:ClearAllPoints(); hub.pageSub:SetPoint("TOPLEFT", x, -31); hub.pageSub:SetPoint("RIGHT", hub.body, "RIGHT", 0, 0)
+  hub.titleX = tex and (guild and 38 or 58) or 0
+  if guild then return end -- (le sous-titre est déjà au-dessus des recettes)
+  hub.pageSub:ClearAllPoints(); hub.pageSub:SetPoint("TOPLEFT", hub.titleX, -33); hub.pageSub:SetPoint("RIGHT", hub.body, "RIGHT", 0, 0)
 end
 -- tab : « book » (recettes), « fav » (favoris) ou « list » (liste de courses)
 function ns:ShowCraftBook(tab)
   for _, r in ipairs(hub.rows) do r:Hide() end
   hub.free:SetText("")
   hub.scroll:Hide()
-  self:CraftTabs(tab)
   if tab == "list" then
+    if side() ~= "guild" then hub.pageTitle:SetText("Liste de courses") end
     drawList(view({ list = true }))
     hub.pageSub:SetText("Ajoute des fabrications : l'addon additionne les composants et te dit ce qu'il manque.")
     return
@@ -1197,10 +1190,11 @@ function ns:ShowCraftBook(tab)
   local st, s = LIVE[side()], saved()
   local line, q, fav = currentLine(), query(), tab == "fav"
   drawNav(v, fav and -1 or line, function(l)
-    s.line, st.off, st.sel = l, 0, nil
+    if l >= 0 then s.line = l end
+    st.off, st.sel = 0, nil
     v.right.scroll = 0
     setQuery("")
-    setTab("book")
+    setTab(l < 0 and "fav" or "book")
     again()
   end)
   local f, sort = filterOf(), s.sort or "cat"
@@ -1236,7 +1230,7 @@ function ns:ShowCraftBook(tab)
   -- Sous-titre : métier, niveau, nombre de recettes
   local d = st.data
   local name = line == 0 and "Tous les métiers" or ns.RecipeLineLabel(line)
-  local rank, head = nil, ""
+  local rank
   for _, p in ipairs(self:MyProfessions()) do if p.skillLine == line then rank = p.rank .. "/" .. p.max end end
   if not fav then
     local tex = "Interface\\Icons\\INV_Misc_Book_09"
@@ -1245,12 +1239,13 @@ function ns:ShowCraftBook(tab)
     for _, x in ipairs(FILTERS) do if x[1] == f then label = x[2] end end
     hub.pageTitle:SetText(name .. " · " .. label)
     ns._CraftTitle(tex)
-    if side() == "guild" then head = "|T" .. tex .. ":14:14:0:0:64:64:5:59:5:59|t " .. name .. " · " .. label .. " · " end
   end
-  if fav then hub.pageSub:SetText("Tes recettes favorites : clic sur l'étoile d'une recette pour l'ajouter ou la retirer.")
+  if fav then
+    hub.pageTitle:SetText("Recettes favorites"); ns._CraftTitle("Interface\\Icons\\Spell_Holy_HolyBolt")
+    hub.pageSub:SetText("Tes recettes favorites : clic sur l'étoile d'une recette pour l'ajouter ou la retirer.")
   elseif d.wide then hub.pageSub:SetText("Rien en " .. name .. " : résultats dans tous les métiers.")
   else
-    hub.pageSub:SetText(head .. (rank and ("Compétence " .. rank .. " · ") or (side() == "perso" and line ~= 0 and "Pas appris sur ce personnage · " or "")) .. d.total .. " recettes"
+    hub.pageSub:SetText((rank and ("Compétence " .. rank .. " · ") or (side() == "perso" and line ~= 0 and "Pas appris sur ce personnage · " or "")) .. d.total .. " recettes"
       .. (side() == "perso" and d.known > 0 and (" · " .. d.known .. " connues") or "") .. (d.guild > 0 and (" · " .. d.guild .. " connues dans la guilde") or ""))
   end
   -- Rien à montrer : dire pourquoi

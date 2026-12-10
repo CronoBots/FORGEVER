@@ -35,12 +35,17 @@ C_GuildInfo.GetMOTD = function() error("pas prêt") end
 ns:ShowHub("g:overview")
 check("message pas encore connu du jeu : la page s'affiche quand même", #hub.rows > 0 and not clean(hub.free._text):find("pas pu", 1, true))
 
--- 2) Sous chaque entrée du menu : ce qui s'y passe
-local function info(k) return clean(hub.navButtons[k].info._text) end
+-- 2) Infobulle de chaque entrée du menu : ce qui s'y passe
+local function info(k) return clean(ns._GuildNavInfo()[k]) end
 check("accueil : connectés", info("g:overview"):find("^%d+ en ligne$") ~= nil, info("g:overview"))
 check("membres : leur nombre", info("g:members"):find("^%d+ membres?$") ~= nil, info("g:members"))
 check("sorties : rien de prévu", info("g:events") == "Rien de prévu", info("g:events"))
-check("métiers et banque : toujours un texte", info("g:crafts") ~= "" and info("g:bank") ~= "", info("g:crafts") .. " / " .. info("g:bank"))
+local tipLines = {}
+GameTooltip.AddLine = function(_, t) tipLines[#tipLines + 1] = clean(t) end
+hub.navButtons["g:events"]._scripts.OnEnter(hub.navButtons["g:events"])
+check("infobulle : le nom complet, ce qu'on y trouve, ce qui s'y passe", table.concat(tipLines, " / "):find("^Prochains raids / Inscriptions") ~= nil
+  and tipLines[3] == "Rien de prévu", table.concat(tipLines, " / "))
+hub.navButtons["g:events"]._scripts.OnLeave(hub.navButtons["g:events"])
 check("roue des réglages : sans texte", info("settings") == "")
 local G = ns:GuildDB()
 G.events = G.events or {}

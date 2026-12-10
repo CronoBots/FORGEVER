@@ -1,12 +1,13 @@
--- Menu de « Mon personnage » : 14 entrées au lieu de 19. Pages proches regroupées sous une entrée, en onglets à
--- droite du titre (Améliorations · Progression · Objets à venir ; Talents · Sorts à apprendre ; Tous les objets ·
--- Liste de souhaits ; Donjons et raids · Harmonisations). Section « Compte » fixée en bas. Lignes plus hautes.
+-- Menu de « Mon personnage » (demandé le 10/12/2026 : beaucoup trop de sous-menus, un menu principal plus chargé) : une
+-- entrée par page, plus aucun onglet. Sections Mon personnage / Objets / Activités / Métiers, « Compte » fixé en bas.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
-local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+local function check(label, ok, info)
+  print((ok and "OK     " or "ÉCHEC  ") .. label .. (info ~= nil and (" · " .. tostring(info)) or "")); if not ok then fails = fails + 1 end
+end
 local function clean(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
 ns:ShowHub("home")
@@ -16,14 +17,12 @@ local function entries()
   for _ in pairs(hub.navButtons) do n = n + 1 end
   return n
 end
--- Onglets affichés : « Nom » ou « Nom* » pour celui ouvert
-local function tabs()
-  if not hub.groupTabs:IsShown() then return "" end
+-- Entrées allumées
+local function lit()
   local t = {}
-  for _, b in ipairs(hub.groupTabs.buttons) do
-    if b:IsShown() then t[#t + 1] = clean(b.text._text) .. (b.active and "*" or "") end
-  end
-  return table.concat(t, " | ")
+  for k, b in pairs(hub.navButtons) do if b.bar:IsShown() then t[#t + 1] = k end end
+  table.sort(t)
+  return table.concat(t, " ")
 end
 local function sections()
   local t = {}
@@ -31,85 +30,88 @@ local function sections()
   return table.concat(t, " / ")
 end
 
--- 1) Le menu
--- (page Familier retirée le 09/12/2026 : 13 entrées)
-check("14 entrées pour un chasseur (19 avant, Confort ajouté depuis)", entries() == 14)
-check("plus d'entrée Progression, Objets à venir, Sorts à apprendre, Liste de souhaits, Harmonisations",
-  not hub.navButtons.progress and not hub.navButtons.upcoming and not hub.navButtons.trainer and not hub.navButtons.wish
-  and not hub.navButtons.attune)
-check("entrées regroupées : Améliorations, Talents, Tous les objets, Donjons et raids", hub.navButtons.upgrades
-  and hub.navButtons.talents and clean(hub.navButtons.lookup.label._text) == "Tous les objets" and hub.navButtons.instances)
-check("sections : Mon personnage / Objets / Activités (« Monde » ne contenait que les donjons)", sections() == "Mon personnage / Objets / Activités")
-check("lignes du menu de 30 px et plus (23 avant)", hub.navButtons.home.navRowH >= 30 and hub.navButtons.profs.navRowH >= 30)
-check("Mes personnages et Réglages fixés en bas, sous un filet", hub.navButtons.chars.pinned and hub.navButtons.settings.pinned
-  and not hub.navButtons.home.pinned and #hub.navSeps == 1)
-check("pas d'onglets sur une page seule (tableau de bord)", tabs() == "")
+-- 1) Le menu : toutes les pages, et la place pour elles
+local KEYS = { "home", "gear", "transmog", "talents", "trainer", "upgrades", "wish", "upcoming", "lookup", "bags", "ah", "instances",
+  "attune", "pvp", "profs", "learn", "cost", "shop", "chars", "confort", "settings" }
+local missing = {}
+for _, k in ipairs(KEYS) do if not hub.navButtons[k] then missing[#missing + 1] = k end end
+check("une entrée par page, sans sous-menu", #missing == 0 and entries() == #KEYS + (hub.navButtons.guild and 1 or 0), entries() .. " " .. table.concat(missing, " "))
+check("sections : Mon personnage / Objets / Activités / Métiers", sections() == "Mon personnage / Objets / Activités / Métiers", sections())
+check("plus de barre d'onglets", rawget(hub, "groupTabs") == nil)
+local h = 0
+for _, b in pairs(hub.navButtons) do h = h + b.navRowH end
+check("le menu tient dans la hauteur de la fenêtre", h + 4 * 18 + 50 <= 760 - ns.HubEnv.HEADER_H, h)
+check("lignes d'au moins 24 px", hub.navButtons.home.navRowH >= 24 and hub.navButtons.shop.navRowH >= 24, hub.navButtons.home.navRowH)
+check("Mes personnages, Confort et Réglages fixés en bas, sous un filet", hub.navButtons.chars.pinned and hub.navButtons.confort.pinned
+  and hub.navButtons.settings.pinned and not hub.navButtons.home.pinned and #hub.navSeps == 1)
 
--- 2) Onglets des pages regroupées
-ns:ShowHub("upcoming")
-check("Objets à venir (/wfo avenir) : onglets d'Améliorations", tabs() == "BiS | Progression | Objets à venir*")
-check("entrée « Améliorations » allumée sur ses onglets", hub.navButtons.upgrades.bar:IsShown() and not hub.navButtons.home.bar:IsShown())
-local b2 = hub.groupTabs.buttons[2]
-b2._scripts.OnClick(b2)
-check("clic sur l'onglet Progression", hub.page == "progress" and tabs() == "BiS | Progression* | Objets à venir")
-hub.navButtons.upgrades._scripts.OnClick(hub.navButtons.upgrades)
-check("clic sur l'entrée : la page BiS", hub.page == "upgrades" and tabs():find("^BiS%*") ~= nil)
-ns:ShowHub("wish")
-check("Liste de souhaits : onglet de Tous les objets", tabs() == "Tous les objets | Liste de souhaits*" and hub.navButtons.lookup.bar:IsShown())
-check("page Tous les objets renommée (plus « Recherche »)", (function() ns:ShowHub("lookup"); return clean(hub.pageTitle._text) == "Tous les objets" end)())
-ns:ShowHub("attune")
-check("Harmonisations : onglet de Donjons et raids", tabs() == "Donjons et raids | Harmonisations*")
-ns:ShowHub("instances")
-check("liste des donjons : onglets", tabs() == "Donjons et raids* | Harmonisations")
+-- 2) Chaque entrée : un clic ouvre sa page, elle seule s'allume, et le titre dit la même chose
+local TITLES = { home = "Tableau de bord", gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",
+  upgrades = "Améliorations", wish = "Liste de souhaits", upcoming = "Objets à venir", lookup = "Tous les objets", bags = "Sacs et banque",
+  ah = "Hôtel des ventes", instances = "Donjons et raids", attune = "Harmonisations", pvp = "JcJ", learn = "Recettes à apprendre",
+  cost = "Coûts de fabrication", shop = "Liste de courses", chars = "Mes personnages", confort = "Confort", settings = "Réglages" }
+for _, k in ipairs(KEYS) do
+  hub.navButtons[k]._scripts.OnClick(hub.navButtons[k], "LeftButton"); RunTimers()
+  local title = clean(hub.pageTitle._text)
+  check(k .. " : sa page, son entrée allumée", lit() == k and (not TITLES[k] or title:find(TITLES[k], 1, true) == 1)
+    and not clean(hub.free._text):find("pas pu s'afficher", 1, true), title)
+  -- Quatre boutons au plus, sur la ligne du titre (les choix sont dans des listes)
+  local n = 0
+  for _, b in ipairs(hub.toolButtons) do if b:IsShown() then n = n + 1 end end
+  check(k .. " : 4 boutons au plus", n <= 4, n)
+end
 
--- 3) Compteurs : les sorts à apprendre sur « Talents » et sur leur onglet
+-- 3) Anciennes adresses (commandes, liens) : toujours bonnes
+ns:ShowHub("progress")
+check("« Progression » : le tableau de bord, avec l'évolution", hub.page == "home" and lit() == "home")
+ns:ShowHub("recipes")
+check("« recettes »", hub.page == "profs" and (hub.profTab or "book") == "book" and lit() == "profs")
+ns:ShowHub("shop")
+check("« Liste de courses »", hub.page == "profs" and hub.profTab == "list" and lit() == "shop")
+hub.profTab = "unknown"; ns:ShowHub("profs")
+check("ancienne vue des métiers inconnue : les recettes", lit() == "profs" and hub.craftView.mid:IsShown())
+
+-- 4) Compteurs : sur l'entrée de la page
 ns:ShowHub("trainer")
 local n = hub.pageCounts and hub.pageCounts.trainer
-print("  sorts à apprendre :", n, "·", tabs())
-check("sorts à apprendre comptés", type(n) == "number" and n > 0)
-check("pastille de « Talents » = sorts à apprendre", hub.navButtons.talents.badge:IsShown()
-  and clean(hub.navButtons.talents.badge.text._text) == (n > 99 and "99+" or tostring(n)))
-check("onglet « Sorts à apprendre (n) »", tabs() == "Talents | Sorts à apprendre (" .. (n > 99 and "99+" or tostring(n)) .. ")*")
+check("pastille de « Sorts à apprendre »", type(n) == "number" and n > 0 and hub.navButtons.trainer.badge:IsShown()
+  and clean(hub.navButtons.trainer.badge.text._text) == (n > 99 and "99+" or tostring(n)) and not hub.navButtons.talents.badge:IsShown(), n)
 ns:ToggleWish(19019)
 ns:ShowHub("lookup")
-check("liste de souhaits : total sur son onglet, pas sur l'entrée", tabs() == "Tous les objets* | Liste de souhaits (1)"
+check("pastille de « Liste de souhaits »", hub.navButtons.wish.badge:IsShown() and clean(hub.navButtons.wish.badge.text._text) == "1"
   and not hub.navButtons.lookup.badge:IsShown())
 
--- 4) Réglages › Pages du menu : les onglets se masquent aussi
-local function shown()
-  local keys = {}
-  for _, r in ipairs(hub.rows) do
-    if r._shown and not r.isHead and r.data and r.data.key then keys[r.data.key] = r.data end
-  end
-  return keys
+-- 5) Réglages › Pages du menu : une ligne par page ; masquée, son entrée part, la commande l'ouvre encore
+local function toggle(k)
+  ns:ShowHub("settings:perso")
+  for _, r in ipairs(hub.rows) do if r._shown and r.data and r.data.key == "page:" .. k then r.data.onClick() return true end end
 end
-ns:ShowHub("settings:perso")
-local keys = shown()
-check("onglets dans Pages du menu", keys["page:progress"] and keys["page:upcoming"] and keys["page:trainer"] and keys["page:wish"]
-  and keys["page:attune"] and clean(keys["page:upcoming"].sub) == "Onglet de la page « Améliorations »")
-keys["page:upcoming"].onClick()
-ns:ShowHub("upgrades")
-check("onglet masqué : retiré de la barre", tabs() == "BiS* | Progression")
+check("page à masquer dans les réglages", toggle("upcoming"))
+check("masquée : plus d'entrée", hub.navButtons.upcoming == nil and entries() == #KEYS - 1 + (hub.navButtons.guild and 1 or 0))
 ns:ShowHub("upcoming")
-check("ouvert quand même par commande : son onglet revient le temps de la visite", tabs() == "BiS | Progression | Objets à venir*")
-ns:ShowHub("settings:perso"); keys = shown()
-keys["page:upcoming"].onClick()
--- Page de l'entrée masquée : ses onglets reviennent en entrées du menu
-ns:ShowHub("settings:perso"); keys = shown()
-keys["page:lookup"].onClick()
-check("Tous les objets masquée : la liste de souhaits revient dans le menu", hub.navButtons.wish ~= nil and hub.navButtons.lookup == nil)
-ns:ShowHub("wish")
-check("… sans barre d'onglets, entrée allumée", tabs() == "" and hub.navButtons.wish.bar:IsShown())
-ns:ShowHub("settings:perso"); keys = shown()
-keys["page:lookup"].onClick()
-check("réaffichée", hub.navButtons.lookup ~= nil and hub.navButtons.wish == nil and entries() == 14)
+check("ouverte quand même par commande", hub.page == "upcoming" and clean(hub.pageTitle._text) == "Objets à venir" and lit() == "")
+toggle("upcoming")
+check("réaffichée", hub.navButtons.upcoming ~= nil)
 
--- 5) Menu de la guilde : horizontal, sous la bannière (détail : test_guild_menu.lua) ; retour : le menu de gauche
+-- 6) Infobulle d'une entrée : son nom et ce qu'on y trouve
+local lines = {}
+GameTooltip.AddLine = function(_, t) lines[#lines + 1] = clean(t) end
+hub.navButtons.cost._scripts.OnEnter(hub.navButtons.cost)
+check("infobulle : nom et description", lines[1] == "Coûts de fabrication" and (lines[2] or "") ~= "", table.concat(lines, " / "))
+hub.navButtons.cost._scripts.OnLeave(hub.navButtons.cost)
+
+-- 7) Menu de la guilde : horizontal (détail : test_guild_menu.lua) ; retour : le menu de gauche
 ns:ShowHub("g:members")
 check("guilde : menu horizontal, celui de gauche caché", hub.navGuild and hub.topNav._shown and not hub.nav._shown)
 ns:ShowHub("wish")
-check("retour côté personnage : menu de gauche, onglets", not hub.navGuild and hub.nav._shown and not hub.topNav._shown
-  and entries() == 14 and tabs():find("^Tous les objets | ") ~= nil)
+check("retour côté personnage : menu de gauche", not hub.navGuild and hub.nav._shown and not hub.topNav._shown and lit() == "wish")
+
+-- 8) Flèche des listes déroulantes : un caractère que la police de l'addon contient, jamais « ▾ »
+ns:ShowHub("bags")
+local b = hub.toolButtons[1]
+check("« Afficher : … » : flèche dessinée à part", b.arrow and b.arrow:IsShown() and b.arrow._text == "▼" and not b.text._text:find("▾", 1, true), b.text._text)
+ns:ShowHub("home")
+check("bouton ordinaire : pas de flèche", not b.arrow:IsShown() and b.arrowW == 0)
 
 print(fails == 0 and "MENU OK" or (fails .. " ÉCHEC(S)"))
 if fails > 0 then os.exit(1) end

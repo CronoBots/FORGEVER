@@ -119,19 +119,15 @@ check("dépôt et retrait : signe, couleur et heure approchée", dep and wd and 
 check("un seul onglet nommé ou plusieurs : l'onglet est indiqué", dep.sub:find("Consommables", 1, true) ~= nil)
 check("pas de « Dépôt » / « Retrait » répété sur chaque ligne", not dep.sub:find("Dépôt", 1, true) and not wd.sub:find("Retrait", 1, true))
 
--- 5) Deux onglets seulement (« Contenu », « Historique ») ; l'historique en deux parties : dépôts et retraits
+-- 5) Historique ouvert depuis la banque, en deux parties : dépôts et retraits ; « ← Banque » pour revenir
 hub.gbPart = "dep"
 ns:ShowHub("guild")
 local function tb(label)
   for _, bt in ipairs(hub.toolButtons) do if bt:IsShown() and bt.text:GetText() == label then return bt end end
 end
-local function tab(label)
-  for _, bt in ipairs(hub.groupTabs.buttons) do if bt:IsShown() and bt.text:GetText() == label then return bt end end
-end
-check("onglets « Contenu » et « Historique », plus de « Par membre »", tab("Contenu") and tab("Historique") and tab("Historique").active
-  and tab("Par membre") == nil and tb("Par membre") == nil)
+check("« ← Banque » à gauche du titre, plus de « Par membre »", tb("← Banque") and hub.toolFirst and tb("Par membre") == nil)
 check("parties « Dépôts (3) » et « Retraits (2) », dépôts en cours", tb("Dépôts (3)") and tb("Retraits (2)") and tb("Dépôts (3)").active
-  and tb("Dépôts (3)").style == "secondary")
+  and tb("Dépôts (3)").style == "seg")
 tb("Retraits (2)"):GetScript("OnClick")(tb("Retraits (2)"))
 check("clic sur « Retraits » : retraits affichés", hub.gbPart == "wd" and hub.pageSub:GetText():find("^Retraits") ~= nil)
 hub.gbView = "members"
@@ -152,8 +148,8 @@ local recentDay = (sub:find("Aujourd'hui vers", 1, true) or sub:find("Hier vers"
 check("derniers mouvements sur la colonne foncée de la page", hub.decor.wellOn == true)
 check("derniers mouvements à droite du quadrillage : quoi, puis qui et quand", recentDay and g.side ~= nil and g.more == false
   and sub:find("Thrallia", 1, true) ~= nil and sub:find("Réparation", 1, true) ~= nil)
-tab("Historique"):GetScript("OnClick")(tab("Historique"))
-check("onglet « Historique » : l'historique", hub.gbView == "log" and not g:IsShown())
+tb("Dépôts et retraits"):GetScript("OnClick")(tb("Dépôts et retraits"))
+check("bouton « Dépôts et retraits » : l'historique", hub.gbView == "log" and not g:IsShown())
 
 -- 7) Infobulle d'une ligne : posée près du pointeur, pas au bout de la ligne
 local anchor
@@ -166,17 +162,12 @@ row.iconHit:GetScript("OnEnter")(row.iconHit)
 -- (« ANCHOR_PRESERVE » : position choisie par l'addon, que le jeu ne déplace pas pour ses comparaisons)
 check("infobulle des lignes : placée près du pointeur", anchor == "ANCHOR_PRESERVE")
 
--- 8) Menu de la guilde : « Banque », et « Cooldown » parmi les onglets de « Métiers » ; pas de boutons sur l'accueil
+-- 8) Menu de la guilde : « Banque » ; pas de boutons sur l'accueil
 check("menu : « Banque »", hub.navButtons["g:bank"].label:GetText() == "Banque" and hub.navButtons["g:cds"] == nil)
 hub.gtab = "overview"
 ns:ShowHub("guild")
 local shown = 0
 for _, bt in ipairs(hub.toolButtons) do if bt:IsShown() then shown = shown + 1 end end
 check("vue d'ensemble : ni « Niveau 60 seulement » ni « Exporter »", shown == 0)
-ns:ShowHub("g:cds")
-check("« Cooldown » : un onglet de « Métiers »", tab("Cooldown") ~= nil and tab("Cooldown").active)
-shown = 0
-for _, bt in ipairs(hub.toolButtons) do if bt:IsShown() then shown = shown + 1 end end
-check("cooldowns : pas de boutons déplier / replier", shown == 0)
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("JOURNAL BANQUE OK") end

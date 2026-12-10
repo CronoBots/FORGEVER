@@ -90,10 +90,24 @@ end
 check("page Harmonisations : Onyxia dépliée (14 étapes affichées)", steps == 14)
 print("   " .. tostring(firstSub))
 check("sous-titre Onyxia : étape suivante citée", firstSub and firstSub:find("L'épreuve des crânes, Clairvoyant", 1, true) ~= nil)
-WFOHubFrame.attKind = "key"; ns:ShowHub("attune")
-local keysOnly = true
-for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data.key == "att:ony" then keysOnly = false end end
-check("filtre « Clés de donjon » : Onyxia masquée", keysOnly)
+-- Un seul bouton, plus de filtre : clés et raids ensemble, « Tout replier » / « Tout déplier » selon ce qui est ouvert
+local function attRows()
+  local n, seen = 0, {}
+  for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data then n = n + 1; seen[r.data.key or ""] = true end end
+  return n, seen
+end
+local function attTools()
+  local t = {}
+  for _, b in ipairs(WFOHubFrame.toolButtons) do if b:IsShown() then t[#t + 1] = b.text:GetText() end end
+  return table.concat(t, " | ")
+end
+local tool = WFOHubFrame.toolButtons[1]
+if attTools() == "Tout replier" then tool._scripts.OnClick(tool) end
+local folded, seen = attRows()
+check("tout replié : un seul bouton « Tout déplier », Onyxia toujours dans la liste", attTools() == "Tout déplier" and seen["att:ony"] == true)
+tool._scripts.OnClick(tool)
+local unfolded = attRows()
+check("« Tout déplier » : les étapes s'affichent, le bouton devient « Tout replier »", unfolded > folded and attTools() == "Tout replier")
 ns:ShowHub("guild"); WFOHubFrame.gtab = "att"; ns:ShowHub("guild")
 local attRow
 for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead and type(r.name._text) == "string" and r.name._text:find("Onyxia", 1, true) then attRow = r end end

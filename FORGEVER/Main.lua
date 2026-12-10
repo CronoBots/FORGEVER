@@ -124,7 +124,7 @@ function ns:RecordSoon(sendDelay)
     ns:RecordProgress()
     if ns.GuildKey() then ns:UpdateMyRecord(); ns:GuildBroadcastMe(delay) end
     -- Pages qui lisent l'historique (sans effet si elles ne sont pas affichées)
-    ns:RefreshHub("progress"); ns:RefreshHub("chars")
+    ns:RefreshHub("home"); ns:RefreshHub("chars")
   end)
 end
 
@@ -720,7 +720,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   elseif cmd == "progression" or cmd == "progress" then
     ns:ShowGuide("progress")
   elseif cmd == "metiers" or cmd == "métiers" then
-    ns:ShowHub("profs")
+    ns:ShowHub("learn")
   elseif cmd == "reputation" or cmd == "réputation" or cmd == "rep" then
     ns:ShowGuide("rep")
   elseif cmd == "donjon" or cmd == "raid" then

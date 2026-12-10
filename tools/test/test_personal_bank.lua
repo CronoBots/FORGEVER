@@ -44,7 +44,7 @@ local function labels()
 end
 print("  barre :", labels())
 check("la page s'ouvre sur ta banque", tostring(hub.pageSub:GetText()):find("^Banque de ") ~= nil)
-check("barre : Banque puis Personnages, sans Historique ni « Trier »", labels() == "Banque|Personnages|Par type|Comme en jeu|Liste")
+check("barre : deux listes, « Afficher » et « Rangement »", labels() == "Afficher : banque de Drakotan|Rangement : par type")
 
 -- 2) Ouverture de la banque : onglets lus, case par case ; trousseau pas compté
 OPEN = true
@@ -73,14 +73,13 @@ check("banque fermée : copie gardée", r.bankSize == 44 and r.bank[13446] == 13
 
 -- 5) Quadrillage, comme la banque de guilde
 ns:ShowHub("bags")
-hub.toolButtons[2]:GetScript("OnClick")(hub.toolButtons[2])
-check("« Personnages » : la liste de tes personnages", hub.bagView == "chars" and labels() == "Banque|Personnages")
-hub.toolButtons[1]:GetScript("OnClick")(hub.toolButtons[1])
+PickChoice(hub.toolButtons[1], "Or et place")
+check("« Or et place » : la liste de tes personnages", hub.bagView == "chars" and labels() == "Afficher : or et place")
+PickChoice(hub.toolButtons[1], "Banque de Drakotan")
 -- (depuis le 09/12/2026 : rangée par type par défaut ; « Comme en jeu » garde le quadrillage)
 check("« Banque » : par type par défaut", hub.bagView == "type" and hub.typeGrid and hub.typeGrid:IsShown())
 print("  barre :", labels())
-check("barre : Par type, Comme en jeu et Liste", labels() == "Banque|Personnages|Par type|Comme en jeu|Liste")
-hub.toolButtons[4]:GetScript("OnClick")(hub.toolButtons[4])
+PickChoice(hub.toolButtons[2], "Comme en jeu")
 local g = hub.bankGrid
 check("« Comme en jeu » : quadrillage", hub.bagView == "grid" and g and g:IsShown() and not hub.typeGrid:IsShown())
 local function shownCells()
@@ -101,7 +100,7 @@ check("onglet 2 : « Sac de banque 1 », 16 cases", hub.pbTab == 2 and g.title:G
 check("onglet de la guilde pas touché", (hub.gbTab or 1) == 1)
 
 -- 6) Liste
-hub.toolButtons[5]:GetScript("OnClick")(hub.toolButtons[5])
+PickChoice(hub.toolButtons[2], "Liste")
 local rows = {}
 for _, row in ipairs(hub.rows) do if row:IsShown() and row.data then rows[#rows + 1] = row.data end end
 local pot, meat
@@ -116,7 +115,7 @@ check("vue retenue (liste)", ns.db.pbLayout == "list")
 -- 7) Ancienne vue « Historique » retenue : la banque à la place ; un ancien historique est effacé de la sauvegarde
 hub.bagView = "log"
 ns:ShowHub("bags")
-check("ancienne vue « Historique » : la banque", hub.toolButtons[1].text:GetText() == "Banque" and not labels():find("Historique", 1, true)
+check("ancienne vue « Historique » : la banque", hub.toolButtons[1].text:GetText() == "Afficher : banque de Drakotan" and not labels():find("Historique", 1, true)
   and hub.rows[1] and hub.rows[1]:IsShown())
 
 -- 8) Un autre de tes personnages : sa banque, depuis la liste des personnages ou le bouton de la barre
@@ -124,11 +123,9 @@ ns:Inventories()["Thrallia-Hurlesang"] = { class = "SHAMAN", money = 100, bank =
   bankT = time(), bankLayout = { { name = "Banque", size = 28, slots = { [1] = "2589:7" } } } }
 hub.bagView = "grid"; hub.pbTab = 1
 ns:ShowHub("bags")
-local sw = hub.toolButtons[6]
-check("bouton « Personnage : … › » quand plusieurs banques sont connues", sw and sw:IsShown() and sw.text:GetText():find("Personnage :", 1, true) ~= nil)
-sw:GetScript("OnClick")(sw)
-check("personnage suivant : sa banque", hub.pbWho == "Thrallia-Hurlesang" and g.cells[1].id == 2589)
-hub.toolButtons[2]:GetScript("OnClick")(hub.toolButtons[2])
+PickChoice(hub.toolButtons[1], "Banque de Thrallia")
+check("un autre personnage dans la liste : sa banque", hub.pbWho == "Thrallia-Hurlesang" and g.cells[1].id == 2589)
+PickChoice(hub.toolButtons[1], "Or et place")
 local thr
 for _, row in ipairs(hub.rows) do if row:IsShown() and row.data and row.data.key == "char:Thrallia-Hurlesang" then thr = row end end
 hub.pbWho = nil

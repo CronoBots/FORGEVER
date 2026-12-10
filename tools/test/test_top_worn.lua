@@ -24,7 +24,7 @@ local function toolbar()
   return table.concat(t, " | ")
 end
 
-check("titre « BiS par emplacement »", clean(hub.pageTitle._text) == "BiS par emplacement")
+check("titre « Améliorations · BiS par emplacement »", clean(hub.pageTitle._text) == "Améliorations · BiS par emplacement")
 check("barre : la spé et l'emplacement, plus de « Pour moi » ni « Tout replier »", toolbar():find("^Spé : ") and toolbar():find("Emplacement : tous", 1, true)
   and not toolbar():find("Pour moi", 1, true) and not toolbar():find("Tout replier", 1, true))
 local secs = sections()

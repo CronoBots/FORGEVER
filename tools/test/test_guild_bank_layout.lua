@@ -174,26 +174,24 @@ check("autre page : quadrillage masqué", not g:IsShown())
 
 -- 8) Vue par défaut : quadrillage ; choix « Quadrillage » / « Liste » encadré, bien visible, et retenu
 local function btn(label)
-  for _, l in ipairs({ hub.toolButtons, hub.groupTabs.buttons }) do -- (outils à droite, onglets à gauche)
-    for _, b in ipairs(l) do if b:IsShown() and b.text:GetText() == label then return b end end
-  end
+  for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text:GetText() == label then return b end end
 end
 hub.gbView, hub.gbTab, ns.db.gbLayout = "content", 1, nil
 ns:ShowHub("guild")
 check("par défaut : quadrillage", g:IsShown() and not hub.scroll:IsShown())
-local bq, bl, bc = btn("Quadrillage"), btn("Liste"), btn("Contenu")
+local bq, bl, bc = btn("Quadrillage"), btn("Liste"), btn("Dépôts et retraits")
 check("boutons « Quadrillage » et « Liste » encadrés (pas de simples onglets), quadrillage en cours",
-  bq and bl and bq.style == "secondary" and bl.style == "secondary" and bq.active and not bl.active)
-check("onglet « Contenu » actif, à côté de « Historique » (plus de « Par membre »)", bc and bc.active and btn("Historique") and btn("Par membre") == nil)
+  bq and bl and bq.style == "seg" and bl.style == "seg" and bq.active and not bl.active)
+check("bouton « Dépôts et retraits » (plus de « Par membre »)", bc and bc.style == "secondary" and btn("Par membre") == nil)
 check("quadrillage : la mise à jour est dans le sous-titre", hub.pageSub:GetText():find("^Mis à jour le") ~= nil)
 bl:GetScript("OnClick")(bl)
 check("clic sur « Liste » : liste affichée, choix retenu", not g:IsShown() and hub.scroll:IsShown() and ns.db.gbLayout == "list")
 hub.gbView = "content"
 ns:ShowHub("guild")
 check("réouverture : la liste choisie reste", not g:IsShown() and btn("Liste").active)
-btn("Historique"):GetScript("OnClick")(btn("Historique"))
+bc:GetScript("OnClick")(bc)
 check("historique : pas de choix de disposition", hub.gbView == "log" and btn("Quadrillage") == nil)
-btn("Contenu"):GetScript("OnClick")(btn("Contenu"))
+btn("← Banque"):GetScript("OnClick")(btn("← Banque"))
 check("retour au contenu : dernière disposition (liste)", not g:IsShown() and btn("Liste").active)
 btn("Quadrillage"):GetScript("OnClick")(btn("Quadrillage"))
 check("clic sur « Quadrillage » : quadrillage, redevenu le choix par défaut", g:IsShown() and ns.db.gbLayout == nil)

@@ -9,7 +9,7 @@ if setfenv then setfenv(1, ns.HubEnv) end
 local NAV_X, NAV_W2 = 0, 178
 local LIST_X = NAV_W2 + 14
 local LIST_W = BODY_W - LIST_X - 4
-local TOP = LIST_TOP + 40                 -- pas de barre d'outils sur cette page : la liste commence plus haut
+local TOP = LIST_TOP
 local ROW, ROWS_N = 44, 13
 local state = { cat = "butin", off = 0, list = {} }
 ns._ConfortPage = state -- (tests)
@@ -257,7 +257,6 @@ PAGE_FUNCS.confort = function()
   hub.free:SetText("")
   hub.scroll:Hide()
   clearToolbar()
-  hub.toolLine:Hide()
   hub.pageTitle:SetText("Confort")
   local desc
   for _, c in ipairs(ns.CONFORT_CATS) do if c.key == state.cat then desc = c.desc end end

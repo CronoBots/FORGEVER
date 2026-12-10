@@ -59,29 +59,24 @@ check("bientôt prêt (5 h) en or, dans 2 jours en gris clair", lc and lc[1] == 
 check("prochain prêt de la guilde : l'étoffe de Lunelle", soonest == now + 5 * 3600)
 check("« 2 j » plutôt que « 2 j 0 h »", ns.CooldownShortWait(now + 2 * 86400 + 120) == "2 j")
 
--- Page Cooldown de la guilde : colonnes affichées dans les lignes
+-- Page Artisans de la guilde : les recharges dans la colonne de droite, rangées par métier, les prêtes en premier
 ns:ShowHub("g:cds")
-local heads, cells, taalSub = nil, {}, nil
+local heads, taal, taalSub, col2, sec = {}, {}, nil, true, nil
 for _, r in ipairs(WFOHubFrame.rows) do
-  if r._shown and r.isHead and type(r.colFS) == "table" then
-    heads = {}
-    for i = 1, 3 do heads[i] = r.colFS[i] and r.colFS[i]._shown ~= false and r.colFS[i]._text end
-  elseif r._shown and r.data and r.data.title == "Orizine Taal" then
-    taalSub = r.sub and r.sub._text
-    for i = 1, 3 do cells[i] = type(r.colFS) == "table" and r.colFS[i] and r.colFS[i]._text end
+  local d = r._shown and r.data
+  if d and d.col == 2 then
+    if d.header then sec = d.header; heads[#heads + 1] = d.header .. (d.count and (" (" .. d.count .. ")") or "")
+    elseif d.title == "Orizine Taal" then taal[sec] = d.right; taalSub = d.sub end
   end
 end
-check("page : titres des colonnes", heads and heads[1] == "Transmutation" and heads[3] == "Tamis à sel")
+print("  recharges :", table.concat(heads, " | "))
+check("page : une section par recharge, avec le nombre de prêts", table.concat(heads, " | "):find("Transmutation (", 1, true) ~= nil and table.concat(heads, " | "):find("Tamis à sel", 1, true) ~= nil)
 check("page : sous-titre avec le prochain prêt", tostring(WFOHubFrame.pageSub._text):find("prochain dans 5 h 00 min", 1, true) ~= nil)
-check("page : pas de bande vide (barre d'outils absente, trait masqué)", WFOHubFrame.toolLine._shown == false)
-check("page : cases d'Orizine Taal", cells[1] == "Prêt" and cells[2] == "" and cells[3] == "2 j 1 h")
+check("page : recharges d'Orizine Taal", taal["Transmutation"] == "Prêt" and taal["Tamis à sel"] == "2 j 1 h" and taal["Étoffe lunaire"] == nil)
 check("page : « reroll de Orizine Morka » sous le nom d'Orizine Taal", tostring(taalSub):lower():find("reroll de orizine morka", 1, true) ~= nil)
--- Une ligne reprise par une autre page n'en garde pas les colonnes
 ns:ShowHub("g:members")
 local stray = false
-for _, r in ipairs(WFOHubFrame.rows) do
-  if r._shown and type(r.colFS) == "table" then for _, fs in ipairs(r.colFS) do if fs._shown then stray = true end end end
-end
+for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data and r.data.col == 2 then stray = true end end
 check("autre page : plus de colonnes", not stray)
 
 -- Recettes d'alchimie qui partagent la transmutation (constaté le 09/12/2026 : Kusunagi Motoko, trois colonnes de

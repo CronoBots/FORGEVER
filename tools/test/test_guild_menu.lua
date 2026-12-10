@@ -1,8 +1,9 @@
--- Menu de la guilde (demandé le 10/12/2026) : horizontal, sous la bannière, 5 entrées et la roue des réglages au lieu
--- de 14 boutons ; les vues de chaque entrée en onglets, sur la ligne des outils ; la page prend toute la largeur.
--- « Mon personnage » garde son menu à gauche.
+-- Menu de la guilde (demandé le 10/12/2026) : horizontal, sous la bannière ; une entrée par vue, plus aucun onglet
+-- (« il y a beaucoup trop de sous-menus, je préfère un menu principal plus chargé »). La page prend toute la largeur ;
+-- ses boutons sont sur la ligne du titre.
 dofile("tools/test/wowmock.lua")
 MockFrame.SetPoint = function(self, ...) rawset(self, "_lastPoint", { ... }) end
+MockFrame.SetWidth = function(self, w) rawset(self, "_w", w) end
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
@@ -14,70 +15,92 @@ local function clean(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", "")
 
 ns:ShowHub("g:overview")
 local hub = WFOHubFrame
-local function tabs()
-  if not hub.groupTabs:IsShown() then return "" end
-  local t = {}
-  for _, b in ipairs(hub.groupTabs.buttons) do if b:IsShown() then t[#t + 1] = clean(b.text._text) .. (b.active and "*" or "") end end
-  return table.concat(t, " | ")
-end
+local ORDER = { "g:overview", "g:members", "g:showcase", "g:map", "g:me", "g:events", "g:avail", "g:att", "g:gear", "g:tasks", "g:crafts", "g:artisans", "g:shop", "g:bank", "settings" }
 local function menu()
   local t = {}
-  for _, k in ipairs({ "g:overview", "g:members", "g:events", "g:crafts", "g:bank", "settings" }) do
+  for _, k in ipairs(ORDER) do
     local b = hub.navButtons[k]
-    if b then t[#t + 1] = (clean(b.label._text) ~= "" and clean(b.label._text) or "(roue)") .. (b.bar:IsShown() and "*" or "") end
+    if b then t[#t + 1] = clean(b.label._text) ~= "" and clean(b.label._text) or "(roue)" end
   end
   return table.concat(t, " | ")
 end
+local function lit()
+  local t = {}
+  for k, b in pairs(hub.navButtons) do if b.bar:IsShown() then t[#t + 1] = k end end
+  return table.concat(t, " ")
+end
+local function tools()
+  local t = {}
+  for _, b in ipairs(hub.toolButtons) do if b:IsShown() then t[#t + 1] = clean(b.text._text):gsub("|T.-|t ?", "") end end
+  return table.concat(t, " | ")
+end
+local function tool(label) for _, b in ipairs(hub.toolButtons) do if b:IsShown() and clean(b.text._text):gsub("|T.-|t ?", "") == label then return b end end end
 local function count() local n = 0 for _ in pairs(hub.navButtons) do n = n + 1 end return n end
+local function click(b) b._scripts.OnClick(b, "LeftButton") end
 
--- 1) Le menu
-check("cinq entrées et la roue", count() == 6 and menu() == "Accueil* | Membres | Sorties | Métiers | Banque | (roue)", menu())
+-- 1) Le menu : quatorze entrées et la roue, rangées par usage
+check("quatorze entrées et la roue", count() == 15 and menu() == "Accueil | Membres | Vitrine | Carte | Ma fiche | Raids | Dispos | Accès | Équipement | Effort | Recettes | Artisans | Courses | Banque | (roue)", menu())
+check("quatre traits entre les groupes", #hub.navSeps == 4)
 check("barre sous la bannière, menu de gauche caché", hub.topNav:IsShown() and not hub.nav:IsShown())
 check("page sur toute la largeur", ns.HubEnv.BODY_W == 1080 and ns.HubEnv.LIST_TOP == -60, ns.HubEnv.BODY_W)
-check("accueil : ni titre ni onglets", tabs() == "" and not hub.pageTitle:IsShown() and not hub.pageSub:IsShown())
+check("accueil : pas de titre", not hub.pageTitle:IsShown() and lit() == "g:overview")
+check("plus de barre d'onglets", rawget(hub, "groupTabs") == nil)
+-- Largeurs : toutes les entrées tiennent entre le bord gauche et la roue
+local w = 0
+for k, b in pairs(hub.navButtons) do if k ~= "settings" then w = w + (tonumber(rawget(b, "_w")) or 0) end end
+check("les entrées tiennent sur une ligne", w > 500 and w <= 1010, w)
 
--- 2) Chaque vue : son onglet, son entrée, la bonne page
-local VIEWS = {
-  { "g:members", "Membres", "Liste* | Classes | Vitrine 3D | Carte | Ma fiche" }, { "g:classes", "Membres", "Liste | Classes* | Vitrine 3D | Carte | Ma fiche" },
-  { "g:showcase", "Membres", "Liste | Classes | Vitrine 3D* | Carte | Ma fiche" }, { "g:map", "Membres", "Liste | Classes | Vitrine 3D | Carte* | Ma fiche" },
-  { "g:me", "Membres", "Liste | Classes | Vitrine 3D | Carte | Ma fiche*" },
-  { "g:events", "Sorties", "Raids* | Disponibilités | Accès | Équipement | Effort de guilde" }, { "g:avail", "Sorties", "Raids | Disponibilités* | Accès | Équipement | Effort de guilde" },
-  { "g:att", "Sorties", "Raids | Disponibilités | Accès* | Équipement | Effort de guilde" }, { "g:gear", "Sorties", "Raids | Disponibilités | Accès | Équipement* | Effort de guilde" },
-  { "g:tasks", "Sorties", "Raids | Disponibilités | Accès | Équipement | Effort de guilde*" },
-  { "g:crafts", "Métiers", "Recettes* | Favoris | Artisans | Cooldown | Liste de courses" }, { "g:fav", "Métiers", "Recettes | Favoris* | Artisans | Cooldown | Liste de courses" },
-  { "g:artisans", "Métiers", "Recettes | Favoris | Artisans* | Cooldown | Liste de courses" }, { "g:cds", "Métiers", "Recettes | Favoris | Artisans | Cooldown* | Liste de courses" },
-  { "g:shop", "Métiers", "Recettes | Favoris | Artisans | Cooldown | Liste de courses*" },
-  { "g:bank", "Banque", "Contenu* | Historique" }, { "g:banklog", "Banque", "Contenu | Historique*" },
-}
-for _, v in ipairs(VIEWS) do
+-- 2) Un clic : la page, son titre, son entrée allumée (et elle seule)
+local TITLES = { ["g:members"] = "Membres", ["g:showcase"] = "Vitrine 3D", ["g:map"] = "Carte", ["g:me"] = "Ma fiche", ["g:events"] = "Prochains raids",
+  ["g:avail"] = "Disponibilités", ["g:att"] = "Accès aux raids", ["g:gear"] = "Équipement des membres", ["g:tasks"] = "Effort de guilde",
+  ["g:artisans"] = "Artisans", ["g:shop"] = "Liste de courses", ["g:bank"] = "Banque de guilde", settings = "Réglages" }
+for _, k in ipairs(ORDER) do
+  click(hub.navButtons[k]); RunTimers()
+  local t = clean(hub.pageTitle._text)
+  check(k .. " : sa page, son entrée allumée", lit() == k and (not TITLES[k] or t:find(TITLES[k], 1, true) == 1)
+    and not clean(hub.free._text):find("pas pu s'afficher", 1, true), t .. " : " .. tools())
+end
+-- Vues sans entrée : celle de leur page s'allume, le titre dit où on est
+for _, v in ipairs({ { "g:classes", "g:members", "Membres par classe" }, { "g:specs", "g:members", "Membres par spécialisation" },
+  { "g:fav", "g:crafts", "Recettes favorites" }, { "g:banklog", "g:bank", "Historique de la banque" }, { "g:cds", "g:artisans", "Artisans" } }) do
   ns:ShowHub(v[1])
-  check(v[1] .. " : onglets et entrée allumée", tabs() == v[3] and menu():find(v[2] .. "*", 1, true) ~= nil and ns._GuildPageKey() == v[1]
-    and not clean(hub.free._text):find("pas pu s'afficher", 1, true), tabs())
+  check(v[1] .. " : " .. v[3], lit() == v[2] and clean(hub.pageTitle._text) == v[3], clean(hub.pageTitle._text) .. " · " .. lit())
 end
 
--- 3) Clics : entrée du menu → sa première vue ; onglet → sa vue
-local function click(b) b._scripts.OnClick(b, "LeftButton") end
-click(hub.navButtons["g:crafts"])
-check("clic sur « Métiers » : les recettes", tabs():find("^Recettes%*") ~= nil and hub.gCraftView == "list")
-for _, b in ipairs(hub.groupTabs.buttons) do if b:IsShown() and clean(b.text._text) == "Artisans" then click(b) break end end
-check("clic sur l'onglet « Artisans »", hub.gCraftView == "who" and tabs():find("Artisans*", 1, true) ~= nil)
-click(hub.navButtons["g:events"])
-check("clic sur « Sorties » : les raids", hub.gtab == "events" and hub.gEvView == "list")
-
--- 4) Outils sur la même ligne que les onglets, calés à droite
+-- 3) Les choix sont dans des listes : classes et spécialisations dans « Trier par »
 ns:ShowHub("g:members")
-local p = rawget(hub.toolbar, "_lastPoint")
-check("outils à droite, à la hauteur des onglets", p and p[1] == "TOPRIGHT" and not hub.toolLine:IsShown())
-check("titre caché quand les onglets le disent", not hub.pageTitle:IsShown())
+check("membres : quatre filtres et « Trier par »", tools() == "Tous | En ligne | Rerolls | En ligne en premier | Trier par : iLvl", tools())
+PickChoice(hub.toolButtons[5], "Classe")
+check("« Trier par : classe » : les membres par classe", clean(hub.pageTitle._text) == "Membres par classe" and tools():find("Trier par : classe", 1, true) ~= nil, tools())
+PickChoice(tool("Trier par : classe"), "Spécialisation")
+check("puis par spécialisation", clean(hub.pageTitle._text) == "Membres par spécialisation")
+PickChoice(tool("Trier par : spécialisation"), "Nom")
+check("retour à la liste, triée par nom", clean(hub.pageTitle._text) == "Membres" and tools():find("Trier par : nom", 1, true) ~= nil, tools())
 
--- 5) Fiche d'un membre : « ← Retour » et son nom à la place des onglets
-ns._GuildOpenSheet("Drakotan")
-check("fiche : pas d'onglets, « Retour » à gauche puis le nom", tabs() == "" and hub.toolFirst and hub.pageTitle:IsShown()
-  and clean(hub.pageTitle._text) == "Drakotan" and rawget(hub.toolbar, "_lastPoint")[1] == "TOPLEFT", hub.pageTitle._text)
+-- 4) Banque : l'historique s'ouvre depuis la page, « ← Banque » ramène
+ns:ShowHub("g:bank")
+click(tool("Dépôts et retraits"))
+check("historique : « ← Banque » à gauche du titre", hub.toolFirst and hub.toolButtons[1].text._text == "← Banque" and rawget(hub.toolButtons[1], "_lastPoint")[4] == 0
+  and lit() == "g:bank", tools())
 click(hub.toolButtons[1])
-check("retour à la liste", tabs():find("^Liste%*") ~= nil and not hub.toolFirst)
+check("retour à la banque", clean(hub.pageTitle._text) == "Banque de guilde" and not hub.toolFirst)
 
--- 6) Vues masquées dans les réglages : l'onglet part ; toutes masquées : l'entrée aussi ; anciens choix gardés
+-- 5) Recettes : Favoris dans la colonne des métiers
+ns:ShowHub("g:crafts")
+local fav
+for _, b in ipairs(hub.craftView.nav) do if b:IsShown() and clean(b.name._text) == "Favoris" then fav = b end end
+check("« Favoris » dans la colonne de gauche", fav ~= nil)
+if fav then click(fav); check("clic : les recettes favorites", clean(hub.pageTitle._text) == "Recettes favorites" and lit() == "g:crafts") end
+
+-- 6) Fiche d'un membre : « ← Retour » et son nom
+ns:ShowHub("g:members")
+ns._GuildOpenSheet("Drakotan")
+check("fiche : « Retour » à gauche puis le nom", hub.toolFirst and hub.pageTitle:IsShown() and clean(hub.pageTitle._text) == "Drakotan"
+  and rawget(hub.toolButtons[1], "_lastPoint")[4] == 0, hub.pageTitle._text)
+click(hub.toolButtons[1])
+check("retour à la liste", clean(hub.pageTitle._text) == "Membres" and not hub.toolFirst)
+
+-- 7) Pages masquées dans les réglages : l'entrée part, la commande l'ouvre encore
 local function toggle(...)
   for _, k in ipairs({ ... }) do
     ns:ShowHub("settings:guild")
@@ -85,19 +108,14 @@ local function toggle(...)
   end
 end
 toggle("g:map", "g:bank")
-ns:ShowHub("g:members")
-check("carte masquée : son onglet part", tabs() == "Liste* | Classes | Vitrine 3D | Ma fiche", tabs())
-check("banque masquée : plus d'entrée", hub.navButtons["g:bank"] == nil and count() == 5)
+check("carte et banque masquées", hub.navButtons["g:map"] == nil and hub.navButtons["g:bank"] == nil and count() == 13)
+check("groupe entièrement masqué : pas de trait en trop", #hub.navSeps == 3, #hub.navSeps)
 ns:ShowHub("g:map")
-check("ouverte quand même par commande : son onglet revient le temps de la visite", tabs() == "Liste | Classes | Vitrine 3D | Carte* | Ma fiche", tabs())
-toggle("g:map", "g:bank", "g:members")
-check("banque réaffichée", hub.navButtons["g:bank"] ~= nil)
-ns:ShowHub("g:overview")
-click(hub.navButtons["g:members"])
-check("première vue masquée : l'entrée ouvre la suivante", ns._GuildPageKey() == "g:classes", ns._GuildPageKey())
-toggle("g:members")
+check("ouverte quand même par commande", clean(hub.pageTitle._text) == "Carte" and lit() == "")
+toggle("g:map", "g:bank")
+check("réaffichées", hub.navButtons["g:map"] ~= nil and hub.navButtons["g:bank"] ~= nil and #hub.navSeps == 4)
 
--- 7) Réglages : deux colonnes, une ligne par vue
+-- 8) Réglages : deux colonnes, une ligne par page
 ns:ShowHub("settings:guild")
 local names, left, right = {}, 0, 0
 for _, r in ipairs(hub.rows) do
@@ -106,14 +124,13 @@ for _, r in ipairs(hub.rows) do
     if r.data.key and tostring(r.data.key):find("^page:") then names[#names + 1] = clean(r.data.title) end
   end
 end
-check("réglages : « Membres › Classes », « Banque »", table.concat(names, " | "):find("Membres › Classes", 1, true) and table.concat(names, " | "):find("| Banque", 1, true), #names)
+check("réglages : une ligne par page, avec son nom complet", #names == 13 and table.concat(names, " | "):find("Disponibilités", 1, true) ~= nil, table.concat(names, " | "))
 check("réglages : deux colonnes", left > 5 and right > 10, left .. " / " .. right)
-check("roue allumée", hub.navButtons.settings.bar:IsShown())
 
--- 8) Retour côté personnage, puis guilde : chacun sa disposition
+-- 9) Retour côté personnage, puis guilde : chacun sa disposition
 ns:ShowHub("upgrades")
 check("« Mon personnage » : menu à gauche, page et listes à leur place", hub.nav:IsShown() and not hub.topNav:IsShown()
-  and ns.HubEnv.BODY_W == 868 and ns.HubEnv.LIST_TOP == -100 and hub.pageTitle:IsShown() and hub.pageSub:IsShown() and hub.toolLine:IsShown())
+  and ns.HubEnv.BODY_W == 868 and ns.HubEnv.LIST_TOP == -62 and hub.pageTitle:IsShown() and hub.pageSub:IsShown() and hub.toolLine:IsShown())
 ns:ShowHub("g:overview")
 check("guilde : de nouveau le menu horizontal", hub.topNav:IsShown() and not hub.nav:IsShown() and ns.HubEnv.BODY_W == 1080)
 

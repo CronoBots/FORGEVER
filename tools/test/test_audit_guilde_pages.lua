@@ -220,7 +220,7 @@ collectgarbage("stop"); guildKnows(); n2 = 0; guildKnows(); collectgarbage("rest
 string.gmatch = lua
 check("listes de recettes : pas redécoupées (" .. n2 .. ")", n2 == 0)
 
--- 9) Recharges : le sous-titre de la page d'avant n'est pas reposé (il serait traduit une deuxième fois)
+-- 9) Artisans (et leurs recharges) : le sous-titre de la page d'avant n'est pas reposé (il serait traduit une deuxième fois)
 ns:ShowHub("g:gear")
 local old, posed = W.pageSub:GetText(), {}
 local set = W.pageSub.SetText
@@ -228,7 +228,7 @@ W.pageSub.SetText = function(self, t) posed[#posed + 1] = t; return set(self, t)
 ns:ShowHub("g:cds")
 local again = false
 for _, t in ipairs(posed) do if t == old then again = true end end
-check("recharges : sous-titre d'avant pas reposé, le sien affiché", not again and W.pageSub:GetText():find("^Cooldowns des artisans") ~= nil)
+check("artisans : sous-titre d'avant pas reposé, le sien affiché", not again and W.pageSub:GetText() ~= old and W.pageSub:GetText() ~= "", W.pageSub:GetText())
 W.pageSub.SetText = nil
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("PAGES DE LA GUILDE OK") end

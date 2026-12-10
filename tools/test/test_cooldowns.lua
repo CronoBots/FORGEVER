@@ -20,9 +20,9 @@ assert(back.salt and back.tr, "relu depuis la fiche de guilde")
 local rows = ns:AllCooldowns()
 assert(rows[1].key == "tr", "les prêts d'abord")
 ns:ShowHub("profs")
--- Menu de la guilde : pastille des cooldowns prêts sur « Métiers » (même compte que la page Cooldown)
+-- Menu de la guilde : pastille des cooldowns prêts sur « Artisans » (même compte que la page)
 ns:ShowHub("g:cds")
-local cdb = WFOHubFrame.navButtons["g:crafts"]
+local cdb = WFOHubFrame.navButtons["g:artisans"]
 print("pastille Cooldown :", cdb and cdb.badge.text:GetText())
 assert(WFOHubFrame.navGuild and cdb and cdb.badge:IsShown() and cdb.badge.text:GetText() == "1", "pastille : 1 cooldown prêt")
 s.salt.e = 0

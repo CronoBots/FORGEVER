@@ -735,7 +735,7 @@ end
 ---------------------------------------------------------------------------
 -- Page « Transmogrification »
 ---------------------------------------------------------------------------
-local FILTERS = { { "all", "Tous" }, { "done", "Collectés" }, { "todo", "À collecter" } }
+local FILTERS = { { "all", "Tous", "tous" }, { "done", "Collectés", "collectés" }, { "todo", "À collecter", "à collecter" } }
 
 -- Infobulle d'une ligne (calculée au survol) : comment obtenir le set, puis chaque pièce, son matériau et sa source
 -- Lignes courtes (l'infobulle les coupe sinon) ; pièces regroupées par façon de les obtenir : chaque source une seule
@@ -780,9 +780,7 @@ PAGE_FUNCS.transmog = function()
   hub.pageSub:SetText("Les sets et ensembles de Forever que tu peux porter, collectés ou non. Clic : l'essayer en 3D sur ton personnage")
   clearToolbar()
   hub.tmogFilter = hub.tmogFilter or "all"
-  for i, f in ipairs(FILTERS) do
-    toolButton(i, f[2], 90, function() hub.tmogFilter = f[1]; ns:ShowHub("transmog") end, hub.tmogFilter == f[1])
-  end
+  ns._ToolChoice(1, "Afficher", FILTERS, hub.tmogFilter, function(v) hub.tmogFilter = v; ns:ShowHub("transmog") end)
   local sets = ns.TransmogSets()
   if not sets or #sets == 0 then
     if view then view:Hide() end
@@ -791,15 +789,14 @@ PAGE_FUNCS.transmog = function()
     return
   end
   view = view or buildView()
-  -- Types d'armure présents : un choix par type (encadré, à part des filtres) s'il y en a plusieurs
+  -- Types d'armure présents : une liste pour en choisir un, s'il y en a plusieurs
   local types, seen = {}, {}
   for _, s in ipairs(sets) do if s.armor and not seen[s.armor] then seen[s.armor] = true; types[#types + 1] = s.armor end end
   if not seen[hub.tmogType or 0] then hub.tmogType = false end
   if #types > 1 then
-    toolButton(#FILTERS + 1, "Tous les types", 90, function() hub.tmogType = false; ns:ShowHub("transmog") end, not hub.tmogType, "secondary")
-    for i, t in ipairs(types) do
-      toolButton(#FILTERS + 1 + i, ARMOR_NAME[t], 70, function() hub.tmogType = t; ns:ShowHub("transmog") end, hub.tmogType == t, "secondary")
-    end
+    local choices = { { false, "Tous les types", "tous" } }
+    for i, t in ipairs(types) do choices[i + 1] = { t, ARMOR_NAME[t] } end
+    ns._ToolChoice(2, "Armure", choices, hub.tmogType or false, function(v) hub.tmogType = v; ns:ShowHub("transmog") end)
   end
   view.worn = wornArmor()
   -- Liste à gauche, personnage à droite

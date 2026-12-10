@@ -109,8 +109,12 @@ local hs = table.concat(heads, " | ")
 check("groupes par type puis par source (" .. hs:sub(1, 120) .. "…)", heads[1] and heads[1]:find("^Mailles · ") ~= nil
   and hs:find("Mailles · Donjon", 1, true) ~= nil and hs:find("Cuir · ", 1, true) ~= nil and hs:find("Tissu · ", 1, true) ~= nil)
 local tb = WFOHubFrame.toolButtons
-check("choix par type : Tous les types, Mailles, Cuir, Tissu", tb[4] and clean(tb[4].text._text) == "Tous les types"
-  and clean(tb[5].text._text) == "Mailles" and clean(tb[6].text._text) == "Cuir" and clean(tb[7].text._text) == "Tissu")
+tb[2]._scripts.OnClick(tb[2])
+local kinds = {}
+for _, b in ipairs(WFOChoiceMenu.items) do if b._shown then kinds[#kinds + 1] = clean(b.t._text) end end
+WFOChoiceMenu:Hide()
+check("choix par type : Tous les types, Mailles, Cuir, Tissu", clean(tb[2].text._text) == "Armure : tous"
+  and table.concat(kinds, " | ") == "Tous les types | Mailles | Cuir | Tissu")
 local row = rows["tmog:186"]
 check("ligne du set : nom, « 2 / 8 »", row and clean(row.name._text) == "Armure de traqueur des bêtes" and row.data.right == "2 / 8")
 check("set complet : « 6 / 6 » en vert", rows["tmog:1"] and rows["tmog:1"].data.right == "6 / 6" and rows["tmog:1"].data.rightColor ~= nil)
@@ -228,14 +232,14 @@ local function count() local n = 0 for _, r in ipairs(WFOHubFrame.rows) do if r.
 WFOHubFrame.tmogFilter = "done"; ns:ShowHub("transmog")
 rows = scan()
 check("filtre « Collectés » : seulement le set complet", count() == 1 and rows["tmog:1"] ~= nil)
-WFOHubFrame.tmogFilter = "all"; tb[6]._scripts.OnClick(tb[6])
+WFOHubFrame.tmogFilter = "all"; PickChoice(tb[2], "Cuir")
 rows = scan()
 local onlyLeather, byKey = true, {}
 for _, s in ipairs(ns.TransmogSets()) do byKey["tmog:" .. tostring(s.id)] = s end
 for _, r in pairs(rows) do if not byKey[r.data.key] or byKey[r.data.key].armor ~= 2 then onlyLeather = false end end
 check("choix « Cuir » : seulement des sets en cuir, dont Ombre-ruse et l'ensemble corrompu en cuir", WFOHubFrame.tmogType == 2 and onlyLeather
   and rows["tmog:184"] ~= nil and rows["tmog:name:Wicked Leather:2"] ~= nil)
-tb[4]._scripts.OnClick(tb[4])
+PickChoice(tb[2], "Tous les types")
 WFOHubFrame.query = "traqueur des bêtes"; ns:ShowHub("transmog")
 check("« Tous les types » puis recherche « traqueur des bêtes » : un set", not WFOHubFrame.tmogType and count() == 1)
 WFOHubFrame.query = "corrompu"; ns:ShowHub("transmog")

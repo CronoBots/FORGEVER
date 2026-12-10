@@ -77,7 +77,7 @@ ns:ApplyBuild(bm)
 ns:ShowHub("talents")
 WFOHubFrame.talTab = "builds"
 ns:ShowHub("talents")
-local sub = WFOHubFrame.pageSub._text or ""
+local sub = WFOHubFrame.toolButtons[1].tip or "" -- (infobulle de la liste « Afficher »)
 check("page : « Consensus de 6 guides (Icy Veins, Wowhead, …) : NN % de points en commun »",
   sub:find("Consensus de 6 guides (Icy Veins, Wowhead, Method, Warcraft Tavern, WoWSims, ForeverDB)", 1, true) ~= nil
   and sub:find("%% de points en commun") ~= nil)

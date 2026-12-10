@@ -238,3 +238,12 @@ function StaticPopup_Show(k) LAST_POPUP = k end
 math.randomseed(1)
 function GetTime() return os.clock() end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+
+-- Choisir dans une liste déroulante de l'addon : clic sur son bouton, puis sur le choix dont le nom commence par « label »
+function PickChoice(btn, label)
+  btn._scripts.OnClick(btn)
+  for _, b in ipairs(WFOChoiceMenu.items) do
+    if b._shown and not b.header and tostring(b.t._text):find(label, 1, true) == 1 then b._scripts.OnClick(b) return true end
+  end
+  error("choix absent de la liste : " .. label, 2)
+end

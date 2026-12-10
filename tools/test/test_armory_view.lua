@@ -1,5 +1,5 @@
 -- Page Équipement : une seule vue (la vue armurerie large est retirée) : personnage en entier dans le cadre,
--- panneau de détail à droite aligné en haut sur le cadre, sans filet de barre derrière ; sans pièce choisie, le
+-- panneau de détail à droite aligné en haut sur le cadre, sous le filet du titre ; sans pièce choisie, le
 -- panneau résume l'équipement (enchantements qui manquent, plus grosses améliorations)
 dofile("tools/test/test_drakotan.lua")
 local fails = 0
@@ -20,7 +20,7 @@ rawset(a, "SetPoint", function(self, p, rel, rp, x, y) pts.armory[p] = y return 
 ns:ShowHub("gear")
 print("  haut du cadre :", pts.armory.TOPLEFT, " haut du panneau :", pts.detail.TOPRIGHT)
 check("haut du panneau de détail aligné sur le haut du cadre", pts.detail.TOPRIGHT ~= nil and pts.detail.TOPRIGHT == pts.armory.TOPLEFT)
-check("filet de la barre de boutons masqué (il passait derrière le cadre)", not hub.toolLine:IsShown())
+check("filet sous le titre, au-dessus du cadre", hub.toolLine:IsShown() and pts.armory.TOPLEFT < -53)
 -- Sans pièce choisie : résumé de l'équipement
 local function lineKeys()
   local t = {}
@@ -49,8 +49,8 @@ check("améliorations triées (la plus grosse d'abord), une ligne par objet", up
 ns.BestInGame = realBest
 -- Autre page : panneau et filet remis à leur place
 ns:ShowHub("upgrades")
-check("autre page : panneau de détail redescendu sous la barre, filet de nouveau affiché",
-  pts.detail.TOPRIGHT ~= pts.armory.TOPLEFT and hub.toolLine:IsShown())
+check("autre page : panneau de détail et listes à la même hauteur que le cadre",
+  pts.detail.TOPRIGHT == pts.armory.TOPLEFT and hub.toolLine:IsShown())
 ns:ShowHub("gear")
 local noLabels = true
 for _, b in pairs(a.slots) do if rawget(b, "lbl") or rawget(b, "lbl2") then noLabels = false end end

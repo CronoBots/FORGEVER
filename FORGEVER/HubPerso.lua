@@ -7,6 +7,26 @@ ns.DeferModule("perso", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
+-- Ton évolution : un jour par ligne, du plus récent au plus ancien
+local function historyRows(list)
+  local h = ns.db.history and ns.db.history[ns.charKey] or {}
+  if #h > 0 then
+    list[#list + 1] = { header = "Évolution jour après jour", count = #h }
+    for i = #h, math.max(1, #h - 29), -1 do
+      local e, prev = h[i], h[i - 1]
+      local delta = prev and (e.score - prev.score) or 0
+      local y, mo, d = tostring(e.d):match("^(%d+)-(%d+)-(%d+)$")
+      local t = y and time({ year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = 12 })
+      local day = t and (ns.DAYS and ns.DAYS[(date("*t", t).wday + 5) % 7 + 1] or "") or ""
+      list[#list + 1] = { title = (day ~= "" and (day .. " ") or "") .. (d and (d .. "/" .. mo) or e.d), quality = 1,
+        icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+        sub = string.format("Niveau %s · iLvl %.1f · %d %% du meilleur possible", e.lvl or "?", e.ilvl or 0, e.pct or 0),
+        right = "score " .. (e.score or 0),
+        right2 = delta ~= 0 and string.format("|cff%s%+d|r", delta > 0 and "4dff66" or "ff6060", delta) or "|cff9a9a9a=|r",
+        pct = e.pct }
+    end
+  end
+end
 PAGE_FUNCS.home = function()
   local p = ns:Progress()
   local profile = ns:GetProfile()
@@ -54,6 +74,12 @@ PAGE_FUNCS.home = function()
     todo[#todo + 1] = { title = string.format("Équipement abîmé (%.0f %%)", worst * 100), quality = 1, icon = "Interface\\Icons\\Trade_BlackSmithing",
       sub = "Répare avant ton prochain donjon.", right = "!", rightColor = { 1, 0.3, 0.3 } }
   end
+  local missing = #(ns:MissingEnchants() or {})
+  if missing > 0 then
+    todo[#todo + 1] = { title = missing .. " pièce" .. (missing > 1 and "s" or "") .. " sans enchantement, renfort ou lunette", quality = 1,
+      icon = "Interface\\Icons\\Trade_Engraving", titleColor = { 1, 0.6, 0.3 }, sub = "Le gain le plus facile. Clic : voir quoi appliquer sur chaque pièce.",
+      right = "Équipement", onClick = function() ns:ShowHub("gear") end }
+  end
   if #todo > 0 then
     head("À faire maintenant", #todo)
     for _, x in ipairs(todo) do list[#list + 1] = x end
@@ -83,6 +109,7 @@ PAGE_FUNCS.home = function()
       list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d), right = r, rightColor = rc, right2 = r2, pct = x.pct }
     end
   end
+  historyRows(list)
   showRows(list, "Tu portes déjà le meilleur équipement disponible en jeu. Bravo !")
 end
 
@@ -192,7 +219,7 @@ local function bisPage()
   if not valid then key = ns:GetProfileKey(); hub.topSpec = nil end
   local prof = ns.PROFILES[key] or {}
   local specName = ns.isStr(prof.name) and (prof.name:match("–%s*(.+)$") or prof.name) or ""
-  hub.pageTitle:SetText("BiS par emplacement")
+  hub.pageTitle:SetText("Améliorations · BiS par emplacement")
   hub.pageSub:SetText("Les 5 meilleurs objets de chaque emplacement pour " .. specName ..
     " (même rang que l'infobulle) ; ta pièce portée dessous si elle n'en fait pas partie.")
   clearToolbar()
@@ -201,8 +228,8 @@ local function bisPage()
     local pr = ns.PROFILES[k]
     entries[#entries + 1] = { k, ((pr.name:match("–%s*(.+)$")) or pr.name) .. (k == ns:GetProfileKey() and " (ta spé)" or "") }
   end
-  toolButton(1, "Spé : " .. specName, math.max(150, #specName * 7 + 50), function(self)
-    openChoiceMenu(self, entries, function(v) hub.topSpec = v; resetScroll(); ns:ShowHub("upgrades") end)
+  toolButton(1, "Spé : " .. specName .. " ▾", 150, function(self)
+    openChoiceMenu(self, entries, function(v) hub.topSpec = v; resetScroll(); ns:ShowHub("upgrades") end, key)
   end)
   -- Emplacement : tous, ou un seul (liste déroulante, ou « Voir les BiS » d'une pièce de la page Équipement)
   local want, slotLabel = nil, "tous"
@@ -216,7 +243,7 @@ local function bisPage()
       end
     end
   end
-  toolButton(2, "Emplacement : " .. slotLabel, 150, function(self) openSlotMenu(self) end)
+  toolButton(2, "Emplacement : " .. slotLabel .. " ▾", 150, function(self) openSlotMenu(self) end)
   -- Pièces portées, rangées par groupe de classement (anneaux et bijoux : deux)
   local worn, wornBy = {}, {}
   for _, l in pairs(ns:Equipped().links or {}) do
@@ -271,6 +298,13 @@ PAGE_FUNCS.top = function() hub.page = "upgrades"; return bisPage() end
 
 -- Budgets proposés (en pièces d'or) ; 0 = sans limite
 local AH_BUDGETS = { 0, 10, 25, 50, 100, 250, 500, 1000 }
+-- Filtres : emplacement et type (« » : tous)
+local AH_SLOTS = { { "", "Tous" }, { "INVTYPE_HEAD", "Tête" }, { "INVTYPE_NECK", "Cou" }, { "INVTYPE_SHOULDER", "Épaules" },
+  { "INVTYPE_CLOAK", "Dos" }, { "INVTYPE_CHEST", "Torse" }, { "INVTYPE_WRIST", "Poignets" }, { "INVTYPE_HAND", "Mains" },
+  { "INVTYPE_WAIST", "Taille" }, { "INVTYPE_LEGS", "Jambes" }, { "INVTYPE_FEET", "Pieds" }, { "INVTYPE_FINGER", "Anneaux" },
+  { "INVTYPE_TRINKET", "Bijoux" }, { "weapon", "Armes" }, { "ranged", "Distance" } }
+local AH_TYPES = { { "", "Tous" }, { "a1", "Tissu" }, { "a2", "Cuir" }, { "a3", "Mailles" }, { "a4", "Plaques" },
+  { "w", "Armes" }, { "j", "Bijoux, anneaux, cous, dos" } }
 PAGE_FUNCS.ah = function()
   local ups, t = ns:AHUpgrades()
   local budget = (ns.db.ahBudget or 0) * 10000
@@ -288,36 +322,35 @@ PAGE_FUNCS.ah = function()
     or " · Ouvre l'hôtel des ventes pour actualiser les prix."))
   clearToolbar()
   -- Deux vues : ce qu'il faut acheter (améliorations) / ce qu'il faut vendre (tes sacs, revente)
-  toolButton(1, "Acheter : améliorations", 150, function() hub.ahVendor = false; resetScroll(); ns:ShowHub("ah") end, not hub.ahVendor)
-  toolButton(2, "Vendre : mes objets", 130, function() hub.ahVendor = true; resetScroll(); ns:ShowHub("ah") end, hub.ahVendor and true or false)
-  local scan = ns:IsScanning() or (ns.IsReagentScanning and ns:IsReagentScanning())
-  local b = toolButton(3, scan and "Scan en cours…" or "Scanner", 90, function() ns:ScanAH() end)
-  b:SetUsable(ns:IsAHOpen() and not scan)
+  toolButton(1, "Acheter", 80, function() hub.ahVendor = false; resetScroll(); ns:ShowHub("ah") end, not hub.ahVendor, "seg")
+  toolButton(2, "Vendre", 80, function() hub.ahVendor = true; resetScroll(); ns:ShowHub("ah") end, hub.ahVendor and true or false, "seg")
+  local n = 2
   if not hub.ahVendor then
-    toolButton(4, "Budget : " .. ((ns.db.ahBudget or 0) > 0 and ns.MoneyText(budget) or "illimité"), 140, function()
-      local cur, nxt = ns.db.ahBudget or 0, 1
-      for i, v in ipairs(AH_BUDGETS) do if v == cur then nxt = i % #AH_BUDGETS + 1 end end
-      ns.db.ahBudget = AH_BUDGETS[nxt]; resetScroll(); ns:ShowHub("ah")
+    -- Tri, budget et filtres dans une seule liste ; le bouton dit combien sont en place
+    n = 3
+    local on = ((ns.db.ahBudget or 0) > 0 and 1 or 0) + (ns.db.ahDeals and 1 or 0) + (hub.ahSlot and 1 or 0) + (hub.ahType and 1 or 0)
+    toolButton(3, (on > 0 and ("Filtres (" .. on .. ")") or "Trier et filtrer") .. " ▾", 130, function(self)
+      local entries = { { header = "Trier" }, { "sort:gain", "Plus gros gain", on = not byValue }, { "sort:value", "Meilleur gain pour le prix", on = byValue },
+        { header = "Afficher" }, { "deals", "Bonnes affaires seulement", on = ns.db.ahDeals }, { header = "Budget" } }
+      for _, v in ipairs(AH_BUDGETS) do entries[#entries + 1] = { "budget:" .. v, v > 0 and ns.MoneyText(v * 10000) or "Illimité", on = (ns.db.ahBudget or 0) == v } end
+      for _, g in ipairs({ { "Emplacement", "slot:", AH_SLOTS, hub.ahSlot or "" }, { "Type", "type:", AH_TYPES, hub.ahType or "" } }) do
+        entries[#entries + 1] = { column = true }
+        entries[#entries + 1] = { header = g[1] }
+        for _, c in ipairs(g[3]) do entries[#entries + 1] = { g[2] .. c[1], c[2], on = g[4] == c[1] } end
+      end
+      openChoiceMenu(self, entries, function(k)
+        local what, v = k:match("^(%a+):?(.*)$")
+        if what == "sort" then ns.db.ahSort = v
+        elseif what == "deals" then ns.db.ahDeals = not ns.db.ahDeals
+        elseif what == "budget" then ns.db.ahBudget = tonumber(v)
+        elseif what == "slot" then hub.ahSlot = v ~= "" and v or false
+        else hub.ahType = v ~= "" and v or false end
+        resetScroll(); ns:ShowHub("ah")
+      end)
     end)
-    toolButton(5, byValue and "Tri : rapport gain / prix" or "Tri : plus gros gain", 150, function()
-      ns.db.ahSort = byValue and "gain" or "value"; resetScroll(); ns:ShowHub("ah")
-    end)
-    toolButton(6, "Bonnes affaires", 110, function() ns.db.ahDeals = not ns.db.ahDeals; resetScroll(); ns:ShowHub("ah") end, ns.db.ahDeals)
-    -- Filtres : emplacement et type
-    local SLOT_CHOICES = { { false, "Tous les emplacements" }, { "INVTYPE_HEAD", "Tête" }, { "INVTYPE_NECK", "Cou" }, { "INVTYPE_SHOULDER", "Épaules" },
-      { "INVTYPE_CLOAK", "Dos" }, { "INVTYPE_CHEST", "Torse" }, { "INVTYPE_WRIST", "Poignets" }, { "INVTYPE_HAND", "Mains" },
-      { "INVTYPE_WAIST", "Taille" }, { "INVTYPE_LEGS", "Jambes" }, { "INVTYPE_FEET", "Pieds" }, { "INVTYPE_FINGER", "Anneaux" },
-      { "INVTYPE_TRINKET", "Bijoux" }, { "weapon", "Armes" }, { "ranged", "Distance" } }
-    local TYPE_CHOICES = { { false, "Tous les types" }, { "a1", "Tissu" }, { "a2", "Cuir" }, { "a3", "Mailles" }, { "a4", "Plaques" },
-      { "w", "Armes" }, { "j", "Bijoux, anneaux, cous, dos" } }
-    local function lbl(t, v) for _, c in ipairs(t) do if c[1] == v then return c[2] end end return t[1][2] end
-    toolButton(7, "Emplacement : " .. lbl(SLOT_CHOICES, hub.ahSlot or false):lower(), 150, function(self)
-      openChoiceMenu(self, SLOT_CHOICES, function(v) hub.ahSlot = v; resetScroll(); ns:ShowHub("ah") end)
-    end, hub.ahSlot and true or false)
-    toolButton(8, "Type : " .. lbl(TYPE_CHOICES, hub.ahType or false):lower(), 120, function(self)
-      openChoiceMenu(self, TYPE_CHOICES, function(v) hub.ahType = v; resetScroll(); ns:ShowHub("ah") end)
-    end, hub.ahType and true or false)
   end
+  local scan = ns:IsScanning() or (ns.IsReagentScanning and ns:IsReagentScanning())
+  toolButton(n + 1, scan and "Scan en cours…" or "Scanner", 90, function() ns:ScanAH() end):SetUsable(ns:IsAHOpen() and not scan)
   local M = ns.MoneyText
   local resale, cheaper, bags = ns:PriceCompareList()
   -- Chiffres clés
@@ -435,63 +468,6 @@ PAGE_FUNCS.wish = function()
   showRows(list, "Ta liste est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.")
 end
 
-PAGE_FUNCS.progress = function()
-  hub.pageTitle:SetText("Progression")
-  hub.pageSub:SetText("Où tu en es par rapport au meilleur équipement possible pour ta spé, ce qui te fera le plus progresser, et ton évolution jour après jour.")
-  clearToolbar()
-  local p = ns:Progress()
-  local missing = #(ns:MissingEnchants() or {})
-  showTiles({
-    { string.format("%.0f %%", p.pct), "Du meilleur possible", "Interface\\Icons\\Spell_ChargePositive", p.pct },
-    { string.format("%.0f", p.score), "Score · max " .. string.format("%.0f", p.best), "Interface\\Icons\\INV_Misc_Trophy_03", p.best > 0 and p.score / p.best * 100 or 0 },
-    { p.slotsBest .. " / " .. p.slotsTotal, "Pièces au meilleur", "Interface\\Icons\\INV_Chest_Plate06", p.slotsTotal > 0 and p.slotsBest / p.slotsTotal * 100 or 0 },
-    { string.format("%.1f", p.ilvl), "iLvl moyen", "Interface\\Icons\\INV_Misc_Gem_Pearl_04" },
-  })
-  placeList(LIST_TOP - 88)
-  local list = {}
-  -- À faire tout de suite : ce qui manque sur ce que tu portes
-  if missing > 0 then
-    list[#list + 1] = { header = "À faire tout de suite" }
-    list[#list + 1] = { title = missing .. " pièce" .. (missing > 1 and "s" or "") .. " sans enchantement, renfort ou lunette", quality = 1,
-      icon = "Interface\\Icons\\Trade_Engraving", titleColor = { 1, 0.6, 0.3 },
-      sub = "Le gain le plus facile : rien à aller chercher en donjon. Clic : voir quoi appliquer sur chaque pièce.",
-      right = "Équipement", onClick = function() ns:ShowHub("gear") end }
-  end
-  -- Prochains objectifs : les plus gros gains, toutes sources confondues
-  local all = ns:AllUpgrades()
-  if #all > 0 then
-    list[#list + 1] = { header = "Prochains objectifs (plus gros gains)", count = #all }
-    for i = 1, math.min(8, #all) do
-      local x = all[i]
-      list[#list + 1] = { id = x.d.id, sub = ns:SourceText(x.d), right = string.format("+%.0f %%", x.pct or 0), rightColor = { 0.3, 1, 0.4 },
-        right2 = string.format("+%.1f points", x.gain), pct = math.min(100, (x.pct or 0)), key = "up:" .. x.d.id }
-    end
-    if #all > 8 then
-      list[#list + 1] = { title = "Voir les " .. #all .. " améliorations", quality = 1, icon = "Interface\\Icons\\Spell_ChargePositive",
-        sub = "Triées par gain, par source ou par emplacement", onClick = function() ns:ShowHub("upgrades") end }
-    end
-  end
-  -- Historique : un jour par ligne, du plus récent au plus ancien
-  local h = ns.db.history and ns.db.history[ns.charKey] or {}
-  if #h > 0 then
-    list[#list + 1] = { header = "Évolution jour après jour", count = #h }
-    for i = #h, math.max(1, #h - 29), -1 do
-      local e, prev = h[i], h[i - 1]
-      local delta = prev and (e.score - prev.score) or 0
-      local y, mo, d = tostring(e.d):match("^(%d+)-(%d+)-(%d+)$")
-      local t = y and time({ year = tonumber(y), month = tonumber(mo), day = tonumber(d), hour = 12 })
-      local day = t and (ns.DAYS and ns.DAYS[(date("*t", t).wday + 5) % 7 + 1] or "") or ""
-      list[#list + 1] = { title = (day ~= "" and (day .. " ") or "") .. (d and (d .. "/" .. mo) or e.d), quality = 1,
-        icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-        sub = string.format("Niveau %s · iLvl %.1f · %d %% du meilleur possible", e.lvl or "?", e.ilvl or 0, e.pct or 0),
-        right = "score " .. (e.score or 0),
-        right2 = delta ~= 0 and string.format("|cff%s%+d|r", delta > 0 and "4dff66" or "ff6060", delta) or "|cff9a9a9a=|r",
-        pct = e.pct }
-    end
-  end
-  showRows(list, "Rien à afficher pour l'instant.")
-end
-
 PAGE_FUNCS.trainer = function()
   local now, soon, cost, petNow = ns:TrainerList(6)
   hub.pageTitle:SetText("Sorts à apprendre")
@@ -526,12 +502,12 @@ local function itemQuality(id)
   return (ok and ns.isNum(q)) and q or 1
 end
 -- Coûts de fabrication d'un métier : coût de revient de chaque recette, composant par composant
-local function PAGE_CRAFT_COSTS(cur, btn)
+local function PAGE_CRAFT_COSTS(cur)
   local M = ns.MoneyText
   local fold = ns.Fold or string.lower
   local open = ns:IsAHOpen()
   local scanning = ns.IsReagentScanning and ns:IsReagentScanning()
-  local b = toolButton(btn, scanning and "Scan en cours…" or "Prix des composants (HV)", 150, function() ns:ScanReagentPrices() end)
+  local b = toolButton(1, scanning and "Scan en cours…" or "Prix des composants (HV)", 150, function() ns:ScanReagentPrices() end)
   if b.SetUsable then b:SetUsable(open and not scanning) end
   local recipes = {}
   for key, r in pairs(ns:CraftDB()) do
@@ -607,20 +583,11 @@ end
 
 PAGE_FUNCS.profs = function()
   local profs = ns:MyProfessions()
-  hub.pageTitle:SetText("Métiers")
   clearToolbar()
-  -- Recettes, favoris et liste de courses : HubMetiers.lua ; ici « À apprendre », « Coûts de fabrication » et « Recharges »
+  -- Recettes, favoris et liste de courses : HubMetiers.lua ; ici « À apprendre » et « Coûts de fabrication »
   local tab = hub.profTab or "book"
-  if tab == "book" or tab == "fav" or tab == "list" then return ns:ShowCraftBook(tab) end
-  local nTabs = ns:CraftTabs(tab)
-  if tab == "cd" then
-    -- Tableau : un personnage par ligne (les tiens d'abord, puis la guilde), une colonne par fabrication
-    local list, ready, total = ns:CooldownTable()
-    hub.pageSub:SetText(total > 0 and string.format("%d prêt%s sur %d · les tiens d'abord, puis la guilde (membres avec l'addon).", ready, ready > 1 and "s" or "", total)
-      or "Transmutations, étoffe lunaire, tamis à sel… : par personnage, les tiens d'abord, puis la guilde (membres avec l'addon).")
-    showRows(list, "Aucun temps de recharge connu. Fais une transmutation, de l'étoffe lunaire ou utilise ton tamis à sel une fois : l'addon le note ensuite.")
-    return
-  end
+  if tab ~= "learn" and tab ~= "cost" then return ns:ShowCraftBook(tab) end
+  hub.pageTitle:SetText(tab == "learn" and "Recettes à apprendre" or "Coûts de fabrication")
   if #profs == 0 then
     hub.pageSub:SetText("")
     showText("Aucun métier appris (ou le client ne donne pas encore tes métiers).")
@@ -634,15 +601,9 @@ PAGE_FUNCS.profs = function()
   cur = cur or profs[1]
   ns:CraftSideNav(cur.skillLine, function(l) hub.profSel = l; resetScroll(); ns:ShowHub("profs") end)
   -- Filtre « D'où vient la recette » pour les recettes à trouver ailleurs
-  local SRC_CHOICES = { { false, "Toutes les sources" }, { "v", "Vendeur" }, { "d", "Butin" }, { "r", "Réputation" }, { "q", "Quête" }, { "w", "Monde" } }
-  local srcLabel = "toutes"
-  for _, c in ipairs(SRC_CHOICES) do if c[1] and c[1] == hub.profSrc then srcLabel = c[2]:lower() end end
-  if tab == "learn" then
-    toolButton(nTabs + 1, "Source : " .. srcLabel, 130, function(self)
-      openChoiceMenu(self, SRC_CHOICES, function(v) hub.profSrc = v; resetScroll(); ns:ShowHub("profs") end)
-    end, hub.profSrc and true or false, "secondary")
-  end
-  if tab == "cost" then return PAGE_CRAFT_COSTS(cur, nTabs + 1) end
+  local SRC_CHOICES = { { false, "Toutes les sources", "toutes" }, { "v", "Vendeur" }, { "d", "Butin" }, { "r", "Réputation" }, { "q", "Quête" }, { "w", "Monde" } }
+  if tab == "cost" then return PAGE_CRAFT_COSTS(cur) end
+  ns._ToolChoice(1, "Source", SRC_CHOICES, hub.profSrc or false, function(v) hub.profSrc = v; resetScroll(); ns:ShowHub("profs") end)
   local plan = ns:ProfessionPlan(cur, 25)
   local spec = plan.spec
   hub.pageSub:SetText(string.format("%s %d/%d%s · %d recettes connues sur %d. %s", cur.name, cur.rank, cur.max, spec and (" · |cffffd100" .. spec .. "|r") or "", plan.known, plan.total,
@@ -735,31 +696,29 @@ PAGE_FUNCS.talents = function()
   -- Build suivi périmé (talents changés depuis) : remis sur celui qui correspond à tes talents, sans message
   if ns.TalentPlanSync then pcall(ns.TalentPlanSync, ns, trees, true, builds) end
   if hub.talTab ~= "builds" or #builds == 0 then hub.talTab = "trees" end
-  local n = 0
-  n = n + 1; toolButton(n, "Mes talents", 100, function() hub.talTab = "trees"; resetScroll(); ns:ShowHub("talents") end, hub.talTab == "trees")
-  if #builds > 0 then
-    n = n + 1; toolButton(n, "Talents conseillés", 140, function() hub.talTab = "builds"; resetScroll(); ns:ShowHub("talents") end, hub.talTab == "builds")
-  end
   -- Build montré et suivi : celui choisi dans le menu, sinon celui qui correspond le mieux à tes talents
   local cur = #builds > 0 and (ns:FollowedBuild(builds, trees, ns:ChosenBuildKey()) or builds[1]) or nil
   local seq = cur and ns:BuildSequence(cur, trees) or {}
+  -- Une seule liste : tes talents, ou un des builds conseillés (il devient le build suivi)
+  if #builds > 0 then
+    local entries = { { "trees", "Mes talents" }, { header = "Builds conseillés" } }
+    for _, bd in ipairs(builds) do entries[#entries + 1] = { bd.key, bd.name .. "  " .. bd.split } end
+    local onBuild = hub.talTab == "builds"
+    local tb = toolButton(1, "Afficher : " .. (onBuild and cur.name or "mes talents") .. " ▾", 240, function(self)
+      openChoiceMenu(self, entries, function(v)
+        hub.talTab = v == "trees" and "trees" or "builds"
+        for _, bd in ipairs(builds) do if bd.key == v then ns:ApplyBuild(bd) end end
+        resetScroll(); ns:ShowHub("talents")
+      end, onBuild and cur.key or "trees")
+    end)
+    tb.tip = onBuild and ns.BuildSourceText(cur) or "Tes talents, ou un build conseillé comparé aux tiens"
+  end
   local budget = ns:TalentBudget()
   hub.scroll:Hide()
   for _, r in ipairs(hub.rows) do r:Hide() end
   hub.talGrid:Show()
 
   if hub.talTab == "builds" and cur then
-    -- Plusieurs builds : menu pour en choisir un (il devient le build suivi)
-    if #builds > 1 then
-      n = n + 1; toolButton(n, "Build : " .. cur.name .. "  ▾", 240, function(self)
-        local entries = {}
-        for _, bd in ipairs(builds) do entries[#entries + 1] = { bd.key, bd.name .. "  " .. bd.split } end
-        openChoiceMenu(self, entries, function(v)
-          for _, bd in ipairs(builds) do if bd.key == v then ns:ApplyBuild(bd) end end
-          ns:ShowHub("talents")
-        end)
-      end, false, "secondary")
-    end
     local want, order = {}, {}
     for i, st in ipairs(seq) do
       if (want[st.e] or 0) < st.rank then want[st.e] = st.rank end
@@ -785,8 +744,7 @@ PAGE_FUNCS.talents = function()
     end
     hub.pageSub:SetText(string.format("%s (%s) · %.0f %% déjà en place · |cff40ff40vert : %d à prendre|r · |cffff5959rouge : %d en trop|r · toi / build",
       cur.name, cur.split, ns:BuildMatch(cur, trees), toTake, extra)
-      .. "\n|cff9a9a9a" .. table.concat(parts, " · ") .. " · survol d'un talent : pourquoi il est pris, et à quel niveau.|r"
-      .. (ns.BuildSourceText(cur) and ("\n|cff9a9a9a" .. ns.BuildSourceText(cur) .. ".|r") or ""))
+      .. "\n|cff9a9a9a" .. table.concat(parts, " · ") .. " · survol d'un talent : pourquoi il est pris, et à quel niveau.|r")
     return
   end
 
@@ -803,7 +761,7 @@ PAGE_FUNCS.talents = function()
       if st.e.rank < st.rank then nextTxt = string.format(" Prochain point conseillé : %s (%s).", st.e.name, st.t.name); break end
     end
   end
-  hub.pageSub:SetText(string.format("Tes talents : %s · %d / %d points%s.%s Survol d'un talent : son détail.", table.concat(per, "/"), spent, budget,
+  hub.pageSub:SetText(string.format("Tes talents : %s · %d / %d points%s.%s", table.concat(per, "/"), spent, budget,
     free > 0 and string.format(" (%d à placer dans la fenêtre des talents du jeu)", free) or "", nextTxt))
 end
 
@@ -915,20 +873,12 @@ PAGE_FUNCS.attune = function()
   local s, acc = skin(), accent()
   hub.pageTitle:SetText("Harmonisations")
   clearToolbar()
-  local kinds = { { "all", "Tout" }, { "raid", "Raids" }, { "key", "Clés de donjon" } }
-  for i, k in ipairs(kinds) do
-    toolButton(i, k[2], 80, function() hub.attKind = k[1]; resetScroll(); ns:ShowHub("attune") end, hub.attKind == k[1])
-  end
-  toolButton(#kinds + 1, "Tout déplier", 100, function() for _, a in ipairs(ns.ATTUNEMENTS) do hub.attOpen[a.key] = true end; ns:ShowHub("attune") end)
-  toolButton(#kinds + 2, "Tout replier", 100, function() for _, a in ipairs(ns.ATTUNEMENTS) do hub.attOpen[a.key] = false end; ns:ShowHub("attune") end)
   local rec = ns:UpdateMyRecord()
   local groups = { open = {}, soon = {} }
-  local doneCount, shown = 0, 0
+  local doneCount, shown, anyOpen = 0, 0, false
   for _, a in ipairs(ns.ATTUNEMENTS) do
-    if hub.attKind == "all" or a.kind == hub.attKind then
-      local st, when = ns:AttuneState(a.key)
-      if groups[st] then table.insert(groups[st], { a = a, when = when }) end
-    end
+    local st, when = ns:AttuneState(a.key)
+    if groups[st] then table.insert(groups[st], { a = a, when = when }) end
   end
   local list = {}
   local function block(entries, header)
@@ -946,6 +896,7 @@ PAGE_FUNCS.attune = function()
       -- Déplié par défaut : les chaînes commencées et pas finies
       local open = hub.attOpen[a.key]
       if open == nil then open = not done and doneSteps > 0 end
+      if open and p.total > 0 then anyOpen = true end
       local nx = p.next and p.steps[p.next]
       local sub
       if done then sub = "|cff4dff66✓ Terminé|r" .. (manual ~= nil and " · coché à la main" or "")
@@ -982,13 +933,18 @@ PAGE_FUNCS.attune = function()
   end
   block(groups.open, "Disponibles maintenant")
   block(groups.soon, "Ouvrent bientôt : prépare-toi")
+  -- Un seul bouton pour tout déplier ou tout replier, selon ce qui est ouvert
+  toolButton(1, anyOpen and "Tout replier" or "Tout déplier", 100, function()
+    for _, a in ipairs(ns.ATTUNEMENTS) do hub.attOpen[a.key] = not anyOpen end
+    ns:ShowHub("attune")
+  end)
   hub.pageSub:SetText(string.format("%d sur %d terminées, pour les donjons et raids ouverts. Clic : les étapes · clic droit : corriger ton statut.", doneCount, shown))
-  showRows(list, "Aucune harmonisation disponible dans ce filtre. Choisis « Tout ».")
+  showRows(list, "Aucune harmonisation disponible pour l'instant.")
 end
 
 PAGE_FUNCS.chars = function()
   hub.pageTitle:SetText("Mes personnages")
-  hub.pageSub:SetText("Tous tes personnages qui ont lancé l'addon (mis à jour à chaque connexion).")
+  hub.pageSub:SetText("Tous tes personnages qui ont lancé l'addon, puis les recharges de leurs métiers.")
   clearToolbar()
   local list = {}
   for key, c in pairs(ns.db.chars or {}) do
@@ -999,6 +955,12 @@ PAGE_FUNCS.chars = function()
       rightColor = col and { col.r, col.g, col.b } or nil, _k = c.ilvl or 0 }
   end
   table.sort(list, function(a, b) return a._k > b._k end)
+  -- Recharges des métiers de tous tes personnages (transmutation, étoffe lunaire, tamis à sel…)
+  local ok, cds = pcall(ns.CooldownRows, ns, nil, true)
+  for _, r in ipairs(ok and cds or {}) do
+    if r.header then r.header = "Recharge · " .. r.header end
+    list[#list + 1] = r
+  end
   showRows(list)
 end
 
@@ -1012,7 +974,7 @@ PAGE_FUNCS.lookup = function()
   hub.pageSub:SetText("Tous les objets équipables : où les obtenir et ce qu'ils te rapportent.")
   clearToolbar()
   hub.lookMine = hub.lookMine == nil and true or hub.lookMine
-  toolButton(1, "Seulement pour moi", 140, function() hub.lookMine = not hub.lookMine; resetScroll(); ns:ShowHub("lookup") end, hub.lookMine)
+  ns._ToolCheck(1, "Seulement pour moi", hub.lookMine, function() hub.lookMine = not hub.lookMine; resetScroll(); ns:ShowHub("lookup") end)
   local q = ns.Fold(hub.query)
   if #q < 3 then showRows({}, "Tape au moins 3 lettres dans la recherche en haut (ex. « dague »).") return end
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
@@ -1766,12 +1728,13 @@ PAGE_FUNCS.instances = function()
     if open == false and when then lvl = lvl .. " · " .. ns.OpenDateText(when) end
     hub.pageSub:SetText(string.format("%s · niveau %s · %d joueurs · %d boss · %d quêtes. En vert : ce qui t'améliore pour ta spé.",
       ns.IsRaidInstance(zid) and "Raid" or "Donjon", lvl, info and info[3] or 5, #bosses, math.max(#quests, (ns:InstanceQuestCount(zid)))))
-    toolButton(1, "← Instances", 90, function() hub.instSel = false; hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end)
+    hub.toolFirst = true
+    toolButton(1, "← Retour", 90, function() hub.instSel = false; hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end)
     local tabs = { { "boss", "Boss (" .. #bosses .. ")" }, { "quests", "Quêtes (" .. math.max(#quests, (ns:InstanceQuestCount(zid))) .. ")" }, { "loot", "Tout le butin" } }
     for i, t in ipairs(tabs) do
-      toolButton(i + 1, t[2], 80, function() hub.instTab = t[1]; hub.instBoss = false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0; resetScroll(); ns:ShowHub("instances") end, hub.instTab == t[1])
+      toolButton(i + 1, t[2], 80, function() hub.instTab = t[1]; hub.instBoss = false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0; resetScroll(); ns:ShowHub("instances") end, hub.instTab == t[1], "seg")
     end
-    toolButton(#tabs + 2, "Pour moi", 70, function() hub.instMine = not hub.instMine; ns:ShowHub("instances") end, hub.instMine)
+    ns._ToolCheck(#tabs + 2, "Pour moi", hub.instMine, function() hub.instMine = not hub.instMine; ns:ShowHub("instances") end)
     local function keep(items)
       if not hub.instMine then return items end
       local f = {}
@@ -1809,10 +1772,8 @@ PAGE_FUNCS.instances = function()
   end
   hub.pageTitle:SetText("Donjons et raids")
   hub.pageSub:SetText("Niveaux, ouverture et objets qui t'améliorent. Clic : butin par boss et quêtes.")
-  local filters = { { "level", "À mon niveau" }, { "all", "Tous" }, { "d", "Donjons" }, { "r", "Raids" }, { "soon", "À venir" } }
-  for i, f in ipairs(filters) do
-    toolButton(i, f[2], 80, function() hub.instFilter = f[1]; hub.instOff = 0; resetScroll(); ns:ShowHub("instances") end, hub.instFilter == f[1])
-  end
+  local filters = { { "level", "À mon niveau", "à mon niveau" }, { "all", "Tous", "tous" }, { "d", "Donjons", "donjons" }, { "r", "Raids", "raids" }, { "soon", "À venir", "à venir" } }
+  ns._ToolChoice(1, "Afficher", filters, hub.instFilter, function(v) hub.instFilter = v; hub.instOff = 0; resetScroll(); ns:ShowHub("instances") end)
   local lvl = UnitLevel("player") or 60
   local list, cards = {}, {}
   local q = hub.query and ns.Fold(hub.query) or ""
@@ -1850,7 +1811,7 @@ PAGE_FUNCS.upcoming = function()
   clearToolbar()
   hub.pageTitle:SetText("Objets à venir")
   hub.pageSub:SetText("Objets des prochaines mises à jour que ta classe pourra porter, avec leur gain.")
-  toolButton(1, "Seulement mes améliorations", 180, function() hub.upMine = not hub.upMine; resetScroll(); ns:ShowHub("upcoming") end, hub.upMine)
+  ns._ToolCheck(1, "Seulement mes améliorations", hub.upMine, function() hub.upMine = not hub.upMine; resetScroll(); ns:ShowHub("upcoming") end)
   local list = {}
   local cur, n = nil, 0
   for _, x in ipairs(ns:UpcomingItems()) do
@@ -1951,28 +1912,24 @@ PAGE_FUNCS.bags = function()
   pcall(ns.ScanInventory, ns)
   local view = bagsView()
   local onBank = view ~= "chars"
-  -- Ta banque d'abord (vue par défaut), puis la liste de tes personnages
-  toolButton(1, "Banque", 70, function() hub.bagView = bankView(); resetScroll(); ns:ShowHub("bags") end, onBank)
-  toolButton(2, "Personnages", 90, function() hub.bagView = "chars"; resetScroll(); ns:ShowHub("bags") end, view == "chars")
-  if view == "chars" then charsList() return end
+  -- Une liste : la banque d'un personnage (la tienne d'abord), ou tous tes personnages ; une autre : le rangement
   local who, chars = bankWho()
+  local choices = {}
+  for i, w in ipairs(chars) do choices[i] = { w, "Banque de " .. ns.ShortName(w), "banque de " .. ns.ShortName(w) } end
+  choices[#choices + 1] = { "*", "Or et place de mes personnages", "or et place" }
+  ns._ToolChoice(1, "Afficher", choices, onBank and who or "*", function(v)
+    if v == "*" then hub.bagView = "chars" else hub.pbWho, hub.pbTab = v, 1; hub.bagView = onBank and view or bankView() end
+    resetScroll(); ns:ShowHub("bags")
+  end)
+  if view == "chars" then charsList() return end
   local r = ns:Inventories()[who] or {}
   local name = ns.ShortName(who)
   local q = hub.query and ns.Fold(hub.query) or ""
-  for i, v in ipairs({ { "type", "Par type" }, { "grid", "Comme en jeu" }, { "list", "Liste" } }) do
-    toolButton(2 + i, v[2], 90, function()
-      hub.bagView = v[1]
-      if ns.db then ns.db.pbLayout = (v[1] ~= "type") and v[1] or nil end
-      resetScroll(); ns:ShowHub("bags") end, view == v[1], "secondary")
-  end
-  -- Autre personnage : au suivant dont la banque est connue
-  if #chars > 1 then
-    toolButton(6, "Personnage : " .. name .. " ›", 150, function()
-      local i = 1
-      for k, w in ipairs(chars) do if w == who then i = k end end
-      hub.pbWho = chars[i % #chars + 1]
-      resetScroll(); ns:ShowHub("bags") end)
-  end
+  ns._ToolChoice(2, "Rangement", { { "type", "Par type", "par type" }, { "grid", "Comme en jeu", "comme en jeu" }, { "list", "Liste", "liste" } }, view, function(v)
+    hub.bagView = v
+    if ns.db then ns.db.pbLayout = (v ~= "type") and v or nil end
+    resetScroll(); ns:ShowHub("bags")
+  end)
   local seen = r.bankT and r.bankLayout and ("vue le " .. date("%d/%m à %H:%M", r.bankT)) or "pas encore vue"
   hub.pageSub:SetText("Banque de " .. name .. ", " .. seen .. ". " .. PRIVATE)
   -- Par type : tous les onglets réunis, rangés en Équipement, Consommables, Composants… (HubBank.lua)

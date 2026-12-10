@@ -29,7 +29,7 @@ end
 local labels = {}
 for _, bt in ipairs(WFOHubFrame.toolButtons) do if bt:IsShown() then labels[#labels + 1] = bt.text:GetText() end end
 print("barre :", table.concat(labels, " | "))
-assert(labels[1] == "Mes talents" and (labels[2] == nil or labels[2] == "Talents conseillés") and #labels <= 2, "deux choix seulement")
+assert((labels[1] == nil or labels[1] == "Afficher : mes talents") and #labels <= 1, "une seule liste")
 print("sous-titre :", WFOHubFrame.pageSub._text)
 assert((WFOHubFrame.pageSub._text or ""):find("Tes talents", 1, true), "sous-titre : tes talents")
 print("OK arbres de talents")
