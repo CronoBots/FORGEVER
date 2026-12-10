@@ -21,7 +21,7 @@ for npc, raw in pairs(ns.DROP_RATES or {}) do
     end
   end
 end
-check("relevé chargé (" .. n .. " boss), lignes valides" .. (#bad > 0 and (" — " .. table.concat(bad, " ", 1, math.min(5, #bad))) or ""), n >= 30 and #bad == 0)
+check("relevé chargé (" .. n .. " boss), lignes valides" .. (#bad > 0 and (" — " .. table.concat(bad, " ", 1, math.min(5, #bad))) or ""), n >= 300 and #bad == 0)
 local p, kills = ns.DropChance(10363, 13142)
 print(string.format("  Général Drakkisath, Ceinture de Brigam : %s sur %s victoires", tostring(p), tostring(kills)))
 check("Général Drakkisath, Ceinture de Brigam : environ 23 % (Wowhead Forever)", p and p > 15 and p < 30 and kills > 1000)

@@ -7,4 +7,6 @@
 
 ## État du relevé (10/12/2026)
 
-35 boss relevés sur 327 : ceux de 622 à 3914 par numéro, plus Général Drakkisath (10363). Le relevé s'est arrêté au PNJ 3927, quand Wowhead a refusé la requête (statut 405, protection contre les robots). Il reprendra au PNJ 3927, lentement, une page à la fois, et s'arrêtera au premier refus. Jamais de contournement.
+Les 327 boss sont relevés : 1 257 couples objet/boss sur 1 327 voulus. Huit boss n'ont aucun de nos objets sur leur page (3865, 5762, 7274, 8443, 9034, 9438, 15341, 16059) ; l'addon n'affiche alors aucune chance. Quelques objets manquent aussi sur la page de 22 autres boss.
+
+Pour refaire le relevé : lentement, une page à la fois (10 secondes d'écart au moins), et arrêt au premier refus. Jamais de contournement.
