@@ -55,6 +55,17 @@ check("emplacement anglais", ns.SLOT_ALIASES.head == 1 and ns.SLOT_ALIASES.mainh
 check("PNJ en anglais", ns.NpcName(247207) == "Blackmaw Behemoth" or ns.NpcName(247207) == nil)
 -- Toutes les pages du menu (leur liste réelle), les onglets de la guilde, les réglages des deux côtés ; infobulles
 -- de chaque élément survolé
+-- Les textes affichés sont reposés après l'ouverture (polices arrivées en retard) : ils ne doivent pas être traduits
+-- une 2e fois (« Sort: biggest gain » devenait « Spell: biggest profit »)
+for _, p in ipairs({ "home", "ah", "settings", "guild", "gear", "bis" }) do
+  ns:ShowHub(p)
+  local before = {}
+  for i, fs in ipairs(ALL) do before[i] = rawget(fs, "_text") end
+  RunTimers()
+  local bad
+  for i, t in pairs(before) do local now = rawget(ALL[i], "_text"); if now ~= t and ns.Tr(t) == now then bad = t .. " → " .. tostring(now) end end
+  check("textes anglais stables : " .. p .. (bad and (" (" .. bad .. ")") or ""), bad == nil)
+end
 local function hoverAll()
   for i = 1, #FRAMES do
     local f = FRAMES[i]

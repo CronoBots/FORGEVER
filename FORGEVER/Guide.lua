@@ -13,9 +13,9 @@ end
 function ns:AllUpgrades(key)
   key = key or self:GetProfileKey()
   local c = self._allUp
-  if c and c.gen == self.gen and c.key == key then return c.list end
-  local list = {}
   local idx = self:WearableIndex()
+  if c and c.gen == self.valGen and c.idx == idx and c.key == key then return c.list end
+  local list = {}
   local worn = {}
   for _, l in pairs(self:Equipped().links) do local id = ns.GetItemID(l); if id then worn[id] = true end end
   for _, items in pairs(idx.byLoc) do
@@ -27,7 +27,7 @@ function ns:AllUpgrades(key)
     end
   end
   table.sort(list, function(a, b) return a.gain > b.gain end)
-  self._allUp = { gen = self.gen, key = key, list = list }
+  self._allUp = { gen = self.valGen, idx = idx, key = key, list = list }
   return list
 end
 

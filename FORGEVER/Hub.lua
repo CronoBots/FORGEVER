@@ -231,7 +231,7 @@ local function refreshFonts()
     if fs.GetText and fs:IsVisible() then
       local t = fs:GetText()
       setFont(fs, f[1], f[2])
-      if t and t ~= "" then fs:SetText(" "); fs:SetText(t) end
+      if t and t ~= "" then ns.SetShownText(fs, " "); ns.SetShownText(fs, t) end
     end
   end
 end
@@ -3789,15 +3789,17 @@ end
 
 -- Rafraîchissement regroupé (messages de la guilde en rafale) : une seule reconstruction toutes les 0,3 s,
 -- et jamais en combat (fait à la sortie du combat)
-local soonPending = false
+local soonPending, soonOnly = false, nil
 function ns:RefreshHubSoon(only)
-  if soonPending or not (hub and hub:IsShown()) then return end
+  if not (hub and hub:IsShown()) then return end
   if only and hub.page ~= only then return end
-  soonPending = true
+  -- Déjà en attente pour une autre page (tout un combat parfois) : la demande vaut alors pour la page affichée
+  if soonPending then if soonOnly ~= only then soonOnly = nil end return end
+  soonPending, soonOnly = true, only
   local function run()
     if InCombatLockdown and InCombatLockdown() then C_Timer.After(1, run) return end
     soonPending = false
-    ns:RefreshHub(only)
+    ns:RefreshHub(soonOnly)
   end
   if C_Timer and C_Timer.After then C_Timer.After(0.3, run) else soonPending = false; ns:RefreshHub(only) end
 end

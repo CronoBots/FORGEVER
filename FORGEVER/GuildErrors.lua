@@ -10,12 +10,7 @@ local MAX_PER_SESSION, MAX_KEPT = 8, 80
 local sentSession, sentCount = {}, 0
 
 local function clean(s, n) return (tostring(s or ""):gsub("[|%^~%c]", " "):gsub("%s+", " "):sub(1, n)) end
-local function version()
-  local f = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-  local ok, v = pcall(f or function() end, ADDON, "Version")
-  return ok and type(v) == "string" and v or "?"
-end
-ns.WFOVersion = version
+local version = ns.WFOVersion -- (Core.lua)
 
 -- kind : « E » erreur Lua, « B » action bloquée ; key : identifiant de l'erreur (le même texte n'est envoyé qu'une fois par version)
 function ns:ReportError(kind, key, msg, where)
@@ -30,17 +25,20 @@ function ns:ReportError(kind, key, msg, where)
   ns._guildSend("X", table.concat({ kind == "B" and "B" or "E", clean(v, 12), clean(msg, 180), clean(where, 100) }, "^"))
 end
 
--- À la connexion : erreurs notées récemment (avant que la guilde soit prête, ou avant cette version) et pas encore envoyées
+-- À la connexion : erreurs notées récemment avec cette version, avant que la guilde soit prête, et pas encore envoyées
+-- (celles d'une version précédente, peut-être déjà corrigées, ne repartent pas)
 function ns:ReportPendingErrors()
   if not self.db then return end
-  local cut = (time and time() or 0) - 7 * 86400
+  local cut, v = (time and time() or 0) - 7 * 86400, version()
   for msg, e in pairs(self.db.errLog or {}) do
-    if type(e) == "table" and (e.t or 0) > cut then
+    if type(e) == "table" and (e.t or 0) > cut and e.v == v then
       local where = ns.OurFileLine and ns.OurFileLine(e.stack) or ""
       self:ReportError("E", msg, msg, where)
     end
   end
-  for k in pairs(self.db.blockedOurs or {}) do self:ReportError("B", k, "Action bloquée : " .. k, "") end
+  for k, b in pairs(self.db.blockedOurs or {}) do
+    if type(b) == "table" and b.v == v then self:ReportError("B", k, "Action bloquée : " .. k, "") end
+  end
 end
 
 -- Réception (appelée par Guild.lua) : gardée, sans jamais rien afficher

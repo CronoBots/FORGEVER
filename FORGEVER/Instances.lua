@@ -210,7 +210,7 @@ end
 function ns:InstanceList()
   local c = self._instList
   local today = ns.ContentToday()
-  if c and c.gen == self.gen and c.day == today then return c.list end
+  if c and c.gen == self.valGen and c.day == today then return c.list end
   local out = {}
   for zid, z in pairs(self:InstanceIndex()) do
     local info = ns.INSTANCE_INFO[zid] or { 60, 60, ns.INSTANCES[zid] == 2 and 40 or 5 }
@@ -234,7 +234,7 @@ function ns:InstanceList()
     if a.min ~= b.min then return a.min < b.min end
     return a.name < b.name
   end)
-  self._instList = { gen = self.gen, day = today, list = out }
+  self._instList = { gen = self.valGen, day = today, list = out }
   return out
 end
 
@@ -303,8 +303,8 @@ end
 -- Objets des prochaines mises à jour que la classe pourra porter au niveau 60, avec le gain pour la spé
 function ns:UpcomingItems()
   local c = self._upcoming
-  if c and c.gen == self.gen then return c.list end
   local today = ns.ContentToday()
+  if c and c.gen == self.valGen and c.day == today then return c.list end
   local list = {}
   for id in pairs(ns.ITEMS_DB or {}) do
     local d = ns.DBItem(id)
@@ -317,7 +317,7 @@ function ns:UpcomingItems()
     if a.d.date ~= b.d.date then return a.d.date < b.d.date end
     return a.gain > b.gain
   end)
-  self._upcoming = { gen = self.gen, list = list }
+  self._upcoming = { gen = self.valGen, day = today, list = list }
   return list
 end
 

@@ -18,7 +18,7 @@ local LOCALE = type(WFO_LOCALE) == "table" and WFO_LOCALE or nil
 local PHRASES
 ns.LANG = "fr"
 do
-  local index = {}      -- premier mot → { { fr, en }, … } du plus long au plus court
+  local index = {}      -- premier mot → { phrase française, … } de la plus longue à la plus courte
   local memo, memoN = {}, 0
   local langSet = false -- avant le choix, les textes créés restent prêts à être traduits
   -- Mots : lettres ASCII, chiffres et caractères accentués. Les signes UTF-8 commençant par 0xC2 (espace insécable,
@@ -56,14 +56,15 @@ do
         end
       end
     end
-    for fr, en in pairs(all) do
+    for fr in pairs(all) do
       local w = firstWord(fr)
       if w then
-        index[w] = index[w] or {}
-        table.insert(index[w], { fr, en })
+        local l = index[w]
+        if l then l[#l + 1] = fr else index[w] = { fr } end
       end
     end
-    for _, l in pairs(index) do table.sort(l, function(a, b) return #a[1] > #b[1] end) end
+    for _, l in pairs(index) do if l[2] then table.sort(l, function(a, b) return #a > #b end) end end
+    PHRASES = all -- (la table lue dans Locale.lua n'est plus gardée : voir SetLanguage)
   end
   -- « en » : interface en anglais ; sinon français, et les textes anglais sont libérés de la mémoire
   function ns.SetLanguage(lang)
@@ -73,6 +74,9 @@ do
       PHRASES, ns.LANG = LOCALE.phrases, "en"
       ns.QUEST_NAMES_EN = type(LOCALE.quests) == "table" and LOCALE.quests or nil
       buildIndex()
+      LOCALE.phrases = nil
+    elseif lang == "en" and PHRASES then
+      ns.LANG = "en" -- déjà en anglais (choix d'utilisation fait à la connexion) : rien à refaire
     else
       PHRASES, ns.LANG, ns.QUEST_NAMES_EN, index = nil, "fr", nil, {}
       LOCALE = nil
@@ -96,10 +100,10 @@ do
       we = wordEnd(s, ws, we)
       local hit
       for _, c in ipairs(index[s:sub(ws, we)] or {}) do
-        local k = c[1]
+        local k = c
         if s:sub(ws, ws + #k - 1) == k and not wordByte(s:byte(ws + #k)) then hit = c; break end
       end
-      if hit then out[#out + 1] = hit[2]; i = ws + #hit[1]
+      if hit then out[#out + 1] = PHRASES[hit]; i = ws + #hit
       else out[#out + 1] = s:sub(ws, we); i = we + 1 end
     end
     return table.concat(out)
@@ -155,11 +159,16 @@ do
   function ns.TrFS(fs)
     if (PHRASES or not langSet) and fs and fs.SetText and not wrapped[fs] then
       local set, fmt = fs.SetText, fs.SetFormattedText
-      wrapped[fs] = true
+      wrapped[fs] = set
       fs.SetText = function(self, t, ...) return set(self, ns.Tr(t), ...) end
       if fmt then fs.SetFormattedText = function(self, f, ...) return set(self, ns.Tr(string.format(f, ...))) end end
     end
     return fs
+  end
+  -- Texte déjà à l'écran (lu par GetText) reposé tel quel : retraduit, il changerait (« chat » → « cat »)
+  function ns.SetShownText(fs, t)
+    local set = wrapped[fs]
+    if set then set(fs, t) else fs:SetText(t) end
   end
   -- Lignes d'infobulle ajoutées par l'addon
   function ns.TrAdd(tt, t, ...) return tt:AddLine(ns.Tr(t), ...) end
@@ -206,6 +215,13 @@ function ns.Print(msg, ...)
   DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[FORGEVER]|r " .. ns.Tr(tostring(msg)))
 end
 
+-- Version de l'addon (fichier .toc), « ? » si le jeu ne la donne pas
+function ns.WFOVersion()
+  local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local ok, v = pcall(get or function() end, ADDON, "Version")
+  return ok and type(v) == "string" and v or "?"
+end
+
 -- Erreurs de l'addon : notées (pour la correction) et retenues, pour ne jamais déclencher l'avertissement
 -- « Vos add-ons subissent un grand nombre d'erreurs » du jeu. Les erreurs des autres addons passent normalement.
 do
@@ -222,13 +238,18 @@ do
     if type(stack) ~= "string" then return "" end
     return stack:match("(FORGEVER[^%]\n]*%.lua%]?:%d+)") or stack:match("(WowForeverOptimizer[^%]\n]*%.lua%]?:%d+)") or ""
   end
-  local function ours(msg)
+  -- st : pile d'appels lue par le gestionnaire, sans lui (avec lui, elle citerait toujours ce fichier-ci et les erreurs
+  -- de tous les addons passeraient pour les nôtres)
+  local function ours(msg, st)
     if type(msg) ~= "string" then return false end
     if hasOurs(msg) then return true end
-    local ok, st = pcall(debugstack, 3, 6, 0)
-    return ok and type(st) == "string" and hasOurs(st)
+    -- Erreur située dans le fichier d'un autre addon : pas la nôtre, même si FORGEVER est plus bas dans la pile
+    if msg:find("AddOns[/\\]") and not msg:find("Blizzard_") then return false end
+    -- « tainted by 'FORGEVER' » : erreur dans le code du jeu, causée par nous
+    if msg:find("tainted by '" .. ADDON .. "'", 1, true) then return true end
+    return st ~= nil and hasOurs(st)
   end
-  function ns:LogError(msg)
+  function ns:LogError(msg, st)
     -- Chemin court : « Guide.lua:12 »
     msg = tostring(msg or "?"):gsub("^.-Interface[/\\]AddOns[/\\]", ""):gsub("^FORGEVER[/\\]", ""):gsub("^WowForeverOptimizer[/\\]", "")
     ns._errBuffer = ns._errBuffer or {}
@@ -236,9 +257,13 @@ do
     if ns.db and not ns.db.errLog then ns.db.errLog = ns._errBuffer; log = ns.db.errLog end
     local e = log[msg] or { n = 0 }
     e.n, e.t = e.n + 1, time and time() or 0
-    if e.n == 1 then
-      local ok, st = pcall(debugstack, 3, 8, 0)
-      e.stack = ok and type(st) == "string" and st:gsub("Interface[/\\]AddOns[/\\]", ""):sub(1, 600) or nil
+    -- Pile relevée à la première fois, puis à la première fois de chaque version (les lignes changent)
+    local v = ns.WFOVersion()
+    if e.n == 1 or e.v ~= v then
+      e.v = v
+      -- st : donnée par le gestionnaire ; appel direct (Guide.lua, Hub.lua) : lue ici
+      if st == nil then local ok, s = pcall(debugstack, 3, 8, 0); st = ok and s or nil end
+      e.stack = type(st) == "string" and st:gsub("Interface[/\\]AddOns[/\\]", ""):sub(1, 600) or nil
     end
     log[msg] = e
     -- Première fois dans cette session : rapport au développeur par le canal caché de la guilde (voir GuildErrors.lua)
@@ -250,8 +275,11 @@ do
   end
   if seterrorhandler and prev then
     seterrorhandler(function(msg, ...)
-      if ours(msg) then
-        local ok = pcall(ns.LogError, ns, msg)
+      -- Niveaux : 1 = pcall, 2 = cette fonction, 3 = là où l'erreur s'est produite (à lire ici, pas dans une autre fonction)
+      local okS, st = pcall(debugstack, 3, 8, 0)
+      if not okS or type(st) ~= "string" then st = nil end
+      if ours(msg, st) then
+        local ok = pcall(ns.LogError, ns, msg, st)
         if ok then return end
       end
       return prev(msg, ...)
@@ -339,7 +367,8 @@ end
 ---------------------------------------------------------------------------
 -- Caches
 -- Tout ce qui ne change qu'avec l'équipement, la spé, les poids ou le niveau est calculé une fois.
--- « gen » augmente à chaque invalidation : les caches dépendants se vident tout seuls.
+-- « gen » augmente à chaque invalidation, « valGen » seulement quand la valeur des objets peut changer (pas pour un
+-- objet qui entre dans un sac) : les caches dépendants se vident tout seuls.
 ---------------------------------------------------------------------------
 local CACHE_MAX = 3000
 local itemInfo = {}   -- lien -> { id, loc, ench }   (ne change jamais pour un lien donné)
@@ -347,7 +376,8 @@ local itemStats = {}  -- lien -> table de stats     (idem)
 local itemCount = 0
 local dbInfo = {}     -- « wfo:ID » -> fiche (borné par la taille de la base : hors du cache limité)
 ns.gen = 1
-local cmpCache, cmpGen = {}, 0      -- comparaisons à l'équipement porté (infobulles, sacs)
+ns.valGen = 1
+local cmpCache, cmpGen, cmpCount = {}, 0, 0 -- comparaisons à l'équipement porté (infobulles, sacs)
 local scoreCache, scoreGen = {}, 0  -- scores d'objets
 local scoreCount = 0
 
@@ -374,7 +404,8 @@ local function info(link)
     local ok, itemID, _, _, equipLoc, _, _, subID = pcall(GetItemInfoInstantF, link)
     i = {
       id = ok and isNum(itemID) and itemID or nil,
-      loc = ok and isStr(equipLoc) and equipLoc ~= "" and equipLoc or nil,
+      -- (le client moderne rend « INVTYPE_NON_EQUIP_IGNORE », et non une chaîne vide, pour un objet non équipable)
+      loc = ok and isStr(equipLoc) and equipLoc ~= "" and equipLoc ~= "INVTYPE_NON_EQUIP_IGNORE" and equipLoc or nil,
       sub = ok and isNum(subID) and subID or nil, -- sous-classe (19 = baguette)
       ench = tonumber(link:match("item:%d+:(%d*)") or "") or 0,
     }
@@ -504,6 +535,13 @@ function ns:InitDB()
   -- Après la 3.9.7 : plus de résumé du donjon dans la discussion en y entrant (la fenêtre du donjon le montre)
   db.opts.instanceSummary = nil
   db.rares, db.treasures, db.syncRares = nil, nil, nil
+  -- Relevé des traductions du jeu (/wfo harvest, outil du développeur) : gardé 7 jours
+  if type(db.harvest) == "table" then
+    for loc, h in pairs(db.harvest) do
+      if type(h) ~= "table" or (tonumber(h.t) or 0) < time() - 7 * 86400 then db.harvest[loc] = nil end
+    end
+    if next(db.harvest) == nil then db.harvest = nil end
+  end
   -- 3.9.3 : site compagnon fermé : exports pour son synchroniseur et code de guilde effacés (les prix des
   -- marchands, « syncVendor », restent : l'addon s'en sert)
   for _, k in ipairs({ "syncChars", "syncGuild", "syncGuildKey", "syncBank", "syncAH", "syncInv", "syncAt",
@@ -758,9 +796,15 @@ end
 
 -- Détection de la spé : mise en cache (elle lit les arbres de talents), recalculée aux changements de talents
 function ns:GetProfileKey()
+  local gk = self:TalentGroupKey()
   local k = self._detected
+  -- Double spé : spé détectée pour l'autre jeu de talents (le jeu vient d'en changer) → relue pour celui-ci
+  if self._detectedGroup and self._detectedGroup ~= gk then
+    k = nil
+    self._groupSwapAt = GetTime and GetTime() or nil
+  end
   if not k then
-    k = self:DetectProfileKey(); self._detected = k
+    k = self:DetectProfileKey(); self._detected, self._detectedGroup = k, gk
     -- Talents pas encore lus par le jeu (juste après la connexion) : nouvel essai quelques secondes plus tard
     if not self._detectedByPoints and C_Traits and C_Timer and (self._detectRetry or 0) < 6 then
       self._detectRetry = (self._detectRetry or 0) + 1
@@ -772,17 +816,19 @@ function ns:GetProfileKey()
       end)
     end
   end
-  if self:HasOverride() then
+  local ov = self.db and self.db.override[gk]
+  if ov ~= nil and ns.PROFILES[ov] then
     -- Spé choisie à la main : gardée, même d'un autre arbre, tant que tes points restent dans l'arbre où ils
     -- étaient au moment du choix ; talents passés dans un autre arbre depuis → le choix manuel est retiré et la spé
     -- détectée reprend (message une fois). Ancien choix sans arbre noté : l'arbre de la spé choisie.
-    local ov = self.db.override[self:TalentGroupKey()]
-    local made = self.db.overrideTree and self.db.overrideTree[self:TalentGroupKey()]
+    local made = self.db.overrideTree and self.db.overrideTree[gk]
+    -- Juste après un changement de jeu de talents, les points peuvent arriver en retard : rien n'est retiré pendant 2 s
+    local settled = not (self._groupSwapAt and GetTime and GetTime() - self._groupSwapAt < 2)
     local to, td = made or treeOfKey(ov), treeOfKey(k)
     local po, pd = ns.PROFILES[ov], ns.PROFILES[k]
-    if self._detectedByPoints and to and td and to ~= td and po and pd and po.class == pd.class then
-      self.db.override[self:TalentGroupKey()] = nil
-      if self.db.overrideTree then self.db.overrideTree[self:TalentGroupKey()] = nil end
+    if settled and self._detectedByPoints and to and td and to ~= td and po and pd and po.class == pd.class then
+      self.db.override[gk] = nil
+      if self.db.overrideTree then self.db.overrideTree[gk] = nil end
       local p = ns.PROFILES[k]
       if ns.Print and not (ns.opts and ns.opts.specMessages == false) then ns.Print("Tes talents ont changé d'arbre : spé détectée « " .. (p and p.name or k) .. " » (le choix manuel est retiré).") end
     else
@@ -888,6 +934,13 @@ ns.measured = {}
 -- what : "equip" (équipement), "bags", "profil", "poids", "level", nil = tout
 function ns:InvalidateCaches(what)
   self.gen = self.gen + 1
+  -- Un changement de sac ne change la valeur d'aucun objet : scores, comparaisons et listes d'améliorations sont gardés.
+  -- Seule exception : une pièce portée que le jeu n'avait pas encore chargée (comptée 0) → tout est refait, cinq fois
+  -- au plus (une pièce sans aucune stat reste illisible).
+  if what ~= "bags" then self._unreadTries = 0
+  elseif self._wornUnread then self._unreadTries = (self._unreadTries or 0) + 1 end
+  if what ~= "bags" or (self._wornUnread and self._unreadTries <= 5) then self.valGen = self.valGen + 1 end
+  self._wornUnread = nil
   if what == nil or what == "equip" or what == "level" or what == "profil" then
     wipe(self.ratingCache)
     self.hitCache = nil
@@ -896,8 +949,12 @@ function ns:InvalidateCaches(what)
   if what == nil or what == "profil" then self._detected = nil; self._classKeys = nil end
   if what == nil or what == "level" then self._usable = nil; self._player = nil end
   if what == nil or what == "bags" or what == "level" then self._bags = nil end
-  -- Classement fixe par emplacement (SlotRank, SlotTop, BisFloor) : refait quand les poids, la spé ou le niveau changent
-  if what == nil or what == "poids" or what == "profil" or what == "level" then self._slotRanks = nil end
+  -- Classement fixe par emplacement (SlotRank, SlotTop, BisFloor) : refait quand les poids ou le niveau changent. Il est
+  -- rangé par spé : changer de talents garde ceux déjà faits.
+  if what == nil or what == "poids" or what == "level" then
+    self._slotRanks = nil
+    if self._rankIdx then self._rankIdx.heads = nil end -- ex aequo des sources, départagés par les poids
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -933,7 +990,8 @@ function ns:RatingPerPercent(stat)
   ratio = ratio or ns.RATING_FALLBACK[stat] or 10
   -- En combat, la mesure est impossible : la valeur par défaut n'est pas gardée en cache
   -- (elle l'est si le client n'a pas du tout l'API : rien de mieux à attendre)
-  if measurable or not api then self.ratingCache[stat] = ratio end
+  if measurable or not api then self.ratingCache[stat] = ratio
+  else self._combatScored = true end -- scores calculés avec la valeur par défaut : refaits à la fin du combat (Main.lua)
   return ratio
 end
 
@@ -968,7 +1026,8 @@ function ns:GetCurrentHit(hitType)
   if c then return c.rating, c.pct end
   local pct = self:HitBreakdown(hitType)
   local rating = pct * self:RatingPerPercent("HIT")
-  if not (InCombatLockdown and InCombatLockdown()) then self.hitCache[hitType] = { rating = rating, pct = pct } end
+  if InCombatLockdown and InCombatLockdown() then self._combatScored = true
+  else self.hitCache[hitType] = { rating = rating, pct = pct } end
   return rating, pct
 end
 
@@ -1010,13 +1069,16 @@ function ns:ScoreItem(link, opts)
   opts = opts or EMPTY
   local key = opts.profileKey or self:GetProfileKey()
   local rh = opts.replacedHit or 0
-  if scoreGen ~= self.gen then wipe(scoreCache); scoreGen = self.gen; scoreCount = 0 end
+  if scoreGen ~= self.valGen then wipe(scoreCache); scoreGen = self.valGen; scoreCount = 0 end
   local ck = link .. "\1" .. (opts.slot or 0) .. "\1" .. rh .. "\1" .. key .. (opts.intrinsic and "\1i" or "")
   local hit = scoreCache[ck]
   if hit then return hit, itemStats[link] end
 
   local stats = self:GetItemStatTable(link)
-  if not stats then return nil end
+  if not stats then
+    for _, l in pairs(self:Equipped().links) do if l == link then self._wornUnread = true end end
+    return nil
+  end
   local profile = ns.PROFILES[key] or ns.PROFILES.GENERIC
   local w = self:GetWeights(key)
   local equipLoc = ns.GetEquipLoc(link)
@@ -1158,13 +1220,13 @@ end
 -- Compare un objet à ce qui est porté. Renvoie newScore, oldScore, label (résultat mis en cache)
 function ns:CompareToEquipped(link, key)
   key = key or self:GetProfileKey()
-  if cmpGen ~= self.gen then wipe(cmpCache); cmpGen = self.gen end
+  if cmpGen ~= self.valGen or cmpCount > CACHE_MAX then wipe(cmpCache); cmpGen, cmpCount = self.valGen, 0 end
   local ck = link .. "\1" .. key
   local c = cmpCache[ck]
   if c then return c[1], c[2], c[3] end
   local n, o, w = self:CompareRaw(link, key)
   -- « pas comparable » n'est pas gardé : l'objet peut être chargé par le client un peu plus tard
-  if n ~= nil then cmpCache[ck] = { n, o, w } end
+  if n ~= nil then cmpCache[ck] = { n, o, w }; cmpCount = cmpCount + 1 end
   return n, o, w
 end
 

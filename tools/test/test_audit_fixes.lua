@@ -32,8 +32,12 @@ check("nom officiel : Profondeurs des Saisons", ns.ANNOUNCED_RAIDS[1].name == "P
 check("pas de réception d'alertes de la guilde", ns.OnRareMessage == nil)
 check("réglage « Partager les rares » effacé", ns.opts.rareShare == nil)
 
--- 3) Classements par emplacement : oubliés quand les poids, le profil ou le niveau changent
-for _, what in ipairs({ "poids", "profil", "level" }) do
+-- 3) Classements par emplacement : oubliés quand les poids ou le niveau changent ; rangés par spé, donc gardés quand
+-- les talents changent
+ns._slotRanks = { wv = "x" }
+ns:InvalidateCaches("profil")
+check("classements des autres spés gardés après « profil »", ns._slotRanks ~= nil)
+for _, what in ipairs({ "poids", "level" }) do
   ns._slotRanks = { wv = "x" }
   ns:InvalidateCaches(what)
   check("classements recalculés après « " .. what .. " »", ns._slotRanks == nil)

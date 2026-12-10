@@ -359,7 +359,7 @@ local function refreshTexts(f)
     if fs:IsVisible() then
       if ns.Theme then ns.Theme.font(fs, e.kind, e.size) end
       local t = fs:GetText()
-      if t and t ~= "" then fs:SetText(" "); fs:SetText(t) end
+      if t and t ~= "" then ns.SetShownText(fs, " "); ns.SetShownText(fs, t) end
     end
   end
   layout(f)

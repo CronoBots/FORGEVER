@@ -765,9 +765,8 @@ function ns:ReadWornLook()
     sc:SetScript("OnUpdate", nil); sc:Hide()
     if not s or wornLooks()[ns.charKey or "?"] == s then return end
     wornLooks()[ns.charKey or "?"] = s
-    -- Fiche mise à jour et renvoyée ; vitrine ouverte redessinée
-    ns:UpdateMyRecord()
-    ns:GuildBroadcastMe(10)
+    -- Fiche mise à jour et renvoyée (après le combat) ; vitrine ouverte redessinée
+    ns:RecordSoon(10)
     if ns.RefreshHubSoon then pcall(ns.RefreshHubSoon, ns, "guild") end
   end)
 end

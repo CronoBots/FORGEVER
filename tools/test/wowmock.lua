@@ -97,7 +97,7 @@ function GetItemInfoInstant(link)
   local id = tonumber(link) or tonumber(tostring(link):match("item:(%d+)")) -- (numéro ou lien, comme en jeu)
   local loc = INSTANT[id]
   if not loc and WFO_NS and WFO_NS.DBItem then local d = WFO_NS.DBItem(id); loc = d and d.loc end
-  return id, "Armor", "Misc", loc or ""
+  return id, "Armor", "Misc", loc or "INVTYPE_NON_EQUIP_IGNORE" -- (valeur du client moderne pour un objet non équipable)
 end
 function GetItemStats(link) local id = tonumber(link:match("item:(%d+)")); return CLIENT_STATS[id] or {} end
 function GetItemInfo(id) return nil end

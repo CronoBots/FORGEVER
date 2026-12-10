@@ -22,42 +22,111 @@ local EVENTS = {
   QUEST_TURNED_IN = "questdone", QUEST_ACCEPTED = "questdone",
 }
 
--- Marchand : objets gris et réparation (options désactivées par défaut)
+-- Marchand : réparation et objets gris (réglages « Réparer » et « Vendre les objets gris »)
+local function RepairOwn(cost)
+  if GetMoney() < cost then return end
+  RepairAllItems()
+  ns.Print("Réparation : " .. ns.MoneyText(cost))
+end
+
+local merchantOpen, selling = false, false
+local function CanSell() return merchantOpen and not (InCombatLockdown and InCombatLockdown()) end
+
+local function VendorValue(info)
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local ok, _, _, _, _, _, _, _, _, _, _, price = pcall(GetInfo, info.hyperlink or info.itemID)
+  return ok and ns.isNum(price) and price or 0
+end
+
+-- Objets gris : vendus par petits groupes, jamais en combat ni une fois le marchand fermé. Chaque case est relue juste
+-- avant la vente (l'objet a pu bouger) et seuls les objets vraiment partis sont annoncés.
+local SELL_BATCH = 8
+local function SellJunk()
+  if selling or not (ns:Opt("sellJunk") and C_Container and CanSell()) then return end
+  local queue = {}
+  for bag = 0, (NUM_BAG_SLOTS or 4) do
+    for s = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+      local info = C_Container.GetContainerItemInfo(bag, s)
+      if info and info.quality == 0 and not info.hasNoValue and not info.isLocked then
+        local price = VendorValue(info)
+        if price > 0 then queue[#queue + 1] = { bag = bag, slot = s, id = info.itemID, value = price * (info.stackCount or 1) } end
+      end
+    end
+  end
+  if #queue == 0 then return end
+  selling = true
+  -- Une erreur en route ne doit pas bloquer les ventes suivantes
+  local function safe(fn) return function() if not pcall(fn) then selling = false end end end
+  local finish = safe(function()
+    selling = false
+    local total, n = 0, 0
+    for _, q in ipairs(queue) do
+      local info = q.tried and C_Container.GetContainerItemInfo(q.bag, q.slot)
+      if q.tried and not (info and info.itemID == q.id) then total, n = total + q.value, n + 1 end
+    end
+    if n > 0 then ns.Print(string.format("%d objet(s) gris vendu(s) : %s", n, ns.MoneyText(total))) end
+  end)
+  local i, step = 1, nil
+  step = safe(function()
+    for _ = 1, SELL_BATCH do
+      local q = queue[i]
+      if not q or not CanSell() then i = #queue + 1; break end
+      i = i + 1
+      local info = C_Container.GetContainerItemInfo(q.bag, q.slot)
+      if info and info.itemID == q.id and info.quality == 0 and not info.isLocked then
+        q.tried = true
+        C_Container.UseContainerItem(q.bag, q.slot)
+      end
+    end
+    if i <= #queue then C_Timer.After(0.3, step) else C_Timer.After(0.5, finish) end
+  end)
+  step()
+end
+
 local function OnMerchant()
   if ns:Opt("autoRepair") and CanMerchantRepair and CanMerchantRepair() and GetRepairAllCost then
     local cost, can = GetRepairAllCost()
     if can and cost and cost > 0 then
-      -- Fonds de la guilde d'abord, quand le rang le permet et qu'il en reste assez
-      local guild = CanGuildBankRepair and CanGuildBankRepair() and GetGuildBankWithdrawMoney
-        and (GetGuildBankWithdrawMoney() or 0) >= cost
-      if guild then
+      -- Fonds de la guilde d'abord, quand le rang le permet. Plafond négatif : retrait illimité (maître de guilde).
+      -- L'or de la banque n'est pas connu tant qu'elle n'a pas été ouverte : on essaie, puis on vérifie avant d'annoncer.
+      local limit = CanGuildBankRepair and CanGuildBankRepair() and GetGuildBankWithdrawMoney and GetGuildBankWithdrawMoney()
+      if ns.isNum(limit) and (limit < 0 or limit >= cost) then
         RepairAllItems(true)
-        ns.Print("Réparation payée par la guilde : " .. ns.MoneyText(cost))
-      elseif GetMoney() >= cost then
-        RepairAllItems()
-        ns.Print("Réparation : " .. ns.MoneyText(cost))
+        C_Timer.After(1, function()
+          if not (merchantOpen and CanMerchantRepair()) then return end
+          local rest, still = GetRepairAllCost()
+          if still and rest and rest > 0 then RepairOwn(rest) -- la guilde n'a pas pu payer
+          else ns.Print("Réparation payée par la guilde : " .. ns.MoneyText(cost)) end
+        end)
+      else
+        RepairOwn(cost)
       end
     end
   end
-  if ns:Opt("sellJunk") and C_Container then
-    local total, n = 0, 0
-    for bag = 0, (NUM_BAG_SLOTS or 4) do
-      for s = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-        local info = C_Container.GetContainerItemInfo(bag, s)
-        if info and info.quality == 0 and not info.hasNoValue and n < 80 then
-          local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-          local ok, _, _, _, _, _, _, _, _, _, _, price = pcall(GetInfo, info.hyperlink or info.itemID)
-          if ok and ns.isNum(price) and price > 0 then
-            C_Container.UseContainerItem(bag, s)
-            total, n = total + price * (info.stackCount or 1), n + 1
-          end
-        end
-      end
-    end
-    if n > 0 then ns.Print(string.format("%d objet(s) gris vendu(s) : %s", n, ns.MoneyText(total))) end
-  end
+  SellJunk()
 end
 
+-- Progression du jour et fiche de guilde : elles comparent ton équipement à tous les objets du jeu (plusieurs dizaines
+-- de ms). Faites une fois, 3 s après le dernier changement, jamais en combat (changement d'arme) ni avant que le
+-- classement soit prêt à la connexion (ns:WarmRanks).
+local recordDue, recordSeq, ranksReady = nil, 0, false -- recordDue : délai de l'envoi à la guilde (nil = rien à faire)
+function ns:RecordSoon(sendDelay)
+  recordDue = math.min(recordDue or 60, sendDelay or 30)
+  recordSeq = recordSeq + 1
+  local seq = recordSeq
+  C_Timer.After(3, function()
+    if seq ~= recordSeq or not recordDue or not ranksReady then return end
+    if InCombatLockdown and InCombatLockdown() then return end -- repris à la fin du combat (Flush)
+    local delay = recordDue
+    recordDue = nil
+    ns:RecordProgress()
+    if ns.GuildKey() then ns:UpdateMyRecord(); ns:GuildBroadcastMe(delay) end
+    -- Pages qui lisent l'historique (sans effet si elles ne sont pas affichées)
+    ns:RefreshHub("progress"); ns:RefreshHub("chars")
+  end)
+end
+
+local rereadId = 0 -- relecture différée de l'équipement : seule la dernière demandée compte
 local dirty, pending = {}, false
 local function Flush()
   pending = false
@@ -71,38 +140,51 @@ local function Flush()
   if d.equip then ns:InvalidateCaches("equip") end
   if d.bags then ns:InvalidateCaches("bags") end
   -- Les conversions de score se mesurent hors combat : ce qui a été calculé en combat (toucher, scores) est refait
-  if d.combat then ns:InvalidateCaches("equip") end
+  if d.combat and ns._combatScored then ns._combatScored = nil; ns:InvalidateCaches("equip") end
   if d.bags then ns:CheckNewLoot() end
   if d.bags or d.equip or d.level or d.profil then ns:ScheduleBagArrows() end
   if d.equip or d.level then
     ns:UpdateCharacterSheet()
     -- Les infos d'un objet qu'on vient d'équiper arrivent parfois après : on refait la fiche un peu plus tard
-    if C_Timer then
-      C_Timer.After(1.5, function() ns:InvalidateCaches("equip"); ns:UpdateCharacterSheet() end)
-      C_Timer.After(5, function() ns:InvalidateCaches("equip"); ns:UpdateCharacterSheet() end)
+    rereadId = rereadId + 1
+    local id = rereadId
+    local function again()
+      if id ~= rereadId then return end -- une autre pièce a changé depuis : sa propre relecture suivra
+      ns:InvalidateCaches("equip"); ns:UpdateCharacterSheet()
     end
+    C_Timer.After(1.5, again)
+    C_Timer.After(5, again)
   end
   if d.quest then ns:CheckQuestRewards() end
   if d.questoffer then ns:CheckQuestOffer() end
   -- Quête acceptée ou rendue : progression des harmonisations (le jeu marque la quête terminée juste après)
   if d.questdone then C_Timer.After(1, function() ns:AttuneChanged() end) end
   -- (plus de résumé du donjon dans la discussion en y entrant, demandé le 10/12/2026 : la fenêtre du donjon le montre)
-  if d.equip or d.level or d.profil then ns:RecordProgress() end
+  if d.equip or d.level or d.profil then ns:RecordSoon(30)
+  elseif d.combat and recordDue then ns:RecordSoon(recordDue) end
   if d.equip or d.bags or d.level or d.profil or d.iteminfo then ns:RefreshGuide() end
   -- Banque ouverte : un objet sorti d'un sac de banque ne déclenche que BAG_UPDATE_DELAYED
   if (d.bank or d.bags) and BankFrame and BankFrame:IsShown() then ns:ScanBank() end
-  if d.equip or d.bags or d.level or d.profil or d.bank or d.zone then ns:RefreshUI(); ns:RefreshHub()
+  local changed = d.equip or d.level or d.profil or d.bank or d.zone
+  if changed or d.bags then
+    ns:RefreshUI()
+    -- Page reconstruite tout de suite après une action du joueur ; butin ramassé ou combat : regroupé, et après le combat
+    if changed and not (InCombatLockdown and InCombatLockdown()) then ns:RefreshHub()
+    else
+      ns:RefreshHubSoon()
+      if d.iteminfo and ns.RefreshHubItems then ns:RefreshHubItems() end
+    end
   elseif d.iteminfo then
     -- Noms d'objets chargés : lignes affichées remplies à nouveau, sans recalculer la page
     ns:RefreshUI()
     if ns.RefreshHubItems then ns:RefreshHubItems() end
   end
-  if (d.equip or d.level or d.profil) and ns.GuildKey() then ns:UpdateMyRecord(); ns:GuildBroadcastMe(30) end
 end
 
 -- Sauvegarde allégée à chaque connexion : rien de ce qui est encore lu n'est retiré
 --  · erreurs notées il y a plus de 30 jours (et la marque « déjà signalée dans cette session », qui ne doit pas
 --    survivre à la session) ; rapports d'erreurs déjà envoyés pour une ancienne version de l'addon
+--  · actions bloquées d'une ancienne version, ou vues il y a plus de 30 jours
 --  · sorties de guilde passées depuis plus de 30 jours (la guilde ne renvoie que les sorties à venir)
 function ns:PruneSavedData()
   local db = self.db
@@ -116,6 +198,12 @@ function ns:PruneSavedData()
   if type(db.errSent) == "table" and ns.WFOVersion then
     local v = ns.WFOVersion()
     if v ~= "?" then for k, sv in pairs(db.errSent) do if sv ~= v then db.errSent[k] = nil end end end
+  end
+  if type(db.blockedOurs) == "table" then
+    local v = ns.WFOVersion()
+    for k, b in pairs(db.blockedOurs) do
+      if type(b) ~= "table" or (tonumber(b.t) or 0) < old or (v ~= "?" and b.v ~= v) then db.blockedOurs[k] = nil end
+    end
   end
   for _, g in pairs(type(db.guild) == "table" and db.guild or {}) do
     if type(g) == "table" and type(g.events) == "table" then
@@ -170,13 +258,13 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     end
     pcall(self.RegisterEvent, self, "START_LOOT_ROLL")
     -- Contrôle de l'API du jeu, en silence (résultat dans la sauvegarde ; /wfo verif l'affiche)
-    C_Timer.After(20, function() pcall(ns.CheckGameAPI, ns) end)
+    C_Timer.After(20, function() pcall(ns.CheckGameAPI, ns, true) end)
     -- Anciens dossiers Mon personnage / Guilde / English (avant 3.9.4) : désactivés, une indication
     pcall(ns.RetireOldFolders, ns)
     ns.db.langHint = nil -- (ancienne indication « coche le module English », retirée en 3.9.4)
     -- Ancien dossier English encore coché : chargé après l'addon, il a recréé ses textes ; la langue est déjà choisie
     WFO_LOCALE = nil
-    for _, ev in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW", "CHAT_MSG_ADDON", "PLAYER_GUILD_UPDATE",
+    for _, ev in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW", "MERCHANT_CLOSED", "CHAT_MSG_ADDON", "PLAYER_GUILD_UPDATE",
       "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_UPDATE", "CRAFT_SHOW", "CRAFT_UPDATE", "GUILD_TRADESKILL_UPDATE", "GUILD_RECIPE_KNOWN_BY_MEMBERS" }) do pcall(self.RegisterEvent, self, ev) end
     -- Repères : sacs à l'ouverture, fiche du personnage à l'affichage
     if CharacterFrame then CharacterFrame:HookScript("OnShow", function() ns:UpdateCharacterSheet() end) end
@@ -216,7 +304,15 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     pcall(ns.InitProfessions, ns)
     pcall(ns.InitPet, ns)
     pcall(ns.InitMana, ns)
-    C_Timer.After(2, function() ns:CheckNewLoot(); ns:RecordProgress() end) -- état initial des sacs (pas d'alerte au chargement)
+    C_Timer.After(2, function()
+      ns:CheckNewLoot() -- état initial des sacs (pas d'alerte au chargement)
+      -- Classement de tous les objets préparé image par image, puis progression du jour
+      ns:WarmRanks(function()
+        ranksReady = true
+        ns:RecordProgress()
+        if recordDue then ns:RecordSoon(recordDue) end
+      end)
+    end)
     if ns:UsageMode() == "guild" then
       ns.Print("chargé (Guilde seulement). Tape |cffffd100/wfo|r pour ouvrir la guilde.")
     else
@@ -241,8 +337,11 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
       ns.db.blockedOurs = ns.db.blockedOurs or {}
       local k = arg1:gsub("^WowForeverOptimizer_?", "") .. (arg1 == ADDON and "" or " · ") .. tostring(arg2)
       if arg1 == ADDON then k = tostring(arg2) end
-      ns.db.blockedOurs[k] = (ns.db.blockedOurs[k] or 0) + 1
-      if ns.db.blockedOurs[k] == 1 then
+      -- Comptée par version de l'addon : après une mise à jour, une action encore bloquée est signalée à nouveau
+      local v, b = ns.WFOVersion(), ns.db.blockedOurs[k]
+      if type(b) ~= "table" or b.v ~= v then b = { n = 0, v = v }; ns.db.blockedOurs[k] = b end
+      b.n, b.t = b.n + 1, time()
+      if b.n == 1 then
         ns.Print("|cffff8000Action bloquée par le jeu|r (" .. k .. ") : un rapport est envoyé au développeur, rien à faire de ton côté.")
       end
       if ns.ReportError then pcall(ns.ReportError, ns, "B", k, "Action bloquée : " .. k, "") end
@@ -251,7 +350,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     -- Message d'un autre joueur : jamais d'erreur Lua, même malformé
     if ns.db then pcall(ns.OnGuildMessage, ns, arg1, ...) end
   elseif event == "PLAYER_GUILD_UPDATE" then
-    if ns.db and ns.GuildKey() then C_Timer.After(3, function() ns:UpdateMyRecord(); ns:GuildBroadcastMe(5) end) end
+    if ns.db and ns.GuildKey() then ns:RecordSoon(5) end
   elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" or event == "TRADE_SKILL_UPDATE" or event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
     -- (sur ce client, la liste des recettes arrive souvent juste après l'ouverture : relue à chaque mise à jour)
     if ns.db and not ns._recipeScanPending then
@@ -265,11 +364,15 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
   elseif event == "MERCHANT_SHOW" then
     -- Prix chez le marchand (or, honneur, marques…) et grade JcJ requis : comparaison avec les marchands
     C_Timer.After(0.5, function() pcall(ns.ScanMerchant, ns) end)
+    merchantOpen = true
     if ns.db then pcall(OnMerchant) end
+  elseif event == "MERCHANT_CLOSED" then
+    merchantOpen = false
   elseif event == "START_LOOT_ROLL" then
     if ns.db then pcall(ns.AdviseRoll, ns, arg1) end
   elseif ns.db then
     local what = EVENTS[event]
+    if event == "PLAYER_REGEN_ENABLED" and merchantOpen then pcall(SellJunk) end
     if event == "UNIT_INVENTORY_CHANGED" and arg1 ~= "player" then return end
     -- Le jeu envoie aussi UNIT_INVENTORY_CHANGED quand un objet entre dans un sac ou qu'une pile change : on ne
     -- recalcule l'équipement que si une pièce portée a vraiment changé (objet, enchantement, nom chargé)
@@ -387,8 +490,9 @@ local function HoveredLink()
 end
 
 -- Contrôle de l'API du jeu : chaque fonction et chaque événement du jeu que l'addon utilise existe-t-il dans ce
--- client ? Listes écrites par tools/forever_api/check_api.py (ApiList.lua). Fait en silence à chaque connexion,
--- résultat gardé dans la sauvegarde (WFO_DB.apiCheck) pour la correction ; /wfo verif l'affiche.
+-- client ? Listes écrites par tools/forever_api/check_api.py (ApiList.lua). Fait en silence à chaque connexion
+-- (quiet : sans les cadres 3D, que seul /wfo verif regarde), résultat gardé dans la sauvegarde (WFO_DB.apiCheck)
+-- pour la correction ; /wfo verif l'affiche.
 local apiFrame
 
 -- Aperçus 3D : fonctions du jeu dont le nom parle de race ou de sexe, sur l'ancien modèle (DressUpModel) et sur le
@@ -425,7 +529,7 @@ local function modelFunctions()
   return res
 end
 
-function ns:CheckGameAPI()
+function ns:CheckGameAPI(quiet)
   local function missing(names)
     local out = {}
     for _, name in ipairs(names or {}) do
@@ -463,8 +567,10 @@ function ns:CheckGameAPI()
     miss = missing(ns.API_USED), missEv = missingEvents(ns.API_EVENTS),
     old = missing(ns.API_FALLBACK), oldEv = missingEvents(ns.API_EVENTS_FALLBACK),
   }
-  local okM, m3d = pcall(modelFunctions)
-  r.model3d = okM and m3d or { err = tostring(m3d):sub(1, 120) }
+  if not quiet then
+    local okM, m3d = pcall(modelFunctions)
+    r.model3d = okM and m3d or { err = tostring(m3d):sub(1, 120) }
+  end
   if self.db then self.db.apiCheck = r end
   return r
 end
@@ -757,6 +863,7 @@ do
     return (ok and ns.isNum(m)) and m or nil
   end
   pcall(hf.RegisterUnitEvent or hf.RegisterEvent, hf, "UNIT_AURA", "player")
+  pcall(hf.RegisterEvent, hf, "PLAYER_REGEN_ENABLED") -- effet gagné ou perdu pendant le combat
   hf:SetScript("OnEvent", function(_, _, unit)
     if unit and unit ~= "player" then return end
     if pending or (InCombatLockdown and InCombatLockdown()) or not ns.db then return end
@@ -766,7 +873,7 @@ do
       local m = hitNow()
       if m and last and math.abs(m - last) > 0.05 then
         ns:InvalidateCaches("equip")
-        if ns.RefreshHub then pcall(ns.RefreshHub, ns) end
+        if ns.RefreshHubSoon then pcall(ns.RefreshHubSoon, ns) end
       end
       last = m or last
     end)

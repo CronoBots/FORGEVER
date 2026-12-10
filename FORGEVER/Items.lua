@@ -780,7 +780,8 @@ local function groupList(self, g, key)
   local all = self._slotRanks
   if not all or all.wv ~= wv or all.day ~= day then all = { wv = wv, day = day, byKey = {} }; self._slotRanks = all end
   local cache = all.byKey[key]
-  if not cache then cache = { key = key, wv = wv, day = day, groups = {} }; all.byKey[key] = cache end
+  local w = self:GetWeights(key) -- (même table tant que les poids de la spé n'ont pas changé)
+  if not cache or cache.w ~= w then cache = { key = key, wv = wv, day = day, w = w, groups = {} }; all.byKey[key] = cache end
   local entry = cache.groups[g.key]
   if not entry then
     -- Valeur propre de chaque objet pour la spé : ne dépend pas du reste de l'équipement (toucher déjà porté,
@@ -810,6 +811,34 @@ local function groupList(self, g, key)
     cache.groups[g.key] = entry
   end
   return entry
+end
+-- Après la connexion : classement préparé en plusieurs images au lieu d'une seule (à-coup de plusieurs dizaines de ms).
+-- Une fenêtre ouverte avant la fin calcule aussitôt ce qui lui manque. « done » est appelé à la fin.
+local WARM_ITEMS = 1000 -- fiches d'objets lues par image
+function ns:WarmRanks(done)
+  local _, class = UnitClass("player")
+  local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
+  local db, id, g = ns.ITEMS_DB or {}, nil, 0
+  local function step()
+    if g == 0 then
+      for _ = 1, WARM_ITEMS do
+        local raw
+        id, raw = next(db, id)
+        if id == nil then g = 1; break end
+        if rawMayWear(raw, class, maxLvl) then pcall(ns.DBItem, id) end
+      end
+    elseif g == 1 then pcall(self.RankIndex, self); g = 2
+    elseif g == 2 then pcall(self.WearableIndex, self); g = 3
+    elseif RANK_GROUPS[g - 2] then
+      local ok, key = pcall(self.GetProfileKey, self)
+      for _ = 1, 2 do
+        if ok and RANK_GROUPS[g - 2] then pcall(groupList, self, RANK_GROUPS[g - 2], key) end
+        g = g + 1
+      end
+    else return done() end
+    C_Timer.After(0, step)
+  end
+  step()
 end
 -- Groupe et classement de l'emplacement d'un objet
 local function groupEntry(self, link, key)
@@ -1020,8 +1049,11 @@ function ns:BestInGame(n, key)
   key = key or self:GetProfileKey()
   -- Cache par spé : l'avancement envoyé à la guilde se calcule pour la spé principale, le guide pour la spé active
   local cache, ck = self._bestInGame, key .. "#" .. n
-  if cache and cache.gen == self.gen and cache[ck] then return cache[ck] end
-  local idx = self:WearableIndex()
+  local idx = self:WearableIndex() -- refait au changement de niveau, de jour, de rang JcJ ou avec l'ambidextrie
+  if not (cache and cache.gen == self.valGen and cache.idx == idx) then
+    cache = { gen = self.valGen, idx = idx }; self._bestInGame = cache
+  end
+  if cache[ck] then return cache[ck] end
   local e = self:Equipped()
   local worn = {}
   for _, l in pairs(e.links) do local id = ns.GetItemID(l); if id then worn[id] = true end end
@@ -1067,7 +1099,6 @@ function ns:BestInGame(n, key)
     local twoH = e.links[16] and ns.TWOH_LOCS[ns.GetEquipLoc(e.links[16]) or ""]
     res[#res + 1] = { group = g, list = top, skipped = allLocked or (g.key == "oh" and twoH) or nil }
   end
-  if not (cache and cache.gen == self.gen) then cache = { gen = self.gen }; self._bestInGame = cache end
   cache[ck] = res
   return res
 end
