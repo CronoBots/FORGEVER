@@ -2,6 +2,38 @@
 
 Since 3.9.5, every version has the same notes in English and in French (CHANGELOG.md). On CurseForge, each version shows the English notes first, then the French ones, like the project page.
 
+## 3.9.8
+### Important
+- **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files.
+
+### New
+- **Professions, rebuilt.** Every recipe shows what it does, its reagents, where to get it and who can make it in your guild. Search "agility" and every recipe that gives some shows up. <!-- game: Professions, rebuilt | Every recipe: its effect, its reagents, where to get it and who can make it. | Trade_BlackSmithing -->
+- **Shopping list.** Add several crafts: reagents add up, and a small on-screen tracker shows what you still need.
+- **Dungeon quests.** Each dungeon's page lists the quests to pick up before you go, where the quest giver is and what you get, with a map marker. <!-- game: Dungeon quests | The quests to pick up before you enter, the quest giver and a map marker. | INV_Misc_Note_01 -->
+- **Raids this week.** Raids already done and raids still open, for each of your characters. The guild also sees who is still free. <!-- game: Raids this week | What is done and what is still open, for all your characters. | INV_Misc_Key_10 -->
+- **One gear set per spec.** Save your outfit for each spec and put it back on in one click; the addon offers it when you change spec. <!-- game: One gear set per spec | Saved once, back on in one click when you change spec. | INV_Chest_Plate06 -->
+- **Game helpers.** Faster looting, grey items sold, repairs, restocking, buff reminders, info bar, chat you can copy… Keep the ones you like in Settings. <!-- game: Game helpers | Faster looting, selling, repairs, buff reminders, info bar: you choose. | INV_Misc_EngGizmos_30 -->
+- **A fuller world map.** Dungeon entrances, flight masters, boats and zeppelins with their next departure, and the length of each flight.
+- **One search for everything.** Type a word at the top of the window: a page, a boss, an item, a recipe, a quest or a member. <!-- game: One search for everything | Page, boss, item, recipe, quest or member: find it all at the top of the window. | INV_Misc_Spyglass_02 -->
+- **Who is this item for?** The tooltip lists the classes and specs that rank the item in their five best before raids.
+
+### Improvements
+- **Simpler menu.** One single row of buttons under the banner, on both sides, and a larger window.
+- **Settings in one place.** Everything on one page, sorted by topic, with a search.
+- **3D showcase.** Everyone holds their own weapons, nobody overlaps their neighbor, and pets are larger, behind their master.
+- **Transmogrification.** Grey, white and green sets are there too, with a search and a quality filter.
+- **Drop chance.** The dungeon window and tooltips show how likely an item is to drop.
+- **Dungeon timer.** Duration, experience, gold and your best time.
+- **Recommended talents.** The build that guides agree on, for every spec.
+- **See-through window while moving.** It fades when you walk so you can see where you are going.
+- **Faster.** Pages show twice as fast and nothing is recalculated in combat.
+
+### Fixes
+- **Showcase weapons.** Other members no longer appear with yours.
+- **Weapon advice.** Each spec only sees weapons that fit its style: shield, two-handed or dual wield.
+- **Auction house prices.** An interrupted scan no longer loses the prices you already had.
+- **False upgrade messages.** Taking off an item or leveling up no longer shows "Upgrade looted".
+
 ## 3.9.7
 ### Improvements
 - **Members to update.** A small warning sign next to the name replaces the version number; hover to see their version.

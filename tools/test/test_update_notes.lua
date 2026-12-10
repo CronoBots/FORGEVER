@@ -148,6 +148,20 @@ check("3.9.4 → 3.9.7 : « quitte et relance » de la 3.9.5 gardé, sous-titre 
   and tostring(WFOUpdateNotesFrame.sub._text):find("3.9.7", 1, true) and tostring(WFOUpdateNotesFrame.sub._text):find("3.9.4", 1, true))
 WFOUpdateNotesFrame:Hide()
 
+-- 3.9.8 : depuis la 3.9.7, ses six points forts et « quitte et relance » (nouveaux fichiers) ; depuis la 3.9.4, les siens
+-- passent avant ceux de la 3.9.5
+VERSION = "3.9.8"
+for _, from in ipairs({ "3.9.7", "3.9.4" }) do
+  ns = login({ usageMode = "all", notesSeen = from })
+  local d, t = WFOUpdateNotesFrame.data, {}
+  for _, c in ipairs(d.cards) do t[#t + 1] = c.c or c.t end
+  t = table.concat(t, " | ")
+  check(from .. " → 3.9.8 : six points forts, ceux de la 3.9.8", shown() and #d.cards == 6 and t:find("Métiers refaits", 1, true) == 1
+    and t:find("Une seule recherche", 1, true) and not t:find("Vitrine 3D", 1, true))
+  check(from .. " → 3.9.8 : un seul conseil « quitte et relance »", #d.important == 1 and d.important[1].d:find("nouveaux fichiers", 1, true) ~= nil)
+  WFOUpdateNotesFrame:Hide()
+end
+
 -- Les notes de la version du .toc sont dans l'addon (elles sont générées depuis les journaux : notes.py lua --check)
 local toc = io.open("FORGEVER/FORGEVER.toc"):read("a")
 local tv = toc:match("## Version: *([%d%.]+)")

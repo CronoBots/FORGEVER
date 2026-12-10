@@ -1,8 +1,8 @@
-# Page CurseForge — à mettre en ligne le jour de la 3.9.5
+# Page CurseForge — à jour pour la 3.9.8
 
-Même présentation que la page en ligne (page-3.9.4.md), avec les nouveautés de la 3.9.5 : carte et vitrine 3D de la
-guilde, BiS 1 à 5, banque avec historique, essai des sets sur une autre race, Réglages › Modules, prix de l'hôtel des
-ventes partagés, chaque partage désactivable, `/forgever`. À coller **le jour où la 3.9.5 est publiée** :
+Présentation de la 3.9.5, complétée : métiers avec l'effet et les artisans de chaque recette, liste de courses, quêtes des
+donjons, raids de la semaine, un équipement par spé, aides de jeu, recherche unique ; alertes de monstres rares et page
+Familier retirées ; noms des réglages d'aujourd'hui. À coller une fois la 3.9.8 publiée :
 `python -X utf8 tools/curseforge/to_html.py tools/curseforge/page.md` donne le HTML de la description ; le résumé
 va dans General › Summary.
 
@@ -32,17 +32,18 @@ FORGEVER reads your character and shows what to do next: which item is an upgrad
 - **Gear**: an upgrade score in every item tooltip, the 5 best items of each slot for your spec, and where to get them.
 - **Talents**: recommended builds for every spec, compared with yours point by point.
 - **Auction house and professions**: what to buy, sell or craft, with the profit after the 5% auction cut.
-- **Dungeons, attunements and PvP**: loot, quests, attunement steps and rank progress.
+- **Dungeons, attunements and PvP**: loot, quests, weekly raids, attunement steps and rank progress.
+- **Game helpers**: looting, selling, repairs, buff reminders, info bar, world map… each with its own switch.
 - **Guild**: members, a map and a 3D showcase of who is online, crafters, raids, guild bank.
 
 ## Getting started
 
 1. Install it with the CurseForge app, or extract the zip's folders into `Interface\AddOns`.
 2. In game, click the minimap button or type `/wfo` (or `/forgever`).
-3. On first launch, choose what to load: **All**, **My character** or **Guild only**. Change it any time in **Settings › Modules**; a part that is off does not run at all.
-4. The interface follows your game language (English or French). Change it in **Settings › Language**.
+3. On first launch, choose what to load: **All**, **My character** or **Guild only**. Change it any time in **Settings › General**; a part that is off does not run at all.
+4. The interface follows your game language (English or French). Change it in **Settings › General**.
 
-After each update, a window shows what is new, in your game language (`/wfo notes` opens it again). Every page and tab you don't use can be hidden in **Settings › Menu pages**. Updating from a version older than 3.9.4: quit and restart the game completely (a /reload is not enough).
+After each update, a window shows what is new, in your game language (`/wfo notes` opens it again). Buttons you don't use can be hidden in **Settings › Menu**. After an update, quit and restart the game completely when the notes say so (a /reload is not enough).
 
 ## My character
 
@@ -51,7 +52,9 @@ After each update, a window shows what is new, in your game language (`/wfo note
 - Score of every item for your spec in the tooltip, with the gain or loss against what you wear; hit cap taken into account.
 - BiS 1 to 5 for each slot, for your spec or another spec of your class, with your worn piece and how far it is from BiS 1.
 - Best upgrades available in the game today and where to get them: dungeon, raid, quest, reputation, crafting, vendor, PvP, auction house.
-- Equipment page, enchantments (current, best, easier option) with who can apply them, and one-click equipping of your best set (out of combat; bind-on-equip items are never equipped automatically).
+- Equipment page, enchantments (current, best, easier option) with who can apply them, and one-click equipping of your best set, out of combat.
+- One gear set per spec, offered when you change spec.
+- In tooltips: the classes and specs that rank the item in their five best before raids.
 
 ### Talents
 
@@ -67,20 +70,24 @@ After each update, a window shows what is new, in your game language (`/wfo note
 
 ### Professions
 
+- Every recipe with its effect, its reagents, where to get it and who can make it in your guild; search by name, effect or reagent.
+- Shopping list for several crafts, with an on-screen tracker of what you still need.
 - Crafting cost of every recipe, profit when you sell the result, and a tip when crafting a reagent yourself is cheaper.
 - Recipes still to learn, by source, and crafting cooldowns of your characters and your guild.
 
 ### Dungeons, attunements and PvP
 
-- Dungeon and raid journal with illustrated cards: bosses, loot with your gain, and 550 dungeon and raid quests with their status and rewards.
+- Dungeon and raid journal with illustrated cards: bosses, loot with your gain and drop chance, and 550 dungeon and raid quests: where to pick them up, their status and rewards.
+- Raids of the week: done or still open, for each of your characters.
 - Attunements step by step (Molten Core, Onyxia, Blackwing Lair, Naxxramas, dungeon keys), only for content that is open.
 - PvP rank read from the game, progress to the next rank, and rewards unlocked, next and locked.
 
 ### Also included
 
-- **Transmogrification**: try item sets in 3D on your character or in another race, with how to get each piece.
+- **Transmogrification**: try item sets in 3D, from grey to epic, on your character or in another race, with how to get each piece.
+- **Game helpers**: faster looting, selling greys, repairs, restocking, buff reminders, info bar, copyable chat, dungeon entrances and flight times on the world map. Each one can be turned off.
 - **Bags and bank** of all your characters; each bank can be browsed like the guild bank, with its deposits and withdrawals. It stays on your computer.
-- Progress page, upcoming content, rare monster alerts, hunter pet.
+- Upcoming content, and one search at the top of the window for pages, bosses, items, recipes, quests and members.
 
 ## Guild
 
@@ -97,17 +104,17 @@ Nothing to set up: the addon detects your guild and exchanges data with the memb
 
 Only with guild members who have the addon, through the game's hidden addon channel. Each item can be turned off in Settings:
 
-- your character sheet: gear, professions, talents, recipes and availability ("Share your sheet with the guild"; turned off, it is removed from the other members);
-- the guild bank contents and history, when you open the bank ("Share the guild bank");
-- the auction house prices you read ("Share auction house prices");
-- your position on the guild map ("Share your position with the guild"; turned off, the guild only sees your zone, as in the game's guild list);
+- your character sheet: gear, professions, talents, recipes and availability ("Your sheet"; turned off, it is removed from the other members);
+- the guild bank contents and history, when you open the bank ("The guild bank");
+- the auction house prices you read ("Auction house prices");
+- your position on the guild map ("Your position on the map"; turned off, the guild only sees your zone, as in the game's guild list);
 - a short technical report if the addon hits an error ("Send errors to the developer").
 
 Your own bags and bank are never sent. Nothing leaves the game: no website, no external service.
 
 ## Safety
 
-- Only the official addon API, and no automation of gameplay: auction house searches start only when you click, and gear is equipped only when you click, out of combat.
+- Only the official addon API, and no automation of gameplay: auction house searches start only when you click. Gear is equipped when you click, out of combat; an option, off by default, also equips upgrades that are already bound to you.
 - Free, readable source code under the GPLv3 license. No ads, no donation requests.
 
 ## Commands
@@ -141,17 +148,18 @@ FORGEVER lit ton personnage et te montre quoi faire ensuite : quel objet est une
 - **Équipement** : un score d'amélioration dans chaque infobulle, les 5 meilleurs objets de chaque emplacement pour ta spé, et où les obtenir.
 - **Talents** : des builds conseillés pour chaque spé, comparés aux tiens point par point.
 - **Hôtel des ventes et métiers** : quoi acheter, vendre ou fabriquer, avec le gain après les 5 % de commission.
-- **Donjons, harmonisations et JcJ** : butin, quêtes, étapes des harmonisations et progression du rang.
+- **Donjons, harmonisations et JcJ** : butin, quêtes, raids de la semaine, étapes des harmonisations et progression du rang.
+- **Aides de jeu** : butin, vente, réparation, rappel de buffs, barre d'infos, carte du monde… chacune avec son interrupteur.
 - **Guilde** : membres, carte et vitrine 3D de ceux qui sont en ligne, artisans, raids, banque de guilde.
 
 ## Pour commencer
 
 1. Installe-le avec l'application CurseForge, ou extrais les dossiers du zip dans `Interface\AddOns`.
 2. En jeu, clique sur le bouton de la minicarte ou tape `/wfo` (ou `/forgever`).
-3. Au premier lancement, choisis ce qui se charge : **Tout**, **Mon personnage** ou **Guilde seulement**. Modifiable à tout moment dans **Réglages › Modules** ; une partie coupée ne tourne pas du tout.
-4. L'interface suit la langue de ton jeu (français ou anglais) ; modifiable dans **Réglages › Langue**.
+3. Au premier lancement, choisis ce qui se charge : **Tout**, **Mon personnage** ou **Guilde seulement**. Modifiable à tout moment dans **Réglages › Général** ; une partie coupée ne tourne pas du tout.
+4. L'interface suit la langue de ton jeu (français ou anglais) ; modifiable dans **Réglages › Général**.
 
-Après chaque mise à jour, une fenêtre montre les nouveautés, dans la langue de ton jeu (`/wfo notes` la rouvre). Chaque page et chaque onglet dont tu ne te sers pas se masque dans **Réglages › Pages du menu**. Mise à jour depuis une version d'avant la 3.9.4 : quitte et relance complètement le jeu (un /reload ne suffit pas).
+Après chaque mise à jour, une fenêtre montre les nouveautés, dans la langue de ton jeu (`/wfo notes` la rouvre). Les boutons dont tu ne te sers pas se masquent dans **Réglages › Menu**. Après une mise à jour, quitte et relance complètement le jeu quand les notes le demandent (un /reload ne suffit pas).
 
 ## Mon personnage
 
@@ -160,7 +168,9 @@ Après chaque mise à jour, une fenêtre montre les nouveautés, dans la langue 
 - Score de chaque objet pour ta spé dans l'infobulle, avec le gain ou la perte par rapport à ce que tu portes ; plafond de toucher compris.
 - BiS 1 à 5 de chaque emplacement, pour ta spé ou une autre spé de ta classe, avec ta pièce portée et son écart avec le BiS 1.
 - Meilleures améliorations disponibles aujourd'hui en jeu, et où les obtenir : donjon, raid, quête, réputation, artisanat, marchand, JcJ, hôtel des ventes.
-- Page d'équipement, enchantements (actuel, meilleur, option plus simple) avec qui peut les poser, et ton meilleur set équipé en un clic (hors combat ; jamais les objets liés quand équipés).
+- Page d'équipement, enchantements (actuel, meilleur, option plus simple) avec qui peut les poser, et ton meilleur set équipé en un clic, hors combat.
+- Un équipement par spé, proposé quand tu changes de spé.
+- Dans les infobulles : les classes et les spés pour qui l'objet est dans les cinq meilleurs avant les raids.
 
 ### Talents
 
@@ -176,20 +186,24 @@ Après chaque mise à jour, une fenêtre montre les nouveautés, dans la langue 
 
 ### Métiers
 
+- Chaque recette avec son effet, ses composants, où l'obtenir et qui sait la faire dans ta guilde ; recherche par nom, effet ou composant.
+- Liste de courses pour plusieurs fabrications, avec un suivi à l'écran de ce qui te manque.
 - Coût de fabrication de chaque recette, marge à la revente, et un conseil quand fabriquer un composant toi-même revient moins cher.
 - Recettes encore à apprendre, par source, et temps de recharge de tes personnages et de ta guilde.
 
 ### Donjons, harmonisations et JcJ
 
-- Journal des donjons et raids en cartes illustrées : boss, butin avec ton gain, et 550 quêtes de donjon et de raid avec leur état et leurs récompenses.
+- Journal des donjons et raids en cartes illustrées : boss, butin avec ton gain et ses chances de tomber, et 550 quêtes de donjon et de raid : où les prendre, leur état et leurs récompenses.
+- Raids de la semaine : faits ou encore libres, pour chacun de tes personnages.
 - Harmonisations étape par étape (Cœur du Magma, Onyxia, Repaire de l'Aile noire, Naxxramas, clés de donjon), seulement pour le contenu ouvert.
 - Rang JcJ lu dans le jeu, progression vers le rang suivant, et récompenses débloquées, suivantes et verrouillées.
 
 ### Et aussi
 
-- **Transmogrification** : essaie les sets en 3D sur ton personnage ou dans une autre race, avec comment obtenir chaque pièce.
+- **Transmogrification** : essaie les sets en 3D, du gris à l'épique, sur ton personnage ou dans une autre race, avec comment obtenir chaque pièce.
+- **Aides de jeu** : butin plus rapide, vente des objets gris, réparation, réapprovisionnement, rappel de buffs, barre d'infos, discussion à copier, entrées des donjons et temps de vol sur la carte du monde. Chacune se coupe.
 - **Sacs et banque** de tous tes personnages ; chaque banque se consulte comme la banque de guilde, avec ses dépôts et retraits. Elle reste sur ton ordinateur.
-- Page de progression, contenu à venir, alertes de monstres rares, familier du chasseur.
+- Contenu à venir, et une seule recherche en haut de la fenêtre pour les pages, les boss, les objets, les recettes, les quêtes et les membres.
 
 ## Guilde
 
@@ -206,17 +220,17 @@ Rien à régler : l'addon détecte ta guilde et échange avec les membres qui l'
 
 Seulement avec les membres de ta guilde qui ont l'addon, par le canal caché des addons du jeu. Chaque partage se coupe dans les Réglages :
 
-- ta fiche : équipement, métiers, talents, recettes et disponibilités (« Partager ta fiche avec la guilde » ; coupée, elle est retirée chez les autres membres) ;
-- le contenu et l'historique de la banque de guilde, quand tu l'ouvres (« Partager la banque de guilde ») ;
-- les prix que tu lis à l'hôtel des ventes (« Partager les prix de l'hôtel des ventes ») ;
-- ta position sur la carte de la guilde (« Partager ta position avec la guilde » ; coupée, la guilde ne voit que ta zone, comme dans la liste de guilde du jeu) ;
+- ta fiche : équipement, métiers, talents, recettes et disponibilités (« Ta fiche » ; coupée, elle est retirée chez les autres membres) ;
+- le contenu et l'historique de la banque de guilde, quand tu l'ouvres (« La banque de guilde ») ;
+- les prix que tu lis à l'hôtel des ventes (« Les prix de l'hôtel des ventes ») ;
+- ta position sur la carte de la guilde (« Ta position sur la carte » ; coupée, la guilde ne voit que ta zone, comme dans la liste de guilde du jeu) ;
 - un court rapport technique si l'addon rencontre une erreur (« Envoyer les erreurs au développeur »).
 
 Le contenu de tes sacs et de ta banque n'est jamais partagé. Rien ne sort du jeu : aucun site, aucun service extérieur.
 
 ## Sécurité
 
-- Uniquement l'API officielle des addons, aucune automatisation du jeu : une recherche à l'hôtel des ventes ne se lance que quand tu cliques, et un objet ne s'équipe que d'un clic de ta part, hors combat.
+- Uniquement l'API officielle des addons, aucune automatisation du jeu : une recherche à l'hôtel des ventes ne se lance que quand tu cliques. Un objet s'équipe d'un clic de ta part, hors combat ; une option, coupée au départ, équipe aussi les améliorations déjà liées à toi.
 - Gratuit, code source lisible sous licence GPLv3. Sans publicité, sans demande de dons.
 
 ## Commandes
