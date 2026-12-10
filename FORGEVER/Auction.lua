@@ -362,8 +362,46 @@ function ns:SearchAH(id)
   return false
 end
 
--- Prix le plus bas vu à l'hôtel des ventes pour un objet (nil si jamais vu)
+-- Prix d'un autre addon de l'hôtel des ventes (Auctionator, TradeSkillMaster), gardés 5 minutes : TSM recalcule
+-- tout à chaque demande
+local other = { t = 0, auctionator = {}, tsm = {} }
+local READ = {
+  auctionator = function(id)
+    local api = Auctionator and Auctionator.API and Auctionator.API.v1
+    return api and api.GetAuctionPriceByItemID and api.GetAuctionPriceByItemID(ADDON, id)
+  end,
+  tsm = function(id)
+    local api = rawget(_G, "TSM_API")
+    if not (api and api.GetCustomPriceValue) then return nil end
+    return api.GetCustomPriceValue("DBMinBuyout", "i:" .. id) or api.GetCustomPriceValue("DBMarket", "i:" .. id)
+  end,
+}
+function ns.AHSourceLoaded(which)
+  if which == "tsm" then return rawget(_G, "TSM_API") ~= nil end
+  if Auctionator and Auctionator.API then return true end
+  return false
+end
+local function otherPrice(which, id)
+  if not ns.AHSourceLoaded(which) then return nil end
+  local now = GetTime and GetTime() or 0
+  if now - other.t > 300 or now < other.t then other.t, other.auctionator, other.tsm = now, {}, {} end
+  local v = other[which][id]
+  if v == nil then
+    local ok, p = pcall(READ[which], id)
+    v = ok and ns.isNum(p) and p > 0 and p or false
+    other[which][id] = v
+  end
+  return v or nil
+end
+
+-- Prix le plus bas connu à l'hôtel des ventes pour un objet (nil si jamais vu). Source réglable dans Confort :
+-- automatique = les tiens et ceux de la guilde, sinon Auctionator, sinon TSM.
 function ns:AHPrice(id)
+  local source = ns.Confort and ns:Confort("ahSource") or "auto"
+  if source == "auctionator" or source == "tsm" then
+    local v = otherPrice(source, id)
+    if v then return v end
+  end
   local data = self.db and self.db.ah and self.db.ah[realmKey()]
   local p = data and data.prices[id]
   local price, t
@@ -374,12 +412,8 @@ function ns:AHPrice(id)
   -- Prix lu par un membre de la guilde (GuildAH.lua), s'il est plus récent
   local g = data and data.guild and data.guild[id]
   if g and ns.isNum(g.p) and time() - (g.t or 0) < 7 * 86400 and (not price or (g.t or 0) > t) then price = g.p end
-  if price then return price end
-  -- Prix connus d'Auctionator s'il est installé
-  if Auctionator and Auctionator.API and Auctionator.API.v1 and Auctionator.API.v1.GetAuctionPriceByItemID then
-    local ok, v = pcall(Auctionator.API.v1.GetAuctionPriceByItemID, ADDON, id)
-    if ok and type(v) == "number" and v > 0 then return v end
-  end
+  if price or source ~= "auto" then return price end
+  return otherPrice("auctionator", id) or otherPrice("tsm", id)
 end
 
 ---------------------------------------------------------------------------

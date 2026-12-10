@@ -93,13 +93,17 @@ local function widget(row, i)
   e.box = box(e, "BACKGROUND", 6)
   e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  -- L'option est retenue au début de la saisie : un clic ailleurs redessine la page avant la fin de la saisie
+  e.item = false
+  e:SetScript("OnEditFocusGained", function(self) self.item = row.ctl[i].r end)
   e:SetScript("OnEditFocusLost", function(self)
-    local r = row.ctl[i].r
+    local r = self.item
+    self.item = false
     if not r then return end
     local t = strtrim(self:GetText() or "")
     if t == "" then t = r.def or "" end
     if t ~= ns:Confort(r.key) then ns:SetConfort(r.key, t) end
-    self:SetText(t)
+    if row.ctl[i].r == r then self:SetText(t) end
   end)
   w.edit = e
   row.ctl[i] = w
@@ -295,9 +299,15 @@ local function drawList()
         e:SetAutoFocus(false); e:SetNumeric(true); e:SetMaxLetters(4); e:SetJustifyH("CENTER"); setFont(e, "medium", 12); e.box = box(e, "BACKGROUND", 5)
         e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
         e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        -- L'objet est retenu au début de la saisie : la ligne peut en montrer un autre entre-temps (défilement, retrait)
+        e.item, e.list = false, false
+        e:SetScript("OnEditFocusGained", function(self) self.item, self.list = r.id, win.which end)
         e:SetScript("OnEditFocusLost", function(self)
-          local a = ns.CONFORT_LISTS[win.which].amount
-          if a and r.id then self:SetText(tostring(a(r.id, tonumber(self:GetText()) or a(r.id)) or "")) end
+          local id, l2 = self.item, ns.CONFORT_LISTS[self.list or ""]
+          self.item, self.list = false, false
+          if id and l2 and l2.amount and l2.ids()[id] then l2.amount(id, tonumber(self:GetText()) or l2.amount(id)) end
+          local cur = ns.CONFORT_LISTS[win.which]
+          if r.id and cur.amount then self:SetText(tostring(cur.amount(r.id) or "")) end
         end)
         r.edit = e
         r.name = text(r, "GameFontHighlight", 12, "medium"); r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0); r.name:SetWordWrap(false)
