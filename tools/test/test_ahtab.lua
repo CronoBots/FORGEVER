@@ -7,4 +7,3 @@ if WFOAuctionTab and WFOAuctionTab._scripts and WFOAuctionTab._scripts.OnClick t
   print("clic", ok2, e2, WFOAuctionPanel._shown)
   print("texte", WFOAuctionPanel.gear and WFOAuctionPanel.gear._text, WFOAuctionPanel.preview and WFOAuctionPanel.preview._text)
 end
-print("auto", pcall(ns.AHOnOpen, ns))

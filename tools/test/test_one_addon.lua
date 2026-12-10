@@ -68,7 +68,7 @@ check("français sur un client sans langue imitée (tests)", ns.LANG == "fr")
 -- 3) Guilde seulement : rien de « Mon personnage »
 ns = boot({ usageMode = "guild" })
 check("Guilde seulement : « Mon personnage » ne tourne pas", not ns.PersoLoaded() and ns.GuildLoaded() and ns:UsageMode() == "guild")
-check("Guilde seulement : ni fenêtre du donjon ni onglet HV", ns.UpdateDungeonWindow == nil and ns.AHOnOpen ~= nil)
+check("Guilde seulement : ni fenêtre du donjon ni onglet HV", ns.UpdateDungeonWindow == nil and ns.AttachAHTab == nil)
 CHAT = {}
 ns:ShowReport()
 check("Guilde seulement : une fenêtre de « Mon personnage » demandée → explication, pas d'erreur",

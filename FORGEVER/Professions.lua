@@ -126,24 +126,29 @@ end
 -- Classement des recettes d'un métier
 -- now : maître, compétence et niveau atteints ; ranks : rang suivant ; soon : maître, dans les 25 prochains points ;
 -- elsewhere : autres sources, compétence atteinte (ou dans les 25 prochains points)
-function ns:ProfessionPlan(p, ahead)
+-- « light » (rappel) : seuls « now » (sans ordre) et « costNow » sont valables, le reste n'est pas calculé
+function ns:ProfessionPlan(p, ahead, light)
   ahead = ahead or 25
   local level, fac = UnitLevel("player") or 1, myFaction()
   local res = { now = {}, ranks = {}, soon = {}, elsewhere = {}, locked = {}, costNow = 0, known = 0, total = 0 }
   local prof = p.prof or ns.ProfFrName and ns.ProfFrName(p.name) or p.name
   local mySpec = self:ProfessionSpec(prof) or self:InferProfessionSpec(prof, p.skillLine)
   res.spec = mySpec
+  local blockedList, trainers = self:TrainerBlocked(), self:ProfTrainers(prof)
+  local myMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
   for _, r in ipairs(recipes(p.skillLine)) do
-    if not r.side or r.side == fac then
+    if (not r.side or r.side == fac)
+      and not (light and (r.rank or r.skill > p.rank or (r.level or 0) > level or not r.src:find("t", 1, true))) then
       res.total = res.total + 1
       if isKnown(r) then
         res.known = res.known + 1
       else
+        r._why = nil -- recettes gardées en mémoire : le motif d'un calcul précédent ne doit pas rester
         local trainer = r.src:find("t", 1, true) ~= nil
         local skillOk, levelOk = r.skill <= p.rank, (r.level or 0) <= level
         local req = self:RecipeSpec(r.spell, prof)
         local _, repOk = self:RecipeRep(r)
-        local blocked = self:TrainerBlocked()[r.spell]
+        local blocked = blockedList[r.spell]
         if blocked and r.skill <= p.rank + ahead and not (req and req == mySpec) then
           r._why = "le maître ne te l'enseigne pas : " .. blocked
           res.locked[#res.locked + 1] = r
@@ -158,7 +163,7 @@ function ns:ProfessionPlan(p, ahead)
           local cap = ({ Apprentice = 75, Journeyman = 150, Expert = 225, Artisan = 300, Master = 375 })[r.rank] or 0
           if p.max < cap and r.skill <= p.rank + ahead then res.ranks[#res.ranks + 1] = r end
         elseif trainer and skillOk and levelOk then
-          local tl, sure, gm = self:RecipeTeachers(r, prof, req)
+          local tl, sure, gm = self:RecipeTeachers(r, prof, req, trainers, myMap)
           r._teachers, r._sure = tl, sure
           if #tl == 0 then
             -- Tous les maîtres possibles visités, aucun ne la propose
@@ -177,6 +182,7 @@ function ns:ProfessionPlan(p, ahead)
       end
     end
   end
+  if light then return res end
   local function bySkill(a, b) if a.skill ~= b.skill then return a.skill < b.skill end return (a.spell or 0) < (b.spell or 0) end
   for _, k in ipairs({ "now", "ranks", "soon", "locked" }) do table.sort(res[k], bySkill) end
   -- Ailleurs : d'abord ce qui fabrique une amélioration pour toi, puis par compétence décroissante (le plus utile)
@@ -194,7 +200,7 @@ local lastNow = {}
 function ns:CheckProfessionTrainer()
   if not (self.db and self:Opt("trainerAlert")) then return end
   for _, p in ipairs(self:MyProfessions()) do
-    local plan = self:ProfessionPlan(p, 0)
+    local plan = self:ProfessionPlan(p, 0, true)
     local n = #plan.now
     if lastNow[p.skillLine] and n > lastNow[p.skillLine] then
       ns.Print(string.format("%s : %d recette%s à apprendre chez le maître (%s). /wfo metiers",
@@ -205,13 +211,28 @@ function ns:CheckProfessionTrainer()
 end
 
 function ns:InitProfessions()
+  -- « Aucune spécialisation » notée par les versions précédentes, peut-être avant que le texte du sort soit reçu :
+  -- relue une fois (voir ns:RecipeSpec)
+  if self.db and not self.db.recipeSpecV then
+    for spell, id in pairs(self.db.recipeSpecReq or {}) do if id == 0 then self.db.recipeSpecReq[spell] = nil end end
+    self.db.recipeSpecV = 1
+  end
   local f = CreateFrame("Frame")
-  for _, ev in ipairs({ "SKILL_LINES_CHANGED", "LEARNED_SPELL_IN_TAB", "PLAYER_LEVEL_UP" }) do pcall(f.RegisterEvent, f, ev) end
+  -- (recette apprise : le compte du rappel redescend, sinon les nouvelles recettes du point suivant ne sont pas annoncées)
+  for _, ev in ipairs({ "SKILL_LINES_CHANGED", "NEW_RECIPE_LEARNED", "PLAYER_LEVEL_UP" }) do pcall(f.RegisterEvent, f, ev) end
   local pending = false
-  f:SetScript("OnEvent", function()
+  -- Jamais en combat (les compétences d'arme et de défense y montent souvent) : une seule fois à la sortie
+  local function run()
+    if InCombatLockdown and InCombatLockdown() then f:RegisterEvent("PLAYER_REGEN_ENABLED") return end
+    pending = false
+    pcall(ns.CheckProfessionTrainer, ns)
+    if ns.RefreshHub then ns:RefreshHub("profs") end
+  end
+  f:SetScript("OnEvent", function(_, ev)
+    if ev == "PLAYER_REGEN_ENABLED" then f:UnregisterEvent(ev); C_Timer.After(1, run) return end
     if pending then return end
     pending = true
-    C_Timer.After(1, function() pending = false; pcall(ns.CheckProfessionTrainer, ns); if ns.RefreshHub then ns:RefreshHub("profs") end end)
+    C_Timer.After(1, run)
   end)
   C_Timer.After(5, function() pcall(ns.CheckProfessionTrainer, ns) end)
 end
@@ -248,7 +269,9 @@ end
 
 -- Spécialisation exigée par une recette : lue dans l'infobulle officielle du sort (« Requiert Travail du cuir tribal »),
 -- gardée en mémoire. Renvoie le nom court de la spécialisation (Tribal…) ou nil.
+-- « Aucune » (0) n'est enregistrée que si la lecture est complète ; sinon elle est refaite à la prochaine session.
 local specNameCache = {}
+local specTried = {}
 local trainerCache
 local function specSpellName(id)
   if specNameCache[id] == nil then
@@ -262,8 +285,13 @@ function ns:RecipeSpec(spell, prof)
   if not (specs and spell and self.db) then return nil end
   self.db.recipeSpecReq = self.db.recipeSpecReq or {}
   local c = ns.SPEC_RECIPES[spell] or self.db.recipeSpecReq[spell]
-  if c == nil then
+  if c == nil and not specTried[spell] then
     c = 0
+    local full = true -- texte du sort reçu, noms des spécialisations connus
+    if C_Spell and C_Spell.IsSpellDataCached then
+      local okC, v = pcall(C_Spell.IsSpellDataCached, spell)
+      full = not okC or v == true
+    end
     if C_TooltipInfo and C_TooltipInfo.GetSpellByID then
       local ok, data = pcall(C_TooltipInfo.GetSpellByID, spell)
       if ok and type(data) == "table" and type(data.lines) == "table" and #data.lines > 0 then
@@ -272,9 +300,14 @@ function ns:RecipeSpec(spell, prof)
         txt = table.concat(txt, "\n")
         for _, sp in ipairs(specs) do
           local n = specSpellName(sp[1])
-          if n and txt:find(n, 1, true) then c = sp[1]; break end
+          if not n then full = false
+          elseif txt:find(n, 1, true) then c = sp[1]; break end
         end
-        self.db.recipeSpecReq[spell] = c
+        if c ~= 0 or full then self.db.recipeSpecReq[spell] = c
+        else
+          specTried[spell] = true
+          if C_Spell and C_Spell.RequestLoadSpellData then pcall(C_Spell.RequestLoadSpellData, spell) end
+        end
       end
     end
   end
@@ -391,7 +424,6 @@ function ns:ReadProfessionTrainer()
       ns.Print(string.format("Maître lu : %s — %d recette(s) à apprendre maintenant ; la page Métiers est mise à jour.", trainer.name, avail))
     end
   end
-  if self.InvalidateCaches then pcall(self.InvalidateCaches, self, "profs") end
   if self.RefreshHub then pcall(self.RefreshHub, self, "profs") end
 end
 
@@ -434,7 +466,8 @@ end
 
 -- Maîtres qui enseignent une recette : ceux déjà visités qui la proposent ; sinon ceux dont le rang suffit et la
 -- spécialisation correspond, moins ceux déjà visités qui ne la proposaient pas. Le plus proche (ta carte) d'abord.
-function ns:RecipeTeachers(r, prof, req)
+-- « trainers », « myMap » : déjà lus par l'appelant quand il demande toute une liste de recettes
+function ns:RecipeTeachers(r, prof, req, trainers, myMap)
   local offers = self.db and self.db.trainerOffers or {}
   local sn
   if r.spell and C_Spell and C_Spell.GetSpellName then
@@ -442,7 +475,7 @@ function ns:RecipeTeachers(r, prof, req)
     if ok and ns.isStr(n) then sn = n end
   end
   local function offered(o) return o and ((o.s and o.s[r.spell]) or (sn and o.n and o.n[sn])) end
-  local trainers = self:ProfTrainers(prof)
+  trainers = trainers or self:ProfTrainers(prof)
   -- Un maître ordinaire de rang suffisant, visité, ne l'a pas dans sa liste : c'est une recette de maître de spécialisation
   local genericMiss = false
   for _, t in ipairs(trainers) do
@@ -462,7 +495,7 @@ function ns:RecipeTeachers(r, prof, req)
     end
   end
   if #sure > 0 then return sure, true, genericMiss end
-  local myMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  myMap = myMap or (C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
   table.sort(list, function(a, b)
     local am, bm = a.map == myMap, b.map == myMap
     if am ~= bm then return am end

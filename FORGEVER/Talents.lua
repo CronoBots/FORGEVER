@@ -42,13 +42,7 @@ local function specName(i)
     if ns.isStr(a) then return a end
     if ns.isStr(b) then return b end
   end
-  local _, class = UnitClass("player")
-  local fr = ({ WARRIOR = { "Armes", "Fureur", "Protection" }, PALADIN = { "Sacré", "Protection", "Vindicte" },
-    HUNTER = { "Maîtrise des bêtes", "Précision", "Survie" }, ROGUE = { "Assassinat", "Combat", "Finesse" },
-    PRIEST = { "Discipline", "Sacré", "Ombre" }, SHAMAN = { "Élémentaire", "Amélioration", "Restauration" },
-    MAGE = { "Arcanes", "Feu", "Givre" }, WARLOCK = { "Affliction", "Démonologie", "Destruction" },
-    DRUID = { "Équilibre", "Combat farouche", "Restauration" } })[class or ""]
-  return (fr and fr[i]) or ("Arbre " .. i)
+  return "Arbre " .. i
 end
 local function entryInfo(config, entryID)
   local e = entryID and call(C_Traits.GetEntryInfo, config, entryID)
@@ -63,17 +57,11 @@ local function entryInfo(config, entryID)
   return name, icon, spell
 end
 
--- Ce que le client a donné (gardé dans les données sauvegardées pour la mise au point)
-local function diag() end -- (anciens relevés de mise au point, retirés)
-
 function ns:TraitTrees()
-  diag("api", (C_Traits and C_Traits.GetConfigInfo and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo) and true or false)
   if not (C_Traits and C_Traits.GetConfigInfo and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo) then return nil end
   local config = traitConfig()
-  diag("config", config or false)
   if not config then return nil end
   local ci = call(C_Traits.GetConfigInfo, config)
-  diag("trees", type(ci) == "table" and type(ci.treeIDs) == "table" and #ci.treeIDs or false)
   if type(ci) ~= "table" or type(ci.treeIDs) ~= "table" then return nil end
   local nodes, treeID = {}, nil
   for _, tid in ipairs(ci.treeIDs) do
@@ -98,7 +86,6 @@ function ns:TraitTrees()
     end
     treeID = treeID or tid
   end
-  diag("nodes", #nodes)
   if #nodes == 0 then return nil end
   -- Positions aberrantes des données de Forever (un zéro de trop : 102800 au lieu de 10280) ramenées
   -- avant tout découpage, sinon elles créent un faux arbre
@@ -169,7 +156,6 @@ function ns:TraitTrees()
     t.icon = t.talents[1] and t.talents[1].icon
     trees[#trees + 1] = t
   end
-  diag("groups", #groups); diag("step", step)
   -- Prérequis : flèche d'un nœud vers un autre
   for _, e in pairs(byId) do
     for _, ed in ipairs(type(e.edges) == "table" and e.edges or {}) do

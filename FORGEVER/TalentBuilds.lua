@@ -219,16 +219,18 @@ function ns:BuildSequence(build, trees)
   return seq, missing
 end
 
--- Builds de ta classe (spécialisation actuelle en premier)
-function ns:ClassBuilds()
+-- Builds de ta classe (spécialisation actuelle en premier). « trees » : arbres déjà lus par l'appelant (les relire
+-- demande plusieurs centaines d'appels au jeu) ; de même pour les fonctions suivantes.
+function ns:ClassBuilds(trees)
   local _, class = UnitClass("player")
   local list = {}
   for _, b in ipairs(self.TALENT_BUILDS[class or ""] or {}) do list[#list + 1] = b end
   -- Consensus des guides d'abord ; le build ForeverDB du même usage ne sert que s'il n'y a pas de consensus
-  local trees, have = self:TalentTrees(), {}
+  trees = trees or self:TalentTrees()
+  local have = {}
   for _, b in ipairs(self:ConsensusBuilds(trees)) do list[#list + 1] = b; have[b.key] = true end
   for _, b in ipairs(self:FdbBuilds(trees)) do if not have[b.key] then list[#list + 1] = b end end
-  local spec = self.ActiveSpecIndex and self:ActiveSpecIndex()
+  local spec = self:ActiveSpecIndex(trees)
   table.sort(list, function(a, b)
     local sa, sb = a.spec == spec and 0 or 1, b.spec == spec and 0 or 1
     if sa ~= sb then return sa < sb end
@@ -242,9 +244,9 @@ function ns:ClassBuilds()
 end
 
 -- Arbre où tu as le plus de points (ta spécialisation)
-function ns:ActiveSpecIndex()
+function ns:ActiveSpecIndex(trees)
   local best, bi = -1, nil
-  for i, t in ipairs(self:TalentTrees()) do if t.spent > best then best, bi = t.spent, i end end
+  for i, t in ipairs(trees or self:TalentTrees()) do if t.spent > best then best, bi = t.spent, i end end
   return bi
 end
 
@@ -274,8 +276,8 @@ local function talentPrint(trees)
   return table.concat(t, ",")
 end
 
-function ns:ApplyBuild(build)
-  local trees = self:TalentTrees()
+function ns:ApplyBuild(build, trees)
+  trees = trees or self:TalentTrees()
   local target = self:BuildTarget(build, trees)
   local plan = self:TalentPlan()
   wipe(plan)
@@ -297,9 +299,9 @@ end
 -- Build suivi : celui choisi avec « Suivre ce build », sinon celui qui correspond le mieux à tes talents appris
 -- (à égalité : ta spécialisation principale d'abord, dans l'ordre de la liste), jamais simplement le premier
 function ns:FollowedBuild(builds, trees, chosenKey)
-  builds = builds or self:ClassBuilds()
-  if #builds == 0 then return nil, 0 end
   trees = trees or self:TalentTrees()
+  builds = builds or self:ClassBuilds(trees)
+  if #builds == 0 then return nil, 0 end
   chosenKey = chosenKey or self:ChosenBuildKey()
   for _, b in ipairs(builds) do
     if b.key == chosenKey then
@@ -318,7 +320,7 @@ end
 -- Plan qui ne tient plus dans tes points (talents changés depuis, ancien build) : remis sur tes talents appris,
 -- avec le build conseillé qui leur correspond (s'il tient dans tes points), sinon tes talents tels quels.
 -- Renvoie true quand le plan a été remis.
-function ns:TalentPlanSync(trees, quiet)
+function ns:TalentPlanSync(trees, quiet, builds)
   trees = trees or self:TalentTrees()
   if not trees or #trees == 0 then return false end
   -- Build choisi dans le menu, talents inchangés depuis : il reste, même d'une autre spé (« pas possible de changer
@@ -327,16 +329,17 @@ function ns:TalentPlanSync(trees, quiet)
   local gk = ns:TalentGroupKey()
   local chosen = self.db.talentBuild and self.db.talentBuild[gk]
   if chosen and self.db.talentBuildAt and self.db.talentBuildAt[gk] == talentPrint(trees) then
-    for _, b in ipairs(self:ClassBuilds()) do if b.key == chosen then return false end end
+    builds = builds or self:ClassBuilds(trees)
+    for _, b in ipairs(builds) do if b.key == chosen then return false end end
   end
   local budget = self:TalentBudget()
   if self:PlannedTotal(trees) <= budget then return false end
   -- L'ancien choix ne correspond plus à tes talents (changés depuis) : le build qui leur correspond le mieux le remplace
   if self.db.talentBuild then self.db.talentBuild[ns:TalentGroupKey()] = nil end
-  local b, pct = self:FollowedBuild(self:ClassBuilds(), trees)
+  local b, pct = self:FollowedBuild(builds, trees)
   local applied
   if b and pct > 0 then
-    self:ApplyBuild(b)
+    self:ApplyBuild(b, trees)
     if self:PlannedTotal(trees) <= budget then applied = b end
   end
   if not applied then

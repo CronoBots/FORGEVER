@@ -3,12 +3,11 @@ local ADDON, ns = ...
 ns.DeferModule("perso", function()
 
 -- Onglet « FORGEVER » dans la fenêtre officielle de l'hôtel des ventes, comme les autres addons :
--- mise à jour des prix utilisés par l'addon (équipement, composants), état des derniers scans,
--- et mise à jour automatique à l'ouverture (une fois par heure au plus, option).
+-- mise à jour des prix utilisés par l'addon (équipement, composants) et état des derniers scans.
+-- Rien n'est jamais scanné à l'ouverture de l'hôtel des ventes : uniquement par les boutons (demande du joueur).
 -- Seuls des cadres de l'addon sont créés ; les onglets de Blizzard ne sont pas modifiés (pas de contamination).
 
 local tab, panel
-local AUTO_EVERY = 3600
 
 local function M(c) return ns.MoneyText(c) end
 
@@ -72,7 +71,7 @@ local function refresh(force)
   local lines = {}
   for i = 1, math.min(4, #ups) do
     local x = ups[i]
-    lines[#lines + 1] = string.format("%s  |cff00ff00+%.1f|r  %s", x.link or ns:ItemLinkOrName(x.id), x.gain, M(x.price))
+    lines[#lines + 1] = string.format("%s  |cff00ff00+%.1f|r  %s", ns:ItemLinkOrName(x.id), x.gain, M(x.price))
   end
   local resale = ns.PriceCompareList and select(1, ns:PriceCompareList()) or {}
   for i = 1, math.min(3, #resale) do
@@ -81,7 +80,6 @@ local function refresh(force)
   end
   panel.preview:SetText(#lines > 0 and table.concat(lines, "\n") or "|cff999999Rien à montrer pour l'instant : lance une mise à jour.|r")
 end
-ns.RefreshAHTab = function() refresh(true) end
 
 local function showPanel(on)
   if not panel then return end
@@ -196,19 +194,5 @@ function ns:AttachAHTab()
   if hooksecurefunc and AuctionFrameTab_OnClick then hooksecurefunc("AuctionFrameTab_OnClick", function() showPanel(false) end) end
   -- Mise à jour de l'affichage pendant les scans
   C_Timer.NewTicker(1, function() if panel:IsShown() then refresh() end end)
-end
-
--- Ouverture de l'hôtel des ventes : mise à jour seule si la dernière date de plus d'une heure (option)
--- Jamais de scan automatique (demande du joueur) : uniquement les boutons « Scanner » / « Tout mettre à jour »
-function ns:AHOnOpen()
-  do return end
-  local gt = (ns:AHData().t or 0)
-  if time() - gt < AUTO_EVERY then return end
-  C_Timer.After(1.5, function()
-    if ns:IsAHOpen() and not (InCombatLockdown and InCombatLockdown()) then
-      ns._ahAutoScan = true
-      ns:AHUpdateAll()
-    end
-  end)
 end
 end)

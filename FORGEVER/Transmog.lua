@@ -350,6 +350,7 @@ local function dress()
   if not view then return end
   local m = view.model
   dressToken = dressToken + 1
+  view.dressed = hub.tmogSel or false -- set posé sur le personnage
   -- Autre sexe : un vrai joueur proche de cette race et de l'autre sexe ; personne : on le dit, retour à ton sexe
   if view.otherSex then
     local actor, why = view.sceneActor()
@@ -394,7 +395,7 @@ local function pieceTip(b)
   local _, _, how = pieceSource(p, true)
   ns.TrAdd(GameTooltip, "|cffffd100Comment l'obtenir :|r " .. tipText(how), 1, 1, 1, true)
   -- Règle du matériau : même type d'armure que la pièce portée à cet emplacement
-  local m, worn = matOK(p, view and view.worn or {})
+  local m, worn = matOK(p, view and view.worn or wornArmor())
   if m ~= nil then
     local need = ARMOR_PART[p.armor]
     if m then
@@ -500,6 +501,10 @@ local function buildView()
     pcall(self.SetFacing, self, self.facing)
   end)
   v.model = m
+  -- Set déjà posé (voir dress) : la page réaffichée ne recharge pas le personnage pour rien, ce qui le faisait clignoter
+  -- et perdait l'aperçu « Autre sexe » dès que le joueur servant de modèle n'était plus là. Cadre caché : à refaire.
+  v.dressed = nil
+  v:SetScript("OnHide", function() v.dressed = nil end)
   -- Race de l'aperçu : la tienne (le modèle ci-dessus) ou une autre race (scène de la cabine d'essayage) ;
   -- autre sexe : un vrai joueur proche (même scène)
   local myRaceID = UnitRace and select(3, UnitRace("player")) or nil
@@ -702,17 +707,25 @@ local function buildView()
   -- Collection changée (nouvelle apparence) : liste relue ; équipement changé : matériaux portés relus
   local ev = CreateFrame("Frame")
   for _, e in ipairs({ "TRANSMOG_COLLECTION_UPDATED", "TRANSMOG_COLLECTION_SOURCE_ADDED",
-    "PLAYER_EQUIPMENT_CHANGED" }) do
+    "PLAYER_EQUIPMENT_CHANGED", "PLAYER_ENTERING_WORLD" }) do
     pcall(ev.RegisterEvent, ev, e)
   end
   -- (une seule relecture par seconde, même si le jeu envoie plusieurs événements)
-  local waiting = false
+  local waiting, regear = false, false
   ev:SetScript("OnEvent", function(_, e)
-    if e ~= "PLAYER_EQUIPMENT_CHANGED" then cache = nil end
-    v.worn = nil
+    -- (écran de chargement : personnage à reposer au prochain affichage)
+    if e == "PLAYER_ENTERING_WORLD" then v.dressed = nil return end
+    -- (« false » : matériaux portés à relire, par la page ou par une infobulle survolée entre-temps)
+    if e == "PLAYER_EQUIPMENT_CHANGED" then v.worn, regear = false, true else cache = nil end
     if hub:IsShown() and hub.page == "transmog" and C_Timer and not waiting then
       waiting = true
-      C_Timer.After(1, function() waiting = false; if hub:IsShown() and hub.page == "transmog" then ns:ShowHub("transmog") end end)
+      C_Timer.After(1, function()
+        waiting = false
+        -- « Avec mon équipement » : la pièce changée se voit sous le set
+        if regear and ns.db.tmogAlone == false and not v.otherSex then v.dressed = nil end
+        regear = false
+        if hub:IsShown() and hub.page == "transmog" then ns:ShowHub("transmog") end
+      end)
     end
   end)
   hub.tmogView = v
@@ -737,12 +750,12 @@ local function setTip(s)
     if not groups[how] then groups[how] = {}; order[#order + 1] = how end
     table.insert(groups[how], p)
   end
-  local bad = false
+  local bad, mine = false, view.worn or wornArmor()
   for _, how in ipairs(order) do
     t[#t + 1] = "|cffffd100" .. how .. "|r"
     for _, p in ipairs(groups[how]) do
       local nm = p.itemID and itemName(p.itemID) or nil
-      local m, worn = matOK(p, view.worn)
+      local m, worn = matOK(p, mine)
       local line = "   " .. (p.have and ICON_OK or "|cff9a9a9a·|r") .. " " .. (nm or ("objet " .. tostring(p.itemID or "?")))
       if m == false then
         bad = true
@@ -833,6 +846,6 @@ PAGE_FUNCS.transmog = function()
   hub.selKey = hub.tmogSel and ("tmog:" .. hub.tmogSel) or false
   showRows(list, "Aucun set ne correspond à ce filtre.")
   view.refresh()
-  dress()
+  if view.dressed ~= (hub.tmogSel or false) then dress() end
 end
 end)

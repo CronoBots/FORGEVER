@@ -76,6 +76,7 @@ local function setFont(fs, size)
 end
 
 local pool, active = {}, {}
+local serial = 0 -- numéro de chaque affichage (un cadre repris change de numéro)
 local driver
 
 local function newToast()
@@ -132,6 +133,7 @@ function ns:ShowLootToast(id, link, count)
   local price = priceText(id, count)
   t.price:SetText(price or "")
   t.born, t.ty = GetTime(), false -- (false : position pas encore placée)
+  serial = serial + 1; t.serial = serial
   t:SetAlpha(0); t:Show()
   active[#active + 1] = t
   if not driver then driver = CreateFrame("Frame"); driver:SetScript("OnUpdate", step) end
@@ -139,8 +141,10 @@ function ns:ShowLootToast(id, link, count)
   step(nil, 0)
   -- Objet pas encore connu du jeu (prix inconnu) : nouvel essai un peu plus tard
   if not price and C_Timer then
+    local mine = serial
     C_Timer.After(0.6, function()
-      if t:IsShown() and t.born and GetTime() - t.born < LIFE then t.price:SetText(priceText(id, count) or "") end
+      -- (cadre repris entre-temps par un autre objet : son prix n'est pas le nôtre)
+      if t.serial == mine and t:IsShown() then t.price:SetText(priceText(id, count) or "") end
     end)
   end
   return t

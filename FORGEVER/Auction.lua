@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 
 -- Hôtel des ventes : scan des objets équipables en vente, puis améliorations triées par gain et par prix.
--- Fonctionne avec l'interface moderne (C_AuctionHouse) et l'ancienne (QueryAuctionItems), selon le client.
+-- Le scan ne part que sur ton clic, jamais à l'ouverture de l'hôtel des ventes.
 
 local scanning = false
 local ahFrame = CreateFrame("Frame")
@@ -11,13 +11,20 @@ local function realmKey()
   return (GetRealmName() or "?") .. "-" .. fg
 end
 
+-- Scan interrompu (rechargement, déconnexion, demande refusée) : les prix d'avant sont rendus, les nouveaux gardés
+local function restorePrev(d)
+  if not d._prev then return end
+  for id, p in pairs(d._prev) do if d.prices[id] == nil then d.prices[id] = p end end
+  d._prev = nil
+end
+
 function ns:AHData()
   self.db.ah = self.db.ah or {}
   local k = realmKey()
-  self.db.ah[k] = self.db.ah[k] or { t = 0, prices = {}, links = {} }
-  -- Copie de secours restée d'un scan interrompu (rechargement pendant le scan)
-  if not scanning then self.db.ah[k]._prev = nil end
-  return self.db.ah[k]
+  local d = self.db.ah[k]
+  if not d then d = { t = 0, prices = {} }; self.db.ah[k] = d end
+  if not scanning then restorePrev(d) end
+  return d
 end
 
 -- Prix avec les pièces du jeu (or, argent, cuivre), comme dans les fenêtres de Blizzard
@@ -47,9 +54,27 @@ function ns:IsAHOpen()
   return (AuctionHouseFrame and AuctionHouseFrame:IsShown()) or (AuctionFrame and AuctionFrame:IsShown()) or false
 end
 
-local function setStatus(text)
+-- Le jeu limite le rythme des demandes à l'hôtel des ventes : faux s'il retarderait ou perdrait la prochaine
+-- (vrai quand il ne sait pas le dire)
+function ns.AHReady()
+  local ready = C_AuctionHouse and C_AuctionHouse.IsThrottledMessageSystemReady
+  if not ready then return true end
+  local ok, v = pcall(ready)
+  return not (ok and v == false)
+end
+
+-- « progress » : le scan avance, seul le texte suit ; la page (comparaisons, tris) est refaite toutes les 5 s au plus
+local PAGE_EVERY, lastPage = 5, 0
+local function setStatus(text, progress)
   ns.ahStatus = text
-  if ns.ahButton and ns.ahButton.label then ns.ahButton.label:SetText(text) end
+  local now = GetTime()
+  if progress and now - lastPage < PAGE_EVERY then
+    local h = WFOHubFrame
+    -- (vue « Vendre » : son sous-titre dit autre chose, il attend la page)
+    if h and h:IsShown() and h.page == "ah" and not h.ahVendor and h.pageSub then h.pageSub:SetText(text) end
+    return
+  end
+  lastPage = now
   if ns.RefreshHub then ns:RefreshHub("ah") end
 end
 
@@ -114,51 +139,48 @@ local function finish(data, count)
   -- le dernier scan complet au lieu de l'écraser (sinon « 0 amélioration en vente » après 500 offres)
   -- Fusion seulement avec un scan complet de moins d'un jour (son heure ne bouge pas lors d'une fusion)
   local prev, prevN, prevT = data._prev, data.n or 0, data.fullT or 0
-  if prev and prevN > 0 and count < prevN * 0.5 and time() - prevT < 86400 then
-    for id, p in pairs(prev) do if not data.prices[id] then data.prices[id] = p end end
-    count = prevN
+  if count == 0 and prev and next(prev) then
+    -- Aucune offre lue (hôtel des ventes refermé avant la réponse, serveur muet) : les prix d'avant, à leur date
+    restorePrev(data)
   else
-    data.n, data.fullT = count, time()
+    if prev and prevN > 0 and count < prevN * 0.5 and time() - prevT < 86400 then
+      restorePrev(data)
+      count = prevN
+    else
+      data.n, data.fullT = count, time()
+    end
+    data._prev = nil
+    data.t = time()
+    pcall(recordHistory, data)
   end
-  data._prev = nil
-  data.t = time()
-  pcall(recordHistory, data)
   ahFrame:UnregisterAllEvents()
   ahFrame:SetScript("OnUpdate", nil)
-  setStatus(string.format("Scan terminé : %d offres lues", count))
+  ns.ahStatus = string.format("Scan terminé : %d offres lues", count)
   ns:InvalidateCaches("bags")
   -- Prix lus envoyés à la guilde (GuildAH.lua)
-  if ns.ShareAHPrices then pcall(ns.ShareAHPrices, ns) end
+  if count > 0 and ns.ShareAHPrices then pcall(ns.ShareAHPrices, ns) end
   local ups = ns:AHUpgrades()
-  -- Scan en arrière-plan (à l'ouverture de l'HV) : une ligne ; scan demandé : le détail des meilleures offres.
   -- La fenêtre de l'addon n'est jamais ouverte d'office : mise à jour seulement si elle est déjà ouverte sur l'HV.
-  local auto = ns._ahAutoScan
-  ns._ahAutoScan = nil
-  ns.Print(string.format("Hôtel des ventes : %d offres lues, %d amélioration(s) en vente%s", count, #ups,
-    (auto and #ups > 0) and " (détail : onglet FORGEVER de l'HV ou /wfo hv)." or "."))
-  if not auto then
-    for i = 1, math.min(5, #ups) do
-      local x = ups[i]
-      ns.Print(string.format("  %s  |cff00ff00+%.1f (+%.0f %%)|r  %s", x.link or ns:ItemLinkOrName(x.id), x.gain, x.pct, ns.MoneyText(x.price)))
-    end
+  ns.Print(string.format("Hôtel des ventes : %d offres lues, %d amélioration(s) en vente.", count, #ups))
+  for i = 1, math.min(5, #ups) do
+    local x = ups[i]
+    ns.Print(string.format("  %s  |cff00ff00+%.1f (+%.0f %%)|r  %s", ns:ItemLinkOrName(x.id), x.gain, x.pct, ns.MoneyText(x.price)))
   end
   if ns.RefreshHub then ns:RefreshHub("ah") end
 end
 
 ---------------------------------------------------------------------------
--- Interface moderne
+-- Scan (une demande, puis les lots suivants jusqu'au dernier)
 ---------------------------------------------------------------------------
-local function scanModern()
+local function scan()
   local AH = C_AuctionHouse
   local data = ns:AHData()
   local prev = {}
   for id, p in pairs(data.prices) do prev[id] = p end
   data._prev = prev
-  wipe(data.prices); wipe(data.links)
+  wipe(data.prices)
   local count = 0
-  local function collect()
-    local ok, results = pcall(AH.GetBrowseResults)
-    if not ok or type(results) ~= "table" then return end
+  local function add(results)
     for _, r in ipairs(results) do
       local id = r.itemKey and r.itemKey.itemID
       if id and r.minPrice and r.minPrice > 0 then
@@ -171,17 +193,29 @@ local function scanModern()
       end
     end
   end
+  local function collect()
+    local ok, results = pcall(AH.GetBrowseResults)
+    if not ok or type(results) ~= "table" then return end
+    count = 0; wipe(data.prices)
+    add(results)
+  end
   ahFrame:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
   ahFrame:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
   ahFrame:RegisterEvent("AUCTION_HOUSE_CLOSED")
-  local idle = 0
-  ahFrame:SetScript("OnEvent", function(_, event)
+  local idle, more = 0, false
+  -- Lot suivant : demandé tout de suite, ou dès que le jeu l'accepte (voir ns.AHReady)
+  local function askMore()
+    more = not ns.AHReady()
+    if not more then idle = 0; pcall(AH.RequestMoreBrowseResults) end
+  end
+  ahFrame:SetScript("OnEvent", function(_, event, added)
     if event == "AUCTION_HOUSE_CLOSED" then finish(data, count) return end
-    count = 0; wipe(data.prices); collect()
+    -- Lot suivant : ses seules lignes ; nouvelle recherche (ou lot reçu sans sa liste) : tout est relu
+    if event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" and type(added) == "table" then add(added) else collect() end
     idle = 0
-    setStatus(string.format("Scan en cours… %d offres", count))
     if AH.HasFullBrowseResults and not AH.HasFullBrowseResults() and AH.RequestMoreBrowseResults then
-      pcall(AH.RequestMoreBrowseResults)
+      setStatus(string.format("Scan en cours… %d offres", count), true)
+      askMore()
     else
       finish(data, count)
     end
@@ -189,7 +223,8 @@ local function scanModern()
   -- Sécurité : fin du scan si le serveur ne répond plus
   ahFrame:SetScript("OnUpdate", function(_, elapsed)
     idle = idle + elapsed
-    if idle > 15 then finish(data, count) end
+    if idle > 15 then finish(data, count) return end
+    if more then askMore() end
   end)
   local filters = {}
   if Enum and Enum.AuctionHouseFilter then
@@ -205,7 +240,7 @@ local function scanModern()
     maxLevel = UnitLevel("player") }
   local ok, err = pcall(AH.SendBrowseQuery, query)
   if not ok then
-    scanning = false; data._prev = nil
+    scanning = false; restorePrev(data)
     ahFrame:UnregisterAllEvents(); ahFrame:SetScript("OnUpdate", nil)
     setStatus("Scan impossible : " .. tostring(err))
   else
@@ -213,84 +248,20 @@ local function scanModern()
   end
 end
 
----------------------------------------------------------------------------
--- Ancienne interface (pages de 50 offres)
----------------------------------------------------------------------------
-local function scanLegacy()
-  local data = ns:AHData()
-  local prev = {}
-  for id, p in pairs(data.prices) do prev[id] = p end
-  data._prev = prev
-  wipe(data.prices); wipe(data.links)
-  local page, count, waiting, total = 0, 0, false, nil
-  local MAX_PAGES = 80
-  local byVariant = {} -- « objet:suffixe » -> offre la moins chère gardée dans data.links
-  local function query()
-    waiting = true
-    -- nom, niveau min, niveau max, page, utilisable seulement, qualité min (2 = verte)
-    pcall(QueryAuctionItems, "", nil, UnitLevel("player"), page, true, 2, false, false, nil)
-  end
-  -- Ancien hôtel des ventes seulement (absent de Forever) : événement inconnu du client moderne, enregistrement protégé
-  pcall(ahFrame.RegisterEvent, ahFrame, "AUCTION_ITEM_LIST_UPDATE")
-  pcall(ahFrame.RegisterEvent, ahFrame, "AUCTION_HOUSE_CLOSED")
-  ahFrame:SetScript("OnEvent", function(_, event)
-    if event == "AUCTION_HOUSE_CLOSED" then finish(data, count) return end
-    if not waiting then return end
-    waiting = false
-    local okN, n, all = pcall(GetNumAuctionItems, "list")
-    if not okN then n, all = 0, nil end
-    total = all or n
-    for i = 1, n or 0 do
-      local _, _, _, qty, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = pcall(GetAuctionItemInfo, "list", i)
-      local link = GetAuctionItemLink and GetAuctionItemLink("list", i)
-      if itemID and buyout and buyout > 0 then
-        local unit = buyout / math.max(1, qty or 1)
-        local suffix = ns.isStr(link) and (tonumber(link:match("item:%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*)") or "") or 0) or 0
-        if suffix ~= 0 then
-          -- Suffixe aléatoire : une ligne par variante (la moins chère), jamais rangée sous l'objet de base
-          local key = itemID .. ":" .. suffix
-          local x = byVariant[key]
-          if x then
-            if unit < x.p then x.p, x.l = unit, link end
-          elseif #data.links < 400 then
-            x = { l = link, p = unit }
-            data.links[#data.links + 1] = x
-            byVariant[key] = x
-          end
-        else
-          local p = data.prices[itemID]
-          if not p or unit < p.p then data.prices[itemID] = { p = unit, n = (p and p.n or 0) + (qty or 1) } end
-        end
-        count = count + 1
-      end
-    end
-    page = page + 1
-    setStatus(string.format("Scan en cours… page %d / %d", page, math.ceil((total or 0) / 50)))
-    if (page * 50 >= (total or 0)) or page >= MAX_PAGES then finish(data, count) end
-  end)
-  local wait = 0
-  ahFrame:SetScript("OnUpdate", function(_, elapsed)
-    wait = wait + elapsed
-    if not waiting and wait > 0.3 and (not CanSendAuctionQuery or CanSendAuctionQuery()) then
-      wait = 0
-      query()
-    elseif waiting and wait > 10 then
-      finish(data, count)
-    end
-  end)
-  setStatus("Scan en cours…")
-end
-
 function ns:ScanAH()
   if scanning then return end
+  -- Recherche des composants en cours : deux séries de demandes à la fois, le jeu en perdrait
+  if self.IsReagentScanning and self:IsReagentScanning() then ns.Print("Attends la fin du scan en cours.") return end
   if not self:IsAHOpen() then
     ns.Print("Ouvre l'hôtel des ventes (parle à un commissaire-priseur), puis relance le scan.")
     return
   end
+  if not (C_AuctionHouse and C_AuctionHouse.SendBrowseQuery) then
+    ns.Print("Ce client n'expose pas l'hôtel des ventes aux addons.")
+    return
+  end
   scanning = true
-  if C_AuctionHouse and C_AuctionHouse.SendBrowseQuery then scanModern()
-  elseif QueryAuctionItems then scanLegacy()
-  else scanning = false; ns.Print("Ce client n'expose pas l'hôtel des ventes aux addons.") end
+  scan()
 end
 
 function ns:IsScanning() return scanning end
@@ -323,18 +294,13 @@ function ns:AHUpgrades()
       end
     end
   end
-  for _, x in ipairs(data.links) do
-    local diff, pct, where = self:UpgradeGain(x.l)
-    if diff and diff > 0.05 then
-      out[#out + 1] = { id = ns.GetItemID(x.l), link = x.l, price = x.p, count = 1, gain = diff, pct = pct, where = where }
-    end
-  end
   table.sort(out, function(a, b) return a.gain > b.gain end)
   return out, data.t
 end
 
 -- Meilleur achat pour un budget total : un objet par emplacement (deux pour les doigts et les bijoux, une seule
 -- arme), en prenant d'abord les plus gros gains qui tiennent dans ce qui reste du budget
+-- (« ups » : liste de ns:AHUpgrades déjà calculée par l'appelant, triée par gain)
 local GROUP_OF = {}
 for _, g in ipairs(ns.ITEM_GROUPS or {}) do
   for loc in pairs(g.locs) do
@@ -342,14 +308,13 @@ for _, g in ipairs(ns.ITEM_GROUPS or {}) do
     if not GROUP_OF[loc] or k ~= "weapon" then GROUP_OF[loc] = k end
   end
 end
-function ns:AHBudgetPlan(budget)
-  local ups = self:AHUpgrades()
+function ns:AHBudgetPlan(budget, ups)
+  ups = ups or self:AHUpgrades()
   local room = { finger = 2, trinket = 2 }
   local taken, used, gain, plan = {}, 0, 0, {}
   local seen = {}
   for _, x in ipairs(ups) do
-    local loc = x.d and x.d.loc or (x.link and ns.GetEquipLoc(x.link))
-    local g = loc and GROUP_OF[loc] or "?"
+    local g = x.d and GROUP_OF[x.d.loc or ""] or "?"
     if not seen[x.id] and (taken[g] or 0) < (room[g] or 1) and x.price and used + x.price <= budget then
       taken[g] = (taken[g] or 0) + 1
       seen[x.id] = true
