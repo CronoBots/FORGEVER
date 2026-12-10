@@ -59,6 +59,8 @@ ConfortBase.lua
 ConfortCadresData.lua
 ConfortInfobulles.lua
 ConfortCadres.lua
+LieuxData.lua
+ConfortLieux.lua
 Usage.lua
 UpdateNotes.lua
 WhatsNew.lua

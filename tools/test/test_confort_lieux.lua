@@ -1,0 +1,345 @@
+-- Confort, carte et voyages (ConfortLieux.lua, LieuxData.lua) : repères de la carte du monde, maîtres de vol appris,
+-- temps de vol, quais, livres, bouton sur la carte. Chaque option fait ce qu'elle dit, coupée elle ne fait rien, rien
+-- n'est demandé à la carte du jeu en combat, et ses données ne sont jamais modifiées.
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
+NOW = 1000
+function GetTime() return NOW end
+local COMBAT, INSTANCE, TAXI, FLYING = false, false, false, false
+InCombatLockdown = function() return COMBAT end
+IsInInstance = function() return INSTANCE end
+UnitOnTaxi = function() return TAXI end
+IsFlying = function() return FLYING end
+IsShiftKeyDown = function() return false end
+local SERVER = 1796900000
+GetServerTime = function() return SERVER end
+hooksecurefunc = function(a, b, c)
+  if type(a) == "string" then local old = _G[a]; _G[a] = function(...) local r = old(...); b(...); return r end
+  else local old = a[b]; a[b] = function(...) local r = old(...); c(...); return r end end
+end
+
+-- La carte du jeu : fond de 1000 × 667, zoom 1
+local F = MockFrame
+F.SetMouseClickEnabled = function(s, v) s._click = v end
+F.SetPassThroughButtons = function(s, b) assert(not COMBAT, "SetPassThroughButtons en combat"); s._pass = b end
+F.SetAlpha = function(s, v) s._alpha = v end
+F.SetVertexColor = function(s, r, g, b) s._color = { r, g, b } end
+F.SetTexture = function(s, t) s._tex = t end
+F.SetFrameLevel = function(s, n) s._level = n end
+F.SetPoint = function(s, ...) s._point = { ... } end
+F.IsVisible = function(s) return s._shown end
+F.IsOwned = function() return true end
+local TIP = {}
+GameTooltip.SetOwner = function() TIP = {} end
+GameTooltip.AddLine = function(_, t) TIP[#TIP + 1] = tostring(t) end
+GameTooltip.AddDoubleLine = function(_, a, b) TIP[#TIP + 1] = a .. " | " .. b end
+local canvas = F.new(); canvas.GetWidth = function() return 1000 end; canvas.GetHeight = function() return 667 end
+WorldMapFrame = F.new("WorldMapFrame")
+WorldMapFrame.ScrollContainer = F.new(); WorldMapFrame.ScrollContainer.Child = canvas
+WorldMapFrame.ScrollContainer.GetChildren = function() end
+WorldMapFrame.GetChildren = function() end
+local MAP, ZOOM, ASKED = 1413, 1, nil
+WorldMapFrame.GetMapID = function() return MAP end
+WorldMapFrame.GetCanvasScale = function() return ZOOM end
+WorldMapFrame.SetMapID = function() error("la carte du jeu ne doit pas être réglée par l'addon") end
+WorldMapFrame.OnMapChanged = function() end
+WorldMapFrame.OnCanvasScaleChanged = function() end
+HideUIPanel = function(f) assert(not COMBAT, "HideUIPanel en combat"); f:Hide() end
+
+local HERE, PX, PY = 1413, 0.5, 0.5
+C_Map = {
+  GetAreaInfo = function(id) return "Zone" .. id end,
+  GetBestMapForUnit = function() return HERE end,
+  GetPlayerMapPosition = function() if PX then return { x = PX, y = PY } end end,
+  GetMapWorldSize = function() return 10000, 6667 end, -- 1 % = 100 mètres
+  GetMapInfo = function(id)
+    if id == 1414 or id == 1415 then return { mapID = id, name = "Continent " .. id, mapType = 2, parentMapID = 947 } end
+    if id == 947 then return { mapID = 947, name = "Azeroth", mapType = 1, parentMapID = 0 } end
+    local east = id >= 1416 and id <= 1437 or id == 1453 or id == 1455 or id == 1458 or id == 2548
+    return { mapID = id, name = "Carte " .. id, mapType = 3, parentMapID = east and 1415 or 1414 }
+  end,
+  GetMapRectOnMap = function() return 0.4, 0.6, 0.4, 0.6 end,
+  OpenWorldMap = function(id) ASKED = id end,
+  SetUserWaypoint = function(p) WAYPOINT = p end,
+}
+UiMapPoint = { CreateFromCoordinates = function(m, x, y) return { m, x, y } end }
+local DONE, BAG = {}, {}
+C_QuestLog.IsQuestFlaggedCompleted = function(q) return DONE[q] or false end
+C_Item.GetItemCount = function(id) return BAG[id] or 0 end
+
+-- Carte des vols : La Croisée (ici), Orgrimmar, Cabestan ; Camp Taurajo hors d'atteinte
+local ROUTES = { [2] = { { 1, 2 } }, [3] = { { 1, 3 } }, [5] = { { 1, 2 }, { 2, 5 } } }
+C_TaxiMap = { GetAllTaxiNodes = function() return {
+  { slotIndex = 1, nodeID = 25, name = "La Croisée", state = 0, position = { x = 0.5, y = 0.5 } },
+  { slotIndex = 2, nodeID = 23, name = "Orgrimmar", state = 1, position = { x = 0.6, y = 0.4 } },
+  { slotIndex = 3, nodeID = 80, name = "Cabestan", state = 1, position = { x = 0.6, y = 0.6 } },
+  { slotIndex = 4, nodeID = 77, name = "Camp Taurajo", state = 2, position = { x = 0.45, y = 0.6 } },
+  { slotIndex = 5, nodeID = 53, name = "Long-Guet", state = 1, position = { x = 0.7, y = 0.2 } },
+} end }
+GetTaxiMapID = function() return 1414 end
+GetNumRoutes = function(s) return ROUTES[s] and #ROUTES[s] or 0 end
+TaxiGetNodeSlot = function(s, r, src) return ROUTES[s][r][src and 1 or 2] end
+TakeTaxiNode = function() end
+TaxiRequestEarlyLanding = function() end
+TaxiNodeOnButtonEnter = function() TIP = {} end
+ERR_NEWTAXIPATH = "Nouvelle destination apprise !"
+
+ns = LoadAddon("FORGEVER")
+local D = ns.LIEUX
+local fails = 0
+local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
+
+-- Données : chaque lieu pointe vers quelque chose que l'addon connaît
+do
+  local bad
+  for _, d in ipairs(D.entrees) do for i = 4, #d do if not ns.INSTANCE_INFO[d[i]] then bad = d[i] end end end
+  check("entrées : instances connues", not bad, bad)
+  for _, d in ipairs(D.quais) do for i = 6, #d do
+    if not D.places[d[i][1]] then bad = d[i][1] end
+    for k = 2, #d[i], 2 do if not (D.trajets[d[i][k]] and D.trajets[d[i][k]][2 + d[i][k + 1]]) then bad = d[i][k] end end
+  end end
+  check("quais : destinations et horaires présents", not bad, bad)
+  local ids = {}
+  for _, v in ipairs(D.vols) do if ids[v[1]] then bad = v[1] end ids[v[1]] = true end
+  for a, l in pairs(D.chemins) do for b in pairs(l) do if not (ids[a] and ids[b]) then bad = a .. ">" .. b end end end
+  check("vols : un maître par point de vol, trajets entre maîtres connus", not bad, bad)
+  for _, l in ipairs({ D.entrees, D.passages }) do for _, d in ipairs(l) do if d[2] <= 0 or d[2] >= 100 or d[3] <= 0 or d[3] >= 100 then bad = d[1] end end end
+  check("positions entre 0 et 100", not bad, bad)
+  check("livres : 38, chacun avec ses deux titres", #D.livres == 38 and (function() for _, b in ipairs(D.livres) do if b[6] == "" or b[7] == "" then return false end end return true end)())
+end
+
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local T = ns._Lieux
+local function count(kind) local n = 0; for _, e in ipairs(T.shown()) do if not kind or e.kind == kind then n = n + 1 end end return n end
+local function find(kind, fn) for i, e in ipairs(T.shown()) do if e.kind == kind and (not fn or fn(e.d)) then return T.pins[i], e end end end
+local function go(map) MAP = map; WorldMapFrame:OnMapChanged() end
+
+-- Repères
+check("valeurs de départ", ns:Confort("mapLandmarks") and ns:Confort("lmTransport") and not ns:Confort("lmSkyborne") and not ns:Confort("bookAlertNoFly"))
+check("carte fermée : rien n'est dessiné", count() == 0 and #T.pins == 0)
+local before = {}
+for k in pairs(WorldMapFrame) do before[k] = true end
+WorldMapFrame:Show(); RunTimers()
+check("Tarides : 3 donjons", count("entree") == 3, count("entree"))
+check("Tarides : 3 maîtres de vol de la Horde", count("vol") == 3, count("vol"))
+check("Tarides : le bateau de Cabestan", count("quai") == 1, count("quai"))
+check("Tarides : passages et livres", count("passage") >= 4 and count("livre") == 3, count("passage") .. " / " .. count("livre"))
+check("pas de lignes telluriques sans l'option", count("ligne") == 0)
+local same = true
+for k in pairs(WorldMapFrame) do if not before[k] then same = k end end
+check("aucune donnée ajoutée à la carte du jeu", same == true, same)
+local vol, entree = find("vol"), find("entree", function(d) return d[4] == 718 end)
+check("un maître de vol laisse passer les clics, un donjon se clique", vol._click == false and entree._click == true)
+check("clic droit rendu à la carte", entree._pass == "RightButton")
+check("sous la flèche du joueur et les quêtes de la carte", entree._level and entree._level < 2100, entree._level)
+check("placé au bon endroit", math.abs(entree._point[4] - 460) < 1 and math.abs(entree._point[5] + 0.365 * 667) < 1, entree._point[4])
+local _, book = find("livre", function(b) return b[1] == 78143 end)
+check("le livre des Cavernes est décalé, pas caché sous l'entrée", book.px > 470, book.px)
+WorldMapFrame.dataProviders = { [{ pin = { RefreshOverlays = function() end, GetFrameLevel = function() return 3002 end } }] = true }
+go(1413); check("terres explorées remontées par le jeu : les repères restent au-dessus", find("vol")._level == 3017, find("vol")._level)
+entree = find("entree", function(d) return d[4] == 718 end)
+ZOOM = 2; WorldMapFrame:OnCanvasScaleChanged()
+check("zoom : le repère suit", math.abs(entree._point[4] - 920) < 1, entree._point[4])
+ZOOM = 1; WorldMapFrame:OnCanvasScaleChanged()
+
+entree._scripts.OnEnter(entree)
+check("infobulle du donjon : nom, niveaux, clic", TIP[1] and TIP[1]:find("17 – 24", 1, true) and TIP[2]:find("Clic"), TIP[1])
+entree._scripts.OnClick(entree)
+check("clic : page du donjon ouverte, carte fermée", WFOHubFrame.page == "instances" and WFOHubFrame.instSel == 718 and WFOHubFrame.instTab == "boss" and not WorldMapFrame:IsShown())
+WorldMapFrame:Show()
+go(1428)
+local roche = find("entree")
+local menu
+local realMenu = ns._OpenChoiceMenu
+ns._OpenChoiceMenu = function(_, l, fn) menu = { l = l, fn = fn } end
+roche._scripts.OnClick(roche)
+check("mont Rochenoire : le choix entre les cinq instances", menu and #menu.l == 5, menu and #menu.l)
+menu.fn(1584)
+check("choix : la page de Profondeurs de Rochenoire", WFOHubFrame.instSel == 1584)
+WorldMapFrame:Show(); go(1413)
+local quai = find("quai")
+quai._scripts.OnClick(quai)
+check("bateau : clic vers la carte d'arrivée, demandée au jeu", ASKED == 1434, ASKED)
+quai._scripts.OnEnter(quai)
+check("bateau : destination et horaire", TIP[1] == "Bateau" and TIP[2]:find("^Baie%-du%-Butin | %a+ dans ~?.*%d+:%d%d"), TIP[2])
+quai._scripts.OnLeave(quai)
+COMBAT = true; ASKED = nil
+local pass = find("passage")
+pass._scripts.OnClick(pass)
+check("en combat : la carte n'est pas changée, un mot l'explique", ASKED == nil and CHAT[#CHAT]:find("En combat"))
+go(1446) -- (plus de repères que de points déjà créés ? la règle du clic droit attend la fin du combat)
+COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED")
+pass = nil; go(1413)
+pass = find("passage"); pass._scripts.OnClick(pass)
+check("passage : clic vers la zone voisine", ASKED ~= nil)
+DONE[79097] = true; BAG[209847] = 1; go(1413)
+check("livre rapporté ou dans les sacs : plus sur la carte", count("livre") == 1, count("livre"))
+ns:SetConfort("lmSkyborne", true); go(2482)
+check("Célestins : convergences de la Horde avec l'option", count("ligne") == (function() local n = 0; for _, d in ipairs(D.celestins.H) do if d[1] == 2482 then n = n + 1 end end return n end)(), count("ligne"))
+ns:SetConfort("lmSkyborne", false)
+for _, k in ipairs({ { "lmDungeons", "entree" }, { "lmFlight", "vol" }, { "lmTransport", "quai" }, { "mapBooks", "livre" }, { "lmTransitions", "passage" } }) do
+  go(1413); local had = count(k[2])
+  ns:SetConfort(k[1], false); local off = count(k[2]); ns:SetConfort(k[1], true)
+  check("option " .. k[1] .. " : coupée, ses repères partent tout de suite", had > 0 and off == 0 and count(k[2]) == had, had .. " / " .. off)
+end
+ns:SetConfort("mapLandmarks", false)
+check("tout coupé : carte vide", count() == 0 and not T.pins[1]:IsShown())
+ns:SetConfort("mapLandmarks", true)
+go(2159); check("carte inconnue : rien, sans erreur", count() == 0)
+PLAYER.faction = "Alliance"; go(1413)
+check("Alliance : un seul maître de vol aux Tarides", count("vol") == 1, count("vol"))
+go(1453); check("Hurlevent : le tram et le bateau du port", count("quai") == 2, count("quai"))
+go(1434); check("Strangleronce : pas les zeppelins de la Horde", count("quai") == 1, count("quai"))
+PLAYER.faction = "Horde"
+go(1450); check("Reflet-de-Lune : le maître des druides pas pour un chasseur", count("vol") == 1, count("vol"))
+PLAYER.class = "DRUID"; go(1450); check("… mais pour un druide", count("vol") == 2, count("vol")); PLAYER.class = "HUNTER"
+
+-- Maîtres appris
+go(1413)
+check("carte des vols jamais vue : aucun maître en rouge", (function() for _, v in ipairs(D.vols) do if T.learned(v) == false then return false end end return true end)())
+FireEvent("TAXIMAP_OPENED"); go(1413)
+local function red(node) local p = find("vol", function(v) return v[1] == node end); return p.tex._color[2] < 0.5 end
+check("carte des vols lue : Camp Taurajo en rouge, La Croisée et Cabestan non", red(77) and not red(25) and not red(80))
+go(1414)
+check("continent : les maîtres de vol seulement, sans ceux de l'autre continent", count("vol") > 10 and count("vol") == count() and not find("vol", function(v) return v[2] == 1417 end), count())
+ns:SetConfort("lmFlightCont", false); check("option du continent coupée", count() == 0); ns:SetConfort("lmFlightCont", true)
+for _, v in ipairs(D.vols) do if v[2] == 1434 and T.learned(v) ~= nil then check("autre continent : on ne sait pas", false) end end
+
+-- Rappel
+local function chat(p) local n = 0; for _, m in ipairs(CHAT) do if m:find(p, 1, true) then n = n + 1 end end return n end
+FireEvent("ZONE_CHANGED_NEW_AREA"); RunTimers()
+check("rappel : le maître de vol manquant de la zone", chat("pas encore appris dans cette zone") == 1 and chat("Camp Taurajo (45, 59)") == 1, CHAT[#CHAT])
+FireEvent("ZONE_CHANGED_NEW_AREA"); RunTimers()
+check("rappel : une seule fois par zone", chat("pas encore appris dans cette zone") == 1)
+HERE = 1442; ns:SetConfort("flightRemind", false); FireEvent("ZONE_CHANGED_NEW_AREA"); RunTimers()
+check("rappel coupé : rien", chat("pas encore appris dans cette zone") == 1)
+ns:SetConfort("flightRemind", true); TAXI = true; FireEvent("ZONE_CHANGED_NEW_AREA"); RunTimers(); TAXI = false
+check("rappel : pas en vol", chat("pas encore appris dans cette zone") == 1)
+HERE = 1413; PX, PY = 0.445, 0.59
+FireEvent("UI_INFO_MESSAGE", 1, "autre chose"); check("message du jeu quelconque : ignoré", not ns.ConfortChar().vols.known[77])
+FireEvent("UI_INFO_MESSAGE", 1, ERR_NEWTAXIPATH); go(1413)
+check("nouvelle destination apprise : plus en rouge", ns.ConfortChar().vols.known[77] and not red(77))
+
+-- Horaires
+do
+  local dest = { "BB", "RA_BB", 1 }
+  local run = D.trajets.RA_BB
+  local ok, seen, prev = true, { true, true }, nil
+  seen = {}
+  for s = 0, 800 do
+    local docked, secs = T.nextRun(dest, SERVER + s)
+    if secs < -0.001 or secs > run[1] then ok = false end
+    seen[docked and "quai" or "mer"] = true
+    if prev and prev.docked == docked and math.abs(prev.secs - secs - 1) > 0.01 then ok = false end
+    prev = { docked = docked, secs = secs }
+  end
+  check("horaire : une seconde passe, une seconde de moins ; à quai puis en mer", ok and seen.quai and seen.mer)
+  local tram = { "IF", "TRAM_N", 1, "TRAM_S", 2 }
+  local best = math.huge
+  for _, r in ipairs({ { "IF", "TRAM_N", 1 }, { "IF", "TRAM_S", 2 } }) do local d, s = T.nextRun(r, SERVER); if d then s = s else s = s + 12.1 end; best = math.min(best, s) end
+  local d, s = T.nextRun(tram, SERVER)
+  check("tram : la rame qui part la première", math.abs((d and s or s + 12.1) - best) < 2, s)
+end
+
+-- Temps de vol
+TaxiNodeOnButtonEnter({ GetID = function() return 2 end })
+local orgri = D.chemins[25][23] / 30 + 3
+check("carte des vols : durée estimée", TIP[1] and TIP[1]:find("Temps de vol : environ 2:25", 1, true), TIP[1])
+local two = T.flightTo(5)
+check("vol avec escale : les deux trajets s'ajoutent", math.abs(two.secs - ((D.chemins[25][23] + D.chemins[23][53]) / 30 + 3)) < 0.01, two.secs)
+check("maître de vol d'ici : pas de durée", T.flightTo(1) == nil)
+local function fly(slot, secs, after)
+  FireEvent("TAXIMAP_OPENED"); TakeTaxiNode(slot)
+  TAXI = true; FireEvent("PLAYER_CONTROL_LOST"); local t0 = NOW
+  -- (minuteries une par une jusqu'à l'atterrissage)
+  while NOW - t0 < secs do
+    local best = 1
+    for i = 2, #TIMERS do if TIMERS[i].t < TIMERS[best].t or (TIMERS[i].t == TIMERS[best].t and TIMERS[i].s < TIMERS[best].s) then best = i end end
+    local tm = table.remove(TIMERS, best); if tm.t > NOW then NOW = tm.t end; tm.fn()
+    if after and NOW - t0 > 10 then after(); after = nil end
+  end
+end
+local w
+fly(2, 100, function() w = T.windows().vol; check("pendant le vol : fenêtre avec la destination et le temps restant", w and w:IsShown() and w.title._text == "Orgrimmar" and w.right._text:find("^~ 2:1"), w and w.right._text) end)
+TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
+check("arrivée : fenêtre fermée, durée gardée", not w:IsShown() and ns.db.confortVols.t["25>23"] and math.abs(ns.db.confortVols.t["25>23"] - 100) <= 1, ns.db.confortVols.t["25>23"])
+check("les autres estimations sont corrigées", ns.db.confortVols.k < 1 and ns.db.confortVols.k > 0.9, ns.db.confortVols.k)
+FireEvent("TAXIMAP_OPENED"); TaxiNodeOnButtonEnter({ GetID = function() return 2 end })
+check("durée mesurée : plus « environ »", TIP[1]:find("^Temps de vol : 1:4"), TIP[1])
+fly(3, 45, function() TaxiRequestEarlyLanding() end); TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
+check("arrêt demandé en route : pas gardé", ns.db.confortVols.t["25>80"] == nil)
+fly(3, 12); TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
+check("durée invraisemblable : pas gardée", ns.db.confortVols.t["25>80"] == nil, ns.db.confortVols.t["25>80"])
+TIP = {}; ns:SetConfort("flightTimes", false); FireEvent("TAXIMAP_OPENED"); TaxiNodeOnButtonEnter({ GetID = function() return 2 end }); TakeTaxiNode(2)
+check("option coupée : ni durée, ni vol suivi", #TIP == 0 and T.trip() == nil)
+ns:SetConfort("flightTimes", true)
+
+-- Quai
+HERE, PX, PY = 1413, 0.5, 0.5
+FireEvent("ZONE_CHANGED_NEW_AREA"); RunTimers()
+check("loin du quai : pas de fenêtre", not (T.windows().quai and T.windows().quai:IsShown()) and T.windows().tick ~= nil)
+PX, PY = 0.637, 0.382; T.nearStep()
+local q = T.windows().quai
+check("au quai : le bateau et son horaire", q and q:IsShown() and q.title._text == "Bateau" and q.rows[1].name._text == "Baie-du-Butin" and q.rows[1].time._text:find("%d:%d%d"), q and q.rows[1].time._text)
+q.close._scripts.OnClick(q.close); T.nearStep()
+check("fermée à la main : elle ne revient pas tant que tu es là", not q:IsShown())
+PX = 0.5; T.nearStep(); PX = 0.637; T.nearStep()
+check("reparti puis revenu : elle revient", q:IsShown())
+TAXI = true; T.nearStep(); check("en vol au-dessus du quai : rien", not q:IsShown()); TAXI = false
+T.nearStep(); ns:SetConfort("dockTimer", false); check("option coupée : fermée", not q:IsShown()); ns:SetConfort("dockTimer", true)
+INSTANCE = true; T.nearSetup(); check("en donjon : plus aucune vérification", T.windows().tick == nil); INSTANCE = false
+HERE = 1438; T.nearSetup(); check("zone sans quai ni livre : aucune vérification", T.windows().tick == nil)
+
+-- Livre tout près
+HERE, PX, PY = 1413, 0.46, 0.375; T.nearSetup(); T.nearStep()
+local b = T.windows().livre
+check("livre tout près : signalé", b and b:IsShown() and b.name._text == "Secrets des Rêveurs", b and b.name._text)
+b.map._scripts.OnClick(b.map)
+check("« Voir sur la carte » : repère du jeu et carte", WAYPOINT and WAYPOINT[1] == 1413 and math.abs(WAYPOINT[2] - 0.46) < 0.001 and ASKED == 1413)
+BAG[209846] = 1; T.nearStep(); check("ramassé : la fenêtre se ferme", not b:IsShown()); BAG[209846] = nil
+T.nearStep(); check("signalé une fois par passage", not b:IsShown())
+PX = 0.6; T.nearStep(); PX = 0.46; T.nearStep(); check("reparti puis revenu : signalé de nouveau", b:IsShown())
+b.close._scripts.OnClick(b.close)
+ns:SetConfort("bookAlertNoFly", true); PX = 0.6; T.nearStep(); PX = 0.46; FLYING = true; T.nearStep()
+check("« pas en vol » : rien en survolant", not b:IsShown())
+FLYING = false; T.nearStep(); check("… mais une fois posé, oui", b:IsShown())
+b.later._scripts.OnClick(b.later); PX = 0.6; T.nearStep(); PX = 0.46; T.nearStep()
+check("« pas d'alerte pendant 30 minutes » : silence", not b:IsShown())
+ns.ConfortChar().livrePause = nil
+OneForAllDB = {}; local OFA = true
+C_AddOns = C_AddOns or {}; C_AddOns.IsAddOnLoaded = function(n) return n == "OneForAll" and OFA end
+T.nearSetup(); PX = 0.6; T.nearStep(); PX = 0.46; T.nearStep()
+check("OneForAll prévient déjà : pas deux alertes", not b:IsShown())
+OneForAllDB = nil; OFA = false; ns:ConfortRefresh()
+ns:SetConfort("bookAlert", false); T.nearStep(); check("alerte coupée : rien", not b:IsShown()); ns:SetConfort("bookAlert", true)
+
+-- Bouton sur la carte
+WorldMapFrame:Show(); RunTimers()
+local btn = T.windows().bouton
+check("bouton sur la carte", btn and btn:IsShown())
+btn._scripts.OnClick(btn)
+local keys = {}
+for _, e in ipairs(menu.l) do keys[e[1]] = e[2] end
+check("menu : les repères, pas les temps de vol ni lui-même", keys.mapLandmarks and keys.lmDungeons and keys.mapBooks and not keys.flightTimes and not keys.mapButton)
+menu.fn("lmDungeons"); check("clic : option changée, menu toujours ouvert", ns:Confort("lmDungeons") == false and menu.l ~= nil)
+menu.fn("lmDungeons")
+ns:SetConfort("mapLandmarks", false); T.openMenu()
+check("repères coupés : leurs options quittent le menu", (function() for _, e in ipairs(menu.l) do if e[1] == "lmDungeons" then return false end end return true end)())
+ns:SetConfort("mapLandmarks", true)
+menu.fn(""); check("« Toutes les options » : la page Confort", WFOHubFrame.page == "confort")
+ns:SetConfort("mapButton", false); check("option coupée : bouton caché", not btn:IsShown())
+ns._OpenChoiceMenu = realMenu
+ns:SetConfort("mapButton", true); WorldMapFrame:Show(); T.openMenu() -- (le vrai menu, sans erreur)
+
+-- Anglais
+ns.LANG = "en"; go(1413)
+local port = find("vol", function(v) return v[1] == 80 end); port._scripts.OnEnter(port)
+check("client anglais : noms anglais", TIP[1] == "Ratchet", TIP[1]); ns.LANG = "fr"
+
+-- Tout coupé : plus rien ne travaille
+for _, g in ipairs(ns.CONFORT_ROWS) do for _, r in ipairs(g.rows) do if not r.kind and not r.opt and not r.cvar then ns:SetConfort(r.key, false) end end end
+go(1413)
+check("tout coupé : carte vide, aucune vérification", count() == 0 and T.windows().tick == nil and not btn:IsShown())
+
+print(fails == 0 and "CONFORT LIEUX OK" or (fails .. " ÉCHEC(S)"))
+os.exit(fails == 0 and 0 or 1)

@@ -374,8 +374,8 @@ local function setupWorldMap()
       holder = CreateFrame("Frame", nil, canvas)
       holder:SetAllPoints(canvas)
     end
-    -- Au-dessus des fonds de la carte et de la plupart des repères du jeu
-    holder:SetFrameLevel((canvas:GetFrameLevel() or 0) + 1500)
+    -- Au-dessus des terres explorées (elles cachaient les points) et de nos repères, sous les quêtes du jeu
+    holder:SetFrameLevel((ns.MapPinLevel and ns.MapPinLevel() or 2017) + 3)
     local cs = map.GetCanvasScale and map:GetCanvasScale()
     local scale = 1 / ((ns.isNum(cs) and cs > 0) and cs or 1)
     local w, h = canvas:GetWidth(), canvas:GetHeight()
