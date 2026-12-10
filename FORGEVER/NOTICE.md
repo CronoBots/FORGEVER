@@ -23,6 +23,10 @@ Copyright (c) 2026 Vincent (CronoBots).
   à FORGEVER.
 - **Effets des enchantements (EnchantEffectsData.lua)** : texte officiel de chaque enchantement, en français et en anglais,
   lu dans les tables du client WoW Forever sur [wago.tools](https://wago.tools). Généré par tools/gen_enchant_effects.py.
+- **Où trouver chaque recette (RecipeSourcesData.lua)** : créatures, boss, vendeurs et contenants de l'addon
+  [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later, d'après QuestieDB et
+  Wowhead Forever (infobulles publiques) ; zones et noms français des PNJ tirés de QuestieDB (GPL-3) ; numéros des lieux lus sur
+  [wago.tools](https://wago.tools). Généré par tools/gen_recipe_sources.lua.
 - **Page Confort (Confort*.lua, HubConfort.lua)** : la liste des aides et leur comportement s'inspirent de la page
   « Quality of Life » de [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence
   GPL-3.0-or-later ; code écrit pour FORGEVER, même licence.

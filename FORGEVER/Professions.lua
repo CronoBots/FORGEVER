@@ -138,7 +138,8 @@ function ns:ProfessionPlan(p, ahead, light)
   local myMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
   for _, r in ipairs(recipes(p.skillLine)) do
     if (not r.side or r.side == fac)
-      and not (light and (r.rank or r.skill > p.rank or (r.level or 0) > level or not r.src:find("t", 1, true))) then
+      and not (light and (r.rank or r.skill > p.rank or (r.level or 0) > level or not r.src:find("t", 1, true)))
+      and (r.rank or isKnown(r) or self:RecipeOpen(r)) then
       res.total = res.total + 1
       if isKnown(r) then
         res.known = res.known + 1

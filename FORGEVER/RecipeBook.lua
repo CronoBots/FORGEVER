@@ -227,6 +227,30 @@ function ns:RecipeKnowers(e, idx)
   for _, t in ipairs({ a, b }) do for _, n in ipairs(t) do if not seen[n] then seen[n] = true; out[#out + 1] = n end end end
   return out
 end
+-- Membres par métier : { [nom du métier] = { { name, rank } } }, le plus avancé d'abord
+function ns:ProfessionMembers()
+  local out, seen = {}, {}
+  local ok, list = pcall(self.GuildProfessions or function() return {} end, self)
+  for _, p in ipairs(ok and list or {}) do
+    local key = tostring(p.name) .. "\1" .. tostring(p.n)
+    if not seen[key] then
+      seen[key] = true
+      local t = out[p.n]
+      if not t then t = {}; out[p.n] = t end
+      t[#t + 1] = { name = p.name, rank = tonumber(p.r) or 0 }
+    end
+  end
+  for _, t in pairs(out) do table.sort(t, function(a, b) if a.rank ~= b.rank then return a.rank > b.rank end return a.name < b.name end) end
+  return out
+end
+-- Membres assez avancés pour l'apprendre dès maintenant, quand personne ne la connaît : { noms courts }
+function ns:RecipeLearners(e, members)
+  local out = {}
+  for _, m in ipairs((members or self:ProfessionMembers())[e.prof] or {}) do
+    if m.rank > 0 and m.rank >= (e.skill or 0) then out[#out + 1] = { name = ns.ShortName(m.name), rank = m.rank } end
+  end
+  return out
+end
 
 -- Tes métiers : { [ligne] = compétence } (celui que tu joues)
 function ns:MyProfessionRanks()
@@ -276,15 +300,219 @@ function ns:RecipeCraftable(e)
 end
 
 ---------------------------------------------------------------------------
--- Où l'apprendre : lignes { titre, texte, way = maître à marquer sur la carte }
+-- Où l'apprendre : lignes { titre, texte, way = maître, vendeur ou créature à marquer sur la carte }
 ---------------------------------------------------------------------------
+-- PNJ d'une recette (RecipeSourcesData.lua) : { name, place, map, x, y } ; nil : inconnu
+local npcs = {}
+local function placeName(area, map)
+  area = tonumber(area)
+  local n = area and (ns.INSTANCE_INFO and ns.INSTANCE_INFO[area] and ns.InstanceName and ns.InstanceName(area) or ns.ZoneName(area))
+  if not n and map and C_Map and C_Map.GetMapInfo then
+    local ok, mi = pcall(C_Map.GetMapInfo, map)
+    n = ok and type(mi) == "table" and ns.isStr(mi.name) and mi.name or nil
+  end
+  return n
+end
+function ns.RecipeNpc(id)
+  id = tonumber(id)
+  local raw = id and ns.RECIPE_NPCS and ns.RECIPE_NPCS[id]
+  if not raw then return nil end
+  local n = npcs[id]
+  if not n then
+    local fr, en, area, map, x, y = raw:match("^([^|]*)|([^|]*)|([^|]*)|?([^|]*)|?([^|]*)|?([^|]*)$")
+    n = { id = id, fr = fr ~= "" and fr ~= "?" and fr or en, en = en, ask = fr == "?", area = tonumber(area), map = tonumber(map), x = tonumber(x), y = tonumber(y) }
+    npcs[id] = n
+  end
+  -- Nom français inconnu de ces données : demandé au jeu, une fois
+  if n.ask and ns.LANG ~= "en" and ns.ResolveNpcNames then n.ask = false; pcall(ns.ResolveNpcNames, ns, { id }) end
+  local learned = ns.db and ns.db.npcNames and ns.db.npcNames[id]
+  n.name = ns.LANG == "en" and n.en or learned or n.fr
+  n.place = placeName(n.area, n.map)
+  return n
+end
+-- Lignes d'une liste de PNJ : ceux d'un donjon regroupés (« A, B · Les Mortemines »), les autres chacun sur la sienne
+-- avec leur position. list : { { title, npc } }
+local function npcLines(out, list, max)
+  local shown, last = 0, nil
+  for _, x in ipairs(list) do
+    local n = x[2]
+    local at = n.map and n.x
+    if last and not at and last.key == (n.place or "?") .. x[1] and last.n < 3 then
+      last.n = last.n + 1
+      last.names = last.names .. ", " .. n.name
+      last.line[2] = last.names .. (n.place and (" · " .. n.place) or "")
+      shown = shown + 1
+    elseif #out < max then
+      local line = { x[1], n.name .. (n.place and (" · " .. n.place) or "") .. (at and string.format(" (%.0f, %.0f)", n.x, n.y) or "") }
+      if at then line.way = { name = n.name, sub = x[1], zone = n.area, map = n.map, x = n.x, y = n.y } end
+      out[#out + 1] = line
+      last = not at and { key = (n.place or "?") .. x[1], n = 1, names = n.name, line = line } or nil
+      shown = shown + 1
+    end
+  end
+  -- Le titre n'est écrit que sur la première ligne de chaque sorte
+  local title
+  for _, l in ipairs(out) do if l[1] == title then l[1] = "" else title = l[1] end end
+  return shown
+end
+-- Créatures qui la donnent : lignes, nombre connu
+local function dropLines(e)
+  local total, rest = tostring(ns.RECIPE_DROPS and ns.RECIPE_DROPS[e.spell] or ""):match("^(%d+)|(.+)$")
+  if not total then return nil end
+  total = tonumber(total)
+  local list, out = {}, {}
+  for kind, id in rest:gmatch("([bz]?)(%d+)") do
+    if kind == "z" then
+      local p = placeName(id)
+      if p then list[#list + 1] = { "Butin", { name = "monstres", place = p } } end
+    else
+      local n = ns.RecipeNpc(id)
+      if n then list[#list + 1] = { kind == "b" and "Boss" or "Butin", n } end
+    end
+  end
+  if #list == 0 then return nil end
+  local shown = npcLines(out, list, total > 40 and 4 or 5)
+  if total > 40 then table.insert(out, 1, { "Butin", "rare, sur beaucoup de monstres (" .. total .. " connus), par exemple :" })
+  elseif total > shown then
+    local more = total - shown
+    out[#out + 1] = { "", "et " .. more .. (more > 1 and " autres créatures" or " autre créature") }
+  end
+  return out, total, list
+end
+local function myFaction()
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  return fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
+end
+
+-- Recette qu'on peut obtenir aujourd'hui sur WoW Forever : au moins une source connue et ouverte. Écartées : les restes
+-- d'anciennes saisons dans les fichiers du jeu (aucune source), ce qui vient d'un raid sans date d'ouverture et les
+-- objets des prochaines mises à jour (ils reviennent d'eux-mêmes à l'ouverture : Instances.lua, ItemsData.lua).
+-- r : fiche de Professions.lua ; gardé pour la journée
+local REP_RAID = { [270] = 1977 } -- tribu Zandalar : réputation gagnée à Zul'Gurub
+local function shutZone(area) return area and ns.InstanceOpen and ns:InstanceOpen(area) == false or false end
+local function openToday(r, today)
+  local need = ns.RECIPE_NEEDS and ns.RECIPE_NEEDS[r.spell]
+  if need and shutZone(need) then return false end
+  local d = r.creates and ns.DBItem and ns.DBItem(r.creates)
+  if d and not ns:IsOpen(d, today) then return false end
+  if r.rep and #r.rep > 0 then
+    local any
+    for _, x in ipairs(r.rep) do any = any or not shutZone(REP_RAID[x.id]) end
+    if not any then return false end
+  end
+  if r.auto or r.favor or (r.src or ""):find("[^d]") or #(r.vendors or {}) > 0 then return true end
+  if ns.RECIPE_FROM and ns.RECIPE_FROM[r.spell] then return true end
+  for kind, id in tostring(ns.RECIPE_DROPS and ns.RECIPE_DROPS[r.spell] or ""):gsub("^%d+|", ""):gmatch("([bz]?)(%d+)") do
+    local n = kind ~= "z" and ns.RecipeNpc(id)
+    if not shutZone(kind == "z" and tonumber(id) or n and n.area) then return true end
+  end
+  return false
+end
+function ns:RecipeOpen(r)
+  local today = ns.ContentToday()
+  if r.openDay ~= today then r.openDay, r.open = today, openToday(r, today) end
+  -- Son livre vu à l'hôtel des ventes : la preuve qu'on la trouve
+  return r.open or (r.teach and self.AHPrice and self:AHPrice(r.teach) and true) or false
+end
+-- À montrer : disponible, ou déjà connue par toi, un de tes personnages ou la guilde
+function ns:RecipeShown(e, mine, who)
+  return self:RecipeOpen(e.r) or mine or #who > 0 or #self:RecipeAlts(e) > 0
+end
+
+-- Vendeurs de ton camp : { { "Vendeur", pnj } }
+local function vendorList(r)
+  local fac, list, seen = myFaction(), {}, {}
+  for _, v in ipairs(r.vendors or {}) do
+    if (not v.fac or not fac or v.fac == fac) and not seen[v.npc] then
+      seen[v.npc] = true
+      local n = ns.RecipeNpc(v.npc)
+      local area = tostring(v.areas):match("%-?%d+")
+      if not n then n = { name = ns.NpcName(v.npc) or "Vendeur", place = area and ns.ZoneName(area) }
+      elseif not n.place and area then n.place = ns.ZoneName(area) end
+      list[#list + 1] = { "Vendeur", n }
+    end
+  end
+  return list
+end
+-- Numéros de ton camp dans « 12920:H,12939:A » (sans lettre : les deux camps)
+local function mineOf(list)
+  local fac, out = myFaction(), {}
+  for id, f in list:gmatch("(%d+):?(%a?)") do if f == "" or not fac or f == fac then out[#out + 1] = tonumber(id) end end
+  return out
+end
+-- Contenant, objet à ramasser, fabrication, maître, quête… : { titre, texte, way } ; nil : rien de tel
+local function otherLine(e)
+  local kind, rest = tostring(ns.RECIPE_FROM and ns.RECIPE_FROM[e.spell] or ""):match("^(%a)|?(.*)$")
+  if kind == "c" then
+    local fr, en = rest:match("^([^|]*)|(.*)$")
+    return { "Contenant", ns.LANG == "en" and en or fr }
+  elseif kind == "o" then return { "À ramasser", placeName(rest) or "dans le monde" }
+  elseif kind == "m" then
+    local x = ns:RecipeBySpell(tonumber(rest))
+    return { "Fabrication", "se fabrique en " .. (x and ns.RecipeLineLabel(x.line) or "Ingénierie") }
+  elseif kind == "s" then return { "Apprise", "avec le métier" }
+  elseif kind == "t" then
+    local n, l = ns.RecipeNpc(mineOf(rest)[1]), {}
+    if n then npcLines(l, { { "Maître", n } }, 1) end
+    return l[1] or { "Maître", "maître de métier" }
+  elseif kind == "q" then
+    local n = ns.QuestTitle and ns.QuestTitle(mineOf(rest)[1])
+    return { "Quête", ns.isStr(n) and n or "récompense de quête" }
+  elseif kind == "n" then
+    local name, area = rest:match("^([^|]*)|(.*)$")
+    local p = placeName(area)
+    return { "Butin", name .. (p and (" · " .. p) or "") }
+  elseif kind == "w" then return { "Butin", "rare, sur plusieurs créatures" } end
+end
+-- Texte de la fenêtre de métier du jeu pour une recette pas encore apprise, quand nos données n'en disent rien
+local function gameSource(e)
+  local f = C_TradeSkillUI and C_TradeSkillUI.GetRecipeSourceText
+  local ok, t = pcall(f or function() end, e.spell)
+  if not (ok and ns.isStr(t)) then return nil end
+  t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|n", " · "):gsub("%s*\n%s*", " · "):gsub("[ ·]+$", "")
+  return t ~= "" and t or nil
+end
+-- En quelques mots, pour une ligne de liste : « Maître de métier · 5 pa », « Boss : Edwin VanCleef »
+function ns:RecipeShortSource(e)
+  local r = e.r or {}
+  local src = r.src or ""
+  local function has(c) return src:find(c, 1, true) ~= nil end
+  if r.auto then return "Apprise avec le métier" end
+  if has("t") then return "Maître de métier" .. ((r.cost or 0) > 0 and (" · " .. ns.MoneyText(r.cost)) or "") end
+  if has("v") or #(r.vendors or {}) > 0 then
+    local v = vendorList(r)[1]
+    if v then return "Vendeur : " .. v[2].name .. (v[2].place and (" · " .. v[2].place) or "") end
+    if #(r.vendors or {}) == 0 then return "Vendeur de recettes" end
+  end
+  if has("q") then
+    local fac = myFaction()
+    for _, q in ipairs(r.quests or {}) do
+      local n = (not q.fac or not fac or q.fac == fac) and ns.QuestTitle and ns.QuestTitle(q.id)
+      if ns.isStr(n) then return "Quête : " .. n end
+    end
+    return "Récompense de quête"
+  end
+  local _, total, list = dropLines(e)
+  if list then
+    local x = list[1]
+    if x[1] == "Butin" and total > 40 then return "Butin rare" end
+    return x[1] .. " : " .. x[2].name .. (x[2].place and (" · " .. x[2].place) or "")
+  end
+  local o = otherLine(e)
+  if o then return o[1] .. " : " .. o[2] end
+  if has("d") or has("w") then return "Butin" end
+  if has("f") then return "Pêche" end
+  if has("c") then return "Contenant" end
+  if r.favor then return "Faveur des marchands" end
+  return gameSource(e) or "Source pas encore connue"
+end
 function ns:RecipeSources(e)
   local r, out = e.r, {}
   if not r then return out end
   local src = r.src or ""
-  local fac = UnitFactionGroup and UnitFactionGroup("player")
-  fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
+  local fac = myFaction()
   local function has(c) return src:find(c, 1, true) ~= nil end
+  local function addAll(l) for _, x in ipairs(l) do out[#out + 1] = x end end
   if r.auto then out[#out + 1] = { "Apprise", "avec le métier" } end
   if has("t") then
     local req = ns.RecipeSpec and self:RecipeSpec(e.spell, e.prof)
@@ -296,17 +524,11 @@ function ns:RecipeSources(e)
     if req then out[#out + 1] = { "Spécialisation", req } end
   end
   if has("v") or #r.vendors > 0 then
-    local t, seen = {}, {}
-    for _, v in ipairs(r.vendors) do
-      if not v.fac or not fac or v.fac == fac then
-        local zones = {}
-        for a in tostring(v.areas):gmatch("%-?%d+") do local z = ns.ZoneName(a); if z then zones[#zones + 1] = z end end
-        local n = ns.NpcName(v.npc) or "Vendeur"
-        local line = n .. (#zones > 0 and (" (" .. table.concat(zones, ", ") .. ")") or "")
-        if not seen[line] then seen[line] = true; t[#t + 1] = line end
-      end
-    end
-    if #t > 0 then out[#out + 1] = { "Vendeur", table.concat(t, ", ", 1, math.min(3, #t)) .. (#t > 3 and "…" or "") }
+    local t, l = vendorList(r), {}
+    if #t > 0 then
+      local more = #t - npcLines(l, t, 4)
+      if more > 0 then l[#l + 1] = { "", "et " .. more .. (more > 1 and " autres vendeurs" or " autre vendeur") } end
+      addAll(l)
     elseif #r.vendors > 0 then out[#out + 1] = { "Vendeur", "pas de vendeur connu pour ton camp" }
     else out[#out + 1] = { "Vendeur", "marchand de recettes" } end
   end
@@ -321,13 +543,16 @@ function ns:RecipeSources(e)
     end
     out[#out + 1] = { "Quête", #t > 0 and (table.concat(t, ", ", 1, math.min(2, #t)) .. (#t > 2 and "…" or "")) or "récompense de quête" }
   end
-  if has("d") then out[#out + 1] = { "Butin", "monstres et boss" } end
-  if has("w") then out[#out + 1] = { "Butin", "dans le monde" } end
+  local l, o = dropLines(e), otherLine(e)
+  if l then addAll(l) elseif has("d") and not o then out[#out + 1] = { "Butin", gameSource(e) or "monstres et boss" } end
+  if o and not (o[1] == "Apprise" and r.auto) then out[#out + 1] = o end
+  if has("w") and not o then out[#out + 1] = { "Butin", "dans le monde" } end
   if has("f") then out[#out + 1] = { "Pêche", "bancs de poissons" } end
-  if has("c") then out[#out + 1] = { "Conteneur", "caisses et coffres" } end
+  if has("c") and not o then out[#out + 1] = { "Contenant", "caisses et coffres" } end
   local rep = self:RecipeRep(r)
   if rep then out[#out + 1] = { "Réputation", rep } end
   if r.favor then out[#out + 1] = { "Faveur", tostring(r.favor) } end
+  if #out == 0 then out[1] = { "Source", gameSource(e) or "pas encore connue sur Forever" } end
   return out
 end
 

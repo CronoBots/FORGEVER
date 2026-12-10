@@ -79,9 +79,42 @@ hub = WFOHubFrame
 local v = rawget(hub, "craftView")
 local function shown(r) return r and r._shown end
 local function txt(f) return f and f._text or "" end
-local function rows() local t = {}; for _, r in ipairs(v.rows) do if shown(r) and r.x then t[#t + 1] = r end end return t end
+local function rows() local t = {}; for _, r in ipairs(v.rows) do if shown(r) and r.x and r.x.e then t[#t + 1] = r end end return t end
 check("page affichée, sans erreur", v and shown(v) and shown(v.mid) and shown(v.right), hub.free and hub.free._text)
-check("par défaut : recettes connues dans la guilde (Enchantement)", #rows() == 2, #rows())
+-- Rangement du jeu : les recettes connues dans la guilde d'abord, puis un séparateur et toutes les autres
+do
+  local data = ns._CraftBookRows(333, "all", "cat", "", false)
+  local known, div, after, bad, last, head = 0, 0, 0, {}, nil, nil
+  for _, x in ipairs(data.rows) do
+    if x.divider then div = div + 1; last, head = nil, nil; if x.n ~= data.total - 2 then bad[#bad + 1] = "séparateur " .. x.n end
+    elseif x.header then
+      local o = x.header
+      head = x; last = nil
+    else
+      if div == 0 then known = known + 1; if x.who == 0 then bad[#bad + 1] = "inconnue avant" end else after = after + 1; if x.who > 0 then bad[#bad + 1] = "connue après" end end
+      if not head or head.header ~= ns.RecipeCategory(x.e) then bad[#bad + 1] = "titre " .. x.e.spell end
+      if last and last.cat == x.e.cat and last.gr > 0 and x.e.gr > 0 and last.gr < x.e.gr then bad[#bad + 1] = "ordre " .. x.e.spell end
+      last = x.e
+    end
+  end
+  check("par défaut : les 2 recettes connues, un séparateur, puis toutes les autres", known == 2 and div == 1 and after == data.total - 2 and after > 200, known .. " " .. div .. " " .. after)
+  check("rangées comme dans la fenêtre de métier du jeu", #bad == 0, table.concat(bad, " ; "):sub(1, 200))
+  local order, prev = true, -1
+  for _, x in ipairs(data.rows) do if x.divider then prev = -1 elseif x.e then local o = ns.RecipeCategoryOrder(x.e); if o < prev then order = false end; prev = o end end
+  check("catégories dans l'ordre officiel", order)
+  local a, b = v.rows[1], v.rows[2]
+  check("page de la guilde : titre de catégorie, puis la recette", a.x.header and txt(a.head):find(a.x.header, 1, true) and b.x.e and b.x.who > 0, txt(a.head))
+  -- Replier une catégorie, la déplier
+  local n = #hub.craftView.rows
+  a._scripts.OnClick(a, "LeftButton")
+  check("clic sur un titre : catégorie repliée", v.rows[1].x.shut and not v.rows[2].x.e, txt(v.rows[1].head))
+  v.rows[1]._scripts.OnClick(v.rows[1], "LeftButton")
+  check("second clic : dépliée", not v.rows[1].x.shut and v.rows[2].x.e ~= nil)
+end
+-- Métiers à gauche : le nombre de membres de la guilde à droite du nom
+local function navOf(name) for _, b in ipairs(v.nav) do if shown(b) and txt(b.name) == name then return b end end end
+check("métier : nombre de membres à droite du nom", navOf("Enchantement") and txt(navOf("Enchantement").num) == "2" and shown(navOf("Enchantement").count), navOf("Enchantement") and txt(navOf("Enchantement").num))
+check("métier que personne n'a : pas de nombre", navOf("Couture") and not shown(navOf("Couture").count))
 local function rowOf(spell) for _, r in ipairs(rows()) do if r.x.e and r.x.e.spell == spell then return r end end end
 check("ligne : l'effet sous le nom", rowOf(BRACER) and txt(rowOf(BRACER).sub):find("+9 Agilité", 1, true) ~= nil, rowOf(BRACER) and txt(rowOf(BRACER).sub))
 ns:_ShowRecipe(BRACER)
@@ -126,17 +159,19 @@ hub.query = nil
 
 -- Page « Mon personnage »
 ns:ShowHub("profs")
-check("page Métiers de « Mon personnage » : toutes les recettes", shown(v.mid) and #rows() == 12, #rows())
+check("page Métiers de « Mon personnage » : toutes les recettes", shown(v.mid) and shown(v.rows[12]) and #rows() >= 6, #rows())
+check("« Mon personnage » : nombre de membres aussi", navOf("Enchantement") and txt(navOf("Enchantement").num) == "2")
 ns.db.craftBook.perso.line = 333
 ns:ShowHub("profs")
-local first = v.rows[1].x.e.spell
+local first = v.rows[1].x
 v.mid._scripts.OnMouseWheel(v.mid, -1)
-check("molette : la liste descend", v.rows[1].x.e.spell ~= first)
+check("molette : la liste descend", v.rows[1].x ~= first)
 v.mid._scripts.OnMouseWheel(v.mid, 50)
-check("molette : jamais au-dessus du début", v.rows[1].x.e.spell == first)
-ns.db.craftBook.perso.sort = "cat"
+check("molette : jamais au-dessus du début", v.rows[1].x == first)
+check("rangement du jeu par défaut : « Pas encore apprises », puis les catégories", first.divider ~= nil and v.rows[2].x.header ~= nil and txt(v.rows[2].head) ~= "", txt(v.rows[1].head))
+ns.db.craftBook.perso.sort = "skill"
 ns:ShowHub("profs")
-check("tri par catégorie : titres de section", v.rows[1].x.header ~= nil and txt(v.rows[1].head) ~= "", txt(v.rows[1].head))
+check("tri par niveau de compétence : sans titres", v.rows[1].x.e and v.rows[12].x.e and v.rows[1].x.e.skill <= v.rows[12].x.e.skill)
 ns.db.craftBook.perso.sort = "name"
 ns:ShowHub("profs")
 local a, b = ns:RecipeFold(v.rows[1].x.e), ns:RecipeFold(v.rows[2].x.e)
@@ -169,7 +204,7 @@ local errs = 0
 hub.profTab = "book"
 for _, l in ipairs(ns.RECIPE_LINES) do
   for i, x in ipairs(ns:RecipeBook(l[1])) do
-    if i % 7 == 1 then
+    if i % 7 == 1 and ns:RecipeOpen(x.r) then
       local ok, er = pcall(ns._ShowRecipe, ns, x.spell)
       if not ok or v.right.e ~= x or not shown(v.right) then errs = errs + 1; if errs < 4 then print("  ", l[2], x.spell, er, txt(hub.free)) end end
     end
@@ -270,6 +305,105 @@ do
     check("nom court : " .. x[1] .. " → " .. x[2], r and txt(r.name) == x[2], r and txt(r.name))
   end
   e.name = old
+end
+
+-- Comment obtenir une recette : créature, boss ou vendeur précis, avec un repère sur la carte quand on sait où
+do
+  local function src(spell) local t = {}; for _, l in ipairs(ns:RecipeSources(ns:RecipeBySpell(spell))) do t[#t + 1] = l[1] .. "=" .. l[2] end return table.concat(t, " | ") end
+  check("source : boss nommé", src(9064):find("Boss=Jergosh l'Invocateur", 1, true) ~= nil, src(9064))
+  check("source : vendeur nommé, avec sa position", src(13536):find("Vendeur=Kulwia · .+ %(45, 59%)") ~= nil, src(13536))
+  check("source : contenant en français", src(26416):find("Contenant=Recettes des petites comètes", 1, true) ~= nil, src(26416))
+  check("source en deux mots, pour la liste", ns:RecipeShortSource(ns:RecipeBySpell(13536)):find("^Vendeur : Kulwia") ~= nil, ns:RecipeShortSource(ns:RecipeBySpell(13536)))
+  C_TradeSkillUI = C_TradeSkillUI or {}
+  local old = C_TradeSkillUI.GetRecipeSourceText
+  C_TradeSkillUI.GetRecipeSourceText = function() return "|cFFFFD200Vendeur :|r Essai|n|cFFFFD200Zone :|r Durotar" end
+  check("source inconnue de l'addon : celle que donne le jeu", src(1217189) == "Source=Vendeur : Essai · Zone : Durotar", src(1217189))
+  C_TradeSkillUI.GetRecipeSourceText = old
+  check("sinon, l'addon le dit", src(1217189) == "Source=pas encore connue sur Forever", src(1217189))
+  check("plan du campement : son boss", src(1263071):find("^Boss=") ~= nil, src(1263071))
+  check("maître et quête sans livre", src(18629):find("^Maître=") ~= nil and src(22815):find("^Quête=") ~= nil, src(18629) .. " / " .. src(22815))
+  local none, all, vague, long = 0, 0, {}, 0
+  for _, l in ipairs(ns.RECIPE_LINES) do for _, x in ipairs(ns:RecipeBook(l[1])) do
+    all = all + 1
+    local s = ns:RecipeSources(x)
+    long = math.max(long, #s)
+    if s[1][1] == "Source" then none = none + 1 end
+    if #s == 0 or not ns.isStr(ns:RecipeShortSource(x)) then vague[#vague + 1] = x.spell end
+    for _, k in ipairs(s) do if k[2] == "monstres et boss" then vague[#vague + 1] = x.spell end end
+  end end
+  print("  sans source :", none, "sur", all, " vagues :", #vague)
+  check("plus de 95 % des recettes disent où les trouver", none < all * 0.05 and #vague < all * 0.04, none .. " " .. #vague)
+  check("jamais plus d'une douzaine de lignes", long <= 12, long)
+  -- Fiche d'une recette que personne n'a : qui pourrait l'apprendre, puis comment l'obtenir
+  ns:ShowHub("g:crafts"); ns:_ShowRecipe(13536)
+  local d = v.right
+  check("personne ne l'a : la fiche le dit et cite qui peut l'apprendre", txt(d.guild.note):find("Personne ne la connaît encore", 1, true) and txt(d.guild.note):find("Orizine (300)", 1, true), txt(d.guild.note))
+  local way
+  for _, l in ipairs(d.lines) do if shown(l) and l.way then way = l end end
+  local W, P = nil, C_Map.SetUserWaypoint
+  C_Map.SetUserWaypoint = function(p) W = p end
+  UiMapPoint = UiMapPoint or { CreateFromCoordinates = function(m, x, y) return { m, x, y } end }
+  if way then way._scripts.OnClick(way) end
+  C_Map.SetUserWaypoint = P
+  check("clic sur le vendeur : repère sur la carte", way and W ~= nil)
+  local r = rowOf(13536)
+  check("ligne : où la trouver, l'icône estompée", r and txt(r.sub):find("Vendeur : Kulwia", 1, true) ~= nil, r and txt(r.sub))
+end
+-- Seulement ce qu'on peut obtenir aujourd'hui sur Forever
+do
+  local price = ns.AHPrice
+  ns.AHPrice = function() return nil end
+  local function listed(line)
+    local t = {}
+    for _, x in ipairs(ns._CraftBookRows(line, "all", "skill", "", false).rows) do t[x.e.spell] = x end
+    return t
+  end
+  local ench, tail = listed(333), listed(197)
+  check("recettes d'Ahn'Qiraj et du Cœur du Magma : cachées tant que les raids sont fermés", not ench[25084] and not ench[22749] and not tail[22759])
+  check("réputation Zandalar : cachée avec Zul'Gurub", not ench[25129] and not listed(171)[24368])
+  check("restes d'anciennes saisons : cachés", not tail[1224610] and not listed(202)[1226213] and not ench[448624])
+  check("recettes des maîtres, vendeurs et du monde : gardées", ench[13898] and tail[18405] and listed(129)[18629] and ench[1306520] ~= nil)
+  local open, bad = 0, {}
+  for _, l in ipairs(ns.RECIPE_LINES) do for s in pairs(listed(l[1])) do
+    open = open + 1
+    local e = ns:RecipeBySpell(s)
+    if ns:RecipeOpen(e.r) and ns:RecipeSources(e)[1][1] == "Source" then bad[#bad + 1] = s end
+  end end
+  print("  recettes disponibles :", open)
+  check("chaque recette montrée a une source connue", open > 1900 and open < 2100 and #bad == 0, open .. " / " .. table.concat(bad, " "))
+  -- Connue d'un membre : la preuve qu'elle existe
+  local who = "Orizine-Hurlesang"
+  local idx = ns:GuildRecipeIndex()
+  idx.s25084 = { who }
+  check("connue d'un membre de la guilde : montrée", listed(333)[25084] ~= nil)
+  idx.s25084 = nil
+  -- Le raid ouvre : ses recettes reviennent d'elles-mêmes
+  ns.INSTANCE_OPEN[3428] = "2026-01-01"
+  local r = ns:RecipeBySpell(25084).r
+  r.openDay = nil
+  check("raid ouvert : sa recette revient", listed(333)[25084] ~= nil)
+  ns.INSTANCE_OPEN[3428] = nil; r.openDay = nil
+  check("raid fermé : elle repart", listed(333)[25084] == nil)
+  local plan = ns:ProfessionPlan({ name = "Enchantement", skillLine = 333, rank = 300, max = 300 }, 25)
+  local found
+  for _, k in ipairs({ "now", "soon", "elsewhere", "locked" }) do for _, x in ipairs(plan[k]) do if x.spell == 25084 or x.spell == 25129 then found = x.spell end end end
+  check("« À apprendre » ne les propose pas non plus", not found and plan.total < 227, plan.total)
+  local book = ns:RecipeBySpell(1250143).r.teach
+  check("sans source connue : cachée", not listed(185)[1250143])
+  ns.AHPrice = function(_, id) return id == book and 5000 or nil end
+  check("son livre vu à l'hôtel des ventes : montrée", listed(185)[1250143] ~= nil)
+  ns.AHPrice = price
+end
+-- Description d'un objet : le texte de son infobulle, sans le nom ni le prix
+do
+  local G = C_TooltipInfo.GetItemByID
+  C_TooltipInfo.GetItemByID = function() return { lines = { { leftText = "Nom" }, { leftText = "Tête", rightText = "Mailles" }, { leftText = "Équipé : essai", leftColor = { r = 0, g = 1, b = 0 } } } } end
+  ns:ShowHub("profs"); ns:_ShowRecipe(25124)
+  local t = txt(v.right.effect.body)
+  check("description : l'infobulle du jeu, sans le nom", t:find("Tête · Mailles", 1, true) and t:find("|cff00ff00Équipé : essai|r", 1, true) and not t:find("Nom", 1, true), t)
+  C_TooltipInfo.GetItemByID = G
+  ns:_ShowRecipe(25124)
+  check("sans réponse du jeu : pas d'erreur", shown(v.right))
 end
 
 if fails > 0 then print("ÉCHEC", fails) os.exit(1) end

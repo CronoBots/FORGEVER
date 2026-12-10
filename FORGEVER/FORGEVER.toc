@@ -26,6 +26,7 @@ Core.lua
 Items.lua
 Enchants.lua
 EnchantEffectsData.lua
+RecipeSourcesData.lua
 Optimizer.lua
 Extras.lua
 Guide.lua

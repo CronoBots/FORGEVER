@@ -1,14 +1,15 @@
 -- FORGEVER — page Métiers, commune à « Mon personnage » et à la guilde : les métiers à gauche, les recettes au milieu,
 -- tout ce qu'on sait de la recette choisie à droite (effet, composants, où l'apprendre, qui la connaît dans la
 -- guilde), et la liste de courses. Présentation demandée le 10/12/2026 d'après la page Métiers de OneForAll ;
--- données et calculs : RecipeBook.lua.
+-- données et calculs : RecipeBook.lua. Recettes rangées comme dans la fenêtre de métier du jeu (demande du 10/12/2026) :
+-- les connues, puis les autres, chaque fois par catégorie ; « les connues » : les tiennes, ou celles de la guilde.
 local ADDON, ns = ...
 
 ns.DeferModule("any", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
 
-local LEFT_W, MID_X, MID_W = 150, 166, 326
+local LEFT_W, MID_X, MID_W = 168, 180, 322
 local RIGHT_X = MID_X + MID_W + 18
 local RIGHT_W = BODY_W - RIGHT_X - 10
 local VIEW_H = 546                    -- hauteur sous la barre d'onglets
@@ -25,8 +26,12 @@ local LIVE = { perso = { off = 0 }, guild = { off = 0 } }
 local function saved()
   ns.db.craftBook = ns.db.craftBook or {}
   local s = side()
-  ns.db.craftBook[s] = ns.db.craftBook[s] or {}
-  return ns.db.craftBook[s]
+  local t = ns.db.craftBook[s] or {}
+  ns.db.craftBook[s] = t
+  -- (rangement du jeu et toutes les recettes par défaut depuis le 10/12/2026 : anciens choix oubliés une fois)
+  if t.v ~= 2 then t.v, t.sort, t.filter = 2, nil, nil end
+  t.shut = t.shut or {} -- catégories repliées
+  return t
 end
 local function query()
   if side() == "guild" then return hub.query or "" end
@@ -55,8 +60,8 @@ local function currentLine()
 end
 local FILTERS = { { "all", "Toutes les recettes" }, { "guild", "Connues dans la guilde" }, { "mine", "Que tu connais" }, { "new", "Que tu ne connais pas" },
   { "make", "Que tu peux fabriquer tout de suite" }, { "nobody", "Que personne ne connaît dans la guilde" } }
-local SORTS = { { "skill", "Par niveau de compétence" }, { "name", "Par nom" }, { "cat", "Par catégorie" } }
-local function filterOf() return saved().filter or (side() == "guild" and "guild" or "all") end
+local SORTS = { { "cat", "Comme dans le jeu" }, { "skill", "Par niveau de compétence" }, { "name", "Par nom" } }
+local function filterOf() return saved().filter or "all" end
 
 ---------------------------------------------------------------------------
 -- Recettes à afficher
@@ -72,9 +77,55 @@ local function matches(e, ws)
   return true
 end
 
--- Liste filtrée et triée : { rows = { { e, mine, who } | { header, n } }, total, known, guild, wide }
--- « wide » : rien dans ce métier, les résultats viennent de tous les métiers
-local function compute(line, filter, sort, q, favOnly)
+local LINE_ORDER = {}
+for i, l in ipairs(ns.RECIPE_LINES) do LINE_ORDER[l[1]] = i end
+-- Rangement de la fenêtre de métier du jeu (Blizzard_Professions.lua, SortRootData et SortCategoryData) : les
+-- recettes connues puis les autres ; catégories dans leur ordre officiel ; dans une catégorie, la plus difficile
+-- d'abord (seuil « gris »), puis le niveau d'objet, puis le nom. Titres et séparateur sont des lignes de la liste.
+local function gameOrder(rows, fold, shut)
+  local guild = side() == "guild"
+  for _, x in ipairs(rows) do
+    local e = x.e
+    x.g = (guild and x.who > 0 or not guild and x.mine) and 1 or 2
+    x.l, x.c = LINE_ORDER[e.line] or 99, ns.RecipeCategoryOrder(e)
+    x.t = (e.gr or 0) > 0 and e.gr or e.skill or 0
+    local d = e.item and ns.DBItem(e.item)
+    x.i = d and d.ilvl or 0
+  end
+  table.sort(rows, function(a, b)
+    if a.g ~= b.g then return a.g < b.g end
+    if a.l ~= b.l then return a.l < b.l end
+    if a.c ~= b.c then return a.c < b.c end
+    if a.e.cat ~= b.e.cat then return a.e.cat < b.e.cat end
+    if a.t ~= b.t then return a.t > b.t end
+    if a.i ~= b.i then return a.i > b.i end
+    if fold[a] ~= fold[b] then return fold[a] < fold[b] end
+    return a.e.spell < b.e.spell
+  end)
+  local many = #rows > 0 and rows[1].l ~= rows[#rows].l
+  for i = 2, #rows do if rows[i].l ~= rows[1].l then many = true break end end
+  local out, head, last, div = {}, nil, nil, nil
+  for _, x in ipairs(rows) do
+    if x.g == 2 and not div then
+      div = { divider = guild and "Pas encore connues dans la guilde" or "Pas encore apprises", n = 0 }
+      out[#out + 1] = div
+    end
+    if div then div.n = div.n + 1 end
+    local key = x.g .. ":" .. x.e.line .. ":" .. x.e.cat
+    if key ~= last then
+      last = key
+      head = { header = (many and (ns.RecipeLineLabel(x.e.line) .. " · ") or "") .. ns.RecipeCategory(x.e), n = 0, key = key, shut = shut and shut[key] or false, known = x.g == 1 }
+      out[#out + 1] = head
+    end
+    head.n = head.n + 1
+    if not head.shut then out[#out + 1] = x end
+  end
+  return out
+end
+
+-- Liste filtrée et triée : { rows = { { e, mine, who, names } | { header, n, key } | { divider, n } }, count, total, known, guild, wide }
+-- « wide » : rien dans ce métier, les résultats viennent de tous les métiers ; shut : catégories repliées
+local function compute(line, filter, sort, q, favOnly, shut)
   local idx, ranks = ns:GuildRecipeIndex(), ns:MyProfessionRanks()
   local ws = words(q)
   local out = { rows = {}, total = 0, known = 0, guild = 0 }
@@ -82,18 +133,21 @@ local function compute(line, filter, sort, q, favOnly)
     for _, e in ipairs(ns:RecipeBook(l)) do
       local mine = ns:RecipeKnown(e, ranks)
       local who = ns:RecipeKnowers(e, idx)
-      out.total = out.total + 1
+      -- (celles qu'on ne peut pas encore obtenir sur Forever ne sont ni montrées ni comptées)
+      local shown = ns:RecipeShown(e, mine, who)
+      if shown then out.total = out.total + 1 end
       if mine then out.known = out.known + 1 end
       if #who > 0 then out.guild = out.guild + 1 end
       local ok
       if favOnly then ok = ns:RecipeFavorite(e)
+      elseif not shown then ok = false
       elseif filter == "guild" then ok = #who > 0
       elseif filter == "mine" then ok = mine
       elseif filter == "new" then ok = not mine
       elseif filter == "nobody" then ok = #who == 0
       elseif filter == "make" then ok = mine and ns:RecipeCraftable(e) > 0
       else ok = true end
-      if ok and (#ws == 0 or matches(e, ws)) then out.rows[#out.rows + 1] = { e = e, mine = mine, who = #who } end
+      if ok and (#ws == 0 or matches(e, ws)) then out.rows[#out.rows + 1] = { e = e, mine = mine, who = #who, names = who } end
     end
   end
   local function scanAll() for _, l in ipairs(ns.RECIPE_LINES) do scan(l[1]) end end
@@ -105,24 +159,10 @@ local function compute(line, filter, sort, q, favOnly)
   end
   local fold = {}
   for _, x in ipairs(out.rows) do fold[x] = ns:RecipeFold(x.e) end
+  out.count = #out.rows
   if sort == "cat" then
-    table.sort(out.rows, function(a, b)
-      local ca, cb = ns.RecipeCategoryOrder(a.e), ns.RecipeCategoryOrder(b.e)
-      if a.e.line ~= b.e.line then return a.e.line < b.e.line end
-      if ca ~= cb then return ca < cb end
-      if a.e.skill ~= b.e.skill then return a.e.skill > b.e.skill end
-      if fold[a] ~= fold[b] then return fold[a] < fold[b] end
-      return a.e.spell < b.e.spell
-    end)
-    local l, last = {}, nil
-    for _, x in ipairs(out.rows) do
-      local c = ns.RecipeCategory(x.e)
-      if c ~= last then last = c; l[#l + 1] = { header = c, n = 0 }; l.head = l[#l] end
-      l.head.n = l.head.n + 1
-      l[#l + 1] = x
-    end
-    l.head = nil
-    out.rows = l
+    -- (pendant une recherche, rien n'est replié)
+    out.rows = gameOrder(out.rows, fold, #ws == 0 and shut or nil)
   else
     table.sort(out.rows, function(a, b)
       if sort ~= "name" and a.e.skill ~= b.e.skill then return a.e.skill < b.e.skill end
@@ -259,24 +299,40 @@ local function sideButton(parent)
   b.num = text(b, "GameFontHighlightSmall", 11); b.num:SetPoint("RIGHT", -8, 0); b.num:SetJustifyH("RIGHT")
   b.name = text(b, "GameFontHighlight", 12, "medium"); b.name:SetPoint("LEFT", b.icon, "RIGHT", 8, 0); b.name:SetPoint("RIGHT", b.num, "LEFT", -4, 0)
   b.name:SetWordWrap(false)
-  b.hover, b.on, b.tip = false, false, false
+  b.hover, b.on, b.tip, b.pill, b.sub = false, false, false, false, false
   function b:Restyle()
     local s, a = skin(), accent()
     if self.on then self.box:SetColors(s.hover, a) elseif self.hover then self.box:SetColors(s.hover) else self.box:SetShown(false) end
     self.bar:SetVertexColor(rgb(a)); if self.on then self.bar:Show() else self.bar:Hide() end
     self.name:SetTextColor(rgb(self.on and a or s.text)); self.num:SetTextColor(rgb(s.muted))
+    if self.pill then self.pill:SetColors(self.on and s.row or s.hover, s.border); self.num:SetTextColor(rgb(s.text)) end
+    if self.sub then self.sub:SetTextColor(rgb(s.muted)) end
   end
   b:SetScript("OnEnter", function(self)
     self.hover = true; self:Restyle()
-    if self.tip then GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TrAdd(GameTooltip, self.tip, 1, 1, 1, true); GameTooltip:Show() end
+    if not self.tip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    for i, l in ipairs(type(self.tip) == "table" and self.tip or { self.tip }) do
+      local c = i == 1 and 1 or 0.75
+      ns.TrAdd(GameTooltip, l, c, c, c, true)
+    end
+    GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); hideTip() end)
   return b
 end
 ns._HubSideButton, ns._HubSlimBar = sideButton, slimBar
+-- Métier : sa compétence sous son nom (les tiens), le nombre de membres qui l'ont dans une pastille à droite
 local function navButton(v, i)
-  v.nav[i] = v.nav[i] or sideButton(v.left)
-  return v.nav[i]
+  local b = v.nav[i]
+  if b then return b end
+  b = sideButton(v.left)
+  b.count = CreateFrame("Frame", nil, b); b.count:SetSize(24, 18); b.count:SetPoint("RIGHT", -6, 0)
+  b.pill = box(b.count, "ARTWORK", 8)
+  b.num:SetParent(b.count); b.num:ClearAllPoints(); b.num:SetPoint("CENTER", 0, 0); b.num:SetJustifyH("CENTER")
+  b.sub = text(b, "GameFontHighlightSmall", 10)
+  v.nav[i] = b
+  return b
 end
 -- onlyMine : seulement tes métiers (« À apprendre », « Coûts de fabrication »)
 local function drawNav(v, line, onPick, onlyMine)
@@ -284,15 +340,30 @@ local function drawNav(v, line, onPick, onlyMine)
   v.navSep:Hide()
   local ranks, guild = {}, side() == "guild"
   for _, p in ipairs(ns:MyProfessions()) do ranks[p.skillLine] = p end
-  local workers = {}
-  if guild then for _, p in ipairs(ns:GuildProfessions()) do workers[p.n] = (workers[p.n] or 0) + 1 end end
+  local workers = IsInGuild and IsInGuild() and ns:ProfessionMembers() or {}
   local n, y = 0, 0
-  local function add(l, name, tex, num, tipText)
+  local function add(l, name, tex, p, tipText)
     n = n + 1
     local b = navButton(v, n)
-    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, -y); y = y + 32
-    b.icon:SetTexture(tex); b.name:SetText(name); b.num:SetText(num or "")
-    b.on, b.hover, b.tip = line == l, false, tipText or false
+    local who = l ~= 0 and workers[ns.RecipeLineName(l)] or nil
+    local h = p and 38 or 30
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, -y); b:SetHeight(h); y = y + h + 2
+    b.icon:SetTexture(tex); b.name:SetText(name)
+    b.num:SetText(who and tostring(#who) or "")
+    if who then b.count:SetWidth(#who > 99 and 32 or 24); b.count:Show() else b.count:Hide() end
+    b.name:ClearAllPoints(); b.name:SetPoint("LEFT", b.icon, "RIGHT", 8, p and 7 or 0)
+    if who then b.name:SetPoint("RIGHT", b.count, "LEFT", -4, p and 7 or 0) else b.name:SetPoint("RIGHT", b, "RIGHT", -6, p and 7 or 0) end
+    b.sub:ClearAllPoints(); b.sub:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -2); b.sub:SetText(p and (p.rank .. " / " .. p.max) or "")
+    local t = {}
+    if tipText then t[1] = tipText end
+    if who then
+      t[#t + 1] = #who .. (#who > 1 and " membres de ta guilde ont ce métier" or " membre de ta guilde a ce métier")
+      for i, m in ipairs(who) do
+        if i > 12 then t[#t + 1] = "et " .. (#who - 12) .. " de plus" break end
+        t[#t + 1] = ns.ShortName(m.name) .. (m.rank > 0 and (" · " .. m.rank) or "")
+      end
+    elseif l ~= 0 and IsInGuild and IsInGuild() then t[#t + 1] = "Aucun membre connu avec ce métier" end
+    b.on, b.hover, b.tip = line == l, false, #t > 0 and t or false
     b:SetScript("OnClick", function() onPick(l) end)
     b:Restyle(); b:Show()
   end
@@ -300,7 +371,7 @@ local function drawNav(v, line, onPick, onlyMine)
   if not guild then
     for _, l in ipairs(ns.RECIPE_LINES) do
       local p = ranks[l[1]]
-      if p then add(l[1], ns.RecipeLineLabel(l[1]), l[3], p.rank, ns.RecipeLineLabel(l[1]) .. " " .. p.rank .. "/" .. p.max) end
+      if p then add(l[1], ns.RecipeLineLabel(l[1]), l[3], p, ns.RecipeLineLabel(l[1]) .. " " .. p.rank .. "/" .. p.max) end
     end
     if onlyMine then return end
     if n > 1 then
@@ -310,9 +381,7 @@ local function drawNav(v, line, onPick, onlyMine)
   end
   for _, l in ipairs(ns.RECIPE_LINES) do
     if guild or not ranks[l[1]] then
-      local w = workers[l[2]]
-      add(l[1], ns.RecipeLineLabel(l[1]), l[3], guild and w and tostring(w) or nil,
-        guild and (w and (w .. (w > 1 and " membres ont ce métier" or " membre a ce métier")) or "Aucun membre connu") or (ns.RecipeLineLabel(l[1]) .. " : pas appris sur ce personnage"))
+      add(l[1], ns.RecipeLineLabel(l[1]), l[3], nil, not guild and (ns.RecipeLineLabel(l[1]) .. " : pas appris sur ce personnage") or nil)
     end
   end
 end
@@ -337,10 +406,12 @@ local function makeRecipeRow(v, i)
   r.name:SetWordWrap(false)
   r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3); r.sub:SetPoint("RIGHT", r.check, "LEFT", -4, 0)
   r.sub:SetWordWrap(false)
-  r.head = text(r, "GameFontNormal", 12, "bold"); r.head:SetPoint("BOTTOMLEFT", 4, 5)
+  r.head = text(r, "GameFontNormal", 12, "bold"); r.head:SetPoint("BOTTOMLEFT", 4, 7); r.head:SetPoint("RIGHT", -4, 0); r.head:SetWordWrap(false)
   r.hover, r.x = false, false
   function r:Restyle()
     local s, a = skin(), accent()
+    if self.x and self.x.divider then self.box:SetColors(s.panel, s.border) return end
+    if self.x and self.x.header and self.hover then self.box:SetColors(s.hover) return end
     if not self.x or self.x.header then self.box:SetShown(false) return end
     local on = LIVE[side()].sel == self.x.e.spell
     self.box:SetColors((on or self.hover) and s.hover or s.row, on and a or s.border)
@@ -354,6 +425,12 @@ local function makeRecipeRow(v, i)
   r:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); hideTip() end)
   r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   r:SetScript("OnClick", function(self, btn)
+    -- Titre d'une catégorie : replier ou déplier
+    if self.x and self.x.header then
+      local shut = saved().shut
+      shut[self.x.key] = (not shut[self.x.key]) or nil
+      return again()
+    end
     local e = self.x and self.x.e
     if not e then return end
     if btn == "RightButton" then
@@ -370,11 +447,33 @@ local function makeRecipeRow(v, i)
   return r
 end
 
+-- Sous le nom : ce que fait la recette ; puis qui la connaît, ou où la trouver si personne ne l'a
+local function subOf(x, roster)
+  local e = x.e
+  local t, isEffect = ns:RecipeShort(e)
+  local lvl = useLevel(e)
+  local out = {}
+  if isEffect then out[1] = t end
+  if lvl then out[#out + 1] = (isEffect and "|cff8a8a8a" or "") .. "niv. " .. lvl .. (isEffect and "|r" or "") end
+  local tail
+  if x.who > 0 then
+    if not isEffect then
+      -- (un membre connecté d'abord)
+      local one = x.names[1]
+      for _, n in ipairs(x.names) do if roster[n] and roster[n].online then one = n break end end
+      tail = ns.ShortName(one) .. (x.who > 1 and (" + " .. (x.who - 1)) or "")
+    end
+  elseif not x.mine then tail = ns:RecipeShortSource(e)
+  elseif not isEffect then tail = t end
+  if tail then out[#out + 1] = isEffect and ("|cff8a8a8a" .. tail .. "|r") or tail end
+  return table.concat(out, " · "), isEffect
+end
+
 drawRows = function(v)
   local st = LIVE[side()]
   local rows = st.data.rows
   st.off = math.max(0, math.min(st.off or 0, #rows - ROWS_N))
-  local ranks = ns:MyProfessionRanks()
+  local ranks, roster = ns:MyProfessionRanks(), ns:GuildRoster()
   for i = 1, ROWS_N do
     local r = v.rows[i]
     if not r then r = makeRecipeRow(v, i); v.rows[i] = r end
@@ -382,18 +481,24 @@ drawRows = function(v)
     r.x = x or false
     if not x then r:Hide()
     else
-      local s, isHead = skin(), x.header ~= nil
+      local s, isHead = skin(), x.e == nil
       for _, k in ipairs({ "icon", "name", "sub", "skill", "bar", "flag", "check" }) do if isHead then r[k]:Hide() else r[k]:Show() end end
-      if isHead then r.head:SetText(x.header .. "  |cff8a8a8a" .. x.n .. "|r"); r.head:SetTextColor(rgb(accent())); r.head:Show()
+      r.icon:SetAlpha(1); r.name:SetAlpha(1)
+      if x.divider then r.head:SetText("  " .. x.divider .. "  |cff8a8a8a" .. x.n .. "|r"); r.head:SetTextColor(rgb(s.text)); r.head:Show()
+      elseif isHead then
+        -- (les catégories des recettes pas encore connues sont en gris, comme dans le jeu)
+        r.head:SetText((x.shut and "▸  " or "▾  ") .. x.header .. "  |cff8a8a8a" .. x.n .. "|r")
+        r.head:SetTextColor(rgb(x.known and accent() or s.muted)); r.head:Show()
       else
         r.head:Hide()
         local e = x.e
         local n, c = nameOf(e, true)
         r.icon:SetTexture(ns:RecipeIcon(e))
         r.name:SetText(n); r.name:SetTextColor(rgb(c))
-        local t, isEffect = ns:RecipeShort(e)
-        local lvl = useLevel(e)
-        r.sub:SetText(t .. (lvl and (" · niv. " .. lvl) or ""))
+        local dim = not x.mine and x.who == 0
+        r.icon:SetAlpha(dim and 0.55 or 1); r.name:SetAlpha(dim and 0.75 or 1)
+        local t, isEffect = subOf(x, roster)
+        r.sub:SetText(t)
         if isEffect then r.sub:SetTextColor(rgb(accent(), 0.95)) else r.sub:SetTextColor(rgb(s.muted)) end
         r.skill:SetText(e.skill > 0 and e.skill or "–"); r.skill:SetTextColor(rgb(s.text))
         local tier = ns.RecipeTier(e, ranks[e.line])
@@ -435,8 +540,8 @@ local function detailLine(d, i)
   if l then return l end
   l = CreateFrame("Button", nil, d.info)
   l:SetWidth(RIGHT_W - 24)
-  l.k = text(l, "GameFontHighlightSmall", 12); l.k:SetPoint("TOPLEFT", 0, 0); l.k:SetWidth(96)
-  l.v = text(l, "GameFontHighlightSmall", 12); l.v:SetPoint("TOPLEFT", 100, 0); l.v:SetWidth(RIGHT_W - 24 - 100); l.v:SetJustifyV("TOP")
+  l.k = text(l, "GameFontHighlightSmall", 12); l.k:SetPoint("TOPLEFT", 0, 0); l.k:SetWidth(80)
+  l.v = text(l, "GameFontHighlightSmall", 12); l.v:SetPoint("TOPLEFT", 84, 0); l.v:SetWidth(RIGHT_W - 24 - 84); l.v:SetJustifyV("TOP")
   l.way = false
   l:SetScript("OnEnter", function(self)
     if not self.way then return end
@@ -515,10 +620,49 @@ local function memberRow(d, i)
   return m
 end
 
--- Ce que fait la recette : effet officiel ; pour une pièce d'équipement, ses statistiques et son gain pour ta spé
+-- Description d'un objet telle que le jeu l'écrit (son infobulle, sans le nom) ; nil : pas encore reçue
+local SKIP = {}
+for _, k in ipairs({ "SellPrice", "Blank", "Separator" }) do
+  local id = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType[k]
+  if id then SKIP[id] = true end
+end
+local function gameText(item)
+  local f = C_TooltipInfo and (C_TooltipInfo.GetItemByID or C_TooltipInfo.GetHyperlink)
+  local ok, data = pcall(f or function() end, C_TooltipInfo and C_TooltipInfo.GetItemByID and item or ("item:" .. item))
+  if not (ok and type(data) == "table" and type(data.lines) == "table") then return nil end
+  local out = {}
+  for i, l in ipairs(data.lines) do
+    if i > 1 and type(l) == "table" and not SKIP[l.type or false] then
+      if l.leftText == nil and TooltipUtil and TooltipUtil.SurfaceArgs then pcall(TooltipUtil.SurfaceArgs, l) end
+      local a, b = l.leftText, l.rightText
+      if ns.isStr(a) and a:gsub("%s", "") ~= "" and a ~= RETRIEVING_ITEM_INFO then
+        local c = type(l.leftColor) == "table" and l.leftColor
+        if c and ns.isNum(c.r) and ns.isNum(c.g) and ns.isNum(c.b) and not a:find("|c", 1, true) and (c.r < 0.95 or c.g < 0.95 or c.b < 0.95) then
+          a = string.format("|cff%02x%02x%02x%s|r", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5), a)
+        end
+        out[#out + 1] = a .. (ns.isStr(b) and b ~= "" and (" · " .. b) or "")
+        if #out == 16 then break end
+      end
+    end
+  end
+  return #out > 0 and table.concat(out, "\n") or nil
+end
+
+-- Ce que fait la recette : la description du jeu (effet de l'enchantement, infobulle de l'objet) ; à défaut, ce que
+-- l'addon en sait. Pour une pièce d'équipement, le gain pour ta spé en plus.
 local function effectText(e)
   local out = {}
   local d = e.item and ns.DBItem(e.item)
+  local game = e.item and gameText(e.item)
+  if game then
+    out[1] = game
+    if d and d.loc and ns.PersoLoaded() then
+      local okG, gain, pct = pcall(ns.RecipeGain, ns, e.r)
+      if okG and gain then out[2] = string.format("|cff4dff66+%.1f pour ta spé (+%.0f %%)|r", gain, pct or 0) end
+    end
+    return table.concat(out, "\n")
+  end
+  local use = not (d and d.loc) and useLevel(e)
   if d and d.loc then
     local slot = WEAPON_LOC_NAMES[d.loc] or (slotsOf(d.loc) and ns.SLOT_NAMES[slotsOf(d.loc)[1]])
     out[#out + 1] = (slot and (slot .. " · ") or "") .. "niveau d'objet " .. d.ilvl .. (d.req > 1 and (" · niveau " .. d.req .. " requis") or "")
@@ -533,6 +677,7 @@ local function effectText(e)
   if short and short ~= ns.RecipeCategory(e) then out[#out + 1] = "|cff4dff66" .. short .. "|r" end
   local full = ns:RecipeEffect(e)
   if full and full ~= short then out[#out + 1] = full end
+  if use then out[#out + 1] = "Niveau " .. use .. " requis" end
   return table.concat(out, "\n")
 end
 
@@ -573,8 +718,9 @@ local function buildDetailPanel(v)
   if d.name.SetMaxLines then d.name:SetMaxLines(2) end
   d.cat = text(c, "GameFontHighlightSmall", 11); d.cat:SetPoint("TOPLEFT", d.name, "BOTTOMLEFT", 0, -5); d.cat:SetWidth(RIGHT_W - 54 - 38)
 
-  d.info = panel(c, "Détails"); d.lines = {}
-  d.effect = panel(c, "Effet"); d.effect.body = text(d.effect, "GameFontHighlight", 12); d.effect.body:SetPoint("TOPLEFT", 12, -32); d.effect.body:SetWidth(RIGHT_W - 24)
+  -- Dans l'ordre : ce que ça fait, ce qu'il faut, qui peut la faire, comment l'obtenir
+  d.info = panel(c, "Comment l'obtenir"); d.lines = {}
+  d.effect = panel(c, "Description"); d.effect.body = text(d.effect, "GameFontHighlight", 12); d.effect.body:SetPoint("TOPLEFT", 12, -32); d.effect.body:SetWidth(RIGHT_W - 24)
   if d.effect.body.SetSpacing then d.effect.body:SetSpacing(3) end
   d.comps = panel(c, "Composants"); d.compRows = {}
   d.guild = panel(c, "Dans ta guilde"); d.members = {}
@@ -583,7 +729,7 @@ local function buildDetailPanel(v)
   d.guild.off:SetPoint("TOPRIGHT", -6, -6)
 
   -- Quantité et ajout à la liste de courses
-  local q = CreateFrame("Frame", nil, d.info); q:SetSize(RIGHT_W - 24, 26)
+  local q = CreateFrame("Frame", nil, d.comps); q:SetSize(RIGHT_W - 24, 26)
   d.qty = 1
   q.edit = quantityBox(q, 40, function(n) d.qty = math.min(999, n); q.edit:SetText(d.qty) end)
   q.less = makeButton(q, "−", 24, 24, function() q.edit:ClearFocus(); d.qty = math.max(1, d.qty - 1); q.edit:SetText(d.qty) end)
@@ -620,7 +766,7 @@ drawDetail = function(v)
   local function strH(fs, min) local h = fs:GetStringHeight(); return math.max(min, ns.isNum(h) and h > 0 and h or min) end
   local y = math.max(48, 3 + strH(d.name, 16) + 5 + strH(d.cat, 12)) + 10
 
-  -- Détails
+  -- Comment l'obtenir (posé après les autres encadrés, plus bas)
   local lines = {}
   local t = (e.skill > 0 and ("apprendre à " .. e.skill) or "connue d'office")
   if e.gr > 0 then
@@ -628,14 +774,9 @@ drawDetail = function(v)
   end
   lines[#lines + 1] = { "Compétence", t }
   if (e.lvl or 0) > 0 then lines[#lines + 1] = { "Ton niveau", "niveau " .. e.lvl .. " requis" } end
-  local use = useLevel(e)
-  if use and not (ns.DBItem(e.item) and ns.DBItem(e.item).loc) then lines[#lines + 1] = { "Utiliser", "niveau " .. use .. " requis" } end
-  if e.made > 1 then lines[#lines + 1] = { "Quantité", e.made .. " par fabrication" } end
   for _, x in ipairs(ns:RecipeSources(e)) do lines[#lines + 1] = x end
   local alts = ns:RecipeAlts(e)
   if #alts > 0 then lines[#lines + 1] = { "Tes persos", table.concat(alts, ", ") } end
-  local can = #e.reag > 0 and ns:RecipeCraftable(e) or 0
-  if can > 0 then lines[#lines + 1] = { "En stock", "de quoi en faire |cff4dff66" .. can .. "|r" } end
   for _, l in ipairs(d.lines) do l:Hide() end
   local iy = 32
   for i, x in ipairs(lines) do
@@ -647,16 +788,8 @@ drawDetail = function(v)
     l:SetHeight(h); l:ClearAllPoints(); l:SetPoint("TOPLEFT", 12, -iy); l:Show()
     iy = iy + h + 6
   end
-  local q = d.q
-  q:ClearAllPoints(); q:SetPoint("TOPLEFT", 12, -iy - 2)
-  q.edit:Restyle(); q.less:Restyle(); q.more:Restyle(); q.add:Restyle()
-  q.edit:SetText(d.qty)
-  local inList = ns:CraftListGet(e.spell)
-  q.note:SetText(inList > 0 and (inList .. " dans ta liste") or ""); q.note:SetTextColor(rgb(s.muted))
-  d.info:Restyle(); d.info:SetHeight(iy + 38); d.info:ClearAllPoints(); d.info:SetPoint("TOPLEFT", 0, -y)
-  y = y + iy + 38 + 10
 
-  -- Effet
+  -- Description
   local eff = effectText(e)
   if eff ~= "" then
     d.effect:Restyle(); d.effect.body:SetText(eff); d.effect.body:SetTextColor(rgb(s.text))
@@ -680,9 +813,17 @@ drawDetail = function(v)
       if u then total = total + u * need else unknown = unknown + 1 end
     end
     d.comps:Restyle()
+    d.comps.title:SetText(e.made > 1 and ("Composants pour " .. e.made) or "Composants")
     d.comps.right:SetText(total > 0 and ((unknown > 0 and "au moins " or "environ ") .. ns.MoneyText(math.floor(total + 0.5))) or "prix inconnus")
-    d.comps:SetHeight(cy + 8); d.comps:ClearAllPoints(); d.comps:SetPoint("TOPLEFT", 0, -y); d.comps:Show()
-    y = y + cy + 8 + 10
+    local q = d.q
+    q:ClearAllPoints(); q:SetPoint("TOPLEFT", 12, -cy - 5)
+    q.edit:Restyle(); q.less:Restyle(); q.more:Restyle(); q.add:Restyle()
+    q.edit:SetText(d.qty)
+    local inList, can = ns:CraftListGet(e.spell), ns:RecipeCraftable(e)
+    q.note:SetText(inList > 0 and (inList .. " dans ta liste") or can > 0 and ("de quoi en faire |cff4dff66" .. can .. "|r") or "")
+    q.note:SetTextColor(rgb(s.muted))
+    d.comps:SetHeight(cy + 40); d.comps:ClearAllPoints(); d.comps:SetPoint("TOPLEFT", 0, -y); d.comps:Show()
+    y = y + cy + 40 + 10
   else d.comps:Hide() end
 
   -- Membres de la guilde qui la connaissent : connectés d'abord
@@ -723,7 +864,15 @@ drawDetail = function(v)
     for _, x in ipairs(on) do put(x, true) end
     if showOff then for _, x in ipairs(off) do put(x, false) end end
     local note
-    if #who == 0 then note = "Aucun membre connu ne l'a. Les recettes d'un membre arrivent quand il ouvre sa fenêtre de métier avec l'addon."
+    if #who == 0 then
+      note = "Personne ne la connaît encore."
+      local able = ns:RecipeLearners(e)
+      if #able > 0 then
+        local t = {}
+        for i = 1, math.min(4, #able) do t[i] = able[i].name .. " (" .. able[i].rank .. ")" end
+        note = note .. "\nAssez avancé pour l'apprendre : " .. table.concat(t, ", ") .. (#able > 4 and (" + " .. (#able - 4)) or "")
+      end
+      note = note .. "\nLes recettes d'un membre arrivent quand il ouvre sa fenêtre de métier avec l'addon."
     elseif not showOff and #off > 0 then note = (#on == 0 and "Personne en ligne · " or "+ ") .. #off .. " hors ligne" end
     g.note:SetText(note or ""); g.note:SetTextColor(rgb(s.muted))
     if note then
@@ -735,6 +884,9 @@ drawDetail = function(v)
     g:SetHeight(gy + 8); g:ClearAllPoints(); g:SetPoint("TOPLEFT", 0, -y); g:Show()
     y = y + gy + 8 + 10
   else d.guild:Hide() end
+
+  d.info:Restyle(); d.info:SetHeight(iy + 6); d.info:ClearAllPoints(); d.info:SetPoint("TOPLEFT", 0, -y)
+  y = y + iy + 6 + 10
 
   d.h = y
   d.c:SetHeight(math.max(10, y))
@@ -954,7 +1106,7 @@ local function buildView()
     local entries = {}
     for _, f in ipairs(FILTERS) do entries[#entries + 1] = { f[1], (filterOf() == f[1] and "|cffffd100" or "") .. f[2] .. (filterOf() == f[1] and "|r" or "") } end
     for _, f in ipairs(SORTS) do
-      local on = (s.sort or "skill") == f[1]
+      local on = (s.sort or "cat") == f[1]
       entries[#entries + 1] = { "sort:" .. f[1], (on and "|cffffd100" or "|cffb0b0b0") .. "Trier : " .. f[2] .. "|r" }
     end
     ns._OpenChoiceMenu(self, entries, function(k)
@@ -1041,13 +1193,18 @@ function ns:ShowCraftBook(tab)
     setTab("book")
     again()
   end)
-  local f = filterOf()
-  st.data = compute(line, f, s.sort, q, fav)
+  local f, sort = filterOf(), s.sort or "cat"
+  -- Recette demandée (composant cliqué…) : sa catégorie est dépliée
+  if st.reveal then
+    local e = ns:RecipeBySpell(st.sel)
+    if e then for g = 1, 2 do s.shut[g .. ":" .. e.line .. ":" .. e.cat] = nil end end
+  end
+  st.data = compute(line, f, sort, q, fav, s.shut)
   -- Recette demandée (composant cliqué…) que le filtre cache : le filtre passe à « toutes »
   if st.reveal and not fav then
     local seen
     for _, x in ipairs(st.data.rows) do if x.e and x.e.spell == st.sel then seen = true end end
-    if not seen then s.filter = "all"; f = "all"; st.data = compute(line, f, s.sort, q, fav) end
+    if not seen then s.filter = "all"; f = "all"; st.data = compute(line, f, sort, q, fav, s.shut) end
   end
   -- Recette choisie absente de la liste : la première la remplace
   local at, first
@@ -1058,11 +1215,12 @@ function ns:ShowCraftBook(tab)
     end
   end
   if not at then st.sel = first; v.right.scroll = 0 end
+  if not at and st.sel == nil then st.off = 0 end
   if st.reveal and at and (at <= (st.off or 0) or at > (st.off or 0) + ROWS_N) then st.off = math.max(0, at - 4) end
   st.reveal = nil
   if v.search:GetText() ~= q then v.search:SetText(q) end
   v.search.Look()
-  v.filter:SetActive(f ~= (side() == "guild" and "guild" or "all")); v.filter:Restyle()
+  v.filter:SetActive(f ~= "all"); v.filter:Restyle()
   if fav then v.filter:Hide() else v.filter:Show() end
   for _, k in ipairs({ "a", "b" }) do v.legend[k]:SetTextColor(rgb(skin().muted)) end
   -- Sous-titre : métier, niveau, nombre de recettes
@@ -1089,7 +1247,7 @@ function ns:ShowCraftBook(tab)
   if #d.rows == 0 then
     if fav then none = q ~= "" and "Aucun favori ne correspond." or "Aucun favori pour l'instant."
     elseif q ~= "" then none = "Aucune recette ne correspond à « " .. q .. " »." .. (f ~= "all" and "\n\nLe filtre « " .. (function() for _, x in ipairs(FILTERS) do if x[1] == f then return x[2] end end end)() .. " » est actif." or "")
-    elseif f == "guild" then none = "Aucune recette connue dans la guilde pour ce métier.\n\nElles arrivent quand un membre qui a l'addon ouvre sa fenêtre de métier. « Filtrer » montre toutes les recettes du jeu."
+    elseif f == "guild" then none = "Aucune recette connue dans la guilde pour ce métier.\n\nElles arrivent quand un membre qui a l'addon ouvre sa fenêtre de métier. « Filtrer » montre toutes les recettes."
     elseif f == "mine" or f == "make" then none = "Aucune recette. Ouvre une fois ta fenêtre de métier pour que l'addon lise tes recettes."
     else none = "Aucune recette avec ce filtre." end
   end
@@ -1099,7 +1257,7 @@ function ns:ShowCraftBook(tab)
   -- Compteur de la recherche de l'en-tête (côté guilde)
   local sb = hub.searchBox
   if side() == "guild" and sb and sb.count then
-    local n = #d.rows
+    local n = d.count
     sb.count:SetText(q ~= "" and (n == 0 and "aucun résultat" or (n .. " résultat" .. (n > 1 and "s" or ""))) or "")
   end
 end
