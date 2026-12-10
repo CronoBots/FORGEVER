@@ -51,9 +51,21 @@ check("torse enchanté : case avec l'icône de l'enchantement", chest:IsShown() 
 local C = ns.ENCH_SHEET_EDGES
 local function edgeIs(box, c) local e = box.edge._rgb; return e and e[1] == c[1] and e[2] == c[2] and e[3] == c[3] end
 check("torse enchanté : contour bleu", edgeIs(chest, C.on) and (chest.state == "best" or chest.state == "better"))
+-- Image officielle (capture du 10/12/2026) : le métier d'Enchantement pour un enchantement d'enchanteur, l'objet posé
+-- pour un renfort ou une lunette ; jamais l'icône du sort de l'effet (logo « W » de Forever quand il n'en a pas)
 local en = ns.EnchantByEffect(ns.GetEnchantID(EQUIPPED[5]))
-check("torse : image officielle de l'enchantement (icône de son sort " .. tostring(en and en.spell) .. ")",
-  en and chest.icon._tex == "sort:" .. en.spell)
+local want = en and (en.nameEN:find("^Enchant") and "Interface\\Icons\\Trade_Engraving" or ("objet:" .. tostring(en.item)))
+check("torse (" .. tostring(en and en.nameEN) .. ") : icône officielle (" .. tostring(want) .. ")", want and chest.icon._tex == want)
+local chestEnch
+for _, x in ipairs({ ns.EnchantByEffect(1891), ns.EnchantByEffect(24) }) do if x and x.nameEN:find("^Enchant") then chestEnch = x; break end end
+check("enchantement d'enchanteur (" .. tostring(chestEnch and chestEnch.nameEN) .. ") : icône du métier d'Enchantement",
+  chestEnch and ns._EnchantIcon(chestEnch) == "Interface\\Icons\\Trade_Engraving")
+local kit, scope
+for _, x in ipairs({ ns.EnchantByEffect(15), ns.EnchantByEffect(30) }) do if x.nameEN:find("Kit") then kit = x else scope = x end end
+check("renfort et lunette : icône de leur objet", ns._EnchantIcon(kit) == "objet:2304" and ns._EnchantIcon(scope) == "objet:4405")
+local noSpellIcon = true
+for slot, n in pairs(NAMES) do local t = _G[n].WFOEnchBox and _G[n].WFOEnchBox.icon._tex; if t and tostring(t):find("^sort:") then noSpellIcon = false end end
+check("aucune case avec l'icône du sort de l'effet", noSpellIcon)
 local missing, missOk, recipeOk, lastMissing = 0, true, true, nil
 for slot, n in pairs(NAMES) do
   local x = adv[slot]

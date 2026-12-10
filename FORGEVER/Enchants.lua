@@ -183,15 +183,18 @@ function ns:EnchantPick(x)
   return ((okH and bestEasy) or not x.easy) and x.best or x.easy
 end
 
--- Image officielle d'un enchantement : l'icône de son sort (celle du jeu) ; à défaut, celle de son objet (formule,
--- parchemin, renfort)
+-- Image officielle d'un enchantement (demandé le 10/12/2026, capture à l'appui) : celle du métier d'Enchantement pour
+-- un enchantement d'enchanteur ; celle de l'objet posé pour un renfort, une lunette, un arcanum, un pic de bouclier…
+-- (Pas l'icône du sort de l'effet : Forever n'en a pas pour la plupart et montre alors son logo « W ».)
+local ENCHANTING_ICON = "Interface\\Icons\\Trade_Engraving"
 local function enchIcon(en)
-  if en and en.spell and en.spell > 0 and C_Spell and C_Spell.GetSpellTexture then
-    local ok, ic = pcall(C_Spell.GetSpellTexture, en.spell); if ok and ic then return ic end
-  end
+  if not en then return nil end
+  if ns.isStr(en.nameEN) and en.nameEN:find("^Enchant") then return ENCHANTING_ICON end
   local itemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
-  if en and en.item and itemIcon then local ok, ic = pcall(itemIcon, en.item); if ok and ic then return ic end end
+  if en.item and itemIcon then local ok, ic = pcall(itemIcon, en.item); if ok and ic then return ic end end
+  return ENCHANTING_ICON
 end
+ns._EnchantIcon = enchIcon
 
 -- Lignes « quoi poser et comment l'avoir » : nom et effet, recette (formule d'enchantement ou patron du renfort),
 -- puis qui sait le faire ou où apprendre la recette
