@@ -415,6 +415,7 @@ end
 ---------------------------------------------------------------------------
 ns.DEFAULT_OPTS = {
   tooltip = true,        -- score dans les infobulles
+  tooltipBis = true,     -- infobulle : classes et spés pour qui l'objet est BiS (d'avant raid, 5 sources)
   tooltipSpecs = false,  -- rang et gain pour les autres spés de la classe (désactivé par défaut : infobulle plus légère)
   bagArrows = true,      -- flèche verte sur les améliorations dans les sacs
   charSheet = true,      -- étoile et cases d'enchantement en couleur sur la fiche du personnage

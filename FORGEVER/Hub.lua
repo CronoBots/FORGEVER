@@ -143,7 +143,7 @@ local DETAIL_PAGES = {
 local SEARCH_HINTS = { transmog = "Rechercher un set ou un lieu", guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Rechercher une recette, un métier", members = "Rechercher un membre" }
 -- Réglages : sections et icônes (une option nouvelle sans section va dans « Autres »)
 local OPTION_SECTIONS = {
-  { "Infobulles", { "tooltip", "tooltipRank", "tooltipSpecs", "itemCounts", "npcLoot" } },
+  { "Infobulles", { "tooltip", "tooltipRank", "tooltipBis", "tooltipSpecs", "itemCounts", "npcLoot" } },
   { "Sacs et personnage", { "bagArrows", "charSheet", "autoEquip", "manaAdjust" } },
   { "Butin, quêtes et donjons", { "lootToast", "questReward", "lootAlert", "lootSound", "rollAdvice", "dungeonWindow", "bossAlert" } },
   { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair", "ahTab" } },
@@ -154,7 +154,7 @@ local OPTION_SECTIONS = {
 local GUILD_OPTIONS = { "recordShare", "autoRecipes", "cdAlert", "ahShare", "guildBankShare", "mapShare", "mapPins", "minimapGuild" }
 local COMMON_OPTIONS = { "fadeMoving", "shareErrors", "updateNotes" }
 local OPTION_ICONS = {
-  tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", ahAutoScan = "Interface\\Icons\\INV_Misc_Coin_01", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+  tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", ahAutoScan = "Interface\\Icons\\INV_Misc_Coin_01", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", tooltipBis = "Interface\\Icons\\INV_Misc_Ribbon_01", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
   bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
   lootToast = "Interface\\Icons\\INV_Misc_Bag_10", lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
   rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", dungeonWindow = "Interface\\Icons\\INV_Misc_Key_10", bossAlert = "Interface\\Icons\\Ability_Warrior_BattleShout",  cdAlert = "Interface\\Icons\\INV_Misc_PocketWatch_01", sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = MEDIA .. "logo", minimapGuild = "Interface\\Icons\\INV_Shirt_GuildTabard_01", mapShare = "Interface\\Icons\\INV_Misc_Map_01", ahShare = "Interface\\Icons\\INV_Misc_Coin_02", mapPins = "Interface\\Icons\\INV_Misc_Spyglass_02", shareErrors = "Interface\\Icons\\INV_Misc_Note_02",

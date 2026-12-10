@@ -6,6 +6,7 @@ local LABELS = {
   { "tooltip", "Score dans les infobulles", "Ton gain ou ta perte avec l'objet, comparé à ce que tu portes." },
   { "tooltipRank", "Rang de l'objet", "Sa place parmi tous les objets du jeu pour cet emplacement, pour ta spé." },
   { "tooltipSpecs", "Rang pour les autres spés", "Ajoute une ligne par spécialisation de ta classe." },
+  { "tooltipBis", "BiS par classe et spé", "Pour quelles classes et spés l'objet est dans les 5 premiers d'avant raid, d'après 5 sources (guides et simulation)." },
   { "itemCounts", "Quantité sur tes personnages", "Combien tu en as sur chaque personnage et dans la banque de guilde." },
   { "npcLoot", "Butin des PNJ et des boss", "Au survol, leurs objets qui t'améliorent." },
   { "bagArrows", "Flèche sur les améliorations", "Flèche verte sur les objets de tes sacs qui t'améliorent." },

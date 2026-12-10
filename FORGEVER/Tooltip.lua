@@ -179,6 +179,36 @@ local function isBound(tooltip)
 end
 ns._TooltipBound = isBound -- pour les tests
 
+-- « BiS · Pré-raid » : pour quelles classes et spés l'objet est dans les cinq premiers (Items.lua, BisSpecs), une ligne
+-- par spé dans la couleur de sa classe, le rang dans la couleur de qualité correspondante (présentation demandée le
+-- 10/12/2026). Utile pour partager un butin. Pas dans les infobulles de comparaison, déjà longues.
+local BIS_COLORS = { "ff8000", "a335ee", "0070dd", "1eff00", "ffffff" }
+local CLASS_LABEL
+local function classLabel(class)
+  if not CLASS_LABEL then
+    CLASS_LABEL = {}
+    for _, p in pairs(ns.PROFILES) do if p.class then CLASS_LABEL[p.class] = p.name:match("^(.-)%s*–") end end
+  end
+  return CLASS_LABEL[class] or class
+end
+local function BisLines(id)
+  local rows = ns.BisSpecs and ns:BisSpecs(id)
+  if not rows then return nil end
+  local out = { { "|cffffd100BiS · Pré-raid|r", GREY .. "5 sources|r" } }
+  for _, x in ipairs(rows) do
+    local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[x.class]
+    local hex = c and string.format("%02x%02x%02x", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5)) or "ffffff"
+    local who = x.spec and (x.spec .. " " .. classLabel(x.class)) or (classLabel(x.class) .. " · toutes les spés")
+    out[#out + 1] = { "|cff" .. hex .. who .. "|r", "|cff" .. BIS_COLORS[x.rank] .. (x.rank == 1 and "BiS" or (x.rank .. "e BiS")) .. "|r" }
+  end
+  return out
+end
+ns._BisLines = BisLines -- pour les tests
+local function isCompareTip(tt)
+  return tt == rawget(_G, "ShoppingTooltip1") or tt == rawget(_G, "ShoppingTooltip2")
+    or tt == rawget(_G, "ItemRefShoppingTooltip1") or tt == rawget(_G, "ItemRefShoppingTooltip2")
+end
+
 local function OnTooltipItem(tooltip)
   if not tooltip or not tooltip.AddLine then return end
   -- Guilde seulement : aucune ligne dans les infobulles
@@ -247,6 +277,15 @@ local function OnTooltipItem(tooltip)
   end
   -- Quantités sur tes personnages et dans la banque de guilde
   if ns.AddCountLines then pcall(ns.AddCountLines, ns, tooltip, id, head) end
+  -- Classes et spés pour qui l'objet est BiS
+  if ns.db and id and ns:Opt("tooltipBis") ~= false and not isCompareTip(tooltip) then
+    local okB, bl = pcall(BisLines, id)
+    if okB and bl then
+      head()
+      ns.TrAdd(tooltip, " ")
+      for _, l in ipairs(bl) do dbl(l[1], l[2]) end
+    end
+  end
 end
 
 ns._OnTooltipItem = OnTooltipItem -- pour les tests

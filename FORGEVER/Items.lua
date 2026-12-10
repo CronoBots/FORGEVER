@@ -865,6 +865,99 @@ function ns:BisReason(id, key)
   if not why then return nil end
   return sources and why or "simulation WoWSims"
 end
+
+-- Pour quelles classes et spés un objet compte parmi les cinq premiers d'avant raid, d'après le classement des sources
+-- (BisConsensus.lua, 28 spés) : { { class = "HUNTER", spec = "Précision" (nil : toutes les spés de la classe), rank = 1 }, … },
+-- ta classe d'abord puis par rang, ou nil. Rang parmi les objets que ton camp peut obtenir aujourd'hui et dont la source est
+-- connue, comme le rang affiché pour ta spé (une trouvaille du monde garde le sien sans décaler les autres) ; les deux premiers
+-- anneaux et bijoux forment la meilleure paire, ils sont tous deux BiS ; ex aequo entre les sources : même rang.
+-- Ta spé du moment, si les guides ne la traitent pas (Survie en mêlée…) : BiS d'après la simulation WoWSims.
+local BIS_DEPTH = 5
+local bisIndex -- [objet] = { spé, emplacement, spé, emplacement… }, fait au premier objet survolé
+local bisSpecN -- [classe] = nombre de spés classées
+local function bisSetup()
+  bisIndex, bisSpecN = {}, {}
+  for key, groups in pairs(ns.BIS_CONSENSUS or {}) do
+    local p = ns.PROFILES[key]
+    if p then
+      bisSpecN[p.class] = (bisSpecN[p.class] or 0) + 1
+      for g, list in pairs(groups) do
+        for _, v in ipairs(list) do
+          local t = bisIndex[v[1]]
+          if not t then t = {}; bisIndex[v[1]] = t end
+          t[#t + 1] = key; t[#t + 1] = g
+        end
+      end
+    end
+  end
+end
+-- « Précision », « Farouche (ours) » : la précision entre parenthèses seulement quand deux spés classées ont le même nom,
+-- ou pour une variante que les guides ne traitent pas
+local function bisSpecName(key)
+  local p = ns.PROFILES[key]
+  local full = p.name:match("–%s*(.+)$") or p.name
+  local base, detail = full:match("^(.-)%s*%(([^,)]*)")
+  if not base then return full end
+  local same = not ns.BIS_CONSENSUS[key]
+  for k in pairs(ns.BIS_CONSENSUS) do
+    local o = ns.PROFILES[k]
+    if k ~= key and o and o.class == p.class and (o.name:match("–%s*(.+)$") or ""):match("^(.-)%s*%(") == base then same = true end
+  end
+  return same and (base .. " (" .. detail .. ")") or base
+end
+function ns:BisSpecs(id)
+  if not (id and ns.BIS_CONSENSUS) then return nil end
+  if not bisIndex then bisSetup() end
+  local active = self:GetProfileKey()
+  local variant = not ns.BIS_CONSENSUS[active] and ns.PROFILES[active] and self:IsRankBis(id, active)
+  local at = bisIndex[id]
+  if not at and not variant then return nil end
+  local fac, today = self:PlayerInfo().faction or 0, ns.ContentToday()
+  local sig = fac .. "|" .. tostring(today) .. "|" .. tostring(active)
+  local cache = self._bisSpecs
+  if not cache or cache.sig ~= sig then cache = { sig = sig }; self._bisSpecs = cache end
+  if cache[id] ~= nil then return cache[id] or nil end
+  local function open(item, sourced)
+    local d = ns.DBItem(item)
+    return d and not (sourced and d.src == "") and (d.fac == 0 or fac == 0 or d.fac == fac) and self:IsOpen(d, today)
+  end
+  local ranks = {} -- [spé] = rang
+  if at and open(id) then
+    for i = 1, #at, 2 do
+      local key, g = at[i], at[i + 1]
+      local list, mine = ns.BIS_CONSENSUS[key][g], nil
+      for _, v in ipairs(list) do if v[1] == id then mine = v[5] end end
+      local r = 1
+      for _, v in ipairs(list) do if v[5] < mine and open(v[1], true) then r = r + 1 end end
+      if PAIRED[g] and r == 2 then r = 1 end
+      if r <= BIS_DEPTH and (not ranks[key] or r < ranks[key]) then ranks[key] = r end
+    end
+  end
+  -- Une classe dont toutes les spés ont l'objet au même rang : une seule ligne
+  local n, same = {}, {}
+  for key, r in pairs(ranks) do
+    local c = ns.PROFILES[key].class
+    n[c] = (n[c] or 0) + 1
+    if same[c] == nil then same[c] = r elseif same[c] ~= r then same[c] = false end
+  end
+  local out, done = {}, {}
+  for key, r in pairs(ranks) do
+    local c = ns.PROFILES[key].class
+    if same[c] and n[c] > 1 and n[c] == bisSpecN[c] then
+      if not done[c] then done[c] = true; out[#out + 1] = { class = c, rank = r } end
+    else out[#out + 1] = { class = c, spec = bisSpecName(key), rank = r } end
+  end
+  if variant then out[#out + 1] = { class = ns.PROFILES[active].class, spec = bisSpecName(active), rank = 1 } end
+  local mineC = self:PlayerInfo().class
+  table.sort(out, function(a, b)
+    if (a.class == mineC) ~= (b.class == mineC) then return a.class == mineC end
+    if a.rank ~= b.rank then return a.rank < b.rank end
+    if a.class ~= b.class then return a.class < b.class end
+    return (a.spec or "") < (b.spec or "")
+  end)
+  cache[id] = #out > 0 and out or false
+  return cache[id] or nil
+end
 function ns:SlotRank(link, key)
   key = key or self:GetProfileKey()
   local g, entry = groupEntry(self, link, key)
