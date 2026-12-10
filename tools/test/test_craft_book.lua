@@ -117,9 +117,41 @@ check("métier : nombre de membres à droite du nom", navOf("Enchantement") and 
 check("métier que personne n'a : pas de nombre", navOf("Couture") and not shown(navOf("Couture").count))
 local function rowOf(spell) for _, r in ipairs(rows()) do if r.x.e and r.x.e.spell == spell then return r end end end
 check("ligne : l'effet sous le nom", rowOf(BRACER) and txt(rowOf(BRACER).sub):find("+9 Agilité", 1, true) ~= nil, rowOf(BRACER) and txt(rowOf(BRACER).sub))
+-- À droite de la ligne, en toutes lettres (10/12/2026 : « à quoi sert le drapeau vert ? ») : qui sait la faire
+do
+  local r = rowOf(BRACER)
+  local col
+  r.who.SetTextColor = function(_, a, b, c) col = { a, b, c } end
+  ns:ShowHub("guild")
+  check("ligne : « 2 artisans », en vert quand l'un est en ligne", txt(r.who) == "2 artisans" and col[2] > col[1] and col[2] > col[3], txt(r.who))
+  check("infobulle : leurs noms, ceux en ligne d'abord", ns._RecipeWhoLine(r.x):find("Orizine|r, Akkaross", 1, true) ~= nil, ns._RecipeWhoLine(r.x))
+  local roster = { ["Akkaross-Hurlesang"] = { online = false } }
+  local t, now = ns._RecipeWhoText({ mine = false, names = { "Akkaross-Hurlesang" } }, roster)
+  check("un seul artisan, hors ligne : en gris", t == "1 artisan" and not now, t)
+  t, now = ns._RecipeWhoText({ mine = true, names = { ns.GuildMe(), "Akkaross-Hurlesang" } }, roster)
+  check("toi et un autre : « Toi + 1 »", t == "Toi + 1" and now == true, t)
+  t = ns._RecipeWhoText({ mine = false, names = {} }, roster)
+  check("personne : rien", t == "" and ns._RecipeWhoLine({ mine = false, names = {} }) == nil, t)
+end
 ns:_ShowRecipe(BRACER)
 local d = v.right
 check("détail : la recette choisie", d.e == e)
+do
+  local t = {}
+  for _, l in ipairs(d.lines) do if shown(l) then t[#t + 1] = txt(l.k or l.label) .. " " .. txt(l.v or l.text or l.value) end end
+  t = table.concat(t, " ; ")
+  local x300
+  for _, x in ipairs(ns:RecipeBook(333)) do if x.gr > 0 and x.gr <= x.skill and ns:RecipeOpen(x.r) then x300 = x break end end
+  if x300 then
+    ns:_ShowRecipe(x300.spell)
+    local u = {}
+    for _, l in ipairs(v.right.lines) do if shown(l) then u[#u + 1] = txt(l.k or l.label) .. txt(l.v or l.text or l.value) end end
+    u = table.concat(u, " ; ")
+    check("recette sans point à gagner : la fiche le dit", u:find("ne fait gagner aucun point", 1, true) and not u:find("jaune à", 1, true), u)
+    ns:_ShowRecipe(BRACER)
+  end
+  check("fiche : compétence demandée, puis progression en clair", t:find(e.skill .. " pour l'apprendre", 1, true) and t:find("jaune à " .. e.y, 1, true) and t:find("grise à " .. e.gr, 1, true), t)
+end
 local comp = {}
 for _, r in ipairs(d.compRows) do if shown(r) then comp[#comp + 1] = r.id .. " " .. txt(r.num) end end
 check("détail : un cadre par composant, « possédé / demandé »", #comp == #e.reag / 2 and comp[1]:find("/ " .. e.reag[2], 1, true) ~= nil, table.concat(comp, " ; "))
@@ -141,21 +173,30 @@ for _, m in ipairs(d.members) do if shown(m) and shown(m.say) then m.say._script
 check("chuchoter : fenêtre de discussion ouverte sur le bon joueur, rien d'envoyé", TELL == "Orizine" and INS and SAID == 0, tostring(TELL) .. " " .. tostring(INS))
 
 -- Recherche : effet, composant, et tous les métiers quand rien ne correspond dans celui affiché
-hub.query = "agilite brassard"
+hub.cbQuery = "agilite brassard"
 ns:ShowHub("guild")
 check("recherche par effet et nom, sans accents", #rows() == 0 or rowOf(BRACER) ~= nil)
-hub.query = "agilite"
+hub.cbQuery = "agilite"
 ns:ShowHub("guild")
 check("recherche « agilite »", rowOf(BRACER) ~= nil, #rows())
+check("le titre dit combien de recettes", txt(hub.pageSub):find("recettes? pour « agilite »") ~= nil, txt(hub.pageSub))
+do
+  local n, sum = nil, 0
+  for _, b in ipairs(v.nav) do if shown(b) and shown(b.count) then if txt(b.name) == "Tous" then n = tonumber(txt(b.num)) else sum = sum + (tonumber(txt(b.num)) or 0) end end end
+  check("à gauche : le nombre de recettes trouvées par métier, la somme est juste", n and n > 1 and sum == n, tostring(n) .. " " .. sum)
+  check("la recherche de l'en-tête reste vide", (hub.query or "") == "" and hub.searchBox:GetText() == "", hub.searchBox:GetText())
+  navOf("Enchantement")._scripts.OnClick(navOf("Enchantement"))
+  check("d'un métier à l'autre : la recherche reste", hub.cbQuery == "agilite" and rowOf(BRACER) ~= nil, tostring(hub.cbQuery))
+end
 ns.CraftItemName = function(id) return id == e.reag[1] and "Essence du test" or ("objet n° " .. id) end
 for _, x in ipairs(ns:RecipeBook(333)) do x.hay = nil end
-hub.query = "essence du test"
+hub.cbQuery = "essence du test"
 ns:ShowHub("guild")
 check("recherche par composant", rowOf(BRACER) ~= nil, #rows())
-hub.query = "zzzz"
+hub.cbQuery = "zzzz"
 ns:ShowHub("guild")
 check("rien trouvé : le texte le dit", #rows() == 0 and txt(v.none):find("zzzz", 1, true) ~= nil and not shown(v.right), txt(v.none))
-hub.query = nil
+hub.cbQuery = nil
 
 -- Page « Mon personnage » (son propre cadre : la page de la guilde est plus large)
 ns:ShowHub("profs")

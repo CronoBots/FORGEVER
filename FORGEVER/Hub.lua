@@ -1859,6 +1859,7 @@ function ns.NewModelScene(parent, onClick, onDouble)
   local okS, ms = pcall(CreateFrame, "ModelScene", nil, parent, "ModelSceneMixinTemplate")
   if not okS or type(ms) ~= "table" then return nil end
   ms.normalIntensity, ms.highlightIntensity = 0.75, 1.2
+  ms.fov0 = false -- angle d'origine de la caméra (ns.WidenScene)
   pcall(ms.HookScript, ms, "OnMouseDown", function() ms.downX = GetCursorPosition and GetCursorPosition() or 0 end)
   pcall(ms.HookScript, ms, "OnMouseUp", function()
     local x = GetCursorPosition and GetCursorPosition() or 0
@@ -1876,6 +1877,21 @@ function ns.NoSceneZoom(ms)
   if not ms then return end
   ms.OnMouseWheel = function() end
   pcall(ms.EnableMouseWheel, ms, false)
+end
+-- Scène élargie sans changer la taille de ce qu'elle montre : la caméra voit k fois plus large (son angle) et le cadre est
+-- k fois plus grand. Les épaulières et les armes ne sont plus coupées au bord du cadre. Renvoie k, ou 1 si le jeu ne
+-- sait pas changer l'angle de la caméra.
+function ns.WidenScene(ms, k)
+  if not (ms and ms.GetCameraFieldOfView and ms.SetCameraFieldOfView) then return 1 end
+  if not ms.fov0 then
+    local ok, fov = pcall(ms.GetCameraFieldOfView, ms)
+    if not (ok and ns.isNum(fov) and fov > 0.01 and fov < 2.5) then return 1 end
+    ms.fov0 = fov
+  end
+  local want = 2 * math.atan(k * math.tan(ms.fov0 / 2))
+  pcall(ms.SetCameraFieldOfView, ms, want)
+  local ok, now = pcall(ms.GetCameraFieldOfView, ms)
+  return ok and ns.isNum(now) and math.abs(now - want) < 0.01 and k or 1
 end
 -- Familier dans une scène, comme la fenêtre de l'écurie de Forever (StablePetModelSceneMixin:UpdatePetModel,
 -- Blizzard_StableUI) : scène du familier (718 par défaut), son personnage « pet », dessiné par son numéro
@@ -1895,8 +1911,9 @@ function ns.SetScenePet(ms, unit, displayID, sceneID)
   return actor
 end
 -- Personnage de la scène : unit dessinée telle qu'elle est (raceID : ton personnage dans cette race), au cadrage de
--- la cabine d'essayage pour sa race et son sexe ; onLoaded(actor) quand le jeu a fini de le charger
-function ns.SetSceneActor(ms, unit, file, sex, raceID, onLoaded)
+-- la cabine d'essayage pour sa race et son sexe ; onLoaded(actor) quand le jeu a fini de le charger. bare : silhouette
+-- sans l'équipement de unit (autoDress à faux) ; sinon le jeu le lui remet de lui-même, armes comprises.
+function ns.SetSceneActor(ms, unit, file, sex, raceID, onLoaded, bare)
   if not ms then return nil end
   pcall(ms.ClearScene, ms); pcall(ms.ReleaseAllActors, ms)
   if not pcall(ms.TransitionToModelSceneID, ms, MODEL_SCENE, CAMERA_TRANSITION_TYPE_IMMEDIATE, CAMERA_MODIFICATION_TYPE_DISCARD, true) then return nil end
@@ -1905,7 +1922,7 @@ function ns.SetSceneActor(ms, unit, file, sex, raceID, onLoaded)
   if onLoaded and actor.SetOnModelLoadedCallback then
     pcall(actor.SetOnModelLoadedCallback, actor, function() onLoaded(actor) end)
   end
-  local okM, res = pcall(actor.SetModelByUnit, actor, unit, false, true, false, true, false, raceID)
+  local okM, res = pcall(actor.SetModelByUnit, actor, unit, false, not bare, false, true, false, raceID)
   if not okM or res == false then return nil end
   return actor
 end
@@ -3668,7 +3685,7 @@ function ns:ShowHub(page)
     local t = page:sub(3)
     local v = ns._GUILD_VIEWS[t]
     if v then hub[v[2]] = v[3]; t = v[1] end
-    hub.gtab, hub.query, hub.gMember, hub.gRecipes, hub.find = t, nil, false, false, false
+    hub.gtab, hub.query, hub.cbQuery, hub.gMember, hub.gRecipes, hub.find = t, nil, false, false, false, false
     if ns._FindHide then ns._FindHide() end
     page = "guild"
   end
@@ -3922,7 +3939,7 @@ function ns:RefreshHubItems()
   end
   if ns.RefreshCraftBook then ns:RefreshCraftBook() end
   -- Recherche d'une recette : le nom manquant d'un objet de la guilde est arrivé, la liste est refaite
-  if hub.page == "guild" and hub.gtab == "crafts" and (hub.query or "") ~= "" and C_Item and C_Item.IsItemDataCachedByID then
+  if hub.page == "guild" and hub.gtab == "crafts" and (hub.cbQuery or hub.query or "") ~= "" and C_Item and C_Item.IsItemDataCachedByID then
     for _, id in ipairs(ns._craftersMissing or {}) do
       local ok, v = pcall(C_Item.IsItemDataCachedByID, id)
       if ok and v then ns:RefreshHubSoon("guild") break end

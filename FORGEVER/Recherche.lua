@@ -274,9 +274,13 @@ end
 -- La page affichée filtre-t-elle son contenu avec la recherche ? Les sortes qu'elle couvre, ou nil
 ---------------------------------------------------------------------------
 local OWN = { settings = { setting = true }, lookup = { item = true }, bags = {} }
-local OWN_GUILD = { crafts = { recipe = true }, bank = {}, members = { member = true }, gear = { member = true } }
+local OWN_GUILD = { bank = {}, members = { member = true }, gear = { member = true } }
 function ns._FindOwn()
-  if hub.page == "guild" then return OWN_GUILD[hub.gtab or ""] end
+  if hub.page == "guild" then
+    -- (les recettes ont leur propre recherche ; les artisans se cherchent dans l'en-tête)
+    if hub.gtab == "crafts" then return (hub.gCraftView == "who" or hub.gRecipes) and { recipe = true } or nil end
+    return OWN_GUILD[hub.gtab or ""]
+  end
   if hub.page == "instances" then return not hub.instSel and { instance = true } or nil end
   return OWN[hub.page]
 end

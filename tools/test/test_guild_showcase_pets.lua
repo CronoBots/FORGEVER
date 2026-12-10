@@ -112,7 +112,14 @@ check("guerrier : pas de familier", tauri and not tauri.pet._shown)
 local zyra = cellOf("Zyra-Hurlesang")
 check("démoniste : son diablotin d'après son apparence (4449)", zyra and zyra.pet._shown and zyra.petActor and zyra.petActor.display == 4449)
 check("un familier élargit la place de son maître", zyra and rawget(zyra, "_w") >= (zyra.textW + 8) * 1.4)
-check("familier devant son maître (au-dessus de sa scène)", zyra and zyra.pet:GetFrameLevel() > zyra.ms:GetFrameLevel())
+-- Demandé le 10/12/2026 : « agrandis aussi les familiers, derrière leur maître »
+check("familier derrière tous les personnages", (function()
+  for _, a in ipairs(sc.cells) do for _, b in ipairs(sc.cells) do if a.pet:GetFrameLevel() >= b.ms:GetFrameLevel() then return false end end end
+  return true
+end)())
+check("familier plus grand : sa scène plus large que la place de son maître", zyra and rawget(zyra.pet, "_w") >= zyra.msW * 1.4)
+check("familier à demi caché par son maître, la tête dehors", zyra and (zyra.pet._lastPoint[4] - (zyra.textW + 8) / 2) > zyra.msW * 0.4
+  and (zyra.pet._lastPoint[4] - (zyra.textW + 8) / 2) < zyra.msW * 0.75)
 local lines = {}
 local addLine = GameTooltip.AddLine
 GameTooltip.AddLine = function(self, t, ...) lines[#lines + 1] = t; return addLine(self, t, ...) end
@@ -132,6 +139,35 @@ local pages = ns._ShowcasePages()
 local total = 0
 for _, pg in ipairs(pages) do total = total + #pg end
 check("10 connectés : plusieurs pages d'une rangée, personne d'oublié", #pages >= 2 and total == 10 and #pages[1] <= 7)
+
+-- Personne sur son voisin : chacun a une place au moins aussi large que son personnage, et la rangée tient dans le cadre
+do
+  local bad = 0
+  for i, pg in ipairs(pages) do
+    WFOHubFrame.gShowPage = i; ns:ShowHub("guild")
+    local right = 0
+    for _, c in ipairs(sc.cells) do
+      if c.who and c._shown then
+        if c._lastPoint[4] < right then bad = bad + 1 end
+        if c.mode ~= "portrait" and c.textW + 8 < c.msW then bad = bad + 1 end
+        right = c._lastPoint[4] + rawget(c, "_w")
+      end
+    end
+    if right > 1196 or #pg > 7 then bad = bad + 1 end
+  end
+  check("chacun sa place : aucun personnage sur son voisin", bad == 0)
+end
+-- Scène élargie : la caméra voit plus large, le personnage garde sa taille (angle et cadre grandis ensemble)
+do
+  local ms = { fov0 = false, fov = 0.6 }
+  ms.GetCameraFieldOfView = function(m) return m.fov end
+  ms.SetCameraFieldOfView = function(m, v) m.fov = v end
+  local k = ns.WidenScene(ms, 1.7)
+  ns.WidenScene(ms, 1.7)
+  check("caméra élargie d'après son angle d'origine, jamais deux fois", k == 1.7 and math.abs(math.tan(ms.fov / 2) - 1.7 * math.tan(0.3)) < 1e-6)
+  check("jeu qui ne sait pas le faire : cadre d'origine", ns.WidenScene({ fov0 = false }, 1.7) == 1
+    and ns.WidenScene({ fov0 = false, GetCameraFieldOfView = function() return 0.6 end, SetCameraFieldOfView = function() end }, 1.7) == 1)
+end
 
 -- 5. Familier renvoyé : le dernier connu reste montré ; démoniste : apparence lue sur un modèle invisible
 PET = nil

@@ -56,7 +56,7 @@ for _, p in ipairs({ { "g:crafts", "Guilde › Recettes" }, { "profs", "Mon pers
   ns:ShowHub(hub.page)
   check(p[2] .. " : page redessinée pendant la frappe, rien de perdu", FOCUS == v.search and v.search:GetText() == "agil", v.search:GetText())
   RunTimers()
-  check(p[2] .. " : puis la recherche part", (hub.side == "guild" and hub.query or hub.cbQuery) == "agil")
+  check(p[2] .. " : puis la recherche part", hub.cbQuery == "agil" and (hub.query or "") == "")
   -- En quittant la page, le cadre et le clavier s'en vont
   ns:ShowHub(hub.side == "guild" and "g:overview" or "home"); RunTimers()
   check(p[2] .. " : cadre caché et clavier rendu en changeant de page", not v:IsShown() and FOCUS == false)

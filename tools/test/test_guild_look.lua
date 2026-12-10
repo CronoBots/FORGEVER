@@ -7,7 +7,7 @@ PLAYER = { class = "WARRIOR", level = 60, faction = "Horde", name = "Drakotan" }
 CLOCK = 1000
 function GetTime() return CLOCK end
 local fails = 0
-local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 
 -- Ton apparence : tête 5001, torse 6002 (transmogrifiés), arme 7003 avec l'illusion 4010 (arme seule : -1)
 local WORN = {}
@@ -24,10 +24,11 @@ MockFrame.CreateActor = function() return looker end
 -- Aperçu chez toi : ce que reçoit le personnage de la scène
 local function sceneActor()
   local a = { applied = {}, tried = {} }
-  a.SetModelByUnit = function() return true end
+  a.SetModelByUnit = function(me, ...) me.model = { ... }; return true end
+  a.GetItemTransmogInfo = function(me, slot) local x = me.applied[slot]; return x and x.info or { appearanceID = 0 } end
   a.Undress = function(me) me.applied, me.tried, me.emptied = {}, {}, {} end
   a.UndressSlot = function(me, slot) me.emptied[slot] = true end
-  a.TryOn = function(me, link) me.tried[#me.tried + 1] = link; return 0 end
+  a.TryOn = function(me, link, hand) me.tried[#me.tried + 1] = link .. (hand and (" " .. hand) or ""); return 0 end
   a.SetItemTransmogInfo = function(me, info, slot, ignoreChild) me.applied[slot] = { info = info, ignoreChild = ignoreChild }; return 0 end
   a.SetOnModelLoadedCallback = function() end
   return a
@@ -123,13 +124,25 @@ check("aperçu : tenue remise par apparence (tête, torse), pas ses objets", ayl
   and #tried == 0)
 check("sans tabard ni chemise : emplacements vidés (apparence portée)", ayla.actor.emptied[19] and ayla.actor.emptied[4]
   and not ayla.actor.emptied[1] and not ayla.actor.emptied[5])
-check("armes pas montrées dans la vitrine (rangées dans le dos, elles dépassaient des têtes)", applied[16] == nil
-  and ayla.actor.emptied[16] and ayla.actor.emptied[17] and ayla.actor.emptied[18] and applied[1].ignoreChild == true)
+check("son arme à elle, seule dans sa main principale ; seconde main et arme à distance vides", applied[16]
+  and applied[16].info.appearanceID == 9016 and applied[16].info.secondaryAppearanceID == -1 and not ayla.actor.emptied[16]
+  and ayla.actor.emptied[17] and ayla.actor.emptied[18] and applied[1].ignoreChild == true)
+check("silhouette nue au départ : le jeu ne lui remet pas ton équipement (autoDress à faux)", ayla.actor.model[1] == "player"
+  and ayla.actor.model[3] == false)
+local self = cellOf(ns.GuildMe())
+check("toi : tel que le jeu te dessine, armes comprises", self.actor.model[3] == true and next(self.actor.applied) == nil
+  and not (self.actor.emptied and self.actor.emptied[16]))
+-- Ton arme (7003) revenue dans ses mains : remplacée par la sienne
+ayla = cellOf("Ayla-Hurlesang")
+ayla.actor.applied[16] = { info = { appearanceID = 7003 } }
+RunTimers()
+check("ton arme dans ses mains : la sienne est remise", ayla.actor.applied[16].info.appearanceID == 9016, ayla.actor.applied[16].info.appearanceID)
 local bors = cellOf("Bors-Hurlesang")
 applied, tried = bors.actor.applied, bors.actor.tried
 check("sans tabard ni chemise : les tiens ne restent pas sur ta silhouette (objets équipés)", bors.actor.emptied[19] and bors.actor.emptied[4]
-  and not bors.actor.emptied[1] and bors.actor.emptied[16])
-check("fiche d'avant 3.9.5 : ses objets équipés, sans l'arme", bors and #tried == 2 and tried[1]:find("^item:10") ~= nil and next(applied) == nil)
+  and not bors.actor.emptied[1] and bors.actor.emptied[17])
+check("fiche d'avant 3.9.5 : ses objets équipés, son arme en main", bors and #tried == 3 and tried[1]:find("^item:10") ~= nil
+  and tried[3] == "item:1016 MAINHANDSLOT" and next(applied) == nil, table.concat(tried, " "))
 local lines = {}
 local addLine = GameTooltip.AddLine
 GameTooltip.AddLine = function(self, t, ...) lines[#lines + 1] = t; return addLine(self, t, ...) end
@@ -140,7 +153,7 @@ check("infobulle : transmogrifications comprises", table.concat(lines, " / "):fi
 ns:OnGuildMessage("WFOG", P("Ayla-Hurlesang", "Orc", gear, "9101,,,,9005"), "GUILD", "Ayla-Hurlesang")
 ayla = cellOf("Ayla-Hurlesang")
 applied = ayla.actor.applied
-check("nouvelle apparence reçue : aperçu rhabillé", applied[1] and applied[1].info.appearanceID == 9101 and applied[16] == nil)
+check("nouvelle apparence reçue : aperçu rhabillé", applied[1] and applied[1].info.appearanceID == 9101 and applied[16] == nil and ayla.actor.emptied[16])
 
 -- 4. Lecture pure
 local L = ns.ParseLook("12,,3.40,,5.0.77")

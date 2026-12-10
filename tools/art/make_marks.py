@@ -1,4 +1,4 @@
-"""Petites marques blanches de la page Métiers (coche, drapeau, étoile), teintées par l'addon : FORGEVER/Media/mark_*.tga, 32 × 32.
+"""Petites marques blanches de la page Métiers (coche, étoile), teintées par l'addon : FORGEVER/Media/mark_*.tga, 32 × 32.
 
 Dessinées ici (formes simples, 8 × 8 échantillons par pixel) : aucune image extérieure.
 Usage : python tools/art/make_marks.py
@@ -31,8 +31,6 @@ def star(cx, cy, r, k=0.42):
 SHAPES = {
     # coche : un trait épais en deux segments
     "check": [[(4, 17), (8, 13), (13, 18), (24, 6), (28, 10), (13, 26)]],
-    # drapeau : hampe et voile fendue
-    "flag": [[(5, 3), (8.5, 3), (8.5, 29), (5, 29)], [(8.5, 4), (28, 4), (22.5, 10.5), (28, 17), (8.5, 17)]],
     "star": [star(16, 17, 14.5)],
 }
 
