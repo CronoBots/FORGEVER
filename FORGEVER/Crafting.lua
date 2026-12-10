@@ -355,7 +355,7 @@ end
 function ns:ScanReagentPrices()
   if busy then return end
   if not self:IsAHOpen() then ns.Print("Ouvre l'hôtel des ventes, puis relance « Prix des composants ».") return end
-  if self:IsScanning() then ns.Print("Attends la fin du scan en cours.") return end
+  if self:IsScanning() then ns.Print("Attends la fin de la lecture en cours.") return end
   local AH = C_AuctionHouse
   if not (AH and AH.SendSearchQuery and AH.MakeItemKey) then ns.Print("Ce client n'expose pas l'hôtel des ventes aux addons.") return end
   wipe(queue)

@@ -315,15 +315,15 @@ PAGE_FUNCS.ah = function()
   local budget = (ns.db.ahBudget or 0) * 10000
   local byValue = ns.db.ahSort == "value"
   hub.pageTitle:SetText("Hôtel des ventes")
-  local scanTxt = ns:IsScanning() and (ns.ahStatus or "Scan en cours…")
-    or ((t and t > 0) and ("Dernier scan : " .. date("%d/%m à %H:%M", t)) or "Pas encore de scan")
+  local scanTxt = ns:IsScanning() and (ns.ahStatus or "Lecture en cours…")
+    or ((t and t > 0) and ("Prix lus le " .. date("%d/%m à %H:%M", t)) or "Prix pas encore lus")
   -- Prix lus par la guilde (GuildAH.lua)
   local gcount, gtime, gwho = 0, 0, nil
   if ns.AHGuildInfo then gcount, gtime, gwho = ns:AHGuildInfo() end
   if gcount > 0 and not ns:IsScanning() then
     scanTxt = scanTxt .. string.format(" · Guilde : %d prix, dernier lu par %s le %s", gcount, ns.ShortName(gwho or "?"), date("%d/%m à %H:%M", gtime))
   end
-  hub.pageSub:SetText(scanTxt .. (ns:IsAHOpen() and (ns:IsScanning() and "" or " · HV ouvert : clique sur « Scanner » pour actualiser.")
+  hub.pageSub:SetText(scanTxt .. (ns:IsAHOpen() and (ns:IsScanning() and "" or " · Hôtel des ventes ouvert : clique sur « Lire les prix ».")
     or " · Ouvre l'hôtel des ventes pour actualiser les prix."))
   clearToolbar()
   -- Deux vues : ce qu'il faut acheter (améliorations) / ce qu'il faut vendre (tes sacs, revente)
@@ -355,7 +355,7 @@ PAGE_FUNCS.ah = function()
     end)
   end
   local scan = ns:IsScanning() or (ns.IsReagentScanning and ns:IsReagentScanning())
-  toolButton(n + 1, scan and "Scan en cours…" or "Scanner", 90, function() ns:ScanAH() end):SetUsable(ns:IsAHOpen() and not scan)
+  toolButton(n + 1, scan and "Lecture…" or "Lire les prix", 110, function() ns:ScanAH() end):SetUsable(ns:IsAHOpen() and not scan)
   local M = ns.MoneyText
   local resale, cheaper, bags = ns:PriceCompareList()
   -- Chiffres clés
@@ -367,7 +367,7 @@ PAGE_FUNCS.ah = function()
     { tostring(#ups), "Améliorations en vente", "Interface\\Icons\\Spell_ChargePositive" },
     { bestUp > 0 and string.format("+%.0f %%", bestUp) or "—", "Meilleur gain en vente", "Interface\\Icons\\INV_Misc_Trophy_03" },
     { sellN > 0 and M(math.floor(sellGain + 0.5)) or "—", sellN .. " objet" .. (sellN > 1 and "s" or "") .. " à vendre à l'HV", "Interface\\Icons\\INV_Misc_Coin_02" },
-    { tostring(deals), "Bonnes affaires", "Interface\\Icons\\INV_Misc_Coin_01" },
+    { tostring(deals), "À bon prix", "Interface\\Icons\\INV_Misc_Coin_01" },
   })
   placeList(LIST_TOP - 88)
   if hub.ahVendor then
@@ -397,7 +397,7 @@ PAGE_FUNCS.ah = function()
       for i, c in ipairs(cheaper) do if i <= 60 then vl[#vl + 1] = vrow(c, "−" .. M(math.floor(c.save + 0.5)), "par unité", { 0.3, 1, 0.4 }) end end
     end
     hub.pageSub:SetText(scanTxt .. " · Prix de l'HV par unité ; gains calculés après la commission de 5 %.")
-    showRows(vl, "Pas encore de prix à comparer : scanne l'HV, et passe chez des marchands (leurs prix sont notés).")
+    showRows(vl, "Pas encore de prix à comparer : lis les prix à l'hôtel des ventes, et passe chez des marchands (leurs prix sont notés).")
     return
   end
   local function row(x, prefix)
@@ -405,7 +405,7 @@ PAGE_FUNCS.ah = function()
     local perGold = x.price and x.price > 0 and (x.gain / (x.price / 10000)) or nil
     return { id = x.id, link = x.link, sub = (prefix or "") .. (wish and "|cffffd100Liste de souhaits|r · " or "")
         .. (x.deal and string.format("|cff00ff00Bonne affaire −%.0f %%|r · ", x.deal) or "") .. ns.MoneyText(x.price)
-        .. (x.avg and (" (moy. " .. ns.MoneyText(x.avg) .. ")") or "")
+        .. (x.avg and (" (d'habitude " .. ns.MoneyText(x.avg) .. ")") or "")
         .. ((x.count or 1) > 1 and (" · " .. x.count .. " en vente") or "")
         .. (x.guild and (" · prix lu par " .. ns.ShortName(x.guild)) or "") .. " · vs " .. (x.where or ""),
       right = string.format("+%.1f", x.gain), rightColor = { 0.12, 1, 0.2 },
@@ -453,7 +453,7 @@ PAGE_FUNCS.ah = function()
     if i > 200 then break end
     list[#list + 1] = row(x)
   end
-  showRows(list, (t and t > 0) and "Aucune amélioration en vente au dernier scan." or "Pas encore de scan. Ouvre l'hôtel des ventes puis clique sur « Scanner ».")
+  showRows(list, (t and t > 0) and "Aucune amélioration en vente à la dernière lecture." or "Ouvre l'hôtel des ventes, puis clique sur « Lire les prix ».")
 end
 
 PAGE_FUNCS.wish = function()
@@ -512,7 +512,7 @@ local function PAGE_CRAFT_COSTS(cur)
   local fold = ns.Fold or string.lower
   local open = ns:IsAHOpen()
   local scanning = ns.IsReagentScanning and ns:IsReagentScanning()
-  local b = toolButton(1, scanning and "Scan en cours…" or "Prix des composants (HV)", 150, function() ns:ScanReagentPrices() end)
+  local b = toolButton(1, scanning and "Lecture…" or "Prix des composants (HV)", 150, function() ns:ScanReagentPrices() end)
   if b.SetUsable then b:SetUsable(open and not scanning) end
   local recipes = {}
   for key, r in pairs(ns:CraftDB()) do
@@ -536,7 +536,7 @@ local function PAGE_CRAFT_COSTS(cur)
       sub = string.format("%d recettes au prix complet, %d avec un composant sans prix. Clic sur une recette : détail de chaque composant.", priced, unknown),
       tipLines = { "Coût de revient : somme des composants au prix le plus bas connu (marchand, hôtel des ventes, ou fabrication par un de tes personnages qui connaît la recette du composant).",
         "Marge : prix le plus bas de l'objet à l'hôtel des ventes, moins la commission de 5 %, moins le coût de revient.",
-        "Prix des marchands : notés à chaque visite. Prix de l'hôtel des ventes : scan de l'addon et « Prix des composants », gardés 7 jours (sinon Auctionator).",
+        "Prix des marchands : notés à chaque visite. Prix de l'hôtel des ventes : les plus récents, lus par toi ou par ta guilde.",
         "Les composants que tu possèdes déjà sont signalés : les utiliser ne coûte rien de plus, mais ils ont une valeur de revente." } }
   end
   -- Image de la recette : objet créé, ou sort d'un enchantement (clé « s… »)

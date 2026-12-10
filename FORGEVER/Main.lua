@@ -417,7 +417,7 @@ end
 ---------------------------------------------------------------------------
 local HELP = {
   "|cffffd100/wfo|r : ouvrir / fermer la fenêtre (accueil, équipement, améliorations, hôtel des ventes…)",
-  "|cffffd100/wfo hv|r : hôtel des ventes (scan s'il est ouvert)",
+  "|cffffd100/wfo hv|r : hôtel des ventes",
   "|cffffd100/wfo souhaits|r : liste de souhaits",
   "|cffffd100/wfo guilde|r : espace guilde (membres, dispos, sorties, métiers, accès)",
   "|cffffd100/wfo sortie MC samedi 21h note|r : créer une sortie (officiers)",
@@ -649,7 +649,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   if cmd == "" then
     ns:ToggleHub()
   elseif cmd == "hv" or cmd == "ah" then
-    ns:ShowHub("ah") -- le scan ne part que sur le bouton « Scanner »
+    ns:ShowHub("ah") -- le scan ne part que sur le bouton « Lire les prix »
   elseif cmd == "guilde" or cmd == "guild" then
     ns:ShowHub("guild")
   elseif cmd == "bienvenue" or cmd == "choix" then

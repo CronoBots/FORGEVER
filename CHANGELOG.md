@@ -8,10 +8,12 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 
 ### Nouveautés
 - **Métiers refaits.** Chaque recette dit ce qu'elle fait, ses composants, où l'obtenir et qui sait la faire dans ta guilde. Cherche « agilité » et toutes les recettes qui en donnent s'affichent. <!-- jeu: Métiers refaits | Chaque recette : son effet, ses composants, où l'obtenir et qui sait la faire. | Trade_BlackSmithing -->
+- **Hôtel des ventes refait.** Dans l'onglet FORGEVER, vends tes sacs au bon prix, achète, suis tes enchères et garde tes listes d'achats. <!-- jeu: Hôtel des ventes refait | Vendre au bon prix, acheter, et voir les bonnes affaires du moment. | INV_Misc_Coin_02 -->
+- **Bonnes affaires.** Clique sur « Lire les prix » : les objets vendus moins cher que chez le marchand, ou bien en dessous de leur prix habituel, s'affichent avec ton gain.
 - **Liste de courses.** Ajoute plusieurs fabrications : les composants s'additionnent et un petit suivi à l'écran montre ce qui te manque.
 - **Quêtes des donjons.** La fiche d'un donjon montre les quêtes à prendre avant d'y aller, où est le donneur et ce que tu y gagnes, avec un repère sur la carte. <!-- jeu: Quêtes des donjons | Les quêtes à prendre avant d'entrer, le donneur et un repère sur la carte. | INV_Misc_Note_01 -->
 - **Raids de la semaine.** Les raids déjà faits et ceux encore libres, pour chacun de tes personnages. La guilde voit aussi qui est encore libre. <!-- jeu: Raids de la semaine | Ce qui est fait, ce qui est encore libre, pour tous tes personnages. | INV_Misc_Key_10 -->
-- **Un équipement par spé.** Enregistre ta tenue de chaque spé et remets-la d'un clic ; l'addon la propose quand tu changes de spé. <!-- jeu: Un équipement par spé | Enregistré une fois, remis d'un clic quand tu changes de spé. | INV_Chest_Plate06 -->
+- **Un équipement par spé.** Enregistre ta tenue de chaque spé et remets-la d'un clic ; l'addon la propose quand tu changes de spé.
 - **Aides de jeu.** Ramassage rapide, objets gris vendus, réparation, réapprovisionnement, rappel de buffs, barre d'infos, discussion à copier… Garde celles qui te servent dans les Réglages. <!-- jeu: Aides de jeu | Butin rapide, vente, réparation, rappel de buffs, barre d'infos : à toi de choisir. | INV_Misc_EngGizmos_30 -->
 - **Carte du monde complétée.** Entrées des donjons, maîtres de vol, bateaux et zeppelins avec leur prochain départ, et le temps de chaque vol.
 - **Une seule recherche.** Tape un mot en haut de la fenêtre : une page, un boss, un objet, une recette, une quête ou un membre. <!-- jeu: Une seule recherche | Page, boss, objet, recette, quête ou membre : tout se trouve en haut de la fenêtre. | INV_Misc_Spyglass_02 -->
@@ -20,7 +22,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 ### Améliorations
 - **Menu plus simple.** Une seule rangée de boutons sous la bannière, des deux côtés, et une fenêtre plus grande.
 - **Réglages réunis.** Tout est sur une page, rangé par sujet, avec une recherche.
-- **La vitrine devient « Aperçu ».** Toute la guilde connectée tient sur une seule page, toi en premier. Chacun tient ses propres armes, et les familiers sont plus grands, derrière leur maître.
+- **La vitrine devient « Aperçu ».** Toute la guilde connectée tient sur une seule page, toi en premier. Chacun tient ses propres armes, les familiers sont plus grands, derrière leur maître, et plus rien n'est coupé.
 - **Transmogrification.** Les ensembles gris, blancs et verts sont là aussi, avec une recherche et un filtre de qualité.
 - **Chance de butin.** La fenêtre du donjon et les infobulles montrent la chance qu'un objet tombe.
 - **Temps du donjon.** Durée, expérience, or et ton meilleur temps.
@@ -31,7 +33,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 ### Corrections
 - **Armes en 3D.** Les autres membres n'apparaissent plus avec les tiennes.
 - **Conseils d'armes.** Chaque spé ne voit que les armes de son style : bouclier, deux mains ou deux armes.
-- **Prix de l'hôtel des ventes.** Une lecture interrompue ne fait plus perdre les prix déjà connus.
+- **Prix de l'hôtel des ventes.** L'infobulle montre le prix le plus récent, avec son âge, à côté de ce que donne le marchand. Une lecture interrompue ne fait plus perdre les prix déjà connus.
 - **Améliorations annoncées à tort.** Retirer une pièce ou gagner un niveau n'affiche plus « Amélioration ramassée ».
 
 ## 3.9.7

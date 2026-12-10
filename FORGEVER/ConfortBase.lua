@@ -26,8 +26,11 @@ ns.ConfortDefine("butin", "Marchands", {
     more = { { key = "restockList", kind = "action", button = "Liste…", run = function() ns:ShowConfortList("restock") end } } },
 })
 ns.ConfortDefine("butin", "Hôtel des ventes", {
-  { key = "ahTab", opt = "ahTab", label = "Onglet dans l'hôtel des ventes", desc = "L'onglet « FORGEVER » sous la fenêtre du jeu, pour mettre tes prix à jour." },
-  { key = "ahSource", label = "Prix utilisés par FORGEVER", desc = "Automatique : les tiens et ceux de la guilde, sinon ceux d'Auctionator ou de TradeSkillMaster s'il est installé.", kind = "choice", def = "auto", ofa = "ahSource",
+  { key = "ahTab", opt = "ahTab", label = "Onglet dans l'hôtel des ventes", desc = "L'onglet « FORGEVER » sous la fenêtre du jeu : vendre, acheter, bonnes affaires, tes enchères." },
+  { key = "ahOpen", parent = "ahTab", label = "Ouvrir directement cet onglet", desc = "Dès que tu parles à un commissaire-priseur.", def = false },
+  { key = "ahUndercut", label = "Prix proposé quand tu vends", desc = "À prix égal, la dernière mise en vente part en premier : le même prix suffit.", kind = "choice", def = "same",
+    options = { { "same", "Le plus bas en vente" }, { "copper", "1 cuivre de moins" }, { "p1", "1 % de moins" }, { "p5", "5 % de moins" } } },
+  { key = "ahSource", label = "Prix utilisés par FORGEVER", desc = "Automatique : le plus récent, qu'il vienne de toi, de ta guilde, d'Auctionator ou de TradeSkillMaster s'il est installé.", kind = "choice", def = "auto", ofa = "ahSource",
     options = { { "auto", "Automatique" }, { "wfo", "Seulement FORGEVER" }, { "auctionator", "Auctionator" }, { "tsm", "TradeSkillMaster" } },
     note = function()
       local s = ns:Confort("ahSource")

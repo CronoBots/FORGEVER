@@ -169,7 +169,7 @@ tick(0.1)
 check("première recherche", #searched == 1 and searched[1] == 101)
 local n0, s0 = #CHAT, sent
 ns:ScanAH()
-check("« Scanner » pendant la recherche des composants : refusé, avec un mot", sent == s0 and not ns:IsScanning() and said("Attends la fin du scan", n0 + 1))
+check("« Scanner » pendant la recherche des composants : refusé, avec un mot", sent == s0 and not ns:IsScanning() and said("Attends la fin de la lecture", n0 + 1))
 tick(4.2)
 check("4 s sans réponse : objet suivant", #searched == 2 and searched[2] == 102)
 -- Réponse en retard de 101 pendant la recherche de 102

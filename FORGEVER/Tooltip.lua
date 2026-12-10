@@ -216,6 +216,42 @@ local function isCompareTip(tt)
     or tt == rawget(_G, "ItemRefShoppingTooltip1") or tt == rawget(_G, "ItemRefShoppingTooltip2")
 end
 
+-- Objet survolé dans tes sacs : taille de la pile, et suffixe à l'hôtel des ventes (« … du singe »)
+local function heldItem(tooltip)
+  local okD, data = pcall(function() return tooltip.GetTooltipData and tooltip:GetTooltipData() end)
+  local guid = okD and type(data) == "table" and data.guid
+  if not (ns.isStr(guid) and C_Item and C_Item.GetItemLocation) then return 1 end
+  local okL, loc = pcall(C_Item.GetItemLocation, guid)
+  if not (okL and loc) then return 1 end
+  local okN, n = pcall(C_Item.GetStackCount or function() end, loc)
+  local okK, key = pcall(C_AuctionHouse and C_AuctionHouse.GetItemKeyFromItem or function() end, loc)
+  return okN and ns.isNum(n) and n > 1 and n or 1, okK and type(key) == "table" and key.itemSuffix or nil
+end
+-- Ce que l'objet rapporte : chez le marchand, à l'hôtel des ventes (avec l'âge du prix), le plus rentable en vert
+-- (commission de 5 % comptée) ; la pile entière entre parenthèses. Demande du 11/12/2026.
+local function SellLines(tooltip, id, link, head, dbl)
+  local n, suffix = heldItem(tooltip)
+  local bound = isBound(tooltip)
+  local sell = ns:VendorSellPrice(link) or ns:VendorSellPrice(id)
+  local price, t
+  if not bound then price, t = ns:AHPriceInfo(id, link, suffix) end
+  if not (sell or price) then return end
+  head()
+  local function amount(p, best)
+    return (best and "|cff40ff40" or "") .. ns.MoneyShort(p) .. (n > 1 and string.format(" (×%d : %s)", n, ns.MoneyShort(p * n)) or "") .. (best and "|r" or "")
+  end
+  local atAH = price and price * 0.95 > (sell or 0)
+  if sell then dbl("Vente marchand", amount(sell, price and not atAH)) end
+  if not price then return end
+  local age = ns.AHAge(t)
+  dbl("Vente à l'HV" .. (age and (" |cff9a9a9a· " .. age .. "|r") or ""), amount(price, sell and atAH))
+  -- Prix habituel : seulement s'il s'écarte nettement de celui du moment
+  local usual, days = ns:AHHistory(id)
+  if usual and days >= 3 and not (suffix and suffix ~= 0) and math.abs(price - usual) >= usual * 0.2 then
+    dbl("|cff9a9a9aPrix habituel à l'HV|r", "|cff9a9a9a" .. ns.MoneyShort(usual) .. "|r")
+  end
+end
+
 local function OnTooltipItem(tooltip)
   if not tooltip or not tooltip.AddLine then return end
   -- Guilde seulement : aucune ligne dans les infobulles
@@ -259,27 +295,14 @@ local function OnTooltipItem(tooltip)
       for _, x in ipairs(cl) do dbl("|cffffd100" .. x[1] .. "|r", x[2]) end
     end
   end
-  -- Prix : hôtel des ventes (dernier scan, moyenne), marchand, revente
-  if ns.db and ns.AHPrice then
-    local okP, price = pcall(ns.AHPrice, ns, id)
-    if okP and price then
-      head()
-      local okD, deal, avg = pcall(ns.AHDeal, ns, id, price)
-      -- Moyenne seulement quand le prix du moment est une bonne affaire
-      dbl("Hôtel des ventes", ns.MoneyShort(price)
-        .. ((okD and deal) and string.format(" |cff00ff00(−%.0f %% sous la moyenne)|r", deal) or ""))
-    end
-  end
-  if ns.db and ns.PriceCompare then
+  -- Prix de vente (marchand, hôtel des ventes), puis prix d'achat chez le marchand s'il est connu
+  if ns.db and ns.AHPriceInfo and not isCompareTip(tooltip) then
+    pcall(SellLines, tooltip, id, link, head, dbl)
     local okV, c = pcall(ns.PriceCompare, ns, id)
-    if okV and c and c.ah then
+    if okV and c and c.ah and c.buy then
       head()
-      if c.buy then dbl("Marchand", ns.MoneyShort(c.buy) .. (c.save and " |cff40ff40(moins cher à l'HV)|r" or " |cff40ff40(moins cher ici)|r")) end
+      dbl("Achat marchand", ns.MoneyShort(c.buy) .. (c.save and " |cff40ff40(moins cher à l'HV)|r" or " |cff40ff40(moins cher ici)|r"))
       if c.resale then dbl("|cff40ff40Revente marchand → HV|r", string.format("|cff40ff40+%s l'unité|r", ns.MoneyShort(math.floor(c.resale + 0.5)))) end
-      if c.sell and not isBound(tooltip) then
-        if c.better then dbl("|cff40ff40Rapporte plus à l'HV|r", string.format("|cff40ff40+%s|r", ns.MoneyShort(math.floor(c.better + 0.5))))
-        else ns.TrAdd(tooltip, "|cffffd100Rapporte plus au marchand qu'à l'HV|r") end
-      end
     end
   end
   -- Aides de jeu (désenchantement, qui connaît la recette) : voir ConfortInfobulles.lua

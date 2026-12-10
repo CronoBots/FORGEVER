@@ -2,23 +2,37 @@ local ADDON, ns = ...
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("perso", function()
 
--- Onglet « FORGEVER » dans la fenêtre officielle de l'hôtel des ventes, comme les autres addons :
--- mise à jour des prix utilisés par l'addon (équipement, composants) et état des derniers scans.
--- Rien n'est jamais scanné à l'ouverture de l'hôtel des ventes : uniquement par les boutons (demande du joueur).
--- Seuls des cadres de l'addon sont créés ; les onglets de Blizzard ne sont pas modifiés (pas de contamination).
+-- Onglet « FORGEVER » dans la fenêtre de l'hôtel des ventes (demande du 11/12/2026 : tout ce qu'on attend d'un addon
+-- d'hôtel des ventes, dans le style de FORGEVER) : Vendre, Acheter, Bonnes affaires, Mes enchères.
+-- Moteur (prix, demandes au jeu, mise en vente, annulation) : Auction.lua. Écrit d'après la documentation et la fenêtre
+-- de Blizzard. Un clic de ta part = une seule mise en vente, un seul achat ou une seule annulation ; tout achat demande
+-- un second clic avec le prix exact. Rien ne part tout seul, et la lecture complète ne se lance que par son bouton.
+-- Seuls des cadres de l'addon sont créés ; ceux de Blizzard ne sont pas modifiés (pas de contamination).
 
+if not ns.HubEnv then return end
+if setfenv then setfenv(1, ns.HubEnv) end
+
+local M, MT = ns.MoneyShort, ns.MoneyText
 local tab, panel
+-- La page : view (vue), sel (objet choisi), offers (ses offres), phase (false, « quote », « confirm », « wait »), msg
+local S = { view = "sell", off = {}, f = {}, phase = false }
 
-local function M(c) return ns.MoneyText(c) end
+local PW, PH = 813, 551            -- le panneau couvre toute la fenêtre du jeu (800 × 538), portrait compris
+local LX, LW, RX, TOP = 12, 340, 364, 78
+local RW, BH = PW - RX - 12, PH - TOP - 12
+local ROW, LIST_Y = 36, 36
+local ROWS = math.floor((BH - LIST_Y - 22) / ROW)
+local OFF_H, OFF_N = 21, 10        -- offres en cours
+local CUT = 0.95                   -- ce qui reste après la commission de l'hôtel des ventes
+local RED_RGB, GREEN_RGB, GOLD_RGB, DIM_RGB = { 1, 0.45, 0.4 }, { 0.35, 1, 0.45 }, { 1, 0.82, 0.25 }, { 0.6, 0.62, 0.68 }
+local VIEWS = { { "sell", "Vendre", 80 }, { "buy", "Acheter", 84 }, { "deals", "Bonnes affaires", 136 }, { "mine", "Mes enchères", 112 } }
+local DURATIONS = { "2 h", "8 h", "24 h" } -- AUCTION_DURATION_ONE / TWO / THREE du client Forever
 
-local function lastScans()
-  local d = ns:AHData()
-  local gear, reag, newest = 0, 0, 0
-  for _ in pairs(d.prices or {}) do gear = gear + 1 end
-  for _, r in pairs(d.reagents or {}) do if time() - (r.t or 0) < 7 * 86400 then reag = reag + 1; newest = math.max(newest, r.t or 0) end end
-  return d.t or 0, gear, newest, reag, #ns:ReagentsToPrice()
-end
+local refresh, pick, askOffers, showPanel, lookSell, lookList, lookMine
 
+---------------------------------------------------------------------------
+-- Petits outils
+---------------------------------------------------------------------------
 local function when(t)
   if not t or t == 0 then return "jamais" end
   local s = time() - t
@@ -26,77 +40,1250 @@ local function when(t)
   if s < 86400 then return string.format("il y a %d h", math.floor(s / 3600)) end
   return date("le %d/%m à %H:%M", t)
 end
+local function leftText(s)
+  if not (ns.isNum(s) and s > 0) then return "" end
+  if s >= 3600 then return string.format("encore %d h", math.floor(s / 3600 + 0.5)) end
+  return string.format("encore %d min", math.max(1, math.floor(s / 60)))
+end
+-- Nom d'objet, de joueur ou de liste : montré tel quel, jamais traduit mot à mot
+local function plain(fs, t) if ns.SetShownText then ns.SetShownText(fs, t) else fs:SetText(t) end end
+local function plural(n, one, many) return n .. " " .. (n > 1 and (many or one .. "s") or one) end
+-- Une demande de texte (nom d'une liste, liste à importer)
+local function ask(label, initial, go, max)
+  StaticPopupDialogs.WFO_AH_TEXT = {
+    text = ns.Tr(label), button1 = ACCEPT or "OK", button2 = CANCEL or "Annuler", hasEditBox = true, editBoxWidth = 260, maxLetters = max or 40,
+    OnShow = function(self) local eb = self.editBox or self.EditBox; if eb then eb:SetText(initial or ""); eb:HighlightText() end end,
+    OnAccept = function(self) local eb = self.editBox or self.EditBox; go(strtrim(eb and eb:GetText() or "")) end,
+    EditBoxOnEnterPressed = function(self) local t = strtrim(self:GetText()); self:GetParent():Hide(); go(t) end,
+    EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+  }
+  StaticPopup_Show("WFO_AH_TEXT")
+end
+local function say(t, color) S.msg = t and { t, color or GOLD_RGB } or nil end
+local function keyOf(id, lvl, suf) return { itemID = id, itemLevel = lvl or 0, itemSuffix = suf or 0, battlePetSpeciesID = 0 } end
+-- Objet de l'HV prêt à afficher : nom (avec son suffixe), icône, qualité
+local function describe(x)
+  local i = x.key and ns.AHKeyInfo(x.key)
+  if i then
+    x.name, x.icon, x.quality, x.commodity, x.loading = i.itemName, i.iconFileID, i.quality, i.isCommodity and true or false, nil
+  elseif x.name == nil or x.loading or not x.icon then
+    local n, q = itemName(x.id, x.link)
+    x.name, x.quality, x.icon, x.loading = n, q, itemIcon(x.id), true
+  end
+  if x.link then x.name = x.link:match("%[(.-)%]") or x.name end
+  return x
+end
+local function colored(x) return qhex(x.quality) .. (x.name or "?") .. "|r" end
+local function itemTip(owner, x, lines)
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  local ok = false
+  if x.link then ok = pcall(GameTooltip.SetHyperlink, GameTooltip, x.link)
+  elseif x.key and GameTooltip.SetItemKey then ok = pcall(GameTooltip.SetItemKey, GameTooltip, x.key.itemID, x.key.itemLevel or 0, x.key.itemSuffix or 0) end
+  if not ok and x.id then pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. x.id) end
+  for i, l in ipairs(lines or {}) do
+    if i == 1 then GameTooltip:AddLine(" ") end
+    ns.TrAdd(GameTooltip, l, 0.75, 0.78, 0.85, true)
+  end
+  GameTooltip:Show()
+end
 
--- Tout mettre à jour : équipement, puis composants dès la fin du premier scan
-function ns:AHUpdateAll()
-  if not self:IsAHOpen() then return end
-  if self:IsScanning() or (self.IsReagentScanning and self:IsReagentScanning()) then return end
-  self:ScanAH()
-  local tk
-  tk = C_Timer.NewTicker(0.5, function()
-    if not ns:IsAHOpen() then tk:Cancel() return end
-    if not ns:IsScanning() then
-      tk:Cancel()
-      if #ns:ReagentsToPrice() > 0 then ns:ScanReagentPrices() end
+---------------------------------------------------------------------------
+-- Listes d'achats : WFO_DB.ahLists = { { name, items = { { id, lvl, suf, q, name }, … } }, … }
+---------------------------------------------------------------------------
+local function lists()
+  ns.db.ahLists = type(ns.db.ahLists) == "table" and ns.db.ahLists or {}
+  return ns.db.ahLists
+end
+-- Liste de courses des métiers : ce qu'il manque encore
+local function craftList()
+  local l = { name = "Liste de courses", craft = true, items = {} }
+  local ok, t = pcall(ns.CraftListTotals or function() end, ns)
+  for _, m in ipairs(ok and t and t.mats or {}) do if m.miss > 0 then l.items[#l.items + 1] = { id = m.id, q = m.miss } end end
+  return l
+end
+local function listText(l)
+  local t = {}
+  for _, e in ipairs(l.items) do
+    t[#t + 1] = e.id .. (((e.lvl or 0) ~= 0 or (e.suf or 0) ~= 0) and ("." .. (e.lvl or 0) .. "." .. (e.suf or 0)) or "") .. "*" .. (e.q or 1)
+  end
+  return "FORGEVER:" .. l.name:gsub(":", " ") .. ":" .. table.concat(t, ",")
+end
+local function readList(s)
+  local name, body = tostring(s or ""):match("^%s*FORGEVER:([^:]+):(.*)$")
+  if not name then return nil end
+  local l = { name = strtrim(name):sub(1, 40), items = {} }
+  for part in body:gmatch("[^,%s]+") do
+    local id, rest, q = part:match("^(%d+)([%d%.%-]*)%*(%d+)$")
+    id = tonumber(id)
+    if id and #l.items < 200 then
+      local lvl, suf = rest:match("^%.(%d+)%.(%-?%d+)$")
+      l.items[#l.items + 1] = { id = id, lvl = tonumber(lvl), suf = tonumber(suf), q = math.max(1, math.min(9999, tonumber(q) or 1)) }
     end
+  end
+  return #l.items > 0 and l or nil
+end
+ns._AHListText, ns._AHReadList = listText, readList -- (tests)
+local function freeName(base)
+  local n, i = base, 2
+  local function taken(x) for _, l in ipairs(lists()) do if l.name == x then return true end end end
+  while taken(n) do n = base .. " " .. i; i = i + 1 end
+  return n
+end
+local function newList(go)
+  ask("Nom de la liste :", freeName("Ma liste"), function(t)
+    if t == "" then return end
+    local l = { name = freeName(t), items = {} }
+    table.insert(lists(), l)
+    go(l)
+  end)
+end
+local function listAdd(l, x, q)
+  for _, e in ipairs(l.items) do
+    if e.id == x.id and (e.suf or 0) == (x.key.itemSuffix or 0) and (e.lvl or 0) == (x.key.itemLevel or 0) then e.q = q return e end
+  end
+  local lvl, suf = x.key.itemLevel or 0, x.key.itemSuffix or 0
+  local e = { id = x.id, lvl = lvl ~= 0 and lvl or nil, suf = suf ~= 0 and suf or nil, q = q }
+  l.items[#l.items + 1] = e
+  return e
+end
+-- Objets affichés d'une liste : jamais enregistrés avec elle
+local shown = setmetatable({}, { __mode = "k" })
+local function entryItem(e)
+  local x = shown[e]
+  if not x then
+    local key = keyOf(e.id, e.lvl, e.suf)
+    x = { key = key, kt = ns.AHKeyText(key), id = e.id, entry = e, rk = e }
+    shown[e] = x
+  end
+  return describe(x)
+end
+
+---------------------------------------------------------------------------
+-- Cadres
+---------------------------------------------------------------------------
+local function tones() return ns._Tones() end
+local function card(parent, x, y, w, h)
+  local c = CreateFrame("Frame", nil, parent)
+  c:SetPoint("TOPLEFT", x, -y); c:SetSize(w, h)
+  c.box = box(c, "BACKGROUND", 8)
+  return c
+end
+-- Petit champ de nombre (quantité, pièces) ; changed(valeur) : frappe du joueur seulement
+local function numberField(parent, w, changed)
+  local e = CreateFrame("EditBox", nil, parent)
+  e:SetSize(w, 24); e:SetAutoFocus(false); e:SetNumeric(true); e:SetMaxLetters(6)
+  setFont(e, "medium", 13); e:SetJustifyH("RIGHT"); e:SetTextInsets(6, 7, 0, 0)
+  e.box = box(e, "BACKGROUND", 6)
+  e.focus, e.nextField = false, false
+  function e:Look() self.box:SetColors(skin().panel, self.focus and accent() or skin().border); self:SetTextColor(rgb(skin().text)) end
+  function e:Num() return tonumber(self:GetText()) or 0 end
+  function e:Put(n) n = string.format("%d", math.floor(n or 0)); if self:GetText() ~= n then self:SetText(n) end end
+  e:SetScript("OnEditFocusGained", function(self) self.focus = true; self:HighlightText(); self:Look() end)
+  e:SetScript("OnEditFocusLost", function(self) self.focus = false; self:HighlightText(0, 0); self:Look() end)
+  e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  e:SetScript("OnTabPressed", function(self) if self.nextField then self.nextField:SetFocus() end end)
+  e:SetScript("OnTextChanged", function(self, user) if user then changed(self:Num()) end end)
+  return e
+end
+local function newRow(parent, i)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(LW - 20, ROW - 3); b:SetPoint("TOPLEFT", 8, -(LIST_Y + (i - 1) * ROW))
+  b.box = box(b, "BACKGROUND", 6)
+  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(25, 25); b.icon:SetPoint("LEFT", 5, 0); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  b.right = text(b, "GameFontHighlight", 12, "medium"); b.right:SetPoint("TOPRIGHT", -7, -3); b.right:SetJustifyH("RIGHT")
+  b.right2 = text(b, "GameFontHighlightSmall", 10); b.right2:SetPoint("BOTTOMRIGHT", -7, 3); b.right2:SetJustifyH("RIGHT")
+  b.name = text(b, "GameFontHighlight", 12, "medium"); b.name:SetPoint("TOPLEFT", 36, -3); b.name:SetPoint("RIGHT", b.right, "LEFT", -6, 0); b.name:SetWordWrap(false)
+  b.sub = text(b, "GameFontHighlightSmall", 10); b.sub:SetPoint("BOTTOMLEFT", 36, 3); b.sub:SetPoint("RIGHT", b.right2, "LEFT", -6, 0); b.sub:SetWordWrap(false)
+  b.head = text(b, "GameFontHighlight", 12, "bold"); b.head:SetPoint("BOTTOMLEFT", 2, 5); b.head:SetWidth(LW - 26); b.head:SetWordWrap(false)
+  b.e, b.hover = false, false
+  function b:Look()
+    local e = self.e
+    if not e or e.head then self.box:SetShown(false) return end
+    self.box:SetColors((e.on or self.hover) and skin().hover or tones().row2, e.on and accent() or nil)
+  end
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  b:SetScript("OnEnter", function(self) self.hover = true; self:Look(); if self.e and self.e.x then itemTip(self, self.e.x, self.e.tip) end end)
+  b:SetScript("OnLeave", function(self) self.hover = false; self:Look(); GameTooltip:Hide() end)
+  b:SetScript("OnClick", function(self, button)
+    local e = self.e
+    if not e or e.head then return end
+    if IsShiftKeyDown() and e.x and e.x.link and ChatEdit_InsertLink then ChatEdit_InsertLink(e.x.link) return end
+    if button == "RightButton" then if e.alt then e.alt() end elseif e.go then e.go() end
+  end)
+  return b
+end
+-- Ligne d'un objet : go au clic gauche, alt au clic droit
+local function row(x, sub, right, right2, color, go, alt, tip)
+  return { x = x, icon = x.icon, name = colored(x), sub = sub, right = right, right2 = right2, color = color, go = go, alt = alt, tip = tip,
+    on = S.sel ~= nil and x.rk ~= nil and S.sel.rk == x.rk }
+end
+
+---------------------------------------------------------------------------
+-- Vue « Vendre » : tes sacs
+---------------------------------------------------------------------------
+local SORTS = { { "value", "Valeur" }, { "name", "Nom" }, { "quality", "Qualité" } }
+local function hidden() ns.db.ahHidden = ns.db.ahHidden or {}; return ns.db.ahHidden end
+local function bagItems()
+  local out = ns:AHSellable()
+  for _, x in ipairs(out) do
+    local commodity = x.commodity
+    x.rk = "bag:" .. x.kt
+    describe(x)
+    x.commodity = commodity -- (le jeu le dit pour cet objet précis)
+    x.price, x.t = ns:AHPriceInfo(x.id, x.link, x.key.itemSuffix)
+    x.vendor = x.sell and x.price and x.price * CUT <= x.sell or false
+    x.value = math.max((x.price or 0) * CUT, x.sell or 0) * x.n
+  end
+  local how = ns.db.ahBagSort or "value"
+  table.sort(out, function(a, b)
+    if how == "quality" and (a.quality or 0) ~= (b.quality or 0) then return (a.quality or 0) > (b.quality or 0) end
+    if how == "value" and a.value ~= b.value then return a.value > b.value end
+    if a.name ~= b.name then return tostring(a.name) < tostring(b.name) end
+    return a.kt < b.kt
+  end)
+  return out
+end
+local function sellRows()
+  local items, out, hid = bagItems(), {}, hidden()
+  local here, vendor, unknown, hide, sum = {}, {}, {}, {}, 0
+  S.bag = {}
+  for _, x in ipairs(items) do
+    if hid[x.id] then hide[#hide + 1] = x
+    elseif not x.price then unknown[#unknown + 1] = x
+    elseif x.vendor then vendor[#vendor + 1] = x
+    else here[#here + 1] = x; sum = sum + x.price * CUT * x.n end
+  end
+  local function group(title, l, masked)
+    if #l == 0 then return end
+    out[#out + 1] = { head = title }
+    for _, x in ipairs(l) do
+      if not masked then S.bag[#S.bag + 1] = x end
+      local age = ns.AHAge(x.t)
+      out[#out + 1] = row(x, "×" .. x.n .. (x.price and (" · " .. M(x.price) .. (age and (" · " .. age) or "")) or ""),
+        x.price and M(x.vendor and x.sell * x.n or x.price * x.n) or "—", x.vendor and "au marchand" or x.price and "à l'HV" or "jamais vu", x.vendor and GOLD_RGB or nil,
+        function() pick(x) end,
+        function() hid[x.id] = not masked or nil; refresh() end,
+        { masked and "Clic droit : proposer à nouveau" or "Clic droit : ne plus proposer" })
+    end
+  end
+  group("À vendre ici · " .. M(math.floor(sum)), here)
+  group("Le marchand en donne autant ou plus", vendor)
+  group("Prix encore inconnu", unknown)
+  if S.showHidden then group("Objets cachés", hide, true) end
+  if #hide > 0 and not S.showHidden then S.foot = plural(#hide, "objet caché", "objets cachés") .. " · liste « Trier » pour les revoir"
+  elseif #items > 0 then S.foot = "Clic droit : ne plus proposer un objet" end
+  return out, "Rien à vendre dans tes sacs."
+end
+
+---------------------------------------------------------------------------
+-- Vue « Acheter » : recherche, listes
+---------------------------------------------------------------------------
+local CLASSES = { { 2, "Armes" }, { 4, "Armures" }, { 0, "Consommables" }, { 7, "Artisanat" }, { 9, "Recettes" }, { 1, "Sacs" }, { 15, "Divers" } }
+local QUALITIES = { { 2, "Vert et mieux" }, { 3, "Bleu et mieux" }, { 4, "Violet" } }
+local QKEY = { [0] = "PoorQuality", "CommonQuality", "UncommonQuality", "RareQuality", "EpicQuality", "LegendaryQuality", "ArtifactQuality" }
+local function recent() ns.db.ahRecent = ns.db.ahRecent or {}; return ns.db.ahRecent end
+local function remember(q)
+  if not q or q == "" then return end
+  local r = recent()
+  for i = #r, 1, -1 do if r[i]:lower() == q:lower() then table.remove(r, i) end end
+  table.insert(r, 1, q); r[13] = nil
+end
+local function search(q)
+  q = strtrim(q or "")
+  if q == "" and not S.f.class then S.q, S.results, S.list = "", nil, nil; refresh() return end
+  S.q, S.list, S.searching, S.results, S.off.buy = q, nil, true, nil, 0
+  local f, query, F = S.f, ns.AHQuery(q), Enum.AuctionHouseFilter or {}
+  if f.qual then
+    query.filters = {}
+    for i = f.qual, 6 do if F[QKEY[i]] then query.filters[#query.filters + 1] = F[QKEY[i]] end end
+  end
+  if f.mine and F.UsableOnly then query.filters[#query.filters + 1] = F.UsableOnly end
+  if f.exact and q ~= "" and F.ExactMatch then query.filters[#query.filters + 1] = F.ExactMatch end
+  if f.class then query.itemClassFilters = { { classID = f.class } } end
+  local token = {}
+  S.token = token
+  ns:AHBrowse(function() C_AuctionHouse.SendBrowseQuery(query) end, function(rows)
+    if S.token ~= token then return end
+    S.searching, S.results = false, {}
+    for _, r in ipairs(rows) do
+      local k = r.itemKey
+      if k and ns.isNum(r.minPrice) then
+        S.results[#S.results + 1] = { rk = "buy:" .. ns.AHKeyText(k), key = k, id = k.itemID, p = r.minPrice, n = r.totalQuantity or 0 }
+      end
+    end
+    if #S.results == 1 and S.view == "buy" then pick(S.results[1]) else refresh() end
+  end)
+  refresh()
+end
+local function openList(l)
+  S.token = nil
+  S.list, S.results, S.searching, S.q, S.off.buy = l, nil, false, "", 0
+  pick(nil); lookList()
+end
+lookList = function()
+  local l = S.list
+  if not l or not ns:IsAHOpen() then return end
+  local keys = {}
+  for _, e in ipairs(l.items) do keys[#keys + 1] = keyOf(e.id, e.lvl, e.suf) end
+  if #keys == 0 then return end
+  S.searching = true; refresh()
+  ns:AHLookKeys(keys, function(found)
+    if S.list ~= l then return end
+    S.searching, S.found = false, found
+    refresh()
+  end)
+end
+local function removeEntry(l, e)
+  for i, o in ipairs(l.items) do if o == e then table.remove(l.items, i) break end end
+  pick(nil)
+end
+local function buyRows()
+  local out = {}
+  local l = S.list
+  if l then
+    local total, miss, known = 0, 0, S.found and not S.searching
+    for _, e in ipairs(l.items) do
+      local x = entryItem(e)
+      local f = known and S.found[x.kt]
+      if f then total = total + f.p * (e.q or 1) elseif known then miss = miss + 1 end
+      out[#out + 1] = row(x, "×" .. (e.q or 1) .. " à acheter" .. (f and (" · " .. f.n .. " en vente") or ""), f and M(f.p) or "—",
+        f and "l'unité" or (known and "pas en vente" or ""), known and not f and DIM_RGB or nil, function() pick(x) end,
+        not l.craft and function() removeEntry(l, e) end or nil, not l.craft and { "Clic droit : retirer de la liste" } or nil)
+    end
+    if known and #l.items > 0 then S.foot = "Toute la liste : environ " .. M(total) .. (miss > 0 and (" · " .. plural(miss, "introuvable")) or "") end
+    return out, l.craft and "Rien à acheter : ajoute des recettes à ta liste de courses, page Métiers."
+      or "Liste vide. Cherche un objet, puis clique sur « Ajouter à une liste »."
+  end
+  if S.results then
+    for _, x in ipairs(S.results) do
+      describe(x)
+      local sell = ns:VendorSellPrice(x.id)
+      local gain = sell and x.p > 0 and sell > x.p and sell - x.p or nil
+      local deal = not gain and (x.key.itemSuffix or 0) == 0 and ns:AHDeal(x.id, x.p) or nil
+      if not S.f.cheap or gain or deal then
+        out[#out + 1] = row(x, x.n .. " en vente" .. (gain and " · moins cher que le marchand" or ""), M(x.p),
+          gain and ("+" .. M(gain) .. " au marchand") or deal and string.format("−%.0f %% que d'habitude", deal) or "l'unité", (gain or deal) and GREEN_RGB or nil,
+          function() remember(S.q); pick(x) end)
+      end
+    end
+    if #out > 0 then S.foot = plural(#out, "objet trouvé", "objets trouvés") end
+    return out, "Rien en vente sous ce nom."
+  end
+  if S.searching then return out, "Recherche en cours…" end
+  -- Au départ : tes listes et tes dernières recherches
+  out[#out + 1] = { head = "Tes listes" }
+  local c = craftList()
+  if #c.items > 0 then
+    out[#out + 1] = { icon = "Interface\\Icons\\INV_Crate_01", name = c.name, sub = plural(#c.items, "composant") .. " pour tes recettes", go = function() openList(c) end }
+  end
+  for _, x in ipairs(lists()) do
+    out[#out + 1] = { icon = "Interface\\Icons\\INV_Misc_Note_01", own = true, name = x.name, sub = plural(#x.items, "objet"), go = function() openList(x) end }
+  end
+  out[#out + 1] = { icon = "Interface\\Icons\\INV_Misc_Note_02", name = "Nouvelle liste…", sub = "Ce que tu achètes souvent, cherché d'un seul clic", go = function() newList(openList) end }
+  if #recent() > 0 then out[#out + 1] = { head = "Dernières recherches" } end
+  for _, q in ipairs(recent()) do
+    out[#out + 1] = { icon = "Interface\\Icons\\INV_Misc_Spyglass_03", own = true, name = q, sub = "Chercher à nouveau", go = function() remember(q); search(q) end }
+  end
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Vue « Bonnes affaires » : trouvées à la dernière lecture des prix (ns:AHFindDeals)
+---------------------------------------------------------------------------
+local DEAL = {
+  vendor = { "Moins cher que le prix du marchand", " · marchand ", "Achète, puis revends à n'importe quel marchand : le gain est sûr." },
+  dis = { "À désenchanter", " · composants ", "Ses composants se vendent plus cher que lui, en moyenne." },
+  market = { "Sous le prix habituel", " · d'habitude ", "Bien en dessous de son prix des derniers jours : à garder pour toi, ou à remettre en vente." },
+}
+local function dealItem(d)
+  local x = shown[d]
+  if not x then
+    local key = keyOf(d.id, d.lvl, d.suf)
+    x = { key = key, kt = ns.AHKeyText(key), id = d.id, deal = d, rk = d }
+    shown[d] = x
+  end
+  return describe(x)
+end
+local function dealRows()
+  local out, last, n = {}, nil, {}
+  local list, t = ns:AHDeals()
+  for _, d in ipairs(list) do n[d.kind] = (n[d.kind] or 0) + 1 end
+  for _, d in ipairs(list) do
+    local k = DEAL[d.kind]
+    if d.kind ~= last then last = d.kind; out[#out + 1] = { head = k[1] .. " (" .. n[d.kind] .. ")" } end
+    local x = dealItem(d)
+    out[#out + 1] = row(x, M(d.p) .. k[2] .. M(d.v), "+" .. M(d.g), "par objet", GREEN_RGB, function() pick(x) end,
+      function() ns:AHDropDeal(d); if S.sel == x then pick(nil) else refresh() end end, { k[3], "Clic droit : retirer de la liste" })
+  end
+  if #list > 0 then S.foot = "Trouvées " .. when(t) .. " · les meilleures partent vite" end
+  if ns:IsScanning() or ns:AHFindingDeals() then return out, "Lecture en cours…" end
+  return out, t > 0 and "Aucune bonne affaire à la dernière lecture." or "Clique sur « Lire les prix » : les bonnes affaires s'affichent ici."
+end
+
+---------------------------------------------------------------------------
+-- Vue « Mes enchères »
+---------------------------------------------------------------------------
+lookMine = function()
+  local keys, seen = {}, {}
+  for _, a in ipairs(S.owned or {}) do if not a.sold and not seen[a.kt] then seen[a.kt] = true; keys[#keys + 1] = a.key end end
+  S.mineT = GetTime()
+  if #keys == 0 then return end
+  ns:AHLookKeys(keys, function(found) S.mineFound = found; refresh() end)
+end
+-- Prix d'un autre vendeur moins cher que toi (et que toutes tes enchères de cet objet)
+local function beaten(a)
+  local f = S.mineFound and S.mineFound[a.kt]
+  if a.sold or not f or f.p >= a.p then return nil end
+  for _, o in ipairs(S.owned) do if not o.sold and o.kt == a.kt and o.p <= f.p then return nil end end
+  return f.p
+end
+local function mineRows()
+  local out, bad, ok, sold, sum, won = {}, {}, {}, {}, 0, 0
+  for _, a in ipairs(S.owned or {}) do
+    a.x = a.x or { key = a.key, kt = a.kt, id = a.key.itemID, link = a.link, rk = "mine:" .. a.id, auction = a }
+    describe(a.x)
+    a.low = beaten(a)
+    if a.sold then sold[#sold + 1] = a; won = won + a.p * a.n
+    else
+      sum = sum + a.p * a.n
+      if a.low then bad[#bad + 1] = a else ok[#ok + 1] = a end
+    end
+  end
+  S.beaten = bad
+  local function group(title, l, right2, color)
+    if #l == 0 then return end
+    out[#out + 1] = { head = title .. " (" .. #l .. ")" }
+    for _, a in ipairs(l) do
+      local left = not a.sold and leftText(a.left) or ""
+      out[#out + 1] = row(a.x, "×" .. a.n .. " · " .. M(a.p) .. (a.n > 1 and " l'unité" or "") .. (left ~= "" and (" · " .. left) or ""), M(a.p * a.n),
+        a.low and ("ailleurs " .. M(a.low)) or right2, color, function() pick(a.x) end)
+    end
+  end
+  group("Moins cher ailleurs", bad, "", RED_RGB)
+  group("En vente", ok, S.mineFound and "la moins chère" or "", nil)
+  group("Vendu, l'or arrive par courrier", sold, "vendu", GREEN_RGB)
+  if S.owned and #S.owned > 0 then S.foot = "En vente : " .. M(sum) .. (won > 0 and (" · vendu : " .. M(won)) or "") end
+  return out, S.owned and "Tu n'as rien en vente." or "Lecture de tes enchères…"
+end
+local ROWS_OF = { sell = sellRows, buy = buyRows, deals = dealRows, mine = mineRows }
+
+---------------------------------------------------------------------------
+-- Objet choisi
+---------------------------------------------------------------------------
+local function offers() return S.sel and S.loaded and S.offers or {} end
+-- Enchère de quelqu'un d'autre, la moins chère
+local function firstOffer() for _, o in ipairs(offers()) do if not o.own then return o end end end
+local function qty() return math.max(1, panel.form.qty:Num()) end
+local function price()
+  local f = panel.form
+  return f.gold:Num() * 10000 + f.silver:Num() * 100 + f.copper:Num()
+end
+local function putPrice(p)
+  p = math.floor(p or 0)
+  local f = panel.form
+  f.gold:Put(math.floor(p / 10000)); f.silver:Put(math.floor(p / 100) % 100); f.copper:Put(p % 100)
+end
+-- Coût de n objets vendus à l'unité, en commençant par les moins chers ; combien on en trouve
+local function costOf(n)
+  local cost, left = 0, n
+  for _, o in ipairs(offers()) do
+    local k = math.min(left, o.n - (o.mine or 0))
+    if k > 0 then cost, left = cost + o.p * k, left - k end
+    if left <= 0 then break end
+  end
+  return cost, n - left
+end
+-- Liste à toi (pas la liste de courses des métiers), et la ligne choisie dedans
+local function myEntry() return S.view == "buy" and S.list and not S.list.craft and S.sel and S.sel.entry or nil end
+askOffers = function()
+  local x = S.sel
+  if not x or not ns:IsAHOpen() then return end
+  if x.commodity == nil then describe(x) end
+  if x.commodity == nil then return end -- (repris à ITEM_KEY_ITEM_INFO_RECEIVED)
+  ns:AHAskOffers(x.key, x.commodity)
+end
+local function dropQuote()
+  if S.quote then S.quote = nil; pcall(C_AuctionHouse.CancelCommoditiesPurchase) end
+  S.phase = false
+end
+pick = function(x)
+  dropQuote()
+  S.sel, S.offers, S.loaded, S.touched, S.offer, S.units, S.offOff = x, nil, false, false, nil, nil, 0
+  S.pickT, S.late = GetTime(), false
+  say(nil)
+  if x then
+    panel.form.qty:Put(S.view == "sell" and x.n or x.entry and x.entry.q or 1)
+    if S.view == "sell" then putPrice(ns:AHPriceInfo(x.id, x.link, x.key.itemSuffix) or (x.sell or 0) * 1.5) end
+    askOffers()
+  end
+  refresh()
+end
+-- Les offres arrivent : prix conseillé (vente), nombre à acheter (bonne affaire), offre choisie (équipement)
+local function onOffers(id)
+  local x = S.sel
+  if not x or (id and id ~= x.id) then return end
+  local all = ns:AHOffers(x.key, x.commodity)
+  S.offers, S.loaded = all, true
+  if S.view == "sell" then
+    if S.touched then return end
+    S.advice, S.why, S.skipped = ns:AHAdvice(all, qty())
+    if not S.advice then
+      S.advice = ns:AHHistory(x.id) or ns:AHPriceInfo(x.id, x.link, x.key.itemSuffix) or (x.sell or 0) * 1.5
+      S.why = "none"
+    end
+    S.advice = ns.AHRound(S.advice)
+    putPrice(S.advice)
+    return
+  end
+  if x.deal then
+    local n, cost, gain = ns:AHDealUnits(x.deal, all)
+    S.units = { n = n, cost = cost, gain = gain }
+    if n == 0 then
+      ns:AHDropDeal(x.deal)
+      if not S.msg then say("Trop tard : l'offre est partie, ou elle n'a pas de prix d'achat immédiat.", RED_RGB) end
+    elseif x.commodity and not S.touched then panel.form.qty:Put(n) end
+  end
+  if not x.commodity and S.view ~= "mine" then
+    local keep
+    for _, o in ipairs(all) do if S.offer and o.id == S.offer.id then keep = o end end
+    -- L'offre à confirmer est partie : la suivante, plus chère peut-être, ne s'achète pas avec le même clic
+    if not keep and S.offer and S.phase == "confirm" then S.phase = false; say("Les offres viennent de changer : regarde les nouveaux prix.", RED_RGB) end
+    S.offer = keep or firstOffer()
+  end
+end
+
+---------------------------------------------------------------------------
+-- Actions : chacune part d'un clic sur le grand bouton, et d'un seul
+---------------------------------------------------------------------------
+local function wait() S.phase, S.waitT = "wait", GetTime() end
+-- Prix de vente prêt : offres lues, ou prix choisi par toi (le jeu ne répond pas : au bout de 4 s, à toi de juger)
+local function sellReady() return S.loaded or S.touched or S.late end
+local function doSell()
+  local x = S.sel
+  if not x then return end
+  local ok = ns:AHPost(x, qty(), ns.db.ahDuration or 3, price(), S.phase == "confirm")
+  if ok == "confirm" then S.phase = "confirm"
+  elseif ok then wait()
+  else S.phase = false; say("Cet objet n'est plus dans tes sacs.", RED_RGB) end
+end
+local function doBuy()
+  local x = S.sel
+  if not x then return end
+  if x.commodity then
+    if S.phase == "confirm" and S.quote then
+      wait(); C_AuctionHouse.ConfirmCommoditiesPurchase(x.id, S.quote.n)
+      return
+    end
+    local cost, got = costOf(qty())
+    if got == 0 then return end
+    S.quote = { n = got, expected = cost }
+    S.phase, S.waitT = "quote", GetTime()
+    C_AuctionHouse.StartCommoditiesPurchase(x.id, got, math.ceil(cost / got))
+  elseif S.offer then
+    if S.phase == "confirm" then wait(); C_AuctionHouse.PlaceBid(S.offer.id, S.offer.p) else S.phase = "confirm" end
+  end
+end
+-- Enchère battue suivante (sans offre en cours : l'annuler ne coûte que le dépôt)
+local function nextBeaten()
+  for _, a in ipairs(S.beaten or {}) do if not a.bidder and not a.gone then return a end end
+end
+local function doCancel(a)
+  if not a or S.phase == "wait" then return end
+  local cost = ns:AHCancelCost(a)
+  if (cost > 0 or a.bidder) and S.phase ~= "confirm" then
+    S.phase = "confirm"
+    say("Quelqu'un a déjà fait une offre" .. (cost > 0 and (" : l'annuler te coûte " .. MT(cost)) or "") .. ". Clique encore pour annuler.", RED_RGB)
+    return
+  end
+  if ns:AHCancel(a) then a.gone = true; S.cancelling = a; wait()
+  else S.phase = false; say("Le jeu refuse d'annuler cette enchère.", RED_RGB) end
+end
+
+---------------------------------------------------------------------------
+-- Affichage : colonne de gauche
+---------------------------------------------------------------------------
+local TITLES = { sell = "Dans tes sacs", buy = "", deals = "Trouvées pour toi", mine = "Tes enchères" }
+local function drawList()
+  local L, s = panel.left, skin()
+  S.foot = nil
+  local rows, empty = ROWS_OF[S.view]()
+  local off = math.max(0, math.min(S.off[S.view] or 0, #rows - ROWS))
+  S.rows, S.off[S.view] = rows, off
+  for i = 1, ROWS do
+    local b, e = L.rows[i], rows[i + off]
+    b.e = e or false
+    b:SetShown(e and true or false)
+    if e then
+      local item = not e.head
+      b.head:SetText(e.head or ""); b.head:SetTextColor(rgb(tones().label))
+      b.icon:SetShown(item); b.icon:SetTexture(e.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+      b.right:SetText(item and e.right or ""); b.right:SetTextColor(rgb(e.color or s.text))
+      b.right2:SetText(item and e.right2 or ""); b.right2:SetTextColor(rgb(s.muted))
+      if item and (e.x or e.own) then plain(b.name, e.name) else b.name:SetText(item and e.name or "") end
+      b.name:SetTextColor(rgb(s.text))
+      b.sub:SetText(item and e.sub or ""); b.sub:SetTextColor(rgb(s.muted))
+      b:Look()
+    end
+  end
+  L.empty:SetText(#rows == 0 and empty or ""); L.empty:SetTextColor(rgb(s.muted))
+  L.foot:SetText(S.foot or ""); L.foot:SetTextColor(rgb(s.muted))
+  -- Ascenseur
+  if #rows > ROWS then
+    local full = ROWS * ROW - 3
+    local h = math.max(24, full * ROWS / #rows)
+    L.bar:ClearAllPoints(); L.bar:SetPoint("TOPRIGHT", -4, -(LIST_Y + (full - h) * off / (#rows - ROWS)))
+    L.bar:SetHeight(h); L.bar:SetVertexColor(rgb(s.border)); L.bar:Show()
+  else L.bar:Hide() end
+  -- Ligne du haut de la colonne
+  local buy = S.view == "buy"
+  L.title:SetText(TITLES[S.view]); L.title:SetTextColor(rgb(s.text))
+  L.search:SetShown(buy); L.more:SetShown(buy); L.menu:SetShown(buy or S.view == "sell")
+  L.menu:ClearAllPoints()
+  if buy then L.menu:SetPoint("RIGHT", L.more, "LEFT", -4, 0) else L.menu:SetPoint("TOPRIGHT", -8, -6) end
+  if buy then
+    L.search.Put(S.list and (S.list.craft and ns.Tr(S.list.name) or S.list.name) or S.q or "")
+    local f = S.f
+    local n = (f.class and 1 or 0) + (f.qual and 1 or 0) + (f.mine and 1 or 0) + (f.exact and 1 or 0) + (f.cheap and 1 or 0)
+    L.menu:SetLabel((n > 0 and ("Filtres (" .. n .. ")") or "Filtres") .. " ▾"); L.more:Restyle()
+  else L.menu:SetLabel("Trier ▾") end
+  L.menu:Restyle()
+end
+local function openMenu(b)
+  if S.view == "sell" then
+    local e = { { header = "Trier" } }
+    for _, s in ipairs(SORTS) do e[#e + 1] = { s[1], s[2], on = (ns.db.ahBagSort or "value") == s[1] } end
+    e[#e + 1] = { header = "Afficher" }
+    e[#e + 1] = { "hidden", "Objets cachés", on = S.showHidden }
+    openChoiceMenu(b, e, function(k)
+      if k == "hidden" then S.showHidden = not S.showHidden else ns.db.ahBagSort = k end
+      refresh()
+    end)
+    return
+  end
+  local f = S.f
+  local e = { { header = "Afficher" }, { "mine", "Utilisable par moi", on = f.mine }, { "exact", "Nom exact", on = f.exact },
+    { "cheap", "Bonnes affaires seulement", on = f.cheap }, { header = "Qualité" }, { "q:", "Toutes", on = not f.qual } }
+  for _, q in ipairs(QUALITIES) do e[#e + 1] = { "q:" .. q[1], q[2], on = f.qual == q[1] } end
+  e[#e + 1] = { column = true }
+  e[#e + 1] = { header = "Type" }; e[#e + 1] = { "c:", "Tous", on = not f.class }
+  for _, c in ipairs(CLASSES) do e[#e + 1] = { "c:" .. c[1], c[2], on = f.class == c[1] } end
+  openChoiceMenu(b, e, function(k)
+    local what, v = k:match("^(%a):(.*)$")
+    if what == "q" then f.qual = tonumber(v) elseif what == "c" then f.class = tonumber(v) else f[k] = not f[k] or nil end
+    -- (« Bonnes affaires seulement » trie ce qui est déjà là ; les autres filtres relancent la recherche)
+    if k ~= "cheap" and not S.list and (S.results or S.searching or f.class) then pick(nil); search(S.q) else refresh() end
+  end)
+end
+local function openLists(b)
+  local e = { { header = "Tes listes" } }
+  local c = craftList()
+  if #c.items > 0 then e[#e + 1] = { "craft", c.name, on = S.list and S.list.craft } end
+  for i, l in ipairs(lists()) do e[#e + 1] = { i, l.name, on = S.list == l } end
+  e[#e + 1] = { "new", "Nouvelle liste…" }
+  e[#e + 1] = { "import", "Importer une liste…" }
+  if S.list and not S.list.craft then
+    e[#e + 1] = { header = S.list.name }
+    e[#e + 1] = { "rename", "Renommer…" }; e[#e + 1] = { "copy", "Copier pour un ami…" }; e[#e + 1] = { "delete", "Supprimer…" }
+  end
+  openChoiceMenu(b, e, function(k)
+    local l = S.list
+    if k == "craft" then openList(c)
+    elseif k == "new" then newList(openList)
+    elseif k == "import" then
+      ask("Colle ici la liste reçue :", "", function(t)
+        local got = readList(t)
+        if not got then ns.Print("Ce texte n'est pas une liste de FORGEVER.") return end
+        got.name = freeName(got.name); table.insert(lists(), got); openList(got)
+      end, 4000)
+    elseif k == "rename" then ask("Nom de la liste :", l.name, function(t) if t ~= "" and t ~= l.name then l.name = freeName(t); refresh() end end)
+    elseif k == "copy" then ns:ShowText(l.name, "Ctrl+C pour copier, puis envoie ce texte à ton ami : il l'importe dans « Acheter ».", listText(l))
+    elseif k == "delete" then
+      StaticPopupDialogs.WFO_AH_DELETE = { text = ns.Tr("Supprimer la liste « " .. l.name .. " » ?"):gsub("%%", "%%%%"), button1 = YES or "Oui", button2 = NO or "Non",
+        timeout = 0, whileDead = true, hideOnEscape = true,
+        OnAccept = function()
+          for i, x in ipairs(lists()) do if x == l then table.remove(lists(), i) break end end
+          S.list = nil; pick(nil)
+        end }
+      StaticPopup_Show("WFO_AH_DELETE")
+    elseif lists()[k] then openList(lists()[k]) end
   end)
 end
 
--- Le compteur d'une seconde ne met à jour que l'état ; les listes (prix, améliorations, reventes) ne sont
--- recalculées que si quelque chose a changé, toutes les 5 s pendant un scan, ou une fois par minute (« il y a … »)
-local lastSig, lastFull = nil, -1e9
-local function refresh(force)
+---------------------------------------------------------------------------
+-- Affichage : l'objet choisi
+---------------------------------------------------------------------------
+local FORM_H = { sell = 206, buy = 138, deals = 138, mine = 112 }
+local HINT = { sell = "Choisis un objet de tes sacs.", buy = "Cherche un objet, puis choisis-le pour voir ses offres.",
+  deals = "Choisis une affaire : ses offres sont relues avant d'acheter.", mine = "Choisis une de tes enchères." }
+local function drawChart(x)
+  local c = panel.chart
+  local days = (x.key.itemSuffix or 0) == 0 and ns:AHDays(x.id) or {}
+  local top, today, by = 1, math.floor(time() / 86400), {}
+  for _, d in ipairs(days) do top = math.max(top, d[2]); by[d[1]] = d[2] end
+  c.days = days
+  c:SetShown(#days >= 2)
+  for i = 1, 14 do
+    local b, v = c.bars[i], by[today - 14 + i]
+    b:SetShown(v and true or false)
+    if v then
+      b:SetHeight(math.max(2, 34 * v / top))
+      if i == 14 then b:SetVertexColor(rgb(accent())) else b:SetVertexColor(rgb(skin().muted, 0.55)) end
+    end
+  end
+end
+-- Conseil sous le prix : d'abord ce qui te ferait perdre de l'or
+local function sellNote(x, p)
+  if p <= 0 then return "Indique un prix.", RED_RGB end
+  if x.sell and p < x.sell then return "Le marchand en donne " .. M(x.sell) .. " : à ce prix, vends-le plutôt chez lui.", RED_RGB end
+  if x.sell and p * CUT <= x.sell then return "Une fois la commission payée, le marchand (" .. M(x.sell) .. ") rapporte autant.", GOLD_RGB end
+  local usual, days = ns:AHHistory(x.id)
+  if usual and days >= 3 and p < usual * 0.5 then return "Bien en dessous de son prix habituel (" .. M(usual) .. ").", RED_RGB end
+  local low = firstOffer()
+  if low and p > low.p * 1.3 and not (S.why == "skip" and not S.touched) then return "Plus cher que les offres en cours (" .. M(low.p) .. ") : il risque d'attendre longtemps.", GOLD_RGB end
+  if S.touched or not S.loaded then return nil end
+  if S.why == "own" then return "Tu es déjà le moins cher : même prix." end
+  if S.why == "skip" then return "Une petite offre bradée à " .. M(S.skipped) .. " est laissée de côté : elle partira vite." end
+  if S.why == "low" then return "Au prix le plus bas. À prix égal, la dernière mise en vente part en premier : inutile de baisser." end
+  return "Personne n'en vend en ce moment : c'est toi qui fixes le prix."
+end
+local UNITS = { vendor = "%d sous le prix du marchand (%s) : +%s en les lui revendant.", dis = "%d à bon prix, composants estimés à %s : environ +%s.",
+  market = "%d sous le prix habituel (%s) : +%s s'ils se revendent à ce prix." }
+-- Textes de la fiche : { total, note, couleur, bouton, cliquable, second bouton }
+local FORM = {}
+function FORM.sell(F, x, gold)
+  local n, p, dur = qty(), price(), ns.db.ahDuration or 3
+  F.all:SetLabel("Tout (" .. x.n .. ")")
+  for i, b in ipairs(F.dur) do b:SetActive(dur == i) end
+  local dep = ns:AHDeposit(x, math.min(n, x.n), dur)
+  local note, color = sellNote(x, p)
+  if n > x.n then note, color = "Tu n'en as que " .. x.n .. ".", RED_RGB elseif gold < dep then note, color = "Pas assez d'or pour le dépôt.", RED_RGB end
+  local label = "Mettre en vente"
+  if S.phase == "confirm" then
+    label = "Confirmer la vente"
+    note, color = tostring(rawget(_G, "CONFIRM_AUCTION_POSTING_TEXT") or "Le jeu demande de confirmer."):gsub("|n", " "), GOLD_RGB
+  elseif S.phase == "wait" then label = S.multi and string.format("En cours… %d / %d", S.multi[1], S.multi[2]) or "En cours…"
+  elseif not sellReady() then label = "Lecture des offres…" end
+  return "Total " .. MT(p * n) .. " · tu recevras |cff40ff40" .. MT(math.floor(p * n * CUT)) .. "|r · dépôt " .. MT(dep), note, color,
+    label, sellReady() and n <= x.n and p > 0 and gold >= dep, "Passer"
+end
+function FORM.buy(F, x, gold)
+  local total, cost, got, note, color
+  if x.commodity then
+    local n = qty()
+    cost, got = costOf(n)
+    F.all:SetLabel(S.units and S.units.n > 0 and ("Bon prix (" .. S.units.n .. ")") or "+10")
+    total = not S.loaded and "Lecture des offres…" or got == 0 and "Aucune offre."
+      or ("Total " .. MT(cost) .. (got > 1 and (" · " .. M(cost / got) .. " l'unité") or "") .. (got < n and (" · seulement " .. got .. " en vente") or ""))
+  else
+    local o = S.offer
+    cost, got = o and o.p or 0, o and 1 or 0
+    total = not S.loaded and "Lecture des offres…" or not o and "Aucune offre." or ("Offre choisie : " .. MT(o.p) .. (o.owner and (" · " .. o.owner) or ""))
+  end
+  if S.units and S.units.n > 0 then note, color = UNITS[x.deal.kind]:format(S.units.n, M(x.deal.v), M(S.units.gain)), GREEN_RGB end
+  local usual, days = ns:AHHistory(x.id)
+  if got > 0 and usual and days >= 3 and (x.key.itemSuffix or 0) == 0 and cost / got > usual * 2 then
+    note, color = "Bien plus cher que d'habitude (" .. M(usual) .. ").", RED_RGB
+  end
+  if got > 0 and gold < cost then note, color = "Pas assez d'or.", RED_RGB end
+  local label, usable = "Acheter", got > 0 and gold >= cost
+  if S.phase == "quote" then label = "Prix demandé…"
+  elseif S.phase == "wait" then label = "Achat en cours…"
+  elseif S.phase == "confirm" then
+    local q = x.commodity and S.quote
+    local t = q and q.total or cost
+    label, usable = "Confirmer : " .. MT(t), gold >= t
+    if q and t > q.expected * 1.02 then note, color = "Attention, le prix a monté : " .. MT(t) .. " au lieu de " .. MT(q.expected) .. ".", RED_RGB
+    elseif color ~= RED_RGB then note, color = "Clique encore pour acheter.", GOLD_RGB end
+  end
+  return total, note, color, label, usable, myEntry() and "Retirer de la liste" or "Ajouter à une liste ▾"
+end
+FORM.deals = FORM.buy
+function FORM.mine(_, x)
+  local a, note, color = x.auction, nil, nil
+  local left = not a.sold and leftText(a.left) or ""
+  if a.sold then note, color = "Vendu" .. (a.bidder and (" à " .. a.bidder) or "") .. " : l'or arrive dans ta boîte aux lettres.", GREEN_RGB
+  elseif a.low then note, color = "Moins cher ailleurs : " .. M(a.low) .. ". Annule, puis remets en vente (le dépôt est perdu).", RED_RGB
+  elseif S.mineFound then note, color = "C'est l'offre la moins chère.", GREEN_RGB end
+  local n = 0
+  for _, b in ipairs(S.beaten or {}) do if not b.bidder and not b.gone then n = n + 1 end end
+  return "×" .. a.n .. " · " .. MT(a.p) .. (a.n > 1 and " l'unité" or "") .. (left ~= "" and (" · " .. left) or ""), note, color,
+    S.phase == "wait" and "Annulation…" or S.phase == "confirm" and "Confirmer l'annulation" or "Annuler cette enchère", not a.sold and not a.gone,
+    n > 0 and ("Annuler la suivante (" .. n .. ")") or nil
+end
+local function drawForm(x)
+  local F, v, s = panel.form, S.view, skin()
+  local sell, many = v == "sell", v == "sell" or (v ~= "mine" and x.commodity == true)
+  F:SetHeight(FORM_H[v]); F.box:SetColors(tones().well, s.border)
+  F.qtyL:SetShown(many); F.qty:SetShown(many); F.all:SetShown(many)
+  for _, w in ipairs({ F.priceL, F.gold, F.silver, F.copper, F.goldI, F.silverI, F.copperI, F.durL, F.dur[1], F.dur[2], F.dur[3] }) do w:SetShown(sell) end
+  for _, l in ipairs({ F.qtyL, F.priceL, F.durL }) do l:SetTextColor(rgb(s.muted)) end
+  for _, e in ipairs({ F.qty, F.gold, F.silver, F.copper }) do e:Look() end
+  local y = sell and 108 or many and 42 or 12
+  F.total:ClearAllPoints(); F.total:SetPoint("TOPLEFT", 12, -y); F.total:SetTextColor(rgb(s.text))
+  F.note:ClearAllPoints(); F.note:SetPoint("TOPLEFT", 12, -(y + 19))
+  local total, note, color, label, usable, second = FORM[v](F, x, GetMoney and GetMoney() or 0)
+  if S.msg then note, color = S.msg[1], S.msg[2] end
+  F.total:SetText(total or ""); F.note:SetText(note or ""); F.note:SetTextColor(rgb(color or s.muted))
+  F.main:SetLabel(label); F.main:SetUsable(usable and S.phase ~= "wait" and S.phase ~= "quote")
+  F.second:SetShown(second and true or false)
+  if second then F.second:SetLabel(second); F.second:SetUsable(S.phase ~= "wait") end
+  F.all:Restyle()
+end
+local function drawOffers(x)
+  local R, list, v = panel.offers, offers(), S.view
+  local y = 66 + FORM_H[v] + 12
+  R:ClearAllPoints(); R:SetPoint("TOPLEFT", 12, -y); R:SetPoint("TOPRIGHT", -12, -y)
+  local n = math.min(OFF_N, math.floor((BH - y - 26) / OFF_H))
+  R.title:SetText(not S.loaded and "Lecture des offres…" or #list == 0 and "Personne n'en vend en ce moment."
+    or v == "sell" and "En vente en ce moment · clique pour prendre ce prix" or "En vente en ce moment")
+  R.title:SetTextColor(rgb(tones().label))
+  local off = math.max(0, math.min(S.offOff or 0, #list - n))
+  S.offOff = off
+  -- En surbrillance : ce que tu achèterais
+  local want = (v == "buy" or v == "deals") and x.commodity and qty() or 0
+  for i = 1, off do want = want - (list[i].n - (list[i].mine or 0)) end
+  for i = 1, OFF_N do
+    local b, o = R.rows[i], i <= n and list[i + off] or nil
+    b.o = o or false
+    b:SetShown(o and true or false)
+    if o then
+      b.price:SetText(MT(o.p)); b.price:SetTextColor(rgb(v ~= "sell" and x.sellP and o.p < x.sellP and GREEN_RGB or skin().text))
+      b.qty:SetText("×" .. o.n); b.qty:SetTextColor(rgb(skin().muted))
+      if o.own then b.who:SetText("|cffffd100toi|r") else plain(b.who, o.owner and (o.owner .. ((o.more or 0) > 0 and (" +" .. o.more) or "")) or "") end
+      b.who:SetTextColor(rgb(skin().muted))
+      b.on = (want > 0 and not o.own) or (S.offer ~= nil and S.offer.id == o.id) or (x.auction ~= nil and x.auction.id == o.id)
+      want = want - (o.n - (o.mine or 0))
+      b:Look()
+    end
+  end
+end
+local function drawRight()
+  local x = S.sel
+  local has = x and true or false
+  panel.hint:SetText(has and "" or S.msg and S.msg[1] or HINT[S.view]); panel.hint:SetTextColor(rgb(not has and S.msg and S.msg[2] or skin().muted))
+  for _, w in ipairs({ panel.icon, panel.iconHit, panel.name, panel.info, panel.form, panel.offers }) do w:SetShown(has) end
+  if not has then panel.chart:Hide() return end
+  local commodity = x.commodity
+  describe(x)
+  if S.view == "sell" then x.commodity = commodity end
+  x.sellP = ns:VendorSellPrice(x.link or x.id) or ns:VendorSellPrice(x.id)
+  panel.icon:SetTexture(x.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+  plain(panel.name, colored(x))
+  local bits = { x.sellP and ("Marchand " .. M(x.sellP)) or "Pas de prix chez le marchand" }
+  local usual, days = ns:AHHistory(x.id)
+  local p, t = ns:AHPriceInfo(x.id, x.link, x.key.itemSuffix)
+  if usual and days >= 3 and (x.key.itemSuffix or 0) == 0 then bits[2] = "d'habitude " .. M(usual)
+  elseif p then bits[2] = "HV " .. M(p) .. (ns.AHAge(t) and (" (" .. ns.AHAge(t) .. ")") or "") end
+  panel.info:SetText(table.concat(bits, " · ")); panel.info:SetTextColor(rgb(skin().muted))
+  drawChart(x); drawForm(x); drawOffers(x)
+end
+-- Ce que l'addon sait des prix
+local function statusText()
+  if ns:IsScanning() then return ns.ahStatus or "Lecture en cours…" end
+  if ns:AHFindingDeals() then return "Recherche des bonnes affaires…" end
+  local d, n = ns:AHData(), 0
+  for _ in pairs(d.prices or {}) do n = n + 1 end
+  local txt = (d.t or 0) > 0 and ("Prix lus " .. when(d.t) .. " · " .. (BreakUpLargeNumbers and BreakUpLargeNumbers(n) or n) .. " objets")
+    or "Lis les prix une première fois : compte une à deux minutes."
+  local count, at, who = 0, 0, nil
+  if ns.AHGuildInfo then count, at, who = ns:AHGuildInfo() end
+  if count > 0 and at > (d.t or 0) then txt = txt .. " · guilde : prix de " .. ns.ShortName(who or "?") .. " " .. when(at) end
+  return txt
+end
+refresh = function()
   if not (panel and panel:IsShown()) then return end
-  local busy = ns:IsScanning() or (ns.IsReagentScanning and ns:IsReagentScanning())
-  panel.status:SetText(ns.ahStatus or (busy and "Recherche en cours…" or ""))
-  for _, b in ipairs(panel.buttons) do pcall(b.SetEnabled, b, not busy) end
-  local now = GetTime and GetTime() or 0
-  local sig = table.concat({ tostring(ns.gen or 0), tostring(ns:AHData().t or 0), tostring(ns:AHData().ahSyncT or 0), busy and "1" or "0" }, ":")
-  if not (force == true or sig ~= lastSig or (busy and now - lastFull >= 5) or now - lastFull >= 60) then return end
-  lastSig, lastFull = sig, now
-  local gt, gn, rt, rn, rwant = lastScans()
-  panel.gear:SetText(string.format("|cffffd100Équipement|r : %d objet%s, dernier scan : %s.", gn, gn > 1 and "s" or "", when(gt)))
-  panel.reag:SetText(string.format("|cffffd100Composants de tes recettes|r : %d prix sur %d, dernière mise à jour : %s.", rn, rwant, when(rt)))
-  -- Prix lus par la guilde (GuildAH.lua)
-  local gcount, gtime, gwho = 0, 0, nil
-  if ns.AHGuildInfo then gcount, gtime, gwho = ns:AHGuildInfo() end
-  if panel.guild then
-    local inG = IsInGuild and IsInGuild()
-    panel.guild:SetText(not inG and "" or gcount > 0
-      and string.format("|cffffd100Prix de la guilde|r : %d prix, le dernier lu par %s %s.", gcount, ns.ShortName(gwho or "?"), when(gtime))
-      or "|cffffd100Prix de la guilde|r : aucun pour l'instant. Les prix que tu lis sont partagés avec la guilde.")
+  local s = skin()
+  panel.bg:SetColors(tones().deep, s.border); panel.left.box:SetColors(tones().well, s.border); panel.right.box:SetColors(tones().card, s.border)
+  panel.title:SetTextColor(rgb(s.text))
+  drawList(); drawRight()
+  local deals = ns:AHDeals()
+  for i, v in ipairs(VIEWS) do
+    panel.tabs[i]:SetLabel(v[1] == "deals" and #deals > 0 and (v[2] .. " (" .. #deals .. ")") or v[2])
+    panel.tabs[i]:SetActive(S.view == v[1])
   end
-  -- Aperçu : meilleures améliorations et reventes
-  local ups = ns:AHUpgrades()
-  local lines = {}
-  for i = 1, math.min(4, #ups) do
-    local x = ups[i]
-    lines[#lines + 1] = string.format("%s  |cff00ff00+%.1f|r  %s", ns:ItemLinkOrName(x.id), x.gain, M(x.price))
+  panel.status:SetText(statusText()); panel.status:SetTextColor(rgb(s.muted))
+  panel.money:SetText(GetMoney and MT(GetMoney()) or "")
+  local busy = ns:IsScanning() or ns:AHFindingDeals()
+  panel.scan:SetLabel(busy and "Lecture…" or "Lire les prix"); panel.scan:SetUsable(not busy)
+  panel.close:Restyle()
+end
+ns._AHPanelState = S -- (tests)
+
+---------------------------------------------------------------------------
+-- Changement de vue, réponses du jeu
+---------------------------------------------------------------------------
+lookSell = function()
+  -- Prix du moment pour tout le sac : une ou deux demandes (50 objets chacune), au plus toutes les 5 minutes
+  if S.sellT and GetTime() - S.sellT < 300 then return end
+  local keys, hid = {}, hidden()
+  for _, x in ipairs(ns:AHSellable()) do if not hid[x.id] then keys[#keys + 1] = x.key end end
+  if #keys == 0 then return end
+  S.sellT = GetTime()
+  ns:AHLookKeys(keys, function() refresh() end)
+end
+local function setView(v)
+  dropQuote()
+  S.view = v
+  ns.db.ahView = v
+  if v == "mine" then S.owned, S.mineFound, S.mineT = nil, nil, nil; ns:AHAskOwned()
+  elseif v == "sell" and not ns:IsScanning() then lookSell() end
+  pick(nil)
+end
+ns._AHSetView = setView -- (tests)
+local soon = false
+local function refreshSoon()
+  if soon then return end
+  soon = true
+  C_Timer.After(0.1, function() soon = false; refresh() end)
+end
+function ns._AHSeen(kind, arg)
+  if not (panel and panel:IsShown()) then return end
+  if kind == "offers" then onOffers(arg) end
+  refreshSoon()
+end
+-- Après une vente : ce qu'il reste du même objet, sinon le suivant de la liste
+local function sold()
+  local old, at = S.sel, 1
+  for i, x in ipairs(S.bag or {}) do if old and x.kt == old.kt then at = i end end
+  S.phase, S.multi = false, nil
+  sellRows()
+  local again
+  for _, x in ipairs(S.bag) do if old and x.kt == old.kt then again = x end end
+  pick(again or S.bag[math.min(at, #S.bag)])
+end
+local function failed(t) S.quote, S.phase = nil, false; say(t, RED_RGB); askOffers(); refresh() end
+local function bought()
+  S.quote, S.phase, S.loaded, S.touched = nil, false, false, false
+  say("Acheté ! L'objet t'attend dans ta boîte aux lettres.", GREEN_RGB)
+  askOffers(); refresh()
+end
+local EVENTS = {}
+function EVENTS.AUCTION_HOUSE_AUCTION_CREATED()
+  if S.phase ~= "wait" or S.view ~= "sell" then return end
+  if S.multi and S.multi[1] < S.multi[2] then return end
+  S.created = true -- (la suite quand les sacs sont à jour)
+  C_Timer.After(0.6, function() if S.created then S.created = false; sold() end end)
+end
+function EVENTS.BAG_UPDATE_DELAYED()
+  if S.created then S.created = false; sold() elseif S.view == "sell" then refreshSoon() end
+end
+function EVENTS.AUCTION_MULTISELL_START(total) S.multi = { 0, ns.isNum(total) and total or 1 }; refreshSoon() end
+function EVENTS.AUCTION_MULTISELL_UPDATE(n, total)
+  S.multi = { ns.isNum(n) and n or 0, ns.isNum(total) and total or 1 }
+  S.waitT = GetTime()
+  refreshSoon()
+end
+function EVENTS.AUCTION_MULTISELL_FAILURE() S.phase, S.multi = false, nil; say("La mise en vente s'est arrêtée en route.", RED_RGB); refreshSoon() end
+function EVENTS.AUCTION_HOUSE_POST_WARNING()
+  if S.view ~= "sell" or (S.phase ~= "wait" and S.phase ~= "confirm") then return end
+  S.phase = "confirm"
+  -- (la question du jeu ne vaut que pour sa propre page de vente : ici, c'est le grand bouton qui confirme)
+  if StaticPopup_Hide then pcall(StaticPopup_Hide, "AUCTION_HOUSE_POST_WARNING") end
+  refresh()
+end
+function EVENTS.AUCTION_HOUSE_POST_ERROR()
+  if not S.phase then return end
+  S.phase = false
+  say((tostring(rawget(_G, "AUCTION_POSTING_ERROR_TEXT") or "Le jeu a refusé la mise en vente."):gsub("|n", " ")), RED_RGB); refresh()
+end
+function EVENTS.AUCTION_HOUSE_SHOW_ERROR() -- (le jeu affiche lui-même la raison au milieu de l'écran)
+  if not S.phase then return end
+  dropQuote()
+  if S.cancelling then S.cancelling.gone = nil; S.cancelling = nil end
+  askOffers(); refresh()
+end
+function EVENTS.COMMODITY_PRICE_UPDATED(_, total)
+  if S.phase ~= "quote" or not S.quote then return end
+  S.quote.total = ns.isNum(total) and total or S.quote.expected
+  local ok, left = pcall(C_AuctionHouse.GetQuoteDurationRemaining)
+  S.quoteEnd = GetTime() + (ok and ns.isNum(left) and left > 0 and left or 30)
+  S.phase = "confirm"
+  refresh()
+end
+function EVENTS.COMMODITY_PRICE_UNAVAILABLE() if S.quote then failed("Les offres viennent de changer : regarde les nouveaux prix.") end end
+function EVENTS.COMMODITY_PURCHASE_SUCCEEDED() if S.phase == "wait" and S.quote then bought() end end
+function EVENTS.COMMODITY_PURCHASE_FAILED() if S.quote then failed("Achat refusé : quelqu'un a été plus rapide, ou le prix a changé.") end end
+function EVENTS.AUCTION_HOUSE_PURCHASE_COMPLETED(id) if S.phase == "wait" and S.offer and S.offer.id == id then bought() end end
+function EVENTS.OWNED_AUCTIONS_UPDATED()
+  if S.view ~= "mine" then return end
+  local id = S.sel and S.sel.auction and S.sel.auction.id
+  S.owned = ns:AHOwned()
+  mineRows()
+  if id then
+    S.sel = nil
+    for _, a in ipairs(S.owned) do if a.id == id then S.sel = a.x end end
   end
-  local resale = ns.PriceCompareList and select(1, ns:PriceCompareList()) or {}
-  for i = 1, math.min(3, #resale) do
-    local c = resale[i]
-    lines[#lines + 1] = string.format("%s  |cff40ff40revente +%s|r", ns:ItemLinkOrName(c.id), M(math.floor(c.resale + 0.5)))
-  end
-  panel.preview:SetText(#lines > 0 and table.concat(lines, "\n") or "|cff999999Rien à montrer pour l'instant : lance une mise à jour.|r")
+  if not S.mineT or GetTime() - S.mineT > 20 then lookMine() end
+  refreshSoon()
+end
+function EVENTS.AUCTION_CANCELED()
+  local a = S.cancelling
+  if not a then return end
+  S.cancelling, S.phase = nil, false
+  for i, o in ipairs(S.owned or {}) do if o == a then table.remove(S.owned, i) break end end
+  mineRows()
+  local nx = nextBeaten()
+  pick(nx and nx.x or nil)
+  say("Enchère annulée : l'objet revient par courrier.", GREEN_RGB)
+  refresh()
+end
+function EVENTS.ITEM_KEY_ITEM_INFO_RECEIVED(id)
+  if S.sel and S.sel.id == id and S.sel.commodity == nil then askOffers() end
+  refreshSoon()
+end
+function EVENTS.PLAYER_MONEY() refreshSoon() end
+function EVENTS.AUCTION_HOUSE_CLOSED()
+  S.phase, S.multi, S.quote, S.sellT, S.mineT, S.cancelling, S.sel, S.offers, S.loaded, S.searching, S.created = false, nil, nil, nil, nil, nil, nil, nil, false, false, false
 end
 
-local function showPanel(on)
+showPanel = function(on)
   if not panel then return end
-  if on then panel:Show() else panel:Hide() end
+  panel:SetShown(on)
   if tab then tab:SetAlpha(on and 1 or 0.85) end
-  if on then refresh(true) end
+  if not on then dropQuote(); ns._CloseChoiceMenu() return end
+  setView(ns.db.ahView or "sell")
+  -- Police de l'addon pas encore lue par le jeu : textes reposés un peu après
+  C_Timer.After(0.3, function() refreshFonts() end)
+  C_Timer.After(1.5, function() refreshFonts(true) end)
 end
 
-local function button(parent, text, w, onClick, tip)
-  local b = ns.TrFS(CreateFrame("Button", nil, parent, "UIPanelButtonTemplate"))
-  b:SetSize(w, 26); b:SetText(text)
-  b:SetScript("OnClick", onClick)
-  if tip then
-    b:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrAdd(GameTooltip, text, 1, 1, 1); ns.TrAdd(GameTooltip, tip, nil, nil, nil, true); GameTooltip:Show() end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+---------------------------------------------------------------------------
+-- Construction
+---------------------------------------------------------------------------
+local function buildForm(p)
+  local F = card(p, 12, 66, RW - 24, 200)
+  local function label(t, y) local l = text(F, "GameFontHighlight", 12); l:SetPoint("TOPLEFT", 12, -y); l:SetText(t) return l end
+  -- Un chiffre changé annule une confirmation en attente
+  local function changed() S.touched = true; if S.phase ~= "wait" then dropQuote() end say(nil); refresh() end
+  F.qtyL = label("Quantité", 16)
+  F.qty = numberField(F, 70, function(n)
+    local e = myEntry()
+    if e and n >= 1 then e.q = n end
+    local was = S.touched
+    changed()
+    if S.view == "sell" then S.touched = was end -- (la quantité ne fige pas le prix conseillé)
+  end)
+  F.qty:SetPoint("TOPLEFT", 104, -10)
+  F.all = makeButton(F, "Tout", 110, 24, function()
+    local x, e = S.sel, myEntry()
+    if not x or S.phase == "wait" then return end
+    dropQuote()
+    F.qty:Put(S.view == "sell" and x.n or S.units and S.units.n > 0 and S.units.n or qty() + 10)
+    if e then e.q = qty() end
+    refresh()
+  end)
+  F.all:SetPoint("LEFT", F.qty, "RIGHT", 8, 0)
+  F.priceL = label("Prix à l'unité", 48)
+  local at = 104
+  for _, c in ipairs({ { "gold", 70, "UI-GoldIcon" }, { "silver", 44, "UI-SilverIcon" }, { "copper", 44, "UI-CopperIcon" } }) do
+    local e = numberField(F, c[2], changed)
+    if c[1] ~= "gold" then e:SetMaxLetters(2) end
+    e:SetPoint("TOPLEFT", at, -42)
+    local i = F:CreateTexture(nil, "ARTWORK"); i:SetTexture("Interface\\MoneyFrame\\" .. c[3]); i:SetSize(14, 14); i:SetPoint("LEFT", e, "RIGHT", 4, 0)
+    F[c[1]], F[c[1] .. "I"] = e, i
+    at = at + c[2] + 28
   end
-  return b
+  F.qty.nextField, F.gold.nextField, F.silver.nextField, F.copper.nextField = F.gold, F.silver, F.copper, F.qty
+  F.durL = label("Durée", 80)
+  F.dur = {}
+  for i, d in ipairs(DURATIONS) do
+    F.dur[i] = makeButton(F, d, 58, 24, function()
+      ns.db.ahDuration = i
+      if S.phase == "confirm" then S.phase = false end
+      refresh()
+    end, "seg")
+    F.dur[i]:SetPoint("TOPLEFT", 104 + (i - 1) * 62, -74)
+  end
+  F.total = text(F, "GameFontHighlight", 12, "medium"); F.total:SetWidth(RW - 48); F.total:SetWordWrap(false)
+  F.note = text(F, "GameFontHighlightSmall", 11); F.note:SetWidth(RW - 48); F.note:SetHeight(28); F.note:SetJustifyV("TOP")
+  F.main = makeButton(F, "Mettre en vente", 200, 28, function(self)
+    if self.disabled or S.phase == "wait" or S.phase == "quote" then return end
+    -- Double-clic : le second clic ne compte pas, il validerait un achat sans que tu aies pu lire le prix
+    if S.lastClick and GetTime() - S.lastClick < 0.5 then return end
+    S.lastClick = GetTime()
+    if S.phase ~= "confirm" then say(nil) end
+    if S.view == "sell" then doSell() elseif S.view == "mine" then doCancel(S.sel and S.sel.auction) else doBuy() end
+    refresh()
+  end, "primary")
+  F.main:SetPoint("BOTTOMLEFT", 12, 10)
+  F.second = makeButton(F, "Passer", 172, 28, function(self)
+    local x = S.sel
+    if not x then return end
+    if S.view == "sell" then
+      for i, b in ipairs(S.bag or {}) do if b.kt == x.kt then pick(S.bag[i + 1] or S.bag[1]) return end end
+    elseif S.view == "mine" then
+      -- Un clic : une enchère annulée, la suivante parmi celles qui sont battues
+      local a = nextBeaten()
+      if a then
+        if S.sel ~= a.x then S.sel, S.offers, S.loaded, S.phase = a.x, nil, false, false end
+        doCancel(a)
+      end
+      refresh()
+    elseif myEntry() then removeEntry(S.list, myEntry())
+    else
+      local e = { { header = "Ajouter à" } }
+      for i, l in ipairs(lists()) do e[#e + 1] = { i, l.name } end
+      e[#e + 1] = { "new", "Nouvelle liste…" }
+      openChoiceMenu(self, e, function(k)
+        local function add(l) listAdd(l, x, x.commodity and qty() or 1); say("Ajouté à « " .. l.name .. " ».", GREEN_RGB); refresh() end
+        if k == "new" then newList(add) else add(lists()[k]) end
+      end)
+    end
+  end)
+  F.second:SetPoint("BOTTOMRIGHT", -12, 10)
+  return F
+end
+local function buildOffers(p)
+  local R = CreateFrame("Frame", nil, p)
+  R:SetHeight(OFF_N * OFF_H + 24)
+  R.title = text(R, "GameFontHighlight", 12, "bold"); R.title:SetPoint("TOPLEFT", 2, 0)
+  R.rows = {}
+  for i = 1, OFF_N do
+    local b = CreateFrame("Button", nil, R)
+    b:SetHeight(OFF_H - 2); b:SetPoint("TOPLEFT", 0, -(20 + (i - 1) * OFF_H)); b:SetPoint("TOPRIGHT", 0, -(20 + (i - 1) * OFF_H))
+    b.box = box(b, "BACKGROUND", 4)
+    b.price = text(b, "GameFontHighlight", 12, "medium"); b.price:SetPoint("LEFT", 8, 0); b.price:SetWidth(150); b.price:SetWordWrap(false)
+    b.qty = text(b, "GameFontHighlight", 12); b.qty:SetPoint("LEFT", 166, 0); b.qty:SetWidth(70); b.qty:SetWordWrap(false)
+    b.who = text(b, "GameFontHighlightSmall", 11); b.who:SetPoint("RIGHT", -8, 0); b.who:SetWidth(160); b.who:SetJustifyH("RIGHT"); b.who:SetWordWrap(false)
+    b.o, b.on, b.hover = false, false, false
+    function b:Look() self.box:SetColors((self.on or self.hover) and skin().hover or tones().row, self.on and accent() or nil) end
+    b:SetScript("OnEnter", function(self) self.hover = true; self:Look(); if self.o and self.o.link then itemTip(self, { link = self.o.link }) end end)
+    b:SetScript("OnLeave", function(self) self.hover = false; self:Look(); GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self)
+      local o, x = self.o, S.sel
+      if not (o and x) or S.phase == "wait" or S.view == "mine" then return end
+      dropQuote(); say(nil)
+      if S.view == "sell" then S.touched = true; putPrice(o.p)
+      elseif not x.commodity then if not o.own then S.offer = o end
+      else
+        -- Tout, jusqu'à cette offre comprise
+        local n = 0
+        for _, l in ipairs(offers()) do n = n + l.n - (l.mine or 0); if l == o then break end end
+        S.touched = true
+        panel.form.qty:Put(math.max(1, n))
+      end
+      refresh()
+    end)
+    R.rows[i] = b
+  end
+  R:EnableMouseWheel(true)
+  R:SetScript("OnMouseWheel", function(_, d) S.offOff = math.max(0, (S.offOff or 0) - d); refresh() end)
+  return R
+end
+local function build(parent)
+  local p = CreateFrame("Frame", "WFOAuctionPanel", parent)
+  p:SetSize(PW, PH); p:SetPoint("TOPLEFT", parent, "TOPLEFT", -8, 9)
+  p:SetFrameStrata("HIGH"); p:EnableMouse(true); p:Hide()
+  p.bg = box(p, "BACKGROUND", 12)
+  -- La fenêtre du jeu se déplace aussi par ce panneau (Réglages : fenêtres déplaçables)
+  p:RegisterForDrag("LeftButton")
+  for _, ev in ipairs({ "OnDragStart", "OnDragStop" }) do
+    p:SetScript(ev, function() local f = parent.GetScript and parent:GetScript(ev); if type(f) == "function" then f(parent, "LeftButton") end end)
+  end
+  p.logo = p:CreateTexture(nil, "ARTWORK"); p.logo:SetTexture(MEDIA .. "logo_big"); p.logo:SetSize(44, 44); p.logo:SetPoint("TOPLEFT", 12, -8)
+  p.title = text(p, "GameFontNormalLarge", 16, "bold"); p.title:SetPoint("TOPLEFT", 64, -17); p.title:SetText("Hôtel des ventes")
+  p.tabs = {}
+  local at = 214
+  for i, v in ipairs(VIEWS) do
+    p.tabs[i] = makeButton(p, v[2], v[3], 28, function() setView(v[1]) end, "seg")
+    p.tabs[i]:SetPoint("TOPLEFT", at, -12); at = at + v[3] + 4
+  end
+  p.close = makeButton(p, "×", 26, 26, function()
+    if HideUIPanel and not InCombatLockdown() then HideUIPanel(parent) else parent:Hide() end
+  end, "ghost")
+  p.close:SetPoint("TOPRIGHT", -10, -13)
+  p.scan = makeButton(p, "Lire les prix", 108, 28, function() ns:ScanAH(); refresh() end, "primary"); p.scan:SetPoint("RIGHT", p.close, "LEFT", -6, 0)
+  p.scan.tip = "Lit tout l'hôtel des ventes : prix à jour partout dans l'addon, et bonnes affaires du moment. Compte une à deux minutes, fenêtre ouverte."
+  p.status = text(p, "GameFontHighlightSmall", 11); p.status:SetPoint("TOPLEFT", 64, -54); p.status:SetWidth(560); p.status:SetWordWrap(false)
+  p.money = text(p, "GameFontHighlight", 12, "medium"); p.money:SetPoint("TOPRIGHT", -16, -53); p.money:SetJustifyH("RIGHT")
+  -- Gauche
+  local L = card(p, LX, TOP, LW, BH)
+  p.left = L
+  L.title = text(L, "GameFontHighlight", 13, "bold"); L.title:SetPoint("TOPLEFT", 12, -11)
+  L.menu = makeButton(L, "Trier ▾", 92, 24, openMenu)
+  L.more = makeButton(L, "Listes ▾", 74, 24, openLists); L.more:SetPoint("TOPRIGHT", -8, -6)
+  local typed = 0
+  L.search = ns._SearchField(L, 150, "Chercher un objet", function() return panel:IsShown() and S.view == "buy" end, function(q)
+    q = strtrim(q)
+    typed = typed + 1
+    local mine = typed
+    if q == "" then S.token, S.q, S.list, S.results, S.searching = nil, "", nil, nil, false; pick(nil) return end
+    -- (une demande au jeu quand la frappe s'arrête, pas à chaque lettre)
+    if #q >= 3 then C_Timer.After(0.35, function() if typed == mine and q ~= S.q and S.view == "buy" then S.sel = nil; search(q) end end) end
+  end)
+  L.search:SetPoint("TOPLEFT", 8, -4)
+  L.rows = {}
+  for i = 1, ROWS do L.rows[i] = newRow(L, i) end
+  L.bar = L:CreateTexture(nil, "ARTWORK"); L.bar:SetTexture(WHITE); L.bar:SetWidth(3)
+  L.empty = text(L, "GameFontHighlight", 12); L.empty:SetPoint("TOPLEFT", 16, -(LIST_Y + 14)); L.empty:SetWidth(LW - 32)
+  L.foot = text(L, "GameFontHighlightSmall", 11); L.foot:SetPoint("BOTTOMLEFT", 12, 7); L.foot:SetWidth(LW - 24); L.foot:SetWordWrap(false)
+  L:EnableMouseWheel(true)
+  L:SetScript("OnMouseWheel", function(_, d) S.off[S.view] = math.max(0, (S.off[S.view] or 0) - d * 2); refresh() end)
+  -- Droite
+  local R = card(p, RX, TOP, RW, BH)
+  p.right = R
+  p.hint = text(R, "GameFontHighlight", 13); p.hint:SetPoint("CENTER", 0, 20); p.hint:SetWidth(RW - 80); p.hint:SetJustifyH("CENTER")
+  p.icon = R:CreateTexture(nil, "ARTWORK"); p.icon:SetSize(40, 40); p.icon:SetPoint("TOPLEFT", 14, -13); p.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  p.iconHit = CreateFrame("Button", nil, R); p.iconHit:SetSize(280, 44); p.iconHit:SetPoint("TOPLEFT", 12, -11)
+  p.iconHit:SetScript("OnEnter", function(self)
+    local x, lines = S.sel, {}
+    if not x then return end
+    for i, l in ipairs(ns:AHPosts(x.id)) do
+      if i == 1 then lines[1] = "Tes dernières mises en vente" end
+      lines[#lines + 1] = date("%d/%m", l.t) .. " : " .. MT(l.p) .. " ×" .. l.n
+    end
+    itemTip(self, x, lines)
+  end)
+  p.iconHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  p.name = text(R, "GameFontNormalLarge", 15, "bold"); p.name:SetPoint("TOPLEFT", 64, -14); p.name:SetWidth(RW - 64 - 124); p.name:SetWordWrap(false)
+  p.info = text(R, "GameFontHighlightSmall", 11); p.info:SetPoint("TOPLEFT", 64, -37); p.info:SetWidth(RW - 64 - 124); p.info:SetWordWrap(false)
+  -- Prix des 14 derniers jours
+  local c = CreateFrame("Frame", nil, R)
+  c:SetSize(14 * 7, 36); c:SetPoint("TOPRIGHT", -14, -14); c:EnableMouse(true)
+  c.bars, c.days = {}, {}
+  for i = 1, 14 do
+    local b = c:CreateTexture(nil, "ARTWORK"); b:SetTexture(WHITE); b:SetWidth(5); b:SetPoint("BOTTOMLEFT", (i - 1) * 7, 0)
+    c.bars[i] = b
+  end
+  c:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT"); ns.TrAdd(GameTooltip, "Prix le plus bas, jour par jour", 1, 0.82, 0)
+    for i = #self.days, 1, -1 do
+      GameTooltip:AddDoubleLine(date("%d/%m", self.days[i][1] * 86400 + 43200), MT(self.days[i][2]), 0.8, 0.8, 0.85, 1, 1, 1)
+    end
+    GameTooltip:Show()
+  end)
+  c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  p.chart = c
+  p.form, p.offers = buildForm(R), buildOffers(R)
+  return p
+end
+-- Réponses du jeu, et garde-fou : une réponse perdue ne bloque pas la page ; un prix confirmé a une durée
+local function listen()
+  local f = CreateFrame("Frame")
+  for _, e in ipairs({ "AUCTION_HOUSE_AUCTION_CREATED", "BAG_UPDATE_DELAYED", "AUCTION_MULTISELL_START", "AUCTION_MULTISELL_UPDATE", "AUCTION_MULTISELL_FAILURE",
+    "AUCTION_HOUSE_POST_WARNING", "AUCTION_HOUSE_POST_ERROR", "AUCTION_HOUSE_SHOW_ERROR", "COMMODITY_PRICE_UPDATED", "COMMODITY_PRICE_UNAVAILABLE",
+    "COMMODITY_PURCHASE_SUCCEEDED", "COMMODITY_PURCHASE_FAILED", "AUCTION_HOUSE_PURCHASE_COMPLETED", "OWNED_AUCTIONS_UPDATED", "AUCTION_CANCELED",
+    "ITEM_KEY_ITEM_INFO_RECEIVED", "PLAYER_MONEY", "AUCTION_HOUSE_CLOSED" }) do f:RegisterEvent(e) end
+  f:SetScript("OnEvent", function(_, e, ...)
+    if EVENTS[e] and (e == "AUCTION_HOUSE_CLOSED" or panel:IsShown()) then EVENTS[e](...) end
+  end)
+  local was = false
+  C_Timer.NewTicker(1, function()
+    if not panel:IsShown() then return end
+    local now, busy = GetTime(), ns:IsScanning() or ns:AHFindingDeals()
+    if (S.phase == "wait" or S.phase == "quote") and now - (S.waitT or 0) > 10 then
+      if S.cancelling then S.cancelling.gone = nil; S.cancelling = nil end
+      S.multi = nil
+      dropQuote(); say("Le jeu n'a pas répondu : réessaie.", RED_RGB); refresh()
+    elseif S.phase == "confirm" and S.quote and now > (S.quoteEnd or now) then
+      dropQuote(); say("Ce prix n'est plus garanti : demande-le à nouveau.", RED_RGB); refresh()
+    elseif S.view == "sell" and S.sel and not sellReady() and now - (S.pickT or 0) > 4 then S.late = true; refresh()
+    elseif busy then panel.status:SetText(statusText())
+    elseif was then refresh() end
+    was = busy
+  end)
 end
 
 -- Réglage « Onglet dans l'hôtel des ventes » : onglet et panneau cachés (ou remontrés) sans recharger
@@ -107,14 +1294,21 @@ function ns:UpdateAHTab()
     return
   end
   tab:SetShown(on)
-  if not on and panel and panel:IsShown() then showPanel(false) end
+  if not on and panel:IsShown() then showPanel(false) end
+end
+
+-- « Ouvrir directement l'onglet FORGEVER » (Réglages) : à chaque ouverture de l'hôtel des ventes
+local function autoOpen()
+  if not (tab:IsShown() and ns:ConfortOn("ahOpen")) then return end
+  C_Timer.After(0, function() if ns:IsAHOpen() and not panel:IsShown() then showPanel(true) end end)
 end
 
 function ns:AttachAHTab()
   if self:UsageMode() == "guild" then return end
   if self.opts and self.opts.ahTab == false then return end
   local parent = AuctionHouseFrame or AuctionFrame
-  if not parent or tab then return end
+  if not parent then return end
+  if tab then return autoOpen() end
   -- Onglet à droite du dernier onglet existant (Blizzard, puis ceux d'autres addons)
   local last
   if type(parent.Tabs) == "table" and #parent.Tabs > 0 then last = parent.Tabs[#parent.Tabs] end
@@ -147,52 +1341,13 @@ function ns:AttachAHTab()
   place()
   parent:HookScript("OnShow", function() place(); C_Timer.After(0.5, place); C_Timer.After(2, place) end)
   C_Timer.After(0.5, place); C_Timer.After(2, place)
-  t:SetScript("OnClick", function() showPanel(not (panel and panel:IsShown())) end)
-  tab = t
-
-  -- Panneau posé sur le contenu de la fenêtre
-  local p = CreateFrame("Frame", "WFOAuctionPanel", parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  p:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, -60)
-  p:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -8, 28)
-  p:SetFrameStrata("HIGH")
-  if p.SetBackdrop then
-    p:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    p:SetBackdropColor(0.05, 0.06, 0.09, 0.97); p:SetBackdropBorderColor(0.3, 0.6, 0.9, 0.9)
-  end
-  p:EnableMouse(true)
-  local title = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
-  title:SetPoint("TOPLEFT", 18, -16); title:SetText("FORGEVER · prix utilisés par l'addon")
-  local sub = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-  sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6); sub:SetWidth(620); sub:SetJustifyH("LEFT")
-  sub:SetText("Les prix servent aux améliorations à acheter, aux coûts de fabrication et à la comparaison avec les marchands.")
-  p.gear = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); p.gear:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -16)
-  p.reag = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); p.reag:SetPoint("TOPLEFT", p.gear, "BOTTOMLEFT", 0, -6)
-  p.buttons = {}
-  local b1 = button(p, "Tout mettre à jour", 160, function() ns:AHUpdateAll(); C_Timer.After(0.2, function() refresh(true) end) end,
-    "Lit l'équipement en vente, puis le prix de chaque composant de tes recettes. Compte une à deux minutes.")
-  p.guild = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); p.guild:SetPoint("TOPLEFT", p.reag, "BOTTOMLEFT", 0, -6)
-  b1:SetPoint("TOPLEFT", p.guild, "BOTTOMLEFT", 0, -16)
-  local b2 = button(p, "Équipement seulement", 160, function() ns:ScanAH(); C_Timer.After(0.2, function() refresh(true) end) end,
-    "Objets équipables à ton niveau : améliorations et budget.")
-  b2:SetPoint("LEFT", b1, "RIGHT", 8, 0)
-  local b3 = button(p, "Composants seulement", 160, function() ns:ScanReagentPrices(); C_Timer.After(0.2, function() refresh(true) end) end,
-    "Une recherche par composant de tes recettes (sans prix marchand), au rythme autorisé par le jeu.")
-  b3:SetPoint("LEFT", b2, "RIGHT", 8, 0)
-  local b4 = button(p, "Ouvrir dans l'addon", 150, function() ns:ShowHub("ah") end, "Page Hôtel des ventes de l'addon : améliorations, budget, marchand ou HV.")
-  b4:SetPoint("LEFT", b3, "RIGHT", 8, 0)
-  p.buttons = { b1, b2, b3 }
-  p.status = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")); p.status:SetPoint("TOPLEFT", b1, "BOTTOMLEFT", 0, -12)
-  local ph = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontNormal")); ph:SetPoint("TOPLEFT", p.status, "BOTTOMLEFT", 0, -16); ph:SetText("Aperçu")
-  p.preview = ns.TrFS(p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); p.preview:SetPoint("TOPLEFT", ph, "BOTTOMLEFT", 0, -6)
-  p.preview:SetWidth(620); p.preview:SetJustifyH("LEFT"); p.preview:SetSpacing(4)
-  local close = CreateFrame("Button", nil, p, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", -2, -2)
-  close:SetScript("OnClick", function() showPanel(false) end)
-  p:Hide()
-  panel = p
+  t:SetScript("OnClick", function() showPanel(not panel:IsShown()) end)
+  tab, panel = t, build(parent)
+  listen()
   -- Un onglet de Blizzard choisi : le panneau se range
-  if hooksecurefunc and AuctionHouseFrame and AuctionHouseFrame.SetDisplayMode then hooksecurefunc(AuctionHouseFrame, "SetDisplayMode", function() showPanel(false) end) end
-  if hooksecurefunc and AuctionFrameTab_OnClick then hooksecurefunc("AuctionFrameTab_OnClick", function() showPanel(false) end) end
-  -- Mise à jour de l'affichage pendant les scans
-  C_Timer.NewTicker(1, function() if panel:IsShown() then refresh() end end)
+  local function away() if panel:IsShown() then showPanel(false) end end
+  if hooksecurefunc and AuctionHouseFrame and AuctionHouseFrame.SetDisplayMode then hooksecurefunc(AuctionHouseFrame, "SetDisplayMode", away) end
+  if hooksecurefunc and AuctionFrameTab_OnClick then hooksecurefunc("AuctionFrameTab_OnClick", away) end
+  autoOpen()
 end
 end)

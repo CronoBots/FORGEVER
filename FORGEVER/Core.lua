@@ -150,6 +150,8 @@ do
     -- Typographie anglaise : pas d'espace avant « : ; ! ? », guillemets droits, « n° » → « # »
     -- Dates « le 09/12 à 23:27 » : « on 09/12 at 23:27 » (jour/mois, comme partout dans l'addon)
     local r = table.concat(out):gsub("(%d%d/%d%d) à (%d%d?[:h]%d%d)", "%1 at %2"):gsub("%f[%w]le (%d%d/%d%d)", "on %1"):gsub("(%S) ([:;!?])", "%1%2"):gsub("« ", "\""):gsub(" »", "\""):gsub("«", "\""):gsub("»", "\""):gsub("n° ?", "#")
+    -- « il y a 5 min » : « 5 min ago » (un jour s'écrit « d »)
+    r = r:gsub("%f[%w]ago (%d+) (%a+)", function(n, u) return n .. " " .. (u == "j" and "d" or u) .. " ago" end)
     if memoN > 4000 then memo, memoN = {}, 0 end
     memo[s], memoN = r, memoN + 1
     return r

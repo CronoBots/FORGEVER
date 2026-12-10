@@ -419,7 +419,8 @@ ns._VerNewer = verNewer
 -- Scène de la cabine d'essayage du jeu (ns.SetSceneActor, Hub.lua). Le jeu ne dessine tel qu'il est (sexe, peau,
 -- visage, cheveux, transmogrification) qu'un joueur proche : groupe ou raid, cible, nom affiché. Pour les autres,
 -- un aperçu signalé : ton personnage dans sa race avec son équipement (même sexe que toi), ou un joueur proche de
--- sa race et de son sexe avec son équipement ; sinon son portrait de race avec l'emblème de sa classe.
+-- sa race et de son sexe avec son équipement, ou un modèle du jeu habillé comme lui (11/12/2026) ; sinon son portrait de
+-- race avec l'emblème de sa classe.
 -- Tout le monde sur une seule page (demandé le 11/12/2026), sur une ou plusieurs rangées ; au-delà de 40, une page de plus.
 -- Un personnage en 3D prend une place, un portrait 0,75 ; en plus, 0,6 pour un familier et 0,35 pour une arme à deux
 -- mains, tenue en travers (demandé le 10/12/2026 : personne sur son voisin, familiers plus grands, derrière leur maître)
@@ -428,7 +429,11 @@ local SHOW_N, PET_W, FACE_W, LONG_W = 40, 0.6, 0.75, 0.35
 local HANDS = { [16] = "MAINHANDSLOT", [17] = "SECONDARYHANDSLOT" }
 local showN = 0 -- connectés avec l'addon (sous-titre de l'onglet)
 -- Comment montrer ce membre : "me", "unit" (son vrai personnage), "approx" (ta silhouette dans sa race), "borrow"
--- (un joueur proche de sa race et de son sexe) ou "portrait" ; puis l'unité dessinée et la race imposée
+-- (un joueur proche de sa race et de son sexe), "figure" (un modèle du jeu) ou "portrait" ; puis l'unité dessinée et la
+-- race imposée
+-- Modèle du jeu : accepte-t-il ses vêtements ? « nil » : pas encore vu ; la réponse du jeu est vérifiée la première fois
+-- (proveFigure), le portrait reste affiché en attendant. Gardée pour l'analyse dans WFO_DB.figure3D.
+local figureOK
 local function showMode(name, rec)
   if name == ns.GuildMe() then return "me", "player" end
   local u = ns.LookUnitOf and ns.LookUnitOf(name)
@@ -441,6 +446,10 @@ local function showMode(name, rec)
   if (rec.sex or mySex) == mySex then return "approx", "player", raceID ~= myRace and raceID or nil end
   local look = ns.LookAlike and ns.LookAlike(raceID, rec.sex)
   if look then return "borrow", look end
+  -- (déjà vérifié avec cette version du jeu, une autre fois)
+  local seen = figureOK == nil and ns.db.figure3D
+  if seen and seen.ok and seen.build == (GetBuildInfo and select(2, GetBuildInfo()) or nil) then figureOK = true end
+  if figureOK ~= false and ns.STUDIO_BARE and ns.STUDIO_BARE[raceID] then return "figure", nil, raceID end
   return "portrait"
 end
 -- (une seule fois par membre et par affichage : la liste des joueurs proches est longue à parcourir)
@@ -509,31 +518,58 @@ local function holdsMine(actor, rec)
   end
   return false
 end
+-- Le modèle du jeu porte-t-il vraiment sa tenue ? Relu sur le personnage une fois chargé : au moins la moitié de ses pièces
+local function proveFigure(actor, rec, still, tries)
+  if figureOK ~= nil or not still() then return end
+  local look, gear = ns.ParseLook and ns.ParseLook(rec.look), ns.ParseGear(rec.gear) or {}
+  local want, got = 0, 0
+  local okL, loaded = pcall(actor.IsLoaded, actor)
+  loaded = okL and loaded and true or false
+  for slot = 1, 17 do
+    local has = look and look[slot] and ns.isNum(look[slot].a) and look[slot].a > 0 or not look and gear[slot] and (gear[slot].id or 0) > 0
+    if has and slot ~= 2 and (slot < 11 or slot > 14) then -- (cou, anneaux et bijoux ne se voient pas)
+      want = want + 1
+      local ok, info = pcall(actor.GetItemTransmogInfo, actor, slot)
+      local a = ok and type(info) == "table" and info.appearanceID
+      if ns.isNum(a) and a > 0 then got = got + 1 end
+    end
+  end
+  local good = loaded and want > 0 and got * 2 >= want
+  -- (tenue pas encore reçue du jeu : relue quelques fois)
+  if not good and tries < 5 then C_Timer.After(1.2, function() proveFigure(actor, rec, still, tries + 1) end) return end
+  figureOK = good
+  ns.db.figure3D = { at = time(), build = GetBuildInfo and select(2, GetBuildInfo()) or nil, ok = good, loaded = loaded, want = want, got = got }
+  if hub:IsShown() and hub.page == "guild" and hub.gtab == "showcase" then ns:ShowHub("guild") end
+end
+ns._FigureOK = function(v) figureOK = v end -- (tests)
 local function dressCell(c, name, rec, mode, unit, raceID)
   -- (même membre, même façon, même équipement : rien à recharger ; le jeton d'un joueur proche peut changer)
   local key = mode .. "|" .. name .. "|" .. (rec.gear or "") .. "|" .. (rec.look or "")
   if c.dressKey == key and c.actor then return true end
   local file, sex
-  if mode == "me" or mode == "approx" then
+  if mode == "figure" then file, sex = rec.race, rec.sex
+  elseif mode == "me" or mode == "approx" then
     file, sex = rec.race or (UnitRace and select(2, UnitRace("player"))), UnitSex and UnitSex("player") or 2
   else
     file, sex = select(2, UnitRace(unit)), UnitSex(unit)
   end
-  local preview = mode == "approx" or mode == "borrow"
+  local preview = mode ~= "me" and mode ~= "unit"
   -- (le jeu réutilise ses personnages d'une case à l'autre : les essais en attente de l'ancien membre s'arrêtent)
   local token = {}
   c.dressToken = token
   local function still() return c.dressToken == token and c.actor ~= false end
-  local actor = ns.SetSceneActor(c.ms, unit, file, sex, raceID, function(a)
-    if c.actor == a and preview and still() then wearGear(a, rec, still) end
-  end, preview)
+  local function loaded(a) if c.actor == a and preview and still() then wearGear(a, rec, still) end end
+  local actor
+  if mode == "figure" then actor = ns.SetSceneFigure(c.ms, file, sex, raceID, loaded)
+  else actor = ns.SetSceneActor(c.ms, unit, file, sex, raceID, loaded, preview) end
   c.actor = actor or false
   if not actor then c.dressKey = false; return false end
   c.dressKey = key
   if preview then
     wearGear(actor, rec, still)
     -- (contrôlé une fois le personnage chargé : jamais ton arme à la place de la sienne)
-    C_Timer.After(1.5, function() if still() and c.actor == actor and holdsMine(actor, rec) then wearGear(actor, rec, still) end end)
+    if mode == "figure" then C_Timer.After(1.2, function() if c.actor == actor then proveFigure(actor, rec, still, 1) end end)
+    else C_Timer.After(1.5, function() if still() and c.actor == actor and holdsMine(actor, rec) then wearGear(actor, rec, still) end end) end
   end
   if c.ms.wide and c.ms.wide > 1 then ns.WidenScene(c.ms, c.ms.wide) end
   return true
@@ -551,6 +587,8 @@ local SHOW_TIP = {
   -- (fiche 3.9.5 et plus : son apparence portée, transmogrifications comprises)
   approxT = "Aperçu : sa race et sa tenue (transmogrifications comprises), sur ta silhouette. Son vrai visage s'affiche quand ce personnage est près de toi.",
   borrowT = "Aperçu : sa race, son sexe et sa tenue (transmogrifications comprises), sur un personnage proche. Son vrai visage s'affiche quand ce personnage est près de toi.",
+  figure = "Aperçu : sa race, son sexe et son équipement, sur un modèle du jeu. Son vrai visage s'affiche quand ce personnage est près de toi.",
+  figureT = "Aperçu : sa race, son sexe et sa tenue (transmogrifications comprises), sur un modèle du jeu. Son vrai visage s'affiche quand ce personnage est près de toi.",
   portrait = "En 3D quand ce personnage est près de toi, ou quand un autre de sa race et de son sexe l'est (le jeu ne sait pas changer le sexe d'un aperçu).",
 }
 -- Texte trop long pour sa colonne : police plus petite (jusqu'à 2 points de moins), puis coupé avec « … »
@@ -690,18 +728,19 @@ local function splitRows(plan, lines)
   end
 end
 -- Le nombre de rangées qui montre tout le monde le plus grand : sw, la largeur d'un personnage
+local TALL = 0.28
 local function arrange(plan, W, H)
   local best
   for lines = 1, math.min(5, math.max(1, #plan)) do
     local rows, long = splitRows(plan, lines)
     if #rows == lines then
       local t = LABELS[math.min(lines, #LABELS)]
-      local rowH = math.floor((H - 8) / lines)
       local u = (W - 36) / math.max(1, long)
-      -- (au-dessus de la tête, un tiers de sa taille pour les épaulières et les armes)
-      local sw = math.max(20, math.floor(math.min(239, (u - 6) * 0.98, (rowH - t.h - 10) / (lines == 1 and 1.78 or 1.55))))
+      -- (au-dessus de la tête, de la place pour les épaulières et les armes : 1,5 fois sa largeur en tout, et TALL de plus
+      -- pour la rangée du haut, que rien ne sépare du bord du cadre ; capture du 11/12/2026 : épaulières à 1,65)
+      local sw = math.max(20, math.floor(math.min(239, (u - 6) * 0.98, (H - 8 - lines * (t.h + 6)) / (1.5 * lines + TALL))))
       if not best or sw > best.sw then
-        best = { lines = lines, rows = rows, t = t, rowH = rowH, sw = sw, u = math.floor(math.min(250, u, sw * 1.25 + 8)) }
+        best = { lines = lines, rows = rows, t = t, rowH = math.floor((H - 8 - sw * TALL) / lines), sw = sw, u = math.floor(math.min(330, u, sw * 1.6)) }
       end
     end
   end
@@ -712,8 +751,9 @@ ns._ShowcaseArrange = arrange
 -- Mesuré sur les captures du 10/12/2026 : la caméra de la cabine d'essayage règle la taille du personnage sur la largeur
 -- de la scène (sw, scène 2,4 fois plus haute que large) : les pieds à 20 % du bas, 1,34 sw de haut, épaulières comprises à
 -- peu près sw de large. Une place fait donc au moins sw de large. La scène voit WIDE fois plus large (ns.WidenScene) pour
--- que les armes et les grandes épaulières ne soient pas coupées ; la souris, elle, n'y est prise que dans la colonne.
-local WIDE = 1.7
+-- que les armes, leurs lueurs et les grandes épaulières ne soient pas coupées (à 1,7, une lueur l'était encore : capture du
+-- 11/12/2026) ; la souris, elle, n'y est prise que dans la colonne.
+local WIDE = 2.6
 local function placeCell(f, c, p, g, x, y)
   local u, sw, feet = g.u, g.sw, g.t.h + 6
   local mh = math.floor(sw * 2.4)
@@ -763,7 +803,7 @@ local function layoutShowcase(f, plan)
   local g = arrange(plan, W, H)
   f.lines = g.lines
   -- (la hauteur qui reste : le tiers sous la rangée, au lieu de tout au-dessus)
-  local lift = math.floor(math.max(0, g.rowH - g.t.h - 6 - g.sw * 1.6) * 0.35)
+  local lift = math.floor(math.max(0, g.rowH - g.t.h - 6 - g.sw * 1.5) * 0.35)
   for r, row in ipairs(g.rows) do
     local long = 0
     for _, i in ipairs(row) do long = long + math.floor(g.u * plan[i].w) end
@@ -790,7 +830,7 @@ local function showcaseWho()
   local rank = hub.showRank
   for _, n in ipairs(who) do
     local mode = not rank[n] and modeOf(n, members[n])
-    if mode then rank[n] = mode == "me" and 1 or mode == "portrait" and 3 or 2 end
+    if mode then rank[n] = mode == "me" and 1 or (mode == "portrait" or mode == "figure") and 3 or 2 end
   end
   table.sort(who, function(a, b)
     if rank[a] ~= rank[b] then return rank[a] < rank[b] end
@@ -860,9 +900,12 @@ local function showShowcase()
       if mode ~= "portrait" and not (c.ms and dressCell(c, n, m, mode, p.unit, p.raceID)) then mode = "portrait" end
       c.mode = mode
       c.hasLook = ns.ParseLook(m.look) ~= nil
-      if mode == "portrait" then
-        if c.ms then c.ms:Hide() end
-        c.actor, c.dressKey = false, false
+      -- Modèle du jeu jamais vérifié : il se prépare, invisible, derrière le portrait
+      local wait = mode == "figure" and figureOK == nil
+      if c.ms then c.ms:SetAlpha(wait and 0 or 1) end
+      if mode == "portrait" or wait then
+        if c.ms then c.ms:SetShown(wait) end
+        if not wait then c.actor, c.dressKey = false, false end
         local atlas = raceIcon(m)
         local shown = atlas and pcall(c.icon.SetAtlas, c.icon, atlas)
         if not shown then c.icon:SetTexture(classIcon(m.class)) end
@@ -875,7 +918,7 @@ local function showShowcase()
       else
         c.icon:Hide(); c.badge:Hide(); c.note:Hide()
         c.ms:Show(); c.halo:Show(); c.shade:Show()
-        c.flag:SetText(mode == "me" and "Toi" or (mode == "approx" or mode == "borrow") and "Approximatif" or "")
+        c.flag:SetText(mode == "me" and "Toi" or mode ~= "unit" and "Approximatif" or "")
         if mode == "me" then c.flag:SetTextColor(rgb(accent())) else c.flag:SetTextColor(0.62, 0.62, 0.66) end
       end
       -- Son familier derrière lui (chasseur, démoniste)

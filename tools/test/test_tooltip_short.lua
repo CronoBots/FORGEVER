@@ -1,5 +1,6 @@
 -- Infobulle d'objet courte (09/12/2026 : bloc FORGEVER jugé trop long) : montants arrondis, fabrication en deux
--- lignes sans formule, moyenne de l'HV seulement pour une bonne affaire, pas de conseil de vente pour un objet lié
+-- lignes sans formule. Prix de vente (demande du 11/12/2026) : marchand et hôtel des ventes, pile comprise, le plus
+-- rentable en vert, l'âge du prix, le prix habituel seulement s'il s'écarte nettement ; objet lié : le marchand seul
 dofile("tools/test/test_drakotan.lua")
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
@@ -9,37 +10,58 @@ local ID = 90011
 ns.db.crafts = ns.db.crafts or {}
 ns.db.crafts[ID] = { r = { [90012] = 2 }, m = 1, p = "Travail du cuir", by = { "Moi" } }
 local P = { [90012] = 1241748, [ID] = 2779886 }
-local realAH, realDeal, realCmp = ns.AHPrice, ns.AHDeal, ns.PriceCompare
+local realAH, realInfo, realHist, realCmp, realSell = ns.AHPrice, ns.AHPriceInfo, ns.AHHistory, ns.PriceCompare, ns.VendorSellPrice
+local SELL, READ, USUAL, DAYS = 32856, time(), nil, 0
 ns.AHPrice = function(_, id) return P[id] end
-ns.AHDeal = function() return nil, 2754449 end
-ns.PriceCompare = function() return { ah = P[ID], sell = 32856, better = 2607636 } end
+ns.AHPriceInfo = function(_, id) if P[id] then return P[id], READ, "me" end end
+ns.AHHistory = function() return USUAL, DAYS end
+ns.VendorSellPrice = function() return SELL end
+ns.PriceCompare = function() return { ah = P[ID], sell = SELL } end
 
-local function tip(boundText)
+local RAW
+local function tip(boundText, stack)
   local t = { out = {} }
+  function t:GetTooltipData() return stack and { guid = "Item-1" } or {} end
+  C_Item.GetItemLocation = function(g) return g == "Item-1" and { bag = 0 } or nil end
+  C_Item.GetStackCount = function() return stack end
   function t:AddLine(l) self.out[#self.out + 1] = l end
   function t:AddDoubleLine(a, b) self.out[#self.out + 1] = a .. "  ||  " .. b end
   function t:GetName() return "WFOTestTip" end
   t.GetItem = function() return "x", "|cff0070dd|Hitem:" .. ID .. "::::::::60:::::|h[Armure de l'aube]|h|r" end
   _G.WFOTestTipTextLeft4 = { GetText = function() return boundText end }
   ns._OnTooltipItem(t)
-  return plain(table.concat(t.out, "\n"))
+  RAW = table.concat(t.out, "\n")
+  return plain(RAW)
 end
 
 local free = tip("Torse")
 print(free)
 check("fabrication : coût le plus bas, arrondi (2 × 124 po 17 pa = 248 po)", free:find("Coût de fabrication  ||  248", 1, true) ~= nil)
 check("bénéfice à l'HV sur une ligne (278 po − 5 % − 248 po = 15 po 74 pa), sans formule", free:find("Bénéfice à l'HV  ||  +15 74", 1, true) ~= nil and not free:find("commission", 1, true))
-check("prix à l'HV arrondi (277 po 98 pa 86 pc → 278 po), sans moyenne", free:find("Hôtel des ventes  ||  278\n", 1, true) ~= nil
-  and not free:find("moy", 1, true))
-check("objet non lié : « Rapporte plus à l'HV »", free:find("Rapporte plus à l'HV  ||  +261", 1, true) ~= nil)
-check("plus de « Coût en achetant » ni de « Vends-le »", not free:find("achetant", 1, true) and not free:find("Vends-le", 1, true))
+check("prix de vente : marchand 3 po 29, HV arrondi (277 po 98 pa 86 pc → 278 po), lu aujourd'hui : pas d'âge",
+  free:find("Vente marchand  ||  3 29", 1, true) ~= nil and (free .. "\n"):find("Vente à l'HV  ||  278\n", 1, true) ~= nil)
+check("le plus rentable en vert : l'HV", RAW:find("Vente à l'HV  ||  |cff40ff40", 1, true) ~= nil and not RAW:find("Vente marchand  ||  |cff40ff40", 1, true))
+check("plus de « Coût en achetant », « Vends-le », « Hôtel des ventes » ni « Rapporte plus »", not free:find("achetant", 1, true)
+  and not free:find("Vends-le", 1, true) and not free:find("Hôtel des ventes", 1, true) and not free:find("Rapporte plus", 1, true))
 
+-- Gangrétoffe de la capture : 20 pa au marchand, 70 pa 21 à l'HV hier, une pile de 13, 95 pa d'habitude
+P[ID], SELL, READ, USUAL, DAYS = 7021, 2000, time() - 86400, 9500, 4
+local pile = tip("Torse", 13)
+print(pile)
+check("pile : total entre parenthèses, âge du prix", pile:find("Vente marchand  ||  20 (×13 : 2 60)", 1, true) ~= nil
+  and pile:find("Vente à l'HV · hier  ||  70 21 (×13 : 9 13)", 1, true) ~= nil)
+check("prix habituel quand il s'écarte nettement", pile:find("Prix habituel à l'HV  ||  95", 1, true) ~= nil)
+USUAL = 7500
+check("prix habituel proche : pas de ligne", not tip("Torse", 13):find("habituel", 1, true))
+-- Après la commission de 5 %, 2 100 ne rapporte que 1 995 : le marchand est devant
+P[ID] = 2100
+tip("Torse")
+check("l'HV rapporte moins une fois la commission payée : le marchand en vert", RAW:find("Vente marchand  ||  |cff40ff40", 1, true) ~= nil and not RAW:find("hier|r  ||  |cff40ff40", 1, true))
 local bound = tip("Lié")
-check("objet lié : pas de conseil de vente", not bound:find("Rapporte plus", 1, true) and bound:find("Hôtel des ventes", 1, true) ~= nil)
+check("objet lié : le marchand seul", bound:find("Vente marchand", 1, true) ~= nil and not bound:find("Vente à l'HV", 1, true))
+SELL = nil
+check("objet lié sans prix : aucune ligne", not tip("Lié"):find("Vente", 1, true))
 
-ns.AHDeal = function() return 12, 3159000 end
-check("bonne affaire : écart à la moyenne", tip("Torse"):find("(−12 % sous la moyenne)", 1, true) ~= nil)
-
-ns.AHPrice, ns.AHDeal, ns.PriceCompare = realAH, realDeal, realCmp
+ns.AHPrice, ns.AHPriceInfo, ns.AHHistory, ns.PriceCompare, ns.VendorSellPrice = realAH, realInfo, realHist, realCmp, realSell
 ns.db.crafts[ID] = nil
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("OK infobulle courte") end

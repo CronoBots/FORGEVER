@@ -203,6 +203,11 @@ local function itemParts(link)
   if not ok or (class ~= WEAPON and class ~= ARMOR) or NOT_GEAR[loc or ""] then return nil end
   return ns.DisenchantParts(num(quality), num(ilvl), class == WEAPON)
 end
+-- (bonnes affaires de l'hôtel des ventes) valeur moyenne, et vrai s'il manque un prix
+function ns:DisenchantOf(link)
+  local parts = itemParts(link)
+  if parts then return self:DisenchantValue(parts) end
+end
 local function chanceText(c)
   local p = c * 100
   local t = p >= 1 and string.format("%d", math.floor(p + 0.5)) or string.format("%.1f", p)

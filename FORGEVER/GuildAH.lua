@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- Prix de l'hôtel des ventes partagés avec la guilde : quand un membre lit les prix (bouton « Scanner » ou
+-- Prix de l'hôtel des ventes partagés avec la guilde : quand un membre lit les prix (bouton « Lire les prix » ou
 -- « Prix des composants », toujours à son initiative), son addon envoie les prix lus par le canal caché de la
 -- guilde (message « H »), et chaque addon de la guilde les garde en mémoire, 7 jours au plus. Le prix utilisé
 -- partout (améliorations en vente, composants, infobulles) est alors le plus récent : le tien ou celui de la guilde.
@@ -14,7 +14,7 @@ local KEEP = 7 * 86400   -- prix oubliés au bout de 7 jours
 local BATCH = 100        -- prix par message (environ 6 morceaux de 220 caractères)
 local MAX_SEND = 1000    -- prix envoyés au plus après un scan (environ 70 messages, une minute de file)
 local MAX_RESEND = 600   -- prix renvoyés au plus à un arrivant
-local SAME_GAP = 6 * 3600 -- prix déjà connu de la guilde, identique et de moins de 6 h : pas renvoyé
+local SAME_GAP = 12 * 3600 -- prix déjà connu de la guilde (à 5 % près) et de moins de 12 h : pas renvoyé
 local SHARE_GAP = 600    -- un envoi toutes les 10 minutes au plus
 
 local function sharing() return not ns.opts or ns.opts.ahShare ~= false end
@@ -97,7 +97,12 @@ local function ownPrices(d, since)
 end
 
 local function sendList(list, to, max)
-  table.sort(list, function(a, b) if a[3] ~= b[3] then return a[3] > b[3] end return a[1] < b[1] end)
+  -- Les prix que la guilde ne connaît pas, puis ceux qui ont le plus changé, puis les plus récents
+  table.sort(list, function(a, b)
+    if (a[4] or 0) ~= (b[4] or 0) then return (a[4] or 0) > (b[4] or 0) end
+    if a[3] ~= b[3] then return a[3] > b[3] end
+    return a[1] < b[1]
+  end)
   -- Réponse à une arrivée : d'abord une annonce d'un seul message, pour que les autres membres n'y répondent pas
   -- aussi (les prix suivent en plusieurs morceaux, plus longs à arriver)
   if to == "*" then ns._guildSend("H", "d^*^") end
@@ -115,7 +120,7 @@ local function sendList(list, to, max)
   return math.min(#list, max)
 end
 
--- Après un scan : les prix qu'on vient de lire, sauf ceux que la guilde connaît déjà (même prix, moins de 6 h)
+-- Après une lecture : les prix qu'on vient de lire, sauf ceux que la guilde connaît déjà (à 5 % près, moins de 12 h)
 local shareTimer, lastShare = false, -1e9
 local function shareNow()
   shareTimer, lastShare = false, GetTime()
@@ -126,7 +131,8 @@ local function shareNow()
   local list, t0 = {}, time()
   for id, x in pairs(ownPrices(d, since)) do
     local e = g[id]
-    if not (e and e.p == math.floor(x[2]) and (e.t or 0) >= t0 - SAME_GAP) then list[#list + 1] = x end
+    local change = e and e.p and e.p > 0 and math.abs(x[2] - e.p) / e.p
+    if not (change and change < 0.05 and (e.t or 0) >= t0 - SAME_GAP) then x[4] = change or 1e9; list[#list + 1] = x end
   end
   d.ahSharedT = t0
   if #list > 0 then sendList(list, "", MAX_SEND) end

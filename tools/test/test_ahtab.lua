@@ -1,9 +1,351 @@
-dofile("tools/test/test_drakotan.lua")
-AuctionHouseFrame = MockFrame.new("AuctionHouseFrame"); AuctionHouseFrame._shown = true
-local ok, err = pcall(ns.AttachAHTab, ns)
-print("onglet", ok, err, WFOAuctionTab ~= nil, WFOAuctionPanel ~= nil)
-if WFOAuctionTab and WFOAuctionTab._scripts and WFOAuctionTab._scripts.OnClick then
-  local ok2, e2 = pcall(WFOAuctionTab._scripts.OnClick, WFOAuctionTab)
-  print("clic", ok2, e2, WFOAuctionPanel._shown)
-  print("texte", WFOAuctionPanel.gear and WFOAuctionPanel.gear._text, WFOAuctionPanel.preview and WFOAuctionPanel.preview._text)
+-- Onglet FORGEVER de l'hôtel des ventes : vendre, acheter, bonnes affaires, mes enchères. Un faux serveur répond comme
+-- le jeu (événements) et note chaque demande : rien ne part sans un clic, et un clic ne fait qu'une chose.
+dofile("tools/test/wowmock.lua")
+local FRAMES, make = {}, CreateFrame
+function CreateFrame(...) local f = make(...); FRAMES[#FRAMES + 1] = f return f end
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
+local fails = 0
+local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+
+---------------------------------------------------------------------------
+-- Faux jeu
+---------------------------------------------------------------------------
+local CLOCK = 1000
+function GetTime() return CLOCK end
+GOLD = 500000
+function GetMoney() return GOLD end
+local ITEMS = { -- nom, qualité, vente marchand, vendu à l'unité
+  [2589] = { "Étoffe de lin", 1, 13, true }, [2770] = { "Minerai de cuivre", 1, 5, true }, [2447] = { "Pacifique", 1, 10, true },
+  [15267] = { "Brutaliseur", 2, 12000, false }, [6522] = { "Poisson difforme", 1, 500, true }, [7005] = { "Couteau à dépecer", 1, 82, false },
+}
+GetItemInfo = function(x)
+  local id = tonumber(x) or tonumber(tostring(x):match("item:(%d+)"))
+  local i = ITEMS[id]
+  if i then return i[1], "|cffffffff|Hitem:" .. id .. "|h[" .. i[1] .. "]|h|r", i[2], 10, 1, "", "", 20, "", "icon" .. id, i[3], 0, 0 end
 end
+C_Item.GetItemInfo = GetItemInfo
+local function link(id, name, tail) return "|cffffffff|Hitem:" .. id .. (tail or "::::::::60") .. "|h[" .. (name or ITEMS[id][1]) .. "]|h|r" end
+local SINGE = link(15267, "Brutaliseur du singe", "::::::::60:1485::1:1:12721")
+local CONTENT = {}
+local function bags(list) CONTENT = list end
+C_Container.GetContainerNumSlots = function(b) return b == 0 and 16 or 0 end
+C_Container.GetContainerItemInfo = function(b, s)
+  local x = b == 0 and CONTENT[s]
+  if x then return { hyperlink = x.link or link(x.id), itemID = x.id, stackCount = x.n or 1, isBound = x.bound or false, quality = ITEMS[x.id][2], iconFileID = "icon" .. x.id } end
+end
+ItemLocation = { CreateFromBagAndSlot = function(_, b, s) return { b = b, s = s } end }
+local LOG = {}
+local function sent(name) local n = 0; for _, l in ipairs(LOG) do if l[1] == name then n = n + 1 end end return n end
+local function last(name) for i = #LOG, 1, -1 do if LOG[i][1] == name then return LOG[i] end end end
+local function note(...) LOG[#LOG + 1] = { ... } end
+local function key(id, lvl, suf) return { itemID = id, itemLevel = lvl or 0, itemSuffix = suf or 0, battlePetSpeciesID = 0 } end
+local function later(...) local a = { ... }; C_Timer.After(0.05, function() FireEvent(table.unpack(a)) end) end
+-- Les offres en vente, par objet (« id:niveau:suffixe ») ; la liste du jeu s'en déduit
+local MARKET, OWNED, BROWSE = {}, {}, {}
+local function kt(k) return k.itemID .. ":" .. (k.itemLevel or 0) .. ":" .. (k.itemSuffix or 0) end
+local function rowOf(k)
+  local l = MARKET[kt(k)]
+  if not l or #l == 0 then return nil end
+  local low, n, own = math.huge, 0, false
+  for _, o in ipairs(l) do low = math.min(low, o.p); n = n + o.n; own = own or o.own or false end
+  return { itemKey = k, minPrice = low, totalQuantity = n, containsOwnerItem = own }
+end
+local READY, WARN, RISE, GONE = true, false, 0, false
+C_AuctionHouse = {
+  IsThrottledMessageSystemReady = function() return READY end,
+  SendBrowseQuery = function(q)
+    note("browse", q); BROWSE = {}
+    for k in pairs(MARKET) do
+      local id, lvl, suf = k:match("(%d+):(%d+):(%d+)")
+      local r = rowOf(key(tonumber(id), tonumber(lvl), tonumber(suf)))
+      if r and (q.searchString == "" or ITEMS[tonumber(id)][1]:lower():find(q.searchString:lower(), 1, true)) then BROWSE[#BROWSE + 1] = r end
+    end
+    table.sort(BROWSE, function(a, b) return a.minPrice < b.minPrice end)
+    later("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  end,
+  SearchForItemKeys = function(keys) note("keys", #keys); BROWSE = {}; for _, k in ipairs(keys) do BROWSE[#BROWSE + 1] = rowOf(k) end later("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") end,
+  GetBrowseResults = function() return BROWSE end, HasFullBrowseResults = function() return true end, RequestMoreBrowseResults = function() end,
+  SendSearchQuery = function(k)
+    note("offers", kt(k))
+    if ITEMS[k.itemID][4] then later("COMMODITY_SEARCH_RESULTS_UPDATED", k.itemID) else later("ITEM_SEARCH_RESULTS_UPDATED", k) end
+  end,
+  GetNumCommoditySearchResults = function(id) return #(MARKET[id .. ":0:0"] or {}) end,
+  GetCommoditySearchResultInfo = function(id, i) local o = MARKET[id .. ":0:0"][i]; return { itemID = id, quantity = o.n, unitPrice = o.p, auctionID = o.id or i, owners = { o.by or "Bob" }, totalNumberOfOwners = 1, containsOwnerItem = o.own or false, numOwnerItems = o.own and o.n or 0 } end,
+  GetNumItemSearchResults = function(k) return #(MARKET[kt(k)] or {}) end,
+  GetItemSearchResultInfo = function(k, i) local o = MARKET[kt(k)][i]; return { itemKey = k, quantity = o.n, buyoutAmount = o.p, auctionID = o.id or i, owners = { o.by or "Bob" }, containsOwnerItem = o.own or false, itemLink = o.link } end,
+  GetItemKeyInfo = function(k) local i = ITEMS[k.itemID]; return i and { itemID = k.itemID, itemName = i[1] .. (k.itemSuffix == 77 and " du singe" or ""), iconFileID = "icon" .. k.itemID, quality = i[2], isCommodity = i[4], isEquipment = not i[4] } end,
+  MakeItemKey = key,
+  IsSellItemValid = function(loc) return CONTENT[loc.s] ~= nil and CONTENT[loc.s].id ~= 7005 end,
+  GetItemKeyFromItem = function(loc) local x = CONTENT[loc.s]; return x and key(x.id, 0, x.suf) end,
+  GetItemCommodityStatus = function(loc) return ITEMS[CONTENT[loc.s].id][4] and 2 or 1 end,
+  SupportsCopperValues = function() return true end,
+  CalculateCommodityDeposit = function(_, d, q) return d * q end, CalculateItemDeposit = function(_, d) return d * 100 end,
+  PostCommodity = function(loc, d, q, p) note("post", CONTENT[loc.s].id, d, q, p); if WARN then later("AUCTION_HOUSE_POST_WARNING"); return true end later("AUCTION_HOUSE_AUCTION_CREATED", 1) return false end,
+  PostItem = function(loc, d, q, bid, buy) note("post", CONTENT[loc.s].id, d, q, buy, bid); later("AUCTION_HOUSE_AUCTION_CREATED", 1) return false end,
+  ConfirmPostCommodity = function(loc, d, q, p) note("confirmpost", CONTENT[loc.s].id, d, q, p); later("AUCTION_HOUSE_AUCTION_CREATED", 1) end,
+  ConfirmPostItem = function() note("confirmpost") end,
+  StartCommoditiesPurchase = function(id, q, u)
+    note("start", id, q, u)
+    if GONE then later("COMMODITY_PRICE_UNAVAILABLE") return end
+    local cost, left = 0, q
+    for _, o in ipairs(MARKET[id .. ":0:0"]) do local n = math.min(left, o.own and 0 or o.n); cost, left = cost + n * (o.p + RISE), left - n end
+    later("COMMODITY_PRICE_UPDATED", cost / q, cost)
+  end,
+  ConfirmCommoditiesPurchase = function(id, q) note("buy", id, q); later("COMMODITY_PURCHASE_SUCCEEDED") end,
+  CancelCommoditiesPurchase = function() note("drop") end, GetQuoteDurationRemaining = function() return 15 end,
+  PlaceBid = function(id, p) note("bid", id, p); later("AUCTION_HOUSE_PURCHASE_COMPLETED", id) end,
+  QueryOwnedAuctions = function() note("owned"); later("OWNED_AUCTIONS_UPDATED") end,
+  GetNumOwnedAuctions = function() return #OWNED end, GetOwnedAuctionInfo = function(i) return OWNED[i] end,
+  GetCancelCost = function(id) return id == 903 and 250 or 0 end, CanCancelAuction = function() return true end,
+  CancelAuction = function(id) note("cancel", id); for i, a in ipairs(OWNED) do if a.auctionID == id then table.remove(OWNED, i) break end end later("AUCTION_CANCELED", id) end,
+}
+-- Actions que le jeu réserve à un vrai clic
+local function acts() return sent("post") + sent("confirmpost") + sent("start") + sent("buy") + sent("bid") + sent("cancel") end
+
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+AuctionHouseFrame = MockFrame.new("AuctionHouseFrame"); AuctionHouseFrame._shown = true
+bags({ { id = 2589, n = 20 }, { id = 2589, n = 20 }, { id = 15267, link = SINGE, suf = 77 }, { id = 6522, n = 5 }, { id = 2447, n = 3, bound = true }, { id = 7005 } })
+MARKET = {
+  ["2589:0:0"] = { { p = 50, n = 20, id = 11 }, { p = 52, n = 100, id = 12, by = "Zoé" } },
+  ["2770:0:0"] = { { p = 3, n = 10, id = 21 }, { p = 4, n = 20, id = 22 }, { p = 40, n = 500, id = 23 } },
+  ["15267:0:77"] = { { p = 30000, n = 1, id = 31, link = SINGE }, { p = 45000, n = 1, id = 32, link = SINGE, by = "Zoé" } },
+  ["6522:0:0"] = { { p = 400, n = 10, id = 41 } },
+}
+FireEvent("AUCTION_HOUSE_SHOW"); RunTimers()
+local S, P, tab = ns._AHPanelState, WFOAuctionPanel, WFOAuctionTab
+check("onglet posé, panneau fermé, rien demandé au jeu", tab and P and not P:IsShown() and #LOG == 0)
+local function press(b) CLOCK = CLOCK + 1; b._scripts.OnClick(b, "LeftButton") end -- (un vrai clic, pas un double-clic)
+local function click(b) press(b); RunTimers() end
+local function rows() local t = {}; for _, b in ipairs(P.left.rows) do if b:IsShown() and b.e then t[#t + 1] = b end end return t end
+local function find(name) for _, b in ipairs(rows()) do if not b.e.head and tostring(b.name._text):find(name, 1, true) then return b end end end
+local function head(name) for _, b in ipairs(rows()) do if b.e.head and b.e.head:find(name, 1, true) then return b end end end
+local function typed(e, v) e:SetText(tostring(v)); e._scripts.OnTextChanged(e, true); RunTimers() end
+local function priceShown() local f = P.form; return f.gold:Num() * 10000 + f.silver:Num() * 100 + f.copper:Num() end
+
+---------------------------------------------------------------------------
+-- Vendre
+---------------------------------------------------------------------------
+tab._scripts.OnClick(tab); RunTimers()
+check("un clic sur l'onglet : la vue Vendre, les prix de tout le sac en une seule demande", P:IsShown() and S.view == "sell" and sent("keys") == 1 and last("keys")[2] == 3 and sent("browse") == 0)
+check("sacs : l'objet lié et l'objet refusé par le jeu n'y sont pas", #S.bag == 3 and not find("Pacifique") and not find("Couteau"))
+check("le poisson va chez le marchand (500 contre 400 à l'HV)", head("marchand en donne autant") and find("Poisson").right2._text == "au marchand")
+check("la variante « du singe » a son prix à elle", find("du singe") and ns:AHPriceInfo(15267, SINGE) == 30000 and ns:AHPriceInfo(15267) == nil)
+click(find("Étoffe"))
+check("étoffe choisie : 40 exemplaires, au prix le plus bas", P.form.qty:Num() == 40 and priceShown() == 50 and S.why == "low")
+check("conseil : même prix, inutile de baisser", P.form.note._text:find("inutile de baisser", 1, true) ~= nil)
+check("total, commission de 5 % et dépôt affichés", P.form.total._text:find(ns.MoneyText(2000), 1, true) and P.form.total._text:find(ns.MoneyText(1900), 1, true) and P.form.total._text:find(ns.MoneyText(120), 1, true))
+check("rien n'est parti tout seul", acts() == 0)
+click(P.offers.rows[2])
+check("clic sur une offre : son prix est repris", priceShown() == 52)
+typed(P.form.copper, 10)
+check("prix sous celui du marchand : prévenu", P.form.note._text:find("Le marchand en donne", 1, true) ~= nil)
+typed(P.form.copper, 50); typed(P.form.qty, 99)
+check("plus que ce que tu as : bouton éteint", P.form.main.disabled and P.form.note._text:find("Tu n'en as que 40", 1, true) ~= nil)
+typed(P.form.qty, 30)
+bags({ { id = 2589, n = 10 }, { id = 15267, link = SINGE, suf = 77 }, { id = 6522, n = 5 } })
+click(P.form.main)
+check("sacs changés entre-temps : rien n'est posté", sent("post") == 0 and P.form.note._text:find("plus dans tes sacs", 1, true))
+bags({ { id = 2589, n = 20 }, { id = 2589, n = 20 }, { id = 15267, link = SINGE, suf = 77 }, { id = 6522, n = 5 } })
+press(P.form.main)
+local l = last("post")
+check("un clic = une mise en vente (30 à 50 pc, 24 h)", sent("post") == 1 and l[2] == 2589 and l[3] == 3 and l[4] == 30 and l[5] == 50)
+press(P.form.main)
+check("second clic pendant l'envoi : ignoré", sent("post") == 1)
+bags({ { id = 2589, n = 10 }, { id = 15267, link = SINGE, suf = 77 }, { id = 6522, n = 5 } })
+RunTimers()
+check("posté : le reste du même objet est proposé", S.sel and S.sel.id == 2589 and P.form.qty:Num() == 10 and S.phase == false)
+check("ta mise en vente est notée", ns:AHPosts(2589)[1].p == 50 and ns:AHPosts(2589)[1].n == 30)
+-- Le jeu demande de confirmer (maintenance)
+WARN = true
+click(P.form.main)
+check("le jeu demande une confirmation : second clic attendu, rien de confirmé tout seul", S.phase == "confirm" and sent("confirmpost") == 0 and P.form.main.text._text == "Confirmer la vente")
+WARN = false
+bags({ { id = 2589, n = 10 }, { id = 15267, link = SINGE, suf = 77 }, { id = 6522, n = 5 } })
+press(P.form.main)
+check("second clic : confirmé, une seule fois", sent("confirmpost") == 1 and last("confirmpost")[4] == 10)
+bags({ { id = 15267, link = SINGE, suf = 77 }, { id = 6522, n = 5 } })
+RunTimers()
+check("plus d'étoffe : l'objet suivant est choisi", S.sel and S.sel.id ~= 2589)
+READY = false
+click(find("du singe"))
+check("offres pas encore lues : impossible de vendre à l'aveugle", P.form.main.disabled and P.form.main.text._text == "Lecture des offres…")
+CLOCK = CLOCK + 5; RunTimers()
+check("le jeu ne répond pas : au bout de quelques secondes, c'est toi qui décides", not P.form.main.disabled)
+READY = true
+click(find("du singe"))
+check("équipement : prix de la variante, une seule offre", priceShown() == 30000 and P.form.qty:Num() == 1 and #S.offers == 2)
+-- Cacher un objet
+local b = find("Poisson")
+b._scripts.OnClick(b, "RightButton"); RunTimers()
+check("clic droit : l'objet n'est plus proposé", not find("Poisson") and P.left.foot._text:find("1 objet caché", 1, true))
+PickChoice(P.left.menu, "Objets cachés"); RunTimers()
+check("« Objets cachés » le remontre", head("Objets cachés") and find("Poisson"))
+b = find("Poisson"); b._scripts.OnClick(b, "RightButton"); PickChoice(P.left.menu, "Objets cachés"); RunTimers()
+check("second clic droit : proposé à nouveau", find("Poisson") and not head("Objets cachés"))
+-- Une petite offre bradée n'entraîne pas ton prix
+check("offre bradée passée", select(2, ns:AHAdvice({ { p = 10, n = 1 }, { p = 100, n = 50 } }, 20)) == "skip")
+ns:SetConfort("ahUndercut", "p5")
+check("réglage « 5 % de moins »", ns:AHAdvice({ { p = 100, n = 50 } }, 20) == 95)
+ns:SetConfort("ahUndercut", "same")
+
+---------------------------------------------------------------------------
+-- Bonnes affaires : trouvées par la lecture complète
+---------------------------------------------------------------------------
+CHAT = {}
+local before = sent("browse")
+click(P.scan)
+local deals = ns:AHDeals()
+check("lecture complète : un clic, une recherche sans nom", sent("browse") == before + 1 and last("browse")[2].searchString == "")
+check("affaires : le poisson (400 pour 500) et le minerai (3 pour 5) moins chers que le marchand", #deals == 2 and deals[1].id == 6522 and deals[1].g == 100 and deals[2].id == 2770 and deals[2].kind == "vendor")
+check("annoncées dans la discussion", table.concat(CHAT, "\n"):find("2 objets moins chers que le prix du marchand", 1, true) ~= nil)
+click(P.tabs[3])
+check("vue Bonnes affaires : groupe et gain", head("Moins cher que le prix du marchand (2)") and find("Minerai") and P.tabs[3] ~= nil)
+click(find("Minerai"))
+check("affaire choisie : seules les offres sous le prix du marchand comptent (30, +40 pc)", S.units and S.units.n == 30 and S.units.gain == 40 and P.form.qty:Num() == 30)
+-- Achat en deux clics, au prix exact
+click(P.form.main)
+check("premier clic : le prix exact est demandé, rien n'est acheté", sent("start") == 1 and last("start")[3] == 30 and sent("buy") == 0 and S.phase == "confirm" and S.quote.total == 110)
+click(P.form.main)
+check("second clic : acheté", sent("buy") == 1 and last("buy")[2] == 2770 and last("buy")[3] == 30 and S.phase == false)
+-- Le prix monte entre-temps
+RISE = 10
+click(P.form.main)
+check("prix monté : prévenu avant de payer", S.phase == "confirm" and P.form.note._text:find("le prix a monté", 1, true) and sent("buy") == 1)
+typed(P.form.qty, 5)
+check("quantité changée : le prix demandé est abandonné", S.phase == false and sent("drop") >= 1)
+RISE, GONE = 0, true
+click(P.form.main)
+check("offres parties : prévenu, rien d'acheté", S.phase == false and P.form.note._text:find("viennent de changer", 1, true) and sent("buy") == 1)
+GONE = false
+MARKET["6522:0:0"] = {}
+click(find("Poisson"))
+check("affaire partie : retirée de la liste", not find("Poisson") and #ns:AHDeals() == 1)
+-- Sous le prix habituel : après trois jours de lectures
+local d, day = ns:AHData(), math.floor(os.time() / 86400)
+d.hist = d.hist or {}
+d.hist[2447] = (day - 3) .. ":4000," .. (day - 2) .. ":4200," .. (day - 1) .. ":3900"
+MARKET["2447:0:0"] = { { p = 1500, n = 10, id = 51 } }
+check("historique lu", ns:AHHistory(2447) == 4000)
+click(P.scan)
+local m
+for _, x in ipairs(ns:AHDeals()) do if x.id == 2447 then m = x end end
+check("bien sous le prix habituel : « market », commission comptée", m and m.kind == "market" and m.v == 4000 and m.g == 2300)
+
+---------------------------------------------------------------------------
+-- Acheter : recherche, listes
+---------------------------------------------------------------------------
+click(P.tabs[2])
+check("vue Acheter : tes listes d'abord", S.view == "buy" and head("Tes listes") and find("Nouvelle liste"))
+typed(P.left.search, "bruta")
+check("recherche : une demande, un seul résultat choisi d'office", last("browse")[2].searchString == "bruta" and S.sel and S.sel.id == 15267)
+check("équipement : la moins chère est choisie", S.offer and S.offer.p == 30000)
+click(P.offers.rows[2])
+check("ou celle que tu cliques", S.offer.p == 45000)
+GOLD = 100
+FireEvent("PLAYER_MONEY"); RunTimers()
+check("pas assez d'or : dit", P.form.note._text:find("Pas assez d'or", 1, true))
+local n0 = acts()
+GOLD = 500000
+FireEvent("PLAYER_MONEY"); RunTimers()
+click(P.form.main)
+check("premier clic : confirmation seulement", acts() == n0 and S.phase == "confirm")
+P.form.main._scripts.OnClick(P.form.main); RunTimers()
+check("double-clic : le second ne valide rien", acts() == n0 and S.phase == "confirm")
+-- L'offre à confirmer est partie : la suivante ne s'achète pas avec ce clic-là
+local keepOffers = MARKET["15267:0:77"]
+MARKET["15267:0:77"] = { { p = 90000, n = 1, id = 99 } }
+FireEvent("ITEM_SEARCH_RESULTS_UPDATED", key(15267, 0, 77)); RunTimers()
+check("offre partie pendant la confirmation : rien à valider, et c'est dit", S.phase == false and S.offer.id == 99 and P.form.note._text:find("viennent de changer", 1, true) and P.form.main.text._text == "Acheter")
+MARKET["15267:0:77"] = keepOffers
+FireEvent("ITEM_SEARCH_RESULTS_UPDATED", key(15267, 0, 77)); RunTimers()
+for _, r in ipairs(P.offers.rows) do if r.o and r.o.id == 32 then click(r) end end
+click(P.form.main)
+click(P.form.main)
+check("second clic : cette enchère-là, à ce prix-là", sent("bid") == 1 and last("bid")[2] == 32 and last("bid")[3] == 45000)
+-- Prix exagéré
+MARKET["2447:0:0"] = { { p = 9000, n = 10, id = 52 } }
+typed(P.left.search, "pacifique")
+check("plus du double de son prix habituel : prévenu avant d'acheter", S.sel and S.sel.id == 2447 and P.form.note._text:find("Bien plus cher que d'habitude", 1, true) ~= nil)
+-- Listes
+ns.db.ahLists = { { name = "Couture", items = {} } }
+typed(P.left.search, "toffe")
+P.form.qty:Put(60)
+PickChoice(P.form.second, "Couture"); RunTimers()
+check("ajouté à la liste avec sa quantité", ns.db.ahLists[1].items[1].id == 2589 and ns.db.ahLists[1].items[1].q == 60)
+typed(P.left.search, "")
+local k0 = sent("keys")
+click(find("Couture"))
+check("liste ouverte : tous ses prix en une demande, total affiché", sent("keys") == k0 + 1 and find("Étoffe").right._text == ns.MoneyShort(50) and P.left.foot._text:find("Toute la liste", 1, true))
+click(find("Étoffe"))
+check("objet de la liste : sa quantité est reprise", P.form.qty:Num() == 60 and P.form.total._text:find(ns.MoneyText(20 * 50 + 40 * 52), 1, true))
+local txt = ns._AHListText({ name = "Raid", items = { { id = 2589, q = 60 }, { id = 15267, suf = 77, q = 1 } } })
+local got = ns._AHReadList(txt)
+check("liste copiée puis importée, variante comprise", got and got.name == "Raid" and #got.items == 2 and got.items[1].q == 60 and got.items[2].suf == 77)
+check("texte étranger refusé", ns._AHReadList("bonjour") == nil and ns._AHReadList("FORGEVER:x:") == nil)
+check("rien d'affiché n'est enregistré avec la liste", ns.db.ahLists[1].items[1].x == nil)
+-- Filtres
+PickChoice(P.left.menu, "Vert et mieux"); RunTimers()
+check("filtre posé : gardé pour la recherche suivante", S.f.qual == 2)
+S.f = {}
+
+---------------------------------------------------------------------------
+-- Mes enchères
+---------------------------------------------------------------------------
+MARKET["2589:0:0"] = { { p = 45, n = 20, id = 11 }, { p = 50, n = 30, id = 901, own = true } }
+MARKET["2770:0:0"] = { { p = 40, n = 5, id = 902, own = true } }
+OWNED = {
+  { auctionID = 901, itemKey = key(2589), itemLink = link(2589), status = 0, quantity = 30, buyoutAmount = 50, timeLeftSeconds = 7200 },
+  { auctionID = 902, itemKey = key(2770), itemLink = link(2770), status = 0, quantity = 5, buyoutAmount = 40, timeLeftSeconds = 900 },
+  { auctionID = 903, itemKey = key(15267, 0, 77), itemLink = SINGE, status = 0, quantity = 1, buyoutAmount = 60000, bidder = "Zoé", timeLeftSeconds = 7200 },
+  { auctionID = 904, itemKey = key(2447), itemLink = link(2447), status = 1, quantity = 2, buyoutAmount = 1500, bidder = "Bob" },
+}
+click(P.tabs[4])
+check("mes enchères : battues, en vente, vendues", head("Moins cher ailleurs (2)") and head("En vente (1)") and head("Vendu, l'or arrive par courrier (1)"))
+check("prix du concurrent affiché", find("Étoffe").right2._text == "ailleurs " .. ns.MoneyShort(45))
+click(find("Étoffe"))
+local c0 = sent("cancel")
+click(P.form.main)
+check("annuler : un clic, une enchère", sent("cancel") == c0 + 1 and last("cancel")[2] == 901 and not find("Étoffe"))
+click(find("du singe"))
+click(P.form.main)
+check("quelqu'un a fait une offre : le coût est dit, second clic attendu", sent("cancel") == c0 + 1 and S.phase == "confirm" and P.form.note._text:find(ns.MoneyText(250), 1, true))
+click(P.form.main)
+check("second clic : annulée", sent("cancel") == c0 + 2 and last("cancel")[2] == 903)
+
+---------------------------------------------------------------------------
+-- Garde-fous
+---------------------------------------------------------------------------
+-- Le jeu ne répond pas : la page se libère
+click(P.tabs[1])
+bags({ { id = 2589, n = 10 } }); FireEvent("BAG_UPDATE_DELAYED"); RunTimers()
+click(find("Étoffe"))
+local real = C_AuctionHouse.PostCommodity
+C_AuctionHouse.PostCommodity = function(...) note("post", "muet") return false end
+P.form.main._scripts.OnClick(P.form.main)
+CLOCK = CLOCK + 30
+RunTimers()
+check("sans réponse du jeu : la page se libère et le dit", S.phase == false and P.form.note._text:find("n'a pas répondu", 1, true))
+C_AuctionHouse.PostCommodity = real
+-- Le jeu n'est pas prêt : la demande attend
+READY = false
+local o0 = sent("offers")
+click(find("Étoffe"))
+check("jeu pas prêt : rien n'est envoyé", sent("offers") == o0)
+READY = true
+for _, f in ipairs(FRAMES) do if f._scripts.OnUpdate and f._shown then f._scripts.OnUpdate(f, 0.1) end end -- (une image du jeu)
+RunTimers()
+check("jeu prêt : la demande part", sent("offers") == o0 + 1)
+-- Un onglet de Blizzard, le réglage, la fermeture
+ns.opts.ahTab = false; ns:UpdateAHTab()
+check("réglage coupé : onglet et panneau cachés", not tab:IsShown() and not P:IsShown())
+ns.opts.ahTab = true; ns:UpdateAHTab()
+check("réglage remis : l'onglet revient, sans ouvrir le panneau", tab:IsShown() and not P:IsShown())
+AuctionHouseFrame._shown = false; FireEvent("AUCTION_HOUSE_CLOSED"); RunTimers()
+check("par défaut, l'hôtel des ventes s'ouvre sur la page du jeu", not P:IsShown())
+AuctionHouseFrame._shown = true
+ns:SetConfort("ahOpen", true); FireEvent("AUCTION_HOUSE_SHOW"); RunTimers()
+check("« Ouvrir directement cet onglet » : le panneau s'ouvre, dernière vue gardée", P:IsShown() and S.view == "sell")
+check("aucune action réservée au clic n'est partie seule pendant tout ça", acts() == n0 + 1 + 2 + 1)
+print(fails == 0 and "=== ONGLET HV OK ===" or ("=== " .. fails .. " ÉCHECS ==="))
+if fails > 0 then os.exit(1) end

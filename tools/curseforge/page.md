@@ -64,8 +64,11 @@ After each update, a window shows what is new, in your game language (`/wfo note
 
 ### Auction house
 
-- A FORGEVER tab in the game's auction house window updates the prices the addon uses; prices read by guild members are shared for 7 days.
-- Buy: upgrades for sale with their gain. Sell: what to sell from your bags. Filters by slot and type.
+- A FORGEVER tab in the game's auction house window, with four screens: sell your bags at a suggested price, buy with shopping lists, good deals, and your own auctions.
+- Good deals: after one click on "Read prices", items listed below what any vendor pays, or well below their usual price, with your profit.
+- One click, one action: the addon never buys, sells or cancels on its own, and every purchase is confirmed by a second click.
+- Prices read by guild members are shared for 7 days; tooltips show the most recent one, with its age.
+- Upgrades for sale with their gain, filtered by slot, type and budget.
 - Vendor or auction house: every gain is computed after the 5% auction cut.
 
 ### Professions
@@ -180,8 +183,11 @@ Après chaque mise à jour, une fenêtre montre les nouveautés, dans la langue 
 
 ### Hôtel des ventes
 
-- Un onglet FORGEVER dans la fenêtre de l'hôtel des ventes du jeu met à jour les prix utilisés par l'addon ; les prix lus par les membres de la guilde sont partagés pendant 7 jours.
-- Acheter : les améliorations en vente avec leur gain. Vendre : quoi vendre dans tes sacs. Filtres par emplacement et par type.
+- Un onglet FORGEVER dans la fenêtre de l'hôtel des ventes du jeu, avec quatre écrans : vendre tes sacs au prix conseillé, acheter avec tes listes, les bonnes affaires, et tes enchères.
+- Bonnes affaires : après un clic sur « Lire les prix », les objets vendus moins cher que ce qu'en donne un marchand, ou bien en dessous de leur prix habituel, avec ton gain.
+- Un clic, une action : l'addon n'achète, ne vend et n'annule jamais rien tout seul, et chaque achat se confirme d'un second clic.
+- Les prix lus par les membres de la guilde sont partagés pendant 7 jours ; l'infobulle montre le plus récent, avec son âge.
+- Les améliorations en vente avec leur gain, filtrées par emplacement, type et budget.
 - Marchand ou hôtel des ventes : chaque gain est calculé après les 5 % de commission.
 
 ### Métiers

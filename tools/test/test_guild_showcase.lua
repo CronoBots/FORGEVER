@@ -120,4 +120,28 @@ check("vitrine cachée sur la fiche", not sc._shown)
 WFOHubFrame.gShowPage = 2
 ns:ShowHub("g:showcase")
 check("rouverte : sur la première page, la tienne, dans un ordre refait", WFOHubFrame.gShowPage == 1 and sc.cells[1].who == ns.GuildMe())
+-- Personne de sa race et de son sexe près de toi : un modèle du jeu habillé comme lui (capture du 11/12/2026 : deux
+-- joueuses n'avaient qu'un portrait). Portrait tant que le jeu n'a pas montré que le modèle porte bien la tenue.
+local accepts, realActor = true, MockFrame.GetPlayerActor
+MockFrame.GetPlayerActor = function(...)
+  local a = realActor(...)
+  a.SetModelByCreatureDisplayID = function(me, id) me.display = id; return true end
+  a.IsLoaded = function() return true end
+  a.GetItemTransmogInfo = function(_, slot) return { appearanceID = accepts and 500 + slot or 0 } end
+  return a
+end
+local function reopen() WFOHubFrame:Hide(); sc.cells[1].dressKey = false; ns:ShowHub("g:showcase"); for _, c in ipairs(sc.cells) do if c.who == "Glaras-Hurlesang" then return c end end end
+UNITS.nameplate2, UNITS.nameplate4, ns.db.figure3D = nil, nil, nil
+ns._FigureOK(nil)
+glaras = reopen()
+check("modèle du jeu : préparé derrière le portrait, au cadrage de sa race et de son sexe", glaras.mode == "figure" and glaras.icon._shown
+  and glaras.actor.display == ns.STUDIO_BARE[5][2] and glaras.actor.file == "Scourge" and glaras.actor.sex == 3)
+check("jamais ton personnage dessous", glaras.actor.model == nil)
+RunTimers()
+check("tenue vérifiée sur le modèle : montrée en 3D, dite approximative", ns.db.figure3D and ns.db.figure3D.ok and glaras.mode == "figure" and not glaras.icon._shown and glaras.ms._shown
+  and glaras.flag:GetText() == "Approximatif" and table.concat(glaras.actor.log, ","):find("item:1001,item:1002,item:1005", 1, true) ~= nil)
+ns._FigureOK(nil); ns.db.figure3D = nil; accepts = false
+for _, c in ipairs(sc.cells) do c.dressKey = false end
+glaras = reopen(); RunTimers()
+check("le jeu n'habille pas ce modèle : le portrait reste", ns.db.figure3D and ns.db.figure3D.ok == false and glaras.mode == "portrait" and glaras.icon._shown and not glaras.ms._shown)
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("VITRINE 3D OK") end

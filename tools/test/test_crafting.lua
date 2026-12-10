@@ -7,6 +7,7 @@ ns.db.crafts = {
 }
 ns.db.syncVendor = { [2321] = "100~~" }
 local d = ns:AHData()
+d.t = time()
 d.prices[2772] = { p = 3000, n = 10 }   -- minerai 30 pa
 d.prices[3575] = { p = 8000, n = 5 }    -- barre 80 pa à l'HV : la fabriquer (30 pa) est moins cher
 d.prices[7915] = { p = 50000, n = 1 }   -- heaume 5 po

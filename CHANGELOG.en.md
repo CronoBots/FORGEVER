@@ -8,10 +8,12 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 
 ### New
 - **Professions, rebuilt.** Every recipe shows what it does, its reagents, where to get it and who can make it in your guild. Search "agility" and every recipe that gives some shows up. <!-- game: Professions, rebuilt | Every recipe: its effect, its reagents, where to get it and who can make it. | Trade_BlackSmithing -->
+- **Auction house, rebuilt.** In the FORGEVER tab, sell your bags at the right price, buy, follow your auctions and keep your shopping lists. <!-- game: Auction house, rebuilt | Sell at the right price, buy, and see the good deals of the moment. | INV_Misc_Coin_02 -->
+- **Good deals.** Click "Read prices": items listed below the vendor price, or well below their usual price, show up with your profit.
 - **Shopping list.** Add several crafts: reagents add up, and a small on-screen tracker shows what you still need.
 - **Dungeon quests.** Each dungeon's page lists the quests to pick up before you go, where the quest giver is and what you get, with a map marker. <!-- game: Dungeon quests | The quests to pick up before you enter, the quest giver and a map marker. | INV_Misc_Note_01 -->
 - **Raids this week.** Raids already done and raids still open, for each of your characters. The guild also sees who is still free. <!-- game: Raids this week | What is done and what is still open, for all your characters. | INV_Misc_Key_10 -->
-- **One gear set per spec.** Save your outfit for each spec and put it back on in one click; the addon offers it when you change spec. <!-- game: One gear set per spec | Saved once, back on in one click when you change spec. | INV_Chest_Plate06 -->
+- **One gear set per spec.** Save your outfit for each spec and put it back on in one click; the addon offers it when you change spec.
 - **Game helpers.** Faster looting, grey items sold, repairs, restocking, buff reminders, info bar, chat you can copy… Keep the ones you like in Settings. <!-- game: Game helpers | Faster looting, selling, repairs, buff reminders, info bar: you choose. | INV_Misc_EngGizmos_30 -->
 - **A fuller world map.** Dungeon entrances, flight masters, boats and zeppelins with their next departure, and the length of each flight.
 - **One search for everything.** Type a word at the top of the window: a page, a boss, an item, a recipe, a quest or a member. <!-- game: One search for everything | Page, boss, item, recipe, quest or member: find it all at the top of the window. | INV_Misc_Spyglass_02 -->
@@ -20,7 +22,7 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 ### Improvements
 - **Simpler menu.** One single row of buttons under the banner, on both sides, and a larger window.
 - **Settings in one place.** Everything on one page, sorted by topic, with a search.
-- **The showcase is now "Preview".** All online guildmates fit on a single page, with you first. Everyone holds their own weapons, and pets are larger, behind their master.
+- **The showcase is now "Preview".** All online guildmates fit on a single page, with you first. Everyone holds their own weapons, pets are larger, behind their master, and nothing is cut off anymore.
 - **Transmogrification.** Grey, white and green sets are there too, with a search and a quality filter.
 - **Drop chance.** The dungeon window and tooltips show how likely an item is to drop.
 - **Dungeon timer.** Duration, experience, gold and your best time.
@@ -31,7 +33,7 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 ### Fixes
 - **Weapons in 3D.** Other members no longer appear with yours.
 - **Weapon advice.** Each spec only sees weapons that fit its style: shield, two-handed or dual wield.
-- **Auction house prices.** An interrupted scan no longer loses the prices you already had.
+- **Auction house prices.** The tooltip shows the most recent price, with its age, next to what the vendor pays. An interrupted reading no longer loses the prices you already had.
 - **False upgrade messages.** Taking off an item or leveling up no longer shows "Upgrade looted".
 
 ## 3.9.7

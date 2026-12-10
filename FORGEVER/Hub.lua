@@ -1927,6 +1927,23 @@ function ns.SetSceneActor(ms, unit, file, sex, raceID, onLoaded, bare)
   return actor
 end
 
+-- Personnage sans joueur derrière : un modèle du jeu de cette race et de ce sexe, sans équipement (ns.STUDIO_BARE,
+-- CharacterStudio.lua), au même cadrage. Pour une fiche de l'autre sexe que le tien, quand personne de pareil n'est proche.
+function ns.SetSceneFigure(ms, file, sex, raceID, onLoaded)
+  local id = raceID and ns.STUDIO_BARE and ns.STUDIO_BARE[raceID] and ns.STUDIO_BARE[raceID][sex == 3 and 2 or 1]
+  if not (ms and id) then return nil end
+  pcall(ms.ClearScene, ms); pcall(ms.ReleaseAllActors, ms)
+  if not pcall(ms.TransitionToModelSceneID, ms, MODEL_SCENE, CAMERA_TRANSITION_TYPE_IMMEDIATE, CAMERA_MODIFICATION_TYPE_DISCARD, true) then return nil end
+  local okA, actor = pcall(ms.GetPlayerActor, ms, nil, nil, file, sex)
+  if not okA or type(actor) ~= "table" or not actor.SetModelByCreatureDisplayID then return nil end
+  if onLoaded and actor.SetOnModelLoadedCallback then
+    pcall(actor.SetOnModelLoadedCallback, actor, function() onLoaded(actor) end)
+  end
+  local okM, res = pcall(actor.SetModelByCreatureDisplayID, actor, id, false)
+  if not okM or res == false then return nil end
+  return actor
+end
+
 -- Cadre sur toute la largeur à gauche du panneau de détail (mêmes marges que le reste de la page) : les pièces à
 -- gauche et à droite, écartées du personnage ; le personnage garde une zone de 342 px de large (la caméra du jeu
 -- règle sa taille sur la largeur : plus large, il serait coupé en haut et en bas)
