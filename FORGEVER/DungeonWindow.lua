@@ -67,6 +67,12 @@ local function wingFromText(parent, text)
 end
 
 local function wings(parent) return ns.INSTANCE_WINGS and ns.INSTANCE_WINGS[parent] end
+-- Zone dont on lit le contenu : l'aile courante dans une zone à ailes, sinon l'instance elle-même
+local function contentZone()
+  local list = wings(state.parent)
+  local w = list and (list[state.wing or 1] or list[1])
+  return w and w.zid or state.parent
+end
 
 -- PNJ d'une unité (cible, survol) : sert à reconnaître l'aile et les boss
 local function npcOf(unit)
@@ -80,10 +86,11 @@ end
 ---------------------------------------------------------------------------
 -- Contenu : boss avec leurs améliorations, puis quêtes
 ---------------------------------------------------------------------------
-local function upgradesOf(items)
+local function upgradesOf(items, today)
+  today = today or ns.ContentToday()
   local out = {}
   for _, x in ipairs(items or {}) do
-    if x.wear and x.gain > 0.05 and ns:IsOpen(x.d) then out[#out + 1] = x end
+    if x.wear and x.gain > 0.05 and ns:IsOpen(x.d, today) then out[#out + 1] = x end
   end
   return out
 end
@@ -92,7 +99,7 @@ end
 local function groupNeeds(id, group)
   local out = {}
   for _, g in ipairs(group) do
-    local ok, gain, pct = pcall(ns.MemberUpgrade, ns, g.rec, id)
+    local ok, gain, pct = pcall(ns.MemberUpgrade, ns, g.rec, id, g.gear, g.key)
     if ok and gain then out[#out + 1] = { name = g.name, class = g.rec.class, gain = gain, pct = pct } end
   end
   table.sort(out, function(a, b) return a.gain > b.gain end)
@@ -122,16 +129,19 @@ local function build(zid)
   if not ok or type(groups) ~= "table" then groups = {} end
   local okG, group = pcall(ns.GroupMembersWithAddon, ns)
   if not okG or type(group) ~= "table" then group = {} end
+  -- Équipement et spé de chaque membre, date du jour : lus une fois, pas pour chaque objet
+  for _, g in ipairs(group) do g.gear, g.key = ns.ParseGear(g.rec.gear), ns.ProfileKeyOf(g.rec) end
+  local today = ns.ContentToday()
   local forGroup = {} -- objets qui ne t'améliorent pas mais servent à d'autres du groupe
   for _, g in ipairs(groups) do
     if g.kind == "boss" then
-      local ups = upgradesOf(g.items)
+      local ups = upgradesOf(g.items, today)
       for _, x in ipairs(ups) do x.group = groupNeeds(x.d.id, group) end
       if #group > 0 then
         local mine = {}
         for _, x in ipairs(ups) do mine[x.d.id] = true end
         for _, x in ipairs(g.items or {}) do
-          if not mine[x.d.id] and ns:IsOpen(x.d) then
+          if not mine[x.d.id] and ns:IsOpen(x.d, today) then
             local need = groupNeeds(x.d.id, group)
             if #need > 0 then forGroup[#forGroup + 1] = { d = x.d, npc = g.npc, group = need, best = need[1].gain } end
           end
@@ -144,7 +154,7 @@ local function build(zid)
   local okQ, qlist = pcall(ns.InstanceQuests, ns, zid)
   for _, q in ipairs(okQ and type(qlist) == "table" and qlist or {}) do
     if q.state ~= "done" then
-      local ups = upgradesOf(q.items)
+      local ups = upgradesOf(q.items, today)
       if #ups > 0 then
         q.ups, q.best = ups, ups[1].gain
         if q.state == "log" then q.progress = questProgress(q.qid) end
@@ -257,7 +267,7 @@ local function headBtn(parent, label, tip, onClick)
   b.t = fs(b, "medium", 14); b.t:SetPoint("CENTER", 0, 0); b.t:SetJustifyH("CENTER"); b.t:SetText(label)
   b:SetScript("OnClick", onClick)
   b:SetScript("OnEnter", function(self)
-    self.bg:SetColorTexture(1, 1, 1, 0.08); self.t:SetTextColor(T and T.rgb(S().text) or 1, select(2, T and T.rgb(S().text) or 1, 1))
+    self.bg:SetColorTexture(1, 1, 1, 0.08); local c = S().text; self.t:SetTextColor(c[1], c[2], c[3])
     GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrTip(GameTooltip, type(tip) == "function" and tip() or tip); GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function(self) self.bg:SetColorTexture(1, 1, 1, 0); local m = S().muted; self.t:SetTextColor(m[1], m[2], m[3]); GameTooltip:Hide() end)
@@ -349,6 +359,7 @@ local function line(i)
   b.id, b.entry, b.tipText, b.drop, b.kills, b.boss = nil, nil, false, false, false, false
   b:SetHeight(ROW); b.icon:SetSize(16, 16); pcall(b.icon.SetTexCoord, b.icon, 0.08, 0.92, 0.08, 0.92)
   pcall(b.icon.SetMask, b.icon, "")
+  b.icon:SetAlpha(1) -- (à moitié transparente si la ligne a montré un boss vaincu)
   if b.icon.SetDesaturated then b.icon:SetDesaturated(false) end
   b.edge:Hide(); b.sel:Hide(); b.bar:Hide()
   if T then T.font(b.text, "regular", 12); T.font(b.right, "medium", 12) end
@@ -464,7 +475,7 @@ function ns:RefreshDungeonWindow()
   end
   paint()
   local list = wings(state.parent)
-  if list then state.zid = list[state.wing or 1].zid end
+  state.zid = contentZone()
   local name = ns.InstanceName and ns.InstanceName(state.zid) or "Donjon"
   -- Titre sans l'abréviation (« Pic Rochenoire supérieur (UBRS) ») : il tient à côté des boutons
   win.title:SetText((tostring(name):gsub("%s*%b()%s*$", "")))
@@ -603,48 +614,69 @@ local function checkBossAlert(unit)
   if not npc or state.killed[npc] then return end
   -- Déjà signalé et déjà mis en avant : rien à refaire à chaque survol
   if state.alerted[npc] and state.focus == npc then return end
-  -- Monstre ordinaire (presque tous les survols) : sortie immédiate, sans recalculer la fenêtre du donjon
-  local okC, groups = pcall(ns.InstanceContent, ns, state.zid)
-  local isBoss = false
-  for _, g in ipairs(okC and type(groups) == "table" and groups or {}) do
-    if g.kind == "boss" and g.npc == npc then isBoss = true; break end
-  end
-  if not isBoss then return end
+  -- Monstre ordinaire (presque tous les survols) : sortie immédiate, lue dans l'index (aucun score calculé)
+  local okI, index = pcall(ns.InstanceIndex, ns)
+  local z = okI and type(index) == "table" and index[state.zid]
+  if not (z and z.bosses[npc]) then return end
   local okD, dead = pcall(UnitIsDead, unit)
   if okD and dead == true then return end
-  local bosses = build(state.zid)
-  for _, b in ipairs(bosses) do
-    if b.npc == npc then
-      if state.focus ~= npc then state.focus = npc; if win and win:IsShown() then ns:RefreshDungeonWindow() end end
-      if not state.alerted[npc] then state.alerted[npc] = true; showAlert(b) end
-      return
-    end
+  -- Ses objets sont déjà triés par gain (InstanceContent, en cache) : pas besoin de refaire toute la fenêtre
+  local okC, groups = pcall(ns.InstanceContent, ns, state.zid)
+  local ups = {}
+  for _, g in ipairs(okC and type(groups) == "table" and groups or {}) do
+    if g.kind == "boss" and g.npc == npc then ups = upgradesOf(g.items); break end
   end
+  if #ups == 0 then return end
+  if state.focus ~= npc then state.focus = npc; if win and win:IsShown() then ns:RefreshDungeonWindow() end end
+  if not state.alerted[npc] then state.alerted[npc] = true; showAlert({ npc = npc, ups = ups }) end
 end
 ns._DungeonBossAlert = checkBossAlert
+
+-- Joueur en fantôme : il court vers son corps, l'instance n'est pas finie
+local GHOST_KEEP = 30 * 60 -- une instance vide se réinitialise au bout d'une demi-heure
+local function isGhost()
+  if not UnitIsGhost then return false end
+  local ok, g = pcall(UnitIsGhost, "player")
+  return ok and not (issecretvalue and issecretvalue(g)) and g == true
+end
 
 -- Entrée et sortie d'instance, aile, boss vaincus
 local function update(force)
   local parent, zone, iname = parentZone()
   if not parent then
-    state.zid, state.parent, state.killed, state.closed, state.manual, state.zone = nil, nil, {}, false, false, nil
-    state.byHand = false
+    -- Vraie sortie (pas un changement de zone dehors). En fantôme : boss vaincus, alertes, aile et fermeture gardés
+    if state.parent then
+      if isGhost() then state.leftAt = GetTime()
+      else
+        state.killed, state.closed, state.manual, state.zone = {}, false, false, nil
+        state.byHand, state.leftAt = false, nil
+      end
+    end
+    state.zid, state.parent = nil, nil
     if win then win:Hide() end
     if force then ns.Print("Tu n'es pas dans un donjon connu de la base.") end
     return
   end
   -- Nouvelle instance : on repart de zéro (boss vaincus, fenêtre fermée, aile choisie)
   local key = parent .. ":" .. tostring(iname)
-  if state.zone ~= key then
-    state.zone, state.parent, state.killed, state.closed, state.manual = key, parent, {}, false, false
+  local back = state.leftAt -- retour d'une course au cadavre
+  state.leftAt = nil
+  if state.zone ~= key or (back and GetTime() - back > GHOST_KEEP) then
+    state.zone, state.killed, state.closed, state.manual = key, {}, false, false
     state.byHand = false
     state.alerted, state.focus = {}, nil
+    state.copy, state.recheck = nil, false
     state.wing = wingFromText(parent, iname) or wingFromText(parent, GetSubZoneText and GetSubZoneText()) or wingBySize(parent) or 1
-  end
-  state.zid = parent
+  elseif back then state.recheck = true end
+  state.parent = parent
+  state.zid = contentZone()
   if force then state.closed, state.byHand = false, true end
   -- Pas d'ouverture seule en entrant (réglage coupé) : seulement sur demande, boss et alertes suivis quand même
-  if not ns:Opt("dungeonWindow") and not state.byHand then if win then win:Hide() end return end
+  if not ns:Opt("dungeonWindow") and not state.byHand then
+    if win then win:Hide() end
+    pcall(ns.InstanceContent, ns, state.zid) -- liste et noms des boss préparés maintenant, pas au premier combat
+    return
+  end
   if state.closed then return end
   win = win or create()
   win:Show()
@@ -653,28 +685,55 @@ end
 ns.UpdateDungeonWindow = function(_, force) update(force) end
 ns._DungeonState = state
 
+-- Fenêtre à refaire : tout de suite si elle est affichée, à la fin du combat sinon (rien si elle est cachée :
+-- elle se refait à l'ouverture)
+local dirty = false
+local function refreshSoon()
+  dirty = true
+  if not (InCombatLockdown and InCombatLockdown()) and win and win:IsShown() then dirty = false; ns:RefreshDungeonWindow() end
+end
+
+-- Retour d'une course au cadavre : si l'instance a été réinitialisée entre-temps, ses boss sont de nouveau en vie. Le
+-- GUID d'une créature dit dans quelle copie de l'instance on est (5e partie) ; contrôlé une fois par retour.
+local function checkCopy(unit)
+  if state.copy and not state.recheck then return end
+  local guid = ns.SafeGUID and ns.SafeGUID(unit)
+  if not guid then return end
+  local kind, _, _, _, copy = strsplit("-", guid)
+  if kind ~= "Creature" or not copy then return end
+  local other = state.recheck and state.copy and state.copy ~= copy
+  state.copy, state.recheck = copy, false
+  if other then
+    state.killed, state.alerted, state.focus = {}, {}, nil
+    refreshSoon()
+  end
+end
+
 -- Boss ou monstre propre à une aile, vu (barre de vie), ciblé ou survolé : bascule sur son aile (sauf choix fait à
 -- la main). Le Pic Rochenoire n'a qu'une carte pour ses deux parties : seuls ses occupants disent où l'on est.
 local function checkUnit(unit)
-  if not state.parent or state.manual then return end
+  if not state.parent then return end
+  checkCopy(unit)
+  if state.manual then return end
   local list = wings(state.parent)
   local npc = list and npcOf(unit)
   if not npc then return end
   local wz = ns.WingOfCreature and ns.WingOfCreature(state.parent, npc)
   if not wz then return end
   for n, w in ipairs(list) do
-    if w.zid == wz and state.wing ~= n then state.wing = n; ns:RefreshDungeonWindow() end
+    if w.zid == wz and state.wing ~= n then
+      state.wing = n; state.zid = contentZone() -- suivie même sans fenêtre (alertes)
+      refreshSoon()
+    end
   end
 end
 
 -- Boss vaincus : fin de rencontre réussie (nom du boss) et boss mort en cible ou au survol.
 -- (Pas de journal de combat : le jeu interdit aux addons de s'y abonner et bloque l'addon qui essaie.)
-local dirty = false
 local function markKilled(npc)
   if not npc or state.killed[npc] then return end
   state.killed[npc] = true
-  dirty = true
-  if not (InCombatLockdown and InCombatLockdown()) and win and win:IsShown() then dirty = false; ns:RefreshDungeonWindow() end
+  refreshSoon()
 end
 local function deadUnit(unit)
   if not state.parent or not (UnitExists and UnitExists(unit)) then return end
@@ -687,8 +746,13 @@ end
 local function killedByName(name)
   if not state.parent or not ns.isStr(name) then return end
   local f = fold(name)
-  for _, g in ipairs((ns.InstanceContent and ns:InstanceContent(state.zid)) or {}) do
-    if g.kind == "boss" and g.npc and ns.NpcName(g.npc) and fold(ns.NpcName(g.npc)) == f then markKilled(g.npc) end
+  -- Toutes les ailes (index seul, aucun gain recalculé en plein combat)
+  local index = ns.InstanceIndex and ns:InstanceIndex() or {}
+  for _, w in ipairs(wings(state.parent) or { { zid = state.parent } }) do
+    for npc in pairs(index[w.zid] and index[w.zid].bosses or {}) do
+      local n = ns.NpcName(npc)
+      if n and fold(n) == f then markKilled(npc) end
+    end
   end
 end
 ns._DungeonKilledByName = killedByName

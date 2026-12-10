@@ -39,21 +39,51 @@ local function num(v) return ns.isNum(v) and v or nil end
 
 -- Monnaies JcJ connues du client (nom contenant honneur, rang, marque, sceau…)
 local CUR_WORDS = { "honneur", "honor", "rang", "rank", "marque", "mark", "sceau", "seal", "conquête", "conquest" }
+local function isPvpCurrency(info)
+  if type(info) ~= "table" or info.isHeader or not ns.isStr(info.name) then return false end
+  local low = info.name:lower()
+  for _, w in ipairs(CUR_WORDS) do if low:find(w, 1, true) then return true end end
+  return false
+end
+local function isHonor(name)
+  local low = name:lower()
+  return (low:find("honneur", 1, true) or low:find("honor", 1, true)) and not low:find("marque", 1, true) and not low:find("mark", 1, true)
+end
 local function pvpCurrencies()
-  local out = {}
+  local out, names, seen = {}, {}, {}
   local C = C_CurrencyInfo
   if not (C and C.GetCurrencyListSize and C.GetCurrencyListInfo) then return out end
+  -- Le jeu ne liste pas les monnaies d'une catégorie repliée dans son onglet Monnaies : le numéro de celles qu'on a vues
+  -- est gardé, pour les lire directement (sans déplier la liste du joueur)
+  local known = ns.db and ns.db.pvpCurIds or {}
+  local function add(info, id)
+    out[#out + 1] = { name = info.name, qty = num(info.quantity) or 0, max = num(info.maxQuantity), icon = info.iconFileID }
+    names[info.name] = true
+    if ns.isNum(id) then
+      seen[id] = true
+      if ns.db and not known[id] then known[id] = true; ns.db.pvpCurIds = known end
+    end
+  end
   local n = call(C.GetCurrencyListSize) or 0
   for i = 1, math.min(n, 200) do
     local info = call(C.GetCurrencyListInfo, i)
-    if type(info) == "table" and not info.isHeader and ns.isStr(info.name) then
-      local low = info.name:lower()
-      for _, w in ipairs(CUR_WORDS) do
-        if low:find(w, 1, true) then
-          out[#out + 1] = { name = info.name, qty = num(info.quantity) or 0, max = num(info.maxQuantity), icon = info.iconFileID }
-          break
-        end
-      end
+    if isPvpCurrency(info) then add(info, info.currencyID) end
+  end
+  if not C.GetCurrencyInfo then return out end
+  local ids = {}
+  for id in pairs(known) do if not seen[id] then ids[#ids + 1] = id end end
+  table.sort(ids)
+  for _, id in ipairs(ids) do
+    local info = call(C.GetCurrencyInfo, id)
+    if isPvpCurrency(info) and not names[info.name] then add(info, id) end
+  end
+  -- Honneur jamais vu dans la liste : lu sous les numéros que le client connaît, si ce personnage en a
+  for name in pairs(names) do if isHonor(name) then return out end end
+  if type(Constants) == "table" and type(Constants.CurrencyConsts) == "table" then
+    for _, k in ipairs({ "CLASSIC_HONOR_CURRENCY_ID", "HONOR_CURRENCY_ID" }) do
+      local id = Constants.CurrencyConsts[k]
+      local info = ns.isNum(id) and call(C.GetCurrencyInfo, id)
+      if isPvpCurrency(info) and isHonor(info.name) and (num(info.quantity) or 0) > 0 then add(info, id); break end
     end
   end
   return out
@@ -100,7 +130,7 @@ function ns:PvPInfo()
   for _, c in ipairs(p.currencies) do
     local low = c.name:lower()
     if (low:find("rang", 1, true) or low:find("rank", 1, true)) and not p.rankCur then p.rankPoints = c.qty end
-    if (low:find("honneur", 1, true) or low:find("honor", 1, true)) and not low:find("marque", 1, true) and not low:find("mark", 1, true) then p.honor = c.qty end
+    if isHonor(c.name) then p.honor = c.qty end
   end
   p.reps = {}
   for _, r in ipairs(BG_REPS) do

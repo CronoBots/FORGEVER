@@ -1,168 +1,50 @@
 local ADDON, ns = ...
 
--- Familier de chasseur : bonheur, loyauté, expérience, points d'entraînement, régime, techniques connues ;
--- techniques à apprendre lues dans la fenêtre « Dressage des bêtes » (avec leur coût en points et leur niveau) ;
--- écurie vue à la dernière visite. Rappel quand le familier n'est pas content.
+-- Familier de chasseur : rappel quand il n'est pas content (avec son régime). Plus bas, son apparence pour la
+-- vitrine 3D de la guilde, et les techniques apprises chez le maître des familiers (page Sorts à apprendre).
 
 local HAPPY = { [1] = "Mécontent", [2] = "Satisfait", [3] = "Content" }
 local HAPPY_DMG = { [1] = "inflige 75 % de ses dégâts", [2] = "inflige 100 % de ses dégâts", [3] = "inflige 125 % de ses dégâts" }
-
-local function charDB()
-  ns.db.pets = ns.db.pets or {}
-  local k = ns.charKey or "?"
-  ns.db.pets[k] = ns.db.pets[k] or { stable = {}, training = {} }
-  return ns.db.pets[k]
-end
 
 function ns:IsHunter()
   local _, class = UnitClass("player")
   return class == "HUNTER"
 end
 
--- État du familier actuel (nil s'il n'y en a pas)
-function ns:PetStatus()
-  if not (UnitExists and UnitExists("pet")) then return nil end
-  local s = { name = UnitName("pet"), level = UnitLevel("pet"), family = UnitCreatureFamily and UnitCreatureFamily("pet") }
-  -- Forever : C_PetInfo (documentée ; fiche du personnage et maître des familiers de Blizzard s'en servent),
-  -- les anciennes fonctions globales en secours
-  local PI = C_PetInfo or {}
-  local happyFn = PI.GetPetHappiness or GetPetHappiness
-  if happyFn then
-    local ok, h, dmg, rate = pcall(happyFn)
-    if ok then s.happy, s.dmg, s.loyaltyRate = h, dmg, rate end
-  end
-  local loyaltyFn = PI.GetPetLoyalty or GetPetLoyalty
-  if loyaltyFn then local ok, l = pcall(loyaltyFn); if ok then s.loyalty = l end end
-  if GetPetExperience then
-    local ok, cur, max = pcall(GetPetExperience)
-    if ok then s.xp, s.xpMax = cur, max end
-  end
-  local pointsFn = PI.GetPetTrainingPoints or GetPetTrainingPoints
-  if pointsFn then
-    local ok, total, spent = pcall(pointsFn)
-    if ok then s.tpTotal, s.tpSpent = total, spent end
-  end
-  -- Valeurs « secrètes » (en combat ou selon le client) : jamais gardées, elles feraient planter les calculs
-  for _, k in ipairs({ "level", "happy", "dmg", "loyaltyRate", "xp", "xpMax", "tpTotal", "tpSpent" }) do
-    if s[k] ~= nil and not ns.isNum(s[k]) then s[k] = nil end
-  end
-  for _, k in ipairs({ "name", "family", "loyalty" }) do
-    if s[k] ~= nil and not ns.isStr(s[k]) then s[k] = nil end
-  end
-  if PI.GetPetFoodTypes then
-    -- Une liste de noms (documentation de Forever : foodTypes, table de textes)
-    local ok, t = pcall(PI.GetPetFoodTypes)
-    if ok and type(t) == "table" then
-      s.foods = {}
-      for _, v in ipairs(t) do if ns.isStr(v) then s.foods[#s.foods + 1] = v end end
-    end
-  elseif GetPetFoodTypes then
-    local t = { pcall(GetPetFoodTypes) }
-    if t[1] then
-      s.foods = {}
-      for i = 2, #t do if ns.isStr(t[i]) then s.foods[#s.foods + 1] = t[i] end end
-    end
-  end
-  -- Techniques connues (grimoire du familier)
-  s.spells = {}
-  local SB = C_SpellBook
-  local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet
-  if SB and SB.HasPetSpells and SB.GetSpellBookItemName and bank then
-    local okH, n = pcall(SB.HasPetSpells)
-    for i = 1, (okH and tonumber(n)) or 0 do
-      local okN, name, sub = pcall(SB.GetSpellBookItemName, i, bank)
-      if okN and ns.isStr(name) then
-        local icon = SB.GetSpellBookItemTexture and select(2, pcall(SB.GetSpellBookItemTexture, i, bank))
-        local info = SB.GetSpellBookItemInfo and select(2, pcall(SB.GetSpellBookItemInfo, i, bank))
-        s.spells[#s.spells + 1] = { name = name, rank = (ns.isStr(sub) and sub ~= "") and sub or nil,
-          icon = icon, id = type(info) == "table" and (info.spellID or info.actionID) or nil }
-      end
-    end
-  else
-    local n = HasPetSpells and select(1, HasPetSpells()) or 0
-    for i = 1, n or 0 do
-      local okN, name, rank = pcall(GetSpellBookItemName or GetSpellName, i, BOOKTYPE_PET or "pet")
-      if okN and ns.isStr(name) then
-        local icon = GetSpellTexture and select(2, pcall(GetSpellTexture, i, BOOKTYPE_PET or "pet"))
-        s.spells[#s.spells + 1] = { name = name, rank = ns.isStr(rank) and rank or nil, icon = icon }
-      end
-    end
-  end
-  return s
+-- Bonheur du familier : 1 à 3, nil sans familier ou si le jeu ne le dit pas. Forever : C_PetInfo (documentée ; fiche
+-- du personnage et maître des familiers de Blizzard s'en servent), l'ancienne fonction globale en secours
+local function petHappiness()
+  local fn = C_PetInfo and C_PetInfo.GetPetHappiness or GetPetHappiness
+  if not (fn and UnitExists and UnitExists("pet")) then return nil end
+  local ok, h = pcall(fn)
+  return ok and ns.isNum(h) and h or nil -- (valeur « secrète » : jamais gardée)
 end
+ns._PetHappiness = petHappiness
 
--- Fenêtre « Dressage des bêtes » ouverte : techniques connues, à apprendre, pas encore disponibles
-function ns:ReadBeastTraining()
-  if not (GetNumCrafts and GetCraftInfo) then return end
-  -- Seulement le dressage des bêtes (l'enchantement utilise la même fenêtre dans ce client)
-  local okN, n1 = pcall(function() return GetCraftName and GetCraftName() end)
-  local okL, n2 = pcall(function() return GetCraftDisplaySkillLine and GetCraftDisplaySkillLine() end)
-  local line = (okN and ns.isStr(n1) and n1) or (okL and ns.isStr(n2) and n2) or nil
-  local low = line and line:lower() or ""
-  local isBeast = low:find("bête") or low:find("bete") or low:find("beast") or low:find("dressage")
-  -- Nom de fenêtre absent ou inattendu : on reconnaît le dressage à ses lignes (coût en points d'entraînement)
-  if not isBeast and not (low:find("enchant")) then
-    for i = 1, math.min(GetNumCrafts() or 0, 40) do
-      local ok, _, _, kind, _, _, tp = pcall(GetCraftInfo, i)
-      if ok and kind ~= "header" and tonumber(tp) and tonumber(tp) > 0 then isBeast = true; break end
-    end
-  end
-  if not isBeast then return end
+-- Régime du familier : liste de noms (C_PetInfo rend une table, l'ancienne fonction une suite de valeurs)
+local function petFoods()
+  local modern = C_PetInfo and C_PetInfo.GetPetFoodTypes
+  local r = modern and { pcall(modern) } or { pcall(GetPetFoodTypes) }
+  local list = r[1] and (type(r[2]) == "table" and r[2] or { select(2, unpack(r)) }) or {}
   local out = {}
-  for i = 1, GetNumCrafts() or 0 do
-    local ok, name, rank, kind, _, _, tp, reqLevel = pcall(GetCraftInfo, i)
-    if ok and ns.isStr(name) and kind ~= "header" then
-      out[#out + 1] = { name = name, rank = ns.isStr(rank) and rank or nil, kind = kind, tp = tonumber(tp) or 0, level = tonumber(reqLevel) or 0 }
-    end
-  end
-  if #out > 0 then
-    local d = charDB()
-    d.training, d.trainingT, d.trainingPet = out, time(), UnitName("pet")
-  end
+  for _, v in ipairs(list) do if ns.isStr(v) then out[#out + 1] = v end end
+  return out
 end
+ns._PetFoods = petFoods
 
--- Écurie ouverte : familiers rangés
-function ns:ReadStable()
-  local SI = C_StableInfo
-  local list = {}
-  if SI and SI.GetStablePetInfo then
-    -- Forever (interface de Blizzard, Camelot/Blizzard_StableUI.lua) : case 1 = familier actuel,
-    -- cases 2 à 1 + GetNumStableSlots() = écurie ; chaque familier est une table (name, icon, level, familyName…)
-    local okN, n = pcall(SI.GetNumStableSlots or function() return 2 end)
-    for i = 1, 1 + ((okN and tonumber(n)) or 2) do
-      local ok, p = pcall(SI.GetStablePetInfo, i)
-      if ok and type(p) == "table" and ns.isStr(p.name) then
-        list[#list + 1] = { slot = i - 1, icon = p.icon, name = p.name, level = p.level, family = p.familyName,
-          loyalty = ns.isStr(p.loyaltyName) and p.loyaltyName or nil }
-      end
-    end
-  elseif GetStablePetInfo then
-    for i = 0, (GetNumStableSlots and GetNumStableSlots() or 2) do
-      local ok, icon, name, level, family, loyalty = pcall(GetStablePetInfo, i)
-      if ok and ns.isStr(name) then list[#list + 1] = { slot = i, icon = icon, name = name, level = level, family = family, loyalty = loyalty } end
-    end
-  else
-    return
-  end
-  local d = charDB()
-  d.stable, d.stableT = list, time()
-end
-
-function ns:PetData() return charDB() end
-
+-- Rappel toutes les 5 min au plus, hors combat. Appelé à chaque gain d'expérience du familier et fin de combat :
+-- seul le bonheur est lu, le reste attend d'avoir un message à afficher
 local lastWarn = 0
 local function checkHappiness()
-  if not (ns.db and ns:Opt("petAlert") and ns:IsHunter()) then return end
-  local s = ns:PetStatus()
-  if s and s.happy and s.happy < 3 and GetTime() - lastWarn > 300 and not (InCombatLockdown and InCombatLockdown()) then
-    lastWarn = GetTime()
-    ns.Print(string.format("|cffff8000Familier %s : %s|r — il %s. Nourris-le (régime : %s).", s.name or "",
-      (HAPPY[s.happy] or "?"):lower(), HAPPY_DMG[s.happy] or "", table.concat(s.foods or {}, ", ")))
-  end
+  if GetTime() - lastWarn <= 300 or (InCombatLockdown and InCombatLockdown()) then return end
+  if not (ns.db and ns:Opt("petAlert")) then return end
+  local h = petHappiness()
+  if not (h and h < 3) then return end
+  lastWarn = GetTime()
+  local name = UnitName("pet")
+  ns.Print(string.format("|cffff8000Familier %s : %s|r — il %s. Nourris-le (régime : %s).", ns.isStr(name) and name or "",
+    (HAPPY[h] or "?"):lower(), HAPPY_DMG[h] or "", table.concat(petFoods(), ", ")))
 end
-
-ns.PET_HAPPY = HAPPY
-ns.PET_HAPPY_DMG = HAPPY_DMG
 
 -- Apparence du familier (chasseur, démoniste) pour la vitrine 3D de la guilde : son numéro d'affichage
 -- (creatureDisplayID), la scène du jeu qui le cadre et son nom, gardés par personnage (le familier renvoyé reste
@@ -242,21 +124,18 @@ do
 end
 
 function ns:InitPet()
+  -- Écurie et dressage notés pour l'ancienne page Familier (retirée) : effacés de la sauvegarde
+  if self.db then self.db.pets = nil end
   if not self:IsHunter() then return end
   local f = CreateFrame("Frame")
-  for _, ev in ipairs({ "CRAFT_SHOW", "CRAFT_UPDATE", "PET_STABLE_SHOW", "PET_STABLE_UPDATE", "UNIT_HAPPINESS", "UNIT_PET",
-    "PET_UI_UPDATE", "UNIT_PET_EXPERIENCE", "PLAYER_REGEN_ENABLED", "TRAINER_SHOW", "TRAINER_UPDATE", "CHAT_MSG_SYSTEM" }) do pcall(f.RegisterEvent, f, ev) end
+  for _, ev in ipairs({ "UNIT_HAPPINESS", "UNIT_PET", "PET_UI_UPDATE", "UNIT_PET_EXPERIENCE", "PLAYER_REGEN_ENABLED",
+    "TRAINER_SHOW", "TRAINER_UPDATE", "CHAT_MSG_SYSTEM" }) do pcall(f.RegisterEvent, f, ev) end
   -- Familiers des autres joueurs du groupe : ignorés (UNIT_PET donne le maître, les autres le familier)
   local MINE = { player = true, pet = true }
   f:SetScript("OnEvent", function(_, event, msg)
     if (event == "UNIT_PET" or event == "UNIT_HAPPINESS" or event == "UNIT_PET_EXPERIENCE") and msg and not MINE[msg] then return end
     if event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then C_Timer.After(0.2, function() pcall(ns.ReadPetTrainer, ns) end)
-    elseif event == "CHAT_MSG_SYSTEM" then pcall(ns.OnLearnMessage, ns, msg); return
-    elseif event == "CRAFT_SHOW" or event == "CRAFT_UPDATE" then
-      C_Timer.After(0.2, function() pcall(ns.ReadBeastTraining, ns) end)
-      C_Timer.After(1.5, function() pcall(ns.ReadBeastTraining, ns); if ns.RefreshHub then pcall(ns.RefreshHub, ns, "pet") end end)
-    elseif event == "PET_STABLE_SHOW" or event == "PET_STABLE_UPDATE" then C_Timer.After(0.2, function() pcall(ns.ReadStable, ns) end)
+    elseif event == "CHAT_MSG_SYSTEM" then pcall(ns.OnLearnMessage, ns, msg)
     else pcall(checkHappiness) end
-    if ns.RefreshHub then ns:RefreshHub("pet") end
   end)
 end

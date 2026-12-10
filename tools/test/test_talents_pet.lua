@@ -21,18 +21,6 @@ check(ok and not clean(WFOHubFrame.free._text):find("Erreur"), "page Talents : "
 -- Familier
 PLAYER.class = "HUNTER"
 UnitExists = function(u) return true end
-GetPetHappiness = function() return 2, 100, 0 end
-GetPetFoodTypes = function() return "Viande", "Poisson" end
-GetPetExperience = function() return 500, 2000 end
-GetPetTrainingPoints = function() return 200, 150 end
-GetPetLoyalty = function() return "Loyauté (niveau 6) : Meilleur ami" end
-UnitCreatureFamily = function() return "Félin" end
-HasPetSpells = function() return 1 end
-GetSpellBookItemName = function() return "Griffe", "Rang 7" end
-GetCraftName = function() return "Dressage des bêtes" end
-GetNumCrafts = function() return 2 end
-GetCraftInfo = function(i) if i == 1 then return "Morsure", "Rang 8", "available", 0, true, 15, 56 else return "Grondement", "Rang 7", "unavailable", 0, true, 20, 60 end end
-ns:ReadBeastTraining()
 -- Page Familier retirée (demandé le 09/12/2026 : elle ne servait à rien) : plus dans le menu, /wfo pet ne l'ouvre plus
 local okP = pcall(ns.ShowHub, ns, "pet")
 check(okP and WFOHubFrame.page ~= "pet", "page Familier retirée : « " .. tostring(WFOHubFrame.page) .. " » à la place")

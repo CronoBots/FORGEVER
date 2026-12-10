@@ -365,6 +365,16 @@ local TABS = { { "progress", "Progression" }, { "dungeon", "Donjons" }, { "raid"
   { "rep", "Réputations" }, { "craft", "Métiers" }, { "other", "Autres" } }
 local guide
 
+-- Texte de l'onglet affiché ; note s'il manquait un nom d'objet, et l'état de l'équipement pour lequel il est fait
+local function fillGuide()
+  ns._unloadedName = nil
+  local ok, str = pcall(ns.GuideText, ns, guide.current)
+  guide.missing = ns._unloadedName == true
+  guide.valGen, guide.gen = ns.valGen, ns.gen
+  guide.text:SetText(ok and str or ("|cffff4040Erreur :|r " .. tostring(str)))
+  guide.content:SetHeight(guide.text:GetStringHeight() + 10)
+end
+
 function ns:ShowGuide(tab)
   if not guide then
     local f = CreateFrame("Frame", "WFOGuideFrame", UIParent, "BasicFrameTemplateWithInset")
@@ -375,7 +385,7 @@ function ns:ShowGuide(tab)
     f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     tinsert(UISpecialFrames, "WFOGuideFrame")
-    local t = f.TitleText or ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
+    local t = ns.TrFS(f.TitleText or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
     if not f.TitleText then t:SetPoint("TOP", 0, -5) end
     t:SetText("Guide des améliorations — quêtes, donjons, butin, récompenses")
     local prev
@@ -407,15 +417,26 @@ function ns:ShowGuide(tab)
   for k, b in pairs(guide.tabs) do
     if b.LockHighlight then if k == guide.current then b:LockHighlight() else b:UnlockHighlight() end end
   end
-  local ok, str = pcall(self.GuideText, self, guide.current)
-  guide.text:SetText(ok and str or ("|cffff4040Erreur :|r " .. tostring(str)))
-  guide.content:SetHeight(guide.text:GetStringHeight() + 10)
+  fillGuide()
   guide:Show()
   guide:Raise()
 end
 
+-- Événements du jeu (équipement, sacs, noms d'objets reçus…) : refait seulement si le texte peut changer, et sans
+-- repasser devant les autres fenêtres
+local namesPending = false
 function ns:RefreshGuide()
-  if guide and guide:IsShown() then self:ShowGuide(guide.current) end
+  if not (guide and guide:IsShown()) then return end
+  -- Objet ramassé : seules les réputations (objets rendus) et les recettes apprises peuvent bouger
+  local bags = guide.gen ~= self.gen and (guide.current == "rep" or guide.current == "craft")
+  if bags or guide.valGen ~= self.valGen then fillGuide() return end
+  -- Noms d'objets qui manquaient : ils arrivent par rafales, un seul passage pour toutes
+  if not guide.missing or namesPending then return end
+  namesPending = true
+  C_Timer.After(0.8, function()
+    namesPending = false
+    if guide:IsShown() and guide.missing then fillGuide() end
+  end)
 end
 
 function ns:IsGuideShown() return guide ~= nil and guide:IsShown() end

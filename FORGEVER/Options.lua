@@ -56,6 +56,10 @@ end
 
 ns.OptionsChanged = function() onChange() end
 
+local function RefreshChecks(self)
+  for k, cb in pairs(self.checks) do cb:SetChecked(ns.opts[k] and true or false) end
+end
+
 local function BuildPanel(parent)
   local title = ns.TrFS(parent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge"))
   title:SetPoint("TOPLEFT", 16, -16)
@@ -63,12 +67,19 @@ local function BuildPanel(parent)
   local sub = ns.TrFS(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
   sub:SetText("Poids : " .. ns.WEIGHTS_SOURCE .. "  ·  " .. (ns.ITEMS_COUNT or 0) .. " objets du jeu intégrés")
+  -- Liste défilante : toutes les cases ne tiennent pas dans le panneau du jeu
+  local sf = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+  sf:SetPoint("TOPLEFT", 8, -60)
+  sf:SetPoint("BOTTOMRIGHT", -34, 12)
+  local content = CreateFrame("Frame", nil, sf)
+  content:SetSize(560, #LABELS * 30 + 8)
+  sf:SetScrollChild(content)
   parent.checks = {}
-  local y = -64
+  local y = -2
   for _, def in ipairs(LABELS) do
-    local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    cb:SetPoint("TOPLEFT", 14, y)
-    local t = cb.Text or ns.TrFS(cb:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
+    local cb = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
+    cb:SetPoint("TOPLEFT", 6, y)
+    local t = ns.TrFS(cb.Text or cb:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
     if not cb.Text then t:SetPoint("LEFT", cb, "RIGHT", 2, 0) end
     t:SetText(def[2])
     cb:SetScript("OnClick", function(self)
@@ -78,15 +89,18 @@ local function BuildPanel(parent)
     parent.checks[def[1]] = cb
     y = y - 30
   end
-  parent:SetScript("OnShow", function(self)
-    for k, cb in pairs(self.checks) do cb:SetChecked(ns.opts[k]) end
-  end)
 end
 
 function ns:InitOptions()
   local panel = CreateFrame("Frame")
+  panel:Hide() -- créé affiché, son premier OnShow pourrait ne pas venir
   panel.name = "FORGEVER"
-  BuildPanel(panel)
+  -- Cases créées à la première ouverture seulement
+  local built = false
+  panel:SetScript("OnShow", function(self)
+    if not built then built = true; BuildPanel(self) end
+    RefreshChecks(self)
+  end)
   if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
     local ok, cat = pcall(Settings.RegisterCanvasLayoutCategory, panel, panel.name)
     if ok and cat then
@@ -118,6 +132,7 @@ function ns:OpenOptions(side)
     f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
     tinsert(UISpecialFrames, "WFOOptionsFrame")
     BuildPanel(f)
+    f:SetScript("OnShow", RefreshChecks)
     self.optionsWindow = f
   end
   self.optionsWindow:Show()

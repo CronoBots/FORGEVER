@@ -1,11 +1,12 @@
 local ADDON, ns = ...
 
--- Valeur de l'intelligence mesurée sur ta façon de jouer (classes physiques avec du mana : chasseur, chaman
--- amélioration, paladin vindicte…). Les simulations supposent un combat de boss qu'on finit presque à sec ;
+-- Valeur de l'intelligence mesurée sur ta façon de jouer (spés à dégâts physiques dont les poids comptent
+-- l'intelligence : le chasseur). Les simulations supposent un combat de boss qu'on finit presque à sec ;
 -- si tu gardes du mana, l'intelligence vaut moins pour toi. Après chaque combat de plus de 45 s, l'addon note
 -- le mana le plus bas atteint ; sur les 20 derniers combats, la valeur de l'intelligence est ajustée :
 --   part des combats finis sous 20 % de mana = p  →  facteur = 0,25 + 0,75 × min(1, 2 × p)
 -- (à sec un combat sur deux ou plus : pleine valeur ; jamais à sec : un quart). Sans 5 combats notés : pleine valeur.
+-- Le jeu peut rendre le mana illisible pour les addons (valeur secrète) : ce combat n'est alors pas noté.
 
 local MIN_FIGHT, KEEP, LOW = 45, 20, 0.20
 
@@ -15,10 +16,10 @@ local function physicalMana(key)
 end
 
 function ns:ManaLog()
-  self.db.manaLog = self.db.manaLog or {}
+  self.db.manaLow = self.db.manaLow or {}
   local k = ns.charKey or "?"
-  self.db.manaLog[k] = self.db.manaLog[k] or {}
-  return self.db.manaLog[k]
+  self.db.manaLow[k] = self.db.manaLow[k] or {}
+  return self.db.manaLow[k]
 end
 
 -- Facteur appliqué au poids de l'intelligence, nombre de combats, part de combats finis bas
@@ -32,27 +33,38 @@ function ns:ManaFactor(key)
   return 0.25 + 0.75 * math.min(1, 2 * p), #log, p
 end
 
-local fight
+local fight -- { t = début, min = mana le plus bas lu (nil tant que rien n'a pu être lu) }
+local function usesMana()
+  local ok, kind = pcall(UnitPowerType, "player")
+  return ok and ns.isNum(kind) and kind == 0
+end
+local function readMana()
+  local okC, cur = pcall(UnitPower, "player", 0)
+  local okM, max = pcall(UnitPowerMax, "player", 0)
+  -- Valeurs secrètes (en combat, selon le client) : jamais lues
+  if okC and okM and ns.isNum(cur) and ns.isNum(max) and max > 0 then fight.min = math.min(fight.min or 1, cur / max) end
+end
+local function isDead()
+  local ok, dead = pcall(UnitIsDeadOrGhost, "player")
+  return ok and not (issecretvalue and issecretvalue(dead)) and dead and true or false
+end
 local function onEvent(_, event, unit)
   if event == "PLAYER_REGEN_DISABLED" then
-    if not (UnitPowerType and UnitPowerType("player") == 0) then fight = nil return end
-    fight = { t = GetTime(), min = 1 }
-  elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT" then
-    if fight and unit == "player" then
-      local cur, max = UnitPower("player", 0), UnitPowerMax("player", 0)
-      -- En combat, le jeu peut rendre ces valeurs secrètes : on ne les lit alors pas
-      if ns.isNum(cur) and ns.isNum(max) and max > 0 then fight.min = math.min(fight.min, cur / max) end
-    end
+    fight = physicalMana() and usesMana() and { t = GetTime() } or nil
+  elseif event == "UNIT_POWER_UPDATE" then
+    if fight and unit == "player" then readMana() end
   elseif event == "PLAYER_REGEN_ENABLED" then
+    -- Le mana peut redevenir lisible à la fin du combat (mort : il vaut 0, il ne dit rien)
+    if fight and not isDead() then readMana() end
     local f = fight
     fight = nil
-    if not (f and ns.db) or GetTime() - f.t < MIN_FIGHT then return end
+    if not (f and f.min and ns.db) or GetTime() - f.t < MIN_FIGHT then return end
     local log = ns:ManaLog()
     log[#log + 1] = math.floor(f.min * 100) / 100
     while #log > KEEP do table.remove(log, 1) end
-    local before = ns._manaFactor
-    ns._manaFactor = ns:ManaFactor()
-    if before and math.abs(before - ns._manaFactor) > 0.05 then ns:InvalidateCaches("poids") end
+    -- Scores refaits quand l'écart avec la valeur qu'ils utilisent devient sensible
+    local now = ns:ManaFactor()
+    if math.abs((ns._manaFactor or 1) - now) > 0.05 then ns._manaFactor = now; ns:InvalidateCaches("poids") end
   end
 end
 
@@ -62,5 +74,7 @@ function ns:InitMana()
   -- Mana du joueur seulement : en raid, l'événement de tous les membres arriverait des centaines de fois par seconde
   if not (f.RegisterUnitEvent and pcall(f.RegisterUnitEvent, f, "UNIT_POWER_UPDATE", "player")) then pcall(f.RegisterEvent, f, "UNIT_POWER_UPDATE") end
   f:SetScript("OnEvent", onEvent)
+  -- Ancien relevé : un combat au mana illisible y comptait comme « plein de mana ». Oublié
+  if ns.db then ns.db.manaLog = nil end
   ns._manaFactor = ns:ManaFactor()
 end

@@ -56,30 +56,15 @@ check("Thrallia : Enchantement 300 et Herboristerie 280", #t == 2 and t[1].n == 
 check("Drakotan : Couture 250", gp["Drakotan-Hurlesang"] and gp["Drakotan-Hurlesang"][1].r == 250)
 check("membre sans métier : absent de l'annuaire", gp["Mobilia-Hurlesang"] == nil)
 
--- Familier : C_PetInfo (documentation de Forever : bonheur, loyauté, points d'entraînement, régime = liste)
+-- Familier : C_PetInfo (documentation de Forever : bonheur, régime = liste)
 function UnitExists(u) return u == "pet" or u == "player" end
 C_PetInfo = {
   GetPetHappiness = function() return 2, 100, 1 end,
-  GetPetLoyalty = function() return "Loyauté niveau 6" end,
-  GetPetTrainingPoints = function() return 300, 120 end,
   GetPetFoodTypes = function() return { "Viande", "Poisson", 42 } end,
 }
-local s = ns:PetStatus()
-check("familier : bonheur 2, dégâts 100 %, loyauté qui monte", s.happy == 2 and s.dmg == 100 and s.loyaltyRate == 1)
-check("familier : loyauté lue", s.loyalty == "Loyauté niveau 6")
-check("familier : 300 points d'entraînement, 120 dépensés", s.tpTotal == 300 and s.tpSpent == 120)
-check("familier : régime Viande, Poisson (valeur non texte ignorée)", s.foods and #s.foods == 2 and s.foods[1] == "Viande" and s.foods[2] == "Poisson")
-
--- Écurie : C_StableInfo, case 1 = familier actuel, cases 2 à 1 + GetNumStableSlots() = écurie
-local STABLE = { [1] = { name = "Griffe", icon = 1, level = 60, familyName = "Chat", loyaltyName = "Loyauté niveau 6" },
-  [3] = { name = "Croc", icon = 2, level = 58, familyName = "Loup", loyaltyName = "Loyauté niveau 3" },
-  [4] = { name = "Hors écurie", level = 1 } }
-C_StableInfo = { GetNumStableSlots = function() return 2 end, GetStablePetInfo = function(i) return STABLE[i] end }
-ns:ReadStable()
-local st = ns:PetData().stable or {}
-check("écurie : 2 familiers (case 4 au-delà des 2 places ignorée)", #st == 2)
-check("écurie : familier actuel en case 0, Chat, niveau 60", st[1] and st[1].slot == 0 and st[1].name == "Griffe" and st[1].family == "Chat" and st[1].level == 60)
-check("écurie : Croc, Loup, sa loyauté", st[2] and st[2].slot == 2 and st[2].family == "Loup" and st[2].loyalty == "Loyauté niveau 3")
+check("familier : bonheur 2", ns._PetHappiness() == 2)
+local foods = ns._PetFoods()
+check("familier : régime Viande, Poisson (valeur non texte ignorée)", #foods == 2 and foods[1] == "Viande" and foods[2] == "Poisson")
 
 -- Compétences : C_SkillInfo (fenêtre Compétences de Forever, Camelot/SkillsFrame.lua)
 C_SkillInfo = {
@@ -143,7 +128,7 @@ check("double spé : second jeu de talents (clé « #2 »)", ns:TalentGroupKey()
 C_SpecializationInfo = nil
 
 -- /wfo verif : fonctions présentes, absentes, événements refusés par le client
-ns.API_USED = { "CreateFrame", "C_PetInfo.GetPetLoyalty", "C_Fake.Nope", "NopeFunction" }
+ns.API_USED = { "CreateFrame", "C_PetInfo.GetPetHappiness", "C_Fake.Nope", "NopeFunction" }
 ns.API_EVENTS = { "PLAYER_LOGIN", "FAKE_EVENT" }
 ns.API_FALLBACK = { "GetPetHappiness", "UnitName" }
 ns.API_EVENTS_FALLBACK = { "OLD_EVENT" }
