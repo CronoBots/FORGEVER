@@ -5,15 +5,9 @@ local ADDON, ns = ...
 -- Bêtes, rangs et sorts : ConfortFamilierData.lua.
 
 local function notHunter() return not ns:IsHunter() end
--- L'alerte de OneForAll n'est pas dans ses réglages « Quality of Life » : lue à part, la nôtre se tait si elle marche
-local function elsewhere()
-  local db = ns.ConfortOther()
-  return db and db.petTeachAlerts ~= false or false
-end
 ns.ConfortDefine("alertes", "Chasseur", {
-  { key = "petTeach", label = "Bêtes qui enseignent une technique", desc = "Te prévient quand une bête proche connaît un rang que ton familier peut apprendre.", def = true, hide = notHunter,
-    note = function() return elsewhere() and "|cffffd100Déjà fait par OneForAll|r" or nil end },
-  { key = "petTeachLower", parent = "petTeach", label = "Tous les rangs qui te manquent", desc = "Aussi ceux en dessous de ton meilleur rang, et les techniques peu utiles.", def = false, ofa = "petAlertLower", both = true, hide = notHunter },
+  { key = "petTeach", label = "Bêtes qui enseignent une technique", desc = "Te prévient quand une bête proche connaît un rang que ton familier peut apprendre.", def = true, hide = notHunter },
+  { key = "petTeachLower", parent = "petTeach", label = "Tous les rangs qui te manquent", desc = "Aussi ceux en dessous de ton meilleur rang, et les techniques peu utiles.", def = false, ofa = "petAlertLower", hide = notHunter },
   { key = "petAlert", opt = "petAlert", label = "Rappel pour nourrir le familier", desc = "Te prévient quand ton familier n'est pas content.", hide = notHunter },
 })
 ns.ConfortDefine("alertes", "Rappels", {
@@ -22,7 +16,7 @@ ns.ConfortDefine("alertes", "Rappels", {
 })
 ns.ConfortDefine("alertes", "Donjons et raids", {
   { key = "dungeonWindow", opt = "dungeonWindow", label = "Ouvrir la fenêtre du donjon en entrant", desc = "Une petite fenêtre avec les boss et le butin qui t'améliore." },
-  { key = "dungeonRun", parent = "dungeonWindow", label = "Temps, expérience et or du donjon", desc = "En bas de la fenêtre du donjon, avec ton meilleur temps et l'heure de chaque boss.", def = true, ofa = "runTracker", both = true,
+  { key = "dungeonRun", parent = "dungeonWindow", label = "Temps, expérience et or du donjon", desc = "En bas de la fenêtre du donjon, avec ton meilleur temps et l'heure de chaque boss.", def = true, ofa = "runTracker",
     more = { { key = "dungeonRuns", kind = "action", button = "Historique…", run = function() ns:ShowDungeonRuns() end } } },
   { key = "bossAlert", opt = "bossAlert", label = "Alerte avant un boss", desc = "Un bandeau et un son en ciblant un boss qui peut te donner une amélioration." },
 })
@@ -171,7 +165,7 @@ local function look(unit)
   local npc = guid and tonumber(guid:match("^Creature%-.-%-(%d+)%-%x+$"))
   local teaches = npc and ns.PET_TEACHERS and ns.PET_TEACHERS[npc]
   if not teaches or now() < pausedUntil or (told[npc] and now() - told[npc] < 900) then return end
-  if elsewhere() or IsInInstance() then return end
+  if IsInInstance() then return end
   local me, its = num(UnitLevel("player")), num(UnitLevel(unit))
   if not me or me < 10 or (its and its > me) or (UnitIsDead and UnitIsDead(unit)) then return end
   local fams = myFamilies()

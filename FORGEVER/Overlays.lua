@@ -18,7 +18,8 @@ local function setIcon(tex, atlas, file)
   if has and tex.SetAtlas then tex:SetAtlas(atlas) else tex:SetTexture(file) end
 end
 
-local function addArrow(button, size, link)
+-- other : l'objet n'améliore pas ta spé, mais l'ensemble enregistré d'une autre (flèche bleue)
+local function addArrow(button, size, link, other)
   local t = button.WFOArrow
   if not t then
     t = button:CreateTexture(nil, "OVERLAY", nil, 7)
@@ -28,11 +29,11 @@ local function addArrow(button, size, link)
     button.WFOArrow = t
   end
   -- Option de la page Confort : jaune pour une armure plus légère que celle de ta classe
-  local lighter = link and ns.ConfortOn and ns:ConfortOn("arrowTiers") and ns:LighterArmor(link) or false
+  local lighter = other and "other" or (link and ns.ConfortOn and ns:ConfortOn("arrowTiers") and ns:LighterArmor(link)) or false
   if lighter ~= (t.wfoLighter or false) then
     t.wfoLighter = lighter
-    t:SetDesaturated(lighter)
-    if lighter then t:SetVertexColor(1, 0.82, 0) else t:SetVertexColor(1, 1, 1) end
+    t:SetDesaturated(lighter and true or false)
+    if other then t:SetVertexColor(0.35, 0.72, 1) elseif lighter then t:SetVertexColor(1, 0.82, 0) else t:SetVertexColor(1, 1, 1) end
   end
   return t
 end
@@ -77,17 +78,18 @@ local function bagButtons(fn)
 end
 
 function ns:UpdateBagArrows()
-  local enabled = self:Opt("bagArrows")
+  local enabled, sets = self:Opt("bagArrows"), self.OtherSetGain and self:Opt("setArrows")
   bagButtons(function(button, bag, slot)
-    local show, link = false, nil
+    local show, link, other = false, nil, false
     if enabled and bag >= 0 and bag <= NUM_BAGS and C_Container then
       local info = C_Container.GetContainerItemInfo(bag, slot)
       link = info and info.hyperlink
       if ns.isStr(link) and ns.GetEquipLoc(link) and self:CanUseBagItem(bag, slot, link) then
         show = self:IsUpgrade(link)
+        if not show and sets and self:OtherSetGain(link) then show, other = true, true end
       end
     end
-    if show then addArrow(button, nil, link):Show() elseif button.WFOArrow then button.WFOArrow:Hide() end
+    if show then addArrow(button, nil, link, other):Show() elseif button.WFOArrow then button.WFOArrow:Hide() end
   end)
 end
 

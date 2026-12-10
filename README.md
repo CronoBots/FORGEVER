@@ -161,7 +161,15 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 - **Outils :** barre d'infos, rappel de buffs, rangs de sorts dépassés, jeux entre membres de la guilde (`/wfo jeux`).
 - **Alertes et suivis :** techniques de familier, temps de recharge de tous tes personnages, temps et gains de chaque donjon avec historique.
 
-Avec OneForAll, Questie, BlizzMove ou ElvUI installés, ce qu'ils font déjà n'est pas fait deux fois. Aucune aide n'agit sur une fonction protégée du jeu ni pendant un combat à ta place.
+FORGEVER fait tout lui-même et ne s'efface devant aucun autre addon d'aide : tu peux n'en garder qu'un. Tes réglages de OneForAll sont repris une fois. Aucune aide n'agit sur une fonction protégée du jeu ni pendant un combat à ta place.
+
+## Donjons, raids et ensembles
+
+- **Préparer un donjon :** les quêtes à prendre avant d'entrer, la plus proche d'abord, avec leur place sur la carte. « Me guider » passe seul à la suivante.
+- **Raids de la semaine :** raids déjà faits ou encore libres pour chacun de tes personnages de niveau 60, et entrées de la dernière heure. La guilde voit qui est libre.
+- **Recherche :** un seul champ en haut de la fenêtre pour les pages, les boss, les objets, les recettes et les réglages.
+- **Ensembles par spécialisation :** page Équipement ou `/wfo ensemble`. Un clic remet l'équipement de la spé, proposé aussi quand tu en changes.
+- **Jamais vendu :** un objet dont une de tes quêtes a besoin, ou une pièce d'un de tes ensembles.
 
 ## Version 2.1 : guide quêtes, donjons, butin, métiers, réputation, progression
 

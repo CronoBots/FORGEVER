@@ -10,6 +10,8 @@ local LABELS = {
   { "itemCounts", "Quantité sur tes personnages", "Combien tu en as sur chaque personnage et dans la banque de guilde." },
   { "npcLoot", "Butin des PNJ et des boss", "Au survol, leurs objets qui t'améliorent." },
   { "bagArrows", "Flèche sur les améliorations", "Flèche verte sur les objets de tes sacs qui t'améliorent." },
+  { "setArrows", "Flèche bleue pour tes autres spés", "Dans tes sacs, sur un objet qui améliore l'équipement enregistré d'une autre spé." },
+  { "setPrompt", "Proposer l'équipement de la spé", "Quand tu changes de spé, un bouton met son équipement en un clic." },
   { "charSheet", "Fiche du personnage enrichie", "Sur la fiche du jeu : une étoile sur tes meilleures pièces, et l'enchantement de chaque pièce à côté, en vert s'il est au top, en or s'il existe mieux, en rouge s'il en manque un." },
   { "autoEquip", "Équiper les améliorations liées", "Hors combat, équipe seul un objet déjà lié qui t'améliore." },
   { "manaAdjust", "Intelligence selon ton usage du mana", "Pour les classes qui utilisent peu de mana (chasseur, chaman amélioration…)." },

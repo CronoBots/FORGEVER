@@ -183,9 +183,9 @@ if carte then
   BAG[objet] = nil; MAP = 1411; PLAYER.level = 5; dirty(); ouvrir()
 end
 LOADED_ADDONS.Questie = true; ns:SetConfort("mapQuestsGrey", true)
-check("Questie installé : rien en double", map.used == 0)
+check("Questie installé : nos repères restent", map.used > 0)
 LOADED_ADDONS.Questie = nil; ns:SetConfort("mapQuestsGrey", false)
-check("sans Questie : de retour", map.used > 0)
+check("sans Questie : pareil", map.used > 0)
 
 -- Infobulle des PNJ -------------------------------------------------------------------------------------------------
 local function bulle(data) local t = { _lines = {}, AddLine = function(b, l) b._lines[#b._lines + 1] = l end }; ns._ConfortNpcTip(t, data); return t._lines end
@@ -324,7 +324,7 @@ check("fermée par le joueur : elle ne revient pas", not share.win._shown)
 GetNumSubgroupMembers = function() return 2 end; UnitName = function(u) if u == "party1" then return "Godan", "Hurlesang" elseif u == "party2" then return SECRET end return oldName(u) end
 FireEvent("GROUP_ROSTER_UPDATE"); RunTimers(); check("nouveau membre : elle revient, nom secret ignoré", share.win._shown and #share.list[1].who == 1)
 LOADED_ADDONS.OneForAll = true; OneForAllDB = { qol = {}, questShare = { popup = true } }; dirty()
-check("OneForAll le fait déjà : rien en double", not share.win._shown); LOADED_ADDONS.OneForAll = nil; OneForAllDB = nil
+check("OneForAll installé : proposé quand même", share.win._shown); LOADED_ADDONS.OneForAll = nil; OneForAllDB = nil
 share.shown = nil; dirty(); ns:SetConfort("questShare", false); check("coupé : fenêtre fermée", not share.win._shown)
 INSTANCE = false
 

@@ -26,7 +26,7 @@ ns.CONFORT_CATS = {
 --   def : valeur de départ · opt : clé d'une option de ns.opts déjà présente dans l'addon (même réglage, deux pages)
 --   cvar : réglage du jeu lui-même (lu et écrit chez lui) · parent : option dont celle-ci dépend (en retrait, grisée)
 --   more : réglages à droite de la ligne (mêmes champs) · ofa : nom de l'option équivalente de OneForAll
---   both : reste active même si OneForAll l'est aussi · note : fonction qui renvoie une remarque ajoutée à la description
+--   note : fonction qui renvoie une remarque ajoutée à la description
 local LIST, BY_KEY = {}, {}
 ns.CONFORT_ROWS = LIST
 function ns.ConfortDefine(cat, group, rows)
@@ -89,7 +89,8 @@ function ns:Confort(key)
   return v
 end
 
--- OneForAll installé à côté et même aide déjà active chez lui : la nôtre attend, rien n'est fait deux fois
+-- FORGEVER remplace les autres addons d'aide : chaque option travaille, qu'un autre soit installé ou non (demandé le
+-- 10/12/2026). OneForAll n'est lu qu'une fois, pour reprendre tes réglages en passant à FORGEVER (importOneForAll).
 local function ofaLoaded()
   local f = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
   local ok, v = pcall(f or function() end, "OneForAll")
@@ -102,19 +103,13 @@ local function ofaValue(r)
   if v == nil then v = r.ofaDef end
   return v
 end
-function ns:ConfortElsewhere(key)
-  local r = BY_KEY[key]
-  if not (r and r.ofa) or r.opt or r.cvar or r.both or not ofaLoaded() then return false end
-  local v = ofaValue(r)
-  return (v and v ~= 0 and v ~= "off") and true or false
-end
--- L'aide doit-elle travailler ? (option active, son option mère aussi, et pas déjà faite par OneForAll)
+-- L'aide doit-elle travailler ? (option active, et son option mère aussi)
 function ns:ConfortOn(key)
   local v = self:Confort(key)
   if not v or v == 0 or v == "off" then return false end
   local r = BY_KEY[key]
   if r and r.parent and not self:ConfortOn(r.parent) then return false end
-  return not self:ConfortElsewhere(key)
+  return true
 end
 -- Maj maintenu : les automatismes laissent la main
 function ns.ConfortPaused() return IsShiftKeyDown and IsShiftKeyDown() and true or false end
@@ -230,14 +225,14 @@ function ns:SetConfort(key, v)
   if r and r.changed then local ok, err = pcall(r.changed, v); if not ok then report(err) end end
   return true
 end
--- Relit tout (OneForAll réglé entre-temps, page ouverte)
+-- Relit tout (autre addon réglé entre-temps, page ouverte)
 function ns:ConfortRefresh()
   if not started then return end
   sync(); notify(nil)
 end
 
 ---------------------------------------------------------------------------
--- Démarrage : à la connexion, quand les réglages et les autres addons sont chargés
+-- Démarrage : à la connexion, quand les réglages sont chargés
 ---------------------------------------------------------------------------
 -- Réglages de OneForAll repris une fois par option : celui qui passe d'un addon à l'autre retrouve ses choix
 local function importOneForAll()

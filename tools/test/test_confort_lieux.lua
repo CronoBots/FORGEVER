@@ -309,7 +309,7 @@ ns.ConfortChar().livrePause = nil
 OneForAllDB = {}; local OFA = true
 C_AddOns = C_AddOns or {}; C_AddOns.IsAddOnLoaded = function(n) return n == "OneForAll" and OFA end
 T.nearSetup(); PX = 0.6; T.nearStep(); PX = 0.46; T.nearStep()
-check("OneForAll prévient déjà : pas deux alertes", not b:IsShown())
+check("OneForAll installé : FORGEVER prévient quand même", b:IsShown())
 OneForAllDB = nil; OFA = false; ns:ConfortRefresh()
 ns:SetConfort("bookAlert", false); T.nearStep(); check("alerte coupée : rien", not b:IsShown()); ns:SetConfort("bookAlert", true)
 

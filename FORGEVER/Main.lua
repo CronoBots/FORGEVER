@@ -41,10 +41,22 @@ end
 -- Objets gris : vendus par petits groupes, jamais en combat ni une fois le marchand fermé. Chaque case est relue juste
 -- avant la vente (l'objet a pu bouger) et seuls les objets vraiment partis sont annoncés.
 local SELL_BATCH = 8
+local keptSaid = {} -- objets de la liste « À vendre » gardés pour une quête : dit une fois
 local function SellJunk()
   if selling or not (ns:Opt("sellJunk") and C_Container and CanSell()) then return end
   if IsShiftKeyDown and IsShiftKeyDown() then return end -- Maj maintenu : rien n'est vendu cette fois
-  local function junk(info) return info.quality == 0 or (ns.ConfortIsJunk and ns.ConfortIsJunk(info.itemID)) or false end
+  -- Un objet dont une quête a besoin, ou d'un de tes ensembles, n'est jamais vendu, même dans la liste « À vendre »
+  -- (Commun.lua)
+  local function junk(info)
+    local mine = ns.ConfortIsJunk and ns.ConfortIsJunk(info.itemID) or false
+    if not (info.quality == 0 or mine) then return false end
+    local kept = ns.KeptItem(info.itemID)
+    if kept and mine and not keptSaid[info.itemID] then
+      keptSaid[info.itemID] = true
+      ns.Print((info.hyperlink or "Objet") .. (kept == "quest" and " : pas vendu, une de tes quêtes en a besoin." or " : pas vendu, il fait partie d'un de tes ensembles."))
+    end
+    return not kept
+  end
   local queue = {}
   for bag = 0, (NUM_BAG_SLOTS or 4) do
     for s = 1, C_Container.GetContainerNumSlots(bag) or 0 do
@@ -429,7 +441,7 @@ local HELP = {
   "|cffffd100/wfo zone|r : améliorations à obtenir dans la zone actuelle",
   "|cffffd100/wfo verrou|r <emplacement> : verrouiller / libérer (aussi Alt + clic droit sur la fiche perso)",
   "|cffffd100/wfo pawn|r : exporter les poids au format Pawn (import : /wfo import ( Pawn: v1: … ))",
-  "|cffffd100/wfo sauver|r : enregistrer l'équipement actuel dans le gestionnaire d'équipement",
+  "|cffffd100/wfo sauver|r : enregistrer ce que tu portes pour ta spé · |cffffd100/wfo ensemble <spé>|r : remettre l'équipement d'une spé",
   "|cffffd100/wfo minimap|r : afficher / cacher le bouton « Mon personnage » de la minimap (|cffffd100/wfo minimap guilde|r : le bouton « Guilde »)",
   "|cffffd100/wfo guide|r : guide (progression, donjons, raids, quêtes, réputations, métiers et recettes…)",
   "|cffffd100/wfo donjon|r : améliorations du donjon où tu es, boss par boss",
@@ -740,6 +752,14 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowText("Poids au format Pawn", "Ctrl+C pour copier. Utilisable dans Pawn et dans les autres addons compatibles.", ns:PawnString())
   elseif cmd == "sauver" or cmd == "save" then
     ns:SaveEquipmentSet()
+  elseif cmd == "ensemble" or cmd == "set" then
+    -- « /wfo ensemble survie » : met l'équipement de cette spé (utilisable dans une macro)
+    local q, names, hit = ns.Fold(rest), {}, nil
+    for _, x in ipairs(ns:GearSets()) do
+      names[#names + 1] = x.name
+      if q ~= "" and not hit and (ns.Fold(x.name):find(q, 1, true) or ns.Fold(ns.Tr(x.name)):find(q, 1, true)) then hit = x.key end
+    end
+    if hit then ns:WearGearSet(hit) else ns.Print("Quelle spé ? /wfo ensemble " .. table.concat(names, " · ")) end
   elseif cmd == "minimap" then
     -- « /wfo minimap » : bouton personnage ; « /wfo minimap guilde » : bouton guilde
     local key = (rest and (rest:lower():find("^guil") or rest:lower():find("^gui"))) and "minimapGuild" or "minimap"

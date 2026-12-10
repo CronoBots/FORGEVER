@@ -440,11 +440,12 @@ function ns:InstanceQuests(zid)
       end
       if #q.chain < 2 then q.chain = nil end
     end
+    if q.qid then seen[q.qid] = true end -- (celle de l'autre camp aussi : ses récompenses ne la ramènent pas sans nom plus bas)
     if q.qid and (not q.fac or not fac or q.fac == fac) then
       q.name = ns.QuestTitle(q.qid, f[9])
       if q.npc and not (ns.LANG == "en" and f[14] and f[14] ~= "") then q.npcName = ns.NpcName(q.npc) or q.npcName end
       byId[q.qid] = q
-      out[#out + 1] = q; seen[q.qid] = true
+      out[#out + 1] = q
     end
   end
   -- Quêtes à récompense connues des objets mais absentes de la base des quêtes

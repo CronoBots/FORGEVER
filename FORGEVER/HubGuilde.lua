@@ -86,6 +86,20 @@ local function openSheet(name)
 end
 ns._GuildOpenSheet = openSheet -- (page « Carte » : HubGuildeMap.lua)
 
+-- Titre dépliant d'une liste, et son état
+local function gOpen(key)
+  hub.gOpenT = hub.gOpenT or {}
+  if hub.gOpenT[key] == nil and hub.gSpecAll and key:find("^spec:") then return true end
+  return hub.gOpenT[key] and true or false
+end
+local function groupRow(key, title, icon, color, sub, count, open, pct)
+  return { key = key, title = title, titleColor = color, icon = icon, quality = 1, sub = sub,
+    right = tostring(count) .. "  " .. (open and "|TInterface\\Buttons\\UI-MinusButton-Up:20:20|t" or "|TInterface\\Buttons\\UI-PlusButton-Up:20:20|t"),
+    right2 = "", pct = pct, barColor = color,
+    tip = open and "Clic : replier" or "Clic : déplier",
+    onClick = function() hub.gOpenT = hub.gOpenT or {}; hub.gOpenT[key] = not open; ns:ShowHub("guild") end }
+end
+
 -- Prochaine sortie (non annulée, encore affichée 6 h après son début)
 local function nextEvent()
   local e1
@@ -1070,7 +1084,44 @@ GUILD_TABS.events = function()
         canCancel and "|cffff8080Clic droit : annuler la sortie|r" or nil },
     }
   end
-  return list, "Aucune sortie prévue." .. (ns:IsOfficer() and " Crée-en une avec le bouton « Nouvelle sortie »." or " Les officiers peuvent en créer.")
+  local none = "Aucune sortie prévue." .. (ns:IsOfficer() and " Crée-en une avec le bouton « Nouvelle sortie »." or " Les officiers peuvent en créer.")
+  -- Qui est encore libre cette semaine, raid par raid (fiches de guilde : Saves.lua). Clic : les noms
+  local raids = ns.OpenRaids and ns:OpenRaids() or {}
+  if #raids == 0 then return list, none end
+  if #list == 0 then list[1] = { title = "Aucune sortie prévue", quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", sub = none:gsub("^Aucune sortie prévue%. ", "") } end
+  local roster = ns:GuildRoster()
+  list[#list + 1] = { header = "Qui est encore libre cette semaine" }
+  for _, r in ipairs(raids) do
+    local free, did, unknown = {}, {}, 0
+    for name, g in pairs(roster) do
+      if (g.level or 0) >= 60 then
+        local m = allMembers[name]
+        local s, dunno = ns.MemberSave(m, r.map)
+        if s then did[#did + 1] = { name = name, r = g, m = m, s = s } elseif dunno then unknown = unknown + 1 else free[#free + 1] = { name = name, r = g, m = m } end
+      end
+    end
+    local key = "libre:" .. r.map
+    local open = gOpen(key)
+    local sub = "|cff4dff66" .. #free .. " libre" .. (#free > 1 and "s" or "") .. "|r" .. (#did > 0 and " · " .. #did .. " déjà fait" or "")
+      .. (unknown > 0 and " · |cff9a9a9a" .. unknown .. " à confirmer|r" or "")
+    local row = groupRow(key, ns.RaidName(r) .. " · " .. r.size .. " places", "Interface\\Icons\\INV_Misc_Head_Dragon_01", nil, sub, #free .. " / " .. r.size, open, math.min(100, #free / r.size * 100))
+    row.tipLines = { open and "Clic : replier" or "Clic : voir qui", unknown > 0 and "À confirmer : sans l'addon, ou pas encore connectés avec cette version." or nil }
+    list[#list + 1] = row
+    if open then
+      local function block(t, text, color)
+        table.sort(t, function(p, q) if (p.r.online and 1 or 0) ~= (q.r.online and 1 or 0) then return p.r.online and true or false end return p.name < q.name end)
+        for _, x in ipairs(t) do
+          local role = x.m and ns.RoleIcon(x.m.role or "D") .. " " or ""
+          list[#list + 1] = { indent = 24, key = key .. ":" .. x.name, title = ns.ShortName(x.name), titleColor = classColor(x.r.class), icon = ns.SpecIcon(x.m, x.r.class) or classIcon(x.r.class), quality = 1,
+            sub = role .. text(x), right = x.m and x.m.ilvl and string.format("iLvl %.0f", x.m.ilvl) or "", right2 = x.r.rank or "", online = x.r.online and true or false, offline = not x.r.online,
+            tip = "Clic : sa fiche", onClick = function() openSheet(x.name) end, rightColor = color }
+        end
+      end
+      block(free, function() return "|cff4dff66Libre|r" end)
+      block(did, function(x) return "|cffff7366Déjà fait|r" .. (x.s.k > 0 and " · " .. x.s.d .. " boss sur " .. x.s.k or "") .. " · libre dans " .. ns.SpanText(x.s.at - now) end)
+    end
+  end
+  return list, none
 end
 
 -- Effort de guilde : tâches publiées par les officiers, avancement et part de chacun
@@ -1152,18 +1203,6 @@ local function memberClass(name, members)
 end
 
 -- Listes dépliantes de la guilde : état ouvert / fermé par ligne (gardé tant que la fenêtre est ouverte)
-local function gOpen(key)
-  hub.gOpenT = hub.gOpenT or {}
-  if hub.gOpenT[key] == nil and hub.gSpecAll and key:find("^spec:") then return true end
-  return hub.gOpenT[key] and true or false
-end
-local function groupRow(key, title, icon, color, sub, count, open, pct)
-  return { key = key, title = title, titleColor = color, icon = icon, quality = 1, sub = sub,
-    right = tostring(count) .. "  " .. (open and "|TInterface\\Buttons\\UI-MinusButton-Up:20:20|t" or "|TInterface\\Buttons\\UI-PlusButton-Up:20:20|t"),
-    right2 = "", pct = pct, barColor = color,
-    tip = open and "Clic : replier" or "Clic : déplier",
-    onClick = function() hub.gOpenT = hub.gOpenT or {}; hub.gOpenT[key] = not open; ns:ShowHub("guild") end }
-end
 -- « 2 tanks · 1 soin · 3 DPS » (rôles des fiches de l'addon), vide si aucun
 local function rolesText(roles)
   local t = {}

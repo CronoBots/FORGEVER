@@ -8,17 +8,11 @@ local ADDON, ns = ...
 --  * option coupée : les accroches ne font plus rien, et les fenêtres retrouvent leur place et leur taille.
 
 local applyAll, resetPos, resetScale
--- BlizzMove déplace déjà ces fenêtres : deux addons se disputeraient leur place
-local function other()
-  local ok, v = pcall(C_AddOns.IsAddOnLoaded, "BlizzMove")
-  return ok and v and true or false
-end
-local function moveOn() return ns:ConfortOn("moveWindows") and not other() end
+local function moveOn() return ns:ConfortOn("moveWindows") end
 
 ns.ConfortDefine("cadres", "Fenêtres du jeu", {
   { key = "moveWindows", label = "Déplacer les fenêtres du jeu", desc = "Personnage, marchand, carte, sacs… : fais-les glisser, elles se rouvrent au même endroit.", def = true, ofa = "moveWindows",
     tip = "Attrape-les par la barre du haut ou par le fond. En combat, certaines fenêtres restent en place.",
-    note = function() return other() and "|cffffd100Déjà fait par BlizzMove|r" or nil end,
     more = { { key = "moveWindowsReset", kind = "action", button = "Remettre", run = function() resetPos() end } } },
   { key = "resizeWindows", label = "Agrandir ou réduire les fenêtres du jeu", desc = "Ctrl + clic droit maintenu sur une fenêtre : vers la droite elle grandit, vers la gauche elle rétrécit.", def = false, ofa = "resizeWindows",
     tip = "De 50 à 150 %. Chaque fenêtre garde sa taille.",

@@ -904,6 +904,7 @@ function ns:UpdateMyRecord()
   rec.attAuto, rec.attStep = self:DetectAttunements()
   rec.gear, rec.pvp = myGear(), myPvP()
   rec.look = myLook()
+  rec.saves = ns.MySaves and ns:MySaves() or rec.saves
   rec.cdStr = self.CooldownString and self:CooldownString() or ""
   rec.attManual = rec.attManual or {}
   -- Disponibilités : passage au calendrier (l'ancienne grille devient celle de la semaine en cours), semaines
@@ -1218,7 +1219,9 @@ local function encodeRecord(name, rec, main, ver)
     -- Familier (27e champ, 3.9.5) : « apparence.scène.nom » ; vide sans familier
     (type(rec.pet) == "table" and ns.isNum(rec.pet.d)) and (math.floor(rec.pet.d) .. "." .. math.floor(rec.pet.s or 0) .. "." .. esc(rec.pet.n)) or "",
     -- Apparence portée, transmogrifications comprises (28e champ, 3.9.5) : voir lookString
-    ns.isStr(rec.look) and rec.look or "" }, "^")
+    ns.isStr(rec.look) and rec.look or "",
+    -- Raids déjà faits cette semaine (29e champ, 3.9.8) : voir ns.EncodeSaves ; vide : pas encore lus
+    ns.EncodeSaves and ns.EncodeSaves(rec.saves) or "" }, "^")
 end
 -- Texte reçu : sans « | » (codes d'affichage du jeu) ni caractères de contrôle, longueur bornée ; vide → nil
 local function clean(v, n)
@@ -1314,7 +1317,9 @@ local function decodeRecord(s)
     dual = dual, specs = specs, ms = ms, os = os, weeks = decodeWeeks(f[26]) or decodeWeeks(f[23]), sex = num(f[24], 2, 3),
     rsig = rsig, pet = (f[2] == "HUNTER" or f[2] == "WARLOCK") and pet or nil,
     -- Apparence portée (28e champ) : gardée seulement si elle se lit, longueur bornée
-    look = (ns.isStr(f[28]) and #f[28] <= 400 and ns.ParseLook(f[28])) and f[28] or nil }
+    look = (ns.isStr(f[28]) and #f[28] <= 400 and ns.ParseLook(f[28])) and f[28] or nil,
+    -- Raids déjà faits cette semaine (29e champ) ; nil : version plus ancienne, on ne sait pas
+    saves = ns.DecodeSaves and ns.DecodeSaves(f[29]) or nil }
   ns.FixSpecs(rec)
   return clean(f[1], 60), rec
 end

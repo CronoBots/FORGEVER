@@ -73,9 +73,9 @@ local function eqItem(slot)
   return { link = link, loc = ns.GetEquipLoc(link), equipped = slot, itemID = ns.GetItemID(link), id = "e" .. slot, bound = true }
 end
 
--- Calcule le meilleur set à partir de ce qui est porté + les sacs
-function ns:ComputeBestSet()
-  local key = self:GetProfileKey()
+-- Calcule le meilleur set à partir de ce qui est porté + les sacs (key : pour une autre spé que la tienne)
+function ns:ComputeBestSet(key)
+  key = key or self:GetProfileKey()
   local res = { changes = {}, gain = 0, profileKey = key }
   local bags = self:ScanBags()
 
@@ -101,7 +101,7 @@ function ns:ComputeBestSet()
       for _, it in ipairs(bags) do
         local slots = ns.LOC_SLOTS[it.loc]
         if slots and #slots == 1 and slots[1] == slot then
-          local s = sc(it, slot, cur) + self:SetDelta(it.link, { slot }) -- bonus d'ensemble gagnés ou perdus
+          local s = sc(it, slot, cur) + self:SetDelta(it.link, { slot }, key) -- bonus d'ensemble gagnés ou perdus
           if s > bestScore + EPS then best, bestScore = it, s end
         end
       end
@@ -252,7 +252,7 @@ function ns:JunkItems()
     -- Les armes, boucliers et objets de main gauche non plus : jugés seuls, ils se comparent mal
     -- (bouclier contre l'arme à deux mains portée, dague meilleure en main gauche qu'en main droite…)
     local hand = ns.MH_LOCS[it.loc] or ns.OH_LOCS[it.loc] or ns.TWOH_LOCS[it.loc]
-    if it.bound and it.loc ~= "INVTYPE_TRINKET" and not hand and not (it.itemID and protected[it.itemID]) then
+    if it.bound and it.loc ~= "INVTYPE_TRINKET" and not hand and not (it.itemID and (protected[it.itemID] or ns.KeptItem(it.itemID))) then
       local useful = false
       for _, k in ipairs(keys) do
         local diff = self:UpgradeGain(it.link, k)
@@ -411,12 +411,90 @@ end
 local function confirmOpen()
   return StaticPopup_Visible and (StaticPopup_Visible("EQUIP_BIND_TRADEABLE") or StaticPopup_Visible("EQUIP_BIND")) and true or false
 end
+-- Pose les objets de la file un par un. c : { link, target, bag, bagSlot } ou { link, target, from } (déjà porté ailleurs).
+-- o.quiet : sans clic du joueur ; o.done(n, why) : fin, why = « combat » ou « busy » (souris ou objet occupés, quiet seulement)
+-- Une seule file à la fois : un clic arrête celle qui tourne (o.done n'est alors pas appelé), une pose sans clic attend.
+-- Au clic, un emplacement que le serveur n'a pas encore rendu est attendu (LOCK_WAITS essais), au lieu de sauter la pièce.
+local LOCK_WAITS, LOCK_STEP = 20, 0.1
+local run, runAt = 0, nil -- file en cours, et l'heure de sa dernière étape
+local ask = 0
+-- Nouveau clic : la file en cours s'arrête, et `again` est rappelée une fois la dernière pièce rendue par le serveur (sinon
+-- ce qui est porté serait lu trop tôt). Renvoie false s'il n'y avait rien à arrêter.
+function ns:_EquipStop(again)
+  ask = ask + 1
+  if not runAt or GetTime() - runAt >= 3 then return false end
+  run, runAt = run + 1, nil
+  local mine = ask
+  C_Timer.After(0.5, function() if mine == ask then ns:InvalidateCaches("equip"); ns:InvalidateCaches("bags"); again() end end)
+  return true
+end
+local function slotLocked(slot) return slot and IsInventoryItemLocked and IsInventoryItemLocked(slot) and true or false end
+function ns:_EquipQueue(queue, o)
+  if o.quiet and runAt and GetTime() - runAt < 3 then return o.done(0, "busy") end
+  run = run + 1
+  local mine = run
+  local i, done, waits, locks, held = 0, 0, 0, 0, nil -- held : objet pris à l'étape d'avant
+  local pause = o.step or EQUIP_STEP
+  local finish = o.done
+  o.done = function(...) if mine == run then runAt = nil end return finish(...) end
+  local function step()
+    if mine ~= run then
+      if held and onCursor(held) and not confirmOpen() then ClearCursor() end
+      return
+    end
+    runAt = GetTime()
+    -- Compté seulement s'il a quitté le curseur : sinon, confirmation en attente ou refusé par le jeu
+    if held and onCursor(held) then
+      if confirmOpen() then
+        waits = waits + 1
+        if waits > POPUP_WAITS then return o.done(done) end
+        C_Timer.After(EQUIP_STEP, step)
+        return
+      end
+      ClearCursor()
+    elseif held then done = done + 1 end
+    held = nil
+    local function wait()
+      locks = locks + 1
+      if o.quiet or locks > LOCK_WAITS then return false end
+      C_Timer.After(LOCK_STEP, step)
+      return true
+    end
+    local c = queue[i + 1]
+    if not c then
+      -- (la dernière pièce est posée quand le serveur a répondu : ce qui est porté peut alors être relu)
+      if queue[i] and slotLocked(queue[i].target) and wait() then return end
+      return o.done(done)
+    end
+    if InCombatLockdown() then return o.done(done, "combat") end
+    local link, isLocked
+    if c.from then link = GetInventoryItemLink("player", c.from); isLocked = slotLocked(c.from)
+    else local info = C_Container.GetContainerItemInfo(c.bag, c.bagSlot); link, isLocked = info and info.hyperlink, info and info.isLocked end
+    if ns.isStr(link) and link == c.link then
+      local busy = spellWaiting() or isLocked or slotLocked(c.target) or (o.quiet and cursorBusy())
+      if busy and o.quiet then return o.done(done, "busy") end
+      if busy and wait() then return end
+      if not busy then
+        ClearCursor()
+        if c.from then PickupInventoryItem(c.from) else C_Container.PickupContainerItem(c.bag, c.bagSlot) end
+        EquipCursorItem(c.target)
+        held = c.link
+      end
+    end
+    i, locks = i + 1, 0
+    C_Timer.After(pause, step)
+  end
+  step()
+end
+
 local equipPass = 0
-function ns:EquipBest(quiet, tries)
+-- key : spé visée (la tienne si absente)
+function ns:EquipBest(quiet, tries, key)
   equipPass = equipPass + 1
   local pass = equipPass
   if InCombatLockdown() then if not quiet then ns.Print("Impossible en combat.") end return end
-  local res = self:ComputeBestSet()
+  if not quiet and self:_EquipStop(function() ns:EquipBest(false, tries, key) end) then return end
+  local res = self:ComputeBestSet(key)
   local queue, skipped = {}, 0
   for _, c in ipairs(res.changes) do
     if c.bound then queue[#queue + 1] = c else skipped = skipped + 1 end
@@ -430,51 +508,19 @@ function ns:EquipBest(quiet, tries)
     end
     return
   end
-
-  local i, done, waits, held = 0, 0, 0, nil -- held : objet pris à l'étape d'avant
-  local function finish()
-    if quiet and done == 0 then return end
-    ns.Print(string.format("%d objet(s) équipé(s).%s", done,
-      skipped > 0 and (" " .. skipped .. " objet(s) « lié quand équipé » à mettre à la main.") or ""))
-    ns:InvalidateCaches("equip"); ns:InvalidateCaches("bags")
-    if ns.RefreshUI then ns:RefreshUI() end
-  end
-  local function step()
-    -- Compté seulement s'il a quitté le curseur : sinon, confirmation en attente ou refusé par le jeu
-    if held and onCursor(held) then
-      if confirmOpen() then
-        waits = waits + 1
-        if waits > POPUP_WAITS then return finish() end
-        C_Timer.After(EQUIP_STEP, step)
-        return
-      end
-      ClearCursor()
-    elseif held then done = done + 1 end
-    held = nil
-    i = i + 1
-    local c = queue[i]
-    if not c then return finish() end
-    if InCombatLockdown() then ns.Print("Combat : équipement interrompu.") return end
-    local info = C_Container.GetContainerItemInfo(c.bag, c.bagSlot)
-    if info and info.hyperlink == c.link then
-      local busy = spellWaiting() or info.isLocked or (quiet and cursorBusy())
-      if busy and quiet then
-        finish()
-        -- Tout est recalculé au nouvel essai (l'objet a pu bouger) ; un butin arrivé entre-temps relance déjà sa passe
-        if (tries or 0) < EQUIP_TRIES then
-          C_Timer.After(1, function()
-            if pass == equipPass and ns:Opt("autoEquip") then ns:EquipBest(true, (tries or 0) + 1) end
-          end)
-        end
-        return
-      elseif not busy then
-        ClearCursor()
-        C_Container.PickupContainerItem(c.bag, c.bagSlot)
-        EquipCursorItem(c.target)
-        held = c.link
-      end
+  self:_EquipQueue(queue, { quiet = quiet, done = function(done, why)
+    if why == "combat" then ns.Print("Combat : équipement interrompu.") return end
+    if not quiet or done > 0 then
+      ns.Print(string.format("%d objet(s) équipé(s).%s", done,
+        skipped > 0 and (" " .. skipped .. " objet(s) « lié quand équipé » à mettre à la main.") or ""))
+      ns:InvalidateCaches("equip"); ns:InvalidateCaches("bags")
+      if ns.RefreshUI then ns:RefreshUI() end
     end
-    C_Timer.After(EQUIP_STEP, step)
-  end
-  step()
+    -- Tout est recalculé au nouvel essai (l'objet a pu bouger) ; un butin arrivé entre-temps relance déjà sa passe
+    if why == "busy" and (tries or 0) < EQUIP_TRIES then
+      C_Timer.After(1, function()
+        if pass == equipPass and ns:Opt("autoEquip") then ns:EquipBest(true, (tries or 0) + 1) end
+      end)
+    end
+  end })
 end

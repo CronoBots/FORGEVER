@@ -8,10 +8,10 @@ local SIZES = ns.CONFORT_SIZES
 ns.ConfortDefine("outils", "Rappel de buffs", {
   { key = "buffReminder", label = "Rappel de tes buffs", desc = "Une petite carte quand un buff manque ou va finir. Hors combat, un clic dessus relance le sort.", def = false, ofa = "buffReminder",
     more = { { key = "buffChoice", kind = "action", button = "Choisir…", run = function() ns:ShowBuffChoice() end } } },
-  { key = "buffSleepCities", parent = "buffReminder", label = "Pas dans les capitales", desc = "Aucune carte tant que tu es en ville.", def = true, ofa = "buffSleepCities", both = true },
-  { key = "buffFlash", parent = "buffReminder", label = "Cartes qui brillent", desc = "Une lueur douce pour les remarquer.", def = true, ofa = "buffFlash", ofaDef = true, both = true },
-  { key = "buffIconOnly", parent = "buffReminder", label = "Icônes seules", desc = "Plus discret : l'icône et le temps restant, sans le nom.", def = false, ofa = "buffIconOnly", both = true },
-  { key = "buffScale", parent = "buffReminder", label = "Taille des cartes", desc = "Glisse une carte pour toutes les déplacer, clic droit pour l'ignorer.", kind = "choice", options = SIZES, def = 100, ofa = "buffScale", both = true, fromOfa = ns.ConfortNearest(SIZES),
+  { key = "buffSleepCities", parent = "buffReminder", label = "Pas dans les capitales", desc = "Aucune carte tant que tu es en ville.", def = true, ofa = "buffSleepCities" },
+  { key = "buffFlash", parent = "buffReminder", label = "Cartes qui brillent", desc = "Une lueur douce pour les remarquer.", def = true, ofa = "buffFlash", ofaDef = true },
+  { key = "buffIconOnly", parent = "buffReminder", label = "Icônes seules", desc = "Plus discret : l'icône et le temps restant, sans le nom.", def = false, ofa = "buffIconOnly" },
+  { key = "buffScale", parent = "buffReminder", label = "Taille des cartes", desc = "Glisse une carte pour toutes les déplacer, clic droit pour l'ignorer.", kind = "choice", options = SIZES, def = 100, ofa = "buffScale", fromOfa = ns.ConfortNearest(SIZES),
     more = { { key = "buffTest", kind = "action", button = "Essayer", run = function() ns:TestBuffCards() end } } },
 })
 ns.ConfortDefine("outils", "Barres d'action", {

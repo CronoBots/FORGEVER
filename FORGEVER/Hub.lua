@@ -37,6 +37,8 @@ local NAV = {
   { "ah", "Hôtel des ventes", "Interface\\Icons\\INV_Misc_Coin_02" },
   { section = "Activités" },
   { "instances", "Donjons et raids", "Interface\\Icons\\INV_Misc_Key_10" },
+  { "prep", "Préparer un donjon", "Interface\\Icons\\INV_Misc_Map_01" },
+  { "saves", "Raids de la semaine", "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
   { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
   { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
   { section = "Métiers" },
@@ -57,10 +59,11 @@ local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton pers
   upgrades = "Les meilleurs objets de chaque emplacement", upcoming = "Ce qui arrive bientôt",
   talents = "Tes arbres et les builds conseillés", trainer = "Sorts que tu peux apprendre", pet = "Familiers et techniques",
   lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
-  ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", attune = "Clés et quêtes d'accès",
+  ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", prep = "Ses quêtes à prendre, et où", saves = "Ceux déjà faits, et la remise à zéro", attune = "Clés et quêtes d'accès",
   profs = "Toutes les recettes, et les tiennes", learn = "Recettes à apprendre, et où", cost = "Ce que te coûte chaque recette",
   shop = "Composants à réunir", pvp = "Rang et récompenses", chars = "Tous tes personnages et leurs recharges",
   guild = "Membres, artisans, raids", confort = "Petites aides de jeu, à ton goût", settings = "Utilisation, alertes" }
+ns._NAV_DESC = NAV_DESC
 -- Menu de la guilde : horizontal, sous la bannière, une entrée par vue, rangées par usage (sep : un trait entre deux
 -- groupes), la roue des réglages à droite. title : nom complet, en titre de la page.
 local GUILD_NAV = {
@@ -151,11 +154,11 @@ local DETAIL_PAGES = {
   instances = "Choisis un objet pour voir ce qu'il te rapporte.",
   upcoming = "Choisis un objet pour voir ce qu'il te rapporte.",
 }
-local SEARCH_HINTS = { confort = "Rechercher une option de confort", transmog = "Rechercher un set ou un lieu", guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Rechercher une recette, un métier", members = "Rechercher un membre" }
+local SEARCH_HINTS = { all = "Rechercher : boss, objet, recette, page…", confort = "Rechercher une option de confort", transmog = "Rechercher un set ou un lieu", guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Rechercher une recette, un métier", members = "Rechercher un membre" }
 -- Réglages : sections et icônes (une option nouvelle sans section va dans « Autres »)
 local OPTION_SECTIONS = {
   { "Infobulles", { "tooltip", "tooltipRank", "tooltipBis", "tooltipSpecs", "itemCounts", "npcLoot" } },
-  { "Sacs et personnage", { "bagArrows", "charSheet", "autoEquip", "manaAdjust" } },
+  { "Sacs et personnage", { "bagArrows", "setArrows", "setPrompt", "charSheet", "autoEquip", "manaAdjust" } },
   { "Butin, quêtes et donjons", { "lootToast", "questReward", "lootAlert", "lootSound", "rollAdvice", "dungeonWindow", "bossAlert" } },
   { "Marchand et hôtel des ventes", { "sellJunk", "autoRepair", "ahTab" } },
   { "Classe et métiers", { "trainerAlert", "petAlert", "cdAlert", "autoRecipes" } },
@@ -163,10 +166,11 @@ local OPTION_SECTIONS = {
 }
 -- Réglages de la partie Guilde, et ceux qui valent pour toute l'addon (affichés des deux côtés)
 local GUILD_OPTIONS = { "recordShare", "autoRecipes", "cdAlert", "ahShare", "guildBankShare", "mapShare", "mapPins", "minimapGuild" }
+ns._GUILD_OPTIONS = GUILD_OPTIONS
 local COMMON_OPTIONS = { "fadeMoving", "shareErrors", "updateNotes" }
 local OPTION_ICONS = {
   tooltip = "Interface\\Icons\\INV_Scroll_03", tooltipRank = "Interface\\Icons\\INV_Misc_Trophy_03", tooltipSpecs = "Interface\\Icons\\INV_Scroll_04", tooltipBis = "Interface\\Icons\\INV_Misc_Ribbon_01", npcLoot = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
-  bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
+  bagArrows = "Interface\\Icons\\INV_Misc_Bag_08", setArrows = "Interface\\Icons\\INV_Misc_Bag_10", setPrompt = "Interface\\Icons\\INV_Chest_Chain_05", charSheet = "Interface\\Icons\\INV_Chest_Plate06", questReward = "Interface\\Icons\\INV_Misc_Note_01",
   lootToast = "Interface\\Icons\\INV_Misc_Bag_10", lootAlert = "Interface\\Icons\\INV_Misc_Coin_02", lootSound = "Interface\\Icons\\INV_Misc_Horn_01", autoEquip = "Interface\\Icons\\INV_Sword_04",
   rollAdvice = "Interface\\Icons\\INV_Misc_Gem_Pearl_04", dungeonWindow = "Interface\\Icons\\INV_Misc_Key_10", bossAlert = "Interface\\Icons\\Ability_Warrior_BattleShout",  cdAlert = "Interface\\Icons\\INV_Misc_PocketWatch_01", sellJunk = "Interface\\Icons\\INV_Misc_Coin_01", autoRepair = "Interface\\Icons\\Trade_BlackSmithing", minimap = MEDIA .. "logo", minimapGuild = "Interface\\Icons\\INV_Shirt_GuildTabard_01", mapShare = "Interface\\Icons\\INV_Misc_Map_01", ahShare = "Interface\\Icons\\INV_Misc_Coin_02", mapPins = "Interface\\Icons\\INV_Misc_Spyglass_02", shareErrors = "Interface\\Icons\\INV_Misc_Note_02",
   ahTab = "Interface\\Icons\\INV_Misc_Coin_04", specMessages = "Interface\\Icons\\INV_Letter_15", updateNotes = "Interface\\Icons\\INV_Misc_Note_02",
@@ -2211,6 +2215,16 @@ end
 local searchTyped = 0
 local function onSearch(q)
   searchTyped = searchTyped + 1
+  -- Recherche unique (Recherche.lua) : la liste sous la barre. Une page qui ne filtre rien elle-même reste affichée
+  hub.find = false
+  if ns._FindShow then
+    if not ns._FindOwn() then
+      hub.find, hub.query = q ~= "" and q or false, nil
+      hub.searchBox.count:SetText("")
+      return ns._FindShow(q)
+    end
+    ns._FindShow(q)
+  end
   local target = searchTarget()
   if target == "guild" and not (hub.gtab == "crafts" or hub.gtab == "bank" or hub.gtab == "members" or hub.gtab == "gear") then
     hub.gtab, hub.gMember = "members", false
@@ -2279,12 +2293,12 @@ local function buildNav(f, guildMenu)
   -- Hauteurs : lignes aussi hautes que possible (34 px au plus) pour que tout tienne sans défiler ;
   -- s'il en manque encore, la liste défile à la molette au lieu de déborder de la fenêtre
   local avail = H - HEADER_H - 2 - 36 - 8
-  local PIN_ROW = 28
+  local PIN_ROW = 24
   local pinH = #pinned > 0 and (#pinned * PIN_ROW + 13) or 0
   local room = avail - 8 - pinH
   local secH = 26
   local rowH = pages > 0 and math.floor((room - sections * secH) / pages) or 31
-  if rowH < 29 then secH = 20; rowH = pages > 0 and math.floor((room - sections * secH) / pages) or 22 end
+  if rowH < 29 then secH = 18; rowH = pages > 0 and math.floor((room - sections * secH) / pages) or 22 end
   rowH = math.max(22, math.min(34, rowH))
   -- Peu de pages (pages masquées) : lignes sur deux niveaux, nom + description, pour remplir
   -- le menu sans le laisser à moitié vide
@@ -2645,6 +2659,8 @@ local function build()
   f.profSel, f.talTab, f.fontPending, f.fontsReady = false, nil, false, false
   f.profTab, f.costOpen, f.profSrc = false, false, false -- métiers : onglet, coûts dépliés, source des recettes
   f.confortView = false -- page Confort (HubConfort.lua)
+  f.prepSel = false
+  f.find = false -- mot cherché dans toute l'addon (Recherche.lua), quand la page affichée ne filtre rien elle-même
   f.craftView, f.cbQuery, f.lineIcon = false, false, false -- page Métiers (HubMetiers.lua) : cadre, recherche, icône du titre
   f.craftViews, f.bankGrids = {}, {} -- page Métiers et quadrillage de banque : un cadre par côté de la fenêtre
   f.toolFirst, f.titleX = false, 0 -- premier bouton à gauche du titre (« ← Retour »), place de l'icône du titre
@@ -2800,8 +2816,16 @@ local function build()
   sb:SetScript("OnEscapePressed", function(self)
     if self:GetText() ~= "" then self:SetText(""); onSearch(""); styleSearch(self) else self:ClearFocus() end
   end)
-  sb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-  sb:SetScript("OnEditFocusGained", function(self) self.focus = true; styleSearch(self) end)
+  sb:SetScript("OnEnterPressed", function(self)
+    -- (Entrée avant la fin de la pause : la recherche part tout de suite)
+    local q = self:GetText()
+    if ns._FindShow and q ~= (hub.query or hub.find or "") then onSearch(q) end
+    if not (ns._FindEnter and ns._FindEnter()) then if ns._FindHide then ns._FindHide() end; self:ClearFocus() end
+  end)
+  sb:SetScript("OnEditFocusGained", function(self)
+    self.focus = true; styleSearch(self)
+    if ns._FindShow and self:GetText() ~= "" then ns._FindShow(self:GetText()) end
+  end)
   sb:SetScript("OnEditFocusLost", function(self) self.focus = false; styleSearch(self) end)
   -- Résultats mis à jour pendant la frappe, après une courte pause (pas de recalcul à chaque lettre)
   sb:SetScript("OnTextChanged", function(self, user)
@@ -3437,7 +3461,7 @@ PAGE_FUNCS.settings = function()
       local label = labels[k]
       if label then
         used[k] = true
-        if q == "" or ns.Fold(label):find(q, 1, true) then
+        if ns.Matches(label, q) then
           rows[#rows + 1] = { key = "opt:" .. k, title = label, quality = 1, icon = OPTION_ICONS[k] or "Interface\\Icons\\INV_Misc_Gear_01",
             sub = descs[k], toggle = ns.opts[k] and true or false,
             onClick = function() ns.opts[k] = not ns.opts[k]; if ns.OptionsChanged then ns.OptionsChanged() end; ns:ShowHub("settings") end }
@@ -3453,7 +3477,7 @@ PAGE_FUNCS.settings = function()
   local function pageSection(nav, skip)
     local pageRows = {}
     local function add(key, name, icon, sub)
-      if key and not skip[key] and (q == "" or ns.Fold(name):find(q, 1, true)) then
+      if key and not skip[key] and ns.Matches(name, q) then
         local hiddenNow = ns.db.hiddenPages and ns.db.hiddenPages[key]
         pageRows[#pageRows + 1] = { col = col, key = "page:" .. key, title = name, quality = 1, icon = icon, toggle = not hiddenNow,
           sub = sub,
@@ -3476,7 +3500,7 @@ PAGE_FUNCS.settings = function()
   local function helpSection(help)
     local helpRows = {}
     for _, h in ipairs(help) do
-      if q == "" or ns.Fold(h[1] .. " " .. h[2]):find(q, 1, true) then
+      if ns.Matches(h[1], q) or ns.Matches(h[2], q) then
         helpRows[#helpRows + 1] = { col = col, title = h[1], quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark", sub = h[2], tip = h[2], onClick = h[3] }
       end
     end
@@ -3959,6 +3983,7 @@ function ns:ShowHub(page)
     searchTyped = searchTyped + 1
     if hub.page == "upgrades" then hub.filterSlot = false end
     hub.query = nil; hub.cbQuery = false; hub.selKey = false; hub.armoryReset = true; resetScroll(); keepScroll = 0
+    hub.find = false; if ns._FindHide then ns._FindHide() end
   end
   if not hub:IsShown() then hub.armoryReset = true end
   -- Vue de la page Métiers (« learn », « cost »…)
@@ -3967,7 +3992,8 @@ function ns:ShowHub(page)
     local t = page:sub(3)
     local v = ns._GUILD_VIEWS[t]
     if v then hub[v[2]] = v[3]; t = v[1] end
-    hub.gtab, hub.query, hub.gMember, hub.gRecipes = t, nil, false, false
+    hub.gtab, hub.query, hub.gMember, hub.gRecipes, hub.find = t, nil, false, false, false
+    if ns._FindHide then ns._FindHide() end
     page = "guild"
   end
   -- Réglages d'une partie (clic droit sur son bouton de la minimap) : la fenêtre passe de ce côté
@@ -4040,8 +4066,9 @@ function ns:ShowHub(page)
   end
   -- Recherche de l'en-tête : texte de la page et invite adaptée
   local sb = hub.searchBox
-  if sb:GetText() ~= (hub.query or "") then sb:SetText(hub.query or "") end
-  sb.hint:SetText(((hub.page == "guild" and hub.gtab == "bank") and SEARCH_HINTS.guildBank)
+  local typed = hub.query or hub.find or ""
+  if sb:GetText() ~= typed then sb:SetText(typed) end
+  sb.hint:SetText((ns._FindOwn and not ns._FindOwn() and SEARCH_HINTS.all) or ((hub.page == "guild" and hub.gtab == "bank") and SEARCH_HINTS.guildBank)
     or ((searchTarget() == "guild" and hub.gtab ~= "crafts") and SEARCH_HINTS.members)
     or SEARCH_HINTS[searchTarget()] or SEARCH_HINTS.lookup)
   applySkin()

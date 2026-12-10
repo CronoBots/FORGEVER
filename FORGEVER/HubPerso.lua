@@ -142,12 +142,14 @@ local function gearSummary()
     t[#t + 1] = string.format("|cff4dff66+%.0f %%|r  %s : |cff%02x%02x%02x%s|r", x.up.pct, slotLabel(x.slot),
       math.floor(qc[1] * 255), math.floor(qc[2] * 255), math.floor(qc[3] * 255), nm or ("objet " .. x.up.d.id))
   end
+  local sets = ns.GearSetLines and ns:GearSetLines() or {}
   local info = {
     name = "Ton équipement", nameColor = accent(), icon = "Interface\\Icons\\INV_Chest_Plate06", q = 1,
     kind = "Clic sur une pièce autour de ton personnage : son détail.",
     tags = okP and p and { { string.format("%.0f %% du meilleur possible", p.pct or 0), accent() } } or nil,
     lines = {
       { "À enchanter", ench, block = true },
+      { "Tes ensembles", #sets > 0 and table.concat(sets, "\n") or "|cff9a9a9aAucun. « Ensembles », en haut : enregistre ce que tu portes pour ta spé.|r", block = true },
       { "Plus grosses améliorations", #t > 0 and table.concat(t, "\n") or "|cff4dff66✓ Tu portes déjà le meilleur disponible.|r", block = true },
     },
     primary = { "Voir les BiS", function() hub.filterSlot = false; ns:ShowHub("upgrades") end },
@@ -162,7 +164,8 @@ PAGE_FUNCS.gear = function()
   hub.pageTitle:SetText("Équipement")
   hub.pageSub:SetText("Clic sur une pièce : son détail à droite. Personnage : glisser pour tourner, molette pour zoomer.")
   clearToolbar()
-  -- (Équiper le meilleur : Tableau de bord ; ensembles : gestionnaire d'équipement du jeu)
+  -- Ensembles par spé : mettre, enregistrer, oublier (Ensembles.lua) ; équiper le meilleur : résumé à droite
+  toolButton(1, "Ensembles ▾", 130, function(self) ns._GearSetMenu(self) end)
   hub.scroll:Hide()
   for _, r in ipairs(hub.rows) do r:Hide() end
   if hub.armory.layout then hub.armory.layout() end
@@ -1733,6 +1736,9 @@ PAGE_FUNCS.instances = function()
     local tabs = { { "boss", "Boss (" .. #bosses .. ")" }, { "quests", "Quêtes (" .. math.max(#quests, (ns:InstanceQuestCount(zid))) .. ")" }, { "loot", "Tout le butin" } }
     for i, t in ipairs(tabs) do
       toolButton(i + 1, t[2], 80, function() hub.instTab = t[1]; hub.instBoss = false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0; resetScroll(); ns:ShowHub("instances") end, hub.instTab == t[1], "seg")
+    end
+    if open ~= false and (ns:InstanceQuestCount(zid)) > 0 then
+      toolButton(#tabs + 3, "Préparer", 90, function() hub.prepSel = zid; ns:ShowHub("prep") end).tip = "Ses quêtes à prendre avant d'entrer, et où"
     end
     ns._ToolCheck(#tabs + 2, "Pour moi", hub.instMine, function() hub.instMine = not hub.instMine; ns:ShowHub("instances") end)
     local function keep(items)

@@ -198,13 +198,9 @@ ns._LootToasts = function() return active end -- pour les tests
 ns._LootToastStep = step
 
 ---------------------------------------------------------------------------
--- Or ramassé et progrès : mêmes lignes. Elles se taisent si OneForAll affiche déjà les siennes.
+-- Or ramassé et progrès : mêmes lignes
 ---------------------------------------------------------------------------
-local function wants(key)
-  if not (ns:Opt("lootToast") and ns:Confort(key)) then return false end
-  local o = ns.ConfortOther()
-  return not (o and type(o.qol) == "table" and o.qol.lootFeed)
-end
+local function wants(key) return ns:Opt("lootToast") and ns:Confort(key) and true or false end
 -- La somme vient de la différence dans la bourse, le message du jeu dit seulement que c'est du butin (et pas une
 -- vente ou du courrier) : les deux arrivent dans un ordre variable, à un instant près
 local COIN = "Interface\\Icons\\INV_Misc_Coin_01"

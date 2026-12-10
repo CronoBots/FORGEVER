@@ -31,6 +31,7 @@ Optimizer.lua
 Extras.lua
 Guide.lua
 Instances.lua
+Saves.lua
 Bags.lua
 GuildBank.lua
 Auction.lua
@@ -56,6 +57,7 @@ Mana.lua
 Pet.lua
 Pvp.lua
 Options.lua
+Commun.lua
 Confort.lua
 ConfortBase.lua
 ConfortBarre.lua
@@ -76,6 +78,7 @@ ConfortQuetesData.lua
 ConfortQuetesFRData.lua
 ConfortBrouillardData.lua
 ConfortQuetes.lua
+Preparation.lua
 ConfortExploration.lua
 JeuxGuilde.lua
 Usage.lua
@@ -94,7 +97,11 @@ UI.lua
 HubBank.lua
 HubMetiers.lua
 HubConfort.lua
+Recherche.lua
 HubPerso.lua
+HubSaves.lua
+HubPreparation.lua
+Ensembles.lua
 DungeonWindow.lua
 Transmog.lua
 CharacterStudio.lua

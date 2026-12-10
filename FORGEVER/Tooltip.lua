@@ -87,6 +87,11 @@ local function BuildLines(link)
       if k ~= key then pcall(specLine, k, false) end
     end
   end
+  -- Meilleur que la pièce de l'ensemble enregistré d'une autre spé (la flèche bleue des sacs)
+  if ns.OtherSetGain and ns:Opt("setArrows") then
+    local ok, k, _, pct = pcall(ns.OtherSetGain, ns, link)
+    if ok and k then lines[#lines + 1] = { "|cff59b8ffMieux pour ton ensemble " .. ns.SpecShortName(k) .. "|r", string.format("|cff59b8ff%+.0f %%|r", pct) } end
+  end
   -- Emplacement comparé : seulement quand il y a un choix (anneaux, bijoux, armes), dans le titre
   if not worn and ns.isStr(where) and where:find("%d") and lines[1][2] then lines[1][2] = lines[1][2] .. GREY .. " · vs " .. where .. "|r" end
 

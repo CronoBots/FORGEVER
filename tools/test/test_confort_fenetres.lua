@@ -182,7 +182,7 @@ local function drag(f, x, y) DROP = { x, y }; fire(f.TitleContainer or f, "OnDra
 check("glissée : elle bouge et sa place est retenue", drag(perso, 500, 800) and at(perso, 500, 800) and ns.db.confortWin.pos.CharacterFrame[1] == 500, where(perso))
 local realLoaded = C_AddOns.IsAddOnLoaded
 C_AddOns.IsAddOnLoaded = function(n) return n == "BlizzMove" or realLoaded(n) end
-check("BlizzMove installé : les fenêtres lui sont laissées", not drag(perso, 100, 400) and at(perso, 500, 800), where(perso))
+check("BlizzMove installé : FORGEVER déplace quand même", drag(perso, 100, 400) and at(perso, 100, 400) and drag(perso, 500, 800) and at(perso, 500, 800), where(perso))
 C_AddOns.IsAddOnLoaded = realLoaded
 check("retenue dans l'écran seulement pendant le déplacement", not perso:IsClampedToScreen() and not perso:IsMovable())
 perso:Hide(); openWin(perso)

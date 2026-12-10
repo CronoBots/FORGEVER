@@ -12,12 +12,6 @@ local MEDIA = "Interface\\AddOns\\FORGEVER\\Media\\"
 local D = ns.LIEUX
 local function L(fr, en) return ns.LANG == "en" and en or fr end
 
-local function ofaBooks() -- l'alerte de OneForAll n'est pas rangée avec ses autres options
-  local f = C_AddOns and C_AddOns.IsAddOnLoaded
-  local ok, on = pcall(f or function() end, "OneForAll")
-  return ok and on and type(OneForAllDB) == "table" and OneForAllDB.nearbyAlertsEnabled ~= false or false
-end
-
 ns.ConfortDefine("carte", "Repères", {
   { key = "mapLandmarks", label = "Repères sur la carte du monde", desc = "Tes lieux utiles sur la carte du jeu. Passe la souris sur un repère pour le détail.", def = true, ofa = "mapLandmarks", ofaDef = true },
   { key = "lmDungeons", parent = "mapLandmarks", label = "Entrées des donjons et des raids", desc = "Un clic ouvre la page du donjon : boss, butin et quêtes.", def = true, ofa = "lmDungeons", ofaDef = true },
@@ -35,9 +29,8 @@ ns.ConfortDefine("carte", "Voyages", {
 })
 ns.ConfortDefine("alertes", "Voyages", {
   { key = "dockTimer", label = "Bateaux et zeppelins", desc = "Quand tu attends à un quai : dans combien de temps le prochain arrive ou repart.", def = true, ofa = "dockTimer", ofaDef = true },
-  { key = "bookAlert", label = "Livre de bibliothèque tout près", desc = "Une petite fenêtre quand tu passes à côté d'un livre qui te manque.", def = true,
-    note = function() return ofaBooks() and "|cffffd100Déjà fait par OneForAll|r" or nil end },
-  { key = "bookAlertNoFly", parent = "bookAlert", label = "Pas en vol", desc = "Aucune alerte quand tu survoles un livre.", def = false, ofa = "bookAlertNoFlying", both = true },
+  { key = "bookAlert", label = "Livre de bibliothèque tout près", desc = "Une petite fenêtre quand tu passes à côté d'un livre qui te manque.", def = true },
+  { key = "bookAlertNoFly", parent = "bookAlert", label = "Pas en vol", desc = "Aucune alerte quand tu survoles un livre.", def = false, ofa = "bookAlertNoFlying" },
 })
 
 ---------------------------------------------------------------------------
@@ -778,13 +771,7 @@ local function showBook(b)
     bookWin.map = textButton(bookWin, "Voir sur la carte", function()
       local k = bookWin.book
       if not k then return end
-      if C_Map and C_Map.SetUserWaypoint and UiMapPoint then
-        pcall(function()
-          C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(k[3], k[4] / 100, k[5] / 100))
-          if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
-        end)
-      end
-      openMap(k[3])
+      ns.GoTo(k[3], k[4], k[5], L(k[6], k[7]), true)
     end)
     bookWin.map:SetPoint("BOTTOMLEFT", 10, 6)
     bookWin.later = textButton(bookWin, "Pas d'alerte pendant 30 minutes", function() ns.ConfortChar().livrePause = time() + 1800; hideBook() end)
@@ -834,7 +821,7 @@ local function nearSetup()
     -- (le tram part toutes les deux minutes, sous les yeux de tous : pas de fenêtre pour lui)
     for _, d in ipairs(D.quais) do if d[2] == map and d[1] ~= "tram" and forMe(d[5]) then near.docks[#near.docks + 1] = d end end
   end
-  if map and ns:ConfortOn("bookAlert") and not ofaBooks() then
+  if map and ns:ConfortOn("bookAlert") then
     for _, b in ipairs(D.livres) do if b[3] == map and missing(b) then near.books[#near.books + 1] = b end end
   end
   if #near.docks == 0 then showDock(nil); dockClosed = nil end

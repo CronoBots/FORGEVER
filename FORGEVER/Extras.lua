@@ -236,20 +236,30 @@ local SET_NAMES = {
   GENERIC = "Générique",
 }
 
-function ns:SaveEquipmentSet()
+-- Enregistre ce que tu portes pour une spé (la tienne si key est absente) : dans l'addon (Ensembles.lua), et dans le
+-- gestionnaire d'équipement du jeu s'il existe
+function ns:SaveEquipmentSet(key)
   local ES = C_EquipmentSet
-  if not ES or not ES.CreateEquipmentSet then ns.Print("Le gestionnaire d'équipement n'est pas disponible sur ce client.") return end
-  local profile, key = self:GetProfile()
+  key = key or self:GetProfileKey()
+  local profile = ns.PROFILES[key] or ns.PROFILES.GENERIC
+  local kept = self.SaveGearSet and self:SaveGearSet(key)
+  if not ES or not ES.CreateEquipmentSet then
+    ns.Print(kept and ("Ensemble « " .. ns.SpecShortName(key) .. " » enregistré.") or "Le gestionnaire d'équipement n'est pas disponible sur ce client.")
+    return
+  end
   local name = "WFO " .. (SET_NAMES[key] or ((profile.name:match("–%s*(.+)$")) or profile.name):sub(1, 12))
   local id = ES.GetEquipmentSetID and ES.GetEquipmentSetID(name)
   local ok
   if id then ok = pcall(ES.SaveEquipmentSet, id) else ok = pcall(ES.CreateEquipmentSet, name, "INV_Misc_Gear_01") end
-  ns.Print(ok and ("Équipement actuel enregistré dans le gestionnaire : « " .. name .. " ».") or "Impossible d'enregistrer le set.")
+  ns.Print((kept or ok) and ("Ensemble « " .. ns.SpecShortName(key) .. " » enregistré." .. (ok and " Il est aussi dans le gestionnaire d'équipement du jeu." or "")) or "Impossible d'enregistrer le set.")
 end
 
--- Objets protégés : présents dans un set du gestionnaire d'équipement
+-- Objets protégés : présents dans un set du gestionnaire d'équipement, ou dans un ensemble de l'addon
 function ns:EquipmentSetItemIDs()
   local ids = {}
+  for _, set in pairs((self.db and self.db.gearSets or {})[self.charKey or ""] or {}) do
+    for _, link in pairs(set.s) do local i = ns.GetItemID(link); if i then ids[i] = true end end
+  end
   local ES = C_EquipmentSet
   if ES and ES.GetEquipmentSetIDs and ES.GetItemIDs then
     local ok, list = pcall(ES.GetEquipmentSetIDs)

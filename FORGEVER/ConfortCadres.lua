@@ -229,9 +229,7 @@ local function trainerButton()
   local tabs = book.CategoryTabSystem
   trainerBtn:ClearAllPoints()
   if type(tabs) == "table" then
-    -- À droite des onglets ; plus loin si What's Training? y a déjà posé le sien
-    local taken = ask(C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded, "WhatsTraining")
-    trainerBtn:SetPoint("LEFT", tabs, "RIGHT", taken and 60 or 8, 0)
+    trainerBtn:SetPoint("LEFT", tabs, "RIGHT", 8, 0) -- à droite des onglets
     trainerBtn:SetFrameLevel((num(ask(tabs.GetFrameLevel, tabs)) or 1) + 2)
   else
     trainerBtn:SetPoint("TOPLEFT", book, "TOPLEFT", 260, -28)
@@ -455,7 +453,7 @@ ns.ConfortEvent("nodeGlow", { "PLAYER_SOFT_INTERACT_CHANGED", "NAME_PLATE_UNIT_A
     end
   end)
 
--- Option éteinte depuis un autre personnage, ou reprise par OneForAll : les réglages du jeu sont rendus à la connexion
+-- Option éteinte depuis un autre personnage : les réglages du jeu sont rendus à la connexion
 ns.ConfortAtStart(function()
   if not ns:ConfortOn("nodeGlow") and ns.ConfortChar().glowVars then ns.ConfortCalm("nodeGlow", varsBack) end
 end)

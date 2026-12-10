@@ -7,8 +7,8 @@ local ADDON, ns = ...
 local function listRuns(name) return function() ns:ShowConfortList(name) end end
 ns.ConfortDefine("butin", "Sacs pleins", {
   { key = "bagsFull", label = "Faire de la place quand les sacs sont pleins", desc = "Un butin ne rentre pas : les objets les moins chers de tes sacs sont proposés, tu choisis quoi jeter.", def = false, ofa = "bagsFull" },
-  { key = "bagsLowOnly", parent = "bagsFull", label = "Seulement les objets gris et blancs", desc = "Les objets verts et mieux ne sont jamais proposés.", def = true, ofa = "bagsLowOnly", both = true },
-  { key = "bagsAH", parent = "bagsFull", label = "Au prix de l'hôtel des ventes", desc = "Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.", def = true, ofa = "bagsAH", ofaDef = true, both = true },
+  { key = "bagsLowOnly", parent = "bagsFull", label = "Seulement les objets gris et blancs", desc = "Les objets verts et mieux ne sont jamais proposés.", def = true, ofa = "bagsLowOnly" },
+  { key = "bagsAH", parent = "bagsFull", label = "Au prix de l'hôtel des ventes", desc = "Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.", def = true, ofa = "bagsAH", ofaDef = true },
   { key = "bagsNever", parent = "bagsFull", kind = "action", button = "Liste…", label = "Objets à ne jamais proposer", desc = "Pour ce personnage. La croix d'un objet proposé l'y ajoute aussi.", run = listRuns("never") },
   { key = "questLeft", kind = "action", button = "Voir…", label = "Objets de quête oubliés", desc = "Ceux de tes sacs dont les quêtes sont terminées. Tu choisis lesquels jeter.", run = function() ns:ShowQuestLeftovers() end },
 })
@@ -67,7 +67,7 @@ local function candidates()
     local d = details(i.hyperlink or id)
     if not d or d.sell <= 0 or d.quality > top or (d.quality >= 3 and i.isBound ~= false) then return end
     if d.class == RECIPE or d.class == KEY or (d.class == WEAPON and d.sub == FISHING) or (d.set and d.set > 0) then return end
-    if isQuest(bag, slot, id, d.class) then return end
+    if isQuest(bag, slot, id, d.class) or ns.KeptItem(id) then return end
     local one, ah = worth(id, d, i.isBound)
     local n = num(i.stackCount) or 1
     out[#out + 1] = { id = id, bag = bag, slot = slot, n = n, value = one * n, ah = ah, d = d, link = str(i.hyperlink) }

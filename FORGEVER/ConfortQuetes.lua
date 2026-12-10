@@ -14,14 +14,6 @@ local function yes(v)
   return v and true or false
 end
 local function inCombat() return InCombatLockdown and InCombatLockdown() and true or false end
-local function loaded(name)
-  local f = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-  local ok, v = pcall(f or function() end, name)
-  return ok and v and true or false
-end
--- Questie dessine déjà ses repères et ses lignes d'infobulle : rien en double
-local function questie() return loaded("Questie") end
-local function questieNote() return questie() and "|cffffd100Déjà fait par Questie|r" or nil end
 -- Le journal envoie plusieurs événements d'un coup : fn ne passe qu'une fois, un instant après le premier
 local function grouped(delay, fn)
   local waiting = false
@@ -32,37 +24,31 @@ local function grouped(delay, fn)
   end
 end
 
--- Partage en donjon : chez OneForAll, l'option n'est pas rangée avec les autres
-local function shareElsewhere()
-  local s = loaded("OneForAll") and type(OneForAllDB) == "table" and OneForAllDB.questShare
-  return type(s) == "table" and s.popup ~= false
-end
 
 ns.ConfortDefine("carte", "Quêtes sur la carte", {
   { key = "mapQuests", label = "Quêtes sur la carte du monde", desc = "Les quêtes pour ton niveau, ta classe et ton camp, là où elles se prennent et se rendent. Passe la souris pour les lire.",
-    def = true, ofa = "mapQuests", ofaDef = true, note = questieNote },
-  { key = "mapQuestGivers", parent = "mapQuests", both = true, label = "« ! » : quêtes à prendre", desc = "Chez les PNJ qui ont une quête pour toi maintenant.", def = true, ofa = "mapQuestGivers", ofaDef = true },
-  { key = "mapQuestTurnins", parent = "mapQuests", both = true, label = "« ? » : quêtes à rendre", desc = "Chez les PNJ qui attendent une quête que tu as terminée.", def = true, ofa = "mapQuestTurnins", ofaDef = true },
-  { key = "mapQuestsContinent", parent = "mapQuests", both = true, label = "Aussi sur la carte du continent", desc = "Toutes les zones d'un coup d'œil.", def = true, ofa = "mapQuestsContinent", ofaDef = true },
-  { key = "mapQuestsGrey", parent = "mapQuests", both = true, label = "Montrer aussi les quêtes grises", desc = "Elles ne rapportent plus d'expérience.", def = false, ofa = "mapQuestsGrey" },
-  { key = "mapQuestNoRoutes", parent = "mapQuests", both = true, label = "Cacher les trajets", desc = "Le trait jaune suit les PNJ qui marchent.", def = false, ofa = "mapQuestNoRoutes" },
+    def = true, ofa = "mapQuests", ofaDef = true },
+  { key = "mapQuestGivers", parent = "mapQuests", label = "« ! » : quêtes à prendre", desc = "Chez les PNJ qui ont une quête pour toi maintenant.", def = true, ofa = "mapQuestGivers", ofaDef = true },
+  { key = "mapQuestTurnins", parent = "mapQuests", label = "« ? » : quêtes à rendre", desc = "Chez les PNJ qui attendent une quête que tu as terminée.", def = true, ofa = "mapQuestTurnins", ofaDef = true },
+  { key = "mapQuestsContinent", parent = "mapQuests", label = "Aussi sur la carte du continent", desc = "Toutes les zones d'un coup d'œil.", def = true, ofa = "mapQuestsContinent", ofaDef = true },
+  { key = "mapQuestsGrey", parent = "mapQuests", label = "Montrer aussi les quêtes grises", desc = "Elles ne rapportent plus d'expérience.", def = false, ofa = "mapQuestsGrey" },
+  { key = "mapQuestNoRoutes", parent = "mapQuests", label = "Cacher les trajets", desc = "Le trait jaune suit les PNJ qui marchent.", def = false, ofa = "mapQuestNoRoutes" },
 })
 ns.ConfortDefine("quetes", "Repères", {
-  { key = "npcQuestTip", label = "Quêtes d'un PNJ dans son infobulle", desc = "Celles que tu peux lui prendre ou lui rendre.", def = true, ofa = "npcQuestTip", ofaDef = true, note = questieNote },
+  { key = "npcQuestTip", label = "Quêtes d'un PNJ dans son infobulle", desc = "Celles que tu peux lui prendre ou lui rendre.", def = true, ofa = "npcQuestTip", ofaDef = true },
   { key = "questMarks", label = "Repères sur les barres de nom", desc = "Une épée sur un monstre à tuer, un sac sur celui qui porte un objet de quête, avec ta progression. Hors des donjons.",
     def = false, ofa = "questMarks",
-    more = { { key = "questMarkPos", kind = "choice", def = "right", ofa = "questMarkPos", ofaDef = "right", both = true,
+    more = { { key = "questMarkPos", kind = "choice", def = "right", ofa = "questMarkPos", ofaDef = "right",
       fromOfa = function(v) return (v == "topleft" or v == "topright") and "top" or v end,
       options = { { "right", "À droite" }, { "left", "À gauche" }, { "top", "Au-dessus" } } } } },
-  { key = "questMarkOwn", parent = "questMarks", both = true, label = "Seulement mes objectifs", desc = "Sans ceux des autres membres du groupe.", def = false, ofa = "questMarkOwn" },
+  { key = "questMarkOwn", parent = "questMarks", label = "Seulement mes objectifs", desc = "Sans ceux des autres membres du groupe.", def = false, ofa = "questMarkOwn" },
   { key = "questSparkles", label = "Étincelles sur les objets de quête", desc = "Ce que tu peux ramasser brille, comme certains PNJ. Relance le jeu pour les voir partout.", def = false, ofa = "questSparkles" },
 })
 ns.ConfortDefine("quetes", "Récompenses et partage", {
   { key = "questXP", label = "Expérience des quêtes terminées", desc = "Une zone dorée sur ta barre d'expérience : ce que tu gagnes en les rendant. Passe la souris pour la liste.", def = true, ofa = "questXP" },
-  { key = "questXPTracked", parent = "questXP", both = true, label = "Seulement les quêtes suivies", desc = "Celles affichées à l'écran.", def = false, ofa = "questXPTracked" },
+  { key = "questXPTracked", parent = "questXP", label = "Seulement les quêtes suivies", desc = "Celles affichées à l'écran.", def = false, ofa = "questXPTracked" },
   { key = "questSellCoin", label = "Récompense la plus chère", desc = "Une pièce d'or sur l'objet au choix qui se revend le mieux, aussi dans le journal de quêtes.", def = true, ofa = "questSellCoin", ofaDef = true },
-  { key = "questShare", label = "Partager tes quêtes en donjon", desc = "En entrant, une petite fenêtre montre les quêtes du donjon qu'un membre du groupe n'a pas. Un clic pour partager.", def = true,
-    note = function() return shareElsewhere() and "|cffffd100Déjà fait par OneForAll|r" or nil end },
+  { key = "questShare", label = "Partager tes quêtes en donjon", desc = "En entrant, une petite fenêtre montre les quêtes du donjon qu'un membre du groupe n'a pas. Un clic pour partager.", def = true },
 })
 
 ---------------------------------------------------------------------------
@@ -257,6 +243,20 @@ local function available(q, grey)
   end
   return bookOK(q.id)
 end
+
+-- Pourquoi une quête n'est pas pour toi maintenant : « level » (niveau), « before » (une autre d'abord), « never » (autre
+-- camp, race ou classe, ou remplacée par une quête déjà prise ou faite)
+local function whyNot(q)
+  if (q.side ~= "" and me.side and q.side ~= me.side) or (q.race and me.race and not bit(q.race, me.race)) or (q.class > 0 and me.class and not bit(q.class, me.class)) then return "never" end
+  for _, e in ipairs(q.excl or {}) do if log.on[e] or log.done[e] then return "never" end end
+  if q.to and (log.on[q.to] or log.done[q.to]) then return "never" end
+  if q.max > 0 and me.level > q.max then return "never" end
+  if q.req > me.level or q.lvl > me.level + 10 then return "level" end
+  return "before"
+end
+-- Pour la page « Préparer un donjon » (Preparation.lua), même si les aides de cette page sont coupées
+ns._QuestLib = { log = log, mapData = mapData, questInfo = questInfo, available = available, whyNot = whyNot, questName = questName, giverName = giverName,
+  refresh = function() log.dirty, log.doneDirty = true, true; readLog(); readMe() end }
 
 ---------------------------------------------------------------------------
 -- Carte du monde
@@ -487,7 +487,7 @@ local drawSoon = grouped(0, drawMap)
 local drawLater = grouped(0.5, drawMap)
 
 ns.ConfortWhen({ "mapQuests", "mapQuestGivers", "mapQuestTurnins", "mapQuestsContinent", "mapQuestsGrey", "mapQuestNoRoutes" }, function()
-  map.on = ns:ConfortOn("mapQuests") and not questie()
+  map.on = ns:ConfortOn("mapQuests")
   if map.on and not map.hooked and WorldMapFrame and WorldMapFrame.HookScript then
     map.hooked = true
     WorldMapFrame:HookScript("OnShow", function() if map.on then drawSoon() end end)
@@ -552,7 +552,7 @@ end
 ns._ConfortNpcTip = npcTip -- (tests)
 local tipHooked = false
 ns.ConfortWhen("npcQuestTip", function(on)
-  tipOn = on and not questie()
+  tipOn = on
   if not tipOn or tipHooked then return end
   if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then
     tipHooked = true
@@ -711,8 +711,7 @@ local function sparkle()
     if db.confortSpark == nil then db.confortSpark = cur end
     if cur ~= "1" then ns.ConfortSetCVar(SPARK, "1") end
   elseif db.confortSpark ~= nil then
-    -- (option laissée active mais faite par OneForAll : le réglage reste à lui)
-    if not ns:ConfortElsewhere("questSparkles") then ns.ConfortSetCVar(SPARK, db.confortSpark) end
+    ns.ConfortSetCVar(SPARK, db.confortSpark)
     db.confortSpark = nil
   end
 end
@@ -1010,7 +1009,7 @@ function drawShare()
   f:Show()
 end
 local function checkShare()
-  if not ns:ConfortOn("questShare") or shareElsewhere() then
+  if not ns:ConfortOn("questShare") then
     if share.win then share.win:Hide() end
     return
   end

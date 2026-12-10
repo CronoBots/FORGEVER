@@ -1,0 +1,419 @@
+-- FORGEVER — Ensembles d'équipement par spécialisation : ce que tu portes est retenu pour chaque spé, un clic le remet
+-- (hors combat), et une flèche bleue marque dans tes sacs ce qui améliore l'ensemble d'une autre spé.
+--   * retenus à la main (page Équipement, /wfo sauver), ou seuls quand tu quittes une spé : `auto` ;
+--   * un ensemble suit tes progrès : une pièce meilleure pour sa spé, portée dans cette spé, y remplace l'ancienne ;
+--     retenu à la main, rien d'autre ne le change tout seul ;
+--   * sans ensemble retenu, « Mettre » équipe le meilleur de tes sacs pour cette spé.
+local _, ns = ...
+
+local SLOTS = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
+local PAIR = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
+local STEP = 0.15 -- pause entre deux pièces : chacune va dans son emplacement, le jeu n'attend que la réponse du serveur
+
+local function store()
+  ns.db.gearSets = ns.db.gearSets or {}
+  ns.db.gearSets[ns.charKey] = ns.db.gearSets[ns.charKey] or {}
+  return ns.db.gearSets[ns.charKey]
+end
+-- Objet, enchantement et suffixe d'un lien : le reste (niveau, spé du personnage) change sans que la pièce change
+local function sig(link)
+  local id, ench, suffix = tostring(link):match("item:(%d+):(%-?%d*):[^:]*:[^:]*:[^:]*:[^:]*:(%-?%d*)")
+  if not id then id = tostring(link):match("item:(%d+)") end
+  if not id then return nil end
+  return id .. ":" .. (ench ~= "" and ench ~= "0" and ench or "") .. ":" .. (suffix ~= "" and suffix ~= "0" and suffix or "")
+end
+local function same(a, b) return a ~= nil and b ~= nil and (a == b or sig(a) == sig(b)) end
+local function sameItem(a, b) return a ~= nil and b ~= nil and ns.GetItemID(a) == ns.GetItemID(b) end
+
+function ns:GearSet(key) return self.charKey and store()[key] or nil end
+-- Spés de la classe, avec leur ensemble s'il y en a un
+function ns:GearSets()
+  local out, mine = {}, self:GetProfileKey()
+  for _, key in ipairs(self:ClassProfileKeys()) do
+    out[#out + 1] = { key = key, name = ns.SpecShortName(key), set = store()[key], mine = key == mine }
+  end
+  return out
+end
+
+-- Retient ce qui est porté pour cette spé (links : ce qui l'était, lu plus tôt)
+function ns:SaveGearSet(key, auto, links)
+  key = key or self:GetProfileKey()
+  local e, s, n = links or self:Equipped().links, {}, 0
+  for _, slot in ipairs(SLOTS) do if e[slot] then s[slot] = e[slot]; n = n + 1 end end
+  if n == 0 then return false end
+  store()[key] = { s = s, t = time(), auto = auto and true or nil }
+  self:_SetsTouched()
+  return true
+end
+function ns:_SetsTouched()
+  self._setGen = (self._setGen or 0) + 1
+  self.gen = self.gen + 1 -- (infobulles)
+  if self.ScheduleBagArrows then self:ScheduleBagArrows() end
+  self:RefreshHubSoon("gear")
+end
+function ns:ForgetGearSet(key)
+  store()[key] = nil
+  self:_SetsTouched()
+end
+
+-- Ce qu'il faut faire pour porter cet ensemble : file d'objets à poser, pièces introuvables, pièces déjà en place
+function ns:GearSetPlan(key)
+  local set = self:GearSet(key)
+  if not set then return nil end
+  local e = self:Equipped().links
+  local queue, missing, ok, total = {}, {}, 0, 0
+  local usedBag, usedSlot = {}, {}
+  -- Déjà en place (bagues et bijoux : dans l'un ou l'autre des deux emplacements)
+  local todo = {}
+  for pass = 1, 2 do
+    for _, slot in ipairs(SLOTS) do
+      local want = set.s[slot]
+      if want and not self:IsLocked(slot) and (pass == 1 or todo[slot]) then
+        if pass == 1 then
+          total = total + 1
+          if same(e[slot], want) then ok = ok + 1; usedSlot[slot] = true else todo[slot] = true end
+        elseif PAIR[slot] and not usedSlot[PAIR[slot]] and same(e[PAIR[slot]], want) then
+          ok = ok + 1; usedSlot[PAIR[slot]] = true; todo[slot] = PAIR[slot]
+        end
+      end
+    end
+  end
+  for slot, v in pairs(todo) do if type(v) == "number" then todo[slot] = nil end end
+  local bags = self:ScanBags()
+  local function take(want, test)
+    for _, it in ipairs(bags) do
+      if not usedBag[it.id] and test(it.link, want) then usedBag[it.id] = true; return it end
+    end
+  end
+  for _, slot in ipairs(SLOTS) do
+    if todo[slot] then
+      local want, to = set.s[slot], usedSlot[slot] and PAIR[slot] or slot
+      local it = take(want, same)
+      local worn = not it and sameItem(e[slot], want) -- (réenchanté depuis, en le portant)
+      if not it and not worn then it = take(want, sameItem) end
+      if it then queue[#queue + 1] = { link = it.link, bag = it.bag, bagSlot = it.bagSlot, target = to } -- (bague : sa voisine est restée là, elle prend l'autre place)
+      elseif worn then ok = ok + 1
+      else
+        -- Arme passée d'une main à l'autre
+        local from = (slot == 16 and 17) or (slot == 17 and 16) or nil
+        if from and self:IsLocked(from) and sameItem(e[from], want) then total = total - 1 -- (gardée dans l'autre main par le joueur)
+        elseif from and not usedSlot[from] and sameItem(e[from], want) then
+          usedSlot[from] = true
+          -- (l'échange met les deux armes en place d'un coup)
+          if not (slot == 17 and queue[#queue] and queue[#queue].from) then queue[#queue + 1] = { link = e[from], from = from, target = slot } end
+        else missing[#missing + 1] = want end
+      end
+    end
+  end
+  return queue, missing, ok, total
+end
+-- Cet ensemble est-il porté ? (aucune pièce à poser ni manquante)
+function ns:GearSetWorn(key)
+  local q, miss = self:GearSetPlan(key)
+  return q ~= nil and #q == 0 and #miss == 0
+end
+
+-- Met l'ensemble d'une spé. En combat : gardé, et mis dès la fin. La file finie, ce qui est porté est relu : une arme qui
+-- change de main pendant que sa place est prise par une autre se pose au tour suivant (PASSES tours au plus).
+local after
+local PASSES = 3
+function ns:WearGearSet(key, resumed)
+  local name = ns.SpecShortName(key)
+  if InCombatLockdown() then
+    after = { key = key, t = GetTime() }
+    ns.Print("En combat : « " .. name .. " » sera mis juste après.")
+    return
+  end
+  if self:_EquipStop(function() ns:WearGearSet(key, resumed) end) then return end
+  if not self:GearSet(key) then return self:EquipBest(false, 0, key) end
+  local queue, missing = self:GearSetPlan(key)
+  local function lack()
+    if #missing == 0 then return "" end
+    return " Introuvable" .. (#missing > 1 and "s" or "") .. " dans tes sacs : " .. table.concat(missing, ", ") .. "."
+  end
+  if #queue == 0 then
+    if not resumed then ns.Print((#missing == 0 and ("Tu portes déjà l'ensemble « " .. name .. " ».") or ("Ensemble « " .. name .. " ».")) .. lack()) end
+    return
+  end
+  local all, pass = 0, 1
+  local function ended(n, why)
+    all = all + n
+    ns:InvalidateCaches("equip"); ns:InvalidateCaches("bags")
+    if not why and n > 0 and pass < PASSES and ns:GearSet(key) then
+      local q, m = ns:GearSetPlan(key)
+      missing = m
+      if #q > 0 then pass = pass + 1; return ns:_EquipQueue(q, { step = STEP, done = ended }) end
+    end
+    n = all
+    if ns.RefreshUI then ns:RefreshUI() end
+    ns:RefreshHubSoon("gear")
+    if why == "combat" then
+      after = { key = key, t = GetTime() }
+      ns.Print("Combat : la suite de « " .. name .. " » sera mise juste après.")
+      return
+    end
+    ns.Print(string.format("Ensemble « %s » : %d pièce%s changée%s.", name, n, n > 1 and "s" or "", n > 1 and "s" or "") .. lack())
+  end
+  self:_EquipQueue(queue, { step = STEP, done = ended })
+end
+
+-- Objets de tous les ensembles retenus par ce personnage : jamais vendus ni proposés à la vente
+local ids, idsGen
+function ns:InGearSet(id)
+  if not (self.db and self.charKey and self.db.gearSets) then return false end
+  if idsGen ~= (self._setGen or 0) or not ids then
+    ids, idsGen = {}, self._setGen or 0
+    for _, set in pairs(store()) do for _, link in pairs(set.s) do local i = ns.GetItemID(link); if i then ids[i] = true end end end
+  end
+  return ids[tonumber(id) or 0] or false
+end
+
+---------------------------------------------------------------------------
+-- Cet objet améliore-t-il l'ensemble d'une autre spé ? Comparé à la pièce de l'ensemble, pas à ce qui est porté.
+-- Le toucher n'est pas plafonné ici : le plafond dépend de l'équipement porté, qui n'est pas celui de cette spé.
+---------------------------------------------------------------------------
+-- Une pièce de l'ensemble que l'addon ne sait pas chiffrer n'est jamais dite moins bonne : effet sans statistiques (score
+-- nul, objet inhabituel ou mieux), ou statistiques que le jeu n'a pas encore chargées. 4e valeur : vrai si à relire plus tard.
+local function gainFor(key, set, link, loc)
+  local s = set.s
+  local unread, opaque = false, false
+  local function sc(l, slot)
+    if not l then return 0 end
+    local v = ns:ScoreItem(l, { slot = slot, profileKey = key, intrinsic = true })
+    if l ~= link then
+      if not v then unread = true
+      elseif v <= 0 then
+        local d = ns.DBItem(ns.GetItemID(l))
+        if not d or (d.q or 0) >= 2 then opaque = true end
+      end
+    end
+    return v or 0
+  end
+  for _, l in pairs(s) do if sameItem(l, link) then return nil end end
+  local old, new, at
+  local slots = ns.LOC_SLOTS[loc]
+  local mhLoc, style = s[16] and ns.GetEquipLoc(s[16]), (ns.PROFILES[key] or {}).weapons
+  if slots and #slots == 1 then at = { slots[1] }; old, new = sc(s[slots[1]], slots[1]), sc(link, slots[1])
+  elseif slots and #slots == 2 then
+    -- (bagues, bijoux : la plus faible des deux que l'on sait chiffrer)
+    local a = sc(s[slots[1]], slots[1]); local skipA = opaque
+    opaque = false
+    local b = sc(s[slots[2]], slots[2]); local skipB = opaque
+    opaque = skipA and skipB
+    local second = not skipB and (skipA or b < a)
+    at = { second and slots[2] or slots[1] }; old, new = second and b or a, sc(link, slots[1])
+  elseif ns.TWOH_LOCS[loc] then
+    if style == "dw" or style == "shield" then return nil end
+    at = { 16, 17 }; old, new = sc(s[16], 16) + sc(s[17], 17), sc(link, 16)
+  elseif ns.OH_LOCS[loc] then
+    if (mhLoc and ns.TWOH_LOCS[mhLoc]) or style == "2h" or (style == "shield" and loc ~= "INVTYPE_SHIELD") or (style == "dw" and loc ~= "INVTYPE_WEAPONOFFHAND") then return nil end
+    if loc == "INVTYPE_WEAPONOFFHAND" and not ns:CanDW() then return nil end
+    at = { 17 }; old, new = sc(s[17], 17), sc(link, 17)
+  elseif ns.MH_LOCS[loc] then
+    if (mhLoc and ns.TWOH_LOCS[mhLoc]) or style == "2h" then return nil end
+    at = { 16 }; old, new = sc(s[16], 16), sc(link, 16)
+    if loc == "INVTYPE_WEAPON" and style == "dw" and s[17] and ns:CanDW() then
+      local o2, n2 = sc(s[17], 17), sc(link, 17)
+      if n2 - o2 > new - old then at, old, new = { 17 }, o2, n2 end
+    end
+  else return nil end
+  if unread or opaque then return nil, nil, nil, unread end
+  -- Bonus d'ensemble (« Tenue du tigre »…) : comptés avec les pièces de cette spé
+  local e = { links = s, sets = {}, setOf = {} }
+  for slot, l in pairs(s) do
+    local sid = ns:ItemSetID(l)
+    if sid then e.setOf[slot] = sid; e.sets[sid] = (e.sets[sid] or 0) + 1 end
+  end
+  local keep = ns._equipped
+  ns._equipped = e
+  local ok, d = pcall(ns.SetDelta, ns, link, at, key)
+  ns._equipped = keep
+  local diff = new + (ok and d or 0) - old
+  if new <= 0 or diff <= 0.05 then return nil end
+  return diff, old > 0 and diff / old * 100 or 100, #at == 1 and at[1] or nil
+end
+-- Ta spé : une pièce portée meilleure que celle de son ensemble y prend sa place (armes : même maniement seulement)
+function ns:FreshenGearSet()
+  local key = self:GetProfileKey()
+  local set = self:GearSet(key)
+  if not set then return end
+  local touched = false
+  for _, slot in ipairs(SLOTS) do
+    local link = self:Equipped().links[slot]
+    local loc = link and ns.GetEquipLoc(link)
+    if loc and self:GetItemStatTable(link) then
+      local d, _, at = gainFor(key, set, link, loc)
+      if d and at and (at < 16 or at == 18 or not set.s[at] or ns.GetEquipLoc(set.s[at]) == loc) then set.s[at] = link; touched = true end
+    end
+  end
+  if touched then self:_SetsTouched() end
+end
+-- Spé (autre que la tienne) que cet objet améliore le plus : clé, gain, pourcentage ; nil si aucune
+local cache, cacheGen = {}, nil
+function ns:OtherSetGain(link)
+  if not (self.charKey and self.db and self.db.gearSets and self.db.gearSets[self.charKey]) then return nil end
+  local loc = ns.GetEquipLoc(link)
+  if not loc or self:AllSlotsLocked(loc) then return nil end
+  local gen = tostring(self.valGen) .. ":" .. (self._setGen or 0)
+  if cacheGen ~= gen then cache, cacheGen = {}, gen end
+  local c = cache[link]
+  if c == nil then
+    local mine, bk, bd, bp = self:GetProfileKey(), nil, nil, nil
+    local ready, again = self:GetItemStatTable(link) ~= nil, false
+    for key, set in pairs(store()) do
+      if ready and key ~= mine and ns.PROFILES[key] then
+        local d, p, _, unread = gainFor(key, set, link, loc)
+        if unread then again = true end
+        if d and (not bp or p > bp or (p == bp and key < bk)) then bk, bd, bp = key, d, p end
+      end
+    end
+    c = bk and { bk, bd, bp } or false
+    if ready and not again then cache[link] = c end
+  end
+  if c then return c[1], c[2], c[3] end
+end
+
+---------------------------------------------------------------------------
+-- Changement de spé : ce que tu portais est retenu pour la spé quittée, et l'ensemble de la nouvelle est proposé
+---------------------------------------------------------------------------
+-- Arbre de talents, et non la spé : en Fureur, elle suit aussi les armes portées sans qu'un talent ait changé
+local last -- { group, key, tree, sure }
+local function look()
+  local key = ns:GetProfileKey()
+  return { group = ns:TalentGroupKey(), key = key, tree = ns._detectedTree, sure = ns._detectedByPoints and true or false }
+end
+-- Équipement au premier message du changement : il peut être remplacé avant que les talents soient tous lus
+local snap -- { links, t }
+local function holds(links, set)
+  for slot, want in pairs(set.s) do
+    if not ns:IsLocked(slot) and not sameItem(links[slot], want) and not (PAIR[slot] and sameItem(links[PAIR[slot]], want)) then return false end
+  end
+  return true
+end
+local function changed()
+  if not (ns.db and ns.charKey and ns.ShowSetPrompt) then return end
+  local cur = look()
+  if not cur.sure then return end
+  local old, links = last, snap and snap.links or ns:Equipped().links
+  last, snap = cur, nil
+  if not (old and old.key ~= cur.key and (old.group ~= cur.group or old.tree ~= cur.tree)) then return end
+  -- Retenu seulement si ce n'est pas simplement l'équipement d'une autre spé gardé sur toi
+  local s = store()[old.key]
+  if not s or s.auto then
+    local other = false
+    for key, set in pairs(store()) do if key ~= old.key and holds(links, set) then other = true end end
+    if not other then ns:SaveGearSet(old.key, true, links) end
+  end
+  if ns:Opt("setPrompt") and ns:GearSet(cur.key) and not ns:GearSetWorn(cur.key) and ns.ShowSetPrompt then ns:ShowSetPrompt(cur.key) end
+end
+local token, fresh = 0, false
+local f = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "PLAYER_TALENT_UPDATE", "PLAYER_REGEN_ENABLED", "PLAYER_EQUIPMENT_CHANGED" }) do pcall(f.RegisterEvent, f, e) end
+f:SetScript("OnEvent", function(_, event)
+  if not (ns.db and ns.charKey) then return end
+  if event == "PLAYER_REGEN_ENABLED" then
+    local a = after
+    after = nil
+    if a and GetTime() - a.t < 300 then C_Timer.After(0.5, function() ns:WearGearSet(a.key, true) end) end
+    return
+  end
+  if event == "PLAYER_EQUIPMENT_CHANGED" then
+    if fresh or not ns.ShowSetPrompt then return end
+    fresh = true
+    C_Timer.After(2, function()
+      fresh = false
+      -- (changement de spé en cours de lecture : l'équipement porté est encore celui de l'autre)
+      local c = look()
+      if last and c.sure and c.group == last.group and c.tree == last.tree then last = c end -- (Fureur : deux armes ou deux mains)
+      if last and last.key == c.key then ns:FreshenGearSet() end
+      ns:RefreshHubSoon("gear")
+    end)
+    return
+  end
+  -- (les talents arrivent en plusieurs messages : attendre que tout soit là)
+  token = token + 1
+  local t = token
+  if event ~= "PLAYER_ENTERING_WORLD" and not (snap and GetTime() - snap.t < 30) then
+    snap = { links = {}, t = GetTime() }
+    for slot, link in pairs(ns:Equipped().links) do snap.links[slot] = link end
+  end
+  C_Timer.After(event == "PLAYER_ENTERING_WORLD" and 5 or 2.5, function()
+    if t ~= token then return end
+    if event == "PLAYER_ENTERING_WORLD" and not last then local c = look(); if c.sure then last = c end return end
+    changed()
+  end)
+end)
+ns._SetsChanged = changed -- (tests)
+
+---------------------------------------------------------------------------
+-- Proposition à l'écran, et menu de la page Équipement
+---------------------------------------------------------------------------
+ns.DeferModule("perso", function()
+if not ns.HubEnv then return end
+if setfenv then setfenv(1, ns.HubEnv) end
+local P, shown
+function ns:ShowSetPrompt(key)
+  local queue = ns:GearSetPlan(key)
+  if not queue or #queue == 0 then return end
+  if InCombatLockdown() then return end
+  if not P then
+    P = CreateFrame("Frame", "WFOSetPrompt", UIParent)
+    P:SetFrameStrata("DIALOG"); P:SetSize(370, 58); P:SetPoint("TOP", 0, -150); P:EnableMouse(true)
+    P.box = box(P, "BACKGROUND", 10)
+    P.icon = P:CreateTexture(nil, "ARTWORK"); P.icon:SetSize(34, 34); P.icon:SetPoint("LEFT", 12, 0); P.icon:SetTexture("Interface\\Icons\\INV_Chest_Plate06")
+    P.title = text(P, "GameFontNormal", 13, "bold"); P.title:SetPoint("TOPLEFT", 56, -13); P.title:SetPoint("RIGHT", P, "RIGHT", -134, 0); P.title:SetWordWrap(false); P.title:SetJustifyH("LEFT")
+    P.sub = text(P, "GameFontHighlightSmall", 11); P.sub:SetPoint("TOPLEFT", P.title, "BOTTOMLEFT", 0, -3)
+    P.close = makeButton(P, "×", 24, 24, function() P:Hide() end, "ghost"); P.close:SetPoint("RIGHT", -8, 0)
+    P.go = makeButton(P, "Mettre", 84, 30, function() P:Hide(); ns:WearGearSet(P.key) end, "primary"); P.go:SetPoint("RIGHT", P.close, "LEFT", -4, 0)
+    P:RegisterEvent("PLAYER_REGEN_DISABLED")
+    P:SetScript("OnEvent", function() P:Hide() end)
+    ns._SetPrompt = P
+  end
+  local s = skin()
+  P.key = key
+  P.box:SetColors(s.panel, accent())
+  P.title:SetText(ns.SpecShortName(key)); P.title:SetTextColor(rgb(s.text))
+  P.sub:SetText("Équipement : " .. #queue .. (#queue > 1 and " pièces à changer" or " pièce à changer")); P.sub:SetTextColor(rgb(s.muted))
+  P.go:Restyle(); P.close:Restyle()
+  P:Show()
+  shown = (shown or 0) + 1
+  local t = shown
+  C_Timer.After(25, function() if t == shown then P:Hide() end end)
+end
+
+-- Page Équipement : « Ensembles ▾ » (une liste, deux colonnes : mettre, enregistrer)
+function ns._GearSetMenu(anchor)
+  local entries = { { header = "Mettre l'équipement de" } }
+  local sets, saved = ns:GearSets(), 0
+  for _, x in ipairs(sets) do
+    if x.set then saved = saved + 1 end
+    local worn = x.set and ns:GearSetWorn(x.key)
+    entries[#entries + 1] = { "wear:" .. x.key, x.name .. (x.set and (worn and "  |cff4dff66✓ porté|r" or "") or "  |cff9a9a9ale meilleur de tes sacs|r"), on = worn }
+  end
+  entries[#entries + 1] = { column = true }
+  entries[#entries + 1] = { header = "Enregistrer ce que tu portes pour" }
+  for _, x in ipairs(sets) do entries[#entries + 1] = { "save:" .. x.key, x.name .. (x.set and "  |cff9a9a9aremplacer|r" or "") } end
+  if saved > 0 then
+    entries[#entries + 1] = { header = "Oublier" }
+    for _, x in ipairs(sets) do if x.set then entries[#entries + 1] = { "drop:" .. x.key, x.name } end end
+  end
+  openChoiceMenu(anchor, entries, function(v)
+    local what, key = v:match("^(%a+):(.+)$")
+    if what == "wear" then ns:WearGearSet(key)
+    elseif what == "save" then ns:SaveEquipmentSet(key)
+    else ns:ForgetGearSet(key); ns.Print("Ensemble « " .. ns.SpecShortName(key) .. " » oublié.") end
+  end)
+end
+-- Une ligne par ensemble retenu, pour le résumé de la page Équipement
+function ns:GearSetLines()
+  local t = {}
+  for _, x in ipairs(self:GearSets()) do
+    if x.set then
+      local queue, missing = self:GearSetPlan(x.key)
+      t[#t + 1] = x.name .. " : " .. ((#queue == 0 and #missing == 0) and "|cff4dff66porté|r"
+        or (#missing > 0 and "|cffff9a40" .. #missing .. " introuvable" .. (#missing > 1 and "s" or "") .. "|r" or "|cffffd100" .. #queue .. " à changer|r"))
+    end
+  end
+  return t
+end
+end)

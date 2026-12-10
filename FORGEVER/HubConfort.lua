@@ -155,7 +155,6 @@ local function makeRow(v, i)
     ns.TrAdd(GameTooltip, x.label, 1, 0.82, 0)
     if x.desc then ns.TrAdd(GameTooltip, x.desc, 1, 1, 1, true) end
     if x.tip then ns.TrAdd(GameTooltip, x.tip, 0.75, 0.75, 0.75, true) end
-    if ns:ConfortElsewhere(x.key) then ns.TrAdd(GameTooltip, "OneForAll s'en occupe déjà : FORGEVER ne le fait pas en double. Coupe l'option là-bas pour l'utiliser ici.", 1, 0.82, 0.3, true) end
     GameTooltip:Show()
   end)
   r:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); GameTooltip:Hide() end)
@@ -197,7 +196,7 @@ local function fill(row, x)
   row.name:SetText(x.label); row.name:SetTextColor(rgb(off and s.muted or s.text)); row.name:Show()
   local note = x.note and x.note()
   local d = x.desc or ""
-  if ns:ConfortElsewhere(x.key) then d = "|cffffd100Déjà fait par OneForAll|r · " .. d elseif note then d = note .. " · " .. d end
+  if note then d = note .. " · " .. d end
   row.desc:SetText(d); row.desc:SetTextColor(rgb(s.muted)); row.desc:Show()
   row:Show(); row:Restyle()
 end

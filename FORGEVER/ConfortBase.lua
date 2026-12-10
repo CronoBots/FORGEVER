@@ -17,8 +17,8 @@ ns.ConfortDefine("butin", "Butin", {
 })
 ns.ConfortDefine("butin", "Marchands", {
   { key = "autoRepair", opt = "autoRepair", label = "Réparer automatiquement", desc = "Chez le marchand, avec les fonds de la guilde si ton rang le permet." },
-  { key = "sellJunk", opt = "sellJunk", label = "Vendre les objets gris", desc = "Et ceux de ta liste « À vendre ». Maj maintenu en ouvrant le marchand : rien n'est vendu." },
-  { key = "junkKey", parent = "sellJunk", kind = "choice", options = JUNK_KEYS, def = "alt-right", ofa = "junkKey", both = true, label = "Ajouter à la liste « À vendre »",
+  { key = "sellJunk", opt = "sellJunk", label = "Vendre les objets gris", desc = "Et ceux de ta liste « À vendre », jamais un objet dont une quête a besoin. Maj maintenu en ouvrant le marchand : rien n'est vendu." },
+  { key = "junkKey", parent = "sellJunk", kind = "choice", options = JUNK_KEYS, def = "alt-right", ofa = "junkKey", label = "Ajouter à la liste « À vendre »",
     desc = "Ce clic sur un objet de tes sacs l'ajoute à la liste ou l'en retire." },
   { key = "junkList", parent = "sellJunk", kind = "action", button = "Liste…", label = "Liste « À vendre »", desc = "Objets vendus avec les gris, pour ce personnage.",
     run = function() ns:ShowConfortList("junk") end },
@@ -27,7 +27,7 @@ ns.ConfortDefine("butin", "Marchands", {
 })
 ns.ConfortDefine("butin", "Hôtel des ventes", {
   { key = "ahTab", opt = "ahTab", label = "Onglet dans l'hôtel des ventes", desc = "L'onglet « FORGEVER » sous la fenêtre du jeu, pour mettre tes prix à jour." },
-  { key = "ahSource", label = "Prix utilisés par FORGEVER", desc = "Automatique : les tiens et ceux de la guilde, sinon ceux d'Auctionator ou de TradeSkillMaster s'il est installé.", kind = "choice", def = "auto", ofa = "ahSource", both = true,
+  { key = "ahSource", label = "Prix utilisés par FORGEVER", desc = "Automatique : les tiens et ceux de la guilde, sinon ceux d'Auctionator ou de TradeSkillMaster s'il est installé.", kind = "choice", def = "auto", ofa = "ahSource",
     options = { { "auto", "Automatique" }, { "wfo", "Seulement FORGEVER" }, { "auctionator", "Auctionator" }, { "tsm", "TradeSkillMaster" } },
     note = function()
       local s = ns:Confort("ahSource")

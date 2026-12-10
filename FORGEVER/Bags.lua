@@ -151,9 +151,7 @@ end
 -- Infobulle : quantité sur chaque personnage (+ banque de guilde)
 function ns:AddCountLines(tooltip, id, head)
   if not (self.db and self:Opt("itemCounts") and id) then return end
-  -- Syndicator / Baganator affichent déjà le détail par personnage : on ne garde que la banque de guilde
-  local other = C_AddOns and C_AddOns.IsAddOnLoaded and (C_AddOns.IsAddOnLoaded("Syndicator") or C_AddOns.IsAddOnLoaded("Altoholic"))
-  local counts = other and {} or self:ItemCounts(id)
+  local counts = self:ItemCounts(id)
   local gb = self.GuildBankCount and self:GuildBankCount(id) or 0
   if #counts == 0 and gb == 0 then return end
   local parts, total = {}, gb

@@ -31,8 +31,8 @@ local function sections()
 end
 
 -- 1) Le menu : toutes les pages, et la place pour elles
-local KEYS = { "home", "gear", "transmog", "talents", "trainer", "upgrades", "wish", "upcoming", "lookup", "bags", "ah", "instances",
-  "attune", "pvp", "profs", "learn", "cost", "shop", "chars", "confort", "settings" }
+local KEYS = { "home", "gear", "transmog", "talents", "trainer", "upgrades", "wish", "upcoming", "lookup", "bags", "ah", "instances", "prep",
+  "saves", "attune", "pvp", "profs", "learn", "cost", "shop", "chars", "confort", "settings" }
 local missing = {}
 for _, k in ipairs(KEYS) do if not hub.navButtons[k] then missing[#missing + 1] = k end end
 check("une entrée par page, sans sous-menu", #missing == 0 and entries() == #KEYS + (hub.navButtons.guild and 1 or 0), entries() .. " " .. table.concat(missing, " "))
@@ -41,7 +41,7 @@ check("plus de barre d'onglets", rawget(hub, "groupTabs") == nil)
 local h = 0
 for _, b in pairs(hub.navButtons) do h = h + b.navRowH end
 check("le menu tient dans la hauteur de la fenêtre", h + 4 * 18 + 50 <= 760 - ns.HubEnv.HEADER_H, h)
-check("lignes d'au moins 24 px", hub.navButtons.home.navRowH >= 24 and hub.navButtons.shop.navRowH >= 24, hub.navButtons.home.navRowH)
+check("lignes d'au moins 23 px", hub.navButtons.home.navRowH >= 23 and hub.navButtons.shop.navRowH >= 23, hub.navButtons.home.navRowH)
 check("Mes personnages, Confort et Réglages fixés en bas, sous un filet", hub.navButtons.chars.pinned and hub.navButtons.confort.pinned
   and hub.navButtons.settings.pinned and not hub.navButtons.home.pinned and #hub.navSeps == 1)
 

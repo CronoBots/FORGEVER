@@ -728,6 +728,7 @@ local function checkCopy(unit)
   if kind ~= "Creature" or not copy then return end
   local other = state.recheck and state.copy and state.copy ~= copy
   if ns.RunCopy and ns.RunCopy(copy) then other = true end
+  if ns.InstanceCopySeen then ns.InstanceCopySeen(copy) end
   state.copy, state.recheck = copy, false
   if other then
     state.killed, state.alerted, state.focus = {}, {}, nil

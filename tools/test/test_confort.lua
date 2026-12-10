@@ -1,5 +1,5 @@
--- Confort (Confort.lua, ConfortBase.lua, HubConfort.lua) : chaque aide ne travaille que si son option est active, jamais
--- deux fois avec OneForAll, laisse la main avec Maj, et ne prend jamais une décision à la place du joueur
+-- Confort (Confort.lua, ConfortBase.lua, HubConfort.lua) : chaque aide ne travaille que si son option est active, 
+-- même si un autre addon d'aide est installé (FORGEVER le remplace), laisse la main avec Maj, et ne prend jamais une décision à la place du joueur
 -- (récompense à choisir, invitation d'un inconnu au même prénom qu'un ami…).
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
@@ -21,7 +21,7 @@ ns = LoadAddon("FORGEVER")
 local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 
--- OneForAll installé : ses réglages sont repris, rien n'est fait en double
+-- OneForAll installé : ses réglages sont repris une fois, et FORGEVER fait le travail
 OneForAllDB = { qol = { autoAccept = true, cameraZoom = false, durabilityPct = 40, thanksBuff = true } }
 local OFA = true
 C_AddOns = C_AddOns or {}
@@ -29,8 +29,8 @@ local oldLoaded = C_AddOns.IsAddOnLoaded
 C_AddOns.IsAddOnLoaded = function(n) if n == "OneForAll" then return OFA end return oldLoaded and oldLoaded(n) end
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 check("réglages de OneForAll repris", ns:Confort("autoAccept") == true and ns:Confort("cameraZoom") == false and ns:Confort("durabilityPct") == 40)
-check("accepter les quêtes : déjà fait par OneForAll, pas en double", ns:ConfortElsewhere("autoAccept") and not ns:ConfortOn("autoAccept"))
-check("OneForAll coupé chez lui : FORGEVER s'en charge", (function() OneForAllDB.qol.autoAccept = false; ns:ConfortRefresh(); return ns:ConfortOn("autoAccept") end)())
+check("accepter les quêtes : FORGEVER le fait, même si OneForAll aussi", ns:ConfortOn("autoAccept"))
+check("option changée chez lui ensuite : sans effet ici", (function() OneForAllDB.qol.autoAccept = false; ns:ConfortRefresh(); return ns:ConfortOn("autoAccept") end)())
 OFA = false; ns:ConfortRefresh()
 check("sans OneForAll : les options reprises marchent ici", ns:ConfortOn("autoAccept") and ns:ConfortOn("thanksBuff"))
 

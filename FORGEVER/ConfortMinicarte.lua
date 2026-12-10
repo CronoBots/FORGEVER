@@ -21,7 +21,7 @@ ns.ConfortDefine("minicarte", "Boutons de FORGEVER", {
 ns.ConfortDefine("minicarte", "Boutons des autres addons", {
   { key = "mmCollect", label = "Ranger les boutons dans une barre", desc = "Un seul bouton au bord de la minicarte : un clic ouvre la barre avec tous les autres.", def = false, ofa = "mmCollect",
     more = { { key = "mmDir", kind = "choice", options = DIRS, def = "auto", ofa = "mmDir", ofaDef = "auto", changed = function() layout() end } } },
-  { key = "mmAutoClose", parent = "mmCollect", kind = "choice", options = CLOSE, def = 0, ofa = "mmAutoClose", both = true, label = "Refermer la barre toute seule",
+  { key = "mmAutoClose", parent = "mmCollect", kind = "choice", options = CLOSE, def = 0, ofa = "mmAutoClose", label = "Refermer la barre toute seule",
     desc = "Quand la souris n'est plus dessus." },
   { key = "mmKeep", parent = "mmCollect", kind = "action", button = "Choisir…", label = "Boutons à laisser sur la minicarte", desc = "Ceux que tu veux garder sous les yeux.",
     run = function(self) chooseKept(self) end },

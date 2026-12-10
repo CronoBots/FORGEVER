@@ -16,12 +16,6 @@ function ns.ConfortNearest(options)
     return best
   end
 end
--- Réglages de OneForAll s'il est chargé, pour les aides qu'il range hors de sa page « Quality of Life »
-function ns.ConfortOther()
-  local f = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-  local ok, v = pcall(f or function() end, "OneForAll")
-  if ok and v and type(OneForAllDB) == "table" then return OneForAllDB end
-end
 ns.CONFORT_SIZES = { { 80, "80 %" }, { 90, "90 %" }, { 100, "100 %" }, { 110, "110 %" }, { 125, "125 %" }, { 150, "150 %" } }
 local SIZES, nearest = ns.CONFORT_SIZES, ns.ConfortNearest
 local DELAYS = { { 1, "1 seconde" }, { 3, "3 secondes" }, { 5, "5 secondes" }, { 10, "10 secondes" } }
@@ -30,11 +24,11 @@ local ALPHAS = { { 0, "Sans fond" }, { 25, "25 %" }, { 50, "50 %" }, { 75, "75 %
 ns.ConfortDefine("outils", "Barre d'infos", {
   { key = "infoBar", label = "Barre d'infos en haut de l'écran", desc = "Ton or, tes sacs, ton expérience… d'un coup d'œil. Glisse-la où tu veux.", def = false, ofa = "infoBar",
     more = { { key = "infoBarItems", kind = "action", button = "Choisir…", run = function() ns:ShowInfoBarChoice() end } } },
-  { key = "infoBarPinned", parent = "infoBar", label = "Toujours visible", desc = "Sinon, elle se replie quand la souris s'en va et revient quand tu passes dessus.", def = true, ofa = "infoBarPinned", ofaDef = false, both = true },
-  { key = "infoBarDelay", parent = "infoBar", label = "Se replier après", desc = "Quand elle n'est pas toujours visible.", kind = "choice", options = DELAYS, def = 3, ofa = "infoBarDelay", both = true, fromOfa = nearest(DELAYS),
+  { key = "infoBarPinned", parent = "infoBar", label = "Toujours visible", desc = "Sinon, elle se replie quand la souris s'en va et revient quand tu passes dessus.", def = true, ofa = "infoBarPinned", ofaDef = false },
+  { key = "infoBarDelay", parent = "infoBar", label = "Se replier après", desc = "Quand elle n'est pas toujours visible.", kind = "choice", options = DELAYS, def = 3, ofa = "infoBarDelay", fromOfa = nearest(DELAYS),
     hide = function() return ns:Confort("infoBarPinned") and true or false end },
-  { key = "infoBarScale", parent = "infoBar", label = "Taille de la barre", desc = "Du texte et des icônes.", kind = "choice", options = SIZES, def = 100, ofa = "infoBarScale", both = true, fromOfa = nearest(SIZES) },
-  { key = "infoBarAlpha", parent = "infoBar", label = "Opacité du fond", desc = "Le texte reste toujours lisible.", kind = "choice", options = ALPHAS, def = 75, ofa = "infoBarAlpha", both = true, fromOfa = nearest(ALPHAS) },
+  { key = "infoBarScale", parent = "infoBar", label = "Taille de la barre", desc = "Du texte et des icônes.", kind = "choice", options = SIZES, def = 100, ofa = "infoBarScale", fromOfa = nearest(SIZES) },
+  { key = "infoBarAlpha", parent = "infoBar", label = "Opacité du fond", desc = "Le texte reste toujours lisible.", kind = "choice", options = ALPHAS, def = 75, ofa = "infoBarAlpha", fromOfa = nearest(ALPHAS) },
 })
 
 local function str(v) return ns.isStr(v) and v ~= "" and v or nil end

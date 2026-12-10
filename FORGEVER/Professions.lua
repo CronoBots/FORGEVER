@@ -457,11 +457,7 @@ function ns:TrainerPlace(t)
   return (z or "?") .. ((t.x and t.y) and string.format(" (%.1f, %.1f)", t.x, t.y) or "")
 end
 function ns:TrainerWaypoint(t)
-  if not (t and t.map and t.x and C_Map and C_Map.SetUserWaypoint and UiMapPoint) then return end
-  pcall(function()
-    C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(t.map, t.x / 100, t.y / 100))
-    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
-  end)
+  if not (t and t.map and t.x and ns.GoTo(t.map, t.x, t.y, t.name)) then return end
   ns.Print(string.format("Repère placé : %s (%s), %s.", t.name, t.sub or "", ns:TrainerPlace(t)))
 end
 

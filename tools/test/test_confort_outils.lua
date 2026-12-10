@@ -351,7 +351,7 @@ FireEvent("CHAT_MSG_SKILL", SECRET); check("message secret : ignoré", last() ==
 OneForAllDB = { qol = { lootFeed = true } }
 local old = C_AddOns.IsAddOnLoaded
 C_AddOns.IsAddOnLoaded = function(x) return x == "OneForAll" or old(x) end
-FireEvent("CHAT_MSG_SKILL", "Votre compétence en Épées est passée à 136."); check("OneForAll le montre déjà : pas en double", last() == "Dépeçage 281")
+FireEvent("CHAT_MSG_SKILL", "Votre compétence en Épées est passée à 136."); check("OneForAll installé : montré quand même", last() == "Épées 136", last())
 C_AddOns.IsAddOnLoaded = old
 ns:MoveLootToasts(); ns:TestLootToasts(); ns:MoveLootToasts(true)
 check("place et essai sans erreur", true)
