@@ -235,10 +235,9 @@ end
 ---------------------------------------------------------------------------
 -- Colonne de gauche : les métiers
 ---------------------------------------------------------------------------
-local function navButton(v, i)
-  local b = v.nav[i]
-  if b then return b end
-  b = CreateFrame("Button", nil, v.left)
+-- Bouton d'une colonne de menu : icône, nom, nombre à droite (aussi utilisé par la page Confort)
+local function sideButton(parent)
+  local b = CreateFrame("Button", nil, parent)
   b:SetSize(LEFT_W, 30)
   b.box = box(b, "BACKGROUND", 6)
   b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetTexture(WHITE); b.bar:SetWidth(3)
@@ -259,8 +258,12 @@ local function navButton(v, i)
     if self.tip then GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TrAdd(GameTooltip, self.tip, 1, 1, 1, true); GameTooltip:Show() end
   end)
   b:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); hideTip() end)
-  v.nav[i] = b
   return b
+end
+ns._HubSideButton, ns._HubSlimBar = sideButton, slimBar
+local function navButton(v, i)
+  v.nav[i] = v.nav[i] or sideButton(v.left)
+  return v.nav[i]
 end
 -- onlyMine : seulement tes métiers (« À apprendre », « Coûts de fabrication »)
 local function drawNav(v, line, onPick, onlyMine)

@@ -54,6 +54,8 @@ Mana.lua
 Pet.lua
 Pvp.lua
 Options.lua
+Confort.lua
+ConfortBase.lua
 Usage.lua
 UpdateNotes.lua
 WhatsNew.lua
@@ -69,6 +71,7 @@ AHTab.lua
 UI.lua
 HubBank.lua
 HubMetiers.lua
+HubConfort.lua
 HubPerso.lua
 DungeonWindow.lua
 Transmog.lua

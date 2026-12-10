@@ -43,11 +43,13 @@ end
 local SELL_BATCH = 8
 local function SellJunk()
   if selling or not (ns:Opt("sellJunk") and C_Container and CanSell()) then return end
+  if IsShiftKeyDown and IsShiftKeyDown() then return end -- Maj maintenu : rien n'est vendu cette fois
+  local function junk(info) return info.quality == 0 or (ns.ConfortIsJunk and ns.ConfortIsJunk(info.itemID)) or false end
   local queue = {}
   for bag = 0, (NUM_BAG_SLOTS or 4) do
     for s = 1, C_Container.GetContainerNumSlots(bag) or 0 do
       local info = C_Container.GetContainerItemInfo(bag, s)
-      if info and info.quality == 0 and not info.hasNoValue and not info.isLocked then
+      if info and junk(info) and not info.hasNoValue and not info.isLocked then
         local price = VendorValue(info)
         if price > 0 then queue[#queue + 1] = { bag = bag, slot = s, id = info.itemID, value = price * (info.stackCount or 1) } end
       end
@@ -73,7 +75,7 @@ local function SellJunk()
       if not q or not CanSell() then i = #queue + 1; break end
       i = i + 1
       local info = C_Container.GetContainerItemInfo(q.bag, q.slot)
-      if info and info.itemID == q.id and info.quality == 0 and not info.isLocked then
+      if info and info.itemID == q.id and junk(info) and not info.isLocked then
         q.tried = true
         C_Container.UseContainerItem(q.bag, q.slot)
       end

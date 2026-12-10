@@ -1,0 +1,779 @@
+local ADDON, ns = ...
+
+-- Confort : butin, marchands, quêtes, invitations, remerciements, discussion, usure, caméra, messages d'erreur.
+-- Une aide = ses options (ns.ConfortDefine) + son code (ns.ConfortEvent / ns.ConfortWhen). Comportements étudiés dans
+-- OneForAll (GPL-3), écrits ici pour FORGEVER. Aucune action en combat, Maj maintenu suspend les automatismes.
+
+local WHO = { { "friendsguild", "Amis et guilde" }, { "friends", "Amis" }, { "guild", "Guilde" }, { "all", "Tout le monde" } }
+local DUEL_WHO = { { "friendsguild", "Amis et guilde" }, { "friends", "Amis" }, { "guild", "Guilde" }, { "none", "Personne" } }
+local JUNK_KEYS = {
+  { "alt-right", "Alt + clic droit" }, { "ctrl-right", "Ctrl + clic droit" }, { "ctrl-alt-right", "Ctrl + Alt + clic droit" },
+  { "alt-left", "Alt + clic gauche" }, { "ctrl-alt-left", "Ctrl + Alt + clic gauche" },
+}
+
+ns.ConfortDefine("butin", "Butin", {
+  { key = "autoLoot", label = "Ramasser tout le butin d'un clic", desc = "Le réglage « Butin automatique » du jeu.", cvar = "autoLootDefault", cvarCombat = true },
+  { key = "quickLoot", label = "Butin plus rapide", desc = "Avec le butin automatique, prend tout d'un coup au lieu d'un objet à la fois.", def = true, ofa = "quickLoot" },
+})
+ns.ConfortDefine("butin", "Marchands", {
+  { key = "autoRepair", opt = "autoRepair", label = "Réparer automatiquement", desc = "Chez le marchand, avec les fonds de la guilde si ton rang le permet." },
+  { key = "sellJunk", opt = "sellJunk", label = "Vendre les objets gris", desc = "Et ceux de ta liste « À vendre ». Maj maintenu en ouvrant le marchand : rien n'est vendu." },
+  { key = "junkKey", parent = "sellJunk", kind = "choice", options = JUNK_KEYS, def = "alt-right", ofa = "junkKey", both = true, label = "Ajouter à la liste « À vendre »",
+    desc = "Ce clic sur un objet de tes sacs l'ajoute à la liste ou l'en retire." },
+  { key = "junkList", parent = "sellJunk", kind = "action", button = "Liste…", label = "Liste « À vendre »", desc = "Objets vendus avec les gris, pour ce personnage.",
+    run = function() ns:ShowConfortList("junk") end },
+  { key = "restock", label = "Se réapprovisionner chez les marchands", desc = "Rachète ce qui manque : flèches, eau, composants… Une quantité à garder par objet, pour ce personnage.", def = true, ofa = "restock",
+    more = { { key = "restockList", kind = "action", button = "Liste…", run = function() ns:ShowConfortList("restock") end } } },
+})
+ns.ConfortDefine("butin", "Hôtel des ventes", {
+  { key = "ahTab", opt = "ahTab", label = "Onglet dans l'hôtel des ventes", desc = "L'onglet « FORGEVER » sous la fenêtre du jeu, pour mettre tes prix à jour." },
+})
+ns.ConfortDefine("quetes", "Automatique", {
+  { key = "autoAccept", label = "Accepter les quêtes", desc = "Sauf les quêtes grises et répétables. Maj maintenu : à la main.", def = false, ofa = "autoAccept" },
+  { key = "autoTurnIn", label = "Rendre les quêtes terminées", desc = "S'il n'y a pas de récompense à choisir. Maj maintenu : à la main.", def = false, ofa = "autoTurnIn" },
+  { key = "questShiftOnly", label = "Seulement avec Maj maintenu", desc = "L'inverse : les quêtes ne se prennent et ne se rendent seules que si tu tiens Maj.", def = false, ofa = "questShiftOnly" },
+  { key = "flightMapNow", label = "Ouvrir directement la carte des vols", desc = "Au maître de vol, sans passer par son dialogue (sauf s'il a une quête).", def = true, ofa = "flightMapNow", ofaDef = true },
+})
+ns.ConfortDefine("quetes", "Passer le dialogue des PNJ de service", {
+  { key = "gossipVendor", label = "Marchands", desc = "Quand le PNJ n'a que ce service et aucune quête pour toi.", def = false, ofa = "gossipVendor" },
+  { key = "gossipTrainer", label = "Maîtres de classe et de métier", desc = "Ouvre tout de suite la liste de ce qu'ils enseignent.", def = false, ofa = "gossipTrainer" },
+  { key = "gossipBank", label = "Banque et banque de guilde", desc = "Ouvre tout de suite le coffre.", def = false, ofa = "gossipBank" },
+  { key = "gossipOther", label = "Hôtel des ventes, écurie, tabard et champs de bataille", desc = "Ouvre tout de suite leur fenêtre.", def = false, ofa = "gossipAuction" },
+})
+ns.ConfortDefine("social", "Invitations et duels", {
+  { key = "inviteOn", label = "Accepter les invitations en groupe", desc = "Maj maintenu : la fenêtre habituelle.", def = false, ofa = "inviteOn",
+    more = { { key = "inviteMode", kind = "choice", options = WHO, def = "friendsguild", ofa = "inviteMode", ofaDef = "friendsguild" } } },
+  { key = "keywordOn", label = "Inviter sur un mot-clé", desc = "Invite qui te chuchote exactement ce mot.", def = false, ofa = "keywordOn",
+    more = { { key = "keywordMode", kind = "choice", options = WHO, def = "friendsguild", ofa = "keywordMode", ofaDef = "friendsguild" },
+      { key = "keyword", kind = "text", max = 12, width = 70, def = "inv", ofa = "keyword", ofaDef = "inv" } } },
+  { key = "duelOn", label = "Refuser les duels, sauf de", desc = "Les autres demandes sont refusées sans fenêtre.", def = false, ofa = "duelOn",
+    more = { { key = "duelMode", kind = "choice", options = DUEL_WHO, def = "friendsguild", ofa = "duelMode", ofaDef = "friendsguild",
+      fromOfa = function(v) return v == "off" and "none" or v end } } },
+})
+local EMOTES = { { "THANK", "Remercier" }, { "BOW", "S'incliner" }, { "SALUTE", "Saluer" }, { "WAVE", "Faire signe" }, { "CHEER", "Acclamer" }, { "LOVE", "Aimer" } }
+ns.ConfortDefine("social", "Remerciements", {
+  { key = "thanksBuff", label = "Remercier ceux qui te renforcent", desc = "Une émote au joueur hors de ton groupe qui te lance un buff de plus de 2 minutes (une fois toutes les 5 minutes).", def = false, ofa = "thanksBuff",
+    more = { { key = "thanksEmote", kind = "choice", options = EMOTES, def = "THANK" } } },
+})
+ns.ConfortDefine("social", "Fenêtre de discussion", {
+  { key = "copyChat", label = "Bouton « Copier la discussion »", desc = "Ouvre le texte de la fenêtre pour le copier avec Ctrl+C.", def = true, ofa = "copyChat" },
+  { key = "chatHistory", label = "Derniers messages avec les flèches", desc = "Flèche haut dans la zone de saisie : tes 10 derniers messages.", def = true, ofa = "chatHistory", ofaDef = true },
+  { key = "chatHide", label = "Bouton « Cacher la discussion »", desc = "Un petit bouton à côté de la discussion la cache et la remontre.", def = false, ofa = "chatHide", ofaDef = true },
+  { key = "chatAutoHide", label = "Cacher la discussion après", desc = "Sans nouveau message. Un message ou la touche Entrée la fait revenir.", kind = "choice", def = 0, ofa = "chatAutoHide",
+    options = { { 0, "Jamais" }, { 10, "10 secondes" }, { 30, "30 secondes" }, { 60, "1 minute" }, { 180, "3 minutes" } } },
+  { key = "chatFont", label = "Taille du texte de la discussion", desc = "« Du jeu » : celle que tu as choisie dans le jeu pour chaque fenêtre.", kind = "choice", def = 0, ofa = "chatFont",
+    options = { { 0, "Du jeu" }, { 12, "12" }, { 13, "13" }, { 14, "14" }, { 15, "15" }, { 16, "16" }, { 18, "18" }, { 20, "20" } } },
+})
+ns.ConfortDefine("cadres", "Écran", {
+  { key = "cameraZoom", label = "Reculer davantage la caméra", desc = "La distance maximale que le jeu autorise.", def = true, ofa = "cameraZoom" },
+  { key = "hideErrors", label = "Cacher les messages d'erreur rouges", desc = "« Hors de portée », « Pas assez de rage »… Les messages utiles restent (sacs pleins, journal de quêtes plein).", def = false, ofa = "hideErrors" },
+})
+ns.ConfortDefine("alertes", "Équipement", {
+  { key = "durability", label = "Équipement bientôt cassé", desc = "Un message quand une pièce passe sous ce seuil d'usure.", def = true, ofa = "durability",
+    more = { { key = "durabilityPct", kind = "choice", def = 20, ofa = "durabilityPct", ofaDef = 20,
+      options = { { 10, "10 %" }, { 20, "20 %" }, { 30, "30 %" }, { 40, "40 %" }, { 50, "50 %" } } } } },
+})
+
+---------------------------------------------------------------------------
+-- Outils communs
+---------------------------------------------------------------------------
+local function str(v) return ns.isStr(v) and v or nil end
+local function num(v) return ns.isNum(v) and v or nil end
+local function now() return GetTime and GetTime() or 0 end
+local function calm() return not (InCombatLockdown and InCombatLockdown()) end
+local function itemID(link) local l = str(link); return l and tonumber(l:match("item:(%d+)")) or nil end
+local function containerInfo(bag, slot)
+  local f = C_Container and C_Container.GetContainerItemInfo
+  return f and f(bag, slot) or nil
+end
+local function eachBagSlot(fn)
+  local slots = C_Container and C_Container.GetContainerNumSlots
+  if not slots then return end
+  for bag = 0, (NUM_BAG_SLOTS or 4) do
+    for s = 1, slots(bag) or 0 do
+      local i = containerInfo(bag, s)
+      if i and fn(i, bag, s) then return end
+    end
+  end
+end
+ns.ConfortEachBagSlot = eachBagSlot
+local function itemCount(id)
+  local f = (C_Item and C_Item.GetItemCount) or GetItemCount
+  local ok, n = pcall(f or function() end, id)
+  return ok and num(n) or 0
+end
+ns.ConfortItemCount = itemCount
+
+-- Ami ou membre de la guilde ? Par l'identifiant du joueur d'abord ; par le nom complet ensuite. Deux joueurs de
+-- Forever peuvent avoir le même prénom : un prénom seul ne suffit jamais.
+local function plain(n) n = str(n); return n and n:gsub("%-", " "):gsub("%s+$", ""):lower() or nil end
+local function isFriend(name, guid)
+  if guid then
+    local ok, r = pcall((C_FriendList and C_FriendList.IsFriend) or function() end, guid)
+    if ok and r then return true end
+    ok, r = pcall((C_BattleNet and C_BattleNet.GetGameAccountInfoByGUID) or function() end, guid)
+    if ok and r then return true end
+  end
+  local want, L = plain(name), C_FriendList
+  if want and L and L.GetNumFriends and L.GetFriendInfoByIndex then
+    for i = 1, L.GetNumFriends() or 0 do
+      local info = L.GetFriendInfoByIndex(i)
+      if info and plain(info.name) == want then return true end
+    end
+  end
+  return false
+end
+local function isGuild(name, guid)
+  if not (IsInGuild and IsInGuild()) then return false end
+  if guid and IsGuildMember then
+    local ok, r = pcall(IsGuildMember, guid)
+    if ok and r then return true end
+  end
+  local want = plain(name)
+  if want and GetNumGuildMembers and GetGuildRosterInfo then
+    for i = 1, GetNumGuildMembers() or 0 do
+      if plain((GetGuildRosterInfo(i))) == want then return true end
+    end
+  end
+  return false
+end
+local function allowed(mode, name, guid)
+  guid = str(guid)
+  if mode == "all" then return true end
+  if mode == "none" then return false end
+  if (mode == "friends" or mode == "friendsguild") and isFriend(name, guid) then return true end
+  return (mode == "guild" or mode == "friendsguild") and isGuild(name, guid)
+end
+ns._ConfortAllowed = allowed -- (tests)
+
+---------------------------------------------------------------------------
+-- Butin plus rapide : tout est demandé d'un coup quand le butin automatique du jeu s'applique
+---------------------------------------------------------------------------
+local lootAt
+ns.ConfortEvent("quickLoot", { "LOOT_READY", "LOOT_OPENED" }, function()
+  if not (GetNumLootItems and LootSlot) then return end
+  local auto = ns:Confort("autoLoot") and true or false
+  -- Touche « Butin automatique » réglée sur « aucune » : le jeu la dit toujours enfoncée, elle ne compte pas
+  local key = GetModifiedClick and GetModifiedClick("AUTOLOOTTOGGLE") ~= "NONE" and IsModifiedClick and IsModifiedClick("AUTOLOOTTOGGLE") and true or false
+  if auto == key then return end
+  -- Une fois par fenêtre de butin : sacs pleins, le serveur renvoie le butin et tout serait redemandé en boucle
+  if lootAt and now() - lootAt < 10 then return end
+  local n = GetNumLootItems() or 0
+  if n == 0 then return end
+  lootAt = now()
+  for i = n, 1, -1 do pcall(LootSlot, i) end
+end)
+ns.ConfortEvent("quickLoot", "LOOT_CLOSED", function() lootAt = nil end)
+
+---------------------------------------------------------------------------
+-- Liste « À vendre » (vendue avec les objets gris, Main.lua) et réapprovisionnement
+---------------------------------------------------------------------------
+local function junk() local c = ns.ConfortChar(); c.junk = c.junk or {}; return c.junk end
+local function stock() local c = ns.ConfortChar(); c.restock = c.restock or {}; return c.restock end
+function ns.ConfortIsJunk(id) return id and junk()[id] and true or false end
+function ns:ConfortToggleJunk(id)
+  local l = junk()
+  local link = self:ItemLinkOrName(id)
+  if l[id] then l[id] = nil; ns.Print(link .. " : retiré de ta liste « À vendre ».")
+  else l[id] = true; ns.Print(link .. " : ajouté à ta liste « À vendre ». Le prochain marchand te l'achètera.") end
+end
+if type(HandleModifiedItemClick) == "function" then
+  hooksecurefunc("HandleModifiedItemClick", function(link)
+    if not (ns.db and ns.PersoLoaded() and ns:ConfortOn("junkKey")) then return end
+    local want = ns:Confort("junkKey")
+    local function down(f) return f and f() and true or false end
+    if down(IsAltKeyDown) ~= (want:find("alt", 1, true) ~= nil) or down(IsControlKeyDown) ~= (want:find("ctrl", 1, true) ~= nil) or down(IsShiftKeyDown) then return end
+    local btn = GetMouseButtonClicked and GetMouseButtonClicked()
+    if btn ~= (want:find("right", 1, true) and "RightButton" or "LeftButton") then return end
+    local id = itemID(link)
+    if id and itemCount(id) > 0 then ns:ConfortToggleJunk(id) end -- seulement ce que tu as dans tes sacs
+  end)
+end
+
+-- Listes d'objets affichées par la page Confort : { titre, aide, ids(), add(id), remove(id), amount(id[, n]) }
+ns.CONFORT_LISTS = {
+  junk = { title = "Liste « À vendre »", hint = "Vendus avec les objets gris, pour ce personnage.", empty = "Aucun objet. Dépose ici un objet de tes sacs, ou fais Alt + clic droit dessus.",
+    ids = function() return junk() end, add = function(id) junk()[id] = true end, remove = function(id) junk()[id] = nil end },
+  restock = { title = "Se réapprovisionner", hint = "Combien en garder sur toi. Le marchand complète ce qui manque.", empty = "Aucun objet. Dépose ici un objet de tes sacs.",
+    ids = function() return stock() end,
+    add = function(id) if not stock()[id] then stock()[id] = math.max(1, itemCount(id)) end end,
+    remove = function(id) stock()[id] = nil end,
+    amount = function(id, n) if n then stock()[id] = math.max(1, math.min(9999, n)) end return stock()[id] end },
+}
+
+local merchantOpen = false
+local function merchantItem(i)
+  local CM = C_MerchantFrame
+  if CM and CM.GetItemInfo then
+    local ok, t = pcall(CM.GetItemInfo, i)
+    if ok and type(t) == "table" then return t.name, t.price, t.stackCount, t.numAvailable, t.isPurchasable, t.hasExtendedCost end
+  elseif GetMerchantItemInfo then
+    local name, _, price, per, left, can, _, ext = GetMerchantItemInfo(i)
+    return name, price, per, left, can, ext
+  end
+end
+-- Achat : le jeu compte en objets, au plus GetMerchantItemMaxStack par demande. On demande une fois, on attend que les
+-- sacs bougent, puis on redemande seulement ce qui manque encore : jamais plus que la quantité voulue.
+local function buy(i, id, amount, done)
+  local start, tries = itemCount(id), 0
+  local cap = num(GetMerchantItemMaxStack and GetMerchantItemMaxStack(i))
+  if not cap or cap < 1 then cap = 20 end
+  local ordered = 0
+  local function step()
+    local got = itemCount(id) - start
+    if got >= amount or tries >= 10 or not merchantOpen then return done(math.max(0, got)) end
+    tries = tries + 1
+    ordered = math.min(cap, amount - got)
+    BuyMerchantItem(i, ordered)
+    local last, still = got, 0
+    C_Timer.NewTicker(0.3, function(t)
+      local g = itemCount(id) - start
+      if g ~= last then last, still = g, 0 else still = still + 1 end
+      if g >= got + ordered then t:Cancel(); step()
+      elseif still >= 8 or not merchantOpen then
+        t:Cancel()
+        if g == got then done(math.max(0, g)) else step() end -- rien n'est venu : refusé, on s'arrête là
+      end
+    end, 40)
+  end
+  step()
+end
+local function restock(retry)
+  local list = stock()
+  if not next(list) or not merchantOpen or ns.ConfortPaused() or not BuyMerchantItem or not calm() then return end
+  local n = (GetMerchantNumItems and GetMerchantNumItems()) or 0
+  if n == 0 then
+    if not retry then C_Timer.After(0.6, function() restock(true) end) end
+    return
+  end
+  local cash, queue = GetMoney and GetMoney() or 0, {}
+  for i = 1, n do
+    local id = GetMerchantItemID and GetMerchantItemID(i) or itemID(GetMerchantItemLink and GetMerchantItemLink(i))
+    local want = id and list[id]
+    if want then
+      local name, price, per, left, can, ext = merchantItem(i)
+      per = math.max(1, num(per) or 1)
+      local need = want - itemCount(id)
+      if need > 0 and not ext and can ~= false and num(price) and price > 0 then
+        local each = price / per
+        need = math.min(need, math.floor(cash / each))
+        if num(left) and left >= 0 then need = math.min(need, left * per) end
+        if need > 0 then cash = cash - need * each; queue[#queue + 1] = { i = i, id = id, n = need, each = each, name = name } end
+      end
+    end
+  end
+  local k, bought = 0, {}
+  local function nextOne()
+    k = k + 1
+    local q = queue[k]
+    if not q then
+      if #bought > 0 then ns.Print("Réapprovisionnement : " .. table.concat(bought, ", ")) end
+      return
+    end
+    buy(q.i, q.id, q.n, function(got)
+      if got > 0 then bought[#bought + 1] = got .. "× " .. ns:ItemLinkOrName(q.id) .. " (" .. ns.MoneyText(math.floor(got * q.each + 0.5)) .. ")" end
+      nextOne()
+    end)
+  end
+  nextOne()
+end
+ns._ConfortRestock = restock
+ns.ConfortEvent("restock", "MERCHANT_SHOW", function()
+  merchantOpen = true
+  -- Après la réparation et la vente des objets gris : l'or est à jour
+  C_Timer.After(1.2, function() if ns:ConfortOn("restock") then restock() end end)
+end)
+ns.ConfortEvent("restock", "MERCHANT_CLOSED", function() merchantOpen = false end)
+
+---------------------------------------------------------------------------
+-- Quêtes : prendre et rendre
+---------------------------------------------------------------------------
+local function questPaused()
+  local shift = ns.ConfortPaused()
+  if ns:Confort("questShiftOnly") then return not shift end
+  return shift
+end
+local turnedIn = {} -- titre → heure : une quête rendue à l'instant n'est pas reprise (répétables)
+local function repeatable(id)
+  local f = C_QuestLog and C_QuestLog.IsRepeatableQuest
+  local ok, r = pcall(f or function() end, id)
+  return id and ok and r and true or false
+end
+local function grey(id, level, trivial)
+  if trivial then return true end
+  local f = C_QuestLog and C_QuestLog.IsQuestTrivial
+  local ok, r = pcall(f or function() end, id)
+  if id and ok and r then return true end
+  return num(level) and level > 0 and level < (UnitLevel("player") or 60) - 12 or false
+end
+-- Marques d'honneur (Goulet, Arathi, Alterac) : une quête qui les prend reste à rendre à la main
+local MARKS = { [20558] = true, [20559] = true, [20560] = true }
+local function takesMarks()
+  for i = 1, (GetNumQuestItems and GetNumQuestItems()) or 0 do
+    if MARKS[itemID(GetQuestItemLink and GetQuestItemLink("required", i)) or 0] then return true end
+  end
+  return false
+end
+ns.ConfortEvent("autoAccept", "QUEST_DETAIL", function()
+  if questPaused() or not AcceptQuest or grey(GetQuestID and GetQuestID()) then return end
+  AcceptQuest()
+end)
+ns.ConfortEvent("autoAccept", "QUEST_ACCEPT_CONFIRM", function()
+  if questPaused() or not ConfirmAcceptQuest then return end
+  ConfirmAcceptQuest()
+  if StaticPopup_Hide then StaticPopup_Hide("QUEST_ACCEPT") end
+end)
+ns.ConfortEvent("autoTurnIn", "QUEST_PROGRESS", function()
+  if questPaused() or not (IsQuestCompletable and IsQuestCompletable() and CompleteQuest) then return end
+  if takesMarks() then ns.Print("Cette quête prend tes marques d'honneur : rends-la à la main si tu le veux."); return end
+  CompleteQuest()
+end)
+local function choices()
+  local n = GetNumQuestChoices and GetNumQuestChoices() or 0
+  local id = GetQuestID and GetQuestID() or 0
+  local ok, log = pcall(GetNumQuestLogChoices or function() end, id, true)
+  return math.max(n, ok and num(log) or 0), id
+end
+ns.ConfortEvent("autoTurnIn", "QUEST_COMPLETE", function()
+  if questPaused() or not GetQuestReward then return end
+  local n, id = choices()
+  if n > 1 then return end -- une récompense à choisir : c'est toi qui choisis
+  local title = GetTitleText and GetTitleText()
+  -- Un instant plus tard, tout est relu : une récompense annoncée en retard n'est jamais prise au hasard
+  C_Timer.After(0.3, function()
+    if questPaused() or not ns:ConfortOn("autoTurnIn") or not (QuestFrame and QuestFrame:IsShown()) then return end
+    local n2, id2 = choices()
+    if id2 ~= id or n2 ~= n or (GetTitleText and GetTitleText()) ~= title then return end
+    if title then turnedIn[title] = now() end
+    GetQuestReward(GetNumQuestChoices and GetNumQuestChoices() or 0)
+  end)
+end)
+local function justDone(title) return title and turnedIn[title] and now() - turnedIn[title] < 60 end
+ns.ConfortEvent({ "autoAccept", "autoTurnIn" }, "QUEST_GREETING", function()
+  if questPaused() then return end
+  if ns:ConfortOn("autoTurnIn") and GetNumActiveQuests then
+    for i = 1, GetNumActiveQuests() or 0 do
+      local title, complete = GetActiveTitle(i)
+      local id = GetActiveQuestID and GetActiveQuestID(i)
+      if complete and not repeatable(id) and not justDone(title) then SelectActiveQuest(i); return end
+    end
+  end
+  if ns:ConfortOn("autoAccept") and GetNumAvailableQuests then
+    for i = 1, GetNumAvailableQuests() or 0 do
+      local trivial, _, rep, _, id
+      if GetAvailableQuestInfo then trivial, _, rep, _, id = GetAvailableQuestInfo(i) end
+      if not rep and not grey(id, nil, trivial) then SelectAvailableQuest(i); return end
+    end
+  end
+end)
+
+-- Dialogue des PNJ : raccourci vers leur seul service. Reconnu à l'icône de la réponse (celles du jeu).
+local SERVICES = {
+  { "gossipVendor", { [132060] = true }, { "vendor" } },
+  { "gossipTrainer", { [132058] = true }, { "trainer" } },
+  { "gossipBank", { [132050] = true }, { "banker", "guildbank" } },
+  { "gossipOther", { [132056] = true, [132051] = true }, { "auction", "stable", "tabard", "battlemaster" } },
+}
+local GOSSIP_KEYS = { "autoAccept", "autoTurnIn", "flightMapNow", "gossipVendor", "gossipTrainer", "gossipBank", "gossipOther" }
+local function noGossipQuests()
+  local G = C_GossipInfo
+  return #(G.GetAvailableQuests and G.GetAvailableQuests() or {}) == 0 and #(G.GetActiveQuests and G.GetActiveQuests() or {}) == 0
+end
+local function isIcon(o, icons, words)
+  if icons[o.icon] then return true end
+  local p = str(o.icon)
+  p = p and p:lower()
+  for _, w in ipairs(words) do if o.type == w or (p and p:find(w, 1, true)) then return true end end
+  return false
+end
+ns.ConfortEvent(GOSSIP_KEYS, "GOSSIP_SHOW", function()
+  local G = C_GossipInfo
+  if not G then return end
+  if not ns.ConfortPaused() and G.GetOptions and G.SelectOption and noGossipQuests() then
+    local opts = G.GetOptions() or {}
+    if ns:ConfortOn("flightMapNow") then
+      for _, o in ipairs(opts) do
+        if isIcon(o, { [132057] = true }, { "taxi" }) and o.gossipOptionID then G.SelectOption(o.gossipOptionID); return end
+      end
+    end
+    if #opts == 1 and opts[1].gossipOptionID then
+      for _, sv in ipairs(SERVICES) do
+        if ns:ConfortOn(sv[1]) and isIcon(opts[1], sv[2], sv[3]) then G.SelectOption(opts[1].gossipOptionID); return end
+      end
+    end
+  end
+  if questPaused() then return end
+  local function once(q) return q.questID and not q.repeatable and (num(q.frequency) or 0) == 0 and not repeatable(q.questID) end
+  if ns:ConfortOn("autoTurnIn") and G.GetActiveQuests then
+    for _, q in ipairs(G.GetActiveQuests() or {}) do
+      if q.isComplete and once(q) and not justDone(q.title) then G.SelectActiveQuest(q.questID); return end
+    end
+  end
+  if ns:ConfortOn("autoAccept") and G.GetAvailableQuests then
+    for _, q in ipairs(G.GetAvailableQuests() or {}) do
+      if once(q) and not grey(q.questID, q.questLevel, q.isTrivial) then G.SelectAvailableQuest(q.questID); return end
+    end
+  end
+end)
+
+---------------------------------------------------------------------------
+-- Invitations, mot-clé, duels
+---------------------------------------------------------------------------
+ns.ConfortEvent("inviteOn", "PARTY_INVITE_REQUEST", function(_, name, _, _, _, _, _, guid)
+  if ns.ConfortPaused() or not AcceptGroup or not str(name) then return end
+  if not allowed(ns:Confort("inviteMode"), name, guid) then return end
+  AcceptGroup()
+  if StaticPopup_Hide then StaticPopup_Hide("PARTY_INVITE") end
+  ns.Print("Invitation de " .. name .. " acceptée.")
+end)
+ns.ConfortEvent("keywordOn", "CHAT_MSG_WHISPER", function(_, text, sender, ...)
+  text, sender = str(text), str(sender)
+  if not (text and sender) then return end
+  local kw = strtrim(tostring(ns:Confort("keyword") or "")):lower()
+  if kw == "" or strtrim(text):lower() ~= kw then return end
+  if not allowed(ns:Confort("keywordMode"), sender, (select(10, ...))) then return end
+  if IsInGroup and IsInGroup() and not ((UnitIsGroupLeader and UnitIsGroupLeader("player")) or (UnitIsGroupAssistant and UnitIsGroupAssistant("player"))) then return end
+  local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
+  if invite then pcall(invite, sender) end
+end)
+ns.ConfortEvent("duelOn", "DUEL_REQUESTED", function(_, name)
+  if not (str(name) and CancelDuel) or allowed(ns:Confort("duelMode"), name) then return end
+  CancelDuel()
+  if StaticPopup_Hide then StaticPopup_Hide("DUEL_REQUESTED") end
+  ns.Print("Duel de " .. name .. " refusé.")
+end)
+
+---------------------------------------------------------------------------
+-- Remercier ceux qui te renforcent : buff de plus de 2 minutes, posé à l'instant par un joueur hors de ton groupe
+---------------------------------------------------------------------------
+local THANK_MIN, THANK_FRESH, THANK_AGAIN, THANK_GAP = 120, 3, 300, 3
+local thanked, lastThank, quietUntil = {}, 0, 0
+local function groupGUID(guid)
+  local n, unit = 4, "party"
+  if IsInRaid and IsInRaid() then n, unit = 40, "raid" end
+  for i = 1, n do if ns.SafeGUID(unit .. i) == guid then return true end end
+  return false
+end
+local function nameOf(guid)
+  local ok, n = pcall(UnitNameFromGUID or function() end, guid)
+  if not (ok and str(n)) then ok, n = pcall(function() return (select(6, GetPlayerInfoByGUID(guid))) end) end
+  n = ok and str(n)
+  return n and n ~= "" and n:match("^([^%-]+)") or nil
+end
+local function thank(guid, name)
+  if not ns:ConfortOn("thanksBuff") then return end
+  local t = now()
+  if not calm() or t - lastThank < THANK_GAP then C_Timer.After(THANK_GAP, function() thank(guid, name) end) return end
+  lastThank = t
+  local emote = C_ChatInfo and C_ChatInfo.PerformEmote or DoEmote
+  if emote then pcall(emote, ns:Confort("thanksEmote"), name) end
+end
+local function considerBuff(a)
+  if type(a) ~= "table" or not calm() then return end
+  local id, dur, exp, good = num(a.auraInstanceID), num(a.duration), num(a.expirationTime), a.isHelpful
+  if (issecretvalue and issecretvalue(good)) or not good or not (id and dur and exp) or dur <= THANK_MIN then return end
+  if math.abs((exp - dur) - now()) > THANK_FRESH then return end
+  local ok, guid = pcall((C_UnitAuras and C_UnitAuras.GetAuraCasterGUID) or function() end, "player", id)
+  guid = ok and str(guid) or ns.SafeGUID(str(a.sourceUnit))
+  if not guid or not guid:match("^Player%-") or guid == ns.SafeGUID("player") or groupGUID(guid) then return end
+  if thanked[guid] and now() - thanked[guid] < THANK_AGAIN then return end
+  local name = nameOf(guid)
+  if not name then return end
+  thanked[guid] = now()
+  C_Timer.After(1, function() thank(guid, name) end)
+end
+ns.ConfortEvent("thanksBuff", "UNIT_AURA", function(_, unit, info)
+  if unit ~= "player" or type(info) ~= "table" or not calm() or now() < quietUntil then return end
+  local full = info.isFullUpdate
+  if (issecretvalue and issecretvalue(full)) or full then return end
+  for _, a in ipairs(type(info.addedAuras) == "table" and info.addedAuras or {}) do considerBuff(a) end
+  local get = C_UnitAuras and C_UnitAuras.GetAuraDataByAuraInstanceID
+  for _, id in ipairs(get and type(info.updatedAuraInstanceIDs) == "table" and info.updatedAuraInstanceIDs or {}) do
+    local ok, a = pcall(get, "player", id)
+    if ok then considerBuff(a) end
+  end
+end)
+-- Après un écran de chargement, le jeu redonne tous les buffs : on attend qu'il ait fini
+ns.ConfortEvent("thanksBuff", "PLAYER_ENTERING_WORLD", function() quietUntil = now() + 6 end)
+
+---------------------------------------------------------------------------
+-- Discussion : copier, flèches, cacher, taille du texte
+---------------------------------------------------------------------------
+local function chatFrames(fn)
+  for i = 1, (NUM_CHAT_WINDOWS or 10) do
+    local f = rawget(_G, "ChatFrame" .. i)
+    if type(f) == "table" then fn(f, i) end
+  end
+end
+-- Texte sans les codes du jeu ; les liens gardent leur nom
+local function readable(t)
+  t = str(t)
+  if not t then return nil end
+  t = t:gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|K.-|k", "?")
+  return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("||", "|"))
+end
+ns._ConfortReadable = readable
+local copyWindow
+function ns:CopyChat(chat)
+  chat = chat or SELECTED_CHAT_FRAME or DEFAULT_CHAT_FRAME
+  if not (type(chat) == "table" and chat.GetNumMessages and chat.GetMessageInfo) then return end
+  local lines, n = {}, chat:GetNumMessages() or 0
+  for i = math.max(1, n - 299), n do
+    local ok, t = pcall(chat.GetMessageInfo, chat, i)
+    local line = ok and readable(t)
+    if line then lines[#lines + 1] = line end
+  end
+  if not copyWindow then
+    local f = CreateFrame("Frame", "FORGEVERCopyChat", UIParent, "BackdropTemplate")
+    f:SetSize(620, 420); f:SetPoint("CENTER"); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(true)
+    f:SetMovable(true); f:RegisterForDrag("LeftButton"); f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    if f.SetBackdrop then
+      f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+      f:SetBackdropColor(0.05, 0.06, 0.09, 0.97); f:SetBackdropBorderColor(0.25, 0.3, 0.4, 1)
+    end
+    local title = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")); title:SetPoint("TOPLEFT", 16, -14); title:SetText("Copier la discussion")
+    local hint = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")); hint:SetPoint("LEFT", title, "RIGHT", 12, -1); hint:SetText("Ctrl+C copie le texte choisi · Échap ferme")
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", -2, -2)
+    local sf = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate"); sf:SetPoint("TOPLEFT", 16, -44); sf:SetPoint("BOTTOMRIGHT", -34, 14)
+    local eb = CreateFrame("EditBox", nil, sf)
+    eb:SetMultiLine(true); eb:SetAutoFocus(false); eb:SetFontObject(ChatFontNormal or GameFontHighlightSmall); eb:SetWidth(560); eb:SetMaxLetters(0)
+    eb:SetScript("OnEscapePressed", function() f:Hide() end)
+    eb:SetScript("OnTextChanged", function(self, user) if user then self:SetText(f.full or ""); self:HighlightText() end end)
+    sf:SetScrollChild(eb)
+    if UISpecialFrames then table.insert(UISpecialFrames, "FORGEVERCopyChat") end
+    f.eb, f.sf = eb, sf
+    copyWindow = f
+  end
+  local f = copyWindow
+  f.full = table.concat(lines, "\n")
+  f.eb:SetText(f.full); f:Show(); f.eb:SetFocus(); f.eb:HighlightText()
+  C_Timer.After(0, function() f.sf:SetVerticalScroll(f.sf:GetVerticalScrollRange() or 0) end)
+end
+local copyButtons = {}
+ns.ConfortWhen("copyChat", function(on)
+  chatFrames(function(cf, i)
+    local b = copyButtons[i]
+    if not b and on then
+      b = CreateFrame("Button", nil, cf)
+      b:SetSize(18, 18); b:SetPoint("TOPRIGHT", cf, "TOPRIGHT", 2, 2); b:SetFrameLevel((cf:GetFrameLevel() or 1) + 10)
+      local t = b:CreateTexture(nil, "ARTWORK"); t:SetAllPoints(); t:SetTexture("Interface\\Buttons\\UI-GuildButton-PublicNote-Up")
+      b:SetAlpha(0.35)
+      b:SetScript("OnEnter", function(self) self:SetAlpha(1); GameTooltip:SetOwner(self, "ANCHOR_LEFT"); ns.TrAdd(GameTooltip, "Copier la discussion", 1, 1, 1); GameTooltip:Show() end)
+      b:SetScript("OnLeave", function(self) self:SetAlpha(0.35); GameTooltip:Hide() end)
+      b:SetScript("OnClick", function() ns:CopyChat(cf) end)
+      copyButtons[i] = b
+    end
+    if b then b:SetShown(on) end
+  end)
+end)
+
+-- Derniers messages avec les flèches. Les commandes (« /… ») ne sont pas gardées : rappelées par un addon, le jeu
+-- les bloquerait. Rien n'est envoyé : le texte revient dans la zone de saisie, c'est toi qui valides.
+local sent, at = {}, 0
+local function remember(eb)
+  local t = eb.wfoTyped
+  eb.wfoTyped = nil
+  if not t or not t:find("%S") or t:find("^%s*/") then return end
+  for i = #sent, 1, -1 do if sent[i].text == t then table.remove(sent, i) end end
+  table.insert(sent, 1, { text = t, kind = eb.wfoKind, tell = eb.wfoTell, chan = eb.wfoChan })
+  sent[11] = nil
+end
+local function recall(eb, key)
+  if (key ~= "UP" and key ~= "DOWN") or #sent == 0 or not ns:ConfortOn("chatHistory") then return end
+  at = key == "UP" and math.min(at + 1, #sent) or math.max(at - 1, 0)
+  local e = sent[at]
+  if e and e.kind then
+    eb:SetAttribute("chatType", e.kind); eb:SetAttribute("tellTarget", e.tell); eb:SetAttribute("channelTarget", e.chan)
+    if type(ChatEdit_UpdateHeader) == "function" then pcall(ChatEdit_UpdateHeader, eb) end
+  end
+  eb:SetText(e and e.text or ""); eb:SetCursorPosition(#(e and e.text or ""))
+end
+local function historyBox(eb)
+  if type(eb) ~= "table" or not (eb.HookScript and eb.SetAltArrowKeyMode) then return end
+  if not rawget(eb, "wfoHist") then
+    if not ns:ConfortOn("chatHistory") then return end
+    eb.wfoHist = true
+    eb:HookScript("OnTextChanged", function(self, user)
+      local t = str(self:GetText())
+      if t and t:find("%S") then
+        self.wfoTyped, self.wfoKind = t, self:GetAttribute("chatType")
+        self.wfoTell, self.wfoChan = self:GetAttribute("tellTarget"), self:GetAttribute("channelTarget")
+      elseif user then self.wfoTyped = nil end
+    end)
+    eb:HookScript("OnEnterPressed", function(self) if ns:ConfortOn("chatHistory") then remember(self) end; self.wfoTyped = nil; at = 0 end)
+    eb:HookScript("OnEscapePressed", function(self) self.wfoTyped = nil; at = 0 end)
+    eb:HookScript("OnEditFocusGained", function(self) self.wfoTyped = nil; at = 0 end)
+    eb:HookScript("OnArrowPressed", recall)
+  end
+  eb:SetAltArrowKeyMode(not ns:ConfortOn("chatHistory"))
+end
+ns._ConfortChat = { remember = remember, recall = recall, sent = sent }
+local historyHook = false
+ns.ConfortWhen("chatHistory", function(on)
+  for i = 1, (NUM_CHAT_WINDOWS or 10) do historyBox(rawget(_G, "ChatFrame" .. i .. "EditBox")) end
+  -- Une fenêtre de chuchotement reçoit sa zone de saisie plus tard
+  if on and not historyHook and type(ChatEdit_ActivateChat) == "function" then
+    historyHook = true
+    hooksecurefunc("ChatEdit_ActivateChat", historyBox)
+  end
+end)
+
+-- Cacher la discussion : ses fenêtres, onglets et boutons ; seul ce qui était affiché revient
+local hidden, shownBefore, byTimer, hideButton, hideTimer, hideHook = false, {}, false, nil, nil, false
+local function chatParts()
+  local out = {}
+  chatFrames(function(cf, i)
+    for _, s in ipairs({ "", "Tab", "ButtonFrame", "EditBox" }) do
+      local f = rawget(_G, "ChatFrame" .. i .. s)
+      if type(f) == "table" and f.Hide then out[#out + 1] = f end
+    end
+  end)
+  for _, n in ipairs({ "GeneralDockManager", "QuickJoinToastButton" }) do
+    local f = rawget(_G, n)
+    if type(f) == "table" and f.Hide then out[#out + 1] = f end
+  end
+  return out
+end
+local function setHidden(on, timed)
+  if on == hidden then return end
+  hidden, byTimer = on, on and timed or false
+  if on then
+    shownBefore = {}
+    for _, f in ipairs(chatParts()) do if f:IsShown() then shownBefore[#shownBefore + 1] = f; f:Hide() end end
+  else
+    for _, f in ipairs(shownBefore) do f:Show() end
+    shownBefore = {}
+  end
+  if hideButton then hideButton.icon:SetDesaturated(on) end
+end
+function ns:ToggleChat() setHidden(not hidden) end
+function ns.ChatHidden() return hidden end
+local function restartTimer()
+  if hideTimer then hideTimer:Cancel(); hideTimer = nil end
+  local s = ns:ConfortOn("chatAutoHide") and tonumber(ns:Confort("chatAutoHide")) or 0
+  if s <= 0 then return end
+  hideTimer = C_Timer.NewTimer(s, function()
+    hideTimer = nil
+    local eb = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+    local over = ChatFrame1 and ChatFrame1.IsMouseOver and ChatFrame1:IsMouseOver()
+    if (eb and eb.HasFocus and eb:HasFocus()) or over then restartTimer() else setHidden(true, true) end
+  end)
+end
+local function chatActivity()
+  if not ns:ConfortOn("chatAutoHide") then return end
+  if byTimer then setHidden(false) end
+  restartTimer()
+end
+local function hookChat()
+  if hideHook then return end
+  hideHook = true
+  chatFrames(function(cf) if cf.AddMessage then hooksecurefunc(cf, "AddMessage", chatActivity) end end)
+  if type(ChatEdit_ActivateChat) == "function" then
+    hooksecurefunc("ChatEdit_ActivateChat", function() if hidden then setHidden(false) end; chatActivity() end)
+  end
+end
+ns.ConfortWhen("chatHide", function(on)
+  if on and not hideButton then
+    local b = CreateFrame("Button", "FORGEVERChatButton", UIParent)
+    b:SetSize(22, 22)
+    local menu = rawget(_G, "ChatFrameMenuButton")
+    if type(menu) == "table" then b:SetPoint("BOTTOM", menu, "TOP", 0, 4) else b:SetPoint("TOPRIGHT", ChatFrame1 or UIParent, "TOPLEFT", -6, 0) end
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-Chat-Up")
+    b:SetScript("OnClick", function() ns:ToggleChat() end)
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      ns.TrAdd(GameTooltip, hidden and "Montrer la discussion" or "Cacher la discussion", 1, 1, 1)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    hideButton = b
+  end
+  if on then hookChat() end
+  if hideButton then hideButton:SetShown(on) end
+  if not on and hidden and not byTimer then setHidden(false) end
+end)
+ns.ConfortWhen("chatAutoHide", function(on, v)
+  if on and (tonumber(v) or 0) > 0 then hookChat(); restartTimer()
+  else
+    if hideTimer then hideTimer:Cancel(); hideTimer = nil end
+    if hidden and byTimer then setHidden(false) end
+  end
+end)
+
+-- Taille du texte : celle du jeu est notée au premier changement, et remise quand on revient à « Du jeu »
+ns.ConfortWhen("chatFont", function(on, v)
+  local size = on and tonumber(v) or 0
+  local c = ns.ConfortChar()
+  if size <= 0 and not c.chatFont then return end
+  c.chatFont = c.chatFont or {}
+  chatFrames(function(cf, i)
+    local file, cur, flags = cf:GetFont()
+    if size > 0 and not c.chatFont[i] and num(cur) then c.chatFont[i] = math.floor(cur + 0.5) end
+    local to = size > 0 and size or c.chatFont[i]
+    if to then
+      if type(FCF_SetChatWindowFontSize) == "function" then pcall(FCF_SetChatWindowFontSize, nil, cf, to)
+      elseif file then cf:SetFont(file, to, flags) end
+    end
+  end)
+  if size <= 0 then c.chatFont = nil end
+end)
+
+---------------------------------------------------------------------------
+-- Caméra, messages d'erreur, usure
+---------------------------------------------------------------------------
+ns.ConfortWhen("cameraZoom", function(on)
+  local c, name = ns.db, "cameraDistanceMaxZoomFactor"
+  if on then
+    if not c.cameraOld then c.cameraOld = ns.ConfortGetCVar(name) end
+    ns.ConfortSetCVar(name, "4")
+    -- Valeur trop haute pour ce client : celle d'avant est restée, on prend le maximum classique
+    if tonumber(ns.ConfortGetCVar(name) or 0) ~= 4 then ns.ConfortSetCVar(name, "2.6") end
+  elseif c.cameraOld then
+    ns.ConfortSetCVar(name, c.cameraOld); c.cameraOld = nil
+  end
+end)
+
+local KEEP = { "ERR_INV_FULL", "ERR_BAG_FULL", "ERR_LOOT_NO_SPACE", "ERR_QUEST_LOG_FULL", "ERR_ITEM_MAX_COUNT", "ERR_NOT_ENOUGH_MONEY" }
+local keep, errHook, errOn = nil, false, false
+ns.ConfortWhen("hideErrors", function(on)
+  local f = UIErrorsFrame
+  if not (type(f) == "table" and f.UnregisterEvent) then return end
+  errOn = on
+  if on then
+    f:UnregisterEvent("UI_ERROR_MESSAGE")
+    -- Le jeu ou un autre addon peut réécouter l'événement : retiré de nouveau tant que l'option est active
+    if not errHook then
+      errHook = true
+      hooksecurefunc(f, "RegisterEvent", function(self, e) if errOn and e == "UI_ERROR_MESSAGE" then self:UnregisterEvent(e) end end)
+    end
+  else f:RegisterEvent("UI_ERROR_MESSAGE") end
+end)
+ns.ConfortEvent("hideErrors", "UI_ERROR_MESSAGE", function(_, a, b)
+  local m = str(a) or str(b)
+  if not keep then
+    keep = {}
+    for _, k in ipairs(KEEP) do local v = rawget(_G, k); if str(v) then keep[v] = true end end
+  end
+  if m and keep[m] and UIErrorsFrame then UIErrorsFrame:AddMessage(m, 1, 0.1, 0.1) end
+end)
+
+local warned = false
+local function durability()
+  if not GetInventoryItemDurability then return end
+  local low = 1
+  for slot = 1, 19 do
+    local cur, max = GetInventoryItemDurability(slot)
+    if num(cur) and num(max) and max > 0 then low = math.min(low, cur / max) end
+  end
+  local limit = (tonumber(ns:Confort("durabilityPct")) or 20) / 100
+  if low <= limit and not warned then
+    warned = true
+    local t = low <= 0 and "Une pièce de ton équipement est cassée : va la réparer." or
+      "Ton équipement est usé (durabilité la plus basse : " .. math.floor(low * 100 + 0.5) .. " %)."
+    ns.Print(t)
+    if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage(ns.Tr(t), 1, 0.35, 0.3) end
+    if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
+  elseif low > limit + 0.05 then warned = false end
+end
+ns.ConfortWhen("durability", function(on) warned = false; if on then C_Timer.After(3, durability) end end)
+ns.ConfortEvent("durability", "UPDATE_INVENTORY_DURABILITY", durability)

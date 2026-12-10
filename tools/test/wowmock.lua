@@ -43,7 +43,19 @@ _G.MockFrame = Frame
 function CreateFrame(_, name) return Frame.new(name) end
 UIParent = Frame.new()
 GameTooltip = Frame.new()
-function FireEvent(e, ...) for f in pairs(EVENT_FRAMES) do if f._events[e] then f._scripts.OnEvent(f, e, ...) end end end
+-- Comme en jeu : les cadres reçoivent l'événement dans l'ordre où ils se sont inscrits. La liste est relevée avant
+-- l'envoi (un cadre inscrit pendant l'envoi en sautait un autre au hasard : tests instables).
+local frameOrder, frameSeq = setmetatable({}, { __mode = "k" }), 0
+function FireEvent(e, ...)
+  local list = {}
+  for f in pairs(EVENT_FRAMES) do if f._events[e] then list[#list + 1] = f end end
+  table.sort(list, function(a, b) return (frameOrder[a] or 0) < (frameOrder[b] or 0) end)
+  for _, f in ipairs(list) do if f._events[e] then f._scripts.OnEvent(f, e, ...) end end
+end
+setmetatable(EVENT_FRAMES, { __newindex = function(t, f, v)
+  if not frameOrder[f] then frameSeq = frameSeq + 1; frameOrder[f] = frameSeq end
+  rawset(t, f, v)
+end })
 
 -- Minuteries : exécutées par RunTimers()
 TIMERS = {}

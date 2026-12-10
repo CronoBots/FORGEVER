@@ -29,6 +29,8 @@ CATS = {
 }
 EVENT_BEFORE = re.compile(r"(Register(?:Unit)?Event\(\s*|Register(?:Unit)?Event,\s*\w+,\s*|\b(?:event|ev|evt|e)\s*==\s*)$")
 EVENT_LOOP = re.compile(r"for\s+_,\s*\w+\s+in\s+ipairs\(\s*\{([^}]*)\}\s*\)\s*do[^\n]*(?:\n[^\n]*)?RegisterEvent")
+# Page Confort : ns.ConfortEvent("option" ou { options }, "ÉVÉNEMENT" ou { événements }, fonction)
+EVENT_CONFORT = re.compile(r'ConfortEvent\(\s*(?:"[^"]*"|\{[^}]*\}|[A-Z_]+)\s*,\s*(?:("[A-Z_]+")|\{([^}]*)\})')
 
 
 def load_index():
@@ -108,6 +110,9 @@ def scan():
         # Listes d'événements enregistrés en boucle : for _, e in ipairs({ "A", "B", … }) do … RegisterEvent
         for m in EVENT_LOOP.finditer(t1):
             for n in re.findall(r'"([A-Z][A-Z0-9_]{3,})"', m.group(1)):
+                add(events, n, f)
+        for m in EVENT_CONFORT.finditer(t1):
+            for n in re.findall(r'"([A-Z][A-Z0-9_]{3,})"', (m.group(1) or "") + (m.group(2) or "")):
                 add(events, n, f)
         # Tables d'événements : local EVENTS = { NOM_EVENEMENT = …, … } (enregistrées en boucle)
         for m in re.finditer(r"\b[A-Z_]*EVENTS\s*=\s*\{(.*?)\n\}", t2, re.S):

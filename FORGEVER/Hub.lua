@@ -48,6 +48,7 @@ local NAV = {
   { section = "Compte", pin = true },
   { "chars", "Mes personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
   { "guild", "Guilde", "Interface\\Icons\\INV_Shirt_GuildTabard_01" },
+  { "confort", "Confort", "Interface\\Icons\\INV_Misc_EngGizmos_30" },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01" },
 }
 -- Page → entrée du menu qui la regroupe en onglet (Progression → Améliorations…)
@@ -60,6 +61,7 @@ local NAV_DESC = { home = "Résumé et priorités", gear = "Ton personnage et se
   lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
   ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin, harmonisations", attune = "Clés et quêtes d'accès",
   profs = "Recettes et coûts", pvp = "Rang et récompenses", chars = "Tous tes personnages", guild = "Membres, artisans, raids",
+  confort = "Petites aides de jeu, à ton goût",
   settings = "Utilisation, alertes" }
 -- Mode « guilde seulement » : un menu à part, rien de l'optimiseur (onglets de la guilde en pages du menu)
 local GUILD_NAV = {
@@ -141,7 +143,7 @@ local DETAIL_PAGES = {
   instances = "Choisis un objet pour voir ce qu'il te rapporte.",
   upcoming = "Choisis un objet pour voir ce qu'il te rapporte.",
 }
-local SEARCH_HINTS = { transmog = "Rechercher un set ou un lieu", guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Rechercher une recette, un métier", members = "Rechercher un membre" }
+local SEARCH_HINTS = { confort = "Rechercher une option de confort", transmog = "Rechercher un set ou un lieu", guildBank = "Rechercher dans la banque", instances = "Rechercher un donjon, un raid", bags = "Rechercher dans tes sacs", lookup = "Rechercher un objet du jeu", settings = "Rechercher un réglage", guild = "Rechercher une recette, un métier", members = "Rechercher un membre" }
 -- Réglages : sections et icônes (une option nouvelle sans section va dans « Autres »)
 local OPTION_SECTIONS = {
   { "Infobulles", { "tooltip", "tooltipRank", "tooltipBis", "tooltipSpecs", "itemCounts", "npcLoot" } },
@@ -2130,7 +2132,7 @@ ns._HubItemDetail = itemDetail -- (tests)
 ---------------------------------------------------------------------------
 local resetScroll
 local function searchTarget()
-  if hub.page == "settings" or hub.page == "lookup" or hub.page == "bags" or hub.page == "transmog" or (hub.page == "instances" and not hub.instSel) then return hub.page end
+  if hub.page == "settings" or hub.page == "confort" or hub.page == "lookup" or hub.page == "bags" or hub.page == "transmog" or (hub.page == "instances" and not hub.instSel) then return hub.page end
   -- Côté guilde : la recherche reste dans la guilde (membres, ou l'onglet qui sait chercher)
   if hub.page == "guild" then return "guild" end
   -- Sans « Mon personnage », pas de page de recherche d'objets : la recherche va aux membres de la guilde
@@ -2390,6 +2392,7 @@ local function build()
   f.instTab, f.instBoss = "boss", false
   f.profSel, f.talTab, f.fontPending, f.fontsReady = false, nil, false, false
   f.profTab, f.costOpen, f.profSrc = false, false, false -- métiers : onglet, coûts dépliés, source des recettes
+  f.confortView = false -- page Confort (HubConfort.lua)
   f.craftView, f.cbQuery = false, false -- page Métiers (HubMetiers.lua) : cadre, recherche
   f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes, f.gOpenT, f.gSpecAll, f.gRole = false, false, false, false, false, {}, false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
@@ -3688,6 +3691,7 @@ function ns:ShowHub(page)
   if hub.talGrid then hub.talGrid:Hide() end
   if hub.instView then hub.instView:Hide() end
   if hub.craftView then hub.craftView:Hide() end
+  if hub.confortView then hub.confortView:Hide() end
   if slotMenu then slotMenu:Hide() end
   if ns._CloseChoiceMenu then ns._CloseChoiceMenu() end
   if ns._specMenu then ns._specMenu:Hide() end
