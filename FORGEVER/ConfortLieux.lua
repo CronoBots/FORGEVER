@@ -1,0 +1,856 @@
+local ADDON, ns = ...
+
+-- Confort : la carte du monde et les voyages. Repères sur la carte (donjons, maîtres de vol, bateaux, passages, livres),
+-- temps de vol, minuteur des quais, livre de bibliothèque tout près, bouton FORGEVER sur la carte.
+-- Comportements étudiés dans OneForAll (GPL-3), écrits ici pour FORGEVER ; lieux et horaires : LieuxData.lua.
+--
+-- La carte du jeu reste intacte : nos points sont nos propres cadres posés sur son fond. On ne demande jamais à la carte
+-- de rafraîchir ses repères, et on ne touche pas à ses données : sinon elle est marquée « modifiée par un addon » et le
+-- jeu bloque ses clics en combat. Les repères qui ne font qu'informer laissent passer les clics.
+
+local MEDIA = "Interface\\AddOns\\FORGEVER\\Media\\"
+local D = ns.LIEUX
+local function L(fr, en) return ns.LANG == "en" and en or fr end
+
+local function ofaBooks() -- l'alerte de OneForAll n'est pas rangée avec ses autres options
+  local f = C_AddOns and C_AddOns.IsAddOnLoaded
+  local ok, on = pcall(f or function() end, "OneForAll")
+  return ok and on and type(OneForAllDB) == "table" and OneForAllDB.nearbyAlertsEnabled ~= false or false
+end
+
+ns.ConfortDefine("carte", "Repères", {
+  { key = "mapLandmarks", label = "Repères sur la carte du monde", desc = "Tes lieux utiles sur la carte du jeu. Passe la souris sur un repère pour le détail.", def = true, ofa = "mapLandmarks", ofaDef = true },
+  { key = "lmDungeons", parent = "mapLandmarks", label = "Entrées des donjons et des raids", desc = "Un clic ouvre la page du donjon : boss, butin et quêtes.", def = true, ofa = "lmDungeons", ofaDef = true },
+  { key = "lmFlight", parent = "mapLandmarks", label = "Maîtres de vol", desc = "Ceux de ton camp. En rouge : pas encore appris (dès que tu as ouvert une carte des vols sur ce continent).", def = true, ofa = "lmFlight", ofaDef = true },
+  { key = "lmFlightCont", parent = "mapLandmarks", label = "Maîtres de vol sur le continent", desc = "Les mêmes, sur la carte du continent entier.", def = true, ofa = "lmFlightCont", ofaDef = true },
+  { key = "lmTransport", parent = "mapLandmarks", label = "Bateaux, zeppelins et tram", desc = "Leur destination et le prochain départ. Un clic ouvre la carte d'arrivée.", def = true, ofa = "lmTransport", ofaDef = true },
+  { key = "lmTransitions", parent = "mapLandmarks", label = "Passages entre les zones", desc = "La zone où mène chaque passage. Un clic ouvre sa carte.", def = true, ofa = "lmTransitions", ofaDef = true },
+  { key = "mapBooks", parent = "mapLandmarks", label = "Livres de bibliothèque à trouver", desc = "Un livre quitte la carte dès que tu l'as ramassé ou rapporté.", def = true, ofa = "mapBooks", ofaDef = true },
+  { key = "lmSkyborne", parent = "mapLandmarks", label = "Lignes telluriques des Célestins", desc = "Les endroits où un Célestin recharge son pouvoir racial.", def = false, ofa = "lmSkyborne" },
+  { key = "mapButton", label = "Bouton FORGEVER sur la carte", desc = "Un petit logo en haut à gauche de la carte, pour choisir tes repères sans la quitter.", def = true, ofa = "mapButton", ofaDef = true },
+})
+ns.ConfortDefine("carte", "Voyages", {
+  { key = "flightTimes", menu = false, label = "Temps de vol", desc = "Le temps qui reste pendant le vol, et la durée de chaque trajet sur la carte des vols. Plus tu voles, plus c'est juste.", def = true, ofa = "flightTimes", ofaDef = true },
+  { key = "flightRemind", menu = false, label = "Rappel des maîtres de vol", desc = "Un mot dans la discussion en arrivant dans une zone dont tu n'as pas appris le maître de vol.", def = true, ofa = "flightRemind", ofaDef = true },
+})
+ns.ConfortDefine("alertes", "Voyages", {
+  { key = "dockTimer", label = "Bateaux et zeppelins", desc = "Quand tu attends à un quai : dans combien de temps le prochain arrive ou repart.", def = true, ofa = "dockTimer", ofaDef = true },
+  { key = "bookAlert", label = "Livre de bibliothèque tout près", desc = "Une petite fenêtre quand tu passes à côté d'un livre qui te manque.", def = true,
+    note = function() return ofaBooks() and "|cffffd100Déjà fait par OneForAll|r" or nil end },
+  { key = "bookAlertNoFly", parent = "bookAlert", label = "Pas en vol", desc = "Aucune alerte quand tu survoles un livre.", def = false, ofa = "bookAlertNoFlying", both = true },
+})
+
+---------------------------------------------------------------------------
+-- Outils communs
+---------------------------------------------------------------------------
+local function calm() return not (InCombatLockdown and InCombatLockdown()) end
+local function now() return GetTime and GetTime() or 0 end
+local function clock(s) s = math.max(0, math.floor(s + 0.5)); return string.format("%d:%02d", math.floor(s / 60), s % 60) end
+local function side() local f = UnitFactionGroup and UnitFactionGroup("player"); return f == "Horde" and "H" or "A" end
+local function forMe(sides) return sides:find(side(), 1, true) ~= nil end
+local function onTaxi() return UnitOnTaxi and UnitOnTaxi("player") and true or false end
+local function inInstance() local ok, i = pcall(IsInInstance); return ok and i and true or false end
+local function mapInfo(id)
+  local ok, i = pcall((C_Map and C_Map.GetMapInfo) or function() end, id)
+  return ok and type(i) == "table" and i or nil
+end
+local function mapName(id) local i = mapInfo(id); return i and ns.isStr(i.name) and i.name ~= "" and i.name or nil end
+local function myMap()
+  local ok, id = pcall((C_Map and C_Map.GetBestMapForUnit) or function() end, "player")
+  return ok and ns.isNum(id) and id > 0 and id or nil
+end
+-- Ta position sur cette carte, en pour cent (rien en instance)
+local function myXY(map)
+  local ok, p = pcall((C_Map and C_Map.GetPlayerMapPosition) or function() end, map, "player")
+  if ok and type(p) == "table" and ns.isNum(p.x) and ns.isNum(p.y) and (p.x > 0 or p.y > 0) then return p.x * 100, p.y * 100 end
+end
+-- Taille d'une carte en mètres du jeu (une zone moyenne si le jeu ne la donne pas)
+local function mapSize(map)
+  local ok, w, h = pcall((C_Map and C_Map.GetMapWorldSize) or function() end, map)
+  if ok and ns.isNum(w) and ns.isNum(h) and w > 0 and h > 0 then return w, h end
+  return 5000, 3333
+end
+-- La carte du jeu change de zone elle-même (C_Map.OpenWorldMap) : lui imposer la zone depuis l'addon la « salirait »
+local function openMap(map)
+  if not calm() then ns.Print("En combat, l'addon ne peut pas changer la carte.") return end
+  pcall((C_Map and C_Map.OpenWorldMap) or function() end, map)
+end
+
+-- Petite fenêtre à l'écran, aux couleurs de l'addon, que l'on déplace et qui garde sa place
+local function fs(parent, kind, size)
+  local t = ns.TrFS(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  if ns.Theme then ns.Theme.font(t, kind, size) end
+  t:SetJustifyH("LEFT"); t:SetWordWrap(false)
+  return t
+end
+-- Nom donné par le jeu, ou déjà dans la bonne langue : posé tel quel, sans passer par la traduction
+local function raw(t, s) if ns.SetShownText then ns.SetShownText(t, s) else t:SetText(s) end end
+local function skin() return ns.Theme and ns.Theme.skin() or { bg = { 0, 0, 0 }, border = { 0.3, 0.3, 0.3 }, text = { 1, 1, 1 }, muted = { 0.6, 0.6, 0.6 } } end
+local function accent() return ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 } end
+local function window(name, w, h, y, onClose)
+  local function places() ns.db.confortPos = ns.db.confortPos or {}; return ns.db.confortPos end
+  local f = CreateFrame("Frame", "WFOLieux_" .. name, UIParent)
+  f:SetSize(w, h); f:SetFrameStrata("MEDIUM"); f:SetClampedToScreen(true)
+  f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local p, _, rp, x, dy = self:GetPoint()
+    places()[name] = { p, rp, x, dy }
+  end)
+  if ns.Theme then ns.Theme.shadow(f); f.frame = ns.Theme.box(f, "BACKGROUND", 8) end
+  f.title = fs(f, "bold", 12); f.title:SetPoint("TOPLEFT", 10, -9); f.title:SetPoint("TOPRIGHT", -64, -9)
+  f.right = fs(f, "medium", 13); f.right:SetPoint("TOPRIGHT", onClose and -30 or -10, -8); f.right:SetJustifyH("RIGHT")
+  if onClose then
+    local x = CreateFrame("Button", nil, f); x:SetSize(22, 22); x:SetPoint("TOPRIGHT", -5, -4)
+    x.t = fs(x, "medium", 15); x.t:SetPoint("CENTER"); x.t:SetText("×")
+    x:SetScript("OnClick", onClose)
+    f.close = x
+  end
+  function f:Paint()
+    local s, a = skin(), accent()
+    if self.frame then self.frame:SetColors(s.bg, s.border, 0.95) end
+    self.title:SetTextColor(a[1], a[2], a[3]); self.right:SetTextColor(s.text[1], s.text[2], s.text[3])
+  end
+  local p = places()[name]
+  if type(p) == "table" and p[1] then f:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) else f:SetPoint("TOP", UIParent, "TOP", 0, y) end
+  f:Hide()
+  return f
+end
+
+---------------------------------------------------------------------------
+-- Maîtres de vol appris : le jeu ne les donne que sur une carte des vols ouverte. Elle est lue à ce moment-là et gardée
+-- pour le personnage ; un maître n'est « pas appris » que sur un continent dont la carte a déjà été vue.
+---------------------------------------------------------------------------
+local taxi = { node = {}, name = {}, pos = {}, memo = {} } -- carte des vols ouverte : par case (slot)
+local draw -- (repères de la carte, plus bas)
+local function flightBook()
+  local c = ns.ConfortChar()
+  if type(c.vols) ~= "table" then c.vols = { known = {}, seen = {} } end
+  return c.vols
+end
+local function learned(v)
+  local b = flightBook()
+  if b.known[v[1]] then return true end
+  local cont = not v[9] and ns.GuildMapContinentOf and ns.GuildMapContinentOf(v[2])
+  if cont and b.seen[cont] then return false end
+  return nil
+end
+-- Reflet-de-Lune a deux maîtres de vol réservés aux druides
+local function masterForMe(v)
+  if not forMe(v[5]) then return false end
+  return not v[9] or (UnitClass and select(2, UnitClass("player"))) == "DRUID"
+end
+local function readTaxi()
+  taxi = { node = {}, name = {}, pos = {}, memo = {}, map = GetTaxiMapID and GetTaxiMapID() }
+  local ok, list = pcall((C_TaxiMap and C_TaxiMap.GetAllTaxiNodes) or function() end, taxi.map)
+  if not (ok and type(list) == "table") then return end
+  local b, here = flightBook(), {}
+  for _, n in ipairs(list) do
+    if type(n) == "table" and ns.isNum(n.nodeID) and ns.isNum(n.slotIndex) then
+      taxi.node[n.slotIndex], taxi.pos[n.slotIndex] = n.nodeID, n.position
+      taxi.name[n.slotIndex] = ns.isStr(n.name) and n.name or nil
+      here[n.nodeID] = true
+      -- état : 0 ici, 1 accessible, 2 hors d'atteinte
+      if n.state == 0 then taxi.here = n.slotIndex end
+      if n.state == 0 or n.state == 1 then b.known[n.nodeID] = true end
+    end
+  end
+  for _, v in ipairs(D.vols) do
+    local cont = here[v[1]] and ns.GuildMapContinentOf and ns.GuildMapContinentOf(v[2])
+    if cont then b.seen[cont] = true end
+  end
+end
+ns.ConfortEvent({ "mapLandmarks", "flightRemind", "flightTimes" }, "TAXIMAP_OPENED", function() readTaxi() end)
+-- « Nouvelle destination apprise ! » : c'est le maître de vol le plus proche
+ns.ConfortEvent({ "mapLandmarks", "flightRemind" }, "UI_INFO_MESSAGE", function(_, _, msg)
+  if not (ns.isStr(msg) and ns.isStr(ERR_NEWTAXIPATH) and msg == ERR_NEWTAXIPATH) then return end
+  local map = myMap()
+  local x, y = myXY(map)
+  if not x then return end
+  local best, far
+  for _, v in ipairs(D.vols) do
+    local d = v[2] == map and masterForMe(v) and (v[3] - x) ^ 2 + (v[4] - y) ^ 2
+    if d and (not far or d < far) then best, far = v, d end
+  end
+  if best then flightBook().known[best[1]] = true; draw() end
+end)
+
+-- Rappel en arrivant dans une zone (une fois par zone et par connexion)
+local reminded = {}
+local function remind()
+  local map = myMap()
+  if not map or reminded[map] or inInstance() or onTaxi() then return end
+  local list = {}
+  for _, v in ipairs(D.vols) do
+    if v[2] == map and masterForMe(v) and learned(v) == false then
+      list[#list + 1] = string.format("%s (%d, %d)", L(v[7], v[8]), math.floor(v[3] + 0.5), math.floor(v[4] + 0.5))
+    end
+  end
+  if #list == 0 then return end
+  reminded[map] = true
+  ns.Print(ns.Tr("Maître de vol pas encore appris dans cette zone :") .. " " .. table.concat(list, ", "))
+end
+local remindSoon = false
+ns.ConfortEvent("flightRemind", { "ZONE_CHANGED_NEW_AREA", "PLAYER_CONTROL_GAINED" }, function()
+  if remindSoon then return end
+  remindSoon = true
+  C_Timer.After(3, function() remindSoon = false; if ns:ConfortOn("flightRemind") then remind() end end)
+end)
+
+---------------------------------------------------------------------------
+-- Horaires : les bateaux, zeppelins et trams suivent l'horloge du serveur (millisecondes sur 32 bits, remise à zéro tous
+-- les 49,7 jours) et leur boucle a une durée fixe. Leur place se calcule donc sans jamais les avoir vus.
+---------------------------------------------------------------------------
+local WRAP = 4294967.296
+-- dest = { code du lieu, trajet, arrêt, … } → à quai ?, secondes avant le départ ou l'arrivée, approximatif ?
+local function nextRun(dest, at)
+  at = at or (GetServerTime and GetServerTime())
+  if not ns.isNum(at) then return nil end
+  local since = at - math.floor((at - 1) / WRAP) * WRAP
+  local best, docked, secs, rough
+  for i = 2, #dest, 2 do
+    local run = D.trajets[dest[i]]
+    local stop = run and run[2 + dest[i + 1]]
+    if stop then
+      local loop = run[1]
+      local stay, into = (stop[2] - stop[1]) % loop, (since - stop[1]) % loop
+      local wait = into <= stay and 0 or loop - into
+      local leave = into <= stay and stay - into or wait + stay
+      -- (le tram a deux rames : celle qui part la première)
+      if not best or leave < best then best, docked, secs, rough = leave, into <= stay, into <= stay and stay - into or wait, run[2] >= 20 end
+    end
+  end
+  return docked, secs, rough
+end
+local function runText(dest)
+  local docked, secs, rough = nextRun(dest)
+  if not secs then return "" end
+  return ns.Tr(docked and "part dans" or "arrive dans") .. " " .. (rough and (ns.Tr("environ") .. " ") or "") .. clock(secs), docked
+end
+local KIND = { bateau = "Bateau", zeppelin = "Zeppelin", tram = "Tram des profondeurs" }
+
+---------------------------------------------------------------------------
+-- Livres de bibliothèque : manquant = ni dans tes sacs, ni à la banque, ni déjà rapporté
+---------------------------------------------------------------------------
+local function missing(b)
+  local ok, done = pcall((C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted) or function() end, b[1])
+  if ok and done then return false end
+  local ok2, n = pcall((C_Item and C_Item.GetItemCount) or function() end, b[2], true)
+  return not (ok2 and ns.isNum(n) and n > 0)
+end
+
+---------------------------------------------------------------------------
+-- Repères sur la carte du monde
+---------------------------------------------------------------------------
+-- Hauteur des repères : au-dessus des terres explorées, du brouillard et des zones en surbrillance de la carte, sous les
+-- quêtes, les points que tu poses et la flèche de ton personnage (ordre de Blizzard_WorldMap.lua de Forever : terres
+-- explorées 2002, surbrillance 2009, entrées 2015, quêtes 2200 et plus). Le niveau des terres explorées est seulement lu.
+local explored
+local function pinLevel()
+  if not explored and type(WorldMapFrame.dataProviders) == "table" then
+    for dp in pairs(WorldMapFrame.dataProviders) do
+      local p = type(dp) == "table" and dp.pin
+      if type(p) == "table" and p.RefreshOverlays and p.GetFrameLevel then explored = p break end
+    end
+  end
+  local n = explored and explored:GetFrameLevel()
+  return math.min((ns.isNum(n) and n > 0 and n or 2002) + 15, 9000)
+end
+local CLICK = { entree = true, quai = true, passage = true }
+local holder
+local pins, shown = {}, {}
+
+local function openDungeon(zid)
+  if not WFOHubFrame then ns:ShowHub("instances") end
+  local h = WFOHubFrame
+  if not h then return end
+  h.instSel, h.instTab, h.instBoss, h.instQuest, h.bossOff, h.lootOff = zid, "boss", false, false, 0, 0
+  if h.scroll and h.scroll.SetVerticalScroll then h.scroll:SetVerticalScroll(0) end
+  ns:ShowHub("instances")
+  if calm() and HideUIPanel and WorldMapFrame and WorldMapFrame:IsShown() then pcall(HideUIPanel, WorldMapFrame) end
+end
+-- Un raid pas encore ouvert : sa date (seulement pour les raids, l'index des instances est long à construire)
+local function notOpen(zid)
+  if not (ns.IsRaidInstance and ns.IsRaidInstance(zid) and ns.InstanceOpen) then return nil end
+  local ok, open, date = pcall(ns.InstanceOpen, ns, zid)
+  return ok and open == false and (date or true) or nil
+end
+
+local function fillTip(tt, e)
+  local d = e.d
+  if e.kind == "entree" then
+    for i = 4, #d do
+      local info, date = ns.INSTANCE_INFO[d[i]], notOpen(d[i])
+      local right = date and ns.Tr(date == true and "pas encore ouvert" or ns.OpenDateText(date))
+        or (info and (info[1] == info[2] and tostring(info[1]) or (info[1] .. " – " .. info[2]))) or ""
+      tt:AddDoubleLine(ns.InstanceName(d[i]), right, 1, 0.82, 0, 0.8, 0.8, 0.85)
+    end
+    ns.TrAdd(tt, "Clic : boss, butin et quêtes", 0.55, 0.55, 0.6)
+  elseif e.kind == "vol" then
+    tt:AddLine(L(d[7], d[8]), 1, 0.82, 0)
+    ns.TrAdd(tt, "Maître de vol", 0.8, 0.8, 0.85)
+    if learned(d) == false then ns.TrAdd(tt, "Pas encore appris", 1, 0.35, 0.3) end
+  elseif e.kind == "quai" then
+    ns.TrAdd(tt, KIND[d[1]], 1, 0.82, 0)
+    for i = 6, #d do
+      local p = D.places[d[i][1]]
+      local when, docked = runText(d[i])
+      if docked then tt:AddDoubleLine(L(p[3], p[4]), when, 1, 1, 1, 0.4, 1, 0.45) else tt:AddDoubleLine(L(p[3], p[4]), when, 1, 1, 1, 0.8, 0.8, 0.85) end
+    end
+    ns.TrAdd(tt, "Clic : la carte d'arrivée", 0.55, 0.55, 0.6)
+  elseif e.kind == "passage" then
+    tt:AddLine(mapName(d[4]) or "?", 1, 0.82, 0)
+    ns.TrAdd(tt, "Passage entre deux zones", 0.8, 0.8, 0.85)
+    ns.TrAdd(tt, "Clic : ouvrir sa carte", 0.55, 0.55, 0.6)
+  elseif e.kind == "livre" then
+    tt:AddLine(L(d[6], d[7]), 1, 0.82, 0)
+    ns.TrAdd(tt, "Livre de bibliothèque", 0.8, 0.8, 0.85)
+    if d[8] ~= "" then tt:AddLine(L(d[8], d[9]), 1, 1, 1, true) end
+    ns.TrAdd(tt, side() == "H" and "À rapporter à Owen Thadd, à Fossoyeuse" or "À rapporter à Garion Wendell, à Hurlevent", 0.55, 0.55, 0.6)
+  elseif e.kind == "ligne" then
+    ns.TrAdd(tt, side() == "H" and "Convergence élémentaire" or "Ligne tellurique", 1, 0.82, 0)
+    ns.TrAdd(tt, "Les Célestins y rechargent leur pouvoir racial.", 0.8, 0.8, 0.85, true)
+  end
+end
+local function tip(pin)
+  GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
+  fillTip(GameTooltip, pin.entry)
+  GameTooltip:Show()
+end
+local function stopTip(pin) if pin.tick then pin.tick:Cancel(); pin.tick = false end end
+local function pinEnter(pin)
+  if not pin.entry then return end
+  tip(pin)
+  stopTip(pin)
+  -- (un quai : le temps avance tant que la souris reste dessus)
+  if pin.entry.kind == "quai" then
+    pin.tick = C_Timer.NewTicker(1, function()
+      if pin.entry and pin:IsVisible() and GameTooltip:IsOwned(pin) then tip(pin) else stopTip(pin) end
+    end)
+  end
+end
+local function pinLeave(pin) stopTip(pin); GameTooltip:Hide() end
+local function pinClick(pin)
+  local e = pin.entry
+  if not e then return end
+  local d = e.d
+  if e.kind == "entree" then
+    if #d == 4 then return openDungeon(d[4]) end
+    local l = {}
+    for i = 4, #d do l[#l + 1] = { d[i], ns.InstanceName(d[i]) } end
+    if ns._OpenChoiceMenu then ns._OpenChoiceMenu(pin, l, openDungeon) end
+  elseif e.kind == "passage" then openMap(d[4])
+  elseif e.kind == "quai" then
+    if #d == 6 then return openMap(D.places[d[6][1]][2]) end
+    local l = {}
+    for i = 6, #d do local p = D.places[d[i][1]]; l[#l + 1] = { p[2], L(p[3], p[4]) } end
+    if ns._OpenChoiceMenu then ns._OpenChoiceMenu(pin, l, openMap) end
+  end
+end
+-- Clic droit (dézoomer) rendu à la carte. Réglage interdit en combat : il attend alors la fin du combat.
+local function passRight()
+  for _, p in ipairs(pins) do
+    if not p.passes and p.SetPassThroughButtons then p.passes = pcall(p.SetPassThroughButtons, p, "RightButton") end
+  end
+end
+local function newPin()
+  local p = CreateFrame("Button", nil, holder)
+  p.entry, p.passes, p.tick = false, false, false
+  p.tex = p:CreateTexture(nil, "ARTWORK"); p.tex:SetAllPoints()
+  p.hl = p:CreateTexture(nil, "HIGHLIGHT"); p.hl:SetAllPoints(); p.hl:SetBlendMode("ADD"); p.hl:SetAlpha(0.35)
+  p:RegisterForClicks("LeftButtonUp")
+  p:SetScript("OnEnter", pinEnter); p:SetScript("OnLeave", pinLeave); p:SetScript("OnClick", pinClick)
+  pins[#pins + 1] = p
+  ns.ConfortCalm("lieuxClics", passRight)
+  return p
+end
+local function icon(tex, e)
+  local atlas = e.atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(e.atlas) and e.atlas
+  if atlas then tex:SetAtlas(atlas) else tex:SetTexture(MEDIA .. "lieu_" .. e.tex); tex:SetTexCoord(0, 1, 0, 1) end
+  local c = not atlas and e.color
+  if c then tex:SetVertexColor(c[1], c[2], c[3]) else tex:SetVertexColor(1, 1, 1) end
+end
+
+local GOLD, BLUE, RED, GREEN, PALE, VIOLET = { 1, 0.85, 0.4 }, { 0.62, 0.85, 1 }, { 1, 0.36, 0.3 }, { 0.6, 1, 0.62 }, { 0.85, 0.86, 0.9 }, { 0.82, 0.68, 1 }
+-- Repères d'une carte, les plus importants d'abord : { kind, x, y (0 à 1), d = ligne de LieuxData, taille, dessin }
+local function entries(map)
+  local out, info = {}, mapInfo(map)
+  local function add(kind, x, y, d, size, tex, color, atlas) out[#out + 1] = { kind = kind, x = x / 100, y = y / 100, d = d, size = size, tex = tex, color = color, atlas = atlas } end
+  local function on(k) return ns:ConfortOn(k) end
+  if info and info.mapType == 2 then -- un continent
+    if on("lmFlightCont") and ns.GuildMapProject then
+      for _, v in ipairs(D.vols) do
+        local x, y
+        if masterForMe(v) then x, y = ns:GuildMapProject(v[2], v[3] / 100, v[4] / 100, map) end
+        if x and x > 0 and x < 1 and y > 0 and y < 1 then add("vol", x * 100, y * 100, v, 13, "vol", learned(v) == false and RED or BLUE) end
+      end
+    end
+    return out, true
+  end
+  if on("lmDungeons") then
+    for _, d in ipairs(D.entrees) do
+      if d[1] == map then
+        local dungeon, closed = false, true
+        for i = 4, #d do
+          if not ns.IsRaidInstance(d[i]) then dungeon, closed = true, false elseif not notOpen(d[i]) then closed = false end
+        end
+        add("entree", d[2], d[3], d, 24, "porte", GOLD, dungeon and "dungeon" or "raid")
+        out[#out].alpha = closed and 0.55 or 1
+      end
+    end
+  end
+  if on("lmTransport") then
+    for _, d in ipairs(D.quais) do
+      if d[2] == map and forMe(d[5]) then add("quai", d[3], d[4], d, 20, d[1], GOLD) end
+    end
+  end
+  if on("lmFlight") then
+    for _, v in ipairs(D.vols) do
+      if v[2] == map and masterForMe(v) then add("vol", v[3], v[4], v, 18, "vol", learned(v) == false and RED or BLUE) end
+    end
+  end
+  if on("mapBooks") then
+    for _, b in ipairs(D.livres) do
+      if b[3] == map and missing(b) then add("livre", b[4], b[5], b, 18, "livre", GREEN) end
+    end
+  end
+  if on("lmTransitions") then
+    for _, d in ipairs(D.passages) do
+      if d[1] == map and mapName(d[4]) then add("passage", d[2], d[3], d, 16, "passage", PALE) end
+    end
+  end
+  if on("lmSkyborne") then
+    for _, d in ipairs(D.celestins[side()]) do
+      if d[1] == map then add("ligne", d[2], d[3], d, 15, "ligne", VIOLET) end
+    end
+  end
+  return out, false
+end
+
+-- Place les repères affichés : taille constante à l'écran, quel que soit le zoom ; deux repères au même endroit
+-- (l'entrée d'un donjon et un livre) se décalent
+local function place()
+  if #shown == 0 then return end
+  local canvas = WorldMapFrame.ScrollContainer.Child
+  local w, h = canvas:GetWidth(), canvas:GetHeight()
+  local zoom = WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale()
+  if not (ns.isNum(zoom) and zoom > 0) then zoom = 1 end
+  for i, e in ipairs(shown) do
+    local x, y = e.x * w * zoom, e.y * h * zoom
+    if not e.free then
+      for _ = 1, 4 do
+        local hit
+        for j = 1, i - 1 do
+          local o = shown[j]
+          if math.abs(o.px - x) < 13 and math.abs(o.py - y) < 13 then hit = o break end
+        end
+        if not hit then break end
+        x = hit.px + (hit.size + e.size) / 2
+      end
+    end
+    e.px, e.py = x, y
+    local p = pins[i]
+    p:SetScale(1 / zoom)
+    p:ClearAllPoints(); p:SetPoint("CENTER", holder, "TOPLEFT", x, -y)
+  end
+end
+
+function draw()
+  for i = 1, #shown do local p = pins[i]; stopTip(p); p.entry = false; p:Hide() end
+  shown = {}
+  if not (WorldMapFrame and WorldMapFrame:IsShown() and ns:ConfortOn("mapLandmarks")) then return end
+  local canvas = WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child
+  local map = WorldMapFrame:GetMapID()
+  local w = canvas and canvas:GetWidth()
+  if not (ns.isNum(map) and ns.isNum(w) and w > 0) then return end
+  if not holder then
+    holder = CreateFrame("Frame", nil, canvas)
+    holder:SetAllPoints(canvas)
+  end
+  local list, continent = entries(map)
+  local level = pinLevel()
+  shown = list
+  for i, e in ipairs(list) do
+    local p = pins[i] or newPin()
+    e.free = continent
+    p.entry = e
+    p:SetSize(e.size, e.size); p:SetAlpha(e.alpha or 1)
+    p:SetFrameLevel(level + (e.kind == "entree" and 1 or 0))
+    icon(p.tex, e); icon(p.hl, e)
+    -- Un repère qui ne fait qu'informer laisse tous les clics à la carte
+    p:SetMouseClickEnabled(CLICK[e.kind] and true or false); p:SetMouseMotionEnabled(true)
+    p:Show()
+  end
+  place()
+end
+
+---------------------------------------------------------------------------
+-- Bouton FORGEVER sur la carte : un menu avec les options d'affichage de la famille « Carte du monde »
+---------------------------------------------------------------------------
+local CHECK = "  |TInterface\\AddOns\\FORGEVER\\Media\\mark_check:12:12|t"
+local button
+local function menuRows()
+  local out = {}
+  for _, g in ipairs(ns.CONFORT_ROWS) do
+    if g.cat == "carte" then
+      for _, r in ipairs(g.rows) do
+        if r.key and not r.kind and r.key ~= "mapButton" and r.menu ~= false and not (r.hide and r.hide()) and (not r.parent or ns:ConfortOn(r.parent)) then
+          out[#out + 1] = r
+        end
+      end
+    end
+  end
+  return out
+end
+local function openMenu()
+  if not ns._OpenChoiceMenu then return end
+  local l = {}
+  for _, r in ipairs(menuRows()) do
+    local on = ns:Confort(r.key)
+    l[#l + 1] = { r.key, (r.parent and "    " or "") .. (on and (r.label .. CHECK) or ("|cff8a8d95" .. r.label .. "|r")) }
+  end
+  l[#l + 1] = { "", "|cffffd100Toutes les options…|r" }
+  ns._OpenChoiceMenu(button, l, function(key)
+    if key == "" then
+      ns:ShowHub("confort")
+      if calm() and HideUIPanel then pcall(HideUIPanel, WorldMapFrame) end
+      return
+    end
+    ns:SetConfort(key, not ns:Confort(key))
+    openMenu() -- (reste ouvert : on règle souvent plusieurs repères d'affilée)
+  end)
+end
+-- Sous le menu des étages ou le petit bouton d'un autre addon, s'il y en a un dans ce coin
+local function placeButton()
+  if not (button and button:IsShown()) then return end
+  local box = WorldMapFrame.ScrollContainer
+  local left, top = box:GetLeft(), box:GetTop()
+  local y = 8
+  if ns.isNum(left) and ns.isNum(top) then
+    local near = {}
+    for _, parent in ipairs({ WorldMapFrame, box }) do
+      for _, f in ipairs({ parent:GetChildren() }) do
+        if f ~= button and not (f.IsForbidden and f:IsForbidden()) and f:IsShown() then
+          local l, t, w, h = f:GetLeft(), f:GetTop(), f:GetWidth(), f:GetHeight()
+          if ns.isNum(l) and ns.isNum(t) and ns.isNum(w) and ns.isNum(h) and h > 8 and h <= 44 and w <= 260 and l - left > -20 and l - left < 36 and top - t > -20 then
+            near[#near + 1] = { top - t, h }
+          end
+        end
+      end
+    end
+    table.sort(near, function(a, b) return a[1] < b[1] end)
+    for _, n in ipairs(near) do if n[1] < y + 28 and n[1] + n[2] > y then y = n[1] + n[2] + 4 end end
+  end
+  button:ClearAllPoints(); button:SetPoint("TOPLEFT", box, "TOPLEFT", 8, -y)
+end
+local function setupButton()
+  local want = ns:ConfortOn("mapButton")
+  if not (WorldMapFrame and WorldMapFrame.ScrollContainer) then return end
+  if not button then
+    if not (want and WorldMapFrame:IsShown()) then return end
+    button = CreateFrame("Button", "WFOMapButton", WorldMapFrame.ScrollContainer)
+    button:SetSize(26, 26); button:SetFrameStrata("HIGH"); button:SetFrameLevel(510) -- (comme les boutons du jeu sur la carte)
+    button.tex = button:CreateTexture(nil, "ARTWORK"); button.tex:SetAllPoints(); button.tex:SetTexture(MEDIA .. "logo")
+    button.hl = button:CreateTexture(nil, "HIGHLIGHT"); button.hl:SetAllPoints(); button.hl:SetTexture(MEDIA .. "logo"); button.hl:SetBlendMode("ADD"); button.hl:SetAlpha(0.35)
+    button:SetScript("OnClick", openMenu)
+    button:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:AddLine("FORGEVER", 1, 0.82, 0)
+      ns.TrAdd(GameTooltip, "Clic : choisir les repères de la carte", 0.8, 0.8, 0.85)
+      GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  button:SetShown(want)
+  placeButton()
+  -- (les autres addons posent parfois leur bouton un instant après l'ouverture)
+  if want then C_Timer.After(0.2, placeButton) end
+end
+
+local hooked = false
+local function hookMap()
+  if hooked or not (WorldMapFrame and WorldMapFrame.ScrollContainer) then return end
+  hooked = true
+  WorldMapFrame:HookScript("OnShow", function() draw(); setupButton() end)
+  WorldMapFrame:HookScript("OnHide", function() if button and button:IsShown() and ns._CloseChoiceMenu then ns._CloseChoiceMenu() end end)
+  hooksecurefunc(WorldMapFrame, "OnMapChanged", function() draw() end)
+  hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() place() end)
+end
+ns.ConfortWhen({ "mapLandmarks", "lmDungeons", "lmFlight", "lmFlightCont", "lmTransport", "lmTransitions", "mapBooks", "lmSkyborne" }, function(on)
+  if on then hookMap() end
+  draw()
+end)
+ns.ConfortWhen("mapButton", function(on) if on then hookMap() end; setupButton() end)
+ns.ConfortEvent({ "mapLandmarks", "mapButton" }, "ADDON_LOADED", function(_, name) if name == "Blizzard_WorldMap" then hookMap() end end)
+
+---------------------------------------------------------------------------
+-- Temps de vol. Durée d'un trajet : la moyenne de tes propres vols, sinon la longueur du chemin à la vitesse des montures
+-- volantes (30 mètres par seconde, plus le décollage), corrigée par l'écart constaté sur tes vols précédents.
+---------------------------------------------------------------------------
+local SPEED, EXTRA = 30, 3
+local trip, flightWin, flightTick = nil, nil, nil
+local function flightDB()
+  local db = ns.db
+  if type(db.confortVols) ~= "table" then db.confortVols = { t = {}, k = 1 } end
+  return db.confortVols
+end
+local function legLength(a, b) -- entre deux cases voisines de la carte des vols
+  local path = D.chemins[taxi.node[a] or 0]
+  local len = path and path[taxi.node[b] or 0]
+  if len then return len end
+  local p, q = taxi.pos[a], taxi.pos[b]
+  if not (type(p) == "table" and type(q) == "table" and ns.isNum(p.x) and ns.isNum(q.x) and ns.isNum(p.y) and ns.isNum(q.y)) then return nil end
+  local w, h = mapSize(taxi.map)
+  return 1.25 * math.sqrt(((p.x - q.x) * w) ^ 2 + ((p.y - q.y) * h) ^ 2) -- (un vol n'est jamais tout droit)
+end
+-- Trajet vers une case : { key, name, secs, measured, base (calcul sans correction) }, ou rien si on ne sait pas
+local function flightTo(slot)
+  if not (ns.isNum(slot) and taxi.here and taxi.node[slot]) or slot == taxi.here then return nil end
+  if taxi.memo[slot] then return taxi.memo[slot] end
+  local db = flightDB()
+  local r = { key = taxi.node[taxi.here] .. ">" .. taxi.node[slot], name = taxi.name[slot] }
+  local ok, n = pcall(GetNumRoutes or function() end, slot)
+  n = ok and ns.isNum(n) and n or 0
+  local sum = EXTRA
+  if n > 0 and TaxiGetNodeSlot then
+    for i = 1, n do
+      local ok2, a = pcall(TaxiGetNodeSlot, slot, i, true)
+      local ok3, b = pcall(TaxiGetNodeSlot, slot, i, false)
+      local len = ok2 and ok3 and legLength(a, b)
+      if not len then sum = nil break end
+      sum = sum + len / SPEED
+    end
+  else
+    local len = legLength(taxi.here, slot)
+    sum = len and sum + len / SPEED
+  end
+  r.base = sum
+  r.measured = ns.isNum(db.t[r.key])
+  r.secs = r.measured and db.t[r.key] or (sum and sum * db.k)
+  taxi.memo[slot] = r
+  return r
+end
+local function flightTip(slot)
+  if not ns:ConfortOn("flightTimes") then return end
+  local r = flightTo(slot)
+  if not (r and r.secs) then return end
+  GameTooltip:AddLine(ns.Tr("Temps de vol :") .. " " .. (r.measured and "" or (ns.Tr("environ") .. " ")) .. clock(r.secs), 0.6, 0.85, 1)
+  GameTooltip:Show()
+end
+
+local function endTrip(keep)
+  if flightTick then flightTick:Cancel(); flightTick = nil end
+  if flightWin then flightWin:Hide() end
+  local r = trip
+  trip = nil
+  if not (keep and r and r.t0) or r.cut then return end
+  local took, db = now() - r.t0, flightDB()
+  if took < 5 then return end
+  -- Un vol interrompu ou une durée invraisemblable ne compte pas
+  local ratio = r.base and took / r.base
+  if ratio and (ratio < 0.6 or ratio > 1.6) then return end
+  db.t[r.key] = math.floor((db.t[r.key] and (db.t[r.key] + took) / 2 or took) * 10 + 0.5) / 10
+  if ratio then db.k = math.floor((0.8 * db.k + 0.2 * ratio) * 1000 + 0.5) / 1000 end
+end
+local function flightStep()
+  if not trip then return endTrip(false) end
+  if not onTaxi() then return endTrip(true) end
+  local secs = trip.secs
+  if not secs then return end
+  local left = secs - (now() - trip.t0)
+  if not flightWin then
+    flightWin = window("vol", 250, 42, -120)
+    local b = CreateFrame("StatusBar", nil, flightWin)
+    b:SetPoint("BOTTOMLEFT", 10, 8); b:SetPoint("BOTTOMRIGHT", -10, 8); b:SetHeight(5)
+    b:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8"); b:SetMinMaxValues(0, 1)
+    b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); b.bg:SetColorTexture(1, 1, 1, 0.08)
+    flightWin.bar = b
+  end
+  local a = accent()
+  flightWin:Paint()
+  if trip.name then raw(flightWin.title, trip.name) else flightWin.title:SetText("En vol") end
+  flightWin.right:SetText(left > 0 and ((trip.measured and "" or "~ ") .. clock(left)) or "bientôt")
+  flightWin.bar:SetStatusBarColor(a[1], a[2], a[3]); flightWin.bar:SetValue(math.max(0, math.min(1, 1 - left / secs)))
+  flightWin:Show()
+end
+-- Le vol commence quand le jeu prend les commandes ; on vérifie un instant plus tard que c'est bien un vol
+local function takeOff()
+  if not trip or trip.t0 then return end
+  if now() - trip.asked > 10 then trip = nil return end
+  local t0, r = now(), trip
+  C_Timer.After(0.5, function()
+    if trip ~= r or r.t0 or not onTaxi() then return end
+    r.t0 = t0
+    flightStep()
+    if trip and not flightTick then flightTick = C_Timer.NewTicker(0.5, flightStep) end
+  end)
+end
+ns.ConfortEvent("flightTimes", { "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "PLAYER_ENTERING_WORLD" }, function(event)
+  if event == "PLAYER_CONTROL_LOST" then takeOff()
+  elseif trip and trip.t0 and not onTaxi() then endTrip(event == "PLAYER_CONTROL_GAINED") end
+end)
+
+local taxiHooked, pinHooked = false, false
+local function hookFlightMap()
+  local m = FlightMap_FlightPointPinMixin
+  if pinHooked or type(m) ~= "table" or not m.OnMouseEnter then return end
+  pinHooked = true
+  hooksecurefunc(m, "OnMouseEnter", function(pin) local n = type(pin.taxiNodeData) == "table" and pin.taxiNodeData; if n then flightTip(n.slotIndex) end end)
+end
+ns.ConfortWhen("flightTimes", function(on)
+  if not on then trip = nil; return endTrip(false) end
+  if not taxiHooked then
+    taxiHooked = true
+    if TakeTaxiNode then
+      hooksecurefunc("TakeTaxiNode", function(slot)
+        local r = ns:ConfortOn("flightTimes") and flightTo(slot)
+        trip = r and { key = r.key, name = r.name, secs = r.secs, measured = r.measured, base = r.base, asked = now() } or nil
+      end)
+    end
+    -- Arrêt demandé en route : ce vol-là ne sert pas de mesure
+    if TaxiRequestEarlyLanding then hooksecurefunc("TaxiRequestEarlyLanding", function() if trip then trip.cut = true end end) end
+    if TaxiNodeOnButtonEnter then hooksecurefunc("TaxiNodeOnButtonEnter", function(b) if b and b.GetID then flightTip(b:GetID()) end end) end
+  end
+  hookFlightMap()
+end)
+ns.ConfortEvent("flightTimes", "ADDON_LOADED", function(_, name) if name == "Blizzard_FlightMap" then hookFlightMap() end end)
+
+---------------------------------------------------------------------------
+-- Tout près : quai où tu attends, livre de bibliothèque. Une vérification par seconde, seulement dans une zone qui a
+-- un quai ou un livre qui te manque.
+---------------------------------------------------------------------------
+local DOCK_IN, DOCK_OUT, BOOK_IN, BOOK_OUT = 100, 130, 120, 250 -- mètres
+local near = { docks = {}, books = {} }
+local dock, dockClosed, dockWin, bookWin, nearTick
+local told = {} -- livres déjà signalés depuis que tu es dans le coin
+
+local function showDock(d)
+  dock = d
+  if not d then if dockWin then dockWin:Hide() end return end
+  if not dockWin then
+    dockWin = window("quai", 270, 60, -170, function() dockClosed = dock; dockWin:Hide() end)
+    dockWin.rows = {}
+  end
+  dockWin:Paint()
+  dockWin.title:SetText(KIND[d[1]]); dockWin.right:SetText("")
+  local s = skin()
+  for i = 6, math.max(#d, 5 + #dockWin.rows) do
+    local k = i - 5
+    local r = dockWin.rows[k]
+    if not r then
+      r = { name = fs(dockWin, "regular", 12), time = fs(dockWin, "medium", 12) }
+      r.name:SetPoint("TOPLEFT", 10, -14 - k * 17); r.time:SetPoint("TOPRIGHT", -10, -14 - k * 17); r.time:SetJustifyH("RIGHT")
+      r.name:SetPoint("TOPRIGHT", r.time, "TOPLEFT", -8, 0)
+      dockWin.rows[k] = r
+    end
+    if d[i] then
+      local p = D.places[d[i][1]]
+      local when, docked = runText(d[i])
+      raw(r.name, L(p[3], p[4])); r.time:SetText(when)
+      r.name:SetTextColor(s.text[1], s.text[2], s.text[3])
+      if docked then r.time:SetTextColor(0.4, 1, 0.45) else r.time:SetTextColor(s.muted[1], s.muted[2], s.muted[3]) end
+    else r.name:SetText(""); r.time:SetText("") end
+  end
+  dockWin:SetHeight(36 + (#d - 5) * 17)
+  dockWin:Show()
+end
+
+local function hideBook() if bookWin then bookWin.book = false; bookWin:Hide() end end
+local function textButton(parent, label, onClick)
+  local b = CreateFrame("Button", nil, parent)
+  b.t = fs(b, "medium", 11); b.t:SetPoint("LEFT"); b.t:SetText(label)
+  local w = b.t:GetStringWidth()
+  b:SetSize((ns.isNum(w) and w or 90) + 4, 18)
+  local function color(hover) local a, s = accent(), skin(); local c = hover and a or s.muted; b.t:SetTextColor(c[1], c[2], c[3]) end
+  color(false)
+  b:SetScript("OnEnter", function() color(true) end); b:SetScript("OnLeave", function() color(false) end)
+  b:SetScript("OnClick", onClick)
+  return b
+end
+local function showBook(b)
+  if not bookWin then
+    bookWin = window("livre", 300, 82, -220, hideBook)
+    bookWin.name = fs(bookWin, "medium", 12); bookWin.name:SetPoint("TOPLEFT", 10, -28); bookWin.name:SetPoint("TOPRIGHT", -10, -28)
+    bookWin.where = fs(bookWin, "regular", 11); bookWin.where:SetPoint("TOPLEFT", 10, -44); bookWin.where:SetPoint("TOPRIGHT", -10, -44)
+    bookWin.map = textButton(bookWin, "Voir sur la carte", function()
+      local k = bookWin.book
+      if not k then return end
+      if C_Map and C_Map.SetUserWaypoint and UiMapPoint then
+        pcall(function()
+          C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(k[3], k[4] / 100, k[5] / 100))
+          if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then C_SuperTrack.SetSuperTrackedUserWaypoint(true) end
+        end)
+      end
+      openMap(k[3])
+    end)
+    bookWin.map:SetPoint("BOTTOMLEFT", 10, 6)
+    bookWin.later = textButton(bookWin, "Pas d'alerte pendant 30 minutes", function() ns.ConfortChar().livrePause = time() + 1800; hideBook() end)
+    bookWin.later:SetPoint("BOTTOMRIGHT", -8, 6)
+  end
+  local s = skin()
+  bookWin.book = b
+  bookWin:Paint()
+  bookWin.title:SetText("Livre de bibliothèque tout près"); bookWin.right:SetText("")
+  raw(bookWin.name, L(b[6], b[7])); bookWin.name:SetTextColor(s.text[1], s.text[2], s.text[3])
+  raw(bookWin.where, L(b[8], b[9])); bookWin.where:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
+  bookWin:Show()
+  C_Timer.After(20, function() if bookWin.book == b then hideBook() end end)
+end
+
+local function nearStep()
+  local x, y = myXY(near.map)
+  if not x then showDock(nil); return end
+  local function dist(px, py) return math.sqrt(((px - x) / 100 * near.w) ^ 2 + ((py - y) / 100 * near.h) ^ 2) end
+  -- Quai : le plus proche ; fermé à la main, il revient quand tu es reparti
+  local best, far
+  for _, d in ipairs(near.docks) do
+    local m = dist(d[3], d[4])
+    if m <= (d == dock and DOCK_OUT or DOCK_IN) and (not far or m < far) then best, far = d, m end
+    if d == dockClosed and m > DOCK_OUT then dockClosed = nil end
+  end
+  if onTaxi() then best = nil end
+  showDock(best ~= dockClosed and best or nil)
+  -- Livres
+  local flying = ns:ConfortOn("bookAlertNoFly") and (onTaxi() or (IsFlying and IsFlying() and true or false))
+  local pause = ns.ConfortChar().livrePause
+  local quiet = flying or (ns.isNum(pause) and time() < pause)
+  for _, b in ipairs(near.books) do
+    local m = dist(b[4], b[5])
+    if m > BOOK_OUT then told[b[1]] = nil
+    elseif m <= BOOK_IN and not told[b[1]] and not quiet then
+      told[b[1]] = true
+      if missing(b) then showBook(b) end
+    end
+  end
+  if bookWin and bookWin.book and not missing(bookWin.book) then hideBook() end -- (ramassé)
+end
+local function nearSetup()
+  local map = not inInstance() and myMap() or nil
+  near = { map = map, docks = {}, books = {} }
+  if map and ns:ConfortOn("dockTimer") then
+    -- (le tram part toutes les deux minutes, sous les yeux de tous : pas de fenêtre pour lui)
+    for _, d in ipairs(D.quais) do if d[2] == map and d[1] ~= "tram" and forMe(d[5]) then near.docks[#near.docks + 1] = d end end
+  end
+  if map and ns:ConfortOn("bookAlert") and not ofaBooks() then
+    for _, b in ipairs(D.livres) do if b[3] == map and missing(b) then near.books[#near.books + 1] = b end end
+  end
+  if #near.docks == 0 then showDock(nil); dockClosed = nil end
+  if #near.books == 0 then hideBook() end
+  if #near.docks + #near.books > 0 then
+    near.w, near.h = mapSize(map)
+    if not nearTick then nearTick = C_Timer.NewTicker(1, nearStep) end
+  elseif nearTick then nearTick:Cancel(); nearTick = nil end
+end
+local nearSoon = false
+ns.ConfortEvent({ "dockTimer", "bookAlert" }, { "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "QUEST_TURNED_IN" }, function()
+  if nearSoon then return end
+  nearSoon = true
+  C_Timer.After(2, function() nearSoon = false; nearSetup() end)
+end)
+ns.ConfortWhen({ "dockTimer", "bookAlert" }, function() nearSetup() end)
+
+-- (tests)
+ns._Lieux = { nextRun = nextRun, learned = learned, readTaxi = readTaxi, flightTo = flightTo, remind = remind, openMenu = openMenu, menuRows = menuRows,
+  tip = fillTip, shown = function() return shown end, pins = pins, nearSetup = nearSetup, nearStep = nearStep,
+  trip = function() return trip end, windows = function() return { vol = flightWin, quai = dockWin, livre = bookWin, bouton = button, tick = nearTick } end }

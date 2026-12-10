@@ -56,6 +56,8 @@ Pvp.lua
 Options.lua
 Confort.lua
 ConfortBase.lua
+LieuxData.lua
+ConfortLieux.lua
 Usage.lua
 UpdateNotes.lua
 WhatsNew.lua
