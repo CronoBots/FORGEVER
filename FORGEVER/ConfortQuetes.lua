@@ -117,6 +117,7 @@ local function nameIn(list, key)
   if v == nil then v = list:match("\n" .. key .. "=([^\n]*)") or false; memo[key] = v end
   return v or nil
 end
+function ns.KnownQuestName(id) return nameIn(ns.CONFORT_QUEST_NAMES_FR, tonumber(id) or 0) end
 local function questName(id)
   local t = log.on[id]
   if type(t) == "string" and t ~= "" and ns.LANG ~= "en" then return t end
@@ -874,7 +875,7 @@ local function dungeonHere()
   if not inside or (kind ~= nil and kind ~= "party") then return nil end
   local zone, name = str(GetRealZoneText and GetRealZoneText()), str((ask(GetInstanceInfo)))
   for id, info in pairs(ns.INSTANCE_INFO or {}) do
-    local zn = (ns.INST_QUESTS or {})[id] and ((ns.ZoneName and str(ns.ZoneName(id))) or str(info[4]))
+    local zn = (ns.INST_QUESTS or {})[id] and ((ns.RawZoneName and str(ns.RawZoneName(id))) or str(info[4]))
     if zn and zn ~= "" and (zn == zone or zn == name or info[4] == name or (name and name:find(zn, 1, true) == 1)) then return id end
   end
 end

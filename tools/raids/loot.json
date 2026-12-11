@@ -1,0 +1,1278 @@
+{
+ "_": [
+  "Butin des raids ouverts le 10/12/2026 (Sommet d'Hyjal 16597, Profondeurs des Saisons 16871, Repaire d'Onyxia 2159), absent de la base de WoWSims.",
+  "Boss et nombre de fois : infobulles de Wowhead Forever (https://nether.wowhead.com/forever/tooltip/item/<id>, « Dropped by » et « Drop Chance »), relevé du 11/12/2026 ;",
+  "kills : nombre de victoires déduit de ces pourcentages (toutes les chances d'un boss sont des multiples de 1 / kills).",
+  "Objets que Wowhead ne situe pas encore (count vide) : liste de Method (https://www.method.gg/wow-forever/all-wow-forever-phase-1-raid-loot-hyjal-summit-the-barrow-deeps-and-onyxias-lair) ;",
+  "les deux listes concordent sur 206 objets sur 207. Numéros des boss : BigWigs_Forever (github.com/BigWigsMods/BigWigs_Forever), noms relus sur Wowhead.",
+  "tokens : pièce de l'ensemble de palier 1 -> jeton à échanger (https://www.method.gg/wow-forever/all-wow-forever-tier-one-raid-sets-sources-and-quests). Gants et jambières : boss encore inconnu."
+ ],
+ "bosses": [
+  {
+   "zone": 16597,
+   "npc": 249790,
+   "name": "Bandalar, Summit Guardian",
+   "kills": 172,
+   "items": {
+    "18202": {
+     "name": "Eskhandar's Left Claw",
+     "count": null
+    },
+    "278202": {
+     "name": "Dreampiercer",
+     "count": 18
+    },
+    "278203": {
+     "name": "Moonwoven Leggings",
+     "count": 15
+    },
+    "278204": {
+     "name": "Wildkeeper's Cord",
+     "count": 18
+    },
+    "278205": {
+     "name": "Longwatch Handguards",
+     "count": 10
+    },
+    "278206": {
+     "name": "Dreamcaller's Visage",
+     "count": 21
+    },
+    "278207": {
+     "name": "Ironoak Breastplate",
+     "count": 26
+    },
+    "278208": {
+     "name": "Seed of Eternity",
+     "count": 31
+    },
+    "278209": {
+     "name": "Bandalar's Grasp",
+     "count": 14
+    },
+    "278210": {
+     "name": "Moonwake Bands",
+     "count": 20
+    },
+    "278211": {
+     "name": "Grovewalker Treads",
+     "count": 12
+    },
+    "278212": {
+     "name": "Mantle of the Greatstag",
+     "count": 12
+    },
+    "278213": {
+     "name": "Stormroot Bindings",
+     "count": 21
+    },
+    "278214": {
+     "name": "Rootbreaker Boots",
+     "count": 27
+    },
+    "278215": {
+     "name": "Drape of the Black Thorn",
+     "count": 22
+    },
+    "278496": {
+     "name": "Starbreaker Gauntlets",
+     "count": 4
+    },
+    "278509": {
+     "name": "Vest of the Lightless Sky",
+     "count": 21
+    },
+    "278513": {
+     "name": "Belt of Fallen Kingdoms",
+     "count": 19
+    },
+    "278519": {
+     "name": "Votive Ring",
+     "count": 19
+    }
+   }
+  },
+  {
+   "zone": 16597,
+   "npc": 250070,
+   "name": "Old Gloomlurker",
+   "kills": 92,
+   "items": {
+    "278226": {
+     "name": "Wand of Forgotten Wails",
+     "count": 5
+    },
+    "278227": {
+     "name": "Dreadmire Hatchet",
+     "count": 11
+    },
+    "278413": {
+     "name": "Mirewoven Mitts",
+     "count": 8
+    },
+    "278414": {
+     "name": "Miststalker Leggings",
+     "count": 7
+    },
+    "278416": {
+     "name": "Belt of Faded Steps",
+     "count": 9
+    },
+    "278417": {
+     "name": "Helm of the Murkwatch",
+     "count": 9
+    },
+    "278418": {
+     "name": "Suffocating Gauntlets",
+     "count": 15
+    },
+    "278419": {
+     "name": "Old Gloomlurker Eye",
+     "count": 13
+    },
+    "278420": {
+     "name": "Robe of Unseen Whispers",
+     "count": 11
+    },
+    "278421": {
+     "name": "Spaulders of Lost Paths",
+     "count": 9
+    },
+    "278422": {
+     "name": "Gloomhide Chestguard",
+     "count": 3
+    },
+    "278424": {
+     "name": "Girdle of the Drowned",
+     "count": 9
+    },
+    "278425": {
+     "name": "Patient Terror Pauldrons",
+     "count": 16
+    },
+    "278426": {
+     "name": "Gloomrunner's Ring",
+     "count": 14
+    },
+    "278503": {
+     "name": "Boots of Hidden Tracks",
+     "count": 2
+    },
+    "278508": {
+     "name": "Last Seer's Handwraps",
+     "count": 10
+    },
+    "278510": {
+     "name": "Thunderwake Handguards",
+     "count": 13
+    },
+    "278514": {
+     "name": "Shroud of Bygone Thrones",
+     "count": 16
+    }
+   }
+  },
+  {
+   "zone": 16597,
+   "npc": 250081,
+   "name": "Time-Lost Battalion",
+   "kills": 13,
+   "items": {
+    "278218": {
+     "name": "Rumination",
+     "count": 1
+    },
+    "278254": {
+     "name": "Footwraps of the Fallen Watch",
+     "count": null
+    },
+    "278255": {
+     "name": "Echoesworn Brigandine",
+     "count": null
+    },
+    "278256": {
+     "name": "Belt of Endless Marches",
+     "count": 2
+    },
+    "278257": {
+     "name": "Spiritbound Wristguards",
+     "count": 1
+    },
+    "278258": {
+     "name": "Greathelm of the Colossus",
+     "count": null
+    },
+    "278259": {
+     "name": "Phantom Commander Cloak",
+     "count": 1
+    },
+    "278260": {
+     "name": "Wraithfang Knives",
+     "count": 1
+    },
+    "278263": {
+     "name": "Spritewing Mantle",
+     "count": null
+    },
+    "278264": {
+     "name": "Vaelorian's Clutches",
+     "count": 2
+    },
+    "278266": {
+     "name": "Legionstriders",
+     "count": null
+    },
+    "278267": {
+     "name": "Legguards of the Last Stand",
+     "count": 3
+    },
+    "278268": {
+     "name": "Girdle of Living Granite",
+     "count": null
+    },
+    "278269": {
+     "name": "Basaltus' Seal",
+     "count": 3
+    },
+    "278520": {
+     "name": "Moonscribe Trousers",
+     "count": null
+    },
+    "278526": {
+     "name": "Pauldrons of Zin-Azshari",
+     "count": 2
+    },
+    "278539": {
+     "name": "Astral Veil",
+     "count": 1
+    },
+    "279489": {
+     "name": "Starcaller Cord",
+     "count": 1
+    }
+   }
+  },
+  {
+   "zone": 16597,
+   "npc": 257638,
+   "name": "Sylvestris Dusksong",
+   "kills": 9,
+   "items": {
+    "18203": {
+     "name": "Eskhandar's Right Claw",
+     "count": null
+    },
+    "278219": {
+     "name": "Featherstorm Longbow",
+     "count": null
+    },
+    "278220": {
+     "name": "Stormwraith's Talon",
+     "count": 1
+    },
+    "278272": {
+     "name": "Belt of Restorative Gales",
+     "count": 1
+    },
+    "278273": {
+     "name": "Roostkeeper's Visage",
+     "count": 1
+    },
+    "278274": {
+     "name": "Summitrider Footpads",
+     "count": null
+    },
+    "278275": {
+     "name": "Cuirass of the Broken Oath",
+     "count": 2
+    },
+    "278277": {
+     "name": "Huntmaster's Gauntlets",
+     "count": 1
+    },
+    "278278": {
+     "name": "Libram of the Wild Sky",
+     "count": 2
+    },
+    "278280": {
+     "name": "Tempestwing Circlet",
+     "count": 3
+    },
+    "278294": {
+     "name": "Dusksong Dungarees",
+     "count": 1
+    },
+    "278295": {
+     "name": "Girdle of Soothing Winds",
+     "count": 1
+    },
+    "278296": {
+     "name": "Aerieguard Breastplate",
+     "count": 1
+    },
+    "278297": {
+     "name": "Thundercrest Pauldrons",
+     "count": null
+    },
+    "278546": {
+     "name": "Shockseed Amulet",
+     "count": 2
+    },
+    "278547": {
+     "name": "Nighthunt Signet",
+     "count": 1
+    }
+   }
+  },
+  {
+   "zone": 16597,
+   "npc": 249787,
+   "name": "Anara Chillwind",
+   "kills": 7,
+   "items": {
+    "278221": {
+     "name": "Eventide Blade",
+     "count": 1
+    },
+    "278299": {
+     "name": "Robe of Veiled Stars",
+     "count": null
+    },
+    "278300": {
+     "name": "Astral Bindings",
+     "count": 2
+    },
+    "278301": {
+     "name": "Phasewalkers",
+     "count": 1
+    },
+    "278302": {
+     "name": "Crown of the Crescent Hunt",
+     "count": 1
+    },
+    "278303": {
+     "name": "Shattering Star Girdle",
+     "count": 1
+    },
+    "278304": {
+     "name": "Prism of Duality",
+     "count": 1
+    },
+    "278305": {
+     "name": "Wand of Pale Light",
+     "count": 2
+    },
+    "278306": {
+     "name": "Moonstep Slippers",
+     "count": 1
+    },
+    "278307": {
+     "name": "Starshaper Vestments",
+     "count": 1
+    },
+    "278308": {
+     "name": "Moonsplitter Cord",
+     "count": null
+    },
+    "278309": {
+     "name": "Starfall Leggings",
+     "count": 1
+    },
+    "278310": {
+     "name": "Gauntlets of Lunar Resolve",
+     "count": 1
+    },
+    "278311": {
+     "name": "Ring of Last Light",
+     "count": null
+    },
+    "278500": {
+     "name": "Convergence Plate",
+     "count": null
+    },
+    "278524": {
+     "name": "Moon Guard Warhelm",
+     "count": null
+    }
+   }
+  },
+  {
+   "zone": 16597,
+   "npc": 253861,
+   "name": "Elder Minderel",
+   "kills": 3,
+   "items": {
+    "278312": {
+     "name": "Frozen Shoulderpads",
+     "count": null
+    },
+    "278313": {
+     "name": "Cowl of Winter's Grace",
+     "count": 1
+    },
+    "278314": {
+     "name": "Chain of the Dark Elder",
+     "count": null
+    },
+    "278315": {
+     "name": "Helm of the Unbreakable",
+     "count": null
+    },
+    "278316": {
+     "name": "Froststride Sabatons",
+     "count": null
+    },
+    "278317": {
+     "name": "Shroud of Vitality",
+     "count": null
+    },
+    "278318": {
+     "name": "Headdress of Enduring Faith",
+     "count": 1
+    },
+    "278319": {
+     "name": "Leggings of the White Summit",
+     "count": null
+    },
+    "278320": {
+     "name": "Waistband of Ala'ro",
+     "count": 1
+    },
+    "278480": {
+     "name": "Foreststalker Treads",
+     "count": null
+    },
+    "278541": {
+     "name": "Vest of Unshackled Beasts",
+     "count": 1
+    },
+    "278542": {
+     "name": "Dreamsap Wristguards",
+     "count": 2
+    }
+   }
+  },
+  {
+   "zone": 16597,
+   "npc": 250074,
+   "name": "Tracker Stillwind",
+   "kills": 3,
+   "items": {
+    "16665": {
+     "name": "Tome of Tranquilizing Shot",
+     "count": null
+    },
+    "278224": {
+     "name": "Yjn'raathma, Sword of the Still Wind",
+     "count": null
+    },
+    "278389": {
+     "name": "Wildweave Pants",
+     "count": 1
+    },
+    "278390": {
+     "name": "Godhunter Grips",
+     "count": 1
+    },
+    "278412": {
+     "name": "Cloak of the Unerring",
+     "count": 1
+    },
+    "278451": {
+     "name": "Crown of Vigilance",
+     "count": null
+    },
+    "279040": {
+     "name": "Corrupted Boots of the Warden",
+     "count": 1
+    },
+    "279041": {
+     "name": "Corrupted Boots of the Sentinel",
+     "count": null
+    },
+    "279042": {
+     "name": "Corrupted Boots of the Harbinger",
+     "count": 1
+    }
+   }
+  },
+  {
+   "zone": 16597,
+   "npc": 250076,
+   "name": "Ancient of Decay",
+   "kills": 38,
+   "items": {
+    "272403": {
+     "name": "Valiant's Waistguard",
+     "count": null
+    },
+    "278216": {
+     "name": "Bulwark of Lost Seasons",
+     "count": 2
+    },
+    "278217": {
+     "name": "Wyr'raendor, the Rotcleaver",
+     "count": 7
+    },
+    "278236": {
+     "name": "Robe of Withered Boughs",
+     "count": 4
+    },
+    "278237": {
+     "name": "Mask of Festering Madness",
+     "count": 5
+    },
+    "278238": {
+     "name": "Thornrot Treads",
+     "count": 5
+    },
+    "278239": {
+     "name": "Grips of Fading Life",
+     "count": 3
+    },
+    "278240": {
+     "name": "Rootbound Girdle",
+     "count": 4
+    },
+    "278247": {
+     "name": "Hood of Twisted Renewal",
+     "count": 1
+    },
+    "278248": {
+     "name": "Leggings of Forgotten Duty",
+     "count": 4
+    },
+    "278250": {
+     "name": "Sporebloom Bracers",
+     "count": 4
+    },
+    "278251": {
+     "name": "Blightbark Hauberk",
+     "count": 3
+    },
+    "278253": {
+     "name": "Fallen Grove Sabatons",
+     "count": 3
+    },
+    "278270": {
+     "name": "Decayer's Drape",
+     "count": 6
+    },
+    "278271": {
+     "name": "Seed of Unreason",
+     "count": 2
+    },
+    "278511": {
+     "name": "Kaldorei Resistance Leggings",
+     "count": 6
+    },
+    "279484": {
+     "name": "Shawl of the Seventh Vision",
+     "count": 6
+    },
+    "279485": {
+     "name": "Gloves of Unbound Thought",
+     "count": 3
+    },
+    "279486": {
+     "name": "Dynastic Breastplate",
+     "count": 4
+    }
+   }
+  },
+  {
+   "zone": 16597,
+   "npc": 250075,
+   "name": "Gharalis the Abyssal",
+   "kills": 8,
+   "items": {
+    "278228": {
+     "name": "Halberd of Regret",
+     "count": null
+    },
+    "278428": {
+     "name": "Cincture of Possession",
+     "count": 1
+    },
+    "278430": {
+     "name": "Rothide Handguards",
+     "count": null
+    },
+    "278431": {
+     "name": "Pauldrons of the Hollow God",
+     "count": 2
+    },
+    "278432": {
+     "name": "Helm of the Empty Vessel",
+     "count": null
+    },
+    "278433": {
+     "name": "Loop of Lingering Echoes",
+     "count": null
+    },
+    "278434": {
+     "name": "Specterskin Bracers",
+     "count": 1
+    },
+    "278435": {
+     "name": "Bands of the Abyss",
+     "count": 2
+    },
+    "278436": {
+     "name": "Leggings of Borrowed Flesh",
+     "count": null
+    },
+    "278438": {
+     "name": "Soulwake Gauntlets",
+     "count": null
+    },
+    "278439": {
+     "name": "Monolith Sabatons",
+     "count": 1
+    },
+    "278440": {
+     "name": "Totem of The Undergrove",
+     "count": null
+    },
+    "278441": {
+     "name": "Dreamless Sky Epaulets",
+     "count": null
+    },
+    "278442": {
+     "name": "Sunken Spaulders",
+     "count": 3
+    },
+    "278504": {
+     "name": "Gharalis' Nightmare",
+     "count": 1
+    },
+    "278545": {
+     "name": "Dawnbloom Bracers",
+     "count": 1
+    },
+    "279491": {
+     "name": "Stagspeaker Sash",
+     "count": 1
+    },
+    "279492": {
+     "name": "Boots of Gentle Rain",
+     "count": 1
+    },
+    "280206": {
+     "name": "Abysswalker Greathammer",
+     "count": 1
+    }
+   }
+  },
+  {
+   "zone": 16597,
+   "npc": 250077,
+   "name": "Kathris the Haunted",
+   "kills": 15,
+   "items": {
+    "278229": {
+     "name": "Soulrip Staff",
+     "count": 5
+    },
+    "278445": {
+     "name": "Vambraces of Bound Spirit",
+     "count": 1
+    },
+    "278449": {
+     "name": "Tunic of the Restless",
+     "count": 4
+    },
+    "278450": {
+     "name": "Phantomspeaker Mask",
+     "count": null
+    },
+    "278453": {
+     "name": "Whisperchain Amulet",
+     "count": 3
+    },
+    "278463": {
+     "name": "Shriekstep Slippers",
+     "count": null
+    },
+    "278474": {
+     "name": "Legplates of Mourning",
+     "count": 1
+    },
+    "279028": {
+     "name": "Corrupted Pauldrons of the Warden",
+     "count": 6
+    },
+    "279029": {
+     "name": "Corrupted Pauldrons of the Sentinel",
+     "count": 7
+    },
+    "279030": {
+     "name": "Corrupted Pauldrons of the Harbinger",
+     "count": 11
+    }
+   }
+  },
+  {
+   "zone": 16597,
+   "npc": 250082,
+   "name": "Council of Thorns",
+   "kills": 1,
+   "items": {
+    "278443": {
+     "name": "Leggings of Ancient Council",
+     "count": null
+    },
+    "278455": {
+     "name": "Footwraps of Serenity",
+     "count": null
+    },
+    "278456": {
+     "name": "Rootbinder's Boots",
+     "count": null
+    },
+    "279488": {
+     "name": "Nightsaber Leggings",
+     "count": 1
+    }
+   }
+  },
+  {
+   "zone": 16597,
+   "npc": 250078,
+   "name": "Nythus the Dreambound",
+   "kills": 0,
+   "items": {
+    "278394": {
+     "name": "Drake Root Pauldrons",
+     "count": null
+    },
+    "278395": {
+     "name": "Band of the Bound Wyrm",
+     "count": null
+    },
+    "278405": {
+     "name": "Despair's End",
+     "count": null
+    },
+    "278429": {
+     "name": "Dreambound Husk",
+     "count": null
+    },
+    "278461": {
+     "name": "Secare'alas, Edge of Shattering Skies",
+     "count": null
+    },
+    "278464": {
+     "name": "Gloves of Bitter Service",
+     "count": null
+    },
+    "278473": {
+     "name": "Sky-Shorn Bracers",
+     "count": null
+    },
+    "278475": {
+     "name": "Gorget of Remorse",
+     "count": null
+    }
+   }
+  },
+  {
+   "zone": 16597,
+   "npc": 250079,
+   "name": "The Wild King",
+   "kills": 0,
+   "items": {
+    "278477": {
+     "name": "Sorlandris, Branch of a Thousand Shapes",
+     "count": null
+    },
+    "279024": {
+     "name": "Corrupted Chestguard of the Warden",
+     "count": null
+    },
+    "279025": {
+     "name": "Corrupted Chestguard of the Sentinel",
+     "count": null
+    },
+    "279026": {
+     "name": "Corrupted Chestguard of the Harbinger",
+     "count": null
+    },
+    "280213": {
+     "name": "Darkened Apotheosis Signet",
+     "count": null
+    }
+   }
+  },
+  {
+   "zone": 16871,
+   "npc": 259866,
+   "name": "Well of Sorrow",
+   "kills": 4,
+   "items": {
+    "277178": {
+     "name": "Corrupted Sorrowful Shard",
+     "count": 4
+    },
+    "278661": {
+     "name": "Hexcalibur",
+     "count": 1
+    },
+    "278927": {
+     "name": "Purified Loop",
+     "count": 1
+    },
+    "278928": {
+     "name": "Manaflow Bracers",
+     "count": null
+    },
+    "278929": {
+     "name": "Moonmist Mask",
+     "count": null
+    },
+    "278930": {
+     "name": "Stillwater Striders",
+     "count": null
+    },
+    "278931": {
+     "name": "Breastplate of the Drowned Moon",
+     "count": 1
+    },
+    "278932": {
+     "name": "Undertow Legplates",
+     "count": null
+    },
+    "278933": {
+     "name": "Riptide Pendant",
+     "count": 1
+    }
+   }
+  },
+  {
+   "zone": 16871,
+   "npc": 259907,
+   "name": "Amethrax",
+   "kills": 13,
+   "items": {
+    "277179": {
+     "name": "Corrupted Amethrax Shard",
+     "count": 12
+    },
+    "278614": {
+     "name": "Strataspike",
+     "count": 1
+    },
+    "278658": {
+     "name": "Crystalline Rampart",
+     "count": 2
+    },
+    "278662": {
+     "name": "Garb of Endless Gleam",
+     "count": 2
+    },
+    "278663": {
+     "name": "Cabochon-Stitched Leggings",
+     "count": 3
+    },
+    "278914": {
+     "name": "Crystalheart Skullcap",
+     "count": 1
+    },
+    "278918": {
+     "name": "Gemcutter's Grips",
+     "count": 1
+    },
+    "278919": {
+     "name": "Pulsewalker Boots",
+     "count": 1
+    },
+    "278920": {
+     "name": "Talusguard Legplates",
+     "count": null
+    },
+    "278921": {
+     "name": "Ring of Violet Diamonds",
+     "count": 1
+    },
+    "279494": {
+     "name": "Vambraces of Echoing Stone",
+     "count": 1
+    }
+   }
+  },
+  {
+   "zone": 16871,
+   "npc": 259904,
+   "name": "Elder Tangleclaw",
+   "kills": 20,
+   "items": {
+    "277175": {
+     "name": "Corrupted Tangleclaw Shard",
+     "count": 20
+    },
+    "278668": {
+     "name": "The Tangleclaw",
+     "count": 3
+    },
+    "278669": {
+     "name": "Blackmaw Chopper",
+     "count": 4
+    },
+    "278947": {
+     "name": "Hands of the Ancestors",
+     "count": 2
+    },
+    "278958": {
+     "name": "Greatbear Legguards",
+     "count": 2
+    },
+    "278959": {
+     "name": "Skyhowl Spaulder",
+     "count": null
+    },
+    "278960": {
+     "name": "Crown of the Blackmaw",
+     "count": 1
+    },
+    "278961": {
+     "name": "Earthshaker Sabatons",
+     "count": 2
+    },
+    "278962": {
+     "name": "Omenfur Pelt",
+     "count": 2
+    },
+    "278963": {
+     "name": "Totem of Elders",
+     "count": 3
+    },
+    "279497": {
+     "name": "Warbelt of the Wildlord",
+     "count": 1
+    }
+   }
+  },
+  {
+   "zone": 16871,
+   "npc": 259902,
+   "name": "Khalith the Dreadspinner",
+   "kills": 20,
+   "items": {
+    "277174": {
+     "name": "Corrupted Dreadspinner Shard",
+     "count": 18
+    },
+    "278659": {
+     "name": "Webwoven Sash",
+     "count": 2
+    },
+    "278660": {
+     "name": "Twin Fang Mantle",
+     "count": 2
+    },
+    "278664": {
+     "name": "Gallowsbough",
+     "count": 3
+    },
+    "278934": {
+     "name": "Dreadspun Legwraps",
+     "count": 3
+    },
+    "278935": {
+     "name": "Scarletfang Vest",
+     "count": 3
+    },
+    "278936": {
+     "name": "Mask of the Dreadmother",
+     "count": null
+    },
+    "278938": {
+     "name": "Venomclasp Gauntlets",
+     "count": 2
+    },
+    "278939": {
+     "name": "The Hanging Thread",
+     "count": 3
+    },
+    "278942": {
+     "name": "Gravesilk Mantle",
+     "count": 1
+    },
+    "279496": {
+     "name": "Broodweaver's Sabatons",
+     "count": 1
+    }
+   }
+  },
+  {
+   "zone": 16871,
+   "npc": 259867,
+   "name": "Chillhowl",
+   "kills": 68,
+   "items": {
+    "18204": {
+     "name": "Eskhandar's Pelt",
+     "count": null
+    },
+    "277172": {
+     "name": "Corrupted Chillhowl Shard",
+     "count": 58
+    },
+    "278555": {
+     "name": "Deepscar Knucklebreaker",
+     "count": 10
+    },
+    "278607": {
+     "name": "Auroral Epaulets",
+     "count": 3
+    },
+    "278611": {
+     "name": "Legguards of Bitter Cold",
+     "count": 8
+    },
+    "278615": {
+     "name": "Crown of the Hollow Queen",
+     "count": 9
+    },
+    "278616": {
+     "name": "Winterhide Cinch",
+     "count": 7
+    },
+    "278656": {
+     "name": "Snowrunners",
+     "count": 8
+    },
+    "278657": {
+     "name": "Deepwell Armguards",
+     "count": 6
+    },
+    "278666": {
+     "name": "Crystalstring Hornbow",
+     "count": 10
+    },
+    "279493": {
+     "name": "Chillhowl's Dominion",
+     "count": 2
+    }
+   }
+  },
+  {
+   "zone": 2159,
+   "npc": 10184,
+   "name": "Onyxia",
+   "kills": 56,
+   "items": {
+    "15410": {
+     "name": "Scale of Onyxia",
+     "count": 2
+    },
+    "17064": {
+     "name": "Shard of the Scale",
+     "count": 3
+    },
+    "17067": {
+     "name": "Ancient Cornerstone Grimoire",
+     "count": 8
+    },
+    "17068": {
+     "name": "Deathbringer",
+     "count": 3
+    },
+    "17075": {
+     "name": "Vis'kag the Bloodletter",
+     "count": 1
+    },
+    "17078": {
+     "name": "Sapphiron Drape",
+     "count": 4
+    },
+    "17966": {
+     "name": "Onyxia Hide Backpack",
+     "count": 37
+    },
+    "18205": {
+     "name": "Eskhandar's Collar",
+     "count": 6
+    },
+    "18422": {
+     "name": "Head of Onyxia",
+     "count": 21
+    },
+    "18423": {
+     "name": "Head of Onyxia",
+     "count": 20
+    },
+    "18705": {
+     "name": "Mature Black Dragon Sinew",
+     "count": 13
+    },
+    "18813": {
+     "name": "Ring of Binding",
+     "count": 2
+    },
+    "228162": {
+     "name": "Deceit",
+     "count": 9
+    },
+    "228165": {
+     "name": "Dragonslayer's Javelin",
+     "count": 7
+    },
+    "228166": {
+     "name": "Key to the Kingdom",
+     "count": 5
+    },
+    "278548": {
+     "name": "Sash of the Broodmother",
+     "count": 3
+    },
+    "278549": {
+     "name": "Bracers of Royal Authority",
+     "count": 5
+    },
+    "278550": {
+     "name": "Regent's Veil",
+     "count": 8
+    },
+    "278551": {
+     "name": "Matron's Call",
+     "count": 5
+    },
+    "278552": {
+     "name": "Grips of Influence",
+     "count": 3
+    },
+    "278553": {
+     "name": "Prestor's Stride",
+     "count": 2
+    },
+    "279031": {
+     "name": "Corrupted Helm of the Warden",
+     "count": 27
+    },
+    "279032": {
+     "name": "Corrupted Helm of the Sentinel",
+     "count": 32
+    },
+    "279033": {
+     "name": "Corrupted Helm of the Harbinger",
+     "count": 35
+    },
+    "279047": {
+     "name": "Black Court Bindings",
+     "count": 2
+    }
+   }
+  }
+ ],
+ "tokens": {
+  "280450": 279024,
+  "280451": 279034,
+  "280452": 279040,
+  "280453": 279037,
+  "280454": 279028,
+  "280455": 279031,
+  "280872": 279038,
+  "280875": 279035,
+  "280876": 279029,
+  "280877": 279032,
+  "280878": 279041,
+  "280879": 279025,
+  "280882": 279030,
+  "280883": 279026,
+  "280886": 279039,
+  "280887": 279033,
+  "280888": 279036,
+  "280889": 279042,
+  "280893": 279034,
+  "280894": 279040,
+  "280895": 279037,
+  "280896": 279024,
+  "280897": 279028,
+  "280898": 279031,
+  "280899": 279036,
+  "280900": 279042,
+  "280901": 279039,
+  "280902": 279026,
+  "280903": 279030,
+  "280904": 279033,
+  "280905": 279036,
+  "280906": 279042,
+  "280907": 279039,
+  "280908": 279026,
+  "280909": 279030,
+  "280910": 279033,
+  "280912": 279025,
+  "280913": 279035,
+  "280914": 279041,
+  "280915": 279038,
+  "280917": 279029,
+  "280918": 279032,
+  "280919": 279025,
+  "280920": 279035,
+  "280921": 279041,
+  "280922": 279038,
+  "280923": 279029,
+  "280924": 279032,
+  "280925": 279035,
+  "280926": 279041,
+  "280927": 279038,
+  "280928": 279025,
+  "280929": 279029,
+  "280930": 279032,
+  "280931": 279035,
+  "280932": 279041,
+  "280933": 279038,
+  "280934": 279025,
+  "280935": 279029,
+  "280936": 279032,
+  "280937": 279032,
+  "280938": 279035,
+  "280939": 279041,
+  "280940": 279038,
+  "280941": 279025,
+  "280942": 279029,
+  "280944": 279030,
+  "280945": 279042,
+  "280947": 279039,
+  "280949": 279036,
+  "280950": 279026,
+  "280951": 279033,
+  "280952": 279036,
+  "280953": 279042,
+  "280954": 279039,
+  "280955": 279026,
+  "280956": 279030,
+  "280957": 279033,
+  "280958": 279036,
+  "280959": 279042,
+  "280960": 279039,
+  "280961": 279026,
+  "280962": 279030,
+  "280963": 279033,
+  "280965": 279034,
+  "280967": 279040,
+  "280971": 279037,
+  "280974": 279024,
+  "280976": 279028,
+  "280977": 279031,
+  "280986": 279031,
+  "280987": 279028,
+  "280988": 279024,
+  "280989": 279037,
+  "280990": 279040,
+  "280991": 279034,
+  "280992": 279031,
+  "280993": 279028,
+  "280994": 279024,
+  "280995": 279037,
+  "280996": 279040,
+  "280997": 279034,
+  "280998": 279031,
+  "280999": 279028,
+  "281000": 279024,
+  "281001": 279037,
+  "281002": 279040,
+  "281003": 279034
+ }
+}

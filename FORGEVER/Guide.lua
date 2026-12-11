@@ -229,7 +229,7 @@ function ns:GuideText(tab)
       end
     end
     for _, z in ipairs(zones) do
-      add(string.format("|cffffd100%s|r  |cffaaaaaa%d amélioration(s)|r", z.label, #z.items))
+      add(string.format("|cffffd100%s|r  |cffaaaaaa%s|r", z.label, ns.N(#z.items, "amélioration", "améliorations")))
       local bosses = groupBy(z.items, function(x)
         local _, _, npc = ns.ParseSource(x.d.src)
         local n = tonumber(npc) or 0
@@ -494,9 +494,9 @@ end
 function ns:InstanceSummary()
   if not ns.INSTANCES then return end
   local zone = GetRealZoneText and GetRealZoneText() or ""
-  local zid
-  for id in pairs(ns.INSTANCES) do
-    if ns.ZoneName(id) == zone then zid = id; break end
+  local zid = ns.InstanceByMap and ns.InstanceByMap()
+  for id in pairs(zid and {} or ns.INSTANCES) do
+    if ns.RawZoneName(id) == zone then zid = id; break end
   end
   if not zid then ns.Print("Tu n'es pas dans un donjon connu de la base.") return end
   local found = {}

@@ -175,7 +175,7 @@ function ns:RefreshUI()
     end
     local miss = #self:MissingEnchants()
     lines[#lines + 1] = string.format("iLvl moyen : |cffffffff%.1f|r%s", self:AverageItemLevel(),
-      miss > 0 and string.format("  ·  |cffff4040%d emplacement(s) sans enchantement, renfort, arcanum ni lunette|r", miss) or "  ·  |cff00ff00rien ne manque (enchantements, renforts, lunette)|r")
+      miss > 0 and ("  ·  |cffff4040" .. ns.N(miss, "emplacement sans enchantement, renfort, arcanum ni lunette", "emplacements sans enchantement, renfort, arcanum ni lunette") .. "|r") or "  ·  |cff00ff00rien ne manque (enchantements, renforts, lunette)|r")
     lines[#lines + 1] = "|cffaaaaaaConversion : " .. table.concat(m, ", ") .. "  (* = valeur par défaut)|r"
     lines[#lines + 1] = "|cffaaaaaaPoids : " .. (custom and "personnalisés" or ns.WEIGHTS_SOURCE) .. "|r"
     main.status:SetText(table.concat(lines, "\n"))

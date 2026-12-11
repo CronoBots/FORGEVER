@@ -286,6 +286,16 @@ local function zoneName(id)
   end
   return nil
 end
+-- Nom à comparer avec celui que dit le jeu (GetRealZoneText) ; ns.ZoneName : celui à montrer, sans la parenthèse que
+-- Forever ajoute à certaines zones (« Maleterres de l'est (Eastern Plaguelands) »)
+ns.RawZoneName = zoneName
+local function noParen(n) return n and (n:gsub("(%S)%s*%b()%s*$", "%1")) end
+ns.NoParen = noParen
+local rawZone = zoneName
+zoneName = function(id)
+  local n, i = noParen(rawZone(id)), ns.INSTANCE_INFO and ns.INSTANCE_INFO[tonumber(id) or 0]
+  return n or (i and i.map and i[4]) or nil -- (nouveaux raids : pas de nom de zone dans le client)
+end
 
 -- « d:zone:pnj:difficulté », « q:zone:quête », « v:zone:pnj », « c:métier », « r:faction:niveau », « p »
 function ns.ParseSource(src)
@@ -556,11 +566,11 @@ function ns.DropChance(npc, item)
   if not c or t.n < DROP_MIN_KILLS then return nil end
   return math.min(100, 100 * c / t.n), t.n
 end
--- « 23 % », « 4.5 % », « < 0.1 % »
+-- « 23 % », « 4,5 % », « < 0,1 % » (point en anglais)
 function ns.ChanceText(p)
   if p >= 9.95 then return string.format("%.0f %%", p) end
-  if p >= 0.05 then return string.format("%.1f %%", p) end
-  return "< 0.1 %"
+  local t = p >= 0.05 and string.format("%.1f %%", p) or "< 0.1 %"
+  return ns.LANG == "en" and t or (t:gsub("%.", ","))
 end
 -- Chance qu'un boss fasse tomber au moins un des objets de la liste ({ d = { id } }…), en supposant les tirages
 -- indépendants ; nil si aucun n'a de taux relevé
@@ -583,22 +593,25 @@ function ns:SourceText(d)
   if t == "d" then
     local npc = ns.NpcName(b)
     local wz = ns.WingOf and ns.WingOf(a, "d", b)
-    local z = (wz and ns.InstanceName(wz)) or zoneName(a)
+    local z = noParen(wz and ns.InstanceName(wz)) or zoneName(a) -- (sans « (LBRS) » : déjà entre parenthèses)
     local kind = c == "2" and "Raid" or (c == "1" and "Donjon" or "Butin")
-    local p = d.id and ns.DropChance(b, d.id)
+    local token = ns.TOKEN_ITEMS and ns.TOKEN_ITEMS[d.id] -- (pièce de palier : c'est son jeton qui tombe)
+    local p = d.id and ns.DropChance(b, token or d.id)
     local chance = p and (" · " .. ns.ChanceText(p) .. " de chance") or ""
+    if token then chance = " · contre un jeton" .. chance end
     if npc and z then return kind .. " : " .. npc .. " (" .. z .. ")" .. chance end
     return kind .. " : " .. (npc or z or "monstres") .. chance
   elseif t == "q" then
     local title = ns.QuestTitle and ns.QuestTitle(tonumber(b) or 0, nil)
     if title and title:find("^Quête n° ") then title = nil end
     local wz = ns.WingOf and ns.WingOf(a, "q", b)
-    local z = (wz and ns.InstanceName(wz)) or zoneName(a)
+    local z = noParen(wz and ns.InstanceName(wz)) or zoneName(a)
     return "Quête : " .. (title or ("n° " .. b)) .. (z and (" (" .. z .. ")") or "")
   elseif t == "v" then
     local npc = ns.NpcName(b)
     local z = zoneName(a)
-    local base = "Vendeur : " .. (npc or "?") .. (z and (" (" .. z .. ")") or "")
+    local token = d.id and ns.TOKEN_ITEMS and ns.TOKEN_ITEMS[d.id] -- (pièce de palier dont le boss n'est pas encore connu)
+    local base = (token and "Jeton de raid à échanger : " or "Vendeur : ") .. (npc or "?") .. (z and (" (" .. z .. ")") or "")
     local rq = d.id and ns:RepRequirement(d.id)
     if rq then
       base = base .. " · " .. rq.name .. " " .. rq.needText .. (rq.ok and " |cff40ff40✓|r" or (rq.curText and (" (tu es " .. rq.curText .. ")") or ""))
@@ -636,6 +649,7 @@ function ns:SourceBrief(d)
     local wz = ns.WingOf and ns.WingOf(a, "q", b)
     return "Quête", (wz and ns.InstanceName(wz)) or zoneName(a)
   elseif t == "v" then
+    if d.id and ns.TOKEN_ITEMS and ns.TOKEN_ITEMS[d.id] then return "Raid", nil end
     local rq = d.id and self:RepRequirement(d.id)
     if rq then return "Réputation", rq.name end
     return "Vendeur", zoneName(a)

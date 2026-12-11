@@ -19,16 +19,18 @@ local function parentZone()
   if not (IsInInstance and IsInInstance()) then return nil end
   local zone = GetRealZoneText and GetRealZoneText() or ""
   local iname = GetInstanceInfo and select(1, GetInstanceInfo()) or ""
+  local byMap = ns.InstanceByMap and ns.InstanceByMap()
+  if byMap then return byMap, zone, iname end
   for id, info in pairs(ns.INSTANCE_INFO or {}) do
     if not info.dungeon then
-      local zn = ns.ZoneName and ns.ZoneName(id)
+      local zn = ns.RawZoneName and ns.RawZoneName(id)
       if (zn and (zn == zone or zn == iname)) or info[4] == zone or info[4] == iname then return id, zone, iname end
     end
   end
   -- Nom d'instance qui commence par celui de la zone (« Stratholme - Entrée de service »)
   for id, info in pairs(ns.INSTANCE_INFO or {}) do
     if not info.dungeon then
-      local zn = ns.ZoneName and ns.ZoneName(id) or info[4]
+      local zn = ns.RawZoneName and ns.RawZoneName(id) or info[4]
       if ns.isStr(zn) and zn ~= "" and ns.isStr(iname) and fold(iname):find(fold(zn), 1, true) == 1 then return id, zone, iname end
     end
   end
@@ -507,7 +509,7 @@ function ns:RefreshDungeonWindow()
   state.profileKey = pkey
   local spec = ns.SpecOnly and ns.SpecOnly(profile.name) or profile.name
   win.sub:SetText("|cffffffff" .. tostring(spec or "") .. "|r · " .. (#bosses == 0 and "aucune amélioration ici"
-    or string.format("|cff%s%d|r ", acc, #bosses) .. "boss avec une amélioration"
+    or string.format("|cff%s%d|r ", acc, #bosses) .. ns.FrEn("boss avec une amélioration", #bosses > 1 and "bosses with an upgrade" or "boss with an upgrade")
       .. string.format("%s", nUp < #bosses and (" · " .. (#bosses - nUp) .. " vaincu" .. ((#bosses - nUp) > 1 and "s" or "")) or ""))
     .. (nGroup > 0 and string.format(" · %d du groupe avec l'addon", nGroup) or ""))
   local foot = paintFoot()
@@ -534,17 +536,17 @@ function ns:RefreshDungeonWindow()
         i = i + 1; itemLine(i, y, x, 30, b.npc); y = y + ROW
         if x.group and #x.group > 0 then i = i + 1; subLine(i, y, "aussi :  " .. groupText(x.group), 53); y = y + 15 end
       end
-      if #b.ups > MAX_ITEMS then i = i + 1; subLine(i, y, "+" .. (#b.ups - MAX_ITEMS) .. " autres objets", 53); y = y + 15 end
+      if #b.ups > MAX_ITEMS then i = i + 1; subLine(i, y, "+" .. ns.N(#b.ups - MAX_ITEMS, "autre objet", "autres objets"), 53); y = y + 15 end
     end
     y = y + 4
   end
-  if #bosses > MAX_BOSSES then i = i + 1; headLine(i, y, (#bosses - MAX_BOSSES) .. " autres boss : page Donjons et raids", nil, true); y = y + ROW end
+  if #bosses > MAX_BOSSES then i = i + 1; headLine(i, y, ns.N(#bosses - MAX_BOSSES, "autre boss : page Donjons et raids", "autres boss : page Donjons et raids"), nil, true); y = y + ROW end
   -- Butin qui ne t'améliore pas mais sert à d'autres membres du groupe (aide au partage)
   if #forGroup > 0 then
     y = y + 6
     i = i + 1; section(i, y, "Utile au groupe"); y = y + ROW
     for k, x in ipairs(forGroup) do
-      if k > 5 then i = i + 1; headLine(i, y, "+" .. (#forGroup - 5) .. " autres objets", nil, true); y = y + ROW; break end
+      if k > 5 then i = i + 1; headLine(i, y, "+" .. ns.N(#forGroup - 5, "autre objet", "autres objets"), nil, true); y = y + ROW; break end
       i = i + 1; itemLine(i, y, x, 0, x.npc); y = y + ROW
       i = i + 1; subLine(i, y, groupText(x.group) .. "   · " .. (ns.NpcName(x.npc) or "monstres"), 23); y = y + 15
     end
@@ -813,7 +815,11 @@ ev:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
   elseif e == "PLAYER_TARGET_CHANGED" then pcall(checkUnit, "target"); pcall(deadUnit, "target"); pcall(checkBossAlert, "target")
   elseif e == "UPDATE_MOUSEOVER_UNIT" then pcall(checkUnit, "mouseover"); pcall(deadUnit, "mouseover"); pcall(checkBossAlert, "mouseover")
   elseif e == "NAME_PLATE_UNIT_ADDED" then if state.parent and ns.isStr(a1) then pcall(checkUnit, a1) end
-  elseif e == "ENCOUNTER_END" then if a5 == 1 then pcall(killedByName, a2) end
+  elseif e == "ENCOUNTER_END" then
+    if a5 == 1 then
+      local npc = ns.isNum(a1) and ns.ENCOUNTER_BOSS and ns.ENCOUNTER_BOSS[a1]
+      if npc and state.parent then pcall(markKilled, npc) else pcall(killedByName, a2) end
+    end
   elseif e == "BOSS_KILL" then pcall(killedByName, a2)
   elseif e == "PLAYER_EQUIPMENT_CHANGED" then
     dirty = true

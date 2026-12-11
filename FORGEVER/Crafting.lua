@@ -9,7 +9,6 @@ local ADDON, ns = ...
 --   prix des marchands : chaque marchand visité (WFO_DB.syncVendor) ;
 --   prix de l'hôtel des ventes : scan de l'addon (équipement), puis scan des composants, sinon Auctionator.
 
-local AH_CUT = 0.05      -- commission de l'hôtel des ventes sur une vente (5 %)
 local MAX_DEPTH = 3      -- composants de composants : trois niveaux au plus
 
 local function db()
@@ -215,7 +214,7 @@ function ns:RecipeCost(key)
     local net
     if p then
       out.sale, out.unsure, out.deposit = safe or p, not safe, self:AHDepositFor(key)
-      net = out.sale * (1 - AH_CUT) - out.deposit
+      net = out.sale * (1 - ns.AHCutRate()) - out.deposit
     end
     local sell = self:VendorSellPrice(key)
     if sell and out.missing == 0 and (net and sell >= net or not net and sell > out.unit) then
@@ -319,7 +318,7 @@ function ns:ComponentAdvice(line)
     local who = whoText(c.craft.recipe.by)
     local buy = (c.vendor and c.ah) and math.min(c.vendor, c.ah) or c.vendor or c.ah
     if c.src == "craft" and buy then
-      parts[#parts + 1] = string.format("|cff40ff40Plus avantageux de le fabriquer|r : %s (%s) le fait pour %s l'unité au lieu de %s à l'achat, soit %s d'économie.",
+      parts[#parts + 1] = string.format("|cff40ff40Plus avantageux de le fabriquer|r : %s (%s) le fait pour %s l'unité au lieu de %s à l'achat, " .. ns.FrEn("soit %s d'économie.", "saving %s."),
         who, c.craft.recipe.p or "métier", M(math.floor(c.craft.unit + 0.5)), M(math.floor(buy + 0.5)), M(math.floor((buy - c.craft.unit) * line.n + 0.5)))
     elseif c.src == "craft" then
       parts[#parts + 1] = string.format("Fabriqué par %s (%s) : seule source chiffrée.", who, c.craft.recipe.p or "métier")
@@ -335,7 +334,7 @@ function ns:ComponentAdvice(line)
 end
 
 -- Infobulle d'un objet fabriqué : coût de revient (le plus bas : sous-composants fabriqués s'ils reviennent moins
--- cher) et bénéfice ou perte à l'HV (prix à l'HV moins la commission de 5 %, le dépôt et ce coût).
+-- cher) et bénéfice ou perte à l'HV (prix à l'HV moins la commission, le dépôt et ce coût).
 -- Renvoie une liste de { gauche, droite }.
 function ns:CraftTooltipLines(id)
   if not (self.db and self.db.crafts and known(self.db.crafts[id])) then return nil end
@@ -486,7 +485,7 @@ local function priceAdvice(c)
   end
   if c.sell then
     if c.better then
-      out[#out + 1] = string.format("À vendre : l'HV rapporte %s (après commission de 5 %%) contre %s au marchand, soit |cff40ff40+%s|r par unité.",
+      out[#out + 1] = string.format("À vendre : l'HV rapporte %s (après commission) contre %s au marchand, soit |cff40ff40+%s|r par unité.",
         M(math.floor(c.net + 0.5)), M(c.sell), M(math.floor(c.better + 0.5)))
     else
       out[#out + 1] = string.format("À vendre : le marchand paie %s, plus que l'HV après commission (%s). Vends-le au marchand.", M(c.sell), M(math.floor(c.net + 0.5)))
@@ -508,7 +507,7 @@ end }
 function ns:PriceCompare(id)
   local c = setmetatable({ id = id, buy = self:VendorPrice(id), sell = self:VendorSellPrice(id), ah = self:AHPrice(id) }, COMPARE)
   if not c.ah then return c end
-  c.net = c.ah * (1 - AH_CUT)
+  c.net = c.ah * (1 - ns.AHCutRate())
   if c.buy then
     if c.ah < c.buy then c.save = c.buy - c.ah end
     if c.net > c.buy then c.resale = c.net - c.buy end

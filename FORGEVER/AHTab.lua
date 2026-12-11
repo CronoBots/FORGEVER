@@ -23,7 +23,7 @@ local RW, BH = PW - RX - 12, PH - TOP - 12
 local ROW, LIST_Y = 36, 36
 local ROWS = math.floor((BH - LIST_Y - 22) / ROW)
 local OFF_H, OFF_N = 21, 10        -- offres en cours
-local CUT = 0.95                   -- ce qui reste après la commission de l'hôtel des ventes
+local function keep() return 1 - ns.AHCutRate() end -- ce qui reste après la commission de l'hôtel des ventes
 local RED_RGB, GREEN_RGB, GOLD_RGB, DIM_RGB = { 1, 0.45, 0.4 }, { 0.35, 1, 0.45 }, { 1, 0.82, 0.25 }, { 0.6, 0.62, 0.68 }
 local VIEWS = { { "sell", "Vendre", 70 }, { "buy", "Acheter", 72 }, { "deals", "Bonnes affaires", 134 }, { "mine", "Mes enchères", 102 }, { "got", "Mes achats", 88 } }
 local DURATIONS = { "2 h", "8 h", "24 h" } -- AUCTION_DURATION_ONE / TWO / THREE du client Forever
@@ -92,7 +92,7 @@ end
 -- Filtres d'une recherche : { class = type, qual = qualité, lo, hi = niveau requis, ilo, ihi = niveau d'objet,
 -- plo, phi = prix à l'unité (cuivre), mine = utilisable, exact = nom exact, cheap = bonnes affaires }
 ---------------------------------------------------------------------------
-local CLASSES = { { 2, "Armes" }, { 4, "Armures" }, { 0, "Consommables" }, { 7, "Artisanat" }, { 9, "Recettes" }, { 1, "Sacs" }, { 15, "Divers" } }
+local CLASSES = { { 2, ns.FrEn("Armes", "Weapons") }, { 4, "Armures" }, { 0, "Consommables" }, { 7, "Artisanat" }, { 9, "Recettes" }, { 1, "Sacs" }, { 15, "Divers" } }
 local QUALITIES = { { 2, "Vert et mieux" }, { 3, "Bleu et mieux" }, { 4, "Violet" } }
 local RANGES = { { "lo", "hi", 99 }, { "ilo", "ihi", 999 }, { "plo", "phi", 9999999999 } }
 local function nameOf(list, v) for _, c in ipairs(list) do if c[1] == v then return c[2] end end end
@@ -329,8 +329,8 @@ local function bagItems()
     describe(x)
     x.commodity = commodity -- (le jeu le dit pour cet objet précis)
     x.price, x.t = ns:AHPriceInfo(x.id, x.link, x.key.itemSuffix)
-    x.vendor = x.sell and x.price and x.price * CUT <= x.sell or false
-    x.value = math.max((x.price or 0) * CUT, x.sell or 0) * x.n
+    x.vendor = x.sell and x.price and x.price * keep() <= x.sell or false
+    x.value = math.max((x.price or 0) * keep(), x.sell or 0) * x.n
   end
   local how = ns.db.ahBagSort or "value"
   table.sort(out, function(a, b)
@@ -349,7 +349,7 @@ local function sellRows()
     if hid[x.id] then hide[#hide + 1] = x
     elseif not x.price then unknown[#unknown + 1] = x
     elseif x.vendor then vendor[#vendor + 1] = x
-    else here[#here + 1] = x; sum = sum + x.price * CUT * x.n end
+    else here[#here + 1] = x; sum = sum + x.price * keep() * x.n end
   end
   local function group(title, l, masked)
     if #l == 0 then return end
@@ -656,7 +656,7 @@ local function craftRows(out)
     if i > 60 then break end
     local x, mine, who = dealItem(d), false, nil
     for k in pairs(d.recipe.by) do if k == ns.charKey then mine = true else who = who or k end end
-    local tip = { d.via and "Le marchand paie ce prix : le gain est sûr." or "Prix de vente, moins la commission de 5 %, le dépôt et les composants.",
+    local tip = { d.via and "Le marchand paie ce prix : le gain est sûr." or "Prix de vente, moins la commission, le dépôt et les composants.",
       not d.via and "Le jeu te rend le dépôt si l'objet se vend : il est compté ici par prudence." or nil }
     if d.unsure then tip[#tip + 1] = "Une seule offre, jamais vue avant : ce prix n'est pas sûr." end
     out[#out + 1] = row(x, "Composants " .. M(d.p) .. (d.via and " · marchand " or " · HV ") .. M(d.v) .. (not mine and who and (" · par " .. ns.ShortName(who)) or ""),
@@ -1156,7 +1156,7 @@ end
 local function sellNote(x, p)
   if p <= 0 then return "Indique un prix.", RED_RGB end
   if x.sell and p < x.sell then return "Le marchand en donne " .. M(x.sell) .. " : à ce prix, vends-le plutôt chez lui.", RED_RGB end
-  if x.sell and p * CUT <= x.sell then return "Une fois la commission payée, le marchand (" .. M(x.sell) .. ") rapporte autant.", GOLD_RGB end
+  if x.sell and p * keep() <= x.sell then return "Une fois la commission payée, le marchand (" .. M(x.sell) .. ") rapporte autant.", GOLD_RGB end
   local usual, days = ns:AHHistory(x.id)
   if usual and days >= 3 and p < usual * 0.5 then return "Bien en dessous de son prix habituel (" .. M(usual) .. ").", RED_RGB end
   local low = firstOffer()
@@ -1184,7 +1184,7 @@ function FORM.sell(F, x, gold)
     note, color = tostring(rawget(_G, "CONFIRM_AUCTION_POSTING_TEXT") or "Le jeu demande de confirmer."):gsub("|n", " "), GOLD_RGB
   elseif S.phase == "wait" then label = S.multi and string.format("En cours… %d / %d", S.multi[1], S.multi[2]) or "En cours…"
   elseif not sellReady() then label = "Lecture des offres…" end
-  return "Total " .. MT(p * n) .. " · tu recevras |cff40ff40" .. MT(math.floor(p * n * CUT)) .. "|r · dépôt " .. MT(dep), note, color,
+  return "Total " .. MT(p * n) .. " · tu recevras |cff40ff40" .. MT(math.floor(p * n * keep())) .. "|r · dépôt " .. MT(dep), note, color,
     label, sellReady() and n <= x.n and p > 0 and gold >= dep, "Passer"
 end
 function FORM.buy(F, x, gold)
@@ -1224,7 +1224,7 @@ end
 function FORM.craft(F, x)
   local d, n = x.craft, qty()
   F.all:SetLabel("+10")
-  local cut = d.via and 0 or d.v * (1 - CUT)
+  local cut = d.via and 0 or d.v * ns.AHCutRate()
   return "Vendu " .. M(d.v * n) .. " · composants " .. M(d.p * n) .. " · bénéfice |cff40ff40+" .. M(d.g * n) .. "|r",
     d.via and "Le marchand paie ce prix : le gain est sûr." or ("Commission (" .. M(cut * n) .. ") et dépôt (" .. M(d.dep * n) .. ") retirés. Le dépôt t'est rendu si l'objet se vend."),
     d.unsure and GOLD_RGB or GREEN_RGB, "Acheter les composants", ns.RecipeSpellOfItem(x.id) ~= nil

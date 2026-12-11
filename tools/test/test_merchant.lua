@@ -39,7 +39,7 @@ C_Container.UseContainerItem = function(b, s) used[#used + 1] = s; if works then
 C_Item.GetItemInfo = function() return "Gris", nil, 0, 1, 1, "", "", 1, "", 0, 100 end
 fill(20); n = #SCREEN
 FireEvent("MERCHANT_SHOW"); check("huit à la fois (" .. #used .. ")", #used == 8)
-RunTimers(); check("vingt objets vendus", #used == 20 and said(n, "20 objet(s) gris"))
+RunTimers(); check("vingt objets vendus", #used == 20 and said(n, "20 objets gris"))
 FireEvent("MERCHANT_CLOSED")
 fill(20); FireEvent("MERCHANT_SHOW"); FireEvent("MERCHANT_CLOSED"); RunTimers()
 check("marchand fermé : plus aucune vente (" .. #used .. ")", #used == 8)

@@ -156,7 +156,7 @@ local function BuildLines(link)
     local wornN = ns:EquippedSetCounts(nil)[sid] or 0
     local parts = {}
     for _, b in ipairs(set.b) do parts[#parts + 1] = string.format("%s(%d)|r", b[1] <= wornN and "|cff00ff00" or GREY, b[1]) end
-    lines[#lines + 1] = { string.format("Ensemble : %d/%d portés", wornN, #set.items), "bonus " .. table.concat(parts, " ") }
+    lines[#lines + 1] = { string.format("Ensemble : %d/%d portés", wornN, set.n or #set.items), "bonus " .. table.concat(parts, " ") }
   end
 
   -- Où l'obtenir

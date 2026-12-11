@@ -2,6 +2,10 @@
 -- pour les deux camps (la base les marque tantôt Alliance, tantôt Horde ; le Trident du tueur de bêtes, récompense
 -- d'une quête « Alliance », est porté par des chasseurs de la Horde). Les autres quêtes gardent leur camp.
 dofile("tools/test/wowmock.lua")
+-- Date figée avant l'ouverture des raids : le butin de raid passe devant ces pièces depuis
+local T0 = os.time({ year = 2026, month = 12, day = 8, hour = 12 })
+time = function(t) return t and os.time(t) or T0 end
+date = function(f, t) return os.date(f, t or T0) end
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()

@@ -298,7 +298,7 @@ function ns:BuildReport()
   if #res.changes == 0 then
     add("|cffaaaaaaRien de mieux dans tes sacs pour " .. profile.name .. ".|r")
   else
-    add(string.format("%d amélioration(s), gain total |cff00ff00+%.1f|r :", #res.changes, res.gain))
+    add(string.format("%s, gain total |cff00ff00+%.1f|r :", ns.N(#res.changes, "amélioration", "améliorations"), res.gain))
     for _, c in ipairs(res.changes) do
       local pct = c.oldScore > 0 and ((c.newScore - c.oldScore) / c.oldScore * 100) or 100
       local tag = c.bound and "" or "  |cffff8800(lié quand équipé : à mettre à la main)|r"
@@ -502,7 +502,7 @@ function ns:EquipBest(quiet, tries, key)
   if #queue == 0 then
     if quiet then return end
     if skipped > 0 then
-      ns.Notice(skipped .. " amélioration(s) « lié quand équipé » : équipe-les toi-même pour confirmer la liaison.")
+      ns.Notice(ns.N(skipped, "objet lié quand équipé : équipe-le toi-même pour confirmer.", "objets liés quand équipés : équipe-les toi-même pour confirmer."))
     else
       ns.Notice("Tu portes déjà le meilleur set.")
     end
@@ -511,8 +511,8 @@ function ns:EquipBest(quiet, tries, key)
   self:_EquipQueue(queue, { quiet = quiet, done = function(done, why)
     if why == "combat" then ns.Notice("Combat : équipement interrompu.") return end
     if not quiet or done > 0 then
-      ns.Notice(string.format("%d objet(s) équipé(s).%s", done,
-        skipped > 0 and (" " .. skipped .. " objet(s) « lié quand équipé » à mettre à la main.") or ""))
+      ns.Notice(ns.N(done, "objet équipé", "objets équipés") .. "."
+        .. (skipped > 0 and (" " .. ns.N(skipped, "objet lié quand équipé : équipe-le toi-même pour confirmer.", "objets liés quand équipés : équipe-les toi-même pour confirmer.")) or ""))
       ns:InvalidateCaches("equip"); ns:InvalidateCaches("bags")
       if ns.RefreshUI then ns:RefreshUI() end
     end

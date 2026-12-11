@@ -9,8 +9,8 @@ local _, ns = ...
 
 local HOUR_MAX, HOUR, WEEK = 5, 3600, 7 * 86400
 ns.RAIDS = {
-  { map = 3052, name = "Profondeurs des Saisons", size = 10, boss = 8, date = "2026-12-09" },
-  { map = 2981, name = "Sommet d'Hyjal", size = 20, boss = 13, date = "2026-12-09" },
+  { map = 3052, zid = 16871, size = 10, boss = 8, date = "2026-12-09" },
+  { map = 2981, zid = 16597, size = 20, boss = 13, date = "2026-12-09" },
   { map = 249, zid = 2159, size = 40, boss = 1 },
   { map = 409, zid = 2717, size = 40 }, { map = 469, zid = 2677, size = 40 }, { map = 309, zid = 1977, size = 20 },
   { map = 509, zid = 3429, size = 20 }, { map = 531, zid = 3428, size = 40 }, { map = 533, zid = 3456, size = 40 },
@@ -38,7 +38,7 @@ end
 function ns.SpanText(s)
   s = math.max(0, math.floor(tonumber(s) or 0))
   local d, h, m = math.floor(s / 86400), math.floor(s / 3600) % 24, math.floor(s / 60) % 60
-  if d > 0 then return d .. " j" .. (h > 0 and " " .. h .. " h" or "") end
+  if d > 0 then return d .. ns.FrEn(" j", " d") .. (h > 0 and " " .. h .. " h" or "") end
   if h > 0 then return h .. " h" .. (m > 0 and string.format(" %02d", m) or "") end
   return math.max(1, m) .. " min"
 end

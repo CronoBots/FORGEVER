@@ -398,7 +398,7 @@ function ns:EnchantHowTo(e)
   if self:EnchantKind(e) == "Enchantement" then return "Recette pas encore reconnue : demande à un enchanteur de ta guilde ou du canal Commerce.", false end
   -- Arcanums : quête de libram chez un PNJ (données de WoW classique, reprises par Forever)
   local M = "Mathredis Firestar, Steppes ardentes (quête niv. 55)"
-  local L = "Lydros, Hache-Tripes Ouest (après « Légendes elfiques »)"
+  local L = "Lydros, Hache-tripes Ouest (après « Légendes elfiques »)"
   local ARC_SRC = {
     [11645] = "Quête « Libram de voracité » : " .. M .. ". Il faut le libram (butin d'humanoïdes niv. 42-55), un diamant noir, des composants et 30 po. Tu choisis la caractéristique.",
     [11622] = "Quête « Libram de constitution » : " .. M .. ".",
@@ -500,8 +500,8 @@ function ns:EnchantSlotWord(slot, link)
   end
   local order = { enchantement = 1, inscription = 2, arcanum = 3, renfort = 4, lunette = 5, ["pièce de forge"] = 6, ["objet à appliquer"] = 7 }
   table.sort(words, function(a, b) return (order[a] or 9) < (order[b] or 9) end)
-  if #words == 0 then return "enchantement", "Enchantement" end
-  local label = words[1]:gsub("^%l", string.upper)
+  if #words == 0 then return "enchantement", ns.FrEn("Enchantement", "Enchant") end
+  local label = words[1] == "enchantement" and ns.FrEn("Enchantement", "Enchant") or words[1]:gsub("^%l", string.upper)
   if #words > 1 then label = "Appliqué" end
   return table.concat(words, " ni "), label
 end

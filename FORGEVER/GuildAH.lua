@@ -39,11 +39,11 @@ end
 ns._b36 = b36
 
 ---------------------------------------------------------------------------
--- Prix gardés : AHData().guild[objet] = { p = prix, t = heure où il a été lu, by = qui l'a lu }
+-- Prix gardés : AHData(true).guild[objet] = { p = prix, t = heure où il a été lu, by = qui l'a lu }
 ---------------------------------------------------------------------------
 local function store()
   if not (ns.db and ns.AHData) then return nil end
-  local d = ns:AHData()
+  local d = ns:AHData(true)
   d.guild = d.guild or {}
   return d.guild, d
 end

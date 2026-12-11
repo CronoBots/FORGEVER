@@ -1,4 +1,4 @@
--- Ailes : Stratholme vivante / mort-vivante, Pic Rochenoire inférieur / supérieur, Hache-Tripes, Monastère écarlate
+-- Ailes : Stratholme vivante / mort-vivante, Pic Rochenoire inférieur / supérieur, Hache-tripes, Monastère écarlate
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "PALADIN", level = 60, faction = "Horde", name = "Test" }
 ns = LoadAddon("FORGEVER")
@@ -9,7 +9,7 @@ local byName, parents = {}, {}
 for _, x in ipairs(ns:InstanceList()) do byName[x.name] = x; parents[x.zid] = true end
 check("Stratholme : deux ailes, plus de fiche unique", byName["Stratholme – Vivante"] and byName["Stratholme – Mort-vivante (UD)"] and not parents[2017])
 check("Pic Rochenoire : inférieur et supérieur", byName["Pic Rochenoire inférieur (LBRS)"] and byName["Pic Rochenoire supérieur (UBRS)"] and not parents[1583])
-check("Hache-Tripes : Est, Ouest, Nord", byName["Hache-Tripes – Est"] and byName["Hache-Tripes – Ouest"] and byName["Hache-Tripes – Nord"])
+check("Hache-tripes : Est, Ouest, Nord", byName["Hache-tripes – Est"] and byName["Hache-tripes – Ouest"] and byName["Hache-tripes – Nord"])
 check("Monastère : 4 ailes", byName["Monastère écarlate – Cimetière"] and byName["Monastère écarlate – Bibliothèque"] and byName["Monastère écarlate – Armurerie"] and byName["Monastère écarlate – Cathédrale"])
 check("UBRS (10 joueurs) reste avec les donjons", byName["Pic Rochenoire supérieur (UBRS)"] and not byName["Pic Rochenoire supérieur (UBRS)"].raid)
 local function bosses(name)

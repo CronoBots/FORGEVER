@@ -26,7 +26,7 @@ at(AT + 3 * 86400); check("trois jours après : ouvert", ns:IsOpen(raid))
 time, date = realTime, realDate
 check("date affichée : jour de l'ouverture dans le fuseau du joueur", ns.OpenDateText(raid) == "dès le " .. os.date("%d/%m/%Y", AT))
 check("autre date : inchangée", ns.OpenDateText({ date = "2027-01-15" }) == "dès le 15/01/2027")
-check("nom officiel : Profondeurs des Saisons", ns.ANNOUNCED_RAIDS[1].name == "Profondeurs des Saisons")
+check("nom officiel : Les profondeurs des Saisons", ns.InstanceName(16871) == "Les profondeurs des Saisons")
 
 -- 2) Rares : détection retirée (voir test_no_rares.lua) ; plus de réception d'alertes de la guilde
 check("pas de réception d'alertes de la guilde", ns.OnRareMessage == nil)

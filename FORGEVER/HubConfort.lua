@@ -82,7 +82,7 @@ ns.ConfortDefine("guilde", "Ce que tu partages avec ta guilde", {
 ns.ConfortDefine("guilde", "Chez toi", {
   { key = "mapPins", opt = "mapPins", label = "Membres sur la carte du monde", desc = "Les membres en ligne, en points de la couleur de leur classe (touche M)." },
   { key = "cdAlertGuilde", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand une transmutation, l'étoffe lunaire ou le tamis à sel est prêt." },
-  { key = "minimapGuildeSeule", opt = "minimapGuild", label = "Bouton « Guilde » sur la minimap", desc = "Tabard de guilde. Clic : espace guilde · clic droit : réglages." },
+  { key = "minimapGuildeSeule", opt = "minimapGuild", label = "Bouton « Guilde » sur la minicarte", desc = "Tabard de guilde. Clic : espace guilde · clic droit : réglages." },
 }, 20)
 
 ---------------------------------------------------------------------------
@@ -132,13 +132,13 @@ hiddenPagesOnce()
 ---------------------------------------------------------------------------
 local function info(key, label, desc) return { key = key, kind = "info", label = label, desc = desc } end
 ns.ConfortDefine("aide", "Les clics utiles", {
-  info("help:mini", "Bouton « Mon personnage » de la minimap", "Clic : ton personnage · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : ces réglages · glisser : déplacer"),
+  info("help:mini", "Bouton « Mon personnage » de la minicarte", "Clic : ton personnage · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : ces réglages · glisser : déplacer"),
   info("help:lists", "Dans les listes", "Clic droit : liste de souhaits · Maj + clic : lien dans le chat · Ctrl + clic : essayer sur ton perso · Alt + clic : liens Wowhead et JudgeHype · survol : infobulle de l'objet"),
   info("help:title", "Un titre avec une flèche", "Clique dessus : il mène aux autres pages du même sujet."),
   info("help:sheet", "Fiche du personnage", "Alt + clic droit sur un emplacement : verrouiller / libérer"),
 }, 10).side = "perso"
 ns.ConfortDefine("aide", "Les clics utiles", {
-  info("help:gmini", "Bouton « Guilde » de la minimap", "Clic : espace guilde · clic droit : ces réglages · glisser : déplacer"),
+  info("help:gmini", "Bouton « Guilde » de la minicarte", "Clic : espace guilde · clic droit : ces réglages · glisser : déplacer"),
   info("help:avail", "Disponibilités", "Dispos : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand"),
   info("help:share", "Partage", "Fiches, recettes, disponibilités et banque de guilde passent par le canal caché de la guilde, entre membres qui ont l'addon"),
 }, 10).side = "guild"

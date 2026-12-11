@@ -63,7 +63,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 
 Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulations WoWSims Forever** publiées par [swingtimer.com](https://swingtimer.com/wow-forever/stat-weights/), faites uniquement sur WoW Forever :
 
-- build de jeu **1.60.1.71139** (base d'objets du 2026-12-01), calcul du **2026-12-03** ;
+- build de jeu **1.60.1.71346**, calcul du **2026-12-10** ;
 - personnages niveau 60, cible niveau 63, combats de 120 s, **20 000 combats par build**.
 
 **Lus directement dans le client du jeu (officiel)** : les stats de chaque objet, la conversion points → % du toucher et du critique, ton toucher actuel.
@@ -243,6 +243,7 @@ GNU GPL version 3 ou ultérieure (depuis la version 3.8.0 ; MIT auparavant). Dé
 Liste complète et licences : `FORGEVER/NOTICE.md` (dont OneForAll - Forever pour les réputations et le contrôle des recettes de métier, wago.tools pour les tables du client, ForeverDB pour les builds et les arbres de talents, QuestieDB pour les maîtres de métier, les noms de PNJ et les quêtes).
 - Sorts du maître de classe (TrainerData.lua) : addon « What's Training? » (Sveng), version WoW Forever, licence MIT, Copyright (c) 2019. Régénérer avec `python3 tools/gen_trainer.py <WhatsTraining/Classes/Camelot>`.
 - Objets, ensembles et enchantements : WoWSims Forever (licence MIT), fichiers du jeu. Enchantements absents des serveurs et lien avec leur recette : Wowhead Forever, recoupé avec Crafter's Journal (`python3 tools/check_enchants.py`, à relancer après une mise à jour du jeu).
+- Butin des raids ouverts le 10/12/2026 (Sommet d'Hyjal, Les profondeurs des Saisons, Repaire d'Onyxia) : Wowhead Forever, complété par Method ; numéros des combats : BigWigs_Forever (voir `tools/raids/loot.json`).
 - Classement d'avant raid des 28 spés : listes de WoWSims Forever, Icy Veins, Wowhead, Method et Overgear (relevé du 08/12/2026, voir `tools/bis_sources/`).
 - Noms français, conditions et prix : API officielle Blizzard (namespace WoW Forever).
 - Harmonisations : numéros, titres et zones des quêtes vérifiés dans l'API officielle Blizzard (namespace WoW Forever) ; ordre des chaînes de WoW classique.

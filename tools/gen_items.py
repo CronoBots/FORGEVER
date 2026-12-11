@@ -7,14 +7,15 @@ Garde les objets équipables disponibles en jeu (phase 1) et ceux des prochaines
 avec : emplacement, type d'armure/arme, niveau requis, niveau d'objet, qualité, classes, faction,
 stats (+ valeur moyenne des effets « Utiliser » et des procs à N par minute), DPS, vitesse,
 ensemble, objet unique, date d'ouverture (contenu annoncé) et la première source.
+Le butin des raids que la base ne situe pas encore vient de tools/raids/loot.json (Wowhead Forever et Method).
 """
-import json, sys, math
+import json, os, sys, math
 
 LATER = "9999-12-31"  # objets des prochaines mises à jour (phase 2 des fichiers du jeu), pas encore datés
 SCHEDULED = [  # contenu annoncé : butin disponible à partir de la date (identique à la synchro du site)
     # Onyxia (zone 2159), les Veilleurs (raid Hyjal), et les quêtes de la tête d'Onyxia (récompenses : pendentif,
     # chevalière, talisman ; Quel'Serrar) qui ne sont faisables qu'avec le raid
-    {"date": "2026-12-09", "zones": [2159], "factions": [2819], "quests": [7490, 7491, 7495, 7496, 7509]},
+    {"date": "2026-12-09", "zones": [2159, 16597, 16871], "factions": [2819], "quests": [7490, 7491, 7495, 7496, 7509]},
 ]
 # proto.Stat de WoWSims -> clés de stats de l'addon (les bonus d'école de magie ne sont pas des stats d'objet en jeu)
 STAT = {0: "STR", 1: "AGI", 2: "STA", 3: "INT", 13: "SPI", 14: "AP", 15: "RAP", 16: "FAP", 17: "HIT", 18: "CRIT",
@@ -39,7 +40,10 @@ RANGED = {1: ("INVTYPE_RANGED", 2, 2), 2: ("INVTYPE_RANGEDRIGHT", 2, 18), 3: ("I
           4: ("INVTYPE_THROWN", 2, 16), 5: ("INVTYPE_RANGEDRIGHT", 2, 19), 6: ("INVTYPE_RELIC", 4, 8),
           7: ("INVTYPE_RELIC", 4, 7), 8: ("INVTYPE_RELIC", 4, 9)}
 # Raids de Classic (les fichiers ne précisent pas la difficulté pour Onyxia)
-RAID_ZONES = [2159, 2717, 2677, 1977, 3429, 3428, 3456]
+RAID_ZONES = [2159, 2717, 2677, 1977, 3429, 3428, 3456, 16597, 16871]
+CLOSED_RAIDS = {2717, 2677, 1977, 3429, 3428, 3456}  # raids de Classic pas encore ouverts sur Forever
+TOKEN_NPC, TOKEN_ZONE = 268044, 616  # Loren Ravenlock (mont Hyjal, 68,5 47,6) échange les jetons de palier 1 (Wowhead Forever)
+RAID_LOOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "raids", "loot.json")
 CLASS_BIT = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16, 7: 32, 8: 64, 9: 128, 11: 256}  # proto.Class -> masque
 
 
@@ -99,12 +103,26 @@ def main(path):
     npcs = {n["id"]: n["name"] for n in db["npcs"]}
     used_npcs, out = set(), []
     npc_loot, instances = {}, {}  # PNJ -> objets qu'il laisse tomber ; zone -> 1 donjon / 2 raid
+    # Butin des raids ouverts : objet -> boss ; pièce de palier -> boss qui laisse son jeton
+    raid = json.load(open(RAID_LOOT, encoding="utf-8"))
+    drops, tokens = {}, {}
+    for b in raid["bosses"]:
+        npcs[b["npc"]] = b["name"]
+        for i in b["items"]: drops[int(i)] = {"drop": {"zoneId": b["zone"], "npcId": b["npc"], "difficulty": 2}}
+    for piece, token in raid["tokens"].items():
+        tokens[int(piece)] = token
+        # Boss encore inconnu (gants, jambières) : le personnage qui échange le jeton
+        drops[int(piece)] = drops.get(token) or {"soldBy": {"zoneId": TOKEN_ZONE, "npcId": TOKEN_NPC}}
+    npcs[TOKEN_NPC] = "Loren Ravenlock"
     for it in db["items"]:
         phase = it.get("phase") or 1
         if phase > 2 or (it.get("quality") or 1) < 2: continue
         loc, cls, sub = shape(it)
         if not loc: continue
         srcs = it.get("sources") or []
+        if it["id"] in drops:  # un boss d'un raid fermé ne compte pas : l'objet tombe maintenant ailleurs
+            srcs = [s for s in srcs if (s.get("drop") or {}).get("zoneId") not in CLOSED_RAIDS]
+            if drops[it["id"]] not in srcs: srcs = srcs + [drops[it["id"]]]
         gated, any_open = None, not srcs
         for s in srcs:
             t, v = next(iter(s.items()))
@@ -114,7 +132,9 @@ def main(path):
             if sched: gated = min(gated, sched["date"]) if gated else sched["date"]
             else: any_open = True
         date = gated if (gated and not any_open) else ""
-        if phase == 2: date = LATER  # contenu des mises à jour suivantes, sans date annoncée
+        if it["id"] in tokens: date = SCHEDULED[0]["date"]
+        # (les objets de niveau 75 tombent déjà, rarement : la base les range dans la phase 2)
+        if phase == 2 and it["id"] not in drops: date = LATER  # contenu des mises à jour suivantes, sans date annoncée
         fac = it.get("factionRestriction") or 0
         if not fac and srcs:
             fs = set()
@@ -189,6 +209,9 @@ def main(path):
         ench.append("|".join(str(x) for x in [e.get("effectId", 0), e.get("spellId", 0), e.get("itemId", 0) or "", e.get("type", 0),
                     ",".join(str(t) for t in e.get("extraTypes") or []), e.get("enchantType", 0) or "", stat_str,
                     (e.get("name") or "").replace("|", "/").replace('"', "'")]))
+    lines += ["}", "", "-- Pièces de palier 1 qui s'échangent contre un jeton : objet -> jeton", "ns.TOKEN_ITEMS = {"]
+    kept = {i for i, _ in out}
+    lines += [f"  [{i}] = {t}," for i, t in sorted(tokens.items()) if i in kept]
     lines += ["}", "", "-- Zones instanciées : 1 = donjon, 2 = raid", "ns.INSTANCES = {"]
     lines += [f"  [{z}] = {k}," for z, k in sorted(instances.items())]
     names = {it["id"]: it.get("name") or "" for it in db["items"]}

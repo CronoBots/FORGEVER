@@ -67,8 +67,8 @@ PAGE_FUNCS.home = function()
     end
   end
   if C_Container and free <= 4 then
-    todo[#todo + 1] = { title = "Sacs presque pleins (" .. free .. " place(s) libre(s))", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_08",
-      sub = "Passe chez un marchand. Objets inutiles à vendre : voir le rapport détaillé.", rightColor = { 1, 0.5, 0.2 }, right = "!" }
+    todo[#todo + 1] = { title = "Sacs presque pleins (" .. ns.N(free, "place libre", "places libres") .. ")", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_08",
+      sub = "Passe chez un marchand. Objets inutiles : /wfo vendre.", rightColor = { 1, 0.5, 0.2 }, right = "!" }
   end
   if worst < 0.25 then
     todo[#todo + 1] = { title = string.format("Équipement abîmé (%.0f %%)", worst * 100), quality = 1, icon = "Interface\\Icons\\Trade_BlackSmithing",
@@ -307,9 +307,9 @@ local AH_BUDGETS = { 0, 10, 25, 50, 100, 250, 500, 1000 }
 local AH_SLOTS = { { "", "Tous" }, { "INVTYPE_HEAD", "Tête" }, { "INVTYPE_NECK", "Cou" }, { "INVTYPE_SHOULDER", "Épaules" },
   { "INVTYPE_CLOAK", "Dos" }, { "INVTYPE_CHEST", "Torse" }, { "INVTYPE_WRIST", "Poignets" }, { "INVTYPE_HAND", "Mains" },
   { "INVTYPE_WAIST", "Taille" }, { "INVTYPE_LEGS", "Jambes" }, { "INVTYPE_FEET", "Pieds" }, { "INVTYPE_FINGER", "Anneaux" },
-  { "INVTYPE_TRINKET", "Bijoux" }, { "weapon", "Armes" }, { "ranged", "Distance" } }
+  { "INVTYPE_TRINKET", "Bijoux" }, { "weapon", ns.FrEn("Armes", "Weapons") }, { "ranged", "Distance" } }
 local AH_TYPES = { { "", "Tous" }, { "a1", "Tissu" }, { "a2", "Cuir" }, { "a3", "Mailles" }, { "a4", "Plaques" },
-  { "w", "Armes" }, { "j", "Bijoux, anneaux, cous, dos" } }
+  { "w", ns.FrEn("Armes", "Weapons") }, { "j", "Bijoux, anneaux, cous, dos" } }
 PAGE_FUNCS.ah = function()
   local ups, t = ns:AHUpgrades()
   local budget = (ns.db.ahBudget or 0) * 10000
@@ -368,7 +368,7 @@ PAGE_FUNCS.ah = function()
   showTiles({
     { tostring(#ups), "Améliorations en vente", "Interface\\Icons\\Spell_ChargePositive" },
     { bestUp > 0 and string.format("+%.0f %%", bestUp) or "—", "Meilleur gain en vente", "Interface\\Icons\\INV_Crown_01" },
-    { sellN > 0 and M(math.floor(sellGain + 0.5)) or "—", sellN .. " objet" .. (sellN > 1 and "s" or "") .. " à vendre à l'HV", "Interface\\Icons\\INV_Misc_Coin_02" },
+    { sellN > 0 and M(math.floor(sellGain + 0.5)) or "—", ns.N(sellN, "objet à vendre à l'HV", "objets à vendre à l'HV"), "Interface\\Icons\\INV_Misc_Coin_02" },
     { tostring(deals), "À bon prix", "Interface\\Icons\\INV_Misc_Coin_01" },
   })
   placeList(LIST_TOP - 88)
@@ -398,7 +398,7 @@ PAGE_FUNCS.ah = function()
       vl[#vl + 1] = { header = "Moins cher à l'HV que chez le marchand", count = #cheaper }
       for i, c in ipairs(cheaper) do if i <= 60 then vl[#vl + 1] = vrow(c, "−" .. M(math.floor(c.save + 0.5)), "par unité", { 0.3, 1, 0.4 }) end end
     end
-    hub.pageSub:SetText(scanTxt .. " · Prix de l'HV par unité ; gains calculés après la commission de 5 %.")
+    hub.pageSub:SetText(scanTxt .. " · Prix de l'HV par unité ; gains calculés après la commission.")
     showRows(vl, "Pas encore de prix à comparer : lis les prix à l'hôtel des ventes, et passe chez des marchands (leurs prix sont notés).")
     return
   end
@@ -496,7 +496,7 @@ PAGE_FUNCS.trainer = function()
   for _, e in ipairs(now) do list[#list + 1] = row(e, "|cff00ff00À apprendre|r · ") end
   for _, e in ipairs(soon) do list[#list + 1] = row(e, "|cffaaaaaaBientôt|r · ") end
   if petNow and #petNow > 0 then
-    list[#list + 1] = { title = string.format("%d technique%s de familier chez le dresseur de familiers", #petNow, #petNow > 1 and "s" or ""), quality = 1,
+    list[#list + 1] = { title = ns.N(#petNow, "technique de familier chez le dresseur de familiers", "techniques de familier chez le dresseur de familiers"), quality = 1,
       icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Chez le dresseur de familiers de ta ville", noWish = true }
   end
   showRows(list, "Rien à apprendre chez ton maître de classe : tout est déjà appris.")
@@ -541,7 +541,7 @@ local function PAGE_CRAFT_COSTS(cur)
     list[#list + 1] = { title = "Comment lire ces chiffres", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_01", noWish = true,
       sub = string.format("%d recettes au prix complet, %d avec un composant sans prix. Clic sur une recette : détail de chaque composant.", priced, unknown),
       tipLines = { "Coût de revient : somme des composants au prix le plus bas connu (marchand, hôtel des ventes, ou fabrication par un de tes personnages qui connaît la recette du composant).",
-        "Bénéfice : prix de vente à l'hôtel des ventes, moins la commission de 5 %, le dépôt et le coût de revient. Le jeu te rend le dépôt si l'objet se vend.",
+        "Bénéfice : prix de vente à l'hôtel des ventes, moins la commission, le dépôt et le coût de revient. Le jeu te rend le dépôt si l'objet se vend.",
         "Prix des marchands : notés à chaque visite. Prix de l'hôtel des ventes : les plus récents, lus par toi ou par ta guilde.",
         "Les composants que tu possèdes déjà sont signalés : les utiliser ne coûte rien de plus, mais ils ont une valeur de revente." } }
   end
@@ -1078,10 +1078,9 @@ end
 ---------------------------------------------------------------------------
 -- Donjons et raids, façon journal : cartes illustrées, puis boss à gauche et butin en grille à droite.
 -- Illustrations : écrans de chargement du client (identifiants de fichiers du jeu), sinon un fond uni.
--- Excavations et Dalaran : écrans de chargement propres à Forever (fichiers 7963777 et 7963775 du jeu).
--- Autres donjons propres à Forever : l'illustration du journal des donjons du jeu (Forever charge celui de
--- Blizzard ; EJ_GetInstanceInfo, 5e valeur), sinon, en attendant, l'écran de chargement d'un donjon du même genre
--- (salles naines, ruines de Lordaeron, cité engloutie, forteresse ogre, prison, repaire de furbolgs, titans).
+-- Donjons propres à Forever : leurs propres écrans de chargement (tables Map et LoadingScreens du client, 11/12/2026).
+-- Nouveaux raids : leur écran n'est pas encore lisible dans ces tables ; l'illustration du journal des donjons du jeu
+-- (EJ_GetInstanceInfo, 5e valeur), sinon, en attendant, l'écran d'un donjon du même genre.
 ---------------------------------------------------------------------------
 local INST_ART = {
   [2437] = 131862, [718] = 131882, [1581] = 131833, [209] = 131869, [719] = 131823, [717] = 131870, [721] = 131841,
@@ -1089,17 +1088,19 @@ local INST_ART = {
   [1584] = 131824, [1583] = 131825, [2557] = 131835, [2017] = 131871, [2057] = 131868, [2717] = 131851, [2677] = 131827,
   [1977] = 131886, [3429] = 131818, [3428] = 131819, [3456] = 131854,
   [2159] = "Interface\\EncounterJournal\\UI-EJ-DungeonButton-Onyxia",
-  [16732] = 7963777, [16544] = 7963775,
+  [16732] = 7963777, [16544] = 7963775, [16611] = 7963782, [16919] = 7963781, [16550] = 7963741, [16554] = 7963784,
+  [16620] = 7963734, [16667] = 7963783, [16842] = 7963780,
 }
-local STAND_IN = { [16919] = 131824, [16611] = 131871, [16550] = 131823, [16842] = 131835, [16620] = 131870, [16554] = 131850, [16667] = 131876 }
+local STAND_IN = { [16871] = 7963784, [16597] = 131850 } -- (tanière des furbolgs, jardins de Maraudon)
 -- Partie utile de chaque image (coordonnées de texture) et son format (largeur / hauteur, en pixels).
 -- Écrans de chargement classiques : 4:3, sans 2 % de bord de chaque côté.
 local ART_LOAD43 = { 0.02, 0.98, 0, 1, 1.28 }
 local ART_LORE = { 0, 0.7617, 0, 0.65625, 1.16 } -- illustration du journal (390 × 336, comme le journal du jeu la montre)
+local ART_FOREVER = { 0, 1, 0.161, 0.841, 2.61 } -- écrans propres à Forever : 2992 × 1684, bandes vides en haut et en bas
 local ART_REGION = {
   [2159] = { 0, 0.68, 0, 0.73, 1.86 },           -- bouton du journal des donjons (174 × 93)
-  [16732] = { 0, 1, 0, 1, 2.34 }, [16544] = { 0, 1, 0, 1, 2.34 },
 }
+for _, z in ipairs({ 16732, 16544, 16611, 16919, 16550, 16554, 16620, 16667, 16842, 16871 }) do ART_REGION[z] = ART_FOREVER end
 -- Illustrations du journal des donjons du jeu, par nom d'instance (tier affiché, jamais changé ; lu une fois
 -- trouvé, nouvel essai plus tard tant que le journal ne donne rien)
 local ejLore, ejTry = nil, 0
@@ -1525,7 +1526,7 @@ local function drawInstCards(v, list)
     c.lvl:SetTextColor(forMe and 0.55 or 0.92, forMe and 1 or 0.92, forMe and 0.6 or 0.92)
     local a = accent()
     pcall(c.line.SetColorTexture, c.line, a[1], a[2], a[3], 0.85)
-    if not x.open then c.ups:SetText(ns.OpenDateText(x.date)); c.ups:SetTextColor(1, 0.6, 0.25)
+    if not x.open then c.ups:SetText((x.date == nil or x.date == ns.LATER_DATE) and "à venir" or ns.OpenDateText(x.date)); c.ups:SetTextColor(1, 0.6, 0.25)
     elseif x.ups > 0 then c.ups:SetText(string.format("%d amélioration%s · max +%.0f", x.ups, x.ups > 1 and "s" or "", x.best)); c.ups:SetTextColor(0.35, 1, 0.45)
     else c.ups:SetText(x.count .. (x.count > 1 and " objets" or " objet")); c.ups:SetTextColor(0.8, 0.82, 0.86) end
     edge(c, skin().border)
@@ -1644,11 +1645,17 @@ PAGE_FUNCS.instances = function()
     local lvl = info and (info[1] == info[2] and tostring(info[1]) or (info[1] .. "-" .. info[2])) or "?"
     local open, when = ns:InstanceOpen(zid)
     if open == false and when then lvl = lvl .. " · " .. ns.OpenDateText(when) end
-    hub.pageSub:SetText(string.format("%s · niveau %s · %d joueurs · %d boss · %d quêtes. En vert : ce qui t'améliore pour ta spé.",
-      ns.IsRaidInstance(zid) and "Raid" or "Donjon", lvl, info and info[3] or 5, #bosses, math.max(#quests, (ns:InstanceQuestCount(zid)))))
+    local nq = math.max(#quests, (ns:InstanceQuestCount(zid)))
+    -- Raid récent : certains boss n'ont pas encore de butin connu
+    local all = #bosses
+    for _, r in ipairs(ns.RAIDS or {}) do if r.zid == zid and (r.boss or 0) > all then all = r.boss end end
+    hub.pageSub:SetText(string.format("%s · niveau %s · %d joueurs · %s%s. En vert : ce qui t'améliore pour ta spé.",
+      ns.IsRaidInstance(zid) and "Raid" or "Donjon", lvl, info and info[3] or 5, all .. ns.FrEn(" boss", all == 1 and " boss" or " bosses")
+        .. (all > #bosses and ns.FrEn(", butin connu pour " .. #bosses, ", loot known for " .. #bosses) or ""),
+      nq > 0 and " · " .. ns.N(nq, "quête", "quêtes") or ""))
     hub.toolFirst = true
     toolButton(1, "← Retour", 90, function() hub.instSel = false; hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end)
-    local tabs = { { "boss", "Boss (" .. #bosses .. ")" }, { "quests", "Quêtes (" .. math.max(#quests, (ns:InstanceQuestCount(zid))) .. ")" }, { "loot", "Tout le butin" } }
+    local tabs = { { "boss", ns.FrEn("Boss", "Bosses") .. " (" .. #bosses .. ")" }, { "quests", "Quêtes (" .. nq .. ")" }, { "loot", "Tout le butin" } }
     for i, t in ipairs(tabs) do
       toolButton(i + 1, t[2], 80, function() hub.instTab = t[1]; hub.instBoss = false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0; resetScroll(); ns:ShowHub("instances") end, hub.instTab == t[1], "seg")
     end
@@ -1712,15 +1719,7 @@ PAGE_FUNCS.instances = function()
     else keep = not x.open end
     if keep and (q == "" or ns.Fold(x.name):find(q, 1, true)) then list[#list + 1] = instanceEntry(x); cards[#cards + 1] = x end
   end
-  if hub.instFilter == "r" or hub.instFilter == "soon" then
-    for _, a in ipairs(ns.ANNOUNCED_RAIDS or {}) do
-      list[#list + 1] = { key = "ann:" .. a.name, title = a.name, quality = 1, titleColor = { 1, 0.55, 0.2 }, icon = INST_ICON.soon,
-        sub = string.format("Raid · %d joueurs · %s · %s", a.size, a.where, ns.OpenDateText(a.date)),
-        right2 = "butin pas encore dans les fichiers du jeu" }
-    end
-  end
-  -- Raids annoncés sans butin : liste classique ; sinon les cartes illustrées
-  if #list == #cards and #cards > 0 then
+  if #cards > 0 then
     hub.scroll:Hide()
     for _, r in ipairs(hub.rows) do r:Hide() end
     hub.instView = hub.instView or buildInstView(hub)

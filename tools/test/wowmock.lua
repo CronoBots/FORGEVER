@@ -124,7 +124,7 @@ C_Container = {
   GetContainerItemInfo = function(b, s) local l = BAGS[b] and BAGS[b][s]; return l and { hyperlink = l, isBound = true } or nil end,
 }
 C_TooltipInfo = { GetBagItem = function() return { lines = {} } end }
-C_Map = { GetAreaInfo = function(id) return "Zone" .. id end }
+C_Map = { GetAreaInfo = function(id) return id ~= 16597 and id ~= 16871 and "Zone" .. id or nil end }
 C_QuestLog = { GetTitleForQuestID = function(id) return nil end }
 function PlaySound() end
 SOUNDKIT = {}

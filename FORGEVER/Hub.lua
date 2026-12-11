@@ -83,7 +83,7 @@ local GUILD_NAV = {
   { "g:tasks", "Effort", "Interface\\Icons\\INV_Misc_Herb_BlackLotus", title = "Effort de guilde", desc = "Tâches des officiers et parts de chacun" },
   { sep = true },
   { "g:crafts", "Recettes", "Interface\\Icons\\Trade_BlackSmithing", desc = "Toutes les recettes, qui les fait, où les trouver" },
-  { "g:artisans", "Artisans", "Interface\\Icons\\Trade_Engineering", desc = "Qui fait quoi, et les cooldowns prêts" },
+  { "g:artisans", "Artisans", "Interface\\Icons\\Trade_Engineering", desc = "Qui fait quoi, et les recharges prêtes" },
   { "g:shop", "Courses", "Interface\\Icons\\INV_Crate_01", title = "Liste de courses", desc = "Composants à réunir" },
   { sep = true },
   { "g:bank", "Banque", "Interface\\Icons\\INV_Misc_Bag_08", title = "Banque de guilde", desc = "Contenu, dépôts et retraits" },
@@ -1582,12 +1582,12 @@ local function talentButton(g, i)
       local ctx = ns.TalentWhyContext(self.whyTalent, g2.buildRole, want, e.max, (g2.treePts and g2.treePts[self.treeIndex]) or 0,
         (g2.treeRank and g2.treeRank[self.treeIndex]) or 3, e.tier == lastTier)
       ns.TrAdd(GameTooltip, ctx, want > 0 and 0.3 or 0.75, want > 0 and 1 or 0.75, want > 0 and 0.45 or 0.75, true)
-      if want > e.rank then ns.TrAdd(GameTooltip, string.format("À prendre : %d point(s)", want - e.rank), 0.3, 1, 0.4)
-      elseif e.rank > want then ns.TrAdd(GameTooltip, string.format("En trop par rapport au build : %d point(s)", e.rank - want), 1, 0.4, 0.4) end
+      if want > e.rank then ns.TrAdd(GameTooltip, "À prendre : " .. ns.N(want - e.rank, "point", "points"), 0.3, 1, 0.4)
+      elseif e.rank > want then ns.TrAdd(GameTooltip, "En trop par rapport au build : " .. ns.N(e.rank - want, "point", "points"), 1, 0.4, 0.4) end
       -- Ordre des points du build : niveaux où il prend ce talent
       local o = g2.order and g2.order[e]
       if o then
-        ns.TrAdd(GameTooltip, o[1] == o[2] and string.format("Pris au niveau %d", o[1]) or string.format("Pris aux niveaux %d à %d", o[1], o[2]), 0.6, 0.6, 0.6)
+        ns.TrAdd(GameTooltip, o[1] == o[2] and string.format("Pris au niveau %d", o[1]) or string.format(ns.FrEn("Pris aux niveaux %d à %d", "Taken at levels %d to %d"), o[1], o[2]), 0.6, 0.6, 0.6)
       end
       -- Consensus : combien de guides prennent ce talent (au rang du build, ou au moins un point s'il n'est pas pris)
       local v = g2.votes and e.spell and (g2.votes[e.spell] or 0)

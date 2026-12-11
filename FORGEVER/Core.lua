@@ -152,6 +152,7 @@ do
     local r = table.concat(out):gsub("(%d%d/%d%d) à (%d%d?[:h]%d%d)", "%1 at %2"):gsub("%f[%w]le (%d%d/%d%d)", "on %1"):gsub("(%S) ([:;!?])", "%1%2"):gsub("« ", "\""):gsub(" »", "\""):gsub("«", "\""):gsub("»", "\""):gsub("n° ?", "#")
     -- « il y a 5 min » : « 5 min ago » (un jour s'écrit « d »)
     r = r:gsub("%f[%w]ago (%d+) (%a+)", function(n, u) return n .. " " .. (u == "j" and "d" or u) .. " ago" end)
+    r = r:gsub("(%d) %%", "%1%%") -- « 23 % » : « 23% »
     if memoN > 4000 then memo, memoN = {}, 0 end
     memo[s], memoN = r, memoN + 1
     return r
@@ -177,6 +178,13 @@ do
   function ns.TrAdd2(tt, a, b, ...) return tt:AddDoubleLine(ns.Tr(a), ns.Tr(b), ...) end
   function ns.TrTip(tt, t, ...) return tt:SetText(ns.Tr(t), ...) end
 end
+
+-- Mot qui n'a pas la même traduction partout (« Armes » : la spé du guerrier, ou un type d'objet) : choisi sur place
+function ns.FrEn(fr, en) return ns.LANG == "en" and en or fr end
+-- « 1 objet gris vendu », « 3 objets gris vendus » (zéro : singulier en français, pluriel en anglais)
+function ns.N(n, one, many) return n .. " " .. ((n > 1 or n == 0 and ns.LANG == "en") and many or one) end
+-- Heure d'une opération de la banque, connue à une heure près
+function ns.AroundHour(t) return "vers " .. date("%H", t or 0) .. ns.FrEn(" h", ":00") end
 
 -- Début de ligne en majuscule (« niveau connu : 2 / 4 » → « Niveau connu : 2 / 4 ») : les couleurs et les icônes
 -- en tête sont sautées ; « iLvl » garde sa minuscule. Le reste de la ligne ne change pas.

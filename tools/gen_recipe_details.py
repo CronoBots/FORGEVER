@@ -2,7 +2,8 @@
 """Composants, paliers de couleur, catégorie et quantité de chaque recette de métier de WoW Forever.
 
 Source : les tables du client Forever lui-même (wago.tools, produit « wowf ») : SpellReagents, SkillLineAbility,
-SpellEffect et TradeSkillCategory (noms français et anglais). Contrôle facultatif : les recettes de l'addon
+SpellEffect et TradeSkillCategory (noms français et anglais), plus les correctifs de composants (08/12/2026 : coûts
+baissés, news.blizzard.com/en-us/article/24315281). Contrôle facultatif : les recettes de l'addon
 OneForAll (GPL-3.0-or-later), si son dossier est donné en second argument ; les écarts sont affichés, et les
 recettes du client qu'il connaît en plus de « What's Training? » sont ajoutées.
 
@@ -56,6 +57,14 @@ def main():
                 out[item] = out.get(item, 0) + n
         if out:
             reag[int(r["SpellID"])] = out
+    # Correctifs envoyés par Blizzard après le build (https://wago.tools/hotfixes?search=<build>+spellreagents) : ils
+    # remplacent les composants de la table. Fichier : { n° de ligne: { "push": n, "st": 1, "d": [ID, sort, objets, nombres, …] } }
+    fixes = os.path.join(folder, "hotfix_SpellReagents.json")
+    if os.path.exists(fixes):
+        with open(fixes, encoding="utf-8") as f:
+            for v in sorted(json.load(f).values(), key=lambda x: x["push"]):
+                if v["st"] == 1 and v["d"][1] in reag:
+                    reag[v["d"][1]] = {i: n for i, n in zip(v["d"][2], v["d"][3]) if i > 0 and n > 0}
     skill = {}
     for r in rows(folder, "SkillLineAbility"):
         if int(r["SkillLine"]) in PROFS:
@@ -125,7 +134,8 @@ def main():
     out = ["local ADDON, ns = ...", "",
            "-- Composants, paliers de couleur, catégorie et quantité fabriquée de chaque recette de métier.",
            "-- Source : tables du client WoW Forever %s (wago.tools) : SpellReagents, SkillLineAbility, SpellEffect," % BUILD,
-           "-- TradeSkillCategory ; contrôlées avec les recettes de OneForAll (GPL-3.0-or-later).",
+           "-- TradeSkillCategory, et correctifs de composants de Blizzard (08/12/2026) ; contrôlées avec les recettes de",
+           "-- OneForAll (GPL-3.0-or-later).",
            "-- Généré par tools/gen_recipe_details.py. Ne pas modifier à la main.",
            "-- Champs : sort|catégorie|jaune à|gris à|quantité|composant:nombre,…",
            "ns.RECIPE_DETAILS = {"]

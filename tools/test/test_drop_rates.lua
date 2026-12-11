@@ -11,13 +11,15 @@ local clean = function(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", "
 
 -- Données : chaque ligne lisible, chaque objet connu de l'addon, jamais plus de butins que de victoires
 local n, bad = 0, {}
+local tokens = {}; for _, t in pairs(ns.TOKEN_ITEMS) do tokens[t] = true end
 for npc, raw in pairs(ns.DROP_RATES or {}) do
   n = n + 1
   local k, list = raw:match("^(%d+)|(.+)$")
   if not k then bad[#bad + 1] = npc
   else
     for id, c in list:gmatch("(%d+):(%d+)") do
-      if tonumber(c) > tonumber(k) or not ns.DBItem(tonumber(id)) then bad[#bad + 1] = npc .. ":" .. id end
+      -- (jeton de palier 1 : pas un équipement, il donne sa chance aux pièces contre lesquelles il s'échange)
+      if tonumber(c) > tonumber(k) or not (ns.DBItem(tonumber(id)) or tokens[tonumber(id)]) then bad[#bad + 1] = npc .. ":" .. id end
     end
   end
 end
@@ -30,8 +32,8 @@ check("monstres ordinaires : pas de chance", ns.DropChance(0, 13142) == nil and 
 ns.DROP_RATES[999999] = "5|13142:2"
 check("moins de 20 victoires relevées : rien d'affiché", ns.DropChance(999999, 13142) == nil)
 ns.DROP_RATES[999999] = nil
-check("textes : 23 %, 4.5 %, < 0.1 %, 10 271", ns.ChanceText(23.4) == "23 %" and ns.ChanceText(4.46) == "4.5 %"
-  and ns.ChanceText(0.01) == "< 0.1 %" and ns.BigNum(10271) == "10 271" and ns.BigNum(980) == "980")
+check("textes : 23 %, 4,5 %, < 0,1 %, 10 271", ns.ChanceText(23.4) == "23 %" and ns.ChanceText(4.46) == "4,5 %"
+  and ns.ChanceText(0.01) == "< 0,1 %" and ns.BigNum(10271) == "10 271" and ns.BigNum(980) == "980")
 local p1, p2 = ns.DropChance(10363, 13142), ns.DropChance(10363, 13141)
 local any = ns.UpgradeChance(10363, { { d = { id = 13142 } }, { d = { id = 13141 } }, { d = { id = 2589 } } })
 check("chance d'au moins un objet sur deux", p1 and p2 and any and math.abs(any - 100 * (1 - (1 - p1 / 100) * (1 - p2 / 100))) < 1e-6)

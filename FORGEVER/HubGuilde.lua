@@ -1436,8 +1436,8 @@ GUILD_TABS.events = function()
     local day = ns.DAYS[(date("*t", e.date).wday + 5) % 7 + 1]
     list[#list + 1] = {
       title = e.raid .. " — " .. day .. " " .. date("%d/%m à %H:%M", e.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
-      sub = string.format("par %s%s · |cff00ff00%d présent%s|r  %s %d  %s %d  %s %d · %d peut-être · %d absent%s", ns.ShortName(e.by),
-        (e.note and e.note ~= "") and (" · " .. e.note) or "", c.Y, c.Y > 1 and "s" or "", ns.RoleIcon("T"), roles.T, ns.RoleIcon("H"), roles.H, ns.RoleIcon("D"), roles.D, c.M, c.N, c.N > 1 and "s" or ""),
+      sub = string.format("par %s%s · |cff00ff00%d présent%s|r  %s %d  %s %d  %s %d · %d peut-être · %s", ns.ShortName(e.by),
+        (e.note and e.note ~= "") and (" · " .. e.note) or "", c.Y, c.Y > 1 and "s" or "", ns.RoleIcon("T"), roles.T, ns.RoleIcon("H"), roles.H, ns.RoleIcon("D"), roles.D, c.M, ns.N(c.N, "absent", "absents")),
       right = mine and STATUS[mine.st] or "|cff999999Pas inscrit|r", right2 = "Clic : changer ma réponse",
       onClick = function() ns:GuildSignup(e.id, mine and NEXT_STATUS[mine.st] or "Y") end,
       -- Annulation envoyée à toute la guilde et sans retour possible : confirmation d'abord
@@ -2051,7 +2051,7 @@ GUILD_TABS.att = function()
       local mine = ns.AttOf(myRec, a.key)
       local myStep = (myRec.attStep and myRec.attStep[a.key]) or 0
       local me = mine and "|cff4dff66toi : fait|r" or ((myStep > 0 and total > 0) and ("|cffffd100toi : " .. myStep .. "/" .. total .. "|r") or "|cffff6060toi : à faire|r")
-      local sub = me .. " · |cff4dff66" .. #done .. " l'ont|r" .. (#going > 0 and (" · |cffffd100" .. #going .. " en cours|r") or "")
+      local sub = me .. " · |cff4dff66" .. #done .. ns.FrEn(#done > 1 and " l'ont" or " l'a", #done == 1 and " has it" or " have it") .. "|r" .. (#going > 0 and (" · |cffffd100" .. #going .. " en cours|r") or "")
         .. (#missing > 0 and (" · " .. #missing .. " à faire") or "") .. (unknown > 0 and (" · |cff9a9a9a" .. unknown .. " sans l'addon|r") or "")
       if e.date then sub = "|cffffd100Ouvre le " .. e.date:gsub("^(%d+)-(%d+)-(%d+)$", "%3/%2") .. "|r · " .. sub end
       local row = groupRow(key, a.name, attIcon(a), mine and { 0.3, 1, 0.4 } or nil, sub, #done .. " / " .. known, open,
@@ -2335,7 +2335,7 @@ GUILD_TABS.bank = function()
         sub = ns.ShortName(e.who or "?") .. (kind and (" · " .. kind) or "") .. (where and (" · " .. where) or ""),
         right = (dep and "+" or "-") .. (e.money and ns.MoneyText(e.money) or ("×" .. (e.qty or 1))),
         rightColor = dep and { 0.3, 1, 0.4 } or { 1, 0.45, 0.45 },
-        right2 = "vers " .. date("%H", e.t or 0) .. " h" }
+        right2 = ns.AroundHour(e.t) }
       shown = shown + 1
       if shown >= 300 then break end
     end

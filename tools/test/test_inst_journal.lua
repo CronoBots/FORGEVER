@@ -50,15 +50,21 @@ for off = 0, 20 do
 end
 print("Tous :", count, "instances sur", #ns:InstanceList())
 assert(count == #ns:InstanceList(), "« Tous » : toutes les instances")
--- Donjon propre à Forever : l'illustration du journal des donjons du jeu, trouvée par son nom
+-- Donjon propre à Forever : son écran de chargement. Nouveau raid, dont l'écran n'est pas encore connu : l'illustration du
+-- journal des donjons du jeu, trouvée par son nom, sinon un écran du même genre
+assert(ns._InstArt(16919) == 7963781, "La salle des Thanes : son écran de chargement")
+assert(ns._InstArt(16871) == 7963784, "Les profondeurs des Saisons : écran du même genre en attendant")
 local LORE = "Interface\\EncounterJournal\\UI-EJ-LOREBG-HallofThanes"
-EJ_GetInstanceByIndex = function(i, raid) if not raid and i == 1 then return 1001, "La salle des Thanes" end end
-EJ_GetInstanceInfo = function(id) if id == 1001 then return "La salle des Thanes", "", nil, nil, LORE end end
+EJ_GetInstanceByIndex = function(i, raid) if raid and i == 1 then return 1001, "Les profondeurs des Saisons" end end
+EJ_GetInstanceInfo = function(id) if id == 1001 then return "Les profondeurs des Saisons", "", nil, nil, LORE end end
 WFOHubFrame.instOff = 0; ns:ShowHub("instances")
-local thanes
-for _, c in ipairs(v.cards) do if c._shown and c.zid == 16919 then thanes = c end end
-print("La salle des Thanes :", thanes and thanes.art._tex)
-assert(thanes and thanes.art._tex == LORE and ns._InstArt(16919) == LORE, "illustration du journal du jeu")
+local deeps
+for off = 0, 20 do
+  WFOHubFrame.instOff = off; ns:ShowHub("instances")
+  for _, c in ipairs(v.cards) do if c._shown and c.zid == 16871 then deeps = deeps or c.art._tex end end
+end
+print("Les profondeurs des Saisons :", deeps)
+assert(deeps == LORE and ns._InstArt(16871) == LORE, "illustration du journal du jeu")
 assert(ns._InstArt(1581) == 131833, "écran de chargement gardé en premier")
 EJ_GetInstanceByIndex, EJ_GetInstanceInfo = nil, nil
 GetFileIDFromPath, ns.InstanceQuestCount = realFileID, realCount

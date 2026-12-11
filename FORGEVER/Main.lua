@@ -78,7 +78,7 @@ local function SellJunk()
       local info = q.tried and C_Container.GetContainerItemInfo(q.bag, q.slot)
       if q.tried and not (info and info.itemID == q.id) then total, n = total + q.value, n + 1 end
     end
-    if n > 0 then ns.Notice(string.format("%d objet(s) gris vendu(s) : %s", n, ns.MoneyText(total))) end
+    if n > 0 then ns.Notice(ns.N(n, "objet gris vendu", "objets gris vendus") .. " : " .. ns.MoneyText(total)) end
   end)
   local i, step = 1, nil
   step = safe(function()
@@ -416,8 +416,8 @@ local HELP = {
   "|cffffd100/wfo souhaits|r : liste de souhaits",
   "|cffffd100/wfo guilde|r : espace guilde (membres, dispos, sorties, métiers, accès)",
   "|cffffd100/wfo sortie MC samedi 21h note|r : créer une sortie (officiers)",
-  "|cffffd100/wfo confort|r : les petites aides du jeu, à activer une par une",
-  "|cffffd100/wfo jeux|r : jouer avec un membre de la guilde (à activer dans Confort)",
+  "|cffffd100/wfo confort|r : les petites aides du jeu, dans Réglages",
+  "|cffffd100/wfo jeux|r : jouer avec un membre de la guilde (à activer dans Réglages)",
   "|cffffd100/wfo analyse|r : lister les améliorations dans tes sacs",
   "|cffffd100/wfo equiper|r : équiper le meilleur set (hors combat)",
   "|cffffd100/wfo profil|r [clé / auto / liste] : choisir la spé",
@@ -437,7 +437,7 @@ local HELP = {
   "|cffffd100/wfo verrou|r <emplacement> : verrouiller / libérer (aussi Alt + clic droit sur la fiche perso)",
   "|cffffd100/wfo pawn|r : exporter les poids au format Pawn (import : /wfo import ( Pawn: v1: … ))",
   "|cffffd100/wfo sauver|r : enregistrer ce que tu portes pour ta spé · |cffffd100/wfo ensemble <spé>|r : remettre l'équipement d'une spé",
-  "|cffffd100/wfo minimap|r : afficher / cacher le bouton « Mon personnage » de la minimap (|cffffd100/wfo minimap guilde|r : le bouton « Guilde »)",
+  "|cffffd100/wfo minimap|r : afficher / cacher le bouton « Mon personnage » de la minicarte (|cffffd100/wfo minimap guilde|r : le bouton « Guilde »)",
   "|cffffd100/wfo guide|r : guide (progression, donjons, raids, quêtes, réputations, métiers et recettes…)",
   "|cffffd100/wfo donjon|r : améliorations du donjon où tu es, boss par boss",
   "|cffffd100/wfo donjons|r : quêtes et butin de chaque donjon et raid · |cffffd100/wfo avenir|r : objets des prochaines mises à jour",
@@ -454,8 +454,8 @@ local HELP_EN = {
   "|cffffd100/wfo wishlist|r: wishlist",
   "|cffffd100/wfo guild|r: guild space (members, availability, events, professions, access)",
   "|cffffd100/wfo event MC saturday 9pm note|r: create an event (officers)",
-  "|cffffd100/wfo comfort|r: small game helpers, turned on one by one",
-  "|cffffd100/wfo games|r: play with a guild member (turn it on in Comfort)",
+  "|cffffd100/wfo comfort|r: small game helpers, in Settings",
+  "|cffffd100/wfo games|r: play with a guild member (turn it on in Settings)",
   "|cffffd100/wfo scan|r: list the upgrades in your bags",
   "|cffffd100/wfo equip|r: equip the best set (out of combat)",
   "|cffffd100/wfo spec|r [key / auto / list]: choose the spec",
@@ -474,7 +474,7 @@ local HELP_EN = {
   "|cffffd100/wfo zone|r: upgrades to get in the current zone",
   "|cffffd100/wfo lock|r <slot>: lock / unlock (also Alt + right-click on the character sheet)",
   "|cffffd100/wfo pawn|r: export the weights in Pawn format (import: /wfo import ( Pawn: v1: … ))",
-  "|cffffd100/wfo save|r: save the current gear in the equipment manager",
+  "|cffffd100/wfo save|r: save what you are wearing for your spec · |cffffd100/wfo set <spec>|r: put a spec's gear back on",
   "|cffffd100/wfo minimap|r: show / hide the character minimap button (|cffffd100/wfo minimap guild|r: the guild button)",
   "|cffffd100/wfo guide|r: guide (progress, dungeons, raids, quests, reputations, professions and recipes…)",
   "|cffffd100/wfo dungeon|r: upgrades in the dungeon you are in, boss by boss",
@@ -676,14 +676,14 @@ SlashCmdList.WFOPTIMIZER = function(msg)
       ns.Print(string.format("|cffff8080%s|r %s · v%s · %s%s", date("%d/%m %H:%M", r.t or 0), ns.ShortName and ns.ShortName(r.who) or r.who, r.v or "?",
         r.msg, (r.n or 1) > 1 and (" (" .. r.n .. "×)") or ""))
     end
-    ns.Print(#list == 0 and "Aucun rapport d'erreur reçu de la guilde." or (#list .. " rapport(s) reçu(s) de la guilde, gardés dans la sauvegarde."))
+    ns.Print(#list == 0 and "Aucun rapport d'erreur reçu de la guilde." or (ns.N(#list, "rapport reçu de la guilde, gardé", "rapports reçus de la guilde, gardés") .. " dans la sauvegarde."))
   elseif cmd == "erreurs" or cmd == "errors" then
     local log, n = ns.db.errLog or {}, 0
     for msg, e in pairs(log) do
       n = n + 1
       if n <= 8 then ns.Print(string.format("|cffff8080%d×|r %s", e.n or 1, msg)) end
     end
-    ns.Print(n == 0 and "Aucune erreur de l'addon notée." or (n .. " erreur(s) notée(s), enregistrées pour la correction (aucune n'a gêné le jeu)."))
+    ns.Print(n == 0 and "Aucune erreur de l'addon notée." or (ns.N(n, "erreur notée", "erreurs notées") .. ", gardées pour la correction (aucune n'a gêné le jeu)."))
   elseif cmd == "verif" or cmd == "vérif" or cmd == "verifier" or cmd == "vérifier" then
     printGameAPI(ns:CheckGameAPI())
   elseif cmd == "atelier" then -- prototype d'essai : personnage 3D de chaque race et sexe (CharacterStudio.lua)
@@ -767,7 +767,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     for stat in pairs(ns.PERCENT_STATS) do if weights[stat] then weights[stat] = weights[stat] * ns:RatingPerPercent(stat) end end
     local key = ns:GetProfileKey()
     ns:SetWeights(key, weights)
-    ns.Print(count .. " poids Pawn importé(s) pour " .. ns.PROFILES[key].name .. ".")
+    ns.Print(count .. " poids Pawn pris en compte pour " .. ns.PROFILES[key].name .. ".")
     ns:RefreshUI()
   elseif cmd == "import" then
     local weights, count = ns:ParseWeights(rest)
@@ -776,7 +776,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     else
       local key = ns:GetProfileKey()
       ns:SetWeights(key, weights)
-      ns.Print(count .. " poids importé(s) pour " .. ns.PROFILES[key].name .. ".")
+      ns.Print(count .. " poids pris en compte pour " .. ns.PROFILES[key].name .. ".")
       ns:RefreshUI()
     end
   elseif cmd == "cap" then

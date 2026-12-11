@@ -4,11 +4,13 @@ local ADDON, ns = ...
 -- Niveaux : guide des donjons de Classic ; nouveaux donjons de Forever : liste officielle de Blizzard
 -- (forum EU, après la correction de Krol'dok). Ouvertures : annonce officielle de Blizzard
 -- (raids le 10 décembre 2026 à 0 h 01, heure de Paris : news.blizzard.com/fr-fr/article/24320506, voir ns.OPEN_AT).
+-- Sommet d'Hyjal et Profondeurs des Saisons : le client n'a pas de nom de zone pour eux ; nom et numéro de carte (map)
+-- de sa table Map (wago.tools, build 1.60.1.71346). Leur butin : tools/raids/loot.json.
 
 local LATER = "9999-12-31" -- objets des mises à jour suivantes, sans date annoncée (voir tools/gen_items.py)
 ns.LATER_DATE = LATER
 
--- zone = { niveau min, niveau max, joueurs, nom de secours }
+-- zone = { niveau min, niveau max, joueurs, nom de secours, map = numéro de carte si la zone n'a pas de nom }
 ns.INSTANCE_INFO = {
   [2437] = { 13, 18, 5, "Gouffre de Ragefeu" },
   [16919] = { 13, 18, 5, "La salle des Thanes" },
@@ -33,11 +35,13 @@ ns.INSTANCE_INFO = {
   [1477] = { 50, 56, 5, "Le temple d'Atal'Hakkar" },
   [1584] = { 52, 60, 5, "Profondeurs de Rochenoire" },
   [1583] = { 55, 60, 5, "Pic Rochenoire" },
-  [2557] = { 55, 60, 5, "Hache-Tripes" },
+  [2557] = { 55, 60, 5, "Hache-tripes" },
   [16554] = { 55, 60, 5, "Repaire des Noiregueules" },
   [2017] = { 58, 60, 5, "Stratholme" },
   [2057] = { 58, 60, 5, "Scholomance" },
   [16667] = { 58, 60, 5, "La terrasse du Façonneur" },
+  [16871] = { 60, 60, 10, "Les profondeurs des Saisons", map = 3052 },
+  [16597] = { 60, 60, 20, "Sommet d'Hyjal", map = 2981 },
   [2159] = { 60, 60, 40, "Repaire d'Onyxia" },
   [2717] = { 60, 60, 40, "Cœur du Magma" },
   [2677] = { 60, 60, 40, "Repaire de l'Aile noire" },
@@ -82,14 +86,14 @@ ns.INSTANCE_WINGS = {
         10447, 10680, 10681, 10683, 10742, 10762, 10814 } },
   },
   [2557] = {
-    { name = "Hache-Tripes – Est", min = 55, max = 60, size = 5,
+    { name = "Hache-tripes – Est", min = 55, max = 60, size = 5,
       npcs = { 14327, 14349, 13280, 11490, 11492, 16097, 14354 },
       quests = { 7488, 7489, 7492, 7494, 7441, 7463, 8967, 8990 } },
-    { name = "Hache-Tripes – Ouest", min = 57, max = 60, size = 5,
+    { name = "Hache-tripes – Ouest", min = 57, max = 60, size = 5,
       npcs = { 11489, 11488, 11487, 11496, 11486, 11467, 14506 },
       quests = { 7461, 7462, 7877, 7481, 7482, 7483, 7484, 7485, 7498, 7499, 7500, 7501, 7502, 7503, 7504, 7505, 7506,
         7507, 7508, 8948, 8949, 8950 } },
-    { name = "Hache-Tripes – Nord", min = 57, max = 60, size = 5,
+    { name = "Hache-tripes – Nord", min = 57, max = 60, size = 5,
       npcs = { 14326, 14322, 14321, 14323, 14325, 14324, 11501 },
       quests = { 1193, 1318, 7703, 5518, 5519, 5525, 5528, 7429 } },
   },
@@ -145,11 +149,21 @@ end
 -- Ouvertures annoncées (feuille de route officielle) : priment sur les objets (une quête liée peut être déjà ouverte)
 ns.INSTANCE_OPEN = { [2159] = "2026-12-09" }
 
--- Raids annoncés dont le butin n'est pas encore dans les fichiers du jeu
-ns.ANNOUNCED_RAIDS = {
-  { name = "Profondeurs des Saisons", size = 10, date = "2026-12-09", where = "Mont Hyjal" },
-  { name = "Sommet d'Hyjal", size = 20, date = "2026-12-09", where = "Mont Hyjal" },
+-- Combat de raid (ENCOUNTER_END) -> boss de la base : le nom du combat n'est pas toujours celui du boss, et le boss peut être
+-- plusieurs. Numéros : BigWigs_Forever (github.com/BigWigsMods/BigWigs_Forever), relevés le 11/12/2026.
+ns.ENCOUNTER_BOSS = {
+  [3337] = 249790, [3338] = 250070, [3339] = 250081, [3340] = 257638, [3341] = 249787, [3342] = 253861, [3343] = 250074,
+  [3344] = 250076, [3345] = 250075, [3346] = 250077, [3347] = 250082, [3348] = 250078, [3349] = 250079,
+  [3483] = 259866, [3484] = 259907, [3486] = 259904, [3489] = 259902, [3491] = 259867, [1084] = 10184,
 }
+
+-- Instance où tu es d'après le numéro de carte du jeu (zones sans nom dans le client), sinon nil
+function ns.InstanceByMap()
+  if not GetInstanceInfo then return nil end
+  local ok, map = pcall(function() return (select(8, GetInstanceInfo())) end)
+  if not (ok and ns.isNum(map)) then return nil end
+  for id, info in pairs(ns.INSTANCE_INFO) do if info.map == map then return id end end
+end
 
 -- « dès le 10/12/2026 » ou « date non annoncée » ; ouverture à heure précise : jour de l'ouverture dans ton fuseau
 function ns.OpenDateText(d)
@@ -296,10 +310,15 @@ function ns:_InstanceContent(zid)
     groups[#groups + 1] = { kind = "boss", npc = npc, name = ns.NpcName(npc) or "Monstres de l'instance",
       items = entries(ids) }
   end
-  -- Boss nommés d'abord (plus gros butin en tête), « Monstres de l'instance » à la fin
+  -- Boss nommés d'abord (dans l'ordre du raid s'il est connu, sinon plus gros butin en tête), « Monstres de l'instance »
+  -- à la fin
+  local turn = {}
+  for enc, npc in pairs(ns.ENCOUNTER_BOSS) do turn[npc] = enc end
   table.sort(groups, function(a, b)
     local ta, tb = ns.NpcName(a.npc) == nil, ns.NpcName(b.npc) == nil
     if ta ~= tb then return tb end
+    local oa, ob = turn[a.npc], turn[b.npc]
+    if oa and ob and oa ~= ob then return oa < ob end
     if #a.items ~= #b.items then return #a.items > #b.items end
     return a.npc < b.npc -- (à égalité, toujours le même ordre)
   end)
@@ -394,7 +413,8 @@ function ns.QuestTitle(qid, fallback)
     local ok, v = pcall(C_QuestLog.GetTitleForQuestID, qid)
     if ok and ns.isStr(v) and v ~= "" then return v end
   end
-  return fallback or ("Quête n° " .. qid)
+  -- Titre pas encore donné par le jeu : celui de la base
+  return fallback or (ns.KnownQuestName and ns.KnownQuestName(qid)) or ("Quête n° " .. qid)
 end
 
 -- Quêtes de la base pour une zone ou une aile (celles d'une aile : rangées dans cette aile, ou dans aucune)

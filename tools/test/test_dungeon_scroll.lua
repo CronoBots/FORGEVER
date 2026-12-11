@@ -83,7 +83,7 @@ hub.instSel, hub.instBoss, hub.bossOff, hub.lootOff = 1584, false, 0, 0 -- Profo
 ns:ShowHub("instances"); RunTimers()
 wheel(50, -1)
 check("souris sur les boss : la liste des boss défile, pas le butin", hub.bossOff == 1 and hub.lootOff == 0)
-hub.instSel, hub.instBoss, hub.bossOff, hub.lootOff = 9025573, false, 0, 0 -- Hache-Tripes Nord : 6 boss, 24 objets au premier
+hub.instSel, hub.instBoss, hub.bossOff, hub.lootOff = 9025573, false, 0, 0 -- Hache-tripes Nord : 6 boss, 24 objets au premier
 ns:ShowHub("instances"); RunTimers()
 wheel(50, -1)
 check("liste des boss entière à l'écran : la molette fait défiler le butin", hub.bossOff == 0 and hub.lootOff == 1)

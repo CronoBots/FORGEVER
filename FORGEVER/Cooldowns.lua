@@ -265,7 +265,7 @@ function ns:CooldownText(e)
   local rem = (e or 0) - now()
   if rem <= 0 then return "|cff40ff40prêt|r", true end
   local d, h, m = math.floor(rem / 86400), math.floor(rem % 86400 / 3600), math.floor(rem % 3600 / 60)
-  if d > 0 then return string.format("dans %d j %d h", d, h), false end
+  if d > 0 then return string.format(ns.FrEn("dans %d j %d h", "in %d d %d h"), d, h), false end
   if h > 0 then return string.format("dans %d h %02d", h, m), false end
   return string.format("dans %d min", math.max(1, m)), false
 end

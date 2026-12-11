@@ -291,9 +291,9 @@ local function logLine(e, noWho, two)
   local what = e.money and ns.MoneyText(e.money) or ((e.item and (itemName(e.item) or ("objet " .. e.item)) or "?") .. " ×" .. (e.qty or 1))
   local col = (e.kind == "move") and "|cffbfbfbf" or (dep and "|cff4dff66" or "|cffff7373")
   if two then
-    return what, col .. (ns.GBANK_KINDS[e.kind] or e.kind or "?") .. "|r  ·  " .. ns.ShortName(e.who or "?") .. "  ·  " .. when .. " vers " .. date("%H", e.t or 0) .. " h"
+    return what, col .. (ns.GBANK_KINDS[e.kind] or e.kind or "?") .. "|r  ·  " .. ns.ShortName(e.who or "?") .. "  ·  " .. when .. " " .. ns.AroundHour(e.t)
   end
-  return "|cff9a9a9a" .. when .. " vers " .. date("%H", e.t or 0) .. " h|r  ·  " .. (noWho and "" or (ns.ShortName(e.who or "?") .. "  ·  "))
+  return "|cff9a9a9a" .. when .. " " .. ns.AroundHour(e.t) .. "|r  ·  " .. (noWho and "" or (ns.ShortName(e.who or "?") .. "  ·  "))
     .. col .. (ns.GBANK_KINDS[e.kind] or e.kind or "?") .. "|r  ·  " .. what
 end
 

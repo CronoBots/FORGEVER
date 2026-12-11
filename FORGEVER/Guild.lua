@@ -49,7 +49,7 @@ ns.ATTUNEMENTS = {
     steps = { { q = { 4742 }, t = "Le sceau de l'ascension", z = BRS }, { q = { 4743 }, t = "Le sceau de l'ascension", z = BRS } } },
   { key = "mc", kind = "raid", name = "Harmonisation au Cœur du Magma", quests = { 7848 },
     steps = { { q = { 7848 }, t = "Harmonisation avec le Cœur du Magma", z = "Cœur du Magma" } } },
-  { key = "ony", kind = "raid", name = "Amulette Feudrake (Onyxia)", quests = { 6502, 6602 }, items = { 16309 },
+  { key = "ony", kind = "raid", name = "Amulette drakefeu (Onyxia)", quests = { 6502, 6602 }, items = { 16309 },
     steps = {
       Alliance = {
         { q = { 4182 }, t = "La menace des draconiens", z = "Steppes ardentes" },

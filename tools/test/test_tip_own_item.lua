@@ -17,6 +17,11 @@ GameTooltip.SetHyperlink = function(_, l) table.insert(log.hyper, l) end
 local function shop() return { Hide = function() log.hidden = log.hidden + 1 end } end
 GameTooltip.shoppingTooltips = { shop(), shop() }
 
+-- Date figée avant l'ouverture des raids : le butin de raid passe devant ces pièces depuis
+local T0 = os.time({ year = 2026, month = 12, day = 8, hour = 12 })
+time = function(t) return t and os.time(t) or T0 end
+date = function(f, t) return os.date(f, t or T0) end
+ns:InvalidateCaches("profil")
 ns:ShowHub("upgrades"); WFOHubFrame.upView = "top"; ns:ShowHub("upgrades")
 local rows = {}
 for _, r in ipairs(WFOHubFrame.rows or {}) do

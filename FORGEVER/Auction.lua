@@ -9,10 +9,29 @@ local ADDON, ns = ...
 local scanning = false
 local ahFrame = CreateFrame("Frame")
 
-local function realmKey()
+-- Hôtels des ventes neutres (Baie-du-Butin, Gadgetzan, Long-Guet) : d'autres offres que celles de ton camp, et une commission
+-- de 15 % au lieu de 5 % (table AuctionHouse du client Forever, wago.tools, build 1.60.1.71346). Leurs prix sont gardés à
+-- part, et jamais envoyés à la guilde.
+local NEUTRAL_MAPS = { [1434] = true, [1446] = true, [1452] = true } -- Strangleronce, Tanaris, Berceau-de-l'Hiver
+local neutral = false
+local function atNeutral()
+  local ok, id = pcall((C_Map and C_Map.GetBestMapForUnit) or function() end, "player")
+  for _ = 1, 4 do
+    if not (ok and ns.isNum(id)) then return false end
+    if NEUTRAL_MAPS[id] then return true end
+    local ok2, info = pcall(C_Map.GetMapInfo or function() end, id)
+    ok, id = ok2, ok2 and type(info) == "table" and info.parentMapID or nil
+  end
+  return false
+end
+function ns.AHNeutral() return neutral end
+function ns.AHCutRate() return neutral and 0.15 or 0.05 end
+
+local function homeKey()
   local fg = UnitFactionGroup and UnitFactionGroup("player") or "?"
   return (GetRealmName() or "?") .. "-" .. fg
 end
+local function realmKey() return neutral and homeKey() .. "-Neutral" or homeKey() end
 
 -- Scan interrompu (rechargement, déconnexion, demande refusée) : les prix d'avant sont rendus, les nouveaux gardés
 local function restorePrev(d)
@@ -21,9 +40,10 @@ local function restorePrev(d)
   d._prev = nil
 end
 
-function ns:AHData()
+-- home : toujours l'hôtel des ventes de ton camp (prix de la guilde, tes achats, tes mises en vente)
+function ns:AHData(home)
   self.db.ah = self.db.ah or {}
-  local k = realmKey()
+  local k = home and homeKey() or realmKey()
   local d = self.db.ah[k]
   if not d then d = { t = 0, prices = {} }; self.db.ah[k] = d end
   if not scanning then restorePrev(d) end
@@ -236,14 +256,13 @@ end
 -- La liste ne donne que le prix le plus bas et le nombre total en vente : les offres exactes sont relues quand tu
 -- choisis une ligne (ns:AHDealUnits).
 ---------------------------------------------------------------------------
-local CUT_AH = 0.05       -- commission de l'hôtel des ventes
 local DEAL_PCT = 0.75     -- 25 % au moins sous le prix habituel
 local DEAL_MIN = 1000     -- 10 pa au moins de gain possible (20 exemplaires comptés au plus)
 local DEAL_ORDER = { vendor = 1, dis = 2, market = 3 }
 local DEAL_MAX = 100      -- par sorte
 -- Prix au-dessus duquel l'affaire n'en est plus une
 local function dealLimit(kind, value)
-  if kind == "vendor" then return value - 1 elseif kind == "dis" then return value * (1 - CUT_AH) * 0.9 end
+  if kind == "vendor" then return value - 1 elseif kind == "dis" then return value * (1 - ns.AHCutRate()) * 0.9 end
   return value * DEAL_PCT
 end
 -- Une ligne : l'affaire trouvée, faux s'il n'y en a pas, nil si le jeu n'a pas encore chargé l'objet
@@ -262,14 +281,14 @@ local function dealOf(r, enchanter)
   if enchanter and ns.isNum(quality) and quality >= 2 and quality <= 4 and ns.DisenchantOf then
     local value, missing = ns:DisenchantOf(r.id)
     if value and not missing and r.p <= dealLimit("dis", value) then
-      local gain = value * (1 - CUT_AH) - r.p
+      local gain = value * (1 - ns.AHCutRate()) - r.p
       if gain >= DEAL_MIN then best = deal("dis", value, gain) end
     end
   end
   if r.suf == 0 then
     local usual, days = ns:AHHistory(r.id)
     if usual and days >= 3 and r.p <= dealLimit("market", usual) then
-      local gain = usual * (1 - CUT_AH) - r.p
+      local gain = usual * (1 - ns.AHCutRate()) - r.p
       if gain * math.min(r.n, 20) >= DEAL_MIN and not (best and best.g >= gain) then best = deal("market", usual, gain) end
     end
   end
@@ -324,7 +343,7 @@ function ns:AHDealUnits(deal, offers)
     local free = o.n - (o.mine or 0)
     if o.p <= limit and free > 0 then n, cost = n + free, cost + o.p * free end
   end
-  return n, cost, math.floor(n * deal.v * (deal.kind == "vendor" and 1 or 1 - CUT_AH) - cost + 0.5)
+  return n, cost, math.floor(n * deal.v * (deal.kind == "vendor" and 1 or 1 - ns.AHCutRate()) - cost + 0.5)
 end
 -- Affaire partie (achetée, retirée, ou sans achat immédiat) : sa ligne s'en va
 function ns:AHDropDeal(deal)
@@ -919,7 +938,7 @@ local READ_EVENTS = { "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BRO
 local BUY_MAX = 300
 local bids, quote = {}, nil -- demandes parties : enchère → ce qu'on achète ; objet vendu à l'unité
 local function noteBuy(b)
-  local d = ns:AHData()
+  local d = ns:AHData(true)
   local l = d.buys or {}
   d.buys = l
   b.t, b.w = time(), ns.charKey
@@ -937,7 +956,7 @@ local function noteBuy(b)
   while #l > BUY_MAX do table.remove(l) end
   if ns._AHSeen then ns._AHSeen("buys") end
 end
-function ns:AHBuys() return self:AHData().buys or {} end
+function ns:AHBuys() return self:AHData(true).buys or {} end
 function ns:AHDropBuy(b) for i, o in ipairs(self:AHBuys()) do if o == b then table.remove(self:AHBuys(), i) return end end end
 -- Enchère que l'on s'apprête à acheter depuis notre panneau : son vendeur est connu
 function ns.AHNoteBid(id, p, key, link, by) bids[id] = { id = key.itemID, lvl = key.itemLevel, suf = key.itemSuffix, link = link, n = 1, p = p, by = by } end
@@ -973,15 +992,20 @@ seen:RegisterEvent("AUCTION_HOUSE_SHOW"); seen:RegisterEvent("AUCTION_HOUSE_CLOS
 seen:SetScript("OnEvent", function(self, event, arg, arg2)
   if event == "AUCTION_HOUSE_SHOW" then
     hookBuys()
+    local was = neutral
+    neutral = atNeutral()
+    if neutral ~= was and ns.InvalidateCaches then pcall(ns.InvalidateCaches, ns, "bags") end
     for _, e in ipairs(READ_EVENTS) do pcall(self.RegisterEvent, self, e) end
   elseif event == "AUCTION_HOUSE_CLOSED" then
     for _, e in ipairs(READ_EVENTS) do pcall(self.UnregisterEvent, self, e) end
     wipe(asks); job = false; askFrame:Hide()
     wipe(bids); quote = nil
-    if dirty then
-      dirty = false
+    local was = neutral
+    neutral = false
+    if dirty or was then
       if ns.InvalidateCaches then pcall(ns.InvalidateCaches, ns, "bags") end
-      if ns.ShareAHPrices then pcall(ns.ShareAHPrices, ns) end
+      if dirty and not was and ns.ShareAHPrices then pcall(ns.ShareAHPrices, ns) end
+      dirty = false
     end
   elseif scanning and event:find("BROWSE", 1, true) then return -- (la lecture complète range ses prix elle-même)
   elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
@@ -1011,7 +1035,7 @@ seen:SetScript("OnEvent", function(self, event, arg, arg2)
   elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then
     -- Tes cinq dernières mises en vente de cet objet
     if posted then
-      local d = ns:AHData()
+      local d = ns:AHData(true)
       d.posts = d.posts or {}
       local l = d.posts[posted.id] or {}
       table.insert(l, 1, { t = time(), p = posted.p, n = posted.n })
@@ -1135,7 +1159,7 @@ function ns:AHPost(x, qty, duration, price, confirm)
   posted = { id = x.id, p = price, n = qty }
   return true
 end
-function ns:AHPosts(id) local p = self:AHData().posts; return p and p[id] or {} end
+function ns:AHPosts(id) local p = self:AHData(true).posts; return p and p[id] or {} end
 
 ---------------------------------------------------------------------------
 -- Tes enchères

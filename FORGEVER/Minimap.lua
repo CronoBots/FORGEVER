@@ -128,7 +128,7 @@ function ns:InitMinimap()
     if ok2 then
       local n = 0
       for _, r in ipairs(best) do if r.list[1] then n = n + 1 end end
-      ns.TrAdd(GameTooltip, n > 0 and (n .. " emplacement(s) à améliorer en jeu") or "Meilleur équipement disponible porté", 0.2, 1, 0.2)
+      ns.TrAdd(GameTooltip, n > 0 and (ns.N(n, "emplacement à améliorer en jeu", "emplacements à améliorer en jeu")) or "Meilleur équipement disponible porté", 0.2, 1, 0.2)
     end
     ns.TrAdd(GameTooltip, " ")
     ns.TrAdd(GameTooltip, "Clic gauche : ton personnage (fenêtre)", 1, 0.82, 0)
