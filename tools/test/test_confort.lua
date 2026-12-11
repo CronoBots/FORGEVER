@@ -17,6 +17,13 @@ hooksecurefunc = function(a, b, c)
   if type(a) == "string" then local old = _G[a]; _G[a] = function(...) local r = old(...); b(...); return r end
   else local old = a[b]; a[b] = function(...) local r = old(...); c(...); return r end end
 end
+-- Forever : la zone de saisie s'ouvre par ChatFrameUtil.ActivateChat
+local CHAT_OPENED = {}
+ChatFrameUtil = { ActivateChat = function() end }
+do
+  local hook = hooksecurefunc
+  function hooksecurefunc(o, n, f) if o == ChatFrameUtil and n == "ActivateChat" then CHAT_OPENED[#CHAT_OPENED + 1] = f elseif hook then return hook(o, n, f) end end
+end
 ns = LoadAddon("FORGEVER")
 local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
@@ -205,12 +212,38 @@ ns:SetConfort("cameraZoom", false); check("caméra : valeur d'avant remise", CVA
 
 -- Discussion
 check("texte copié sans les codes du jeu", ns._ConfortReadable("|cffffd100Salut|r |Hitem:1|h[Épée]|h |TInterface\\x:0|t!") == "Salut [Épée] !", ns._ConfortReadable("|cffffd100Salut|r |Hitem:1|h[Épée]|h |TInterface\\x:0|t!"))
-local eb = { wfoTyped = "bonjour", wfoKind = "GUILD" }
-ns._ConfortChat.remember(eb)
-eb.wfoTyped = "/focus"; ns._ConfortChat.remember(eb)
-check("derniers messages : pas les commandes", #ns._ConfortChat.sent == 1 and ns._ConfortChat.sent[1].text == "bonjour")
-local box = { SetAttribute = function(s, k, x) s[k] = x end, SetText = function(s, t) s.t = t end, SetCursorPosition = function() end }
-ns._ConfortChat.recall(box, "UP"); check("flèche haut : dernier message et son canal", box.t == "bonjour" and box.chatType == "GUILD", box.t)
+-- Flèches : l'historique du jeu, sans rien écrire dans la zone de saisie (un message rappelé resterait sinon « celui d'un addon »)
+do
+  local mode, wrote = {}, 0
+  local function newBox(n) return { SetAltArrowKeyMode = function(_, v) mode[n] = v end, SetAttribute = function() wrote = wrote + 1 end, SetText = function() wrote = wrote + 1 end } end
+  ChatFrame1EditBox = newBox(1)
+  ns:SetConfort("chatHistory", false); ns:SetConfort("chatHistory", true)
+  check("flèches : l'historique du jeu répond sans Alt", mode[1] == false and wrote == 0)
+  check("fenêtre de chuchotement ouverte plus tard : branchée par la fonction que le jeu appelle", #CHAT_OPENED >= 1)
+  local later = newBox(2)
+  for _, f in ipairs(CHAT_OPENED) do f(later) end
+  check("fenêtre de chuchotement : flèches aussi", mode[2] == false and wrote == 0)
+  ns:SetConfort("chatHistory", false)
+  check("option coupée : réglage du jeu remis", mode[1] == true)
+  ns:SetConfort("chatHistory", true)
+  ChatFrame1EditBox = nil
+end
+
+-- Liens et chuchotements : les fonctions de Forever (ChatFrameUtil), sans les anciens noms
+do
+  local oldI, oldO, oldS, oldG = ChatEdit_InsertLink, ChatFrame_OpenChat, ChatFrame_SendTell, ChatEdit_GetActiveWindow
+  ChatEdit_InsertLink, ChatFrame_OpenChat, ChatFrame_SendTell, ChatEdit_GetActiveWindow = nil, nil, nil, nil
+  local writing, got, open, to = false, nil, nil, nil
+  ChatFrameUtil = {
+    InsertLink = function(l) if writing then got = l return true end return false end,
+    OpenChat = function(x) open = x end, SendTell = function(w) to = w end,
+    GetActiveWindow = function() return { Insert = function(_, x) got = x end } end,
+  }
+  check("lien : la zone de saisie ouverte le reçoit", not ns.InsertLink("[Épée]") and (function() writing = true return ns.InsertLink("[Épée]") end)() and got == "[Épée]")
+  ns.WhisperReady("Thrallia", "Salut"); check("chuchotement prêt, pas envoyé", to == "Thrallia" and got == "Salut")
+  ns.OpenChat("x"); check("discussion ouverte avec le texte", open == "x")
+  ChatFrameUtil, ChatEdit_InsertLink, ChatFrame_OpenChat, ChatFrame_SendTell, ChatEdit_GetActiveWindow = nil, oldI, oldO, oldS, oldG
+end
 
 -- Page rouverte : une aide déjà active n'est pas relancée
 do

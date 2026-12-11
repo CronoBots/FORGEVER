@@ -64,9 +64,9 @@ ns.API_USED = {
   "SetPortraitTextureFromCreatureDisplayID", "SetUnitCursorTexture", "SpellIsTargeting", "TaxiGetNodeSlot", "TaxiRequestEarlyLanding",
   "UnitCastingInfo", "UnitClass", "UnitCreatureFamily", "UnitExists", "UnitFactionGroup",
   "UnitGUID", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsGhost", "UnitIsGroupAssistant",
-  "UnitIsGroupLeader", "UnitIsPlayer", "UnitIsUnit", "UnitIsVisible", "UnitLevel",
-  "UnitName", "UnitOnTaxi", "UnitPower", "UnitPowerMax", "UnitPowerType",
-  "UnitRace", "UnitSex", "UnitXP", "UnitXPMax",
+  "UnitIsGroupLeader", "UnitIsPlayer", "UnitIsVisible", "UnitLevel", "UnitName",
+  "UnitOnTaxi", "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitRace",
+  "UnitSex", "UnitXP", "UnitXPMax",
 }
 ns.API_EVENTS = {
   "ACTIVE_TALENT_GROUP_CHANGED", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "ADDON_LOADED",

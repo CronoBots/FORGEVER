@@ -305,7 +305,7 @@ local function newRow(parent, i)
   b:SetScript("OnClick", function(self, button)
     local e = self.e
     if not e or e.head then return end
-    if IsShiftKeyDown() and e.x and e.x.link and ChatEdit_InsertLink then ChatEdit_InsertLink(e.x.link) return end
+    if IsShiftKeyDown() and e.x and e.x.link then ns.InsertLink(e.x.link) return end
     if button == "RightButton" then if e.alt then e.alt() end elseif e.go then e.go() end
   end)
   return b
@@ -1801,7 +1801,11 @@ local function build(parent)
   L.title = text(L, "GameFontHighlight", 13, "bold"); L.title:SetPoint("TOPLEFT", 12, -11)
   L.menu = makeButton(L, "Trier ▾", 92, 24, openMenu)
   L.more = makeButton(L, "Listes ▾", 74, 24, openLists); L.more:SetPoint("TOPRIGHT", -8, -6)
-  L.all = makeButton(L, "Tout acheter", 178, 24, function(self) if not self.disabled then runClick() end end, "primary"); L.all:SetPoint("TOPRIGHT", -8, -6)
+  L.all = makeButton(L, "Tout acheter", 178, 24, function(self)
+    if self.disabled or S.lastClick and GetTime() - S.lastClick < 0.3 then return end -- (double-clic)
+    S.lastClick = GetTime()
+    runClick()
+  end, "primary"); L.all:SetPoint("TOPRIGHT", -8, -6)
   L.all.tip = "Achète à la suite tout ce qui est moins cher que chez le marchand, jamais au-dessus. Le jeu demande un clic par achat : clique encore, la suite se prépare toute seule."
   local typed = 0
   L.search = ns._SearchField(L, 150, "Chercher un objet", function() return panel:IsShown() and S.view == "buy" end, function(q)

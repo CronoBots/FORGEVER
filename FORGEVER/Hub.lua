@@ -607,7 +607,7 @@ end
 
 local function linkInChat(link)
   if not link then return end
-  if not (ChatEdit_InsertLink and ChatEdit_InsertLink(link)) and ChatFrame_OpenChat then ChatFrame_OpenChat(link) end
+  if not ns.InsertLink(link) then ns.OpenChat(link) end
 end
 
 ---------------------------------------------------------------------------
@@ -1834,7 +1834,7 @@ function ns.LookUnit(test)
   if not (UnitExists and UnitIsPlayer) then return nil end
   for _, u in ipairs(LOOK_UNITS) do
     local ok, yes = pcall(function()
-      return UnitExists(u) and UnitIsPlayer(u) and not (UnitIsUnit and UnitIsUnit(u, "player"))
+      return UnitExists(u) and UnitIsPlayer(u) and not ns.IsMe(u)
         and (not UnitIsVisible or UnitIsVisible(u)) and test(u)
     end)
     if ok and yes then return u end

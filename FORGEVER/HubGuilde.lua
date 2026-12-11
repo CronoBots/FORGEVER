@@ -310,7 +310,9 @@ local function build()
     if link == last and at == GetTime() then return end
     last, at = link, GetTime()
     P.edit:Insert(link)
+    return true
   end
+  ns.GuildChatLink = insert
   if hooksecurefunc then
     if type(ChatFrameUtil) == "table" and ChatFrameUtil.InsertLink then hooksecurefunc(ChatFrameUtil, "InsertLink", insert) end
     if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", insert) end

@@ -1151,7 +1151,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Finis d'abord"] = "First finish",
   ["Flacons"] = "Flasks",
   ["Flèche bleue pour tes autres spés"] = "Blue arrow for your other specs",
-  ["Flèche haut dans la zone de saisie : tes 10 derniers messages"] = "Up arrow in the input box: your last 10 messages",
+  ["Flèche haut dans la zone de saisie : tes derniers messages, dans leur canal"] = "Up arrow in the input box: your last messages, in their channel",
   ["Flèche jaune pour une armure plus légère"] = "Yellow arrow for lighter armor",
   ["Flèche sur les améliorations"] = "Arrow on upgrades",
   ["Flèche verte sur les objets de tes sacs qui t'améliorent"] = "Green arrow on bag items that upgrade you",

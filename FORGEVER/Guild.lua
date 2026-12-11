@@ -2075,14 +2075,13 @@ function ns:GuildInit()
   if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) elseif GuildRoster then pcall(GuildRoster) end
   C_Timer.After(8, function()
     if not guildName() then return end
-    self:UpdateMyRecord()
+    self:RecordSoon(1) -- ta fiche, dès que le classement est prêt et hors combat (Main.lua)
     -- « 2 » : on sait comparer les empreintes de recettes ; puis l'heure de notre copie de la banque
     -- (les versions plus anciennes ignorent ce contenu)
     -- puis depuis quand nos fiches des membres sont à jour (fiches des absents transmises), puis depuis quand on a
     -- les prix de l'hôtel des ventes lus par la guilde
     send("Q", "2^" .. (ns.GuildBankKnownTime and ns:GuildBankKnownTime() or 0) .. "^" .. relaySince()
       .. "^" .. (ns.GuildAHKnownTime and ns:GuildAHKnownTime() or 0))
-    self:GuildBroadcastMe(1)
     self:QueryGuildTradeSkills()
   end)
   -- Déconnexion après une transmission complète : les fiches changées pendant la session sont arrivées en direct,

@@ -51,7 +51,7 @@ function FireEvent(e, ...)
   local list = {}
   for f in pairs(EVENT_FRAMES) do if f._events[e] then list[#list + 1] = f end end
   table.sort(list, function(a, b) return (frameOrder[a] or 0) < (frameOrder[b] or 0) end)
-  for _, f in ipairs(list) do if f._events[e] then f._scripts.OnEvent(f, e, ...) end end
+  for _, f in ipairs(list) do if f._events[e] and f._scripts.OnEvent then f._scripts.OnEvent(f, e, ...) end end
 end
 setmetatable(EVENT_FRAMES, { __newindex = function(t, f, v)
   if not frameOrder[f] then frameSeq = frameSeq + 1; frameOrder[f] = frameSeq end

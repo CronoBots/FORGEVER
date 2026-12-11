@@ -370,11 +370,49 @@ function ns.SafeGUID(unit)
   return g
 end
 
+-- Cette unité, c'est moi ? (UnitIsUnit peut rendre une valeur secrète en instance : jamais lue)
+function ns.IsMe(unit)
+  local g = ns.SafeGUID(unit)
+  return g ~= nil and g == ns.SafeGUID("player")
+end
+
 local function isStr(v)
   if issecret and issecret(v) then return false end
   return type(v) == "string"
 end
 ns.isStr = isStr
+
+-- Discussion du jeu. Forever : ChatFrameUtil ; les anciens noms (ChatEdit_InsertLink, ChatFrame_OpenChat…) n'y
+-- existent que si le jeu charge ses fonctions de secours (CVar loadDeprecationFallbacks), gardés en second choix.
+local function chatFn(name, old)
+  local f = type(ChatFrameUtil) == "table" and ChatFrameUtil[name] or _G[old]
+  return type(f) == "function" and f or nil
+end
+-- Lien ajouté au message en cours d'écriture (zone du jeu, ou chat de guilde de l'accueil) ; faux si tu n'écris pas
+function ns.InsertLink(link)
+  if not link then return false end
+  if ns.GuildChatLink and ns.GuildChatLink(link) then return true end
+  local f = chatFn("InsertLink", "ChatEdit_InsertLink")
+  return f ~= nil and f(link) and true or false
+end
+function ns.OpenChat(text)
+  local f = chatFn("OpenChat", "ChatFrame_OpenChat")
+  if f then f(text) end
+  return f ~= nil
+end
+function ns.ActiveChat()
+  local f = chatFn("GetActiveWindow", "ChatEdit_GetActiveWindow")
+  return f and f() or nil
+end
+-- Chuchotement prêt à envoyer (Entrée) : rien ne part sans toi
+function ns.WhisperReady(who, text)
+  local f = chatFn("SendTell", "ChatFrame_SendTell")
+  if not f then return ns.OpenChat("/w " .. who .. " " .. text) end
+  f(who)
+  local eb = ns.ActiveChat()
+  if eb and eb.Insert then pcall(eb.Insert, eb, text) end
+  return true
+end
 
 -- Lignes de la fenêtre Compétences du personnage : { name, header, expanded, rank, max } dans l'ordre du jeu.
 -- Forever : C_SkillInfo (documentée ; sa fenêtre Compétences s'en sert, Camelot/SkillsFrame.lua) ;

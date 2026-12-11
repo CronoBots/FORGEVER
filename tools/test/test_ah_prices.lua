@@ -132,5 +132,53 @@ d.hist = { [601] = (day - 3) .. ":3000," .. (day - 2) .. ":3000," .. (day - 1) .
 check("une seule offre, jamais vue avant : aucun prix annoncé", ns:AHValue(600) == nil)
 check("au-dessus de son prix habituel : le prix habituel", (ns:AHValue(601) or 0) < 30000)
 check("plusieurs offres : le prix du moment", ns:AHValue(602) == 90000)
+
+-- Variante la moins chère : refaite pour le seul objet dont un prix change, toujours égale à un calcul complet
+do
+  local seed = 7
+  local function rnd(n) seed = (seed * 16807) % 2147483647 return seed % n + 1 end
+  local V = {}
+  for i = 1, 400 do V[(16000 + rnd(40)) .. ":" .. (1000 + rnd(30))] = (100 * rnd(90)) .. "@" .. (HOUR - rnd(4) + 1) end
+  d.prices, d.reagents, d.guild, d.hist, d.variants = {}, {}, {}, {}, V
+  local function all() local out = {} for id = 16001, 16040 do out[#out + 1] = tostring((ns:AHPriceInfo(id))) end return table.concat(out, ",") end
+  local function copy() local c = {} for k, v in pairs(d.variants) do c[k] = v end return c end
+  ns:WarmVariants(); RunTimers()
+  local same = true
+  for _ = 1, 25 do
+    ROWS = {}
+    for _ = 1, 6 do ROWS[#ROWS + 1] = { itemKey = key(16000 + rnd(40), 1000 + rnd(34)), minPrice = 100 * rnd(90), totalQuantity = 1 } end
+    CLOCK = CLOCK + 10
+    FireEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED"); RunTimers()
+    local now1 = all()
+    d.variants = copy() -- (autre table : tout est rangé à nouveau)
+    same = same and now1 == all()
+  end
+  check("variantes : le prix suivi un par un est celui d'un calcul complet", same)
+end
+
+-- Fin d'une longue lecture : l'historique avance par paquets, la déconnexion le termine, la liste n'est pas gardée
+do
+  local frame, send = nil, C_AuctionHouse.SendBrowseQuery
+  C_AuctionHouse.SendBrowseQuery = function()
+    for f in pairs(EVENT_FRAMES) do if f._events.AUCTION_HOUSE_BROWSE_RESULTS_ADDED and f._scripts.OnUpdate then frame = f end end
+    send()
+  end
+  ROWS = {}
+  for i = 1, 1700 do ROWS[i] = { itemKey = key(20000 + i), minPrice = 100 + i, totalQuantity = 1 } end
+  local function known() local n = 0 for i = 1, 1700 do if d.hist[20000 + i] then n = n + 1 end end return n end
+  local after, queue = C_Timer.After, {}
+  C_Timer.After = function(_, f) queue[#queue + 1] = f end
+  local function image() local q = queue; queue = {} for _, f in ipairs(q) do f() end end
+  d.hist = {}
+  ns:ScanAH(); image()
+  check("lecture finie, historique pas encore écrit d'un bloc", not ns:IsScanning() and known() == 0)
+  image(); check("image suivante : un paquet", known() == 500, known())
+  FireEvent("PLAYER_LOGOUT"); check("déconnexion : l'historique est terminé", known() == 1700, known())
+  for _ = 1, 8 do image() end
+  check("la liste des offres n'est plus tenue en mémoire", frame ~= nil and frame._scripts.OnEvent == nil)
+  ns:ScanAH(); for _ = 1, 12 do image() end
+  check("seconde lecture : tout est rangé", known() == 1700 and not ns:IsScanning())
+  C_Timer.After, C_AuctionHouse.SendBrowseQuery = after, send
+end
 print(fails == 0 and "=== PRIX HV OK ===" or ("=== " .. fails .. " ÉCHECS ==="))
 if fails > 0 then os.exit(1) end

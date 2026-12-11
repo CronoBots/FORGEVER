@@ -326,6 +326,7 @@ GetNumTrainerServices = function() return 1 end
 GetTrainerServiceInfo = function() return "Travail du cuir (artisan)", "", "used" end
 local gen, val = ns.gen, ns.valGen
 ns:ReadProfessionTrainer()
+UnitGUID = function(u) return "Player-1-" .. tostring(u) end
 check("maître lu : scores et comparaisons gardés", ns.db.trainerOffers[3007] ~= nil and ns.gen == gen and ns.valGen == val)
 
 -- Spécialisation exigée : « aucune » n'est enregistrée que si le texte du sort est arrivé

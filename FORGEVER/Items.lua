@@ -410,7 +410,7 @@ function ns:GroupMembersWithAddon()
   local meName = ns.GuildMe and ns.GuildMe()
   for i = 1, n do
     local u = (raid and "raid" or "party") .. i
-    if UnitExists and UnitExists(u) and not (UnitIsUnit and UnitIsUnit(u, "player")) then
+    if UnitExists and UnitExists(u) and not ns.IsMe(u) then
       local nm, sur = UnitName(u)
       if ns.isStr(nm) then
         -- Forever : UnitName rend aussi le nom de famille (warcraft.wiki.gg, API UnitName)

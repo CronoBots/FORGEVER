@@ -254,7 +254,7 @@ local function makeLine(parent)
   b:SetScript("OnClick", function(self, button)
     if not self.id then return end
     if button == "RightButton" and ns.ToggleWish then ns:ToggleWish(self.id); ns:RefreshDungeonWindow() return end
-    if IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then ChatEdit_InsertLink(ns:ItemLinkOrName(self.id)) end
+    if IsModifiedClick and IsModifiedClick("CHATLINK") then ns.InsertLink(ns:ItemLinkOrName(self.id)) end
   end)
   return b
 end

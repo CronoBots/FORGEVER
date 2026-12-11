@@ -39,7 +39,7 @@ local data = { prices = { [100] = { p = 500, n = 1 } }, hist = {
   [200] = (day - 30) .. ":100," .. (day - 15) .. ":120", -- plus en vente, tout est vieux : retiré
   [300] = (day - 40) .. ":100," .. (day - 2) .. ":90",  -- plus en vente, un jour récent : gardé, le vieux retiré
 } }
-ns._AHRecordHistory(data)
+ns._AHHistoryWork(data)(math.huge)
 check(data.hist[200] == nil, "historique : objet disparu depuis plus de 14 jours retiré")
 check(data.hist[300] == (day - 2) .. ":90", "historique : objet disparu récemment gardé, vieux jours retirés")
 check(data.hist[100]:find((day - 3) .. ":450", 1, true) and not data.hist[100]:find((day - 20) .. ":", 1, true)

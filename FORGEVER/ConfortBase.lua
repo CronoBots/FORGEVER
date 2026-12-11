@@ -66,7 +66,7 @@ ns.ConfortDefine("social", "Remerciements", {
 })
 ns.ConfortDefine("social", "Fenêtre de discussion", {
   { key = "copyChat", label = "Bouton « Copier la discussion »", desc = "Ouvre le texte de la fenêtre pour le copier avec Ctrl+C.", def = true, ofa = "copyChat" },
-  { key = "chatHistory", label = "Derniers messages avec les flèches", desc = "Flèche haut dans la zone de saisie : tes 10 derniers messages.", def = true, ofa = "chatHistory", ofaDef = true },
+  { key = "chatHistory", label = "Derniers messages avec les flèches", desc = "Flèche haut dans la zone de saisie : tes derniers messages, dans leur canal.", def = true, ofa = "chatHistory", ofaDef = true },
   { key = "chatHide", label = "Bouton « Cacher la discussion »", desc = "Un petit bouton à côté de la discussion la cache et la remontre.", def = false, ofa = "chatHide", ofaDef = true },
   { key = "chatAutoHide", label = "Cacher la discussion après", desc = "Sans nouveau message. Un message ou la touche Entrée la fait revenir.", kind = "choice", def = 0, ofa = "chatAutoHide",
     options = { { 0, "Jamais" }, { 10, "10 secondes" }, { 30, "30 secondes" }, { 60, "1 minute" }, { 180, "3 minutes" } } },
@@ -477,6 +477,10 @@ end
 local function thank(guid, name)
   if not ns:ConfortOn("thanksBuff") then return end
   local t = now()
+  -- (émotes fermées par le jeu pendant certains combats, comme la discussion : on n'essaie même pas)
+  local lock = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
+  local ok, locked = pcall(lock or function() end)
+  if ok and locked == true then return end
   if not calm() or t - lastThank < THANK_GAP then C_Timer.After(THANK_GAP, function() thank(guid, name) end) return end
   lastThank = t
   local emote = C_ChatInfo and C_ChatInfo.PerformEmote or DoEmote
@@ -581,55 +585,28 @@ ns.ConfortWhen("copyChat", function(on)
   end)
 end)
 
--- Derniers messages avec les flèches. Les commandes (« /… ») ne sont pas gardées : rappelées par un addon, le jeu
--- les bloquerait. Rien n'est envoyé : le texte revient dans la zone de saisie, c'est toi qui valides.
-local sent, at = {}, 0
-local function remember(eb)
-  local t = eb.wfoTyped
-  eb.wfoTyped = nil
-  if not t or not t:find("%S") or t:find("^%s*/") then return end
-  for i = #sent, 1, -1 do if sent[i].text == t then table.remove(sent, i) end end
-  table.insert(sent, 1, { text = t, kind = eb.wfoKind, tell = eb.wfoTell, chan = eb.wfoChan })
-  sent[11] = nil
+-- Le jeu ouvre la zone de saisie avec ChatFrameUtil.ActivateChat ; ChatEdit_ActivateChat n'en est que l'ancien nom
+-- (Blizzard_DeprecatedChatInfo), que le jeu n'appelle jamais lui-même
+local function onChatOpened(fn)
+  if type(ChatFrameUtil) == "table" and type(ChatFrameUtil.ActivateChat) == "function" then hooksecurefunc(ChatFrameUtil, "ActivateChat", fn)
+  elseif type(ChatEdit_ActivateChat) == "function" then hooksecurefunc("ChatEdit_ActivateChat", fn) end
 end
-local function recall(eb, key)
-  if (key ~= "UP" and key ~= "DOWN") or #sent == 0 or not ns:ConfortOn("chatHistory") then return end
-  at = key == "UP" and math.min(at + 1, #sent) or math.max(at - 1, 0)
-  local e = sent[at]
-  if e and e.kind then
-    eb:SetAttribute("chatType", e.kind); eb:SetAttribute("tellTarget", e.tell); eb:SetAttribute("channelTarget", e.chan)
-    if type(ChatEdit_UpdateHeader) == "function" then pcall(ChatEdit_UpdateHeader, eb) end
-  end
-  eb:SetText(e and e.text or ""); eb:SetCursorPosition(#(e and e.text or ""))
-end
-local function historyBox(eb)
-  if type(eb) ~= "table" or not (eb.HookScript and eb.SetAltArrowKeyMode) then return end
-  if not rawget(eb, "wfoHist") then
-    if not ns:ConfortOn("chatHistory") then return end
-    eb.wfoHist = true
-    eb:HookScript("OnTextChanged", function(self, user)
-      local t = str(self:GetText())
-      if t and t:find("%S") then
-        self.wfoTyped, self.wfoKind = t, self:GetAttribute("chatType")
-        self.wfoTell, self.wfoChan = self:GetAttribute("tellTarget"), self:GetAttribute("channelTarget")
-      elseif user then self.wfoTyped = nil end
-    end)
-    eb:HookScript("OnEnterPressed", function(self) if ns:ConfortOn("chatHistory") then remember(self) end; self.wfoTyped = nil; at = 0 end)
-    eb:HookScript("OnEscapePressed", function(self) self.wfoTyped = nil; at = 0 end)
-    eb:HookScript("OnEditFocusGained", function(self) self.wfoTyped = nil; at = 0 end)
-    eb:HookScript("OnArrowPressed", recall)
-  end
+
+-- Derniers messages avec les flèches : l'historique du jeu (32 lignes, avec leur canal : « /g bonjour »), que Forever
+-- ne montre d'habitude qu'avec Alt. Rien n'est écrit dans la zone de saisie : un message rappelé reste le tien, le jeu
+-- ne le prend pas pour celui d'un addon.
+local arrowBoxes = {}
+local function arrows(eb)
+  if type(eb) ~= "table" or not eb.SetAltArrowKeyMode then return end
+  if not (arrowBoxes[eb] or ns:ConfortOn("chatHistory")) then return end
+  arrowBoxes[eb] = true
   eb:SetAltArrowKeyMode(not ns:ConfortOn("chatHistory"))
 end
-ns._ConfortChat = { remember = remember, recall = recall, sent = sent }
 local historyHook = false
 ns.ConfortWhen("chatHistory", function(on)
-  for i = 1, (NUM_CHAT_WINDOWS or 10) do historyBox(rawget(_G, "ChatFrame" .. i .. "EditBox")) end
+  for i = 1, (NUM_CHAT_WINDOWS or 10) do arrows(rawget(_G, "ChatFrame" .. i .. "EditBox")) end
   -- Une fenêtre de chuchotement reçoit sa zone de saisie plus tard
-  if on and not historyHook and type(ChatEdit_ActivateChat) == "function" then
-    historyHook = true
-    hooksecurefunc("ChatEdit_ActivateChat", historyBox)
-  end
+  if on and not historyHook then historyHook = true; onChatOpened(arrows) end
 end)
 
 -- Cacher la discussion : ses fenêtres, onglets et boutons ; seul ce qui était affiché revient
@@ -668,7 +645,7 @@ local function restartTimer()
   if s <= 0 then return end
   hideTimer = C_Timer.NewTimer(s, function()
     hideTimer = nil
-    local eb = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+    local eb = ns.ActiveChat()
     local over = ChatFrame1 and ChatFrame1.IsMouseOver and ChatFrame1:IsMouseOver()
     if (eb and eb.HasFocus and eb:HasFocus()) or over then restartTimer() else setHidden(true, true) end
   end)
@@ -682,9 +659,7 @@ local function hookChat()
   if hideHook then return end
   hideHook = true
   chatFrames(function(cf) if cf.AddMessage then hooksecurefunc(cf, "AddMessage", chatActivity) end end)
-  if type(ChatEdit_ActivateChat) == "function" then
-    hooksecurefunc("ChatEdit_ActivateChat", function() if hidden then setHidden(false) end; chatActivity() end)
-  end
+  onChatOpened(function() if hidden then setHidden(false) end; chatActivity() end)
 end
 ns.ConfortWhen("chatHide", function(on)
   if on and not hideButton then

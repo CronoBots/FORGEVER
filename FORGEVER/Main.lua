@@ -134,9 +134,12 @@ function ns:RecordSoon(sendDelay)
     local delay = recordDue
     recordDue = nil
     ns:RecordProgress()
-    if ns.GuildKey() then ns:UpdateMyRecord(); ns:GuildBroadcastMe(delay) end
-    -- Pages qui lisent l'historique (sans effet si elles ne sont pas affichées)
-    ns:RefreshHub("home"); ns:RefreshHub("chars")
+    -- (la fiche compare encore tout l'équipement quand ta spé principale n'est pas celle que tu joues : image suivante)
+    C_Timer.After(0, function()
+      if ns.GuildKey() then ns:UpdateMyRecord(); ns:GuildBroadcastMe(delay) end
+      -- Pages qui lisent l'historique (sans effet si elles ne sont pas affichées)
+      ns:RefreshHub("home"); ns:RefreshHub("chars")
+    end)
   end)
 end
 
@@ -329,6 +332,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
         ranksReady = true
         ns:RecordProgress()
         if recordDue then ns:RecordSoon(recordDue) end
+        ns:WarmVariants()
       end)
     end)
     -- (talents lus : ils arrivent parfois quelques secondes après la connexion)

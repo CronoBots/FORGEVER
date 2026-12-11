@@ -681,11 +681,7 @@ end
 local function whisper(full, e)
   local who = ns.ShortName(full)
   local ask = ns.Tr("Salut ! Tu peux me fabriquer :") .. " " .. (recipeLink(e) or ns:RecipeTitle(e)) .. " ?"
-  if ChatFrame_SendTell then
-    ChatFrame_SendTell(who)
-    local eb = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
-    if eb and eb.Insert then pcall(eb.Insert, eb, ask) end
-  elseif ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. who .. " " .. ask) end
+  ns.WhisperReady(who, ask)
 end
 local function memberRow(d, i)
   local m = d.members[i]
@@ -1018,7 +1014,7 @@ local function sendMenu(anchor)
   elseif IsInGroup and IsInGroup() == true then entries[#entries + 1] = { "PARTY", "Au groupe" } end
   -- Joueur ciblé : prénom et nom (deuxième valeur de UnitName sur Forever)
   local full
-  if UnitExists and UnitExists("target") and UnitIsPlayer and UnitIsPlayer("target") and not (UnitIsUnit and UnitIsUnit("target", "player")) then
+  if UnitExists and UnitExists("target") and UnitIsPlayer and UnitIsPlayer("target") and not ns.IsMe("target") then
     local first, last = UnitName("target")
     if ns.isStr(first) and first ~= "" then full = (ns.isStr(last) and last ~= "") and (first .. " " .. last) or first end
   end
