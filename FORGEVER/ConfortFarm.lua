@@ -78,6 +78,8 @@ local function count(f)
   return c
 end
 
+ns.LootWorth = count -- (course en donjon : la même valeur)
+
 ---------------------------------------------------------------------------
 -- Bouton d'action : une macro du compte, que tu poses où tu veux
 ---------------------------------------------------------------------------
@@ -277,15 +279,17 @@ local function coins(isLoot)
   farm.coin, gain = farm.coin + gain.n, nil
   draw()
 end
-local function item(msg)
+-- Objet ramassé, d'après le message du jeu : ajouté à une liste ; vrai si c'en est un
+function ns.LootAdd(items, msg)
   local id, link, n, _, kind = ns.LootMessage(msg)
-  if not id or kind ~= "loot" then return end -- (achat, courrier, récompense de quête, fabrication : pas du butin)
+  if not id or kind ~= "loot" then return false end -- (achat, courrier, récompense de quête, fabrication : pas du butin)
   -- (« … du singe » et « … du tigre » ont le même numéro, pas le même prix : le nom les sépare)
   local k = id .. "|" .. (link:match("|h%[(.-)%]|h") or "")
-  local x = farm.items[k]
-  if x then x.n = x.n + n else farm.items[k] = { id = id, link = link, n = n } end
-  draw()
+  local x = items[k]
+  if x then x.n = x.n + n else items[k] = { id = id, link = link, n = n } end
+  return true
 end
+local function item(msg) if ns.LootAdd(farm.items, msg) then draw() end end
 ev:SetScript("OnEvent", function(_, event, a)
   if event == "PLAYER_ENTERING_WORLD" then
     -- Après un /reload ou une courte déconnexion, le farm reprend ; le lendemain, il est fini depuis longtemps

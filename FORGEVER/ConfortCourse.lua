@@ -25,6 +25,13 @@ local function clock(s)
   return h > 0 and string.format("%d:%02d:%02d", h, m, s % 60) or string.format("%d:%02d", m, s % 60)
 end
 local function count(t) local n = 0; for _ in pairs(t or {}) do n = n + 1 end return n end
+-- Objets ramassés : leur valeur, comptée comme par le compteur de farm (ConfortFarm.lua). Demandé le 11/12/2026
+local function loot(r)
+  local none = { coin = 0, ah = 0, vendor = 0, total = 0, rows = {} }
+  if not (r and r.items and next(r.items) and ns.LootWorth) then return none end
+  local ok, c = pcall(ns.LootWorth, { coin = 0, items = r.items })
+  return ok and type(c) == "table" and c or none
+end
 local function readPurse()
   xpLast, xpMax = num(UnitXP and UnitXP("player")), num(UnitXPMax and UnitXPMax("player"))
   purse = num(GetMoney and GetMoney())
@@ -35,10 +42,12 @@ local function finish(r)
   if ticker then ticker:Cancel(); ticker = nil end
   if not r or r.saved then return end
   r.open, r.saved = false, true
+  local got = loot(r).total
+  r.items = nil
   if count(r.killed) == 0 and (r.xp or 0) == 0 then return end
   local t = runs()
   table.insert(t, 1, { zid = r.zid, at = r.start, d = r.done or math.max(0, r.last - r.start), full = r.done ~= nil, record = r.record or nil,
-    boss = count(r.killed), xp = r.xp or 0, gold = r.gold or 0, deaths = r.deaths or 0 })
+    boss = count(r.killed), xp = r.xp or 0, gold = (r.gold or 0) + got, loot = got > 0 and got or nil, deaths = r.deaths or 0 })
   while #t > MAX_RUNS do table.remove(t) end
 end
 
@@ -49,7 +58,7 @@ local function run()
   end)
 end
 local function start(key, zid, partial)
-  cur = { key = key, zid = zid, start = now(), last = now(), open = true, killed = {}, xp = 0, gold = 0, deaths = 0, partial = partial or nil }
+  cur = { key = key, zid = zid, start = now(), last = now(), open = true, killed = {}, xp = 0, gold = 0, items = {}, deaths = 0, partial = partial or nil }
   char().run = cur
 end
 
@@ -60,7 +69,7 @@ function ns.RunEnter(key, zid)
   local r, again = char().run, false
   if type(r) == "table" and r.start and r.key == key and now() - (r.last or 0) < RESUME then
     if r.open then
-      cur = r; cur.zid = zid
+      cur = r; cur.zid, cur.items = zid, type(r.items) == "table" and r.items or {}
       readPurse(); run()
       return cur.killed
     end
@@ -119,7 +128,8 @@ function ns.RunText()
   if not cur or not ns:ConfortOn("dungeonRun") then return end
   local right = {}
   if cur.xp > 0 then right[#right + 1] = "+" .. ns.BigNum(cur.xp) .. " XP" end
-  if cur.gold > 0 then right[#right + 1] = ns.MoneyShort(cur.gold) end
+  local gain = cur.gold + loot(cur).total
+  if gain > 0 then right[#right + 1] = ns.MoneyShort(gain) end
   return clock(cur.done or now() - cur.start), table.concat(right, " · "), cur.done ~= nil
 end
 -- Son infobulle : { libellé, valeur } ou { phrase }
@@ -129,14 +139,22 @@ function ns.RunDetails()
   out[1] = { cur.done and "Terminé en" or "Temps passé", clock(cur.done or now() - cur.start) }
   if cur.record then out[#out + 1] = { "C'est ton nouveau record !" } elseif old and old ~= cur.done then out[#out + 1] = { "Ton record", clock(old) } end
   if cur.xp > 0 then out[#out + 1] = { "Expérience gagnée", "+" .. ns.BigNum(cur.xp) } end
-  if cur.gold > 0 then out[#out + 1] = { "Or gagné", ns.MoneyShort(cur.gold) } end
   if cur.deaths > 0 then out[#out + 1] = { "Morts", tostring(cur.deaths) } end
-  return out
+  -- D'où vient l'or, puis ce que tu as ramassé de plus cher
+  local c = loot(cur)
+  if cur.gold + c.total > 0 then
+    out[#out + 1] = { " " }
+    out[#out + 1] = { "Or gagné", ns.MoneyShort(cur.gold + c.total), true }
+    if cur.gold > 0 then out[#out + 1] = { "Pièces ramassées", ns.MoneyShort(cur.gold) } end
+    if c.ah > 0 then out[#out + 1] = { "Objets, au prix de l'hôtel des ventes", ns.MoneyShort(c.ah) } end
+    if c.vendor > 0 then out[#out + 1] = { "Objets, au prix du marchand", ns.MoneyShort(c.vendor) } end
+  end
+  return out, c.rows
 end
 
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_XP_UPDATE", "PLAYER_MONEY", "PLAYER_DEAD", "PLAYER_LEAVING_WORLD" }) do pcall(ev.RegisterEvent, ev, e) end
-ev:SetScript("OnEvent", function(_, event)
+for _, e in ipairs({ "PLAYER_XP_UPDATE", "PLAYER_MONEY", "PLAYER_DEAD", "PLAYER_LEAVING_WORLD", "CHAT_MSG_LOOT" }) do pcall(ev.RegisterEvent, ev, e) end
+ev:SetScript("OnEvent", function(_, event, msg)
   if not cur then return end
   cur.last = now()
   if event == "PLAYER_XP_UPDATE" then
@@ -149,8 +167,12 @@ ev:SetScript("OnEvent", function(_, event)
     xpLast, xpMax = xp, max
   elseif event == "PLAYER_MONEY" then
     local m = num(GetMoney())
-    if m and purse and m > purse then cur.gold = cur.gold + m - purse end
+    -- (vendu à un marchand pendant la course : ces objets sont déjà comptés)
+    local shop = MerchantFrame and MerchantFrame:IsShown()
+    if m and purse and m > purse and not shop then cur.gold = cur.gold + m - purse end
     purse = m
+  elseif event == "CHAT_MSG_LOOT" then
+    if ns.LootAdd and cur.items then pcall(ns.LootAdd, cur.items, msg) end
   elseif event == "PLAYER_DEAD" then cur.deaths = cur.deaths + 1 end
 end)
 -- Connecté hors d'un donjon : la course laissée ouverte à la déconnexion est rangée
@@ -175,6 +197,7 @@ function draw()
     local tip = date("%d/%m à %H:%M", x.at) .. "|n" .. (x.full and "Donjon terminé" or "Quitté avant la fin") .. (x.record and " · nouveau record" or "")
     tip = tip .. "|nBoss vaincus : " .. x.boss
     if x.xp > 0 then tip = tip .. "|nExpérience gagnée : " .. ns.BigNum(x.xp) end
+    if x.loot then tip = tip .. "|nObjets ramassés : " .. ns.MoneyShort(x.loot) end
     if x.deaths > 0 then tip = tip .. "|nMorts : " .. x.deaths end
     r:Fill(x, { icon = x.full and "Interface\\Icons\\INV_Misc_Key_10" or "Interface\\Icons\\INV_Misc_Key_03", name = name, info = table.concat(info, " · "), tip = tip,
       drop = function() for i, y in ipairs(runs()) do if y == x then table.remove(runs(), i) break end end draw() end, dropTip = "Retirer de l'historique" })

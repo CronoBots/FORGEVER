@@ -20,6 +20,7 @@ InstQuestsData.lua
 RepReqsData.lua
 DropRatesData.lua
 NpcNamesFR.lua
+EncounterData.lua
 Locale.lua
 QuestNames.lua
 Core.lua

@@ -1,5 +1,6 @@
 -- Fenêtre du donjon : instance reconnue, aile choisie (nom d'instance, cible), boss et butin utile, boss vaincus
 dofile("tools/test/wowmock.lua")
+issecretvalue = function(v) return v ~= nil and v == SECRET end
 PLAYER = { class = "PALADIN", level = 60, faction = "Horde", name = "Test" }
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
@@ -131,6 +132,24 @@ local baron, gone = nil, true
 for _, h in ipairs(heads()) do if h.npc == 10440 then baron = h end end
 for _, b in ipairs(WFODungeonFrame.lines) do if b._shown and b.npc == 10440 then gone = false end end
 check("vaincu : portrait coché, compte à jour, son butin retiré", baron and baron.check._shown and clean(WFODungeonFrame.count._text):find("^Boss 1 / ") and gone)
+-- Boss vaincu : le numéro du combat d'abord, car son nom change selon la langue (capture du 11/12/2026 : Chanteloge Forrestin
+-- vaincu, pas coché). Puis la mort annoncée par le jeu et le corps fouillé, pour les boss sans combat numéroté
+FireEvent("BOSS_KILL", 473, "Chanteloge Forrestin"); check("combat numéroté, autre nom que dans la base : boss coché", st.killed[10558])
+FireEvent("ENCOUNTER_END", 478, "Balnazzar", 1, 5, 0); check("combat perdu : rien", not st.killed[10812])
+FireEvent("ENCOUNTER_END", 478, "Balnazzar", 1, 5, 1); check("combat gagné au nom d'un autre personnage : boss coché", st.killed[10812])
+local function body(npc) return "Creature-0-1-329-1-" .. npc .. "-0000" end
+FireEvent("UNIT_DIED", body(11143)); check("mort annoncée par le jeu", st.killed[11143])
+FireEvent("UNIT_DIED", body(99999)); check("monstre ordinaire, boss d'un autre donjon : rien", not st.killed[99999] and (FireEvent("UNIT_DIED", body(639)) or true) and not st.killed[639])
+SECRET = body(10393); FireEvent("UNIT_DIED", SECRET); SECRET = nil
+check("valeur cachée par le jeu : ignorée", not st.killed[10393])
+GetNumLootItems = function() return 2 end; GetLootSourceInfo = function(i) return i == 1 and body(99999) or body(10393), 1 end
+FireEvent("LOOT_OPENED"); check("boss fouillé", st.killed[10393])
+GetNumLootItems, GetLootSourceInfo = nil, nil
+check("Balzaphon : absent hors de l'invasion du Fléau", (function() for _, z in ipairs({ 9020171 }) do for _, h in ipairs(heads()) do if h.npc == 14684 then return false end end end return true end)())
+-- Ni flèche ni étoile écrites : la police du jeu ne les a pas (carré vide)
+local bad
+for _, b in ipairs(WFODungeonFrame.lines) do for _, f in ipairs({ b.text, b.right, b.sub }) do local t = tostring(f._text or ""); if t:find("▲") or t:find("▼") or t:find("★") then bad = t end end end
+check("aucun signe que la police du jeu n'a pas", not bad, bad)
 -- Aile changée à la main
 INAME = "Stratholme"
 st.wing = 1; ns:RefreshDungeonWindow()

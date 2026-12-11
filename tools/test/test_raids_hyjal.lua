@@ -42,7 +42,7 @@ for _, l in ipairs({ h, s }) do for _, b in ipairs(l) do if not ns.NpcName(b.npc
 check("chaque boss a un nom et du butin", noName == 0 and noLoot == 0)
 local n = 0
 for enc, npc in pairs(ns.ENCOUNTER_BOSS) do n = n + 1; if not ns.NPC_LOOT[npc] then noLoot = noLoot + 1 end end
-check("19 combats reliés à un boss qui a du butin", n == 19 and noLoot == 0)
+check("chaque combat numéroté mène à un boss qui a du butin", n > 300 and noLoot == 0, n .. " / " .. noLoot)
 ns:ShowHub("home"); WFOHubFrame.instFilter = "soon"; ns:ShowHub("instances")
 check("page « À venir » : s'affiche sans les deux raids", (function()
   for _, c in ipairs(WFOHubFrame.instView.cards) do if c._shown and (c.zid == HYJAL or c.zid == SAISONS) then return false end end

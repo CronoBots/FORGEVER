@@ -78,12 +78,14 @@ local function contentZone()
 end
 
 -- PNJ d'une unité (cible, survol) : sert à reconnaître l'aile et les boss
-local function npcOf(unit)
-  local guid = ns.SafeGUID and ns.SafeGUID(unit)
+local function npcIn(guid) -- numéro de PNJ dans l'identifiant d'une créature
   if not ns.isStr(guid) then return nil end
   local kind, _, _, _, _, id = strsplit("-", guid)
   if kind == "Creature" or kind == "Vehicle" then return tonumber(id) end
   return nil
+end
+local function npcOf(unit)
+  return npcIn(ns.SafeGUID and ns.SafeGUID(unit))
 end
 
 ---------------------------------------------------------------------------
@@ -140,7 +142,9 @@ local function build(zid)
   for _, g in ipairs(groups) do
     if g.kind == "boss" then
       local ups, dead, isMine = upgradesOf(g.items, today), state.killed[g.npc] and true or false, {}
-      if ns.NpcName(g.npc) then all[#all + 1] = { npc = g.npc, name = ns.NpcName(g.npc), ups = ups, dead = dead } end
+      local now = dead or (ns.BossTurn and ns.BossTurn(g.npc) ~= nil)
+      for _, x in ipairs(now and {} or g.items) do now = now or ns:IsOpen(x.d, today) end -- (présent seulement pendant un événement)
+      if now and ns.NpcName(g.npc) then all[#all + 1] = { npc = g.npc, name = ns.NpcName(g.npc), ups = ups, dead = dead } end
       for _, x in ipairs(ups) do
         isMine[x.d.id] = true
         if not dead then mine[#mine + 1] = { d = x.d, gain = x.gain, pct = x.pct, npc = g.npc, group = groupNeeds(x.d.id, group) } end
@@ -212,6 +216,15 @@ end
 -- Texte déjà dans la bonne langue, ou nom donné par le jeu : posé tel quel
 local function raw(f, s) ns.SetShownText(f, s or "") end
 local function tint(f, c) f:SetTextColor(c[1], c[2], c[3]) end
+-- (la police du jeu n'a ni flèche ni étoile : un carré vide à la place, signalé le 11/12/2026, capture à l'appui)
+local STAR = " |T" .. MEDIA .. "mark_star:13:13:0:0:32:32:0:32:0:32:255:209:0|t"
+-- Infobulle au-dessus de la fenêtre, jamais sur son titre ; à côté s'il n'y a pas la place
+local function tipAbove(owner)
+  GameTooltip:SetOwner(owner, "ANCHOR_NONE"); GameTooltip:ClearAllPoints()
+  local top, high = win:GetTop(), UIParent:GetHeight()
+  if ns.isNum(top) and ns.isNum(high) and high - top < 190 then GameTooltip:SetPoint("TOPRIGHT", win, "TOPLEFT", -4, 0)
+  else GameTooltip:SetPoint("BOTTOMLEFT", win, "TOPLEFT", 0, 4) end
+end
 local GREEN = "4dff66"
 local QUALITY = { [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 }, { 1, 0.5, 0 } }
 local function quality(d) return QUALITY[d.q or 2] or QUALITY[2] end
@@ -227,6 +240,7 @@ local function iconOf(id)
 end
 local function classHex(class)
   local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class or ""]
+  if class == "SHAMAN" then return "3399ff" end -- (son bleu se lit mal sur un fond sombre)
   return c and hex({ c.r, c.g, c.b }) or "ffffff"
 end
 -- « Kern +5.1 +1 » : ce que l'objet apporte aux membres du groupe qui ont l'addon ; names : « Kern, Sneezy »
@@ -300,6 +314,7 @@ local function makeLine(parent)
   b.edge = b:CreateTexture(nil, "ARTWORK"); b.edge:SetTexture(WHITE)
   b.icon = b:CreateTexture(nil, "ARTWORK", nil, 1); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92); b.edge:SetPoint("CENTER", b.icon, "CENTER")
   b.rule = b:CreateTexture(nil, "ARTWORK"); b.rule:SetTexture(WHITE); b.rule:SetHeight(1)
+  b.arrow = b:CreateTexture(nil, "ARTWORK"); b.arrow:SetTexture(MEDIA .. "fleche"); b.arrow:SetSize(15, 15); b.arrow:SetPoint("LEFT", 1, 0)
   b.text, b.right, b.sub, b.side = fs(b, 12), fs(b, 12, true), fs(b, 11), fs(b, 11, true)
   b:SetScript("OnEnter", lineEnter); b:SetScript("OnLeave", lineLeave); b:SetScript("OnClick", lineClick)
   return b
@@ -309,7 +324,7 @@ end
 local function headEnter(self)
   self.glow:Show()
   local b = self.boss
-  GameTooltip:SetOwner(self, "ANCHOR_TOP")
+  tipAbove(self)
   GameTooltip:SetText(b.name, 1, 0.82, 0)
   if self.state ~= "" then GameTooltip:AddLine(self.state, 0.45, 0.9, 0.45) end
   for _, x in ipairs(b.ups) do
@@ -377,10 +392,21 @@ local function create()
   r:SetScript("OnDragStart", function() f:StartMoving() end)
   r:SetScript("OnDragStop", function() f:StopMovingOrSizing(); pin(true) end)
   r:SetScript("OnEnter", function(self)
-    local list = ns.RunDetails and ns.RunDetails()
+    local list, rows
+    if ns.RunDetails then list, rows = ns.RunDetails() end
     if not list then return end
-    GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrTip(GameTooltip, "Ce donjon", 1, 0.82, 0)
-    for _, e in ipairs(list) do if e[2] then GameTooltip:AddDoubleLine(ns.Tr(e[1]), e[2], 0.8, 0.8, 0.8, 1, 1, 1) else ns.TrAdd(GameTooltip, e[1], 0.3, 1, 0.4) end end
+    tipAbove(self); ns.TrTip(GameTooltip, "Ce donjon", 1, 0.82, 0)
+    for _, e in ipairs(list) do
+      if not e[2] then ns.TrAdd(GameTooltip, e[1], 0.3, 1, 0.4)
+      elseif e[3] then GameTooltip:AddDoubleLine(ns.Tr(e[1]), e[2], 1, 0.82, 0, 1, 1, 1)
+      else GameTooltip:AddDoubleLine(ns.Tr(e[1]), e[2], 0.8, 0.8, 0.8, 1, 1, 1) end
+    end
+    if #rows > 0 then GameTooltip:AddLine(" ") end
+    for k = 1, math.min(6, #rows) do
+      local x = rows[k].x
+      GameTooltip:AddDoubleLine(ns.Tr(x.link) .. (x.n > 1 and " |cffffffffx" .. x.n .. "|r" or ""), ns.MoneyShort(rows[k].v), 1, 1, 1, 1, 1, 1)
+    end
+    if #rows > 6 then ns.TrAdd(GameTooltip, ns.N(#rows - 6, "autre objet", "autres objets"), 0.6, 0.6, 0.6) end
     ns.TrAdd(GameTooltip, "Clic : tes derniers donjons", 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end)
@@ -441,7 +467,7 @@ local function line(i, y, h)
   if not b then b = makeLine(win); win.lines[i] = b end
   b:ClearAllPoints(); b:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -y); b:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -y); b:SetHeight(h)
   b.id, b.entry, b.npc, b.drop, b.kills, b.extra, b.more = nil, nil, false, false, false, false, false
-  for _, t in ipairs({ b.icon, b.edge, b.rule, b.sel, b.sub, b.side }) do t:Hide() end
+  for _, t in ipairs({ b.icon, b.edge, b.rule, b.arrow, b.sel, b.sub, b.side }) do t:Hide() end
   local s = S()
   tint(b.text, s.text); tint(b.right, s.text); tint(b.sub, s.muted); tint(b.side, s.muted)
   raw(b.text, ""); raw(b.right, ""); raw(b.sub, ""); raw(b.side, "")
@@ -469,7 +495,10 @@ local function note(i, y, text) -- phrase seule, discrète
 end
 -- « 6 autres objets », « Réduire » : un clic déplie ou replie la partie ; rest : ce qui dépasse encore, déplié
 local function more(i, y, key, n, rest)
-  local b = note(i, y, state[key] and "▲  " .. ns.Tr("Réduire") or "▼  " .. ns.Tr(ns.N(n, "autre objet", "autres objets")))
+  local b = note(i, y, state[key] and ns.Tr("Réduire") or ns.Tr(ns.N(n, "autre objet", "autres objets")))
+  b.text:SetPoint("LEFT", 25, 0)
+  local m = S().muted
+  b.arrow:SetVertexColor(m[1], m[2], m[3]); b.arrow:SetRotation(state[key] and 0 or math.pi); b.arrow:Show() -- (vers le haut : replier)
   if state[key] and rest > 0 then
     b.right:SetPoint("RIGHT"); tint(b.right, S().muted); raw(b.right, ns.FrEn("et " .. ns.N(rest, "plus petit", "plus petits"), "and " .. rest .. " smaller"))
   end
@@ -494,7 +523,7 @@ local function itemLine(i, y, x, big)
   end
   local wish = ns.Wishlist and ns:Wishlist()[x.d.id]
   local bis = x.gain and ns.IsRankBis and ns:IsRankBis(x.d.id)
-  raw(b.text, itemName(x.d) .. (bis and "  |cff" .. hex(ACC()) .. "BiS|r" or "") .. (wish and " |cffffd100★|r" or ""))
+  raw(b.text, itemName(x.d) .. (bis and "  |cff" .. hex(ACC()) .. "BiS|r" or "") .. (wish and STAR or ""))
   b.id, b.entry = x.d.id, x
   if x.npc then
     b.npc = x.npc
@@ -812,7 +841,8 @@ local function checkUnit(unit)
   end
 end
 
--- Boss vaincus : fin de rencontre réussie (nom du boss) et boss mort en cible ou au survol.
+-- Boss vaincus : fin de combat réussie (son numéro, sinon son nom), mort annoncée par le jeu, boss mort en cible ou au
+-- survol, boss fouillé. Plusieurs signes, car un boss rare n'a pas toujours de combat numéroté.
 -- (Pas de journal de combat : le jeu interdit aux addons de s'y abonner et bloque l'addon qui essaie.)
 local function markKilled(npc)
   if not npc or state.killed[npc] then return end
@@ -820,12 +850,32 @@ local function markKilled(npc)
   if ns.RunBoss then pcall(ns.RunBoss, npc, ns.WingOfCreature and ns.WingOfCreature(state.parent, npc) or state.zid) end
   refreshSoon()
 end
+-- Boss de cette instance, toutes ailes comprises ?
+local function bossHere(npc)
+  local index = npc and state.parent and ns.InstanceIndex and ns:InstanceIndex()
+  for _, w in ipairs(index and (wings(state.parent) or { { zid = state.parent } }) or {}) do
+    if index[w.zid] and index[w.zid].bosses[npc] then return true end
+  end
+  return false
+end
 local function deadUnit(unit)
   if not state.parent or not (UnitExists and UnitExists(unit)) then return end
   local ok, dead = pcall(UnitIsDead, unit)
   if ok and dead == true then
     local npc = npcOf(unit)
-    if npc and ns.NpcName(npc) then markKilled(npc) end
+    if bossHere(npc) then markKilled(npc) end
+  end
+end
+local function deadGUID(guid)
+  local npc = npcIn(guid)
+  if bossHere(npc) then markKilled(npc) end
+end
+-- Corps fouillé : le jeu dit de qui vient chaque objet
+local function looted()
+  if not state.parent then return end
+  for i = 1, GetLootSourceInfo and GetNumLootItems and GetNumLootItems() or 0 do
+    local ok, guid = pcall(GetLootSourceInfo, i)
+    if ok then deadGUID(guid) end
   end
 end
 local function killedByName(name)
@@ -841,6 +891,14 @@ local function killedByName(name)
   end
 end
 ns._DungeonKilledByName = killedByName
+-- Combat gagné : le numéro du jeu d'abord, le même dans toutes les langues ; le nom pour un combat inconnu de la base
+local function won(enc, name)
+  if not state.parent then return end
+  local npc = ns.isNum(enc) and ns.ENCOUNTER_BOSS and ns.ENCOUNTER_BOSS[enc]
+  if not npc then return killedByName(name) end
+  for _, other in ipairs(ns.ENCOUNTER_ALSO and ns.ENCOUNTER_ALSO[enc] or {}) do markKilled(other) end
+  markKilled(npc)
+end
 
 -- Spé changée (talents lus après l'entrée dans l'instance, double spé, choix dans la fenêtre de l'addon) : gains
 -- recalculés pour la nouvelle spé, une fois les caches de l'addon remis à zéro (hors combat)
@@ -857,7 +915,7 @@ ns._DungeonSpecChanged = specChanged
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
-  "ENCOUNTER_END", "BOSS_KILL", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_TALENT_UPDATE",
+  "ENCOUNTER_END", "BOSS_KILL", "UNIT_DIED", "LOOT_OPENED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_TALENT_UPDATE",
   "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "NAME_PLATE_UNIT_ADDED" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
@@ -871,11 +929,10 @@ ev:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
   elseif e == "UPDATE_MOUSEOVER_UNIT" then pcall(checkUnit, "mouseover"); pcall(deadUnit, "mouseover"); pcall(checkBossAlert, "mouseover")
   elseif e == "NAME_PLATE_UNIT_ADDED" then if state.parent and ns.isStr(a1) then pcall(checkUnit, a1) end
   elseif e == "ENCOUNTER_END" then
-    if a5 == 1 then
-      local npc = ns.isNum(a1) and ns.ENCOUNTER_BOSS and ns.ENCOUNTER_BOSS[a1]
-      if npc and state.parent then pcall(markKilled, npc) else pcall(killedByName, a2) end
-    end
-  elseif e == "BOSS_KILL" then pcall(killedByName, a2)
+    if a5 == 1 then pcall(won, a1, a2) end
+  elseif e == "BOSS_KILL" then pcall(won, a1, a2)
+  elseif e == "UNIT_DIED" then if state.parent then pcall(deadGUID, a1) end
+  elseif e == "LOOT_OPENED" then pcall(looted)
   elseif e == "PLAYER_EQUIPMENT_CHANGED" then
     dirty = true
     if not (InCombatLockdown and InCombatLockdown()) and win and win:IsShown() and C_Timer then

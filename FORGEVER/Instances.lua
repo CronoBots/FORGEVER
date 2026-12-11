@@ -149,13 +149,30 @@ end
 -- Ouvertures annoncées (feuille de route officielle) : priment sur les objets (une quête liée peut être déjà ouverte)
 ns.INSTANCE_OPEN = { [2159] = "2026-12-09" }
 
--- Combat de raid (ENCOUNTER_END) -> boss de la base : le nom du combat n'est pas toujours celui du boss, et le boss peut être
--- plusieurs. Numéros : BigWigs_Forever (github.com/BigWigsMods/BigWigs_Forever), relevés le 11/12/2026.
+-- Combat fini (ENCOUNTER_END, BOSS_KILL) -> boss de la base : le nom du combat n'est pas toujours celui du boss, et le boss
+-- peut être plusieurs. Donjons et raids d'origine : EncounterData.lua. Raids de Forever, ici : BigWigs_Forever (github.com/BigWigsMods/BigWigs_Forever), relevés le 11/12/2026.
 ns.ENCOUNTER_BOSS = {
   [3337] = 249790, [3338] = 250070, [3339] = 250081, [3340] = 257638, [3341] = 249787, [3342] = 253861, [3343] = 250074,
   [3344] = 250076, [3345] = 250075, [3346] = 250077, [3347] = 250082, [3348] = 250078, [3349] = 250079,
   [3483] = 259866, [3484] = 259907, [3486] = 259904, [3489] = 259902, [3491] = 259867, [1084] = 10184,
 }
+-- Rang de chaque boss dans son instance ; autres boss du même combat (Whitemane et Mograine, Rend et Gyth)
+local turn = {}
+ns.ENCOUNTER_ALSO = {}
+for enc, npc in pairs(ns.ENCOUNTER_BOSS) do turn[npc] = enc end
+do
+  local n = 0
+  for enc, list in (ns.ENCOUNTERS or ""):gmatch("(%d+):([%d,]+)") do
+    enc, n = tonumber(enc), n + 1
+    for id in list:gmatch("%d+") do
+      id = tonumber(id)
+      if not turn[id] then turn[id] = n end
+      if not ns.ENCOUNTER_BOSS[enc] then ns.ENCOUNTER_BOSS[enc] = id
+      elseif ns.ENCOUNTER_BOSS[enc] ~= id then ns.ENCOUNTER_ALSO[enc] = ns.ENCOUNTER_ALSO[enc] or {}; table.insert(ns.ENCOUNTER_ALSO[enc], id) end
+    end
+  end
+end
+function ns.BossTurn(npc) return turn[npc] end -- nil : pas un combat numéroté par le jeu
 
 -- Instance où tu es d'après le numéro de carte du jeu (zones sans nom dans le client), sinon nil
 function ns.InstanceByMap()
@@ -310,15 +327,14 @@ function ns:_InstanceContent(zid)
     groups[#groups + 1] = { kind = "boss", npc = npc, name = ns.NpcName(npc) or "Monstres de l'instance",
       items = entries(ids) }
   end
-  -- Boss nommés d'abord (dans l'ordre du raid s'il est connu, sinon plus gros butin en tête), « Monstres de l'instance »
+  -- Boss nommés d'abord (dans l'ordre du jeu s'il est connu, puis plus gros butin en tête), « Monstres de l'instance »
   -- à la fin
-  local turn = {}
-  for enc, npc in pairs(ns.ENCOUNTER_BOSS) do turn[npc] = enc end
   table.sort(groups, function(a, b)
     local ta, tb = ns.NpcName(a.npc) == nil, ns.NpcName(b.npc) == nil
     if ta ~= tb then return tb end
     local oa, ob = turn[a.npc], turn[b.npc]
-    if oa and ob and oa ~= ob then return oa < ob end
+    if (oa == nil) ~= (ob == nil) then return oa ~= nil end
+    if oa and oa ~= ob then return oa < ob end
     if #a.items ~= #b.items then return #a.items > #b.items end
     return a.npc < b.npc -- (à égalité, toujours le même ordre)
   end)

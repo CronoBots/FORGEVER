@@ -36,6 +36,20 @@ check("haut de la fenêtre : temps", f.foot._shown and clean(f.foot._text) == "0
 NOW = NOW + 300; xp(1200); GOLD = GOLD + 250; FireEvent("PLAYER_MONEY"); GOLD = GOLD - 100; FireEvent("PLAYER_MONEY")
 ns.PaintRunFoot()
 check("temps, expérience et or", clean(f.foot._text) == "5:00" and clean(f.gain._text):find("1 200", 1, true) and cur.gold == 250, clean(f.foot._text) .. " | " .. clean(f.gain._text))
+-- Objets ramassés : leur valeur s'ajoute ; vendus au marchand ensuite, ils ne comptent pas deux fois
+C_Item.GetItemInfo = function(id) id = tonumber(id); local x = ({ [1] = { "Sceau", 3, 20000, 1 }, [2] = { "Orbe", 2, 0, 0 } })[id]; if x then return x[1], nil, x[2], 1, 1, "", "", 1, "", 1, x[3], 7, 0, x[4] end end
+ns.AHValue = function(_, id) return id == 2 and 100000 or nil end
+local function loot(id, name, n) FireEvent("CHAT_MSG_LOOT", "Vous recevez le butin : |cffffffff|Hitem:" .. id .. "::::::::60:::::|h[" .. name .. "]|h|r" .. (n and "x" .. n or "") .. ".") end
+loot(1, "Sceau"); loot(2, "Orbe", 2)
+local d, rows = ns.RunDetails()
+local T = {}; for _, e in ipairs(d) do if e[2] then T[e[1]] = e[2] end end
+check("objets ramassés : comptés dans l'or gagné, au prix du marchand ou de l'hôtel des ventes", T["Or gagné"] == ns.MoneyShort(250 + 20000 + 190000) and T["Pièces ramassées"] == ns.MoneyShort(250)
+  and T["Objets, au prix de l'hôtel des ventes"] == ns.MoneyShort(190000) and T["Objets, au prix du marchand"] == ns.MoneyShort(20000), T["Or gagné"])
+check("le plus cher d'abord", #rows == 2 and rows[1].x.id == 2 and rows[1].x.n == 2 and rows[1].v == 190000)
+ns.PaintRunFoot(); check("total en haut de la fenêtre", f.gain._text:find(ns.MoneyShort(210250), 1, true))
+local MF = MerchantFrame; MerchantFrame = { IsShown = function() return true end }
+GOLD = GOLD + 20000; FireEvent("PLAYER_MONEY"); MerchantFrame = MF
+check("vendus au marchand : pas comptés deux fois", cur.gold == 250, cur.gold)
 XP, MAX = 49900, 50000; FireEvent("PLAYER_XP_UPDATE"); local avant = cur.xp
 XP, MAX = 300, 52000; FireEvent("PLAYER_XP_UPDATE"); check("niveau gagné : le reste de l'ancienne barre compte", cur.xp - avant == 400, cur.xp - avant)
 kill(BARTH)
@@ -59,6 +73,7 @@ check("annonce dans la discussion", SCREEN[#SCREEN] and SCREEN[#SCREEN]:find("te
 leave()
 local _, runs, best = ns._Run()
 check("sortie : dans l'historique, avec le meilleur temps", #runs == 1 and runs[1].full and runs[1].d == 400 and runs[1].boss == 2 and runs[1].deaths == 1 and best[UD] == 400)
+check("historique : l'or compte les objets", runs[1].gold == 210250 and runs[1].loot == 210000 and cur.items == nil, runs[1].gold)
 -- Revenu tout de suite : peut-être la même instance, pas de record
 NOW = NOW + 60; enter(); cur = ns._Run()
 check("revenu aussitôt : nouvelle course, sans record possible", cur and cur.partial and not next(ns._DungeonState.killed))
