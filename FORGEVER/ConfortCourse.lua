@@ -57,39 +57,80 @@ local function run()
     if ns.PaintRunFoot and ns:ConfortOn("dungeonRun") then ns.PaintRunFoot() end
   end)
 end
+-- Autres parties du même donjon (Stratholme vivante, puis mort-vivante), en attente : chacune a son temps, son or, ses boss
+local function parts() local c = char(); c.runParts = type(c.runParts) == "table" and c.runParts or {}; return c.runParts end
+local function partList()
+  local out = {}
+  for _, x in pairs(parts()) do if type(x) == "table" and x.start then out[#out + 1] = x end end
+  table.sort(out, function(a, b) return a.start < b.start end)
+  return out
+end
+local function finishAll(r)
+  for _, x in ipairs(partList()) do finish(x) end
+  char().runParts = nil
+  finish(r)
+end
 local function start(key, zid, partial)
   cur = { key = key, zid = zid, start = now(), last = now(), open = true, killed = {}, xp = 0, gold = 0, items = {}, deaths = 0, partial = partial or nil }
   char().run = cur
 end
 
--- Entrée, ou retour. Renvoie les boss déjà vaincus quand la course reprend (interface rechargée, course au cadavre)
-function ns.RunEnter(key, zid)
+-- Passage d'une partie du donjon à l'autre : la course en cours attend, celle de l'autre partie commence ou reprend
+-- (demandé le 11/12/2026 : « on a enchaîné sur la partie morte et ça a rien changé ? »)
+function ns.RunWing(zid)
+  if not (cur and zid) or cur.zid == zid then return end
+  local p, t = parts(), now()
+  -- Aucun boss vaincu jusqu'ici : la partie était mal devinée à l'entrée, le temps continue
+  if not p[zid] and not next(cur.killed) then cur.zid = zid return end
+  cur.last, cur.away = t, t
+  p[cur.zid] = cur
+  local r = p[zid]
+  if type(r) == "table" then
+    p[zid] = nil
+    r.start, r.last, r.away = r.start + t - (r.away or t), t, nil
+    cur = r
+  else
+    local copy = cur.copy
+    start(cur.key, zid, true) -- (commencée en route : son temps ne vaut pas un record)
+    cur.copy = copy
+  end
+  char().run = cur
+  if cur.done then if ticker then ticker:Cancel(); ticker = nil end else run() end
+end
+
+-- Entrée, ou retour. sure : la partie est certaine (lieu reconnu). Quand la course reprend (interface rechargée, course au
+-- cadavre), renvoie les boss déjà vaincus et la partie où elle en est
+function ns.RunEnter(key, zid, sure)
   if not ns.db then return end
-  if cur and cur.open and cur.key == key then cur.zid = zid return end
+  if cur and cur.open and cur.key == key then ns.RunWing(zid) return end
   local r, again = char().run, false
   if type(r) == "table" and r.start and r.key == key and now() - (r.last or 0) < RESUME then
     if r.open then
-      cur = r; cur.zid, cur.items = zid, type(r.items) == "table" and r.items or {}
+      cur = r; cur.zid, cur.items = r.zid or zid, type(r.items) == "table" and r.items or {}
       readPurse(); run()
-      return cur.killed
+      if sure then ns.RunWing(zid) end
+      local dead = {}
+      for _, x in ipairs(partList()) do for npc in pairs(x.killed or {}) do dead[npc] = true end end
+      for npc in pairs(cur.killed) do dead[npc] = true end
+      return dead, cur.zid
     end
     again = count(r.killed) > 0 -- (sorti puis revenu : peut-être la même instance, son temps ne vaut pas un record)
   end
-  finish(r)
+  finishAll(r)
   readPurse(); start(key, zid, again); run()
 end
 -- Sortie ; en fantôme, la course continue
 function ns.RunLeave(ghost)
   if not cur then return end
   cur.last = now()
-  if not ghost then finish(cur) elseif ticker then ticker:Cancel(); ticker = nil end
+  if not ghost then finishAll(cur) elseif ticker then ticker:Cancel(); ticker = nil end
   cur = nil
 end
 -- Copie de l'instance (lue sur une créature) : vraie si ce n'est plus la même, la course repart alors de zéro
 function ns.RunCopy(copy)
   if not cur then return false end
   local other = cur.copy and cur.copy ~= copy
-  if other then local key, zid = cur.key, cur.zid; finish(cur); start(key, zid); run() end
+  if other then local key, zid = cur.key, cur.zid; finishAll(cur); start(key, zid); run() end
   cur.copy = copy
   return other and true or false
 end
@@ -106,9 +147,16 @@ local function allKilled(zid)
   return n > 1
 end
 function ns.RunBoss(npc, zid)
-  if not cur or cur.killed[npc] then return end
+  if not cur then return end
+  if zid and zid ~= cur.zid then
+    local other = parts()[zid]
+    -- (corps d'un boss de la partie déjà quittée, croisé après coup)
+    if type(other) == "table" then other.killed[npc] = other.killed[npc] or math.max(0, (other.away or now()) - other.start) return end
+    ns.RunWing(zid)
+  end
+  if cur.killed[npc] then return end
   local t = now() - cur.start
-  cur.killed[npc], cur.last, cur.zid = t, now(), zid or cur.zid
+  cur.killed[npc], cur.last = t, now()
   if cur.done or not (FINAL[npc] or allKilled(cur.zid)) then return end
   cur.done = t
   if ticker then ticker:Cancel(); ticker = nil end
@@ -120,6 +168,7 @@ function ns.RunBoss(npc, zid)
 end
 function ns.RunBossTime(npc)
   local t = cur and ns:ConfortOn("dungeonRun") and num(cur.killed[npc])
+  if cur and not t and ns:ConfortOn("dungeonRun") then for _, x in ipairs(partList()) do t = t or num(x.killed and x.killed[npc]) end end
   return t and clock(t) or nil
 end
 
@@ -140,6 +189,11 @@ function ns.RunDetails()
   if cur.record then out[#out + 1] = { "C'est ton nouveau record !" } elseif old and old ~= cur.done then out[#out + 1] = { "Ton record", clock(old) } end
   if cur.xp > 0 then out[#out + 1] = { "Expérience gagnée", "+" .. ns.BigNum(cur.xp) } end
   if cur.deaths > 0 then out[#out + 1] = { "Morts", tostring(cur.deaths) } end
+  -- Autre partie du donjon, déjà faite
+  for _, x in ipairs(partList()) do
+    local gain = (x.gold or 0) + loot(x).total
+    out[#out + 1] = { ns.InstanceName and ns.InstanceName(x.zid) or "Donjon", clock(x.done or (x.away or x.last) - x.start) .. (gain > 0 and " · " .. ns.MoneyShort(gain) or "") }
+  end
   -- D'où vient l'or, puis ce que tu as ramassé de plus cher
   local c = loot(cur)
   if cur.gold + c.total > 0 then
@@ -179,7 +233,7 @@ end)
 ns.ConfortAtStart(function()
   C_Timer.After(5, function()
     local r = char().run
-    if not cur and type(r) == "table" and r.open and not (IsInInstance and IsInInstance()) and not (UnitIsGhost and UnitIsGhost("player")) then finish(r) end
+    if not cur and type(r) == "table" and r.open and not (IsInInstance and IsInInstance()) and not (UnitIsGhost and UnitIsGhost("player")) then finishAll(r) end
   end)
 end)
 ns.ConfortWhen("dungeonRun", function() if ns.RefreshDungeonWindow then ns:RefreshDungeonWindow() end end)

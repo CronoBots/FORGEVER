@@ -45,6 +45,41 @@ local WING_WORDS = {
   [2557] = { { "est", "east" }, { "ouest", "west" }, { "nord", "north" } },
   [796] = { { "cimetière", "graveyard" }, { "bibliothèque", "library" }, { "armurerie", "armory" }, { "cathédrale", "cathedral" } },
 }
+-- Lieux qu'on ne trouve que dans une aile (français et anglais) : l'aile change dès que tu y entres. Noms officiels : table
+-- WMOAreaTable du client WoW Forever (wago.tools, build 1.60.1.71346) ; côté de chaque lieu : warcraft.wiki.gg « King's
+-- Square », « Elders' Square », « Gauntlet ». L'Allée du festival relie les deux moitiés : elle ne dit rien.
+local PLACES = {
+  [2017] = {
+    { "Porte principale", "Main Gate", "Place du Roi", "King's Square", "Allée du marché", "Market Row", "Place des croisés", "Crusaders' Square",
+      "Le Bastion écarlate", "The Scarlet Bastion", "Hall des lumières", "Le Hall des lumières", "The Hall of Lights", "Le Trésor", "The Hoard",
+      "Le Trône cramoisi", "The Crimson Throne" },
+    { "Entrée de service", "Service Entrance", "Place des Anciens", "Elders' Square", "Chapelle d'Alonsus", "Alonsus Chapel", "Le Défi", "The Gauntlet",
+      "Place du massacre", "Slaughter Square", "L'Abattoir", "The Slaughter House" },
+  },
+  [796] = {
+    { "Chambre de l'expiation", "Chamber of Atonement", "Cloître solitaire", "Forlorn Cloister", "Tombe de l'honneur", "Honor's Tomb" },
+    { "Cloître du veneur", "Huntsman's Cloister", "Galerie des trésors", "Gallery of Treasures", "Athenaeum" },
+    { "Armurerie des Croisés", "Crusader's Armory", "Armurerie des fantassins", "Footman's Armory", "Hall des Champions", "Hall of Champions",
+      "Terrain d'entraînement", "Terrains d'entraînement", "Training Grounds" },
+    { "Jardins de la chapelle", "Chapel Gardens", "Chapelle des Croisés", "Crusader's Chapel" },
+  },
+}
+local function plain(s) return (fold(s):gsub("’", "'")) end
+local placeOf = {}
+for parent, list in pairs(PLACES) do
+  placeOf[parent] = {}
+  for n, names in ipairs(list) do for _, s in ipairs(names) do placeOf[parent][plain(s)] = n end end
+end
+-- Aile du lieu où tu es (nom sous la mini-carte), sinon nil
+local function placeWing(parent)
+  local map = placeOf[parent]
+  if not map then return nil end
+  for _, s in ipairs({ GetSubZoneText and GetSubZoneText() or "", GetMinimapZoneText and GetMinimapZoneText() or "" }) do
+    local n = ns.isStr(s) and map[plain(s)]
+    if n then return n end
+  end
+  return nil
+end
 -- Aile d'après la taille du groupe : plus de joueurs que la plus petite aile n'en admet (raid de 10 au Pic Rochenoire :
 -- partie supérieure), l'aile la plus petite qui les accueille
 local function wingBySize(parent)
@@ -71,6 +106,10 @@ end
 
 local function wings(parent) return ns.INSTANCE_WINGS and ns.INSTANCE_WINGS[parent] end
 -- Zone dont on lit le contenu : l'aile courante dans une zone à ailes, sinon l'instance elle-même
+local function wingZone(n)
+  local w = (wings(state.parent) or {})[n or 1]
+  return w and w.zid or state.parent
+end
 local function contentZone()
   local list = wings(state.parent)
   local w = list and (list[state.wing or 1] or list[1])
@@ -763,6 +802,7 @@ local function update(force)
     if force then ns.Print("Tu n'es pas dans un donjon connu de la base.") end
     return
   end
+  local fresh = false
   -- Nouvelle instance : on repart de zéro (boss vaincus, fenêtre fermée, aile choisie)
   local key = parent .. ":" .. tostring(iname)
   local back = state.leftAt -- retour d'une course au cadavre
@@ -773,15 +813,21 @@ local function update(force)
     state.alerted, state.focus = {}, nil
     state.allMine, state.allGroup = false, false
     state.copy, state.recheck = nil, false
-    state.wing = wingFromText(parent, iname) or wingFromText(parent, GetSubZoneText and GetSubZoneText()) or wingBySize(parent) or 1
+    -- (here : aile du dernier lieu reconnu ; sure : le lieu où tu es la dit ; at : celle où tu es, même si tu en regardes une autre)
+    state.sure = placeWing(parent)
+    state.here, fresh = state.sure, true
+    state.wing = state.sure or wingFromText(parent, iname) or wingFromText(parent, GetSubZoneText and GetSubZoneText()) or wingBySize(parent) or 1
+    state.at = state.wing
   elseif back then state.recheck = true end
   state.parent = parent
   state.zid = contentZone()
   if ns.RunEnter then
-    -- (course reprise après /reload : les boss déjà vaincus le restent)
-    local ok, kept = pcall(ns.RunEnter, key, state.zid)
+    -- (course reprise après /reload : les boss déjà vaincus le restent, et l'aile où tu en étais si le lieu ne la dit pas)
+    local ok, kept, zid = pcall(ns.RunEnter, key, wingZone(state.at), state.sure ~= nil)
     for npc in pairs(ok and type(kept) == "table" and kept or {}) do state.killed[npc] = true end
+    for n, w in ipairs(ok and fresh and zid and wings(parent) or {}) do if w.zid == zid then state.wing, state.at = n, n; state.zid = contentZone() end end
   end
+  if not fresh then ns._DungeonPlace() end
   if force then state.closed, state.byHand = false, true end
   -- Pas d'ouverture seule en entrant (réglage coupé) : seulement sur demande, boss et alertes suivis quand même
   if not ns:Opt("dungeonWindow") and not state.byHand then
@@ -823,22 +869,40 @@ local function checkCopy(unit)
   end
 end
 
--- Boss ou monstre propre à une aile, vu (barre de vie), ciblé ou survolé : bascule sur son aile (sauf choix fait à
--- la main). Le Pic Rochenoire n'a qu'une carte pour ses deux parties : seuls ses occupants disent où l'on est.
+-- Passage dans une autre aile : la fenêtre et la course la suivent. Une aile regardée à la main (flèches) le reste, sauf si
+-- tu entres dans un lieu de l'autre aile (placed : lieu reconnu, pas seulement une créature)
+local function goWing(n, placed)
+  local moved = placed and state.here ~= nil and state.here ~= n
+  if placed then state.here = n end
+  state.at = n
+  if ns.RunWing then pcall(ns.RunWing, wingZone(n)) end
+  if state.manual and not moved then return end
+  state.manual = false
+  if state.wing == n then return end
+  state.wing = n; state.zid = contentZone() -- suivie même sans fenêtre (alertes)
+  state.focus, state.allMine, state.allGroup = nil, false, false
+  refreshSoon()
+end
+local function checkPlace()
+  if not state.parent then return end
+  state.sure = placeWing(state.parent)
+  if state.sure then goWing(state.sure, true) end
+end
+ns._DungeonPlace = checkPlace
+
+-- Boss ou monstre propre à une aile, vu (barre de vie), ciblé ou survolé : bascule sur son aile, quand le lieu ne la dit
+-- pas déjà (sauf choix fait à la main). Le Pic Rochenoire n'a qu'une carte pour ses deux parties : seuls ses occupants disent où l'on est.
 local function checkUnit(unit)
   if not state.parent then return end
   checkCopy(unit)
-  if state.manual then return end
+  if state.sure then return end
   local list = wings(state.parent)
   local npc = list and npcOf(unit)
   if not npc then return end
   local wz = ns.WingOfCreature and ns.WingOfCreature(state.parent, npc)
   if not wz then return end
   for n, w in ipairs(list) do
-    if w.zid == wz and state.wing ~= n then
-      state.wing = n; state.zid = contentZone() -- suivie même sans fenêtre (alertes)
-      refreshSoon()
-    end
+    if w.zid == wz and (state.at ~= n or state.wing ~= n) then goWing(n) end
   end
 end
 
@@ -915,7 +979,7 @@ end
 ns._DungeonSpecChanged = specChanged
 
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
   "ENCOUNTER_END", "BOSS_KILL", "UNIT_DIED", "LOOT_OPENED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_TALENT_UPDATE",
   "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "NAME_PLATE_UNIT_ADDED" }) do
   pcall(ev.RegisterEvent, ev, e)
@@ -926,6 +990,7 @@ ev:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
     specChanged()
   elseif e == "PLAYER_ENTERING_WORLD" or e == "ZONE_CHANGED_NEW_AREA" then
     if C_Timer and C_Timer.After then C_Timer.After(2, function() pcall(update) end) else pcall(update) end
+  elseif e == "ZONE_CHANGED" or e == "ZONE_CHANGED_INDOORS" then pcall(checkPlace)
   elseif e == "PLAYER_TARGET_CHANGED" then pcall(checkUnit, "target"); pcall(deadUnit, "target"); pcall(checkBossAlert, "target")
   elseif e == "UPDATE_MOUSEOVER_UNIT" then pcall(checkUnit, "mouseover"); pcall(deadUnit, "mouseover"); pcall(checkBossAlert, "mouseover")
   elseif e == "NAME_PLATE_UNIT_ADDED" then if state.parent and ns.isStr(a1) then pcall(checkUnit, a1) end
