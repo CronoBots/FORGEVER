@@ -76,6 +76,28 @@ check("le message part aux officiers, pas à la guilde", #SAID == 2 and SAID[2][
 OFFICER = false
 hear("CHAT_MSG_GUILD", "encore là ?", "Thrallia-Hurlesang"); RunTimers()
 check("plus officier : retour au chat de guilde", not P.tabs[1]:IsShown() and P.head ~= nil)
+-- Relire d'anciens messages : celui du haut ne bouge pas quand un nouveau pousse le plus vieux dehors
+do
+  for i = 1, 140 do HIST[i] = msg(now + i * 400, "Bob-Hurlesang", "vieux " .. i) end
+  ns:GuildDB().chat.g = {}
+  C_Club.GetMessagesBefore = function() local out = {} for i = math.max(1, #HIST - 119), #HIST do out[#out + 1] = HIST[i] end return out end
+  P.scroll.GetHeight = function() return 300 end
+  local tall = 10
+  P.child.SetHeight = function(_, h) tall = h end
+  P.child.GetHeight = function() return tall end
+  ns._GuildChatNew("g"); RunTimers()
+  P.scroll._scripts.OnMouseWheel(P.scroll, 20); RunTimers()
+  local function top()
+    local off = P.off
+    for _, r in ipairs(ns._GuildChatRows()) do if r._shown ~= false and r.m and r.y + r.h > off then return r.m.text, off - r.y end end
+  end
+  local t1, g1 = top()
+  for i = 141, 145 do HIST[i] = msg(now + i * 400, "Bob-Hurlesang", "vieux " .. i) end
+  ns._GuildChatNew("g"); RunTimers()
+  local t2, g2 = top()
+  check("relecture : le message du haut reste à sa place (" .. tostring(t1) .. " / " .. tostring(t2) .. ")", t1 ~= nil and t1 == t2 and math.abs(g1 - g2) < 0.01)
+  check("relecture : « Nouveaux messages » le signale", P.more:IsShown())
+end
 -- Pas plus de 80 messages gardés
 for i = 1, 100 do hear("CHAT_MSG_GUILD", "m" .. i, "Thrallia-Hurlesang") end
 check("80 messages gardés au plus", #ns:GuildDB().chat.g == 80)

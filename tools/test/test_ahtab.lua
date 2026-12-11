@@ -531,6 +531,22 @@ check("suite en route", S.run ~= nil)
 click(find("Pacifique"))
 check("autre ligne choisie : « Tout acheter » s'arrête", S.run == nil)
 
+-- Achat refusé pendant la suite : la raison reste à l'écran, l'affaire d'après est prête, ses offres demandées une fois
+MARKET["6522:0:0"] = { { p = 400, n = 2, id = 41 } }
+MARKET["15267:0:77"] = { { p = 9000, n = 1, id = 51, link = SINGE } }
+affaires({ affaire(6522, 400, 500), affaire(15267, 9000, 12000, nil, 77) })
+click(P.tabs[1]); click(P.tabs[3]); click(all); click(all)
+check("prix annoncé, prêt à confirmer", S.phase == "confirm" and S.run ~= nil)
+do
+  local asks, ask = 0, ns.AHAskOffers
+  ns.AHAskOffers = function(...) asks = asks + 1; return ask(...) end
+  FireEvent("COMMODITY_PURCHASE_FAILED"); RunTimers()
+  ns.AHAskOffers = ask
+  check("achat refusé : la raison est dite, l'affaire suivante est là, une seule demande (" .. asks .. ")",
+    P.form.note._text:find("Achat refusé", 1, true) ~= nil and S.sel and S.sel.id == 15267 and S.run ~= nil and asks == 1)
+end
+click(P.tabs[1]); click(P.tabs[3])
+
 ---------------------------------------------------------------------------
 -- À fabriquer pour revendre : prix de vente - 5 % - dépôt - composants
 ---------------------------------------------------------------------------
@@ -592,6 +608,15 @@ check("« Acheter les composants » : la liste de courses s'ouvre avec ce qu'il 
 check("composants de la liste : leur prix est trouvé (plus de « pas en vente » à tort)", find("Barre de test").right._text == ns.MoneyShort(100))
 ns.RecipeSpellOfItem, ns.RecipeBySpell = spell, bySpell
 C_AuctionHouse.CalculateCommodityDeposit = realDep
+
+-- Un objet, deux recettes (Essence d'eau : air en eau, ou mort-vivant en eau) : celle que le personnage connaît
+do
+  local parts = ns.RecipeParts
+  ns.RecipeParts = function(s) return s == 17561 and { item = 7080, r = { [7082] = 1 } } or s == 17563 and { item = 7080, r = { [12808] = 1 } } or parts(s) end
+  check("deux recettes pour un objet : celle qui a ses composants", ns.RecipeSpellOfItem(7080, { r = { [12808] = 1 } }) == 17563
+    and ns.RecipeSpellOfItem(7080, { r = { [7082] = 1 } }) == 17561 and ns.RecipeSpellOfItem(7080) == 17561)
+  ns.RecipeParts = parts
+end
 
 ---------------------------------------------------------------------------
 -- Mes achats

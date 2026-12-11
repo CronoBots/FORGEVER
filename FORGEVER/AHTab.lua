@@ -1384,7 +1384,16 @@ local function sold()
   for _, x in ipairs(S.bag) do if old and x.kt == old.kt then again = x end end
   pick(again or S.bag[math.min(at, #S.bag)])
 end
-local function failed(t) S.quote, S.phase = nil, false; say(t, RED_RGB); runFailed(); askOffers(); refresh() end
+-- Achat refusé. Pendant « Tout acheter », l'affaire suivante est déjà choisie et ses offres demandées : la raison reste
+-- affichée (sauf si le bilan vient de s'écrire), et rien n'est demandé deux fois.
+local function refused(t)
+  local x, run = S.sel, S.run
+  runFailed()
+  if t and (not run or S.run) then say(t, RED_RGB) end
+  if S.sel == x then askOffers() end
+  refresh()
+end
+local function failed(t) S.quote, S.phase = nil, false; refused(t) end
 local function bought()
   if S.run and S.sel and S.sel.deal then return runBought() end
   S.quote, S.phase, S.loaded, S.touched = nil, false, false, false
@@ -1424,7 +1433,7 @@ function EVENTS.AUCTION_HOUSE_SHOW_ERROR() -- (le jeu affiche lui-même la raiso
   if not S.phase then return end
   dropQuote()
   if S.cancelling then S.cancelling.gone = nil; S.cancelling = nil end
-  runFailed(); askOffers(); refresh()
+  refused()
 end
 function EVENTS.COMMODITY_PRICE_UPDATED(_, total)
   if S.phase ~= "quote" or not S.quote then return end
@@ -1559,7 +1568,7 @@ local function buildForm(p)
     if S.view == "sell" then doSell() elseif S.view == "mine" then doCancel(S.sel and S.sel.auction)
     elseif S.sel and S.sel.craft then
       -- Les composants rejoignent la liste de courses des métiers, ouverte dans « Acheter » (ceux que tu as déjà en moins)
-      ns:CraftListAdd(ns.RecipeSpellOfItem(S.sel.id), math.ceil(qty() / math.max(1, S.sel.craft.recipe.m or 1)))
+      ns:CraftListAdd(ns.RecipeSpellOfItem(S.sel.id, S.sel.craft.recipe), math.ceil(qty() / math.max(1, S.sel.craft.recipe.m or 1)))
       ns._AHSetView("buy"); openList(craftList())
       if #S.list.items == 0 then say("Tu as déjà tous les composants.", GREEN_RGB) end
     else doBuy() end

@@ -255,17 +255,26 @@ function ns:CraftProfits()
 end
 
 -- Sort d'une recette d'après l'objet qu'elle crée (données des recettes de Forever : sort|compétence|objet créé|…)
-local spellOfItem
-function ns.RecipeSpellOfItem(item)
+-- made : la recette telle que le personnage la connaît. Quelques objets se font de deux façons (les essences transmutées) :
+-- c'est alors celle qui a les mêmes composants.
+local spellOfItem, twins
+function ns.RecipeSpellOfItem(item, made)
   if not item then return nil end
   if not spellOfItem then
-    spellOfItem = {}
+    spellOfItem, twins = {}, {}
     for _, rows in pairs(ns.RECIPES or {}) do
       for _, raw in ipairs(rows) do
         local sp, it = raw:match("^(%d+)|%d*|(%d+)|")
-        if sp and not spellOfItem[tonumber(it)] then spellOfItem[tonumber(it)] = tonumber(sp) end
+        sp, it = tonumber(sp), tonumber(it)
+        if sp and not spellOfItem[it] then spellOfItem[it] = sp
+        elseif sp then twins[it] = twins[it] or { spellOfItem[it] }; table.insert(twins[it], sp) end
       end
     end
+  end
+  for _, sp in ipairs(made and type(made.r) == "table" and twins[item] or {}) do
+    local c, same = ns.RecipeParts(sp), true
+    for id, n in pairs(c and c.r or {}) do same = same and made.r[id] == n end
+    if c and next(c.r) and same then return sp end
   end
   return spellOfItem[item]
 end

@@ -4,6 +4,8 @@ dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
+local made, real = {}, CreateFrame -- tous les cadres créés
+function CreateFrame(...) local f = real(...); made[#made + 1] = f return f end
 ns = LoadAddon("FORGEVER")
 CHAT = {}
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD", true, false)
@@ -38,10 +40,31 @@ end
 check("aucun autre fichier n'écrit dans la discussion", fails == 0)
 
 -- Message à l'écran : le même n'est pas répété, trois au plus
-local made = {}
-local real = CreateFrame
-function CreateFrame(...) local f = real(...); made[#made + 1] = f return f end
 for _ = 1, 5 do ns.Notice("Bonjour") end
 check("messages gardés à l'écran, pas dans la discussion", #CHAT == 0 and SCREEN[#SCREEN] == "Bonjour")
+-- Cinq mots au même instant (cinq temps de recharge prêts à la connexion) : trois à la fois, et aucun n'est perdu
+do
+  local clock, realTime = 1000, GetTime
+  GetTime = function() return clock end
+  for i = 1, 5 do ns.Notice("Recharge " .. i) end
+  local seen, most = {}, 0
+  for _ = 1, 400 do
+    clock = clock + 0.1
+    local n = 0
+    for _, f in ipairs(made) do
+      local said = rawget(f, "said")
+      if said and f._shown then n = n + 1; seen[said] = (seen[said] or 0) + 0.1 end
+      if not said and f._shown and f._scripts.OnUpdate then f._scripts.OnUpdate(f, 0.1) end
+    end
+    most = math.max(most, n)
+  end
+  local ok = true
+  for i = 1, 5 do ok = ok and (seen["Recharge " .. i] or 0) >= 2.5 end
+  check("cinq mots d'un coup : tous lus, trois à la fois au plus (" .. most .. ")", ok and most == 3)
+  local left = 0
+  for _, f in ipairs(made) do if rawget(f, "said") and f._shown then left = left + 1 end end
+  check("puis l'écran est vide", left == 0)
+  GetTime = realTime
+end
 print(fails == 0 and "=== DISCUSSION TRANQUILLE ===" or ("=== " .. fails .. " ÉCHECS ==="))
 if fails > 0 then os.exit(1) end

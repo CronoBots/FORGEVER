@@ -218,6 +218,11 @@ local function fill()
   local w = num(P.scroll:GetWidth(), 440)
   if w < 100 then w = 440 end
   P.child:SetWidth(w)
+  -- Tu relis d'anciens messages : celui du haut reste à sa place, même quand un nouveau pousse le plus vieux dehors
+  local keep, gap
+  if not atEnd then
+    for _, r in ipairs(rows) do if r:IsShown() and r.m and r.y + r.h > P.off then keep, gap = r.m, P.off - r.y break end end
+  end
   local y, prev = 4, nil
   for i, m in ipairs(list) do
     local r = rows[i] or newLine(i)
@@ -243,8 +248,10 @@ local function fill()
     local cited = names(m.text)
     r.hit:SetShown(cited)
     if cited then r.hit:SetVertexColor(a[1], a[2], a[3], 0.1) end
-    r:SetSize(w, h); r:ClearAllPoints(); r:SetPoint("TOPLEFT", P.child, "TOPLEFT", 0, -(y + ((head and i > 1) and NAME_GAP or 0)))
-    y = y + ((head and i > 1) and NAME_GAP or 0) + h + LINE_GAP
+    r.y, r.h = y + ((head and i > 1) and NAME_GAP or 0), h
+    r:SetSize(w, h); r:ClearAllPoints(); r:SetPoint("TOPLEFT", P.child, "TOPLEFT", 0, -r.y)
+    if keep and m.t == keep.t and m.who == keep.who and m.text == keep.text then P.off, keep = r.y + gap, nil end
+    y = r.y + h + LINE_GAP
     r:Show()
     prev = m
   end
@@ -322,6 +329,7 @@ local function build()
   hub.craftViews.gchat = P -- (gardé affiché quand la page se redessine : la ligne en train d'être écrite garde le clavier)
 end
 local due = false
+function ns._GuildChatRows() return rows end -- (tests)
 function ns._GuildChatNew(ch)
   if not P or not P:IsVisible() or due then return end
   due = true

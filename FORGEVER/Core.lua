@@ -223,6 +223,9 @@ end
 local NOTE_W, NOTE_MAX, NOTE_Y = 560, 3, -118 -- largeur d'un mot, combien à la fois, hauteur du plus récent
 local notes, noteDriver = {}, nil             -- affichés, du plus récent au plus ancien
 local notePool = {}
+local NOTE_READ, NOTE_WAIT = 2.5, 12          -- affiché moins longtemps : pas lu, il reviendra ; autant en attente au plus
+local noteLate = {}                           -- mots chassés avant d'être lus, du plus ancien au plus récent
+local notePut
 local function noteStep()
   local now, y = GetTime(), NOTE_Y
   for i = #notes, 1, -1 do
@@ -234,6 +237,7 @@ local function noteStep()
     f:ClearAllPoints(); f:SetPoint("BOTTOM", UIParent, "TOP", 0, y - f.h)
     y = y + f.h + 4 -- (les plus anciens montent)
   end
+  if #noteLate > 0 and #notes < NOTE_MAX then notePut(table.remove(noteLate, 1), true) return end
   if #notes == 0 and noteDriver then noteDriver:Hide() end
 end
 local function newNote()
@@ -247,9 +251,7 @@ local function newNote()
   if T and T.box then f.box = T.box(f, "BACKGROUND", 8); T.font(f.text, "medium", 13) end
   return f
 end
-function ns.Notice(msg, ...)
-  if msg == ns then msg = ... end
-  local text = ns.Tr(tostring(msg))
+notePut = function(text, late)
   local now, f = GetTime(), nil
   -- Le même mot encore affiché : il reste plus longtemps, il ne s'écrit pas deux fois
   for i, o in ipairs(notes) do if o.said == text then f = table.remove(notes, i) break end end
@@ -263,11 +265,21 @@ function ns.Notice(msg, ...)
     if f.box then local s = ns.Theme.skin(); f.box:SetColors(s.bg, s.border, 0.92) end
   end
   f.till = now + math.max(4, math.min(10, 2.5 + #text * 0.04))
-  table.insert(notes, 1, f)
-  while #notes > NOTE_MAX do local o = table.remove(notes); o:Hide(); notePool[#notePool + 1] = o end
+  table.insert(notes, late and #notes + 1 or 1, f) -- (un mot revenu d'attente se met derrière les récents)
+  while #notes > NOTE_MAX do
+    local o = table.remove(notes)
+    o:Hide(); notePool[#notePool + 1] = o
+    if now - o.born < NOTE_READ and #noteLate < NOTE_WAIT then noteLate[#noteLate + 1] = o.said end
+  end
   f:Show()
   if not noteDriver then noteDriver = CreateFrame("Frame"); noteDriver:SetScript("OnUpdate", noteStep) end
   noteDriver:Show(); noteStep()
+end
+function ns.Notice(msg, ...)
+  if msg == ns then msg = ... end
+  local text = ns.Tr(tostring(msg))
+  for i, t in ipairs(noteLate) do if t == text then table.remove(noteLate, i) break end end -- (dit à nouveau : il passe devant)
+  notePut(text)
 end
 
 -- Version de l'addon (fichier .toc), « ? » si le jeu ne la donne pas

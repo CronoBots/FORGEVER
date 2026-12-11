@@ -138,10 +138,10 @@ shareNow = function()
     local change = e and e.p and e.p > 0 and math.abs(x[2] - e.p) / e.p
     if not (s and s.t >= x[3]) and not (change and change < 0.05 and (e.t or 0) >= t0 - SAME_GAP) then x[4] = change or 1e9; list[#list + 1] = x end
   end
-  d.ahSharedT = t0
-  if #list == 0 then restFrom = nil return end
+  if #list == 0 then restFrom, d.ahSharedT = nil, t0 return end
   for i = 1, sendList(list, "", MAX_SEND) do sent[list[i][1]] = { p = list[i][2], t = list[i][3] } end
   restFrom = #list > MAX_SEND and since or nil
+  if not restFrom then d.ahSharedT = t0 end -- (déconnexion avant la fin : la suite partira à la prochaine visite de l'hôtel des ventes)
   if restFrom then shareTimer = true; C_Timer.After(REST_GAP, shareNow) end
 end
 function ns:ShareAHPrices()

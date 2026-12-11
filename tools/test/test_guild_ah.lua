@@ -164,4 +164,21 @@ from = #SENT + 1
 ns:ShareAHPrices(); run()
 check("relu sans changement : rien n'est renvoyé", #sentH(from) == 0)
 
+-- 7. Déconnexion au milieu d'un long envoi : la suite n'est pas notée comme envoyée
+do
+  local after = C_Timer.After
+  d.prices = {}
+  for i = 1, 1500 do d.prices[500000 + i] = { p = 1000 + i, n = 3 } end
+  d.t = time() + 300; d.ahSharedT = 5
+  local later = {}
+  C_Timer.After = function(s, f) if s >= 100 then later[#later + 1] = f else f() end end
+  from = #SENT + 1
+  GetTime, d._now = function() return 1e6 end, GetTime
+  ns:ShareAHPrices()
+  check("long envoi en cours : la lecture n'est pas encore notée comme partagée", #sentH(from) > 0 and d.ahSharedT == 5 and #later == 1)
+  if later[1] then later[1]() end
+  check("dernier prix parti : la lecture est notée comme partagée", d.ahSharedT > 5 and #later == 1)
+  C_Timer.After, GetTime, d._now = after, d._now, nil
+end
+
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("PRIX HV PARTAGÉS OK") end
