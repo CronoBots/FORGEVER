@@ -104,18 +104,37 @@ local out, at = tip(bmHead)
 check("infobulle : bloc « BiS · Pré-raid »", at ~= nil and out[at - 1][1] == " " and clean(out[at][2]) == "5 sources")
 for i = at or 1, #out do print("  " .. clean(out[i][1]) .. "  |  " .. clean(out[i][2])) end
 local first = at and out[at + 1]
-check("spé puis classe, dans la couleur de la classe", first and first[1]:find("^|cffabd473") ~= nil and clean(first[1]):find("Chasseur", 1, true) ~= nil)
+check("classe puis spés, dans la couleur de la classe", first and first[1]:find("^|cffabd473") ~= nil and clean(first[1]):find("^Chasseur · ") ~= nil)
 local cols = { ["BiS"] = "ff8000", ["2e BiS"] = "a335ee", ["3e BiS"] = "0070dd", ["4e BiS"] = "1eff00", ["5e BiS"] = "ffffff" }
-local okCol, used = true, {}
+local okCol, used, groupBad, alone = true, {}, 0, nil
 for id in pairs(seen) do
-  for i, l in ipairs(ns._BisLines(id) or {}) do
+  -- Au plus une ligne par classe et par rang ; une ligne seule rejoint le titre
+  local bl, dup = ns._BisLines(id) or {}, {}
+  if #bl == 2 then groupBad = groupBad + 1 end
+  if #bl == 1 then alone = alone or bl[1] end
+  for i, l in ipairs(bl) do
     if i > 1 then
+      local k = clean(l[1]):match("^(.-) · ") .. clean(l[2])
+      if dup[k] then groupBad = groupBad + 1 end
+      dup[k] = true
       local r = clean(l[2]); used[r] = true
       if not cols[r] or l[2] ~= "|cff" .. cols[r] .. r .. "|r" then okCol = false end
     end
   end
 end
 check("rangs en couleurs : orange, violet, bleu, vert, blanc", okCol and used["BiS"] and used["5e BiS"])
+check("une classe au même rang : une ligne, ses spés à la suite", groupBad == 0)
+check("une seule ligne : à côté du titre", alone and clean(alone[1]) == "BiS · Pré-raid" and clean(alone[2]):find(" · ", 1, true) ~= nil)
+-- Objet déjà lié : plus rien à partager, seule ta classe
+local other, boundBad = 0, 0
+for id in pairs(seen) do
+  local all, mine = ns._BisLines(id), ns._BisLines(id, true)
+  local hunter = false
+  for _, x in ipairs(ns:BisSpecs(id) or {}) do if x.class == "HUNTER" then hunter = true else other = other + 1 end end
+  if (mine ~= nil) ~= hunter then boundBad = boundBad + 1 end
+  for _, l in ipairs(mine or {}) do if (l[1] .. l[2]):find("Voleur", 1, true) or (l[1] .. l[2]):find("Guerrier", 1, true) then boundBad = boundBad + 1 end end
+end
+check("objet lié : seulement ta classe", other > 0 and boundBad == 0)
 local plate
 for _, v in ipairs(ns.BIS_CONSENSUS.WARRIOR_PROT.chest) do if reachable(v[1]) and not plate then plate = v[1] end end
 local _, atP = tip(plate)

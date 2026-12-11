@@ -50,7 +50,8 @@ local function BuildLines(link)
     if ok and r then rank, total, label, best, pair = r, t, l, b, pr end
   end
   local why = ns.BisReason and ns:BisReason(ns.GetItemID(link), key)
-  lines[#lines + 1] = { "|cff33ccffFORGEVER|r", label and (GREY .. label .. (why and (" · " .. why) or "") .. "|r") or nil }
+  -- (l'emplacement n'est pas répété : le jeu l'écrit déjà en haut de l'infobulle)
+  lines[#lines + 1] = { "|cff33ccffFORGEVER|r", why and (GREY .. why .. "|r") or nil }
   local function specLine(k, isMine)
     local n, o = new, old
     if not isMine then n, o = ns:CompareToEquipped(link, k) end
@@ -93,7 +94,9 @@ local function BuildLines(link)
     if ok and k then lines[#lines + 1] = { "|cff59b8ffMieux pour ton ensemble " .. ns.SpecShortName(k) .. "|r", string.format("|cff59b8ff%+.0f %%|r", pct) } end
   end
   -- Emplacement comparé : seulement quand il y a un choix (anneaux, bijoux, armes), dans le titre
-  if not worn and ns.isStr(where) and where:find("%d") and lines[1][2] then lines[1][2] = lines[1][2] .. GREY .. " · vs " .. where .. "|r" end
+  if not worn and label and ns.isStr(where) and where:find("%d") then
+    lines[1][2] = GREY .. (why and (why .. " · ") or "") .. "vs " .. where .. "|r"
+  end
 
   -- Toucher : part utile sous le plafond (c'est elle qui compte dans le score, et elle bouge avec ton équipement)
   local hitStat = (ns:GetItemStatTable(link) or {}).HIT
@@ -146,22 +149,15 @@ local function BuildLines(link)
   end
   local sameAsNext = nextUp and (nextUp.d.id == best_id_of(best) or math.abs((nextUp.s or (new + nextUp.gain)) - (best and best.s or 0)) < 0.1)
   if rank and rank > 1 and best and best.id ~= ns.GetItemID(link) and not sameAsNext then
-    lines[#lines + 1] = { "Meilleur : " .. ns:ItemLinkOrName(best.id), string.format("%s%.1f|r", GREY, best.s) }
+    -- (sur l'objet porté : ce que tu gagnerais ; sinon son score, à comparer à celui de l'objet)
+    lines[#lines + 1] = { "Meilleur : " .. ns:ItemLinkOrName(best.id),
+      worn and new > 0 and gainText(best.s - new, (best.s - new) / new * 100) or string.format("%s%.1f|r", GREY, best.s) }
   end
 
-  -- Ensemble : pièces portées et bonus pris en compte
-  local sid = ns:ItemSetID(link)
-  local set = sid and ns.SETS and ns.SETS[sid]
-  if set then
-    local wornN = ns:EquippedSetCounts(nil)[sid] or 0
-    local parts = {}
-    for _, b in ipairs(set.b) do parts[#parts + 1] = string.format("%s(%d)|r", b[1] <= wornN and "|cff00ff00" or GREY, b[1]) end
-    lines[#lines + 1] = { string.format("Ensemble : %d/%d portés", wornN, set.n or #set.items), "bonus " .. table.concat(parts, " ") }
-  end
-
-  -- Où l'obtenir
+  -- Où l'obtenir (ligne affichée seulement sur un objet que tu n'as pas, voir OnTooltipItem). Les pièces et les bonus
+  -- d'ensemble ne sont plus redits ici : le jeu les donne juste au-dessus.
   local info = ns.ItemInfo(link)
-  if info and info.db and info.db.src ~= "" then lines[#lines + 1] = { GREY .. ns:SourceText(info.db) .. "|r" } end
+  if not worn and info and info.db and info.db.src ~= "" then lines.source = GREY .. ns:SourceText(info.db) .. "|r" end
   return lines
 end
 
@@ -186,9 +182,11 @@ local function isBound(tooltip)
 end
 ns._TooltipBound = isBound -- pour les tests
 
--- « BiS · Pré-raid » : pour quelles classes et spés l'objet est dans les cinq premiers (Items.lua, BisSpecs), une ligne
--- par spé dans la couleur de sa classe, le rang dans la couleur de qualité correspondante (présentation demandée le
--- 10/12/2026). Utile pour partager un butin. Pas dans les infobulles de comparaison, déjà longues.
+-- « BiS · Pré-raid » : pour quelles classes et spés l'objet est dans les cinq premiers (Items.lua, BisSpecs), dans la
+-- couleur de la classe, le rang dans la couleur de qualité correspondante (présentation demandée le 10/12/2026). Les spés
+-- d'une classe au même rang tiennent sur une ligne, et une ligne seule rejoint le titre (infobulle trop longue, capture
+-- du 11/12/2026). Utile pour partager un butin : objet déjà lié, seule ta classe compte. Pas dans les infobulles de
+-- comparaison, déjà longues.
 local BIS_COLORS = { "ff8000", "a335ee", "0070dd", "1eff00", "ffffff" }
 local CLASS_LABEL
 local function classLabel(class)
@@ -198,16 +196,29 @@ local function classLabel(class)
   end
   return CLASS_LABEL[class] or class
 end
-local function BisLines(id)
+local function BisLines(id, bound)
   local rows = ns.BisSpecs and ns:BisSpecs(id)
   if not rows then return nil end
-  local out = { { "|cffffd100BiS · Pré-raid|r", GREY .. "5 sources|r" } }
+  local mine, groups, at = ns:PlayerInfo().class, {}, {}
   for _, x in ipairs(rows) do
-    local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[x.class]
-    local hex = c and string.format("%02x%02x%02x", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5)) or "ffffff"
-    local who = x.spec and (x.spec .. " " .. classLabel(x.class)) or (classLabel(x.class) .. " · toutes les spés")
-    out[#out + 1] = { "|cff" .. hex .. who .. "|r", "|cff" .. BIS_COLORS[x.rank] .. (x.rank == 1 and "BiS" or (x.rank .. "e BiS")) .. "|r" }
+    if not bound or x.class == mine then
+      local k = x.class .. x.rank
+      local g = at[k]
+      if not g then g = { class = x.class, rank = x.rank, specs = {} }; at[k] = g; groups[#groups + 1] = g end
+      if x.spec then g.specs[#g.specs + 1] = x.spec end
+    end
   end
+  if #groups == 0 then return nil end
+  local title, out = "|cffffd100BiS · Pré-raid|r", {}
+  for _, g in ipairs(groups) do
+    local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[g.class]
+    local hex = c and string.format("%02x%02x%02x", math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5)) or "ffffff"
+    local who = "|cff" .. hex .. classLabel(g.class) .. " · " .. (#g.specs > 0 and table.concat(g.specs, ", ") or "toutes les spés") .. "|r"
+    local rank = "|cff" .. BIS_COLORS[g.rank] .. (g.rank == 1 and "BiS" or (g.rank .. "e BiS")) .. "|r"
+    if #groups == 1 then return { { title, who .. (g.rank > 1 and ("  " .. rank) or "") } } end
+    out[#out + 1] = { who, rank }
+  end
+  table.insert(out, 1, { title, GREY .. "5 sources|r" })
   return out
 end
 ns._BisLines = BisLines -- pour les tests
@@ -216,35 +227,49 @@ local function isCompareTip(tt)
     or tt == rawget(_G, "ItemRefShoppingTooltip1") or tt == rawget(_G, "ItemRefShoppingTooltip2")
 end
 
--- Objet survolé dans tes sacs : taille de la pile, et suffixe à l'hôtel des ventes (« … du singe »)
+local function tipData(tooltip)
+  local ok, data = pcall(function() return tooltip.GetTooltipData and tooltip:GetTooltipData() end)
+  return ok and type(data) == "table" and data or nil
+end
+-- Le jeu écrit-il déjà « Prix de vente » dans cette infobulle ?
+local function showsPrice(tooltip)
+  local data = tipData(tooltip)
+  local kind = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.SellPrice or 11
+  for _, l in ipairs(data and type(data.lines) == "table" and data.lines or {}) do
+    if ns.isNum(l.type) and l.type == kind and ns.isNum(l.price) and l.price > 0 then return true end
+  end
+  return false
+end
+-- Objet survolé dans tes sacs ou sur toi : taille de la pile, suffixe à l'hôtel des ventes (« … du singe »), vrai
 local function heldItem(tooltip)
-  local okD, data = pcall(function() return tooltip.GetTooltipData and tooltip:GetTooltipData() end)
-  local guid = okD and type(data) == "table" and data.guid
-  if not (ns.isStr(guid) and C_Item and C_Item.GetItemLocation) then return 1 end
+  local data = tipData(tooltip)
+  local guid = data and data.guid
+  if not (ns.isStr(guid) and C_Item and C_Item.GetItemLocation) then return 1, nil, false end
   local okL, loc = pcall(C_Item.GetItemLocation, guid)
-  if not (okL and loc) then return 1 end
+  if not (okL and loc) then return 1, nil, false end
   local okN, n = pcall(C_Item.GetStackCount or function() end, loc)
   local okK, key = pcall(C_AuctionHouse and C_AuctionHouse.GetItemKeyFromItem or function() end, loc)
-  return okN and ns.isNum(n) and n > 1 and n or 1, okK and type(key) == "table" and key.itemSuffix or nil
+  return okN and ns.isNum(n) and n > 1 and n or 1, okK and type(key) == "table" and key.itemSuffix or nil, true
 end
 -- Ce que l'objet rapporte : chez le marchand, à l'hôtel des ventes (avec l'âge du prix), le plus rentable en vert
--- (commission de 5 % comptée) ; la pile entière entre parenthèses. Demande du 11/12/2026.
-local function SellLines(tooltip, id, link, head, dbl)
-  local n, suffix = heldItem(tooltip)
-  local bound = isBound(tooltip)
+-- (commission de 5 % comptée) ; la pile entière entre parenthèses. Demande du 11/12/2026. Le jeu écrit déjà son « Prix de
+-- vente » : celui du marchand n'est redit que s'il est le plus rentable des deux.
+local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
   local sell = ns:VendorSellPrice(link) or ns:VendorSellPrice(id)
   local price, t
   if not bound then price, t = ns:AHPriceInfo(id, link, suffix) end
+  local vendor = sell
+  if sell and showsPrice(tooltip) and not (price and price * (1 - ns.AHCutRate()) <= sell) then sell = nil end
   if not (sell or price) then return end
   head()
   local function amount(p, best)
     return (best and "|cff40ff40" or "") .. ns.MoneyShort(p) .. (n > 1 and string.format(" (×%d : %s)", n, ns.MoneyShort(p * n)) or "") .. (best and "|r" or "")
   end
-  local atAH = price and price * 0.95 > (sell or 0)
+  local atAH = price and price * (1 - ns.AHCutRate()) > (vendor or 0)
   if sell then dbl("Vente marchand", amount(sell, price and not atAH)) end
   if not price then return end
   local age = ns.AHAge(t)
-  dbl("Vente à l'HV" .. (age and (" |cff9a9a9a· " .. age .. "|r") or ""), amount(price, sell and atAH))
+  dbl("Vente à l'HV" .. (age and (" |cff9a9a9a· " .. age .. "|r") or ""), amount(price, vendor and atAH))
   -- Prix habituel : seulement s'il s'écarte nettement de celui du moment
   local usual, days = ns:AHHistory(id)
   if usual and days >= 3 and not (suffix and suffix ~= 0) and math.abs(price - usual) >= usual * 0.2 then
@@ -274,6 +299,8 @@ local function OnTooltipItem(tooltip)
   local function dbl(a, b)
     if tooltip.AddDoubleLine then ns.TrAdd2(tooltip, a, b, 1, 1, 1, 1, 1, 1) else ns.TrAdd(tooltip, a .. "  " .. b) end
   end
+  local n, suffix, held = heldItem(tooltip)
+  local bound = isBound(tooltip)
   local started = false
   local function head()
     if started then return end
@@ -286,6 +313,8 @@ local function OnTooltipItem(tooltip)
     for _, l in ipairs(lines) do
       if l[2] then dbl(l[1], l[2]) else ns.TrAdd(tooltip, l[1], 1, 1, 1) end
     end
+    -- (objet à toi, dans tes sacs ou sur toi : tu sais déjà où tu l'as eu)
+    if lines.source and not (held or bound) then ns.TrAdd(tooltip, lines.source, 1, 1, 1) end
   end
   -- Objet que tu sais fabriquer : coût de revient et marge
   if ns.db and ns.CraftTooltipLines then
@@ -297,7 +326,7 @@ local function OnTooltipItem(tooltip)
   end
   -- Prix de vente (marchand, hôtel des ventes), puis prix d'achat chez le marchand s'il est connu
   if ns.db and ns.AHPriceInfo and not isCompareTip(tooltip) then
-    pcall(SellLines, tooltip, id, link, head, dbl)
+    pcall(SellLines, tooltip, id, link, head, dbl, n, suffix, bound)
     local okV, c = pcall(ns.PriceCompare, ns, id)
     if okV and c and c.ah and c.buy then
       head()
@@ -310,13 +339,13 @@ local function OnTooltipItem(tooltip)
     for _, fn in ipairs(ns.TOOLTIP_EXTRA or {}) do pcall(fn, tooltip, id, link, head) end
   end
   -- Quantités sur tes personnages et dans la banque de guilde
-  if ns.AddCountLines then pcall(ns.AddCountLines, ns, tooltip, id, head) end
+  if ns.AddCountLines then pcall(ns.AddCountLines, ns, tooltip, id, head, held and n or nil) end
   -- Classes et spés pour qui l'objet est BiS
   if ns.db and id and ns:Opt("tooltipBis") ~= false and not isCompareTip(tooltip) then
-    local okB, bl = pcall(BisLines, id)
+    local okB, bl = pcall(BisLines, id, bound)
     if okB and bl then
       head()
-      ns.TrAdd(tooltip, " ")
+      if #bl > 1 then ns.TrAdd(tooltip, " ") end
       for _, l in ipairs(bl) do dbl(l[1], l[2]) end
     end
   end

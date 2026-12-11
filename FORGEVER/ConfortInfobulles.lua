@@ -85,6 +85,8 @@ local function tipType(name) return Enum and Enum.TooltipDataType and Enum.Toolt
 local SHORT_TIPS = { GameTooltip = true, ItemRefTooltip = true, ShoppingTooltip1 = true, ShoppingTooltip2 = true,
   ItemRefShoppingTooltip1 = true, ItemRefShoppingTooltip2 = true, EmbeddedItemTooltip = true }
 local HEAD = { fr = "^Équip[^%s:]*%s*:%s*", en = "^Equip%s*:%s*" }
+-- Bonus d'un ensemble (« Complet : … », « (3) Complet : … ») : raccourci aussi, en gardant ces premiers mots
+local SET = { fr = "^%(?%d*%)?%s*Complet%s*:%s*", en = "^%(?%d*%)?%s*Set%s*:%s*" }
 local function shortLang()
   local l = GetLocale and GetLocale()
   return l == "frFR" and "fr" or ((l == "enUS" or l == "enGB") and "en") or nil
@@ -93,7 +95,9 @@ local shortMemo, shortN = {}, 0
 local function shorten(text, lang)
   local s = text:gsub("\194\160", " "):gsub("\226\128\175", " "):gsub("\226\128\153", "'"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
   local body, n = s:gsub(HEAD[lang], "")
-  local equip = n > 0
+  local set = n == 0 and s:match(SET[lang]) or nil
+  if set then body = s:sub(#set + 1) end
+  local equip = n > 0 or set ~= nil
   body = body:gsub("%s+$", ""):gsub("%.+$", "")
   if lang == "fr" then
     body = body:gsub("^%u", string.lower):gsub("(%d),(%d)", "%1.%2"):gsub("(%d)%s+%%", "%1%%")
@@ -113,7 +117,7 @@ local function shorten(text, lang)
           if lang == "fr" then out = out:gsub("^(%+%S+ )(.+)$", function(a, b) return a .. ns.CapFirst(b) end)
           else out = out:gsub("%f[%a]%l", string.upper):gsub(ns.SHORT_SMALL[1], ns.SHORT_SMALL[2]) end
         end
-        return out
+        return (set or "") .. out
       end
     end
   end

@@ -148,8 +148,9 @@ function ns:ItemCounts(id)
   return out
 end
 
--- Infobulle : quantité sur chaque personnage (+ banque de guilde)
-function ns:AddCountLines(tooltip, id, head)
+-- Infobulle : quantité sur chaque personnage (+ banque de guilde). held : nombre d'exemplaires de la pile survolée, s'ils
+-- sont à toi ; quand tu n'en as pas d'autre, il n'y a rien à dire.
+function ns:AddCountLines(tooltip, id, head, held)
   if not (self.db and self:Opt("itemCounts") and id) then return end
   local counts = self:ItemCounts(id)
   local gb = self.GuildBankCount and self:GuildBankCount(id) or 0
@@ -160,7 +161,7 @@ function ns:AddCountLines(tooltip, id, head)
     total = total + n
     local cc = c.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
     local name = ns.ShortName and ns.ShortName(c.who) or c.who
-    if cc then name = string.format("|cff%02x%02x%02x%s|r", cc.r * 255, cc.g * 255, cc.b * 255, name) end
+    if cc then name = string.format("|cff%02x%02x%02x%s|r", math.floor(cc.r * 255 + 0.5), math.floor(cc.g * 255 + 0.5), math.floor(cc.b * 255 + 0.5), name) end
     local where = {}
     if c.bags > 0 then where[#where + 1] = c.bags .. " sacs" end
     if c.bank > 0 then where[#where + 1] = c.bank .. " banque" end
@@ -168,6 +169,7 @@ function ns:AddCountLines(tooltip, id, head)
     parts[#parts + 1] = name .. " |cff9d9d9d" .. table.concat(where, ", ") .. "|r"
   end
   if gb > 0 then parts[#parts + 1] = "|cff40c0ffBanque de guilde|r |cff9d9d9d" .. gb .. "|r" end
+  if held and #parts == 1 and total == held and counts[1] and counts[1].who == charKey() then return end
   if head then head() end
   -- Une ligne par groupe de deux, pour rester compact
   for i = 1, #parts, 2 do
