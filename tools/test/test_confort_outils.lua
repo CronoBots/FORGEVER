@@ -301,9 +301,9 @@ local c = {}
 for _, x in ipairs(ns._BagCandidates()) do c[x.id] = x.value end
 check("sans « gris et blancs » : le vert aussi, le bleu lié jamais", c[102] and not c[103] and not c[104] and not c[7005])
 check("sans l'hôtel des ventes : prix du marchand", c[108] == 1)
-ns.CONFORT_LISTS.never.add(102)
+ns.CONFORT_LISTS.keep.add(102)
 c = {}; for _, x in ipairs(ns._BagCandidates()) do c[x.id] = true end
-check("liste « jamais proposés »", not c[102] and c[108])
+check("marqué « à garder » : jamais proposé", not c[102] and c[108])
 FireEvent("LOOT_CLOSED"); check("butin fermé : fenêtre fermée", not win:IsShown())
 
 -- Objets de quête oubliés (objet 182 : quête 6)

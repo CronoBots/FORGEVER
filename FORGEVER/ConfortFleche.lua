@@ -1,0 +1,435 @@
+local _, ns = ...
+
+-- Flèche à l'écran vers la quête que tu suis ou ton repère sur la carte : direction, distance, temps qui reste.
+-- La destination est celle que le jeu suit déjà (clic sur une quête, repère posé sur la carte, « Me guider ») : rien à
+-- régler deux fois. Si elle est loin, le trajet passe par les vols que tu connais, les quais et les passages entre les
+-- zones (LieuxData.lua), et la flèche montre la prochaine étape. Elle montre une direction : elle ne contourne pas une
+-- montagne à l'intérieur d'une zone. Rien en instance ni en vol, où le jeu ne donne pas ta position.
+
+local D = ns.LIEUX
+local TEXTURE = "Interface\\AddOns\\FORGEVER\\Media\\fleche"
+local SIZES = { { "s", "Petite" }, { "m", "Moyenne" }, { "l", "Grande" } }
+local PIXELS = { s = 42, m = 56, l = 74 }
+
+ns.ConfortDefine("carte", "Flèche vers ta destination", {
+  { key = "arrow", label = "Flèche à l'écran", desc = "Vers la quête que tu suis ou ton repère sur la carte, avec la distance et le temps qui reste. Glisse-la où tu veux ; clic droit pour ne plus suivre.",
+    def = true, more = { { key = "arrowSize", kind = "choice", options = SIZES, def = "m" } } },
+  { key = "arrowTravel", parent = "arrow", label = "Passer par les vols et les bateaux", desc = "Si c'est plus rapide, elle te mène d'abord au maître de vol, au quai ou à la zone voisine.", def = true },
+  { key = "arrowNear", parent = "arrow", label = "Sinon, ta quête suivie la plus proche", desc = "Quand tu n'as rien choisi.", def = false },
+}, 45)
+
+local function now() return GetTime and GetTime() or 0 end
+local function yes(v) return v ~= nil and not (issecretvalue and issecretvalue(v)) and v and true or false end
+local function num(v) return ns.isNum(v) and v or nil end
+local function ask(f, ...)
+  if type(f) ~= "function" then return nil end
+  local ok, a, b, c = pcall(f, ...)
+  if ok then return a, b, c end
+end
+local function instance() return yes(ask(IsInInstance)) end
+local function onTaxi() return yes(ask(UnitOnTaxi, "player")) end
+local function combat() return InCombatLockdown and InCombatLockdown() and true or false end
+
+---------------------------------------------------------------------------
+-- Cartes et mètres. nord, ouest : position dans le monde, comme le jeu la compte.
+---------------------------------------------------------------------------
+local ZONE, CONTINENT = 3, 2 -- Enum.UIMapType
+local function mapInfo(id) local i = id and ask(C_Map and C_Map.GetMapInfo, id); return type(i) == "table" and i or nil end
+local function mapName(id) local i = mapInfo(id); return i and ns.isStr(i.name) and i.name ~= "" and i.name or nil end
+-- Une cave ou une maison a sa propre carte : on remonte à la zone
+local function zoneOf(id)
+  for _ = 1, 5 do
+    local i = mapInfo(id)
+    if not i then return nil end
+    if (num(i.mapType) or ZONE) <= ZONE then return id end
+    id = num(i.parentMapID)
+  end
+end
+local function myZone() return zoneOf(num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))) end
+-- x, y de 0 à 1 → continent, nord, ouest
+local function world(map, x, y)
+  if not (C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return nil end
+  local ok, c, p = pcall(function() return C_Map.GetWorldPosFromMapPos(map, CreateVector2D(x, y)) end)
+  if not (ok and num(c) and type(p) == "table") then return nil end
+  local n, w
+  if p.GetXY then n, w = p:GetXY() else n, w = p.x, p.y end
+  if num(n) and num(w) then return c, n, w end
+end
+local function me()
+  local ok, n, w, _, c = pcall(UnitPosition or function() end, "player")
+  if ok and num(n) and num(w) and num(c) then return c, n, w end
+end
+local atan2 = math.atan2 or math.atan
+local function far(n1, w1, n2, w2) return math.sqrt((n1 - n2) ^ 2 + (w1 - w2) ^ 2) end
+
+---------------------------------------------------------------------------
+-- Destination : { key, map, x, y (0 à 1), name, sub }
+---------------------------------------------------------------------------
+-- Où est une quête : l'étape que donne le jeu, sinon son repère sur la carte, sinon (à rendre) notre base
+local function questPlace(q, done)
+  local ok, m, x, y = pcall((C_QuestLog and C_QuestLog.GetNextWaypoint) or function() end, q)
+  if ok and num(m) and num(x) and num(y) then return m, x, y end
+  local zone, tried = myZone(), {}
+  local maps = { num(ask(GetQuestUiMapID, q, true)), num(ask(GetQuestUiMapID, q)), zone }
+  for i = 1, 3 do
+    local map = maps[i]
+    if map and map > 0 and not tried[map] then
+      tried[map] = true
+      for _, p in ipairs(ask(C_QuestLog and C_QuestLog.GetQuestsOnMap, map) or {}) do
+        if type(p) == "table" and p.questID == q and num(p.x) and num(p.y) then return map, p.x, p.y end
+      end
+    end
+  end
+  local lib = done and zone and ns._QuestLib
+  local d = lib and ask(lib.mapData, zone)
+  for _, e in ipairs(d and d.ends or {}) do
+    for _, id in ipairs(e.ids or {}) do if id == q then return zone, e.x / 100, e.y / 100 end end
+  end
+end
+local function questTarget(q, tracked)
+  local done = yes(ask(C_QuestLog and C_QuestLog.ReadyForTurnIn, q)) or yes(ask(C_QuestLog and C_QuestLog.IsComplete, q))
+  local m, x, y = questPlace(q, done)
+  if not m and tracked then -- (ce que le jeu montre sur ta carte)
+    local map = myZone()
+    local nx, ny = ask(C_Navigation and C_Navigation.GetNextWaypointForMap, map)
+    if map and num(nx) and num(ny) then m, x, y = map, nx, ny end
+  end
+  if not m then return nil end
+  local name = ask(C_QuestLog and C_QuestLog.GetTitleForQuestID, q)
+  return { key = "q" .. q, map = m, x = x, y = y, name = ns.isStr(name) and name or ns.FrEn("Ta quête", "Your quest"), done = done }
+end
+local function nearestQuest()
+  local best, d
+  for i = 1, num(ask(C_QuestLog and C_QuestLog.GetNumQuestWatches)) or 0 do
+    local q = num(ask(C_QuestLog.GetQuestIDForQuestWatchIndex, i))
+    local sq, here = ask(C_QuestLog.GetDistanceSqToQuest, q)
+    if q and num(sq) and yes(here) and (not d or sq < d) then
+      local t = questTarget(q)
+      if t then best, d = t, sq end
+    end
+  end
+  return best
+end
+local function readTarget()
+  local S = C_SuperTrack
+  if not S then return nil end
+  if yes(ask(S.IsSuperTrackingCorpse)) then
+    local map = myZone()
+    local p = map and ask(C_DeathInfo and C_DeathInfo.GetCorpseMapPosition, map)
+    if type(p) == "table" and num(p.x) and num(p.y) then return { key = "corps", map = map, x = p.x, y = p.y, name = ns.FrEn("Ton corps", "Your corpse"), walk = true } end
+  end
+  if yes(ask(S.IsSuperTrackingUserWaypoint)) then
+    local p = ask(C_Map and C_Map.GetUserWaypoint)
+    local at = type(p) == "table" and p.position
+    if type(at) == "table" and num(p.uiMapID) and num(at.x) and num(at.y) then
+      local g = ns.GoLabel -- (« Me guider », livre, artisan : le nom donné par l'addon)
+      local same = g and g.map == p.uiMapID and math.abs(g.x / 100 - at.x) < 0.002 and math.abs(g.y / 100 - at.y) < 0.002
+      return { key = string.format("w%d:%.3f:%.3f", p.uiMapID, at.x, at.y), map = p.uiMapID, x = at.x, y = at.y, name = same and g.label or ns.FrEn("Ton repère", "Your pin") }
+    end
+  end
+  local q = num(ask(S.GetSuperTrackedQuestID))
+  if q and q > 0 then return questTarget(q, true) end
+  if yes(ask(S.IsSuperTrackingAnything)) then
+    local map = myZone()
+    local x, y, text = ask(C_Navigation and C_Navigation.GetNextWaypointForMap, map)
+    if map and num(x) and num(y) then return { key = "j" .. map, map = map, x = x, y = y, name = ns.isStr(text) and text ~= "" and text or ns.FrEn("Ton repère", "Your pin") } end
+    return nil
+  end
+  if ns:ConfortOn("arrowNear") then return nearestQuest() end
+end
+
+---------------------------------------------------------------------------
+-- Trajet : le plus rapide entre ta position et la destination, à pied ou à monture, par les passages entre les zones,
+-- les vols appris et les transports. Les points ne sont préparés qu'une fois.
+---------------------------------------------------------------------------
+local WIND, AIR, TALK = 1.2, 30, 20 -- détours à pied ; mètres par seconde en vol ; parler au maître de vol et décoller
+local points -- { kind, zones, c, n, w, … }
+local function runSpeed()
+  local l = num(ask(UnitLevel, "player")) or 1
+  return l >= 60 and 14 or l >= 40 and 11.2 or 7
+end
+local function side() return ask(UnitFactionGroup, "player") == "Horde" and "H" or "A" end
+local function build()
+  points = {}
+  local function add(p, map, x, y)
+    p.c, p.n, p.w = world(map, x / 100, y / 100)
+    if p.c then points[#points + 1] = p end
+    return p.c and p or nil
+  end
+  local seen = {}
+  for _, g in ipairs(D.passages) do
+    if not seen[g[4] .. ">" .. g[1]] then
+      seen[g[1] .. ">" .. g[4]] = true
+      add({ kind = "passage", zones = { [g[1]] = g[4], [g[4]] = g[1] } }, g[1], g[2], g[3])
+    end
+  end
+  local my = side()
+  for _, v in ipairs(D.vols) do
+    if v[5]:find(my, 1, true) and not v[9] then add({ kind = "vol", zones = { [v[2]] = true }, v = v }, v[2], v[3], v[4]) end
+  end
+  for _, q in ipairs(D.quais) do
+    if q[5]:find(my, 1, true) then
+      local p = add({ kind = "quai", zones = { [q[2]] = true }, q = q, map = q[2], lines = {} }, q[2], q[3], q[4])
+      if p then for i = 6, #q do p.lines[#p.lines + 1] = { to = q[i][1], run = q[i][2] } end end
+    end
+  end
+  -- Arrivée de chaque transport : l'autre quai du même trajet, sur la carte de la destination
+  for _, p in ipairs(points) do
+    for _, l in ipairs(p.lines or {}) do
+      local place, loop = D.places[l.to], D.trajets[l.run]
+      for j, o in ipairs(points) do
+        if o.kind == "quai" and o ~= p and place and o.map == place[2] then
+          for _, back in ipairs(o.lines) do if back.run == l.run then l.at = j end end
+        end
+      end
+      l.secs = loop and loop[1] * 0.75 or 300 -- (l'attente moyenne et la traversée)
+    end
+  end
+end
+-- { étapes jusqu'à la destination }, secondes ; rien si on ne sait pas. from, to : { c, n, w, map }
+local function route(from, to)
+  if not points then build() end
+  local speed = runSpeed() / WIND
+  local N = #points
+  local S, T = N + 1, N + 2 -- départ, arrivée ; N + 2 + i : en vol au-dessus du point i
+  local cost, prev, done = { [S] = 0 }, {}, {}
+  local fly = {}
+  for i, p in ipairs(points) do if p.kind == "vol" and ns.FlightLearned(p.v) == true then fly[p.v[1]] = i end end
+  local function relax(a, b, c) if not done[b] and (not cost[b] or c < cost[b]) then cost[b], prev[b] = c, a end end
+  local function walk(i, p, c0)
+    for j, o in ipairs(points) do
+      if j ~= i and not done[j] and o.c == p.c then
+        local together = false
+        for z in pairs(o.zones) do if p.zones[z] then together = true break end end
+        if together then relax(i, j, c0 + far(p.n, p.w, o.n, o.w) / speed) end
+      end
+    end
+    if p.zones[to.map] and p.c == to.c then relax(i, T, c0 + far(p.n, p.w, to.n, to.w) / speed) end
+  end
+  local start = { c = from.c, n = from.n, w = from.w, zones = { [from.map] = true } }
+  while true do
+    local i, c
+    for k, v in pairs(cost) do if not done[k] and (not c or v < c or (v == c and k < i)) then i, c = k, v end end
+    if not i then return nil end
+    if i == T then break end
+    done[i] = true
+    if i == S then walk(S, start, 0)
+    elseif i <= N then
+      local p = points[i]
+      walk(i, p, c)
+      if p.kind == "vol" and fly[p.v[1]] then relax(i, N + 2 + i, c + TALK) end
+      for _, l in ipairs(p.lines or {}) do if l.at then relax(i, l.at, c + l.secs) end end
+    else
+      local p = points[i - N - 2]
+      relax(i, i - N - 2, c + 1)
+      for id, len in pairs(D.chemins[p.v[1]] or {}) do if fly[id] then relax(i, N + 2 + fly[id], c + len / AIR) end end
+    end
+  end
+  -- Étapes au sol, dans l'ordre ; air : le vol part de ce point et se pose au suivant
+  local back, i = {}, T
+  while i and i ~= S do table.insert(back, 1, i); i = prev[i] end
+  local steps = {}
+  for k, j in ipairs(back) do
+    if j <= N then
+      local p = points[j]
+      local s = { p = p, c = p.c, n = p.n, w = p.w }
+      if back[k + 1] and back[k + 1] > N + 2 then s.air = true
+      elseif p.kind == "quai" then for _, l in ipairs(p.lines) do if l.at and l.at == back[k + 1] then s.line = l end end end
+      steps[#steps + 1] = s
+    end
+  end
+  return steps, cost[T]
+end
+
+---------------------------------------------------------------------------
+-- La flèche
+---------------------------------------------------------------------------
+local win, target, leg, plan -- destination ; étape en cours { n, w, text, last } ; trajet complet (infobulle)
+local closing, lastD, lastT, textAt, muted = nil, nil, 0, 0, nil
+local refresh
+
+local function metres(d)
+  if ns.LANG == "en" then return d >= 1760 and string.format("%.1f mi", d / 1760) or string.format("%d yd", math.floor(d + 0.5)) end
+  if d >= 1000 then return (string.format("%.1f km", d / 1000):gsub("%.", ",")) end
+  return string.format("%d m", math.floor(d + 0.5))
+end
+local function clock(s) s = math.max(0, math.floor(s + 0.5)); return string.format("%d:%02d", math.floor(s / 60), s % 60) end
+local function L(t, i) return ns.LANG == "en" and t[i + 1] or t[i] end
+-- Ce qu'il faut faire à cette étape, en une ligne
+local function stepText(s, nextOne, here)
+  local p = s.p
+  if s.air then
+    local to = nextOne and nextOne.p.v and L(nextOne.p.v, 7) or "?"
+    return ns.FrEn("Vol pour " .. to, "Flight to " .. to)
+  elseif s.line then
+    local to, z = L(D.places[s.line.to], 3), p.q[1]
+    if z == "zeppelin" then return ns.FrEn("Zeppelin pour " .. to, "Zeppelin to " .. to)
+    elseif z == "tram" then return ns.FrEn("Tram pour " .. to, "Tram to " .. to) end
+    return ns.FrEn("Bateau pour " .. to, "Boat to " .. to)
+  elseif p.kind == "passage" then
+    local z = p.zones[here]
+    z = ns.isNum(z) and mapName(z) or nil
+    return z and ns.FrEn("Vers " .. z, "To " .. z) or nil
+  end
+end
+
+local function build_window()
+  local f = CreateFrame("Frame", "FORGEVERFleche", UIParent)
+  f:SetSize(120, 110); f:SetFrameStrata("MEDIUM"); f:SetClampedToScreen(true)
+  f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local p, _, rp, x, y = self:GetPoint()
+    ns.db.confortPos = ns.db.confortPos or {}
+    ns.db.confortPos.fleche = { p, rp, x, y }
+  end)
+  f.tex = f:CreateTexture(nil, "ARTWORK"); f.tex:SetTexture(TEXTURE); f.tex:SetPoint("TOP", 0, 0)
+  local function line(kind, size, over, gap)
+    local t = ns.ConfortText(f, kind, size)
+    t:SetJustifyH("CENTER"); t:SetShadowOffset(1, -1); t:SetShadowColor(0, 0, 0, 1)
+    t:SetPoint("TOP", over, "BOTTOM", 0, gap); t:SetWidth(280)
+    return t
+  end
+  f.dist = line("bold", 15, f.tex, -2)
+  f.name = line("medium", 12, f.dist, -2)
+  f.step = line("regular", 12, f.name, -2)
+  f:SetScript("OnMouseUp", function(self, button)
+    if button ~= "RightButton" or not target then return end
+    -- Ne plus suivre : le repère posé à la main s'en va, la quête reste dans le journal
+    muted = target.key
+    local S = C_SuperTrack
+    if target.key:sub(1, 1) == "w" then ask(C_Map and C_Map.ClearUserWaypoint) end
+    if S and S.ClearAllSuperTracked and target.key ~= "corps" then ask(S.ClearAllSuperTracked) end
+    GameTooltip:Hide(); refresh()
+  end)
+  f:SetScript("OnEnter", function(self)
+    if not target then return end
+    local T = GameTooltip
+    T:SetOwner(self, "ANCHOR_BOTTOM")
+    ns.TrAdd(T, "Ton trajet", 1, 0.82, 0)
+    local at = myZone()
+    for i, s in ipairs(plan or {}) do
+      local text = stepText(s, plan[i + 1], at)
+      if text then T:AddLine(text, 1, 1, 1) end
+      if s.p.kind == "passage" and ns.isNum(s.p.zones[at]) then at = s.p.zones[at]
+      elseif plan[i + 1] then for z in pairs(plan[i + 1].p.zones) do at = z break end end
+    end
+    T:AddLine(target.name, 1, 1, 1)
+    ns.TrAdd(T, "Glisser : déplacer", 0.7, 0.72, 0.78)
+    ns.TrAdd(T, "Clic droit : ne plus suivre", 0.7, 0.72, 0.78)
+    T:Show()
+  end)
+  f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  local p = ns.db.confortPos and ns.db.confortPos.fleche
+  if type(p) == "table" and p[1] then f:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) else f:SetPoint("TOP", UIParent, "TOP", 0, -150) end
+  f:Hide()
+  return f
+end
+
+local function paint(angle)
+  local a = ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 }
+  -- Couleur du thème quand tu vas droit dessus, grise quand tu lui tournes le dos
+  local k = 1 - math.min(1, math.abs(angle) / math.pi)
+  win.tex:SetVertexColor(0.62 + (a[1] - 0.62) * k, 0.64 + (a[2] - 0.64) * k, 0.68 + (a[3] - 0.68) * k)
+end
+local function step(_, elapsed)
+  local c, n, w = me()
+  if not c or not leg or c ~= leg.c then if win then win:SetAlpha(0) end return end
+  win:SetAlpha(combat() and 0.45 or 1)
+  local dn, dw = leg.n - n, leg.w - w
+  local d, t = math.sqrt(dn * dn + dw * dw), now()
+  local here = d < (leg.last and 12 or 25)
+  local facing = num(ask(GetPlayerFacing))
+  win.tex:SetShown(facing ~= nil and not here)
+  if facing and not here then
+    local angle = (atan2(dw, dn) - facing + math.pi) % (2 * math.pi) - math.pi
+    win.tex:SetRotation(angle); paint(angle)
+  end
+  if t - textAt < 0.25 then return end
+  -- Vitesse à laquelle tu t'en approches, lissée : le temps qui reste n'est donné que si tu avances vraiment
+  if lastD and t > lastT then
+    local v = (lastD - d) / (t - lastT)
+    if math.abs(v) < 60 then closing = closing and closing + (v - closing) * 0.25 or v else closing = nil end -- (téléportation)
+  end
+  lastD, lastT, textAt = d, t, t
+  local s = ns.Theme and ns.Theme.skin() or { text = { 1, 1, 1 }, muted = { 0.7, 0.7, 0.7 } }
+  win.dist:SetTextColor(1, 1, 1); win.name:SetTextColor(1, 0.82, 0); win.step:SetTextColor(0.8, 0.83, 0.88)
+  if here and (leg.last or leg.text) then ns.SetShownText(win.dist, ns.FrEn("Tu y es", "You are there"))
+  else ns.SetShownText(win.dist, metres(d) .. (closing and closing > 2 and (" · " .. clock(d / closing)) or "")) end
+  -- Étape atteinte, ou trajet plus très jeune : on le refait
+  if (here and not leg.last and t - leg.t > 3) or t - leg.t > 15 then refresh(true) end
+end
+
+-- Choisit l'étape à montrer
+local function aim()
+  local c, n, w = me()
+  local tc, tn, tw = world(target.map, target.x, target.y)
+  if not (c and tc) then return nil end
+  plan = nil
+  local map = myZone()
+  local goal = zoneOf(target.map)
+  local info = mapInfo(goal)
+  -- Repère posé sur la carte d'un continent : la zone qui s'y trouve
+  if info and (num(info.mapType) or ZONE) <= CONTINENT then
+    local i = ask(C_Map and C_Map.GetMapInfoAtPosition, goal, target.x, target.y)
+    goal = type(i) == "table" and zoneOf(num(i.mapID)) or nil
+  end
+  local direct = c == tc and far(n, w, tn, tw) or nil
+  if ns:ConfortOn("arrowTravel") and not target.walk and map and goal and not (direct and direct < 400) then
+    local ok, steps, secs = pcall(route, { c = c, n = n, w = w, map = map }, { c = tc, n = tn, w = tw, map = goal })
+    -- (passage qui manque à nos données : pas de grand détour pour rien)
+    if ok and steps and not (direct and secs > 3 * direct * WIND / runSpeed() + 120) then
+      -- Les passages déjà atteints, et ceux d'où l'on voit la suite, ne sont pas des étapes
+      while steps[1] and steps[1].p.kind == "passage" and far(n, w, steps[1].n, steps[1].w) < 60 do table.remove(steps, 1) end
+      plan = steps
+      local s = steps[1]
+      if s then return { c = s.c, n = s.n, w = s.w, text = stepText(s, steps[2], map), map = map, t = now() } end
+    end
+  end
+  if not direct then return nil end
+  return { c = tc, n = tn, w = tw, last = true, map = map, t = now() }
+end
+
+-- again : refaire le trajet même si rien n'a changé (étape atteinte, ou toutes les 15 secondes)
+function refresh(again)
+  local on = ns:ConfortOn("arrow") and not instance() and not onTaxi()
+  local t = on and readTarget() or nil
+  if muted and (not t or t.key ~= muted) then muted = nil end
+  if t and muted then t = nil end
+  if not target or not t or t.key ~= target.key then closing, lastD = nil, nil end
+  local same = t and target and t.key == target.key and t.map == target.map and t.x == target.x and t.y == target.y
+  target = t
+  local old = leg
+  if again or not (same and leg and leg.map == myZone()) then leg = t and aim() or nil end
+  if not leg then plan = nil; if win then win:Hide() end return end
+  if old and (old.n ~= leg.n or old.w ~= leg.w) then closing, lastD = nil, nil end
+  win = win or build_window()
+  local size = PIXELS[ns:Confort("arrowSize")] or PIXELS.m
+  win.tex:SetSize(size, size); win:SetSize(math.max(90, size + 20), size + 22)
+  ns.SetShownText(win.name, target.name)
+  ns.SetShownText(win.step, leg.text or (target.done and ns.FrEn("À rendre", "Ready to turn in")) or "")
+  textAt = 0
+  win:Show()
+end
+local soon = false
+local function later(delay)
+  if soon then return end
+  soon = true
+  C_Timer.After(delay or 0.2, function() soon = false; local ok, err = pcall(refresh); if not ok and ns.LogError then pcall(ns.LogError, ns, err) end end)
+end
+local function setup()
+  if ns:ConfortOn("arrow") then
+    win = win or build_window()
+    win:SetScript("OnUpdate", step)
+    later()
+  elseif win then win:SetScript("OnUpdate", nil); win:Hide() end
+end
+ns.ConfortEvent("arrow", { "SUPER_TRACKING_CHANGED", "USER_WAYPOINT_UPDATED", "QUEST_LOG_UPDATE", "QUEST_POI_UPDATE", "QUEST_WATCH_LIST_CHANGED",
+  "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED" }, function(event)
+  if event == "ZONE_CHANGED_NEW_AREA" or event == "PLAYER_CONTROL_LOST" then later(0.5) else later() end
+end)
+ns.ConfortWhen({ "arrow", "arrowTravel", "arrowNear", "arrowSize" }, function() leg = nil; setup() end)
+
+ns._Fleche = { refresh = function(again) refresh(again) end, route = route, target = readTarget, step = step, zoneOf = zoneOf, world = world, metres = metres,
+  get = function() return win, target, leg, plan end, forget = function() points = nil end } -- (tests)

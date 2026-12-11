@@ -77,10 +77,28 @@ local function bagButtons(fn)
   end
 end
 
+-- Marque du joueur (Réglages › Butin et marchands) : une pièce « à vendre », un cadenas « à garder »
+local bagMarks = setmetatable({}, { __mode = "k" }) -- (rien n'est écrit sur les boutons du jeu)
+local function bagMark(button, id)
+  local mark = id and ns.ConfortIsKept and (ns.ConfortIsKept(id) and "keep" or ns.ConfortIsJunk(id) and "junk") or nil
+  local t = bagMarks[button]
+  if not mark then if t then t:Hide() end return end
+  if not t then
+    t = button:CreateTexture(nil, "OVERLAY", nil, 7)
+    t:SetPoint("TOPRIGHT", -1, -1)
+    bagMarks[button] = t
+  end
+  t:SetSize(mark == "keep" and 13 or 16, mark == "keep" and 13 or 16)
+  if mark == "keep" then setIcon(t, "Padlock", "Interface\\Buttons\\LockButton-Locked-Up") else setIcon(t, "bags-junkcoin", "Interface\\MoneyFrame\\UI-GoldIcon") end
+  t:Show()
+end
+
 function ns:UpdateBagArrows()
   local enabled, sets = self:Opt("bagArrows"), self.OtherSetGain and self:Opt("setArrows")
   bagButtons(function(button, bag, slot)
     local show, link, other = false, nil, false
+    local mine = bag >= 0 and bag <= NUM_BAGS + 1 and C_Container and C_Container.GetContainerItemInfo(bag, slot)
+    bagMark(button, mine and mine.itemID)
     if enabled and bag >= 0 and bag <= NUM_BAGS and C_Container then
       local info = C_Container.GetContainerItemInfo(bag, slot)
       link = info and info.hyperlink

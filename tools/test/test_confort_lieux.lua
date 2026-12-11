@@ -302,11 +302,11 @@ local name5, leg = T.flightTo(5).name, D.chemins[25][23] / 30
 fly(5, 30, function()
   T.trip().name = "Thunder Bluff, Mulgore"; T.trip().stops[1].name = "Camp Taurajo, Les Tarides"
   T.step()
-  check("ville, zone dessous, barre d'avancement, largeur qui suit le nom", (w.fit or 0) >= 250 and w.title._text == "Thunder Bluff" and w.sub._text == "Mulgore" and w.bar:IsShown() and w.bar._value > 0 and w.bar._value < 0.2)
+  check("ville et zone, arrivée dessous, barre d'avancement, largeur qui suit le nom", (w.fit or 0) >= 230 and w.title._text == "Thunder Bluff, Mulgore" and w.sub._text:find("^Arrivée vers %d+:%d%d$") and w.bar:IsShown() and w.bar._value > 0 and w.bar._value < 0.2)
   local total = w.right._text
   TaxiRequestEarlyLanding()
   local k = T.trip().secs / T.trip().base
-  check("arrêt demandé (par le bouton du jeu aussi) : l'étape et son temps à elle", w.title._text == "Camp Taurajo" and w.sub._text == "Arrêt demandé" and w.right._text ~= total
+  check("arrêt demandé (par le bouton du jeu aussi) : l'étape et son temps à elle", w.title._text == "Camp Taurajo, Les Tarides" and w.sub._text == "Arrêt demandé" and w.right._text ~= total
     and w.right._text == string.format("%d:%02d", math.floor(math.floor(leg * k - (NOW - T.trip().t0) + 0.5) / 60), math.floor(leg * k - (NOW - T.trip().t0) + 0.5) % 60), w.right._text)
 end)
 -- /reload en plein vol : le compte reprend
@@ -317,7 +317,7 @@ check("… et oublié à l'arrivée", ns.ConfortChar().vol == nil)
 ns:SetConfort("flightTimes", false)
 TAXI = true; ns.ConfortChar().vol = { key = "25>23", name = "Orgrimmar, Durotar", secs = 120, exact = true, at = time() - 40, t0 = 1 }
 ns:SetConfort("flightTimes", true)
-check("rechargé en plein vol : destination et temps retrouvés", w:IsShown() and w.title._text == "Orgrimmar" and w.right._text:find("^1:[12]") ~= nil and red._alpha == 0, w.right._text)
+check("rechargé en plein vol : destination et temps retrouvés", w:IsShown() and w.title._text == "Orgrimmar, Durotar" and w.right._text:find("^1:[12]") ~= nil and red._alpha == 0, w.right._text)
 ns:SetConfort("flightTimes", false)
 check("option coupée en vol : fenêtre fermée, bouton du jeu rendu", not w:IsShown() and red._alpha == 1 and red._mouse == true)
 ns:SetConfort("flightTimes", true)

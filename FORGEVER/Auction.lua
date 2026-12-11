@@ -1063,7 +1063,7 @@ function ns:AHSellable()
   for bag = 0, 5 do
     for slot = 1, CC.GetContainerNumSlots(bag) or 0 do
       local i = CC.GetContainerItemInfo(bag, slot)
-      if i and i.hyperlink and not i.isBound then
+      if i and i.hyperlink and not i.isBound and not (ns.ConfortIsKept and ns.ConfortIsKept(i.itemID)) then -- (« À garder »)
         local loc = ItemLocation:CreateFromBagAndSlot(bag, slot)
         local okV, valid = pcall(AH.IsSellItemValid, loc, false)
         local okK, key = pcall(AH.GetItemKeyFromItem, loc)

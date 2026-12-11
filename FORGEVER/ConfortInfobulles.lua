@@ -279,7 +279,13 @@ local function recipeLines(tooltip, id, _, head)
 end
 
 -- Lignes sur un objet, appelées par Tooltip.lua après les prix
-ns.TOOLTIP_EXTRA = { disenchantLines, recipeLines }
+local function markLine(tooltip, id, _, head)
+  local kept = ns.ConfortIsKept(id)
+  if not kept and not ns.ConfortIsJunk(id) then return end
+  head()
+  if kept then ns.TrAdd(tooltip, "Marqué : à garder", 0.45, 0.85, 0.5) else ns.TrAdd(tooltip, "Marqué : à vendre", 1, 0.82, 0) end
+end
+ns.TOOLTIP_EXTRA = { disenchantLines, recipeLines, markLine }
 
 ---------------------------------------------------------------------------
 -- Herbes et filons : compétence nécessaire

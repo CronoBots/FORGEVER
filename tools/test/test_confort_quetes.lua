@@ -199,6 +199,38 @@ check("identité secrète : rien, sans erreur", #bulle({ guid = SECRET }) == 0)
 check("joueur : rien", #bulle({ guid = "Player-4170-0012" }) == 0)
 ns:SetConfort("npcQuestTip", false); check("option coupée : rien", #bulle(GORNEK) == 0); ns:SetConfort("npcQuestTip", true)
 
+-- Objets de quête dans les infobulles (quête 789, objet 4862 : queue de scorpide, sur les scorpides 3124…)
+local griffe = tonumber(ns.CONFORT_QUEST_DROPS[789]:match("^(%d+):"))
+local function monstre(guid, jeu)
+  local t = { _lines = {}, _fs = {} }
+  t.GetName = function() return "TestTip" end
+  t.NumLines = function() return #(jeu or {}) end
+  for i, s in ipairs(jeu or {}) do _G["TestTipTextLeft" .. i] = { _text = s, GetText = function(f) return f._text end, SetText = function(f, v) f._text = v end } end
+  t.AddLine = function(b, l) b._lines[#b._lines + 1] = l end
+  t.Show = function() end
+  ns._ConfortDropTip(t, { guid = guid })
+  return t._lines
+end
+LOG = {}; quete(789, false); OBJ[789] = { { text = "Queue de scorpide : 3/10", type = "item", finished = false, numFulfilled = 3, numRequired = 10 } }; dirty()
+local SCORPIDE = "Creature-0-4170-1-12-3124-000012"
+local g = monstre(SCORPIDE)
+check("monstre : la quête, la progression et la chance", #g == 2 and g[2]:find("3/10 · ≈ %d+ %%$"), table.concat(g, " / "))
+g = monstre(SCORPIDE, { "Scorpide", " - Queue de scorpide : 3/10" })
+check("le jeu cite déjà l'objectif : seule la chance s'ajoute à sa ligne", #g == 0 and _G.TestTipTextLeft2._text:find("^ %- Queue de scorpide : 3/10 · ≈ %d+ %%$"), _G.TestTipTextLeft2._text)
+check("autre monstre, identité secrète : rien", #monstre("Creature-0-4170-1-12-999999-000012") == 0 and #monstre(SECRET) == 0)
+local function surObjet(id)
+  local t, vu = {}, false
+  for _, fn in ipairs(ns.TOOLTIP_EXTRA) do fn({ AddDoubleLine = function(_, a, b) t[#t + 1] = a .. " | " .. b end, AddLine = function() end }, id, "item:" .. id, function() vu = true end) end
+  return t[1], vu
+end
+check("objet : la quête qui le demande", (surObjet(griffe) or ""):find("^Pour ta quête | .* · 3/10$"), surObjet(griffe))
+OBJ[789][1].finished = true; dirty(); check("objectif fini : plus rien sur le monstre", #monstre(SCORPIDE) == 0)
+check("objet : terminé", (surObjet(griffe) or ""):find("terminé$"), surObjet(griffe))
+LOG = {}; dirty(); check("quête pas dans le journal : rien", #monstre(SCORPIDE) == 0 and not surObjet(griffe))
+quete(789, false); OBJ[789][1].finished = false; dirty(); ns:SetConfort("questDropTip", false)
+check("objets de quête coupés : rien", #monstre(SCORPIDE) == 0 and not surObjet(griffe)); ns:SetConfort("questDropTip", true)
+LOG = {}; dirty()
+
 -- Barres de nom -----------------------------------------------------------------------------------------------------
 local marks, plates = ns._ConfortMarks, {}
 local function barre(unit)

@@ -18,12 +18,16 @@ ns.ConfortDefine("butin", "Butin", {
 ns.ConfortDefine("butin", "Marchands", {
   { key = "autoRepair", opt = "autoRepair", label = "Réparer automatiquement", desc = "Chez le marchand, avec les fonds de la guilde si ton rang le permet." },
   { key = "sellJunk", opt = "sellJunk", label = "Vendre les objets gris", desc = "Et ceux de ta liste « À vendre », jamais un objet dont une quête a besoin. Maj maintenu en ouvrant le marchand : rien n'est vendu." },
-  { key = "junkKey", parent = "sellJunk", kind = "choice", options = JUNK_KEYS, def = "alt-right", ofa = "junkKey", label = "Ajouter à la liste « À vendre »",
-    desc = "Ce clic sur un objet de tes sacs l'ajoute à la liste ou l'en retire." },
   { key = "junkList", parent = "sellJunk", kind = "action", button = "Liste…", label = "Liste « À vendre »", desc = "Objets vendus avec les gris, pour ce personnage.",
     run = function() ns:ShowConfortList("junk") end },
   { key = "restock", label = "Se réapprovisionner chez les marchands", desc = "Rachète ce qui manque : flèches, eau, composants… Une quantité à garder par objet, pour ce personnage.", def = true, ofa = "restock",
     more = { { key = "restockList", kind = "action", button = "Liste…", run = function() ns:ShowConfortList("restock") end } } },
+})
+ns.ConfortDefine("butin", "Marquer un objet", {
+  { key = "junkKey", kind = "choice", options = JUNK_KEYS, def = "alt-right", ofa = "junkKey", label = "Clic pour marquer un objet de tes sacs",
+    desc = "Une première fois : à vendre. Encore une : à garder. Encore une : plus de marque." },
+  { key = "keepList", kind = "action", button = "Liste…", label = "Liste « À garder »", desc = "Jamais vendus, ni proposés à la vente ou à jeter, pour ce personnage.",
+    run = function() ns:ShowConfortList("keep") end },
 })
 ns.ConfortDefine("butin", "Hôtel des ventes", {
   { key = "ahTab", opt = "ahTab", label = "Onglet dans l'hôtel des ventes", desc = "L'onglet « FORGEVER » sous la fenêtre du jeu : vendre, acheter, bonnes affaires, tes enchères." },
@@ -175,16 +179,28 @@ end)
 ns.ConfortEvent("quickLoot", "LOOT_CLOSED", function() lootAt = nil end)
 
 ---------------------------------------------------------------------------
--- Liste « À vendre » (vendue avec les objets gris, Main.lua) et réapprovisionnement
+-- Objets marqués « À vendre » (vendus avec les gris, Main.lua) ou « À garder » (Commun.lua, ns.KeptItem), et
+-- réapprovisionnement
 ---------------------------------------------------------------------------
 local function junk() local c = ns.ConfortChar(); c.junk = c.junk or {}; return c.junk end
 local function stock() local c = ns.ConfortChar(); c.restock = c.restock or {}; return c.restock end
+local function keep() local c = ns.ConfortChar(); c.never = c.never or {}; return c.never end -- (aussi ce que « Sacs pleins » ne propose pas)
 function ns.ConfortIsJunk(id) return id and junk()[id] and true or false end
-function ns:ConfortToggleJunk(id)
-  local l = junk()
+function ns.ConfortIsKept(id) return id and ns.db and ns.PersoLoaded() and keep()[id] and true or false end
+-- mark : « junk », « keep » ou rien. Un objet n'a jamais les deux marques.
+function ns.ConfortMark(id, mark)
+  junk()[id] = mark == "junk" or nil
+  keep()[id] = mark == "keep" or nil
+  if ns.ScheduleBagArrows then ns:ScheduleBagArrows() end
+end
+-- À vendre, puis à garder, puis plus rien. Un objet gris part déjà chez le marchand : il n'y a qu'à le garder.
+function ns:ConfortCycleMark(id)
   local link = self:ItemLinkOrName(id)
-  if l[id] then l[id] = nil; ns.Notice(link .. " : retiré de ta liste « À vendre ».")
-  else l[id] = true; ns.Notice(link .. " : ajouté à ta liste « À vendre ». Le prochain marchand te l'achètera.") end
+  local ok, q = pcall((C_Item and C_Item.GetItemQualityByID) or function() end, id)
+  local canSell = self:ConfortOn("sellJunk") and not (ok and q == 0)
+  if ns.ConfortIsKept(id) then ns.ConfortMark(id); ns.Notice(link .. " : plus de marque.")
+  elseif canSell and not ns.ConfortIsJunk(id) then ns.ConfortMark(id, "junk"); ns.Notice(link .. " : à vendre. Le prochain marchand te l'achètera.")
+  else ns.ConfortMark(id, "keep"); ns.Notice(link .. " : à garder. Jamais vendu.") end
 end
 if type(HandleModifiedItemClick) == "function" then
   hooksecurefunc("HandleModifiedItemClick", function(link)
@@ -195,14 +211,16 @@ if type(HandleModifiedItemClick) == "function" then
     local btn = GetMouseButtonClicked and GetMouseButtonClicked()
     if btn ~= (want:find("right", 1, true) and "RightButton" or "LeftButton") then return end
     local id = itemID(link)
-    if id and itemCount(id) > 0 then ns:ConfortToggleJunk(id) end -- seulement ce que tu as dans tes sacs
+    if id and itemCount(id) > 0 then ns:ConfortCycleMark(id) end -- seulement ce que tu as dans tes sacs
   end)
 end
 
 -- Listes d'objets affichées par la page Réglages : { titre, aide, ids(), add(id), remove(id), amount(id[, n]) }
 ns.CONFORT_LISTS = {
   junk = { title = "Liste « À vendre »", hint = "Vendus avec les objets gris, pour ce personnage.", empty = "Aucun objet. Dépose ici un objet de tes sacs, ou fais Alt + clic droit dessus.",
-    ids = function() return junk() end, add = function(id) junk()[id] = true end, remove = function(id) junk()[id] = nil end },
+    ids = function() return junk() end, add = function(id) ns.ConfortMark(id, "junk") end, remove = function(id) ns.ConfortMark(id) end },
+  keep = { title = "Liste « À garder »", hint = "Jamais vendus, ni proposés à la vente ou à jeter.", empty = "Aucun objet. Dépose ici un objet de tes sacs, ou fais deux fois Alt + clic droit dessus.",
+    ids = function() return keep() end, add = function(id) ns.ConfortMark(id, "keep") end, remove = function(id) ns.ConfortMark(id) end },
   restock = { title = "Se réapprovisionner", hint = "Combien en garder sur toi. Le marchand complète ce qui manque.", empty = "Aucun objet. Dépose ici un objet de tes sacs.",
     ids = function() return stock() end,
     add = function(id) if not stock()[id] then stock()[id] = math.max(1, itemCount(id)) end end,

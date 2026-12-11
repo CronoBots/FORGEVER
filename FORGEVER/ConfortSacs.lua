@@ -4,12 +4,10 @@ local ADDON, ns = ...
 -- Comportement étudié dans OneForAll (GPL-3), écrit pour FORGEVER. Rien n'est jamais jeté tout seul : un clic par objet,
 -- deux pour un objet qui n'est pas gris, et la case est relue juste avant (même objet, même nombre).
 
-local function listRuns(name) return function() ns:ShowConfortList(name) end end
 ns.ConfortDefine("butin", "Sacs pleins", {
   { key = "bagsFull", label = "Faire de la place quand les sacs sont pleins", desc = "Un butin ne rentre pas : les objets les moins chers de tes sacs sont proposés, tu choisis quoi jeter.", def = false, ofa = "bagsFull" },
   { key = "bagsLowOnly", parent = "bagsFull", label = "Seulement les objets gris et blancs", desc = "Les objets verts et mieux ne sont jamais proposés.", def = true, ofa = "bagsLowOnly" },
   { key = "bagsAH", parent = "bagsFull", label = "Au prix de l'hôtel des ventes", desc = "Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.", def = true, ofa = "bagsAH", ofaDef = true },
-  { key = "bagsNever", parent = "bagsFull", kind = "action", button = "Liste…", label = "Objets à ne jamais proposer", desc = "Pour ce personnage. La croix d'un objet proposé l'y ajoute aussi.", run = listRuns("never") },
   { key = "questLeft", kind = "action", button = "Voir…", label = "Objets de quête oubliés", desc = "Ceux de tes sacs dont les quêtes sont terminées. Tu choisis lesquels jeter.", run = function() ns:ShowQuestLeftovers() end },
 })
 
@@ -17,13 +15,6 @@ local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
 local function num(v) return ns.isNum(v) and v or nil end
 local function now() return GetTime and GetTime() or 0 end
 local function itemID(link) local l = str(link); return l and tonumber(l:match("item:(%d+)")) or nil end
-local function never()
-  local c = ns.ConfortChar()
-  c.never = c.never or {}
-  return c.never
-end
-ns.CONFORT_LISTS.never = { title = "Jamais proposés", hint = "Ces objets restent dans tes sacs, quel que soit leur prix.", empty = "Aucun objet. Dépose ici un objet de tes sacs.",
-  ids = function() return never() end, add = function(id) never()[id] = true end, remove = function(id) never()[id] = nil end }
 
 ---------------------------------------------------------------------------
 -- Ce qu'on a le droit de proposer
@@ -63,7 +54,7 @@ local function candidates()
       special[bag] = num(family) and family ~= 0 or false
     end
     local id = num(i.itemID) or itemID(i.hyperlink)
-    if special[bag] or not id or i.isLocked or i.hasNoValue or TOOLS[id] or never()[id] or sets[id] or wish[id] then return end
+    if special[bag] or not id or i.isLocked or i.hasNoValue or TOOLS[id] or sets[id] or wish[id] then return end
     local d = details(i.hyperlink or id)
     if not d or d.sell <= 0 or d.quality > top or (d.quality >= 3 and i.isBound ~= false) then return end
     if d.class == RECIPE or d.class == KEY or (d.class == WEAPON and d.sub == FISHING) or (d.set and d.set > 0) then return end
@@ -141,7 +132,7 @@ function drawFull()
         if x.d.quality > 0 and not askTwice(x, function() if win:IsShown() then r.btn.text:SetText(sure.x == x and "Sûr ?" or "Jeter") end end) then return end
         if throwAway(x) then again = true else drawFull() end
       end,
-      drop = function() never()[x.id] = true; drawFull() end, dropTip = "Ne plus jamais le proposer" })
+      drop = function() ns.ConfortMark(x.id, "keep"); drawFull() end, dropTip = "Le garder, ne plus le proposer" })
   end, "Rien à proposer : tes objets sont précieux, liés à une quête ou sans prix.")
 end
 local function showFull()
@@ -197,7 +188,7 @@ local function leftovers()
   local out = {}
   ns.ConfortEachBagSlot(function(i, bag, slot)
     local id = num(i.itemID) or itemID(i.hyperlink)
-    if not id or i.isLocked or never()[id] or not leftover(id) then return end
+    if not id or i.isLocked or ns.ConfortIsKept(id) or not leftover(id) then return end
     local d = details(i.hyperlink or id)
     if not d then return end
     -- Objet vendu ou échangé librement : il peut servir à autre chose. Objet qui donne une quête : gardé
@@ -218,7 +209,7 @@ function drawLeft()
         throwAway(x)
         C_Timer.After(0.5, function() if left:IsShown() then drawLeft() end end)
       end,
-      drop = function() never()[x.id] = true; drawLeft() end, dropTip = "Le garder, ne plus le proposer" })
+      drop = function() ns.ConfortMark(x.id, "keep"); drawLeft() end, dropTip = "Le garder, ne plus le proposer" })
   end, "Aucun objet de quête oublié dans tes sacs.")
 end
 function ns:ShowQuestLeftovers()

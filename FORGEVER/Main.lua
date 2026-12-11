@@ -51,7 +51,7 @@ local function SellJunk()
     local mine = ns.ConfortIsJunk and ns.ConfortIsJunk(info.itemID) or false
     if not (info.quality == 0 or mine) then return false end
     local kept = ns.KeptItem(info.itemID)
-    if kept and mine and not keptSaid[info.itemID] then
+    if kept and kept ~= "garder" and mine and not keptSaid[info.itemID] then
       keptSaid[info.itemID] = true
       ns.Notice((info.hyperlink or "Objet") .. (kept == "quest" and " : pas vendu, une de tes quêtes en a besoin." or " : pas vendu, il fait partie d'un de tes ensembles."))
     end

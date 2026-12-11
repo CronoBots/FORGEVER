@@ -69,10 +69,16 @@ local function openMap(map)
   pcall((C_Map and C_Map.OpenWorldMap) or function() end, map)
 end
 
--- Petite fenêtre à l'écran, aux couleurs de l'addon, que l'on déplace et qui garde sa place
-local function fs(parent, kind, size)
-  local t = ns.TrFS(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
-  if ns.Theme then ns.Theme.font(t, kind, size) end
+-- Petite fenêtre à l'écran, que l'on déplace et qui garde sa place. Elle a l'allure des infobulles du jeu (demandé le
+-- 11/12/2026, capture à l'appui) : leur cadre, leur fond et leur police ; le titre garde la couleur de l'addon.
+local function gameFont(t, size)
+  local from = rawget(_G, "GameTooltipText")
+  local ok, file = pcall(function() return from:GetFont() end)
+  if ok and ns.isStr(file) then t:SetFontObject(from); t:SetFont(file, size, "") end
+end
+local function fs(parent, _, size)
+  local t = ns.TrFS(parent:CreateFontString(nil, "OVERLAY", "GameTooltipText"))
+  gameFont(t, size)
   t:SetJustifyH("LEFT"); t:SetWordWrap(false)
   return t
 end
@@ -83,7 +89,7 @@ local function accent() return ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 } 
 -- at : place de départ { point, x, y } ; sinon en haut de l'écran, y plus bas
 local function window(name, w, h, y, onClose, at)
   local function places() ns.db.confortPos = ns.db.confortPos or {}; return ns.db.confortPos end
-  local f = CreateFrame("Frame", "WFOLieux_" .. name, UIParent)
+  local f = CreateFrame("Frame", "WFOLieux_" .. name, UIParent, "TooltipBackdropTemplate")
   f:SetSize(w, h); f:SetFrameStrata("MEDIUM"); f:SetClampedToScreen(true)
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
@@ -92,8 +98,7 @@ local function window(name, w, h, y, onClose, at)
     local p, _, rp, x, dy = self:GetPoint()
     places()[name] = { p, rp, x, dy }
   end)
-  if ns.Theme then ns.Theme.shadow(f); f.frame = ns.Theme.box(f, "BACKGROUND", 8) end
-  f.title = fs(f, "bold", 12); f.title:SetPoint("TOPLEFT", 10, -9); f.title:SetPoint("TOPRIGHT", -64, -9)
+  f.title = fs(f, "bold", 14); f.title:SetPoint("TOPLEFT", 10, -9); f.title:SetPoint("TOPRIGHT", -64, -9)
   f.right = fs(f, "medium", 13); f.right:SetPoint("TOPRIGHT", onClose and -30 or -10, -8); f.right:SetJustifyH("RIGHT")
   if onClose then
     local x = CreateFrame("Button", nil, f); x:SetSize(22, 22); x:SetPoint("TOPRIGHT", -5, -4)
@@ -103,7 +108,6 @@ local function window(name, w, h, y, onClose, at)
   end
   function f:Paint()
     local s, a = skin(), accent()
-    if self.frame then self.frame:SetColors(s.bg, s.border, 0.95) end
     self.title:SetTextColor(a[1], a[2], a[3]); self.right:SetTextColor(s.text[1], s.text[2], s.text[3])
   end
   local p = places()[name]
@@ -692,14 +696,9 @@ local function about(exact, s) return (exact and "" or "~ ") .. clock(s) end
 local function flightWinTip(w)
   local r = trip
   if not (r and r.t0) then return end
-  local name, secs, exact = landing(r)
-  local a, left = accent(), secs and secs - (now() - r.t0)
-  GameTooltip:SetOwner(w, "ANCHOR_BOTTOM")
-  if name then GameTooltip:AddLine(name, a[1], a[2], a[3]) else ns.TrAdd(GameTooltip, "En vol", a[1], a[2], a[3]) end
-  if left and left > 0 then
-    GameTooltip:AddLine(ns.Tr("Arrivée vers") .. " " .. date("%H:%M", time() + math.floor(left)), 1, 1, 1)
-    if not exact then ns.TrAdd(GameTooltip, "Durée estimée : elle s'affine à chaque vol.", 0.7, 0.72, 0.78, true) end
-  end
+  local _, secs, exact = landing(r)
+  GameTooltip:SetOwner(w, "ANCHOR_BOTTOM") -- (la ville et l'heure d'arrivée sont déjà dans la fenêtre)
+  if secs and not exact then ns.TrAdd(GameTooltip, "Durée estimée : elle s'affine à chaque vol.", 1, 1, 1, true) end
   ns.TrAdd(GameTooltip, "Glisser : déplacer", 0.7, 0.72, 0.78)
   GameTooltip:Show()
 end
@@ -733,11 +732,11 @@ local function iconButton(parent, icon, size)
   return b
 end
 
-ns.ConfortWindow, ns.ConfortText, ns.ConfortIconButton = window, fs, iconButton -- (compteur de farm)
+ns.FlightLearned, ns.ConfortWindow, ns.ConfortText, ns.ConfortFont, ns.ConfortIconButton = learned, window, fs, gameFont, iconButton -- (compteur de farm)
 
--- Fenêtre du vol : la botte ailée du jeu, la ville et sa zone, le temps qui reste, le bouton d'arrêt, la progression.
+-- Fenêtre du vol : la ville et sa zone, l'heure d'arrivée, le temps qui reste, le bouton d'arrêt, la progression.
 -- Sa largeur suit le nom de la ville : « Chapelle de l'Espoir de Lumière » se lit en entier.
-local FLIGHT_W, FLIGHT_MAX = 250, 400
+local FLIGHT_W, FLIGHT_MAX = 230, 480
 local function fitFlight(w)
   local need = 0
   for _, t in ipairs({ w.title, w.sub }) do
@@ -746,26 +745,24 @@ local function fitFlight(w)
     if ok and ns.isNum(n) and n > need then need = n end
   end
   local right = w.right:GetStringWidth()
-  -- (marge, icône, espace ; espace, temps, espace, bouton, marge)
-  local width = 9 + 30 + 9 + need + 14 + math.max(ns.isNum(right) and right or 0, 44) + (w.stop:IsShown() and 9 + 26 or 0) + 9
+  -- (marge ; espace, temps, espace, bouton, marge)
+  local width = 11 + need + 16 + math.max(ns.isNum(right) and right or 0, 44) + (w.stop:IsShown() and 9 + 26 or 0) + 11
   width = math.ceil(math.max(FLIGHT_W, math.min(FLIGHT_MAX, width)) / 2) * 2
   if width ~= w.fit then w.fit = width; w:SetWidth(width) end
 end
 local function buildFlight()
-  local w = window("vol", FLIGHT_W, 54, -120)
-  local ib = w:CreateTexture(nil, "ARTWORK"); ib:SetColorTexture(0, 0, 0, 0.45); ib:SetSize(30, 30); ib:SetPoint("TOPLEFT", 9, -8)
-  w.icon = w:CreateTexture(nil, "OVERLAY"); w.icon:SetTexture("Interface\\Minimap\\Tracking\\FlightMaster"); w.icon:SetSize(26, 26); w.icon:SetPoint("CENTER", ib, "CENTER")
-  local b = iconButton(w, "atterrir", 26); b:SetPoint("TOPRIGHT", -9, -10)
+  local w = window("vol", FLIGHT_W, 58, -120)
+  local b = iconButton(w, "atterrir", 26); b:SetPoint("TOPRIGHT", -11, -11)
   b:SetMotionScriptsWhileDisabled(true)
   b:SetScript("OnClick", function() TaxiRequestEarlyLanding() end) -- (la suite : voir l'écoute de cette demande, plus bas)
   b.Tip = stopTip
   w.stop = b
-  ns.Theme.font(w.right, "bold", 17)
+  gameFont(w.right, 18)
   w.right:ClearAllPoints(); w.right:SetPoint("RIGHT", b, "LEFT", -9, 0)
-  w.title:ClearAllPoints(); w.title:SetPoint("TOPLEFT", ib, "TOPRIGHT", 9, -1); w.title:SetPoint("RIGHT", w.right, "LEFT", -8, 0)
-  w.sub = fs(w, "regular", 11); w.sub:SetPoint("BOTTOMLEFT", ib, "BOTTOMRIGHT", 9, 2); w.sub:SetPoint("RIGHT", w.right, "LEFT", -8, 0)
+  w.title:ClearAllPoints(); w.title:SetPoint("TOPLEFT", 11, -10); w.title:SetPoint("RIGHT", w.right, "LEFT", -8, 0)
+  w.sub = fs(w, "regular", 12); w.sub:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -3); w.sub:SetPoint("RIGHT", w.right, "LEFT", -8, 0)
   local p = CreateFrame("StatusBar", nil, w)
-  p:SetPoint("BOTTOMLEFT", 9, 7); p:SetPoint("BOTTOMRIGHT", -9, 7); p:SetHeight(4)
+  p:SetPoint("BOTTOMLEFT", 11, 8); p:SetPoint("BOTTOMRIGHT", -11, 8); p:SetHeight(3)
   p:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8"); p:SetMinMaxValues(0, 1)
   p.bg = p:CreateTexture(nil, "BACKGROUND"); p.bg:SetAllPoints(); p.bg:SetColorTexture(1, 1, 1, 0.08)
   w.bar = p
@@ -776,14 +773,14 @@ local function flightStep()
   if not trip then return endTrip(false) end
   if not onTaxi() then return endTrip(true) end
   flightWin = flightWin or buildFlight()
-  local w, a, m = flightWin, accent(), skin().muted
+  local w, a, m = flightWin, accent(), skin().text
   local name, secs, exact = landing(trip)
   local gone = now() - trip.t0
   w:Paint(); w.sub:SetTextColor(m[1], m[2], m[3])
-  -- « Thunder Bluff, Mulgore » : la ville, et sa zone dessous
-  local town, zone = (name or ""):match("^(.-), (.+)$")
-  if name then raw(w.title, town or name) else w.title:SetText(trip.cut and "Prochain maître de vol" or "En vol") end
-  if trip.cut then w.sub:SetText("Arrêt demandé") else raw(w.sub, zone or "") end
+  -- « Thunder Bluff, Mulgore », et l'heure d'arrivée dessous
+  if name then raw(w.title, name) else w.title:SetText(trip.cut and "Prochain maître de vol" or "En vol") end
+  if trip.cut then w.sub:SetText("Arrêt demandé")
+  else raw(w.sub, secs and secs > gone and ns.Tr("Arrivée vers") .. " " .. date("%H:%M", time() + math.floor(secs - gone)) or "") end
   w.right:SetText(not secs and "" or secs > gone and about(exact, secs - gone) or "bientôt")
   w.bar:SetShown(secs ~= nil)
   w.bar:SetStatusBarColor(a[1], a[2], a[3]); w.bar:SetValue(secs and math.max(0, math.min(1, gone / secs)) or 0)

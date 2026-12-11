@@ -179,7 +179,16 @@ GetMouseButtonClicked = function() return "RightButton" end
 local LINK = "|cffffffff|Hitem:2589::::::::60:::::|h[Étoffe de lin]|h|r"
 HandleModifiedItemClick(LINK); check("clic sans Alt : rien", not ns.ConfortIsJunk(JUNK))
 ALT = true; HandleModifiedItemClick(LINK); ALT = false
-check("Alt + clic droit : ajouté à la liste « À vendre »", ns.ConfortIsJunk(JUNK))
+check("Alt + clic droit : à vendre", ns.ConfortIsJunk(JUNK) and not ns.KeptItem(JUNK))
+ALT = true; HandleModifiedItemClick(LINK); ALT = false
+check("encore une fois : à garder", not ns.ConfortIsJunk(JUNK) and ns.KeptItem(JUNK) == "garder")
+ALT = true; HandleModifiedItemClick(LINK); ALT = false
+check("une troisième : plus de marque", not ns.ConfortIsJunk(JUNK) and not ns.KeptItem(JUNK))
+C_Item.GetItemQualityByID = function() return 0 end
+ALT = true; HandleModifiedItemClick(LINK); ALT = false
+check("objet gris : tout de suite à garder", not ns.ConfortIsJunk(JUNK) and ns.KeptItem(JUNK) == "garder")
+C_Item.GetItemQualityByID = nil; ns.CONFORT_LISTS.junk.add(JUNK)
+check("dans la liste « À vendre » : plus à garder", ns.ConfortIsJunk(JUNK) and not ns.KeptItem(JUNK))
 ns:ShowConfortList("junk")
 check("fenêtre de la liste ouverte", FORGEVERConfortList and shown(FORGEVERConfortList) and shown(FORGEVERConfortList.rows[1]))
 ns.CONFORT_LISTS.restock.add(2512); ns.CONFORT_LISTS.restock.amount(2512, 400)

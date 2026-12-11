@@ -36,6 +36,7 @@ ns.ConfortDefine("carte", "Quêtes sur la carte", {
 })
 ns.ConfortDefine("quetes", "Repères", {
   { key = "npcQuestTip", label = "Quêtes d'un PNJ dans son infobulle", desc = "Celles que tu peux lui prendre ou lui rendre.", def = true, ofa = "npcQuestTip", ofaDef = true },
+  { key = "questDropTip", label = "Objets de quête dans les infobulles", desc = "Sur un monstre : ce qu'il peut te donner pour tes quêtes, ta progression et sa chance. Sur l'objet : la quête qui le demande.", def = true },
   { key = "questMarks", label = "Repères sur les barres de nom", desc = "Une épée sur un monstre à tuer, un sac sur celui qui porte un objet de quête, avec ta progression. Hors des donjons.",
     def = false, ofa = "questMarks",
     more = { { key = "questMarkPos", kind = "choice", def = "right", ofa = "questMarkPos", ofaDef = "right",
@@ -55,8 +56,8 @@ ns.ConfortDefine("quetes", "Récompenses et partage", {
 ---------------------------------------------------------------------------
 -- Journal de quêtes, relu seulement quand il a changé et que quelqu'un le demande
 ---------------------------------------------------------------------------
-local LOG_KEYS = { "mapQuests", "npcQuestTip", "questMarks", "questXP", "questShare" }
-local log = { dirty = true, doneDirty = true, list = {}, on = {}, complete = {}, done = {} }
+local LOG_KEYS = { "mapQuests", "npcQuestTip", "questDropTip", "questMarks", "questXP", "questShare" }
+local log = { age = 0, dirty = true, doneDirty = true, list = {}, on = {}, complete = {}, done = {} }
 local function ask(f, ...)
   if not f then return nil end
   local ok, v = pcall(f, ...)
@@ -65,7 +66,7 @@ local function ask(f, ...)
 end
 local function readLog()
   if not log.dirty then return log end
-  log.dirty = false
+  log.dirty, log.age = false, log.age + 1
   wipe(log.list); wipe(log.on); wipe(log.complete)
   if not C_QuestLog then return log end
   for i = 1, num(ask(C_QuestLog.GetNumQuestLogEntries)) or 0 do
@@ -572,8 +573,12 @@ local marks = setmetatable({}, { __mode = "k" }) -- [barre] = repère (rien n'es
 local kinds, carriers = {}, {} -- texte d'objectif → à tuer ; monstre → { { quête, objet } }
 local function plainText(t) return (t:lower():gsub("[%d%p%s]", "")) end
 -- Ce que disent les quêtes du journal : objectifs à tuer ou à ramasser, monstres qui portent un objet demandé
+local objAge
 local function readObjectives()
-  readLog(); wipe(kinds); wipe(carriers)
+  readLog()
+  if objAge == log.age then return end
+  objAge = log.age
+  wipe(kinds); wipe(carriers)
   local drops = ns.CONFORT_QUEST_DROPS or {}
   for _, id in ipairs(log.list) do
     if not log.complete[id] then
@@ -591,19 +596,104 @@ local function readObjectives()
   end
 end
 -- L'infobulle du jeu ne cite pas les objets à ramasser sur un monstre : la base dit qui les porte, le journal où tu en es
+-- (« 3/8 » et le nom de l'objet ; rien si l'objectif est fini)
+local function itemProgress(quest, item)
+  local name = str(ask(C_Item and C_Item.GetItemNameByID, item))
+  for _, o in ipairs(ask(C_QuestLog.GetQuestObjectives, quest) or {}) do
+    local text = str(o.text)
+    if o.type == "item" and not o.finished and text and (not name or text:find(name, 1, true)) then
+      return (num(o.numFulfilled) or 0) .. "/" .. (num(o.numRequired) or 0), name or text:match("^%d+/%d+%s+(.+)$") or text:match("^(.-)%s*:%s*%d+/%d+") or text
+    end
+  end
+end
 local function carried(unit)
   local id = creature(ns.SafeGUID(unit))
   for _, c in ipairs(id and carriers[id] or {}) do
-    local name = str(ask(C_Item and C_Item.GetItemNameByID, c[2]))
-    for _, o in ipairs(ask(C_QuestLog.GetQuestObjectives, c[1]) or {}) do
-      local text = str(o.text)
-      if o.type == "item" and not o.finished and text and (not name or text:find(name, 1, true)) then
-        return false, (num(o.numFulfilled) or 0) .. "/" .. (num(o.numRequired) or 0)
-      end
-    end
+    local n = itemProgress(c[1], c[2])
+    if n then return false, n end
   end
   return nil
 end
+
+-- Chance qu'un monstre donne un objet de quête (ConfortButinQuetesData.lua), en pour cent
+local function dropChance(item, npc)
+  for p, list in ((ns.CONFORT_DROP_CHANCES or {})[item] or ""):gmatch("([%d.]+):([%d,%-]+)") do
+    for a, b in (list .. ","):gmatch("(%d+)%-?(%d*),") do
+      a, b = tonumber(a), tonumber(b) or tonumber(a)
+      if npc >= a and npc <= b then return tonumber(p) end
+    end
+  end
+end
+local function chanceText(p)
+  local t = p >= 1 and string.format("%d", p) or string.format("%.1f", p)
+  if p >= 100 then return ns.FrEn("toujours", "always") end
+  return "≈ " .. (ns.LANG == "en" and t .. "%" or t:gsub("%.", ",") .. " %")
+end
+-- Sur un monstre : les objets de tes quêtes qu'il peut donner. Le jeu cite déjà cet objectif : seule la chance s'ajoute à
+-- sa ligne.
+local function dropTip(tip, data)
+  if not ns:ConfortOn("questDropTip") or not tip or not tip.AddLine then return end
+  local guid = type(data) == "table" and str(data.guid)
+  if not guid and tip.GetUnit then
+    local ok, _, unit = pcall(tip.GetUnit, tip)
+    guid = ok and ns.SafeGUID(unit) or nil
+  end
+  local npc = creature(guid)
+  if not npc then return end
+  readObjectives()
+  local shown, title = 0, nil
+  for _, c in ipairs(carriers[npc] or {}) do
+    local n, name = itemProgress(c[1], c[2])
+    if n and shown < 4 then
+      local p = dropChance(c[2], npc)
+      p = p and chanceText(p)
+      local there
+      local base = ask(tip.GetName, tip)
+      for i = 2, str(base) and num(ask(tip.NumLines, tip)) or 0 do
+        local line = _G[base .. "TextLeft" .. i]
+        local text = line and str(ask(line.GetText, line))
+        if text and text:find(name, 1, true) and text:find(n, 1, true) then
+          there = true
+          if p and not text:find("≈", 1, true) then ns.SetShownText(line, text .. " · " .. p) end
+          break
+        end
+      end
+      if not there then
+        if title ~= c[1] then tip:AddLine(str(log.on[c[1]]) or ns.FrEn("Quête", "Quest"), 1, 0.82, 0); title = c[1] end
+        tip:AddLine("  " .. name .. ns.FrEn(" : ", ": ") .. n .. (p and " · " .. p or ""), 1, 1, 1)
+      end
+      shown = shown + 1
+    end
+  end
+  if shown > 0 and tip.Show then tip:Show() end
+end
+ns._ConfortDropTip = dropTip -- (tests)
+local dropHooked = false
+ns.ConfortWhen("questDropTip", function(on)
+  if not on or dropHooked then return end
+  if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then
+    dropHooked = true
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tip, data)
+      local ok, err = pcall(dropTip, tip, data)
+      if not ok and ns.LogError then pcall(ns.LogError, ns, err) end
+    end)
+  end
+end)
+-- Sur l'objet : la quête de ton journal qui le demande (Tooltip.lua appelle ces lignes)
+table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head)
+  local quests = ns:ConfortOn("questDropTip") and (ns.QUEST_ITEMS or {})[id]
+  if not quests then return end
+  readLog()
+  for q in quests:gmatch("%d+") do
+    q = tonumber(q)
+    if log.on[q] then
+      head()
+      local n = itemProgress(q, id)
+      tip:AddDoubleLine(ns.FrEn("Pour ta quête", "For your quest"), (str(log.on[q]) or "?") .. " · " .. (n or ns.FrEn("terminé", "done")), 1, 1, 1, 1, 0.82, 0)
+      return
+    end
+  end
+end)
 -- Premier objectif pas encore fini de cette unité : à tuer (vrai ou faux), « 3/8 »
 local function objective(unit)
   local data = ask(C_TooltipInfo and C_TooltipInfo.GetUnit, unit)

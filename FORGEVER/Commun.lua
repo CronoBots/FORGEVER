@@ -5,11 +5,12 @@ local _, ns = ...
 ---------------------------------------------------------------------------
 -- Objets à garder
 ---------------------------------------------------------------------------
--- Objet à ne pas vendre : « quest » (une quête de ton journal le demande), « ensemble » (pièce d'un de tes ensembles
+-- Objet à ne pas vendre : « garder » (marqué par le joueur), « quest » (une quête de ton journal le demande), « ensemble » (pièce d'un de tes ensembles
 -- d'équipement), sinon false
 function ns.KeptItem(id)
   id = tonumber(id)
   if not id then return false end
+  if ns.ConfortIsKept and ns.ConfortIsKept(id) then return "garder" end
   if ns.InGearSet and ns:InGearSet(id) then return "ensemble" end
   local quests, Q = (ns.QUEST_ITEMS or {})[id], C_QuestLog
   if quests and Q and Q.IsOnQuest then
@@ -73,6 +74,7 @@ end
 function ns.GoTo(map, x, y, label, open)
   map, x, y = tonumber(map), tonumber(x), tonumber(y)
   if not (map and x and y) then return false end
+  ns.GoLabel = { map = map, x = x, y = y, label = ns.isStr(label) and label ~= "" and label or ns.FrEn("Ton repère", "Your pin") } -- (nom sous la flèche)
   local done = false
   if C_Map and C_Map.SetUserWaypoint and UiMapPoint then
     done = pcall(function()

@@ -73,10 +73,13 @@ ConfortCadres.lua
 LieuxData.lua
 ConfortLieux.lua
 ConfortFarm.lua
+ConfortFleche.lua
+ConfortAides.lua
 ConfortFenetres.lua
 ConfortMinicarte.lua
 ConfortQuetesData.lua
 ConfortQuetesFRData.lua
+ConfortButinQuetesData.lua
 ConfortBrouillardData.lua
 ConfortQuetes.lua
 Preparation.lua

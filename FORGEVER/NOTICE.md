@@ -48,6 +48,9 @@ Copyright (c) 2026 Vincent (CronoBots).
   de quête, livres des bibliothécaires et niveaux conseillés des zones (ConfortExploration.lua) tirés de
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later. Généré par
   tools/gen_confort_quests.py.
+- **Chances de butin des objets de quête (ConfortButinQuetesData.lua)** : tirées de
+  [QuestieDB](https://github.com/Questie/Questie-db) (GPL-3), d'après la base CMaNGOS et les relevés de Wowhead. Généré par
+  tools/gen_quest_drops.py.
 - **Zones pas encore explorées (ConfortBrouillardData.lua)** : découpage des cartes, lu dans les tables du client WoW Forever
   sur [wago.tools](https://wago.tools) ; les images sont celles du jeu, rien n'est copié. Généré par tools/gen_map_overlays.py.
 - **Objets de quête oubliés (ConfortSacsData.lua)** : objets donnés par les monstres et quêtes qui les demandent, tirés de
