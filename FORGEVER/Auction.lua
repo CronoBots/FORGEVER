@@ -1002,30 +1002,41 @@ function ns.AHRound(p)
   if f and not f() then p = math.ceil(p / 100) * 100 end
   return p
 end
+-- Dépôt : part du prix marchand pour 2, 8 ou 24 h, la règle d'origine (Wowhead Classic, « Auction House Economy » ; mêmes
+-- durées sur Forever). Elle sert tant que le jeu n'a pas donné la sienne (ahDepRate). Le jeu rend le dépôt à la vente
+-- (courrier : prix + dépôt - commission, Blizzard_MailFrame) et le garde sinon.
+local DEPOSIT = { 0.05, 0.20, 0.60 }
 function ns:AHDeposit(x, qty, duration)
   local AH = C_AuctionHouse
   local ok, v
   if x.commodity then ok, v = pcall(AH.CalculateCommodityDeposit, x.id, duration, qty) else ok, v = pcall(AH.CalculateItemDeposit, x.loc, duration, qty) end
   v = ok and ns.isNum(v) and v or 0
-  -- Part du prix marchand demandée par le jeu : notée ici, elle sert aux objets que tu n'as pas encore (bénéfices)
+  -- Part du prix marchand demandée par le jeu : notée ici, elle sert aux objets que tu n'as pas encore (bénéfices). Un
+  -- petit dépôt est arrondi : pas assez précis ; un dépôt bien plus gros vient d'un hôtel des ventes neutre (cinq fois le
+  -- tarif) : pas retenu.
   if v > 100 and ns.isNum(x.sell) and x.sell > 0 and ns.isNum(qty) and qty > 0 then
-    ns.db.ahDepRate = ns.db.ahDepRate or {}
-    ns.db.ahDepRate[duration] = v / (x.sell * qty)
+    local rate = v / (x.sell * qty)
+    if rate <= (DEPOSIT[duration] or 0.6) * 3 then
+      ns.db.ahDepRate = ns.db.ahDepRate or {}
+      ns.db.ahDepRate[duration] = rate
+    end
   end
   return v
 end
--- Dépôt d'un objet que tu n'as pas encore, à l'unité, pour la durée que tu choisis d'habitude. Sans dépôt déjà vu : 15,
--- 30 ou 60 % du prix marchand pour 12, 24 ou 48 h, une pièce d'argent au moins par mise en vente (warcraft.wiki.gg,
--- « Auction House »). Le jeu le rend à la vente (courrier : prix + dépôt - commission, Blizzard_MailFrame) et le garde
--- sinon.
-local DEPOSIT = { 0.15, 0.30, 0.60 }
+-- Dépôt d'un objet que tu n'as pas encore, à l'unité, pour la durée que tu choisis d'habitude. À l'hôtel des ventes, le
+-- tarif est demandé au jeu avec un objet de tes sacs (un calcul : rien n'est mis en vente).
+local rateT = -1e9
 function ns:AHDepositFor(id)
   local dur = self.db.ahDuration or 3
+  if not (self.db.ahDepRate and self.db.ahDepRate[dur]) and self:IsAHOpen() and math.abs(GetTime() - rateT) > 30 then
+    rateT = GetTime()
+    for _, x in ipairs(self:AHSellable()) do
+      if x.commodity and (x.sell or 0) > 0 then self:AHDeposit(x, math.ceil(20000 / x.sell), dur) end
+      if self.db.ahDepRate and self.db.ahDepRate[dur] then break end
+    end
+  end
   local rate = self.db.ahDepRate and self.db.ahDepRate[dur] or DEPOSIT[dur] or DEPOSIT[3]
-  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-  local ok, _, _, _, _, _, _, _, stack = pcall(GetInfo, id)
-  stack = ok and ns.isNum(stack) and math.max(1, math.min(20, stack)) or 1
-  return math.max((self:VendorSellPrice(id) or 0) * rate, 100 / stack)
+  return math.max((self:VendorSellPrice(id) or 0) * rate, 1)
 end
 -- Mise en vente, depuis ton clic seulement. Vrai : partie ; « confirm » : le jeu demande un second clic (confirm = true)
 function ns:AHPost(x, qty, duration, price, confirm)

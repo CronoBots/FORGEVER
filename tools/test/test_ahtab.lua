@@ -543,16 +543,24 @@ ns.db.crafts = {
 D.prices[90001], D.prices[90002] = { p = 20000, n = 5 }, { p = 100, n = 50 }
 D.t = (D.t or 0) + 1
 ns.db.ahDuration, ns.db.ahDepRate = 3, nil
+local realDep = C_AuctionHouse.CalculateCommodityDeposit
+C_AuctionHouse.CalculateCommodityDeposit = function() return nil end -- (le jeu ne répond pas)
 local ps = ns:CraftProfits()
-check("dépôt : 60 % du prix marchand pour 48 h", ns:AHDepositFor(90001) == 600)
+check("dépôt sans tarif du jeu : 60 % du prix marchand pour 24 h", ns:AHDepositFor(90001) == 600)
 check("bénéfice : 20000 - 5 % - 600 de dépôt - 200 de composants", ps[1] and ps[1].id == 90001 and math.abs(ps[1].g - 18200) <= 1 and ps[1].p == 200 and ps[1].dep == 600)
 check("rien à l'HV mais le marchand paie plus que les composants : gain sûr, sans dépôt", ps[2] and ps[2].id == 90004 and ps[2].via == "vendor" and ps[2].g == 200 and ps[2].dep == 0)
 ns.db.ahDuration = 1; D.t = D.t + 1
-check("12 h : dépôt plus petit", ns:AHDepositFor(90001) == 150 and math.abs(ns:CraftProfits()[1].g - 18650) <= 1)
+check("2 h : dépôt plus petit", ns:AHDepositFor(90001) == 50 and math.abs(ns:CraftProfits()[1].g - 18750) <= 1)
 ns.db.ahDuration = 3
--- Le taux du jeu est appris quand il annonce un dépôt
-ns:AHDeposit({ commodity = true, id = 6522, sell = 500 }, 100, 3)
-check("le dépôt annoncé par le jeu sert de règle ensuite", math.abs(ns.db.ahDepRate[3] - 300 / 50000) < 1e-9)
+-- Le tarif du jeu est appris tout seul, avec un objet des sacs, sans rien mettre en vente
+local a9 = acts()
+C_AuctionHouse.CalculateCommodityDeposit = function(id, _, q) return ITEMS[id][3] * q * 3 end
+CLOCK = CLOCK + 60; ns:AHDepositFor(90001)
+check("hôtel des ventes neutre (cinq fois le tarif) : pas retenu", ns.db.ahDepRate == nil)
+C_AuctionHouse.CalculateCommodityDeposit = function(id, _, q) return ITEMS[id][3] * q * 0.3 end
+CLOCK = CLOCK + 60
+check("à l'hôtel des ventes : le tarif vient du jeu", math.abs(ns:AHDepositFor(90001) - 300) < 0.01 and math.abs(ns.db.ahDepRate[3] - 0.3) < 1e-6 and acts() == a9)
+C_AuctionHouse.CalculateCommodityDeposit = function() return nil end
 ns.db.ahDepRate = nil
 -- Une seule offre jamais vue : signalé et rangé à la fin
 D.prices[90001] = { p = 20000, n = 1 }; D.t = D.t + 1
@@ -583,6 +591,7 @@ click(P.form.main)
 check("« Acheter les composants » : la liste de courses s'ouvre avec ce qu'il manque, rien d'acheté", S.view == "buy" and S.list and S.list.craft and find("Barre de test") and S.list.items[1].q == 6 and acts() == a1)
 check("composants de la liste : leur prix est trouvé (plus de « pas en vente » à tort)", find("Barre de test").right._text == ns.MoneyShort(100))
 ns.RecipeSpellOfItem, ns.RecipeBySpell = spell, bySpell
+C_AuctionHouse.CalculateCommodityDeposit = realDep
 
 ---------------------------------------------------------------------------
 -- Mes achats
