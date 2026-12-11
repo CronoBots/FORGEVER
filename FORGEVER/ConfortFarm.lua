@@ -1,7 +1,8 @@
 local _, ns = ...
 
 -- Compteur de farm : ce que tu ramasses depuis que tu l'as allumé, en or et en or par heure. Les pièces, les objets au
--- prix de l'hôtel des ventes (sa commission retirée), et le reste (objets gris, objets liés) au prix du marchand.
+-- prix de l'hôtel des ventes (sa commission retirée), et le reste (objets gris, objets liés, armes et armures blanches
+-- ou vertes) au prix du marchand.
 -- Il s'allume et se coupe d'un clic, comme un sort : une macro « /wfo farm » posée sur ta barre d'action, dont l'image
 -- change selon qu'il tourne ou non. Il ne fait que compter : rien n'est ramassé ni vendu à ta place.
 
@@ -36,12 +37,15 @@ end
 ---------------------------------------------------------------------------
 -- Prix d'un objet, vrai si c'est celui de l'hôtel des ventes, vrai s'il s'y vend mais qu'on n'en connaît pas le prix.
 -- Rien tant que le jeu ne connaît pas l'objet.
+-- Armes et armures blanches ou vertes : toujours le marchand (choix de l'utilisateur, 11/12/2026 ; elles restent souvent
+-- invendues à l'hôtel des ventes). Les composants verts (essences, orbes) gardent leur prix à l'hôtel des ventes.
 local function worth(id, link)
   local f = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-  local ok, name, _, q, _, _, _, _, _, _, _, _, _, _, bind = pcall(f or function() end, id)
+  local ok, name, _, q, _, _, _, _, _, _, _, _, class, _, bind = pcall(f or function() end, id)
   if not (ok and name) then return nil end
   local sell = ns:VendorSellPrice(id) or 0
   if q == 0 or (ns.isNum(bind) and bind ~= 0 and bind ~= 2 and bind ~= 3) then return sell, false, false end
+  if ns.isNum(q) and q <= 2 and (class == 2 or class == 4) then return sell, false, false end -- (Enum.ItemClass : arme, armure)
   local ah = ns.AHValue and ns:AHValue(id, link)
   if not ah then return sell, false, true end
   ah = ah * (1 - ns.AHCutRate())
@@ -299,7 +303,7 @@ ev:RegisterEvent("PLAYER_ENTERING_WORLD"); ev:RegisterEvent("PLAYER_REGEN_ENABLE
 
 ns.ConfortDefine("butin", "Farm", {
   { key = "farm", kind = "action", button = "Démarrer", label = "Compteur de farm",
-    desc = "L'or que te rapporte ton butin, et combien par heure : pièces, prix de l'hôtel des ventes, prix du marchand.",
+    desc = "L'or que te rapporte ton butin, et combien par heure. L'équipement gris, blanc ou vert compte au prix du marchand, le reste au prix de l'hôtel des ventes.",
     run = function(b) ns:FarmToggle(); if b and b.SetLabel then b:SetLabel(ns.ConfortRow("farm").button) end end,
     more = { { key = "farmBar", kind = "action", button = "Sur ma barre d'action", run = function() ns:FarmButton() end } } },
 }, 45)

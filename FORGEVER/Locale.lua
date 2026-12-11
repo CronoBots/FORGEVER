@@ -1371,7 +1371,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["L'onglet « FORGEVER » sous la fenêtre de l'hôtel des ventes du jeu (mise à jour des prix). La page Hôtel des ventes de l'addon reste disponible"] = "The \"FORGEVER\" tab under the game's auction house window (price updates). The addon's Auction house page stays available",
   ["L'onglet « FORGEVER » sous la fenêtre du jeu : vendre, acheter, bonnes affaires, tes enchères"] = "The \"FORGEVER\" tab under the game's window: sell, buy, good deals, your auctions",
   ["L'onglet « FORGEVER » sous la fenêtre du jeu, pour mettre tes prix à jour"] = "The « FORGEVER » tab under the game window, to update your prices",
-  ["L'or que te rapporte ton butin, et combien par heure : pièces, prix de l'hôtel des ventes, prix du marchand"] = "The gold your loot is worth, and how much per hour: coins, auction house prices, vendor prices",
+  ["L'or que te rapporte ton butin, et combien par heure. L'équipement gris, blanc ou vert compte au prix du marchand, le reste au prix de l'hôtel des ventes"] = "The gold your loot is worth, and how much per hour. Gray, white and green gear counts at its vendor price, everything else at its auction house price",
   ["L'or ramassé"] = "Looted gold",
   ["L'épreuve des crânes, Axtroz"] = "The Test of Skulls, Axtroz",
   ["L'épreuve des crânes, Chronalis"] = "The Test of Skulls, Chronalis",

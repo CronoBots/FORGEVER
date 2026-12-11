@@ -11,11 +11,13 @@ GetMoney = function() return PURSE end
 GetRealZoneText = function() return ZONE end
 -- numéro → nom, qualité, prix du marchand, lien (0 : libre, 1 : lié quand ramassé)
 local ITEMS = { [12811] = { "Orbe de piété", 2, 0, 0 }, [7909] = { "Aigue-marine", 1, 900, 0 }, [4583] = { "Fourrure sale", 0, 2500, 0 },
-  [16670] = { "Bottes liées", 3, 8000, 1 }, [777] = { "Objet pas encore connu", 1, 100, 0, true } }
+  [16670] = { "Bottes liées", 3, 8000, 1 }, [777] = { "Objet pas encore connu", 1, 100, 0, true },
+  [10375] = { "Protège-bras imprégnés en plaques", 2, 6000, 2, nil, 4 }, [15222] = { "Épée verte", 2, 7000, 2, nil, 2 },
+  [2763] = { "Dague blanche", 1, 400, 0, nil, 2 }, [12939] = { "Lame rare", 3, 9000, 2, nil, 2 } }
 C_Item.GetItemInfo = function(id)
   id = tonumber(id) or tonumber(tostring(id):match("item:(%d+)")); local x = ITEMS[id]
   if not x or x[5] then return nil end
-  return x[1], nil, x[2], 1, 1, "", "", 20, "", 1, x[3], 7, 0, x[4]
+  return x[1], nil, x[2], 1, 1, "", "", 20, "", 1, x[3], x[6] or 7, 0, x[4]
 end
 GetItemInfo = C_Item.GetItemInfo
 -- Macros du compte
@@ -68,6 +70,19 @@ check("marchand plus cher que l'hôtel des ventes : le marchand", F.count(f).ven
 AH[7909] = nil; for k in pairs(F.known) do F.known[k] = nil end
 check("jamais vu à l'hôtel des ventes : marchand, et c'est dit", F.count(f).unknown == 1 and F.count(f).vendor == 2500 + 8000 + 900)
 AH[7909] = 5000; for k in pairs(F.known) do F.known[k] = nil end
+
+-- Équipement blanc ou vert : le marchand, même s'il est plus cher à l'hôtel des ventes ; le bleu et les composants verts
+-- gardent leur prix à l'hôtel des ventes
+do
+  AH[10375], AH[2763], AH[12939] = 19998, 3000, 400000
+  local items = {}
+  for _, id in ipairs({ 10375, 15222, 2763 }) do items[id] = { id = id, link = "item:" .. id, n = 1 } end
+  local g = F.count({ coin = 0, items = items })
+  check("armes et armures blanches ou vertes : prix du marchand", g.vendor == 6000 + 7000 + 400 and g.ah == 0, g.vendor .. " / " .. g.ah)
+  check("… et pas signalées sans prix", g.unknown == 0, g.unknown)
+  g = F.count({ coin = 0, items = { { id = 12939, link = "item:12939", n = 1 }, { id = 12811, link = "item:12811", n = 1 } } })
+  check("arme bleue et orbe verte : prix de l'hôtel des ventes", g.vendor == 0 and g.ah == 400000 * 0.95 + 60000 * 0.95, g.ah)
+end
 
 -- Pièces : le message et la bourse, dans les deux ordres ; une vente ne compte pas
 FireEvent("CHAT_MSG_MONEY", "Vous ramassez 3 pièces d'argent"); PURSE = PURSE + 300; FireEvent("PLAYER_MONEY")
