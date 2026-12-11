@@ -2,6 +2,34 @@
 
 Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (CHANGELOG.en.md). Sur CurseForge, chaque version affiche les notes anglaises d'abord, puis les françaises, comme la page du projet.
 
+## 3.9.10
+### Nouveautés
+- **Une flèche vers ta quête.** Elle te montre la direction, la distance et le temps qu'il reste, et passe par les vols et les bateaux quand c'est plus rapide. <!-- jeu: Une flèche vers ta quête | Direction, distance et temps, vols et bateaux compris. | INV_Misc_Map_01 -->
+- **Fenêtre du donjon refaite.** Un portrait par boss, coché une fois vaincu, ton temps, ton or, et ce qui peut encore tomber pour toi et pour ton groupe. Les boss rares ont leur étoile. <!-- jeu: Fenêtre du donjon refaite | Les boss en portraits, ton temps, ton or et le butin pour toi et ton groupe. | INV_Misc_Key_10 -->
+- **Classement JcJ de la guilde.** Un podium, la course au rang 14 et des trophées remis en jeu chaque semaine. <!-- jeu: Classement JcJ de la guilde | Un podium, la course au rang 14 et des trophées chaque semaine. | INV_BannerPVP_01 -->
+- **Compteur de farm.** Un bouton sur ta barre d'action l'allume et le coupe : tu vois l'or gagné et l'or par heure. <!-- jeu: Compteur de farm | Ton or gagné et ton or par heure, d'un bouton sur ta barre d'action. | INV_Misc_Coin_02 -->
+- **Nourrir ton familier.** Quand il a faim, une petite carte te propose un plat de tes sacs. Un clic et il mange. <!-- jeu: Nourrir ton familier | Il a faim ? Une petite carte, un clic, et il mange. | Ability_Hunter_BeastTraining -->
+- **Les nouveaux raids.** Les boss et le butin du Sommet d'Hyjal et des Profondeurs des Saisons, avec ce qui t'améliore. <!-- jeu: Les nouveaux raids | Sommet d'Hyjal et Profondeurs des Saisons : leurs boss et leur butin. | INV_Misc_Head_Dragon_01 -->
+- **Page JcJ refaite.** Ton rang, ce que chaque rang débloque, tes meilleures pièces JcJ et le champ de bataille de l'appel aux armes.
+- **Objets de quête.** L'infobulle d'un monstre dit ce qu'il te donne pour tes quêtes, et avec quelle chance. Sur place, un bouton te propose l'objet à utiliser.
+- **Marquer un objet.** À vendre ou à garder : c'est toi qui choisis, l'addon s'en souvient.
+
+### Améliorations
+- **Prochain arrêt en vol.** Le prochain maître de vol où tu peux descendre, dans combien de temps, et le bouton juste à côté. Les temps de vol sont aussi plus justes.
+- **Infobulles plus courtes.** Elles ne répètent plus ce que le jeu écrit déjà.
+- **Boss déjà tombés.** Si tu rejoins un donjon en route, ton groupe te dit quels boss sont vaincus.
+- **Meilleur équipement.** Les listes des guides ont été relues après l'ouverture des raids.
+- **Menu de la guilde.** Sorties, disponibilités et accès sont réunis sous « Raids ».
+- **Petites fenêtres.** Vol, bateau, donjon et farm ont maintenant l'allure des infobulles du jeu.
+- **Hôtel des ventes.** La lecture des prix ne fait plus ralentir le jeu.
+
+### Corrections
+- **Armes à deux mains.** Les gains annoncés à un membre du groupe qui en porte une étaient trop élevés.
+- **Transmogrification.** Deux versions d'une même pièce ne comptent plus deux fois.
+- **Hôtels des ventes neutres.** Leur commission de 15 % est comptée, et leurs prix ne se mélangent plus aux tiens.
+- **Prix de la guilde.** Leur réception reprend après une déconnexion.
+- **Transmutations.** Le temps de recharge ne s'affiche plus que si tu sais faire l'arcanite.
+
 ## 3.9.9
 ### Nouveautés
 - **Tout acheter.** Dans « Bonnes affaires », un bouton prend à la suite tout ce qui est moins cher que chez le marchand, jamais au-dessus. Reclique pour chaque achat : c'est le jeu qui le demande. <!-- jeu: Tout acheter | Un seul bouton pour tout ce qui est moins cher que chez le marchand. | INV_Misc_Coin_02 -->

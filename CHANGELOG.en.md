@@ -2,6 +2,34 @@
 
 Since 3.9.5, every version has the same notes in English and in French (CHANGELOG.md). On CurseForge, each version shows the English notes first, then the French ones, like the project page.
 
+## 3.9.10
+### New
+- **An arrow to your quest.** It shows the direction, the distance and the time left, and goes through flights and boats when that is faster. <!-- game: An arrow to your quest | Direction, distance and time, flights and boats included. | INV_Misc_Map_01 -->
+- **New dungeon window.** One portrait per boss, ticked once defeated, your time, your gold, and what can still drop for you and your group. Rare bosses have their star. <!-- game: New dungeon window | Boss portraits, your time, your gold and the loot for you and your group. | INV_Misc_Key_10 -->
+- **Guild PvP ranking.** A podium, the race to rank 14 and trophies up for grabs again every week. <!-- game: Guild PvP ranking | A podium, the race to rank 14 and weekly trophies. | INV_BannerPVP_01 -->
+- **Farm counter.** A button on your action bar turns it on and off: see the gold you earned and your gold per hour. <!-- game: Farm counter | Your gold and your gold per hour, from a button on your action bar. | INV_Misc_Coin_02 -->
+- **Feed your pet.** When it gets hungry, a small card offers a meal from your bags. One click and it eats. <!-- game: Feed your pet | Hungry? A small card, one click, and it eats. | Ability_Hunter_BeastTraining -->
+- **The new raids.** The bosses and loot of Hyjal Summit and the Barrow Deeps, with your upgrades. <!-- game: The new raids | Hyjal Summit and the Barrow Deeps: their bosses and their loot. | INV_Misc_Head_Dragon_01 -->
+- **New PvP page.** Your rank, what each rank unlocks, your best PvP pieces and the call to arms battleground.
+- **Quest items.** A monster's tooltip tells you what it drops for your quests, and how often. On site, a button offers you the item to use.
+- **Mark an item.** To sell or to keep: you decide, the addon remembers.
+
+### Improvements
+- **Next stop in flight.** The next flight master where you can get off, how long until you are there, and the button right next to it. Flight times are also more accurate.
+- **Shorter tooltips.** They no longer repeat what the game already says.
+- **Bosses already down.** If you join a dungeon on the way, your group tells you which bosses are defeated.
+- **Best gear.** The guides' lists were read again after the raids opened.
+- **Guild menu.** Events, availability and attunements are now together under "Raids".
+- **Small windows.** Flight, boat, dungeon and farm now look like the game's own tooltips.
+- **Auction house.** Reading the prices no longer slows the game down.
+
+### Fixes
+- **Two-handed weapons.** The upgrades announced to a group member wearing one were too high.
+- **Transmogrification.** Two versions of the same piece no longer count twice.
+- **Neutral auction houses.** Their 15% cut is counted, and their prices no longer mix with yours.
+- **Guild prices.** They start coming in again after a disconnection.
+- **Transmutes.** The cooldown only shows if you know how to make arcanite.
+
 ## 3.9.9
 ### New
 - **Buy all.** In "Good deals", one button takes everything cheaper than the vendor price, one after the other, never above it. Click again for each purchase: the game asks for it. <!-- game: Buy all | One single button for everything cheaper than the vendor price. | INV_Misc_Coin_02 -->

@@ -8,7 +8,8 @@ VERSION = "3.9.5"
 C_AddOns.GetAddOnMetadata = function(_, k) if k == "Version" then return VERSION end end
 
 -- Une connexion : sauvegarde donnée, addon chargé à neuf, minuteries jouées
--- L'addon garde les quatre dernières versions : une plus ancienne, sans points forts, est ajoutée ici pour les essais
+-- L'addon garde les quatre dernières versions : la 3.9.5, et une plus ancienne sans points forts, sont ajoutées ici pour les essais
+local V395 = dofile("tools/test/notes_395.lua")
 local OLD = { v = "3.9.4", fr = { { g = 1, t = "Après cette mise à jour, quitte et relance complètement le jeu", d = "La liste des fichiers a changé." },
   { g = 2, t = "Un seul addon", d = "Tout est réuni en un seul dossier." }, { g = 4, t = "Infobulle des PNJ", d = "Plus d'erreurs en combat." } },
   en = { { g = 1, t = "After this update, fully exit and restart the game", d = "The file list changed." },
@@ -20,9 +21,9 @@ local function login(db)
   if WFOWelcomeFrame then WFOWelcomeFrame:Hide() end
   ns = LoadAddon("FORGEVER")
   do
-    local has
-    for _, n in ipairs(ns.UPDATE_NOTES) do has = has or n.v == OLD.v end
-    if not has then ns.UPDATE_NOTES[#ns.UPDATE_NOTES + 1] = OLD end
+    local has = {}
+    for _, n in ipairs(ns.UPDATE_NOTES) do has[n.v] = true end
+    for _, n in ipairs({ V395, OLD }) do if not has[n.v] then ns.UPDATE_NOTES[#ns.UPDATE_NOTES + 1] = n end end
   end
   FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
   return ns
@@ -185,6 +186,21 @@ for _, from in ipairs({ "3.9.8", "3.9.7" }) do
   check(from .. " → 3.9.9 : « quitte et relance » seulement si la 3.9.8 a été sautée", #d.important == (from == "3.9.8" and 0 or 1))
   WFOUpdateNotesFrame:Hide()
 end
+
+-- 3.9.10 : elle vient après la 3.9.9 (dix, pas un), ses six points forts d'abord, rien à relancer
+VERSION = "3.9.10"
+ns = login({ usageMode = "all", notesSeen = "3.9.9" })
+do
+  local d, t = WFOUpdateNotesFrame.data, {}
+  for _, c in ipairs(d.cards) do t[#t + 1] = c.c or c.t end
+  t = table.concat(t, " | ")
+  check("3.9.9 → 3.9.10 : six points forts, ceux de la 3.9.10", shown() and #d.cards == 6 and t:find("Une flèche vers ta quête", 1, true) == 1
+    and t:find("Les nouveaux raids", 1, true) and not t:find("Tout acheter", 1, true))
+  check("3.9.9 → 3.9.10 : rien à relancer", #d.important == 0)
+  WFOUpdateNotesFrame:Hide()
+end
+ns = login({ usageMode = "all", notesSeen = "3.9.10" })
+check("3.9.10 déjà vue : rien ne s'ouvre", not shown())
 
 -- Les notes de la version du .toc sont dans l'addon (elles sont générées depuis les journaux : notes.py lua --check)
 local toc = io.open("FORGEVER/FORGEVER.toc"):read("a")
