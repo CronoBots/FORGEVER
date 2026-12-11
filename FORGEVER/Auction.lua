@@ -969,5 +969,9 @@ end
 function ns:AttachAHButton()
   if ns.PersoLoaded and not ns.PersoLoaded() then return end
   -- Onglet « FORGEVER » dans la fenêtre de l'hôtel des ventes (voir AHTab.lua)
-  if self.AttachAHTab then pcall(self.AttachAHTab, self) end
+  -- (une erreur ici laissait la fenêtre sans onglet et sans trace : elle est notée)
+  if self.AttachAHTab then
+    local ok, err = pcall(self.AttachAHTab, self)
+    if not ok and self.LogError then pcall(self.LogError, self, err) end
+  end
 end

@@ -281,7 +281,8 @@ function ns:_InstanceContent(zid)
     table.sort(list, function(a, b)
       if a.wear ~= b.wear then return a.wear end
       if a.gain ~= b.gain then return a.gain > b.gain end
-      return a.d.ilvl > b.d.ilvl
+      if a.d.ilvl ~= b.d.ilvl then return a.d.ilvl > b.d.ilvl end
+      return a.d.id < b.d.id
     end)
     return list
   end
@@ -299,7 +300,8 @@ function ns:_InstanceContent(zid)
   table.sort(groups, function(a, b)
     local ta, tb = ns.NpcName(a.npc) == nil, ns.NpcName(b.npc) == nil
     if ta ~= tb then return tb end
-    return #a.items > #b.items
+    if #a.items ~= #b.items then return #a.items > #b.items end
+    return a.npc < b.npc -- (à égalité, toujours le même ordre)
   end)
   local quests = {}
   for qid, ids in pairs(z.quests) do
@@ -308,7 +310,7 @@ function ns:_InstanceContent(zid)
     local done = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted and select(2, pcall(C_QuestLog.IsQuestFlaggedCompleted, qid))
     quests[#quests + 1] = { kind = "quest", qid = qid, name = title or ("Quête n° " .. qid), done = done == true, items = entries(ids) }
   end
-  table.sort(quests, function(a, b) return a.name < b.name end)
+  table.sort(quests, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.qid < b.qid end)
   for _, q in ipairs(quests) do groups[#groups + 1] = q end
   return groups
 end

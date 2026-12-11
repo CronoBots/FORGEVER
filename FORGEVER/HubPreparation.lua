@@ -173,6 +173,8 @@ function ns._DrawInstQuests(v, zid, keep)
     for i, e in ipairs(list) do if e.x and e.x == sel then hub.bossOff = i - 4 end end
   end
   hub.bossOff = math.max(0, math.min(hub.bossOff or 0, maxOff))
+  v.maxOff.bossOff = maxOff
+  v.redraw = function() ns._DrawInstQuests(v, zid, keep) end
   local y, n, shown, before = 0, 0, 0, 0
   for i = 1, hub.bossOff do if list[i].x then before = before + 1 end end
   for i = hub.bossOff + 1, #list do

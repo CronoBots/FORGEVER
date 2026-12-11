@@ -1234,7 +1234,11 @@ local function resolveNextPortrait()
         end
         if hub and hub.page == "instances" and hub:IsShown() and not hub._portraitRedraw then
           hub._portraitRedraw = true
-          C_Timer.After(0.3, function() hub._portraitRedraw = false; if hub.page == "instances" and hub:IsShown() then ns:ShowHub("instances") end end)
+          C_Timer.After(0.3, function()
+            hub._portraitRedraw = false
+            local v = hub.instView
+            if hub.page == "instances" and hub:IsShown() and v and v:IsShown() and v.redraw then v.redraw() end
+          end)
         end
       elseif b.t > 2.5 then
         -- Réponse trop longue (latence, chargement) : nouvel essai à la prochaine connexion
@@ -1285,9 +1289,23 @@ local function moreHint(v, key, x, w, shown, total, first)
 end
 -- Tout ce que les vues de la fiche se partagent, caché avant de dessiner l'une d'elles
 local function clearInst(v)
+  v.maxOff, v.redraw = {}, false
   for _, h in pairs(HINTS[v] or {}) do h:Hide() end
   for _, k in ipairs({ "cards", "bossRows", "loot", "questRows" }) do for _, x in ipairs(v[k]) do x:Hide() end end
   for _, k in ipairs({ "qinfo", "empty", "bossHead", "go", "rewardHead" }) do if v[k] then v[k]:Hide() end end
+end
+
+-- Case ou ligne arrivée sous la souris après un cran de molette : son survol et son infobulle remplacent les anciens
+local function hoverInst(v)
+  for _, k in ipairs({ "loot", "bossRows", "questRows", "cards" }) do
+    for _, c in ipairs(v[k]) do
+      if c:IsShown() and c.IsMouseOver and c:IsMouseOver() then
+        local f = c:GetScript("OnEnter")
+        if f then f(c) end
+        return
+      end
+    end
+  end
 end
 
 local function buildInstView(f)
@@ -1296,14 +1314,25 @@ local function buildInstView(f)
   v:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", 0, 0)
   v:EnableMouseWheel(true)
   v.cards, v.bossRows, v.loot = {}, {}, {}
+  -- maxOff : jusqu'où chaque colonne défile ; redraw : redessine la vue affichée avec ce qui est déjà calculé
+  -- (un cran de molette ne refait ni le titre, ni les boutons, ni les calculs de la page)
+  v.maxOff, v.redraw = {}, false
   v:SetScript("OnMouseWheel", function(self, delta)
-    local x = GetCursorPosition and GetCursorPosition() or 0
-    local sc = self:GetEffectiveScale() or 1
-    local left = self:GetLeft() or 0
     local key = "instOff"
-    if hub.instSel then key = (x / sc - left) < self.leftW and "bossOff" or "lootOff" end
-    hub[key] = math.max(0, (hub[key] or 0) - delta)
-    ns:ShowHub("instances")
+    if hub.instSel then
+      local x = GetCursorPosition and GetCursorPosition() or 0
+      local sc = self:GetEffectiveScale() or 1
+      local other
+      if (x / sc - (self:GetLeft() or 0)) < self.leftW then key, other = "bossOff", "lootOff" else key, other = "lootOff", "bossOff" end
+      -- Colonne entière à l'écran : la molette sert à l'autre
+      if (self.maxOff[key] or 0) == 0 then key = other end
+    end
+    local old = hub[key] or 0
+    local new = math.max(0, math.min(self.maxOff[key] or 0, old - delta))
+    if new == old then return end
+    hub[key] = new
+    if self.redraw then self.redraw() else ns:ShowHub("instances") end
+    hoverInst(self)
   end)
   -- Bandeau de la fiche : illustration, portrait, nom du boss
   v.banner = CreateFrame("Frame", nil, v)
@@ -1453,6 +1482,8 @@ local function drawInstCards(v, list)
   local perPage = math.max(1, math.floor((H + gap) / (ch + gap))) * COLS
   local maxOff = math.max(0, math.ceil((#list - perPage) / COLS))
   hub.instOff = math.min(hub.instOff or 0, maxOff)
+  v.maxOff.instOff = maxOff
+  v.redraw = function() drawInstCards(v, list) end
   local first = (hub.instOff or 0) * COLS + 1
   local lvl = UnitLevel("player") or 60
   local n = 0
@@ -1492,8 +1523,10 @@ local function drawInstCards(v, list)
 end
 
 -- Vue « boss » : liste des boss à gauche, bandeau et butin en deux colonnes à droite
-local function drawInstBosses(v, zid, bosses, keep)
-  clearInst(v)
+-- (again : même vue, une colonne a défilé ; rien n'est caché avant, l'affichage ne clignote pas)
+local function drawInstBosses(v, zid, bosses, keep, again)
+  if not again then clearInst(v) end
+  v.redraw = function() drawInstBosses(v, zid, bosses, keep, true) end
   local W = v:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W end
   local H = v:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 440 end
   H = H - 20 -- place pour l'indication de défilement
@@ -1506,7 +1539,8 @@ local function drawInstBosses(v, zid, bosses, keep)
   sel = sel or bosses[1]
   local rh = 54
   local perPage = math.max(1, math.floor((H - 26) / (rh + 4)))
-  hub.bossOff = math.min(hub.bossOff or 0, math.max(0, #bosses - perPage))
+  v.maxOff.bossOff = math.max(0, #bosses - perPage)
+  hub.bossOff = math.min(hub.bossOff or 0, v.maxOff.bossOff)
   local n = 0
   for i = (hub.bossOff or 0) + 1, math.min(#bosses, (hub.bossOff or 0) + perPage) do
     local g = bosses[i]
@@ -1528,6 +1562,7 @@ local function drawInstBosses(v, zid, bosses, keep)
     pcall(r.bar.SetColorTexture, r.bar, rgb(accent())); r.bar:SetShown(r.sel)
     r:Show()
   end
+  for i = n + 1, #v.bossRows do v.bossRows[i]:Hide() end
   moreHint(v, "left", 0, LW, n, #bosses, (hub.bossOff or 0) + 1)
   -- Bandeau
   local b = v.banner
@@ -1543,7 +1578,8 @@ local function drawInstBosses(v, zid, bosses, keep)
     if ga ~= gc then return ga end
     if ga and a.gain ~= c.gain then return a.gain > c.gain end
     if (a.wear and true or false) ~= (c.wear and true or false) then return a.wear and true or false end
-    return (a.d.ilvl or 0) > (c.d.ilvl or 0)
+    if (a.d.ilvl or 0) ~= (c.d.ilvl or 0) then return (a.d.ilvl or 0) > (c.d.ilvl or 0) end
+    return a.d.id < c.d.id -- (à égalité, toujours le même ordre : sinon les objets changent de place à chaque cran)
   end)
   local top = items[1] or sel.items[1]
   setBossPortrait(b.portrait, sel.npc, top and itemIcon(top.d.id) or nil)
@@ -1559,7 +1595,8 @@ local function drawInstBosses(v, zid, bosses, keep)
   local cw = math.floor((W - RX - gap) / 2)
   local rowsVis = math.max(1, math.floor((H - 94 + gap) / (chh + gap)))
   local perPage = rowsVis * 2
-  hub.lootOff = math.min(hub.lootOff or 0, math.max(0, math.ceil((#items - perPage) / 2)))
+  v.maxOff.lootOff = math.max(0, math.ceil((#items - perPage) / 2))
+  hub.lootOff = math.min(hub.lootOff or 0, v.maxOff.lootOff)
   local first = (hub.lootOff or 0) * 2 + 1
   n = 0
   for i = first, math.min(#items, first + perPage - 1) do
@@ -1570,6 +1607,7 @@ local function drawInstBosses(v, zid, bosses, keep)
     c:ClearAllPoints(); c:SetSize(cw, chh); c:SetPoint("TOPLEFT", v, "TOPLEFT", RX + col * (cw + gap), -94 - row * (chh + gap))
     fillLoot(c, x)
   end
+  for i = n + 1, #v.loot do v.loot[i]:Hide() end
   moreHint(v, "right", RX, W - RX, n, #items, first)
   if #items == 0 then v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -100); v.empty:SetText(hub.instMine and "Rien chez ce boss n'améliore ta spé." or "Aucun objet connu."); v.empty:Show() end
   v:Show()
@@ -1626,7 +1664,9 @@ PAGE_FUNCS.instances = function()
       table.sort(all, function(a, b)
         if a.wear ~= b.wear then return a.wear end
         if a.gain ~= b.gain then return a.gain > b.gain end
-        return a.d.ilvl > b.d.ilvl
+        if a.d.ilvl ~= b.d.ilvl then return a.d.ilvl > b.d.ilvl end
+        if a.d.id ~= b.d.id then return a.d.id < b.d.id end
+        return a.from < b.from
       end)
       for i, x in ipairs(all) do
         if i > 200 then break end

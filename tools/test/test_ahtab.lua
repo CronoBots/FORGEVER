@@ -347,5 +347,42 @@ AuctionHouseFrame._shown = true
 ns:SetConfort("ahOpen", true); FireEvent("AUCTION_HOUSE_SHOW"); RunTimers()
 check("« Ouvrir directement cet onglet » : le panneau s'ouvre, dernière vue gardée", P:IsShown() and S.view == "sell")
 check("aucune action réservée au clic n'est partie seule pendant tout ça", acts() == n0 + 1 + 2 + 1)
+
+-- Place de l'onglet (capture du 11/12/2026) : trois onglets du jeu posés sur la fenêtre, quatre d'un autre addon rangés
+-- dans un cadre à part. Le nôtre doit être à droite du dernier, jamais dessous, et accroché à la fenêtre seule.
+local function at(kind, l, r, top, h, kids)
+  local f = MockFrame.new(); f._shown = true
+  f.GetLeft, f.GetRight, f.GetTop, f.GetHeight = function() return l end, function() return r end, function() return top end, function() return h end
+  f.GetBottom = function() return top - h end
+  f.IsObjectType = function(_, k) return k == kind end
+  f.IsForbidden = function() return false end
+  f.GetChildren = function() return table.unpack(kids or {}) end
+  return f
+end
+local ah, pts = AuctionHouseFrame, nil
+ah.GetBottom, ah.GetLeft, ah.GetFrameLevel = function() return 300 end, function() return 40 end, function() return 5 end
+local function setup(...) local l = { ... }; ah.GetChildren = function() return table.unpack(l) end end
+tab.SetPoint = function(_, ...) pts = { ... } end
+tab.SetFrameLevel = function(s, n) s._lvl = n end
+local function shown() pts = nil; for _, fn in ipairs(ah._hooks.OnShow) do fn(ah) end RunTimers(); return pts end
+local game = { at("Button", 60, 160, 304, 32), at("Button", 163, 250, 304, 32), at("Button", 253, 340, 304, 32) }
+local x = at("Button", 780, 804, 850, 24) -- la croix de la fenêtre, en haut
+setup(game[1], game[2], game[3], x)
+local p = shown()
+check("onglet : à droite de ceux du jeu, à la même hauteur", p and p[2] == ah and p[1] == "TOPLEFT" and p[3] == "BOTTOMLEFT" and p[4] == 340 - 40 + 3 and p[5] == 4)
+local box = at("Frame", 340, 350, 304, 10, { at("Button", 343, 430, 304, 32), at("Button", 433, 520, 304, 32), at("Button", 523, 640, 304, 32), at("Button", 643, 760, 304, 32) })
+setup(game[1], game[2], game[3], x, box)
+p = shown()
+check("onglets rangés dans un cadre à part : le nôtre se met après le dernier, pas dessous", p and p[2] == ah and p[4] == 760 - 40 + 3 and p[5] == 4)
+check("onglet au-dessus des autres (il ne peut pas être caché)", tab._lvl == 35)
+local locked = at("Button", 900, 990, 304, 32); locked.IsForbidden = function() return true end; locked.GetRight = function() error("interdit") end
+local gone = at("Button", 900, 990, 304, 32); gone._shown = false
+local inside = at("Button", 700, 790, 320, 22) -- bouton du bas, à l'intérieur de la fenêtre
+setup(game[1], game[2], game[3], locked, gone, inside)
+p = shown()
+check("cadre réservé au jeu, bouton caché ou dans la fenêtre : ignorés", p and p[4] == 303)
+setup()
+p = shown()
+check("aucun onglet trouvé : sous le coin gauche de la fenêtre", p and p[2] == ah and p[4] == 20)
 print(fails == 0 and "=== ONGLET HV OK ===" or ("=== " .. fails .. " ÉCHECS ==="))
 if fails > 0 then os.exit(1) end

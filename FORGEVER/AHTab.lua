@@ -1309,38 +1309,47 @@ function ns:AttachAHTab()
   local parent = AuctionHouseFrame or AuctionFrame
   if not parent then return end
   if tab then return autoOpen() end
-  -- Onglet à droite du dernier onglet existant (Blizzard, puis ceux d'autres addons)
-  local last
-  if type(parent.Tabs) == "table" and #parent.Tabs > 0 then last = parent.Tabs[#parent.Tabs] end
-  if AuctionFrame and parent == AuctionFrame then last = _G["AuctionFrameTab" .. (AuctionFrame.numTabs or 3)] end
+  -- Le modèle d'onglet du jeu s'inscrit tout seul dans la liste « Tabs » de son parent : posé dans un cadre à nous, notre
+  -- onglet n'entre pas dans la liste de Blizzard (et aucun autre addon ne s'accroche au nôtre)
+  local holder = CreateFrame("Frame", nil, parent)
+  holder:SetSize(1, 1); holder:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", 0, 0)
+  holder.tabPadding, holder.minTabWidth = 20, 70 -- (largeurs des onglets de l'hôtel des ventes)
   -- Modèle d'onglet générique (jamais celui des onglets de l'HV, qui piloterait l'affichage de Blizzard)
   local t
   for _, tpl in ipairs({ "PanelTabButtonTemplate", "CharacterFrameTabButtonTemplate" }) do
-    local okT, f = pcall(CreateFrame, "Button", t and nil or "WFOAuctionTab", parent, tpl)
+    local okT, f = pcall(CreateFrame, "Button", "WFOAuctionTab", holder, tpl)
     if okT and f then t = f; break end
   end
-  if not t then t = ns.TrFS(CreateFrame("Button", "WFOAuctionTab", parent, "UIPanelButtonTemplate")); t:SetSize(110, 24) end
+  if not t then t = ns.TrFS(CreateFrame("Button", "WFOAuctionTab", holder, "UIPanelButtonTemplate")); t:SetSize(110, 24) end
   t:SetText("FORGEVER")
-  if t.GetFontString and t:GetFontString() and PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, t, 0) end
-  -- Plusieurs addons ajoutent des onglets (Auctionator…), parfois après nous : la place est recalculée à chaque
-  -- ouverture de l'HV, juste à droite de l'onglet le plus à droite sous la fenêtre (quel que soit son nom)
+  if t.GetFontString and t:GetFontString() and PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, t, 20, nil, 70) end
+  -- D'autres onglets peuvent s'ajouter sous la fenêtre, parfois après le nôtre et parfois rangés dans un cadre à part :
+  -- la place est recalculée à chaque ouverture, à droite du dernier bouton accroché sous le bord bas, où qu'il soit
+  -- rangé. (Capture du 11/12/2026 : seuls les boutons posés sur la fenêtre étaient vus, notre onglet se retrouvait
+  -- exactement sous un autre.) L'onglet est accroché à la fenêtre seule : jamais en cercle avec un autre bouton.
   local function place()
-    local pb = parent:GetBottom()
-    local rightmost, rx = last, last and last:GetRight() or 0
-    local okC, kids = pcall(function() return { parent:GetChildren() } end)
-    for _, child in ipairs(okC and kids or {}) do
-      if type(child) == "table" and child ~= t and child.IsObjectType and child:IsObjectType("Button") and child:IsShown() then
-        local r, top, h = child:GetRight(), child:GetTop(), child:GetHeight()
-        -- Onglet : bouton accroché sous le bord bas de la fenêtre
-        if r and top and pb and h and top <= pb + 12 and top >= pb - 40 and h >= 16 and h <= 48 and r > rx then rightmost, rx = child, r end
+    local pb, pl = parent:GetBottom(), parent:GetLeft()
+    local right, up
+    local function look(f, depth)
+      local ok, kids = pcall(function() return { f:GetChildren() } end)
+      for _, c in ipairs(ok and kids or {}) do
+        -- (cadre réservé au jeu : on ne le lit pas)
+        if type(c) == "table" and c ~= holder and c ~= panel and not (c.IsForbidden and c:IsForbidden()) and c:IsShown() then
+          local r, top, h = c:GetRight(), c:GetTop(), c:GetHeight()
+          if c:IsObjectType("Button") and ns.isNum(r) and ns.isNum(top) and ns.isNum(h) and h >= 16 and h <= 48
+            and top <= pb + 12 and top >= pb - 40 and top - h < pb - 8 and (not right or r > right) then right, up = r, top end
+          if depth > 1 then look(c, depth - 1) end
+        end
       end
     end
+    if ns.isNum(pb) and ns.isNum(pl) then look(parent, 3) end
     t:ClearAllPoints()
-    if rightmost then t:SetPoint("TOPLEFT", rightmost, "TOPRIGHT", 2, 0) else t:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", 20, 2) end
+    t:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", right and right - pl + 3 or 20, right and up - pb or 2)
+    -- (au-dessus des autres onglets : il ne peut plus être caché par l'un d'eux)
+    t:SetFrameLevel((parent:GetFrameLevel() or 1) + 30)
   end
-  place()
-  parent:HookScript("OnShow", function() place(); C_Timer.After(0.5, place); C_Timer.After(2, place) end)
-  C_Timer.After(0.5, place); C_Timer.After(2, place)
+  local function again() place(); C_Timer.After(0.5, place); C_Timer.After(2, place) end
+  parent:HookScript("OnShow", again); again()
   t:SetScript("OnClick", function() showPanel(not panel:IsShown()) end)
   tab, panel = t, build(parent)
   listen()
