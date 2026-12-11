@@ -2854,6 +2854,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Utilisation, alertes, icône"] = "Usage, alerts, icon",
   ["Utiliser"] = "Use",
   ["Vaincu"] = "Defeated",
+  ["Vaincu avant ton arrivée"] = "Defeated before you arrived",
   ["Valeur"] = "Value",
   ["Valeur de blocage"] = "Block Value",
   ["Valeur du désenchantement"] = "Disenchant value",

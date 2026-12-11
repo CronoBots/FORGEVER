@@ -3185,7 +3185,12 @@ function ns._CallToArms(page)
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   end
-  b.c = ns:CallToArms()
+  -- (un bandeau de côté : s'il ne peut pas se remplir, il reste caché et la page s'affiche quand même)
+  local ok, c = pcall(ns.CallToArms, ns)
+  if not ok and ns.LogError then pcall(ns.LogError, ns, c) end
+  b:SetShown(ok)
+  if not ok then return end
+  b.c = c
   local l, t = b.c.left, ""
   if l then
     local d, h = math.floor(l / 86400), math.max(1, math.floor(l / 3600))
@@ -3772,6 +3777,14 @@ function ns:ShowHubSlot(slot)
   self:ShowHub("gear")
 end
 
+-- Les cadres des pages : cachés avant de dessiner une page, et après une page qui n'a pas pu s'afficher
+function ns._HideViews()
+  for _, c in ipairs(hub.cards) do c:Hide() end
+  if ns._PvpHide then ns._PvpHide() end
+  for _, k in ipairs({ "grid", "showcase", "gmap", "gpvp", "board", "bankGrid", "typeGrid", "armory", "talGrid", "instView" }) do
+    if hub[k] then hub[k]:Hide() end
+  end
+end
 function ns:ShowHub(page)
   if not hub then
     hub = build()
@@ -3833,16 +3846,7 @@ function ns:ShowHub(page)
   -- Liste des instances : pas de panneau de détail (il sert au butin d'une instance)
   if hub.page == "instances" and (not hub.instSel or (hub.instTab or "boss") ~= "loot") then hub.detailOn = false end
   hub.detailEmpty = DETAIL_PAGES[hub.page] or false
-  for _, c in ipairs(hub.cards) do c:Hide() end
-  if hub.grid then hub.grid:Hide() end
-  if hub.showcase then hub.showcase:Hide() end
-  if hub.gmap then hub.gmap:Hide() end
-  if ns._PvpHide then ns._PvpHide() end
-  if hub.gpvp then hub.gpvp:Hide() end
-  if hub.board then hub.board:Hide() end
-  if hub.bankGrid then hub.bankGrid:Hide() end
-  if hub.typeGrid then hub.typeGrid:Hide() end
-  hub.armory:Hide()
+  ns._HideViews()
   -- (page réaffichée : le personnage 3D reste, le cacher le rechargerait)
   if hub.tmogView and hub.page ~= "transmog" then hub.tmogView:Hide() end
   -- Panneau de détail à sa place habituelle (la page Équipement le déplace)
@@ -3850,8 +3854,6 @@ function ns:ShowHub(page)
   hub.detail:SetPoint("TOPRIGHT", hub.body, "TOPRIGHT", 0, LIST_TOP); hub.detail:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
   hub.subX = false
   ns._Well(false)
-  if hub.talGrid then hub.talGrid:Hide() end
-  if hub.instView then hub.instView:Hide() end
   -- Cadres qui ont une zone de texte (Métiers, Réglages) : laissés affichés pendant que leur page se redessine. Cacher
   -- une zone de texte lui retire le clavier, et la lettre suivante partait dans les raccourcis du jeu. La page qui s'en
   -- sert les garde (hub.kept) ; les autres les cachent une fois dessinées.
@@ -3903,6 +3905,10 @@ function ns:ShowHub(page)
   if hub.settingsView and hub.settingsView ~= hub.kept then hub.settingsView:Hide() end
   if not ok then
     if ns.LogError then pcall(ns.LogError, ns, err) end
+    -- Page à moitié dessinée (des cadres blancs) : cachée, sinon elle couvre le message
+    ns._HideViews()
+    if hub.tmogView then hub.tmogView:Hide() end
+    hub.scroll:Show()
     showText("Cette page n'a pas pu s'afficher. Tape /reload ; si ça recommence, tape /wfo erreurs et envoie le message.\n\n|cff808080" .. tostring(err) .. "|r")
   end
   pcall(placeHead)

@@ -10,7 +10,8 @@ local FINAL = {}
 for _, id in ipairs({ 639, 3654, 4275, 4829, 1716, 7800, 4421, 4543, 6487, 3975, 3977, 7358, 2748, 7267, 12201, 5709, 9019, 9568, 10363,
   11492, 11486, 11501, 1853, 10812, 10440, 11520, 11502, 11583, 15727, 15990 }) do FINAL[id] = true end
 
-local cur -- course en cours, gardée par personnage : { key, zid, start, last, open, killed, xp, gold, deaths, partial, copy, done }
+local cur -- course en cours, gardée par personnage : { key, zid, start, last, open, killed, xp, gold, deaths, partial, copy, done,
+-- at (heure de la mort de chaque boss), before (boss tombés avant ton arrivée, dits par le groupe : leur heure, ou 0) }
 local xpLast, xpMax, purse
 local ticker
 
@@ -109,9 +110,12 @@ function ns.RunEnter(key, zid, sure)
       cur = r; cur.zid, cur.items = r.zid or zid, type(r.items) == "table" and r.items or {}
       readPurse(); run()
       if sure then ns.RunWing(zid) end
-      local dead = {}
-      for _, x in ipairs(partList()) do for npc in pairs(x.killed or {}) do dead[npc] = true end end
-      for npc in pairs(cur.killed) do dead[npc] = true end
+      local dead, all = {}, partList()
+      all[#all + 1] = cur
+      for _, x in ipairs(all) do
+        for npc in pairs(x.killed or {}) do dead[npc] = true end
+        for npc in pairs(x.before or {}) do dead[npc] = true end
+      end
       return dead, cur.zid
     end
     again = count(r.killed) > 0 -- (sorti puis revenu : peut-être la même instance, son temps ne vaut pas un record)
@@ -140,23 +144,28 @@ local function allKilled(zid)
   local n = 0
   for npc in pairs(z and z.bosses or {}) do
     if npc ~= 0 then
-      if FINAL[npc] or not cur.killed[npc] then return false end -- (dernier boss connu : c'est lui qui décide)
+      if FINAL[npc] or not (cur.killed[npc] or cur.before and cur.before[npc]) then return false end -- (dernier boss connu : c'est lui qui décide)
       n = n + 1
     end
   end
   return n > 1
 end
-function ns.RunBoss(npc, zid)
+local function before(r, npc, at) r.before = r.before or {}; r.before[npc] = at or 0 end
+local function killed(r, npc, at) r.killed[npc] = math.max(0, at - r.start); r.at = r.at or {}; r.at[npc] = at end
+-- Boss vaincu. at : son heure, dite par le groupe (RunTold) ; nil : devant toi
+function ns.RunBoss(npc, zid, at)
   if not cur then return end
   if zid and zid ~= cur.zid then
     local other = parts()[zid]
     -- (corps d'un boss de la partie déjà quittée, croisé après coup)
-    if type(other) == "table" then other.killed[npc] = other.killed[npc] or math.max(0, (other.away or now()) - other.start) return end
+    if type(other) == "table" then if not other.killed[npc] then killed(other, npc, at or other.away or now()) end return end
+    if at then before(cur, npc, at) return end -- (l'autre partie, où tu n'es pas encore allé)
     ns.RunWing(zid)
   end
   if cur.killed[npc] then return end
-  local t = now() - cur.start
-  cur.killed[npc], cur.last = t, now()
+  killed(cur, npc, at or now())
+  local t = cur.killed[npc]
+  cur.last = now()
   if cur.done or not (FINAL[npc] or allKilled(cur.zid)) then return end
   cur.done = t
   if ticker then ticker:Cancel(); ticker = nil end
@@ -166,6 +175,28 @@ function ns.RunBoss(npc, zid)
   if not ns:ConfortOn("dungeonRun") then return end
   ns.Notice(name .. " : terminé en " .. clock(t) .. "." .. (cur.record and " C'est ton nouveau record !" or old and not cur.partial and " Ton record : " .. clock(old) .. "." or ""))
 end
+-- Boss vaincu sans toi. Tombé depuis ton entrée : compté à son heure ; avant : coché, mais ton temps ne vaut pas un record
+function ns.RunTold(npc, zid, at)
+  if not cur then return end
+  local here = not zid or zid == cur.zid
+  local r = here and cur or parts()[zid]
+  if at and (type(r) ~= "table" or at >= r.start) then ns.RunBoss(npc, zid, at) return end
+  before(type(r) == "table" and r or cur, npc, at)
+  if here then cur.partial = true end
+end
+-- L'heure où il est tombé (nil : inconnue), et s'il l'était avant ton arrivée
+local function each(fn)
+  if not cur then return nil end
+  for _, x in ipairs(partList()) do local v = fn(x); if v then return v end end
+  return fn(cur)
+end
+function ns.RunBossAt(npc)
+  return each(function(x)
+    local b = num(x.before and x.before[npc])
+    return num(x.at and x.at[npc]) or num(x.killed and x.killed[npc]) and x.start + x.killed[npc] or b and b > 0 and b or nil
+  end)
+end
+function ns.RunBossBefore(npc) return each(function(x) return x.before and x.before[npc] ~= nil end) or false end
 function ns.RunBossTime(npc)
   local t = cur and ns:ConfortOn("dungeonRun") and num(cur.killed[npc])
   if cur and not t and ns:ConfortOn("dungeonRun") then for _, x in ipairs(partList()) do t = t or num(x.killed and x.killed[npc]) end end

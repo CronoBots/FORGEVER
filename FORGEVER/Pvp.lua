@@ -277,16 +277,23 @@ local function callFromList()
   end
   return now, names
 end
--- Agenda du jeu, aujourd'hui : le jour où l'un finit, l'autre commence (les heures départagent)
+-- Agenda du jeu, aujourd'hui : le jour où l'un finit, l'autre commence (les heures départagent). Pendant un boss, le jeu
+-- cache ses réponses aux addons (GetDayEvent : SecretInChatMessagingLockdown) : num les écarte, et la ronde prend le relais.
 local function callFromCalendar()
   local K = C_Calendar
   local today, month = call(C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime), call(K and K.GetMonthInfo, 0)
   if not (type(today) == "table" and type(month) == "table" and num(today.year) and num(month.year)) then return nil end
-  local function at(t) return type(t) == "table" and num(t.year) and time({ year = t.year, month = t.month, day = t.monthDay, hour = t.hour, min = t.minute }) or nil end
+  local function at(t)
+    if type(t) ~= "table" then return nil end
+    local y, m, d, h, n = num(t.year), num(t.month), num(t.monthDay), num(t.hour), num(t.minute)
+    return y and m and d and h and time({ year = y, month = m, day = d, hour = h, min = n or 0 }) or nil
+  end
+  if not (num(today.month) and num(month.month) and num(today.monthDay)) then return nil end
   local off, here = (today.year - month.year) * 12 + today.month - month.month, at(today)
   for i = 1, num(call(K.GetNumDayEvents, off, today.monthDay)) or 0 do
     local x = call(K.GetDayEvent, off, today.monthDay, i)
-    local k = type(x) == "table" and callBy("day", tonumber(x.eventID))
+    local id = type(x) == "table" and x.eventID
+    local k = (ns.isNum(id) or ns.isStr(id)) and callBy("day", tonumber(id))
     local from, to = k and at(x.startTime), k and at(x.endTime)
     if k and here and from and to and here >= from and here < to and to - from < 10 * 86400 then return k, to - here end
   end

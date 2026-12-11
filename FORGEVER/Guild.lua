@@ -405,6 +405,9 @@ local roster, rosterT, rosterComplete = {}, 0, false
 function ns:GuildRoster()
   if GetTime() - rosterT < 5 and next(roster) then return roster end
   rosterT = GetTime()
+  -- Pendant un boss, le jeu cache la liste de la guilde aux addons : on garde la dernière lue
+  local okL, hidden = pcall(C_ChatInfo and C_ChatInfo.InChatMessagingLockdown or function() end)
+  if okL and hidden == true and next(roster) then return roster end
   wipe(roster)
   rosterComplete = false
   if not (IsInGuild and IsInGuild()) or not GetNumGuildMembers then return roster end

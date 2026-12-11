@@ -109,6 +109,7 @@ HubSaves.lua
 HubPreparation.lua
 Ensembles.lua
 DungeonWindow.lua
+DungeonShare.lua
 Transmog.lua
 CharacterStudio.lua
 HubGuilde.lua

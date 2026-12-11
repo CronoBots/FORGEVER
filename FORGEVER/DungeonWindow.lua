@@ -605,7 +605,8 @@ local function showHeads(all, y)
     h.glow:SetVertexColor(c[1], c[2], c[3], 0.9); h.glow:Hide()
     -- Infobulle : vaincu et quand, ses objets pour toi, et la chance qu'il en donne au moins un
     local at = b.dead and ns.RunBossTime and ns.RunBossTime(b.npc)
-    h.state = b.dead and ns.Tr("Vaincu") .. (at and " · " .. at or "") or ""
+    local before = b.dead and not at and ns.RunBossBefore and ns.RunBossBefore(b.npc)
+    h.state = b.dead and ns.Tr(before and "Vaincu avant ton arrivée" or "Vaincu") .. (at and " · " .. at or "") or ""
     h.tip = {}
     local any = not b.dead and #b.ups > 0 and ns.UpgradeChance and ns.UpgradeChance(b.npc, b.ups)
     if any then h.tip = { string.format("Chance qu'il fasse tomber au moins une de tes améliorations : %s.", ns.ChanceText(any)), "Taux de butin relevés sur Wowhead Forever." } end
@@ -791,6 +792,7 @@ local function update(force)
     if state.parent then
       local ghost = isGhost()
       if ns.RunLeave then pcall(ns.RunLeave, ghost) end
+      if ns.GroupBossLeave then ns.GroupBossLeave() end
       if ghost then state.leftAt = GetTime()
       else
         state.killed, state.closed, state.manual, state.zone = {}, false, false, nil
@@ -828,6 +830,8 @@ local function update(force)
     for n, w in ipairs(ok and fresh and zid and wings(parent) or {}) do if w.zid == zid then state.wing, state.at = n, n; state.zid = contentZone() end end
   end
   if not fresh then ns._DungeonPlace() end
+  -- Boss tombés sans toi (arrivé en route, interface rechargée, mort entre-temps) : demandés au groupe
+  if (fresh or back) and ns.GroupBossAsk then ns.GroupBossAsk() end
   if force then state.closed, state.byHand = false, true end
   -- Pas d'ouverture seule en entrant (réglage coupé) : seulement sur demande, boss et alertes suivis quand même
   if not ns:Opt("dungeonWindow") and not state.byHand then
@@ -913,6 +917,7 @@ local function markKilled(npc)
   if not npc or state.killed[npc] then return end
   state.killed[npc] = true
   if ns.RunBoss then pcall(ns.RunBoss, npc, ns.WingOfCreature and ns.WingOfCreature(state.parent, npc) or state.zid) end
+  if ns.GroupBossDown then ns.GroupBossDown() end
   refreshSoon()
 end
 -- Boss de cette instance, toutes ailes comprises ?
@@ -922,6 +927,13 @@ local function bossHere(npc)
     if index[w.zid] and index[w.zid].bosses[npc] then return true end
   end
   return false
+end
+-- Boss vaincu sans toi, dit par un membre du groupe (DungeonShare.lua). at : l'heure de sa mort, nil si personne ne la sait
+function ns.DungeonTold(npc, at)
+  if not state.parent or state.killed[npc] or not bossHere(npc) then return end
+  state.killed[npc] = true
+  if ns.RunTold then pcall(ns.RunTold, npc, ns.WingOfCreature and ns.WingOfCreature(state.parent, npc) or state.zid, at) end
+  refreshSoon()
 end
 local function deadUnit(unit)
   if not state.parent or not (UnitExists and UnitExists(unit)) then return end

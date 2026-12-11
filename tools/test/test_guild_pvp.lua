@@ -193,8 +193,43 @@ do
   check("liste du jeu : son champ de bataille et son nom", c.name == "Bassin d'Arathi" and c.next[2].name == "Îles des Sombrelances", c.name)
   C_PvP.GetBattlegroundInfo = function() error("pas prêt") end
   check("le jeu ne répond pas : l'agenda", ns:CallToArms().name == "Goulet des Chanteguerres")
+  -- Pendant un boss, l'agenda rend des valeurs cachées (vu en jeu le 11/12/2026 : la page restait blanche). Les lire ou
+  -- les comparer est une erreur ; la ronde des semaines prend le relais.
+  local SECRET = setmetatable({}, { __eq = function() error("valeur cachée comparée") end, __lt = function() error("valeur cachée comparée") end,
+    __tostring = function() error("valeur cachée lue") end })
+  local secret0, tonum = issecretvalue, tonumber
+  issecretvalue = function(v) return rawequal(v, SECRET) end
+  tonumber = function(v, b) if rawequal(v, SECRET) then error("valeur cachée convertie") end return tonum(v, b) end
+  local keep = { isNum = ns.isNum, isStr = ns.isStr }
+  ns.isNum = function(v) return not rawequal(v, SECRET) and type(v) == "number" end
+  ns.isStr = function(v) return not rawequal(v, SECRET) and type(v) == "string" end
+  local day = C_Calendar.GetDayEvent
+  local hid = { year = SECRET, month = SECRET, monthDay = SECRET, hour = SECRET, minute = SECRET }
+  C_Calendar.GetDayEvent = function() return { eventID = SECRET, title = SECRET, startTime = hid, endTime = hid } end
+  le(2026, 12, 11, 13, 4.6 * 86400)
+  local okS, cS = pcall(ns.CallToArms, ns)
+  check("agenda caché par le jeu : la ronde, sans erreur", okS and cS.name == "Îles des Sombrelances", okS and cS.name or cS)
+  C_Calendar.GetDayEvent = day
+  ns.isNum, ns.isStr, issecretvalue, tonumber = keep.isNum, keep.isStr, secret0, tonum
   C_PvP.GetBattlegroundInfo, GetLocale, C_Calendar = list, loc, cal
   ns._CallToArms(f); call._scripts.OnEnter(call); call._scripts.OnLeave(call)
+  -- Le bandeau ne peut pas se remplir : il est caché, la page s'affiche quand même
+  local real = ns.CallToArms
+  ns.CallToArms = function() error("agenda illisible") end
+  ns:ShowHub("guild")
+  check("bandeau en panne : caché, le classement est là", not call:IsShown() and f:IsShown() and clean(f.list.head._text) == "Classement")
+  ns.CallToArms = real
+  -- Une page qui s'arrête en route : ses cadres sont cachés et le message se lit
+  local pvp = ns.GuildPvP
+  ns.GuildPvP = function() return { {} } end
+  ns:ShowHub("guild")
+  check("page en panne : cadres cachés, message lisible", not f:IsShown() and hub.scroll:IsShown() and tostring(hub.free._text):find("n'a pas pu", 1, true) ~= nil, hub.free._text)
+  ns.GuildPvP = pvp
+  ns:ShowHub("guild")
+  check("elle revient ensuite", f:IsShown() and call:IsShown())
+  local noted = 0
+  for m in pairs(ns.db.errLog or {}) do if m:find("agenda illisible", 1, true) or m:find("HubGuildePvp", 1, true) then noted = noted + 1; ns.db.errLog[m] = nil end end
+  check("les deux pannes sont notées pour /wfo erreurs", noted == 2, noted)
   GetServerTime, C_DateAndTime.GetSecondsUntilWeeklyReset = srv, reset
 end
 
