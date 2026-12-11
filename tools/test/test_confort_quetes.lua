@@ -116,6 +116,21 @@ check("carte fermée : rien de dessiné", map.used == 0)
 ouvrir()
 local s, w, pin = chez("3143")
 check("Gornek : une quête à prendre", prend(w, 788), map.used)
+-- Ce que valent ses quêtes (Recompenses.lua) : une étoile si l'une vaut le détour, plus pâle si toutes sont peu utiles
+do
+  local real = ns.QuestValue
+  local setA = MockFrame.SetAlpha
+  MockFrame.SetAlpha = function(f, a) rawset(f, "_a", a) end
+  ns.QuestValue = function(id) return { tier = id == 788 and "top" or "ok", reps = {}, items = 0 } end
+  ouvrir(); local _, _, p = chez("3143")
+  check("une quête qui vaut le détour : étoile sur le « ! »", p and p.star and p.star:IsShown())
+  ns.QuestValue = function() return { tier = "low", reps = {}, items = 0 } end
+  ouvrir(); _, _, p = chez("3143")
+  check("toutes peu utiles : pas d'étoile, « ! » plus pâle", p and not p.star:IsShown() and rawget(p.tex, "_a") == 0.75, p and rawget(p.tex, "_a"))
+  ns:SetConfort("questValue", false); ouvrir(); _, _, p = chez("3143")
+  check("option coupée : le « ! » habituel", p and not p.star:IsShown() and rawget(p.tex, "_a") == 1)
+  ns:SetConfort("questValue", true); ns.QuestValue = real; MockFrame.SetAlpha = setA
+end
 local LEVEL
 map.holder.SetFrameLevel = function(_, v) LEVEL = v end
 ouvrir(); s, w, pin = chez("3143")
@@ -191,7 +206,9 @@ check("sans Questie : pareil", map.used > 0)
 local function bulle(data) local t = { _lines = {}, AddLine = function(b, l) b._lines[#b._lines + 1] = l end }; ns._ConfortNpcTip(t, data); return t._lines end
 local GORNEK = { guid = "Creature-0-4170-1-12-3143-000012" }
 local l = bulle(GORNEK)
-check("infobulle : à rendre puis à prendre", #l >= 2 and l[1]:find("ActiveQuestIcon", 1, true) and l[2]:find("AvailableQuestIcon", 1, true), #l)
+local function at(icon) for i, x in ipairs(l) do if x:find(icon, 1, true) then return i end end end
+check("infobulle : à rendre puis à prendre", #l >= 2 and at("ActiveQuestIcon") == 1 and (at("AvailableQuestIcon") or 0) > 1, #l)
+check("… sous chaque quête, ce qu'elle rapporte (Recompenses.lua)", l[2] and l[2]:find(" XP", 1, true) ~= nil, l[2])
 check("nom français de la quête", table.concat(l, "\n"):find("[1] ", 1, true) ~= nil)
 HERE = 9; check("dans une cave : la carte de la zone sert", #bulle(GORNEK) == #l); HERE = 1411
 check("autre PNJ : rien", #bulle({ guid = "Creature-0-4170-1-12-999999-000012" }) == 0)

@@ -98,6 +98,8 @@ ConfortJets.lua
 ConfortGuichet.lua
 ReliefData.lua
 ObjectifsData.lua
+RecompensesData.lua
+Recompenses.lua
 Chemins.lua
 Tournee.lua
 ConfortFleche.lua

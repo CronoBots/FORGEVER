@@ -93,6 +93,7 @@ local function place(map, x, y)
 end
 
 -- Actions : { q, kind (take, do, give), key, title, opts = { lieux }, after = { actions d'abord } }
+local lowLeft = 0 -- quêtes peu utiles laissées de côté à la dernière tournée
 local function collect(zone, me)
   if not L then L = ns._QuestLib end
   if not L then return {} end
@@ -173,18 +174,31 @@ local function collect(zone, me)
       end
     end
   end
-  -- Quêtes à prendre ici : celles qui sont pour toi maintenant, pas trop dures, hors donjon ; les plus proches d'abord
-  local takes = {}
+  -- Quêtes à prendre ici : celles qui sont pour toi maintenant, pas trop dures, hors donjon ; celles qui valent le
+  -- détour d'abord (Recompenses.lua), puis les plus proches ; sans celles qui ne rapportent presque rien (option)
+  local takes, low = {}, {}
+  local valued = ns.QuestValue and ns:ConfortOn("questValue")
+  local skipLow = valued and ns:ConfortOn("questTourLow")
   for _, g in ipairs(data.starts) do
     breathe()
     for _, q in ipairs(g.quests) do
       if L.available(q) and (q.lvl <= 0 or q.lvl <= me.level + 2) and not inDungeon(q.id) and not byQuest[q.id] then
-        local p = place(zone, g.x, g.y)
-        if p then p.who = g.who; takes[#takes + 1] = { q = q, p = p, d = me.c == p.c and (p.n - me.n) ^ 2 + (p.w - me.w) ^ 2 or 1e12 } end
+        local v = valued and ns.QuestValue(q.id, q.lvl) or nil
+        if skipLow and v and v.tier == "low" then low[q.id] = true
+        else
+          local p = place(zone, g.x, g.y)
+          if p then p.who = g.who; takes[#takes + 1] = { q = q, p = p, top = v and v.tier == "top" or false, d = me.c == p.c and (p.n - me.n) ^ 2 + (p.w - me.w) ^ 2 or 1e12 } end
+        end
       end
     end
   end
-  table.sort(takes, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.q.id < b.q.id end)
+  lowLeft = 0
+  for _ in pairs(low) do lowLeft = lowLeft + 1 end
+  table.sort(takes, function(a, b)
+    if a.top ~= b.top then return a.top end
+    if a.d ~= b.d then return a.d < b.d end
+    return a.q.id < b.q.id
+  end)
   for _, t in ipairs(takes) do
     if mine >= MAX_QUESTS then break end
     breathe()
@@ -555,6 +569,7 @@ end
 ns.Tournee = {
   steps = function() return tour.steps end,
   len = function() return tour.len or 0 end,
+  low = function() return lowLeft end,
   zone = function() return tour.zone end,
   title = stepTitle, verb = verb,
   -- Cible pour la flèche : { key, map, x, y (0 à 1), name, sub }

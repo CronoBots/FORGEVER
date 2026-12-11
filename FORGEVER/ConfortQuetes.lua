@@ -47,6 +47,7 @@ ns.ConfortDefine("quetes", "Repères", {
 })
 ns.ConfortDefine("quetes", "Récompenses et partage", {
   { key = "questReward", opt = "questReward", label = "Meilleure récompense de quête", desc = "Signale le choix qui t'améliore le plus, sinon le plus cher à revendre." },
+  { key = "questValue", label = "Ce que rapporte chaque quête", desc = "Expérience, argent, objets et réputations, avec une étoile sur celles qui valent le détour pour toi. Sur la carte, chez les PNJ et dans la tournée.", def = true },
   { key = "questXP", label = "Expérience des quêtes terminées", desc = "Une zone dorée sur ta barre d'expérience : ce que tu gagnes en les rendant. Passe la souris pour la liste.", def = true, ofa = "questXP" },
   { key = "questXPTracked", parent = "questXP", label = "Seulement les quêtes suivies", desc = "Celles affichées à l'écran.", def = false, ofa = "questXPTracked" },
   { key = "questSellCoin", label = "Récompense la plus chère", desc = "Une pièce d'or sur l'objet au choix qui se revend le mieux, aussi dans le journal de quêtes.", def = true, ofa = "questSellCoin", ofaDef = true },
@@ -334,20 +335,28 @@ end
 
 -- Lignes d'infobulle d'un donneur (carte et PNJ) ; renvoie le nombre de lignes ajoutées
 local ICON_TAKE, ICON_GIVE = "|TInterface\\GossipFrame\\AvailableQuestIcon:0|t ", "|TInterface\\GossipFrame\\ActiveQuestIcon:0|t "
+-- Avec, sous chaque quête, ce qu'elle rapporte et si elle vaut le détour (Recompenses.lua)
+local function value(id, lvl)
+  if not (ns.QuestValue and ns:ConfortOn("questValue")) then return nil end
+  return ns.QuestValue(id, lvl)
+end
 local function questLines(tip, give, take, max)
   local n = 0
   for _, id in ipairs(give) do
     if n >= max then return n end
     n = n + 1
-    local d = dungeonName(id)
-    tip:AddLine(ICON_GIVE .. questName(id) .. (d and " |cff9d9d9d· " .. d .. "|r" or ""), 0.45, 0.9, 0.45, true)
+    local d, v = dungeonName(id), value(id)
+    tip:AddLine(ICON_GIVE .. questName(id) .. (d and " |cff9d9d9d· " .. d .. "|r" or "") .. (v and ns.QuestValueMark(v) or ""), 0.45, 0.9, 0.45, true)
+    if v then ns.QuestValueLine(tip, id) end
   end
   for _, q in ipairs(take) do
     if n >= max then return n end
     n = n + 1
     local lvl, d = questLevel(q), dungeonName(q.id)
+    local v = value(q.id, lvl)
     local c = GetQuestDifficultyColor and GetQuestDifficultyColor(lvl) or { r = 1, g = 1, b = 1 }
-    tip:AddLine(ICON_TAKE .. "[" .. lvl .. "] " .. questName(q.id) .. (d and " |cff9d9d9d· " .. d .. "|r" or ""), c.r, c.g, c.b, true)
+    tip:AddLine(ICON_TAKE .. "[" .. lvl .. "] " .. questName(q.id) .. (d and " |cff9d9d9d· " .. d .. "|r" or "") .. (v and ns.QuestValueMark(v) or ""), c.r, c.g, c.b, true)
+    if v then ns.QuestValueLine(tip, q.id, lvl) end
   end
   return n
 end
@@ -447,6 +456,21 @@ local function clear()
   if map.holder then map.holder:SetScript("OnUpdate", nil) end
 end
 local SIZE = 18
+-- Ce que valent les quêtes à prendre chez ce donneur (Recompenses.lua) : « top » si l'une vaut le détour, « low » si
+-- toutes ne rapportent presque rien (repère plus pâle), sinon nil
+local function spotValue(s)
+  if not (ns.QuestValue and ns:ConfortOn("questValue")) then return nil end
+  local any, allLow = false, true
+  for _, w in ipairs(s.who or {}) do
+    for _, q in ipairs(w.take or {}) do
+      local v = ns.QuestValue(q.id, questLevel(q))
+      if v and v.tier == "top" then return "top" end
+      if not (v and v.tier == "low") then allLow = false end
+      any = true
+    end
+  end
+  return any and allLow and "low" or nil
+end
 local function drawMap()
   clear()
   if not map.on or not (WorldMapFrame and WorldMapFrame:IsShown()) then return end
@@ -469,14 +493,20 @@ local function drawMap()
       p = CreateFrame("Frame", nil, map.holder)
       p:EnableMouse(false)
       p.tex = p:CreateTexture(nil, "OVERLAY"); p.tex:SetAllPoints()
+      -- Étoile dans le coin : une quête à prendre ici vaut le détour (la marque de raid du jeu)
+      p.star = p:CreateTexture(nil, "OVERLAY", nil, 2)
+      p.star:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
+      p.star:SetPoint("CENTER", p, "TOPRIGHT", -2, -2)
       map.pins[i] = p
     end
-    local dim = s.grey and not s.turnin
+    local worth = spotValue(s)
+    local dim = (s.grey or worth == "low") and not s.turnin
     local size = whole and SIZE or SIZE * 0.8
     p.spot = s
     p:SetSize(size, size)
     icon(p.tex, s.turnin)
     p.tex:SetDesaturated(dim and true or false); p.tex:SetAlpha(dim and 0.75 or 1)
+    p.star:SetSize(size * 0.6, size * 0.6); p.star:SetShown(worth == "top")
     route(p, s.route)
     map.used = i
     lightRoute(p, false)

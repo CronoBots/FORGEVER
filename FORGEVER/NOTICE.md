@@ -30,6 +30,10 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Lieux des objectifs de quête (ObjectifsData.lua)** : monstres, objets, lieux à découvrir et ce qui donne chaque objet,
   tirés de [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever, corrections comprises), mêmes conditions
   GPL-3 ; regroupés par lieu par tools/relief/objectifs.lua et tools/relief/gen.js.
+- **Récompenses des quêtes (RecompensesData.lua)** : expérience (relevée en jeu sur WoW Forever par les joueurs de Questie,
+  support/Forever/QuestXP/xpDB-traces.lua, sinon la base Classic de QuestieDB), réputations, objets et quêtes qui en ouvrent
+  une autre, tirés de [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever, corrections comprises), mêmes
+  conditions GPL-3. Généré par tools/gen_quest_rewards.lua. L'argent est lu dans le jeu.
 - **Effets des enchantements (EnchantEffectsData.lua)** : texte officiel de chaque enchantement, en français et en anglais,
   lu dans les tables du client WoW Forever sur [wago.tools](https://wago.tools). Généré par tools/gen_enchant_effects.py.
 - **Où trouver chaque recette (RecipeSourcesData.lua)** : créatures, boss, vendeurs et contenants de l'addon

@@ -112,6 +112,9 @@ end
 ---------------------------------------------------------------------------
 -- 2) Un calcul ne bloque jamais le jeu
 ---------------------------------------------------------------------------
+-- (Mémoire vidée avant de mesurer : les 30 Mo laissés par les tests d'avant faisaient tomber une pause du ramasse-miettes
+-- de Lua, 20 ms, au milieu de la mesure ; elle ne dit rien du découpage du calcul)
+collectgarbage("collect")
 local slices, worst, over = 0, 0, 0
 do
   local c = 1
@@ -142,7 +145,8 @@ quete(790, false, { { type = "item", finished = false, text = "Griffe de Sarkoth
 quete(786, false, { { type = "object", finished = false, text = "Plan 1" }, { type = "object", finished = true, text = "Plan 2" }, { type = "object", finished = false, text = "Plan 3" } })
 quete(825, false, { { type = "item", finished = false, text = "Outils gnomes : 0/3" } })
 quete(805, true, {})
--- Calculée image par image, comme en jeu
+-- Calculée image par image, comme en jeu (mémoire vidée d'abord, comme plus haut)
+collectgarbage("collect")
 ns.Tournee.refresh(0); RunTimers()
 local tourSlices, tourWorst, tourOver = 0, 0, 0
 while tourSlices < 20000 do
@@ -186,6 +190,26 @@ steps = ns.Tournee.now()
 local close = 0
 for i = 2, #steps do if dist({ steps[i].at.n, steps[i].at.w }, { steps[i - 1].at.n, steps[i - 1].at.w }) < 30 then close = close + 1 end end
 check("deux étapes de suite ne sont jamais au même endroit", close == 0, close)
+-- Quêtes qui ne rapportent presque rien (Recompenses.lua) : laissées de côté et comptées ; celles qui valent le détour d'abord
+do
+  local function takes(tier)
+    local n = 0
+    for _, s in ipairs(ns.Tournee.steps()) do
+      for _, a in ipairs(s.acts) do
+        local v = a.kind == "take" and ns.QuestValue(a.q)
+        if v and v.tier == tier then n = n + 1 end
+      end
+    end
+    return n
+  end
+  ns:SetConfort("questTourLow", false); ns.Tournee.now()
+  local withLow = takes("low")
+  ns:SetConfort("questTourLow", true); ns.Tournee.now()
+  check("tournée : aucune quête peu utile à prendre", takes("low") == 0)
+  check("… elles sont comptées (" .. withLow .. " dans la tournée sans l'option)", withLow > 0 and ns.Tournee.low() >= withLow, ns.Tournee.low())
+  check("… et celles qui valent le détour y sont", takes("top") > 0, takes("top"))
+  standAt(1411, 52.0, 43.5); steps = ns.Tournee.now()
+end
 
 -- Journal qui bouge sans cesse : lu une fois pour toute une rafale ; un objectif fini refait la tournée
 do
@@ -369,7 +393,9 @@ do
   C.finish(); RunTimers()
   M.draw()
   check("carte : puis le chemin à pied, trait par trait", M.nLines > before, M.nLines .. " traits (avant " .. before .. ")")
-  -- Carte ouverte, tu fais quelques pas : pas de nouveau calcul (sinon un à chaque pas)
+  -- Carte ouverte, tu fais quelques pas : pas de nouveau calcul (sinon un à chaque pas). (Le dessin d'avant a pu
+  -- demander le dernier bout de chemin : fini d'abord.)
+  C.finish()
   local n0, w0 = N, W
   N = N + 5; W = W + 5
   M.draw()

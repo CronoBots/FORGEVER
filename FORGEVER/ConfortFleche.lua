@@ -17,6 +17,7 @@ ns.ConfortDefine("carte", "Flèche vers ta destination", {
     def = true, more = { { key = "arrowSize", kind = "choice", options = SIZES, def = "m" } } },
   { key = "arrowTravel", parent = "arrow", label = "Passer par les vols et les bateaux", desc = "Si c'est plus rapide, elle te mène d'abord au maître de vol, au quai ou à la zone voisine.", def = true },
   { key = "questTour", parent = "arrow", label = "Tes quêtes de la zone, dans le meilleur ordre", desc = "La flèche te mène de quête en quête par le chemin le plus court : prendre, faire, rendre. Clic droit sur la flèche : passer une étape.", def = true },
+  { key = "questTourLow", parent = "questTour", label = "Sans les quêtes qui ne rapportent presque rien", desc = "Très peu d'expérience, ni objet ni réputation utiles, et pas de suite. Celles qui valent le détour passent en premier.", def = true },
   { key = "arrowNear", parent = "arrow", label = "Sinon, ta quête suivie la plus proche", desc = "Quand tu n'as rien choisi.", def = false },
 }, 45)
 
@@ -314,6 +315,12 @@ local function build_window()
     if S and S.ClearAllSuperTracked and target.key ~= "corps" then ask(S.ClearAllSuperTracked) end
     GameTooltip:Hide(); refresh()
   end)
+  -- Étoile sur une quête à prendre ou à rendre qui vaut le détour
+  local function tourMark(a)
+    if not (a and a.kind ~= "do" and ns.QuestValue and ns:ConfortOn("questValue")) then return "" end
+    local v = ns.QuestValue(a.q)
+    return v and v.tier == "top" and (" " .. ns.QUEST_STAR) or ""
+  end
   f:SetScript("OnEnter", function(self)
     if not target then return end
     local T = GameTooltip
@@ -323,13 +330,19 @@ local function build_window()
       ns.TrAdd(T, "Ta tournée de quêtes", 1, 0.82, 0)
       for i, s in ipairs(steps) do
         if i > 8 then T:AddLine(string.format(ns.Tr("et %d autres étapes"), #steps - 8), 0.7, 0.72, 0.78) break end
-        T:AddLine(i .. ". " .. ns.Tournee.title(s), i == 1 and 1 or 0.85, i == 1 and 1 or 0.85, i == 1 and 1 or 0.85)
+        T:AddLine(i .. ". " .. ns.Tournee.title(s) .. tourMark(s.acts[1]), i == 1 and 1 or 0.85, i == 1 and 1 or 0.85, i == 1 and 1 or 0.85)
         if i == 1 then
-          for k = 2, #s.acts do T:AddLine("    " .. ns.Tournee.verb(s.acts[k]) .. " : " .. s.acts[k].title, 0.75, 0.77, 0.8) end
+          -- Ce que rapporte la quête de l'étape en cours (Recompenses.lua)
+          if s.acts[1].kind ~= "do" and ns.QuestValueLine then ns.QuestValueLine(T, s.acts[1].q, nil, "    ") end
+          for k = 2, #s.acts do T:AddLine("    " .. ns.Tournee.verb(s.acts[k]) .. " : " .. s.acts[k].title .. tourMark(s.acts[k]), 0.75, 0.77, 0.8) end
         end
       end
       local len = ns.Tournee.len()
       if len > 0 then T:AddLine(string.format(ns.Tr("Environ %s à parcourir"), metres(len)), 0.7, 0.72, 0.78) end
+      local low = ns.Tournee.low and ns.Tournee.low() or 0
+      if low > 0 then
+        T:AddLine(low == 1 and ns.Tr("1 quête peu utile laissée de côté") or string.format(ns.Tr("%d quêtes peu utiles laissées de côté"), low), 0.6, 0.6, 0.6)
+      end
       ns.TrAdd(T, "Clic droit : passer cette étape", 0.7, 0.72, 0.78)
       ns.TrAdd(T, "Maj + clic droit : arrêter la tournée ici", 0.7, 0.72, 0.78)
       T:Show()
