@@ -51,6 +51,7 @@ PrixMarchandsData.lua
 Crafting.lua
 RecipeBook.lua
 PlanMetier.lua
+SetDonjon.lua
 CraftTracker.lua
 Cooldowns.lua
 Talents.lua
@@ -66,6 +67,7 @@ Commun.lua
 Confort.lua
 ConfortBase.lua
 ConfortBarre.lua
+ConsommablesData.lua
 ConfortBuffs.lua
 ConfortSacsData.lua
 ConfortSacs.lua
@@ -76,9 +78,12 @@ ConfortCadresData.lua
 ConfortInfobulles.lua
 ConfortCadres.lua
 LieuxData.lua
+ServicesData.lua
+Services.lua
 ConfortLieux.lua
 ConfortFarm.lua
 ConfortJets.lua
+ConfortGuichet.lua
 ConfortFleche.lua
 ConfortAides.lua
 ConfortFenetres.lua

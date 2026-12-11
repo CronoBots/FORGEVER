@@ -230,7 +230,7 @@ DEAD, MAP = false, 1411; FireEvent("PLAYER_ALIVE"); pass(0.5)
 ns:ShowBuffChoice()
 w = FORGEVERBuffChoice
 local herb
-for _, r in ipairs(rows(w)) do if r.x.key == 2383 then herb = r end end
+for _, r in ipairs(rows(w)) do if r.x.e.key == 2383 then herb = r end end
 check("une ligne par buff connu", herb and #rows(w) == #ns._BuffEntries())
 click(herb); pass(0.5)
 check("pistage coché et éteint : une carte", shown() == 2, shown())
@@ -238,6 +238,52 @@ TRACK = true; FireEvent("MINIMAP_UPDATE_TRACKING"); pass(0.5); check("pistage al
 local was = herb.btn.text:GetText(); click(herb.btn); check("délai changé au clic", was == "1 min avant" and herb.btn.text:GetText() == "2 min avant", herb.btn.text:GetText())
 w:Hide()
 ns:SetConfort("buffIconOnly", true); pass(1.5); check("icônes seules", not cards[1].name:IsShown() and shown() == 1)
+-- Nourriture, élixirs et huiles des sacs
+ns:SetConfort("buffIconOnly", false)
+AURAS = { { name = "Illumination des Arcanes", expirationTime = NOW + 3600, duration = 3600 }, { name = "Armure de givre", expirationTime = NOW + 3600, duration = 3600 } }
+local bag = BAGS[0]
+local function have(...) BAGS[0] = {}; for i, x in ipairs({ ... }) do BAGS[0][i] = { itemID = x[1], stackCount = x[2], hyperlink = "|Hitem:" .. x[1] .. "|h[x]|h" } end FireEvent("BAG_UPDATE_DELAYED"); pass(2) end
+C_Container.GetContainerItemID = function(b, s) local i = BAGS[b] and BAGS[b][s]; return i and i.itemID end
+C_Item.GetItemNameByID = function(id) return "Objet " .. id end
+C_Item.GetItemIconByID = function(id) return 900000 + id end
+local INSTANT = C_Item.GetItemInfoInstant
+C_Item.GetItemInfoInstant = function(id) if id == 1 then return 1, "", "", "", 1, 2, 10 end return INSTANT(id) end
+local WARM = { [1249520] = "Bien nourri", [1248406] = "Bien nourri", [11390] = "Élixir des arcanes" }
+for id, n in pairs(WARM) do SPELLS[id] = { n, "" } end
+local function card(id) for i, c in ipairs(cards) do if c:IsShown() and c.e and c.e.item and c.e.item.id == id then return c, secures[i] end end end
+local FOOD, FOOD2, ARCANE, OIL, BIGOIL, FLASK = 13931, 12218, 9155, 20744, 20750, 13512
+have({ FOOD, 3 }, { FOOD2, 5 }, { ARCANE, 2 }, { OIL, 1 }, { BIGOIL, 4 }, { FLASK, 1 })
+check("hors donjon : pas de consommable", shown() == 0, shown())
+INSIDE = true; IsInInstance = function() return INSIDE, INSIDE and "party" or "none" end
+FireEvent("ZONE_CHANGED_NEW_AREA"); pass(1)
+check("en donjon : le plat, l'élixir et l'huile du mage", card(FOOD) and card(ARCANE) and card(BIGOIL) and shown() == 3, shown())
+check("le plat d'Endurance et le flacon d'un autre niveau restent de côté", not card(FOOD2) and not card(FLASK) and not card(OIL))
+local c, b = card(FOOD)
+check("ce qu'il reste dans les sacs", plain(c.sub:GetText()):find("3") ~= nil, c.sub:GetText())
+check("bouton du jeu : utilise le plat", b._attr.type1 == "item" and b._attr.item == "item:" .. FOOD and b._attr.spell == nil and b._attr["target-slot"] == nil)
+local _, oil = card(BIGOIL)
+check("l'huile va droit sur l'arme principale", oil._attr.type1 == "item" and oil._attr["target-slot"] == 16)
+b._scripts.PostClick(b, "LeftButton")
+check("repas commencé : la carte s'efface", not card(FOOD) and shown() == 2, shown())
+pass(16); check("repas interrompu : elle revient", card(FOOD) ~= nil)
+AURAS[3] = { name = "Bien nourri", expirationTime = NOW + 900, duration = 900 }; AURAS[4] = { name = "Élixir des arcanes", expirationTime = NOW + 1800, duration = 1800 }
+WEAPON = { { hasEnchant = true, enchantType = 2, timeLeft = 1800000 } }
+FireEvent("UNIT_AURA", "player"); pass(1)
+check("buffs posés : plus de carte", shown() == 0, shown())
+AURAS[3], AURAS[4] = nil, nil; FireEvent("UNIT_AURA", "player"); pass(1)
+ns:ShowBuffChoice(); w = FORGEVERBuffChoice
+local dish
+w._scripts.OnMouseWheel(w, -9)
+for _, r in ipairs(rows(w)) do if r.x.x and r.x.x.c.id == FOOD2 then dish = r end end
+check("l'autre plat est proposé, décoché", dish and plain(dish.name:GetText()) == "Objet " .. FOOD2 and plain(dish.info:GetText()):find("Endurance") ~= nil, dish and dish.info:GetText())
+click(dish); pass(1)
+check("plat choisi à la main : c'est lui qu'on mange", card(FOOD2) and not card(FOOD))
+w:Hide()
+COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED"); have(); check("en combat : rien n'est touché", card(FOOD2) ~= nil)
+COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED"); pass(1); check("sacs vides : plus rien à proposer", not card(FOOD2) and not card(ARCANE))
+have({ FOOD, 1 }); ns:SetConfort("buffItems", false); pass(1.5); check("option coupée : seulement les sorts", shown() == 0, shown())
+ns:SetConfort("buffItems", true); INSIDE = false; ns:SetConfort("buffInst", false); pass(1.5); check("partout si tu préfères", card(FOOD) ~= nil)
+BAGS[0] = bag; INSIDE, WEAPON = nil, nil; AURAS = {}; FireEvent("BAG_UPDATE_DELAYED"); pass(1)
 ns:SetConfort("buffReminder", false)
 check("coupé : plus de carte ni de bouton", shown() == 0 and not secures[1]:IsShown())
 check("aucun sort lancé par l'addon", CASTS == 0)

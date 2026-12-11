@@ -8,6 +8,8 @@ local SIZES = ns.CONFORT_SIZES
 ns.ConfortDefine("alertes", "Buffs", {
   { key = "buffReminder", label = "Rappel de tes buffs", desc = "Une petite carte quand un buff manque ou va finir. Hors combat, un clic dessus relance le sort.", def = false, ofa = "buffReminder",
     more = { { key = "buffChoice", kind = "action", button = "Choisir…", run = function() ns:ShowBuffChoice() end } } },
+  { key = "buffItems", parent = "buffReminder", label = "Nourriture, élixirs et huiles de tes sacs", desc = "Ceux qui servent à ta spécialisation. Un clic sur la carte les utilise.", def = true },
+  { key = "buffInst", parent = "buffReminder", label = "Les consommables seulement en donjon et en raid", desc = "Ailleurs, aucune carte pour ta nourriture et tes élixirs.", def = true },
   { key = "buffSleepCities", parent = "buffReminder", label = "Pas dans les capitales", desc = "Aucune carte tant que tu es en ville.", def = true, ofa = "buffSleepCities" },
   { key = "buffFlash", parent = "buffReminder", label = "Cartes qui brillent", desc = "Une lueur douce pour les remarquer.", def = true, ofa = "buffFlash", ofaDef = true },
   { key = "buffIconOnly", parent = "buffReminder", label = "Icônes seules", desc = "Plus discret : l'icône et le temps restant, sans le nom.", def = false, ofa = "buffIconOnly" },
@@ -119,8 +121,139 @@ local function list()
 end
 local function warnOf(e)
   local v = list()[e.key]
-  if v == nil then return e.on and 60 or nil end
+  if v == nil then return (e.on or e.auto) and 60 or nil end
   return v or nil
+end
+
+---------------------------------------------------------------------------
+-- Consommables des sacs (données : ConsommablesData.lua) : plats, élixirs, flacons, huiles, pierres et poisons. Une carte
+-- par famille (deux élixirs d'Agilité ne s'ajoutent pas) : le meilleur pour ta spécialisation, ou celui que tu as coché.
+---------------------------------------------------------------------------
+local FAMILY = { SPFIRE = "SPDMG", SPFROST = "SPDMG", SPHOLY = "SPDMG", SPNAT = "SPDMG", SPSHA = "SPDMG", SPARC = "SPDMG", RAP = "AP" }
+local all -- [numéro d'objet] = { id, kind, spell, stats = { { clé, valeur } }, req, mask, fam }
+local same = {} -- [famille] = sorts de cette famille
+local function consumables()
+  if all then return all end
+  all = {}
+  for id, row in pairs(ns.CONSUMABLES or {}) do
+    local kind, spell, stats, req, mask = row:match("^(%l)|(%d+)|([^|]*)|(%d+)|(%d+)$")
+    if kind then
+      local c = { id = id, kind = kind, spell = tonumber(spell), stats = {}, req = tonumber(req), mask = tonumber(mask) }
+      for k, v in stats:gmatch("(%u[%u%d]*)=([%d.]+)") do c.stats[#c.stats + 1] = { k, tonumber(v) } end
+      local first = c.stats[1] and c.stats[1][1]
+      c.fam = kind == "f" and "food" or kind == "l" and "flask" or kind == "e" and "e:" .. (FAMILY[first] or first or "?") or nil
+      if c.fam then same[c.fam] = same[c.fam] or {}; table.insert(same[c.fam], c.spell) end
+      all[id] = c
+    end
+  end
+  return all
+end
+-- Ce qu'apporte un consommable à ta spécialisation (0 : rien). Une huile ou une pierre vaut par les dégâts de l'arme.
+local function worth(c)
+  local key = ns.GetProfileKey and ns:GetProfileKey()
+  local w, p = ns:GetWeights(key), ns.PROFILES[key or ""]
+  local s = 0
+  for _, x in ipairs(c.stats) do
+    if x[1] == "WDMG" then s = s + (p and p.dps == "melee" and x[2] * 5.8 or 0) else s = s + (w[x[1]] or 0) * x[2] end
+    if x[1] == "STA" and c.kind == "f" then s = s + 0.01 * x[2] end -- (un plat d'Endurance vaut mieux que rien)
+  end
+  return s
+end
+local bagList -- consommables des sacs : { c = …, n = combien }, relus quand les sacs changent
+local function inBags()
+  if bagList then return bagList end
+  local C, by, data = C_Container, {}, consumables()
+  bagList = {}
+  if not (C and C.GetContainerNumSlots and C.GetContainerItemID) then return bagList end
+  local level, _, class = UnitLevel("player") or 1, UnitClass("player")
+  for bag = 0, NUM_BAG_SLOTS or 4 do
+    for slot = 1, num(C.GetContainerNumSlots(bag)) or 0 do
+      local id = C.GetContainerItemID(bag, slot)
+      local c = num(id) and data[id]
+      if c and c.req <= level and (c.kind ~= "p" or class == "ROGUE") then
+        local i = C.GetContainerItemInfo and C.GetContainerItemInfo(bag, slot)
+        local n = type(i) == "table" and num(i.stackCount) or 1
+        if by[id] then by[id].n = by[id].n + n
+        else by[id] = { c = c, n = n }; bagList[#bagList + 1] = by[id] end
+      end
+    end
+  end
+  return bagList
+end
+local function weaponKind(slot)
+  local id = GetInventoryItemID and GetInventoryItemID("player", slot)
+  if not (id and C_Item and C_Item.GetItemInfoInstant) then return end
+  local ok, _, _, _, _, _, class, sub = pcall(C_Item.GetItemInfoInstant, id)
+  if ok then return num(class), num(sub) end
+end
+local function picks()
+  local c = ns.ConfortChar()
+  c.buffPick = c.buffPick or {}
+  return c.buffPick
+end
+-- Candidats d'une famille (ou d'une main), le choix du joueur d'abord, puis le plus utile
+local function candidates(key, slot)
+  local out, pick = {}, picks()[key]
+  local class, sub
+  if slot then class, sub = weaponKind(slot) end
+  for _, x in ipairs(inBags()) do
+    local c = x.c
+    local ok
+    if slot then ok = (c.kind == "w" or c.kind == "p") and class == 2 and (c.mask == 0 or math.floor(c.mask / 2 ^ (sub or 0)) % 2 == 1)
+    else ok = c.fam == key end
+    if ok then out[#out + 1] = { c = c, n = x.n, worth = worth(c) } end
+  end
+  table.sort(out, function(a, b)
+    if (a.c.id == pick) ~= (b.c.id == pick) then return a.c.id == pick end
+    if (a.c.kind == "p") ~= (b.c.kind == "p") then return a.c.kind == "p" end
+    if a.worth ~= b.worth then return a.worth > b.worth end
+    if a.c.req ~= b.c.req then return a.c.req > b.c.req end
+    return a.c.id < b.c.id
+  end)
+  return out
+end
+local function itemName(id) return C_Item and C_Item.GetItemNameByID and str(C_Item.GetItemNameByID(id)) or ns.CraftItemName(id) end
+local function inDungeon()
+  local ok, inside, kind = pcall(IsInInstance)
+  return ok and inside and (kind == "party" or kind == "raid") or false
+end
+-- Lignes surveillées : les sorts (entries), puis les consommables présents dans les sacs. everything : pour la fenêtre de choix
+local function withItems(everything)
+  local out = {}
+  local wanted = ns:ConfortOn("buffItems")
+  local here = everything or inDungeon() or not ns:ConfortOn("buffInst")
+  for _, e in ipairs(entries()) do
+    if e.weapon and not e.cast then
+      local l = wanted and candidates(e.key, e.weapon) or {}
+      local best = l[1]
+      out[#out + 1] = setmetatable({ item = best and best.c or false, left = best and best.n or 0, list = l, auto = here and best and (best.worth > 0 or best.c.kind == "p") or false }, { __index = e })
+    else out[#out + 1] = e end
+  end
+  if wanted and here then
+    local seen = {}
+    for _, x in ipairs(inBags()) do
+      local fam = x.c.fam
+      if fam and not seen[fam] then
+        seen[fam] = true
+        local l = candidates(fam)
+        out[#out + 1] = { key = fam, item = l[1].c, left = l[1].n, list = l, same = same[fam], auto = l[1].worth > 0 }
+      end
+    end
+  end
+  return out
+end
+ns._BuffItems = function() bagList = nil; return withItems(true) end -- (tests)
+-- « +20 Force · +2 % critique »
+local function gives(c)
+  local t = {}
+  for _, x in ipairs(c.stats) do
+    if #t < 2 and x[1] ~= "RAP" then
+      local v = string.format("%g", x[2])
+      t[#t + 1] = x[1] == "CRIT" and ns.FrEn("+" .. v .. " % critique", "+" .. v .. "% crit") or x[1] == "HIT" and ns.FrEn("+" .. v .. " % toucher", "+" .. v .. "% hit")
+        or x[1] == "WDMG" and "+" .. v .. " " .. ns.Tr("dégâts de l'arme") or "+" .. v .. " " .. ns.Tr(ns.STAT_LABELS[x[1]] or x[1])
+    end
+  end
+  return table.concat(t, ", ")
 end
 
 ---------------------------------------------------------------------------
@@ -156,6 +289,8 @@ end
 local function weaponLeft(slot)
   local f = C_Item and C_Item.GetWeaponEnchantInfo
   if not (f and GetInventoryItemID and GetInventoryItemID("player", slot)) then return math.huge end
+  local class = weaponKind(slot)
+  if class and class ~= 2 then return math.huge end -- (bouclier, objet tenu en main gauche)
   local ok, all = pcall(f, slot == 17 and 1 or 0) -- Enum.WeaponSlot : 0 main principale, 1 main secondaire
   if not ok or type(all) ~= "table" then return math.huge end
   for _, x in ipairs(all) do
@@ -167,7 +302,7 @@ local function remaining(e, map, blind)
   if e.track then return tracked() and math.huge or nil end
   if e.weapon then return weaponLeft(e.weapon) end
   local a
-  for _, ids in ipairs({ e.cast, e.same or {} }) do
+  for _, ids in ipairs({ e.cast or {}, e.same or {} }) do
     for _, id in ipairs(ids) do local n = spellName(id); a = a or (n and map[n]) end
   end
   if a then
@@ -185,9 +320,10 @@ end
 ---------------------------------------------------------------------------
 -- Cartes
 ---------------------------------------------------------------------------
-local MAX, CW, CH, GAP, ICON = 4, 236, 48, 6, 34
+local MAX, CW, CH, GAP, ICON = 6, 236, 48, 6, 34
 local holder
 local cards, secures, snoozed = {}, {}, {}
+local busy = {} -- [clé] = jusqu'à quand : on vient de cliquer, le buff arrive (dix secondes pour un repas)
 local active, pending, turn, testUntil, ticker = false, false, 0, 0, nil
 local check, sync
 
@@ -198,7 +334,7 @@ local function paint(c)
     c.sub:SetText("Temps restant : " .. clock(left)); c.time:SetText(clock(left))
     c.bar:SetWidth(math.max(1, (CW - 20) * math.min(1, left / (c.dur or 60)))); c.bar:Show()
   else
-    c.sub:SetText(c.e and c.e.track and "Pistage éteint" or "Buff manquant"); c.time:SetText("!"); c.bar:Hide()
+    c.sub:SetText(c.e and c.e.track and "Pistage éteint" or c.e and c.e.item and ns.FrEn("Il t'en reste " .. c.e.left, c.e.left .. " left") or "Buff manquant"); c.time:SetText("!"); c.bar:Hide()
   end
 end
 local function savePlace()
@@ -215,8 +351,9 @@ local function wire(f, card)
   f:SetScript("OnDragStop", savePlace)
   f:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    ns.TrAdd(GameTooltip, card.label or "", 1, 0.82, 0)
-    ns.TrAdd(GameTooltip, f == card and "Clic droit : ignorer · Glisser : déplacer" or "Clic : lancer · Clic droit : ignorer · Glisser : déplacer", 0.75, 0.75, 0.75, true)
+    local item = card.e and card.e.item
+    if item then pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. item.id) else ns.TrAdd(GameTooltip, card.label or "", 1, 0.82, 0) end
+    ns.TrAdd(GameTooltip, f == card and "Clic droit : ignorer · Glisser : déplacer" or item and "Clic : l'utiliser · Clic droit : ignorer · Glisser : déplacer" or "Clic : lancer · Clic droit : ignorer · Glisser : déplacer", 0.75, 0.75, 0.75, true)
     GameTooltip:Show()
   end)
   f:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -269,20 +406,28 @@ function sync()
     local c, b = cards[i], secures[i]
     local _, name
     if c and c:IsShown() and c.e and c.e.cast then _, name = castOf(c.e) end
+    local item = c and c:IsShown() and c.e and c.e.item
+    if item then name = "item:" .. item.id end
     local x, y = c and c:GetLeft(), c and c:GetTop()
     if active and name and num(x) and num(y) then
       if not b then
         b = CreateFrame("Button", "FORGEVERBuffCast" .. i, UIParent, "SecureActionButtonTemplate")
         b:SetFrameStrata("HIGH"); b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         b:SetAttribute("useOnKeyDown", false) -- (au relâchement : glisser la carte ne lance rien)
-        b:SetAttribute("type1", "spell"); b:SetAttribute("unit", "player")
-        b:SetScript("PostClick", function(_, btn) if btn == "RightButton" then ignore(c) end end)
+        b:SetAttribute("unit", "player")
+        b:SetScript("PostClick", function(_, btn)
+          if btn == "RightButton" then return ignore(c) end
+          if c.e and c.e.item then busy[c.e.key] = now() + (c.e.item.kind == "f" and 14 or 5); check() end
+        end)
         wire(b, c)
         secures[i] = b
       end
       b:SetScale(holder:GetScale()); b:SetSize(c:GetWidth(), c:GetHeight())
       b:ClearAllPoints(); b:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
-      b:SetAttribute("spell", name) -- (par son nom : le jeu prend le rang le plus haut)
+      -- Un sort par son nom : le jeu prend le rang le plus haut. Un objet du sac ; une huile va droit sur l'arme de la carte.
+      b:SetAttribute("type1", item and "item" or "spell")
+      b:SetAttribute("spell", not item and name or nil); b:SetAttribute("item", item and name or nil)
+      b:SetAttribute("target-slot", item and c.e.weapon or nil)
       b:Show()
     elseif b then b:Hide() end
   end
@@ -315,9 +460,11 @@ function check()
   local due, nextIn = {}, nil
   if active and not quiet() then
     local map, blind = readAuras()
-    for _, e in ipairs(entries()) do
+    for _, e in ipairs(withItems()) do
       local warn = warnOf(e)
-      if warn then
+      local wait = busy[e.key] and busy[e.key] - now() or 0
+      if warn and wait > 0 then nextIn = math.min(nextIn or math.huge, wait)
+      elseif warn then
         local left, dur = remaining(e, map, blind)
         if dur then warn = math.min(warn, dur / 2) end -- (buff court : jamais d'alerte dès qu'il est posé)
         if left and left > warn then
@@ -337,9 +484,9 @@ function check()
     if d then
       c = c or newCard(i)
       local id, name
-      if d.test then name = "Exemple de buff" elseif d.e.cast then id, name = castOf(d.e) else name = d.e.label end
+      if d.test then name = "Exemple de buff" elseif d.e.cast then id, name = castOf(d.e) elseif d.e.item then name = itemName(d.e.item.id) else name = d.e.label end
       c.e, c.exp, c.dur, c.label = d.e or false, d.left > 0 and now() + d.left or false, d.dur or false, name
-      c.icon:SetTexture(id and ns:SpellIcon(id) or "Interface\\Icons\\" .. (d.e and d.e.icon or "Spell_Holy_WordFortitude"))
+      c.icon:SetTexture(d.e and d.e.item and C_Item.GetItemIconByID(d.e.item.id) or id and ns:SpellIcon(id) or "Interface\\Icons\\" .. (d.e and d.e.icon or "Spell_Holy_WordFortitude"))
       c.name:SetText(name or "")
       if not c:IsShown() then place(c, i) end
       paint(c); c:Show()
@@ -372,6 +519,9 @@ ev:SetScript("OnEvent", function(_, event, unit, _, spell)
     if holder then holder:StopMovingOrSizing() end -- (le bouton caché ne dira plus que la souris l'a lâché)
     return
   elseif event == "SPELLS_CHANGED" then book = nil
+  elseif event == "BAG_UPDATE_DELAYED" then
+    bagList = nil
+    if not calm() then return end -- (en combat, rien à utiliser : relu à la fin)
   elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
     -- Relancé pendant que les buffs sont illisibles : la durée connue repart de zéro
     local name = num(spell) and spellName(spell)
@@ -382,12 +532,12 @@ ev:SetScript("OnEvent", function(_, event, unit, _, spell)
   end
   soon()
 end)
-ns.ConfortWhen({ "buffReminder", "buffSleepCities", "buffFlash", "buffIconOnly", "buffScale" }, function(on)
+ns.ConfortWhen({ "buffReminder", "buffSleepCities", "buffFlash", "buffIconOnly", "buffScale", "buffItems", "buffInst" }, function(on)
   active = on
   if ev.UnregisterAllEvents then ev:UnregisterAllEvents() end
   if on then
     for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_ENTERING_WORLD",
-      "ZONE_CHANGED_NEW_AREA", "SPELLS_CHANGED", "MINIMAP_UPDATE_TRACKING", "WEAPON_ENCHANT_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
+      "ZONE_CHANGED_NEW_AREA", "SPELLS_CHANGED", "MINIMAP_UPDATE_TRACKING", "WEAPON_ENCHANT_CHANGED", "BAG_UPDATE_DELAYED" }) do pcall(ev.RegisterEvent, ev, e) end
     for _, e in ipairs({ "UNIT_AURA", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_INVENTORY_CHANGED" }) do pcall(ev.RegisterUnitEvent, ev, e, "player") end
   end
   for _, c in ipairs(cards) do c:Hide() end -- (reposées avec les nouveaux réglages)
@@ -405,13 +555,25 @@ end
 -- Choix des buffs : une ligne par buff connu, le bouton règle le moment de l'alerte
 local choice, drawChoice
 local function delayText(s) return s == 0 and "À la fin" or s < 60 and s .. " s avant" or string.format("%d min avant", s / 60) end
+-- Une ligne par sort ; une par consommable des sacs (cocher l'autre plat le remplace)
+local function choiceRows()
+  local out = {}
+  for _, e in ipairs(withItems(true)) do
+    if e.list and #e.list > 0 then
+      for i, x in ipairs(e.list) do out[#out + 1] = { e = e, x = x, first = i == 1 } end
+    else out[#out + 1] = { e = e, first = true } end
+  end
+  return out
+end
 function drawChoice()
-  choice:List(entries(), function(r, e)
-    local warn = warnOf(e)
+  choice:List(choiceRows(), function(r, row)
+    local e, x = row.e, row.x
+    local warn = row.first and warnOf(e) or nil
     local id, name = castOf(e)
-    r:Fill(e, { check = warn ~= nil, icon = id and ns:SpellIcon(id) or "Interface\\Icons\\" .. (e.icon or "INV_Misc_QuestionMark"), name = name or e.label,
-      link = id and "spell:" .. id or nil, tip = not e.cast and "À poser depuis tes sacs : la carte te prévient seulement." or nil,
-      button = warn and delayText(warn) or nil,
+    if x then name = (e.weapon and ns.Tr(e.weapon == 17 and "Arme secondaire" or "Arme principale") .. ns.FrEn(" : ", ": ") or "") .. itemName(x.c.id) end
+    r:Fill(row, { check = warn ~= nil, icon = x and C_Item.GetItemIconByID(x.c.id) or id and ns:SpellIcon(id) or "Interface\\Icons\\" .. (e.icon or "INV_Misc_QuestionMark"), name = name or e.label,
+      link = x and "item:" .. x.c.id or id and "spell:" .. id or nil, tip = not (e.cast or x) and "Rien dans tes sacs pour cette arme : la carte te prévient seulement." or nil,
+      info = x and not warn and gives(x.c) or nil, button = warn and delayText(warn) or nil,
       act = function()
         local at = 1
         for i, w in ipairs(WARN) do if w == warn then at = i end end
@@ -419,8 +581,9 @@ function drawChoice()
         drawChoice(); soon()
       end,
       click = function()
+        if x then picks()[e.key] = x.c.id end
         list()[e.key] = not warn and 60 or false
-        snoozed[e.key] = nil
+        snoozed[e.key], busy[e.key] = nil, nil
         drawChoice(); soon()
       end })
   end, "Ton personnage ne connaît encore aucun buff à surveiller.")
@@ -428,10 +591,10 @@ end
 function ns:ShowBuffChoice()
   if choice and choice:IsShown() then choice:Hide() return end
   if not choice then
-    choice = ns.ToolWindow("FORGEVERBuffChoice", "Buffs à surveiller", 400, 74, 9, function() drawChoice() end)
+    choice = ns.ToolWindow("FORGEVERBuffChoice", "Buffs à surveiller", 460, 74, 10, function() drawChoice() end)
     choice.hint:SetText("Pour ce personnage. Coche un buff, puis choisis à droite quand te prévenir.")
   end
-  book = nil
+  book, bagList = nil, nil
   choice:Show(); drawChoice()
 end
 

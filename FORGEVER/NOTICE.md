@@ -59,6 +59,21 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Techniques de familier (ConfortFamilierData.lua)** : bêtes qui enseignent chaque rang d'après
   [Petopia](https://www.wow-petopia.com/forever/) et QuestieDB (GPL-3), sorts lus dans les tables du client sur
   [wago.tools](https://wago.tools), réunis par OneForAll (GPL-3.0-or-later). Généré par tools/gen_confort_data.py.
+- **Services sur la carte et maîtrises d'armes (ServicesData.lua)** : maîtres de classe et d'armes, banques, hôtels des
+  ventes, auberges, écuries, munitions et réparations tirés de [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3) ;
+  maîtrises d'armes et leur prix tirés de « What's Training? » (Fusionpit), licence MIT. Généré par tools/gen_services.lua.
+- **Prix des marchands (PrixMarchandsData.lua)** : prix de base des fournitures et des recettes, lus dans les tables du client
+  WoW Forever sur [wago.tools](https://wago.tools). Généré par tools/gen_vendor_prices.py.
+- **Nourriture, élixirs, huiles et pierres (ConsommablesData.lua)** : buffs et caractéristiques lus dans les tables du client
+  WoW Forever sur [wago.tools](https://wago.tools). Généré par tools/gen_consumables.py.
+- **Réaux de Terremine (Reals.lua)** : boss et prix relevés sur [Wowhead Forever](https://www.wowhead.com/forever),
+  [forg.gg](https://forg.gg/en/forever/tips/undermine-real) et
+  [wowforevertierlist.org](https://wowforevertierlist.org/guides/undermine-reals), puis corrigés par ce que tes boss donnent.
+- **Amélioration du set de donjon (SetDonjon.lua)** : quêtes, ordre, classes et noms français tirés de
+  [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3) ; quantités, or et lieux vérifiés sur les guides WoW Forever de
+  [Warcraft Tavern](https://www.warcrafttavern.com/forever/guides/dungeon-set-2-quests/) et de
+  [Method](https://www.method.gg/wow-forever/dungeon-tier-sets-and-full-tier-dungeon-set-quest-chain-guide-in-wow-forever) ;
+  textes écrits pour l'addon.
 - **Builds de talents conseillés (TalentBuildsData.lua)** : répartitions de points publiées par ForeverDB
   (foreverdb.net), citées avec leur source dans l'addon ; ForeverDB n'est pas associé à ce projet.
 - **Explications « Pourquoi » de chaque talent (ns.TALENT_WHY, TalentBuildsData.lua)** : rédigées pour l'addon, avec nos

@@ -122,4 +122,34 @@ ns:AttuneChanged(); RunTimers()
 local republished = false
 for _, s in ipairs(SENT) do if s[2]:find("~P~", 1, true) or s[2]:find("~M~", 1, true) then republished = true end end
 check("quête rendue : fiche republiée pour la guilde", republished)
+-- Set de donjon : la suite de quêtes de Deliana ou de Mokvar, à part des accès (ns.ATTUNEMENTS garde son ordre)
+ns:ShowHub("attune")
+local S = ns.DungeonSet()
+check("set de donjon : 29 étapes, celles du guerrier de la Horde", #S.steps == 29 and S.steps[1].q[1] == 8920 and #S.steps[1].q == 1 and S.steps[8].q[1] == 8944 and S.steps[17].q[1] == 9022 and S.steps[29].q[1] == 9013)
+check("amulette : Grisesabots à gauche, Isalien à droite pour un guerrier", S.steps[21].q[1] == 8966 and S.steps[24].q[1] == 8990 and S.steps[23].q[1] == 8985)
+check("toujours à part des accès de la guilde", #ns.ATTUNEMENTS == 9)
+local function setRows() local t = {}; for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data and r.data.key and r.data.key:find("^att:set05") then t[r.data.key] = r end end return t end
+check("page : une ligne de plus, repliée tant que rien n'est commencé", setRows()["att:set05"] ~= nil)
+local BAG = { [22381] = 7, [16203] = 4 }
+local OLDCOUNT = C_Item.GetItemCount
+C_Item.GetItemCount = function(id) return BAG[id] or 0 end
+DONE[8920], INLOG[8923] = true, true
+WFOHubFrame.attOpen.set05 = true; ns:ShowHub("attune")
+local p05 = ns:AttuneProgress(S)
+check("première étape faite, la suivante est dans le journal", p05.next == 2 and p05.steps[2].state == "log" and not p05.done)
+local need, gold, cost, all = ns:SetShopping(p05)
+local miss = {}; for _, b in ipairs(need) do miss[b[1]] = (miss[b[1]] or 0) + b[2] end
+check("liste d'avance : ce qui manque vraiment", miss[16006] == 1 and not miss[16203] and miss[12810] == 20 and miss[20520] == 4 and not miss[21982])
+check("or des quêtes qui restent : 200 po", gold == 2000000, gold)
+check("ligne « À préparer d'avance »", setRows()["att:set05:buy"] ~= nil and setRows()["att:set05:3"] ~= nil)
+check("objets comptés sur l'étape", (setRows()["att:set05:3"].sub._text or ""):find("4/4") ~= nil, setRows()["att:set05:3"].sub._text)
+local went; local GO = ns.GoTo; ns.GoTo = function(m, x, y) went = m; return true end
+setRows()["att:set05:3"]._scripts.OnClick(setRows()["att:set05:3"], "LeftButton"); ns.GoTo = GO
+check("clic : repère chez Mux", went == 1446, went)
+check("clic droit : rien à corriger à la main", setRows()["att:set05"].data.onRightClick == nil)
+DONE[9013] = true; check("dernière quête faite : tout est vert", ns:AttuneProgress(S).done); DONE[9013], DONE[8920], INLOG[8923] = nil, nil, nil
+PLAYER.faction, PLAYER.class = "Alliance", "PALADIN"
+S = ns.DungeonSet(); check("paladin de l'Alliance : ses propres quêtes", S.steps[1].q[1] == 8908 and S.steps[21].q[1] == 8969 and S.steps[24].q[1] == 8989 and S.steps[1].bring[1][1] == 21928)
+PLAYER.faction, PLAYER.class = "Horde", "WARRIOR"
+C_Item.GetItemCount = OLDCOUNT
 print(fails == 0 and "HARMONISATIONS OK" or ("ÉCHEC : " .. fails .. " contrôle(s)"))

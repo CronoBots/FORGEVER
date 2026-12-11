@@ -3369,7 +3369,7 @@ end
 
 
 local ATT_ICONS = { mc = "Interface\\Icons\\Spell_Fire_Fire", bwl = "Interface\\Icons\\INV_Misc_Head_Dragon_Black",
-  naxx = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01" }
+  naxx = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", set05 = "Interface\\Icons\\INV_Chest_Plate10" }
 local STEP_ICONS = { done = "Interface\\RaidFrame\\ReadyCheck-Ready", log = "Interface\\GossipFrame\\ActiveQuestIcon",
   todo = "Interface\\GossipFrame\\AvailableQuestIcon" }
 local function attIcon(a) return ATT_ICONS[a.key] or (a.items and itemIcon(a.items[1])) or "Interface\\Icons\\INV_Misc_Key_03" end

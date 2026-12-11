@@ -22,6 +22,7 @@ ns.ConfortDefine("butin", "Marchands", {
     run = function() ns:ShowConfortList("junk") end },
   { key = "restock", label = "Se réapprovisionner chez les marchands", desc = "Rachète ce qui manque : flèches, eau, composants… Une quantité à garder par objet, pour ce personnage.", def = true, ofa = "restock",
     more = { { key = "restockList", kind = "action", button = "Liste…", run = function() ns:ShowConfortList("restock") end } } },
+  { key = "buyBack", label = "Racheter un objet vendu par erreur", desc = "Une petite carte à côté du marchand, seulement si l'objet t'améliorait, sert à une quête ou vaut bien plus à l'hôtel des ventes.", def = true },
 })
 ns.ConfortDefine("butin", "Marquer un objet", {
   { key = "junkKey", kind = "choice", options = JUNK_KEYS, def = "alt-right", ofa = "junkKey", label = "Clic pour marquer un objet de tes sacs",

@@ -18,6 +18,11 @@ ns.ConfortDefine("carte", "Repères", {
   { key = "lmFlight", parent = "mapLandmarks", label = "Maîtres de vol", desc = "Ceux de ton camp. En rouge : pas encore appris (dès que tu as ouvert une carte des vols sur ce continent).", def = true, ofa = "lmFlight", ofaDef = true },
   { key = "lmFlightCont", parent = "mapLandmarks", label = "Maîtres de vol sur le continent", desc = "Les mêmes, sur la carte du continent entier.", def = true, ofa = "lmFlightCont", ofaDef = true },
   { key = "lmTransport", parent = "mapLandmarks", label = "Bateaux, zeppelins et tram", desc = "Leur destination et le prochain départ. Un clic ouvre la carte d'arrivée.", def = true, ofa = "lmTransport", ofaDef = true },
+  { key = "lmTrainers", parent = "mapLandmarks", label = "Maîtres de ta classe et maîtres d'armes", desc = "Passe la souris dessus : ce qu'ils peuvent encore t'apprendre, et à quel prix. Un clic pose un repère.", def = true },
+  { key = "lmProfs", parent = "mapLandmarks", label = "Maîtres de tes métiers", desc = "Ceux qui ont encore quelque chose pour toi. Un clic pose un repère.", def = true },
+  { key = "lmBank", parent = "mapLandmarks", label = "Banque, hôtel des ventes et auberge", desc = "Dans les villes et les villages.", def = true },
+  { key = "lmHunter", parent = "mapLandmarks", label = "Écuries et munitions", desc = "Pour les chasseurs : où laisser ton familier et remplir ton carquois.", def = true, hide = function() return select(2, UnitClass("player")) ~= "HUNTER" end },
+  { key = "lmRepair", parent = "mapLandmarks", label = "Réparation", desc = "Les marchands qui réparent ton équipement.", def = false },
   { key = "lmTransitions", parent = "mapLandmarks", label = "Passages entre les zones", desc = "La zone où mène chaque passage. Un clic ouvre sa carte.", def = true, ofa = "lmTransitions", ofaDef = true },
   { key = "mapBooks", parent = "mapLandmarks", label = "Livres de bibliothèque à trouver", desc = "Un livre quitte la carte dès que tu l'as ramassé ou rapporté.", def = true, ofa = "mapBooks", ofaDef = true },
   { key = "lmSkyborne", parent = "mapLandmarks", label = "Lignes telluriques des Célestins", desc = "Les endroits où un Célestin recharge son pouvoir racial.", def = false, ofa = "lmSkyborne" },
@@ -257,7 +262,7 @@ local function pinLevel()
   return math.min((ns.isNum(n) and n > 0 and n or 2002) + 15, 9000)
 end
 ns.MapPinLevel = pinLevel -- (points de la guilde aussi, GuildMap.lua)
-local CLICK = { entree = true, quai = true, passage = true }
+local CLICK = { entree = true, quai = true, passage = true, service = true }
 local holder
 local pins, shown = {}, {}
 
@@ -279,6 +284,7 @@ end
 
 local function fillTip(tt, e)
   local d = e.d
+  if e.kind == "service" then return ns._ServiceTip(tt, d) end
   if e.kind == "entree" then
     for i = 4, #d do
       local info, date = ns.INSTANCE_INFO[d[i]], notOpen(d[i])
@@ -335,6 +341,7 @@ local function pinClick(pin)
   local e = pin.entry
   if not e then return end
   local d = e.d
+  if e.kind == "service" then return ns._ServiceClick(d) end
   if e.kind == "entree" then
     if #d == 4 then return openDungeon(d[4]) end
     local l = {}
@@ -367,7 +374,11 @@ local function newPin()
 end
 local function icon(tex, e)
   local atlas = e.atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(e.atlas) and e.atlas
-  if atlas then tex:SetAtlas(atlas) else tex:SetTexture(MEDIA .. "lieu_" .. e.tex); tex:SetTexCoord(0, 1, 0, 1) end
+  if atlas then tex:SetAtlas(atlas)
+  elseif e.kind == "service" then -- (les petits dessins du jeu ; une icône d'objet perd son cadre)
+    tex:SetTexture(e.tex)
+    if e.tex:find("Icons", 1, true) then tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) else tex:SetTexCoord(0, 1, 0, 1) end
+  else tex:SetTexture(MEDIA .. "lieu_" .. e.tex); tex:SetTexCoord(0, 1, 0, 1) end
   local c = not atlas and e.color
   if c then tex:SetVertexColor(c[1], c[2], c[3]) else tex:SetVertexColor(1, 1, 1) end
 end
@@ -409,6 +420,9 @@ local function entries(map)
     for _, v in ipairs(D.vols) do
       if v[2] == map and masterForMe(v) then add("vol", v[3], v[4], v, 18, "vol", learned(v) == false and RED or BLUE) end
     end
+  end
+  for _, p in ipairs(ns._MapServices(map)) do
+    add("service", p.x, p.y, p, p.svc == "armes" and 15 or 18, ns._ServiceIcon(p))
   end
   if on("mapBooks") then
     for _, b in ipairs(D.livres) do
@@ -577,7 +591,7 @@ local function hookMap()
   hooksecurefunc(WorldMapFrame, "OnMapChanged", function() draw() end)
   hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() place() end)
 end
-ns.ConfortWhen({ "mapLandmarks", "lmDungeons", "lmFlight", "lmFlightCont", "lmTransport", "lmTransitions", "mapBooks", "lmSkyborne" }, function(on)
+ns.ConfortWhen({ "mapLandmarks", "lmDungeons", "lmFlight", "lmFlightCont", "lmTransport", "lmTransitions", "mapBooks", "lmSkyborne", "lmTrainers", "lmProfs", "lmBank", "lmHunter", "lmRepair" }, function(on)
   if on then hookMap() end
   draw()
 end)

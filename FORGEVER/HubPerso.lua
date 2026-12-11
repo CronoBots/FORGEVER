@@ -499,6 +499,16 @@ PAGE_FUNCS.trainer = function()
     list[#list + 1] = { title = ns.N(#petNow, "technique de familier chez le dresseur de familiers", "techniques de familier chez le dresseur de familiers"), quality = 1,
       icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Chez le dresseur de familiers de ta ville", noWish = true }
   end
+  -- Maîtrises d'armes que ta classe peut encore apprendre (Services.lua)
+  local arms, level = ns:WeaponsToLearn(), UnitLevel("player") or 1
+  if #arms > 0 then list[#list + 1] = { header = "Maîtrises d'armes", count = #arms } end
+  for _, w in ipairs(arms) do
+    local m, where = w.masters[1], {}
+    for _, p in ipairs(w.masters) do where[#where + 1] = p.name .. " (" .. ns.ServiceMapName(p.map) .. ")" end
+    list[#list + 1] = { key = "arme:" .. w.id, spellID = w.id, title = (ns:SpellLabel(w.id)), quality = 1, icon = ns:SpellIcon(w.id), noWish = true,
+      sub = (w.level > level and "Niveau " .. w.level .. " · " or "") .. table.concat(where, ", "), right = ns.MoneyText(w.cost),
+      tip = "Clic : poser un repère et ouvrir la carte", onClick = function() ns.GoTo(m.map, m.x, m.y, m.name, true) end }
+  end
   showRows(list, "Rien à apprendre chez ton maître de classe : tout est déjà appris.")
 end
 
@@ -788,6 +798,14 @@ end
 -- Harmonisations et clés : chaque chaîne de quêtes étape par étape, dépliable (état lu sur le client : quêtes
 -- terminées, quêtes du journal, objets possédés)
 
+-- Infobulle d'une étape du set de donjon : où, comment, ce qu'on y gagne
+local function tipOf(st)
+  local t = { st.z }
+  if st.how then t[#t + 1] = st.how end
+  if st.give then t[#t + 1] = ns.FrEn("Tu y gagnes : ", "You get: ") .. ns.Tr(st.give) end
+  if st.go then t[#t + 1] = "Clic : flèche et repère sur la carte" end
+  return t
+end
 PAGE_FUNCS.attune = function()
   local s, acc = skin(), accent()
   hub.pageTitle:SetText("Harmonisations")
@@ -795,6 +813,7 @@ PAGE_FUNCS.attune = function()
   local rec = ns:UpdateMyRecord()
   local groups = { open = {}, soon = {} }
   local doneCount, shown, anyOpen = 0, 0, false
+  local set05 = ns.DungeonSet() -- (set de donjon amélioré : à part des accès, voir SetDonjon.lua)
   for _, a in ipairs(ns.ATTUNEMENTS) do
     local st, when = ns:AttuneState(a.key)
     if groups[st] then table.insert(groups[st], { a = a, when = when }) end
@@ -805,11 +824,12 @@ PAGE_FUNCS.attune = function()
     list[#list + 1] = { header = header, count = #entries }
     for _, e in ipairs(entries) do
       local a = e.a
-      shown = shown + 1
+      if not a.set then shown = shown + 1 end
       local p = ns:AttuneProgress(a)
       local manual = rec.attManual and rec.attManual[a.key]
-      local done = ns.AttOf(rec, a.key)
-      if done then doneCount = doneCount + 1 end
+      local done
+      if a.set then done = p.done else done = ns.AttOf(rec, a.key) end
+      if done and not a.set then doneCount = doneCount + 1 end
       local doneSteps = 0
       for _, x in ipairs(p.steps) do if x.state == "done" then doneSteps = doneSteps + 1 end end
       -- Déplié par défaut : les chaînes commencées et pas finies
@@ -825,6 +845,7 @@ PAGE_FUNCS.attune = function()
       else
         sub = string.format("|cffffd100Étape suivante :|r %s |cff9a9a9a(%s)|r%s", nx.step.t, nx.step.z, nx.state == "log" and " · |cff4dff66dans ton journal|r" or "")
       end
+      if a.set and doneSteps == 0 and (UnitLevel("player") or 60) < 58 then sub = "Dès le niveau 58, avec les brassards de ton set de donjon" end
       if e.when then sub = "|cffffd100Ouvre le " .. e.when:gsub("^(%d+)-(%d+)-(%d+)$", "%3/%2") .. "|r · " .. sub end
       list[#list + 1] = { key = "att:" .. a.key, title = a.name, quality = 1, icon = attIcon(a), sub = sub,
         titleColor = done and { 0.3, 1, 0.4 } or nil,
@@ -832,29 +853,46 @@ PAGE_FUNCS.attune = function()
         right2 = p.total > 0 and (open and "|TInterface\\Buttons\\UI-MinusButton-Up:18:18|t" or "|TInterface\\Buttons\\UI-PlusButton-Up:18:18|t") or "",
         pct = done and 100 or (p.total > 0 and doneSteps / p.total * 100 or nil),
         onClick = p.total > 0 and function() hub.attOpen[a.key] = not open; ns:ShowHub("attune") end or nil,
-        onRightClick = function() ns:ToggleAttManual(a.key); ns:ShowHub("attune") end,
-        tipLines = { "Clic : " .. (open and "replier" or "voir") .. " la chaîne · clic droit : corriger ton statut à la main",
+        onRightClick = not a.set and function() ns:ToggleAttManual(a.key); ns:ShowHub("attune") end or nil,
+        tipLines = a.set and { "Clic : " .. (open and "replier" or "voir") .. " la chaîne", "Tes pièces de donjon deviennent leur version améliorée : elles sont reprises en échange.",
+            "Être honoré auprès de l'Aube d'argent est demandé en route." } or { "Clic : " .. (open and "replier" or "voir") .. " la chaîne · clic droit : corriger ton statut à la main",
           "(l'addon lit tes quêtes terminées, ton journal et tes objets)" } }
       if open then
+        if a.set and not done then
+          local need, gold, cost, all = ns:SetShopping(p)
+          if #need > 0 or gold > 0 then
+            local tips = { "Pour toutes les étapes qui restent.", ns.Tr("Or demandé par les quêtes : ") .. ns.MoneyText(gold),
+              cost and ns.Tr(all and "Objets, aux prix de l'hôtel des ventes : " or "Objets, pour ceux dont le prix est connu : ") .. ns.MoneyText(cost) or "Ouvre l'hôtel des ventes pour connaître le prix des objets." }
+            for k, l in ipairs(ns.SetShoppingLines(need)) do table.insert(tips, k, l) end
+            list[#list + 1] = { key = "att:" .. a.key .. ":buy", indent = 24, title = "À préparer d'avance", quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_10",
+              titleColor = acc, sub = #need > 0 and table.concat(ns.SetShoppingLines(need), " · ") or "Tu as déjà tout ce qui s'achète.", right = ns.MoneyShort(gold + (cost or 0)),
+              tipLines = tips }
+          end
+        end
         for i, x in ipairs(p.steps) do
           local st = x.step
           local isNext = i == p.next
+          local needs = a.set and x.state ~= "done" and ns.SetStepNeeds(st) or nil
           local stateTxt = x.state == "done" and "|cff4dff66✓ Faite|r" or (x.state == "log" and "|cffffd100Dans ton journal|r"
             or (isNext and "|cffffd100► Prochaine étape|r" or "|cff9a9a9aÀ faire|r"))
           list[#list + 1] = { key = "att:" .. a.key .. ":" .. i, indent = 24, title = st.t, quality = 1, icon = STEP_ICONS[x.state],
             titleColor = x.state == "done" and s.muted or (isNext and acc or s.text),
-            sub = stateTxt .. " · " .. st.z .. (st.par and " · |cff9a9a9adans n'importe quel ordre|r" or ""),
-            right = tostring(i), rightColor = s.muted,
-            tip = "Quête n° " .. table.concat(st.q, " ou ") .. (st.alt and (" — " .. st.alt) or "") }
+            sub = stateTxt .. " · " .. (needs or st.z) .. (st.par and " · |cff9a9a9adans n'importe quel ordre|r" or ""),
+            right = st.give or tostring(i), rightColor = st.give and x.state ~= "done" and acc or s.muted,
+            onClick = st.go and function() ns.GoTo(st.go[1], st.go[2], st.go[3], ns.Tr(st.t), true) end or nil,
+            tip = "Quête n° " .. table.concat(st.q, " ou ") .. (st.alt and (" — " .. st.alt) or ""),
+            tipLines = a.set and tipOf(st) or nil }
         end
       end
     end
   end
   block(groups.open, "Disponibles maintenant")
   block(groups.soon, "Ouvrent bientôt : prépare-toi")
+  block({ { a = set05 } }, "Set de donjon")
   -- Un seul bouton pour tout déplier ou tout replier, selon ce qui est ouvert
   toolButton(1, anyOpen and "Tout replier" or "Tout déplier", 100, function()
     for _, a in ipairs(ns.ATTUNEMENTS) do hub.attOpen[a.key] = not anyOpen end
+    hub.attOpen[set05.key] = not anyOpen
     ns:ShowHub("attune")
   end)
   hub.pageSub:SetText(string.format("%d sur %d terminées, pour les donjons et raids ouverts. Clic : les étapes · clic droit : corriger ton statut.", doneCount, shown))
