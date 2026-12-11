@@ -24,7 +24,7 @@ ns.ConfortDefine("carte", "Repères", {
   { key = "mapButton", label = "Bouton FORGEVER sur la carte", desc = "Un petit logo en haut à gauche de la carte, pour choisir tes repères sans la quitter.", def = true, ofa = "mapButton", ofaDef = true },
 })
 ns.ConfortDefine("carte", "Voyages", {
-  { key = "flightTimes", menu = false, label = "Temps de vol", desc = "Le temps qui reste pendant le vol, et la durée de chaque trajet sur la carte des vols. Plus tu voles, plus c'est juste.", def = true, ofa = "flightTimes", ofaDef = true },
+  { key = "flightTimes", menu = false, label = "Temps de vol", desc = "Le temps qui reste pendant le vol, avec le bouton pour demander l'arrêt, et la durée de chaque trajet sur la carte des vols. Plus tu voles, plus c'est juste.", def = true, ofa = "flightTimes", ofaDef = true },
   { key = "flightRemind", menu = false, label = "Rappel des maîtres de vol", desc = "Un mot dans la discussion en arrivant dans une zone dont tu n'as pas appris le maître de vol.", def = true, ofa = "flightRemind", ofaDef = true },
 })
 ns.ConfortDefine("alertes", "Voyages", {
@@ -606,7 +606,7 @@ local function flightTo(slot)
   local r = { key = taxi.node[taxi.here] .. ">" .. taxi.node[slot], name = taxi.name[slot] }
   local ok, n = pcall(GetNumRoutes or function() end, slot)
   n = ok and ns.isNum(n) and n or 0
-  local sum = EXTRA
+  local sum, stops = EXTRA, {}
   if n > 0 and TaxiGetNodeSlot then
     for i = 1, n do
       local ok2, a = pcall(TaxiGetNodeSlot, slot, i, true)
@@ -614,12 +614,13 @@ local function flightTo(slot)
       local len = ok2 and ok3 and legLength(a, b)
       if not len then sum = nil break end
       sum = sum + len / SPEED
+      stops[i] = { name = taxi.name[b], secs = sum }
     end
   else
     local len = legLength(taxi.here, slot)
     sum = len and sum + len / SPEED
   end
-  r.base = sum
+  r.base, r.stops = sum, sum and stops[1] and stops or nil -- (étapes : les maîtres de vol survolés, l'arrivée en dernier)
   r.measured = ns.isNum(db.t[r.key])
   r.secs = r.measured and db.t[r.key] or (sum and sum * db.k)
   taxi.memo[slot] = r
@@ -633,12 +634,25 @@ local function flightTip(slot)
   GameTooltip:Show()
 end
 
+-- Bouton rouge du jeu (« demander l'arrêt », près des barres) : en vol, il est dans notre fenêtre. Rendu invisible et
+-- sans clic, jamais caché : le cacher lancerait depuis l'addon la mise en page des barres du jeu.
+local gameStopOff = false
+local function gameStop(off)
+  local b = rawget(_G, "MainMenuBarVehicleLeaveButton")
+  if off == gameStopOff or type(b) ~= "table" or (off and b.isInEditMode) then return end
+  if not calm() and b.IsProtected and b:IsProtected() then return end -- (repris à la demi-seconde suivante)
+  gameStopOff = off
+  b:SetAlpha(off and 0 or 1); b:EnableMouse(not off)
+end
+
 local function endTrip(keep)
+  gameStop(false)
   if flightTick then flightTick:Cancel(); flightTick = nil end
   if flightWin then flightWin:Hide() end
+  ns.ConfortChar().vol = nil
   local r = trip
   trip = nil
-  if not (keep and r and r.t0) or r.cut then return end
+  if not (keep and r and r.t0 and r.key) or r.cut then return end
   local took, db = now() - r.t0, flightDB()
   if took < 5 then return end
   -- Un vol interrompu ou une durée invraisemblable ne compte pas
@@ -647,42 +661,126 @@ local function endTrip(keep)
   db.t[r.key] = math.floor((db.t[r.key] and (db.t[r.key] + took) / 2 or took) * 10 + 0.5) / 10
   if ratio then db.k = math.floor((0.8 * db.k + 0.2 * ratio) * 1000 + 0.5) / 1000 end
 end
+-- Prochain maître de vol du trajet après ce temps de vol : nom, secondes depuis le départ (rien si le trajet est inconnu)
+local function nextStop(r, gone)
+  if not (r.stops and r.secs and r.base) then return nil end
+  for _, s in ipairs(r.stops) do
+    local t = s.secs * r.secs / r.base
+    if t > gone + 1 then return s.name, t end
+  end
+  return r.name, r.secs
+end
+-- Où tu te poses, et quand : l'arrivée, ou l'étape suivante si tu as demandé l'arrêt ; exact : durée déjà mesurée
+local function landing(r)
+  if r.cut then return nextStop(r, r.cutAt or 0) end
+  return r.name, r.secs, r.measured
+end
+local function about(exact, s) return (exact and "" or "~ ") .. clock(s) end
+
+local function flightWinTip(w)
+  local r = trip
+  if not (r and r.t0) then return end
+  local name, secs, exact = landing(r)
+  local a, left = accent(), secs and secs - (now() - r.t0)
+  GameTooltip:SetOwner(w, "ANCHOR_BOTTOM")
+  if name then GameTooltip:AddLine(name, a[1], a[2], a[3]) else ns.TrAdd(GameTooltip, "En vol", a[1], a[2], a[3]) end
+  if left and left > 0 then
+    GameTooltip:AddLine(ns.Tr("Arrivée vers") .. " " .. date("%H:%M", time() + math.floor(left)), 1, 1, 1)
+    if not exact then ns.TrAdd(GameTooltip, "Durée estimée : elle s'affine à chaque vol.", 0.7, 0.72, 0.78, true) end
+  end
+  ns.TrAdd(GameTooltip, "Glisser : déplacer", 0.7, 0.72, 0.78)
+  GameTooltip:Show()
+end
+local function stopTip(b)
+  local r = trip
+  if not (r and r.t0) then return end
+  GameTooltip:SetOwner(b, "ANCHOR_BOTTOM")
+  ns.TrAdd(GameTooltip, r.cut and "Arrêt demandé" or "Demander l'arrêt", 1, 0.82, 0)
+  local gone = now() - r.t0
+  local name, t = nextStop(r, r.cutAt or gone)
+  if name then GameTooltip:AddLine(ns.Tr("Prochain arrêt :") .. " " .. name .. (t > gone and (" (" .. about(false, t - gone) .. ")") or ""), 1, 1, 1, true)
+  else ns.TrAdd(GameTooltip, "Tu te poses au prochain maître de vol du trajet.", 1, 1, 1, true) end
+  GameTooltip:Show()
+end
+-- Fenêtre du vol : la botte ailée du jeu, la ville et sa zone, le temps qui reste, le bouton d'arrêt, la progression
+local function buildFlight()
+  local w = window("vol", 268, 54, -120)
+  local ib = w:CreateTexture(nil, "ARTWORK"); ib:SetColorTexture(0, 0, 0, 0.45); ib:SetSize(30, 30); ib:SetPoint("TOPLEFT", 9, -8)
+  w.icon = w:CreateTexture(nil, "OVERLAY"); w.icon:SetTexture("Interface\\Minimap\\Tracking\\FlightMaster"); w.icon:SetSize(26, 26); w.icon:SetPoint("CENTER", ib, "CENTER")
+  local b = CreateFrame("Button", nil, w)
+  b:SetSize(26, 26); b:SetPoint("TOPRIGHT", -9, -10)
+  b:SetNormalTexture("Interface\\Vehicles\\UI-Vehicles-Button-Exit-Up"); b:SetPushedTexture("Interface\\Vehicles\\UI-Vehicles-Button-Exit-Down")
+  b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  for _, t in ipairs({ b:GetNormalTexture(), b:GetPushedTexture() }) do if type(t) == "table" then t:SetTexCoord(0.14, 0.86, 0.14, 0.86) end end
+  b:SetMotionScriptsWhileDisabled(true)
+  b:SetScript("OnClick", function() TaxiRequestEarlyLanding() end) -- (la suite : voir l'écoute de cette demande, plus bas)
+  b:SetScript("OnEnter", stopTip); b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  w.stop = b
+  ns.Theme.font(w.right, "bold", 17)
+  w.right:ClearAllPoints(); w.right:SetPoint("RIGHT", b, "LEFT", -9, 0)
+  w.title:ClearAllPoints(); w.title:SetPoint("TOPLEFT", ib, "TOPRIGHT", 9, -1); w.title:SetPoint("RIGHT", w.right, "LEFT", -8, 0)
+  w.sub = fs(w, "regular", 11); w.sub:SetPoint("BOTTOMLEFT", ib, "BOTTOMRIGHT", 9, 2); w.sub:SetPoint("RIGHT", w.right, "LEFT", -8, 0)
+  local p = CreateFrame("StatusBar", nil, w)
+  p:SetPoint("BOTTOMLEFT", 9, 7); p:SetPoint("BOTTOMRIGHT", -9, 7); p:SetHeight(4)
+  p:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8"); p:SetMinMaxValues(0, 1)
+  p.bg = p:CreateTexture(nil, "BACKGROUND"); p.bg:SetAllPoints(); p.bg:SetColorTexture(1, 1, 1, 0.08)
+  w.bar = p
+  w:SetScript("OnEnter", flightWinTip); w:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return w
+end
 local function flightStep()
   if not trip then return endTrip(false) end
   if not onTaxi() then return endTrip(true) end
-  local secs = trip.secs
-  if not secs then return end
-  local left = secs - (now() - trip.t0)
-  if not flightWin then
-    flightWin = window("vol", 250, 42, -120)
-    local b = CreateFrame("StatusBar", nil, flightWin)
-    b:SetPoint("BOTTOMLEFT", 10, 8); b:SetPoint("BOTTOMRIGHT", -10, 8); b:SetHeight(5)
-    b:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8"); b:SetMinMaxValues(0, 1)
-    b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); b.bg:SetColorTexture(1, 1, 1, 0.08)
-    flightWin.bar = b
-  end
-  local a = accent()
-  flightWin:Paint()
-  if trip.name then raw(flightWin.title, trip.name) else flightWin.title:SetText("En vol") end
-  flightWin.right:SetText(left > 0 and ((trip.measured and "" or "~ ") .. clock(left)) or "bientôt")
-  flightWin.bar:SetStatusBarColor(a[1], a[2], a[3]); flightWin.bar:SetValue(math.max(0, math.min(1, 1 - left / secs)))
-  flightWin:Show()
+  flightWin = flightWin or buildFlight()
+  local w, a, m = flightWin, accent(), skin().muted
+  local name, secs, exact = landing(trip)
+  local gone = now() - trip.t0
+  w:Paint(); w.sub:SetTextColor(m[1], m[2], m[3])
+  -- « Thunder Bluff, Mulgore » : la ville, et sa zone dessous
+  local town, zone = (name or ""):match("^(.-), (.+)$")
+  if name then raw(w.title, town or name) else w.title:SetText(trip.cut and "Prochain maître de vol" or "En vol") end
+  if trip.cut then w.sub:SetText("Arrêt demandé") else raw(w.sub, zone or "") end
+  w.right:SetText(not secs and "" or secs > gone and about(exact, secs - gone) or "bientôt")
+  w.bar:SetShown(secs ~= nil)
+  w.bar:SetStatusBarColor(a[1], a[2], a[3]); w.bar:SetValue(secs and math.max(0, math.min(1, gone / secs)) or 0)
+  local can = TaxiRequestEarlyLanding ~= nil
+  w.stop:SetShown(can); w.stop:SetEnabled(not trip.cut); w.stop:SetAlpha(trip.cut and 0.35 or 1)
+  w:Show()
+  if can then gameStop(true) end
+end
+-- Un vol suivi : gardé avec le personnage, pour reprendre le compte après un /reload
+local function follow(r)
+  trip = r
+  ns.ConfortChar().vol = r
+  flightStep()
+  if trip and not flightTick then flightTick = C_Timer.NewTicker(0.5, flightStep) end
+end
+-- Déjà en vol (après un /reload, ou l'option remise en route) : le trajet noté au départ, sinon un vol sans durée connue
+local function resume()
+  if trip and trip.t0 or not onTaxi() then return end
+  local r = ns.ConfortChar().vol
+  local gone = type(r) == "table" and ns.isNum(r.at) and time() - r.at
+  if not gone or gone < 0 or gone > (r.secs or 600) * 1.6 then r, gone = { at = time() }, 0 end
+  r.t0 = now() - gone
+  follow(r)
 end
 -- Le vol commence quand le jeu prend les commandes ; on vérifie un instant plus tard que c'est bien un vol
 local function takeOff()
-  if not trip or trip.t0 then return end
-  if now() - trip.asked > 10 then trip = nil return end
-  local t0, r = now(), trip
+  if trip and trip.t0 then return end
+  if trip and now() - trip.asked > 10 then trip = nil end
+  -- (vol offert par un dialogue : pas de destination connue, mais le bouton d'arrêt sert quand même)
+  local t0, at, asked = now(), time(), trip
   C_Timer.After(0.5, function()
-    if trip ~= r or r.t0 or not onTaxi() then return end
-    r.t0 = t0
-    flightStep()
-    if trip and not flightTick then flightTick = C_Timer.NewTicker(0.5, flightStep) end
+    if trip ~= asked or not onTaxi() or not ns:ConfortOn("flightTimes") then return end
+    local r = asked or {}
+    r.t0, r.at = t0, at
+    follow(r)
   end)
 end
 ns.ConfortEvent("flightTimes", { "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "PLAYER_ENTERING_WORLD" }, function(event)
-  if event == "PLAYER_CONTROL_LOST" then takeOff()
-  elseif trip and trip.t0 and not onTaxi() then endTrip(event == "PLAYER_CONTROL_GAINED") end
+  if event == "PLAYER_CONTROL_LOST" then return takeOff() end
+  if trip and trip.t0 and not onTaxi() then endTrip(event == "PLAYER_CONTROL_GAINED") end
+  if event == "PLAYER_ENTERING_WORLD" then C_Timer.After(1, function() if ns:ConfortOn("flightTimes") then resume() end end) end
 end)
 
 local taxiHooked, pinHooked = false, false
@@ -699,14 +797,21 @@ ns.ConfortWhen("flightTimes", function(on)
     if TakeTaxiNode then
       hooksecurefunc("TakeTaxiNode", function(slot)
         local r = ns:ConfortOn("flightTimes") and flightTo(slot)
-        trip = r and { key = r.key, name = r.name, secs = r.secs, measured = r.measured, base = r.base, asked = now() } or nil
+        trip = r and { key = r.key, name = r.name, secs = r.secs, measured = r.measured, base = r.base, stops = r.stops, asked = now() } or nil
       end)
     end
-    -- Arrêt demandé en route : ce vol-là ne sert pas de mesure
-    if TaxiRequestEarlyLanding then hooksecurefunc("TaxiRequestEarlyLanding", function() if trip then trip.cut = true end end) end
+    -- Arrêt demandé en route (notre bouton, ou celui du jeu) : ce vol-là ne sert pas de mesure
+    if TaxiRequestEarlyLanding then
+      hooksecurefunc("TaxiRequestEarlyLanding", function()
+        if not (trip and trip.t0) or trip.cut then return end
+        trip.cut, trip.cutAt = true, now() - trip.t0
+        flightStep()
+        if flightWin and flightWin.stop:IsMouseOver() then stopTip(flightWin.stop) end
+      end)
+    end
     if TaxiNodeOnButtonEnter then hooksecurefunc("TaxiNodeOnButtonEnter", function(b) if b and b.GetID then flightTip(b:GetID()) end end) end
   end
-  hookFlightMap()
+  hookFlightMap(); resume()
 end)
 ns.ConfortEvent("flightTimes", "ADDON_LOADED", function(_, name) if name == "Blizzard_FlightMap" then hookFlightMap() end end)
 
@@ -841,4 +946,4 @@ ns.ConfortWhen({ "dockTimer", "bookAlert" }, function() nearSetup() end)
 -- (tests)
 ns._Lieux = { nextRun = nextRun, learned = learned, readTaxi = readTaxi, flightTo = flightTo, remind = remind, openMenu = openMenu, menuRows = menuRows,
   tip = fillTip, shown = function() return shown end, pins = pins, nearSetup = nearSetup, nearStep = nearStep,
-  trip = function() return trip end, windows = function() return { vol = flightWin, quai = dockWin, livre = bookWin, bouton = button, tick = nearTick } end }
+  trip = function() return trip end, step = flightStep, windows = function() return { vol = flightWin, quai = dockWin, livre = bookWin, bouton = button, tick = nearTick } end }

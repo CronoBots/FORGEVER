@@ -28,6 +28,9 @@ F.SetTexture = function(s, t) s._tex = t end
 F.SetFrameLevel = function(s, n) s._level = n end
 F.SetPoint = function(s, ...) s._point = { ... } end
 F.IsVisible = function(s) return s._shown end
+F.SetEnabled = function(s, v) s._enabled = v end
+F.EnableMouse = function(s, v) s._mouse = v end
+F.SetValue = function(s, v) s._value = v end
 F.IsOwned = function() return true end
 local TIP = {}
 GameTooltip.SetOwner = function() TIP = {} end
@@ -259,6 +262,11 @@ local function fly(slot, secs, after)
     if after and NOW - t0 > 10 then after(); after = nil end
   end
 end
+-- Le bouton rouge du jeu, près des barres
+MainMenuBarVehicleLeaveButton = CreateFrame("Button"); MainMenuBarVehicleLeaveButton.isInEditMode = false
+local red = MainMenuBarVehicleLeaveButton
+red.IsProtected = function() return false end
+red.Hide = function() error("bouton du jeu caché : sa mise en page partirait de l'addon") end; red.SetShown = red.Hide
 local w
 fly(2, 100, function() w = T.windows().vol; check("pendant le vol : fenêtre avec la destination et le temps restant", w and w:IsShown() and w.title._text == "Orgrimmar" and w.right._text:find("^~ 2:1"), w and w.right._text) end)
 TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
@@ -266,10 +274,50 @@ check("arrivée : fenêtre fermée, durée gardée", not w:IsShown() and ns.db.c
 check("les autres estimations sont corrigées", ns.db.confortVols.k < 1 and ns.db.confortVols.k > 0.9, ns.db.confortVols.k)
 FireEvent("TAXIMAP_OPENED"); TaxiNodeOnButtonEnter({ GetID = function() return 2 end })
 check("durée mesurée : plus « environ »", TIP[1]:find("^Temps de vol : 1:4"), TIP[1])
-fly(3, 45, function() TaxiRequestEarlyLanding() end); TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
+fly(3, 45, function()
+  check("en vol : le bouton rouge du jeu invisible et sans clic, le nôtre dans la fenêtre", red._alpha == 0 and red._mouse == false and w.stop:IsShown() and w.stop._enabled == true)
+  w.stop._scripts.OnClick(w.stop)
+  check("arrêt demandé : un seul clic, dit dans la fenêtre", w.sub._text == "Arrêt demandé" and w.stop._enabled == false and T.trip().cut == true)
+end); TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
+check("après le vol : le bouton du jeu est rendu", red._alpha == 1 and red._mouse == true)
 check("arrêt demandé en route : pas gardé", ns.db.confortVols.t["25>80"] == nil)
 fly(3, 12); TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
 check("durée invraisemblable : pas gardée", ns.db.confortVols.t["25>80"] == nil, ns.db.confortVols.t["25>80"])
+-- Trajet avec une étape : la ville et sa zone, puis l'étape quand l'arrêt est demandé
+local name5, leg = T.flightTo(5).name, D.chemins[25][23] / 30 + 3
+fly(5, 30, function()
+  T.trip().name = "Thunder Bluff, Mulgore"; T.trip().stops[1].name = "Camp Taurajo, Les Tarides"
+  T.step()
+  check("ville, zone dessous, barre d'avancement", w.title._text == "Thunder Bluff" and w.sub._text == "Mulgore" and w.bar:IsShown() and w.bar._value > 0 and w.bar._value < 0.2)
+  local total = w.right._text
+  TaxiRequestEarlyLanding()
+  local k = T.trip().secs / T.trip().base
+  check("arrêt demandé (par le bouton du jeu aussi) : l'étape et son temps à elle", w.title._text == "Camp Taurajo" and w.sub._text == "Arrêt demandé" and w.right._text ~= total
+    and w.right._text == "~ " .. string.format("%d:%02d", math.floor(math.floor(leg * k - (NOW - T.trip().t0) + 0.5) / 60), math.floor(leg * k - (NOW - T.trip().t0) + 0.5) % 60), w.right._text)
+end)
+-- /reload en plein vol : le compte reprend
+local saved = ns.ConfortChar().vol
+check("vol en cours noté avec le personnage", saved and saved.at and saved.secs)
+TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
+check("… et oublié à l'arrivée", ns.ConfortChar().vol == nil)
+ns:SetConfort("flightTimes", false)
+TAXI = true; ns.ConfortChar().vol = { key = "25>23", name = "Orgrimmar, Durotar", secs = 120, measured = true, at = time() - 40, t0 = 1 }
+ns:SetConfort("flightTimes", true)
+check("rechargé en plein vol : destination et temps retrouvés", w:IsShown() and w.title._text == "Orgrimmar" and w.right._text:find("^1:[12]") ~= nil and red._alpha == 0, w.right._text)
+ns:SetConfort("flightTimes", false)
+check("option coupée en vol : fenêtre fermée, bouton du jeu rendu", not w:IsShown() and red._alpha == 1 and red._mouse == true)
+ns:SetConfort("flightTimes", true)
+check("vol sans destination connue : pas de temps inventé, l'arrêt reste possible", w:IsShown() and w.title._text == "En vol" and w.right._text == "" and not w.bar:IsShown() and w.stop:IsShown())
+TaxiRequestEarlyLanding()
+check("… arrêt demandé : au prochain maître de vol", w.title._text == "Prochain maître de vol")
+TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
+check("perte de contrôle sans vol (peur…) : rien", (function() FireEvent("PLAYER_CONTROL_LOST"); RunTimers(); return not w:IsShown() and T.trip() == nil end)())
+-- Bouton du jeu protégé en combat : on attend, puis on le rend
+red.IsProtected = function() return true end; COMBAT = true; TAXI = true; ns.ConfortChar().vol = nil
+FireEvent("PLAYER_CONTROL_LOST"); RunTimers()
+check("en combat, un bouton protégé n'est pas touché", T.trip() ~= nil and w:IsShown() and red._alpha == 1)
+COMBAT = false; T.step(); check("… puis il l'est, hors combat", red._alpha == 0)
+TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
 TIP = {}; ns:SetConfort("flightTimes", false); FireEvent("TAXIMAP_OPENED"); TaxiNodeOnButtonEnter({ GetID = function() return 2 end }); TakeTaxiNode(2)
 check("option coupée : ni durée, ni vol suivi", #TIP == 0 and T.trip() == nil)
 ns:SetConfort("flightTimes", true)

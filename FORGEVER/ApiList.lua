@@ -60,11 +60,12 @@ ns.API_USED = {
   "LootSlot", "PickupInventoryItem", "PlaceAction", "QueryGuildBankLog", "QueryGuildBankTab",
   "QueryGuildRecipes", "QuestLogPushQuest", "RandomRoll", "RepairAllItems", "RequestRaidInfo",
   "SelectActiveQuest", "SelectAvailableQuest", "SetPortraitTextureFromCreatureDisplayID", "SetUnitCursorTexture", "SpellIsTargeting",
-  "TaxiGetNodeSlot", "UnitCastingInfo", "UnitClass", "UnitCreatureFamily", "UnitExists",
-  "UnitFactionGroup", "UnitGUID", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsGhost",
-  "UnitIsGroupAssistant", "UnitIsGroupLeader", "UnitIsPlayer", "UnitIsUnit", "UnitIsVisible",
-  "UnitLevel", "UnitName", "UnitOnTaxi", "UnitPower", "UnitPowerMax",
-  "UnitPowerType", "UnitRace", "UnitSex", "UnitXP", "UnitXPMax",
+  "TaxiGetNodeSlot", "TaxiRequestEarlyLanding", "UnitCastingInfo", "UnitClass", "UnitCreatureFamily",
+  "UnitExists", "UnitFactionGroup", "UnitGUID", "UnitIsDead", "UnitIsDeadOrGhost",
+  "UnitIsGhost", "UnitIsGroupAssistant", "UnitIsGroupLeader", "UnitIsPlayer", "UnitIsUnit",
+  "UnitIsVisible", "UnitLevel", "UnitName", "UnitOnTaxi", "UnitPower",
+  "UnitPowerMax", "UnitPowerType", "UnitRace", "UnitSex", "UnitXP",
+  "UnitXPMax",
 }
 ns.API_EVENTS = {
   "ACTIVE_TALENT_GROUP_CHANGED", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "ADDON_LOADED",
