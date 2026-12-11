@@ -2,6 +2,26 @@
 
 Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (CHANGELOG.en.md). Sur CurseForge, chaque version affiche les notes anglaises d'abord, puis les françaises, comme la page du projet.
 
+## 3.9.9
+### Nouveautés
+- **Tout acheter.** Dans « Bonnes affaires », un bouton prend à la suite tout ce qui est moins cher que chez le marchand, jamais au-dessus. Reclique pour chaque achat : c'est le jeu qui le demande. <!-- jeu: Tout acheter | Un seul bouton pour tout ce qui est moins cher que chez le marchand. | INV_Misc_Coin_02 -->
+- **À fabriquer pour revendre.** Les recettes de tes personnages qui rapportent, une fois payés les composants, la commission et le dépôt. Un clic met les composants dans ta liste de courses. <!-- jeu: À fabriquer pour revendre | Tes recettes qui rapportent, composants, commission et dépôt compris. | Trade_BlackSmithing -->
+- **Mes achats.** Tout ce que tu achètes à l'hôtel des ventes, jour par jour, et ce que tu as dépensé. <!-- jeu: Mes achats | Ce que tu as acheté à l'hôtel des ventes, et ce que tu as dépensé. | INV_Misc_Bag_10 -->
+- **Filtres de l'hôtel des ventes.** Cherche par niveau, niveau d'objet et prix, et fixe un prix maximum à chaque objet de tes listes. <!-- jeu: Filtres de l'hôtel des ventes | Niveau, niveau d'objet, prix, et un prix maximum dans tes listes. | INV_Misc_Spyglass_03 -->
+- **Chat de guilde.** Lis et écris à ta guilde depuis son accueil. Les officiers y ont aussi leur canal. <!-- jeu: Chat de guilde | Lis et écris à ta guilde depuis son accueil. | INV_Letter_15 -->
+
+### Améliorations
+- **Discussion tranquille.** L'addon n'écrit plus tout seul dans ta discussion : ses messages passent un instant à l'écran. <!-- jeu: Discussion tranquille | Les messages de l'addon passent un instant à l'écran, plus dans la discussion. | INV_Misc_Note_05 -->
+- **Cadre de vol.** Où tu vas, le temps qu'il reste en grand, et le bouton pour descendre au prochain arrêt, dans un seul cadre.
+- **Prix partagés avec la guilde.** Quand un membre lit les prix, toute sa lecture arrive aux autres, plus seulement une partie.
+
+### Corrections
+- **Onglet de l'hôtel des ventes.** Il ne se cache plus sous ceux d'un autre addon, et un seul onglet est allumé à la fois.
+- **Liste de courses.** Les composants en vente ne sont plus annoncés « pas en vente ».
+- **Prix des objets ramassés.** Un objet « du singe » ou « du tigre » n'affiche plus le prix d'une autre version, parfois bien plus chère.
+- **Améliorations en vente.** La page ne reste plus vide quand tes filtres cachent tout.
+- **Butin des boss.** La liste ne saute plus quand tu la fais défiler.
+
 ## 3.9.8
 ### Important
 - **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon a de nouveaux fichiers.

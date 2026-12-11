@@ -8,12 +8,22 @@ VERSION = "3.9.5"
 C_AddOns.GetAddOnMetadata = function(_, k) if k == "Version" then return VERSION end end
 
 -- Une connexion : sauvegarde donnée, addon chargé à neuf, minuteries jouées
+-- L'addon garde les quatre dernières versions : une plus ancienne, sans points forts, est ajoutée ici pour les essais
+local OLD = { v = "3.9.4", fr = { { g = 1, t = "Après cette mise à jour, quitte et relance complètement le jeu", d = "La liste des fichiers a changé." },
+  { g = 2, t = "Un seul addon", d = "Tout est réuni en un seul dossier." }, { g = 4, t = "Infobulle des PNJ", d = "Plus d'erreurs en combat." } },
+  en = { { g = 1, t = "After this update, fully exit and restart the game", d = "The file list changed." },
+  { g = 2, t = "One single addon", d = "Everything is now one folder." }, { g = 4, t = "NPC tooltips", d = "No more errors in combat." } } }
 local function login(db)
   EVENT_FRAMES, TIMERS = {}, {}
   WFO_DB = db
   if WFOUpdateNotesFrame then WFOUpdateNotesFrame:Hide() end
   if WFOWelcomeFrame then WFOWelcomeFrame:Hide() end
   ns = LoadAddon("FORGEVER")
+  do
+    local has
+    for _, n in ipairs(ns.UPDATE_NOTES) do has = has or n.v == OLD.v end
+    if not has then ns.UPDATE_NOTES[#ns.UPDATE_NOTES + 1] = OLD end
+  end
   FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
   return ns
 end
@@ -159,6 +169,20 @@ for _, from in ipairs({ "3.9.7", "3.9.4" }) do
   check(from .. " → 3.9.8 : six points forts, ceux de la 3.9.8", shown() and #d.cards == 6 and t:find("Métiers refaits", 1, true) == 1
     and t:find("Une seule recherche", 1, true) and not t:find("Vitrine 3D", 1, true))
   check(from .. " → 3.9.8 : un seul conseil « quitte et relance »", #d.important == 1 and d.important[1].d:find("nouveaux fichiers", 1, true) ~= nil)
+  WFOUpdateNotesFrame:Hide()
+end
+
+-- 3.9.9 : depuis la 3.9.8, ses six points forts et rien à relancer (aucun nouveau fichier) ; depuis la 3.9.7, le conseil
+-- « quitte et relance » de la 3.9.8 reste
+VERSION = "3.9.9"
+for _, from in ipairs({ "3.9.8", "3.9.7" }) do
+  ns = login({ usageMode = "all", notesSeen = from })
+  local d, t = WFOUpdateNotesFrame.data, {}
+  for _, c in ipairs(d.cards) do t[#t + 1] = c.c or c.t end
+  t = table.concat(t, " | ")
+  check(from .. " → 3.9.9 : six points forts, ceux de la 3.9.9", shown() and #d.cards == 6 and t:find("Tout acheter", 1, true) == 1
+    and t:find("Chat de guilde", 1, true) and t:find("Discussion tranquille", 1, true) and not t:find("Métiers refaits", 1, true))
+  check(from .. " → 3.9.9 : « quitte et relance » seulement si la 3.9.8 a été sautée", #d.important == (from == "3.9.8" and 0 or 1))
   WFOUpdateNotesFrame:Hide()
 end
 

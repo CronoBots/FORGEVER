@@ -2,6 +2,26 @@
 
 Since 3.9.5, every version has the same notes in English and in French (CHANGELOG.md). On CurseForge, each version shows the English notes first, then the French ones, like the project page.
 
+## 3.9.9
+### New
+- **Buy all.** In "Good deals", one button takes everything cheaper than the vendor price, one after the other, never above it. Click again for each purchase: the game asks for it. <!-- game: Buy all | One single button for everything cheaper than the vendor price. | INV_Misc_Coin_02 -->
+- **Craft and resell.** Your characters' recipes that make a profit, once the reagents, the auction cut and the deposit are paid. One click adds the reagents to your shopping list. <!-- game: Craft and resell | Your profitable recipes, with reagents, cut and deposit counted. | Trade_BlackSmithing -->
+- **My purchases.** Everything you buy at the auction house, day by day, and how much you spent. <!-- game: My purchases | What you bought at the auction house, and how much you spent. | INV_Misc_Bag_10 -->
+- **Auction house filters.** Search by level, item level and price, and set a maximum price for each item in your lists. <!-- game: Auction house filters | Level, item level, price, and a maximum price in your lists. | INV_Misc_Spyglass_03 -->
+- **Guild chat.** Read and write to your guild from its home page. Officers also have their own channel there. <!-- game: Guild chat | Read and write to your guild from its home page. | INV_Letter_15 -->
+
+### Improvements
+- **A quiet chat.** The addon no longer writes in your chat on its own: its messages show on screen for a moment. <!-- game: A quiet chat | The addon's messages show on screen for a moment, no longer in your chat. | INV_Misc_Note_05 -->
+- **Flight window.** Where you are going, the time left in large digits, and the button to get off at the next stop, in one single window.
+- **Prices shared with the guild.** When a member reads the prices, the whole reading reaches the others, not just a part of it.
+
+### Fixes
+- **Auction house tab.** It no longer hides under another addon's tabs, and only one tab is lit at a time.
+- **Shopping list.** Reagents that are for sale are no longer shown as "not for sale".
+- **Prices of looted items.** An item "of the Monkey" or "of the Tiger" no longer shows the price of another version, sometimes far more expensive.
+- **Upgrades for sale.** The page no longer stays empty when your filters hide everything.
+- **Boss loot.** The list no longer jumps when you scroll it.
+
 ## 3.9.8
 ### Important
 - **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files.
