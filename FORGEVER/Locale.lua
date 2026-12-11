@@ -548,6 +548,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Ce donjon"] = "This dungeon",
   ["Ce joueur n'a peut-être pas FORGEVER : sans lui, il ne verra pas ton invitation"] = "This player may not have FORGEVER: without it, they will not see your invitation",
   ["Ce membre doit mettre l'addon à jour pour partager son équipement"] = "This member must update the addon to share their gear",
+  ["Ce membre n'a pas FORGEVER : le jeu ne donne ni sa race ni sa tenue. Son personnage apparaît en 3D dès que l'addon est installé."] = "This member does not have FORGEVER: the game gives neither their race nor their outfit. Their character shows in 3D as soon as the addon is installed.",
   ["Ce métier monte en récoltant : rien à fabriquer"] = "This profession levels by gathering: nothing to craft",
   ["Ce prix n'est plus garanti : demande-le à nouveau"] = "This price is no longer guaranteed: ask for it again",
   ["Ce qu'il faut réunir"] = "What to gather",

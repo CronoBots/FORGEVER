@@ -77,8 +77,9 @@ check("portrait : texte court sous le visage (le détail est dans l'infobulle)",
 -- Retouches d'après la capture du 09/12 (cases étroites)
 local W = WFOHubFrame
 check("pas de liste ni de barre de défilement sous la vitrine", not W.scroll._shown)
-check("sous-titre court, avec le nombre de connectés", W.pageSub:GetText():find("^4 connectés avec l'addon%. ") ~= nil
-  and #W.pageSub:GetText() < 110)
+-- (Thrallia, connectée sans l'addon : comptée à part)
+check("sous-titre court, avec le nombre de connectés", W.pageSub:GetText():find("^4 connectés avec l'addon, 1 sans l'addon%. ") ~= nil
+  and #W.pageSub:GetText() < 125, W.pageSub:GetText())
 check("spé sans sa variante, niveau d'objet sur sa ligne", tauri.sub:GetText() == "Armes" and tauri.lvl:GetText() == "iLvl 60.0")
 local okFrame = true
 for _, c in ipairs({ me, tauri, mira }) do
@@ -167,4 +168,38 @@ MockFrame.GetPlayerActor = real2
 check("essai déjà fait avec cette version : ta silhouette tout de suite, sans portrait", otherOK(glaras) and glaras.actor.display == nil)
 -- Classement JcJ : même chose sur le podium
 check("podium JcJ : même façon de montrer", ns._GuildFigure.mode("Glaras-Hurlesang", { race = "Scourge", sex = 3, gear = "1001.0" }) == "other")
+
+-- Connectés sans l'addon (« Zeolide ? », 11/12/2026) : une carte simple, après ceux qui ont l'addon ; hors ligne : rien
+table.insert(GUILD_ROSTER, { "Zeolide-Hurlesang", "Membre", 3, 46, "", "Orgrimmar", "", "", true, 0, "SHAMAN" })
+table.insert(GUILD_ROSTER, { "Absent-Hurlesang", "Membre", 3, 60, "", "", "", "", false, 0, "ROGUE" })
+CLOCK = CLOCK + 10 -- (liste de la guilde relue au plus toutes les 5 s)
+WFOHubFrame:Hide(); ns:ShowHub("g:showcase")
+local zeo, absent, last
+for i, c in ipairs(sc.cells) do
+  if c.who == "Zeolide-Hurlesang" and c._shown then zeo = c end
+  if c.who == "Absent-Hurlesang" and c._shown then absent = c end
+  if c.who and c._shown then last = c end
+end
+check("connecté sans l'addon : une carte, après les autres", zeo ~= nil and last == zeo)
+check("hors ligne : pas de carte", absent == nil)
+check("… l'emblème de sa classe, « Sans l'addon », sa classe et son niveau, pas de 3D", zeo and zeo.mode == "bare" and zeo.icon._shown
+  and not (zeo.ms and zeo.ms._shown) and zeo.flag:GetText() == "Sans l'addon" and zeo.lvl:GetText() == "Niveau 46"
+  and zeo.sub:GetText() ~= "" and not zeo.badge._shown, zeo and (zeo.mode .. " / " .. tostring(zeo.lvl:GetText())))
+check("sous-titre : combien sans l'addon", WFOHubFrame.pageSub:GetText():find("connectés avec l'addon, 2 sans l'addon%.") ~= nil, WFOHubFrame.pageSub:GetText())
+lines = {}
+GameTooltip.AddLine = function(self, t, ...) lines[#lines + 1] = t; return addLine(self, t, ...) end
+zeo:GetScript("OnEnter")(zeo)
+GameTooltip.AddLine = addLine
+local tipText = table.concat(lines, " | ")
+check("infobulle : pas de FORGEVER, rien à cliquer", tipText:find("n'a pas FORGEVER", 1, true) ~= nil and not tipText:find("Clic", 1, true), tipText)
+rawset(WFOHubFrame, "gMember", nil)
+zeo:GetScript("OnClick")(zeo)
+check("clic : pas de fiche (il n'en a pas)", rawget(WFOHubFrame, "gMember") == nil and WFOHubFrame.gtab == "showcase")
+-- Il installe l'addon : sa fiche arrive, il passe en 3D
+ns:OnGuildMessage("WFOG", P("Zeolide-Hurlesang", "SHAMAN", "Orc", "2", "1001.0"), "GUILD", "Zeolide-Hurlesang")
+CLOCK = CLOCK + 10
+WFOHubFrame:Hide(); ns:ShowHub("g:showcase")
+zeo = nil
+for _, c in ipairs(sc.cells) do if c.who == "Zeolide-Hurlesang" and c._shown then zeo = c end end
+check("… addon installé : il passe avec les autres, en 3D", zeo and zeo.mode ~= "bare" and zeo.flag:GetText() ~= "Sans l'addon", zeo and zeo.mode)
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("VITRINE 3D OK") end

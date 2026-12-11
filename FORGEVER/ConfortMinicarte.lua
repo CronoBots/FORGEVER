@@ -371,6 +371,31 @@ local function replaceButtons()
   local lib = iconLib()
   if lib and lib.Refresh then for n in pairs(lib.objects) do pcall(lib.Refresh, lib, n) end end
 end
+-- Œil de la recherche de groupe (QueueStatusButton) : le jeu le pose au bord de la minicarte ronde (son centre, -68, -68,
+-- Blizzard_EditMode/Camelot/EditModePresetLayoutConstants.lua) ; sur le carré il restait à l'intérieur (capture du
+-- 11/12/2026). Au coin, comme les boutons des addons. Seulement à sa place d'origine : déplacé en Mode Édition, il reste où
+-- tu l'as mis. Minicarte ronde : la place du jeu.
+local function eye()
+  local b = _G.QueueStatusButton
+  if type(b) ~= "table" or not (b.GetPoint and b.SetPoint and b.GetEffectiveScale) then return end
+  if b.IsInDefaultPosition then
+    local ok, def = pcall(b.IsInDefaultPosition, b)
+    if not ok or not def then return end
+  end
+  if not SQ.on then
+    if SQ.eyeMoved and b.UpdateDefaultAnchor then SQ.eyeMoved = false; pcall(b.UpdateDefaultAnchor, b) end
+    return
+  end
+  local p, rel, rp, x, y = b:GetPoint(1)
+  if p ~= "CENTER" or rel ~= Minimap or rp ~= "CENTER" or not (ns.isNum(x) and ns.isNum(y)) or (x == 0 and y == 0) then return end
+  -- (décalage dans l'échelle de l'œil ; le bord, dans celle de la minicarte)
+  local s = Minimap:GetEffectiveScale() / b:GetEffectiveScale()
+  if not (ns.isNum(s) and s > 0) then return end
+  local mx, my = x / s, y / s
+  local nx, ny = ns.MinimapEdge(mx, my, math.sqrt(mx * mx + my * my))
+  b:ClearAllPoints(); b:SetPoint("CENTER", Minimap, "CENTER", nx * s, ny * s)
+  SQ.eyeMoved = true
+end
 local function square(want)
   if want == SQ.on or not (Minimap and Minimap.SetMaskTexture) then return end
   if want then
@@ -390,6 +415,12 @@ local function square(want)
         if type(MinimapCluster[m]) == "function" then hooksecurefunc(MinimapCluster, m, paint) end
       end
     end
+    -- (le jeu replace l'œil quand la minicarte change de taille : remis au coin juste après)
+    local qb = _G.QueueStatusButton
+    if not SQ.eyeHooked and hooksecurefunc and type(qb) == "table" and type(qb.UpdateDefaultAnchor) == "function" then
+      SQ.eyeHooked = true
+      hooksecurefunc(qb, "UpdateDefaultAnchor", eye)
+    end
   else
     SQ.on = false
     if _G.GetMinimapShape == shape then _G.GetMinimapShape = SQ.prev end
@@ -398,6 +429,7 @@ local function square(want)
     ring(1); dial(false); frame():Hide()
   end
   replaceButtons()
+  eye()
 end
 ns.ConfortWhen("mmSquare", function()
   ns.ConfortCalm("minicarteCarree", function() square(ns:ConfortOn("mmSquare")) end)

@@ -69,6 +69,8 @@ end
 local members = { { "Zyra-Hurlesang", "WARLOCK", "Orc", "3", "4449.718.Diablotin" }, { "Tauri-Hurlesang", "WARRIOR", "Tauren", "2" },
   { "Bram-Hurlesang", "MAGE", "Troll", "2", "777.718.Faux" } }
 for i = 1, 6 do members[#members + 1] = { "Autre" .. i .. "-Hurlesang", "ROGUE", "Orc", "2" } end
+-- (Thrallia, connectée sans l'addon, a sa propre carte : déconnectée ici, test_guild_showcase.lua la vérifie)
+for _, r in ipairs(GUILD_ROSTER) do if r[1] == "Thrallia-Hurlesang" then r[9] = false end end
 for _, m in ipairs(members) do
   table.insert(GUILD_ROSTER, { m[1], "Membre", 3, 60, "", "Orgrimmar", "", "", true, 0, m[2] })
   ns:OnGuildMessage("WFOG", P(m[1], m[2], m[3], m[4], m[5]), "GUILD", m[1])

@@ -561,10 +561,15 @@ end
 -- Étape en cours : la première ; le texte de chaque action
 local VERB = { take = { "Prendre", "Pick up" }, give = { "Rendre", "Turn in" }, ["do"] = { "Faire", "Do" } }
 local function verb(a) local v = VERB[a.kind]; return ns.FrEn(v[1], v[2]) end
+-- Nom de la quête relu à chaque affichage : le jeu le donne parfois un peu après le calcul de la tournée
+local function actTitle(a)
+  local t = L and L.questName(a.q)
+  return ns.isStr(t) and t ~= "" and t or a.title
+end
 local function stepTitle(s)
   local a = s.acts[1]
   local more = #s.acts > 1 and string.format(" (+%d)", #s.acts - 1) or ""
-  return verb(a) .. " : " .. a.title .. more
+  return verb(a) .. " : " .. actTitle(a) .. more
 end
 ns.Tournee = {
   steps = function() return tour.steps end,
@@ -705,7 +710,7 @@ local function markTip(m)
   local s = m.step
   GameTooltip:SetOwner(m, "ANCHOR_RIGHT")
   GameTooltip:AddLine(string.format(ns.Tr("Étape %d"), m.i), 1, 0.82, 0)
-  for _, a in ipairs(s.acts) do GameTooltip:AddLine(verb(a) .. " : " .. a.title .. (a.text and ("  |cffa0a0a8" .. a.text .. "|r") or ""), 1, 1, 1, true) end
+  for _, a in ipairs(s.acts) do GameTooltip:AddLine(verb(a) .. " : " .. actTitle(a) .. (a.text and ("  |cffa0a0a8" .. a.text .. "|r") or ""), 1, 1, 1, true) end
   GameTooltip:Show()
 end
 local function mark(i)

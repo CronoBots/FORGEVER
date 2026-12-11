@@ -644,7 +644,7 @@ ns._VerNewer = verNewer
 local SHOW_N, PET_W, FACE_W, LONG_W = 40, 0.6, 0.75, 0.35
 -- Armes : celles de chacun, en main (demandé le 10/12/2026). L'arme à distance n'est pas portée en même temps.
 local HANDS = { [16] = "MAINHANDSLOT", [17] = "SECONDARYHANDSLOT" }
-local showN = 0 -- connectés avec l'addon (sous-titre de l'onglet)
+local showN, bareN = 0, 0 -- connectés avec l'addon, et sans (sous-titre de l'onglet)
 -- Comment montrer ce membre : "me", "unit" (son vrai personnage), "approx" (ta silhouette dans sa race), "borrow"
 -- (un joueur proche de sa race et de son sexe), "figure" (un modèle du jeu), "other" (autre sexe que toi : ta silhouette
 -- dans sa race) ou "portrait" ; puis l'unité dessinée et la race imposée
@@ -814,6 +814,7 @@ local SHOW_TIP = {
   other = "Aperçu : sa race et son équipement, sur ta silhouette (le jeu ne sait pas changer le sexe d'un aperçu). Son vrai personnage s'affiche quand il est près de toi.",
   otherT = "Aperçu : sa race et sa tenue (transmogrifications comprises), sur ta silhouette (le jeu ne sait pas changer le sexe d'un aperçu). Son vrai personnage s'affiche quand il est près de toi.",
   portrait = "En 3D quand ce personnage est près de toi, ou quand un autre de sa race et de son sexe l'est (le jeu ne sait pas changer le sexe d'un aperçu).",
+  bare = "Ce membre n'a pas FORGEVER : le jeu ne donne ni sa race ni sa tenue. Son personnage apparaît en 3D dès que l'addon est installé.",
 }
 -- Texte trop long pour sa colonne : police plus petite (jusqu'à 2 points de moins), puis coupé avec « … »
 -- (police d'origine de chaque texte, gardée à part)
@@ -915,7 +916,7 @@ local function buildShowcase()
     c.sub = text(c.top, "GameFontHighlightSmall", 11); c.sub:SetWordWrap(false)
     c.lvl = text(c.top, "GameFontHighlightSmall", 11); c.lvl:SetWordWrap(false); c.lvl:SetTextColor(0.78, 0.78, 0.82)
     c.zone = text(c.top, "GameFontHighlightSmall", 10); c.zone:SetWordWrap(false); c.zone:SetTextColor(0.55, 0.55, 0.6)
-    c:SetScript("OnClick", function(self) if self.who then openSheet(self.who) end end)
+    c:SetScript("OnClick", function(self) if self.who and self.mode ~= "bare" then openSheet(self.who) end end)
     c:SetScript("OnEnter", function(self)
       if not self.who then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -925,7 +926,9 @@ local function buildShowcase()
       local tip = SHOW_TIP[(self.mode or "") .. (self.hasLook and "T" or "")] or SHOW_TIP[self.mode]
       if tip then ns.TrAdd(GameTooltip, tip, 0.75, 0.75, 0.8, true) end
       if self.petName then ns.TrAdd(GameTooltip, "Familier : " .. self.petName, 0.75, 0.75, 0.8) end
-      ns.TrAdd(GameTooltip, self.mode ~= "portrait" and "Clic : sa fiche · glisser : tourner" or "Clic : sa fiche", 0.55, 0.55, 0.6)
+      if self.mode ~= "bare" then
+        ns.TrAdd(GameTooltip, self.mode ~= "portrait" and "Clic : sa fiche · glisser : tourner" or "Clic : sa fiche", 0.55, 0.55, 0.6)
+      end
       GameTooltip:Show()
     end)
     c:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1044,13 +1047,27 @@ end
 -- gardé tant que la page reste ouverte : un joueur qui passe près de toi ne déplace pas la rangée.
 local function showcaseWho()
   local roster, members = ns:GuildRoster(), ns:GuildMembersAndMe()
-  local who = {}
+  local who, known = {}, {}
   modes = {}
   for _, p in ipairs(ns:GuildPlayers()) do
     local head
-    for _, n in ipairs({ p.main, unpack(p.chars or {}) }) do if not head and roster[n] and roster[n].online and members[n] then head = n end end
+    for _, n in ipairs({ p.main, unpack(p.chars or {}) }) do
+      known[n] = true
+      if not head and roster[n] and roster[n].online and members[n] then head = n end
+    end
     if head then who[#who + 1] = head end
   end
+  -- Connectés sans l'addon (aucune fiche de ce personnage ni de ses autres) : une carte simple après les autres, du plus
+  -- haut niveau au plus bas (demandé le 11/12/2026 : « Zeolide ? », connecté mais absent de l'aperçu)
+  local bare = {}
+  for n, r in pairs(roster) do
+    if r.online and not members[n] and not known[n] then bare[#bare + 1] = n end
+  end
+  table.sort(bare, function(a, b)
+    local x, y = roster[a].level or 0, roster[b].level or 0
+    if x ~= y then return x > y end
+    return a < b
+  end)
   hub.showRank = hub.showRank or {}
   local rank = hub.showRank
   for _, n in ipairs(who) do
@@ -1063,7 +1080,14 @@ local function showcaseWho()
     if x ~= y then return x > y end
     return a < b
   end)
-  return who, roster, members
+  return who, roster, members, bare
+end
+-- Toute la vitrine dans l'ordre : ceux qui ont l'addon, puis les autres
+local function showAll(who, bare)
+  local all = {}
+  for _, n in ipairs(who) do all[#all + 1] = n end
+  for _, n in ipairs(bare or {}) do all[#all + 1] = n end
+  return all
 end
 -- Familier de la case : dessiné tel qu'il est s'il est près de toi, sinon d'après son apparence ; même familier :
 -- rien à recharger
@@ -1082,18 +1106,24 @@ local function dressPet(c, p)
   return c.petActor and true or false
 end
 local function showShowcase()
-  local who, roster, members = showcaseWho()
-  local pages = showPages(who)
+  local who, roster, members, bare = showcaseWho()
+  local all = showAll(who, bare)
+  local pages = showPages(all)
   hub.gShowPage = math.min(math.max(1, hub.gShowPage or 1), math.max(1, #pages))
-  if #who == 0 then return 0, 1 end
+  if #all == 0 then return 0, 1 end
   hub.showcase = hub.showcase or buildShowcase()
   -- Façon de montrer chacun de la page, et son familier
   local plan = {}
   for i, n in ipairs(pages[hub.gShowPage] or {}) do
-    local m = members[n] or {}
-    local mode, unit, raceID = modeOf(n, m)
-    local look = petOf(m)
-    plan[i] = { n = n, m = m, mode = mode, unit = unit, raceID = raceID, look = look, pet = look and true or false, body = bodyOf(mode, m) }
+    if members[n] then
+      local m = members[n]
+      local mode, unit, raceID = modeOf(n, m)
+      local look = petOf(m)
+      plan[i] = { n = n, m = m, mode = mode, unit = unit, raceID = raceID, look = look, pet = look and true or false, body = bodyOf(mode, m) }
+    else -- sans l'addon : ce que dit la liste de la guilde
+      local r = roster[n] or {}
+      plan[i] = { n = n, m = { class = r.class, level = r.level }, mode = "bare", pet = false, body = FACE_W }
+    end
   end
   layoutShowcase(hub.showcase, plan)
   for i, c in ipairs(hub.showcase.cells) do
@@ -1113,22 +1143,37 @@ local function showShowcase()
       local first, last = full:match("^(%S+)%s+(%S)")
       fitText(c.name, (ns.isNum(nw) and c.textW > 0 and nw > c.textW and first) and (first .. " " .. last .. ".") or full, c.textW)
       -- Spé sans sa variante entre parenthèses (« Assassinat (Mutilation) » → « Assassinat »)
-      local spec = ns.SpecOnly(m.spec) or className(m.class)
+      local spec = (mode ~= "bare" and ns.SpecOnly(m.spec)) or className(m.class)
       -- (parenthèse coupée par une ancienne fiche, « Assassinat (Mutilat » : retirée aussi)
       if ns.isStr(spec) then spec = spec:gsub("%s*%b()", ""):gsub("%s*%(.*$", "") end
       fitText(c.sub, spec or "", c.textW)
       -- (niveau seulement avant 60, sans « niv. » : « 49 · iLvl 45.2 »)
-      fitText(c.lvl, string.format("%siLvl %.1f", (m.level or 60) < 60 and (m.level .. " · ") or "", m.ilvl or 0), c.textW)
-      c.infoText = (spec or "") .. " · " .. string.format("iLvl %.1f", m.ilvl or 0)
+      if mode == "bare" then
+        local lvl = ns.isNum(m.level) and string.format("Niveau %d", m.level) or ""
+        fitText(c.lvl, lvl, c.textW)
+        c.infoText = (spec or "") .. (lvl ~= "" and (" · " .. lvl) or "")
+      else
+        fitText(c.lvl, string.format("%siLvl %.1f", (m.level or 60) < 60 and (m.level .. " · ") or "", m.ilvl or 0), c.textW)
+        c.infoText = (spec or "") .. " · " .. string.format("iLvl %.1f", m.ilvl or 0)
+      end
       c.zoneText = ns.isStr(r.zone) and r.zone ~= "" and r.zone or false
       fitText(c.zone, c.zoneText or "", c.textW)
-      if mode ~= "portrait" and not (c.ms and dressCell(c, n, m, mode, p.unit, p.raceID)) then mode = "portrait" end
+      if mode ~= "portrait" and mode ~= "bare" and not (c.ms and dressCell(c, n, m, mode, p.unit, p.raceID)) then mode = "portrait" end
       c.mode = mode
       c.hasLook = ns.ParseLook(m.look) ~= nil
       -- Modèle du jeu jamais vérifié : il se prépare, invisible, derrière le portrait
       local wait = mode == "figure" and figureOK == nil
       if c.ms then c.ms:SetAlpha(wait and 0 or 1) end
-      if mode == "portrait" or wait then
+      if mode == "bare" then
+        -- Sans l'addon : l'emblème de sa classe, un peu effacé, et « Sans l'addon » au-dessus de son nom
+        if c.ms then c.ms:Hide() end
+        c.actor, c.dressKey = false, false
+        c.icon:SetTexture(classIcon(m.class)); c.icon:SetAlpha(0.7); c.icon:Show(); c.badge:Hide()
+        c.note:SetText(""); c.note:Hide()
+        c.flag:SetText("Sans l'addon"); c.flag:SetTextColor(0.62, 0.62, 0.66)
+        c.halo:Hide(); c.shade:Hide()
+      elseif mode == "portrait" or wait then
+        c.icon:SetAlpha(1)
         if c.ms then c.ms:SetShown(wait) end
         if not wait then c.actor, c.dressKey = false, false end
         local atlas = raceIcon(m)
@@ -1158,9 +1203,9 @@ local function showShowcase()
     end
   end
   hub.showcase:Show()
-  return #who, #pages
+  return #all, #pages
 end
-ns._ShowcasePages = function() local who = showcaseWho(); return showPages(who) end
+ns._ShowcasePages = function() local who, _, _, bare = showcaseWho(); return showPages(showAll(who, bare)) end
 
 -- Page « Aperçu 3D » : la guilde connectée, toute sur une page
 GUILD_TABS.showcase = function()
@@ -2500,9 +2545,9 @@ PAGE_FUNCS.guild = function()
       end
     end
   elseif tab == "showcase" then
-    local who = showcaseWho()
-    showN = #who
-    local pages = math.max(1, #showPages(who)) -- (une seule jusqu'à 40 connectés)
+    local who, _, _, bare = showcaseWho()
+    showN, bareN = #who, #bare
+    local pages = math.max(1, #showPages(showAll(who, bare))) -- (une seule jusqu'à 40 connectés)
     if pages > 1 then
       local pg = math.min(hub.gShowPage or 1, pages)
       toolButton(x + 1, "‹", 30, function() hub.gShowPage = math.max(1, pg - 1); ns:ShowHub("guild") end):SetUsable(pg > 1)
@@ -2533,6 +2578,7 @@ PAGE_FUNCS.guild = function()
         or "Personnages par classe. Clic sur une classe : ses personnages, en ligne d'abord.",
       tasks = "Tâches publiées par les officiers. Clic sur une tâche : indiquer ta contribution.",
       showcase = showN > 0 and (showN .. (showN > 1 and " connectés avec l'addon" or " connecté avec l'addon")
+        .. (bareN > 0 and (", " .. bareN .. " sans l'addon") or "")
         .. ". Près de toi, leur vrai visage ; sinon seulement leur tenue. Clic : sa fiche.") or "Les membres connectés avec l'addon, en 3D.",
       bank = bankSub() })[tab] or "")
   end

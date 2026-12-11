@@ -415,5 +415,24 @@ GAME_LEVELS = 12; label.Name:SetText("Durotar"); zone.label._scripts.OnUpdate(zo
 MAP = 1411; ns:SetConfort("mapZoneLevel", false); WorldMapFrame:OnMapChanged()
 check("coupé : rien", not zone.frame._shown and zone.label._scripts.OnUpdate == nil)
 
+
+-- Cadeau d'une offre (« Your Reward has Arrived! », chez chaque aubergiste) : jamais proposé (capture du 11/12/2026)
+local QL = ns._QuestLib
+local gift = { id = 60860, req = 1, lvl = 60, max = 0, side = "", class = 0 }
+local plain = { id = 60861, req = 1, lvl = 1, max = 0, side = "", class = 0 }
+check("quête cadeau d'une offre : jamais proposée", QL.available(gift, true) == false and QL.whyNot(gift) == "never"
+  and QL.available(plain, true) == true)
+-- Quête sans nom français : le jeu va chercher son nom, une seule fois ; ensuite son vrai nom
+local asked, title = {}, nil
+C_QuestLog.RequestLoadQuestByID = function(id) asked[#asked + 1] = id end
+local realTitle = C_QuestLog.GetTitleForQuestID
+C_QuestLog.GetTitleForQuestID = function(id) return id == 999001 and title or nil end
+local first = ns.QuestTitle(999001)
+ns.QuestTitle(999001)
+title = "Le vrai nom"
+check("nom inconnu : demandé au jeu une fois, puis son vrai nom", first == "Quête n° 999001" and #asked == 1 and asked[1] == 999001
+  and ns.QuestTitle(999001) == "Le vrai nom", first .. " / " .. #asked)
+C_QuestLog.GetTitleForQuestID = realTitle
+
 print(fails == 0 and "CONFORT QUÊTES OK" or (fails .. " ÉCHEC(S)"))
 os.exit(fails == 0 and 0 or 1)

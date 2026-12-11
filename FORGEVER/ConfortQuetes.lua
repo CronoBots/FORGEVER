@@ -229,7 +229,12 @@ local function bookOK(id)
   return false
 end
 local function questLevel(q) return q.lvl > 0 and q.lvl or me.level end
+-- Cadeaux d'une offre (« Your Reward has Arrived! », « A Special Gift ») : chaque aubergiste les a, mais le jeu ne les
+-- propose qu'aux comptes concernés (QuestieDB, corrections Forever : sortKeys.SPECIAL). Jamais proposées (capture du
+-- 11/12/2026 : la tournée envoyait chez l'aubergiste pour « Quête n° 60860 »)
+local GIFT = { [60860] = true, [60870] = true }
 local function available(q, grey)
+  if GIFT[q.id] then return false end
   if q.req > me.level or (q.max > 0 and me.level > q.max) or q.lvl > me.level + 10 then return false end
   if questLevel(q) < me.grey and not grey then return false end
   if q.side ~= "" and me.side and q.side ~= me.side then return false end
@@ -251,6 +256,7 @@ end
 -- Pourquoi une quête n'est pas pour toi maintenant : « level » (niveau), « before » (une autre d'abord), « never » (autre
 -- camp, race ou classe, ou remplacée par une quête déjà prise ou faite)
 local function whyNot(q)
+  if GIFT[q.id] then return "never" end
   if (q.side ~= "" and me.side and q.side ~= me.side) or (q.race and me.race and not bit(q.race, me.race)) or (q.class > 0 and me.class and not bit(q.class, me.class)) then return "never" end
   for _, e in ipairs(q.excl or {}) do if log.on[e] or log.done[e] then return "never" end end
   if q.to and (log.on[q.to] or log.done[q.to]) then return "never" end

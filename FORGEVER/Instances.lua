@@ -432,6 +432,7 @@ local function enTitle(qid)
 end
 ns.QuestTitleEN = enTitle
 
+local titleAsked = {}
 function ns.QuestTitle(qid, fallback)
   -- Interface en anglais : le nom anglais du jeu, même si le client est en français
   if ns.LANG == "en" then
@@ -444,7 +445,16 @@ function ns.QuestTitle(qid, fallback)
     if ok and ns.isStr(v) and v ~= "" then return v end
   end
   -- Titre pas encore donné par le jeu : celui de la base
-  return fallback or (ns.KnownQuestName and ns.KnownQuestName(qid)) or ("Quête n° " .. qid)
+  local known = fallback or (ns.KnownQuestName and ns.KnownQuestName(qid))
+  if known then return known end
+  -- Ni l'un ni l'autre (quête sans nom français dans la base) : le jeu va le chercher, une fois par quête ; le texte
+  -- suivant (flèche, infobulle, liste) porte son vrai nom, dans la langue du jeu
+  local id = tonumber(qid)
+  if id and not titleAsked[id] and C_QuestLog and C_QuestLog.RequestLoadQuestByID then
+    titleAsked[id] = true
+    pcall(C_QuestLog.RequestLoadQuestByID, id)
+  end
+  return "Quête n° " .. qid
 end
 
 -- Quêtes de la base pour une zone ou une aile (celles d'une aile : rangées dans cette aile, ou dans aucune)

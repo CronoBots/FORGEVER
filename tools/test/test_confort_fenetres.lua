@@ -147,6 +147,14 @@ MinimapCluster.DielFrame = CreateFrame("Frame", nil, MinimapCluster)
 MinimapCluster.UpdateMinimapConfig = function() Minimap:SetMaskTexture("rond") end
 MinimapCluster.SetEditModeScale = function(_, s) MinimapCluster.DielFrame:ClearAllPoints(); MinimapCluster.DielFrame:SetPoint("CENTER", 55 * s, 86 * s) end
 MinimapCluster:SetEditModeScale(1)
+-- Œil de la recherche de groupe : au bord de la minicarte ronde, à sa place d'origine (Mode Édition)
+QueueStatusButton = CreateFrame("Button", "QueueStatusButton", UIParent)
+QueueStatusButton.def = true
+QueueStatusButton.IsInDefaultPosition = function(self) return self.def end
+QueueStatusButton.UpdateDefaultAnchor = function(self)
+  if self.def then self:ClearAllPoints(); self:SetPoint("CENTER", Minimap, "CENTER", -68, -68) end
+end
+QueueStatusButton:UpdateDefaultAnchor()
 local function mmButton(name, size, parent)
   local b = CreateFrame("Button", name, parent or Minimap)
   b:SetSize(size or 31, size or 31); b:SetPoint("CENTER", Minimap, "CENTER", 80, 0); b:Show()
@@ -309,10 +317,21 @@ ns.db.minimap.angle = 225; ns.PlaceMinimapButton(P); _, _, _, px, py = P:GetPoin
 check("dans un coin : un peu rentré, comme les autres addons", math.abs(px - py) < 0.01 and px > -104 and px < -96, px)
 ns.db.minimap.angle = angle0; ns.PlaceMinimapButton(P)
 check("les boutons des autres addons suivent", GetMinimapShape() == "SQUARE" and lib.refreshed > 0)
+local function eyeAt() local _, rel, _, x, y = QueueStatusButton:GetPoint(1); return rel, x, y end
+local _, ex, ey = eyeAt()
+check("œil de la recherche de groupe : au coin du carré, comme les autres boutons (capture du 11/12/2026)",
+  math.abs(ex - ey) < 0.01 and ex < -90 and ex > -104, ex)
+QueueStatusButton:UpdateDefaultAnchor(); _, ex = eyeAt()
+check("… le jeu le replace (taille de la minicarte) : de nouveau au coin", ex < -90, ex)
+QueueStatusButton.def = false; QueueStatusButton:ClearAllPoints(); QueueStatusButton:SetPoint("CENTER", Minimap, "CENTER", 10, -40)
+ns:SetConfort("mmSquare", false); ns:SetConfort("mmSquare", true); _, ex, ey = eyeAt()
+check("… déplacé en Mode Édition : laissé où tu l'as mis", ex == 10 and ey == -40)
+QueueStatusButton.def = true; QueueStatusButton:UpdateDefaultAnchor()
 MinimapCluster:UpdateMinimapConfig(); check("le jeu remet le rond : carrée juste après", Minimap._mask ~= "rond")
 MinimapCluster:SetEditModeScale(1.5); check("taille changée en Mode Édition : la lune revient au coin", select(3, MinimapCluster.DielFrame:GetPoint(1)) == "TOPRIGHT")
 ns:SetConfort("mmSquare", false)
 check("coupée : ronde comme avant", Minimap._mask == "rond" and GetMinimapShape == nil and MinimapCompassTexture:GetAlpha() == 1)
+_, ex, ey = eyeAt(); check("coupée : l'œil reprend la place du jeu", ex == -68 and ey == -68, ex)
 check("coupée : la lune reprend la place du jeu", select(4, MinimapCluster.DielFrame:GetPoint(1)) == 55 * 1.5, where(MinimapCluster.DielFrame))
 local _, r2 = edge(P); check("coupée : boutons sur le cercle", math.abs(r2 - 109) < 0.5)
 LOADED_ADDONS.ElvUI = true; Minimap._mask = "elvui"; ns:SetConfort("mmSquare", true)
