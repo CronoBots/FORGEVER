@@ -307,11 +307,11 @@ local function create()
     state.closed = true; f:Hide()
     if ns:Opt("dungeonWindow") and IsShiftKeyDown and IsShiftKeyDown() then
       ns.opts.dungeonWindow = false
-      ns.Print("Fenêtre du donjon : elle ne s'ouvrira plus seule en entrant. /wfo donjon pour l'ouvrir ; Réglages › « Ouvrir la fenêtre du donjon en entrant » pour la remettre.")
+      ns.Notice("Fenêtre du donjon : elle ne s'ouvrira plus seule en entrant. /wfo donjon pour l'ouvrir ; Réglages › « Ouvrir la fenêtre du donjon en entrant » pour la remettre.")
     elseif ns:Opt("dungeonWindow") and ns.db and not ns.db.dungeonWinHint then
       -- Première fermeture : comment ne plus la voir s'ouvrir seule
       ns.db.dungeonWinHint = true
-      ns.Print("Fenêtre du donjon fermée : elle revient à la prochaine instance. Pour qu'elle ne s'ouvre plus seule : Maj + clic sur sa croix, ou Réglages › « Ouvrir la fenêtre du donjon en entrant ».")
+      ns.Notice("Fenêtre du donjon fermée : elle revient à la prochaine instance. Pour qu'elle ne s'ouvre plus seule : Maj + clic sur sa croix, ou Réglages › « Ouvrir la fenêtre du donjon en entrant ».")
     end
   end)
   close:SetPoint("TOPRIGHT", -8, -8)

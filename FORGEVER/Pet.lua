@@ -42,7 +42,7 @@ local function checkHappiness()
   if not (h and h < 3) then return end
   lastWarn = GetTime()
   local name = UnitName("pet")
-  ns.Print(string.format("|cffff8000Familier %s : %s|r — il %s. Nourris-le (régime : %s).", ns.isStr(name) and name or "",
+  ns.Notice(string.format("|cffff8000Familier %s : %s|r — il %s. Nourris-le (régime : %s).", ns.isStr(name) and name or "",
     (HAPPY[h] or "?"):lower(), HAPPY_DMG[h] or "", table.concat(petFoods(), ", ")))
 end
 

@@ -169,7 +169,7 @@ quai._scripts.OnLeave(quai)
 COMBAT = true; ASKED = nil
 local pass = find("passage")
 pass._scripts.OnClick(pass)
-check("en combat : la carte n'est pas changée, un mot l'explique", ASKED == nil and CHAT[#CHAT]:find("En combat"))
+check("en combat : la carte n'est pas changée, un mot l'explique", ASKED == nil and SCREEN[#SCREEN]:find("En combat"))
 go(1446) -- (plus de repères que de points déjà créés ? la règle du clic droit attend la fin du combat)
 COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED")
 pass = nil; go(1413)
@@ -209,9 +209,9 @@ ns:SetConfort("lmFlightCont", false); check("option du continent coupée", count
 for _, v in ipairs(D.vols) do if v[2] == 1434 and T.learned(v) ~= nil then check("autre continent : on ne sait pas", false) end end
 
 -- Rappel
-local function chat(p) local n = 0; for _, m in ipairs(CHAT) do if m:find(p, 1, true) then n = n + 1 end end return n end
+local function chat(p) local n = 0; for _, m in ipairs(SCREEN) do if m:find(p, 1, true) then n = n + 1 end end return n end
 FireEvent("ZONE_CHANGED_NEW_AREA"); RunTimers()
-check("rappel : le maître de vol manquant de la zone", chat("pas encore appris dans cette zone") == 1 and chat("Camp Taurajo (45, 59)") == 1, CHAT[#CHAT])
+check("rappel : le maître de vol manquant de la zone", chat("pas encore appris dans cette zone") == 1 and chat("Camp Taurajo (45, 59)") == 1, SCREEN[#SCREEN])
 FireEvent("ZONE_CHANGED_NEW_AREA"); RunTimers()
 check("rappel : une seule fois par zone", chat("pas encore appris dans cette zone") == 1)
 HERE = 1442; ns:SetConfort("flightRemind", false); FireEvent("ZONE_CHANGED_NEW_AREA"); RunTimers()

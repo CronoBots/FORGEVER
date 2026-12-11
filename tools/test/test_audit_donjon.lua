@@ -231,7 +231,7 @@ C_PetInfo = { GetPetHappiness = function() return happy, 100, 0 end,
   GetPetFoodTypes = function() foodReads = foodReads + 1; return { "Viande", "Poisson", 42 } end }
 ns.opts.petAlert = true
 clock = clock + 1000
-local function told() local n = 0; for _, m in ipairs(CHAT) do if m:find("Nourris-le", 1, true) then n = n + 1 end end return n end
+local function told() local n = 0; for _, m in ipairs(SCREEN) do if m:find("Nourris-le", 1, true) then n = n + 1 end end return n end
 FireEvent("UNIT_HAPPINESS", "pet")
 check("familier content : aucun message, régime pas lu", told() == 0 and foodReads == 0)
 happy = SECRET; FireEvent("UNIT_HAPPINESS", "pet")
@@ -239,7 +239,7 @@ check("bonheur illisible : aucun message, aucune erreur", told() == 0)
 happy, fight = 1, true; FireEvent("UNIT_HAPPINESS", "pet")
 check("mécontent en combat : rien", told() == 0)
 fight = false; FireEvent("PLAYER_REGEN_ENABLED")
-check("mécontent hors combat : un message avec son régime", told() == 1 and clean(CHAT[#CHAT]):find("mécontent", 1, true) and CHAT[#CHAT]:find("(régime : Viande, Poisson)", 1, true))
+check("mécontent hors combat : un message avec son régime", told() == 1 and clean(SCREEN[#SCREEN]):find("mécontent", 1, true) and SCREEN[#SCREEN]:find("(régime : Viande, Poisson)", 1, true))
 clock = clock + 60; FireEvent("UNIT_HAPPINESS", "pet")
 check("moins de 5 minutes après : pas répété", told() == 1)
 clock = clock + 300; FireEvent("UNIT_HAPPINESS", "party1pet"); ns.opts.petAlert = false; FireEvent("UNIT_HAPPINESS", "pet")

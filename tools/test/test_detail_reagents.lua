@@ -64,10 +64,10 @@ rows[1]:GetScript("OnLeave")(rows[1])
 GameTooltip.AddLine = realAdd
 
 -- Clic, hôtel des ventes fermé : message clair, rien d'autre
-CHAT = {}
+SCREEN = {}
 AuctionHouseFrame, AuctionFrame = nil, nil
 rows[1]:GetScript("OnClick")(rows[1])
-local said = table.concat(CHAT, " | ")
+local said = table.concat(SCREEN, " | ")
 print("  discussion :", said)
 check("HV fermé : « Ouvre l'hôtel des ventes… Grand éclat brillant »", said:find("Ouvre l'hôtel des ventes", 1, true) and said:find("Grand éclat brillant", 1, true))
 

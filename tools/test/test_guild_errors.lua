@@ -24,13 +24,13 @@ local list = ns:GuildErrorReports()
 check("rapport reçu, gardé une fois avec son compte, type inconnu refusé", #list == 1 and list[1].n == 2 and not list[1].msg:find("|", 1, true))
 -- Actions bloquées
 local printed = {}
-local origPrint = ns.Print
-ns.Print = function(m) printed[#printed + 1] = m end
+local origPrint = ns.Notice
+ns.Notice = function(m) printed[#printed + 1] = m end
 FireEvent("ADDON_ACTION_BLOCKED", "OpenMap", "PerformEmote()")
 check("action bloquée d'un autre addon : ni message ni rapport", #printed == 0 and #sent == 1)
 FireEvent("ADDON_ACTION_BLOCKED", "FORGEVER", "SetRaidTarget()")
 FireEvent("ADDON_ACTION_BLOCKED", "FORGEVER", "SetRaidTarget()")
 check("action bloquée de cet addon : un message et un rapport", #printed == 1 and #sent == 2 and sent[2]:find("^X~B%^") ~= nil)
-ns.Print = origPrint
+ns.Notice = origPrint
 ns._guildSend = realSend
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") end

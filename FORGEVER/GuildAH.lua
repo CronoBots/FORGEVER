@@ -12,7 +12,8 @@ local _, ns = ...
 
 local KEEP = 7 * 86400   -- prix oubliés au bout de 7 jours
 local BATCH = 100        -- prix par message (environ 6 morceaux de 220 caractères)
-local MAX_SEND = 1000    -- prix envoyés au plus après un scan (environ 70 messages, une minute de file)
+local MAX_SEND = 1000    -- prix envoyés d'un coup après un scan (environ 70 messages, une minute de file)
+local REST_GAP = 120     -- la suite d'une longue lecture : 1000 prix de plus toutes les 2 minutes, jusqu'au dernier
 local MAX_RESEND = 600   -- prix renvoyés au plus à un arrivant
 local SAME_GAP = 12 * 3600 -- prix déjà connu de la guilde (à 5 % près) et de moins de 12 h : pas renvoyé
 local SHARE_GAP = 600    -- un envoi toutes les 10 minutes au plus
@@ -122,20 +123,26 @@ end
 
 -- Après une lecture : les prix qu'on vient de lire, sauf ceux que la guilde connaît déjà (à 5 % près, moins de 12 h)
 local shareTimer, lastShare = false, -1e9
-local function shareNow()
+local sent, restFrom = {}, nil -- objet → prix déjà envoyé { p, t } ; lecture en cours d'envoi : depuis quand
+local shareNow
+shareNow = function()
   shareTimer, lastShare = false, GetTime()
   if not (sharing() and inGuild() and ns._guildSend) then return end
   local g, d = store()
   if not g then return end
-  local since = d.ahSharedT or 0
+  local since = math.min(restFrom or math.huge, d.ahSharedT or 0)
   local list, t0 = {}, time()
   for id, x in pairs(ownPrices(d, since)) do
-    local e = g[id]
+    local e, s = g[id], sent[id]
+    if s and (not e or s.t > (e.t or 0)) then e = s end
     local change = e and e.p and e.p > 0 and math.abs(x[2] - e.p) / e.p
-    if not (change and change < 0.05 and (e.t or 0) >= t0 - SAME_GAP) then x[4] = change or 1e9; list[#list + 1] = x end
+    if not (s and s.t >= x[3]) and not (change and change < 0.05 and (e.t or 0) >= t0 - SAME_GAP) then x[4] = change or 1e9; list[#list + 1] = x end
   end
   d.ahSharedT = t0
-  if #list > 0 then sendList(list, "", MAX_SEND) end
+  if #list == 0 then restFrom = nil return end
+  for i = 1, sendList(list, "", MAX_SEND) do sent[list[i][1]] = { p = list[i][2], t = list[i][3] } end
+  restFrom = #list > MAX_SEND and since or nil
+  if restFrom then shareTimer = true; C_Timer.After(REST_GAP, shareNow) end
 end
 function ns:ShareAHPrices()
   if shareTimer or not (sharing() and inGuild() and ns._guildSend) then return end

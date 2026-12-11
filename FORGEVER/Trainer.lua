@@ -117,13 +117,13 @@ function ns:OnLearnMessage(msg)
   if id and ns.PET_ABILITY[id] then petKnownDB()[id] = true end
 end
 
--- Au passage de niveau : rappel dans le chat
+-- Au passage de niveau : rappel à l'écran
 function ns:TrainerLevelUp()
   if self.opts and self.opts.trainerAlert == false then return end
   C_Timer.After(2, function()
     local now, _, cost = ns:TrainerList(0)
     if #now > 0 then
-      ns.Print(string.format("|cffffd100Maître de classe|r : %d sort%s à apprendre (%s). Détail : /wfo maitre",
+      ns.Notice(string.format("|cffffd100Maître de classe|r : %d sort%s à apprendre (%s). Détail : /wfo maitre",
         #now, #now > 1 and "s" or "", ns.MoneyText(cost)))
     end
   end)

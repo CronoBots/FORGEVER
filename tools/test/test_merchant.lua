@@ -14,10 +14,10 @@ ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
 local fails = 0
 local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label); if not ok then fails = fails + 1 end end
-local function said(from, what) for i = from + 1, #CHAT do if CHAT[i]:find(what, 1, true) then return true end end return false end
+local function said(from, what) for i = from + 1, #SCREEN do if SCREEN[i]:find(what, 1, true) then return true end end return false end
 local function visit(c, l, pays)
   cost, limit, guildPays, repairs = c, l, pays, {}
-  local n = #CHAT
+  local n = #SCREEN
   FireEvent("MERCHANT_SHOW"); RunTimers(); FireEvent("MERCHANT_CLOSED")
   return table.concat(repairs, ","), n
 end
@@ -37,17 +37,17 @@ C_Container.GetContainerNumSlots = function(b) return b == 0 and 30 or 0 end
 C_Container.GetContainerItemInfo = function(b, s) return b == 0 and bag[s] or nil end
 C_Container.UseContainerItem = function(b, s) used[#used + 1] = s; if works then bag[s] = nil end end
 C_Item.GetItemInfo = function() return "Gris", nil, 0, 1, 1, "", "", 1, "", 0, 100 end
-fill(20); n = #CHAT
+fill(20); n = #SCREEN
 FireEvent("MERCHANT_SHOW"); check("huit à la fois (" .. #used .. ")", #used == 8)
 RunTimers(); check("vingt objets vendus", #used == 20 and said(n, "20 objet(s) gris"))
 FireEvent("MERCHANT_CLOSED")
 fill(20); FireEvent("MERCHANT_SHOW"); FireEvent("MERCHANT_CLOSED"); RunTimers()
 check("marchand fermé : plus aucune vente (" .. #used .. ")", #used == 8)
-fill(5); fight = true; n = #CHAT; FireEvent("MERCHANT_SHOW"); RunTimers()
+fill(5); fight = true; n = #SCREEN; FireEvent("MERCHANT_SHOW"); RunTimers()
 check("en combat : aucune vente", #used == 0 and not said(n, "gris"))
 fight = false; FireEvent("PLAYER_REGEN_ENABLED"); RunTimers()
 check("fin du combat, marchand ouvert : vendus", #used == 5); FireEvent("MERCHANT_CLOSED")
-fill(3); works = false; n = #CHAT; FireEvent("MERCHANT_SHOW"); RunTimers(); FireEvent("MERCHANT_CLOSED")
+fill(3); works = false; n = #SCREEN; FireEvent("MERCHANT_SHOW"); RunTimers(); FireEvent("MERCHANT_CLOSED")
 check("vente refusée par le jeu : rien d'annoncé", #used == 3 and not said(n, "gris"))
 works = true; fill(3); bag[1].isLocked = true; bag[2].quality = 2
 FireEvent("MERCHANT_SHOW"); RunTimers(); FireEvent("MERCHANT_CLOSED")

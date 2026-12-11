@@ -13,7 +13,7 @@ for _, k in ipairs({ "InitTooltip", "CheckNewLoot", "CheckQuestRewards", "Schedu
 end
 -- Fenêtres de « Mon personnage » demandées alors que cette partie n'est pas choisie : on le dit au lieu de ne rien faire
 local function persoOff()
-  ns.Print("Cette fenêtre fait partie de « Mon personnage », qui n'est pas dans ton choix d'utilisation. Pour la changer : /wfo choix.")
+  ns.Notice("Cette fenêtre fait partie de « Mon personnage », qui n'est pas dans ton choix d'utilisation. Pour la changer : /wfo choix.")
 end
 for _, k in ipairs({ "ShowReport", "ToggleMain", "ToggleWeights" }) do
   if not ns[k] then ns[k] = persoOff end

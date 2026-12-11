@@ -149,4 +149,19 @@ g[4444] = { p = 10, t = now - 8 * 86400, by = "X" }
 FireEvent("PLAYER_LOGIN")
 check("connexion : prix de plus de 7 jours oubliés", g[4444] == nil and g[19019] ~= nil)
 
+-- 6. Longue lecture : tout part, 1000 prix à la fois, toutes les 2 minutes (avant le 11/12/2026, le reste n'arrivait jamais)
+d.prices = {}
+for i = 1, 2300 do d.prices[300000 + i] = { p = 1000 + i, n = 3 } end
+d.t = time() + 600; d.ahSharedT = 0
+from = #SENT + 1
+ns:ShareAHPrices(); run()
+local n, first = 0, {}
+for _, b in ipairs(sentH(from)) do for id in b:gmatch("(%w+)%.%w+%.%w+") do n = n + 1; first[id] = (first[id] or 0) + 1 end end
+local twice = 0
+for _, k in pairs(first) do if k > 1 then twice = twice + 1 end end
+check("longue lecture : les 2300 prix partent, chacun une fois (" .. n .. ")", n == 2300 and twice == 0)
+from = #SENT + 1
+ns:ShareAHPrices(); run()
+check("relu sans changement : rien n'est renvoyé", #sentH(from) == 0)
+
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("PRIX HV PARTAGÉS OK") end

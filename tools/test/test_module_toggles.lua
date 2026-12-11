@@ -34,10 +34,10 @@ ns:SetConfort("module:guild", false)
 check("Guilde coupée : choix « Mon personnage »", ns.db.usageMode == "gear")
 check("affiché coupé, appliqué au rechargement", ns:Confort("module:guild") == false and clean(keys["module:guild"].note()):find("rechargement", 1, true) ~= nil)
 local printed = {}
-local realPrint = ns.Print
-ns.Print = function(m) printed[#printed + 1] = m end
+local realPrint = ns.Notice
+ns.Notice = function(m) printed[#printed + 1] = m end
 ns:SetConfort("module:perso", false)
-ns.Print = realPrint
+ns.Notice = realPrint
 check("dernière partie : refusé, avec un message", ns.db.usageMode == "gear" and ns:Confort("module:perso") and #printed == 1 and printed[1]:find("au moins une des deux parties", 1, true) ~= nil)
 ns:SetConfort("module:guild", true)
 check("Guilde réactivée : « Tout »", ns.db.usageMode == "all")
@@ -131,12 +131,12 @@ check("le joueur republie sa fiche : acceptée, retrait oublié", d.members["San
 
 -- 7) Messages de spé : coupés, aucun message automatique
 local said = {}
-ns.Print = function(m) said[#said + 1] = m end
+ns.Notice = function(m) said[#said + 1] = m end
 ns.opts.specMessages = false
 ns.db.specHint = {}
 pcall(ns.SpecVariantHint, ns)
 check("messages de spé coupés : rien dans la discussion", #said == 0)
-ns.Print = realPrint
+ns.Notice = realPrint
 ns.opts.specMessages = true
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") else print("OK modules désactivables") end

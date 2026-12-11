@@ -25,7 +25,7 @@ ns.ConfortDefine("carte", "Repères", {
 })
 ns.ConfortDefine("carte", "Voyages", {
   { key = "flightTimes", menu = false, label = "Temps de vol", desc = "Le temps qui reste pendant le vol, avec le bouton pour demander l'arrêt, et la durée de chaque trajet sur la carte des vols. Plus tu voles, plus c'est juste.", def = true, ofa = "flightTimes", ofaDef = true },
-  { key = "flightRemind", menu = false, label = "Rappel des maîtres de vol", desc = "Un mot dans la discussion en arrivant dans une zone dont tu n'as pas appris le maître de vol.", def = true, ofa = "flightRemind", ofaDef = true },
+  { key = "flightRemind", menu = false, label = "Rappel des maîtres de vol", desc = "Un mot à l'écran en arrivant dans une zone dont tu n'as pas appris le maître de vol.", def = true, ofa = "flightRemind", ofaDef = true },
 })
 ns.ConfortDefine("alertes", "Voyages", {
   { key = "dockTimer", label = "Bateaux et zeppelins", desc = "Quand tu attends à un quai : dans combien de temps le prochain arrive ou repart.", def = true, ofa = "dockTimer", ofaDef = true },
@@ -65,7 +65,7 @@ local function mapSize(map)
 end
 -- La carte du jeu change de zone elle-même (C_Map.OpenWorldMap) : lui imposer la zone depuis l'addon la « salirait »
 local function openMap(map)
-  if not calm() then ns.Print("En combat, l'addon ne peut pas changer la carte.") return end
+  if not calm() then ns.Notice("En combat, l'addon ne peut pas changer la carte.") return end
   pcall((C_Map and C_Map.OpenWorldMap) or function() end, map)
 end
 
@@ -182,7 +182,7 @@ local function remind()
   end
   if #list == 0 then return end
   reminded[map] = true
-  ns.Print(ns.Tr("Maître de vol pas encore appris dans cette zone :") .. " " .. table.concat(list, ", "))
+  ns.Notice(ns.Tr("Maître de vol pas encore appris dans cette zone :") .. " " .. table.concat(list, ", "))
 end
 local remindSoon = false
 ns.ConfortEvent("flightRemind", { "ZONE_CHANGED_NEW_AREA", "PLAYER_CONTROL_GAINED" }, function()

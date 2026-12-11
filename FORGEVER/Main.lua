@@ -26,7 +26,7 @@ local EVENTS = {
 local function RepairOwn(cost)
   if GetMoney() < cost then return end
   RepairAllItems()
-  ns.Print("Réparation : " .. ns.MoneyText(cost))
+  ns.Notice("Réparation : " .. ns.MoneyText(cost))
 end
 
 local merchantOpen, selling = false, false
@@ -53,7 +53,7 @@ local function SellJunk()
     local kept = ns.KeptItem(info.itemID)
     if kept and mine and not keptSaid[info.itemID] then
       keptSaid[info.itemID] = true
-      ns.Print((info.hyperlink or "Objet") .. (kept == "quest" and " : pas vendu, une de tes quêtes en a besoin." or " : pas vendu, il fait partie d'un de tes ensembles."))
+      ns.Notice((info.hyperlink or "Objet") .. (kept == "quest" and " : pas vendu, une de tes quêtes en a besoin." or " : pas vendu, il fait partie d'un de tes ensembles."))
     end
     return not kept
   end
@@ -78,7 +78,7 @@ local function SellJunk()
       local info = q.tried and C_Container.GetContainerItemInfo(q.bag, q.slot)
       if q.tried and not (info and info.itemID == q.id) then total, n = total + q.value, n + 1 end
     end
-    if n > 0 then ns.Print(string.format("%d objet(s) gris vendu(s) : %s", n, ns.MoneyText(total))) end
+    if n > 0 then ns.Notice(string.format("%d objet(s) gris vendu(s) : %s", n, ns.MoneyText(total))) end
   end)
   local i, step = 1, nil
   step = safe(function()
@@ -110,7 +110,7 @@ local function OnMerchant()
           if not (merchantOpen and CanMerchantRepair()) then return end
           local rest, still = GetRepairAllCost()
           if still and rest and rest > 0 then RepairOwn(rest) -- la guilde n'a pas pu payer
-          else ns.Print("Réparation payée par la guilde : " .. ns.MoneyText(cost)) end
+          else ns.Notice("Réparation payée par la guilde : " .. ns.MoneyText(cost)) end
         end)
       else
         RepairOwn(cost)
@@ -331,17 +331,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
         if recordDue then ns:RecordSoon(recordDue) end
       end)
     end)
-    if ns:UsageMode() == "guild" then
-      ns.Print("chargé (Guilde seulement). Tape |cffffd100/wfo|r pour ouvrir la guilde.")
-    else
-      -- Spé annoncée quand les talents sont lus (ils arrivent parfois quelques secondes après la connexion)
-      C_Timer.After(4, function()
-        local okS, st = pcall(ns.SpecState, ns)
-        local how = okS and st and (st.auto and (st.split and (" (d'après tes talents " .. st.split .. ")") or "") or " (choisie)") or ""
-        ns.Print("chargé — spé : " .. ((okS and st and st.name) or ns:GetProfile().name) .. how .. ". Tape |cffffd100/wfo|r pour ouvrir l'optimiseur.")
-        pcall(ns.SpecVariantHint, ns)
-      end)
-    end
+    -- (talents lus : ils arrivent parfois quelques secondes après la connexion)
+    if ns:UsageMode() ~= "guild" then C_Timer.After(4, function() pcall(ns.SpecVariantHint, ns) end) end
   elseif event == "AUCTION_HOUSE_SHOW" then
     C_Timer.After(0.1, function() ns:AttachAHButton(); ns:RefreshHub("ah") end)
   elseif event == "AUCTION_HOUSE_CLOSED" then
@@ -360,7 +351,7 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
       if type(b) ~= "table" or b.v ~= v then b = { n = 0, v = v }; ns.db.blockedOurs[k] = b end
       b.n, b.t = b.n + 1, time()
       if b.n == 1 then
-        ns.Print("|cffff8000Action bloquée par le jeu|r (" .. k .. ") : un rapport est envoyé au développeur, rien à faire de ton côté.")
+        ns.Notice("|cffff8000Action bloquée par le jeu|r (" .. k .. ") : un rapport est envoyé au développeur, rien à faire de ton côté.")
       end
       if ns.ReportError then pcall(ns.ReportError, ns, "B", k, "Action bloquée : " .. k, "") end
     end

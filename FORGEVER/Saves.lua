@@ -157,7 +157,7 @@ local function add(m, n, at, copy)
   local same_, first = 0, nil
   for _, x in ipairs(l) do if x.m == m then same_ = same_ + 1; first = math.min(first or x.at, x.at) end end
   if same_ == HOUR_MAX then
-    ns.Print(string.format("%s : %d entrées en une heure, le maximum permis par le jeu. La suivante sera possible à %s.", n, HOUR_MAX, date("%H:%M", first + HOUR)))
+    ns.Notice(string.format("%s : %d entrées en une heure, le maximum permis par le jeu. La suivante sera possible à %s.", n, HOUR_MAX, date("%H:%M", first + HOUR)))
   end
   return e
 end

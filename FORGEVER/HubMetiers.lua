@@ -481,7 +481,7 @@ local function makeRecipeRow(v, i)
     if not e then return end
     if btn == "RightButton" then
       ns:CraftListAdd(e.spell, 1)
-      ns.Print(ns:RecipeTitle(e) .. " : ajouté à ta liste de courses.")
+      ns.Notice(ns:RecipeTitle(e) .. " : ajouté à ta liste de courses.")
       return again()
     end
     if IsModifiedClick and IsModifiedClick("CHATLINK") then return linkInChat(recipeLink(e)) end
@@ -1023,7 +1023,7 @@ local function sendMenu(anchor)
     if ns.isStr(first) and first ~= "" then full = (ns.isStr(last) and last ~= "") and (first .. " " .. last) or first end
   end
   if full then entries[#entries + 1] = { "WHISPER", "En privé à " .. full } end
-  if #entries == 0 then return ns.Print("Personne à qui l'envoyer : rejoins un groupe ou cible un joueur.") end
+  if #entries == 0 then return ns.Notice("Personne à qui l'envoyer : rejoins un groupe ou cible un joueur.") end
   ns._OpenChoiceMenu(anchor, entries, function(ch) ns:SendCraftList(ch, ch == "WHISPER" and full or nil) end)
 end
 

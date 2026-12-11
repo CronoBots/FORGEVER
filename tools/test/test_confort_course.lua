@@ -18,8 +18,8 @@ FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 local clean = function(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")) end
-CHAT = {}
-ns.Print = function(t) CHAT[#CHAT + 1] = clean(t) end
+SCREEN = {}
+ns.Notice = function(t) SCREEN[#SCREEN + 1] = clean(t) end
 local function xp(n) XP = XP + n; FireEvent("PLAYER_XP_UPDATE", "player") end
 local function enter() INSIDE, ZONE, INAME = true, "Stratholme", "Stratholme - Entrée de service"; ns:UpdateDungeonWindow() end
 local function leave() INSIDE, ZONE, INAME = false, "Maleterres de l'est", ""; FireEvent("PLAYER_LEAVING_WORLD"); ns:UpdateDungeonWindow() end
@@ -52,7 +52,7 @@ NOW = NOW + 95; GHOST = false; enter(); check("retour du cadavre : même course"
 kill(BARON)
 check("dernier boss : le temps s'arrête", cur.done == 400, cur.done)
 NOW = NOW + 60; ns.PaintRunFoot(); check("le temps ne bouge plus", clean(f.foot._text) == "Terminé en 6:40", clean(f.foot._text))
-check("annonce dans la discussion", CHAT[#CHAT] and CHAT[#CHAT]:find("terminé en 6:40", 1, true), CHAT[#CHAT])
+check("annonce dans la discussion", SCREEN[#SCREEN] and SCREEN[#SCREEN]:find("terminé en 6:40", 1, true), SCREEN[#SCREEN])
 leave()
 local _, runs, best = ns._Run()
 check("sortie : dans l'historique, avec le meilleur temps", #runs == 1 and runs[1].full and runs[1].d == 400 and runs[1].boss == 2 and runs[1].deaths == 1 and best[UD] == 400)
@@ -64,7 +64,7 @@ NOW = NOW + 30; kill(BARON); check("le record n'est pas faussé", best[UD] == 40
 NOW = NOW + 7200; enter(); cur = ns._Run(); check("plus tard : course normale", cur and not cur.partial)
 ns.PaintRunFoot(); check("ton record rappelé", clean(f.foot._text):find("ton record 6:40", 1, true), clean(f.foot._text))
 NOW = NOW + 350; kill(BARTH); kill(BARON)
-check("nouveau record", best[UD] == 350 and CHAT[#CHAT]:find("nouveau record", 1, true), CHAT[#CHAT])
+check("nouveau record", best[UD] == 350 and SCREEN[#SCREEN]:find("nouveau record", 1, true), SCREEN[#SCREEN])
 -- Instance réinitialisée pendant une course au cadavre : on repart de zéro
 NOW = NOW + 7200; leave(); enter(); cur = ns._Run(); ns.RunCopy("11"); kill(BARTH)
 check("même copie : rien ne change", ns.RunCopy("11") == false and ns._Run() == cur)

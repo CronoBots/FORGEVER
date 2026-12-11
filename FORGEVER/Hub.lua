@@ -48,7 +48,7 @@ local NAV = {
   { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing", "recipes", badge = "shop", views = {
     { "recipes", "Recettes", "Interface\\Icons\\Trade_BlackSmithing" },
     { "learn", "Recettes à apprendre", "Interface\\Icons\\INV_Scroll_03" },
-    { "cost", "Coûts de fabrication", "Interface\\Icons\\INV_Misc_Coin_01" },
+    { "cost", "Coûts et bénéfices", "Interface\\Icons\\INV_Misc_Coin_01" },
     { "shop", "Liste de courses", "Interface\\Icons\\INV_Crate_01" } } },
   { sep = true },
   { "chars", "Persos", "Interface\\Icons\\Achievement_Character_Orc_Male", title = "Mes personnages" },
@@ -624,7 +624,7 @@ function ns:ToggleWish(id)
   local w = self:Wishlist()
   w[id] = not w[id] or nil
   local name = itemName(id)
-  ns.Print(name .. (w[id] and " ajouté à ta liste de souhaits." or " retiré de ta liste de souhaits."))
+  ns.Notice(name .. (w[id] and " ajouté à ta liste de souhaits." or " retiré de ta liste de souhaits."))
   self:RefreshHub()
 end
 

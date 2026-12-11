@@ -120,8 +120,8 @@ ns.WFOVersion = function() return "9.9.1" end
 ns.db.blockedOurs = { vieux = 3, ["Ancienne()"] = { n = 1, v = "9.9.0", t = time() } }
 ns:PruneSavedData()
 check("actions d'une ancienne version oubliées", next(ns.db.blockedOurs) == nil)
-local n0 = #CHAT
+local n0 = #SCREEN
 FireEvent("ADDON_ACTION_BLOCKED", "FORGEVER", "Test()"); FireEvent("ADDON_ACTION_BLOCKED", "FORGEVER", "Test()")
-check("action bloquée : un seul message par version", #CHAT == n0 + 1 and ns.db.blockedOurs["Test()"].n == 2)
+check("action bloquée : un seul message par version", #SCREEN == n0 + 1 and ns.db.blockedOurs["Test()"].n == 2)
 ns.WFOVersion = realV
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)"); os.exit(1) end

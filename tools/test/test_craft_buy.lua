@@ -13,7 +13,7 @@ for _, x in ipairs(l) do print(x[1], "|", x[2]) end
 -- (20 po − 5 % − 4 po = 15 po), sans ligne de formule
 assert(#l == 2 and not l.note, "deux lignes, sans formule")
 assert(l[1][1] == "Coût de fabrication" and l[1][2]:find("^4"), "coût le plus bas : 4 po")
-assert(l[2][1] == "Bénéfice à l'HV" and l[2][2]:find("+15", 1, true), "bénéfice de 15 po")
+assert(l[2][1] == "Bénéfice à l'HV" and l[2][2]:find("+14", 1, true), "bénéfice de presque 15 po, dépôt retiré")
 P[90001] = 30000
 l = ns:CraftTooltipLines(90001)
 assert(l[2][1] == "Perte à l'HV" and l[2][2]:find("1", 1, true), "perte affichée")

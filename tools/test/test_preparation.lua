@@ -30,7 +30,7 @@ ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
 local fails = 0
 local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end end
-local function chat(text) for _, m in ipairs(CHAT) do if tostring(m):find(text, 1, true) then return true end end return false end
+local function chat(text) for _, m in ipairs(SCREEN) do if tostring(m):find(text, 1, true) then return true end end return false end
 
 -- Tous les donjons, à tous les niveaux : aucune erreur, et chaque quête rangée une fois
 local zids, placed, lost = {}, 0, 0
@@ -130,21 +130,21 @@ hub.instTab = "boss"; ns:ShowHub("instances")
 check("boss : plus rien de la page des quêtes", not v.go._shown and not v.rewardHead._shown and not v.questRows[1]._shown)
 fiche()
 -- « Me guider » : repère sur la première, puis seul sur la suivante quand elle est prise
-CHAT = {}; PIN = nil
+SCREEN = {}; PIN = nil
 ns:PrepGuide(zid, true)
 local g = ns:DungeonPrep(zid).take[1]
 check("me guider : la plus proche, annoncée", PIN and PIN.m == g.at.map and chat("Quête suivante"))
-CHAT = {}; ns:PrepHide(g.qid, true); local g0 = ns:DungeonPrep(zid).take[1]
-check("la quête guidée est enlevée de la liste : le repère passe à une autre", g0 and (g0.step == g.step or chat("« " .. (g0.stepName or g0.name) .. " »")), table.concat(CHAT, " / "))
+SCREEN = {}; ns:PrepHide(g.qid, true); local g0 = ns:DungeonPrep(zid).take[1]
+check("la quête guidée est enlevée de la liste : le repère passe à une autre", g0 and (g0.step == g.step or chat("« " .. (g0.stepName or g0.name) .. " »")), table.concat(SCREEN, " / "))
 ns:PrepHide(g.qid, false); g = ns:DungeonPrep(zid).take[1]
-ON[g.step] = true; PIN = nil; CHAT = {}; FireEvent("QUEST_ACCEPTED", g.step); RunTimers(); RunTimers()
+ON[g.step] = true; PIN = nil; SCREEN = {}; FireEvent("QUEST_ACCEPTED", g.step); RunTimers(); RunTimers()
 local g2 = ns:DungeonPrep(zid).take[1]
 check("prise : le repère passe à la suivante, sans ouvrir la carte", g2 and g2.step ~= g.step and PIN and chat("Quête suivante"))
 for i = 1, 40 do local x = ns:DungeonPrep(zid).take[1]; if not x then break end; ON[x.step] = true end
-CHAT = {}; FireEvent("QUEST_ACCEPTED", 1); RunTimers(); RunTimers()
+SCREEN = {}; FireEvent("QUEST_ACCEPTED", 1); RunTimers(); RunTimers()
 -- La suite d'une quête déjà prise : le guide ne dit pas que tout est pris, il attend qu'elle soit rendue
-check("étape dans le journal : dite, le guide reste là", ns:PrepGuiding() == zid and chat("finis d'abord") and not chat("sont prises"), table.concat(CHAT, " / "))
-CHAT = {}; FireEvent("QUEST_ACCEPTED", 1); RunTimers(); RunTimers(); check("sans le répéter", #CHAT == 0)
+check("étape dans le journal : dite, le guide reste là", ns:PrepGuiding() == zid and chat("finis d'abord") and not chat("sont prises"), table.concat(SCREEN, " / "))
+SCREEN = {}; FireEvent("QUEST_ACCEPTED", 1); RunTimers(); RunTimers(); check("sans le répéter", #SCREEN == 0)
 for i = 1, 5 do local r5 = ns:DungeonPrep(zid); for _, k in ipairs({ "lost", "inside" }) do for _, x in ipairs(r5[k]) do ON[x.step] = true end end end
 fiche(); check("page : finir d'abord cette étape", clean(hub.pageSub._text):find("Finis d'abord", 1, true), hub.pageSub._text)
 local resumed
@@ -152,7 +152,7 @@ for _ = 1, 60 do
   local r6, moved = ns:DungeonPrep(zid), false
   for _, x in ipairs(r6.log) do if x.onStep then ON[x.step] = nil; DONE[x.step] = true; moved = true end end
   for _, k in ipairs({ "take", "lost", "inside" }) do for _, x in ipairs(r6[k]) do if not (resumed == nil and k == "take") then ON[x.step] = true; moved = true end end end
-  CHAT = {}; ns:InvalidateCaches(); FireEvent("QUEST_TURNED_IN", 1); RunTimers(); RunTimers()
+  SCREEN = {}; ns:InvalidateCaches(); FireEvent("QUEST_TURNED_IN", 1); RunTimers(); RunTimers()
   if resumed == nil then resumed = chat("Quête suivante") end
   if not moved then break end
 end

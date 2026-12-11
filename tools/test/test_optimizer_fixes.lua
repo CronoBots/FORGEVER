@@ -46,7 +46,7 @@ local function lock(...)
 end
 
 local function chatHas(text)
-  for _, m in ipairs(CHAT) do if m:find(text, 1, true) then return true end end
+  for _, m in ipairs(SCREEN) do if m:find(text, 1, true) then return true end end
   return false
 end
 
@@ -111,7 +111,7 @@ local goodChest = item("INVTYPE_CHEST", { STR = 40 })
 BAGS[0][1] = goodChest; ns:InvalidateCaches("bags")
 local equipCalls, realEquip = 0, ns.EquipBest
 ns.EquipBest = function() equipCalls = equipCalls + 1 end
-CHAT = {}
+SCREEN = {}
 ns:CheckNewLoot(); RunTimers()
 ns.EquipBest = realEquip
 check(equipCalls == 1, "équipement automatique lancé alors que l'alerte de butin est coupée")
@@ -126,12 +126,12 @@ setup({}, {}); ns:CheckNewLoot()
 ns:Wishlist()[wishID] = true
 local realTip = C_TooltipInfo.GetBagItem
 C_TooltipInfo.GetBagItem = function() return { lines = { { leftColor = { r = 1, g = 0.13, b = 0.13 } } } } end
-BAGS[0][1] = wish; ns:InvalidateCaches("bags"); CHAT = {}
+BAGS[0][1] = wish; ns:InvalidateCaches("bags"); SCREEN = {}
 ns:CheckNewLoot()
 check(chatHas("Liste de souhaits") and not chatHas("ramassée"), "objet souhaité encore trop haut niveau : signalé, sans alerte d'amélioration")
 C_TooltipInfo.GetBagItem = realTip
 ns:InvalidateCaches("level")
-BAGS[0][2] = LINK(989999); ns:InvalidateCaches("bags"); CHAT = {} -- objet non équipable ramassé
+BAGS[0][2] = LINK(989999); ns:InvalidateCaches("bags"); SCREEN = {} -- objet non équipable ramassé
 ns:CheckNewLoot()
 check(not chatHas("ramassée"), "devenu utilisable au niveau suivant : pas « ramassé » au changement de sacs suivant")
 
@@ -159,7 +159,7 @@ local mail = item("INVTYPE_CHEST", { STR = 30 })
 setup({ [5] = chest }, {})
 QUEST_CHOICES = { plate, mail }
 function GetQuestItemInfo(_, i) return "Objet", "", 1, 3, i ~= 1 end -- la 1re n'est pas utilisable
-CHAT = {}
+SCREEN = {}
 ns:CheckQuestRewards()
 check(chatHas("Récompense conseillée") and chatHas(mail) and not chatHas(plate), "récompense inutilisable jamais conseillée")
 GetQuestItemInfo = nil
@@ -167,9 +167,9 @@ QUEST_CHOICES = {}
 
 C_TooltipInfo.GetLootRollItem = function() return { lines = { { leftColor = { r = 1, g = 0.1, b = 0.1 } } } } end
 ROLL_LINK = plate
-CHAT = {}
+SCREEN = {}
 ns:AdviseRoll(1)
-check(chatHas("tu ne peux pas le porter") and not chatHas("Besoin conseillé"), "jet de dés : objet hors base inutilisable (ligne rouge), pas de Besoin conseillé")
+check(#SCREEN == 0, "jet de dés : objet hors base inutilisable (ligne rouge), rien à dire")
 C_TooltipInfo.GetLootRollItem = nil
 
 ---------------------------------------------------------------------------

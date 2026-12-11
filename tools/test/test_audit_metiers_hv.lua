@@ -40,7 +40,7 @@ local function calls(tbl, name, fn)
   tbl[name] = real
   return n
 end
-local function said(text, from) for i = from or 1, #CHAT do if CHAT[i]:find(text, 1, true) then return true end end return false end
+local function said(text, from) for i = from or 1, #SCREEN do if SCREEN[i]:find(text, 1, true) then return true end end return false end
 
 ---------------------------------------------------------------------------
 -- 1) Hôtel des ventes
@@ -167,7 +167,7 @@ end
 ns:ScanReagentPrices()
 tick(0.1)
 check("première recherche", #searched == 1 and searched[1] == 101)
-local n0, s0 = #CHAT, sent
+local n0, s0 = #SCREEN, sent
 ns:ScanAH()
 check("« Scanner » pendant la recherche des composants : refusé, avec un mot", sent == s0 and not ns:IsScanning() and said("Attends la fin de la lecture", n0 + 1))
 tick(4.2)
@@ -305,7 +305,7 @@ local function event(e, ...) FireEvent(e, ...); RunTimers() end
 event("SKILL_LINES_CHANGED")
 for _, r in ipairs(ns.ProfessionRecipes(165)) do if r.skill <= 200 then KNOWN[r.spell] = true end end
 event("NEW_RECIPE_LEARNED", 1)
-rank = 230; n0 = #CHAT
+rank = 230; n0 = #SCREEN
 event("SKILL_LINES_CHANGED")
 check("tout appris, puis la compétence monte : nouvelles recettes annoncées", said("à apprendre chez le maître", n0 + 1))
 -- Jamais en combat, une fois après
@@ -418,13 +418,13 @@ UNITS.target = true
 view.sexButton._scripts.OnClick(view.sexButton)
 check("autre sexe : aperçu sur un joueur proche", view.otherSex == true)
 UNITS = {}
-LOG, n0 = {}, #CHAT
+LOG, n0 = {}, #SCREEN
 FireEvent("BAG_UPDATE_DELAYED"); RunTimers(); ns:ShowHub("transmog")
-check("il n'est plus là, objet ramassé : aperçu gardé, aucun message", view.otherSex == true and #CHAT == n0 and #LOG == 0)
+check("il n'est plus là, objet ramassé : aperçu gardé, aucun message", view.otherSex == true and #SCREEN == n0 and #LOG == 0)
 local other
 for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data and r.data.onClick and r.data.key ~= "tmog:186" then other = r end end
 other.data.onClick()
-check("autre set choisi ensuite : le jeu ne trouve plus personne, on le dit", view.otherSex == false and #CHAT == n0 + 1 and LOG[1] == "unit:player")
+check("autre set choisi ensuite : le jeu ne trouve plus personne, on le dit", view.otherSex == false and #SCREEN == n0 + 1 and LOG[1] == "unit:player")
 WFOHubFrame:Hide()
 
 ---------------------------------------------------------------------------
@@ -433,6 +433,7 @@ WFOHubFrame:Hide()
 local SELL = { [2320] = 7 }
 ns.VendorSellPrice = function(_, id) return SELL[id] end
 ns.AHPrice = function() return nil end
+ns.AHValue = function() return nil end
 ns.opts.lootToast = true
 local function toast(id) return ns:ShowLootToast(id, "|cffffffff|Hitem:" .. id .. "::|h[Objet " .. id .. "]|h|r", 1) end
 local first = toast(5001)

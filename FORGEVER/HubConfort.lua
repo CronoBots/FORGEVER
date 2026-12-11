@@ -47,7 +47,7 @@ local function part(key, label, desc)
     get = function() return (ns.db.usageMode or "all") ~= without end,
     set = function(v)
       local two = ns:Confort("module:" .. other)
-      if not v and not two then ns.Print("Il faut garder au moins une des deux parties : active l'autre avant de couper celle-ci.") return end
+      if not v and not two then ns.Notice("Il faut garder au moins une des deux parties : active l'autre avant de couper celle-ci.") return end
       ns:SetUsageMode((v and two) and "all" or ((v and key or other) == "perso" and "gear" or "guild"))
     end,
     note = function()
@@ -61,7 +61,7 @@ ns.ConfortDefine("general", "Ce que tu utilises", {
 local function notPerso() return side() ~= "perso" end
 ns.ConfortDefine("general", "Messages", {
   { key = "updateNotes", opt = "updateNotes", label = "Nouveautés après une mise à jour", desc = "Une fenêtre montre ce qui change, à ta première connexion après une mise à jour." },
-  { key = "specMessages", opt = "specMessages", label = "Messages de spé dans la discussion", desc = "« Spé détectée… » à la connexion et quand tes talents changent d'arbre.", hide = notPerso },
+  { key = "specMessages", opt = "specMessages", label = "Messages de spé", desc = "Un mot à l'écran quand ta spé est détectée, ou quand tes talents changent d'arbre.", hide = notPerso },
   { key = "shareErrors", opt = "shareErrors", label = "Envoyer les erreurs au développeur", desc = "Un court rapport technique, par le canal caché de la guilde. Rien d'autre, rien de visible." },
 }, 30)
 

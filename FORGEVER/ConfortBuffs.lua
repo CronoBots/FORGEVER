@@ -396,7 +396,7 @@ ns.ConfortWhen({ "buffReminder", "buffSleepCities", "buffFlash", "buffIconOnly",
   if on then C_Timer.After(1, check) elseif holder then check() end
 end)
 function ns:TestBuffCards()
-  if not self:ConfortOn("buffReminder") then ns.Print("Active d'abord le rappel de tes buffs.") return end
+  if not self:ConfortOn("buffReminder") then ns.Notice("Active d'abord le rappel de tes buffs.") return end
   testUntil = now() + 10
   check()
   C_Timer.After(10.1, check)
@@ -476,7 +476,7 @@ ns._LowRanks = lowRanks -- (tests)
 local rankWin, drawRanks, found
 local shown = {} -- déjà proposés pendant cette connexion
 local function replace(x)
-  if not calm() then ns.Print("Attends la fin du combat pour changer tes barres.") return false end
+  if not calm() then ns.Notice("Attends la fin du combat pour changer tes barres.") return false end
   if GetCursorInfo and GetCursorInfo() then ClearCursor() end
   for _, slot in ipairs(x.slots) do
     if slotSpell(slot) == x.id then -- (case changée entre-temps : laissée)
@@ -501,14 +501,14 @@ function drawRanks()
 end
 function ns:CheckLowRanks(asked)
   if asked then book = nil end
-  if not calm() then if asked then ns.Print("Attends la fin du combat pour changer tes barres.") end return end
+  if not calm() then if asked then ns.Notice("Attends la fin du combat pour changer tes barres.") end return end
   local list, fresh = lowRanks(), false
   for _, x in ipairs(list) do
     local k = x.id .. ">" .. x.to
     if not shown[k] then shown[k], fresh = true, true end
   end
   if #list == 0 then
-    if asked then ns.Print("Tes barres ont déjà les meilleurs rangs de tes sorts.") end
+    if asked then ns.Notice("Tes barres ont déjà les meilleurs rangs de tes sorts.") end
     return
   end
   if not (fresh or asked) then return end

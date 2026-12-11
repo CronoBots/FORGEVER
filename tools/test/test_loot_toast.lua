@@ -50,7 +50,7 @@ check("disparition en fondu", rawget(t, "_a") < 0.5 and rawget(t, "_a") >= 0)
 clock = clock + 2; ns._LootToastStep(nil, 0.1)
 check("puis plus rien à l'écran", #ns._LootToasts() == 0 and not t:IsShown())
 -- Prix bien meilleur à l'HV : ce prix-là, marqué « HV »
-ns.AHPrice = function(_, i) return i == 2589 and 1500 or nil end
+ns.AHPriceInfo = function(_, i) return i == 2589 and 1500 or nil end
 local t2 = ns:ShowLootToast(2589, LIN, 2)
 check("meilleur prix à l'HV : « 30 pa HV »", t2 and plain(t2.price:GetText()):find("^30%s+HV$") ~= nil)
 -- Autre joueur, option coupée : rien

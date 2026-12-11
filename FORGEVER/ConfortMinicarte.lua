@@ -31,7 +31,7 @@ ns.ConfortDefine("minicarte", "Forme et place", {
   { key = "mmSquare", label = "Minicarte carrée", desc = "Avec un fin cadre noir. Les boutons suivent le bord du carré.", def = false, ofa = "mmSquare",
     note = function() return addonLoaded("ElvUI") and "|cffffd100ElvUI s'occupe déjà de la minicarte|r" or nil end },
   { key = "mmMove", kind = "action", button = "Comment faire ?", label = "Déplacer la minicarte", desc = "Le jeu sait le faire : Échap, puis Mode Édition.",
-    run = function() ns.Print("Pour déplacer la minicarte : appuie sur Échap, choisis « Mode Édition », fais-la glisser où tu veux, puis enregistre. Tu peux aussi y changer sa taille.") end },
+    run = function() ns.Notice("Pour déplacer la minicarte : appuie sur Échap, choisis « Mode Édition », fais-la glisser où tu veux, puis enregistre. Tu peux aussi y changer sa taille.") end },
 })
 
 local function num(v) return ns.isNum(v) and v or nil end
@@ -289,7 +289,7 @@ end)
 chooseKept = function(anchor)
   local keep, list = kept(), {}
   for _, name in pairs(find()) do list[#list + 1] = name end
-  if #list == 0 then ns.Print("Aucun bouton d'addon autour de la minicarte pour l'instant.") return end
+  if #list == 0 then ns.Notice("Aucun bouton d'addon autour de la minicarte pour l'instant.") return end
   table.sort(list, function(a, b) return title(a):lower() < title(b):lower() end)
   local entries = {}
   for _, name in ipairs(list) do

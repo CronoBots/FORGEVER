@@ -344,9 +344,9 @@ function ns:CheckQuestRewards()
   if advice == lastAdvice then return end
   lastAdvice = advice
   if bestI then
-    ns.Print(string.format("Récompense conseillée : %s  |cff00ff00+%.1f (+%.0f %%)|r", link, bestGain, bestPct))
+    ns.Notice(string.format("Récompense conseillée : %s  |cff00ff00+%.1f (+%.0f %%)|r", link, bestGain, bestPct))
   else
-    ns.Print("Aucune récompense n'améliore ton équipement. La plus chère à revendre : " .. link)
+    ns.Notice("Aucune récompense n'améliore ton équipement. La plus chère à revendre : " .. link)
   end
 end
 
@@ -395,7 +395,7 @@ function ns:CheckNewLoot()
         local link = w[3]
         local id = ns.GetItemID(link)
         if id and self.Wishlist and self:Wishlist()[id] then
-          ns.Print("|cffffd100Liste de souhaits|r : tu as obtenu " .. link .. " !")
+          ns.Notice("|cffffd100Liste de souhaits|r : tu as obtenu " .. link .. " !")
           if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST) or 8959) end
         end
         local up, diff = false, nil
@@ -405,7 +405,7 @@ function ns:CheckNewLoot()
           if self:Opt("lootAlert") and alerts < 3 then
             alerts = alerts + 1
             local _, pct = self:UpgradeGain(link)
-            ns.Print(string.format("|cff00ff00Amélioration ramassée|r : %s  +%.1f (+%.0f %%)", link, diff, pct or 0))
+            ns.Notice(string.format("|cff00ff00Amélioration ramassée|r : %s  +%.1f (+%.0f %%)", link, diff, pct or 0))
             if self:Opt("lootSound") and PlaySound then
               pcall(PlaySound, (SOUNDKIT and SOUNDKIT.UI_EPICLOOT_TOAST) or 8959)
             end

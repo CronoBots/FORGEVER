@@ -130,10 +130,10 @@ rb[5]:GetScript("OnClick")(rb[5])
 local sx = view.sexButton
 local function lastModel() local r; for _, a in ipairs(ACTOR_LOG) do if a[1] == "model" then r = a end end return r end
 ACTOR_LOG, SCENE_LOG = {}, {}
-local nC = #CHAT
+local nC = #SCREEN
 sx:GetScript("OnClick")(sx)
-check("autre sexe, personne autour : message (race en fin), ton sexe, ton modèle", #CHAT == nC + 1
-  and CHAT[#CHAT]:find("Aucun personnage féminin de cette race près de toi", 1, true) ~= nil and CHAT[#CHAT]:find("(Orc)", 1, true) ~= nil
+check("autre sexe, personne autour : message (race en fin), ton sexe, ton modèle", #SCREEN == nC + 1
+  and SCREEN[#SCREEN]:find("Aucun personnage féminin de cette race près de toi", 1, true) ~= nil and SCREEN[#SCREEN]:find("(Orc)", 1, true) ~= nil
   and not view.otherSex and view.model._shown and not sx.sel._shown)
 UNITS.nameplate3 = { race = 2, sex = 3, name = "Mira" }
 UNITS.nameplate5 = { race = 2, sex = 2, name = "Grom" }
@@ -150,11 +150,11 @@ lines = {}
 sx:GetScript("OnEnter")(sx)
 check("infobulle « Autre sexe » : vrai joueur, nom du joueur affiché", lines[1] == "Autre sexe" and table.concat(lines, "\n"):find("Joueur affiché : Mira", 1, true) ~= nil)
 -- Autre race avec l'autre sexe : personne → message, ta silhouette dans cette race
-nC = #CHAT
+nC = #SCREEN
 ACTOR_LOG, SCENE_LOG = {}, {}
 rb[7]:GetScript("OnClick")(rb[7])
 mdl2 = lastModel()
-check("tauren femme absente : message (Tauren), ton personnage tauren", #CHAT == nC + 1 and CHAT[#CHAT]:find("(Tauren)", 1, true) ~= nil
+check("tauren femme absente : message (Tauren), ton personnage tauren", #SCREEN == nC + 1 and SCREEN[#SCREEN]:find("(Tauren)", 1, true) ~= nil
   and mdl2 and mdl2[2] == "player" and mdl2[8] == 6 and not view.otherSex)
 UNITS.target = { race = 6, sex = 3, name = "Nala" }
 ACTOR_LOG, SCENE_LOG = {}, {}
@@ -170,11 +170,11 @@ rb[5]:GetScript("OnClick")(rb[5])
 
 -- 6) Scène indisponible : retour à ta race, prévenu une fois
 actorOK = false
-local nChat = #CHAT
+local nChat = #SCREEN
 rb[1]:GetScript("OnClick")(rb[1])
-check("scène indisponible : ta race, modèle affiché, un message", selected() == "2" and view.model._shown and #CHAT == nChat + 1
-  and CHAT[#CHAT]:find("n'a pas pu s'afficher", 1, true) ~= nil)
+check("scène indisponible : ta race, modèle affiché, un message", selected() == "2" and view.model._shown and #SCREEN == nChat + 1
+  and SCREEN[#SCREEN]:find("n'a pas pu s'afficher", 1, true) ~= nil)
 rb[3]:GetScript("OnClick")(rb[3])
-check("prévenu une seule fois", #CHAT == nChat + 1)
+check("prévenu une seule fois", #SCREEN == nChat + 1)
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("APERÇU AUTRE RACE OK") end

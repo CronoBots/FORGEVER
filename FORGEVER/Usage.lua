@@ -60,7 +60,7 @@ function ns:SetUsageMode(mode)
   if mode ~= cur then
     askReload(self:UsageLabel(mode))
   else
-    ns.Print("Utilisation : " .. self:UsageLabel(mode) .. ". À changer quand tu veux dans Réglages.")
+    ns.Notice("Utilisation : " .. self:UsageLabel(mode) .. ". À changer quand tu veux dans Réglages.")
   end
 end
 
@@ -78,7 +78,7 @@ function ns:SetLanguageChoice(key)
   local want = key == "auto" and ns.ClientLanguage() or key
   for _, c in ipairs(ns.LANGUAGE_CHOICES) do
     if c.key == key then
-      if want ~= ns.LANG then askReload(c.label) else ns.Print("Langue : " .. c.label .. ".") end
+      if want ~= ns.LANG then askReload(c.label) else ns.Notice("Langue : " .. c.label .. ".") end
     end
   end
 end

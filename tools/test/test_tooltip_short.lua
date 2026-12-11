@@ -37,7 +37,7 @@ end
 local free = tip("Torse")
 print(free)
 check("fabrication : coût le plus bas, arrondi (2 × 124 po 17 pa = 248 po)", free:find("Coût de fabrication  ||  248", 1, true) ~= nil)
-check("bénéfice à l'HV sur une ligne (278 po − 5 % − 248 po = 15 po 74 pa), sans formule", free:find("Bénéfice à l'HV  ||  +15 74", 1, true) ~= nil and not free:find("commission", 1, true))
+check("bénéfice à l'HV sur une ligne (278 po − 5 % − dépôt − 248 po), sans formule", free:find("Bénéfice à l'HV  ||  +13 77", 1, true) ~= nil and not free:find("commission", 1, true))
 check("prix de vente : marchand 3 po 29, HV arrondi (277 po 98 pa 86 pc → 278 po), lu aujourd'hui : pas d'âge",
   free:find("Vente marchand  ||  3 29", 1, true) ~= nil and (free .. "\n"):find("Vente à l'HV  ||  278\n", 1, true) ~= nil)
 check("le plus rentable en vert : l'HV", RAW:find("Vente à l'HV  ||  |cff40ff40", 1, true) ~= nil and not RAW:find("Vente marchand  ||  |cff40ff40", 1, true))

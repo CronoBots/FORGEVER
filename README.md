@@ -28,7 +28,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
    `WowForeverOptimizer` est l'ancien nom du dossier (jusqu'à 3.9.4) : sans code, il ne sert qu'à reprendre ta sauvegarde
    à la première connexion sous FORGEVER. Les anciens dossiers `WowForeverOptimizer_Perso`, `WowForeverOptimizer_Guilde` et `WowForeverOptimizer_English` (avant 3.9.4)
    ne servent plus : l'addon les désactive, tu peux les supprimer.
-3. Quitte et relance complètement le jeu. Le message `[FORGEVER] chargé` apparaît dans le chat.
+3. Quitte et relance complètement le jeu. L'addon n'écrit rien dans le chat : ouvre-le avec `/wfo` ou son bouton sur la minicarte.
 
 **Utilisation :** au premier lancement, une fenêtre propose **Tout**, **Mon personnage** ou **Guilde seulement**. La partie non choisie ne tourne pas et le menu s'adapte (au rechargement de l'interface). Changement à tout moment : `/wfo choix` ou Réglages › Général (interrupteurs « Mon personnage » et « Guilde »). Chaque page du menu, l'onglet de l'hôtel des ventes, les messages de spé et chaque partage avec la guilde se coupent aussi dans Réglages.
 
@@ -124,7 +124,7 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 **Nouvelles fonctions**
 - **Sacs :** flèche verte sur les améliorations.
 - **Fiche du personnage :** niveau d'objet sur chaque emplacement, repère rouge « E » sur les emplacements sans enchantement, niveau d'objet moyen.
-- **Quêtes :** quand une quête propose plusieurs récompenses, la meilleure est marquée d'une flèche et annoncée dans le chat. Si aucune n'améliore ton équipement, c'est la plus chère à revendre qui est indiquée.
+- **Quêtes :** quand une quête propose plusieurs récompenses, la meilleure est marquée d'une flèche et annoncée un instant à l'écran. Si aucune n'améliore ton équipement, c'est la plus chère à revendre qui est indiquée.
 - **Butin :** alerte (avec son) quand tu ramasses une amélioration. En option, l'addon équipe tout seul les améliorations déjà liées, hors combat.
 - **Infobulle :** si l'objet est meilleur dans une autre spé de ta classe, l'infobulle l'indique (« Aussi meilleur en Survie +8 % »), ainsi que la source de l'objet.
 - **Objets inutiles :** liste des objets liés qui ne servent à aucune de tes spés.
@@ -137,7 +137,7 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 - **Emplacements verrouillés :** l'addon n'y propose et n'y équipe plus rien.
 - **Banque :** mémorisée à chaque visite ; ses améliorations apparaissent dans l'analyse.
 - **Zone actuelle :** améliorations obtenables là où tu es (zone ou donjon).
-- **Jets de dés de groupe :** conseil dans le chat (Besoin si c'est une amélioration, ou spé pour laquelle l'objet est meilleur). L'addon ne lance jamais les dés à ta place.
+- **Jets de dés de groupe :** conseil à l'écran (Besoin si c'est une amélioration, ou spé pour laquelle l'objet est meilleur). L'addon ne lance jamais les dés à ta place.
 - **Poids Pawn :** import et export au format Pawn.
 - **Gestionnaire d'équipement :** enregistrement du set actuel. Les objets de tes sets ne sont jamais proposés « à vendre ».
 
@@ -185,7 +185,7 @@ FORGEVER fait tout lui-même et ne s'efface devant aucun autre addon d'aide : tu
 
 Dans le jeu :
 - **Infobulle des PNJ et des boss :** leur butin qui t'améliore.
-- **En entrant dans un donjon :** résumé dans le chat des boss qui ont une amélioration pour toi (aussi avec `/wfo donjon`).
+- **En entrant dans un donjon :** sa fenêtre montre les boss qui ont une amélioration pour toi (aussi avec `/wfo donjon`).
 - **Quête proposée :** si une récompense, au choix ou fixe, t'améliore, l'addon le dit avant même que tu acceptes.
 
 Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, car ils ne sont pas réellement obtenables. Les bijoux ne sont jamais classés « à vendre ».
@@ -198,7 +198,7 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 
 ## Nouveautés v3.0
 - **Fenêtre principale** (bouton de la minimap ou `/wfo`) : menu en haut sur une rangée, une entrée par sujet, la roue des réglages à droite. Un titre avec une flèche mène aux autres pages du même sujet (Améliorations : liste de souhaits, objets à venir, tous les objets). Thèmes sombre / doré, couleur de classe, taille réglable.
-- **Hôtel des ventes** : onglet FORGEVER sous la fenêtre de l'HV (vendre, acheter, bonnes affaires, mes enchères) et page `/wfo hv` (améliorations en vente avec prix et gain). Bouton « Lire les prix » : met à jour tous les prix et trouve les bonnes affaires. Une action par clic, achat confirmé d'un second clic.
+- **Hôtel des ventes** : onglet FORGEVER sous la fenêtre de l'HV (vendre, acheter, bonnes affaires, mes enchères, mes achats) et page `/wfo hv` (améliorations en vente avec prix et gain). Bouton « Lire les prix » : met à jour tous les prix, trouve les bonnes affaires et les fabrications qui rapportent (prix de vente, moins la commission de 5 %, le dépôt et les composants). « Tout acheter » enchaîne les achats moins chers que chez le marchand. Le jeu demande un clic par achat.
 - **Transmogrification** : les sets d'objets de Forever de tous les types d'armure que ta classe peut porter (base de l'addon : la garde-robe du jeu ne montre que ce que tu as déjà collecté), et les ensembles sans set officiel dont les pièces portent le même nom (« Armure / Bottes / Gants corrompus en cuir »…), essayés sur ton personnage en 3D, même ceux que tu n'as pas encore, seuls ou par-dessus ton équipement, avec les apparences déjà collectées et, pour chaque pièce, si tu portes le bon matériau à son emplacement (on ne transmogrifie que tissu sur tissu, cuir sur cuir, mailles sur mailles, plaques sur plaques), et comment obtenir chaque set et chaque pièce (donjon et boss, quête, vendeur, artisanat, réputation). Du gris à l'épique : les pièces grises, blanches et vertes de bas niveau viennent des fichiers du jeu (apparences collectables, wago.tools) et de QuestieDB Forever (GPL-3) pour leurs vendeurs et leurs quêtes. Recherche par nom, lieu, métier ou qualité.
 - **Équipement** : emplacement par emplacement, enchantement manquant ou meilleur enchantement pour ta spé, et meilleure amélioration (clic = toutes les améliorations de cet emplacement).
 - **Améliorations** filtrées par source : sacs, donjons, raids, quêtes, réputation, métiers, vendeurs, JcJ, HV.

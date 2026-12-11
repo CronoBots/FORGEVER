@@ -11,17 +11,17 @@ function CanDualWield() return dual end
 -- Addon rechargé pour un autre personnage (sauvegarde neuve, ou celle donnée)
 local ns
 local function start(class, level, faction, db)
-  WFO_DB, EVENT_FRAMES, TIMERS, CHAT = db, {}, {}, {}
+  WFO_DB, EVENT_FRAMES, TIMERS, SCREEN = db, {}, {}, {}
   for k in pairs(EQUIPPED) do EQUIPPED[k] = nil end
   BAGS = { [0] = {} }
   PLAYER = { class = class, level = level, faction = faction or "Horde", name = "Testeur" }
   ns = LoadAddon("FORGEVER")
   FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
-  CHAT = {}
+  SCREEN = {}
 end
 local function chat(text)
   local n = 0
-  for _, m in ipairs(CHAT) do if tostring(m):find(text, 1, true) then n = n + 1 end end
+  for _, m in ipairs(SCREEN) do if tostring(m):find(text, 1, true) then n = n + 1 end end
   return n
 end
 -- Objets hors base (stats lues sur le « client »)
@@ -184,7 +184,7 @@ ns.ParseGear = realParse
 ---------------------------------------------------------------------------
 -- 5) Butin ramassé : seulement ce qui entre vraiment
 ---------------------------------------------------------------------------
-local function bags(...) BAGS = { [0] = { ... } }; ns:InvalidateCaches("equip"); ns:InvalidateCaches("bags"); CHAT = {}; ns:CheckNewLoot() end
+local function bags(...) BAGS = { [0] = { ... } }; ns:InvalidateCaches("equip"); ns:InvalidateCaches("bags"); SCREEN = {}; ns:CheckNewLoot() end
 local strong, weak = item("INVTYPE_HEAD", { STR = 50 }), item("INVTYPE_HEAD", { STR = 10 })
 EQUIPPED[1] = strong; bags(weak)
 EQUIPPED[1] = weak; bags(strong)
@@ -208,9 +208,9 @@ ns:Wishlist()[970003] = true
 bags(table.unpack(junk))
 check("16 composants ramassés : aucune infobulle lue (" .. tips .. ")", tips == 0)
 check("composant de la liste de souhaits : signalé", chat("Liste de souhaits") == 1)
-ROLL_LINK = LINK(970001); CHAT = {}; ns:AdviseRoll(1)
+ROLL_LINK = LINK(970001); SCREEN = {}; ns:AdviseRoll(1)
 INSTANT[970020] = "INVTYPE_BAG"; ROLL_LINK = LINK(970020); ns:AdviseRoll(1)
-check("jet de dés sur un composant ou un sac : aucun conseil", #CHAT == 0)
+check("jet de dés sur un composant ou un sac : aucun conseil", #SCREEN == 0)
 ROLL_LINK = strong; EQUIPPED[1] = weak; ns:InvalidateCaches("equip"); ns:AdviseRoll(1)
 check("jet de dés sur une amélioration : conseil donné", chat("Jet :") == 1)
 
@@ -235,10 +235,10 @@ C_Item.GetItemInfo = function() return "x", "x", 3, 60, 55, "a", "b", 1, "", 1, 
 function GetNumQuestChoices() return 2 end
 QUEST_CHOICES = { poor, nil }
 ns:CheckQuestRewards()
-check("récompense pas encore chargée : aucun conseil trop tôt", #CHAT == 0)
+check("récompense pas encore chargée : aucun conseil trop tôt", #SCREEN == 0)
 QUEST_CHOICES = { poor, good }
 for _ = 1, 3 do ns:CheckQuestRewards() end
-check("trois mises à jour de la fenêtre : un seul conseil", chat("Récompense conseillée") == 1 and #CHAT == 1)
+check("trois mises à jour de la fenêtre : un seul conseil", chat("Récompense conseillée") == 1 and #SCREEN == 1)
 for _, fn in ipairs(QuestFrame._hooks.OnHide) do fn(QuestFrame) end
 ns:CheckQuestRewards()
 check("fenêtre rouverte : conseil redonné", chat("Récompense conseillée") == 2)
@@ -347,7 +347,7 @@ function EquipCursorItem() if refuse then return elseif confirm then popup = tru
 C_Container.GetContainerItemInfo = function(b, s) local x = BAGS[b] and BAGS[b][s]; return x and { hyperlink = x, isBound = true, isLocked = locked } or nil end
 local function scene()
   EQUIPPED[1] = oldHead; BAGS = { [0] = { newHead } }
-  cursor, popup, refuse, locked, spell, confirm, dropped, picked, CHAT, TIMERS = nil, false, false, false, false, false, 0, 0, {}, {}
+  cursor, popup, refuse, locked, spell, confirm, dropped, picked, SCREEN, TIMERS = nil, false, false, false, false, false, 0, 0, {}, {}
   ns.opts.autoEquip = true; ns:InvalidateCaches()
 end
 local function after(sec, fn) C_Timer.After(sec, fn) end
@@ -356,17 +356,17 @@ check("équipement automatique : équipé et compté", EQUIPPED[1] == newHead an
 scene(); cursor = "joueur"; after(2.5, function() cursor = nil end); ns:EquipBest(true); RunTimers()
 check("objet tenu à la souris : jamais lâché, équipé ensuite", dropped == 0 and EQUIPPED[1] == newHead and chat("équipé(s)") == 1)
 scene(); cursor = "joueur"; ns:EquipBest(true); RunTimers()
-check("souris jamais libérée : abandon en silence", dropped == 0 and EQUIPPED[1] == oldHead and #CHAT == 0)
+check("souris jamais libérée : abandon en silence", dropped == 0 and EQUIPPED[1] == oldHead and #SCREEN == 0)
 scene(); locked = true; after(1.5, function() locked = false end); ns:EquipBest(true); RunTimers()
-check("objet bloqué par le serveur : nouvel essai, compté une fois", EQUIPPED[1] == newHead and chat("1 objet(s) équipé(s)") == 1 and #CHAT == 1)
+check("objet bloqué par le serveur : nouvel essai, compté une fois", EQUIPPED[1] == newHead and chat("1 objet(s) équipé(s)") == 1 and #SCREEN == 1)
 scene(); refuse = true; ns:EquipBest(true); RunTimers()
-check("équipement refusé : souris vidée, rien d'annoncé", cursor == nil and EQUIPPED[1] == oldHead and #CHAT == 0)
+check("équipement refusé : souris vidée, rien d'annoncé", cursor == nil and EQUIPPED[1] == oldHead and #SCREEN == 0)
 scene(); spell = true; ns:EquipBest(); RunTimers()
 check("sort en attente d'une cible : l'objet n'est pas touché, même au clic", picked == 0)
 scene(); confirm = true; after(3, worn); ns:EquipBest(true); RunTimers()
 check("confirmation du jeu : laissée ouverte jusqu'à la réponse, puis comptée", EQUIPPED[1] == newHead and chat("1 objet(s) équipé(s)") == 1)
 scene(); confirm = true; after(3, function() popup = false end); ns:EquipBest(true); RunTimers()
-check("confirmation refusée : rien d'annoncé, souris vidée", cursor == nil and EQUIPPED[1] == oldHead and #CHAT == 0)
+check("confirmation refusée : rien d'annoncé, souris vidée", cursor == nil and EQUIPPED[1] == oldHead and #SCREEN == 0)
 scene(); ns:BestInGame(1); ns:SlotTop(1)
 local ranks = ns._slotRanks
 EquipCursorItem = function() EQUIPPED[1] = newHead; BAGS[0][1] = oldHead; cursor = nil end

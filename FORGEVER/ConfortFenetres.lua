@@ -351,11 +351,11 @@ end)
 resetPos = function()
   store().pos = {}
   allHome()
-  ns.Print("Les fenêtres du jeu retrouvent leur place.")
+  ns.Notice("Les fenêtres du jeu retrouvent leur place.")
 end
 resetScale = function()
   store().scale = {}
   allBase()
-  ns.Print("Les fenêtres du jeu retrouvent leur taille.")
+  ns.Notice("Les fenêtres du jeu retrouvent leur taille.")
 end
 ns._ConfortWin = { list = WIN, names = NAMES, apply = applyAll } -- (tests)

@@ -343,9 +343,11 @@ PAGE_FUNCS.ah = function()
         entries[#entries + 1] = { header = g[1] }
         for _, c in ipairs(g[3]) do entries[#entries + 1] = { g[2] .. c[1], c[2], on = g[4] == c[1] } end
       end
+      if on > 0 then table.insert(entries, 1, { "clear", "Effacer les filtres" }) end
       openChoiceMenu(self, entries, function(k)
         local what, v = k:match("^(%a+):?(.*)$")
         if what == "sort" then ns.db.ahSort = v
+        elseif what == "clear" then ns.db.ahDeals, ns.db.ahBudget, hub.ahSlot, hub.ahType = nil, nil, false, false
         elseif what == "deals" then ns.db.ahDeals = not ns.db.ahDeals
         elseif what == "budget" then ns.db.ahBudget = tonumber(v)
         elseif what == "slot" then hub.ahSlot = v ~= "" and v or false
@@ -365,7 +367,7 @@ PAGE_FUNCS.ah = function()
   for _, x in ipairs(ups) do if (x.pct or 0) > bestUp then bestUp = x.pct end; if x.deal then deals = deals + 1 end end
   showTiles({
     { tostring(#ups), "Améliorations en vente", "Interface\\Icons\\Spell_ChargePositive" },
-    { bestUp > 0 and string.format("+%.0f %%", bestUp) or "—", "Meilleur gain en vente", "Interface\\Icons\\INV_Misc_Trophy_03" },
+    { bestUp > 0 and string.format("+%.0f %%", bestUp) or "—", "Meilleur gain en vente", "Interface\\Icons\\INV_Crown_01" },
     { sellN > 0 and M(math.floor(sellGain + 0.5)) or "—", sellN .. " objet" .. (sellN > 1 and "s" or "") .. " à vendre à l'HV", "Interface\\Icons\\INV_Misc_Coin_02" },
     { tostring(deals), "À bon prix", "Interface\\Icons\\INV_Misc_Coin_01" },
   })
@@ -445,10 +447,14 @@ PAGE_FUNCS.ah = function()
   for _, x in ipairs(ups) do
     if (budget == 0 or (x.price and x.price <= budget)) and (not ns.db.ahDeals or x.deal) and passFilters(x) then all[#all + 1] = x end
   end
+  -- Les filtres cachent tout (capture du 11/12/2026 : page vide à cause de « Bonnes affaires seulement ») : tout est montré
+  -- quand même, et l'en-tête le dit
+  local none = #all == 0 and #ups > 0
+  if none then for _, x in ipairs(ups) do all[#all + 1] = x end end
   if byValue then
     table.sort(all, function(a, c) return a.gain / math.max(1, a.price or 1) > c.gain / math.max(1, c.price or 1) end)
   end
-  list[#list + 1] = { header = budget > 0 and ("Toutes les améliorations à " .. ns.MoneyText(budget) .. " ou moins") or "Toutes les améliorations en vente", count = #all }
+  list[#list + 1] = { header = none and "Rien avec tes filtres : voici toutes les améliorations en vente" or budget > 0 and ("Toutes les améliorations à " .. ns.MoneyText(budget) .. " ou moins") or "Toutes les améliorations en vente", count = #all }
   for i, x in ipairs(all) do
     if i > 200 then break end
     list[#list + 1] = row(x)
@@ -535,7 +541,7 @@ local function PAGE_CRAFT_COSTS(cur)
     list[#list + 1] = { title = "Comment lire ces chiffres", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_01", noWish = true,
       sub = string.format("%d recettes au prix complet, %d avec un composant sans prix. Clic sur une recette : détail de chaque composant.", priced, unknown),
       tipLines = { "Coût de revient : somme des composants au prix le plus bas connu (marchand, hôtel des ventes, ou fabrication par un de tes personnages qui connaît la recette du composant).",
-        "Marge : prix le plus bas de l'objet à l'hôtel des ventes, moins la commission de 5 %, moins le coût de revient.",
+        "Bénéfice : prix de vente à l'hôtel des ventes, moins la commission de 5 %, le dépôt et le coût de revient. Le jeu te rend le dépôt si l'objet se vend.",
         "Prix des marchands : notés à chaque visite. Prix de l'hôtel des ventes : les plus récents, lus par toi ou par ta guilde.",
         "Les composants que tu possèdes déjà sont signalés : les utiliser ne coûte rien de plus, mais ils ont une valeur de revente." } }
   end
@@ -545,15 +551,23 @@ local function PAGE_CRAFT_COSTS(cur)
     local e = ns:RecipeByCode(key)
     return e and ns:RecipeIcon(e) or "Interface\\Icons\\Trade_Engraving"
   end
+  -- Ce qui rapporte d'abord, puis le reste
+  local nUp, group = 0, nil
+  for _, x in ipairs(recipes) do if (x.cost.margin or -1) > 0 then nUp = nUp + 1 end end
   for _, x in ipairs(recipes) do
     local c, r = x.cost, x.r
+    local g = (c.margin or -1) > 0 and "up" or "rest"
+    if g ~= group then
+      group = g
+      list[#list + 1] = { header = g == "up" and "À fabriquer pour revendre" or "Le reste", count = g == "up" and nUp or #recipes - nUp }
+    end
     local isOpen = hub.costOpen[x.key]
     local sub
     if c.missing > 0 then
       sub = string.format("|cffff8000%d composant%s sans prix|r · connu : %s", c.missing, c.missing > 1 and "s" or "", M(math.floor(c.total + 0.5)))
     else
       sub = "Coût de revient " .. M(math.floor(c.unit + 0.5)) .. ((r.m or 1) > 1 and string.format(" l'unité (%g par fabrication)", r.m) or "")
-        .. (c.sale and (" · HV " .. M(math.floor(c.sale + 0.5))) or " · pas vu à l'HV")
+        .. (c.sale and ((c.via and " · marchand " or " · HV ") .. M(math.floor(c.sale + 0.5)) .. ((c.deposit or 0) > 0 and (" · dépôt " .. M(math.floor(c.deposit + 0.5))) or "")) or " · pas vu à l'HV")
     end
     local e = { key = "craft:" .. tostring(x.key), title = (r.n or ns.CraftItemName(x.key)), quality = itemQuality(x.key), noWish = true,
       icon = craftIcon(x.key), sub = sub,
@@ -562,7 +576,7 @@ local function PAGE_CRAFT_COSTS(cur)
     if c.margin then
       e.right = (c.margin >= 0 and "+" or "-") .. M(math.floor(math.abs(c.margin) + 0.5))
       e.rightColor = c.margin >= 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 }
-      e.right2 = isOpen and "marge" or "marge · détail"
+      e.right2 = c.unsure and "prix pas sûr" or c.margin >= 0 and "bénéfice" or "perte"
     end
     list[#list + 1] = e
     if isOpen then
@@ -575,7 +589,7 @@ local function PAGE_CRAFT_COSTS(cur)
       if c.missing == 0 then
         local made = math.max(1, r.m or 1)
         local verdict
-        if c.margin and c.margin > 0 then verdict = string.format("Rentable : environ %s de bénéfice par objet vendu à l'HV.", M(math.floor(c.margin + 0.5)))
+        if c.margin and c.margin > 0 then verdict = string.format(c.via and "Rentable : %s de bénéfice par objet, chez n'importe quel marchand." or "Rentable : environ %s de bénéfice par objet vendu à l'HV, commission et dépôt retirés.", M(math.floor(c.margin + 0.5)))
         elseif c.margin then verdict = "Pas rentable à la revente : à fabriquer seulement pour ton usage ou celui de la guilde."
         else verdict = "Pas de prix de vente connu à l'HV pour comparer." end
         list[#list + 1] = { title = "    Total : " .. M(math.floor(c.total + 0.5)) .. (made > 1 and string.format(" pour %g objets", made) or ""), quality = 1, noWish = true,
@@ -592,7 +606,7 @@ PAGE_FUNCS.profs = function()
   -- Recettes, favoris et liste de courses : HubMetiers.lua ; ici « À apprendre » et « Coûts de fabrication »
   local tab = hub.profTab or "book"
   if tab ~= "learn" and tab ~= "cost" then return ns:ShowCraftBook(tab) end
-  hub.pageTitle:SetText(tab == "learn" and "Recettes à apprendre" or "Coûts de fabrication")
+  hub.pageTitle:SetText(tab == "learn" and "Recettes à apprendre" or "Coûts et bénéfices")
   if #profs == 0 then
     hub.pageSub:SetText("")
     showText("Aucun métier appris (ou le client ne donne pas encore tes métiers).")

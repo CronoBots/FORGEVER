@@ -49,7 +49,7 @@ end
 function ns:ToggleLock(slot)
   local t = self:Locked()
   t[slot] = not t[slot] or nil
-  ns.Print((ns.SLOT_NAMES[slot] or slot) .. (t[slot] and " : verrouillé (l'addon n'y touchera plus)" or " : déverrouillé"))
+  ns.Notice((ns.SLOT_NAMES[slot] or slot) .. (t[slot] and " : verrouillé (l'addon n'y touchera plus)" or " : déverrouillé"))
   self:InvalidateCaches("equip")
   if self.UpdateCharacterSheet then self:UpdateCharacterSheet() end
   if self.RefreshUI then self:RefreshUI() end
@@ -150,14 +150,8 @@ function ns:AdviseRoll(rollID)
   if not (loc and (ns.LOC_SLOTS[loc] or ns.MH_LOCS[loc] or ns.OH_LOCS[loc] or ns.TWOH_LOCS[loc])) then return end
   local i = ns.ItemInfo(link)
   -- Base intégrée, puis ligne rouge de l'infobulle (objets à suffixe aléatoire, absents de la base)
-  if (i and i.db and not self:CanWear(i.db)) or not self:CanUseRollItem(rollID) then
-    ns.Print("Jet : " .. link .. " — |cffaaaaaatu ne peux pas le porter.|r")
-    return
-  end
-  if self:AllSlotsLocked(i and i.loc) then
-    ns.Print("Jet : " .. link .. " — |cffaaaaaaemplacement verrouillé.|r")
-    return
-  end
+  -- (rien à dire d'un objet qui ne te sert pas : seules les améliorations s'annoncent)
+  if (i and i.db and not self:CanWear(i.db)) or not self:CanUseRollItem(rollID) or self:AllSlotsLocked(i and i.loc) then return end
   local diff, pct = self:UpgradeGain(link)
   local mine = diff and diff > 0.05
   local others = {}
@@ -168,11 +162,9 @@ function ns:AdviseRoll(rollID)
     end
   end
   if mine then
-    ns.Print(string.format("Jet : %s — |cff00ff00amélioration +%.1f (+%.0f %%)|r : Besoin conseillé.", link, diff, pct))
+    ns.Notice(string.format("Jet : %s — |cff00ff00amélioration +%.1f (+%.0f %%)|r : Besoin conseillé.", link, diff, pct))
   elseif #others > 0 then
-    ns.Print("Jet : " .. link .. " — pas mieux pour ta spé actuelle, mieux en " .. table.concat(others, ", ") .. ".")
-  else
-    ns.Print("Jet : " .. link .. " — |cffaaaaaapas une amélioration.|r")
+    ns.Notice("Jet : " .. link .. " — pas mieux pour ta spé actuelle, mieux en " .. table.concat(others, ", ") .. ".")
   end
 end
 
@@ -244,14 +236,14 @@ function ns:SaveEquipmentSet(key)
   local profile = ns.PROFILES[key] or ns.PROFILES.GENERIC
   local kept = self.SaveGearSet and self:SaveGearSet(key)
   if not ES or not ES.CreateEquipmentSet then
-    ns.Print(kept and ("Ensemble « " .. ns.SpecShortName(key) .. " » enregistré.") or "Le gestionnaire d'équipement n'est pas disponible sur ce client.")
+    ns.Notice(kept and ("Ensemble « " .. ns.SpecShortName(key) .. " » enregistré.") or "Le gestionnaire d'équipement n'est pas disponible sur ce client.")
     return
   end
   local name = "WFO " .. (SET_NAMES[key] or ((profile.name:match("–%s*(.+)$")) or profile.name):sub(1, 12))
   local id = ES.GetEquipmentSetID and ES.GetEquipmentSetID(name)
   local ok
   if id then ok = pcall(ES.SaveEquipmentSet, id) else ok = pcall(ES.CreateEquipmentSet, name, "INV_Misc_Gear_01") end
-  ns.Print((kept or ok) and ("Ensemble « " .. ns.SpecShortName(key) .. " » enregistré." .. (ok and " Il est aussi dans le gestionnaire d'équipement du jeu." or "")) or "Impossible d'enregistrer le set.")
+  ns.Notice((kept or ok) and ("Ensemble « " .. ns.SpecShortName(key) .. " » enregistré." .. (ok and " Il est aussi dans le gestionnaire d'équipement du jeu." or "")) or "Impossible d'enregistrer le set.")
 end
 
 -- Objets protégés : présents dans un set du gestionnaire d'équipement, ou dans un ensemble de l'addon

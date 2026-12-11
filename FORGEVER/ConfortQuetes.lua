@@ -931,7 +931,7 @@ ns._ConfortShareScan = scanShare -- (tests)
 local function pushQuest(q)
   if not q or not QuestLogPushQuest then return end
   -- Le jeu n'accepte un partage que pendant un clic du joueur, hors combat, une quête à la fois
-  if inCombat() then ns.Print("Le partage de quêtes se fait hors combat.") return end
+  if inCombat() then ns.Notice("Le partage de quêtes se fait hors combat.") return end
   ask(C_QuestLog.SetSelectedQuest, q.id)
   share.last, share.lastAt = q.id, GetTime and GetTime() or 0
   QuestLogPushQuest()

@@ -6,6 +6,7 @@ tinsert, tremove = table.insert, table.remove
 function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 UISpecialFrames, SlashCmdList = {}, {}
 CHAT = {}
+SCREEN = {} -- mots affichés à l'écran (ns.Notice)
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) CHAT[#CHAT + 1] = m end }
 
 local Frame = {}
@@ -178,6 +179,14 @@ function LoadAddon(dir)
   -- Sans GetLocale imité, les tests tournent comme sur un client français (langue « automatique » → français) ;
   -- un test qui imite GetLocale avant LoadAddon garde la détection réelle
   if not GetLocale then ns.ClientLanguage = function() return "fr" end end
+  if ns.Notice then
+    local notice = ns.Notice
+    ns.Notice = function(m, ...)
+      if m == ns then m = ... end
+      SCREEN[#SCREEN + 1] = ns.Tr(tostring(m))
+      return notice(m)
+    end
+  end
   return ns
 end
 C_AddOns = C_AddOns or {}

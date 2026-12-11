@@ -131,7 +131,7 @@ local function leave(why, tell)
   S, notice = nil, why
   disarm(); stopRoll()
   if tell then send(s.foe, "C", s.id) end
-  if why and not (win and win:IsShown()) then ns.Print(why) end
+  if why and not (win and win:IsShown()) then ns.Notice(why) end
   draw()
 end
 local function armTurn()
@@ -165,7 +165,7 @@ local function move(mine, v)
     arm(TURN, function() leave(nil, true) end)
   end
   if not mine and not (win and win:IsShown()) then
-    ns.Print(S.state == "over" and (first(S.foe) .. " a joué : la partie est finie. /wfo jeux pour voir le résultat.") or (first(S.foe) .. " a joué, c'est ton tour. /wfo jeux pour rouvrir la partie."))
+    ns.Notice(S.state == "over" and (first(S.foe) .. " a joué : la partie est finie. /wfo jeux pour voir le résultat.") or (first(S.foe) .. " a joué, c'est ton tour. /wfo jeux pour rouvrir la partie."))
   end
   draw()
   return true
@@ -235,7 +235,7 @@ local function rollDice()
   C_Timer.After(ROLL, function()
     if rolling ~= mine then return end
     stopRoll()
-    ns.Print("Le jeu n'a pas donné le résultat du dé. Relance-le.")
+    ns.Notice("Le jeu n'a pas donné le résultat du dé. Relance-le.")
     draw()
   end)
   draw()
@@ -278,7 +278,7 @@ local function receive(textIn, from)
     if asked and asked.id == id and asked.from == from then asked = nil; closePop()
     elseif mine then leave(S.state == "over" and (first(from) .. " a quitté la table.") or (first(from) .. " a arrêté la partie."), false) end
   elseif kind == "A" then
-    if mine and S.state == "ask" then begin(1, false); if not (win and win:IsShown()) then ns.Print(first(from) .. " a accepté ta partie. /wfo jeux pour jouer.") end end
+    if mine and S.state == "ask" then begin(1, false); if not (win and win:IsShown()) then ns.Notice(first(from) .. " a accepté ta partie. /wfo jeux pour jouer.") end end
   elseif kind == "R" then
     if mine and S.state == "ask" then leave(first(from) .. (REFUSED[rest] or REFUSED.n), false) end
   elseif kind == "P" then
@@ -461,15 +461,15 @@ end
 function ns:ShowGuildGames()
   if not active then
     if not (ns.PersoLoaded and ns.PersoLoaded()) then
-      ns.Print("Cette fenêtre fait partie de « Mon personnage », qui n'est pas dans ton choix d'utilisation. Pour la changer : /wfo choix.")
+      ns.Notice("Cette fenêtre fait partie de « Mon personnage », qui n'est pas dans ton choix d'utilisation. Pour la changer : /wfo choix.")
       return
     end
-    ns.Print("Active d'abord « Jeux entre membres de la guilde », dans les réglages.")
+    ns.Notice("Active d'abord « Jeux entre membres de la guilde », dans les réglages.")
     ns:ShowSettings("guildGames")
     return
   end
   if win and win:IsShown() then win:Hide() return end
-  if not (IsInGuild and IsInGuild()) then ns.Print("Ces jeux se jouent entre membres d'une guilde : rejoins-en une d'abord.") return end
+  if not (IsInGuild and IsInGuild()) then ns.Notice("Ces jeux se jouent entre membres d'une guilde : rejoins-en une d'abord.") return end
   if not win then build() end
   if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end -- qui est en ligne maintenant
   win.off = 0

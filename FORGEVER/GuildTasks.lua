@@ -52,15 +52,15 @@ end
 
 function ns:GuildCreateTask(txt)
   local d = self:GuildDB()
-  if not d then ns.Print("Tu n'es pas dans une guilde.") return end
-  if not self:IsOfficer() then ns.Print("Seuls les officiers peuvent créer une tâche.") return end
+  if not d then ns.Notice("Tu n'es pas dans une guilde.") return end
+  if not self:IsOfficer() then ns.Notice("Seuls les officiers peuvent créer une tâche.") return end
   local title, item, goal = self:ParseTaskText(txt)
   if not title then ns.Print("Exemple : Farmer [Lotus noir] 40 (maj-clic sur un objet pour le lier)") return end
   local id = string.format("%x%03d", now(), math.random(0, 999))
   local t = { id = id, title = title, item = item, goal = goal, by = me(), t = now(), state = 0, contrib = {} }
   tasks(d)[id] = t
   send("T", encode(t))
-  ns.Print("Tâche de guilde créée : " .. title .. " (" .. goal .. ").")
+  ns.Notice("Tâche de guilde créée : " .. title .. " (" .. goal .. ").")
   self:RefreshHub("guild")
 end
 

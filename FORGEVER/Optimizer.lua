@@ -492,7 +492,7 @@ local equipPass = 0
 function ns:EquipBest(quiet, tries, key)
   equipPass = equipPass + 1
   local pass = equipPass
-  if InCombatLockdown() then if not quiet then ns.Print("Impossible en combat.") end return end
+  if InCombatLockdown() then if not quiet then ns.Notice("Impossible en combat.") end return end
   if not quiet and self:_EquipStop(function() ns:EquipBest(false, tries, key) end) then return end
   local res = self:ComputeBestSet(key)
   local queue, skipped = {}, 0
@@ -502,16 +502,16 @@ function ns:EquipBest(quiet, tries, key)
   if #queue == 0 then
     if quiet then return end
     if skipped > 0 then
-      ns.Print(skipped .. " amélioration(s) « lié quand équipé » : équipe-les toi-même pour confirmer la liaison.")
+      ns.Notice(skipped .. " amélioration(s) « lié quand équipé » : équipe-les toi-même pour confirmer la liaison.")
     else
-      ns.Print("Tu portes déjà le meilleur set.")
+      ns.Notice("Tu portes déjà le meilleur set.")
     end
     return
   end
   self:_EquipQueue(queue, { quiet = quiet, done = function(done, why)
-    if why == "combat" then ns.Print("Combat : équipement interrompu.") return end
+    if why == "combat" then ns.Notice("Combat : équipement interrompu.") return end
     if not quiet or done > 0 then
-      ns.Print(string.format("%d objet(s) équipé(s).%s", done,
+      ns.Notice(string.format("%d objet(s) équipé(s).%s", done,
         skipped > 0 and (" " .. skipped .. " objet(s) « lié quand équipé » à mettre à la main.") or ""))
       ns:InvalidateCaches("equip"); ns:InvalidateCaches("bags")
       if ns.RefreshUI then ns:RefreshUI() end

@@ -102,6 +102,12 @@ C_AuctionHouse = {
 -- Actions que le jeu réserve à un vrai clic
 local function acts() return sent("post") + sent("confirmpost") + sent("start") + sent("buy") + sent("bid") + sent("cancel") end
 
+-- Suivi des achats : le jeu prévient l'addon après l'appel (hooksecurefunc)
+function hooksecurefunc(t, name, fn)
+  if type(t) == "string" then t, name, fn = _G, t, name end
+  local old = t[name]
+  t[name] = function(...) local r = table.pack(old(...)); fn(...); return table.unpack(r, 1, r.n) end
+end
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 AuctionHouseFrame = MockFrame.new("AuctionHouseFrame"); AuctionHouseFrame._shown = true
@@ -130,7 +136,7 @@ tab._scripts.OnClick(tab); RunTimers()
 check("un clic sur l'onglet : la vue Vendre, les prix de tout le sac en une seule demande", P:IsShown() and S.view == "sell" and sent("keys") == 1 and last("keys")[2] == 3 and sent("browse") == 0)
 check("sacs : l'objet lié et l'objet refusé par le jeu n'y sont pas", #S.bag == 3 and not find("Pacifique") and not find("Couteau"))
 check("le poisson va chez le marchand (500 contre 400 à l'HV)", head("marchand en donne autant") and find("Poisson").right2._text == "au marchand")
-check("la variante « du singe » a son prix à elle", find("du singe") and ns:AHPriceInfo(15267, SINGE) == 30000 and ns:AHPriceInfo(15267) == nil)
+check("la variante « du singe » a son prix à elle", find("du singe") and ns:AHPriceInfo(15267, SINGE) == 30000)
 click(find("Étoffe"))
 check("étoffe choisie : 40 exemplaires, au prix le plus bas", P.form.qty:Num() == 40 and priceShown() == 50 and S.why == "low")
 check("conseil : même prix, inutile de baisser", P.form.note._text:find("inutile de baisser", 1, true) ~= nil)
@@ -198,7 +204,7 @@ click(P.scan)
 local deals = ns:AHDeals()
 check("lecture complète : un clic, une recherche sans nom", sent("browse") == before + 1 and last("browse")[2].searchString == "")
 check("affaires : le poisson (400 pour 500) et le minerai (3 pour 5) moins chers que le marchand", #deals == 2 and deals[1].id == 6522 and deals[1].g == 100 and deals[2].id == 2770 and deals[2].kind == "vendor")
-check("annoncées dans la discussion", table.concat(CHAT, "\n"):find("2 objets moins chers que le prix du marchand", 1, true) ~= nil)
+check("rien n'est écrit dans la discussion", #CHAT == 0)
 click(P.tabs[3])
 check("vue Bonnes affaires : groupe et gain", head("Moins cher que le prix du marchand (2)") and find("Minerai") and P.tabs[3] ~= nil)
 click(find("Minerai"))
@@ -471,6 +477,151 @@ AuctionHouseFrame._shown = true
 ns:SetConfort("ahOpen", true); FireEvent("AUCTION_HOUSE_SHOW"); RunTimers()
 check("« Ouvrir directement cet onglet » : le panneau s'ouvre, dernière vue gardée", P:IsShown() and S.view == "sell")
 check("aucune action réservée au clic n'est partie seule pendant tout ça", acts() == n0 + 1 + 2 + 1)
+
+---------------------------------------------------------------------------
+-- « Tout acheter » : ce qui est sous le prix du marchand, un achat par clic, jamais au-dessus
+---------------------------------------------------------------------------
+local function affaires(list) ns:AHData().deals = { t = time(), list = list } end
+local function affaire(id, p, v, kind, suf) return { id = id, lvl = 0, suf = suf or 0, p = p, v = v, g = v - p, kind = kind or "vendor", n = 1 } end
+GOLD = 500000
+MARKET["6522:0:0"] = { { p = 400, n = 2, id = 41 }, { p = 450, n = 3, id = 42 }, { p = 600, n = 9, id = 43 } }
+MARKET["15267:0:77"] = { { p = 9000, n = 1, id = 51, link = SINGE }, { p = 11000, n = 1, id = 52, link = SINGE }, { p = 45000, n = 1, id = 53, link = SINGE } }
+MARKET["2447:0:0"] = { { p = 100, n = 1, id = 61 } }
+affaires({ affaire(6522, 400, 500), affaire(15267, 9000, 12000, nil, 77), affaire(2447, 100, 4000, "market") })
+click(P.tabs[3])
+local all = P.left.all
+check("le bouton dit combien d'affaires sûres il prendra (pas celles au prix habituel)", all:IsShown() and all.text._text == "Tout acheter (2)")
+local a1 = acts()
+click(all)
+check("un clic : la première affaire est ouverte, rien d'acheté", S.sel and S.sel.id == 6522 and acts() == a1)
+check("quantité : tout ce qui est sous le prix du marchand (5), pas le reste", P.form.qty:Num() == 5)
+click(all)
+check("clic suivant : le jeu annonce son prix", S.phase == "confirm" and S.quote.total == 2 * 400 + 3 * 450)
+local b1, d1 = sent("buy"), sent("bid")
+click(all)
+check("clic suivant : acheté, et l'affaire d'après est prête", sent("buy") == b1 + 1 and S.sel and S.sel.id == 15267 and S.offer and S.offer.id == 51)
+click(all)
+check("équipement : un clic, une enchère, la suivante de la même affaire", sent("bid") == d1 + 1 and last("bid")[2] == 51 and last("bid")[3] == 9000 and S.offer and S.offer.id == 52)
+click(all)
+check("la dernière au-dessus du prix du marchand n'est jamais prise", sent("bid") == d1 + 2 and last("bid")[2] == 52 and S.run == nil)
+check("à la fin : le compte", P.hint._text:find("7 objets achetés", 1, true) and P.hint._text:find(ns.MoneyText(2150 + 20000), 1, true))
+check("plus rien de sûr à prendre : le bouton s'en va", not all:IsShown())
+-- Le prix monte entre l'affiche et la demande : pas d'achat à perte
+MARKET["6522:0:0"] = { { p = 400, n = 2, id = 41 } }
+affaires({ affaire(6522, 400, 500) })
+click(P.tabs[1]); click(P.tabs[3]); click(all)
+RISE = 200; click(all)
+b1 = sent("buy"); click(all)
+check("prix monté au-dessus du marchand : rien n'est acheté", sent("buy") == b1 and S.run == nil)
+RISE = 0
+-- Pas assez d'or
+GOLD = 450
+affaires({ affaire(6522, 400, 500) })
+click(P.tabs[1]); click(P.tabs[3]); click(all)
+check("or pour un seul : un seul est pris", P.form.qty:Num() == 1)
+GOLD = 10
+affaires({ affaire(6522, 400, 500) })
+click(P.tabs[1]); click(P.tabs[3]); click(all)
+check("pas assez d'or : c'est dit, rien n'est acheté", sent("buy") == b1 and S.run == nil and P.hint._text:find("Pas assez d'or", 1, true))
+GOLD = 500000
+-- Tu choisis autre chose : la suite s'arrête
+affaires({ affaire(6522, 400, 500), affaire(2447, 100, 4000, "market") })
+click(P.tabs[1]); click(P.tabs[3]); click(all)
+check("suite en route", S.run ~= nil)
+click(find("Pacifique"))
+check("autre ligne choisie : « Tout acheter » s'arrête", S.run == nil)
+
+---------------------------------------------------------------------------
+-- À fabriquer pour revendre : prix de vente - 5 % - dépôt - composants
+---------------------------------------------------------------------------
+ITEMS[90001], ITEMS[90002], ITEMS[90004] = { "Heaume de test", 2, 1000, false }, { "Barre de test", 1, 0, true }, { "Bricole de test", 1, 300, true }
+local D = ns:AHData()
+ns.db.crafts = {
+  [90001] = { n = "Heaume de test", p = "Forge", m = 1, r = { [90002] = 2 }, by = { [ns.charKey] = true } },
+  [90004] = { n = "Bricole de test", p = "Forge", m = 1, r = { [90002] = 1 }, by = { ["Reroll-Hurlesang"] = true } },
+}
+D.prices[90001], D.prices[90002] = { p = 20000, n = 5 }, { p = 100, n = 50 }
+D.t = (D.t or 0) + 1
+ns.db.ahDuration, ns.db.ahDepRate = 3, nil
+local ps = ns:CraftProfits()
+check("dépôt : 60 % du prix marchand pour 48 h", ns:AHDepositFor(90001) == 600)
+check("bénéfice : 20000 - 5 % - 600 de dépôt - 200 de composants", ps[1] and ps[1].id == 90001 and math.abs(ps[1].g - 18200) <= 1 and ps[1].p == 200 and ps[1].dep == 600)
+check("rien à l'HV mais le marchand paie plus que les composants : gain sûr, sans dépôt", ps[2] and ps[2].id == 90004 and ps[2].via == "vendor" and ps[2].g == 200 and ps[2].dep == 0)
+ns.db.ahDuration = 1; D.t = D.t + 1
+check("12 h : dépôt plus petit", ns:AHDepositFor(90001) == 150 and math.abs(ns:CraftProfits()[1].g - 18650) <= 1)
+ns.db.ahDuration = 3
+-- Le taux du jeu est appris quand il annonce un dépôt
+ns:AHDeposit({ commodity = true, id = 6522, sell = 500 }, 100, 3)
+check("le dépôt annoncé par le jeu sert de règle ensuite", math.abs(ns.db.ahDepRate[3] - 300 / 50000) < 1e-9)
+ns.db.ahDepRate = nil
+-- Une seule offre jamais vue : signalé et rangé à la fin
+D.prices[90001] = { p = 20000, n = 1 }; D.t = D.t + 1
+ps = ns:CraftProfits()
+check("une seule offre jamais vue : prix pas sûr, après les autres", ps[2] and ps[2].id == 90001 and ps[2].unsure and not ps[1].unsure)
+D.prices[90001] = { p = 20000, n = 5 }
+-- Perte : pas dans la liste
+D.prices[90002] = { p = 50000, n = 5 }; D.t = D.t + 1
+check("composants trop chers : rien n'est proposé", #ns:CraftProfits() == 0)
+D.prices[90002] = { p = 100, n = 50 }; D.t = D.t + 1
+MARKET["90001:0:0"], MARKET["90002:0:0"] = { { p = 20000, n = 1, id = 71 } }, { { p = 100, n = 50, id = 72 } }
+affaires({ affaire(6522, 400, 500), affaire(2447, 100, 4000, "market") })
+click(P.tabs[1]); click(P.tabs[3])
+local order = {}
+for _, b in ipairs(rows()) do if b.e.head then order[#order + 1] = b.e.head end end
+check("groupe « À fabriquer pour revendre » juste après les affaires du marchand", order[2] == "À fabriquer pour revendre (2)" and order[3]:find("Sous le prix habituel", 1, true))
+check("« Tout acheter » ne compte pas les fabrications", all.text._text == "Tout acheter (1)")
+local spell = ns.RecipeSpellOfItem
+ns.RecipeSpellOfItem = function(id) return id == 90001 and 777001 or spell(id) end
+local bySpell = ns.RecipeBySpell
+ns.RecipeBySpell = function(s, id) if id == 777001 then return { s = 777001, reag = { 90002, 2 } } end return bySpell(s, id) end
+click(find("Heaume de test"))
+check("fiche : vendu, composants, bénéfice", P.form.total._text:find(ns.MoneyText(18200), 1, true) and P.form.note._text:find(ns.MoneyText(600), 1, true) and P.form.main.text._text == "Acheter les composants")
+typed(P.form.qty, 3)
+check("pour trois : tout est multiplié", P.form.total._text:find(ns.MoneyText(3 * 18200), 1, true))
+a1 = acts()
+click(P.form.main)
+check("« Acheter les composants » : la liste de courses s'ouvre avec ce qu'il manque, rien d'acheté", S.view == "buy" and S.list and S.list.craft and find("Barre de test") and S.list.items[1].q == 6 and acts() == a1)
+check("composants de la liste : leur prix est trouvé (plus de « pas en vente » à tort)", find("Barre de test").right._text == ns.MoneyShort(100))
+ns.RecipeSpellOfItem, ns.RecipeBySpell = spell, bySpell
+
+---------------------------------------------------------------------------
+-- Mes achats
+---------------------------------------------------------------------------
+D.buys = nil
+click(P.tabs[5])
+check("mes achats, au début : dit que ça commence maintenant", #rows() == 0 and P.left.empty._text:find("à partir de maintenant", 1, true))
+MARKET["2770:0:0"] = { { p = 3, n = 30, id = 21 } }
+ns.AHNoteBid(999, 30000, key(15267, 0, 77), SINGE, "Zoé")
+FireEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", 999); RunTimers()
+FireEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", 999); RunTimers()
+C_AuctionHouse.StartCommoditiesPurchase(2770, 30, 3); RunTimers(); FireEvent("COMMODITY_PURCHASE_SUCCEEDED"); RunTimers()
+local got = ns:AHBuys()
+check("achats notés une fois, avec leur vrai prix, même depuis la fenêtre du jeu", #got == 2 and got[1].id == 2770 and got[1].n == 30 and got[1].p == 90 and got[2].id == 15267 and got[2].p == 30000)
+check("vue : groupe du jour, dépense du jour", head("Aujourd'hui") and find("Minerai") and P.left.foot._text:find(ns.MoneyShort(30090), 1, true))
+click(find("Minerai"))
+check("choisi : les offres du moment, pour en racheter", P.form.qty:Num() == 30 and P.form.main.text._text == "Acheter")
+got[2].t = time() - 10 * 86400; click(P.tabs[5])
+check("vieux achat : rangé dans « Plus ancien »", head("Plus ancien") ~= nil)
+local old = find("singe"); old._scripts.OnClick(old, "RightButton"); RunTimers()
+check("clic droit : retiré de la liste", #ns:AHBuys() == 1)
+
+---------------------------------------------------------------------------
+-- Onglet allumé, éteint, et celui du jeu rallumé
+---------------------------------------------------------------------------
+do
+  local picked = {}
+  PanelTemplates_SelectTab = function(t) picked[t] = true; t.LeftActive:Show() end
+  PanelTemplates_DeselectTab = function(t) picked[t] = false; t.LeftActive:Hide() end
+  tab.LeftActive = MockFrame.new()
+  tab._scripts.OnClick(tab); RunTimers()
+  if not P:IsShown() then tab._scripts.OnClick(tab); RunTimers() end
+  check("panneau ouvert : notre onglet a une seule image, l'allumée", picked[tab] == true)
+  ns.opts.ahTab = false; ns:UpdateAHTab(); RunTimers()
+  check("panneau fermé : notre onglet est éteint", picked[tab] == false)
+  ns.opts.ahTab = true; ns:UpdateAHTab()
+  PanelTemplates_SelectTab, PanelTemplates_DeselectTab = nil, nil
+  tab.LeftActive = nil
+end
 
 -- Place de l'onglet (capture du 11/12/2026) : trois onglets du jeu posés sur la fenêtre, quatre d'un autre addon rangés
 -- dans un cadre à part. Le nôtre doit être à droite du dernier, jamais dessous, et accroché à la fenêtre seule.

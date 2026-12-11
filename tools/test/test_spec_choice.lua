@@ -88,12 +88,12 @@ check("ligne « Automatique » : « D'après tes talents (31/20/0) : Maîtrise d
 check("coche sur « Automatique » seulement", row1.check:GetText() == "✓" and m.rows[2].check:GetText() == "")
 
 -- 5) Choix d'une spé d'un autre arbre : elle tient (avant : retirée aussitôt)
-CHAT = {}
+SCREEN = {}
 m.rows[6]:GetScript("OnClick")(m.rows[6])
 check("menu refermé après le choix", not m:IsShown())
 st = ns:SpecState()
 check("spé choisie : Survie (mêlée), plus automatique", st.key == "HUNTER_SV_MELEE" and not st.auto)
-check("message dans la discussion", CHAT[1] and CHAT[1]:find("Spé choisie : Chasseur – Survie (mêlée)", 1, true) ~= nil)
+check("message dans la discussion", SCREEN[1] and SCREEN[1]:find("Spé choisie : Chasseur – Survie (mêlée)", 1, true) ~= nil)
 check("en-tête : « Survie (mêlée) » · « choisie »", sb.text:GetText() == "Survie (mêlée)" and sb.tag:GetText() == "choisie")
 talentsChanged()
 check("le choix tient après une mise à jour des talents (mêmes points)", ns:GetProfileKey() == "HUNTER_SV_MELEE")
@@ -101,11 +101,11 @@ ns:ShowHub("home")
 check("Tableau de bord : « choisie par toi »", hub.pageSub:GetText():find("^Spé : Survie %(mêlée%), choisie par toi") ~= nil)
 
 -- 6) Talents passés dans un autre arbre depuis le choix : retour à l'automatique, avec un message
-CHAT = {}
+SCREEN = {}
 learn(ns:BuildTarget(find("mm-group"), ns:TalentTrees()))
 talentsChanged()
 check("talents en Précision : choix retiré, spé automatique « Précision »", ns:GetProfileKey() == "HUNTER_MM" and not ns:HasOverride())
-check("message : talents changés d'arbre", CHAT[1] and CHAT[1]:find("Tes talents ont changé d'arbre", 1, true) ~= nil)
+check("message : talents changés d'arbre", SCREEN[1] and SCREEN[1]:find("Tes talents ont changé d'arbre", 1, true) ~= nil)
 
 -- 7) Retour à « Automatique » depuis le menu
 learn(ns:BuildTarget(find("bm-group"), ns:TalentTrees()))
@@ -119,19 +119,19 @@ local sv
 for _, b in ipairs(ns:ClassBuilds()) do if b.key:match("^sv%-") then sv = b; break end end
 learn(ns:BuildTarget(sv, ns:TalentTrees()))
 talentsChanged()
-CHAT = {}
+SCREEN = {}
 ns:SpecVariantHint()
-print("  rappel :", CHAT[1])
-check("Survie : rappel des autres façons de la jouer", ns:GetProfileKey() == "HUNTER_SV" and CHAT[1]
-  and CHAT[1]:find("« Survie (alternance mêlée / distance) » ou « Survie (mêlée) »", 1, true) ~= nil)
-CHAT = {}
+print("  rappel :", SCREEN[1])
+check("Survie : rappel des autres façons de la jouer", ns:GetProfileKey() == "HUNTER_SV" and SCREEN[1]
+  and SCREEN[1]:find("« Survie (alternance mêlée / distance) » ou « Survie (mêlée) »", 1, true) ~= nil)
+SCREEN = {}
 ns:SpecVariantHint()
-check("rappel une seule fois", #CHAT == 0)
+check("rappel une seule fois", #SCREEN == 0)
 learn(ns:BuildTarget(find("bm-group"), ns:TalentTrees()))
 talentsChanged()
-CHAT = {}
+SCREEN = {}
 ns:SpecVariantHint()
-check("Maîtrise des bêtes (une seule façon) : pas de rappel", #CHAT == 0)
+check("Maîtrise des bêtes (une seule façon) : pas de rappel", #SCREEN == 0)
 
 -- 9) Guerrier Fureur : deux mains ou deux armes d'après l'arme portée
 PLAYER.class = "WARRIOR"

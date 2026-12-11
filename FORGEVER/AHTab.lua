@@ -25,10 +25,10 @@ local ROWS = math.floor((BH - LIST_Y - 22) / ROW)
 local OFF_H, OFF_N = 21, 10        -- offres en cours
 local CUT = 0.95                   -- ce qui reste après la commission de l'hôtel des ventes
 local RED_RGB, GREEN_RGB, GOLD_RGB, DIM_RGB = { 1, 0.45, 0.4 }, { 0.35, 1, 0.45 }, { 1, 0.82, 0.25 }, { 0.6, 0.62, 0.68 }
-local VIEWS = { { "sell", "Vendre", 80 }, { "buy", "Acheter", 84 }, { "deals", "Bonnes affaires", 136 }, { "mine", "Mes enchères", 112 } }
+local VIEWS = { { "sell", "Vendre", 70 }, { "buy", "Acheter", 72 }, { "deals", "Bonnes affaires", 134 }, { "mine", "Mes enchères", 102 }, { "got", "Mes achats", 88 } }
 local DURATIONS = { "2 h", "8 h", "24 h" } -- AUCTION_DURATION_ONE / TWO / THREE du client Forever
 
-local refresh, pick, askOffers, showPanel, lookSell, lookList, lookMine
+local refresh, pick, askOffers, showPanel, lookSell, lookList, lookMine, runCheck
 
 ---------------------------------------------------------------------------
 -- Petits outils
@@ -455,6 +455,13 @@ local function search(q)
   end)
   refresh()
 end
+-- Offres lues : le prix le plus bas et le nombre en vente
+local function seenIn(l)
+  if #l == 0 then return nil end
+  local n, own = 0, false
+  for _, o in ipairs(l) do n = n + o.n; own = own or o.own end
+  return { p = l[1].p, n = n, own = own }
+end
 -- Une liste ouverte : ses objets en une demande, puis une recherche par ligne « recherche », l'une après l'autre
 local lineFound = setmetatable({}, { __mode = "k" }) -- ligne → ce qui est en vente (jamais enregistré avec la liste)
 local function lookLines(l)
@@ -469,8 +476,31 @@ local function lookLines(l)
     lookLines(l)
   end)
 end
+-- Objets de la liste que la recherche groupée n'a pas rendus : leurs offres sont demandées une par une, comme quand tu les
+-- choisis, avant d'écrire « pas en vente »
+local ONE_MAX = 40
+local ones -- { l = liste, keys = ce qui reste, key = demandé maintenant }
+local function nextOne()
+  local o = ones
+  if not o then return end
+  if S.list ~= o.l or not ns:IsAHOpen() then ones = nil return end
+  o.key = table.remove(o.keys, 1)
+  if not o.key then ones = nil; lookLines(o.l) return end
+  local key, info = o.key, ns.AHKeyInfo(o.key)
+  ns:AHAskOffers(key, not info or info.isCommodity, "one")
+  C_Timer.After(6, function() if ones == o and o.key == key then nextOne() end end) -- (pas de réponse : la suivante)
+end
+local function oneSeen(id)
+  local o = ones
+  if not (o and o.key and o.key.itemID == id) then return end
+  local l = ns:AHOffers(o.key, true)
+  if #l == 0 then l = ns:AHOffers(o.key, false) end
+  if S.found and S.list == o.l then S.found[ns.AHKeyText(o.key)] = seenIn(l) end
+  nextOne()
+end
 lookList = function()
   local l = S.list
+  ones = nil
   if not l or not ns:IsAHOpen() then return end
   local keys = {}
   for _, e in ipairs(l.items) do if e.id then keys[#keys + 1] = keyOf(e.id, e.lvl, e.suf) end end
@@ -479,7 +509,10 @@ lookList = function()
   ns:AHLookKeys(keys, function(found)
     if S.list ~= l then return end
     S.found = found
-    lookLines(l)
+    local left = {}
+    for _, k in ipairs(keys) do if not found[ns.AHKeyText(k)] and #left < ONE_MAX then left[#left + 1] = k end end
+    ones = { l = l, keys = left }
+    nextOne(); refresh()
   end)
 end
 local function openList(l)
@@ -534,6 +567,9 @@ local function buyRows()
       return out
     end
     local total, miss, over, objects, known = 0, 0, 0, 0, S.found
+    local asking = {} -- pas encore vérifiés un par un
+    for _, k in ipairs(ones and ones.l == l and ones.keys or {}) do asking[ns.AHKeyText(k)] = true end
+    if ones and ones.l == l and ones.key then asking[ns.AHKeyText(ones.key)] = true end
     for _, e in ipairs(l.items) do
       local remove = not l.craft and function() removeEntry(l, e) end or nil
       if e.id then
@@ -541,9 +577,9 @@ local function buyRows()
         local f = known and S.found[x.kt]
         local dear = f and e.max and f.p > e.max
         objects = objects + 1
-        if dear then over = over + 1 elseif f then total = total + f.p * (e.q or 1) elseif known then miss = miss + 1 end
+        if dear then over = over + 1 elseif f then total = total + f.p * (e.q or 1) elseif known and not asking[x.kt] then miss = miss + 1 end
         out[#out + 1] = row(x, "×" .. (e.q or 1) .. " à acheter" .. (f and (" · " .. f.n .. " en vente") or ""), f and M(f.p) or "—",
-          dear and "trop cher" or e.max and ("max " .. M(e.max)) or f and "l'unité" or (known and "pas en vente" or ""),
+          dear and "trop cher" or e.max and ("max " .. M(e.max)) or f and "l'unité" or (known and not asking[x.kt] and "pas en vente" or ""),
           dear and RED_RGB or f and e.max and GREEN_RGB or known and not f and DIM_RGB or nil, function() pick(x) end,
           remove, not l.craft and { e.max and ("Ton prix maximum : " .. MT(e.max)) or "Pour fixer un prix maximum : choisis-le, puis « Prix max »", "Clic droit : retirer de la liste" } or nil)
       else
@@ -598,28 +634,51 @@ end
 local DEAL = {
   vendor = { "Moins cher que le prix du marchand", " · marchand ", "Achète, puis revends à n'importe quel marchand : le gain est sûr." },
   dis = { "À désenchanter", " · composants ", "Ses composants se vendent plus cher que lui, en moyenne." },
+  craft = { "À fabriquer pour revendre" },
   market = { "Sous le prix habituel", " · d'habitude ", "Bien en dessous de son prix des derniers jours : à garder pour toi, ou à remettre en vente." },
 }
 local function dealItem(d)
   local x = shown[d]
   if not x then
     local key = keyOf(d.id, d.lvl, d.suf)
-    x = { key = key, kt = ns.AHKeyText(key), id = d.id, deal = d, rk = d }
+    x = { key = key, kt = ns.AHKeyText(key), id = d.id, rk = d }
+    if d.kind == "craft" then x.craft = d else x.deal = d end
     shown[d] = x
   end
   return describe(x)
+end
+-- Fabrications qui rapportent : juste après les affaires sûres du marchand
+local function craftRows(out)
+  local list = ns:CraftProfits()
+  if #list == 0 then return end
+  out[#out + 1] = { head = DEAL.craft[1] .. " (" .. #list .. ")" }
+  for i, d in ipairs(list) do
+    if i > 60 then break end
+    local x, mine, who = dealItem(d), false, nil
+    for k in pairs(d.recipe.by) do if k == ns.charKey then mine = true else who = who or k end end
+    local tip = { d.via and "Le marchand paie ce prix : le gain est sûr." or "Prix de vente, moins la commission de 5 %, le dépôt et les composants.",
+      not d.via and "Le jeu te rend le dépôt si l'objet se vend : il est compté ici par prudence." or nil }
+    if d.unsure then tip[#tip + 1] = "Une seule offre, jamais vue avant : ce prix n'est pas sûr." end
+    out[#out + 1] = row(x, "Composants " .. M(d.p) .. (d.via and " · marchand " or " · HV ") .. M(d.v) .. (not mine and who and (" · par " .. ns.ShortName(who)) or ""),
+      "+" .. M(d.g), d.unsure and "prix pas sûr" or "par objet", d.unsure and GOLD_RGB or GREEN_RGB, function() pick(x) end, nil, tip)
+  end
 end
 local function dealRows()
   local out, last, n = {}, nil, {}
   local list, t = ns:AHDeals()
   for _, d in ipairs(list) do n[d.kind] = (n[d.kind] or 0) + 1 end
+  local crafted = false
   for _, d in ipairs(list) do
+    if d.kind ~= "vendor" and not crafted then crafted = true; craftRows(out) end
     local k = DEAL[d.kind]
     if d.kind ~= last then last = d.kind; out[#out + 1] = { head = k[1] .. " (" .. n[d.kind] .. ")" } end
     local x = dealItem(d)
     out[#out + 1] = row(x, M(d.p) .. k[2] .. M(d.v), "+" .. M(d.g), "par objet", GREEN_RGB, function() pick(x) end,
       function() ns:AHDropDeal(d); if S.sel == x then pick(nil) else refresh() end end, { k[3], "Clic droit : retirer de la liste" })
   end
+  if not crafted then craftRows(out) end
+  S.sure = 0 -- ce que « Tout acheter » prendrait encore
+  for _, d in ipairs(list) do if d.kind == "vendor" and not (S.run and S.run.skip[d]) then S.sure = S.sure + 1 end end
   if #list > 0 then S.foot = "Trouvées " .. when(t) .. " · les meilleures partent vite" end
   if ns:IsScanning() or ns:AHFindingDeals() then return out, "Lecture en cours…" end
   return out, t > 0 and "Aucune bonne affaire à la dernière lecture." or "Clique sur « Lire les prix » : les bonnes affaires s'affichent ici."
@@ -670,7 +729,36 @@ local function mineRows()
   if S.owned and #S.owned > 0 then S.foot = "En vente : " .. M(sum) .. (won > 0 and (" · vendu : " .. M(won)) or "") end
   return out, S.owned and "Tu n'as rien en vente." or "Lecture de tes enchères…"
 end
-local ROWS_OF = { sell = sellRows, buy = buyRows, deals = dealRows, mine = mineRows }
+
+---------------------------------------------------------------------------
+-- Vue « Mes achats » : notés au fil de l'eau (Auction.lua), choisis pour en racheter
+---------------------------------------------------------------------------
+local function gotRows()
+  local out, last, today, week = {}, nil, 0, 0
+  local day0 = date("*t")
+  day0 = time({ year = day0.year, month = day0.month, day = day0.day, hour = 0 })
+  for _, b in ipairs(ns:AHBuys()) do
+    local g = b.t >= day0 and "Aujourd'hui" or b.t >= day0 - 86400 and "Hier" or b.t >= day0 - 6 * 86400 and "Ces 7 derniers jours" or "Plus ancien"
+    if b.t >= day0 then today = today + b.p end
+    if b.t >= day0 - 6 * 86400 then week = week + b.p end
+    if g ~= last then last = g; out[#out + 1] = { head = g } end
+    local x = shown[b]
+    if not x then
+      local key = keyOf(b.id, b.lvl, b.suf)
+      x = { key = key, kt = ns.AHKeyText(key), id = b.id, link = b.link, rk = b }
+      shown[b] = x
+    end
+    x.again = b.n
+    describe(x)
+    local now = ns:AHPriceInfo(b.id, b.link, b.suf)
+    out[#out + 1] = row(x, "×" .. b.n .. (b.n > 1 and (" · " .. M(b.p / b.n) .. " l'unité") or "") .. " · " .. date(b.t >= day0 - 86400 and "%H:%M" or "%d/%m", b.t), M(b.p),
+      now and ("HV " .. M(now)) or "", nil, function() pick(x) end, function() ns:AHDropBuy(b); if S.sel == x then pick(nil) else refresh() end end,
+      { b.by and ("Vendeur : " .. b.by) or "Ses offres du moment s'affichent à droite, pour en racheter", "Clic droit : retirer de la liste" })
+  end
+  if #out > 0 then S.foot = "Dépensé : " .. M(today) .. " aujourd'hui · " .. M(week) .. " en 7 jours" end
+  return out, "Rien pour l'instant : tes achats à l'hôtel des ventes se notent ici à partir de maintenant."
+end
+local ROWS_OF = { sell = sellRows, buy = buyRows, deals = dealRows, mine = mineRows, got = gotRows }
 
 ---------------------------------------------------------------------------
 -- Objet choisi
@@ -719,13 +807,14 @@ local function dropQuote()
   if S.quote then S.quote = nil; pcall(C_AuctionHouse.CancelCommoditiesPurchase) end
   S.phase = false
 end
-pick = function(x)
+pick = function(x, keep)
   dropQuote()
+  if not keep then S.run = nil end -- (tu choisis toi-même autre chose : « Tout acheter » s'arrête)
   S.sel, S.offers, S.loaded, S.touched, S.offer, S.units, S.offOff = x, nil, false, false, nil, nil, 0
   S.pickT, S.late = GetTime(), false
   say(nil)
   if x then
-    panel.form.qty:Put(S.view == "sell" and x.n or x.entry and x.entry.q or 1)
+    panel.form.qty:Put(S.view == "sell" and x.n or x.entry and x.entry.q or x.again or 1)
     if S.view == "sell" then putPrice(ns:AHPriceInfo(x.id, x.link, x.key.itemSuffix) or (x.sell or 0) * 1.5) end
     askOffers()
   end
@@ -737,6 +826,7 @@ local function onOffers(id)
   if not x or (id and id ~= x.id) then return end
   local all = ns:AHOffers(x.key, x.commodity)
   S.offers, S.loaded = all, true
+  if S.view == "buy" and S.list and S.found and x.entry then S.found[x.kt] = seenIn(all) end -- (la ligne dit la même chose que la fiche)
   if S.view == "sell" then
     if S.touched then return end
     S.advice, S.why, S.skipped = ns:AHAdvice(all, qty())
@@ -753,7 +843,7 @@ local function onOffers(id)
     S.units = { n = n, cost = cost, gain = gain }
     if n == 0 then
       ns:AHDropDeal(x.deal)
-      if not S.msg then say("Trop tard : l'offre est partie, ou elle n'a pas de prix d'achat immédiat.", RED_RGB) end
+      if not S.msg and not S.run then say("Trop tard : l'offre est partie, ou elle n'a pas de prix d'achat immédiat.", RED_RGB) end
     elseif x.commodity and not S.touched then panel.form.qty:Put(n) end
   end
   if not x.commodity and S.view ~= "mine" then
@@ -763,6 +853,7 @@ local function onOffers(id)
     if not keep and S.offer and S.phase == "confirm" then S.phase = false; say("Les offres viennent de changer : regarde les nouveaux prix.", RED_RGB) end
     S.offer = keep or firstOffer()
   end
+  runCheck()
 end
 
 ---------------------------------------------------------------------------
@@ -779,6 +870,10 @@ local function doSell()
   elseif ok then wait()
   else S.phase = false; say("Cet objet n'est plus dans tes sacs.", RED_RGB) end
 end
+local function bid(o)
+  ns.AHNoteBid(o.id, o.p, o.key or S.sel.key, o.link, o.owner)
+  C_AuctionHouse.PlaceBid(o.id, o.p)
+end
 local function doBuy()
   local x = S.sel
   if not x then return end
@@ -793,8 +888,98 @@ local function doBuy()
     S.phase, S.waitT = "quote", GetTime()
     C_AuctionHouse.StartCommoditiesPurchase(x.id, got, math.ceil(cost / got))
   elseif S.offer then
-    if S.phase == "confirm" then wait(); C_AuctionHouse.PlaceBid(S.offer.id, S.offer.p) else S.phase = "confirm" end
+    if S.phase == "confirm" then wait(); bid(S.offer) else S.phase = "confirm" end
   end
+end
+-- « Tout acheter » : ce qui est moins cher que chez le marchand, à la suite, jamais au-dessus (le gain est sûr). Le jeu
+-- demande un vrai clic pour chaque achat (PlaceBid, StartCommoditiesPurchase) : le même bouton se reclique, et l'addon
+-- prépare la suite entre deux clics.
+-- S.run : skip (affaires passées), bad (enchères achetées ou refusées), got / spent / gain (le compte), poor (or manquant)
+local function nextDeal()
+  for _, d in ipairs((ns:AHDeals())) do if d.kind == "vendor" and not S.run.skip[d] then return d end end
+end
+local function runNext()
+  local r, x = S.run, S.sel
+  if x and x.deal then r.skip[x.deal] = true end
+  local d = nextDeal()
+  if d then S.off.deals = 0; pick(dealItem(d), true) return end
+  S.run = nil
+  pick(nil)
+  if r.got > 0 then
+    say("Terminé : " .. plural(r.got, "objet acheté", "objets achetés") .. " pour " .. MT(r.spent) .. ", +" .. MT(r.gain) .. " en revendant tout au marchand."
+      .. (r.poor and " Pas assez d'or pour le reste." or ""), GREEN_RGB)
+  else say(r.poor and "Pas assez d'or." or "Trop tard : ces offres sont parties.", RED_RGB) end
+end
+-- Offres lues : ce que le prochain clic achètera ; plus rien à prendre ici : l'affaire suivante
+runCheck = function()
+  local r, x = S.run, S.sel
+  if not (r and x and x.deal and S.loaded) or S.phase then return end
+  local gold, n, cost, any = GetMoney and GetMoney() or 0, 0, 0, false
+  for _, o in ipairs(offers()) do
+    local free = o.n - (o.mine or 0)
+    if o.p >= x.deal.v then break end
+    if free > 0 then
+      any = true
+      if x.commodity then
+        local k = math.min(free, math.floor((gold - cost) / o.p))
+        n, cost = n + k, cost + k * o.p
+        if k < free then r.poor = true break end
+      elseif not r.bad[o.id] then
+        if o.p <= gold then S.offer = o return end
+        r.poor = true
+        break
+      end
+    end
+  end
+  if n > 0 and not r.bad[x.deal] then panel.form.qty:Put(n); S.touched = true return end
+  if not any then ns:AHDropDeal(x.deal) end
+  runNext()
+end
+local function runClick()
+  if S.phase == "wait" or S.phase == "quote" then return end
+  if not S.run then
+    dropQuote(); say(nil)
+    S.run = { skip = {}, bad = {}, got = 0, spent = 0, gain = 0 }
+    if S.sel and S.sel.deal and S.sel.deal.kind == "vendor" then runCheck() else S.sel = nil; runNext() end
+  end
+  local x = S.sel
+  if S.run and x and x.deal and S.loaded then
+    if not x.commodity then
+      if S.offer and S.offer.p < x.deal.v then wait(); bid(S.offer) end
+    elseif S.phase == "confirm" and S.quote and (S.quote.total or S.quote.expected) >= x.deal.v * S.quote.n then dropQuote(); runNext() -- (le prix a monté)
+    else doBuy() end
+  end
+  refresh()
+end
+-- Un achat de la suite est passé, ou a été refusé
+local function runBought()
+  local r, x, n, cost = S.run, S.sel, 1, S.offer and S.offer.p or 0
+  if x.commodity then
+    n, cost = S.quote.n, S.quote.total or S.quote.expected
+    if S.units and n >= S.units.n then ns:AHDropDeal(x.deal) end
+  else
+    r.bad[S.offer.id] = true
+    for i, o in ipairs(S.offers) do if o.id == S.offer.id then table.remove(S.offers, i) break end end
+    local k, c, g = ns:AHDealUnits(x.deal, S.offers)
+    S.units = { n = k, cost = c, gain = g }
+  end
+  r.got, r.spent, r.gain = r.got + n, r.spent + cost, r.gain + n * x.deal.v - cost
+  S.quote, S.phase, S.offer = nil, false, nil
+  if x.commodity then runNext() else runCheck() end
+  if S.run then say(plural(r.got, "objet acheté", "objets achetés") .. ", +" .. MT(r.gain) .. " en revendant au marchand. Clique encore pour continuer.", GREEN_RGB) end
+  refresh()
+end
+local function runFailed()
+  if not (S.run and S.sel and S.sel.deal) then return end
+  S.run.bad[S.sel.commodity and S.sel.deal or S.offer and S.offer.id or 0] = true
+  runCheck()
+end
+local function runLabel()
+  if S.phase == "wait" then return "Achat en cours…" elseif S.phase == "quote" then return "Prix demandé…" end
+  if not S.run then return "Tout acheter (" .. S.sure .. ")", true end
+  if not S.loaded then return "Préparation…" end
+  if S.phase == "confirm" and S.quote then return "Confirmer : " .. M(S.quote.total or S.quote.expected), true end
+  return "Acheter le suivant (" .. S.sure .. ")", true
 end
 -- Enchère battue suivante (sans offre en cours : l'annuler ne coûte que le dépôt)
 local function nextBeaten()
@@ -824,7 +1009,7 @@ local function filterTarget()
   local e = myEntry()
   if e then return "item", e end
 end
-local TITLES = { sell = "Dans tes sacs", buy = "", deals = "Trouvées pour toi", mine = "Tes enchères" }
+local TITLES = { sell = "Dans tes sacs", buy = "", deals = "Trouvées pour toi", mine = "Tes enchères", got = "Tes achats" }
 local function drawList()
   local L, s = panel.left, skin()
   S.foot = nil
@@ -869,6 +1054,9 @@ local function drawList()
     L.menu:SetLabel((kind == "item" and "Prix max" or n > 0 and ("Filtres (" .. n .. ")") or "Filtres") .. " ▾"); L.more:Restyle()
   else L.menu:SetLabel("Trier ▾") end
   L.menu:Restyle()
+  local run = S.view == "deals" and (S.run or (S.sure or 0) > 0) and not (ns:IsScanning() or ns:AHFindingDeals())
+  L.all:SetShown(run and true or false)
+  if run then local t, ok = runLabel(); L.all:SetLabel(t); L.all:SetUsable(ok and true or false) end
   -- Panneau des filtres : fermé dès que ce qu'il règle n'est plus à l'écran
   local B = panel.filters
   if B:IsShown() then if B.kind == kind and B.target == target then B:Look() else B:Hide() end end
@@ -925,7 +1113,7 @@ local function openLists(b)
     elseif k == "import" then
       ask("Colle ici la liste reçue :", "", function(t)
         local got = readList(t)
-        if not got then ns.Print("Ce texte n'est pas une liste de FORGEVER.") return end
+        if not got then ns.Notice("Ce texte n'est pas une liste de FORGEVER.") return end
         got.name = freeName(got.name); table.insert(lists(), got); openList(got)
       end, 4000)
     elseif k == "rename" then ask("Nom de la liste :", l.name, function(t) if t ~= "" and t ~= l.name then l.name = freeName(t); refresh() end end)
@@ -945,9 +1133,9 @@ end
 ---------------------------------------------------------------------------
 -- Affichage : l'objet choisi
 ---------------------------------------------------------------------------
-local FORM_H = { sell = 206, buy = 138, deals = 138, mine = 112 }
+local FORM_H = { sell = 206, buy = 138, deals = 138, mine = 112, got = 138 }
 local HINT = { sell = "Choisis un objet de tes sacs.", buy = "Cherche un objet, puis choisis-le pour voir ses offres.",
-  deals = "Choisis une affaire : ses offres sont relues avant d'acheter.", mine = "Choisis une de tes enchères." }
+  deals = "Choisis une affaire : ses offres sont relues avant d'acheter.", mine = "Choisis une de tes enchères.", got = "Choisis un objet pour en racheter." }
 local function drawChart(x)
   local c = panel.chart
   local days = (x.key.itemSuffix or 0) == 0 and ns:AHDays(x.id) or {}
@@ -1032,7 +1220,17 @@ function FORM.buy(F, x, gold)
   end
   return total, note, color, label, usable, myEntry() and "Retirer de la liste" or "Ajouter à une liste ▾"
 end
-FORM.deals = FORM.buy
+-- Fabrication : le compte détaillé, et les composants dans la liste de courses
+function FORM.craft(F, x)
+  local d, n = x.craft, qty()
+  F.all:SetLabel("+10")
+  local cut = d.via and 0 or d.v * (1 - CUT)
+  return "Vendu " .. M(d.v * n) .. " · composants " .. M(d.p * n) .. " · bénéfice |cff40ff40+" .. M(d.g * n) .. "|r",
+    d.via and "Le marchand paie ce prix : le gain est sûr." or ("Commission (" .. M(cut * n) .. ") et dépôt (" .. M(d.dep * n) .. ") retirés. Le dépôt t'est rendu si l'objet se vend."),
+    d.unsure and GOLD_RGB or GREEN_RGB, "Acheter les composants", ns.RecipeSpellOfItem(x.id) ~= nil
+end
+FORM.got = FORM.buy
+function FORM.deals(F, x, gold) return FORM[x.craft and "craft" or "buy"](F, x, gold) end
 function FORM.mine(_, x)
   local a, note, color = x.auction, nil, nil
   local left = not a.sold and leftText(a.left) or ""
@@ -1047,7 +1245,7 @@ function FORM.mine(_, x)
 end
 local function drawForm(x)
   local F, v, s = panel.form, S.view, skin()
-  local sell, many = v == "sell", v == "sell" or (v ~= "mine" and x.commodity == true)
+  local sell, many = v == "sell", v == "sell" or (v ~= "mine" and (x.commodity == true or x.craft ~= nil))
   F:SetHeight(FORM_H[v]); F.box:SetColors(tones().well, s.border)
   F.qtyL:SetShown(many); F.qty:SetShown(many); F.all:SetShown(many)
   for _, w in ipairs({ F.priceL, F.gold, F.silver, F.copper, F.goldI, F.silverI, F.copperI, F.durL, F.dur[1], F.dur[2], F.dur[3] }) do w:SetShown(sell) end
@@ -1075,7 +1273,7 @@ local function drawOffers(x)
   local off = math.max(0, math.min(S.offOff or 0, #list - n))
   S.offOff = off
   -- En surbrillance : ce que tu achèterais
-  local want = (v == "buy" or v == "deals") and x.commodity and qty() or 0
+  local want = (v == "buy" or v == "deals" or v == "got") and x.commodity and not x.craft and qty() or 0
   for i = 1, off do want = want - (list[i].n - (list[i].mine or 0)) end
   for i = 1, OFF_N do
     local b, o = R.rows[i], i <= n and list[i + off] or nil
@@ -1086,7 +1284,7 @@ local function drawOffers(x)
       b.qty:SetText("×" .. o.n); b.qty:SetTextColor(rgb(skin().muted))
       if o.own then b.who:SetText("|cffffd100toi|r") else plain(b.who, o.owner and (o.owner .. ((o.more or 0) > 0 and (" +" .. o.more) or "")) or "") end
       b.who:SetTextColor(rgb(skin().muted))
-      b.on = (want > 0 and not o.own) or (S.offer ~= nil and S.offer.id == o.id) or (x.auction ~= nil and x.auction.id == o.id)
+      b.on = (want > 0 and not o.own) or (S.offer ~= nil and not x.craft and S.offer.id == o.id) or (x.auction ~= nil and x.auction.id == o.id)
       want = want - (o.n - (o.mine or 0))
       b:Look()
     end
@@ -1133,7 +1331,7 @@ refresh = function()
   drawList(); drawRight()
   local deals = ns:AHDeals()
   for i, v in ipairs(VIEWS) do
-    panel.tabs[i]:SetLabel(v[1] == "deals" and #deals > 0 and (v[2] .. " (" .. #deals .. ")") or v[2])
+    panel.tabs[i]:SetLabel(v[1] == "deals" and #deals > 0 and not ns:IsScanning() and (v[2] .. " (" .. #deals .. ")") or v[2])
     panel.tabs[i]:SetActive(S.view == v[1])
   end
   panel.status:SetText(statusText()); panel.status:SetTextColor(rgb(s.muted))
@@ -1173,7 +1371,7 @@ local function refreshSoon()
 end
 function ns._AHSeen(kind, arg)
   if not (panel and panel:IsShown()) then return end
-  if kind == "offers" then onOffers(arg) end
+  if kind == "offers" then oneSeen(arg); onOffers(arg) end
   refreshSoon()
 end
 -- Après une vente : ce qu'il reste du même objet, sinon le suivant de la liste
@@ -1186,8 +1384,9 @@ local function sold()
   for _, x in ipairs(S.bag) do if old and x.kt == old.kt then again = x end end
   pick(again or S.bag[math.min(at, #S.bag)])
 end
-local function failed(t) S.quote, S.phase = nil, false; say(t, RED_RGB); askOffers(); refresh() end
+local function failed(t) S.quote, S.phase = nil, false; say(t, RED_RGB); runFailed(); askOffers(); refresh() end
 local function bought()
+  if S.run and S.sel and S.sel.deal then return runBought() end
   S.quote, S.phase, S.loaded, S.touched = nil, false, false, false
   say("Acheté ! L'objet t'attend dans ta boîte aux lettres.", GREEN_RGB)
   askOffers(); refresh()
@@ -1225,7 +1424,7 @@ function EVENTS.AUCTION_HOUSE_SHOW_ERROR() -- (le jeu affiche lui-même la raiso
   if not S.phase then return end
   dropQuote()
   if S.cancelling then S.cancelling.gone = nil; S.cancelling = nil end
-  askOffers(); refresh()
+  runFailed(); askOffers(); refresh()
 end
 function EVENTS.COMMODITY_PRICE_UPDATED(_, total)
   if S.phase ~= "quote" or not S.quote then return end
@@ -1269,14 +1468,41 @@ end
 function EVENTS.GET_ITEM_INFO_RECEIVED() if S.needInfo then S.needInfo = false; refreshSoon() end end
 function EVENTS.PLAYER_MONEY() refreshSoon() end
 function EVENTS.AUCTION_HOUSE_CLOSED()
+  S.run = nil
   S.phase, S.multi, S.quote, S.sellT, S.mineT, S.cancelling, S.sel, S.offers, S.loaded, S.searching, S.created = false, nil, nil, nil, nil, nil, nil, nil, false, false, false
+end
+
+-- Onglet choisi ou non, avec les images du jeu : sans ça, son modèle les montre toutes les deux, l'une sur l'autre (carré
+-- sombre au milieu de l'onglet, capture du 11/12/2026). Des images montrées ou cachées, rien d'écrit chez le jeu.
+local function light(t, on)
+  local f = on and PanelTemplates_SelectTab or not on and PanelTemplates_DeselectTab
+  return type(t.LeftActive) == "table" and f and pcall(f, t) or false
+end
+local function lit(t) return type(t.LeftActive) == "table" and t.LeftActive:IsShown() and true or false end
+-- Un seul onglet allumé à la fois : celui qui l'était s'éteint quand notre panneau s'ouvre (et se clique à nouveau), puis
+-- se rallume quand il se ferme, sauf si un autre a été choisi entre-temps
+local below, unlit = function() return {} end, nil -- below : les autres onglets sous la fenêtre (ns:AttachAHTab)
+local function lightTabs(on)
+  if not light(tab, on) then tab:SetAlpha(on and 1 or 0.85) end
+  if on then
+    for _, o in ipairs(below()) do if lit(o.b) and light(o.b, false) then unlit = o.b end end
+    return
+  end
+  local old = unlit
+  unlit = nil
+  if not old then return end
+  C_Timer.After(0, function()
+    if panel:IsShown() then unlit = unlit or old return end
+    for _, o in ipairs(below()) do if lit(o.b) then return end end
+    light(old, true)
+  end)
 end
 
 showPanel = function(on)
   if not panel then return end
   panel:SetShown(on)
-  if tab then tab:SetAlpha(on and 1 or 0.85) end
-  if not on then dropQuote(); ns._CloseChoiceMenu(); panel.filters:Hide() return end
+  if tab then lightTabs(on) end
+  if not on then S.run = nil; dropQuote(); ns._CloseChoiceMenu(); panel.filters:Hide() return end
   setView(ns.db.ahView or "sell")
   -- Police de l'addon pas encore lue par le jeu : textes reposés un peu après
   C_Timer.After(0.3, function() refreshFonts() end)
@@ -1330,7 +1556,13 @@ local function buildForm(p)
     if S.lastClick and GetTime() - S.lastClick < 0.5 then return end
     S.lastClick = GetTime()
     if S.phase ~= "confirm" then say(nil) end
-    if S.view == "sell" then doSell() elseif S.view == "mine" then doCancel(S.sel and S.sel.auction) else doBuy() end
+    if S.view == "sell" then doSell() elseif S.view == "mine" then doCancel(S.sel and S.sel.auction)
+    elseif S.sel and S.sel.craft then
+      -- Les composants rejoignent la liste de courses des métiers, ouverte dans « Acheter » (ceux que tu as déjà en moins)
+      ns:CraftListAdd(ns.RecipeSpellOfItem(S.sel.id), math.ceil(qty() / math.max(1, S.sel.craft.recipe.m or 1)))
+      ns._AHSetView("buy"); openList(craftList())
+      if #S.list.items == 0 then say("Tu as déjà tous les composants.", GREEN_RGB) end
+    else doBuy() end
     refresh()
   end, "primary")
   F.main:SetPoint("BOTTOMLEFT", 12, 10)
@@ -1541,16 +1773,16 @@ local function build(parent)
   p.logo = p:CreateTexture(nil, "ARTWORK"); p.logo:SetTexture(MEDIA .. "logo_big"); p.logo:SetSize(44, 44); p.logo:SetPoint("TOPLEFT", 12, -8)
   p.title = text(p, "GameFontNormalLarge", 16, "bold"); p.title:SetPoint("TOPLEFT", 64, -17); p.title:SetText("Hôtel des ventes")
   p.tabs = {}
-  local at = 214
+  local at = 202
   for i, v in ipairs(VIEWS) do
     p.tabs[i] = makeButton(p, v[2], v[3], 28, function() setView(v[1]) end, "seg")
-    p.tabs[i]:SetPoint("TOPLEFT", at, -12); at = at + v[3] + 4
+    p.tabs[i]:SetPoint("TOPLEFT", at, -12); at = at + v[3] + 2
   end
   p.close = makeButton(p, "×", 26, 26, function()
     if HideUIPanel and not InCombatLockdown() then HideUIPanel(parent) else parent:Hide() end
   end, "ghost")
   p.close:SetPoint("TOPRIGHT", -10, -13)
-  p.scan = makeButton(p, "Lire les prix", 108, 28, function() ns:ScanAH(); refresh() end, "primary"); p.scan:SetPoint("RIGHT", p.close, "LEFT", -6, 0)
+  p.scan = makeButton(p, "Lire les prix", 90, 28, function() ns:ScanAH(); refresh() end, "primary"); p.scan:SetPoint("RIGHT", p.close, "LEFT", -6, 0)
   p.scan.tip = "Lit tout l'hôtel des ventes : prix à jour partout dans l'addon, et bonnes affaires du moment. Compte une à deux minutes, fenêtre ouverte."
   p.status = text(p, "GameFontHighlightSmall", 11); p.status:SetPoint("TOPLEFT", 64, -54); p.status:SetWidth(560); p.status:SetWordWrap(false)
   p.money = text(p, "GameFontHighlight", 12, "medium"); p.money:SetPoint("TOPRIGHT", -16, -53); p.money:SetJustifyH("RIGHT")
@@ -1560,6 +1792,8 @@ local function build(parent)
   L.title = text(L, "GameFontHighlight", 13, "bold"); L.title:SetPoint("TOPLEFT", 12, -11)
   L.menu = makeButton(L, "Trier ▾", 92, 24, openMenu)
   L.more = makeButton(L, "Listes ▾", 74, 24, openLists); L.more:SetPoint("TOPRIGHT", -8, -6)
+  L.all = makeButton(L, "Tout acheter", 178, 24, function(self) if not self.disabled then runClick() end end, "primary"); L.all:SetPoint("TOPRIGHT", -8, -6)
+  L.all.tip = "Achète à la suite tout ce qui est moins cher que chez le marchand, jamais au-dessus. Le jeu demande un clic par achat : clique encore, la suite se prépare toute seule."
   local typed = 0
   L.search = ns._SearchField(L, 150, "Chercher un objet", function() return panel:IsShown() and S.view == "buy" end, function(q)
     q = strtrim(q)
@@ -1635,6 +1869,7 @@ local function listen()
       dropQuote(); say("Le jeu n'a pas répondu : réessaie.", RED_RGB); refresh()
     elseif S.phase == "confirm" and S.quote and now > (S.quoteEnd or now) then
       dropQuote(); say("Ce prix n'est plus garanti : demande-le à nouveau.", RED_RGB); refresh()
+    elseif S.run and S.sel and not S.loaded and now - (S.pickT or 0) > 8 then runNext(); refresh() -- (pas de réponse pour celle-là)
     elseif S.view == "sell" and S.sel and not sellReady() and now - (S.pickT or 0) > 4 then S.late = true; refresh()
     elseif busy then panel.status:SetText(statusText())
     elseif was then refresh() end
@@ -1683,9 +1918,10 @@ function ns:AttachAHTab()
   -- la place est recalculée à chaque ouverture, à droite du dernier bouton accroché sous le bord bas, où qu'il soit
   -- rangé. (Capture du 11/12/2026 : seuls les boutons posés sur la fenêtre étaient vus, notre onglet se retrouvait
   -- exactement sous un autre.) L'onglet est accroché à la fenêtre seule : jamais en cercle avec un autre bouton.
-  local function place()
-    local pb, pl = parent:GetBottom(), parent:GetLeft()
-    local right, up
+  local function away() if panel and panel:IsShown() then showPanel(false) end end
+  local hooked = setmetatable({}, { __mode = "k" })
+  below = function()
+    local pb, pl, out = parent:GetBottom(), parent:GetLeft(), {}
     local function look(f, depth)
       local ok, kids = pcall(function() return { f:GetChildren() } end)
       for _, c in ipairs(ok and kids or {}) do
@@ -1693,12 +1929,22 @@ function ns:AttachAHTab()
         if type(c) == "table" and c ~= holder and c ~= panel and not (c.IsForbidden and c:IsForbidden()) and c:IsShown() then
           local r, top, h = c:GetRight(), c:GetTop(), c:GetHeight()
           if c:IsObjectType("Button") and ns.isNum(r) and ns.isNum(top) and ns.isNum(h) and h >= 16 and h <= 48
-            and top <= pb + 12 and top >= pb - 40 and top - h < pb - 8 and (not right or r > right) then right, up = r, top end
+            and top <= pb + 12 and top >= pb - 40 and top - h < pb - 8 then out[#out + 1] = { b = c, r = r, top = top } end
           if depth > 1 then look(c, depth - 1) end
         end
       end
     end
     if ns.isNum(pb) and ns.isNum(pl) then look(parent, 3) end
+    return out, pb, pl
+  end
+  local function place()
+    local list, pb, pl = below()
+    local right, up
+    for _, o in ipairs(list) do
+      if not right or o.r > right then right, up = o.r, o.top end
+      -- Un autre onglet cliqué : notre panneau se range
+      if not hooked[o.b] and type(o.b.LeftActive) == "table" then hooked[o.b] = true; pcall(o.b.HookScript, o.b, "OnClick", away) end
+    end
     t:ClearAllPoints()
     t:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", right and right - pl + 3 or 20, right and up - pb or 2)
     -- (au-dessus des autres onglets : il ne peut plus être caché par l'un d'eux)
@@ -1708,9 +1954,9 @@ function ns:AttachAHTab()
   parent:HookScript("OnShow", again); again()
   t:SetScript("OnClick", function() showPanel(not panel:IsShown()) end)
   tab, panel = t, build(parent)
+  lightTabs(false)
   listen()
   -- Un onglet de Blizzard choisi : le panneau se range
-  local function away() if panel:IsShown() then showPanel(false) end end
   if hooksecurefunc and AuctionHouseFrame and AuctionHouseFrame.SetDisplayMode then hooksecurefunc(AuctionHouseFrame, "SetDisplayMode", away) end
   if hooksecurefunc and AuctionFrameTab_OnClick then hooksecurefunc("AuctionFrameTab_OnClick", away) end
   autoOpen()

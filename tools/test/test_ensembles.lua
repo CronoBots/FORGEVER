@@ -11,7 +11,7 @@ ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
 local fails = 0
 local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end end
-local function chat(text) for _, m in ipairs(CHAT) do if tostring(m):find(text, 1, true) then return true end end return false end
+local function chat(text) for _, m in ipairs(SCREEN) do if tostring(m):find(text, 1, true) then return true end end return false end
 
 -- Objets de la base, portables par un chasseur : les meilleurs de chaque emplacement
 local byLoc = {}
@@ -63,18 +63,18 @@ for s, l in pairs(A) do if s ~= 11 and s ~= 13 then i = i + 1; BAGS[0][i] = l en
 moved()
 local queue, missing, ok, total = ns:GearSetPlan(KEY)
 check("reste à changer : tête, torse, une bague, arme", #queue == 4 and #missing == 0 and ok == 2 and total == 6, #queue .. " " .. #missing .. " " .. ok .. "/" .. total)
-CHAT = {}
+SCREEN = {}
 ns:WearGearSet(KEY); RunTimers()
-check("remis d'un clic", EQUIPPED[1] == A[1] and EQUIPPED[5] == A[5] and EQUIPPED[16] == A[16] and ns:GearSetWorn(KEY) and chat("4 pièces changées"), table.concat(CHAT, " / "))
+check("remis d'un clic", EQUIPPED[1] == A[1] and EQUIPPED[5] == A[5] and EQUIPPED[16] == A[16] and ns:GearSetWorn(KEY) and chat("4 pièces changées"), table.concat(SCREEN, " / "))
 check("les deux bagues, sans en perdre une", (EQUIPPED[11] == A[11] and EQUIPPED[12] == A[12]) or (EQUIPPED[11] == A[12] and EQUIPPED[12] == A[11]))
-CHAT = {}; ns:WearGearSet(KEY); RunTimers(); check("déjà porté : dit", chat("Tu portes déjà"))
+SCREEN = {}; ns:WearGearSet(KEY); RunTimers(); check("déjà porté : dit", chat("Tu portes déjà"))
 -- Lien changé par le niveau ou la spé du personnage : la même pièce
 EQUIPPED[1] = A[1]:gsub(":60:", ":60:253"); moved(); check("même pièce malgré un lien différent", ns:GearSetWorn(KEY))
 EQUIPPED[1] = A[1]; moved()
 
 -- Pièce à la banque
 EQUIPPED[1] = B[1]; for s = 1, 16 do if BAGS[0][s] == B[1] then BAGS[0][s] = nil end end
-moved(); CHAT = {}
+moved(); SCREEN = {}
 local _, miss = ns:GearSetPlan(KEY); check("pièce absente : signalée", #miss == 1 and miss[1] == A[1])
 ns:WearGearSet(KEY); RunTimers(); check("et nommée au joueur", chat("Introuvable dans tes sacs"))
 BAGS[0][10] = A[1]; moved()
@@ -82,9 +82,9 @@ BAGS[0][10] = A[1]; moved()
 -- Combat : gardé pour après
 local combat = true
 InCombatLockdown = function() return combat end
-CHAT = {}; ns:WearGearSet(KEY); RunTimers(); check("en combat : rien ne bouge, c'est dit", EQUIPPED[1] == B[1] and chat("sera mis juste après"))
+SCREEN = {}; ns:WearGearSet(KEY); RunTimers(); check("en combat : rien ne bouge, c'est dit", EQUIPPED[1] == B[1] and chat("sera mis juste après"))
 combat = false; FireEvent("PLAYER_REGEN_ENABLED"); RunTimers(); RunTimers(); check("fin du combat : mis tout seul", EQUIPPED[1] == A[1])
-FireEvent("PLAYER_REGEN_ENABLED"); CHAT = {}; RunTimers(); check("une seule fois", #CHAT == 0)
+FireEvent("PLAYER_REGEN_ENABLED"); SCREEN = {}; RunTimers(); check("une seule fois", #SCREEN == 0)
 
 -- Emplacement verrouillé : laissé
 EQUIPPED[1] = B[1]; BAGS[0][10] = A[1]; moved()
@@ -146,11 +146,11 @@ if ns._SetPrompt then ns._SetPrompt.go._scripts.OnClick(ns._SetPrompt.go); RunTi
 ns:ShowHub("gear"); RunTimers()
 check("résumé : une ligne par ensemble", #ns:GearSetLines() == 2, #ns:GearSetLines())
 local btn = WFOHubFrame.toolButtons[1]
-CHAT = {}
+SCREEN = {}
 local okPick, errPick = pcall(PickChoice, btn, "Survie")
 RunTimers(); check("menu : une spé sans ensemble, le meilleur des sacs", okPick, errPick)
 for n, fn in pairs(SlashCmdList) do if tostring(n):find("W") or tostring(n):find("F") then pcall(fn, "ensemble bêtes") end end
-RunTimers(); check("/wfo ensemble bêtes : mis", ns:GearSetWorn("HUNTER_BM"), table.concat(CHAT, " / "))
+RunTimers(); check("/wfo ensemble bêtes : mis", ns:GearSetWorn("HUNTER_BM"), table.concat(SCREEN, " / "))
 
 -- Pièce que l'addon ne sait pas chiffrer (effet sans statistiques) : jamais remplacée dans un ensemble enregistré à la main
 ns.db.gearSets[ns.charKey] = {}; ns:_SetsTouched(); ns:SetOverride(KEY)
@@ -175,8 +175,8 @@ for s, loc in pairs(slots) do X[s], Y[s] = L(loc, 3), L(loc, 4) end
 for s, l in pairs(X) do EQUIPPED[s] = l end; moved(); ns:SaveGearSet("HUNTER_MM")
 for s, l in pairs(Y) do EQUIPPED[s] = l end; moved(); ns:SaveGearSet("HUNTER_BM")
 i = 0; for _, l in pairs(X) do i = i + 1; BAGS[0][i] = l end; moved()
-CHAT = {}; ns:WearGearSet("HUNTER_MM"); C_Timer.After(0.4, function() ns:WearGearSet("HUNTER_BM") end); RunTimers()
-check("deux clics de suite : le dernier ensemble, entier, annoncé une fois", ns:GearSetWorn("HUNTER_BM") and #CHAT == 1, table.concat(CHAT, " / "))
+SCREEN = {}; ns:WearGearSet("HUNTER_MM"); C_Timer.After(0.4, function() ns:WearGearSet("HUNTER_BM") end); RunTimers()
+check("deux clics de suite : le dernier ensemble, entier, annoncé une fois", ns:GearSetWorn("HUNTER_BM") and #SCREEN == 1, table.concat(SCREEN, " / "))
 
 -- Équipement changé juste après le changement de spé : c'est celui d'avant qui est retenu
 ns.db.gearSets[ns.charKey]["HUNTER_MM"] = nil; ns:SetOverride(nil)

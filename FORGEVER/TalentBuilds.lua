@@ -348,9 +348,9 @@ function ns:TalentPlanSync(trees, quiet, builds)
   end
   if not quiet and ns.Print then
     if applied then
-      ns.Print(string.format("Plan de talents remis sur tes talents actuels : %s (%.0f %% déjà en place).", applied.name, pct))
+      ns.Notice(string.format("Plan de talents remis sur tes talents actuels : %s (%.0f %% déjà en place).", applied.name, pct))
     else
-      ns.Print("Plan de talents remis sur tes talents actuels.")
+      ns.Notice("Plan de talents remis sur tes talents actuels.")
     end
   end
   return true

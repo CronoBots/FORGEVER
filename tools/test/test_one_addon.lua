@@ -14,7 +14,7 @@ local function has(t, s) for _, l in ipairs(t) do if tostring(l):find(s, 1, true
 -- Démarrage du jeu : réglages enregistrés, langue du client, dossiers installés et cochés
 local REAL_LOCALE = GetLocale
 local function boot(db, locale, installed, enabled, before)
-  EVENT_FRAMES, CHAT, ADDON_STATE = {}, {}, {}
+  EVENT_FRAMES, CHAT, SCREEN, ADDON_STATE = {}, {}, {}, {}
   WFO_DB = db
   GetLocale = locale and function() return locale end or REAL_LOCALE
   INSTALLED_ADDONS = installed or { FORGEVER = true }
@@ -69,10 +69,10 @@ check("français sur un client sans langue imitée (tests)", ns.LANG == "fr")
 ns = boot({ usageMode = "guild" })
 check("Guilde seulement : « Mon personnage » ne tourne pas", not ns.PersoLoaded() and ns.GuildLoaded() and ns:UsageMode() == "guild")
 check("Guilde seulement : ni fenêtre du donjon ni onglet HV", ns.UpdateDungeonWindow == nil and ns.AttachAHTab == nil)
-CHAT = {}
+SCREEN = {}
 ns:ShowReport()
 check("Guilde seulement : une fenêtre de « Mon personnage » demandée → explication, pas d'erreur",
-  has(CHAT, "fait partie de « Mon personnage »"))
+  has(SCREEN, "fait partie de « Mon personnage »"))
 check("Guilde seulement : listes de la guilde présentes", ns._GuildTabList ~= nil)
 
 -- 4) Mon personnage : rien de la guilde

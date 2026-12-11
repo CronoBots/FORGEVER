@@ -376,7 +376,7 @@ local function dress()
     if actor then view.actor = actor; m:Hide(); apply(0); return end
     if not view.raceWarned then
       view.raceWarned = true
-      ns.Print("L'aperçu dans une autre race n'a pas pu s'afficher : ton personnage reste dans sa race.")
+      ns.Notice("L'aperçu dans une autre race n'a pas pu s'afficher : ton personnage reste dans sa race.")
     end
     view.race = false
     if view.refreshRaces then view.refreshRaces() end
@@ -564,7 +564,7 @@ local function buildView()
   v.noLook = function(why)
     if why ~= "nolook" then return end
     local name = raceInfo(v.race or myRaceID)
-    ns.Print((otherSex == 3 and "Aucun personnage féminin de cette race près de toi : cible-en un pour voir le set sur l'autre sexe"
+    ns.Notice((otherSex == 3 and "Aucun personnage féminin de cette race près de toi : cible-en un pour voir le set sur l'autre sexe"
       or "Aucun personnage masculin de cette race près de toi : cible-en un pour voir le set sur l'autre sexe") .. " (" .. (name or "") .. ").")
   end
   -- Rangée d'icônes au-dessus du personnage : les 8 races (la tienne d'abord sélectionnée), puis l'autre sexe

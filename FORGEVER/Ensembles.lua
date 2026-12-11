@@ -121,7 +121,7 @@ function ns:WearGearSet(key, resumed)
   local name = ns.SpecShortName(key)
   if InCombatLockdown() then
     after = { key = key, t = GetTime() }
-    ns.Print("En combat : « " .. name .. " » sera mis juste après.")
+    ns.Notice("En combat : « " .. name .. " » sera mis juste après.")
     return
   end
   if self:_EquipStop(function() ns:WearGearSet(key, resumed) end) then return end
@@ -132,7 +132,7 @@ function ns:WearGearSet(key, resumed)
     return " Introuvable" .. (#missing > 1 and "s" or "") .. " dans tes sacs : " .. table.concat(missing, ", ") .. "."
   end
   if #queue == 0 then
-    if not resumed then ns.Print((#missing == 0 and ("Tu portes déjà l'ensemble « " .. name .. " ».") or ("Ensemble « " .. name .. " ».")) .. lack()) end
+    if not resumed then ns.Notice((#missing == 0 and ("Tu portes déjà l'ensemble « " .. name .. " ».") or ("Ensemble « " .. name .. " ».")) .. lack()) end
     return
   end
   local all, pass = 0, 1
@@ -149,10 +149,10 @@ function ns:WearGearSet(key, resumed)
     ns:RefreshHubSoon("gear")
     if why == "combat" then
       after = { key = key, t = GetTime() }
-      ns.Print("Combat : la suite de « " .. name .. " » sera mise juste après.")
+      ns.Notice("Combat : la suite de « " .. name .. " » sera mise juste après.")
       return
     end
-    ns.Print(string.format("Ensemble « %s » : %d pièce%s changée%s.", name, n, n > 1 and "s" or "", n > 1 and "s" or "") .. lack())
+    ns.Notice(string.format("Ensemble « %s » : %d pièce%s changée%s.", name, n, n > 1 and "s" or "", n > 1 and "s" or "") .. lack())
   end
   self:_EquipQueue(queue, { step = STEP, done = ended })
 end
@@ -401,7 +401,7 @@ function ns._GearSetMenu(anchor)
     local what, key = v:match("^(%a+):(.+)$")
     if what == "wear" then ns:WearGearSet(key)
     elseif what == "save" then ns:SaveEquipmentSet(key)
-    else ns:ForgetGearSet(key); ns.Print("Ensemble « " .. ns.SpecShortName(key) .. " » oublié.") end
+    else ns:ForgetGearSet(key); ns.Notice("Ensemble « " .. ns.SpecShortName(key) .. " » oublié.") end
   end)
 end
 -- Une ligne par ensemble retenu, pour le résumé de la page Équipement

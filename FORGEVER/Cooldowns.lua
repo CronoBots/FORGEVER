@@ -270,7 +270,7 @@ function ns:CooldownText(e)
   return string.format("dans %d min", math.max(1, m)), false
 end
 
--- Annonce dans le chat quand un temps de recharge se termine (une fois), aussi pour tes autres personnages : le leur est
+-- Un mot à l'écran quand un temps de recharge se termine (une fois), aussi pour tes autres personnages : le leur est
 -- annoncé une semaine au plus après l'échéance, pour ne pas ressortir de vieilles recharges
 local OLD = 7 * 86400
 function ns:CheckCooldownsReady()
@@ -283,7 +283,7 @@ function ns:CheckCooldownsReady()
         c.told = true
         if ns.opts and ns.opts.cdAlert ~= false and (mine or c.e > now() - OLD) then
           local name = mine and UnitName and UnitName("player") or ns.ShortName(who)
-          ns.Print(self:CooldownLabel(key, c) .. (ns.isStr(name) and (" (" .. name .. ")") or "") .. " : |cff40ff40prêt|r.")
+          ns.Notice(self:CooldownLabel(key, c) .. (ns.isStr(name) and (" (" .. name .. ")") or "") .. " : |cff40ff40prêt|r.")
         end
       end
     end

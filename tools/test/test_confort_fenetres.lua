@@ -311,7 +311,7 @@ LOADED_ADDONS.ElvUI = true; Minimap._mask = "elvui"; ns:SetConfort("mmSquare", t
 check("ElvUI : minicarte laissée telle quelle, et c'est dit", Minimap._mask == "elvui" and GetMinimapShape == nil and ns.ConfortRow("mmSquare").note():find("ElvUI"))
 ns:SetConfort("mmSquare", false); LOADED_ADDONS.ElvUI = nil
 GetMinimapShape = function() return "SQUARE" end; ns:SetConfort("mmSquare", true); check("déjà carrée avec un autre addon : rien", Minimap._mask == "elvui"); ns:SetConfort("mmSquare", false); GetMinimapShape = nil
-CHAT = {}; ns.ConfortRow("mmMove").run(); check("déplacer la minicarte : le Mode Édition est expliqué", CHAT[1] and CHAT[1]:find("Mode Édition"))
+SCREEN = {}; ns.ConfortRow("mmMove").run(); check("déplacer la minicarte : le Mode Édition est expliqué", SCREEN[1] and SCREEN[1]:find("Mode Édition"))
 ns:SetConfort("minimapPerso", false); check("bouton « Mon personnage » : même réglage que dans les options", ns.opts.minimap == false and not P:IsShown()); ns:SetConfort("minimapPerso", true)
 
 ---------------------------------------------------------------------------
@@ -341,7 +341,7 @@ C_ChatInfo.SendAddonMessage = function(prefix, msg, chan, to)
   end
   return 0
 end
-check("option coupée au départ : aucun message, fenêtre fermée", ns:ConfortOn("guildGames") == false and (function() CHAT = {}; ns:ShowGuildGames(); return FORGEVERJeux == nil and CHAT[1]:find("Active d'abord") end)())
+check("option coupée au départ : aucun message, fenêtre fermée", ns:ConfortOn("guildGames") == false and (function() SCREEN = {}; ns:ShowGuildGames(); return FORGEVERJeux == nil and SCREEN[1]:find("Active d'abord") end)())
 J.receive(J.prefix, "1~I~77~D", "WHISPER", HER .. "-"); check("option coupée : une invitation ne montre rien", select(2, J.state()) == nil and FORGEVERJeuxInvitation == nil)
 ns:SetConfort("guildGames", true); hers.switch(true)
 ns:GuildDB().members[HER] = { class = "PRIEST", level = 60, seen = os.time() }
@@ -403,14 +403,14 @@ K.move(true, 10); run(1); J.move(true, 11); run(1); check("deux manches : partie
 J.leave(nil, true); run(1)
 
 -- Silences, refus et limites
-run(12); win:Hide(); CHAT = {}; hers.printed = {}
-J.invite(HER); run(1); K.answer(false); run(1); check("refusée : dit sans insister", J.state() == nil and CHAT[#CHAT]:find("ne veut pas jouer"), CHAT[#CHAT])
+run(12); win:Hide(); SCREEN = {}; hers.printed = {}
+J.invite(HER); run(1); K.answer(false); run(1); check("refusée : dit sans insister", J.state() == nil and SCREEN[#SCREEN]:find("ne veut pas jouer"), SCREEN[#SCREEN])
 J.invite(HER); run(1); check("réinvitée tout de suite : elle n'est pas dérangée", select(2, K.state()) == nil); run(40)
-check("pas de réponse : l'invitation s'éteint", J.state() == nil and CHAT[#CHAT]:find("n'a pas répondu"), CHAT[#CHAT])
-COMBAT = true; J.invite(HER); run(1); check("en combat : refus tout seul, sans fenêtre", select(2, K.state()) == nil and J.state() == nil and CHAT[#CHAT]:find("occupé")); COMBAT = false
+check("pas de réponse : l'invitation s'éteint", J.state() == nil and SCREEN[#SCREEN]:find("n'a pas répondu"), SCREEN[#SCREEN])
+COMBAT = true; J.invite(HER); run(1); check("en combat : refus tout seul, sans fenêtre", select(2, K.state()) == nil and J.state() == nil and SCREEN[#SCREEN]:find("occupé")); COMBAT = false
 run(12); J.invite(HER); run(1); check("invitation puis…", select(2, K.state()) ~= nil); J.leave(nil, true); run(1); check("… annulée : sa fenêtre se ferme", select(2, K.state()) == nil and not FORGEVERJeuxInvitation:IsShown())
 run(12); J.invite(HER); run(1); K.answer(true); run(1); WIRE = false; run(140)
-check("elle ne répond plus : partie arrêtée", J.state() == nil, CHAT[#CHAT]); WIRE = true
+check("elle ne répond plus : partie arrêtée", J.state() == nil, SCREEN[#SCREEN]); WIRE = true
 local before = #msgs(); K.leave(nil, false); run(30)
 J.receive(J.prefix, "1~P~4242~1~0~5", "WHISPER", HER .. "-"); run(1); J.receive(J.prefix, "1~P~4242~1~0~5", "WHISPER", HER .. "-"); run(1)
 check("coup d'une partie oubliée : l'autre est libéré, une seule fois", #msgs() == before + 1 and SENT[#SENT][2] == "1~C~4242", #msgs() - before)
@@ -435,7 +435,7 @@ run(60); for i = 1, 20 do K.receive(K.prefix, "1~P~" .. (300 + i) .. "~1~0~5", "
 run(0); check("rafale de faux coups : une seule réponse", #msgs() - before <= 1, #msgs() - before)
 check("messages : tous chuchotés, jamais dans la discussion", (function() for _, m in ipairs(msgs()) do if m[3] ~= "WHISPER" then return false end end return true end)())
 -- Commande, et option coupée en pleine partie
-WIRE = true; run(2000); CHAT = {}; SlashCmdList.WFOPTIMIZER("jeux"); check("/wfo jeux ouvre la fenêtre", win:IsShown()); SlashCmdList.WFOPTIMIZER("games"); check("/wfo games la referme", not win:IsShown())
+WIRE = true; run(2000); SCREEN = {}; SlashCmdList.WFOPTIMIZER("jeux"); check("/wfo jeux ouvre la fenêtre", win:IsShown()); SlashCmdList.WFOPTIMIZER("games"); check("/wfo games la referme", not win:IsShown())
 J.invite(HER); run(1); K.answer(true); run(1); check("partie en cours", J.state() and J.state().state == "play")
 ns:SetConfort("guildGames", false); run(1); check("option coupée : partie arrêtée, l'autre prévenue", J.state() == nil and K.state() == nil)
 before = #msgs(); FireEvent("CHAT_MSG_ADDON", J.prefix, "1~I~94~D", "WHISPER", HER .. "-"); run(1); check("option coupée : plus rien n'est écouté", select(2, J.state()) == nil and #msgs() == before)

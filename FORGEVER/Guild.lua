@@ -1027,7 +1027,6 @@ function ns:ScanRecipes()
     local new = table.concat(list, ",")
     if old ~= new then
       rec.recipes[prof] = new
-      ns.Print(string.format("Métier %s : %d %s avec la guilde.", prof, #list, #list > 1 and "recettes partagées" or "recette partagée"))
       self:GuildBroadcastMe(5)
     end
   end
@@ -1056,7 +1055,7 @@ function ns:RecipeReminder()
   local key = me() .. "|" .. table.concat(missing, ",")
   if (self.db.recipeHint[key] or 0) > time() - 86400 then return end
   self.db.recipeHint[key] = time()
-  ns.Print("Guilde : ouvre une fois ta fenêtre de " .. table.concat(missing, " et de ") .. " pour partager tes recettes avec la guilde (le jeu ne les donne que fenêtre ouverte).")
+  ns.Notice("Guilde : ouvre une fois ta fenêtre de " .. table.concat(missing, " et de ") .. " pour partager tes recettes avec la guilde (le jeu ne les donne que fenêtre ouverte).")
 end
 
 -- Ancien nom (/wfo recettes) : plus aucune ouverture automatique, seulement le rappel des métiers à ouvrir
@@ -1721,8 +1720,8 @@ end
 
 function ns:GuildCreateEvent(txt)
   local d = self:GuildDB()
-  if not d then ns.Print("Tu n'es pas dans une guilde.") return end
-  if not self:IsOfficer() then ns.Print("Seuls les officiers peuvent créer une sortie (rang réglé par le maître de guilde dans Guilde → Ma fiche).") return end
+  if not d then ns.Notice("Tu n'es pas dans une guilde.") return end
+  if not self:IsOfficer() then ns.Notice("Seuls les officiers peuvent créer une sortie (rang réglé par le maître de guilde dans Guilde → Ma fiche).") return end
   local raid, when, note = self:ParseEventText(txt)
   if not raid then
     ns.Print(ns.LANG == "en" and "Example: /wfo event MC saturday 9pm On Discord" or "Exemple : /wfo sortie MC samedi 21h Sur Discord")
@@ -1732,7 +1731,7 @@ function ns:GuildCreateEvent(txt)
   local e = { id = id, raid = raid, date = when, by = me(), note = note, t = now(), signups = {} }
   d.events[id] = e
   send("E", encodeEvent(e))
-  ns.Print(ns.LANG == "en" and string.format("Event created: %s on %s.", raid, date("%d/%m at %H:%M", when))
+  ns.Notice(ns.LANG == "en" and string.format("Event created: %s on %s.", raid, date("%d/%m at %H:%M", when))
     or string.format("Sortie créée : %s le %s.", raid, date("%d/%m à %H:%M", when)))
   self:ShowHub("guild")
 end
@@ -2407,3 +2406,136 @@ function ns:QueryGuildSpecs(force)
     nextSpecQuery()
   end)
 end
+
+---------------------------------------------------------------------------
+-- Chat de guilde sur l'accueil de la guilde (demande du 11/12/2026) ; l'affichage est dans HubGuilde.lua.
+-- Deux sources réunies : l'historique du jeu (C_Club, celui de la fenêtre de guilde : il garde aussi ce qui s'est dit
+-- pendant ton absence) et les messages entendus ici, gardés dans GuildDB().chat si le jeu n'a pas d'historique. Rien
+-- n'est envoyé ni partagé, sauf ce que tu écris et valides toi-même.
+-- canal : « g » guilde, « o » officiers
+---------------------------------------------------------------------------
+local CHAT_KEEP, CHAT_SHOW = 80, 120 -- messages gardés par canal, messages affichés
+local CHAT_EVENTS = { CHAT_MSG_GUILD = "g", CHAT_MSG_OFFICER = "o" }
+local chatAsked, chatUnread = {}, { g = 0, o = 0 }
+-- Le jeu masque les discussions pendant certains combats : rien à lire, rien à écrire
+local function chatLocked()
+  local f = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
+  local ok, v = pcall(f or function() end)
+  return ok and v == true
+end
+local function clubStream(ch)
+  local C = C_Club
+  if chatLocked() or not (C and C.GetGuildClubId and C.GetStreams and C.GetMessageRanges and C.GetMessagesBefore) then return nil end
+  local ok, id = pcall(C.GetGuildClubId)
+  if not ok or id == nil then return nil end
+  local okS, streams = pcall(C.GetStreams, id)
+  local T = Enum and Enum.ClubStreamType
+  local want = ch == "o" and (T and T.Officer or 2) or (T and T.Guild or 1)
+  for _, s in ipairs(okS and type(streams) == "table" and streams or {}) do
+    if s.streamType == want then return id, s.streamId end
+  end
+end
+local function classOf(classID)
+  local ok, i = pcall(C_CreatureInfo and C_CreatureInfo.GetClassInfo or function() end, classID)
+  return ok and type(i) == "table" and i.classFile or nil
+end
+local function clubLines(ch)
+  local out = {}
+  local id, stream = clubStream(ch)
+  if not id then return out end
+  local ok, ranges = pcall(C_Club.GetMessageRanges, id, stream)
+  local last = ok and type(ranges) == "table" and ranges[#ranges]
+  if not (last and last.newestMessageId and last.oldestMessageId) or last.newestMessageId.epoch < last.oldestMessageId.epoch then return out end
+  local okM, list = pcall(C_Club.GetMessagesBefore, id, stream, last.newestMessageId, CHAT_SHOW)
+  for _, m in ipairs(okM and type(list) == "table" and list or {}) do
+    local a = m.author or {}
+    if not m.destroyed and ns.isStr(m.content) and ns.isStr(a.name) then
+      out[#out + 1] = { t = math.floor(m.messageId.epoch / 1e6), who = fullName(a.name), class = a.classID and classOf(a.classID), text = m.content }
+    end
+  end
+  return out
+end
+-- Officier pour le jeu : il lit et écrit dans le canal des officiers
+function ns:GuildChatOfficer()
+  local ok, v = pcall(C_GuildInfo and C_GuildInfo.IsGuildOfficer or function() end)
+  return ok and v == true or (IsGuildLeader and IsGuildLeader() == true) or false
+end
+-- Messages d'un canal, du plus ancien au plus récent : { t, who, class, text }
+function ns:GuildChatLines(ch)
+  local d = self:GuildDB()
+  if not d then return {} end
+  local out = clubLines(ch)
+  local n = #out
+  local newest, used = n > 0 and out[n].t or 0, {}
+  -- Entendus ici mais absents de l'historique du jeu. Un message y est déjà : même auteur, à quelques secondes près ;
+  -- d'abord ceux qui ont le même texte (deux messages à la suite ne se confondent pas), puis les autres (un lien
+  -- peut y être écrit autrement).
+  local left = {}
+  for _, m in ipairs(d.chat and d.chat[ch] or {}) do if n == 0 or m.t >= newest - 5 then left[#left + 1] = m end end
+  for pass = 1, n > 0 and 2 or 0 do
+    for j = #left, 1, -1 do
+      local m = left[j]
+      for i = n, math.max(1, n - 40), -1 do
+        if not used[i] and out[i].who == m.who and math.abs(out[i].t - m.t) <= 5 and (pass == 2 or out[i].text == m.text) then
+          used[i] = true; table.remove(left, j)
+          break
+        end
+      end
+    end
+  end
+  for _, m in ipairs(left) do
+    local at = #out + 1
+    while at > 1 and out[at - 1].t > m.t do at = at - 1 end
+    table.insert(out, at, m)
+  end
+  while #out > CHAT_SHOW do table.remove(out, 1) end
+  local roster = self:GuildRoster()
+  for _, m in ipairs(out) do m.class = roster[m.who] and roster[m.who].class or m.class end
+  return out
+end
+-- Page ouverte : l'historique est demandé au jeu une fois (il arrive avec CLUB_MESSAGE_HISTORY_RECEIVED)
+function ns:GuildChatLoad(ch)
+  if chatAsked[ch] or not (C_Club and C_Club.RequestMoreMessagesBefore) then return end
+  local id, stream = clubStream(ch)
+  if not id then return end
+  chatAsked[ch] = true
+  if #clubLines(ch) < 20 then pcall(C_Club.RequestMoreMessagesBefore, id, stream, nil, CHAT_SHOW) end
+end
+function ns:GuildChatUnread(ch) return chatUnread[ch] or 0 end
+function ns:GuildChatRead(ch) chatUnread[ch] = 0 end
+-- Écrire : vrai si le message est parti ; sinon faux et pourquoi
+function ns:GuildChatSend(ch, text)
+  text = strtrim(text or "")
+  if text == "" then return false end
+  if text:sub(1, 1) == "/" then return false, "Les commandes (/) se tapent dans la discussion du jeu." end
+  if chatLocked() then return false, "Le jeu bloque les messages pour le moment : réessaie après le combat." end
+  local okS, may = pcall(C_GuildInfo and C_GuildInfo.CanSpeakInGuildChat or function() end)
+  if ch == "g" and okS and may == false then return false, "Ton rang ne te permet pas d'écrire à la guilde." end
+  local go = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+  if not go then return false end
+  return (pcall(go, text, ch == "o" and "OFFICER" or "GUILD"))
+end
+local chatFrame = CreateFrame("Frame")
+for e in pairs(CHAT_EVENTS) do pcall(chatFrame.RegisterEvent, chatFrame, e) end
+for _, e in ipairs({ "CLUB_MESSAGE_HISTORY_RECEIVED", "CLUB_MESSAGE_ADDED", "CLUB_MESSAGE_UPDATED" }) do pcall(chatFrame.RegisterEvent, chatFrame, e) end
+chatFrame:SetScript("OnEvent", function(_, event, text, who, _, _, _, _, _, _, _, _, _, guid)
+  local ch = CHAT_EVENTS[event]
+  if ch then
+    -- (valeurs masquées par le jeu pendant certains combats : isStr dit non)
+    if not (ns.db and ns.isStr(text) and ns.isStr(who)) then return end
+    local d = ns:GuildDB()
+    if not d then return end
+    d.chat = d.chat or {}
+    local l = d.chat[ch] or {}
+    d.chat[ch] = l
+    local class
+    if ns.isStr(guid) and GetPlayerInfoByGUID then
+      local ok, _, c = pcall(GetPlayerInfoByGUID, guid)
+      class = ok and ns.isStr(c) and c or nil
+    end
+    l[#l + 1] = { t = GetServerTime and GetServerTime() or time(), who = fullName(who), class = class, text = text }
+    while #l > CHAT_KEEP do table.remove(l, 1) end
+    if fullName(who) ~= me() then chatUnread[ch] = chatUnread[ch] + 1 end
+  end
+  if ns._GuildChatNew then ns._GuildChatNew(ch) end
+end)

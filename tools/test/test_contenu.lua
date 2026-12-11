@@ -135,5 +135,16 @@ do
   local txt = ""
   for _, r in ipairs(WFOHubFrame.rows) do if r._shown and not r.isHead then txt = txt .. clean(r.sub._text) end end
   check(ok and txt:find("Bonne affaire"), "page HV : filtre bonnes affaires")
+  -- Le filtre cache tout (capture du 11/12/2026) : tout est montré quand même, et c'est dit
+  data.hist = {}
+  ns:ShowHub("ah")
+  local all, said = 0, false
+  for _, r in ipairs(WFOHubFrame.rows) do
+    if r._shown and r.data then
+      if r.data.header and tostring(r.data.header):find("Rien avec tes filtres", 1, true) then said = r.data.count end
+      if not r.data.header then all = all + 1 end
+    end
+  end
+  check(said and said > 0 and all > 0, "page HV : filtre qui cache tout, améliorations montrées quand même (" .. tostring(said) .. ")")
   ns.db.ahDeals = false
 end

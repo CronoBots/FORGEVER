@@ -107,7 +107,7 @@ function ns.RunBoss(npc, zid)
   local name = ns.InstanceName and ns.InstanceName(cur.zid) or "Donjon"
   if not cur.partial and (not old or t < old) then best()[cur.zid] = t; cur.record = old ~= nil end
   if not ns:ConfortOn("dungeonRun") then return end
-  ns.Print(name .. " : terminé en " .. clock(t) .. "." .. (cur.record and " C'est ton nouveau record !" or old and not cur.partial and " Ton record : " .. clock(old) .. "." or ""))
+  ns.Notice(name .. " : terminé en " .. clock(t) .. "." .. (cur.record and " C'est ton nouveau record !" or old and not cur.partial and " Ton record : " .. clock(old) .. "." or ""))
 end
 function ns.RunBossTime(npc)
   local t = cur and ns:ConfortOn("dungeonRun") and num(cur.killed[npc])

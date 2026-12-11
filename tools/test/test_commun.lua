@@ -13,7 +13,7 @@ ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
 local fails = 0
 local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end end
-local function said(from, what) for i = from + 1, #CHAT do if CHAT[i]:find(what, 1, true) then return true end end return false end
+local function said(from, what) for i = from + 1, #SCREEN do if SCREEN[i]:find(what, 1, true) then return true end end return false end
 
 -- Sacs : gris, objet de la liste « À vendre », objet de quête gris
 local bag, used = {}, {}
@@ -29,7 +29,7 @@ C_QuestLog.IsOnQuest = function(q) return ON[q] or false end
 local function visit()
   used, repairs = {}, {}
   bag = { it(101, 0), it(102, 2), it(questItem, 0), it(104, 1) }
-  local n = #CHAT
+  local n = #SCREEN
   FireEvent("MERCHANT_SHOW"); RunTimers(); RunTimers(); FireEvent("MERCHANT_CLOSED")
   table.sort(used)
   return table.concat(used, ","), n

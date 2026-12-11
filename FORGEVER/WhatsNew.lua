@@ -376,7 +376,7 @@ function ns:ShowUpdateNotes(list, since)
     local ahead = cur and pick("999", cur) or {}
     if #ahead > 0 then list, since = ahead, cur else list = pick(cur or "999", nil) end
   end
-  if not list or #list == 0 then ns.Print("Pas de notes de mise à jour pour cette version.") return end
+  if not list or #list == 0 then ns.Notice("Pas de notes de mise à jour pour cette version.") return end
   frame = frame or build()
   frame.title:SetText("Quoi de neuf")
   local sub = "|cff5cb0ffFORGEVER|r " .. (list[1].v or cur or "")

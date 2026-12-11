@@ -204,7 +204,7 @@ function ns:CheckProfessionTrainer()
     local plan = self:ProfessionPlan(p, 0, true)
     local n = #plan.now
     if lastNow[p.skillLine] and n > lastNow[p.skillLine] then
-      ns.Print(string.format("%s : %d recette%s à apprendre chez le maître (%s). /wfo metiers",
+      ns.Notice(string.format("%s : %d recette%s à apprendre chez le maître (%s). /wfo metiers",
         p.name, n, n > 1 and "s" or "", ns.MoneyText(plan.costNow)) .. "")
     end
     lastNow[p.skillLine] = n
@@ -418,12 +418,6 @@ function ns:ReadProfessionTrainer()
       for k, v in pairs(old.n or {}) do if offers.n[k] == nil then offers.n[k] = v end end
     end
     self.db.trainerOffers[trainer.id] = offers
-    -- Une fois par ouverture : ce que le maître a vraiment pour toi
-    local key = trainer.id .. ":" .. total .. ":" .. avail
-    if self._lastTrainerMsg ~= key then
-      self._lastTrainerMsg = key
-      ns.Print(string.format("Maître lu : %s — %d recette(s) à apprendre maintenant ; la page « À apprendre » est mise à jour.", trainer.name, avail))
-    end
   end
   if self.RefreshHub then pcall(self.RefreshHub, self, "profs") end
 end
@@ -458,7 +452,7 @@ function ns:TrainerPlace(t)
 end
 function ns:TrainerWaypoint(t)
   if not (t and t.map and t.x and ns.GoTo(t.map, t.x, t.y, t.name)) then return end
-  ns.Print(string.format("Repère placé : %s (%s), %s.", t.name, t.sub or "", ns:TrainerPlace(t)))
+  ns.Notice(string.format("Repère placé : %s (%s), %s.", t.name, t.sub or "", ns:TrainerPlace(t)))
 end
 
 -- Maîtres qui enseignent une recette : ceux déjà visités qui la proposent ; sinon ceux dont le rang suffit et la

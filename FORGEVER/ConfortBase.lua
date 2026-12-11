@@ -183,8 +183,8 @@ function ns.ConfortIsJunk(id) return id and junk()[id] and true or false end
 function ns:ConfortToggleJunk(id)
   local l = junk()
   local link = self:ItemLinkOrName(id)
-  if l[id] then l[id] = nil; ns.Print(link .. " : retiré de ta liste « À vendre ».")
-  else l[id] = true; ns.Print(link .. " : ajouté à ta liste « À vendre ». Le prochain marchand te l'achètera.") end
+  if l[id] then l[id] = nil; ns.Notice(link .. " : retiré de ta liste « À vendre ».")
+  else l[id] = true; ns.Notice(link .. " : ajouté à ta liste « À vendre ». Le prochain marchand te l'achètera.") end
 end
 if type(HandleModifiedItemClick) == "function" then
   hooksecurefunc("HandleModifiedItemClick", function(link)
@@ -276,7 +276,7 @@ local function restock(retry)
     k = k + 1
     local q = queue[k]
     if not q then
-      if #bought > 0 then ns.Print("Réapprovisionnement : " .. table.concat(bought, ", ")) end
+      if #bought > 0 then ns.Notice("Réapprovisionnement : " .. table.concat(bought, ", ")) end
       return
     end
     buy(q.i, q.id, q.n, function(got)
@@ -336,7 +336,7 @@ end)
 ns.ConfortEvent("autoTurnIn", "QUEST_PROGRESS", function()
   if questPaused() or not (IsQuestCompletable and IsQuestCompletable() and CompleteQuest) then return end
   if repeatable(GetQuestID and GetQuestID()) then return end -- (don d'objets : seulement si tu le décides)
-  if takesMarks() then ns.Print("Cette quête prend tes marques d'honneur : rends-la à la main si tu le veux."); return end
+  if takesMarks() then ns.Notice("Cette quête prend tes marques d'honneur : rends-la à la main si tu le veux."); return end
   CompleteQuest()
 end)
 local function choices()
@@ -434,7 +434,7 @@ ns.ConfortEvent("inviteOn", "PARTY_INVITE_REQUEST", function(_, name, _, _, _, _
   if ns.ConfortPaused() or not AcceptGroup or not str(name) then return end
   if not allowed(ns:Confort("inviteMode"), name, guid) then return end
   AcceptGroup()
-  ns.Print("Invitation de " .. name .. " acceptée.")
+  ns.Notice("Invitation de " .. name .. " acceptée.")
 end)
 -- La fenêtre d'invitation n'est fermée qu'une fois dans le groupe : fermée avant, le jeu refuserait l'invitation
 ns.ConfortEvent("inviteOn", "GROUP_JOINED", function()
@@ -454,7 +454,7 @@ ns.ConfortEvent("duelOn", "DUEL_REQUESTED", function(_, name)
   if not (str(name) and CancelDuel) or allowed(ns:Confort("duelMode"), name) then return end
   CancelDuel()
   if StaticPopup_Hide then StaticPopup_Hide("DUEL_REQUESTED") end
-  ns.Print("Duel de " .. name .. " refusé.")
+  ns.Notice("Duel de " .. name .. " refusé.")
 end)
 
 ---------------------------------------------------------------------------
@@ -787,7 +787,6 @@ local function durability()
     warned = true
     local t = low <= 0 and "Une pièce de ton équipement est cassée : va la réparer." or
       "Ton équipement est usé (durabilité la plus basse : " .. math.floor(low * 100 + 0.5) .. " %)."
-    ns.Print(t)
     if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage(ns.Tr(t), 1, 0.35, 0.3) end
     if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
   elseif low > limit + 0.05 then warned = false end

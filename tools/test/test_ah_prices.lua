@@ -67,7 +67,7 @@ check("sans correspondance apprise : aucun prix inventé", ns:AHPriceInfo(15267,
 ITEMS = { { itemKey = key(15267, 77), quantity = 1, buyoutAmount = 30000, auctionID = 1, itemLink = SINGE }, { itemKey = key(15267, 77), quantity = 1, buyoutAmount = 0, auctionID = 2, itemLink = SINGE } }
 FireEvent("ITEM_SEARCH_RESULTS_UPDATED", key(15267, 77)); RunTimers()
 check("fiche ouverte dans la fenêtre du jeu : prix de la variante noté en passant, enchère sans achat immédiat ignorée", ns:AHPriceInfo(15267, SINGE) == 30000)
-check("l'objet de base n'hérite pas du prix de la variante", ns:AHPriceInfo(15267) == nil)
+check("variante pas dite : la moins chère connue", ns:AHPriceInfo(15267) == 30000)
 ROWS = { { itemKey = key(200), minPrice = 70, totalQuantity = 5 }, { itemKey = key(200), minPrice = 60, totalQuantity = 5 } }
 FireEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED"); RunTimers()
 check("recherche faite dans la fenêtre du jeu : le plus bas est noté", ns:AHPrice(200) == 60)
@@ -101,7 +101,7 @@ check("gain de quelques cuivres : passé sous silence", kinds[304] == nil)
 check("enchanteur : moins cher que ses composants ; prix d'un composant inconnu : non", kinds[305] == "dis" and kinds[306] == nil)
 check("la variante n'est pas comparée au prix de l'objet de base", #ns:AHDeals() == 3)
 check("rangées : marchand, désenchantement, prix habituel", ns:AHDeals()[1].kind == "vendor" and ns:AHDeals()[2].kind == "dis" and ns:AHDeals()[3].kind == "market")
-check("annonce courte dans la discussion", table.concat(CHAT, "\n"):find("Bonnes affaires : 1 objet moins cher que le prix du marchand, 1 sous le prix habituel, 1 à désenchanter", 1, true) ~= nil)
+check("rien n'est écrit dans la discussion", #CHAT == 0)
 
 -- Tes enchères : le montant d'un lot, pour un seul ou pour tout ? Reconnu d'après ta propre mise en vente
 KEYS = { { auctionID = 5, itemKey = key(400), status = 0, quantity = 20, buyoutAmount = 2000 } }
@@ -121,5 +121,16 @@ ns:ShareAHPrices(); for _ = 1, 5 do RunTimers() end
 local body
 for _, s in ipairs(SENT) do body = s[2]:match("^1~H~(.*)$") or body end
 check("prix à 5 % près de celui de la guilde : pas renvoyé", body and select(2, body:gsub(",", "")) == 1, body)
+-- Prix montré au ramassage : jamais celui d'une autre variante, ni celui d'un vendeur isolé
+local HOUR = math.floor(time() / 3600)
+d.prices, d.reagents, d.guild, d.hist = {}, {}, {}, {}
+d.variants = { ["15268:1001"] = "1000@" .. HOUR, ["15268:1002"] = "6500@" .. HOUR }
+check("variante inconnue : le prix de la moins chère, pas 65 pa", ns:AHValue(15268) == 1000)
+d.prices = { [600] = { p = 90000, n = 1 }, [601] = { p = 90000, n = 1 }, [602] = { p = 90000, n = 8 } }
+local day = math.floor(time() / 86400)
+d.hist = { [601] = (day - 3) .. ":3000," .. (day - 2) .. ":3000," .. (day - 1) .. ":3000" }
+check("une seule offre, jamais vue avant : aucun prix annoncé", ns:AHValue(600) == nil)
+check("au-dessus de son prix habituel : le prix habituel", (ns:AHValue(601) or 0) < 30000)
+check("plusieurs offres : le prix du moment", ns:AHValue(602) == 90000)
 print(fails == 0 and "=== PRIX HV OK ===" or ("=== " .. fails .. " ÉCHECS ==="))
 if fails > 0 then os.exit(1) end

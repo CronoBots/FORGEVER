@@ -230,7 +230,7 @@ function ns:SetConfort(key, v)
     local want = v and true or false
     if r.inverse then want = not want end
     if InCombatLockdown and InCombatLockdown() and not r.cvarCombat then
-      ns.Print("Ce réglage du jeu se change hors combat.")
+      ns.Notice("Ce réglage du jeu se change hors combat.")
       return false
     end
     ns.ConfortSetCVar(r.cvar, want and "1" or "0")

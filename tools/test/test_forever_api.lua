@@ -117,9 +117,9 @@ GetLocale, C_Item.GetItemInfo = nil, gii
 -- Jet de dés : lien de l'objet par les données d'infobulle quand GetLootRollItemLink manque
 C_TooltipInfo = C_TooltipInfo or {}
 C_TooltipInfo.GetLootRollItem = function(id) return { hyperlink = LINK(13404), lines = {} } end
-wipe(CHAT)
+wipe(SCREEN)
 ns:AdviseRoll(1)
-local said = table.concat(CHAT, "\n")
+local said = table.concat(SCREEN, "\n")
 check("jet de dés : conseil donné à partir du lien de l'infobulle", said:find("Jet :") ~= nil)
 
 -- Jeu de talents actif : C_SpecializationInfo.GetActiveSpecGroup

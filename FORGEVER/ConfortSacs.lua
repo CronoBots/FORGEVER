@@ -48,8 +48,8 @@ local function isQuest(bag, slot, id, class)
   return class == QUEST or (ns.QUEST_ITEMS or {})[id] ~= nil
 end
 -- Valeur d'un objet : prix du marchand, ou de l'hôtel des ventes s'il peut y être vendu et rapporte plus
-local function worth(id, d, bound)
-  local ah = ns:Confort("bagsAH") and not bound and d.quality > 0 and num(ns:AHPrice(id)) or 0
+local function worth(id, d, bound, link)
+  local ah = ns:Confort("bagsAH") and not bound and d.quality > 0 and num(ns:AHPrice(id, link)) or 0
   if ah > d.sell then return ah, true end
   return d.sell, false
 end
@@ -68,7 +68,7 @@ local function candidates()
     if not d or d.sell <= 0 or d.quality > top or (d.quality >= 3 and i.isBound ~= false) then return end
     if d.class == RECIPE or d.class == KEY or (d.class == WEAPON and d.sub == FISHING) or (d.set and d.set > 0) then return end
     if isQuest(bag, slot, id, d.class) or ns.KeptItem(id) then return end
-    local one, ah = worth(id, d, i.isBound)
+    local one, ah = worth(id, d, i.isBound, str(i.hyperlink))
     local n = num(i.stackCount) or 1
     out[#out + 1] = { id = id, bag = bag, slot = slot, n = n, value = one * n, ah = ah, d = d, link = str(i.hyperlink) }
   end)

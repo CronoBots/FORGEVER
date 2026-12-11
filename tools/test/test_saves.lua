@@ -75,9 +75,9 @@ go(nil); go(389, "Gouffre de Ragefeu"); ns.InstanceCopySeen("12"); check("autre 
 FireEvent("CHAT_MSG_SYSTEM", "Gouffre de Ragefeu a été réinitialisé."); go(nil); go(389, "Gouffre de Ragefeu")
 check("réinitialisé : compte tout de suite", entries().count == 3, entries().count)
 ns.InstanceCopySeen("13"); ns.InstanceCopySeen("13"); check("sans compter deux fois", entries().count == 3)
-local n = #CHAT
+local n = #SCREEN
 for i = 14, 15 do T = T + 60; go(nil); FireEvent("CHAT_MSG_SYSTEM", "Gouffre de Ragefeu a été réinitialisé."); go(389, "Gouffre de Ragefeu"); ns.InstanceCopySeen(tostring(i)) end
-local said = false; for i = n + 1, #CHAT do if CHAT[i]:find("5 entrées en une heure", 1, true) then said = true end end
+local said = false; for i = n + 1, #SCREEN do if SCREEN[i]:find("5 entrées en une heure", 1, true) then said = true end end
 check("cinquième entrée : prévenu", entries().count == 5 and said, entries().count)
 go(nil); go(34, "Prison"); check("un autre donjon a son propre compte", #ns:HourEntries() == 2)
 go(nil); INST = { m = 30, n = "Vallée d'Alterac", kind = "pvp" }; FireEvent("PLAYER_ENTERING_WORLD"); RunTimers(); check("champ de bataille : ignoré", #ns:HourEntries() == 2); INST = nil

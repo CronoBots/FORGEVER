@@ -54,23 +54,23 @@ local raidTarget = ns:BuildTarget(raid, trees)
 learn(raidTarget)
 trees = ns:TalentTrees()
 check("ancien plan : plus de points que le jeu n'en donne (" .. ns:PlannedTotal(trees) .. " / 51)", ns:PlannedTotal(trees) > ns:TalentBudget())
-CHAT = {}
+SCREEN = {}
 local changed = ns:TalentPlanSync(trees)
 trees = ns:TalentTrees()
 check("plan remis", changed == true)
 check("plan = tes talents (51 / 51), plus rien à placer", ns:PlannedTotal(trees) == 51 and #ns:TalentNext(trees) == 0)
 check("build suivi : consensus Maîtrise des bêtes, 100 % en place", ns:ChosenBuildKey() == "bm-group" and ns:BuildMatch(raid, trees) >= 99.9)
-print("  discussion :", CHAT[1])
-check("message dans la discussion", CHAT[1] and CHAT[1]:find("Plan de talents remis sur tes talents actuels", 1, true) ~= nil)
+print("  discussion :", SCREEN[1])
+check("message dans la discussion", SCREEN[1] and SCREEN[1]:find("Plan de talents remis sur tes talents actuels", 1, true) ~= nil)
 
 -- 1 bis) Choisir dans le menu le build d'une autre spé (Précision, alors que tes talents sont en Maîtrise des bêtes) :
 -- il reste affiché et suivi tant que tes talents ne changent pas (avant, il était aussitôt remplacé)
 ns:ApplyBuild(mm)
 trees = ns:TalentTrees()
-CHAT = {}
+SCREEN = {}
 check("autre spé choisie : son plan dépasse les points du jeu (un plan ne retire pas un talent appris)", ns:PlannedTotal(trees) > ns:TalentBudget())
 check("autre spé choisie : gardée (talents inchangés depuis le choix), aucun message", ns:TalentPlanSync(trees) == false
-  and ns:ChosenBuildKey() == "mm-group" and #CHAT == 0)
+  and ns:ChosenBuildKey() == "mm-group" and #SCREEN == 0)
 ns:ShowHub("talents"); WFOHubFrame.talTab = "builds"
 ns:ShowHub("talents")
 check("page « Talents conseillés » : le build choisi est montré", tostring(WFOHubFrame.pageSub._text):find(mm.name, 1, true) ~= nil
@@ -86,7 +86,7 @@ for e, r in pairs(raidTarget) do t2[e] = r end
 for e, r in pairs(t2) do if r > 0 then t2[e] = r - 1; break end end
 learn(t2)
 trees = ns:TalentTrees()
-CHAT = {}
+SCREEN = {}
 check("talents changés depuis le choix : autre spé remplacée par le build le plus proche", ns:TalentPlanSync(trees, true) == true
   and ns:ChosenBuildKey() ~= "mm-group")
 learn(raidTarget)
@@ -95,8 +95,8 @@ ns:TalentPlanSync(trees, true)
 WFOHubFrame.talTab = "trees"; WFOHubFrame:Hide()
 
 -- 2) Plan qui tient dans les points : rien n'est touché
-CHAT = {}
-check("plan à jour : rien de changé, aucun message", ns:TalentPlanSync(trees) == false and #CHAT == 0)
+SCREEN = {}
+check("plan à jour : rien de changé, aucun message", ns:TalentPlanSync(trees) == false and #SCREEN == 0)
 
 -- 3) Page Talents : plan affiché = talents, build montré = le plus proche
 ns:ApplyBuild(grp)
@@ -144,13 +144,13 @@ check("talents hors build : plan = talents appris", drop ~= nil and ns:PlannedTo
 learn(raidTarget)
 ns:ApplyBuild(grp)
 ns.db.talentBuild = nil
-CHAT = {}
+SCREEN = {}
 trees = ns:TalentTrees()
 ns:TalentPlanSync(trees, true)
 local fb = ns:FollowedBuild(ns:ClassBuilds(), trees)
 local pct = fb and ns:BuildMatch(fb, trees) or 0
 print("  build suivi :", fb and fb.name or "?", pct)
 check("build suivi : celui de tes talents, 100 %", fb and fb.name == raid.name and pct >= 99.5)
-check("aucun message pendant la remise du plan", #CHAT == 0)
+check("aucun message pendant la remise du plan", #SCREEN == 0)
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("PLAN DE TALENTS OK") end

@@ -125,8 +125,8 @@ check("réglage remis : ouverte en entrant", WFODungeonFrame._shown)
 -- Croix : clic simple = fermée pour cette instance, conseil la première fois ; Maj + clic = plus d'ouverture seule
 local close = WFODungeonFrame.btns[1]
 local said = {}
-local print0 = ns.Print
-ns.Print = function(m) said[#said + 1] = m end
+local print0 = ns.Notice
+ns.Notice = function(m) said[#said + 1] = m end
 close:GetScript("OnClick")(close)
 check("croix : fermée, réglage gardé", not WFODungeonFrame._shown and ns.opts.dungeonWindow == true)
 check("première fermeture : comment ne plus la voir s'ouvrir seule", said[1] and said[1]:find("Maj + clic", 1, true) ~= nil)
@@ -144,7 +144,7 @@ check("Maj + clic sur la croix : fermée, plus d'ouverture seule en entrant", no
   and said[1] and said[1]:find("ne s'ouvrira plus seule", 1, true) ~= nil)
 reenter()
 check("instance suivante : pas rouverte", not WFODungeonFrame._shown)
-ns.Print = print0
+ns.Notice = print0
 ns.opts.dungeonWindow = true
 -- Noms des boss reçus après coup : jamais de réouverture forcée (Items.lua)
 check("noms des boss reçus : pas de réouverture forcée", not ns.UpdateDungeonWindow or not io.open("FORGEVER/Items.lua"):read("*a"):find("UpdateDungeonWindow, ns, true", 1, true))

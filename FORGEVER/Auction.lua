@@ -189,11 +189,7 @@ local function finish(data, count, rows)
   if count > 0 and ns.ShareAHPrices then pcall(ns.ShareAHPrices, ns) end
   local ups = ns:AHUpgrades()
   -- La fenêtre de l'addon n'est jamais ouverte d'office : mise à jour seulement si elle est déjà ouverte sur l'HV.
-  ns.Print(string.format("Hôtel des ventes : %d offres lues, %d amélioration(s) en vente.", count, #ups))
-  for i = 1, math.min(5, #ups) do
-    local x = ups[i]
-    ns.Print(string.format("  %s  |cff00ff00+%.1f (+%.0f %%)|r  %s", ns:ItemLinkOrName(x.id), x.gain, x.pct, ns.MoneyText(x.price)))
-  end
+  -- (Rien dans la discussion, demandé le 11/12/2026 : améliorations en vente et bonnes affaires ont leur page.)
   if ns.RefreshHub then ns:RefreshHub("ah") end
   if count > 0 and rows and #rows > 0 then ns:AHFindDeals(rows) end
 end
@@ -268,11 +264,6 @@ function ns:AHFindDeals(rows)
       if n[d.kind] <= DEAL_MAX then list[#list + 1] = d end
     end
     self:AHData().deals = { t = time(), list = list }
-    local parts = {}
-    if n.vendor > 0 then parts[#parts + 1] = string.format("%d objet%s moins cher%s que le prix du marchand", n.vendor, n.vendor > 1 and "s" or "", n.vendor > 1 and "s" or "") end
-    if n.market > 0 then parts[#parts + 1] = string.format("%d sous le prix habituel", n.market) end
-    if n.dis > 0 then parts[#parts + 1] = string.format("%d à désenchanter", n.dis) end
-    if #parts > 0 then ns.Print("Bonnes affaires : " .. table.concat(parts, ", ") .. ". Onglet FORGEVER de l'hôtel des ventes.") end
     if ns._AHSeen then ns._AHSeen("deals") end
   end
   step = function(list, i, left)
@@ -331,10 +322,45 @@ local function learnSuffix(link, suffix)
   ns.db.ahSuffix[b] = suffix
 end
 -- Suffixe d'un lien pour l'hôtel des ventes ; nil : objet ordinaire, ou correspondance pas encore apprise
+-- Les deux numérotations se suivent (bonus 12725 → suffixe 14305, 12730 → 14310) : deux correspondances apprises qui
+-- donnent le même écart suffisent pour les autres, si cette variante de l'objet a vraiment été vue en vente.
 local function suffixOf(link)
   local b = bonusOf(link)
-  local s = b and ns.db and ns.db.ahSuffix and ns.db.ahSuffix[b]
-  return s and s ~= 0 and s or nil
+  local known = b and ns.db and ns.db.ahSuffix
+  if not known then return nil end
+  local s = known[b]
+  if s then return s ~= 0 and s or nil end
+  local gap, n = nil, 0
+  for k, v in pairs(known) do
+    if v ~= 0 then
+      if gap and v - k ~= gap then return nil end
+      gap, n = v - k, n + 1
+    end
+  end
+  local id = n >= 2 and link:match("item:(%d+)")
+  local data = id and ns.db.ah and ns.db.ah[realmKey()]
+  return data and data.variants and data.variants[id .. ":" .. (b + gap)] and b + gap or nil
+end
+-- Variante la moins chère de chaque objet (à sa dernière lecture) : la réponse prudente quand on ne sait pas laquelle
+-- c'est. Le 11/12/2026, une hache ramassée à 10 pa s'affichait 65 pa, le prix d'une autre variante.
+local cheap, cheapOld = {}, true
+local function cheapVariant(data, id)
+  if cheapOld or cheap.of ~= data.variants then
+    cheap, cheapOld = { of = data.variants }, false
+    for pass = 1, 2 do
+      for k, v in pairs(data.variants or {}) do
+        local i, p, h = tonumber(k:match("^%d+")), v:match("^(%d+)@(%d+)$")
+        p, h = tonumber(p), tonumber(h)
+        if i and p then
+          local c = cheap[i]
+          if not c then c = { h = h }; cheap[i] = c end
+          if pass == 1 then c.h = math.max(c.h, h) elseif h >= c.h - 1 and (not c.p or p < c.p) then c.p = p end
+        end
+      end
+    end
+  end
+  local c = cheap[id]
+  if c then return c.p, c.h * 3600 end
 end
 -- low : prix les plus bas de la lecture en cours (la même variante existe à plusieurs niveaux d'objet)
 local function noteVariant(data, id, suffix, price, low)
@@ -345,6 +371,7 @@ local function noteVariant(data, id, suffix, price, low)
     low[k] = price
   end
   data.variants[k] = math.floor(price) .. "@" .. math.floor(time() / 3600)
+  cheapOld = true
 end
 local function variantPrice(data, id, suffix)
   local p, h = tostring(data and data.variants and data.variants[id .. ":" .. suffix] or ""):match("^(%d+)@(%d+)$")
@@ -449,14 +476,14 @@ end
 function ns:ScanAH()
   if scanning then return end
   -- Recherche des composants en cours : deux séries de demandes à la fois, le jeu en perdrait
-  if self.IsReagentScanning and self:IsReagentScanning() then ns.Print("Attends la fin de la lecture en cours.") return end
+  if self.IsReagentScanning and self:IsReagentScanning() then ns.Notice("Attends la fin de la lecture en cours.") return end
   if ns._AHDropSearch then ns._AHDropSearch() end
   if not self:IsAHOpen() then
-    ns.Print("Ouvre l'hôtel des ventes (parle à un commissaire-priseur), puis relance le scan.")
+    ns.Notice("Ouvre l'hôtel des ventes (parle à un commissaire-priseur), puis relance le scan.")
     return
   end
   if not (C_AuctionHouse and C_AuctionHouse.SendBrowseQuery) then
-    ns.Print("Ce client n'expose pas l'hôtel des ventes aux addons.")
+    ns.Notice("Ce client n'expose pas l'hôtel des ventes aux addons.")
     return
   end
   scanning = true
@@ -533,11 +560,11 @@ function ns:SearchAH(id)
   local okN, name = pcall(GetInfo or function() end, id)
   if not (okN and ns.isStr(name) and name ~= "") then
     if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
-    ns.Print("Nom de l'objet pas encore reçu du jeu : clique à nouveau dans un instant.")
+    ns.Notice("Nom de l'objet pas encore reçu du jeu : clique à nouveau dans un instant.")
     return false
   end
   if not self:IsAHOpen() then
-    ns.Print("Ouvre l'hôtel des ventes, puis clique à nouveau sur « " .. name .. " » : il y sera cherché.")
+    ns.Notice("Ouvre l'hôtel des ventes, puis clique à nouveau sur « " .. name .. " » : il y sera cherché.")
     return false
   end
   -- Fenêtre moderne : onglet « Acheter », nom dans la barre de recherche, recherche lancée
@@ -557,7 +584,7 @@ function ns:SearchAH(id)
     BrowseName:SetText(name)
     if pcall(AuctionFrameBrowse_Search) then return true end
   end
-  ns.Print("Recherche impossible dans cette fenêtre de l'hôtel des ventes : cherche « " .. name .. " » à la main.")
+  ns.Notice("Recherche impossible dans cette fenêtre de l'hôtel des ventes : cherche « " .. name .. " » à la main.")
   return false
 end
 
@@ -610,11 +637,17 @@ function ns:AHPriceInfo(id, link, suffix)
   local data = self.db and self.db.ah and self.db.ah[realmKey()]
   suffix = ns.isNum(suffix) and suffix ~= 0 and suffix or suffixOf(link)
   local vlink = (suffix or bonusOf(link)) and link or nil
-  if source == "auctionator" or source == "tsm" then
+  local old = time() - KEEP
+  -- « … du singe » dont on ne connaît pas la variante : la moins chère (et jamais le prix d'une autre, donné par un
+  -- autre addon qui ne sait pas laquelle c'est)
+  local low, lowT
+  if data and not suffix and not data.prices[id] then low, lowT = cheapVariant(data, id) end
+  if low and lowT < old then low = nil end
+  if (source == "auctionator" or source == "tsm") and (vlink or not low) then
     local v, t = otherPrice(source, id, vlink)
     if v then return v, t, source end
   end
-  local old = time() - KEEP
+  if low then return low, lowT, "me" end
   local price, t, who, by
   if suffix then
     price, t = variantPrice(data, id, suffix)
@@ -646,6 +679,20 @@ end
 function ns:AHPrice(id, link, suffix)
   local price = self:AHPriceInfo(id, link, suffix)
   return price
+end
+-- Ce qu'un objet ramassé vaut vraiment à l'HV (butin à l'écran : « le prix est toujours exagéré », 11/12/2026) : jamais
+-- plus que son prix habituel, ni que deux fois la variante la moins chère ; une seule offre, jamais vue avant, est un
+-- prix au hasard du vendeur : rien.
+function ns:AHValue(id, link)
+  local p = self:AHPriceInfo(id, link)
+  if not p then return nil end
+  local data = self.db.ah and self.db.ah[realmKey()]
+  local low = data and not data.prices[id] and cheapVariant(data, id)
+  if low then return math.min(p, low * 2) end
+  local usual, days = self:AHHistory(id)
+  local x = data and data.prices[id]
+  if x and x.n == 1 and (days or 0) < 2 then return nil end
+  return usual and math.min(p, usual) or p
 end
 -- « hier », « il y a 5 j » : âge d'un prix ; rien s'il est d'aujourd'hui ou inconnu
 function ns.AHAge(t)
@@ -718,15 +765,25 @@ function ns:AHLookKeys(keys, done)
   local found, i = {}, 1
   local function step()
     if i > #keys or not self:IsAHOpen() then done(found) return end
+    -- want : la clé demandée. Sans niveau ni suffixe (un composant d'une liste), l'objet est reconnu à son numéro : le jeu
+    -- peut répondre avec un niveau dans la clé (capture du 11/12/2026 : des composants en vente marqués « pas en vente »)
     local part, want = {}, {}
-    while i <= #keys and #part < PER_ASK do part[#part + 1] = keys[i]; want[ns.AHKeyText(keys[i])] = true; i = i + 1 end
+    while i <= #keys and #part < PER_ASK do
+      local k = keys[i]
+      part[#part + 1] = k; want[ns.AHKeyText(k)] = ns.AHKeyText(k); i = i + 1
+      if (k.itemLevel or 0) == 0 and (k.itemSuffix or 0) == 0 then want[k.itemID] = ns.AHKeyText(k) end
+    end
+    local function asked(k) return want[ns.AHKeyText(k)] or (k.itemSuffix or 0) == 0 and want[k.itemID] or nil end
     self:AHBrowse(function() C_AuctionHouse.SearchForItemKeys(part, ns.AHSorts("Price", "Name")) end, function(rows)
       for _, r in ipairs(rows) do
-        local k = ns.AHKeyText(r.itemKey)
-        if want[k] and ns.isNum(r.minPrice) and r.minPrice > 0 then found[k] = { p = r.minPrice, n = r.totalQuantity or 0, own = r.containsOwnerItem and true or false } end
+        local k = asked(r.itemKey)
+        if k and ns.isNum(r.minPrice) and r.minPrice > 0 then
+          local f = found[k]
+          found[k] = { p = math.min(f and f.p or r.minPrice, r.minPrice), n = (f and f.n or 0) + (r.totalQuantity or 0), own = r.containsOwnerItem and true or f and f.own or false }
+        end
       end
       step()
-    end, function(r) return want[ns.AHKeyText(r.itemKey)] end)
+    end, function(r) return asked(r.itemKey) end)
   end
   step()
 end
@@ -759,8 +816,8 @@ function ns:AHOffers(key, commodity)
   return out
 end
 -- Demande les offres d'un objet (cette variante-là, pour « … du singe »)
-function ns:AHAskOffers(key, commodity)
-  ns.AHAsk("offers", function() C_AuctionHouse.SendSearchQuery(key, commodity and ns.AHSorts("Price", "Name") or ns.AHSorts("Buyout", "Bid"), true) end)
+function ns:AHAskOffers(key, commodity, kind)
+  ns.AHAsk(kind or "offers", function() C_AuctionHouse.SendSearchQuery(key, commodity and ns.AHSorts("Price", "Name") or ns.AHSorts("Buyout", "Bid"), true) end)
 end
 -- Ce que le jeu sait d'un objet de l'HV : nom (avec « … du singe »), icône, qualité, vendu à l'unité ou non ; nil : pas
 -- encore chargé (l'événement ITEM_KEY_ITEM_INFO_RECEIVED suit)
@@ -776,7 +833,52 @@ end
 ---------------------------------------------------------------------------
 local seen = CreateFrame("Frame")
 local READ_EVENTS = { "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE",
-  "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED", "AUCTION_HOUSE_AUCTION_CREATED" }
+  "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED", "AUCTION_HOUSE_AUCTION_CREATED",
+  "AUCTION_HOUSE_PURCHASE_COMPLETED", "COMMODITY_PRICE_UPDATED", "COMMODITY_PURCHASE_SUCCEEDED" }
+-- Tes achats (demande du 11/12/2026) : notés quand le jeu les confirme, qu'ils partent de notre panneau ou de la fenêtre du
+-- jeu. Le même objet acheté plusieurs fois dans la journée tient sur une ligne.
+-- AHData().buys = { { t, id, lvl, suf, link, n, p = total payé, by = vendeur, w = personnage }, … }, le plus récent d'abord
+local BUY_MAX = 300
+local bids, quote = {}, nil -- demandes parties : enchère → ce qu'on achète ; objet vendu à l'unité
+local function noteBuy(b)
+  local d = ns:AHData()
+  local l = d.buys or {}
+  d.buys = l
+  b.t, b.w = time(), ns.charKey
+  for i, o in ipairs(l) do
+    if date("%Y%m%d", o.t) ~= date("%Y%m%d", b.t) then break end
+    if o.id == b.id and (o.suf or 0) == (b.suf or 0) and (o.lvl or 0) == (b.lvl or 0) and o.w == b.w then
+      table.remove(l, i)
+      o.n, o.p, o.t = o.n + b.n, o.p + b.p, b.t
+      if o.by ~= b.by then o.by = nil end
+      b = o
+      break
+    end
+  end
+  table.insert(l, 1, b)
+  while #l > BUY_MAX do table.remove(l) end
+  if ns._AHSeen then ns._AHSeen("buys") end
+end
+function ns:AHBuys() return self:AHData().buys or {} end
+function ns:AHDropBuy(b) for i, o in ipairs(self:AHBuys()) do if o == b then table.remove(self:AHBuys(), i) return end end end
+-- Enchère que l'on s'apprête à acheter depuis notre panneau : son vendeur est connu
+function ns.AHNoteBid(id, p, key, link, by) bids[id] = { id = key.itemID, lvl = key.itemLevel, suf = key.itemSuffix, link = link, n = 1, p = p, by = by } end
+local hookedBuys = false
+local function hookBuys()
+  if hookedBuys or not (hooksecurefunc and C_AuctionHouse and C_AuctionHouse.PlaceBid and C_AuctionHouse.StartCommoditiesPurchase) then return end
+  hookedBuys = true
+  hooksecurefunc(C_AuctionHouse, "PlaceBid", function(id, p)
+    if not (ns.isNum(id) and ns.isNum(p)) or bids[id] then return end
+    local ok, i = pcall(C_AuctionHouse.GetAuctionInfoByID or function() end, id)
+    -- (une simple enchère, sous le prix d'achat immédiat, n'est pas un achat)
+    if ok and type(i) == "table" and type(i.itemKey) == "table" and ns.isNum(i.buyoutAmount) and p >= i.buyoutAmount then
+      ns.AHNoteBid(id, p, i.itemKey, i.itemLink)
+    end
+  end)
+  hooksecurefunc(C_AuctionHouse, "StartCommoditiesPurchase", function(id, n)
+    quote = ns.isNum(id) and ns.isNum(n) and { id = id, n = n } or nil
+  end)
+end
 local posted -- mise en vente qui vient de partir (ns:AHPost) : notée quand le jeu la confirme
 local function noteRows(rows)
   local low = {}
@@ -790,12 +892,14 @@ local function noteRows(rows)
   for _, x in pairs(low) do notePrice(x[1], x[2], x[3]) end
 end
 seen:RegisterEvent("AUCTION_HOUSE_SHOW"); seen:RegisterEvent("AUCTION_HOUSE_CLOSED")
-seen:SetScript("OnEvent", function(self, event, arg)
+seen:SetScript("OnEvent", function(self, event, arg, arg2)
   if event == "AUCTION_HOUSE_SHOW" then
+    hookBuys()
     for _, e in ipairs(READ_EVENTS) do pcall(self.RegisterEvent, self, e) end
   elseif event == "AUCTION_HOUSE_CLOSED" then
     for _, e in ipairs(READ_EVENTS) do pcall(self.UnregisterEvent, self, e) end
     wipe(asks); job = false; askFrame:Hide()
+    wipe(bids); quote = nil
     if dirty then
       dirty = false
       if ns.InvalidateCaches then pcall(ns.InvalidateCaches, ns, "bags") end
@@ -816,6 +920,14 @@ seen:SetScript("OnEvent", function(self, event, arg)
       end
     end
     if ns._AHSeen then ns._AHSeen("offers", type(arg) == "table" and arg.itemID) end
+  elseif event == "AUCTION_HOUSE_PURCHASE_COMPLETED" then
+    local b = ns.isNum(arg) and bids[arg]
+    if b then bids[arg] = nil; noteBuy(b) end
+  elseif event == "COMMODITY_PRICE_UPDATED" then
+    if quote then quote.p = ns.isNum(arg2) and arg2 or nil end
+  elseif event == "COMMODITY_PURCHASE_SUCCEEDED" then
+    if quote and quote.p then noteBuy(quote) end
+    quote = nil
   elseif event == "AUCTION_HOUSE_BROWSE_FAILURE" then
     if job and job.sent then job.finish() end
   elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then
@@ -894,7 +1006,26 @@ function ns:AHDeposit(x, qty, duration)
   local AH = C_AuctionHouse
   local ok, v
   if x.commodity then ok, v = pcall(AH.CalculateCommodityDeposit, x.id, duration, qty) else ok, v = pcall(AH.CalculateItemDeposit, x.loc, duration, qty) end
-  return ok and ns.isNum(v) and v or 0
+  v = ok and ns.isNum(v) and v or 0
+  -- Part du prix marchand demandée par le jeu : notée ici, elle sert aux objets que tu n'as pas encore (bénéfices)
+  if v > 100 and ns.isNum(x.sell) and x.sell > 0 and ns.isNum(qty) and qty > 0 then
+    ns.db.ahDepRate = ns.db.ahDepRate or {}
+    ns.db.ahDepRate[duration] = v / (x.sell * qty)
+  end
+  return v
+end
+-- Dépôt d'un objet que tu n'as pas encore, à l'unité, pour la durée que tu choisis d'habitude. Sans dépôt déjà vu : 15,
+-- 30 ou 60 % du prix marchand pour 12, 24 ou 48 h, une pièce d'argent au moins par mise en vente (warcraft.wiki.gg,
+-- « Auction House »). Le jeu le rend à la vente (courrier : prix + dépôt - commission, Blizzard_MailFrame) et le garde
+-- sinon.
+local DEPOSIT = { 0.15, 0.30, 0.60 }
+function ns:AHDepositFor(id)
+  local dur = self.db.ahDuration or 3
+  local rate = self.db.ahDepRate and self.db.ahDepRate[dur] or DEPOSIT[dur] or DEPOSIT[3]
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local ok, _, _, _, _, _, _, _, stack = pcall(GetInfo, id)
+  stack = ok and ns.isNum(stack) and math.max(1, math.min(20, stack)) or 1
+  return math.max((self:VendorSellPrice(id) or 0) * rate, 100 / stack)
 end
 -- Mise en vente, depuis ton clic seulement. Vrai : partie ; « confirm » : le jeu demande un second clic (confirm = true)
 function ns:AHPost(x, qty, duration, price, confirm)

@@ -67,8 +67,8 @@ local me, d = ns.GuildMe(), ns:GuildDB()
 -- 1) Recharges : « pret » annonce une fois, meme si une relecture passe avant la verification de la minute
 ---------------------------------------------------------------------------
 do
-  local said, real = 0, ns.Print
-  ns.Print = function(m) if tostring(m):find("prêt", 1, true) then said = said + 1 end end
+  local said, real = 0, ns.Notice
+  ns.Notice = function(m) if tostring(m):find("prêt", 1, true) then said = said + 1 end end
   IsPlayerSpell = function(id) return id == 17187 end
   IsSpellKnown = function() return false end
   local realCount = C_Item.GetItemCount
@@ -108,7 +108,7 @@ do
   ns.db.cds[ns.charKey] = nil; start = NOW; ns:ReadCooldowns()
   check("sort connu d'apres le grimoire du client", ns.db.cds[ns.charKey].tr and ns.db.cds[ns.charKey].tr.id == 17187)
   C_SpellBook = nil
-  ns.Print, C_Item.GetItemCount = real, realCount
+  ns.Notice, C_Item.GetItemCount = real, realCount
   -- Membres sans recharge : rien a comparer
   local asked, realMine = {}, ns.IsMyCharName
   ns.IsMyCharName = function(self, n, ...) asked[n] = true; return realMine(self, n, ...) end

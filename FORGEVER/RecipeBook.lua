@@ -713,13 +713,13 @@ function ns:SendCraftList(channel, target)
   local lock = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
   if lock then
     local ok, v = pcall(lock)
-    if ok and v == true then ns.Print("Le jeu bloque les messages pour le moment : réessaie après le combat.") return false end
+    if ok and v == true then ns.Notice("Le jeu bloque les messages pour le moment : réessaie après le combat.") return false end
   end
   local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
   local msgs = self:CraftListMessages()
   if not send or #msgs == 0 then return false end
   if #msgs > 8 then
-    ns.Print("Liste trop longue pour la discussion : utilise « Copier ».")
+    ns.Notice("Liste trop longue pour la discussion : utilise « Copier ».")
     return false
   end
   for _, m in ipairs(msgs) do pcall(send, m, channel, nil, target) end

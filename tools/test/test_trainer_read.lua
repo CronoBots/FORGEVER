@@ -12,9 +12,9 @@ local realPrint = ns.Print
 ns.Print = function(m) printed = m end
 ns:ReadProfessionTrainer()
 ns.Print = realPrint
-print(printed, ns.db.trainerDiag.step)
+print(ns.db.trainerDiag.step)
 assert(ns.db.trainerOffers[3007], "visite d'Una enregistrée sans infobulle")
-assert(printed and printed:find("Una"), "message de lecture du maître")
+assert(printed == nil, "lecture du maître : rien dans la discussion")
 IsPlayerSpell = function(id) return id == 10660 end
 local plan = ns:ProfessionPlan({ name = "Travail du cuir", rank = 300, max = 300, skillLine = 165 }, 25)
 for _, r in ipairs(plan.now) do

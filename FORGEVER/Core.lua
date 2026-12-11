@@ -211,10 +211,63 @@ function ns.CapFirst(s)
   return s
 end
 
+-- Deux façons de parler au joueur (demande du 11/12/2026 : l'addon ne remplit pas la discussion) :
+--  · ns.Print  : dans la discussion, seulement pour répondre à une commande tapée (/wfo …) ;
+--  · ns.Notice : un mot à l'écran, quelques secondes en haut au centre, pour tout le reste.
 function ns.Print(msg, ...)
   -- Appel en méthode (ns:Print(texte)) : le texte est le deuxième argument
   if msg == ns then msg = ... end
   DEFAULT_CHAT_FRAME:AddMessage("|cff33ccff[FORGEVER]|r " .. ns.Tr(tostring(msg)))
+end
+
+local NOTE_W, NOTE_MAX, NOTE_Y = 560, 3, -118 -- largeur d'un mot, combien à la fois, hauteur du plus récent
+local notes, noteDriver = {}, nil             -- affichés, du plus récent au plus ancien
+local notePool = {}
+local function noteStep()
+  local now, y = GetTime(), NOTE_Y
+  for i = #notes, 1, -1 do
+    local f = notes[i]
+    if now >= f.till then f:Hide(); notePool[#notePool + 1] = table.remove(notes, i) end
+  end
+  for _, f in ipairs(notes) do
+    f:SetAlpha(math.max(0, math.min(1, (now - f.born) / 0.2, (f.till - now) / 0.6)))
+    f:ClearAllPoints(); f:SetPoint("BOTTOM", UIParent, "TOP", 0, y - f.h)
+    y = y + f.h + 4 -- (les plus anciens montent)
+  end
+  if #notes == 0 and noteDriver then noteDriver:Hide() end
+end
+local function newNote()
+  local f = table.remove(notePool)
+  if f then return f end
+  f = CreateFrame("Frame", nil, UIParent)
+  f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(false)
+  f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  f.text:SetPoint("CENTER"); f.text:SetWidth(NOTE_W); f.text:SetJustifyH("CENTER")
+  local T = ns.Theme
+  if T and T.box then f.box = T.box(f, "BACKGROUND", 8); T.font(f.text, "medium", 13) end
+  return f
+end
+function ns.Notice(msg, ...)
+  if msg == ns then msg = ... end
+  local text = ns.Tr(tostring(msg))
+  local now, f = GetTime(), nil
+  -- Le même mot encore affiché : il reste plus longtemps, il ne s'écrit pas deux fois
+  for i, o in ipairs(notes) do if o.said == text then f = table.remove(notes, i) break end end
+  if not f then
+    f = newNote()
+    f.said, f.born = text, now
+    f.text:SetText(text)
+    local w, h = f.text:GetStringWidth(), f.text:GetStringHeight()
+    f.h = math.max(26, (ns.isNum(h) and h or 14) + 12)
+    f:SetSize(math.min(NOTE_W, ns.isNum(w) and w or NOTE_W) + 28, f.h)
+    if f.box then local s = ns.Theme.skin(); f.box:SetColors(s.bg, s.border, 0.92) end
+  end
+  f.till = now + math.max(4, math.min(10, 2.5 + #text * 0.04))
+  table.insert(notes, 1, f)
+  while #notes > NOTE_MAX do local o = table.remove(notes); o:Hide(); notePool[#notePool + 1] = o end
+  f:Show()
+  if not noteDriver then noteDriver = CreateFrame("Frame"); noteDriver:SetScript("OnUpdate", noteStep) end
+  noteDriver:Show(); noteStep()
 end
 
 -- Version de l'addon (fichier .toc), « ? » si le jeu ne la donne pas
@@ -481,7 +534,7 @@ ns.DEFAULT_OPTS = {
   ahTab = true,          -- onglet « FORGEVER » dans la fenêtre de l'hôtel des ventes du jeu (AHTab.lua)
   guildBankShare = true, -- envoyer à la guilde le contenu de la banque de guilde quand tu l'ouvres (GuildBank.lua)
   recordShare = true,    -- envoyer ta fiche à la guilde (équipement, métiers, talents…) ; coupé : elle est retirée chez les autres
-  specMessages = true,   -- messages « Spé détectée… » dans la discussion (à la connexion, changement d'arbre)
+  specMessages = true,   -- mots « Spé détectée… » à l'écran (à la connexion, changement d'arbre)
   updateNotes = true,    -- fenêtre des nouveautés à la première connexion après une mise à jour (WhatsNew.lua)
   fadeMoving = true,     -- fenêtre de l'addon transparente quand ton personnage se déplace (Hub.lua)
   tooltipRank = true,    -- infobulle : rang de l'objet parmi les objets du jeu pour son emplacement
@@ -751,12 +804,12 @@ function ns:SpecChoices()
   return list, st
 end
 
--- Choix dans le menu : « AUTO » ou une spé ; message dans la discussion, fenêtre redessinée
+-- Choix dans le menu : « AUTO » ou une spé ; un mot à l'écran, fenêtre redessinée
 function ns:PickSpec(key)
   if key == "AUTO" then self:SetOverride(nil) else self:SetOverride(key) end
   local st = self:SpecState()
-  if ns.Print then
-    ns.Print(st.auto and ("Spé détectée automatiquement : " .. st.name .. ".") or ("Spé choisie : " .. st.name .. ". « Automatique » la fait de nouveau suivre tes talents."))
+  if ns.Notice then
+    ns.Notice(st.auto and ("Spé détectée automatiquement : " .. st.name .. ".") or ("Spé choisie : " .. st.name .. ". « Automatique » la fait de nouveau suivre tes talents."))
   end
   if self.RefreshHub then pcall(self.RefreshHub, self) end
 end
@@ -778,8 +831,8 @@ function ns:SpecVariantHint()
   local mark = st.key
   if self.db.specHint[self:TalentGroupKey()] == mark then return end
   self.db.specHint[self:TalentGroupKey()] = mark
-  if ns.Print and not (ns.opts and ns.opts.specMessages == false) then
-    ns.Print("Spé détectée d'après tes talents : « " .. st.short .. " ». Tu joues cet arbre autrement ? Choisis " .. table.concat(others, " ou ")
+  if ns.Notice and not (ns.opts and ns.opts.specMessages == false) then
+    ns.Notice("Spé détectée d'après tes talents : « " .. st.short .. " ». Tu joues cet arbre autrement ? Choisis " .. table.concat(others, " ou ")
       .. " : clic sur ta spé en haut de la fenêtre (/wfo).")
   end
 end
@@ -836,7 +889,7 @@ function ns:GetProfileKey()
       self.db.override[gk] = nil
       if self.db.overrideTree then self.db.overrideTree[gk] = nil end
       local p = ns.PROFILES[k]
-      if ns.Print and not (ns.opts and ns.opts.specMessages == false) then ns.Print("Tes talents ont changé d'arbre : spé détectée « " .. (p and p.name or k) .. " » (le choix manuel est retiré).") end
+      if ns.Notice and not (ns.opts and ns.opts.specMessages == false) then ns.Notice("Tes talents ont changé d'arbre : spé détectée « " .. (p and p.name or k) .. " » (le choix manuel est retiré).") end
     else
       return ov
     end

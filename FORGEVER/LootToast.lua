@@ -69,9 +69,9 @@ end
 ns._LootParse = parse -- pour les tests
 
 -- Valeur affichée : prix de revente au marchand ; si l'hôtel des ventes en donne nettement plus, ce prix-là (« HV »)
-local function priceText(id, count)
+local function priceText(id, count, link)
   local sell = ns.VendorSellPrice and ns:VendorSellPrice(id)
-  local ah = ns.AHPrice and ns:AHPrice(id)
+  local ah = ns.AHValue and ns:AHValue(id, link)
   if ns.isNum(ah) and ah > 0 and (not sell or ah * 0.95 > sell * 1.2) then
     return ns.MoneyShort(ah * count) .. "  " .. GREY .. "HV|r"
   end
@@ -183,7 +183,7 @@ function ns:ShowLootToast(id, link, count)
   local shown = ns.Tr and ns.Tr(link) or link
   local name = shown:match("|h%[(.-)%]|h") or shown:match("|h(.-)|h") or "?"
   local color = link:match("^(|c%x%x%x%x%x%x%x%x)") or "|c" .. (HEX[q or 1] or HEX[1])
-  local price = priceText(id, count)
+  local price = priceText(id, count, link)
   local t = push(itemIcon(id) or "Interface\\Icons\\INV_Misc_QuestionMark",
     color .. "+" .. name .. "|r" .. (count > 1 and (" |cffffffffx" .. count .. "|r") or ""), price)
   -- Objet pas encore connu du jeu (prix inconnu) : nouvel essai un peu plus tard
@@ -191,7 +191,7 @@ function ns:ShowLootToast(id, link, count)
     local mine = serial
     C_Timer.After(0.6, function()
       -- (cadre repris entre-temps par un autre objet : son prix n'est pas le nôtre)
-      if t.serial == mine and t:IsShown() then t.price:SetText(priceText(id, count) or "") end
+      if t.serial == mine and t:IsShown() then t.price:SetText(priceText(id, count, link) or "") end
     end)
   end
   return t
@@ -258,7 +258,7 @@ local function skill(msg)
 end
 
 function ns:TestLootToasts()
-  if not self:Opt("lootToast") then ns.Print("Active d'abord les objets reçus à l'écran.") return end
+  if not self:Opt("lootToast") then ns.Notice("Active d'abord les objets reçus à l'écran.") return end
   push("Interface\\Icons\\INV_Misc_Bag_10", "|cff1eff00+" .. ns.Tr("Exemple d'objet") .. "|r", ns.MoneyText(1250))
   if self:Confort("lootFeedMoney") then push(COIN, "|cffffffff+|r " .. ns.MoneyText(342)) end
 end

@@ -19,7 +19,7 @@ ns.ConfortDefine("donjons", "Dans l'instance", {
   { key = "dungeonRun", parent = "dungeonWindow", label = "Temps, expérience et or du donjon", desc = "En bas de la fenêtre du donjon, avec ton meilleur temps et l'heure de chaque boss.", def = true, ofa = "runTracker",
     more = { { key = "dungeonRuns", kind = "action", button = "Historique…", run = function() ns:ShowDungeonRuns() end } } },
   { key = "bossAlert", opt = "bossAlert", label = "Alerte avant un boss", desc = "Un bandeau et un son en ciblant un boss qui peut te donner une amélioration." },
-  { key = "rollAdvice", opt = "rollAdvice", label = "Conseil aux jets de butin", desc = "Besoin si c'est une amélioration, sinon cupidité ou passer." },
+  { key = "rollAdvice", opt = "rollAdvice", label = "Conseil aux jets de butin", desc = "Un mot à l'écran quand l'objet à jouer est une amélioration pour toi." },
 })
 
 local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
@@ -128,7 +128,7 @@ local function newCard()
   c:SetScript("OnClick", function(self, btn)
     if btn == "RightButton" then
       pausedUntil = now() + 900
-      ns.Print("Techniques de familier : plus d'alerte pendant 15 minutes.")
+      ns.Notice("Techniques de familier : plus d'alerte pendant 15 minutes.")
     end
     self:Hide()
   end)

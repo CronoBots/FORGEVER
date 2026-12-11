@@ -144,6 +144,209 @@ function ns._GuildNavInfo()
   return v
 end
 
+---------------------------------------------------------------------------
+-- Chat de guilde, à droite de l'accueil : les messages, et une ligne pour écrire. Un message arrivé ne redessine que ce
+-- panneau, jamais la page.
+---------------------------------------------------------------------------
+local showChat
+do
+local LINE_GAP, NAME_GAP, GROUP = 3, 9, 300 -- entre deux lignes, avant un nouveau nom ; même auteur en 5 min : un seul nom
+local P, rows, atEnd = nil, {}, true
+local chan = "g"
+local function num(v, d) return ns.isNum(v) and v or d end
+local function dayText(t)
+  local d = date("%d/%m/%Y", t)
+  return d == date("%d/%m/%Y") and "Aujourd'hui" or d == date("%d/%m/%Y", time() - 86400) and "Hier" or dayName(t) .. " " .. date("%d/%m", t)
+end
+-- Ton prénom cité : la ligne ressort
+local function names(text)
+  local first = UnitName("player")
+  if not ns.isStr(first) or #first < 3 then return false end
+  local t, n = " " .. ns.Fold(text) .. " ", ns.Fold(first)
+  return t:find("[^%w]" .. n:gsub("%p", "%%%0") .. "[^%w]") ~= nil
+end
+local function newLine(i)
+  local r = CreateFrame("Frame", nil, P.child)
+  r.hit = r:CreateTexture(nil, "BACKGROUND"); r.hit:SetTexture(WHITE); r.hit:SetPoint("TOPLEFT", -8, 1); r.hit:SetPoint("BOTTOMRIGHT", 0, -1)
+  r.day = text(r, "GameFontHighlightSmall", 11); r.day:SetPoint("TOP"); r.day:SetJustifyH("CENTER")
+  r.name = text(r, "GameFontNormal", 12, "bold"); r.name:SetJustifyH("LEFT")
+  r.time = text(r, "GameFontHighlightSmall", 10); r.time:SetPoint("LEFT", r.name, "RIGHT", 8, 0)
+  r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); setFont(r.text, "regular", 12); r.text:SetJustifyH("LEFT"); r.text:SetWordWrap(true)
+  if r.text.SetNonSpaceWrap then r.text:SetNonSpaceWrap(true) end
+  if r.text.SetSpacing then r.text:SetSpacing(2) end
+  r.who = CreateFrame("Button", nil, r); r.who:SetPoint("TOPLEFT", r.name); r.who:SetPoint("BOTTOMRIGHT", r.name)
+  r.who:SetScript("OnClick", function() if r.m and ns:GuildRoster()[r.m.who] then openSheet(r.m.who) end end)
+  r.who:SetScript("OnEnter", function(self)
+    if not (r.m and ns:GuildRoster()[r.m.who]) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT"); ns.TrAdd(GameTooltip, "Clic : sa fiche", 1, 1, 1); GameTooltip:Show()
+  end)
+  r.who:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- Objets, recettes, quêtes… cités : infobulle au survol, clic comme dans la discussion du jeu
+  if r.SetHyperlinksEnabled then pcall(r.SetHyperlinksEnabled, r, true) end
+  pcall(r.SetScript, r, "OnHyperlinkEnter", function(self, link)
+    if not (ns.isStr(link) and (link:find("^item") or link:find("^spell") or link:find("^enchant") or link:find("^quest"))) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_CURSOR"); pcall(GameTooltip.SetHyperlink, GameTooltip, link); GameTooltip:Show()
+  end)
+  pcall(r.SetScript, r, "OnHyperlinkLeave", function() GameTooltip:Hide() end)
+  pcall(r.SetScript, r, "OnHyperlinkClick", function(_, link, full, button) if SetItemRef then pcall(SetItemRef, link, full, button) end end)
+  rows[i] = r
+  return r
+end
+local function bar()
+  local over = math.max(0, num(P.child:GetHeight(), 0) - num(P.scroll:GetHeight(), 0))
+  local h = num(P.scroll:GetHeight(), 0)
+  P.thumb:SetShown(over > 1)
+  if over > 1 then
+    local th = math.max(24, h * h / (h + over))
+    P.thumb:SetHeight(th); P.thumb:ClearAllPoints()
+    P.thumb:SetPoint("TOPRIGHT", P.scroll, "TOPRIGHT", 8, -(h - th) * math.min(1, P.off / over))
+  end
+  if atEnd then P.more:Hide() end
+  return over
+end
+local function goTo(off)
+  local over = math.max(0, num(P.child:GetHeight(), 0) - num(P.scroll:GetHeight(), 0))
+  P.off = math.max(0, math.min(over, off))
+  atEnd = P.off >= over - 4
+  P.scroll:SetVerticalScroll(P.off)
+  if atEnd then ns:GuildChatRead(chan) end
+  bar()
+end
+local function fill()
+  local s, a = skin(), accent()
+  local list = ns:GuildChatLines(chan)
+  local w = num(P.scroll:GetWidth(), 440)
+  if w < 100 then w = 440 end
+  P.child:SetWidth(w)
+  local y, prev = 4, nil
+  for i, m in ipairs(list) do
+    local r = rows[i] or newLine(i)
+    r.m = m
+    local newDay = not prev or date("%Y%m%d", prev.t) ~= date("%Y%m%d", m.t)
+    local head = newDay or prev.who ~= m.who or m.t - prev.t > GROUP
+    local top = 0
+    r.day:SetShown(newDay)
+    if newDay then r.day:SetText(dayText(m.t)); r.day:SetTextColor(rgb(s.muted)); top = 22 end
+    r.name:SetShown(head); r.time:SetShown(head); r.who:SetShown(head)
+    if head then
+      r.name:ClearAllPoints(); r.name:SetPoint("TOPLEFT", 0, -top)
+      r.name:SetText(ns.ShortName(m.who)); r.name:SetTextColor(rgb(classColor(m.class)))
+      r.time:SetText(date("%H:%M", m.t)); r.time:SetTextColor(rgb(s.muted))
+      top = top + 17
+    end
+    r.text:ClearAllPoints(); r.text:SetPoint("TOPLEFT", 0, -top); r.text:SetWidth(w - 4)
+    local shown = m.text
+    local f = C_ChatInfo and C_ChatInfo.ReplaceIconAndGroupExpressions
+    if f then local ok, v = pcall(f, shown, false, true); if ok and ns.isStr(v) then shown = v end end
+    r.text:SetText(shown); r.text:SetTextColor(rgb(s.text))
+    local h = top + num(r.text:GetStringHeight(), 14)
+    local cited = names(m.text)
+    r.hit:SetShown(cited)
+    if cited then r.hit:SetVertexColor(a[1], a[2], a[3], 0.1) end
+    r:SetSize(w, h); r:ClearAllPoints(); r:SetPoint("TOPLEFT", P.child, "TOPLEFT", 0, -(y + ((head and i > 1) and NAME_GAP or 0)))
+    y = y + ((head and i > 1) and NAME_GAP or 0) + h + LINE_GAP
+    r:Show()
+    prev = m
+  end
+  for i = #list + 1, #rows do rows[i]:Hide() end
+  P.child:SetHeight(math.max(10, y + 4))
+  P.empty:SetShown(#list == 0)
+  goTo(atEnd and 1e9 or P.off)
+end
+local function look()
+  local s = skin()
+  fillRow(P.head, { header = chan == "o" and "Chat des officiers" or "Chat de guilde" })
+  local off = ns:GuildChatOfficer()
+  if chan == "o" and not off then chan = "g" end
+  for _, b in ipairs(P.tabs) do
+    local n = ns:GuildChatUnread(b.ch)
+    b:SetShown(off); b:SetLabel(b.name .. ((b.ch ~= chan and n > 0) and (" (" .. n .. ")") or "")); b:SetActive(b.ch == chan)
+  end
+  P.empty:SetTextColor(rgb(s.muted))
+  P.edit.box:SetColors(s.panel, s.border); P.edit:SetTextColor(rgb(s.text)); P.edit.hint:SetTextColor(rgb(s.muted))
+  P.edit.hint:SetText(chan == "o" and "Écrire aux officiers…" or "Écrire à la guilde…")
+  P.edit.hint:SetShown(P.edit:GetText() == "")
+  local a = accent()
+  P.thumb:SetVertexColor(a[1], a[2], a[3], 0.55)
+  P.more:Restyle()
+end
+local function build()
+  P = CreateFrame("Frame", nil, hub.body)
+  P.off, P.tabs = 0, {}
+  P.head = makeRow(P); P.head:SetHeight(HEAD_ROW_H - 2); P.head:SetPoint("TOPLEFT"); P.head:SetPoint("TOPRIGHT")
+  local x = -6
+  for _, t in ipairs({ { "o", "Officiers", 92 }, { "g", "Guilde", 80 } }) do
+    local b = makeButton(P, t[2], t[3], 22, function() chan, atEnd = t[1], true; ns:GuildChatLoad(chan); ns:GuildChatRead(chan); look(); fill() end, "seg")
+    b.ch, b.name = t[1], t[2]
+    b:SetPoint("TOPRIGHT", x, -4); x = x - t[3] - 4
+    if b.SetFrameLevel and P.head.GetFrameLevel then b:SetFrameLevel((num(P.head:GetFrameLevel(), 1)) + 3) end
+    P.tabs[#P.tabs + 1] = b
+  end
+  P.edit = CreateFrame("EditBox", nil, P)
+  P.edit:SetHeight(30); P.edit:SetPoint("BOTTOMLEFT", 0, 0); P.edit:SetPoint("BOTTOMRIGHT", -4, 0)
+  P.edit:SetAutoFocus(false); P.edit:SetMaxLetters(255); setFont(P.edit, "regular", 12); P.edit:SetTextInsets(10, 10, 0, 0); P.edit:SetJustifyH("LEFT")
+  P.edit.box = box(P.edit, "BACKGROUND", 7)
+  P.edit.hint = text(P.edit, "GameFontHighlight", 12); P.edit.hint:SetPoint("LEFT", 10, 0); P.edit.hint:SetJustifyH("LEFT")
+  P.edit:SetScript("OnTextChanged", function(self) self.hint:SetShown(self:GetText() == "") end)
+  P.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  -- Entrée : envoie et rend le clavier au jeu, comme la discussion du jeu ; texte gardé si le message n'est pas parti
+  P.edit:SetScript("OnEnterPressed", function(self)
+    local ok, why = ns:GuildChatSend(chan, self:GetText())
+    if ok then self:SetText(""); atEnd = true end
+    if why then ns.Notice(why) end
+    self:ClearFocus()
+  end)
+  -- Maj + clic sur un objet pendant que tu écris ici : son lien arrive dans cette ligne
+  local last, at
+  local function insert(link)
+    if not (ns.isStr(link) and P.edit:IsVisible() and P.edit:HasFocus()) then return end
+    if link == last and at == GetTime() then return end
+    last, at = link, GetTime()
+    P.edit:Insert(link)
+  end
+  if hooksecurefunc then
+    if type(ChatFrameUtil) == "table" and ChatFrameUtil.InsertLink then hooksecurefunc(ChatFrameUtil, "InsertLink", insert) end
+    if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", insert) end
+  end
+  P.scroll = CreateFrame("ScrollFrame", nil, P)
+  P.scroll:SetPoint("TOPLEFT", 4, -HEAD_ROW_H - 2); P.scroll:SetPoint("BOTTOMRIGHT", -14, 38)
+  if P.scroll.SetClipsChildren then P.scroll:SetClipsChildren(true) end
+  P.child = CreateFrame("Frame", nil, P.scroll); P.child:SetSize(440, 10); P.scroll:SetScrollChild(P.child)
+  P.scroll:EnableMouseWheel(true)
+  P.scroll:SetScript("OnMouseWheel", function(_, d) goTo(P.off - d * 48) end)
+  P.thumb = P:CreateTexture(nil, "ARTWORK"); P.thumb:SetTexture(WHITE); P.thumb:SetWidth(4); P.thumb:Hide()
+  P.empty = text(P, "GameFontHighlight", 12); P.empty:SetPoint("TOPLEFT", P.scroll, "TOPLEFT", 4, -8); P.empty:SetPoint("RIGHT", P.scroll, "RIGHT", -4, 0)
+  P.empty:SetJustifyH("LEFT"); P.empty:SetText("Aucun message pour l'instant. Écris le premier !")
+  P.more = makeButton(P, "Nouveaux messages", 150, 24, function() atEnd = true; goTo(1e9) end)
+  P.more:SetPoint("BOTTOM", P.scroll, "BOTTOM", 0, 6); P.more:Hide()
+  hub.craftViews.gchat = P -- (gardé affiché quand la page se redessine : la ligne en train d'être écrite garde le clavier)
+end
+local due = false
+function ns._GuildChatNew(ch)
+  if not P or not P:IsVisible() or due then return end
+  due = true
+  C_Timer.After(0.05, function()
+    due = false
+    if not P:IsVisible() then return end
+    local before = atEnd
+    look(); fill()
+    if ch == chan and not before then P.more:Show() end
+  end)
+end
+function showChat(top)
+  if not P then build() end
+  if not P:IsShown() then atEnd = true end
+  P:ClearAllPoints(); P:SetPoint("TOPLEFT", hub.scroll, "TOPRIGHT", 26, 0); P:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", 0, 0)
+  hub.kept = P
+  P:Show()
+  ns._Well(P, -10, 6, 0, -5)
+  ns:GuildChatLoad(chan)
+  look(); fill()
+  -- (hauteurs des textes sûres une fois la police posée)
+  C_Timer.After(0.2, function() if P:IsVisible() then fill() end end)
+end
+end
+
 GUILD_TABS.overview = function()
   local roster = ns:GuildRoster()
   local members = ns:GuildMembers()
@@ -168,7 +371,8 @@ GUILD_TABS.overview = function()
   -- (sans couleurs, liens ni images : du texte simple, sur une ligne)
   for _, p in ipairs({ "|c%x%x%x%x%x%x%x%x", "|cn[^:]*:", "|r", "|H.-|h", "|h", "|T.-|t", "|A.-|a", "|" }) do motd = motd:gsub(p, "") end
   motd = motd:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
-  hub.pageSub:SetText(motd ~= "" and ("|cffffd100Message du jour|r   " .. motd) or "")
+  -- (écrit par la guilde : jamais traduit)
+  ns.SetShownText(hub.pageSub, motd ~= "" and ("|cffffd100" .. ns.Tr("Message du jour") .. "|r   " .. motd) or "")
   local top = motd ~= "" and -48 or -4
   -- Un membre = une personne : son principal et ses rerolls (connus par les fiches de l'addon) comptent une fois,
   -- comme sur la page Membres ; un personnage sans l'addon compte pour un membre
@@ -196,7 +400,10 @@ GUILD_TABS.overview = function()
     { tostring(n60), "Membres au niveau " .. maxLvl, "Interface\\Icons\\Achievement_Level_60", pct(n60) },
     { tostring(nAddon), nAddon > 1 and "Membres avec l'addon" or "Membre avec l'addon", "Interface\\Icons\\INV_Misc_Book_09", pct(nAddon) },
   }, top)
+  -- À gauche, la liste ; à droite, le chat de guilde
   placeList(top - 94)
+  hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -math.floor(BODY_W * 0.46), 0)
+  showChat()
   -- Prochaine sortie
   local d = ns:GuildDB()
   local nextEv = nextEvent()
@@ -237,25 +444,24 @@ GUILD_TABS.overview = function()
   -- Composition
   local classTotal = 0
   for _, n in pairs(byClass) do classTotal = classTotal + n end
-  -- À droite : la composition, les niveaux et les rangs
-  list[#list + 1] = { col = 2, header = hub.gAllLevels and "Composition · tous niveaux" or ("Composition · niveau " .. maxLvl), count = classTotal }
+  list[#list + 1] = { header = hub.gAllLevels and "Composition · tous niveaux" or ("Composition · niveau " .. maxLvl), count = classTotal }
   local order, known = {}, {}
   for _, c in ipairs(CLASS_ORDER) do known[c] = true; if byClass[c] then order[#order + 1] = c end end
   for c in pairs(byClass) do if not known[c] then order[#order + 1] = c end end
   for _, c in ipairs(order) do
     local n = byClass[c]
     local share = n / math.max(1, classTotal) * 100
-    list[#list + 1] = { col = 2, key = "ov:class:" .. c, title = className(c), titleColor = classColor(c), icon = classIcon(c), quality = 1,
+    list[#list + 1] = { key = "ov:class:" .. c, title = className(c), titleColor = classColor(c), icon = classIcon(c), quality = 1,
       sub = n .. " personnage" .. (n > 1 and "s" or ""), right = tostring(n), right2 = string.format("%.0f %%", share),
       pct = share, barColor = classColor(c),
       onClick = function() showMembers({ class = c }) end, tip = "Clic : voir ces membres" }
   end
   -- Niveaux
-  list[#list + 1] = { col = 2, header = "Niveaux", count = total }
+  list[#list + 1] = { header = "Niveaux", count = total }
   for i, b in ipairs(LEVEL_BANDS) do
     local n = byBand[i] or 0
     if n > 0 then
-      list[#list + 1] = { col = 2, key = "ov:band:" .. i, title = b[3], quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+      list[#list + 1] = { key = "ov:band:" .. i, title = b[3], quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
         right = tostring(n), right2 = string.format("%.0f %%", n / total * 100), pct = n / total * 100,
         onClick = function() showMembers({ band = i }) end, tip = "Clic : voir ces membres" }
     end
@@ -264,10 +470,10 @@ GUILD_TABS.overview = function()
   local ranks = {}
   for ri in pairs(byRank) do ranks[#ranks + 1] = ri end
   table.sort(ranks)
-  list[#list + 1] = { col = 2, header = "Rangs", count = #ranks }
+  list[#list + 1] = { header = "Rangs", count = #ranks }
   for _, ri in ipairs(ranks) do
     local n = byRank[ri]
-    list[#list + 1] = { col = 2, key = "ov:rank:" .. ri, title = rankNames[ri] or ("Rang " .. ri), quality = 1, icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01",
+    list[#list + 1] = { key = "ov:rank:" .. ri, title = rankNames[ri] or ("Rang " .. ri), quality = 1, icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01",
       sub = ri == 0 and "Maître de guilde" or nil, right = tostring(n), right2 = string.format("%.0f %%", n / total * 100),
       pct = n / total * 100, onClick = function() showMembers({ rank = ri, rankName = rankNames[ri] }) end, tip = "Clic : voir ces membres" }
   end

@@ -187,7 +187,10 @@ function ns:ItemCost(id, depth, seen)
 end
 
 -- Coût d'une recette, composant par composant
--- { total, missing, lines = { { id, name, n, cost (ItemCost), sub } }, product = { id, ah }, margin }
+-- { total, missing, lines = { { id, name, n, cost (ItemCost), sub } }, sale (prix de vente retenu), deposit, margin, via }
+-- margin : ce qui te reste par objet, une fois retirés la commission, le dépôt et les composants (dépôt demandé le
+-- 11/12/2026 : compté comme une dépense, par prudence ; le jeu le rend si l'objet se vend). via = « vendor » : le
+-- marchand paie davantage que l'HV. unsure : une seule offre, jamais vue avant.
 function ns:RecipeCost(key)
   local r = db()[key]
   if not r then return nil end
@@ -208,12 +211,47 @@ function ns:RecipeCost(key)
   out.buyUnit = (out.buyTotal or 0) / made
   if type(key) == "number" then
     local p = self:AHPrice(key)
+    local safe = p and self:AHValue(key)
+    local net
     if p then
-      out.sale = p
-      if out.missing == 0 then out.margin = p * (1 - AH_CUT) - out.unit end
+      out.sale, out.unsure, out.deposit = safe or p, not safe, self:AHDepositFor(key)
+      net = out.sale * (1 - AH_CUT) - out.deposit
     end
+    local sell = self:VendorSellPrice(key)
+    if sell and out.missing == 0 and (net and sell >= net or not net and sell > out.unit) then
+      net, out.sale, out.via, out.unsure, out.deposit = sell, sell, "vendor", false, 0
+    end
+    if net and out.missing == 0 then out.margin = net - out.unit end
   end
   return out
+end
+
+-- Fabrications qui rapportent, de la meilleure à la moins bonne (les prix pas sûrs à la fin) : { { kind = "craft", id, g =
+-- bénéfice par objet, p = composants, v = prix de vente, dep, via, unsure, recipe } }. Toutes les recettes connues de tes
+-- personnages ; refait au plus toutes les 20 s, ou après une nouvelle lecture des prix.
+local PROFIT_MIN = 100 -- une pièce d'argent au moins par objet
+local profits = { t = -1e9 }
+function ns:CraftProfits()
+  local now, read = GetTime(), self:AHData().t or 0
+  if profits.list and profits.read == read and now - profits.t < 20 and now >= profits.t then return profits.list end
+  local list, old = {}, profits.by or {}
+  profits = { t = now, read = read, list = list, by = {} }
+  for key, r in pairs(db()) do
+    if type(key) == "number" and known(r) then
+      local ok, c = pcall(self.RecipeCost, self, key)
+      if ok and c and c.margin and c.margin >= PROFIT_MIN then
+        local d = old[key] or { kind = "craft", id = key } -- (même fiche tant qu'elle rapporte : la ligne choisie le reste)
+        d.g, d.p, d.v, d.dep, d.via, d.unsure, d.recipe = math.floor(c.margin), c.unit, c.sale, c.deposit, c.via, c.unsure and true or false, r
+        profits.by[key] = d; list[#list + 1] = d
+      end
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.unsure ~= b.unsure then return b.unsure end
+    if a.g ~= b.g then return a.g > b.g end
+    return a.id < b.id
+  end)
+  return list
 end
 
 -- Sort d'une recette d'après l'objet qu'elle crée (données des recettes de Forever : sort|compétence|objet créé|…)
@@ -288,7 +326,7 @@ function ns:ComponentAdvice(line)
 end
 
 -- Infobulle d'un objet fabriqué : coût de revient (le plus bas : sous-composants fabriqués s'ils reviennent moins
--- cher) et bénéfice ou perte à l'HV (prix à l'HV moins la commission de 5 %, moins ce coût).
+-- cher) et bénéfice ou perte à l'HV (prix à l'HV moins la commission de 5 %, le dépôt et ce coût).
 -- Renvoie une liste de { gauche, droite }.
 function ns:CraftTooltipLines(id)
   if not (self.db and self.db.crafts and known(self.db.crafts[id])) then return nil end
@@ -305,7 +343,7 @@ function ns:CraftTooltipLines(id)
     out[#out + 1] = { "Coût de fabrication", string.format("|cffff8000%d composant%s sans prix|r", n, n > 1 and "s" or "") }
   end
   if rc.margin then
-    if rc.margin >= 0 then out[#out + 1] = { "Bénéfice à l'HV", "|cff40ff40+" .. m(rc.margin) .. "|r" }
+    if rc.margin >= 0 then out[#out + 1] = { rc.via and "Bénéfice au marchand" or "Bénéfice à l'HV", "|cff40ff40+" .. m(rc.margin) .. "|r" }
     else out[#out + 1] = { "Perte à l'HV", "|cffff6060−" .. m(-rc.margin) .. "|r" } end
   end
   return out
@@ -346,7 +384,7 @@ end
 local function done(n)
   busy = false
   qFrame:UnregisterAllEvents(); qFrame:SetScript("OnEvent", nil); qFrame:SetScript("OnUpdate", nil)
-  ns.Print(string.format("Prix des composants : %d objet%s lus à l'hôtel des ventes.", n, n > 1 and "s" or ""))
+  ns.Notice(string.format("Prix des composants : %d objet%s lus à l'hôtel des ventes.", n, n > 1 and "s" or ""))
   -- Prix lus envoyés à la guilde (GuildAH.lua)
   if n > 0 and ns.ShareAHPrices then pcall(ns.ShareAHPrices, ns) end
   if ns.RefreshHub then ns:RefreshHub() end
@@ -354,13 +392,13 @@ end
 
 function ns:ScanReagentPrices()
   if busy then return end
-  if not self:IsAHOpen() then ns.Print("Ouvre l'hôtel des ventes, puis relance « Prix des composants ».") return end
-  if self:IsScanning() then ns.Print("Attends la fin de la lecture en cours.") return end
+  if not self:IsAHOpen() then ns.Notice("Ouvre l'hôtel des ventes, puis relance « Prix des composants ».") return end
+  if self:IsScanning() then ns.Notice("Attends la fin de la lecture en cours.") return end
   local AH = C_AuctionHouse
-  if not (AH and AH.SendSearchQuery and AH.MakeItemKey) then ns.Print("Ce client n'expose pas l'hôtel des ventes aux addons.") return end
+  if not (AH and AH.SendSearchQuery and AH.MakeItemKey) then ns.Notice("Ce client n'expose pas l'hôtel des ventes aux addons.") return end
   wipe(queue)
   for _, id in ipairs(self:ReagentsToPrice()) do queue[#queue + 1] = id end
-  if #queue == 0 then ns.Print("Aucun composant à chiffrer : ouvre d'abord tes métiers une fois.") return end
+  if #queue == 0 then ns.Notice("Aucun composant à chiffrer : ouvre d'abord tes métiers une fois.") return end
   busy = true
   local store_ = reagentData()
   local n, cur, waitUntil = 0, nil, 0
@@ -408,7 +446,7 @@ function ns:ScanReagentPrices()
     cur = nil
     nextItem()
   end)
-  ns.Print(string.format("Prix des composants : %d objets à chercher, environ %d s.", #queue, math.ceil(#queue * 0.8)))
+  ns.Notice(string.format("Prix des composants : %d objets à chercher, environ %d s.", #queue, math.ceil(#queue * 0.8)))
 end
 function ns:IsReagentScanning() return busy end
 

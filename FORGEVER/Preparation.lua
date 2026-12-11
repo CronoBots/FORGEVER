@@ -185,12 +185,12 @@ local function nextStop(open)
       if l.onStep then
         if lastStep ~= -l.step then
           lastStep = -l.step
-          ns.Print("« " .. ns.InstanceName(guide) .. " » : finis d'abord « " .. (l.stepName or l.name) .. " », elle est dans ton journal. Le guide reprendra ensuite tout seul.")
+          ns.Notice("« " .. ns.InstanceName(guide) .. " » : finis d'abord « " .. (l.stepName or l.name) .. " », elle est dans ton journal. Le guide reprendra ensuite tout seul.")
         end
         return
       end
     end
-    ns.Print(#r.lost + #r.inside + #r.later == 0 and ("Toutes les quêtes de « " .. ns.InstanceName(guide) .. " » sont prises. Bon donjon !")
+    ns.Notice(#r.lost + #r.inside + #r.later == 0 and ("Toutes les quêtes de « " .. ns.InstanceName(guide) .. " » sont prises. Bon donjon !")
       or ("« " .. ns.InstanceName(guide) .. " » : plus rien à prendre pour l'instant. Les autres sont sur la page."))
     guide, lastStep = false, nil
     return
@@ -198,7 +198,7 @@ local function nextStop(open)
   if x.step == lastStep and not open then return end
   lastStep = x.step
   ns.GoTo(x.at.map, x.at.x, x.at.y, x.stepName or x.name, open)
-  ns.Print("Quête suivante : « " .. (x.stepName or x.name) .. " »" .. (x.giver and (x.object and " : " or ", chez ") .. x.giver or "") .. " (" .. ns.UiMapName(x.at.map) .. ").")
+  ns.Notice("Quête suivante : « " .. (x.stepName or x.name) .. " »" .. (x.giver and (x.object and " : " or ", chez ") .. x.giver or "") .. " (" .. ns.UiMapName(x.at.map) .. ").")
 end
 function ns:PrepGuide(zid, open) guide, lastStep = zid or false, nil; if guide then nextStop(open) end end
 function ns:PrepGuiding() return guide end

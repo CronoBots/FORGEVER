@@ -35,7 +35,7 @@ function ns.GoTo(map, x, y, label, open)
     end)
   end
   if open then
-    if InCombatLockdown and InCombatLockdown() then ns.Print("En combat, l'addon ne peut pas changer la carte.")
+    if InCombatLockdown and InCombatLockdown() then ns.Notice("En combat, l'addon ne peut pas changer la carte.")
     elseif C_Map and C_Map.OpenWorldMap then pcall(C_Map.OpenWorldMap, map) end
   end
   return done

@@ -42,12 +42,12 @@ local KEY = "WARRIOR_FURY"
 for _, ms in ipairs({ 0, 250, 700 }) do
   LAT = ms / 1000; NOW = NOW + 10
   wear(Z, X); ns:SaveGearSet(KEY); wear(X, Y, Z)
-  CHAT = {}; ns:WearGearSet(KEY); RunTimers()
-  check("main droite vers main gauche, réponse en " .. ms .. " ms", EQUIPPED[16] == Z and EQUIPPED[17] == X and #CHAT == 1, table.concat(CHAT, " / "))
+  SCREEN = {}; ns:WearGearSet(KEY); RunTimers()
+  check("main droite vers main gauche, réponse en " .. ms .. " ms", EQUIPPED[16] == Z and EQUIPPED[17] == X and #SCREEN == 1, table.concat(SCREEN, " / "))
   NOW = NOW + 10
   wear(Y, Z); ns:SaveGearSet(KEY); wear(X, Y, Z)
-  CHAT = {}; ns:WearGearSet(KEY); RunTimers()
-  check("main gauche vers main droite, réponse en " .. ms .. " ms", EQUIPPED[16] == Y and EQUIPPED[17] == Z and #CHAT == 1, table.concat(CHAT, " / "))
+  SCREEN = {}; ns:WearGearSet(KEY); RunTimers()
+  check("main gauche vers main droite, réponse en " .. ms .. " ms", EQUIPPED[16] == Y and EQUIPPED[17] == Z and #SCREEN == 1, table.concat(SCREEN, " / "))
 end
 LAT = 0; NOW = NOW + 10
 wear(Z, X); ns:SaveGearSet(KEY); wear(X, Y); ns:Locked()[16] = true
