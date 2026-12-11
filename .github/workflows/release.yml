@@ -90,6 +90,10 @@ jobs:
           fi
           echo "publish=true" >> "$GITHUB_OUTPUT"
 
+      - name: Listes des guides relues depuis 3 jours au plus (sinon rien n'est publié)
+        if: steps.gate.outputs.publish == 'true'
+        run: python3 tools/bis_sources/check_age.py --max 3 --date "$(TZ=Europe/Paris date +%F)"
+
       - name: Tests (rien n'est publié si un seul échoue, cohérence de l'infobulle comprise)
         if: steps.gate.outputs.publish == 'true'
         run: |

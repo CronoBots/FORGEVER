@@ -1538,6 +1538,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Liste vide. Cherche un objet, puis clique sur « Ajouter à une liste"] = "Empty list. Search for an item, then click \"Add to a list",
   ["Liste « À vendre"] = "List \"To sell",
   ["Listes"] = "Lists",
+  ["Listes relues le"] = "Lists last checked on",
   ["Listes ▾"] = "Lists ▾",
   ["Lit l'équipement en vente, puis le prix de chaque composant de tes recettes. Compte une à deux minutes"] = "Reads the gear for sale, then the price of every reagent in your recipes. Takes one to two minutes",
   ["Lit tes recettes quand tu ouvres ta fenêtre de métier, et rappelle d'ouvrir celles pas encore lues"] = "Reads your recipes when you open your profession window, and reminds you to open the ones not read yet",

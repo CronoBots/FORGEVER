@@ -6,7 +6,7 @@ bonus d'ensemble compris). Pour les 28 spés des guides, le set est l'une des 5 
 
 Usage : python3 tools/gen_bis.py chemin/vers/wowsims-forever
 """
-import json, re, sys, glob, os
+import datetime, json, re, subprocess, sys, glob, os
 
 ROOT = sys.argv[1]
 db = json.load(open(os.path.join(ROOT, "assets/database/db.json"), encoding="utf-8"))
@@ -14,7 +14,13 @@ def slug(n): return re.sub(r"[^a-z0-9]+", "_", n.lower().replace("'", "")).strip
 # Plusieurs objets du même nom (niveaux d'objet différents) : « nom_ilvl65 » choisit le bon
 byslug = {}
 for it in db["items"]: byslug.setdefault(slug(it["name"]), []).append((it.get("scalingOptions", {}).get("0", {}).get("ilvl", 0), it["id"]))
+# Nom écrit autrement dans les sets que dans la base
+RENAMED = {"horn_of_veho": "horn_of_vehan"}
+byid = {it["id"] for it in db["items"]}
 def resolve(s):
+    s = RENAMED.get(s, s)
+    m = re.match(r".*_(\d{4,6})$", s)   # numéro de l'objet à la fin du nom (objets de même nom)
+    if m and int(m.group(1)) in byid: return int(m.group(1))
     m = re.match(r"(.*)_ilvl(\d+)$", s)
     base, lvl = (m.group(1), int(m.group(2))) if m else (s, None)
     c = byslug.get(base)
@@ -45,12 +51,12 @@ MAP = {
 }
 out, missing = {}, []
 for f in sorted(glob.glob(os.path.join(ROOT, "ui/specs/**/gear_sets/*.gear.*"), recursive=True)):
-    key = f.split("ui/specs/")[1].replace("/gear_sets", "").split(".gear")[0]
+    key = f.replace(os.sep, "/").split("ui/specs/")[1].replace("/gear_sets", "").split(".gear")[0]
     profs = MAP.get(key)
     if not profs: continue
     ids = []
     if f.endswith(".json"):
-        ids = [x["id"] for x in json.load(open(f))["items"] if x.get("id")]
+        ids = [x["id"] for x in json.load(open(f, encoding="utf-8"))["items"] if x.get("id")]
     else:
         for line in open(f, encoding="utf-8"):
             m = re.match(r"(\w+)\s+([a-z0-9_]+)", line)
@@ -66,5 +72,10 @@ lines = ["local ADDON, ns = ...", "",
 for p in sorted(out):
     lines.append(f"  {p} = {{ {', '.join(f'[{i}] = true' for i in sorted(out[p]))} }},")
 lines += ["}", ""]
-open("FORGEVER/BisData.lua", "w", encoding="utf-8").write("\n".join(lines))
+open("FORGEVER/BisData.lua", "w", encoding="utf-8", newline="\n").write("\n".join(lines))
+# Relevé daté, contrôlé avant chaque publication (tools/bis_sources/check_age.py)
+git = subprocess.run(["git", "-C", ROOT, "log", "-1", "--format=%h du %cs"], capture_output=True, text=True).stdout.strip()
+open("tools/bis_sources/wowsims.txt", "w", encoding="utf-8", newline=chr(10)).write(
+    "Sets simulés de WoWSims Forever (https://github.com/wowsims/forever, ui/specs), repris par tools/gen_bis.py." + chr(10)
+    + f"relevé : {datetime.date.today().isoformat()}" + chr(10) + f"version : {git or 'inconnue'}" + chr(10))
 print(len(out), "profils ;", sum(len(v) for v in out.values()), "pièces ; introuvables :", missing)

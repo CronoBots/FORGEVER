@@ -144,7 +144,7 @@ ns.ConfortDefine("aide", "Les clics utiles", {
 }, 10).side = "guild"
 ns.ConfortDefine("aide", "D'où viennent les données", {
   info("help:data", "Objets, ensembles, enchantements", "Fichiers du jeu WoW Forever (via WoWSims Forever) · poids : " .. (ns.WEIGHTS_SOURCE or "") .. " · expertise : préréglages WoWSims Forever (2026-12-08)"),
-  info("help:rank", "Classement des objets", "En tête de chaque emplacement, l'objet mis en premier par le plus grand nombre des 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear). Variantes que les guides ne traitent pas : set simulé par WoWSims Forever. Ensuite, poids de stats."),
+  info("help:rank", "Classement des objets", "En tête de chaque emplacement, l'objet mis en premier par le plus grand nombre des 5 sources (WoWSims, Icy Veins, Wowhead, Method, Overgear). Variantes que les guides ne traitent pas : set simulé par WoWSims Forever. Ensuite, poids de stats. Listes relues le " .. (ns.BIS_SOURCES_READ or "?") .. "."),
   info("help:tmog", "Transmogrification", "Sets d'objets des fichiers du jeu (WoWSims Forever), car la garde-robe de Forever ne montre que les apparences déjà collectées. Noms des sets et apparences collectées : le jeu. Règle du matériau (même type d'armure que la pièce portée) : method.gg, warcrafttavern.com"),
 }, 20).side = "perso"
 ns.ConfortDefine("aide", "FORGEVER", {

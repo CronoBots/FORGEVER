@@ -111,6 +111,8 @@ end
 check("données : 28 profils, emplacements connus, objets de la base, votes rangés" .. (#bad > 0 and (" (" .. table.concat(bad, ", ") .. ")") or ""),
   nprof == 28 and #bad == 0)
 check("données : date du relevé", type(ns.BIS_CONSENSUS_DATE) == "string" and ns.BIS_CONSENSUS_DATE:match("^%d%d%d%d%-%d%d%-%d%d$") ~= nil)
+check("données : date de la dernière relecture des guides, jamais après celle du classement", type(ns.BIS_SOURCES_READ) == "string"
+  and ns.BIS_SOURCES_READ:match("^%d%d%d%d%-%d%d%-%d%d$") ~= nil and ns.BIS_SOURCES_READ <= ns.BIS_CONSENSUS_DATE)
 
 -- 3) Variantes que les guides ne traitent pas : set simulé par WoWSims
 local variants = {}

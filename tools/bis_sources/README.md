@@ -19,8 +19,12 @@ mêlée…) gardent la simulation WoWSims (`BisData.lua`, `tools/gen_bis.py`).
 
 Chaque fichier donne, pour chacune des 28 spés, l'adresse de la page, sa date de mise à jour quand la page l'affiche,
 et pour chaque emplacement les objets du meilleur au moins bon. Les numéros d'objet viennent des liens Wowhead des
-pages. Relevé du 8 décembre 2026, avant l'ouverture des raids. Icy Veins relu le 11 décembre : 3 pages changées
-(chaman Amélioration, guerrier Protection, paladin Vindicte), toujours sans liste de raid.
+pages. `wowsims.txt` donne la version de WoWSims reprise. Premier relevé : 8 décembre 2026. Relu le 11 décembre, après
+l'ouverture des raids : Icy Veins (3 pages changées), Wowhead (4), Method (4), WoWSims (set d'ours), Overgear (aucune).
+
+Une seule liste de raid existe ce jour-là : druide Restauration chez Wowhead, présentée comme expérimentale. Le butin
+de raid d'une page n'entre pas dans ces fichiers : il reste classé par les poids de stats. Quand au moins deux guides
+donneront des listes de raid pour une spé, en faire un deuxième classement.
 
 ## Sources examinées et écartées (8 décembre 2026)
 
@@ -37,7 +41,13 @@ pages. Relevé du 8 décembre 2026, avant l'ouverture des raids. Icy Veins relu 
 | Timesaver, RankedBoost | Classements automatiques par poids de stats (accord 19 à 24 %). |
 | BISGuide Forever, Eternadex, WoW Forever Progress | Projets récents faits à la main (erreurs visibles pour Eternadex) ou qui recomptent les guides déjà repris. |
 
-## Mettre à jour (après l'ouverture des raids, quand les guides ont changé)
+## Mettre à jour (avant chaque version, et après chaque mise à jour du jeu)
+
+Les listes changent avec les réglages de classes et les découvertes, pas seulement avec les nouveaux donjons. La
+publication refuse des listes relues il y a plus de 3 jours (`check_age.py --max 3`, dans
+`.github/workflows/release.yml`).
+
+0. `python3 tools/bis_sources/check_method.py` : pages de Method dont la date a changé.
 
 1. Relire la liste de chaque spé sur chaque site et remplacer `slots` dans le fichier de la source (mêmes clés :
    head, neck, shoulders, back, chest, wrist, hands, waist, legs, feet, finger, trinket, mainhand, twohand, offhand,
@@ -45,7 +55,7 @@ pages. Relevé du 8 décembre 2026, avant l'ouverture des raids. Icy Veins relu 
    Pour Wowhead et Icy Veins, ouvrir chaque page dans un navigateur et exécuter `wowhead_extract.js` ou
    `icyveins_extract.js` dans la console. Ces sites bloquent les téléchargements automatiques. Icy Veins affiche la
    date de la page : seules celles qui ont changé depuis `updated` sont à relire.
-2. `python3 tools/gen_bis.py <wowsims-forever>` si WoWSims a publié de nouveaux sets.
+2. `python3 tools/gen_bis.py <wowsims-forever>`, sur une copie à jour (écrit aussi `wowsims.txt`).
 3. `python3 tools/gen_consensus.py` régénère `BisConsensus.lua` et `tools/test/bis_heads.lua` (il dit combien
    d'emplacements sont décidés par les 1ers choix, les citations, la place moyenne ou les poids de stats).
 4. `bash tools/test/run_all.sh` : `test_bis_consensus.lua` vérifie que chaque spé suit les sources, dans les deux camps.

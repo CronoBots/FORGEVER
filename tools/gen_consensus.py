@@ -21,6 +21,8 @@ Usage : python3 tools/gen_consensus.py [AAAA-MM-JJ]
 Mise à jour des listes : voir tools/bis_sources/README.md.
 """
 import json, os, re, sys, glob, datetime
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "bis_sources"))
+import check_age
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -53,7 +55,7 @@ ALIAS = {21996: 226863, 21997: 226862, 21998: 226861, 22000: 226859, 22002: 2268
          22007: 226827, 22008: 226826, 22009: 226825, 22010: 226888, 22011: 226885, 22013: 226887, 22017: 226882,
          22060: 226886, 22062: 226934, 22065: 226935, 22067: 226933, 22068: 226936, 22069: 226932, 22070: 226905,
          22074: 226909, 22075: 226906, 22077: 226911, 22080: 226947, 22082: 226951, 22083: 226945, 22084: 226952,
-         22085: 226946, 22097: 227002, 22102: 227004}
+         22085: 226946, 22095: 227001, 22097: 227002, 22099: 227006, 22101: 227003, 22102: 227004}
 
 # Les 28 spés des guides -> profil de l'addon
 PROF = {"affliction-warlock": "WARLOCK_AFF", "arcane-mage": "MAGE_ARCANE", "arms-warrior": "WARRIOR_ARMS",
@@ -132,6 +134,8 @@ out = ["local ADDON, ns = ...", "",
        "-- que le personnage peut porter et obtenir (les deux premiers pour les anneaux et les bijoux), les ex aequo",
        "-- départagés par les poids de stats de la spé.",
        f'ns.BIS_CONSENSUS_DATE = "{TODAY}"',
+       "-- Dernière relecture des sources (la plus ancienne des cinq)",
+       f'ns.BIS_SOURCES_READ = "{min(check_age.read_dates().values())}"',
        "ns.BIS_CONSENSUS = {"]
 fx = ["-- Objets en tête de chaque emplacement d'après les 5 sources de confiance, par spé (généré par tools/gen_consensus.py).",
       "-- { profil, groupe, objet, 1ers choix, sources qui classent l'emplacement, sources qui le citent }", "return {"]

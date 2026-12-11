@@ -15,6 +15,8 @@ fail=0
 # Fonctions et événements du jeu utilisés : connus de l'API de Forever, ou justifiés et protégés (tools/forever_api)
 "$PY" tools/forever_api/check_api.py || fail=1
 "$PY" tools/test/check_sync_hash.py || fail=1
+# Listes des guides : relevés datés, et date annoncée par l'addon (l'âge maximal n'est contrôlé qu'à la publication)
+"$PY" tools/bis_sources/check_age.py || fail=1
 # Notes de version : celles du jeu (UpdateNotes.lua) à jour, celles de CurseForge constructibles pour la version du .toc
 "$PY" tools/notes/notes.py lua --check || fail=1
 "$PY" tools/notes/notes.py release > /dev/null || fail=1

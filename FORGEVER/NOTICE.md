@@ -65,7 +65,7 @@ Copyright (c) 2026 Vincent (CronoBots).
   ci-dessous, et classement des variantes que les guides ne traitent pas.
 - **Classement d'avant raid des 28 spés (BisConsensus.lua)** : pour chaque emplacement, nombre de sources qui mettent
   un objet en premier dans leur liste « meilleur équipement d'avant raid », et nombre de sources qui le citent,
-  relevées le 08/12/2026 (Icy Veins : le 11/12/2026) : WoWSims Forever (sets ci-dessus),
+  relevées le 11/12/2026 : WoWSims Forever (sets ci-dessus),
   [Icy Veins](https://www.icy-veins.com/wow-forever/), [Wowhead](https://www.wowhead.com/forever/guides/classes),
   [Method](https://www.method.gg/wow-forever/class-guides) et [Overgear](https://overgear.com/guides/wow-forever/pre-raid-bis/).
   Seuls des numéros d'objet et des décomptes sont repris, ni textes ni images. Ces sites ne sont pas associés à ce
