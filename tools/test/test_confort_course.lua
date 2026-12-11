@@ -32,7 +32,7 @@ enter()
 local cur = ns._Run()
 check("entrée : la course commence", cur and cur.zid == UD and cur.start == NOW)
 local f = WFODungeonFrame
-check("bas de la fenêtre : temps", f.foot._shown and clean(f.foot._text) == "0:00", f.foot._text)
+check("haut de la fenêtre : temps", f.foot._shown and clean(f.foot._text) == "0:00", f.foot._text)
 NOW = NOW + 300; xp(1200); GOLD = GOLD + 250; FireEvent("PLAYER_MONEY"); GOLD = GOLD - 100; FireEvent("PLAYER_MONEY")
 ns.PaintRunFoot()
 check("temps, expérience et or", clean(f.foot._text) == "5:00" and clean(f.gain._text):find("1 200", 1, true) and cur.gold == 250, clean(f.foot._text) .. " | " .. clean(f.gain._text))
@@ -40,8 +40,11 @@ XP, MAX = 49900, 50000; FireEvent("PLAYER_XP_UPDATE"); local avant = cur.xp
 XP, MAX = 300, 52000; FireEvent("PLAYER_XP_UPDATE"); check("niveau gagné : le reste de l'ancienne barre compte", cur.xp - avant == 400, cur.xp - avant)
 kill(BARTH)
 local seen
-for _, b in ipairs(f.lines) do if b._shown and clean(b.right._text):find("Vaincu · 5:00", 1, true) then seen = true end end
-check("boss vaincu : son heure sur sa ligne", seen)
+for _, h in ipairs(f.heads) do if h._shown and clean(h.state) == "Vaincu · 5:00" then seen = h.npc == BARTH end end
+check("boss vaincu : son heure au survol du portrait", seen)
+local function detail() local t = {}; for _, e in ipairs(ns.RunDetails() or {}) do t[#t + 1] = e[1] .. (e[2] and " " .. clean(e[2]) or "") end return table.concat(t, " | ") end
+check("survol du temps : le détail", detail():find("Temps passé 5:00 | Expérience gagnée +", 1, true) == 1 and detail():find("Or gagné", 1, true), detail())
+f.run:GetScript("OnEnter")(f.run); f.run:GetScript("OnLeave")(f.run)
 check("pas encore fini", not cur.done)
 -- Interface rechargée au milieu : même course, boss gardés
 ns.RunLeave(true); ns._DungeonState.killed, ns._DungeonState.zone = {}, nil; NOW = NOW + 5; ns:UpdateDungeonWindow()
@@ -51,7 +54,7 @@ GHOST = true; FireEvent("PLAYER_DEAD"); leave(); check("fantôme : la course res
 NOW = NOW + 95; GHOST = false; enter(); check("retour du cadavre : même course", ns._Run() == cur and cur.deaths == 1)
 kill(BARON)
 check("dernier boss : le temps s'arrête", cur.done == 400, cur.done)
-NOW = NOW + 60; ns.PaintRunFoot(); check("le temps ne bouge plus", clean(f.foot._text) == "Terminé en 6:40", clean(f.foot._text))
+NOW = NOW + 60; ns.PaintRunFoot(); check("le temps ne bouge plus", clean(f.foot._text) == "6:40" and detail():find("Terminé en 6:40", 1, true) and detail():find("Morts 1", 1, true), detail())
 check("annonce dans la discussion", SCREEN[#SCREEN] and SCREEN[#SCREEN]:find("terminé en 6:40", 1, true), SCREEN[#SCREEN])
 leave()
 local _, runs, best = ns._Run()
@@ -62,9 +65,9 @@ check("revenu aussitôt : nouvelle course, sans record possible", cur and cur.pa
 NOW = NOW + 30; kill(BARON); check("le record n'est pas faussé", best[UD] == 400); leave()
 -- Plus tard : un vrai record
 NOW = NOW + 7200; enter(); cur = ns._Run(); check("plus tard : course normale", cur and not cur.partial)
-ns.PaintRunFoot(); check("ton record rappelé", clean(f.foot._text):find("ton record 6:40", 1, true), clean(f.foot._text))
+ns.PaintRunFoot(); check("ton record rappelé", detail():find("Ton record 6:40", 1, true), detail())
 NOW = NOW + 350; kill(BARTH); kill(BARON)
-check("nouveau record", best[UD] == 350 and SCREEN[#SCREEN]:find("nouveau record", 1, true), SCREEN[#SCREEN])
+check("nouveau record", best[UD] == 350 and detail():find("nouveau record", 1, true) and SCREEN[#SCREEN]:find("nouveau record", 1, true), SCREEN[#SCREEN])
 -- Instance réinitialisée pendant une course au cadavre : on repart de zéro
 NOW = NOW + 7200; leave(); enter(); cur = ns._Run(); ns.RunCopy("11"); kill(BARTH)
 check("même copie : rien ne change", ns.RunCopy("11") == false and ns._Run() == cur)
@@ -75,7 +78,7 @@ ns:ShowDungeonRuns(); local w = FORGEVERDungeonRuns
 check("historique : une ligne par course", w and w._shown and w.rows[1]._shown and clean(w.rows[1].info._text):find("5:50", 1, true) == nil and w.rows[1].tip:find("Boss vaincus : 1", 1, true), w and clean(w.rows[1].info._text))
 local n = #runs; w.rows[1].drop(w.rows[1].x); check("croix : course retirée", #runs == n - 1)
 -- Option coupée : la fenêtre redevient comme avant
-enter(); ns:SetConfort("dungeonRun", false); check("option coupée : rien en bas de la fenêtre", not f.foot._shown and not f.gain._shown)
+enter(); ns:SetConfort("dungeonRun", false); check("option coupée : ni temps ni gains, les boss restent", not f.foot._shown and not f.gain._shown and not f.run._shown and clean(f.count._text):find("^Boss"))
 local h = f._h or (f.GetHeight and f:GetHeight()); ns:SetConfort("dungeonRun", true); check("remise : de retour", f.foot._shown)
 -- Donjon quitté pendant une déconnexion : rangé à la connexion suivante
 ns.db.confortChar[ns.charKey].run = { key = "x", zid = UD, start = NOW - 500, last = NOW - 100, open = true, killed = { [BARTH] = 200 }, xp = 0, gold = 0, deaths = 0 }

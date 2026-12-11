@@ -54,23 +54,23 @@ ns:UpdateDungeonWindow()
 local f = WFODungeonFrame
 check("fenêtre ouverte, partie supérieure", f and f._shown and clean(f.title._text):find("supérieur", 1, true) ~= nil)
 check("titre sans l'abréviation : « " .. clean(f.title._text) .. " »", not clean(f.title._text):find("(", 1, true))
-local rows, nothing, bossRight, withChance, withoutGainPct = {}, false, true, 0, true
+local rows, nothing, withChance, withoutGainPct, fromBoss = {}, false, 0, true, true
 for _, b in ipairs(f.lines) do
   if b._shown then
     local t, r = clean(b.text._text), clean(b.right._text)
     rows[#rows + 1] = t .. "  |  " .. r
     if t:find("sans amélioration", 1, true) then nothing = true end
-    if b.boss and r ~= "" and r ~= "Vaincu" then bossRight = false end
-    if b.drop then
+    if b.drop and b.sub._shown then
       withChance = withChance + 1
-      if r ~= string.format("+%.1f  %s", rawget(b, "entry").gain, ns.ChanceText(b.drop)) then withoutGainPct = false end
+      if r ~= string.format("+%.1f", rawget(b, "entry").gain) or clean(b.side._text) ~= ns.ChanceText(b.drop) then withoutGainPct = false end
+      if clean(b.sub._text):find(ns.NpcName(b.npc), 1, true) ~= 1 then fromBoss = false end
     end
   end
 end
 for k = 1, math.min(8, #rows) do print("  " .. rows[k]) end
 check("plus de ligne « boss sans amélioration pour toi »", not nothing)
-check("ligne de boss : le nom seul (pas de « jusqu'à »)", bossRight)
-check("objets de boss : gain puis chance de butin (" .. withChance .. " lignes)", withChance > 0 and withoutGainPct)
+check("sous l'objet : le boss qui le donne", fromBoss)
+check("objets de boss : gain, et dessous la chance de butin (" .. withChance .. " lignes)", withChance > 0 and withoutGainPct)
 -- Infobulles : la chance sur l'objet, et la chance d'une amélioration sur le boss
 local tips = {}
 GameTooltip.AddLine = function(_, t) tips[#tips + 1] = clean(t) end
@@ -80,9 +80,9 @@ for _, b in ipairs(f.lines) do
     tips = {}; b:GetScript("OnEnter")(b)
     for _, t in ipairs(tips) do if t:find("^Chance de butin : .- %(Wowhead Forever, [%d ]+ victoires relevées%)$") then okItem = true end end
   end
-  if b._shown and rawget(b, "tipText") and b.boss then
-    okBoss = okBoss or (b.tipText[2] or ""):find("au moins une de tes améliorations : [%d.<]") ~= nil
-  end
+end
+for _, h in ipairs(f.heads) do
+  if h._shown then okBoss = okBoss or (h.tip[1] or ""):find("au moins une de tes améliorations : [%d.<]") ~= nil end
 end
 check("infobulle d'un objet : chance de butin et nombre de victoires", okItem)
 check("infobulle d'un boss : chance d'au moins une amélioration", okBoss)

@@ -1,12 +1,13 @@
--- Petite fenêtre en donjon : les boss de l'instance (ou de l'aile) et leur butin qui améliore ton équipement,
--- les boss déjà vaincus grisés, les récompenses de quête utiles en bas. Ouverte seule en entrant, déplaçable,
--- repliable ; réglage « Ouvrir la fenêtre du donjon en entrant » (aussi Maj + clic sur sa croix), commande /wfo donjon.
+-- Petite fenêtre en donjon : les boss de l'instance (ou de l'aile), ceux déjà vaincus, leur butin qui améliore ton
+-- équipement ou celui du groupe, et les récompenses de quête utiles. Ouverte seule en entrant, déplaçable, repliable ; réglage « Ouvrir la fenêtre du donjon en entrant » (aussi Maj + clic sur sa croix), commande /wfo donjon.
 -- Réglage coupé : la fenêtre ne s'ouvre plus seule, mais boss vaincus et alertes avant un boss restent suivis.
 local ADDON, ns = ...
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("perso", function()
 
-local W, ROW, HEAD, TOP, PAD, MAX_ITEMS, MAX_BOSSES = 350, 21, 30, 52, 12, 3, 10
+-- Largeur, marge, ligne simple, ligne double, portrait, bas de l'en-tête ; objets montrés avant « autres objets »
+local W, PAD, ROW, TALL, HEAD, TOP, MAX_MINE, MAX_GROUP, MAX_QUESTS = 330, 12, 20, 34, 29, 54, 6, 5, 4
+local ALL_MINE, ALL_GROUP = 14, 12 -- (dépliées : jamais plus haut que l'écran)
 local win
 local state = { zid = nil, parent = nil, wing = nil, manual = false, killed = {}, closed = false, zone = nil }
 
@@ -125,8 +126,10 @@ local function questProgress(qid)
   return all and "à rendre" or nil
 end
 
+-- Renvoie : tous les boss { npc, name, ups, dead }, les objets qui t'améliorent et ceux qui servent au groupe (boss encore
+-- en vie seulement : le butin des autres est déjà tombé), les quêtes, et le nombre de membres qui ont l'addon
 local function build(zid)
-  local bosses, quests = {}, {}
+  local all, mine, quests, forGroup = {}, {}, {}, {}
   local ok, groups = pcall(ns.InstanceContent, ns, zid)
   if not ok or type(groups) ~= "table" then groups = {} end
   local okG, group = pcall(ns.GroupMembersWithAddon, ns)
@@ -134,22 +137,20 @@ local function build(zid)
   -- Équipement et spé de chaque membre, date du jour : lus une fois, pas pour chaque objet
   for _, g in ipairs(group) do g.gear, g.key = ns.ParseGear(g.rec.gear), ns.ProfileKeyOf(g.rec) end
   local today = ns.ContentToday()
-  local forGroup = {} -- objets qui ne t'améliorent pas mais servent à d'autres du groupe
   for _, g in ipairs(groups) do
     if g.kind == "boss" then
-      local ups = upgradesOf(g.items, today)
-      for _, x in ipairs(ups) do x.group = groupNeeds(x.d.id, group) end
-      if #group > 0 then
-        local mine = {}
-        for _, x in ipairs(ups) do mine[x.d.id] = true end
-        for _, x in ipairs(g.items or {}) do
-          if not mine[x.d.id] and ns:IsOpen(x.d, today) then
-            local need = groupNeeds(x.d.id, group)
-            if #need > 0 then forGroup[#forGroup + 1] = { d = x.d, npc = g.npc, group = need, best = need[1].gain } end
-          end
+      local ups, dead, isMine = upgradesOf(g.items, today), state.killed[g.npc] and true or false, {}
+      if ns.NpcName(g.npc) then all[#all + 1] = { npc = g.npc, name = ns.NpcName(g.npc), ups = ups, dead = dead } end
+      for _, x in ipairs(ups) do
+        isMine[x.d.id] = true
+        if not dead then mine[#mine + 1] = { d = x.d, gain = x.gain, pct = x.pct, npc = g.npc, group = groupNeeds(x.d.id, group) } end
+      end
+      for _, x in ipairs(#group > 0 and not dead and g.items or {}) do
+        if not isMine[x.d.id] and ns:IsOpen(x.d, today) then
+          local need = groupNeeds(x.d.id, group)
+          if #need > 0 then forGroup[#forGroup + 1] = { d = x.d, npc = g.npc, group = need, best = need[1].gain } end
         end
       end
-      if #ups > 0 then bosses[#bosses + 1] = { npc = g.npc, name = g.name, ups = ups, best = ups[1].gain } end
     end
   end
   -- Quêtes de l'instance dont la récompense t'améliore : état (à prendre, en cours, préalable…) et donneur
@@ -164,112 +165,187 @@ local function build(zid)
       end
     end
   end
-  -- Le plus gros gain d'abord ; monstres de l'instance à la fin
-  table.sort(bosses, function(a, b)
-    local ta, tb = ns.NpcName(a.npc) == nil, ns.NpcName(b.npc) == nil
-    if ta ~= tb then return tb end
-    return a.best > b.best
-  end)
+  -- Le plus gros gain d'abord
+  table.sort(mine, function(a, b) if a.gain ~= b.gain then return a.gain > b.gain end return a.d.id < b.d.id end)
   local order = { log = 1, ok = 2, pre = 3, low = 4 }
   table.sort(quests, function(a, b)
     if (order[a.state] or 9) ~= (order[b.state] or 9) then return (order[a.state] or 9) < (order[b.state] or 9) end
     return a.best > b.best
   end)
-  table.sort(forGroup, function(a, b) return a.best > b.best end)
-  return bosses, quests, forGroup, #group
+  table.sort(forGroup, function(a, b) if a.best ~= b.best then return a.best > b.best end return a.d.id < b.d.id end)
+  return all, mine, quests, forGroup, #group
 end
 
 ---------------------------------------------------------------------------
--- Fenêtre
+-- Fenêtre, refaite le 11/12/2026 (capture à l'appui : sous-titre coupé, boss vaincus absents, deux ou trois lignes par
+-- objet). Elle a l'allure des infobulles du jeu. De haut en bas : la partie ; le temps, les boss vaincus et tes gains ;
+-- tous les boss en portraits ; ce qui t'améliore ; ce qui sert au groupe ; les quêtes.
 ---------------------------------------------------------------------------
-local function savePos()
-  if not (win and ns.db) then return end
+-- Elle grandit et rétrécit par le bas : sa place est celle de son coin haut gauche, et son titre ne bouge jamais
+local function pin(save)
   local p, _, rp, x, y = win:GetPoint(1)
+  local l, t = win:GetLeft(), win:GetTop()
+  if ns.isNum(l) and ns.isNum(t) then
+    p, rp, x, y = "TOPLEFT", "BOTTOMLEFT", l, t
+    win:ClearAllPoints(); win:SetPoint(p, UIParent, rp, x, y)
+  end
+  win.pinned = true
+  if not (save and ns.db) then return end
   ns.db.dungeonWin = ns.db.dungeonWin or {}
   ns.db.dungeonWin.p, ns.db.dungeonWin.rp, ns.db.dungeonWin.x, ns.db.dungeonWin.y = p, rp, x, y
 end
 
----------------------------------------------------------------------------
--- Présentation : thème de la fenêtre principale (couleurs, police Inter, coins arrondis, ombre)
----------------------------------------------------------------------------
+-- Couleurs du thème, police des infobulles du jeu (ConfortLieux.lua)
 local T = ns.Theme
-local function S() return T and T.skin() or { bg = { 0.1, 0.11, 0.12 }, header = { 0.12, 0.13, 0.14 }, panel = { 0.12, 0.13, 0.15 },
-  hover = { 0.16, 0.17, 0.18 }, border = { 0.2, 0.21, 0.23 }, text = { 0.96, 0.97, 0.98 }, muted = { 0.62, 0.65, 0.69 } } end
+local MEDIA = "Interface\\AddOns\\FORGEVER\\Media\\"
+local WHITE = "Interface\\Buttons\\WHITE8x8"
+local function S() return T and T.skin() or { bg = { 0.1, 0.11, 0.12 }, border = { 0.2, 0.21, 0.23 }, text = { 0.96, 0.97, 0.98 }, muted = { 0.62, 0.65, 0.69 } } end
 local function ACC() return T and T.accent() or { 0.36, 0.69, 1 } end
 local function hex(c) return string.format("%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5)) end
-local function fs(parent, kind, size, layer)
-  local f = ns.TrFS(parent:CreateFontString(nil, layer or "OVERLAY", "GameFontHighlightSmall"))
-  if T then T.font(f, kind, size) end
-  f:SetJustifyH("LEFT"); f:SetWordWrap(false)
+local function fs(parent, size, right)
+  local f
+  if ns.GameText then f = ns.GameText(parent, nil, size)
+  else f = ns.TrFS(parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")); f:SetWordWrap(false) end
+  f:SetJustifyH(right and "RIGHT" or "LEFT")
   return f
 end
+-- Texte déjà dans la bonne langue, ou nom donné par le jeu : posé tel quel
+local function raw(f, s) ns.SetShownText(f, s or "") end
+local function tint(f, c) f:SetTextColor(c[1], c[2], c[3]) end
 local GREEN = "4dff66"
 local QUALITY = { [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 }, { 1, 0.5, 0 } }
+local function quality(d) return QUALITY[d.q or 2] or QUALITY[2] end
+-- Nom de l'objet, sans crochets, à sa couleur (le bleu du jeu éclairci : il se lisait mal sur un fond sombre)
+local function itemName(d)
+  local s = ns:ItemLinkOrName(d.id)
+  local c = d.q == 3 and { 0.2, 0.6, 1 } or quality(d)
+  return "|cff" .. hex(c) .. ((s:match("%[(.-)%]")) or (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))) .. "|r"
+end
+local function iconOf(id)
+  local get = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+  return (get and get(id)) or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+local function classHex(class)
+  local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class or ""]
+  return c and hex({ c.r, c.g, c.b }) or "ffffff"
+end
+-- « Kern +5.1 +1 » : ce que l'objet apporte aux membres du groupe qui ont l'addon ; names : « Kern, Sneezy »
+local function groupText(list, maxN, names)
+  local parts, firsts = {}, {}
+  -- Prénom seul, sauf si deux joueurs du groupe ont le même : nom complet
+  local function first(g) return (ns.ShortName(g.name):gsub(" .*$", "")) end
+  for _, g in ipairs(list) do firsts[first(g)] = (firsts[first(g)] or 0) + 1 end
+  for k, g in ipairs(list) do
+    if k > maxN then parts[#parts + 1] = "|cff" .. hex(S().muted) .. "+" .. (#list - k + 1) .. "|r" break end
+    local who = "|cff" .. classHex(g.class) .. (firsts[first(g)] > 1 and ns.ShortName(g.name) or first(g)) .. "|r"
+    parts[#parts + 1] = names and who or who .. string.format(" |cff%s+%.1f|r", GREEN, g.gain)
+  end
+  return table.concat(parts, names and ", " or "  ")
+end
 
+-- Portrait d'un boss allumé pendant que tu regardes l'un de ses objets
+local function glow(npc, on)
+  for _, h in ipairs(win.heads) do if h.npc == npc and h:IsShown() then h.glow:SetShown(on) end end
+end
+local function lineEnter(self)
+  if self.more then self.sel:Show() return end
+  if not self.id then return end
+  if self.npc then glow(self.npc, true) end
+  GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+  local okL = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.id)
+  if not okL then ns.TrTip(GameTooltip, ns:ItemLinkOrName(self.id)) end
+  local x = self.entry
+  ns.TrAdd(GameTooltip, " ")
+  if x.gain then ns.TrAdd(GameTooltip, string.format("Pour toi : |cff40ff40+%.1f|r (+%.0f %%) %s", x.gain, x.pct or 0, ns:GetProfile().name or ""), 1, 0.82, 0) end
+  if self.npc then GameTooltip:AddDoubleLine(ns.Tr("Vient de"), ns.NpcName(self.npc) or ns.Tr("Monstres de l'instance"), 0.8, 0.8, 0.8, 1, 1, 1) end
+  if self.drop then
+    ns.TrAdd(GameTooltip, string.format("Chance de butin : %s (Wowhead Forever, %s victoires relevées)", ns.ChanceText(self.drop), ns.BigNum(self.kills)), 0.8, 0.8, 0.8)
+  end
+  local okR, r, t, _, _, pair = pcall(ns.SlotRank, ns, "wfo:" .. self.id)
+  if okR and r then ns.TrAdd(GameTooltip, string.format("Rang %d / %d de l'emplacement%s", r, t, pair and " (paire)" or ""), 0.8, 0.8, 0.8) end
+  local why = ns.BisReason and ns:BisReason(self.id)
+  if why then ns.TrAdd(GameTooltip, "En tête pour ta spé : " .. why, 1, 0.6, 0.24) end
+  for _, g in ipairs(x.group or {}) do
+    local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[g.class or ""]
+    ns.TrAdd2(GameTooltip, ns.ShortName(g.name), string.format("+%.1f (+%.0f %%)", g.gain, g.pct or 0),
+      cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1, 0.25, 1, 0.25)
+  end
+  -- Quête : ce qu'il faut faire, et chez qui
+  for k, s in ipairs(self.extra or {}) do
+    if k == 1 then GameTooltip:AddLine(" "); GameTooltip:AddLine(s, 1, 0.82, 0) else GameTooltip:AddLine(s, 0.8, 0.8, 0.8, true) end
+  end
+  ns.TrAdd(GameTooltip, "|cff9a9a9aMaj+clic : lier · clic droit : liste de souhaits|r")
+  GameTooltip:Show()
+  -- Comparaison avec ce que tu portes (Maj enfoncée ou réglage « toujours comparer » du jeu)
+  if GameTooltip_ShowCompareItem then pcall(GameTooltip_ShowCompareItem, GameTooltip) end
+end
+local function lineLeave(self)
+  if self.more then self.sel:Hide() return end
+  if self.npc then glow(self.npc, false) end
+  GameTooltip:Hide()
+  if ShoppingTooltip1 then ShoppingTooltip1:Hide() end
+  if ShoppingTooltip2 then ShoppingTooltip2:Hide() end
+end
+local function lineClick(self, button)
+  if self.more then state[self.more] = not state[self.more]; ns:RefreshDungeonWindow() return end
+  if not self.id then return end
+  if button == "RightButton" and ns.ToggleWish then ns:ToggleWish(self.id); ns:RefreshDungeonWindow() return end
+  if IsModifiedClick and IsModifiedClick("CHATLINK") then ns.InsertLink(ns:ItemLinkOrName(self.id)) end
+end
 local function makeLine(parent)
   local b = CreateFrame("Button", nil, parent)
-  b:SetHeight(ROW)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  b.sel = b:CreateTexture(nil, "BACKGROUND"); b.sel:SetAllPoints(); b.sel:SetColorTexture(1, 1, 1, 0); b.sel:Hide()
-  b.bar = b:CreateTexture(nil, "ARTWORK"); b.bar:SetWidth(2); b.bar:SetPoint("TOPLEFT", -PAD + 2, -2); b.bar:SetPoint("BOTTOMLEFT", -PAD + 2, 2); b.bar:Hide()
-  b.edge = b:CreateTexture(nil, "ARTWORK"); b.edge:SetSize(18, 18); b.edge:SetColorTexture(1, 1, 1, 1)
-  b.icon = b:CreateTexture(nil, "ARTWORK", nil, 1); b.icon:SetSize(16, 16); b.icon:SetPoint("LEFT", 0, 0); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  b.edge:SetPoint("CENTER", b.icon, "CENTER")
-  b.text = fs(b, "regular", 12); b.text:SetPoint("LEFT", b.icon, "RIGHT", 7, 0)
-  b.right = fs(b, "medium", 12); b.right:SetPoint("RIGHT", 0, 0); b.right:SetJustifyH("RIGHT")
-  b.text:SetPoint("RIGHT", b.right, "LEFT", -8, 0)
-  b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetPoint("TOPLEFT", -PAD + 4, 0); b.hl:SetPoint("BOTTOMRIGHT", PAD - 4, 0)
-  b.hl:SetColorTexture(1, 1, 1, 0.05)
-  b:SetScript("OnEnter", function(self)
-    if self.tipText then
-      GameTooltip:SetOwner(self, "ANCHOR_LEFT"); ns.TrTip(GameTooltip, self.tipText[1], 1, 1, 1)
-      for k = 2, #self.tipText do ns.TrAdd(GameTooltip, self.tipText[k], 0.8, 0.8, 0.8, true) end
-      GameTooltip:Show(); return
-    end
-    if not self.id then return end
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    local okL = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.id)
-    if not okL then ns.TrTip(GameTooltip, ns:ItemLinkOrName(self.id)) end
-    local x = self.entry
-    if x then
-      ns.TrAdd(GameTooltip, " ")
-      if x.gain then ns.TrAdd(GameTooltip, string.format("Pour toi : |cff40ff40+%.1f|r (+%.0f %%) %s", x.gain, x.pct or 0, ns:GetProfile().name or ""), 1, 0.82, 0) end
-      if self.drop then
-        ns.TrAdd(GameTooltip, string.format("Chance de butin : %s (Wowhead Forever, %s victoires relevées)", ns.ChanceText(self.drop), ns.BigNum(self.kills)), 0.8, 0.8, 0.8)
-      end
-      local okR, r, t, _, _, pair = pcall(ns.SlotRank, ns, "wfo:" .. self.id)
-      if okR and r then ns.TrAdd(GameTooltip, string.format("Rang %d / %d de l'emplacement%s", r, t, pair and " (paire)" or ""), 0.8, 0.8, 0.8) end
-      local why = ns.BisReason and ns:BisReason(self.id)
-      if why then ns.TrAdd(GameTooltip, "En tête pour ta spé : " .. why, 1, 0.6, 0.24) end
-      for _, g in ipairs(x.group or {}) do
-        local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[g.class or ""]
-        ns.TrAdd2(GameTooltip, ns.ShortName(g.name), string.format("+%.1f (+%.0f %%)", g.gain, g.pct or 0),
-          cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1, 0.25, 1, 0.25)
-      end
-    end
-    ns.TrAdd(GameTooltip, "|cff9a9a9aMaj+clic : lier · clic droit : liste de souhaits|r")
-    GameTooltip:Show()
-    -- Comparaison avec ce que tu portes (Maj enfoncée ou réglage « toujours comparer » du jeu)
-    if GameTooltip_ShowCompareItem then pcall(GameTooltip_ShowCompareItem, GameTooltip) end
-  end)
-  b:SetScript("OnLeave", function() GameTooltip:Hide(); if ShoppingTooltip1 then ShoppingTooltip1:Hide() end; if ShoppingTooltip2 then ShoppingTooltip2:Hide() end end)
-  b:SetScript("OnClick", function(self, button)
-    if not self.id then return end
-    if button == "RightButton" and ns.ToggleWish then ns:ToggleWish(self.id); ns:RefreshDungeonWindow() return end
-    if IsModifiedClick and IsModifiedClick("CHATLINK") then ns.InsertLink(ns:ItemLinkOrName(self.id)) end
-  end)
+  b.sel = b:CreateTexture(nil, "BACKGROUND"); b.sel:SetPoint("TOPLEFT", -PAD + 5, 0); b.sel:SetPoint("BOTTOMRIGHT", PAD - 5, 0); b.sel:SetTexture(WHITE); b.sel:Hide()
+  b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(b.sel); b.hl:SetTexture(WHITE); b.hl:SetVertexColor(1, 1, 1, 0.07)
+  b.edge = b:CreateTexture(nil, "ARTWORK"); b.edge:SetTexture(WHITE)
+  b.icon = b:CreateTexture(nil, "ARTWORK", nil, 1); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92); b.edge:SetPoint("CENTER", b.icon, "CENTER")
+  b.rule = b:CreateTexture(nil, "ARTWORK"); b.rule:SetTexture(WHITE); b.rule:SetHeight(1)
+  b.text, b.right, b.sub, b.side = fs(b, 12), fs(b, 12, true), fs(b, 11), fs(b, 11, true)
+  b:SetScript("OnEnter", lineEnter); b:SetScript("OnLeave", lineLeave); b:SetScript("OnClick", lineClick)
   return b
 end
 
--- Petit bouton texte de l'en-tête (‹ › – ×) : discret, couleur du thème au survol
+-- Les boss : un portrait rond par boss, cerclé de vert s'il a un objet pour toi, coché une fois vaincu
+local function headEnter(self)
+  self.glow:Show()
+  local b = self.boss
+  GameTooltip:SetOwner(self, "ANCHOR_TOP")
+  GameTooltip:SetText(b.name, 1, 0.82, 0)
+  if self.state ~= "" then GameTooltip:AddLine(self.state, 0.45, 0.9, 0.45) end
+  for _, x in ipairs(b.ups) do
+    local p = ns.DropChance and ns.DropChance(b.npc, x.d.id)
+    GameTooltip:AddDoubleLine(itemName(x.d), string.format("|cff%s+%.1f|r", GREEN, x.gain) .. (p and "  " .. ns.ChanceText(p) or ""), 1, 1, 1, 0.8, 0.8, 0.8)
+  end
+  for _, s in ipairs(self.tip) do ns.TrAdd(GameTooltip, s, 0.8, 0.8, 0.8, true) end
+  if ns._OpenInstance then ns.TrAdd(GameTooltip, "Clic : tout son butin", 0.6, 0.6, 0.6) end
+  GameTooltip:Show()
+end
+local function makeHead(parent)
+  local h = CreateFrame("Button", nil, parent)
+  h:SetSize(HEAD, HEAD)
+  h.npc, h.boss, h.state, h.tip = false, false, "", {}
+  h.glow = h:CreateTexture(nil, "BACKGROUND", nil, 0); h.glow:SetTexture(MEDIA .. "glow"); h.glow:SetSize(HEAD * 1.9, HEAD * 1.9); h.glow:SetPoint("CENTER"); h.glow:Hide()
+  h.ring = h:CreateTexture(nil, "BACKGROUND", nil, 1); h.ring:SetTexture(MEDIA .. "circle"); h.ring:SetAllPoints()
+  h.face = h:CreateTexture(nil, "ARTWORK"); h.face:SetPoint("TOPLEFT", 2, -2); h.face:SetPoint("BOTTOMRIGHT", -2, 2)
+  pcall(h.face.SetMask, h.face, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  h.check = h:CreateTexture(nil, "OVERLAY"); h.check:SetTexture(MEDIA .. "mark_check"); h.check:SetSize(17, 17); h.check:SetPoint("CENTER"); h.check:SetVertexColor(0.35, 1, 0.45); h.check:Hide()
+  h:SetScript("OnEnter", headEnter)
+  h:SetScript("OnLeave", function(self) self.glow:Hide(); GameTooltip:Hide() end)
+  h:SetScript("OnClick", function(self) GameTooltip:Hide(); if ns._OpenInstance then ns._OpenInstance(state.zid, "boss", self.npc) end end)
+  return h
+end
+
+-- Petit bouton de l'en-tête (‹ › – ×) : discret, couleur du texte au survol
 local function headBtn(parent, label, tip, onClick)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(20, 20)
   b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); b.bg:SetColorTexture(1, 1, 1, 0)
-  b.t = fs(b, "medium", 14); b.t:SetPoint("CENTER", 0, 0); b.t:SetJustifyH("CENTER"); b.t:SetText(label)
+  b.t = ns.TrFS(b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+  if T then T.font(b.t, "medium", 14) end
+  b.t:SetPoint("CENTER", 0, 0); b.t:SetText(label)
   b:SetScript("OnClick", onClick)
   b:SetScript("OnEnter", function(self)
-    self.bg:SetColorTexture(1, 1, 1, 0.08); local c = S().text; self.t:SetTextColor(c[1], c[2], c[3])
+    self.bg:SetColorTexture(1, 1, 1, 0.1); local c = S().text; self.t:SetTextColor(c[1], c[2], c[3])
     GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrTip(GameTooltip, type(tip) == "function" and tip() or tip); GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function(self) self.bg:SetColorTexture(1, 1, 1, 0); local m = S().muted; self.t:SetTextColor(m[1], m[2], m[3]); GameTooltip:Hide() end)
@@ -277,29 +353,41 @@ local function headBtn(parent, label, tip, onClick)
 end
 
 local function create()
-  local f = CreateFrame("Frame", "WFODungeonFrame", UIParent)
+  local f = CreateFrame("Frame", "WFODungeonFrame", UIParent, "TooltipBackdropTemplate")
   f:SetSize(W, 80)
   f:SetFrameStrata("MEDIUM")
   f:SetClampedToScreen(true)
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
-  f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos() end)
-  -- Cadre : fond et bordure arrondis du thème, ombre douce, bandeau d'en-tête
-  if T then
-    T.shadow(f)
-    f.frame = T.box(f, "BACKGROUND", 8)
-    f.headBg = f:CreateTexture(nil, "BACKGROUND", nil, 2)
-    f.headBg:SetPoint("TOPLEFT", 1, -1); f.headBg:SetPoint("TOPRIGHT", -1, -1); f.headBg:SetHeight(TOP - 8)
-    f.headBg:SetTexture(T.WHITE)
-  end
-  f.rule = f:CreateTexture(nil, "ARTWORK"); f.rule:SetHeight(1); f.rule:SetPoint("TOPLEFT", 1, -TOP + 7); f.rule:SetPoint("TOPRIGHT", -1, -TOP + 7)
-  f.mark = f:CreateTexture(nil, "ARTWORK"); f.mark:SetSize(3, 16); f.mark:SetPoint("TOPLEFT", PAD, -11)
+  f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); pin(true) end)
+  f.lines, f.heads, f.pinned = {}, {}, false
   local pos = ns.db and ns.db.dungeonWin
   if pos and pos.p then f:SetPoint(pos.p, UIParent, pos.rp or pos.p, pos.x or 0, pos.y or 0)
   else f:SetPoint("RIGHT", UIParent, "RIGHT", -240, 120) end
 
-  f.title = fs(f, "bold", 14); f.title:SetPoint("TOPLEFT", PAD + 9, -11); f.title:SetPoint("RIGHT", -96, 0)
-  f.sub = fs(f, "regular", 11); f.sub:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -3); f.sub:SetPoint("RIGHT", -PAD, 0)
+  f.title = fs(f, 14); f.title:SetPoint("TOPLEFT", PAD, -10)
+  -- Le temps, les boss vaincus, tes gains : la course (ConfortCourse.lua)
+  f.foot = fs(f, 15); f.foot:SetPoint("TOPLEFT", PAD, -31)
+  f.count = fs(f, 12)
+  f.gain = fs(f, 12, true); f.gain:SetPoint("TOPRIGHT", -PAD, -33)
+  -- Survol de cette ligne : le détail de la course ; clic : les derniers donjons
+  local r = CreateFrame("Button", nil, f)
+  r:SetPoint("TOPLEFT", 6, -28); r:SetPoint("TOPRIGHT", -6, -28); r:SetHeight(24)
+  r:RegisterForDrag("LeftButton")
+  r:SetScript("OnDragStart", function() f:StartMoving() end)
+  r:SetScript("OnDragStop", function() f:StopMovingOrSizing(); pin(true) end)
+  r:SetScript("OnEnter", function(self)
+    local list = ns.RunDetails and ns.RunDetails()
+    if not list then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrTip(GameTooltip, "Ce donjon", 1, 0.82, 0)
+    for _, e in ipairs(list) do if e[2] then GameTooltip:AddDoubleLine(ns.Tr(e[1]), e[2], 0.8, 0.8, 0.8, 1, 1, 1) else ns.TrAdd(GameTooltip, e[1], 0.3, 1, 0.4) end end
+    ns.TrAdd(GameTooltip, "Clic : tes derniers donjons", 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+  end)
+  r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  r:SetScript("OnClick", function() GameTooltip:Hide(); if ns.ShowDungeonRuns then ns:ShowDungeonRuns() end end)
+  f.run = r
+  f.rule = f:CreateTexture(nil, "ARTWORK"); f.rule:SetTexture(WHITE); f.rule:SetHeight(1); f.rule:SetPoint("TOPLEFT", PAD, -TOP); f.rule:SetPoint("TOPRIGHT", -PAD, -TOP)
 
   -- Fermer ; Maj + clic : ne plus l'ouvrir seule en entrant (réglage « Ouvrir la fenêtre du donjon en entrant »)
   local close = headBtn(f, "×", function()
@@ -316,14 +404,14 @@ local function create()
       ns.Notice("Fenêtre du donjon fermée : elle revient à la prochaine instance. Pour qu'elle ne s'ouvre plus seule : Maj + clic sur sa croix, ou Réglages › « Ouvrir la fenêtre du donjon en entrant ».")
     end
   end)
-  close:SetPoint("TOPRIGHT", -8, -8)
-  -- Replier / déplier (le titre reste)
+  close:SetPoint("TOPRIGHT", -6, -7)
+  -- Replier / déplier (le titre, le temps et les boss vaincus restent)
   f.fold = headBtn(f, "–", function() return ns.db.dungeonWin and ns.db.dungeonWin.folded and "Déplier" or "Replier" end, function()
     ns.db.dungeonWin = ns.db.dungeonWin or {}
     ns.db.dungeonWin.folded = not ns.db.dungeonWin.folded
     ns:RefreshDungeonWindow()
   end)
-  f.fold:SetPoint("RIGHT", close, "LEFT", -2, 0)
+  f.fold:SetPoint("RIGHT", close, "LEFT", 0, 0)
   -- Aile précédente / suivante (Stratholme vivante ou mort-vivante, Pic Rochenoire inférieur ou supérieur…)
   local function wingStep(dir)
     local list = wings(state.parent)
@@ -332,252 +420,223 @@ local function create()
     state.manual = true
     ns:RefreshDungeonWindow()
   end
-  f.next = headBtn(f, "›", "Aile suivante", function() wingStep(1) end); f.next:SetPoint("RIGHT", f.fold, "LEFT", -2, 0)
+  f.next = headBtn(f, "›", "Aile suivante", function() wingStep(1) end); f.next:SetPoint("RIGHT", f.fold, "LEFT", -4, 0)
   f.prev = headBtn(f, "‹", "Aile précédente", function() wingStep(-1) end); f.prev:SetPoint("RIGHT", f.next, "LEFT", 0, 0)
   f.btns = { close, f.fold, f.next, f.prev }
-
-  -- Bas de la fenêtre : la course (ConfortCourse.lua), temps à gauche, gains à droite
-  f.foot = fs(f, "medium", 12); f.foot:SetPoint("BOTTOMLEFT", PAD, 9); f.foot:SetJustifyH("LEFT")
-  f.gain = fs(f, "regular", 11); f.gain:SetPoint("BOTTOMRIGHT", -PAD, 9); f.gain:SetJustifyH("RIGHT")
-  f.lines = {}
   f:Hide()
   return f
 end
 
 -- Couleurs du thème courant (le joueur peut changer de thème à tout moment)
 local function paint()
-  local s, a = S(), ACC()
-  if win.frame then win.frame:SetColors(s.bg, s.border, 0.97) end
-  if win.headBg then win.headBg:SetVertexColor(s.header[1], s.header[2], s.header[3], 0.9) end
-  win.rule:SetColorTexture(s.border[1], s.border[2], s.border[3], 1)
-  win.mark:SetColorTexture(a[1], a[2], a[3], 1)
-  win.title:SetTextColor(s.text[1], s.text[2], s.text[3])
-  win.sub:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
-  win.foot:SetTextColor(s.text[1], s.text[2], s.text[3]); win.gain:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
-  for _, b in ipairs(win.btns) do b.t:SetTextColor(s.muted[1], s.muted[2], s.muted[3]) end
+  local s = S()
+  tint(win.title, ACC()); tint(win.count, s.text); tint(win.gain, s.text)
+  win.rule:SetVertexColor(s.border[1], s.border[2], s.border[3], 1)
+  for _, b in ipairs(win.btns) do tint(b.t, s.muted) end
 end
 
-local function line(i)
+-- Ligne n° i, vide, à la hauteur y
+local function line(i, y, h)
   local b = win.lines[i]
   if not b then b = makeLine(win); win.lines[i] = b end
-  b:ClearAllPoints()
-  b:SetPoint("LEFT", win, "LEFT", PAD, 0); b:SetPoint("RIGHT", win, "RIGHT", -PAD, 0)
-  b.id, b.entry, b.tipText, b.drop, b.kills, b.boss = nil, nil, false, false, false, false
-  b:SetHeight(ROW); b.icon:SetSize(16, 16); pcall(b.icon.SetTexCoord, b.icon, 0.08, 0.92, 0.08, 0.92)
-  pcall(b.icon.SetMask, b.icon, "")
-  b.icon:SetAlpha(1) -- (à moitié transparente si la ligne a montré un boss vaincu)
-  if b.icon.SetDesaturated then b.icon:SetDesaturated(false) end
-  b.edge:Hide(); b.sel:Hide(); b.bar:Hide()
-  if T then T.font(b.text, "regular", 12); T.font(b.right, "medium", 12) end
-  local m = S().text; b.text:SetTextColor(m[1], m[2], m[3]); b.right:SetTextColor(m[1], m[2], m[3])
+  b:ClearAllPoints(); b:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -y); b:SetPoint("TOPRIGHT", win, "TOPRIGHT", -PAD, -y); b:SetHeight(h)
+  b.id, b.entry, b.npc, b.drop, b.kills, b.extra, b.more = nil, nil, false, false, false, false, false
+  for _, t in ipairs({ b.icon, b.edge, b.rule, b.sel, b.sub, b.side }) do t:Hide() end
+  local s = S()
+  tint(b.text, s.text); tint(b.right, s.text); tint(b.sub, s.muted); tint(b.side, s.muted)
+  raw(b.text, ""); raw(b.right, ""); raw(b.sub, ""); raw(b.side, "")
+  b.text:ClearAllPoints(); b.right:ClearAllPoints()
   b:Show()
   return b
 end
-
--- npc : boss qui fait tomber l'objet, pour sa chance de butin (rien pour une récompense de quête)
-local function itemLine(i, y, x, indent, npc)
-  local b = line(i)
-  b:SetPoint("TOP", win, "TOP", 0, -y)
-  b.icon:Show(); b.icon:ClearAllPoints(); b.icon:SetPoint("LEFT", indent or 0, 0)
-  local GetIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
-  b.icon:SetTexture((GetIcon and GetIcon(x.d.id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
-  -- Liseré de la couleur de qualité autour de l'icône
-  local q = QUALITY[x.d.q or 2] or QUALITY[2]
-  b.edge:SetColorTexture(q[1], q[2], q[3], 0.9); b.edge:Show()
-  local wish = ns.Wishlist and ns:Wishlist()[x.d.id]
-  local bis = ns.IsRankBis and ns:IsRankBis(x.d.id)
-  b.text:SetText(ns:ItemLinkOrName(x.d.id) .. (bis and ("  |cff" .. hex(ACC()) .. "BiS|r") or "") .. (wish and " |cffffd100★|r" or ""))
-  local p, kills = nil, nil
-  if npc and ns.DropChance then p, kills = ns.DropChance(npc, x.d.id) end
-  local chance = p and ("|cff" .. hex(S().muted) .. ns.ChanceText(p) .. "|r") or nil
-  if x.gain then b.right:SetText(string.format("|cff%s+%.1f|r", GREEN, x.gain) .. (chance and ("  " .. chance) or ""))
-  else b.right:SetText(chance or "") end
-  b.id, b.entry, b.drop, b.kills = x.d.id, x, p or false, kills or false
-end
-
--- « aussi : Kern +5.1 · Sneezy +2.0 » (membres du groupe avec l'addon)
-local function groupText(list, maxN)
-  local parts = {}
-  -- Prénom seul, sauf si deux joueurs du groupe ont le même : nom complet
-  local firsts = {}
-  for _, g in ipairs(list or {}) do
-    local f = (ns.ShortName(g.name):gsub(" .*$", ""))
-    firsts[f] = (firsts[f] or 0) + 1
-  end
-  for k, g in ipairs(list or {}) do
-    if k > (maxN or 3) then parts[#parts + 1] = "+" .. (#list - k + 1); break end
-    local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[g.class or ""]
-    local h = cc and string.format("%02x%02x%02x", cc.r * 255, cc.g * 255, cc.b * 255) or "ffffff"
-    local f = (ns.ShortName(g.name):gsub(" .*$", ""))
-    parts[#parts + 1] = string.format("|cff%s%s|r |cff%s+%.1f|r", h, firsts[f] > 1 and ns.ShortName(g.name) or f, GREEN, g.gain)
-  end
-  return table.concat(parts, "   ")
-end
-local function subLine(i, y, text, indent)
-  local b = line(i)
-  b:SetPoint("TOP", win, "TOP", 0, -y)
-  b:SetHeight(15)
-  b.icon:Hide()
-  b.text:ClearAllPoints(); b.text:SetPoint("LEFT", indent or 23, 0); b.text:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
-  if T then T.font(b.text, "regular", 11) end
-  local m = S().muted; b.text:SetTextColor(m[1], m[2], m[3])
-  b.text:SetText(text); b.right:SetText("")
-  return b
-end
-
-local function bossLine(i, y, npc, name, right, dead, current)
-  local b = line(i)
-  b:SetPoint("TOP", win, "TOP", 0, -y)
-  b:SetHeight(HEAD); b.boss = npc
-  b.icon:Show(); b.icon:ClearAllPoints(); b.icon:SetPoint("LEFT", 0, 0); b.icon:SetSize(HEAD - 4, HEAD - 4)
-  pcall(b.icon.SetTexCoord, b.icon, 0, 1, 0, 1)
-  if ns.SetBossPortrait then pcall(ns.SetBossPortrait, b.icon, npc) else b.icon:SetTexture("Interface\\Icons\\INV_Misc_Bone_Skull_02") end
-  pcall(b.icon.SetMask, b.icon, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
-  if b.icon.SetDesaturated then b.icon:SetDesaturated(dead and true or false) end
-  b.icon:SetAlpha(dead and 0.5 or 1)
-  b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.icon, "RIGHT", 8, 0); b.text:SetPoint("RIGHT", b.right, "LEFT", -8, 0)
-  if T then T.font(b.text, "medium", 13); T.font(b.right, "regular", 11) end
-  local s, a = S(), ACC()
-  local c = dead and s.muted or s.text
-  b.text:SetTextColor(c[1], c[2], c[3]); b.right:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
-  b.text:SetText(name); b.right:SetText(right or "")
-  -- Boss en cible avec une amélioration : ligne mise en avant
-  if current and not dead then
-    b.sel:SetColorTexture(a[1], a[2], a[3], 0.12); b.sel:Show()
-    b.bar:SetColorTexture(a[1], a[2], a[3], 1); b.bar:Show()
-  end
-  return b
-end
-
-local function headLine(i, y, text, right, muted)
-  local b = line(i)
-  b:SetPoint("TOP", win, "TOP", 0, -y)
-  b.icon:Hide()
-  b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 0, 0); b.text:SetPoint("RIGHT", b.right, "LEFT", -6, 0)
-  if T then T.font(b.text, muted and "regular" or "medium", muted and 11 or 12); T.font(b.right, "regular", 11) end
+-- Titre de partie, un filet, et à droite ce qui la précise
+local function section(i, y, label, right)
+  local b = line(i, y, ROW)
   local s = S()
-  local c = muted and s.muted or s.text
-  b.text:SetTextColor(c[1], c[2], c[3]); b.right:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
-  b.text:SetText(text); b.right:SetText(right or "")
+  tint(b.text, ACC()); tint(b.right, s.muted)
+  raw(b.text, ns.Tr(label)); raw(b.right, right)
+  b.text:SetPoint("LEFT"); b.right:SetPoint("RIGHT")
+  b.rule:ClearAllPoints(); b.rule:SetPoint("LEFT", b.text, "RIGHT", 8, 0)
+  if (right or "") ~= "" then b.rule:SetPoint("RIGHT", b.right, "LEFT", -8, 0) else b.rule:SetPoint("RIGHT") end
+  b.rule:SetVertexColor(s.border[1], s.border[2], s.border[3], 1); b.rule:Show()
   return b
 end
--- Titre de partie : texte discret et filet jusqu'au bord
-local function section(i, y, text)
-  local b = headLine(i, y, text, nil, true)
-  b.text:SetPoint("RIGHT", b, "LEFT", 0, 0)
-  b.text:ClearAllPoints(); b.text:SetPoint("LEFT", 0, 0)
-  b.right:SetText("")
-  b.bar:ClearAllPoints(); b.bar:SetHeight(1); b.bar:SetPoint("LEFT", b.text, "RIGHT", 8, 0); b.bar:SetPoint("RIGHT", 0, 0)
-  local s = S(); b.bar:SetColorTexture(s.border[1], s.border[2], s.border[3], 1); b.bar:Show()
+local function note(i, y, text) -- phrase seule, discrète
+  local b = line(i, y, ROW)
+  b.text:SetPoint("LEFT"); b.text:SetPoint("RIGHT")
+  tint(b.text, S().muted); raw(b.text, text)
+  return b
+end
+-- « 6 autres objets », « Réduire » : un clic déplie ou replie la partie ; rest : ce qui dépasse encore, déplié
+local function more(i, y, key, n, rest)
+  local b = note(i, y, state[key] and "▲  " .. ns.Tr("Réduire") or "▼  " .. ns.Tr(ns.N(n, "autre objet", "autres objets")))
+  if state[key] and rest > 0 then
+    b.right:SetPoint("RIGHT"); tint(b.right, S().muted); raw(b.right, ns.FrEn("et " .. ns.N(rest, "plus petit", "plus petits"), "and " .. rest .. " smaller"))
+  end
+  b.more = key
+  b.sel:SetVertexColor(1, 1, 1, 0.05)
+  return b
+end
+-- Objet : sur deux lignes (big : le nom et le gain, dessous le boss et la chance) ou une seule
+local function itemLine(i, y, x, big)
+  local b = line(i, y, big and TALL or ROW)
+  local size = big and 26 or 16
+  b.icon:ClearAllPoints(); b.icon:SetPoint("LEFT", 1, 0); b.icon:SetSize(size, size); b.icon:SetTexture(iconOf(x.d.id)); b.icon:Show()
+  local q = quality(x.d)
+  b.edge:SetSize(size + 2, size + 2); b.edge:SetVertexColor(q[1], q[2], q[3], 0.9); b.edge:Show()
+  if big then
+    b.right:SetPoint("TOPRIGHT", 0, -4)
+    b.text:SetPoint("TOPLEFT", size + 10, -4); b.text:SetPoint("TOPRIGHT", b.right, "TOPLEFT", -8, 0)
+    b.side:ClearAllPoints(); b.side:SetPoint("TOPRIGHT", 0, -19); b.side:Show()
+    b.sub:ClearAllPoints(); b.sub:SetPoint("TOPLEFT", size + 10, -19); b.sub:SetPoint("TOPRIGHT", b.side, "TOPLEFT", -8, 0); b.sub:Show()
+  else
+    b.right:SetPoint("RIGHT"); b.text:SetPoint("LEFT", size + 9, 0); b.text:SetPoint("RIGHT", b.right, "LEFT", -8, 0)
+  end
+  local wish = ns.Wishlist and ns:Wishlist()[x.d.id]
+  local bis = x.gain and ns.IsRankBis and ns:IsRankBis(x.d.id)
+  raw(b.text, itemName(x.d) .. (bis and "  |cff" .. hex(ACC()) .. "BiS|r" or "") .. (wish and " |cffffd100★|r" or ""))
+  b.id, b.entry = x.d.id, x
+  if x.npc then
+    b.npc = x.npc
+    local p, kills = nil, nil
+    if ns.DropChance then p, kills = ns.DropChance(x.npc, x.d.id) end
+    b.drop, b.kills = p or false, kills or false
+  end
   return b
 end
 
--- Seules ces deux lignes changent chaque seconde, pas la fenêtre. Vrai si la course est montrée
+-- Seules ces lignes changent chaque seconde, pas la fenêtre. Vrai si la course est montrée
 local function paintFoot()
   if not (win and win:IsShown()) then return false end
-  local left, right
-  if ns.RunText and not (ns.db.dungeonWin and ns.db.dungeonWin.folded) then left, right = ns.RunText() end
-  win.foot:SetShown(left ~= nil); win.gain:SetShown(left ~= nil)
+  local left, right, done
+  if ns.RunText then left, right, done = ns.RunText() end
+  win.foot:SetShown(left ~= nil); win.gain:SetShown(left ~= nil); win.run:SetShown(left ~= nil)
   if not left then return false end
-  ns.SetShownText(win.foot, left); ns.SetShownText(win.gain, right)
+  raw(win.foot, left); raw(win.gain, right)
+  if done then win.foot:SetTextColor(0.3, 1, 0.4) else tint(win.foot, S().text) end -- (terminé : le temps ne bouge plus)
   return true
 end
 ns.PaintRunFoot = paintFoot
 
+-- Les portraits des boss. Renvoie la hauteur prise
+local function showHeads(all, y)
+  local per = math.max(1, math.floor((W - 2 * PAD + 5) / (HEAD + 5)))
+  for k, b in ipairs(all) do
+    local h = win.heads[k]
+    if not h then h = makeHead(win); win.heads[k] = h end
+    local s, a = S(), ACC()
+    h.npc, h.boss = b.npc, b
+    h:ClearAllPoints(); h:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + ((k - 1) % per) * (HEAD + 5), -y - math.floor((k - 1) / per) * (HEAD + 6))
+    if ns.SetBossPortrait then pcall(ns.SetBossPortrait, h.face, b.npc) else h.face:SetTexture("Interface\\Icons\\INV_Misc_Bone_Skull_02") end
+    if h.face.SetDesaturated then h.face:SetDesaturated(b.dead) end
+    h.face:SetAlpha(b.dead and 0.45 or 1)
+    h.check:SetShown(b.dead)
+    local c = state.focus == b.npc and not b.dead and a or (#b.ups > 0 and not b.dead and { 0.3, 0.95, 0.4 }) or s.border
+    h.ring:SetVertexColor(c[1], c[2], c[3], 1)
+    h.glow:SetVertexColor(c[1], c[2], c[3], 0.9); h.glow:Hide()
+    -- Infobulle : vaincu et quand, ses objets pour toi, et la chance qu'il en donne au moins un
+    local at = b.dead and ns.RunBossTime and ns.RunBossTime(b.npc)
+    h.state = b.dead and ns.Tr("Vaincu") .. (at and " · " .. at or "") or ""
+    h.tip = {}
+    local any = not b.dead and #b.ups > 0 and ns.UpgradeChance and ns.UpgradeChance(b.npc, b.ups)
+    if any then h.tip = { string.format("Chance qu'il fasse tomber au moins une de tes améliorations : %s.", ns.ChanceText(any)), "Taux de butin relevés sur Wowhead Forever." } end
+    h:Show()
+  end
+  for k = #all + 1, #win.heads do win.heads[k]:Hide() end
+  return #all > 0 and math.ceil(#all / per) * (HEAD + 6) or 0
+end
+
+local QUEST_STATE = { log = "|cff" .. GREEN .. "en cours|r", ok = "|cffffd100à prendre|r", pre = "|cffff9a3cpréalable à faire|r", low = "niveau trop bas" }
 function ns:RefreshDungeonWindow()
   if not win or not state.zid then return end
-  -- Restaure l'ancrage du texte (les lignes d'objets le décalent après l'icône)
-  for _, b in ipairs(win.lines) do
-    b:Hide(); b.text:ClearAllPoints(); b.text:SetPoint("LEFT", b.icon, "RIGHT", 7, 0); b.text:SetPoint("RIGHT", b.right, "LEFT", -8, 0)
-    b.bar:ClearAllPoints(); b.bar:SetWidth(2); b.bar:SetPoint("TOPLEFT", -PAD + 2, -2); b.bar:SetPoint("BOTTOMLEFT", -PAD + 2, 2)
-  end
+  for _, b in ipairs(win.lines) do b:Hide() end
   paint()
   local list = wings(state.parent)
   state.zid = contentZone()
   local name = ns.InstanceName and ns.InstanceName(state.zid) or "Donjon"
   -- Titre sans l'abréviation (« Pic Rochenoire supérieur (UBRS) ») : il tient à côté des boutons
   win.title:SetText((tostring(name):gsub("%s*%b()%s*$", "")))
+  win.title:SetPoint("TOPRIGHT", list and -94 or -50, -10)
   win.prev:SetShown(list ~= nil); win.next:SetShown(list ~= nil)
-  local folded = ns.db.dungeonWin and ns.db.dungeonWin.folded
+  local folded = ns.db.dungeonWin and ns.db.dungeonWin.folded and true or false
   win.fold.t:SetText(folded and "+" or "–")
-  local bosses, quests, forGroup, nGroup = build(state.zid)
-  local nUp = 0
-  for _, b in ipairs(bosses) do if not state.killed[b.npc] then nUp = nUp + 1 end end
-  local acc = hex(ACC())
+  local all, mine, quests, forGroup, nGroup = build(state.zid)
+  local nDead = 0
+  for _, b in ipairs(all) do if b.dead then nDead = nDead + 1 end end
+  local run = paintFoot()
+  win.count:ClearAllPoints()
+  if run then win.count:SetPoint("BOTTOMLEFT", win.foot, "BOTTOMRIGHT", 14, 1) else win.count:SetPoint("TOPLEFT", PAD, -33) end
+  raw(win.count, #all > 0 and string.format("|cff%sBoss|r %d / %d", hex(S().muted), nDead, #all) or "")
   -- Spé pour laquelle les gains sont calculés (celle de ce personnage, suivie quand elle change)
   local profile, pkey = ns:GetProfile()
   state.profileKey = pkey
-  local spec = ns.SpecOnly and ns.SpecOnly(profile.name) or profile.name
-  win.sub:SetText("|cffffffff" .. tostring(spec or "") .. "|r · " .. (#bosses == 0 and "aucune amélioration ici"
-    or string.format("|cff%s%d|r ", acc, #bosses) .. ns.FrEn("boss avec une amélioration", #bosses > 1 and "bosses with an upgrade" or "boss with an upgrade")
-      .. string.format("%s", nUp < #bosses and (" · " .. (#bosses - nUp) .. " vaincu" .. ((#bosses - nUp) > 1 and "s" or "")) or ""))
-    .. (nGroup > 0 and string.format(" · %d du groupe avec l'addon", nGroup) or ""))
-  local foot = paintFoot()
-  if folded then win:SetHeight(TOP - 6); win.rule:Hide() return end
-  win.rule:Show()
-  local y, i = TOP + 2, 0
-  for k, b in ipairs(bosses) do
-    if k > MAX_BOSSES then break end
-    local dead = state.killed[b.npc]
-    local bname = ns.NpcName(b.npc) or "Monstres de l'instance"
+  win.rule:SetShown(not folded)
+  local y, i = TOP + 9, 0
+  if folded then
+    showHeads({}, y); win:SetHeight(TOP + 2)
+    if not win.pinned then pin() end
+    return
+  end
+  y = y + showHeads(all, y)
+
+  -- Ce qui t'améliore, le plus gros gain d'abord : seulement ce qui peut encore tomber
+  y = y + 2
+  i = i + 1; section(i, y, "Pour toi", ns.Tr(ns.SpecOnly and ns.SpecOnly(profile.name) or profile.name or "")); y = y + ROW + 1
+  for k, x in ipairs(mine) do
+    if k > (state.allMine and ALL_MINE or MAX_MINE) then break end
     i = i + 1
-    -- À droite : « Vaincu » seulement ; le nom du boss garde la place (le gain de chaque objet est en dessous)
-    local at = dead and ns.RunBossTime and ns.RunBossTime(b.npc)
-    local bl = bossLine(i, y, b.npc, bname, dead and "Vaincu" .. (at and " · " .. at or "") or "", dead, state.focus == b.npc)
-    local any = ns.UpgradeChance and ns.UpgradeChance(b.npc, b.ups)
-    if any then
-      bl.tipText = { bname, string.format("Chance qu'il fasse tomber au moins une de tes améliorations : %s.", ns.ChanceText(any)),
-        "Taux de butin relevés sur Wowhead Forever." }
-    end
-    y = y + HEAD
-    if not dead then
-      for j = 1, math.min(MAX_ITEMS, #b.ups) do
-        local x = b.ups[j]
-        i = i + 1; itemLine(i, y, x, 30, b.npc); y = y + ROW
-        if x.group and #x.group > 0 then i = i + 1; subLine(i, y, "aussi :  " .. groupText(x.group), 53); y = y + 15 end
-      end
-      if #b.ups > MAX_ITEMS then i = i + 1; subLine(i, y, "+" .. ns.N(#b.ups - MAX_ITEMS, "autre objet", "autres objets"), 53); y = y + 15 end
-    end
-    y = y + 4
+    local b = itemLine(i, y, x, true)
+    raw(b.right, string.format("|cff%s+%.1f|r", GREEN, x.gain))
+    raw(b.side, b.drop and ns.ChanceText(b.drop) or "")
+    raw(b.sub, (ns.NpcName(x.npc) or ns.Tr("Monstres de l'instance"))
+      .. (x.group and #x.group > 0 and " · " .. ns.FrEn("aussi", "also") .. " " .. groupText(x.group, 2, true) or ""))
+    if state.focus and state.focus == x.npc then local a = ACC(); b.sel:SetVertexColor(a[1], a[2], a[3], 0.16); b.sel:Show() end
+    y = y + TALL
   end
-  if #bosses > MAX_BOSSES then i = i + 1; headLine(i, y, ns.N(#bosses - MAX_BOSSES, "autre boss : page Donjons et raids", "autres boss : page Donjons et raids"), nil, true); y = y + ROW end
-  -- Butin qui ne t'améliore pas mais sert à d'autres membres du groupe (aide au partage)
+  if #mine > MAX_MINE then i = i + 1; more(i, y, "allMine", #mine - MAX_MINE, #mine - ALL_MINE); y = y + ROW end
+  if #mine == 0 then
+    local had = false
+    for _, b in ipairs(all) do had = had or #b.ups > 0 end
+    i = i + 1; note(i, y, ns.Tr(had and "Tes boss sont vaincus : plus rien à gagner ici." or "Rien de mieux que ton équipement ici.")); y = y + ROW
+  end
+
+  -- Ce qui ne t'améliore pas mais sert à d'autres membres du groupe : une ligne par objet (le boss : au survol)
   if #forGroup > 0 then
-    y = y + 6
-    i = i + 1; section(i, y, "Utile au groupe"); y = y + ROW
+    y = y + 5
+    i = i + 1; section(i, y, "Pour le groupe", ns.FrEn(nGroup .. " avec l'addon", nGroup .. " with the addon")); y = y + ROW + 1
     for k, x in ipairs(forGroup) do
-      if k > 5 then i = i + 1; headLine(i, y, "+" .. ns.N(#forGroup - 5, "autre objet", "autres objets"), nil, true); y = y + ROW; break end
-      i = i + 1; itemLine(i, y, x, 0, x.npc); y = y + ROW
-      i = i + 1; subLine(i, y, groupText(x.group) .. "   · " .. (ns.NpcName(x.npc) or "monstres"), 23); y = y + 15
-    end
-  end
-  if #quests > 0 then
-    y = y + 6
-    i = i + 1; section(i, y, "Quêtes de l'instance"); y = y + ROW
-    local STATE = { log = "|cff" .. GREEN .. "en cours|r", ok = "|cffffd100à prendre|r", pre = "|cffff9a3cpréalable à faire|r", low = "niveau trop bas" }
-    for k, q in ipairs(quests) do
-      if k > 4 then break end
-      local right = q.state == "log" and q.progress and ("|cff" .. GREEN .. q.progress .. "|r") or STATE[q.state] or ""
+      if k > (state.allGroup and ALL_GROUP or MAX_GROUP) then break end
       i = i + 1
-      local h = headLine(i, y, q.name, right)
+      local b = itemLine(i, y, x)
+      raw(b.right, groupText(x.group, 1))
+      if state.focus and state.focus == x.npc then local a = ACC(); b.sel:SetVertexColor(a[1], a[2], a[3], 0.16); b.sel:Show() end
+      y = y + ROW
+    end
+    if #forGroup > MAX_GROUP then i = i + 1; more(i, y, "allGroup", #forGroup - MAX_GROUP, #forGroup - ALL_GROUP); y = y + ROW end
+  end
+
+  -- Quêtes dont la récompense t'améliore : la quête et son état, dessous la récompense (chez qui, et quoi faire : au survol)
+  if #quests > 0 then
+    y = y + 5
+    i = i + 1; section(i, y, "Quêtes"); y = y + ROW + 1
+    for k, q in ipairs(quests) do
+      if k > MAX_QUESTS then break end
+      local x = q.ups[1]
+      i = i + 1
+      local b = itemLine(i, y, x, true)
+      raw(b.text, q.name)
+      raw(b.right, q.state == "log" and q.progress and "|cff" .. GREEN .. ns.Tr(q.progress) .. "|r" or ns.Tr(QUEST_STATE[q.state] or " "))
+      raw(b.sub, itemName(x.d)); raw(b.side, string.format("|cff%s+%.1f|r", GREEN, x.gain))
       local tip = { q.name }
       if q.obj and q.obj ~= "" then tip[#tip + 1] = q.obj end
-      if q.npcName then tip[#tip + 1] = "Donnée par " .. q.npcName .. (q.npcZone and ns.ZoneName and (" (" .. (ns.ZoneName(q.npcZone) or "?") .. ")") or "") end
-      for _, pq in ipairs(q.preNames or {}) do if not pq.done then tip[#tip + 1] = "Préalable : " .. pq.name end end
-      h.tipText = tip
-      y = y + ROW
-      if q.state ~= "log" and q.npcName then
-        i = i + 1
-        local pre
-        for _, pq in ipairs(q.preNames or {}) do if not pq.done and not pre then pre = pq.name end end
-        subLine(i, y, (q.state == "pre" and pre and ("Avant : " .. pre)
-          or ("Donnée par " .. q.npcName .. (q.npcZone and ns.ZoneName and (" · " .. (ns.ZoneName(q.npcZone) or "")) or ""))), 0)
-        y = y + 15
-      end
-      i = i + 1; itemLine(i, y, q.ups[1], 0); y = y + ROW
+      if q.npcName then tip[#tip + 1] = ns.Tr("Donnée par") .. " " .. q.npcName .. (q.npcZone and ns.ZoneName and (" (" .. (ns.ZoneName(q.npcZone) or "?") .. ")") or "") end
+      for _, pq in ipairs(q.preNames or {}) do if not pq.done then tip[#tip + 1] = ns.FrEn("Préalable : ", "Prerequisite: ") .. pq.name end end
+      b.extra = tip
+      y = y + TALL
     end
   end
-  win:SetHeight(y + 10 + (foot and 20 or 0))
+  win:SetHeight(y + 9)
+  if not win.pinned then pin() end
 end
 
 ---------------------------------------------------------------------------
@@ -587,15 +646,13 @@ end
 ---------------------------------------------------------------------------
 local alert
 local function makeAlert()
-  local a = CreateFrame("Frame", "WFOBossAlert", UIParent)
+  local a = CreateFrame("Frame", "WFOBossAlert", UIParent, "TooltipBackdropTemplate")
   a:SetSize(380, 64); a:SetPoint("TOP", UIParent, "TOP", 0, -150); a:SetFrameStrata("HIGH")
-  if T then T.shadow(a); a.frame = T.box(a, "BACKGROUND", 8) end
-  a.bar = a:CreateTexture(nil, "ARTWORK"); a.bar:SetWidth(3); a.bar:SetPoint("TOPLEFT", 1, -10); a.bar:SetPoint("BOTTOMLEFT", 1, 10)
-  a.edge = a:CreateTexture(nil, "ARTWORK"); a.edge:SetSize(42, 42); a.edge:SetPoint("LEFT", 14, 0)
+  a.edge = a:CreateTexture(nil, "ARTWORK"); a.edge:SetSize(42, 42); a.edge:SetPoint("LEFT", 12, 0)
   a.icon = a:CreateTexture(nil, "ARTWORK", nil, 1); a.icon:SetSize(40, 40); a.icon:SetPoint("CENTER", a.edge); a.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  a.kicker = fs(a, "medium", 11); a.kicker:SetPoint("TOPLEFT", a.edge, "TOPRIGHT", 12, -1); a.kicker:SetPoint("RIGHT", -14, 0)
-  a.title = fs(a, "bold", 14); a.title:SetPoint("TOPLEFT", a.kicker, "BOTTOMLEFT", 0, -3); a.title:SetPoint("RIGHT", -14, 0)
-  a.line = fs(a, "regular", 12); a.line:SetPoint("TOPLEFT", a.title, "BOTTOMLEFT", 0, -3); a.line:SetPoint("RIGHT", -14, 0)
+  a.kicker = fs(a, 12); a.kicker:SetPoint("TOPLEFT", a.edge, "TOPRIGHT", 12, 0); a.kicker:SetPoint("RIGHT", -12, 0)
+  a.title = fs(a, 14); a.title:SetPoint("TOPLEFT", a.kicker, "BOTTOMLEFT", 0, -2); a.title:SetPoint("RIGHT", -12, 0)
+  a.line = fs(a, 12); a.line:SetPoint("TOPLEFT", a.title, "BOTTOMLEFT", 0, -2); a.line:SetPoint("RIGHT", -12, 0)
   a:SetScript("OnUpdate", function(self, dt)
     self.t = (self.t or 0) + dt
     local left = (self.dur or 8) - self.t
@@ -607,20 +664,17 @@ end
 local function showAlert(boss)
   alert = alert or makeAlert()
   local s, ac, x = S(), ACC(), boss.ups[1]
-  if alert.frame then alert.frame:SetColors(s.panel, ac, 0.98) end
-  alert.bar:SetColorTexture(ac[1], ac[2], ac[3], 1)
-  local q = QUALITY[x.d.q or 2] or QUALITY[2]
+  local q = quality(x.d)
   alert.edge:SetColorTexture(q[1], q[2], q[3], 1)
-  local GetIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
-  alert.icon:SetTexture((GetIcon and GetIcon(x.d.id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
-  alert.kicker:SetTextColor(ac[1], ac[2], ac[3])
+  alert.icon:SetTexture(iconOf(x.d.id))
+  tint(alert.kicker, ac)
   alert.kicker:SetText(#boss.ups > 1 and string.format("Ce boss peut faire tomber %d améliorations pour toi", #boss.ups)
     or "Ce boss peut faire tomber une amélioration pour toi")
-  alert.title:SetTextColor(s.text[1], s.text[2], s.text[3])
+  tint(alert.title, s.text)
   alert.title:SetText(ns.NpcName(boss.npc) or "")
-  alert.line:SetTextColor(s.text[1], s.text[2], s.text[3])
+  tint(alert.line, s.text)
   local p = ns.DropChance and ns.DropChance(boss.npc, x.d.id)
-  alert.line:SetText(ns:ItemLinkOrName(x.d.id) .. string.format("   |cff%s+%.1f|r", GREEN, x.gain)
+  alert.line:SetText(itemName(x.d) .. string.format("   |cff%s+%.1f|r", GREEN, x.gain)
     .. (p and string.format("  |cff%s%s de chance|r", hex(s.muted), ns.ChanceText(p)) or string.format("  |cff%s(+%.0f %%)|r", hex(s.muted), x.pct or 0)))
   alert.t, alert.dur = 0, 8
   alert:SetAlpha(1); alert:Show()
@@ -687,6 +741,7 @@ local function update(force)
     state.zone, state.killed, state.closed, state.manual = key, {}, false, false
     state.byHand = false
     state.alerted, state.focus = {}, nil
+    state.allMine, state.allGroup = false, false
     state.copy, state.recheck = nil, false
     state.wing = wingFromText(parent, iname) or wingFromText(parent, GetSubZoneText and GetSubZoneText()) or wingBySize(parent) or 1
   elseif back then state.recheck = true end

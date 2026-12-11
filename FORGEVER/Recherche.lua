@@ -85,6 +85,7 @@ local function openInstance(zid, tab, what)
   resetScroll()
   ns:ShowHub("instances")
 end
+ns._OpenInstance = openInstance -- (portrait d'un boss dans la fenêtre du donjon)
 
 ---------------------------------------------------------------------------
 -- Les sources. Chacune appelle put(rang, ligne) ; ligne : { name, sub, icon, color, tie (plus petit : avant), open }

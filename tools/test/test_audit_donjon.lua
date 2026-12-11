@@ -135,19 +135,20 @@ end
 GameTooltip.SetText = oSetText
 check("survol des 4 boutons : infobulle affichée, sans erreur", okBtn and tips == 4)
 
--- Icône d'un boss vaincu : à moitié transparente, et pleine quand la ligne sert ensuite à un objet
-local function alphas() for _, b in ipairs(WFODungeonFrame.lines) do b.icon.SetAlpha = function(s, a) s._a = a end end end
-alphas(); ns:RefreshDungeonWindow()
-local order = {}
-for _, b in ipairs(WFODungeonFrame.lines) do if b._shown and b.boss then order[#order + 1] = b.boss end end
-st.killed[order[2]] = true; ns:RefreshDungeonWindow()
-st.killed[order[1]] = true; ns:RefreshDungeonWindow()
-local bad, half = 0, 0
-for _, b in ipairs(WFODungeonFrame.lines) do
-  if b._shown and b.boss and st.killed[b.boss] and b.icon._a == 0.5 then half = half + 1 end
-  if b._shown and rawget(b, "id") and b.icon._a ~= 1 then bad = bad + 1 end
+-- Boss vaincu : portrait gris, estompé et coché, rendu à ses couleurs s'il sert ensuite à un autre ; son butin sort de la liste
+local heads = WFODungeonFrame.heads
+for _, h in ipairs(heads) do h.face.SetAlpha = function(s, a) s._a = a end; h.face.SetDesaturated = function(s, d) s._d = d end end
+local h1, h2 = heads[1].npc, heads[2].npc
+st.killed[h1], st.killed[h2] = true, true; ns:RefreshDungeonWindow()
+local good, loot = true, 0
+for _, h in ipairs(heads) do
+  if h._shown then
+    local dead = h.npc == h1 or h.npc == h2
+    good = good and h.face._a == (dead and 0.45 or 1) and h.face._d == dead and h.check._shown == dead
+  end
 end
-check("boss vaincus grisés, icônes des objets pleines", half == 2 and bad == 0)
+for _, b in ipairs(WFODungeonFrame.lines) do if b._shown and (b.npc == h1 or b.npc == h2) then loot = loot + 1 end end
+check("boss vaincus : portraits estompés et cochés, butin retiré de la liste", good and loot == 0)
 leave()
 
 ---------------------------------------------------------------------------

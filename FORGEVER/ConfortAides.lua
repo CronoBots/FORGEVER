@@ -198,10 +198,23 @@ local function cooldown()
     button.icon:SetDesaturated(duration > 0 and num(enable) == 0)
   end
 end
+-- Posé sur la fenêtre du donjon (signalé le 11/12/2026 : il en cachait un coin) ? Renvoie son bord gauche et sa hauteur
+local function onDungeon()
+  local w = rawget(_G, "WFODungeonFrame")
+  if not (w and w:IsShown()) then return nil end
+  local l, r, t, b = w:GetLeft(), w:GetRight(), w:GetTop(), w:GetBottom()
+  local x, y = button:GetCenter()
+  if not (num(l) and num(r) and num(t) and num(b) and num(x) and num(y)) then return nil end
+  if x + 26 < l or x - 26 > r or y - 60 > t or y + 26 < b then return nil end -- (60 : le nom de la quête est dessous)
+  return l, r, y
+end
 local function place()
   local p = ns.db.confortPos and ns.db.confortPos.objetQuete
   button:ClearAllPoints()
   if type(p) == "table" and p[1] then button:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) else button:SetPoint("CENTER", UIParent, "CENTER", 260, -190) end
+  -- À côté de la fenêtre du donjon, jamais dessus ; ta place à toi reste gardée pour la suite
+  local l, r, y = onDungeon()
+  if l then button:ClearAllPoints(); button:SetPoint("CENTER", UIParent, "BOTTOMLEFT", l > 200 and l - 95 or r + 95, y) end
 end
 local function build()
   local b = CreateFrame("Button", "FORGEVERObjetQuete", UIParent, "SecureActionButtonTemplate")
@@ -243,7 +256,7 @@ local function draw()
   local e = ns:ConfortOn("questItem") and choose() or nil
   if not e then if button then button.e = false; button:Hide() end return end
   if not button then button = build() end
-  if not button.moving and not button:IsShown() then place() end
+  if not button.moving and (not button:IsShown() or onDungeon()) then place() end
   button.e = e
   local quest = str(ask(C_QuestLog.GetTitleForQuestID, e.quest)) or ""
   if ns.SetShownText then ns.SetShownText(button.name, quest) else button.name:SetText(quest) end

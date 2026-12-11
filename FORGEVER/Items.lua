@@ -384,7 +384,10 @@ function ns:MemberUpgrade(rec, id)
   if not ns.ClassCanWear(d, rec.class, rec.level) then return nil end
   local gear, key = memberGear(rec)
   if not (gear and key) then return nil end
-  local function worn(sl) return gear[sl] and gear[sl].id or nil end
+  -- (emplacement vide : partagé « 0.0 »)
+  local function worn(sl) local w = gear[sl] and gear[sl].id; return w ~= 0 and w or nil end
+  local function locOf(x) local w = x and ns.DBItem(x); return w and w.loc end
+  local two = ns.TWOH_LOCS[locOf(worn(16)) or ""] -- arme à deux mains : sa main gauche n'est pas libre
   local new = scoreOf(id, key)
   if new <= 0 then return nil end
   local old
@@ -401,10 +404,12 @@ function ns:MemberUpgrade(rec, id)
   elseif ns.MH_LOCS[d.loc] then
     if worn(16) == id or worn(17) == id then return nil end
     old = scoreOf(worn(16), key)
-    if d.loc == "INVTYPE_WEAPON" and ns.DUAL_WIELD[rec.class] and worn(17) then old = math.min(old, scoreOf(worn(17), key)) end
+    local left = locOf(worn(17))
+    if d.loc == "INVTYPE_WEAPON" and ns.DUAL_WIELD[rec.class] and not two
+      and (not worn(17) or left == "INVTYPE_WEAPON" or left == "INVTYPE_WEAPONOFFHAND") then old = math.min(old, scoreOf(worn(17), key)) end
   elseif ns.OH_LOCS[d.loc] then
     if worn(17) == id then return nil end
-    old = scoreOf(worn(17), key)
+    old = scoreOf(two and worn(16) or worn(17), key)
   else return nil end
   local gain = new - (old or 0)
   if gain <= 0.05 then return nil end

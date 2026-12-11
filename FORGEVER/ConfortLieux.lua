@@ -82,6 +82,7 @@ local function fs(parent, _, size)
   t:SetJustifyH("LEFT"); t:SetWordWrap(false)
   return t
 end
+ns.GameText = fs -- (fenêtre du donjon : la même allure)
 -- Nom donné par le jeu, ou déjà dans la bonne langue : posé tel quel, sans passer par la traduction
 local function raw(t, s) if ns.SetShownText then ns.SetShownText(t, s) else t:SetText(s) end end
 local function skin() return ns.Theme and ns.Theme.skin() or { bg = { 0, 0, 0 }, border = { 0.3, 0.3, 0.3 }, text = { 1, 1, 1 }, muted = { 0.6, 0.6, 0.6 } } end

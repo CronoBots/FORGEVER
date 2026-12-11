@@ -122,5 +122,20 @@ DIST[12] = 230 ^ 2; b = go(); check("reparti : il disparaît", not b:IsShown())
 BLOB = 12; RunTickers(1); RunTimers(); check("dans la zone de la quête : il revient tout seul", b:IsShown()); BLOB = nil
 DIST = { [11] = 900, [12] = 400 }; b = go()
 check("touche du jeu", (_G["BINDING_NAME_CLICK FORGEVERObjetQuete:LeftButton"] or "") ~= "")
+-- Fenêtre du donjon affichée au même endroit : le bouton se pose à côté, sans perdre la place que tu as choisie
+do
+  local saved, pts = ns.db.confortPos and ns.db.confortPos.objetQuete, nil
+  local old, oCenter, oPoint = WFODungeonFrame, b.GetCenter, b.SetPoint
+  WFODungeonFrame = CreateFrame("Frame"); WFODungeonFrame:Show()
+  WFODungeonFrame.GetLeft = function() return 800 end; WFODungeonFrame.GetRight = function() return 1130 end
+  WFODungeonFrame.GetTop = function() return 600 end; WFODungeonFrame.GetBottom = function() return 150 end
+  local cx, cy = 942, 190
+  b.GetCenter = function() return cx, cy end
+  b.SetPoint = function(_, p, _, rp, x, y) pts = { p, rp, x, y }; if rp == "BOTTOMLEFT" then cx, cy = x, y end end
+  go(); check("sur la fenêtre du donjon : posé à côté", b:IsShown() and pts and pts[2] == "BOTTOMLEFT" and pts[3] == 705 and pts[4] == 190)
+  pts = nil; go(); check("à côté : il ne bouge plus", pts == nil)
+  check("ta place reste gardée", (ns.db.confortPos and ns.db.confortPos.objetQuete) == saved)
+  WFODungeonFrame, b.GetCenter, b.SetPoint = old, oCenter, oPoint
+end
 ns:SetConfort("questItem", false); RunTimers(); check("coupé", not b:IsShown())
 print("OK : petites aides (" .. n .. " points)")

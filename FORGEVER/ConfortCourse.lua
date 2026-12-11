@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
--- Confort, « Alertes et suivis » : la course en donjon. Temps, expérience et or gagnés en bas de la fenêtre du donjon
+-- Confort, « Alertes et suivis » : la course en donjon. Temps, expérience et or gagnés en haut de la fenêtre du donjon
 -- (DungeonWindow.lua), heure de chaque boss, meilleur temps et historique. Idée étudiée dans OneForAll (GPL-3), écrite
 -- pour FORGEVER. Rien n'est lu dans le journal de combat : les boss vaincus viennent de la fenêtre du donjon.
 
@@ -114,16 +114,24 @@ function ns.RunBossTime(npc)
   return t and clock(t) or nil
 end
 
--- Ligne du bas de la fenêtre du donjon : à gauche le temps et ton record, à droite ce que tu as gagné ; nil : rien
+-- Ligne de la course dans la fenêtre du donjon : le temps, ce que tu as gagné, et vrai s'il est terminé ; nil : rien
 function ns.RunText()
   if not cur or not ns:ConfortOn("dungeonRun") then return end
-  local old = best()[cur.zid]
-  local left = (cur.done and ns.Tr("Terminé en") .. " " or "") .. clock(cur.done or now() - cur.start)
-  if cur.record then left = left .. " · " .. ns.Tr("nouveau record") elseif old and old ~= cur.done then left = left .. " · " .. ns.Tr("ton record") .. " " .. clock(old) end
   local right = {}
   if cur.xp > 0 then right[#right + 1] = "+" .. ns.BigNum(cur.xp) .. " XP" end
   if cur.gold > 0 then right[#right + 1] = ns.MoneyShort(cur.gold) end
-  return left, table.concat(right, " · ")
+  return clock(cur.done or now() - cur.start), table.concat(right, " · "), cur.done ~= nil
+end
+-- Son infobulle : { libellé, valeur } ou { phrase }
+function ns.RunDetails()
+  if not cur or not ns:ConfortOn("dungeonRun") then return end
+  local old, out = best()[cur.zid], {}
+  out[1] = { cur.done and "Terminé en" or "Temps passé", clock(cur.done or now() - cur.start) }
+  if cur.record then out[#out + 1] = { "C'est ton nouveau record !" } elseif old and old ~= cur.done then out[#out + 1] = { "Ton record", clock(old) } end
+  if cur.xp > 0 then out[#out + 1] = { "Expérience gagnée", "+" .. ns.BigNum(cur.xp) } end
+  if cur.gold > 0 then out[#out + 1] = { "Or gagné", ns.MoneyShort(cur.gold) } end
+  if cur.deaths > 0 then out[#out + 1] = { "Morts", tostring(cur.deaths) } end
+  return out
 end
 
 local ev = CreateFrame("Frame")
