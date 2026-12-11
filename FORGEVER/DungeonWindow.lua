@@ -6,7 +6,7 @@ local ADDON, ns = ...
 ns.DeferModule("perso", function()
 
 -- Largeur, marge, ligne simple, ligne double, portrait, bas de l'en-tête ; objets montrés avant « autres objets »
-local W, PAD, ROW, TALL, HEAD, TOP, MAX_MINE, MAX_GROUP, MAX_TRASH, MAX_QUESTS = 330, 12, 20, 34, 29, 54, 6, 5, 3, 4
+local W, PAD, ROW, TALL, HEAD, TOP, MAX_MINE, MAX_GROUP, MAX_TRASH, MAX_QUESTS = 330, 12, 20, 34, 29, 54, 6, 5, 3, 6
 local ALL_MINE, ALL_GROUP = 14, 12 -- (dépliées : jamais plus haut que l'écran)
 local win
 local state = { zid = nil, parent = nil, wing = nil, manual = false, killed = {}, closed = false, zone = nil }
@@ -152,13 +152,22 @@ local function groupNeeds(id, group)
 end
 
 -- Avancement d'une quête du journal : « 1/5 » (premier objectif pas encore fait), ou « à rendre »
+-- Objectif fini ? nil si le jeu cache la valeur (combat)
+local function finished(o)
+  local f = o.finished
+  if issecretvalue and issecretvalue(f) then return nil end
+  return f and true or false
+end
 local function questProgress(qid)
   if not (C_QuestLog and C_QuestLog.GetQuestObjectives) then return nil end
   local ok, objs = pcall(C_QuestLog.GetQuestObjectives, qid)
   if not ok or type(objs) ~= "table" or #objs == 0 then return nil end
   local all = true
   for _, o in ipairs(objs) do
-    if type(o) == "table" and not o.finished then
+    local fin
+    if type(o) == "table" then fin = finished(o) else fin = true end
+    if fin == nil then return nil end
+    if fin == false then
       all = false
       if ns.isNum(o.numFulfilled) and ns.isNum(o.numRequired) and o.numRequired > 0 then
         return string.format("%d/%d", o.numFulfilled, o.numRequired)
@@ -166,6 +175,36 @@ local function questProgress(qid)
     end
   end
   return all and "à rendre" or nil
+end
+
+-- Prochain objectif d'une quête du journal, dans l'ordre du donjon : texte, boss qui le donne (encore debout), son rang.
+-- Boss de chaque objectif : ObjectifsData.lua (QuestieDB Forever).
+local KIND = { monster = "m", item = "i", object = "o", event = "e", area = "e" }
+local LATER, LAST = 1e6, 1e7 -- objectif sans boss connu : après les boss ; quête à rendre : tout à la fin
+local function nextObjective(qid)
+  local ok, objs = pcall(C_QuestLog.GetQuestObjectives, qid)
+  if not ok or type(objs) ~= "table" then return nil end
+  local raw = ns.QUEST_BOSSES and ns.QUEST_BOSSES[qid] or ""
+  local best, bestTurn, bestNpc
+  local rank = {}
+  for _, o in ipairs(objs) do
+    if type(o) == "table" then
+      local k = KIND[ns.isStr(o.type) and o.type or ""] or "?"
+      rank[k] = (rank[k] or 0) + 1
+      if finished(o) == false then
+        -- (les rangs des boss se suivent d'un donjon à l'autre : ils dépassent vite 100)
+        local turn, npc = nil, nil
+        for id in (raw:match(k .. rank[k] .. ":([%d/]+)") or ""):gmatch("%d+") do
+          id = tonumber(id)
+          local t = ns.BossTurn and ns.BossTurn(id)
+          if t and not state.killed[id] and (not turn or t < turn) then turn, npc = t, id end
+        end
+        turn = turn or LATER
+        if not bestTurn or turn < bestTurn then best, bestTurn, bestNpc = ns.isStr(o.text) and o.text or nil, turn, npc end
+      end
+    end
+  end
+  return best, bestTurn, bestNpc
 end
 
 -- Renvoie : tous les boss { npc, name, ups, dead }, les objets qui t'améliorent et ceux qui servent au groupe (boss encore
@@ -199,14 +238,18 @@ local function build(zid)
       end
     end
   end
-  -- Quêtes de l'instance dont la récompense t'améliore : état (à prendre, en cours, préalable…) et donneur
+  -- Quêtes de l'instance : celles de ton journal (dans l'ordre des boss), et celles dont la récompense t'améliore
   local okQ, qlist = pcall(ns.InstanceQuests, ns, zid)
   for _, q in ipairs(okQ and type(qlist) == "table" and qlist or {}) do
     if q.state ~= "done" then
       local ups = upgradesOf(q.items, today)
-      if #ups > 0 then
-        q.ups, q.best = ups, ups[1].gain
-        if q.state == "log" then q.progress = questProgress(q.qid) end
+      if #ups > 0 or q.state == "log" then
+        q.ups, q.best = ups, ups[1] and ups[1].gain or 0
+        if q.state == "log" then
+          q.progress = questProgress(q.qid)
+          q.next, q.turn, q.boss = nextObjective(q.qid)
+          if q.progress == "à rendre" then q.turn = LAST end
+        end
         quests[#quests + 1] = q
       end
     end
@@ -216,7 +259,9 @@ local function build(zid)
   local order = { log = 1, ok = 2, pre = 3, low = 4 }
   table.sort(quests, function(a, b)
     if (order[a.state] or 9) ~= (order[b.state] or 9) then return (order[a.state] or 9) < (order[b.state] or 9) end
-    return a.best > b.best
+    if (a.turn or LATER) ~= (b.turn or LATER) then return (a.turn or LATER) < (b.turn or LATER) end -- (en cours : le prochain boss d'abord)
+    if a.best ~= b.best then return a.best > b.best end
+    return a.qid < b.qid
   end)
   table.sort(forGroup, function(a, b) if a.best ~= b.best then return a.best > b.best end return a.d.id < b.d.id end)
   -- Terminé : dernier boss vaincu, ou plus aucun boss debout (les rares ne comptent pas)
@@ -570,6 +615,16 @@ local function more(i, y, key, n, rest)
   b.sel:SetVertexColor(1, 1, 1, 0.05)
   return b
 end
+-- Quête sans récompense pour toi : sur deux lignes, l'icône des quêtes du jeu
+local function questLine(i, y, q)
+  local b = line(i, y, TALL)
+  b.icon:ClearAllPoints(); b.icon:SetPoint("LEFT", 6, 0); b.icon:SetSize(16, 16)
+  b.icon:SetTexture(q.progress == "à rendre" and "Interface\\GossipFrame\\ActiveQuestIcon" or "Interface\\GossipFrame\\AvailableQuestIcon"); b.icon:Show()
+  b.right:SetPoint("TOPRIGHT", 0, -4)
+  b.text:SetPoint("TOPLEFT", 36, -4); b.text:SetPoint("TOPRIGHT", b.right, "TOPLEFT", -8, 0)
+  b.sub:ClearAllPoints(); b.sub:SetPoint("TOPLEFT", 36, -19); b.sub:SetPoint("TOPRIGHT", 0, -19); b.sub:Show()
+  return b
+end
 -- Objet : sur deux lignes (big : le nom et le gain, dessous le boss et la chance) ou une seule
 local function itemLine(i, y, x, big)
   local b = line(i, y, big and TALL or ROW)
@@ -739,10 +794,13 @@ function ns:RefreshDungeonWindow()
       if k > MAX_QUESTS then break end
       local x = q.ups[1]
       i = i + 1
-      local b = itemLine(i, y, x, true)
+      local b = x and itemLine(i, y, x, true) or questLine(i, y, q)
       raw(b.text, q.name)
       raw(b.right, q.state == "log" and q.progress and "|cff" .. GREEN .. ns.Tr(q.progress) .. "|r" or ns.Tr(QUEST_STATE[q.state] or " "))
-      raw(b.sub, itemName(x.d)); raw(b.side, string.format("|cff%s+%.1f|r", GREEN, x.gain))
+      -- En cours : ce qu'il reste et sur quel boss ; sinon la récompense
+      local todo = q.next and ((q.boss and ns.NpcName(q.boss) and (ns.NpcName(q.boss) .. " · ") or "") .. q.next) or nil
+      if x then raw(b.sub, todo or itemName(x.d)); raw(b.side, string.format("|cff%s+%.1f|r", GREEN, x.gain))
+      else raw(b.sub, todo or (q.progress == "à rendre" and ns.Tr("À rendre en sortant") or "")) end
       local tip = { q.name }
       if q.obj and q.obj ~= "" then tip[#tip + 1] = q.obj end
       if q.npcName then tip[#tip + 1] = ns.Tr("Donnée par") .. " " .. q.npcName .. (q.npcZone and ns.ZoneName and (" (" .. (ns.ZoneName(q.npcZone) or "?") .. ")") or "") end

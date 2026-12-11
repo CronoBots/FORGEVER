@@ -84,6 +84,65 @@ check("gain d'un membre du groupe", txt:find("Kern +", 1, true))
 local LL, giver = table.concat(lines(), "\n"), false
 for _, b in ipairs(WFODungeonFrame.lines) do if b._shown and b.extra then giver = giver or table.concat(b.extra, "\n"):find("Donnée par", 1, true) end end
 check("quêtes : état sur la ligne, donneur au survol", LL:find("à prendre", 1, true) and giver)
+-- Quêtes du journal : dans l'ordre des boss du donjon, avec le prochain objectif et le boss qui le donne
+do
+  local LOGQ, OBJQ, KINDS = {}, {}, { m = "monster", i = "item", o = "object" }
+  local oldIdx, oldObj = C_QuestLog.GetLogIndexForQuestID, C_QuestLog.GetQuestObjectives
+  C_QuestLog.GetLogIndexForQuestID = function(q) return LOGQ[q] end
+  C_QuestLog.GetQuestObjectives = function(q) return OBJQ[q] or {} end
+  local turnOf, bossOf, nameOf, picked = {}, {}, {}, {}
+  for _, q in ipairs(ns:InstanceQuests(st.zid)) do
+    local raw = ns.QUEST_BOSSES[q.qid]
+    if raw and not q.done and #picked < 5 then
+      local best, boss, most = nil, nil, {}
+      for key, ids in raw:gmatch("(%a%d):([%d/]+)") do
+        local k, r = key:sub(1, 1), tonumber(key:sub(2))
+        most[k] = math.max(most[k] or 0, r)
+        for id in ids:gmatch("%d+") do
+          id = tonumber(id)
+          local t = ns.BossTurn(id)
+          if t and not st.killed[id] and (not best or t < best) then best, boss = t, id end
+        end
+      end
+      if best and KINDS[next(most)] then
+        picked[#picked + 1] = q.qid; turnOf[q.qid], bossOf[q.qid], nameOf[q.name] = best, boss, q.qid; LOGQ[q.qid] = #picked
+        local objs = {}
+        for k, n in pairs(most) do
+          for r = 1, n do objs[#objs + 1] = { type = KINDS[k], finished = not raw:find(k .. r .. ":", 1, true), text = "Objectif " .. k .. r } end
+        end
+        OBJQ[q.qid] = objs
+      end
+    end
+  end
+  -- La dernière : tout est fait, à rendre en sortant
+  local last = picked[#picked]
+  if last then for _, o in ipairs(OBJQ[last]) do o.finished = true end; turnOf[last] = math.huge end
+  ns:RefreshDungeonWindow()
+  local shown, prev, sorted, sub1 = {}, -1, true, nil
+  for _, b in ipairs(WFODungeonFrame.lines) do
+    local q = b._shown and nameOf[clean(b.text._text)]
+    if q then
+      shown[#shown + 1] = q
+      if turnOf[q] < prev then sorted = false end
+      prev = turnOf[q]
+      if #shown == 1 then sub1 = clean(b.sub._text) end
+    end
+  end
+  print("  quêtes en cours :", #picked, "montrées :", #shown, "1re :", sub1)
+  check("quêtes en cours du donjon : toutes montrées", #picked >= 2 and #shown == #picked)
+  check("dans l'ordre des boss, celle à rendre en dernier", sorted and shown[#shown] == last)
+  local bossName = shown[1] and ns.NpcName(bossOf[shown[1]])
+  check("sous la 1re : le boss puis l'objectif", sub1 and bossName and sub1:find(bossName, 1, true) == 1 and sub1:find("Objectif", 1, true) ~= nil)
+  -- En combat, le jeu peut cacher si un objectif est fini : pas d'erreur, la ligne reste
+  SECRET = SECRET or {}
+  OBJQ[picked[1]][1].finished = SECRET
+  local okR, errR = pcall(ns.RefreshDungeonWindow, ns)
+  local still = false
+  for _, b in ipairs(WFODungeonFrame.lines) do if b._shown and nameOf[clean(b.text._text)] == picked[1] then still = true end end
+  check("objectif caché par le jeu (combat) : pas d'erreur, la quête reste", okR and still, errR)
+  C_QuestLog.GetLogIndexForQuestID, C_QuestLog.GetQuestObjectives = oldIdx, oldObj
+  ns:RefreshDungeonWindow()
+end
 -- Arme à deux mains : sa main gauche n'est pas libre (une arme à une main annonçait tout son score en gain)
 local two, one
 for id in pairs(ns.ITEMS_DB) do local d = ns.DBItem(id)

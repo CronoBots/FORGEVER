@@ -147,7 +147,7 @@ function ns:InitMinimap()
   end)
   g:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    ns.TrAdd(GameTooltip, "|cff33ccffFORGEVER|r · Guilde")
+    ns.TrAdd(GameTooltip, "|cff33ccffFORGEVER GUILDE|r")
     local okG, gname = pcall(GetGuildInfo, "player")
     if okG and ns.isStr(gname) then ns.TrAdd(GameTooltip, gname, 1, 1, 1) else ns.TrAdd(GameTooltip, "Pas de guilde", 0.8, 0.8, 0.8) end
     local okN, total, online = pcall(GetNumGuildMembers)

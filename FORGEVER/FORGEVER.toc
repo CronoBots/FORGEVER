@@ -96,6 +96,10 @@ PlanGuide.lua
 ConfortGroupe.lua
 ConfortJets.lua
 ConfortGuichet.lua
+ReliefData.lua
+ObjectifsData.lua
+Chemins.lua
+Tournee.lua
 ConfortFleche.lua
 ConfortAides.lua
 ConfortFenetres.lua

@@ -3,8 +3,9 @@ local _, ns = ...
 -- Flèche à l'écran vers la quête que tu suis ou ton repère sur la carte : direction, distance, temps qui reste.
 -- La destination est celle que le jeu suit déjà (clic sur une quête, repère posé sur la carte, « Me guider ») : rien à
 -- régler deux fois. Si elle est loin, le trajet passe par les vols que tu connais, les quais et les passages entre les
--- zones (LieuxData.lua), et la flèche montre la prochaine étape. Elle montre une direction : elle ne contourne pas une
--- montagne à l'intérieur d'une zone. Rien en instance ni en vol, où le jeu ne donne pas ta position.
+-- zones (LieuxData.lua), et la flèche montre la prochaine étape. À pied, elle suit le relief officiel du jeu (Chemins.lua) :
+-- elle contourne montagnes et ravins. Sans rien de choisi, elle suit ta tournée de quêtes (Tournee.lua).
+-- Rien en instance ni en vol, où le jeu ne donne pas ta position.
 
 local D = ns.LIEUX
 local TEXTURE = "Interface\\AddOns\\FORGEVER\\Media\\fleche"
@@ -15,6 +16,7 @@ ns.ConfortDefine("carte", "Flèche vers ta destination", {
   { key = "arrow", label = "Flèche à l'écran", desc = "Vers la quête que tu suis ou ton repère sur la carte, avec la distance et le temps qui reste. Glisse-la où tu veux ; clic droit pour ne plus suivre.",
     def = true, more = { { key = "arrowSize", kind = "choice", options = SIZES, def = "m" } } },
   { key = "arrowTravel", parent = "arrow", label = "Passer par les vols et les bateaux", desc = "Si c'est plus rapide, elle te mène d'abord au maître de vol, au quai ou à la zone voisine.", def = true },
+  { key = "questTour", parent = "arrow", label = "Tes quêtes de la zone, dans le meilleur ordre", desc = "La flèche te mène de quête en quête par le chemin le plus court : prendre, faire, rendre. Clic droit sur la flèche : passer une étape.", def = true },
   { key = "arrowNear", parent = "arrow", label = "Sinon, ta quête suivie la plus proche", desc = "Quand tu n'as rien choisi.", def = false },
 }, 45)
 
@@ -110,6 +112,9 @@ local function nearestQuest()
   end
   return best
 end
+-- Quête suivie choisie par toi (clic dans le suivi des quêtes), pas par le jeu juste après une quête prise ou rendue
+local systemAt, chosen = 0, nil
+local function tourTarget() return ns:ConfortOn("questTour") and ns.Tournee and ns.Tournee.target() or nil end
 local function readTarget()
   local S = C_SuperTrack
   if not S then return nil end
@@ -128,6 +133,8 @@ local function readTarget()
     end
   end
   local q = num(ask(S.GetSuperTrackedQuestID))
+  local tour = (not q or q <= 0 or q ~= chosen) and tourTarget()
+  if tour then return tour end
   if q and q > 0 then return questTarget(q, true) end
   if yes(ask(S.IsSuperTrackingAnything)) then
     local map = myZone()
@@ -296,6 +303,10 @@ local function build_window()
   f.step = line("regular", 12, f.name, -2)
   f:SetScript("OnMouseUp", function(self, button)
     if button ~= "RightButton" or not target then return end
+    if target.tour then -- tournée : passer cette étape ; avec Maj, l'arrêter dans cette zone
+      if IsShiftKeyDown and IsShiftKeyDown() then ns.Tournee.stop() else ns.Tournee.skip() end
+      GameTooltip:Hide(); refresh(); return
+    end
     -- Ne plus suivre : le repère posé à la main s'en va, la quête reste dans le journal
     muted = target.key
     local S = C_SuperTrack
@@ -307,6 +318,23 @@ local function build_window()
     if not target then return end
     local T = GameTooltip
     T:SetOwner(self, "ANCHOR_BOTTOM")
+    if target.tour then -- les prochaines étapes de la tournée
+      local steps = ns.Tournee.steps()
+      ns.TrAdd(T, "Ta tournée de quêtes", 1, 0.82, 0)
+      for i, s in ipairs(steps) do
+        if i > 8 then T:AddLine(string.format(ns.Tr("et %d autres étapes"), #steps - 8), 0.7, 0.72, 0.78) break end
+        T:AddLine(i .. ". " .. ns.Tournee.title(s), i == 1 and 1 or 0.85, i == 1 and 1 or 0.85, i == 1 and 1 or 0.85)
+        if i == 1 then
+          for k = 2, #s.acts do T:AddLine("    " .. ns.Tournee.verb(s.acts[k]) .. " : " .. s.acts[k].title, 0.75, 0.77, 0.8) end
+        end
+      end
+      local len = ns.Tournee.len()
+      if len > 0 then T:AddLine(string.format(ns.Tr("Environ %s à parcourir"), metres(len)), 0.7, 0.72, 0.78) end
+      ns.TrAdd(T, "Clic droit : passer cette étape", 0.7, 0.72, 0.78)
+      ns.TrAdd(T, "Maj + clic droit : arrêter la tournée ici", 0.7, 0.72, 0.78)
+      T:Show()
+      return
+    end
     ns.TrAdd(T, "Ton trajet", 1, 0.82, 0)
     local at = myZone()
     for i, s in ipairs(plan or {}) do
@@ -327,6 +355,40 @@ local function build_window()
   return f
 end
 
+-- Chemin à pied jusqu'à l'étape : les distances depuis elle, calculées en arrière-plan sans gêner le jeu
+local P = ns.Chemins
+local function walk(l)
+  if not (P and P.has(l.c)) then return end
+  local c, n, w = me()
+  if c ~= l.c then return end
+  local goal, from = P.cell(l.c, l.n, l.w, 6), P.cell(c, n, w, 3)
+  if not (goal and from) or goal == from then return end
+  if l.job then l.job.cancelled = true end
+  l.goal, l.busy = goal, true
+  l.job = P.start(function()
+    local field = P.spread(l.c, goal, { [from] = true }, 120)
+    l.busy, l.job = false, nil
+    if field[from] then l.field, l.k = field, nil end
+  end, true, function() l.busy, l.job = false, nil end)
+end
+-- Où viser : le prochain tournant du chemin ; et la distance à pied
+local function walkAim(c, n, w)
+  local k = P.cell(c, n, w, 2)
+  local f = k and leg.field[k]
+  if not f then return nil end
+  if k ~= leg.k then
+    leg.k, leg.an = k, nil
+    local path = f > 0 and P.follow(c, leg.field, k, 60)
+    if path and path[2] then
+      local j = 2
+      local an, aw = P.pos(path[2])
+      if path[3] and (an - n) ^ 2 + (aw - w) ^ 2 < 225 then j = 3; an, aw = P.pos(path[3]) end
+      if path[j] ~= leg.goal then leg.an, leg.aw = an, aw end -- (dernière ligne droite : vers le lieu exact)
+    end
+    leg.walkd = P.metres(f)
+  end
+  return leg.walkd
+end
 local function paint(angle)
   local a = ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 }
   -- Couleur du thème quand tu vas droit dessus, grise quand tu lui tournes le dos
@@ -340,6 +402,13 @@ local function step(_, elapsed)
   local dn, dw = leg.n - n, leg.w - w
   local d, t = math.sqrt(dn * dn + dw * dw), now()
   local here = d < (leg.last and 12 or 25)
+  if leg.field then
+    local wd = walkAim(c, n, w)
+    if wd then
+      d = math.max(d, wd)
+      if leg.an then dn, dw = leg.an - n, leg.aw - w end
+    elseif not leg.busy and t - (leg.tried or 0) > 3 then leg.tried = t; walk(leg) end -- (tu t'es écarté du chemin)
+  elseif not (leg.busy or here) and t - (leg.tried or 0) > 10 then leg.tried = t; walk(leg) end -- (pas de chemin d'ici : on réessaie plus loin)
   local facing = num(ask(GetPlayerFacing))
   win.tex:SetShown(facing ~= nil and not here)
   if facing and not here then
@@ -401,14 +470,23 @@ function refresh(again)
   local same = t and target and t.key == target.key and t.map == target.map and t.x == target.x and t.y == target.y
   target = t
   local old = leg
-  if again or not (same and leg and leg.map == myZone()) then leg = t and aim() or nil end
+  if again or not (same and leg and leg.map == myZone()) then
+    leg = t and aim() or nil
+    -- Même étape qu'avant : le chemin déjà calculé reste bon
+    if leg and old and old.c == leg.c and old.n == leg.n and old.w == leg.w and old.field then
+      leg.field, leg.goal = old.field, old.goal
+    elseif leg then
+      if old and old.job then old.job.cancelled = true end
+      walk(leg)
+    end
+  end
   if not leg then plan = nil; if win then win:Hide() end return end
   if old and (old.n ~= leg.n or old.w ~= leg.w) then closing, lastD = nil, nil end
   win = win or build_window()
   local size = PIXELS[ns:Confort("arrowSize")] or PIXELS.m
   win.tex:SetSize(size, size); win:SetSize(math.max(90, size + 20), size + 22)
   ns.SetShownText(win.name, target.name)
-  ns.SetShownText(win.step, leg.text or (target.done and ns.FrEn("À rendre", "Ready to turn in")) or "")
+  ns.SetShownText(win.step, leg.text or target.sub or (target.done and ns.FrEn("À rendre", "Ready to turn in")) or "")
   textAt = 0
   win:Show()
 end
@@ -425,11 +503,22 @@ local function setup()
     later()
   elseif win then win:SetScript("OnUpdate", nil); win:Hide() end
 end
+-- (pas QUEST_WATCH_LIST_CHANGED : suivre une quête à la main le déclenche aussi)
+local SYSTEM = { QUEST_ACCEPTED = true, QUEST_TURNED_IN = true, QUEST_REMOVED = true, ZONE_CHANGED_NEW_AREA = true, PLAYER_ENTERING_WORLD = true }
 ns.ConfortEvent("arrow", { "SUPER_TRACKING_CHANGED", "USER_WAYPOINT_UPDATED", "QUEST_LOG_UPDATE", "QUEST_POI_UPDATE", "QUEST_WATCH_LIST_CHANGED",
-  "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED" }, function(event)
+  "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED" }, function(event)
+  if SYSTEM[event] then systemAt = now() end
+  if event == "SUPER_TRACKING_CHANGED" then
+    -- Choisie par toi : la flèche la suit ; changée par le jeu juste après une quête prise ou rendue : la tournée continue
+    local q = num(ask(C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID))
+    if not (q and q > 0) then chosen = nil
+    elseif now() - systemAt > 2 then chosen = q
+    elseif chosen ~= q then chosen = nil end
+  end
   if event == "ZONE_CHANGED_NEW_AREA" or event == "PLAYER_CONTROL_LOST" then later(0.5) else later() end
 end)
 ns.ConfortWhen({ "arrow", "arrowTravel", "arrowNear", "arrowSize" }, function() leg = nil; setup() end)
 
-ns._Fleche = { refresh = function(again) refresh(again) end, route = route, target = readTarget, step = step, zoneOf = zoneOf, world = world, metres = metres,
+if ns.Tournee then ns.Tournee.listen(function() later(0.1) end) end
+ns._Fleche = { refresh = function(again) refresh(again) end, route = route, target = readTarget, step = step, zoneOf = zoneOf, world = world, metres = metres, questPlace = questPlace,
   get = function() return win, target, leg, plan end, forget = function() points = nil end } -- (tests)

@@ -1,5 +1,5 @@
--- En-tête côté guilde : le nom de la guilde à la place de « Forever Guilde », son tabard à la place du logo, ton
--- personnage et ton rang dessous (le nom de la guilde n'est plus répété) ; titre de la page = onglet actif.
+-- En-tête côté guilde : « FORGEVER GUILDE », le nom de la guilde à côté (dans la bannière), son tabard à la place du logo,
+-- ton personnage et ton rang dessous (le nom de la guilde n'est pas répété) ; titre de la page = onglet actif.
 -- Côté « Mon personnage » : « FORGEVER » et le logo de l'addon.
 dofile("tools/test/wowmock.lua")
 -- (texture gardée : emblème affiché)
@@ -24,8 +24,9 @@ local hub = WFOHubFrame
 local hd = hub.header
 hub.gtab = "members"
 ns:ShowHub("guild")
-print("  en-tête :", hd.brand:GetText(), "|", hub.subtitle:GetText(), "| titre :", hub.pageTitle:GetText())
-check("nom de la guilde à la place de « Forever Guilde »", hd.brand:GetText():upper() == "LES FOREVER")
+print("  en-tête :", hd.brand:GetText(), "|", hd.guild:GetText(), "|", hub.subtitle:GetText(), "| titre :", hub.pageTitle:GetText())
+check("titre : « FORGEVER GUILDE »", hd.brand:GetText() == "FORGEVER GUILDE")
+check("nom de la guilde dans la bannière, à côté du titre", hd.guild:IsShown() and hd.guild:GetText() == "Les Forever")
 check("tabard de la guilde affiché, logo de l'addon caché", hd.tabBg:IsShown() and hd.emblem:IsShown() and not hd.logo:IsShown())
 -- Emblème entier : planche du jeu (16 par ligne), case n° 12 ; le fichier emblemFileID n'en est qu'une moitié
 check("emblème du tabard : entier, dans la planche du jeu", tostring(rawget(hd.emblem, "_tex")):find("GuildEmblemsLG_01", 1, true) ~= nil
@@ -56,5 +57,11 @@ P._scripts.OnClick(P, "LeftButton")
 ns:ShowHub("home")
 check("côté personnage : « FORGEVER » et le logo", hd.brand:GetText():upper() == "FORGEVER" and hd.logo:IsShown()
   and not hd.emblem:IsShown())
+check("côté personnage : pas de nom de guilde", not hd.guild:IsShown())
+-- Sans guilde : le titre reste, rien à côté
+IsInGuild = function() return false end
+G._scripts.OnClick(G, "LeftButton")
+ns:ShowHub("guild")
+check("sans guilde : « FORGEVER GUILDE », rien à côté", hd.brand:GetText() == "FORGEVER GUILDE" and not hd.guild:IsShown())
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("EN-TÊTE GUILDE OK") end

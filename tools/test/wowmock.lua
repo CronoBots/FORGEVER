@@ -8,6 +8,22 @@ UISpecialFrames, SlashCmdList = {}, {}
 CHAT = {}
 SCREEN = {} -- mots affichés à l'écran (ns.Notice)
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) CHAT[#CHAT + 1] = m end }
+-- Lua 5.1 du jeu : un calcul en pause (coroutine.yield) ne peut pas l'être à l'intérieur d'un pcall ou d'un xpcall
+-- (« attempt to yield across metamethod/C-call boundary ») ; Lua 5.4 le permet, le test doit donc le refuser lui-même
+-- (la pile du calcul en pause est lue : pcall et xpcall eux-mêmes ne changent pas, les piles d'erreurs restent celles du jeu)
+do
+  local rawPcall, rawXpcall, rawYield = pcall, xpcall, coroutine.yield
+  coroutine.yield = function(...)
+    local l = 2
+    while true do
+      local i = debug.getinfo(l, "f")
+      if not i then break end
+      if i.func == rawPcall or i.func == rawXpcall then error("attempt to yield across metamethod/C-call boundary", 2) end
+      l = l + 1
+    end
+    return rawYield(...)
+  end
+end
 
 local Frame = {}
 Frame.__index = function(self, k)

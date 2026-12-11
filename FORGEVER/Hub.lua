@@ -2684,6 +2684,11 @@ local function build()
     GameTooltip:SetOwner(b, "ANCHOR_BOTTOM"); ns.TrAdd(GameTooltip, "Nouveautés de cette version"); GameTooltip:Show()
   end)
   f.versionButton:SetScript("OnLeave", function() f.version:SetTextColor(rgb(skin().muted)); GameTooltip:Hide() end)
+  -- Côté guilde, à la place du numéro de version : le nom de la guilde (tel quel, jamais traduit)
+  hd.guild = hd:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  setFont(hd.guild, "medium", 15); hd.guild:SetJustifyH("LEFT"); hd.guild:SetWordWrap(false); hd.guild:SetWidth(330)
+  allTexts[hd.guild] = { "medium", 15 }
+  hd.guild:SetPoint("BOTTOMLEFT", hd.brand, "BOTTOMRIGHT", 12, 1); hd.guild:Hide()
   -- Spé du personnage, bien en vue à côté de son nom : clic → menu des spés (« Automatique » en tête)
   local sp = CreateFrame("Button", nil, hd)
   sp:SetSize(140, 18)
@@ -2925,16 +2930,16 @@ end
 ---------------------------------------------------------------------------
 -- Couleurs du thème sur toute la fenêtre
 ---------------------------------------------------------------------------
--- En-tête : côté guilde, le nom et le tabard de la guilde ; sinon « FORGEVER » et le logo.
--- Thème épuré : nom en casse normale.
+-- En-tête : côté guilde, « FORGEVER GUILDE », le nom de la guilde à côté et son tabard ; sinon « FORGEVER » et le logo.
+-- (« Le nom de guilde doit apparaître dans la bannière », mais le titre reste celui de l'addon : demandé le 11/12/2026)
 function ns._UpdateBrand()
   local hd = hub and hub.header
   if not hd then return end
-  local s = skin()
   local gname = guildSide() and IsInGuild and IsInGuild() and GetGuildInfo and GetGuildInfo("player")
   if not (ns.isStr(gname) and gname ~= "") then gname = nil end
-  local brand = gname or (guildSide() and "FORGEVER · Guilde" or "FORGEVER")
-  hd.brand:SetText(s.flat and brand or brand:upper())
+  hd.brand:SetText(guildSide() and "FORGEVER GUILDE" or "FORGEVER")
+  hd.guild:SetText(gname or ""); hd.guild:SetShown(gname ~= nil)
+  hd.guild:SetTextColor(rgb(accent()))
   hub.version:SetShown(not guildSide()); hub.versionButton:SetShown(not guildSide()) -- (guilde : dans l'infobulle de la roue)
   -- Tabard (C_GuildInfo.GetGuildTabardInfo) : couleur du fond, emblème et sa couleur ; guilde sans tabard : tabard du jeu
   local tab

@@ -259,7 +259,8 @@ local function whyNot(q)
 end
 -- Pour la vue « Quêtes » d'un donjon (Preparation.lua), même si les aides de cette page sont coupées
 ns._QuestLib = { log = log, mapData = mapData, questInfo = questInfo, available = available, whyNot = whyNot, questName = questName, giverName = giverName,
-  refresh = function() log.dirty, log.doneDirty = true, true; readLog(); readMe() end }
+  refresh = function() log.dirty, log.doneDirty = true, true; readLog(); readMe() end,
+  readLog = function() log.dirty = true; return readLog() end } -- (journal seul : la tournée de quêtes, Tournee.lua)
 
 ---------------------------------------------------------------------------
 -- Carte du monde
