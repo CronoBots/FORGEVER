@@ -19,7 +19,8 @@ mêlée…) gardent la simulation WoWSims (`BisData.lua`, `tools/gen_bis.py`).
 
 Chaque fichier donne, pour chacune des 28 spés, l'adresse de la page, sa date de mise à jour quand la page l'affiche,
 et pour chaque emplacement les objets du meilleur au moins bon. Les numéros d'objet viennent des liens Wowhead des
-pages. Relevé du 8 décembre 2026, avant l'ouverture des raids.
+pages. Relevé du 8 décembre 2026, avant l'ouverture des raids. Icy Veins relu le 11 décembre : 3 pages changées
+(chaman Amélioration, guerrier Protection, paladin Vindicte), toujours sans liste de raid.
 
 ## Sources examinées et écartées (8 décembre 2026)
 
@@ -41,8 +42,9 @@ pages. Relevé du 8 décembre 2026, avant l'ouverture des raids.
 1. Relire la liste de chaque spé sur chaque site et remplacer `slots` dans le fichier de la source (mêmes clés :
    head, neck, shoulders, back, chest, wrist, hands, waist, legs, feet, finger, trinket, mainhand, twohand, offhand,
    ranged ; les deux premiers anneaux et bijoux d'abord). Mettre à jour `read` (date du relevé).
-   Pour Wowhead, ouvrir chaque page dans un navigateur et exécuter `wowhead_extract.js` dans la console. Le site
-   bloque les téléchargements automatiques.
+   Pour Wowhead et Icy Veins, ouvrir chaque page dans un navigateur et exécuter `wowhead_extract.js` ou
+   `icyveins_extract.js` dans la console. Ces sites bloquent les téléchargements automatiques. Icy Veins affiche la
+   date de la page : seules celles qui ont changé depuis `updated` sont à relire.
 2. `python3 tools/gen_bis.py <wowsims-forever>` si WoWSims a publié de nouveaux sets.
 3. `python3 tools/gen_consensus.py` régénère `BisConsensus.lua` et `tools/test/bis_heads.lua` (il dit combien
    d'emplacements sont décidés par les 1ers choix, les citations, la place moyenne ou les poids de stats).

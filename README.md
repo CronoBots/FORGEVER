@@ -87,7 +87,7 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 ## Classement des objets (rang par emplacement)
 
 - **Les 28 spés que traitent les guides** : dans chaque emplacement, l'objet que le plus grand nombre de 5 sources de confiance mettent en premier dans leur liste d'avant raid passe en tête (les deux premiers pour les anneaux et les bijoux). Ces sources sont WoWSims Forever, Icy Veins, Wowhead, Method et Overgear (`BisConsensus.lua`, `tools/gen_consensus.py`, listes dans `tools/bis_sources/`).
-  - À égalité de 1ers choix : l'objet que le plus de sources citent, puis le mieux placé dans leurs listes ; ex aequo parfaits (6 emplacements au relevé du 08/12/2026) : les poids de stats de la spé départagent.
+  - À égalité de 1ers choix : l'objet que le plus de sources citent, puis le mieux placé dans leurs listes ; ex aequo parfaits (7 emplacements au relevé du 11/12/2026) : les poids de stats de la spé départagent.
   - Le choix se fait dans le jeu, parmi les objets que le personnage peut porter et obtenir : un objet réservé à l'autre camp ou pas encore ouvert laisse la place au suivant des sources.
 - **Variantes que les guides ne traitent pas** (Fureur deux mains, Survie en mêlée ou à distance, Givrefeu, Arcanes / Feu, Givre avec Méditation des Arcanes, Combat Attaque sournoise ou Venin, Hémorragie / Coup du destin, Shockadin, Démonologie Marque de l'ombre, SM / Ruine) : les pièces du set d'avant raid simulé par WoWSims passent en tête (`BisData.lua`, `tools/gen_bis.py`).
 - Le reste suit les poids de stats. Le butin de raid garde sa valeur et passe devant quand il est meilleur.
@@ -244,6 +244,6 @@ Liste complète et licences : `FORGEVER/NOTICE.md` (dont OneForAll - Forever pou
 - Sorts du maître de classe (TrainerData.lua) : addon « What's Training? » (Sveng), version WoW Forever, licence MIT, Copyright (c) 2019. Régénérer avec `python3 tools/gen_trainer.py <WhatsTraining/Classes/Camelot>`.
 - Objets, ensembles et enchantements : WoWSims Forever (licence MIT), fichiers du jeu. Enchantements absents des serveurs et lien avec leur recette : Wowhead Forever, recoupé avec Crafter's Journal (`python3 tools/check_enchants.py`, à relancer après une mise à jour du jeu).
 - Butin des raids ouverts le 10/12/2026 (Sommet d'Hyjal, Les profondeurs des Saisons, Repaire d'Onyxia) : Wowhead Forever, complété par Method ; numéros des combats : BigWigs_Forever (voir `tools/raids/loot.json`).
-- Classement d'avant raid des 28 spés : listes de WoWSims Forever, Icy Veins, Wowhead, Method et Overgear (relevé du 08/12/2026, voir `tools/bis_sources/`).
+- Classement d'avant raid des 28 spés : listes de WoWSims Forever, Icy Veins, Wowhead, Method et Overgear (relevé du 08/12/2026, Icy Veins relu le 11/12/2026, voir `tools/bis_sources/`).
 - Noms français, conditions et prix : API officielle Blizzard (namespace WoW Forever).
 - Harmonisations : numéros, titres et zones des quêtes vérifiés dans l'API officielle Blizzard (namespace WoW Forever) ; ordre des chaînes de WoW classique.
