@@ -581,6 +581,11 @@ local function memberSheet(name)
     end
     list[#list + 1] = { title = "Rang", quality = 1, badge = rnum or 0, horde = UnitFactionGroup and UnitFactionGroup("player") == "Horde",
       right = rk > 0 and (rname or "?") or "aucun", right2 = (rnum and rnum > 0) and ("rang " .. rnum) or "" }
+    local w = ns.ParsePvPShare(m.pvpw)
+    if w and w.points then
+      list[#list + 1] = { title = "Points de rang", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_01", right = fmtInt(w.points),
+        right2 = (w.gain and w.gain > 0) and ("+" .. fmtInt(w.gain) .. ns.FrEn(" cette semaine", " this week")) or "" }
+    end
   end
   -- Harmonisations
   list[#list + 1] = { header = "Harmonisations" }
@@ -754,7 +759,7 @@ local function proveFigure(actor, rec, still, tries)
   if not good and tries < 5 then C_Timer.After(1.2, function() proveFigure(actor, rec, still, tries + 1) end) return end
   figureOK = good
   ns.db.figure3D = { at = time(), build = GetBuildInfo and select(2, GetBuildInfo()) or nil, ok = good, loaded = loaded, want = want, got = got }
-  if hub:IsShown() and hub.page == "guild" and hub.gtab == "showcase" then ns:ShowHub("guild") end
+  if hub:IsShown() and hub.page == "guild" and (hub.gtab == "showcase" or hub.gtab == "pvp") then ns:ShowHub("guild") end
 end
 ns._FigureOK = function(v) figureOK = v end -- (tests)
 local function dressCell(c, name, rec, mode, unit, raceID)
@@ -795,6 +800,8 @@ local function raceIcon(rec)
   local ok, atlas = pcall(GetRaceAtlas, rec.race:lower(), rec.sex == 3 and "female" or "male")
   return ok and atlas or nil
 end
+-- (podium du classement JcJ : HubGuildePvp.lua)
+ns._GuildFigure = { mode = showMode, dress = dressCell, face = raceIcon, proven = function() return figureOK == true end }
 local SHOW_TIP = {
   unit = "Son vrai personnage, près de toi (groupe, cible ou nom affiché).",
   approx = "Aperçu : sa race et son équipement, sur ta silhouette. Son vrai visage s'affiche quand ce personnage est près de toi.",
@@ -827,6 +834,7 @@ local function fitText(fs, s, tw)
     if not (ns.isNum(w) and w > tw) then return end
   end
 end
+ns._GuildFigure.fit = fitText
 -- Familier derrière son maître (chasseur, démoniste) : son apparence gardée dans sa fiche (Pet.lua ; la tienne
 -- aussi), dessinée comme la fenêtre de l'écurie de Forever la dessine (numéro d'affichage, jamais l'unité « pet »).
 local PET_CLASSES = { HUNTER = true, WARLOCK = true }
@@ -2504,6 +2512,7 @@ PAGE_FUNCS.guild = function()
         or "Clic sur un métier : ses artisans ; sur un artisan : ses recettes. Clic droit sur un artisan : sa fiche.",
       gear = "Niveau d'objet, avancement vers le meilleur et pièces à enchanter. Clic : son équipement.",
       att = "Clés et harmonisations. Clic : qui l'a, qui y travaille · clic droit : corriger ton statut.",
+      pvp = "Chaque point de rang te fait avancer. Les trophées de la semaine se rejouent à chaque remise à zéro.",
       classes = hub.gRole and "Membres ayant choisi ce rôle dans « Ma fiche ». Clic sur une classe : ses personnages."
         or "Personnages par classe. Clic sur une classe : ses personnages, en ligne d'abord.",
       tasks = "Tâches publiées par les officiers. Clic sur une tâche : indiquer ta contribution.",

@@ -866,36 +866,76 @@ local near = { docks = {}, books = {} }
 local dock, dockClosed, dockWin, bookWin, nearTick
 local told = {} -- livres déjà signalés depuis que tu es dans le coin
 
+-- Une ligne par destination, de l'allure de la fenêtre du vol : où tu vas, la durée de la traversée, le temps qui reste en
+-- grand et une jauge. À quai (vert) elle se vide jusqu'au départ, sinon elle se remplit jusqu'à l'arrivée.
+local ROW, READY, HURRY = 46, { 0.4, 1, 0.45 }, { 1, 0.55, 0.2 }
+local function dockRow(w, k)
+  local r = CreateFrame("Frame", nil, w)
+  r:SetPoint("TOPLEFT", 11, -10 - (k - 1) * ROW); r:SetPoint("TOPRIGHT", -11, -10 - (k - 1) * ROW); r:SetHeight(ROW - 10)
+  r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(26, 26); r.icon:SetPoint("LEFT", 0, 2)
+  r.state = fs(r, "regular", 12); r.state:SetPoint("TOPRIGHT", -20, 0); r.state:SetJustifyH("RIGHT")
+  r.time = fs(r, "bold", 18); r.time:SetPoint("TOPRIGHT", r.state, "BOTTOMRIGHT", 0, -1); r.time:SetJustifyH("RIGHT")
+  r.name = fs(r, "bold", 14); r.name:SetPoint("TOPLEFT", 34, -1)
+  r.sub = fs(r, "regular", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
+  r.bar = CreateFrame("StatusBar", nil, r)
+  r.bar:SetPoint("BOTTOMLEFT", 0, -3); r.bar:SetPoint("BOTTOMRIGHT", 0, -3); r.bar:SetHeight(3)
+  r.bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8"); r.bar:SetMinMaxValues(0, 1)
+  r.bar.bg = r.bar:CreateTexture(nil, "BACKGROUND"); r.bar.bg:SetAllPoints(); r.bar.bg:SetColorTexture(1, 1, 1, 0.08)
+  return r
+end
+-- Durée de la traversée jusqu'à la i-ème destination du quai : les arrêts d'une même ligne se suivent
+local function crossing(d, i)
+  local run, hop = D.trajets[d[i][2]], 1
+  for j = 6, i - 1 do if d[j][2] == d[i][2] then hop = hop + 1 end end
+  local n = #run - 2
+  local from, to = run[2 + d[i][3]], run[2 + (d[i][3] - 1 + hop) % n + 1]
+  return (to[1] - from[2]) % run[1], (from[2] - from[1]) % run[1], run[1]
+end
+local function wide(t)
+  local ok, n = pcall(t.GetUnboundedStringWidth or t.GetStringWidth, t)
+  return ok and ns.isNum(n) and n or 0
+end
 local function showDock(d)
   dock = d
   if not d then if dockWin then dockWin:Hide() end return end
   if not dockWin then
-    dockWin = window("quai", 270, 60, -170, function() dockClosed = dock; dockWin:Hide() end)
+    dockWin = window("quai", 260, 56, -170, function() dockClosed = dock; dockWin:Hide() end)
     dockWin.rows = {}
+    dockWin.title:Hide(); dockWin.right:Hide()
+    dockWin.close:SetFrameLevel((dockWin:GetFrameLevel() or 1) + 5)
   end
-  dockWin:Paint()
-  dockWin.title:SetText(KIND[d[1]]); dockWin.right:SetText("")
-  local s = skin()
-  for i = 6, math.max(#d, 5 + #dockWin.rows) do
-    local k = i - 5
-    local r = dockWin.rows[k]
-    if not r then
-      r = { name = fs(dockWin, "regular", 12), time = fs(dockWin, "medium", 12) }
-      r.name:SetPoint("TOPLEFT", 10, -14 - k * 17); r.time:SetPoint("TOPRIGHT", -10, -14 - k * 17); r.time:SetJustifyH("RIGHT")
-      r.name:SetPoint("TOPRIGHT", r.time, "TOPLEFT", -8, 0)
-      dockWin.rows[k] = r
-    end
-    if d[i] then
-      local p = D.places[d[i][1]]
-      local when, docked = runText(d[i])
-      raw(r.name, L(p[3], p[4])); r.time:SetText(when)
-      r.name:SetTextColor(s.text[1], s.text[2], s.text[3])
-      if docked then r.time:SetTextColor(0.4, 1, 0.45) else r.time:SetTextColor(s.muted[1], s.muted[2], s.muted[3]) end
-    else r.name:SetText(""); r.time:SetText("") end
+  local s, a, left, right = skin(), accent(), 0, 0
+  dockWin.close.t:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
+  for k = 1, math.max(#d - 5, #dockWin.rows) do
+    local dest, r = d[k + 5], dockWin.rows[k]
+    if dest then
+      if not r then r = dockRow(dockWin, k); dockWin.rows[k] = r end
+      local p = D.places[dest[1]]
+      local docked, secs, rough = nextRun(dest)
+      local sail, stay, loop = crossing(d, k + 5)
+      local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(p[2])
+      local zone, city = info and ns.isStr(info.name) and info.name or nil, L(p[3], p[4])
+      r.icon:SetTexture(MEDIA .. "lieu_" .. d[1]); r.icon:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+      raw(r.name, ns.FrEn("Vers ", "To ") .. city); r.name:SetTextColor(a[1], a[2], a[3])
+      raw(r.sub, (zone and zone ~= city and zone .. " · " or "") .. ns.FrEn("trajet ", "trip ") .. clock(sail)); r.sub:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
+      r.time:SetText(secs and ((rough and "~ " or "") .. clock(secs)) or "")
+      local c = docked and (secs <= 10 and HURRY or READY) or s.text
+      r.time:SetTextColor(c[1], c[2], c[3])
+      r.state:SetText(docked and "Départ dans" or "Arrivée dans")
+      r.state:SetTextColor(docked and c[1] or s.muted[1], docked and c[2] or s.muted[2], docked and c[3] or s.muted[3])
+      local b = docked and c or a
+      r.bar:SetStatusBarColor(b[1], b[2], b[3])
+      r.bar:SetValue(not secs and 0 or docked and math.min(1, secs / math.max(1, stay)) or math.max(0, 1 - secs / math.max(1, loop - stay)))
+      left, right = math.max(left, wide(r.name), wide(r.sub)), math.max(right, wide(r.time) + 20, wide(r.state) + 20)
+      r:Show()
+    elseif r then r:Hide() end
   end
-  dockWin:SetHeight(36 + (#d - 5) * 17)
+  local w = math.ceil(math.max(240, math.min(460, 22 + 34 + left + 18 + right)) / 2) * 2
+  if w ~= dockWin.fit then dockWin.fit = w; dockWin:SetWidth(w) end
+  dockWin:SetHeight(10 + (#d - 5) * ROW)
   dockWin:Show()
 end
+
 
 local function hideBook() if bookWin then bookWin.book = false; bookWin:Hide() end end
 local function textButton(parent, label, onClick)

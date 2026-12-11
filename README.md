@@ -156,7 +156,8 @@ La roue à droite du menu (ou `/wfo confort`) ouvre les réglages : un sujet à 
 - **Compteur de farm :** l'or de ton butin et les po par heure (pièces, prix de l'hôtel des ventes ; l'équipement gris, blanc ou vert au prix du marchand). Il s'allume et se coupe d'un bouton posé sur ta barre d'action, ou avec `/wfo farm`.
 - **Quêtes :** prendre et rendre sans clic superflu, expérience des quêtes terminées, récompense la plus chère, partage en donjon, repères sur les barres de nom, bouton de l'objet à utiliser. L'infobulle d'un monstre dit ce qu'il peut donner pour tes quêtes, ta progression et sa chance.
 - **Flèche :** vers la quête que tu suis ou ton repère sur la carte, avec la distance et le temps qui reste. Si c'est plus rapide, elle passe par les vols que tu connais, les bateaux et les zeppelins. Elle montre une direction, pas un chemin.
-- **Page JcJ :** ton insigne et ta progression, l'échelle des 14 rangs, ce que débloque chaque rang et les pièces JcJ qui t'amélioreraient, avec le classement de ta guilde.
+- **Page JcJ :** ton insigne et ta progression, l'échelle des 14 rangs, ce que débloque chaque rang et les pièces JcJ qui t'amélioreraient. Le champ de bataille de l'appel aux armes est affiché en haut, avec les jours qui restent.
+- **Classement JcJ de la guilde :** podium, course aux rangs, trophées de la semaine, ta place et le rival à rattraper.
 - **Objets marqués :** Alt + clic droit sur un objet de tes sacs : à vendre, puis à garder. Un objet à garder n'est jamais vendu, ni proposé à la vente ou à jeter.
 - **Répondre à ta place (coupé au départ) :** invocations, résurrections, esprit libéré en champ de bataille, invitations de guilde refusées.
 - **Carte et voyages :** quêtes, donjons, maîtres de vol, quais, livres et passages sur la carte du monde, zones pas encore explorées, niveaux conseillés, temps de vol.
@@ -211,7 +212,7 @@ Les objets sans aucune source dans les fichiers du jeu ne sont plus proposés, c
 - **Marchand** (options, désactivées par défaut) : vente des objets gris, réparation automatique.
 
 ## Nouveautés v3.1 — Espace guilde
-- `/wfo guilde` (ou page Guilde de la fenêtre). Depuis la 3.9.1 : Vue d'ensemble, Membres, Équipement, Métiers, Classes, Accès, Raids, Effort de guilde, Banque, Ma fiche.
+- `/wfo guilde` (ou page Guilde de la fenêtre). Menu : Accueil, Membres, Aperçu, Carte, Raids (sorties, disponibilités et accès, depuis le titre de la page), Équipement, JcJ, Effort, Recettes, Artisans, Courses, Banque. « Ma fiche » s'ouvre par l'insigne, en haut à gauche.
 - Synchronisation par le canal d'addon de la guilde (chaque membre doit avoir l'addon). Un joueur ne publie que ses propres personnages ; seuls les officiers (rang réglable) créent ou annulent les sorties.
 - Accès détectés automatiquement (données de WoW classique, à confirmer dans Forever) : clés BRD, Hache-tripes, Stratholme, Scholomance, UBRS ; Cœur du Magma, Onyxia, Aile noire, Naxxramas.
 

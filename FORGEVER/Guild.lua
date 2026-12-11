@@ -790,6 +790,7 @@ local function myPvP()
   if ns.PvPRank then local ok, r = pcall(ns.PvPRank, ns); if ok and ns.isNum(r) then rank = math.floor(r) end end
   return hk .. "." .. rank
 end
+ns._MyPvP = myPvP
 -- Équipement d'une fiche, emplacement -> { id, ench } (nil si la fiche n'en a pas)
 function ns.ParseGear(s)
   if not ns.isStr(s) or s == "" then return nil end
@@ -903,6 +904,7 @@ function ns:UpdateMyRecord()
   end
   rec.attAuto, rec.attStep = self:DetectAttunements()
   rec.gear, rec.pvp = myGear(), myPvP()
+  rec.pvpw = ns.PvPShare and ns:PvPShare(rec) or rec.pvpw
   rec.look = myLook()
   rec.saves = ns.MySaves and ns:MySaves() or rec.saves
   rec.cdStr = self.CooldownString and self:CooldownString() or ""
@@ -1220,7 +1222,9 @@ local function encodeRecord(name, rec, main, ver)
     -- Apparence portée, transmogrifications comprises (28e champ, 3.9.5) : voir lookString
     ns.isStr(rec.look) and rec.look or "",
     -- Raids déjà faits cette semaine (29e champ, 3.9.8) : voir ns.EncodeSaves ; vide : pas encore lus
-    ns.EncodeSaves and ns.EncodeSaves(rec.saves) or "" }, "^")
+    ns.EncodeSaves and ns.EncodeSaves(rec.saves) or "",
+    -- JcJ : points de rang et semaine en cours (30e champ, après la 3.9.9) : voir ns:PvPShare
+    ns.isStr(rec.pvpw) and rec.pvpw or "" }, "^")
 end
 -- Texte reçu : sans « | » (codes d'affichage du jeu) ni caractères de contrôle, longueur bornée ; vide → nil
 local function clean(v, n)
@@ -1318,7 +1322,9 @@ local function decodeRecord(s)
     -- Apparence portée (28e champ) : gardée seulement si elle se lit, longueur bornée
     look = (ns.isStr(f[28]) and #f[28] <= 400 and ns.ParseLook(f[28])) and f[28] or nil,
     -- Raids déjà faits cette semaine (29e champ) ; nil : version plus ancienne, on ne sait pas
-    saves = ns.DecodeSaves and ns.DecodeSaves(f[29]) or nil }
+    saves = ns.DecodeSaves and ns.DecodeSaves(f[29]) or nil,
+    -- Points de rang et semaine JcJ (30e champ) : gardés seulement s'ils se lisent
+    pvpw = (ns.ParsePvPShare and ns.ParsePvPShare(f[30])) and f[30] or nil }
   ns.FixSpecs(rec)
   return clean(f[1], 60), rec
 end
@@ -2164,6 +2170,27 @@ function ns:AttuneChanged()
   end
   self:RefreshHub("attune")
   self:RefreshHub("guild")
+end
+-- Points JcJ ou victoires gagnés : le classement de la guilde suit, au plus une fois toutes les 5 minutes et jamais
+-- pendant un champ de bataille (en sortir redemande, Pvp.lua). Rien d'autre de la fiche n'est recalculé.
+local pvpDue, pvpLast = false, -1e9
+function ns:PvPChanged()
+  if pvpDue or not guildName() then return end
+  pvpDue = true
+  C_Timer.After(math.max(30, pvpLast + 300 - GetTime()), function()
+    pvpDue = false
+    local inside, kind = false, nil
+    if IsInInstance then inside, kind = IsInInstance() end
+    if inside and kind == "pvp" then return end
+    if InCombatLockdown and InCombatLockdown() then return self:PvPChanged() end
+    local rec = self:MyChars()[me()]
+    if not (rec and rec.guild and rec.guild == guildName()) then return end
+    local pvp, week = myPvP(), self:PvPShare(rec)
+    if pvp == rec.pvp and week == rec.pvpw then return end
+    rec.pvp, rec.pvpw, rec.t = pvp, week, time()
+    pvpLast = GetTime()
+    self:GuildBroadcastMe(2)
+  end)
 end
 function ns:SetMyNote(txt)
   local rec = self:UpdateMyRecord(); rec.note = (txt or ""):sub(1, 60); self:GuildBroadcastMe(1)

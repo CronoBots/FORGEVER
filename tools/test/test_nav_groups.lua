@@ -169,6 +169,12 @@ EVENT_FRAMES, WFO_DB = {}, { hiddenPages = { wish = true, upcoming = true, saves
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 local h = ns.db.hiddenPages
+-- Guilde : « Dispos » et « Accès » ont rejoint « Raids »
+local function guilde(t) EVENT_FRAMES, WFO_DB = {}, { hiddenPages = t, hiddenPagesV2 = true }; ns = LoadAddon("FORGEVER"); FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers(); return ns.db.hiddenPages end
+local g = guilde({ ["g:events"] = true, ["g:me"] = true, ["g:bank"] = true })
+check("« Raids » masquée, pas les deux autres : elle revient ; la banque reste masquée", not g["g:events"] and not g["g:me"] and g["g:bank"])
+g = guilde({ ["g:events"] = true, ["g:avail"] = true, ["g:att"] = true })
+check("les trois masquées : « Raids » reste masquée", g["g:events"] and not g["g:avail"] and not g["g:att"])
 check("anciennes pages masquées reprises", not h.upgrades and not h.wish and not h.upcoming and not h.instances and h.pvp and h.profs)
 
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) end

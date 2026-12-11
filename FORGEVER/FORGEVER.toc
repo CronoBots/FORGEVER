@@ -113,4 +113,5 @@ CharacterStudio.lua
 HubGuilde.lua
 GuildMap.lua
 HubGuildeMap.lua
+HubGuildePvp.lua
 Main.lua

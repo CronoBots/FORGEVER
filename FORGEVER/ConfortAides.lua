@@ -13,7 +13,7 @@ ns.ConfortDefine("alertes", "Sous l'eau", {
   { key = "breathAlert", label = "Bientôt plus d'air", desc = "Le bord de l'écran rougit et un son te prévient à 20 puis à 10 secondes de la noyade.", def = true },
 })
 ns.ConfortDefine("quetes", "À l'écran", {
-  { key = "questItem", label = "Bouton de l'objet de quête", desc = "L'objet à utiliser pour ta quête suivie, sinon pour la plus proche. Glisse-le où tu veux ; sa touche se choisit dans les raccourcis du jeu.", def = true },
+  { key = "questItem", label = "Bouton de l'objet de quête", desc = "L'objet à utiliser pour ta quête, seulement une fois sur place. Glisse-le où tu veux ; sa touche se choisit dans les raccourcis du jeu.", def = true },
 }, 60)
 
 local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
@@ -151,8 +151,10 @@ ns.ConfortWhen("breathAlert", function(on) if not on then stopBreath() end end)
 
 ---------------------------------------------------------------------------
 -- Objet de quête : un bouton que tu cliques toi-même. Sécurisé : créé, réglé, montré et caché hors combat.
+-- Il n'apparaît que sur place (signalé le 11/12/2026, capture à l'appui : il restait affiché partout, sans raison).
 ---------------------------------------------------------------------------
 local button, near
+local HERE, AWAY = 150, 220 -- mètres de l'objectif : il apparaît, puis disparaît
 -- Toutes les quêtes qui ont un objet à utiliser : { index, quest, link, icon, charges }
 local function usable()
   local out, Q = {}, C_QuestLog
@@ -165,16 +167,23 @@ local function usable()
   end
   return out
 end
+-- Distance de l'objectif si tu es sur place : 0 dans la zone que la minicarte dessine pour la quête ; nil ailleurs
+local function onSite(quest)
+  if yes(ask(C_Minimap and C_Minimap.IsInsideQuestBlob, quest)) then return 0 end
+  local sq, here = ask(C_QuestLog.GetDistanceSqToQuest, quest)
+  if not (num(sq) and yes(here)) then return nil end
+  local m = math.sqrt(math.max(0, sq))
+  return m <= (button and button.e and button.e.quest == quest and AWAY or HERE) and m or nil
+end
 local function choose()
   local list = usable()
-  near = #list > 1
+  near = #list > 0
   local tracked = num(ask(C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID))
   local best, d
   for _, e in ipairs(list) do
-    if e.quest == tracked then return e end
-    local sq, here = ask(C_QuestLog.GetDistanceSqToQuest, e.quest)
-    sq = num(sq) and yes(here) and sq or math.huge
-    if not best or sq < d then best, d = e, sq end
+    local m = onSite(e.quest)
+    if m and e.quest == tracked then return e end
+    if m and (not best or m < d) then best, d = e, m end
   end
   return best
 end
@@ -196,18 +205,23 @@ local function place()
 end
 local function build()
   local b = CreateFrame("Button", "FORGEVERObjetQuete", UIParent, "SecureActionButtonTemplate")
+  b.e, b.moving = false, false
   b:SetSize(44, 44); b:SetFrameStrata("MEDIUM"); b:SetClampedToScreen(true); b:Hide()
   b:RegisterForClicks("LeftButtonUp"); b:SetAttribute("useOnKeyDown", false) -- (au relâchement : le glisser n'utilise rien)
   b:SetAttribute("type1", "item")
-  b.frame = ns.Theme and ns.Theme.box(b, "BACKGROUND", 6) or nil
-  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 3, -3); b.icon:SetPoint("BOTTOMRIGHT", -3, 3); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  -- (l'allure d'un bouton de tes barres d'action, et le nom de la quête dessous)
+  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 2, -2); b.icon:SetPoint("BOTTOMRIGHT", -2, 2); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  b.frame = b:CreateTexture(nil, "OVERLAY"); b.frame:SetPoint("TOPLEFT", 0, 0); b.frame:SetPoint("BOTTOMRIGHT", 1, -1); b.frame:SetAtlas("UI-HUD-ActionBar-IconFrame")
+  b.hover = b:CreateTexture(nil, "HIGHLIGHT"); b.hover:SetAllPoints(b.frame); b.hover:SetAtlas("UI-HUD-ActionBar-IconFrame-Mouseover")
+  b.name = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); b.name:SetPoint("TOP", b, "BOTTOM", 0, -4); b.name:SetWidth(170); b.name:SetJustifyH("CENTER")
+  if b.name.SetMaxLines then b.name:SetMaxLines(2) end
   b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate"); b.cd:SetAllPoints(b.icon)
   b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal"); b.count:SetPoint("BOTTOMRIGHT", -5, 5)
   b:SetMovable(true); b:RegisterForDrag("LeftButton")
   b:SetScript("OnDragStart", function(self) if calm() then self:StartMoving(); self.moving = true end end)
   b:SetScript("OnDragStop", function(self)
     if not self.moving then return end
-    self.moving = nil
+    self.moving = false
     self:StopMovingOrSizing()
     local p, _, rp, x, y = self:GetPoint()
     ns.db.confortPos = ns.db.confortPos or {}
@@ -227,12 +241,12 @@ local function build()
 end
 local function draw()
   local e = ns:ConfortOn("questItem") and choose() or nil
-  if not e then if button then button.e = nil; button:Hide() end return end
+  if not e then if button then button.e = false; button:Hide() end return end
   if not button then button = build() end
   if not button.moving and not button:IsShown() then place() end
-  local s, a = ns.Theme and ns.Theme.skin(), ns.Theme and ns.Theme.accent()
-  if button.frame and s then button.frame:SetColors(s.bg, a or s.border, 0.95) end
   button.e = e
+  local quest = str(ask(C_QuestLog.GetTitleForQuestID, e.quest)) or ""
+  if ns.SetShownText then ns.SetShownText(button.name, quest) else button.name:SetText(quest) end
   button:SetAttribute("item", "item:" .. (e.id or 0))
   button.icon:SetTexture(e.icon)
   button.count:SetText(e.charges > 1 and tostring(e.charges) or "")
@@ -249,7 +263,7 @@ ns.ConfortEvent("questItem", "BAG_UPDATE_COOLDOWN", cooldown)
 local walk
 ns.ConfortWhen("questItem", function(on)
   _G["BINDING_NAME_CLICK FORGEVERObjetQuete:LeftButton"] = ns.FrEn("Utiliser l'objet de quête", "Use the quest item")
-  if on and not walk then walk = C_Timer.NewTicker(5, function() if near then refresh() end end) -- (plusieurs objets : le plus proche change en marchant)
+  if on and not walk then walk = C_Timer.NewTicker(3, function() if near then refresh() end end) -- (tu approches d'un objectif, ou tu t'en vas)
   elseif not on and walk then walk:Cancel(); walk = nil end
   refresh()
 end)

@@ -69,6 +69,13 @@ check("plafond de la semaine : encore 2 625 points, jusqu'au rang 8", c.week == 
 check("à droite : le prochain rang et ce qu'il débloque", c.head == "Prochain rang" and c.need == "encore 825 points" and c.side == ns:PvPRankTitle(7, true) and c.rows[1] == "Étendard de bataille")
 check("infobulle d'un rang atteint, d'un rang hors semaine, d'un rang hors saison", tipOf(3):find("Débloqué", 1, true) and tipOf(9):find("Pas encore accessible cette semaine", 1, true)
   and tipOf(12):find("Pas accessible cette saison", 1, true) and not tipOf(8):find("accessible", 1, true))
+do -- survols : une marche de l'échelle, une pièce de la fiche
+  local v = ns._Pvp.view()
+  local a, e1 = pcall(v.steps[8]._scripts.OnEnter, v.steps[8]); local b, e2 = pcall(v.steps[8]._scripts.OnLeave, v.steps[8])
+  local r = v.side.rows[1]; local id = r.id; r.id = 1001
+  local c2, e3 = pcall(r._scripts.OnEnter, r); r.id = id
+  check("survols de la fiche sans erreur " .. tostring(e1 or e2 or e3 or ""), a and b and c2)
+end
 ns._Pvp.view().steps[8]._scripts.OnClick(ns._Pvp.view().steps[8])
 c = card()
 check("clic sur le rang 8 : total lu dans le jeu, points restants, récompense", c.head == "Rang 8" and c.sub:find("10 200 points de rang au total", 1, true) and c.need == "encore 2 625 points" and c.rows[1]:find("poignets", 1, true))

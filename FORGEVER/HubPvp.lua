@@ -329,6 +329,7 @@ PAGE_FUNCS.pvp = function()
   clearToolbar()
   view = view or build()
   view:Show()
+  ns._CallToArms(view)
   draw()
   local pct = (progress(p).pct or 0) / 100
   view.med:Fill(pct, shown.pct ~= pct or GetTime() - shown.seen > 0.5)

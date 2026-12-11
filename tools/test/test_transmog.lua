@@ -93,6 +93,25 @@ local keys = {}
 for _, k in ipairs(ns.NavPageKeys()) do keys[k] = true end
 check("menu : page « Transmogrification »", keys.transmog)
 
+-- Palier 1 : raid et artisanat donnent la même apparence (signalé le 11/12/2026 : « 0 / 10 » et des pièces en double)
+do
+  local t1 = byId[2101]
+  local twins, both = 0, false
+  for _, p in ipairs(t1 and t1.pieces or {}) do if p.all then twins = twins + 1; both = both or (#p.all == 2 and p.itemID == p.all[1].itemID and p.all[1].ilvl >= p.all[2].ilvl) end end
+  check("palier 1 : 6 pièces, 4 en deux versions, la meilleure d'abord", t1 and t1.total == 6 and twins == 4 and both, t1 and t1.total)
+  local dup = ""
+  for _, s in ipairs(sets) do
+    local seen = {}
+    for _, p in ipairs(s.pieces) do if not s.look and p.order < 20 and seen[p.order] then dup = dup .. " " .. tostring(s.id) end seen[p.order] = true end
+  end
+  check("aucun set officiel avec deux pièces au même emplacement" .. dup, dup == "")
+  HAVE[273900] = true; ns.InvalidateTransmog()
+  for _, s in ipairs(ns.TransmogSets()) do if s.id == 2101 then t1 = s end end
+  check("une version collectée : l'apparence est collectée", t1.have == 1)
+  HAVE[273900] = nil; ns.InvalidateTransmog(); sets = ns.TransmogSets()
+  for _, s in ipairs(sets) do byId[s.id] = s end
+end
+
 -- 2) Page : groupes par type, choix des types, matériau
 local function scan()
   local rows, heads = {}, {}

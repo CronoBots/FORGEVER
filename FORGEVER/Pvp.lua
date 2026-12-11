@@ -220,16 +220,156 @@ function ns:PvPInfo()
   return p
 end
 
--- Classement JcJ de la guilde (membres qui ont l'addon : victoires honorables et rang)
-function ns:GuildPvP()
-  local out = {}
-  for name, m in pairs(self.GuildMembers and self:GuildMembers() or {}) do
-    local hk, rank = (m.pvp or ""):match("^(%d+)%.(%d+)$")
-    if hk then
-      local r = tonumber(rank) or 0
-      out[#out + 1] = { name = name, hk = tonumber(hk) or 0, rank = math.min(14, r), class = m.class }
+---------------------------------------------------------------------------
+-- Classement JcJ de la guilde
+---------------------------------------------------------------------------
+-- Fin de la semaine (remise à zéro du jeu), arrondie à l'heure : la même pour toute la guilde ; nil si le jeu ne la dit pas
+local function weekEnd()
+  local s = C_DateAndTime and num(call(C_DateAndTime.GetSecondsUntilWeeklyReset))
+  if not (s and s > 0 and s <= 7 * 86400 + 3600) then return nil end
+  return math.floor((time() + s) / 3600 + 0.5) * 3600
+end
+-- Ce que ta fiche de guilde dit de ton JcJ : « points de rang.gagnés cette semaine.victoires.honneur.fin de la semaine »
+-- (vide : pas encore lu). Les points du début de la semaine sont gardés dans la fiche du personnage (rec.pvpBase).
+function ns:PvPShare(rec)
+  local info, e = self:PvPProgression(), weekEnd()
+  local pts, gain = nil, nil
+  if info then pts = math.floor(self:PvPRankTotal(self:PvPRank()) + (num(info.renownReputationEarned) or 0)) end
+  if pts and e then
+    local b = type(rec.pvpBase) == "table" and ns.isNum(rec.pvpBase.e) and ns.isNum(rec.pvpBase.p) and rec.pvpBase or nil
+    local season = num(call(GetCurrentArenaSeason)) or 0
+    -- Moins de points que la dernière fois dans la même saison : le jeu n'a pas fini de charger, on ne compte pas
+    if not (b and b.s == season and pts < (b.l or 0)) then
+      if not b or b.s ~= season or math.abs(b.e - e) > 7200 then b = { e = e, p = pts, s = season }; rec.pvpBase = b end
+      b.l = pts
+      gain = pts - b.p
     end
   end
-  table.sort(out, function(a, b) if a.rank ~= b.rank then return a.rank > b.rank end return a.hk > b.hk end)
+  local hk, honor = call(GetPVPThisWeekStats)
+  return string.format("%s.%s.%.0f.%.0f.%.0f", pts and string.format("%.0f", pts) or "", gain and string.format("%.0f", gain) or "",
+    math.max(0, num(hk) or 0), math.max(0, num(honor) or 0), e or 0)
+end
+---------------------------------------------------------------------------
+-- Appel aux armes : le champ de bataille à l'honneur, un autre chaque semaine (demandé le 11/12/2026).
+-- Le jeu d'abord : sa liste des champs de bataille (C_PvP.GetBattlegroundInfo, isHoliday), puis son agenda, dont
+-- l'événement porte le numéro de la fête. S'il ne dit rien, la ronde de ses tables (Holidays.db2 1840 à 1842, build
+-- 1.60.1.71309) : trois semaines qui se répètent depuis le mardi 21/04/2026.
+---------------------------------------------------------------------------
+local WEEK, CALL_START = 7 * 86400, 1776758400 -- (21/04/2026 08:00 UTC)
+local CALLS = {
+  { bg = 1157, day = 1840, fr = "Îles des Sombrelances", en = "Darkspear Islands", icon = 462827 },
+  { bg = 3, day = 1841, fr = "Bassin Arathi", en = "Arathi Basin", icon = "Interface\\Icons\\INV_Jewelry_Amulet_07" },
+  { bg = 2, day = 1842, fr = "Goulet des Chanteguerres", en = "Warsong Gulch", icon = "Interface\\Icons\\INV_Misc_Rune_07" },
+}
+local function callBy(field, v) for i, c in ipairs(CALLS) do if c[field] == v then return i end end end
+-- Liste des champs de bataille du jeu : le nom de chacun, dans sa langue, et celui de la semaine s'il le dit
+local function callFromList()
+  local names, now = {}, nil
+  local get = C_PvP and C_PvP.GetBattlegroundInfo
+  for i = 1, 20 do
+    local x = call(get, i)
+    if type(x) ~= "table" then break end
+    local k = callBy("bg", num(x.battlegroundID))
+    if k then
+      if sameLang() and ns.isStr(x.name) and x.name ~= "" then names[k] = x.name end
+      if not (issecretvalue and issecretvalue(x.isHoliday)) and x.isHoliday == true then now = now or k end
+    end
+  end
+  return now, names
+end
+-- Agenda du jeu, aujourd'hui : le jour où l'un finit, l'autre commence (les heures départagent)
+local function callFromCalendar()
+  local K = C_Calendar
+  local today, month = call(C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime), call(K and K.GetMonthInfo, 0)
+  if not (type(today) == "table" and type(month) == "table" and num(today.year) and num(month.year)) then return nil end
+  local function at(t) return type(t) == "table" and num(t.year) and time({ year = t.year, month = t.month, day = t.monthDay, hour = t.hour, min = t.minute }) or nil end
+  local off, here = (today.year - month.year) * 12 + today.month - month.month, at(today)
+  for i = 1, num(call(K.GetNumDayEvents, off, today.monthDay)) or 0 do
+    local x = call(K.GetDayEvent, off, today.monthDay, i)
+    local k = type(x) == "table" and callBy("day", tonumber(x.eventID))
+    local from, to = k and at(x.startTime), k and at(x.endTime)
+    if k and here and from and to and here >= from and here < to and to - from < 10 * 86400 then return k, to - here end
+  end
+end
+-- → { name, icon, left (secondes qui restent), next = les deux suivants, dans l'ordre }
+function ns:CallToArms()
+  local now, names = callFromList()
+  local k, rest = callFromCalendar()
+  local reset = num(call(C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset))
+  if reset and (reset <= 0 or reset > WEEK) then reset = nil end
+  if not (now or k) then
+    local t = GetServerTime and num(GetServerTime()) or time()
+    -- (la remise à zéro tombe le mardi ou le mercredi selon la région : au plus près du mardi de la table)
+    local n = reset and math.floor((t + reset - CALL_START) / WEEK + 0.5) - 1 or math.floor((t - CALL_START) / WEEK)
+    k = n % 3 + 1
+  elseif now and now ~= k then k, rest = now, nil end
+  local function one(i) local c = CALLS[(i - 1) % 3 + 1]; return { name = names[(i - 1) % 3 + 1] or (ns.LANG == "en" and c.en or c.fr), icon = c.icon } end
+  local c = one(k)
+  c.left, c.next = rest or reset, { one(k + 1), one(k + 2) }
+  return c
+end
+
+-- Lecture : { points, gain, hk, honor } ; gain, hk et honor : nil si cette semaine est déjà finie. nil : texte illisible
+function ns.ParsePvPShare(s)
+  if not ns.isStr(s) or #s > 48 then return nil end
+  local p, g, hk, ho, e = s:match("^(%d*)%.(%d*)%.(%d+)%.(%d+)%.(%d+)$")
+  p, g, hk, ho, e = tonumber(p), tonumber(g), tonumber(hk), tonumber(ho), tonumber(e)
+  if not e or (p or 0) > 1e6 or (g or 0) > (p or 0) or hk > 1e5 or ho > 1e8 or e > 4e9 then return nil end
+  local now = time()
+  local fresh = e > now and e - now <= 8 * 86400
+  return { points = p, gain = fresh and g or nil, hk = fresh and hk or nil, honor = fresh and ho or nil }
+end
+
+-- Les membres qui ont l'addon, du plus haut au plus bas : points de rang, puis victoires. Fiche sans points (version
+-- d'avant) : placée au début de son rang (known = false). up : places gagnées depuis le début de la semaine.
+local function byPoints(field)
+  return function(a, b)
+    if a[field] ~= b[field] then return a[field] > b[field] end
+    if a.hk ~= b.hk then return a.hk > b.hk end
+    return a.name < b.name
+  end
+end
+function ns:GuildPvP()
+  local out = {}
+  if not (self.GuildKey and self.GuildKey()) then return out end
+  local mine, myRec = self.GuildMe and self.GuildMe(), nil
+  for name, m in pairs(self.GuildMembersAndMe and self:GuildMembersAndMe() or {}) do
+    local pvp, share = m.pvp, m.pvpw
+    if name == mine and self.MyChars then
+      -- (toi : lu dans le jeu, sans attendre le prochain envoi)
+      myRec = self:MyChars()[name]
+      if myRec and self._MyPvP then pvp, share = self._MyPvP(), self:PvPShare(myRec) end
+    end
+    local hk, rank = (ns.isStr(pvp) and pvp or ""):match("^(%d+)%.(%d+)$")
+    if hk then
+      local r, w = math.min(14, tonumber(rank) or 0), ns.ParsePvPShare(share) or {}
+      local base = self:PvPRankTotal(r)
+      -- (des points qui ne vont pas avec le rang : le rang seul compte)
+      local top = r < 14 and self:PvPRankTotal(r + 1) or math.huge
+      local known = w.points ~= nil and w.points >= base and w.points <= top
+      local pts = known and w.points or base
+      out[#out + 1] = { name = name, me = name == mine, hk = tonumber(hk) or 0, rank = r, class = m.class, rec = m, known = known, points = pts,
+        gain = known and w.gain or nil, wHK = w.hk, wHonor = w.honor, start = pts - (known and w.gain or 0) }
+    end
+  end
+  table.sort(out, byPoints("start"))
+  for i, x in ipairs(out) do x.was = i end
+  table.sort(out, byPoints("points"))
+  for i, x in ipairs(out) do x.place = i; x.up = x.was - i end
   return out
 end
+-- Trophées : celui qui tient chacun en ce moment (who = nil : personne encore)
+function ns:PvPTrophies(list)
+  local T = { { key = "gain", field = "gain" }, { key = "kills", field = "wHK" }, { key = "life", field = "hk" }, { key = "climb", field = "up" } }
+  for _, t in ipairs(T) do
+    for _, x in ipairs(list) do
+      local v = x[t.field]
+      if v and v > 0 and v > (t.value or 0) then t.who, t.value = x, v end
+    end
+  end
+  return T
+end
+-- Des points ou des victoires gagnés, ou un champ de bataille quitté : la guilde le saura (regroupé, Guild.lua)
+local ev = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_PVP_KILLS_CHANGED", "UPDATE_FACTION", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "PLAYER_ENTERING_WORLD" }) do pcall(ev.RegisterEvent, ev, e) end
+ev:SetScript("OnEvent", function() if ns.db and ns.PvPChanged then ns:PvPChanged() end end)

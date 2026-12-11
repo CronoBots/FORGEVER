@@ -92,7 +92,7 @@ local function menuRows(nav, skip)
   local rows = {}
   for _, n in ipairs(nav) do
     local k = n[1]
-    if k and not skip[k] then
+    if k and not skip[k] and not n.header then
       rows[#rows + 1] = { key = "page:" .. k, label = n.title or n[2], desc = n.desc or ns._NAV_DESC[k] or "", icon = n[3], def = true,
         hide = function() return nav == NAV and not PAGE_FUNCS[k] end,
         get = function() return not (ns.db.hiddenPages and ns.db.hiddenPages[k]) end,
@@ -126,6 +126,17 @@ local function hiddenPagesOnce()
   end
 end
 hiddenPagesOnce()
+-- Guilde : « Dispos » et « Accès » ont rejoint « Raids » (11/12/2026), même règle ; « Ma fiche » n'est plus dans le menu
+local function hiddenGuildOnce()
+  local db = ns.db
+  if not db or db.hiddenPagesV3 then return end
+  db.hiddenPagesV3 = true
+  local h = db.hiddenPages
+  if type(h) ~= "table" then return end
+  if not (h["g:avail"] and h["g:att"]) then h["g:events"] = nil end
+  h["g:avail"], h["g:att"], h["g:me"] = nil, nil, nil
+end
+hiddenGuildOnce()
 
 ---------------------------------------------------------------------------
 -- Aide
@@ -139,7 +150,9 @@ ns.ConfortDefine("aide", "Les clics utiles", {
 }, 10).side = "perso"
 ns.ConfortDefine("aide", "Les clics utiles", {
   info("help:gmini", "Bouton « Guilde » de la minicarte", "Clic : espace guilde · clic droit : ces réglages · glisser : déplacer"),
-  info("help:avail", "Disponibilités", "Dispos : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand"),
+  info("help:gtitle", "Un titre avec une flèche", "Clique dessus : il mène aux autres pages du même sujet."),
+  info("help:gme", "Ma fiche", "Clique sur l'insigne de la guilde, en haut à gauche."),
+  info("help:avail", "Disponibilités", "Raids › Disponibilités : clique sur les créneaux de 3 h où tu es disponible ; dessous, qui est disponible et quand"),
   info("help:share", "Partage", "Fiches, recettes, disponibilités et banque de guilde passent par le canal caché de la guilde, entre membres qui ont l'addon"),
 }, 10).side = "guild"
 ns.ConfortDefine("aide", "D'où viennent les données", {

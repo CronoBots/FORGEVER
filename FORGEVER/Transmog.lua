@@ -108,7 +108,9 @@ end
 -- Pièce écartée : réservée à l'autre camp (sets JcJ « Premier » : un par camp, LooksData.lua) ou pas encore dans le
 -- jeu (prochaine mise à jour, raid pas encore ouvert : ns:IsOpen) ; ces dernières sont comptées pour l'infobulle.
 -- Un ensemble d'apparence doit garder au moins 3 emplacements.
-local function makeSet(id, ids, name, me, random, look)
+-- same : une même pièce existe en plusieurs versions de la même apparence (palier 1 : raid et artisanat) ; une seule
+-- case par emplacement, la meilleure version, et toutes ses versions dans p.all (signalé le 11/12/2026 : « 0 / 10 »).
+local function makeSet(id, ids, name, me, random, look, same)
   local pieces, count, kinds, other, ilvl, later, slots, nslots = {}, {}, {}, false, 0, {}, {}, 0
   for _, iid in ipairs(ids) do
     local d = ns.LookItem(iid)
@@ -129,8 +131,16 @@ local function makeSet(id, ids, name, me, random, look)
         local kind = (d.src ~= "" and ns.SourceBrief and ns:SourceBrief(d)) or (random and "Butin") or nil
         if kind then kinds[kind] = (kinds[kind] or 0) + 1 end
         ilvl = math.max(ilvl, d.ilvl or 0)
-        pieces[#pieces + 1] = { itemID = iid, loc = d.loc, order = order, quality = d.q, armor = armor, have = hasLook(iid),
-          random = random or nil }
+        local p = { itemID = iid, loc = d.loc, order = order, quality = d.q, armor = armor, have = hasLook(iid),
+          random = random or nil, ilvl = d.ilvl or 0 }
+        local twin = same and type(slots[sk]) == "table" and slots[sk]
+        if twin then
+          twin.all = twin.all or { twin }
+          twin.all[#twin.all + 1] = p
+        else
+          pieces[#pieces + 1] = p
+          slots[sk] = p
+        end
       end
     end
   end
@@ -143,6 +153,16 @@ local function makeSet(id, ids, name, me, random, look)
   for k, n in pairs(kinds) do
     if n > kn or (n == kn and (KIND_ORDER[k] or 9) < (KIND_ORDER[kind] or 9)) then kind, kn = k, n end
   end
+  for i, p in ipairs(pieces) do
+    if p.all then
+      table.sort(p.all, function(x, y) if x.ilvl ~= y.ilvl then return x.ilvl > y.ilvl end return x.itemID < y.itemID end)
+      local best, have = {}, false
+      for _, x in ipairs(p.all) do have = have or x.have end
+      for k, v in pairs(p.all[1]) do best[k] = v end
+      best.all, best.have = p.all, have
+      pieces[i] = best
+    end
+  end
   table.sort(pieces, function(x, y) if x.order ~= y.order then return x.order < y.order end return x.itemID < y.itemID end)
   local have, q = 0, 0
   for _, p in ipairs(pieces) do
@@ -153,6 +173,26 @@ local function makeSet(id, ids, name, me, random, look)
   table.sort(later)
   return { id = id, name = name, label = kind, ilvl = ilvl, pieces = pieces, have = have, total = #pieces, armor = armor,
     quality = q, later = #later > 0 and #later or nil, laterDate = later[1] }
+end
+
+-- Sous un même numéro, le jeu range parfois plusieurs panoplies complètes et différentes (une par rôle : druide, chaman,
+-- paladin, prêtre) : une par une, dans l'ordre de leurs objets. Rien à séparer : la liste telle quelle.
+local function panoplies(ids)
+  local list, out, seen = {}, {}, nil
+  for _, id in ipairs(ids) do list[#list + 1] = id end
+  table.sort(list)
+  for _, id in ipairs(list) do
+    local d = ns.LookItem(id)
+    local k = d and armorOf(d) and SLOT_ORDER[d.loc or ""]
+    if k then
+      if not seen or seen[k] then seen = {}; out[#out + 1] = {} end
+      seen[k] = true
+      table.insert(out[#out], id)
+    end
+  end
+  if #out < 2 then return { ids } end
+  for _, t in ipairs(out) do if #t < 5 then return { ids } end end
+  return out
 end
 
 -- Sets proposés à ton personnage (gardés le temps de la session ; relus quand ta collection change, et le jour où
@@ -168,8 +208,12 @@ function ns.TransmogSets()
     fac = faction == "Alliance" and 1 or (faction == "Horde" and 2 or 0) }
   local out = {}
   for setID, ids in pairs(itemSets()) do
-    local s = makeSet(setID, ids, setName(setID), me)
-    if s then out[#out + 1] = s end
+    local known = ns.SETS and ns.SETS[setID]
+    local same = known and known.n ~= nil
+    for k, list in ipairs(same and { ids } or panoplies(ids)) do
+      local s = makeSet(k == 1 and setID or setID .. "-" .. k, list, setName(setID) .. (k > 1 and " (" .. k .. ")" or ""), me, nil, nil, same)
+      if s then out[#out + 1] = s end
+    end
   end
   -- Ensembles d'apparence (sans numéro officiel) : nom dans la langue de l'addon
   for _, L in ipairs(ns.LOOKS or {}) do
@@ -308,10 +352,12 @@ local function howSet(set)
   if set.how then return set.how end
   local by, order = {}, {}
   for _, p in ipairs(set.pieces) do
-    local kind, place = pieceSource(p)
-    if kind then
-      if not by[kind] then by[kind] = { seen = {}, list = {} }; order[#order + 1] = kind end
-      if place and not by[kind].seen[place] then by[kind].seen[place] = true; by[kind].list[#by[kind].list + 1] = place end
+    for _, x in ipairs(p.all or { p }) do
+      local kind, place = pieceSource(x)
+      if kind then
+        if not by[kind] then by[kind] = { seen = {}, list = {} }; order[#order + 1] = kind end
+        if place and not by[kind].seen[place] then by[kind].seen[place] = true; by[kind].list[#by[kind].list + 1] = place end
+      end
     end
   end
   local parts = {}
@@ -405,6 +451,12 @@ local function pieceTip(b)
   ns.TrAdd(GameTooltip, p.have and (ICON_OK .. " |cff4dff66Apparence collectée|r") or "|cff9a9a9aApparence pas encore collectée|r", 1, 1, 1)
   local _, _, how = pieceSource(p, true)
   ns.TrAdd(GameTooltip, "|cffffd100Comment l'obtenir :|r " .. tipText(how), 1, 1, 1, true)
+  for i, x in ipairs(p.all or {}) do
+    if i > 1 then
+      local _, _, also = pieceSource(x, true)
+      ns.TrAdd(GameTooltip, "|cffffd100Même apparence :|r " .. tipText(also), 1, 1, 1, true)
+    end
+  end
   -- Règle du matériau : même type d'armure que la pièce portée à cet emplacement
   local m, worn = matOK(p, view and view.worn or wornArmor())
   if m ~= nil then
@@ -776,10 +828,12 @@ local function setTip(s)
   if s.look then t[#t + 1] = "|cff9a9a9aEnsemble d'apparence : pas un set officiel du jeu, sans bonus d'ensemble|r" end
   local groups, order = {}, {}
   for _, p in ipairs(s.pieces) do
-    local _, _, how = pieceSource(p, true)
-    how = tipText(how)
-    if not groups[how] then groups[how] = {}; order[#order + 1] = how end
-    table.insert(groups[how], p)
+    for _, x in ipairs(p.all or { p }) do
+      local _, _, how = pieceSource(x, true)
+      how = tipText(how)
+      if not groups[how] then groups[how] = {}; order[#order + 1] = how end
+      table.insert(groups[how], x)
+    end
   end
   local bad, mine = false, view.worn or wornArmor()
   for _, how in ipairs(order) do

@@ -10,10 +10,11 @@ local PAGE_WORDS = {
   home = "accueil résumé dashboard", gear = "stuff armure ilvl", transmog = "apparence tenue mog skin", talents = "spé build arbre", trainer = "entraîneur maître sort",
   upgrades = "bis meilleur stuff upgrade", wish = "envie favoris wishlist", upcoming = "phase contenu date sortie", lookup = "item loot chercher", bags = "inventaire coffre sac",
   ah = "hv prix enchère vente auction", instances = "loot butin boss quêtes donneur préparer avant carte trajet dungeon raid", saves = "lockout reset id remise à zéro verrou semaine", attune = "clé accès attunement",
-  pvp = "honneur champ de bataille pvp bg grade", recipes = "métier craft fabrication profession", learn = "patron plan formule apprendre", cost = "prix marge bénéfice", shop = "composants matériaux courses",
+  pvp = "honneur champ de bataille pvp bg grade appel aux armes call to arms", recipes = "métier craft fabrication profession", learn = "patron plan formule apprendre", cost = "prix marge bénéfice", shop = "composants matériaux courses",
   chars = "alts rerolls personnages cooldown", settings = "options langue thème couleur confort aides interface",
   ["g:events"] = "sortie inscription calendrier", ["g:avail"] = "planning horaire", ["g:att"] = "clé attunement", ["g:bank"] = "coffre dépôt retrait", ["g:crafts"] = "métier craft",
   ["g:artisans"] = "métier craft artisan", ["g:me"] = "rôle profil", ["g:showcase"] = "3d modèle vitrine",
+  ["g:pvp"] = "classement pvp honneur podium trophée rang victoires",
 }
 
 local function both(s) -- texte et sa traduction : un joueur anglais tape des mots anglais
@@ -102,9 +103,10 @@ SOURCES.page = { kind = "Page", run = function(q, words, put)
     elseif n[1] then add(n[1], n.title or n[2], n[2], n[3]) end
   end
   for _, n in ipairs(PAGE_FUNCS.guild and GUILD_NAV or {}) do
-    if n[1] and n[1] ~= "settings" then
-      put(best(n.title or n[2], q, words, both(n[2] .. " " .. (n.desc or "")) .. " guilde guild " .. (PAGE_WORDS[n[1]] or "")),
-        { name = n.title or n[2], sub = n.desc, icon = n[3], kind = "Guilde", tie = 1, open = function() ns:ShowHub(n[1]) end })
+    for _, v in ipairs(n.views or (n[1] and n[1] ~= "settings" and { n }) or {}) do
+      local name = v.title or v[2]
+      put(best(name, q, words, both(n[2] .. " " .. v[2] .. " " .. (v.desc or "")) .. " guilde guild " .. (PAGE_WORDS[v[1]] or "")),
+        { name = name, sub = v.desc, icon = v[3], kind = "Guilde", tie = 1, open = function() ns:ShowHub(v[1]) end })
     end
   end
 end }

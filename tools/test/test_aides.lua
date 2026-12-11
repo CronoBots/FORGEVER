@@ -34,6 +34,9 @@ local SOUNDS = 0
 PlaySound = function() SOUNDS = SOUNDS + 1 end
 -- Objets de quête : journal
 local LOG, DIST, TRACKED = {}, {}, nil
+BLOB = nil
+C_Minimap = C_Minimap or {}; C_Minimap.IsInsideQuestBlob = function(q) return q == BLOB end
+C_QuestLog.GetTitleForQuestID = function(q) return "Quête " .. q end
 C_QuestLog.GetNumQuestLogEntries = function() return #LOG end
 C_QuestLog.GetQuestIDForLogIndex = function(i) return LOG[i] and LOG[i].quest end
 C_QuestLog.GetLogIndexForQuestID = function(q) for i, e in ipairs(LOG) do if e.quest == q then return i end end end
@@ -102,7 +105,10 @@ ns:SetConfort("breathAlert", false); FireEvent("MIRROR_TIMER_START", "BREATH", 8
 -- Objet de quête
 local function go() FireEvent("QUEST_LOG_UPDATE"); RunTimers() return ns._Aides.button() end
 local b = go(); check("aucun objet : pas de bouton", not b or not b:IsShown())
-LOG = { { quest = 10 }, { quest = 11, item = 501, n = 3 }, { quest = 12, item = 502 } }; DIST = { [11] = 900, [12] = 400 }
+LOG = { { quest = 10 }, { quest = 11, item = 501, n = 3 }, { quest = 12, item = 502 } }; DIST = { [11] = 4e6, [12] = 250000 }
+b = go(); check("loin de tout : pas de bouton (signalé le 11/12/2026)", not b or not b:IsShown())
+TRACKED = 11; b = go(); check("… même pour la quête suivie", not b or not b:IsShown()); TRACKED = nil
+DIST = { [11] = 900, [12] = 400 }
 b = go(); check("le plus proche", b:IsShown() and b._attr.item == "item:502" and b._attr.type1 == "item" and b._attr.useOnKeyDown == false, b._attr.item)
 check("recharge", b.cd._cd[2] == 30)
 TRACKED = 11; b = go(); check("la quête suivie d'abord", b._attr.item == "item:501" and b.count._text == "3", b._attr.item)
@@ -110,6 +116,11 @@ COMBAT = true; TRACKED = nil; go(); check("en combat : le bouton ne change pas",
 COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED"); RunTimers(); check("après le combat", b._attr.item == "item:502", b._attr.item)
 LOG[3].done = true; b = go(); check("quête finie : l'autre objet", b._attr.item == "item:501")
 LOG[3].late = true; b = go(); check("objet encore utile une fois finie", b._attr.item == "item:502"); LOG[3].late, LOG[3].done = nil, nil
+check("nom de la quête dessous", b.name._text == "Quête 12", b.name._text)
+DIST[12] = 200 ^ 2; DIST[11] = nil; b = go(); check("il reste tant que tu n'es pas vraiment reparti", b:IsShown() and b._attr.item == "item:502")
+DIST[12] = 230 ^ 2; b = go(); check("reparti : il disparaît", not b:IsShown())
+BLOB = 12; RunTickers(1); RunTimers(); check("dans la zone de la quête : il revient tout seul", b:IsShown()); BLOB = nil
+DIST = { [11] = 900, [12] = 400 }; b = go()
 check("touche du jeu", (_G["BINDING_NAME_CLICK FORGEVERObjetQuete:LeftButton"] or "") ~= "")
 ns:SetConfort("questItem", false); RunTimers(); check("coupé", not b:IsShown())
 print("OK : petites aides (" .. n .. " points)")
