@@ -10,12 +10,15 @@ if not (GUILD_TABS and Figure) then return end
 local FrEn, openSheet = ns.FrEn, ns._GuildOpenSheet
 local GOLD, GREEN, RED = { 1, 0.82, 0.3 }, { 0.35, 1, 0.45 }, { 1, 0.45, 0.4 }
 local MEDAL = { { 1, 0.80, 0.28 }, { 0.80, 0.84, 0.90 }, { 0.84, 0.54, 0.30 } } -- or, argent, bronze
-local STAGE_H, RACE_H, GAP, SIDE_W, ROW_H, STEPS = 262, 160, 12, 340, 38, 14
+local STAGE_H, RACE_H, GAP, SIDE_W, STEPS = 262, 160, 12, 340, 14
 local MAIN_W = BODY_W - SIDE_W - GAP
 local PAGE_H = BODY_H + LIST_TOP - 2
 local TROPHY_H = PAGE_H - STAGE_H - RACE_H - 2 * GAP
 local ME_H = 116
-local ROWS = math.floor((PAGE_H - ME_H - GAP - 40) / ROW_H)
+-- La liste prend toute la hauteur : autant de lignes entières que possible, étirées pour finir au bord
+local LIST_H = PAGE_H - ME_H - GAP - 34 - 6
+local ROWS = math.max(1, math.floor(LIST_H / 36.5))
+local ROW_H = LIST_H / ROWS
 
 local function int(n)
   if not ns.isNum(n) then return "—" end
@@ -29,17 +32,10 @@ end
 local function points(n) return int(n) .. FrEn(n > 1 and " points" or " point", n == 1 and " point" or " points") end
 local function kills(n) return int(n) .. FrEn(n > 1 and " victoires" or " victoire", n == 1 and " kill" or " kills") end
 local function horde() return UnitFactionGroup ~= nil and UnitFactionGroup("player") == "Horde" end
--- Dessin du jeu s'il existe dans ce client ; sinon rien (la page reste lisible sans lui)
-local function atlas(tex, name)
-  local get = C_Texture and C_Texture.GetAtlasInfo
-  local ok, has = false, nil
-  if get and tex.SetAtlas then ok, has = pcall(get, name) end
-  local done = ok and has and pcall(tex.SetAtlas, tex, name) or false
-  tex:SetShown(done)
-  return done
-end
+local atlas = ns.GameArt -- (dessin du jeu s'il existe dans ce client ; sinon rien : la page reste belle sans lui)
 local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local function rankText(x)
+  if x.unsure then return "Rang pas encore reçu" end
   if x.rank < 1 then return FrEn("Sans rang", "No rank") end
   return FrEn("Rang ", "Rank ") .. x.rank .. " · " .. ns.Tr(ns:PvPRankTitle(x.rank, horde()) or "")
 end
@@ -75,7 +71,7 @@ end
 ---------------------------------------------------------------------------
 -- Le podium
 ---------------------------------------------------------------------------
-local STEP_W, STEP_H, FIG = 250, { 94, 79, 66 }, 104 -- marches ; largeur d'un personnage (voir placeCell, HubGuilde.lua)
+local STEP_W, STEP_H, FIG = 258, { 94, 79, 66 }, 104 -- marches ; largeur d'un personnage (voir placeCell, HubGuilde.lua)
 local MEDAL_ART = { "challenges-medal-gold", "challenges-medal-silver", "challenges-medal-bronze" }
 local function buildStage(f)
   local s = CreateFrame("Frame", nil, f); s:SetSize(MAIN_W, STAGE_H); s:SetPoint("TOPLEFT")
@@ -91,6 +87,8 @@ local function buildStage(f)
   s.top:SetVertexColor(0, 0, 0, 0.55)
   s.glow = clip:CreateTexture(nil, "BACKGROUND", nil, 4); s.glow:SetTexture(MEDIA .. "glow"); s.glow:SetSize(430, 330)
   s.glow:SetPoint("CENTER", clip, "BOTTOM", 0, STEP_H[1] + 70); s.glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.30)
+  -- (sans ce décor dans le client : le grand emblème du camp, en filigrane)
+  s.camp = clip:CreateTexture(nil, "BACKGROUND", nil, 3); s.camp:SetSize(236, 236); s.camp:SetPoint("CENTER", clip, "TOP", 0, -92); s.camp:SetAlpha(0.22)
   s.crest = clip:CreateTexture(nil, "BACKGROUND", nil, 5); s.crest:SetSize(250, 72); s.crest:SetPoint("TOP", 0, -2)
   s.cells = {}
   for i = 1, 3 do
@@ -121,15 +119,19 @@ local function buildStage(f)
     p.light:SetVertexColor(MEDAL[i][1], MEDAL[i][2], MEDAL[i][3], 0.22)
     p.edge = p:CreateTexture(nil, "ARTWORK"); p.edge:SetTexture(WHITE); p.edge:SetHeight(3); p.edge:SetPoint("TOPLEFT"); p.edge:SetPoint("TOPRIGHT")
     p.edge:SetVertexColor(MEDAL[i][1], MEDAL[i][2], MEDAL[i][3], 1)
-    local ms = ({ 62, 54, 48 })[i]
-    p.medal = p:CreateTexture(nil, "ARTWORK"); p.medal:SetSize(ms, ms); p.medal:SetPoint("LEFT", 8, -1)
-    p.num = text(p, "GameFontNormalLarge", 22, "bold"); p.num:SetPoint("CENTER", p.medal, "CENTER", 0, 0); p.num:SetJustifyH("CENTER")
-    p.rank = p:CreateTexture(nil, "ARTWORK"); p.rank:SetSize(38, 38); p.rank:SetPoint("RIGHT", -8, -1)
-    c.textW = STEP_W - ms - 38 - 30
-    p.name = text(p, "GameFontNormal", i == 1 and 15 or 14, "bold"); p.name:SetPoint("TOPLEFT", ms + 14, -({ 20, 14, 8 })[i])
+    local ms, top = ({ 60, 54, 48 })[i], ({ 22, 15, 7 })[i]
+    p.medal = p:CreateTexture(nil, "ARTWORK"); p.medal:SetSize(ms, ms); p.medal:SetPoint("CENTER", p, "LEFT", 36, -1)
+    -- (sans la médaille du jeu : une pièce frappée du numéro)
+    p.coin = p:CreateTexture(nil, "ARTWORK", nil, 1); p.coin:SetTexture(MEDIA .. "circle"); p.coin:SetSize(ms * 0.78, ms * 0.78); p.coin:SetPoint("CENTER", p.medal)
+    p.coinIn = p:CreateTexture(nil, "ARTWORK", nil, 2); p.coinIn:SetTexture(MEDIA .. "circle"); p.coinIn:SetSize(ms * 0.78 - 5, ms * 0.78 - 5); p.coinIn:SetPoint("CENTER", p.medal)
+    p.num = text(p, "GameFontNormalLarge", ({ 22, 20, 18 })[i], "bold"); p.num:SetPoint("CENTER", p.medal, "CENTER", 0, 0); p.num:SetJustifyH("CENTER")
+    -- Le nom a toute la largeur ; l'insigne du rang est en dessous, à droite du titre et des points
+    p.rank = p:CreateTexture(nil, "ARTWORK"); p.rank:SetSize(36, 36); p.rank:SetPoint("TOPRIGHT", -10, -top - 15)
+    c.textW = STEP_W - 72 - 8
+    p.name = text(p, "GameFontNormal", i == 1 and 15 or 14, "bold"); p.name:SetPoint("TOPLEFT", 72, -top)
     p.name:SetWidth(c.textW); p.name:SetWordWrap(false)
-    p.title = text(p, "GameFontHighlightSmall", 11); p.title:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -3); p.title:SetWidth(c.textW); p.title:SetWordWrap(false)
-    p.pts = text(p, "GameFontHighlightSmall", 12, "medium"); p.pts:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -3); p.pts:SetWidth(c.textW); p.pts:SetWordWrap(false)
+    p.title = text(p, "GameFontHighlightSmall", 11); p.title:SetPoint("TOPLEFT", p.name, "BOTTOMLEFT", 0, -3); p.title:SetWidth(c.textW - 42); p.title:SetWordWrap(false)
+    p.pts = text(p, "GameFontHighlightSmall", 12, "medium"); p.pts:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -3); p.pts:SetWidth(c.textW - 42); p.pts:SetWordWrap(false)
     c.p = p
     s.cells[i] = c
   end
@@ -139,7 +141,8 @@ local function drawStage(s, list)
   local S, t, H = skin(), ns._Tones(), horde()
   s.box:SetColors(t.well, S.border)
   local side = H and "horde" or "alliance"
-  atlas(s.bg, "scoreboard-background-warfronts-" .. side)
+  local decor = atlas(s.bg, "scoreboard-background-warfronts-" .. side)
+  s.camp:SetShown(not decor); if not decor then ns.PvPBadge(s.camp, 0, H) end
   atlas(s.crest, "scoreboard-" .. side .. "-header")
   for i, c in ipairs(s.cells) do
     local x, p = list[i], c.p
@@ -148,13 +151,15 @@ local function drawStage(s, list)
     c.x = x or false
     local medal = atlas(p.medal, MEDAL_ART[i])
     p.medal:SetDesaturated(not x); p.medal:SetAlpha(x and 1 or 0.35)
-    p.num:SetText(medal and "" or tostring(i)); p.num:SetTextColor(rgb(MEDAL[i]))
+    p.num:SetText(medal and "" or tostring(i)); p.num:SetTextColor(rgb(x and MEDAL[i] or S.muted))
+    p.coin:SetShown(not medal); p.coin:SetVertexColor(MEDAL[i][1], MEDAL[i][2], MEDAL[i][3], x and 1 or 0.35)
+    p.coinIn:SetShown(not medal); p.coinIn:SetVertexColor(MEDAL[i][1] * 0.20, MEDAL[i][2] * 0.20, MEDAL[i][3] * 0.20, 1)
     p.rank:SetShown(x and true or false)
     atlas(c.shade, "scoreboard-charactermodels-shadow")
     if x then
       local cc = classColor(x.class)
       Figure.fit(p.name, ns.ShortName(x.name), c.textW); p.name:SetTextColor(cc[1], cc[2], cc[3])
-      p.title:SetText(x.rank > 0 and (ns:PvPRankTitle(x.rank, H) or "") or "Sans rang"); p.title:SetTextColor(0.86, 0.86, 0.9)
+      p.title:SetText(x.rank > 0 and (ns:PvPRankTitle(x.rank, H) or "") or x.unsure and "Rang pas encore reçu" or "Sans rang"); p.title:SetTextColor(0.86, 0.86, 0.9)
       p.pts:SetText(x.known and points(x.points) or kills(x.hk)); p.pts:SetTextColor(rgb(GOLD))
       ns.PvPBadge(p.rank, x.rank, H)
       local mode, unit, raceID = Figure.mode(x.name, x.rec)
@@ -339,11 +344,12 @@ end
 -- Les trophées
 ---------------------------------------------------------------------------
 local TROPHIES = {
-  gain = { "Héros de la semaine", "Le plus de points de rang gagnés cette semaine.", false, function(v) return "+" .. points(v) end },
-  kills = { "Fine lame de la semaine", "Le plus de victoires honorables cette semaine.", "Ability_DualWield", kills },
+  -- titre, règle (infobulle), icône, valeur, ce qu'il faut faire tant que personne ne l'a
+  gain = { "Héros de la semaine", "Le plus de points de rang gagnés cette semaine.", false, function(v) return "+" .. points(v) end, "Gagne des points" },
+  kills = { "Lame de la semaine", "Le plus de victoires honorables cette semaine.", "Ability_DualWield", kills, "Abats un ennemi" },
   climb = { "Plus belle remontée", "Le plus de places gagnées depuis le début de la semaine.", "Ability_Rogue_Sprint",
-    function(v) return "+" .. v .. FrEn(v > 1 and " places" or " place", v == 1 and " place" or " places") end },
-  life = { "Vétéran de la guilde", "Le plus de victoires honorables depuis toujours.", "Ability_Warrior_Rampage", kills },
+    function(v) return "+" .. v .. FrEn(v > 1 and " places" or " place", v == 1 and " place" or " places") end, "Dépasse un rival" },
+  life = { "Vétéran de la guilde", "Le plus de victoires honorables depuis toujours.", "Ability_Warrior_Rampage", kills, "Abats un ennemi" },
 }
 local function buildTrophies(f)
   f.trophies = {}
@@ -352,12 +358,13 @@ local function buildTrophies(f)
     local c = memberButton(CreateFrame("Button", nil, f))
     c:SetSize(w, TROPHY_H); c:SetPoint("TOPLEFT", (i - 1) * (w + GAP), -STAGE_H - RACE_H - 2 * GAP)
     c.box = box(c, "BACKGROUND", 8)
-    c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(34, 34); c.icon:SetPoint("LEFT", 16, 0); pcall(c.icon.SetMask, c.icon, ROUND)
-    c.ring = c:CreateTexture(nil, "BORDER"); c.ring:SetSize(60, 60); -- (fond noir : derrière l'icône)
+    c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(32, 32); c.icon:SetPoint("LEFT", 14, 0); pcall(c.icon.SetMask, c.icon, ROUND)
+    c.ring = c:CreateTexture(nil, "BORDER"); c.ring:SetSize(56, 56); -- (fond noir : derrière l'icône)
     c.ring:SetPoint("CENTER", c.icon, "CENTER", 0, 0)
-    c.textW = w - 68 - 8
-    c.name = text(c, "GameFontNormal", 13, "bold"); c.name:SetPoint("LEFT", 68, 0); c.name:SetWidth(c.textW); c.name:SetWordWrap(false)
-    c.title = text(c, "GameFontHighlightSmall", 11); c.title:SetPoint("BOTTOMLEFT", c.name, "TOPLEFT", 0, 3); c.title:SetWidth(c.textW); c.title:SetMaxLines(2)
+    -- Trois lignes, toujours : le nom est à la hauteur du centre de la médaille
+    c.textW = w - 64 - 6
+    c.name = text(c, "GameFontNormal", 13, "bold"); c.name:SetPoint("LEFT", 64, 0); c.name:SetWidth(c.textW); c.name:SetWordWrap(false)
+    c.title = text(c, "GameFontHighlightSmall", 11); c.title:SetPoint("BOTTOMLEFT", c.name, "TOPLEFT", 0, 3); c.title:SetWidth(c.textW); c.title:SetWordWrap(false)
     c.value = text(c, "GameFontHighlightSmall", 12, "medium"); c.value:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3); c.value:SetWidth(c.textW); c.value:SetWordWrap(false)
     c.tipText = ""
     c:SetScript("OnEnter", function(self)
@@ -378,14 +385,15 @@ local function drawTrophies(f, list)
     c.icon:SetTexture("Interface\\Icons\\" .. (d[3] or ("INV_BannerPVP_0" .. (horde() and "1" or "2"))))
     c.icon:SetDesaturated(not tr.who); c.icon:SetAlpha(tr.who and 1 or 0.5)
     c.ring:SetShown(ns.PvPArt(c.ring, "RewardRing")); c.ring:SetDesaturated(not tr.who)
-    c.title:SetText(d[1]); c.title:SetTextColor(rgb(S.muted))
+    Figure.fit(c.title, ns.Tr(d[1]), c.textW); c.title:SetTextColor(rgb(S.muted))
     c.tipText = d[2]
     if tr.who then
       local cc = classColor(tr.who.class)
       Figure.fit(c.name, ns.ShortName(tr.who.name), c.textW); c.name:SetTextColor(cc[1], cc[2], cc[3])
       c.value:SetText(d[4](tr.value)); c.value:SetTextColor(rgb(GOLD))
     else
-      c.name:SetText("Il t'attend !"); c.name:SetTextColor(rgb(S.text)); c.value:SetText("")
+      c.name:SetText("À décrocher"); c.name:SetTextColor(rgb(S.text))
+      c.value:SetText(d[5]); c.value:SetTextColor(rgb(accent()))
     end
   end
 end
@@ -403,7 +411,7 @@ local function buildSide(f)
   m.up = text(m, "GameFontHighlightSmall", 12, "medium"); m.up:SetPoint("TOPRIGHT", -14, -13); m.up:SetJustifyH("RIGHT")
   m.place = text(m, "GameFontNormalHuge", 22, "bold"); m.place:SetPoint("TOPLEFT", 100, -29)
   m.of = text(m, "GameFontHighlight", 12); m.of:SetPoint("BOTTOMLEFT", m.place, "BOTTOMRIGHT", 6, 3)
-  m.ahead = text(m, "GameFontHighlightSmall", 11); m.ahead:SetPoint("TOPLEFT", 100, -62); m.ahead:SetWidth(SIDE_W - 112); m.ahead:SetMaxLines(2)
+  m.ahead = text(m, "GameFontHighlightSmall", 11); m.ahead:SetPoint("TOPLEFT", 100, -62); m.ahead:SetWidth(SIDE_W - 112); m.ahead:SetMaxLines(2); m.ahead:SetSpacing(2)
   m.behind = text(m, "GameFontHighlightSmall", 11); m.behind:SetPoint("TOPLEFT", m.ahead, "BOTTOMLEFT", 0, -4); m.behind:SetWidth(SIDE_W - 112); m.behind:SetWordWrap(false)
   f.me = m
   local l = CreateFrame("Frame", nil, f); l:SetSize(SIDE_W, 10)
@@ -443,7 +451,8 @@ drawList = function(l)
       r.num:SetText(tostring(x.place)); r.num:SetTextColor(rgb(MEDAL[x.place] or S.muted))
       ns.PvPBadge(r.icon, x.rank, H); r.icon:SetAlpha(x.rank > 0 and 1 or 0.5)
       r.name:SetText(ns.ShortName(x.name)); r.name:SetTextColor(c[1], c[2], c[3])
-      r.sub:SetText((x.rank > 0 and (FrEn("Rang ", "Rank ") .. x.rank) or FrEn("Sans rang", "No rank")) .. " · " .. (x.known and points(x.points) or kills(x.hk)))
+      r.sub:SetText(x.unsure and kills(x.hk)
+        or (x.rank > 0 and (FrEn("Rang ", "Rank ") .. x.rank) or FrEn("Sans rang", "No rank")) .. " · " .. (x.known and points(x.points) or kills(x.hk)))
       r.sub:SetTextColor(rgb(S.muted))
       r.gain:SetText((x.gain and x.gain > 0) and ("+" .. int(x.gain)) or ""); r.gain:SetTextColor(rgb(GREEN))
       r.up:SetText(x.up > 0 and ("▲ " .. x.up) or x.up < 0 and ("▼ " .. -x.up) or ""); r.up:SetTextColor(rgb(x.up > 0 and GREEN or RED))
@@ -481,13 +490,15 @@ local function drawSide(f, list)
     end
     local hi, lo = list[me.place - 1], list[me.place + 1]
     local g = hi and gapTo(hi, me)
-    m.ahead:SetText(not hi and "Tu mènes la guilde : à toi de garder la tête."
+    m.ahead:SetText(not hi and "Tu mènes la guilde !"
       or FrEn("À rattraper : ", "Next target: ") .. ns.ShortName(hi.name) .. (g and (FrEn(", encore ", ", ") .. g .. FrEn("", " to go")) or ""))
     g = lo and gapTo(me, lo)
     m.behind:SetText(lo and (FrEn("Derrière toi : ", "Behind you: ") .. ns.ShortName(lo.name) .. (g and (FrEn(", à ", ", by ") .. g) or "")) or "")
   end
   l.head:SetText("Classement"); l.head:SetTextColor(rgb(a))
-  l.week:SetText("Cette semaine"); l.week:SetTextColor(rgb(S.muted))
+  local moved = false
+  for _, x in ipairs(list) do if (x.gain or 0) > 0 or x.up ~= 0 then moved = true end end
+  l.week:SetText(moved and "Cette semaine" or ""); l.week:SetTextColor(rgb(S.muted))
   l.data = list
   drawList(l)
 end

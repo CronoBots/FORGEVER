@@ -675,15 +675,17 @@ local function endTrip(keep)
   db.t[r.key] = math.floor((db.t[r.key] and (db.t[r.key] + took) / 2 or took) * 10 + 0.5) / 10
   if ratio and not r.known then db.k = math.floor((0.8 * db.k + 0.2 * ratio) * 1000 + 0.5) / 1000 end
 end
--- Prochain maître de vol du trajet après ce temps de vol : nom, secondes depuis le départ (rien si le trajet est inconnu)
+-- Prochain maître de vol du trajet après ce temps de vol : nom, secondes depuis le départ, vrai si c'est l'arrivée (rien si
+-- le trajet est inconnu)
 local function nextStop(r, gone)
   if not (r.stops and r.secs and r.base) then return nil end
-  for _, s in ipairs(r.stops) do
+  for i, s in ipairs(r.stops) do
     local t = s.secs * r.secs / r.base
-    if t > gone + 1 then return s.name, t end
+    if t > gone + 1 then return s.name, t, i == #r.stops end
   end
-  return r.name, r.secs
+  return r.name, r.secs, true
 end
+local function city(name) return name:match("^(.-),") or name end -- (« Gadgetzan, Tanaris » : la ville)
 -- Où tu te poses, et quand : l'arrivée, ou l'étape suivante si tu as demandé l'arrêt ; exact : pas une estimation
 local function landing(r)
   if r.cut then
@@ -699,6 +701,15 @@ local function flightWinTip(w)
   if not (r and r.t0) then return end
   local _, secs, exact = landing(r)
   GameTooltip:SetOwner(w, "ANCHOR_BOTTOM") -- (la ville et l'heure d'arrivée sont déjà dans la fenêtre)
+  if not r.cut and r.stops and #r.stops > 1 and r.secs and r.base then
+    ns.TrAdd(GameTooltip, "Arrêts du trajet", 1, 0.82, 0)
+    local gone = now() - r.t0
+    for _, s in ipairs(r.stops) do
+      local t = s.secs * r.secs / r.base
+      local c = t > gone + 1 and 1 or 0.5
+      GameTooltip:AddDoubleLine(s.name or "?", c == 1 and about(r.exact, t - gone) or ns.Tr("passé"), c, c, c, c, c, c)
+    end
+  end
   if secs and not exact then ns.TrAdd(GameTooltip, "Durée estimée : elle s'affine à chaque vol.", 1, 1, 1, true) end
   ns.TrAdd(GameTooltip, "Glisser : déplacer", 0.7, 0.72, 0.78)
   GameTooltip:Show()
@@ -707,10 +718,9 @@ local function stopTip(b)
   local r = trip
   if not (r and r.t0) then return end
   GameTooltip:SetOwner(b, "ANCHOR_BOTTOM")
-  ns.TrAdd(GameTooltip, r.cut and "Arrêt demandé" or "Demander l'arrêt", 1, 0.82, 0)
-  local gone = now() - r.t0
-  local name, t = nextStop(r, r.cutAt or gone)
-  if name then GameTooltip:AddLine(ns.Tr("Prochain arrêt :") .. " " .. name .. (t > gone and (" (" .. about(r.exact, t - gone) .. ")") or ""), 1, 1, 1, true)
+  ns.TrAdd(GameTooltip, "Demander l'arrêt", 1, 0.82, 0)
+  local name = nextStop(r, now() - r.t0)
+  if name then GameTooltip:AddLine(ns.Tr("Tu te poses ici :") .. " " .. name, 1, 1, 1, true)
   else ns.TrAdd(GameTooltip, "Tu te poses au prochain maître de vol du trajet.", 1, 1, 1, true) end
   GameTooltip:Show()
 end
@@ -735,40 +745,84 @@ end
 
 ns.FlightLearned, ns.ConfortWindow, ns.ConfortText, ns.ConfortFont, ns.ConfortIconButton = learned, window, fs, gameFont, iconButton -- (compteur de farm)
 
--- Fenêtre du vol : la ville et sa zone, l'heure d'arrivée, le temps qui reste, le bouton d'arrêt, la progression.
--- Sa largeur suit le nom de la ville : « Chapelle de l'Espoir de Lumière » se lit en entier.
-local FLIGHT_W, FLIGHT_MAX = 230, 480
+-- Fenêtre du vol : la ville et sa zone, l'heure d'arrivée, le temps qui reste, la progression avec un trait par arrêt ; dessous,
+-- le prochain arrêt possible, dans combien de temps, et le bouton qui t'y pose (demandé le 11/12/2026).
+-- Sa largeur suit les noms : « Chapelle de l'Espoir de Lumière » se lit en entier.
+local FLIGHT_W, FLIGHT_MAX, FLIGHT_H, FLIGHT_ROW = 230, 480, 60, 28
 local function fitFlight(w)
-  local need = 0
-  for _, t in ipairs({ w.title, w.sub }) do
-    local f = t.GetUnboundedStringWidth or t.GetStringWidth
-    local ok, n = pcall(f, t)
-    if ok and ns.isNum(n) and n > need then need = n end
+  local function wide(t)
+    local ok, n = pcall(t.GetUnboundedStringWidth or t.GetStringWidth, t)
+    return ok and ns.isNum(n) and n or 0
   end
-  local right = w.right:GetStringWidth()
-  -- (marge ; espace, temps, espace, bouton, marge)
-  local width = 11 + need + 16 + math.max(ns.isNum(right) and right or 0, 44) + (w.stop:IsShown() and 9 + 26 or 0) + 11
+  -- (marge ; texte, espace, temps ; marge) et (marge ; arrêt, espace, temps, espace, bouton ; marge)
+  local width = 11 + math.max(wide(w.title), wide(w.sub)) + 16 + math.max(wide(w.right), 44) + 11
+  if w.row then width = math.max(width, 11 + wide(w.next) + (w.stop:IsShown() and 14 + wide(w.nextIn) + 8 + 22 or 0) + 11) end
+  if w.alone then width = 11 + math.max(wide(w.title), wide(w.sub)) + 16 + 22 + 11 end
   width = math.ceil(math.max(FLIGHT_W, math.min(FLIGHT_MAX, width)) / 2) * 2
   if width ~= w.fit then w.fit = width; w:SetWidth(width) end
 end
 local function buildFlight()
-  local w = window("vol", FLIGHT_W, 58, -120)
-  local b = iconButton(w, "atterrir", 26); b:SetPoint("TOPRIGHT", -11, -11)
-  b:SetMotionScriptsWhileDisabled(true)
+  local w = window("vol", FLIGHT_W, FLIGHT_H, -120)
+  w.row, w.alone = false, false
+  local b = iconButton(w, "atterrir", 22)
   b:SetScript("OnClick", function() TaxiRequestEarlyLanding() end) -- (la suite : voir l'écoute de cette demande, plus bas)
   b.Tip = stopTip
   w.stop = b
   gameFont(w.right, 18)
-  w.right:ClearAllPoints(); w.right:SetPoint("RIGHT", b, "LEFT", -9, 0)
+  w.right:ClearAllPoints(); w.right:SetPoint("TOPRIGHT", -11, -15)
+  w.nextIn = fs(w, "medium", 13); w.nextIn:SetPoint("RIGHT", b, "LEFT", -8, 0); w.nextIn:SetJustifyH("RIGHT")
+  w.next = fs(w, "regular", 12); w.next:SetPoint("LEFT", w, "TOPLEFT", 11, -70)
   w.title:ClearAllPoints(); w.title:SetPoint("TOPLEFT", 11, -10); w.title:SetPoint("RIGHT", w.right, "LEFT", -8, 0)
   w.sub = fs(w, "regular", 12); w.sub:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -3); w.sub:SetPoint("RIGHT", w.right, "LEFT", -8, 0)
   local p = CreateFrame("StatusBar", nil, w)
-  p:SetPoint("BOTTOMLEFT", 11, 8); p:SetPoint("BOTTOMRIGHT", -11, 8); p:SetHeight(3)
+  p:SetPoint("TOPLEFT", 11, -49); p:SetPoint("TOPRIGHT", -11, -49); p:SetHeight(3)
   p:SetStatusBarTexture("Interface\\Buttons\\WHITE8x8"); p:SetMinMaxValues(0, 1)
   p.bg = p:CreateTexture(nil, "BACKGROUND"); p.bg:SetAllPoints(); p.bg:SetColorTexture(1, 1, 1, 0.08)
-  w.bar = p
+  w.bar, w.ticks = p, {}
   w:SetScript("OnEnter", flightWinTip); w:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return w
+end
+-- Un trait par arrêt sur la barre : passé, il s'éteint ; le prochain est le plus clair
+local function drawTicks(w, r, gone)
+  local n = (not r.cut and r.stops and r.secs and r.base) and #r.stops - 1 or 0
+  local first = true
+  for i = 1, math.max(n, #w.ticks) do
+    local k = w.ticks[i]
+    if i <= n and not k then
+      k = w.bar:CreateTexture(nil, "OVERLAY"); k:SetSize(2, 9); w.ticks[i] = k
+    end
+    if k then k:SetShown(i <= n) end
+    if i <= n then
+      local part = r.stops[i].secs / r.base
+      local ahead = part * r.secs > gone + 1
+      local m = skin().text
+      k:SetColorTexture(m[1], m[2], m[3], not ahead and 0.25 or first and 1 or 0.55)
+      if ahead then first = false end
+      k:ClearAllPoints(); k:SetPoint("CENTER", w.bar, "LEFT", part * (w.fit - 22), 0)
+    end
+  end
+end
+-- La ligne du dessous : où le bouton te pose, et dans combien de temps. Trajet inconnu (alone) : ni durée ni arrêt à montrer,
+-- le bouton vient à droite de la seule ligne qui reste.
+local function drawNext(w, r, gone)
+  local can, name, t, last = TaxiRequestEarlyLanding ~= nil and not r.cut, nextStop(r, gone)
+  local s = skin()
+  w.alone, w.row = can and not r.secs, can and r.secs ~= nil
+  w.next:SetShown(w.row); w.nextIn:SetShown(w.row and name ~= nil and not last); w.stop:SetShown(can and not last)
+  w.stop:ClearAllPoints(); w.stop:SetPoint("TOPRIGHT", -11, w.alone and -15 or -59)
+  w:SetHeight(w.alone and 52 or FLIGHT_H + (w.row and FLIGHT_ROW or 0))
+  if not can then return end
+  w.stop:Paint()
+  local line = w.alone and w.sub or w.next
+  line:SetTextColor(s.text[1], s.text[2], s.text[3])
+  if not name then line:SetText("Arrêt possible en route")
+  elseif last then
+    line:SetText(#r.stops > 1 and "Plus d'arrêt avant l'arrivée" or "Vol direct, sans arrêt"); line:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
+  else
+    local function h(v) return math.floor(v * 255) end
+    raw(line, string.format("|cff%02x%02x%02x%s|r %s", h(s.muted[1]), h(s.muted[2]), h(s.muted[3]), ns.Tr("Prochain arrêt :"), city(name)))
+    w.nextIn:SetText(about(r.exact, t - gone)); w.nextIn:SetTextColor(s.text[1], s.text[2], s.text[3])
+  end
 end
 local function flightStep()
   if not trip then return endTrip(false) end
@@ -780,16 +834,15 @@ local function flightStep()
   w:Paint(); w.sub:SetTextColor(m[1], m[2], m[3])
   -- « Thunder Bluff, Mulgore », et l'heure d'arrivée dessous
   if name then raw(w.title, name) else w.title:SetText(trip.cut and "Prochain maître de vol" or "En vol") end
-  if trip.cut then w.sub:SetText("Arrêt demandé")
-  else raw(w.sub, secs and secs > gone and ns.Tr("Arrivée vers") .. " " .. date("%H:%M", time() + math.floor(secs - gone)) or "") end
+  if secs and secs > gone then raw(w.sub, ns.Tr(trip.cut and "Arrêt demandé, arrivée vers" or "Arrivée vers") .. " " .. date("%H:%M", time() + math.floor(secs - gone)))
+  else w.sub:SetText(trip.cut and "Arrêt demandé" or "") end
   w.right:SetText(not secs and "" or secs > gone and about(exact, secs - gone) or "bientôt")
   w.bar:SetShown(secs ~= nil)
   w.bar:SetStatusBarColor(a[1], a[2], a[3]); w.bar:SetValue(secs and math.max(0, math.min(1, gone / secs)) or 0)
-  local can = TaxiRequestEarlyLanding ~= nil
-  w.stop:SetShown(can); w.stop:SetEnabled(not trip.cut); w.stop:SetAlpha(trip.cut and 0.35 or 1); w.stop:Paint()
+  drawNext(w, trip, gone)
   w:Show()
-  fitFlight(w)
-  if can then gameStop(true) end
+  fitFlight(w); drawTicks(w, trip, gone)
+  if TaxiRequestEarlyLanding then gameStop(true) end
 end
 -- Un vol suivi : gardé avec le personnage, pour reprendre le compte après un /reload
 local function follow(r)
@@ -848,8 +901,8 @@ ns.ConfortWhen("flightTimes", function(on)
       hooksecurefunc("TaxiRequestEarlyLanding", function()
         if not (trip and trip.t0) or trip.cut then return end
         trip.cut, trip.cutAt = true, now() - trip.t0
+        if flightWin and flightWin.stop:IsMouseOver() then GameTooltip:Hide() end -- (le bouton s'en va avec sa ligne)
         flightStep()
-        if flightWin and flightWin.stop:IsMouseOver() then stopTip(flightWin.stop) end
       end)
     end
     if TaxiNodeOnButtonEnter then hooksecurefunc("TaxiNodeOnButtonEnter", function(b) if b and b.GetID then flightTip(b:GetID()) end end) end

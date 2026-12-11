@@ -245,6 +245,7 @@ do
 end
 
 -- Temps de vol
+local function clean(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 TaxiNodeOnButtonEnter({ GetID = function() return 2 end })
 local orgri = D.chemins[25][23] / 30
 check("carte des vols : durée exacte, sans « environ »", TIP[1] == "Temps de vol : 2:22", TIP[1])
@@ -275,9 +276,10 @@ check("trajet connu : il ne corrige pas les estimations", ns.db.confortVols.k ==
 FireEvent("TAXIMAP_OPENED"); TaxiNodeOnButtonEnter({ GetID = function() return 2 end })
 check("durée mesurée : plus « environ »", TIP[1]:find("^Temps de vol : 1:4"), TIP[1])
 fly(3, 45, function()
-  check("en vol : le bouton rouge du jeu invisible et sans clic, le nôtre dans la fenêtre", red._alpha == 0 and red._mouse == false and w.stop:IsShown() and w.stop._enabled == true)
-  w.stop._scripts.OnClick(w.stop)
-  check("arrêt demandé : un seul clic, dit dans la fenêtre", w.sub._text == "Arrêt demandé" and w.stop._enabled == false and T.trip().cut == true)
+  check("vol direct : dit dans la fenêtre, pas de bouton qui ne servirait à rien", w.next:IsShown() and w.next._text == "Vol direct, sans arrêt" and not w.stop:IsShown() and not w.nextIn:IsShown())
+  check("en vol : le bouton rouge du jeu invisible et sans clic", red._alpha == 0 and red._mouse == false)
+  TaxiRequestEarlyLanding()
+  check("arrêt demandé par une touche : noté", w.sub._text:find("^Arrêt demandé, arrivée vers %d+:%d%d$") and not w.next:IsShown() and T.trip().cut == true, w.sub._text)
 end); TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
 check("après le vol : le bouton du jeu est rendu", red._alpha == 1 and red._mouse == true)
 check("arrêt demandé en route : pas gardé", ns.db.confortVols.t["25>80"] == nil)
@@ -304,9 +306,24 @@ fly(5, 30, function()
   T.step()
   check("ville et zone, arrivée dessous, barre d'avancement, largeur qui suit le nom", (w.fit or 0) >= 230 and w.title._text == "Thunder Bluff, Mulgore" and w.sub._text:find("^Arrivée vers %d+:%d%d$") and w.bar:IsShown() and w.bar._value > 0 and w.bar._value < 0.2)
   local total = w.right._text
-  TaxiRequestEarlyLanding()
   local k = T.trip().secs / T.trip().base
-  check("arrêt demandé (par le bouton du jeu aussi) : l'étape et son temps à elle", w.title._text == "Camp Taurajo, Les Tarides" and w.sub._text == "Arrêt demandé" and w.right._text ~= total
+  local function reste() local s = math.floor(leg * k - (NOW - T.trip().t0) + 0.5); return string.format("%d:%02d", math.floor(s / 60), s % 60) end
+  check("prochain arrêt possible : la ville, dans combien de temps, et le bouton", clean(w.next._text) == "Prochain arrêt : Camp Taurajo" and w.nextIn._text == reste() and w.nextIn:IsShown() and w.stop:IsShown(), clean(w.next._text) .. " " .. tostring(w.nextIn._text))
+  check("un trait sur la barre pour l'arrêt, pas pour l'arrivée", #w.ticks == 1 and w.ticks[1]:IsShown())
+  TIP = {}; w._scripts.OnEnter(w)
+  local tip = table.concat(TIP, "|")
+  check("infobulle : tous les arrêts du trajet", tip:find("Arrêts du trajet", 1, true) and tip:find("Camp Taurajo, Les Tarides", 1, true) ~= nil, tip)
+  TIP = {}; w.stop._scripts.OnEnter(w.stop)
+  check("infobulle du bouton : où il te pose", table.concat(TIP, "|") == "Demander l'arrêt|Tu te poses ici : Camp Taurajo, Les Tarides", table.concat(TIP, "|"))
+  w.stop._scripts.OnLeave(w.stop)
+  -- L'arrêt est passé : plus rien avant l'arrivée
+  local t0 = T.trip().t0
+  T.trip().t0 = NOW - leg * k - 5; T.step()
+  check("arrêt passé : plus de bouton, et c'est dit", w.next._text == "Plus d'arrêt avant l'arrivée" and not w.stop:IsShown() and not w.nextIn:IsShown())
+  T.trip().t0 = t0; T.step()
+  w.stop._scripts.OnClick(w.stop)
+  check("arrêt demandé : l'étape et son temps à elle, la ligne du dessous s'en va", w.title._text == "Camp Taurajo, Les Tarides" and w.sub._text:find("^Arrêt demandé, arrivée vers %d+:%d%d$") and w.right._text ~= total
+    and not w.next:IsShown() and not w.stop:IsShown() and not w.ticks[1]:IsShown()
     and w.right._text == string.format("%d:%02d", math.floor(math.floor(leg * k - (NOW - T.trip().t0) + 0.5) / 60), math.floor(leg * k - (NOW - T.trip().t0) + 0.5) % 60), w.right._text)
 end)
 -- /reload en plein vol : le compte reprend
@@ -317,11 +334,12 @@ check("… et oublié à l'arrivée", ns.ConfortChar().vol == nil)
 ns:SetConfort("flightTimes", false)
 TAXI = true; ns.ConfortChar().vol = { key = "25>23", name = "Orgrimmar, Durotar", secs = 120, exact = true, at = time() - 40, t0 = 1 }
 ns:SetConfort("flightTimes", true)
+check("étapes inconnues, durée connue : l'arrêt reste possible", w.next:IsShown() and w.next._text == "Arrêt possible en route" and w.stop:IsShown() and not w.nextIn:IsShown())
 check("rechargé en plein vol : destination et temps retrouvés", w:IsShown() and w.title._text == "Orgrimmar, Durotar" and w.right._text:find("^1:[12]") ~= nil and red._alpha == 0, w.right._text)
 ns:SetConfort("flightTimes", false)
 check("option coupée en vol : fenêtre fermée, bouton du jeu rendu", not w:IsShown() and red._alpha == 1 and red._mouse == true)
 ns:SetConfort("flightTimes", true)
-check("vol sans destination connue : pas de temps inventé, l'arrêt reste possible", w:IsShown() and w.title._text == "En vol" and w.right._text == "" and not w.bar:IsShown() and w.stop:IsShown())
+check("vol sans destination connue : pas de temps inventé, l'arrêt reste possible", w:IsShown() and w.title._text == "En vol" and w.right._text == "" and not w.bar:IsShown() and w.stop:IsShown() and w.sub._text == "Arrêt possible en route" and not w.next:IsShown())
 TaxiRequestEarlyLanding()
 check("… arrêt demandé : au prochain maître de vol", w.title._text == "Prochain maître de vol")
 TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")

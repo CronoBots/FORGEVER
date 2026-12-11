@@ -49,6 +49,54 @@ function ns.PvPArt(tex, name)
   if not (ok and has) then return false end
   return (pcall(tex.SetAtlas, tex, ART .. name))
 end
+-- Dessins du jeu que l'interface de Forever n'utilise pas elle-même : leurs noms ne sont pas tous connus du client (vu en jeu le
+-- 11/12/2026 : ni décor ni médailles au podium). À défaut du nom, le même dessin est pris dans son fichier ; sinon il reste
+-- caché, et la page se débrouille sans lui. { fichier, sa taille, sa découpe en pixels }
+local FRONT, BOARD, MEDALS = "Interface\\PVPFrame\\ScoreboardBackgroundWarfronts", "Interface\\PVPFrame\\Scoreboard", "Interface\\Challenges\\ChallengeModeMedals"
+local SHEETS = {
+  ["scoreboard-background-warfronts-horde"] = { FRONT .. "Horde", 1024, 1024, 1, 1023, 1, 603 },
+  ["scoreboard-background-warfronts-alliance"] = { FRONT .. "Alliance", 1024, 1024, 1, 1023, 1, 603 },
+  ["scoreboard-horde-header"] = { BOARD, 1024, 2048, 1, 416, 467, 586 },
+  ["scoreboard-alliance-header"] = { BOARD, 1024, 2048, 609, 908, 588, 722 },
+  ["scoreboard-charactermodels-shadow"] = { BOARD, 1024, 2048, 736, 901, 467, 529 },
+  ["challenges-medal-gold"] = { MEDALS, 512, 512, 223, 443, 1, 221 },
+  ["challenges-medal-silver"] = { MEDALS, 512, 512, 1, 221, 223, 443 },
+  ["challenges-medal-bronze"] = { MEDALS, 512, 512, 1, 221, 1, 221 },
+}
+-- ns.db.gameArt : ce que le client a répondu, dessin par dessin (relu dans la sauvegarde, jamais montré)
+-- (les dessins employés ailleurs, et quelques-uns qui pourraient l'être, sont vérifiés en même temps)
+local OTHERS = { "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Star", "UI-HUD-ActionBar-IconFrame", "UI-PetMad", "UI-PetNeutral", "UI-LFG-ReadyMark",
+  "bags-greenarrow", "dressingroom-background-hunter", "pvpqueue-bg-horde", "pvpqueue-bg-alliance", "honorsystem-prestige-laurel" }
+local function noteArt(name, how)
+  if not ns.db then return end
+  if not ns.db.gameArt then
+    ns.db.gameArt = {}
+    local get = C_Texture and C_Texture.GetAtlasInfo
+    for _, n in ipairs(get and OTHERS or {}) do
+      local ok, has = pcall(get, n)
+      ns.db.gameArt[n] = ok and has and "nom" or "absent"
+    end
+  end
+  ns.db.gameArt[name] = how
+end
+function ns.GameArt(tex, name)
+  local get = C_Texture and C_Texture.GetAtlasInfo
+  local ok, has = false, nil
+  if get and tex.SetAtlas then ok, has = pcall(get, name) end
+  local done = (ok and has and pcall(tex.SetAtlas, tex, name)) and "nom" or nil
+  local s = not done and SHEETS[name]
+  if s then
+    local read, found = pcall(tex.SetTexture, tex, s[1])
+    if read and found == true then
+      tex:SetTexCoord(s[4] / s[2], s[5] / s[2], s[6] / s[3], s[7] / s[3])
+      done = "fichier"
+    else tex:SetTexture(nil) end
+  end
+  noteArt(name, done or "absent")
+  tex:SetShown(done ~= nil)
+  return done ~= nil
+end
+
 -- Insigne d'un rang (0 : emblème du camp) ; sinon l'ancien petit insigne du jeu
 function ns.PvPBadge(tex, rank, horde)
   rank = math.max(0, math.min(14, math.floor(ns.isNum(rank) and rank or 0)))
@@ -329,6 +377,8 @@ end
 
 -- Les membres qui ont l'addon, du plus haut au plus bas : points de rang, puis victoires. Fiche sans points (version
 -- d'avant) : placée au début de son rang (known = false). up : places gagnées depuis le début de la semaine.
+-- unsure : des victoires, mais aucun rang reçu. Une version d'avant l'envoie parfois avant que le jeu l'ait chargé : la page
+-- montre alors les victoires, sans prétendre « sans rang ».
 local function byPoints(field)
   return function(a, b)
     if a[field] ~= b[field] then return a[field] > b[field] end
@@ -355,7 +405,8 @@ function ns:GuildPvP()
       local top = r < 14 and self:PvPRankTotal(r + 1) or math.huge
       local known = w.points ~= nil and w.points >= base and w.points <= top
       local pts = known and w.points or base
-      out[#out + 1] = { name = name, me = name == mine, hk = tonumber(hk) or 0, rank = r, class = m.class, rec = m, known = known, points = pts,
+      hk = tonumber(hk) or 0
+      out[#out + 1] = { name = name, me = name == mine, hk = hk, rank = r, class = m.class, rec = m, known = known, points = pts, unsure = r == 0 and not known and hk > 0,
         gain = known and w.gain or nil, wHK = w.hk, wHonor = w.honor, start = pts - (known and w.gain or 0) }
     end
   end

@@ -69,6 +69,10 @@ for _, m in ipairs(M) do
   table.insert(GUILD_ROSTER, { m[1], "Membre", 3, 60, "", "", "", "", true, 0, m[2] })
   ns:OnGuildMessage("WFOG", msg(unpack(m)), "GUILD", m[1]); CLOCK = CLOCK + 30
 end
+-- (dessins : ce client-là ne connaît ni les noms ni les fichiers du décor et des médailles, seulement ceux de Forever)
+local DESSINS, FICHIERS = { ["UI-Character-Info-Honor-Icon-Horde"] = true }, false
+C_Texture = C_Texture or {}
+C_Texture.GetAtlasInfo = function(n) return DESSINS[n] and { width = 1 } or nil end
 ns:UpdateMyRecord()
 ns:MyChars()[ns.GuildMe()].pvpBase = { e = e, p = 3600, l = 3600, s = 1 }
 local L = ns:GuildPvP()
@@ -81,11 +85,22 @@ check("points qui ne vont pas avec le rang : ignorés, sa semaine aussi", not of
 check("places gagnées : toi et Kaelis devant Morgrim", of("Drakotan").up == 1 and of("Kaelis").up == 1 and of("Morgrim").up == -2)
 local T = {}
 for _, t in ipairs(ns:PvPTrophies(L)) do T[t.key] = t end
-check("trophées : héros, fine lame, vétéran, remontée", T.gain.who.name:find("Orizine") and T.gain.value == 1980 and T.kills.value == 412
+check("trophées : héros, lame, vétéran, remontée", T.gain.who.name:find("Orizine") and T.gain.value == 1980 and T.kills.value == 412
   and T.life.who.name:find("Morgrim") and T.climb.who.me and T.climb.value == 1)
 local none = ns:PvPTrophies({ { name = "A", hk = 0, up = 0 } })
 check("trophées : personne encore", none[1].who == nil and none[3].who == nil)
 -- La fiche passe d'un membre à l'autre sans rien perdre, et l'ancienne fiche reste lisible
+-- Des victoires mais pas de rang reçu (vu en jeu le 11/12/2026 : 464 victoires, « sans rang ») : on ne prétend pas qu'il n'en a pas
+do
+  local m = ns:GuildMembers()["Fizzle-Hurlesang"]
+  local pvp, week = m.pvp, m.pvpw
+  m.pvp, m.pvpw = "464.0", nil
+  local function fizzle() for _, x in ipairs(ns:GuildPvP()) do if x.name:find("Fizzle", 1, true) == 1 then return x end end end
+  check("464 victoires sans rang reçu : à confirmer", fizzle().unsure and fizzle().points == 0)
+  m.pvp = "0.0"; check("aucune victoire : sans rang, c'est sûr", not fizzle().unsure)
+  m.pvp, m.pvpw = "12.0", W(300, 0, 12); check("version à jour, 300 points : sans rang, c'est sûr", not fizzle().unsure and fizzle().points == 300)
+  m.pvp, m.pvpw = pvp, week
+end
 check("fiche gardée avec sa semaine", ns:GuildMembers()["Orizine-Hurlesang"].pvpw == M[1][5] and ns:GuildMembers()["Morgrim-Hurlesang"].pvpw == nil)
 
 -- 4) La page
@@ -110,6 +125,24 @@ local row = f.list.rows
 check("classement : toi en surbrillance, gain de la semaine", row[4].x.me and clean(row[4].gain._text) == "+735" and clean(row[1].sub._text) == "Rang 9 · 12 900 points")
 check("version d'avant : ses victoires à la place des points", clean(row[6].sub._text) == "Rang 4 · 9 999 victoires" and clean(row[6].up._text) == "▼ 2", clean(row[6].sub._text))
 check("trophée de la semaine affiché", clean(f.trophies[1].name._text) == "Orizine" and clean(f.trophies[1].value._text) == "+1 980 points")
+check("nom entier au podium : toute la largeur de la marche", s[1].textW >= 170, s[1].textW)
+check("trophées : trois lignes chacun, jamais de carte vide", (function()
+  for _, c in ipairs(f.trophies) do if clean(c.title._text) == "" or clean(c.name._text) == "" or clean(c.value._text) == "" then return false end end
+  return true
+end)())
+check("sans les dessins du jeu : l'emblème du camp et des pièces numérotées", s[1].p.coin:IsShown() and not s[1].p.medal:IsShown() and clean(s[1].p.num._text) == "1"
+  and f.stage.camp:IsShown() and not f.stage.bg:IsShown() and ns.db.gameArt["challenges-medal-gold"] == "absent" and ns.db.gameArt["UI-PetMad"] == "absent")
+do
+  local tex, coords, file = CreateFrame("Frame"):CreateTexture(), nil, nil
+  tex.SetTexture = function(_, p) file = p; return FICHIERS end
+  tex.SetTexCoord = function(_, ...) coords = { ... } end
+  check("nom inconnu, fichier absent : caché", ns.GameArt(tex, "challenges-medal-gold") == false and not tex:IsShown() and file == nil and coords == nil)
+  FICHIERS = true
+  check("nom inconnu, fichier présent : découpé dedans", ns.GameArt(tex, "challenges-medal-gold") and tex:IsShown() and file == "Interface\\Challenges\\ChallengeModeMedals"
+    and coords[1] == 223 / 512 and coords[4] == 221 / 512 and ns.db.gameArt["challenges-medal-gold"] == "fichier")
+  DESSINS["challenges-medal-gold"], file = true, nil
+  check("nom connu : lui d'abord", ns.GameArt(tex, "challenges-medal-gold") and file == nil and ns.db.gameArt["challenges-medal-gold"] == "nom")
+end
 -- Survols : aucun ne casse
 for _, b in ipairs({ s[1], f.trophies[1], row[2], me, f.race.marks[4] }) do b._scripts.OnEnter(b); b._scripts.OnLeave(b) end
 -- Page rafraîchie sans la quitter (fiche reçue) : la course ne repart pas
@@ -136,6 +169,16 @@ check("défilement borné", (function() local l = f.list; l._scripts.OnMouseWhee
 -- 6) Ni points ni victoires : encouragé à commencer ; premier : félicité
 INFO.renownLevel, INFO.renownReputationEarned, HK, WHK = 0, 0, 0, 0
 ns:ShowHub("g:overview"); ns:ShowHub("g:pvp")
+do -- la ligne d'un membre au rang pas encore reçu : ses victoires, rien d'autre
+  local m = ns:GuildMembers()["Fizzle-Hurlesang"]
+  local pvp, week = m.pvp, m.pvpw
+  m.pvp, m.pvpw = "464.0", nil
+  ns:ShowHub("g:overview"); ns:ShowHub("g:pvp")
+  local r; for _, b in ipairs(f.list.rows) do if b.x and b.x.unsure then r = b end end
+  check("rang pas encore reçu : ses victoires seulement", r and clean(r.sub._text) == "464 victoires", r and clean(r.sub._text))
+  m.pvp, m.pvpw = pvp, week
+  ns:ShowHub("g:overview"); ns:ShowHub("g:pvp")
+end
 check("pas encore classé", clean(f.me.place._text) == "Pas encore classé" and clean(f.me.ahead._text):find("première victoire", 1, true) ~= nil)
 INFO.renownLevel, INFO.renownReputationEarned, HK = 14, 0, 50000
 ns:ShowHub("g:overview"); ns:ShowHub("g:pvp")

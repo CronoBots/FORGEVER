@@ -388,7 +388,7 @@ PAGE_FUNCS.pvp = function()
     for i, m in ipairs(G) do
       if i > 30 then break end
       list[#list + 1] = { title = i .. ". " .. ns.ShortName(m.name), titleColor = classColor(m.class), quality = 1, badge = m.rank, horde = p.horde, noWish = true, col = 2,
-        sub = m.rank > 0 and ("rang " .. m.rank .. " · " .. (ns:PvPRankTitle(m.rank, p.horde) or "")) or "sans rang", right = int(m.hk), right2 = "victoires" }
+        sub = m.rank > 0 and ("rang " .. m.rank .. " · " .. (ns:PvPRankTitle(m.rank, p.horde) or "")) or m.unsure and "rang pas encore reçu" or "sans rang", right = int(m.hk), right2 = "victoires" }
     end
   end
   showRows(list, "Aucune donnée JcJ : ouvre l'onglet JcJ du personnage une fois.")
