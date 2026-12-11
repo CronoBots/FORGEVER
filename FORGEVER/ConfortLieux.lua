@@ -80,7 +80,8 @@ end
 local function raw(t, s) if ns.SetShownText then ns.SetShownText(t, s) else t:SetText(s) end end
 local function skin() return ns.Theme and ns.Theme.skin() or { bg = { 0, 0, 0 }, border = { 0.3, 0.3, 0.3 }, text = { 1, 1, 1 }, muted = { 0.6, 0.6, 0.6 } } end
 local function accent() return ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 } end
-local function window(name, w, h, y, onClose)
+-- at : place de départ { point, x, y } ; sinon en haut de l'écran, y plus bas
+local function window(name, w, h, y, onClose, at)
   local function places() ns.db.confortPos = ns.db.confortPos or {}; return ns.db.confortPos end
   local f = CreateFrame("Frame", "WFOLieux_" .. name, UIParent)
   f:SetSize(w, h); f:SetFrameStrata("MEDIUM"); f:SetClampedToScreen(true)
@@ -106,7 +107,7 @@ local function window(name, w, h, y, onClose)
     self.title:SetTextColor(a[1], a[2], a[3]); self.right:SetTextColor(s.text[1], s.text[2], s.text[3])
   end
   local p = places()[name]
-  if type(p) == "table" and p[1] then f:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) else f:SetPoint("TOP", UIParent, "TOP", 0, y) end
+  if type(p) == "table" and p[1] then f:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) elseif at then f:SetPoint(at[1], UIParent, at[1], at[2], at[3]) else f:SetPoint("TOP", UIParent, "TOP", 0, y) end
   f:Hide()
   return f
 end
@@ -579,26 +580,29 @@ ns.ConfortWhen("mapButton", function(on) if on then hookMap() end; setupButton()
 ns.ConfortEvent({ "mapLandmarks", "mapButton" }, "ADDON_LOADED", function(_, name) if name == "Blizzard_WorldMap" then hookMap() end end)
 
 ---------------------------------------------------------------------------
--- Temps de vol. Durée d'un trajet : la moyenne de tes propres vols, sinon la longueur du chemin à la vitesse des montures
--- volantes (30 mètres par seconde, plus le décollage), corrigée par l'écart constaté sur tes vols précédents.
+-- Temps de vol. Les montures volent à 30 mètres par seconde exactement : 22 vols chronométrés en jeu tombent à moins
+-- d'une demi-seconde de la longueur du chemin divisée par 30 (11/12/2026 ; avant, 3 secondes de trop pour le décollage).
+-- Un tronçon qui manque à nos données est estimé, puis corrigé par tes propres vols.
 ---------------------------------------------------------------------------
-local SPEED, EXTRA = 30, 3
+local SPEED = 30
 local trip, flightWin, flightTick = nil, nil, nil
 local function flightDB()
   local db = ns.db
-  if type(db.confortVols) ~= "table" then db.confortVols = { t = {}, k = 1 } end
+  if type(db.confortVols) ~= "table" then db.confortVols = { t = {} } end
+  -- (k corrigeait aussi les trajets connus, 3 secondes trop longs : il repart de 1 et ne sert plus qu'aux estimations)
+  if db.confortVols.v ~= 2 then db.confortVols.k, db.confortVols.v = 1, 2 end
   return db.confortVols
 end
 local function legLength(a, b) -- entre deux cases voisines de la carte des vols
   local path = D.chemins[taxi.node[a] or 0]
   local len = path and path[taxi.node[b] or 0]
-  if len then return len end
+  if len then return len, true end
   local p, q = taxi.pos[a], taxi.pos[b]
   if not (type(p) == "table" and type(q) == "table" and ns.isNum(p.x) and ns.isNum(q.x) and ns.isNum(p.y) and ns.isNum(q.y)) then return nil end
   local w, h = mapSize(taxi.map)
   return 1.25 * math.sqrt(((p.x - q.x) * w) ^ 2 + ((p.y - q.y) * h) ^ 2) -- (un vol n'est jamais tout droit)
 end
--- Trajet vers une case : { key, name, secs, measured, base (calcul sans correction) }, ou rien si on ne sait pas
+-- Trajet vers une case : { key, name, secs, exact (pas une estimation), base (calcul sans correction) }, ou rien si on ne sait pas
 local function flightTo(slot)
   if not (ns.isNum(slot) and taxi.here and taxi.node[slot]) or slot == taxi.here then return nil end
   if taxi.memo[slot] then return taxi.memo[slot] end
@@ -606,23 +610,28 @@ local function flightTo(slot)
   local r = { key = taxi.node[taxi.here] .. ">" .. taxi.node[slot], name = taxi.name[slot] }
   local ok, n = pcall(GetNumRoutes or function() end, slot)
   n = ok and ns.isNum(n) and n or 0
-  local sum, stops = EXTRA, {}
+  local sum, stops, known = 0, {}, true
   if n > 0 and TaxiGetNodeSlot then
     for i = 1, n do
       local ok2, a = pcall(TaxiGetNodeSlot, slot, i, true)
       local ok3, b = pcall(TaxiGetNodeSlot, slot, i, false)
-      local len = ok2 and ok3 and legLength(a, b)
+      local len, sure
+      if ok2 and ok3 then len, sure = legLength(a, b) end
       if not len then sum = nil break end
+      known = known and sure or false
       sum = sum + len / SPEED
       stops[i] = { name = taxi.name[b], secs = sum }
     end
   else
-    local len = legLength(taxi.here, slot)
-    sum = len and sum + len / SPEED
+    local len, sure = legLength(taxi.here, slot)
+    sum, known = len and len / SPEED, sure or false
   end
   r.base, r.stops = sum, sum and stops[1] and stops or nil -- (étapes : les maîtres de vol survolés, l'arrivée en dernier)
-  r.measured = ns.isNum(db.t[r.key])
-  r.secs = r.measured and db.t[r.key] or (sum and sum * db.k)
+  -- Ton propre vol ne sert que si le calcul manque, ou s'il en est loin (le jeu a changé le trajet)
+  local mine = ns.isNum(db.t[r.key]) and db.t[r.key]
+  r.known = sum ~= nil and known
+  if mine and (not r.known or math.abs(mine - sum) > 3) then r.secs, r.exact = mine, true
+  else r.secs, r.exact = sum and (known and sum or sum * db.k), r.known end
   taxi.memo[slot] = r
   return r
 end
@@ -630,7 +639,7 @@ local function flightTip(slot)
   if not ns:ConfortOn("flightTimes") then return end
   local r = flightTo(slot)
   if not (r and r.secs) then return end
-  GameTooltip:AddLine(ns.Tr("Temps de vol :") .. " " .. (r.measured and "" or (ns.Tr("environ") .. " ")) .. clock(r.secs), 0.6, 0.85, 1)
+  GameTooltip:AddLine(ns.Tr("Temps de vol :") .. " " .. (r.exact and "" or (ns.Tr("environ") .. " ")) .. clock(r.secs), 0.6, 0.85, 1)
   GameTooltip:Show()
 end
 
@@ -659,7 +668,7 @@ local function endTrip(keep)
   local ratio = r.base and took / r.base
   if ratio and (ratio < 0.6 or ratio > 1.6) then return end
   db.t[r.key] = math.floor((db.t[r.key] and (db.t[r.key] + took) / 2 or took) * 10 + 0.5) / 10
-  if ratio then db.k = math.floor((0.8 * db.k + 0.2 * ratio) * 1000 + 0.5) / 1000 end
+  if ratio and not r.known then db.k = math.floor((0.8 * db.k + 0.2 * ratio) * 1000 + 0.5) / 1000 end
 end
 -- Prochain maître de vol du trajet après ce temps de vol : nom, secondes depuis le départ (rien si le trajet est inconnu)
 local function nextStop(r, gone)
@@ -670,10 +679,13 @@ local function nextStop(r, gone)
   end
   return r.name, r.secs
 end
--- Où tu te poses, et quand : l'arrivée, ou l'étape suivante si tu as demandé l'arrêt ; exact : durée déjà mesurée
+-- Où tu te poses, et quand : l'arrivée, ou l'étape suivante si tu as demandé l'arrêt ; exact : pas une estimation
 local function landing(r)
-  if r.cut then return nextStop(r, r.cutAt or 0) end
-  return r.name, r.secs, r.measured
+  if r.cut then
+    local name, t = nextStop(r, r.cutAt or 0)
+    return name, t, r.exact
+  end
+  return r.name, r.secs, r.exact
 end
 local function about(exact, s) return (exact and "" or "~ ") .. clock(s) end
 
@@ -698,23 +710,55 @@ local function stopTip(b)
   ns.TrAdd(GameTooltip, r.cut and "Arrêt demandé" or "Demander l'arrêt", 1, 0.82, 0)
   local gone = now() - r.t0
   local name, t = nextStop(r, r.cutAt or gone)
-  if name then GameTooltip:AddLine(ns.Tr("Prochain arrêt :") .. " " .. name .. (t > gone and (" (" .. about(false, t - gone) .. ")") or ""), 1, 1, 1, true)
+  if name then GameTooltip:AddLine(ns.Tr("Prochain arrêt :") .. " " .. name .. (t > gone and (" (" .. about(r.exact, t - gone) .. ")") or ""), 1, 1, 1, true)
   else ns.TrAdd(GameTooltip, "Tu te poses au prochain maître de vol du trajet.", 1, 1, 1, true) end
   GameTooltip:Show()
 end
--- Fenêtre du vol : la botte ailée du jeu, la ville et sa zone, le temps qui reste, le bouton d'arrêt, la progression
+-- Petit bouton carré d'une fenêtre à l'écran : un dessin (Media\\bouton_…) aux couleurs du thème
+local function iconButton(parent, icon, size)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(size, size); b.hover, b.Tip = false, false
+  b.box = ns.Theme and ns.Theme.box(b, "BACKGROUND", 5) or nil
+  b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetPoint("CENTER"); b.tex:SetSize(math.floor(size * 0.56), math.floor(size * 0.56))
+  function b:Icon(name) self.tex:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\bouton_" .. name) end
+  function b:Paint()
+    local s, a = skin(), accent()
+    local c = self.hover and a or s.text
+    if self.box then self.box:SetColors(self.hover and s.hover or s.row or s.bg, self.hover and a or s.border) end
+    self.tex:SetVertexColor(c[1], c[2], c[3])
+  end
+  b:Icon(icon); b:Paint()
+  b:SetScript("OnEnter", function(self) self.hover = true; self:Paint(); if self.Tip then self:Tip() end end)
+  b:SetScript("OnLeave", function(self) self.hover = false; self:Paint(); GameTooltip:Hide() end)
+  return b
+end
+
+ns.ConfortWindow, ns.ConfortText, ns.ConfortIconButton = window, fs, iconButton -- (compteur de farm)
+
+-- Fenêtre du vol : la botte ailée du jeu, la ville et sa zone, le temps qui reste, le bouton d'arrêt, la progression.
+-- Sa largeur suit le nom de la ville : « Chapelle de l'Espoir de Lumière » se lit en entier.
+local FLIGHT_W, FLIGHT_MAX = 250, 400
+local function fitFlight(w)
+  local need = 0
+  for _, t in ipairs({ w.title, w.sub }) do
+    local f = t.GetUnboundedStringWidth or t.GetStringWidth
+    local ok, n = pcall(f, t)
+    if ok and ns.isNum(n) and n > need then need = n end
+  end
+  local right = w.right:GetStringWidth()
+  -- (marge, icône, espace ; espace, temps, espace, bouton, marge)
+  local width = 9 + 30 + 9 + need + 14 + math.max(ns.isNum(right) and right or 0, 44) + (w.stop:IsShown() and 9 + 26 or 0) + 9
+  width = math.ceil(math.max(FLIGHT_W, math.min(FLIGHT_MAX, width)) / 2) * 2
+  if width ~= w.fit then w.fit = width; w:SetWidth(width) end
+end
 local function buildFlight()
-  local w = window("vol", 268, 54, -120)
+  local w = window("vol", FLIGHT_W, 54, -120)
   local ib = w:CreateTexture(nil, "ARTWORK"); ib:SetColorTexture(0, 0, 0, 0.45); ib:SetSize(30, 30); ib:SetPoint("TOPLEFT", 9, -8)
   w.icon = w:CreateTexture(nil, "OVERLAY"); w.icon:SetTexture("Interface\\Minimap\\Tracking\\FlightMaster"); w.icon:SetSize(26, 26); w.icon:SetPoint("CENTER", ib, "CENTER")
-  local b = CreateFrame("Button", nil, w)
-  b:SetSize(26, 26); b:SetPoint("TOPRIGHT", -9, -10)
-  b:SetNormalTexture("Interface\\Vehicles\\UI-Vehicles-Button-Exit-Up"); b:SetPushedTexture("Interface\\Vehicles\\UI-Vehicles-Button-Exit-Down")
-  b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  for _, t in ipairs({ b:GetNormalTexture(), b:GetPushedTexture() }) do if type(t) == "table" then t:SetTexCoord(0.14, 0.86, 0.14, 0.86) end end
+  local b = iconButton(w, "atterrir", 26); b:SetPoint("TOPRIGHT", -9, -10)
   b:SetMotionScriptsWhileDisabled(true)
   b:SetScript("OnClick", function() TaxiRequestEarlyLanding() end) -- (la suite : voir l'écoute de cette demande, plus bas)
-  b:SetScript("OnEnter", stopTip); b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b.Tip = stopTip
   w.stop = b
   ns.Theme.font(w.right, "bold", 17)
   w.right:ClearAllPoints(); w.right:SetPoint("RIGHT", b, "LEFT", -9, 0)
@@ -744,8 +788,9 @@ local function flightStep()
   w.bar:SetShown(secs ~= nil)
   w.bar:SetStatusBarColor(a[1], a[2], a[3]); w.bar:SetValue(secs and math.max(0, math.min(1, gone / secs)) or 0)
   local can = TaxiRequestEarlyLanding ~= nil
-  w.stop:SetShown(can); w.stop:SetEnabled(not trip.cut); w.stop:SetAlpha(trip.cut and 0.35 or 1)
+  w.stop:SetShown(can); w.stop:SetEnabled(not trip.cut); w.stop:SetAlpha(trip.cut and 0.35 or 1); w.stop:Paint()
   w:Show()
+  fitFlight(w)
   if can then gameStop(true) end
 end
 -- Un vol suivi : gardé avec le personnage, pour reprendre le compte après un /reload
@@ -797,7 +842,7 @@ ns.ConfortWhen("flightTimes", function(on)
     if TakeTaxiNode then
       hooksecurefunc("TakeTaxiNode", function(slot)
         local r = ns:ConfortOn("flightTimes") and flightTo(slot)
-        trip = r and { key = r.key, name = r.name, secs = r.secs, measured = r.measured, base = r.base, stops = r.stops, asked = now() } or nil
+        trip = r and { key = r.key, name = r.name, secs = r.secs, exact = r.exact, known = r.known, base = r.base, stops = r.stops, asked = now() } or nil
       end)
     end
     -- Arrêt demandé en route (notre bouton, ou celui du jeu) : ce vol-là ne sert pas de mesure

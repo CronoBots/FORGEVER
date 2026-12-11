@@ -1,4 +1,5 @@
--- FORGEVER — Deux règles communes à toute l'addon : les objets à ne jamais vendre, et « aller quelque part » sur la carte.
+-- FORGEVER — Trois règles communes à toute l'addon : les objets à ne jamais vendre, les messages de butin du jeu, et
+-- « aller quelque part » sur la carte.
 local _, ns = ...
 
 ---------------------------------------------------------------------------
@@ -18,6 +19,51 @@ function ns.KeptItem(id)
     end
   end
   return false
+end
+
+---------------------------------------------------------------------------
+-- Objets reçus, d'après le message du jeu (butin à l'écran, compteur de farm)
+---------------------------------------------------------------------------
+-- Début des messages du jeu pour tes propres objets (formats du client, sinon français et anglais).
+-- Les objets des autres joueurs (« X reçoit le butin : … ») et les jets de dés ne commencent pas ainsi.
+-- « loot » : monstre, coffre, minerai, plante, peau ; « item » : achat, courrier, récompense de quête ; « craft » : créé.
+local FORMATS = {
+  { "LOOT_ITEM_SELF", "loot" }, { "LOOT_ITEM_SELF_MULTIPLE", "loot" }, { "LOOT_ITEM_PUSHED_SELF", "item" },
+  { "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "item" }, { "LOOT_ITEM_CREATED_SELF", "craft" }, { "LOOT_ITEM_CREATED_SELF_MULTIPLE", "craft" },
+}
+local FALLBACK = {
+  { "Vous recevez le butin : %s.", "loot" }, { "Vous recevez l'objet : %s.", "item" }, { "Vous créez : %s.", "craft" },
+  { "You receive loot: %s.", "loot" }, { "You receive item: %s.", "item" }, { "You create: %s.", "craft" },
+}
+local prefixes
+local function selfPrefixes()
+  if prefixes then return prefixes end
+  prefixes = {}
+  local seen = {}
+  local function add(fmt, kind)
+    local pre = ns.isStr(fmt) and fmt:match("^(.-)%%s")
+    if pre and #pre >= 4 and not seen[pre] then seen[pre] = true; prefixes[#prefixes + 1] = { pre, kind } end
+  end
+  for _, k in ipairs(FORMATS) do add(rawget(_G, k[1]), k[2]) end
+  for _, f in ipairs(FALLBACK) do add(f[1], f[2]) end
+  return prefixes
+end
+-- id, lien, nombre, couleur, sorte ; nil si le message ne parle pas d'un objet à toi
+function ns.LootMessage(msg)
+  if not ns.isStr(msg) then return nil end -- valeur secrète (combat) : ignorée
+  local kind
+  for _, pre in ipairs(selfPrefixes()) do
+    if msg:sub(1, #pre[1]) == pre[1] then kind = pre[2]; break end
+  end
+  if not kind then return nil end
+  local id = tonumber(msg:match("|Hitem:(%d+)"))
+  if not id then return nil end
+  local s, e = msg:find("|Hitem:.-|h.-|h")
+  local link = msg:sub(s, e)
+  local color = msg:sub(1, s - 1):match("(|c%x%x%x%x%x%x%x%x)$")
+  local tail = msg:sub(e + 1)
+  local count = tonumber(tail:match("x(%d+)")) or 1
+  return id, (color or "") .. link .. (color and "|r" or ""), count, color, kind
 end
 
 ---------------------------------------------------------------------------

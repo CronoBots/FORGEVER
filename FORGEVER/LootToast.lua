@@ -29,43 +29,7 @@ local RISE, ROW, MAX = 34, 22, 6                -- montée (px), hauteur d'une l
 local X, Y = 70, -30                            -- position de départ : à droite du centre de l'écran (le personnage)
 local GREY = "|cff9d9d9d"
 
--- Début des messages du jeu pour tes propres objets (formats du client, sinon français et anglais).
--- Les objets des autres joueurs (« X reçoit le butin : … ») et les jets de dés ne commencent pas ainsi.
-local FORMATS = { "LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF", "LOOT_ITEM_PUSHED_SELF_MULTIPLE",
-  "LOOT_ITEM_CREATED_SELF", "LOOT_ITEM_CREATED_SELF_MULTIPLE" }
-local FALLBACK = { "Vous recevez le butin : %s.", "Vous recevez l'objet : %s.", "Vous créez : %s.",
-  "You receive loot: %s.", "You receive item: %s.", "You create: %s." }
-local prefixes
-local function selfPrefixes()
-  if prefixes then return prefixes end
-  prefixes = {}
-  local seen = {}
-  local function add(fmt)
-    local pre = ns.isStr(fmt) and fmt:match("^(.-)%%s")
-    if pre and #pre >= 4 and not seen[pre] then seen[pre] = true; prefixes[#prefixes + 1] = pre end
-  end
-  for _, k in ipairs(FORMATS) do add(rawget(_G, k)) end
-  for _, f in ipairs(FALLBACK) do add(f) end
-  return prefixes
-end
-
--- Objet reçu dans un message du jeu : id, lien, nombre ; nil si le message ne parle pas d'un objet à toi
-local function parse(msg)
-  if not ns.isStr(msg) then return nil end -- valeur secrète (combat) : ignorée
-  local mine = false
-  for _, pre in ipairs(selfPrefixes()) do
-    if msg:sub(1, #pre) == pre then mine = true; break end
-  end
-  if not mine then return nil end
-  local id = tonumber(msg:match("|Hitem:(%d+)"))
-  if not id then return nil end
-  local s, e = msg:find("|Hitem:.-|h.-|h")
-  local link = msg:sub(s, e)
-  local color = msg:sub(1, s - 1):match("(|c%x%x%x%x%x%x%x%x)$")
-  local tail = msg:sub(e + 1)
-  local count = tonumber(tail:match("x(%d+)")) or 1
-  return id, (color or "") .. link .. (color and "|r" or ""), count, color
-end
+local parse = ns.LootMessage -- (Commun.lua)
 ns._LootParse = parse -- pour les tests
 
 -- Valeur affichée : prix de revente au marchand ; si l'hôtel des ventes en donne nettement plus, ce prix-là (« HV »)

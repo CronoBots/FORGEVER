@@ -246,10 +246,10 @@ end
 
 -- Temps de vol
 TaxiNodeOnButtonEnter({ GetID = function() return 2 end })
-local orgri = D.chemins[25][23] / 30 + 3
-check("carte des vols : durée estimée", TIP[1] and TIP[1]:find("Temps de vol : environ 2:25", 1, true), TIP[1])
+local orgri = D.chemins[25][23] / 30
+check("carte des vols : durée exacte, sans « environ »", TIP[1] == "Temps de vol : 2:22", TIP[1])
 local two = T.flightTo(5)
-check("vol avec escale : les deux trajets s'ajoutent", math.abs(two.secs - ((D.chemins[25][23] + D.chemins[23][53]) / 30 + 3)) < 0.01, two.secs)
+check("vol avec escale : les deux trajets s'ajoutent", math.abs(two.secs - ((D.chemins[25][23] + D.chemins[23][53]) / 30)) < 0.01 and two.exact, two.secs)
 check("maître de vol d'ici : pas de durée", T.flightTo(1) == nil)
 local function fly(slot, secs, after)
   FireEvent("TAXIMAP_OPENED"); TakeTaxiNode(slot)
@@ -268,10 +268,10 @@ local red = MainMenuBarVehicleLeaveButton
 red.IsProtected = function() return false end
 red.Hide = function() error("bouton du jeu caché : sa mise en page partirait de l'addon") end; red.SetShown = red.Hide
 local w
-fly(2, 100, function() w = T.windows().vol; check("pendant le vol : fenêtre avec la destination et le temps restant", w and w:IsShown() and w.title._text == "Orgrimmar" and w.right._text:find("^~ 2:1"), w and w.right._text) end)
+fly(2, 100, function() w = T.windows().vol; check("pendant le vol : fenêtre avec la destination et le temps restant", w and w:IsShown() and w.title._text == "Orgrimmar" and w.right._text:find("^2:1"), w and w.right._text) end)
 TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
 check("arrivée : fenêtre fermée, durée gardée", not w:IsShown() and ns.db.confortVols.t["25>23"] and math.abs(ns.db.confortVols.t["25>23"] - 100) <= 1, ns.db.confortVols.t["25>23"])
-check("les autres estimations sont corrigées", ns.db.confortVols.k < 1 and ns.db.confortVols.k > 0.9, ns.db.confortVols.k)
+check("trajet connu : il ne corrige pas les estimations", ns.db.confortVols.k == 1, ns.db.confortVols.k)
 FireEvent("TAXIMAP_OPENED"); TaxiNodeOnButtonEnter({ GetID = function() return 2 end })
 check("durée mesurée : plus « environ »", TIP[1]:find("^Temps de vol : 1:4"), TIP[1])
 fly(3, 45, function()
@@ -284,16 +284,30 @@ check("arrêt demandé en route : pas gardé", ns.db.confortVols.t["25>80"] == n
 fly(3, 12); TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
 check("durée invraisemblable : pas gardée", ns.db.confortVols.t["25>80"] == nil, ns.db.confortVols.t["25>80"])
 -- Trajet avec une étape : la ville et sa zone, puis l'étape quand l'arrêt est demandé
-local name5, leg = T.flightTo(5).name, D.chemins[25][23] / 30 + 3
+do -- tronçon absent de nos données : une estimation, que tes vols corrigent
+  local len = D.chemins[25][23]; D.chemins[25][23] = nil
+  ns.db.confortVols.t["25>23"] = nil; FireEvent("TAXIMAP_OPENED")
+  local e = T.flightTo(2)
+  check("tronçon inconnu : estimation annoncée comme telle", e and e.secs and not e.exact, e and e.secs)
+  fly(2, e.base * 0.8, function() check("… aussi dans la fenêtre", w.right._text:find("^~ ") ~= nil, w.right._text) end)
+  TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
+  check("… corrigée par ton vol", ns.db.confortVols.k < 1 and ns.db.confortVols.k > 0.9, ns.db.confortVols.k)
+  FireEvent("TAXIMAP_OPENED"); check("… et ton vol sert la fois d'après", T.flightTo(2).exact and math.abs(T.flightTo(2).secs - e.base * 0.8) <= 1)
+  D.chemins[25][23] = len; ns.db.confortVols.t["25>23"] = len / 30 + 0.6; FireEvent("TAXIMAP_OPENED")
+  check("mesure proche du calcul : le calcul", T.flightTo(2).secs == len / 30)
+  ns.db.confortVols = { k = 0.99, t = {} }; FireEvent("TAXIMAP_OPENED"); T.flightTo(3)
+  check("correction d'avant (3 secondes de trop) : oubliée", ns.db.confortVols.k == 1)
+end
+local name5, leg = T.flightTo(5).name, D.chemins[25][23] / 30
 fly(5, 30, function()
   T.trip().name = "Thunder Bluff, Mulgore"; T.trip().stops[1].name = "Camp Taurajo, Les Tarides"
   T.step()
-  check("ville, zone dessous, barre d'avancement", w.title._text == "Thunder Bluff" and w.sub._text == "Mulgore" and w.bar:IsShown() and w.bar._value > 0 and w.bar._value < 0.2)
+  check("ville, zone dessous, barre d'avancement, largeur qui suit le nom", (w.fit or 0) >= 250 and w.title._text == "Thunder Bluff" and w.sub._text == "Mulgore" and w.bar:IsShown() and w.bar._value > 0 and w.bar._value < 0.2)
   local total = w.right._text
   TaxiRequestEarlyLanding()
   local k = T.trip().secs / T.trip().base
   check("arrêt demandé (par le bouton du jeu aussi) : l'étape et son temps à elle", w.title._text == "Camp Taurajo" and w.sub._text == "Arrêt demandé" and w.right._text ~= total
-    and w.right._text == "~ " .. string.format("%d:%02d", math.floor(math.floor(leg * k - (NOW - T.trip().t0) + 0.5) / 60), math.floor(leg * k - (NOW - T.trip().t0) + 0.5) % 60), w.right._text)
+    and w.right._text == string.format("%d:%02d", math.floor(math.floor(leg * k - (NOW - T.trip().t0) + 0.5) / 60), math.floor(leg * k - (NOW - T.trip().t0) + 0.5) % 60), w.right._text)
 end)
 -- /reload en plein vol : le compte reprend
 local saved = ns.ConfortChar().vol
@@ -301,7 +315,7 @@ check("vol en cours noté avec le personnage", saved and saved.at and saved.secs
 TAXI = false; FireEvent("PLAYER_CONTROL_GAINED")
 check("… et oublié à l'arrivée", ns.ConfortChar().vol == nil)
 ns:SetConfort("flightTimes", false)
-TAXI = true; ns.ConfortChar().vol = { key = "25>23", name = "Orgrimmar, Durotar", secs = 120, measured = true, at = time() - 40, t0 = 1 }
+TAXI = true; ns.ConfortChar().vol = { key = "25>23", name = "Orgrimmar, Durotar", secs = 120, exact = true, at = time() - 40, t0 = 1 }
 ns:SetConfort("flightTimes", true)
 check("rechargé en plein vol : destination et temps retrouvés", w:IsShown() and w.title._text == "Orgrimmar" and w.right._text:find("^1:[12]") ~= nil and red._alpha == 0, w.right._text)
 ns:SetConfort("flightTimes", false)

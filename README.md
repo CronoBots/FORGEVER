@@ -153,6 +153,7 @@ Blizzard ne publie aucun poids de stats. Ceux de l'addon viennent des **simulati
 
 La roue à droite du menu (ou `/wfo confort`) ouvre les réglages : un sujet à gauche, ses options à droite, une recherche, et « Réglages de départ » quand quelque chose a changé. Une option qui dépend d'une autre ne s'affiche qu'avec elle.
 - **Butin et marchands :** vente du gris, réparation, réapprovisionnement, butin plus rapide, sacs pleins, objets de quête oubliés.
+- **Compteur de farm :** l'or de ton butin et les po par heure (pièces, prix de l'hôtel des ventes, prix du marchand). Il s'allume et se coupe d'un bouton posé sur ta barre d'action, ou avec `/wfo farm`.
 - **Quêtes :** prendre et rendre sans clic superflu, expérience des quêtes terminées, récompense la plus chère, partage en donjon, repères sur les barres de nom.
 - **Carte et voyages :** quêtes, donjons, maîtres de vol, quais, livres et passages sur la carte du monde, zones pas encore explorées, niveaux conseillés, temps de vol.
 - **Cadres et infobulles :** flèches sur les améliorations, bonus courts, désenchantement, recettes, infobulle à la souris, couleurs de classe, fenêtres du jeu à déplacer et à agrandir.

@@ -417,6 +417,7 @@ local HELP = {
   "|cffffd100/wfo guilde|r : espace guilde (membres, dispos, sorties, métiers, accès)",
   "|cffffd100/wfo sortie MC samedi 21h note|r : créer une sortie (officiers)",
   "|cffffd100/wfo confort|r : les petites aides du jeu, dans Réglages",
+  "|cffffd100/wfo farm|r : démarrer ou arrêter le compteur de farm (po gagnées, po par heure)",
   "|cffffd100/wfo jeux|r : jouer avec un membre de la guilde (à activer dans Réglages)",
   "|cffffd100/wfo analyse|r : lister les améliorations dans tes sacs",
   "|cffffd100/wfo equiper|r : équiper le meilleur set (hors combat)",
@@ -455,6 +456,7 @@ local HELP_EN = {
   "|cffffd100/wfo guild|r: guild space (members, availability, events, professions, access)",
   "|cffffd100/wfo event MC saturday 9pm note|r: create an event (officers)",
   "|cffffd100/wfo comfort|r: small game helpers, in Settings",
+  "|cffffd100/wfo farm|r: start or stop the farm counter (gold earned, gold per hour)",
   "|cffffd100/wfo games|r: play with a guild member (turn it on in Settings)",
   "|cffffd100/wfo scan|r: list the upgrades in your bags",
   "|cffffd100/wfo equip|r: equip the best set (out of combat)",
@@ -653,6 +655,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:GuildCreateEvent(rest)
   elseif cmd == "confort" then
     ns:ShowSettings("butin")
+  elseif cmd == "farm" or cmd == "farming" then -- (aussi le bouton de barre d'action, ConfortFarm.lua)
+    ns:FarmToggle()
   elseif cmd == "jeux" or cmd == "jeu" then
     ns:ShowGuildGames()
   elseif cmd == "donjons" or cmd == "raids" or cmd == "instances" then
