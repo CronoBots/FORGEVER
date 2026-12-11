@@ -152,7 +152,7 @@ GetText = function(k) return ({ PVP_RANK_8_0 = "Senior Sergeant", PVP_RANK_9_0 =
 GetLocale = function() return "enUS" end
 ns:ShowHub("pvp"); RunTimers(); c = card()
 check("anglais : titres et récompenses du jeu, dans l'ordre du jeu", c.title == "Senior Sergeant" and c.side == "First Sergeant" and c.rows[1] == "Combat potions" and c.rows[2] == "Second")
-check("anglais : phrases (" .. c.todo .. " / " .. c.week .. ")", c.todo == "915 to First Sergeant" and c.points == "435 / 1 350 rank points" and c.week == "This week: 7 815 more points possible, up to rank 9" and c.head == "Next rank")
+check("anglais : phrases (" .. c.todo .. " / " .. c.week .. ")", c.todo == "915 to First Sergeant" and c.points == "435 / 1,350 rank points" and c.week == "This week: 7,815 more points possible, up to rank 9" and c.head == "Next rank")
 GetLocale = function() return "deDE" end
 check("jeu dans une autre langue que l'addon : textes de l'addon", ns:PvPRankTitle(4, true) == "Sergent-chef" and #ns:PvPRewards(5) == 1)
 

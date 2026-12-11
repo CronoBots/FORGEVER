@@ -17,9 +17,7 @@ local picked = false      -- rang choisi sur l'échelle (false : le prochain)
 local shown = { pct = false, seen = 0 } -- dernière progression dessinée, pour l'animation de l'arc
 
 local function int(n)
-  if not ns.isNum(n) then return "—" end
-  local t = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1 "):reverse()
-  return (t:gsub("^ ", ""))
+  return ns.isNum(n) and ns.BigNum(n) or "—"
 end
 local function left(sec)
   local d = math.floor(sec / 86400)

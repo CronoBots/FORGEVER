@@ -508,6 +508,9 @@ local function npcIdOf(unit)
 end
 function ns:LearnNpcName(unit)
   if not (self.db and ns.ITEMS_NPC and unit and UnitExists and UnitExists(unit)) then return end
+  -- Client anglais : ces noms sont déjà ceux de la base ; gardés, ils resteraient en anglais au retour dans une autre langue
+  local loc = GetLocale and GetLocale()
+  if loc == "enUS" or loc == "enGB" then return end
   local npc = npcIdOf(unit)
   if not (npc and ns.ITEMS_NPC[npc]) then return end
   local name = UnitName(unit)
@@ -587,10 +590,10 @@ function ns.UpgradeChance(npc, list)
   end
   return any and (100 * (1 - miss)) or nil
 end
--- « 10 271 » : milliers séparés par une espace
+-- Grand nombre, dans la langue de l'interface : « 10 271 » en français, « 10,271 » en anglais
 function ns.BigNum(n)
   local s = tostring(math.floor(tonumber(n) or 0))
-  return (s:reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", ""))
+  return (s:reverse():gsub("(%d%d%d)", ns.LANG == "en" and "%1," or "%1 "):reverse():gsub("^[ ,]", ""))
 end
 
 function ns:SourceText(d)

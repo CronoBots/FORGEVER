@@ -28,6 +28,8 @@ check("hôtel des ventes", T(N(0, "objet à vendre à l'HV", "objets à vendre �
 check("réputation", T("inconnue"), "unknown")
 check("absents", T(N(2, "absent", "absents")), "2 absent")
 check("autres objets", T("+" .. N(1, "autre objet", "autres objets")), "+1 more item")
+check("grand nombre", ns.BigNum(10271) .. " / " .. ns.BigNum(980) .. " / " .. ns.BigNum(1234567), "10,271 / 980 / 1,234,567")
+check("places gagnées : jamais « space »", T("+1 spot"), "+1 spot")
 check("chance de butin", T("Donjon : X · " .. ns.ChanceText(4.46) .. " de chance"), "Dungeon: X · 4.5% chance")
 check("erreurs", T(N(1, "erreur notée", "erreurs notées") .. ", gardées pour la correction (aucune n'a gêné le jeu)."), "1 error recorded, kept for a fix (none disturbed the game).")
 for _, s in ipairs({ ns.FrEn("Armes", "Weapons"), ns.FrEn("Boss", "Bosses") }) do check("mot à double sens : " .. s, T(s), s) end
@@ -39,6 +41,7 @@ check("zone comparée", ns.RawZoneName(139), "Maleterres de l'est (Eastern Plagu
 ns.LANG = "fr"
 check("zéro au singulier", N(0, "place libre", "places libres"), "0 place libre")
 check("virgule", ns.ChanceText(4.46), "4,5 %")
+check("grand nombre en français", ns.BigNum(10271), "10 271")
 C_QuestLog.GetTitleForQuestID = function() return nil end
 ns.CONFORT_QUEST_NAMES_FR = "\n0=\n2=La griffe de Serres-tranchantes\n" -- (chargés sur un client français seulement)
 check("quête : titre de la base en attendant le jeu", ns.QuestTitle(2), "La griffe de Serres-tranchantes")

@@ -21,9 +21,7 @@ local ROWS = math.max(1, math.floor(LIST_H / 36.5))
 local ROW_H = LIST_H / ROWS
 
 local function int(n)
-  if not ns.isNum(n) then return "—" end
-  local t = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1 "):reverse()
-  return (t:gsub("^ ", ""))
+  return ns.isNum(n) and ns.BigNum(n) or "—"
 end
 local function ordinal(n)
   local en = (n % 100 >= 11 and n % 100 <= 13) and "th" or ({ "st", "nd", "rd" })[n % 10] or "th"
@@ -348,7 +346,7 @@ local TROPHIES = {
   gain = { "Héros de la semaine", "Le plus de points de rang gagnés cette semaine.", false, function(v) return "+" .. points(v) end, "Gagne des points" },
   kills = { "Lame de la semaine", "Le plus de victoires honorables cette semaine.", "Ability_DualWield", kills, "Abats un ennemi" },
   climb = { "Plus belle remontée", "Le plus de places gagnées depuis le début de la semaine.", "Ability_Rogue_Sprint",
-    function(v) return "+" .. v .. FrEn(v > 1 and " places" or " place", v == 1 and " place" or " places") end, "Dépasse un rival" },
+    function(v) return "+" .. v .. FrEn(v > 1 and " places" or " place", v == 1 and " spot" or " spots") end, "Dépasse un rival" },
   life = { "Vétéran de la guilde", "Le plus de victoires honorables depuis toujours.", "Ability_Warrior_Rampage", kills, "Abats un ennemi" },
 }
 local function buildTrophies(f)

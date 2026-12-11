@@ -69,10 +69,7 @@ local function memberSort(a, b)
   return a._name < b._name
 end
 -- 3074 → « 3 074 »
-local function fmtInt(n)
-  local s = tostring(math.floor(n or 0)):reverse():gsub("(%d%d%d)", "%1 "):reverse()
-  return (s:gsub("^ ", ""))
-end
+local fmtInt = ns.BigNum
 local function showMembers(filter)
   hub.gFilter, hub.gMember, hub.gtab = filter, false, "members"
   resetScroll()

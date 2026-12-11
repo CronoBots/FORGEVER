@@ -49,9 +49,9 @@ function ns.PvPArt(tex, name)
   if not (ok and has) then return false end
   return (pcall(tex.SetAtlas, tex, ART .. name))
 end
--- Dessins du jeu que l'interface de Forever n'utilise pas elle-même : leurs noms ne sont pas tous connus du client (vu en jeu le
--- 11/12/2026 : ni décor ni médailles au podium). À défaut du nom, le même dessin est pris dans son fichier ; sinon il reste
--- caché, et la page se débrouille sans lui. { fichier, sa taille, sa découpe en pixels }
+-- Dessins du jeu que l'interface de Forever n'utilise pas elle-même : le client les trouve par leur nom (relevé en jeu le
+-- 11/12/2026, db.gameArt). Par prudence, à défaut du nom, le même dessin est pris dans son fichier ; sinon il reste caché, et
+-- la page se débrouille sans lui. { fichier, sa taille, sa découpe en pixels }
 local FRONT, BOARD, MEDALS = "Interface\\PVPFrame\\ScoreboardBackgroundWarfronts", "Interface\\PVPFrame\\Scoreboard", "Interface\\Challenges\\ChallengeModeMedals"
 local SHEETS = {
   ["scoreboard-background-warfronts-horde"] = { FRONT .. "Horde", 1024, 1024, 1, 1023, 1, 603 },

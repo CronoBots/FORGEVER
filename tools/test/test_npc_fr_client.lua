@@ -24,4 +24,20 @@ ns:ResolveNpcNames({ 250070, 250081 })
 check("pas de nouvelle demande pour un nom connu", asked == n)
 -- Donjons : le nom officiel du combat, dans la table du jeu (EncounterData.lua)
 check("noms officiels des boss de donjon", ns.NpcName(10558) == "Chanteloge Forrestin" and ns.NpcName(247207) == "Béhémoth noiregueule" and ns.NpcName(10440) == "Baron Vaillefendre")
+-- Noms appris en croisant un PNJ : sur un client français seulement. Une session en anglais (captures, autre langue) ne laisse
+-- pas de noms anglais derrière elle
+local unit = { id = 10558, name = "Chanteloge Forrestin" }
+UnitExists = function() return true end
+UnitGUID = function() return "Creature-0-0-0-0-" .. unit.id .. "-0" end
+UnitName = function() return unit.name end
+ns.db.npcNames[10558] = nil
+ns:LearnNpcName("target")
+check("client français : nom croisé, gardé", ns.db.npcNames[10558] == "Chanteloge Forrestin")
+GetLocale = function() return "enUS" end
+unit.name = "Hearthsinger Forresten"
+ns:LearnNpcName("target")
+check("client anglais : le nom français reste", ns.db.npcNames[10558] == "Chanteloge Forrestin")
+ns.db.npcNames[10558] = nil
+ns:LearnNpcName("target")
+check("client anglais : rien de gardé", ns.db.npcNames[10558] == nil)
 if fails > 0 then os.exit(1) end
