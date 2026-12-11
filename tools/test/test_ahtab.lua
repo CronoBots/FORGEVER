@@ -284,10 +284,134 @@ local got = ns._AHReadList(txt)
 check("liste copiée puis importée, variante comprise", got and got.name == "Raid" and #got.items == 2 and got.items[1].q == 60 and got.items[2].suf == 77)
 check("texte étranger refusé", ns._AHReadList("bonjour") == nil and ns._AHReadList("FORGEVER:x:") == nil)
 check("rien d'affiché n'est enregistré avec la liste", ns.db.ahLists[1].items[1].x == nil)
--- Filtres
-PickChoice(P.left.menu, "Vert et mieux"); RunTimers()
-check("filtre posé : gardé pour la recherche suivante", S.f.qual == 2)
+
+---------------------------------------------------------------------------
+-- Filtres : type, qualité, niveau requis, niveau d'objet, prix
+---------------------------------------------------------------------------
+local B, a0 = P.filters, acts()
+local function enter(e) e._scripts.OnEnterPressed(e); RunTimers() end
+typed(P.left.search, "")
+local nb = sent("browse")
+click(P.left.menu)
+check("Filtres : le panneau s'ouvre sur la liste, rien demandé au jeu", B:IsShown() and sent("browse") == nb and B.title._text == "Filtres de la recherche")
+check("Tab passe d'un champ à l'autre et revient au premier", B.fields.lo.nextField == B.fields.hi and B.money.phi.copper.nextField == B.fields.lo)
+PickChoice(B.class, "Armes"); PickChoice(B.qual, "Vert et mieux")
+B.fields.lo:SetText("60"); B.fields.hi:SetText("50")
+check("réglages pas encore validés : rien ne part", sent("browse") == nb and S.f.class == nil)
+click(B.main)
+local q = last("browse")[2]
+check("type et niveau requis : cherchés par le jeu, même sans nom", sent("browse") == nb + 1 and q.searchString == "" and q.itemClassFilters[1].classID == 2 and not B:IsShown())
+check("niveaux à l'envers : remis dans l'ordre", q.minLevel == 50 and q.maxLevel == 60)
+check("nombre de filtres sur le bouton", P.left.menu.text._text == "Filtres (3)")
+click(P.left.menu)
+check("panneau rouvert : il montre tes réglages", B.fields.lo:GetText() == "50" and B.fields.hi:GetText() == "60" and B.class.text._text == "Armes")
+click(B.clear)
+check("Effacer : plus aucun filtre, retour au départ", next(S.f) == nil and S.results == nil and head("Tes listes") and P.left.menu.text._text == "Filtres")
+-- Prix à l'unité : trié sur place (le jeu n'a pas ce filtre)
+MARKET["6522:0:0"] = { { p = 400, n = 10, id = 41 } }
+click(P.left.menu); PickChoice(B.class, "Artisanat"); click(B.main)
+check("recherche large : minerai, pacifique, brutaliseur, poisson…", find("Minerai") and find("Pacifique") and find("singe") and find("Poisson") and last("browse")[2].minLevel == nil)
+click(P.left.menu)
+B.money.plo.copper:SetText("10"); B.money.phi.silver:SetText("50"); enter(B.money.phi.silver)
+check("prix de 10 pc à 50 pa : le reste n'est plus montré", find("Poisson") and not find("Minerai") and not find("Pacifique") and not find("singe"))
+check("recherche relancée par Entrée, le type est resté", last("browse")[2].itemClassFilters[1].classID == 7 and not B:IsShown() and S.f.plo == 10 and S.f.phi == 5000)
+-- Niveau d'objet : celui de l'offre, sinon celui de l'objet
+MARKET["15267:0:77"], MARKET["15267:44:0"] = nil, { { p = 70000, n = 1, id = 61 } }
+S.f = { class = 7 }
+click(P.left.menu); B.fields.ilo:SetText("40"); click(B.main)
+check("niveau d'objet 40 et plus : un seul, choisi d'office", #rows() == 1 and S.sel and S.sel.id == 15267)
+click(P.left.menu); B.fields.ilo:SetText(""); B.fields.ihi:SetText("12"); click(B.main)
+check("niveau d'objet 12 au plus : l'inverse", #rows() == 4 and not find("Brutaliseur"))
 S.f = {}
+-- Un filtre que le jeu ne sait pas chercher seul : gardé, et c'est dit
+typed(P.left.search, "")
+nb = sent("browse")
+click(P.left.menu); B.money.phi.gold:SetText("1"); click(B.main)
+check("prix seul, sans nom : pas de demande géante, le joueur est prévenu", sent("browse") == nb and S.f.phi == 10000 and P.hint._text:find("Filtres gardés", 1, true))
+S.f = {}
+
+---------------------------------------------------------------------------
+-- Filtres par ligne de liste
+---------------------------------------------------------------------------
+-- Prix maximum d'un objet
+click(find("Couture")); click(find("Étoffe"))
+check("objet d'une liste : le bouton devient « Prix max »", P.left.menu.text._text == "Prix max")
+click(P.left.menu)
+check("un seul réglage montré, Tab reste dedans", B.money.phi.gold:IsShown() and not B.money.plo.gold:IsShown() and not B.class:IsShown() and B.money.phi.copper.nextField == B.money.phi.gold)
+B.money.phi.copper:SetText("45"); click(B.main)
+local e = ns.db.ahLists[1].items[1]
+check("prix maximum gardé avec la ligne", e.max == 45)
+check("plus cher que ton maximum : dit sur la ligne, hors du total", find("Étoffe").right2._text == "trop cher" and P.left.foot._text:find("1 trop cher", 1, true) and P.left.foot._text:find(ns.MoneyShort(0), 1, true))
+check("et à côté du bouton d'achat", P.form.note._text:find("Au-dessus de ton prix maximum", 1, true))
+click(P.left.menu); B.money.phi.copper:SetText("55"); click(B.main)
+check("sous ton maximum : compté, sans avertissement", e.max == 55 and find("Étoffe").right2._text == "max " .. ns.MoneyShort(55) and not P.form.note._text:find("Au-dessus", 1, true))
+-- Une recherche gardée dans la liste, avec ses filtres à elle
+PickChoice(P.left.more, "Ajouter une recherche"); nb = sent("browse")
+StaticPopupDialogs.WFO_AH_TEXT.OnAccept({ editBox = { GetText = function() return "in" end } }); RunTimers()
+local s = ns.db.ahLists[1].items[2]
+check("recherche ajoutée à la liste et ouverte", s.s == "in" and S.line == s and sent("browse") == nb + 1 and find("Minerai") and find("Étoffe"))
+click(P.left.menu)
+check("ses filtres à elle", B:IsShown() and B.title._text == "Filtres de cette ligne")
+PickChoice(B.class, "Artisanat"); B.money.phi.copper:SetText("20"); click(B.main)
+check("filtres gardés avec la ligne, pas avec la recherche générale", s.f.class == 7 and s.f.phi == 20 and next(S.f) == nil and last("browse")[2].itemClassFilters[1].classID == 7)
+check("la ligne ouverte ne montre que ce qui convient", find("Minerai") and not find("Étoffe"))
+click(find("Minerai"))
+check("un objet trouvé s'achète comme les autres", S.sel.id == 2770 and P.form.main.text._text == "Acheter" and P.form.second.text._text == "Ajouter à une liste")
+typed(P.form.qty, 200)
+check("acheter au-delà du prix de la recherche : prévenu", P.form.note._text:find("Au-dessus de ton prix maximum", 1, true))
+click(find("Couture"))
+local function line() for _, b in ipairs(rows()) do if b.name._text == "in" then return b end end end
+local b = line()
+check("retour à la liste : le moins cher de la ligne, ses filtres en clair", b and b.right._text == ns.MoneyShort(3) and b.right2._text == "1 trouvé" and b.sub._text:find("Artisanat", 1, true) and b.sub._text:find("max " .. ns.MoneyShort(20), 1, true))
+check("rien d'affiché n'est enregistré avec la ligne", (function() for k in pairs(s) do if k ~= "s" and k ~= "f" then return false end end return true end)())
+-- Réouverture : une demande pour les objets, une par recherche
+typed(P.left.search, ""); nb = sent("browse"); local nk = sent("keys")
+click(find("Couture"))
+check("liste rouverte : tout est demandé d'un seul clic", sent("keys") == nk + 1 and sent("browse") == nb + 1 and line().right._text == ns.MoneyShort(3))
+check("filtres et listes : rien n'est acheté ni vendu tout seul", acts() == a0)
+-- Hôtel des ventes fermé pendant la recherche d'une ligne : elle repart quand on l'ouvre
+local answer = C_AuctionHouse.SendBrowseQuery
+C_AuctionHouse.SendBrowseQuery = function() end
+typed(P.left.search, ""); click(find("Couture"))
+check("recherche en route : pas de prix inventé", line().right._text == "—" and line().right2._text == "")
+C_AuctionHouse.SendBrowseQuery = answer
+FireEvent("AUCTION_HOUSE_CLOSED"); RunTimers()
+click(line())
+check("ligne ouverte : sa recherche repart", find("Minerai") and not find("Étoffe"))
+click(find("Couture"))
+-- Garder la recherche du moment dans une liste
+typed(P.left.search, "pacifique"); S.f = { qual = 2, hi = 60 }
+PickChoice(P.left.more, "Nouvelle liste"); PickChoice(P.left.more, "Couture"); RunTimers()
+typed(P.left.search, "pacifique")
+for _, w in ipairs({ 1, 2 }) do
+  P.left.more._scripts.OnClick(P.left.more)
+  local under = false
+  for _, c in ipairs(WFOChoiceMenu.items) do
+    if c._shown and c.header and c.header:find("Garder cette recherche", 1, true) then under = true elseif c._shown and under and c.t._text == "Couture" then c._scripts.OnClick(c) break end
+  end
+  RunTimers()
+end
+local items = ns.db.ahLists[1].items
+check("recherche gardée avec ses filtres, une seule fois", #items == 3 and items[3].s == "pacifique" and items[3].f.qual == 2 and items[3].f.hi == 60)
+S.f = {}
+-- Copier, importer
+txt = ns._AHListText({ name = "Raid", items = { { id = 2589, q = 60, max = 5000000000 }, { s = "potion, mana; 100% |x", f = { class = 0, lo = 50, phi = 12345, cheap = true } }, { id = 2770, q = 5 } } })
+got = ns._AHReadList(txt)
+check("liste avec filtres copiée puis importée", got and #got.items == 3 and got.items[1].max == 5000000000 and got.items[2].s == "potion, mana; 100% x" and got.items[2].f.class == 0 and got.items[2].f.lo == 50
+  and got.items[2].f.phi == 12345 and got.items[2].f.cheap == true and got.items[3].id == 2770 and got.items[3].max == nil)
+local seen = 0
+for part in txt:match("^FORGEVER:[^:]+:(.*)$"):gmatch("[^,%s]+") do if part:match("^(%d+)([%d%.%-]*)%*(%d+)$") then seen = seen + 1 end end
+check("une version plus ancienne y lit encore les objets", seen == 2)
+got = ns._AHReadList("FORGEVER:x:?;c99;n500;zz,?;P10,?" .. ("a"):rep(90) .. ",<50,2589*3,<0,?lin;c99;N5;n9")
+check("liste reçue : filtres inconnus ou vides écartés", got and #got.items == 3 and got.items[1].f.lo == 99 and got.items[1].f.class == nil and got.items[2].max == nil and got.items[3].f.lo == 5 and got.items[3].f.hi == 9)
+-- Ligne sans nom : elle garde un type ou un niveau
+ns.db.ahLists[1].items = { { s = "", f = { class = 7 } } }
+typed(P.left.search, ""); click(find("Couture")); click(find("Artisanat")); click(P.left.menu); click(B.clear)
+check("ligne sans nom : ses derniers filtres ne s'effacent pas, et c'est dit", B:IsShown() and ns.db.ahLists[1].items[1].f.class == 7 and P.hint._text:find("Choisis un type", 1, true))
+click(P.tabs[1])
+check("autre vue : le panneau se ferme", not B:IsShown())
+MARKET["15267:44:0"], MARKET["15267:0:77"] = nil, keepOffers
+click(P.tabs[2])
 
 ---------------------------------------------------------------------------
 -- Mes enchères

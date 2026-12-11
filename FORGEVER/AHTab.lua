@@ -89,7 +89,55 @@ local function itemTip(owner, x, lines)
 end
 
 ---------------------------------------------------------------------------
--- Listes d'achats : WFO_DB.ahLists = { { name, items = { { id, lvl, suf, q, name }, … } }, … }
+-- Filtres d'une recherche : { class = type, qual = qualité, lo, hi = niveau requis, ilo, ihi = niveau d'objet,
+-- plo, phi = prix à l'unité (cuivre), mine = utilisable, exact = nom exact, cheap = bonnes affaires }
+---------------------------------------------------------------------------
+local CLASSES = { { 2, "Armes" }, { 4, "Armures" }, { 0, "Consommables" }, { 7, "Artisanat" }, { 9, "Recettes" }, { 1, "Sacs" }, { 15, "Divers" } }
+local QUALITIES = { { 2, "Vert et mieux" }, { 3, "Bleu et mieux" }, { 4, "Violet" } }
+local RANGES = { { "lo", "hi", 99 }, { "ilo", "ihi", 999 }, { "plo", "phi", 9999999999 } }
+local function nameOf(list, v) for _, c in ipairs(list) do if c[1] == v then return c[2] end end end
+-- Filtres remis au propre (copie, ou liste reçue d'un ami) : valeurs connues seulement, minimum avant maximum
+local function cleanF(f)
+  local c = {}
+  f = type(f) == "table" and f or {}
+  if nameOf(CLASSES, f.class) then c.class = f.class end
+  if nameOf(QUALITIES, f.qual) then c.qual = f.qual end
+  for _, r in ipairs(RANGES) do
+    local a, b = tonumber(f[r[1]]), tonumber(f[r[2]])
+    a, b = a and a > 0 and math.min(r[3], math.floor(a)) or nil, b and b > 0 and math.min(r[3], math.floor(b)) or nil
+    if a and b and a > b then a, b = b, a end
+    c[r[1]], c[r[2]] = a, b
+  end
+  for _, k in ipairs({ "mine", "exact", "cheap" }) do c[k] = f[k] and true or nil end
+  return c
+end
+-- Nombre de filtres posés (une fourchette compte pour un)
+local function countF(f)
+  local n = 0
+  for _, k in ipairs({ "class", "qual", "mine", "exact", "cheap" }) do if f[k] then n = n + 1 end end
+  for _, r in ipairs(RANGES) do if f[r[1]] or f[r[2]] then n = n + 1 end end
+  return n
+end
+-- En clair : « Armures · Bleu et mieux · niv. 50–60 · iLvl 60+ · max 5 po » (short : sans le type, déjà dans le titre)
+local function sayF(f, short)
+  local t = { not short and nameOf(CLASSES, f.class) or nil }
+  t[#t + 1] = nameOf(QUALITIES, f.qual)
+  local function levels(word, a, b)
+    if a or b then t[#t + 1] = word .. (a and b and (a == b and a or a .. "–" .. b) or a and (a .. "+") or ("max " .. b)) end
+  end
+  levels("niv. ", f.lo, f.hi); levels("iLvl ", f.ilo, f.ihi)
+  if f.plo or f.phi then t[#t + 1] = f.plo and f.phi and (M(f.plo) .. " – " .. M(f.phi)) or f.plo and ("dès " .. M(f.plo)) or ("max " .. M(f.phi)) end
+  if f.mine then t[#t + 1] = "utilisable" end
+  if f.exact then t[#t + 1] = "nom exact" end
+  if f.cheap then t[#t + 1] = "bonnes affaires" end
+  return table.concat(t, " · ")
+end
+-- Le jeu cherche par nom, type ou niveau requis ; le reste trie ce qu'il a trouvé
+local function canSearch(q, f) return q ~= "" or f.class ~= nil or f.lo ~= nil or f.hi ~= nil end
+
+---------------------------------------------------------------------------
+-- Listes d'achats : WFO_DB.ahLists = { { name, items = { ligne, … } }, … }. Une ligne est un objet { id, lvl, suf, q,
+-- max = prix maximum à l'unité }, ou une recherche gardée avec ses filtres { s = texte, f = filtres }.
 ---------------------------------------------------------------------------
 local function lists()
   ns.db.ahLists = type(ns.db.ahLists) == "table" and ns.db.ahLists or {}
@@ -102,10 +150,24 @@ local function craftList()
   for _, m in ipairs(ok and t and t.mats or {}) do if m.miss > 0 then l.items[#l.items + 1] = { id = m.id, q = m.miss } end end
   return l
 end
+-- Texte d'une liste : « 2589*20 » (objet), puis « <5000 » (son prix maximum) ; « ?lin%20fin;c7;P5000 » (recherche).
+-- Une version plus ancienne lit les objets et passe ce qu'elle ne connaît pas.
+local FCODE = { { "class", "c" }, { "qual", "q" }, { "lo", "n" }, { "hi", "N" }, { "ilo", "i" }, { "ihi", "I" }, { "plo", "p" }, { "phi", "P" },
+  { "mine", "m" }, { "exact", "e" }, { "cheap", "d" } }
 local function listText(l)
   local t = {}
   for _, e in ipairs(l.items) do
-    t[#t + 1] = e.id .. (((e.lvl or 0) ~= 0 or (e.suf or 0) ~= 0) and ("." .. (e.lvl or 0) .. "." .. (e.suf or 0)) or "") .. "*" .. (e.q or 1)
+    if e.id then
+      t[#t + 1] = e.id .. (((e.lvl or 0) ~= 0 or (e.suf or 0) ~= 0) and ("." .. (e.lvl or 0) .. "." .. (e.suf or 0)) or "") .. "*" .. (e.q or 1)
+        .. (e.max and string.format(",<%.0f", e.max) or "")
+    else
+      local p = "?" .. (e.s or ""):gsub("[^%w\128-\255]", function(c) return string.format("%%%02x", c:byte()) end)
+      for _, c in ipairs(FCODE) do
+        local v = e.f and e.f[c[1]]
+        if v then p = p .. ";" .. c[2] .. (v == true and "" or string.format("%.0f", v)) end
+      end
+      t[#t + 1] = p
+    end
   end
   return "FORGEVER:" .. l.name:gsub(":", " ") .. ":" .. table.concat(t, ",")
 end
@@ -115,10 +177,22 @@ local function readList(s)
   local l = { name = strtrim(name):sub(1, 40), items = {} }
   for part in body:gmatch("[^,%s]+") do
     local id, rest, q = part:match("^(%d+)([%d%.%-]*)%*(%d+)$")
+    local max, e = part:match("^<(%d+)$"), l.items[#l.items]
+    if max and e and e.id then e.max = cleanF({ phi = max }).phi end
+    local s, codes = part:match("^%?([^;]*)(.*)$")
     id = tonumber(id)
-    if id and #l.items < 200 then
+    if #l.items >= 200 then break end
+    if id then
       local lvl, suf = rest:match("^%.(%d+)%.(%-?%d+)$")
       l.items[#l.items + 1] = { id = id, lvl = tonumber(lvl), suf = tonumber(suf), q = math.max(1, math.min(9999, tonumber(q) or 1)) }
+    elseif s then
+      s = s:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end):gsub("[%c|]", "")
+      local f = {}
+      for k, v in codes:gmatch(";(%a)(%d*)") do
+        for _, c in ipairs(FCODE) do if c[2] == k then f[c[1]] = tonumber(v) or true end end
+      end
+      f = cleanF(f)
+      if #s <= 80 and canSearch(s, f) then l.items[#l.items + 1] = { s = s, f = next(f) and f or nil } end
     end
   end
   return #l.items > 0 and l or nil
@@ -187,6 +261,19 @@ local function numberField(parent, w, changed)
   e:SetScript("OnTextChanged", function(self, user) if user then changed(self:Num()) end end)
   return e
 end
+-- Un prix en trois champs : or, argent, cuivre, posés par place(champ, x)
+local function moneyFields(parent, goldW, changed, place)
+  local m, at = {}, 104
+  for _, c in ipairs({ { "gold", goldW, "UI-GoldIcon" }, { "silver", 44, "UI-SilverIcon" }, { "copper", 44, "UI-CopperIcon" } }) do
+    local e = numberField(parent, c[2], changed)
+    if c[1] ~= "gold" then e:SetMaxLetters(2) end
+    place(e, at)
+    local i = parent:CreateTexture(nil, "ARTWORK"); i:SetTexture("Interface\\MoneyFrame\\" .. c[3]); i:SetSize(14, 14); i:SetPoint("LEFT", e, "RIGHT", 4, 0)
+    m[c[1]], m[c[1] .. "I"] = e, i
+    at = at + c[2] + 28
+  end
+  return m
+end
 local function newRow(parent, i)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(LW - 20, ROW - 3); b:SetPoint("TOPLEFT", 8, -(LIST_Y + (i - 1) * ROW))
@@ -204,7 +291,16 @@ local function newRow(parent, i)
     self.box:SetColors((e.on or self.hover) and skin().hover or tones().row2, e.on and accent() or nil)
   end
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  b:SetScript("OnEnter", function(self) self.hover = true; self:Look(); if self.e and self.e.x then itemTip(self, self.e.x, self.e.tip) end end)
+  b:SetScript("OnEnter", function(self)
+    local e = self.e
+    self.hover = true; self:Look()
+    if e and e.x then itemTip(self, e.x, e.tip)
+    elseif e and e.tip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      for _, l in ipairs(e.tip) do ns.TrAdd(GameTooltip, l, 0.85, 0.88, 0.92, true) end
+      GameTooltip:Show()
+    end
+  end)
   b:SetScript("OnLeave", function(self) self.hover = false; self:Look(); GameTooltip:Hide() end)
   b:SetScript("OnClick", function(self, button)
     local e = self.e
@@ -280,8 +376,6 @@ end
 ---------------------------------------------------------------------------
 -- Vue « Acheter » : recherche, listes
 ---------------------------------------------------------------------------
-local CLASSES = { { 2, "Armes" }, { 4, "Armures" }, { 0, "Consommables" }, { 7, "Artisanat" }, { 9, "Recettes" }, { 1, "Sacs" }, { 15, "Divers" } }
-local QUALITIES = { { 2, "Vert et mieux" }, { 3, "Bleu et mieux" }, { 4, "Violet" } }
 local QKEY = { [0] = "PoorQuality", "CommonQuality", "UncommonQuality", "RareQuality", "EpicQuality", "LegendaryQuality", "ArtifactQuality" }
 local function recent() ns.db.ahRecent = ns.db.ahRecent or {}; return ns.db.ahRecent end
 local function remember(q)
@@ -290,11 +384,8 @@ local function remember(q)
   for i = #r, 1, -1 do if r[i]:lower() == q:lower() then table.remove(r, i) end end
   table.insert(r, 1, q); r[13] = nil
 end
-local function search(q)
-  q = strtrim(q or "")
-  if q == "" and not S.f.class then S.q, S.results, S.list = "", nil, nil; refresh() return end
-  S.q, S.list, S.searching, S.results, S.off.buy = q, nil, true, nil, 0
-  local f, query, F = S.f, ns.AHQuery(q), Enum.AuctionHouseFilter or {}
+local function queryFor(q, f)
+  local query, F = ns.AHQuery(q), Enum.AuctionHouseFilter or {}
   if f.qual then
     query.filters = {}
     for i = f.qual, 6 do if F[QKEY[i]] then query.filters[#query.filters + 1] = F[QKEY[i]] end end
@@ -302,74 +393,186 @@ local function search(q)
   if f.mine and F.UsableOnly then query.filters[#query.filters + 1] = F.UsableOnly end
   if f.exact and q ~= "" and F.ExactMatch then query.filters[#query.filters + 1] = F.ExactMatch end
   if f.class then query.itemClassFilters = { { classID = f.class } } end
-  local token = {}
+  if f.lo or f.hi then query.minLevel, query.maxLevel = f.lo or 0, f.hi or 0 end -- (0 : pas de limite, comme la fenêtre du jeu)
+  return query
+end
+local function readRows(rows)
+  local out = {}
+  for _, r in ipairs(rows) do
+    local k = r.itemKey
+    if k and ns.isNum(r.minPrice) then
+      out[#out + 1] = { rk = "buy:" .. ns.AHKeyText(k), key = k, id = k.itemID, p = r.minPrice, n = r.totalQuantity or 0 }
+    end
+  end
+  return out
+end
+-- Niveau d'objet d'une ligne de l'HV : celui de l'offre, sinon celui de la base, sinon celui du jeu (nil : pas encore reçu)
+local function ilvlOf(x)
+  if x.ilvl then return x.ilvl end
+  local l = x.key.itemLevel or 0
+  if l == 0 then local d = ns.DBItem(x.id); l = d and d.ilvl or 0 end
+  if l == 0 then
+    local ok, _, _, _, n = pcall((C_Item and C_Item.GetItemInfo) or GetItemInfo, x.id)
+    l = ok and ns.isNum(n) and n or 0
+  end
+  if l > 0 then x.ilvl = l end
+  return x.ilvl
+end
+-- Bonne affaire : gain au marchand, ou baisse en % sur le prix habituel
+local function bargain(x)
+  local sell = ns:VendorSellPrice(x.id)
+  local gain = sell and x.p > 0 and sell > x.p and sell - x.p or nil
+  return gain, not gain and (x.key.itemSuffix or 0) == 0 and ns:AHDeal(x.id, x.p) or nil
+end
+-- Filtres que le jeu ne connaît pas : prix, niveau d'objet, bonnes affaires
+local function passes(x, f)
+  if f.plo and x.p < f.plo or f.phi and x.p > f.phi then return false end
+  if f.ilo or f.ihi then
+    local l = ilvlOf(x)
+    if not l then S.needInfo = true end
+    if not l or f.ilo and l < f.ilo or f.ihi and l > f.ihi then return false end
+  end
+  if f.cheap then local gain, deal = bargain(x); return (gain or deal) and true or false end
+  return true
+end
+local function filtered(rows, f)
+  local out = {}
+  for _, x in ipairs(rows) do if passes(x, f) then out[#out + 1] = x end end
+  return out
+end
+local function search(q)
+  q = strtrim(q or "")
+  S.line = nil
+  if not canSearch(q, S.f) then S.token, S.q, S.results, S.list, S.searching = nil, "", nil, nil, false; refresh() return end
+  S.q, S.list, S.searching, S.results, S.off.buy = q, nil, true, nil, 0
+  local query, token = queryFor(q, S.f), {}
   S.token = token
   ns:AHBrowse(function() C_AuctionHouse.SendBrowseQuery(query) end, function(rows)
     if S.token ~= token then return end
-    S.searching, S.results = false, {}
-    for _, r in ipairs(rows) do
-      local k = r.itemKey
-      if k and ns.isNum(r.minPrice) then
-        S.results[#S.results + 1] = { rk = "buy:" .. ns.AHKeyText(k), key = k, id = k.itemID, p = r.minPrice, n = r.totalQuantity or 0 }
-      end
-    end
-    if #S.results == 1 and S.view == "buy" then pick(S.results[1]) else refresh() end
+    S.searching, S.results = false, readRows(rows)
+    local only = filtered(S.results, S.f)
+    if #only == 1 and S.view == "buy" then pick(only[1]) else refresh() end
   end)
   refresh()
 end
-local function openList(l)
-  S.token = nil
-  S.list, S.results, S.searching, S.q, S.off.buy = l, nil, false, "", 0
-  pick(nil); lookList()
+-- Une liste ouverte : ses objets en une demande, puis une recherche par ligne « recherche », l'une après l'autre
+local lineFound = setmetatable({}, { __mode = "k" }) -- ligne → ce qui est en vente (jamais enregistré avec la liste)
+local function lookLines(l)
+  if S.list ~= l then return end
+  local e
+  for _, o in ipairs(l.items) do if not o.id and not lineFound[o] then e = o break end end
+  if not e or not ns:IsAHOpen() then S.searching = false; refresh() return end
+  local f = e.f
+  S.searching = true; refresh()
+  ns:AHBrowse(function() C_AuctionHouse.SendBrowseQuery(queryFor(e.s or "", f or {})) end, function(rows)
+    if e.f == f then lineFound[e] = readRows(rows) end -- (filtres changés entre-temps : cherchée à nouveau)
+    lookLines(l)
+  end)
 end
 lookList = function()
   local l = S.list
   if not l or not ns:IsAHOpen() then return end
   local keys = {}
-  for _, e in ipairs(l.items) do keys[#keys + 1] = keyOf(e.id, e.lvl, e.suf) end
-  if #keys == 0 then return end
+  for _, e in ipairs(l.items) do if e.id then keys[#keys + 1] = keyOf(e.id, e.lvl, e.suf) end end
+  if #keys == 0 then S.found = {}; lookLines(l) return end
   S.searching = true; refresh()
   ns:AHLookKeys(keys, function(found)
     if S.list ~= l then return end
-    S.searching, S.found = false, found
-    refresh()
+    S.found = found
+    lookLines(l)
   end)
+end
+local function openList(l)
+  S.token = nil
+  S.list, S.line, S.results, S.found, S.searching, S.q, S.off.buy = l, nil, nil, nil, false, "", 0
+  for _, e in ipairs(l.items) do lineFound[e] = nil end
+  pick(nil); lookList()
+end
+-- Ligne « recherche » ajoutée ou changée : seulement ce qui manque est demandé
+local function lookAgain(l, e)
+  lineFound[e] = nil
+  if S.found then lookLines(l) else lookList() end
 end
 local function removeEntry(l, e)
   for i, o in ipairs(l.items) do if o == e then table.remove(l.items, i) break end end
+  if S.line == e then S.line = nil end
   pick(nil)
+end
+-- Garde la recherche du moment (texte et filtres) dans une liste ; déjà dedans : rien de plus
+local function sameF(a, b)
+  for _, c in ipairs(FCODE) do if (a or {})[c[1]] ~= (b or {})[c[1]] then return false end end
+  return true
+end
+local function keepSearch(l)
+  local f = cleanF(S.f)
+  local e
+  for _, o in ipairs(l.items) do if o.s == S.q and sameF(o.f, f) then e = o end end
+  if not e then l.items[#l.items + 1] = { s = S.q, f = next(f) and f or nil } end
+  say("Recherche ajoutée à « " .. l.name .. " ».", GREEN_RGB); refresh()
+end
+-- Les lignes d'une recherche, une fois filtrée
+local function resultRows(out, rows, f, q)
+  for _, x in ipairs(filtered(rows, f)) do
+    describe(x)
+    local gain, deal = bargain(x)
+    out[#out + 1] = row(x, x.n .. " en vente" .. (gain and " · moins cher que le marchand" or ""), M(x.p),
+      gain and ("+" .. M(gain) .. " au marchand") or deal and string.format("−%.0f %% que d'habitude", deal) or "l'unité", (gain or deal) and GREEN_RGB or nil,
+      function() if q then remember(q) end pick(x) end)
+  end
 end
 local function buyRows()
   local out = {}
   local l = S.list
   if l then
-    local total, miss, known = 0, 0, S.found and not S.searching
-    for _, e in ipairs(l.items) do
-      local x = entryItem(e)
-      local f = known and S.found[x.kt]
-      if f then total = total + f.p * (e.q or 1) elseif known then miss = miss + 1 end
-      out[#out + 1] = row(x, "×" .. (e.q or 1) .. " à acheter" .. (f and (" · " .. f.n .. " en vente") or ""), f and M(f.p) or "—",
-        f and "l'unité" or (known and "pas en vente" or ""), known and not f and DIM_RGB or nil, function() pick(x) end,
-        not l.craft and function() removeEntry(l, e) end or nil, not l.craft and { "Clic droit : retirer de la liste" } or nil)
+    if S.line then
+      -- Une ligne « recherche » ouverte : ce qui est en vente avec ses filtres
+      local e = S.line
+      out[1] = { icon = "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up", own = true, name = l.name, sub = "Revenir à la liste", go = function() S.line, S.off.buy = nil, 0; pick(nil) end }
+      if lineFound[e] then resultRows(out, lineFound[e], e.f or {}) end
+      if #out == 1 then out[2] = { head = lineFound[e] and "Rien en vente avec ces filtres." or "Recherche en cours…" }
+      else S.foot = plural(#out - 1, "objet trouvé", "objets trouvés") end
+      return out
     end
-    if known and #l.items > 0 then S.foot = "Toute la liste : environ " .. M(total) .. (miss > 0 and (" · " .. plural(miss, "introuvable")) or "") end
+    local total, miss, over, objects, known = 0, 0, 0, 0, S.found
+    for _, e in ipairs(l.items) do
+      local remove = not l.craft and function() removeEntry(l, e) end or nil
+      if e.id then
+        local x = entryItem(e)
+        local f = known and S.found[x.kt]
+        local dear = f and e.max and f.p > e.max
+        objects = objects + 1
+        if dear then over = over + 1 elseif f then total = total + f.p * (e.q or 1) elseif known then miss = miss + 1 end
+        out[#out + 1] = row(x, "×" .. (e.q or 1) .. " à acheter" .. (f and (" · " .. f.n .. " en vente") or ""), f and M(f.p) or "—",
+          dear and "trop cher" or e.max and ("max " .. M(e.max)) or f and "l'unité" or (known and "pas en vente" or ""),
+          dear and RED_RGB or f and e.max and GREEN_RGB or known and not f and DIM_RGB or nil, function() pick(x) end,
+          remove, not l.craft and { e.max and ("Ton prix maximum : " .. MT(e.max)) or "Pour fixer un prix maximum : choisis-le, puis « Prix max »", "Clic droit : retirer de la liste" } or nil)
+      else
+        local rows, low = lineFound[e] and filtered(lineFound[e], e.f or {}), nil
+        for _, x in ipairs(rows or {}) do low = math.min(low or x.p, x.p) end
+        local named = (e.s or "") ~= ""
+        local what = sayF(e.f or {}, not named)
+        if what == "" then what = named and "Sans filtre" or "Sans autre filtre" end
+        out[#out + 1] = { icon = "Interface\\Icons\\INV_Misc_Spyglass_03", own = named, name = named and e.s or nameOf(CLASSES, (e.f or {}).class) or "Tous les objets",
+          sub = what, right = low and M(low) or "—", right2 = rows and (#rows > 0 and plural(#rows, "trouvé") or "rien") or "",
+          color = rows and (low and GREEN_RGB or DIM_RGB) or nil, alt = remove,
+          go = function()
+            S.line, S.off.buy = e, 0
+            pick(nil)
+            if not lineFound[e] and not S.searching then lookLines(l) end -- (hôtel des ventes fermé avant la réponse)
+          end,
+          tip = { what, "Clic : voir ce qui est en vente, et changer ses filtres", "Clic droit : retirer de la liste" } }
+      end
+    end
+    if known and objects > 0 then
+      S.foot = "Toute la liste : environ " .. M(total) .. (miss > 0 and (" · " .. plural(miss, "introuvable")) or "") .. (over > 0 and (" · " .. plural(over, "trop cher", "trop chers")) or "")
+    end
     return out, l.craft and "Rien à acheter : ajoute des recettes à ta liste de courses, page Métiers."
       or "Liste vide. Cherche un objet, puis clique sur « Ajouter à une liste »."
   end
   if S.results then
-    for _, x in ipairs(S.results) do
-      describe(x)
-      local sell = ns:VendorSellPrice(x.id)
-      local gain = sell and x.p > 0 and sell > x.p and sell - x.p or nil
-      local deal = not gain and (x.key.itemSuffix or 0) == 0 and ns:AHDeal(x.id, x.p) or nil
-      if not S.f.cheap or gain or deal then
-        out[#out + 1] = row(x, x.n .. " en vente" .. (gain and " · moins cher que le marchand" or ""), M(x.p),
-          gain and ("+" .. M(gain) .. " au marchand") or deal and string.format("−%.0f %% que d'habitude", deal) or "l'unité", (gain or deal) and GREEN_RGB or nil,
-          function() remember(S.q); pick(x) end)
-      end
-    end
-    if #out > 0 then S.foot = plural(#out, "objet trouvé", "objets trouvés") end
-    return out, "Rien en vente sous ce nom."
+    resultRows(out, S.results, S.f, S.q)
+    if #out > 0 then S.foot = plural(#out, "objet trouvé", "objets trouvés") .. " · « Listes » : garder cette recherche" end
+    return out, countF(S.f) > 0 and "Rien en vente avec ces filtres." or "Rien en vente sous ce nom."
   end
   if S.searching then return out, "Recherche en cours…" end
   -- Au départ : tes listes et tes dernières recherches
@@ -379,7 +582,7 @@ local function buyRows()
     out[#out + 1] = { icon = "Interface\\Icons\\INV_Crate_01", name = c.name, sub = plural(#c.items, "composant") .. " pour tes recettes", go = function() openList(c) end }
   end
   for _, x in ipairs(lists()) do
-    out[#out + 1] = { icon = "Interface\\Icons\\INV_Misc_Note_01", own = true, name = x.name, sub = plural(#x.items, "objet"), go = function() openList(x) end }
+    out[#out + 1] = { icon = "Interface\\Icons\\INV_Misc_Note_01", own = true, name = x.name, sub = plural(#x.items, "ligne"), go = function() openList(x) end }
   end
   out[#out + 1] = { icon = "Interface\\Icons\\INV_Misc_Note_02", name = "Nouvelle liste…", sub = "Ce que tu achètes souvent, cherché d'un seul clic", go = function() newList(openList) end }
   if #recent() > 0 then out[#out + 1] = { head = "Dernières recherches" } end
@@ -497,6 +700,14 @@ local function costOf(n)
 end
 -- Liste à toi (pas la liste de courses des métiers), et la ligne choisie dedans
 local function myEntry() return S.view == "buy" and S.list and not S.list.craft and S.sel and S.sel.entry or nil end
+-- Prix maximum que tu t'es fixé : celui de l'objet dans sa liste, sinon celui de la recherche
+local function priceCap()
+  if S.view ~= "buy" then return nil end
+  local e = myEntry()
+  if e then return e.max end
+  local f = S.line and S.line.f or not S.list and S.f
+  return f and f.phi or nil
+end
 askOffers = function()
   local x = S.sel
   if not x or not ns:IsAHOpen() then return end
@@ -604,6 +815,15 @@ end
 ---------------------------------------------------------------------------
 -- Affichage : colonne de gauche
 ---------------------------------------------------------------------------
+-- Ce que règle le bouton « Filtres » : la recherche ("all"), la ligne ouverte d'une liste ("line"), ou le prix maximum de
+-- l'objet choisi dans une liste ("item") ; rien d'autre à filtrer : pas de bouton
+local function filterTarget()
+  if S.view ~= "buy" then return nil end
+  if not S.list then return "all", S end
+  if S.line then return "line", S.line end
+  local e = myEntry()
+  if e then return "item", e end
+end
 local TITLES = { sell = "Dans tes sacs", buy = "", deals = "Trouvées pour toi", mine = "Tes enchères" }
 local function drawList()
   local L, s = panel.left, skin()
@@ -639,16 +859,19 @@ local function drawList()
   -- Ligne du haut de la colonne
   local buy = S.view == "buy"
   L.title:SetText(TITLES[S.view]); L.title:SetTextColor(rgb(s.text))
-  L.search:SetShown(buy); L.more:SetShown(buy); L.menu:SetShown(buy or S.view == "sell")
+  local kind, target = filterTarget()
+  L.search:SetShown(buy); L.more:SetShown(buy); L.menu:SetShown(kind ~= nil or S.view == "sell")
   L.menu:ClearAllPoints()
   if buy then L.menu:SetPoint("RIGHT", L.more, "LEFT", -4, 0) else L.menu:SetPoint("TOPRIGHT", -8, -6) end
   if buy then
     L.search.Put(S.list and (S.list.craft and ns.Tr(S.list.name) or S.list.name) or S.q or "")
-    local f = S.f
-    local n = (f.class and 1 or 0) + (f.qual and 1 or 0) + (f.mine and 1 or 0) + (f.exact and 1 or 0) + (f.cheap and 1 or 0)
-    L.menu:SetLabel((n > 0 and ("Filtres (" .. n .. ")") or "Filtres") .. " ▾"); L.more:Restyle()
+    local n = kind == "line" and countF(target.f or {}) or kind == "all" and countF(S.f) or 0
+    L.menu:SetLabel((kind == "item" and "Prix max" or n > 0 and ("Filtres (" .. n .. ")") or "Filtres") .. " ▾"); L.more:Restyle()
   else L.menu:SetLabel("Trier ▾") end
   L.menu:Restyle()
+  -- Panneau des filtres : fermé dès que ce qu'il règle n'est plus à l'écran
+  local B = panel.filters
+  if B:IsShown() then if B.kind == kind and B.target == target then B:Look() else B:Hide() end end
 end
 local function openMenu(b)
   if S.view == "sell" then
@@ -662,19 +885,9 @@ local function openMenu(b)
     end)
     return
   end
-  local f = S.f
-  local e = { { header = "Afficher" }, { "mine", "Utilisable par moi", on = f.mine }, { "exact", "Nom exact", on = f.exact },
-    { "cheap", "Bonnes affaires seulement", on = f.cheap }, { header = "Qualité" }, { "q:", "Toutes", on = not f.qual } }
-  for _, q in ipairs(QUALITIES) do e[#e + 1] = { "q:" .. q[1], q[2], on = f.qual == q[1] } end
-  e[#e + 1] = { column = true }
-  e[#e + 1] = { header = "Type" }; e[#e + 1] = { "c:", "Tous", on = not f.class }
-  for _, c in ipairs(CLASSES) do e[#e + 1] = { "c:" .. c[1], c[2], on = f.class == c[1] } end
-  openChoiceMenu(b, e, function(k)
-    local what, v = k:match("^(%a):(.*)$")
-    if what == "q" then f.qual = tonumber(v) elseif what == "c" then f.class = tonumber(v) else f[k] = not f[k] or nil end
-    -- (« Bonnes affaires seulement » trie ce qui est déjà là ; les autres filtres relancent la recherche)
-    if k ~= "cheap" and not S.list and (S.results or S.searching or f.class) then pick(nil); search(S.q) else refresh() end
-  end)
+  local B = panel.filters
+  local kind, target = filterTarget()
+  if B:IsShown() or not kind then B:Hide() else B:Open(kind, target) end
 end
 local function openLists(b)
   local e = { { header = "Tes listes" } }
@@ -685,11 +898,29 @@ local function openLists(b)
   e[#e + 1] = { "import", "Importer une liste…" }
   if S.list and not S.list.craft then
     e[#e + 1] = { header = S.list.name }
+    e[#e + 1] = { "line", "Ajouter une recherche…" }
     e[#e + 1] = { "rename", "Renommer…" }; e[#e + 1] = { "copy", "Copier pour un ami…" }; e[#e + 1] = { "delete", "Supprimer…" }
+  end
+  if not S.list and S.results and canSearch(S.q, S.f) then
+    e[#e + 1] = { column = true }
+    e[#e + 1] = { header = "Garder cette recherche dans" }
+    for i, l in ipairs(lists()) do e[#e + 1] = { "keep" .. i, l.name } end
+    e[#e + 1] = { "keepnew", "Nouvelle liste…" }
   end
   openChoiceMenu(b, e, function(k)
     local l = S.list
-    if k == "craft" then openList(c)
+    local keep = type(k) == "string" and k:match("^keep(.+)$")
+    if keep == "new" then newList(keepSearch)
+    elseif keep then keepSearch(lists()[tonumber(keep)])
+    elseif k == "craft" then openList(c)
+    elseif k == "line" then
+      ask("Nom à chercher :", "", function(t)
+        if t == "" or S.list ~= l then return end
+        local o = { s = t }
+        l.items[#l.items + 1] = o
+        S.line, S.off.buy = o, 0
+        pick(nil); lookAgain(l, o)
+      end)
     elseif k == "new" then newList(openList)
     elseif k == "import" then
       ask("Colle ici la liste reçue :", "", function(t)
@@ -704,7 +935,7 @@ local function openLists(b)
         timeout = 0, whileDead = true, hideOnEscape = true,
         OnAccept = function()
           for i, x in ipairs(lists()) do if x == l then table.remove(lists(), i) break end end
-          S.list = nil; pick(nil)
+          S.list, S.line = nil, nil; pick(nil)
         end }
       StaticPopup_Show("WFO_AH_DELETE")
     elseif lists()[k] then openList(lists()[k]) end
@@ -786,6 +1017,8 @@ function FORM.buy(F, x, gold)
   if got > 0 and usual and days >= 3 and (x.key.itemSuffix or 0) == 0 and cost / got > usual * 2 then
     note, color = "Bien plus cher que d'habitude (" .. M(usual) .. ").", RED_RGB
   end
+  local cap = priceCap()
+  if cap and got > 0 and cost / got > cap then note, color = "Au-dessus de ton prix maximum (" .. M(cap) .. ").", RED_RGB end
   if got > 0 and gold < cost then note, color = "Pas assez d'or.", RED_RGB end
   local label, usable = "Acheter", got > 0 and gold >= cost
   if S.phase == "quote" then label = "Prix demandé…"
@@ -1033,6 +1266,7 @@ function EVENTS.ITEM_KEY_ITEM_INFO_RECEIVED(id)
   if S.sel and S.sel.id == id and S.sel.commodity == nil then askOffers() end
   refreshSoon()
 end
+function EVENTS.GET_ITEM_INFO_RECEIVED() if S.needInfo then S.needInfo = false; refreshSoon() end end
 function EVENTS.PLAYER_MONEY() refreshSoon() end
 function EVENTS.AUCTION_HOUSE_CLOSED()
   S.phase, S.multi, S.quote, S.sellT, S.mineT, S.cancelling, S.sel, S.offers, S.loaded, S.searching, S.created = false, nil, nil, nil, nil, nil, nil, nil, false, false, false
@@ -1042,7 +1276,7 @@ showPanel = function(on)
   if not panel then return end
   panel:SetShown(on)
   if tab then tab:SetAlpha(on and 1 or 0.85) end
-  if not on then dropQuote(); ns._CloseChoiceMenu() return end
+  if not on then dropQuote(); ns._CloseChoiceMenu(); panel.filters:Hide() return end
   setView(ns.db.ahView or "sell")
   -- Police de l'addon pas encore lue par le jeu : textes reposés un peu après
   C_Timer.After(0.3, function() refreshFonts() end)
@@ -1076,15 +1310,7 @@ local function buildForm(p)
   end)
   F.all:SetPoint("LEFT", F.qty, "RIGHT", 8, 0)
   F.priceL = label("Prix à l'unité", 48)
-  local at = 104
-  for _, c in ipairs({ { "gold", 70, "UI-GoldIcon" }, { "silver", 44, "UI-SilverIcon" }, { "copper", 44, "UI-CopperIcon" } }) do
-    local e = numberField(F, c[2], changed)
-    if c[1] ~= "gold" then e:SetMaxLetters(2) end
-    e:SetPoint("TOPLEFT", at, -42)
-    local i = F:CreateTexture(nil, "ARTWORK"); i:SetTexture("Interface\\MoneyFrame\\" .. c[3]); i:SetSize(14, 14); i:SetPoint("LEFT", e, "RIGHT", 4, 0)
-    F[c[1]], F[c[1] .. "I"] = e, i
-    at = at + c[2] + 28
-  end
+  for k, w in pairs(moneyFields(F, 70, changed, function(e, x) e:SetPoint("TOPLEFT", x, -42) end)) do F[k] = w end
   F.qty.nextField, F.gold.nextField, F.silver.nextField, F.copper.nextField = F.gold, F.silver, F.copper, F.qty
   F.durL = label("Durée", 80)
   F.dur = {}
@@ -1172,6 +1398,136 @@ local function buildOffers(p)
   R:SetScript("OnMouseWheel", function(_, d) S.offOff = math.max(0, (S.offOff or 0) - d); refresh() end)
   return R
 end
+-- Panneau des filtres, posé sur la liste de gauche : une demande au jeu quand tu valides, pas à chaque réglage
+local function buildFilters(p)
+  local B = card(p, LX, TOP + LIST_Y - 2, LW, 300)
+  B:SetFrameLevel((p.left:GetFrameLevel() or 1) + 20)
+  B:EnableMouse(true); B:EnableMouseWheel(true); B:SetScript("OnMouseWheel", function() end); B:Hide()
+  B.kind, B.target, B.f = false, false, {}
+  B.title = text(B, "GameFontHighlight", 13, "bold"); B.title:SetPoint("TOPLEFT", 12, -12); B.title:SetWidth(LW - 24); B.title:SetWordWrap(false)
+  B.labels, B.fields, B.money = {}, {}, {}
+  -- Chaque réglage : { clé, éléments = { { cadre, x, décalage }, … } } ; x nil : déjà accroché à un autre élément
+  local lines = {}
+  local function line(key, label)
+    local l = { key = key, w = {} }
+    lines[#lines + 1] = l
+    if label then
+      local t = text(B, "GameFontHighlight", 12); t:SetText(label)
+      B.labels[#B.labels + 1] = t
+      l.w[1] = { t, 12, 5 }
+    end
+    return function(w, x) l.w[#l.w + 1] = { w, x, 0 } return w end
+  end
+  local function choice(key, label, list, none)
+    local b
+    b = makeButton(B, none, 224, 24, function(self)
+      local e = { { "none", none, on = not B.f[key] } }
+      for _, c in ipairs(list) do e[#e + 1] = { c[1], c[2], on = B.f[key] == c[1] } end
+      openChoiceMenu(self, e, function(k) B.f[key] = k ~= "none" and k or nil; B:Look() end)
+    end)
+    line(key, label)(b, 104)
+    return b
+  end
+  B.class = choice("class", "Type", CLASSES, "Tous")
+  B.qual = choice("qual", "Qualité", QUALITIES, "Toutes")
+  local order = {}
+  local function field(e, key)
+    e:SetScript("OnEnterPressed", function(self) self:ClearFocus(); B:Apply() end)
+    order[#order + 1] = e
+    if key then B.fields[key] = e end
+    return e
+  end
+  local function nothing() end
+  for _, r in ipairs({ { "lo", "hi", "Niveau requis", 2 }, { "ilo", "ihi", "Niveau d'objet", 3 } }) do
+    local put = line(r[1], r[3])
+    local a, b = field(numberField(B, 56, nothing), r[1]), field(numberField(B, 56, nothing), r[2])
+    a:SetMaxLetters(r[4]); b:SetMaxLetters(r[4])
+    local dash = text(B, "GameFontHighlight", 12); dash:SetText("–"); dash:SetPoint("LEFT", a, "RIGHT", 8, 0)
+    B.labels[#B.labels + 1] = dash
+    put(a, 104); put(dash); put(b, 184)
+  end
+  for _, r in ipairs({ { "plo", "Prix minimum" }, { "phi", "Prix maximum" } }) do
+    local put = line(r[1], r[2])
+    local m = moneyFields(B, 62, nothing, put)
+    for _, k in ipairs({ "gold", "silver", "copper" }) do field(m[k]); put(m[k .. "I"]) end
+    B.money[r[1]] = m
+  end
+  B.flags = {}
+  local put, x = line("flags"), 12
+  for _, c in ipairs({ { "mine", "Utilisable par moi", 122 }, { "exact", "Nom exact", 78 }, { "cheap", "Bonnes affaires", 108 } }) do
+    local b = makeButton(B, c[2], c[3], 24, function() B.f[c[1]] = not B.f[c[1]] or nil; B:Look() end, "seg")
+    B.flags[c[1]] = put(b, x); x = x + c[3] + 4
+  end
+  B.main = makeButton(B, "Chercher", 200, 28, function() B:Apply() end, "primary"); B.main:SetPoint("BOTTOMRIGHT", -12, 10)
+  B.clear = makeButton(B, "Effacer", 104, 28, function() B.f = {}; B:Fill(); B:Apply() end); B.clear:SetPoint("BOTTOMLEFT", 12, 10)
+  function B:Fill()
+    for k, e in pairs(self.fields) do e:SetText(self.f[k] and tostring(self.f[k]) or "") end
+    for k, m in pairs(self.money) do
+      local v = self.f[k]
+      m.gold:SetText(v and v >= 10000 and string.format("%d", math.floor(v / 10000)) or "")
+      m.silver:SetText(v and v % 10000 >= 100 and tostring(math.floor(v % 10000 / 100)) or "")
+      m.copper:SetText(v and v % 100 > 0 and tostring(v % 100) or "")
+    end
+  end
+  function B:Open(kind, target)
+    self.kind, self.target = kind, target
+    self.f = cleanF(kind == "item" and { phi = target.max } or target.f)
+    self:Fill()
+    local y = 38
+    for _, l in ipairs(lines) do
+      local on = kind ~= "item" or l.key == "phi"
+      for _, w in ipairs(l.w) do
+        w[1]:SetShown(on)
+        if on and w[2] then w[1]:ClearAllPoints(); w[1]:SetPoint("TOPLEFT", w[2], -(y + w[3])) end
+      end
+      if on then y = y + 31 end
+    end
+    local first, prev
+    for _, e in ipairs(order) do
+      if e:IsShown() then
+        if prev then prev.nextField = e else first = e end
+        prev = e
+      end
+    end
+    prev.nextField = first
+    self:SetHeight(y + 48)
+    self.title:SetText(kind == "item" and "Prix maximum pour cet objet" or kind == "line" and "Filtres de cette ligne" or "Filtres de la recherche")
+    self.main:SetLabel(kind == "item" and "Garder ce prix" or "Chercher")
+    self:Show(); self:Look()
+  end
+  function B:Look()
+    local s = skin()
+    self.box:SetColors(tones().deep, accent())
+    self.title:SetTextColor(rgb(s.text))
+    for _, t in ipairs(self.labels) do t:SetTextColor(rgb(s.muted)) end
+    for _, e in ipairs(order) do e:Look() end
+    self.class:SetLabel((nameOf(CLASSES, self.f.class) or "Tous") .. " ▾"); self.class:Restyle()
+    self.qual:SetLabel((nameOf(QUALITIES, self.f.qual) or "Toutes") .. " ▾"); self.qual:Restyle()
+    for k, b in pairs(self.flags) do b:SetActive(self.f[k]) end
+    self.main:Restyle(); self.clear:Restyle()
+  end
+  function B:Apply()
+    local f, kind, t = self.f, self.kind, self.target
+    for _, e in ipairs(order) do e:ClearFocus() end
+    for k, e in pairs(self.fields) do f[k] = e:Num() end
+    for k, m in pairs(self.money) do f[k] = m.gold:Num() * 10000 + m.silver:Num() * 100 + m.copper:Num() end
+    f = cleanF(f)
+    if kind == "line" and not canSearch(t.s or "", f) then say("Choisis un type ou un niveau requis : cette ligne n'a pas de nom.", RED_RGB); refresh() return end
+    self:Hide(); ns._CloseChoiceMenu(); say(nil)
+    if kind == "item" then t.max = f.phi; refresh()
+    elseif kind == "line" then
+      t.f = next(f) and f or nil
+      S.off.buy = 0
+      pick(nil); lookAgain(S.list, t)
+    else
+      S.f = f
+      local q = strtrim(panel.left.search:GetText() or "")
+      pick(nil); search(q)
+      if countF(f) > 0 and not canSearch(q, f) then say("Filtres gardés. Écris un nom, ou choisis un type ou un niveau requis.", GOLD_RGB); refresh() end
+    end
+  end
+  return B
+end
 local function build(parent)
   local p = CreateFrame("Frame", "WFOAuctionPanel", parent)
   p:SetSize(PW, PH); p:SetPoint("TOPLEFT", parent, "TOPLEFT", -8, 9)
@@ -1209,7 +1565,7 @@ local function build(parent)
     q = strtrim(q)
     typed = typed + 1
     local mine = typed
-    if q == "" then S.token, S.q, S.list, S.results, S.searching = nil, "", nil, nil, false; pick(nil) return end
+    if q == "" then S.token, S.q, S.list, S.line, S.results, S.searching = nil, "", nil, nil, nil, false; pick(nil) return end
     -- (une demande au jeu quand la frappe s'arrête, pas à chaque lettre)
     if #q >= 3 then C_Timer.After(0.35, function() if typed == mine and q ~= S.q and S.view == "buy" then S.sel = nil; search(q) end end) end
   end)
@@ -1256,7 +1612,7 @@ local function build(parent)
   end)
   c:SetScript("OnLeave", function() GameTooltip:Hide() end)
   p.chart = c
-  p.form, p.offers = buildForm(R), buildOffers(R)
+  p.form, p.offers, p.filters = buildForm(R), buildOffers(R), buildFilters(p)
   return p
 end
 -- Réponses du jeu, et garde-fou : une réponse perdue ne bloque pas la page ; un prix confirmé a une durée
@@ -1265,7 +1621,7 @@ local function listen()
   for _, e in ipairs({ "AUCTION_HOUSE_AUCTION_CREATED", "BAG_UPDATE_DELAYED", "AUCTION_MULTISELL_START", "AUCTION_MULTISELL_UPDATE", "AUCTION_MULTISELL_FAILURE",
     "AUCTION_HOUSE_POST_WARNING", "AUCTION_HOUSE_POST_ERROR", "AUCTION_HOUSE_SHOW_ERROR", "COMMODITY_PRICE_UPDATED", "COMMODITY_PRICE_UNAVAILABLE",
     "COMMODITY_PURCHASE_SUCCEEDED", "COMMODITY_PURCHASE_FAILED", "AUCTION_HOUSE_PURCHASE_COMPLETED", "OWNED_AUCTIONS_UPDATED", "AUCTION_CANCELED",
-    "ITEM_KEY_ITEM_INFO_RECEIVED", "PLAYER_MONEY", "AUCTION_HOUSE_CLOSED" }) do f:RegisterEvent(e) end
+    "ITEM_KEY_ITEM_INFO_RECEIVED", "GET_ITEM_INFO_RECEIVED", "PLAYER_MONEY", "AUCTION_HOUSE_CLOSED" }) do f:RegisterEvent(e) end
   f:SetScript("OnEvent", function(_, e, ...)
     if EVENTS[e] and (e == "AUCTION_HOUSE_CLOSED" or panel:IsShown()) then EVENTS[e](...) end
   end)
