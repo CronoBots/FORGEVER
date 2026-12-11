@@ -78,10 +78,11 @@ local function contentZone()
 end
 
 -- PNJ d'une unité (cible, survol) : sert à reconnaître l'aile et les boss
+local SAME = { [10813] = 10812 } -- boss qui change de forme en plein combat : Balnazzar, d'abord grand croisé Dathrohan
 local function npcIn(guid) -- numéro de PNJ dans l'identifiant d'une créature
   if not ns.isStr(guid) then return nil end
   local kind, _, _, _, _, id = strsplit("-", guid)
-  if kind == "Creature" or kind == "Vehicle" then return tonumber(id) end
+  if kind == "Creature" or kind == "Vehicle" then id = tonumber(id); return SAME[id] or id end
   return nil
 end
 local function npcOf(unit)

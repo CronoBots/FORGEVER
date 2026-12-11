@@ -139,6 +139,7 @@ FireEvent("ENCOUNTER_END", 478, "Balnazzar", 1, 5, 0); check("combat perdu : rie
 FireEvent("ENCOUNTER_END", 478, "Balnazzar", 1, 5, 1); check("combat gagné au nom d'un autre personnage : boss coché", st.killed[10812])
 local function body(npc) return "Creature-0-1-329-1-" .. npc .. "-0000" end
 FireEvent("UNIT_DIED", body(11143)); check("mort annoncée par le jeu", st.killed[11143])
+st.killed[10812] = nil; FireEvent("UNIT_DIED", body(10813)); check("Balnazzar, seconde forme de Dathrohan : boss coché", st.killed[10812])
 FireEvent("UNIT_DIED", body(99999)); check("monstre ordinaire, boss d'un autre donjon : rien", not st.killed[99999] and (FireEvent("UNIT_DIED", body(639)) or true) and not st.killed[639])
 SECRET = body(10393); FireEvent("UNIT_DIED", SECRET); SECRET = nil
 check("valeur cachée par le jeu : ignorée", not st.killed[10393])
