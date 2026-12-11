@@ -1917,7 +1917,7 @@ function ns.SetScenePet(ms, unit, displayID, sceneID)
   elseif ns.isNum(displayID) then ok, res = pcall(actor.SetModelByCreatureDisplayID, actor, displayID)
   else return nil end
   if not ok or res == false then return nil end
-  return actor
+  return ns.Fade3D(actor, ms)
 end
 -- Personnage de la scène : unit dessinée telle qu'elle est (raceID : ton personnage dans cette race), au cadrage de
 -- la cabine d'essayage pour sa race et son sexe ; onLoaded(actor) quand le jeu a fini de le charger. bare : silhouette
@@ -1933,7 +1933,7 @@ function ns.SetSceneActor(ms, unit, file, sex, raceID, onLoaded, bare)
   end
   local okM, res = pcall(actor.SetModelByUnit, actor, unit, false, not bare, false, true, false, raceID)
   if not okM or res == false then return nil end
-  return actor
+  return ns.Fade3D(actor, ms)
 end
 
 -- Personnage sans joueur derrière : un modèle du jeu de cette race et de ce sexe, sans équipement (ns.STUDIO_BARE,
@@ -1950,7 +1950,7 @@ function ns.SetSceneFigure(ms, file, sex, raceID, onLoaded)
   end
   local okM, res = pcall(actor.SetModelByCreatureDisplayID, actor, id, false)
   if not okM or res == false then return nil end
-  return actor
+  return ns.Fade3D(actor, ms)
 end
 
 -- Cadre sur toute la largeur à gauche du panneau de détail (mêmes marges que le reste de la page) : les pièces à
@@ -1983,6 +1983,7 @@ local function buildArmory(f)
   local top = CreateFrame("Frame", nil, box); top:SetAllPoints(); top:SetFrameLevel(a.bg:GetFrameLevel() + 4)
   a.header = text(top, "GameFontNormal", 13, "medium"); a.header:SetPoint("TOP", 0, -10); a.header:SetJustifyH("CENTER")
   local m = CreateFrame("DressUpModel", nil, box)
+  ns.Fade3D(m)
   -- Personnage au centre du cadre, dans une zone de largeur fixe : il y tient en entier, tête et pieds compris
   m:SetPoint("TOP", box, "TOP", 0, -40); m:SetPoint("BOTTOM", box, "BOTTOM", 0, 60); m:SetWidth(ARMORY_MODEL_W)
   m:SetFrameLevel(a.bg:GetFrameLevel() + 4)
@@ -2559,6 +2560,27 @@ end
 -- 10/12/2026). Pleine en vol de taxi (UnitOnTaxi) et sur un zeppelin ou un bateau (IsPlayerMoving ne compte que tes
 -- propres pas), pour s'en servir pendant le voyage.
 local MOVE_ALPHA, FADE_SPEED = 0.35, 4 -- opacité en déplacement ; passage en un quart de seconde
+-- Personnages en 3D : la transparence de la fenêtre ne leur parvient pas (capture du 11/12/2026 : fenêtre pâle,
+-- personnages pleins). Chacun reçoit la sienne : ModelSceneActor:SetAlpha et Model:SetModelAlpha (API de Forever,
+-- FrameAPIModelSceneFrameActorBaseDocumentation.lua et SimpleModelAPIDocumentation.lua).
+local models3D = setmetatable({}, { __mode = "k" })
+local function alpha3D(obj, a)
+  if obj.SetModelAlpha then pcall(obj.SetModelAlpha, obj, a) elseif obj.SetAlpha then pcall(obj.SetAlpha, obj, a) end
+end
+-- obj : un personnage de scène (frame : sa scène) ou un cadre de modèle, suivi seulement s'il est dans la fenêtre ; renvoie obj
+function ns.Fade3D(obj, frame)
+  local top = _G.WFOHubFrame
+  if type(obj) ~= "table" or not top then return obj end
+  local p = frame or obj
+  for _ = 1, 40 do
+    if type(p) ~= "table" then break end
+    if p == top then models3D[obj] = true; alpha3D(obj, top.moveA or 1); return obj end
+    local ok, up = pcall(p.GetParent, p)
+    p = ok and up or nil
+  end
+  return obj
+end
+local function fade3D(a) for obj in pairs(models3D) do alpha3D(obj, a) end end
 local function moving() return IsPlayerMoving and IsPlayerMoving() and not (UnitOnTaxi and UnitOnTaxi("player")) or false end
 local function moveAlpha(f)
   if ns.opts and ns.opts.fadeMoving == false then return 1 end
@@ -2573,7 +2595,7 @@ local function setupMoveFade(f)
     local d = (tonumber(elapsed) or 0) * FADE_SPEED
     if cur < want then cur = math.min(want, cur + d) elseif cur > want then cur = math.max(want, cur - d) end
     if cur ~= f.moveA then
-      f.moveA = cur; f:SetAlpha(cur)
+      f.moveA = cur; f:SetAlpha(cur); fade3D(cur)
       f.decor.k = math.max(0, (cur - MOVE_ALPHA) / (1 - MOVE_ALPHA))
       if hub then ns._PaintDecor() end
     end
@@ -2582,7 +2604,7 @@ local function setupMoveFade(f)
   m:SetScript("OnEvent", function(self) self:SetScript("OnUpdate", step) end)
   m:RegisterEvent("PLAYER_STARTED_MOVING"); m:RegisterEvent("PLAYER_STOPPED_MOVING")
   f:HookScript("OnShow", function() m:SetScript("OnUpdate", step) end)
-  f:HookScript("OnHide", function() f.moveA = 1; if f.decor then f.decor.k = 1 end; f:SetAlpha(1); m:SetScript("OnUpdate", nil) end)
+  f:HookScript("OnHide", function() f.moveA = 1; if f.decor then f.decor.k = 1 end; f:SetAlpha(1); fade3D(1); m:SetScript("OnUpdate", nil) end)
   f.moveA, f.moveFader = 1, m
 end
 

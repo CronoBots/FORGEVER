@@ -646,8 +646,8 @@ local SHOW_N, PET_W, FACE_W, LONG_W = 40, 0.6, 0.75, 0.35
 local HANDS = { [16] = "MAINHANDSLOT", [17] = "SECONDARYHANDSLOT" }
 local showN = 0 -- connectés avec l'addon (sous-titre de l'onglet)
 -- Comment montrer ce membre : "me", "unit" (son vrai personnage), "approx" (ta silhouette dans sa race), "borrow"
--- (un joueur proche de sa race et de son sexe), "figure" (un modèle du jeu) ou "portrait" ; puis l'unité dessinée et la
--- race imposée
+-- (un joueur proche de sa race et de son sexe), "figure" (un modèle du jeu), "other" (autre sexe que toi : ta silhouette
+-- dans sa race) ou "portrait" ; puis l'unité dessinée et la race imposée
 -- Modèle du jeu : accepte-t-il ses vêtements ? « nil » : pas encore vu ; la réponse du jeu est vérifiée la première fois
 -- (proveFigure), le portrait reste affiché en attendant. Gardée pour l'analyse dans WFO_DB.figure3D.
 local figureOK
@@ -663,11 +663,14 @@ local function showMode(name, rec)
   if (rec.sex or mySex) == mySex then return "approx", "player", raceID ~= myRace and raceID or nil end
   local look = ns.LookAlike and ns.LookAlike(raceID, rec.sex)
   if look then return "borrow", look end
-  -- (déjà vérifié avec cette version du jeu, une autre fois)
+  -- (déjà vérifié avec cette version du jeu, une autre fois : réussi ou non)
   local seen = figureOK == nil and ns.db.figure3D
-  if seen and seen.ok and seen.build == (GetBuildInfo and select(2, GetBuildInfo()) or nil) then figureOK = true end
+  if seen and seen.build == (GetBuildInfo and select(2, GetBuildInfo()) or nil) then figureOK = seen.ok and true or false end
   if figureOK ~= false and ns.STUDIO_BARE and ns.STUDIO_BARE[raceID] then return "figure", nil, raceID end
-  return "portrait"
+  -- Le jeu n'habille pas ses modèles (essai du 11/12/2026, version 71346 : aucune pièce sur 12) : sa race et sa tenue sur
+  -- ta silhouette, comme l'essayage d'une autre race de la page Transmo (demandé le 11/12/2026) ; le sexe, aucune
+  -- fonction du jeu ne le change
+  return "other", "player", raceID ~= myRace and raceID or nil
 end
 -- (une seule fois par membre et par affichage : la liste des joueurs proches est longue à parcourir)
 local modes = {}
@@ -765,7 +768,7 @@ local function dressCell(c, name, rec, mode, unit, raceID)
   if c.dressKey == key and c.actor then return true end
   local file, sex
   if mode == "figure" then file, sex = rec.race, rec.sex
-  elseif mode == "me" or mode == "approx" then
+  elseif mode == "me" or mode == "approx" or mode == "other" then
     file, sex = rec.race or (UnitRace and select(2, UnitRace("player"))), UnitSex and UnitSex("player") or 2
   else
     file, sex = select(2, UnitRace(unit)), UnitSex(unit)
@@ -808,6 +811,8 @@ local SHOW_TIP = {
   borrowT = "Aperçu : sa race, son sexe et sa tenue (transmogrifications comprises), sur un personnage proche. Son vrai visage s'affiche quand ce personnage est près de toi.",
   figure = "Aperçu : sa race, son sexe et son équipement, sur un modèle du jeu. Son vrai visage s'affiche quand ce personnage est près de toi.",
   figureT = "Aperçu : sa race, son sexe et sa tenue (transmogrifications comprises), sur un modèle du jeu. Son vrai visage s'affiche quand ce personnage est près de toi.",
+  other = "Aperçu : sa race et son équipement, sur ta silhouette (le jeu ne sait pas changer le sexe d'un aperçu). Son vrai personnage s'affiche quand il est près de toi.",
+  otherT = "Aperçu : sa race et sa tenue (transmogrifications comprises), sur ta silhouette (le jeu ne sait pas changer le sexe d'un aperçu). Son vrai personnage s'affiche quand il est près de toi.",
   portrait = "En 3D quand ce personnage est près de toi, ou quand un autre de sa race et de son sexe l'est (le jeu ne sait pas changer le sexe d'un aperçu).",
 }
 -- Texte trop long pour sa colonne : police plus petite (jusqu'à 2 points de moins), puis coupé avec « … »

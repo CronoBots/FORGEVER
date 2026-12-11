@@ -94,6 +94,15 @@ ns.GameText = fs -- (fenêtre du donjon : la même allure)
 local function raw(t, s) if ns.SetShownText then ns.SetShownText(t, s) else t:SetText(s) end end
 local function skin() return ns.Theme and ns.Theme.skin() or { bg = { 0, 0, 0 }, border = { 0.3, 0.3, 0.3 }, text = { 1, 1, 1 }, muted = { 0.6, 0.6, 0.6 } } end
 local function accent() return ns.Theme and ns.Theme.accent() or { 1, 0.82, 0 } end
+-- Lâchée à moins de SNAP points du milieu de l'écran : centrée tout juste (« c'est centré ? », 11/12/2026 : le cadre
+-- des zeppelins, lâché 30 points à gauche, le paraissait sans l'être)
+local SNAP = 40
+local function centered(f)
+  local cx, ux = f:GetCenter(), UIParent:GetCenter()
+  local top, utop = f:GetTop(), UIParent:GetTop()
+  if not (ns.isNum(cx) and ns.isNum(ux) and ns.isNum(top) and ns.isNum(utop)) or math.abs(cx - ux) >= SNAP then return nil end
+  return top - utop
+end
 -- at : place de départ { point, x, y } ; sinon en haut de l'écran, y plus bas
 local function window(name, w, h, y, onClose, at)
   local function places() ns.db.confortPos = ns.db.confortPos or {}; return ns.db.confortPos end
@@ -104,6 +113,11 @@ local function window(name, w, h, y, onClose, at)
   f:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     local p, _, rp, x, dy = self:GetPoint()
+    local top = centered(self)
+    if top then
+      p, rp, x, dy = "TOP", "TOP", 0, top
+      self:ClearAllPoints(); self:SetPoint("TOP", UIParent, "TOP", 0, top)
+    end
     places()[name] = { p, rp, x, dy }
   end)
   f.title = fs(f, "bold", 14); f.title:SetPoint("TOPLEFT", 10, -9); f.title:SetPoint("TOPRIGHT", -64, -9)
@@ -119,6 +133,8 @@ local function window(name, w, h, y, onClose, at)
     self.title:SetTextColor(a[1], a[2], a[3]); self.right:SetTextColor(s.text[1], s.text[2], s.text[3])
   end
   local p = places()[name]
+  -- (place gardée avant le recentrage : un peu à côté du milieu, remise au milieu)
+  if type(p) == "table" and p[1] == "TOP" and (p[2] or "TOP") == "TOP" and ns.isNum(p[3]) and p[3] ~= 0 and math.abs(p[3]) < SNAP then p[3] = 0 end
   if type(p) == "table" and p[1] then f:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) elseif at then f:SetPoint(at[1], UIParent, at[1], at[2], at[3]) else f:SetPoint("TOP", UIParent, "TOP", 0, y) end
   f:Hide()
   return f

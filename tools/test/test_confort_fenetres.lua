@@ -299,7 +299,15 @@ local _, r0 = edge(P); check("ronde : les boutons sur un cercle", math.abs(r0 - 
 lib.refreshed = 0
 ns:SetConfort("mmSquare", true)
 check("carrée : masque changé, anneau effacé, lune dans le coin", Minimap._mask:find("ChatFrameBackground") and MinimapCompassTexture:GetAlpha() == 0 and select(3, MinimapCluster.DielFrame:GetPoint(1)) == "TOPRIGHT")
-local m1, r1 = edge(P); check("boutons FORGEVER au bord du carré", math.abs(m1 - 109) < 0.5 and r1 > 109.5, m1)
+local m1, r1 = edge(P); check("boutons FORGEVER au bord du carré, 5 points dehors comme ceux des autres addons (LibDBIcon)", math.abs(m1 - 104) < 0.5 and r1 > 104.5, m1)
+-- (capture du 11/12/2026 : à gauche, les nôtres 5 points plus loin que ceux des autres addons)
+local angle0 = ns.db.minimap.angle
+ns.db.minimap.angle = 180; ns.PlaceMinimapButton(P)
+local _, _, _, px, py = P:GetPoint(1)
+check("à gauche : sur la ligne des autres boutons (x = -104)", math.abs(px + 104) < 0.01 and math.abs(py) < 0.01, px)
+ns.db.minimap.angle = 225; ns.PlaceMinimapButton(P); _, _, _, px, py = P:GetPoint(1)
+check("dans un coin : un peu rentré, comme les autres addons", math.abs(px - py) < 0.01 and px > -104 and px < -96, px)
+ns.db.minimap.angle = angle0; ns.PlaceMinimapButton(P)
 check("les boutons des autres addons suivent", GetMinimapShape() == "SQUARE" and lib.refreshed > 0)
 MinimapCluster:UpdateMinimapConfig(); check("le jeu remet le rond : carrée juste après", Minimap._mask ~= "rond")
 MinimapCluster:SetEditModeScale(1.5); check("taille changée en Mode Édition : la lune revient au coin", select(3, MinimapCluster.DielFrame:GetPoint(1)) == "TOPRIGHT")

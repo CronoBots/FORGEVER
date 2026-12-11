@@ -143,5 +143,28 @@ check("tenue vérifiée sur le modèle : montrée en 3D, dite approximative", ns
 ns._FigureOK(nil); ns.db.figure3D = nil; accepts = false
 for _, c in ipairs(sc.cells) do c.dressKey = false end
 glaras = reopen(); RunTimers()
-check("le jeu n'habille pas ce modèle : le portrait reste", ns.db.figure3D and ns.db.figure3D.ok == false and glaras.mode == "portrait" and glaras.icon._shown and not glaras.ms._shown)
+-- Le jeu n'habille pas ce modèle (ton essai du 11/12/2026) : sa race et sa tenue sur ta silhouette, comme l'essai d'une
+-- autre race de la page Transmo (demandé le 11/12/2026) ; le sexe ne se change pas
+local function otherOK(c)
+  return c and c.mode == "other" and not c.icon._shown and c.ms._shown and model(c)[1] == "player" and model(c)[7] == 5
+    and c.actor.file == "Scourge" and c.actor.sex == 2 and c.flag:GetText() == "Approximatif"
+    and table.concat(c.actor.log, ","):find("item:1001,item:1002,item:1005", 1, true) ~= nil
+end
+check("le jeu n'habille pas ce modèle : sa race et sa tenue sur ta silhouette", ns.db.figure3D and ns.db.figure3D.ok == false and otherOK(glaras))
+local lines, addLine = {}, GameTooltip.AddLine
+GameTooltip.AddLine = function(self, t, ...) lines[#lines + 1] = t; return addLine(self, t, ...) end
+glaras:GetScript("OnEnter")(glaras)
+GameTooltip.AddLine = addLine
+check("infobulle : le jeu ne change pas le sexe d'un aperçu", table.concat(lines, " "):find("ne sait pas changer le sexe", 1, true) ~= nil, table.concat(lines, " | "))
+-- Essai déjà fait avec cette version du jeu : plus de modèle du jeu, directement ta silhouette
+ns._FigureOK(nil)
+for _, c in ipairs(sc.cells) do c.dressKey = false end
+local made = 0
+local real2 = MockFrame.GetPlayerActor
+MockFrame.GetPlayerActor = function(...) made = made + 1; return real2(...) end
+glaras = reopen()
+MockFrame.GetPlayerActor = real2
+check("essai déjà fait avec cette version : ta silhouette tout de suite, sans portrait", otherOK(glaras) and glaras.actor.display == nil)
+-- Classement JcJ : même chose sur le podium
+check("podium JcJ : même façon de montrer", ns._GuildFigure.mode("Glaras-Hurlesang", { race = "Scourge", sex = 3, gear = "1001.0" }) == "other")
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("VITRINE 3D OK") end

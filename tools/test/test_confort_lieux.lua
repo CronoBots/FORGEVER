@@ -354,7 +354,9 @@ TIP = {}; ns:SetConfort("flightTimes", false); FireEvent("TAXIMAP_OPENED"); Taxi
 check("option coupée : ni durée, ni vol suivi", #TIP == 0 and T.trip() == nil)
 ns:SetConfort("flightTimes", true)
 
--- Quai
+-- Quai (place gardée un peu à gauche du milieu, comme dans la sauvegarde du 11/12/2026)
+ns.db.confortPos = ns.db.confortPos or {}
+ns.db.confortPos.quai = { "TOP", "TOP", -29.98, -38.08 }
 HERE, PX, PY = 1413, 0.5, 0.5
 FireEvent("ZONE_CHANGED_NEW_AREA"); RunTimers()
 check("loin du quai : pas de fenêtre", not (T.windows().quai and T.windows().quai:IsShown()) and T.windows().tick ~= nil)
@@ -362,6 +364,20 @@ PX, PY = 0.637, 0.382; T.nearStep()
 local q = T.windows().quai
 check("au quai : le bateau et son horaire", q and q:IsShown() and q.rows[1].name._text == "Vers Baie-du-Butin" and q.rows[1].time._text:find("^%d:%d%d$"), q and q.rows[1].name._text)
 check("… « Départ dans » ou « Arrivée dans », et la durée du trajet", (q.rows[1].state._text == "Départ dans" or q.rows[1].state._text == "Arrivée dans") and q.rows[1].sub._text:find("trajet 1:47$") ~= nil, q.rows[1].state._text .. " / " .. q.rows[1].sub._text)
+check("place gardée à 30 points du milieu : remise au milieu", ns.db.confortPos.quai[3] == 0 and ns.db.confortPos.quai[4] == -38.08)
+-- Lâchée près du milieu : centrée tout juste ; loin du milieu : là où tu la lâches
+rawset(UIParent, "GetCenter", function() return 960, 540 end); rawset(UIParent, "GetTop", function() return 1080 end)
+rawset(q, "GetCenter", function() return 985, 1000 end); rawset(q, "GetTop", function() return 1030 end)
+rawset(q, "GetPoint", function() return "TOPLEFT", UIParent, "TOPLEFT", 853, -50 end)
+q._scripts.OnDragStop(q)
+local pos = ns.db.confortPos.quai
+check("lâchée à 25 points du milieu : centrée", pos[1] == "TOP" and pos[2] == "TOP" and pos[3] == 0 and pos[4] == -50, table.concat({ tostring(pos[1]), tostring(pos[3]), tostring(pos[4]) }, " "))
+rawset(q, "GetCenter", function() return 1300, 1000 end)
+rawset(q, "GetPoint", function() return "TOPLEFT", UIParent, "TOPLEFT", 1170, -50 end)
+q._scripts.OnDragStop(q)
+pos = ns.db.confortPos.quai
+check("lâchée loin du milieu : gardée là", pos[1] == "TOPLEFT" and pos[3] == 1170)
+rawset(UIParent, "GetCenter", nil); rawset(UIParent, "GetTop", nil)
 q.close._scripts.OnClick(q.close); T.nearStep()
 check("fermée à la main : elle ne revient pas tant que tu es là", not q:IsShown())
 PX = 0.5; T.nearStep(); PX = 0.637; T.nearStep()

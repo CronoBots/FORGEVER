@@ -310,12 +310,16 @@ local SQ = { on = false }
 local MASK = "Interface\\ChatFrame\\ChatFrameBackground"
 local ROUND = 186178 -- masque rond, par son numéro : par son chemin, la minicarte restait vide sur Forever
 
--- Place d'un bouton posé à (x, y) sur un cercle de rayon r : la même direction, au bord du carré (Minimap.lua)
+-- Place d'un bouton posé à (x, y) sur un cercle de rayon r : la même direction, au bord du carré (Minimap.lua). Même règle
+-- que la bibliothèque commune des boutons (LibDBIcon-1.0, updatePosition : son rayon, 5 points hors du bord, et les coins
+-- un peu rentrés) : tous les boutons d'un même côté sur une même ligne (capture du 11/12/2026 : les nôtres 5 points plus loin)
 function ns.MinimapEdge(x, y, r)
-  if not SQ.on then return x, y end
-  local m = math.max(math.abs(x), math.abs(y))
-  if m == 0 then return x, y end
-  return x / m * r, y / m * r
+  if not SQ.on or not (ns.isNum(r) and r > 0) then return x, y end
+  local lib = iconLib()
+  local pad = lib and ns.isNum(lib.radius) and lib.radius or 5
+  local w, h = Minimap:GetWidth() / 2 + pad, Minimap:GetHeight() / 2 + pad
+  local dw, dh = math.sqrt(2 * w * w) - 10, math.sqrt(2 * h * h) - 10
+  return math.max(-w, math.min(x / r * dw, w)), math.max(-h, math.min(y / r * dh, h))
 end
 -- Convention entre addons : cette fonction (absente du jeu) dit la forme de la minicarte, leurs boutons s'y adaptent
 local function shape() return "SQUARE" end

@@ -57,7 +57,10 @@ function Frame:GetID() return self._id or 0 end
 function Frame:SetAtlas() return true end
 EVENT_FRAMES = {}
 _G.MockFrame = Frame
-function CreateFrame(_, name) return Frame.new(name) end
+-- (parent gardé, comme en jeu : GetParent le rend, SetParent le change)
+function CreateFrame(_, name, parent) local f = Frame.new(name); if type(parent) == "table" then rawset(f, "_parent", parent) end; return f end
+function Frame:GetParent() return rawget(self, "_parent") end
+function Frame:SetParent(p) rawset(self, "_parent", type(p) == "table" and p or nil) end
 UIParent = Frame.new()
 GameTooltip = Frame.new()
 -- Comme en jeu : les cadres reçoivent l'événement dans l'ordre où ils se sont inscrits. La liste est relevée avant

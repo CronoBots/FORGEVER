@@ -208,7 +208,8 @@ local function spread(c, from, wanted, extra)
         settled[k] = true
         count = count + 1
         if wanted and wanted[k] then left = left - 1; if left == 0 and not stop then stop = d + (extra or 0) end end
-        if count % 128 == 0 then breathe() end
+        -- (toutes les 16 cases : chacune lit ses 8 voisines, 128 à la suite prenaient jusqu'à 22 ms)
+        if count % 16 == 0 then breathe() end
         local v = cells[k]; if v == nil then v = node(l, k) end
         local near = v and NEAR[v % 256] or NEAR[0]
         for j = 1, #near, 2 do
