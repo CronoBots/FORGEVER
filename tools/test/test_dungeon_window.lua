@@ -35,8 +35,10 @@ check("boss et objets listés", #l >= 3)
 check("une partie « Pour toi », au nom de la spé", l[1]:find("^Pour toi") and l[1]:find(ns.SpecOnly(ns:GetProfile().name), 1, true))
 check("noms des objets sans crochets", not table.concat(l, "\n"):find("[", 1, true))
 local function heads() local t = {}; for _, h in ipairs(WFODungeonFrame.heads) do if h._shown then t[#t + 1] = h end end return t end
+-- (les boss rares ne comptent pas : test_dungeon_rare.lua)
+local function regular(t) local n = 0; for _, h in ipairs(t) do if not ns.IsRareBoss(h.npc) then n = n + 1 end end return n end
 local H = heads()
-check("un portrait par boss, aucun vaincu", #H > 2 and clean(WFODungeonFrame.count._text) == "Boss 0 / " .. #H and not H[1].check._shown)
+check("un portrait par boss, aucun vaincu", #H > 2 and clean(WFODungeonFrame.count._text) == "Boss 0 / " .. regular(H) and not H[1].check._shown)
 -- Le plus gros gain d'abord, et jamais plus de 6 objets avant « autres objets »
 local gains, last, tri = 0, 1e9, true
 for _, b in ipairs(WFODungeonFrame.lines) do

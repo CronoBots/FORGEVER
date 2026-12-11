@@ -6,7 +6,7 @@ local ADDON, ns = ...
 ns.DeferModule("perso", function()
 
 -- Largeur, marge, ligne simple, ligne double, portrait, bas de l'en-tête ; objets montrés avant « autres objets »
-local W, PAD, ROW, TALL, HEAD, TOP, MAX_MINE, MAX_GROUP, MAX_QUESTS = 330, 12, 20, 34, 29, 54, 6, 5, 4
+local W, PAD, ROW, TALL, HEAD, TOP, MAX_MINE, MAX_GROUP, MAX_TRASH, MAX_QUESTS = 330, 12, 20, 34, 29, 54, 6, 5, 3, 4
 local ALL_MINE, ALL_GROUP = 14, 12 -- (dépliées : jamais plus haut que l'écran)
 local win
 local state = { zid = nil, parent = nil, wing = nil, manual = false, killed = {}, closed = false, zone = nil }
@@ -169,7 +169,9 @@ local function questProgress(qid)
 end
 
 -- Renvoie : tous les boss { npc, name, ups, dead }, les objets qui t'améliorent et ceux qui servent au groupe (boss encore
--- en vie seulement : le butin des autres est déjà tombé), les quêtes, et le nombre de membres qui ont l'addon
+-- en vie seulement : le butin des autres est déjà tombé), les quêtes, le nombre de membres qui ont l'addon, les objets des
+-- monstres qui servent au groupe, et vrai une fois le donjon terminé : le butin des monstres et des boss rares jamais vus ne
+-- compte plus (« les loot encore affichés sont ceux des trash ? », 11/12/2026, capture à l'appui)
 local function build(zid)
   local all, mine, quests, forGroup = {}, {}, {}, {}
   local ok, groups = pcall(ns.InstanceContent, ns, zid)
@@ -217,7 +219,27 @@ local function build(zid)
     return a.best > b.best
   end)
   table.sort(forGroup, function(a, b) if a.best ~= b.best then return a.best > b.best end return a.d.id < b.d.id end)
-  return all, mine, quests, forGroup, #group
+  -- Terminé : dernier boss vaincu, ou plus aucun boss debout (les rares ne comptent pas)
+  local over, left = false, 0
+  for _, b in ipairs(all) do
+    if b.dead and ns.IsFinalBoss and ns.IsFinalBoss(b.npc) then over = true end
+    if not b.dead and not ns.IsRareBoss(b.npc) then left = left + 1 end
+  end
+  over = over or (#all > 0 and left == 0)
+  local function split(list)
+    local bosses, trash = {}, {}
+    for _, x in ipairs(list) do
+      local t = ns.NpcName(x.npc) == nil
+      if not (over and (t or ns.IsRareBoss(x.npc))) then local to = t and trash or bosses; to[#to + 1] = x end
+    end
+    return bosses, trash
+  end
+  if over then
+    mine = (split(mine))
+    for _, b in ipairs(all) do b.absent = ns.IsRareBoss(b.npc) and not b.dead end
+  end
+  local bosses, trash = split(forGroup)
+  return all, mine, quests, bosses, #group, trash, over
 end
 
 ---------------------------------------------------------------------------
@@ -311,7 +333,7 @@ local function lineEnter(self)
   local x = self.entry
   ns.TrAdd(GameTooltip, " ")
   if x.gain then ns.TrAdd(GameTooltip, string.format("Pour toi : |cff40ff40+%.1f|r (+%.0f %%) %s", x.gain, x.pct or 0, ns:GetProfile().name or ""), 1, 0.82, 0) end
-  if self.npc then GameTooltip:AddDoubleLine(ns.Tr("Vient de"), ns.NpcName(self.npc) or ns.Tr("Monstres de l'instance"), 0.8, 0.8, 0.8, 1, 1, 1) end
+  if self.npc then GameTooltip:AddDoubleLine(ns.Tr("Vient de"), (ns.NpcName(self.npc) or ns.Tr("Monstres de l'instance")) .. (ns.IsRareBoss(self.npc) and " " .. ns.RareMark(14) or ""), 0.8, 0.8, 0.8, 1, 1, 1) end
   if self.drop then
     ns.TrAdd(GameTooltip, string.format("Chance de butin : %s (Wowhead Forever, %s victoires relevées)", ns.ChanceText(self.drop), ns.BigNum(self.kills)), 0.8, 0.8, 0.8)
   end
@@ -366,6 +388,7 @@ local function headEnter(self)
   local b = self.boss
   tipAbove(self)
   GameTooltip:SetText(b.name, 1, 0.82, 0)
+  if ns.IsRareBoss(b.npc) then GameTooltip:AddLine(ns.RareMark(14) .. " " .. ns.Tr("Boss rare : il n'est pas toujours là."), 0.8, 0.85, 0.95) end
   if self.state ~= "" then GameTooltip:AddLine(self.state, 0.45, 0.9, 0.45) end
   for _, x in ipairs(b.ups) do
     local p = ns.DropChance and ns.DropChance(b.npc, x.d.id)
@@ -384,6 +407,7 @@ local function makeHead(parent)
   h.face = h:CreateTexture(nil, "ARTWORK"); h.face:SetPoint("TOPLEFT", 2, -2); h.face:SetPoint("BOTTOMRIGHT", -2, 2)
   pcall(h.face.SetMask, h.face, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
   h.check = h:CreateTexture(nil, "OVERLAY"); h.check:SetTexture(MEDIA .. "mark_check"); h.check:SetSize(17, 17); h.check:SetPoint("CENTER"); h.check:SetVertexColor(0.35, 1, 0.45); h.check:Hide()
+  h.rare = h:CreateTexture(nil, "OVERLAY", nil, 2); h.rare:SetSize(19, 19); h.rare:SetPoint("CENTER", h, "TOPRIGHT", -5, -5); h.rare:SetAtlas(ns.RARE_ATLAS); h.rare:Hide()
   h:SetScript("OnEnter", headEnter)
   h:SetScript("OnLeave", function(self) self.glow:Hide(); GameTooltip:Hide() end)
   h:SetScript("OnClick", function(self) GameTooltip:Hide(); if ns._OpenInstance then ns._OpenInstance(state.zid, "boss", self.npc) end end)
@@ -597,10 +621,13 @@ local function showHeads(all, y)
     h.npc, h.boss = b.npc, b
     h:ClearAllPoints(); h:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + ((k - 1) % per) * (HEAD + 5), -y - math.floor((k - 1) / per) * (HEAD + 6))
     if ns.SetBossPortrait then pcall(ns.SetBossPortrait, h.face, b.npc) else h.face:SetTexture("Interface\\Icons\\INV_Misc_Bone_Skull_02") end
-    if h.face.SetDesaturated then h.face:SetDesaturated(b.dead) end
-    h.face:SetAlpha(b.dead and 0.45 or 1)
+    if h.face.SetDesaturated then h.face:SetDesaturated(b.dead or b.absent or false) end
+    h.face:SetAlpha((b.dead or b.absent) and 0.45 or 1)
     h.check:SetShown(b.dead)
-    local c = state.focus == b.npc and not b.dead and a or (#b.ups > 0 and not b.dead and { 0.3, 0.95, 0.4 }) or s.border
+    local rare = ns.IsRareBoss(b.npc)
+    local up = not b.dead and not b.absent
+    h.rare:SetShown(rare); h.rare:SetAlpha(up and 1 or 0.7)
+    local c = up and (state.focus == b.npc and a or #b.ups > 0 and { 0.3, 0.95, 0.4 } or rare and { 0.78, 0.83, 0.92 }) or s.border
     h.ring:SetVertexColor(c[1], c[2], c[3], 1)
     h.glow:SetVertexColor(c[1], c[2], c[3], 0.9); h.glow:Hide()
     -- Infobulle : vaincu et quand, ses objets pour toi, et la chance qu'il en donne au moins un
@@ -608,7 +635,7 @@ local function showHeads(all, y)
     local before = b.dead and not at and ns.RunBossBefore and ns.RunBossBefore(b.npc)
     h.state = b.dead and ns.Tr(before and "Vaincu avant ton arrivée" or "Vaincu") .. (at and " · " .. at or "") or ""
     h.tip = {}
-    local any = not b.dead and #b.ups > 0 and ns.UpgradeChance and ns.UpgradeChance(b.npc, b.ups)
+    local any = up and #b.ups > 0 and ns.UpgradeChance and ns.UpgradeChance(b.npc, b.ups)
     if any then h.tip = { string.format("Chance qu'il fasse tomber au moins une de tes améliorations : %s.", ns.ChanceText(any)), "Taux de butin relevés sur Wowhead Forever." } end
     h:Show()
   end
@@ -630,13 +657,17 @@ function ns:RefreshDungeonWindow()
   win.prev:SetShown(list ~= nil); win.next:SetShown(list ~= nil)
   local folded = ns.db.dungeonWin and ns.db.dungeonWin.folded and true or false
   win.fold.t:SetText(folded and "+" or "–")
-  local all, mine, quests, forGroup, nGroup = build(state.zid)
-  local nDead = 0
-  for _, b in ipairs(all) do if b.dead then nDead = nDead + 1 end end
+  local all, mine, quests, forGroup, nGroup, trash, over = build(state.zid)
+  -- Boss rares à part : absents, ils ne manquent pas ; vaincus, ils s'ajoutent (« 5 / 7 +1 »)
+  local nDead, nBoss, nRare = 0, 0, 0
+  for _, b in ipairs(all) do
+    local d = b.dead and 1 or 0
+    if ns.IsRareBoss(b.npc) then nRare = nRare + d else nBoss, nDead = nBoss + 1, nDead + d end
+  end
   local run = paintFoot()
   win.count:ClearAllPoints()
   if run then win.count:SetPoint("BOTTOMLEFT", win.foot, "BOTTOMRIGHT", 14, 1) else win.count:SetPoint("TOPLEFT", PAD, -33) end
-  raw(win.count, #all > 0 and string.format("|cff%sBoss|r %d / %d", hex(S().muted), nDead, #all) or "")
+  raw(win.count, #all > 0 and string.format("|cff%sBoss|r %d / %d", hex(S().muted), nDead, nBoss) .. (nRare > 0 and " +" .. nRare .. ns.RareMark(14) or "") or "")
   -- Spé pour laquelle les gains sont calculés (celle de ce personnage, suivie quand elle change)
   local profile, pkey = ns:GetProfile()
   state.profileKey = pkey
@@ -658,7 +689,7 @@ function ns:RefreshDungeonWindow()
     local b = itemLine(i, y, x, true)
     raw(b.right, string.format("|cff%s+%.1f|r", GREEN, x.gain))
     raw(b.side, b.drop and ns.ChanceText(b.drop) or "")
-    raw(b.sub, (ns.NpcName(x.npc) or ns.Tr("Monstres de l'instance"))
+    raw(b.sub, (ns.NpcName(x.npc) or ns.Tr("Monstres de l'instance")) .. (ns.IsRareBoss(x.npc) and " " .. ns.RareMark(13) or "")
       .. (x.group and #x.group > 0 and " · " .. ns.FrEn("aussi", "also") .. " " .. groupText(x.group, 2, true) or ""))
     if state.focus and state.focus == x.npc then local a = ACC(); b.sel:SetVertexColor(a[1], a[2], a[3], 0.16); b.sel:Show() end
     y = y + TALL
@@ -667,23 +698,28 @@ function ns:RefreshDungeonWindow()
   if #mine == 0 then
     local had = false
     for _, b in ipairs(all) do had = had or #b.ups > 0 end
-    i = i + 1; note(i, y, ns.Tr(had and "Tes boss sont vaincus : plus rien à gagner ici." or "Rien de mieux que ton équipement ici.")); y = y + ROW
+    i = i + 1; note(i, y, ns.Tr(over and "Donjon terminé : plus rien pour toi ici." or had and "Tes boss sont vaincus : plus rien à gagner ici." or "Rien de mieux que ton équipement ici.")); y = y + ROW
   end
 
-  -- Ce qui ne t'améliore pas mais sert à d'autres membres du groupe : une ligne par objet (le boss : au survol)
-  if #forGroup > 0 then
+  -- Ce qui ne t'améliore pas mais sert à d'autres membres du groupe : une ligne par objet (le boss : au survol) ; à part, ce
+  -- que donnent les monstres du donjon
+  local function groupList(list, label, right, key, max)
+    if #list == 0 then return end
     y = y + 5
-    i = i + 1; section(i, y, "Pour le groupe", ns.FrEn(nGroup .. " avec l'addon", nGroup .. " with the addon")); y = y + ROW + 1
-    for k, x in ipairs(forGroup) do
-      if k > (state.allGroup and ALL_GROUP or MAX_GROUP) then break end
+    i = i + 1; section(i, y, label, right); y = y + ROW + 1
+    for k, x in ipairs(list) do
+      if k > (state[key] and ALL_GROUP or max) then break end
       i = i + 1
       local b = itemLine(i, y, x)
       raw(b.right, groupText(x.group, 1))
       if state.focus and state.focus == x.npc then local a = ACC(); b.sel:SetVertexColor(a[1], a[2], a[3], 0.16); b.sel:Show() end
       y = y + ROW
     end
-    if #forGroup > MAX_GROUP then i = i + 1; more(i, y, "allGroup", #forGroup - MAX_GROUP, #forGroup - ALL_GROUP); y = y + ROW end
+    if #list > max then i = i + 1; more(i, y, key, #list - max, #list - ALL_GROUP); y = y + ROW end
   end
+  local who = ns.FrEn(nGroup .. " avec l'addon", nGroup .. " with the addon")
+  groupList(forGroup, "Pour le groupe", who, "allGroup", MAX_GROUP)
+  groupList(trash, "Pour le groupe, sur les monstres", #forGroup == 0 and who or "", "allTrash", MAX_TRASH)
 
   -- Quêtes dont la récompense t'améliore : la quête et son état, dessous la récompense (chez qui, et quoi faire : au survol)
   if #quests > 0 then
@@ -813,7 +849,7 @@ local function update(force)
     state.zone, state.killed, state.closed, state.manual = key, {}, false, false
     state.byHand = false
     state.alerted, state.focus = {}, nil
-    state.allMine, state.allGroup = false, false
+    state.allMine, state.allGroup, state.allTrash = false, false, false
     state.copy, state.recheck = nil, false
     -- (here : aile du dernier lieu reconnu ; sure : le lieu où tu es la dit ; at : celle où tu es, même si tu en regardes une autre)
     state.sure = placeWing(parent)
@@ -884,7 +920,7 @@ local function goWing(n, placed)
   state.manual = false
   if state.wing == n then return end
   state.wing = n; state.zid = contentZone() -- suivie même sans fenêtre (alertes)
-  state.focus, state.allMine, state.allGroup = nil, false, false
+  state.focus, state.allMine, state.allGroup, state.allTrash = nil, false, false, false
   refreshSoon()
 end
 local function checkPlace()

@@ -9,6 +9,7 @@ local RESUME, MAX_RUNS = 30 * 60, 50 -- une instance vide se réinitialise au bo
 local FINAL = {}
 for _, id in ipairs({ 639, 3654, 4275, 4829, 1716, 7800, 4421, 4543, 6487, 3975, 3977, 7358, 2748, 7267, 12201, 5709, 9019, 9568, 10363,
   11492, 11486, 11501, 1853, 10812, 10440, 11520, 11502, 11583, 15727, 15990 }) do FINAL[id] = true end
+function ns.IsFinalBoss(npc) return FINAL[npc] == true end
 
 local cur -- course en cours, gardée par personnage : { key, zid, start, last, open, killed, xp, gold, deaths, partial, copy, done,
 -- at (heure de la mort de chaque boss), before (boss tombés avant ton arrivée, dits par le groupe : leur heure, ou 0) }
@@ -143,7 +144,7 @@ local function allKilled(zid)
   local z = ns.InstanceIndex and ns:InstanceIndex()[zid]
   local n = 0
   for npc in pairs(z and z.bosses or {}) do
-    if npc ~= 0 then
+    if npc ~= 0 and not (ns.IsRareBoss and ns.IsRareBoss(npc)) then -- (boss rare : pas toujours là, il n'empêche pas de finir)
       if FINAL[npc] or not (cur.killed[npc] or cur.before and cur.before[npc]) then return false end -- (dernier boss connu : c'est lui qui décide)
       n = n + 1
     end

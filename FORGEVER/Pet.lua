@@ -1,23 +1,21 @@
 local ADDON, ns = ...
 
--- Familier de chasseur : rappel quand il n'est pas content (avec son régime). Plus bas, son apparence pour la
--- vitrine 3D de la guilde, et les techniques apprises chez le maître des familiers (page Sorts à apprendre).
-
-local HAPPY = { [1] = "Mécontent", [2] = "Satisfait", [3] = "Content" }
-local HAPPY_DMG = { [1] = "inflige 75 % de ses dégâts", [2] = "inflige 100 % de ses dégâts", [3] = "inflige 125 % de ses dégâts" }
+-- Familier de chasseur : son humeur et son régime (la carte pour le nourrir : PetFood.lua), son apparence pour la vitrine 3D
+-- de la guilde, et les techniques apprises chez le maître des familiers (page Sorts à apprendre).
 
 function ns:IsHunter()
   local _, class = UnitClass("player")
   return class == "HUNTER"
 end
 
--- Bonheur du familier : 1 à 3, nil sans familier ou si le jeu ne le dit pas. Forever : C_PetInfo (documentée ; fiche
+-- Bonheur du familier : 1 à 3 (et ses dégâts, en %), nil sans familier ou si le jeu ne le dit pas. Forever : C_PetInfo (documentée ; fiche
 -- du personnage et maître des familiers de Blizzard s'en servent), l'ancienne fonction globale en secours
 local function petHappiness()
   local fn = C_PetInfo and C_PetInfo.GetPetHappiness or GetPetHappiness
   if not (fn and UnitExists and UnitExists("pet")) then return nil end
-  local ok, h = pcall(fn)
-  return ok and ns.isNum(h) and h or nil -- (valeur « secrète » : jamais gardée)
+  local ok, h, dmg = pcall(fn)
+  if not (ok and ns.isNum(h)) then return nil end -- (valeur « secrète » : jamais gardée)
+  return h, ns.isNum(dmg) and dmg or nil
 end
 ns._PetHappiness = petHappiness
 
@@ -31,20 +29,6 @@ local function petFoods()
   return out
 end
 ns._PetFoods = petFoods
-
--- Rappel toutes les 5 min au plus, hors combat. Appelé à chaque gain d'expérience du familier et fin de combat :
--- seul le bonheur est lu, le reste attend d'avoir un message à afficher
-local lastWarn = 0
-local function checkHappiness()
-  if GetTime() - lastWarn <= 300 or (InCombatLockdown and InCombatLockdown()) then return end
-  if not (ns.db and ns:Opt("petAlert")) then return end
-  local h = petHappiness()
-  if not (h and h < 3) then return end
-  lastWarn = GetTime()
-  local name = UnitName("pet")
-  ns.Notice(string.format("|cffff8000Familier %s : %s|r — il %s. Nourris-le (régime : %s).", ns.isStr(name) and name or "",
-    (HAPPY[h] or "?"):lower(), HAPPY_DMG[h] or "", table.concat(petFoods(), ", ")))
-end
 
 -- Apparence du familier (chasseur, démoniste) pour la vitrine 3D de la guilde : son numéro d'affichage
 -- (creatureDisplayID), la scène du jeu qui le cadre et son nom, gardés par personnage (le familier renvoyé reste
@@ -128,7 +112,7 @@ function ns:InitPet()
   if self.db then self.db.pets = nil end
   if not self:IsHunter() then return end
   local f = CreateFrame("Frame")
-  for _, ev in ipairs({ "UNIT_HAPPINESS", "UNIT_PET", "PET_UI_UPDATE", "UNIT_PET_EXPERIENCE", "PLAYER_REGEN_ENABLED",
+  for _, ev in ipairs({ "UNIT_HAPPINESS", "UNIT_PET", "PET_UI_UPDATE", "UNIT_PET_EXPERIENCE", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "BAG_UPDATE_DELAYED",
     "TRAINER_SHOW", "TRAINER_UPDATE", "CHAT_MSG_SYSTEM" }) do pcall(f.RegisterEvent, f, ev) end
   -- Familiers des autres joueurs du groupe : ignorés (UNIT_PET donne le maître, les autres le familier)
   local MINE = { player = true, pet = true }
@@ -136,6 +120,6 @@ function ns:InitPet()
     if (event == "UNIT_PET" or event == "UNIT_HAPPINESS" or event == "UNIT_PET_EXPERIENCE") and msg and not MINE[msg] then return end
     if event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then C_Timer.After(0.2, function() pcall(ns.ReadPetTrainer, ns) end)
     elseif event == "CHAT_MSG_SYSTEM" then pcall(ns.OnLearnMessage, ns, msg)
-    else pcall(checkHappiness) end
+    else pcall(ns.PetFoodCheck, event) end
   end)
 end

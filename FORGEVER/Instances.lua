@@ -174,6 +174,18 @@ do
 end
 function ns.BossTurn(npc) return turn[npc] end -- nil : pas un combat numéroté par le jeu
 
+-- Boss rares : ils n'apparaissent pas à chaque passage (« boss rare à différencier », 11/12/2026, capture d'Échine-de-pierre).
+-- Le rang « rare » du jeu ne suffit pas : Edwin VanCleef ou Timmy le Cruel le portent et sont toujours là. Source : guides des
+-- donjons WoW Forever de Warcraft Tavern (warcrafttavern.com/forever/guides), recoupés avec ce rang, relevés le 11/12/2026.
+local RARE = { [3586] = true, [3872] = true, [4425] = true, [4842] = true, [1720] = true, [5912] = true, [6228] = true, [7354] = true, -- Mortemines … Souilles
+  [6488] = true, [6489] = true, [6490] = true, [10080] = true, [10081] = true, [10082] = true, [12237] = true, [8923] = true, -- Monastère, Zul'Farrak, Maraudon, Rochenoire
+  [9217] = true, [9218] = true, [9219] = true, [9596] = true, [9718] = true, [10263] = true, [10376] = true, [10509] = true, -- Pic Rochenoire
+  [10393] = true, [10558] = true, [10809] = true, [11467] = true } -- Stratholme, Hache-tripes
+function ns.IsRareBoss(npc) return RARE[npc] == true end
+-- L'étoile des ennemis rares, celle que le jeu pose sur le portrait de la cible
+ns.RARE_ATLAS = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Star"
+function ns.RareMark(size) return string.format("|A:%s:%d:%d|a", ns.RARE_ATLAS, size or 14, size or 14) end
+
 -- Instance où tu es d'après le numéro de carte du jeu (zones sans nom dans le client), sinon nil
 function ns.InstanceByMap()
   if not GetInstanceInfo then return nil end

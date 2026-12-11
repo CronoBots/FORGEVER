@@ -251,12 +251,11 @@ end
 local function newNote()
   local f = table.remove(notePool)
   if f then return f end
-  f = CreateFrame("Frame", nil, UIParent)
+  -- (l'allure des infobulles du jeu, comme les autres petites fenêtres posées sur le jeu)
+  f = CreateFrame("Frame", nil, UIParent, "TooltipBackdropTemplate")
   f:SetFrameStrata("FULLSCREEN_DIALOG"); f:EnableMouse(false)
-  f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  f.text:SetPoint("CENTER"); f.text:SetWidth(NOTE_W); f.text:SetJustifyH("CENTER")
-  local T = ns.Theme
-  if T and T.box then f.box = T.box(f, "BACKGROUND", 8); T.font(f.text, "medium", 13) end
+  f.text = ns.GameText and ns.GameText(f, nil, 13) or f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  f.text:SetPoint("CENTER"); f.text:SetWidth(NOTE_W); f.text:SetJustifyH("CENTER"); f.text:SetWordWrap(true)
   return f
 end
 notePut = function(text, late)
@@ -266,11 +265,10 @@ notePut = function(text, late)
   if not f then
     f = newNote()
     f.said, f.born = text, now
-    f.text:SetText(text)
+    if ns.SetShownText then ns.SetShownText(f.text, text) else f.text:SetText(text) end -- (déjà traduit)
     local w, h = f.text:GetStringWidth(), f.text:GetStringHeight()
-    f.h = math.max(26, (ns.isNum(h) and h or 14) + 12)
-    f:SetSize(math.min(NOTE_W, ns.isNum(w) and w or NOTE_W) + 28, f.h)
-    if f.box then local s = ns.Theme.skin(); f.box:SetColors(s.bg, s.border, 0.92) end
+    f.h = math.max(30, (ns.isNum(h) and h or 14) + 18)
+    f:SetSize(math.min(NOTE_W, ns.isNum(w) and w or NOTE_W) + 30, f.h)
   end
   f.till = now + math.max(4, math.min(10, 2.5 + #text * 0.04))
   table.insert(notes, late and #notes + 1 or 1, f) -- (un mot revenu d'attente se met derrière les récents)

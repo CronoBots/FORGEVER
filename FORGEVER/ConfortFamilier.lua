@@ -8,7 +8,7 @@ local function notHunter() return not ns:IsHunter() end
 ns.ConfortDefine("alertes", "Chasseur", {
   { key = "petTeach", label = "Bêtes qui enseignent une technique", desc = "Te prévient quand une bête proche connaît un rang que ton familier peut apprendre.", def = true, hide = notHunter },
   { key = "petTeachLower", parent = "petTeach", label = "Tous les rangs qui te manquent", desc = "Aussi ceux en dessous de ton meilleur rang, et les techniques peu utiles.", def = false, ofa = "petAlertLower", hide = notHunter },
-  { key = "petAlert", opt = "petAlert", label = "Rappel pour nourrir le familier", desc = "Te prévient quand ton familier n'est pas content.", hide = notHunter },
+  { key = "petAlert", opt = "petAlert", label = "Rappel pour nourrir le familier", desc = "Une petite carte quand il a faim : un clic le nourrit avec ce que tu as dans tes sacs.", hide = notHunter },
 })
 ns.ConfortDefine("alertes", "Sorts et métiers", {
   { key = "cdAlert", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand l'arcanite, l'étoffe lunaire ou le tamis à sel est prêt, aussi sur tes autres personnages." },

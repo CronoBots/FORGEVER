@@ -56,6 +56,7 @@ TalentBuildsData.lua
 TalentConsensusData.lua
 Mana.lua
 Pet.lua
+PetFood.lua
 Pvp.lua
 Options.lua
 Commun.lua
