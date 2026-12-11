@@ -22,12 +22,15 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **Guild menu.** Events, availability and attunements are now together under "Raids".
 - **Small windows.** Flight, boat, dungeon and farm now look like the game's own tooltips.
 - **Auction house.** Reading the prices no longer slows the game down.
+- **Smoother login in a dungeon.** The dungeon window waits for the addon to finish getting ready, with no stutter.
+- **Lighter addon.** The fonts are half the size, for a faster download.
 
 ### Fixes
 - **Two-handed weapons.** The upgrades announced to a group member wearing one were too high.
 - **Transmogrification.** Two versions of the same piece no longer count twice.
 - **Neutral auction houses.** Their 15% cut is counted, and their prices no longer mix with yours.
 - **Guild prices.** They start coming in again after a disconnection.
+- **Enchanting recipes.** The ✓ mark shows again when your reputation is already high enough.
 - **Transmutes.** The cooldown only shows if you know how to make arcanite.
 
 ## 3.9.9

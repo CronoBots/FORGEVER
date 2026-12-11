@@ -388,7 +388,9 @@ function ns:EnchantHowTo(e)
     local srcs = {}
     for c in r.src:gmatch("%a") do srcs[#srcs + 1] = (ns.PROF_SOURCE_FR or {})[c] or c end
     local line = (PROF_FR[r.skillLine] or "Métier") .. " " .. (r.skill or 0) .. " · recette : " .. (#srcs > 0 and table.concat(srcs, ", ") or "source pas encore connue")
-    local rep, repOk = ns.RecipeRep and ns:RecipeRep(r)
+    -- (« a and f() » ne garde que la première valeur : la coche ✓ de la réputation atteinte ne s'affichait jamais)
+    local rep, repOk
+    if ns.RecipeRep then rep, repOk = ns:RecipeRep(r) end
     if rep then line = line .. " · " .. rep .. (repOk and " ✓" or "") end
     local where = ns.RecipeWhere and ns:RecipeWhere(r) or {}
     if #where > 0 then line = line .. " (" .. where[1] .. ")" end

@@ -92,8 +92,7 @@ ns.ATTUNEMENTS = {
     steps = { { q = { 9121, 9122, 9123 }, t = "Naxxramas, la citadelle de l'effroi", z = "Maleterres de l'est",
       alt = "trois versions de la même quête, une seule suffit" } } },
 }
-local ATT_BY_KEY = {}
-for i, a in ipairs(ns.ATTUNEMENTS) do a.bit = i; ATT_BY_KEY[a.key] = a end
+for i, a in ipairs(ns.ATTUNEMENTS) do a.bit = i end
 
 ns.DAYS = { "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim" }
 -- Créneaux de 3 h, de 9 h à 3 h du matin (« Fin de nuit » : après minuit, la nuit qui suit ce jour-là)

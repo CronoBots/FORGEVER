@@ -230,7 +230,8 @@ local function setFont(obj, kind, size)
   local ok, res = pcall(obj.SetFont, obj, FONT_FILES[kind] or FONT_FILES.regular, size, "")
   if ok and res ~= false then return end
   local base = _G.GameFontHighlight
-  local path, _, flags = base and base:GetFont()
+  local path, _, flags
+  if base then path, _, flags = base:GetFont() end -- (contour gardé : « base and base:GetFont() » le perdait)
   if path then obj:SetFont(path, size, flags) end
 end
 -- Toutes les chaînes créées, avec leur police : un texte posé pendant que le jeu charge une police
@@ -2122,8 +2123,6 @@ local function updateArmory(keepModel)
     if hub.selKey == "slot:" .. slot then b.glow:SetVertexColor(acc[1], acc[2], acc[3], 0.55); b.glow:Show() else b.glow:Hide() end
   end
   for _, t in ipairs(a.panelEdge or {}) do t:SetVertexColor(rgb(s.border)) end
-  local _, cls = UnitClass("player")
-  local cc = (C_ClassColor and C_ClassColor.GetClassColor and cls and C_ClassColor.GetClassColor(cls)) or nil
   local spec = (ns:GetProfile() or {}).name or ""
   local dash = spec:find(" – ", 1, true)
   if dash then spec = spec:sub(dash + #" – ") end

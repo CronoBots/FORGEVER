@@ -22,12 +22,15 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Menu de la guilde.** Sorties, disponibilités et accès sont réunis sous « Raids ».
 - **Petites fenêtres.** Vol, bateau, donjon et farm ont maintenant l'allure des infobulles du jeu.
 - **Hôtel des ventes.** La lecture des prix ne fait plus ralentir le jeu.
+- **Connexion dans un donjon plus fluide.** La fenêtre du donjon attend que l'addon ait fini de se préparer, sans à-coup.
+- **Addon plus léger.** Les polices pèsent deux fois moins, pour un téléchargement plus rapide.
 
 ### Corrections
 - **Armes à deux mains.** Les gains annoncés à un membre du groupe qui en porte une étaient trop élevés.
 - **Transmogrification.** Deux versions d'une même pièce ne comptent plus deux fois.
 - **Hôtels des ventes neutres.** Leur commission de 15 % est comptée, et leurs prix ne se mélangent plus aux tiens.
 - **Prix de la guilde.** Leur réception reprend après une déconnexion.
+- **Recettes d'enchantement.** La coche ✓ s'affiche de nouveau quand ta réputation est déjà suffisante.
 - **Transmutations.** Le temps de recharge ne s'affiche plus que si tu sais faire l'arcanite.
 
 ## 3.9.9

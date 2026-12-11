@@ -29,8 +29,6 @@ local function historyRows(list)
 end
 PAGE_FUNCS.home = function()
   local p = ns:Progress()
-  local profile = ns:GetProfile()
-  local s, a = skin(), accent()
   hub.pageTitle:SetText("Tableau de bord")
   -- Spé en clair, avec d'où elle vient (talents, arme ou choix) ; « Changer de spé » ouvre le même menu que l'en-tête
   local st = ns:SpecState()
@@ -181,6 +179,7 @@ end
 local GROUP_LABEL = { head = "Tête", neck = "Cou", shoulder = "Épaules", back = "Dos", chest = "Torse", wrist = "Poignets",
   hands = "Mains", waist = "Taille", legs = "Jambes", feet = "Pieds", finger = "Anneaux", trinket = "Bijoux",
   mh = "Main droite", oh = "Main gauche", ranged = "Distance / relique" }
+local slotMenu -- (local : ne fuit plus dans les variables globales du jeu)
 local function openSlotMenu(anchor)
   if not slotMenu then
     slotMenu = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)

@@ -925,8 +925,21 @@ end
 -- Après la connexion : classement préparé en plusieurs images au lieu d'une seule (à-coup de plusieurs dizaines de ms).
 -- Une fenêtre ouverte avant la fin calcule aussitôt ce qui lui manque. « done » est appelé à la fin.
 local WARM_ITEMS = 500 -- fiches d'objets lues par image
+-- Travail qui a besoin du classement (fenêtre du donjon à la connexion dans une instance) : attend qu'il soit dressé au
+-- fil des images, au lieu de tout lire d'un coup dans une seule image (à-coup de plus de 40 ms). Une tâche par image.
+local rankWaiters
+function ns:AfterRankIndex(fn)
+  if self._rankIdx or not rankWaiters then return fn() end
+  rankWaiters[#rankWaiters + 1] = fn
+end
+local function wakeRankWaiters()
+  local w = rankWaiters
+  rankWaiters = nil
+  for i, fn in ipairs(w or {}) do C_Timer.After(0.05 * i, function() pcall(fn) end) end
+end
 function ns:WarmRanks(done)
   local db, id, g, idx = ns.ITEMS_DB or {}, nil, 0, newRankIndex()
+  rankWaiters = rankWaiters or {}
   local inst, zones = ns._InstanceWarm, {} -- (les donjons et leur butin, dans la même lecture : Instances.lua)
   local function step()
     if g == 0 then
@@ -937,6 +950,7 @@ function ns:WarmRanks(done)
           g = 1
           if not self._rankIdx then self._rankIdx = idx end -- (dressé au fil des images)
           if inst then inst.done(zones) end
+          wakeRankWaiters()
           break
         end
         pcall(rankAdd, self, idx, id, raw)

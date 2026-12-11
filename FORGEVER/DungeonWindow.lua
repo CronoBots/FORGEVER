@@ -1106,7 +1106,12 @@ ev:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
     or e == "PLAYER_SPECIALIZATION_CHANGED" then
     specChanged()
   elseif e == "PLAYER_ENTERING_WORLD" or e == "ZONE_CHANGED_NEW_AREA" then
-    if C_Timer and C_Timer.After then C_Timer.After(2, function() pcall(update) end) else pcall(update) end
+    -- (connexion dans une instance : après le classement préparé en arrière-plan, pas tout d'un coup dans une image)
+    if C_Timer and C_Timer.After then
+      C_Timer.After(2, function()
+        if ns.AfterRankIndex then ns:AfterRankIndex(function() pcall(update) end) else pcall(update) end
+      end)
+    else pcall(update) end
   elseif e == "ZONE_CHANGED" or e == "ZONE_CHANGED_INDOORS" then pcall(checkPlace)
   elseif e == "PLAYER_TARGET_CHANGED" then pcall(checkUnit, "target"); pcall(deadUnit, "target"); pcall(checkBossAlert, "target")
   elseif e == "UPDATE_MOUSEOVER_UNIT" then pcall(checkUnit, "mouseover"); pcall(deadUnit, "mouseover"); pcall(checkBossAlert, "mouseover")
