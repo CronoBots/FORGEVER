@@ -76,12 +76,16 @@ local n, rk = 0, 0
 for _, d in ipairs(rows()) do if tostring(d.key):find("^plan:") then n = n + 1 elseif tostring(d.key):find("^planr:") then rk = rk + 1 end end
 check("étapes et rangs à l'écran", n >= 5 and rk == 3, n .. "/" .. rk)
 check("tuile : ta compétence", hub.cards[2].value._text == "1 / 300", hub.cards[2].value._text)
-local btn; for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text._text == "Tout ajouter à mes courses" then btn = b end end
+hub.planView = "shop"; ns:ShowHub("plan")
+local sh = 0; for _, d in ipairs(rows()) do if tostring(d.key):find("^plans:") then sh = sh + 1 end end
+check("composants à réunir : une ligne par composant", sh >= 4, sh)
+local btn; for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text._text == "Ajouter à mes courses" then btn = b end end
 ns:CraftListClear(); btn:GetScript("OnClick")(btn)
 local l = 0; for _ in pairs(ns:CraftList()) do l = l + 1 end
 check("tout part dans la liste de courses", l >= 4, l)
 rank, max = 300, 300; ns:ShowHub("plan")
 check("au maximum : bravo, pas d'erreur", hub.pageTitle._text == "Monter son métier")
-line, rank, max = 182, 100, 150; ns:ShowHub("plan")
-check("récolte : rien à fabriquer", hub.pageTitle._text == "Monter son métier")
+line, rank, max = 182, 100, 150; hub.planLine = nil; ns:ShowHub("plan")
+local g = 0; for _, d in ipairs(rows()) do if tostring(d.key):find("^plang:") then g = g + 1 end end
+check("récolte : où aller, étape par étape", hub.pageTitle._text == "Monter son métier" and g >= 3, g)
 print(fails == 0 and "OK     monter son métier" or ("ÉCHEC  " .. fails))

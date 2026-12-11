@@ -1,0 +1,78 @@
+-- « À quoi sert cet objet ? » : quêtes (prise, à prendre, plus tard, déjà rendue), métiers, autres personnages, caisses et commissions
+dofile("tools/test/test_drakotan.lua")
+local fails = 0
+local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end end
+local T = 1000; GetTime = function() return T end
+local LOG, DONE, OWN = {}, {}, {}
+C_QuestLog = C_QuestLog or {}
+C_QuestLog.GetNumQuestLogEntries = function() return #LOG end
+C_QuestLog.GetInfo = function(i) return LOG[i] and { questID = LOG[i], title = "Quête " .. LOG[i], isHeader = false } end
+C_QuestLog.IsComplete = function() return false end; C_QuestLog.ReadyForTurnIn = function() return false end
+C_QuestLog.GetAllCompletedQuestIDs = function() return DONE end
+C_QuestLog.IsQuestFlaggedCompleted = function() return false end
+FireEvent("PLAYER_LOGIN"); for _ = 1, 20 do RunTimers() end
+function ns:OwnedCount(id) return OWN[id] or 0 end
+local level = 60; UnitLevel = function() return level end
+ns.MyProfessions = function() return { { name = "Couture", rank = 200, max = 225, skillLine = 197 } } end
+local function tip(id, bound)
+  local t = {}
+  local X = { AddLine = function(_, s) t[#t + 1] = s end, AddDoubleLine = function(_, a, b) t[#t + 1] = a .. " > " .. b end }
+  for _, fn in ipairs(ns.TOOLTIP_EXTRA) do pcall(fn, X, id, "item:" .. id, function() end, bound) end
+  T = T + 10
+  return (table.concat(t, "\n"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
+-- Métiers
+local l = ns.ItemProfessions(2592) -- étoffe de laine
+check("étoffe de laine : couture d'abord, c'est ton métier", l[1] and l[1].line == 197 and l[1].you and l[1].n >= 1, l[1] and l[1].line)
+check("plusieurs métiers s'en servent", #l >= 2, #l)
+local t = tip(2592)
+check("ligne des métiers", t:find("Sert en > Couture", 1, true), t)
+check("un objet sans usage connu : aucune ligne", tip(999999) == "", (tip(999999)))
+-- Un autre personnage a le métier
+ns:MyChars()["Thalya Hurlesang"] = { class = "PRIEST", level = 60, spec = "Sacré", profs = { { n = "Alchimie", r = 300, m = 300 } } }
+l = ns.ItemProfessions(765) -- feuillargent
+check("alchimie : ton autre personnage", l[1].line == 171 and not l[1].you and l[1].who[1] and l[1].who[1]:find("Thalya", 1, true), l[1].who[1])
+check("son nom est dit", tip(765):find("Alchimie (Thalya", 1, true), tip(765))
+
+-- Quêtes : 1203 demande l'objet 3853 (« Jarl a besoin d'une lame »), 3375 se refait
+local function state(id) local q = ns.ItemQuests(id); T = T + 10; return q[1] and q[1].state, q[1] and q[1].id, #q end
+local lib = ns._QuestLib
+local one, other
+for id, raw in pairs(ns.ITEM_QUESTS) do
+  local q = raw:match("^(%d+)$")
+  local info = q and lib.questInfo(tonumber(q))
+  if info and not info.one and not info.all and info.side ~= "A" and not info.race and info.class == 0 and not info.excl and info.req > 10 and info.max == 0 and not info.to and (not one or id < one[1]) then one = { id, tonumber(q), info } end
+  if info and info.side == "A" and (not other or id < other[1]) then other = { id, tonumber(q) } end
+end
+UnitFactionGroup = function() return "Horde", "Horde" end
+check("une quête de test existe", one and other, one and one[1])
+T = T + 10
+check("à ton niveau : à prendre", state(one[1]) == "open", state(one[1]))
+level = 5
+check("trop bas : plus tard", state(one[1]) == "later", state(one[1]))
+level = 60
+check("autre camp : rien", state(other[1]) == nil, state(other[1]))
+LOG = { one[2] }
+check("dans le journal : pour ta quête", state(one[1]) == "on")
+check("sa ligne", tip(one[1]):find("Pour ta quête > Quête " .. one[2], 1, true), tip(one[1]))
+LOG, DONE = {}, { one[2] }
+check("déjà rendue : plus de ligne", state(one[1]) == nil)
+check("déjà rendue, mais à refaire : reste", (function() for _, q in ipairs(ns.ItemQuests(3857)) do if q.id == 3375 then return q.rep end end return lib.questInfo(3375) == nil or lib.questInfo(3375).side == "A" end)())
+check("objet de quête : sa ligne vient d'ailleurs", (function() ns.ITEM_QUESTS[182] = tostring(one[2]); DONE = {}; T = T + 10; local s = tip(182); ns.ITEM_QUESTS[182] = nil; return not s:find("à prendre", 1, true) end)())
+
+-- Autres personnages
+ns.MemberUpgrade = function(_, rec, id) if id == 12640 and rec.class == "PRIEST" then return 5.2, 10 end end
+check("améliore un autre personnage", tip(12640):find("Améliore aussi > Thalya[^\n]*%+5%.2"), tip(12640))
+check("objet lié : rien pour les autres", not tip(12640, true):find("Améliore aussi", 1, true))
+
+-- Caisse et commission dans les sacs
+check("sans caisse : rien", not tip(765):find("Remplit", 1, true))
+OWN[248682] = 1
+check("ta caisse l'attend", tip(765):find("Remplit ta caisse > 20 × Plantes d'apprenti", 1, true), tip(765))
+OWN[264068] = 1
+check("ta commission l'attend", tip(7922):find("Pour ta commission d'artisan > 1 · +225", 1, true), tip(7922))
+ns:SetConfort("useProf", false); ns:SetConfort("useQuest", false); ns:SetConfort("crateTip", false)
+check("réglages coupés : plus rien", tip(765) == "", (tip(765)))
+print(fails == 0 and "TOUT EST BON" or (fails .. " échec(s)"))
+os.exit(fails == 0 and 0 or 1)

@@ -1,0 +1,127 @@
+-- FORGEVER — Mon personnage : page « Caisses et commissions » (calcul : Caisses.lua)
+-- Deux vues : les caisses détournées, la moins chère par faveur d'abord, et les commissions d'artisan pas encore faites.
+local _, ns = ...
+-- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
+ns.DeferModule("perso", function()
+if not ns.HubEnv then return end
+if setfenv then setfenv(1, ns.HubEnv) end
+local GREEN_T, GOLD_T, GREY_T = { 0.35, 1, 0.45 }, { 1, 0.82, 0.3 }, { 0.6, 0.6, 0.62 }
+local ICON = "Interface\\Icons\\"
+local M = function(v) return ns.MoneyText(math.floor((v or 0) + 0.5)) end
+local SRC = { vendor = "chez un marchand", ah = "à l'hôtel des ventes", craft = "à fabriquer" }
+local STANDING = { "Haï", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
+local function again() ns:ShowHub("crates") end
+
+-- Clic : la recette si tu sais le fabriquer pour moins cher, sinon l'objet à l'hôtel des ventes
+local function buy(x)
+  local spell = x.src == "craft" and ns.RecipeSpellOfItem(x.item)
+  if spell then return function() ns:_ShowRecipe(spell) end, "Clic : voir la recette" end
+  return function() ns:SearchAH(x.item) end, "Clic : le chercher à l'hôtel des ventes"
+end
+local function ownText(x)
+  if x.own >= x.n then return "|cff59ff73" .. ns.Tr(x.n == 1 and "tu l'as déjà" or "tu les as déjà") .. "|r" end
+  if x.own > 0 then return ns.FrEn("tu en as " .. x.own, "you have " .. x.own) end
+end
+local function perFavor(v) return ns.FrEn(M(v) .. " la faveur", M(v) .. " per Favor") end
+local function crateRow(c, level)
+  local crate, x = c.crate, c.best or c.lots[1]
+  local far = level < crate.level
+  local tips = { c.lots[2] and "Un seul de ces lots la remplit :" or "Ce qui la remplit :" }
+  for _, l in ipairs(c.lots) do
+    tips[#tips + 1] = ns.LotText(l) .. " · " .. (l.cost and M(l.cost) or ns.Tr("prix inconnu")) .. (l.cost and l.src and " " .. ns.Tr(SRC[l.src]) or "") .. (ownText(l) and " · " .. ownText(l) or "")
+  end
+  tips[#tips + 1] = ns.FrEn("Rapporte " .. crate.favor .. " faveurs marchandes et " .. M(crate.money), "Gives " .. crate.favor .. " Merchant's Favor and " .. M(crate.money))
+  local go, tip = buy(x)
+  local show = c.ready and c.have > 0 and c.ready or x
+  return { key = "crate:" .. crate.id, title = (c.have > 1 and c.have .. " × " or "") .. ns.CrateName(crate), quality = crate.craft and 2 or 1, icon = itemIcon(x.item), noWish = true,
+    titleColor = far and GREY_T or nil, sub = ns.LotText(show) .. (ownText(show) and " · " .. ownText(show) or ""),
+    right = far and ns.FrEn("niveau " .. crate.level, "level " .. crate.level) or show.own >= show.n and c.have > 0 and "Prête à remplir" or x.cost and M(x.cost) or "", rightColor = far and GREY_T or show.own >= show.n and c.have > 0 and GREEN_T or nil,
+    right2 = not far and c.per and perFavor(c.per) or "+" .. crate.favor, tipLines = tips, tip = tip, onClick = go }
+end
+local function crateRows(all, level)
+  local list, mine, near, blind, far = {}, {}, {}, {}, {}
+  for _, c in ipairs(all) do
+    local t = c.have > 0 and mine or level < c.crate.level and far or c.per and near or blind
+    t[#t + 1] = c
+  end
+  local function put(header, t)
+    if #t == 0 then return end
+    list[#list + 1] = { header = header, count = #t }
+    for _, c in ipairs(t) do list[#list + 1] = crateRow(c, level) end
+  end
+  put("Dans tes sacs", mine); put("Les moins chères à remplir", near); put("Prix à lire", blind); put("Plus tard", far)
+  return list, near[1] or mine[1]
+end
+
+local function writRow(w)
+  local wr, x = w.writ, w.lot
+  local tips = { ns.LotText(x) .. (x.cost and " · " .. M(x.cost) .. " " .. ns.Tr(SRC[x.src]) or " · " .. ns.Tr("prix inconnu")) .. (ownText(x) and " · " .. ownText(x) or "") }
+  if w.have > 0 then tips[2] = "La commission est dans tes sacs."
+  else tips[2] = w.paper and ns.FrEn("La commission : " .. M(w.paper) .. " à l'hôtel des ventes", "The writ: " .. M(w.paper) .. " at the auction house") or "La commission n'a pas de prix connu : elle n'est pas comptée." end
+  tips[3] = ns.FrEn("Rapporte " .. wr.rep .. " de réputation et une bourse, jusqu'à " .. M(wr.purse), "Gives " .. wr.rep .. " reputation and a pouch, up to " .. M(wr.purse))
+  if x.craft then tips[4] = "Un de tes personnages sait le fabriquer." end
+  local go, tip = buy(x)
+  local ready = w.have > 0 and x.own >= x.n
+  return { key = "writ:" .. wr.id, title = (x.n > 1 and x.n .. " × " or "") .. (ns:ItemLinkOrName(x.item):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|H.-|h", ""):gsub("|[hr]", ""):gsub("[%[%]]", "")), id = x.item,
+    sub = ns.CrateRank(wr.rank) .. " · +" .. wr.rep .. ns.Tr(" de réputation") .. (ownText(x) and " · " .. ownText(x) or "") .. (x.craft and " · " .. ns.Tr("tu sais le fabriquer") or ""), noWish = true,
+    right = ready and "À livrer" or w.cost and M(w.cost) or "", rightColor = ready and GREEN_T or nil, right2 = w.have > 0 and "dans tes sacs" or w.paper and "commission comprise" or "", tipLines = tips, tip = tip, onClick = go }
+end
+local function writRows(all)
+  local list, mine, near, blind, done, left = {}, {}, {}, {}, 0, 0
+  for _, w in ipairs(all) do
+    if not w.done then left = left + w.writ.rep end
+    if w.done then done = done + 1
+    elseif hub.writMine ~= true or w.lot.craft or w.have > 0 then local t = w.have > 0 and mine or w.per and near or blind; t[#t + 1] = w end
+  end
+  local function put(header, t)
+    if #t == 0 then return end
+    list[#list + 1] = { header = header, count = #t }
+    for _, w in ipairs(t) do list[#list + 1] = writRow(w) end
+  end
+  put("Dans tes sacs", mine); put("Les moins chères pour ta réputation", near); put("Prix à lire", blind)
+  return list, done, #mine, left
+end
+
+PAGE_FUNCS.crates = function()
+  clearToolbar()
+  hub.pageTitle:SetText("Caisses et commissions")
+  local view = hub.crateView == "writs" and "writs" or "crates"
+  ns._ToolChoice(1, "Voir", { { "crates", "Les caisses détournées", "les caisses" }, { "writs", "Les commissions d'artisan", "les commissions" } }, view, function(v) hub.crateView = v; resetScroll(); again() end)
+  local n = 2
+  if view == "crates" then
+    toolButton(n, "Où les rendre", 130, function() local map, x, y, who = ns.CrateDesk(); ns.GoTo(map, x, y, who, true) end).tip = "Pose un repère chez le marchand de ta faction et ouvre la carte"; n = n + 1
+  else
+    ns._ToolCheck(n, "Que je sais fabriquer", hub.writMine == true, function() hub.writMine = hub.writMine ~= true; resetScroll(); again() end).tip = "Seulement les objets qu'un de tes personnages sait faire"; n = n + 1
+  end
+  if ns:IsAHOpen() then
+    local scanning = ns:IsReagentScanning()
+    local b = toolButton(n, scanning and "Lecture…" or "Lire les prix (HV)", 150, function() ns:ScanReagentPrices(ns:CrateItems(view)) end)
+    b.tip = "Lit à l'hôtel des ventes le prix de ce qu'il faut fournir."
+    b:SetUsable(not scanning)
+  end
+  local have, icon = ns:FavorCount()
+  local st = ns:FactionStanding(ns.TradeFaction())
+  local rep = { st and STANDING[st] or "—", ns.FactionName(ns.TradeFaction()) or "Ta faction du commerce", ICON .. "INV_Misc_Note_01" }
+  local level = UnitLevel and UnitLevel("player") or 60
+  placeList(LIST_TOP - 88)
+  if view == "crates" then
+    hub.pageSub:SetText("Une caisse se remplit avec un seul lot, au choix. Voici le moins cher de chacune, aux prix de ton royaume.")
+    local list, best = crateRows(ns:CrateList(), level)
+    local bags = 0
+    for _, c in ipairs(ns:CrateList()) do bags = bags + c.have end
+    showTiles({
+      { tostring(have), "Tes faveurs marchandes", icon or ICON .. "INV_Misc_Coin_02" },
+      { best and best.per and ns.MoneyShort(best.per + 0.5) or "—", "La faveur au meilleur prix", ICON .. "INV_Misc_Coin_01" },
+      { tostring(bags), "Caisses dans tes sacs", ICON .. "INV_Crate_03" }, rep })
+    showRows(list)
+  else
+    hub.pageSub:SetText("Chacune ne compte qu'une fois par personnage. Celles que tu as déjà faites ne sont plus dans la liste.")
+    local list, done, bags, left = writRows(ns:WritList())
+    showTiles({
+      { done .. " / 150", "Commissions faites", ICON .. "INV_Misc_Note_02", done / 150 * 100 },
+      { left > 0 and "+" .. (BreakUpLargeNumbers and BreakUpLargeNumbers(left) or left) or "0", "Réputation encore à gagner", ICON .. "Spell_ChargePositive" },
+      { tostring(bags), "Dans tes sacs", ICON .. "INV_Misc_Bag_10" }, rep })
+    showRows(list, hub.writMine == true and "Aucune des commissions qui te restent n'est à la portée de tes personnages." or "Tu as fait toutes les commissions, bravo !")
+  end
+end
+end)

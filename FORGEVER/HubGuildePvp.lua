@@ -518,7 +518,7 @@ end
 GUILD_TABS.pvp = function()
   local list = ns:GuildPvP()
   if #list == 0 then return {}, "Personne dans le classement pour l'instant. Les membres qui ont l'addon y entrent tout seuls, dès leur connexion." end
-  for _, r in ipairs(hub.rows) do r:Hide() end
+  ns._HideRows()
   hub.free:SetText(""); hub.scroll:Hide()
   local f = hub.gpvp or build()
   hub.gpvp = f

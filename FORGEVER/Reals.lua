@@ -48,7 +48,7 @@ end
 -- Ce boss en donne ? Renvoie combien, et vrai si on l'a vu en donner. nil : non (raid, petit boss, jamais rien eu)
 function ns:RealGives(npc, zid)
   local s = store()
-  if not s then return nil end
+  if not s or npc == 0 then return nil end -- (0 : butin des monstres de l'instance, pas un boss)
   if s.gives[npc] then return s.gives[npc], true end
   if (s.none[npc] or 0) >= 2 then return nil end
   if GIVERS[npc] or (zid and ALL_BOSSES[ns.WingParent(zid)] and not ns.IsRareBoss(npc)) then return 1, false end

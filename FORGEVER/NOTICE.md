@@ -29,7 +29,10 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Où trouver chaque recette (RecipeSourcesData.lua)** : créatures, boss, vendeurs et contenants de l'addon
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later, d'après QuestieDB et
   Wowhead Forever (infobulles publiques) ; zones et noms français des PNJ tirés de QuestieDB (GPL-3) ; numéros des lieux lus sur
-  [wago.tools](https://wago.tools). Généré par tools/gen_recipe_sources.lua.
+  [wago.tools](https://wago.tools). Généré par tools/gen_recipe_sources.lua, complété le 11/12/2026 avec les vendeurs et le
+  butin donnés par « What's Training? » v12 (licence MIT).
+- **Recettes qui tombent sur des monstres de toutes les zones (RecipeWorldData.lua)** : niveaux des monstres et zone, tirés de
+  « What's Training? » v12 (Fusionpit), licence MIT (texte ci-dessous). Généré par tools/gen_recipe_world.lua.
 - **Page Confort (Confort*.lua, HubConfort.lua)** : la liste des aides et leur comportement s'inspirent de la page
   « Quality of Life » de [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence
   GPL-3.0-or-later ; code écrit pour FORGEVER, même licence.
@@ -66,6 +69,22 @@ Copyright (c) 2026 Vincent (CronoBots).
   WoW Forever sur [wago.tools](https://wago.tools). Généré par tools/gen_vendor_prices.py.
 - **Nourriture, élixirs, huiles et pierres (ConsommablesData.lua)** : buffs et caractéristiques lus dans les tables du client
   WoW Forever sur [wago.tools](https://wago.tools). Généré par tools/gen_consumables.py.
+- **Herbes et filons sur la carte (RecoltesData.lua)** : emplacements, compétence demandée et noms tirés de
+  [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3). Généré par tools/gen_recoltes.lua.
+- **Monter un métier (PlanMetierData.lua, PlanMetier.lua)** : ateliers et outils de chaque recette lus dans les tables du
+  client WoW Forever sur [wago.tools](https://wago.tools) ; maîtres, quêtes et bêtes à dépecer tirés de QuestieDB (GPL-3) ;
+  paliers de récolte vérifiés sur [wow-professions.com](https://www.wow-professions.com/forever/) et
+  [games.gg](https://games.gg/world-of-warcraft/guides/). Le chemin est calculé par l'addon. Généré par tools/gen_plan_metier.lua.
+- **Pêche (ConfortPeche.lua)** : niveau des eaux et appâts relevés sur
+  [Icy Veins](https://www.icy-veins.com/wow-forever/fishing) et
+  [Pro Game Guides](https://progameguides.com/wow/wow-classic-fishing-skill-level-by-zone/), cannes et chapeaux lus sur
+  [wago.tools](https://wago.tools).
+- **Caisses détournées et commissions d'artisan (CaissesData.lua)** : tables du client WoW Forever lues sur
+  [wago.tools](https://wago.tools) ; lots, faveurs et quantités vérifiés sur
+  [The Forever Era](https://theforeverera.com/en/merchants-favor/), [Zockify](https://www.zockify.com/forever/waylaid-crates/)
+  et [MetaForge](https://metaforge.app/wow-forever). Généré par tools/gen_caisses.py.
+- **À quoi sert un objet (UsagesData.lua)** : quêtes qui demandent un objet ordinaire, tirées de
+  [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3). Généré par tools/gen_usages.lua.
 - **Réaux de Terremine (Reals.lua)** : boss et prix relevés sur [Wowhead Forever](https://www.wowhead.com/forever),
   [forg.gg](https://forg.gg/en/forever/tips/undermine-real) et
   [wowforevertierlist.org](https://wowforevertierlist.org/guides/undermine-reals), puis corrigés par ce que tes boss donnent.
@@ -89,7 +108,9 @@ Copyright (c) 2026 Vincent (CronoBots).
   Seuls des numéros d'objet et des décomptes sont repris, ni textes ni images. Ces sites ne sont pas associés à ce
   projet. Généré par tools/gen_consensus.py ; listes et adresses des pages dans tools/bis_sources/.
 - **Objets, ensembles et enchantements** : base de [WoWSims Forever](https://github.com/wowsims/forever), licence MIT,
-  « Copyright (c) 2022 wowsims team » (texte de la licence ci-dessous).
+  « Copyright (c) 2022 wowsims team » (texte de la licence ci-dessous). Contrôlés le 11/12/2026 avec les tables du client
+  WoW Forever et les correctifs de Blizzard sur [wago.tools](https://wago.tools) (pénalités, bonus d'ensemble) ; butin des
+  raids complété avec [Method](https://www.method.gg/wow-forever/all-wow-forever-phase-1-raid-loot-hyjal-summit-the-barrow-deeps-and-onyxias-lair).
 - **Poids de l'expertise (Data.lua)** : préréglages de poids de [WoWSims Forever](https://github.com/wowsims/forever)
   (ui/specs/*/presets.ts et ui/specs/druid/feral_ep.ts, commit ee21e3521a du 08/12/2026), licence MIT ; seuls des
   nombres sont repris, convertis en points de puissance d'attaque par 1 %.

@@ -17,6 +17,7 @@ local function split(s, sep)
   return t
 end
 
+local NONE = {} -- liste vide commune : jamais modifiée
 local function recipes(skillLine)
   if parsed[skillLine] then return parsed[skillLine] end
   local out = {}
@@ -38,6 +39,9 @@ local function recipes(skillLine)
       local id, area, fac, lvl = p:match("^(%d+):([^:]*):(%a?):(%d*)$")
       if id then r.quests[#r.quests + 1] = { id = tonumber(id), area = tonumber(area), fac = fac ~= "" and fac or nil, level = tonumber(lvl) } end
     end
+    if #r.rep == 0 then r.rep = NONE end
+    if #r.vendors == 0 then r.vendors = NONE end
+    if #r.quests == 0 then r.quests = NONE end
     out[#out + 1] = r
   end
   parsed[skillLine] = out

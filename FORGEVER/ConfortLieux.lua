@@ -74,6 +74,8 @@ local function openMap(map)
   pcall((C_Map and C_Map.OpenWorldMap) or function() end, map)
 end
 
+ns.OpenMapOn = openMap
+
 -- Petite fenêtre à l'écran, que l'on déplace et qui garde sa place. Elle a l'allure des infobulles du jeu (demandé le
 -- 11/12/2026, capture à l'appui) : leur cadre, leur fond et leur police ; le titre garde la couleur de l'addon.
 local function gameFont(t, size)
@@ -545,7 +547,7 @@ local function placeButton()
     local near = {}
     for _, parent in ipairs({ WorldMapFrame, box }) do
       for _, f in ipairs({ parent:GetChildren() }) do
-        if f ~= button and not (f.IsForbidden and f:IsForbidden()) and f:IsShown() then
+        if f ~= button and f ~= ns._GatherButton and not (f.IsForbidden and f:IsForbidden()) and f:IsShown() then
           local l, t, w, h = f:GetLeft(), f:GetTop(), f:GetWidth(), f:GetHeight()
           if ns.isNum(l) and ns.isNum(t) and ns.isNum(w) and ns.isNum(h) and h > 8 and h <= 44 and w <= 260 and l - left > -20 and l - left < 36 and top - t > -20 then
             near[#near + 1] = { top - t, h }
@@ -575,6 +577,7 @@ local function setupButton()
       GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ns._MapButton = button -- (Recoltes.lua range le sien à côté)
   end
   button:SetShown(want)
   placeButton()

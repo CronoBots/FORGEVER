@@ -365,7 +365,7 @@ local function navButton(v, i)
   v.nav[i] = b
   return b
 end
--- onlyMine : seulement tes métiers (« À apprendre », « Coûts de fabrication ») ; hits : pendant une recherche, les
+-- onlyMine : « plan » : les tiens, puis les autres (« Monter son métier ») ; true : seulement tes métiers (« À apprendre », « Coûts de fabrication ») ; hits : pendant une recherche, les
 -- recettes trouvées par métier, à la place du nombre de membres
 local function drawNav(v, line, onPick, onlyMine, hits)
   for _, b in ipairs(v.nav) do b:Hide() end
@@ -381,7 +381,7 @@ local function drawNav(v, line, onPick, onlyMine, hits)
     local h = p and 38 or 30
     b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, -y); b:SetHeight(h); y = y + h + 2
     b.icon:SetTexture(tex); b.name:SetText(name)
-    if hits and l >= 0 then num = hits[l] or 0 elseif who then num = #who end
+    if hits and l >= 0 then num = hits[l] or 0 elseif who and not onlyMine then num = #who end
     b:SetAlpha(hits and l > 0 and num == 0 and 0.45 or 1)
     b.num:SetText(num and tostring(num) or "")
     if num then b.count:SetWidth(num > 99 and 32 or 24); b.count:Show() else b.count:Hide() end
@@ -411,12 +411,13 @@ local function drawNav(v, line, onPick, onlyMine, hits)
     for _ in pairs(ns.db.favRecipes or {}) do n = n + 1 end
     add(-1, "Favoris", "Interface\\Icons\\Spell_Holy_HolyBolt", nil, "Tes recettes favorites : clic sur l'étoile d'une recette pour l'ajouter", n)
   end
+  if onlyMine == "plan" then add(0, "Comparer", "Interface\\Icons\\INV_Misc_Coin_01", nil, "Ce que coûte chaque métier jusqu'à 300") end
   if not guild then
     for _, l in ipairs(ns.RECIPE_LINES) do
       local p = ranks[l[1]]
       if p then add(l[1], ns.RecipeLineLabel(l[1]), l[3], p, ns.RecipeLineLabel(l[1]) .. " " .. p.rank .. "/" .. p.max) end
     end
-    if onlyMine then return end
+    if onlyMine == true then return end
     if n > 1 then
       v.navSep:ClearAllPoints(); v.navSep:SetPoint("TOPLEFT", 8, -y - 4); v.navSep:SetPoint("TOPRIGHT", v.left, "TOPRIGHT", -8, -y - 4)
       v.navSep:SetVertexColor(rgb(skin().border, 0.9)); v.navSep:Show(); y = y + 9
@@ -1194,9 +1195,9 @@ local function view(parts)
 end
 
 -- Métiers à gauche d'une page en liste (« À apprendre », « Coûts de fabrication ») : la liste commence à leur droite
-function ns:CraftSideNav(line, onPick)
+function ns:CraftSideNav(line, onPick, all)
   local v = view({ left = true })
-  drawNav(v, line, onPick, true)
+  drawNav(v, line, onPick, all and "plan" or true)
   hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", MID_X, LIST_TOP)
   return MID_X
 end
@@ -1214,7 +1215,7 @@ function ns._CraftTitle(tex)
 end
 -- tab : « book » (recettes), « fav » (favoris) ou « list » (liste de courses)
 function ns:ShowCraftBook(tab)
-  for _, r in ipairs(hub.rows) do r:Hide() end
+  ns._HideRows()
   hub.free:SetText("")
   hub.scroll:Hide()
   if tab == "list" then
@@ -1276,6 +1277,9 @@ function ns:ShowCraftBook(tab)
     for _, x in ipairs(FILTERS) do if x[1] == f then label = x[2] end end
     hub.pageTitle:SetText(name .. " · " .. label)
     ns._CraftTitle(tex)
+  end
+  if line == 356 and not fav and rank and side() == "perso" then
+    toolButton(1, ns.FishHolding() and "Ranger ma canne" or "Sortir ma canne", 130, function() ns:FishToggle(); C_Timer.After(1.2, again) end)
   end
   if fav then
     hub.pageTitle:SetText("Recettes favorites"); ns._CraftTitle("Interface\\Icons\\Spell_Holy_HolyBolt")

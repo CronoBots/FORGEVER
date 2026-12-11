@@ -376,6 +376,14 @@ function ns.SafeGUID(unit)
   return g
 end
 
+-- Couleur d'une classe, en « rrggbb », pour un texte
+function ns.ClassHex(class)
+  if class == "SHAMAN" then return "3399ff" end -- (son bleu se lit mal sur un fond sombre)
+  local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class or ""]
+  local function n(v) return math.floor(v * 255 + 0.5) end
+  return c and string.format("%02x%02x%02x", n(c.r), n(c.g), n(c.b)) or "ffffff"
+end
+
 -- Cette unité, c'est moi ? (UnitIsUnit peut rendre une valeur secrète en instance : jamais lue)
 function ns.IsMe(unit)
   local g = ns.SafeGUID(unit)

@@ -31,12 +31,19 @@ check("plus de raid annoncé sans butin", ns.ANNOUNCED_RAIDS == nil)
 check("pas encore ouverts la veille", ns:InstanceOpen(HYJAL, "2026-12-08") == false and ns:InstanceOpen(SAISONS, "2026-12-08") == false)
 local function bosses(zid)
   local out = {}
-  for _, g in ipairs(ns:InstanceContent(zid)) do if g.kind == "boss" then out[#out + 1] = g end end
+  local mobs
+  for _, g in ipairs(ns:InstanceContent(zid)) do
+    if g.kind == "boss" and g.npc == 0 then mobs = g -- (butin des monstres du raid, après les boss)
+    elseif g.kind == "boss" then out[#out + 1] = g; if mobs then out.late = true end end
+  end
+  out.mobs = mobs
   return out
 end
 local h, s = bosses(HYJAL), bosses(SAISONS)
 check("Sommet d'Hyjal : 13 boss, dans l'ordre du raid", #h == 13 and h[1].npc == 249790 and h[13].npc == 250079, #h)
 check("Les profondeurs des Saisons : 5 boss dont le butin est connu", #s == 5 and s[5].npc == 259867, #s)
+check("butin des monstres des deux raids, après les boss", h.mobs and s.mobs and #h.mobs.items == 6 and #s.mobs.items == 3 and not h.late and not s.late
+  and h.mobs.name == "Monstres de l'instance")
 local noName, noLoot = 0, 0
 for _, l in ipairs({ h, s }) do for _, b in ipairs(l) do if not ns.NpcName(b.npc) then noName = noName + 1 end if #b.items == 0 then noLoot = noLoot + 1 end end end
 check("chaque boss a un nom et du butin", noName == 0 and noLoot == 0)

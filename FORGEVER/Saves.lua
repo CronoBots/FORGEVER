@@ -44,6 +44,35 @@ function ns.SpanText(s)
 end
 
 ---------------------------------------------------------------------------
+-- Quel raid ? Le texte d'une sortie est libre (« MC », « Onyxia », « AQ40 »…) ; le raid, puis l'accès demandé
+---------------------------------------------------------------------------
+-- { numéro de carte (ns.RAIDS), accès demandé (ns.ATTUNEMENTS), mots qui le désignent }
+local NAMES = {
+  { 409, "mc", "mc", "coeur du magma", "molten core", "magma" },
+  { 469, "bwl", "bwl", "aile noire", "blackwing" },
+  { 249, "ony", "ony", "onyxia" },
+  { 533, "naxx", "naxx", "naxxramas" },
+  { 309, nil, "zg", "zul'gurub", "zul gurub" },
+  { 509, nil, "aq20", "ruines", "ruins" },
+  { 531, nil, "aq40", "aq", "ahn'qiraj" },
+  { 2981, nil, "hyjal" },
+  { 3052, nil, "saisons", "barrow", "barrows" },
+}
+function ns.RaidOfText(txt)
+  local t = " " .. ns.Fold(txt or ""):gsub("[’`]", "'") .. " "
+  for _, n in ipairs(NAMES) do
+    for i = 3, #n do
+      local s, e = t:find(n[i], 1, true)
+      -- (sigle : mot entier ; nom : n'importe où)
+      if s and (#n[i] > 4 or (t:sub(s - 1, s - 1):match("[^%w]") and t:sub(e + 1, e + 1):match("[^%w]"))) then
+        for _, r in ipairs(ns.RAIDS) do if r.map == n[1] then return r, n[2] end end
+      end
+    end
+  end
+  return nil
+end
+
+---------------------------------------------------------------------------
 -- Sauvegardes de chaque personnage
 ---------------------------------------------------------------------------
 local function store() ns.db.saves = ns.db.saves or {}; return ns.db.saves end

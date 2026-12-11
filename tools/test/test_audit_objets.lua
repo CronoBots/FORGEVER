@@ -117,7 +117,40 @@ local reads, realDB = 0, ns.DBItem
 ns.DBItem = function(id) reads = reads + 1; return realDB(id) end
 local idx = ns:InstanceIndex()
 ns.DBItem = realDB
-check("instances : seules les fiches d'une instance sont lues (" .. reads .. ")", reads > 500 and reads < 2500)
+check("instances : rangées sans lire ni garder une seule fiche (" .. reads .. ")", reads == 0)
+do
+  local zones, objets = 0, 0
+  for _, z in pairs(idx) do zones = zones + 1; objets = objets + #z.ids end
+  check("instances : " .. zones .. " zones, " .. objets .. " objets rangés", zones > 25 and objets > 1500)
+  -- Préparé au fil des images après la connexion : le même rangement
+  local warm = {}
+  for id, raw in pairs(ns.ITEMS_DB) do ns._InstanceWarm.add(warm, id, raw) end
+  local same = 0
+  for zid, z in pairs(idx) do if warm[zid] and #warm[zid].ids == #z.ids and warm[zid].date == z.date and warm[zid].open == z.open then same = same + 1 end end
+  check("instances préparées à la connexion : les mêmes", same == zones)
+end
+-- Pénalités lues dans les fichiers du jeu : une stat négative reste négative, et compte contre l'objet
+do
+  local d = ns.DBItem(278239)
+  check("pénalité : Endurance -20 sur l'objet 278239", d and d.stats.STA == -20)
+  local n = 0
+  for _, raw in pairs(ns.ITEMS_DB) do if raw:find("=-", 1, true) then n = n + 1 end end
+  check("pénalités : " .. n .. " objets", n >= 15)
+end
+-- Bonus d'ensemble lus dans les fichiers du jeu et ses correctifs du 11/12/2026
+do
+  local function bonus(set, n, stat)
+    for _, b in ipairs(ns.SETS[set] and ns.SETS[set].b or {}) do if b[1] == n then return b[2][stat] end end
+  end
+  check("bonus d'ensemble complétés", bonus(122, 2, "HIT") == 5 and bonus(123, 5, "CRIT") == 21 and bonus(124, 5, "EXP") == 20
+    and bonus(1968, 6, "SPHOLY") == 29 and bonus(261, 3, "CRIT") == 14)
+end
+-- Butin des monstres des raids de la phase 1 (sans boss) : rangé sous « Monstres de l'instance »
+do
+  local z, h = idx[16871], idx[16597]
+  check("profondeurs des Saisons : butin des monstres", z and z.bosses[0] and #z.bosses[0] == 3)
+  check("sommet d'Hyjal : butin des monstres", h and h.bosses[0] and #h.bosses[0] == 6)
+end
 local ref = {}
 for id in pairs(ns.ITEMS_DB) do
   local d = ns.DBItem(id)

@@ -169,7 +169,7 @@ PAGE_FUNCS.gear = function()
   -- Ensembles par spé : mettre, enregistrer, oublier (Ensembles.lua) ; équiper le meilleur : résumé à droite
   toolButton(1, "Ensembles ▾", 130, function(self) ns._GearSetMenu(self) end)
   hub.scroll:Hide()
-  for _, r in ipairs(hub.rows) do r:Hide() end
+  ns._HideRows()
   if hub.armory.layout then hub.armory.layout() end
   hub.armory:Show()
   updateArmory()
@@ -617,6 +617,7 @@ PAGE_FUNCS.profs = function()
   local tab = hub.profTab or "book"
   if tab ~= "learn" and tab ~= "cost" and tab ~= "plan" then return ns:ShowCraftBook(tab) end
   hub.pageTitle:SetText(tab == "learn" and "Recettes à apprendre" or tab == "plan" and "Monter son métier" or "Coûts et bénéfices")
+  if tab == "plan" then return ns._ProfPlan(profs) end -- (HubPlanMetier.lua)
   if #profs == 0 then
     hub.pageSub:SetText("")
     showText("Aucun métier appris (ou le client ne donne pas encore tes métiers).")
@@ -632,7 +633,6 @@ PAGE_FUNCS.profs = function()
   -- Filtre « D'où vient la recette » pour les recettes à trouver ailleurs
   local SRC_CHOICES = { { false, "Toutes les sources", "toutes" }, { "v", "Vendeur" }, { "d", "Butin" }, { "r", "Réputation" }, { "q", "Quête" }, { "w", "Monde" } }
   if tab == "cost" then return PAGE_CRAFT_COSTS(cur) end
-  if tab == "plan" then return ns._ProfPlanPage(cur, left) end
   ns._ToolChoice(1, "Source", SRC_CHOICES, hub.profSrc or false, function(v) hub.profSrc = v; resetScroll(); ns:ShowHub("profs") end)
   local plan = ns:ProfessionPlan(cur, 25)
   local spec = plan.spec
@@ -745,7 +745,7 @@ PAGE_FUNCS.talents = function()
   end
   local budget = ns:TalentBudget()
   hub.scroll:Hide()
-  for _, r in ipairs(hub.rows) do r:Hide() end
+  ns._HideRows()
   hub.talGrid:Show()
 
   if hub.talTab == "builds" and cur then
@@ -1587,16 +1587,18 @@ PAGE_FUNCS.instances = function()
     local open, when = ns:InstanceOpen(zid)
     if open == false and when then lvl = lvl .. " · " .. ns.OpenDateText(when) end
     local nq = math.max(#quests, (ns:InstanceQuestCount(zid)))
-    -- Raid récent : certains boss n'ont pas encore de butin connu
-    local all = #bosses
+    -- Raid récent : certains boss n'ont pas encore de butin connu (les monstres de l'instance ne sont pas un boss)
+    local nb = 0
+    for _, g in ipairs(bosses) do if g.npc ~= 0 then nb = nb + 1 end end
+    local all = nb
     for _, r in ipairs(ns.RAIDS or {}) do if r.zid == zid and (r.boss or 0) > all then all = r.boss end end
     hub.pageSub:SetText(string.format("%s · niveau %s · %d joueurs · %s%s. En vert : ce qui t'améliore pour ta spé.",
       ns.IsRaidInstance(zid) and "Raid" or "Donjon", lvl, info and info[3] or 5, all .. ns.FrEn(" boss", all == 1 and " boss" or " bosses")
-        .. (all > #bosses and ns.FrEn(", butin connu pour " .. #bosses, ", loot known for " .. #bosses) or ""),
+        .. (all > nb and ns.FrEn(", butin connu pour " .. nb, ", loot known for " .. nb) or ""),
       nq > 0 and " · " .. ns.N(nq, "quête", "quêtes") or ""))
     hub.toolFirst = true
     toolButton(1, "← Retour", 90, function() hub.instSel = false; hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end)
-    local tabs = { { "boss", ns.FrEn("Boss", "Bosses") .. " (" .. #bosses .. ")" }, { "quests", "Quêtes (" .. nq .. ")" }, { "loot", "Tout le butin" } }
+    local tabs = { { "boss", ns.FrEn("Boss", "Bosses") .. " (" .. nb .. ")" }, { "quests", "Quêtes (" .. nq .. ")" }, { "loot", "Tout le butin" } }
     for i, t in ipairs(tabs) do
       toolButton(i + 1, t[2], 80, function() hub.instTab = t[1]; hub.instBoss = false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0; resetScroll(); ns:ShowHub("instances") end, hub.instTab == t[1], "seg")
     end
@@ -1615,7 +1617,7 @@ PAGE_FUNCS.instances = function()
     local list = {}
     if hub.instTab == "quests" then
       hub.scroll:Hide()
-      for _, r in ipairs(hub.rows) do r:Hide() end
+      ns._HideRows()
       hub.instView = hub.instView or buildInstView(hub)
       local say = ns._DrawInstQuests(hub.instView, zid, keep)
       if say and open ~= false then hub.pageSub:SetText(say) end -- (pas encore ouvert : sa date reste)
@@ -1636,7 +1638,7 @@ PAGE_FUNCS.instances = function()
       end
     else
       hub.scroll:Hide()
-      for _, r in ipairs(hub.rows) do r:Hide() end
+      ns._HideRows()
       hub.instView = hub.instView or buildInstView(hub)
       drawInstBosses(hub.instView, zid, bosses, keep)
       return
@@ -1662,7 +1664,7 @@ PAGE_FUNCS.instances = function()
   end
   if #cards > 0 then
     hub.scroll:Hide()
-    for _, r in ipairs(hub.rows) do r:Hide() end
+    ns._HideRows()
     hub.instView = hub.instView or buildInstView(hub)
     drawInstCards(hub.instView, cards)
     return
@@ -1787,6 +1789,8 @@ PAGE_FUNCS.bags = function()
     if v == "*" then hub.bagView = "chars" else hub.pbWho, hub.pbTab = v, 1; hub.bagView = onBank and view or bankView() end
     resetScroll(); ns:ShowHub("bags")
   end)
+  -- (enchanteur : un clic par objet, ConfortDesenchant.lua)
+  if ns:CanDisenchant() then toolButton(view == "chars" and 2 or 3, "Désenchanter", 130, function() ns:DisenchantToggle(true) end).tip = "Une petite fenêtre prépare chaque objet : un clic, et il part" end
   if view == "chars" then charsList() return end
   local r = ns:Inventories()[who] or {}
   local name = ns.ShortName(who)

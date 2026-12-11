@@ -300,11 +300,7 @@ local function iconOf(id)
   local get = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
   return (get and get(id)) or "Interface\\Icons\\INV_Misc_QuestionMark"
 end
-local function classHex(class)
-  local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[class or ""]
-  if class == "SHAMAN" then return "3399ff" end -- (son bleu se lit mal sur un fond sombre)
-  return c and hex({ c.r, c.g, c.b }) or "ffffff"
-end
+local classHex = ns.ClassHex
 -- « Kern +5.1 +1 » : ce que l'objet apporte aux membres du groupe qui ont l'addon ; names : « Kern, Sneezy »
 local function groupText(list, maxN, names)
   local parts, firsts = {}, {}

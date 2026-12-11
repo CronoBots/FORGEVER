@@ -26,6 +26,8 @@ local LOCS = {
 local QUALITY_COLOR = { [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000" }
 
 local parsed = {}
+-- Valeurs les plus courantes d'une fiche (armure, sans classe imposée, sans camp…), communes à toutes
+local PLAIN = { __index = { cls = 4, sub = 0, req = 1, ilvl = 0, q = 2, mask = 0, fac = 0, dps = 0, speed = 0, set = 0, unique = false, src = "" } }
 local ROW = "^" .. string.rep("([^|]*)|", 14) .. "([^|]*)" -- les 15 champs d'une ligne de la base, lus d'un coup
 
 -- Fiche d'un objet de la base (nil s'il n'y est pas)
@@ -62,12 +64,18 @@ function ns.DBItem(id)
   for k, v in (f9 or ""):gmatch("(%u[%u%d]*)=([%d%.%-]+)") do stats[k] = tonumber(v) end
   local dps = tonumber(f10) or 0
   if dps > 0 then stats.DPS = dps end
-  d = {
-    id = id, loc = LOCS[tonumber(f1) or 0], cls = tonumber(f2) or 4, sub = tonumber(f3) or 0,
-    req = tonumber(f4) or 1, ilvl = tonumber(f5) or 0, q = tonumber(f6) or 2, mask = tonumber(f7) or 0,
-    fac = tonumber(f8) or 0, stats = stats, dps = dps, speed = tonumber(f11) or 0, set = tonumber(f12) or 0,
-    unique = f13 == "1", date = f14 ~= "" and f14 or nil, src = f15 or "",
-  }
+  -- (seulement ce qui diffère de PLAIN : deux fois moins de mémoire pour les milliers de fiches gardées)
+  d = setmetatable({ id = id, loc = LOCS[tonumber(f1) or 0], req = tonumber(f4), ilvl = tonumber(f5), q = tonumber(f6), stats = stats, src = f15 }, PLAIN)
+  local cls, sub, mask, fac, speed, set = tonumber(f2), tonumber(f3), tonumber(f7), tonumber(f8), tonumber(f11), tonumber(f12)
+  if cls and cls ~= 4 then d.cls = cls end
+  if sub and sub ~= 0 then d.sub = sub end
+  if mask then d.mask = mask end
+  if fac then d.fac = fac end
+  if dps > 0 then d.dps = dps end
+  if speed then d.speed = speed end
+  if set then d.set = set end
+  if f13 == "1" then d.unique = true end
+  if f14 ~= "" then d.date = f14 end
   -- Objet vert à enchantement aléatoire marqué JcJ par la base WoWSims (« Champion's Armor of the Bear »,
   -- « Warlord's Axe ») : butin dans le monde, sans camp (LooksData.lua, tools/gen_looks.py)
   if d.src == "p" and ns.NOT_PVP and ns.NOT_PVP[id] then d.src = "" end
@@ -188,6 +196,22 @@ local function rawMayWear(raw, class, maxLevel)
   return true
 end
 ns._RawMayWear = rawMayWear
+-- Lu sur la ligne brute, sans garder la fiche : type d'armure (1 tissu à 4 plaques, rien pour une cape ou une arme), et
+-- vrai si l'objet est réservé à d'autres classes
+function ns.RawArmor(id, class)
+  local raw, mask = ns.ITEMS_DB and ns.ITEMS_DB[id], nil
+  local loc, cls, sub
+  if raw then loc, cls, sub, mask = raw:match("^([^|]*)|([^|]*)|([^|]*)|[^|]*|[^|]*|[^|]*|([^|]*)|")
+  else
+    raw = ns.LOOK_ITEMS and ns.LOOK_ITEMS[id]
+    if not raw then return nil, false end
+    loc, sub = raw:match("^(%d+)|(%d+)|")
+  end
+  local bit = CLASS_BIT[class]
+  mask, sub = tonumber(mask) or 0, tonumber(sub) or 0
+  local armor = (tonumber(cls) or 4) == 4 and sub >= 1 and sub <= 4 and LOCS[tonumber(loc) or 0] ~= "INVTYPE_CLOAK" and sub or nil
+  return armor, bit ~= nil and mask ~= 0 and (mask % (bit * 2)) < bit
+end
 
 -- Niveau de réputation actuel (1 haï … 8 exalté), nil si inconnu
 function ns:FactionStanding(id)
@@ -737,22 +761,25 @@ end
 
 -- Base du classement : tout l'équipement du jeu sorti à ce jour que ta classe peut porter au niveau maximum
 -- (sans tenir compte de ton niveau, de ton rang JcJ ni de ce que tu portes) : un classement fixe pour la spé
+local function rankAdd(self, idx, id, raw)
+  local d = (ns._noRawFilter or rawMayWear(raw, idx.class, idx.maxLvl)) and ns.DBItem(id)
+  if d and d.loc and d.src ~= "" and self:CanWear(d, idx.maxLvl) and self:IsOpen(d, idx.today) then
+    local l = idx.byLoc[d.loc]
+    if not l then l = {}; idx.byLoc[d.loc] = l end
+    l[#l + 1] = d
+  end
+end
+local function newRankIndex()
+  local _, class = UnitClass("player")
+  return { today = ns.ContentToday(), class = class, maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60, byLoc = {} }
+end
 function ns:RankIndex()
   local today = ns.ContentToday()
-  local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
   local _, class = UnitClass("player")
   local idx = self._rankIdx
   if idx and idx.today == today and idx.class == class then return idx end
-  idx = { today = today, class = class, byLoc = {} }
-  local pre = not ns._noRawFilter
-  for id, raw in pairs(ns.ITEMS_DB or {}) do
-    local d = (not pre or rawMayWear(raw, class, maxLvl)) and ns.DBItem(id)
-    if d and d.loc and d.src ~= "" and self:CanWear(d, maxLvl) and self:IsOpen(d, today) then
-      local l = idx.byLoc[d.loc]
-      if not l then l = {}; idx.byLoc[d.loc] = l end
-      l[#l + 1] = d
-    end
-  end
+  idx = newRankIndex()
+  for id, raw in pairs(ns.ITEMS_DB or {}) do rankAdd(self, idx, id, raw) end
   self._rankIdx = idx
   return idx
 end
@@ -889,7 +916,7 @@ local function groupList(self, g, key)
     local bestPre = 0
     for _, x in ipairs(scores) do if not x.bis and not x.raid and x.s > bestPre then bestPre = x.s end end
     for _, x in ipairs(scores) do if x.bis and x.s < bestPre + 0.1 then x.s = bestPre + 0.1 end end
-    table.sort(scores, function(a, b) return a.s > b.s end)
+    table.sort(scores, function(a, b) if a.s ~= b.s then return a.s > b.s end return a.id < b.id end) -- (à égalité : toujours le même ordre)
     entry = { list = scores, bestPre = bestPre }
     cache.groups[g.key] = entry
   end
@@ -897,18 +924,23 @@ local function groupList(self, g, key)
 end
 -- Après la connexion : classement préparé en plusieurs images au lieu d'une seule (à-coup de plusieurs dizaines de ms).
 -- Une fenêtre ouverte avant la fin calcule aussitôt ce qui lui manque. « done » est appelé à la fin.
-local WARM_ITEMS = 1000 -- fiches d'objets lues par image
+local WARM_ITEMS = 500 -- fiches d'objets lues par image
 function ns:WarmRanks(done)
-  local _, class = UnitClass("player")
-  local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
-  local db, id, g = ns.ITEMS_DB or {}, nil, 0
+  local db, id, g, idx = ns.ITEMS_DB or {}, nil, 0, newRankIndex()
+  local inst, zones = ns._InstanceWarm, {} -- (les donjons et leur butin, dans la même lecture : Instances.lua)
   local function step()
     if g == 0 then
       for _ = 1, WARM_ITEMS do
         local raw
         id, raw = next(db, id)
-        if id == nil then g = 1; break end
-        if rawMayWear(raw, class, maxLvl) then pcall(ns.DBItem, id) end
+        if id == nil then
+          g = 1
+          if not self._rankIdx then self._rankIdx = idx end -- (dressé au fil des images)
+          if inst then inst.done(zones) end
+          break
+        end
+        pcall(rankAdd, self, idx, id, raw)
+        if inst then pcall(inst.add, zones, id, raw) end
       end
     elseif g == 1 then pcall(self.RankIndex, self); g = 2
     elseif g == 2 then pcall(self.WearableIndex, self); g = 3
@@ -919,6 +951,27 @@ function ns:WarmRanks(done)
         g = g + 1
       end
     else return done() end
+    C_Timer.After(0, step)
+  end
+  step()
+end
+-- Comparaisons à ton équipement préparées quelques-unes par image : la progression du jour et la fiche de guilde, qui
+-- regardent tous les objets du jeu, les trouvent déjà faites. « done » est appelé à la fin, quoi qu'il arrive.
+local WARM_COMPARE = 200 -- comparaisons par image
+function ns:WarmCompare(done)
+  local key, ids = self:GetProfileKey(), {}
+  for loc, l in pairs(self:WearableIndex().byLoc) do
+    if loc ~= "INVTYPE_WEAPON" then for _, d in ipairs(l) do ids[#ids + 1] = d.id end end -- (armes à une main : comparées à part, main par main)
+  end
+  local i, gen = 0, self.valGen
+  local function step()
+    -- (équipement changé entre-temps, ou combat : inutile de continuer)
+    if i >= #ids or self.valGen ~= gen or (InCombatLockdown and InCombatLockdown()) then return done() end
+    for _ = 1, WARM_COMPARE do
+      i = i + 1
+      if not ids[i] then break end
+      pcall(self.CompareToEquipped, self, "wfo:" .. ids[i], key)
+    end
     C_Timer.After(0, step)
   end
   step()

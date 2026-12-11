@@ -17,6 +17,8 @@ ns.ConfortDefine("alertes", "Buffs", {
     more = { { key = "buffTest", kind = "action", button = "Essayer", run = function() ns:TestBuffCards() end } } },
 })
 ns.ConfortDefine("cadres", "Barres d'action", {
+  { key = "buffBar", label = "Le sort d'un buff manquant brille", desc = "Dans ta barre, une lueur douce sur le buff que tu as oublié ou qui va finir.", def = true,
+    more = { { key = "buffBarChoice", kind = "action", button = "Choisir…", run = function() ns:ShowBuffChoice() end } } },
   { key = "lowRank", label = "Sorts de rang dépassé", desc = "Après une visite chez ton maître, te propose de mettre le nouveau rang dans tes barres.", def = true, ofa = "lowRank", ofaDef = true,
     more = { { key = "lowRankCheck", kind = "action", button = "Vérifier", run = function() ns:CheckLowRanks(true) end } } },
 })
@@ -100,6 +102,9 @@ local function castOf(e)
     if n and known[n] then return known[n].id, n end
   end
 end
+-- (pour les autres fichiers : ConfortRendre.lua, ConfortBijoux.lua)
+function ns.KnownSpell(ids) return castOf({ cast = ids }) end
+ns.SpellNameOf = spellName
 local function entries()
   if listed and book then return listed end
   local _, class = UnitClass("player")
@@ -477,6 +482,15 @@ function check()
     end
     table.sort(due, function(a, b) return a.left < b.left end)
   end
+  if ns.BuffGlow then -- (ConfortLueur.lua : le sort brille dans tes barres, même sans les cartes)
+    local names = {}
+    for _, d in ipairs(ns:ConfortOn("buffBar") and due or {}) do
+      local _, name = castOf(d.e)
+      if name and not d.e.track then names[name] = true end
+    end
+    ns.BuffGlow(names)
+  end
+  if not ns:ConfortOn("buffReminder") then due = {} end
   if #due == 0 and now() < testUntil then due[1] = { left = 45, dur = 60, test = true } end
   local timed = false
   for i = 1, MAX do
@@ -510,6 +524,10 @@ end
 ns._CheckBuffs = check
 ns._BuffCards = function() return cards, secures, holder end -- (tests)
 
+-- Grimoire changé : relu à la prochaine demande, même quand le rappel est éteint (ConfortRendre.lua s'en sert aussi)
+local learned = CreateFrame("Frame")
+learned:RegisterEvent("SPELLS_CHANGED")
+learned:SetScript("OnEvent", function() book, listed = nil, nil end)
 -- Événements à part (pas ConfortEvent) : ceux des buffs ne sont demandés que pour le joueur
 local ev = CreateFrame("Frame")
 ev:SetScript("OnEvent", function(_, event, unit, _, spell)
@@ -532,7 +550,7 @@ ev:SetScript("OnEvent", function(_, event, unit, _, spell)
   end
   soon()
 end)
-ns.ConfortWhen({ "buffReminder", "buffSleepCities", "buffFlash", "buffIconOnly", "buffScale", "buffItems", "buffInst" }, function(on)
+ns.ConfortWhen({ "buffReminder", "buffBar", "buffSleepCities", "buffFlash", "buffIconOnly", "buffScale", "buffItems", "buffInst" }, function(on)
   active = on
   if ev.UnregisterAllEvents then ev:UnregisterAllEvents() end
   if on then
@@ -541,9 +559,11 @@ ns.ConfortWhen({ "buffReminder", "buffSleepCities", "buffFlash", "buffIconOnly",
     for _, e in ipairs({ "UNIT_AURA", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_INVENTORY_CHANGED" }) do pcall(ev.RegisterUnitEvent, ev, e, "player") end
   end
   for _, c in ipairs(cards) do c:Hide() end -- (reposées avec les nouveaux réglages)
-  if on and not holder then newCard(1):Hide() end
+  local shown = ns:ConfortOn("buffReminder") -- (sinon, seule la lueur des barres est demandée : ConfortLueur.lua)
+  if shown and not holder then newCard(1):Hide() end
   if holder then holder:SetScale((tonumber(ns:Confort("buffScale")) or 100) / 100) end
-  if on then C_Timer.After(1, check) elseif holder then check() end
+  if on then C_Timer.After(1, check) end
+  if not shown and holder then check() end
 end)
 function ns:TestBuffCards()
   if not self:ConfortOn("buffReminder") then ns.Notice("Active d'abord le rappel de tes buffs.") return end

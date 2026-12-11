@@ -28,6 +28,7 @@ Items.lua
 Enchants.lua
 EnchantEffectsData.lua
 RecipeSourcesData.lua
+RecipeWorldData.lua
 Optimizer.lua
 Extras.lua
 Guide.lua
@@ -50,7 +51,9 @@ Professions.lua
 PrixMarchandsData.lua
 Crafting.lua
 RecipeBook.lua
+PlanMetierData.lua
 PlanMetier.lua
+CaissesData.lua
 SetDonjon.lua
 CraftTracker.lua
 Cooldowns.lua
@@ -81,7 +84,16 @@ LieuxData.lua
 ServicesData.lua
 Services.lua
 ConfortLieux.lua
+RecoltesData.lua
+Recoltes.lua
 ConfortFarm.lua
+ConfortPeche.lua
+ConfortDesenchant.lua
+ConfortRendre.lua
+ConfortBijoux.lua
+ConfortLueur.lua
+PlanGuide.lua
+ConfortGroupe.lua
 ConfortJets.lua
 ConfortGuichet.lua
 ConfortFleche.lua
@@ -93,6 +105,9 @@ ConfortQuetesFRData.lua
 ConfortButinQuetesData.lua
 ConfortBrouillardData.lua
 ConfortQuetes.lua
+Caisses.lua
+UsagesData.lua
+ConfortUsages.lua
 Preparation.lua
 ConfortExploration.lua
 JeuxGuilde.lua
@@ -118,6 +133,7 @@ HubPvp.lua
 HubSaves.lua
 HubReals.lua
 HubPlanMetier.lua
+HubCaisses.lua
 HubPreparation.lua
 Ensembles.lua
 DungeonWindow.lua
@@ -129,4 +145,5 @@ GuildMap.lua
 HubGuildeMap.lua
 HubGuildePvp.lua
 SoireeRaid.lua
+Reservations.lua
 Main.lua

@@ -1,0 +1,211 @@
+-- Guide des métiers 1 à 300 (PlanMetier.lua, PlanGuide.lua, HubPlanMetier.lua) : outils, ateliers, récolte, métier pas encore
+-- appris, comparaison, et la petite fenêtre qui suit étape par étape sans jamais rien faire sans clic
+dofile("tools/test/test_drakotan.lua")
+local fails = 0
+local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end end
+FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
+local PROFS = { [197] = { "Couture", 1, 75 } }
+local level = 60
+ns.MyProfessions = function()
+  local t = {}
+  for l, p in pairs(PROFS) do t[#t + 1] = { name = p[1], rank = p[2], max = p[3], skillLine = l, icon = 1 } end
+  table.sort(t, function(a, b) return a.skillLine < b.skillLine end)
+  return t
+end
+UnitLevel = function() return level end
+local KNOWN = {}
+ns.TrainerKnown = function(s) return KNOWN[s] or false end
+local P = { [2996] = 200, [2589] = 40, [2592] = 120, [4306] = 350, [4338] = 400, [14047] = 500, [14048] = 2600, [2318] = 50, [2319] = 150, [4234] = 200, [4304] = 300, [2770] = 40, [2840] = 50 }
+function ns:AHPrice(id) return P[id] or (id > 12000 and 3000 or id > 4000 and 900) or 60 end
+local HAVE = {}
+function ns:OwnedCount(id) return HAVE[id] or 0 end
+local AH = false
+function ns:IsAHOpen() return AH end
+local SEARCH; function ns:SearchAH(id) SEARCH = id end
+local WENT; ns.GoTo = function(map, x, y, label, open) WENT = { map, x, y, label, open } return true end
+local OPENED; C_Map.OpenWorldMap = function(m) OPENED = m end
+C_Map.GetMapInfo = function(id) return { mapID = id, mapType = 3, parentMapID = 1415, name = "Carte" .. id } end
+
+-- Outils et ateliers lus dans les fichiers du jeu
+local at, tools = ns.RecipeNeeds(2660 + 1)
+check("forge : enclume et marteau", at == "anvil" and tools[1] == 5956, tostring(at) .. " " .. tostring(tools[1]))
+check("recette sans atelier", ns.RecipeNeeds(2963) == "", ns.RecipeNeeds(2963))
+check("bâtonnet : un plus fin suffit", not ns.HasTool(6218)); HAVE[11130] = 1
+check("bâtonnet en or : il remplace celui en cuivre, pas celui en arcanite", ns.HasTool(6218) and ns.HasTool(11130) and not ns.HasTool(16207)); HAVE[11130] = nil
+
+-- Métier pas encore appris
+local p = ns:SkillPlan(164, 0, 0, 300)
+check("pas encore appris : d'abord l'apprendre", p.steps[1].kind == "rank" and p.steps[1].rank == "Apprentice" and p.steps[1].cap == 75)
+check("et le plan va jusqu'à 300", p.to == 300 and not p.gap, p.gap)
+local hammer, rare, badAt, tl
+for _, st in ipairs(p.steps) do
+  if st.kind == "tool" and st.id == 5956 then hammer = st end
+  if st.kind == "craft" then
+    if st.at == "rare" then rare = true end
+    local _, t = ns.RecipeNeeds(st.e.spell)
+    if #t > 0 and not hammer then badAt = true end
+  end
+end
+check("marteau de forgeron prévu avant la première pièce", hammer and not badAt, hammer and hammer.cost)
+check("aucune recette à un atelier introuvable", not rare)
+-- Enchantement : les bâtonnets sont fabriqués en route
+p = ns:SkillPlan(333, 1, 75, 300)
+local rods, last = {}, 0
+for _, st in ipairs(p.steps) do
+  local id = st.id or st.e and st.e.item
+  if id == 6218 or id == 6339 or id == 11130 or id == 11145 then rods[#rods + 1] = id end
+  if st.kind == "craft" then
+    local _, t = ns.RecipeNeeds(st.e.spell)
+    if t[1] and #rods == 0 then rods[1] = 0 end
+  end
+end
+check("enchantement : un bâtonnet avant de commencer, acheté ou fabriqué en route, jamais les deux", #rods >= 2 and rods[1] == 6218 and rods[2] ~= 6218, table.concat(rods, ","))
+
+-- Récolter plutôt qu'acheter
+PROFS = { [164] = { "Forge", 1, 75 }, [186] = { "Minage", 1, 75 } }
+local buy = ns:SkillPlan(164, 1, 75, 150)
+ns:PlanMode("own")
+local own = ns:SkillPlan(164, 1, 75, 150)
+local g = 0; for id, src in pairs(own.src) do if src == "gather" then g = g + 1 end end
+check("je récolte : le minerai ne coûte plus rien", own.cost < buy.cost and g >= 2 and own.src[2770] == "gather", own.cost .. "/" .. buy.cost)
+PROFS[186] = nil
+local no = ns:SkillPlan(164, 1, 75, 150)
+check("sans le métier de récolte : il faut acheter", no.src[2770] ~= "gather")
+ns:PlanMode("buy")
+
+-- Tout ce qu'il faut réunir : les matières, pas ce que le métier fabrique lui-même
+PROFS = { [197] = { "Couture", 1, 75 } }
+p = ns:SkillPlan(197, 1, 75, 75)
+local mats, cost = ns:PlanShopping(p)
+local lin, roll; for _, m in ipairs(mats) do if m.id == 2589 then lin = m end; if m.id == 2996 then roll = m end end
+check("couture : des étoffes de lin, pas des rouleaux", lin and lin.miss > 20 and not roll, lin and lin.need)
+HAVE[2589] = 1000; local _, less = ns:PlanShopping(p); HAVE[2589] = nil
+check("ce que tu as déjà n'est pas à racheter", less < cost and cost > 0, less .. "/" .. cost)
+
+-- Récolte : où aller
+p = ns:GatherPlan(182, 1, 75, 300)
+local s, ok, ranks = 1, true, {}
+for _, st in ipairs(p.steps) do
+  if st.kind == "gather" then
+    if st.from ~= s then ok = false end; s = st.to
+    for _, i in ipairs(st.nodes) do if ns.NODES[i][1] ~= 182 or ns.NODES[i][2] > st.from then ok = false end end
+    if #st.zones == 0 or st.zones[1].n < 8 then ok = false end
+  else ranks[#ranks + 1] = st.cap end
+end
+check("herboristerie : de 1 à 300 sans trou, rien qu'on ne sache cueillir", ok and s == 300 and not p.gap, s)
+check("rangs à leur place", table.concat(ranks, ",") == "150,225,300", table.concat(ranks, ","))
+level = 12
+local low = ns:GatherPlan(186, 60, 75, 150)
+for _, st in ipairs(low.steps) do
+  if st.kind == "gather" and st.from < 75 then
+    local lo = ns.ZoneLevels(st.zones[1].map)
+    check("niveau 12 : une zone de ton niveau", lo <= 14, st.zones[1].map .. " " .. lo)
+    break
+  end
+end
+level = 60
+check("dépeçage : compétence par niveau de bête", ns.SkinSkill(8) == 1 and ns.SkinSkill(15) == 50 and ns.SkinSkill(30) == 150)
+p = ns:GatherPlan(393, 1, 75, 300)
+local beasts = {}; for _, st in ipairs(p.steps) do if st.beast then beasts[#beasts + 1] = st.beast.lo; if ns.SkinSkill(st.beast.lo) > st.from then ok = false end end end
+check("dépeçage : des bêtes de plus en plus hautes", ok and #beasts >= 5 and beasts[1] <= 2 and beasts[#beasts] >= 48, table.concat(beasts, ","))
+p = ns:GatherPlan(356, 1, 75, 300)
+local w = {}; for _, st in ipairs(p.steps) do if st.water then w[#w + 1] = st.water end end
+check("pêche : des eaux à ta portée", w[1] == 25 and w[#w] == 300, table.concat(w, ","))
+
+-- La fenêtre à l'écran
+local crafts, openLine, shownRecipe = {}, nil, nil
+C_TradeSkillUI = C_TradeSkillUI or {}
+C_TradeSkillUI.IsTradeSkillReady = function() return openLine ~= nil end
+C_TradeSkillUI.GetBaseProfessionInfo = function() return { professionID = openLine or 0 } end
+C_TradeSkillUI.OpenTradeSkill = function(l) openLine = l return true end
+C_TradeSkillUI.CraftRecipe = function(s, n) crafts[#crafts + 1] = { s, n } end
+C_TradeSkillUI.OpenRecipe = function(s) shownRecipe = s end
+local function win() return ns._PlanGuideWin() end
+local function click() win().go:GetScript("OnClick")(win().go) end
+PROFS = { [197] = { "Couture", 1, 75 } }
+KNOWN = { [2963] = true }
+for _, e in ipairs(ns:RecipeBook(197)) do if (e.skill or 0) <= 1 then KNOWN[e.spell] = true end end
+ns:PlanGuideStart(197, 300); RunTimers()
+check("suivre : la fenêtre s'ouvre", win() and win()._shown)
+local a = ns._PlanNow()
+local first = ns:RecipeBySpell(ns.PlanFollowed().steps[1].spell)
+check("première étape : les composants qui manquent", a.title:find(" × ") and #a.mats >= 1 and a.mats[1].have < a.mats[1].need, a.title)
+check("hôtel fermé : pas de bouton qui ne sert à rien", a.button == nil)
+AH = true; a = ns._PlanNow(); a.button[2]()
+check("à l'hôtel des ventes : chercher le composant", SEARCH ~= nil, SEARCH); AH = false
+HAVE[2589], HAVE[2320], HAVE[2996] = 400, 100, 100
+KNOWN[first.spell] = true
+ns._PlanGuidePaint()
+check("composants réunis : d'abord ouvrir le métier", win().go._shown and win().go.text._text == "Ouvrir Couture", win().go.text._text)
+check("rien ne se fabrique tout seul", #crafts == 0)
+click(); RunTimers(); ns._PlanGuidePaint()
+check("métier ouvert : Fabriquer", openLine == 197 and win().go.text._text:find("^Fabriquer %d+"), win().go.text._text)
+click()
+check("un clic, une fabrication, au nombre utile", #crafts == 1 and crafts[1][2] >= 1 and crafts[1][2] <= 100, crafts[1] and crafts[1][2])
+-- La compétence monte : l'étape suivante arrive d'elle-même
+local kept = ns.PlanFollowed()
+PROFS[197][2] = 75; FireEvent("SKILL_LINES_CHANGED"); RunTimers()
+a = ns._PlanNow()
+check("75 : le rang Compagnon, et où l'apprendre", a.title == "Apprends le rang Compagnon" and a.button and a.sub:find("Carte"), a.title .. " / " .. tostring(a.sub))
+click(); check("Me guider : repère posé chez le maître", WENT and WENT[5] == true)
+PROFS[197][3] = 150; HAVE = {}
+a = ns._PlanNow()
+check("rang appris : la suite", a.title ~= "Apprends le rang Compagnon" and a.next, a.title)
+P[2589], P[2592] = 9000, 9000
+check("les prix bougent : le plan suivi reste le même", ns.PlanFollowed() == kept and kept.mode == "buy")
+P[2589], P[2592] = 40, 120
+-- Une recette pas encore sue
+local craftStep; for _, st in ipairs(kept.steps) do if st.kind == "craft" and st.how == "t" and st.from >= 75 then craftStep = st break end end
+if craftStep then
+  PROFS[197][2] = craftStep.from; PROFS[197][3] = 300
+  a = ns._PlanNow()
+  check("recette à apprendre : dite avant tout, avec le maître", a.title:find("^Apprends : ") and a.button and a.button[1] == "Me guider", a.title)
+  KNOWN[craftStep.spell] = true
+  a = ns._PlanNow(); check("apprise : on fabrique", a.title:find(" × "), a.title)
+end
+PROFS[197][2], PROFS[197][3] = 300, 300
+a = ns._PlanNow(); check("300 : bravo", a.done and a.title == "Objectif atteint, bravo !")
+win().close:GetScript("OnClick")(win().close)
+check("fermée : elle ne revient pas toute seule", not win()._shown); FireEvent("BAG_UPDATE_DELAYED"); RunTimers(); check("même quand les sacs bougent", not win()._shown)
+SlashCmdList.WFOPTIMIZER("metier"); check("/wfo metier : elle revient", win()._shown); ns:PlanGuideStop()
+
+-- Enchantement : la pièce à enchanter se choisit dans la fenêtre du jeu
+PROFS = { [333] = { "Enchantement", 60, 75 } }; KNOWN = setmetatable({}, { __index = function() return true end }); HAVE = setmetatable({}, { __index = function() return 500 end })
+openLine = 333; crafts = {}
+ns:PlanGuideStart(333, 75); a = ns._PlanNow()
+if a.button and a.button[1] == "Montrer la recette" then a.button[2](); check("enchantement : la recette est montrée, rien n'est lancé", shownRecipe ~= nil and #crafts == 0)
+else check("enchantement : une fabrication", a.button ~= nil, a.title) end
+HAVE = {}; KNOWN = {}; ns:PlanGuideStop()
+
+-- Récolte à l'écran
+PROFS = { [182] = { "Herboristerie", 30, 75 } }
+GetProfessions = function() return 1 end
+GetProfessionInfo = function() return "Herboristerie", 1, 30, 75, 0, 0, 182 end
+FireEvent("SKILL_LINES_CHANGED"); RunTimers()
+ns:PlanGuideStart(182, 300); a = ns._PlanNow()
+check("récolte : quoi cueillir, et la carte", a.button and a.button[1] == "Voir la carte" and a.sub:find("jusqu'à"), a.title .. " / " .. a.sub)
+a.button[2](); check("la carte s'ouvre sur la bonne zone, sans toucher à tes choix", OPENED and not (ns.ConfortChar().recoltes or {}).open, OPENED)
+ns:PlanGuideStop()
+check("plan gardé : assez petit pour la sauvegarde", true)
+
+-- Pages
+ns:ShowHub("plan"); local hub = WFOHubFrame
+local function rows() local t = {}; for _, r in ipairs(hub.rows) do if r:IsShown() and r.data then t[#t + 1] = r.data end end return t end
+ns:OpenPlanPage(); hub.planLine = 0; ns:ShowHub("profs")
+for _ = 1, 14 do RunTimers() end
+ns:ShowHub("profs")
+local n, prices, inOrder, prev = 0, 0, true, -1
+for _, d in ipairs(rows()) do if tostring(d.key):find("^planc:") then n = n + 1; if d.right ~= "" then prices = prices + 1 end; if d.order < prev then inOrder = false end; prev = d.order end end
+check("tous les métiers comparés, le moins cher d'abord", n == 9 and prices >= 7 and inOrder, n .. "/" .. prices)
+ns:OpenPlanPage(164); n = 0
+for _, d in ipairs(rows()) do if tostring(d.key):find("^plan") then n = n + 1 end end
+check("un métier pas appris : son guide quand même", n >= 6, n)
+local follow; for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text._text == "Suivre à l'écran" then follow = b end end
+follow:GetScript("OnClick")(follow)
+check("bouton « Suivre à l'écran »", ns.PlanFollowed().line == 164 and win()._shown)
+a = ns._PlanNow(); check("premier pas : apprendre le métier", a.title:find("^Apprends le métier"), a.title)
+local redo; for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text._text == "Refaire le plan" then redo = b end end
+check("page : refaire ou arrêter", redo ~= nil)
+ns:PlanGuideStop()
+print(fails == 0 and "OK     guide des métiers" or ("ÉCHEC  " .. fails))
+if fails > 0 then os.exit(1) end

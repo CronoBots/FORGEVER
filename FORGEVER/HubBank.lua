@@ -129,7 +129,7 @@ end
 -- dans la liste défilante de la fenêtre. La recherche ne garde que les objets trouvés.
 local TG_GAP, TG_HEAD = 6, 28
 function showBankByType(layout, q, emptyText)
-  for _, r in ipairs(hub.rows) do r:Hide() end
+  ns._HideRows()
   if hub.bankGrid then hub.bankGrid:Hide() end
   hub.free:SetText(""); hub.scroll:Show()
   local content = hub.content
@@ -309,7 +309,7 @@ function showItemGrid(c, q, src)
   hub.bankGrid = hub.bankGrids[wide]
   hub.bankGridSrc = src
   local f, s, a = hub.bankGrid, skin(), accent()
-  for _, r in ipairs(hub.rows) do r:Hide() end
+  ns._HideRows()
   hub.free:SetText(""); hub.scroll:Hide()
   local layout = c.layout or {}
   local n = math.min(#layout, #f.tabs)

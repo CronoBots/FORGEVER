@@ -66,6 +66,8 @@ ns.ConfortDefine("social", "Invitations et duels", {
 })
 local EMOTES = { { "THANK", "Remercier" }, { "BOW", "S'incliner" }, { "SALUTE", "Saluer" }, { "WAVE", "Faire signe" }, { "CHEER", "Acclamer" }, { "LOVE", "Aimer" } }
 ns.ConfortDefine("social", "Remerciements", {
+  { key = "returnBuff", label = "Rendre la pareille d'un clic", desc = "Quelqu'un te renforce : une petite fenêtre te propose de lui lancer ton buff. Hors combat, et jamais en raid.", def = true,
+    hide = function() return not (ns.CanReturnBuff and ns.CanReturnBuff()) end },
   { key = "thanksBuff", label = "Remercier ceux qui te renforcent", desc = "Une émote au joueur hors de ton groupe qui te lance un buff de plus de 2 minutes (une fois toutes les 5 minutes).", def = false, ofa = "thanksBuff",
     more = { { key = "thanksEmote", kind = "choice", options = EMOTES, def = "THANK" } } },
 })
@@ -488,10 +490,12 @@ local function groupGUID(guid)
   return false
 end
 local function nameOf(guid)
-  local ok, n = pcall(UnitNameFromGUID or function() end, guid)
-  if not (ok and str(n)) then ok, n = pcall(function() return (select(6, GetPlayerInfoByGUID(guid))) end) end
+  -- (deuxième valeur : le nom de famille sur Forever)
+  local ok, n, sur = pcall(UnitNameFromGUID or function() end, guid)
+  if not (ok and str(n)) then sur = nil; ok, n = pcall(function() return (select(6, GetPlayerInfoByGUID(guid))) end) end
   n = ok and str(n)
-  return n and n ~= "" and n:match("^([^%-]+)") or nil
+  n = n and n ~= "" and n:match("^([^%-]+)") or nil
+  return n, n and str(sur) and sur ~= "" and not n:find(" ", 1, true) and n .. " " .. sur or n
 end
 local function thank(guid, name)
   if not ns:ConfortOn("thanksBuff") then return end
@@ -512,14 +516,16 @@ local function considerBuff(a)
   if math.abs((exp - dur) - now()) > THANK_FRESH then return end
   local ok, guid = pcall((C_UnitAuras and C_UnitAuras.GetAuraCasterGUID) or function() end, "player", id)
   guid = ok and str(guid) or ns.SafeGUID(str(a.sourceUnit))
-  if not guid or not guid:match("^Player%-") or guid == ns.SafeGUID("player") or groupGUID(guid) then return end
-  if thanked[guid] and now() - thanked[guid] < THANK_AGAIN then return end
-  local name = nameOf(guid)
+  if not guid or not guid:match("^Player%-") or guid == ns.SafeGUID("player") then return end
+  local name, full = nameOf(guid)
   if not name then return end
+  if ns.BuffReceived then ns.BuffReceived(guid, name, full, a) end
+  if not ns:ConfortOn("thanksBuff") or groupGUID(guid) then return end
+  if thanked[guid] and now() - thanked[guid] < THANK_AGAIN then return end
   thanked[guid] = now()
   C_Timer.After(1, function() thank(guid, name) end)
 end
-ns.ConfortEvent("thanksBuff", "UNIT_AURA", function(_, unit, info)
+ns.ConfortEvent({ "thanksBuff", "returnBuff" }, "UNIT_AURA", function(_, unit, info)
   if unit ~= "player" or type(info) ~= "table" or not calm() or now() < quietUntil then return end
   local full = info.isFullUpdate
   if (issecretvalue and issecretvalue(full)) or full then return end
@@ -531,7 +537,7 @@ ns.ConfortEvent("thanksBuff", "UNIT_AURA", function(_, unit, info)
   end
 end)
 -- Après un écran de chargement, le jeu redonne tous les buffs : on attend qu'il ait fini
-ns.ConfortEvent("thanksBuff", "PLAYER_ENTERING_WORLD", function() quietUntil = now() + 6 end)
+ns.ConfortEvent({ "thanksBuff", "returnBuff" }, "PLAYER_ENTERING_WORLD", function() quietUntil = now() + 6 end)
 
 ---------------------------------------------------------------------------
 -- Discussion : copier, flèches, cacher, taille du texte

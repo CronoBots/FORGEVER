@@ -81,7 +81,7 @@ local VIEWS = {
   talents = { "talents", "trainer", list = "Talents | Sorts à apprendre" },
   upgrades = { "upgrades", "wish", "upcoming", "lookup", list = "Améliorations | Liste de souhaits | Objets à venir | Tous les objets" },
   instances = { "instances", "saves", "reals", "attune", list = "Donjons et raids | Raids de la semaine | Réaux de Terremine | Harmonisations" },
-  profs = { "recipes", "learn", "plan", "cost", "shop", list = "Recettes | Recettes à apprendre | Monter son métier | Coûts et bénéfices | Liste de courses" } }
+  profs = { "recipes", "learn", "plan", "cost", "shop", list = "Recettes | Recettes à apprendre | Monter son métier | Coûts et bénéfices | Liste de courses | Caisses et commissions" } }
 for entry, v in pairs(VIEWS) do
   hub.navButtons[entry]._scripts.OnClick(hub.navButtons[entry], "LeftButton"); RunTimers()
   check(entry .. " : le titre propose les autres pages", hub.titleViews:IsShown() and views() == v.list, views())

@@ -37,7 +37,10 @@ out = ["-- FORGEVER · English — généré par tools/i18n/build_locale.py depu
        "-- en français, ces textes sont libérés de la mémoire au démarrage.",
        'WFO_LOCALE = { lang = "en", phrases = {']
 for k in sorted(d):
-    if len(re.findall(r'[A-Za-zÀ-ÿ]', k)) < 2 or k == d[k]: continue
+    if len(re.findall(r'[A-Za-zÀ-ÿ]', k)) < 2: continue
+    # Mot identique dans les deux langues : inutile, sauf s'il en faut un pour retenir celui en minuscules
+    # (« Artisan », rang de métier du jeu, à côté de « artisan » → « crafter »)
+    if k == d[k] and d.get(k.lower(), k.lower()) == k.lower(): continue
     out.append(f"  [{q(k)}] = {q(d[k])},")
 out.append("} }")
 open(os.path.join(ROOT, 'FORGEVER/Locale.lua'), 'w', encoding='utf-8').write("\n".join(out) + "\n")

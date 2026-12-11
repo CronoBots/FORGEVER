@@ -17,6 +17,7 @@ local function setIcon(tex, atlas, file)
   local has = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
   if has and tex.SetAtlas then tex:SetAtlas(atlas) else tex:SetTexture(file) end
 end
+ns.SetGameIcon = setIcon
 
 -- other : l'objet n'améliore pas ta spé, mais l'ensemble enregistré d'une autre (flèche bleue)
 local function addArrow(button, size, link, other)

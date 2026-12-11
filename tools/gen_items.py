@@ -26,6 +26,13 @@ STAT = {0: "STR", 1: "AGI", 2: "STA", 3: "INT", 13: "SPI", 14: "AP", 15: "RAP", 
         6: "SPARC", 7: "SPFIRE", 8: "SPFROST", 9: "SPHOLY", 10: "SPNAT", 11: "SPSHA"}
 # Bonus « Équipé » absents des stats de la base WoWSims, vérifiés sur Wowhead Forever (score : 14 par % de critique)
 # https://www.wowhead.com/forever/item=13965 (critique mêlée et distance +1,0 %), https://www.wowhead.com/forever/item=13968 (critique des sorts +1,0 %)
+# Malus des fichiers du jeu (table ItemSparse, part négative du budget de l'objet), absents de la base WoWSims : sans eux
+# l'objet serait surestimé. Arrondis comme le jeu. https://wago.tools/db2/ItemSparse?build=1.60.1.71346
+ITEM_MALUS = {
+    4696: {"AGI": -15}, 4746: {"STA": -11}, 6440: {"STA": -10}, 9243: {"SPI": -5, "STR": -5}, 9646: {"AGI": -5},
+    13359: {"SPI": -10}, 18425: {"INT": -20}, 273646: {"ARMOR": -100}, 274043: {"STA": -10}, 274380: {"STA": -6, "SPI": -6},
+    274753: {"INT": -1}, 278239: {"STA": -20}, 282094: {"SPI": -5}, 284228: {"STA": -10}, 287034: {"SPI": -10},
+}
 ITEM_FIX = {13965: {"CRIT": 14}, 13968: {"CRIT": 14}}
 SLOT = {1: "INVTYPE_HEAD", 2: "INVTYPE_NECK", 3: "INVTYPE_SHOULDER", 4: "INVTYPE_CLOAK", 5: "INVTYPE_CHEST",
         6: "INVTYPE_WRIST", 7: "INVTYPE_HAND", 8: "INVTYPE_WAIST", 9: "INVTYPE_LEGS", 10: "INVTYPE_FEET",
@@ -109,6 +116,9 @@ def main(path):
     for b in raid["bosses"]:
         npcs[b["npc"]] = b["name"]
         for i in b["items"]: drops[int(i)] = {"drop": {"zoneId": b["zone"], "npcId": b["npc"], "difficulty": 2}}
+    # Monstres du raid entre les boss : zone connue, pas de boss
+    for zone, items in raid.get("trash", {}).items():
+        for i in items: drops.setdefault(int(i), {"drop": {"zoneId": int(zone), "npcId": 0, "difficulty": 2}})
     for piece, token in raid["tokens"].items():
         tokens[int(piece)] = token
         # Boss encore inconnu (gants, jambières) : le personnage qui échange le jeton
@@ -159,6 +169,8 @@ def main(path):
         if ipv(25) or ipv(14): st["CRIT"] = st.get("CRIT", 0) + max(ipv(25), ipv(14)) * 14
         for k, v in ITEM_FIX.get(it["id"], {}).items():
             if not st.get(k): st[k] = v
+        for k, v in ITEM_MALUS.get(it["id"], {}).items():
+            if st.get(k, 0) >= 0: st[k] = st.get(k, 0) + v
         mask = 0
         for c in it.get("classAllowlist") or []: mask |= CLASS_BIT.get(c, 0)
         stat_str = ",".join(f"{k}={round(v, 1):g}" for k, v in sorted(st.items()) if round(v, 1))

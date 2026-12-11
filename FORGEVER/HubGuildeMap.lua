@@ -300,7 +300,7 @@ end
 
 local rosterAsk = -1e9
 GUILD_TABS.map = function()
-  for _, r in ipairs(hub.rows) do r:Hide() end
+  ns._HideRows()
   hub.free:SetText(""); hub.scroll:Hide()
   hub.gmap = hub.gmap or buildMap()
   local f = hub.gmap

@@ -381,6 +381,23 @@ local function npcLines(out, list, max)
   for _, l in ipairs(out) do if l[1] == title then l[1] = "" else title = l[1] end end
   return shown
 end
+-- Recette qui tombe dans le monde (RecipeWorldData.lua) : « monstres de niveau 45 à 60 », et sa zone quand elle n'en a
+-- qu'une ou deux ; nil : niveau inconnu
+local function worldLevels(spell)
+  local raw = ns.RECIPE_WORLD and ns.RECIPE_WORLD[spell]
+  local out = {}
+  for one in tostring(raw or ""):gmatch("[^,]+") do
+    local area, a, b = one:match("^(%d+):(%d+)%-(%d+)$")
+    if not area then a, b = one:match("^(%d+)%-(%d+)$") end
+    local p = area and placeName(area)
+    if a then
+      local lv = a .. (a ~= b and ns.FrEn(" à ", "–") .. b or "")
+      out[#out + 1] = (#out == 0 and ns.FrEn("monstres de niveau " .. lv, "level " .. lv .. " monsters") or ns.FrEn("niveau ", "level ") .. lv)
+        .. (p and " · " .. p or "")
+    end
+  end
+  return #out > 0 and table.concat(out, ", ") or nil
+end
 -- Créatures qui la donnent : lignes, nombre connu
 local function dropLines(e)
   local total, rest = tostring(ns.RECIPE_DROPS and ns.RECIPE_DROPS[e.spell] or ""):match("^(%d+)|(.+)$")
@@ -398,7 +415,9 @@ local function dropLines(e)
   end
   if #list == 0 then return nil end
   local shown = npcLines(out, list, total > 40 and 4 or 5)
-  if total > 40 then table.insert(out, 1, { "Butin", "rare, sur beaucoup de monstres (" .. total .. " connus), par exemple :" })
+  if total > 40 then
+    local lv = worldLevels(e.spell)
+    table.insert(out, 1, { "Butin", "rare, sur " .. (lv and "les " .. lv or "beaucoup de monstres") .. " (" .. total .. " connus), par exemple :" })
   elseif total > shown then
     local more = total - shown
     out[#out + 1] = { "", "et " .. more .. (more > 1 and " autres créatures" or " autre créature") }
@@ -488,7 +507,10 @@ local function otherLine(e)
     local name, area = rest:match("^([^|]*)|(.*)$")
     local p = placeName(area)
     return { "Butin", name .. (p and (" · " .. p) or "") }
-  elseif kind == "w" then return { "Butin", "rare, sur plusieurs créatures" } end
+  elseif kind == "w" then
+    local lv = worldLevels(e.spell)
+    return { "Butin", "rare, sur " .. (lv and "les " .. lv or "plusieurs créatures") }
+  end
 end
 -- Texte de la fenêtre de métier du jeu pour une recette pas encore apprise, quand nos données n'en disent rien
 local function gameSource(e)
@@ -497,6 +519,27 @@ local function gameSource(e)
   if not (ok and ns.isStr(t)) then return nil end
   t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|n", " · "):gsub("%s*\n%s*", " · "):gsub("[ ·]+$", "")
   return t ~= "" and t or nil
+end
+-- Son livre a déjà été vu à l'hôtel des ventes
+local function seenAtAH(r) return r.teach and ns.AHPrice and ns:AHPrice(r.teach) and true or false end
+-- Vendeur ou quête réservés à l'autre camp : { titre, texte } ; un ami ou l'hôtel des ventes peuvent aider
+local function otherSide(r)
+  local fac = myFaction()
+  if not fac then return nil end
+  local side = "côté " .. (fac == "H" and "Alliance" or "Horde")
+  for _, v in ipairs(r.vendors or {}) do
+    if v.fac and v.fac ~= fac then
+      local n, area = ns.RecipeNpc(v.npc), tostring(v.areas):match("%-?%d+")
+      local place = n and n.place or area and ns.ZoneName(area)
+      return { "Vendeur", side .. " : " .. (n and n.name or ns.NpcName(v.npc) or "marchand") .. (place and " · " .. place or "") }
+    end
+  end
+  for _, q in ipairs(r.quests or {}) do
+    if q.fac and q.fac ~= fac then
+      local n = ns.QuestTitle and ns.QuestTitle(q.id)
+      return { "Quête", side .. (ns.isStr(n) and " : " .. n or "") }
+    end
+  end
 end
 -- En quelques mots, pour une ligne de liste : « Maître de métier · 5 pa », « Boss : Edwin VanCleef »
 function ns:RecipeShortSource(e)
@@ -511,26 +554,32 @@ function ns:RecipeShortSource(e)
     if #(r.vendors or {}) == 0 then return "Vendeur de recettes" end
   end
   if has("q") then
-    local fac = myFaction()
+    local fac, mine = myFaction(), #(r.quests or {}) == 0
     for _, q in ipairs(r.quests or {}) do
-      local n = (not q.fac or not fac or q.fac == fac) and ns.QuestTitle and ns.QuestTitle(q.id)
+      local ok = not q.fac or not fac or q.fac == fac
+      local n = ok and ns.QuestTitle and ns.QuestTitle(q.id)
       if ns.isStr(n) then return "Quête : " .. n end
+      mine = mine or ok
     end
-    return "Récompense de quête"
+    if mine then return "Récompense de quête" end
   end
   local _, total, list = dropLines(e)
+  local lv = worldLevels(e.spell)
   if list then
     local x = list[1]
-    if x[1] == "Butin" and total > 40 then return "Butin rare" end
+    if x[1] == "Butin" and total > 40 then return "Butin rare" .. (lv and " : " .. lv or "") end
     return x[1] .. " : " .. x[2].name .. (x[2].place and (" · " .. x[2].place) or "")
   end
   local o = otherLine(e)
   if o then return o[1] .. " : " .. o[2] end
+  if lv then return "Butin rare : " .. lv end
+  local side = otherSide(r)
+  if side then return side[1] .. " " .. side[2] end
   if has("d") or has("w") then return "Butin" end
   if has("f") then return "Pêche" end
   if has("c") then return "Contenant" end
   if r.favor then return "Faveur des marchands" end
-  return gameSource(e) or "Source pas encore connue"
+  return gameSource(e) or seenAtAH(r) and "Vue à l'hôtel des ventes" or "Source pas encore connue"
 end
 function ns:RecipeSources(e)
   local r, out = e.r, {}
@@ -555,7 +604,7 @@ function ns:RecipeSources(e)
       local more = #t - npcLines(l, t, 4)
       if more > 0 then l[#l + 1] = { "", "et " .. more .. (more > 1 and " autres vendeurs" or " autre vendeur") } end
       addAll(l)
-    elseif #r.vendors > 0 then out[#out + 1] = { "Vendeur", "pas de vendeur connu pour ton camp" }
+    elseif #r.vendors > 0 then out[#out + 1] = otherSide(r) or { "Vendeur", "pas de vendeur connu pour ton camp" }
     else out[#out + 1] = { "Vendeur", "marchand de recettes" } end
   end
   if has("q") then
@@ -567,18 +616,20 @@ function ns:RecipeSources(e)
         t[#t + 1] = (ns.isStr(n) and n or "quête") .. (z and (" (" .. z .. ")") or "")
       end
     end
-    out[#out + 1] = { "Quête", #t > 0 and (table.concat(t, ", ", 1, math.min(2, #t)) .. (#t > 2 and "…" or "")) or "récompense de quête" }
+    local side = #t == 0 and #r.quests > 0 and otherSide({ quests = r.quests })
+    out[#out + 1] = side or { "Quête", #t > 0 and (table.concat(t, ", ", 1, math.min(2, #t)) .. (#t > 2 and "…" or "")) or "récompense de quête" }
   end
   local l, o = dropLines(e), otherLine(e)
-  if l then addAll(l) elseif has("d") and not o then out[#out + 1] = { "Butin", gameSource(e) or "monstres et boss" } end
+  if l then addAll(l) elseif has("d") and not o and not worldLevels(e.spell) then out[#out + 1] = { "Butin", gameSource(e) or "monstres et boss" } end
   if o and not (o[1] == "Apprise" and r.auto) then out[#out + 1] = o end
-  if has("w") and not o then out[#out + 1] = { "Butin", "dans le monde" } end
+  if not l and not o and worldLevels(e.spell) then out[#out + 1] = { "Butin", "rare, sur les " .. worldLevels(e.spell) }
+  elseif has("w") and not o then out[#out + 1] = { "Butin", "dans le monde" } end
   if has("f") then out[#out + 1] = { "Pêche", "bancs de poissons" } end
   if has("c") and not o then out[#out + 1] = { "Contenant", "caisses et coffres" } end
   local rep = self:RecipeRep(r)
   if rep then out[#out + 1] = { "Réputation", rep } end
   if r.favor then out[#out + 1] = { "Faveur", tostring(r.favor) } end
-  if #out == 0 then out[1] = { "Source", gameSource(e) or "pas encore connue sur Forever" } end
+  if #out == 0 then out[1] = { "Source", gameSource(e) or seenAtAH(r) and "vue à l'hôtel des ventes" or "pas encore connue sur Forever" } end
   return out
 end
 

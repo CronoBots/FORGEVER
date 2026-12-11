@@ -145,6 +145,9 @@ function ns:AdviseRoll(rollID)
     local ok, d = pcall(C_TooltipInfo.GetLootRollItem, rollID)
     link = ok and type(d) == "table" and d.hyperlink or nil
   end
+  -- Réservé pour ce raid : c'est dit d'abord, quel que soit l'objet
+  local res = ns.ReservedRoll and ns.ReservedRoll(link)
+  if res then ns.Notice(link .. " — " .. res) return end
   -- Recette, composant, sac, chemise, tabard… : rien à conseiller (même test que les sacs, Optimizer.lua)
   local loc = ns.isStr(link) and ns.GetEquipLoc(link)
   if not (loc and (ns.LOC_SLOTS[loc] or ns.MH_LOCS[loc] or ns.OH_LOCS[loc] or ns.TWOH_LOCS[loc])) then return end

@@ -51,7 +51,8 @@ local NAV = {
     { "learn", "Recettes à apprendre", "Interface\\Icons\\INV_Scroll_03" },
     { "plan", "Monter son métier", "Interface\\Icons\\Spell_ChargePositive" },
     { "cost", "Coûts et bénéfices", "Interface\\Icons\\INV_Misc_Coin_01" },
-    { "shop", "Liste de courses", "Interface\\Icons\\INV_Crate_01" } } },
+    { "shop", "Liste de courses", "Interface\\Icons\\INV_Crate_01" },
+    { "crates", "Caisses et commissions", "Interface\\Icons\\INV_Crate_03" } } },
   { sep = true },
   { "chars", "Persos", "Interface\\Icons\\Achievement_Character_Orc_Male", title = "Mes personnages" },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01", pin = true },
@@ -65,7 +66,7 @@ local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton pers
   lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
   ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", saves = "Ceux déjà faits, et la remise à zéro", reals = "Boss qui en donnent encore, et quoi acheter", attune = "Clés et quêtes d'accès",
   profs = "Toutes les recettes, et les tiennes", recipes = "Toutes les recettes, et les tiennes", learn = "Recettes à apprendre, et où", plan = "Quoi fabriquer pour dépenser le moins", cost = "Ce que te coûte chaque recette",
-  shop = "Composants à réunir", pvp = "Rang et récompenses", chars = "Tous tes personnages et leurs recharges",
+  shop = "Composants à réunir", crates = "Laquelle te coûte le moins", pvp = "Rang et récompenses", chars = "Tous tes personnages et leurs recharges",
   settings = "Apparence, aides de jeu, alertes" }
 ns._NAV_DESC = NAV_DESC
 -- Menu de la guilde : horizontal, sous la bannière, une entrée par vue, rangées par usage (sep : un trait entre deux
@@ -1160,7 +1161,7 @@ end
 local function makeRow(parent)
   local r = CreateFrame("Button", nil, parent)
   r:SetHeight(ROW_H - 2)
-  r.hover, r.isHead, r.data = false, false, false
+  r.hover, r.isHead, r.data, r.at = false, false, false, false -- (at : sa place dans la liste affichée)
   r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   r.bg = roundRect(r, "BACKGROUND", 0, 6); r.bg:SetShown(false)
   r.sep = r:CreateTexture(nil, "BACKGROUND", nil, 1); r.sep:SetTexture(WHITE); r.sep:SetHeight(1)
@@ -2622,6 +2623,8 @@ local function build()
   f.craftViews, f.bankGrids = {}, {} -- page Métiers et quadrillage de banque : un cadre par côté de la fenêtre
   f.toolFirst, f.titleX = false, 0 -- premier bouton à gauche du titre (« ← Retour »), place de l'icône du titre
   f.gAllLevels, f.gEvView, f.gCraftView, f.gGearAll, f.gRecipes, f.gOpenT, f.gSpecAll, f.gRole = false, false, false, false, false, {}, false, false
+  f.gResAll, f.gResView, f.gResId = false, false, false
+  f.crateView, f.writMine = false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
   f.ahVendor, f.board, f.ahSlot, f.ahType, f.bankGrid, f.gbTab, f.gbWho = false, false, false, false, false, 1, false
   -- Sacs et banque : vue (personnages, banque en quadrillage ou en liste, historique), personnage et onglet de sa banque
@@ -2894,6 +2897,10 @@ local function build()
   sf:HookScript("OnScrollRangeChanged", function(_, _, yr)
     if f.thumb then f.thumb:SetAlpha((ns.isNum(yr) and yr > 1) and 1 or 0) end
   end)
+  -- (une longue liste n'a que ses lignes à l'écran : voir ns._DrawRows)
+  f.list, f.spare = false, {}
+  sf:HookScript("OnVerticalScroll", function() ns._DrawRows() end)
+  sf:HookScript("OnSizeChanged", function() ns._DrawRows() end)
   f.free = text(content, "GameFontHighlight", 13)
   f.free:SetPoint("TOPLEFT", 4, -4)
   f.free:SetWidth(BODY_W - 40)
@@ -3286,9 +3293,55 @@ local function placeList(top, left)
   hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", hub.detailShown and -(DETAIL_W + DETAIL_GAP + 4) or 0, 0)
 end
 
+-- Longue liste (319 sets de transmo, tous les objets…) : seules les lignes à l'écran existent, avec une marge au-dessus et
+-- au-dessous ; celles qui sortent servent à celles qui arrivent. La page s'ouvre aussi vite avec 20 lignes qu'avec 500.
+local ROWS_MARGIN = 150
+function ns._HideRows()
+  hub.list = false
+  hub.spare = {}
+  for i = #hub.rows, 1, -1 do
+    local r = hub.rows[i]
+    r.at = false; r:Hide()
+    hub.spare[#hub.spare + 1] = r
+  end
+end
+function ns._DrawRows()
+  local L = hub and hub.list
+  if not L then return end
+  local from, to = nil, nil
+  local h, off = hub.scroll:GetHeight(), hub.scroll:GetVerticalScroll()
+  -- (hauteur pas encore connue : toute la liste)
+  if ns.isNum(h) and h > 0 then
+    off = ns.isNum(off) and off or 0
+    from, to = off - ROWS_MARGIN, off + h + ROWS_MARGIN
+  end
+  local function inView(i) return not from or (L.y[i] + L.h[i] > from and L.y[i] < to) end
+  for _, r in ipairs(hub.rows) do
+    if r.at and not inView(r.at) then
+      L.row[r.at] = nil
+      r.at = false; r:Hide()
+      hub.spare[#hub.spare + 1] = r
+    end
+  end
+  for i, d in ipairs(L) do
+    if not L.row[i] and inView(i) then
+      local r = table.remove(hub.spare)
+      if not r then r = makeRow(hub.content); hub.rows[#hub.rows + 1] = r end
+      L.row[i], r.at = r, i
+      local right = d.col == 2
+      r:SetHeight(L.h[i] - 2)
+      r:ClearAllPoints()
+      r:SetPoint("TOPLEFT", right and L.w1 + L.gap or 0, -L.y[i])
+      if d.late then d.late(d); d.late = nil end -- (textes longs à préparer : seulement pour les lignes montrées)
+      if L.two and not right then r:SetWidth(L.w1) else r:SetPoint("RIGHT", hub.content, "RIGHT", right and -10 or 0, 0) end
+      fillRow(r, d)
+    end
+  end
+end
+
 local function showRows(list, emptyText)
   local content = hub.content
-  for _, r in ipairs(hub.rows) do r:Hide() end
+  ns._HideRows()
   hub.free:SetText("")
   local width = hub.scroll:GetWidth()
   if not (ns.isNum(width) and width > 0) then width = BODY_W - (hub.detailShown and (DETAIL_W + DETAIL_GAP + 4) or 0) end
@@ -3302,16 +3355,11 @@ local function showRows(list, emptyText)
   if two then ns._Well(hub.scroll, w1 + 14, 6, 0, -5) end
   local y1, y2 = 0, 0
   hub.selData = false
+  local L = { two = two, w1 = w1, gap = GAP, y = {}, h = {}, row = {} }
   for i, d in ipairs(list) do
-    local r = hub.rows[i]
-    if not r then r = makeRow(content); hub.rows[i] = r end
     local h = d.header and HEAD_ROW_H or ROW_H
     local right = d.col == 2
-    r:SetHeight(h - 2)
-    r:ClearAllPoints()
-    r:SetPoint("TOPLEFT", right and w1 + GAP or 0, -(right and y2 or y1))
-    if two and not right then r:SetWidth(w1) else r:SetPoint("RIGHT", content, "RIGHT", right and -10 or 0, 0) end
-    fillRow(r, d)
+    L[i], L.y[i], L.h[i] = d, right and y2 or y1, h
     if hub.selKey and not d.header and rowKey(d) == hub.selKey then hub.selData = d end
     if right then y2 = y2 + h else y1 = y1 + h end
   end
@@ -3324,10 +3372,12 @@ local function showRows(list, emptyText)
     sb.count:SetText((hub.query or "") ~= "" and (n == 0 and "aucun résultat" or (n .. " résultat" .. (n > 1 and "s" or ""))) or "")
   end
   content:SetHeight(math.max(10, y1, y2))
+  hub.list = L
+  ns._DrawRows()
 end
 
 local function showText(str)
-  for _, r in ipairs(hub.rows) do r:Hide() end
+  ns._HideRows()
   hub.free:SetText(str)
   hub.free:SetTextColor(rgb(skin().text))
   hub.content:SetHeight(hub.free:GetStringHeight() + 20)
@@ -3660,7 +3710,7 @@ end
 local function showBoard(groups, emptyText, top)
   if not hub.board then hub.board = buildBoard() end
   local b, s, a = hub.board, skin(), accent()
-  for _, r in ipairs(hub.rows) do r:Hide() end
+  ns._HideRows()
   hub.free:SetText(""); hub.scroll:Hide()
   b:ClearAllPoints(); b:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, top or LIST_TOP); b:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", -16, 0)
   for _, c in ipairs(b.cards) do c:Hide() end

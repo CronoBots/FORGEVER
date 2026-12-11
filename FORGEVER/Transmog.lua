@@ -111,6 +111,14 @@ end
 -- same : une même pièce existe en plusieurs versions de la même apparence (palier 1 : raid et artisanat) ; une seule
 -- case par emplacement, la meilleure version, et toutes ses versions dans p.all (signalé le 11/12/2026 : « 0 / 10 »).
 local function makeSet(id, ids, name, me, random, look, same)
+  -- Tri sur les lignes brutes : ni set d'une autre classe, ni type d'armure que tu ne portes pas
+  local mine = false
+  for _, iid in ipairs(ids) do
+    local armor, shut = ns.RawArmor(iid, me.class)
+    if shut then return nil end
+    mine = mine or (armor and me.canType[armor]) or false
+  end
+  if not mine then return nil end
   local pieces, count, kinds, other, ilvl, later, slots, nslots = {}, {}, {}, false, 0, {}, {}, 0
   for _, iid in ipairs(ids) do
     local d = ns.LookItem(iid)
@@ -211,8 +219,8 @@ function ns.TransmogSets()
     local known = ns.SETS and ns.SETS[setID]
     local same = known and known.n ~= nil
     for k, list in ipairs(same and { ids } or panoplies(ids)) do
-      local s = makeSet(k == 1 and setID or setID .. "-" .. k, list, setName(setID) .. (k > 1 and " (" .. k .. ")" or ""), me, nil, nil, same)
-      if s then out[#out + 1] = s end
+      local s = makeSet(k == 1 and setID or setID .. "-" .. k, list, nil, me, nil, nil, same)
+      if s then s.name = setName(setID) .. (k > 1 and " (" .. k .. ")" or ""); out[#out + 1] = s end
     end
   end
   -- Ensembles d'apparence (sans numéro officiel) : nom dans la langue de l'addon
@@ -927,10 +935,8 @@ PAGE_FUNCS.transmog = function()
       if label ~= lastLabel then list[#list + 1] = { header = label }; lastLabel = label end
       local p1 = s.pieces[1]
       list[#list + 1] = { key = "tmog:" .. s.id, title = s.name, quality = s.quality or (p1 and p1.quality) or 1,
-        icon = p1 and itemIcon(p1.itemID) or nil,
-        sub = howSet(s),
+        late = function(d) d.icon = p1 and itemIcon(p1.itemID) or nil; d.sub = howSet(s); d.right2 = matText(s, view.worn, true) end,
         right = s.have .. " / " .. s.total, rightColor = s.have == s.total and { 0.3, 1, 0.4 } or nil,
-        right2 = matText(s, view.worn, true),
         pct = s.total > 0 and (100 * s.have / s.total) or 0, tip = s.name, tipLines = function() return setTip(s) end, noWish = true,
         onClick = function()
           hub.tmogSel, hub.selKey = s.id, "tmog:" .. s.id
@@ -956,10 +962,8 @@ function ns.ShowTransmogSet(id)
   hub.tmogFilter, hub.tmogType, hub.tmogQuality, hub.tmogQuery, hub.tmogSel = "all", false, false, "", id
   ns:ShowHub("transmog")
   local y = 0
-  for _, r in ipairs(hub.rows) do
-    if not r:IsShown() then return end
-    if r.data and r.data.key == "tmog:" .. id then break end
-    y = y + (r.isHead and HEAD_ROW_H or ROW_H)
+  for i, d in ipairs(hub.list or {}) do
+    if d.key == "tmog:" .. id then y = hub.list.y[i] break end
   end
   C_Timer.After(0, function()
     if hub.page ~= "transmog" then return end

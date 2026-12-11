@@ -1334,8 +1334,9 @@ end
 
 -- Sortie : id^raid^date^chef^note^t^annulée
 local function encodeEvent(e)
-  return table.concat({ e.id, esc(e.raid), e.date or 0, e.by or "", esc(e.note), e.t or 0, e.cancel and 1 or 0 }, "^")
+  return table.concat({ e.id, esc(e.raid), e.date or 0, e.by or "", esc(e.note), e.t or 0, e.cancel and 1 or 0, e.sr or "" }, "^")
 end
+ns._encodeEvent = encodeEvent -- (Reservations.lua : réservations permises à chacun, 8e champ)
 
 ---------------------------------------------------------------------------
 -- Envoi : file d'attente (le serveur limite les messages d'addon) et découpage en morceaux
@@ -1772,6 +1773,14 @@ end
 -- Réception
 ---------------------------------------------------------------------------
 local parts = {}
+-- Tes propres réponses aux sorties à venir, et le butin que tu y as réservé
+local function resendMine(d)
+  for _, e in pairs(d.events) do
+    local s = e.signups and e.signups[me()]
+    if s and not e.cancel and (e.date or 0) > time() - 3600 then send("S", e.id .. "^" .. s.st .. "^" .. (s.role or "D") .. "^" .. (s.char or me()) .. "^" .. (s.t or 0)) end
+  end
+  if ns.GuildReserveResend then pcall(ns.GuildReserveResend, ns, d) end
+end
 local function onEvent(d, sender, s)
   local f = { strsplit("^", s) }
   local id = f[1]
@@ -1787,6 +1796,8 @@ local function onEvent(d, sender, s)
   if not ns:IsOfficer(sender) and not (e and e.by == sender) then return end
   e = e or { id = id, signups = {} }
   e.raid, e.date, e.by, e.note, e.t, e.cancel = clean(f[2], 60), when, clean(f[4], 60), clean(f[5], 200) or "", t, f[7] == "1"
+  local sr = tonumber(f[8])
+  e.sr = sr and sr >= 0 and sr <= 3 and math.floor(sr) or nil
   d.events[id] = e
 end
 
@@ -1945,6 +1956,9 @@ local function handle(sender, kind, payload)
     end
   elseif kind == "E" then
     onEvent(d, sender, payload)
+  elseif kind == "B" and ns.GuildReserveMessage then
+    -- Butin réservé par un membre pour une sortie (Reservations.lua)
+    ns:GuildReserveMessage(d, sender, payload)
   elseif kind == "K" and ns.GuildBankMessage then
     -- Contenu de la banque de guilde vu par un membre
     pcall(ns.GuildBankMessage, ns, sender, payload)
@@ -2038,9 +2052,8 @@ local function handle(sender, kind, payload)
         if (e.date or 0) > t0 - 3600 and (e.by == me() or ns:IsOfficer()) and not ns.GuildHeardSince("E", e.id, e.t, qT) then
           send("E", encodeEvent(e))
         end
-        local s = e.signups and e.signups[me()]
-        if s and (e.date or 0) > t0 - 3600 then send("S", e.id .. "^" .. s.st .. "^" .. (s.role or "D") .. "^" .. (s.char or me()) .. "^" .. (s.t or 0)) end
       end
+      resendMine(d)
       if ns.GuildTasksResend then pcall(ns.GuildTasksResend, ns, d, qT) end
       if ns.GuildBankResend then pcall(ns.GuildBankResend, ns, qT, bankT ~= math.huge and bankT or 0) end
       if ns.GuildAHResend then pcall(ns.GuildAHResend, ns, qT) end
@@ -2093,6 +2106,8 @@ function ns:GuildInit()
       .. "^" .. (ns.GuildAHKnownTime and ns:GuildAHKnownTime() or 0))
     self:QueryGuildTradeSkills()
   end)
+  -- Tes réponses et tes réservations : redites à ton arrivée, pour qui s'est connecté pendant ton absence
+  C_Timer.After(14 + math.random() * 8, function() local d = ns:GuildDB(); if d then resendMine(d) end end)
   -- Déconnexion après une transmission complète : les fiches changées pendant la session sont arrivées en direct,
   -- la prochaine demande part de maintenant
   local lf = CreateFrame("Frame")

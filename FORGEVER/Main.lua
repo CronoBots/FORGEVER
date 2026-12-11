@@ -131,14 +131,18 @@ function ns:RecordSoon(sendDelay)
   C_Timer.After(3, function()
     if seq ~= recordSeq or not recordDue or not ranksReady then return end
     if InCombatLockdown and InCombatLockdown() then return end -- repris à la fin du combat (Flush)
-    local delay = recordDue
-    recordDue = nil
-    ns:RecordProgress()
-    -- (la fiche compare encore tout l'équipement quand ta spé principale n'est pas celle que tu joues : image suivante)
-    C_Timer.After(0, function()
-      if ns.GuildKey() then ns:UpdateMyRecord(); ns:GuildBroadcastMe(delay) end
-      -- Pages qui lisent l'historique (sans effet si elles ne sont pas affichées)
-      ns:RefreshHub("home"); ns:RefreshHub("chars")
+    ns:WarmCompare(function()
+      -- (changé une fois de plus, ou combat commencé, pendant la préparation : repris par le prochain passage)
+      if seq ~= recordSeq or not recordDue or (InCombatLockdown and InCombatLockdown()) then return end
+      local delay = recordDue
+      recordDue = nil
+      ns:RecordProgress()
+      -- (la fiche compare encore tout l'équipement quand ta spé principale n'est pas celle que tu joues : image suivante)
+      C_Timer.After(0, function()
+        if ns.GuildKey() then ns:UpdateMyRecord(); ns:GuildBroadcastMe(delay) end
+        -- Pages qui lisent l'historique (sans effet si elles ne sont pas affichées)
+        ns:RefreshHub("home"); ns:RefreshHub("chars")
+      end)
     end)
   end)
 end
@@ -328,12 +332,12 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     C_Timer.After(2, function()
       ns:CheckNewLoot() -- état initial des sacs (pas d'alerte au chargement)
       -- Classement de tous les objets préparé image par image, puis progression du jour
-      ns:WarmRanks(function()
+      ns:WarmRanks(function() ns:WarmCompare(function()
         ranksReady = true
         ns:RecordProgress()
         if recordDue then ns:RecordSoon(recordDue) end
         ns:WarmVariants()
-      end)
+      end) end)
     end)
     -- (talents lus : ils arrivent parfois quelques secondes après la connexion)
     if ns:UsageMode() ~= "guild" then C_Timer.After(4, function() pcall(ns.SpecVariantHint, ns) end) end
@@ -418,6 +422,10 @@ local HELP = {
   "|cffffd100/wfo sortie MC samedi 21h note|r : créer une sortie (officiers)",
   "|cffffd100/wfo confort|r : les petites aides du jeu, dans Réglages",
   "|cffffd100/wfo farm|r : démarrer ou arrêter le compteur de farm (po gagnées, po par heure)",
+  "|cffffd100/wfo peche|r : sortir ta canne, puis la ranger",
+  "|cffffd100/wfo desenchanter|r : désenchanter tes sacs, un clic par objet",
+  "|cffffd100/wfo metier|r : montrer ou cacher le guide de métier à l'écran",
+  "|cffffd100/wfo caisses|r, |cffffd100/wfo commissions|r : celles qui te coûtent le moins",
   "|cffffd100/wfo jets|r : les derniers jets de butin de ton groupe, et qui a gagné",
   "|cffffd100/wfo réaux|r : boss qui donnent encore un Réal de Terremine aujourd'hui",
   "|cffffd100/wfo jeux|r : jouer avec un membre de la guilde (à activer dans Réglages)",
@@ -459,6 +467,10 @@ local HELP_EN = {
   "|cffffd100/wfo event MC saturday 9pm note|r: create an event (officers)",
   "|cffffd100/wfo comfort|r: small game helpers, in Settings",
   "|cffffd100/wfo farm|r: start or stop the farm counter (gold earned, gold per hour)",
+  "|cffffd100/wfo fishing|r: take out your fishing pole, then put it away",
+  "|cffffd100/wfo disenchant|r: disenchant your bags, one click per item",
+  "|cffffd100/wfo profession|r: show or hide the profession guide on screen",
+  "|cffffd100/wfo crates|r, |cffffd100/wfo writs|r: the cheapest waylaid crates and craftsman's writs",
   "|cffffd100/wfo rolls|r: your group's latest loot rolls, and who won",
   "|cffffd100/wfo reals|r: bosses that can still give you an Undermine Real today",
   "|cffffd100/wfo games|r: play with a guild member (turn it on in Settings)",
@@ -661,10 +673,19 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowSettings("butin")
   elseif cmd == "farm" or cmd == "farming" then -- (aussi le bouton de barre d'action, ConfortFarm.lua)
     ns:FarmToggle()
+  elseif cmd == "peche" or cmd == "pêche" or cmd == "fishing" then -- (ConfortPeche.lua)
+    ns:FishToggle()
+  elseif cmd == "desenchanter" or cmd == "désenchanter" or cmd == "disenchant" or cmd == "de" then -- (ConfortDesenchant.lua)
+    ns:DisenchantToggle()
+  elseif cmd == "metier" or cmd == "métier" or cmd == "profession" then -- (PlanGuide.lua)
+    ns:PlanGuideToggle()
   elseif cmd == "jets" or cmd == "rolls" then -- (ConfortJets.lua)
     ns:ShowRolls()
   elseif cmd == "reaux" or cmd == "réaux" or cmd == "reals" then
     ns:ShowHub("reals")
+  elseif cmd == "caisses" or cmd == "commissions" or cmd == "crates" or cmd == "writs" then -- (HubCaisses.lua)
+    if cmd == "commissions" or cmd == "writs" then ns:ShowHub(); if WFOHubFrame then WFOHubFrame.crateView = "writs" end end
+    ns:ShowHub("crates")
   elseif cmd == "jeux" or cmd == "jeu" then
     ns:ShowGuildGames()
   elseif cmd == "donjons" or cmd == "raids" or cmd == "instances" then

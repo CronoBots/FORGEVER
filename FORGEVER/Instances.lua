@@ -215,34 +215,36 @@ ns.InstanceName = instName
 
 -- Index : zone instanciée -> { bosses = { npc -> {ids} }, quests = { qid -> {ids} }, ids = {}, date = plus tôt }
 local index
+local function indexAdd(index, id, raw)
+  -- Lu sur la ligne brute (deux derniers champs : la date et la source), sans garder une seule fiche d'objet en mémoire
+  local date, src = nil, nil
+  if type(raw) == "string" then date, src = raw:match("|([^|]*)|([dq]:%d[^|]*)$") end
+  if not src then return end
+  local t, a, b = ns.ParseSource(src)
+  local zid = tonumber(a)
+  if not (zid and (ns.INSTANCES[zid] or ns.INSTANCE_INFO[zid])) then return end
+  local key = tonumber(b) or 0
+  -- Zone à ailes : l'objet va dans l'aile de son boss ou de sa quête (toutes si elle n'est pas rangée)
+  for _, wz in ipairs(wingsFor(zid, t, key) or { zid }) do
+    local z = index[wz]
+    if not z then z = { zid = wz, bosses = {}, quests = {}, ids = {}, open = false, date = nil }; index[wz] = z end
+    local bucket = t == "d" and z.bosses or z.quests
+    bucket[key] = bucket[key] or {}
+    table.insert(bucket[key], id)
+    z.ids[#z.ids + 1] = id
+    if date == "" then z.open = true
+    elseif not z.date or date < z.date then z.date = date end
+  end
+end
 function ns:InstanceIndex()
   if index then return index end
-  index = {}
-  for id, raw in pairs(ns.ITEMS_DB or {}) do
-    -- Tri sur la ligne brute (dernier champ : la source) : seuls les objets d'une instance sont lus et gardés en mémoire
-    local rz = type(raw) == "string" and tonumber(raw:match("|[dq]:(%d+)[^|]*$"))
-    local d = rz and (ns.INSTANCES[rz] or ns.INSTANCE_INFO[rz]) and ns.DBItem(id)
-    if d and d.src ~= "" then
-      local t, a, b = ns.ParseSource(d.src)
-      local zid = tonumber(a)
-      if zid and (t == "d" or t == "q") and (ns.INSTANCES[zid] or ns.INSTANCE_INFO[zid]) then
-        local key = tonumber(b) or 0
-        -- Zone à ailes : l'objet va dans l'aile de son boss ou de sa quête (toutes si elle n'est pas rangée)
-        for _, wz in ipairs(wingsFor(zid, t, key) or { zid }) do
-          local z = index[wz]
-          if not z then z = { zid = wz, bosses = {}, quests = {}, ids = {}, open = false, date = nil }; index[wz] = z end
-          local bucket = t == "d" and z.bosses or z.quests
-          bucket[key] = bucket[key] or {}
-          table.insert(bucket[key], id)
-          z.ids[#z.ids + 1] = id
-          if not d.date then z.open = true
-          elseif not z.date or d.date < z.date then z.date = d.date end
-        end
-      end
-    end
-  end
+  local t = {}
+  for id, raw in pairs(ns.ITEMS_DB or {}) do indexAdd(t, id, raw) end
+  index = t
   return index
 end
+-- Dressé au fil des images après la connexion (ns:WarmRanks, Items.lua) : rien à attendre en entrant dans un donjon
+ns._InstanceWarm = { add = indexAdd, done = function(t) index = index or t end }
 
 -- Raid (et non donjon) : les ailes à 10 joueurs (Pic Rochenoire supérieur) restent avec les donjons
 function ns.IsRaidInstance(zid)

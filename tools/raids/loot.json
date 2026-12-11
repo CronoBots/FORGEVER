@@ -5,7 +5,8 @@
   "kills : nombre de victoires déduit de ces pourcentages (toutes les chances d'un boss sont des multiples de 1 / kills).",
   "Objets que Wowhead ne situe pas encore (count vide) : liste de Method (https://www.method.gg/wow-forever/all-wow-forever-phase-1-raid-loot-hyjal-summit-the-barrow-deeps-and-onyxias-lair) ;",
   "les deux listes concordent sur 206 objets sur 207. Numéros des boss : BigWigs_Forever (github.com/BigWigsMods/BigWigs_Forever), noms relus sur Wowhead.",
-  "tokens : pièce de l'ensemble de palier 1 -> jeton à échanger (https://www.method.gg/wow-forever/all-wow-forever-tier-one-raid-sets-sources-and-quests). Gants et jambières : boss encore inconnu."
+  "tokens : pièce de l'ensemble de palier 1 -> jeton à échanger (https://www.method.gg/wow-forever/all-wow-forever-tier-one-raid-sets-sources-and-quests). Gants et jambières : boss encore inconnu.",
+  "trash : objets que laissent les monstres du raid entre les boss (même page de Method, relevé du 11/12/2026 au soir)."
  ],
  "bosses": [
   {
@@ -249,6 +250,10 @@
     "279489": {
      "name": "Starcaller Cord",
      "count": 1
+    },
+    "278498": {
+     "name": "Astraea's Promise",
+     "count": null
     }
    }
   },
@@ -321,6 +326,14 @@
     "278547": {
      "name": "Nighthunt Signet",
      "count": 1
+    },
+    "278537": {
+     "name": "Great-Horn Gauntlets",
+     "count": null
+    },
+    "278298": {
+     "name": "Skywarden Pendant",
+     "count": null
     }
    }
   },
@@ -393,6 +406,10 @@
     "278524": {
      "name": "Moon Guard Warhelm",
      "count": null
+    },
+    "278538": {
+     "name": "Oath of Elune",
+     "count": null
     }
    }
   },
@@ -449,6 +466,18 @@
     "278542": {
      "name": "Dreamsap Wristguards",
      "count": 2
+    },
+    "278322": {
+     "name": "Bearclaw Bracers",
+     "count": null
+    },
+    "278222": {
+     "name": "Beastbreaker",
+     "count": null
+    },
+    "278501": {
+     "name": "Blackthorne Boots",
+     "count": null
     }
    }
   },
@@ -493,6 +522,14 @@
     "279042": {
      "name": "Corrupted Boots of the Harbinger",
      "count": 1
+    },
+    "278502": {
+     "name": "Stillwind's Bindings",
+     "count": null
+    },
+    "278410": {
+     "name": "Spaulders of the King's Hunt",
+     "count": null
     }
    }
   },
@@ -577,6 +614,10 @@
     "279486": {
      "name": "Dynastic Breastplate",
      "count": 4
+    },
+    "278497": {
+     "name": "Cord of Ancient Burden",
+     "count": null
     }
    }
   },
@@ -709,6 +750,10 @@
     "279030": {
      "name": "Corrupted Pauldrons of the Harbinger",
      "count": 11
+    },
+    "278505": {
+     "name": "Shackles of Lost Sisters",
+     "count": null
     }
    }
   },
@@ -733,6 +778,14 @@
     "279488": {
      "name": "Nightsaber Leggings",
      "count": 1
+    },
+    "278506": {
+     "name": "Ring of Root and Star",
+     "count": null
+    },
+    "279490": {
+     "name": "Vanguard Greathelm",
+     "count": null
     }
    }
   },
@@ -801,6 +854,10 @@
     "280213": {
      "name": "Darkened Apotheosis Signet",
      "count": null
+    },
+    "278488": {
+     "name": "Thaloruun, Crown of the Wild King",
+     "count": null
     }
    }
   },
@@ -845,6 +902,14 @@
     "278933": {
      "name": "Riptide Pendant",
      "count": 1
+    },
+    "279495": {
+     "name": "Leggings of Overwhelming Power",
+     "count": null
+    },
+    "278667": {
+     "name": "Sorrow's Reflection",
+     "count": null
     }
    }
   },
@@ -1165,6 +1230,21 @@
    }
   }
  ],
+ "trash": {
+  "16597": {
+   "279513": "Dream's Divide",
+   "279514": "Springtide Sash",
+   "279515": "Howling Peak Helm",
+   "279516": "Overgrowth Leggings",
+   "279517": "Frost Giant Belt",
+   "279518": "Nordrassil's Ward"
+  },
+  "16871": {
+   "278992": "Barrow Bastion",
+   "279511": "Rootsilk Cuffs",
+   "279512": "Ring of Feral Hunger"
+  }
+ },
  "tokens": {
   "280450": 279024,
   "280451": 279034,

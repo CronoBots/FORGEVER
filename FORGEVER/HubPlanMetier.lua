@@ -1,86 +1,285 @@
--- FORGEVER — Mon personnage : page « Monter son métier » (calcul : PlanMetier.lua)
+-- FORGEVER — Mon personnage : page « Monter son métier » (calcul : PlanMetier.lua ; à l'écran : PlanGuide.lua)
+-- Trois vues : les étapes jusqu'à 300, les composants à réunir, et tous les métiers comparés (même ceux que tu n'as pas).
 local _, ns = ...
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("perso", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end
-local GOLD_T, GREEN_T = { 1, 0.82, 0.3 }, { 0.35, 1, 0.45 }
-local RANK = { Journeyman = { "Compagnon", "Journeyman" }, Expert = { "Expert", "Expert" }, Artisan = { "Artisan", "Artisan" } }
+local GOLD_T, GREY_T, GREEN_T = { 1, 0.82, 0.3 }, { 0.6, 0.6, 0.62 }, { 0.35, 1, 0.45 }
+local RANK = { Apprentice = { "Apprenti", "Apprentice" }, Journeyman = { "Compagnon", "Journeyman" }, Expert = { "Expert", "Expert" }, Artisan = { "Artisan", "Artisan" } }
 local HOW = { t = "chez le maître", v = "chez un marchand", ah = "à l'hôtel des ventes" }
+local STATION = { anvil = { "près d'une enclume", "next to an anvil" }, forge = { "près d'une forge", "next to a forge" }, fire = { "près d'un feu", "next to a fire" },
+  rare = { "à un atelier particulier", "at a special workstation" } }
 local M = function(v) return ns.MoneyText(math.floor((v or 0) + 0.5)) end
 local TIER = { orange = { 1, 0.5, 0.25 }, yellow = { 1, 1, 0 }, green = { 0.25, 0.75, 0.25 } }
+local ICON = "Interface\\Icons\\"
+local function again() ns:ShowHub("profs") end
+local function rankName(r) local n = RANK[r] or { r, r }; return ns.FrEn(n[1], n[2]) end
+local function mapName(map)
+  local ok, i = pcall((C_Map and C_Map.GetMapInfo) or function() end, map)
+  return ok and type(i) == "table" and ns.isStr(i.name) and i.name or "?"
+end
+local function zoneText(map, n)
+  local lo, hi
+  if ns.ZoneLevels then lo, hi = ns.ZoneLevels(map) end
+  return mapName(map) .. (n and " (" .. ns.N(n, "endroit", "endroits") .. ")" or lo and " (" .. lo .. "-" .. hi .. ")" or "")
+end
 
-function ns._ProfPlanPage(cur, left)
-  local line, rank, max = cur.skillLine, cur.rank, cur.max
-  local name = ns.RecipeLineLabel(line)
+---------------------------------------------------------------------------
+-- Les étapes
+---------------------------------------------------------------------------
+local function rankRow(line, st, rank, max)
+  local done = max >= st.cap
+  local t = not done and ns:RankTeacher(line, st.cap)
+  local first = st.rank == "Apprentice"
+  local sub = done and "Déjà appris" or (st.quest and "Par une quête" or st.book and "Un livre, chez un marchand" or "Chez le maître") .. (t and " : " .. t.name .. " (" .. mapName(t.map) .. ")" or "")
+    .. (first and "." or ns.FrEn(", dès " .. st.from .. " de compétence.", ", from skill " .. st.from .. "."))
+  return { key = "planr:" .. st.rank, title = first and "Apprendre le métier" or ns.FrEn("Apprendre le rang " .. rankName(st.rank), "Learn the " .. rankName(st.rank) .. " rank"), titleColor = done and GREY_T or GOLD_T, quality = 1,
+    icon = ICON .. "INV_Misc_Book_11", sub = sub, right = done and "" or st.cost > 0 and M(st.cost) or "", noWish = true,
+    tip = t and "Clic : me guider jusque-là" or nil, onClick = t and function() ns.GoTo(t.map, t.x, t.y, t.name, true) end or nil }
+end
+local function craftRow(st, rank)
+  local e = st.e
+  local done = not st.tool and rank >= st.to
+  local tips = { "Composants :" }
+  for _, m in ipairs(st.mats) do
+    tips[#tips + 1] = string.format("%d × %s", m.n, ns.CraftItemName(m.id))
+      .. (m.own >= m.n and " · déjà fabriqué plus haut" or m.src == "gather" and " · à récolter" or " · " .. M(m.unit) .. " l'unité")
+  end
+  if not st.tool then tips[#tips + 1] = "Nombre moyen : une recette jaune ou verte ne donne pas un point à chaque fois." end
+  local where = STATION[st.at or ""]
+  local per = st.cost / math.max(1, st.to - st.from)
+  return { key = (st.tool and "plant:" or "plan:") .. e.spell .. ":" .. st.from, id = e.item, title = st.n .. " × " .. ns:RecipeTitle(e), titleColor = done and GREY_T or TIER[ns.RecipeTier(e, st.from) or ""], quality = 1, icon = ns:RecipeIcon(e), noWish = true,
+    sub = (st.tool and "L'outil de la suite" or ns.FrEn("De " .. st.from .. " à " .. st.to, "From " .. st.from .. " to " .. st.to)) .. (where and " · " .. ns.FrEn(where[1], where[2]) or "")
+      .. (st.new and " · |cffffd100à apprendre " .. (HOW[st.how] or "") .. (st.learn > 0 and " (" .. M(st.learn) .. ")" or "") .. "|r" or ""),
+    right = done and "fait" or st.cost >= 1 and M(st.cost) or "", rightColor = done and GREY_T or nil, right2 = not done and not st.tool and st.cost >= 1 and ns.FrEn(M(per) .. " le point", M(per) .. " per point") or nil,
+    tipLines = tips, tip = "Clic : voir la recette", onClick = function() ns:_ShowRecipe(e.spell) end }
+end
+local function gatherRow(st)
+  local span = ns.FrEn("De " .. st.from .. " à " .. st.to, "From " .. st.from .. " to " .. st.to)
+  local d = { key = "plang:" .. st.from, quality = 1, noWish = true }
+  local z = {}
+  for i, v in ipairs(st.zones) do z[i] = zoneText(v.map, v.n) end
+  if st.beast then
+    local b = st.beast
+    d.title, d.icon = b.name, ICON .. "INV_Misc_Pelt_Wolf_01"
+    d.sub = span .. " · " .. mapName(b.map) .. " · " .. ns.FrEn("niveaux " .. b.lo .. " à " .. b.hi, "levels " .. b.lo .. " to " .. b.hi)
+    d.tip, d.onClick = "Clic : me guider jusque-là", function() ns.GoTo(b.map, b.x, b.y, b.name, true) end
+  elseif st.water then
+    d.title, d.icon = table.concat(z, ", "), ICON .. "Trade_Fishing"
+    d.sub = span .. ns.FrEn(" · avec " .. st.water .. " de compétence, aucun poisson ne s'échappe", " · with skill " .. st.water .. ", no fish gets away")
+    d.tip, d.onClick = "Clic : voir sur la carte", function() ns.OpenMapOn(st.zones[1].map) end
+  else
+    local names = {}
+    for i, k in ipairs(st.nodes) do names[i] = ns.FrEn(ns.NODES[k][5], ns.NODES[k][4]) end
+    local item = ns.NODES[st.nodes[1]][3]
+    local v = ns:AHValue(item)
+    d.title, d.icon, d.id = table.concat(names, ", "), itemIcon(item), item
+    d.sub = span .. " · " .. table.concat(z, ", ")
+    d.right, d.right2 = v and M(v) or nil, v and "l'unité à l'HV" or nil
+    d.tip, d.onClick = "Clic : voir sur la carte, avec une tournée", function() ns.GatherShow(st.zones[1].map, nil, st.nodes) end
+  end
+  return d
+end
+local function stepRows(plan, line, rank, max)
+  local list, group = {}, nil
+  for _, st in ipairs(plan.steps) do
+    local g
+    if st.kind == "rank" then g = st.cap else g = st.from < 75 and 75 or st.from < 150 and 150 or st.from < 225 and 225 or 300 end
+    if g ~= group then group = g; list[#list + 1] = { header = ns.FrEn("Jusqu'à " .. g, "Up to " .. g) } end
+    if st.kind == "rank" then list[#list + 1] = rankRow(line, st, rank, max)
+    elseif st.kind == "tool" then
+      local has = ns.HasTool(st.id)
+      list[#list + 1] = { key = "plant:" .. st.id, id = st.id, title = ns.CraftItemName(st.id), titleColor = has and GREY_T or GOLD_T, quality = 1, icon = itemIcon(st.id), noWish = true,
+        sub = "L'outil de la suite" .. (has and "" or st.how == "vendor" and " · chez un marchand de fournitures" or " · à l'hôtel des ventes"), right = has and "fait" or st.cost > 0 and M(st.cost) or "?" }
+    elseif st.kind == "gather" then list[#list + 1] = gatherRow(st)
+    else list[#list + 1] = craftRow(st, rank) end
+  end
+  return list
+end
+-- Ce qui arrête le plan : ton niveau, ou des prix qui manquent
+local function notes(list, plan, open, scanning, line)
+  if plan.blocked then
+    local n = rankName(plan.blocked.rank)
+    list[#list + 1] = { title = ns.FrEn("Rang " .. n .. " au niveau " .. plan.blocked.level, n .. " rank at level " .. plan.blocked.level), titleColor = GOLD_T, quality = 1, icon = ICON .. "INV_Misc_PocketWatch_01", noWish = true,
+      sub = "Ton personnage est encore trop bas pour aller plus loin que " .. plan.blocked.at .. "." }
+  end
+  if (plan.gap or plan.unpriced > 0) and not plan.gather then
+    local say = plan.gap and "Il manque des prix pour aller plus loin que " .. plan.gap .. "." or ns.N(plan.unpriced, "recette laissée de côté : un de ses composants n'a pas de prix.", "recettes laissées de côté : un de leurs composants n'a pas de prix.")
+    list[#list + 1] = { title = plan.gap and "Prix à lire" or "Peut-être encore moins cher", titleColor = plan.gap and GOLD_T or nil, quality = 1, icon = ICON .. "INV_Misc_Coin_01", noWish = true,
+      sub = say .. (open and "" or " Ouvre l'hôtel des ventes, puis « Lire les prix »."), onClick = open and not scanning and function() ns:ScanReagentPrices(ns:ProfessionReagents(line)) end or nil }
+  end
+end
+
+---------------------------------------------------------------------------
+-- Les composants à réunir
+---------------------------------------------------------------------------
+local GROUPS = { { "ah", "À l'hôtel des ventes" }, { "vendor", "Chez un marchand" }, { "gather", "À récolter" }, { "craft", "Fabriqués par tes personnages" } }
+local function shopRows(mats)
+  local list = {}
+  for _, g in ipairs(GROUPS) do
+    local rows = {}
+    for _, m in ipairs(mats) do
+      if (m.src or "ah") == g[1] or (g[1] == "ah" and m.src == "made") then
+        local map = g[1] == "gather" and ns.GatherFind and ns.GatherFind(m.id)
+        local act = map and function() ns.GatherShow(nil, m.id) end or g[1] == "ah" and function() ns:SearchAH(m.id) end or nil
+        rows[#rows + 1] = { key = "plans:" .. m.id, id = m.id, title = ns.CraftItemName(m.id), titleColor = m.miss == 0 and GREY_T or nil, quality = 1, icon = itemIcon(m.id), noWish = true, miss = m.miss,
+          sub = m.have .. " / " .. m.need .. (m.unit and m.unit > 0 and " · " .. M(m.unit) .. " l'unité" or ""),
+          right = m.miss == 0 and "réuni" or m.unit and m.unit > 0 and M(m.unit * m.miss) or "", rightColor = m.miss == 0 and GREEN_T or nil, right2 = m.miss > 0 and ns.FrEn("il en manque " .. m.miss, m.miss .. " missing") or nil,
+          tip = map and "Clic : voir où le récolter" or act and "Clic : le chercher à l'hôtel des ventes" or nil, onClick = act }
+      end
+    end
+    if #rows > 0 then
+      table.sort(rows, function(a, b) if (a.miss > 0) ~= (b.miss > 0) then return a.miss > 0 end return a.id < b.id end)
+      list[#list + 1] = { header = g[2], count = #rows }
+      for _, r in ipairs(rows) do list[#list + 1] = r end
+    end
+  end
+  return list
+end
+
+---------------------------------------------------------------------------
+-- Tous les métiers comparés : calculés un par un, pour ne rien figer
+---------------------------------------------------------------------------
+local LINES = { 197, 165, 164, 202, 171, 333, 185, 129, 186 }
+local cmp = { key = nil, at = 0, done = {} }
+local function compareKey()
+  local k = { ns:PlanMode(), UnitLevel("player") or 1 }
+  for _, p in ipairs(ns:MyProfessions()) do k[#k + 1] = p.skillLine .. "=" .. p.rank .. "/" .. p.max end
+  return table.concat(k, ",")
+end
+local function compareRun(key)
+  local i = 1
+  local function step()
+    if cmp.key ~= key then return end
+    local line = LINES[i]
+    if not line then cmp.busy = nil; if hub:IsShown() and hub.page == "profs" and hub.profTab == "plan" and hub.planLine == 0 then again() end return end
+    local rank, max = 0, 0
+    for _, p in ipairs(ns:MyProfessions()) do if p.skillLine == line then rank, max = p.rank, p.max end end
+    local ok, plan = pcall(ns.ProfessionPath, ns, line, rank, max, 300)
+    cmp.done[line] = ok and { rank = rank, max = max, cost = plan.cost, to = plan.to, gap = plan.gap, crafts = plan.crafts, blocked = plan.blocked } or false
+    i = i + 1
+    C_Timer.After(0.02, step)
+  end
+  step()
+end
+local function compareRows()
+  local key = compareKey()
+  if cmp.key ~= key or (GetTime() - cmp.at > 120 and not cmp.busy) then cmp = { key = key, at = GetTime(), done = {}, busy = true }; C_Timer.After(0.05, function() compareRun(key) end) end
+  local rows = {}
+  for _, line in ipairs(LINES) do
+    local c = cmp.done[line]
+    local full = c and not c.gap and not c.blocked
+    rows[#rows + 1] = { key = "planc:" .. line, line = line, title = ns.RecipeLineLabel(line), quality = 1, icon = ns.RecipeLineIcon(line), noWish = true,
+      order = not c and 3e12 or full and c.cost or c.blocked and 1e12 + c.cost or 2e12 - c.to,
+      sub = not c and "Calcul en cours…" or c.rank >= 300 and "Au maximum" or (c.rank > 0 and ns.FrEn("Tu es à " .. c.rank, "You are at " .. c.rank) or "Pas encore appris")
+        .. (c.blocked and ns.FrEn(" · jusqu'à " .. c.blocked.at .. " à ton niveau", " · up to " .. c.blocked.at .. " at your level") or c.gap and ns.FrEn(" · il manque des prix après " .. c.gap, " · prices missing after " .. c.gap) or " · " .. ns.N(c.crafts, "fabrication", "fabrications")),
+      right = c and c.rank < 300 and c.to > math.max(1, c.rank) and M(c.cost) or "", right2 = c and c.rank < 300 and c.to > math.max(1, c.rank) and ns.FrEn("jusqu'à " .. c.to, "up to " .. c.to) or nil, rightColor = not full and GREY_T or nil,
+      tip = "Clic : voir les étapes", onClick = function() hub.planLine = line; resetScroll(); again() end }
+  end
+  table.sort(rows, function(a, b) if a.order ~= b.order then return a.order < b.order end return a.line < b.line end)
+  return rows
+end
+
+---------------------------------------------------------------------------
+-- La page
+---------------------------------------------------------------------------
+function ns._ProfPlan(profs)
+  local line = ns.isNum(hub.planLine) and hub.planLine or nil
+  if not line then
+    for _, p in ipairs(profs) do if p.skillLine == hub.profSel then line = p.skillLine end end
+    line = line or profs[1] and profs[1].skillLine or 0
+  end
+  local left = ns:CraftSideNav(line, function(l) hub.planLine = l; if l > 0 then hub.profSel = l end; resetScroll(); again() end, true)
+  local open, scanning = ns:IsAHOpen(), ns:IsReagentScanning()
   hub.pageTitle:SetText("Monter son métier")
-  if ns.GATHERING[line] then
-    hub.pageSub:SetText(name .. " " .. rank .. "/" .. max)
-    showText("Ce métier monte en récoltant : rien à fabriquer.")
+  local mode = ns:PlanMode()
+  local function modeButton(i)
+    ns._ToolChoice(i, "Composants", { { "buy", "Tout acheter", "tout acheter" }, { "own", "Je récolte ce que je peux", "je récolte" } }, mode, function(v) ns:PlanMode(v); cmp.key = nil; resetScroll(); again() end)
+  end
+  local function pricesButton(i)
+    if not open then return end
+    local b = toolButton(i, scanning and "Lecture…" or "Lire les prix (HV)", 150, function() ns:ScanReagentPrices(line > 0 and ns:ProfessionReagents(line) or nil) end)
+    b.tip = "Lit à l'hôtel des ventes le prix de tous les composants."
+    b:SetUsable(not scanning)
+  end
+  if line == 0 then
+    hub.pageSub:SetText("Ce que coûte chaque métier jusqu'à 300 avec les prix de ton royaume, le moins cher d'abord.")
+    modeButton(1); pricesButton(2)
+    showTiles({}, nil, left); placeList(LIST_TOP, left)
+    showRows(compareRows(), "Rien à comparer pour l'instant.")
     return
   end
+  local cur = { skillLine = line, rank = 0, max = 0 }
+  for _, p in ipairs(profs) do if p.skillLine == line then cur = p end end
+  local rank, max = cur.rank, cur.max
+  local name = ns.RecipeLineLabel(line)
   local targets = ns:SkillTargets(line, rank, max)
   if #targets == 0 then
     hub.pageSub:SetText(name .. " " .. rank .. "/" .. max)
     showText("Métier au maximum, bravo ! Plus un point à gagner.")
     return
   end
+  -- Plan suivi à l'écran : la page montre le même, étapes faites comprises
+  local p = ns.PlanFollowed()
+  local following = p and p.on and p.line == line and p or nil
   local to = targets[#targets]
   for _, t in ipairs(targets) do if t == hub.planTo then to = t end end
-  local open, scanning = ns:IsAHOpen(), ns:IsReagentScanning()
-  local choices = {}
-  for _, t in ipairs(targets) do choices[#choices + 1] = { t, tostring(t) } end
-  ns._ToolChoice(1, "Jusqu'à", choices, to, function(v) hub.planTo = v; resetScroll(); ns:ShowHub("profs") end)
-  local b = toolButton(2, scanning and "Lecture…" or "Lire les prix (HV)", 150, function() ns:ScanReagentPrices() end)
-  b.tip = "Lit à l'hôtel des ventes le prix de tous les composants. Il doit être ouvert."
-  b:SetUsable(open and not scanning)
-  local plan = ns:SkillPlan(line, rank, max, to)
-  local crafts = 0
-  for _, st in ipairs(plan.steps) do if st.kind == "craft" then crafts = crafts + 1 end end
-  if crafts > 0 then
-    toolButton(3, "Tout ajouter à mes courses", 180, function() ns:SkillPlanToList(plan); ns:OpenCraftList() end).tip = "Les composants de tout le plan vont dans ta liste de courses"
+  local kept = following and #following.steps > 0 and ns.PlanThaw(following) or nil
+  if kept then to = kept.to end
+  local plan = kept or ns:ProfessionPath(line, rank, max, to)
+  local crafts = plan.crafts > 0
+  local view = crafts and hub.planView == "shop" and "shop" or "steps"
+  local n = 1
+  if following then
+    toolButton(n, "Arrêter le suivi", 150, function() ns:PlanGuideStop(); again() end); n = n + 1
+    toolButton(n, "Refaire le plan", 150, function() ns:PlanGuideStart(line, to); again() end).tip = "Recalcule le chemin avec les prix d'aujourd'hui"; n = n + 1
+  else
+    toolButton(n, "Suivre à l'écran", 150, function() ns:PlanGuideStart(line, to, plan); again() end, true, "secondary").tip = "Une petite fenêtre te dit quoi faire, étape par étape, et avance avec toi"; n = n + 1
+    local choices = {}
+    for _, t in ipairs(targets) do choices[#choices + 1] = { t, tostring(t) } end
+    if #choices > 1 then ns._ToolChoice(n, "Jusqu'à", choices, to, function(v) hub.planTo = v; resetScroll(); again() end); n = n + 1 end
+    if not ns.GATHERING[line] then modeButton(n); n = n + 1 end
   end
-  hub.pageSub:SetText(name .. " " .. rank .. "/" .. max .. ". Le chemin le moins cher avec les prix de ton royaume, revente au marchand déduite.")
-
-  local list = {}
-  for _, st in ipairs(plan.steps) do
-    if st.kind == "rank" then
-      local r = RANK[st.rank] or { st.rank, st.rank }
-      list[#list + 1] = { header = ns.FrEn("Rang " .. r[1], r[2] .. " rank") }
-      list[#list + 1] = { key = "planr:" .. st.rank, title = ns.FrEn("Apprendre le rang " .. r[1], "Learn the " .. r[2] .. " rank"), titleColor = GOLD_T, quality = 1, icon = "Interface\\Icons\\INV_Misc_Book_11",
-        sub = (st.quest and "Par une quête" or "Chez le maître") .. ", dès " .. st.from .. " de compétence. Indispensable pour dépasser " .. st.at .. ".", right = st.cost > 0 and M(st.cost) or "" }
-    else
-      local e = st.e
-      local tips = { "Composants :" }
-      for _, m in ipairs(st.mats) do
-        tips[#tips + 1] = string.format("%d × %s", m.n, ns.CraftItemName(m.id)) .. (m.own >= m.n and " · déjà fabriqué plus haut" or " · " .. M(m.unit) .. " l'unité")
-      end
-      tips[#tips + 1] = "Nombre moyen : une recette jaune ou verte ne donne pas un point à chaque fois."
-      local tier = TIER[ns.RecipeTier(e, st.from) or ""]
-      list[#list + 1] = { key = "plan:" .. e.spell .. ":" .. st.from, id = e.item, title = st.n .. " × " .. ns:RecipeTitle(e), titleColor = tier, quality = 1, icon = ns:RecipeIcon(e), noWish = true,
-        sub = "De " .. st.from .. " à " .. st.to .. (st.new and " · |cffffd100à apprendre " .. (HOW[st.how] or "") .. (st.learn > 0 and " (" .. M(st.learn) .. ")" or "") .. "|r" or ""),
-        right = M(st.cost), right2 = ns.FrEn(M(st.cost / math.max(1, st.to - st.from)) .. " le point", M(st.cost / math.max(1, st.to - st.from)) .. " per point"),
-        tipLines = tips, tip = "Clic : voir la recette", onClick = function() ns:_ShowRecipe(e.spell) end }
+  if crafts then
+    ns._ToolChoice(n, "Voir", { { "steps", "Les étapes", "les étapes" }, { "shop", "Ce qu'il faut réunir", "ce qu'il faut réunir" } }, view, function(v) hub.planView = v; resetScroll(); again() end); n = n + 1
+    if view == "shop" then
+      toolButton(n, "Ajouter à mes courses", 180, function() ns:SkillPlanToList(plan); ns:OpenCraftList() end).tip = "Les composants de tout le plan vont dans ta liste de courses"; n = n + 1
     end
   end
-  if plan.blocked then
-    local r = RANK[plan.blocked.rank] or { plan.blocked.rank, plan.blocked.rank }
-    list[#list + 1] = { title = ns.FrEn("Rang " .. r[1] .. " au niveau " .. plan.blocked.level, r[2] .. " rank at level " .. plan.blocked.level), titleColor = GOLD_T, quality = 1, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
-      sub = "Ton personnage est encore trop bas pour aller plus loin que " .. plan.blocked.at .. "." }
-  end
-  if plan.gap or plan.unpriced > 0 then
-    local say = plan.gap and "Il manque des prix pour aller plus loin que " .. plan.gap .. "." or ns.N(plan.unpriced, "recette laissée de côté : un de ses composants n'a pas de prix.", "recettes laissées de côté : un de leurs composants n'a pas de prix.")
-    list[#list + 1] = { title = plan.gap and "Prix à lire" or "Peut-être encore moins cher", titleColor = plan.gap and GOLD_T or nil, quality = 1, icon = "Interface\\Icons\\INV_Misc_Coin_01",
-      sub = say .. (open and "" or " Ouvre l'hôtel des ventes, puis « Lire les prix »."), onClick = open and not scanning and function() ns:ScanReagentPrices() end or nil }
-  end
+  if not plan.gather then pricesButton(n) end
+  hub.pageSub:SetText(name .. " " .. rank .. "/" .. max .. ". " .. ns.Tr(plan.gather and "Ce qui donne encore des points, dans les zones de ton niveau." or kept and "Le plan que tu suis, gardé tel quel."
+    or "Le chemin le moins cher avec les prix de ton royaume, revente au marchand déduite."))
+  local mats, missing = {}, 0
+  if crafts then mats, missing = ns:PlanShopping(plan) end
+  local list
+  if view == "shop" then list = shopRows(mats)
+  else list = stepRows(plan, line, rank, max); notes(list, plan, open, scanning, line) end
   local done = plan.to - rank
-  showTiles({
-    { done > 0 and ns.MoneyShort(plan.cost + 0.5) or "—", done > 0 and ns.FrEn("Pour arriver à " .. plan.to, "To reach " .. plan.to) or "Coût du plan", "Interface\\Icons\\INV_Misc_Coin_01" },
-    { rank .. " / " .. to, "Ta compétence", ns.RecipeLineIcon(line), rank / to * 100 },
-    { tostring(plan.crafts), "Fabrications à prévoir", "Interface\\Icons\\Trade_BlackSmithing" },
-    { plan.learn > 0 and ns.MoneyShort(plan.learn) or "0", "Recettes et rangs à apprendre", "Interface\\Icons\\INV_Scroll_03" },
-  }, nil, left)
+  if plan.gather then
+    local spot = 0
+    for _, st in ipairs(plan.steps) do if st.kind == "gather" then spot = spot + 1 end end
+    showTiles({
+      { rank .. " / " .. to, "Ta compétence", ns.RecipeLineIcon(line), rank / to * 100 },
+      { tostring(math.max(0, plan.to - rank)), "Points à gagner", ICON .. "Spell_ChargePositive" },
+      { tostring(spot), "Endroits où aller", ICON .. "INV_Misc_Map_01" },
+      { plan.learn > 0 and ns.MoneyShort(plan.learn) or "0", "Rangs à apprendre", ICON .. "INV_Misc_Book_11" },
+    }, nil, left)
+  else
+    showTiles({
+      { done > 0 and ns.MoneyShort(plan.cost + 0.5) or "—", done > 0 and ns.FrEn("Pour arriver à " .. plan.to, "To reach " .. plan.to) or "Coût du plan", ICON .. "INV_Misc_Coin_01" },
+      { rank .. " / " .. to, "Ta compétence", ns.RecipeLineIcon(line), rank / to * 100 },
+      { missing >= 1 and ns.MoneyShort(missing) or "0", "De composants à acheter encore", ICON .. "INV_Misc_Bag_10" },
+      { plan.learn > 0 and ns.MoneyShort(plan.learn) or "0", "Recettes et rangs à apprendre", ICON .. "INV_Scroll_03" },
+    }, nil, left)
+  end
   placeList(LIST_TOP - 88, left)
   showRows(list, "Rien à proposer pour l'instant.")
+end
+-- Depuis la petite fenêtre ou /wfo metier ; sans métier : tous comparés
+function ns:OpenPlanPage(line)
+  if not hub then self:ShowHub() end
+  hub.profTab, hub.planLine = "plan", line or false
+  self:ShowHub("profs")
 end
 end)

@@ -1162,7 +1162,7 @@ GUILD_TABS.showcase = function()
   local n = showShowcase()
   if n == 0 then return {}, "Personne de connecté avec l'addon pour l'instant. Les membres apparaissent ici dès qu'ils se connectent." end
   -- Pas de liste sous les personnages : sa barre de défilement (poignée vide en haut à droite) est cachée
-  for _, r in ipairs(hub.rows) do r:Hide() end
+  ns._HideRows()
   hub.free:SetText(""); hub.scroll:Hide()
   return {}, "BOARD"
 end
@@ -1441,7 +1441,7 @@ GUILD_TABS.events = function()
     list[#list + 1] = {
       title = e.raid .. " — " .. day .. " " .. date("%d/%m à %H:%M", e.date), quality = 4, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
       sub = string.format("par %s%s · |cff00ff00%d présent%s|r  %s %d  %s %d  %s %d · %d peut-être · %s", ns.ShortName(e.by),
-        (e.note and e.note ~= "") and (" · " .. e.note) or "", c.Y, c.Y > 1 and "s" or "", ns.RoleIcon("T"), roles.T, ns.RoleIcon("H"), roles.H, ns.RoleIcon("D"), roles.D, c.M, ns.N(c.N, "absent", "absents")),
+        (e.note and e.note ~= "") and (" · " .. e.note) or "", c.Y, c.Y > 1 and "s" or "", ns.RoleIcon("T"), roles.T, ns.RoleIcon("H"), roles.H, ns.RoleIcon("D"), roles.D, c.M, ns.N(c.N, "absent", "absents")) .. (ns._RaidRes and ns._RaidRes.short(e) and " · |cffffd100" .. ns._RaidRes.short(e) .. "|r" or ""),
       right = mine and STATUS[mine.st] or "|cff999999Pas inscrit|r", right2 = "Clic : changer ma réponse",
       onClick = function() ns:GuildSignup(e.id, mine and NEXT_STATUS[mine.st] or "Y") end,
       -- Annulation envoyée à toute la guilde et sans retour possible : confirmation d'abord
@@ -2425,7 +2425,12 @@ PAGE_FUNCS.guild = function()
       toolButton(x + 2, date("%d/%m", start) .. " – " .. date("%d/%m", start + 6 * 86400), 110, function() hub.availWeek = 0; ns:ShowHub("guild") end, nil, "ghost")
       toolButton(x + 3, "›", 30, function() hub.availWeek = math.min(ns.AVAIL_WEEKS - 1, off + 1); ns:ShowHub("guild") end):SetUsable(off < ns.AVAIL_WEEKS - 1)
     elseif hub.gEvView == "plan" and ns._RaidPlan then ns._RaidPlan.tools(x) -- (SoireeRaid.lua)
+    elseif hub.gEvView == "res" and ns._RaidRes then ns._RaidRes.tools(x) -- (Reservations.lua)
     else
+      if ns._RaidRes and ns._RaidRes.any() then
+        x = x + 1
+        toolButton(x, "Réserver du butin", 140, function() hub.gEvView = "res"; resetScroll(); ns:ShowHub("guild") end)
+      end
       if ns._RaidPlan and ns._RaidPlan.any() then
         x = x + 1
         toolButton(x, "Préparer le raid", 130, function() hub.gEvView = "plan"; resetScroll(); ns:ShowHub("guild") end)
@@ -2511,6 +2516,7 @@ PAGE_FUNCS.guild = function()
     hub.pageSub:SetText(({ members = "Un membre par ligne, sous le personnage joué. Point vert : en ligne. Logo de l'addon : membre qui l'a. Clic : sa fiche.",
       events = hub.gEvView == "avail" and "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : membres disponibles et rôles."
         or hub.gEvView == "plan" and "Clic sur un membre : l'inviter. Clic droit : sa fiche. Les groupes suivent les rôles."
+        or hub.gEvView == "res" and "Clique sur un objet pour le réserver. Quand il tombera, ton nom s'affichera chez ceux qui ont FORGEVER. Tout se ferme à l'heure du raid."
         or "Clic sur une sortie pour t'inscrire : Présent → Peut-être → Absent. Survol : qui vient.",
       specs = "Spécialisation de combat de chaque personnage (fiches de l'addon). Clic sur une spécialisation : ses personnages, en ligne d'abord.",
       crafts = hub.gRecipes and "Recettes connues. Tape un nom dans la recherche en haut pour filtrer."
@@ -2527,7 +2533,8 @@ PAGE_FUNCS.guild = function()
   end
   if not GUILD_TABS[tab] then hub.gtab, tab = "overview", "overview" end
   local fn = (tab == "events" and hub.gEvView == "avail") and GUILD_TABS.avail or GUILD_TABS[tab]
-  if tab == "events" and hub.gEvView == "plan" and ns._RaidPlan then fn = ns._RaidPlan.list end
+  if tab == "events" and hub.gEvView == "plan" and ns._RaidPlan then fn = ns._RaidPlan.list
+  elseif tab == "events" and hub.gEvView == "res" and ns._RaidRes then fn = ns._RaidRes.list end
   local list, empty = fn()
   if empty ~= "BOARD" then showRows(list or {}, empty) end
 end

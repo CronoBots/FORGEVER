@@ -176,6 +176,7 @@ local function levels(id)
   local l = LEVELS[id]
   if l then return l[1], l[2] end
 end
+ns.ZoneLevels = levels -- (guide des métiers)
 local function range(lo, hi) return lo == hi and tostring(lo) or lo .. "-" .. hi end
 -- Rouge : trop haut pour toi ; gris : tu l'as dépassée ; or : c'est ta zone
 local function paint(fs, lo, hi)

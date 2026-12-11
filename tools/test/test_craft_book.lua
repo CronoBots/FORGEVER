@@ -489,5 +489,33 @@ do
   C_Item.GetItemIconByID, C_Spell.GetSpellTexture = I, S
 end
 
+-- Sources précises : niveau des monstres, boss, vendeur de l'autre camp (What's Training? v12, Method)
+do
+  local function short(id) local e = ns:RecipeBySpell(id) return e and ns:RecipeShortSource(e) or "absente" end
+  local function has(id, want)
+    for _, x in ipairs(ns:RecipeSources(ns:RecipeBySpell(id))) do if (x[1] .. " " .. x[2]):find(want, 1, true) then return true end end
+  end
+  check("butin du monde : le niveau des monstres", short(17563) == "Butin rare : monstres de niveau 45 à 60", short(17563))
+  check("butin d'une seule zone : la zone avec", short(8240):find("^Butin rare : monstres de niveau 10 à 27 · "), short(8240))
+  check("deux zones : les deux niveaux", short(2548):find("niveau 10 à 20 · .*, niveau 14 à 24 · "), short(2548))
+  check("un boss la laisse : lui d'abord", short(18449):find("^Boss : Gyth"), short(18449))
+  check("Profondeurs des Saisons : monstres du raid", short(1306533):find("^Butin : monstres · "), short(1306533))
+  check("vendeur ajouté (Aendel Windspear)", short(1297126):find("^Vendeur : Aendel Windspear"), short(1297126))
+  local side = UnitFactionGroup("player") == "Horde" and "Alliance" or "Horde"
+  local other = side == "Alliance" and 1292945 or 15935
+  check("vendeur de l'autre camp : dit clairement", short(other):find("^Vendeur côté " .. side .. " : "), short(other))
+  check("fiche : la même chose", has(other, "Vendeur côté " .. side))
+  local vague, all = 0, 0
+  for _, l in ipairs(ns.RECIPE_LINES) do
+    for _, x in ipairs(ns:RecipeBook(l[1])) do
+      if x.r and ns:RecipeOpen(x.r) then
+        all = all + 1
+        if ns:RecipeShortSource(x) == "Source pas encore connue" then vague = vague + 1 end
+      end
+    end
+  end
+  check("aucune recette sans source (" .. all .. ")", all > 1800 and vague == 0, vague)
+end
+
 if fails > 0 then print("ÉCHEC", fails) os.exit(1) end
 print("PAGE MÉTIERS OK")

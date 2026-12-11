@@ -406,14 +406,23 @@ local function done(n)
   if ns.RefreshHub then ns:RefreshHub() end
 end
 
-function ns:ScanReagentPrices()
+-- list : ces objets-là à la place (Monter son métier, Caisses et commissions), sauf ceux que vend un marchand ou lus il y a
+-- moins d'une heure
+local FRESH = 3600
+function ns:ScanReagentPrices(list)
   if busy then return end
   if not self:IsAHOpen() then ns.Notice("Ouvre l'hôtel des ventes, puis relance « Prix des composants ».") return end
   if self:IsScanning() then ns.Notice("Attends la fin de la lecture en cours.") return end
   local AH = C_AuctionHouse
   if not (AH and AH.SendSearchQuery and AH.MakeItemKey) then ns.Notice("Ce client n'expose pas l'hôtel des ventes aux addons.") return end
   wipe(queue)
-  for _, id in ipairs(self:ReagentsToPrice()) do queue[#queue + 1] = id end
+  if list then
+    for _, id in ipairs(list) do
+      local p, t = self:AHPriceInfo(id)
+      if not self:VendorPrice(id) and not (p and (t or 0) > time() - FRESH) then queue[#queue + 1] = id end
+    end
+    if #queue == 0 then ns.Notice("Tous ces prix ont moins d'une heure : rien à relire.") return end
+  else for _, id in ipairs(self:ReagentsToPrice()) do queue[#queue + 1] = id end end
   if #queue == 0 then ns.Notice("Aucun composant à chiffrer : ouvre d'abord tes métiers une fois.") return end
   busy = true
   local store_ = reagentData()
@@ -462,7 +471,7 @@ function ns:ScanReagentPrices()
     cur = nil
     nextItem()
   end)
-  ns.Notice(string.format("Prix des composants : %d objets à chercher, environ %d s.", #queue, math.ceil(#queue * 0.8)))
+  ns.Notice(ns.N(#queue, "prix à lire, environ ", "prix à lire, environ ") .. math.ceil(#queue * 0.8) .. " s.")
 end
 function ns:IsReagentScanning() return busy end
 

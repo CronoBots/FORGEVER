@@ -157,7 +157,10 @@ local function fill(r, d)
   else
     local t = {}
     for _, st in ipairs({ NEED, MOG, GREED, PASS }) do if (d.n[st] or 0) > 0 then t[#t + 1] = art(st, 14) .. " " .. d.n[st] end end
-    ns.SetShownText(r.sub, #t > 0 and table.concat(t, "   ") or ns.Tr("Personne n'a encore choisi"))
+    -- Réservé pour ce raid (Reservations.lua) : les noms d'abord
+    local l, _, playing = ns.ReservedBy(tonumber(d.link:match("item:(%d+)")) or 0)
+    local res = l and playing and "|cffffd100" .. ns.Tr("Réservé par") .. "|r " .. ns.ResNames(l, 2) or nil
+    ns.SetShownText(r.sub, res and res .. (#t > 0 and "   " .. table.concat(t, "  ") or "") or #t > 0 and table.concat(t, "   ") or ns.Tr("Personne n'a encore choisi"))
     ns.SetShownText(r.side, d.waiting > 0 and ns.FrEn("encore " .. d.waiting, d.waiting .. " to go") or "")
   end
   -- Temps qui reste pour choisir
@@ -213,5 +216,7 @@ ns.ConfortDefine("donjons", "Butin du groupe", {
   { key = KEY, label = "Jets de butin du groupe", def = true,
     desc = "Qui a pris besoin ou cupidité, les dés, le gagnant, et ce que l'objet t'apporte. La fenêtre se range toute seule.",
     more = { { key = "rollShow", kind = "action", button = "Derniers résultats…", run = function() ns:ShowRolls() end } } },
+  { key = "raidReserve", label = "Réservations de butin en raid", def = true,
+    desc = "Qui a réservé l'objet, dans son infobulle et quand il tombe. Réserver : Guilde › Prochains raids." },
 })
 ns._Rolls = { drops = function() return drops, win, past() end, draw = function() draw() end, close = close } -- (tests)

@@ -73,7 +73,7 @@ C_Timer.NewTicker = function(d, fn)
 end
 function RunTimers()
   local n = 0
-  while #TIMERS > 0 and n < 100 do
+  while #TIMERS > 0 and n < 200 do
     local best = 1
     for i = 2, #TIMERS do
       local a, b = TIMERS[i], TIMERS[best]

@@ -336,7 +336,7 @@ local function OnTooltipItem(tooltip)
   end
   -- Aides de jeu (désenchantement, qui connaît la recette) : voir ConfortInfobulles.lua
   if ns.db and not isCompareTip(tooltip) then
-    for _, fn in ipairs(ns.TOOLTIP_EXTRA or {}) do pcall(fn, tooltip, id, link, head) end
+    for _, fn in ipairs(ns.TOOLTIP_EXTRA or {}) do pcall(fn, tooltip, id, link, head, bound) end
   end
   -- Quantités sur tes personnages et dans la banque de guilde
   if ns.AddCountLines then pcall(ns.AddCountLines, ns, tooltip, id, head, held and n or nil) end
