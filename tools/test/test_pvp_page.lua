@@ -17,7 +17,15 @@ end
 local function find(list, key, text)
   for _, r in ipairs(list) do if r[key] and r[key]:find(text, 1, true) then return r end end
 end
-local function card(i) return clean(WFOHubFrame.cards[i].value._text), clean(WFOHubFrame.cards[i].label._text) end
+-- La fiche du haut : textes, progression du trait, rang choisi à droite
+local function card()
+  local v = ns._Pvp.view()
+  local t = { over = clean(v.over._text), title = clean(v.title._text), points = clean(v.points._text), todo = clean(v.todo._text), week = clean(v.week._text),
+    num = clean(v.med.num.text._text), goal = v.med.goal, head = clean(v.side.head._text), need = clean(v.side.need._text), side = clean(v.side.title._text), sub = clean(v.side.sub._text), rows = {} }
+  for i, x in ipairs(v.side.rows) do if x._shown then t.rows[#t.rows + 1] = clean(x.text._text) end end
+  return t
+end
+local function tipOf(r) local t = {}; for _, l in ipairs(ns._Pvp.view().steps[r].tip) do t[#t + 1] = clean(l[1]) end return table.concat(t, " | ") end
 
 -- Le niveau d'honneur moderne du client (ce qu'affichait l'addon : « Rang 1 », « 0 / 5 500 ») doit être ignoré
 UnitHonor = function() return 0 end
@@ -53,19 +61,23 @@ check("plafond de la semaine : rang 8 (10 200 points)", p.weekRank == 8 and p.we
 check("honneur lu dans les monnaies", p.honor == 4200)
 ns:ShowHub("pvp")
 check("page JcJ ouverte", WFOHubFrame.page == "pvp")
-local v1, l1 = card(1)
-local v2, l2 = card(2)
-check("case 1 : « Rang 6 »", v1 == "Rang 6")
-check("case 2 : « 50 % » vers le rang 7", v2 == "50 %" and l2 == "Vers le rang 7")
+local c = card()
+check("fiche : rang 6, insigne et titre", c.num == "6" and c.over:find("Rang 6", 1, true) and c.title == ns:PvPRankTitle(6, true))
+check("fiche : 825 / 1 650, encore 825", c.points == "825 / 1 650 points de rang" and c.todo:find("encore 825 avant", 1, true) == 1)
+check("arc : à moitié", math.abs(c.goal - 0.5) < 0.001)
+check("plafond de la semaine : encore 2 625 points, jusqu'au rang 8", c.week == "Cette semaine : encore 2 625 points possibles, jusqu'au rang 8")
+check("à droite : le prochain rang et ce qu'il débloque", c.head == "Prochain rang" and c.need == "encore 825 points" and c.side == ns:PvPRankTitle(7, true) and c.rows[1] == "Étendard de bataille")
+check("infobulle d'un rang atteint, d'un rang hors semaine, d'un rang hors saison", tipOf(3):find("Débloqué", 1, true) and tipOf(9):find("Pas encore accessible cette semaine", 1, true)
+  and tipOf(12):find("Pas accessible cette saison", 1, true) and not tipOf(8):find("accessible", 1, true))
+ns._Pvp.view().steps[8]._scripts.OnClick(ns._Pvp.view().steps[8])
+c = card()
+check("clic sur le rang 8 : total lu dans le jeu, points restants, récompense", c.head == "Rang 8" and c.sub:find("10 200 points de rang au total", 1, true) and c.need == "encore 2 625 points" and c.rows[1]:find("poignets", 1, true))
+ns:ShowHub("home"); ns:ShowHub("pvp"); c = card()
+check("page quittée puis rouverte : le prochain rang", c.head == "Prochain rang")
 local list = rows()
-local nextRow = find(list, "name", "Rang 7")
-check("prochain rang : 825 / 1 650 points, 825 à faire", nextRow and nextRow.sub:find("825 / 1 650 points de rang", 1, true) and nextRow.right == "825 à faire")
-local week = find(list, "name", "Plafond de la semaine")
-check("plafond de la semaine : rang 8, encore 2 625 points", week and week.name == "Plafond de la semaine : rang 8" and week.right == "2 625")
-check("rang maximum de la saison indiqué", week and week.sub:find("rang maximum de la saison : 10", 1, true))
-local r8 = find(list, "sub", "Rang 8 ·")
-check("récompenses : total du rang 8 lu dans le jeu", r8 and r8.sub:find("10 200 points de rang au total", 1, true))
 check("aucun « 5 500 » sur la page", not find(list, "sub", "5 500") and not find(list, "right", "5 500"))
+check("liste : session et à vie", find(list, "name", "Cette session") and find(list, "name", "À vie").right == "1 234")
+check("pièces JcJ pour toi", find(list, "head", "Pièces JcJ pour toi") ~= nil)
 
 -- 1 bis) Valeurs relevées dans l'onglet JcJ du jeu (Drakotan, 8 décembre 2026) : « Rang 2 - Grunt »,
 -- « Points de rang : 360 / 1050 », « Progression de rang totale : 2010 / 12150 »,
@@ -76,37 +88,30 @@ p = ns:PvPInfo()
 check("jeu : rang 2 Grunt, 360 / 1050", p.rank == 2 and p.rankName == "Grunt" and p.rankCur == 360 and p.rankMax == 1050)
 check("jeu : progression totale 2010 / 12150, plafond +1950", p.rankPoints == 2010 and p.weekPoints == 12150 and p.weekRaise == 1950)
 ns:ShowHub("pvp")
-v1, l1 = card(1); v2, l2 = card(2)
-check("jeu : cases « Rang 2 » Grunt, « 34 % » vers le rang 3", v1 == "Rang 2" and l1 == "Grunt" and v2 == "34 %" and l2 == "Vers le rang 3")
-list = rows()
-nextRow = find(list, "name", "Rang 3")
-check("jeu : rang 3 débloque la cape de faction, 360 / 1 050, 690 à faire", nextRow and nextRow.sub:find("Cape de faction", 1, true)
-  and nextRow.sub:find("360 / 1 050 points de rang", 1, true) and nextRow.right == "690 à faire")
-week = find(list, "name", "Plafond de la semaine")
-check("jeu : plafond rang 9, 2 010 / 12 150, relevé de 1 950, encore 10 140", week and week.name == "Plafond de la semaine : rang 9"
-  and week.sub:find("progression totale : 2 010 / 12 150", 1, true) and week.sub:find("plafond relevé de 1 950 cette semaine", 1, true)
-  and not week.sub:find("saison", 1, true) and week.right == "10 140")
+c = card()
+check("jeu : rang 2 Grunt, 34 % de l'arc", c.num == "2" and c.title == "Grunt" and math.abs(c.goal - 360 / 1050) < 0.001)
+check("jeu : rang 3 débloque la cape de faction, 360 / 1 050, encore 690", c.rows[1] == "Cape de faction" and c.points == "360 / 1 050 points de rang" and c.need == "encore 690 points")
+check("jeu : plafond rang 9, encore 10 140", c.week == "Cette semaine : encore 10 140 points possibles, jusqu'au rang 9")
 
 -- 2) Plafond de la semaine atteint
 INFO = { renownLevel = 8, renownReputationEarned = 0, renownLevelThreshold = 1950, currentWeekProgressiveMaxLevel = 8, maxLevel = 14 }
 ns:ShowHub("pvp")
-week = find(rows(), "name", "Plafond de la semaine")
-check("plafond atteint", week and week.right == "Atteint" and week.sub:find("semaine prochaine", 1, true) and not week.sub:find("saison", 1, true))
+check("plafond atteint", card().week == "Plafond de la semaine atteint : la suite s'ouvre la semaine prochaine")
 
 -- 3) Rang maximum : plus de seuil (0) → 100 %, pas de « prochain rang »
 INFO = { renownLevel = 14, renownReputationEarned = 0, renownLevelThreshold = 0, currentWeekProgressiveMaxLevel = 14, maxLevel = 14 }
 ns:ShowHub("pvp")
-v1 = card(1); v2, l2 = card(2)
-check("rang 14 : 100 %, « Rang maximum »", v1 == "Rang 14" and v2 == "100 %" and l2 == "Rang maximum")
-check("rang 14 : pas de section « Prochain rang »", not find(rows(), "head", "Prochain rang"))
+c = card()
+check("rang 14 : arc plein, rang maximum, plus rien à faire", c.num == "14" and c.goal == 1 and c.points == "Rang maximum atteint" and c.todo == "" and c.week == "")
+check("rang 14 : ses récompenses, débloquées", c.head == "Débloqué" and c.need == "" and c.rows[1] == "Armes épiques")
 
 -- 4) Sans rang : 0 / 750
 INFO = { renownLevel = 0, renownReputationEarned = 300, renownLevelThreshold = 750, currentWeekProgressiveMaxLevel = 3, maxLevel = 14 }
 p = ns:PvPInfo()
 check("sans rang : rang 0, 300 points", p.rank == 0 and p.rankPoints == 300)
 ns:ShowHub("pvp")
-v1 = card(1); v2, l2 = card(2)
-check("sans rang : « Aucun », 40 % vers le rang 1", v1 == "Aucun" and v2 == "40 %" and l2 == "Vers le rang 1")
+c = card()
+check("sans rang : 0, 40 % de l'arc", c.num == "0" and c.title == "Pas encore de rang" and math.abs(c.goal - 0.4) < 0.001 and c.side == ns:PvPRankTitle(1, true))
 
 -- 5) Le jeu ne donne pas les totaux : table de l'addon (mêmes valeurs)
 totals = false
@@ -125,18 +130,24 @@ check("repli Classic : 16 → rang 12", ns:PvPRank() == 12)
 UnitPVPRank = nil
 check("repli : meilleur rang de la saison", ns:PvPRank() == 8)
 ns:ShowHub("pvp")
-check("repli : page affichée", WFOHubFrame.page == "pvp" and card(1) == "Rang 8")
+check("repli : page affichée", WFOHubFrame.page == "pvp" and card().num == "8")
 
 -- 7) Anglais
 EVENT_FRAMES, WFO_DB = {}, { lang = "en", langV2 = true }
 local en = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
-check("anglais : plafond de la semaine", en.Tr("Plafond de la semaine : rang 8") == "Weekly cap: rank 8"
-  and en.Tr("Atteint : pas de nouveau rang avant la semaine prochaine · rang maximum de la saison : 10")
-    == "Reached: no new rank until next week · season's maximum rank: 10"
-  and en.Tr("Points de rang encore possibles avant ce plafond · progression totale : 2 010 / 12 150 · plafond relevé de 1 950 cette semaine")
-    == "Rank points still possible before this cap · total progress: 2 010 / 12 150 · cap raised by 1 950 this week"
-  and en.Tr("Débloque : x · points de rang pas encore lus par le jeu") == "Unlocks: x · rank points not read by the game yet")
+ns = en
+UnitFactionGroup = function() return "Horde", "Horde" end
+C_MajorFactions = { GetMajorFactionProgressionInfo = function() return { renownLevel = 4, renownReputationEarned = 435, renownLevelThreshold = 1350, currentWeekProgressiveMaxLevel = 9, maxLevel = 14 } end,
+  GetTotalReputationForRenownLevel = function(_, r) return r > 0 and ns.PVP_RANK_POINTS[r] or 0 end,
+  GetRenownRewardsForLevel = function(_, r) return r == 5 and { { uiOrder = 2, icon = 1, description = "Second" }, { uiOrder = 1, icon = 2, description = "Combat potions" } } or {} end }
+GetText = function(k) return ({ PVP_RANK_8_0 = "Senior Sergeant", PVP_RANK_9_0 = "First Sergeant" })[k] end
+GetLocale = function() return "enUS" end
+ns:ShowHub("pvp"); RunTimers(); c = card()
+check("anglais : titres et récompenses du jeu, dans l'ordre du jeu", c.title == "Senior Sergeant" and c.side == "First Sergeant" and c.rows[1] == "Combat potions" and c.rows[2] == "Second")
+check("anglais : phrases (" .. c.todo .. " / " .. c.week .. ")", c.todo == "915 to First Sergeant" and c.points == "435 / 1 350 rank points" and c.week == "This week: 7 815 more points possible, up to rank 9" and c.head == "Next rank")
+GetLocale = function() return "deDE" end
+check("jeu dans une autre langue que l'addon : textes de l'addon", ns:PvPRankTitle(4, true) == "Sergent-chef" and #ns:PvPRewards(5) == 1)
 
 if fails > 0 then error(fails .. " échec(s)") end
 print("OK page JcJ")

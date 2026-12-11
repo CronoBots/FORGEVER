@@ -579,8 +579,7 @@ local function memberSheet(name)
       rnum = math.min(14, rk)
       rname = ns:PvPRankTitle(rnum, (UnitFactionGroup and UnitFactionGroup("player")) == "Horde")
     end
-    list[#list + 1] = { title = "Rang", quality = 1,
-      icon = rnum and rnum > 0 and string.format("Interface\\PvPRankBadges\\PvPRank%02d", rnum) or "Interface\\Icons\\INV_BannerPVP_02",
+    list[#list + 1] = { title = "Rang", quality = 1, badge = rnum or 0, horde = UnitFactionGroup and UnitFactionGroup("player") == "Horde",
       right = rk > 0 and (rname or "?") or "aucun", right2 = (rnum and rnum > 0) and ("rang " .. rnum) or "" }
   end
   -- Harmonisations

@@ -34,6 +34,21 @@ check("Orizine Taal : tamis en recharge", got["Orizine Taal:salt"] and got["Oriz
 check("Orizine Taal : transmutation", got["Orizine Taal:tr"] ~= nil)
 check("Orizine Morka : plus de tamis « prêt » ni de transmutation ou d'étoffe", not got["Orizine Morka:salt"] and not got["Orizine Morka:tr"] and not got["Orizine Morka:moon"])
 check("métiers inconnus : la ligne reste", got["Gondar Jin:salt"] ~= nil)
+-- Arcanite seulement (11/12/2026, Schmooze : « ça dit que je suis prêt mais pas pour l'arcanite, j'ai juste or ») : les
+-- transmutations partagent un temps de recharge, il n'est montré que pour ceux qui savent faire l'arcanite
+local function arc(rec) return ns.KnowsArcanite(rec) end
+check("arcanite : recette dans la liste partagée", arc({ recipes = { ["Alchimie"] = "i12360,i13444" } }) == true and arc({ recipes = { Alchemy = "s17187" } }) == true)
+check("arcanite : liste sans elle", arc({ recipes = { ["Alchimie"] = "i3577,i123600" }, profs = { { n = "Alchimie", r = 300 } } }) == false)
+check("arcanite : alchimie sous 275, recettes inconnues", arc({ profs = { { n = "Alchimie", r = 262 } } }) == false)
+check("arcanite : rien ne le dit", arc({ profs = { { n = "Alchimie", r = 290 } } }) == nil and arc(nil) == nil)
+check("arcanite : ta liste pas encore lue en entier", arc({ recipes = { ["Alchimie"] = "i3577" }, recipesOwn = {}, profs = { { n = "Alchimie", r = 290 } } }) == nil)
+d.members["Schmooze Innervate"] = { class = "DRUID", profs = { { n = "Alchimie", r = 268, m = 300 } }, recipes = { ["Alchimie"] = "i3577,i6149" }, cds = { tr = { e = now - 60 }, s17559 = { e = now - 60 } } }
+d.members["Tani Côt"] = { class = "DRUID", profs = { { n = "Alchimie", r = 300, m = 300 } }, recipes = { ["Alchimie"] = "i12360,i3577" }, cds = { tr = { e = now - 60 } } }
+got = {}
+for _, r in ipairs(ns:AllCooldowns()) do got[r.who .. ":" .. r.key] = r end
+check("Schmooze, or seulement : plus « prêt »", got["Schmooze Innervate:tr"] == nil and got["Schmooze Innervate:s17559"] == nil)
+check("Tani, arcanite connue : prêt", got["Tani Côt:tr"] ~= nil and got["Tani Côt:tr"].label == "Arcanite")
+d.members["Schmooze Innervate"], d.members["Tani Côt"] = nil, nil
 ns:ShowHub("g:cds")
 local cdb = WFOHubFrame.navButtons["g:artisans"]
 check("pastille : seul le tamis de Gondar Jin est prêt", cdb and cdb.badge.text:GetText() == "1")

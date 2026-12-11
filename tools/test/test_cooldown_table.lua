@@ -32,7 +32,7 @@ ns.GuildMembers = function() return d.members end
 local list, ready, total, soonest = ns:CooldownTable()
 local head = list[1]
 check("en-tête : trois colonnes avec l'icône du métier", head and head.header and head.cols and #head.cols == 3
-  and head.cols[1].text == "Transmutation" and head.cols[2].text == "Étoffe lunaire" and head.cols[3].text == "Tamis à sel"
+  and head.cols[1].text == "Arcanite" and head.cols[2].text == "Étoffe lunaire" and head.cols[3].text == "Tamis à sel"
   and tostring(head.cols[1].icon):find("Alchemy", 1, true) and tostring(head.cols[3].icon):find("LeatherWorking", 1, true))
 local rowOf = {}
 for i = 2, #list do rowOf[list[i].title] = list[i] end
@@ -73,9 +73,9 @@ for _, r in ipairs(WFOHubFrame.rows) do
   end
 end
 print("  recharges :", table.concat(heads, " | "))
-check("page : une section par recharge, avec le nombre de prêts", table.concat(heads, " | "):find("Transmutation (", 1, true) ~= nil and table.concat(heads, " | "):find("Tamis à sel", 1, true) ~= nil)
+check("page : une section par recharge, avec le nombre de prêts", table.concat(heads, " | "):find("Arcanite (", 1, true) ~= nil and table.concat(heads, " | "):find("Tamis à sel", 1, true) ~= nil)
 check("page : sous-titre avec le prochain prêt", tostring(WFOHubFrame.pageSub._text):find("prochain dans 5 h 00 min", 1, true) ~= nil)
-check("page : recharges d'Orizine Taal", taal["Transmutation"] == "Prêt" and taal["Tamis à sel"] == "2 j 1 h" and taal["Étoffe lunaire"] == nil)
+check("page : recharges d'Orizine Taal", taal["Arcanite"] == "Prêt" and taal["Tamis à sel"] == "2 j 1 h" and taal["Étoffe lunaire"] == nil)
 check("page : « reroll de Orizine Morka » sous le nom d'Orizine Taal", tostring(taalSub):lower():find("reroll de orizine morka", 1, true) ~= nil)
 ns:ShowHub("g:members")
 local stray = false
@@ -83,7 +83,7 @@ for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data and r.data.col ==
 check("autre page : plus de colonnes", not stray)
 
 -- Recettes d'alchimie qui partagent la transmutation (constaté le 09/12/2026 : Kusunagi Motoko, trois colonnes de
--- plus au même « 1 j 2 h ») : une seule colonne « Transmutation » ; une autre recette, à une autre heure, garde la sienne
+-- plus au même « 1 j 2 h ») : une seule colonne « Arcanite » ; une autre recette, à une autre heure, garde la sienne
 local tr = now + 86400 + 7200
 d.members["Kusunagi Motoko"] = { class = "PALADIN", profs = { { n = "Alchimie" }, { n = "Forge" } },
   cds = { tr = { e = tr }, s25146 = { e = tr }, s22430 = { e = tr + 20 }, s1317279 = { e = tr } } }

@@ -4,9 +4,10 @@ local ADDON, ns = ...
 -- autres personnages et ceux de la guilde (membres qui ont l'addon). Les durées viennent du jeu lui-même
 -- (temps de recharge du sort ou de l'objet), jamais d'un tableau écrit à la main.
 
--- Fabrications à temps de recharge connues (sort de la recette). Les transmutations partagent un seul temps.
+-- Fabrications à temps de recharge connues (sort de la recette). Les transmutations partagent un seul temps : il n'est
+-- suivi que pour l'arcanite (demandé le 11/12/2026 : un alchimiste qui ne sait faire que l'or sortait « prêt »).
 ns.CD_SPELLS = {
-  { key = "tr", spells = { 17187, 11479, 11480, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566 }, label = "Transmutation" },
+  { key = "tr", spells = { 17187, 11479, 11480, 17559, 17560, 17561, 17562, 17563, 17564, 17565, 17566 }, label = "Arcanite" },
   { key = "moon", spells = { 18560 } }, -- Étoffe lunaire
 }
 -- Objets dont l'utilisation a un temps de recharge
@@ -71,9 +72,31 @@ function ns.MergeCooldowns(list)
   return out
 end
 
--- false seulement si les métiers du personnage sont connus (au moins un nom reconnu) et qu'aucun ne convient ;
--- métiers inconnus ou temps de recharge dont le métier n'est pas connu : true
-function ns.CooldownFits(key, profs)
+-- Sait faire l'arcanite (sort 17187, alchimie 275, barre d'arcanite 12360) d'après une fiche { profs, recipes } :
+-- true, false, ou nil si la fiche ne le dit pas (recettes jamais partagées, alchimie à 275 ou plus)
+local ARCANITE, ARC_ITEM, ARC_SKILL = 17187, 12360, 275
+function ns.KnowsArcanite(rec)
+  if type(rec) ~= "table" then return nil end
+  for prof, l in pairs(type(rec.recipes) == "table" and rec.recipes or {}) do
+    if PROF[prof] == "alch" and ns.isStr(l) and l ~= "" then
+      l = "," .. l .. ","
+      if l:find(",i" .. ARC_ITEM .. ",", 1, true) or l:find(",s" .. ARCANITE .. ",", 1, true) then return true end
+      -- (ta propre liste pas encore lue en entier : elle ne prouve rien)
+      if type(rec.recipesOwn) ~= "table" or rec.recipesOwn[prof] then return false end
+    end
+  end
+  for _, p in ipairs(type(rec.profs) == "table" and rec.profs or {}) do
+    local r = type(p) == "table" and PROF[p.n] == "alch" and tonumber(p.r)
+    if r and r > 0 and r < ARC_SKILL then return false end
+  end
+  return nil
+end
+
+-- false seulement si les métiers du personnage sont connus (au moins un nom reconnu) et qu'aucun ne convient, ou si sa
+-- fiche (rec) dit qu'il ne sait pas faire l'arcanite ; métiers inconnus ou temps de recharge dont le métier n'est pas
+-- connu : true
+function ns.CooldownFits(key, profs, rec)
+  if key == "tr" and ns.KnowsArcanite(rec) == false then return false end
   if type(profs) ~= "table" then return true end
   local need = needOf(key)
   if not need then return true end
@@ -86,12 +109,13 @@ function ns.CooldownFits(key, profs)
   return not known
 end
 
--- Métiers d'un de tes personnages (« Prénom Nom-Royaume » → sa fiche de guilde « Prénom Nom »)
+-- Métiers et fiche d'un de tes personnages (« Prénom Nom-Royaume » → sa fiche de guilde « Prénom Nom »)
 local function ownProfs(key)
   local chars = ns.db and ns.db.gchars
   local name = tostring(key or ""):match("^(.-)%-[^%-]*$") or tostring(key or "")
   local r = type(chars) == "table" and chars[name]
-  return type(r) == "table" and r.profs or nil
+  if type(r) ~= "table" then return nil, nil end
+  return r.profs, r
 end
 
 -- Temps restant à partir du départ et de la durée donnés par le jeu. Une recharge commencée avant le dernier
@@ -188,14 +212,16 @@ function ns:ReadCooldowns()
   local s = store()
   -- Échéances aberrantes notées par une version précédente (plus de 30 jours) : oubliées, relues ci-dessous ;
   -- temps de recharge d'un métier que ce personnage n'a pas (hérité d'un autre personnage) : oublié
-  local profs = ownProfs(self.charKey)
+  local profs, rec = ownProfs(self.charKey)
+  -- (arcanite au grimoire : connue, même si la liste de recettes partagée est plus ancienne)
+  if knows(ARCANITE) then rec = nil end
   for k, c in pairs(s) do
-    if type(c) == "table" and ((c.e or 0) > now() + MAX_CD or not ns.CooldownFits(k, profs)) then s[k] = nil end
+    if type(c) == "table" and ((c.e or 0) > now() + MAX_CD or not ns.CooldownFits(k, profs, rec)) then s[k] = nil end
   end
   for _, c in ipairs(ns.CD_SPELLS) do
     local known
     for _, id in ipairs(c.spells) do if knows(id) then known = id; break end end
-    if known then
+    if known and ns.CooldownFits(c.key, nil, rec) then
       local rem = spellRemaining(known)
       if rem then note(s, c.key, rem, known) end
     end
@@ -241,6 +267,7 @@ function ns:ReadCooldowns()
   local merged = ns.MergeCooldowns(s)
   for k in pairs(s) do if not merged[k] then s[k] = nil end end
   if merged.tr and not (s.tr and math.abs((s.tr.e or 0) - merged.tr.e) <= SAME) then s.tr = merged.tr end
+  if not ns.CooldownFits("tr", nil, rec) then s.tr = nil end -- (autre transmutation lue dans la fenêtre de métier)
   self:CheckCooldownsReady()
 end
 
@@ -278,10 +305,11 @@ function ns:CheckCooldownsReady()
   store()
   for who, s in pairs(self.db.cds) do
     local mine = who == self.charKey
+    local _, rec = ownProfs(who)
     for key, c in pairs(type(s) == "table" and s or {}) do
       if type(c) == "table" and (c.e or 0) > 0 and c.e <= now() and not c.told then
         c.told = true
-        if ns.opts and ns.opts.cdAlert ~= false and (mine or c.e > now() - OLD) then
+        if (mine or ns.CooldownFits(key, nil, rec)) and ns.opts and ns.opts.cdAlert ~= false and (mine or c.e > now() - OLD) then
           local name = mine and UnitName and UnitName("player") or ns.ShortName(who)
           ns.Notice(self:CooldownLabel(key, c) .. (ns.isStr(name) and (" (" .. name .. ")") or "") .. " : |cff40ff40prêt|r.")
         end
@@ -327,13 +355,13 @@ function ns:AllCooldowns()
     local f = first(char)
     -- Clé au nom complet (« Drakotan Hurlesang- ») : ce nom ; ancienne clé au prénom seul : le nom complet de tes fiches
     local name = tostring(char):find(" ", 1, true) and short(char) or (full[f] or f)
-    local profs = ownProfs(char)
+    local profs, rec = ownProfs(char)
     local gc = self.db and self.db.gchars
     local own = type(gc) == "table" and gc[tostring(char):match("^(.-)%-[^%-]*$") or char]
     local cls = type(own) == "table" and own.class or nil
     for key, c in pairs(ns.MergeCooldowns(list)) do
-      if ns.CooldownFits(key, profs) then
-        rows[#rows + 1] = { who = name, mine = true, class = cls, profs = profs, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
+      if ns.CooldownFits(key, profs, rec) then
+        rows[#rows + 1] = { who = name, mine = true, class = cls, profs = profs, rec = rec, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
         seen[name .. key] = true
         seen[f .. key] = true
       end
@@ -348,8 +376,8 @@ function ns:AllCooldowns()
       local mineChar = self.IsMyCharName and self:IsMyCharName(name, m.class)
       for key, c in pairs(ns.MergeCooldowns(m.cds)) do
         -- Fiche d'une version précédente : un temps de recharge d'un métier que ce personnage n'a pas n'est pas montré
-        if not seen[who .. key] and not (mineChar and seen[first(name) .. key]) and ns.CooldownFits(key, m.profs) then
-          rows[#rows + 1] = { who = who, class = m.class, profs = m.profs, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
+        if not seen[who .. key] and not (mineChar and seen[first(name) .. key]) and ns.CooldownFits(key, m.profs, m) then
+          rows[#rows + 1] = { who = who, class = m.class, profs = m.profs, rec = m, key = key, e = c.e or 0, label = self:CooldownLabel(key, c) }
         end
       end
     end

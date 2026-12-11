@@ -156,6 +156,7 @@ La roue à droite du menu (ou `/wfo confort`) ouvre les réglages : un sujet à 
 - **Compteur de farm :** l'or de ton butin et les po par heure (pièces, prix de l'hôtel des ventes ; l'équipement gris, blanc ou vert au prix du marchand). Il s'allume et se coupe d'un bouton posé sur ta barre d'action, ou avec `/wfo farm`.
 - **Quêtes :** prendre et rendre sans clic superflu, expérience des quêtes terminées, récompense la plus chère, partage en donjon, repères sur les barres de nom, bouton de l'objet à utiliser. L'infobulle d'un monstre dit ce qu'il peut donner pour tes quêtes, ta progression et sa chance.
 - **Flèche :** vers la quête que tu suis ou ton repère sur la carte, avec la distance et le temps qui reste. Si c'est plus rapide, elle passe par les vols que tu connais, les bateaux et les zeppelins. Elle montre une direction, pas un chemin.
+- **Page JcJ :** ton insigne et ta progression, l'échelle des 14 rangs, ce que débloque chaque rang et les pièces JcJ qui t'amélioreraient, avec le classement de ta guilde.
 - **Objets marqués :** Alt + clic droit sur un objet de tes sacs : à vendre, puis à garder. Un objet à garder n'est jamais vendu, ni proposé à la vente ou à jeter.
 - **Répondre à ta place (coupé au départ) :** invocations, résurrections, esprit libéré en champ de bataille, invitations de guilde refusées.
 - **Carte et voyages :** quêtes, donjons, maîtres de vol, quais, livres et passages sur la carte du monde, zones pas encore explorées, niveaux conseillés, temps de vol.

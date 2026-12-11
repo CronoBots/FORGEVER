@@ -103,6 +103,7 @@ HubMetiers.lua
 HubConfort.lua
 Recherche.lua
 HubPerso.lua
+HubPvp.lua
 HubSaves.lua
 HubPreparation.lua
 Ensembles.lua

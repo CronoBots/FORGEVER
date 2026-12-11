@@ -23,9 +23,85 @@ local TITLES_H = { "Éclaireur", "Grunt", "Sergent", "Sergent-chef", "Adjudant",
   "Légionnaire", "Centurion", "Champion", "Lieutenant-général", "Général", "Seigneur de guerre", "Grand seigneur de guerre" }
 local TITLES_A = { "Soldat", "Caporal", "Sergent", "Sergent-chef", "Sergent-major", "Chevalier", "Chevalier-lieutenant",
   "Chevalier-capitaine", "Chevalier-champion", "Lieutenant-commandant", "Commandant", "Maréchal", "Grand maréchal", "Connétable" }
-function ns:PvPRankTitle(r, horde)
+-- Textes du jeu utilisables tels quels : le jeu et l'addon parlent la même langue
+local function sameLang()
+  local l = GetLocale and GetLocale()
+  return (ns.LANG == "fr" and l == "frFR") or (ns.LANG == "en" and (l == "enUS" or l == "enGB"))
+end
+-- Titre d'un rang : celui du jeu (mêmes textes que son panneau JcJ, PVP_RANK_5_0 = rang 1 de la Horde), sinon la table.
+-- mine : ton personnage (titre au féminin s'il existe)
+function ns:PvPRankTitle(r, horde, mine)
   if not (r and r > 0) then return nil end
+  if GetText and sameLang() then
+    local sex = mine and UnitSex and UnitSex("player") or nil
+    local ok, t = pcall(GetText, "PVP_RANK_" .. (r + 4) .. "_" .. (horde and 0 or 1), sex)
+    if ok and ns.isStr(t) and t ~= "" and not t:find("PVP_RANK", 1, true) then return t end
+  end
   return (horde and TITLES_H or TITLES_A)[r]
+end
+
+-- Dessins du panneau « Honneur et rangs » du jeu (Camelot/PVPRankFrame.lua) : insignes des 14 rangs, anneau, médaillon
+local ART = "UI-Character-Info-Honor-"
+function ns.PvPArt(tex, name)
+  local get = C_Texture and C_Texture.GetAtlasInfo
+  local ok, has = false, nil
+  if get and tex.SetAtlas then ok, has = pcall(get, ART .. name) end
+  if not (ok and has) then return false end
+  return (pcall(tex.SetAtlas, tex, ART .. name))
+end
+-- Insigne d'un rang (0 : emblème du camp) ; sinon l'ancien petit insigne du jeu
+function ns.PvPBadge(tex, rank, horde)
+  rank = math.max(0, math.min(14, math.floor(ns.isNum(rank) and rank or 0)))
+  if ns.PvPArt(tex, "Icon-" .. (rank > 0 and rank or (horde and "Horde" or "Alliance"))) then return true end
+  tex:SetTexture(rank > 0 and string.format("Interface\\PvPRankBadges\\PvPRank%02d", rank) or ("Interface\\Icons\\INV_BannerPVP_0" .. (horde and "1" or "2")))
+  tex:SetTexCoord(0, 1, 0, 1)
+  return false
+end
+
+-- Récompenses d'un rang : { icon, text }, celles du jeu (textes dans sa langue), sinon la table
+local REWARD_ICONS = { "INV_Shirt_GuildTabard_01", "INV_Jewelry_TrinketPVP_02", "INV_Misc_Cape_20", "INV_Jewelry_Necklace_17", "INV_Potion_54",
+  "INV_Shirt_GuildTabard_01", "INV_BannerPVP_01", "INV_Bracer_13", "INV_Boots_Plate_04", "INV_Gauntlets_29", "Ability_Mount_WhiteDireWolf",
+  "INV_Shoulder_29", "INV_Chest_Plate16", "INV_Sword_39" }
+function ns:PvPRewards(r)
+  local out, icon = {}, nil
+  local MF = C_MajorFactions
+  local ok, L = false, nil
+  if MF and MF.GetRenownRewardsForLevel then ok, L = pcall(MF.GetRenownRewardsForLevel, ns.PVP_RANK_FACTION, r) end
+  for _, x in ipairs(ok and type(L) == "table" and L or {}) do
+    local t = ns.isStr(x.description) and x.description ~= "" and x.description or (ns.isStr(x.name) and x.name ~= "" and x.name) or nil
+    icon = icon or x.icon
+    if t and sameLang() then out[#out + 1] = { icon = x.icon, text = t, order = ns.isNum(x.uiOrder) and x.uiOrder or 0 } end
+  end
+  table.sort(out, function(a, b) return a.order < b.order end)
+  if #out == 0 and ns.PVP_RANK_REWARDS[r] then
+    out[1] = { icon = icon or "Interface\\Icons\\" .. REWARD_ICONS[r], text = ns.PVP_RANK_REWARDS[r] }
+  end
+  return out
+end
+
+-- Pièces JcJ soumises à un rang et meilleures que ce que tu portes, par rang puis par gain : { d, gain, pct, rank }
+function ns:PvPGear()
+  local idx, key = self:RankIndex(), self:GetProfileKey()
+  local c = self._pvpGear
+  if c and c.gen == self.valGen and c.idx == idx and c.key == key then return c.list end
+  local list, worn = {}, {}
+  for _, l in pairs(self:Equipped().links) do local id = ns.GetItemID(l); if id then worn[id] = true end end
+  for _, items in pairs(idx.byLoc) do
+    for _, d in ipairs(items) do
+      local need = self:PvPRankRequired(d)
+      if need > 0 and not worn[d.id] then
+        local gain, pct = self:UpgradeGain("wfo:" .. d.id, key)
+        if gain and gain > 0.05 then list[#list + 1] = { d = d, gain = gain, pct = pct, rank = need } end
+      end
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.rank ~= b.rank then return a.rank < b.rank end
+    if a.gain ~= b.gain then return a.gain > b.gain end
+    return a.d.id < b.d.id
+  end)
+  self._pvpGear = { gen = self.valGen, idx = idx, key = key, list = list }
+  return list
 end
 local REP = { "Haï", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
 
@@ -101,7 +177,10 @@ function ns:PvPInfo()
   local p = { rank = self:PvPRank() }
   local fac = UnitFactionGroup and call(UnitFactionGroup, "player")
   p.horde = fac == "Horde"
-  p.rankName = self:PvPRankTitle(p.rank, p.horde)
+  p.rankName = self:PvPRankTitle(p.rank, p.horde, true)
+  -- Saison en cours et temps avant sa fin (0 : pas annoncée)
+  p.season = num(call(GetCurrentArenaSeason))
+  p.seasonLeft = num(C_SeasonInfo and call(C_SeasonInfo.GetTimeUntilCurrentPVPSeasonEnd))
   p.progress = num(call(GetPVPRankProgress))
   p.hk, p.highest = call(GetPVPLifetimeStats)
   p.hk, p.highest = num(p.hk), num(p.highest)

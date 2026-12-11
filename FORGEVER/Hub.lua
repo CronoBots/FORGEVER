@@ -1315,7 +1315,9 @@ local function fillRow(r, d)
   r:EnableMouse(true)
   local name, q
   if d.title then name, q = d.title, d.quality or 1 else name, q = itemName(d.id, d.link) end
-  r.icon:SetTexture(d.icon or itemIcon(d.id, d.link))
+  -- badge : insigne d'un rang JcJ (dessin du jeu, sans rognage)
+  if d.badge then ns.PvPBadge(r.icon, d.badge, d.horde)
+  else r.icon:SetTexture(d.icon or itemIcon(d.id, d.link)); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
   r.name:SetText(name or "")
   local c = d.titleColor or QCOLOR[q or 1] or QCOLOR[1]
   r.name:SetTextColor(c[1], c[2], c[3])
@@ -3290,9 +3292,9 @@ local function className(class)
 end
 
 -- Temps de recharge en tableau : une ligne par personnage (les tiens d'abord, puis ceux qui ont le plus de prêts),
--- une colonne par fabrication : transmutation, étoffe lunaire, tamis à sel, puis les autres recettes à temps de
+-- une colonne par fabrication : arcanite, étoffe lunaire, tamis à sel, puis les autres recettes à temps de
 -- recharge vues (rares). Case : « Prêt », le temps restant, ou « — » (pas de temps connu pour ce personnage).
-local CD_COLS = { { key = "tr", label = "Transmutation", icon = "Interface\\Icons\\Trade_Alchemy" },
+local CD_COLS = { { key = "tr", label = "Arcanite", icon = "Interface\\Icons\\Trade_Alchemy" },
   { key = "moon", label = "Étoffe lunaire", icon = "Interface\\Icons\\Trade_Tailoring" },
   { key = "salt", label = "Tamis à sel", icon = "Interface\\Icons\\Trade_LeatherWorking" } }
 -- Couleurs : prêt (pastille verte), bientôt prêt (moins de 12 h, en or), plus tard (gris clair, l'œil passe dessus)
@@ -3329,10 +3331,10 @@ function ns:CooldownTable()
     end
     local p = by[r.who]
     if not p then
-      p = { who = r.who, mine = r.mine, class = r.class, profs = r.profs, e = {}, ready = 0, next = math.huge }
+      p = { who = r.who, mine = r.mine, class = r.class, profs = r.profs, rec = r.rec, e = {}, ready = 0, next = math.huge }
       by[r.who] = p; order[#order + 1] = p
     end
-    p.class, p.profs = p.class or r.class, p.profs or r.profs
+    p.class, p.profs, p.rec = p.class or r.class, p.profs or r.profs, p.rec or r.rec
     p.e[r.key] = r.e
     local _, ok = self:CooldownText(r.e)
     total = total + 1
@@ -3371,7 +3373,7 @@ function ns:CooldownTable()
         cells[i] = ok and { text = "Prêt", color = READY_C, pill = READY_C, at = 0 }
           or { text = shortWait(e), color = (e - time() <= SOON) and SOON_C or WAIT_C, at = e }
         tips[#tips + 1] = c.label .. " : " .. (ok and "|cff59ff70prêt|r" or ("prêt le " .. date("%d/%m à %H:%M", e)))
-      elseif ns.CooldownFits and ns.CooldownFits(c.key, p.profs) then
+      elseif ns.CooldownFits and ns.CooldownFits(c.key, p.profs, p.rec) then
         -- A le métier (ou métiers inconnus) : pas encore de temps connu
         cells[i] = { text = "—", color = NONE_C }
       else
@@ -3738,6 +3740,7 @@ function ns:ShowHub(page)
   if hub.grid then hub.grid:Hide() end
   if hub.showcase then hub.showcase:Hide() end
   if hub.gmap then hub.gmap:Hide() end
+  if ns._PvpHide then ns._PvpHide() end
   if hub.board then hub.board:Hide() end
   if hub.bankGrid then hub.bankGrid:Hide() end
   if hub.typeGrid then hub.typeGrid:Hide() end

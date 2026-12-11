@@ -81,7 +81,7 @@ ns.ConfortDefine("guilde", "Ce que tu partages avec ta guilde", {
 }, 10)
 ns.ConfortDefine("guilde", "Chez toi", {
   { key = "mapPins", opt = "mapPins", label = "Membres sur la carte du monde", desc = "Les membres en ligne, en points de la couleur de leur classe (touche M)." },
-  { key = "cdAlertGuilde", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand une transmutation, l'étoffe lunaire ou le tamis à sel est prêt." },
+  { key = "cdAlertGuilde", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand l'arcanite, l'étoffe lunaire ou le tamis à sel est prêt." },
   { key = "minimapGuildeSeule", opt = "minimapGuild", label = "Bouton « Guilde » sur la minicarte", desc = "Tabard de guilde. Clic : espace guilde · clic droit : réglages." },
 }, 20)
 

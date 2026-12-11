@@ -11,7 +11,7 @@ ns.ConfortDefine("alertes", "Chasseur", {
   { key = "petAlert", opt = "petAlert", label = "Rappel pour nourrir le familier", desc = "Te prévient quand ton familier n'est pas content.", hide = notHunter },
 })
 ns.ConfortDefine("alertes", "Sorts et métiers", {
-  { key = "cdAlert", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand une transmutation, l'étoffe lunaire ou le tamis à sel est prêt, aussi sur tes autres personnages." },
+  { key = "cdAlert", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand l'arcanite, l'étoffe lunaire ou le tamis à sel est prêt, aussi sur tes autres personnages." },
   { key = "trainerAlert", opt = "trainerAlert", label = "Rappel des sorts à apprendre", desc = "En gagnant un niveau, la liste de ce que ton maître peut t'enseigner." },
 })
 ns.ConfortDefine("donjons", "Dans l'instance", {
