@@ -43,11 +43,13 @@ local NAV = {
   { "instances", "Donjons", "Interface\\Icons\\INV_Misc_Key_10", title = "Donjons et raids", views = {
     { "instances", "Donjons et raids", "Interface\\Icons\\INV_Misc_Key_10" },
     { "saves", "Raids de la semaine", "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
+    { "reals", "Réaux de Terremine", "Interface\\Icons\\INV_Misc_Coin_04" },
     { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" } } },
   { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
   { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing", "recipes", badge = "shop", views = {
     { "recipes", "Recettes", "Interface\\Icons\\Trade_BlackSmithing" },
     { "learn", "Recettes à apprendre", "Interface\\Icons\\INV_Scroll_03" },
+    { "plan", "Monter son métier", "Interface\\Icons\\Spell_ChargePositive" },
     { "cost", "Coûts et bénéfices", "Interface\\Icons\\INV_Misc_Coin_01" },
     { "shop", "Liste de courses", "Interface\\Icons\\INV_Crate_01" } } },
   { sep = true },
@@ -55,14 +57,14 @@ local NAV = {
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01", pin = true },
 }
 -- Adresses des vues de la page Métiers (HubMetiers.lua) : « learn » → hub.profTab…
-ns._PERSO_VIEWS = { recipes = "book", learn = "learn", cost = "cost", shop = "list" }
+ns._PERSO_VIEWS = { recipes = "book", learn = "learn", plan = "plan", cost = "cost", shop = "list" }
 -- Description courte de chaque page (infobulles du menu, recherche, Réglages › Menu)
 local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton personnage et ses pièces", transmog = "Sets à essayer en 3D",
   upgrades = "Les meilleurs objets de chaque emplacement", upcoming = "Ce qui arrive bientôt",
   talents = "Tes arbres et les builds conseillés", trainer = "Sorts que tu peux apprendre",
   lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
-  ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", saves = "Ceux déjà faits, et la remise à zéro", attune = "Clés et quêtes d'accès",
-  profs = "Toutes les recettes, et les tiennes", recipes = "Toutes les recettes, et les tiennes", learn = "Recettes à apprendre, et où", cost = "Ce que te coûte chaque recette",
+  ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", saves = "Ceux déjà faits, et la remise à zéro", reals = "Boss qui en donnent encore, et quoi acheter", attune = "Clés et quêtes d'accès",
+  profs = "Toutes les recettes, et les tiennes", recipes = "Toutes les recettes, et les tiennes", learn = "Recettes à apprendre, et où", plan = "Quoi fabriquer pour dépenser le moins", cost = "Ce que te coûte chaque recette",
   shop = "Composants à réunir", pvp = "Rang et récompenses", chars = "Tous tes personnages et leurs recharges",
   settings = "Apparence, aides de jeu, alertes" }
 ns._NAV_DESC = NAV_DESC
@@ -129,7 +131,7 @@ end
 -- Vue affichée en ce moment (« wish », « learn »…), et l'entrée du menu qui s'allume
 function ns._PersoView()
   if hub.page ~= "profs" then return hub.page end
-  return ({ learn = "learn", cost = "cost", list = "shop" })[hub.profTab or "book"] or "recipes"
+  return ({ learn = "learn", plan = "plan", cost = "cost", list = "shop" })[hub.profTab or "book"] or "recipes"
 end
 function ns._PersoPageKey()
   local n = ns._NavView(ns._PersoView())
@@ -3276,9 +3278,10 @@ local function fitToolbar()
   end
 end
 
-local function placeList(top)
+-- (left : page avec une colonne à gauche, la liste commence à sa droite)
+local function placeList(top, left)
   hub.scroll:ClearAllPoints()
-  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", 0, top or LIST_TOP)
+  hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", left or 0, top or LIST_TOP)
   -- (la liste va jusqu'au bord : la barre de défilement est dans la marge de la page)
   hub.scroll:SetPoint("BOTTOMRIGHT", hub.body, "BOTTOMRIGHT", hub.detailShown and -(DETAIL_W + DETAIL_GAP + 4) or 0, 0)
 end
@@ -3336,16 +3339,17 @@ end
 
 
 -- Quatre cases de chiffres clés en haut de page : { valeur, libellé, icône, pourcentage (barre) }
--- (top : leur place, sinon le haut des listes)
-showTiles = function(tiles, top)
+-- (top : leur place, sinon le haut des listes ; left : largeur prise par une colonne à gauche)
+showTiles = function(tiles, top, left)
   local s, a = skin(), accent()
-  local cw = (BODY_W - 36) / 4
+  local x0 = left or 0
+  local cw = (BODY_W - x0 - 36) / 4
   for i, c in ipairs(hub.cards) do
     local t = tiles[i]
     if t then
       c:ClearAllPoints()
       c:SetSize(cw, 76)
-      c:SetPoint("TOPLEFT", hub.body, "TOPLEFT", (i - 1) * (cw + 12), top or LIST_TOP)
+      c:SetPoint("TOPLEFT", hub.body, "TOPLEFT", x0 + (i - 1) * (cw + 12), top or LIST_TOP)
       c.value:SetText(""); c.value:SetText(t[1]); c.value:SetTextColor(rgb(t[5] or a))
       c.label:SetText(t[2]); c.label:SetTextColor(rgb(s.muted))
       c.icon:SetTexture(t[3]); c.iconBorder:SetVertexColor(rgb(s.border)); c.glow:SetVertexColor(a[1], a[2], a[3], 0.16)

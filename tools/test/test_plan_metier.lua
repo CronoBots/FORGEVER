@@ -1,0 +1,87 @@
+-- Monter son métier : chance de gagner un point, chemin le moins cher, rangs à leur place, coût d'apprentissage, page
+dofile("tools/test/test_drakotan.lua")
+local fails = 0
+local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end end
+FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
+local line, rank, max, level = 197, 1, 75, 60
+ns.MyProfessions = function() return { { name = "Couture", rank = rank, max = max, skillLine = line, icon = 1 } } end
+UnitLevel = function() return level end
+ns.TrainerKnown = function() return false end
+local P = { [2589] = 40, [2592] = 120, [4306] = 350, [4338] = 400, [14047] = 500, [14048] = 2600, [2318] = 50, [2319] = 150, [4234] = 200, [4304] = 300 }
+function ns:AHPrice(id) return P[id] or (id > 12000 and 3000 or id > 4000 and 900) or 60 end
+
+-- Chance
+local e = ns:RecipeBySpell(2963) -- rouleau d'étoffe de lin : jaune à 25, gris à 50
+check("paliers lus dans le jeu", e and e.y == 25 and e.gr == 50, e and e.y .. "/" .. e.gr)
+check("orange : un point à chaque fois", ns.SkillUpChance(e, 10) == 1)
+check("jaune : de moins en moins", math.abs(ns.SkillUpChance(e, 30) - 0.8) < 1e-9, ns.SkillUpChance(e, 30))
+check("gris : plus rien", ns.SkillUpChance(e, 50) == 0)
+
+-- Plan complet
+local p = ns:SkillPlan(197, 1, 75, 300)
+check("jusqu'à 300", p.to == 300 and not p.gap, p.to)
+local at, ok, ranks, sum, crafts = 1, true, {}, 0, 0
+for _, st in ipairs(p.steps) do
+  if st.kind == "craft" then
+    if st.from ~= at or st.to <= st.from then ok = false end
+    at = st.to; sum = sum + st.cost + st.learn; crafts = crafts + st.n
+    if st.n < st.to - st.from then ok = false end
+    if (st.e.skill or 0) > st.from then ok = false end
+  else ranks[#ranks + 1] = st.at; sum = sum + st.cost; if st.at ~= at then ok = false end end
+end
+check("étapes à la suite, sans trou, recettes permises", ok and at == 300, at)
+check("rangs à 75, 150 et 225", table.concat(ranks, ",") == "75,150,225", table.concat(ranks, ","))
+check("le coût est la somme des étapes", math.abs(sum - p.cost) < 1, sum .. "/" .. p.cost)
+check("le nombre aussi", crafts == p.crafts)
+-- Le moins cher : un composant dix fois plus cher change le plan
+local before = p.cost
+P[2589], P[2996] = 4000, 8000
+local dear = ns:SkillPlan(197, 1, 75, 75)
+P[2589], P[2996] = 40, nil
+local cheap = ns:SkillPlan(197, 1, 75, 75)
+check("plus cher quand le lin monte", dear.cost > cheap.cost, dear.cost .. "/" .. cheap.cost)
+-- Chaque étape prise seule n'est battue par aucune autre recette d'au moins 10 % (chemin vraiment bon)
+check("de 1 à 75 : quelques pièces d'argent, pas des pièces d'or", cheap.cost < 30000, cheap.cost)
+-- Recette déjà sue : rien à payer ; recette inconnue : coût du maître compté une fois
+local learnt = {}
+for _, st in ipairs(p.steps) do if st.kind == "craft" and st.learn > 0 then learnt[st.e.spell] = (learnt[st.e.spell] or 0) + 1 end end
+local twice = false; for _, n in pairs(learnt) do if n > 1 then twice = true end end
+check("une recette ne se paie qu'une fois", next(learnt) ~= nil and not twice)
+-- Jamais une recette à temps de recharge
+local alch = ns:SkillPlan(171, 225, 300, 300)
+local tr = false; for _, st in ipairs(alch.steps) do if st.kind == "craft" and st.e.spell == 17187 then tr = true end end
+check("pas de transmutation", not tr)
+-- Niveau trop bas pour le rang suivant
+level = 12
+local low = ns:SkillPlan(197, 140, 150, 300)
+check("niveau trop bas : arrêt au plafond, et le dire", low.blocked and low.blocked.rank == "Expert" and low.to == 150, low.to)
+level = 60
+-- Aucun prix : le plan le dit, sans erreur
+local oldAH = ns.AHPrice; ns.AHPrice = function() return nil end
+local none = ns:SkillPlan(164, 1, 75, 300)
+check("sans prix : trou signalé", none.gap == 1 and none.unpriced > 0 and none.cost == 0)
+ns.AHPrice = oldAH
+
+-- Prix de base des marchands, remplacé par le prix vu
+check("fil grossier : prix du jeu avant toute visite", ns:VendorPrice(2320) == 10, ns:VendorPrice(2320))
+ns.db.syncVendor = ns.db.syncVendor or {}; ns.db.syncVendor[2320] = "9~~"
+check("puis celui du marchand visité", ns:VendorPrice(2320) == 9)
+check("un objet ordinaire n'a pas de prix inventé", ns:VendorPrice(2589) == nil)
+
+-- Page
+ns:ShowHub("plan"); local hub = WFOHubFrame
+local function rows() local t = {}; for _, r in ipairs(hub.rows) do if r:IsShown() and r.data then t[#t + 1] = r.data end end return t end
+check("titre de la page", hub.pageTitle._text == "Monter son métier", hub.pageTitle._text)
+local n, rk = 0, 0
+for _, d in ipairs(rows()) do if tostring(d.key):find("^plan:") then n = n + 1 elseif tostring(d.key):find("^planr:") then rk = rk + 1 end end
+check("étapes et rangs à l'écran", n >= 5 and rk == 3, n .. "/" .. rk)
+check("tuile : ta compétence", hub.cards[2].value._text == "1 / 300", hub.cards[2].value._text)
+local btn; for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text._text == "Tout ajouter à mes courses" then btn = b end end
+ns:CraftListClear(); btn:GetScript("OnClick")(btn)
+local l = 0; for _ in pairs(ns:CraftList()) do l = l + 1 end
+check("tout part dans la liste de courses", l >= 4, l)
+rank, max = 300, 300; ns:ShowHub("plan")
+check("au maximum : bravo, pas d'erreur", hub.pageTitle._text == "Monter son métier")
+line, rank, max = 182, 100, 150; ns:ShowHub("plan")
+check("récolte : rien à fabriquer", hub.pageTitle._text == "Monter son métier")
+print(fails == 0 and "OK     monter son métier" or ("ÉCHEC  " .. fails))

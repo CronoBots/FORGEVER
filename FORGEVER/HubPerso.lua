@@ -605,8 +605,8 @@ PAGE_FUNCS.profs = function()
   clearToolbar()
   -- Recettes, favoris et liste de courses : HubMetiers.lua ; ici « À apprendre » et « Coûts de fabrication »
   local tab = hub.profTab or "book"
-  if tab ~= "learn" and tab ~= "cost" then return ns:ShowCraftBook(tab) end
-  hub.pageTitle:SetText(tab == "learn" and "Recettes à apprendre" or "Coûts et bénéfices")
+  if tab ~= "learn" and tab ~= "cost" and tab ~= "plan" then return ns:ShowCraftBook(tab) end
+  hub.pageTitle:SetText(tab == "learn" and "Recettes à apprendre" or tab == "plan" and "Monter son métier" or "Coûts et bénéfices")
   if #profs == 0 then
     hub.pageSub:SetText("")
     showText("Aucun métier appris (ou le client ne donne pas encore tes métiers).")
@@ -618,10 +618,11 @@ PAGE_FUNCS.profs = function()
     if p.skillLine == hub.profSel then cur = p end
   end
   cur = cur or profs[1]
-  ns:CraftSideNav(cur.skillLine, function(l) hub.profSel = l; resetScroll(); ns:ShowHub("profs") end)
+  local left = ns:CraftSideNav(cur.skillLine, function(l) hub.profSel = l; resetScroll(); ns:ShowHub("profs") end)
   -- Filtre « D'où vient la recette » pour les recettes à trouver ailleurs
   local SRC_CHOICES = { { false, "Toutes les sources", "toutes" }, { "v", "Vendeur" }, { "d", "Butin" }, { "r", "Réputation" }, { "q", "Quête" }, { "w", "Monde" } }
   if tab == "cost" then return PAGE_CRAFT_COSTS(cur) end
+  if tab == "plan" then return ns._ProfPlanPage(cur, left) end
   ns._ToolChoice(1, "Source", SRC_CHOICES, hub.profSrc or false, function(v) hub.profSrc = v; resetScroll(); ns:ShowHub("profs") end)
   local plan = ns:ProfessionPlan(cur, 25)
   local spec = plan.spec

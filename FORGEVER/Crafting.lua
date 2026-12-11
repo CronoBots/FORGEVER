@@ -137,9 +137,17 @@ function ns:OwnedCount(id)
   return ok and ns.isNum(n) and n or 0
 end
 
+-- Prix de base du jeu (PrixMarchandsData.lua), en attendant celui d'un marchand visité : fournitures toujours en vente, recettes
+local function prices(text)
+  local t = {}
+  for id, p in (text or ""):gmatch("(%d+):(%d+)") do t[tonumber(id)] = tonumber(p) end
+  return t
+end
+local STAPLES, BOOKS = prices(ns.VENDOR_PRICES), prices(ns.VENDOR_BOOKS)
+function ns:BookPrice(id) return self:VendorPrice(id) or BOOKS[id] end
 function ns:VendorPrice(id)
   local v = self.db and self.db.syncVendor and self.db.syncVendor[id]
-  if not ns.isStr(v) then return nil end
+  if not ns.isStr(v) then return STAPLES[id] end
   local price, costs = v:match("^(%d+)~([^~]*)")
   price = tonumber(price)
   if price and price > 0 and (costs == nil or costs == "") then return price end

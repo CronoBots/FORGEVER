@@ -2424,9 +2424,16 @@ PAGE_FUNCS.guild = function()
       toolButton(x + 1, "‹", 30, function() hub.availWeek = math.max(0, off - 1); ns:ShowHub("guild") end):SetUsable(off > 0)
       toolButton(x + 2, date("%d/%m", start) .. " – " .. date("%d/%m", start + 6 * 86400), 110, function() hub.availWeek = 0; ns:ShowHub("guild") end, nil, "ghost")
       toolButton(x + 3, "›", 30, function() hub.availWeek = math.min(ns.AVAIL_WEEKS - 1, off + 1); ns:ShowHub("guild") end):SetUsable(off < ns.AVAIL_WEEKS - 1)
-    elseif ns:IsOfficer() then toolButton(x + 1, "+ Nouvelle sortie", 120, function()
-      editPopup("WFO_GUILD_EVENT", "Nouvelle sortie : raid, jour, heure, note\nEx. : MC samedi 21h Sur Discord · BWL 19/12 20h30", function(t) ns:GuildCreateEvent(t) end)
-    end) end
+    elseif hub.gEvView == "plan" and ns._RaidPlan then ns._RaidPlan.tools(x) -- (SoireeRaid.lua)
+    else
+      if ns._RaidPlan and ns._RaidPlan.any() then
+        x = x + 1
+        toolButton(x, "Préparer le raid", 130, function() hub.gEvView = "plan"; resetScroll(); ns:ShowHub("guild") end)
+      end
+      if ns:IsOfficer() then toolButton(x + 1, "+ Nouvelle sortie", 120, function()
+        editPopup("WFO_GUILD_EVENT", "Nouvelle sortie : raid, jour, heure, note\nEx. : MC samedi 21h Sur Discord · BWL 19/12 20h30", function(t) ns:GuildCreateEvent(t) end)
+      end) end
+    end
   elseif tab == "classes" or tab == "specs" then
     ns._ToolCheck(x + 1, "Niveau " .. ((GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60) .. " seulement", not hub.gAllLevels,
       function() hub.gAllLevels = not hub.gAllLevels; ns:ShowHub("guild") end)
@@ -2503,6 +2510,7 @@ PAGE_FUNCS.guild = function()
   else
     hub.pageSub:SetText(({ members = "Un membre par ligne, sous le personnage joué. Point vert : en ligne. Logo de l'addon : membre qui l'a. Clic : sa fiche.",
       events = hub.gEvView == "avail" and "Clique sur les cases pour indiquer quand tu es disponible. Les chiffres : membres disponibles et rôles."
+        or hub.gEvView == "plan" and "Clic sur un membre : l'inviter. Clic droit : sa fiche. Les groupes suivent les rôles."
         or "Clic sur une sortie pour t'inscrire : Présent → Peut-être → Absent. Survol : qui vient.",
       specs = "Spécialisation de combat de chaque personnage (fiches de l'addon). Clic sur une spécialisation : ses personnages, en ligne d'abord.",
       crafts = hub.gRecipes and "Recettes connues. Tape un nom dans la recherche en haut pour filtrer."
@@ -2519,6 +2527,7 @@ PAGE_FUNCS.guild = function()
   end
   if not GUILD_TABS[tab] then hub.gtab, tab = "overview", "overview" end
   local fn = (tab == "events" and hub.gEvView == "avail") and GUILD_TABS.avail or GUILD_TABS[tab]
+  if tab == "events" and hub.gEvView == "plan" and ns._RaidPlan then fn = ns._RaidPlan.list end
   local list, empty = fn()
   if empty ~= "BOARD" then showRows(list or {}, empty) end
 end

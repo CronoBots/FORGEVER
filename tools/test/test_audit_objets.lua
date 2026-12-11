@@ -275,7 +275,7 @@ check("anneau 11 gardé : toucher de trop (" .. l .. ")", l == "Toucher : 0.0 % 
 -- 8) Marchand : prix à l'unité, dans toutes les langues, anciens prix effacés une fois
 ---------------------------------------------------------------------------
 start("MAGE", 60, "Horde", { optsV = 9, syncVendor = { [8925] = "2500~~" } })
-check("ancienne sauvegarde : prix par lot effacés", ns.db.syncVendor == nil and ns:VendorPrice(8925) == nil)
+check("ancienne sauvegarde : prix par lot effacés", ns.db.syncVendor == nil and ns:VendorPrice(8925) == 500) -- (prix de base du jeu, à l'unité)
 local shop = { { 8925, 2500, 5, 0 }, { 2321, 100, 1, 0 }, { 2515, 45, 200, 0 }, { 20558, 0, 1, 1 }, { 18600, 500, 1, 1 }, { 4291, 500, nil, 0 } }
 function GetMerchantNumItems() return #shop end
 function GetMerchantItemLink(k) return LINK(shop[k][1]) end

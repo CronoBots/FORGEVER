@@ -33,6 +33,7 @@ Extras.lua
 Guide.lua
 Instances.lua
 Saves.lua
+Reals.lua
 Bags.lua
 GuildBank.lua
 Auction.lua
@@ -46,8 +47,10 @@ RecipesData.lua
 RecipeDetailsData.lua
 TrainersData.lua
 Professions.lua
+PrixMarchandsData.lua
 Crafting.lua
 RecipeBook.lua
+PlanMetier.lua
 CraftTracker.lua
 Cooldowns.lua
 Talents.lua
@@ -75,6 +78,7 @@ ConfortCadres.lua
 LieuxData.lua
 ConfortLieux.lua
 ConfortFarm.lua
+ConfortJets.lua
 ConfortFleche.lua
 ConfortAides.lua
 ConfortFenetres.lua
@@ -107,6 +111,8 @@ Recherche.lua
 HubPerso.lua
 HubPvp.lua
 HubSaves.lua
+HubReals.lua
+HubPlanMetier.lua
 HubPreparation.lua
 Ensembles.lua
 DungeonWindow.lua
@@ -117,4 +123,5 @@ HubGuilde.lua
 GuildMap.lua
 HubGuildeMap.lua
 HubGuildePvp.lua
+SoireeRaid.lua
 Main.lua

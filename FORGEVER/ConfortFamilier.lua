@@ -19,7 +19,6 @@ ns.ConfortDefine("donjons", "Dans l'instance", {
   { key = "dungeonRun", parent = "dungeonWindow", label = "Temps, expérience et or du donjon", desc = "En haut de la fenêtre du donjon. Survole la ligne pour voir ton record, clique pour tes derniers donjons.", def = true, ofa = "runTracker",
     more = { { key = "dungeonRuns", kind = "action", button = "Historique…", run = function() ns:ShowDungeonRuns() end } } },
   { key = "bossAlert", opt = "bossAlert", label = "Alerte avant un boss", desc = "Un bandeau et un son en ciblant un boss qui peut te donner une amélioration." },
-  { key = "rollAdvice", opt = "rollAdvice", label = "Conseil aux jets de butin", desc = "Un mot à l'écran quand l'objet à jouer est une amélioration pour toi." },
 })
 
 local function str(v) return ns.isStr(v) and v ~= "" and v or nil end

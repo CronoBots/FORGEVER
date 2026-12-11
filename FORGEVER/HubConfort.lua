@@ -110,6 +110,7 @@ ns.ConfortDefine("menu", "Boutons affichés", menuRows(NAV, { home = true, setti
 ns.ConfortDefine("menu", "Boutons affichés", menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true })).side = "guild"
 -- Anciens menus (une entrée par page, jusqu'au 10/12/2026) : un bouton qui réunit plusieurs pages ne disparaît que si
 -- toutes l'étaient
+local NEWER = { recipes = true, reals = true, plan = true } -- (pages nées après l'ancien menu : personne n'a pu les y masquer)
 local function hiddenPagesOnce()
   local db = ns.db
   if not db or db.hiddenPagesV2 then return end
@@ -118,7 +119,7 @@ local function hiddenPagesOnce()
   if type(h) ~= "table" then return end
   for _, n in ipairs(NAV) do
     local all = true
-    for _, v in ipairs(n.views or {}) do if v[1] ~= "recipes" and not h[v[1]] then all = false end end
+    for _, v in ipairs(n.views or {}) do if not NEWER[v[1]] and not h[v[1]] then all = false end end
     if n.views then
       if not all then h[n[1]] = nil end
       for _, v in ipairs(n.views) do if v[1] ~= n[1] then h[v[1]] = nil end end

@@ -1198,6 +1198,7 @@ function ns:CraftSideNav(line, onPick)
   local v = view({ left = true })
   drawNav(v, line, onPick, true)
   hub.scroll:SetPoint("TOPLEFT", hub.body, "TOPLEFT", MID_X, LIST_TOP)
+  return MID_X
 end
 
 -- Titre de la page : l'icône du métier à gauche de son nom ; sans icône, le titre à sa place habituelle

@@ -418,7 +418,7 @@ function ns:GuildRoster()
       local ok, name, rank, rankIndex, level, _, zone, note, _, online, _, class = pcall(GetGuildRosterInfo, i)
       if ok and ns.isStr(name) then
         local full = fullName(name)
-        roster[full] = { rank = rank, rankIndex = rankIndex, level = level, zone = zone, note = note, online = online, class = class }
+        roster[full] = { raw = name, rank = rank, rankIndex = rankIndex, level = level, zone = zone, note = note, online = online, class = class }
         count = count + 1
       end
     end
@@ -437,7 +437,7 @@ function ns:GuildRoster()
           local okI, ci = pcall(C_CreatureInfo.GetClassInfo, m.classID)
           class = okI and type(ci) == "table" and ci.classFile or nil
         end
-        roster[fullName(m.name)] = { rank = m.guildRank, rankIndex = ns.isNum(m.guildRankOrder) and m.guildRankOrder - 1 or 99,
+        roster[fullName(m.name)] = { raw = m.name, rank = m.guildRank, rankIndex = ns.isNum(m.guildRankOrder) and m.guildRankOrder - 1 or 99,
           level = m.level, zone = m.zone, note = m.memberNote, online = inGame[m.presence] or false, class = class }
         count = count + 1
       end

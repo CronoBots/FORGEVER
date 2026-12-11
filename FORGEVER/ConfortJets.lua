@@ -1,0 +1,217 @@
+local _, ns = ...
+
+-- Confort, « Butin du groupe » : fenêtre des jets de butin du groupe. Pour chaque objet joué : ce qu'il te rapporte, qui a
+-- pris besoin, cupidité ou passé, les dés, et le gagnant. Elle s'ouvre quand un jet commence et se range toute seule ; les
+-- derniers résultats restent consultables. Affichage seulement : les boutons de jet sont ceux du jeu, et le choix le tien.
+-- Source : l'historique de butin du jeu (C_LootHistory, documenté ; LootHistory.lua de Blizzard pour l'état des jets).
+local KEY, KEEP, AFTER, MAX = "rollWindow", 40, 12, 6
+local NEED, OFF, MOG, GREED, NONE, PASS = 0, 1, 2, 3, 4, 5
+local ORDER = { [NEED] = 1, [OFF] = 2, [MOG] = 3, [GREED] = 4, [PASS] = 5, [NONE] = 6 }
+local ART = { [NEED] = "lootroll-icon-need", [OFF] = "lootroll-icon-need", [MOG] = "lootroll-icon-transmog", [GREED] = "lootroll-icon-greed", [PASS] = "lootroll-icon-pass" }
+local WORD = { [NEED] = "Besoin", [OFF] = "Besoin", [MOG] = "Transmo", [GREED] = "Cupidité", [PASS] = "Passe", [NONE] = "Pas encore choisi" }
+local drops, win, manual, off, hover = {}, nil, false, 0, false
+local function now() return GetTime and GetTime() or 0 end
+local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
+local function num(v) return ns.isNum(v) and v or nil end
+local function color(class) local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]; return c and string.format("%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255) or "ffffff" end
+local function who(r) return "|cff" .. color(r.class) .. r.name .. "|r" end
+local function art(state, size) return ART[state] and string.format("|A:%s:%d:%d|a", ART[state], size, size) or "" end
+local function past() local c = ns.ConfortChar(); c.rolls = c.rolls or {}; return c.rolls end
+
+-- Ce que l'objet vaut pour toi : gain de ta spé, sinon ce qu'il se vend
+local function worth(d)
+  if d.worth ~= nil then return d.worth end
+  d.worth = false
+  local i = ns.ItemInfo and ns.ItemInfo(d.link)
+  local id = i and i.id or tonumber(d.link:match("item:(%d+)"))
+  if i and i.loc and (ns.LOC_SLOTS[i.loc] or ns.MH_LOCS[i.loc] or ns.OH_LOCS[i.loc] or ns.TWOH_LOCS[i.loc]) and not (i.db and not ns:CanWear(i.db)) then
+    local ok, gain = pcall(ns.UpgradeGain, ns, d.link)
+    if ok and gain and gain > 0.05 then d.gain, d.worth = gain, string.format("|cff1eff00+%.1f|r", gain); return d.worth end
+  end
+  local ok, v = pcall(function() return ns:AHValue(id, d.link) or ns:VendorSellPrice(id) end)
+  if ok and num(v) and v > 0 then d.worth = ns.MoneyShort(v) end
+  return d.worth
+end
+
+-- Un jet lu dans le jeu
+local function read(enc, key)
+  local ok, i = pcall(function() return C_LootHistory.GetSortedInfoForDrop(enc, key) end)
+  if not (ok and type(i) == "table" and str(i.itemHyperlink)) then return end
+  local id = enc .. ":" .. key
+  local d = drops[id] or { id = id, at = now(), link = i.itemHyperlink }
+  drops[id] = d
+  if d.link ~= i.itemHyperlink then d.link, d.worth, d.gain = i.itemHyperlink, nil, nil end
+  d.rolls, d.n, d.start, d.len = {}, {}, num(i.startTime), num(i.duration)
+  local waiting = 0
+  for _, r in ipairs(type(i.rollInfos) == "table" and i.rollInfos or {}) do
+    local st = num(r.state) or NONE
+    if str(r.playerName) then d.rolls[#d.rolls + 1] = { name = r.playerName, class = str(r.playerClass), state = st, roll = num(r.roll), me = r.isSelf == true } end
+    d.n[st == OFF and NEED or st] = (d.n[st == OFF and NEED or st] or 0) + 1
+    if st == NONE then waiting = waiting + 1 end
+  end
+  table.sort(d.rolls, function(a, b)
+    if ORDER[a.state] ~= ORDER[b.state] then return (ORDER[a.state] or 9) < (ORDER[b.state] or 9) end
+    if (a.roll or -1) ~= (b.roll or -1) then return (a.roll or -1) > (b.roll or -1) end
+    return a.name < b.name
+  end)
+  d.waiting = waiting
+  local w = type(i.winner) == "table" and i.winner or nil
+  d.winner = w and str(w.playerName) and { name = w.playerName, class = str(w.playerClass), state = num(w.state) or NEED, roll = num(w.roll), me = w.isSelf == true } or nil
+  d.passed = i.allPassed == true
+  if (d.winner or d.passed) and not d.done then
+    d.done = now()
+    if d.winner then
+      table.insert(past(), 1, { l = d.link, w = d.winner.name, c = d.winner.class, s = d.winner.state, r = d.winner.roll, me = d.winner.me or nil, t = ns.ServerNow(),
+        z = str(GetRealZoneText and GetRealZoneText()) })
+      while #past() > KEEP do table.remove(past()) end
+    end
+  end
+  return d
+end
+
+---------------------------------------------------------------------------
+-- La fenêtre
+---------------------------------------------------------------------------
+local ROW, W = 40, 318
+local draw
+local function tip(r)
+  local d = r.d
+  if not d then return end
+  GameTooltip:SetOwner(r, "ANCHOR_RIGHT", 6, 0)
+  if not pcall(GameTooltip.SetHyperlink, GameTooltip, d.link) then GameTooltip:SetText(d.link) end
+  if d.rolls and #d.rolls > 0 then
+    GameTooltip:AddLine(" ")
+    for _, x in ipairs(d.rolls) do GameTooltip:AddDoubleLine(art(x.state, 14) .. " " .. who(x), x.roll and tostring(x.roll) or ns.Tr(WORD[x.state] or ""), 1, 1, 1, 0.85, 0.85, 0.85) end
+  elseif d.when then GameTooltip:AddLine(" "); GameTooltip:AddLine(d.when, 0.7, 0.72, 0.78) end
+  GameTooltip:Show()
+end
+local function makeRow(w, i)
+  local r = CreateFrame("Button", nil, w)
+  r:SetSize(W - 16, ROW); r:SetPoint("TOPLEFT", 8, -30 - (i - 1) * ROW); r:RegisterForClicks("LeftButtonUp")
+  r.d = false
+  r.hl = r:CreateTexture(nil, "BACKGROUND"); r.hl:SetAllPoints(); r.hl:SetColorTexture(1, 1, 1, 0.07); r.hl:Hide()
+  r.mine = r:CreateTexture(nil, "BACKGROUND", nil, -1); r.mine:SetAllPoints(); r.mine:SetColorTexture(0.12, 1, 0, 0.10); r.mine:Hide()
+  r.edge = r:CreateTexture(nil, "ARTWORK"); r.edge:SetSize(32, 32); r.edge:SetPoint("LEFT", 3, 0); r.edge:SetTexture("Interface\\Buttons\\WHITE8x8")
+  r.icon = r:CreateTexture(nil, "ARTWORK", nil, 1); r.icon:SetSize(30, 30); r.icon:SetPoint("CENTER", r.edge); r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  r.worth = ns.ConfortText(r, "bold", 12); r.worth:SetPoint("TOPRIGHT", -4, -5); r.worth:SetJustifyH("RIGHT")
+  r.name = ns.ConfortText(r, "medium", 13); r.name:SetPoint("TOPLEFT", r.edge, "TOPRIGHT", 8, 0); r.name:SetPoint("RIGHT", r.worth, "LEFT", -8, 0)
+  r.side = ns.ConfortText(r, "medium", 12); r.side:SetPoint("BOTTOMRIGHT", -4, 6); r.side:SetJustifyH("RIGHT")
+  r.sub = ns.ConfortText(r, "regular", 12); r.sub:SetPoint("BOTTOMLEFT", r.edge, "BOTTOMRIGHT", 8, 1); r.sub:SetPoint("RIGHT", r.side, "LEFT", -8, 0)
+  r.bar = r:CreateTexture(nil, "ARTWORK"); r.bar:SetTexture("Interface\\Buttons\\WHITE8x8"); r.bar:SetHeight(2); r.bar:SetPoint("BOTTOMLEFT", r.edge, "BOTTOMRIGHT", 8, -3); r.bar:Hide()
+  r:SetScript("OnEnter", function(self) hover = true; self.hl:Show(); tip(self) end)
+  r:SetScript("OnLeave", function(self) hover = false; self.hl:Hide(); GameTooltip:Hide() end)
+  r:SetScript("OnClick", function(self) -- comme partout dans le jeu : Maj pour le lier, Ctrl pour l'essayer
+    if self.d and HandleModifiedItemClick then pcall(HandleModifiedItemClick, self.d.link) end
+  end)
+  return r
+end
+local function close() manual, off = false, 0; for _, d in pairs(drops) do d.hide = true end; if win then win:Hide() end end
+local function build()
+  local w = ns.ConfortWindow("jets", W, 80, 0, close, { "RIGHT", -260, 60 })
+  w.title:SetText("Jets de butin"); w.rows = {}
+  w.none = ns.ConfortText(w, "regular", 12); w.none:SetPoint("TOPLEFT", 12, -38); w.none:SetText("Aucun jet pour l'instant. Les prochains s'afficheront ici.")
+  w:EnableMouseWheel(true)
+  w:SetScript("OnMouseWheel", function(_, dir) if manual then off = math.max(0, off - dir); draw() end end)
+  w:SetScript("OnUpdate", function(self, e)
+    self.wait = (tonumber(self.wait) or 0) + e
+    if self.wait >= 0.25 then self.wait = 0; draw() end
+  end)
+  return w
+end
+-- Les objets à montrer : ceux qu'on joue et les derniers joués ; à la demande, les derniers résultats gardés aussi
+local function items()
+  local out, t = {}, now()
+  for _, d in pairs(drops) do
+    if manual or (not d.hide and (hover or not d.done or t - d.done < AFTER) and t - d.at < 600) then out[#out + 1] = d end
+  end
+  table.sort(out, function(a, b) if a.at ~= b.at then return a.at > b.at end return a.id < b.id end)
+  if manual then
+    local live = {}
+    for _, d in ipairs(out) do if d.winner then live[d.link .. d.winner.name] = true end end
+    for _, p in ipairs(past()) do
+      if str(p.l) and not live[p.l .. tostring(p.w)] then
+        out[#out + 1] = { link = p.l, winner = { name = p.w, class = p.c, state = p.s, roll = p.r, me = p.me }, done = 0, n = {}, rolls = {}, when = (p.z and p.z .. " · " or "") .. date("%d/%m %H:%M", p.t) }
+      end
+    end
+  end
+  return out
+end
+local function fill(r, d)
+  r.d = d
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local ok, name, _, q = pcall(GetInfo, d.link)
+  local GetIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+  local okI, icon = pcall(GetIcon, tonumber(d.link:match("item:(%d+)")) or 0)
+  r.icon:SetTexture(okI and icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+  local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[ok and num(q) or 1] or { r = 1, g = 1, b = 1 }
+  r.edge:SetVertexColor(c.r, c.g, c.b); r.name:SetTextColor(c.r, c.g, c.b)
+  ns.SetShownText(r.name, ok and str(name) or d.link:match("%[(.-)%]") or "…")
+  ns.SetShownText(r.worth, worth(d) or ""); r.worth:SetTextColor(0.85, 0.85, 0.85)
+  r.mine:SetShown(d.winner ~= nil and d.winner.me == true)
+  r.sub:SetTextColor(0.75, 0.77, 0.82); r.side:SetTextColor(0.75, 0.77, 0.82)
+  local w = d.winner
+  if w then
+    ns.SetShownText(r.sub, w.me and "|cff1eff00" .. ns.Tr("Il est pour toi") .. "|r" or who(w))
+    ns.SetShownText(r.side, art(w.state, 14) .. (w.roll and " " .. w.roll or ""))
+  elseif d.passed then r.sub:SetText("Personne n'en veut"); ns.SetShownText(r.side, "")
+  else
+    local t = {}
+    for _, st in ipairs({ NEED, MOG, GREED, PASS }) do if (d.n[st] or 0) > 0 then t[#t + 1] = art(st, 14) .. " " .. d.n[st] end end
+    ns.SetShownText(r.sub, #t > 0 and table.concat(t, "   ") or ns.Tr("Personne n'a encore choisi"))
+    ns.SetShownText(r.side, d.waiting > 0 and ns.FrEn("encore " .. d.waiting, d.waiting .. " to go") or "")
+  end
+  -- Temps qui reste pour choisir
+  local left
+  if not d.done and d.start and d.len and d.len > 0 and C_LootHistory.GetLootHistoryTime then
+    local okT, t = pcall(C_LootHistory.GetLootHistoryTime)
+    left = okT and num(t) and 1 - (t - d.start) / d.len
+  end
+  r.bar:SetShown(left ~= nil and left ~= false and left > 0)
+  if left and left > 0 then r.bar:SetWidth(math.max(1, (W - 66) * math.min(1, left))); r.bar:SetVertexColor(left < 0.25 and 1 or 0.95, left < 0.25 and 0.35 or 0.78, 0.2, 0.9) end
+  r:Show()
+end
+draw = function()
+  local list = items()
+  if #list == 0 and not manual then if win then win:Hide() end return end
+  win = win or build()
+  off = math.max(0, math.min(off, #list - MAX))
+  win:Paint()
+  for i = 1, MAX do
+    local d = list[off + i]
+    if d then win.rows[i] = win.rows[i] or makeRow(win, i); fill(win.rows[i], d) elseif win.rows[i] then win.rows[i]:Hide(); win.rows[i].d = false end
+  end
+  local live = 0
+  for _, d in ipairs(list) do if not d.done then live = live + 1 end end
+  win.right:SetText(live > 0 and ns.N(live, "en cours", "en cours") or "")
+  win.none:SetShown(#list == 0)
+  win:SetHeight(36 + math.max(1, math.min(#list, MAX)) * ROW)
+  win:Show()
+end
+
+ns.ConfortEvent({ KEY }, { "LOOT_HISTORY_UPDATE_DROP", "LOOT_HISTORY_UPDATE_ENCOUNTER", "LOOT_HISTORY_CLEAR_HISTORY" }, function(event, enc, key)
+  if not C_LootHistory then return end
+  if event == "LOOT_HISTORY_CLEAR_HISTORY" then drops = {}
+  elseif event == "LOOT_HISTORY_UPDATE_DROP" then
+    if not (num(enc) and num(key)) then return end
+    if not read(enc, key) then return end
+  else
+    local ok, list = pcall(function() return C_LootHistory.GetSortedDropsForEncounter(enc) end)
+    for _, i in ipairs(ok and type(list) == "table" and list or {}) do if num(i.lootListKey) then read(enc, i.lootListKey) end end
+  end
+  draw()
+end)
+ns.ConfortWhen(KEY, function(on) if on == false or not ns:ConfortOn(KEY) then close() end end)
+
+-- À la demande : /wfo jets, ou depuis les réglages
+function ns:ShowRolls()
+  if manual and win and win:IsShown() then close() return end
+  manual, off = true, 0
+  draw()
+end
+ns.ConfortDefine("donjons", "Butin du groupe", {
+  { key = "rollAdvice", opt = "rollAdvice", label = "Conseil aux jets de butin", desc = "Un mot à l'écran quand l'objet à jouer est une amélioration pour toi." },
+  { key = KEY, label = "Jets de butin du groupe", def = true,
+    desc = "Qui a pris besoin ou cupidité, les dés, le gagnant, et ce que l'objet t'apporte. La fenêtre se range toute seule.",
+    more = { { key = "rollShow", kind = "action", button = "Derniers résultats…", run = function() ns:ShowRolls() end } } },
+})
+ns._Rolls = { drops = function() return drops, win, past() end, draw = function() draw() end, close = close } -- (tests)

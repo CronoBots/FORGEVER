@@ -383,6 +383,7 @@ local function makeLine(parent)
 end
 
 -- Les boss : un portrait rond par boss, cerclé de vert s'il a un objet pour toi, coché une fois vaincu
+local COIN_MARK = "|TInterface\\Icons\\INV_Misc_Coin_04:13:13:0:0:64:64:5:59:5:59|t"
 local function headEnter(self)
   self.glow:Show()
   local b = self.boss
@@ -390,6 +391,7 @@ local function headEnter(self)
   GameTooltip:SetText(b.name, 1, 0.82, 0)
   if ns.IsRareBoss(b.npc) then GameTooltip:AddLine(ns.RareMark(14) .. " " .. ns.Tr("Boss rare : il n'est pas toujours là."), 0.8, 0.85, 0.95) end
   if self.state ~= "" then GameTooltip:AddLine(self.state, 0.45, 0.9, 0.45) end
+  if self.real then GameTooltip:AddLine(COIN_MARK .. " " .. ns.Tr(self.real), 0.95, 0.85, 0.55) end
   for _, x in ipairs(b.ups) do
     local p = ns.DropChance and ns.DropChance(b.npc, x.d.id)
     GameTooltip:AddDoubleLine(itemName(x.d), string.format("|cff%s+%.1f|r", GREEN, x.gain) .. (p and "  " .. ns.ChanceText(p) or ""), 1, 1, 1, 0.8, 0.8, 0.8)
@@ -401,13 +403,15 @@ end
 local function makeHead(parent)
   local h = CreateFrame("Button", nil, parent)
   h:SetSize(HEAD, HEAD)
-  h.npc, h.boss, h.state, h.tip = false, false, "", {}
+  h.npc, h.boss, h.state, h.tip, h.real = false, false, "", {}, false
   h.glow = h:CreateTexture(nil, "BACKGROUND", nil, 0); h.glow:SetTexture(MEDIA .. "glow"); h.glow:SetSize(HEAD * 1.9, HEAD * 1.9); h.glow:SetPoint("CENTER"); h.glow:Hide()
   h.ring = h:CreateTexture(nil, "BACKGROUND", nil, 1); h.ring:SetTexture(MEDIA .. "circle"); h.ring:SetAllPoints()
   h.face = h:CreateTexture(nil, "ARTWORK"); h.face:SetPoint("TOPLEFT", 2, -2); h.face:SetPoint("BOTTOMRIGHT", -2, 2)
   pcall(h.face.SetMask, h.face, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
   h.check = h:CreateTexture(nil, "OVERLAY"); h.check:SetTexture(MEDIA .. "mark_check"); h.check:SetSize(17, 17); h.check:SetPoint("CENTER"); h.check:SetVertexColor(0.35, 1, 0.45); h.check:Hide()
   h.rare = h:CreateTexture(nil, "OVERLAY", nil, 2); h.rare:SetSize(19, 19); h.rare:SetPoint("CENTER", h, "TOPRIGHT", -5, -5); h.rare:SetAtlas(ns.RARE_ATLAS); h.rare:Hide()
+  h.coin = h:CreateTexture(nil, "OVERLAY", nil, 2); h.coin:SetTexture("Interface\\Icons\\INV_Misc_Coin_04"); h.coin:SetTexCoord(0.08, 0.92, 0.08, 0.92); h.coin:SetSize(13, 13); h.coin:SetPoint("CENTER", h, "BOTTOMLEFT", 7, 6); h.coin:Hide()
+  pcall(h.coin.SetMask, h.coin, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
   h:SetScript("OnEnter", headEnter)
   h:SetScript("OnLeave", function(self) self.glow:Hide(); GameTooltip:Hide() end)
   h:SetScript("OnClick", function(self) GameTooltip:Hide(); if ns._OpenInstance then ns._OpenInstance(state.zid, "boss", self.npc) end end)
@@ -611,6 +615,14 @@ local function paintFoot()
 end
 ns.PaintRunFoot = paintFoot
 
+-- Réal de Terremine (Reals.lua) : à partir du niveau 60, ce que ce boss t'a donné aujourd'hui, ou peut encore te donner
+local function realText(b)
+  if not (ns.RealGives and (UnitLevel("player") or 0) >= 60) then return nil end
+  local got = ns:RealGot(b.npc)
+  if got then return "Réal de Terremine déjà reçu aujourd'hui" end
+  if ns:RealGives(b.npc, state.zid) then return "Réal de Terremine : pas encore reçu aujourd'hui" end
+end
+
 -- Les portraits des boss. Renvoie la hauteur prise
 local function showHeads(all, y)
   local per = math.max(1, math.floor((W - 2 * PAD + 5) / (HEAD + 5)))
@@ -634,6 +646,8 @@ local function showHeads(all, y)
     local at = b.dead and ns.RunBossTime and ns.RunBossTime(b.npc)
     local before = b.dead and not at and ns.RunBossBefore and ns.RunBossBefore(b.npc)
     h.state = b.dead and ns.Tr(before and "Vaincu avant ton arrivée" or "Vaincu") .. (at and " · " .. at or "") or ""
+    h.real = realText(b) or false
+    h.coin:SetShown(h.real and up and not rare and ns:RealGot(b.npc) == nil)
     h.tip = {}
     local any = up and #b.ups > 0 and ns.UpgradeChance and ns.UpgradeChance(b.npc, b.ups)
     if any then h.tip = { string.format("Chance qu'il fasse tomber au moins une de tes améliorations : %s.", ns.ChanceText(any)), "Taux de butin relevés sur Wowhead Forever." } end
@@ -890,6 +904,7 @@ local function refreshSoon()
   dirty = true
   if not (InCombatLockdown and InCombatLockdown()) and win and win:IsShown() then dirty = false; ns:RefreshDungeonWindow() end
 end
+ns.DungeonWindowSoon = refreshSoon
 
 -- Retour d'une course au cadavre : si l'instance a été réinitialisée entre-temps, ses boss sont de nouveau en vie. Le
 -- GUID d'une créature dit dans quelle copie de l'instance on est (5e partie) ; contrôlé une fois par retour.

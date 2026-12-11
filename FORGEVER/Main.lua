@@ -418,6 +418,8 @@ local HELP = {
   "|cffffd100/wfo sortie MC samedi 21h note|r : créer une sortie (officiers)",
   "|cffffd100/wfo confort|r : les petites aides du jeu, dans Réglages",
   "|cffffd100/wfo farm|r : démarrer ou arrêter le compteur de farm (po gagnées, po par heure)",
+  "|cffffd100/wfo jets|r : les derniers jets de butin de ton groupe, et qui a gagné",
+  "|cffffd100/wfo réaux|r : boss qui donnent encore un Réal de Terremine aujourd'hui",
   "|cffffd100/wfo jeux|r : jouer avec un membre de la guilde (à activer dans Réglages)",
   "|cffffd100/wfo analyse|r : lister les améliorations dans tes sacs",
   "|cffffd100/wfo equiper|r : équiper le meilleur set (hors combat)",
@@ -457,6 +459,8 @@ local HELP_EN = {
   "|cffffd100/wfo event MC saturday 9pm note|r: create an event (officers)",
   "|cffffd100/wfo comfort|r: small game helpers, in Settings",
   "|cffffd100/wfo farm|r: start or stop the farm counter (gold earned, gold per hour)",
+  "|cffffd100/wfo rolls|r: your group's latest loot rolls, and who won",
+  "|cffffd100/wfo reals|r: bosses that can still give you an Undermine Real today",
   "|cffffd100/wfo games|r: play with a guild member (turn it on in Settings)",
   "|cffffd100/wfo scan|r: list the upgrades in your bags",
   "|cffffd100/wfo equip|r: equip the best set (out of combat)",
@@ -657,6 +661,10 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowSettings("butin")
   elseif cmd == "farm" or cmd == "farming" then -- (aussi le bouton de barre d'action, ConfortFarm.lua)
     ns:FarmToggle()
+  elseif cmd == "jets" or cmd == "rolls" then -- (ConfortJets.lua)
+    ns:ShowRolls()
+  elseif cmd == "reaux" or cmd == "réaux" or cmd == "reals" then
+    ns:ShowHub("reals")
   elseif cmd == "jeux" or cmd == "jeu" then
     ns:ShowGuildGames()
   elseif cmd == "donjons" or cmd == "raids" or cmd == "instances" then
