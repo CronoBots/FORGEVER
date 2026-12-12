@@ -554,3 +554,107 @@ function ns:InstanceQuestCount(zid)
   end
   return n, done
 end
+
+---------------------------------------------------------------------------
+-- Clés des donjons : ce qu'il faut pour entrer (need : obligatoire) ou ce qui ouvre un raccourci (pratique)
+---------------------------------------------------------------------------
+-- Objets, quêtes et camps d'après l'addon OneForAll - Forever (Data/DungeonKeys.lua, GPL-3.0-or-later, lui-même
+-- d'après QuestieDB Forever) ; textes écrits pour FORGEVER. q : quêtes de la suite, pour les deux camps (all) ou un seul.
+local KEY = {
+  scarlet = { item = 7146, need = true,
+    fr = "Dans le coffre derrière l'Arcaniste Doan, au fond de la Bibliothèque. Un seul membre du groupe qui l'a suffit.",
+    en = "In the strongbox behind Arcanist Doan, at the back of the Library. One group member with it is enough." },
+  skeleton = { item = 13704, need = true,
+    fr = "Ouvre la grille de Scholomance. Une suite de quêtes de ton camp, des Maleterres de l'Ouest jusqu'à Gadgetzan.",
+    en = "Opens the Scholomance gate. A quest chain for your faction, from the Western Plaguelands to Gadgetzan.",
+    q = { A = { 5066, 5092, 5097, 5533, 5537, 5538, 5801, 5803, 5505 }, H = { 5093, 5096, 5098, 838, 964, 5514, 5802, 5804, 5511 } } },
+  seal = { item = 12344, need = true,
+    fr = "Ouvre le Pic supérieur. Le sceau et trois gemmes du Pic inférieur pour Vaelan, puis le sceau à forger auprès d'un dragon du marécage d'Âprefange.",
+    en = "Opens Upper Blackrock Spire. The seal and three gems from Lower Blackrock Spire for Vaelan, then forge the seal at a dragon in Dustwallow Marsh.",
+    q = { all = { 4742, 4743 } } },
+  crescent = { item = 18249, need = true,
+    fr = "Ouvre Hache-tripes Ouest et Nord. Pusillin la laisse tomber dans Hache-tripes Est : parle-lui et poursuis-le jusqu'à ce qu'il se batte.",
+    en = "Opens Dire Maul West and North. Pusillin drops it in Dire Maul East: talk to him and chase him until he fights." },
+  shadowforge = { item = 11000,
+    fr = "Ouvre les portes d'Ombreforge : un raccourci dans les Profondeurs.",
+    en = "Opens the Shadowforge gates: a shortcut in the Depths.", q = { all = { 3801, 3802 } } },
+  prison = { item = 11140,
+    fr = "Ouvre les cellules du quartier de détention. Sur le Grand Inquisiteur Gerstahn.",
+    en = "Opens the cells of the Detention Block. Dropped by High Interrogator Gerstahn." },
+  city = { item = 12382,
+    fr = "Ouvre les grilles entre les deux moitiés de Stratholme. Sur le magistrat Barthilas.",
+    en = "Opens the gates between the two halves of Stratholme. Dropped by Magistrate Barthilas." },
+  workshop = { item = 6893,
+    fr = "Ouvre l'entrée de l'Atelier et des portes de Gnomeregan. Sur l'Électrocuteur 6000.",
+    en = "Opens the Workshop entrance and doors in Gnomeregan. Dropped by Electrocutioner 6000." },
+  mallet = { item = 9240,
+    fr = "Fait sonner le gong du bassin et appelle Gahz'rilla. Le maillet sacré est sur Qiaga la Gardienne, dans les Hinterlands ; il se consacre à l'autel en haut de Jintha'Alor.",
+    en = "Rings the gong at the pool and summons Gahz'rilla. The Sacred Mallet is on Qiaga the Keeper in The Hinterlands; consecrate it at the altar atop Jintha'Alor." },
+  scepter = { item = 17191,
+    fr = "Ouvre le portail de l'entrée vers la Princesse Theradras.",
+    en = "Opens the portal from the entrance to Princess Theradras.", q = { all = { 7044, 7046 } } },
+  kroldok = { item = 267089,
+    fr = "Pas besoin pour entrer. Tunk laisse tomber le moule ; un forgeron de ton camp en fait la clé.",
+    en = "Not needed to enter. Tunk drops the mould; a smith of your faction turns it into the key.",
+    q = { A = { 94980, 94981 }, H = { 94973, 94974 } } },
+  dalaran = { item = 277507, need = true,
+    fr = "Ouvre l'entrée des égouts de Dalaran, au bord du lac Lordamere. Elle vient avec une suite de quêtes de ton camp.",
+    en = "Opens the Dalaran sewer entrance by Lordamere Lake. It comes with a quest chain for your faction.",
+    q = { A = { 92432, 92458 }, H = { 544, 93680, 545, 92434, 96984 } } },
+}
+ns.DUNGEON_KEYS = {
+  [9007963] = { KEY.scarlet }, [9007964] = { KEY.scarlet }, [2057] = { KEY.skeleton }, [9015832] = { KEY.seal },
+  [9025572] = { KEY.crescent }, [9025573] = { KEY.crescent }, [1584] = { KEY.shadowforge, KEY.prison },
+  [2017] = { KEY.city }, [9020171] = { KEY.city }, [9020172] = { KEY.city }, [721] = { KEY.workshop },
+  [1176] = { KEY.mallet }, [2100] = { KEY.scepter }, [16842] = { KEY.kroldok }, [16544] = { KEY.dalaran },
+}
+-- Les clés d'une instance, pour toi : { item, need, text, have, qn (quêtes de ton camp), qd (faites), nextQ (la prochaine) }
+function ns:DungeonKeys(zid)
+  local out = {}
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
+  for _, k in ipairs(ns.DUNGEON_KEYS[tonumber(zid) or 0] or {}) do
+    local e = { item = k.item, need = k.need and true or false, text = ns.FrEn(k.fr, k.en), have = ns:OwnedCount(k.item) > 0, qn = 0, qd = 0 }
+    for _, qid in ipairs(k.q and (k.q.all or (fac and k.q[fac])) or {}) do
+      e.qn = e.qn + 1
+      if questDone(qid) then e.qd = e.qd + 1 elseif not e.nextQ then e.nextQ = qid end
+    end
+    out[#out + 1] = e
+  end
+  return out
+end
+-- Entrée d'une instance sur la carte du monde (LieuxData.lua) : carte, x, y (de 0 à 100)
+function ns.InstanceEntrance(zid)
+  zid = tonumber(zid)
+  for _, d in ipairs(ns.LIEUX and ns.LIEUX.entrees or {}) do
+    for i = 4, #d do if d[i] == zid then return d[1], d[2], d[3] end end
+  end
+end
+-- Nom d'une carte du jeu (gardé : la liste des donjons le relit à chaque lettre tapée dans la recherche)
+local mapNames = {}
+function ns._MapName(map)
+  map = tonumber(map)
+  if not map then return nil end
+  if mapNames[map] == nil then
+    local ok, info = pcall(C_Map.GetMapInfo, map)
+    mapNames[map] = ok and type(info) == "table" and ns.isStr(info.name) and info.name ~= "" and info.name or false
+  end
+  return mapNames[map] or nil
+end
+-- Les clés d'une instance dans une infobulle (cartes de la page Donjons et raids, bouton « Clé » de sa fiche)
+function ns._InstKeyTip(tt, zid)
+  for _, k in ipairs(ns:DungeonKeys(zid)) do
+    local ok, nm = pcall(C_Item.GetItemNameByID, k.item)
+    if not (ok and ns.isStr(nm) and nm ~= "") then nm = ns:ItemLinkOrName(k.item) end
+    tt:AddLine(" ")
+    tt:AddDoubleLine((k.need and ns.FrEn("Clé obligatoire : ", "Key required: ") or ns.FrEn("Clé pratique : ", "Handy key: ")) .. nm,
+      k.have and ns.FrEn("tu l'as", "you have it") or ns.FrEn("pas encore", "not yet"),
+      1, 0.82, 0.3, k.have and 0.35 or 1, k.have and 1 or 0.6, k.have and 0.45 or 0.25)
+    tt:AddLine(k.text, 0.85, 0.88, 0.92, true)
+    if k.qn > 0 then
+      local s = string.format(ns.FrEn("Quêtes de la clé : %d/%d", "Key quests: %d/%d"), k.qd, k.qn)
+      if k.nextQ and not k.have then s = s .. ns.FrEn(" · prochaine : ", " · next: ") .. ns.QuestTitle(k.nextQ) end
+      tt:AddLine(s, 0.85, 0.88, 0.92, true)
+    end
+  end
+end

@@ -482,7 +482,7 @@ local function create()
   f:SetFrameStrata("MEDIUM")
   f:SetClampedToScreen(true)
   f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
-  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStart", function(self) if not ns:ConfortOn("dwLock") then self:StartMoving() end end)
   f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); pin(true) end)
   f.lines, f.heads, f.pinned = {}, {}, false
   local pos = ns.db and ns.db.dungeonWin
@@ -497,8 +497,8 @@ local function create()
   -- Survol de cette ligne : le détail de la course ; clic : les derniers donjons
   local r = CreateFrame("Button", nil, f)
   r:SetPoint("TOPLEFT", 6, -28); r:SetPoint("TOPRIGHT", -6, -28); r:SetHeight(24)
-  r:RegisterForDrag("LeftButton")
-  r:SetScript("OnDragStart", function() f:StartMoving() end)
+  r:RegisterForDrag("LeftButton"); r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  r:SetScript("OnDragStart", function() if not ns:ConfortOn("dwLock") then f:StartMoving() end end)
   r:SetScript("OnDragStop", function() f:StopMovingOrSizing(); pin(true) end)
   r:SetScript("OnEnter", function(self)
     local list, rows
@@ -517,10 +517,15 @@ local function create()
     end
     if #rows > 6 then ns.TrAdd(GameTooltip, ns.N(#rows - 6, "autre objet", "autres objets"), 0.6, 0.6, 0.6) end
     ns.TrAdd(GameTooltip, "Clic : tes derniers donjons", 0.6, 0.6, 0.6)
+    ns.TrAdd(GameTooltip, "Clic droit : nouvelle course", 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end)
   r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  r:SetScript("OnClick", function() GameTooltip:Hide(); if ns.ShowDungeonRuns then ns:ShowDungeonRuns() end end)
+  r:SetScript("OnClick", function(_, button)
+    GameTooltip:Hide()
+    if button == "RightButton" then ns.DungeonNewRun() return end
+    if ns.ShowDungeonRuns then ns:ShowDungeonRuns() end
+  end)
   f.run = r
   f.rule = f:CreateTexture(nil, "ARTWORK"); f.rule:SetTexture(WHITE); f.rule:SetHeight(1); f.rule:SetPoint("TOPLEFT", PAD, -TOP); f.rule:SetPoint("TOPRIGHT", -PAD, -TOP)
 
@@ -709,6 +714,19 @@ local function showHeads(all, y)
 end
 
 local QUEST_STATE = { log = "|cff" .. GREEN .. "en cours|r", ok = "|cffffd100à prendre|r", pre = "|cffff9a3cpréalable à faire|r", low = "niveau trop bas" }
+-- Taille et opacité choisies (Réglages › Donjons et raids)
+function ns.DungeonWindowLook()
+  if not win then return end
+  local s, a = tonumber(ns:Confort("dwScale")) or 100, tonumber(ns:Confort("dwAlpha")) or 100
+  win:SetScale(math.max(0.5, math.min(1.5, s / 100))); win:SetAlpha(math.max(0.3, math.min(1, a / 100)))
+end
+-- Nouvelle course (clic droit sur sa ligne) : le temps repart, les boss redeviennent à faire
+function ns.DungeonNewRun()
+  if not (ns.RunRestart and ns.RunRestart()) then return end
+  state.killed = {}
+  ns.Notice(ns.FrEn("Nouvelle course : le temps repart de zéro.", "New run: the timer starts over."))
+  ns:RefreshDungeonWindow()
+end
 function ns:RefreshDungeonWindow()
   if not win or not state.zid then return end
   for _, b in ipairs(win.lines) do b:Hide() end
@@ -944,7 +962,7 @@ local function update(force)
     return
   end
   if state.closed then return end
-  win = win or create()
+  if not win then win = create(); ns.DungeonWindowLook() end
   win:Show()
   ns:RefreshDungeonWindow()
 end

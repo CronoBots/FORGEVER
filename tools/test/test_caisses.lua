@@ -98,6 +98,30 @@ ns:ShowHub("crates")
 check("que je sais fabriquer : moins", #shown < 149, #shown)
 f.writMine, f.crateView = false, false
 
+-- Calculateur de faveurs : la caisse s'achète, puis son lot le moins cher ; ce que tu as déjà d'abord
+for k in pairs(OWN) do OWN[k] = nil end
+level = 60
+P[248682] = 100 -- (caisse de plantes d'apprenti : 5 faveurs ; lot le moins cher 10 mages royales, 400)
+local plan = ns:FavorPlan(20)
+check("étiquette pas encore faite : la première caisse rapporte 50 de plus", plan.label and plan.crates == 1 and plan.favor == 55, plan.favor)
+DONE[98247] = true
+plan = ns:FavorPlan(20)
+check("20 faveurs : 4 caisses, 2000", plan.crates == 4 and plan.favor == 20 and plan.cost == 2000 and plan.per == 100, plan.crates .. " " .. plan.cost)
+check("à acheter : 4 caisses et 40 mages royales", plan.buy[248682] == 4 and plan.buy[785] == 40)
+plan = ns:FavorPlan(20, true)
+check("bonus +15 % : 23 faveurs en 4 caisses", plan.crates == 4 and plan.favor == 23, plan.favor)
+OWN[248682], OWN[785] = 1, 10
+plan = ns:FavorPlan(5)
+check("caisse et lot déjà dans les sacs : rien à payer", plan.crates == 1 and plan.cost == 0 and next(plan.buy) == nil, plan.cost)
+OWN[248682], OWN[785] = nil, nil
+f.crateView = "plan"
+ns:ShowHub("crates")
+check("page : caisses à rendre, puis à acheter", headers():find("Caisses à rendre 1", 1, true) and headers():find("À acheter 2", 1, true), headers())
+P[248682] = nil
+plan = ns:FavorPlan(20)
+check("aucune caisse à prix connu : rien de prévu", plan.short and plan.crates == 0)
+f.crateView = false
+
 -- Prix à lire
 ns.IsAHOpen = function() return true end; ns.IsScanning = function() return false end
 local asked = {}

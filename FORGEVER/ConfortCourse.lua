@@ -207,11 +207,22 @@ end
 -- Ligne de la course dans la fenêtre du donjon : le temps, ce que tu as gagné, et vrai s'il est terminé ; nil : rien
 function ns.RunText()
   if not cur or not ns:ConfortOn("dungeonRun") then return end
+  -- Chacun se cache à part (Réglages › Donjons et raids) ; les trois cachés : plus de ligne
+  local showTime, showXP, showGold = ns:ConfortOn("runTime"), ns:ConfortOn("runXP"), ns:ConfortOn("runGold")
+  if not (showTime or showXP or showGold) then return end
   local right = {}
-  if cur.xp > 0 then right[#right + 1] = "+" .. ns.BigNum(cur.xp) .. " XP" end
-  local gain = cur.gold + loot(cur).total
+  if showXP and cur.xp > 0 then right[#right + 1] = "+" .. ns.BigNum(cur.xp) .. " XP" end
+  local gain = showGold and cur.gold + loot(cur).total or 0
   if gain > 0 then right[#right + 1] = ns.MoneyShort(gain) end
-  return clock(cur.done or now() - cur.start), table.concat(right, " · "), cur.done ~= nil
+  return showTime and clock(cur.done or now() - cur.start) or "", table.concat(right, " · "), cur.done ~= nil
+end
+-- Nouvelle course, à la main (instance réinitialisée sans en sortir…) : celle-ci rejoint l'historique, le temps repart
+function ns.RunRestart()
+  if not cur then return false end
+  local key, zid = cur.key, cur.zid
+  finishAll(cur)
+  readPurse(); start(key, zid, false); run()
+  return true
 end
 -- Son infobulle : { libellé, valeur } ou { phrase }
 function ns.RunDetails()

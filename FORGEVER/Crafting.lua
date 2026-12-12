@@ -236,17 +236,18 @@ end
 -- Fabrications qui rapportent, de la meilleure à la moins bonne (les prix pas sûrs à la fin) : { { kind = "craft", id, g =
 -- bénéfice par objet, p = composants, v = prix de vente, dep, via, unsure, recipe } }. Toutes les recettes connues de tes
 -- personnages ; refait au plus toutes les 20 s, ou après une nouvelle lecture des prix.
-local PROFIT_MIN = 100 -- une pièce d'argent au moins par objet
+local PROFIT_MIN = 100 -- une pièce d'argent au moins par objet, au départ (Réglages › Hôtel des ventes)
+function ns.ProfitMin() return math.max(1, tonumber(ns:Confort("profitMin")) or PROFIT_MIN) end
 local profits = { t = -1e9 }
 function ns:CraftProfits()
-  local now, read = GetTime(), self:AHData().t or 0
-  if profits.list and profits.read == read and now - profits.t < 20 and now >= profits.t then return profits.list end
+  local now, read, least = GetTime(), self:AHData().t or 0, ns.ProfitMin()
+  if profits.list and profits.read == read and profits.least == least and now - profits.t < 20 and now >= profits.t then return profits.list end
   local list, old = {}, profits.by or {}
-  profits = { t = now, read = read, list = list, by = {} }
+  profits = { t = now, read = read, least = least, list = list, by = {} }
   for key, r in pairs(db()) do
     if type(key) == "number" and known(r) then
       local ok, c = pcall(self.RecipeCost, self, key)
-      if ok and c and c.margin and c.margin >= PROFIT_MIN then
+      if ok and c and c.margin and c.margin >= least then
         local d = old[key] or { kind = "craft", id = key } -- (même fiche tant qu'elle rapporte : la ligne choisie le reste)
         d.g, d.p, d.v, d.dep, d.via, d.unsure, d.recipe = math.floor(c.margin), c.unit, c.sale, c.deposit, c.via, c.unsure and true or false, r
         profits.by[key] = d; list[#list + 1] = d

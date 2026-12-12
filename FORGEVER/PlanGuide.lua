@@ -39,6 +39,11 @@ local function levelsOf(map)
   return lo and ns.FrEn("niveaux " .. lo .. " à " .. hi, "levels " .. lo .. " to " .. hi) or nil
 end
 local function place(t) return t.name .. " · " .. mapName(t.map) end
+-- Le marchand ouvert le vend : acheter ce qui manque, d'un clic (ConfortBase.lua)
+local function buyButton(id, n)
+  if not (ns.MerchantSlot and ns.MerchantSlot(id)) or n < 1 then return nil end
+  return { ns.FrEn("Acheter " .. n .. " au marchand", "Buy " .. n .. " from the merchant"), function() ns.MerchantBuy(id, n) end }
+end
 local function guide(t) return { "Me guider", function() ns.GoTo(t.map, t.x, t.y, t.name, true) end } end
 
 ---------------------------------------------------------------------------
@@ -118,6 +123,9 @@ local function craftAction(p, st, rank)
   local a = { icon = ns:RecipeIcon(e), title = n .. " × " .. name, mats = mats }
   local where = STATION[ns.RecipeNeeds(e.spell)]
   a.sub = (st.tool and ns.Tr("L'outil de la suite") or ns.FrEn("jusqu'à " .. st.to, "up to " .. st.to)) .. (where and " · " .. L(where) or "")
+  -- Chance qu'une fabrication fasse monter ta compétence, maintenant
+  local ch = not st.tool and ns.SkillUpChance(e, rank) or 1
+  if ch > 0 and ch < 0.995 then a.sub = a.sub .. " · " .. ns.FrEn(math.floor(ch * 100 + 0.5) .. " % de chance", math.floor(ch * 100 + 0.5) .. "% chance") end
   if made and ready < 1 then
     local can = math.min(made.n, ns:RecipeCraftable(made.e))
     a.sub = ns.FrEn("D'abord : ", "First: ") .. made.n .. " × " .. ns:RecipeTitle(made.e)
@@ -127,7 +135,9 @@ local function craftAction(p, st, rank)
     -- Rien à fabriquer encore : le premier composant qui manque
     for _, m in ipairs(mats) do
       if m.have < m.need and not a.button then
-        if m.src == "gather" and ns.GatherShow and ns.GatherFind(m.id) then a.button = { "Voir où le récolter", function() ns.GatherShow(nil, m.id) end }
+        local shop = m.src ~= "gather" and buyButton(m.id, m.need - m.have)
+        if shop then a.button = shop
+        elseif m.src == "gather" and ns.GatherShow and ns.GatherFind(m.id) then a.button = { "Voir où le récolter", function() ns.GatherShow(nil, m.id) end }
         elseif m.src ~= "gather" and m.src ~= "vendor" and ns:IsAHOpen() then a.button = { "Chercher à l'HV", function() ns:SearchAH(m.id) end } end
       end
     end
@@ -160,13 +170,14 @@ local function current()
   if not p then return nil end
   local rank, max = skill(p.line)
   if rank >= p.to then return { icon = ns.RecipeLineIcon(p.line), title = "Objectif atteint, bravo !", sub = ns.FrEn(ns.RecipeLineLabel(p.line) .. " à " .. rank, ns.RecipeLineLabel(p.line) .. " at " .. rank), done = true }, p, rank, max end
-  local act, nextOne, left = nil, nil, 0
-  for _, st in ipairs(p.steps) do
+  local act, nextOne, left, at = nil, nil, 0, nil
+  for i, st in ipairs(p.steps) do
     local todo
     if st.kind == "rank" then todo = max < st.cap
     elseif st.kind == "tool" then todo = not ns.HasTool(st.id)
     elseif st.tool then local e = ns:RecipeBySpell(st.spell); todo = e and not ns.HasTool(e.item)
     else todo = rank < st.to end
+    if todo and type(p.skip) == "table" and p.skip[i] then todo = false end -- (passée à la main)
     if todo and not act and st.kind == "rank" and rank < st.at then break end -- (rien à fabriquer d'ici là : la récolte)
     if todo then
       local part = st.kind == "craft" and not st.tool and st.to > st.from and (st.to - math.max(rank, st.from)) / (st.to - st.from) or 1
@@ -176,8 +187,9 @@ local function current()
         elseif st.kind == "tool" then
           act = { icon = itemIcon(st.id), title = ns.FrEn("Il te faut : ", "You need: ") .. ns.CraftItemName(st.id), mats = { { id = st.id, need = 1, have = 0, src = st.how or "ah" } } }
           act.sub = st.how == "vendor" and "Chez un marchand de fournitures" or "À acheter à l'hôtel des ventes"
-          if st.how ~= "vendor" then act.button = { "Chercher à l'HV", function() ns:SearchAH(st.id) end } end
+          act.button = buyButton(st.id, 1) or (st.how ~= "vendor" and { "Chercher à l'HV", function() ns:SearchAH(st.id) end } or nil)
         else act = craftAction(p, st, rank) end
+        if act and st.kind ~= "rank" then at = i end
       elseif not nextOne then
         if st.kind == "rank" then
           local n = RANK[st.rank] or { st.rank, st.rank }
@@ -194,7 +206,7 @@ local function current()
     end
   end
   act = act or { icon = ns.RecipeLineIcon(p.line), title = "Il manque des prix pour continuer", sub = "Lis-les à l'hôtel des ventes, puis refais le plan." }
-  act.next, act.left = nextOne, left
+  act.next, act.left, act.step = nextOne, left, at
   return act, p, rank, max
 end
 ns._PlanNow = current -- (tests)
@@ -240,14 +252,18 @@ local function row(i)
     local p = saved()
     local u = p and p.unit[self.m.id]
     if u and u > 0 then ns.TrAdd(GameTooltip, ns.FrEn("À l'unité : ", "Each: ") .. ns.MoneyText(u), 0.8, 0.8, 0.85) end
-    if self.m.src == "gather" and ns.GatherFind and ns.GatherFind(self.m.id) then ns.TrAdd(GameTooltip, "Clic : voir où le récolter", 1, 0.82, 0)
+    local short = self.m.need - self.m.have
+    if short > 0 and self.m.src ~= "gather" and ns.MerchantSlot and ns.MerchantSlot(self.m.id) then ns.TrAdd(GameTooltip, ns.FrEn("Clic : acheter les " .. short .. " qui manquent", "Click: buy the " .. short .. " missing"), 1, 0.82, 0)
+    elseif self.m.src == "gather" and ns.GatherFind and ns.GatherFind(self.m.id) then ns.TrAdd(GameTooltip, "Clic : voir où le récolter", 1, 0.82, 0)
     elseif ns:IsAHOpen() then ns.TrAdd(GameTooltip, "Clic : le chercher à l'hôtel des ventes", 1, 0.82, 0) end
     GameTooltip:Show()
   end)
   r:SetScript("OnLeave", function() GameTooltip:Hide() end)
   r:SetScript("OnClick", function(self)
     if not self.m then return end
-    if self.m.src == "gather" and ns.GatherFind and ns.GatherFind(self.m.id) then ns.GatherShow(nil, self.m.id) elseif ns:IsAHOpen() then ns:SearchAH(self.m.id) end
+    local short = self.m.need - self.m.have
+    if short > 0 and self.m.src ~= "gather" and ns.MerchantSlot and ns.MerchantSlot(self.m.id) then ns.MerchantBuy(self.m.id, short); C_Timer.After(0.6, function() paint() end)
+    elseif self.m.src == "gather" and ns.GatherFind and ns.GatherFind(self.m.id) then ns.GatherShow(nil, self.m.id) elseif ns:IsAHOpen() then ns:SearchAH(self.m.id) end
   end)
   win.rows[i] = r
   return r
@@ -271,6 +287,13 @@ local function build()
   w.plan = ns.ConfortIconButton(w, "plan", 24)
   w.plan:SetScript("OnClick", function() ns:PlanGuidePage() end)
   w.plan.Tip = function(b) GameTooltip:SetOwner(b, "ANCHOR_BOTTOM"); ns.TrAdd(GameTooltip, "Voir tout le plan", 1, 0.82, 0); GameTooltip:Show() end
+  -- Passer l'étape (déjà faite autrement, recette pas voulue…) : « Refaire » sur la page du plan la ramène
+  w.skip = ns.ConfortIconButton(w, "lecture", 24)
+  w.skip:SetScript("OnClick", function() ns:PlanGuideSkip() end)
+  w.skip.Tip = function(b)
+    GameTooltip:SetOwner(b, "ANCHOR_BOTTOM"); ns.TrAdd(GameTooltip, "Passer cette étape", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Le guide passe à la suivante. « Refaire » sur la page du plan la ramène.", 1, 1, 1, true); GameTooltip:Show()
+  end
   w.next = fs(w, "regular", 12); w.next:SetJustifyH("LEFT"); w.next:SetWordWrap(false)
   -- Un texte trop long pour la fenêtre se lit en entier au survol
   w:HookScript("OnEnter", function(self)
@@ -317,9 +340,11 @@ function paint()
   w.go:SetShown(b ~= nil); w.go.main = true
   w.go:ClearAllPoints(); w.go:SetPoint("TOPLEFT", PAD, -y)
   w.plan:ClearAllPoints(); w.plan:SetPoint("TOPRIGHT", -PAD, -y); w.plan:Paint()
+  w.skip:SetShown(a.step ~= nil); w.skip:ClearAllPoints(); w.skip:SetPoint("RIGHT", w.plan, "LEFT", -4, 0); w.skip:Paint()
+  w.go:SetWidth(W - 2 * PAD - (a.step and 58 or 30))
   if b then w.go.act, w.go.tip = b[2], b[3] or false; w.go.text:SetText(b[1]); w.go:Draw(true) else w.go.act = false end
   w.next:ClearAllPoints()
-  w.next:SetPoint("TOPLEFT", PAD, -(b and y + 31 or y + 5)); w.next:SetPoint("RIGHT", w, "RIGHT", b and -PAD or -PAD - 32, 0)
+  w.next:SetPoint("TOPLEFT", PAD, -(b and y + 31 or y + 5)); w.next:SetPoint("RIGHT", w, "RIGHT", b and -PAD or -PAD - (a.step and 60 or 32), 0)
   ns.SetShownText(w.next, a.next or ""); w.next:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
   w:SetHeight(y + (b and 24 or 24) + ((a.next and b) and 24 or 0) + PAD)
   w:Show()
@@ -329,7 +354,7 @@ ns._PlanGuidePaint, ns._PlanGuideWin = paint, function() return win end -- (test
 -- Sacs, compétence, recettes, fenêtre de métier, hôtel des ventes : redessinée, au plus trois fois par seconde
 local ev, soon = CreateFrame("Frame"), false
 local EVENTS = { "SKILL_LINES_CHANGED", "BAG_UPDATE_DELAYED", "NEW_RECIPE_LEARNED", "TRADE_SKILL_SHOW", "TRADE_SKILL_CLOSE", "TRADE_SKILL_LIST_UPDATE", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED",
-  "PLAYER_LEVEL_UP", "ZONE_CHANGED_NEW_AREA", "GET_ITEM_INFO_RECEIVED" }
+  "PLAYER_LEVEL_UP", "ZONE_CHANGED_NEW_AREA", "GET_ITEM_INFO_RECEIVED", "MERCHANT_SHOW", "MERCHANT_CLOSED" }
 ev:SetScript("OnEvent", function()
   if soon then return end
   soon = true
@@ -345,6 +370,15 @@ function ns:PlanGuideStart(line, to, plan)
   p.on = true
   ns.ConfortChar().planGuide = p
   listen(true); paint()
+end
+function ns:PlanGuideSkip()
+  local p = saved()
+  local a = p and current()
+  if not (a and a.step) then return false end
+  p.skip = type(p.skip) == "table" and p.skip or {}
+  p.skip[a.step] = true
+  paint()
+  return true
 end
 function ns:PlanGuideStop()
   local p = saved()

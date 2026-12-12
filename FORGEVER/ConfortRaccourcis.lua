@@ -12,11 +12,23 @@ ns.ConfortDefine("social", "Mises à jour", {
 
 -- Touches : page de la fenêtre (deuxième appui sur la même touche : fermée)
 local PAGES = { gear = true, bags = true, ah = true, instances = true, profs = true, trainer = true, chars = true, settings = true, upgrades = true, pvp = true }
+local PROF_TABS = { profplan = "plan", profcost = "cost", shopping = "list" }
 function FORGEVER_Key(what)
   if what == "toggle" then return ns:ToggleHub() end
   if what == "guild" then return ns.ToggleHubGuild and ns:ToggleHubGuild() end
   if what == "chat" then return ns.ToggleChat and ns:ToggleChat() end
   if what == "games" then return ns.ShowGuildGames and ns:ShowGuildGames() end
+  if what == "profguide" then return ns.PlanGuideToggle and ns:PlanGuideToggle() end
+  -- Métiers : monter son métier, coûts et bénéfices, liste de courses (deuxième appui : fermée)
+  local tab = PROF_TABS[what]
+  if tab then
+    local hub = WFOHubFrame
+    if hub and hub:IsShown() and hub.page == "profs" and hub.profTab == tab then hub:Hide() return end
+    if not hub then ns:ShowHub("profs"); hub = WFOHubFrame end
+    if not hub then return end
+    hub.profTab = tab; if tab == "plan" then hub.planLine = false end
+    return ns:ShowHub("profs")
+  end
   if not PAGES[what] then return end
   local hub = WFOHubFrame
   if hub and hub:IsShown() and hub.page == what then hub:Hide() return end
@@ -37,6 +49,10 @@ local NAMES = {
   { "GUILD", "Espace guilde", "Guild space" },
   { "CHAT", "Cacher ou montrer la discussion", "Hide or show the chat" },
   { "GAMES", "Jeux de la guilde", "Guild games" },
+  { "PROFPLAN", "Monter son métier", "Level a profession" },
+  { "PROFGUIDE", "Guide de métier (montrer ou cacher)", "Profession guide (show or hide)" },
+  { "PROFCOST", "Coûts et bénéfices", "Costs and profits" },
+  { "SHOPPING", "Liste de courses", "Shopping list" },
 }
 for _, n in ipairs(NAMES) do _G["BINDING_NAME_FORGEVER_" .. n[1]] = ns.FrEn(n[2], n[3]) end
 

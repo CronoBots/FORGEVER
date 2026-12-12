@@ -432,7 +432,12 @@ local function makeButton(parent, label, w, h, onClick, style)
   b.line:SetPoint("BOTTOMLEFT", 8, -1); b.line:SetPoint("BOTTOMRIGHT", -8, -1); b.line:Hide()
   b:SetScript("OnEnter", function(self)
     self.hover = true; styleButton(self)
-    if self.tip then GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); ns.TrAdd(GameTooltip, self.tip, 1, 1, 1, true); GameTooltip:Show() end
+    if self.tip then
+      GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+      -- (une fonction remplit elle-même l'infobulle : la clé d'un donjon, HubPerso.lua)
+      if type(self.tip) == "function" then self.tip(GameTooltip) else ns.TrAdd(GameTooltip, self.tip, 1, 1, 1, true) end
+      GameTooltip:Show()
+    end
   end)
   b:SetScript("OnLeave", function(self) self.hover = false; styleButton(self); if self.tip then GameTooltip:Hide() end end)
   b:SetScript("OnClick", onClick)

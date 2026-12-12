@@ -97,9 +97,77 @@ function ns:CrateItems(kind)
   local out, seen = {}, {}
   local function add(id) if not seen[id] then seen[id] = true; out[#out + 1] = id end end
   if kind == "writs" then for id, w in pairs(writs) do if not self:WritDone(id) then add(w.item) end end
-  else for _, c in pairs(crates) do for _, lot in ipairs(c.lots) do add(lot.item) end end end
+  else for id, c in pairs(crates) do add(id); for _, lot in ipairs(c.lots) do add(lot.item) end end end -- (la caisse aussi : elle s'achète)
   table.sort(out)
   return out
+end
+-- Calculateur : la façon la moins chère d'obtenir « want » faveurs. Une caisse à la fois, toujours celle qui coûte le moins par
+-- faveur pour sa prochaine copie (avec son lot le moins cher) ; caisses et composants que tu as déjà d'abord, gratuits.
+--   * bonus : héritage « Performance Bonus » au rang 3, +15 % de faveurs par caisse ;
+--   * la toute première caisse rendue rapporte 50 faveurs de plus tant que la quête de l'étiquette d'expédition n'est pas faite
+--     (98247 Alliance, 98248 Horde).
+-- Source : le calculateur de faveur de OneForAll (GPL-3.0-or-later), règles et quêtes ; le calcul est le nôtre.
+ns.FAVOR_MAX, ns.FAVOR_LABEL = 6000, 50 -- (la récompense la plus chère en demande 6000)
+function ns.FavorLabelOpen()
+  local C = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
+  if not C then return false end
+  for _, q in ipairs({ 98247, 98248 }) do local ok, d = pcall(C, q); if ok and d then return false end end
+  return true
+end
+function ns:FavorPlan(want, bonus, level)
+  read()
+  want = math.max(0, math.min(ns.FAVOR_MAX, math.floor(tonumber(want) or 0)))
+  local mult, used, prices = bonus and 1.15 or 1, {}, {}
+  local plan = { want = want, favor = 0, cost = 0, crates = 0, rows = {}, buy = {}, label = false }
+  local function left(id) return math.max(0, self:OwnedCount(id) - (used[id] or 0)) end
+  local function unit(id)
+    if prices[id] == nil then prices[id] = self:ItemCost(id).unit or false end
+    return prices[id] or nil
+  end
+  -- Ce que coûtent n de plus : les tiens d'abord ; nil : pas de prix
+  local function cost(id, n)
+    local own = math.min(left(id), n)
+    if own >= n then return 0, own end
+    local u = unit(id)
+    if not u then return nil end
+    return u * (n - own), own
+  end
+  local list = {}
+  for id, c in pairs(crates) do if (level or 60) >= c.level then list[#list + 1] = c end end
+  table.sort(list, function(a, b) return a.id < b.id end)
+  local label, byKey = self.FavorLabelOpen(), {}
+  for _ = 1, 400 do -- (au plus 400 caisses : 6000 faveurs à 15 par caisse)
+    if plan.favor >= want then break end
+    local best
+    for _, c in ipairs(list) do
+      local cc, co = cost(c.id, 1)
+      if cc then
+        for i, lot in ipairs(c.lots) do
+          local lc, lo = cost(lot.item, lot.n)
+          if lc then
+            local per = (cc + lc) / (c.favor * mult)
+            if not best or per < best.per then best = { per = per, c = c, i = i, cc = cc, co = co, lc = lc, lo = lo } end
+          end
+        end
+      end
+    end
+    if not best then plan.short = true break end
+    local c, lot = best.c, best.c.lots[best.i]
+    used[c.id] = (used[c.id] or 0) + 1
+    used[lot.item] = (used[lot.item] or 0) + lot.n
+    if best.co < 1 then plan.buy[c.id] = (plan.buy[c.id] or 0) + 1 end
+    if best.lo < lot.n then plan.buy[lot.item] = (plan.buy[lot.item] or 0) + lot.n - best.lo end
+    local key = c.id .. ":" .. best.i
+    local r = byKey[key]
+    if not r then r = { crate = c, lot = lot, n = 0, cost = 0 }; byKey[key] = r; plan.rows[#plan.rows + 1] = r end
+    r.n, r.cost = r.n + 1, r.cost + best.cc + best.lc
+    plan.favor = plan.favor + c.favor * mult
+    if label then plan.favor, plan.label, label = plan.favor + ns.FAVOR_LABEL, true, false end
+    plan.cost, plan.crates = plan.cost + best.cc + best.lc, plan.crates + 1
+  end
+  plan.per = plan.favor > 0 and plan.cost / plan.favor or nil
+  plan.favor = math.floor(plan.favor + 0.001)
+  return plan
 end
 -- Une caisse ou une commission de tes sacs attend cet objet : { caisse, n }, commission
 function ns.CratesWanting(item)

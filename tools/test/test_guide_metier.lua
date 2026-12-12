@@ -131,6 +131,27 @@ local a = ns._PlanNow()
 local first = ns:RecipeBySpell(ns.PlanFollowed().steps[1].spell)
 check("première étape : les composants qui manquent", a.title:find(" × ") and #a.mats >= 1 and a.mats[1].have < a.mats[1].need, a.title)
 check("hôtel fermé : pas de bouton qui ne sert à rien", a.button == nil)
+-- Le marchand ouvert vend un composant : l'acheter d'un clic, juste ce qui manque
+local SELL, BOUGHT = a.mats[1].id, nil
+MerchantFrame = CreateFrame("Frame", "MerchantFrame"); MerchantFrame:Show()
+GetMerchantNumItems = function() return 1 end
+GetMerchantItemID = function() return SELL end
+GetMoney = function() return 10000000 end
+C_MerchantFrame = { GetItemInfo = function() return { name = "Composant", price = 10, stackCount = 1, numAvailable = -1, isPurchasable = true, hasExtendedCost = false } end }
+BuyMerchantItem = function(i, n) BOUGHT = { i, n } end
+a = ns._PlanNow()
+local short = a.mats[1].need - a.mats[1].have
+check("marchand ouvert : acheter ce qui manque", a.button and a.button[1] == "Acheter " .. short .. " au marchand", a.button and a.button[1])
+a.button[2]()
+check("un clic : la quantité qui manque, pas plus", BOUGHT and BOUGHT[1] == 1 and BOUGHT[2] == math.min(short, 20), BOUGHT and BOUGHT[2])
+MerchantFrame:Hide(); RunTimers()
+a = ns._PlanNow()
+check("marchand fermé : plus de bouton d'achat", a.button == nil)
+-- Chance de monter en compétence, à côté de l'étape
+local realChance = ns.SkillUpChance
+ns.SkillUpChance = function() return 0.6 end
+a = ns._PlanNow(); ns.SkillUpChance = realChance
+check("chance de progresser affichée", a.sub:find("60 % de chance", 1, true), a.sub)
 AH = true; a = ns._PlanNow(); a.button[2]()
 check("à l'hôtel des ventes : chercher le composant", SEARCH ~= nil, SEARCH); AH = false
 HAVE[2589], HAVE[2320], HAVE[2996] = 400, 100, 100
@@ -142,6 +163,14 @@ click(); RunTimers(); ns._PlanGuidePaint()
 check("métier ouvert : Fabriquer", openLine == 197 and win().go.text._text:find("^Fabriquer %d+"), win().go.text._text)
 click()
 check("un clic, une fabrication, au nombre utile", #crafts == 1 and crafts[1][2] >= 1 and crafts[1][2] <= 100, crafts[1] and crafts[1][2])
+-- Passer une étape à la main ; « Refaire » la ramène (plan recalculé)
+local now0 = ns._PlanNow()
+ns._PlanGuidePaint()
+check("bouton pour passer l'étape", now0.step ~= nil and win().skip._shown)
+check("passer l'étape", ns:PlanGuideSkip() and ns.PlanFollowed().skip[now0.step])
+a = ns._PlanNow()
+check("étape passée : le guide passe à la suite", a.title ~= now0.title and a.step ~= now0.step, a.title)
+ns.PlanFollowed().skip = nil
 -- La compétence monte : l'étape suivante arrive d'elle-même
 local kept = ns.PlanFollowed()
 PROFS[197][2] = 75; FireEvent("SKILL_LINES_CHANGED"); RunTimers()
@@ -206,6 +235,34 @@ check("bouton « Suivre à l'écran »", ns.PlanFollowed().line == 164 and win()
 a = ns._PlanNow(); check("premier pas : apprendre le métier", a.title:find("^Apprends le métier"), a.title)
 local redo; for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text._text == "Refaire le plan" then redo = b end end
 check("page : refaire ou arrêter", redo ~= nil)
+ns:PlanGuideStop()
+-- Écarter une recette du plan (clic droit), puis la remettre
+ns:OpenPlanPage(164)
+local craftRow0; for _, d in ipairs(rows()) do if tostring(d.key):find("^plan:") and d.onRightClick then craftRow0 = d break end end
+check("étape du plan : clic droit pour l'écarter", craftRow0 and craftRow0.tip:find("clic droit", 1, true), craftRow0 and craftRow0.tip)
+local spell0 = tonumber(craftRow0.key:match("^plan:(%d+)"))
+craftRow0.onRightClick()
+local still = false
+for _, d in ipairs(rows()) do if tostring(d.key):find("^plan:" .. spell0 .. ":") then still = true end end
+check("écartée : le plan passe par d'autres recettes", ns.PlanIgnored()[spell0] and not still)
+local back; for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text._text:find("^Remettre les écartées") then back = b end end
+check("bouton pour remettre les écartées", back ~= nil)
+back:GetScript("OnClick")(back)
+check("remise : de nouveau dans le calcul", not ns.PlanIgnored()[spell0])
+-- Touches des métiers, et Alt + clic sur le bouton de la minicarte pour le guide
+check("touches : monter son métier, guide, bénéfices, courses", BINDING_NAME_FORGEVER_PROFPLAN and BINDING_NAME_FORGEVER_PROFGUIDE and BINDING_NAME_FORGEVER_PROFCOST and BINDING_NAME_FORGEVER_SHOPPING and true)
+hub:Hide()
+FORGEVER_Key("profcost"); check("touche : coûts et bénéfices", hub:IsShown() and hub.page == "profs" and hub.profTab == "cost", tostring(hub.page) .. " " .. tostring(hub.profTab))
+FORGEVER_Key("profcost"); check("deuxième appui : fermée", not hub:IsShown())
+FORGEVER_Key("shopping"); check("touche : liste de courses", hub:IsShown() and hub.profTab == "list")
+FORGEVER_Key("profplan"); check("touche : monter son métier", hub:IsShown() and hub.profTab == "plan")
+FORGEVER_Key("profguide"); check("touche : le guide revient", win()._shown)
+FORGEVER_Key("profguide"); check("deuxième appui : caché", not win()._shown)
+local realAlt = IsAltKeyDown
+IsAltKeyDown = function() return true end
+WFOMinimapButton:GetScript("OnClick")(WFOMinimapButton, "LeftButton")
+IsAltKeyDown = realAlt
+check("Alt + clic sur le bouton de la minicarte : le guide de métier", win()._shown)
 ns:PlanGuideStop()
 print(fails == 0 and "OK     guide des métiers" or ("ÉCHEC  " .. fails))
 if fails > 0 then os.exit(1) end

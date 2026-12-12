@@ -281,7 +281,7 @@ local function pinLevel()
   return math.min((ns.isNum(n) and n > 0 and n or 2002) + 15, 9000)
 end
 ns.MapPinLevel = pinLevel -- (points de la guilde aussi, GuildMap.lua)
-local CLICK = { entree = true, quai = true, passage = true, service = true }
+local CLICK = { entree = true, quai = true, passage = true, service = true, livre = true }
 local holder
 local pins, shown = {}, {}
 
@@ -292,6 +292,11 @@ local function openDungeon(zid)
   h.instSel, h.instTab, h.instBoss, h.instQuest, h.bossOff, h.lootOff = zid, "boss", false, false, 0, 0
   if h.scroll and h.scroll.SetVerticalScroll then h.scroll:SetVerticalScroll(0) end
   ns:ShowHub("instances")
+  if calm() and HideUIPanel and WorldMapFrame and WorldMapFrame:IsShown() then pcall(HideUIPanel, WorldMapFrame) end
+end
+-- Un livre de bibliothèque : la page des livres (HubLivres.lua), où chacun se trouve et à qui le rapporter
+local function openBooks()
+  ns:ShowHub("books")
   if calm() and HideUIPanel and WorldMapFrame and WorldMapFrame:IsShown() then pcall(HideUIPanel, WorldMapFrame) end
 end
 -- Un raid pas encore ouvert : sa date (seulement pour les raids, l'index des instances est long à construire)
@@ -333,6 +338,7 @@ local function fillTip(tt, e)
     ns.TrAdd(tt, "Livre de bibliothèque", 0.8, 0.8, 0.85)
     if d[8] ~= "" then tt:AddLine(L(d[8], d[9]), 1, 1, 1, true) end
     ns.TrAdd(tt, side() == "H" and "À rapporter à Owen Thadd, à Fossoyeuse" or "À rapporter à Garion Wendell, à Hurlevent", 0.55, 0.55, 0.6)
+    ns.TrAdd(tt, "Clic : tous les livres", 0.55, 0.55, 0.6)
   elseif e.kind == "ligne" then
     ns.TrAdd(tt, side() == "H" and "Convergence élémentaire" or "Ligne tellurique", 1, 0.82, 0)
     ns.TrAdd(tt, "Les Célestins y rechargent leur pouvoir racial.", 0.8, 0.8, 0.85, true)
@@ -367,6 +373,7 @@ local function pinClick(pin)
     for i = 4, #d do l[#l + 1] = { d[i], ns.InstanceName(d[i]) } end
     if ns._OpenChoiceMenu then ns._OpenChoiceMenu(pin, l, openDungeon) end
   elseif e.kind == "passage" then openMap(d[4])
+  elseif e.kind == "livre" then openBooks()
   elseif e.kind == "quai" then
     if #d == 6 then return openMap(D.places[d[6][1]][2]) end
     local l = {}
@@ -374,6 +381,7 @@ local function pinClick(pin)
     if ns._OpenChoiceMenu then ns._OpenChoiceMenu(pin, l, openMap) end
   end
 end
+ns._LieuxPinClick = pinClick -- (tests)
 -- Clic droit (dézoomer) rendu à la carte. Réglage interdit en combat : il attend alors la fin du combat.
 local function passRight()
   for _, p in ipairs(pins) do

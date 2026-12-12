@@ -38,7 +38,7 @@ local function rankRow(line, st, rank, max)
     icon = ICON .. "INV_Misc_Book_11", sub = sub, right = done and "" or st.cost > 0 and M(st.cost) or "", noWish = true,
     tip = t and "Clic : me guider jusque-là" or nil, onClick = t and function() ns.GoTo(t.map, t.x, t.y, t.name, true) end or nil }
 end
-local function craftRow(st, rank)
+local function craftRow(st, rank, frozen)
   local e = st.e
   local done = not st.tool and rank >= st.to
   local tips = { "Composants :" }
@@ -53,7 +53,8 @@ local function craftRow(st, rank)
     sub = (st.tool and "L'outil de la suite" or ns.FrEn("De " .. st.from .. " à " .. st.to, "From " .. st.from .. " to " .. st.to)) .. (where and " · " .. ns.FrEn(where[1], where[2]) or "")
       .. (st.new and " · |cffffd100à apprendre " .. (HOW[st.how] or "") .. (st.learn > 0 and " (" .. M(st.learn) .. ")" or "") .. "|r" or ""),
     right = done and "fait" or st.cost >= 1 and M(st.cost) or "", rightColor = done and GREY_T or nil, right2 = not done and not st.tool and st.cost >= 1 and ns.FrEn(M(per) .. " le point", M(per) .. " per point") or nil,
-    tipLines = tips, tip = "Clic : voir la recette", onClick = function() ns:_ShowRecipe(e.spell) end }
+    tipLines = tips, tip = frozen and "Clic : voir la recette" or "Clic : voir la recette · clic droit : l'écarter du plan", onClick = function() ns:_ShowRecipe(e.spell) end,
+    onRightClick = not frozen and not st.tool and function() ns.PlanIgnore(e.spell, true); ns:ShowHub("profs") end or nil }
 end
 local function gatherRow(st)
   local span = ns.FrEn("De " .. st.from .. " à " .. st.to, "From " .. st.from .. " to " .. st.to)
@@ -93,7 +94,7 @@ local function stepRows(plan, line, rank, max)
       list[#list + 1] = { key = "plant:" .. st.id, id = st.id, title = ns.CraftItemName(st.id), titleColor = has and GREY_T or GOLD_T, quality = 1, icon = itemIcon(st.id), noWish = true,
         sub = "L'outil de la suite" .. (has and "" or st.how == "vendor" and " · chez un marchand de fournitures" or " · à l'hôtel des ventes"), right = has and "fait" or st.cost > 0 and M(st.cost) or "?" }
     elseif st.kind == "gather" then list[#list + 1] = gatherRow(st)
-    else list[#list + 1] = craftRow(st, rank) end
+    else list[#list + 1] = craftRow(st, rank, plan.frozen) end
   end
   return list
 end
@@ -226,7 +227,7 @@ function ns._ProfPlan(profs)
   local to = targets[#targets]
   for _, t in ipairs(targets) do if t == hub.planTo then to = t end end
   local kept = following and #following.steps > 0 and ns.PlanThaw(following) or nil
-  if kept then to = kept.to end
+  if kept then to = kept.to; kept.frozen = true end
   local plan = kept or ns:ProfessionPath(line, rank, max, to)
   local crafts = plan.crafts > 0
   local view = crafts and hub.planView == "shop" and "shop" or "steps"
@@ -247,7 +248,17 @@ function ns._ProfPlan(profs)
       toolButton(n, "Ajouter à mes courses", 180, function() ns:SkillPlanToList(plan); ns:OpenCraftList() end).tip = "Les composants de tout le plan vont dans ta liste de courses"; n = n + 1
     end
   end
-  if not plan.gather then pricesButton(n) end
+  if not plan.gather and open then pricesButton(n); n = n + 1 end
+  -- Recettes écartées de ce métier (clic droit sur une étape) : les remettre
+  local out = {}
+  for spell in pairs(ns.PlanIgnored()) do local e = ns:RecipeBySpell(spell); if e and e.line == line then out[#out + 1] = spell end end
+  if #out > 0 and not kept then
+    toolButton(n, ns.FrEn("Remettre les écartées (" .. #out .. ")", "Restore set aside (" .. #out .. ")"), 190, function()
+      for _, s in ipairs(out) do ns.PlanIgnore(s, false) end
+      cmp.key = nil; again()
+    end).tip = "Les recettes que tu as écartées du plan reviennent dans le calcul"
+    n = n + 1
+  end
   hub.pageSub:SetText(name .. " " .. rank .. "/" .. max .. ". " .. ns.Tr(plan.gather and "Ce qui donne encore des points, dans les zones de ton niveau." or kept and "Le plan que tu suis, gardé tel quel."
     or "Le chemin le moins cher avec les prix de ton royaume, revente au marchand déduite."))
   local mats, missing = {}, 0

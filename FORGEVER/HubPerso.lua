@@ -793,11 +793,11 @@ local function PAGE_CRAFT_COSTS(cur)
     return e and ns:RecipeIcon(e) or "Interface\\Icons\\Trade_Engraving"
   end
   -- Ce qui rapporte d'abord, puis le reste
-  local nUp, group = 0, nil
-  for _, x in ipairs(recipes) do if (x.cost.margin or -1) > 0 then nUp = nUp + 1 end end
+  local nUp, group, least = 0, nil, ns.ProfitMin()
+  for _, x in ipairs(recipes) do if (x.cost.margin or -1) >= least then nUp = nUp + 1 end end
   for _, x in ipairs(recipes) do
     local c, r = x.cost, x.r
-    local g = (c.margin or -1) > 0 and "up" or "rest"
+    local g = (c.margin or -1) >= least and "up" or "rest"
     if g ~= group then
       group = g
       list[#list + 1] = { header = g == "up" and "À fabriquer pour revendre" or "Le reste", count = g == "up" and nUp or #recipes - nUp }
@@ -1783,6 +1783,10 @@ local function instCard(v, i)
   c.lvl = text(c, "GameFontHighlight", 13, "medium"); c.lvl:SetPoint("BOTTOMLEFT", 14, 10)
   c.ups = text(c, "GameFontHighlightSmall", 12, "medium"); c.ups:SetPoint("BOTTOMRIGHT", -14, 10); c.ups:SetJustifyH("RIGHT")
   c.line = c:CreateTexture(nil, "OVERLAY", nil, 4); c.line:SetPoint("BOTTOMLEFT", 1, 1); c.line:SetPoint("BOTTOMRIGHT", -1, 1); c.line:SetHeight(2)
+  -- Clé de l'instance (Instances.lua, ns:DungeonKeys) : son icône en haut à droite, grisée tant que tu ne l'as pas
+  c.key = c:CreateTexture(nil, "OVERLAY", nil, 5); c.key:SetSize(22, 22); c.key:SetPoint("TOPRIGHT", -12, -13)
+  pcall(c.key.SetTexCoord, c.key, 0.08, 0.92, 0.08, 0.92)
+  c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   for _, t in ipairs({ c.name, c.tag, c.lvl, c.ups }) do pcall(t.SetShadowOffset, t, 1, -1); pcall(t.SetShadowColor, t, 0, 0, 0, 1) end
   c:SetScript("OnEnter", function(self)
     edge(self, accent(), 1)
@@ -1795,12 +1799,22 @@ local function instCard(v, i)
     local qn, qd = ns:InstanceQuestCount(x.zid)
     if qn > 0 then ns.TrAdd(GameTooltip, string.format("%d quêtes pour ton camp · %d rendues", qn, qd), 0.85, 0.88, 0.92) end
     if not x.open then ns.TrAdd(GameTooltip, "Ouverture : " .. ns.OpenDateText(x.date), 1, 0.6, 0.25) end
+    ns._InstKeyTip(GameTooltip, x.zid)
+    local map = ns.InstanceEntrance(x.zid)
+    local zone = map and ns._MapName(map)
+    if zone then ns.TrAdd(GameTooltip, ns.FrEn("Entrée : ", "Entrance: ") .. zone, 0.85, 0.88, 0.92) end
     ns.TrAdd(GameTooltip, "Clic : boss, butin et quêtes", 0.6, 0.6, 0.6)
+    if map then ns.TrAdd(GameTooltip, "Clic droit : l'entrée sur la carte", 0.6, 0.6, 0.6) end
     GameTooltip:Show()
   end)
   c:SetScript("OnLeave", function(self) edge(self, skin().border, 1); GameTooltip:Hide() end)
-  c:SetScript("OnClick", function(self)
+  c:SetScript("OnClick", function(self, button)
     if not self.zid then return end
+    if button == "RightButton" then
+      local map, x, y = ns.InstanceEntrance(self.zid)
+      if map then ns.GoTo(map, x, y, ns.InstanceName(self.zid), true) end
+      return
+    end
     hub.instSel = self.zid; hub.instTab = "boss"; hub.instBoss = false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0
     resetScroll(); ns:ShowHub("instances")
   end)
@@ -1910,6 +1924,16 @@ local function drawInstCards(v, list)
     c.zid, c.info = x.zid, x
     setInstArt(c.art, x.zid, cw, ch)
     c.name:SetText(x.name); c.name:SetTextColor(1, 0.82, 0.3)
+    local keys = ns:DungeonKeys(x.zid)
+    local k = keys[1]
+    for _, e in ipairs(keys) do if e.need then k = e end end
+    c.key:SetShown(k ~= nil)
+    if k then
+      local ok, ic = pcall(C_Item.GetItemIconByID, k.item)
+      c.key:SetTexture(ok and ic or 134235)
+      pcall(c.key.SetDesaturated, c.key, not k.have); c.key:SetAlpha(k.have and 1 or 0.75)
+    end
+    c.name:SetPoint("RIGHT", c, "RIGHT", k and -40 or -12, 0)
     -- Quêtes de ton camp : « 4/6 quêtes » (rendues / total), « 3 quêtes » si aucune n'est rendue
     local qn, qd = ns:InstanceQuestCount(x.zid)
     local word = qn > 1 and "quêtes" or "quête"
@@ -2069,8 +2093,22 @@ PAGE_FUNCS.instances = function()
       ns._ToolCheck(#tabs + 2, "Me guider", on, function() ns:PrepGuide(not on and zid or false, not on); ns:ShowHub("instances") end).tip = "Pose un repère sur la carte à la quête la plus proche, puis passe seul à la suivante dès que tu l'as prise"
     end
     -- En groupe : partager les quêtes de ce donjon, même avant d'y entrer
+    local nextTool = #tabs + 3
     if hub.instTab == "quests" and ns.OpenQuestShare and IsInGroup and IsInGroup() and not (IsInRaid and IsInRaid()) then
       toolButton(#tabs + 3, "Partager au groupe", 140, function() ns.OpenQuestShare(zid) end).tip = "Les quêtes de ce donjon que tes équipiers peuvent encore prendre"
+      nextTool = #tabs + 4
+    end
+    -- Clé de l'instance : survol pour savoir comment l'avoir, clic pour voir l'objet
+    local keys = ns:DungeonKeys(zid)
+    if #keys > 0 then
+      local need = false
+      for _, k in ipairs(keys) do if k.need then need = true end end
+      toolButton(nextTool, need and "Clé obligatoire" or "Clé", need and 120 or 60, function(self)
+        -- Clic : l'objet lui-même, sous le bouton
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. keys[1].item)
+        GameTooltip:Show()
+      end).tip = function(tt) ns._InstKeyTip(tt, zid) end
     end
     local function keep(items)
       if not hub.instMine or hub.instTab == "quests" then return items end
@@ -2124,7 +2162,11 @@ PAGE_FUNCS.instances = function()
     elseif hub.instFilter == "d" then keep = not x.raid
     elseif hub.instFilter == "r" then keep = x.raid
     else keep = not x.open end
-    if keep and (q == "" or ns.Fold(x.name):find(q, 1, true)) then list[#list + 1] = instanceEntry(x); cards[#cards + 1] = x end
+    if keep and q ~= "" and not ns.Fold(x.name):find(q, 1, true) then
+      local map = ns.InstanceEntrance(x.zid) -- (aussi par la zone de l'entrée : « tirisfal », « feralas »…)
+      keep = map and ns.Fold(ns._MapName(map) or ""):find(q, 1, true) and true or false
+    end
+    if keep then list[#list + 1] = instanceEntry(x); cards[#cards + 1] = x end
   end
   if #cards > 0 then
     hub.scroll:Hide()

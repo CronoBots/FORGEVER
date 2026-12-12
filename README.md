@@ -50,6 +50,15 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   sans l'addon n'y sont plus, sauf si tu le demandes dans les réglages de la guilde.
 - **À ton goût** : ordre des boutons du menu et de la barre de la minicarte, couleur du fond de la barre d'infos, et un
   bouton pour la remettre en haut de l'écran.
+- **Donjons** : la clé de chaque donjon (obligatoire ou pratique, si tu l'as, ses quêtes), l'entrée sur la carte d'un
+  clic droit, la recherche par zone. La fenêtre du donjon se verrouille, change de taille et d'opacité ; le temps,
+  l'expérience et l'or s'y montrent à part ; clic droit sur sa ligne : nouvelle course. Les jets de butin restent le
+  temps que tu choisis.
+- **Métiers** : touches pour monter son métier, le guide, les coûts et la liste de courses ; Alt + clic sur le bouton de
+  la minicarte pour le guide. Le guide montre ta chance de progresser, passe une étape et achète ce qui manque chez le
+  marchand ouvert, sur ton clic. Une recette s'écarte du plan d'un clic droit. Bénéfice minimum au choix pour revendre.
+- **Calculateur de faveurs** (Caisses et commissions) : les caisses à acheter et à remplir pour un objectif de faveurs,
+  au moins cher, ce que tu as déjà d'abord, bonus d'héritage +15 % et étiquette +50 compris.
 - **Préparer la suite** : Tous les objets par emplacement, jusqu'au niveau choisi, par source ; tous les enchantements d'un emplacement (clic droit sur sa case) ; ensembles à ton nom ; poids gardés sous un nom.
 
 ## Installation

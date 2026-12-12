@@ -574,6 +574,12 @@ local ps = ns:CraftProfits()
 check("dépôt sans tarif du jeu : 60 % du prix marchand pour 24 h", ns:AHDepositFor(90001) == 600)
 check("bénéfice : 20000 - 5 % - 600 de dépôt - 200 de composants", ps[1] and ps[1].id == 90001 and math.abs(ps[1].g - 18200) <= 1 and ps[1].p == 200 and ps[1].dep == 600)
 check("rien à l'HV mais le marchand paie plus que les composants : gain sûr, sans dépôt", ps[2] and ps[2].id == 90004 and ps[2].via == "vendor" and ps[2].g == 200 and ps[2].dep == 0)
+-- Bénéfice minimum au choix : à 1 pièce d'or, le gain de 2 pièces d'argent au marchand ne compte plus
+check("bénéfice minimum : 1 pièce d'argent au départ", ns:Confort("profitMin") == 100 and #ps == 2)
+ns:SetConfort("profitMin", 10000)
+ps = ns:CraftProfits()
+check("1 pièce d'or : seule la recette qui rapporte assez reste", #ps == 1 and ps[1].id == 90001, #ps)
+ns:SetConfort("profitMin", 100); ps = ns:CraftProfits()
 ns.db.ahDuration = 1; D.t = D.t + 1
 check("2 h : dépôt plus petit", ns:AHDepositFor(90001) == 50 and math.abs(ns:CraftProfits()[1].g - 18750) <= 1)
 ns.db.ahDuration = 3

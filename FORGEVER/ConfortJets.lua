@@ -146,8 +146,9 @@ end
 -- Les objets à montrer : ceux qu'on joue et les derniers joués ; à la demande, les derniers résultats gardés aussi
 local function items()
   local out, t = {}, now()
+  local after = tonumber(ns:Confort("rollDelay")) or AFTER -- (au choix, Réglages › Butin du groupe)
   for _, d in pairs(drops) do
-    if (manual or (not d.hide and (hover or not d.done or t - d.done < AFTER) and t - d.at < 600)) and wanted(d.link) then out[#out + 1] = d end
+    if (manual or (not d.hide and (hover or not d.done or t - d.done < after) and t - d.at < 600)) and wanted(d.link) then out[#out + 1] = d end
   end
   table.sort(out, function(a, b) if a.at ~= b.at then return a.at > b.at end return a.id < b.id end)
   if manual then
@@ -243,6 +244,8 @@ ns.ConfortDefine("donjons", "Butin du groupe", {
     more = { { key = "rollShow", kind = "action", button = "Derniers résultats…", run = function() ns:ShowRolls() end } } },
   { key = "rollNoGreen", parent = KEY, label = "Sans les objets verts", desc = "Seulement les objets bleus et mieux.", def = false,
     ofa = "runTracker.rollsNoGreen" },
+  { key = "rollDelay", parent = KEY, kind = "choice", label = "Se range après", desc = "Le temps qu'un résultat reste affiché une fois le jet fini.", def = AFTER,
+    options = { { 8, "8 secondes" }, { 12, "12 secondes" }, { 20, "20 secondes" }, { 30, "30 secondes" } } },
   { key = "raidReserve", label = "Réservations de butin en raid", def = false,
     desc = "Qui a réservé l'objet, dans son infobulle et quand il tombe. Réserver : Guilde › Prochains raids." },
 })

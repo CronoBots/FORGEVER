@@ -246,12 +246,12 @@ local function build(self, line, rank, max, to, rare)
     src[id] = how
     return c, w
   end
-  -- Recettes candidates : coût d'une fabrication, revente au marchand déduite
-  local pool = {}
+  -- Recettes candidates : coût d'une fabrication, revente au marchand déduite ; sans celles que tu as écartées
+  local pool, ignored = {}, ns.PlanIgnored()
   for _, e in ipairs(book) do
     local at = math.max(rank, FIRST[e.spell] and 1 or e.skill or 0)
     local station = ns.RecipeNeeds(e.spell)
-    if #e.reag > 0 and (e.gr or 0) > at and at < to and not COOLDOWN[e.spell] and (rare or station ~= "rare") then
+    if #e.reag > 0 and (e.gr or 0) > at and at < to and not COOLDOWN[e.spell] and (rare or station ~= "rare") and not ignored[e.spell] then
       local learn, how = 0, nil
       if not known[e] then learn, how = learnCost(e) end
       local req = learn and self:RecipeSpec(e.spell, prof)
@@ -356,6 +356,13 @@ local function build(self, line, rank, max, to, rare)
   return res
 end
 
+-- Recettes que tu as écartées du plan (clic droit sur la page) : le chemin passe par d'autres. Par personnage.
+function ns.PlanIgnored()
+  local c = ns.ConfortChar()
+  c.planIgnore = type(c.planIgnore) == "table" and c.planIgnore or {}
+  return c.planIgnore
+end
+function ns.PlanIgnore(spell, on) if spell then ns.PlanIgnored()[spell] = on and true or nil end end
 function ns:SkillPlan(line, rank, max, to)
   local p = build(self, line, rank, max, to)
   if p.gap then -- (rien d'ordinaire n'avance plus : les ateliers particuliers)

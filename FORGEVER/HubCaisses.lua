@@ -82,13 +82,48 @@ local function writRows(all)
   return list, done, #mine, left
 end
 
+-- Calculateur : quelles caisses acheter et remplir pour l'objectif choisi, au moins cher (Caisses.lua)
+local GOALS = { 100, 250, 500, 1000, 2000, 4000, 6000 }
+local function planRows(plan)
+  local list = {}
+  if #plan.rows > 0 then
+    list[#list + 1] = { header = "Caisses à rendre", count = plan.crates }
+    for _, r in ipairs(plan.rows) do
+      local go, tip = buy({ item = r.lot.item, src = ns:ItemCost(r.lot.item).src })
+      list[#list + 1] = { key = "plan:" .. r.crate.id .. ":" .. r.lot.item, title = r.n .. " × " .. ns.CrateName(r.crate), quality = r.crate.craft and 2 or 1,
+        icon = itemIcon(r.lot.item), noWish = true, sub = ns.FrEn("chacune avec ", "each with ") .. ns.LotText(r.lot), right = M(r.cost), right2 = "+" .. r.n * r.crate.favor,
+        tip = tip, onClick = go }
+    end
+  end
+  local items = {}
+  for id, n in pairs(plan.buy) do items[#items + 1] = { id = id, n = n } end
+  table.sort(items, function(a, b) return a.id < b.id end)
+  if #items > 0 then
+    list[#list + 1] = { header = "À acheter", count = #items }
+    for _, x in ipairs(items) do
+      local c = ns:ItemCost(x.id)
+      local go, tip = buy({ item = x.id, src = c.src })
+      list[#list + 1] = { key = "buy:" .. x.id, id = x.id, title = x.n .. " × " .. (ns:ItemLinkOrName(x.id):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|H.-|h", ""):gsub("|[hr]", ""):gsub("[%[%]]", "")),
+        icon = itemIcon(x.id), noWish = true, sub = c.src and ns.Tr(SRC[c.src]) or "", right = c.unit and M(c.unit * x.n) or "", tip = tip, onClick = go }
+    end
+  end
+  return list
+end
 PAGE_FUNCS.crates = function()
   clearToolbar()
   hub.pageTitle:SetText("Caisses et commissions")
-  local view = hub.crateView == "writs" and "writs" or "crates"
-  ns._ToolChoice(1, "Voir", { { "crates", "Les caisses détournées", "les caisses" }, { "writs", "Les commissions d'artisan", "les commissions" } }, view, function(v) hub.crateView = v; resetScroll(); again() end)
+  local view = (hub.crateView == "writs" or hub.crateView == "plan") and hub.crateView or "crates"
+  ns._ToolChoice(1, "Voir", { { "crates", "Les caisses détournées", "les caisses" }, { "plan", "Le calculateur de faveurs", "le calculateur" },
+    { "writs", "Les commissions d'artisan", "les commissions" } }, view, function(v) hub.crateView = v; resetScroll(); again() end)
   local n = 2
-  if view == "crates" then
+  local me = ns.ConfortChar()
+  if view == "plan" then
+    local goals = {}
+    for i, g in ipairs(GOALS) do goals[i] = { g, ns.FrEn(g .. " faveurs", g .. " Favor"), tostring(g) } end
+    ns._ToolChoice(n, "Objectif", goals, me.favorGoal or 500, function(v) me.favorGoal = v; again() end); n = n + 1
+    ns._ToolCheck(n, "Bonus +15 %", me.favorBonus == true, function() me.favorBonus = me.favorBonus ~= true; again() end).tip =
+      "Coche-le si ton héritage « Performance Bonus » est au rang 3 : chaque caisse rapporte 15 % de faveurs en plus."; n = n + 1
+  elseif view == "crates" then
     toolButton(n, "Où les rendre", 130, function() local map, x, y, who = ns.CrateDesk(); ns.GoTo(map, x, y, who, true) end).tip = "Pose un repère chez le marchand de ta faction et ouvre la carte"; n = n + 1
   else
     ns._ToolCheck(n, "Que je sais fabriquer", hub.writMine == true, function() hub.writMine = hub.writMine ~= true; resetScroll(); again() end).tip = "Seulement les objets qu'un de tes personnages sait faire"; n = n + 1
@@ -104,7 +139,16 @@ PAGE_FUNCS.crates = function()
   local rep = { st and STANDING[st] or "—", ns.FactionName(ns.TradeFaction()) or "Ta faction du commerce", ICON .. "INV_Misc_Note_01" }
   local level = UnitLevel and UnitLevel("player") or 60
   placeList(LIST_TOP - 88)
-  if view == "crates" then
+  if view == "plan" then
+    local plan = ns:FavorPlan(me.favorGoal or 500, me.favorBonus == true, level)
+    hub.pageSub:SetText("Les caisses à acheter et à remplir pour ton objectif, au moins cher. Ce que tu as déjà compte en premier.")
+    showTiles({
+      { tostring(plan.favor), plan.short and "Faveurs possibles aux prix connus" or "Faveurs prévues", icon or ICON .. "INV_Misc_Coin_02", plan.want > 0 and math.min(100, plan.favor / plan.want * 100) or nil },
+      { plan.cost > 0 and ns.MoneyShort(plan.cost + 0.5) or "0", "Ce que ça coûte", ICON .. "INV_Misc_Coin_01" },
+      { plan.per and ns.MoneyShort(plan.per + 0.5) or "—", "La faveur, en moyenne", ICON .. "INV_Misc_Coin_03" },
+      { tostring(plan.crates), plan.label and "Caisses (étiquette +50 comprise)" or "Caisses à rendre", ICON .. "INV_Crate_03" } })
+    showRows(planRows(plan), ns:IsAHOpen() and "Aucun prix connu pour les caisses : lis les prix avec le bouton ci-dessus." or "Aucun prix connu pour les caisses : passe à l'hôtel des ventes et lis les prix depuis cette page.")
+  elseif view == "crates" then
     hub.pageSub:SetText("Une caisse se remplit avec un seul lot, au choix. Voici le moins cher de chacune, aux prix de ton royaume.")
     local list, best = crateRows(ns:CrateList(), level)
     local bags = 0

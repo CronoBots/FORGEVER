@@ -36,6 +36,11 @@ D["7:2"] = { lootListKey = 2, itemHyperlink = link(19019), startTime = T, durati
 T = T + 1; FireEvent("LOOT_HISTORY_UPDATE_ENCOUNTER", 7)
 check("le plus récent en haut, personne n'en veut", w.rows[1].sub._text == "Personne n'en veut", w.rows[1].sub._text)
 check("deux lignes", w.rows[2]:IsShown())
+-- Le temps avant qu'elle se range : au choix
+check("se range après 12 s au départ", ns:Confort("rollDelay") == 12)
+ns:SetConfort("rollDelay", 60); T = T + 30; ns._Rolls.draw()
+check("60 s choisies : encore là après 30 s", w:IsShown())
+ns:SetConfort("rollDelay", 12); T = T - 30
 -- Elle se range seule
 T = T + 30; ns._Rolls.draw()
 check("rangée une fois les jets finis", not w:IsShown())

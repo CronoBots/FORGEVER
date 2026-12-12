@@ -35,6 +35,9 @@ ns.ConfortDefine("butin", "Hôtel des ventes", {
   { key = "ahOpen", parent = "ahTab", label = "Ouvrir directement cet onglet", desc = "Dès que tu parles à un commissaire-priseur.", def = false },
   { key = "ahUndercut", label = "Prix proposé quand tu vends", desc = "À prix égal, la dernière mise en vente part en premier : le même prix suffit.", kind = "choice", def = "same",
     options = { { "same", "Le plus bas en vente" }, { "copper", "1 cuivre de moins" }, { "p1", "1 % de moins" }, { "p5", "5 % de moins" } } },
+  -- Fabriquer pour revendre (onglet de l'HV, Métiers › Coûts et bénéfices) : sous ce bénéfice par objet, la recette n'y est pas
+  { key = "profitMin", label = "Bénéfice minimum pour revendre", desc = "Par objet fabriqué. En dessous, la recette ne compte pas parmi celles qui rapportent.", kind = "choice", def = 100,
+    options = { { 100, "1 pièce d'argent" }, { 1000, "10 pièces d'argent" }, { 5000, "50 pièces d'argent" }, { 10000, "1 pièce d'or" }, { 50000, "5 pièces d'or" } } },
   -- Aucun autre addon n'est nommé devant le joueur (12/12/2026) : un seul choix pour les addons d'enchères installés
   -- (« auctionator » et « tsm » d'avant deviennent « other », voir plus bas et ns:AHPriceInfo)
   { key = "ahSource", label = "Prix utilisés par FORGEVER", desc = "Automatique : le plus récent, qu'il vienne de toi, de ta guilde ou d'un autre addon d'enchères installé.", kind = "choice", def = "auto", ofa = "ahSource",
@@ -239,6 +242,7 @@ ns.CONFORT_LISTS = {
 }
 
 local merchantOpen = false
+local function shopOpen() return merchantOpen or (MerchantFrame ~= nil and MerchantFrame:IsShown()) end
 local function merchantItem(i)
   local CM = C_MerchantFrame
   if CM and CM.GetItemInfo then
@@ -258,7 +262,7 @@ local function buy(i, id, amount, done)
   local ordered = 0
   local function step()
     local got = itemCount(id) - start
-    if got >= amount or tries >= 10 or not merchantOpen then return done(math.max(0, got)) end
+    if got >= amount or tries >= 10 or not shopOpen() then return done(math.max(0, got)) end
     tries = tries + 1
     ordered = math.min(cap, amount - got)
     BuyMerchantItem(i, ordered)
@@ -267,7 +271,7 @@ local function buy(i, id, amount, done)
       local g = itemCount(id) - start
       if g ~= last then last, still = g, 0 else still = still + 1 end
       if g >= got + ordered then t:Cancel(); step()
-      elseif still >= (g > got and 16 or 8) or not merchantOpen then -- (une partie est arrivée : le reste peut tarder)
+      elseif still >= (g > got and 16 or 8) or not shopOpen() then -- (une partie est arrivée : le reste peut tarder)
         t:Cancel()
         if g == got then done(math.max(0, g)) else step() end -- rien n'est venu : refusé, on s'arrête là
       end
@@ -315,6 +319,28 @@ local function restock(retry)
   nextOne()
 end
 ns._ConfortRestock = restock
+-- Le marchand ouvert vend-il cet objet (à l'or) ? Sa place dans sa liste. Puis l'achat, sur un clic du joueur (guide de métier)
+function ns.MerchantSlot(id)
+  if not (shopOpen() and id) then return nil end
+  for i = 1, (GetMerchantNumItems and GetMerchantNumItems()) or 0 do
+    if (GetMerchantItemID and GetMerchantItemID(i) or itemID(GetMerchantItemLink and GetMerchantItemLink(i))) == id then
+      local _, price, _, _, can, ext = merchantItem(i)
+      if not ext and can ~= false and num(price) and price > 0 then return i end
+    end
+  end
+end
+function ns.MerchantBuy(id, amount, done)
+  local i = ns.MerchantSlot(id)
+  amount = math.floor(tonumber(amount) or 0)
+  if not i or amount < 1 or not calm() or not BuyMerchantItem then return false end
+  local _, price, per, left = merchantItem(i)
+  local each = price / math.max(1, num(per) or 1)
+  amount = math.min(amount, math.floor(((GetMoney and GetMoney()) or 0) / each))
+  if num(left) and left >= 0 then amount = math.min(amount, left * math.max(1, num(per) or 1)) end
+  if amount < 1 then return false end
+  buy(i, id, amount, done or function() end)
+  return true
+end
 ns.ConfortEvent("restock", "MERCHANT_SHOW", function()
   merchantOpen = true
   -- Après la réparation et la vente des objets gris : l'or est à jour

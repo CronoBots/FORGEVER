@@ -13,6 +13,10 @@
 	<Binding name="FORGEVER_GUILD" category="FORGEVER">FORGEVER_Key("guild")</Binding>
 	<Binding name="FORGEVER_CHAT" category="FORGEVER">FORGEVER_Key("chat")</Binding>
 	<Binding name="FORGEVER_GAMES" category="FORGEVER">FORGEVER_Key("games")</Binding>
+	<Binding name="FORGEVER_PROFPLAN" category="FORGEVER">FORGEVER_Key("profplan")</Binding>
+	<Binding name="FORGEVER_PROFGUIDE" category="FORGEVER">FORGEVER_Key("profguide")</Binding>
+	<Binding name="FORGEVER_PROFCOST" category="FORGEVER">FORGEVER_Key("profcost")</Binding>
+	<Binding name="FORGEVER_SHOPPING" category="FORGEVER">FORGEVER_Key("shopping")</Binding>
 	<Binding name="CLICK FORGEVERObjetQuete:LeftButton" category="FORGEVER"/>
 	<Binding name="CLICK FORGEVERPecheMode:LeftButton" category="FORGEVER"/>
 	<Binding name="CLICK FORGEVERBijou1:LeftButton" category="FORGEVER"/>
