@@ -3,7 +3,8 @@ local ADDON, ns = ...
 -- Où trouver chaque recette. Données de l'addon OneForAll - Forever (GPL-3.0-or-later ; créatures, boss, vendeurs et
 -- contenants, d'après QuestieDB et Wowhead Forever), noms français et zones des PNJ de QuestieDB (GPL-3).
 -- Généré par tools/gen_recipe_sources.lua, puis complété le 11/12/2026 : boss et créatures de What's Training? v12 (MIT),
--- recettes des monstres des Profondeurs des Saisons (liste de Method, raid ouvert le 09/12/2026).
+-- recettes des monstres des Profondeurs des Saisons (liste de Method, raid ouvert le 09/12/2026) ; le 12/12/2026, les
+-- potions décolorées, apprises seulement par l'Enfant bizarre et l'apothicaire Renferrel (ProfessionFees.lua de OneForAll).
 
 -- PNJ : « nom français (vide : le même ; ? : inconnu)|nom anglais|zone (numéro du jeu)|carte|x|y »
 ns.RECIPE_NPCS = {
@@ -232,6 +233,7 @@ ns.RECIPE_NPCS = {
   [1885] = "Forgeron écarlate|Scarlet Smith|28|1422|44.4|13.5",
   [1907] = "Explorateur naga|Naga Explorer|33|1434|27.9|61.6",
   [1934] = "Fermier de Tirisfal|Tirisfal Farmer|85|1420|37.9|50.6",
+  [1937] = "Apothicaire Renferrel|Apothecary Renferrel|130|1421|42.8|40.9",
   [1943] = "Furieux Poil-Putride|Raging Rot Hide|130|1421|65.8|23.4",
   [2007] = "Jardinier Pin-tordu|Gnarlpine Gardener|141|1438|65.3|65.6",
   [2015] = "Harpie Plumesang|Bloodfeather Harpy|141|1438|37.9|43.7",
@@ -941,6 +943,7 @@ ns.RECIPE_NPCS = {
   [249224] = "Enfant de Tortolla|Child of Tortolla|616|2482|28.8|43.5",
   [249225] = "Alpha croc-fantôme|Ghostfang Alpha|616|2482|25.2|41.8",
   [249229] = "Gangregarde sentinelle|Felguard Sentinel|616|2482|50.9|36.4",
+  [249713] = "?|Odd Child|40|1436|42.8|72.8",
   [250027] = "Chasseur de têtes noiregueule|Blackmaw Headhunter|16|1447|36.5|29.4",
   [250283] = "Attaquant aileron noir|Vile Fin Attacker|85|1420|11.5|58.2",
   [250657] = "?|Rath'mael|16611",
@@ -1816,6 +1819,11 @@ ns.RECIPE_FROM = {
   [26427] = "c|Recettes de chapelet de grandes comètes|Large Cluster Rocket Recipes",
   [26428] = "c|Recettes de chapelet de grandes comètes|Large Cluster Rocket Recipes",
   [27832] = "w",
+  [1231583] = "t|249713:A,1937:H",
+  [1244645] = "t|249713:A,1937:H",
+  [1244646] = "t|249713:A,1937:H",
+  [1244647] = "t|249713:A,1937:H",
+  [1244648] = "t|249713:A,1937:H",
   [1245246] = "s",
   [1245250] = "s",
   [1245287] = "s",

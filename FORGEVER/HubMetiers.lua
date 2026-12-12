@@ -1150,7 +1150,7 @@ local function drawList(v)
       r.sub:SetText(#names > 0 and ("Par " .. table.concat(names, ", ", 1, math.min(4, #names)) .. (#names > 4 and (" +" .. (#names - 4)) or ""))
         or (ns:RecipeKnown(e) and "Tu la connais" or (ns.RecipeLineLabel(e.line) .. " · artisan inconnu")))
       -- Fenêtre du métier ouverte et de quoi la faire : clic droit pour fabriquer
-      local can = ns.TradeSkillOpenFor and ns.TradeSkillOpenFor(e.line) and math.min(x.n, ns:RecipeCraftable(e)) or 0
+      local can = ns.TradeSkillOpenFor and ns.TradeSkillOpenFor(e.line) and math.min(x.n, ns:RecipeCraftable(e, true)) or 0
       r.canMake = can > 0 and can or false
       if r.canMake then r.sub:SetText("|cff4dff66" .. ns.FrEn("Prête : clic droit pour en fabriquer " .. can, "Ready: right-click to craft " .. can) .. "|r") end
       r.sub:SetTextColor(rgb(s.muted))

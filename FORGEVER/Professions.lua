@@ -519,6 +519,20 @@ function ns:ProfTrainers(prof)
   end
   return out
 end
+-- À partir de quelle compétence ce maître t'ouvre sa fenêtre (TrainerMinData.lua ; un maître qui enseigne Artisan : dès 200).
+-- Les maîtres de récolte et de pêche apprennent tout à tout le monde.
+local GATHER = { ["Minage"] = true, ["Herboristerie"] = true, ["Dépeçage"] = true, ["Pêche"] = true }
+function ns.TrainerMinSkill(t)
+  if not t or GATHER[t.prof or ""] then return 0 end
+  return (ns.TRAINER_MIN and ns.TRAINER_MIN[t.id]) or ((t.cap or 0) >= 300 and 200) or 0
+end
+-- Ta compétence actuelle dans ce métier (nom français des données), 0 si tu ne l'as pas
+local function mySkillIn(prof)
+  for _, p in ipairs(ns:MyProfessions()) do
+    if ns.RecipeLineName and ns.RecipeLineName(p.skillLine) == prof then return p.rank or 0 end
+  end
+  return 0
+end
 function ns:TrainerPlace(t)
   local z = t.zone and ns.ZoneName and ns.ZoneName(t.zone)
   if not ns.isStr(z) and t.map and C_Map and C_Map.GetMapInfo then
@@ -574,6 +588,11 @@ function ns:RecipeTeachers(r, prof, req, trainers, myMap)
     end
   end
   if #sure > 0 then return sure, true, genericMiss end
+  -- Un maître d'un rang plus haut te renvoie tant que ta compétence est trop basse (Una refuse à 115, elle ouvre à 125) :
+  -- ceux-là seulement si aucun autre ne convient
+  local skill, open = math.max(r.skill or 0, mySkillIn(prof)), {}
+  for _, t in ipairs(list) do if ns.TrainerMinSkill(t) <= skill then open[#open + 1] = t end end
+  if #open > 0 then list = open end
   myMap = myMap or (C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
   table.sort(list, function(a, b)
     local am, bm = a.map == myMap, b.map == myMap

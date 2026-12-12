@@ -30,6 +30,10 @@ local FROM = {
   -- OneForAll : premiers soins au-delà de 225)
   [10841] = "t|12920:H,12939:A", [18629] = "t|12920:H,12939:A", [18630] = "t|12920:H,12939:A",
   [23486] = "t|14742", [23489] = "t|14743",
+  -- Potions décolorées (Forever) : seuls l'Enfant bizarre (Alliance) et l'apothicaire Renferrel (Horde) les apprennent,
+  -- après leurs quêtes ; aucun maître d'alchimie ordinaire (ProfessionFees.lua de OneForAll, groupe « special »)
+  [1244645] = "t|249713:A,1937:H", [1244646] = "t|249713:A,1937:H", [1244647] = "t|249713:A,1937:H",
+  [1244648] = "t|249713:A,1937:H", [1231583] = "t|249713:A,1937:H",
   [11452] = "q|2203:H,2501:A", [14891] = "q|4083", [22813] = "q|5518", [22815] = "q|5518", [19093] = "q|7493:H,7497:A",
   -- Recettes épiques ajoutées par Forever : butin rare du monde
   [1306520] = "n|Blackmaw Shaman|16554", [1306529] = "n|Blackmaw Totemic|16554", [1306528] = "n|Doomed Naturalist|",
@@ -46,8 +50,12 @@ for s = 1306520, 1306547 do FROM[s] = FROM[s] or "w" end
 local NEEDS = { [24266] = 1977, [25659] = 2677, [22967] = 2677, [28461] = 3428, [28462] = 3428, [28463] = 3428 }
 -- Raids sans date d'ouverture (Instances.lua) : leurs créatures ne sont citées que si la recette n'a pas d'autre source
 local SHUT = { [1977] = true, [2677] = true, [2717] = true, [3428] = true, [3429] = true, [3456] = true }
+-- Maîtres de ces recettes que QuestieDB ne place pas : nom anglais, zone, carte, x, y (ProfessionTrainers.lua de OneForAll)
+local TEACHERS = { [249713] = { "Odd Child", "Westfall", 1436, 42.8, 72.8 },
+  [1937] = { "Apothecary Renferrel", "Silverpine Forest", 1421, 42.8, 40.9 } }
 local ZONE_FIX = { [11352] = 1977 } -- berserker gurubashi : QuestieDB le place en Alterac
 
+local unpack = unpack or table.unpack
 local function run(path, ...)
   local f = assert(loadfile(path))
   return f(...)
@@ -189,7 +197,7 @@ end
 for s, f in pairs(FROM) do
   if ours[s] and not from[s] then
     from[s] = f
-    if f:find("^t") then for id in f:gmatch("%d+") do assert(cite(tonumber(id)), id) end end
+    if f:find("^t") then for id in f:gmatch("%d+") do assert(cite(tonumber(id), unpack(TEACHERS[tonumber(id)] or {})), id) end end
   end
 end
 -- Vendeurs des recettes de l'addon que OneForAll ne cite pas

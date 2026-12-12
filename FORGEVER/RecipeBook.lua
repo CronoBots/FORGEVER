@@ -51,6 +51,38 @@ end
 -- Recette : { spell, item (objet créé), skill, lvl, line, prof, cat, y, g, gr (jaune, vert, gris), made, reag, r }
 -- reag : composants à plat { objet, nombre, objet, nombre… } ; r : sa fiche de Professions.lua (sources, coût…)
 local books, bySpell = {}, {}
+-- Composants lus dans la fenêtre du métier (Crafting.lua) : Forever change parfois une recette, le jeu a raison sur nos
+-- données. L'ordre de nos données est gardé pour les composants qui restent, les nouveaux à la suite.
+local function fromGame(e)
+  local d = ns.db and ns.db.crafts
+  if type(d) ~= "table" then return end
+  local r = d["s" .. e.spell]
+  if not r and e.item then
+    local x = d[e.item]
+    if x and ns.RecipeSpellOfItem and ns.RecipeSpellOfItem(e.item, x) == e.spell then r = x end
+  end
+  if not (type(r) == "table" and type(r.r) == "table" and next(r.r)) then return end
+  local flat, used, rest = {}, {}, {}
+  for i = 1, #e.reag, 2 do
+    local id = e.reag[i]
+    if ns.isNum(r.r[id]) and r.r[id] > 0 then flat[#flat + 1] = id; flat[#flat + 1] = r.r[id]; used[id] = true end
+  end
+  for id, n in pairs(r.r) do if not used[id] and ns.isNum(id) and ns.isNum(n) and n > 0 then rest[#rest + 1] = id end end
+  table.sort(rest)
+  for _, id in ipairs(rest) do flat[#flat + 1] = id; flat[#flat + 1] = r.r[id] end
+  e.reag, e.fromGame = flat, true
+  if ns.isNum(r.m) and r.m >= 1 then e.made = r.m end
+end
+-- Une recette vient d'être lue dans la fenêtre du métier : clé de Crafting.lua (objet créé, ou « s<sort> »)
+function ns.RecipeReadFromGame(key)
+  local spell = type(key) == "string" and tonumber(key:match("^s(%d+)$"))
+  if not spell and ns.isNum(key) and ns.RecipeSpellOfItem then
+    local d = ns.db and ns.db.crafts
+    spell = ns.RecipeSpellOfItem(key, d and d[key])
+  end
+  local e = spell and bySpell[spell]
+  if e then fromGame(e) end
+end
 function ns:RecipeBook(line)
   local b = books[line]
   if b then return b end
@@ -69,6 +101,7 @@ function ns:RecipeBook(line)
         e.g = math.floor((e.y + e.gr) / 2)
         for id, n in reag:gmatch("(%d+):(%d+)") do e.reag[#e.reag + 1] = tonumber(id); e.reag[#e.reag + 1] = tonumber(n) end
       end
+      fromGame(e)
       b[#b + 1] = e
       bySpell[r.spell] = e
     end
@@ -314,11 +347,12 @@ function ns:RecipeAlts(e)
   table.sort(out)
   return out
 end
--- Combien tu peux en faire tout de suite avec tes sacs et ta banque (nombre de fabrications)
-function ns:RecipeCraftable(e)
+-- Combien tu peux en faire avec tes sacs et ta banque (nombre de fabrications). « bags » : tes sacs seulement, ce que le
+-- jeu laisse vraiment fabriquer maintenant (les boutons « Fabriquer »)
+function ns:RecipeCraftable(e, bags)
   local most
   for i = 1, #e.reag, 2 do
-    local n = math.floor(self:OwnedCount(e.reag[i]) / math.max(1, e.reag[i + 1]))
+    local n = math.floor(self:OwnedCount(e.reag[i], bags) / math.max(1, e.reag[i + 1]))
     if not most or n < most then most = n end
     if most == 0 then return 0 end
   end

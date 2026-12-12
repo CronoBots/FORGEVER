@@ -80,6 +80,12 @@ function ns:ForgetChar(key)
   for _, t in ipairs({ "chars", "charMore", "inv", "history", "cds", "wish", "gearSets", "bank", "charsHidden", "gameStats" }) do
     if type(self.db[t]) == "table" then self.db[t][key] = nil end
   end
+  -- Sa fiche de personnage (rangée sous « Prénom Nom », sans le royaume) : plus proposé nulle part, « Pour » compris
+  local name = tostring(key):match("^(.-)%-[^%-]*$")
+  if type(self.db.gchars) == "table" then
+    self.db.gchars[key] = nil
+    if name and name ~= "" then self.db.gchars[name] = nil end
+  end
   self.gen = (self.gen or 0) + 1
 end
 

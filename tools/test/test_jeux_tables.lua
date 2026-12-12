@@ -141,6 +141,22 @@ check("la table d'Aria est annoncée à sa place", myOthers[ARIA] and not myOthe
 A.quitTable(); run(2)
 check("dernière partie : la table disparaît de la liste", ns.GuildGamesOpenTables() == 0)
 
+-- 5 bis) L'hôte se déconnecte en pleine partie : la place suivante devient l'hôte chez chacun, la partie continue
+INST[THR].ns.db.jeu = "D"
+T.open(); run(1)
+J.join(THR); run(2)
+T.tableInvite(ARIA); run(2); A.answer(true); run(2)
+T.start(); run(2)
+check("trois à la table, partie lancée", J.tbl() and #J.tbl().seats == 3 and J.tbl().state == "play")
+GUILD_ROSTER[2][9] = false; NOW = NOW + 10
+J.roster(); A.roster(); run(1)
+local seats = J.tbl() and J.tbl().seats or {}
+check("hôte déconnecté : la place suivante devient l'hôte, chez moi et chez Aria", J.tbl() and A.tbl() and J.tbl().host == A.tbl().host and J.tbl().host ~= THR, J.tbl() and J.tbl().host)
+check("hôte retiré des places", #seats == 2 and seats[1] ~= THR and seats[2] ~= THR)
+check("la partie continue à deux", J.tbl().state == "play" or J.tbl().state == "over", J.tbl().state)
+GUILD_ROSTER[2][9] = true; NOW = NOW + 10
+J.quitTable(); A.quitTable(); T.quitTable(); run(2)
+
 -- 6) Haut/Bas : règles à plusieurs (plus haut gagne, plus bas perd, égalités relancées)
 local H = J.multi.H
 local h = H.new({ "a", "b", "c" })
@@ -171,7 +187,7 @@ A.quitTable(); run(2)
 
 -- 8) Tes parties, sur l'accueil
 ns.db.jeu = "D"; win:Hide(); ns:ShowGuildGames(); run(1)
-check("accueil : tes parties de Death Roll", win.hist._text:find("2 perdues", 1, true) and win.hist._text:find("au total", 1, true), win.hist._text)
+check("accueil : tes parties de Death Roll (dont celle quittée après la déconnexion de l'hôte)", win.hist._text:find("3 perdues", 1, true) and win.hist._text:find("au total", 1, true), win.hist._text)
 check("raccourci clavier : les jeux", BINDING_NAME_FORGEVER_GAMES ~= nil)
 
 -- 9) Option coupée : plus rien ; jamais une ligne dans la discussion

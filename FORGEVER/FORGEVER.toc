@@ -60,6 +60,7 @@ Trainer.lua
 RecipesData.lua
 RecipeDetailsData.lua
 TrainersData.lua
+TrainerMinData.lua
 Professions.lua
 PrixMarchandsData.lua
 Crafting.lua

@@ -45,6 +45,18 @@ local function buyButton(id, n)
   return { ns.FrEn("Acheter " .. n .. " au marchand", "Buy " .. n .. " from the merchant"), function() ns.MerchantBuy(id, n) end }
 end
 local function guide(t) return { "Me guider", function() ns.GoTo(t.map, t.x, t.y, t.name, true) end } end
+-- PNJ qui n'apprennent leurs recettes qu'après leurs quêtes (potions décolorées : l'Enfant bizarre, l'apothicaire Renferrel ;
+-- ProfessionFees.lua de OneForAll et Wowhead Forever) : leurs quêtes, dans l'ordre
+local TEACHER_QUESTS = { [249713] = { 92109, 92110 }, [1937] = { 428, 429, 430, 91920 } }
+-- Les quêtes de ce PNJ que ce personnage n'a pas encore faites, par leur nom ; nil : aucune
+local function questsFirst(t)
+  local done = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted
+  local left = {}
+  for _, q in ipairs(TEACHER_QUESTS[tonumber(t.id) or 0] or {}) do
+    if not (done and ask(done, q)) then left[#left + 1] = ns.QuestTitle and ns.QuestTitle(q) or tostring(q) end
+  end
+  return #left > 0 and table.concat(left, ", ") or nil
+end
 
 ---------------------------------------------------------------------------
 -- Fabriquer : ta fenêtre de métier s'ouvre au premier clic, la fabrication part au suivant
@@ -91,7 +103,7 @@ local function materials(p, e, n)
     if m.have < m.need then
       all = false
       local r = m.src == "made" and p.makes[id] and ns:RecipeBySpell(p.makes[id])
-      if r and not made and ns:RecipeCraftable(r) > 0 then made = { e = r, n = math.ceil((m.need - m.have) / math.max(1, r.made)) } end
+      if r and not made and ns:RecipeCraftable(r, true) > 0 then made = { e = r, n = math.ceil((m.need - m.have) / math.max(1, r.made)) } end
     end
     mats[#mats + 1] = m
   end
@@ -106,7 +118,10 @@ local function craftAction(p, st, rank)
     local book = e.r and e.r.teach
     if book and ns:OwnedCount(book) > 0 then a.sub = "Elle est dans tes sacs : lis-la."; return a end
     local t = ns:RecipeTeacher(e, st.how)
-    if t then a.sub = place(t); a.button = guide(t)
+    if t then
+      a.sub, a.button = place(t), guide(t)
+      local q = questsFirst(t)
+      if q then a.sub = a.sub .. " · " .. ns.FrEn("après ses quêtes : ", "after their quests: ") .. q end
     elseif st.how == "ah" and book then
       a.sub = "À acheter à l'hôtel des ventes"
       a.button = { "Chercher à l'HV", function() ns:SearchAH(book) end }
@@ -120,7 +135,7 @@ local function craftAction(p, st, rank)
     n = math.max(1, math.ceil(n - 0.001))
   end
   local mats, all, made = materials(p, e, n)
-  local ready = math.min(n, ns:RecipeCraftable(e))
+  local ready = math.min(n, ns:RecipeCraftable(e, true))
   local a = { icon = ns:RecipeIcon(e), title = n .. " × " .. name, mats = mats }
   local where = STATION[ns.RecipeNeeds(e.spell)]
   a.sub = (st.tool and ns.Tr("L'outil de la suite") or ns.FrEn("jusqu'à " .. st.to, "up to " .. st.to)) .. (where and " · " .. L(where) or "")
@@ -128,7 +143,7 @@ local function craftAction(p, st, rank)
   local ch = not st.tool and ns.SkillUpChance(e, rank) or 1
   if ch > 0 and ch < 0.995 then a.sub = a.sub .. " · " .. ns.FrEn(math.floor(ch * 100 + 0.5) .. " % de chance", math.floor(ch * 100 + 0.5) .. "% chance") end
   if made and ready < 1 then
-    local can = math.min(made.n, ns:RecipeCraftable(made.e))
+    local can = math.min(made.n, ns:RecipeCraftable(made.e, true))
     a.sub = ns.FrEn("D'abord : ", "First: ") .. made.n .. " × " .. ns:RecipeTitle(made.e)
     a.button = craftButton(made.e, can)
   elseif ready >= 1 then a.button = craftButton(e, ready)
@@ -406,3 +421,4 @@ ns.ConfortAtStart(function()
   local p = saved()
   if p and p.on then listen(true); C_Timer.After(3, paint) end
 end)
+ns._PlanCraftAction = craftAction -- (tests)

@@ -398,15 +398,28 @@ local AH_SLOTS = { { "", "Tous" }, { "INVTYPE_HEAD", "Tête" }, { "INVTYPE_NECK"
   { "INVTYPE_TRINKET", "Bijoux" }, { "weapon", ns.FrEn("Armes", "Weapons") }, { "ranged", "Distance" } }
 local AH_TYPES = { { "", "Tous" }, { "a1", "Tissu" }, { "a2", "Cuir" }, { "a3", "Mailles" }, { "a4", "Plaques" },
   { "w", ns.FrEn("Armes", "Weapons") }, { "j", "Bijoux, anneaux, cous, dos" } }
--- Tes autres personnages qui ont une fiche (équipement lu à leur dernière connexion)
+-- Camp d'un de tes personnages : lu à sa connexion, sinon d'après sa race (fiches plus anciennes) ; nil : on ne sait pas
+local HORDE = { Orc = true, Scourge = true, Undead = true, Tauren = true, Troll = true, BloodElf = true, Goblin = true }
+local ALLIANCE = { Human = true, Dwarf = true, NightElf = true, Gnome = true, Draenei = true, Worgen = true }
+local function sideOf(rec)
+  if rec.fac == "Horde" or rec.fac == "Alliance" then return rec.fac end
+  return HORDE[rec.race or ""] and "Horde" or ALLIANCE[rec.race or ""] and "Alliance" or nil
+end
+ns._CharSide = sideOf -- (tests)
+-- Tes autres personnages qui ont une fiche (équipement lu à leur dernière connexion), de ton camp (l'hôtel des ventes ne
+-- passe pas d'un camp à l'autre), sauf ceux cachés de la page Personnages
 local function altsWithGear()
   local me, out = ns.GuildMe and ns.GuildMe(), {}
+  local mine = UnitFactionGroup and UnitFactionGroup("player")
+  local realm = tostring(ns.charKey or ""):match("%-(.*)$") or ""
   for name, rec in pairs(ns:MyChars()) do
-    if name ~= me and type(rec) == "table" and ns.isStr(rec.gear) and rec.gear ~= "" and rec.class then out[#out + 1] = name end
+    if name ~= me and type(rec) == "table" and ns.isStr(rec.gear) and rec.gear ~= "" and rec.class
+      and not ns.CharHidden(name) and not ns.CharHidden(name .. "-" .. realm) and not (mine and sideOf(rec) and sideOf(rec) ~= mine) then out[#out + 1] = name end
   end
   table.sort(out)
   return out
 end
+ns._AltsWithGear = altsWithGear -- (tests)
 PAGE_FUNCS.ah = function()
   local alts = altsWithGear()
   if hub.ahFor and not ns:MyChars()[hub.ahFor] then hub.ahFor = false end

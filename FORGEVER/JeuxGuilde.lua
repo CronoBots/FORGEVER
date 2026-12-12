@@ -656,13 +656,24 @@ end
 
 ns.ConfortEvent("guildGames", "CHAT_MSG_ADDON", function(_, ...) onMessage(...) end)
 ns.ConfortEvent("guildGames", "PLAYER_REGEN_DISABLED", function() if asked then answer(false, "b") end end)
-ns.ConfortEvent("guildGames", "GUILD_ROSTER_UPDATE", function()
-  -- L'hôte libère les places de ceux qui se sont déconnectés
-  if isHost() then
-    local roster, gone = ns:GuildRoster(), {}
-    for _, n in ipairs(TBL.seats) do local r = roster[n]; if n ~= me() and r and not r.online then gone[#gone + 1] = n end end
-    for _, n in ipairs(gone) do gsend("K", TBL.id, n); dropSeat(n, false) end
+-- Liste de la guilde relue : l'hôte libère les places de ceux qui se sont déconnectés ; l'hôte lui-même déconnecté, chacun
+-- à la table le retire de son côté et la place suivante devient l'hôte (la même chez tous : les places sont les mêmes)
+local function rosterChanged()
+  if not TBL or TBL.joining then return end
+  local roster = ns:GuildRoster()
+  if not isHost() then
+    local r = roster[TBL.host]
+    if not (r and not r.online) then return end
+    dropSeat(TBL.host, false)
+    if not (TBL and isHost()) then return end
+    if TBL.state == "play" then armTable() end
   end
+  local gone = {}
+  for _, n in ipairs(TBL.seats) do local r = roster[n]; if n ~= me() and r and not r.online then gone[#gone + 1] = n end end
+  for _, n in ipairs(gone) do gsend("K", TBL.id, n); dropSeat(n, false) end
+end
+ns.ConfortEvent("guildGames", "GUILD_ROSTER_UPDATE", function()
+  rosterChanged()
   if win and win:IsShown() and not S then draw() end
 end)
 ns.ConfortWhen("guildGames", function(on)
@@ -977,4 +988,4 @@ end
 ns._Jeux = { prefix = PREFIX, send = send, invite = invite, answer = answer, move = move, roll = rollDice, again = playAgain, leave = leave, parse = parseRoll,
   receive = onMessage, state = function() return S, asked, rolling, notice end,
   open = openTable, join = joinTable, start = hostStart, quitTable = leaveTable, tableInvite = inviteToTable, stats = statsDB,
-  tbl = function() return TBL, others end, multi = MULTI } -- (tests)
+  tbl = function() return TBL, others end, multi = MULTI, roster = rosterChanged } -- (tests)

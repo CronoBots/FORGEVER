@@ -932,6 +932,7 @@ function ns:UpdateMyRecord()
   local _, race = UnitRace("player")
   local prevLevel = rec.level
   rec.class, rec.race, rec.level, rec.guild = class, race, UnitLevel("player"), g
+  rec.fac = UnitFactionGroup and UnitFactionGroup("player") or rec.fac
   rec.sex = UnitSex and UnitSex("player") or nil
   -- Familier (chasseur, démoniste) : son apparence, pour la vitrine 3D (Pet.lua)
   rec.pet = ns.MyPetLook and ns:MyPetLook() or nil

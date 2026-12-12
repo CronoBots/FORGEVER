@@ -40,6 +40,10 @@ Copyright (c) 2026 Vincent (CronoBots).
   [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever), par l'équipe Questie et ses contributeurs.
   Utilisés selon les conditions GPL-3 indiquées par l'équipe Questie (voir le LICENSE.md de QuestieDB).
   Questie et son logo ne sont pas utilisés ; FORGEVER n'est pas un projet de l'équipe Questie.
+- **Seuil des maîtres de métier (TrainerMinData.lua)** : à partir de quelle compétence chaque maître ouvre sa fenêtre,
+  d'après les rangs qu'il enseigne relevés par [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi),
+  licence GPL-3.0-or-later, d'après CMaNGOS classic-db (GPL-3). Généré par tools/gen_trainer_min.lua. Les PNJ qui
+  apprennent les potions décolorées viennent du même fichier (ProfessionFees.lua).
 - **Noms français des PNJ (NpcNamesFR.lua)** : tirés de QuestieDB (l10n Forever, frFR), mêmes conditions GPL-3.
 - **Quêtes des donjons et raids (InstQuestsData.lua)** : niveau, camp, donneur, préalables, nom et objectif en français, tirés de QuestieDB (l10n Forever, frFR), mêmes conditions GPL-3. Généré par tools/gen_inst_quests.py.
 - **Sets gris, blancs et verts de la transmogrification (LooksData.lua)** : objets et apparences lus dans les tables du client

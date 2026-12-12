@@ -31,6 +31,7 @@ local function store(key, name, prof, made, reagents)
   r.by = r.by or {}
   r.by[ns.charKey or "?"] = true
   d[key] = r
+  if ns.RecipeReadFromGame then pcall(ns.RecipeReadFromGame, key) end
 end
 
 -- Fiche d'une recette (son sort) : { item = objet créé, made = quantité, r = { [composant] = nombre } }. Elle ne change
@@ -129,11 +130,11 @@ function ns:RecipeReagents(spell, item)
   table.sort(out, function(a, b) return a.id < b.id end)
   return out
 end
--- Combien tu en as (sacs + banque du personnage ; la banque est connue une fois ouverte)
-function ns:OwnedCount(id)
+-- Combien tu en as (sacs + banque du personnage ; la banque est connue une fois ouverte). « bags » : tes sacs seulement
+function ns:OwnedCount(id, bags)
   local GetCount = (C_Item and C_Item.GetItemCount) or GetItemCount
   if not GetCount then return 0 end
-  local ok, n = pcall(GetCount, id, true)
+  local ok, n = pcall(GetCount, id, not bags)
   return ok and ns.isNum(n) and n or 0
 end
 

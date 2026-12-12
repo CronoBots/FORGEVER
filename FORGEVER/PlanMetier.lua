@@ -15,7 +15,8 @@ local _, ns = ...
 -- À l'écran : PlanGuide.lua suit le plan étape par étape ; page : HubPlanMetier.lua.
 local CAP = { Journeyman = 150, Expert = 225, Artisan = 300 }
 local COOLDOWN = { [17187] = true, [11479] = true, [11480] = true, [17559] = true, [17560] = true, [17561] = true, [17562] = true, [17563] = true,
-  [17564] = true, [17565] = true, [17566] = true, [18560] = true, [19566] = true } -- (une fois par jour ou plus : on ne monte pas avec)
+  [17564] = true, [17565] = true, [17566] = true, [18560] = true, [19566] = true, [1317279] = true }
+-- (une fois par jour ou plus : on ne monte pas avec ; liste de ProfessionFees.lua de OneForAll, dont la Légionite de Forever)
 ns.GATHERING = { [182] = true, [393] = true, [356] = true }
 local MINING, SKINNING, FISHING = 186, 393, 356
 local EFFORT, EFFORT_MIN = 0.25, 25 -- ce que pèse une matière récoltée : un quart de son prix, au moins 25 pièces de cuivre
@@ -161,8 +162,10 @@ function ns:RankTeacher(line, cap)
     if forMe(n[1]) then list[#list + 1] = { name = ns.FrEn(n[3], n[2]), map = n[4], x = n[5], y = n[6] } end
   end
   if #list == 0 then
+    -- (un maître d'Artisan ne t'apprend pas Compagnon : il te renvoie avant 200)
+    local from = ({ [75] = 0, [150] = 50, [225] = 125, [300] = 200 })[cap] or 0
     for _, t in ipairs(self:ProfTrainers(ns.RecipeLineName(line))) do
-      if t.cap >= cap and not t.spec and t.map and t.x then list[#list + 1] = t end
+      if t.cap >= cap and not t.spec and t.map and t.x and ns.TrainerMinSkill(t) <= from then list[#list + 1] = t end
     end
   end
   return ns.NearestPlace(list)
