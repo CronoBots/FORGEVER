@@ -81,6 +81,7 @@ ConfortCourse.lua
 ConfortCadresData.lua
 ConfortInfobulles.lua
 ConfortCadres.lua
+ConfortSacsIcones.lua
 LieuxData.lua
 ServicesData.lua
 Services.lua

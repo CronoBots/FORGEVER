@@ -133,18 +133,51 @@ function ns:ScanBankInventory()
   if ns.RefreshHubSoon then ns:RefreshHubSoon("bags") end
 end
 
--- Où est cet objet ? { { who, bags, bank, worn }, ... } (personnages du même royaume et de la même faction)
+-- Tes ventes en cours à l'hôtel des ventes (pour les infobulles) : la liste du jeu, relue à chaque fois qu'il la donne ;
+-- une vente compte jusqu'à sa fin prévue, ou jusqu'à ce que le jeu l'annonce vendue, expirée ou retirée
+local BAND = { [0] = 1800, [1] = 7200, [2] = 43200, [3] = 172800 } -- (durée restante approximative : 30 min, 2 h, 12 h, 48 h)
+function ns:NoteOwnedAuctions()
+  local AH = C_AuctionHouse
+  if not (self.db and AH and AH.GetNumOwnedAuctions) then return end
+  local now, out = time(), {}
+  local sold = Enum and Enum.AuctionStatus and Enum.AuctionStatus.Sold or 1
+  for i = 1, AH.GetNumOwnedAuctions() or 0 do
+    local ok, a = pcall(AH.GetOwnedAuctionInfo, i)
+    if ok and type(a) == "table" and a.itemKey and a.itemKey.itemID and a.status ~= sold then
+      local left = ns.isNum(a.timeLeftSeconds) and a.timeLeftSeconds or BAND[a.timeLeft] or BAND[3]
+      out[#out + 1] = { a.itemKey.itemID, a.quantity or 1, now + left, a.auctionID }
+    end
+  end
+  local r = self:MyInventory()
+  r.ah, r.ahT = out, now
+end
+-- Le jeu annonce une vente finie (vendue, expirée, retirée), où que tu sois
+local GONE = { [1] = true, [4] = true, [5] = true }
+function ns:AuctionGone(notification, auctionID)
+  if not (self.db and GONE[notification] and auctionID) then return end
+  local r = self:MyInventory()
+  for i = #(r.ah or {}), 1, -1 do if r.ah[i][4] == auctionID then table.remove(r.ah, i) end end
+end
+local function auctioned(r, id, now)
+  local n = 0
+  for _, a in ipairs(r.ah or {}) do if a[1] == id and (a[3] or 0) > now then n = n + (a[2] or 1) end end
+  return n
+end
+
+-- Où est cet objet ? { { who, bags, bank, worn, ah }, ... } (personnages du même royaume et de la même faction)
 function ns:ItemCounts(id)
   local out = {}
   if not (self.db and id) then return out end
   local myFaction = UnitFactionGroup and UnitFactionGroup("player")
+  local now = time()
   for who, r in pairs(self:Inventories()) do
     if not r.faction or not myFaction or r.faction == myFaction then
       local b, k, w = (r.bags or {})[id] or 0, (r.bank or {})[id] or 0, (r.worn or {})[id] or 0
-      if b + k + w > 0 then out[#out + 1] = { who = who, bags = b, bank = k, worn = w, class = r.class } end
+      local a = auctioned(r, id, now)
+      if b + k + w + a > 0 then out[#out + 1] = { who = who, bags = b, bank = k, worn = w, ah = a, class = r.class } end
     end
   end
-  table.sort(out, function(a, b) return (a.bags + a.bank + a.worn) > (b.bags + b.bank + b.worn) end)
+  table.sort(out, function(a, b) return (a.bags + a.bank + a.worn + a.ah) > (b.bags + b.bank + b.worn + b.ah) end)
   return out
 end
 
@@ -157,7 +190,7 @@ function ns:AddCountLines(tooltip, id, head, held)
   if #counts == 0 and gb == 0 then return end
   local parts, total = {}, gb
   for _, c in ipairs(counts) do
-    local n = c.bags + c.bank + c.worn
+    local n = c.bags + c.bank + c.worn + (c.ah or 0)
     total = total + n
     local cc = c.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
     local name = ns.ShortName and ns.ShortName(c.who) or c.who
@@ -166,6 +199,7 @@ function ns:AddCountLines(tooltip, id, head, held)
     if c.bags > 0 then where[#where + 1] = c.bags .. " sacs" end
     if c.bank > 0 then where[#where + 1] = c.bank .. " banque" end
     if c.worn > 0 then where[#where + 1] = "porté" end
+    if (c.ah or 0) > 0 then where[#where + 1] = c.ah .. " HV" end
     parts[#parts + 1] = name .. " |cff9d9d9d" .. table.concat(where, ", ") .. "|r"
   end
   if gb > 0 then parts[#parts + 1] = "|cff40c0ffBanque de guilde|r |cff9d9d9d" .. gb .. "|r" end
@@ -235,4 +269,24 @@ function ns:InitBags()
     later()
   end)
   C_Timer.After(3, function() pcall(ns.ScanInventory, ns) end)
+  -- Ventes en cours : notées chaque fois que le jeu donne la liste (onglet « Enchères » du jeu, « Mes ventes » de
+  -- FORGEVER), et redemandées 5 s après ta dernière mise en vente ou annulation. Rien n'est demandé à l'ouverture de
+  -- l'hôtel des ventes : on ne demande rien au jeu avant ton premier clic.
+  local ah, ahOpen, ahWait = CreateFrame("Frame"), false, 0
+  for _, ev in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "OWNED_AUCTIONS_UPDATED", "AUCTION_HOUSE_AUCTION_CREATED",
+    "AUCTION_CANCELED", "AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION" }) do
+    pcall(ah.RegisterEvent, ah, ev)
+  end
+  local function ask() if ahOpen and ns.AHAskOwned then pcall(ns.AHAskOwned, ns) end end
+  ah:SetScript("OnEvent", function(_, event, a1, a2, a3)
+    if event == "AUCTION_HOUSE_SHOW" then ahOpen = true
+    elseif event == "AUCTION_HOUSE_CLOSED" then ahOpen = false; ahWait = ahWait + 1
+    elseif event == "OWNED_AUCTIONS_UPDATED" then pcall(ns.NoteOwnedAuctions, ns)
+    elseif event == "AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION" then pcall(ns.AuctionGone, ns, a1, a3)
+    else
+      ahWait = ahWait + 1
+      local mine = ahWait
+      C_Timer.After(5, function() if mine == ahWait then ask() end end)
+    end
+  end)
 end

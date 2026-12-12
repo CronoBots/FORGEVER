@@ -1,0 +1,254 @@
+local ADDON, ns = ...
+
+-- Confort, sacs du jeu (12/12/2026, pour se passer de Baganator) : niveau d'objet sur les armes et armures, camelote en
+-- noir et blanc, teinte rouge sur ce que tu ne peux pas utiliser, objets sans intérêt assombris chez le PNJ ouvert (marchand : ce qui ne se vend pas ;
+-- hôtel des ventes, courrier, échange : ce qui est lié), objets identiques qui clignotent avec Alt, et tri du jeu à
+-- l'ouverture des sacs. Idées tirées de la page publique de Baganator et des réglages du joueur ; code propre à FORGEVER.
+-- Les fenêtres du jeu ne sont pas modifiées : nos textures et textes sont posés dessus et gardés à part (table faible),
+-- rien n'est écrit dans les données des boutons. Le tri est celui du bouton du jeu (C_Container.SortBags), lancé depuis
+-- l'ouverture des sacs par le joueur, jamais en combat ni avec une fenêtre de PNJ ouverte (vente en cours, banque…).
+
+ns.ConfortDefine("cadres", "Icônes des sacs", {
+  { key = "bagSort", label = "Ranger les sacs à l'ouverture", desc = "Le tri du jeu, quand tu ouvres tes sacs. Jamais en combat ni chez un PNJ (marchand, banque, courrier). Maj maintenu : pas de tri.", def = false },
+  { key = "bagIlvl", label = "Niveau d'objet sur les armes et armures", desc = "En bas à gauche de l'icône.", def = true },
+  { key = "bagGreyJunk", label = "Camelote en noir et blanc", desc = "Les objets gris, et ceux que tu as marqués « à vendre ».", def = true },
+  { key = "bagUnusable", label = "En rouge ce que tu ne peux pas utiliser", desc = "Classe, niveau, métier ou recette déjà connue, comme l'infobulle l'écrit en rouge.", def = true },
+  { key = "bagFade", label = "Assombrir ce qui ne sert pas chez le PNJ", desc = "Chez un marchand : ce qui ne se vend pas. À l'hôtel des ventes, au courrier et en échange : ce qui est lié.", def = true },
+  { key = "bagAltSame", label = "Alt : les objets identiques clignotent", desc = "Garde Alt enfoncé en survolant un objet de tes sacs.", def = true },
+}, 12)
+
+local marks = setmetatable({}, { __mode = "k" }) -- bouton du jeu → nos textures (rien n'est écrit sur le bouton)
+local npc = {}   -- fenêtres de PNJ ouvertes : merchant, bank, guildbank, mail, trade, ah
+local same       -- objet survolé avec Alt
+local lvlCache, redCache = {}, {}
+local function on(k) return ns.ConfortOn and ns:ConfortOn(k) end
+local function num(v) return ns.isNum(v) and v or nil end
+
+-- Boutons des sacs affichés : fn(bouton, sac, case)
+local function buttons(fn)
+  if ContainerFrameUtil_EnumerateContainerFrames then
+    local ok = pcall(function()
+      for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do
+        if frame:IsShown() and frame.EnumerateValidItems then
+          for _, b in frame:EnumerateValidItems() do
+            local bag, slot = b.GetBagID and b:GetBagID(), b.GetID and b:GetID()
+            if bag and slot then fn(b, bag, slot) end
+          end
+        end
+      end
+    end)
+    if ok then return end
+  end
+  for i = 1, (NUM_CONTAINER_FRAMES or 13) do
+    local frame = _G["ContainerFrame" .. i]
+    if frame and frame:IsShown() then
+      local bag = frame:GetID()
+      for j = 1, (frame.size or 36) do
+        local b = _G["ContainerFrame" .. i .. "Item" .. j]
+        if b then fn(b, bag, b:GetID()) end
+      end
+    end
+  end
+end
+ns._BagIconButtons = buttons -- (tests)
+
+local function itemInfo(bag, slot)
+  local ok, i = pcall(C_Container.GetContainerItemInfo, bag, slot)
+  return ok and type(i) == "table" and i or nil
+end
+
+-- Armes et armures (pas les sacs, munitions, chemises ni tabards)
+local NOT_GEAR = { INVTYPE_BAG = true, INVTYPE_QUIVER = true, INVTYPE_AMMO = true, INVTYPE_BODY = true, INVTYPE_TABARD = true, INVTYPE_NON_EQUIP_IGNORE = true }
+local function itemLevel(link)
+  local v = lvlCache[link]
+  if v == nil then
+    local loc = ns.GetEquipLoc and ns.GetEquipLoc(link)
+    v = false
+    if ns.isStr(loc) and loc ~= "" and not NOT_GEAR[loc] then
+      local ok, l = pcall(C_Item.GetDetailedItemLevelInfo, link)
+      v = ok and num(l) and l > 1 and l or false
+    end
+    lvlCache[link] = v
+  end
+  return v or nil
+end
+
+-- Ligne rouge dans l'infobulle : classe, niveau, métier, recette déjà connue… (gardé par objet jusqu'au prochain
+-- niveau, métier ou sort appris)
+local function isRed(c) return c and num(c.r) and c.r > 0.9 and c.g < 0.2 and c.b < 0.2 end
+local function unusable(bag, slot, link)
+  local v = redCache[link]
+  if v == nil then
+    v = false
+    local ok, data = pcall(C_TooltipInfo and C_TooltipInfo.GetBagItem or function() end, bag, slot)
+    if ok and type(data) == "table" then
+      for _, l in ipairs(data.lines or {}) do if isRed(l.leftColor) or isRed(l.rightColor) then v = true break end end
+    end
+    redCache[link] = v
+  end
+  return v
+end
+
+local function marksOf(b)
+  local m = marks[b]
+  if m then return m end
+  local icon = b.icon or b.Icon -- (lu seulement, pour la taille)
+  local function cover(t) if icon then t:SetAllPoints(icon) else t:SetAllPoints(b) end end
+  -- Sur l'icône (couche BORDER) mais sous le nombre de la pile (ARTWORK) et le cadre de qualité du jeu (OVERLAY)
+  m = {}
+  m.red = b:CreateTexture(nil, "BORDER", nil, 3); cover(m.red); m.red:SetColorTexture(1, 0.25, 0.25, 1); m.red:SetBlendMode("MOD")
+  m.fade = b:CreateTexture(nil, "BORDER", nil, 4); cover(m.fade); m.fade:SetColorTexture(0, 0, 0, 0.68)
+  m.grey = b:CreateTexture(nil, "BORDER", nil, 2); cover(m.grey) -- (copie de l'icône en noir et blanc)
+  m.glow = b:CreateTexture(nil, "OVERLAY", nil, 6); cover(m.glow)
+  m.glow:SetTexture("Interface\\Buttons\\CheckButtonHilight"); m.glow:SetBlendMode("ADD"); m.glow:SetVertexColor(1, 0.85, 0.25)
+  local ag = m.glow.CreateAnimationGroup and m.glow:CreateAnimationGroup()
+  if ag then
+    local a = ag:CreateAnimation("Alpha")
+    if a then a:SetFromAlpha(1); a:SetToAlpha(0.2); a:SetDuration(0.45) end
+    ag:SetLooping("BOUNCE"); m.anim = ag
+  end
+  m.lvl = ns.TrFS(b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")); m.lvl:SetPoint("BOTTOMLEFT", 3, 3); m.lvl:SetJustifyH("LEFT")
+  for _, x in ipairs({ m.red, m.fade, m.grey, m.glow, m.lvl }) do x:Hide() end
+  marks[b] = m
+  return m
+end
+
+local function paint(b, bag, slot)
+  local i = bag >= 0 and itemInfo(bag, slot) or nil
+  local link = i and ns.isStr(i.hyperlink) and i.hyperlink or nil
+  local m = marks[b]
+  if not link then
+    if m then for _, x in ipairs({ m.red, m.fade, m.grey, m.glow, m.lvl }) do x:Hide() end; if m.anim then m.anim:Stop() end end
+    return
+  end
+  local lvl = on("bagIlvl") and itemLevel(link)
+  local red = on("bagUnusable") and unusable(bag, slot, link)
+  local fade = on("bagFade") and ((npc.merchant and i.hasNoValue == true) or ((npc.ah or npc.mail or npc.trade) and i.isBound == true))
+  local glow = same ~= nil and i.itemID == same
+  local id = i.itemID
+  local grey = on("bagGreyJunk") and i.iconFileID ~= nil and not (ns.ConfortIsKept and ns.ConfortIsKept(id))
+    and (i.quality == 0 or (ns.ConfortIsJunk and ns.ConfortIsJunk(id) and true or false))
+  if not (lvl or red or fade or glow or grey or m) then return end
+  m = m or marksOf(b)
+  if grey then m.grey:SetTexture(i.iconFileID); m.grey:SetDesaturated(true); m.grey:Show() else m.grey:Hide() end
+  if lvl then m.lvl:SetText(tostring(math.floor(lvl + 0.5))); m.lvl:Show() else m.lvl:Hide() end
+  m.red:SetShown(red and true or false)
+  m.fade:SetShown(fade and true or false)
+  m.glow:SetShown(glow)
+  if m.anim then if glow then m.anim:Play() else m.anim:Stop() end end
+end
+
+function ns.UpdateBagIcons() buttons(paint) end
+local pending = false
+function ns.ScheduleBagIcons()
+  if pending then return end
+  pending = true
+  C_Timer.After(0.1, function() pending = false; ns.UpdateBagIcons() end)
+end
+
+-- Tri à l'ouverture : la première fenêtre de sac qui s'ouvre (les autres suivent dans le même instant)
+local lastSort
+local function anyOtherShown(self)
+  local other = false
+  pcall(function()
+    if ContainerFrameUtil_EnumerateContainerFrames then
+      for _, f in ContainerFrameUtil_EnumerateContainerFrames() do if f ~= self and f:IsShown() then other = true end end
+    end
+  end)
+  for i = 1, (NUM_CONTAINER_FRAMES or 13) do
+    local f = _G["ContainerFrame" .. i]
+    if f and f ~= self and f:IsShown() then other = true end
+  end
+  if ContainerFrameCombinedBags and ContainerFrameCombinedBags ~= self and ContainerFrameCombinedBags:IsShown() then other = true end
+  return other
+end
+-- Fenêtre de PNJ déjà affichée : le jeu ouvre les sacs depuis elle, avant que son événement nous parvienne
+local NPC_FRAMES = { "MerchantFrame", "BankFrame", "MailFrame", "TradeFrame", "AuctionHouseFrame", "GuildBankFrame" }
+local function npcShown()
+  for _, n in ipairs(NPC_FRAMES) do local f = _G[n]; if f and f.IsShown and f:IsShown() then return true end end
+  return false
+end
+local function opened(self)
+  ns.ScheduleBagIcons()
+  if not on("bagSort") or next(npc) or npcShown() or anyOtherShown(self) then return end
+  if (InCombatLockdown and InCombatLockdown()) or ns.ConfortPaused() or (CursorHasItem and CursorHasItem()) then return end
+  local t = GetTime and GetTime() or 0
+  if lastSort and t - lastSort < 2 then return end
+  lastSort = t
+  pcall(C_Container.SortBags)
+end
+ns._BagOpened = opened -- (tests)
+local hooked = setmetatable({}, { __mode = "k" })
+local function hook(f) if f and f.HookScript and not hooked[f] then hooked[f] = true; f:HookScript("OnShow", opened) end end
+local function hookAll()
+  pcall(function()
+    if ContainerFrameUtil_EnumerateContainerFrames then for _, f in ContainerFrameUtil_EnumerateContainerFrames() do hook(f) end end
+  end)
+  for i = 1, (NUM_CONTAINER_FRAMES or 13) do hook(_G["ContainerFrame" .. i]) end
+  hook(ContainerFrameCombinedBags)
+end
+
+-- Fenêtres de PNJ ouvertes (assombrir, pas de tri)
+local NPC = { MERCHANT_SHOW = { "merchant", true }, MERCHANT_CLOSED = { "merchant" }, BANKFRAME_OPENED = { "bank", true },
+  BANKFRAME_CLOSED = { "bank" }, GUILDBANKFRAME_OPENED = { "guildbank", true }, GUILDBANKFRAME_CLOSED = { "guildbank" },
+  MAIL_SHOW = { "mail", true }, MAIL_CLOSED = { "mail" }, TRADE_SHOW = { "trade", true }, TRADE_CLOSED = { "trade" },
+  AUCTION_HOUSE_SHOW = { "ah", true }, AUCTION_HOUSE_CLOSED = { "ah" } }
+local CLEAR = { PLAYER_LEVEL_UP = true, SKILL_LINES_CHANGED = true, LEARNED_SPELL_IN_TAB = true, NEW_RECIPE_LEARNED = true }
+local ev = CreateFrame("Frame")
+for e in pairs(NPC) do pcall(ev.RegisterEvent, ev, e) end
+for e in pairs(CLEAR) do pcall(ev.RegisterEvent, ev, e) end
+for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "MODIFIER_STATE_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
+ev:SetScript("OnEvent", function(_, event, a1, a2)
+  if event == "PLAYER_LOGIN" then hookAll() return end
+  local n = NPC[event]
+  if n then npc[n[1]] = n[2]; ns.ScheduleBagIcons() return end
+  if CLEAR[event] then wipe(redCache); ns.ScheduleBagIcons() return end
+  if event == "MODIFIER_STATE_CHANGED" then
+    if a1 ~= "LALT" and a1 ~= "RALT" then return end
+    local was = same
+    same = nil
+    if a2 == 1 and on("bagAltSame") then
+      buttons(function(b, bag, slot)
+        if not same and b.IsMouseOver and b:IsMouseOver() then local i = itemInfo(bag, slot); same = i and i.itemID or nil end
+      end)
+    end
+    if same ~= was then ns.UpdateBagIcons() end
+    return
+  end
+  ns.ScheduleBagIcons() -- BAG_UPDATE_DELAYED
+end)
+ns.ConfortWhen({ "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame" }, function() ns.ScheduleBagIcons() end)
+
+-- Tes réglages de Baganator, repris une seule fois (12/12/2026), comme ceux de OneForAll : seulement ses réglages
+-- enregistrés, lus tant qu'il est encore chargé ; ce que tu as déjà réglé ici n'est pas touché.
+local FROM_BAGANATOR = { bagSort = "auto_sort_on_open", bagUnusable = "icon_mark_unusable", bagFade = "icon_context_fading",
+  bagAltSame = "icon_flash_similar_alt", bagGreyJunk = "icon_grey_junk" }
+local function hasCorner(p, what)
+  for k, v in pairs(p) do
+    if type(k) == "string" and k:find("^icon_.+_corner_array$") and type(v) == "table" then
+      for _, x in ipairs(v) do if x == what then return true end end
+    end
+  end
+  return false
+end
+function ns.ImportBaganator()
+  local cfg = type(BAGANATOR_CONFIG) == "table" and BAGANATOR_CONFIG or nil
+  local p = cfg and type(cfg.Profiles) == "table" and cfg.Profiles.DEFAULT or nil
+  if type(p) ~= "table" or not ns.db then return 0 end
+  local db = ns.db
+  db.confortSeen = db.confortSeen or {}
+  local mine, n = db.confort or {}, 0
+  local function take(key, v)
+    if db.confortSeen["bag:" .. key] then return end
+    db.confortSeen["bag:" .. key] = true
+    local r = ns.ConfortRow(key)
+    if type(v) == "boolean" and r and mine[key] == nil and v ~= (r.def and true or false) then
+      ns:SetConfort(key, v); n = n + 1
+    end
+  end
+  for key, bkey in pairs(FROM_BAGANATOR) do take(key, p[bkey]) end
+  take("bagIlvl", hasCorner(p, "item_level"))
+  if n > 0 then ns.Notice("Réglages des sacs repris de Baganator.") end
+  return n
+end
+ns.ConfortAtStart(function() ns.ImportBaganator() end)

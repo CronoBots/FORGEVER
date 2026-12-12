@@ -1761,7 +1761,7 @@ local function charsList()
       if i > 150 then break end
       local parts = {}
       for _, c in ipairs(ns:ItemCounts(x.id)) do
-        parts[#parts + 1] = ns.ShortName(c.who) .. " " .. (c.bags + c.bank + c.worn)
+        parts[#parts + 1] = ns.ShortName(c.who) .. " " .. (c.bags + c.bank + c.worn + (c.ah or 0))
       end
       local gb = ns.GuildBankCount and ns:GuildBankCount(x.id) or 0
       if gb > 0 then parts[#parts + 1] = "guilde " .. gb end
