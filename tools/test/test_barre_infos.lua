@@ -186,7 +186,7 @@ items.cooldowns.setup()
 local cw = FORGEVERInfoBarCooldowns
 check("fenêtre des recharges suivies", cw and cw:IsShown() and cw.rows[2] and cw.rows[2]:IsShown())
 for _, r in ipairs(cw.rows) do if r:IsShown() and r.x.key == "arcanite" then r._scripts.OnClick(r) end end
-check("transmutation décochée : plus comptée", ns.db.toolBar.cdOff.arcanite == true and items.cooldowns.text() ~= nil and not plain(items.cooldowns.text()):find("prête"))
+check("transmutation décochée : plus comptée", ns.db.cdOff and ns.db.cdOff.arcanite == true and not ns.CooldownAnnounced("arcanite") and items.cooldowns.text() ~= nil and not plain(items.cooldowns.text()):find("prête"))
 
 -- Expérience par heure : remise à zéro
 XP = 250; NOW = NOW + 10; FireEvent("PLAYER_XP_UPDATE")
