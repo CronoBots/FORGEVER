@@ -2728,6 +2728,8 @@ local function build()
   f.instTab, f.instBoss, f.instReveal = "boss", false, false -- (instReveal : quête demandée par la recherche, à montrer)
   f.profSel, f.talTab, f.fontPending, f.fontsReady = false, nil, false, false
   f.profTab, f.costOpen, f.profSrc = false, false, false -- métiers : onglet, coûts dépliés, source des recettes
+  f.profView, f.profSlot, f.costSel, f.costSkill, f.costUnknown = false, false, false, false, false -- maîtres/campement, faveur, coûts
+  f.ahFor = false -- HV : améliorations pour un autre de tes personnages
   f.settingsView, f.kept = false, false -- page Réglages (HubConfort.lua) ; cadre à zone de texte de la page affichée
   f.find = false -- mot cherché dans toute l'addon (Recherche.lua), quand la page affichée ne filtre rien elle-même
   f.tmogQuery, f.tmogQuality = false, false -- page Transmogrification : recherche, qualité

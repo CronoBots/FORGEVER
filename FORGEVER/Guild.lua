@@ -308,7 +308,7 @@ function ns.CharRole(m)
 end
 
 local SECONDARY = { ["Cuisine"] = "Cuisine", Cooking = "Cuisine", ["Secourisme"] = "Secourisme", ["First Aid"] = "Secourisme",
-  ["Pêche"] = "Pêche", Fishing = "Pêche" }
+  ["Pêche"] = "Pêche", Fishing = "Pêche", ["Crochetage"] = "Crochetage", Lockpicking = "Crochetage" }
 local PRIMARY = { ["Alchimie"] = "Alchimie", Alchemy = "Alchimie", ["Forge"] = "Forge", Blacksmithing = "Forge",
   ["Enchantement"] = "Enchantement", Enchanting = "Enchantement", ["Ingénierie"] = "Ingénierie", Engineering = "Ingénierie",
   ["Herboristerie"] = "Herboristerie", Herbalism = "Herboristerie", ["Travail du cuir"] = "Travail du cuir",
@@ -684,6 +684,11 @@ local function scanProfessions()
       if s.header then
         if not s.expanded then complete = false end
       else add(s.name, s.rank, s.max) end
+    end
+  -- Crochetage des voleurs : une compétence, pas un métier pour le jeu ; lu dans la fenêtre Compétences
+  elseif select(2, UnitClass("player")) == "ROGUE" then
+    for _, s in ipairs(ns.SkillLines()) do
+      if not s.header and profName(s.name) == "Crochetage" then add(s.name, s.rank, s.max) end
     end
   end
   return out, complete and #out > 0
@@ -1135,7 +1140,8 @@ end
 ---------------------------------------------------------------------------
 -- Le jeu ne donne les recettes que fenêtre ouverte : si un métier à recettes n'a encore rien partagé,
 -- un message dit simplement de l'ouvrir une fois (au plus une fois par jour)
-local NO_RECIPES = { ["Herboristerie"] = true, ["Dépeçage"] = true, ["Minage"] = false, ["Pêche"] = true, ["Secourisme"] = true, ["Cuisine"] = true }
+local NO_RECIPES = { ["Herboristerie"] = true, ["Dépeçage"] = true, ["Minage"] = false, ["Pêche"] = true, ["Secourisme"] = true, ["Cuisine"] = true,
+  ["Crochetage"] = true }
 function ns:RecipeReminder()
   if self.opts and self.opts.autoRecipes == false then return end
   local rec = self:MyChars()[me()]

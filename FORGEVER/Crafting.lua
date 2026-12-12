@@ -167,7 +167,14 @@ local function whoText(by)
   return table.concat(t, ", ")
 end
 
--- Meilleure façon d'obtenir une unité : { unit, src = "vendor"|"ah"|"craft", vendor, ah, craft = { unit, recipe, missing } }
+-- Vendus en quantité limitée (ComposantsData.lua) : le marchand n'en a que quelques-uns, son prix ne vaut pas pour une grosse
+-- quantité quand l'hôtel des ventes en a
+local LIMITED
+function ns.VendorLimited(id)
+  if not LIMITED then LIMITED = {}; for x in tostring(ns.VENDOR_LIMITED or ""):gmatch("%d+") do LIMITED[tonumber(x)] = true end end
+  return LIMITED[id] or false
+end
+-- Meilleure façon d'obtenir une unité : { unit, src = "vendor"|"ah"|"craft", vendor, ah, craft = { unit, recipe, missing }, limited }
 function ns:ItemCost(id, depth, seen)
   depth, seen = depth or 0, seen or {}
   local res = { id = id }
@@ -187,7 +194,8 @@ function ns:ItemCost(id, depth, seen)
   end
   -- Le moins cher (à égalité : marchand, puis hôtel des ventes). Sans liste intermédiaire : appelé pour chaque
   -- composant de chaque recette, et à chaque infobulle
-  if res.vendor then res.src, res.unit = "vendor", res.vendor end
+  res.limited = res.vendor and ns.VendorLimited(id) or nil
+  if res.vendor and not (res.limited and res.ah) then res.src, res.unit = "vendor", res.vendor end
   if res.ah and (not res.unit or res.ah < res.unit) then res.src, res.unit = "ah", res.ah end
   if res.craft and (not res.unit or res.craft.unit < res.unit) then res.src, res.unit = "craft", res.craft.unit end
   return res
@@ -198,8 +206,9 @@ end
 -- margin : ce qui te reste par objet, une fois retirés la commission, le dépôt et les composants (dépôt demandé le
 -- 11/12/2026 : compté comme une dépense, par prudence ; le jeu le rend si l'objet se vend). via = « vendor » : le
 -- marchand paie davantage que l'HV. unsure : une seule offre, jamais vue avant.
-function ns:RecipeCost(key)
-  local r = db()[key]
+-- rec : une fiche à la place de celle lue (recette pas encore apprise : { n, p, m, r })
+function ns:RecipeCost(key, rec)
+  local r = rec or db()[key]
   if not r then return nil end
   local out = { key = key, recipe = r, lines = {}, total = 0, missing = 0 }
   for id, cnt in pairs(r.r or {}) do

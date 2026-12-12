@@ -104,6 +104,55 @@ function ns:RecipeWhere(r)
   return out
 end
 
+-- Emplacement de l'objet fabriqué : nil ou "" = tous ; "jewel", "weapon", "other" ; sinon INVTYPE_…
+local WEAPON = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_2HWEAPON = true,
+  INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true, INVTYPE_RELIC = true }
+local JEWEL = { INVTYPE_NECK = true, INVTYPE_FINGER = true, INVTYPE_TRINKET = true }
+function ns.RecipeSlotIs(r, slot)
+  if not slot or slot == "" then return true end
+  local d = r.creates and ns.DBItem and ns.DBItem(r.creates)
+  local loc = d and d.loc
+  if not loc and r.creates and C_Item and C_Item.GetItemInfoInstant then
+    local ok, _, _, _, l = pcall(C_Item.GetItemInfoInstant, r.creates)
+    if ok and ns.isStr(l) and l ~= "" then loc = l end
+  end
+  if loc == "INVTYPE_ROBE" then loc = "INVTYPE_CHEST" end
+  if slot == "weapon" then return WEAPON[loc] or false end
+  if slot == "jewel" then return JEWEL[loc] or false end
+  if slot == "other" then return not loc or not (WEAPON[loc] or JEWEL[loc] or loc:find("^INVTYPE_")) end
+  return loc == slot
+end
+-- Marchands qui vendent ces recettes, de ton camp : { id, name, place, map, x, y, count }, ceux de ta carte d'abord
+function ns.RecipeVendorsOf(rows)
+  local fac, by, out = myFaction(), {}, {}
+  for _, r in ipairs(rows or {}) do
+    for _, v in ipairs(r.vendors or {}) do
+      if v.npc and (not v.fac or not fac or v.fac == fac) then
+        local e = by[v.npc]
+        if not e then
+          local n = ns.RecipeNpc and ns.RecipeNpc(v.npc)
+          if n and n.side and fac and n.side ~= fac then e = false
+          else
+            e = { id = v.npc, name = n and n.name or ("PNJ " .. v.npc), place = n and n.place or nil,
+              map = n and n.map, x = n and n.x, y = n and n.y, count = 0 }
+            out[#out + 1] = e
+          end
+          by[v.npc] = e
+        end
+        if e then e.count = e.count + 1 end
+      end
+    end
+  end
+  local here = C_Map and C_Map.GetBestMapForUnit and select(2, pcall(C_Map.GetBestMapForUnit, "player"))
+  table.sort(out, function(a, b)
+    local ha, hb = a.map == here, b.map == here
+    if ha ~= hb then return ha end
+    if a.count ~= b.count then return a.count > b.count end
+    return a.name < b.name
+  end)
+  return out
+end
+
 function ns:RecipeName(r)
   local name = r.spell and ((C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(r.spell)) or (GetSpellInfo and GetSpellInfo(r.spell)))
   if (not ns.isStr(name) or name == "") and r.creates then

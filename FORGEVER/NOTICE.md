@@ -22,6 +22,13 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Clés des donjons (Instances.lua)** : objets, quêtes et camps d'après l'addon
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later, lui-même
   d'après [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever) ; textes écrits pour FORGEVER.
+- **Où trouver les composants (ComposantsData.lua)** : marchands, créatures, dépeçage, pêche, contenants et composants
+  vendus en quantité limitée d'après l'addon [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi),
+  licence GPL-3.0-or-later, lui-même d'après [QuestieDB](https://github.com/Questie/QuestieDB) et Wowhead Forever ; noms
+  français et zones des PNJ tirés de QuestieDB. Généré par tools/gen_reagent_sources.lua.
+- **Objets de campement (CampementData.lua)** : effet de chaque objet et sa traduction française d'après l'addon
+  [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later. Généré par
+  tools/gen_camping.lua.
 - **Calculateur de faveurs (Caisses.lua)** : bonus d'héritage « Performance Bonus » (+15 %), étiquette d'expédition
   (+50 faveurs sur la première caisse, quêtes 98247 et 98248) et plafond de 6000 faveurs d'après l'addon
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later ; calcul écrit

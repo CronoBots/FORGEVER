@@ -398,8 +398,20 @@ local AH_SLOTS = { { "", "Tous" }, { "INVTYPE_HEAD", "Tête" }, { "INVTYPE_NECK"
   { "INVTYPE_TRINKET", "Bijoux" }, { "weapon", ns.FrEn("Armes", "Weapons") }, { "ranged", "Distance" } }
 local AH_TYPES = { { "", "Tous" }, { "a1", "Tissu" }, { "a2", "Cuir" }, { "a3", "Mailles" }, { "a4", "Plaques" },
   { "w", ns.FrEn("Armes", "Weapons") }, { "j", "Bijoux, anneaux, cous, dos" } }
+-- Tes autres personnages qui ont une fiche (équipement lu à leur dernière connexion)
+local function altsWithGear()
+  local me, out = ns.GuildMe and ns.GuildMe(), {}
+  for name, rec in pairs(ns:MyChars()) do
+    if name ~= me and type(rec) == "table" and ns.isStr(rec.gear) and rec.gear ~= "" and rec.class then out[#out + 1] = name end
+  end
+  table.sort(out)
+  return out
+end
 PAGE_FUNCS.ah = function()
-  local ups, t = ns:AHUpgrades()
+  local alts = altsWithGear()
+  if hub.ahFor and not ns:MyChars()[hub.ahFor] then hub.ahFor = false end
+  local ups, t
+  if hub.ahFor then ups, t = ns:AHUpgradesFor(hub.ahFor) else ups, t = ns:AHUpgrades() end
   local budget = (ns.db.ahBudget or 0) * 10000
   local byValue = ns.db.ahSort == "value"
   hub.pageTitle:SetText("Hôtel des ventes")
@@ -443,6 +455,14 @@ PAGE_FUNCS.ah = function()
         resetScroll(); ns:ShowHub("ah")
       end)
     end)
+  end
+  -- Pour qui : toi, ou un de tes autres personnages
+  if not hub.ahVendor and #alts > 0 then
+    n = n + 1
+    local who = { { false, ns.FrEn("Moi", "Me"), ns.FrEn("moi", "me") } }
+    for _, a in ipairs(alts) do who[#who + 1] = { a, ns.ShortName(a) } end
+    ns._ToolChoice(n, "Pour", who, hub.ahFor or false, function(v) hub.ahFor = v; resetScroll(); ns:ShowHub("ah") end).tip =
+      "Les améliorations en vente pour un de tes autres personnages, d'après l'équipement lu à sa dernière connexion"
   end
   local scan = ns:IsScanning() or (ns.IsReagentScanning and ns:IsReagentScanning())
   toolButton(n + 1, scan and "Lecture…" or "Lire les prix", 110, function() ns:ScanAH() end):SetUsable(ns:IsAHOpen() and not scan)
@@ -761,9 +781,54 @@ local function PAGE_CRAFT_COSTS(cur)
   local scanning = ns.IsReagentScanning and ns:IsReagentScanning()
   local b = toolButton(1, scanning and "Lecture…" or "Prix des composants (HV)", 150, function() ns:ScanReagentPrices() end)
   if b.SetUsable then b:SetUsable(open and not scanning) end
-  local recipes = {}
+  local again = function() ns:ShowHub("profs") end
+  -- Filtres : compétence de la recette, recettes pas encore apprises
+  ns._ToolChoice(2, "Compétence", { { false, "Toutes", "toutes" }, { "up", "Qui te font progresser" }, { "now", "À ta compétence" } }, hub.costSkill or false,
+    function(v) hub.costSkill = v; resetScroll(); again() end)
+  toolButton(3, "Pas encore apprises", 140, function() hub.costUnknown = not hub.costUnknown; resetScroll(); again() end, hub.costUnknown == true).tip =
+    "Ajoute les recettes de ce métier que personne parmi tes personnages ne connaît encore"
+  local function skillOk(e)
+    if not hub.costSkill or not e then return true end
+    if hub.costSkill == "now" then return (e.skill or 0) <= cur.rank end
+    return (e.skill or 0) <= cur.rank and (e.gr or 0) > cur.rank
+  end
+  local recipes, seen = {}, {}
   for key, r in pairs(ns:CraftDB()) do
-    if r.p and ns.CraftKnown(r) and fold(r.p) == fold(cur.name) then recipes[#recipes + 1] = { key = key, r = r, cost = ns:RecipeCost(key) } end
+    if r.p and ns.CraftKnown(r) and fold(r.p) == fold(cur.name) then
+      local e = type(key) == "number" and ns:RecipeBySpell(ns.RecipeSpellOfItem(key) or 0) or ns:RecipeBySpell(tonumber(tostring(key):match("^s(%d+)$")) or 0)
+      seen[key] = true
+      if skillOk(e) then recipes[#recipes + 1] = { key = key, r = r, e = e, cost = ns:RecipeCost(key) } end
+    end
+  end
+  -- Pas encore apprises : leurs composants viennent des fichiers du jeu
+  if hub.costUnknown then
+    for _, e in ipairs(ns:RecipeBook(cur.skillLine)) do
+      local key = e.item or ("s" .. e.spell)
+      if not seen[key] and #e.reag > 0 and skillOk(e) then
+        seen[key] = true
+        local parts = {}
+        for i = 1, #e.reag, 2 do parts[e.reag[i]] = (parts[e.reag[i]] or 0) + e.reag[i + 1] end
+        local rec = { n = ns:RecipeTitle(e), p = cur.name, m = e.made, r = parts, unknown = true }
+        recipes[#recipes + 1] = { key = key, r = rec, e = e, cost = ns:RecipeCost(key, rec), unknown = true }
+      end
+    end
+  end
+  -- Sélection (clic droit) : ce qu'elle coûte et ce qu'elle rapporte, pour une fabrication de chaque
+  hub.costSel = hub.costSel or {}
+  local sel, selN, invest, gain, selUnknown = hub.costSel, 0, 0, 0, 0
+  for _, x in ipairs(recipes) do
+    if sel[x.key] then
+      selN = selN + 1
+      if x.cost.missing == 0 then invest = invest + x.cost.total else selUnknown = selUnknown + 1 end
+      if x.cost.margin then gain = gain + x.cost.margin * math.max(1, x.r.m or 1) end
+    end
+  end
+  if selN > 0 then
+    toolButton(4, ns.FrEn("Vider la sélection", "Clear selection"), 130, function() hub.costSel = {}; again() end)
+    toolButton(5, "Ajouter à mes courses", 160, function()
+      for _, x in ipairs(recipes) do if sel[x.key] and x.e then ns:CraftListAdd(x.e.spell, 1) end end
+      ns:OpenCraftList()
+    end).tip = "Une fabrication de chaque recette choisie va dans ta liste de courses"
   end
   table.sort(recipes, function(a, b2)
     local ma, mb = a.cost.margin, b2.cost.margin
@@ -778,6 +843,14 @@ local function PAGE_CRAFT_COSTS(cur)
   local list = {}
   local priced, unknown = 0, 0
   for _, x in ipairs(recipes) do if x.cost.missing == 0 then priced = priced + 1 else unknown = unknown + 1 end end
+  if selN > 0 then
+    list[#list + 1] = { key = "costsel", title = ns.FrEn("Sélection : " .. selN .. " recette" .. (selN > 1 and "s" or ""), "Selection: " .. selN .. " recipe" .. (selN > 1 and "s" or "")),
+      quality = 1, icon = "Interface\\Icons\\INV_Misc_Coin_02", noWish = true, titleColor = { 1, 0.82, 0 },
+      sub = ns.FrEn("Une fabrication de chaque : il faut ", "One craft of each: costs ") .. M(math.floor(invest + 0.5))
+        .. (selUnknown > 0 and ns.FrEn(" (sans " .. selUnknown .. " sans prix)", " (" .. selUnknown .. " without price)") or ""),
+      right = (gain >= 0 and "+" or "-") .. M(math.floor(math.abs(gain) + 0.5)), rightColor = gain >= 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 },
+      right2 = gain >= 0 and ns.FrEn("bénéfice", "profit") or ns.FrEn("perte", "loss") }
+  end
   if #recipes > 0 then
     list[#list + 1] = { title = "Comment lire ces chiffres", quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_01", noWish = true,
       sub = string.format("%d recettes au prix complet, %d avec un composant sans prix. Clic sur une recette : détail de chaque composant.", priced, unknown),
@@ -810,9 +883,12 @@ local function PAGE_CRAFT_COSTS(cur)
       sub = "Coût de revient " .. M(math.floor(c.unit + 0.5)) .. ((r.m or 1) > 1 and string.format(" l'unité (%g par fabrication)", r.m) or "")
         .. (c.sale and ((c.via and " · marchand " or " · HV ") .. M(math.floor(c.sale + 0.5)) .. ((c.deposit or 0) > 0 and (" · dépôt " .. M(math.floor(c.deposit + 0.5))) or "")) or " · pas vu à l'HV")
     end
-    local e = { key = "craft:" .. tostring(x.key), title = (r.n or ns.CraftItemName(x.key)), quality = itemQuality(x.key), noWish = true,
-      icon = craftIcon(x.key), sub = sub,
-      onClick = function() hub.costOpen[x.key] = not hub.costOpen[x.key]; ns:ShowHub("profs") end }
+    if x.unknown then sub = "|cff9d9d9d" .. ns.Tr("pas encore apprise") .. "|r · " .. sub end
+    local picked = sel[x.key]
+    local e = { key = "craft:" .. tostring(x.key), title = (picked and "|TInterface\\RaidFrame\\ReadyCheck-Ready:0|t " or "") .. (r.n or ns.CraftItemName(x.key)), quality = itemQuality(x.key), noWish = true,
+      icon = craftIcon(x.key), sub = sub, tipLines = { "Clic : détail des composants", picked and "Clic droit : retirer de la sélection" or "Clic droit : ajouter à la sélection" },
+      onClick = function() hub.costOpen[x.key] = not hub.costOpen[x.key]; ns:ShowHub("profs") end,
+      onRightClick = function() sel[x.key] = not sel[x.key] or nil; ns:ShowHub("profs") end }
     if type(x.key) == "number" then e.id = x.key end
     if c.margin then
       e.right = (c.margin >= 0 and "+" or "-") .. M(math.floor(math.abs(c.margin) + 0.5))
@@ -841,6 +917,71 @@ local function PAGE_CRAFT_COSTS(cur)
   showRows(list, "Aucune recette lue pour ce métier : ouvre sa fenêtre une fois (ou attends la lecture automatique à la connexion).")
 end
 
+-- Recettes de faveur : emplacement de l'objet fabriqué
+local FAVOR_SLOTS = { { "", "Tous" }, { "INVTYPE_HEAD", "Tête" }, { "INVTYPE_SHOULDER", "Épaules" }, { "INVTYPE_CLOAK", "Dos" },
+  { "INVTYPE_CHEST", "Torse" }, { "INVTYPE_WRIST", "Poignets" }, { "INVTYPE_HAND", "Mains" }, { "INVTYPE_WAIST", "Taille" },
+  { "INVTYPE_LEGS", "Jambes" }, { "INVTYPE_FEET", "Pieds" }, { "jewel", "Bijoux, anneaux, cous" }, { "weapon", ns.FrEn("Armes", "Weapons") },
+  { "other", ns.FrEn("Autres objets", "Other items") } }
+
+-- Maîtres et rangs d'un métier : chaque rang (niveau, prix, qui l'enseigne), puis tous les maîtres de ton camp, ceux de
+-- ta carte d'abord ; clic : repère sur la carte
+local RANK_NAMES = { Apprentice = "Apprenti", Journeyman = "Compagnon", Expert = "Expert", Artisan = "Artisan" }
+local function PROF_TRAINERS(cur)
+  local line, list = cur.skillLine, {}
+  local ranks = ns._PlanRanks(line, 0, 1000)
+  hub.pageSub:SetText(string.format("%s %d/%d · %s", cur.name, cur.rank, cur.max, ns.FrEn("les rangs du métier et où les apprendre.", "the profession's ranks and where to learn them.")))
+  list[#list + 1] = { header = ns.FrEn("Rangs du métier", "Profession ranks"), count = #ranks }
+  for _, r in ipairs(ranks) do
+    local done = cur.max >= r.cap
+    local who = not done and ns:RankTeacher(line, r.cap) or nil
+    local tooLow = not done and (r.level or 0) > (UnitLevel("player") or 0)
+    list[#list + 1] = { key = "rank:" .. r.cap, title = ns.Tr(RANK_NAMES[r.rank] or r.rank) .. "  |cff9d9d9d" .. ns.FrEn("jusqu'à " .. r.cap, "up to " .. r.cap) .. "|r",
+      quality = done and 0 or 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Book_11", titleColor = done and { 0.6, 0.6, 0.6 } or nil,
+      sub = done and ns.FrEn("appris", "learned") or (ns.FrEn("compétence " .. r.from, "skill " .. r.from) .. ((r.level or 0) > 0 and (" · " .. (tooLow and "|cffff6060" or "") .. ns.FrEn("niveau " .. r.level, "level " .. r.level) .. (tooLow and "|r" or "")) or "")
+        .. (r.quest and (" · " .. ns.FrEn("par une quête", "from a quest")) or "") .. (who and (" · " .. who.name .. " · " .. ns:TrainerPlace(who)) or "")),
+      right = not done and (r.cost or 0) > 0 and ns.MoneyText(r.cost) or nil, right2 = who and who.x and "clic : placer un repère" or nil,
+      onClick = who and who.x and function() ns.GoTo(who.map, who.x, who.y, who.name) end or nil }
+  end
+  local here = C_Map and C_Map.GetBestMapForUnit and select(2, pcall(C_Map.GetBestMapForUnit, "player"))
+  local all = {}
+  for _, t in ipairs(ns:ProfTrainers(ns.RecipeLineName(line))) do all[#all + 1] = t end
+  table.sort(all, function(a, b)
+    local ha, hb = a.map == here, b.map == here
+    if ha ~= hb then return ha end
+    if a.cap ~= b.cap then return a.cap > b.cap end
+    return (a.name or "") < (b.name or "")
+  end)
+  list[#list + 1] = { header = ns.FrEn("Maîtres de ton camp", "Trainers of your faction"), count = #all }
+  for _, t in ipairs(all) do
+    list[#list + 1] = { key = "trainer:" .. t.id, title = t.name .. "  |cff9d9d9d" .. (t.sub or "") .. "|r", quality = 1, noWish = true,
+      icon = "Interface\\Icons\\INV_Misc_Map_01", sub = ns:TrainerPlace(t) .. " · " .. ns.FrEn("jusqu'à " .. t.cap, "up to " .. t.cap)
+        .. (t.spec and (" · |cffffd100" .. t.spec .. "|r") or ""),
+      right2 = t.x and "clic : placer un repère" or nil, onClick = t.x and function() ns:TrainerWaypoint(t) end or nil }
+  end
+  showRows(list, "Aucun maître connu pour ce métier.")
+end
+
+-- Objets de campement : ceux de tes métiers d'abord ; posés près d'un feu de camp, ils donnent leur bonus à ceux qui s'y
+-- reposent. Clic : la recette
+local function PROF_CAMPING(cur)
+  local list, n = {}, 0
+  for _, g in ipairs(ns:CampingObjects()) do
+    list[#list + 1] = { header = (g.prof or "?") .. (g.mine and ("  |cff9d9d9d" .. g.rank .. "|r") or ""), count = #g.rows }
+    for _, o in ipairs(g.rows) do
+      n = n + 1
+      local can = g.rank and g.rank >= o.skill
+      list[#list + 1] = { key = "camp:" .. o.item, id = o.item, title = ns.CraftItemName(o.item), quality = 1, icon = itemIcon(o.item), noWish = true,
+        sub = ns.FrEn("compétence " .. o.skill, "skill " .. o.skill) .. " · " .. o.effect,
+        right = o.known and ns.FrEn("connue", "known") or g.mine and not can and ns.FrEn("plus tard", "later") or nil,
+        rightColor = o.known and { 0.25, 1, 0.25 } or nil, tipLines = { o.effect, " ", "Clic : voir la recette" },
+        onClick = o.e and function() ns:_ShowRecipe(o.spell) end or nil }
+    end
+  end
+  hub.pageSub:SetText(ns.FrEn("Posés près d'un feu de camp, ces objets donnent leur bonus à ceux qui s'y reposent. Ils partagent une heure de recharge.",
+    "Placed near a campfire, these objects give their bonus to those resting there. They share a one-hour cooldown."))
+  showRows(list, "Aucun objet de campement connu.")
+end
+
 PAGE_FUNCS.profs = function()
   local profs = ns:MyProfessions()
   clearToolbar()
@@ -865,9 +1006,22 @@ PAGE_FUNCS.profs = function()
   local SRC_CHOICES = { { false, "Toutes les sources", "toutes" }, { "v", "Vendeur" }, { "d", "Butin" }, { "r", "Réputation" }, { "q", "Quête" }, { "w", "Monde" },
     { "c", "Contenant" }, { "f", "Pêche" }, { "favor", "Faveur des marchands" }, { "norep", "Sans réputation ni faveur" } }
   if tab == "cost" then return PAGE_CRAFT_COSTS(cur) end
-  ns._ToolChoice(1, "Source", SRC_CHOICES, hub.profSrc or false, function(v) hub.profSrc = v; resetScroll(); ns:ShowHub("profs") end)
+  local trainersView = hub.profView == "trainers"
+  if not trainersView then ns._ToolChoice(1, "Source", SRC_CHOICES, hub.profSrc or false, function(v) hub.profSrc = v; hub.profSlot = nil; resetScroll(); ns:ShowHub("profs") end) end
   local plan = ns:ProfessionPlan(cur, 25)
-  toolButton(2, "Autre camp (" .. #plan.otherSide .. ")", 110, function() hub.profOther = hub.profOther ~= true; resetScroll(); ns:ShowHub("profs") end, hub.profOther == true)
+  if not trainersView then toolButton(2, "Autre camp (" .. #plan.otherSide .. ")", 110, function() hub.profOther = hub.profOther ~= true; resetScroll(); ns:ShowHub("profs") end, hub.profOther == true) end
+  local campView = hub.profView == "camp"
+  local alone = trainersView or campView
+  toolButton(alone and 1 or 3, "Maîtres et rangs", 120, function() hub.profView = not trainersView and "trainers" or nil; resetScroll(); ns:ShowHub("profs") end, trainersView).tip =
+    "Les rangs du métier et tous les maîtres de ton camp"
+  toolButton(alone and 2 or 4, "Campement", 100, function() hub.profView = not campView and "camp" or nil; resetScroll(); ns:ShowHub("profs") end, campView).tip =
+    "Les objets de campement de chaque métier et leur effet"
+  if trainersView then return PROF_TRAINERS(cur) end
+  if campView then return PROF_CAMPING(cur) end
+  -- Recettes de faveur : par emplacement de l'objet fabriqué
+  if hub.profSrc == "favor" then
+    ns._ToolChoice(5, "Emplacement", FAVOR_SLOTS, hub.profSlot or "", function(v) hub.profSlot = v ~= "" and v or nil; resetScroll(); ns:ShowHub("profs") end)
+  end
   local spec = plan.spec
   hub.pageSub:SetText(string.format("%s %d/%d%s · %d recettes connues sur %d. %s", cur.name, cur.rank, cur.max, spec and (" · |cffffd100" .. spec .. "|r") or "", plan.known, plan.total,
     #plan.now > 0 and string.format("À apprendre maintenant : %d pour %s.", #plan.now, ns.MoneyText(plan.costNow)) or "Rien de nouveau chez le maître pour l'instant."))
@@ -948,12 +1102,26 @@ PAGE_FUNCS.profs = function()
   local s = hub.profSrc
   local function srcOk(r)
     if not s then return true end
-    if s == "favor" then return r.favor ~= nil end
+    if s == "favor" then return r.favor ~= nil and ns.RecipeSlotIs(r, hub.profSlot) end
     if s == "norep" then return #(r.rep or {}) == 0 and not r.favor end
     return (r.src or ""):find(s, 1, true) ~= nil
   end
   local function only(l) if not s then return l end local o = {}; for _, r in ipairs(l) do if srcOk(r) then o[#o + 1] = r end end return o end
   local srcName = s and (ns.PROF_SOURCE_FR[s] or (s == "favor" and "faveur des marchands") or (s == "norep" and "sans réputation ni faveur")) or nil
+  -- Recettes de faveur : les marchands qui les vendent (ton camp), le plus près d'abord ; clic : repère sur la carte
+  if s == "favor" then
+    local rows = only(plan.elsewhere)
+    for _, r in ipairs(only(plan.now)) do rows[#rows + 1] = r end
+    local vend = ns.RecipeVendorsOf(rows)
+    if #vend > 0 then
+      list[#list + 1] = { header = ns.FrEn("Marchands des recettes de faveur", "Merchant's Favor recipe vendors"), count = #vend }
+      for _, n in ipairs(vend) do
+        list[#list + 1] = { key = "favv:" .. n.id, title = n.name, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Coin_02", titleColor = { 1, 0.82, 0 },
+          sub = (n.place or "") .. (n.x and string.format(" (%.1f, %.1f)", n.x, n.y) or "") .. " · " .. ns.FrEn(n.count .. " recettes", n.count .. " recipes"),
+          right2 = n.x and "clic : placer un repère" or nil, onClick = n.x and function() ns.GoTo(n.map, n.x, n.y, n.name) end or nil }
+      end
+    end
+  end
   section(s and ("À trouver ailleurs · " .. srcName) or "À trouver ailleurs (vendeurs, quêtes, butin, réputation)", only(plan.elsewhere), "")
   if hub.profOther == true then section("Côté de l'autre camp (hôtel des ventes ou un ami)", only(plan.otherSide), "|cff9d9d9dAutre camp|r · ") end
   section("Pas accessible pour toi (spécialisation ou réputation)", plan.locked, "|cff9d9d9dBloqué|r · ")
@@ -1465,6 +1633,9 @@ local function itemEntries(list, items, limit, prefix)
     if not x.wear then sub = sub .. " · |cff999999autre classe|r"
     elseif not ns:IsOpen(d) then sub = sub .. " · |cffff8000" .. ns.OpenDateText(d) .. "|r" end
     local e = { id = d.id, sub = sub }
+    -- Patron, plans, formule… : clic, la recette qu'il apprend
+    local sp = ns.RecipeSpellOfScroll(d.id)
+    if sp and ns:RecipeBySpell(sp) then e.onClick, e.tipLines = function() ns:_ShowRecipe(sp) end, { "Clic : voir la recette" } end
     if x.wear and x.gain > 0.05 then
       e.right, e.rightColor, e.right2, e.pct = string.format("+%.1f", x.gain), { 0.12, 1, 0.2 }, string.format("+%.0f %%", x.pct), x.pct
     end
@@ -1860,6 +2031,7 @@ local function lootCell(v, i)
     if not self.data then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.data.id)
+    if self.data.recipe then ns.TrAdd(GameTooltip, "Clic : voir la recette", 1, 0.82, 0) end
     ns.TrAdd(GameTooltip, "Ctrl + clic : essayer · Maj + clic : lien · clic droit : liste de souhaits", 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
   end)
@@ -1872,6 +2044,9 @@ end
 -- Remplit une case du butin : image, nom, emplacement et type, niveau d'objet, ce que tu y gagnes
 local function fillLoot(c, x)
   c.data = { id = x.d.id }
+  -- Patron, plans, formule… : clic, la recette qu'il apprend
+  local sp = ns.RecipeSpellOfScroll(x.d.id)
+  if sp and ns:RecipeBySpell(sp) then c.data.onClick, c.data.recipe = function() ns:_ShowRecipe(sp) end, true end
   local name, q = itemName(x.d.id)
   local qc = QCOLOR[q or x.d.q or 1] or QCOLOR[1]
   c.icon:SetTexture(itemIcon(x.d.id))

@@ -83,9 +83,38 @@ local btn; for _, b in ipairs(hub.toolButtons) do if b:IsShown() and b.text._tex
 ns:CraftListClear(); btn:GetScript("OnClick")(btn)
 local l = 0; for _ in pairs(ns:CraftList()) do l = l + 1 end
 check("tout part dans la liste de courses", l >= 4, l)
+-- Liste déjà remplie : vider d'abord, au choix
+local realMenu, menu = ns._OpenChoiceMenu, nil
+ns._OpenChoiceMenu = function(_, e, pick) menu = { e = e, pick = pick } end
+ns:CraftListAdd(2963, 3)
+btn:GetScript("OnClick")(btn)
+check("liste remplie : garder ou vider d'abord", menu and #menu.e == 2 and menu.e[2][1] == "clear")
+menu.pick("clear")
+check("vider d'abord : seulement le plan", ns:CraftListGet(2963) == 0 and #ns:CraftList() == l, #ns:CraftList())
+ns._OpenChoiceMenu = realMenu
 rank, max = 300, 300; ns:ShowHub("plan")
 check("au maximum : bravo, pas d'erreur", hub.pageTitle._text == "Monter son métier")
 line, rank, max = 182, 100, 150; hub.planLine = nil; ns:ShowHub("plan")
 local g = 0; for _, d in ipairs(rows()) do if tostring(d.key):find("^plang:") then g = g + 1 end end
 check("récolte : où aller, étape par étape", hub.pageTitle._text == "Monter son métier" and g >= 3, g)
+-- Réglages du plan (12/12/2026) : recettes achetées à l'HV ou aux marchands, ce que tu as déjà
+do
+  local function hows(pl) local t = {}; for _, st in ipairs(pl.steps) do if st.how then t[st.how] = (t[st.how] or 0) + 1 end end return t end
+  ns:SetConfort("planBookAH", false); ns:SetConfort("planBookVendor", false)
+  local h = hows(ns:SkillPlan(197, 1, 75, 300))
+  check("sans recettes achetées : rien à l'HV ni chez un marchand", not h.ah and not h.v, (h.ah or 0) .. " / " .. (h.v or 0))
+  ns:SetConfort("planBookAH", true); ns:SetConfort("planBookVendor", true)
+  local oldCount = ns.OwnedCount
+  ns.OwnedCount = function(_, id) return id == 2996 and 1000 or 0 end
+  local withOwn = ns:SkillPlan(197, 1, 75, 75)
+  ns:SetConfort("planOwnFree", false)
+  local without = ns:SkillPlan(197, 1, 75, 75)
+  ns:SetConfort("planOwnFree", true)
+  ns.OwnedCount = oldCount
+  check("rouleaux de lin déjà là : le plan coûte moins", (withOwn.owned or 0) > 0 and withOwn.cost < without.cost, tostring(withOwn.owned) .. " " .. withOwn.cost .. " / " .. without.cost)
+  -- % de chance sur les étapes
+  line, rank, max = 197, 30, 75; hub.planLine, hub.planView = nil, "steps"; ns:ShowHub("plan")
+  local pc = 0; for _, d in ipairs(rows()) do if tostring(d.sub or ""):find("%% de chance") then pc = pc + 1 end end
+  check("étapes : la chance de gagner un point", pc > 0, pc)
+end
 print(fails == 0 and "OK     monter son métier" or ("ÉCHEC  " .. fails))

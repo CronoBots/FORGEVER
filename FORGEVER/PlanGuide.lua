@@ -55,6 +55,7 @@ local function windowOpen(line)
   local i = ask(T.GetBaseProfessionInfo)
   return type(i) == "table" and i.professionID == line
 end
+ns.TradeSkillOpenFor = windowOpen -- (liste de courses, HubMetiers.lua)
 local function craftButton(e, n)
   if not windowOpen(e.line) then
     return { ns.FrEn("Ouvrir " .. ns.RecipeLineLabel(e.line), "Open " .. ns.RecipeLineLabel(e.line)), function()
@@ -253,9 +254,12 @@ local function row(i)
     local u = p and p.unit[self.m.id]
     if u and u > 0 then ns.TrAdd(GameTooltip, ns.FrEn("À l'unité : ", "Each: ") .. ns.MoneyText(u), 0.8, 0.8, 0.85) end
     local short = self.m.need - self.m.have
+    local where = ns.ReagentWhere and ns.ReagentWhere(self.m.id, 3)
+    for _, l in ipairs(where or {}) do GameTooltip:AddDoubleLine(l[1], l[2], 1, 0.82, 0, 1, 1, 1) end
     if short > 0 and self.m.src ~= "gather" and ns.MerchantSlot and ns.MerchantSlot(self.m.id) then ns.TrAdd(GameTooltip, ns.FrEn("Clic : acheter les " .. short .. " qui manquent", "Click: buy the " .. short .. " missing"), 1, 0.82, 0)
     elseif self.m.src == "gather" and ns.GatherFind and ns.GatherFind(self.m.id) then ns.TrAdd(GameTooltip, "Clic : voir où le récolter", 1, 0.82, 0)
-    elseif ns:IsAHOpen() then ns.TrAdd(GameTooltip, "Clic : le chercher à l'hôtel des ventes", 1, 0.82, 0) end
+    elseif ns:IsAHOpen() then ns.TrAdd(GameTooltip, "Clic : le chercher à l'hôtel des ventes", 1, 0.82, 0)
+    elseif where and where[1].way then ns.TrAdd(GameTooltip, "Clic : repère sur la carte", 1, 0.82, 0) end
     GameTooltip:Show()
   end)
   r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -263,7 +267,8 @@ local function row(i)
     if not self.m then return end
     local short = self.m.need - self.m.have
     if short > 0 and self.m.src ~= "gather" and ns.MerchantSlot and ns.MerchantSlot(self.m.id) then ns.MerchantBuy(self.m.id, short); C_Timer.After(0.6, function() paint() end)
-    elseif self.m.src == "gather" and ns.GatherFind and ns.GatherFind(self.m.id) then ns.GatherShow(nil, self.m.id) elseif ns:IsAHOpen() then ns:SearchAH(self.m.id) end
+    elseif self.m.src == "gather" and ns.GatherFind and ns.GatherFind(self.m.id) then ns.GatherShow(nil, self.m.id) elseif ns:IsAHOpen() then ns:SearchAH(self.m.id)
+    elseif ns.ReagentGo then ns.ReagentGo(self.m.id) end
   end)
   win.rows[i] = r
   return r

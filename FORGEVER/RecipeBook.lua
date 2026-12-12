@@ -341,12 +341,13 @@ local function placeName(area, map)
 end
 function ns.RecipeNpc(id)
   id = tonumber(id)
-  local raw = id and ns.RECIPE_NPCS and ns.RECIPE_NPCS[id]
+  local raw = id and (ns.REAGENT_NPCS and ns.REAGENT_NPCS[id] or ns.RECIPE_NPCS and ns.RECIPE_NPCS[id]) -- (composants : ComposantsData.lua, avec le camp des vendeurs)
   if not raw then return nil end
   local n = npcs[id]
   if not n then
-    local fr, en, area, map, x, y = raw:match("^([^|]*)|([^|]*)|([^|]*)|?([^|]*)|?([^|]*)|?([^|]*)$")
-    n = { id = id, fr = fr ~= "" and fr ~= "?" and fr or en, en = en, ask = fr == "?", area = tonumber(area), map = tonumber(map), x = tonumber(x), y = tonumber(y) }
+    local fr, en, area, map, x, y, side = raw:match("^([^|]*)|([^|]*)|([^|]*)|?([^|]*)|?([^|]*)|?([^|]*)|?([^|]*)$")
+    n = { id = id, fr = fr ~= "" and fr ~= "?" and fr or en, en = en, ask = fr == "?", area = tonumber(area), map = tonumber(map), x = tonumber(x), y = tonumber(y),
+      side = side ~= "" and side or nil }
     npcs[id] = n
   end
   -- Nom français inconnu de ces données : demandé au jeu, une fois
@@ -355,6 +356,115 @@ function ns.RecipeNpc(id)
   n.name = ns.LANG == "en" and n.en or learned or n.fr
   n.place = placeName(n.area, n.map)
   return n
+end
+-- Où trouver un composant (ComposantsData.lua) : lignes { titre, texte, way = repère }, au plus max. Les marchands de ton
+-- camp seulement, ceux de la carte où tu es d'abord ; « stock limité » quand il n'en a que quelques-uns.
+-- Les herbes et les filons : ns.GatherFind (Recoltes.lua).
+function ns.ReagentWhere(id, max)
+  local raw = id and ns.REAGENT_WHERE and ns.REAGENT_WHERE[id]
+  if not raw then return nil end
+  max = max or 4
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  fac = fac == "Alliance" and "A" or fac == "Horde" and "H" or nil
+  local here = C_Map and C_Map.GetBestMapForUnit and select(2, pcall(C_Map.GetBestMapForUnit, "player"))
+  local out = {}
+  local function line(title, n, extra)
+    local at = n.map and n.x
+    local l = { title, n.name .. (n.place and (" · " .. n.place) or "") .. (at and string.format(" (%.0f, %.0f)", n.x, n.y) or "") .. (extra or "") }
+    if at then l.way = { name = n.name, sub = title, zone = n.area, map = n.map, x = n.x, y = n.y } end
+    out[#out + 1] = l
+  end
+  for part in tostring(raw):gmatch("[^;]+") do
+    local kind, total, list = part:match("^(%a)(%d*):(.+)$")
+    total = tonumber(total)
+    if kind == "v" or kind == "d" or kind == "k" then
+      local t = {}
+      for x in list:gmatch("%d+") do
+        local n = ns.RecipeNpc(x)
+        if n and not (kind == "v" and fac and n.side and n.side ~= fac) then t[#t + 1] = n end
+      end
+      if kind == "v" then table.sort(t, function(a, b) local ha, hb = a.map == here, b.map == here; if ha ~= hb then return ha end return false end) end
+      local title = kind == "v" and ns.Tr("Marchand") or kind == "d" and ns.Tr("Butin") or ns.Tr("Dépeçage")
+      local limit = kind == "v" and ns.VendorLimited(id) and " · " .. ns.Tr("stock limité") or nil
+      local room = 2
+      for i = 1, math.min(room, #t) do if #out < max then line(title, t[i], limit) end end
+      local rest = math.max(#t, total or 0) - math.min(room, #t)
+      if rest > 0 and #out < max then out[#out + 1] = { "", ns.FrEn("et " .. rest .. " autres", "and " .. rest .. " more") } end
+    elseif kind == "f" and #out < max then
+      local names = {}
+      for m in list:gmatch("%d+") do
+        local ok, mi = pcall(C_Map.GetMapInfo, tonumber(m))
+        if ok and type(mi) == "table" and ns.isStr(mi.name) then names[#names + 1] = mi.name end
+      end
+      if #names > 0 then out[#out + 1] = { ns.Tr("Pêche"), table.concat(names, ", ") } end
+    elseif kind == "c" and #out < max then
+      out[#out + 1] = { ns.Tr("Dans"), ns.CraftItemName(tonumber(list)) }
+    end
+  end
+  -- Le titre n'est écrit que sur la première ligne de chaque sorte
+  local title
+  for _, l in ipairs(out) do if l[1] == title then l[1] = "" elseif l[1] ~= "" then title = l[1] end end
+  return #out > 0 and out or nil
+end
+-- Le premier endroit où aller (avec sa position) : repère et carte
+function ns.ReagentGo(id)
+  for _, l in ipairs(ns.ReagentWhere(id, 8) or {}) do
+    if l.way then ns.GoTo(l.way.map, l.way.x, l.way.y, l.way.name, true) return true end
+  end
+  return false
+end
+-- Recette qu'apprend un objet (patron, plans, formule… tombés en donjon ou vendus) : son sort, ou nil
+local scrollOf
+function ns.RecipeSpellOfScroll(item)
+  if not item then return nil end
+  if not scrollOf then
+    scrollOf = {}
+    for _, rows in pairs(ns.RECIPES or {}) do
+      for _, raw in ipairs(rows) do
+        local sp, teach = raw:match("^(%d+)|%d*|%d*|(%d+)|")
+        if sp and not scrollOf[tonumber(teach)] then scrollOf[tonumber(teach)] = tonumber(sp) end
+      end
+    end
+  end
+  return scrollOf[item]
+end
+-- Outils et atelier d'une recette (PlanMetierData.lua, lu par ns.RecipeNeeds) : « Marteau de forgeron (tu l'as) · près d'une
+-- enclume » ; 2e valeur : il te manque un outil
+local PLACE = { anvil = { "près d'une enclume", "next to an anvil" }, forge = { "près d'une forge", "next to a forge" },
+  fire = { "près d'un feu", "next to a fire" }, rare = { "à un atelier particulier", "at a special workstation" } }
+function ns.RecipeToolsText(spell)
+  if not ns.RecipeNeeds then return nil end
+  local at, tools = ns.RecipeNeeds(spell)
+  local parts, missing = {}, false
+  for _, id in ipairs(tools or {}) do
+    local have = ns.HasTool(id)
+    parts[#parts + 1] = ns.CraftItemName(id) .. (have and " |cff40ff40" .. ns.Tr("(tu l'as)") .. "|r" or " |cffff6060" .. ns.Tr("(il te manque)") .. "|r")
+    if not have then missing = true end
+  end
+  if PLACE[at] then parts[#parts + 1] = ns.FrEn(PLACE[at][1], PLACE[at][2]) end
+  if #parts == 0 then return nil end
+  return table.concat(parts, " · "), missing
+end
+-- Objets de campement (CampementData.lua) : { { line, prof, rows = { { item, skill, spell, effect, e (recette), known } } } },
+-- tes métiers d'abord
+function ns:CampingObjects()
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  local ranks = self:MyProfessionRanks()
+  local out = {}
+  for line, rows in pairs(ns.CAMPING or {}) do
+    local g = { line = line, prof = ns.RecipeLineName(line), mine = ranks[line] ~= nil, rank = ranks[line], rows = {} }
+    for _, raw in ipairs(rows) do
+      local item, itemA, skill, spell, fr, en = raw:match("^(%d+)|(%d*)|(%d+)|(%d*)|([^|]*)|(.*)$")
+      if item then
+        local e = tonumber(spell) and self:RecipeBySpell(tonumber(spell))
+        g.rows[#g.rows + 1] = { item = fac == "Alliance" and tonumber(itemA) or tonumber(item), skill = tonumber(skill), spell = tonumber(spell),
+          effect = fr ~= "" and ns.FrEn(fr, en) or en, e = e, known = e and self:RecipeKnown(e, ranks) or false }
+      end
+    end
+    out[#out + 1] = g
+  end
+  table.sort(out, function(a, b) if a.mine ~= b.mine then return a.mine end return (a.prof or "") < (b.prof or "") end)
+  return out
 end
 -- Lignes d'une liste de PNJ : ceux d'un donjon regroupés (« A, B · Les Mortemines »), les autres chacun sur la sienne
 -- avec leur position. list : { { title, npc } }
@@ -693,9 +803,17 @@ end
 function ns:CraftListAdd(spell, n) self:CraftListSet(spell, self:CraftListGet(spell) + (tonumber(n) or 1)) end
 function ns:CraftListClear() if self.db then self.db.craftList = {}; touched() end end
 
--- Ce que tu possèdes d'un objet : sur ce personnage (sacs et banque, en direct) et sur tes autres personnages
+-- Ce que tu possèdes d'un objet : sur ce personnage (sacs et banque, en direct) et sur tes autres personnages.
+-- La liste de courses compte au choix (Réglages › Liste de courses) : tout, ce personnage, ou ses sacs seulement.
 function ns:OwnedEverywhere(id)
+  local how = self.Confort and self:Confort("listCount") or "all"
   local mine, others = self:OwnedCount(id), 0
+  if how == "bags" then
+    local GetCount = (C_Item and C_Item.GetItemCount) or GetItemCount
+    local ok, n = pcall(GetCount or function() end, id, false)
+    return ok and ns.isNum(n) and n or 0, 0
+  end
+  if how == "char" then return mine, 0 end
   for _, c in ipairs(self.ItemCounts and self:ItemCounts(id) or {}) do
     if c.who ~= ns.charKey then others = others + c.bags + c.bank end
   end
@@ -726,6 +844,8 @@ function ns:CraftListTotals(list)
     end
     out.mats[#out.mats + 1] = m
   end
+  out.by = {}
+  for _, m in ipairs(out.mats) do out.by[m.id] = m end
   table.sort(out.mats, function(a, b)
     if (a.miss > 0) ~= (b.miss > 0) then return a.miss > 0 end
     if a.miss ~= b.miss then return a.miss > b.miss end
@@ -735,6 +855,26 @@ function ns:CraftListTotals(list)
   return out
 end
 
+-- Le même total, gardé deux secondes (infobulles : relues à chaque survol)
+local kept = { gen = -1, t = -1e9 }
+function ns:CraftListTotalsSoon()
+  local now = GetTime and GetTime() or 0
+  if kept.tot and kept.gen == ns.craftListGen and now - kept.t < 2 and now >= kept.t then return kept.tot end
+  kept.tot, kept.gen, kept.t = self:CraftListTotals(), ns.craftListGen, now
+  return kept.tot
+end
+-- Ce qui manque et que tu sais fabriquer toi-même (barres à fondre, étoffes…) : { { spell, n, e, item } }
+function ns:CraftListMakeable(tot)
+  local out = {}
+  for _, m in ipairs((tot or self:CraftListTotals()).mats) do
+    local spell = m.miss > 0 and ns.RecipeSpellOfItem(m.id)
+    local e = spell and self:RecipeBySpell(spell)
+    if e and self:RecipeKnown(e) and self:CraftListGet(spell) == 0 then
+      out[#out + 1] = { spell = spell, e = e, item = m.id, n = math.ceil(m.miss / math.max(1, e.made or 1)) }
+    end
+  end
+  return out
+end
 local function plainName(id)
   local n = ns.CraftItemName and ns.CraftItemName(id)
   return ns.isStr(n) and n or ("objet n° " .. id)

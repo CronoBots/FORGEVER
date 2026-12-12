@@ -592,6 +592,44 @@ function ns:IsScanning() return scanning end
 ---------------------------------------------------------------------------
 -- Améliorations en vente
 ---------------------------------------------------------------------------
+-- Prix en vente : les tiens, et ceux lus par la guilde depuis (7 jours au plus)
+local function pricesNow(data)
+  local prices = data.prices
+  if data.guild and next(data.guild) then
+    prices = {}
+    for id, p in pairs(data.prices) do prices[id] = p end
+    local old = time() - 7 * 86400
+    for id, e in pairs(data.guild) do
+      if (e.t or 0) >= old and (e.t or 0) > (data.t or 0) and ns.isNum(e.p) then
+        local own = data.prices[id]
+        prices[id] = { p = e.p, n = own and e.p == own.p and own.n or nil, guild = e.by }
+      end
+    end
+  end
+  return prices
+end
+-- Améliorations en vente pour un de tes autres personnages (sa fiche : classe, niveau, spé, équipement), même forme
+-- que ns:AHUpgrades. Gardé tant que les prix ne changent pas.
+local forCache = {}
+function ns:AHUpgradesFor(name)
+  local rec = self:MyChars()[name]
+  local data = self:AHData()
+  if not (rec and rec.gear) then return {}, data.t end
+  local key = name .. "|" .. tostring(data.t) .. "|" .. tostring(rec.gear) .. "|" .. tostring(rec.level)
+  local c = forCache[name]
+  if c and c.key == key then return c.out, data.t end
+  local out = {}
+  for id, p in pairs(pricesNow(data)) do
+    local ok, gain, pct = pcall(self.MemberUpgrade, self, rec, id)
+    if ok and gain then
+      local deal, avg = self:AHDeal(id, p.p)
+      out[#out + 1] = { id = id, d = ns.DBItem(id), price = p.p, count = p.n, gain = gain, pct = pct, where = ns.Tr("ce qu'il porte"), deal = deal, avg = avg, guild = p.guild }
+    end
+  end
+  table.sort(out, function(a, b) return a.gain > b.gain end)
+  forCache[name] = { key = key, out = out }
+  return out, data.t
+end
 function ns:AHUpgrades()
   local data = self:AHData()
   local out = {}

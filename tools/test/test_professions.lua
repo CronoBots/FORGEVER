@@ -42,3 +42,84 @@ check(rec(165, 4096).side == "H" and rec(165, 4096).onlySide == nil, "recette d�
 local seen8322 = false
 for _, k in ipairs({ "now", "ranks", "soon", "elsewhere", "locked" }) do for _, r in ipairs(plan[k]) do if r.spell == 8322 then seen8322 = true end end end
 check(not seen8322, "Horde, travail du cuir : la recette de quête de l'Alliance n'apparaît pas")
+
+-- Maîtres et rangs d'un métier ; recettes de faveur par emplacement et leurs marchands (12/12/2026)
+do
+  function GetProfessions() return 1 end
+  function GetProfessionInfo() return "Forge", "z", 120, 150, 0, 0, 164 end
+  local H = WFOHubFrame
+  local function texts()
+    local t = {}
+    for i = 1, #(H.list or {}) do local d = H.list[i]; t[#t + 1] = clean(d.header or d.title) .. " | " .. clean(d.sub) end
+    return t
+  end
+  local function has(t, pat) for _, s in ipairs(t) do if s:find(pat, 1, true) then return s end end end
+  H.profSel, H.profTab, H.profView = nil, "learn", "trainers"
+  local okT = pcall(ns.ShowHub, ns, "profs")
+  local t = texts()
+  check(okT and has(t, "Rangs du métier") and has(t, "Maîtres de ton camp"), "Maîtres et rangs : les deux parties · " .. #t .. " lignes")
+  check(has(t, "Compagnon") and has(t, "Compagnon"):find("appris", 1, true), "Forge 150 : Compagnon appris")
+  local ex = has(t, "Expert  jusqu'à 225")
+  check(ex and ex:find("compétence 125", 1, true), "Expert : compétence demandée et où · " .. tostring(ex))
+  local trainers = ns:ProfTrainers(ns.RecipeLineName(164))
+  local alli = 0
+  for _, x in ipairs(trainers) do if x.fac == "A" then alli = alli + 1 end end
+  check(#trainers > 3 and alli == 0, "maîtres de forge de la Horde seulement : " .. #trainers)
+  -- Recettes de faveur
+  local belt = rec(164, 1252265)
+  check(belt and belt.favor and ns.RecipeSlotIs(belt, "INVTYPE_WAIST") and not ns.RecipeSlotIs(belt, "INVTYPE_FEET") and ns.RecipeSlotIs(belt, nil),
+    "ceinture de faveur : emplacement taille")
+  local v = ns.RecipeVendorsOf({ belt })
+  check(#v == 1 and v[1].name:find("Gor'mak", 1, true) and v[1].x, "Horde : seul le marchand de faveur de la Horde · " .. tostring(v[1] and v[1].name))
+  H.profView, H.profSrc, H.profSlot = nil, "favor", "INVTYPE_WAIST"
+  local okF = pcall(ns.ShowHub, ns, "profs")
+  t = texts()
+  local wrong, n, inside = 0, 0, false
+  for i = 1, #H.list do
+    local d = H.list[i]
+    if d.header then inside = clean(d.header):find("À trouver ailleurs", 1, true) ~= nil
+    elseif inside and d.key and d.key:match("^rec:") then
+      n = n + 1
+      local r = rec(164, tonumber(d.key:match("%d+")))
+      if not (r and r.favor and ns.RecipeSlotIs(r, "INVTYPE_WAIST")) then wrong = wrong + 1 end
+    end
+  end
+  check(okF and has(t, "Marchands des recettes de faveur") and has(t, "Gor'mak") and n > 0 and wrong == 0, "faveur, taille : marchands et " .. n .. " ceintures seulement · " .. wrong)
+  H.profSrc, H.profSlot, H.profTab = nil, nil, "book"
+end
+
+-- Campement, outils, crochetage (12/12/2026)
+do
+  local H = WFOHubFrame
+  function GetProfessions() return 1 end
+  function GetProfessionInfo() return "Forge", "z", 120, 150, 0, 0, 164 end
+  local camp = ns:CampingObjects()
+  local n, forge = 0, nil
+  for _, g in ipairs(camp) do n = n + #g.rows; if g.line == 164 then forge = g end end
+  check(n >= 36 and camp[1].line == 164 and forge.mine, "campement : " .. n .. " objets, la forge (ton métier) d'abord")
+  check(forge.rows[1].spell and forge.rows[1].effect:find("Force", 1, true), "meule : son effet en français · " .. tostring(forge.rows[1].effect))
+  H.profSel, H.profTab, H.profView = nil, "learn", "camp"
+  local okC = pcall(ns.ShowHub, ns, "profs")
+  local rowsC = 0
+  for i = 1, #(H.list or {}) do if H.list[i].key and H.list[i].key:match("^camp:") then rowsC = rowsC + 1 end end
+  check(okC and rowsC == n, "vue Campement : " .. rowsC .. " lignes")
+  H.profView, H.profTab = nil, "book"
+  -- Outils et atelier d'une recette
+  local txt, missing = ns.RecipeToolsText(2661)
+  check(txt and clean(txt):find("près d'une enclume", 1, true) and missing, "outil manquant et enclume · " .. clean(txt))
+  check(ns.RecipeToolsText(2657) == "près d'une forge", "fondre du cuivre : près d'une forge")
+  check(ns.RecipeToolsText(1) == nil, "sans outil ni atelier : rien")
+  -- Crochetage du voleur, lu dans la fenêtre Compétences
+  local oldClass = UnitClass
+  UnitClass = function() return "Voleur", "ROGUE" end
+  C_SkillInfo = { GetNumSkillLines = function() return 2 end, GetSkillLineInfo = function(i)
+    return i == 1 and { name = "Compétences secondaires", isHeader = true } or { name = "Crochetage", rank = 175, maxRank = 300 } end }
+  ns:UpdateMyRecord()
+  local rec = ns:MyChars()[ns.GuildMe()]
+  local lp
+  for _, p in ipairs(rec and rec.profs or {}) do if p.n == "Crochetage" then lp = p end end
+  check(lp and lp.r == 175, "voleur : crochetage dans ses métiers · " .. tostring(lp and lp.r))
+  UnitClass, C_SkillInfo = oldClass, nil
+end
+-- Butin de donjon → recette : l'objet qui apprend une recette mène à elle (12/12/2026)
+check(ns.RecipeSpellOfScroll(16112) == 7929 and ns.RecipeSpellOfScroll(2589) == nil, "manuel : sa recette (bandage en soie épais)")

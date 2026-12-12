@@ -35,6 +35,8 @@ Items.lua
 Enchants.lua
 EnchantEffectsData.lua
 RecipeSourcesData.lua
+ComposantsData.lua
+CampementData.lua
 RecipeWorldData.lua
 RecipeQuestGiversData.lua
 Optimizer.lua
@@ -106,6 +108,7 @@ ConfortRendre.lua
 ConfortBijoux.lua
 ConfortLueur.lua
 PlanGuide.lua
+ConfortCourses.lua
 ConfortGroupe.lua
 ConfortJets.lua
 ConfortGuichet.lua

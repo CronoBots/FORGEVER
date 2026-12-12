@@ -319,6 +319,94 @@ ns:ShowHub("gear")
 ns:OpenCraftList()
 check("suivi : le titre ouvre la liste de courses", hub.page == "profs" and shown(v.list))
 
+-- Ce que la liste compte : tout, ce personnage, ou ses sacs
+do
+  local mat, BANK, ALT = e.reag[1], {}, {}
+  OWN = { [mat] = 1 }; BANK[mat] = 2; ALT[mat] = 4
+  C_Item.GetItemCount = function(id, bank) return (OWN[id] or 0) + (bank and (BANK[id] or 0) or 0) end
+  local realCounts = ns.ItemCounts
+  ns.ItemCounts = function(_, id) return { { who = "Autre-Perso", bags = ALT[id] or 0, bank = 0 } } end
+  ns:CraftListAdd(BRACER, 10)
+  local function miss() return ns:CraftListTotals().by[mat] end
+  local need = miss().need
+  check("au départ : sacs, banque et autres personnages", ns:Confort("listCount") == "all" and miss().miss == math.max(0, need - 7), miss().miss)
+  ns:SetConfort("listCount", "char")
+  check("ce personnage seulement", miss().miss == math.max(0, need - 3) and miss().others == 0, miss().miss)
+  ns:SetConfort("listCount", "bags")
+  check("ses sacs seulement", miss().miss == math.max(0, need - 1), miss().miss)
+  ns:SetConfort("listCount", "all")
+  ns.ItemCounts = realCounts; OWN = {}
+  C_Item.GetItemCount = function(id) return OWN[id] or 0 end
+
+  -- Infobulle : ce qu'il manque encore
+  local lines = {}
+  local fake = { AddDoubleLine = function(_, a, b) lines[#lines + 1] = tostring(a) .. " " .. tostring(b) end, AddLine = function(_, a) lines[#lines + 1] = tostring(a) end }
+  local function tipFor(id) lines = {}; for _, f in ipairs(ns.TOOLTIP_EXTRA) do pcall(f, fake, id, nil, function() end) end return table.concat(lines, " / ") end
+  check("infobulle : coupée au départ", not tipFor(mat):find("Liste de courses", 1, true))
+  ns:SetConfort("listTip", true); CLOCK = CLOCK + 5
+  check("infobulle : encore N", tipFor(mat):find("Liste de courses|r encore " .. miss().miss, 1, true), tipFor(mat))
+
+  -- Chaque fabrication réussie baisse la liste
+  local said; ns.Notice = function(t) said = t end
+  ns:CraftListSet(BRACER, 2)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", BRACER)
+  check("coupé au départ : la liste ne bouge pas", ns:CraftListGet(BRACER) == 2)
+  ns:SetConfort("listCraftDone", true); RunTimers()
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-2", BRACER)
+  check("une fabrication : une de moins", ns:CraftListGet(BRACER) == 1)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "party1", "Cast-3", BRACER)
+  check("celle d'un autre ne compte pas", ns:CraftListGet(BRACER) == 1)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-4", BRACER)
+  check("la dernière : retirée, et dit à l'écran", ns:CraftListGet(BRACER) == 0 and said and said:find("c'est fait", 1, true), said)
+
+  -- Marchand ouvert qui vend un composant : un clic l'achète
+  ns:CraftListAdd(BRACER, 2)
+  local BOUGHT
+  MerchantFrame = CreateFrame("Frame", "MerchantFrame"); MerchantFrame:Show()
+  GetMerchantNumItems = function() return 1 end
+  GetMerchantItemID = function() return mat end
+  GetMoney = function() return 10000000 end
+  C_MerchantFrame = { GetItemInfo = function() return { name = "Composant", price = 10, stackCount = 1, numAvailable = -1, isPurchasable = true, hasExtendedCost = false } end }
+  BuyMerchantItem = function(i, n) BOUGHT = { i, n } end
+  hub.profTab = "list"; ns:ShowHub("profs")
+  local row; for _, r in ipairs(v.list.mats) do if shown(r) and r.id == mat then row = r end end
+  check("le marchand en vend : dit sur la ligne", row and txt(row.sub):find("le marchand en vend", 1, true), row and txt(row.sub))
+  row._scripts.OnClick(row, "LeftButton")
+  check("clic : il achète ce qui manque", BOUGHT and BOUGHT[2] == math.min(20, miss().miss), BOUGHT and BOUGHT[2])
+  MerchantFrame:Hide(); RunTimers()
+
+  -- Fenêtre du métier ouverte, composants réunis : clic droit pour fabriquer
+  for i = 1, #e.reag, 2 do OWN[e.reag[i]] = 50 end
+  C_TradeSkillUI = C_TradeSkillUI or {}
+  C_TradeSkillUI.IsTradeSkillReady = function() return true end
+  C_TradeSkillUI.GetBaseProfessionInfo = function() return { professionID = e.line } end
+  local made; C_TradeSkillUI.CraftRecipe = function(s, n) made = { s, n } end
+  ns:ShowHub("profs")
+  local cr = v.list.crafts[1]
+  check("prête : clic droit pour fabriquer", cr.canMake == 2 and txt(cr.sub):find("clic droit", 1, true), txt(cr.sub))
+  cr._scripts.OnClick(cr, "RightButton")
+  check("clic droit : la fabrication part, au nombre de la liste", made and made[1] == BRACER and made[2] == 2)
+  C_TradeSkillUI.IsTradeSkillReady = function() return false end
+  OWN = {}
+  ns:CraftListClear()
+
+  -- Ce que tu sais faire toi-même (barres à fondre) : ajouté à la liste avec ses matières
+  local smelt = ns.RecipeSpellOfItem(2840)
+  local user
+  for _, x in ipairs(ns:RecipeBook(164)) do for i = 1, #x.reag, 2 do if x.reag[i] == 2840 and not user then user = x end end end
+  local realKnown = ns.RecipeKnown
+  ns.RecipeKnown = function(self2, r, ...) if r.spell == smelt then return true end return realKnown(self2, r, ...) end
+  ns:CraftListAdd(user.spell, 1)
+  ns:ShowHub("profs")
+  local bar; for _, r in ipairs(v.list.mats) do if shown(r) and r.id == 2840 then bar = r end end
+  check("barre qui manque : tu sais la faire, avec quoi", smelt and bar and txt(bar.sub):find("tu sais le faire", 1, true), bar and txt(bar.sub))
+  check("bouton « + Ce que je sais faire »", shown(v.list.subs))
+  v.list.subs._scripts.OnClick(v.list.subs)
+  check("la fonte rejoint la liste", ns:CraftListGet(smelt) >= 1, ns:CraftListGet(smelt))
+  ns.RecipeKnown = realKnown
+  ns:CraftListClear()
+end
+
 -- Artisans de la guilde : effet et composants sur la ligne, clic = la recette
 hub.gOpenT = { ["prof:Enchantement"] = true, ["rec:Orizine-Hurlesang:Enchantement"] = true }
 local line

@@ -49,9 +49,13 @@ local function craftRow(st, rank, frozen)
   if not st.tool then tips[#tips + 1] = "Nombre moyen : une recette jaune ou verte ne donne pas un point à chaque fois." end
   local where = STATION[st.at or ""]
   local per = st.cost / math.max(1, st.to - st.from)
+  -- Chance qu'une fabrication fasse monter ta compétence : au début de l'étape, ou maintenant si tu y es
+  local at = math.max(st.from, math.min(rank, st.to - 1))
+  local ch = not st.tool and not done and ns.SkillUpChance(e, at) or 1
+  local chance = ch > 0 and ch < 0.995 and " · " .. ns.FrEn(math.floor(ch * 100 + 0.5) .. " % de chance", math.floor(ch * 100 + 0.5) .. "% chance") or ""
   return { key = (st.tool and "plant:" or "plan:") .. e.spell .. ":" .. st.from, id = e.item, title = st.n .. " × " .. ns:RecipeTitle(e), titleColor = done and GREY_T or TIER[ns.RecipeTier(e, st.from) or ""], quality = 1, icon = ns:RecipeIcon(e), noWish = true,
     sub = (st.tool and "L'outil de la suite" or ns.FrEn("De " .. st.from .. " à " .. st.to, "From " .. st.from .. " to " .. st.to)) .. (where and " · " .. ns.FrEn(where[1], where[2]) or "")
-      .. (st.new and " · |cffffd100à apprendre " .. (HOW[st.how] or "") .. (st.learn > 0 and " (" .. M(st.learn) .. ")" or "") .. "|r" or ""),
+      .. chance .. (st.new and " · |cffffd100à apprendre " .. (HOW[st.how] or "") .. (st.learn > 0 and " (" .. M(st.learn) .. ")" or "") .. "|r" or ""),
     right = done and "fait" or st.cost >= 1 and M(st.cost) or "", rightColor = done and GREY_T or nil, right2 = not done and not st.tool and st.cost >= 1 and ns.FrEn(M(per) .. " le point", M(per) .. " per point") or nil,
     tipLines = tips, tip = frozen and "Clic : voir la recette" or "Clic : voir la recette · clic droit : l'écarter du plan", onClick = function() ns:_ShowRecipe(e.spell) end,
     onRightClick = not frozen and not st.tool and function() ns.PlanIgnore(e.spell, true); ns:ShowHub("profs") end or nil }
@@ -124,10 +128,14 @@ local function shopRows(mats)
       if (m.src or "ah") == g[1] or (g[1] == "ah" and m.src == "made") then
         local map = g[1] == "gather" and ns.GatherFind and ns.GatherFind(m.id)
         local act = map and function() ns.GatherShow(nil, m.id) end or g[1] == "ah" and function() ns:SearchAH(m.id) end or nil
+        -- Où le trouver (marchands, créatures…) ; sans autre clic utile : repère sur le premier endroit
+        local where, tips = ns.ReagentWhere and ns.ReagentWhere(m.id, 4), nil
+        if where then tips = {}; for _, l in ipairs(where) do tips[#tips + 1] = (l[1] ~= "" and l[1] .. " : " or "   ") .. l[2] end end
+        local go = not act and where and function() ns.ReagentGo(m.id) end or nil
         rows[#rows + 1] = { key = "plans:" .. m.id, id = m.id, title = ns.CraftItemName(m.id), titleColor = m.miss == 0 and GREY_T or nil, quality = 1, icon = itemIcon(m.id), noWish = true, miss = m.miss,
           sub = m.have .. " / " .. m.need .. (m.unit and m.unit > 0 and " · " .. M(m.unit) .. " l'unité" or ""),
           right = m.miss == 0 and "réuni" or m.unit and m.unit > 0 and M(m.unit * m.miss) or "", rightColor = m.miss == 0 and GREEN_T or nil, right2 = m.miss > 0 and ns.FrEn("il en manque " .. m.miss, m.miss .. " missing") or nil,
-          tip = map and "Clic : voir où le récolter" or act and "Clic : le chercher à l'hôtel des ventes" or nil, onClick = act }
+          tip = map and "Clic : voir où le récolter" or act and "Clic : le chercher à l'hôtel des ventes" or go and "Clic : repère sur la carte" or nil, onClick = act or go, tipLines = tips }
       end
     end
     if #rows > 0 then
@@ -245,7 +253,12 @@ function ns._ProfPlan(profs)
   if crafts then
     ns._ToolChoice(n, "Voir", { { "steps", "Les étapes", "les étapes" }, { "shop", "Ce qu'il faut réunir", "ce qu'il faut réunir" } }, view, function(v) hub.planView = v; resetScroll(); again() end); n = n + 1
     if view == "shop" then
-      toolButton(n, "Ajouter à mes courses", 180, function() ns:SkillPlanToList(plan); ns:OpenCraftList() end).tip = "Les composants de tout le plan vont dans ta liste de courses"; n = n + 1
+      -- Liste déjà remplie : la garder ou la vider d'abord, au choix
+      toolButton(n, "Ajouter à mes courses", 180, function(self)
+        local function go(v) if v == "clear" then ns:CraftListClear() end ns:SkillPlanToList(plan); ns:OpenCraftList() end
+        if #ns:CraftList() == 0 then return go("add") end
+        ns._OpenChoiceMenu(self, { { "add", "Ajouter à ma liste actuelle" }, { "clear", "Vider ma liste d'abord" } }, go)
+      end).tip = "Les composants de tout le plan vont dans ta liste de courses"; n = n + 1
     end
   end
   if not plan.gather and open then pricesButton(n); n = n + 1 end

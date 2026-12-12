@@ -57,6 +57,15 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Métiers** : touches pour monter son métier, le guide, les coûts et la liste de courses ; Alt + clic sur le bouton de
   la minicarte pour le guide. Le guide montre ta chance de progresser, passe une étape et achète ce qui manque chez le
   marchand ouvert, sur ton clic. Une recette s'écarte du plan d'un clic droit. Bénéfice minimum au choix pour revendre.
+- **Liste de courses** : ce que tu sais fabriquer s'y ajoute (barres à fondre, étoffes…), chaque fabrication la fait
+  baisser, le marchand ouvert vend ce qui manque, clic droit sur une recette prête pour la fabriquer. Où trouver chaque
+  composant : marchand de ton camp, créature, dépeçage, pêche, avec un repère sur la carte (Alt + clic).
+- **Recettes et maîtres** : les rangs du métier et tous les maîtres de ton camp ; les recettes de faveur par emplacement,
+  avec leurs marchands sur la carte ; les objets de campement de chaque métier ; les outils et l'atelier d'une recette.
+  Un patron tombé en donjon mène à sa recette. Le crochetage des voleurs rejoint leurs métiers.
+- **Coûts et bénéfices** : filtre de compétence, recettes pas encore apprises, sélection au clic droit avec ce qu'elle
+  coûte et rapporte. À l'hôtel des ventes, les améliorations pour tes autres personnages. Le plan pour monter un métier
+  dit ta chance à chaque étape ; recettes de l'HV ou des marchands et ce que tu as déjà, au choix.
 - **Calculateur de faveurs** (Caisses et commissions) : les caisses à acheter et à remplir pour un objectif de faveurs,
   au moins cher, ce que tu as déjà d'abord, bonus d'héritage +15 % et étiquette +50 compris.
 - **Préparer la suite** : Tous les objets par emplacement, jusqu'au niveau choisi, par source ; tous les enchantements d'un emplacement (clic droit sur sa case) ; ensembles à ton nom ; poids gardés sous un nom.

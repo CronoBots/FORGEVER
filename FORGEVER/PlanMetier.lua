@@ -102,7 +102,9 @@ local function learnCost(e)
   local cost, how
   if r.src:find("t", 1, true) and not ns:TrainerBlocked()[e.spell] then cost, how = r.cost or 0, "t" end
   if r.teach then
-    local v, a = r.src:find("v", 1, true) and ns:BookPrice(r.teach) or nil, ns:AHPrice(r.teach)
+    -- (Réglages › Monter son métier : recettes achetées aux marchands, à l'hôtel des ventes)
+    local v = ns:Confort("planBookVendor") ~= false and r.src:find("v", 1, true) and ns:BookPrice(r.teach) or nil
+    local a = ns:Confort("planBookAH") ~= false and ns:AHPrice(r.teach) or nil
     if v and (not cost or v < cost) then cost, how = v, "v" end
     if a and (not cost or a < cost) then cost, how = a, "ah" end
   end
@@ -352,6 +354,13 @@ local function build(self, line, rank, max, to, rare)
       rankStep(at); from = at
     end
     craft(st.x, from, st.to)
+  end
+  -- Ce que tu as déjà (sacs, banque) ne compte pas dans le coût du plan (Réglages › Monter son métier)
+  if ns:Confort("planOwnFree") ~= false then
+    local saved = 0
+    for _, m in ipairs(self:PlanShopping(res)) do saved = saved + math.min(m.have, m.need) * (m.unit or 0) end
+    res.owned = saved
+    res.cost = math.max(0, res.cost - saved)
   end
   return res
 end

@@ -25,12 +25,17 @@ local function row(i)
   r:SetScript("OnEnter", function(self)
     if not self.id then return end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:SetHyperlink("item:" .. self.id)
-    if ns:IsAHOpen() then ns.TrAdd(GameTooltip, "Clic : le chercher à l'hôtel des ventes", 0.75, 0.75, 0.75) end
+    if self.miss and ns.MerchantSlot and ns.MerchantSlot(self.id) then GameTooltip:AddLine(ns.FrEn("Clic : acheter les " .. self.miss .. " qui manquent au marchand", "Click: buy the " .. self.miss .. " missing from the merchant"), 0.75, 0.75, 0.75)
+    elseif ns:IsAHOpen() then ns.TrAdd(GameTooltip, "Clic : le chercher à l'hôtel des ventes", 0.75, 0.75, 0.75) end
     GameTooltip:Show()
   end)
   r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  r:SetScript("OnClick", function(self) if self.id and ns:IsAHOpen() then ns:SearchAH(self.id) end end)
-  r.id = false
+  r:SetScript("OnClick", function(self)
+    if not self.id then return end
+    if self.miss and ns.MerchantSlot and ns.MerchantSlot(self.id) then ns.MerchantBuy(self.id, self.miss) -- (marchand ouvert qui le vend)
+    elseif ns:IsAHOpen() then ns:SearchAH(self.id) end
+  end)
+  r.id, r.miss = false, false
   win.rows[i] = r
   return r
 end
@@ -91,7 +96,7 @@ function ns:UpdateCraftTracker()
         if not (ok and ns.isStr(name)) and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, m.id) end
         local getIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
         local okI, ic = pcall(getIcon or function() end, m.id)
-        r.id = m.id
+        r.id, r.miss = m.id, m.miss
         r.icon:SetTexture(okI and ic or "Interface\\Icons\\INV_Misc_QuestionMark")
         r.name:SetText(ok and ns.isStr(name) and name or (ns.ITEMS_NAME and ns.ITEMS_NAME[m.id]) or ("objet n° " .. m.id))
         r.name:SetTextColor(s.text[1], s.text[2], s.text[3])

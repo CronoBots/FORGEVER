@@ -46,7 +46,7 @@ local function passFilter(class, level, rankIndex)
   return true
 end
 -- Métiers secondaires et de récolte (hors liste des métiers de fabrication)
-local MINOR_PROFS = { ["Cuisine"] = true, ["Secourisme"] = true, ["Pêche"] = true }
+local MINOR_PROFS = { ["Cuisine"] = true, ["Secourisme"] = true, ["Pêche"] = true, ["Crochetage"] = true }
 local GATHER_PROFS = { ["Dépeçage"] = true, ["Herboristerie"] = true, ["Minage"] = true }
 -- Liste vide : filtre trop strict, ou liste de la guilde pas encore lue par le jeu
 local function guildEmpty()
@@ -494,7 +494,8 @@ local PROF_ICONS = { ["Minage"] = "Interface\\Icons\\Trade_Mining", ["Forge"] = 
   ["Ingénierie"] = "Interface\\Icons\\Trade_Engineering", ["Enchantement"] = "Interface\\Icons\\Trade_Engraving",
   ["Travail du cuir"] = "Interface\\Icons\\INV_Misc_ArmorKit_17", ["Herboristerie"] = "Interface\\Icons\\Spell_Nature_NatureTouchGrow",
   ["Dépeçage"] = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", ["Cuisine"] = "Interface\\Icons\\INV_Misc_Food_15",
-  ["Secourisme"] = "Interface\\Icons\\Spell_Holy_SealOfSacrifice", ["Pêche"] = "Interface\\Icons\\Trade_Fishing" }
+  ["Secourisme"] = "Interface\\Icons\\Spell_Holy_SealOfSacrifice", ["Pêche"] = "Interface\\Icons\\Trade_Fishing",
+  ["Crochetage"] = "Interface\\Icons\\Spell_Nature_MoonKey" }
 -- Accès fait : fiche reçue (att) ou fiche d'un de tes personnages (détection + correction à la main)
 local function attDone(m, key)
   if m.att then return m.att[key] and true or false end

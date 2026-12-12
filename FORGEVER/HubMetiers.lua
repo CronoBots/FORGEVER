@@ -640,13 +640,25 @@ local function compTip(self)
   end
   local gb = ns.GuildBankCount and ns:GuildBankCount(id)
   if ns.isNum(gb) and gb > 0 then lines[#lines + 1] = "Banque de guilde : " .. gb end
-  if self.recipe then lines[#lines + 1] = "Clic : voir sa recette" elseif ns:IsAHOpen() then lines[#lines + 1] = "Clic : le chercher à l'hôtel des ventes" end
+  -- Où le trouver (ComposantsData.lua) ; Alt + clic : repère sur le premier endroit
+  local where = ns.ReagentWhere and ns.ReagentWhere(id, 4)
+  for _, l in ipairs(where or {}) do lines[#lines + 1] = (l[1] ~= "" and "|cffffd100" .. l[1] .. "|r  " or "      ") .. l[2] end
+  if self.buyN and ns.MerchantSlot and ns.MerchantSlot(id) then lines[#lines + 1] = ns.FrEn("Clic : acheter les " .. self.buyN .. " qui manquent au marchand", "Click: buy the " .. self.buyN .. " missing from the merchant")
+  elseif self.recipe then lines[#lines + 1] = "Clic : voir sa recette" elseif ns:IsAHOpen() then lines[#lines + 1] = "Clic : le chercher à l'hôtel des ventes" end
   if self.recipe and ns:IsAHOpen() then lines[#lines + 1] = "Clic droit : le chercher à l'hôtel des ventes" end
+  if where then for _, l in ipairs(where) do if l.way then lines[#lines + 1] = "Alt + clic : repère sur la carte" break end end end
   lines[#lines + 1] = "Maj + clic : lien dans la discussion"
   tip(self, id, nil, lines)
 end
 local function compClick(self, btn)
   if IsModifiedClick and IsModifiedClick("CHATLINK") then local _, _, l = itemName(self.id); return linkInChat(l) end
+  if IsAltKeyDown and IsAltKeyDown() and ns.ReagentGo and ns.ReagentGo(self.id) then return end
+  -- Liste de courses, marchand ouvert qui le vend : acheter ce qui manque, sur ce clic seulement
+  if btn ~= "RightButton" and self.buyN and ns.MerchantSlot and ns.MerchantSlot(self.id) then
+    ns.MerchantBuy(self.id, self.buyN)
+    C_Timer.After(1, function() if ns._DrawCraftList then ns._DrawCraftList() end end)
+    return
+  end
   if self.recipe and btn ~= "RightButton" then return showRecipe(self.recipe) end
   ns:SearchAH(self.id)
 end
@@ -670,7 +682,7 @@ end
 local function fillComponent(r, id, have, need)
   local n, q = itemName(id)
   local spell = ns.RecipeSpellOfItem(id)
-  r.id, r.recipe = id, spell and ns:RecipeBySpell(spell) and spell or false
+  r.id, r.recipe, r.buyN = id, spell and ns:RecipeBySpell(spell) and spell or false, false
   r.icon:SetTexture(itemIcon(id))
   r.name:SetText(n .. (r.recipe and "  |cff8a8a8a›|r" or "")); r.name:SetTextColor(rgb(readable(QCOLOR[q] or QCOLOR[1])))
   r.num:SetText((have >= need and "|cff4dff66" or "|cffff6b61") .. have .. "|r / " .. need)
@@ -852,6 +864,8 @@ drawDetail = function(v)
     lines[#lines + 1] = { "Progression", table.concat(t, " · ") }
   end
   if (e.lvl or 0) > 0 then lines[#lines + 1] = { "Ton niveau", "niveau " .. e.lvl .. " requis" } end
+  local tools = ns.RecipeToolsText and ns.RecipeToolsText(e.spell)
+  if tools then lines[#lines + 1] = { "Il faut", tools } end
   for _, x in ipairs(ns:RecipeSources(e)) do lines[#lines + 1] = x end
   local alts = ns:RecipeAlts(e)
   if #alts > 0 then lines[#lines + 1] = { "Tes persos", table.concat(alts, ", ") } end
@@ -1000,10 +1014,21 @@ local function craftRow(l, i)
   r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3); r.sub:SetPoint("RIGHT", r.less, "LEFT", -8, 0); r.sub:SetWordWrap(false)
   r.hover, r.spell = false, false
   function r:Restyle() self.box:SetColors(self.hover and skin().hover or skin().row, skin().border) end
-  r:SetScript("OnEnter", function(self) self.hover = true; self:Restyle(); if self.e then tip(self, self.e.item, self.e.spell, { "Clic : voir la recette" }) end end)
+  r:SetScript("OnEnter", function(self)
+    self.hover = true; self:Restyle()
+    if self.e then tip(self, self.e.item, self.e.spell, self.canMake and { "Clic : voir la recette", ns.FrEn("Clic droit : en fabriquer " .. self.canMake, "Right-click: craft " .. self.canMake) } or { "Clic : voir la recette" }) end
+  end)
   r:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); hideTip() end)
-  r:SetScript("OnClick", function(self) if self.spell then showRecipe(self.spell) end end)
-  r.e = false
+  -- Clic droit, fenêtre du métier ouverte et composants réunis : la fabrication part (un clic = un lancement)
+  r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  r:SetScript("OnClick", function(self, btn)
+    if btn == "RightButton" and self.canMake and self.spell then
+      if not (InCombatLockdown and InCombatLockdown()) then pcall(C_TradeSkillUI.CraftRecipe, self.spell, self.canMake) end
+      return
+    end
+    if self.spell then showRecipe(self.spell) end
+  end)
+  r.e, r.canMake = false, false
   return r
 end
 
@@ -1044,6 +1069,12 @@ local function buildList(v)
   end); l.copy:SetPoint("RIGHT", l.send, "LEFT", -6, 0)
   l.track = makeButton(l, "Suivi à l'écran", 110, 26, function() if ns.ToggleCraftTracker then ns:ToggleCraftTracker(); again() end end); l.track:SetPoint("RIGHT", l.copy, "LEFT", -6, 0)
   l.track.tip = "Petite fenêtre avec les composants qui manquent, mise à jour quand tu en ramasses"
+  l.subs = makeButton(l, "+ Ce que je sais faire", 150, 26, function()
+    for _, x in ipairs(l.subs.list or {}) do ns:CraftListAdd(x.spell, x.n) end
+    again()
+  end, "secondary")
+  l.subs:SetPoint("RIGHT", l.track, "LEFT", -6, 0); l.subs.list = {}
+  l.subs.tip = "Les composants qui manquent et que tu sais fabriquer (barres à fondre, étoffes…) : leur recette rejoint la liste, avec ses matières"
   l.hCraft = text(l, "GameFontNormal", 13, "bold"); l.hCraft:SetPoint("TOPLEFT", 0, -40); l.hCraft:SetText("À fabriquer")
   l.hMat = text(l, "GameFontNormal", 13, "bold"); l.hMat:SetPoint("TOPLEFT", MAT_X, -40); l.hMat:SetText("Composants")
   l.empty = text(l, "GameFontHighlight", 13); l.empty:SetPoint("TOPLEFT", 0, -66); l.empty:SetWidth(BODY_W - 60)
@@ -1073,6 +1104,15 @@ local function drawList(v)
   end
   local tot = ns:CraftListTotals()
   local has = #list > 0
+  -- Ce qui manque et que tu sais faire toi-même (barres à fondre…) : ses matières, et un bouton pour l'ajouter à la liste
+  local makeable, make = ns:CraftListMakeable(tot), {}
+  for _, x in ipairs(makeable) do
+    local parts = {}
+    for i = 1, #x.e.reag, 2 do parts[#parts + 1] = x.e.reag[i + 1] * x.n .. " × " .. (itemName(x.e.reag[i])) end
+    make[x.item] = table.concat(parts, ", ")
+  end
+  l.subs:SetShown(has and #makeable > 0); l.subs.list = makeable
+  if l.subs:IsShown() then l.subs:Restyle() end
   for _, b in ipairs({ l.clear, l.send, l.copy, l.hCraft, l.hMat }) do if has then b:Show() else b:Hide() end end
   for _, b in ipairs({ l.clear, l.send, l.copy, l.track }) do b:Restyle() end
   if has and ns.ToggleCraftTracker then l.track:Show(); l.track:SetActive(ns.CraftTrackerShown and ns:CraftTrackerShown()) else l.track:Hide() end
@@ -1109,11 +1149,15 @@ local function drawList(v)
       for _, w in ipairs(off) do names[#names + 1] = w end
       r.sub:SetText(#names > 0 and ("Par " .. table.concat(names, ", ", 1, math.min(4, #names)) .. (#names > 4 and (" +" .. (#names - 4)) or ""))
         or (ns:RecipeKnown(e) and "Tu la connais" or (ns.RecipeLineLabel(e.line) .. " · artisan inconnu")))
+      -- Fenêtre du métier ouverte et de quoi la faire : clic droit pour fabriquer
+      local can = ns.TradeSkillOpenFor and ns.TradeSkillOpenFor(e.line) and math.min(x.n, ns:RecipeCraftable(e)) or 0
+      r.canMake = can > 0 and can or false
+      if r.canMake then r.sub:SetText("|cff4dff66" .. ns.FrEn("Prête : clic droit pour en fabriquer " .. can, "Ready: right-click to craft " .. can) .. "|r") end
       r.sub:SetTextColor(rgb(s.muted))
       if not (r.edit.HasFocus and r.edit:HasFocus() == true) then r.edit:SetText(x.n) end
       r.edit:Restyle(); r.less:Restyle(); r.more:Restyle(); r.del:Restyle()
       r:Show(); r:Restyle()
-    elseif r then r.spell, r.e = false, false; r:Hide() end
+    elseif r then r.spell, r.e, r.canMake = false, false, false; r:Hide() end
   end
   for i = 1, MAT_N do
     local m, r = tot.mats[l.offM + i], l.mats[i]
@@ -1125,8 +1169,11 @@ local function drawList(v)
     end
     if m then
       fillComponent(r, m.id, m.have + m.others, m.need)
+      r.buyN = m.miss > 0 and m.miss or false
       local t = {}
       if m.miss > 0 then t[1] = "il en manque " .. m.miss .. (m.unit and (" · " .. ns.MoneyText(math.floor(m.unit * m.miss + 0.5))) or "") end
+      if m.miss > 0 and ns.MerchantSlot and ns.MerchantSlot(m.id) then t[1] = "|cff4dff66" .. ns.FrEn("le marchand en vend : clic pour acheter " .. m.miss, "the merchant sells it: click to buy " .. m.miss) .. "|r" end
+      if make[m.id] then t[#t + 1] = ns.FrEn("tu sais le faire : ", "you can make it: ") .. make[m.id] end
       if m.others > 0 then t[#t + 1] = m.others .. " sur tes autres personnages" end
       local gb = ns.GuildBankCount and ns:GuildBankCount(m.id)
       if ns.isNum(gb) and gb > 0 then t[#t + 1] = gb .. " en banque de guilde" end
