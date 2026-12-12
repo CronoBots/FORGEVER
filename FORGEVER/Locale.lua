@@ -2853,6 +2853,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Que je sais fabriquer"] = "Ones I can craft",
   ["Que personne ne connaît dans la guilde"] = "That nobody in the guild knows",
   ["Que tu connais"] = "That you know",
+  ["Que tu connais, ou ta guilde"] = "Known by you or your guild",
   ["Que tu ne connais pas"] = "That you don't know",
   ["Que tu peux fabriquer tout de suite"] = "That you can craft right now",
   ["Que veux-tu utiliser ? Ce que tu ne choisis pas ne tourne pas du tout"] = "What do you want to use? Anything you don't pick doesn't run at all",

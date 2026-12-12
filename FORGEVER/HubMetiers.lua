@@ -62,7 +62,7 @@ local function currentLine()
   end
   return 333
 end
-local FILTERS = { { "all", "Toutes les recettes" }, { "guild", "Connues dans la guilde" }, { "mine", "Que tu connais" }, { "new", "Que tu ne connais pas" },
+local FILTERS = { { "all", "Toutes les recettes" }, { "guild", "Connues dans la guilde" }, { "mine", "Que tu connais" }, { "mineguild", "Que tu connais, ou ta guilde" }, { "new", "Que tu ne connais pas" },
   { "make", "Que tu peux fabriquer tout de suite" }, { "nobody", "Que personne ne connaît dans la guilde" } }
 local SORTS = { { "cat", "Comme dans le jeu" }, { "skill", "Par niveau de compétence" }, { "name", "Par nom" } }
 local function filterOf() return saved().filter or "all" end
@@ -139,6 +139,7 @@ end
 local function passes(e, filter, mine, who)
   if filter == "guild" then return #who > 0
   elseif filter == "mine" then return mine
+  elseif filter == "mineguild" then return mine or #who > 0
   elseif filter == "new" then return not mine
   elseif filter == "nobody" then return #who == 0
   elseif filter == "make" then return mine and ns:RecipeCraftable(e) > 0 end
@@ -464,6 +465,9 @@ local function makeRecipeRow(v, i)
     self.hover = true; self:Restyle()
     if self.x and self.x.e then
       local lines = { ns._RecipeWhoLine(self.x) }
+      local rank = self.x.mine and ns:MyProfessionRanks()[self.x.e.line]
+      local ch = rank and ns.SkillUpChance and ns.SkillUpChance(self.x.e, rank) or 0
+      if ch > 0 then lines[#lines + 1] = ns.FrEn("Chance de gagner un point : " .. math.floor(ch * 100 + 0.5) .. " %", "Chance of a skill point: " .. math.floor(ch * 100 + 0.5) .. "%") end
       lines[#lines + 1] = "Clic : détails et composants · Maj + clic : lien dans la discussion"
       lines[#lines + 1] = "Clic droit : ajouter à la liste de courses"
       tip(self, self.x.e.item, self.x.e.spell, lines)
@@ -571,10 +575,22 @@ drawRows = function(v)
         r.head:Hide()
         local e = x.e
         local n, c = nameOf(e, true)
+        -- Recette à toi : combien tu peux en faire avec tes sacs, comme le « (3) » de la fenêtre du jeu
+        local can = x.mine and ns:RecipeCraftable(e, true) or 0
         r.icon:SetTexture(ns:RecipeIcon(e))
-        r.name:SetText(n); r.name:SetTextColor(rgb(c))
+        r.name:SetText(n .. (can > 0 and "  |cffffffff(" .. can .. ")|r" or "")); r.name:SetTextColor(rgb(c))
         r.name:SetAlpha(not x.mine and x.who == 0 and 0.75 or 1) -- (l'image, elle, reste en pleine couleur)
         local t, isEffect = subOf(x, roster)
+        -- Ta chance de gagner un point en la faisant, et la spécialisation qu'elle demande
+        local rank = x.mine and ranks[e.line]
+        local ch = rank and ns.SkillUpChance and ns.SkillUpChance(e, rank) or 0
+        local tierNow = rank and ns.RecipeTier(e, rank)
+        if ch > 0 then
+          local col = TIER_RGB[tierNow or ""] or TIER_RGB.yellow
+          t = string.format("|cff%02x%02x%02x%d %%|r", math.floor(col[1] * 255), math.floor(col[2] * 255), math.floor(col[3] * 255), math.floor(ch * 100 + 0.5)) .. (t ~= "" and " · " .. t or "")
+        end
+        local spec = ns.PROF_SPECS and ns.PROF_SPECS[e.prof or ""] and ns:RecipeSpec(e.spell, e.prof)
+        if spec then t = t .. (t ~= "" and " · " or "") .. "|cffffd100" .. spec .. "|r" end
         r.sub:SetText(t)
         if isEffect then r.sub:SetTextColor(rgb(accent(), 0.95)) else r.sub:SetTextColor(rgb(s.muted)) end
         r.skill:SetText(e.skill > 0 and e.skill or "–"); r.skill:SetTextColor(rgb(s.text))

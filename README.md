@@ -74,6 +74,8 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Recettes et maîtres** : les rangs du métier et tous les maîtres de ton camp ; les recettes de faveur par emplacement,
   avec leurs marchands sur la carte ; les objets de campement de chaque métier ; les outils et l'atelier d'une recette.
   Un patron tombé en donjon mène à sa recette. Le crochetage des voleurs rejoint leurs métiers.
+- **Livre de recettes** : sur chaque recette à toi, ta chance de gagner un point, combien tu peux en faire « (n) » et
+  la spécialisation demandée ; filtre « que tu connais, ou ta guilde ».
 - **Coûts et bénéfices** : filtre de compétence, recettes pas encore apprises, sélection au clic droit avec ce qu'elle
   coûte et rapporte. À l'hôtel des ventes, les améliorations pour tes autres personnages. Le plan pour monter un métier
   dit ta chance à chaque étape ; recettes de l'HV ou des marchands et ce que tu as déjà, au choix.
