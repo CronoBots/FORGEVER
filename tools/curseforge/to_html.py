@@ -1,5 +1,5 @@
 """Description CurseForge : Markdown simple (page.md, après « <!-- description --> ») vers le HTML de l'éditeur de
-l'espace auteur (titres, paragraphes, listes, tableaux, gras, italique, code, trait).
+l'espace auteur (titres, paragraphes, listes, tableaux, gras, italique, code, liens, trait).
 
     python -X utf8 tools/curseforge/to_html.py tools/curseforge/page.md > description.html
 """
@@ -15,6 +15,7 @@ def inline(t):
     t = re.sub(r"`([^`]+)`", r"<code>\1</code>", t)
     t = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", t)
     t = re.sub(r"(?<![*\w])\*([^*]+)\*(?![*\w])", r"<em>\1</em>", t)
+    t = re.sub(r"\[([^\]]+)\]\((https://[^)\s]+)\)", r'<a href="\2">\1</a>', t)
     return t
 
 

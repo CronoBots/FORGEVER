@@ -1,8 +1,9 @@
-# Page CurseForge — à jour pour la 3.9.8
+# Page CurseForge — à jour pour la 3.9.10
 
-Présentation de la 3.9.5, complétée : métiers avec l'effet et les artisans de chaque recette, liste de courses, quêtes des
-donjons, raids de la semaine, un équipement par spé, aides de jeu, recherche unique ; alertes de monstres rares et page
-Familier retirées ; noms des réglages d'aujourd'hui. À coller une fois la 3.9.8 publiée :
+Présentation de la 3.9.5, complétée jusqu'à la 3.9.10 (publiée) : fenêtre du donjon, page JcJ, flèche de quête, compteur
+de farm, achats en série à l'hôtel des ventes, classement JcJ et discussion de la guilde ; le Discord, et la section
+« Soutenir » (les dons ne se demandent jamais en jeu : règle de Blizzard). Rien de ce qui n'est pas encore publié.
+À coller :
 `python -X utf8 tools/curseforge/to_html.py tools/curseforge/page.md` donne le HTML de la description ; le résumé
 va dans General › Summary.
 
@@ -25,12 +26,15 @@ Character optimizer and guild companion for WoW Forever: gear upgrades, talent b
 
 FORGEVER reads your character and shows what to do next: which item is an upgrade and where to get it, which talents to take, what to craft or sell, which dungeons and attunements are left. In a guild, it also builds a shared space with the members who use it: roster, map, crafters, raids and guild bank.
 
+**Join us on [Discord](https://discord.gg/K9qnddkSk6)**: help, ideas and every new version, in English and in your own language.
+
 ## At a glance
 
 - **Gear**: an upgrade score in every item tooltip, the 5 best items of each slot for your spec, and where to get them.
 - **Talents**: recommended builds for every spec, compared with yours point by point.
 - **Auction house and professions**: what to buy, sell or craft, with the profit after the 5% auction cut.
-- **Dungeons, attunements and PvP**: loot, quests, weekly raids, attunement steps and rank progress.
+- **Dungeons, attunements and PvP**: each boss and what can still drop for you, quests, weekly raids, attunement steps and rank progress.
+- **Quests and travel**: an arrow to your quest, through flights and boats when that is faster.
 - **Game helpers**: looting, selling, repairs, buff reminders, info bar, world map… each with its own switch.
 - **Guild**: members, a map and a 3D preview of who is online, crafters, raids, guild bank.
 
@@ -67,6 +71,7 @@ After each update, a window shows what is new, in your game language (`/wfo note
 - One click, one action: the addon never buys, sells or cancels on its own, and every purchase is confirmed by a second click.
 - Prices read by guild members are shared for 7 days; tooltips show the most recent one, with its age.
 - Upgrades for sale with their gain, filtered by slot, type and budget.
+- Buy all the good deals in a row, recipes worth crafting to resell, your purchases day by day, and filters by level, item level and price.
 - Vendor or auction house: every gain is computed after the 5% auction cut.
 
 ### Professions
@@ -79,14 +84,17 @@ After each update, a window shows what is new, in your game language (`/wfo note
 ### Dungeons, attunements and PvP
 
 - Dungeon and raid journal with illustrated cards: bosses, loot with your gain and drop chance, and 550 dungeon and raid quests: where to pick them up, their status and rewards.
-- Raids of the week: done or still open, for each of your characters.
+- A dungeon window: one portrait per boss, ticked once defeated, your time, your gold, and what can still drop for you and your group.
+- Raids of the week: done or still open, for each of your characters. Hyjal Summit and the Barrow Deeps included.
 - Attunements step by step (Molten Core, Onyxia, Blackwing Lair, Naxxramas, dungeon keys), only for content that is open.
-- PvP rank read from the game, progress to the next rank, and rewards unlocked, next and locked.
+- PvP page: your rank and progress, what each rank unlocks, your best PvP pieces and the call to arms battleground.
 
 ### Also included
 
 - **Transmogrification**: try item sets in 3D, from grey to epic, on your character or in another race, with how to get each piece.
 - **Game helpers**: faster looting, selling greys, repairs, restocking, buff reminders, info bar, copyable chat, dungeon entrances and flight times on the world map. Each one can be turned off.
+- **Quests and travel**: an arrow to your quest, the next flight stop, and what monsters drop for your quests.
+- **Farm counter**: your gold per hour, from a button on your action bar. A hungry pet gets a meal offered from your bags.
 - **Bags and bank** of all your characters; each bank can be browsed like the guild bank, with its deposits and withdrawals. It stays on your computer.
 - Upcoming content, and one search at the top of the window for pages, bosses, items, recipes, quests and members.
 
@@ -98,6 +106,8 @@ Nothing to set up: the addon detects your guild and exchanges data with the memb
 - **Map and 3D preview**: online members on the map of Azeroth in their class color (in a dungeon, at its entrance), and side by side in 3D.
 - **Crafters**: every recipe of every member ("who can craft…?"), and the guild's crafting cooldowns that are ready.
 - **Raids**: events, sign-ups, classes by role, attunements and each member's availability.
+- **PvP ranking**: a podium, the race to rank 14 and trophies every week.
+- **Guild chat** on the guild's home page, with the officers' channel.
 - **Guild bank**: contents and history (deposits, withdrawals), kept up to date by whoever opens the bank.
 - **Guild effort**: officers post goals (herbs, reagents, rare patterns…), everyone logs their share.
 
@@ -116,7 +126,7 @@ Your own bags and bank are never sent. Nothing leaves the game: no website, no e
 ## Safety
 
 - Only the official addon API, and no automation of gameplay: auction house searches start only when you click. Gear is equipped when you click, out of combat; an option, off by default, also equips upgrades that are already bound to you.
-- Free, readable source code under the GPLv3 license. No ads, no donation requests.
+- Free, readable source code under the GPLv3 license. No ads, and never a request for donations in game.
 
 ## Commands
 
@@ -132,7 +142,11 @@ Your own bags and bank are never sent. Nothing leaves the game: no website, no e
 ## Compatibility and feedback
 
 - Built for WoW Forever (client 1.60.1), English and French game clients.
-- Bugs and suggestions: post them in the **Comments** tab. The changes of each version are listed in the **Files** tab, in English and French.
+- Help and ideas: on our [Discord](https://discord.gg/K9qnddkSk6) (#help and #ideas), or in the **Comments** tab. The changes of each version are listed in the **Files** tab, in English and French.
+
+## Support FORGEVER
+
+FORGEVER is free, and every feature is for everyone. The best way to help: share it with your guild, and vote for the ideas you want on [Discord](https://discord.gg/K9qnddkSk6).
 
 ---
 
@@ -142,12 +156,15 @@ Your own bags and bank are never sent. Nothing leaves the game: no website, no e
 
 FORGEVER lit ton personnage et te montre quoi faire ensuite : quel objet est une amélioration et où l'obtenir, quels talents prendre, quoi fabriquer ou vendre, quels donjons et harmonisations il te reste. En guilde, il crée aussi un espace commun avec les membres qui l'utilisent : membres, carte, artisans, raids et banque de guilde.
 
+**Rejoins-nous sur [Discord](https://discord.gg/K9qnddkSk6)** : aide, idées et chaque nouvelle version, en anglais et dans ta langue.
+
 ## En bref
 
 - **Équipement** : un score d'amélioration dans chaque infobulle, les 5 meilleurs objets de chaque emplacement pour ta spé, et où les obtenir.
 - **Talents** : des builds conseillés pour chaque spé, comparés aux tiens point par point.
 - **Hôtel des ventes et métiers** : quoi acheter, vendre ou fabriquer, avec le gain après les 5 % de commission.
-- **Donjons, harmonisations et JcJ** : butin, quêtes, raids de la semaine, étapes des harmonisations et progression du rang.
+- **Donjons, harmonisations et JcJ** : chaque boss et ce qui peut encore tomber pour toi, quêtes, raids de la semaine, étapes des harmonisations et progression du rang.
+- **Quêtes et voyages** : une flèche vers ta quête, par les vols et les bateaux quand c'est plus rapide.
 - **Aides de jeu** : butin, vente, réparation, rappel de buffs, barre d'infos, carte du monde… chacune avec son interrupteur.
 - **Guilde** : membres, carte et aperçu 3D de ceux qui sont en ligne, artisans, raids, banque de guilde.
 
@@ -184,6 +201,7 @@ Après chaque mise à jour, une fenêtre montre les nouveautés, dans la langue 
 - Un clic, une action : l'addon n'achète, ne vend et n'annule jamais rien tout seul, et chaque achat se confirme d'un second clic.
 - Les prix lus par les membres de la guilde sont partagés pendant 7 jours ; l'infobulle montre le plus récent, avec son âge.
 - Les améliorations en vente avec leur gain, filtrées par emplacement, type et budget.
+- Toutes les bonnes affaires achetées à la suite, les recettes rentables à fabriquer pour revendre, tes achats jour par jour, et des filtres par niveau, niveau d'objet et prix.
 - Marchand ou hôtel des ventes : chaque gain est calculé après les 5 % de commission.
 
 ### Métiers
@@ -196,14 +214,17 @@ Après chaque mise à jour, une fenêtre montre les nouveautés, dans la langue 
 ### Donjons, harmonisations et JcJ
 
 - Journal des donjons et raids en cartes illustrées : boss, butin avec ton gain et ses chances de tomber, et 550 quêtes de donjon et de raid : où les prendre, leur état et leurs récompenses.
-- Raids de la semaine : faits ou encore libres, pour chacun de tes personnages.
+- Une fenêtre du donjon : un portrait par boss, coché une fois vaincu, ton temps, ton or, et ce qui peut encore tomber pour toi et pour ton groupe.
+- Raids de la semaine : faits ou encore libres, pour chacun de tes personnages. Sommet d'Hyjal et Profondeurs des Saisons compris.
 - Harmonisations étape par étape (Cœur du Magma, Onyxia, Repaire de l'Aile noire, Naxxramas, clés de donjon), seulement pour le contenu ouvert.
-- Rang JcJ lu dans le jeu, progression vers le rang suivant, et récompenses débloquées, suivantes et verrouillées.
+- Page JcJ : ton rang et ta progression, ce que chaque rang débloque, tes meilleures pièces JcJ et le champ de bataille de l'appel aux armes.
 
 ### Et aussi
 
 - **Transmogrification** : essaie les sets en 3D, du gris à l'épique, sur ton personnage ou dans une autre race, avec comment obtenir chaque pièce.
 - **Aides de jeu** : butin plus rapide, vente des objets gris, réparation, réapprovisionnement, rappel de buffs, barre d'infos, discussion à copier, entrées des donjons et temps de vol sur la carte du monde. Chacune se coupe.
+- **Quêtes et voyages** : une flèche vers ta quête, le prochain arrêt en vol, et ce que les monstres laissent pour tes quêtes.
+- **Compteur de farm** : ton or par heure, d'un bouton sur ta barre d'action. Un familier affamé se voit proposer un plat de tes sacs.
 - **Sacs et banque** de tous tes personnages ; chaque banque se consulte comme la banque de guilde, avec ses dépôts et retraits. Elle reste sur ton ordinateur.
 - Contenu à venir, et une seule recherche en haut de la fenêtre pour les pages, les boss, les objets, les recettes, les quêtes et les membres.
 
@@ -215,6 +236,8 @@ Rien à régler : l'addon détecte ta guilde et échange avec les membres qui l'
 - **Carte et aperçu 3D** : les membres en ligne sur la carte d'Azeroth, à la couleur de leur classe (en donjon, à son entrée), et côte à côte en 3D.
 - **Artisans** : toutes les recettes de tous les membres (« qui sait fabriquer… ? »), et les temps de recharge prêts dans la guilde.
 - **Raids** : sorties, inscriptions, classes par rôle, harmonisations et disponibilités de chacun.
+- **Classement JcJ** : un podium, la course au rang 14 et des trophées chaque semaine.
+- **Discussion de guilde** sur la page d'accueil de la guilde, avec le canal des officiers.
 - **Banque de guilde** : contenu et historique (dépôts, retraits), tenus à jour par celui qui ouvre la banque.
 - **Effort de guilde** : les officiers fixent des objectifs (herbes, composants, patrons rares…), chacun note sa part.
 
@@ -233,7 +256,7 @@ Le contenu de tes sacs et de ta banque n'est jamais partagé. Rien ne sort du je
 ## Sécurité
 
 - Uniquement l'API officielle des addons, aucune automatisation du jeu : une recherche à l'hôtel des ventes ne se lance que quand tu cliques. Un objet s'équipe d'un clic de ta part, hors combat ; une option, coupée au départ, équipe aussi les améliorations déjà liées à toi.
-- Gratuit, code source lisible sous licence GPLv3. Sans publicité, sans demande de dons.
+- Gratuit, code source lisible sous licence GPLv3. Sans publicité, et jamais de demande de dons en jeu.
 
 ## Commandes
 
@@ -249,4 +272,8 @@ Le contenu de tes sacs et de ta banque n'est jamais partagé. Rien ne sort du je
 ## Compatibilité et contact
 
 - Conçu pour WoW Forever (client 1.60.1), clients du jeu en français et en anglais.
-- Bugs et idées : écris-les dans l'onglet **Comments**. Les nouveautés de chaque version sont dans l'onglet **Files**, en anglais et en français.
+- Aide et idées : sur notre [Discord](https://discord.gg/K9qnddkSk6) (#help et #ideas), ou dans l'onglet **Comments**. Les nouveautés de chaque version sont dans l'onglet **Files**, en anglais et en français.
+
+## Soutenir FORGEVER
+
+FORGEVER est gratuit, et chaque fonction est pour tout le monde. Le meilleur moyen d'aider : le faire connaître à ta guilde, et voter pour les idées que tu veux sur [Discord](https://discord.gg/K9qnddkSk6).
