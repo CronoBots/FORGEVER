@@ -29,6 +29,12 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   chaque personnage (on en retire du total d'un clic), recharges suivies au choix, expérience par heure remise à zéro.
 - **Nouvelle version** (Réglages › Social › Mises à jour) : un mot à l'écran quand un membre de ton groupe ou de ton raid,
   ou deux de ta guilde, ont une version plus récente.
+- **Nouveautés** (`/wfo notes`) : les notes des versions précédentes se relisent aussi, et chaque nouveauté a son
+  bouton « Ouvrir » vers la bonne page ou le bon réglage.
+- **Réglages guidés** (`/wfo assistant`, Réglages › Général) : quelques écrans pour choisir tes aides une à une, juste
+  après la fenêtre de bienvenue ; rien n'est coché d'avance.
+- **Signaler un problème** (`/wfo bug`, Réglages › Aide) : les erreurs de l'addon prêtes à copier, et le lien du
+  Discord pour les y coller. Rien n'est envoyé tout seul.
 - **Pendant la montée de niveau** : avant le niveau 60, les scores suivent ton niveau (plus d'Endurance et d'Esprit au début), d'après la forme des poids de Geared Forever reprise par OneForAll (voir NOTICE.md).
 - **Ensembles** (Équipement › Ensembles) : tous les ensembles du jeu, les pièces que tu as déjà (portées, en sac, sur tes autres personnages) et les bonus que tu portes.
 - **Autres classes** : BiS d'une autre classe (page Améliorations) et sorts de son maître (page Sorts à apprendre), pour préparer un autre personnage.

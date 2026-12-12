@@ -139,6 +139,8 @@ JeuxGuilde.lua
 Usage.lua
 UpdateNotes.lua
 WhatsNew.lua
+Assistant.lua
+RapportBug.lua
 ApiList.lua
 Minimap.lua
 Hub.lua

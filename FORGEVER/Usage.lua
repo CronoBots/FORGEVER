@@ -56,10 +56,15 @@ function ns:SetUsageMode(mode)
   elseif mode == "gear" then for _, k in ipairs(GEAR_ONLY_OFF) do opts[k] = false end end
   if ns.OptionsChanged then pcall(ns.OptionsChanged) end
   if self.HideWelcome then self:HideWelcome() end
+  -- Premier choix (fenêtre de bienvenue) : les réglages guidés suivent, une fois (Assistant.lua), après le
+  -- rechargement s'il en faut un
+  local first = prev == nil and self.welcomeOpen
+  if first then self.db.setupGuideDue = true end
   if mode ~= cur then
     askReload(self:UsageLabel(mode))
   else
     ns.Notice("Utilisation : " .. self:UsageLabel(mode) .. ". À changer quand tu veux dans Réglages.")
+    if first and self.ShowSetupGuide and C_Timer then C_Timer.After(0.5, function() pcall(ns.ShowSetupGuide, ns) end) end
   end
 end
 
@@ -138,6 +143,7 @@ function ns:ShowWelcome()
   if welcome then welcome:Hide() end
   welcome = build() -- (refaite à chaque fois : le choix actuel est mis en avant)
   welcome:Show()
+  ns.welcomeOpen = true
 end
 function ns:HideWelcome() if welcome then welcome:Hide() end end
 
