@@ -22,6 +22,9 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Clés des donjons (Instances.lua)** : objets, quêtes et camps d'après l'addon
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later, lui-même
   d'après [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever) ; textes écrits pour FORGEVER.
+- **Territoire des donjons et donjons ajoutés par Forever (Instances.lua)** : camp de la zone de l'entrée et liste des
+  instances propres à WoW Forever d'après l'addon [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever)
+  (Smoergi), licence GPL-3.0-or-later.
 - **Où trouver les composants (ComposantsData.lua)** : marchands, créatures, dépeçage, pêche, contenants et composants
   vendus en quantité limitée d'après l'addon [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi),
   licence GPL-3.0-or-later, lui-même d'après [QuestieDB](https://github.com/Questie/QuestieDB) et Wowhead Forever ; noms

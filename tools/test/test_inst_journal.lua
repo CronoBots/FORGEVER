@@ -44,7 +44,7 @@ print("Tous :", all, "cartes sur cette page,", ticks, "coche,", crests, "blasons
 assert(all >= 5 and all <= 9 and crests == all and ticks == 1, "page de cartes (entre les en-têtes des bandes de niveau) avec blason, une coche")
 -- « Tous » : toutes les instances, page après page
 local seen, count = {}, 0
-for off = 0, 20 do
+for off = 0, 40 do
   WFOHubFrame.instOff = off; ns:ShowHub("instances")
   for _, c in ipairs(v.cards) do if c._shown and not seen[c.zid] then seen[c.zid] = true; count = count + 1 end end
 end
@@ -59,7 +59,7 @@ EJ_GetInstanceByIndex = function(i, raid) if raid and i == 1 then return 1001, "
 EJ_GetInstanceInfo = function(id) if id == 1001 then return "Les profondeurs des Saisons", "", nil, nil, LORE end end
 WFOHubFrame.instOff = 0; ns:ShowHub("instances")
 local deeps
-for off = 0, 20 do
+for off = 0, 40 do
   WFOHubFrame.instOff = off; ns:ShowHub("instances")
   for _, c in ipairs(v.cards) do if c._shown and c.zid == 16871 then deeps = deeps or c.art._tex end end
 end
