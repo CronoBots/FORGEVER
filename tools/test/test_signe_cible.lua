@@ -56,6 +56,8 @@ for _, f in ipairs({ "GetLeft", "GetBottom", "GetWidth", "GetHeight" }) do head[
 head.GetEffectiveScale = function() return 1 end
 ns.TargetOver(head, "Arugal", "alt")
 check("Alt + clic : même macro", sb:GetAttribute("alt-macrotext1") == ns.TargetMacro("Arugal"))
+ns.TargetOver(head, "Loup des bois", nil, true)
+check("bête à apprivoiser (noMark) : cibler sans signe", sb:GetAttribute("macrotext1") == "/targetexact Loup des bois", sb:GetAttribute("macrotext1"))
 -- Quêtes : le donneur, même choix
 hub.instTab = "quests"; ns:ShowHub("instances")
 check("quêtes : l'infobulle de « Cibler » dit le signe", type(v.target.tip) == "string" and (v.target.tip:find("UI-RaidTargetingIcon_5", 1, true) ~= nil or not v.target._shown))
