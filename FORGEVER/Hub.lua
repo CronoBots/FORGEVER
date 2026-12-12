@@ -1597,6 +1597,12 @@ local function talentButton(g, i)
   b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetAllPoints(); pcall(b.tex.SetTexCoord, b.tex, 0.08, 0.92, 0.08, 0.92)
   b.rankBg = b:CreateTexture(nil, "OVERLAY"); b.rankBg:SetSize(22, 14); b.rankBg:SetPoint("BOTTOMRIGHT", 4, -4)
   b.rank = text(b, "GameFontHighlightSmall", 11, "medium"); b.rank:SetPoint("CENTER", b.rankBg, "CENTER", 0, 0)
+  -- Planificateur : clic +1, clic droit -1 (g.onTalentClick, posé par la page)
+  pcall(b.RegisterForClicks, b, "LeftButtonUp", "RightButtonUp")
+  b:SetScript("OnClick", function(self, button)
+    local fn = self.grid.onTalentClick
+    if fn and self.e then GameTooltip:Hide(); fn(self.e, button) end
+  end)
   b:SetScript("OnEnter", function(self)
     local e = self.e
     if not e then return end
@@ -1632,6 +1638,14 @@ local function talentButton(g, i)
         local who = string.format(v > 1 and "%d guides sur %d le prennent" or "%d guide sur %d le prend", v, g2.voteN)
         ns.TrAdd(GameTooltip, want > 0 and (who .. ".") or (who .. " : pas assez pour ce build."), 0.6, 0.6, 0.6)
       end
+    elseif self.grid.planMode then
+      ns.TrAdd(GameTooltip, string.format(ns.FrEn("Prévu %d/%d", "Planned %d/%d"), e.rank, e.max), 1, 0.82, 0)
+      if e.learned then ns.TrAdd(GameTooltip, string.format("Appris %d/%d", e.learned, e.max), 0.6, 0.6, 0.6) end
+      local o = self.grid.order and self.grid.order[e]
+      if o then
+        ns.TrAdd(GameTooltip, o[1] == o[2] and string.format("Pris au niveau %d", o[1]) or string.format(ns.FrEn("Pris aux niveaux %d à %d", "Taken at levels %d to %d"), o[1], o[2]), 0.6, 0.6, 0.6)
+      end
+      ns.TrAdd(GameTooltip, ns.FrEn("Clic : un point de plus · clic droit : un de moins", "Click: one more point · right-click: one less"), 0.3, 1, 0.4)
     else
       ns.TrAdd(GameTooltip, string.format("Appris %d/%d", e.rank, e.max), 1, 0.82, 0)
     end
@@ -1744,7 +1758,7 @@ local function drawTalentGrid(g, trees, cmp)
           for k, o in ipairs(sorted) do t._order[o] = k; sig[k] = tostring(o.max or 0) end
           t._maxSig = table.concat(sig)
         end
-        local _, myCls = UnitClass("player")
+        local myCls = g.whyClass or select(2, UnitClass("player"))
         local W = ns.TALENT_WHY and ns.TALENT_WHY[myCls or ""]
         local MX = ns.TALENT_WHY_MAX and ns.TALENT_WHY_MAX[myCls or ""]
         -- Seulement si l'arbre du jeu a exactement les mêmes talents (rangs max, dans le même ordre) que nos textes :

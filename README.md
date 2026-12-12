@@ -35,6 +35,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   des familiers ; l'alerte des bêtes qui enseignent se règle technique par technique.
 - **Partage de quêtes** : « Tout partager » (une quête par clic), « Partager au groupe » depuis la fiche d'un donjon, et les
   quêtes déjà faites dites aux équipiers qui ont l'addon.
+- **Planifier les talents** (Talents › Afficher › Planifier) : toutes les classes, deux plans chacune, clic pour un point,
+  clic droit pour le retirer, niveau de chaque point ; importer un lien de talentsforever.com ou wowforevertalents.com,
+  copier son plan, reprendre ses talents.
 - **Tout se coupe** : chaque page, même celles d'un même sujet, se masque dans Réglages › Menu.
 - **Préparer la suite** : Tous les objets par emplacement, jusqu'au niveau choisi, par source ; tous les enchantements d'un emplacement (clic droit sur sa case) ; ensembles à ton nom ; poids gardés sous un nom.
 

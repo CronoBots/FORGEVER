@@ -23,7 +23,10 @@ assert(#trees == 0 or shown == total, "une icône par talent")
 -- Lecture seule : un clic ne change rien, et les rangs montrés sont ceux appris
 if trees[1] then
   local b = g.buttons[1]
-  assert(not (b._scripts and b._scripts.OnClick), "pas de clic sur un talent")
+  -- (le clic ne sert qu'au planificateur, Talents › Planifier)
+  local before = b.e.rank
+  if b._scripts and b._scripts.OnClick then b._scripts.OnClick(b, "LeftButton") end
+  assert(not g.onTalentClick and b.e.rank == before, "un clic ne change rien")
   assert(b.rank._text == tostring(b.e.rank), "rang appris affiché")
 end
 local labels = {}

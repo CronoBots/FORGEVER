@@ -16,6 +16,7 @@ EnsemblesData.lua
 ReputationsData.lua
 FamiliersData.lua
 ClassQuestsData.lua
+TalentClassesData.lua
 LooksData.lua
 ItemsData.lua
 BisData.lua
@@ -67,6 +68,7 @@ SetDonjon.lua
 CraftTracker.lua
 Cooldowns.lua
 Talents.lua
+TalentPlans.lua
 TalentBuilds.lua
 TalentBuildsData.lua
 TalentConsensusData.lua

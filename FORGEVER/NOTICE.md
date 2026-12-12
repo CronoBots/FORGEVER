@@ -95,6 +95,11 @@ Copyright (c) 2026 Vincent (CronoBots).
   GPL-3.0-or-later (Data/HunterPets.lua, HunterPetTames.lua, HunterPetSpells.lua, PetTrainers.lua, textes français de
   Locales/frFR.lua), d'après [wow-petopia.com/forever](https://www.wow-petopia.com/forever/) ; positions et noms français
   des bêtes de [QuestieDB](https://github.com/Questie/Questie-db) (GPL-3). Généré par tools/gen_pet_catalog.py.
+- **Arbres de talents de toutes les classes (TalentClassesData.lua)** : place, rangs et prérequis de chaque talent, données
+  de [Talents Forever](https://talentsforever.com) (https://talentsforever.com/data.json), licence
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) : « Data from talentsforever.com ». Reprises dans la forme de
+  [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later (TalentData.lua,
+  TalentSpellIDs.lua). Noms, icônes et descriptions des talents : ceux du jeu. Généré par tools/gen_talent_classes.py.
 - **Quêtes de classe (ClassQuestsData.lua)** : étapes des quêtes de classe et chaînes spéciales de Forever, tirées de
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later
   (Data/ClassQuests.lua, SpecialQuests.lua), d'après [QuestieDB](https://github.com/Questie/Questie-db) (GPL-3). Titres

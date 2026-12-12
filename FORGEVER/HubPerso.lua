@@ -963,12 +963,106 @@ end
 
 -- Talents : « Mes talents » (tes talents appris) et « Talents conseillés » (build de ForeverDB comparé à tes talents).
 -- Arbres en lecture seule : rien ne se remplit à la main, tu apprends tes talents dans la fenêtre du jeu.
+-- Planificateur : toutes les classes, deux plans chacune, codes de build (TalentPlans.lua)
+local function talentPlanPage()
+  local _, myCls = UnitClass("player")
+  if not (ns.TALENT_CLASSES and ns.TALENT_CLASSES[hub.talClass or ""]) then hub.talClass = myCls end
+  local token = hub.talClass
+  local trees = ns.TalentClassTrees and ns.TalentClassTrees(token)
+  local g = hub.talGrid
+  if not trees then hub.pageSub:SetText(""); showText("Arbres de talents de cette classe introuvables.") return end
+  local classes = {}
+  for _, c in ipairs(ns.TalentPlanClasses()) do classes[#classes + 1] = { c, className(c) .. (c == myCls and ns.FrEn(" (ta classe)", " (your class)") or "") } end
+  ns._ToolChoice(2, "Classe", classes, token, function(v) hub.talClass = v; ns:ShowHub("talents") end)
+  local slot = ns.TalentPlanSlot(token)
+  local slots = {}
+  for i = 1, 2 do
+    local p = ns.TalentPlanOf(token, i)
+    slots[i] = { i, "Plan " .. i .. (#p.order > 0 and ("   |cff8a94a6" .. #p.order .. " / 51|r") or ""), "Plan " .. i }
+  end
+  ns._ToolChoice(3, "", slots, slot, function(v) ns.TalentPlanSlot(token, v); ns:ShowHub("talents") end).tip = "Deux plans par classe, gardés pour tous tes personnages"
+  local mine = ns.TalentMineByCode(token)
+  local acts = { { "import", ns.FrEn("Importer un build…", "Import a build…") }, { "export", ns.FrEn("Copier ce plan", "Copy this plan") } }
+  if mine then acts[#acts + 1] = { "mine", ns.FrEn("Reprendre mes talents", "Use my talents") } end
+  acts[#acts + 1] = { "clear", ns.FrEn("Effacer ce plan", "Clear this plan") }
+  toolButton(4, "Build ▾", 90, function(self)
+    openChoiceMenu(self, acts, function(k)
+      if k == "import" then
+        ns.Ask({ text = ns.FrEn("Colle ici un lien de talentsforever.com ou de wowforevertalents.com, ou un texte de build (Ctrl+V).",
+            "Paste a talentsforever.com or wowforevertalents.com link, or a build text (Ctrl+V)."), edit = "", max = 0,
+          accept = ns.FrEn("Importer", "Import"), onAccept = function(t)
+            local cls, ranks = ns.TalentParseBuild(t)
+            if not cls then ns.Notice(ranks) return end
+            hub.talClass = cls
+            local ok, why = ns.TalentPlanSet(cls, ranks)
+            if not ok then ns.Notice(why) return end
+            ns.Notice(string.format(ns.FrEn("Build importé dans le plan %d (%s).", "Build imported into plan %d (%s)."), ns.TalentPlanSlot(cls), className(cls)))
+            ns:ShowHub("talents")
+          end })
+      elseif k == "export" then
+        ns:ShowText(ns.FrEn("Ton plan de talents", "Your talent plan"), ns.FrEn("Ctrl+C pour copier ; il s'importe dans la page Talents.", "Ctrl+C to copy; it imports on the Talents page."), ns.TalentPlanCode(token))
+      elseif k == "mine" then
+        local ok, why = ns.TalentPlanSet(token, mine)
+        if not ok then ns.Notice(why) end
+        ns:ShowHub("talents")
+      elseif k == "clear" then
+        ns.Ask({ text = string.format(ns.FrEn("Effacer le plan %d ?", "Clear plan %d?"), slot), accept = ns.FrEn("Effacer", "Clear"),
+          onAccept = function() ns.TalentPlanClear(token); ns:ShowHub("talents") end })
+      end
+    end)
+  end).tip = "Importer ou copier un build, reprendre tes talents, effacer le plan"
+  local plan = ns.TalentPlanOf(token)
+  local ranks = ns.TalentPlanRanks(plan)
+  local toLearn = 0
+  for ti = 1, 3 do
+    local n = 0
+    for _, e in ipairs(trees[ti].talents) do
+      e.rank = ranks[e.code] or 0
+      e.learned = mine and (mine[e.code] or 0) or nil
+      if e.learned and e.rank > e.learned then toLearn = toLearn + (e.rank - e.learned) end
+      n = n + e.rank
+    end
+    trees[ti].spent = n
+  end
+  hub.scroll:Hide()
+  ns._HideRows()
+  g:Show()
+  g.order, g.votes, g.planMode, g.whyClass = ns.TalentPlanLevels(token), false, true, token
+  g.onTalentClick = function(e, button)
+    local ok, why
+    if button == "RightButton" then ok, why = ns.TalentPlanRemove(token, e.code) else ok, why = ns.TalentPlanAdd(token, e.code) end
+    if not ok and why then ns.Notice(why) end
+    ns:ShowHub("talents")
+  end
+  drawTalentGrid(g, trees)
+  local n = #plan.order
+  hub.pageSub:SetText(string.format(ns.FrEn("%s · plan %d · %d/%d/%d · %d / 51 points%s", "%s · plan %d · %d/%d/%d · %d / 51 points%s"), className(token), slot,
+    trees[1].spent, trees[2].spent, trees[3].spent, n, mine and toLearn > 0 and " · " .. ns.N(toLearn, "point à apprendre", "points à apprendre") or "")
+    .. "\n|cff9a9a9a" .. ns.FrEn("Clic : un point de plus · clic droit : un de moins · survol : le niveau de chaque point.", "Click: one more point · right-click: one less · hover: the level of each point.") .. "|r")
+end
+
 PAGE_FUNCS.talents = function()
   local trees = ns:TalentTrees()
   hub.pageTitle:SetText("Talents")
   clearToolbar()
-  if #trees == 0 then hub.pageSub:SetText(""); showText("Arbres de talents pas encore reçus. Ouvre la fenêtre des talents du jeu une fois, puis reviens.") return end
-  local builds = ns:ClassBuilds(trees)
+  hub.talGrid.planMode, hub.talGrid.onTalentClick, hub.talGrid.whyClass = false, false, false
+  local builds = #trees > 0 and ns:ClassBuilds(trees) or {}
+  if hub.talTab == "plan" or #trees == 0 then
+    -- (sans arbres du jeu : le planificateur, qui n'en a pas besoin)
+    hub.talTab = "plan"
+    local entries = { { "trees", "Mes talents" }, { "plan", ns.FrEn("Planifier", "Plan") } }
+    if #builds > 0 then entries[#entries + 1] = { header = "Builds conseillés" } end
+    for _, bd in ipairs(builds) do entries[#entries + 1] = { bd.key, bd.name .. "  " .. bd.split } end
+    toolButton(1, ns.FrEn("Afficher : planifier ▾", "Show: plan ▾"), 200, function(self)
+      openChoiceMenu(self, entries, function(v)
+        hub.talTab = (v == "trees" or v == "plan") and v or "builds"
+        for _, bd in ipairs(builds) do if bd.key == v then ns:ApplyBuild(bd) end end
+        resetScroll(); ns:ShowHub("talents")
+      end, "plan")
+    end).tip = "Tes talents, un build conseillé, ou ton plan pour n'importe quelle classe"
+    talentPlanPage()
+    return
+  end
   -- Build suivi périmé (talents changés depuis) : remis sur celui qui correspond à tes talents, sans message
   if ns.TalentPlanSync then pcall(ns.TalentPlanSync, ns, trees, true, builds) end
   if hub.talTab ~= "builds" or #builds == 0 then hub.talTab = "trees" end
@@ -976,18 +1070,19 @@ PAGE_FUNCS.talents = function()
   local cur = #builds > 0 and (ns:FollowedBuild(builds, trees, ns:ChosenBuildKey()) or builds[1]) or nil
   local seq = cur and ns:BuildSequence(cur, trees) or {}
   -- Une seule liste : tes talents, ou un des builds conseillés (il devient le build suivi)
-  if #builds > 0 then
-    local entries = { { "trees", "Mes talents" }, { header = "Builds conseillés" } }
+  do
+    local entries = { { "trees", "Mes talents" }, { "plan", ns.FrEn("Planifier", "Plan") } }
+    if #builds > 0 then entries[#entries + 1] = { header = "Builds conseillés" } end
     for _, bd in ipairs(builds) do entries[#entries + 1] = { bd.key, bd.name .. "  " .. bd.split } end
     local onBuild = hub.talTab == "builds"
     local tb = toolButton(1, "Afficher : " .. (onBuild and cur.name or "mes talents") .. " ▾", 240, function(self)
       openChoiceMenu(self, entries, function(v)
-        hub.talTab = v == "trees" and "trees" or "builds"
+        hub.talTab = (v == "trees" or v == "plan") and v or "builds"
         for _, bd in ipairs(builds) do if bd.key == v then ns:ApplyBuild(bd) end end
         resetScroll(); ns:ShowHub("talents")
       end, onBuild and cur.key or "trees")
     end)
-    tb.tip = onBuild and ns.BuildSourceText(cur) or "Tes talents, ou un build conseillé comparé aux tiens"
+    tb.tip = onBuild and ns.BuildSourceText(cur) or "Tes talents, un build conseillé comparé aux tiens, ou ton plan pour n'importe quelle classe"
   end
   local budget = ns:TalentBudget()
   hub.scroll:Hide()
