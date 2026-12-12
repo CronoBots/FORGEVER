@@ -2331,7 +2331,10 @@ local function drawInstCards(v, list, bands, hidden, lines)
         c.name:SetText(x.name); c.name:SetTextColor(1, 0.82, 0.3)
         local k = fillInstCommon(c, x, crest)
         c.name:SetPoint("RIGHT", c, "RIGHT", k and -40 or -12, 0)
-        c.lvl:SetText(lvlText .. (x.raid and (" · Raid · " .. x.size .. " joueurs") or "") .. (terr and (" · " .. terr) or ""))
+        -- (sous le nom : « Nouveau », et le territoire de l'entrée ; le bas de la carte garde le niveau et les gains)
+        local isNew = c.new:GetText() ~= ""
+        if terr then c.new:SetText((isNew and "Nouveau  ·  " or "") .. terr) end
+        c.lvl:SetText(lvlText .. (x.raid and (" · Raid · " .. x.size .. " joueurs") or ""))
         c.lvl:SetTextColor(levelColor(x, lvl))
       end
       local a = accent()

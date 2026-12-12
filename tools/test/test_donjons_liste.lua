@@ -49,9 +49,10 @@ local seen, heads = sweep()
 check("bandes : Raids de 10, 20 et 40 joueurs", heads.r10 and heads.r20 and heads.r40 and heads.r10:find("Raids de 10 joueurs", 1, true) ~= nil, heads.r10)
 -- Carte : « Nouveau » et territoire
 local thanes, rfc = seen[16919], seen[2437]
-check("carte de la salle des Thanes : « Nouveau »", thanes and thanes.new == "Nouveau", thanes and thanes.new)
-check("carte du Gouffre de Ragefeu : pas « Nouveau », terre de la Horde", rfc and rfc.new == "" and rfc.lvl:find("Terre de la Horde", 1, true) ~= nil, rfc and rfc.lvl)
-check("carte de la salle des Thanes : terre de l'Alliance", thanes and thanes.lvl:find("Terre de l'Alliance", 1, true) ~= nil)
+check("carte de la salle des Thanes : « Nouveau » sous son nom", thanes and thanes.new:find("^Nouveau") ~= nil, thanes and thanes.new)
+check("carte du Gouffre de Ragefeu : pas « Nouveau », terre de la Horde", rfc and rfc.new == "Terre de la Horde", rfc and rfc.new)
+check("carte de la salle des Thanes : terre de l'Alliance", thanes and thanes.new == "Nouveau  ·  Terre de l'Alliance", thanes and thanes.new)
+check("carte d'un donjon de terre contestée : rien sous son nom", seen[1337] and seen[1337].new == "", seen[1337] and seen[1337].new)
 
 -- Bande repliée : gardée dans la sauvegarde (d'une session à l'autre)
 hub.instOff = 0; ns:ShowHub("instances")
