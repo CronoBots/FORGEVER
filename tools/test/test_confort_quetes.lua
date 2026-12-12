@@ -306,7 +306,34 @@ GUIDS.nameplate1 = SECRET; LINES.nameplate1 = { { type = SECRET, leftText = SECR
 check("valeurs secrètes : aucun repère, sans erreur", not marks[p1]._shown)
 GUIDS.nameplate1 = "Creature-0-4170-1-12-3124-000012"; INSTANCE = true; dirty(); check("en donjon : aucun repère", not marks[p1]._shown); INSTANCE = false
 p1.UnitFrame.HealthBarsContainer = p1; dirty(); check("de retour dehors", marks[p1]._shown)
-for _, pos in ipairs({ "left", "top", "right" }) do ns:SetConfort("questMarkPos", pos); check("position " .. pos, marks[p1]._shown) end
+local pts
+rawset(marks[p1], "SetPoint", function(_, ...) pts[#pts + 1] = { ... } end)
+local WANT = { left = "RIGHT", top = "BOTTOM", topleft = "BOTTOMLEFT", topright = "BOTTOMRIGHT", right = "LEFT" }
+for _, pos in ipairs({ "left", "top", "topleft", "topright", "right" }) do
+  pts = {}; ns:SetConfort("questMarkPos", pos)
+  check("position " .. pos, marks[p1]._shown and pts[1] and pts[1][1] == WANT[pos], pts[1] and pts[1][1])
+end
+pts = {}; ns:SetConfort("questMarkX", 20); ns:SetConfort("questMarkY", -10)
+local last = pts[#pts]
+check("décalage : 20 vers la droite, 10 vers le bas", last and last[1] == "LEFT" and last[4] == 4 + 20 and last[5] == -10, last and (tostring(last[4]) .. "," .. tostring(last[5])))
+pts = {}; ns:SetConfort("questMarkPos", "top"); last = pts[#pts]
+check("décalage aussi au-dessus", last and last[1] == "BOTTOM" and last[4] == 20 and last[5] == 18 - 10)
+ns:SetConfort("questMarkX", 0); ns:SetConfort("questMarkY", 0); ns:SetConfort("questMarkPos", "right")
+-- Position reprise de OneForAll (qol.questMarkAt) : la place la plus proche et le décalage qui reste
+local function ofa(a) return ns.ConfortRow("questMarkX").fromOfa(a), ns.ConfortRow("questMarkY").fromOfa(a) end
+local PRESETS = { left = { z = "L", x = -0.65, y = 0 }, topleft = { z = "C", x = 0.06, y = 1.5 }, top = { z = "C", x = 0.5, y = 1.5 },
+  topright = { z = "C", x = 0.88, y = 1.5 }, right = { z = "R", x = 0.8, y = 0 } }
+local same = true
+for name, a in pairs(PRESETS) do
+  local x, y = ofa(a)
+  if ns._QuestMarkFromOfa(a) ~= name or x ~= 0 or y ~= 0 then same = false; print("  " .. name .. " → " .. tostring(ns._QuestMarkFromOfa(a)) .. " " .. tostring(x) .. "," .. tostring(y)) end
+end
+check("OneForAll : ses cinq places retrouvées sans décalage", same)
+local x, y = ofa({ z = "R", x = 1.9, y = 1 })
+check("OneForAll : déplacé à droite et vers le haut", ns._QuestMarkFromOfa({ z = "R", x = 1.9, y = 1 }) == "right" and x == 20 and y == 20, tostring(x) .. "," .. tostring(y))
+x, y = ofa({ z = "L", x = -4, y = -3 })
+check("OneForAll : très loin, ramené au plus grand décalage", x == -50 and y == -50, tostring(x) .. "," .. tostring(y))
+check("OneForAll : rien de déplacé, rien de repris", ofa(nil) == nil and ofa({ z = "X", x = 1, y = 1 }) == nil)
 FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1"); check("barre partie : repère caché", not marks[p1]._shown)
 dirty(); ns:SetConfort("questMarks", false); check("option coupée : repères cachés", not marks[p1]._shown)
 
