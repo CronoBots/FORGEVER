@@ -231,6 +231,83 @@ ns.ConfortEvent({ KEY }, { "LOOT_HISTORY_UPDATE_DROP", "LOOT_HISTORY_UPDATE_ENCO
 end)
 ns.ConfortWhen(KEY, function(on) if on == false or not ns:ConfortOn(KEY) then close() end end)
 
+---------------------------------------------------------------------------
+-- Fenêtre de jet du jeu (Besoin / Cupidité) : une étoile sur un objet de ta liste de souhaits, une flèche sur une
+-- amélioration pour ta spé. Affichage seulement : rien n'est écrit sur ses cadres (marques gardées ici), le jet reste
+-- le tien. Cadres GroupLootFrame1 à 4 du jeu ; frame.rollID est posé avant leur affichage (GroupLootFrame.lua).
+---------------------------------------------------------------------------
+local rollMarks = setmetatable({}, { __mode = "k" }) -- cadre du jeu → { star, arrow, id }
+local function rollLink(id)
+  if GetLootRollItemLink then
+    local ok, l = pcall(GetLootRollItemLink, id)
+    if ok and str(l) then return l end
+  end
+  if C_TooltipInfo and C_TooltipInfo.GetLootRollItem then
+    local ok, d = pcall(C_TooltipInfo.GetLootRollItem, id)
+    if ok and type(d) == "table" and str(d.hyperlink) then return d.hyperlink end
+  end
+end
+-- Amélioration pour ta spé, et objet que tu peux porter (même règle que le conseil aux jets, Extras.lua)
+local function rollUpgrade(id, link)
+  if not (ns.IsUpgrade and ns.GetEquipLoc) then return false end
+  local i = ns.ItemInfo and ns.ItemInfo(link)
+  local loc = (i and i.loc) or ns.GetEquipLoc(link)
+  if not (loc and (ns.LOC_SLOTS[loc] or ns.MH_LOCS[loc] or ns.OH_LOCS[loc] or ns.TWOH_LOCS[loc])) then return false end
+  if i and i.db and not ns:CanWear(i.db) then return false end
+  if ns.CanUseRollItem and not ns:CanUseRollItem(id) then return false end
+  local ok, up = pcall(ns.IsUpgrade, ns, link)
+  return ok and up and true or false
+end
+local function rollArt(tex, atlas, file)
+  if not (ns.GameArt and ns.GameArt(tex, atlas)) then tex:SetTexture(file); tex:Show() end
+end
+local markRoll
+markRoll = function(frame, again)
+  local m = rollMarks[frame]
+  local id = ns:ConfortOn("rollMarks") and frame:IsShown() and num(frame.rollID) or nil
+  local link = id and rollLink(id)
+  local itemID = link and tonumber(link:match("item:(%d+)"))
+  local wish = itemID and ns.Wishlist and ns:Wishlist()[itemID] and true or false
+  local up = link and rollUpgrade(id, link) or false
+  if not (wish or up) then
+    if m then m.star:Hide(); m.arrow:Hide() end
+    -- Objet pas encore connu du client : un seul nouvel essai, s'il s'agit toujours du même jet
+    if link and not again and ns.GetItemStatTable and not ns:GetItemStatTable(link) then
+      C_Timer.After(0.6, function() if frame.rollID == id then markRoll(frame, true) end end)
+    end
+    return
+  end
+  if not m then
+    local icon = frame.IconFrame or frame
+    m = {}
+    m.star = icon:CreateTexture(nil, "OVERLAY", nil, 7)
+    m.star:SetSize(18, 18); m.star:SetPoint("TOPLEFT", icon, "TOPLEFT", -6, 6)
+    m.arrow = icon:CreateTexture(nil, "OVERLAY", nil, 7)
+    m.arrow:SetSize(18, 18); m.arrow:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 5, -5)
+    rollArt(m.star, "PetJournal-FavoritesIcon", "Interface\\Common\\FavoritesIcon")
+    rollArt(m.arrow, "bags-greenarrow", "Interface\\Buttons\\UI-MicroStream-Green")
+    rollMarks[frame] = m
+  end
+  m.star:SetShown(wish); m.arrow:SetShown(up)
+end
+local rollHooked = false
+local function rollFrames()
+  local out = {}
+  for i = 1, (NUM_GROUP_LOOT_FRAMES or 4) do
+    local f = _G["GroupLootFrame" .. i]
+    if f and f.HookScript then out[#out + 1] = f end
+  end
+  return out
+end
+ns.ConfortWhen("rollMarks", function(on)
+  if on and not rollHooked then
+    rollHooked = true
+    for _, f in ipairs(rollFrames()) do f:HookScript("OnShow", function(self) markRoll(self) end) end
+  end
+  for _, f in ipairs(rollFrames()) do markRoll(f) end
+end)
+ns._RollMarks = rollMarks -- (tests)
+
 -- À la demande : /wfo jets, ou depuis les réglages
 function ns:ShowRolls()
   if manual and win and win:IsShown() then close() return end
@@ -239,6 +316,8 @@ function ns:ShowRolls()
 end
 ns.ConfortDefine("donjons", "Butin du groupe", {
   { key = "rollAdvice", opt = "rollAdvice", label = "Conseil aux jets de butin", desc = "Un mot à l'écran quand l'objet à jouer est une amélioration pour toi." },
+  { key = "rollMarks", label = "Étoile et flèche sur les jets", def = false, ofa = "gearValue", ofaDef = true,
+    desc = "Sur la fenêtre où tu choisis Besoin ou Cupidité : une étoile pour un objet de ta liste de souhaits, une flèche pour une amélioration." },
   { key = KEY, label = "Jets de butin du groupe", def = false,
     desc = "Qui a pris besoin ou cupidité, les dés, le gagnant, et ce que l'objet t'apporte. La fenêtre se range toute seule.",
     more = { { key = "rollShow", kind = "action", button = "Derniers résultats…", run = function() ns:ShowRolls() end } } },
