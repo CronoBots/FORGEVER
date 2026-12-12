@@ -18,16 +18,42 @@ ns.ConfortDefine("alertes", "Sorts et métiers", {
 -- Fenêtre du donjon (DungeonWindow.lua) : sa taille, son opacité, verrouillée ou non ; ce que montre la ligne de la course
 local function look() if ns.DungeonWindowLook then ns.DungeonWindowLook() end end
 local function foot() if ns.RefreshDungeonWindow then ns:RefreshDungeonWindow() end end
+-- Tailles proposées (125 : gardée pour ceux qui l'avaient choisie) ; un réglage repris de OneForAll va à la plus proche
+local SCALES = { 60, 70, 80, 90, 100, 110, 120, 125, 130, 140, 150, 160, 170, 180, 190, 200 }
+local scaleOpts = {}
+for _, v in ipairs(SCALES) do scaleOpts[#scaleOpts + 1] = { v, v .. " %" } end
+local function nearest(list, v)
+  if not ns.isNum(v) then return nil end
+  local best
+  for _, x in ipairs(list) do if not best or math.abs(x - v) < math.abs(best - v) then best = x end end
+  return best
+end
+ns.DW_SCALES = SCALES
+local BOSS_MAX = { 3, 5, 8, 10, 15, 20 }
+local function bossMaxOpts() local o = { { 0, "Tous" } }; for _, v in ipairs(BOSS_MAX) do o[#o + 1] = { v, tostring(v) } end return o end
 ns.ConfortDefine("donjons", "Dans l'instance", {
   { key = "dungeonWindow", opt = "dungeonWindow", label = "Ouvrir la fenêtre du donjon en entrant", desc = "Une petite fenêtre avec les boss et le butin qui t'améliore." },
-  { key = "dwLock", parent = "dungeonWindow", label = "Fenêtre du donjon verrouillée", desc = "Elle ne bouge plus quand tu la glisses.", def = false },
-  { key = "dwScale", parent = "dungeonWindow", kind = "choice", label = "Taille de la fenêtre du donjon", def = 100, changed = look,
-    options = { { 80, "80 %" }, { 90, "90 %" }, { 100, "100 %" }, { 110, "110 %" }, { 125, "125 %" } } },
+  { key = "dwLock", parent = "dungeonWindow", label = "Fenêtre du donjon verrouillée", desc = "Elle ne bouge plus quand tu la glisses, et sa taille non plus.", def = false, changed = look },
+  { key = "dwScale", parent = "dungeonWindow", kind = "choice", label = "Taille de la fenêtre du donjon", desc = "Aussi en tirant son coin en bas à droite.", def = 100, changed = look,
+    options = scaleOpts, ofa = "runTracker.scale", fromOfa = function(v) return ns.isNum(v) and nearest(SCALES, v * 100) or nil end },
   { key = "dwAlpha", parent = "dungeonWindow", kind = "choice", label = "Opacité de la fenêtre du donjon", def = 100, changed = look,
     options = { { 100, "100 %" }, { 90, "90 %" }, { 80, "80 %" }, { 70, "70 %" }, { 60, "60 %" } } },
+  { key = "dwPicture", parent = "dungeonWindow", label = "Image du donjon en fond", desc = "Son illustration, assombrie, derrière le titre et le temps.", def = false, changed = foot,
+    ofa = "runTracker.picture", ofaDef = true },
+  { key = "dwBossList", parent = "dungeonWindow", label = "Boss en liste", desc = "Une ligne par boss avec son nom et l'heure où il est tombé, au lieu des portraits.", def = false, changed = foot,
+    ofa = "runTracker.grid", fromOfa = function(v) if v == nil then return nil end return v == false end },
+  { key = "dwBossPerRow", parent = "dungeonWindow", kind = "choice", label = "Portraits des boss par rangée", desc = "Moins par rangée : des portraits plus grands.", def = 9, changed = foot,
+    options = { { 4, "4" }, { 5, "5" }, { 6, "6" }, { 7, "7" }, { 8, "8" }, { 9, "9" } }, ofa = "runTracker.gridPer", fromOfa = function(v) return ns.isNum(v) and nearest({ 4, 5, 6, 7, 8, 9 }, v) or nil end },
+  { key = "dwBossMax", parent = "dungeonWindow", kind = "choice", label = "Boss montrés", desc = "Ceux qui restent d'abord ; les autres derrière un « + ».", def = 0, changed = foot,
+    options = bossMaxOpts(), ofa = "runTracker.maxVisible", fromOfa = function(v) return ns.isNum(v) and nearest(BOSS_MAX, v) or nil end },
+  { key = "dwAllQuests", parent = "dungeonWindow", label = "Toutes les quêtes du donjon", desc = "Pas seulement celles de ton journal ou qui t'améliorent, avec le compte de celles prises ou rendues.", def = false, changed = foot,
+    ofa = "runTracker.questsFolded", fromOfa = function(v) if v == nil then return nil end return v == false end },
   { key = "dungeonRun", parent = "dungeonWindow", label = "Temps, expérience et or du donjon", desc = "En haut de la fenêtre du donjon. Survole la ligne pour voir ton record, clique pour tes derniers donjons, clic droit pour une nouvelle course.", def = true, ofa = "runTracker",
     more = { { key = "dungeonRuns", kind = "action", button = "Historique…", run = function() ns:ShowDungeonRuns() end } } },
   { key = "runTime", parent = "dungeonRun", label = "Le temps", def = true, changed = foot },
+  { key = "runDelta", parent = "runTime", label = "Écart avec ton record", desc = "En direct pendant la course : en vert ton avance, en rouge ton retard.", def = true, changed = foot },
+  { key = "runStart", parent = "runTime", kind = "choice", label = "Le temps part", desc = "Pour la prochaine course. Chaque façon de compter a son record.", def = "entry", changed = foot,
+    options = { { "entry", "En entrant" }, { "kill", "Au premier ennemi vaincu" }, { "boss", "Au premier boss" } } },
   { key = "runXP", parent = "dungeonRun", label = "L'expérience gagnée", def = true, changed = foot },
   { key = "runGold", parent = "dungeonRun", label = "L'or et le butin", def = true, changed = foot },
   { key = "wfoDungeon", label = "Dans un donjon, /wfo ouvre sa fiche", desc = "La commande /wfo et la touche de FORGEVER ouvrent directement la fiche du donjon où tu es : boss, butin et quêtes.", def = false },
