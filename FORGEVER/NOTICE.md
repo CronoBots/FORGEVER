@@ -57,6 +57,11 @@ Copyright (c) 2026 Vincent (CronoBots).
   butin donnés par « What's Training? » v12 (licence MIT).
 - **Recettes qui tombent sur des monstres de toutes les zones (RecipeWorldData.lua)** : niveaux des monstres et zone, tirés de
   « What's Training? » v12 (Fusionpit), licence MIT (texte ci-dessous). Généré par tools/gen_recipe_world.lua.
+- **Sorts appris par quête, grimoires du démoniste, rangs qui remplacent les précédents, factions des maîtres
+  (TrainerExtraData.lua) ; donneurs des quêtes de recette (RecipeQuestGiversData.lua)** : « What's Training? » v12
+  (Fusionpit), version WoW Forever, licence MIT (texte ci-dessous). Règle de prix de Forever (10 % à Honoré, 10 % de plus
+  au grade 3 en JcJ) relevée par What's Training (Pricing.lua). Générés par tools/gen_trainer_extra.lua et
+  tools/gen_recipe_quest_givers.lua.
 - **Page Confort (Confort*.lua, HubConfort.lua)** : la liste des aides et leur comportement s'inspirent de la page
   « Quality of Life » de [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence
   GPL-3.0-or-later ; code écrit pour FORGEVER, même licence.

@@ -146,19 +146,30 @@ end
 function ns:ProfessionPlan(p, ahead, light)
   ahead = ahead or 25
   local level, fac = UnitLevel("player") or 1, myFaction()
-  local res = { now = {}, ranks = {}, soon = {}, elsewhere = {}, locked = {}, costNow = 0, known = 0, total = 0 }
+  -- ignored : recettes ignorées (clic droit) ; otherSide : recettes que seul l'autre camp trouve (vendeur, quête) ;
+  -- on peut les acheter à l'hôtel des ventes
+  local res = { now = {}, ranks = {}, soon = {}, elsewhere = {}, locked = {}, ignored = {}, otherSide = {}, costNow = 0, known = 0, total = 0 }
   local prof = p.prof or ns.ProfFrName and ns.ProfFrName(p.name) or p.name
   local mySpec = self:ProfessionSpec(prof) or self:InferProfessionSpec(prof, p.skillLine)
   res.spec = mySpec
   local blockedList, trainers = self:TrainerBlocked(), self:ProfTrainers(prof)
   local myMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
   for _, r in ipairs(recipes(p.skillLine)) do
-    if (not r.side or r.side == fac) and (not r.onlySide or not fac or r.onlySide == fac)
+    local other = r.onlySide and fac and r.onlySide ~= fac
+    if other then
+      if not light and r.skill <= p.rank + ahead and not isKnown(r) and self:RecipeOpen(r) then
+        r._why = (r.onlySide == "A" and "côté Alliance" or "côté Horde") .. " : hôtel des ventes ou un ami"
+        res.otherSide[#res.otherSide + 1] = r
+      end
+    elseif (not r.side or r.side == fac)
       and not (light and (r.rank or r.skill > p.rank or (r.level or 0) > level or not r.src:find("t", 1, true)))
       and (r.rank or isKnown(r) or self:RecipeOpen(r)) then
       res.total = res.total + 1
       if isKnown(r) then
         res.known = res.known + 1
+      elseif r.spell and ns.TrainerIgnored and ns.TrainerIgnored(r.spell) then
+        r._why = nil
+        res.ignored[#res.ignored + 1] = r
       else
         r._why = nil -- recettes gardées en mémoire : le motif d'un calcul précédent ne doit pas rester
         local trainer = r.src:find("t", 1, true) ~= nil
@@ -201,7 +212,7 @@ function ns:ProfessionPlan(p, ahead, light)
   end
   if light then return res end
   local function bySkill(a, b) if a.skill ~= b.skill then return a.skill < b.skill end return (a.spell or 0) < (b.spell or 0) end
-  for _, k in ipairs({ "now", "ranks", "soon", "locked" }) do table.sort(res[k], bySkill) end
+  for _, k in ipairs({ "now", "ranks", "soon", "locked", "ignored", "otherSide" }) do table.sort(res[k], bySkill) end
   -- Ailleurs : d'abord ce qui fabrique une amélioration pour toi, puis par compétence décroissante (le plus utile)
   for _, r in ipairs(res.elsewhere) do r._g = self:RecipeGain(r) or 0 end
   table.sort(res.elsewhere, function(a, b)

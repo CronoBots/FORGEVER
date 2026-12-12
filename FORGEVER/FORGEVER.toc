@@ -30,6 +30,7 @@ Enchants.lua
 EnchantEffectsData.lua
 RecipeSourcesData.lua
 RecipeWorldData.lua
+RecipeQuestGiversData.lua
 Optimizer.lua
 Extras.lua
 Guide.lua
@@ -44,6 +45,7 @@ GuildAH.lua
 GuildTasks.lua
 GuildErrors.lua
 TrainerData.lua
+TrainerExtraData.lua
 Trainer.lua
 RecipesData.lua
 RecipeDetailsData.lua

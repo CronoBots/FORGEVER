@@ -157,7 +157,7 @@ check("le maître de la ville où je suis d'abord", has[266].masters[1].map == 1
 check("seulement les maîtres de mon camp", (function() for _, x in ipairs(w) do for _, m in ipairs(x.masters) do if not m.side:find("H") then return false end end end return true end)())
 ns:ShowHub("trainer")
 local shown = 0
-for _, r in ipairs(WFOHubFrame.rows) do if r:IsShown() and r.data and tostring(r.data.key):find("^arme:") then shown = shown + 1 end end
+for _, d in ipairs(WFOHubFrame.list) do if tostring(d.key):find("^arme:") then shown = shown + 1 end end
 check("page des sorts : les maîtrises d'armes à la suite", shown == #w, shown .. "/" .. #w)
 PLAYER.class = "MAGE"; go(1454)
 check("mage : ni écurie ni munitions, mais son maître des portails", count("ecurie") + count("munitions") == 0 and find("classe", function(d) return d.extra == "MAGE:portal" end) ~= nil)

@@ -38,12 +38,36 @@ local function entries(class)
   return out
 end
 
-local function known(id)
-  if ns.PET_ABILITY[id] and petKnownDB()[id] then return true end
-  if not id then return true end
+-- Connu du jeu (grimoire du joueur)
+local function rawKnown(id)
   if IsPlayerSpell then local ok, v = pcall(IsPlayerSpell, id); if ok and v then return true end end
   if IsSpellKnown then local ok, v = pcall(IsSpellKnown, id); if ok and v then return true end end
-  if C_SpellBook and C_SpellBook.IsSpellKnown then local ok, v = pcall(C_SpellBook.IsSpellKnown, id); if ok and v then return true end end
+  local B = C_SpellBook
+  if B and B.IsSpellKnown then local ok, v = pcall(B.IsSpellKnown, id); if ok and v then return true end end
+  if B and B.IsSpellInSpellBook then
+    local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+    local ok, v = pcall(B.IsSpellInSpellBook, id, bank, false); if ok and v then return true end
+  end
+  return false
+end
+-- Rangs qui remplacent les précédents (guerrier, voleur, druide, paladin : TrainerExtraData.lua) : le jeu oublie l'ancien
+-- rang quand tu apprends le suivant ; un rang dépassé compte donc comme connu
+local chainOf
+local function chains()
+  if chainOf then return chainOf end
+  chainOf = {}
+  local _, class = UnitClass("player")
+  for _, l in ipairs((ns.TRAINER_OVERRIDES or {})[class or ""] or {}) do
+    for i, id in ipairs(l) do chainOf[id] = { list = l, at = i } end
+  end
+  return chainOf
+end
+local function known(id)
+  if not id then return true end
+  if ns.PET_ABILITY[id] and petKnownDB()[id] then return true end
+  if rawKnown(id) then return true end
+  local c = chains()[id]
+  if c then for i = c.at + 1, #c.list do if rawKnown(c.list[i]) then return true end end end
   return false
 end
 ns.TrainerKnown = known
@@ -59,42 +83,227 @@ function ns:SpellIcon(id)
   return t or "Interface\\Icons\\INV_Misc_QuestionMark"
 end
 
--- now : à apprendre maintenant ; soon : aux prochains niveaux (jusqu'à +ahead)
-function ns:TrainerList(ahead)
+---------------------------------------------------------------------------
+-- Sorts et recettes ignorés (clic droit sur les pages) : par personnage, tous les rangs d'un même sort ensemble. Ils
+-- sortent des listes, du prix total, des rappels et du bouton « Tout apprendre ».
+---------------------------------------------------------------------------
+local function ignoreDB()
+  if not (ns.db and ns.ConfortChar) then return {} end
+  local c = ns.ConfortChar()
+  c.trainerIgnore = c.trainerIgnore or {}
+  return c.trainerIgnore
+end
+function ns.TrainerIgnored(id) return id ~= nil and ignoreDB()[id] == true end
+local function baseName(id) local n = ns.SpellLabel and (ns:SpellLabel(id)) or nil; return n end
+function ns.TrainerToggleIgnore(id)
+  if not id then return end
+  local db, on = ignoreDB(), not ns.TrainerIgnored(id)
+  local _, class = UnitClass("player")
+  local name = type(id) == "number" and baseName(id)
+  db[id] = on or nil
+  if name then
+    for _, e in ipairs(entries(class)) do if baseName(e.id) == name then db[e.id] = on or nil end end
+  end
+  if ns.RefreshHub then pcall(ns.RefreshHub, ns) end
+  return on
+end
+
+---------------------------------------------------------------------------
+-- Prix chez le maître : réduction de Forever (What's Training, Pricing.lua) : 10 % à Honoré ou mieux avec la ville du
+-- maître, et 10 % de plus avec le grade 3 (sergent) en JcJ, chez les maîtres de ton camp ; la meilleure ville compte
+---------------------------------------------------------------------------
+local function factionPct(fid, mySide)
+  local F = ns.TRAINER_FACTIONS
+  local f = F and F.factions and F.factions[fid]
+  if not f or f.noRep then return 0 end
+  local pct, name, standing = 0, nil, nil
+  if C_Reputation and C_Reputation.GetFactionDataByID then
+    local ok, d = pcall(C_Reputation.GetFactionDataByID, fid)
+    if ok and type(d) == "table" then name, standing = d.name, d.reaction end
+  end
+  if ns.isNum(standing) and standing >= 6 then pct = 10 end
+  if f.side == mySide and ns.PvPRank and (ns:PvPRank() or 0) >= 3 then pct = pct + 10 end
+  return pct, name
+end
+-- role : la classe (« HUNTER »…) ou « PET » (dresseur de familiers) ; rend le pourcentage et la ville qui le donne
+function ns:TrainerDiscount(role)
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  local side = fac == "Alliance" and 1 or (fac == "Horde" and 2 or nil)
+  local roles = ns.TRAINER_FACTIONS and ns.TRAINER_FACTIONS.roles or {}
+  local best, from = 0, nil
+  for _, fid in ipairs(roles[role or ""] and roles[role][fac or ""] or {}) do
+    local p, n = factionPct(fid, side)
+    if p > best then best, from = p, n end
+  end
+  return best, from
+end
+-- Maître d'armes (PNJ) : réduction de sa ville
+function ns:TrainerNpcDiscount(npc)
+  local F = ns.TRAINER_FACTIONS
+  local fid = F and F.npcs and F.npcs[npc]
+  if not fid then return 0 end
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  return factionPct(fid, fac == "Alliance" and 1 or (fac == "Horde" and 2 or nil))
+end
+local function priced(cost, pct) return pct > 0 and math.floor((cost * (100 - pct) + 50) / 100) or cost end
+ns._TrainerPriced = priced -- (tests)
+
+---------------------------------------------------------------------------
+-- Grimoires du démoniste (TrainerExtraData.lua) : appris si le démon présent connaît le sort, ou si tu l'as marqué
+-- toi-même (clic sur la ligne)
+---------------------------------------------------------------------------
+local function tomeDB()
+  if not (ns.db and ns.ConfortChar) then return {} end
+  local c = ns.ConfortChar()
+  c.tomesLearned = c.tomesLearned or {}
+  return c.tomesLearned
+end
+local tomes
+local function tomeList()
+  if tomes then return tomes end
+  tomes = {}
+  for _, row in ipairs(ns.WARLOCK_TOMES or {}) do
+    local lvl, item, cost, fam, spell = row:match("^(%d+)|(%d+)|(%d+)|(%a+)|(%d*)$")
+    if lvl then
+      tomes[#tomes + 1] = { key = "tome:" .. item .. ":" .. fam, lvl = tonumber(lvl), item = tonumber(item), cost = tonumber(cost),
+        family = fam, spell = tonumber(spell), tome = true }
+    end
+  end
+  return tomes
+end
+function ns.TomeLearned(t) return t and tomeDB()[t.key] and true or false end
+function ns.TomeToggle(t)
+  if not t then return end
+  tomeDB()[t.key] = (not ns.TomeLearned(t)) or nil
+  if ns.RefreshHub then pcall(ns.RefreshHub, ns) end
+end
+-- Démon présent : chaque grimoire dont il connaît le sort est noté comme appris (règle de What's Training). Succube et
+-- incube lisent le même grimoire : la succube est la créature 1863, tout autre démon qui connaît ce sort est l'incube.
+local SUCCUBUS = 1863
+function ns:ScanDemonSpells()
+  local _, class = UnitClass("player")
+  local B = C_SpellBook
+  if class ~= "WARLOCK" or not (B and B.IsSpellInSpellBook and UnitExists and UnitExists("pet")) then return end
+  local guid = UnitGUID and UnitGUID("pet")
+  if issecretvalue and issecretvalue(guid) then return end
+  local npc = type(guid) == "string" and tonumber((select(6, strsplit("-", guid)))) or nil
+  local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet or 1
+  local db, changed = tomeDB(), false
+  for _, t in ipairs(tomeList()) do
+    if t.spell and not db[t.key] then
+      local ok, v = pcall(B.IsSpellInSpellBook, t.spell, bank, false)
+      local sayaad = t.family == "Succubus" or t.family == "Incubus"
+      if ok and v and (not sayaad or (t.family == "Succubus") == (npc == SUCCUBUS)) then db[t.key], changed = true, true end
+    end
+  end
+  return changed
+end
+do
+  local f = CreateFrame("Frame")
+  f:RegisterEvent("PLAYER_LOGIN")
+  f:SetScript("OnEvent", function(self, event, unit)
+    if event == "PLAYER_LOGIN" then
+      local _, class = UnitClass("player")
+      if class ~= "WARLOCK" then self:UnregisterAllEvents() return end
+      for _, ev in ipairs({ "UNIT_PET", "PET_BAR_UPDATE" }) do pcall(self.RegisterEvent, self, ev) end
+    elseif event == "UNIT_PET" and unit ~= "player" then return end
+    if self.wait then return end
+    self.wait = true
+    C_Timer.After(1, function() self.wait = false; pcall(ns.ScanDemonSpells, ns) end)
+  end)
+end
+
+---------------------------------------------------------------------------
+-- Tout ce que le maître (et le reste) peut encore t'apprendre
+--   now : maintenant · soon : dans les « ahead » prochains niveaux · later : plus tard · blocked : de ton niveau, mais
+--   un talent ou le rang précédent manque (_why, aussi noté sur les sorts à venir qui demandent un talent)
+--   pet / petLater : techniques de familier, maintenant et bientôt (plus loin : later) · quests : sorts appris par
+--   une quête de classe · tomes : grimoires du démoniste · known : déjà appris (spent : leur prix) · ignored
+--   cost : prix de « now » avec ta réduction (base : sans) · pct, from : réduction et ville qui la donne
+---------------------------------------------------------------------------
+function ns:TrainerPlan(ahead)
+  ahead = ahead or 6
   local _, class = UnitClass("player")
   local level = UnitLevel("player") or 1
   local _, _, raceID = UnitRace("player")
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
+  local pct, from = self:TrainerDiscount(class)
+  local petPct = self:TrainerDiscount("PET")
+  local P = { now = {}, soon = {}, later = {}, blocked = {}, pet = {}, petLater = {}, quests = {}, tomes = {}, known = {}, ignored = {},
+    cost = 0, base = 0, spent = 0, petCost = 0, pct = pct, from = from, petPct = petPct, tomesKnown = 0 }
   local all = entries(class)
   local learnable = {}
-  local now, soon, costNow = {}, {}, 0
-  local petNow, petCost = {}, 0
   -- Deux passes : un rang peut dépendre d'un rang du même niveau qui sera appris en même temps
   for _, e in ipairs(all) do
-    local ok = (not e.fac or e.fac == fac) and (not e.race or e.race == raceID)
-    if ok and e.talent and not known(e.talent) then ok = false end
-    if ok and not known(e.id) then e._ok = true else e._ok = false end
-    if e._ok and e.lvl <= level then learnable[e.id] = true end
+    e._fits = (not e.fac or e.fac == fac) and (not e.race or e.race == raceID)
+    e._known = e._fits and known(e.id)
+    if e._fits and not e._known and e.lvl <= level and not (e.talent and not known(e.talent)) then learnable[e.id] = true end
   end
   for _, e in ipairs(all) do
-    if e._ok then
-      local reqOk = true
-      for _, r in ipairs(e.req) do if not known(r) and not learnable[r] then reqOk = false end end
+    e._why = nil
+    if not e._fits then -- (autre camp ou autre race)
+    elseif e._known then
+      P.known[#P.known + 1] = e; P.spent = P.spent + e.cost
+    elseif ns.TrainerIgnored(e.id) then
+      P.ignored[#P.ignored + 1] = e
+    else
+      local reqOk, missing = true, nil
+      for _, r in ipairs(e.req) do if not known(r) and not learnable[r] then reqOk, missing = false, r end end
+      if e.talent and not known(e.talent) then e._why = { "talent", e.talent } end
       if ns.PET_ABILITY[e.id] then
-        if e.lvl <= level and reqOk then petNow[#petNow + 1] = e; petCost = petCost + e.cost end
+        if e.lvl <= level and reqOk then P.pet[#P.pet + 1] = e; P.petCost = P.petCost + priced(e.cost, petPct)
+        elseif e.lvl <= level + ahead then P.petLater[#P.petLater + 1] = e
+        else P.later[#P.later + 1] = e end
+      elseif e._why and e.lvl <= level then
+        P.blocked[#P.blocked + 1] = e
       elseif e.lvl <= level then
-        if reqOk then now[#now + 1] = e; costNow = costNow + e.cost end
-      elseif e.lvl <= level + (ahead or 4) then
-        soon[#soon + 1] = e
+        if reqOk then
+          P.now[#P.now + 1] = e; P.cost = P.cost + priced(e.cost, pct); P.base = P.base + e.cost
+        else
+          e._why = { "rank", missing }
+          P.blocked[#P.blocked + 1] = e
+        end
+      elseif e.lvl <= level + ahead then P.soon[#P.soon + 1] = e
+      else P.later[#P.later + 1] = e end
+    end
+  end
+  -- Sorts appris par une quête de classe (ta race)
+  for id, rows in pairs((ns.TRAINER_QUESTS or {})[class or ""] or {}) do
+    if not known(id) then
+      for _, row in ipairs(rows) do
+        local races, lvl, areas, quests = row:match("^([^|]*)|(%d+)|([^|]*)|([^|]*)$")
+        local mine = false
+        for r in (races or ""):gmatch("%d+") do if tonumber(r) == raceID then mine = true end end
+        if mine then
+          local q = { id = id, lvl = tonumber(lvl), areas = {}, quests = {}, quest = true }
+          for a in areas:gmatch("%d+") do q.areas[#q.areas + 1] = tonumber(a) end
+          for x in quests:gmatch("%d+") do q.quests[#q.quests + 1] = tonumber(x) end
+          if ns.TrainerIgnored(id) then P.ignored[#P.ignored + 1] = q else P.quests[#P.quests + 1] = q end
+          break
+        end
       end
     end
   end
-  table.sort(now, function(a, b) if a.lvl ~= b.lvl then return a.lvl < b.lvl end return a.id < b.id end)
-  table.sort(soon, function(a, b) if a.lvl ~= b.lvl then return a.lvl < b.lvl end return a.id < b.id end)
-  table.sort(petNow, function(a, b) if a.lvl ~= b.lvl then return a.lvl < b.lvl end return a.id < b.id end)
-  return now, soon, costNow, petNow, petCost
+  -- Grimoires (démoniste)
+  if class == "WARLOCK" then
+    for _, t in ipairs(tomeList()) do
+      if ns.TomeLearned(t) then P.tomesKnown = P.tomesKnown + 1
+      elseif ns.TrainerIgnored(t.key) then P.ignored[#P.ignored + 1] = t
+      else P.tomes[#P.tomes + 1] = t end
+    end
+  end
+  local function byLevel(a, b) if a.lvl ~= b.lvl then return a.lvl < b.lvl end return tostring(a.id or a.key) < tostring(b.id or b.key) end
+  for _, k in ipairs({ "now", "soon", "later", "blocked", "pet", "petLater", "quests", "tomes", "known", "ignored" }) do table.sort(P[k], byLevel) end
+  return P
 end
+
+-- now : à apprendre maintenant ; soon : aux prochains niveaux (jusqu'à +ahead) ; prix avec ta réduction
+function ns:TrainerList(ahead)
+  local P = self:TrainerPlan(ahead or 4)
+  return P.now, P.soon, P.cost, P.pet, P.petCost, P
+end
+ns.TrainerPriced = priced
 
 -- Dresseur de familiers ouvert : chaque technique listée est connue
 function ns:ReadPetTrainer()

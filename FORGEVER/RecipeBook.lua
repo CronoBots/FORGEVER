@@ -479,6 +479,18 @@ local function vendorList(r)
   end
   return list
 end
+-- Donneur d'une quête de recette : { name, sub, map, x, y } (RecipeQuestGiversData.lua, sinon les donneurs de la carte)
+function ns.RecipeQuestGiver(qid)
+  local raw = ns.RECIPE_QUEST_GIVERS and ns.RECIPE_QUEST_GIVERS[tonumber(qid) or 0]
+  if raw then
+    local kind, id, en, map, x, y = raw:match("^(%a)|(%d+)|([^|]*)|(%d+)|([%d.]+)|([%d.]+)$")
+    if kind then
+      local name = kind == "n" and ns.NpcName and ns.NpcName(tonumber(id)) or nil
+      return { name = ns.isStr(name) and name or en, sub = ns.Tr("quête"), map = tonumber(map), x = tonumber(x), y = tonumber(y) }
+    end
+  end
+  return ns.QuestGiverAt and ns.QuestGiverAt(qid) or nil
+end
 -- Numéros de ton camp dans « 12920:H,12939:A » (sans lettre : les deux camps)
 local function mineOf(list)
   local fac, out = myFaction(), {}
@@ -608,16 +620,22 @@ function ns:RecipeSources(e)
     else out[#out + 1] = { "Vendeur", "marchand de recettes" } end
   end
   if has("q") then
-    local t = {}
+    local t, giver = {}, nil
     for _, q in ipairs(r.quests) do
       if not q.fac or not fac or q.fac == fac then
         local n = ns.QuestTitle and ns.QuestTitle(q.id)
         local z = q.area and ns.ZoneName(q.area)
-        t[#t + 1] = (ns.isStr(n) and n or "quête") .. (z and (" (" .. z .. ")") or "")
+        t[#t + 1] = (ns.isStr(n) and n or "quête") .. (q.level and (" (niveau " .. q.level .. ")") or "") .. (z and (" · " .. z) or "")
+        -- Qui la donne, et où (repère sur la carte au clic)
+        giver = giver or ns.RecipeQuestGiver(q.id)
       end
     end
     local side = #t == 0 and #r.quests > 0 and otherSide({ quests = r.quests })
     out[#out + 1] = side or { "Quête", #t > 0 and (table.concat(t, ", ", 1, math.min(2, #t)) .. (#t > 2 and "…" or "")) or "récompense de quête" }
+    if giver and not side then
+      local z = ns.ServiceMapName and ns.ServiceMapName(giver.map)
+      out[#out + 1] = { "Donnée par", giver.name .. (z and z ~= "?" and (" · " .. z) or ""), way = giver }
+    end
   end
   local l, o = dropLines(e), otherLine(e)
   if l then addAll(l) elseif has("d") and not o and not worldLevels(e.spell) then out[#out + 1] = { "Butin", gameSource(e) or "monstres et boss" } end

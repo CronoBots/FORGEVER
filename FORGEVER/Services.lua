@@ -16,8 +16,9 @@ local KIND = {
   ecurie = { "lmHunter", TRACK .. "StableMaster", "Écurie" },
   munitions = { "lmHunter", TRACK .. "Ammunition", "Munitions" },
   repare = { "lmRepair", TRACK .. "Repair", "Réparation" },
+  recette = { "lmRecipes", "Interface\\Icons\\INV_Scroll_03", "Recette à trouver" },
 }
-local ORDER = { "classe", "armes", "banque", "hv", "auberge", "metier", "ecurie", "munitions", "repare" }
+local ORDER = { "classe", "armes", "banque", "hv", "auberge", "metier", "ecurie", "munitions", "repare", "recette" }
 -- Maîtres à part : dresseur de familiers, maître des démons, maître des portails
 local SPECIAL = { pet = "Dresseur de familiers", demon = "Vendeur de grimoires de démon", portal = "Maître des portails" }
 
@@ -66,12 +67,14 @@ local function mapName(map)
   local ok, i = pcall(C_Map.GetMapInfo, map)
   return ok and type(i) == "table" and ns.isStr(i.name) and i.name or "?"
 end
--- Maîtrises que ta classe peut apprendre et que tu n'as pas : { id, level, cost, masters = { lieu… } (le plus proche d'abord) }
-function ns:WeaponsToLearn()
+-- Maîtrises que ta classe peut apprendre et que tu n'as pas : { id, level, cost, price, masters = { lieu… } (le plus proche d'abord) }
+-- all : aussi celles que tu connais (known = true). price : chez le maître le plus proche, avec ta réduction de réputation
+function ns:WeaponsToLearn(all)
   local c, out = class(), {}
   local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
   for _, w in ipairs(weaponData()) do
-    if w.classes[c or ""] and not ns.TrainerKnown(w.id) then
+    local known = ns.TrainerKnown(w.id)
+    if w.classes[c or ""] and (all or not known) then
       local masters = {}
       for _, list in pairs(places("armes")) do
         for _, p in ipairs(list) do
@@ -85,7 +88,12 @@ function ns:WeaponsToLearn()
           if (a.map == here) ~= (b.map == here) then return a.map == here end
           return a.map < b.map
         end)
-        out[#out + 1] = { id = w.id, level = w.level, cost = w.cost, masters = masters }
+        local pct = 0
+        for n in masters[1].extra:gmatch("%d+") do
+          if w.who[tonumber(n)] and ns.TrainerNpcDiscount then pct = math.max(pct, (ns:TrainerNpcDiscount(tonumber(n)))) end
+        end
+        out[#out + 1] = { id = w.id, level = w.level, cost = w.cost, price = ns.TrainerPriced and ns.TrainerPriced(w.cost, pct) or w.cost,
+          masters = masters, known = known or nil }
       end
     end
   end
@@ -107,6 +115,44 @@ local function profPlaces(map, put)
     end
   end
 end
+-- Recettes favorites (étoile du livre de recettes) pas encore apprises : leurs vendeurs, les monstres qui les donnent
+-- et le donneur de leur quête, sur cette carte (ce que What's Training montrait pour les recettes épinglées)
+local function recipePlaces(map, put)
+  local fav = ns.db and ns.db.favRecipes
+  if not (fav and next(fav) and ns.RecipeBySpell) then return end
+  local fac, at, mine = side(), {}, {}
+  for _, p in ipairs(ns:MyProfessions()) do mine[p.skillLine] = true end
+  local function spot(key, n, x, y, recipe)
+    if not (x and y) then return end
+    local p = at[key]
+    if not p then
+      p = { svc = "recette", map = map, x = x, y = y, name = n, recipes = {} }
+      at[key] = p
+      put(p)
+    end
+    p.recipes[#p.recipes + 1] = recipe
+  end
+  for spell in pairs(fav) do
+    local e = ns:RecipeBySpell(spell)
+    local r = e and e.r
+    if r and mine[e.line] and not (ns.TrainerKnown and ns.TrainerKnown(spell)) then
+      local name = ns:RecipeName(r)
+      for _, v in ipairs(r.vendors or {}) do
+        local n = (not v.fac or not fac or v.fac == fac) and ns.RecipeNpc(v.npc)
+        if n and n.map == map then spot("n" .. v.npc, n.name .. " · " .. ns.Tr("vendeur"), n.x, n.y, name) end
+      end
+      for kind, id in tostring(ns.RECIPE_DROPS and ns.RECIPE_DROPS[spell] or ""):gsub("^%d+|", ""):gmatch("([bz]?)(%d+)") do
+        local n = kind ~= "z" and ns.RecipeNpc(id)
+        if n and n.map == map then spot("n" .. id, n.name .. " · " .. ns.Tr(kind == "b" and "boss" or "butin"), n.x, n.y, name) end
+      end
+      for _, q in ipairs(r.quests or {}) do
+        local g = (not q.fac or not fac or q.fac == fac) and ns.RecipeQuestGiver and ns.RecipeQuestGiver(q.id)
+        if g and g.map == map then spot("q" .. q.id, g.name .. " · " .. ns.Tr("quête"), g.x, g.y, name) end
+      end
+    end
+  end
+end
+ns._RecipePlaces = recipePlaces -- (tests)
 function ns._MapServices(map)
   local out = {}
   local me = class()
@@ -114,6 +160,7 @@ function ns._MapServices(map)
   for _, k in ipairs(ORDER) do
     if ns:ConfortOn(KIND[k][1]) and not (KIND[k][1] == "lmHunter" and me ~= "HUNTER") then
       if k == "metier" then profPlaces(map, put)
+      elseif k == "recette" then recipePlaces(map, put)
       else
         for _, p in ipairs(places(k)[map] or {}) do
           if forMe(p.side) and (k ~= "classe" or p.extra:match("^%u+") == me) then put(p) end
@@ -130,6 +177,7 @@ function ns._ServiceTip(tt, p)
   local special = p.svc == "classe" and SPECIAL[p.extra:match(":(%l+)$") or ""]
   if p.svc == "metier" then tt:AddLine(p.prof, 1, 0.82, 0) else ns.TrAdd(tt, special or title, 1, 0.82, 0) end
   tt:AddLine(p.name, 1, 1, 1, true)
+  if p.svc == "recette" then for _, n in ipairs(p.recipes or {}) do tt:AddLine(n, 0.35, 1, 0.45, true) end end
   if p.svc == "metier" then
     tt:AddLine(ns.FrEn("Enseigne jusqu'à " .. p.cap .. " de compétence", "Teaches up to skill " .. p.cap), 0.8, 0.8, 0.85)
     if p.spec then tt:AddLine(ns.Tr(p.spec), 0.8, 0.8, 0.85) end

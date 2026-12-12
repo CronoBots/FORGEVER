@@ -16,6 +16,9 @@ for _, e in ipairs(now) do ids[e.id] = true end
 -- 14281 (Tir des arcanes rang 2, niv. 12) exige 3044, connu : proposé ; 1513 (niv. 14) : pas encore
 print("Tir des arcanes rang 2 proposé :", ids[14281] and "oui" or "NON", " · sort du niveau 14 proposé :", ids[1513] and "OUI (erreur)" or "non")
 ns:ShowHub("trainer")
-local n = 0 for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data and r.data.spellID and not (r.data.key or ""):find("^arme:") then n = n + 1 end end -- (sans les maîtrises d'armes, en dessous)
+local n = 0 for _, d in ipairs(WFOHubFrame.list) do if d.spellID and not (d.key or ""):find("^arme:") then n = n + 1 end end -- (sans les maîtrises d'armes, en dessous)
 print("lignes de la page :", n)
-print((#now > 0 and ids[14281] and not ids[1513] and n == #now + #select(2, ns:TrainerList(6))) and "MAÎTRE OK" or "ÉCHEC")
+local P = ns:TrainerPlan(6)
+local want = #P.now + #P.soon + #P.blocked + #P.quests + #P.pet + #P.petLater
+print("attendu :", want)
+print((#now > 0 and ids[14281] and not ids[1513] and n == want) and "MAÎTRE OK" or "ÉCHEC")

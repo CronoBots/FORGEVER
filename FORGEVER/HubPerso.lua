@@ -478,36 +478,131 @@ PAGE_FUNCS.wish = function()
   showRows(list, "Ta liste est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.")
 end
 
+local trainerShow = { later = false, known = false } -- (sections « Plus tard » et « Déjà appris » ouvertes)
 PAGE_FUNCS.trainer = function()
-  local now, soon, cost, petNow = ns:TrainerList(6)
+  local P = ns:TrainerPlan(6)
+  local now, soon, cost = P.now, P.soon, P.cost
+  local M = ns.MoneyText
+  local _, class = UnitClass("player")
   hub.pageTitle:SetText("Sorts à apprendre")
-  hub.pageSub:SetText(#now > 0 and string.format("%d sort%s à apprendre pour %s (avant réduction de réputation).",
-    #now, #now > 1 and "s" or "", ns.MoneyText(cost)) or (#soon > 0 and "Rien à apprendre pour l'instant. Les prochains sorts sont listés ci-dessous."
+  -- Réduction : 10 % à Honoré avec la ville du maître, 10 % de plus au grade 3 en JcJ (What's Training, Pricing.lua)
+  local disc = P.pct > 0 and string.format(" (%d %% de réduction%s)", P.pct, P.from and (" : " .. P.from) or "") or ""
+  hub.pageSub:SetText(#now > 0 and string.format("%d sort%s à apprendre pour %s%s.", #now, #now > 1 and "s" or "", M(cost), disc)
+    or (#soon + #P.later > 0 and "Rien à apprendre pour l'instant. Les prochains sorts sont listés ci-dessous."
     or "Tu connais tous les sorts de ta classe disponibles chez le maître."))
   clearToolbar()
+  toolButton(1, "Plus tard (" .. #P.later .. ")", 110, function() trainerShow.later = not trainerShow.later; ns:ShowHub("trainer") end, trainerShow.later)
+  toolButton(2, "Déjà appris (" .. #P.known .. ")", 120, function() trainerShow.known = not trainerShow.known; ns:ShowHub("trainer") end, trainerShow.known)
   local list = {}
-  local function row(e, head)
-    local name, rank = ns:SpellLabel(e.id)
-    return { spellID = e.id, title = name .. (rank and (" (" .. rank .. ")") or ""), quality = 1, icon = ns:SpellIcon(e.id),
-      sub = head .. "niveau " .. e.lvl .. (#e.req > 0 and " · rang précédent requis" or "") .. (e.talent and " · talent requis" or ""),
-      right = ns.MoneyText(e.cost), noWish = true }
+  local function head(t, n) if n > 0 then list[#list + 1] = { header = t, count = n } end end
+  -- Rang que tu connais déjà du même sort (au survol)
+  local function knownRank(id)
+    local name = ns:SpellLabel(id)
+    local best
+    for _, e in ipairs(P.known) do
+      local n2, r2 = ns:SpellLabel(e.id)
+      if n2 == name and (not best or e.lvl > best.lvl) then best = { lvl = e.lvl, rank = r2 } end
+    end
+    return best and best.rank
   end
-  for _, e in ipairs(now) do list[#list + 1] = row(e, "|cff00ff00À apprendre|r · ") end
-  for _, e in ipairs(soon) do list[#list + 1] = row(e, "|cffaaaaaaBientôt|r · ") end
-  if petNow and #petNow > 0 then
-    list[#list + 1] = { title = ns.N(#petNow, "technique de familier chez le dresseur de familiers", "techniques de familier chez le dresseur de familiers"), quality = 1,
-      icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", sub = "Chez le dresseur de familiers de ta ville", noWish = true }
+  local function spellRow(e, sub, price, ignored)
+    local name, rank = ns:SpellLabel(e.id)
+    return { key = "sort:" .. e.id, spellID = e.id, title = name .. (rank and (" (" .. rank .. ")") or ""), quality = ignored and 0 or 1,
+      icon = ns:SpellIcon(e.id), sub = sub, right = price and M(price) or nil, noWish = true,
+      tipLines = function()
+        local t, kr = {}, knownRank(e.id)
+        if kr then t[#t + 1] = "|cffaaaaaaTu connais : " .. kr .. "|r" end
+        t[#t + 1] = ignored and "|cff808080Clic droit : ne plus ignorer|r" or "|cff808080Clic droit : ignorer ce sort (tous ses rangs)|r"
+        return t
+      end,
+      onRightClick = function() ns.TrainerToggleIgnore(e.id) end }
+  end
+  -- Niveau, et talent requis pour les sorts à venir
+  local function lvlSub(e)
+    local t = e._why and e._why[1] == "talent" and ns:SpellLabel(e._why[2])
+    return "Niveau " .. e.lvl .. (t and (" · talent requis : " .. t) or "") .. (ns.PET_ABILITY[e.id] and " · chez le dresseur de familiers" or "")
+  end
+  local priced = ns.TrainerPriced
+  head("À apprendre maintenant", #now)
+  for _, e in ipairs(now) do list[#list + 1] = spellRow(e, "|cff00ff00" .. lvlSub(e) .. "|r · chez ton maître de classe", priced(e.cost, P.pct)) end
+  -- Bloqués : de ton niveau, mais il manque un talent ou le rang précédent
+  head("Bloqués", #P.blocked)
+  for _, e in ipairs(P.blocked) do
+    local why, id = e._why and e._why[1], e._why and e._why[2]
+    local n, r = id and ns:SpellLabel(id)
+    local txt = why == "talent" and ("talent requis : " .. (n or "?")) or ("il te faut d'abord " .. (n or "le rang précédent") .. (r and (" (" .. r .. ")") or ""))
+    list[#list + 1] = spellRow(e, "|cffff8000" .. txt .. "|r", priced(e.cost, P.pct))
+  end
+  -- Sorts appris par une quête de classe
+  head("Par une quête de classe", #P.quests)
+  for _, q in ipairs(P.quests) do
+    local area = q.areas[1] and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(q.areas[1])
+    local title = q.quests[1] and ns.QuestTitle and ns.QuestTitle(q.quests[1])
+    list[#list + 1] = spellRow(q, "Niveau " .. q.lvl .. (title and (" · quête « " .. title .. " »") or "") .. (ns.isStr(area) and (" · commence à " .. area) or ""))
+  end
+  -- Techniques de familier (chasseur) : chez le dresseur de familiers
+  if class == "HUNTER" then
+    head("Techniques de familier", #P.pet)
+    for _, e in ipairs(P.pet) do list[#list + 1] = spellRow(e, "|cff00ff00Niveau " .. e.lvl .. "|r · chez le dresseur de familiers", priced(e.cost, P.petPct)) end
+  end
+  -- Grimoires du démoniste : à acheter chez le marchand de grimoires, puis à faire lire au démon
+  if class == "WARLOCK" then
+    local lvl = UnitLevel("player") or 1
+    local ready = 0
+    for _, t in ipairs(P.tomes) do if t.lvl <= lvl then ready = ready + 1 end end
+    head("Grimoires du démon", #P.tomes)
+    for _, t in ipairs(P.tomes) do
+      local nm = itemName(t.item)
+      local fam = ns.Tr(({ Imp = "Diablotin", Voidwalker = "Marcheur du Vide", Succubus = "Succube", Incubus = "Incube", Felhunter = "Chasseur corrompu" })[t.family] or t.family)
+      list[#list + 1] = { key = t.key, id = t.item, title = nm, quality = 1, noWish = true,
+        sub = (t.lvl <= lvl and "|cff00ff00" or "") .. "Niveau " .. t.lvl .. (t.lvl <= lvl and "|r" or "") .. " · " .. fam .. " · chez le marchand de grimoires",
+        right = M(t.cost), extraTip = "Clic : déjà appris par ton démon · clic droit : ignorer",
+        onClick = function() ns.TomeToggle(t) end, onRightClick = function() ns.TrainerToggleIgnore(t.key) end }
+    end
+    if P.tomesKnown > 0 then list[#list + 1] = { title = ns.N(P.tomesKnown, "grimoire déjà appris", "grimoires déjà appris"), quality = 0,
+      icon = "Interface\\Icons\\INV_Misc_Book_06", sub = "Vus dans le grimoire de ton démon, ou marqués par toi", noWish = true } end
+  end
+  head("Bientôt (6 prochains niveaux)", #soon)
+  for _, e in ipairs(soon) do list[#list + 1] = spellRow(e, "|cffaaaaaa" .. lvlSub(e) .. "|r", priced(e.cost, P.pct)) end
+  if class == "HUNTER" and #P.petLater > 0 then
+    head("Techniques de familier bientôt", #P.petLater)
+    for _, e in ipairs(P.petLater) do list[#list + 1] = spellRow(e, "|cffaaaaaa" .. lvlSub(e) .. "|r", priced(e.cost, P.petPct)) end
+  end
+  if trainerShow.later then
+    head("Plus tard", #P.later)
+    for _, e in ipairs(P.later) do list[#list + 1] = spellRow(e, "|cff808080" .. lvlSub(e) .. "|r", priced(e.cost, ns.PET_ABILITY[e.id] and P.petPct or P.pct)) end
   end
   -- Maîtrises d'armes que ta classe peut encore apprendre (Services.lua)
-  local arms, level = ns:WeaponsToLearn(), UnitLevel("player") or 1
-  if #arms > 0 then list[#list + 1] = { header = "Maîtrises d'armes", count = #arms } end
+  local arms, level = ns:WeaponsToLearn(true), UnitLevel("player") or 1
+  local armsTo, armsKnown, armsIgn = {}, {}, {}
   for _, w in ipairs(arms) do
+    if w.known then armsKnown[#armsKnown + 1] = w elseif ns.TrainerIgnored(w.id) then armsIgn[#armsIgn + 1] = w else armsTo[#armsTo + 1] = w end
+  end
+  local function armRow(w, ignored)
     local m, where = w.masters[1], {}
     for _, p in ipairs(w.masters) do where[#where + 1] = p.name .. " (" .. ns.ServiceMapName(p.map) .. ")" end
-    list[#list + 1] = { key = "arme:" .. w.id, spellID = w.id, title = (ns:SpellLabel(w.id)), quality = 1, icon = ns:SpellIcon(w.id), noWish = true,
-      sub = (w.level > level and "Niveau " .. w.level .. " · " or "") .. table.concat(where, ", "), right = ns.MoneyText(w.cost),
-      tip = "Clic : poser un repère et ouvrir la carte", onClick = function() ns.GoTo(m.map, m.x, m.y, m.name, true) end }
+    return { key = "arme:" .. w.id, spellID = w.id, title = (ns:SpellLabel(w.id)), quality = ignored and 0 or 1, icon = ns:SpellIcon(w.id), noWish = true,
+      sub = (w.level > level and "Niveau " .. w.level .. " · " or "") .. table.concat(where, ", "), right = M(w.price or w.cost),
+      extraTip = ignored and "Clic : repère sur la carte · clic droit : ne plus ignorer" or "Clic : poser un repère et ouvrir la carte · clic droit : ignorer",
+      onClick = function() ns.GoTo(m.map, m.x, m.y, m.name, true) end, onRightClick = function() ns.TrainerToggleIgnore(w.id) end }
   end
+  head("Maîtrises d'armes", #armsTo)
+  for _, w in ipairs(armsTo) do list[#list + 1] = armRow(w) end
+  -- Déjà appris, avec ce qu'ils t'ont coûté
+  if trainerShow.known then
+    head("Déjà appris · " .. M(P.spent) .. " dépensés", #P.known + #armsKnown)
+    for i = #P.known, 1, -1 do local e = P.known[i]; list[#list + 1] = spellRow(e, "|cff808080" .. lvlSub(e) .. "|r", e.cost) end
+    for _, w in ipairs(armsKnown) do local r = armRow(w); r.sub = "Maîtrise d'arme connue"; r.right = nil; r.onRightClick = nil; r.extraTip = nil; list[#list + 1] = r end
+  end
+  -- Ignorés : hors des listes, du prix, du rappel et du bouton « Tout apprendre »
+  head("Ignorés", #P.ignored + #armsIgn)
+  for _, e in ipairs(P.ignored) do
+    if e.tome then
+      list[#list + 1] = { key = e.key, id = e.item, title = (itemName(e.item)), quality = 0, noWish = true,
+        sub = "Niveau " .. e.lvl .. " · ignoré", extraTip = "Clic droit : ne plus ignorer", onRightClick = function() ns.TrainerToggleIgnore(e.key) end }
+    else list[#list + 1] = spellRow(e, "|cff808080Niveau " .. e.lvl .. " · ignoré|r", nil, true) end
+  end
+  for _, w in ipairs(armsIgn) do list[#list + 1] = armRow(w, true) end
   showRows(list, "Rien à apprendre chez ton maître de classe : tout est déjà appris.")
 end
 
@@ -630,10 +725,12 @@ PAGE_FUNCS.profs = function()
   cur = cur or profs[1]
   local left = ns:CraftSideNav(cur.skillLine, function(l) hub.profSel = l; resetScroll(); ns:ShowHub("profs") end)
   -- Filtre « D'où vient la recette » pour les recettes à trouver ailleurs
-  local SRC_CHOICES = { { false, "Toutes les sources", "toutes" }, { "v", "Vendeur" }, { "d", "Butin" }, { "r", "Réputation" }, { "q", "Quête" }, { "w", "Monde" } }
+  local SRC_CHOICES = { { false, "Toutes les sources", "toutes" }, { "v", "Vendeur" }, { "d", "Butin" }, { "r", "Réputation" }, { "q", "Quête" }, { "w", "Monde" },
+    { "c", "Contenant" }, { "f", "Pêche" }, { "favor", "Faveur des marchands" }, { "norep", "Sans réputation ni faveur" } }
   if tab == "cost" then return PAGE_CRAFT_COSTS(cur) end
   ns._ToolChoice(1, "Source", SRC_CHOICES, hub.profSrc or false, function(v) hub.profSrc = v; resetScroll(); ns:ShowHub("profs") end)
   local plan = ns:ProfessionPlan(cur, 25)
+  toolButton(2, "Autre camp (" .. #plan.otherSide .. ")", 110, function() hub.profOther = hub.profOther ~= true; resetScroll(); ns:ShowHub("profs") end, hub.profOther == true)
   local spec = plan.spec
   hub.pageSub:SetText(string.format("%s %d/%d%s · %d recettes connues sur %d. %s", cur.name, cur.rank, cur.max, spec and (" · |cffffd100" .. spec .. "|r") or "", plan.known, plan.total,
     #plan.now > 0 and string.format("À apprendre maintenant : %d pour %s.", #plan.now, ns.MoneyText(plan.costNow)) or "Rien de nouveau chez le maître pour l'instant."))
@@ -662,7 +759,13 @@ PAGE_FUNCS.profs = function()
       end
     end
     local e = { key = "rec:" .. (r.spell or 0), title = ns:RecipeName(r), quality = q, icon = r.creates and itemIcon(r.creates) or ns:SpellIcon(r.spell),
-      sub = sub, noWish = true, tipLines = { "Clic : voir la recette" }, onClick = r.spell and not r.rank and function() ns:_ShowRecipe(r.spell) end or nil }
+      sub = sub, noWish = true, onClick = r.spell and not r.rank and function() ns:_ShowRecipe(r.spell) end or nil }
+    if r.spell and not r.rank then
+      local ign = ns.TrainerIgnored and ns.TrainerIgnored(r.spell)
+      e.tipLines = { "Clic : voir la recette", ign and "|cff808080Clic droit : ne plus ignorer|r" or "|cff808080Clic droit : ignorer cette recette|r" }
+      e.onRightClick = function() ns.TrainerToggleIgnore(r.spell) end
+      if ign then e.quality = 0 end
+    else e.tipLines = { "Clic : voir la recette" } end
     if r.creates then e.id = r.creates end
     if gain then e.right, e.rightColor, e.right2, e.pct = string.format("+%.1f", gain), { 0.12, 1, 0.2 }, string.format("+%.0f %% pour toi", pct), pct
     elseif r.cost and r.cost > 0 then e.right = ns.MoneyText(r.cost) end
@@ -704,13 +807,20 @@ PAGE_FUNCS.profs = function()
   end
   section("Rang de métier suivant", plan.ranks, "")
   section("Bientôt chez le maître (25 prochains points)", plan.soon, "|cffaaaaaaBientôt|r · ")
-  local elsewhere = plan.elsewhere
-  if hub.profSrc then
-    elsewhere = {}
-    for _, r in ipairs(plan.elsewhere) do if (r.src or ""):find(hub.profSrc, 1, true) then elsewhere[#elsewhere + 1] = r end end
+  -- Filtre de source : lettre des données, faveur des marchands, ou sans réputation ni faveur
+  local s = hub.profSrc
+  local function srcOk(r)
+    if not s then return true end
+    if s == "favor" then return r.favor ~= nil end
+    if s == "norep" then return #(r.rep or {}) == 0 and not r.favor end
+    return (r.src or ""):find(s, 1, true) ~= nil
   end
-  section(hub.profSrc and ("À trouver ailleurs · " .. (ns.PROF_SOURCE_FR[hub.profSrc] or "")) or "À trouver ailleurs (vendeurs, quêtes, butin, réputation)", elsewhere, "")
+  local function only(l) if not s then return l end local o = {}; for _, r in ipairs(l) do if srcOk(r) then o[#o + 1] = r end end return o end
+  local srcName = s and (ns.PROF_SOURCE_FR[s] or (s == "favor" and "faveur des marchands") or (s == "norep" and "sans réputation ni faveur")) or nil
+  section(s and ("À trouver ailleurs · " .. srcName) or "À trouver ailleurs (vendeurs, quêtes, butin, réputation)", only(plan.elsewhere), "")
+  if hub.profOther == true then section("Côté de l'autre camp (hôtel des ventes ou un ami)", only(plan.otherSide), "|cff9d9d9dAutre camp|r · ") end
   section("Pas accessible pour toi (spécialisation ou réputation)", plan.locked, "|cff9d9d9dBloqué|r · ")
+  section("Ignorées", plan.ignored, "|cff808080Ignorée|r · ")
   showRows(list, "Tu connais déjà toutes les recettes accessibles à ce niveau de compétence.")
 end
 

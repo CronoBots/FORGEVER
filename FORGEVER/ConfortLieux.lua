@@ -20,6 +20,7 @@ ns.ConfortDefine("carte", "Repères", {
   { key = "lmTransport", parent = "mapLandmarks", label = "Bateaux, zeppelins et tram", desc = "Leur destination et le prochain départ. Un clic ouvre la carte d'arrivée.", def = true, ofa = "lmTransport", ofaDef = true },
   { key = "lmTrainers", parent = "mapLandmarks", label = "Maîtres de ta classe et maîtres d'armes", desc = "Passe la souris dessus : ce qu'ils peuvent encore t'apprendre, et à quel prix. Un clic pose un repère.", def = true },
   { key = "lmProfs", parent = "mapLandmarks", label = "Maîtres de tes métiers", desc = "Ceux qui ont encore quelque chose pour toi. Un clic pose un repère.", def = true },
+  { key = "lmRecipes", parent = "mapLandmarks", label = "Où trouver tes recettes favorites", desc = "Vendeurs, monstres et donneurs de quête des recettes marquées d'une étoile dans le livre de recettes, tant que tu ne les connais pas. Un clic pose un repère.", def = true },
   { key = "lmBank", parent = "mapLandmarks", label = "Banque, hôtel des ventes et auberge", desc = "Dans les villes et les villages.", def = true },
   { key = "lmHunter", parent = "mapLandmarks", label = "Écuries et munitions", desc = "Pour les chasseurs : où laisser ton familier et remplir ton carquois.", def = true, hide = function() return select(2, UnitClass("player")) ~= "HUNTER" end },
   { key = "lmRepair", parent = "mapLandmarks", label = "Réparation", desc = "Les marchands qui réparent ton équipement.", def = false },
@@ -610,7 +611,7 @@ local function hookMap()
   hooksecurefunc(WorldMapFrame, "OnMapChanged", function() draw() end)
   hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() place() end)
 end
-ns.ConfortWhen({ "mapLandmarks", "lmDungeons", "lmFlight", "lmFlightCont", "lmTransport", "lmTransitions", "mapBooks", "lmSkyborne", "lmTrainers", "lmProfs", "lmBank", "lmHunter", "lmRepair" }, function(on)
+ns.ConfortWhen({ "mapLandmarks", "lmDungeons", "lmFlight", "lmFlightCont", "lmTransport", "lmTransitions", "mapBooks", "lmSkyborne", "lmTrainers", "lmProfs", "lmRecipes", "lmBank", "lmHunter", "lmRepair" }, function(on)
   if on then hookMap() end
   draw()
 end)

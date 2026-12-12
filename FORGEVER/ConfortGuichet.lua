@@ -124,6 +124,13 @@ ns._BuyBack = function() return card, wrong end -- (tests)
 -- Tout apprendre
 ---------------------------------------------------------------------------
 local trainer, button, run = false, nil, nil
+-- Sort que tu as ignoré sur la page « Sorts à apprendre » (clic droit) : le bouton le laisse de côté
+local function ignored(i)
+  if not (ns.TrainerIgnored and C_TooltipInfo and C_TooltipInfo.GetTrainerService) then return false end
+  local ok, tip = pcall(C_TooltipInfo.GetTrainerService, i)
+  local id = ok and type(tip) == "table" and tonumber(tip.id)
+  return id and ns.TrainerIgnored(id) or false
+end
 -- Ce que le maître t'apprend maintenant : { i, key, name, cost }, prix total. Un nouveau métier reste à choisir à la main.
 local function services()
   local out, total = {}, 0
@@ -133,7 +140,7 @@ local function services()
   if ok and kind and Enum and Enum.TrainerType and kind == Enum.TrainerType.Pet then return out, 0 end -- (points de dressage : à choisir)
   for i = 1, num(GetNumTrainerServices()) or 0 do
     local name, state, _, _, sub = GetTrainerServiceInfo(i)
-    if str(name) and state == "available" then
+    if str(name) and state == "available" and not ignored(i) then
       local cost, prof = GetTrainerServiceCost(i)
       if not prof then
         cost = num(cost) or 0

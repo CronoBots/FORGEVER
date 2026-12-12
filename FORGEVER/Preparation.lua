@@ -23,6 +23,13 @@ local function placesOf(id)
   places[id] = p
   return p
 end
+-- Donneur d'une quête (recettes de métier) : { name, sub, map, x, y } du premier donneur connu, nil sinon
+function ns.QuestGiverAt(id)
+  if not (tonumber(id) and ready()) then return nil end
+  local p = placesOf(tonumber(id))[1]
+  if not p then return nil end
+  return { name = L.giverName(p.who) or ns.Tr("donneur de quête"), sub = ns.Tr("quête"), map = p.map, x = p.x, y = p.y }
+end
 
 -- Place du joueur : carte, continent et position en mètres
 local function world(map, x, y)
