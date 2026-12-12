@@ -512,6 +512,30 @@ end
 ---------------------------------------------------------------------------
 -- Compétence pour dépecer une bête de ce niveau (wow-professions.com/forever, lu le 11/12/2026)
 function ns.SkinSkill(level) return level <= 10 and 1 or level < 20 and (level - 10) * 10 or level * 5 end
+-- L'inverse : le niveau de bête le plus haut que tu peux dépecer avec cette compétence
+function ns.SkinLevel(skill)
+  skill = skill or 0
+  if skill >= 100 then return math.floor(skill / 5) end
+  return math.min(19, 10 + math.floor(skill / 10))
+end
+-- Ce que ta compétence de récolte permet aujourd'hui, en une phrase ; nil : rien à dire (pas un métier de récolte, pas appris)
+function ns.GatherReach(line, rank)
+  if not rank or rank < 1 then return nil end
+  if line == SKINNING then
+    return ns.FrEn("Tu peux dépecer les bêtes jusqu'au niveau " .. ns.SkinLevel(rank) .. ".", "You can skin beasts up to level " .. ns.SkinLevel(rank) .. ".")
+  end
+  if line ~= MINING and line ~= 182 then return nil end
+  local top, nxt
+  for _, n in ipairs(ns.NODES or {}) do
+    if n[1] == line then
+      if n[2] <= rank and (not top or n[2] >= top[2]) then top = n end
+      if n[2] > rank and (not nxt or n[2] < nxt[2]) then nxt = n end
+    end
+  end
+  if not top then return nil end
+  local verb = line == MINING and { "Tu peux miner jusqu'à : ", "You can mine up to: " } or { "Tu peux cueillir jusqu'à : ", "You can pick up to: " }
+  return ns.FrEn(verb[1] .. top[5], verb[2] .. top[4]) .. (nxt and ns.FrEn(" · ensuite " .. nxt[5] .. " à " .. nxt[2] .. ".", " · next " .. nxt[4] .. " at " .. nxt[2] .. ".") or ".")
+end
 -- Zones de départ et des premiers niveaux du camp d'en face
 local ENEMY = { A = { [1411] = 1, [1412] = 1, [1420] = 1, [1421] = 1, [1413] = 1, [1454] = 1, [1456] = 1, [1458] = 1 },
   H = { [1426] = 1, [1429] = 1, [1438] = 1, [1432] = 1, [1436] = 1, [1439] = 1, [1433] = 1, [1453] = 1, [1455] = 1, [1457] = 1 } }

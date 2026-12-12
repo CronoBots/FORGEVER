@@ -247,6 +247,7 @@ local function current()
       if not act then act = st.kind == "rank" and rankAction(p.line, st) or gatherAction(st)
       elseif not nextOne then nextOne = ns.FrEn("Ensuite : ", "Next: ") .. (st.kind == "rank" and ns.FrEn("rang ", "rank ") .. L(RANK[st.rank]) or gatherAction(st).title) end
     end
+    nextOne = nextOne or ns.GatherReach(p.line, rank) -- (dépecer jusqu'au niveau N, l'herbe ou le filon le plus haut)
   end
   act = act or { icon = ns.RecipeLineIcon(p.line), title = "Il manque des prix pour continuer", sub = "Lis-les à l'hôtel des ventes, puis refais le plan." }
   act.next, act.left, act.step = nextOne, left, at

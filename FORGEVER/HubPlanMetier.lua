@@ -330,6 +330,8 @@ function ns._ProfPlan(profs)
   local mats, missing = {}, 0
   if crafts then mats, missing = ns:PlanShopping(plan) end
   local list
+  -- Récolte : ce que ta compétence permet déjà (dépecer jusqu'au niveau N, l'herbe ou le filon le plus haut)
+  local reach = plan.gather and rank > 0 and ns.GatherReach(line, rank)
   if view == "shop" then
     list = shopRows(mats)
     local ch = choiceRows(plan)
@@ -338,6 +340,10 @@ function ns._ProfPlan(profs)
       for _, r in ipairs(ch) do list[#list + 1] = r end
     end
   else list = stepRows(plan, line, rank, max); notes(list, plan, open, scanning, line) end
+  if reach and view ~= "shop" then
+    table.insert(list, 1, { key = "planreach", title = reach, titleColor = GOLD_T, quality = 1, icon = ns.RecipeLineIcon(line), noWish = true,
+      sub = ns.FrEn("Avec ta compétence d'aujourd'hui : " .. rank, "With your skill today: " .. rank) })
+  end
   local done = plan.to - rank
   if plan.gather then
     local spot = 0
