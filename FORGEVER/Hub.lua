@@ -628,6 +628,21 @@ function ns:Wishlist()
   if not w then w = {}; self.db.wish[self.charKey] = w end
   return w
 end
+-- Vider la liste : tout (après une question), ou seulement les objets qui ne t'améliorent plus
+function ns:CleanWishlist(all)
+  local w = self:Wishlist()
+  if all then
+    ns.Ask({ text = "Vider toute ta liste de souhaits ?", accept = "Vider", onAccept = function() wipe(w); ns.Notice("Liste de souhaits vidée."); ns:RefreshHub() end })
+    return
+  end
+  local n = 0
+  for id in pairs(w) do
+    local diff = self:UpgradeGain("wfo:" .. id)
+    if ns.isNum(diff) and diff <= 0 then w[id] = nil; n = n + 1 end
+  end
+  ns.Notice(n > 0 and (n .. (n > 1 and " objets retirés : ils ne t'améliorent plus." or " objet retiré : il ne t'améliore plus.")) or "Tous les objets de ta liste t'améliorent encore.")
+  self:RefreshHub()
+end
 function ns:ToggleWish(id)
   if not id then return end
   local w = self:Wishlist()
@@ -2582,10 +2597,17 @@ function ns.Fade3D(obj, frame)
 end
 local function fade3D(a) for obj in pairs(models3D) do alpha3D(obj, a) end end
 local function moving() return IsPlayerMoving and IsPlayerMoving() and not (UnitOnTaxi and UnitOnTaxi("player")) or false end
+-- Réglages › Apparence : opacité choisie pour la fenêtre (100 % par défaut)
+local function baseAlpha()
+  local v = ns.Confort and tonumber(ns:Confort("hubAlpha")) or 100
+  return math.max(0.5, math.min(1, (v or 100) / 100))
+end
+ns._HubBaseAlpha = baseAlpha
 local function moveAlpha(f)
-  if ns.opts and ns.opts.fadeMoving == false then return 1 end
-  if not moving() then return 1 end
-  return MOVE_ALPHA
+  local base = baseAlpha()
+  if ns.opts and ns.opts.fadeMoving == false then return base end
+  if not moving() then return base end
+  return math.min(base, MOVE_ALPHA)
 end
 local function setupMoveFade(f)
   -- Cadre enfant : son OnUpdate ne tourne que fenêtre ouverte, et seulement pendant un déplacement ou un fondu
@@ -2599,11 +2621,12 @@ local function setupMoveFade(f)
       f.decor.k = math.max(0, (cur - MOVE_ALPHA) / (1 - MOVE_ALPHA))
       if hub then ns._PaintDecor() end
     end
-    if cur == 1 and not moving() then self:SetScript("OnUpdate", nil) end
+    if cur == want and not moving() then self:SetScript("OnUpdate", nil) end
   end
   m:SetScript("OnEvent", function(self) self:SetScript("OnUpdate", step) end)
   m:RegisterEvent("PLAYER_STARTED_MOVING"); m:RegisterEvent("PLAYER_STOPPED_MOVING")
   f:HookScript("OnShow", function() m:SetScript("OnUpdate", step) end)
+  f.RefreshAlpha = function() m:SetScript("OnUpdate", step) end
   f:HookScript("OnHide", function() f.moveA = 1; if f.decor then f.decor.k = 1 end; f:SetAlpha(1); fade3D(1); m:SetScript("OnUpdate", nil) end)
   f.moveA, f.moveFader = 1, m
 end
@@ -2941,6 +2964,14 @@ local function build()
   if ns.db.hubPos then
     local p = ns.db.hubPos
     f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+  end
+  -- Réglages › Apparence › « Remettre » : au centre, à 100 %
+  function ns:ResetHubPlace()
+    ns.db.hubPos, ns.db.hubScale = nil, nil
+    f:ClearAllPoints(); f:SetPoint("CENTER")
+    local s = fit(1)
+    f:SetScale(s); f.scaleText:SetText(string.format("%d %%", math.floor(s * 100 + 0.5)))
+    ns.Notice("Fenêtre remise au centre, à sa taille d'origine.")
   end
   -- (petit écran : la fenêtre est réduite pour tenir, sans changer le réglage enregistré)
   local sc = fit(ns.db.hubScale or 1)
@@ -3904,7 +3935,9 @@ function ns:ShowHub(page)
   end
   -- Guilde seulement : seules la guilde et les réglages existent
   if guildOnly() and page ~= nil and page ~= "guild" and page ~= "settings" then page = "guild" end
-  hub.page = page or hub.page or (guildOnly() and "guild" or "home")
+  -- Réglages › Apparence : rouvrir sur la dernière page de la session précédente
+  local last = not hub.page and ns.ConfortOn and ns:ConfortOn("hubLastPage") and ns.db.hubLastPage or nil
+  hub.page = page or hub.page or last or (guildOnly() and "guild" or "home")
   if guildOnly() and hub.page ~= "guild" and hub.page ~= "settings" then hub.page = "guild" end
   -- Page d'une partie non chargée (Mon personnage ou Guilde désactivé) : première page disponible
   if not PAGE_FUNCS[hub.page] then
@@ -3914,6 +3947,7 @@ function ns:ShowHub(page)
   if hub.page == "guild" then hub.gtab = hub.gtab or "overview" end
   -- Côté de la fenêtre : la guilde ou « Mon personnage » (les réglages restent du côté d'où on vient)
   if hub.page == "guild" then hub.side = "guild" elseif hub.page ~= "settings" then hub.side = "perso"; hub.lastPerso = hub.page end
+  if hub.page ~= "settings" then ns.db.hubLastPage = hub.page end
   local wantGuild = guildSide()
   if wantGuild ~= (hub.navGuild and true or false) then buildNav(hub, wantGuild) end
   hub.toolFirst, hub.titleX = false, 0

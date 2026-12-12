@@ -1,4 +1,17 @@
 <Bindings>
+	<Binding name="FORGEVER_TOGGLE" category="FORGEVER">FORGEVER_Key("toggle")</Binding>
+	<Binding name="FORGEVER_GEAR" category="FORGEVER">FORGEVER_Key("gear")</Binding>
+	<Binding name="FORGEVER_UPGRADES" category="FORGEVER">FORGEVER_Key("upgrades")</Binding>
+	<Binding name="FORGEVER_BAGS" category="FORGEVER">FORGEVER_Key("bags")</Binding>
+	<Binding name="FORGEVER_AH" category="FORGEVER">FORGEVER_Key("ah")</Binding>
+	<Binding name="FORGEVER_INSTANCES" category="FORGEVER">FORGEVER_Key("instances")</Binding>
+	<Binding name="FORGEVER_PVP" category="FORGEVER">FORGEVER_Key("pvp")</Binding>
+	<Binding name="FORGEVER_PROFS" category="FORGEVER">FORGEVER_Key("profs")</Binding>
+	<Binding name="FORGEVER_TRAINER" category="FORGEVER">FORGEVER_Key("trainer")</Binding>
+	<Binding name="FORGEVER_CHARS" category="FORGEVER">FORGEVER_Key("chars")</Binding>
+	<Binding name="FORGEVER_SETTINGS" category="FORGEVER">FORGEVER_Key("settings")</Binding>
+	<Binding name="FORGEVER_GUILD" category="FORGEVER">FORGEVER_Key("guild")</Binding>
+	<Binding name="FORGEVER_CHAT" category="FORGEVER">FORGEVER_Key("chat")</Binding>
 	<Binding name="CLICK FORGEVERObjetQuete:LeftButton" category="FORGEVER"/>
 	<Binding name="CLICK FORGEVERPecheMode:LeftButton" category="FORGEVER"/>
 	<Binding name="CLICK FORGEVERBijou1:LeftButton" category="FORGEVER"/>

@@ -32,8 +32,11 @@ local function place(button)
   local x, y = math.cos(angle) * r, math.sin(angle) * r
   -- Minicarte carrée (Confort, ConfortMinicarte.lua) : le bouton suit le bord du carré
   if ns.MinimapEdge then x, y = ns.MinimapEdge(x, y, r) end
+  -- (bouton agrandi ou réduit : ses distances sont comptées à sa taille)
+  local s = button.GetScale and tonumber(button:GetScale()) or 1
+  if not s or s <= 0 then s = 1 end
   button:ClearAllPoints()
-  button:SetPoint("CENTER", Minimap, "CENTER", x, y)
+  button:SetPoint("CENTER", Minimap, "CENTER", x / s, y / s)
 end
 ns.PlaceMinimapButton = place
 
@@ -170,4 +173,7 @@ function ns:UpdateMinimapButton()
   local perso, guild = mode ~= "guild", (mode == "all" or mode == "guild")
   if self.minimapButton then self.minimapButton:SetShown((perso and self:Opt("minimap")) and true or false) end
   if self.minimapGuildButton then self.minimapGuildButton:SetShown((guild and self:Opt("minimapGuild")) and true or false) end
+  -- Réglages › Minicarte : taille des boutons de FORGEVER
+  local s = (self.Confort and tonumber(self:Confort("minimapSize")) or 100) / 100
+  for _, b in ipairs({ self.minimapButton, self.minimapGuildButton }) do if b and b.SetScale then b:SetScale(s); place(b) end end
 end

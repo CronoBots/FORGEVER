@@ -465,6 +465,10 @@ PAGE_FUNCS.wish = function()
   hub.pageTitle:SetText("Liste de souhaits")
   hub.pageSub:SetText("Clic droit sur un objet pour l'ajouter ou le retirer. Alerte quand tu le ramasses ; prix de l'HV après un scan.")
   clearToolbar()
+  if next(ns:Wishlist()) then
+    toolButton(1, "Retirer ce qui n'améliore plus", 210, function() ns:CleanWishlist(false) end)
+    toolButton(2, "Tout vider", 100, function() ns:CleanWishlist(true) end)
+  end
   local list = {}
   for id in pairs(ns:Wishlist()) do
     local d = ns.DBItem(id)

@@ -34,10 +34,14 @@ end
 local function L(fr, en) return ns.LANG == "en" and en or fr end
 
 -- État de chaque livre : « done » rapporté, « bag » dans tes sacs, « bank » à la banque, « todo » à trouver
+-- Marque posée à la main (clic droit) : livre rapporté que le jeu ne signale pas
+local function marks() local c = ns.ConfortChar and ns.ConfortChar(); if not c then return {} end c.booksMarked = c.booksMarked or {}; return c.booksMarked end
+function ns.ToggleBookMark(q) local m = marks(); m[q] = not m[q] or nil end
 function ns.LibraryBooks()
   local out, n = {}, { done = 0, bag = 0, bank = 0, todo = 0 }
+  local m = marks()
   for _, b in ipairs(ns.LIEUX and ns.LIEUX.livres or {}) do
-    local st = done(b[1]) and "done" or count(b[2], false) > 0 and "bag" or count(b[2], true) > 0 and "bank" or "todo"
+    local st = (done(b[1]) or m[b[1]]) and "done" or count(b[2], false) > 0 and "bag" or count(b[2], true) > 0 and "bank" or "todo"
     n[st] = n[st] + 1
     out[#out + 1] = { q = b[1], item = b[2], map = b[3], x = b[4], y = b[5], title = L(b[6], b[7]), where = L(b[8], b[9]), state = st }
   end
@@ -106,8 +110,8 @@ PAGE_FUNCS.books = function()
   end)
   list[#list + 1] = { header = "À trouver", count = #todo }
   for _, b in ipairs(todo) do
-    list[#list + 1] = bookRow(b, { right = "", right2 = "", tip = "Clic : un repère sur la carte",
-      onClick = function() ns.GoTo(b.map, b.x, b.y, b.title, true) end })
+    list[#list + 1] = bookRow(b, { right = "", right2 = "", tip = "Clic : un repère sur la carte · Clic droit : le marquer rapporté",
+      onClick = function() ns.GoTo(b.map, b.x, b.y, b.title, true) end, onRightClick = function() ns.ToggleBookMark(b.q); ns:RefreshHub() end })
   end
   if #todo == 0 then list[#list + 1] = { title = "Tu as trouvé tous les livres", quality = 1, icon = BOOK, sub = "Il ne reste qu'à les rapporter, s'il en reste dans tes sacs." } end
   -- Rapportés
@@ -115,7 +119,11 @@ PAGE_FUNCS.books = function()
   for _, b in ipairs(books) do if b.state == "done" then back[#back + 1] = b end end
   if #back > 0 then
     list[#list + 1] = { header = "Rapportés", count = #back }
-    for _, b in ipairs(back) do list[#list + 1] = bookRow(b, { titleColor = GREY_T, right = "Rapporté", rightColor = GREEN_T, right2 = "" }) end
+    for _, b in ipairs(back) do
+      local hand = marks()[b.q] and not done(b.q)
+      list[#list + 1] = bookRow(b, { titleColor = GREY_T, right = hand and "Marqué" or "Rapporté", rightColor = GREEN_T, right2 = "",
+        tip = hand and "Clic droit : retirer ta marque" or nil, onRightClick = hand and function() ns.ToggleBookMark(b.q); ns:RefreshHub() end or nil })
+    end
   end
   showRows(list)
 end

@@ -109,6 +109,7 @@ Chemins.lua
 Tournee.lua
 ConfortFleche.lua
 ConfortAides.lua
+ConfortRaccourcis.lua
 ConfortFenetres.lua
 ConfortMinicarte.lua
 ConfortQuetesData.lua

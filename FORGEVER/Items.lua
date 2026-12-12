@@ -1126,9 +1126,9 @@ function ns:BisSpecs(id)
     local c = ns.PROFILES[key].class
     if same[c] and n[c] > 1 and n[c] == bisSpecN[c] then
       if not done[c] then done[c] = true; out[#out + 1] = { class = c, rank = r } end
-    else out[#out + 1] = { class = c, spec = bisSpecName(key), rank = r } end
+    else out[#out + 1] = { class = c, spec = bisSpecName(key), rank = r, key = key } end
   end
-  if variant then out[#out + 1] = { class = ns.PROFILES[active].class, spec = bisSpecName(active), rank = 1 } end
+  if variant then out[#out + 1] = { class = ns.PROFILES[active].class, spec = bisSpecName(active), rank = 1, key = active } end
   local mineC = self:PlayerInfo().class
   table.sort(out, function(a, b)
     if (a.class == mineC) ~= (b.class == mineC) then return a.class == mineC end

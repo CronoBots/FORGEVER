@@ -3,7 +3,7 @@ local ADDON, ns = ...
 -- Confort, « Outils » : barre d'infos (or, sacs, usure, expérience, lieu, heure…) et petites fenêtres partagées par
 -- les outils (ConfortBuffs.lua, ConfortSacs.lua). Comportement étudié dans OneForAll (GPL-3), écrit pour FORGEVER.
 --
--- La barre ne fait que montrer : aucun bouton n'agit sur le jeu. Repliée, elle n'écoute plus rien ; ouverte, elle
+-- La barre montre ; deux infos ouvrent un menu ou une fenêtre au clic (ensemble à mettre, jeux de guilde). Repliée, elle n'écoute plus rien ; ouverte, elle
 -- n'écoute que les événements des infos choisies et se relit au plus une fois par seconde.
 
 -- Valeur la plus proche dans une liste de choix : OneForAll a des curseurs, la page Réglages des choix
@@ -179,6 +179,66 @@ local function friendsOnline()
   return n
 end
 
+-- Tes personnages : leurs recharges de métier (pas celles des autres membres)
+local function myCooldowns()
+  local out = {}
+  for _, r in ipairs(ns.AllCooldowns and ns:AllCooldowns() or {}) do if r.mine then out[#out + 1] = r end end
+  return out
+end
+-- Expérience gagnée depuis la connexion (les passages de niveau comptés)
+local xpStart, xpLast, xpLastMax = nil, nil, nil
+local xpGained = 0
+local function xpTrack()
+  local xp, max = num(UnitXP and UnitXP("player")), num(UnitXPMax and UnitXPMax("player"))
+  if not (xp and max) then return end
+  if not xpStart then xpStart, xpLast, xpLastMax = now(), xp, max return end
+  if xp >= xpLast then xpGained = xpGained + (xp - xpLast) else xpGained = xpGained + (xpLastMax - xpLast) + xp end
+  xpLast, xpLastMax = xp, max
+end
+local function xpRate()
+  xpTrack()
+  local lvl = num(UnitLevel("player"))
+  if not xpStart or (lvl and GetMaxPlayerLevel and lvl >= (num(GetMaxPlayerLevel()) or 60)) then return nil end
+  local t = now() - xpStart
+  if t < 60 then return nil end -- (pas de chiffre la première minute)
+  return xpGained / t * 3600
+end
+do -- (comptée dès la connexion, que l'info soit montrée ou non)
+  local f = CreateFrame("Frame")
+  f:RegisterEvent("PLAYER_ENTERING_WORLD"); f:RegisterEvent("PLAYER_XP_UPDATE")
+  f:SetScript("OnEvent", function() xpTrack() end)
+end
+local function hours(s)
+  s = math.max(0, s or 0)
+  if s >= 3600 then return string.format("%d h %02d", math.floor(s / 3600), math.floor(s % 3600 / 60)) end
+  return math.max(1, math.ceil(s / 60)) .. " min"
+end
+-- Composants de ta classe (Wowhead Classic) ; le chasseur : ses munitions
+local REAGENTS = {
+  WARLOCK = { 6265 }, SHAMAN = { 17030 }, PALADIN = { 17033, 21177 }, ROGUE = { 5140, 5530 }, PRIEST = { 17029, 17028 },
+  MAGE = { 17020, 17031, 17032 }, DRUID = { 17026, 17038, 17037, 17036, 17035, 17034 },
+}
+local function reagents()
+  local out, class = {}, select(2, UnitClass("player"))
+  if class == "HUNTER" then
+    local ok, n = pcall(GetInventoryItemCount, "player", 0)
+    local id = GetInventoryItemID and GetInventoryItemID("player", 0)
+    if ok and num(n) and id then
+      local name = (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)) or "Munitions"
+      out[#out + 1] = { name = name, n = n }
+    end
+    return out
+  end
+  for _, id in ipairs(REAGENTS[class] or {}) do
+    local n = num(C_Item and C_Item.GetItemCount and C_Item.GetItemCount(id)) or 0
+    if n > 0 or #out == 0 then
+      local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+      out[#out + 1] = { name = ns.isStr(name) and name or ("Objet " .. id), n = n }
+    end
+  end
+  if out[1] and out[1].n == 0 and #out > 1 then table.remove(out, 1) end
+  return out
+end
 local ITEMS = {
   { key = "gold", label = "Ton or", icon = "INV_Misc_Coin_01", on = true, events = { "PLAYER_MONEY" },
     text = function()
@@ -294,6 +354,66 @@ local ITEMS = {
   { key = "mail", label = "Courrier", icon = "INV_Letter_15", on = true, events = { "UPDATE_PENDING_MAIL", "MAIL_CLOSED" },
     text = function() return HasNewMail and HasNewMail() and "Courrier" or nil end,
     tip = function(tt) add(tt, "Du courrier t'attend à la boîte aux lettres.") end },
+  { key = "cooldowns", label = "Recharges de métier", icon = "INV_Misc_Gem_Variety_01", tick = true, page = "profs",
+    text = function()
+      local ready, soon = 0, nil
+      for _, r in ipairs(myCooldowns()) do
+        if r.e <= time() then ready = ready + 1 elseif not soon or r.e < soon then soon = r.e end
+      end
+      if ready > 0 then return "|cff40ff40" .. ready .. (ready > 1 and " prêtes" or " prête") .. "|r" end
+      return soon and (ns:CooldownText(soon)) or nil
+    end,
+    tip = function(tt)
+      local list = myCooldowns()
+      for i = 1, math.min(12, #list) do local r = list[i]; add2(tt, r.who .. " · " .. r.label, (ns:CooldownText(r.e)), { 1, 1, 1 }) end
+    end },
+  { key = "xph", label = "Expérience par heure", icon = "Spell_Holy_BorrowedTime", tick = true, events = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP" },
+    text = function()
+      local rate = xpRate()
+      return rate and ((BreakUpLargeNumbers or tostring)(math.floor(rate + 0.5)) .. " XP/h") or nil
+    end,
+    tip = function(tt)
+      local rate = xpRate()
+      local xp, max = num(UnitXP("player")) or 0, num(UnitXPMax("player")) or 0
+      add2(tt, "Gagnée depuis ta connexion", (BreakUpLargeNumbers or tostring)(xpGained) .. " points")
+      if rate and rate > 0 and max > xp then add2(tt, "Prochain niveau dans", hours((max - xp) / rate * 3600), { 1, 1, 1 }) end
+    end },
+  { key = "reagent", label = "Munitions et composants", icon = "INV_Ammo_Arrow_02", events = { "BAG_UPDATE_DELAYED", "UNIT_INVENTORY_CHANGED" },
+    text = function()
+      local list = reagents()
+      if not list[1] then return end
+      local c = list[1].n < 20 and "|cffff6b61" or ""
+      return c .. list[1].n .. (c ~= "" and "|r" or "")
+    end,
+    tip = function(tt) for _, r in ipairs(reagents()) do add2(tt, r.name, tostring(r.n), { 1, 1, 1 }) end end },
+  { key = "books", label = "Livres de la bibliothèque", icon = "INV_Misc_Book_09", events = { "QUEST_TURNED_IN", "BAG_UPDATE_DELAYED" }, page = "books",
+    text = function()
+      if not ns.LibraryBooks then return end
+      local list, n = ns.LibraryBooks()
+      return #list > 0 and (n.done .. " / " .. #list) or nil
+    end,
+    tip = function(tt)
+      local _, n = ns.LibraryBooks()
+      add2(tt, "Rendus", tostring(n.done)); add2(tt, "Dans tes sacs", tostring(n.bag)); add2(tt, "À la banque", tostring(n.bank)); add2(tt, "Encore à trouver", tostring(n.todo))
+    end },
+  { key = "reals", label = "Réaux", icon = "INV_Misc_Coin_17", events = { "CURRENCY_DISPLAY_UPDATE" }, page = "reals",
+    text = function()
+      if not ns.RealCount then return end
+      local q, max = ns:RealCount()
+      return max and (q .. " / " .. max) or tostring(q)
+    end },
+  { key = "gearset", label = "Ensemble porté", icon = "INV_Chest_Plate06", events = { "PLAYER_EQUIPMENT_CHANGED" },
+    text = function()
+      if not ns.GearSets then return end
+      for _, x in ipairs(ns:GearSets()) do if x.set and ns:GearSetWorn(x.key) then return x.name end end
+      return "Aucun"
+    end,
+    tip = function(tt) add(tt, "Clic : mettre l'équipement d'une autre spé.") end,
+    click = function(i) if ns._GearSetMenu then ns._GearSetMenu(i) end end },
+  { key = "games", label = "Jeux de guilde", icon = "INV_Misc_Dice_02",
+    text = function() return ns.ConfortOn and ns:ConfortOn("guildGames") and "Jouer" or nil end,
+    tip = function(tt) add(tt, "Clic : ouvrir les jeux entre membres de la guilde.") end,
+    click = function() ns:ShowGuildGames() end },
 }
 ns._InfoBarItems = ITEMS -- (tests)
 local function chosen(d)
@@ -424,13 +544,13 @@ local function create()
     T.font(i.text, "medium", 12); i.text:SetTextColor(0.95, 0.95, 0.95); i.text:SetWordWrap(false)
     wire(i)
     i:SetScript("OnClick", function(_, btn)
-      if btn == "RightButton" then ns:ShowInfoBarChoice() elseif d.page then ns:ShowHub(d.page) end
+      if btn == "RightButton" then ns:ShowInfoBarChoice() elseif d.click then d.click(i) elseif d.page then ns:ShowHub(d.page) end
     end)
     i:SetScript("OnEnter", function(s)
       GameTooltip:SetOwner(s, "ANCHOR_BOTTOM")
       ns.TrAdd(GameTooltip, d.label, 1, 0.82, 0)
       if d.tip then pcall(d.tip, GameTooltip) end
-      add(GameTooltip, (d.page and "Clic : ouvrir la page · " or "") .. "Clic droit : choisir les infos · Glisser : déplacer", { 0.55, 0.55, 0.55 })
+      add(GameTooltip, ((d.page and not d.click) and "Clic : ouvrir la page · " or "") .. "Clic droit : choisir les infos · Glisser : déplacer", { 0.55, 0.55, 0.55 })
       GameTooltip:Show()
     end)
     i:SetScript("OnLeave", function() GameTooltip:Hide() end)

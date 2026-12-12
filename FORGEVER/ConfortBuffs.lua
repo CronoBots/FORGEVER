@@ -20,7 +20,8 @@ ns.ConfortDefine("cadres", "Barres d'action", {
   { key = "buffBar", label = "Le sort d'un buff manquant brille", desc = "Dans ta barre, une lueur douce sur le buff que tu as oublié ou qui va finir.", def = true,
     more = { { key = "buffBarChoice", kind = "action", button = "Choisir…", run = function() ns:ShowBuffChoice() end } } },
   { key = "lowRank", label = "Sorts de rang dépassé", desc = "Après une visite chez ton maître, te propose de mettre le nouveau rang dans tes barres.", def = true, ofa = "lowRank", ofaDef = true,
-    more = { { key = "lowRankCheck", kind = "action", button = "Vérifier", run = function() ns:CheckLowRanks(true) end } } },
+    more = { { key = "lowRankCheck", kind = "action", button = "Vérifier", run = function() ns:CheckLowRanks(true) end },
+      { key = "lowRankKept", kind = "action", button = "Rangs gardés…", run = function() ns:ShowConfortList("ranks") end } } },
 })
 
 local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
@@ -105,12 +106,21 @@ end
 -- (pour les autres fichiers : ConfortRendre.lua, ConfortBijoux.lua)
 function ns.KnownSpell(ids) return castOf({ cast = ids }) end
 ns.SpellNameOf = spellName
+-- Sorts ajoutés par le joueur (glissés depuis son grimoire dans la fenêtre de choix)
+local function extra() local c = ns.ConfortChar(); c.buffsExtra = c.buffsExtra or {}; return c.buffsExtra end
 local function entries()
   if listed and book then return listed end
   local _, class = UnitClass("player")
-  local out = {}
+  local out, have = {}, {}
   for _, list in ipairs({ BUFFS[class] or {}, COMMON }) do
-    for _, e in ipairs(list) do if not e.cast or castOf(e) then out[#out + 1] = e end end
+    for _, e in ipairs(list) do if not e.cast or castOf(e) then out[#out + 1] = e; if e.cast then have[spellName(e.cast[1]) or e.key] = true end end end
+  end
+  for id in pairs(extra()) do
+    local n = type(id) == "number" and spellName(id)
+    if n and not have[n] then
+      local e = { cast = { id }, key = "x" .. id, on = true, custom = true }
+      if castOf(e) then out[#out + 1] = e; have[n] = true end
+    end
   end
   listed = out -- (refaite avec le grimoire)
   return out
@@ -605,14 +615,32 @@ function drawChoice()
         list()[e.key] = not warn and 60 or false
         snoozed[e.key], busy[e.key] = nil, nil
         drawChoice(); soon()
-      end })
+      end,
+      drop = e.custom and function()
+        extra()[e.cast[1]] = nil; list()[e.key] = nil; listed = nil
+        drawChoice(); soon()
+      end or nil, dropTip = e.custom and "Retirer ce sort de la liste" or nil })
   end, "Ton personnage ne connaît encore aucun buff à surveiller.")
 end
 function ns:ShowBuffChoice()
   if choice and choice:IsShown() then choice:Hide() return end
   if not choice then
     choice = ns.ToolWindow("FORGEVERBuffChoice", "Buffs à surveiller", 460, 74, 10, function() drawChoice() end)
-    choice.hint:SetText("Pour ce personnage. Coche un buff, puis choisis à droite quand te prévenir.")
+    choice.hint:SetText("Pour ce personnage. Coche un buff, puis choisis à droite quand te prévenir. Un autre sort : glisse-le de ton grimoire sur ce titre.")
+    -- Un sort du grimoire déposé sur la fenêtre : ajouté à la liste
+    local function take()
+      if not GetCursorInfo then return end
+      local kind, a, b, c = GetCursorInfo()
+      if kind ~= "spell" then return end
+      local id = num(c) -- (spell, place dans le grimoire, grimoire, numéro du sort)
+      ClearCursor()
+      if not (id and spellName(id)) then return end
+      extra()[id] = true; listed = nil
+      ns.Notice(spellName(id) .. " : ajouté à tes buffs surveillés.")
+      drawChoice(); soon()
+    end
+    choice:SetScript("OnReceiveDrag", take)
+    choice:SetScript("OnMouseUp", take)
   end
   book, bagList = nil, nil
   choice:Show(); drawChoice()
@@ -655,6 +683,11 @@ local function lowRanks()
   return out
 end
 ns._LowRanks = lowRanks -- (tests)
+-- Rangs que tu as choisi de garder : la liste, pour en reprendre un (il sera de nouveau proposé)
+ns.CONFORT_LISTS = ns.CONFORT_LISTS or {}
+ns.CONFORT_LISTS.ranks = { spell = true, title = "Rangs gardés", hint = "Ces sorts ne te sont plus proposés au nouveau rang. × : de nouveau proposé.",
+  empty = "Aucun rang gardé. Dans la fenêtre des sorts de rang dépassé, « Garder ce rang » l'ajoute ici.",
+  ids = function() return keep() end, remove = function(id) keep()[id] = nil end }
 
 local rankWin, drawRanks, found
 local shown = {} -- déjà proposés pendant cette connexion

@@ -8,6 +8,8 @@ ns.ConfortDefine("butin", "Sacs pleins", {
   { key = "bagsFull", label = "Faire de la place quand les sacs sont pleins", desc = "Un butin ne rentre pas : les objets les moins chers de tes sacs sont proposés, tu choisis quoi jeter.", def = false, ofa = "bagsFull" },
   { key = "bagsLowOnly", parent = "bagsFull", label = "Seulement les objets gris et blancs", desc = "Les objets verts et mieux ne sont jamais proposés.", def = true, ofa = "bagsLowOnly" },
   { key = "bagsAH", parent = "bagsFull", label = "Au prix de l'hôtel des ventes", desc = "Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.", def = true, ofa = "bagsAH", ofaDef = true },
+  { key = "bagsNoOpen", parent = "bagsFull", kind = "action", button = "Liste…", label = "Ne s'ouvre jamais pour", desc = "Un butin de cette liste n'ouvre pas la fenêtre. Par exemple les fragments d'âme.",
+    run = function() ns:ShowConfortList("noOpen") end },
   { key = "questLeft", kind = "action", button = "Voir…", label = "Objets de quête oubliés", desc = "Ceux de tes sacs dont les quêtes sont terminées. Tu choisis lesquels jeter.", run = function() ns:ShowQuestLeftovers() end },
 })
 
@@ -73,12 +75,18 @@ end
 ns._BagCandidates = candidates -- (tests)
 
 -- Butin resté dans la fenêtre : { slot, id, n, value, name }, le plus cher d'abord
+-- Butins qui n'ouvrent jamais la fenêtre (Réglages › Sacs pleins › Ne s'ouvre jamais pour)
+local function noOpen() local c = ns.ConfortChar(); c.bagsNoOpen = c.bagsNoOpen or {}; return c.bagsNoOpen end
+ns.CONFORT_LISTS = ns.CONFORT_LISTS or {}
+ns.CONFORT_LISTS.noOpen = { title = "Ne s'ouvre jamais pour", hint = "Ces butins n'ouvrent pas la fenêtre « Tes sacs sont pleins ».",
+  empty = "Aucun objet. Dépose ici un objet de tes sacs, par exemple un fragment d'âme.",
+  ids = function() return noOpen() end, add = function(id) noOpen()[id] = true end, remove = function(id) noOpen()[id] = nil end }
 local function waiting()
-  local out = {}
+  local out, skip = {}, noOpen()
   for i = 1, num(GetNumLootItems and GetNumLootItems()) or 0 do
     local link = GetLootSlotLink and str(GetLootSlotLink(i))
     local id = itemID(link)
-    if id then
+    if id and not skip[id] then
       local _, name, n = GetLootSlotInfo(i)
       local d = details(link)
       n = num(n) or 1

@@ -125,6 +125,12 @@ function ns:WearGearSet(key, resumed)
     return
   end
   if self:_EquipStop(function() ns:WearGearSet(key, resumed) end) then return end
+  -- Réglages › Ton équipement : l'ensemble d'une autre spé mis à la main, les scores suivent cette spé
+  -- (sans message de plus : celui de l'ensemble suffit, et la page Équipement montre la spé choisie)
+  if not resumed and key ~= self:GetProfileKey() and ns.ConfortOn and ns:ConfortOn("setSpec") and self.SetOverride then
+    self:SetOverride(key)
+    if self.RefreshHub then pcall(self.RefreshHub, self) end
+  end
   if not self:GearSet(key) then return self:EquipBest(false, 0, key) end
   local queue, missing = self:GearSetPlan(key)
   local function lack()
@@ -155,6 +161,68 @@ function ns:WearGearSet(key, resumed)
     ns.Notice(string.format("Ensemble « %s » : %d pièce%s changée%s.", name, n, n > 1 and "s" or "", n > 1 and "s" or "") .. lack())
   end
   self:_EquipQueue(queue, { step = STEP, done = ended })
+end
+
+-- Maj + clic droit sur une pièce de tes sacs (Réglages › Ton équipement) : mise, puis retenue dans l'ensemble de ta spé.
+-- Anneau ou bijou : à la place du moins bon des deux. Rien en combat.
+local function bagSpot(link, bag0, slot0)
+  if bag0 and slot0 then
+    local l = C_Container.GetContainerItemLink(bag0, slot0)
+    if l and sameItem(l, link) then return bag0, slot0, l end
+    return nil
+  end
+  for bag = 0, 4 do
+    for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+      local l = C_Container.GetContainerItemLink(bag, slot)
+      if l and (l == link or sameItem(l, link)) then return bag, slot, l end
+    end
+  end
+end
+function ns:QuickSetAdd(link, bag0, slot0)
+  local loc = link and ns.GetEquipLoc(link)
+  if not loc then return false end
+  local bag, bagSlot, l = bagSpot(link, bag0, slot0)
+  if not bag then return false end
+  if InCombatLockdown() then ns.Notice("Pas en combat : réessaie juste après.") return true end
+  local target
+  local slots = ns.LOC_SLOTS[loc]
+  if slots and #slots == 1 then target = slots[1]
+  elseif slots then
+    local e, key = self:Equipped().links, self:GetProfileKey()
+    local a = e[slots[1]] and (self:ScoreItem(e[slots[1]], { slot = slots[1], profileKey = key, intrinsic = true }) or 0) or -1
+    local b = e[slots[2]] and (self:ScoreItem(e[slots[2]], { slot = slots[2], profileKey = key, intrinsic = true }) or 0) or -1
+    target = (b < a) and slots[2] or slots[1]
+  elseif ns.MH_LOCS[loc] or ns.TWOH_LOCS[loc] then target = 16
+  elseif ns.OH_LOCS[loc] then target = 17 end
+  if not target then return false end
+  local key = self:GetProfileKey()
+  self:_EquipQueue({ { link = l, bag = bag, bagSlot = bagSlot, target = target } }, { step = STEP, done = function(n)
+    ns:InvalidateCaches("equip"); ns:InvalidateCaches("bags")
+    if (n or 0) < 1 then return end
+    local set = store()[key]
+    if set then
+      set.s[target] = l
+      if target == 16 and ns.TWOH_LOCS[loc] then set.s[17] = nil end
+      set.auto = nil
+      self:_SetsTouched()
+    else self:SaveGearSet(key) end
+    ns.Notice(l .. " : mis, et retenu dans l'ensemble « " .. ns.SpecShortName(key) .. " ».")
+  end })
+  return true
+end
+if type(HandleModifiedItemClick) == "function" then
+  hooksecurefunc("HandleModifiedItemClick", function(link)
+    if not (ns.db and ns.charKey and ns.ConfortOn and ns:ConfortOn("setQuick")) then return end
+    if not (IsShiftKeyDown() and not IsAltKeyDown() and not IsControlKeyDown()) then return end
+    if not (GetMouseButtonClicked and GetMouseButtonClicked() == "RightButton") then return end
+    -- Seulement un objet de tes sacs (pas une ligne du marchand ou du butin pour un objet que tu as aussi)
+    local foci = GetMouseFoci and GetMouseFoci()
+    local f = type(foci) == "table" and foci[1] or nil
+    local bag = f and f.GetBagID and f:GetBagID()
+    local slot = f and f.GetID and f:GetID()
+    if not (ns.isNum(bag) and bag >= 0 and bag <= 4 and ns.isNum(slot)) then return end
+    if type(link) == "string" and link:find("|Hitem:") then ns:QuickSetAdd(link, bag, slot) end
+  end)
 end
 
 -- Objets de tous les ensembles retenus par ce personnage : jamais vendus ni proposés à la vente

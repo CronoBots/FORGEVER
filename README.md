@@ -20,6 +20,8 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Analyse tes sacs** et liste toutes les améliorations, emplacement par emplacement : anneaux et bijoux par paire, arme à deux mains comparée à main droite + main gauche.
 - **Équipe le meilleur set** en un clic, hors combat. Les objets « lié quand équipé » ne sont jamais équipés automatiquement.
 - **Poids modifiables** en jeu, ou importables d'un coup avec `/wfo import`.
+- **Touches à choisir** (Options du jeu › Raccourcis › FORGEVER) : la fenêtre, chacune de ses pages, la guilde, la discussion.
+- **Réglages à partager** : un texte à copier (Réglages › Partager tes réglages), qu'un ami colle chez lui.
 
 ## Installation
 
@@ -57,6 +59,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 | `/wfo guilde` | Ouvre l'espace de la guilde |
 | `/wfo hv` | Page de l'hôtel des ventes |
 | `/wfo verif` | Vérifier que le jeu fournit toutes les fonctions utilisées par l'addon (fait aussi tout seul à chaque connexion) |
+| `/wfo où` | Ta zone et tes coordonnées |
+| `/wfo merci` | Les derniers buffs reçus d'autres joueurs |
+| `/rl` | Recharger l'interface |
 | `/wfo notes` | Les nouveautés de cette version (la fenêtre s'ouvre seule à la première connexion après une mise à jour, dans la langue de l'interface) |
 
 ## Poids des stats — d'où viennent les chiffres

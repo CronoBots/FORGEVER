@@ -41,14 +41,23 @@ ns.ConfortDefine("equip", "Ton équipement", {
   { key = "charSheet", opt = "charSheet", label = "Fiche du personnage enrichie", desc = "Une étoile sur tes meilleures pièces et l'enchantement de chaque pièce à côté.",
     tip = "Enchantement en vert : le meilleur ; en or : il existe mieux ; en rouge : il en manque un." },
   { key = "setPrompt", opt = "setPrompt", label = "Proposer l'équipement de la spé", desc = "Quand tu changes de spé, un bouton met son équipement en un clic." },
+  { key = "setSpec", label = "Mettre un ensemble choisit sa spé", desc = "Les scores et les flèches suivent alors cette spé. « Automatique » les remet sur tes talents.", def = false, ofa = "gearSetSpec", ofaDef = true },
+  { key = "setQuick", label = "Maj + clic droit : dans l'ensemble de ta spé", desc = "Une pièce de tes sacs est mise, et retenue dans l'ensemble de ta spé actuelle.", def = true, ofa = "gearSetQuick", ofaDef = true },
   { key = "autoEquip", opt = "autoEquip", label = "Équiper les améliorations liées", desc = "Hors combat, équipe seul un objet déjà lié qui t'améliore." },
   { key = "manaAdjust", opt = "manaAdjust", label = "Intelligence selon ton usage du mana", desc = "Pour les classes qui utilisent peu de mana (chasseur, chaman amélioration…)." },
 }, 20)
 ns.ConfortDefine("infobulles", "Ce que l'objet vaut pour toi", {
   { key = "tooltip", opt = "tooltip", label = "Score dans les infobulles", desc = "Ton gain ou ta perte avec l'objet, comparé à ce que tu portes." },
   { key = "tooltipRank", opt = "tooltipRank", parent = "tooltip", label = "Rang de l'objet", desc = "Sa place parmi tous les objets du jeu pour cet emplacement, pour ta spé." },
-  { key = "tooltipSpecs", opt = "tooltipSpecs", parent = "tooltip", label = "Rang pour les autres spés", desc = "Ajoute une ligne par spécialisation de ta classe." },
+  { key = "tipMode", parent = "tooltip", kind = "choice", def = "item", label = "Le gain se compte", desc = "Par rapport à la pièce que tu portes, ou sur tout ton équipement.", ofa = "gvMode",
+    options = { { "item", "Sur la pièce portée" }, { "overall", "Sur tout l'équipement" }, { "both", "Les deux" } },
+    fromOfa = function(v) return (v == "item" or v == "overall" or v == "both") and v or nil end,
+    changed = function() ns.gen = (ns.gen or 0) + 1 end },
+  { key = "tooltipSpecs", opt = "tooltipSpecs", parent = "tooltip", label = "Rang pour les autres spés", desc = "Ajoute une ligne par spécialisation de ta classe.",
+    more = { { key = "tooltipSpecsPick", kind = "action", button = "Choisir…", run = function() ns:ShowTipSpecChoice() end } } },
   { key = "tooltipBis", opt = "tooltipBis", label = "BiS par classe et spé", desc = "Pour quelles classes et spés l'objet est dans les 5 premiers d'avant raid, d'après 5 sources (guides et simulation)." },
+  { key = "bisTipClass", parent = "tooltipBis", label = "Seulement ta classe", desc = "Les autres classes ne sont pas citées.", def = false, ofa = "bisTipClass" },
+  { key = "bisTipSpec", parent = "tooltipBis", label = "Seulement ta spé", desc = "Celle choisie pour les scores de l'addon.", def = false, ofa = "bisTipSpec" },
   { key = "itemCounts", opt = "itemCounts", label = "Quantité sur tes personnages", desc = "Combien tu en as sur chaque personnage (sacs, banque, courrier, ventes) et dans la banque de guilde. Aussi pour les monnaies." },
   { key = "itemCountsShift", parent = "itemCounts", label = "Seulement avec Maj", desc = "Les quantités n'apparaissent que si tu gardes Maj enfoncé.", def = false },
   { key = "itemCountsAllFactions", parent = "itemCounts", label = "Aussi tes personnages de l'autre camp", desc = "Sinon, seulement ceux de ton camp.", def = false },
@@ -431,3 +440,23 @@ ns.ConfortWhen("tipMouse", function(on)
     end)
   end
 end)
+
+-- Spés montrées dans les infobulles (Réglages › Rang pour les autres spés › Choisir…), pour ce personnage
+local specWin
+local function hiddenSpecs() local c = ns.ConfortChar(); c.tipSpecsHidden = c.tipSpecsHidden or {}; return c.tipSpecsHidden end
+local function drawSpecs()
+  local rows, mine = {}, ns:GetProfileKey()
+  for _, k in ipairs(ns:ClassProfileKeys()) do if k ~= mine then rows[#rows + 1] = k end end
+  specWin:List(rows, function(r, k)
+    r:Fill(k, { check = not hiddenSpecs()[k], name = ns.SpecShortName(k), icon = "Interface\\Icons\\INV_Misc_Note_01",
+      click = function() hiddenSpecs()[k] = (not hiddenSpecs()[k]) or nil; ns.gen = (ns.gen or 0) + 1; drawSpecs() end })
+  end, "Ta classe n'a pas d'autre spé.")
+end
+function ns:ShowTipSpecChoice()
+  if specWin and specWin:IsShown() then specWin:Hide() return end
+  if not specWin then
+    specWin = ns.ToolWindow("FORGEVERTipSpecs", "Spés dans les infobulles", 360, 74, 8, function() drawSpecs() end)
+    specWin.hint:SetText("Coche celles dont tu veux une ligne. Ta spé actuelle est toujours montrée.")
+  end
+  specWin:Show(); drawSpecs()
+end

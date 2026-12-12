@@ -20,8 +20,31 @@ local function shortName(profile)
   return (profile.name:match("–%s*(.+)$")) or profile.name
 end
 
-local function gainText(diff, pct)
+-- Réglages › Le gain se compte : sur la pièce portée, sur tout l'équipement (score de toutes tes pièces), ou les deux
+local wornTotal = { t = -10, key = nil, v = 0 }
+local function totalWorn(key)
+  local now = GetTime and GetTime() or 0
+  if wornTotal.key == key and now - wornTotal.t < 2 then return wornTotal.v end
+  local v = 0
+  for slot, l in pairs(ns:Equipped().links or {}) do
+    local ok, s = pcall(ns.ScoreItem, ns, l, { slot = slot, profileKey = key })
+    if ok and ns.isNum(s) and s > 0 then v = v + s end
+  end
+  wornTotal.t, wornTotal.key, wornTotal.v = now, key, v
+  return v
+end
+ns._TotalWorn = totalWorn -- (tests)
+local function gainText(diff, pct, key)
   local color = diff > 0.05 and "00ff00" or (diff < -0.05 and "ff4040" or "aaaaaa")
+  local mode = ns.Confort and ns:Confort("tipMode") or "item"
+  if mode ~= "item" and key then
+    local all = totalWorn(key)
+    if all > 0 then
+      local whole = diff / all * 100
+      if mode == "overall" then return string.format("|cff%s%+.1f (%+.1f %% en tout)|r", color, diff, whole) end
+      return string.format("|cff%s%+.1f (%+.0f %% · %+.1f %% en tout)|r", color, diff, pct, whole)
+    end
+  end
   return string.format("|cff%s%+.1f (%+.0f %%)|r", color, diff, pct)
 end
 
@@ -73,7 +96,7 @@ local function BuildLines(link)
     else
       local diff = n - (o or 0)
       local pct = (o and o > 0) and (diff / o * 100) or 100
-      if isMine then right = gainText(diff, pct)
+      if isMine then right = gainText(diff, pct, k)
       else -- autres spés : le pourcentage suffit
         local color = diff > 0.05 and "00ff00" or (diff < -0.05 and "ff4040" or "aaaaaa")
         right = string.format("|cff%s%+.0f %%|r", color, pct)
@@ -84,8 +107,9 @@ local function BuildLines(link)
   end
   specLine(key, true)
   if ns:Opt("tooltipSpecs") then
+    local hidden = ns.ConfortChar and ns.ConfortChar().tipSpecsHidden or {}
     for _, k in ipairs(ns:ClassProfileKeys()) do
-      if k ~= key then pcall(specLine, k, false) end
+      if k ~= key and not hidden[k] then pcall(specLine, k, false) end
     end
   end
   -- Meilleur que la pièce de l'ensemble enregistré d'une autre spé (la flèche bleue des sacs)
@@ -200,8 +224,14 @@ local function BisLines(id, bound)
   local rows = ns.BisSpecs and ns:BisSpecs(id)
   if not rows then return nil end
   local mine, groups, at = ns:PlayerInfo().class, {}, {}
+  -- Réglages : seulement ta classe, ou seulement ta spé (une ligne « toutes les spés » de ta classe la comprend)
+  local onlySpec = ns.ConfortOn and ns:ConfortOn("bisTipSpec")
+  local onlyClass = onlySpec or (ns.ConfortOn and ns:ConfortOn("bisTipClass"))
+  local active = onlySpec and ns:GetProfileKey()
   for _, x in ipairs(rows) do
-    if not bound or x.class == mine then
+    local keep = (not bound and not onlyClass) or x.class == mine
+    if keep and onlySpec and x.key and x.key ~= active then keep = false end
+    if keep then
       local k = x.class .. x.rank
       local g = at[k]
       if not g then g = { class = x.class, rank = x.rank, specs = {} }; at[k] = g; groups[#groups + 1] = g end
@@ -337,6 +367,10 @@ local function OnTooltipItem(tooltip)
   -- Aides de jeu (désenchantement, qui connaît la recette) : voir ConfortInfobulles.lua
   if ns.db and not isCompareTip(tooltip) then
     for _, fn in ipairs(ns.TOOLTIP_EXTRA or {}) do pcall(fn, tooltip, id, link, head, bound) end
+  end
+  -- Dans ta liste de souhaits (étoile dorée)
+  if ns.db and id and ns.charKey and ns.db.wish and (ns.db.wish[ns.charKey] or {})[id] and not isCompareTip(tooltip) then
+    head(); ns.TrAdd(tooltip, "|cffffd100★ Dans ta liste de souhaits|r")
   end
   -- Quantités sur tes personnages et dans la banque de guilde
   if ns.AddCountLines then pcall(ns.AddCountLines, ns, tooltip, id, head, held and n or nil) end

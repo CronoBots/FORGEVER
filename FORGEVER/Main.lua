@@ -433,6 +433,9 @@ local HELP = {
   "|cffffd100/wfo réaux|r : boss qui donnent encore un Réal de Terremine aujourd'hui",
   "|cffffd100/wfo livres|r : les livres de bibliothèque à trouver, et les récompenses",
   "|cffffd100/wfo jeux|r : jouer avec un membre de la guilde (à activer dans Réglages)",
+  "|cffffd100/wfo où|r : ta zone et tes coordonnées · |cffffd100/rl|r : recharger l'interface",
+  "|cffffd100/wfo merci|r : les derniers buffs reçus d'autres joueurs",
+  "Touches : Options du jeu › Raccourcis › FORGEVER (ouvrir la fenêtre, une page, cacher la discussion)",
   "|cffffd100/wfo analyse|r : lister les améliorations dans tes sacs",
   "|cffffd100/wfo equiper|r : équiper le meilleur set (hors combat)",
   "|cffffd100/wfo profil|r [clé / auto / liste] : choisir la spé",
@@ -514,7 +517,7 @@ local CMD_EN = {
   upcoming = "avenir", future = "avenir", dungeons = "donjons", dungeon = "donjon", professions = "metiers",
   recipes = "recettes", find = "chercher", sell = "vendre", lock = "verrou", unlock = "verrou", save = "sauver",
   progress = "progression", reputations = "reputation", attunements = "harmo", attunement = "harmo", keys = "harmo",
-  bank = "sacs", errors = "erreurs", weights = "poids", spec = "profil", profile = "profil",
+  where = "ou", thanks = "merci", bank = "sacs", errors = "erreurs", weights = "poids", spec = "profil", profile = "profil",
   equip = "equiper", scan = "analyse", link = "lien", studio = "atelier", trainer = "maitre", tooltip = "infobulle", help = "aide",
   check = "verif",
 }
@@ -695,6 +698,10 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowHub("crates")
   elseif cmd == "jeux" or cmd == "jeu" then
     ns:ShowGuildGames()
+  elseif cmd == "ou" or cmd == "où" then -- (ConfortRaccourcis.lua)
+    ns.Print(ns:WhereText())
+  elseif cmd == "merci" then -- (ConfortBase.lua)
+    for _, l in ipairs(ns:ThanksLines()) do ns.Print(l) end
   elseif cmd == "donjons" or cmd == "raids" or cmd == "instances" then
     ns:ShowHub("instances")
   elseif cmd == "avenir" or cmd == "bientot" or cmd == "bientôt" then

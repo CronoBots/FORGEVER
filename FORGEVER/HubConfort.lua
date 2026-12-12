@@ -36,6 +36,12 @@ ns.ConfortDefine("general", "Apparence", {
     get = function() return ns.db.accent == "class" end, set = function(v) ns.db.accent = v and "class" or nil; ns:RebuildHub() end },
   { key = "fadeMoving", opt = "fadeMoving", label = "Fenêtre transparente en déplacement", desc = "Quand tu marches ou chevauches, la fenêtre s'efface pour te laisser suivre le jeu.",
     tip = "Même avec la souris dessus. Elle reste pleine à l'arrêt, en vol, en zeppelin et en bateau." },
+  { key = "hubAlpha", kind = "choice", def = 100, label = "Opacité de la fenêtre", desc = "Pour voir un peu le jeu derrière.",
+    options = { { 100, "100 %" }, { 95, "95 %" }, { 90, "90 %" }, { 85, "85 %" }, { 80, "80 %" }, { 70, "70 %" } },
+    changed = function() local f = _G.WFOHubFrame; if f and f.RefreshAlpha then f.RefreshAlpha() end end },
+  { key = "hubLastPage", def = false, label = "Rouvrir sur la dernière page", desc = "Après une reconnexion, la fenêtre reprend là où tu l'avais laissée." },
+  { key = "hubReset", kind = "action", button = "Remettre", label = "Place et taille de la fenêtre", desc = "Au centre de l'écran, à 100 %.",
+    run = function() if ns.ResetHubPlace then ns:ResetHubPlace() else ns.db.hubPos, ns.db.hubScale = nil, nil end end },
 }, 10)
 
 -- « Mon personnage » et « Guilde » : une partie coupée ne se lance pas du tout (Modules.lua). Choix enregistré tout de
@@ -553,7 +559,8 @@ end
 
 ---------------------------------------------------------------------------
 -- Fenêtre d'une liste d'objets (« À vendre », réapprovisionnement, objets à ne jamais proposer…)
--- ns.CONFORT_LISTS[nom] = { title, hint, empty, ids(), add(id), remove(id), amount(id[, n]) }
+-- ns.CONFORT_LISTS[nom] = { title, hint, empty, ids(), add(id), remove(id), amount(id[, n]), spell }
+-- (spell : la liste tient des sorts, pas des objets ; add absent : rien ne se dépose)
 ---------------------------------------------------------------------------
 local LW, LROW, LN = 360, 34, 9
 local win
@@ -594,15 +601,21 @@ local function drawList()
         end)
         r.edit = e
         r.name = text(r, "GameFontHighlight", 12, "medium"); r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0); r.name:SetWordWrap(false)
-        r:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetHyperlink("item:" .. self.id); GameTooltip:Show() end)
+        r:SetScript("OnEnter", function(self)
+          GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+          local l3 = ns.CONFORT_LISTS[win.which]
+          if l3 and l3.spell then GameTooltip:SetSpellByID(self.id) else GameTooltip:SetHyperlink("item:" .. self.id) end
+          GameTooltip:Show()
+        end)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
         r:SetScript("OnReceiveDrag", function() f:Receive() end)
         f.rows[i] = r
       end
       r.id = id
-      local n, q = itemName(id)
+      local n, q
+      if l.spell then n, q = ns:SpellLabel(id), 1 else n, q = itemName(id) end
       local c = QCOLOR[q or 1] or QCOLOR[1]
-      r.icon:SetTexture(itemIcon(id)); r.name:SetText(n or ""); r.name:SetTextColor(c[1], c[2], c[3])
+      r.icon:SetTexture(l.spell and ns:SpellIcon(id) or itemIcon(id)); r.name:SetText(n or ""); r.name:SetTextColor(c[1], c[2], c[3])
       r.box:SetColors(skin().row, skin().border)
       r.name:SetPoint("RIGHT", l.amount and r.edit or r.del, "LEFT", -6, 0)
       if l.amount then
@@ -630,7 +643,8 @@ function ns:ShowConfortList(which)
     f:SetScript("OnMouseWheel", function(_, d) f.off = f.off - d; drawList() end)
     function f:Receive()
       local id = dropped()
-      if id then ns.CONFORT_LISTS[self.which].add(id); drawList() end
+      local l4 = ns.CONFORT_LISTS[self.which]
+      if id and l4.add then l4.add(id); drawList() end
     end
     f:SetScript("OnReceiveDrag", f.Receive)
     f:SetScript("OnClick", f.Receive)

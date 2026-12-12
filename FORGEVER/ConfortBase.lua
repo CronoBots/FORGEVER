@@ -484,6 +484,22 @@ end)
 ---------------------------------------------------------------------------
 local THANK_MIN, THANK_FRESH, THANK_AGAIN, THANK_GAP = 120, 3, 300, 3
 local thanked, lastThank, quietUntil = {}, 0, 0
+ns._ThanksLog = {}
+-- /wfo merci : les derniers buffs reçus de joueurs hors de ton groupe, pendant cette connexion (lignes de texte ;
+-- Main.lua les écrit en réponse à la commande)
+function ns:ThanksLines()
+  local log, out = ns._ThanksLog, {}
+  if #log == 0 then
+    out[1] = ns:ConfortOn("thanksBuff") and ns.FrEn("Aucun buff reçu d'un autre joueur depuis ta connexion.", "No buff from another player since you logged in.")
+      or ns.FrEn("Les remerciements sont coupés (Réglages › Social).", "Thanks are off (Settings › Social).")
+    return out
+  end
+  for i = 1, math.min(10, #log) do
+    local x = log[i]
+    out[#out + 1] = date("%H:%M", x.at) .. "  " .. x.who .. " · " .. x.spell .. (x.done and "" or ns.FrEn("  (déjà remercié)", "  (already thanked)"))
+  end
+  return out
+end
 local function groupGUID(guid)
   local n, unit = 4, "party"
   if IsInRaid and IsInRaid() then n, unit = 40, "raid" end
@@ -522,6 +538,10 @@ local function considerBuff(a)
   if not name then return end
   if ns.BuffReceived then ns.BuffReceived(guid, name, full, a) end
   if not ns:ConfortOn("thanksBuff") or groupGUID(guid) then return end
+  -- Journal des derniers buffs reçus (/wfo merci), remercié ou non
+  local log = ns._ThanksLog
+  table.insert(log, 1, { who = full or name, spell = str(a.name) or "?", at = time(), done = not (thanked[guid] and now() - thanked[guid] < THANK_AGAIN) })
+  if #log > 20 then table.remove(log) end
   if thanked[guid] and now() - thanked[guid] < THANK_AGAIN then return end
   thanked[guid] = now()
   C_Timer.After(1, function() thank(guid, name) end)

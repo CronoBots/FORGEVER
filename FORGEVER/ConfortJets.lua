@@ -41,6 +41,14 @@ local function worth(d)
   d.worth = false
   local i = ns.ItemInfo and ns.ItemInfo(d.link)
   local id = i and i.id or tonumber(d.link:match("item:(%d+)"))
+  -- Objet de ta liste de souhaits : une étoile devant
+  local star = (id and ns.Wishlist and ns:Wishlist()[id]) and "|cffffd100★|r " or ""
+  if star ~= "" then
+    local ok, gain = pcall(ns.UpgradeGain, ns, d.link)
+    d.gain = ok and gain and gain > 0.05 and gain or d.gain
+    d.worth = star .. (d.gain and string.format("|cff1eff00+%.1f|r", d.gain) or "|cffffd100souhait|r")
+    return d.worth
+  end
   if i and i.loc and (ns.LOC_SLOTS[i.loc] or ns.MH_LOCS[i.loc] or ns.OH_LOCS[i.loc] or ns.TWOH_LOCS[i.loc]) and not (i.db and not ns:CanWear(i.db)) then
     local ok, gain = pcall(ns.UpgradeGain, ns, d.link)
     if ok and gain and gain > 0.05 then d.gain, d.worth = gain, string.format("|cff1eff00+%.1f|r", gain); return d.worth end
