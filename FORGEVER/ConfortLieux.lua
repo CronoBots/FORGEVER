@@ -18,6 +18,7 @@ ns.ConfortDefine("carte", "Repères", {
   { key = "lmFlight", parent = "mapLandmarks", label = "Maîtres de vol", desc = "Ceux de ton camp. En rouge : pas encore appris (dès que tu as ouvert une carte des vols sur ce continent).", def = true, ofa = "lmFlight", ofaDef = true },
   { key = "lmFlightCont", parent = "mapLandmarks", label = "Maîtres de vol sur le continent", desc = "Les mêmes, sur la carte du continent entier.", def = true, ofa = "lmFlightCont", ofaDef = true },
   { key = "lmTransport", parent = "mapLandmarks", label = "Bateaux, zeppelins et tram", desc = "Leur destination et le prochain départ. Un clic ouvre la carte d'arrivée.", def = true, ofa = "lmTransport", ofaDef = true },
+  { key = "lmTransportOther", parent = "lmTransport", label = "Ceux de l'autre camp aussi", desc = "Plus pâles, pour savoir où ils partent même s'ils ne sont pas pour toi.", def = false },
   { key = "lmTrainers", parent = "mapLandmarks", label = "Maîtres de ta classe et maîtres d'armes", desc = "Passe la souris dessus : ce qu'ils peuvent encore t'apprendre, et à quel prix. Un clic pose un repère.", def = false },
   { key = "lmProfs", parent = "mapLandmarks", label = "Maîtres de tes métiers", desc = "Ceux qui ont encore quelque chose pour toi. Un clic pose un repère.", def = false },
   { key = "lmRecipes", parent = "mapLandmarks", label = "Où trouver tes recettes favorites", desc = "Vendeurs, monstres et donneurs de quête des recettes marquées d'une étoile dans le livre de recettes, tant que tu ne les connais pas. Un clic pose un repère.", def = false },
@@ -43,6 +44,14 @@ ns.ConfortDefine("alertes", "Voyages", {
 -- Outils communs
 ---------------------------------------------------------------------------
 local function calm() return not (InCombatLockdown and InCombatLockdown()) end
+-- Épingle posée par le joueur sur la carte du jeu (C_Map.GetUserWaypoint) : nos repères juste dessous (à 2 % de la
+-- carte près) pâlissent et lui laissent la souris. Rend sa place (0 à 1) sur cette carte, sinon rien.
+function ns.UserPinOn(map)
+  local ok, p = pcall(C_Map and C_Map.GetUserWaypoint or error)
+  local at = ok and type(p) == "table" and p.position
+  if type(at) == "table" and ns.isNum(p.uiMapID) and p.uiMapID == map and ns.isNum(at.x) and ns.isNum(at.y) then return at.x, at.y end
+end
+function ns.UnderUserPin(px, py, x, y) return ns.isNum(px) and ns.isNum(py) and math.abs(px - x) <= 0.02 and math.abs(py - y) <= 0.02 or false end
 local function now() return GetTime and GetTime() or 0 end
 local function clock(s) s = math.max(0, math.floor(s + 0.5)); return string.format("%d:%02d", math.floor(s / 60), s % 60) end
 local function side() local f = UnitFactionGroup and UnitFactionGroup("player"); return f == "Horde" and "H" or "A" end
@@ -324,6 +333,7 @@ local function fillTip(tt, e)
     if learned(d) == false then ns.TrAdd(tt, "Pas encore appris", 1, 0.35, 0.3) end
   elseif e.kind == "quai" then
     ns.TrAdd(tt, KIND[d[1]], 1, 0.82, 0)
+    if e.other then ns.TrAdd(tt, d[5] == "H" and "Réservé à la Horde" or "Réservé à l'Alliance", 1, 0.36, 0.3) end
     for i = 6, #d do
       local p = D.places[d[i][1]]
       local when, docked = runText(d[i])
@@ -440,8 +450,16 @@ local function entries(map)
     end
   end
   if on("lmTransport") then
+    -- (ceux de l'autre camp, si demandé : plus pâles, et leur infobulle dit pour qui ils sont)
+    local others = on("lmTransportOther")
     for _, d in ipairs(D.quais) do
-      if d[2] == map and forMe(d[5]) then add("quai", d[3], d[4], d, 20, d[1], GOLD) end
+      if d[2] == map then
+        local mine = forMe(d[5])
+        if mine or others then
+          add("quai", d[3], d[4], d, 20, d[1], GOLD)
+          if not mine then out[#out].alpha, out[#out].other = 0.45, true end
+        end
+      end
     end
   end
   if on("lmFlight") then
@@ -512,16 +530,19 @@ function draw()
   end
   local list, continent = entries(map)
   local level = pinLevel()
+  local ux, uy = ns.UserPinOn(map)
   shown = list
   for i, e in ipairs(list) do
     local p = pins[i] or newPin()
     e.free = continent
+    -- Sous l'épingle du joueur : pâle, et la souris passe à l'épingle
+    e.under = ux ~= nil and not continent and ns.UnderUserPin(ux, uy, e.x, e.y)
     p.entry = e
-    p:SetSize(e.size, e.size); p:SetAlpha(e.alpha or 1)
+    p:SetSize(e.size, e.size); p:SetAlpha(e.under and 0.25 or e.alpha or 1)
     p:SetFrameLevel(level + (e.kind == "entree" and 1 or 0))
     icon(p.tex, e); icon(p.hl, e)
     -- Un repère qui ne fait qu'informer laisse tous les clics à la carte
-    p:SetMouseClickEnabled(CLICK[e.kind] and true or false); p:SetMouseMotionEnabled(true)
+    p:SetMouseClickEnabled(not e.under and CLICK[e.kind] and true or false); p:SetMouseMotionEnabled(not e.under)
     p:Show()
   end
   place()
@@ -620,11 +641,13 @@ local function hookMap()
   hooksecurefunc(WorldMapFrame, "OnMapChanged", function() draw() end)
   hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() place() end)
 end
-ns.ConfortWhen({ "mapLandmarks", "lmDungeons", "lmFlight", "lmFlightCont", "lmTransport", "lmTransitions", "mapBooks", "lmSkyborne", "lmTrainers", "lmProfs", "lmRecipes", "lmBank", "lmHunter", "lmRepair" }, function(on)
+ns.ConfortWhen({ "mapLandmarks", "lmDungeons", "lmFlight", "lmFlightCont", "lmTransport", "lmTransportOther", "lmTransitions", "mapBooks", "lmSkyborne", "lmTrainers", "lmProfs", "lmRecipes", "lmBank", "lmHunter", "lmRepair" }, function(on)
   if on then hookMap() end
   draw()
 end)
 ns.ConfortWhen("mapButton", function(on) if on then hookMap() end; setupButton() end)
+-- Épingle du joueur posée, déplacée ou retirée : les repères dessous pâlissent ou reviennent
+ns.ConfortEvent("mapLandmarks", "USER_WAYPOINT_UPDATED", function() if WorldMapFrame and WorldMapFrame:IsShown() then draw() end end)
 ns.ConfortEvent({ "mapLandmarks", "mapButton" }, "ADDON_LOADED", function(_, name) if name == "Blizzard_WorldMap" then hookMap() end end)
 
 ---------------------------------------------------------------------------
