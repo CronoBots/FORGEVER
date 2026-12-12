@@ -32,3 +32,13 @@ for _, r in ipairs(planFA.now) do if r.spell == 18629 then rune = r end end
 check(rune ~= nil, "bandage en tissu runique à apprendre (Secourisme 300)")
 check(rune and rune._teachers and rune._teachers[1] and rune._teachers[1].id == 12920 and #rune._teachers == 1,
   "chez le docteur de terrain de la Horde : " .. tostring(rune and rune._teachers and rune._teachers[1] and rune._teachers[1].name))
+-- Recettes que seule une faction peut obtenir (rien que des quêtes ou des marchands de cette faction) : cachées à
+-- l'autre, comme dans What's Training (12/12/2026)
+local function rec(line, spell) for _, r in ipairs(ns.ProfessionRecipes(line)) do if r.spell == spell then return r end end end
+check(rec(165, 8322).onlySide == "A" and rec(165, 5244).onlySide == "H", "quête d'une seule faction : recette de cette faction")
+check(rec(185, 2542) and rec(185, 2542).onlySide == "A", "cuisine, quête et marchands de l'Alliance seulement : recette de l'Alliance")
+check(rec(129, 7929).onlySide == nil and rec(165, 9070).onlySide == nil, "marchands des deux factions, ou butin : pour tout le monde")
+check(rec(165, 4096).side == "H" and rec(165, 4096).onlySide == nil, "recette déjà marquée Horde : inchangée")
+local seen8322 = false
+for _, k in ipairs({ "now", "ranks", "soon", "elsewhere", "locked" }) do for _, r in ipairs(plan[k]) do if r.spell == 8322 then seen8322 = true end end end
+check(not seen8322, "Horde, travail du cuir : la recette de quête de l'Alliance n'apparaît pas")

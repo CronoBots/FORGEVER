@@ -39,6 +39,18 @@ local function recipes(skillLine)
       local id, area, fac, lvl = p:match("^(%d+):([^:]*):(%a?):(%d*)$")
       if id then r.quests[#r.quests + 1] = { id = tonumber(id), area = tonumber(area), fac = fac ~= "" and fac or nil, level = tonumber(lvl) } end
     end
+    -- Recette que seule une faction peut obtenir (rien que des marchands et des quêtes de cette faction) : retirée des
+    -- recettes à apprendre de l'autre, comme What's Training le fait par défaut (26 recettes de l'Alliance, 20 de la
+    -- Horde) ; le livre de recettes la garde, avec « côté Alliance » ou « côté Horde »
+    if not r.side and r.src ~= "" and not r.src:find("[^vq]") then
+      local only, open = nil, (r.src:find("v", 1, true) and #r.vendors == 0) or (r.src:find("q", 1, true) and #r.quests == 0)
+      for _, l in ipairs({ r.vendors, r.quests }) do
+        for _, x in ipairs(l) do
+          if not x.fac or (only and only ~= x.fac) then open = true else only = x.fac end
+        end
+      end
+      if only and not open then r.onlySide = only end
+    end
     if #r.rep == 0 then r.rep = NONE end
     if #r.vendors == 0 then r.vendors = NONE end
     if #r.quests == 0 then r.quests = NONE end
@@ -141,7 +153,7 @@ function ns:ProfessionPlan(p, ahead, light)
   local blockedList, trainers = self:TrainerBlocked(), self:ProfTrainers(prof)
   local myMap = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
   for _, r in ipairs(recipes(p.skillLine)) do
-    if (not r.side or r.side == fac)
+    if (not r.side or r.side == fac) and (not r.onlySide or not fac or r.onlySide == fac)
       and not (light and (r.rank or r.skill > p.rank or (r.level or 0) > level or not r.src:find("t", 1, true)))
       and (r.rank or isKnown(r) or self:RecipeOpen(r)) then
       res.total = res.total + 1

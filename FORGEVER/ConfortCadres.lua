@@ -17,6 +17,7 @@ ns.ConfortDefine("cadres", "Couleurs", {
 })
 ns.ConfortDefine("cadres", "Fenêtres du jeu", {
   { key = "spellbookTrainer", label = "Maître de classe dans le grimoire", desc = "Un bouton à côté des onglets du grimoire : tes prochains sorts, leur prix et le maître le plus proche.", def = true, ofa = "spellbookTrainer", ofaDef = true },
+  { key = "profLearnTab", label = "Recettes à apprendre sur la fenêtre de métier", desc = "Un onglet sur le côté de la fenêtre de métier du jeu : les recettes de ce métier à apprendre, et où.", def = true },
   { key = "craftTimeLeft", label = "Temps restant en fabrication", desc = "Quand tu fabriques plusieurs objets à la suite : combien il en reste et dans combien de temps ce sera fini.", def = true, ofa = "craftTimeLeft", ofaDef = true },
 })
 ns.ConfortDefine("butin", "Récolte", {
@@ -243,6 +244,76 @@ end)
 -- Le grimoire n'est chargé par le jeu qu'à sa première ouverture
 ns.ConfortEvent("spellbookTrainer", "ADDON_LOADED", function(_, name)
   if name == "Blizzard_PlayerSpells" then ns.ConfortCalm("spellbookTrainer", function() if ns:ConfortOn("spellbookTrainer") then trainerButton() end end) end
+end)
+
+---------------------------------------------------------------------------
+-- Fenêtre de métier : onglet « Recettes à apprendre » (12/12/2026, ce que What's Training y ajoutait), sous les onglets
+-- du jeu ; il ouvre la page de FORGEVER sur le métier affiché. Rien n'est écrit dans la fenêtre du jeu.
+---------------------------------------------------------------------------
+local learnTab
+-- Métier affiché dans la fenêtre : son numéro, sinon son nom, parmi les tiens
+local function shownLine()
+  local T = C_TradeSkillUI
+  local info = T and ask(T.GetBaseProfessionInfo)
+  if type(info) ~= "table" then return nil end
+  local id, name = num(info.professionID), info.professionName
+  for _, p in ipairs(ns:MyProfessions()) do
+    if p.skillLine == id or (ns.isStr(name) and p.name == name) then return p.skillLine end
+  end
+  return nil
+end
+ns._ProfShownLine = shownLine -- (tests)
+local function placeLearnTab()
+  local pf = learnTab and learnTab:GetParent()
+  if not pf then return end
+  local below = pf.ProfessionsOverviewTab
+  for _, t in ipairs(type(pf.rightProfessionTabs) == "table" and pf.rightProfessionTabs or {}) do
+    if type(t) == "table" and ask(t.IsShown, t) then below = t end
+  end
+  learnTab:ClearAllPoints()
+  if type(below) == "table" then learnTab:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -2)
+  else learnTab:SetPoint("TOPLEFT", pf, "TOPRIGHT", 0, -60) end
+  learnTab:Show()
+end
+local function learnButton()
+  local pf = type(ProfessionsFrame) == "table" and ProfessionsFrame or nil
+  if not pf then return end
+  if not learnTab then
+    local b = CreateFrame("Button", nil, pf)
+    local info = C_Texture and C_Texture.GetAtlasInfo and ask(C_Texture.GetAtlasInfo, "common-sidetab")
+    b:SetSize(type(info) == "table" and num(info.width) or 43, type(info) == "table" and num(info.height) or 55)
+    b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints()
+    if not ns.GameArt(b.bg, "common-sidetab") then b.bg:SetColorTexture(0.08, 0.07, 0.06, 0.92); b.bg:Show() end
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(26, 26); b.icon:SetPoint("CENTER", -2, 0)
+    b.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_11"); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(b.icon); hl:SetColorTexture(1, 1, 1, 0.2)
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      ns.TrAdd(GameTooltip, "Recettes à apprendre", 1, 1, 1)
+      ns.TrAdd(GameTooltip, "Celles de ce métier, et où les trouver.", nil, nil, nil, true)
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function()
+      local line = shownLine()
+      ns:ShowHub("learn")
+      local h = WFOHubFrame
+      if line and type(h) == "table" and h.profSel ~= line then h.profSel = line; ns:ShowHub("learn") end
+    end)
+    -- Les onglets du jeu changent à chaque ouverture (métiers appris) : l'onglet se replace dessous
+    pf:HookScript("OnShow", function() C_Timer.After(0, function() if learnTab and ns:ConfortOn("profLearnTab") then placeLearnTab() end end) end)
+    learnTab = b
+    ns._ConfortLearnTab = b -- (tests)
+  end
+  placeLearnTab()
+end
+ns.ConfortWhen("profLearnTab", function(on)
+  if on then ns.ConfortCalm("profLearnTab", function() if ns:ConfortOn("profLearnTab") then learnButton() end end)
+  elseif learnTab then learnTab:Hide() end
+end)
+-- La fenêtre de métier n'est chargée par le jeu qu'à sa première ouverture
+ns.ConfortEvent("profLearnTab", "ADDON_LOADED", function(_, name)
+  if name == "Blizzard_Professions" then ns.ConfortCalm("profLearnTab", function() if ns:ConfortOn("profLearnTab") then learnButton() end end) end
 end)
 
 ---------------------------------------------------------------------------
