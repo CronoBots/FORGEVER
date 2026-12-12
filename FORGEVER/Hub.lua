@@ -502,7 +502,8 @@ end
 -- Petite liste déroulante générique : entries = { { valeur, libellé }, … }
 local choiceMenu
 -- Liste déroulante. entries : { valeur, nom } · { header = "Titre" } · { column = true } : colonne suivante ; cur : la
--- valeur en cours, en doré (on = true sur une entrée : pareil, pour plusieurs choix dans une même liste)
+-- valeur en cours, en doré (on = true sur une entrée : pareil, pour plusieurs choix dans une même liste) ; icon = texture
+-- (petite icône devant le nom)
 local function openChoiceMenu(anchor, entries, onPick, cur)
   if not choiceMenu then
     choiceMenu = CreateFrame("Frame", nil, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
@@ -528,8 +529,10 @@ local function openChoiceMenu(anchor, entries, onPick, cur)
         b:SetSize(180, 20)
         b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); pcall(b.hl.SetColorTexture, b.hl, 1, 1, 1, 0.08)
         b.t = text(b, "GameFontHighlight", 13); b.t:SetPoint("LEFT", 8, 0)
+        b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetSize(16, 16); b.ic:SetPoint("LEFT", 8, 0)
         choiceMenu.items[n] = b
       end
+      if e.icon and not e.header then b.ic:SetTexture(e.icon); b.ic:Show(); b.t:SetPoint("LEFT", 28, 0) else b.ic:Hide(); b.t:SetPoint("LEFT", 8, 0) end
       if e.header and y > 0 then y = y + 6 end
       b.col, b.y = col, y
       b.t:SetText(e.header or e[2])
@@ -538,7 +541,7 @@ local function openChoiceMenu(anchor, entries, onPick, cur)
       b.on, b.header = on and true or false, e.header or false
       b:EnableMouse(not e.header)
       local tw = b.t:GetStringWidth()
-      if ns.isNum(tw) and tw + 20 > cols[col] then cols[col] = math.ceil(tw + 20) end
+      if ns.isNum(tw) and tw + (b.ic:IsShown() and 40 or 20) > cols[col] then cols[col] = math.ceil(tw + (b.ic:IsShown() and 40 or 20)) end
       b:SetScript("OnClick", not e.header and function() choiceMenu:Hide(); onPick(e[1]) end or nil)
       b:Show()
       y = y + 20
@@ -1040,6 +1043,21 @@ local function itemDetail(d)
     how[#how + 1] = GREEN .. "Peut le fabriquer : " .. table.concat(g, ", ") .. (#who > 4 and (" +" .. (#who - 4)) or "") .. "|r"
   end
   info.lines[#info.lines + 1] = { "Comment l'obtenir", table.concat(how, "\n"), block = true }
+  -- Récompense de quête : la suite qui y mène (✓ faite, ► dans ton journal), et un repère chez qui donne la prochaine
+  local srcT, _, srcQ = ns.ParseSource(db and db.src)
+  local okQ, chain = false, nil
+  if srcT == "q" and ns.QuestChain then okQ, chain = pcall(ns.QuestChain, ns, srcQ) end
+  if okQ and chain and #chain.steps > 1 then
+    local t, n = {}, #chain.steps
+    for i, st in ipairs(chain.steps) do
+      if n <= 8 or i <= 2 or i > n - 5 then
+        t[#t + 1] = (st.state == "done" and (GREEN .. "✓ ") or (st.state == "log" and "|cffffd100► ") or (st.id == chain.next and "|cffffffff• ") or (GREY .. "· "))
+          .. tostring(st.name) .. "|r"
+      elseif i == 3 then t[#t + 1] = GREY .. "…|r" end
+    end
+    info.lines[#info.lines + 1] = { string.format(ns.FrEn("Suite de quêtes · %d étapes", "Quest chain · %d steps"), n), table.concat(t, "\n"), block = true }
+  end
+  local giver = okQ and chain and chain.giver
 
   -- Tu portes : pièce actuelle avec son icône et son rang
   if slots then
@@ -1066,7 +1084,10 @@ local function itemDetail(d)
     info.primary = { ns:HubWishlist()[id] and (pk and "Retirer de sa liste de souhaits" or "Retirer de ma liste de souhaits")
       or (pk and "Ajouter à sa liste de souhaits" or "Ajouter à ma liste de souhaits"), function() ns:ToggleWish(id, pk) end }
   end
-  if link then info.secondary = { "Lien dans le chat", function() linkInChat(link) end } end
+  if giver and giver.map then
+    -- (la suite n'est pas finie : le repère est plus utile que le lien dans le chat)
+    info.secondary = { ns.FrEn("Repère : ", "Pin: ") .. tostring(giver.name), function() ns.GoTo(giver.map, giver.x, giver.y, giver.name, true) end }
+  elseif link then info.secondary = { "Lien dans le chat", function() linkInChat(link) end } end
   return info
 end
 
@@ -2385,6 +2406,24 @@ local function slotDetail(slot)
     info.lines[#info.lines + 1] = { "Meilleure amélioration", v, block = true, icon = itemIcon(uid), q = uq }
   else
     info.lines[#info.lines + 1] = { "Amélioration", "|cff4dff66✓ Tu portes déjà la meilleure pièce disponible.|r", block = true }
+  end
+  -- Ce que tu as d'autre pour cet emplacement (sacs, banque vue à ta dernière visite), comparé à la pièce portée
+  local okO, own = pcall(ns.OwnedForSlot, ns, slot)
+  if okO and type(own) == "table" and #own > 0 then
+    local worn = link and (ns:ScoreItem(link, { slot = slot, intrinsic = true }) or 0) or 0
+    local t = {}
+    for i = 1, math.min(5, #own) do
+      local o = own[i]
+      local nm, oq = itemName(ns.GetItemID(o.link), o.link)
+      local qc = QCOLOR[oq or 1] or QCOLOR[1]
+      local d = worn > 0 and (o.score - worn) / worn * 100 or nil
+      local cmp = (not link and "|cff4dff66+|r ") or (d and d >= 0.5 and string.format("|cff4dff66+%.0f %%|r ", d))
+        or (d and d <= -0.5 and string.format("|cffff8080%.0f %%|r ", d)) or ""
+      t[#t + 1] = string.format("|cff%02x%02x%02x%s|r  %s|cff9a9a9a· %s|r", math.floor(qc[1] * 255), math.floor(qc[2] * 255), math.floor(qc[3] * 255),
+        nm or "?", cmp, ns.Tr(o.where == "bank" and "banque" or "sacs"))
+    end
+    if #own > 5 then t[#t + 1] = "|cff9a9a9a" .. string.format(ns.FrEn("et %d autres", "and %d more"), #own - 5) .. "|r" end
+    info.lines[#info.lines + 1] = { "Tu as aussi", table.concat(t, "\n"), block = true }
   end
   info.primary = { "Voir les BiS", function() hub.filterSlot = slot; ns:ShowHub("upgrades") end }
   info.secondary = { ns:IsLocked(slot) and "Libérer l'emplacement" or "Verrouiller l'emplacement", function() ns:ToggleLock(slot); ns:RefreshHub() end }

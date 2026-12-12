@@ -10,7 +10,7 @@ ns.ConfortDefine("butin", "Sacs pleins", {
   { key = "bagsAH", parent = "bagsFull", label = "Au prix de l'hôtel des ventes", desc = "Un objet qui s'y vend cher n'est pas pris pour un objet de peu de valeur.", def = true, ofa = "bagsAH", ofaDef = true },
   { key = "bagsNoOpen", parent = "bagsFull", kind = "action", button = "Liste…", label = "Ne s'ouvre jamais pour", desc = "Un butin de cette liste n'ouvre pas la fenêtre. Par exemple les fragments d'âme.",
     run = function() ns:ShowConfortList("noOpen") end },
-  { key = "questLeft", kind = "action", button = "Voir…", label = "Objets de quête oubliés", desc = "Ceux de tes sacs dont les quêtes sont terminées. Tu choisis lesquels jeter.", run = function() ns:ShowQuestLeftovers() end },
+  { key = "questLeft", kind = "action", button = "Voir…", label = "Objets de quête oubliés", desc = "Ceux de tes sacs dont les quêtes sont terminées ou abandonnées. Tu choisis lesquels jeter.", run = function() ns:ShowQuestLeftovers() end },
 })
 
 local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
@@ -179,19 +179,50 @@ ns.ConfortEvent("bagsFull", "LOOT_CLOSED", function() again = false; if win then
 ns.ConfortWhen("bagsFull", function(on) if not on and win then win:Hide() end end)
 
 ---------------------------------------------------------------------------
--- Objets de quête oubliés : toutes les quêtes qui les demandent sont rendues, aucune n'est dans le journal
+-- Objets de quête oubliés : toutes les quêtes qui les demandent sont rendues ou abandonnées, aucune n'est dans le journal
 ---------------------------------------------------------------------------
+-- Quêtes abandonnées de ce personnage, retenues tant que l'option de l'infobulle est allumée : une quête qui quitte le
+-- journal sans être rendue (QUEST_REMOVED sans QUEST_TURNED_IN, et pas notée faite par le jeu un instant après).
+-- Reprise : elle sort de la liste (QUEST_ACCEPTED).
+local function abandoned() local c = ns.ConfortChar(); c.abandoned = c.abandoned or {}; return c.abandoned end
+local turned = {}
+local function questDone(q)
+  local Q = C_QuestLog
+  local ok, v = pcall(Q and Q.IsQuestFlaggedCompleted or function() end, q)
+  return ok and v == true
+end
+local function onQuest(q)
+  local Q = C_QuestLog
+  local ok, v = pcall(Q and Q.IsOnQuest or function() end, q)
+  return ok and v == true
+end
+ns.ConfortEvent({ "questLeftTip" }, { "QUEST_TURNED_IN", "QUEST_REMOVED", "QUEST_ACCEPTED" }, function(event, a, b)
+  -- (QUEST_ACCEPTED : le numéro de la quête, seul ou après sa place dans le journal selon le client)
+  local q = event == "QUEST_ACCEPTED" and (num(b) or num(a)) or num(a)
+  if not q then return end
+  if event == "QUEST_TURNED_IN" then turned[q] = true
+  elseif event == "QUEST_ACCEPTED" then abandoned()[q] = nil; turned[q] = nil
+  else
+    C_Timer.After(2, function()
+      if turned[q] or questDone(q) or onQuest(q) then turned[q] = nil return end
+      abandoned()[q] = true
+    end)
+  end
+end)
 local function leftover(id)
   local quests = (ns.QUEST_ITEMS or {})[id]
   local Q = C_QuestLog
   if not (quests and Q and Q.IsQuestFlaggedCompleted) then return false end
+  local gave = abandoned()
   for q in quests:gmatch("%d+") do
     q = tonumber(q)
-    if not Q.IsQuestFlaggedCompleted(q) then return false end
-    if Q.IsOnQuest and Q.IsOnQuest(q) then return false end
+    if not (questDone(q) or gave[q]) then return false end
+    if onQuest(q) then return false end
   end
   return true
 end
+-- Objet de quête à jeter : ses quêtes sont finies ou abandonnées (ligne de l'infobulle, ConfortInfobulles.lua)
+function ns.QuestLeftover(id) return id ~= nil and leftover(id) end
 local function leftovers()
   local out = {}
   ns.ConfortEachBagSlot(function(i, bag, slot)
@@ -224,7 +255,7 @@ function ns:ShowQuestLeftovers()
   if left and left:IsShown() then left:Hide() return end
   if not left then
     left = ns.ToolWindow("FORGEVERQuestLeftovers", "Objets de quête oubliés", 420, 74, 8, function() drawLeft() end)
-    left.hint:SetText("Leurs quêtes sont terminées. Un objet jeté est perdu : garde-le en cas de doute.")
+    left.hint:SetText("Leurs quêtes sont terminées ou abandonnées. Un objet jeté est perdu : garde-le en cas de doute.")
   end
   left:Show(); drawLeft()
 end

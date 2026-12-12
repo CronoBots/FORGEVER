@@ -35,5 +35,18 @@ ns:SetConfort("arrowTiers", true); RunTimers()
 check("option active : jaune pour le cuir, vert pour les plaques", tinted[1] == "jaune" and tinted[2] ~= "jaune", tostring(tinted[1]) .. " " .. tostring(tinted[2]))
 ns:SetConfort("arrowTiers", false); RunTimers()
 check("option recoupée : tout redevient vert", tinted[1] == "vert")
+-- Double flèche : la pièce améliore ta spé ET l'ensemble d'une autre de tes spés (option « setArrows »)
+ns.opts.bagArrows, ns.opts.setArrows = true, true
+local OTHER = { [cuir] = true, [plaques] = true }
+ns.IsUpgrade = function(_, link) return link == cuir, 10 end
+ns.OtherSetGain = function(_, link) if OTHER[link] then return "WARRIOR_PROT", 5, 3 end end
+ns:UpdateBagArrows()
+local both = ns._BagBothArrows
+check("améliore les deux spés : deux flèches", ContainerFrame1Item1.WFOArrow._shown and both[ContainerFrame1Item1] and both[ContainerFrame1Item1]._shown)
+check("seulement l'autre spé : une flèche bleue, pas deux", ContainerFrame1Item2.WFOArrow._shown and not (both[ContainerFrame1Item2] and both[ContainerFrame1Item2]._shown))
+OTHER[cuir] = nil; ns:UpdateBagArrows()
+check("seulement ta spé : plus de deuxième flèche", ContainerFrame1Item1.WFOArrow._shown and not both[ContainerFrame1Item1]._shown)
+OTHER[cuir] = true; ns.opts.setArrows = false; ns:UpdateBagArrows()
+check("flèches bleues coupées : jamais deux flèches", not both[ContainerFrame1Item1]._shown)
 print(fails == 0 and "FLÈCHES OK" or (fails .. " ÉCHEC(S)"))
 os.exit(fails == 0 and 0 or 1)

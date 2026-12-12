@@ -1488,8 +1488,54 @@ local function tipOf(st)
   local t = { st.z }
   if st.how then t[#t + 1] = st.how end
   if st.give then t[#t + 1] = ns.FrEn("Tu y gagnes : ", "You get: ") .. ns.Tr(st.give) end
-  if st.go then t[#t + 1] = "Clic : flèche et repère sur la carte" end
   return t
+end
+-- Lieu d'une quête d'étape (HarmonisationsData.lua) : « carte,x,y,nom », « i<donjon>,nom » (repère à l'entrée du
+-- donjon), « o<objet>,nom » (elle commence avec un objet trouvé) ; « nom~nom anglais »
+local function attPlace(s)
+  if not ns.isStr(s) or s == "" then return nil end
+  local p, who
+  local z, w = s:match("^i(%d+),(.*)$")
+  if z then
+    local m, x, y = ns.InstanceEntrance(z)
+    p, who = { map = m, x = x, y = y, inst = ns.InstanceName and ns.InstanceName(tonumber(z)) }, w
+  else
+    local m, x, y, w2 = s:match("^(%d+),([%d.]+),([%d.]+),(.*)$")
+    if m then p, who = { map = tonumber(m), x = tonumber(x), y = tonumber(y) }, w2
+    else
+      local item, w3 = s:match("^o(%d+),(.*)$")
+      if not item then return nil end
+      p, who = { item = tonumber(item) }, w3
+    end
+  end
+  local fr, en = (who or ""):match("^(.-)~(.*)$")
+  p.who = fr and ns.FrEn(fr, en) or who
+  if p.who == "" then p.who = nil end
+  return p
+end
+-- Quête d'une étape : niveau, niveau requis, objectif, départ et rendu (s, e). Plusieurs versions (camp, classe) :
+-- celle de ton journal, sinon la première connue.
+function ns.AttuneQuest(st)
+  local data, pick = ns.ATTUNE_QUESTS or {}, nil
+  for _, id in ipairs(st.q or {}) do
+    if data[id] then
+      pick = pick or id
+      local Q = C_QuestLog
+      local ok, on = pcall(Q and Q.IsOnQuest or function() end, id)
+      if ok and on == true then pick = id; break end
+    end
+  end
+  local r = pick and data[pick]
+  if not r then return nil end
+  return { id = pick, lvl = r[1], req = r[2], s = attPlace(r[3]), e = attPlace(r[4]),
+    obj = ns.isStr(r[5]) and r[5] ~= "" and ns.FrEn(r[5], r[6] ~= "" and r[6] or r[5]) or nil }
+end
+-- « Helendis Riverhorn (Steppes ardentes) », « Maréchal Windsor (dans Profondeurs de Rochenoire) »
+local function attPlaceText(p)
+  if not p then return nil end
+  local where = p.inst and (ns.Tr("dans") .. " " .. p.inst) or (p.map and ns._MapName and ns._MapName(p.map))
+  if p.item then return (p.who or "?") .. " · " .. ns.Tr("objet trouvé") .. (where and (" (" .. where .. ")") or "") end
+  return (p.who or "?") .. (where and (" (" .. where .. ")") or "")
 end
 PAGE_FUNCS.attune = function()
   local s, acc = skin(), accent()
@@ -1560,13 +1606,34 @@ PAGE_FUNCS.attune = function()
           local needs = a.set and x.state ~= "done" and ns.SetStepNeeds(st) or nil
           local stateTxt = x.state == "done" and "|cff4dff66✓ Faite|r" or (x.state == "log" and "|cffffd100Dans ton journal|r"
             or (isNext and "|cffffd100► Prochaine étape|r" or "|cff9a9a9aÀ faire|r"))
+          -- Départ et rendu de la quête (repères), son niveau et son objectif (HarmonisationsData.lua, d'après QuestieDB)
+          local aq = ns.AttuneQuest(st)
+          local from, to = aq and aq.s, aq and aq.e
+          if st.go and not (from and from.map) then from = { map = st.go[1], x = st.go[2], y = st.go[3], who = from and from.who, item = from and from.item } end
+          local name = ns.Tr(ns.AttStepName(st))
+          local lvl = aq and aq.lvl and aq.lvl > 0 and string.format(ns.FrEn("niv. %d", "lvl %d"), aq.lvl) or nil
           list[#list + 1] = { key = "att:" .. a.key .. ":" .. i, indent = 24, title = ns.AttStepName(st), quality = 1, icon = STEP_ICONS[x.state],
             titleColor = x.state == "done" and s.muted or (isNext and acc or s.text),
-            sub = stateTxt .. " · " .. (needs or st.z) .. (st.par and " · |cff9a9a9adans n'importe quel ordre|r" or ""),
+            sub = stateTxt .. " · " .. (needs or st.z) .. (lvl and (" · |cff9a9a9a" .. lvl .. "|r") or "") .. (st.par and " · |cff9a9a9adans n'importe quel ordre|r" or ""),
             right = st.give or tostring(i), rightColor = st.give and x.state ~= "done" and acc or s.muted,
-            onClick = st.go and function() ns.GoTo(st.go[1], st.go[2], st.go[3], ns.Tr(ns.AttStepName(st)), true) end or nil,
+            onClick = from and from.map and function() ns.GoTo(from.map, from.x, from.y, name, true) end or nil,
+            onRightClick = to and to.map and function() ns.GoTo(to.map, to.x, to.y, name .. " · " .. ns.Tr("à rendre"), true) end or nil,
             tip = "Quête n° " .. table.concat(st.q, " ou ") .. (st.alt and (" — " .. st.alt) or ""),
-            tipLines = a.set and tipOf(st) or nil }
+            tipLines = function()
+              local t = a.set and tipOf(st) or {}
+              if aq and aq.lvl and aq.lvl > 0 then
+                t[#t + 1] = aq.req and aq.req > 0 and string.format(ns.FrEn("Niveau %d · dès le niveau %d", "Level %d · from level %d"), aq.lvl, aq.req)
+                  or string.format(ns.FrEn("Niveau %d", "Level %d"), aq.lvl)
+              end
+              if aq and aq.obj then t[#t + 1] = "|cffffd100" .. ns.Tr("Objectif :") .. "|r " .. aq.obj end
+              if from then t[#t + 1] = "|cffffd100" .. ns.Tr("Départ :") .. "|r " .. attPlaceText(from) end
+              if to then t[#t + 1] = "|cffffd100" .. ns.Tr("À rendre :") .. "|r " .. attPlaceText(to) end
+              local click = {}
+              if from and from.map then click[#click + 1] = ns.Tr("Clic : repère au départ") end
+              if to and to.map then click[#click + 1] = ns.Tr("clic droit : repère où la rendre") end
+              if #click > 0 then t[#t + 1] = "|cff9a9a9a" .. table.concat(click, " · ") .. "|r" end
+              return t
+            end }
         end
       end
     end

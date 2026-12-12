@@ -113,6 +113,17 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Minicarte carrée** : boutons du zoom au coin ; Maj + clic droit sur un bouton de FORGEVER pour la liste de courses ;
   le bouton de la barre se remet à sa place.
 - **Jets de butin** : accrochés à la fenêtre du donjon, du côté choisi ou en les glissant près d'un bord.
+- **Équipement** :
+  - une flèche sur chaque récompense de quête qui t'améliore, aussi dans le journal ;
+  - sur les jets de butin, une étoile pour ta liste de souhaits et une flèche pour une amélioration ;
+  - dans tes sacs, deux flèches quand une pièce améliore ta spé et l'ensemble d'une autre ;
+  - dans l'infobulle, d'où vient l'objet, un objet de quête à jeter, et « tu possèdes mieux » ;
+  - tes ensembles ont un nom et une icône à ton choix ; Maj + clic droit demande dans quel ensemble garder la pièce, et
+    prévient si elle va se lier à toi ;
+  - le détail d'un emplacement montre aussi les pièces de tes sacs et de ta banque ;
+  - un objet donné par une quête montre la suite qui y mène, avec un repère chez le prochain donneur.
+- **Harmonisations** : pour chaque étape, son niveau, son objectif, un repère au départ (clic) et un autre où la rendre
+  (clic droit).
 
 ## Installation
 

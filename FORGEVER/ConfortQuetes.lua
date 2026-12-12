@@ -84,7 +84,7 @@ ns.ConfortDefine("quetes", "Repères", {
   { key = "questSparkles", label = "Étincelles sur les objets de quête", desc = "Ce que tu peux ramasser brille, comme certains PNJ. Relance le jeu pour les voir partout.", def = false, ofa = "questSparkles" },
 })
 ns.ConfortDefine("quetes", "Récompenses et partage", {
-  { key = "questReward", opt = "questReward", label = "Meilleure récompense de quête", desc = "Signale le choix qui t'améliore le plus, sinon le plus cher à revendre." },
+  { key = "questReward", opt = "questReward", label = "Récompenses de quête qui t'améliorent", desc = "Une flèche sur chaque récompense qui t'améliore, aussi dans le journal ; le meilleur choix est annoncé, sinon le plus cher à revendre." },
   { key = "questValue", label = "Ce que rapporte chaque quête", desc = "Expérience, argent, objets et réputations, avec une étoile sur celles qui valent le détour pour toi. Sur la carte, chez les PNJ et dans la tournée.", def = false },
   { key = "questXP", label = "Expérience des quêtes terminées", desc = "Une zone dorée sur ta barre d'expérience : ce que tu gagnes en les rendant. Passe la souris pour la liste.", def = false, ofa = "questXP" },
   { key = "questXPTracked", parent = "questXP", label = "Seulement les quêtes suivies", desc = "Celles affichées à l'écran.", def = false, ofa = "questXPTracked" },

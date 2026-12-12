@@ -26,16 +26,62 @@ local function same(a, b) return a ~= nil and b ~= nil and (a == b or sig(a) == 
 local function sameItem(a, b) return a ~= nil and b ~= nil and ns.GetItemID(a) == ns.GetItemID(b) end
 
 function ns:GearSet(key) return self.charKey and store()[key] or nil end
+-- Nom et icône choisis pour un ensemble (sinon : le nom de la spé, et l'icône de sa pièce de torse, de tête ou d'arme)
+local DEFAULT_ICON = "Interface\\Icons\\INV_Chest_Plate06"
+function ns:GearSetName(key)
+  local set = self:GearSet(key)
+  return set and ns.isStr(set.name) and set.name ~= "" and set.name or ns.SpecShortName(key)
+end
+local function itemIcon(link)
+  local id = link and ns.GetItemID(link)
+  local f = C_Item and C_Item.GetItemIconByID
+  if not (id and f) then return nil end
+  local ok, ic = pcall(f, id)
+  return ok and ic or nil
+end
+function ns:GearSetIcon(key)
+  local set = self:GearSet(key)
+  if not set then return DEFAULT_ICON end
+  if set.icon then return set.icon end
+  for _, slot in ipairs({ 5, 1, 16, 3, 18 }) do
+    local ic = itemIcon(set.s[slot])
+    if ic then return ic end
+  end
+  return DEFAULT_ICON
+end
+ns._GearItemIcon = itemIcon
+-- Nouveau nom (24 lettres au plus) ; un ensemble à ton nom change de clé : la nouvelle est rendue
+function ns:RenameGearSet(key, name)
+  local set = self:GearSet(key)
+  name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", ""):sub(1, 24)
+  if not set then return key end
+  if key:sub(1, 2) == "n:" then
+    if name == "" or "n:" .. name == key then return key end
+    if store()["n:" .. name] then ns.Notice(ns.FrEn("Un ensemble porte déjà ce nom.", "A set already has that name.")) return key end
+    store()["n:" .. name], store()[key] = set, nil
+    set.name, key = nil, "n:" .. name
+  else
+    set.name = (name ~= "" and name ~= ns.SpecShortName(key)) and name or nil
+  end
+  self:_SetsTouched()
+  return key
+end
+function ns:SetGearSetIcon(key, icon)
+  local set = self:GearSet(key)
+  if not set then return end
+  set.icon = icon
+  self:_SetsTouched()
+end
 -- Spés de la classe, avec leur ensemble s'il y en a un
 -- puis les ensembles à ton nom (résistances, pêche…), par ordre alphabétique : clé « n:Nom »
 function ns:GearSets()
   local out, mine = {}, self:GetProfileKey()
   for _, key in ipairs(self:ClassProfileKeys()) do
-    out[#out + 1] = { key = key, name = ns.SpecShortName(key), set = store()[key], mine = key == mine }
+    out[#out + 1] = { key = key, name = self:GearSetName(key), set = store()[key], mine = key == mine }
   end
   local free = {}
   for key, set in pairs(self.charKey and store() or {}) do
-    if type(key) == "string" and key:sub(1, 2) == "n:" then free[#free + 1] = { key = key, name = key:sub(3), set = set, free = true } end
+    if type(key) == "string" and key:sub(1, 2) == "n:" then free[#free + 1] = { key = key, name = self:GearSetName(key), set = set, free = true } end
   end
   table.sort(free, function(a, b) return a.name < b.name end)
   for _, x in ipairs(free) do out[#out + 1] = x end
@@ -58,7 +104,8 @@ function ns:SaveGearSet(key, auto, links)
   local e, s, n = links or self:Equipped().links, {}, 0
   for _, slot in ipairs(SLOTS) do if e[slot] then s[slot] = e[slot]; n = n + 1 end end
   if n == 0 then return false end
-  store()[key] = { s = s, t = time(), auto = auto and true or nil }
+  local old = store()[key] -- (son nom et son icône restent)
+  store()[key] = { s = s, t = time(), auto = auto and true or nil, name = old and old.name, icon = old and old.icon }
   self:_SetsTouched()
   return true
 end
@@ -135,7 +182,7 @@ end
 local after
 local PASSES = 3
 function ns:WearGearSet(key, resumed)
-  local name = ns.SpecShortName(key)
+  local name = self:GearSetName(key)
   if InCombatLockdown() then
     after = { key = key, t = GetTime() }
     ns.Notice("En combat : « " .. name .. " » sera mis juste après.")
@@ -180,8 +227,8 @@ function ns:WearGearSet(key, resumed)
   self:_EquipQueue(queue, { step = STEP, done = ended })
 end
 
--- Maj + clic droit sur une pièce de tes sacs (Réglages › Ton équipement) : mise, puis retenue dans l'ensemble de ta spé.
--- Anneau ou bijou : à la place du moins bon des deux. Rien en combat.
+-- Maj + clic droit sur une pièce de tes sacs (Réglages › Ton équipement) : mise, puis retenue dans l'ensemble de ta spé
+-- (only : seulement mise). Anneau ou bijou : à la place du moins bon des deux. Rien en combat.
 local function bagSpot(link, bag0, slot0)
   if bag0 and slot0 then
     local l = C_Container.GetContainerItemLink(bag0, slot0)
@@ -195,7 +242,7 @@ local function bagSpot(link, bag0, slot0)
     end
   end
 end
-function ns:QuickSetAdd(link, bag0, slot0)
+function ns:QuickSetAdd(link, bag0, slot0, only)
   local loc = link and ns.GetEquipLoc(link)
   if not loc then return false end
   local bag, bagSlot, l = bagSpot(link, bag0, slot0)
@@ -216,6 +263,7 @@ function ns:QuickSetAdd(link, bag0, slot0)
   self:_EquipQueue({ { link = l, bag = bag, bagSlot = bagSlot, target = target } }, { step = STEP, done = function(n)
     ns:InvalidateCaches("equip"); ns:InvalidateCaches("bags")
     if (n or 0) < 1 then return end
+    if only then return end
     local set = store()[key]
     if set then
       set.s[target] = l
@@ -223,7 +271,7 @@ function ns:QuickSetAdd(link, bag0, slot0)
       set.auto = nil
       self:_SetsTouched()
     else self:SaveGearSet(key) end
-    ns.Notice(l .. " : mis, et retenu dans l'ensemble « " .. ns.SpecShortName(key) .. " ».")
+    ns.Notice(l .. " : mis, et retenu dans l'ensemble « " .. ns:GearSetName(key) .. " ».")
   end })
   return true
 end
@@ -238,7 +286,7 @@ if type(HandleModifiedItemClick) == "function" then
     local bag = f and f.GetBagID and f:GetBagID()
     local slot = f and f.GetID and f:GetID()
     if not (ns.isNum(bag) and bag >= 0 and bag <= 4 and ns.isNum(slot)) then return end
-    if type(link) == "string" and link:find("|Hitem:") then ns:QuickSetAdd(link, bag, slot) end
+    if type(link) == "string" and link:find("|Hitem:") then ns:QuickSetAsk(link, bag, slot, f) end
   end)
 end
 
@@ -317,6 +365,132 @@ local function gainFor(key, set, link, loc)
   if new <= 0 or diff <= 0.05 then return nil end
   return diff, old > 0 and diff / old * 100 or 100, #at == 1 and at[1] or nil
 end
+-- Gain (en %) qu'apporterait cet objet à l'ensemble de cette clé ; nil si aucun
+function ns:SetGainPct(key, link)
+  local set, loc = self:GearSet(key), link and ns.GetEquipLoc(link)
+  if not (set and loc) then return nil end
+  local d, pct = gainFor(key, set, link, loc)
+  return d and pct or nil
+end
+-- Garde une pièce dans un ensemble sans la mettre : à la place de la moins bonne des deux (anneaux, bijoux) ; une arme à
+-- deux mains libère la main gauche
+function ns:QuickSetKeep(key, link)
+  local set, loc = self:GearSet(key), link and ns.GetEquipLoc(link)
+  if not (set and loc) then return false end
+  for _, l in pairs(set.s) do
+    if sameItem(l, link) then ns.Notice(string.format(ns.FrEn("%s est déjà dans l'ensemble « %s ».", "%s is already in the set “%s”."), link, self:GearSetName(key))) return false end
+  end
+  local _, _, at = gainFor(key, set, link, loc)
+  local slots = ns.LOC_SLOTS[loc]
+  if not at then
+    if slots then at = (#slots == 2 and set.s[slots[1]] and not set.s[slots[2]]) and slots[2] or slots[1]
+    elseif ns.OH_LOCS[loc] then at = 17 else at = 16 end
+  end
+  set.s[at] = link
+  if at == 16 and ns.TWOH_LOCS[loc] then set.s[17] = nil end
+  set.auto = nil
+  self:_SetsTouched()
+  ns.Notice(string.format(ns.FrEn("%s : gardé dans l'ensemble « %s ».", "%s: kept in the set “%s”."), link, self:GearSetName(key)))
+  return true
+end
+-- Maj + clic droit : d'abord une question, sous la pièce. La mettre et la garder dans l'ensemble de ta spé, seulement la
+-- mettre, ou la garder (sans la mettre) pour un autre ensemble, avec ce qu'elle lui apporte ; « elle sera liée à toi »
+-- quand elle ne l'est pas encore. Le jeu demande lui-même de confirmer la liaison quand elle est mise.
+function ns:QuickSetAsk(link, bag, slot, anchor)
+  if not (link and ns.GetEquipLoc(link)) then return false end
+  if not (ns._OpenChoiceMenu and anchor) then return self:QuickSetAdd(link, bag, slot) end
+  if InCombatLockdown() then ns.Notice("Pas en combat : réessaie juste après.") return true end
+  local info = C_Container.GetContainerItemInfo(bag, slot)
+  local ok, _, _, _, _, _, _, _, _, _, _, _, _, _, bind = pcall((C_Item and C_Item.GetItemInfo) or GetItemInfo, link)
+  local entries = { { header = ns.FrEn("Que faire de cette pièce ?", "What to do with this piece?") } }
+  if not (info and info.isBound) and ok and bind == 2 then
+    entries[#entries + 1] = { header = "|cffff9a40" .. ns.FrEn("Elle sera liée à toi dès que tu la mets.", "It will be bound to you once you wear it.") .. "|r" }
+  end
+  local mine = self:GetProfileKey()
+  entries[#entries + 1] = { "wear", string.format(ns.FrEn("La mettre et la garder dans « %s »", "Wear it and keep it in “%s”"), self:GearSetName(mine)) }
+  entries[#entries + 1] = { "only", ns.FrEn("Seulement la mettre", "Just wear it") }
+  local others = {}
+  for _, x in ipairs(self:GearSets()) do
+    if x.set and x.key ~= mine then
+      local g = self:SetGainPct(x.key, link)
+      others[#others + 1] = { "keep:" .. x.key, x.name .. (g and string.format("  |cff4dff66+%.0f %%|r", g) or ""), icon = self:GearSetIcon(x.key) }
+    end
+  end
+  if #others > 0 then
+    entries[#entries + 1] = { header = ns.FrEn("La garder, sans la mettre, pour", "Keep it, without wearing it, for") }
+    for _, e in ipairs(others) do entries[#entries + 1] = e end
+  end
+  ns._OpenChoiceMenu(anchor, entries, function(v)
+    if v == "wear" then ns:QuickSetAdd(link, bag, slot)
+    elseif v == "only" then ns:QuickSetAdd(link, bag, slot, true)
+    else
+      local key = v:match("^keep:(.+)$")
+      if key then ns:QuickSetKeep(key, link) end
+    end
+  end)
+  return true
+end
+
+-- Pièces que tu as pour cet emplacement, hors celles portées : sacs, et banque (vue à ta dernière visite), avec leur score
+-- pour ta spé ; la meilleure d'abord
+function ns:OwnedForSlot(slot)
+  local key, out, seen = self:GetProfileKey(), {}, {}
+  local function fits(loc)
+    if slot == 16 then return ns.MH_LOCS[loc] or ns.TWOH_LOCS[loc] end
+    if slot == 17 then return ns.OH_LOCS[loc] or (loc == "INVTYPE_WEAPON" and ns:CanDW()) end
+    for _, s in ipairs(ns.LOC_SLOTS[loc] or {}) do if s == slot then return true end end
+  end
+  local function add(link, where)
+    local loc = ns.GetEquipLoc(link)
+    local id = ns.GetItemID(link)
+    if not (loc and id and fits(loc)) or seen[id] then return end
+    local i = ns.ItemInfo(link)
+    if i and i.db and not self:CanWear(i.db) then return end
+    seen[id] = true
+    out[#out + 1] = { link = link, where = where, score = self:ScoreItem(link, { slot = slot, profileKey = key, intrinsic = true }) or 0 }
+  end
+  for _, it in ipairs(self:ScanBags()) do add(it.link, "bags") end
+  for _, l in ipairs(((self.db or {}).bank or {})[self.charKey or ""] or {}) do add(l, "bank") end
+  table.sort(out, function(a, b) return a.score > b.score end)
+  return out
+end
+
+-- « Tu possèdes mieux » : une pièce de tes sacs ou de ta banque meilleure pour ta spé que cet objet (pour un anneau ou un
+-- bijou : deux meilleurs, portés compris). Rien quand seule la pièce portée est meilleure : l'infobulle le dit déjà.
+local obCache, obGen = {}, nil
+function ns:OwnBetter(link)
+  if not (self.db and self.charKey and ns.isStr(link)) then return nil end
+  local loc = ns.GetEquipLoc(link)
+  local slots = loc and ns.LOC_SLOTS[loc]
+  if not slots then return nil end -- (armes : le maniement compte, pas seulement le score)
+  if obGen ~= self.gen then obCache, obGen = {}, self.gen end
+  local c = obCache[link]
+  if c ~= nil then return c or nil end
+  local key, slot, res = self:GetProfileKey(), slots[1], false
+  local mine = self:ScoreItem(link, { slot = slot, profileKey = key, intrinsic = true })
+  if mine and mine > 0 then
+    local id, best, n = ns.GetItemID(link), nil, 0
+    local function try(l, where)
+      if not l or ns.GetItemID(l) == id then return end
+      local lc = ns.GetEquipLoc(l)
+      local ls = lc and ns.LOC_SLOTS[lc]
+      if not (ls and ls[1] == slot) then return end
+      local v = self:ScoreItem(l, { slot = slot, profileKey = key, intrinsic = true })
+      if v and v > mine * 1.02 + 0.05 then
+        n = n + 1
+        if where ~= "worn" and (not best or v > best.v) then best = { link = l, where = where, v = v } end
+      end
+    end
+    local e = self:Equipped().links
+    for _, s in ipairs(slots) do try(e[s], "worn") end
+    for _, it in ipairs(self:ScanBags()) do try(it.link, "bags") end
+    for _, l in ipairs((self.db.bank or {})[self.charKey] or {}) do try(l, "bank") end
+    if best and n >= #slots then res = best end
+  end
+  obCache[link] = res
+  return res or nil
+end
+
 -- Ta spé : une pièce portée meilleure que celle de son ensemble y prend sa place (armes : même maniement seulement)
 function ns:FreshenGearSet()
   local key = self:GetProfileKey()
@@ -457,7 +631,8 @@ function ns:ShowSetPrompt(key)
   local s = skin()
   P.key = key
   P.box:SetColors(s.panel, accent())
-  P.title:SetText(ns.SpecShortName(key)); P.title:SetTextColor(rgb(s.text))
+  P.icon:SetTexture(ns:GearSetIcon(key))
+  P.title:SetText(ns:GearSetName(key)); P.title:SetTextColor(rgb(s.text))
   P.sub:SetText("Équipement : " .. #queue .. (#queue > 1 and " pièces à changer" or " pièce à changer")); P.sub:SetTextColor(rgb(s.muted))
   P.go:Restyle(); P.close:Restyle()
   P:Show()
@@ -473,13 +648,16 @@ function ns._GearSetMenu(anchor)
   for _, x in ipairs(sets) do
     if x.set then saved = saved + 1 end
     local worn = x.set and ns:GearSetWorn(x.key)
-    entries[#entries + 1] = { "wear:" .. x.key, x.name .. (x.set and (worn and "  |cff4dff66✓ porté|r" or "") or "  |cff9a9a9ale meilleur de tes sacs|r"), on = worn }
+    entries[#entries + 1] = { "wear:" .. x.key, x.name .. (x.set and (worn and "  |cff4dff66✓ porté|r" or "") or "  |cff9a9a9ale meilleur de tes sacs|r"), on = worn,
+      icon = x.set and ns:GearSetIcon(x.key) or nil }
   end
   entries[#entries + 1] = { column = true }
   entries[#entries + 1] = { header = "Enregistrer ce que tu portes pour" }
   for _, x in ipairs(sets) do entries[#entries + 1] = { "save:" .. x.key, x.name .. (x.set and "  |cff9a9a9aremplacer|r" or "") } end
   entries[#entries + 1] = { "new:x", ns.FrEn("Nouvel ensemble à ton nom…", "New set with your own name…") }
   if saved > 0 then
+    entries[#entries + 1] = { header = ns.FrEn("Nom et icône", "Name and icon") }
+    for _, x in ipairs(sets) do if x.set then entries[#entries + 1] = { "edit:" .. x.key, x.name, icon = ns:GearSetIcon(x.key) } end end
     entries[#entries + 1] = { header = "Oublier" }
     for _, x in ipairs(sets) do if x.set then entries[#entries + 1] = { "drop:" .. x.key, x.name } end end
   end
@@ -487,10 +665,75 @@ function ns._GearSetMenu(anchor)
     local what, key = v:match("^(%a+):(.+)$")
     if what == "wear" then ns:WearGearSet(key)
     elseif what == "new" then ns:AskNewGearSet()
+    elseif what == "edit" then ns:EditGearSet(key)
     elseif what == "save" then ns:SaveEquipmentSet(key)
-    else ns:ForgetGearSet(key); ns.Notice("Ensemble « " .. ns.SpecShortName(key) .. " » oublié.") end
+    else local nm = ns:GearSetName(key); ns:ForgetGearSet(key); ns.Notice("Ensemble « " .. nm .. " » oublié.") end
   end)
 end
+-- Nom (24 lettres au plus) et icône d'un ensemble
+function ns:EditGearSet(key)
+  if not ns:GearSet(key) then return end
+  ns.Ask{ text = ns.FrEn("Nom de l'ensemble :", "Name of the set:"), edit = ns:GearSetName(key), max = 24,
+    accept = ns.FrEn("Enregistrer", "Save"), alt = ns.FrEn("Icône…", "Icon…"), cancel = ns.FrEn("Annuler", "Cancel"),
+    onAccept = function(t) ns:RenameGearSet(key, t) end,
+    onAlt = function(t) ns:PickGearSetIcon(ns:RenameGearSet(key, t)) end }
+end
+-- Icônes proposées : celles des pièces de l'ensemble, puis des icônes du jeu pour chaque usage (résistances, pêche,
+-- JcJ, monture…)
+local ICON_DIR = "Interface\\Icons\\"
+local ICONS = { "INV_Chest_Plate06", "INV_Helmet_03", "INV_Sword_04", "INV_Axe_09", "INV_Mace_01", "INV_Staff_08",
+  "INV_Weapon_Bow_07", "INV_Shield_06", "INV_Misc_Gear_01", "INV_Misc_Bag_08", "Ability_Warrior_DefensiveStance",
+  "Ability_Warrior_BattleShout", "Ability_DualWield", "Ability_Rogue_Eviscerate", "Ability_Hunter_RunningShot",
+  "Spell_Holy_HolyBolt", "Spell_Nature_HealingTouch", "Spell_Shadow_ShadowBolt", "Spell_Fire_FireBolt02",
+  "Spell_Frost_FrostBolt02", "Spell_Fire_SealOfFire", "Spell_Frost_WizardMark", "Spell_Nature_ProtectionformNature",
+  "Spell_Shadow_AntiShadow", "Spell_Holy_SealOfWisdom", "Trade_Fishing", "Trade_Mining", "Trade_Herbalism",
+  "INV_BannerPVP_01", "INV_BannerPVP_02", "Ability_Mount_RidingHorse", "INV_Misc_Head_Dragon_01" }
+local picker
+function ns:PickGearSetIcon(key)
+  local set = ns:GearSet(key)
+  if not set then return end
+  if not picker then
+    picker = CreateFrame("Frame", "WFOSetIconPicker", UIParent, "TooltipBackdropTemplate")
+    picker:SetFrameStrata("FULLSCREEN_DIALOG"); picker:SetToplevel(true); picker:EnableMouse(true); picker:SetClampedToScreen(true)
+    picker:SetPoint("TOP", UIParent, "TOP", 0, -160)
+    picker.title = picker:CreateFontString(nil, "OVERLAY", "GameFontNormal"); picker.title:SetPoint("TOP", 0, -14)
+    picker.close = makeButton(picker, "×", 22, 22, function() picker:Hide() end, "ghost"); picker.close:SetPoint("TOPRIGHT", -6, -6)
+    picker.buttons = {}
+    tinsert(UISpecialFrames, "WFOSetIconPicker")
+    ns._SetIconPicker = picker
+  end
+  -- (pièces de l'ensemble d'abord, chaque icône une seule fois)
+  local list, have = {}, {}
+  for _, slot in ipairs(SLOTS) do
+    local ic = ns._GearItemIcon(set.s[slot])
+    if ic and not have[ic] then have[ic] = true; table.insert(list, ic) end
+  end
+  for i = 1, #ICONS do
+    local path = ICON_DIR .. ICONS[i]
+    if not have[path] then have[path] = true; table.insert(list, path) end
+  end
+  local COLS, SIZE = 10, 34
+  for i, ic in ipairs(list) do
+    local b = picker.buttons[i]
+    if not b then
+      b = CreateFrame("Button", nil, picker)
+      b:SetSize(SIZE - 2, SIZE - 2)
+      b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetAllPoints()
+      b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); pcall(b.hl.SetColorTexture, b.hl, 1, 1, 1, 0.25)
+      picker.buttons[i] = b
+    end
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", 14 + ((i - 1) % COLS) * SIZE, -38 - math.floor((i - 1) / COLS) * SIZE)
+    b.tex:SetTexture(ic)
+    b:SetScript("OnClick", function() picker:Hide(); ns:SetGearSetIcon(key, ic) end)
+    b:Show()
+  end
+  for i = #list + 1, #picker.buttons do picker.buttons[i]:Hide() end
+  picker.title:SetText(string.format(ns.FrEn("Icône de « %s »", "Icon of “%s”"), ns:GearSetName(key)))
+  picker:SetSize(28 + COLS * SIZE, 52 + math.ceil(#list / COLS) * SIZE)
+  picker:Show()
+  return list
+end
+
 -- Une ligne par ensemble retenu, pour le résumé de la page Équipement
 function ns:GearSetLines()
   local t = {}
