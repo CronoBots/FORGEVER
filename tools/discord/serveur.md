@@ -109,7 +109,7 @@ Pour une catégorie, les salons suivent ses permissions (« Synchroniser » si D
 - **Nettoyage des membres inactifs** : réservé aux administrateurs.
 - **Double authentification pour les actions de modération** : à activer une fois la double authentification
   en place sur ton compte Discord (Paramètres utilisateur › Mon compte).
-- **Un seul bot**, « FORGEVER », sans aucun droit sur le serveur : seulement « Gérer le salon » sur le salon compteur.
+- **Un seul bot**, « FORGEVER », sans aucun droit sur le serveur : seulement « Voir », « Gérer le salon » et « Se connecter » sur le salon compteur.
   Il tourne sur GitHub (section 9), il n'y a rien à héberger.
 
 ## 6. Accueil (Onboarding)
@@ -319,22 +319,25 @@ Après l'envoi, clique sur « Publish » sous le message : il part alors sur le 
 
 ## 9. Compteur de téléchargements
 
-Le salon vocal **📥 Downloads: 231** (START HERE, connexion refusée à @everyone) affiche le total des téléchargements
+Le salon vocal **📥 Downloads** (START HERE, connexion refusée à @everyone) affiche le total des téléchargements
 de CurseForge. Toutes les 3 heures, la tâche GitHub « Compteur Discord » lit le total sur api.cfwidget.com (public,
 sans clé) et renomme le salon s'il a changé. Discord accepte 2 renommages par 10 minutes, et CurseForge met le total à
 jour avec quelques heures de retard.
 
 Mise en route, une seule fois, par toi (le jeton du bot ne passe jamais par la conversation) :
+Fait le 12/12/2026 : application « FORGEVER » (id 1581312263271489629), bot FORGEVER#2901, privé.
+
 1. https://discord.com/developers/applications › **New Application**, nom « FORGEVER » (icône : `icone_serveur.png`).
 2. Onglet **Bot** : décoche « Public Bot », puis **Reset Token** et copie le jeton.
 3. GitHub, le dépôt › Settings › Secrets and variables › Actions › **New repository secret** : nom
    `DISCORD_BOT_TOKEN`, valeur : le jeton.
 4. Onglet **OAuth2** › URL Generator : coche `bot`, aucune permission ; ouvre le lien, choisis FORGEVER, **Authorize**.
-5. Sur le serveur : salon compteur › Modifier › Permissions › ajouter le bot FORGEVER › **Gérer le salon** ✓.
+5. Sur le serveur : salon compteur › Modifier › Permissions › ajouter le bot FORGEVER › **Voir le salon**, **Gérer le salon**
+   et **Se connecter** ✓. Sans « Se connecter », Discord refuse de renommer un salon vocal (erreur 403).
 6. GitHub › Actions › Compteur Discord › **Run workflow** pour la première mise à jour (sinon, dans les 3 heures).
 
 Vérifier sans rien changer : `python -X utf8 tools/discord/compteur.py` donne le nom qu'aurait le salon.
-Si la tâche échoue, son journal dit pourquoi (jeton refusé, droit manquant, salon supprimé).
+Si la tâche échoue, son journal dit pourquoi (jeton refusé, droit manquant, salon supprimé), avec le message de Discord.
 
 ## 10. Pour que le serveur vive
 

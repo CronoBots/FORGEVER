@@ -1,11 +1,12 @@
-"""Compteur de téléchargements sur Discord : le nom du salon vocal fermé « 📥 Downloads: 231 » (catégorie START HERE).
+"""Compteur de téléchargements sur Discord : le nom du salon vocal fermé « 📥 Downloads » (catégorie START HERE).
 
     python -X utf8 tools/discord/compteur.py            le nom qu'aurait le salon, sans rien changer
     python -X utf8 tools/discord/compteur.py --apply    renomme le salon (lancé par .github/workflows/compteur-discord.yml)
 
 Le total vient de api.cfwidget.com (public, sans clé), qui relit la page du projet sur CurseForge toutes les quelques
 heures. Le salon est renommé par le bot FORGEVER : son jeton vient du secret DISCORD_BOT_TOKEN du dépôt, il n'est
-jamais affiché ni écrit. Le bot n'a qu'un droit, « Gérer le salon », sur ce seul salon.
+jamais affiché ni écrit. Le bot n'a de droits que sur ce seul salon : « Voir », « Gérer le salon » et
+« Se connecter » (sans ce dernier, Discord refuse de renommer un salon vocal).
 Discord n'accepte que 2 renommages d'un salon par 10 minutes : le salon n'est renommé que si le nombre a changé.
 """
 import json
@@ -66,10 +67,15 @@ def main():
                   corps, "PATCH")
     except urllib.error.HTTPError as e:
         raisons = {401: "jeton refusé : le secret DISCORD_BOT_TOKEN n'est plus le bon",
-                   403: "le bot n'a pas « Gérer le salon » sur ce salon, ou n'est pas sur le serveur",
+                   403: "il manque au bot « Gérer le salon » ou « Se connecter » sur ce salon, ou il n'est plus sur le serveur",
                    404: "salon introuvable (supprimé ?) : changer SALON dans tools/discord/compteur.py",
                    429: "trop de renommages : Discord en accepte 2 par 10 minutes"}
-        print(f"Discord a refusé ({e.code}) : {raisons.get(e.code, e.reason)}.")
+        try:  # le message de Discord, par ex. « Missing Permissions » (50013) ; jamais le jeton
+            d = json.load(e)
+            detail = f" [Discord : {d.get('message')} ({d.get('code')})]"
+        except (ValueError, OSError, AttributeError):
+            detail = ""
+        print(f"Discord a refusé ({e.code}) : {raisons.get(e.code, e.reason)}.{detail}")
         return 1
     print(f"{actuel} → {voulu}")
     return 0
