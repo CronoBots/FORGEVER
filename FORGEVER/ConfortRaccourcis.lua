@@ -4,10 +4,12 @@ local ADDON, ns = ...
 --  * touches à choisir dans Options › Raccourcis › FORGEVER : ouvrir la fenêtre ou une de ses pages, cacher la discussion ;
 --  * /rl : recharger l'interface ;
 --  * /wfo où : la zone et tes coordonnées (réponse à ta commande) ;
---  * une version plus récente de FORGEVER chez au moins deux membres de ta guilde : un mot à l'écran, une fois.
+--  * une version plus récente de FORGEVER chez au moins deux membres de ta guilde, ou chez un membre de ton groupe ou
+--    de ton raid : un mot à l'écran, une fois.
 
 ns.ConfortDefine("social", "Mises à jour", {
-  { key = "versionNotice", label = "Me dire quand une version plus récente existe", desc = "Quand au moins deux membres de ta guilde l'ont déjà. Un mot à l'écran, une fois par session.", def = false },
+  { key = "versionNotice", label = "Me dire quand une version plus récente existe", desc = "Vue chez deux membres de ta guilde, ou chez un membre de ton groupe ou de ton raid. Un mot à l'écran, une fois par session.", def = false,
+    tip = "Un message invisible dit aussi ta version aux membres de ton groupe qui ont l'addon." },
 }, 90)
 
 -- Touches : page de la fenêtre (deuxième appui sur la même touche : fermée)
@@ -88,22 +90,93 @@ local function newer(a, b)
 end
 ns._VersionNewer = newer
 local told = false
-function ns:CheckNewerVersion()
-  if told or not (ns.ConfortOn and ns:ConfortOn("versionNotice")) or not self.GuildMembers then return nil end
+local function myVersion()
   local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-  local mine = meta and meta(ADDON, "Version") or ""
-  local ok, members = pcall(self.GuildMembers, self)
-  if not ok or type(members) ~= "table" then return nil end
-  local seen = {}
-  for _, x in pairs(members) do if ns.isStr(x.ver) and x.ver:match("^%d[%d.]*$") then seen[x.ver] = (seen[x.ver] or 0) + 1 end end
-  local best
-  for v, n in pairs(seen) do if n >= 2 and newer(v, mine) and (not best or newer(v, best)) then best = v end end
-  if not best then return nil end
+  local ok, v = pcall(meta or function() end, ADDON, "Version")
+  return ok and ns.isStr(v) and v or ""
+end
+-- Une version publiée : des chiffres et des points (une version d'essai, « 3.10.0-beta », n'est jamais annoncée)
+local function released(v) return ns.isStr(v) and #v <= 16 and v:match("^%d+[%d.]*$") ~= nil end
+local function tell(best)
+  if told or not best then return nil end
   told = true
   ns.Notice(ns.FrEn("FORGEVER " .. best .. " est sortie : mets-la à jour avec l'application CurseForge.",
     "FORGEVER " .. best .. " is out: update it with the CurseForge app."))
   return best
 end
+function ns:CheckNewerVersion()
+  if told or not (ns.ConfortOn and ns:ConfortOn("versionNotice")) or not self.GuildMembers then return nil end
+  local mine = myVersion()
+  local ok, members = pcall(self.GuildMembers, self)
+  if not ok or type(members) ~= "table" then return nil end
+  local seen = {}
+  for _, x in pairs(members) do if released(x.ver) then seen[x.ver] = (seen[x.ver] or 0) + 1 end end
+  local best
+  for v, n in pairs(seen) do if n >= 2 and newer(v, mine) and (not best or newer(v, best)) then best = v end end
+  return tell(best)
+end
+
+-- Groupe et raid (12/12/2026, ce que OneForAll faisait aussi ; code propre à FORGEVER). Messages d'addon invisibles, sur
+-- le canal du groupe, seulement si l'option est allumée : en rejoignant un groupe (ou quand il change, au plus une fois
+-- par minute), « Q~ta version » ; celui qui a une version plus récente répond « V~sa version » après un court délai
+-- au hasard (un seul répond : les autres l'ont entendu). Un membre du groupe suffit (le canal du groupe ne vient que de
+-- lui). Pendant un boss, le jeu suspend ces messages : la question repart au prochain changement du groupe.
+local VPREFIX = "WFOV"
+local lastAsk, lastAnswer, heardV = {}, {}, {}
+local function groupChannel()
+  if not (IsInGroup and IsInGroup()) then return nil end
+  if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+  return IsInRaid and IsInRaid() and "RAID" or "PARTY"
+end
+local function vsend(text, ch)
+  if not (ch and C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
+  pcall(C_ChatInfo.SendAddonMessage, VPREFIX, text, ch)
+end
+local function vnow() return GetTime and GetTime() or 0 end
+function ns.VersionAskGroup()
+  if told or not (ns.ConfortOn and ns:ConfortOn("versionNotice")) then return false end
+  local ch, mine = groupChannel(), myVersion()
+  if not ch or mine == "" or vnow() - (lastAsk[ch] or -1e9) < 60 then return false end
+  lastAsk[ch] = vnow()
+  vsend("Q~" .. mine, ch)
+  return true
+end
+-- Message reçu du groupe : rend la version annoncée, si elle est plus récente que la nôtre
+function ns.VersionGroupMessage(text, channel)
+  if not (ns.ConfortOn and ns:ConfortOn("versionNotice")) then return nil end
+  if channel ~= "PARTY" and channel ~= "RAID" and channel ~= "INSTANCE_CHAT" then return nil end
+  local kind, v = tostring(text):match("^(%a)~(.+)$")
+  if kind ~= "Q" and kind ~= "V" then return nil end
+  local mine = myVersion()
+  if kind == "V" then heardV[v] = vnow() end
+  -- (la question porte aussi la version de celui qui la pose : elle peut être plus récente que la nôtre)
+  if released(v) and newer(v, mine) then return tell(v) end
+  -- Une question d'une version plus ancienne : on répond, une fois par minute et par canal, si personne ne l'a déjà fait
+  if kind == "Q" and released(mine) and newer(mine, v) and vnow() - (lastAnswer[channel] or -1e9) >= 60 then
+    lastAnswer[channel] = vnow()
+    local function go() if not (heardV[mine] and vnow() - heardV[mine] < 30) then vsend("V~" .. mine, channel) end end
+    if C_Timer and C_Timer.After then C_Timer.After(1 + math.random() * 4, go) else go() end
+  end
+  return nil
+end
+do
+  local gev, waiting = CreateFrame("Frame"), false
+  for _, e in ipairs({ "GROUP_JOINED", "GROUP_ROSTER_UPDATE", "CHAT_MSG_ADDON" }) do pcall(gev.RegisterEvent, gev, e) end
+  gev:SetScript("OnEvent", function(_, e, prefix, text, channel)
+    if e ~= "CHAT_MSG_ADDON" then
+      -- (un instant plus tard, une seule fois pour une rafale : le groupe vient de changer, ses membres arrivent)
+      if not told and not waiting and C_Timer and C_Timer.After and ns.ConfortOn and ns:ConfortOn("versionNotice") then
+        waiting = true
+        C_Timer.After(3, function() waiting = false; pcall(ns.VersionAskGroup) end)
+      end
+      return
+    end
+    if told or not (ns.isStr(prefix) and prefix == VPREFIX and ns.isStr(text) and ns.isStr(channel)) then return end
+    pcall(ns.VersionGroupMessage, text, channel)
+  end)
+  if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, VPREFIX) end
+end
+ns._VersionReset = function() told = false; lastAsk, lastAnswer, heardV = {}, {}, {} end -- (tests)
 -- (relu quand le jeu met à jour la liste de la guilde, au plus une fois par minute)
 local last = -1e9
 local ev = CreateFrame("Frame")
