@@ -1,0 +1,30 @@
+# Compteur de téléchargements sur Discord : toutes les 3 heures, le salon « 📥 Downloads » prend le total de CurseForge
+# (tools/discord/compteur.py). Il faut le secret DISCORD_BOT_TOKEN (Settings > Secrets and variables > Actions) :
+# sans lui, rien n'est fait. Lancer à la main : Actions > Compteur Discord > Run workflow.
+name: Compteur Discord
+
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: compteur-discord
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  compteur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Récupérer le script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/discord
+      - name: Mettre le salon à jour
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: python3 -X utf8 tools/discord/compteur.py --apply

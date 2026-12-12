@@ -13,7 +13,8 @@ des autres addons dont on s'est inspiré. FORGEVER se présente seul.
 🛡️ Guilds, 🌍 International, 🇫🇷 Français ; description : *Help, ideas and new versions of FORGEVER, the character and
 guild addon for World of Warcraft: Forever. Players from all over the world, every language welcome.*
 
-Fichiers : `icone_serveur.png` (icône 512 × 512, le logo définitif), `annonce.py` (annonce de chaque version).
+Fichiers : `icone_serveur.png` (icône 512 × 512, le logo définitif), `annonce.py` (annonce de chaque version),
+`compteur.py` (compteur de téléchargements, lancé par `.github/workflows/compteur-discord.yml`).
 
 ---
 
@@ -24,6 +25,7 @@ Fichiers : `icone_serveur.png` (icône 512 × 512, le logo définitif), `annonce
 | START HERE | #👋・welcome | Texte | Équipe |
 | | #📢・announcements | Annonces (les guildes peuvent le suivre) | Équipe |
 | | #📜・rules | Texte (salon des règles de Community) | Équipe |
+| | 📥 Downloads: 231 | Vocal fermé : le compteur de téléchargements | Bot FORGEVER |
 | COMMUNITY | #💬・general | Texte | Tout le monde |
 | | #📸・screenshots | Texte | Tout le monde |
 | | #🌍・international | Forum : un sujet par langue | Tout le monde |
@@ -38,7 +40,7 @@ Fichiers : `icone_serveur.png` (icône 512 × 512, le logo définitif), `annonce
 Identifiants utiles : #help `1581274218639659088`, #ideas `1581275003050131598`, #screenshots `1581274080802246796`,
 #announcements `1581277469913124894`, #rules `1581273178825822289`, #welcome `1581237785711480974`,
 #general `1581273419490664510`, #international `1581283484805243061`, #discussion `1581275914862596187`,
-#mod-log `1581276128767778907`, #testers `1581276161663701023`.
+#mod-log `1581276128767778907`, #testers `1581276161663701023`, compteur `1581298160221814854`.
 
 Renommer un salon ne casse pas les liens `<#…>` des messages.
 #off-topic existe parce que l'accueil de Discord demande au moins 5 salons par défaut où l'on peut écrire.
@@ -107,7 +109,8 @@ Pour une catégorie, les salons suivent ses permissions (« Synchroniser » si D
 - **Nettoyage des membres inactifs** : réservé aux administrateurs.
 - **Double authentification pour les actions de modération** : à activer une fois la double authentification
   en place sur ton compte Discord (Paramètres utilisateur › Mon compte).
-- Pas de bot : rien à surveiller, rien à mettre à jour.
+- **Un seul bot**, « FORGEVER », sans aucun droit sur le serveur : seulement « Gérer le salon » sur le salon compteur.
+  Il tourne sur GitHub (section 9), il n'y a rien à héberger.
 
 ## 6. Accueil (Onboarding)
 
@@ -314,7 +317,26 @@ Le script donne l'annonce à coller dans #announcements : les points forts des n
 avec le lien CurseForge. Il refuse un texte de plus de 2 000 caractères.
 Après l'envoi, clique sur « Publish » sous le message : il part alors sur le Discord des guildes qui suivent le salon.
 
-## 9. Pour que le serveur vive
+## 9. Compteur de téléchargements
+
+Le salon vocal **📥 Downloads: 231** (START HERE, connexion refusée à @everyone) affiche le total des téléchargements
+de CurseForge. Toutes les 3 heures, la tâche GitHub « Compteur Discord » lit le total sur api.cfwidget.com (public,
+sans clé) et renomme le salon s'il a changé. Discord accepte 2 renommages par 10 minutes, et CurseForge met le total à
+jour avec quelques heures de retard.
+
+Mise en route, une seule fois, par toi (le jeton du bot ne passe jamais par la conversation) :
+1. https://discord.com/developers/applications › **New Application**, nom « FORGEVER » (icône : `icone_serveur.png`).
+2. Onglet **Bot** : décoche « Public Bot », puis **Reset Token** et copie le jeton.
+3. GitHub, le dépôt › Settings › Secrets and variables › Actions › **New repository secret** : nom
+   `DISCORD_BOT_TOKEN`, valeur : le jeton.
+4. Onglet **OAuth2** › URL Generator : coche `bot`, aucune permission ; ouvre le lien, choisis FORGEVER, **Authorize**.
+5. Sur le serveur : salon compteur › Modifier › Permissions › ajouter le bot FORGEVER › **Gérer le salon** ✓.
+6. GitHub › Actions › Compteur Discord › **Run workflow** pour la première mise à jour (sinon, dans les 3 heures).
+
+Vérifier sans rien changer : `python -X utf8 tools/discord/compteur.py` donne le nom qu'aurait le salon.
+Si la tâche échoue, son journal dit pourquoi (jeton refusé, droit manquant, salon supprimé).
+
+## 10. Pour que le serveur vive
 
 - **Les premiers jours** : réponds vite dans #help, même par un mot ; passe les sujets réglés en « Solved ».
 - **Les idées** : quand une idée est prise, mets « Planned », puis « Done » à la version qui l'apporte.
@@ -322,7 +344,7 @@ Après l'envoi, clique sur « Publish » sous le message : il part alors sur le 
 - **Des modérateurs** : 1 ou 2 joueurs de confiance, un anglophone et un francophone, avec le rôle Moderator.
 - **Le sondage** se ferme seul après 2 semaines : ses résultats peuvent guider les prochaines versions.
 
-## 10. Plus tard, si tu veux
+## 11. Plus tard, si tu veux
 
 - **Le lien sur CurseForge** : mettre https://discord.gg/K9qnddkSk6 dans les liens du projet.
 - **Annonce automatique** à chaque version publiée, par un webhook dans #announcements.
