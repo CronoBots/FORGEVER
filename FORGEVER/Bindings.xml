@@ -17,6 +17,9 @@
 	<Binding name="FORGEVER_PROFGUIDE" category="FORGEVER">FORGEVER_Key("profguide")</Binding>
 	<Binding name="FORGEVER_PROFCOST" category="FORGEVER">FORGEVER_Key("profcost")</Binding>
 	<Binding name="FORGEVER_SHOPPING" category="FORGEVER">FORGEVER_Key("shopping")</Binding>
+	<Binding name="FORGEVER_TALENTS" category="FORGEVER">FORGEVER_Key("talents")</Binding>
+	<Binding name="FORGEVER_BOOKS" category="FORGEVER">FORGEVER_Key("books")</Binding>
+	<Binding name="FORGEVER_PETS" category="FORGEVER">FORGEVER_Key("pets")</Binding>
 	<Binding name="CLICK FORGEVERObjetQuete:LeftButton" category="FORGEVER"/>
 	<Binding name="CLICK FORGEVERPecheMode:LeftButton" category="FORGEVER"/>
 	<Binding name="CLICK FORGEVERBijou1:LeftButton" category="FORGEVER"/>
