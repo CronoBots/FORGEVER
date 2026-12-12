@@ -1,0 +1,337 @@
+-- Reprise des données de l'ancien addon (ImportOneForAll.lua) : chaque donnée de OneForAll arrive là où FORGEVER la lit,
+-- rien de ce que FORGEVER a déjà n'est remplacé, une seule fois, un seul message à l'écran, et rien sans OneForAll.
+-- Toutes les valeurs sont inventées.
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan", surname = "Testeur" }
+local ME = "Drakotan Testeur-Hurlesang"
+local T = os.time()
+local fails = 0
+local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
+local ERRORS = {}
+geterrorhandler = function() return function(e) ERRORS[#ERRORS + 1] = tostring(e) end end
+UnitExists = function() return false end
+
+-- Grimoire du chasseur (rappels de buffs) et noms des sorts
+SPELLS = { [19506] = { "Aura de précision" }, [13165] = { "Aspect du faucon" }, [99999] = { "Sort maison" } }
+C_Spell = { GetSpellName = function(id) return SPELLS[id] and SPELLS[id][1] end, GetSpellSubtext = function() return nil end, GetSpellTexture = function() return 1 end }
+BOOK = { 19506, 13165, 99999 }
+Enum = Enum or {}
+Enum.SpellBookSpellBank = { Player = 0, Pet = 1 }
+C_SpellBook = { GetNumSpellBookSkillLines = function() return 1 end, GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #BOOK } end,
+  GetSpellBookItemInfo = function(i, bank) local id = bank ~= 1 and BOOK[i]; return id and { name = SPELLS[id][1], spellID = id } or nil end,
+  HasPetSpells = function() return 0 end, IsSpellKnown = function() return false end }
+
+-- Arbres de talents du jeu : nœud = 1000 × classe + numéro du talent ; le jeu donne le sort de chaque nœud
+C_ClassTalents = { GetActiveConfigID = function() return 77 end }
+C_Traits = {
+  GetNodeInfo = function(_, node) return { ID = node, entryIDs = { node + 100000 } } end,
+  GetEntryInfo = function(_, entry) return { definitionID = entry + 100000 } end,
+  GetDefinitionInfo = function(def)
+    local node = def - 200000
+    local cls, code = math.floor(node / 1000), node % 1000
+    for _, d in pairs(WFO_NS.TALENT_CLASSES) do if d.id == cls then local r = d.t[code]; return r and { spellID = r[5] } or nil end end
+  end,
+}
+local function node(cls, code) return cls * 1000 + code end
+
+-- Sauvegarde de FORGEVER avant la reprise : ce qui y est déjà doit rester tel quel
+WFO_DB = { optsV = 11, -- (joueur arrivé après la 3.10 : tout coupé au départ)
+  confortChar = { [ME] = {
+    never = { [1002] = true }, buffs = { [13165] = 30 }, petLearned = { [17254] = true }, petFamilies = { Wolf = "Ancien" },
+    vols = { known = { [25] = true }, seen = {} },
+    runs = { { zid = 1581, at = T - 20000, d = 800, full = true, boss = 5, xp = 0, gold = 0, deaths = 0 } }, runBest = { [1581] = 800 },
+  } },
+  gearSets = { [ME] = { ["n:Pêche"] = { s = { [16] = "item:6256" }, t = 1 } } },
+  weightProfiles = { Tank = { w = { STA = 9 }, class = "WARRIOR", t = 1 } },
+  reals = { gives = { [3333] = 1 }, none = {}, costs = { [5002] = 25 }, days = {} },
+  syncVendor = { [4540] = "20~~" },
+  confortVols = { t = { ["80>77"] = 88 }, k = 1, v = 2 },
+  confortBar = { keep = { Ancien = true } },
+  chars = { ["Vieux-Hurlesang"] = { class = "WARRIOR", level = 58, t = 5 } },
+  crafts = { [5997] = { n = "Fiole", p = "Alchimie", m = 1, r = { [1] = 1 }, t = T, by = { ["Vieux-Hurlesang"] = true } } },
+  talentPlanner = { WARRIOR = { cur = 1, [1] = { order = { 1 } } } },
+}
+
+-- OneForAll : un champ de chaque sorte
+OneForAllDB = {
+  qol = { autoRepair = true, sellJunk = false, lootFeed = true, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
+    lowRankKeep = { [1005] = true }, mmKeep = { LibDBIcon10_Foo = true }, mmOrder = { "LibDBIcon10_Bar", "LibDBIcon10_Foo" } },
+  petAlertIgnore = { Cower = true, Growl = true },
+  chars = {
+    ["Player-1-MOI"] = { name = "Drakotan", full = "Drakotan Testeur", realm = "Hurlesang", class = "HUNTER", lv = 60, bank = { [2589] = 20 }, bankAt = T - 100,
+      wish = { [252605] = true } },
+    ["Player-1-ALT"] = { name = "Orizine", full = "Orizine Taal", realm = "Hurlesang", class = "MAGE", lv = 42, xp = 100, xpMax = 1000, rested = 50,
+      resting = true, zone = "Orgrimmar", seen = T - 86400, faction = "Horde", gear = { [1] = "item:1234:0:0" },
+      rep = { { n = "Orgrimmar", id = 76, st = 6, v = 100, m = 1000 } }, bags = { [2589] = 5 }, bank = { [4306] = 40 }, bankAt = T - 90000,
+      wish = { [19019] = true } },
+    ["Player-1-OLD"] = { name = "Vieux", realm = "Hurlesang", class = "WARRIOR", lv = 60, wish = { [18832] = true } },
+    ["Player-1-BAD"] = "pas une table",
+  },
+  infoGold = { ["Player-1-ALT"] = { 123456, "MAGE", name = "Orizine" } },
+  whoHidden = { ["Player-1-OLD"] = "perm" },
+  profCD = {
+    ["Player-1-ALT"] = { cds = { transmute = T + 3600, [18560] = T - 10, [19566] = T + 7200, [11479] = T + 100 }, name = "Orizine", realm = "Hurlesang",
+      names = { transmute = 17187 } },
+    ["Player-1-SANS"] = { cds = { transmute = T + 50 }, name = "Sansarc", realm = "Hurlesang", names = { transmute = 17559 } },
+  },
+  altRecipes = { ["Player-1-ALT"] = { name = "Orizine", realm = "Hurlesang", Alchemy = { [17187] = true, [7183] = true }, Bogus = { [1] = true } },
+    ["Player-1-MOI"] = { name = "Drakotan", Alchemy = { [7837] = true } } },
+  talentPlans = { [3] = { ranks = { [node(3, 1)] = 5, [node(3, 4)] = 2 }, entries = {}, order = { node(3, 1), node(3, 1), node(3, 1), node(3, 1), node(3, 1), node(3, 4), node(3, 4) } },
+    [1] = { ranks = { [node(1, 1)] = 3 }, entries = {} } },
+  talentPresets = { [3] = {
+    { ranks = { [node(3, 1)] = 5, [node(3, 4)] = 2 }, entries = {}, order = { node(3, 1), node(3, 1), node(3, 1), node(3, 1), node(3, 1), node(3, 4), node(3, 4) } },
+    { ranks = { [node(3, 4)] = 1, [node(3, 2)] = 5 }, entries = {} } } }, -- (ancienne forme : sans ordre)
+  flightTimes = { ["Cabestan, Tarides>La Croisée, Tarides"] = 61.27, ["Cabestan, Tarides>Camp Taurajo, Tarides"] = 99, ["Inconnu, Nulle part>Cabestan, Tarides"] = 50 },
+  merchantPrices = { [159] = 25, [4540] = 30 },
+  reals = { bosses = { [1111] = 2, [2222] = 0, [3333] = 5 }, costs = { [5001] = 10, [5002] = 20 } },
+  recipeFavorites = { Alchemy = { [7183] = true } },
+  craftList = { { "Alchemy", s = 7837, n = 5 }, { "Alchemy", s = 7183, n = 10 }, "bizarre" },
+}
+local TAXI_MAP, TAXI_FEW -- (cartes des maîtres de vol : choisies plus bas, d'après les données de FORGEVER)
+OneForAllCharDB = {
+  restock = { [2455] = 5 },
+  junkList = { [1001] = true, [1002] = true },
+  wishlist = { [5555] = true },
+  buffReminders = { ["Aura de précision"] = 120, ["Aspect du faucon"] = 300, ["Sort maison"] = 60, ["Huile de sorcier@mh"] = 30, ["Élixir de force"] = 45, Bizarre = "x" },
+  buffIDs = { ["Aura de précision"] = 19506, ["Aspect du faucon"] = 13165, ["Sort maison"] = 99999, ["Huile de sorcier@mh"] = "i3829", ["Élixir de force"] = "i2454" },
+  gearSets = { { name = "Résistance feu", items = { [1] = "item:1234:0:0", [5] = "item:5678", [4] = "item:99", [6] = false } },
+    { name = "Pêche", items = { [16] = "item:7777" } }, { name = "Vide", items = {} }, "bizarre" },
+  gearProfiles = { { name = "Esquive", w = { dodge = 24, sta = 1.5, sp = 0.5, shit = 3, hit = 5, dpsmelee = 3, speed = 9 } }, { name = "Actif" }, { name = "Tank", w = { sta = 1 } } },
+  gearProfile = 2, gearCustom = { agi = 2, crit = 20 },
+  runs = {
+    { key = "deadmines", t0 = T - 5000, ts = T - 4990, clk = true, t1 = T - 4000, done = true, kills = { ["Edwin VanCleef"] = 950, ["Inconnu"] = 10 },
+      xp = 1200, gold = 345, deaths = 1, loot = { 10399 }, items = { [10399] = 1, [2589] = 4 }, mates = "Ami,Copain", rolls = { { id = 10399, winner = "Ami" } } },
+    { key = "strat", t0 = T - 9000, t1 = T - 8000, done = true, kills = { ["Baron Rivendare"] = 900, ["Ramstein the Gorger"] = 500 } },
+    { key = "sfk", t0 = T - 100, open = true, kills = { ["Arugal"] = 5 } },
+    { key = "inconnu", t0 = T - 300, t1 = T - 200, kills = { X = 1 } },
+    { key = "deadmines", t0 = T - 20000 + 60, t1 = T - 19000, done = true, kills = { ["Edwin VanCleef"] = 700 } },
+    "bizarre",
+  },
+  taxi = { known = {}, seen = { [1] = true } },
+  manualDone = { [203755] = true },
+  petAbilities = { Bite = { [1] = true, [3] = true }, Inconnue = { [1] = true } },
+  stablePets = { { name = "Griffou", family = "Cat" }, { name = "Loupiot", family = "Wolf" }, { name = "X", family = "Licorne" } },
+  reals = { got = { [1111] = 2 }, reset = os.time() + 3600 },
+  questPrepSkip = { deadmines = { [214] = true } },
+  cheapMax = 50, cheapGold = true,
+}
+local oldGUID = UnitGUID
+UnitGUID = function(u) if u == "player" then return "Player-1-MOI" end return oldGUID(u) end
+local OFA = true
+C_AddOns = C_AddOns or {}
+local oldLoaded = C_AddOns.IsAddOnLoaded
+C_AddOns.IsAddOnLoaded = function(n) if n == "OneForAll" then return OFA end return oldLoaded and oldLoaded(n) end
+
+ns = LoadAddon("FORGEVER")
+-- Maîtres de vol : une carte où ton camp en a plusieurs, apprise en entier ; une autre où il en manque
+do
+  local per = {}
+  for _, v in ipairs(ns.LIEUX.vols) do if v[5]:find("H", 1, true) and not v[9] then per[v[2]] = (per[v[2]] or 0) + 1 end end
+  TAXI_MAP = 1413
+  for map, n in pairs(per) do if map ~= TAXI_MAP and n >= 2 and (not TAXI_FEW or map < TAXI_FEW) then TAXI_FEW = map end end
+  for i = 1, per[TAXI_MAP] do OneForAllCharDB.taxi.known[TAXI_MAP .. ":Maître " .. i] = true end
+  OneForAllCharDB.taxi.known[TAXI_FEW .. ":Maître seul"] = true
+end
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+check("clé du personnage au nom complet", ns.charKey == ME, ns.charKey)
+check("aucune erreur pendant la reprise", #ERRORS == 0, ERRORS[1])
+local c = ns.ConfortChar()
+check("marques de reprise posées (compte et personnage)", ns.db.ofaImport and ns.db.ofaImport.alts and c.ofaImport and c.ofaImport.runs)
+
+-- Un seul message, à l'écran
+local msgs = {}
+for _, m in ipairs(SCREEN) do if m:find("courses de donjon", 1, true) then msgs[#msgs + 1] = m end end
+check("un seul message de reprise à l'écran", #msgs == 1, #msgs)
+local all = 0
+for _, m in ipairs(SCREEN) do if m:find("ton ancien addon", 1, true) then all = all + 1 end end
+check("réapprovisionnement (reprise de Confort.lua) dans ce même message", all == 1 and msgs[1] and msgs[1]:find("5×", 1, true), msgs[1])
+check("le message ne nomme pas l'autre addon", msgs[1] and msgs[1]:find("ton ancien addon", 1, true) and not msgs[1]:find("OneForAll", 1, true), msgs[1])
+check("rien dans la discussion", #CHAT == 0, CHAT[1])
+
+-- Réglages : seulement ceux allumés là-bas
+check("réglage allumé là-bas : réparer", ns.opts.autoRepair == true and ns:ConfortOn("autoRepair"))
+check("réglage allumé là-bas : objets reçus à l'écran", ns.opts.lootToast == true)
+check("réglage éteint là-bas : reste éteint", ns.opts.sellJunk == false)
+check("réglage jamais touché là-bas : sa valeur de départ là-bas (allumé)", ns.opts.ahTab == true and ns.opts.tooltip == true)
+
+-- Listes d'objets
+check("à vendre repris", ns.ConfortIsJunk(1001))
+check("objet déjà « à garder » ici : n'est pas mis à vendre", ns.ConfortIsKept(1002) and not ns.ConfortIsJunk(1002))
+check("« ne jamais proposer » → à garder", ns.ConfortIsKept(1003))
+check("butin qui n'ouvre pas les sacs pleins", (c.bagsNoOpen or {})[1004] == true)
+check("rang de sort gardé", (c.keepRank or {})[1005] == true)
+check("ancienne liste de souhaits du personnage", ns:Wishlist()[5555] == true)
+
+-- Rappels de buffs
+check("buff reconnu : délai repris", c.buffs[19506] == 120, c.buffs[19506])
+check("délai déjà choisi ici : gardé", c.buffs[13165] == 30, c.buffs[13165])
+check("sort que FORGEVER ne propose pas : ajouté", c.buffsExtra[99999] == true and c.buffs.x99999 == 60)
+FireEvent("SPELLS_CHANGED")
+local hasExtra = false
+for _, e in ipairs(ns._BuffEntries()) do if e.key == "x99999" then hasExtra = true end end
+check("… et FORGEVER le surveille", hasExtra)
+check("huile sur l'arme principale", c.buffs.main == 30 and c.buffPick.main == 3829)
+check("élixir : sa famille", c.buffs["e:STR"] == 30 and c.buffPick["e:STR"] == 2454)
+
+-- Ensembles et poids
+local sets = {}
+for _, x in ipairs(ns:GearSets()) do sets[x.name] = x end
+local fire = sets["Résistance feu"]
+check("ensemble à ton nom repris", fire and fire.free and fire.set.s[1] == "item:1234:0:0" and fire.set.s[5] == "item:5678")
+check("chemise et case vide laissées", fire and fire.set.s[4] == nil and fire.set.s[6] == nil)
+check("ensemble du même nom déjà ici : gardé", sets["Pêche"] and sets["Pêche"].set.s[16] == "item:6256")
+check("ensemble vide : pas repris", not sets["Vide"])
+local wp = ns:WeightProfiles()
+check("poids : esquive par 1 % → par point", wp.Esquive and wp.Esquive.w.DODGE == 2 and wp.Esquive.w.STA == 1.5, wp.Esquive and wp.Esquive.w.DODGE)
+check("poids : sorts, toucher, arme", wp.Esquive and wp.Esquive.w.SP == 0.5 and wp.Esquive.w.SPDMG == 0.5 and wp.Esquive.w.HIT == 5 and wp.Esquive.w.DPS == 3)
+check("poids du profil actif (gardés à part là-bas)", wp.Actif and wp.Actif.w.AGI == 2 and wp.Actif.w.CRIT == 20 and wp.Actif.class == "HUNTER")
+check("poids du même nom déjà ici : gardés", wp.Tank.w.STA == 9 and wp.Tank.class == "WARRIOR")
+
+-- Donjons
+local _, runs, best = ns._Run()
+check("courses reprises (en cours, inconnue et doublon écartés)", #runs == 3, #runs)
+check("historique du plus récent au plus ancien", runs[1].at > runs[2].at and runs[2].at > runs[3].at)
+local dm = runs[1]
+check("course : donjon, durée depuis le premier mort", dm.zid == 1581 and dm.d == 990 and dm.full == true, dm.d)
+check("course : boss reconnu par son nom", dm.kills and dm.kills[639] == 950 and dm.boss == 2)
+check("course : or, expérience, morts, groupe", dm.gold == 345 and dm.xp == 1200 and dm.deaths == 1 and dm.group == 3)
+local first = ns:InstanceIndex()[1581].bosses[639][1]
+check("course : butin des jets rangé sous son boss", dm.drops and dm.drops[639] and dm.drops[639][1] == "Ami|10399")
+local q = ns.DBItem(10399) and ns.DBItem(10399).q or 0
+check("course : objets notables", q >= 3 and (dm.items and dm.items[1] == 10399) or (q < 3 and dm.items == nil), q)
+local ud = ns.INSTANCE_WINGS[2017][2].zid
+check("ancienne course de Stratholme : partie mort-vivante", runs[2].zid == ud and runs[2].kills and runs[2].kills[10440] == 900)
+check("record déjà meilleur ici : gardé", best[1581] == 800)
+check("record d'un donjon sans record : repris", best[ud] == 1000, best[ud])
+local n, avg = ns.RunStats(1581)
+check("FORGEVER compte les deux courses du donjon", n == 2 and avg == 895, n)
+check("donjon de chaque clé connue", ns._OfaDungeon("smlib") == ns.INSTANCE_WINGS[796][2].zid and ns._OfaDungeon("ubrs") == ns.INSTANCE_WINGS[1583][2].zid
+  and ns._OfaDungeon("dmn") == ns.INSTANCE_WINGS[2557][3].zid and ns._OfaDungeon("onyxia") == 2159)
+local missing = {}
+for _, k in ipairs({ "hall", "rfc", "lordaeron", "deadmines", "wc", "sfk", "bfd", "excavation", "stockade", "dalaran", "gnomeregan", "rfk", "drowned", "rfd",
+  "kroldok", "uldaman", "zf", "maraudon", "alcaz", "st", "brd", "blackmaw", "scholo", "shapers", "barrow", "hyjal", "onyxia", "smgy", "smlib", "smarm",
+  "smcath", "dme", "dmw", "dmn", "lbrs", "ubrs", "stratlive", "stratud" }) do
+  local z = ns._OfaDungeon(k)
+  if not (z and (ns.INSTANCE_INFO[z] or ns.INSTANCES[z])) then missing[#missing + 1] = k end
+end
+check("les 38 donjons de l'ancien addon existent ici", #missing == 0, table.concat(missing, ","))
+
+-- Vols
+local known = c.vols.known
+check("carte des vols apprise en entier : ses maîtres de vol", known[80] and known[25] and known[77])
+local fewOk = true
+for _, v in ipairs(ns.LIEUX.vols) do if v[2] == TAXI_FEW and known[v[1]] then fewOk = false end end
+check("carte apprise en partie : rien de deviné", fewOk)
+check("continent jamais marqué « vu » par la reprise", next(c.vols.seen) == nil)
+local vt = ns.db.confortVols.t
+check("durée de vol entre deux maîtres connus", vt["80>25"] == 61.3, vt["80>25"])
+check("durée déjà mesurée ici : gardée", vt["80>77"] == 88)
+
+-- Livres, familiers, préparation, Réaux, budget, banque
+check("livre marqué rapporté", (c.booksMarked or {})[79092] == true)
+if ns.LibraryBooks then
+  local state
+  for _, b in ipairs((ns.LibraryBooks())) do if b.q == 79092 then state = b.state end end
+  check("… et la page des livres le montre", state == "done", state)
+end
+check("techniques du familier : rangs connus", ns.PetSpellKnown(17263) and ns.PetSpellKnown(17254) and not c.petLearned[17262] and not c.petLearned[17264])
+local fams = ns.PetFamiliesOwned()
+check("familiers de l'écurie : famille reprise, celle déjà connue gardée", fams.Cat == "Griffou" and fams.Wolf == "Ancien" and fams.Licorne == nil)
+check("techniques sans alerte", ns.PetAlertIgnored("Growl") and ns.PetAlertIgnored("Cower"))
+check("quête enlevée de la préparation", ns.db.prepHide[ME][214] == true)
+check("Réaux : boss qui en donne", ns:RealGives(1111) == 2)
+check("Réaux : déjà su ici, gardé", ns:RealGives(3333) == 1)
+check("Réaux : boss sans", ns.db.reals.none[2222] == 1)
+check("Réaux : prix", ns.db.reals.costs[5001] == 10 and ns.db.reals.costs[5002] == 25)
+check("Réaux reçus aujourd'hui", ns:RealGot(1111) == 2)
+check("budget de l'hôtel des ventes", ns.db.ahBudget == 50)
+local bankSeen = false
+for _, x in ipairs(ns:ItemCounts(2589)) do if x.who == ME and x.bank == 20 then bankSeen = true end end
+check("banque jamais vue ici : contenu repris", bankSeen)
+
+-- Métiers
+check("prix de marchand", ns:VendorPrice(159) == 25 and ns:VendorPrice(4540) == 20)
+check("recette favorite", ns:RecipeFavorite({ spell = 7183 }))
+check("liste de courses : objets → fabrications", ns:CraftListGet(7837) == 3, ns:CraftListGet(7837))
+check("liste de courses : déjà là, gardée", ns:CraftListGet(7183) == 10) -- (reprise : 10 objets, 1 par fabrication)
+
+-- Autres personnages
+local ALT = "Orizine Taal-Hurlesang"
+local a = ns.db.chars[ALT]
+check("autre personnage : sa fiche", a and a.class == "MAGE" and a.level == 42)
+local inv = ns.db.inv[ALT]
+check("autre personnage : or, sacs, banque", inv and inv.money == 123456 and inv.bags[2589] == 5 and inv.bank[4306] == 40 and inv.faction == "Horde")
+local m = ns.CharDetail(ALT)
+check("autre personnage : lieu, repos, équipement, réputation", m and m.zone == "Orgrimmar" and m.resting and m.gear[1] == "item:1234:0:0" and m.reps[76] == 6)
+local counts = 0
+for _, x in ipairs(ns:ItemCounts(2589)) do if x.who == ALT then counts = x.bags end end
+check("ses objets comptent dans les infobulles", counts == 5)
+check("personnage déjà connu ici : fiche gardée", ns.db.chars["Vieux-Hurlesang"].level == 58 and not ns.db.inv["Vieux-Hurlesang"])
+check("souhaits des autres personnages", ns.db.wish[ALT][19019] and ns.db.wish["Vieux-Hurlesang"][18832])
+check("pas de fiche « autre personnage » pour toi", not ns.db.chars["Drakotan Testeur-Hurlesang"] or ns.db.chars[ME].class == "HUNTER")
+check("personnage caché pour toujours", ns.CharHidden("Vieux-Hurlesang") == "perm")
+check("nom de famille retenu", ns.db.surnames["Player-1-ALT"] == "Taal")
+local cd = ns.db.cds[ALT]
+check("recharges : arcanite, étoffe lunaire prête, tamis à sel", cd and cd.tr.e == T + 3600 and cd.moon.e == 0 and cd.salt.item == 15846 and cd.salt.e == T + 7200)
+check("recharges : autre transmutation pas reprise", cd and cd.s11479 == nil)
+check("recharges : transmutation sans arcanite pas reprise", not (ns.db.cds["Sansarc-Hurlesang"] or {}).tr)
+local alts = ns:RecipeAlts(ns:RecipeBySpell(17187))
+check("recette d'un autre personnage : qui la connaît", alts[1] and alts[1]:find("Orizine", 1, true), alts[1])
+check("recette déjà lue ici : composants gardés, nom ajouté", ns.db.crafts[5997].r[1] == 1 and ns.db.crafts[5997].by[ALT] and ns.db.crafts[5997].by["Vieux-Hurlesang"])
+check("recettes du personnage joué : lues dans le jeu, pas reprises", not (ns.db.crafts[6371] and ns.db.crafts[6371].by[ME]))
+
+-- Minicarte
+check("boutons laissés sur la minicarte", ns.db.confortBar.keep.LibDBIcon10_Foo and ns.db.confortBar.keep.Ancien)
+check("ordre des boutons", ns.db.mmOrder and ns.db.mmOrder[1] == "LibDBIcon10_Bar" and #ns.db.mmOrder == 2)
+
+-- Talents
+local H = ns.db.talentPlanner.HUNTER
+local function codes(p) return table.concat(p and p.order or {}, ",") end
+check("plan de talents 1 : dans l'ordre des clics", codes(H[1]) == "1,1,1,1,1,4,4", codes(H[1]))
+check("plan de talents 2 (sans ordre) : rangée par rangée", codes(H[2]) == "2,2,2,2,2,4", codes(H[2]))
+check("plan choisi inchangé", ns.TalentPlanSlot("HUNTER") == 1)
+local W = ns.db.talentPlanner.WARRIOR
+check("plan déjà fait ici : gardé, l'autre plan rempli", codes(W[1]) == "1" and codes(W[2]) == "1,1,1", codes(W[2]))
+
+-- Une seule fois : ce que tu retires ensuite ne revient pas
+local before = #SCREEN
+ns.ConfortMark(1001)
+c.buffs[19506] = nil
+runs[1].gone = true
+ns.ImportOneForAll()
+check("deuxième passage : rien de repris", not ns.ConfortIsJunk(1001) and c.buffs[19506] == nil and #runs == 3)
+check("deuxième passage : pas de message", #SCREEN == before)
+
+-- Sans OneForAll : rien
+OFA = false
+ns.db.ofaImport, c.ofaImport = nil, nil
+ns.ImportOneForAll()
+check("sans OneForAll : rien n'est lu", ns.db.ofaImport == nil and c.ofaImport == nil and not ns.ConfortIsJunk(1001))
+
+-- Sauvegarde étrange (anciennes versions) : pas d'erreur
+OFA = true
+OneForAllDB = { qol = "x", chars = { a = 1, b = { name = 5 } }, profCD = { g = { cds = "x" } }, altRecipes = { g = { name = "Z", Alchemy = "x" } }, talentPlans = { [3] = "x" },
+  talentPresets = { [3] = { "x", { ranks = "y" } } }, flightTimes = { [1] = "x", ["a>b"] = {} }, reals = { bosses = { x = "y" } }, craftList = { { s = "x" } },
+  recipeFavorites = { x = 1 }, merchantPrices = { x = {} }, petAlertIgnore = { [1] = true }, whoHidden = { b = "perm" } }
+OneForAllCharDB = { runs = { { key = 5 }, { key = "deadmines", t0 = "x" }, { key = "deadmines", t0 = 1, kills = "x", xp = "y" } }, buffReminders = { [1] = {} },
+  gearSets = { x = { items = "y" } }, gearProfiles = { "x", { w = "y" } }, taxi = { known = "x" }, petAbilities = { Bite = "x" }, stablePets = { 1 },
+  reals = { reset = "x" }, questPrepSkip = { a = "b" }, cheapMax = "x", junkList = { x = true }, manualDone = "x", wishlist = { "x" } }
+ns.db.ofaImport, c.ofaImport = nil, nil
+ERRORS = {}
+ns.ImportOneForAll()
+check("sauvegarde étrange : aucune erreur", #ERRORS == 0, ERRORS[1])
+
+-- Interface en anglais : chaque morceau du message (et le nom des poids) a son anglais dans Locale.lua
+local env = {}
+loadfile("FORGEVER/Locale.lua", "t", env)()
+local EN = env.WFO_LOCALE.phrases
+local src = io.open("FORGEVER/ImportOneForAll.lua", "r"):read("a")
+local untranslated, seen = {}, 0
+local function need(fr) seen = seen + 1; if not EN[fr] then untranslated[#untranslated + 1] = fr end end
+for one, many in src:gmatch('note%(%w+, "([^"]+)", "([^"]+)"%)') do need(one); need(many) end
+for what in src:gmatch('noteIf%([^\n]-, "([^"]+)"%)') do need(what) end
+for fr in src:gmatch('ns%.Tr%("([^"]+)"%)') do need(fr) end
+check("anglais : tous les textes de la reprise (" .. seen .. ")", seen > 40 and #untranslated == 0, table.concat(untranslated, " / "))
+
+print(fails == 0 and "Tout est bon." or (fails .. " échec(s)."))
+os.exit(fails == 0 and 0 or 1)

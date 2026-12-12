@@ -135,6 +135,7 @@ UsagesData.lua
 ConfortUsages.lua
 Preparation.lua
 ConfortExploration.lua
+ImportOneForAll.lua
 JeuxGuilde.lua
 Usage.lua
 UpdateNotes.lua

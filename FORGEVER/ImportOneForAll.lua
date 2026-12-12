@@ -1,0 +1,968 @@
+local ADDON, ns = ...
+
+-- Reprise des données de ton ancien addon (OneForAll), une seule fois, pour ne rien perdre en le supprimant (12/12/2026).
+-- Confort.lua reprend déjà ses réglages d'aides, sa liste de réapprovisionnement et la liste de souhaits du personnage ;
+-- ici, tout le reste que FORGEVER sait garder. Règles :
+--  * seulement quand OneForAll est chargé (ses sauvegardes ne sont lues que là) ;
+--  * chaque partie une seule fois : marque du compte (WFO_DB.ofaImport) ou du personnage (ConfortChar().ofaImport) ;
+--  * rien de ce que FORGEVER a déjà n'est remplacé ni retiré : on complète ;
+--  * un seul message à l'écran (ns.Notice), jamais dans la discussion ;
+--  * chaque partie dans un pcall, chaque champ vérifié (des joueurs ont d'anciennes versions de OneForAll).
+-- Les formats de OneForAll (GPL-3) ont été lus pour savoir où chercher ; aucun code n'en vient.
+
+local function tbl(v) return type(v) == "table" and v or nil end
+local function str(v) return type(v) == "string" and v ~= "" and v or nil end
+local function int(v) v = tonumber(v); return v and v == v and math.floor(v) or nil end
+local function now() return time() end
+local function report(err)
+  local h = geterrorhandler and geterrorhandler()
+  if h then pcall(h, err) end
+end
+
+local function ofaLoaded()
+  local f = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+  local ok, v = pcall(f or function() end, "OneForAll")
+  return ok and v and type(OneForAllDB) == "table" and true or false
+end
+local function A() return tbl(OneForAllDB) or {} end      -- sauvegarde du compte
+local function C() return tbl(OneForAllCharDB) or {} end  -- sauvegarde du personnage
+local function qol() return tbl(A().qol) or {} end
+local function myGUID()
+  local ok, g = pcall(UnitGUID or function() end, "player")
+  return ok and str(g) or nil
+end
+local function myClass() local _, c = UnitClass("player"); return c end
+local function mySide()
+  local f = UnitFactionGroup and UnitFactionGroup("player")
+  return f == "Alliance" and "A" or (f == "Horde" and "H") or nil
+end
+local function realm() return (GetRealmName and GetRealmName()) or "" end
+local function spellName(id) return id and ns.SpellNameOf and ns.SpellNameOf(id) or nil end
+
+-- Résumé : morceaux du message (« 12 courses de donjon »), dans la langue de l'interface
+local got
+local function note(n, one, many) if (n or 0) > 0 then got[#got + 1] = ns.N(n, ns.Tr(one), ns.Tr(many)) end end
+local function noteIf(done, what) if done then got[#got + 1] = ns.Tr(what) end end
+
+---------------------------------------------------------------------------
+-- Réglages qui sont des options de FORGEVER (ns.opts) : seulement ceux que le joueur a allumés là-bas
+---------------------------------------------------------------------------
+local OPTS = { autoRepair = "autoRepair", sellJunk = "sellJunk", ahScan = "ahTab", bisTip = "tooltipBis", lootFeed = "lootToast",
+  profCdAlert = "cdAlert", gearValue = "tooltip" }
+-- Valeur de départ de OneForAll quand le joueur n'y a pas touché (QoL.lua et Core.lua de OneForAll 6.14.0) : il s'en
+-- servait sans l'avoir réglée, comme pour la reprise des autres réglages (Confort.lua, ofaDef)
+local OPT_DEF = { gearValue = true, bisTip = true, ahScan = true, profCdAlert = true, lootFeed = true }
+local function importOpts()
+  local q, n = qol(), 0
+  for from, to in pairs(OPTS) do
+    local v = q[from]
+    if v == nil then v = OPT_DEF[from] end
+    if v == true and ns.opts and not ns.opts[to] then
+      local row = ns.ConfortRow and ns.ConfortRow(to)
+      if row and row.opt == to and ns.SetConfort then ns:SetConfort(to, true)
+      else ns.opts[to] = true; if ns.OptionsChanged then pcall(ns.OptionsChanged) end end
+      n = n + 1
+    end
+  end
+  note(n, "réglage", "réglages")
+end
+
+---------------------------------------------------------------------------
+-- Listes d'objets du personnage : à vendre, à garder, ignorés quand les sacs sont pleins, rangs de sorts gardés
+---------------------------------------------------------------------------
+local function importItemLists()
+  local c = ns.ConfortChar()
+  c.junk, c.never, c.bagsNoOpen, c.keepRank = c.junk or {}, c.never or {}, c.bagsNoOpen or {}, c.keepRank or {}
+  local nj, nk, no, nr = 0, 0, 0, 0
+  -- (un objet n'a jamais les deux marques « à vendre » et « à garder » : celle qu'il a déjà ici reste)
+  for id, on in pairs(tbl(C().junkList) or {}) do
+    id = int(id)
+    if id and on and not c.junk[id] and not c.never[id] then c.junk[id] = true; nj = nj + 1 end
+  end
+  for id, on in pairs(tbl(qol().bagsNever) or {}) do
+    id = int(id)
+    if id and on and not c.never[id] and not c.junk[id] then c.never[id] = true; nk = nk + 1 end
+  end
+  for id, on in pairs(tbl(qol().bagsIgnore) or {}) do
+    id = int(id)
+    if id and on and not c.bagsNoOpen[id] then c.bagsNoOpen[id] = true; no = no + 1 end
+  end
+  for id, on in pairs(tbl(qol().lowRankKeep) or {}) do
+    id = int(id)
+    if id and on and not c.keepRank[id] then c.keepRank[id] = true; nr = nr + 1 end
+  end
+  note(nj, "objet à vendre", "objets à vendre")
+  note(nk, "objet à garder", "objets à garder")
+  note(no, "objet ignoré quand tes sacs sont pleins", "objets ignorés quand tes sacs sont pleins")
+  note(nr, "rang gardé", "rangs gardés")
+  if (nj + nk) > 0 and ns.ScheduleBagArrows then pcall(ns.ScheduleBagArrows, ns) end
+end
+
+-- Liste de souhaits d'avant les fiches par personnage de OneForAll (OneForAllCharDB.wishlist)
+local function importOldWishlist()
+  local old = tbl(C().wishlist)
+  if not (old and ns.Wishlist) then return end
+  local w, n = ns:Wishlist(), 0
+  for id, on in pairs(old) do
+    id = int(id)
+    if id and on and not w[id] then w[id] = true; n = n + 1 end
+  end
+  note(n, "objet de ta liste de souhaits", "objets de ta liste de souhaits")
+end
+
+---------------------------------------------------------------------------
+-- Rappels de buffs : sorts surveillés et délai, armes (huile, pierre, poison), consommables par famille
+---------------------------------------------------------------------------
+local WARN = { 0, 30, 60, 120, 300 }
+local function warnOf(s)
+  s = tonumber(s)
+  if not s then return nil end
+  local best
+  for _, w in ipairs(WARN) do if not best or math.abs(w - s) < math.abs(best - s) then best = w end end
+  return best
+end
+-- Famille d'un consommable, comme les cartes de ConfortBuffs.lua : plat, flacon, élixir par caractéristique
+local FAMILY = { SPFIRE = "SPDMG", SPFROST = "SPDMG", SPHOLY = "SPDMG", SPNAT = "SPDMG", SPSHA = "SPDMG", SPARC = "SPDMG", RAP = "AP" }
+local function familyOf(id)
+  local row = ns.CONSUMABLES and ns.CONSUMABLES[id]
+  local kind, stats = (type(row) == "string" and row or ""):match("^(%l)|%d+|([^|]*)|")
+  if kind == "f" then return "food" elseif kind == "l" then return "flask" end
+  if kind == "e" then
+    local first = stats:match("^(%u[%u%d]*)=")
+    return "e:" .. (FAMILY[first] or first or "?")
+  end
+end
+local function importBuffs()
+  local cdb = C()
+  local list, ids = tbl(cdb.buffReminders), tbl(cdb.buffIDs)
+  if not list then list, ids = tbl(qol().buffReminders), tbl(qol().buffIDs) end -- (avant ses listes par personnage)
+  if not list then return end
+  ids = ids or {}
+  local c = ns.ConfortChar()
+  c.buffs, c.buffsExtra, c.buffPick = c.buffs or {}, c.buffsExtra or {}, c.buffPick or {}
+  -- Sorts proposés par FORGEVER à ce personnage, par nom (le buff de groupe compte avec le simple)
+  local byName = {}
+  local ok, entries = pcall(ns._BuffEntries or function() return {} end)
+  for _, e in ipairs(ok and type(entries) == "table" and entries or {}) do
+    for _, l in ipairs({ e.cast or {}, e.same or {} }) do
+      for _, id in ipairs(l) do local nm = spellName(id); if nm and not byName[nm] then byName[nm] = e.key end end
+    end
+  end
+  local n = 0
+  local function put(key, sec)
+    if key ~= nil and c.buffs[key] == nil and sec then c.buffs[key] = sec; n = n + 1; return true end
+  end
+  for name, sec in pairs(list) do
+    sec = warnOf(sec)
+    local raw = ids[name]
+    local item = int(type(raw) == "string" and raw:match("^i(%d+)"))
+    local hand = type(name) == "string" and name:match("@(%a%a)$")
+    if item or hand then
+      local key = hand == "mh" and "main" or (hand == "oh" and "off") or (item and familyOf(item))
+      if key and put(key, sec) and item and c.buffPick[key] == nil then c.buffPick[key] = item end
+    else
+      local sid = int(raw)
+      local key = byName[spellName(sid) or ""] or (type(name) == "string" and byName[name])
+      if key then put(key, sec)
+      elseif sid then
+        -- Sort que FORGEVER ne propose pas : ajouté comme ceux qu'on glisse depuis le grimoire
+        c.buffsExtra[sid] = true
+        put("x" .. sid, sec)
+      end
+    end
+  end
+  note(n, "rappel de buff", "rappels de buffs")
+end
+
+---------------------------------------------------------------------------
+-- Ensembles d'équipement à ton nom (« n:Nom »), poids des caractéristiques gardés sous un nom
+---------------------------------------------------------------------------
+local SET_SLOTS = {}
+for _, s in ipairs({ 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }) do SET_SLOTS[s] = true end
+local function importGearSets()
+  local src = tbl(C().gearSets)
+  if not src then return end
+  ns.db.gearSets = ns.db.gearSets or {}
+  ns.db.gearSets[ns.charKey] = ns.db.gearSets[ns.charKey] or {}
+  local mine, n = ns.db.gearSets[ns.charKey], 0
+  for k, set in pairs(src) do
+    set = tbl(set)
+    -- (liste { name, items } ; très anciennes versions : [nom] = { items })
+    local name = set and (str(set.name) or (type(k) == "string" and str(k)))
+    local items = set and tbl(set.items)
+    if name and items and mine["n:" .. name] == nil then
+      local s, count = {}, 0
+      for slot, it in pairs(items) do
+        slot = int(slot)
+        local link = type(it) == "string" and it:match("item:%d+[%-%d:]*") and it or nil
+        if slot and SET_SLOTS[slot] and link then s[slot] = link; count = count + 1 end
+      end
+      if count > 0 then mine["n:" .. name] = { s = s, t = now() }; n = n + 1 end
+    end
+  end
+  if n > 0 and ns._SetsTouched then pcall(ns._SetsTouched, ns) end
+  note(n, "ensemble d'équipement", "ensembles d'équipement")
+end
+
+-- Poids : même nom de caractéristique, ou une autre échelle (esquive, parade, blocage : par 1 % là-bas, par point ici)
+local SAME = { str = "STR", agi = "AGI", sta = "STA", int = "INT", spi = "SPI", ap = "AP", rap = "RAP", fap = "FAP", heal = "HEAL",
+  mp5 = "MP5", armor = "ARMOR", bv = "BLOCKVAL", def = "DEF", fire = "SPFIRE", frost = "SPFROST", shadow = "SPSHA", arcane = "SPARC",
+  nature = "SPNAT", holy = "SPHOLY", hit = "HIT", shit = "HIT", crit = "CRIT", scrit = "CRIT", haste = "HASTE", shaste = "HASTE", exp = "EXP" }
+local PER_PCT = { dodge = { "DODGE", 12 }, parry = { "PARRY", 15 }, block = { "BLOCK", 5 } }
+local function weightsOf(w)
+  local out = {}
+  local function put(k, v)
+    v = tonumber(v)
+    if v and v ~= 0 and (out[k] == nil or v > out[k]) then out[k] = math.floor(v * 1000 + 0.5) / 1000 end
+  end
+  for k, v in pairs(w) do
+    if SAME[k] then put(SAME[k], v)
+    elseif PER_PCT[k] and tonumber(v) then put(PER_PCT[k][1], tonumber(v) / PER_PCT[k][2])
+    elseif k == "sp" then put("SP", v); put("SPDMG", v) end
+  end
+  put("DPS", tonumber(w.dpsmelee) or tonumber(w.dps) or tonumber(w.dpsranged))
+  return next(out) and out or nil
+end
+local function importWeights()
+  local cdb = C()
+  local list, active = tbl(cdb.gearProfiles), int(cdb.gearProfile)
+  local found = {}
+  for i, p in ipairs(list or {}) do
+    p = tbl(p)
+    local w = p and (tbl(p.w) or (i == active and tbl(cdb.gearCustom)))
+    if w then found[#found + 1] = { str(p.name) or ns.Tr("Poids de ton ancien addon"), w } end
+  end
+  if #found == 0 and tbl(cdb.gearCustom) then found[1] = { ns.Tr("Poids de ton ancien addon"), cdb.gearCustom } end
+  if #found == 0 then return end
+  ns.db.weightProfiles = tbl(ns.db.weightProfiles) or {}
+  local mine, n = ns.db.weightProfiles, 0
+  for _, f in ipairs(found) do
+    local w = weightsOf(f[2])
+    if w and mine[f[1]] == nil then mine[f[1]] = { w = w, class = myClass(), t = now() }; n = n + 1 end
+  end
+  note(n, "jeu de poids", "jeux de poids")
+end
+
+---------------------------------------------------------------------------
+-- Historique des donjons : courses, record de chaque donjon, boss vaincus, butin des jets
+---------------------------------------------------------------------------
+local DUNGEON = { hall = 16919, rfc = 2437, lordaeron = 16611, deadmines = 1581, wc = 718, sfk = 209, bfd = 719, excavation = 16732,
+  stockade = 717, dalaran = 16544, gnomeregan = 721, rfk = 491, drowned = 16550, rfd = 722, kroldok = 16842, uldaman = 1337, zf = 1176,
+  maraudon = 2100, alcaz = 16620, st = 1477, brd = 1584, blackmaw = 16554, scholo = 2057, shapers = 16667, barrow = 16871,
+  hyjal = 16597, onyxia = 2159 }
+local WING = { smgy = { 796, 1 }, smlib = { 796, 2 }, smarm = { 796, 3 }, smcath = { 796, 4 }, dme = { 2557, 1 }, dmw = { 2557, 2 },
+  dmn = { 2557, 3 }, lbrs = { 1583, 1 }, ubrs = { 1583, 2 }, stratlive = { 2017, 1 }, stratud = { 2017, 2 } }
+-- Stratholme en une seule course dans les anciennes versions : la partie où il y a eu le plus de boss
+local STRAT_UD = { ["magistrate barthilas"] = true, ["stonespine"] = true, ["baroness anastari"] = true, ["nerub'enkan"] = true,
+  ["maleki the pallid"] = true, ["ramstein the gorger"] = true, ["baron rivendare"] = true, ["black guard swordsmith"] = true }
+local function zidOf(key, kills)
+  if key == "strat" then
+    local ud, live = 0, 0
+    for name in pairs(kills or {}) do if STRAT_UD[tostring(name):lower()] then ud = ud + 1 else live = live + 1 end end
+    key = ud > live and "stratud" or "stratlive"
+  end
+  local w = WING[key]
+  if w then
+    local x = ns.INSTANCE_WINGS and ns.INSTANCE_WINGS[w[1]] and ns.INSTANCE_WINGS[w[1]][w[2]]
+    return x and x.zid or nil
+  end
+  return DUNGEON[key]
+end
+ns._OfaDungeon = function(key) return zidOf(key) end -- (tests)
+
+-- Boss d'une instance par nom (anglais des fichiers du jeu, français, ou appris en jeu) ; objet → boss qui le donne
+local bossByName, bossOfItem = {}, {}
+local function index(zid)
+  if bossByName[zid] then return end
+  local names, items = {}, {}
+  local z = ns.InstanceIndex and ns:InstanceIndex()[zid]
+  local npcs = {}
+  for npc, ids in pairs(z and z.bosses or {}) do
+    if npc ~= 0 then npcs[#npcs + 1] = npc; for _, i in ipairs(ids) do items[i] = npc end end
+  end
+  for parent, list in pairs(ns.INSTANCE_WINGS or {}) do
+    for _, w in ipairs(list) do if w.zid == zid then for _, npc in ipairs(w.npcs or {}) do npcs[#npcs + 1] = npc end end end
+  end
+  local learned = ns.db.npcNames or {}
+  for _, npc in ipairs(npcs) do
+    for _, nm in ipairs({ ns.ITEMS_NPC and ns.ITEMS_NPC[npc] or false, ns.ITEMS_NPC_FR and ns.ITEMS_NPC_FR[npc] or false, learned[npc] or false }) do
+      if str(nm) and not names[nm:lower()] then names[nm:lower()] = npc end
+    end
+  end
+  bossByName[zid], bossOfItem[zid] = names, items
+end
+local function notable(r)
+  local out, seen = {}, {}
+  local function add(id)
+    id = int(id)
+    local d = id and not seen[id] and ns.DBItem and ns.DBItem(id)
+    if d and (d.q or 0) >= 3 then seen[id] = true; out[#out + 1] = id end
+  end
+  for _, id in ipairs(tbl(r.loot) or {}) do add(id) end
+  for id in pairs(tbl(r.items) or {}) do add(id) end
+  table.sort(out)
+  while #out > 8 do table.remove(out) end
+  return #out > 0 and out or nil
+end
+local function runOf(r)
+  local kills = tbl(r.kills) or {}
+  local zid = type(r.key) == "string" and zidOf(r.key, kills)
+  local t0 = tonumber(r.t0)
+  if not (zid and t0) or (r.open and not r.t1) then return nil end -- (course encore en cours chez lui)
+  local s = tonumber(r.ts) or t0
+  local stop = tonumber(r.t1) or tonumber(r.last) or s
+  index(zid)
+  local out, nk = {}, 0
+  for name, secs in pairs(kills) do
+    nk = nk + 1
+    local npc = bossByName[zid][tostring(name):lower()]
+    if npc and tonumber(secs) then out[npc] = math.max(0, tonumber(secs)) end
+  end
+  local xp = tonumber(r.xp) or 0
+  if nk == 0 and xp == 0 then return nil end
+  local group = 1
+  if str(r.mates) then for _ in r.mates:gmatch("[^,]+") do group = group + 1 end end
+  local drops
+  for _, e in ipairs(tbl(r.rolls) or {}) do
+    local id = type(e) == "table" and int(e.id)
+    local npc = id and str(e.winner) and bossOfItem[zid][id]
+    if npc then
+      drops = drops or {}
+      drops[npc] = drops[npc] or {}
+      if #drops[npc] < 6 then table.insert(drops[npc], e.winner .. "|" .. id) end
+    end
+  end
+  local full = (r.done and r.t1) and true or false
+  return { zid = zid, at = t0, d = math.max(0, stop - s), full = full, boss = nk, xp = xp, gold = math.max(0, tonumber(r.gold) or 0),
+    deaths = math.max(0, int(r.deaths) or 0), kills = next(out) and out or nil, items = notable(r), group = math.max(group, 1), drops = drops }
+end
+local MAX_RUNS = 50
+local function importRuns()
+  local src = tbl(C().runs)
+  if not (src and #src > 0) then return end
+  local c = ns.ConfortChar()
+  c.runs, c.runBest = c.runs or {}, c.runBest or {}
+  local runs, add = c.runs, {}
+  for _, r in ipairs(src) do
+    local x = tbl(r) and runOf(r)
+    if x then
+      local twin = false -- (la même course déjà notée ici : FORGEVER tournait à côté)
+      for _, y in ipairs(runs) do if y.zid == x.zid and math.abs((y.at or 0) - x.at) < 300 then twin = true break end end
+      if not twin then add[#add + 1] = x end
+    end
+  end
+  table.sort(add, function(a, b) return a.at > b.at end)
+  local n = 0
+  for _, x in ipairs(add) do
+    if #runs >= MAX_RUNS then break end
+    runs[#runs + 1] = x
+    n = n + 1
+    -- Record : le plus court des deux (rien n'est perdu)
+    if x.full and x.d > 0 and (c.runBest[x.zid] == nil or x.d < c.runBest[x.zid]) then c.runBest[x.zid] = x.d end
+  end
+  table.sort(runs, function(a, b) return (a.at or 0) > (b.at or 0) end)
+  note(n, "course de donjon", "courses de donjon")
+end
+
+---------------------------------------------------------------------------
+-- Vols : maîtres de vol appris (par carte), durées de vol entre deux maîtres
+---------------------------------------------------------------------------
+local function importFlightsKnown()
+  local taxi = tbl(C().taxi)
+  local known = taxi and tbl(taxi.known)
+  local side = mySide()
+  if not (known and side and ns.LIEUX and ns.LIEUX.vols) then return end
+  -- OneForAll garde « carte:nom du maître de vol » ; FORGEVER, le numéro du maître. Sans le lien entre les deux, une
+  -- carte ne compte que si tous ses maîtres de vol (de ton camp) y sont appris.
+  local perMap = {}
+  for k, on in pairs(known) do
+    local map = on and int(tostring(k):match("^(%d+):"))
+    if map then perMap[map] = (perMap[map] or 0) + 1 end
+  end
+  local druid, byMap = myClass() == "DRUID", {}
+  for _, v in ipairs(ns.LIEUX.vols) do
+    if type(v) == "table" and tostring(v[5] or ""):find(side, 1, true) and (not v[9] or druid) then
+      byMap[v[2]] = byMap[v[2]] or {}
+      table.insert(byMap[v[2]], v[1])
+    end
+  end
+  local c = ns.ConfortChar()
+  if type(c.vols) ~= "table" then c.vols = { known = {}, seen = {} } end
+  c.vols.known = c.vols.known or {}
+  local n = 0
+  for map, count in pairs(perMap) do
+    local nodes = byMap[map]
+    if nodes and count >= #nodes then
+      for _, node in ipairs(nodes) do if not c.vols.known[node] then c.vols.known[node] = true; n = n + 1 end end
+    end
+  end
+  note(n, "maître de vol", "maîtres de vol")
+end
+local function importFlightTimes()
+  local src = tbl(A().flightTimes)
+  if not (src and ns.LIEUX and ns.LIEUX.vols) then return end
+  -- Maître de vol par le nom de sa ville (« Gadgetzan, Tanaris » → Gadgetzan), en français ou en anglais
+  local side, byCity = mySide(), {}
+  for _, v in ipairs(ns.LIEUX.vols) do
+    if type(v) == "table" and (not side or tostring(v[5] or ""):find(side, 1, true)) then
+      for _, nm in ipairs({ v[7], v[8] }) do
+        if str(nm) then
+          local k = ns.Fold(nm:match("^(.-),") or nm)
+          if byCity[k] and byCity[k] ~= v[1] then byCity[k] = false elseif byCity[k] == nil then byCity[k] = v[1] end
+        end
+      end
+    end
+  end
+  local function node(name) return byCity[ns.Fold(name:match("^(.-),") or name)] or nil end
+  local db = ns.db
+  if type(db.confortVols) ~= "table" then db.confortVols = { t = {} } end
+  if db.confortVols.v ~= 2 then db.confortVols.k, db.confortVols.v = 1, 2 end
+  db.confortVols.t = db.confortVols.t or {}
+  local t, n = db.confortVols.t, 0
+  for k, secs in pairs(src) do
+    local a, b = tostring(k):match("^(.-)>(.+)$")
+    local na, nb = a and node(a), b and node(b)
+    secs = tonumber(secs)
+    if na and nb and na ~= nb and secs and secs > 5 and t[na .. ">" .. nb] == nil then
+      t[na .. ">" .. nb] = math.floor(secs * 10 + 0.5) / 10
+      n = n + 1
+    end
+  end
+  note(n, "durée de vol", "durées de vol")
+end
+
+---------------------------------------------------------------------------
+-- Livres de bibliothèque marqués « rapportés », familiers du chasseur, quêtes enlevées de la préparation des donjons
+---------------------------------------------------------------------------
+local function importBooks()
+  local cdb, adb = C(), A()
+  local lists = { cdb.manualDone, cdb.confirmedDone }
+  if not (tbl(cdb.manualDone) or tbl(cdb.confirmedDone)) then lists = { adb.manualDone, adb.confirmedDone } end -- (anciennes versions)
+  local questOf = {}
+  for _, b in ipairs(ns.LIEUX and ns.LIEUX.livres or {}) do if type(b) == "table" and b[2] then questOf[b[2]] = b[1] end end
+  local c = ns.ConfortChar()
+  c.booksMarked = c.booksMarked or {}
+  local n = 0
+  for _, l in ipairs(lists) do
+    for item, on in pairs(tbl(l) or {}) do
+      local q = on and questOf[int(item) or 0]
+      if q and not c.booksMarked[q] then c.booksMarked[q] = true; n = n + 1 end
+    end
+  end
+  note(n, "livre rapporté", "livres rapportés")
+end
+
+local PET_FAMILIES = { Bat = true, Bear = true, ["Bird of Prey"] = true, Boar = true, ["Carrion Bird"] = true, Cat = true, ["Core Hound"] = true,
+  Crab = true, Crocolisk = true, Fox = true, Gorilla = true, Hyena = true, Raptor = true, Scorpid = true, Spider = true, Tallstrider = true,
+  Turtle = true, ["Wind Serpent"] = true, Wolf = true }
+local function importPets()
+  local cdb, c = C(), ns.ConfortChar()
+  local abil, n = tbl(cdb.petAbilities), 0
+  if abil then
+    c.petLearned = c.petLearned or {}
+    for _, d in ipairs(ns.PET_TEACH or {}) do
+      local ranks = type(d) == "table" and tbl(abil[d[1]])
+      if ranks then
+        local spells = {}
+        for id in tostring(d[4] or ""):gmatch("%d+") do spells[#spells + 1] = tonumber(id) end
+        for rank, on in pairs(ranks) do
+          local id = on and spells[int(rank) or 0]
+          if id and not c.petLearned[id] then c.petLearned[id] = true; n = n + 1 end
+        end
+      end
+    end
+  end
+  note(n, "technique de familier", "techniques de familier")
+  local m = 0
+  for _, p in ipairs(tbl(cdb.stablePets) or {}) do
+    local fam = type(p) == "table" and str(p.family)
+    if fam and PET_FAMILIES[fam] then
+      c.petFamilies = c.petFamilies or {}
+      if c.petFamilies[fam] == nil then c.petFamilies[fam] = str(p.name) or fam; m = m + 1 end
+    end
+  end
+  note(m, "familier de l'écurie", "familiers de l'écurie")
+end
+local function importPetIgnore()
+  local src = tbl(A().petAlertIgnore)
+  if not (src and ns.PetAlertIgnored) then return end
+  ns.PetAlertIgnored("Cower") -- (crée la liste de départ de FORGEVER)
+  local n = 0
+  for k, on in pairs(src) do
+    if str(k) and on and not ns.db.petAlertIgnore[k] then ns.db.petAlertIgnore[k] = true; n = n + 1 end
+  end
+  noteIf(n > 0, "tes techniques sans alerte")
+end
+
+local function importPrepHide()
+  local src = tbl(C().questPrepSkip)
+  if not src then return end
+  ns.db.prepHide = ns.db.prepHide or {}
+  ns.db.prepHide[ns.charKey] = ns.db.prepHide[ns.charKey] or {}
+  local hide, n = ns.db.prepHide[ns.charKey], 0
+  for _, l in pairs(src) do
+    for q, on in pairs(tbl(l) or {}) do
+      q = int(q)
+      if q and on and not hide[q] then hide[q] = true; n = n + 1 end
+    end
+  end
+  note(n, "quête enlevée", "quêtes enlevées")
+end
+
+---------------------------------------------------------------------------
+-- Réaux de Terremine : boss qui en donnent, prix chez Pix, ce que ce personnage a reçu aujourd'hui
+---------------------------------------------------------------------------
+local function realsStore()
+  ns.db.reals = ns.db.reals or {}
+  local s = ns.db.reals
+  s.gives, s.none, s.costs, s.days = s.gives or {}, s.none or {}, s.costs or {}, s.days or {}
+  return s
+end
+local function importRealsAccount()
+  local src = tbl(A().reals)
+  if not src then return end
+  local s, n = realsStore(), 0
+  for npc, v in pairs(tbl(src.bosses) or {}) do
+    npc, v = int(npc), tonumber(v)
+    if npc and v then
+      if v > 0 and s.gives[npc] == nil then s.gives[npc], s.none[npc] = v, nil; n = n + 1
+      elseif v == 0 and s.gives[npc] == nil and s.none[npc] == nil then s.none[npc] = 1; n = n + 1 end
+    end
+  end
+  for id, v in pairs(tbl(src.costs) or {}) do
+    id, v = int(id), tonumber(v)
+    if id and v and v > 0 and s.costs[id] == nil then s.costs[id] = v; n = n + 1 end
+  end
+  noteIf(n > 0, "tes Réaux")
+end
+local function importRealsDay()
+  local src = tbl(C().reals)
+  local reset = src and tonumber(src.reset)
+  local t = ns.ServerNow and ns.ServerNow() or now()
+  if not (reset and reset > t and tbl(src.got)) then return end -- (journée finie : rien à garder)
+  local s = realsStore()
+  local d = s.days[ns.charKey]
+  if not d or t >= (d.reset or 0) then d = { reset = reset, got = {} }; s.days[ns.charKey] = d end
+  d.got = d.got or {}
+  local n = 0
+  for npc, v in pairs(src.got) do
+    npc, v = int(npc), tonumber(v)
+    if npc and v and d.got[npc] == nil then d.got[npc] = v; n = n + 1 end
+  end
+  noteIf(n > 0, "tes Réaux du jour")
+end
+
+---------------------------------------------------------------------------
+-- Métiers : prix des marchands, recettes favorites, liste de courses
+---------------------------------------------------------------------------
+local function importVendorPrices()
+  local src = tbl(A().merchantPrices)
+  if not src then return end
+  ns.db.syncVendor = ns.db.syncVendor or {}
+  local n = 0
+  for id, p in pairs(src) do
+    id, p = int(id), int(p)
+    if id and p and p > 0 and ns.db.syncVendor[id] == nil then ns.db.syncVendor[id] = p .. "~~"; n = n + 1 end
+  end
+  noteIf(n > 0, "tes prix des marchands")
+end
+local function importFavorites()
+  local src = tbl(A().recipeFavorites)
+  if not src then return end
+  ns.db.favRecipes = ns.db.favRecipes or {}
+  local n = 0
+  for _, l in pairs(src) do
+    for spell, on in pairs(tbl(l) or {}) do
+      spell = int(spell)
+      if spell and on and not ns.db.favRecipes[spell] then ns.db.favRecipes[spell] = true; n = n + 1 end
+    end
+  end
+  note(n, "recette favorite", "recettes favorites")
+end
+local function importCraftList()
+  local src = tbl(A().craftList)
+  if not (src and ns.CraftListSet and ns.CraftListGet) then return end
+  local n = 0
+  for _, x in ipairs(src) do
+    local spell, items = type(x) == "table" and int(x.s), type(x) == "table" and tonumber(x.n)
+    -- (là-bas un nombre d'objets, ici un nombre de fabrications)
+    if spell and items and items > 0 and ns:CraftListGet(spell) == 0 then
+      local e = ns.RecipeBySpell and ns:RecipeBySpell(spell)
+      ns:CraftListSet(spell, math.ceil(items / math.max(1, e and e.made or 1)))
+      if ns:CraftListGet(spell) > 0 then n = n + 1 end
+    end
+  end
+  note(n, "fabrication de ta liste de courses", "fabrications de ta liste de courses")
+end
+
+---------------------------------------------------------------------------
+-- Ton budget de l'hôtel des ventes (bonnes affaires), ta banque si FORGEVER ne l'a pas encore vue
+---------------------------------------------------------------------------
+local BUDGETS = { 10, 25, 50, 100, 250, 500, 1000 }
+local function importBudget()
+  local cdb = C()
+  local max = tonumber(cdb.cheapMax)
+  if ns.db.ahBudget ~= nil or not max or max <= 0 then return end
+  local gold = cdb.cheapGold and max or max / 100
+  if gold < 5 then return end -- (quelques pièces d'argent : FORGEVER n'a pas de si petit budget)
+  local best
+  for _, v in ipairs(BUDGETS) do if not best or math.abs(v - gold) < math.abs(best - gold) then best = v end end
+  ns.db.ahBudget = best
+  noteIf(true, "ton budget à l'hôtel des ventes")
+end
+local function copyCounts(t)
+  local out, n = {}, 0
+  for id, k in pairs(tbl(t) or {}) do
+    id, k = int(id), int(k)
+    if id and k and k > 0 then out[id] = k; n = n + 1 end
+  end
+  return out, n
+end
+local function importBank()
+  local guid = myGUID()
+  local me = guid and tbl(tbl(A().chars) and A().chars[guid])
+  if not (me and tbl(me.bank) and ns.MyInventory) then return end
+  local r = ns:MyInventory()
+  if next(r.bank or {}) or r.bankT then return end -- (FORGEVER a déjà vu ta banque)
+  local items, n = copyCounts(me.bank)
+  if n == 0 then return end
+  r.bank, r.bankT = items, tonumber(me.bankAt) or nil
+  noteIf(true, "le contenu de ta banque")
+end
+
+---------------------------------------------------------------------------
+-- Tes autres personnages : fiche (classe, niveau, lieu, or, sacs, banque, équipement, réputations), souhaits,
+-- personnages cachés, recharges de métier, recettes connues
+---------------------------------------------------------------------------
+-- Clé FORGEVER d'un personnage du compte : son nom complet s'il est connu, sinon son prénom (Core.lua déplace les
+-- données vers le nom complet à sa prochaine connexion). Une clé déjà utilisée ici est reprise telle quelle.
+local PER_CHAR = { "chars", "inv", "charMore", "cds", "gearSets", "wish", "history" }
+local function knownKey(k)
+  for _, t in ipairs(PER_CHAR) do if type(ns.db[t]) == "table" and ns.db[t][k] ~= nil then return true end end
+  return false
+end
+local function keyOf(d)
+  local name = d and str(d.name)
+  if not name then return nil end
+  local r = type(d.realm) == "string" and d.realm or realm()
+  local full = str(d.full)
+  if full and ns.FirstName(full) ~= name then full = nil end
+  local kFull, kFirst = full and (full .. "-" .. r) or nil, name .. "-" .. r
+  if kFull and knownKey(kFull) then return kFull, true end
+  if knownKey(kFirst) then return kFirst, true end
+  return kFull or kFirst, false
+end
+ns._OfaKeyOf = keyOf -- (tests)
+
+local function altRecord(guid, d, key)
+  local db = ns.db
+  local money = tbl(tbl(A().infoGold) and A().infoGold[guid])
+  db.chars = db.chars or {}
+  db.chars[key] = { class = str(d.class), level = int(d.lv), t = int(d.seen) }
+  db.inv = db.inv or {}
+  local bags = copyCounts(d.bags)
+  local bank, nb = copyCounts(d.bank)
+  db.inv[key] = { bags = bags, bank = bank, bankT = nb > 0 and int(d.bankAt) or nil, class = str(d.class), level = int(d.lv),
+    faction = str(d.faction), money = money and int(money[1]) or nil, t = int(d.seen) }
+  local gear, reps = {}, {}
+  for slot, it in pairs(tbl(d.gear) or {}) do
+    slot = int(slot)
+    if slot and type(it) == "string" and it:find("item:%d+") then gear[slot] = it end
+  end
+  for _, f in ipairs(tbl(d.rep) or {}) do
+    local id, st = type(f) == "table" and int(f.id), type(f) == "table" and int(f.st)
+    if id and st and st ~= 4 then reps[id] = st end
+  end
+  db.charMore = db.charMore or {}
+  db.charMore[key] = { level = int(d.lv), xp = tonumber(d.xp), xpMax = tonumber(d.xpMax), rested = tonumber(d.rested),
+    resting = d.resting and true or false, zone = str(d.zone), gear = gear, reps = reps, t = int(d.seen) }
+end
+
+-- Recharges : arcanite seulement pour qui la connaît, étoffe lunaire, tamis à sel ; les autres recettes d'alchimie
+-- partagent le temps des transmutations (Cooldowns.lua) et ne sont pas reprises
+local alchemy
+local function isAlchemy(spell)
+  if not alchemy then
+    alchemy = {}
+    for _, row in ipairs(ns.RECIPES and ns.RECIPES[171] or {}) do
+      local id = type(row) == "string" and tonumber(row:match("^(%d+)"))
+      if id then alchemy[id] = true end
+    end
+    for _, x in ipairs(ns.CD_SPELLS or {}) do if x.key == "tr" then for _, id in ipairs(x.spells) do alchemy[id] = true end end end
+  end
+  return alchemy[spell]
+end
+local function importCooldowns(guid, e, key, knowsArcanite)
+  local cds = tbl(e.cds)
+  if not cds then return 0 end
+  local t = tbl(ns.db.cds) and tbl(ns.db.cds[key]) or {}
+  local n, at = 0, now()
+  local names = tbl(e.names) or {}
+  for g, ready in pairs(cds) do
+    ready = tonumber(ready)
+    local k, rec
+    if g == "transmute" then
+      if int(names.transmute) == 17187 or knowsArcanite then k, rec = "tr", { id = 17187 } end
+    elseif int(g) == 18560 then k, rec = "moon", { id = 18560 }
+    elseif int(g) == 19566 then k, rec = "salt", { item = 15846 }
+    elseif int(g) and not isAlchemy(int(g)) then k, rec = "s" .. int(g), { id = int(g) }
+    end
+    if k and ready and t[k] == nil then
+      rec.e = ready > at and ready or 0
+      t[k] = rec
+      n = n + 1
+    end
+  end
+  if n > 0 then ns.db.cds = ns.db.cds or {}; ns.db.cds[key] = t end
+  return n
+end
+
+-- Recettes connues d'un autre personnage : son nom sur la recette (« qui sait la faire »)
+local LINE_OF = { Alchemy = 171, Blacksmithing = 164, Enchanting = 333, Engineering = 202, Leatherworking = 165, Tailoring = 197,
+  Cooking = 185, ["First Aid"] = 129, Mining = 186, Herbalism = 182, Skinning = 393, Fishing = 356 }
+local function importRecipes(list, key)
+  ns.db.crafts = ns.db.crafts or {}
+  local crafts, n = ns.db.crafts, 0
+  for prof, spells in pairs(list) do
+    local line = type(prof) == "string" and LINE_OF[prof]
+    for spell, on in pairs(line and tbl(spells) or {}) do
+      local e = on and int(spell) and ns.RecipeBySpell and ns:RecipeBySpell(int(spell))
+      if e then
+        local k = e.item or ("s" .. e.spell)
+        local r = crafts[k]
+        if type(r) ~= "table" then
+          local reag = {}
+          for i = 1, #(e.reag or {}), 2 do reag[e.reag[i]] = e.reag[i + 1] end
+          r = { p = ns.RecipeLineName and ns.RecipeLineName(line) or nil, m = e.made or 1, r = reag, t = now(), by = {} }
+          crafts[k] = r
+        end
+        r.by = r.by or {}
+        if not r.by[key] then r.by[key] = true; n = n + 1 end
+      end
+    end
+  end
+  return n
+end
+
+local function importAlts()
+  local adb, me = A(), myGUID()
+  local chars, cdInfo, recipes = tbl(adb.chars) or {}, tbl(adb.profCD) or {}, tbl(adb.altRecipes) or {}
+  local nAlts, nCd, nRec, nWish = 0, 0, 0, 0
+  local keyOfGuid = {} -- [GUID] = { clé, déjà connu ici }
+  local function resolve(guid, d)
+    local x = keyOfGuid[guid]
+    if not x then
+      local info = tbl(chars[guid]) or {}
+      local base = { name = str(info.name) or (d and str(d.name)), realm = info.realm or (d and d.realm), full = info.full or (d and d.full) }
+      local key, known = keyOf(base)
+      if key == ns.charKey then key = nil end
+      x = { key or false, known }
+      keyOfGuid[guid] = x
+    end
+    return x[1] or nil, x[2]
+  end
+  for guid, d in pairs(chars) do
+    d = tbl(d)
+    if d and guid ~= me then
+      local key, known = resolve(guid, d)
+      if key then
+        if not known then altRecord(guid, d, key); nAlts = nAlts + 1 end
+        -- Nom de famille (Forever) : retrouvé même quand le jeu ne le donne pas tout de suite
+        local last = str(d.full) and d.full:match("^%S+%s+(.+)$")
+        if last and ns.FirstName(d.full) == d.name then
+          ns.db.surnames = ns.db.surnames or {}
+          if ns.db.surnames[guid] == nil then ns.db.surnames[guid] = last end
+        end
+        if tbl(d.wish) then
+          ns.db.wish = ns.db.wish or {}
+          ns.db.wish[key] = ns.db.wish[key] or {}
+          for id, on in pairs(d.wish) do
+            id = int(id)
+            if id and on and not ns.db.wish[key][id] then ns.db.wish[key][id] = true; nWish = nWish + 1 end
+          end
+        end
+      end
+    end
+  end
+  for guid, mode in pairs(tbl(adb.whoHidden) or {}) do
+    local key = guid ~= me and tbl(chars[guid]) and resolve(guid)
+    if key and (mode == "login" or mode == "perm") then
+      ns.db.charsHidden = ns.db.charsHidden or {}
+      if ns.db.charsHidden[key] == nil then ns.db.charsHidden[key] = mode end
+    end
+  end
+  for guid, e in pairs(cdInfo) do
+    e = tbl(e)
+    local key = e and guid ~= me and resolve(guid, e)
+    if key then
+      local alch = tbl(recipes[guid]) and tbl(recipes[guid].Alchemy)
+      nCd = nCd + importCooldowns(guid, e, key, alch and alch[17187] and true or false)
+    end
+  end
+  for guid, list in pairs(recipes) do
+    list = tbl(list)
+    local key = list and guid ~= me and resolve(guid, list)
+    if key then nRec = nRec + importRecipes(list, key) end
+  end
+  note(nAlts, "autre personnage", "autres personnages")
+  note(nWish, "souhait de tes autres personnages", "souhaits de tes autres personnages")
+  note(nCd, "recharge de métier", "recharges de métier")
+  note(nRec, "recette de tes autres personnages", "recettes de tes autres personnages")
+end
+
+---------------------------------------------------------------------------
+-- Boutons de la minicarte : ceux laissés sur la minicarte, leur ordre dans la barre
+---------------------------------------------------------------------------
+local function importMinimap()
+  local q, done = qol(), false
+  if tbl(q.mmKeep) then
+    ns.db.confortBar = ns.db.confortBar or {}
+    ns.db.confortBar.keep = ns.db.confortBar.keep or {}
+    for name, on in pairs(q.mmKeep) do
+      if str(name) and on and not ns.db.confortBar.keep[name] then ns.db.confortBar.keep[name] = true; done = true end
+    end
+  end
+  if tbl(q.mmOrder) and ns.db.mmOrder == nil then
+    local order = {}
+    for _, name in ipairs(q.mmOrder) do if str(name) then order[#order + 1] = name end end
+    if #order > 0 then ns.db.mmOrder = order; done = true end
+  end
+  noteIf(done, "tes boutons de la minicarte")
+end
+
+---------------------------------------------------------------------------
+-- Plans de talents : ses deux plans par classe (et le plan en cours) dans les deux plans de FORGEVER qui sont vides.
+-- OneForAll les garde par nœud de l'arbre du jeu : le jeu dit quel sort est derrière chaque nœud, et FORGEVER
+-- retrouve son talent par ce sort. Un point refusé par les règles (rangée, prérequis) est laissé de côté.
+---------------------------------------------------------------------------
+local function call(fn, ...)
+  if not fn then return nil end
+  local ok, a = pcall(fn, ...)
+  if ok then return a end
+end
+local function traitConfig()
+  local S = C_SpecializationInfo
+  if S and S.GetActiveSpecGroup and S.GetCombatConfigIDForSpecGroup then
+    local g = call(S.GetActiveSpecGroup)
+    local c = type(g) == "number" and call(S.GetCombatConfigIDForSpecGroup, g)
+    if type(c) == "number" then return c end
+  end
+  local c = C_ClassTalents and call(C_ClassTalents.GetActiveConfigID)
+  if type(c) == "number" then return c end
+end
+local function spellOfNode(config, node, entry)
+  local T = C_Traits
+  if not (T and config) then return nil end
+  if not int(entry) then
+    local ni = call(T.GetNodeInfo, config, node)
+    if type(ni) == "table" then entry = (type(ni.activeEntry) == "table" and ni.activeEntry.entryID) or (type(ni.entryIDs) == "table" and ni.entryIDs[1]) end
+  end
+  local e = int(entry) and call(T.GetEntryInfo, config, int(entry))
+  local d = type(e) == "table" and e.definitionID and call(T.GetDefinitionInfo, e.definitionID)
+  return type(d) == "table" and int(d.spellID or d.overriddenSpellID) or nil
+end
+local function codesOf(token, st, config, trees)
+  local bySpell, byName = {}, {}
+  for _, e in ipairs(trees.all) do
+    if e.spell then bySpell[e.spell] = e.code; local nm = spellName(e.spell); if nm then byName[nm] = byName[nm] or e.code end end
+  end
+  local ranks, entries, memo = tbl(st.ranks) or {}, tbl(st.entries) or {}, {}
+  local function code(node)
+    if memo[node] == nil then
+      local sp = spellOfNode(config, node, entries[node])
+      memo[node] = sp and (bySpell[sp] or byName[spellName(sp) or ""]) or false
+    end
+    return memo[node] or nil
+  end
+  local seq, used = {}, {}
+  for _, node in ipairs(tbl(st.order) or {}) do
+    local c, k = code(node), (used[node] or 0) + 1
+    if c and k <= (int(ranks[node]) or 0) then used[node] = k; seq[#seq + 1] = c end
+  end
+  -- Points sans ordre (anciennes versions) : rangée par rangée
+  local rest = {}
+  for node, r in pairs(ranks) do
+    local c, left = code(node), (int(r) or 0) - (used[node] or 0)
+    if c and left > 0 then rest[#rest + 1] = { e = trees.all[c], n = left } end
+  end
+  table.sort(rest, function(a, b)
+    if a.e.tier ~= b.e.tier then return a.e.tier < b.e.tier end
+    if a.e.tab ~= b.e.tab then return a.e.tab < b.e.tab end
+    return a.e.column < b.e.column
+  end)
+  for _, x in ipairs(rest) do for _ = 1, x.n do seq[#seq + 1] = x.e.code end end
+  return seq
+end
+local function importTalents()
+  local plans, presets = tbl(A().talentPlans) or {}, tbl(A().talentPresets) or {}
+  if not (next(plans) or next(presets)) or not (ns.TALENT_CLASSES and ns.TalentPlanOf and ns.TalentPlanAdd) then return end
+  local config, n = traitConfig(), 0
+  for token, d in pairs(ns.TALENT_CLASSES) do
+    local id = d.id
+    local cands = {}
+    for _, p in ipairs(tbl(presets[id]) or {}) do cands[#cands + 1] = p end
+    cands[#cands + 1] = plans[id]
+    local trees = (#cands > 0) and ns.TalentClassTrees(token)
+    if trees and config then
+      local seen = {}
+      for slot = 1, 2 do
+        local s = ns.db.talentPlanner and ns.db.talentPlanner[token]
+        if not (s and s[slot] and #(s[slot].order or {}) > 0) then
+          -- Premier plan de là-bas pas encore repris, qui donne au moins un point
+          local seq
+          while #cands > 0 and not seq do
+            local st = tbl(table.remove(cands, 1))
+            local x = st and codesOf(token, st, config, trees)
+            local sig = x and table.concat(x, ",")
+            if x and #x > 0 and not seen[sig] then seen[sig] = true; seq = x end
+          end
+          if not seq then break end
+          local was = ns.TalentPlanSlot(token)
+          ns.TalentPlanSlot(token, slot)
+          local added = 0
+          for _, c in ipairs(seq) do if ns.TalentPlanAdd(token, c) then added = added + 1 end end
+          ns.TalentPlanSlot(token, was)
+          if added > 0 then n = n + 1 end
+        end
+      end
+    end
+  end
+  note(n, "plan de talents", "plans de talents")
+end
+
+---------------------------------------------------------------------------
+-- Démarrage : au lancement des aides (ConfortStart), une fois les réglages et les listes de Confort.lua repris
+---------------------------------------------------------------------------
+local ACCOUNT = {
+  { "opts", importOpts }, { "petIgnore", importPetIgnore }, { "minimap", importMinimap }, { "talents", importTalents },
+  { "alts", importAlts }, { "flightTimes", importFlightTimes }, { "vendor", importVendorPrices }, { "reals", importRealsAccount },
+  { "favorites", importFavorites }, { "craftList", importCraftList },
+}
+local CHARACTER = {
+  { "lists", importItemLists }, { "wish", importOldWishlist }, { "buffs", importBuffs }, { "gearSets", importGearSets },
+  { "weights", importWeights }, { "runs", importRuns }, { "flights", importFlightsKnown }, { "books", importBooks },
+  { "pets", importPets }, { "realsDay", importRealsDay }, { "prep", importPrepHide }, { "budget", importBudget }, { "bank", importBank },
+}
+local function run(flags, parts)
+  for _, p in ipairs(parts) do
+    if not flags[p[1]] then
+      flags[p[1]] = true
+      local ok, err = pcall(p[2])
+      if not ok then report(err) end
+    end
+  end
+end
+function ns.ImportOneForAll()
+  if not (ns.db and ns.charKey and ofaLoaded()) then return end
+  -- (ce que Confort.lua vient de reprendre : dit dans le même message)
+  got = ns._ofaGot or {}
+  ns._ofaGot = nil
+  ns.db.ofaImport = tbl(ns.db.ofaImport) or {}
+  local c = ns.ConfortChar()
+  c.ofaImport = tbl(c.ofaImport) or {}
+  run(ns.db.ofaImport, ACCOUNT)
+  run(c.ofaImport, CHARACTER)
+  if #got > 0 and ns.Notice then ns.Notice(ns.Tr("Repris de ton ancien addon : ") .. table.concat(got, ", ")) end
+  got = nil
+end
+if ns.ConfortAtStart then ns.ConfortAtStart(function() ns.ImportOneForAll() end) end
