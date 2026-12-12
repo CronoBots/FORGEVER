@@ -434,6 +434,7 @@ local HELP = {
   "|cffffd100/wfo livres|r : les livres de bibliothèque à trouver, et les récompenses",
   "|cffffd100/wfo jeux|r : jouer avec un membre de la guilde (à activer dans Réglages)",
   "|cffffd100/wfo où|r : ta zone et tes coordonnées · |cffffd100/rl|r : recharger l'interface",
+  "|cffffd100/wfo rangs|r : les sorts de tes barres à un rang dépassé, et où ils sont",
   "|cffffd100/wfo merci|r : les derniers buffs reçus d'autres joueurs",
   "Touches : Options du jeu › Raccourcis › FORGEVER (ouvrir la fenêtre, une page, cacher la discussion)",
   "|cffffd100/wfo analyse|r : lister les améliorations dans tes sacs",
@@ -700,6 +701,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowGuildGames()
   elseif cmd == "ou" or cmd == "où" then -- (ConfortRaccourcis.lua)
     ns.Print(ns:WhereText())
+  elseif cmd == "rangs" or cmd == "ranks" then -- (ConfortBuffs.lua) : sorts de rang dépassé dans tes barres, et où
+    for _, l in ipairs(ns:LowRankLines()) do ns.Print(l) end
   elseif cmd == "merci" then -- (ConfortBase.lua)
     for _, l in ipairs(ns:ThanksLines()) do ns.Print(l) end
   elseif cmd == "donjons" or cmd == "raids" or cmd == "instances" then

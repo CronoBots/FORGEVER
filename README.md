@@ -122,6 +122,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 | `/wfo hv` | Page de l'hôtel des ventes |
 | `/wfo verif` | Vérifier que le jeu fournit toutes les fonctions utilisées par l'addon (fait aussi tout seul à chaque connexion) |
 | `/wfo où` | Ta zone et tes coordonnées |
+| `/wfo rangs` | Les sorts de tes barres à un rang dépassé, et où ils sont |
 | `/wfo merci` | Les derniers buffs reçus d'autres joueurs |
 | `/rl` | Recharger l'interface |
 | `/wfo notes` | Les nouveautés de cette version (la fenêtre s'ouvre seule à la première connexion après une mise à jour, dans la langue de l'interface) |
@@ -237,7 +238,7 @@ La roue à droite du menu (ou `/wfo confort`) ouvre les réglages : un sujet à 
 - **Cadres et infobulles :** flèches sur les améliorations, bonus courts, désenchantement, recettes, infobulle à la souris, couleurs de classe, fenêtres du jeu à déplacer et à agrandir.
 - **Discussion et groupe :** invitations par mot-clé, duels refusés, copier la discussion, remercier ceux qui te renforcent.
 - **Minicarte :** boutons des autres addons rangés dans une barre, minicarte carrée.
-- **Outils :** barre d'infos, rappel de buffs, rangs de sorts dépassés, jeux entre membres de la guilde (`/wfo jeux`).
+- **Outils :** barre d'infos, rappel de buffs, rangs de sorts dépassés (à la connexion, au niveau gagné et chez le maître ; barres, manette et clics sur les cadres), jeux entre membres de la guilde (`/wfo jeux`).
 - **Alertes et suivis :** techniques de familier, temps de recharge de tous tes personnages, temps et gains de chaque donjon avec historique.
 
 FORGEVER fait tout lui-même et ne s'efface devant aucun autre addon d'aide : tu peux n'en garder qu'un. Tes réglages de OneForAll sont repris une fois. Aucune aide n'agit sur une fonction protégée du jeu ni pendant un combat à ta place.
