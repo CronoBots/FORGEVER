@@ -214,7 +214,9 @@ local function importGearSets()
         local link = type(it) == "string" and it:match("item:%d+[%-%d:]*") and it or nil
         if slot and SET_SLOTS[slot] and link then s[slot] = link; count = count + 1 end
       end
-      if count > 0 then mine["n:" .. name] = { s = s, t = now() }; n = n + 1 end
+      -- (son icône choisie là-bas : une texture ou un numéro de fichier, comme « Nom et icône » ici)
+      local icon = str(set.icon) or int(set.icon)
+      if count > 0 then mine["n:" .. name] = { s = s, t = now(), icon = icon }; n = n + 1 end
     end
   end
   if n > 0 and ns._SetsTouched then pcall(ns._SetsTouched, ns) end

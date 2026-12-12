@@ -100,7 +100,7 @@ OneForAllCharDB = {
   buffWhere = { ["Aura de précision"] = 6, ["Aspect du faucon"] = 15, ["Huile de sorcier@mh"] = 4 },
   buffSpecs = { ["Aura de précision"] = 1, ["Aspect du faucon"] = 7 },
   buffIDs = { ["Aura de précision"] = 19506, ["Aspect du faucon"] = 13165, ["Sort maison"] = 99999, ["Huile de sorcier@mh"] = "i3829", ["Élixir de force"] = "i2454" },
-  gearSets = { { name = "Résistance feu", items = { [1] = "item:1234:0:0", [5] = "item:5678", [4] = "item:99", [6] = false } },
+  gearSets = { { name = "Résistance feu", icon = "Interface\\Icons\\Spell_Fire_Fire", items = { [1] = "item:1234:0:0", [5] = "item:5678", [4] = "item:99", [6] = false } },
     { name = "Pêche", items = { [16] = "item:7777" } }, { name = "Vide", items = {} }, "bizarre" },
   gearProfiles = { { name = "Esquive", w = { dodge = 24, sta = 1.5, sp = 0.5, shit = 3, hit = 5, dpsmelee = 3, speed = 9 } }, { name = "Actif" }, { name = "Tank", w = { sta = 1 } } },
   gearProfile = 2, gearCustom = { agi = 2, crit = 20 },
@@ -193,6 +193,7 @@ check("recharges tues reprises", ns.db.cdOff and ns.db.cdOff.tr and ns.db.cdOff.
 local sets = {}
 for _, x in ipairs(ns:GearSets()) do sets[x.name] = x end
 local fire = sets["Résistance feu"]
+check("ensemble : son icône reprise", ns:GearSetIcon(fire.key) == "Interface\\Icons\\Spell_Fire_Fire", ns:GearSetIcon(fire.key))
 check("ensemble à ton nom repris", fire and fire.free and fire.set.s[1] == "item:1234:0:0" and fire.set.s[5] == "item:5678")
 check("chemise et case vide laissées", fire and fire.set.s[4] == nil and fire.set.s[6] == nil)
 check("ensemble du même nom déjà ici : gardé", sets["Pêche"] and sets["Pêche"].set.s[16] == "item:6256")
