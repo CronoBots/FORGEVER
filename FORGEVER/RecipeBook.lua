@@ -933,8 +933,46 @@ function ns:OwnedEverywhere(id)
   return mine, others
 end
 
--- Total : { mats = { { id, need, have, others, miss, unit, src } }, cost (ce qu'il reste à acheter), unknown, missing }
--- Les composants qui manquent d'abord, puis par nombre
+-- Composants que tu fabriques toi-même (case « fabriquer moi-même » de la liste de courses) : leurs matières prennent leur
+-- place, en arbre. Pour le compte : { [objet] = true }
+function ns:CraftListMakeSet()
+  if not self.db then return {} end
+  self.db.craftListMake = type(self.db.craftListMake) == "table" and self.db.craftListMake or {}
+  return self.db.craftListMake
+end
+function ns:CraftListSetMake(id, on)
+  self:CraftListMakeSet()[id] = on and true or nil
+  touched()
+end
+-- La recette qui fabrique cet objet ; nil : aucune
+function ns:CraftListMaker(id)
+  local spell = ns.RecipeSpellOfItem(id)
+  local e = spell and self:RecipeBySpell(spell)
+  return e and #e.reag > 0 and e or nil
+end
+-- Qui peut le fabriquer : toi, tes autres personnages, puis ta guilde (noms courts)
+function ns:CraftListMakers(e)
+  local out = {}
+  if self:RecipeKnown(e) then out[1] = ns.Tr("toi") end
+  for _, n in ipairs(self:RecipeAlts(e)) do out[#out + 1] = n end
+  local me = ns.GuildMe and ns.GuildMe()
+  for _, n in ipairs(self:RecipeKnowers(e)) do
+    local mine = n == me or (self.IsMyCharName and self:IsMyCharName(n))
+    if not mine then out[#out + 1] = ns.ShortName and ns.ShortName(n) or n end
+  end
+  return out
+end
+-- Ce que tu as dans tes sacs seulement (le reste de « have » est dans ta banque)
+local function inBags(id)
+  local GetCount = (C_Item and C_Item.GetItemCount) or GetItemCount
+  local ok, n = pcall(GetCount or function() end, id, false)
+  return ok and ns.isNum(n) and n or 0
+end
+
+-- Total : { mats = { { id, need, have, bank, others, miss, unit, src, depth, maker, make, craft } }, cost (ce qu'il reste à
+-- acheter), unknown, missing, by = { [objet] = total }, flat = { les mêmes totaux, un par objet } }. Les composants qui manquent d'abord, puis par nombre ; sous un
+-- composant que tu fabriques toi-même, ses matières (arbre, cinq étages au plus, jamais un objet dans sa propre branche).
+-- Ce que tu as déjà sert une fois : un objet présent à deux endroits de l'arbre n'est pas compté deux fois.
 function ns:CraftListTotals(list)
   local need, order = {}, {}
   for _, x in ipairs(list or self:CraftList()) do
@@ -945,26 +983,48 @@ function ns:CraftListTotals(list)
       need[id] = need[id] + e.reag[i + 1] * x.n
     end
   end
-  local out = { mats = {}, cost = 0, unknown = 0, missing = 0 }
-  for _, id in ipairs(order) do
-    local mine, others = self:OwnedEverywhere(id)
-    local m = { id = id, need = need[id], have = mine, others = others, miss = math.max(0, need[id] - mine - others) }
+  local out = { mats = {}, cost = 0, unknown = 0, missing = 0, by = {}, flat = {} }
+  local makeSet, pool, path = self:CraftListMakeSet(), {}, {}
+  local function node(id, n, depth)
+    local p = pool[id]
+    if not p then local mine, others = self:OwnedEverywhere(id); p = { mine, others, mine - math.min(mine, inBags(id)) }; pool[id] = p end
+    local have = math.min(p[1], n); p[1] = p[1] - have
+    local others = math.min(p[2], n - have); p[2] = p[2] - others
+    local bank = math.min(p[3], have); p[3] = p[3] - bank
+    local m = { id = id, need = n, have = have, bank = bank, others = others, miss = n - have - others, depth = depth, kids = {} }
+    local e = self:CraftListMaker(id)
+    if e then m.maker, m.make = e, makeSet[id] and true or false end
+    if m.miss > 0 and m.make and depth < 5 and not path[id] then
+      m.craft = m.miss
+      path[id] = true
+      local times = math.ceil(m.miss / math.max(1, e.made or 1))
+      for i = 1, #e.reag, 2 do m.kids[#m.kids + 1] = node(e.reag[i], e.reag[i + 1] * times, depth + 1) end
+      path[id] = nil
+      m.miss = 0 -- (fabriqué : ce qui manque, ce sont ses matières)
+    end
     local c = self:ItemCost(id)
     m.unit, m.src = c.unit, c.src
-    if m.miss > 0 then
-      out.missing = out.missing + 1
-      if m.unit then out.cost = out.cost + m.unit * m.miss else out.unknown = out.unknown + 1 end
-    end
-    out.mats[#out.mats + 1] = m
+    if m.miss > 0 and m.unit then out.cost = out.cost + m.unit * m.miss end
+    local b = out.by[id]
+    if b then b.need, b.have, b.others, b.miss = b.need + m.need, b.have + m.have, b.others + m.others, b.miss + m.miss
+    else b = { id = id, need = m.need, have = m.have, others = m.others, miss = m.miss, unit = m.unit }; out.by[id] = b; out.flat[#out.flat + 1] = b end
+    return m
   end
-  out.by = {}
-  for _, m in ipairs(out.mats) do out.by[m.id] = m end
-  table.sort(out.mats, function(a, b)
-    if (a.miss > 0) ~= (b.miss > 0) then return a.miss > 0 end
+  local top = {}
+  for _, id in ipairs(order) do top[#top + 1] = node(id, need[id], 0) end
+  local function lacks(m) return m.miss > 0 or (m.craft and true) or false end
+  table.sort(top, function(a, b)
+    if lacks(a) ~= lacks(b) then return lacks(a) end
     if a.miss ~= b.miss then return a.miss > b.miss end
     if a.need ~= b.need then return a.need > b.need end
     return a.id < b.id
   end)
+  local function flat(m) out.mats[#out.mats + 1] = m; for _, k in ipairs(m.kids) do flat(k) end end
+  for _, m in ipairs(top) do flat(m) end
+  -- Composants à trouver : chacun une fois
+  for _, b in ipairs(out.flat) do
+    if b.miss > 0 then out.missing = out.missing + 1; if not b.unit then out.unknown = out.unknown + 1 end end
+  end
   return out
 end
 
@@ -980,7 +1040,7 @@ end
 function ns:CraftListMakeable(tot)
   local out = {}
   for _, m in ipairs((tot or self:CraftListTotals()).mats) do
-    local spell = m.miss > 0 and ns.RecipeSpellOfItem(m.id)
+    local spell = m.miss > 0 and not m.make and ns.RecipeSpellOfItem(m.id)
     local e = spell and self:RecipeBySpell(spell)
     if e and self:RecipeKnown(e) and self:CraftListGet(spell) == 0 then
       out[#out + 1] = { spell = spell, e = e, item = m.id, n = math.ceil(m.miss / math.max(1, e.made or 1)) }
@@ -1003,7 +1063,8 @@ function ns:CraftListText()
   out[#out + 1] = ""
   out[#out + 1] = T("Composants")
   for _, m in ipairs(self:CraftListTotals().mats) do
-    out[#out + 1] = "- " .. m.need .. " x " .. plainName(m.id) .. (m.miss == 0 and (" (" .. T("complet") .. ")") or (m.miss < m.need and (" (" .. T("manque") .. " " .. m.miss .. ")") or ""))
+    local note = m.craft and (" (" .. T("je le fabrique") .. ")") or m.miss == 0 and (" (" .. T("complet") .. ")") or (m.miss < m.need and (" (" .. T("manque") .. " " .. m.miss .. ")") or "")
+    out[#out + 1] = string.rep("  ", m.depth or 0) .. "- " .. m.need .. " x " .. plainName(m.id) .. note
   end
   return table.concat(out, "\n")
 end

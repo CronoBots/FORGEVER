@@ -69,6 +69,8 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Liste de courses** : ce que tu sais fabriquer s'y ajoute (barres à fondre, étoffes…), chaque fabrication la fait
   baisser, le marchand ouvert vend ce qui manque, clic droit sur une recette prête pour la fabriquer. Où trouver chaque
   composant : marchand de ton camp, créature, dépeçage, pêche, avec un repère sur la carte (Alt + clic).
+- **Liste de courses en arbre** : coche « moi-même » sur un composant et ses matières viennent dessous ; qui peut le
+  fabriquer (toi, tes autres personnages, ta guilde), ce qui est en banque, un bouton « Fabriquer » ; `/wfo courses`.
 - **Où trouver un composant, plus complet** : les zones de chaque herbe et filon, le plus proche d'abord avec sa
   distance, tout afficher en tenant Maj, les objets à désenchanter qui le donnent, l'entrée du donjon pour un butin de donjon.
 - **Recettes et maîtres** : les rangs du métier et tous les maîtres de ton camp ; les recettes de faveur par emplacement,

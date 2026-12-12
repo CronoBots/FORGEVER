@@ -1014,6 +1014,36 @@ end
 ---------------------------------------------------------------------------
 local LIST_N, LIST_ROW = 11, 44
 
+-- Bouton d'une ligne de la liste de courses : « Fabriquer N » (fenêtre du métier ouverte, de quoi le faire), sinon
+-- « Ouvrir » (recette à toi, métier fermé) ; caché sinon. Un clic = un lancement, jamais en combat.
+local function goButton(parent)
+  local g = makeButton(parent, "", 96, 22, function(self)
+    if InCombatLockdown and InCombatLockdown() then return end
+    local e, T = self.e, C_TradeSkillUI
+    if not (e and T) then return end
+    if self.n then pcall(T.CraftRecipe, e.spell, self.n)
+    else pcall(T.OpenTradeSkill, e.line) end
+    C_Timer.After(1, function() if ns._DrawCraftList then ns._DrawCraftList() end end)
+  end, "secondary")
+  g.e, g.n = false, false
+  return g
+end
+-- e : la recette ; want : combien en fabriquer au plus. Rend vrai si le bouton est montré.
+local function setGo(g, e, want)
+  g.e, g.n = e or false, false
+  if not (e and want and want > 0 and ns:RecipeKnown(e)) then g:Hide() return false end
+  if ns.TradeSkillOpenFor and ns.TradeSkillOpenFor(e.line) then
+    local can = math.min(want, ns:RecipeCraftable(e, true))
+    if can <= 0 then g:Hide() return false end
+    g.n = can
+    g:SetLabel(ns.FrEn("Fabriquer " .. can, "Craft " .. can)); g.tip = ns.FrEn("Lance " .. can .. " fabrication" .. (can > 1 and "s" or ""), "Starts " .. can .. " craft" .. (can > 1 and "s" or ""))
+  else
+    g:SetLabel(ns.FrEn("Ouvrir", "Open")); g.tip = ns.FrEn("Ouvre " .. ns.RecipeLineLabel(e.line) .. " pour le fabriquer", "Opens " .. ns.RecipeLineLabel(e.line) .. " to craft it")
+  end
+  g:Restyle(); g:Show()
+  return true
+end
+
 local function craftRow(l, i)
   local r = CreateFrame("Button", nil, l)
   r:SetSize(CRAFT_W - 12, LIST_ROW - 4); r:SetPoint("TOPLEFT", 0, -62 - (i - 1) * LIST_ROW)
@@ -1034,8 +1064,15 @@ local function craftRow(l, i)
   r.edit:SetScript("OnEditFocusGained", function(self) self.spell = r.spell end)
   r.edit:SetPoint("RIGHT", r.more, "LEFT", -4, 0)
   r.less = makeButton(r, "−", 24, 24, function() if r.spell then ns:CraftListAdd(r.spell, -1); again() end end); r.less:SetPoint("RIGHT", r.edit, "LEFT", -4, 0)
-  r.name = text(r, "GameFontHighlight", 12, "medium"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 0); r.name:SetPoint("RIGHT", r.less, "LEFT", -8, 0); r.name:SetWordWrap(false)
-  r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3); r.sub:SetPoint("RIGHT", r.less, "LEFT", -8, 0); r.sub:SetWordWrap(false)
+  r.go = goButton(r); r.go:SetPoint("RIGHT", r.less, "LEFT", -8, 0)
+  r.name = text(r, "GameFontHighlight", 12, "medium"); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 0); r.name:SetWordWrap(false)
+  r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3); r.sub:SetWordWrap(false)
+  -- Le nom va jusqu'au bouton « Fabriquer » quand il est là, sinon jusqu'aux boutons de quantité
+  function r:Fit(go)
+    local to = go and self.go or self.less
+    self.name:SetPoint("RIGHT", to, "LEFT", -8, 0); self.sub:SetPoint("RIGHT", to, "LEFT", -8, 0)
+  end
+  r:Fit(false)
   r.hover, r.spell = false, false
   function r:Restyle() self.box:SetColors(self.hover and skin().hover or skin().row, skin().border) end
   r:SetScript("OnEnter", function(self)
@@ -1177,6 +1214,7 @@ local function drawList(v)
       local can = ns.TradeSkillOpenFor and ns.TradeSkillOpenFor(e.line) and math.min(x.n, ns:RecipeCraftable(e, true)) or 0
       r.canMake = can > 0 and can or false
       if r.canMake then r.sub:SetText("|cff4dff66" .. ns.FrEn("Prête : clic droit pour en fabriquer " .. can, "Ready: right-click to craft " .. can) .. "|r") end
+      r:Fit(setGo(r.go, e, x.n))
       r.sub:SetTextColor(rgb(s.muted))
       if not (r.edit.HasFocus and r.edit:HasFocus() == true) then r.edit:SetText(x.n) end
       r.edit:Restyle(); r.less:Restyle(); r.more:Restyle(); r.del:Restyle()
@@ -1188,20 +1226,43 @@ local function drawList(v)
     if m and not r then
       r = componentRow(l, MAT_W - 12, MAT_ROW - 4); r:SetPoint("TOPLEFT", MAT_X, -62 - (i - 1) * MAT_ROW)
       r.name:ClearAllPoints(); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 1); r.name:SetPoint("RIGHT", r.num, "LEFT", -8, 0)
-      r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2); r.sub:SetPoint("RIGHT", r.num, "LEFT", -8, 0); r.sub:SetWordWrap(false)
+      r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2); r.sub:SetWordWrap(false)
+      -- Case « moi-même » : ce composant, tu le fabriques ; ses matières rejoignent la liste, en dessous
+      r.mk = makeButton(r, "", 104, 22, function(self)
+        if self.id then ns:CraftListSetMake(self.id, not self.on); if ns._DrawCraftList then ns._DrawCraftList() end end
+      end, "ghost")
+      r.mk:SetPoint("RIGHT", r.num, "LEFT", -10, 0)
+      r.mk.tip = "Coche : tu le fabriques toi-même, ses matières rejoignent la liste"
+      r.go = goButton(r); r.go:SetPoint("RIGHT", r.mk, "LEFT", -6, 0)
       l.mats[i] = r
     end
     if m then
       fillComponent(r, m.id, m.have + m.others, m.need)
+      if m.craft then r.num:SetText("|cffffd100" .. (m.have + m.others) .. "|r / " .. m.need) end
+      -- Arbre : les matières d'un composant que tu fabriques, en retrait sous lui
+      r.icon:ClearAllPoints(); r.icon:SetPoint("LEFT", 5 + math.min(4, m.depth or 0) * 18, 0)
       r.buyN = m.miss > 0 and m.miss or false
       local t = {}
       if m.miss > 0 then t[1] = "il en manque " .. m.miss .. (m.unit and (" · " .. ns.MoneyText(math.floor(m.unit * m.miss + 0.5))) or "") end
       if m.miss > 0 and ns.MerchantSlot and ns.MerchantSlot(m.id) then t[1] = "|cff4dff66" .. ns.FrEn("le marchand en vend : clic pour acheter " .. m.miss, "the merchant sells it: click to buy " .. m.miss) .. "|r" end
+      if m.craft then t[1] = "|cffffd100" .. ns.FrEn("tu en fabriques " .. m.craft, "you craft " .. m.craft) .. "|r" end
       if make[m.id] then t[#t + 1] = ns.FrEn("tu sais le faire : ", "you can make it: ") .. make[m.id] end
+      if (m.bank or 0) > 0 then t[#t + 1] = ns.FrEn("dont " .. m.bank .. " en banque", m.bank .. " of them in your bank") end
       if m.others > 0 then t[#t + 1] = m.others .. " sur tes autres personnages" end
       local gb = ns.GuildBankCount and ns:GuildBankCount(m.id)
       if ns.isNum(gb) and gb > 0 then t[#t + 1] = gb .. " en banque de guilde" end
+      -- Qui peut le fabriquer : toi, tes autres personnages, ta guilde
+      local who = m.maker and ns:CraftListMakers(m.maker) or {}
+      if #who > 0 then t[#t + 1] = ns.FrEn("par ", "by ") .. table.concat(who, ", ", 1, math.min(3, #who)) .. (#who > 3 and (" +" .. (#who - 3)) or "") end
       r.sub:SetText(#t > 0 and table.concat(t, " · ") or "complet"); r.sub:SetTextColor(rgb(s.muted))
+      -- (une recette déjà dans « À fabriquer » : ses matières y sont déjà comptées, pas de case)
+      local box = m.maker and ns:CraftListGet(m.maker.spell) == 0
+      r.mk.id, r.mk.on = box and m.id or false, m.make and true or false
+      if box then r.mk:SetLabel(ns._CheckBox(m.make) .. ns.Tr("moi-même")); r.mk:Restyle(); r.mk:Show() else r.mk:Hide() end
+      local go = m.make and m.craft and setGo(r.go, m.maker, math.ceil(m.craft / math.max(1, m.maker.made or 1)))
+      if not go then r.go:Hide() end
+      local to = go and r.go or box and r.mk or r.num
+      r.name:SetPoint("RIGHT", to, "LEFT", -8, 0); r.sub:SetPoint("RIGHT", to, "LEFT", -8, 0)
     elseif r then r:Hide() end
   end
   l.barC:Set(l.offC, LIST_N, #list); l.barM:Set(l.offM, MAT_N, #tot.mats)
