@@ -1079,6 +1079,128 @@ local function importDungeonList()
 end
 
 ---------------------------------------------------------------------------
+-- Profils de réglages (OneForAllDB.profiles), celui du personnage (OneForAllCharDB.profile) ; « Default » est le profil
+-- « Par défaut » d'ici, déjà fait de tes réglages repris
+---------------------------------------------------------------------------
+local function optsOf(q)
+  local o = {}
+  for from, to in pairs(OPTS) do
+    local v = q[from]
+    if v == nil then v = OPT_DEF[from] end
+    if type(v) == "boolean" then o[to] = v end
+  end
+  return o
+end
+local function importProfiles()
+  local src, n = tbl(A().profiles), 0
+  if not (src and ns._ProfileImport and ns._OfaProfileConfort) then return end
+  for name, p in pairs(src) do
+    p = tbl(p)
+    if p and str(name) and name ~= "Default" then
+      local q = tbl(p.qol) or {}
+      if ns._ProfileImport(name, ns._OfaProfileConfort(q), optsOf(q)) then n = n + 1 end
+    end
+  end
+  note(n, "profil de réglages", "profils de réglages")
+end
+local function importProfileChoice()
+  local name = str(C().profile)
+  if name and name ~= "Default" and ns._ProfileChoose then ns._ProfileChoose(name) end
+end
+
+---------------------------------------------------------------------------
+-- Réglages gardés hors de ses options : version plus récente, nouveautés, réglages reçus d'un joueur, éléments de la
+-- barre d'infos et leur ordre
+---------------------------------------------------------------------------
+local BAR = { clock = "time", fps = "fps", gold = "gold", bags = "bags", durability = "durability", xp = "xp", location = "zone",
+  trainer = "spells", books = "books", xph = "xph", profcd = "cooldowns", hearth = "hearth", reagent = "reagent", guild = "guild",
+  friends = "friends", mail = "mail", reals = "reals", gearsets = "gearset", spec = "spec", games = "games" }
+local function importScalars()
+  local a, n = A(), 0
+  -- (là-bas, « version plus récente » et les nouveautés sont allumées tant qu'on ne les a pas coupées)
+  if a.versionNotice ~= false and ns:Confort("versionNotice") ~= true and ns.SetConfort then ns:SetConfort("versionNotice", true); n = n + 1 end
+  if a.newsPopup ~= false and ns.opts and ns.opts.updateNotes ~= true then ns.opts.updateNotes = true; n = n + 1 end
+  if a.profileReceive == true and ns:Confort("profileReceive") ~= true and ns.SetConfort then ns:SetConfort("profileReceive", true); n = n + 1 end
+  local list = tbl(qol().infoBarItems)
+  ns.db.toolBar = tbl(ns.db.toolBar) or {}
+  local bar = ns.db.toolBar
+  if list and not (tbl(bar.items) and next(bar.items)) and bar.order == nil then
+    local order, shown = {}, {}
+    for _, k in ipairs(list) do
+      local to = BAR[k]
+      if to and not shown[to] then shown[to] = true; order[#order + 1] = to end
+    end
+    if #order > 0 then
+      bar.items = {}
+      for _, to in pairs(BAR) do bar.items[to] = shown[to] and true or false end
+      bar.order = order
+      n = n + 1
+    end
+  end
+  noteIf(n > 0, "tes réglages de la barre et des mises à jour")
+end
+
+---------------------------------------------------------------------------
+-- Jeux de la guilde : tes victoires et défaites par jeu (OneForAllDB.guildGames.stats[nom complet]), place de la fenêtre
+---------------------------------------------------------------------------
+local GAME = { deathroll = "D", highlow = "H", ttt = "M" }
+local function bare(k) return (tostring(k or ""):gsub("%-.*$", "")) end
+local function importGames()
+  local gg = tbl(A().guildGames)
+  if not gg then return end
+  local n = 0
+  local me = bare(ns.charKey)
+  for who, by in pairs(tbl(gg.stats) or {}) do
+    if bare(who) == me and tbl(by) then
+      ns.db.gameStats = tbl(ns.db.gameStats) or {}
+      local st = ns.db.gameStats[ns.charKey] or { by = {}, log = {} }
+      ns.db.gameStats[ns.charKey] = st
+      st.by = st.by or {}
+      for game, x in pairs(by) do
+        local k, w, l, d = GAME[game], tbl(x) and int(x.w) or 0, tbl(x) and int(x.l) or 0, tbl(x) and int(x.d) or 0
+        if k and st.by[k] == nil and w + l + d > 0 then st.by[k] = { w = w, l = l, d = d, n = w + l + d }; n = n + 1 end
+      end
+    end
+  end
+  local pos = tbl(gg.pos)
+  if pos and tonumber(pos[3]) and tonumber(pos[4]) and ns.db.jeuxPos == nil then ns.db.jeuxPos = { l = tonumber(pos[3]), t = tonumber(pos[4]) } end
+  noteIf(n > 0, "tes parties des jeux de la guilde")
+end
+
+---------------------------------------------------------------------------
+-- Faveur des marchands : ton objectif et tes cases (OneForAllCharDB.favorCalc*)
+---------------------------------------------------------------------------
+local function importFavor()
+  local cdb, c = C(), ns.ConfortChar()
+  local want = int(cdb.favorCalcWant)
+  if want and want > 0 and c.favorGoal == nil then c.favorGoal = math.min(ns.FAVOR_MAX or 6000, want) end
+  if cdb.favorCalcNoOwn == true and c.favorNoOwn == nil then c.favorNoOwn = true end
+  if cdb.favorCalcBonus == true and c.favorBonus == nil then c.favorBonus = true end
+end
+
+---------------------------------------------------------------------------
+-- Prix vus au dernier scan de l'hôtel des ventes de ton royaume et de ton camp (OneForAllDB.ahScan), si FORGEVER n'a pas
+-- encore fait le sien : ils servent tout de suite, avec leur âge, et le prochain scan les remplace
+---------------------------------------------------------------------------
+local function importAHScan()
+  local all = tbl(A().ahScan)
+  if not (all and ns.AHData) then return end
+  local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName()) or ""
+  local src = tbl(all[(realm ~= "" and realm or "?") .. "-" .. ((UnitFactionGroup and UnitFactionGroup("player")) or "?")])
+  local t = src and int(src.t)
+  if not (t and tbl(src.fixed)) then return end
+  local d = ns:AHData(true)
+  if (d.t or 0) > 0 or next(d.prices or {}) then return end
+  local n = 0
+  for id, cu in pairs(src.fixed) do
+    id, cu = int(id), int(cu)
+    if id and cu and cu > 0 then d.prices[id] = { p = cu, n = 1 }; n = n + 1 end
+  end
+  if n > 0 then d.t = t end
+  noteIf(n > 0, "les prix de ton dernier scan de l'hôtel des ventes")
+end
+
+---------------------------------------------------------------------------
 -- Recharges de métier que tu ne voulais pas voir annoncées (OneForAllDB.profCdOff) → ns.db.cdOff (Cooldowns.lua)
 ---------------------------------------------------------------------------
 local CD_OFF = { transmute = "tr", [18560] = "moon", ["18560"] = "moon", [19566] = "salt", ["19566"] = "salt" }
@@ -1102,11 +1224,13 @@ local ACCOUNT = {
   { "alts", importAlts }, { "flightTimes", importFlightTimes }, { "vendor", importVendorPrices }, { "reals", importRealsAccount },
   { "favorites", importFavorites }, { "craftList", importCraftList }, { "cdOff", importCdOff }, { "plan", importPlanAccount },
   { "dungeonList", importDungeonList },
+  { "profiles", importProfiles }, { "scalars", importScalars }, { "ah", importAHScan },
 }
 local CHARACTER = {
   { "lists", importItemLists }, { "wish", importOldWishlist }, { "buffs", importBuffs }, { "gearSets", importGearSets },
   { "weights", importWeights }, { "runs", importRuns }, { "flights", importFlightsKnown }, { "books", importBooks },
   { "pets", importPets }, { "realsDay", importRealsDay }, { "prep", importPrepHide }, { "budget", importBudget }, { "bank", importBank }, { "plan", importPlanChar },
+  { "profile", importProfileChoice }, { "games", importGames }, { "favor", importFavor },
 }
 local function run(flags, parts)
   for _, p in ipairs(parts) do

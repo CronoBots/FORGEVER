@@ -456,6 +456,22 @@ local function wanted()
   if not exists(name) then setChoice(DEFAULT); name = DEFAULT end
   return name
 end
+-- Reprise de l'ancien addon (ImportOneForAll.lua) : un profil rangé sous son nom s'il n'existe pas encore, fait des
+-- réglages en place et de ceux du profil de là-bas ; le choix du personnage, s'il n'en a pas fait ici (pris à la
+-- prochaine connexion)
+function ns._ProfileImport(name, c, o)
+  if not (ns.isStr(name) and name ~= "") or exists(name) then return false end
+  local s = snapshot()
+  for k, v in pairs(type(c) == "table" and c or {}) do if type(k) == "string" and scalar(v) then s.c[k] = v end end
+  for k, v in pairs(type(o) == "table" and o or {}) do if s.o[k] ~= nil and type(v) == type(s.o[k]) then s.o[k] = v end end
+  profiles()[name] = s
+  return true
+end
+function ns._ProfileChoose(name)
+  if not (ns.charKey and ns.isStr(name) and exists(name)) or choices()[ns.charKey] ~= nil then return false end
+  setChoice(name)
+  return true
+end
 -- Au chargement (Main.lua, juste après la sauvegarde) : le profil de ce personnage prend la place
 function ns:ApplyCharProfile()
   if not (ns.db and ns.opts) then return false end

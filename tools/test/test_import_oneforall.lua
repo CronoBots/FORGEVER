@@ -54,11 +54,16 @@ WFO_DB = { optsV = 11, -- (joueur arrivé après la 3.10 : tout coupé au dépar
 
 -- OneForAll : un champ de chaque sorte
 OneForAllDB = {
+  profiles = { Default = { qol = { autoRepair = true } }, Raid = { qol = { autoRepair = false, sellJunk = true, infoBarPinned = true } }, [5] = { qol = {} } },
+  versionNotice = nil, newsPopup = false, profileReceive = true,
+  guildGames = { stats = { ["Drakotan Testeur-Hurlesang"] = { deathroll = { w = 3, l = 2, d = 0, gw = 500 }, ttt = { w = 1, l = 0, d = 1 } },
+    ["Autre-Hurlesang"] = { highlow = { w = 9 } } }, pos = { "TOPLEFT", "BOTTOMLEFT", 120, 640 } },
+  ahScan = { ["Hurlesang-Horde"] = { t = T - 3600, fixed = { [2589] = 15, [2592] = 120 }, var = { ["item:1:2"] = 5 } } },
   dungeonBrowse = { collapsed = { ["10"] = true, r40 = true }, hiddenBrackets = { ["50"] = true } }, collapsedSets = { l45 = true, bizarre = true },
   bossInfo = { [99901] = { level = 33, ctype = "Humanoïde", displayID = 5 }, [639] = { level = 1 } }, questPrepPos = { "TOP", "TOP", 10, -20 },
   merchantLimited = { [2320] = true, [2321] = "u" }, trainerFees = { Alchemy = { [2330] = 50 } }, craftMode = { [2840] = "craft", [2841] = "buy" },
   skillUp = { target = { Alchemy = 225, Bizarre = 10 }, skip = { Alchemy = { [7183] = true } }, noAlts = true },
-  qol = { autoRepair = true, sellJunk = false, lootFeed = true, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
+  qol = { infoBarItems = { "gold", "clock", "#pin", "profcd", "inconnu" }, autoRepair = true, sellJunk = false, lootFeed = true, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
     lowRankKeep = { [1005] = true }, mmKeep = { LibDBIcon10_Foo = true }, mmOrder = { "LibDBIcon10_Bar", "LibDBIcon10_Foo" } },
   petAlertIgnore = { Cower = true, Growl = true },
   chars = {
@@ -94,6 +99,7 @@ OneForAllDB = {
 }
 local TAXI_MAP, TAXI_FEW -- (cartes des maîtres de vol : choisies plus bas, d'après les données de FORGEVER)
 OneForAllCharDB = {
+  profile = "Raid", favorCalcWant = 900, favorCalcNoOwn = true,
   skillUpPrep = { Alchemy = { [3371] = "buy" } },
   restock = { [2455] = 5 },
   junkList = { [1001] = true, [1002] = true },
@@ -189,6 +195,20 @@ check("plan : stock limité et prix du maître", ns.db.vendorLimited[2320] == tr
 check("plan : intermédiaire à fabriquer soi-même", ns.db.craftListMake[2840] == true and ns.db.craftListMake[2841] == nil)
 check("plan : sans tes autres personnages", ns:Confort("planAlts") == false)
 check("plan : objectif, recette écartée, acheter tout fait", ns.PlanTargets()[171] == 225 and ns.PlanIgnored()[7183] == true and ns.PlanPrep()[3371] == "buy")
+check("profils : repris sous leur nom, avec leurs réglages", ns.db.profiles and ns.db.profiles.Raid and ns.db.profiles.Raid.c.infoBarPinned == true
+  and ns.db.profiles.Raid.o.sellJunk == true and ns.db.profiles.Raid.o.autoRepair == false and ns.db.profiles.Default == nil and ns.db.profiles[5] == nil)
+check("profil du personnage : pris à la prochaine connexion", ns.db.profileOf and ns.db.profileOf[ME] == "Raid", ns.db.profileOf and ns.db.profileOf[ME])
+check("ses options en place remises après la conversion", OneForAllDB.qol and OneForAllDB.qol.infoBarItems ~= nil)
+check("version plus récente (allumée là-bas sans y toucher), réglages reçus d'un joueur", ns:Confort("versionNotice") == true and ns:Confort("profileReceive") == true)
+check("nouveautés coupées là-bas : rien d'allumé ici", ns.opts.updateNotes ~= true)
+check("barre d'infos : éléments et ordre", ns.db.toolBar.order and ns.db.toolBar.order[1] == "gold" and ns.db.toolBar.order[2] == "time"
+  and ns.db.toolBar.order[3] == "cooldowns" and #ns.db.toolBar.order == 3 and ns.db.toolBar.items.bags == false and ns.db.toolBar.items.gold == true)
+local gs = ns.db.gameStats and ns.db.gameStats[ME]
+check("jeux : tes parties (sans les mises), pas celles des autres", gs and gs.by.D and gs.by.D.w == 3 and gs.by.D.n == 5 and gs.by.M and gs.by.M.d == 1 and gs.by.H == nil)
+check("jeux : place de la fenêtre", ns.db.jeuxPos and ns.db.jeuxPos.l == 120 and ns.db.jeuxPos.t == 640)
+check("faveur : objectif et « sans mes caisses »", c.favorGoal == 900 and c.favorNoOwn == true and c.favorBonus == nil)
+local ah = ns:AHData(true)
+check("hôtel des ventes : prix du dernier scan, avec son heure", ah.prices[2589] and ah.prices[2589].p == 15 and ah.t == T - 3600)
 check("recharges tues reprises", ns.db.cdOff and ns.db.cdOff.tr and ns.db.cdOff.salt and ns.db.cdOff.s1234 and not ns.db.cdOff.moon)
 
 -- Ensembles et poids

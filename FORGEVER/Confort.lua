@@ -119,6 +119,26 @@ local function ofaValue(r)
   if v == nil then v = r.ofaDef end
   return v
 end
+-- Réglages FORGEVER d'une copie des options de OneForAll (un de ses profils : OneForAllDB.profiles[nom].qol), comme la
+-- reprise ci-dessous les lit. Les conversions qui lisent elles-mêmes ses options (fromOfa) voient celles du profil le
+-- temps du calcul ; ses options en place sont remises tout de suite, même en cas d'erreur.
+function ns._OfaProfileConfort(qol)
+  local out = {}
+  if type(qol) ~= "table" or type(OneForAllDB) ~= "table" then return out end
+  local live = OneForAllDB.qol
+  OneForAllDB.qol = qol
+  pcall(function()
+    for key, r in pairs(BY_KEY) do
+      if r.ofa and not r.opt and not r.cvar and not r.ofa:find(".", 1, true) then
+        local v = ofaValue(r)
+        if r.fromOfa then v = r.fromOfa(v) end
+        if v ~= nil and (type(v) == type(r.def) or r.def == nil) then out[key] = v end
+      end
+    end
+  end)
+  OneForAllDB.qol = live
+  return out
+end
 -- L'aide doit-elle travailler ? (option active, et son option mère aussi)
 function ns:ConfortOn(key)
   local v = self:Confort(key)
