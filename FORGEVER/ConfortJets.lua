@@ -104,6 +104,8 @@ local function tip(r)
   if not d then return end
   GameTooltip:SetOwner(r, "ANCHOR_RIGHT", 6, 0)
   if not pcall(GameTooltip.SetHyperlink, GameTooltip, d.link) then GameTooltip:SetText(d.link) end
+  local id = tonumber(tostring(d.link):match("item:(%d+)"))
+  if id and ns.IsTierToken and ns.IsTierToken(id) then ns.TrAdd(GameTooltip, "Clic : son ensemble", 1, 0.82, 0) end
   if d.rolls and #d.rolls > 0 then
     GameTooltip:AddLine(" ")
     for _, x in ipairs(d.rolls) do GameTooltip:AddDoubleLine(art(x.state, 14) .. " " .. who(x), x.roll and tostring(x.roll) or ns.Tr(WORD[x.state] or ""), 1, 1, 1, 0.85, 0.85, 0.85) end
@@ -126,7 +128,12 @@ local function makeRow(w, i)
   r:SetScript("OnEnter", function(self) hover = true; self.hl:Show(); tip(self) end)
   r:SetScript("OnLeave", function(self) hover = false; self.hl:Hide(); GameTooltip:Hide() end)
   r:SetScript("OnClick", function(self) -- comme partout dans le jeu : Maj pour le lier, Ctrl pour l'essayer
-    if self.d and HandleModifiedItemClick then pcall(HandleModifiedItemClick, self.d.link) end
+    if not self.d then return end
+    -- Jeton de palier : clic simple, son ensemble (Jetons.lua)
+    local id = tonumber(tostring(self.d.link):match("item:(%d+)"))
+    local plain = not ((IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown()))
+    if plain and id and ns.IsTierToken and ns.IsTierToken(id) then ns.OpenTokenSets(id) return end
+    if HandleModifiedItemClick then pcall(HandleModifiedItemClick, self.d.link) end
   end)
   return r
 end

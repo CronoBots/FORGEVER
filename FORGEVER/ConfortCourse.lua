@@ -450,8 +450,10 @@ local function drawRun(x)
       r:Fill(o, { icon = SKULL, name = ns.NpcName(o.npc) or "Boss", info = clock(o.s), tip = "Clic : la page de ce boss",
         click = function() if ns._OpenInstance then win:Hide(); ns._OpenInstance(x.zid, "boss", o.npc) end end })
     elseif o.kind == "item" then
+      local token = ns.IsTierToken and ns.IsTierToken(o.id)
       r:Fill(o, { icon = itemIcon(o.id), name = ns:ItemLinkOrName(o.id), info = o.pct and gainText(o.pct) or "", link = "item:" .. o.id,
-        tip = o.pct and "Ce qu'il t'apportait quand tu l'as ramassé" or nil })
+        tip = token and "Clic : son ensemble" or o.pct and "Ce qu'il t'apportait quand tu l'as ramassé" or nil,
+        click = token and function() win:Hide(); ns.OpenTokenSets(o.id) end or nil })
     else
       local e = o.e
       local id = tonumber(tostring(e.l):match("item:(%d+)"))
@@ -460,7 +462,10 @@ local function drawRun(x)
       for _, p in ipairs(e.all or {}) do
         tip[#tip + 1] = classColor(p.c) .. p.n .. "|r : " .. (CHOICE[p.s or -1] or "Pas choisi") .. (p.r and " · " .. p.r or "")
       end
-      r:Fill(o, { icon = id and itemIcon(id), name = e.l, info = info, link = e.l, tip = #tip > 0 and table.concat(tip, "|n") or nil })
+      local token = id and ns.IsTierToken and ns.IsTierToken(id)
+      if token then tip[#tip + 1] = "Clic : son ensemble" end
+      r:Fill(o, { icon = id and itemIcon(id), name = e.l, info = info, link = e.l, tip = #tip > 0 and table.concat(tip, "|n") or nil,
+        click = token and function() win:Hide(); ns.OpenTokenSets(id) end or nil })
     end
   end)
   win.hint:SetText(ns.FrEn((ns.InstanceName and ns.InstanceName(x.zid) or "Donjon") .. " · " .. date("%d/%m à %H:%M", x.at), (ns.InstanceName and ns.InstanceName(x.zid) or "Dungeon") .. " · " .. date("%m/%d %H:%M", x.at)))
