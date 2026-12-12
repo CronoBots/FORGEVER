@@ -275,6 +275,38 @@ local function importOneForAll()
   end
   return n
 end
+-- Données de ce personnage dans OneForAll, reprises une fois par personnage (12/12/2026) : sa liste de
+-- réapprovisionnement (OneForAllCharDB.restock, quantité à garder) et sa liste de souhaits (OneForAllDB.chars[GUID].wish).
+-- La reprise des réglages ci-dessus ne lit que ceux du compte. Rien n'est écrasé : ce qui est déjà ici reste.
+local function importOneForAllChar()
+  if not ofaLoaded() then return end
+  local c = ns.ConfortChar()
+  if c.ofaCharSeen then return end
+  c.ofaCharSeen = true
+  local got = {}
+  local cdb = type(OneForAllCharDB) == "table" and OneForAllCharDB or nil
+  if cdb and type(cdb.restock) == "table" then
+    c.restock = c.restock or {}
+    for id, want in pairs(cdb.restock) do
+      id, want = tonumber(id), tonumber(want)
+      if id and want and want > 0 and c.restock[id] == nil then
+        c.restock[id] = want
+        got[#got + 1] = want .. "× " .. (ns.ItemLinkOrName and ns:ItemLinkOrName(id) or ("objet " .. id))
+      end
+    end
+  end
+  local ok, guid = pcall(UnitGUID or function() end, "player")
+  local me = ok and ns.isStr(guid) and type(OneForAllDB.chars) == "table" and OneForAllDB.chars[guid] or nil
+  if type(me) == "table" and type(me.wish) == "table" and ns.Wishlist then
+    local w, n = ns:Wishlist(), 0
+    for id, on in pairs(me.wish) do
+      id = tonumber(id)
+      if id and on and not w[id] then w[id] = true; n = n + 1 end
+    end
+    if n > 0 then got[#got + 1] = ns.FrEn(n .. " objet(s) de ta liste de souhaits", n .. " item(s) of your wishlist") end
+  end
+  if #got > 0 and ns.Notice then ns.Notice(ns.Tr("Repris de OneForAll : ") .. table.concat(got, ", ")) end
+end
 
 -- fn() une fois, au démarrage, que l'option soit active ou non (remise en ordre)
 local atStart = {}
@@ -284,6 +316,7 @@ function ns.ConfortAtStart(fn) atStart[#atStart + 1] = fn end
 function ns:ConfortStart()
   if started or not (ns.PersoLoaded and ns.PersoLoaded()) then return end
   pcall(importOneForAll)
+  pcall(importOneForAllChar)
   started = true
   sync()
   for _, w in ipairs(watchers) do

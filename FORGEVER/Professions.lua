@@ -470,6 +470,18 @@ function ns:RecipeTeachers(r, prof, req, trainers, myMap)
     if ok and ns.isStr(n) then sn = n end
   end
   local function offered(o) return o and ((o.s and o.s[r.spell]) or (sn and o.n and o.n[sn])) end
+  -- Maître précis donné par les sources de la recette (docteurs de terrain pour les bandages en tissu runique,
+  -- ingénieurs de Long-guet et Gadgetzan) : lui seul l'enseigne, pas les maîtres ordinaires du métier
+  local from = ns.RECIPE_FROM and ns.RECIPE_FROM[r.spell]
+  local only = type(from) == "string" and from:match("^t|(.+)$")
+  if only and ns.RecipeNpc then
+    local fac, out = myFaction(), {}
+    for id, f in only:gmatch("(%d+):?(%a?)") do
+      local n = (f == "" or not fac or f == fac) and ns.RecipeNpc(id)
+      if n then out[#out + 1] = { id = n.id, name = n.name, prof = prof, cap = r.skill, zone = n.area, map = n.map, x = n.x, y = n.y } end
+    end
+    if #out > 0 then return out, true, false end
+  end
   trainers = trainers or self:ProfTrainers(prof)
   -- Un maître ordinaire de rang suffisant, visité, ne l'a pas dans sa liste : c'est une recette de maître de spécialisation
   local genericMiss = false

@@ -2695,6 +2695,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Replier"] = "Collapse",
   ["Reprendre"] = "Resume",
   ["Reprendre la semaine d'avant"] = "Copy last week",
+  ["Repris de OneForAll : "] = "Taken over from OneForAll: ",
   ["Repère placé"] = "Waypoint set",
   ["Repères"] = "Markers",
   ["Repères sur la carte du monde"] = "Markers on the world map",

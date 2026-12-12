@@ -10,6 +10,7 @@ CharacterModelFrame fenetre ancien nom du modèle de la fiche du personnage ; Ch
 
 # Autres addons
 Auctionator addon prix de l'addon Auctionator s'il est installé, lu seulement s'il existe
+OneForAllCharDB addon données du personnage dans OneForAll (réapprovisionnement), lues une seule fois, s'il est chargé, pour reprendre ses listes
 
 # Ancien hôtel des ventes (Forever : C_AuctionHouse, utilisé en premier)
 AuctionFrame absent fenêtre de l'ancien hôtel des ventes (Blizzard_AuctionUI, absent de Forever)

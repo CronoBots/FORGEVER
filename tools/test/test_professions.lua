@@ -20,3 +20,15 @@ local ok = pcall(ns.ShowHub, ns, "profs")
 local n = 0
 for _, r in ipairs(WFOHubFrame.rows or {}) do if r._shown and not r.isHead then n = n + 1 end end
 check(ok and n > 0 and not clean(WFOHubFrame.free._text):find("Erreur"), "page Métiers : " .. n .. " lignes · " .. clean(WFOHubFrame.pageSub._text):sub(1, 90))
+-- Secourisme 300 (Horde) : les bandages en tissu runique, sans source avant le 12/12/2026, sont à apprendre chez le
+-- docteur de terrain de son camp (Docteur Gregory Victor, 12920), pas chez un maître des premiers soins ordinaire
+function GetProfessions() return 1 end
+function GetProfessionInfo() return "Secourisme", "z", 300, 300, 0, 0, 129 end
+knownSpells = {}
+local fa = ns:MyProfessions()[1]
+local planFA = ns:ProfessionPlan(fa, 25)
+local rune
+for _, r in ipairs(planFA.now) do if r.spell == 18629 then rune = r end end
+check(rune ~= nil, "bandage en tissu runique à apprendre (Secourisme 300)")
+check(rune and rune._teachers and rune._teachers[1] and rune._teachers[1].id == 12920 and #rune._teachers == 1,
+  "chez le docteur de terrain de la Horde : " .. tostring(rune and rune._teachers and rune._teachers[1] and rune._teachers[1].name))
