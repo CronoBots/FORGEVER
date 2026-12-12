@@ -11,7 +11,8 @@ ns.ConfortDefine("social", "Mises à jour", {
 }, 90)
 
 -- Touches : page de la fenêtre (deuxième appui sur la même touche : fermée)
-local PAGES = { gear = true, bags = true, ah = true, instances = true, profs = true, trainer = true, chars = true, settings = true, upgrades = true, pvp = true }
+local PAGES = { gear = true, bags = true, ah = true, instances = true, profs = true, trainer = true, chars = true, settings = true, upgrades = true, pvp = true,
+  talents = true, books = true, pets = true }
 local PROF_TABS = { profplan = "plan", profcost = "cost", shopping = "list" }
 function FORGEVER_Key(what)
   if what == "toggle" then return ns:ToggleHub() end
@@ -53,6 +54,9 @@ local NAMES = {
   { "PROFGUIDE", "Guide de métier (montrer ou cacher)", "Profession guide (show or hide)" },
   { "PROFCOST", "Coûts et bénéfices", "Costs and profits" },
   { "SHOPPING", "Liste de courses", "Shopping list" },
+  { "TALENTS", "Talents", "Talents" },
+  { "BOOKS", "Livres de bibliothèque", "Library books" },
+  { "PETS", "Familiers", "Pets" },
 }
 for _, n in ipairs(NAMES) do _G["BINDING_NAME_FORGEVER_" .. n[1]] = ns.FrEn(n[2], n[3]) end
 

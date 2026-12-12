@@ -583,39 +583,137 @@ PAGE_FUNCS.ah = function()
   showRows(list, (t and t > 0) and "Aucune amélioration en vente à la dernière lecture." or "Ouvre l'hôtel des ventes, puis clique sur « Lire les prix ».")
 end
 
+-- Fiche de guilde d'un de tes personnages (« Prénom Nom- » → « Prénom Nom ») : classe, équipement porté, métiers
+local function charRec(key)
+  local name = tostring(key or ""):match("^(.-)%-[^%-]*$") or tostring(key or "")
+  local r = ns.MyChars and ns:MyChars()[name]
+  return type(r) == "table" and r or nil, name
+end
+-- Préparer pour un autre personnage : ses améliorations (BiS de sa classe), sa liste de souhaits (étoiles et clic droit
+-- de la fenêtre) et l'hôtel des ventes pour lui ; key = nil : de nouveau pour toi
+function ns.PlanAs(key, page)
+  local c = key and ns.db.chars and ns.db.chars[key]
+  if not c or key == ns.charKey then
+    hub.planFor, hub.ahFor, hub.topClass, hub.topSpec = false, false, nil, nil
+  else
+    local rec, name = charRec(key)
+    local _, mine = UnitClass("player")
+    hub.planFor = key
+    hub.topClass, hub.topSpec = c.class ~= mine and c.class or nil, nil
+    hub.ahFor = rec and ns.isStr(rec.gear) and rec.gear ~= "" and name or false
+  end
+  resetScroll()
+  ns:ShowHub(page or "wish")
+end
+
 PAGE_FUNCS.wish = function()
+  -- Pour qui : toi, ou un de tes autres personnages (sa liste se voit et se modifie d'ici)
+  local who = ns:PlanForKey()
+  local rec = who and charRec(who)
+  local name = who and ns.ShortName(who)
   hub.pageTitle:SetText("Liste de souhaits")
-  hub.pageSub:SetText("Clic droit sur un objet pour l'ajouter ou le retirer. Alerte quand tu le ramasses ; prix de l'HV après un scan.")
+  hub.pageSub:SetText(who and string.format(ns.FrEn("La liste de %s : clic droit sur un objet, ici ou dans les autres pages, pour l'ajouter ou le retirer. Gain d'après ce qu'il portait à sa dernière connexion.",
+      "%s's list: right-click an item, here or on other pages, to add or remove it. Gain from what they wore at their last login."), name)
+    or "Clic droit sur un objet pour l'ajouter ou le retirer. Alerte quand tu le ramasses ; prix de l'HV après un scan.")
   clearToolbar()
-  if next(ns:Wishlist()) then
-    toolButton(1, "Retirer ce qui n'améliore plus", 210, function() ns:CleanWishlist(false) end)
-    toolButton(2, "Tout vider", 100, function() ns:CleanWishlist(true) end)
+  local wl = ns:Wishlist(who)
+  local n = 0
+  local choices = { { false, ns.FrEn("Moi", "Me"), ns.FrEn("moi", "me") } }
+  local keys = {}
+  for k in pairs(ns.db.chars or {}) do if k ~= ns.charKey and not ns.CharHidden(k) then keys[#keys + 1] = k end end
+  table.sort(keys)
+  for _, k in ipairs(keys) do choices[#choices + 1] = { k, ns.ShortName(k) } end
+  if #keys > 0 then
+    n = n + 1
+    ns._ToolChoice(n, "Pour", choices, who or false, function(v) ns.PlanAs(v or nil, "wish") end).tip =
+      "La liste de souhaits d'un de tes autres personnages, et les pages préparées pour lui"
+  end
+  if next(wl) then
+    if not who then n = n + 1; toolButton(n, "Retirer ce qui n'améliore plus", 210, function() ns:CleanWishlist(false) end) end
+    n = n + 1
+    toolButton(n, "Tout vider", 100, function()
+      if not who then return ns:CleanWishlist(true) end
+      ns.Ask({ text = string.format(ns.FrEn("Vider toute la liste de souhaits de %s ?", "Empty %s's whole wishlist?"), name), accept = "Vider",
+        onAccept = function() wipe(wl); ns.Notice(ns.FrEn("Liste de souhaits vidée.", "Wishlist emptied.")); ns:RefreshHub() end })
+    end)
   end
   local list = {}
-  for id in pairs(ns:Wishlist()) do
+  for id in pairs(wl) do
     local d = ns.DBItem(id)
-    local diff, pct = ns:UpgradeGain("wfo:" .. id)
+    local diff, pct
+    if who then
+      if rec then local ok, g, p = pcall(ns.MemberUpgrade, ns, rec, id); if ok then diff, pct = g, p end end
+    else diff, pct = ns:UpgradeGain("wfo:" .. id) end
     local price = ns:AHPrice(id)
     list[#list + 1] = { id = id, sub = (d and ns:SourceText(d) or "") .. (price and (" · HV " .. ns.MoneyText(price)) or ""),
       right = diff and string.format("%+.1f", diff) or "", rightColor = diff and diff > 0 and { 0.12, 1, 0.2 } or { 1, 0.3, 0.3 },
       right2 = pct and string.format("%+.0f %%", pct) or "", pct = pct, _g = diff or -1e9 }
   end
   table.sort(list, function(a, b) return a._g > b._g end)
-  showRows(list, "Ta liste est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.")
+  showRows(list, who and string.format(ns.FrEn("La liste de %s est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.",
+    "%s's list is empty. Right-click an item (Upgrades, Search, Dungeons) to add it."), name)
+    or "Ta liste est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.")
 end
 
 local trainerShow = { later = false, known = false } -- (sections « Plus tard » et « Déjà appris » ouvertes)
--- Sorts d'une autre classe (pour un autre personnage) : tout ce que vend son maître, niveau par niveau, pour ton camp
+local DEMON_NAMES = { Imp = "Diablotin", Voidwalker = "Marcheur du Vide", Succubus = "Succube", Incubus = "Incube", Felhunter = "Chasseur corrompu" }
+-- Vendeurs de grimoires du démoniste de ton camp (Services.lua), ceux de ta zone d'abord : un clic pose un repère
+local function tomeVendorRows(list)
+  local vs = ns.DemonTomeVendors and ns:DemonTomeVendors() or {}
+  if #vs == 0 then return end
+  list[#list + 1] = { header = "Vendeurs de grimoires", count = #vs }
+  for _, v in ipairs(vs) do
+    list[#list + 1] = { key = "demon:" .. v.name, title = v.name, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Book_06",
+      sub = ns.ServiceMapName(v.map) .. (v.only and (" · " .. ns.FrEn("seulement : ", "only: ") .. table.concat(v.only, ", ")) or ""),
+      extraTip = "Clic : poser un repère et ouvrir la carte",
+      onClick = function() ns.GoTo(v.map, v.x, v.y, v.name, true) end }
+  end
+end
+-- Où acheter un grimoire (infobulle de sa ligne) : les trois vendeurs les plus proches de ton camp
+local function tomeSellerLine(t)
+  local names, vs = {}, ns.DemonTomeVendors and ns:DemonTomeVendors(t.item, t.family) or {}
+  for i, v in ipairs(vs) do
+    if i > 3 then names[#names + 1] = "…" break end
+    names[#names + 1] = v.name .. " (" .. ns.ServiceMapName(v.map) .. ")"
+  end
+  return #names > 0 and ("|cffaaaaaa" .. ns.FrEn("Vendu par : ", "Sold by: ") .. table.concat(names, ", ") .. "|r") or nil
+end
+-- Sorts appris par une quête de classe pour une autre classe : la race de ton camp qui les apprend (la tienne d'abord)
+local CAMP_RACES = { Alliance = { 1, 3, 4, 7, 95 }, Horde = { 2, 5, 6, 8, 96 } }
+local function otherClassQuests(class)
+  local _, _, raceID = UnitRace("player")
+  local camp = {}
+  for _, r in ipairs(CAMP_RACES[UnitFactionGroup and UnitFactionGroup("player") or ""] or {}) do camp[r] = true end
+  local out = {}
+  for id, rows in pairs((ns.TRAINER_QUESTS or {})[class] or {}) do
+    local pick
+    for _, row in ipairs(rows) do
+      local races, lvl, _, quests = row:match("^([^|]*)|(%d+)|([^|]*)|([^|]*)$")
+      local mine, ours = false, false
+      for r in (races or ""):gmatch("%d+") do r = tonumber(r); mine = mine or r == raceID; ours = ours or camp[r] end
+      if lvl and (mine or (ours and not pick)) then pick = { id = id, lvl = tonumber(lvl), quest = tonumber(quests:match("%d+")) } end
+      if mine then break end
+    end
+    if pick then out[#out + 1] = pick end
+  end
+  table.sort(out, function(a, b) if a.lvl ~= b.lvl then return a.lvl < b.lvl end return a.id < b.id end)
+  return out
+end
+-- Sorts d'une autre classe (pour un autre personnage) : tout ce que vend son maître, niveau par niveau, pour ton camp ;
+-- et aussi ses techniques de familier, ses sorts de quête de classe, ses maîtrises d'armes et ses grimoires
 local function otherClassTrainer(class)
   local _, mine = UnitClass("player")
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
-  local list, byLvl, total, n = {}, {}, 0, 0
+  local list, byLvl, pets, total, n = {}, {}, {}, 0, 0
   for _, e in ipairs(ns.TrainerEntries(class)) do
     if not e.fac or not fac or e.fac == fac then
-      byLvl[e.lvl] = byLvl[e.lvl] or {}
-      table.insert(byLvl[e.lvl], e)
-      total, n = total + (e.cost or 0), n + 1
+      if ns.PET_ABILITY[e.id] then pets[#pets + 1] = e
+      else
+        byLvl[e.lvl] = byLvl[e.lvl] or {}
+        table.insert(byLvl[e.lvl], e)
+        total, n = total + (e.cost or 0), n + 1
+      end
     end
   end
   hub.pageTitle:SetText("Sorts à apprendre")
@@ -625,6 +723,11 @@ local function otherClassTrainer(class)
   local choices = {}
   for _, c in ipairs(CLASS_ORDER) do choices[#choices + 1] = { c, className(c) .. (c == mine and ns.FrEn(" (ta classe)", " (your class)") or "") } end
   ns._ToolChoice(1, "Classe", choices, class, function(v) hub.trainerClass = v ~= mine and v or nil; resetScroll(); ns:ShowHub("trainer") end)
+  local function spellRow(e, sub)
+    local name, rank = ns:SpellLabel(e.id)
+    return { key = "sort:" .. e.id, spellID = e.id, title = name .. (rank and (" (" .. rank .. ")") or ""), quality = 1,
+      icon = ns:SpellIcon(e.id), noWish = true, right = e.cost and ns.MoneyText(e.cost) or nil, sub = sub }
+  end
   for lvl = 1, 60 do
     local t = byLvl[lvl]
     if t then
@@ -632,14 +735,51 @@ local function otherClassTrainer(class)
       for _, e in ipairs(t) do sum = sum + (e.cost or 0) end
       list[#list + 1] = { header = ns.FrEn("Niveau ", "Level ") .. lvl .. " · " .. ns.MoneyText(sum), count = #t }
       for _, e in ipairs(t) do
-        local name, rank = ns:SpellLabel(e.id)
         local need = e.talent and ns:SpellLabel(e.talent)
-        list[#list + 1] = { key = "sort:" .. e.id, spellID = e.id, title = name .. (rank and (" (" .. rank .. ")") or ""), quality = 1,
-          icon = ns:SpellIcon(e.id), noWish = true, right = ns.MoneyText(e.cost or 0),
-          sub = (need and (ns.FrEn("talent requis : ", "talent required: ") .. need) or ns.FrEn("chez le maître de classe", "at the class trainer"))
-            .. (e.race and ns.FrEn(" · selon la race", " · race only") or "") }
+        list[#list + 1] = spellRow(e, (need and (ns.FrEn("talent requis : ", "talent required: ") .. need) or ns.FrEn("chez le maître de classe", "at the class trainer"))
+          .. (e.race and ns.FrEn(" · selon la race", " · race only") or ""))
       end
     end
+  end
+  -- Techniques de familier (chasseur) : chez le dresseur de familiers, pas chez le maître de classe
+  if #pets > 0 then
+    list[#list + 1] = { header = "Techniques de familier", count = #pets }
+    for _, e in ipairs(pets) do list[#list + 1] = spellRow(e, ns.FrEn("Niveau ", "Level ") .. e.lvl .. " · " .. ns.Tr("chez le dresseur de familiers")) end
+  end
+  -- Sorts appris par une quête de classe (un clic : la page des quêtes de classe de cette classe)
+  local qs = otherClassQuests(class)
+  if #qs > 0 then
+    list[#list + 1] = { header = "Par une quête de classe", count = #qs }
+    for _, q in ipairs(qs) do
+      local title = q.quest and ns.QuestTitle and ns.QuestTitle(q.quest)
+      local r = spellRow(q, ns.FrEn("Niveau ", "Level ") .. q.lvl .. (title and (" · " .. ns.FrEn("quête « ", "quest \"") .. title .. ns.FrEn(" »", "\"")) or ""))
+      r.extraTip = "Clic : les quêtes de classe, étape par étape"
+      r.onClick = function() if ns.SetClassQuestClass then ns.SetClassQuestClass(class) end; resetScroll(); ns:ShowHub("cquests") end
+      list[#list + 1] = r
+    end
+  end
+  -- Maîtrises d'armes de cette classe, avec le maître d'armes le plus proche de ton camp
+  local arms = ns.WeaponsToLearn and ns:WeaponsToLearn(true, class) or {}
+  if #arms > 0 then
+    list[#list + 1] = { header = "Maîtrises d'armes", count = #arms }
+    for _, w in ipairs(arms) do
+      local m, where = w.masters[1], {}
+      for _, p in ipairs(w.masters) do where[#where + 1] = p.name .. " (" .. ns.ServiceMapName(p.map) .. ")" end
+      list[#list + 1] = { key = "arme:" .. w.id, spellID = w.id, title = (ns:SpellLabel(w.id)), quality = 1, icon = ns:SpellIcon(w.id), noWish = true,
+        sub = (w.level > 1 and (ns.FrEn("Niveau ", "Level ") .. w.level .. " · ") or "") .. table.concat(where, ", "), right = ns.MoneyText(w.cost),
+        extraTip = "Clic : poser un repère et ouvrir la carte", onClick = function() ns.GoTo(m.map, m.x, m.y, m.name, true) end }
+    end
+  end
+  -- Grimoires du démon (démoniste) et leurs vendeurs
+  if class == "WARLOCK" then
+    local tomes = ns.TomeList and ns.TomeList() or {}
+    list[#list + 1] = { header = "Grimoires du démon", count = #tomes }
+    for _, t in ipairs(tomes) do
+      list[#list + 1] = { key = t.key, id = t.item, title = itemName(t.item), quality = 1, noWish = true,
+        sub = ns.FrEn("Niveau ", "Level ") .. t.lvl .. " · " .. ns.Tr(DEMON_NAMES[t.family] or t.family), right = ns.MoneyText(t.cost),
+        tipLines = function() return { tomeSellerLine(t) } end }
+    end
+    tomeVendorRows(list)
   end
   showRows(list, "Aucun sort connu pour cette classe.")
 end
@@ -723,14 +863,16 @@ PAGE_FUNCS.trainer = function()
     head("Grimoires du démon", #P.tomes)
     for _, t in ipairs(P.tomes) do
       local nm = itemName(t.item)
-      local fam = ns.Tr(({ Imp = "Diablotin", Voidwalker = "Marcheur du Vide", Succubus = "Succube", Incubus = "Incube", Felhunter = "Chasseur corrompu" })[t.family] or t.family)
+      local fam = ns.Tr(DEMON_NAMES[t.family] or t.family)
       list[#list + 1] = { key = t.key, id = t.item, title = nm, quality = 1, noWish = true,
         sub = (t.lvl <= lvl and "|cff00ff00" or "") .. "Niveau " .. t.lvl .. (t.lvl <= lvl and "|r" or "") .. " · " .. fam .. " · chez le marchand de grimoires",
         right = M(t.cost), extraTip = "Clic : déjà appris par ton démon · clic droit : ignorer",
+        tipLines = function() return { tomeSellerLine(t) } end,
         onClick = function() ns.TomeToggle(t) end, onRightClick = function() ns.TrainerToggleIgnore(t.key) end }
     end
     if P.tomesKnown > 0 then list[#list + 1] = { title = ns.N(P.tomesKnown, "grimoire déjà appris", "grimoires déjà appris"), quality = 0,
       icon = "Interface\\Icons\\INV_Misc_Book_06", sub = "Vus dans le grimoire de ton démon, ou marqués par toi", noWish = true } end
+    if #P.tomes > 0 then tomeVendorRows(list) end
   end
   head("Bientôt (6 prochains niveaux)", #soon)
   for _, e in ipairs(soon) do list[#list + 1] = spellRow(e, "|cffaaaaaa" .. lvlSub(e) .. "|r", priced(e.cost, P.pct)) end
@@ -1227,6 +1369,9 @@ local function talentPlanPage()
   ns._HideRows()
   g:Show()
   g.order, g.votes, g.planMode, g.whyClass = ns.TalentPlanLevels(token), false, true, token
+  -- Ordre des points, sous les arbres : un talent par niveau, du 10 au 60
+  g.orderList = {}
+  for _, k in ipairs(plan.order) do local e = trees.all[k]; if e then g.orderList[#g.orderList + 1] = e end end
   g.onTalentClick = function(e, button)
     local ok, why
     if button == "RightButton" then ok, why = ns.TalentPlanRemove(token, e.code) else ok, why = ns.TalentPlanAdd(token, e.code) end
@@ -1244,7 +1389,7 @@ PAGE_FUNCS.talents = function()
   local trees = ns:TalentTrees()
   hub.pageTitle:SetText("Talents")
   clearToolbar()
-  hub.talGrid.planMode, hub.talGrid.onTalentClick, hub.talGrid.whyClass = false, false, false
+  hub.talGrid.planMode, hub.talGrid.onTalentClick, hub.talGrid.whyClass, hub.talGrid.orderList = false, false, false, false
   local builds = #trees > 0 and ns:ClassBuilds(trees) or {}
   if hub.talTab == "plan" or #trees == 0 then
     -- (sans arbres du jeu : le planificateur, qui n'en a pas besoin)
@@ -1494,6 +1639,9 @@ local function charMenu(key, c)
   local hidden = ns.CharHidden(key)
   local entries = { { header = ns.ShortName(key) } }
   if c.class then entries[#entries + 1] = { "bis", ns.FrEn("Préparer son équipement (BiS de sa classe)", "Plan their gear (class BiS)") } end
+  if ns:PlanForKey() == key then entries[#entries + 1] = { "planme", ns.FrEn("Ne plus planifier pour lui (de nouveau pour toi)", "Stop planning for them (back to you)") }
+  else entries[#entries + 1] = { "plan", ns.FrEn("Planifier comme ce personnage", "Plan as this character") } end
+  entries[#entries + 1] = { "wish", ns.FrEn("Sa liste de souhaits", "Their wishlist") }
   if hidden then entries[#entries + 1] = { "show", ns.FrEn("Le remettre dans la liste", "Put back in the list") }
   else
     entries[#entries + 1] = { "login", ns.FrEn("Cacher jusqu'à sa prochaine connexion", "Hide until they log in again") }
@@ -1502,6 +1650,12 @@ local function charMenu(key, c)
   entries[#entries + 1] = { "forget", ns.FrEn("Oublier ce personnage (supprimé)…", "Forget this character (deleted)…") }
   openChoiceMenu(anchor, entries, function(v)
     if v == "bis" then hub.topClass = c.class; hub.topSpec = nil; ns:ShowHub("upgrades")
+    elseif v == "plan" then
+      ns.PlanAs(key, "upgrades")
+      ns.Notice(string.format(ns.FrEn("Tu prépares pour %s : améliorations de sa classe, sa liste de souhaits (clic droit) et l'hôtel des ventes pour lui.",
+        "Planning for %s: their class upgrades, their wishlist (right-click) and the auction house for them."), ns.ShortName(key)))
+    elseif v == "planme" then ns.PlanAs(nil, "chars")
+    elseif v == "wish" then ns.PlanAs(key, "wish")
     elseif v == "show" then ns.HideChar(key, nil); ns:ShowHub("chars")
     elseif v == "login" or v == "perm" then ns.HideChar(key, v); ns:ShowHub("chars")
     elseif v == "forget" then
@@ -1523,13 +1677,43 @@ PAGE_FUNCS.chars = function()
       .tip = "Montre les personnages cachés, pour en remettre un dans la liste"
   end
   local list, chars = {}, {}
+  -- Recharges prêtes de chacun (transmutation, étoffe lunaire…), d'après celles de la page des métiers
+  local ready = {}
+  local okA, all = pcall(ns.AllCooldowns, ns)
+  for _, r in ipairs(okA and type(all) == "table" and all or {}) do
+    if r.mine and select(2, ns:CooldownText(r.e)) then
+      local lb = tostring(r.label or r.key):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")
+      ready[r.who] = ready[r.who] or {}
+      table.insert(ready[r.who], lb:match("%[(.-)%]") or lb)
+    end
+  end
+  local planned = ns:PlanForKey()
   for key, c in pairs(ns.db.chars or {}) do
     local hid = key ~= ns.charKey and ns.CharHidden(key)
     if (hid and true or false) == (CS.hidden and true or false) or key == ns.charKey and not CS.hidden then
       local col = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
       local open = CS.open == key
-      chars[#chars + 1] = { key = "char:" .. key, title = (open and "▾ " or "▸ ") .. ns.ShortName(key), quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Human_01",
+      -- Métiers et leur rang (fiche lue à sa dernière connexion)
+      local rec = charRec(key)
+      local profs = {}
+      for _, p in ipairs(rec and type(rec.profs) == "table" and rec.profs or {}) do
+        if type(p) == "table" and ns.isStr(p.n) then profs[#profs + 1] = p.n .. " " .. (tonumber(p.r) or 0) end
+      end
+      -- Repos : à l'auberge ou en ville à sa dernière connexion (Zzz), toi : maintenant
+      local m = ns.CharDetail and ns.CharDetail(key)
+      local resting
+      if key == ns.charKey then resting = IsResting and IsResting() and true or false else resting = m and m.resting and true or false end
+      local cds = ready[ns.ShortName(key)]
+      local tips = {}
+      if resting then tips[#tips + 1] = "|cff8ab4ff" .. ns.Tr("Zzz : en repos (auberge ou ville)") .. (key == ns.charKey and "" or (" · " .. ns.Tr("à sa dernière connexion"))) .. "|r" end
+      if cds then tips[#tips + 1] = "|cff59ff70" .. ns.Tr("Recharge prête") .. " : " .. table.concat(cds, ", ") .. "|r" end
+      if planned == key then tips[#tips + 1] = "|cffffd100" .. ns.Tr("Tu prépares pour lui (clic droit pour arrêter)") .. "|r" end
+      chars[#chars + 1] = { key = "char:" .. key, title = (open and "▾ " or "▸ ") .. ns.ShortName(key)
+          .. (resting and "  |cff8ab4ffZzz|r" or "") .. (cds and "  |TInterface\\Icons\\INV_Fabric_Moonrag_01:14:14|t" or "")
+          .. (planned == key and ("  |cffffd100" .. ns.Tr("(planifié)") .. "|r") or ""),
+        quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Human_01", tipLines = #tips > 0 and tips or nil,
         sub = string.format("Niveau %s · %s · dernière connexion %s", c.level or "?", c.spec or "?", c.t and date("%d/%m", c.t) or "?")
+          .. (#profs > 0 and (" · " .. table.concat(profs, ", ")) or "")
           .. (hid and (" · " .. (hid == "perm" and ns.Tr("caché pour toujours") or ns.Tr("caché jusqu'à sa connexion"))) or ""),
         right = string.format("%.0f %%", c.pct or 0), right2 = string.format("iLvl %.1f", c.ilvl or 0), pct = c.pct,
         rightColor = col and { col.r, col.g, col.b } or nil, _k = c.ilvl or 0, _key = key, _c = c,

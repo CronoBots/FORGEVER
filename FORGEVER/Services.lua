@@ -21,6 +21,8 @@ local KIND = {
 local ORDER = { "classe", "armes", "banque", "hv", "auberge", "metier", "ecurie", "munitions", "repare", "recette" }
 -- Maîtres à part : dresseur de familiers, maître des démons, maître des portails
 local SPECIAL = { pet = "Dresseur de familiers", demon = "Vendeur de grimoires de démon", portal = "Maître des portails" }
+-- Vendeur de grimoires absent des données des services (QuestieDB) : Greshka, à Stonard (d'après OneForAll, voir plus bas)
+local DEMON_EXTRA = { "1435|48.6|55.3|H|Greshka||WARLOCK:demon" }
 
 local function class() return (select(2, UnitClass("player"))) end
 local function side() local f = UnitFactionGroup and UnitFactionGroup("player"); return f == "Horde" and "H" or f == "Alliance" and "A" or nil end
@@ -32,7 +34,10 @@ local function places(kind)
   local t = byMap[kind]
   if t then return t end
   t = {}
-  for _, row in ipairs(ns.SERVICES and ns.SERVICES[kind] or {}) do
+  local rows = {}
+  for _, row in ipairs(ns.SERVICES and ns.SERVICES[kind] or {}) do rows[#rows + 1] = row end
+  if kind == "classe" then for _, row in ipairs(DEMON_EXTRA) do rows[#rows + 1] = row end end
+  for _, row in ipairs(rows) do
     local map, x, y, s, fr, en, extra = row:match("^(%d+)|([%d.]+)|([%d.]+)|(%u+)|([^|]*)|([^|]*)|(.*)$")
     map = tonumber(map)
     if map then
@@ -69,11 +74,13 @@ local function mapName(map)
 end
 -- Maîtrises que ta classe peut apprendre et que tu n'as pas : { id, level, cost, price, masters = { lieu… } (le plus proche d'abord) }
 -- all : aussi celles que tu connais (known = true). price : chez le maître le plus proche, avec ta réduction de réputation
-function ns:WeaponsToLearn(all)
-  local c, out = class(), {}
+-- cls : une autre classe (pour préparer un autre personnage) : toutes ses maîtrises, rien n'est « connu »
+function ns:WeaponsToLearn(all, cls)
+  local c, out = cls or class(), {}
+  local other = cls and cls ~= class()
   local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
   for _, w in ipairs(weaponData()) do
-    local known = ns.TrainerKnown(w.id)
+    local known = not other and ns.TrainerKnown(w.id)
     if w.classes[c or ""] and (all or not known) then
       local masters = {}
       for _, list in pairs(places("armes")) do
@@ -100,6 +107,74 @@ function ns:WeaponsToLearn(all)
   return out
 end
 function ns.ServiceMapName(map) return mapName(map) end
+
+---------------------------------------------------------------------------
+-- Vendeurs de grimoires du démoniste (lignes « WARLOCK:demon » de ServicesData.lua)
+-- Ce que chacun vend : ceux des capitales et Greshka (Marais des Chagrins) vendent tout ; les autres, les grimoires de
+-- certains démons seulement, plus quelques grimoires à part. D'après l'addon OneForAll - Forever (Data/WarlockGrimoires.lua,
+-- GPL-3.0-or-later), lui-même d'après QuestieDB Forever. Greshka manque aux données des services : ajouté ici.
+---------------------------------------------------------------------------
+local DEMON_ONLY = {
+  ["Dannie Fizzwizzle"] = { Imp = true, Voidwalker = true },
+  ["Wren Darkspring"] = { Imp = true, [16376] = true },
+  ["Hraug"] = { Imp = true },
+  ["Kitha"] = { Imp = true, Voidwalker = true },
+  ["Cylina Darkheart"] = { Imp = true, Voidwalker = true, [16374] = true },
+  ["Dane Winslow"] = { Imp = true, [16373] = true },
+  ["Gina Lang"] = { Imp = true, Voidwalker = true },
+  ["Kayla Smithe"] = { Imp = true },
+}
+-- Grimoire vendu par deux marchands seulement (Dévorer la magie, rang 3)
+local DEMON_RARE = { [16382] = { ["Jubahl Corpseseeker"] = true, ["Greshka"] = true } }
+local DEMON_FR = { Imp = "diablotin", Voidwalker = "marcheur du Vide", Succubus = "succube", Felhunter = "chasseur corrompu" }
+ns._DEMON_FR = DEMON_FR
+local demonVendors
+local function demonList()
+  if demonVendors then return demonVendors end
+  demonVendors = {}
+  local rows = {}
+  for _, row in ipairs(ns.SERVICES and ns.SERVICES.classe or {}) do if row:find("|WARLOCK:demon", 1, true) then rows[#rows + 1] = row end end
+  for _, row in ipairs(DEMON_EXTRA) do rows[#rows + 1] = row end
+  for _, row in ipairs(rows) do
+    local map, x, y, s, fr, en = row:match("^(%d+)|([%d.]+)|([%d.]+)|(%u+)|([^|]*)|([^|]*)|")
+    if map then
+      local key = en ~= "" and en or fr
+      demonVendors[#demonVendors + 1] = { map = tonumber(map), x = tonumber(x), y = tonumber(y), side = s, key = key,
+        name = ns.LANG == "en" and key or fr, only = DEMON_ONLY[key] }
+    end
+  end
+  return demonVendors
+end
+-- Ce vendeur a-t-il ce grimoire ? (sans grimoire : vrai) ; succube et incube lisent les mêmes grimoires
+local function demonSells(v, item, family)
+  if not item then return true end
+  if DEMON_RARE[item] then return DEMON_RARE[item][v.key] == true end
+  if not v.only then return true end
+  family = family == "Incubus" and "Succubus" or family
+  return (v.only[family] or v.only[item]) and true or false
+end
+-- Vendeurs de ton camp (ou de tous les camps), ceux de ta zone d'abord, puis ceux qui vendent tout.
+-- item / family : seulement ceux qui vendent ce grimoire. Chaque vendeur : map, x, y, name, side, only (démons, en français)
+function ns:DemonTomeVendors(item, family, anySide)
+  local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  local out = {}
+  for _, v in ipairs(demonList()) do
+    if (anySide or forMe(v.side)) and demonSells(v, item, family) then
+      local only
+      if v.only then
+        only = {}
+        for _, d in ipairs({ "Imp", "Voidwalker", "Succubus", "Felhunter" }) do if v.only[d] then only[#only + 1] = ns.Tr(DEMON_FR[d]) end end
+      end
+      out[#out + 1] = { map = v.map, x = v.x, y = v.y, name = v.name, side = v.side, only = only, all = not v.only }
+    end
+  end
+  table.sort(out, function(a, b)
+    if (a.map == here) ~= (b.map == here) then return a.map == here end
+    if a.all ~= b.all then return a.all end
+    return a.name < b.name
+  end)
+  return out
+end
 
 ---------------------------------------------------------------------------
 -- Repères de la carte

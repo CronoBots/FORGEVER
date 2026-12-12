@@ -634,12 +634,22 @@ end
 ---------------------------------------------------------------------------
 -- Liste de souhaits
 ---------------------------------------------------------------------------
-function ns:Wishlist()
+-- key : un autre de tes personnages (sa liste, vue et modifiée depuis la fenêtre) ; sinon toi
+function ns:Wishlist(key)
   self.db.wish = self.db.wish or {}
-  local w = self.db.wish[self.charKey]
-  if not w then w = {}; self.db.wish[self.charKey] = w end
+  key = key or self.charKey
+  local w = self.db.wish[key]
+  if not w then w = {}; self.db.wish[key] = w end
   return w
 end
+-- Personnage pour qui tu prépares (« Planifier comme ce personnage », page Personnages) : la liste de souhaits de la
+-- fenêtre (étoiles, clic droit) est la sienne ; false : toi
+function ns:PlanForKey()
+  local k = hub and hub.planFor
+  if k and k ~= self.charKey and self.db.chars and self.db.chars[k] then return k end
+  return nil
+end
+function ns:HubWishlist() return self:Wishlist(self:PlanForKey()) end
 -- Vider la liste : tout (après une question), ou seulement les objets qui ne t'améliorent plus
 function ns:CleanWishlist(all)
   local w = self:Wishlist()
@@ -655,12 +665,18 @@ function ns:CleanWishlist(all)
   ns.Notice(n > 0 and (n .. (n > 1 and " objets retirés : ils ne t'améliorent plus." or " objet retiré : il ne t'améliore plus.")) or "Tous les objets de ta liste t'améliorent encore.")
   self:RefreshHub()
 end
-function ns:ToggleWish(id)
+-- key : la liste d'un autre de tes personnages
+function ns:ToggleWish(id, key)
   if not id then return end
-  local w = self:Wishlist()
+  local w = self:Wishlist(key)
   w[id] = not w[id] or nil
   local name = itemName(id)
-  ns.Notice(name .. (w[id] and " ajouté à ta liste de souhaits." or " retiré de ta liste de souhaits."))
+  if key and key ~= self.charKey then
+    ns.Notice(string.format(w[id] and ns.FrEn("%s ajouté à la liste de souhaits de %s.", "%s added to %s's wishlist.")
+      or ns.FrEn("%s retiré de la liste de souhaits de %s.", "%s removed from %s's wishlist."), name, ns.ShortName(key)))
+  else
+    ns.Notice(name .. (w[id] and " ajouté à ta liste de souhaits." or " retiré de ta liste de souhaits."))
+  end
   self:RefreshHub()
 end
 
@@ -966,7 +982,7 @@ local function itemDetail(d)
     info.tags[#info.tags + 1] = { string.format("Rang JcJ %d requis", ns:PvPRankRequired(db)), { 1, 0.55, 0.2 } }
   end
   if db and not wear then info.tags[#info.tags + 1] = { "Pas pour toi", { 1, 0.4, 0.4 } } end
-  if id and ns:Wishlist()[id] then info.tags[#info.tags + 1] = { "Liste de souhaits", accent() } end
+  if id and ns:HubWishlist()[id] then info.tags[#info.tags + 1] = { "Liste de souhaits", accent() } end
 
   -- Pour ta spé
   if ns.isNum(pct) or ns.isNum(diff) then
@@ -1046,7 +1062,9 @@ local function itemDetail(d)
     if not any then info.lines[#info.lines + 1] = { "Tu portes", GREY .. "Rien à cet emplacement|r", block = true } end
   end
   if id then
-    info.primary = { ns:Wishlist()[id] and "Retirer de ma liste de souhaits" or "Ajouter à ma liste de souhaits", function() ns:ToggleWish(id) end }
+    local pk = ns:PlanForKey()
+    info.primary = { ns:HubWishlist()[id] and (pk and "Retirer de sa liste de souhaits" or "Retirer de ma liste de souhaits")
+      or (pk and "Ajouter à sa liste de souhaits" or "Ajouter à ma liste de souhaits"), function() ns:ToggleWish(id, pk) end }
   end
   if link then info.secondary = { "Lien dans le chat", function() linkInChat(link) end } end
   return info
@@ -1151,7 +1169,7 @@ local function rowOnClick(self, button)
   local d = self.data
   if not d or self.isHead then return end
   if button == "RightButton" and d.onRightClick then d.onRightClick() return end
-  if button == "RightButton" and d.id and not d.noWish then ns:ToggleWish(d.id) return end
+  if button == "RightButton" and d.id and not d.noWish then ns:ToggleWish(d.id, ns:PlanForKey()) return end
   -- Ctrl + clic : essayer l'objet sur ton personnage (cabine d'essayage du jeu), comme partout dans le jeu
   if IsControlKeyDown and IsControlKeyDown() and (d.id or d.link) then
     local _, _, link = itemName(d.id, d.link)
@@ -1419,7 +1437,7 @@ local function fillRow(r, d)
   else
     r.bar:Hide()
   end
-  if d.id and ns:Wishlist()[d.id] then r.star:SetVertexColor(rgb(accent())); r.star:Show() else r.star:Hide() end
+  if d.id and ns:HubWishlist()[d.id] then r.star:SetVertexColor(rgb(accent())); r.star:Show() else r.star:Hide() end
   paintRow(r)
   r:Show()
 end
@@ -1522,6 +1540,13 @@ local function buildTalentGrid(f)
   g:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", 0, 0)
   g.panels, g.buttons, g.lines = {}, {}, {}
   g.buildRole, g.treePts, g.treeRank = false, {}, {}
+  -- Ordre des points du plan (planificateur), sous les arbres
+  g.orderList, g.whyClass = false, false
+  local bar = CreateFrame("Frame", nil, g); bar.icons = {}
+  bar.empty = text(bar, "GameFontDisableSmall", 11); bar.empty:SetPoint("LEFT", 4, 0)
+  bar.label = text(bar, "GameFontNormalSmall", 11); bar.label:SetPoint("LEFT", 4, 0)
+  bar:Hide()
+  g.orderBar = bar
   for i = 1, 3 do
     local p = CreateFrame("Frame", nil, g)
     p.bg = p:CreateTexture(nil, "BACKGROUND")
@@ -1615,6 +1640,13 @@ local function talentButton(g, i)
     local shown = false
     if e.spell and GameTooltip.SetSpellByID then shown = pcall(GameTooltip.SetSpellByID, GameTooltip, e.spell) end
     if not shown then ns.TrAdd(GameTooltip, e.name, 1, 1, 1) end
+    -- Rang suivant : son texte, tel que le jeu le donne (à partir du rang montré : appris, ou prévu dans le plan)
+    local nextText = ns.TalentNextRankText and ns.TalentNextRankText(self.grid.whyClass or nil, e, e.rank)
+    if nextText then
+      ns.TrAdd(GameTooltip, " ")
+      ns.TrAdd(GameTooltip, string.format(ns.FrEn("Rang suivant (%d/%d) :", "Next rank (%d/%d):"), e.rank + 1, e.max), 0.65, 0.85, 1)
+      GameTooltip:AddLine(nextText, 0.75, 0.82, 0.92, true)
+    end
     ns.TrAdd(GameTooltip, " ")
     if self.whyTalent then
       ns.TrAdd(GameTooltip, "À quoi il sert : " .. self.whyTalent, 0.55, 0.85, 1, true)
@@ -1661,6 +1693,47 @@ local function talentButton(g, i)
   return b
 end
 
+-- Ordre des points du plan : une petite icône par point, du niveau 10 au niveau 60, sous les arbres
+local ORDER_STEP, ORDER_H = 14, 22
+local function orderTip(self)
+  GameTooltip:SetOwner(self, "ANCHOR_TOP")
+  if self.level then
+    ns.TrAdd(GameTooltip, string.format(ns.FrEn("Niveau %d", "Level %d"), self.level), 1, 0.82, 0)
+    GameTooltip:AddLine(string.format("%s  %d/%d", self.tname or "?", self.rank or 1, self.max or 1), 1, 1, 1)
+  end
+  ns.TrAdd(GameTooltip, "Le talent à prendre à chaque niveau, dans l'ordre où tu as cliqué. Gardé avec le plan.", 0.7, 0.7, 0.7, true)
+  GameTooltip:Show()
+end
+local function drawTalentOrder(g, H)
+  local bar = g.orderBar
+  local list = g.orderList
+  if not list then bar:Hide() return end
+  bar:ClearAllPoints(); bar:SetPoint("TOPLEFT", g, "TOPLEFT", 0, -(H + 4)); bar:SetPoint("TOPRIGHT", g, "TOPRIGHT", 0, -(H + 4)); bar:SetHeight(ORDER_H - 4)
+  bar:Show()
+  bar.label:SetText(#list > 0 and ns.Tr("Ordre des points") or "")
+  bar.empty:SetText(#list == 0 and ns.Tr("Clique les talents dans l'ordre où tu veux mettre les points : leurs icônes s'alignent ici.") or "")
+  local x0 = (bar.label.GetStringWidth and bar.label:GetStringWidth() or 90) + 14
+  local seen = {}
+  for i, e in ipairs(list) do
+    local b = bar.icons[i]
+    if not b then
+      b = CreateFrame("Frame", nil, bar); b:SetSize(ORDER_STEP - 1, ORDER_STEP - 1)
+      pcall(b.EnableMouse, b, true)
+      b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetPoint("TOPLEFT", -1, 1); b.bg:SetPoint("BOTTOMRIGHT", 1, -1)
+      pcall(b.bg.SetColorTexture, b.bg, 0, 0, 0, 0.85)
+      b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetAllPoints(); pcall(b.tex.SetTexCoord, b.tex, 0.08, 0.92, 0.08, 0.92)
+      b:SetScript("OnEnter", orderTip); b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      bar.icons[i] = b
+    end
+    seen[e] = (seen[e] or 0) + 1
+    b.level, b.tname, b.rank, b.max = i + 9, e.name, seen[e], e.max
+    b.tex:SetTexture(e.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    b:ClearAllPoints(); b:SetPoint("LEFT", bar, "LEFT", x0 + (i - 1) * ORDER_STEP, 0)
+    b:Show()
+  end
+  for i = #list + 1, #bar.icons do bar.icons[i]:Hide() end
+end
+
 local function talentLine(g, i)
   local l = g.lines[i]
   if not l then l = g:CreateTexture(nil, "BORDER"); g.lines[i] = l end
@@ -1688,6 +1761,8 @@ local function drawTalentGrid(g, trees, cmp)
   for _, l in ipairs(g.lines) do l:Hide() end
   local W = g:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W - 16 end
   local H = g:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 420 end
+  if g.orderList then H = H - ORDER_H end -- (la place de l'ordre des points, sous les arbres)
+  drawTalentOrder(g, H)
   local gap = 8
   local pw = (W - gap * 2) / 3
   local maxTier = 1

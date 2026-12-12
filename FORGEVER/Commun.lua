@@ -71,6 +71,7 @@ end
 -- Cibler un PNJ d'un clic, et le marquer d'un crâne si tu en as le droit : un seul bouton sécurisé du jeu (cibler est
 -- une action protégée), posé hors combat sur ce que la souris survole, sans y être accroché. En combat, rien : le jeu
 -- l'interdit, le clic garde son effet ordinaire. mod = "alt" : seulement Alt + clic, le clic simple reste celui dessous.
+-- noMark : cibler sans poser de crâne (une bête à apprivoiser ou qui enseigne une technique).
 ---------------------------------------------------------------------------
 local targetBtn
 local function targetButton()
@@ -98,7 +99,7 @@ local function targetButton()
       return
     end
     -- La cible est le bon PNJ : un crâne au-dessus, s'il n'a pas déjà une marque
-    if UnitExists("target") and UnitName("target") == self.who and not GetRaidTargetIndex("target") then pcall(SetRaidTarget, "target", 8) end
+    if not self.noMark and UnitExists("target") and UnitName("target") == self.who and not GetRaidTargetIndex("target") then pcall(SetRaidTarget, "target", 8) end
   end)
   local ev = CreateFrame("Frame")
   ev:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -106,7 +107,7 @@ local function targetButton()
   targetBtn = b
   return b
 end
-function ns.TargetOver(owner, name, mod)
+function ns.TargetOver(owner, name, mod, noMark)
   if InCombatLockdown() or not (owner and ns.isStr(name) and name ~= "") then return false end
   local l, bt, w, h = owner:GetLeft(), owner:GetBottom(), owner:GetWidth(), owner:GetHeight()
   if not (ns.isNum(l) and ns.isNum(bt) and ns.isNum(w) and ns.isNum(h)) then return false end
@@ -114,7 +115,7 @@ function ns.TargetOver(owner, name, mod)
   local macro = "/targetexact " .. name
   b:SetAttribute("type1", (not mod) and "macro" or nil); b:SetAttribute("macrotext1", (not mod) and macro or nil)
   b:SetAttribute("alt-type1", mod == "alt" and "macro" or nil); b:SetAttribute("alt-macrotext1", mod == "alt" and macro or nil)
-  b.owner, b.mod, b.who = owner, mod or false, name
+  b.owner, b.mod, b.who, b.noMark = owner, mod or false, name, noMark and true or false
   -- Même place et même taille que le cadre survolé, mais posé sur l'écran lui-même
   local s = (owner:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
   b:ClearAllPoints()

@@ -20,24 +20,34 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Analyse tes sacs** et liste toutes les améliorations, emplacement par emplacement : anneaux et bijoux par paire, arme à deux mains comparée à main droite + main gauche.
 - **Équipe le meilleur set** en un clic, hors combat. Les objets « lié quand équipé » ne sont jamais équipés automatiquement.
 - **Poids modifiables** en jeu, ou importables d'un coup avec `/wfo import`.
-- **Touches à choisir** (Options du jeu › Raccourcis › FORGEVER) : la fenêtre, chacune de ses pages, la guilde, la discussion.
+- **Touches à choisir** (Options du jeu › Raccourcis › FORGEVER) : la fenêtre, chacune de ses pages (talents, livres de
+  bibliothèque et familiers compris), la guilde, la discussion.
 - **Réglages à partager** : un texte à copier (Réglages › Partager tes réglages), qu'un ami colle chez lui.
 - **Pendant la montée de niveau** : avant le niveau 60, les scores suivent ton niveau (plus d'Endurance et d'Esprit au début), d'après la forme des poids de Geared Forever reprise par OneForAll (voir NOTICE.md).
 - **Ensembles** (Équipement › Ensembles) : tous les ensembles du jeu, les pièces que tu as déjà (portées, en sac, sur tes autres personnages) et les bonus que tu portes.
-- **Autres classes** : BiS d'une autre classe (page Améliorations) et sorts de son maître (page Sorts à apprendre), pour préparer un autre personnage.
+  Choix du palier (T0, T0.5, T1 de Forever, T1 à T3, JcJ) ; un clic sur une pièce ouvre le donjon sur le boss qui la donne, sa quête ou les métiers.
+- **Autres classes** : BiS d'une autre classe (page Améliorations) et sorts de son maître (page Sorts à apprendre), pour préparer un autre personnage :
+  aussi ses techniques de familier, ses sorts de quête de classe, ses maîtrises d'armes et ses grimoires.
+- **Vendeurs de grimoires** (démoniste, page Sorts à apprendre) : ceux de ton camp, ce que chacun vend, un repère d'un clic ;
+  l'infobulle d'un grimoire dit qui le vend.
 - **Persos** : le détail de chacun (lieu, repos estimé, or, réputations, équipement porté) ; cacher un personnage
-  jusqu'à sa prochaine connexion ou pour toujours ; oublier un personnage supprimé.
+  jusqu'à sa prochaine connexion ou pour toujours ; oublier un personnage supprimé. Le rang de chaque métier, « Zzz »
+  quand il se repose, une icône quand une recharge est prête. Sa liste de souhaits se voit et se modifie (Liste de
+  souhaits › Pour) ; clic droit › « Planifier comme ce personnage » : sa classe, sa liste et l'hôtel des ventes pour lui.
 - **Réputations** (Persos › Réputations) : toutes les factions, ton rang, leurs intendants (un clic pose un repère) et ce
   qu'ils vendent à chaque rang.
 - **Quêtes de classe** (Persos › Quêtes de classe) : sorts, montures et objets de classe étape par étape pour ta race, la
   prochaine quête et son donneur ; aussi les chaînes spéciales de Forever.
 - **Familiers** (Persos › Familiers) : familles, techniques et rangs connus, bêtes qui les enseignent, bêtes rares, maîtres
-  des familiers ; l'alerte des bêtes qui enseignent se règle technique par technique.
+  des familiers ; l'alerte des bêtes qui enseignent se règle technique par technique. Tes familiers et leur niveau (lus à
+  l'écurie), une bête cherchée par son nom ou sa zone, repère et carte d'un clic ; les rangs connus lus dans la fenêtre
+  Dressage des bêtes. Sur l'alerte : « Cibler » la bête (hors combat) et « Ignorer cette technique ».
 - **Partage de quêtes** : « Tout partager » (une quête par clic), « Partager au groupe » depuis la fiche d'un donjon, et les
   quêtes déjà faites dites aux équipiers qui ont l'addon.
 - **Planifier les talents** (Talents › Afficher › Planifier) : toutes les classes, deux plans chacune, clic pour un point,
   clic droit pour le retirer, niveau de chaque point ; importer un lien de talentsforever.com ou wowforevertalents.com,
-  copier son plan, reprendre ses talents.
+  copier son plan, reprendre ses talents. L'ordre des points s'aligne en petites icônes sous les arbres ; l'infobulle
+  d'un talent montre le texte de son rang suivant.
 - **Jeux de la guilde** : tables à plusieurs (Death Roll, Haut/Bas, jusqu'à 10 joueurs) annoncées à la guilde et
   rejointes d'un clic, invitation à sa table, historique de tes parties, raccourci clavier, tables ouvertes dans la barre
   d'infos. Toujours sans mise : on compte seulement les parties.
@@ -141,6 +151,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 | `/wfo hv` | Page de l'hôtel des ventes |
 | `/wfo verif` | Vérifier que le jeu fournit toutes les fonctions utilisées par l'addon (fait aussi tout seul à chaque connexion) |
 | `/wfo où` | Ta zone et tes coordonnées |
+| `/wfo rangs` | Les sorts de tes barres à un rang dépassé, et où ils sont |
 | `/wfo merci` | Les derniers buffs reçus d'autres joueurs |
 | `/wfo partage` | Proposer tes quêtes à ton groupe (celles du donjon où tu es, sinon toutes), avec le partage du jeu |
 | `/wfo erreurs effacer` | Effacer les erreurs de l'addon notées |
@@ -259,7 +270,7 @@ La roue à droite du menu (ou `/wfo confort`) ouvre les réglages : un sujet à 
 - **Cadres et infobulles :** flèches sur les améliorations, bonus courts, désenchantement, recettes, infobulle à la souris, couleurs de classe, fenêtres du jeu à déplacer et à agrandir.
 - **Discussion et groupe :** invitations par mot-clé, duels refusés, copier la discussion, remercier ceux qui te renforcent.
 - **Minicarte :** boutons des autres addons rangés dans une barre, minicarte carrée.
-- **Outils :** barre d'infos, rappel de buffs, rangs de sorts dépassés, jeux entre membres de la guilde (`/wfo jeux`).
+- **Outils :** barre d'infos, rappel de buffs, rangs de sorts dépassés (à la connexion, au niveau gagné et chez le maître ; barres, manette et clics sur les cadres), jeux entre membres de la guilde (`/wfo jeux`).
 - **Alertes et suivis :** techniques de familier, temps de recharge de tous tes personnages, temps et gains de chaque donjon avec historique.
 
 FORGEVER fait tout lui-même et ne s'efface devant aucun autre addon d'aide : tu peux n'en garder qu'un. Tes réglages de OneForAll sont repris une fois. Aucune aide n'agit sur une fonction protégée du jeu ni pendant un combat à ta place.

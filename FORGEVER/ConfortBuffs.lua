@@ -19,7 +19,7 @@ ns.ConfortDefine("alertes", "Buffs", {
 ns.ConfortDefine("cadres", "Barres d'action", {
   { key = "buffBar", label = "Le sort d'un buff manquant brille", desc = "Dans ta barre, une lueur douce sur le buff que tu as oublié ou qui va finir.", def = false,
     more = { { key = "buffBarChoice", kind = "action", button = "Choisir…", run = function() ns:ShowBuffChoice() end } } },
-  { key = "lowRank", label = "Sorts de rang dépassé", desc = "Après une visite chez ton maître, te propose de mettre le nouveau rang dans tes barres.", def = false, ofa = "lowRank", ofaDef = true,
+  { key = "lowRank", label = "Sorts de rang dépassé", desc = "À la connexion, en gagnant un niveau et après une visite chez ton maître, te propose de mettre le nouveau rang dans tes barres et tes clics sur les cadres. Liste : /wfo rangs.", def = false, ofa = "lowRank", ofaDef = true,
     more = { { key = "lowRankCheck", kind = "action", button = "Vérifier", run = function() ns:CheckLowRanks(true) end },
       { key = "lowRankKept", kind = "action", button = "Rangs gardés…", run = function() ns:ShowConfortList("ranks") end } } },
 })
@@ -745,23 +745,69 @@ local function keep()
   c.keepRank = c.keepRank or {}
   return c.keepRank
 end
+-- Clics sur les cadres (options du jeu, « Lancer d'un clic ») : les sorts liés à un bouton de la souris
+local function clickBinds()
+  local CB = C_ClickBindings
+  if not (CB and CB.GetProfileInfo) then return {} end
+  local ok, list = pcall(CB.GetProfileInfo)
+  return ok and type(list) == "table" and list or {}
+end
+local function bindIsSpell(b)
+  local spell = Enum and Enum.ClickBindingType and Enum.ClickBindingType.Spell or 1
+  return type(b) == "table" and b.type == spell and num(b.actionID) ~= nil
+end
+-- Où est une case : barres comme le jeu les nomme (barre 1 à 8, de posture, de la manette)
+local function slotPlace(slot)
+  if slot > 180 then return string.format(ns.FrEn("manette, case %d", "gamepad, slot %d"), slot) end
+  if slot >= 145 then return string.format(ns.FrEn("barre %d", "bar %d"), 6 + math.floor((slot - 145) / 12)) end
+  if slot >= 73 then return string.format(ns.FrEn("barre de posture %d", "stance bar %d"), 1 + math.floor((slot - 73) / 12)) end
+  if slot >= 13 and slot <= 24 then return ns.FrEn("barre 1, page 2", "bar 1, page 2") end
+  local bar = ({ [3] = 4, [4] = 5, [5] = 3, [6] = 2 })[math.ceil(slot / 12)] or 1
+  return string.format(ns.FrEn("barre %d", "bar %d"), bar)
+end
+local function placesOf(x)
+  local seen, out = {}, {}
+  for _, slot in ipairs(x.slots) do
+    local p = slotPlace(slot)
+    if not seen[p] then seen[p] = true; out[#out + 1] = p end
+  end
+  if x.binds and #x.binds > 0 then out[#out + 1] = ns.FrEn("clic sur les cadres", "click casting") end
+  return table.concat(out, ", ")
+end
+ns._LowRankPlace = slotPlace -- (tests)
 local function lowRanks()
   local out, by, known = {}, {}, spellbook()
-  for slot = 1, 180 do
-    -- (121 à 144 : barres remplacées par le jeu, véhicules et formes spéciales)
-    local id = (slot <= 120 or slot > 144) and slotSpell(slot)
+  local function add(id, where, what)
     local name = id and spellName(id)
     local best = name and known[name]
     local rank = best and rankOf(id)
     if rank and best.rank and best.rank > rank and not keep()[id] then
       local x = by[id]
-      if not x then x = { id = id, name = name, rank = rank, to = best.id, best = best.rank, slots = {} }; by[id] = x; out[#out + 1] = x end
-      x.slots[#x.slots + 1] = slot
+      if not x then x = { id = id, name = name, rank = rank, to = best.id, best = best.rank, slots = {}, binds = {} }; by[id] = x; out[#out + 1] = x end
+      table.insert(x[where], what)
     end
   end
+  -- Avec la manette, ses barres vont jusqu'à la case 240
+  local last = tostring(ns.ConfortGetCVar and ns.ConfortGetCVar("GamePadEnable") or "0") == "1" and 240 or 180
+  for slot = 1, last do
+    -- (121 à 144 : barres remplacées par le jeu, véhicules et formes spéciales)
+    local id = (slot <= 120 or slot > 144) and slotSpell(slot)
+    if id then add(id, "slots", slot) end
+  end
+  for i, b in ipairs(clickBinds()) do if bindIsSpell(b) then add(b.actionID, "binds", i) end end
   return out
 end
 ns._LowRanks = lowRanks -- (tests)
+-- Liste écrite en réponse à /wfo rangs : chaque sort, son rang, le meilleur, et où il est
+function ns:LowRankLines()
+  book = nil
+  local list, out = lowRanks(), {}
+  for _, x in ipairs(list) do
+    out[#out + 1] = string.format(ns.FrEn("%s : rang %d, tu connais le rang %d · %s", "%s: rank %d, you know rank %d · %s"), x.name, x.rank, x.best, placesOf(x))
+  end
+  if #out == 0 then out[1] = ns.Tr("Tes barres ont déjà les meilleurs rangs de tes sorts.") end
+  return out
+end
 -- Rangs que tu as choisi de garder : la liste, pour en reprendre un (il sera de nouveau proposé)
 ns.CONFORT_LISTS = ns.CONFORT_LISTS or {}
 ns.CONFORT_LISTS.ranks = { spell = true, title = "Rangs gardés", hint = "Ces sorts ne te sont plus proposés au nouveau rang. × : de nouveau proposé.",
@@ -780,6 +826,12 @@ local function replace(x)
       ClearCursor() -- l'ancien rang est resté sur le curseur
     end
   end
+  -- Clics sur les cadres : le profil du jeu relu, le nouveau rang mis à la place de l'ancien, sur ton clic
+  if x.binds and #x.binds > 0 and C_ClickBindings and C_ClickBindings.SetProfileByInfo then
+    local list, changed = clickBinds(), false
+    for _, b in ipairs(list) do if bindIsSpell(b) and b.actionID == x.id then b.actionID, changed = x.to, true end end
+    if changed then pcall(C_ClickBindings.SetProfileByInfo, list) end
+  end
   return true
 end
 local function without(x)
@@ -789,15 +841,22 @@ end
 function drawRanks()
   rankWin:List(found, function(r, x)
     r:Fill(x, { icon = ns:SpellIcon(x.to), name = x.name, info = "Rang " .. x.rank .. " → " .. x.best, link = "spell:" .. x.to,
+      tip = ns.FrEn("Dans : ", "In: ") .. placesOf(x),
       button = "Remplacer", act = function() if replace(x) then without(x) end end,
       drop = function() keep()[x.id] = true; without(x) end, dropTip = "Garder ce rang, ne plus demander" })
   end, nil, 40)
   rankWin.all:Restyle()
 end
-function ns:CheckLowRanks(asked)
+-- only : à la connexion, seulement les sorts vus aux deux lectures (le grimoire et les barres arrivent peu à peu)
+function ns:CheckLowRanks(asked, only)
   if asked then book = nil end
   if not calm() then if asked then ns.Notice("Attends la fin du combat pour changer tes barres.") end return end
   local list, fresh = lowRanks(), false
+  if only then
+    local kept = {}
+    for _, x in ipairs(list) do if only[x.id .. ">" .. x.to] then kept[#kept + 1] = x end end
+    list = kept
+  end
   for _, x in ipairs(list) do
     local k = x.id .. ">" .. x.to
     if not shown[k] then shown[k], fresh = true, true end
@@ -829,9 +888,29 @@ local function checkSoon()
     if not trainerOpen then book = nil; ns.ConfortCalm("lowRank", function() if ns:ConfortOn("lowRank") then ns:CheckLowRanks() end end) end
   end)
 end
-ns.ConfortEvent("lowRank", { "TRAINER_SHOW", "TRAINER_CLOSED", "LEARNED_SPELL_IN_SKILL_LINE" }, function(event)
+ns.ConfortEvent("lowRank", { "TRAINER_SHOW", "TRAINER_CLOSED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_LEVEL_UP" }, function(event)
   -- Pendant la visite, les sorts s'achètent un à un : une seule fenêtre, en partant
   if event == "TRAINER_SHOW" then trainerOpen = true return end
   if event == "TRAINER_CLOSED" then trainerOpen = false end
   checkSoon()
+end)
+-- À la connexion (ou en allumant l'option) : une lecture après 8 s, une autre après 12 s ; seuls les sorts vus aux deux
+-- sont proposés (barres et grimoire encore incomplets juste après l'écran de chargement)
+local loginTurn = 0
+ns.ConfortWhen("lowRank", function(on)
+  loginTurn = loginTurn + 1
+  if not on then return end
+  local mine = loginTurn
+  C_Timer.After(8, function()
+    if mine ~= loginTurn or not ns:ConfortOn("lowRank") then return end
+    book = nil
+    local first = {}
+    for _, x in ipairs(lowRanks()) do first[x.id .. ">" .. x.to] = true end
+    if not next(first) then return end
+    C_Timer.After(4, function()
+      if mine ~= loginTurn or not ns:ConfortOn("lowRank") then return end
+      book = nil
+      ns.ConfortCalm("lowRank", function() if ns:ConfortOn("lowRank") then ns:CheckLowRanks(false, first) end end)
+    end)
+  end)
 end)
