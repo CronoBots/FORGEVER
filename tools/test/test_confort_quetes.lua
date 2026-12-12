@@ -428,6 +428,23 @@ LOADED_ADDONS.OneForAll = true; OneForAllDB = { qol = {}, questShare = { popup =
 check("OneForAll installé : proposé quand même", share.win._shown); LOADED_ADDONS.OneForAll = nil; OneForAllDB = nil
 share.shown = nil; dirty(); ns:SetConfort("questShare", false); check("coupé : fenêtre fermée", not share.win._shown)
 INSTANCE = false
+-- /wfo partage : à la main, hors d'un donjon, toutes tes quêtes que ton groupe peut prendre (même l'option coupée)
+local GROUPED = false
+IsInGroup = function() return GROUPED end
+GetNumSubgroupMembers = function() return 1 end
+UnitName = function(u) if u == "party1" then return "Godan", "Hurlesang" end return oldName(u) end
+SCREEN = {}; SlashCmdList.WFOPTIMIZER("partage")
+check("/wfo partage seul : il faut un groupe", SCREEN[#SCREEN] and SCREEN[#SCREEN]:find("en groupe", 1, true))
+GROUPED = true
+LOG = {}; quete(1486, false, "Les peaux communes"); quete(7001, false, "Une quête des champs"); PUSH[1486] = true; PUSH[7001] = true; ON[1491] = nil
+pushed = {}
+SlashCmdList.WFOPTIMIZER("share")
+check("/wfo share hors donjon : toutes tes quêtes partageables", share.win._shown and #share.list == 2, #share.list)
+share.rows[2].button._scripts.OnClick(share.rows[2].button); check("un clic : partagée par le jeu", #pushed == 1 and pushed[1] == 7001, pushed[1])
+PUSH[1486], PUSH[7001] = false, false; share.win:Hide(); SCREEN = {}
+SlashCmdList.WFOPTIMIZER("partage")
+check("rien à partager : dit à l'écran", not share.win._shown and SCREEN[#SCREEN] and SCREEN[#SCREEN]:find("ne peut prendre tes quêtes.", 1, true))
+GROUPED = false
 
 -- Zones pas encore explorées --------------------------------------------------------------------------------------------
 local fog = ns._ConfortFog

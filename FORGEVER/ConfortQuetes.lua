@@ -1215,6 +1215,8 @@ end
 ns._ConfortShareHeard = heardDone -- (tests)
 if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, SYNC) end
 
+-- (/wfo partage hors d'un donjon : toutes les quêtes de ton journal que le jeu te laisse partager)
+local ALL = "all"
 local function scanShare()
   wipe(share.list)
   -- Donjon où tu es, ou celui choisi sur la page Donjons (« Partager au groupe », n'importe où en groupe)
@@ -1228,15 +1230,24 @@ local function scanShare()
   if #group == 0 then return share.list end
   sayDone(zone, #group)
   readLog()
-  for _, raw in ipairs(ns.INST_QUESTS[zone]) do
-    local id, _, req, side = raw:match("^(%d+)|([^|]*)|([^|]*)|([^|]*)|")
-    id = tonumber(id)
+  local function consider(id, req, side)
     if id and log.on[id] and yes(ask(C_QuestLog.IsPushableQuest, id)) then
       local full = questInfo(id)
       local q = { id = id, req = tonumber(req) or 0, side = side or "", class = full and full.class or 0, race = full and full.race, who = {} }
       for _, m in ipairs(group) do if canTake(m, q) then q.who[#q.who + 1] = m end end
       if #q.who > 0 then share.list[#share.list + 1] = q end
     end
+  end
+  if zone == ALL then
+    for _, id in ipairs(log.list) do
+      local full = questInfo(id)
+      consider(id, full and full.req, full and full.side)
+    end
+    return share.list
+  end
+  for _, raw in ipairs(ns.INST_QUESTS[zone] or {}) do
+    local id, _, req, side = raw:match("^(%d+)|([^|]*)|([^|]*)|([^|]*)|")
+    consider(tonumber(id), req, side)
   end
   return share.list
 end
@@ -1371,14 +1382,17 @@ local function checkShare()
 end
 ns._ConfortShare = share -- (tests)
 local shareSoon = grouped(1.5, checkShare)
--- Depuis la page Donjons : les quêtes de ce donjon à partager, n'importe où en groupe (en ville, à l'entrée)
+-- Depuis la page Donjons : les quêtes de ce donjon à partager, n'importe où en groupe (en ville, à l'entrée). Sans donjon
+-- (/wfo partage) : celui où tu es, sinon toutes les quêtes de ton journal. Le partage reste celui du jeu, un clic par quête.
 function ns.OpenQuestShare(zone)
   if not (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid()) then ns.Notice("Le partage de quêtes se fait en groupe, hors raid.") return end
+  if zone == nil and not dungeonHere() then zone = ALL end
   share.force, share.closed = zone, nil
+  log.dirty = true -- (relu maintenant : les aides qui le suivent sont peut-être coupées)
   local list = scanShare()
   if #list == 0 then
     share.force = nil
-    ns.Notice("Personne dans ton groupe ne peut prendre tes quêtes de ce donjon.")
+    ns.Notice(zone == ALL and "Personne dans ton groupe ne peut prendre tes quêtes." or "Personne dans ton groupe ne peut prendre tes quêtes de ce donjon.")
     return
   end
   share.shown = true
