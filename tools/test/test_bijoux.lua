@@ -38,6 +38,8 @@ C_Item.EquipItemByName = function(l, slot)
 end
 FireEvent("PLAYER_LOGIN"); for _ = 1, 20 do RunTimers() end
 local X = ns._Trinkets
+check("coupée au départ (12/12/2026 : demandé par le joueur)", not ns:ConfortOn("trinketBar") and not (X.bar() and X.bar():IsShown()))
+ns:SetConfort("trinketBar", true); for _ = 1, 3 do RunTimers() end
 check("rien à changer : pas de barre", not (X.bar() and X.bar():IsShown()))
 BAG[2], BAG[3], BAG[4] = { 13965 }, { 19406 }, { 99001 }
 FireEvent("BAG_UPDATE_DELAYED"); RunTimers()

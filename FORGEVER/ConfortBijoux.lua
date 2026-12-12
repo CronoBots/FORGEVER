@@ -5,7 +5,7 @@ local _, ns = ...
 -- Les deux boutons portés sont sécurisés et réglés une fois pour toutes (« utilise l'emplacement 13 », « 14 »).
 
 ns.ConfortDefine("equip", "Bijoux", {
-  { key = "trinketBar", label = "Barre de bijoux", desc = "Tes deux bijoux à l'écran : clic pour utiliser, survol pour en changer. Elle n'apparaît que si tu en as un autre dans tes sacs.", def = true },
+  { key = "trinketBar", label = "Barre de bijoux", desc = "Tes deux bijoux à l'écran : clic pour utiliser, survol pour en changer. Coupée au départ ; elle n'apparaît que si tu en as un autre dans tes sacs.", def = false },
   { key = "trinketSize", parent = "trinketBar", label = "Sa taille", desc = "Glisse un bijou pour la déplacer, hors combat.", kind = "choice", options = ns.CONFORT_SIZES, def = 100 },
 }, 30)
 

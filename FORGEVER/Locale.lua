@@ -3294,6 +3294,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Tes derniers donjons"] = "Your latest dungeons",
   ["Tes derniers farms"] = "Your last farms",
   ["Tes dernières mises en vente"] = "Your latest sales",
+  ["Tes deux bijoux à l'écran : clic pour utiliser, survol pour en changer. Coupée au départ ; elle n'apparaît que si tu en as un autre dans tes sacs."] = "Your two trinkets on screen: click to use, hover to swap. Off at first; it only shows when you have another one in your bags.",
   ["Tes deux bijoux à l'écran : clic pour utiliser, survol pour en changer. Elle n'apparaît que si tu en as un autre dans tes sacs."] = "Your two trinkets on screen: click to use, hover to swap. It only shows when you carry another one in your bags.",
   ["Tes enchères"] = "Your auctions",
   ["Tes ensembles"] = "Your sets",
