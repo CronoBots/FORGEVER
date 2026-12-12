@@ -64,6 +64,9 @@ local function toolRow(f, i)
   r.drop = false
   r.del = E.makeButton(r, "×", 22, 22, function() if r.drop then r.drop(r.x) end end, "ghost"); r.del:SetPoint("RIGHT", -4, 0)
   r.btn = E.makeButton(r, "", 84, 22, function() if r.act then r.act(r.x) end end, "secondary")
+  -- Second bouton, à gauche du premier (rappel des buffs : où et pour quelle spé) ; il reçoit son propre cadre
+  r.act2 = false
+  r.btn2 = E.makeButton(r, "", 84, 22, function(self) if r.act2 then r.act2(r.x, r.btn2) end end, "secondary")
   local function paint() r.box:SetColors(r.hover and E.skin().hover or E.skin().row, E.skin().border) end
   r.Paint = paint
   r:SetScript("OnEnter", function(self)
@@ -76,9 +79,11 @@ local function toolRow(f, i)
   end)
   r:SetScript("OnLeave", function(self) self.hover = false; paint(); GameTooltip:Hide() end)
   -- Contenu : check (true, false ou nil : pas de case), icon, name, color, info, button (texte, nil : sans bouton),
-  -- act (clic du bouton), drop et dropTip (croix à droite), click (clic de la ligne), link, tip
+  -- act (clic du bouton), button2, act2 et tip2 (second bouton, liste déroulante : act2(x, bouton)), drop et dropTip (croix à droite),
+  -- click (clic de la ligne), link, tip
   function r:Fill(x, c)
     self.x, self.link, self.tip, self.act, self.drop = x, c.link or false, c.tip or false, c.act or false, c.drop or false
+    self.act2 = c.act2 or false
     self.check:SetShown(c.check ~= nil)
     if c.check ~= nil then
       self.check:SetTexture(c.check and "Interface\\Buttons\\UI-CheckBox-Check" or "Interface\\Buttons\\UI-CheckBox-Up")
@@ -92,7 +97,18 @@ local function toolRow(f, i)
     self.btn:SetShown(c.button ~= nil)
     self.btn:ClearAllPoints(); self.btn:SetPoint("RIGHT", c.drop and -30 or -4, 0)
     if c.button then self.btn.text:SetText(c.button); self.btn:Restyle() end
-    self.info:ClearAllPoints(); self.info:SetPoint("RIGHT", c.button and self.btn or self, c.button and "LEFT" or "RIGHT", (c.drop and not c.button) and -34 or -8, 0)
+    self.btn2:SetShown(c.button2 ~= nil)
+    local last = c.button and self.btn or nil -- (ce qui est le plus à gauche à droite de la ligne)
+    if c.button2 then
+      self.btn2:SetLabel(c.button2 .. " ▾"); self.btn2.tip = c.tip2 or false
+      local tw = self.btn2.text:GetStringWidth()
+      self.btn2:SetWidth(math.max(70, math.ceil((ns.isNum(tw) and tw or #c.button2 * 6) + (self.btn2.arrowW or 0) + 22)))
+      self.btn2:ClearAllPoints()
+      if last then self.btn2:SetPoint("RIGHT", last, "LEFT", -6, 0) else self.btn2:SetPoint("RIGHT", c.drop and -30 or -4, 0) end
+      self.btn2:Restyle()
+      last = self.btn2
+    end
+    self.info:ClearAllPoints(); self.info:SetPoint("RIGHT", last or self, last and "LEFT" or "RIGHT", (c.drop and not last) and -34 or -8, 0)
     self.info:SetText(c.info or ""); self.info:SetTextColor(E.rgb(E.skin().muted))
     self.name:SetPoint("RIGHT", self.info, "LEFT", -6, 0)
     self:SetScript("OnClick", c.click and function() c.click(x) end or nil)
