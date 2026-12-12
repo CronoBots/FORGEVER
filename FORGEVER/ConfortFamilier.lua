@@ -30,10 +30,12 @@ local function nearest(list, v)
 end
 ns.DW_SCALES = SCALES
 local BOSS_MAX = { 3, 5, 8, 10, 15, 20 }
+-- Réglage « caché » de OneForAll (hideTime…) : ici, « montré »
+local function shownInOfa(v) if v == nil then return nil end return not v end
 local function bossMaxOpts() local o = { { 0, "Tous" } }; for _, v in ipairs(BOSS_MAX) do o[#o + 1] = { v, tostring(v) } end return o end
 ns.ConfortDefine("donjons", "Dans l'instance", {
   { key = "dungeonWindow", opt = "dungeonWindow", label = "Ouvrir la fenêtre du donjon en entrant", desc = "Une petite fenêtre avec les boss et le butin qui t'améliore." },
-  { key = "dwLock", parent = "dungeonWindow", label = "Fenêtre du donjon verrouillée", desc = "Elle ne bouge plus quand tu la glisses, et sa taille non plus.", def = false, changed = look },
+  { key = "dwLock", parent = "dungeonWindow", label = "Fenêtre du donjon verrouillée", desc = "Elle ne bouge plus quand tu la glisses, et sa taille non plus.", def = false, changed = look, ofa = "runTracker.locked" },
   { key = "dwScale", parent = "dungeonWindow", kind = "choice", label = "Taille de la fenêtre du donjon", desc = "Aussi en tirant son coin en bas à droite.", def = 100, changed = look,
     options = scaleOpts, ofa = "runTracker.scale", fromOfa = function(v) return ns.isNum(v) and nearest(SCALES, v * 100) or nil end },
   { key = "dwAlpha", parent = "dungeonWindow", kind = "choice", label = "Opacité de la fenêtre du donjon", def = 100, changed = look,
@@ -50,12 +52,12 @@ ns.ConfortDefine("donjons", "Dans l'instance", {
     ofa = "runTracker.questsFolded", fromOfa = function(v) if v == nil then return nil end return v == false end },
   { key = "dungeonRun", parent = "dungeonWindow", label = "Temps, expérience et or du donjon", desc = "En haut de la fenêtre du donjon. Survole la ligne pour voir ton record, clique pour tes derniers donjons, clic droit pour une nouvelle course.", def = true, ofa = "runTracker",
     more = { { key = "dungeonRuns", kind = "action", button = "Historique…", run = function() ns:ShowDungeonRuns() end } } },
-  { key = "runTime", parent = "dungeonRun", label = "Le temps", def = true, changed = foot },
+  { key = "runTime", parent = "dungeonRun", label = "Le temps", def = true, changed = foot, ofa = "runTracker.hideTime", fromOfa = shownInOfa },
   { key = "runDelta", parent = "runTime", label = "Écart avec ton record", desc = "En direct pendant la course : en vert ton avance, en rouge ton retard.", def = true, changed = foot },
   { key = "runStart", parent = "runTime", kind = "choice", label = "Le temps part", desc = "Pour la prochaine course. Chaque façon de compter a son record.", def = "entry", changed = foot,
     options = { { "entry", "En entrant" }, { "kill", "Au premier ennemi vaincu" }, { "boss", "Au premier boss" } } },
-  { key = "runXP", parent = "dungeonRun", label = "L'expérience gagnée", def = true, changed = foot },
-  { key = "runGold", parent = "dungeonRun", label = "L'or et le butin", def = true, changed = foot },
+  { key = "runXP", parent = "dungeonRun", label = "L'expérience gagnée", def = true, changed = foot, ofa = "runTracker.hideXP", fromOfa = shownInOfa },
+  { key = "runGold", parent = "dungeonRun", label = "L'or et le butin", def = true, changed = foot, ofa = "runTracker.hideGold", fromOfa = shownInOfa },
   { key = "wfoDungeon", label = "Dans un donjon, /wfo ouvre sa fiche", desc = "La commande /wfo et la touche de FORGEVER ouvrent directement la fiche du donjon où tu es : boss, butin et quêtes.", def = false },
   { key = "bossAlert", opt = "bossAlert", label = "Alerte avant un boss", desc = "Un bandeau et un son en ciblant un boss qui peut te donner une amélioration." },
 })
