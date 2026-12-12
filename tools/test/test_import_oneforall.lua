@@ -54,6 +54,8 @@ WFO_DB = { optsV = 11, -- (joueur arrivé après la 3.10 : tout coupé au dépar
 
 -- OneForAll : un champ de chaque sorte
 OneForAllDB = {
+  merchantLimited = { [2320] = true, [2321] = "u" }, trainerFees = { Alchemy = { [2330] = 50 } }, craftMode = { [2840] = "craft", [2841] = "buy" },
+  skillUp = { target = { Alchemy = 225, Bizarre = 10 }, skip = { Alchemy = { [7183] = true } }, noAlts = true },
   qol = { autoRepair = true, sellJunk = false, lootFeed = true, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
     lowRankKeep = { [1005] = true }, mmKeep = { LibDBIcon10_Foo = true }, mmOrder = { "LibDBIcon10_Bar", "LibDBIcon10_Foo" } },
   petAlertIgnore = { Cower = true, Growl = true },
@@ -90,6 +92,7 @@ OneForAllDB = {
 }
 local TAXI_MAP, TAXI_FEW -- (cartes des maîtres de vol : choisies plus bas, d'après les données de FORGEVER)
 OneForAllCharDB = {
+  skillUpPrep = { Alchemy = { [3371] = "buy" } },
   restock = { [2455] = 5 },
   junkList = { [1001] = true, [1002] = true },
   wishlist = { [5555] = true },
@@ -180,6 +183,10 @@ check("buff rappelé partout : rien à garder", c.buffWhere[13165] == nil)
 check("huile : seulement en raid", c.buffWhere.main == 4, c.buffWhere.main)
 check("buff : spé reprise", c.buffSpecs[19506] == 1, c.buffSpecs[19506])
 check("toutes les spés : rien à garder", c.buffSpecs[13165] == nil)
+check("plan : stock limité et prix du maître", ns.db.vendorLimited[2320] == true and ns.db.vendorLimited[2321] == "u" and ns.db.trainerCost[2330] == 50)
+check("plan : intermédiaire à fabriquer soi-même", ns.db.craftListMake[2840] == true and ns.db.craftListMake[2841] == nil)
+check("plan : sans tes autres personnages", ns:Confort("planAlts") == false)
+check("plan : objectif, recette écartée, acheter tout fait", ns.PlanTargets()[171] == 225 and ns.PlanIgnored()[7183] == true and ns.PlanPrep()[3371] == "buy")
 check("recharges tues reprises", ns.db.cdOff and ns.db.cdOff.tr and ns.db.cdOff.salt and ns.db.cdOff.s1234 and not ns.db.cdOff.moon)
 
 -- Ensembles et poids

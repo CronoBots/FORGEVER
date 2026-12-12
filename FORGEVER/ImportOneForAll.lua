@@ -948,6 +948,61 @@ local function importTalents()
 end
 
 ---------------------------------------------------------------------------
+-- Plan de montée des métiers (OneForAllDB.skillUp, merchantLimited, trainerFees, craftMode ; OneForAllCharDB.skillUpPrep)
+---------------------------------------------------------------------------
+local PROF_LINE = { Alchemy = 171, Blacksmithing = 164, Enchanting = 333, Engineering = 202, Leatherworking = 165, Tailoring = 197,
+  Cooking = 185, ["First Aid"] = 129, Mining = 186, Herbalism = 182, Skinning = 393, Fishing = 356 }
+-- Ce qui vaut pour tout le compte : stock limité vu chez les marchands, prix des maîtres, intermédiaires à fabriquer
+-- soi-même dans la liste de courses, « sans tes autres personnages »
+local function importPlanAccount()
+  local a, n = A(), 0
+  ns.db.vendorLimited = tbl(ns.db.vendorLimited) or {}
+  for id, v in pairs(tbl(a.merchantLimited) or {}) do
+    id = int(id)
+    if id and (v == true or v == "u") and ns.db.vendorLimited[id] == nil then ns.db.vendorLimited[id] = v; n = n + 1 end
+  end
+  ns.db.trainerCost = tbl(ns.db.trainerCost) or {}
+  for _, fees in pairs(tbl(a.trainerFees) or {}) do
+    for sp, cu in pairs(tbl(fees) or {}) do
+      sp, cu = int(sp), int(cu)
+      if sp and cu and cu >= 0 and ns.db.trainerCost[sp] == nil then ns.db.trainerCost[sp] = cu; n = n + 1 end
+    end
+  end
+  ns.db.craftListMake = tbl(ns.db.craftListMake) or {}
+  for id, mode in pairs(tbl(a.craftMode) or {}) do
+    id = int(id)
+    if id and mode == "craft" and ns.db.craftListMake[id] == nil then ns.db.craftListMake[id] = true; n = n + 1 end
+  end
+  local su = tbl(a.skillUp) or {}
+  if su.noAlts == true and ns:Confort("planAlts") ~= false and ns.SetConfort then ns:SetConfort("planAlts", false); n = n + 1 end
+  noteIf(n > 0, "relevés pour les métiers")
+end
+-- Ce qui vaut pour ce personnage : objectif de chaque métier, recettes écartées, acheter ou fabriquer un intermédiaire
+local function importPlanChar()
+  local su, n = tbl(A().skillUp) or {}, 0
+  local to = ns.PlanTargets and ns.PlanTargets() or {}
+  for prof, v in pairs(tbl(su.target) or {}) do
+    local line, v2 = PROF_LINE[prof], int(v)
+    if line and v2 and v2 >= 1 and v2 <= 300 and to[line] == nil then to[line] = v2; n = n + 1 end
+  end
+  local ign = ns.PlanIgnored and ns.PlanIgnored() or {}
+  for _, list in pairs(tbl(su.skip) or {}) do
+    for sp, on in pairs(tbl(list) or {}) do
+      sp = int(sp)
+      if sp and on and ign[sp] == nil then ign[sp] = true; n = n + 1 end
+    end
+  end
+  local prep = ns.PlanPrep and ns.PlanPrep() or {}
+  for _, list in pairs(tbl(C().skillUpPrep) or {}) do
+    for id, how in pairs(tbl(list) or {}) do
+      id = int(id)
+      if id and (how == "buy" or how == "craft") and prep[id] == nil then prep[id] = how; n = n + 1 end
+    end
+  end
+  noteIf(n > 0, "choix de ton plan de métier")
+end
+
+---------------------------------------------------------------------------
 -- Recharges de métier que tu ne voulais pas voir annoncées (OneForAllDB.profCdOff) → ns.db.cdOff (Cooldowns.lua)
 ---------------------------------------------------------------------------
 local CD_OFF = { transmute = "tr", [18560] = "moon", ["18560"] = "moon", [19566] = "salt", ["19566"] = "salt" }
@@ -969,12 +1024,12 @@ end
 local ACCOUNT = {
   { "opts", importOpts }, { "petIgnore", importPetIgnore }, { "minimap", importMinimap }, { "talents", importTalents },
   { "alts", importAlts }, { "flightTimes", importFlightTimes }, { "vendor", importVendorPrices }, { "reals", importRealsAccount },
-  { "favorites", importFavorites }, { "craftList", importCraftList }, { "cdOff", importCdOff },
+  { "favorites", importFavorites }, { "craftList", importCraftList }, { "cdOff", importCdOff }, { "plan", importPlanAccount },
 }
 local CHARACTER = {
   { "lists", importItemLists }, { "wish", importOldWishlist }, { "buffs", importBuffs }, { "gearSets", importGearSets },
   { "weights", importWeights }, { "runs", importRuns }, { "flights", importFlightsKnown }, { "books", importBooks },
-  { "pets", importPets }, { "realsDay", importRealsDay }, { "prep", importPrepHide }, { "budget", importBudget }, { "bank", importBank },
+  { "pets", importPets }, { "realsDay", importRealsDay }, { "prep", importPrepHide }, { "budget", importBudget }, { "bank", importBank }, { "plan", importPlanChar },
 }
 local function run(flags, parts)
   for _, p in ipairs(parts) do
