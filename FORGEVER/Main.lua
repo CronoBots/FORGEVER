@@ -23,8 +23,12 @@ local EVENTS = {
 }
 
 -- Marchand : réparation et objets gris (réglages « Réparer » et « Vendre les objets gris »)
+-- Pas assez d'or : un mot à l'écran, une fois par visite au marchand (OneForAll prévient de même)
 local function RepairOwn(cost)
-  if GetMoney() < cost then return end
+  if GetMoney() < cost then
+    ns.Notice(ns.Tr("Pas assez d'or pour réparer : ") .. ns.MoneyText(cost))
+    return
+  end
   RepairAllItems()
   ns.Notice("Réparation : " .. ns.MoneyText(cost))
 end
@@ -98,7 +102,8 @@ local function SellJunk()
 end
 
 local function OnMerchant()
-  if ns:Opt("autoRepair") and CanMerchantRepair and CanMerchantRepair() and GetRepairAllCost then
+  -- Maj maintenu en ouvrant le marchand : ni réparation ni vente cette fois (comme pour les objets gris)
+  if ns:Opt("autoRepair") and not (IsShiftKeyDown and IsShiftKeyDown()) and CanMerchantRepair and CanMerchantRepair() and GetRepairAllCost then
     local cost, can = GetRepairAllCost()
     if can and cost and cost > 0 then
       -- Fonds de la guilde d'abord, quand le rang le permet. Plafond négatif : retrait illimité (maître de guilde).

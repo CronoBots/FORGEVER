@@ -271,7 +271,8 @@ local ITEMS = {
   { key = "bags", label = "Places libres", icon = "INV_Misc_Bag_08", on = true, events = { "BAG_UPDATE_DELAYED" }, page = "bags",
     text = function()
       local free, size = slots()
-      return free and size > 0 and ((free <= 3 and "|cffff6b61" or "") .. free .. " / " .. size .. (free <= 3 and "|r" or "")) or nil
+      -- (en rouge à 2 places ou moins, comme le nombre du sac à dos : ConfortCadres.lua)
+      return free and size > 0 and ((free <= 2 and "|cffff6b61" or "") .. free .. " / " .. size .. (free <= 2 and "|r" or "")) or nil
     end,
     tip = function(tt) local free, size = slots(); add(tt, (free or 0) .. " places libres sur " .. (size or 0) .. ", sans les sacs spéciaux.") end },
   { key = "durability", label = "Usure", icon = "Trade_BlackSmithing", on = true, events = { "UPDATE_INVENTORY_DURABILITY" },
