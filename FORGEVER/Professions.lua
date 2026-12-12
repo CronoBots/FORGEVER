@@ -523,6 +523,27 @@ function ns:ProfTrainers(prof)
   end
   return out
 end
+-- Le maître le plus proche de toi pour chaque métier (sans spécialisation, et qui t'ouvre sa fenêtre à ta compétence) :
+-- { { prof, t, dist } }, tes métiers d'abord, puis les autres par nom ; dist : mètres, nil si autre continent
+function ns:NearestTrainers()
+  self:ProfTrainers("")
+  local mine, out = {}, {}
+  for _, p in ipairs(self:MyProfessions()) do local n = ns.RecipeLineName and ns.RecipeLineName(p.skillLine); if n then mine[n] = p.rank or 0 end end
+  local here = C_Map and C_Map.GetBestMapForUnit and select(2, pcall(C_Map.GetBestMapForUnit, "player"))
+  for prof in pairs(trainerCache or {}) do
+    local best, bd, bs
+    for _, t in ipairs(self:ProfTrainers(prof)) do
+      if not t.spec and t.map and t.x and ns.TrainerMinSkill(t) <= (mine[prof] or 0) then
+        local d = ns.DistanceTo and ns.DistanceTo(t.map, t.x, t.y)
+        local score = d or (t.map == here and 5e8) or 1e9
+        if not bs or score < bs or (score == bs and t.cap > best.cap) then best, bd, bs = t, d, score end
+      end
+    end
+    if best then out[#out + 1] = { prof = prof, t = best, dist = bd, mine = mine[prof] ~= nil } end
+  end
+  table.sort(out, function(a, b) if a.mine ~= b.mine then return a.mine end return a.prof < b.prof end)
+  return out
+end
 -- À partir de quelle compétence ce maître t'ouvre sa fenêtre (TrainerMinData.lua ; un maître qui enseigne Artisan : dès 200).
 -- Les maîtres de récolte et de pêche apprennent tout à tout le monde.
 local GATHER = { ["Minage"] = true, ["Herboristerie"] = true, ["Dépeçage"] = true, ["Pêche"] = true }
