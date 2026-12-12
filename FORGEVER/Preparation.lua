@@ -209,6 +209,67 @@ function ns:DungeonPrep(zid)
   return r
 end
 ---------------------------------------------------------------------------
+-- Objectif d'une quête de ton journal : le lieu le plus proche de toi pour un objectif pas encore fait
+-- (ObjectifsData.lua, QuestieDB Forever ; Tournee.lua le lit carte par carte). { map, x, y, text } ou nil
+---------------------------------------------------------------------------
+local KIND = { monster = "m", item = "i", object = "o", event = "e", area = "e" }
+local mapsOf -- [quête] = { cartes où sont ses objectifs }, fait une fois
+local function questMaps(id)
+  if not mapsOf then
+    mapsOf = {}
+    for map, raw in pairs(ns.QUEST_SPOTS or {}) do
+      for q in ("\n" .. raw):gmatch("\n(%d+) ") do
+        q = tonumber(q)
+        mapsOf[q] = mapsOf[q] or {}
+        table.insert(mapsOf[q], map)
+      end
+    end
+  end
+  return mapsOf[id]
+end
+function ns.QuestObjectiveSpot(id)
+  id = tonumber(id)
+  local maps = id and questMaps(id)
+  if not (maps and ns._QuestSpots) then return nil end
+  -- Objectifs pas finis, dans l'ordre du jeu : « m1 », « i2 »…
+  local open, rank = {}, {}
+  local ok, objs = pcall((C_QuestLog and C_QuestLog.GetQuestObjectives) or function() end, id)
+  for _, o in ipairs(ok and type(objs) == "table" and objs or {}) do
+    if type(o) == "table" then
+      local k = KIND[ns.isStr(o.type) and o.type or ""] or "?"
+      rank[k] = (rank[k] or 0) + 1
+      if o.finished ~= true then open[#open + 1] = { key = k .. rank[k], text = ns.isStr(o.text) and o.text or nil } end
+    end
+  end
+  local me = here()
+  local best, bd, bText
+  local function try(map, list, text)
+    for _, p in ipairs(list or {}) do
+      local c, wx, wy = world(map, p.x / 100, p.y / 100)
+      local d = distance(me, { c = c, wx = wx, wy = wy }) or (me and me.map == map and 5e4) or 1e6
+      if not bd or d < bd then best, bd, bText = { map = map, x = p.x, y = p.y }, d, text end
+    end
+  end
+  for _, map in ipairs(maps) do
+    local t = ns._QuestSpots(map)[id] or {}
+    if #open > 0 then
+      -- le premier objectif pas fini qui a un lieu connu
+      for _, o in ipairs(open) do if t[o.key] then try(map, t[o.key], o.text) end end
+    else
+      for _, list in pairs(t) do try(map, list, nil) end
+    end
+  end
+  if best then best.text = bText end
+  return best
+end
+
+-- « Tout remettre » : les quêtes enlevées de la liste reviennent
+function ns:PrepReset()
+  if self.db.prepHide then self.db.prepHide[self.charKey] = nil end
+  if ns.PrepWindowRefresh then ns.PrepWindowRefresh() end
+end
+
+---------------------------------------------------------------------------
 -- « Me guider » : le repère passe seul à la quête suivante dès qu'une est prise
 ---------------------------------------------------------------------------
 local guide = false -- donjon suivi
@@ -223,7 +284,11 @@ local function nextStop(open)
       if l.onStep then
         if lastStep ~= -l.step then
           lastStep = -l.step
-          ns.Notice("« " .. ns.InstanceName(guide) .. " » : finis d'abord « " .. (l.stepName or l.name) .. " », elle est dans ton journal. Le guide reprendra ensuite tout seul.")
+          -- Repère sur l'objectif de cette étape, quand on sait où il se fait
+          local spot = ns.QuestObjectiveSpot(l.step)
+          if spot then ns.GoTo(spot.map, spot.x, spot.y, l.stepName or l.name, open) end
+          ns.Notice("« " .. ns.InstanceName(guide) .. " » : finis d'abord « " .. (l.stepName or l.name) .. " », elle est dans ton journal. Le guide reprendra ensuite tout seul."
+            .. (spot and " Repère posé sur son objectif." or ""))
         end
         return
       end
@@ -238,7 +303,11 @@ local function nextStop(open)
   ns.GoTo(x.at.map, x.at.x, x.at.y, x.stepName or x.name, open)
   ns.Notice("Quête suivante : « " .. (x.stepName or x.name) .. " »" .. (x.giver and (x.object and " : " or ", chez ") .. x.giver or "") .. " (" .. ns.UiMapName(x.at.map) .. ").")
 end
-function ns:PrepGuide(zid, open) guide, lastStep = zid or false, nil; if guide then nextStop(open) end end
+function ns:PrepGuide(zid, open)
+  guide, lastStep = zid or false, nil
+  if guide then nextStop(open) end
+  if ns.PrepWindowFollow then ns.PrepWindowFollow(guide) end -- (petite fenêtre, PrepWindow.lua)
+end
 function ns:PrepGuiding() return guide end
 function ns:PrepHide(qid, on)
   self.db.prepHide = self.db.prepHide or {}
@@ -260,6 +329,7 @@ f:SetScript("OnEvent", function()
   C_Timer.After(1.5, function()
     pending = false
     if guide then nextStop(false) end
+    if ns.PrepWindowRefresh then ns.PrepWindowRefresh() end
     ns:RefreshHubSoon("instances")
   end)
 end)

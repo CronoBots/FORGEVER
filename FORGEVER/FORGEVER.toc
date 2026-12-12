@@ -136,6 +136,7 @@ Caisses.lua
 UsagesData.lua
 ConfortUsages.lua
 Preparation.lua
+PrepWindow.lua
 ConfortExploration.lua
 JeuxGuilde.lua
 Usage.lua

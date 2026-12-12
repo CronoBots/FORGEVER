@@ -179,6 +179,9 @@ local function questRow(v, i)
   r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3); r.sub:SetPoint("RIGHT", r, "RIGHT", -76, 0)
   r.head = text(r, "GameFontNormal", 12, "bold"); r.head:SetPoint("BOTTOMLEFT", 4, 7)
   r.count = text(r, "GameFontHighlightSmall", 11, "medium"); r.count:SetPoint("BOTTOMRIGHT", -8, 7); r.count:SetJustifyH("RIGHT")
+  -- Titre « Enlevées de la liste » : tout remettre d'un clic
+  r.reset = makeButton(r, "Tout remettre", 110, 22, function() ns:PrepReset(); ns:ShowHub("instances") end)
+  r.reset:SetPoint("BOTTOMRIGHT", -34, 3); r.reset.tip = "Remet dans la liste toutes les quêtes que tu en avais enlevées"; r.reset:Hide()
   for _, t in ipairs({ r.name, r.sub }) do t:SetJustifyH("LEFT"); pcall(t.SetWordWrap, t, false) end
   r.x, r.part, r.sel = false, false, false
   r:SetScript("OnEnter", function(self)
@@ -333,6 +336,7 @@ function ns._DrawInstQuests(v, zid, keep)
     local x = e.x
     for _, k in ipairs({ "bg", "icon", "name", "sub", "right", "right2" }) do r[k]:SetShown(x ~= nil) end
     for _, k in ipairs({ "rule", "head", "count" }) do r[k]:SetShown(x == nil) end
+    r.reset:SetShown(x == nil and e.part[1] == "hidden"); if r.reset:IsShown() then r.reset:SetActive(true) end
     r.bar:SetShown(r.sel)
     if not x then
       r.head:SetText(e.part[2]); r.head:SetTextColor(rgb(accent()))
@@ -413,6 +417,23 @@ function ns._DrawInstQuests(v, zid, keep)
   v.journal.qid = k == "log" and C_QuestLog and C_QuestLog.SetSelectedQuest and C_Map and C_Map.OpenWorldMap and sel.qid or false
   v.journal.map = back and back.map or false
   v.journal:SetShown(v.journal.qid ~= false); v.journal:SetActive(true)
+  if not v.objective then
+    v.objective = makeButton(b, "Objectif", 96, 32, function()
+      local o = v.objective.spot
+      if o then ns.GoTo(o.map, o.x, o.y, v.objective.label, true) end
+    end)
+    v.objective.spot = false
+  end
+  -- Dans ton journal, pas encore finie (elle, ou l'étape qui y mène) : là où se fait l'objectif, le plus proche de toi
+  local doing = k == "log" and not sel.ready and (sel.onStep and sel.step or sel.qid) or nil
+  local spot = doing and ns.QuestObjectiveSpot and ns.QuestObjectiveSpot(doing)
+  v.objective.spot, v.objective.label = spot or false, sel.onStep and (sel.stepName or sel.name) or sel.name
+  v.objective.tip = spot and spot.text and ("Pose un repère sur l'objectif le plus proche : " .. spot.text) or "Pose un repère sur l'objectif le plus proche et ouvre la carte"
+  v.objective:ClearAllPoints()
+  if v.journal:IsShown() then v.objective:SetPoint("RIGHT", v.journal, "LEFT", -8, 0)
+  elseif v.go:IsShown() then v.objective:SetPoint("RIGHT", v.go, "LEFT", -8, 0)
+  else v.objective:SetPoint("RIGHT", b, "RIGHT", -14, 0) end
+  v.objective:SetShown(spot ~= nil and spot ~= false); v.objective:SetActive(true)
   -- À prendre : cibler le donneur quand tu es près de lui (il se cache parfois dans la foule d'une capitale)
   local tb = I.target(v)
   tb:ClearAllPoints()

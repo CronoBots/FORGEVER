@@ -243,7 +243,7 @@ FORGEVER fait tout lui-même et ne s'efface devant aucun autre addon d'aide : tu
 
 ## Donjons, raids et ensembles
 
-- **Quêtes d'un donjon :** Donjons › un donjon › Quêtes. Celles à prendre avant d'entrer, la plus proche d'abord, avec le donneur et sa place sur la carte, puis celles à prendre sur place, celles de ton journal et celles qui s'ouvrent plus tard. « Me guider » passe seul à la suivante.
+- **Quêtes d'un donjon :** Donjons › un donjon › Quêtes. Celles à prendre avant d'entrer, la plus proche d'abord, avec le donneur et sa place sur la carte, puis celles à prendre sur place, celles de ton journal et celles qui s'ouvrent plus tard. « Me guider » passe seul à la suivante, et pose un repère sur l'objectif d'une étape en cours ; « Objectif » fait de même pour une quête de ton journal. Une petite fenêtre à l'écran peut suivre la préparation (Réglages › Donjons). « Tout remettre » rend les quêtes enlevées de la liste.
 - **Raids de la semaine :** raids déjà faits ou encore libres pour chacun de tes personnages de niveau 60, et entrées de la dernière heure. La guilde voit qui est libre.
 - **Recherche :** un seul champ en haut de la fenêtre pour les pages, les boss, les objets, les recettes et les réglages.
 - **Ensembles par spécialisation :** page Équipement ou `/wfo ensemble`. Un clic remet l'équipement de la spé, proposé aussi quand tu en changes.
