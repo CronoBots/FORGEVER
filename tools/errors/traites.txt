@@ -21,3 +21,13 @@ Que Voulezvous · Action bloquée : UNKNOWN()
 Goth Vachequirit · RXPGuides/RXPGuides.lua:284: attempt to perform string conversion on a secret string value (execution tainted by 'RXPGuides')
 Mokhà Uldunra · RXPGuides/RXPGuides.lua:284: attempt to perform string conversion on a secret string value (execution tainted by 'RXPGuides')
 Sombers Kakko · Guild.lua:900: script ran too long
+moi · HubPvp.lua:139: attempt to call a nil value
+moi · Guide.lua:429: bad argument #1 to '?' (Usage: local result = UnitGUID(unit). Secret values are only allowed during untainted execution for this argument.)
+moi · Hub.lua:1853: attempt to index local 'prevB' (a nil value)
+moi · Guide.lua:438: bad argument #1 to '?' (Usage: local result = UnitGUID(unit). Secret values are only allowed during untainted execution for this argument.)
+moi · DungeonWindow.lua:258: bad argument #1 to 'SetTextColor' (Usage: self:SetTextColor(color [, a]))
+moi · Pvp.lua:264: attempt to compare local 'v' (a secret number value, while execution tainted by 'FORGEVER')
+moi · DungeonWindow.lua:260: bad argument #1 to 'SetTextColor' (Usage: self:SetTextColor(color [, a]))
+moi · DungeonWindow.lua:245: bad argument #1 to 'SetTextColor' (Usage: self:SetTextColor(color [, a]))
+moi · GetAuraDataByIndex(): Auras cannot be accessed when secret while tainted by 'OpenMap'
+moi · Guide.lua:417: bad argument #1 to '?' (Usage: local result = UnitGUID(unit). Secret values are only allowed during untainted execution for this argument.)
