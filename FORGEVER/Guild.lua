@@ -91,6 +91,75 @@ ns.ATTUNEMENTS = {
   { key = "naxx", kind = "raid", name = "Naxxramas", quests = { 9121, 9122, 9123 },
     steps = { { q = { 9121, 9122, 9123 }, t = "Naxxramas, la citadelle de l'effroi", z = "Maleterres de l'est",
       alt = "trois versions de la même quête, une seule suffit" } } },
+  -- Ajouts du 12/12/2026, à la suite des autres (l'ordre sert dans les messages de guilde). Quintessence et sceptre :
+  -- numéros, titres, suites et objectifs tirés de QuestieDB (données WoW Forever, GPL-3). Clé des égouts de Dalaran et sac
+  -- de couchage, quêtes propres à Forever : guides de Warcraft Tavern (City of Dalaran Quests, Cozy Sleeping Bag Guide) ;
+  -- leur titre vient du jeu (« en » : titre anglais en attendant que le jeu le donne).
+  -- Quintessence aquatique : de quoi éteindre les runes du Cœur du Magma (duc Hydraxis, Azshara)
+  { key = "aqual", kind = "item", name = "Quintessence aquatique (runes du Cœur du Magma)", quests = { 6824 }, items = { 17333, 22754 },
+    steps = {
+      { q = { 6804 }, t = "Eau empoisonnée", z = "Maleterres de l'est", par = true },
+      { q = { 6805 }, t = "Tempêtes", z = "Silithus", par = true },
+      { q = { 6821 }, t = "Oeil du Prophète ardent", z = BRS },
+      { q = { 6822 }, t = "Le Cœur du Magma", z = "Cœur du Magma" },
+      { q = { 6823 }, t = "Agent de Hydraxis", z = "Azshara, une fois honoré auprès des Hydraxiens" },
+      { q = { 6824 }, t = "Les mains de l'ennemi", z = "Cœur du Magma" },
+    } },
+  -- Clé des égouts de Dalaran : la Horde n'entre pas sans elle (la donne l'Image de l'archimage Modera avec « Heart of Disruption »)
+  { key = "dalkey", kind = "key", side = "Horde", name = "Clé des égouts de Dalaran (Cité de Dalaran)", quests = { 92434 }, items = { 277507 },
+    steps = { Horde = {
+      { q = { 544 }, t = "L'invasion de la prison", z = "Montagnes d'Alterac (Magus Wordeen, Moulin-de-Tarren)", go = { 1424, 61.5, 20.9 }, par = true },
+      { q = { 93680 }, en = "Key to the City", z = "Montagnes d'Alterac (Magus Wordeen, Moulin-de-Tarren)", go = { 1424, 61.5, 20.9 }, par = true },
+      { q = { 545 }, t = "Les patrouilles de Dalaran", z = "Montagnes d'Alterac" },
+      { q = { 92434 }, en = "Blood in the Streets", z = "Forêt des Pins-Argentés, devant les égouts de Dalaran", go = { 1421, 68.5, 45.1 } },
+    } } },
+  -- Sceptre des Sables changeants : ouvre les portes d'Ahn'Qiraj ; montré quand le raid approche (voir ATT_ZONE)
+  { key = "sceptre", kind = "item", name = "Sceptre des Sables changeants (Ahn'Qiraj)", quests = { 8742 }, items = { 21175 },
+    steps = {
+      { q = { 8286 }, t = "Ce que demain apportera", z = "Silithus, puis Tanaris" },
+      { q = { 8288 }, t = "Il ne peut y en avoir qu'un", z = "Repaire de l'Aile noire" },
+      { q = { 8301 }, t = "Le Chemin des Justes", z = "Silithus" },
+      { q = { 8303 }, t = "Anachronos", z = "Tanaris, Grottes du temps" },
+      { q = { 8305 }, t = "Des souvenirs oubliés depuis longtemps", z = "Silithus" },
+      { q = { 8519 }, t = "Un pion sur l'Echiquier éternel", z = "Tanaris, Grottes du temps" },
+      { q = { 8555 }, t = "Le fardeau des Vols draconiques", z = "Tanaris, Grottes du temps" },
+      -- Les trois vols draconiques, dans n'importe quel ordre : rouge, bleu, vert
+      { q = { 8730 }, t = "La corruption de Nefarius", z = "Repaire de l'Aile noire", par = true },
+      { q = { 8575 }, t = "Le grand livre magique d'Azuregos", z = "Azshara, puis Tanaris", par = true },
+      { q = { 8576 }, t = "La traduction du grand livre", z = "Tanaris", par = true },
+      { q = { 8597 }, t = "Le draconique pour les nuls", z = "Une île des mers du Sud", par = true },
+      { q = { 8598 }, t = "rANçOn !", z = "Tanaris", par = true },
+      { q = { 8606 }, t = "Un leurre !", z = "Berceau-de-l'Hiver", par = true },
+      { q = { 8620 }, t = "Le seul remède", z = "Tanaris", par = true },
+      { q = { 8728 }, t = "La bonne nouvelle et la mauvaise nouvelle", z = "Tanaris", par = true },
+      { q = { 8729 }, t = "Le courroux de Neptulon", z = "Azshara, Baie des tempêtes", par = true },
+      { q = { 8733 }, t = "Eranikus, le tyran du Rêve", z = "Teldrassil", par = true },
+      { q = { 8734 }, t = "Tyrande et Remulos", z = "Reflet-de-Lune", par = true },
+      { q = { 8735 }, t = "La corruption du Cauchemar", z = "Les quatre portails du Rêve d'émeraude", par = true },
+      { q = { 8736 }, t = "Le Cauchemar se manifeste", z = "Reflet-de-Lune", par = true },
+      { q = { 8741 }, t = "Le retour du champion", z = "Tanaris, Grottes du temps", par = true },
+      { q = { 8742 }, t = "La puissance de Kalimdor", z = "Tanaris, Grottes du temps" },
+    } },
+  -- Sac de couchage douillet : +3 % d'expérience, se repose partout (dès le niveau 14, sans combat)
+  { key = "sac", kind = "item", name = "Sac de couchage douillet (expérience)", quests = { 79976 }, items = { 211527 },
+    steps = {
+      Alliance = {
+        { q = { 79008 }, en = "...and that note you found", z = "Marche de l'Ouest, puis Les Tarides", go = { 1436, 37, 50 } },
+        { q = { 79192 }, en = "Stepping Stones", z = "Les Tarides, puis Les Serres-Rocheuses", go = { 1413, 46, 74 } },
+        { q = { 79980 }, en = "Scramble", z = "Les Serres-Rocheuses" },
+        { q = { 79974 }, en = "Wet Job", z = "Loch Modan, sur le barrage", go = { 1432, 49, 12 } },
+        { q = { 79975 }, en = "Eagle's Fist", z = "Contreforts de Hautebrande, en haut du mur de Thoradin" },
+        { q = { 79976 }, en = "This Must Be the Place", z = "Contreforts de Hautebrande, en haut du mur de Thoradin" },
+      },
+      Horde = {
+        { q = { 79007 }, en = "...and that note you found", z = "Les Tarides, puis Marche de l'Ouest", go = { 1413, 46, 74 } },
+        { q = { 79192 }, en = "Stepping Stones", z = "Marche de l'Ouest, puis Les Serres-Rocheuses", go = { 1436, 37, 50 } },
+        { q = { 79980 }, en = "Scramble", z = "Les Serres-Rocheuses" },
+        { q = { 79974 }, en = "Wet Job", z = "Loch Modan, sur le barrage", go = { 1432, 49, 12 } },
+        { q = { 79975 }, en = "Eagle's Fist", z = "Contreforts de Hautebrande, en haut du mur de Thoradin" },
+        { q = { 79976 }, en = "This Must Be the Place", z = "Contreforts de Hautebrande, en haut du mur de Thoradin" },
+      },
+    } },
 }
 for i, a in ipairs(ns.ATTUNEMENTS) do a.bit = i end
 
@@ -467,8 +536,16 @@ end
 
 -- Accès faisable maintenant ? « open » (instance ouverte), « soon » (ouvre dans les 14 jours, avec la date)
 -- ou « closed » (pas encore ouverte sur Forever)
-local ATT_ZONE = { brd = 1584, dm = 2557, strat = 2017, scholo = 2057, ubrs = 1583, mc = 2717, ony = 2159, bwl = 2677, naxx = 3456 }
+local ATT_ZONE = { brd = 1584, dm = 2557, strat = 2017, scholo = 2057, ubrs = 1583, mc = 2717, ony = 2159, bwl = 2677, naxx = 3456,
+  aqual = 2717, dalkey = 16544, sceptre = 3428 }
+local ATT_BY_KEY
+-- Accès d'une seule faction (clé des égouts de Dalaran : Horde) : jamais montré à l'autre (une guilde n'a qu'une faction)
+function ns.AttuneForMe(a)
+  return not (a and a.side) or not UnitFactionGroup or UnitFactionGroup("player") == a.side
+end
 function ns:AttuneState(key)
+  if not ATT_BY_KEY then ATT_BY_KEY = {}; for _, a in ipairs(ns.ATTUNEMENTS) do ATT_BY_KEY[a.key] = a end end
+  if not ns.AttuneForMe(ATT_BY_KEY[key]) then return "closed" end
   local zid = ATT_ZONE[key]
   if not zid or not self.InstanceOpen then return "open" end
   local ok, open, when = pcall(self.InstanceOpen, self, zid)
@@ -634,6 +711,12 @@ function ns:AttuneSteps(a)
   if s[1] then return s end
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   return s[fac] or s.Alliance
+end
+-- Titre d'une étape : le nôtre, ou celui que donne le jeu (quêtes propres à Forever, sans titre français dans nos
+-- sources ; « en » en attendant que le jeu l'envoie)
+function ns.AttStepName(st)
+  if st.t then return st.t end
+  return ns.QuestTitle and ns.QuestTitle(st.q[1], st.en) or st.en or ("Quête n° " .. tostring(st.q[1]))
 end
 
 -- Progression du joueur dans un accès : { done, reached, total, steps = { { step, state = "done"|"log"|"todo" } }, next }

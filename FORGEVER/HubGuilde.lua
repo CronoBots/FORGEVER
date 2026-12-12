@@ -586,7 +586,7 @@ local function memberSheet(name)
   end
   -- Harmonisations
   list[#list + 1] = { header = "Harmonisations" }
-  for _, a in ipairs(ns.ATTUNEMENTS) do
+  for _, a in ipairs(ns.ATTUNEMENTS) do if ns.AttuneForMe(a) then
     local steps = ns:AttuneSteps(a)
     local total = steps and #steps or 0
     local st = (m.attStep and m.attStep[a.key]) or 0
@@ -594,7 +594,7 @@ local function memberSheet(name)
     list[#list + 1] = { title = a.name, quality = 1, icon = attIcon(a), titleColor = done and { 0.3, 1, 0.4 } or nil,
       right = done and "|cff00ff00Fait|r" or ((st > 0 and total > 0) and (st .. " / " .. total) or "—"),
       pct = done and 100 or ((total > 0 and st > 0) and (st / total * 100) or nil) }
-  end
+  end end
   -- Autres personnages du même joueur
   -- Tes propres personnages : le principal vient de tes réglages (ta copie locale n'a pas le champ « main »)
   local main = m.main or ((ns:MyChars()[name] and ns.db.mains and ns.db.mains[ns.GuildKey()]) or name)

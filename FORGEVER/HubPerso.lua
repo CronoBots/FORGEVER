@@ -840,9 +840,9 @@ PAGE_FUNCS.attune = function()
       if done then sub = "|cff4dff66✓ Terminé|r" .. (manual ~= nil and " · coché à la main" or "")
       elseif p.total == 0 then sub = "Clé à ramasser en jeu (pas de chaîne de quêtes)" .. (manual == false and " · décoché à la main" or "")
       elseif not nx then sub = "Toutes les étapes sont faites" .. (manual == false and " · décoché à la main" or "")
-      elseif doneSteps == 0 then sub = "Pas commencé · |cffffd1001re étape :|r " .. nx.step.t .. " |cff9a9a9a(" .. nx.step.z .. ")|r"
+      elseif doneSteps == 0 then sub = "Pas commencé · |cffffd1001re étape :|r " .. ns.AttStepName(nx.step) .. " |cff9a9a9a(" .. nx.step.z .. ")|r"
       else
-        sub = string.format("|cffffd100Étape suivante :|r %s |cff9a9a9a(%s)|r%s", nx.step.t, nx.step.z, nx.state == "log" and " · |cff4dff66dans ton journal|r" or "")
+        sub = string.format("|cffffd100Étape suivante :|r %s |cff9a9a9a(%s)|r%s", ns.AttStepName(nx.step), nx.step.z, nx.state == "log" and " · |cff4dff66dans ton journal|r" or "")
       end
       if a.set and doneSteps == 0 and (UnitLevel("player") or 60) < 58 then sub = "Dès le niveau 58, avec les brassards de ton set de donjon" end
       if e.when then sub = "|cffffd100Ouvre le " .. e.when:gsub("^(%d+)-(%d+)-(%d+)$", "%3/%2") .. "|r · " .. sub end
@@ -874,11 +874,11 @@ PAGE_FUNCS.attune = function()
           local needs = a.set and x.state ~= "done" and ns.SetStepNeeds(st) or nil
           local stateTxt = x.state == "done" and "|cff4dff66✓ Faite|r" or (x.state == "log" and "|cffffd100Dans ton journal|r"
             or (isNext and "|cffffd100► Prochaine étape|r" or "|cff9a9a9aÀ faire|r"))
-          list[#list + 1] = { key = "att:" .. a.key .. ":" .. i, indent = 24, title = st.t, quality = 1, icon = STEP_ICONS[x.state],
+          list[#list + 1] = { key = "att:" .. a.key .. ":" .. i, indent = 24, title = ns.AttStepName(st), quality = 1, icon = STEP_ICONS[x.state],
             titleColor = x.state == "done" and s.muted or (isNext and acc or s.text),
             sub = stateTxt .. " · " .. (needs or st.z) .. (st.par and " · |cff9a9a9adans n'importe quel ordre|r" or ""),
             right = st.give or tostring(i), rightColor = st.give and x.state ~= "done" and acc or s.muted,
-            onClick = st.go and function() ns.GoTo(st.go[1], st.go[2], st.go[3], ns.Tr(st.t), true) end or nil,
+            onClick = st.go and function() ns.GoTo(st.go[1], st.go[2], st.go[3], ns.Tr(ns.AttStepName(st)), true) end or nil,
             tip = "Quête n° " .. table.concat(st.q, " ou ") .. (st.alt and (" — " .. st.alt) or ""),
             tipLines = a.set and tipOf(st) or nil }
         end

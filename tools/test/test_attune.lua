@@ -20,7 +20,8 @@ local function att(key) for _, a in ipairs(ns.ATTUNEMENTS) do if a.key == key th
 -- Ordre des accès : il sert d'index dans les messages de guilde, il ne doit pas changer
 local order = {}
 for _, a in ipairs(ns.ATTUNEMENTS) do order[#order + 1] = a.key end
-check("ordre des accès inchangé (" .. table.concat(order, ",") .. ")", table.concat(order, ",") == "brd,dm,strat,scholo,ubrs,mc,ony,bwl,naxx")
+check("ordre des accès inchangé, nouveaux à la suite (" .. table.concat(order, ",") .. ")",
+  table.concat(order, ",") == "brd,dm,strat,scholo,ubrs,mc,ony,bwl,naxx,aqual,dalkey,sceptre,sac")
 
 local p = ns:AttuneProgress(att("ony"))
 check("Onyxia : chaîne Horde de 14 étapes", p.total == 14 and p.steps[1].step.q[1] == 4903)
@@ -48,10 +49,35 @@ DONE[5533] = true
 check("Horde : la version Alliance (5533) ne compte pas", ns:AttuneProgress(att("scholo")).count == 0)
 DONE[5533] = nil
 
+-- Ajouts du 12/12/2026 : Quintessence aquatique, clé des égouts de Dalaran (Horde), sceptre, sac de couchage
+local pq = ns:AttuneProgress(att("aqual"))
+check("Quintessence : 6 étapes, les deux premières dans n'importe quel ordre", pq.total == 6 and pq.steps[1].step.par and pq.steps[2].step.par and pq.next == 1)
+DONE[6805] = true
+pq = ns:AttuneProgress(att("aqual"))
+check("Quintessence : « Tempêtes » faite seule, « Eau empoisonnée » reste à faire", pq.steps[2].state == "done" and pq.steps[1].state == "todo" and pq.next == 1)
+DONE[6805] = nil
+check("Quintessence : montrée quand le Cœur du Magma l'est", ns:AttuneState("aqual") == ns:AttuneState("mc"))
+local dk = att("dalkey")
+check("clé des égouts : 4 étapes côté Horde, montrée avec la Cité de Dalaran", #ns:AttuneSteps(dk) == 4 and ns.AttuneForMe(dk) and ns:AttuneState("dalkey") ~= "closed" or ns:InstanceOpen(16544) == false)
+check("clé des égouts : titre du jeu, sinon l'anglais en attendant", ns.AttStepName(ns:AttuneSteps(dk)[2]) ~= nil and ns.AttStepName(ns:AttuneSteps(dk)[1]) == "L'invasion de la prison")
+check("sceptre : 22 étapes, caché tant qu'Ahn'Qiraj n'est pas annoncé", ns:AttuneProgress(att("sceptre")).total == 22 and ns:AttuneState("sceptre") == "closed")
+check("sac de couchage : 6 étapes, 1re quête de la Horde (79007)", ns:AttuneSteps(att("sac"))[1].q[1] == 79007 and #ns:AttuneSteps(att("sac")) == 6)
+PLAYER.faction = "Alliance"
+check("Alliance : clé des égouts jamais montrée", ns:AttuneState("dalkey") == "closed" and not ns.AttuneForMe(dk))
+check("Alliance : sac de couchage, 1re quête 79008", ns:AttuneSteps(att("sac"))[1].q[1] == 79008)
+PLAYER.faction = "Horde"
+local BAGK = { [277507] = 1 }
+local OLDGIC = GetItemCount
+GetItemCount = function(id) return BAGK[id] or 0 end
+local OLDCGIC = C_Item.GetItemCount
+C_Item.GetItemCount = function(id) return BAGK[id] or 0 end
+check("clé des égouts dans le sac : accès fait", ns:AttuneProgress(dk).done)
+GetItemCount, C_Item.GetItemCount = OLDGIC, OLDCGIC
+
 -- Fiche : étapes dans le 16e champ, relues par un autre membre
 local rec = ns:UpdateMyRecord()
 check("fiche : Onyxia = 9 étapes faites (8 + Axtroz), clé ombreforge = 1", rec.attStep.ony == 9 and rec.attStep.brd == 1)
-check("fiche : chaîne des étapes", ns.AttStepString(rec) == "1,0,0,0,0,1,9,0,0")
+check("fiche : chaîne des étapes", ns.AttStepString(rec) == "1,0,0,0,0,1,9,0,0,0,0,0,0", ns.AttStepString(rec))
 SENT = {}
 ns:GuildBroadcastMe(0); RunTimers()
 local out = {}
@@ -127,7 +153,7 @@ ns:ShowHub("attune")
 local S = ns.DungeonSet()
 check("set de donjon : 29 étapes, celles du guerrier de la Horde", #S.steps == 29 and S.steps[1].q[1] == 8920 and #S.steps[1].q == 1 and S.steps[8].q[1] == 8944 and S.steps[17].q[1] == 9022 and S.steps[29].q[1] == 9013)
 check("amulette : Grisesabots à gauche, Isalien à droite pour un guerrier", S.steps[21].q[1] == 8966 and S.steps[24].q[1] == 8990 and S.steps[23].q[1] == 8985)
-check("toujours à part des accès de la guilde", #ns.ATTUNEMENTS == 9)
+check("toujours à part des accès de la guilde", #ns.ATTUNEMENTS == 13)
 local function setRows() local t = {}; for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data and r.data.key and r.data.key:find("^att:set05") then t[r.data.key] = r end end return t end
 check("page : une ligne de plus, repliée tant que rien n'est commencé", setRows()["att:set05"] ~= nil)
 local BAG = { [22381] = 7, [16203] = 4 }

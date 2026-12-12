@@ -5,6 +5,11 @@ Copyright (c) 2026 Vincent (CronoBots).
 
 ## Données et code de tiers
 
+- **Quintessence aquatique et Sceptre des Sables changeants (Guild.lua, page Harmonisations)** : numéros, titres et
+  suites des quêtes tirés de [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever, GPL-3).
+  **Clé des égouts de Dalaran et Sac de couchage douillet** : quêtes propres à WoW Forever, ordre et lieux relevés dans les
+  guides publics de [Warcraft Tavern](https://www.warcrafttavern.com/forever/guides/) (City of Dalaran Quests, Cozy
+  Sleeping Bag Guide) ; leur titre est donné par le jeu.
 - **Maîtres de métier (TrainersData.lua)** : noms, titres, positions et zones tirés de
   [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever), par l'équipe Questie et ses contributeurs.
   Utilisés selon les conditions GPL-3 indiquées par l'équipe Questie (voir le LICENSE.md de QuestieDB).
