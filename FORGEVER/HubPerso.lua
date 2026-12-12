@@ -903,6 +903,21 @@ local function itemQuality(id)
   return (ok and ns.isNum(q)) and q or 1
 end
 -- Coûts de fabrication d'un métier : coût de revient de chaque recette, composant par composant
+-- Coûts et bénéfices : nombre de fabrications par recette, fourchette de compétence (le temps de la session)
+local COST = { qty = {} }
+ns._CostState = COST -- (tests)
+-- Recharge d'une recette pour ce personnage (Cooldowns.lua) : texte « prêt » / « dans 1 j 4 h », ou rien. La
+-- transmutation n'est suivie que pour qui sait faire l'arcanite (sa recharge n'existe pas sinon).
+local function craftCooldown(spell)
+  if not (spell and ns.db and ns.db.cds and ns.charKey) then return nil end
+  local key = "s" .. spell
+  for _, c in ipairs(ns.CD_SPELLS or {}) do for _, id in ipairs(c.spells) do if id == spell then key = c.key end end end
+  local mine = ns.db.cds[ns.charKey]
+  local e = type(mine) == "table" and mine[key]
+  if type(e) ~= "table" then return nil end
+  return (ns:CooldownText(e.e)), key
+end
+ns._CraftCooldown = craftCooldown -- (tests)
 local function PAGE_CRAFT_COSTS(cur)
   local M = ns.MoneyText
   local fold = ns.Fold or string.lower
@@ -912,12 +927,30 @@ local function PAGE_CRAFT_COSTS(cur)
   if b.SetUsable then b:SetUsable(open and not scanning) end
   local again = function() ns:ShowHub("profs") end
   -- Filtres : compétence de la recette, recettes pas encore apprises
-  ns._ToolChoice(2, "Compétence", { { false, "Toutes", "toutes" }, { "up", "Qui te font progresser" }, { "now", "À ta compétence" } }, hub.costSkill or false,
-    function(v) hub.costSkill = v; resetScroll(); again() end)
+  -- Fourchette chiffrée de compétence (« 200-250 »)
+  local range = (COST.lo or COST.hi) and string.format("%d-%d", COST.lo or 1, COST.hi or 450) or nil
+  local skillChoices = { { false, "Toutes", "toutes" }, { "up", "Qui te font progresser" }, { "now", "À ta compétence" },
+    { "range", range and ns.FrEn("De " .. (COST.lo or 1) .. " à " .. (COST.hi or 450) .. "…", "From " .. (COST.lo or 1) .. " to " .. (COST.hi or 450) .. "…") or "Fourchette…", range } }
+  ns._ToolChoice(2, "Compétence", skillChoices, hub.costSkill == "range" and "range" or hub.costSkill or false,
+    function(v)
+      if v ~= "range" then hub.costSkill = v; COST.lo, COST.hi = nil, nil; resetScroll(); again() return end
+      ns.Ask({ text = ns.Tr("Compétence des recettes, de … à … (ex. 200-250) :"), edit = range or string.format("%d-%d", math.max(1, cur.rank - 25), cur.rank), max = 9,
+        onAccept = function(t)
+          local a, b = tostring(t or ""):match("^%s*(%d+)%s*%-?%s*(%d*)%s*$")
+          a, b = tonumber(a), tonumber(b)
+          if a then
+            b = b or a
+            if a > b then a, b = b, a end
+            COST.lo, COST.hi, hub.costSkill = a, b, "range"
+          end
+          resetScroll(); again()
+        end })
+    end)
   toolButton(3, "Pas encore apprises", 140, function() hub.costUnknown = not hub.costUnknown; resetScroll(); again() end, hub.costUnknown == true).tip =
     "Ajoute les recettes de ce métier que personne parmi tes personnages ne connaît encore"
   local function skillOk(e)
     if not hub.costSkill or not e then return true end
+    if hub.costSkill == "range" then return (e.skill or 0) >= (COST.lo or 0) and (e.skill or 0) <= (COST.hi or 9999) end
     if hub.costSkill == "now" then return (e.skill or 0) <= cur.rank end
     return (e.skill or 0) <= cur.rank and (e.gr or 0) > cur.rank
   end
@@ -944,20 +977,23 @@ local function PAGE_CRAFT_COSTS(cur)
   end
   -- Sélection (clic droit) : ce qu'elle coûte et ce qu'elle rapporte, pour une fabrication de chaque
   hub.costSel = hub.costSel or {}
-  local sel, selN, invest, gain, selUnknown = hub.costSel, 0, 0, 0, 0
+  -- Nombre de fabrications prévues pour une recette (1 par défaut)
+  local function qtyOf(key) return COST.qty[key] or 1 end
+  local sel, selN, invest, gain, selUnknown, crafts = hub.costSel, 0, 0, 0, 0, 0
   for _, x in ipairs(recipes) do
     if sel[x.key] then
-      selN = selN + 1
-      if x.cost.missing == 0 then invest = invest + x.cost.total else selUnknown = selUnknown + 1 end
-      if x.cost.margin then gain = gain + x.cost.margin * math.max(1, x.r.m or 1) end
+      local q = qtyOf(x.key)
+      selN, crafts = selN + 1, crafts + q
+      if x.cost.missing == 0 then invest = invest + x.cost.total * q else selUnknown = selUnknown + 1 end
+      if x.cost.margin then gain = gain + x.cost.margin * math.max(1, x.r.m or 1) * q end
     end
   end
   if selN > 0 then
     toolButton(4, ns.FrEn("Vider la sélection", "Clear selection"), 130, function() hub.costSel = {}; again() end)
     toolButton(5, "Ajouter à mes courses", 160, function()
-      for _, x in ipairs(recipes) do if sel[x.key] and x.e then ns:CraftListAdd(x.e.spell, 1) end end
+      for _, x in ipairs(recipes) do if sel[x.key] and x.e then ns:CraftListAdd(x.e.spell, qtyOf(x.key)) end end
       ns:OpenCraftList()
-    end).tip = "Une fabrication de chaque recette choisie va dans ta liste de courses"
+    end).tip = "Chaque recette choisie va dans ta liste de courses, autant de fois que de fabrications prévues"
   end
   table.sort(recipes, function(a, b2)
     local ma, mb = a.cost.margin, b2.cost.margin
@@ -975,7 +1011,8 @@ local function PAGE_CRAFT_COSTS(cur)
   if selN > 0 then
     list[#list + 1] = { key = "costsel", title = ns.FrEn("Sélection : " .. selN .. " recette" .. (selN > 1 and "s" or ""), "Selection: " .. selN .. " recipe" .. (selN > 1 and "s" or "")),
       quality = 1, icon = "Interface\\Icons\\INV_Misc_Coin_02", noWish = true, titleColor = { 1, 0.82, 0 },
-      sub = ns.FrEn("Une fabrication de chaque : il faut ", "One craft of each: costs ") .. M(math.floor(invest + 0.5))
+      sub = (crafts == selN and ns.FrEn("Une fabrication de chaque : il faut ", "One craft of each: costs ")
+          or ns.FrEn(crafts .. " fabrications : il faut ", crafts .. " crafts: costs ")) .. M(math.floor(invest + 0.5))
         .. (selUnknown > 0 and ns.FrEn(" (sans " .. selUnknown .. " sans prix)", " (" .. selUnknown .. " without price)") or ""),
       right = (gain >= 0 and "+" or "-") .. M(math.floor(math.abs(gain) + 0.5)), rightColor = gain >= 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 },
       right2 = gain >= 0 and ns.FrEn("bénéfice", "profit") or ns.FrEn("perte", "loss") }
@@ -1013,6 +1050,35 @@ local function PAGE_CRAFT_COSTS(cur)
         .. (c.sale and ((c.via and " · marchand " or " · HV ") .. M(math.floor(c.sale + 0.5)) .. ((c.deposit or 0) > 0 and (" · dépôt " .. M(math.floor(c.deposit + 0.5))) or "")) or " · pas vu à l'HV")
     end
     if x.unknown then sub = "|cff9d9d9d" .. ns.Tr("pas encore apprise") .. "|r · " .. sub end
+    -- Compétence demandée (en rouge au-dessus de la tienne), spécialisation exigée, recharge, âge des prix
+    local spell = x.e and x.e.spell
+    local extra = {}
+    if x.e and x.e.skill then
+      extra[#extra + 1] = (x.e.skill > cur.rank and "|cffff5050" or "") .. ns.FrEn("compétence " .. x.e.skill, "skill " .. x.e.skill) .. (x.e.skill > cur.rank and "|r" or "")
+    end
+    local prof = cur.prof or ns.ProfFrName and ns.ProfFrName(cur.name) or cur.name
+    local need = spell and ns:RecipeSpec(spell, prof)
+    if need then
+      local mineSpec = ns:ProfessionSpec(prof)
+      extra[#extra + 1] = (mineSpec == need and "" or "|cffff5050") .. ns.FrEn("spécialisation " .. need, need .. " specialization") .. (mineSpec == need and "" or "|r")
+    end
+    local cd = craftCooldown(spell)
+    if cd then extra[#extra + 1] = ns.FrEn("recharge : ", "cooldown: ") .. cd end
+    local oldest
+    for _, l in ipairs(c.lines) do
+      if l.cost.src == "ah" then
+        local _, t = ns:AHPriceInfo(l.id)
+        if t and (not oldest or t < oldest) then oldest = t end
+      end
+    end
+    if type(x.key) == "number" and c.sale and not c.via then
+      local _, t = ns:AHPriceInfo(x.key)
+      if t and (not oldest or t < oldest) then oldest = t end
+    end
+    local age = oldest and ns.AHAge(oldest)
+    if age then extra[#extra + 1] = ns.FrEn("prix lus " .. age, "prices read " .. age) end
+    if qtyOf(x.key) > 1 then extra[#extra + 1] = "|cffffd100" .. ns.FrEn(qtyOf(x.key) .. " fabrications", qtyOf(x.key) .. " crafts") .. "|r" end
+    if #extra > 0 then sub = sub .. " · " .. table.concat(extra, " · ") end
     local picked = sel[x.key]
     local e = { key = "craft:" .. tostring(x.key), title = (picked and "|TInterface\\RaidFrame\\ReadyCheck-Ready:0|t " or "") .. (r.n or ns.CraftItemName(x.key)), quality = itemQuality(x.key), noWish = true,
       icon = craftIcon(x.key), sub = sub, tipLines = { "Clic : détail des composants", picked and "Clic droit : retirer de la sélection" or "Clic droit : ajouter à la sélection" },
@@ -1022,16 +1088,38 @@ local function PAGE_CRAFT_COSTS(cur)
     if c.margin then
       e.right = (c.margin >= 0 and "+" or "-") .. M(math.floor(math.abs(c.margin) + 0.5))
       e.rightColor = c.margin >= 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 }
-      e.right2 = c.unsure and "prix pas sûr" or c.margin >= 0 and "bénéfice" or "perte"
+      -- Marge en % du coût de revient
+      local pct = c.unit and c.unit > 0 and c.margin / c.unit * 100 or nil
+      e.right2 = (c.unsure and ns.Tr("prix pas sûr") or c.margin >= 0 and ns.Tr("bénéfice") or ns.Tr("perte")) .. (pct and string.format(" · %+.0f %%", pct) or "")
+      e.pct = pct
     end
     list[#list + 1] = e
     if isOpen then
       for _, l in ipairs(c.lines) do
         local adv = ns:ComponentAdvice(l)
+        local lage
+        if l.cost.src == "ah" then local _, t = ns:AHPriceInfo(l.id); lage = ns.AHAge(t) end
         list[#list + 1] = { key = "comp:" .. tostring(x.key) .. ":" .. l.id, id = l.id, quality = itemQuality(l.id), icon = itemIcon(l.id),
           title = "    " .. l.n .. " × " .. l.name, sub = adv, tipLines = { adv }, noWish = true,
-          right = l.sub and M(math.floor(l.sub + 0.5)) or "?", right2 = l.cost.src and ns.CRAFT_SRC[l.cost.src] or "sans prix" }
+          right = l.sub and M(math.floor(l.sub + 0.5)) or "?", right2 = (l.cost.src and ns.CRAFT_SRC[l.cost.src] or "sans prix") .. (lage and " · " .. lage or "") }
       end
+      -- Fiche de la recette, et nombre de fabrications prévues
+      if spell then
+        list[#list + 1] = { key = "costrec:" .. tostring(x.key), title = "    " .. ns.Tr("Voir la fiche de la recette"), quality = 1, noWish = true,
+          icon = "Interface\\Icons\\INV_Scroll_03", sub = "Composants, où apprendre, qui la connaît", onClick = function() ns:_ShowRecipe(spell) end }
+      end
+      local q = qtyOf(x.key)
+      list[#list + 1] = { key = "costqty:" .. tostring(x.key), title = "    " .. ns.FrEn("Fabrications prévues : " .. q, "Planned crafts: " .. q), quality = 1, noWish = true,
+        icon = "Interface\\Icons\\INV_Misc_Gear_01", sub = "Clic : changer le nombre (sélection et liste de courses)",
+        right = c.missing == 0 and M(math.floor(c.total * q + 0.5)) or "", right2 = c.margin and q > 1 and ns.FrEn((c.margin >= 0 and "+" or "-") .. M(math.floor(math.abs(c.margin) * math.max(1, r.m or 1) * q + 0.5)) .. " en tout",
+          (c.margin >= 0 and "+" or "-") .. M(math.floor(math.abs(c.margin) * math.max(1, r.m or 1) * q + 0.5)) .. " in all") or nil,
+        onClick = function()
+          ns.Ask({ text = ns.Tr("Combien de fabrications ?"), edit = tostring(q), max = 4, onAccept = function(t)
+            local n = tonumber(tostring(t or ""):match("%d+"))
+            COST.qty[x.key] = n and n > 1 and math.min(n, 1000) or nil
+            ns:ShowHub("profs")
+          end })
+        end }
       if c.missing == 0 then
         local made = math.max(1, r.m or 1)
         local verdict
