@@ -114,8 +114,14 @@ local second = rowOf(take[2].qid); second._scripts.OnClick(second, "LeftButton")
 check("clic sur une autre quête : son détail", hub.instQuest == take[2].qid and v.banner.name._text == (take[2].stepName or take[2].name), v.banner.name._text)
 second = rowOf(take[2].qid); second._scripts.OnClick(second, "RightButton")
 check("clic droit : enlevée", #ns:DungeonPrep(zid).hidden == 1)
-hub.bossOff = 80; ns:ShowHub("instances")
-local back = rowOf(take[2].qid); check("elle est dans « Enlevées de la liste »", back and back.part[1] == "hidden")
+-- (en bas : les quêtes de l'autre camp, « Pas pour ce personnage » ; les enlevées juste avant)
+local back
+for off = 0, 80 do
+  hub.bossOff = off; ns:ShowHub("instances")
+  back = rowOf(take[2].qid)
+  if back then break end
+end
+check("elle est dans « Enlevées de la liste »", back and back.part[1] == "hidden")
 if back then back._scripts.OnClick(back, "RightButton"); check("clic droit : remise", #ns:DungeonPrep(zid).hidden == 0) end
 local guide; for _, b in ipairs(hub.toolButtons) do if b._shown and clean(b.text._text):find("Me guider", 1, true) then guide = b end end
 check("« Me guider » sur la page, et l'infobulle l'explique", guide and tostring(guide.tip):find("repère", 1, true))

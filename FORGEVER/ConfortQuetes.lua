@@ -130,6 +130,17 @@ local function giverName(key)
   if key == "0" then return nil end
   return ns.LANG ~= "en" and nameIn(ns.CONFORT_QUEST_GIVERS_FR, key) or nameIn(ns.CONFORT_QUEST_GIVERS, key)
 end
+-- Nom d'un donneur dans la langue du jeu (pour le cibler) ; nil pour un objet du décor ou un nom inconnu
+function ns.QuestGiverClientName(key)
+  key = tostring(key or "")
+  if key == "" or key == "0" or key:sub(1, 1) == "o" then return nil end
+  local known = ns.NpcClientName and ns.NpcClientName(tonumber(key))
+  if known then return known end
+  local loc = (GetLocale and GetLocale() or "enUS"):sub(1, 2)
+  if loc == "fr" then return nameIn(ns.CONFORT_QUEST_GIVERS_FR, key) end
+  if loc == "en" then return nameIn(ns.CONFORT_QUEST_GIVERS, key) end
+  return nil
+end
 
 local function ids(s)
   if not s or s == "" then return nil end
@@ -185,8 +196,55 @@ local function questInfo(id)
   return q
 end
 
+-- Où rendre une quête : { map, x, y, who = nom du PNJ }, le premier lieu connu (une quête se rend parfois à deux
+-- endroits : le plus proche de toi n'est pas cherché). Index fait à la première demande, carte par carte.
+local turnIns
+function ns.QuestTurnIn(id)
+  id = tonumber(id)
+  if not id then return nil end
+  if not turnIns then
+    turnIns = {}
+    for mapID, raw in pairs(ns.CONFORT_QUEST_PINS or {}) do
+      for x, y, who, list in ("\n" .. raw):gmatch("\n%?([%d.]+),([%d.]+),(o?%d+),([%d/]+)") do
+        for q in list:gmatch("%d+") do
+          q = tonumber(q)
+          if not turnIns[q] then turnIns[q] = { map = mapID, x = tonumber(x), y = tonumber(y), who = who } end
+        end
+      end
+    end
+  end
+  local t = turnIns[id]
+  if not t then return nil end
+  t.name = giverName(t.who)
+  return t
+end
+
+-- Jusqu'à quel niveau une quête donne vraiment de l'expérience (elle devient grise après) : règle du jeu
+local function greyAt(pl)
+  if pl <= 5 then return 0 elseif pl <= 39 then return pl - math.floor(pl / 10) - 5 elseif pl <= 59 then return pl - math.floor(pl / 5) - 1 end
+  return 48
+end
+function ns.QuestXPUntil(level)
+  if not (ns.isNum(level) and level > 1) then return nil end
+  local to = 1
+  while to < 60 and level > greyAt(to + 1) do to = to + 1 end
+  return to
+end
+
 -- Donjon d'une quête (InstQuestsData.lua)
 local dungeonOf
+local function dungeonZid(id)
+  if not dungeonOf then
+    dungeonOf = {}
+    for zid, list in pairs(ns.INST_QUESTS or {}) do
+      for _, raw in ipairs(list) do
+        local q = tonumber(raw:match("^(%d+)|"))
+        if q then dungeonOf[q] = zid end
+      end
+    end
+  end
+  return dungeonOf[id]
+end
 local function dungeonName(id)
   if not dungeonOf then
     dungeonOf = {}
@@ -197,7 +255,7 @@ local function dungeonName(id)
       end
     end
   end
-  local z = dungeonOf[id]
+  local z = dungeonZid(id)
   return z and str(ns.ZoneName and ns.ZoneName(z)) or nil
 end
 
@@ -362,12 +420,24 @@ local function questLines(tip, give, take, max)
     local lvl, d = questLevel(q), dungeonName(q.id)
     local v = value(q.id, lvl)
     local c = GetQuestDifficultyColor and GetQuestDifficultyColor(lvl) or { r = 1, g = 1, b = 1 }
-    tip:AddLine(ICON_TAKE .. "[" .. lvl .. "] " .. questName(q.id) .. (d and " |cff9d9d9d· " .. d .. "|r" or "") .. (v and ns.QuestValueMark(v) or ""), c.r, c.g, c.b, true)
+    -- Niveaux où elle rapporte de l'expérience : de celui où tu peux la prendre à celui où elle devient grise
+    local upTo = q.lvl > 0 and ns.QuestXPUntil(q.lvl)
+    local range = upTo and string.format(" |cff9d9d9d(%d-%d)|r", math.max(1, q.req > 0 and q.req or q.lvl), upTo) or ""
+    tip:AddLine(ICON_TAKE .. "[" .. lvl .. "] " .. questName(q.id) .. range .. (d and " |cff9d9d9d· " .. d .. "|r" or "") .. (v and ns.QuestValueMark(v) or ""), c.r, c.g, c.b, true)
     if v then ns.QuestValueLine(tip, q.id, lvl) end
   end
   return n
 end
 local TIP_MAX = 14
+-- Première quête de donjon d'un repère (à prendre, puis à rendre) : { zid, quête }
+local function spotDungeon(s)
+  for _, w in ipairs(s.who or {}) do
+    for _, q in ipairs(w.take or {}) do local z = dungeonZid(q.id); if z then return z, q.id end end
+  end
+  for _, w in ipairs(s.who or {}) do
+    for _, id in ipairs(w.give or {}) do local z = dungeonZid(id); if z then return z, id end end
+  end
+end
 local function pinTip(pin)
   local s = pin.spot
   GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
@@ -380,8 +450,20 @@ local function pinTip(pin)
     end
   end
   if total > n then ns.TrAdd(GameTooltip, map.whole and "et d'autres" or "et d'autres : ouvre la carte de la zone", 0.6, 0.6, 0.6) end
+  local zid = spotDungeon(s)
+  if zid and ns._OpenInstance then ns.TrAdd(GameTooltip, "Maj + clic : ouvrir " .. (str(ns.ZoneName and ns.ZoneName(zid)) or "le donjon"), 0.6, 0.6, 0.6) end
   GameTooltip:Show()
 end
+-- Maj + clic sur un repère de quête de donjon : la page de ce donjon, sur cette quête (les repères ne prennent pas la
+-- souris, la carte du jeu garde ses clics : on regarde seulement lequel est survolé au moment du clic)
+local function shiftClick(_, button)
+  if button ~= "LeftButton" or not (map.over and IsShiftKeyDown and IsShiftKeyDown()) then return end
+  local zid, qid = spotDungeon(map.over.spot or {})
+  if not (zid and ns._OpenInstance) then return end
+  ns._OpenInstance(zid, "quests", qid)
+  if not InCombatLockdown() and HideUIPanel and WorldMapFrame and WorldMapFrame:IsShown() then pcall(HideUIPanel, WorldMapFrame) end
+end
+map.shiftClick = shiftClick -- (tests)
 
 local function icon(tex, turnin)
   local atlas = turnin and "QuestTurnin" or "QuestNormal"
@@ -504,6 +586,10 @@ local function drawMap()
       p.star = p:CreateTexture(nil, "OVERLAY", nil, 2)
       p.star:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
       p.star:SetPoint("CENTER", p, "TOPRIGHT", -2, -2)
+      -- Petit blason dans l'autre coin : une quête de donjon (le dessin des entrées de donjon du jeu)
+      p.inst = p:CreateTexture(nil, "OVERLAY", nil, 2)
+      p.inst:SetPoint("CENTER", p, "BOTTOMLEFT", 2, 2)
+      if not ns.GameArt(p.inst, "dungeon") then p.inst:SetTexture("Interface\\Minimap\\Dungeon") end
       map.pins[i] = p
     end
     local worth = spotValue(s)
@@ -514,6 +600,7 @@ local function drawMap()
     icon(p.tex, s.turnin)
     p.tex:SetDesaturated(dim and true or false); p.tex:SetAlpha(dim and 0.75 or 1)
     p.star:SetSize(size * 0.6, size * 0.6); p.star:SetShown(worth == "top")
+    p.inst:SetSize(size * 0.65, size * 0.65); p.inst:SetShown(spotDungeon(s) ~= nil)
     route(p, s.route)
     map.used = i
     lightRoute(p, false)
@@ -535,6 +622,8 @@ ns.ConfortWhen({ "mapQuests", "mapQuestGivers", "mapQuestTurnins", "mapQuestsCon
     WorldMapFrame:HookScript("OnHide", clear)
     if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", function() if map.on then drawSoon() end end) end
     if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() if map.used > 0 then place() end end) end
+    local area = WorldMapFrame.ScrollContainer
+    if area and area.HookScript then area:HookScript("OnMouseUp", function(...) if map.on then shiftClick(...) end end) end
   end
   drawMap()
 end)

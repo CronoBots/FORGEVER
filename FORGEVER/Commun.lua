@@ -68,6 +68,64 @@ function ns.LootMessage(msg)
 end
 
 ---------------------------------------------------------------------------
+-- Cibler un PNJ d'un clic, et le marquer d'un crâne si tu en as le droit : un seul bouton sécurisé du jeu (cibler est
+-- une action protégée), posé hors combat sur ce que la souris survole, sans y être accroché. En combat, rien : le jeu
+-- l'interdit, le clic garde son effet ordinaire. mod = "alt" : seulement Alt + clic, le clic simple reste celui dessous.
+---------------------------------------------------------------------------
+local targetBtn
+local function targetButton()
+  if targetBtn then return targetBtn end
+  local b = CreateFrame("Button", "FORGEVERTargetButton", UIParent, "SecureActionButtonTemplate")
+  b:SetFrameStrata("TOOLTIP"); b:RegisterForClicks("AnyUp"); b:Hide()
+  b:SetAttribute("useOnKeyDown", false)
+  b.owner, b.mod, b.who = false, false, false
+  local function hide(self) if not InCombatLockdown() then self:Hide(); self.owner = false end end
+  b:SetScript("OnEnter", function(self)
+    local o, f = self.owner, self.owner and self.owner:GetScript("OnEnter")
+    if f then f(o) end
+  end)
+  b:SetScript("OnLeave", function(self)
+    local o, f = self.owner, self.owner and self.owner:GetScript("OnLeave")
+    if f then f(o) end
+    hide(self)
+  end)
+  b:SetScript("PostClick", function(self, button)
+    local o = self.owner
+    if self.mod and not (IsAltKeyDown and IsAltKeyDown()) then
+      -- Clic gauche sans Alt : celui du cadre dessous (les autres boutons de la souris n'y faisaient rien)
+      local f = button == "LeftButton" and o and o:GetScript("OnClick")
+      if f then f(o, button) end
+      return
+    end
+    -- La cible est le bon PNJ : un crâne au-dessus, s'il n'a pas déjà une marque
+    if UnitExists("target") and UnitName("target") == self.who and not GetRaidTargetIndex("target") then pcall(SetRaidTarget, "target", 8) end
+  end)
+  local ev = CreateFrame("Frame")
+  ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+  ev:SetScript("OnEvent", function() if b:IsShown() and not b:IsMouseOver() then hide(b) end end)
+  targetBtn = b
+  return b
+end
+function ns.TargetOver(owner, name, mod)
+  if InCombatLockdown() or not (owner and ns.isStr(name) and name ~= "") then return false end
+  local l, bt, w, h = owner:GetLeft(), owner:GetBottom(), owner:GetWidth(), owner:GetHeight()
+  if not (ns.isNum(l) and ns.isNum(bt) and ns.isNum(w) and ns.isNum(h)) then return false end
+  local b = targetButton()
+  local macro = "/targetexact " .. name
+  b:SetAttribute("type1", (not mod) and "macro" or nil); b:SetAttribute("macrotext1", (not mod) and macro or nil)
+  b:SetAttribute("alt-type1", mod == "alt" and "macro" or nil); b:SetAttribute("alt-macrotext1", mod == "alt" and macro or nil)
+  b.owner, b.mod, b.who = owner, mod or false, name
+  -- Même place et même taille que le cadre survolé, mais posé sur l'écran lui-même
+  local s = (owner:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+  b:ClearAllPoints()
+  b:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l * s, bt * s)
+  b:SetSize(w * s, h * s)
+  b:Show()
+  return true
+end
+ns._TargetButton = function() return targetBtn end -- (tests)
+
+---------------------------------------------------------------------------
 -- Aller quelque part : repère du jeu, et la carte si on la demande
 ---------------------------------------------------------------------------
 -- map : numéro de la carte ; x, y : de 0 à 100. Renvoie true si un repère a été posé.

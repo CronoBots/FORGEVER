@@ -26,6 +26,9 @@ Copyright (c) 2026 Vincent (CronoBots).
   vendus en quantité limitée d'après l'addon [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi),
   licence GPL-3.0-or-later, lui-même d'après [QuestieDB](https://github.com/Questie/QuestieDB) et Wowhead Forever ; noms
   français et zones des PNJ tirés de QuestieDB. Généré par tools/gen_reagent_sources.lua.
+- **Notes des quêtes de donjon (InstNotesData.lua)** : conseils de chaque quête (textes anglais et français) d'après
+  l'addon [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later ;
+  français remis au tutoiement pour FORGEVER (tools/i18n/notes_tu.txt). Généré par tools/gen_dungeon_notes.lua.
 - **Objets de campement (CampementData.lua)** : effet de chaque objet et sa traduction française d'après l'addon
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later. Généré par
   tools/gen_camping.lua.

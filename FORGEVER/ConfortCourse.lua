@@ -39,17 +39,37 @@ local function readPurse()
   purse = num(GetMoney and GetMoney())
 end
 
+-- Objets bleus et violets ramassés pendant la course (leur couleur dans le lien), 8 au plus
+local QUALITY = { ["0070dd"] = 3, ["a335ee"] = 4, ["ff8000"] = 5 }
+local function notable(r)
+  local out = {}
+  for _, x in pairs(r.items or {}) do
+    local c = type(x) == "table" and ns.isStr(x.link) and x.link:match("|c%x%x(%x%x%x%x%x%x)")
+    if c and QUALITY[c:lower()] and #out < 8 then out[#out + 1] = x.id end
+  end
+  table.sort(out)
+  return #out > 0 and out or nil
+end
+-- Taille du groupe : 1 seul, sinon le nombre de joueurs (le plus grand vu pendant la course)
+local function groupSize()
+  local n = GetNumGroupMembers and GetNumGroupMembers() or 0
+  return ns.isNum(n) and n > 1 and n or 1
+end
 -- Fin de la course : elle rejoint l'historique si elle a servi à quelque chose
 local function finish(r)
   if ticker then ticker:Cancel(); ticker = nil end
   if not r or r.saved then return end
   r.open, r.saved = false, true
   local got = loot(r).total
+  local kept = notable(r)
   r.items = nil
   if count(r.killed) == 0 and (r.xp or 0) == 0 then return end
   local t = runs()
+  local kills
+  for npc, s in pairs(r.killed or {}) do kills = kills or {}; kills[npc] = s end
   table.insert(t, 1, { zid = r.zid, at = r.start, d = r.done or math.max(0, r.last - r.start), full = r.done ~= nil, record = r.record or nil,
-    boss = count(r.killed), xp = r.xp or 0, gold = (r.gold or 0) + got, loot = got > 0 and got or nil, deaths = r.deaths or 0 })
+    boss = count(r.killed), xp = r.xp or 0, gold = (r.gold or 0) + got, loot = got > 0 and got or nil, deaths = r.deaths or 0,
+    kills = kills, items = kept, group = r.group, drops = r.drops })
   while #t > MAX_RUNS do table.remove(t) end
 end
 
@@ -73,7 +93,8 @@ local function finishAll(r)
   finish(r)
 end
 local function start(key, zid, partial)
-  cur = { key = key, zid = zid, start = now(), last = now(), open = true, killed = {}, xp = 0, gold = 0, items = {}, deaths = 0, partial = partial or nil }
+  cur = { key = key, zid = zid, start = now(), last = now(), open = true, killed = {}, xp = 0, gold = 0, items = {}, deaths = 0, partial = partial or nil,
+    group = groupSize() }
   char().run = cur
 end
 
@@ -165,6 +186,7 @@ function ns.RunBoss(npc, zid, at)
   end
   if cur.killed[npc] then return end
   killed(cur, npc, at or now())
+  cur.group = math.max(cur.group or 1, groupSize())
   local t = cur.killed[npc]
   cur.last = now()
   if cur.done or not (FINAL[npc] or allKilled(cur.zid)) then return end
@@ -251,7 +273,7 @@ end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_XP_UPDATE", "PLAYER_MONEY", "PLAYER_DEAD", "PLAYER_LEAVING_WORLD", "CHAT_MSG_LOOT" }) do pcall(ev.RegisterEvent, ev, e) end
-ev:SetScript("OnEvent", function(_, event, msg)
+ev:SetScript("OnEvent", function(_, event, msg, who)
   if not cur then return end
   cur.last = now()
   if event == "PLAYER_XP_UPDATE" then
@@ -270,6 +292,7 @@ ev:SetScript("OnEvent", function(_, event, msg)
     purse = m
   elseif event == "CHAT_MSG_LOOT" then
     if ns.LootAdd and cur.items then pcall(ns.LootAdd, cur.items, msg) end
+    pcall(ns.RunLootSeen, msg, who)
   elseif event == "PLAYER_DEAD" then cur.deaths = cur.deaths + 1 end
 end)
 -- Connecté hors d'un donjon : la course laissée ouverte à la déconnexion est rangée
@@ -282,29 +305,125 @@ end)
 ns.ConfortWhen("dungeonRun", function() if ns.RefreshDungeonWindow then ns:RefreshDungeonWindow() end end)
 ns._Run = function() return cur, runs(), best() end -- (tests)
 
+-- Butin d'un boss pendant la course, pour toi comme pour le groupe : l'objet vient du butin connu d'un boss de ce donjon
+-- (la base des objets), on retient qui l'a eu. 6 objets par boss au plus.
+local bossOfItem = {}
+local function itemBoss(zid, id)
+  local m = bossOfItem[zid]
+  if not m then
+    m = {}
+    local z = ns.InstanceIndex and ns:InstanceIndex()[zid]
+    for npc, ids in pairs(z and z.bosses or {}) do if npc ~= 0 then for _, i in ipairs(ids) do m[i] = npc end end end
+    bossOfItem[zid] = m
+  end
+  return m[id]
+end
+function ns.RunLootSeen(msg, who)
+  if not (cur and ns.isStr(msg)) then return end
+  local id = tonumber(msg:match("|Hitem:(%d+)"))
+  local npc = id and itemBoss(cur.zid, id)
+  if not npc then return end
+  local mine = ns.LootMessage and ns.LootMessage(msg)
+  local name = mine and UnitName("player") or (ns.isStr(who) and who ~= "" and (who:gsub("%-.*$", ""))) or nil
+  if not name then
+    -- Sans l'auteur à part : son nom en tête du message du jeu (« X reçoit le butin : … »)
+    for _, k in ipairs({ "LOOT_ITEM", "LOOT_ITEM_MULTIPLE" }) do
+      local fmt = rawget(_G, k)
+      local mid = ns.isStr(fmt) and fmt:match("^%%s(.-)%%s")
+      if mid and mid ~= "" then
+        local n = msg:match("^(.-)" .. mid:gsub("%p", "%%%0"))
+        if n and n ~= "" then name = n:gsub("%-.*$", ""); break end
+      end
+    end
+  end
+  if not name then return end
+  cur.drops = cur.drops or {}
+  local l = cur.drops[npc] or {}
+  cur.drops[npc] = l
+  if #l < 6 then l[#l + 1] = name .. "|" .. id end
+end
+-- Ce qui est tombé d'un boss pendant la course en cours : { { who, id } }
+function ns.RunDrops(npc)
+  local out = {}
+  local function add(r) for _, s in ipairs(r and r.drops and r.drops[npc] or {}) do local w, i = s:match("^(.-)|(%d+)$"); if w then out[#out + 1] = { who = w, id = tonumber(i) } end end end
+  add(cur)
+  for _, x in ipairs(partList()) do add(x) end
+  return out
+end
+-- Tes passages dans une instance : nombre de courses finies, temps moyen, record
+function ns.RunStats(zid)
+  local n, sum = 0, 0
+  for _, x in ipairs(runs()) do if x.zid == zid and x.full then n = n + 1; sum = sum + (x.d or 0) end end
+  return n, n > 0 and sum / n or nil, best()[zid]
+end
+ns.RunClock = clock
+
 ---------------------------------------------------------------------------
 -- Historique
 ---------------------------------------------------------------------------
 local win, draw
+-- Une course de l'historique répond à la recherche : le donjon, un de ses boss vaincus ou un objet obtenu
+local function matches(x, q)
+  if q == "" then return true end
+  if ns.Fold(ns.InstanceName and ns.InstanceName(x.zid) or ""):find(q, 1, true) then return true end
+  for npc in pairs(x.kills or {}) do if ns.Fold(ns.NpcName(npc) or ""):find(q, 1, true) then return true end end
+  for _, id in ipairs(x.items or {}) do
+    local n = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+    if ns.isStr(n) and ns.Fold(n):find(q, 1, true) then return true end
+  end
+  return false
+end
 function draw()
-  win:List(runs(), function(r, x)
+  local q = ns.Fold(win.q or "")
+  local list = {}
+  for _, x in ipairs(runs()) do if matches(x, q) then list[#list + 1] = x end end
+  win:List(list, function(r, x)
     local name = ns.InstanceName and ns.InstanceName(x.zid) or "Donjon"
     local info = { clock(x.d) }
     if x.gold > 0 then info[#info + 1] = ns.MoneyShort(x.gold) end
     local tip = date("%d/%m à %H:%M", x.at) .. "|n" .. (x.full and "Donjon terminé" or "Quitté avant la fin") .. (x.record and " · nouveau record" or "")
+    tip = tip .. "|n" .. ((x.group or 1) > 1 and ("En groupe (" .. x.group .. " joueurs)") or "Seul")
     tip = tip .. "|nBoss vaincus : " .. x.boss
+    -- Heure de chaque boss depuis l'entrée, dans l'ordre
+    local order = {}
+    for npc, s in pairs(x.kills or {}) do order[#order + 1] = { npc = npc, s = s } end
+    table.sort(order, function(a, b) return a.s < b.s end)
+    for _, k in ipairs(order) do tip = tip .. "|n    " .. (ns.NpcName(k.npc) or "Boss") .. " : " .. clock(k.s) end
     if x.xp > 0 then tip = tip .. "|nExpérience gagnée : " .. ns.BigNum(x.xp) end
     if x.loot then tip = tip .. "|nObjets ramassés : " .. ns.MoneyShort(x.loot) end
+    if x.items then
+      local t = {}
+      for _, id in ipairs(x.items) do t[#t + 1] = ns:ItemLinkOrName(id) end
+      tip = tip .. "|nObtenus : " .. table.concat(t, ", ")
+    end
+    -- Ce que les boss ont donné au groupe, et à qui
+    local given = {}
+    for npc, l in pairs(x.drops or {}) do
+      for _, s in ipairs(l) do
+        local w, i = s:match("^(.-)|(%d+)$")
+        if w then given[#given + 1] = (ns.NpcName(npc) or "Boss") .. " : " .. ns:ItemLinkOrName(tonumber(i)) .. " → " .. w end
+      end
+    end
+    if #given > 0 then table.sort(given); tip = tip .. "|nButin des boss :|n    " .. table.concat(given, "|n    ") end
     if x.deaths > 0 then tip = tip .. "|nMorts : " .. x.deaths end
+    local n, avg, rec = ns.RunStats(x.zid)
+    if n > 1 then tip = tip .. "|nCe donjon : " .. n .. " passages · moyenne " .. clock(avg) .. (rec and " · record " .. clock(rec) or "") end
     r:Fill(x, { icon = x.full and "Interface\\Icons\\INV_Misc_Key_10" or "Interface\\Icons\\INV_Misc_Key_03", name = name, info = table.concat(info, " · "), tip = tip,
       drop = function() for i, y in ipairs(runs()) do if y == x then table.remove(runs(), i) break end end draw() end, dropTip = "Retirer de l'historique" })
-  end, "Aucun donjon pour l'instant. Le prochain s'inscrira ici.")
+  end, q ~= "" and "Aucune course ne correspond." or "Aucun donjon pour l'instant. Le prochain s'inscrira ici.")
 end
 function ns:ShowDungeonRuns()
   if win and win:IsShown() then win:Hide() return end
   if not win then
-    win = ns.ToolWindow("FORGEVERDungeonRuns", "Tes derniers donjons", 460, 60, 9, function() draw() end)
+    win = ns.ToolWindow("FORGEVERDungeonRuns", "Tes derniers donjons", 460, 92, 9, function() draw() end)
     win.hint:SetText("Passe la souris sur une ligne pour les détails.")
+    win.q = ""
+    -- Recherche : un donjon, un boss vaincu, un objet obtenu
+    if ns._SearchField then
+      win.search = ns._SearchField(win, 432, "Chercher un donjon, un boss, un objet", function() return win:IsShown() end, function(q) win.q = q; win.off = 0; draw() end)
+      win.search:SetPoint("TOPLEFT", 14, -54)
+      win.search.Look()
+    end
   end
   win.off = 0
   win:Show(); draw()

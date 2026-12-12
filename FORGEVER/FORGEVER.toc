@@ -24,6 +24,7 @@ LevelWeightsData.lua
 BisConsensus.lua
 InstQuestsData.lua
 InstQuestsForever.lua
+InstNotesData.lua
 RepReqsData.lua
 DropRatesData.lua
 NpcNamesFR.lua

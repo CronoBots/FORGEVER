@@ -113,6 +113,11 @@ local function chez(who)
   end
 end
 local function prend(w, id) for _, q in ipairs(w and w.take or {}) do if q.id == id then return true end end return false end
+-- (pour le test : « L'aiguillon du scorpide » devient une quête du Gouffre de Ragefeu)
+local RF = 2437
+ns.INST_QUESTS[RF] = ns.INST_QUESTS[RF] or {}
+local fake = (ns.INST_QUESTS[RF][1] or "1|"):gsub("^%d+", "789")
+table.insert(ns.INST_QUESTS[RF], fake)
 check("carte fermée : rien de dessiné", map.used == 0)
 ouvrir()
 local s, w, pin = chez("3143")
@@ -151,8 +156,27 @@ for i = 1, map.used do local p = map.pins[i]; p.IsMouseOver = function(f) return
 rawset(pin, "_mouse", true); GameTooltip:Hide()
 map.holder._scripts.OnUpdate(map.holder, 0.2)
 check("infobulle : donneur et quête", GameTooltip._shown and GameTooltip._lines[1] == "Gornek" and GameTooltip._lines[2]:find("L'aiguillon du scorpide", 1, true) ~= nil, GameTooltip._lines[2])
+check("quête de donjon : petit blason sur le repère", pin.inst and pin.inst:IsShown())
+local all = table.concat(GameTooltip._lines, " | ")
+check("quête de donjon : Maj + clic pour ouvrir le donjon", all:find("Maj + clic : ouvrir", 1, true) ~= nil, all)
+check("quêtes à prendre : les niveaux où elles rapportent de l'expérience", all:find("%(%d+%-%d+%)") ~= nil, all)
+local opened
+local realOpen = ns._OpenInstance
+ns._OpenInstance = function(zid, tab, q) opened = { zid, tab, q } end
+IsShiftKeyDown = function() return false end
+map.shiftClick(nil, "LeftButton")
+check("clic simple : la carte garde son clic", opened == nil)
+IsShiftKeyDown = function() return true end
+map.shiftClick(nil, "LeftButton")
+check("Maj + clic : la page du donjon, sur cette quête", opened and opened[1] == RF and opened[2] == "quests" and opened[3] == 789, opened and opened[3])
+IsShiftKeyDown = function() return false end
+ns._OpenInstance = realOpen
 rawset(pin, "_mouse", false); map.holder._scripts.OnUpdate(map.holder, 0.2)
 check("souris partie : infobulle fermée", not GameTooltip._shown)
+-- Repère sans quête de donjon : pas de blason
+local plain = 0
+for i = 1, map.used do if not map.pins[i].inst:IsShown() then plain = plain + 1 end end
+check("autres repères : pas de blason", plain > 0, plain)
 
 -- Réglages
 ns:SetConfort("mapQuestGivers", false)

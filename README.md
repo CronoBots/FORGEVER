@@ -54,6 +54,15 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   clic droit, la recherche par zone. La fenêtre du donjon se verrouille, change de taille et d'opacité ; le temps,
   l'expérience et l'or s'y montrent à part ; clic droit sur sa ligne : nouvelle course. Les jets de butin restent le
   temps que tu choisis.
+- **Quêtes de donjon** : où rendre chaque quête, où tu en es, ce qu'elle rapporte et jusqu'à quel niveau, un conseil,
+  l'étape suivante, le camp ; place libre dans ton journal et bouton pour y ouvrir la quête. Sur la carte du monde, un
+  petit blason marque les quêtes de donjon et Maj + clic ouvre le donjon.
+- **Liste des donjons** : tri (niveau, plus hauts d'abord, nom, améliorations), bandes de niveaux repliables, niveaux en
+  couleur, recherche par boss, flèches pour passer au donjon voisin.
+- **Boss** : chance de butin, étoile sur ta liste de souhaits, recettes qu'il donne et qui les connaît, réal du jour ;
+  « Cibler » (ou Alt + clic dans la fenêtre du donjon) le cible et le marque d'un crâne, hors combat.
+- **Historique des donjons** : heure de chaque boss, objets obtenus, seul ou en groupe, butin des boss et qui l'a eu,
+  nombre de passages et moyenne, recherche.
 - **Métiers** : touches pour monter son métier, le guide, les coûts et la liste de courses ; Alt + clic sur le bouton de
   la minicarte pour le guide. Le guide montre ta chance de progresser, passe une étape et achète ce qui manque chez le
   marchand ouvert, sur ton clic. Une recette s'écarte du plan d'un clic droit. Bénéfice minimum au choix pour revendre.

@@ -2740,6 +2740,7 @@ local function build()
   f.gResAll, f.gResView, f.gResId = false, false, false
   f.crateView, f.writMine = false, false
   f.instView, f.instOff, f.bossOff, f.lootOff, f._portraitRedraw, f.instQuest = false, 0, 0, 0, false, false
+  f.instSort, f.instFold, f.instOrder = false, false, false
   f.ahVendor, f.board, f.ahSlot, f.ahType, f.bankGrid, f.gbTab, f.gbWho = false, false, false, false, false, 1, false
   -- Sacs et banque : vue (personnages, banque en quadrillage ou en liste, historique), personnage et onglet de sa banque
   f.bagView, f.pbWho, f.pbTab, f.bankGridSrc, f.typeGrid = false, false, 1, false, false

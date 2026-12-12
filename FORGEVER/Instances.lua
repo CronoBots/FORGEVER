@@ -473,7 +473,8 @@ local function questRows(zid)
 end
 ns._InstQuestRows = questRows
 
-function ns:InstanceQuests(zid)
+-- withOther : aussi les quêtes de l'autre camp (other = true), pour les montrer à part
+function ns:InstanceQuests(zid, withOther)
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
   local lvl = UnitLevel and UnitLevel("player") or 60
@@ -503,7 +504,8 @@ function ns:InstanceQuests(zid)
       if #q.chain < 2 then q.chain = nil end
     end
     if q.qid then seen[q.qid] = true end -- (celle de l'autre camp aussi : ses récompenses ne la ramènent pas sans nom plus bas)
-    if q.qid and (not q.fac or not fac or q.fac == fac) then
+    if q.qid and (not q.fac or not fac or q.fac == fac or withOther) then
+      q.other = q.fac and fac and q.fac ~= fac or nil
       q.name = ns.QuestTitle(q.qid, f[9])
       if q.npc and not (ns.LANG == "en" and f[14] and f[14] ~= "") then q.npcName = ns.NpcName(q.npc) or q.npcName end
       byId[q.qid] = q

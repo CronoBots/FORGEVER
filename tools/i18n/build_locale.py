@@ -14,7 +14,7 @@ if '--missing' in sys.argv:
     DATA = {'ConfortSacsData.lua','ConfortFamilierData.lua','ConfortQuetesData.lua','ConfortQuetesFRData.lua','ConfortBrouillardData.lua','ItemsData.lua','BisData.lua','InstQuestsData.lua','InstQuestsForever.lua','RepReqsData.lua','NpcNamesFR.lua','SetsData.lua','LooksData.lua','RecipesData.lua',
             'RecipeDetailsData.lua','TrainersData.lua','TrainerData.lua','TalentBuildsData.lua','Locale.lua','QuestNames.lua','UpdateNotes.lua',
             'ConfortCadresData.lua','ConfortButinQuetesData.lua','LieuxData.lua','EnchantEffectsData.lua','RecipeSourcesData.lua',
-            'FamiliersData.lua','ClassQuestsData.lua', 'TalentClassesData.lua','ReputationsData.lua','ComposantsData.lua','CampementData.lua'}
+            'FamiliersData.lua','ClassQuestsData.lua', 'TalentClassesData.lua','ReputationsData.lua','ComposantsData.lua','CampementData.lua','InstNotesData.lua'}
     lit = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
     spec = re.compile(r'%[-+ #0]*\d*(?:\.\d+)?[sdifgx]|%%|\\n|\|c[0-9a-fA-F]{8}|\|r|\|T[^|]*\|t')
     miss = {}

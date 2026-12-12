@@ -101,5 +101,53 @@ n = #runs; ns.RunLeave(true); INSIDE = false
 for _, fn in ipairs(ns._ConfortAtStart) do pcall(fn) end; RunTimers()
 check("déconnecté dedans, revenu dehors : course rangée", #runs == n + 1 and not runs[1].full, #runs - n)
 
+-- Historique détaillé : heure de chaque boss, objets notables, seul ou en groupe, butin des boss pour le groupe, recherche
+NOW = NOW + 7200; INSIDE = false; enter(); cur = ns._Run()
+local GROUP = 5
+GetNumGroupMembers = function() return GROUP end
+local loots = ns:InstanceIndex()[UD].bosses[BARON]
+local epic, other = loots[1], loots[2]
+NOW = NOW + 120; kill(BARTH)
+NOW = NOW + 200; kill(BARON)
+FireEvent("CHAT_MSG_LOOT", "Vous recevez le butin : |cffa335ee|Hitem:" .. epic .. "::::::::60:::::|h[Épique]|h|r.", "Test")
+FireEvent("CHAT_MSG_LOOT", "Brindille reçoit le butin : |cff0070dd|Hitem:" .. other .. "::::::::60:::::|h[Bleu]|h|r.", "Brindille-Forever")
+FireEvent("CHAT_MSG_LOOT", "Brindille reçoit le butin : |cff9d9d9d|Hitem:2934::::::::60:::::|h[Cuir abîmé]|h|r.", "Brindille")
+local drops = ns.RunDrops(BARON)
+check("butin du boss pendant la course : toi et le groupe (le reste n'en est pas)", #drops == 2 and drops[1].who == "Test" and drops[1].id == epic and drops[2].who == "Brindille" and drops[2].id == other, #drops)
+-- Survol du portrait dans la fenêtre du donjon
+local head
+for _, h in ipairs(f.heads) do if h._shown and h.npc == BARON then head = h end end
+local tipLines = {}
+local AL, ADL = GameTooltip.AddLine, GameTooltip.AddDoubleLine
+GameTooltip.AddLine = function(_, s) tipLines[#tipLines + 1] = clean(s) end
+GameTooltip.AddDoubleLine = function(_, a, b) tipLines[#tipLines + 1] = clean(a) .. " = " .. clean(b) end
+head:GetScript("OnEnter")(head)
+GameTooltip.AddLine, GameTooltip.AddDoubleLine = AL, ADL
+local tipAll = table.concat(tipLines, " | ")
+check("portrait : ce qu'il a donné, et à qui", tipAll:find("Tombé : ", 1, true) and tipAll:find("= Brindille", 1, true), tipAll)
+check("portrait : Alt + clic pour le cibler", tipAll:find("Alt + clic", 1, true), tipAll)
+leave()
+local last = runs[1]
+check("historique : heure de chaque boss", last.kills and last.kills[BARTH] == 120 and last.kills[BARON] == 320, last.kills and last.kills[BARON])
+check("historique : objets notables (bleus et violets à toi)", last.items and #last.items == 1 and last.items[1] == epic, last.items and #last.items)
+check("historique : en groupe de 5", last.group == 5, last.group)
+check("historique : butin des boss gardé", last.drops and last.drops[BARON] and #last.drops[BARON] == 2)
+ns:ShowDungeonRuns(); ns:ShowDungeonRuns()
+local tip = w.rows[1].tip
+check("survol d'une course : groupe, boss et leur heure, butin des boss", tip:find("En groupe (5 joueurs)", 1, true) and tip:find(ns.NpcName(BARON) .. " : 5:20", 1, true) and tip:find("Butin des boss", 1, true) and tip:find("→ Brindille", 1, true), tip)
+local nRuns, avg, rec = ns.RunStats(UD)
+check("passages : nombre, moyenne et record", nRuns >= 3 and avg and rec == best[UD], nRuns)
+check("survol : les passages dans ce donjon", tip:find("Ce donjon : " .. nRuns .. " passages", 1, true), tip)
+-- Recherche dans l'historique
+local shown = function() local n = 0; for _, r in ipairs(w.rows) do if r._shown then n = n + 1 end end return n end
+local all = shown()
+w.search:SetText("baron"); w.search:GetScript("OnTextChanged")(w.search, true); RunTimers()
+check("recherche : un boss vaincu", shown() >= 1 and shown() <= all and w.q == "baron", shown())
+w.search:SetText("zzzz"); w.search:GetScript("OnTextChanged")(w.search, true); RunTimers()
+check("recherche : rien ne correspond", shown() == 0 and clean(w.none._text):find("Aucune course", 1, true), w.none._text)
+w.search:SetText(""); w.search:GetScript("OnTextChanged")(w.search, true); RunTimers()
+check("recherche vidée : tout revient", shown() == all, shown())
+GetNumGroupMembers = function() return 0 end
+
 print(fails == 0 and "COURSE EN DONJON OK" or (fails .. " ÉCHEC(S)"))
 os.exit(fails == 0 and 0 or 1)

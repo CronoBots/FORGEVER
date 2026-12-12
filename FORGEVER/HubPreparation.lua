@@ -47,7 +47,7 @@ end
 
 -- Toutes les quêtes du donjon, chacune dans sa partie ; r : ce que dit ns:DungeonPrep
 local function sorted(zid)
-  local r, quests = ns:DungeonPrep(zid), ns:InstanceQuests(zid)
+  local r, quests = ns:DungeonPrep(zid), ns:InstanceQuests(zid, true)
   local p, seen = { take = {}, inside = r.inside, log = r.log, later = r.later, hidden = r.hidden, done = {}, never = {} }, {}
   for _, x in ipairs(r.take) do p.take[#p.take + 1] = x end
   for _, x in ipairs(r.lost) do p.take[#p.take + 1] = x end -- (donneur sans place connue sur la carte : après les autres)
@@ -59,7 +59,8 @@ local function sorted(zid)
     if not seen[q.qid] then
       local x = { qid = q.qid, name = q.name, q = q, level = q.level, items = q.items }
       local k = "never"
-      if q.done then k = "done"
+      if q.other then k = "never"
+      elseif q.done then k = "done"
       elseif with[q.qid] then k = "later"; x.after = with[q.qid]
       -- (conditions des quêtes pas chargées : l'état donné par la base)
       elseif not ns._QuestLib then k = q.state == "log" and "log" or (q.state == "ok" and "take" or "later") end
@@ -75,13 +76,53 @@ local function waits(x)
   if not x.why and (x.q.req or 0) > (UnitLevel("player") or 60) then return "À partir du niveau " .. x.q.req end
   return x.why == "level" and "Une quête qui y mène demande un niveau plus haut" or "Une quête qui y mène n'est pas encore possible pour toi"
 end
+-- Ton journal de quêtes : combien il en a, combien il peut en tenir (nil si le jeu ne le dit pas)
+local function logRoom()
+  local Q = C_QuestLog
+  if not (Q and Q.GetNumQuestLogEntries and Q.GetInfo) then return nil end
+  local okN, total = pcall(Q.GetNumQuestLogEntries)
+  local n = 0
+  for i = 1, (okN and ns.isNum(total)) and total or 0 do
+    local ok, info = pcall(Q.GetInfo, i)
+    if ok and type(info) == "table" and not info.isHeader and not info.isHidden then n = n + 1 end
+  end
+  local max
+  if Q.GetMaxNumQuestsCanAccept then local ok, v = pcall(Q.GetMaxNumQuestsCanAccept); if ok and ns.isNum(v) and v > 0 then max = v end end
+  max = max or (ns.isNum(rawget(_G, "MAX_QUESTS")) and MAX_QUESTS or nil)
+  return n, max
+end
+ns._QuestLogRoom = logRoom
+-- Où en est une quête de ton journal : ses objectifs, faits en vert ; first : le premier pas encore fait seulement
+local function progress(qid, first)
+  local ok, list = false, nil
+  if C_QuestLog and C_QuestLog.GetQuestObjectives then ok, list = pcall(C_QuestLog.GetQuestObjectives, qid) end
+  if not (ok and type(list) == "table") then return nil end
+  local t = {}
+  for _, o in ipairs(list) do
+    if type(o) == "table" and ns.isStr(o.text) and o.text ~= "" then
+      if first and not o.finished then return o.text end
+      if not first then t[#t + 1] = (o.finished and "|cff59ff70" or "") .. o.text .. (o.finished and "|r" or "") end
+    end
+  end
+  return not first and #t > 0 and table.concat(t, "  ·  ") or nil
+end
+local xpUntil = function(level) return ns.QuestXPUntil(level) end
 -- Une phrase : quoi faire maintenant pour ce donjon
 local function advice(p, r)
   local n = #p.take + #p.inside
   if n > 0 then
     if #p.take == 0 then return "Entre : les quêtes qui restent se prennent dans le donjon." end
+    local had, max = logRoom()
+    local room = ""
+    if had and max then
+      local free = max - had
+      free = math.max(0, free)
+      room = free < n and ns.FrEn(" Ton journal est presque plein : " .. free .. " place" .. (free > 1 and "s" or "") .. " pour " .. n .. " quêtes.",
+          " Your quest log is almost full: " .. free .. " free slot" .. (free > 1 and "s" or "") .. " for " .. n .. " quests.")
+        or ns.FrEn(" Journal : " .. had .. "/" .. max .. ".", " Quest log: " .. had .. "/" .. max .. ".")
+    end
     return (#p.take == 1 and "Avant d'entrer, va chercher cette quête." or "Avant d'entrer, va chercher ces " .. #p.take .. " quêtes, la plus proche d'abord.")
-      .. " Clique sur une quête pour la voir sur la carte."
+      .. " Clique sur une quête pour la voir sur la carte." .. room
   end
   for _, x in ipairs(p.log) do if x.onStep then return "Finis d'abord « " .. (x.stepName or x.name) .. " », elle est dans ton journal : la suite s'ouvre quand tu la rends." end end
   if #p.log > 0 then return "Tout est pris : tu peux y aller." end
@@ -202,7 +243,8 @@ function ns._DrawInstQuests(v, zid, keep)
       local sub
       if k == "take" or k == "inside" then
         sub = join("  ·  ", k == "take" and zoneOf(x) or nil, giver(x) or (k == "inside" and "un objet trouvé sur place la commence") or nil)
-      elseif k == "log" then sub = x.ready and "Prête à rendre" or (x.onStep and "À finir d'abord : « " .. (x.stepName or x.name) .. " »" or nil)
+      elseif k == "log" then sub = x.ready and "Prête à rendre" or (x.onStep and "À finir d'abord : « " .. (x.stepName or x.name) .. " »" or progress(x.qid, true))
+      elseif k == "never" and x.q and x.q.other then sub = x.q.fac == "A" and "Alliance seulement" or "Horde seulement"
       elseif k == "later" then sub = waits(x) end
       if not sub or sub == "" then sub = (x.level or 0) > 1 and "niveau " .. x.level or "" end
       r.sub:SetText(sub); r.sub:SetTextColor(rgb(x.ready and GREEN or s.muted))
@@ -240,8 +282,38 @@ function ns._DrawInstQuests(v, zid, keep)
     v.go:SetPoint("RIGHT", b, "RIGHT", -14, 0); v.go.x = false
     v.go.tip = "Ouvre la carte et y pose un repère"
   end
-  v.go.x = k == "take" and sel.at and sel or false
+  -- Dans ton journal : le bouton mène là où la rendre ; « Journal » l'ouvre dans ton journal de quêtes
+  local back = (k == "log" or k == "done") and ns.QuestTurnIn and ns.QuestTurnIn(sel.qid) or nil
+  if k == "take" and sel.at then v.go.x = sel
+  elseif k == "log" and back then v.go.x = { at = back, name = "Rendre « " .. sel.name .. " »" }
+  else v.go.x = false end
+  v.go.tip = k == "log" and "Ouvre la carte et pose un repère là où la rendre" or "Ouvre la carte et y pose un repère"
   v.go:SetShown(v.go.x ~= false); v.go:SetActive(true)
+  if not v.journal then
+    -- Seulement des fonctions du client : la quête choisie dans le journal, puis la carte (avec le journal) ouverte par le
+    -- jeu lui-même. Le code de l'interface du jeu (QuestMapFrame_OpenToQuestDetails) n'est pas lancé par l'addon : il
+    -- écrirait au nom de FORGEVER dans le journal, et les boutons protégés du journal seraient ensuite bloqués.
+    v.journal = makeButton(b, "Journal", 90, 32, function()
+      local id = v.journal.qid
+      if not id or InCombatLockdown() then return end
+      pcall(C_QuestLog.SetSelectedQuest, id)
+      pcall(C_Map.OpenWorldMap, v.journal.map or nil)
+    end)
+    v.journal.qid, v.journal.map = false, false
+    v.journal.tip = "Choisit cette quête dans ton journal et ouvre la carte"
+  end
+  v.journal:ClearAllPoints()
+  if v.go:IsShown() then v.journal:SetPoint("RIGHT", v.go, "LEFT", -8, 0) else v.journal:SetPoint("RIGHT", b, "RIGHT", -14, 0) end
+  v.journal.qid = k == "log" and C_QuestLog and C_QuestLog.SetSelectedQuest and C_Map and C_Map.OpenWorldMap and sel.qid or false
+  v.journal.map = back and back.map or false
+  v.journal:SetShown(v.journal.qid ~= false); v.journal:SetActive(true)
+  -- À prendre : cibler le donneur quand tu es près de lui (il se cache parfois dans la foule d'une capitale)
+  local tb = I.target(v)
+  tb:ClearAllPoints()
+  if v.go:IsShown() then tb:SetPoint("RIGHT", v.go, "LEFT", -8, 0) else tb:SetPoint("RIGHT", b, "RIGHT", -14, 0) end
+  tb.who = (k == "take" or k == "inside") and sel.at and ns.QuestGiverClientName and ns.QuestGiverClientName(sel.at.who) or false
+  tb.tip = "Cible le donneur de la quête, s'il est près de toi. Pas en combat : le jeu l'interdit."
+  tb:SetShown(tb.who ~= false and tb.who ~= nil); tb:SetActive(true)
   b:Show()
 
   local lines = {}
@@ -260,6 +332,18 @@ function ns._DrawInstQuests(v, zid, keep)
   if k ~= "take" and k ~= "inside" and q.npcName then
     line("Donnée par", q.npcName .. (q.npcZone and ns.ZoneName and ns.ZoneName(q.npcZone) and "  (" .. ns.ZoneName(q.npcZone) .. ")" or ""))
   end
+  if q.fac then line("Camp", q.fac == "A" and "Alliance seulement" or "Horde seulement") end
+  local turnIn = ns.QuestTurnIn and ns.QuestTurnIn(q.qid)
+  if turnIn and k ~= "done" then
+    local where = ns.UiMapName and ns.UiMapName(turnIn.map)
+    line("Où la rendre", join("  ·  ", turnIn.name, where))
+  end
+  if k == "log" and not sel.ready then line("Où tu en es", progress(q.qid)) end
+  local value = ns.QuestValue and ns.QuestValueText and ns.QuestValueText(ns.QuestValue(q.qid, (q.level or 0) > 0 and q.level or nil))
+  local upTo = xpUntil(q.level)
+  if value or upTo then
+    line("Rapporte", join("  ·  ", value, upTo and upTo < 60 and upTo >= (q.req or 1) and ("de l'expérience jusqu'au niveau " .. upTo) or nil))
+  end
   if q.chain and q.step then
     local t = {}
     for _, ch in ipairs(q.chain) do t[#t + 1] = (ch.cur and "|cffffd100► " or (ch.done and "|cff59ff70✓ " or "|cff8a8f98")) .. ch.name .. "|r" end
@@ -267,6 +351,9 @@ function ns._DrawInstQuests(v, zid, keep)
     lines[#lines + 1] = table.concat(t, "  ›  ")
   end
   if ns.isStr(q.obj) then line(first and "Objectif dans le donjon" or "Objectif", q.obj) end
+  local note = ns.INST_NOTES and ns.INST_NOTES[q.qid]
+  if note then line("À savoir", ns.LANG == "en" and note[2] or note[1]) end
+  if q.chain and q.step and q.chain[q.step + 1] then line("Ensuite", "« " .. q.chain[q.step + 1].name .. " »") end
   v.qinfo:ClearAllPoints(); v.qinfo:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -96); v.qinfo:SetWidth(W - RX - 8)
   v.qinfo:SetText(table.concat(lines, "\n")); v.qinfo:SetTextColor(rgb(s.text)); v.qinfo:Show()
   local th = v.qinfo:GetStringHeight(); th = (ns.isNum(th) and th > 0) and th or (#lines * 18)

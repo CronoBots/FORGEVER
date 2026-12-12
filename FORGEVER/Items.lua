@@ -339,6 +339,17 @@ function ns.NpcName(id)
   return l and l:match(ns.LANG == "en" and "|(.*)$" or "^([^|]*)") or nil
 end
 
+-- Nom d'un PNJ dans la langue du jeu (pas celle de l'interface) : celui que /targetexact reconnaît. nil si inconnu
+function ns.NpcClientName(id)
+  id = tonumber(id) or 0
+  local learned = ns.db and ns.db.npcNames and ns.db.npcNames[id]
+  if learned then return learned end
+  local loc = (GetLocale and GetLocale() or "enUS"):sub(1, 2)
+  if loc == "fr" then return ns.ITEMS_NPC_FR and ns.ITEMS_NPC_FR[id] or nil end
+  if loc == "en" then return ns.ITEMS_NPC and ns.ITEMS_NPC[id] or nil end
+  return nil
+end
+
 -- Objet d'un ensemble d'apparence : celui de la base, sinon un objet gris, blanc ou vert de LooksData.lua, que la base
 -- n'a pas (elle ne garde que l'équipement utile). Mêmes champs qu'un objet de la base, sans statistiques.
 local lookItems = {}
