@@ -79,7 +79,7 @@ function ns:TraitTrees()
           end
         end
         if ns.isStr(name) then
-          nodes[#nodes + 1] = { id = ni.ID, x = ni.posX, y = ni.posY, name = name, icon = icon, spell = spell, gate = gate,
+          nodes[#nodes + 1] = { id = ni.ID, x = ni.posX, y = ni.posY, name = name, icon = icon, spell = spell, gate = gate, entry = entry,
             rank = ni.activeRank or ni.currentRank or 0, max = ni.maxRanks or 1, edges = ni.visibleEdges, sub = ni.subTreeID }
         end
       end
@@ -146,7 +146,7 @@ function ns:TraitTrees()
       -- Palier : points requis (0, 5, 10…) quand le jeu les donne, sinon la ligne de la mise en page
       -- Ligne de la mise en page du jeu (les points requis ne suivent pas les lignes dans Forever)
       local tier = rowOf(n.y)
-      local e = { tab = ti, index = n.id, name = n.name, icon = n.icon, spell = n.spell,
+      local e = { tab = ti, index = n.id, name = n.name, icon = n.icon, spell = n.spell, entry = n.entry,
         tier = tier, column = math.min(4, colOf(n.x)),
         rank = n.rank, max = n.max, edges = n.edges, gate = n.gate }
       t.spent = t.spent + e.rank
@@ -185,6 +185,76 @@ function ns:TraitTrees()
     end
   end
   return trees
+end
+
+-- Numéro d'entrée d'un talent dans le jeu : il donne le texte de chaque rang (C_Traits.GetTraitDescription).
+-- Ta classe : tes arbres ; une autre classe : l'aperçu d'arbre du jeu (celui d'un lien de talents), lu une fois, hors
+-- combat et quand la fenêtre des talents du jeu est fermée. Lecture seule : rien n'est appris ni changé.
+local entryMaps = {}
+local function readEntries(config, out)
+  local ci = call(C_Traits.GetConfigInfo, config)
+  if type(ci) ~= "table" or type(ci.treeIDs) ~= "table" then return end
+  for _, tid in ipairs(ci.treeIDs) do
+    for _, id in ipairs(call(C_Traits.GetTreeNodes, tid) or {}) do
+      local ni = call(C_Traits.GetNodeInfo, config, id)
+      for _, en in ipairs(type(ni) == "table" and type(ni.entryIDs) == "table" and ni.entryIDs or {}) do
+        local name, _, spell = entryInfo(config, en)
+        if spell then out[spell] = en end
+        if ns.isStr(name) then out[ns.Fold(name)] = out[ns.Fold(name)] or en end
+      end
+    end
+  end
+end
+local function gameTalentsOpen()
+  for _, n in ipairs({ "PlayerSpellsFrame", "ClassTalentFrame", "TalentFrame", "PlayerTalentFrame" }) do
+    local f = _G[n]
+    if type(f) == "table" and f.IsShown and f:IsShown() then return true end
+  end
+end
+local function entryMap(token)
+  local m = entryMaps[token]
+  if m ~= nil then return m end
+  if not (C_Traits and C_Traits.GetConfigInfo and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo) then entryMaps[token] = false return false end
+  local _, mine = UnitClass("player")
+  m = {}
+  if token == mine then
+    local config = traitConfig()
+    if config then readEntries(config, m) end
+  else
+    if InCombatLockdown and InCombatLockdown() or gameTalentsOpen() then return nil end -- (réessayé plus tard)
+    local view = Constants and Constants.TraitConsts and Constants.TraitConsts.VIEW_TRAIT_CONFIG_ID
+    local d = ns.TALENT_CLASSES and ns.TALENT_CLASSES[token]
+    local CT = C_ClassTalents
+    if view and d and d.id and CT and CT.InitializeViewLoadout and CT.ViewLoadout and GetSpecializationInfoForClassID then
+      local spec = call(GetSpecializationInfoForClassID, d.id, 1)
+      if type(spec) == "number" and pcall(CT.InitializeViewLoadout, spec, 60) then
+        local ok, res = pcall(CT.ViewLoadout, {})
+        if ok and res ~= false then readEntries(view, m) end
+      end
+    end
+  end
+  entryMaps[token] = next(m) and m or false
+  return entryMaps[token]
+end
+ns._TalentEntryMaps = entryMaps -- (tests)
+
+-- Texte du rang suivant d'un talent (rank : le rang montré), nil si inconnu ou au rang maximum
+function ns.TalentNextRankText(token, e, rank)
+  rank = rank or 0
+  if not (e and C_Traits and C_Traits.GetTraitDescription) or rank < 1 or rank >= (e.max or 1) then return nil end
+  local en = e.entry
+  if not en then
+    local m = entryMap(token or select(2, UnitClass("player")))
+    en = m and ((e.spell and m[e.spell]) or (e.name and m[ns.Fold(e.name)]) or (e.en and m[ns.Fold(e.en)]))
+  end
+  if not en then return nil end
+  local now = call(C_Traits.GetTraitDescription, en, rank)
+  local nxt = call(C_Traits.GetTraitDescription, en, rank + 1)
+  if not ns.isStr(nxt) or nxt == "" or nxt == now then
+    if e.spell and C_Spell and C_Spell.RequestLoadSpellData then call(C_Spell.RequestLoadSpellData, e.spell) end
+    return nil
+  end
+  return nxt
 end
 
 -- Arbres : { { name, icon, spent, talents = { { tab, index, name, icon, tier, column, rank, max, prereq = {tier, column} } } } }

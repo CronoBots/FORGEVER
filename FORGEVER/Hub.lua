@@ -1540,6 +1540,13 @@ local function buildTalentGrid(f)
   g:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", 0, 0)
   g.panels, g.buttons, g.lines = {}, {}, {}
   g.buildRole, g.treePts, g.treeRank = false, {}, {}
+  -- Ordre des points du plan (planificateur), sous les arbres
+  g.orderList, g.whyClass = false, false
+  local bar = CreateFrame("Frame", nil, g); bar.icons = {}
+  bar.empty = text(bar, "GameFontDisableSmall", 11); bar.empty:SetPoint("LEFT", 4, 0)
+  bar.label = text(bar, "GameFontNormalSmall", 11); bar.label:SetPoint("LEFT", 4, 0)
+  bar:Hide()
+  g.orderBar = bar
   for i = 1, 3 do
     local p = CreateFrame("Frame", nil, g)
     p.bg = p:CreateTexture(nil, "BACKGROUND")
@@ -1633,6 +1640,13 @@ local function talentButton(g, i)
     local shown = false
     if e.spell and GameTooltip.SetSpellByID then shown = pcall(GameTooltip.SetSpellByID, GameTooltip, e.spell) end
     if not shown then ns.TrAdd(GameTooltip, e.name, 1, 1, 1) end
+    -- Rang suivant : son texte, tel que le jeu le donne (à partir du rang montré : appris, ou prévu dans le plan)
+    local nextText = ns.TalentNextRankText and ns.TalentNextRankText(self.grid.whyClass or nil, e, e.rank)
+    if nextText then
+      ns.TrAdd(GameTooltip, " ")
+      ns.TrAdd(GameTooltip, string.format(ns.FrEn("Rang suivant (%d/%d) :", "Next rank (%d/%d):"), e.rank + 1, e.max), 0.65, 0.85, 1)
+      GameTooltip:AddLine(nextText, 0.75, 0.82, 0.92, true)
+    end
     ns.TrAdd(GameTooltip, " ")
     if self.whyTalent then
       ns.TrAdd(GameTooltip, "À quoi il sert : " .. self.whyTalent, 0.55, 0.85, 1, true)
@@ -1679,6 +1693,47 @@ local function talentButton(g, i)
   return b
 end
 
+-- Ordre des points du plan : une petite icône par point, du niveau 10 au niveau 60, sous les arbres
+local ORDER_STEP, ORDER_H = 14, 22
+local function orderTip(self)
+  GameTooltip:SetOwner(self, "ANCHOR_TOP")
+  if self.level then
+    ns.TrAdd(GameTooltip, string.format(ns.FrEn("Niveau %d", "Level %d"), self.level), 1, 0.82, 0)
+    GameTooltip:AddLine(string.format("%s  %d/%d", self.tname or "?", self.rank or 1, self.max or 1), 1, 1, 1)
+  end
+  ns.TrAdd(GameTooltip, "Le talent à prendre à chaque niveau, dans l'ordre où tu as cliqué. Gardé avec le plan.", 0.7, 0.7, 0.7, true)
+  GameTooltip:Show()
+end
+local function drawTalentOrder(g, H)
+  local bar = g.orderBar
+  local list = g.orderList
+  if not list then bar:Hide() return end
+  bar:ClearAllPoints(); bar:SetPoint("TOPLEFT", g, "TOPLEFT", 0, -(H + 4)); bar:SetPoint("TOPRIGHT", g, "TOPRIGHT", 0, -(H + 4)); bar:SetHeight(ORDER_H - 4)
+  bar:Show()
+  bar.label:SetText(#list > 0 and ns.Tr("Ordre des points") or "")
+  bar.empty:SetText(#list == 0 and ns.Tr("Clique les talents dans l'ordre où tu veux mettre les points : leurs icônes s'alignent ici.") or "")
+  local x0 = (bar.label.GetStringWidth and bar.label:GetStringWidth() or 90) + 14
+  local seen = {}
+  for i, e in ipairs(list) do
+    local b = bar.icons[i]
+    if not b then
+      b = CreateFrame("Frame", nil, bar); b:SetSize(ORDER_STEP - 1, ORDER_STEP - 1)
+      pcall(b.EnableMouse, b, true)
+      b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetPoint("TOPLEFT", -1, 1); b.bg:SetPoint("BOTTOMRIGHT", 1, -1)
+      pcall(b.bg.SetColorTexture, b.bg, 0, 0, 0, 0.85)
+      b.tex = b:CreateTexture(nil, "ARTWORK"); b.tex:SetAllPoints(); pcall(b.tex.SetTexCoord, b.tex, 0.08, 0.92, 0.08, 0.92)
+      b:SetScript("OnEnter", orderTip); b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      bar.icons[i] = b
+    end
+    seen[e] = (seen[e] or 0) + 1
+    b.level, b.tname, b.rank, b.max = i + 9, e.name, seen[e], e.max
+    b.tex:SetTexture(e.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    b:ClearAllPoints(); b:SetPoint("LEFT", bar, "LEFT", x0 + (i - 1) * ORDER_STEP, 0)
+    b:Show()
+  end
+  for i = #list + 1, #bar.icons do bar.icons[i]:Hide() end
+end
+
 local function talentLine(g, i)
   local l = g.lines[i]
   if not l then l = g:CreateTexture(nil, "BORDER"); g.lines[i] = l end
@@ -1706,6 +1761,8 @@ local function drawTalentGrid(g, trees, cmp)
   for _, l in ipairs(g.lines) do l:Hide() end
   local W = g:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W - 16 end
   local H = g:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 420 end
+  if g.orderList then H = H - ORDER_H end -- (la place de l'ordre des points, sous les arbres)
+  drawTalentOrder(g, H)
   local gap = 8
   local pw = (W - gap * 2) / 3
   local maxTier = 1

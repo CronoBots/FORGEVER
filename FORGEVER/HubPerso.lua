@@ -1351,6 +1351,9 @@ local function talentPlanPage()
   ns._HideRows()
   g:Show()
   g.order, g.votes, g.planMode, g.whyClass = ns.TalentPlanLevels(token), false, true, token
+  -- Ordre des points, sous les arbres : un talent par niveau, du 10 au 60
+  g.orderList = {}
+  for _, k in ipairs(plan.order) do local e = trees.all[k]; if e then g.orderList[#g.orderList + 1] = e end end
   g.onTalentClick = function(e, button)
     local ok, why
     if button == "RightButton" then ok, why = ns.TalentPlanRemove(token, e.code) else ok, why = ns.TalentPlanAdd(token, e.code) end
@@ -1368,7 +1371,7 @@ PAGE_FUNCS.talents = function()
   local trees = ns:TalentTrees()
   hub.pageTitle:SetText("Talents")
   clearToolbar()
-  hub.talGrid.planMode, hub.talGrid.onTalentClick, hub.talGrid.whyClass = false, false, false
+  hub.talGrid.planMode, hub.talGrid.onTalentClick, hub.talGrid.whyClass, hub.talGrid.orderList = false, false, false, false
   local builds = #trees > 0 and ns:ClassBuilds(trees) or {}
   if hub.talTab == "plan" or #trees == 0 then
     -- (sans arbres du jeu : le planificateur, qui n'en a pas besoin)
