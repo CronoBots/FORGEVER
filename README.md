@@ -78,6 +78,17 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Calculateur de faveurs** (Caisses et commissions) : les caisses à acheter et à remplir pour un objectif de faveurs,
   au moins cher, ce que tu as déjà d'abord, bonus d'héritage +15 % et étiquette +50 compris.
 - **Préparer la suite** : Tous les objets par emplacement, jusqu'au niveau choisi, par source ; tous les enchantements d'un emplacement (clic droit sur sa case) ; ensembles à ton nom ; poids gardés sous un nom.
+- **Équipement** :
+  - une flèche sur chaque récompense de quête qui t'améliore, aussi dans le journal ;
+  - sur les jets de butin, une étoile pour ta liste de souhaits et une flèche pour une amélioration ;
+  - dans tes sacs, deux flèches quand une pièce améliore ta spé et l'ensemble d'une autre ;
+  - dans l'infobulle, d'où vient l'objet, un objet de quête à jeter, et « tu possèdes mieux » ;
+  - tes ensembles ont un nom et une icône à ton choix ; Maj + clic droit demande dans quel ensemble garder la pièce, et
+    prévient si elle va se lier à toi ;
+  - le détail d'un emplacement montre aussi les pièces de tes sacs et de ta banque ;
+  - un objet donné par une quête montre la suite qui y mène, avec un repère chez le prochain donneur.
+- **Harmonisations** : pour chaque étape, son niveau, son objectif, un repère au départ (clic) et un autre où la rendre
+  (clic droit).
 
 ## Installation
 
