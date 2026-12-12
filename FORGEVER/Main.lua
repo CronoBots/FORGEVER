@@ -264,6 +264,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     -- Première connexion sous le nom FORGEVER : reprise de la sauvegarde de l'ancien dossier (Core.lua)
     ns:LoadOldSave()
     ns:InitDB()
+    -- Profil de réglages choisi pour ce personnage : en place avant que rien ne les lise (ConfortRaccourcis.lua)
+    if ns.ApplyCharProfile then pcall(ns.ApplyCharProfile, ns) end
     -- Langue, puis les parties du choix d'utilisation (Mon personnage, Guilde) : avant tout affichage
     ns:ApplyLanguage()
     ns:RunModules()

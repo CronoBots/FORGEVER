@@ -21,7 +21,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Équipe le meilleur set** en un clic, hors combat. Les objets « lié quand équipé » ne sont jamais équipés automatiquement.
 - **Poids modifiables** en jeu, ou importables d'un coup avec `/wfo import`.
 - **Touches à choisir** (Options du jeu › Raccourcis › FORGEVER) : la fenêtre, chacune de ses pages, la guilde, la discussion.
-- **Réglages à partager** : un texte à copier (Réglages › Partager tes réglages), qu'un ami colle chez lui.
+- **Réglages à partager** : un texte à copier (Réglages › Partager tes réglages), qu'un ami colle chez lui, avec ton
+  thème, ton menu et la place de tes fenêtres ; ou envoyé directement à un joueur, qui accepte ou refuse.
+- **Profils** (Réglages › Général › Profils) : plusieurs jeux de réglages nommés, chaque personnage choisit le sien.
 - **Nouvelle version** (Réglages › Social › Mises à jour) : un mot à l'écran quand un membre de ton groupe ou de ton raid,
   ou deux de ta guilde, ont une version plus récente.
 - **Pendant la montée de niveau** : avant le niveau 60, les scores suivent ton niveau (plus d'Endurance et d'Esprit au début), d'après la forme des poids de Geared Forever reprise par OneForAll (voir NOTICE.md).
