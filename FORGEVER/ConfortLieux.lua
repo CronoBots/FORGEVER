@@ -294,9 +294,10 @@ local function openDungeon(zid)
   ns:ShowHub("instances")
   if calm() and HideUIPanel and WorldMapFrame and WorldMapFrame:IsShown() then pcall(HideUIPanel, WorldMapFrame) end
 end
--- Un livre de bibliothèque : la page des livres (HubLivres.lua), où chacun se trouve et à qui le rapporter
-local function openBooks()
-  ns:ShowHub("books")
+-- Un livre de bibliothèque : la page des livres (HubLivres.lua), où chacun se trouve et à qui le rapporter, ce livre
+-- amené dans la liste et surligné
+local function openBooks(q)
+  if not (q and ns.ShowBook and ns.ShowBook(q)) then ns:ShowHub("books") end
   if calm() and HideUIPanel and WorldMapFrame and WorldMapFrame:IsShown() then pcall(HideUIPanel, WorldMapFrame) end
 end
 -- Un raid pas encore ouvert : sa date (seulement pour les raids, l'index des instances est long à construire)
@@ -338,7 +339,7 @@ local function fillTip(tt, e)
     ns.TrAdd(tt, "Livre de bibliothèque", 0.8, 0.8, 0.85)
     if d[8] ~= "" then tt:AddLine(L(d[8], d[9]), 1, 1, 1, true) end
     ns.TrAdd(tt, side() == "H" and "À rapporter à Owen Thadd, à Fossoyeuse" or "À rapporter à Garion Wendell, à Hurlevent", 0.55, 0.55, 0.6)
-    ns.TrAdd(tt, "Clic : tous les livres", 0.55, 0.55, 0.6)
+    ns.TrAdd(tt, "Clic : ce livre dans la liste des livres", 0.55, 0.55, 0.6)
   elseif e.kind == "ligne" then
     ns.TrAdd(tt, side() == "H" and "Convergence élémentaire" or "Ligne tellurique", 1, 0.82, 0)
     ns.TrAdd(tt, "Les Célestins y rechargent leur pouvoir racial.", 0.8, 0.8, 0.85, true)
@@ -373,7 +374,7 @@ local function pinClick(pin)
     for i = 4, #d do l[#l + 1] = { d[i], ns.InstanceName(d[i]) } end
     if ns._OpenChoiceMenu then ns._OpenChoiceMenu(pin, l, openDungeon) end
   elseif e.kind == "passage" then openMap(d[4])
-  elseif e.kind == "livre" then openBooks()
+  elseif e.kind == "livre" then openBooks(d[1])
   elseif e.kind == "quai" then
     if #d == 6 then return openMap(D.places[d[6][1]][2]) end
     local l = {}

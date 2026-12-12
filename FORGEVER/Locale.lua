@@ -813,6 +813,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Clic : boss, butin et quêtes"] = "Click: bosses, loot and quests",
   ["Clic : butin boss par boss et quêtes de l'instance"] = "Click: loot boss by boss and instance quests",
   ["Clic : butin de ce boss"] = "Click: this boss's loot",
+  ["Clic : ce livre dans la liste des livres"] = "Click: this book in the book list",
   ["Clic : cette fenêtre · Maj + clic : améliorations dans le chat · Ctrl + clic : guide · clic droit : options"] = "Click: this window · Shift + click: upgrades in chat · Ctrl + click: guide · right-click: options",
   ["Clic : changer de spé"] = "Click: change spec",
   ["Clic : changer ma réponse"] = "Click: change my answer",
