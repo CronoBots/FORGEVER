@@ -11,7 +11,8 @@ ns.ConfortDefine("alertes", "Chasseur", {
   { key = "petAlert", opt = "petAlert", label = "Rappel pour nourrir le familier", desc = "Une petite carte quand il a faim : un clic le nourrit avec ce que tu as dans tes sacs.", hide = notHunter },
 })
 ns.ConfortDefine("alertes", "Sorts et métiers", {
-  { key = "cdAlert", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand l'arcanite, l'étoffe lunaire ou le tamis à sel est prêt, aussi sur tes autres personnages." },
+  { key = "cdAlert", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand l'arcanite, l'étoffe lunaire ou le tamis à sel est prêt, aussi sur tes autres personnages.",
+    more = { { key = "cdChoice", kind = "action", button = "Choisir…", run = function() ns:ShowCooldownChoice() end } } },
   { key = "trainerAlert", opt = "trainerAlert", label = "Rappel des sorts à apprendre", desc = "En gagnant un niveau, la liste de ce que ton maître peut t'enseigner." },
   { key = "trainAll", label = "Bouton « Tout apprendre »", desc = "Chez un maître de classe ou de métier : tout ce que tu peux apprendre d'un coup, après avoir vu le prix.", def = false },
 })

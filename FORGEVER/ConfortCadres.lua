@@ -107,6 +107,53 @@ end)
 ns._ConfortAmmo = ammoCount -- (tests)
 
 ---------------------------------------------------------------------------
+-- Places libres sur le sac à dos : le nombre du jeu passe au rouge à 2 places ou moins (comme dans OneForAll). Seulement
+-- sa couleur : le texte reste celui du jeu, et sa couleur d'origine revient quand l'option est coupée.
+---------------------------------------------------------------------------
+local backpackColor -- couleur du jeu, notée avant la première retouche
+local function backpackCount()
+  local b = rawget(_G, "MainMenuBarBackpackButton")
+  local fs = type(b) == "table" and rawget(b, "Count") or rawget(_G, "MainMenuBarBackpackButtonCount")
+  return type(fs) == "table" and fs.SetTextColor and fs or nil
+end
+-- Places libres des sacs ordinaires (carquois et sacs de métier à part, comme le compte du jeu)
+local function freeSlots()
+  local f = C_Container and C_Container.GetContainerNumFreeSlots
+  if not f then return nil end
+  local free = 0
+  for bag = 0, (NUM_BAG_SLOTS or 4) do
+    local ok, n, family = pcall(f, bag)
+    if ok and num(n) and (family == nil or family == 0) then free = free + n end
+  end
+  return free
+end
+local function paintBackpack()
+  local fs = backpackCount()
+  if not fs then return end
+  if not backpackColor then
+    local r, g, b = fs:GetTextColor()
+    backpackColor = (num(r) and num(g) and num(b)) and { r, g, b } or { 1, 1, 1 }
+  end
+  local free = ns:ConfortOn("bagSlots") and freeSlots()
+  if free and free <= 2 then fs:SetTextColor(1, 0.3, 0.3) else fs:SetTextColor(backpackColor[1], backpackColor[2], backpackColor[3]) end
+end
+local backpackSoon
+ns.ConfortWhen("bagSlots", function(on)
+  if on then
+    -- Le jeu réécrit le nombre quand les sacs changent : la couleur suit juste après lui
+    follow("backpack", rawget(_G, "MainMenuBarBackpackButton"), "UpdateFreeSlots", paintBackpack)
+    follow("backpackOld", nil, "MainMenuBarBackpackButton_UpdateFreeSlots", paintBackpack)
+  end
+  paintBackpack()
+end)
+ns.ConfortEvent("bagSlots", "BAG_UPDATE_DELAYED", function()
+  if backpackSoon then return end
+  backpackSoon = true
+  C_Timer.After(0.2, function() backpackSoon = nil; paintBackpack() end)
+end)
+ns._ConfortBackpack = paintBackpack -- (tests)
+
+---------------------------------------------------------------------------
 -- Barres de vie à la couleur de la classe
 ---------------------------------------------------------------------------
 -- Les barres de Forever sont des images déjà vertes : on leur retire leur couleur, puis on les teinte. « Plus vives »

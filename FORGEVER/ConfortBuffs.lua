@@ -140,6 +140,59 @@ local function warnOf(e)
   return v or nil
 end
 
+-- Où et pour quelle spé te prévenir, buff par buff (comme OneForAll). Pour ce personnage :
+--   c.buffWhere[clé] = 1 dans le monde + 2 en donjon + 4 en raid + 8 en JcJ (champs de bataille, arènes) ; absent : partout
+--   c.buffSpecs[clé] = 1, 2, 4 : les trois arbres de talents de la classe, dans l'ordre du jeu ; absent : toutes les spés
+-- Une case au moins reste cochée. Clés : celles de c.buffs (numéro du sort, « main » / « off », famille de consommable).
+local PLACES = { { 1, "Dans le monde" }, { 2, "En donjon" }, { 4, "En raid" }, { 8, "En JcJ" } }
+local PLACE_OF = { party = 2, scenario = 2, raid = 4, pvp = 8, arena = 8 }
+local ALL_PLACES, ALL_SPECS = 15, 7
+local TREE_BIT = { 1, 2, 4 }
+local function has(mask, b) return math.floor(mask / b) % 2 == 1 end
+local function filters(kind) local c = ns.ConfortChar(); c[kind] = c[kind] or {}; return c[kind] end
+-- Situation du moment : un des quatre lieux, et l'arbre de ta spé (nil si l'addon ne la connaît pas encore)
+local function here()
+  local ok, inside, kind = pcall(IsInInstance)
+  local place = ok and inside and PLACE_OF[kind] or 1
+  local key = ns.GetProfileKey and ns:GetProfileKey()
+  local tree = key and ns._TreeOfKey and ns._TreeOfKey(key)
+  return place, num(tree) and TREE_BIT[tree] or nil
+end
+local function fits(key, place, tree)
+  local w, s = filters("buffWhere")[key], filters("buffSpecs")[key]
+  if num(w) and not has(w, place) then return false end
+  if num(s) and tree and not has(s, tree) then return false end
+  return true
+end
+-- Texte du bouton : « Partout », « En donjon + en raid », « Partout · Sacré »
+local function specNames()
+  local _, class = UnitClass("player")
+  return ns.CLASS_SPECS and ns.CLASS_SPECS[class or ""] or {}, class
+end
+local function filterText(key)
+  local w, s = filters("buffWhere")[key], filters("buffSpecs")[key]
+  local t = {}
+  if num(w) then for _, p in ipairs(PLACES) do if has(w, p[1]) then t[#t + 1] = ns.Tr(p[2]) end end end
+  local out = #t > 0 and table.concat(t, " + ") or ns.Tr("Partout")
+  if num(s) then
+    local names, specs = specNames(), {}
+    for i = 1, 3 do if has(s, TREE_BIT[i]) and names[i] then specs[#specs + 1] = ns.Tr(names[i]) end end
+    if #specs > 0 then out = out .. " · " .. table.concat(specs, ", ") end
+  end
+  return out
+end
+-- Coche ou décoche un lieu (« w4 ») ou une spé (« s2 ») ; jamais la dernière ; tout coché : plus rien de noté
+local function toggleFilter(key, pick)
+  local kind, b = pick:sub(1, 1), tonumber(pick:sub(2))
+  if not b then return end
+  local t, all = filters(kind == "w" and "buffWhere" or "buffSpecs"), kind == "w" and ALL_PLACES or ALL_SPECS
+  local mask = num(t[key]) or all
+  local new = has(mask, b) and mask - b or mask + b
+  if new == 0 then return end
+  t[key] = new ~= all and new or nil
+end
+ns._BuffFilter = { fits = fits, here = here, toggle = toggleFilter, text = filterText } -- (tests)
+
 ---------------------------------------------------------------------------
 -- Consommables des sacs (données : ConsommablesData.lua) : plats, élixirs, flacons, huiles, pierres et poisons. Une carte
 -- par famille (deux élixirs d'Agilité ne s'ajoutent pas) : le meilleur pour ta spécialisation, ou celui que tu as coché.
@@ -475,8 +528,10 @@ function check()
   local due, nextIn = {}, nil
   if active and not quiet() then
     local map, blind = readAuras()
+    local place, tree = here()
     for _, e in ipairs(withItems()) do
       local warn = warnOf(e)
+      if warn and not fits(e.key, place, tree) then warn = nil end -- (pas ici, ou pas pour cette spé : choix du joueur)
       local wait = busy[e.key] and busy[e.key] - now() or 0
       if warn and wait > 0 then nextIn = math.min(nextIn or math.huge, wait)
       elseif warn then
@@ -565,7 +620,8 @@ ns.ConfortWhen({ "buffReminder", "buffBar", "buffSleepCities", "buffFlash", "buf
   if ev.UnregisterAllEvents then ev:UnregisterAllEvents() end
   if on then
     for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_ENTERING_WORLD",
-      "ZONE_CHANGED_NEW_AREA", "SPELLS_CHANGED", "MINIMAP_UPDATE_TRACKING", "WEAPON_ENCHANT_CHANGED", "BAG_UPDATE_DELAYED" }) do pcall(ev.RegisterEvent, ev, e) end
+      "ZONE_CHANGED_NEW_AREA", "SPELLS_CHANGED", "MINIMAP_UPDATE_TRACKING", "WEAPON_ENCHANT_CHANGED", "BAG_UPDATE_DELAYED",
+      "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end -- (spé changée : rappels pour celle-ci)
     for _, e in ipairs({ "UNIT_AURA", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_INVENTORY_CHANGED" }) do pcall(ev.RegisterUnitEvent, ev, e, "player") end
   end
   for _, c in ipairs(cards) do c:Hide() end -- (reposées avec les nouveaux réglages)
@@ -604,6 +660,8 @@ function drawChoice()
     r:Fill(row, { check = warn ~= nil, icon = x and C_Item.GetItemIconByID(x.c.id) or id and ns:SpellIcon(id) or "Interface\\Icons\\" .. (e.icon or "INV_Misc_QuestionMark"), name = name or e.label,
       link = x and "item:" .. x.c.id or id and "spell:" .. id or nil, tip = not (e.cast or x) and "Rien dans tes sacs pour cette arme : la carte te prévient seulement." or nil,
       info = x and not warn and gives(x.c) or nil, button = warn and delayText(warn) or nil,
+      button2 = warn and filterText(e.key) or nil, tip2 = "Où et pour quelle spé te prévenir",
+      act2 = function(_, anchor) ns:ChooseBuffFilter(e.key, anchor) end,
       act = function()
         local at = 1
         for i, w in ipairs(WARN) do if w == warn then at = i end end
@@ -622,11 +680,32 @@ function drawChoice()
       end or nil, dropTip = e.custom and "Retirer ce sort de la liste" or nil })
   end, "Ton personnage ne connaît encore aucun buff à surveiller.")
 end
+-- Liste des lieux et des spés d'un buff : un clic coche ou décoche, la liste reste ouverte
+function ns:ChooseBuffFilter(key, anchor)
+  local w, s = num(filters("buffWhere")[key]) or ALL_PLACES, num(filters("buffSpecs")[key]) or ALL_SPECS
+  local entries = { { header = ns.Tr("Où te prévenir") } }
+  for _, p in ipairs(PLACES) do entries[#entries + 1] = { "w" .. p[1], ns.Tr(p[2]), on = has(w, p[1]) } end
+  local names, class = specNames()
+  if #names > 0 then
+    entries[#entries + 1] = { column = true }
+    entries[#entries + 1] = { header = ns.Tr("Pour quelle spé") }
+    for i = 1, 3 do
+      local icon = ns.SpecIcon and ns.SpecIcon({ ms = names[i] }, class)
+      entries[#entries + 1] = { "s" .. TREE_BIT[i], (icon and ("|T" .. icon .. ":14:14|t ") or "") .. ns.Tr(names[i]), on = has(s, TREE_BIT[i]) }
+    end
+  end
+  ns._OpenChoiceMenu(anchor, entries, function(pick)
+    toggleFilter(key, pick)
+    if choice and choice:IsShown() then drawChoice() end
+    soon()
+    ns:ChooseBuffFilter(key, anchor)
+  end)
+end
 function ns:ShowBuffChoice()
   if choice and choice:IsShown() then choice:Hide() return end
   if not choice then
-    choice = ns.ToolWindow("FORGEVERBuffChoice", "Buffs à surveiller", 460, 74, 10, function() drawChoice() end)
-    choice.hint:SetText("Pour ce personnage. Coche un buff, puis choisis à droite quand te prévenir. Un autre sort : glisse-le de ton grimoire sur ce titre.")
+    choice = ns.ToolWindow("FORGEVERBuffChoice", "Buffs à surveiller", 560, 74, 10, function() drawChoice() end)
+    choice.hint:SetText("Pour ce personnage. Coche un buff, puis choisis à droite où et quand te prévenir. Un autre sort : glisse-le de ton grimoire sur ce titre.")
     -- Un sort du grimoire déposé sur la fenêtre : ajouté à la liste
     local function take()
       if not GetCursorInfo then return end

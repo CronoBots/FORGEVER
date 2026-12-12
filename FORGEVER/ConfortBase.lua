@@ -9,6 +9,7 @@ local DUEL_WHO = { { "friendsguild", "Amis et guilde" }, { "friends", "Amis" }, 
 local JUNK_KEYS = {
   { "alt-right", "Alt + clic droit" }, { "ctrl-right", "Ctrl + clic droit" }, { "ctrl-alt-right", "Ctrl + Alt + clic droit" },
   { "alt-left", "Alt + clic gauche" }, { "ctrl-alt-left", "Ctrl + Alt + clic gauche" },
+  { "shift-alt-right", "Maj + Alt + clic droit" }, -- (proposé aussi par OneForAll, pour qui a déjà Alt + clic droit pris)
 }
 
 ns.ConfortDefine("butin", "Butin", {
@@ -16,7 +17,7 @@ ns.ConfortDefine("butin", "Butin", {
   { key = "quickLoot", label = "Butin plus rapide", desc = "Avec le butin automatique, prend tout d'un coup au lieu d'un objet à la fois.", def = false, ofa = "quickLoot" },
 })
 ns.ConfortDefine("butin", "Marchands", {
-  { key = "autoRepair", opt = "autoRepair", label = "Réparer automatiquement", desc = "Chez le marchand, avec les fonds de la guilde si ton rang le permet." },
+  { key = "autoRepair", opt = "autoRepair", label = "Réparer automatiquement", desc = "Chez le marchand, avec les fonds de la guilde si ton rang le permet. Maj maintenu en ouvrant le marchand : pas cette fois." },
   { key = "sellJunk", opt = "sellJunk", label = "Vendre les objets gris", desc = "Et ceux de ta liste « À vendre », jamais un objet dont une quête a besoin. Maj maintenu en ouvrant le marchand : rien n'est vendu." },
   { key = "junkList", parent = "sellJunk", kind = "action", button = "Liste…", label = "Liste « À vendre »", desc = "Objets vendus avec les gris, pour ce personnage.",
     run = function() ns:ShowConfortList("junk") end },
@@ -74,6 +75,12 @@ ns.ConfortDefine("social", "Invitations et duels", {
     more = { { key = "duelMode", kind = "choice", options = DUEL_WHO, def = "friendsguild", ofa = "duelMode", ofaDef = "friendsguild",
       fromOfa = function(v) return v == "off" and "none" or v end } } },
 })
+-- Taille du texte de la discussion : toutes celles de 10 à 24, comme OneForAll (son réglage va de 10 à 24, un point à la fois)
+local CHAT_SIZES = { { 0, "Du jeu" } }
+for size = 10, 24 do
+  if size == 17 then CHAT_SIZES[#CHAT_SIZES + 1] = { column = true } end -- (deux colonnes dans la liste)
+  CHAT_SIZES[#CHAT_SIZES + 1] = { size, tostring(size) }
+end
 local EMOTES = { { "THANK", "Remercier" }, { "BOW", "S'incliner" }, { "SALUTE", "Saluer" }, { "WAVE", "Faire signe" }, { "CHEER", "Acclamer" }, { "LOVE", "Aimer" } }
 ns.ConfortDefine("social", "Remerciements", {
   { key = "returnBuff", label = "Rendre la pareille d'un clic", desc = "Quelqu'un te renforce : une petite fenêtre te propose de lui lancer ton buff. Hors combat, et jamais en raid.", def = false,
@@ -88,7 +95,7 @@ ns.ConfortDefine("social", "Fenêtre de discussion", {
   { key = "chatAutoHide", label = "Cacher la discussion après", desc = "Sans nouveau message. Un message ou la touche Entrée la fait revenir.", kind = "choice", def = 0, ofa = "chatAutoHide",
     options = { { 0, "Jamais" }, { 10, "10 secondes" }, { 30, "30 secondes" }, { 60, "1 minute" }, { 180, "3 minutes" } } },
   { key = "chatFont", label = "Taille du texte de la discussion", desc = "« Du jeu » : celle que tu as choisie dans le jeu pour chaque fenêtre.", kind = "choice", def = 0, ofa = "chatFont",
-    options = { { 0, "Du jeu" }, { 12, "12" }, { 13, "13" }, { 14, "14" }, { 15, "15" }, { 16, "16" }, { 18, "18" }, { 20, "20" } } },
+    options = CHAT_SIZES },
 })
 ns.ConfortDefine("cadres", "À l'écran", {
   { key = "cameraZoom", label = "Reculer davantage la caméra", desc = "La distance maximale que le jeu autorise.", def = false, ofa = "cameraZoom" },
@@ -220,7 +227,9 @@ if type(HandleModifiedItemClick) == "function" then
     if not (ns.db and ns.PersoLoaded() and ns:ConfortOn("junkKey")) then return end
     local want = ns:Confort("junkKey")
     local function down(f) return f and f() and true or false end
-    if down(IsAltKeyDown) ~= (want:find("alt", 1, true) ~= nil) or down(IsControlKeyDown) ~= (want:find("ctrl", 1, true) ~= nil) or down(IsShiftKeyDown) then return end
+    -- Les touches doivent être exactement celles choisies (Maj + Alt n'est pas Alt seul)
+    if down(IsAltKeyDown) ~= (want:find("alt", 1, true) ~= nil) or down(IsControlKeyDown) ~= (want:find("ctrl", 1, true) ~= nil)
+      or down(IsShiftKeyDown) ~= (want:find("shift", 1, true) ~= nil) then return end
     local btn = GetMouseButtonClicked and GetMouseButtonClicked()
     if btn ~= (want:find("right", 1, true) and "RightButton" or "LeftButton") then return end
     local id = itemID(link)

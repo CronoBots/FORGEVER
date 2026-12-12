@@ -115,7 +115,9 @@ function ns:InitMinimap()
   -- Mon personnage
   local b = makeButton("WFOMinimapButton", "minimap", 210, ns.PersoMinimapIcon())
   b:SetScript("OnClick", function(_, button)
-    if button == "RightButton" then ns:OpenOptions("perso")
+    -- (Maj + clic droit : ta liste de courses, comme sur le bouton de OneForAll)
+    if button == "RightButton" and IsShiftKeyDown and IsShiftKeyDown() and ns.OpenCraftList then ns:OpenCraftList()
+    elseif button == "RightButton" then ns:OpenOptions("perso")
     elseif IsShiftKeyDown and IsShiftKeyDown() then SlashCmdList.WFOPTIMIZER("chercher")
     elseif IsControlKeyDown and IsControlKeyDown() then ns:ShowGuide()
     elseif IsAltKeyDown and IsAltKeyDown() and ns.PlanGuideToggle then ns:PlanGuideToggle() -- (ton guide de métier, PlanGuide.lua)
@@ -140,6 +142,7 @@ function ns:InitMinimap()
     ns.TrAdd(GameTooltip, "Ctrl + clic : guide (donjons, quêtes, réputations…)", 1, 0.82, 0)
     if ns.PlanGuideToggle then ns.TrAdd(GameTooltip, "Alt + clic : ton guide de métier", 1, 0.82, 0) end
     ns.TrAdd(GameTooltip, "Clic droit : réglages de ton personnage · glisser : déplacer", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Maj + clic droit : ta liste de courses", 1, 0.82, 0)
     GameTooltip:Show()
   end)
   self.minimapButton = b

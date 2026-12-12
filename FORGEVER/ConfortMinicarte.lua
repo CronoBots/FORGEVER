@@ -7,7 +7,7 @@ local ADDON, ns = ...
 
 local DIRS = { { "auto", "Automatique" }, { "left", "Vers la gauche" }, { "right", "Vers la droite" }, { "top", "Vers le haut" }, { "bottom", "Vers le bas" } }
 local CLOSE = { { 0, "Jamais" }, { 5, "Après 5 secondes" }, { 10, "Après 10 secondes" }, { 15, "Après 15 secondes" } }
-local layout, chooseKept, chooseOrder
+local layout, chooseKept, chooseOrder, resetOpener
 
 local function addonLoaded(name)
   local ok, v = pcall(C_AddOns.IsAddOnLoaded, name)
@@ -32,9 +32,11 @@ ns.ConfortDefine("minicarte", "Boutons des autres addons", {
   { key = "mmOrder", parent = "mmCollect", kind = "action", button = "Choisir…", label = "Ordre des boutons dans la barre", desc = "Clique un bouton pour le mettre en premier.",
     run = function(self) chooseOrder(self) end },
   { key = "mmOurs", parent = "mmCollect", label = "Ranger aussi ceux de FORGEVER", desc = "« Mon personnage » et « Guilde » passent dans la barre avec les autres.", def = false },
+  { key = "mmBarReset", parent = "mmCollect", kind = "action", button = "Remettre", label = "Remettre le bouton de la barre à sa place", desc = "À gauche de la minicarte, comme au départ.",
+    run = function() resetOpener() end },
 })
 ns.ConfortDefine("minicarte", "Forme et place", {
-  { key = "mmSquare", label = "Minicarte carrée", desc = "Avec un fin cadre noir. Les boutons suivent le bord du carré.", def = false, ofa = "mmSquare",
+  { key = "mmSquare", label = "Minicarte carrée", desc = "Avec un fin cadre noir. Les boutons suivent le bord du carré, ceux du zoom vont au coin.", def = false, ofa = "mmSquare",
     note = function() return addonLoaded("ElvUI") and "|cffffd100ElvUI s'occupe déjà de la minicarte|r" or nil end },
   { key = "mmMove", kind = "action", button = "Comment faire ?", label = "Déplacer la minicarte", desc = "Le jeu sait le faire : Échap, puis Mode Édition.",
     run = function() ns.Notice("Pour déplacer la minicarte : appuie sur Échap, choisis « Mode Édition », fais-la glisser où tu veux, puis enregistre. Tu peux aussi y changer sa taille.") end },
@@ -234,6 +236,11 @@ local function closeBar()
   if ticker then ticker:Cancel(); ticker = nil end
   if bar then bar:Hide() end
 end
+-- Bouton de la barre remis à sa place de départ (à gauche de la minicarte) ; la barre le suit
+resetOpener = function()
+  ns.db.minimapBar = { angle = 180 }
+  if opener and ns.PlaceMinimapButton then ns.PlaceMinimapButton(opener); layout() end
+end
 -- Referme après quelques secondes sans la souris ; la minuterie ne tourne que barre ouverte
 local function watch()
   if ticker then ticker:Cancel(); ticker = nil end
@@ -257,7 +264,9 @@ local function build()
   ns.db.minimapBar = ns.db.minimapBar or { angle = 180 }
   opener = ns.MakeMinimapButton("WFOMinimapBarButton", "minimapBar", 180, "Interface\\Icons\\INV_Misc_Bag_10", true)
   opener:SetScript("OnClick", function(_, button)
-    if button == "RightButton" then
+    if button == "RightButton" and IsShiftKeyDown and IsShiftKeyDown() and ns.OpenCraftList then
+      ns:OpenCraftList() -- (ta liste de courses)
+    elseif button == "RightButton" then
       ns:ShowSettings("minicarte")
     elseif bar:IsShown() then closeBar()
     else ns._ConfortBar.open() end
@@ -267,6 +276,7 @@ local function build()
     ns.TrAdd(GameTooltip, "|cff33ccffFORGEVER|r · Boutons des addons")
     ns.TrAdd(GameTooltip, "Clic : ouvrir ou fermer la barre", 1, 0.82, 0)
     ns.TrAdd(GameTooltip, "Clic droit : réglages · glisser : déplacer", 1, 0.82, 0)
+    ns.TrAdd(GameTooltip, "Maj + clic droit : ta liste de courses", 1, 0.82, 0)
     GameTooltip:Show()
   end)
 end
@@ -401,10 +411,44 @@ local function dial(on)
     for _, p in ipairs(SQ.dial) do pcall(d.SetPoint, d, unpack(p, 1, 5)) end
   end
 end
+-- Boutons + et − du zoom : posés sur le bord du rond, ils flottaient dans le carré. Au coin en bas à droite, juste hors
+-- du bord, comme dans OneForAll (12 points à droite, à 34 et 10 points du bas). Selon la version du jeu, ils ont un nom
+-- (MinimapZoomIn) ou pendent à la minicarte (Minimap.ZoomIn). Leur place d'origine est notée, et rendue au retour au rond.
+local ZOOM = { { "ZoomIn", 12, 34 }, { "ZoomOut", 12, 10 } }
+local function zoomButton(key)
+  local b = rawget(_G, "Minimap" .. key)
+  if type(b) ~= "table" then
+    for _, holder in ipairs({ Minimap, MinimapCluster or false, MinimapBackdrop or false }) do
+      local c = type(holder) == "table" and rawget(holder, key)
+      if type(c) == "table" then b = c; break end
+    end
+  end
+  return type(b) == "table" and b.GetPoint and b.SetPoint and b or nil
+end
+local function zoom(on)
+  SQ.zoom = SQ.zoom or {}
+  for _, z in ipairs(ZOOM) do
+    local b = zoomButton(z[1])
+    if b then
+      local p, rel, rp, x, y = b:GetPoint(1)
+      local there = p == "CENTER" and rel == Minimap and rp == "BOTTOMRIGHT" and x == z[2] and y == z[3]
+      if on then
+        if not there then
+          SQ.zoom[z[1]] = points(b)
+          b:ClearAllPoints(); b:SetPoint("CENTER", Minimap, "BOTTOMRIGHT", z[2], z[3])
+        end
+      elseif there and SQ.zoom[z[1]] and #SQ.zoom[z[1]] > 0 then
+        b:ClearAllPoints()
+        for _, pt in ipairs(SQ.zoom[z[1]]) do pcall(b.SetPoint, b, unpack(pt, 1, 5)) end
+        SQ.zoom[z[1]] = nil
+      end
+    end
+  end
+end
 local function paint()
   if not SQ.on then return end
   Minimap:SetMaskTexture(MASK)
-  ring(0); dial(true)
+  ring(0); dial(true); zoom(true)
 end
 local function frame()
   if SQ.frame then return SQ.frame end
@@ -491,7 +535,7 @@ local function square(want)
     Minimap:SetMaskTexture(ROUND)
     local atlas = C_Texture and C_Texture.GetAtlasInfo
     if atlas and pcall(atlas, GAME_MASK) and atlas(GAME_MASK) then pcall(Minimap.SetMaskTexture, Minimap, GAME_MASK) end
-    ring(1); dial(false); frame():Hide()
+    ring(1); dial(false); zoom(false); frame():Hide()
   end
   replaceButtons()
   eye()

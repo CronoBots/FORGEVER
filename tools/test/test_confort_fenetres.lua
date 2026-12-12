@@ -152,6 +152,9 @@ local atlasInfo = C_Texture.GetAtlasInfo
 C_Texture.GetAtlasInfo = function(a) if a == "ui-hud-minimap-frame-generic-mask" then return { width = 256, height = 256 } end return atlasInfo and atlasInfo(a) end
 MinimapCluster.SetEditModeScale = function(_, s) MinimapCluster.DielFrame:ClearAllPoints(); MinimapCluster.DielFrame:SetPoint("CENTER", 55 * s, 86 * s) end
 MinimapCluster:SetEditModeScale(1)
+-- Boutons du zoom : sur le bord du rond (version récente du jeu : pendus à la minicarte, sans nom)
+Minimap.ZoomIn = CreateFrame("Button", nil, Minimap); Minimap.ZoomIn:SetPoint("CENTER", Minimap, "BOTTOMRIGHT", -20, 42)
+Minimap.ZoomOut = CreateFrame("Button", nil, Minimap); Minimap.ZoomOut:SetPoint("CENTER", Minimap, "BOTTOMRIGHT", -36, 22)
 -- Œil de la recherche de groupe : au bord de la minicarte ronde, à sa place d'origine (Mode Édition)
 QueueStatusButton = CreateFrame("Button", "QueueStatusButton", UIParent)
 QueueStatusButton.def = true
@@ -317,6 +320,27 @@ local ailleurs = mmButton("LibDBIcon10_Ailleurs", 31, CreateFrame("Frame", "Autr
 bar.refresh(); check("bouton déjà rangé par un autre addon : laissé chez lui", ailleurs:GetParent()._name == "AutreBarre")
 COMBAT = true; local enCombat = mmButton("LibDBIcon10_Combat"); lib.objects.Combat = enCombat; bar.refresh()
 check("en combat : on attend", enCombat:GetParent() == Minimap); COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED"); check("fin du combat : rangé", enCombat:GetParent() == B)
+-- Maj + clic droit : la liste de courses ; clic droit seul : les réglages
+local craftList, settingsOpen = 0, 0
+local oldCraft, oldSettings = ns.OpenCraftList, ns.ShowSettings
+ns.OpenCraftList = function() craftList = craftList + 1 end
+ns.ShowSettings = function() settingsOpen = settingsOpen + 1 end
+IsShiftKeyDown = function() return true end
+WFOMinimapBarButton._scripts.OnClick(WFOMinimapBarButton, "RightButton")
+IsShiftKeyDown = function() return false end
+WFOMinimapBarButton._scripts.OnClick(WFOMinimapBarButton, "RightButton")
+check("bouton de la barre : Maj + clic droit, la liste de courses ; clic droit, les réglages", craftList == 1 and settingsOpen == 1, craftList .. "/" .. settingsOpen)
+IsShiftKeyDown = function() return true end
+WFOMinimapButton._scripts.OnClick(WFOMinimapButton, "RightButton")
+IsShiftKeyDown = function() return false end
+check("bouton « Mon personnage » : Maj + clic droit, la liste de courses", craftList == 2)
+ns.OpenCraftList, ns.ShowSettings = oldCraft, oldSettings
+-- Bouton de la barre glissé ailleurs, puis remis à sa place
+ns.db.minimapBar.angle = 45; ns.PlaceMinimapButton(WFOMinimapBarButton)
+local _, _, _, bx0 = WFOMinimapBarButton:GetPoint(1)
+ns.ConfortRow("mmBarReset").run()
+local _, _, _, bx, by = WFOMinimapBarButton:GetPoint(1)
+check("bouton de la barre remis à gauche de la minicarte", bx0 > 0 and bx < -100 and math.abs(by) < 0.01 and ns.db.minimapBar.angle == 180, bx)
 ns:SetConfort("mmCollect", false)
 check("option coupée : tout revient sur la minicarte", Z:GetParent() == Minimap and A:GetParent() == Minimap and autre:GetParent() == Minimap and select(4, autre:GetPoint(1)) == 80 and autre:GetScale() == 1 and not WFOMinimapBarButton:IsShown() and not B:IsShown(), where(autre))
 check("option coupée : glisser marche à nouveau", A._dragBtn == "LeftButton" and rawget(A, "SetParent") == nil)
@@ -349,6 +373,10 @@ QueueStatusButton.def = false; QueueStatusButton:ClearAllPoints(); QueueStatusBu
 ns:SetConfort("mmSquare", false); ns:SetConfort("mmSquare", true); _, ex, ey = eyeAt()
 check("… déplacé en Mode Édition : laissé où tu l'as mis", ex == 10 and ey == -40)
 QueueStatusButton.def = true; QueueStatusButton:UpdateDefaultAnchor()
+local function zoomAt(b) local p, rel, rp, x, y = b:GetPoint(1); return p == "CENTER" and rel == Minimap and rp == "BOTTOMRIGHT" and x, y end
+local zx, zy = zoomAt(Minimap.ZoomIn)
+local ox, oy = zoomAt(Minimap.ZoomOut)
+check("boutons du zoom : au coin du carré, juste dehors", zx == 12 and zy == 34 and ox == 12 and oy == 10, tostring(zx) .. "," .. tostring(zy))
 MinimapCluster:UpdateMinimapConfig(); check("le jeu remet le rond : carrée juste après", Minimap._mask ~= "rond")
 MinimapCluster:SetEditModeScale(1.5); check("taille changée en Mode Édition : la lune revient au coin", select(3, MinimapCluster.DielFrame:GetPoint(1)) == "TOPRIGHT")
 local before = GAMECALLS
@@ -357,6 +385,8 @@ check("coupée : ronde comme avant, avec le masque du jeu", Minimap._mask == "ui
 check("coupée : aucune fonction du jeu rappelée par l'addon (masque, place de l'œil)", GAMECALLS == before, GAMECALLS - before)
 _, ex, ey = eyeAt(); check("coupée : l'œil reprend la place du jeu", ex == -68 and ey == -68, ex)
 check("coupée : la lune reprend la place du jeu", select(4, MinimapCluster.DielFrame:GetPoint(1)) == 55 * 1.5, where(MinimapCluster.DielFrame))
+zx, zy = zoomAt(Minimap.ZoomIn); ox, oy = zoomAt(Minimap.ZoomOut)
+check("coupée : les boutons du zoom reprennent leur place", zx == -20 and zy == 42 and ox == -36 and oy == 22, tostring(zx) .. "," .. tostring(zy))
 local _, r2 = edge(P); check("coupée : boutons sur le cercle", math.abs(r2 - 109) < 0.5)
 LOADED_ADDONS.ElvUI = true; Minimap._mask = "elvui"; ns:SetConfort("mmSquare", true)
 check("ElvUI : minicarte laissée telle quelle, et c'est dit", Minimap._mask == "elvui" and GetMinimapShape == nil and ns.ConfortRow("mmSquare").note():find("ElvUI"))

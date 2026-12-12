@@ -23,8 +23,12 @@ local EVENTS = {
 }
 
 -- Marchand : réparation et objets gris (réglages « Réparer » et « Vendre les objets gris »)
+-- Pas assez d'or : un mot à l'écran, une fois par visite au marchand (OneForAll prévient de même)
 local function RepairOwn(cost)
-  if GetMoney() < cost then return end
+  if GetMoney() < cost then
+    ns.Notice(ns.Tr("Pas assez d'or pour réparer : ") .. ns.MoneyText(cost))
+    return
+  end
   RepairAllItems()
   ns.Notice("Réparation : " .. ns.MoneyText(cost))
 end
@@ -98,7 +102,8 @@ local function SellJunk()
 end
 
 local function OnMerchant()
-  if ns:Opt("autoRepair") and CanMerchantRepair and CanMerchantRepair() and GetRepairAllCost then
+  -- Maj maintenu en ouvrant le marchand : ni réparation ni vente cette fois (comme pour les objets gris)
+  if ns:Opt("autoRepair") and not (IsShiftKeyDown and IsShiftKeyDown()) and CanMerchantRepair and CanMerchantRepair() and GetRepairAllCost then
     local cost, can = GetRepairAllCost()
     if can and cost and cost > 0 then
       -- Fonds de la guilde d'abord, quand le rang le permet. Plafond négatif : retrait illimité (maître de guilde).
@@ -431,7 +436,8 @@ local HELP = {
   "|cffffd100/wfo caisses|r, |cffffd100/wfo commissions|r : celles qui te coûtent le moins",
   "|cffffd100/wfo jets|r : les derniers jets de butin de ton groupe, et qui a gagné",
   "|cffffd100/wfo réaux|r : boss qui donnent encore un Réal de Terremine aujourd'hui",
-  "|cffffd100/wfo livres|r : les livres de bibliothèque à trouver, et les récompenses",
+  "|cffffd100/wfo livres|r : les livres de bibliothèque à trouver, et les récompenses · |cffffd100/wfo livres effacer|r : retirer tes marques",
+  "|cffffd100/wfo partage|r : proposer tes quêtes à ton groupe (celles du donjon où tu es, sinon toutes)",
   "|cffffd100/wfo jeux|r : jouer avec un membre de la guilde (à activer dans Réglages)",
   "|cffffd100/wfo où|r : ta zone et tes coordonnées · |cffffd100/rl|r : recharger l'interface",
   "|cffffd100/wfo merci|r : les derniers buffs reçus d'autres joueurs",
@@ -463,6 +469,7 @@ local HELP = {
   "|cffffd100/wfo progression|r, |cffffd100/wfo reputation|r : onglets du guide · |cffffd100/wfo metiers|r : recettes à apprendre",
   "|cffffd100/wfo verif|r : vérifier que le jeu fournit toutes les fonctions utilisées par l'addon",
   "|cffffd100/wfo notes|r : les nouveautés de cette version",
+  "|cffffd100/wfo erreurs|r : erreurs de l'addon notées · |cffffd100/wfo erreurs effacer|r : les effacer",
 }
 
 -- Aide en anglais (interface en anglais) : commandes anglaises, toutes acceptées aussi en français
@@ -480,7 +487,8 @@ local HELP_EN = {
   "|cffffd100/wfo crates|r, |cffffd100/wfo writs|r: the cheapest waylaid crates and craftsman's writs",
   "|cffffd100/wfo rolls|r: your group's latest loot rolls, and who won",
   "|cffffd100/wfo reals|r: bosses that can still give you an Undermine Real today",
-  "|cffffd100/wfo books|r: library books still to find, and the rewards",
+  "|cffffd100/wfo books|r: library books still to find, and the rewards · |cffffd100/wfo books clear|r: remove your marks",
+  "|cffffd100/wfo share|r: offer your quests to your group (the dungeon's you are in, otherwise all of them)",
   "|cffffd100/wfo games|r: play with a guild member (turn it on in Settings)",
   "|cffffd100/wfo scan|r: list the upgrades in your bags",
   "|cffffd100/wfo equip|r: equip the best set (out of combat)",
@@ -509,7 +517,7 @@ local HELP_EN = {
   "|cffffd100/wfo progress|r, |cffffd100/wfo reputation|r: guide tabs · |cffffd100/wfo professions|r: recipes to learn",
   "|cffffd100/wfo check|r: check that the game provides every function the addon uses",
   "|cffffd100/wfo notes|r: what's new in this version",
-  "|cffffd100/wfo choose|r: choose which parts of the addon to load · |cffffd100/wfo errors|r: addon errors",
+  "|cffffd100/wfo choose|r: choose which parts of the addon to load · |cffffd100/wfo errors|r: addon errors (|cffffd100/wfo errors clear|r: clear them)",
 }
 -- Commandes anglaises → commande interne (les commandes françaises restent valables)
 local CMD_EN = {
@@ -517,7 +525,7 @@ local CMD_EN = {
   upcoming = "avenir", future = "avenir", dungeons = "donjons", dungeon = "donjon", professions = "metiers",
   recipes = "recettes", find = "chercher", sell = "vendre", lock = "verrou", unlock = "verrou", save = "sauver",
   progress = "progression", reputations = "reputation", attunements = "harmo", attunement = "harmo", keys = "harmo",
-  where = "ou", thanks = "merci", bank = "sacs", errors = "erreurs", weights = "poids", spec = "profil", profile = "profil",
+  where = "ou", thanks = "merci", share = "partage", bank = "sacs", errors = "erreurs", weights = "poids", spec = "profil", profile = "profil",
   equip = "equiper", scan = "analyse", link = "lien", studio = "atelier", trainer = "maitre", tooltip = "infobulle", help = "aide",
   check = "verif",
 }
@@ -691,8 +699,18 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowRolls()
   elseif cmd == "reaux" or cmd == "réaux" or cmd == "reals" then
     ns:ShowHub("reals")
+  elseif (cmd == "livres" or cmd == "books") and (rest == "effacer" or rest == "clear" or rest == "reset") then
+    -- Livres marqués « rapporté » à la main (clic droit sur la page) : toutes les marques de ce personnage retirées
+    local c, n = ns.ConfortChar and ns.ConfortChar(), 0
+    for _ in pairs(c and c.booksMarked or {}) do n = n + 1 end
+    if c then c.booksMarked = nil end
+    local h = WFOHubFrame
+    if h and h:IsShown() and h.page == "books" then ns:ShowHub("books") end
+    ns.Print(n == 0 and "Aucun livre marqué à la main." or ns.FrEn(n .. " marque(s) de livre retirée(s).", n .. " book mark(s) removed."))
   elseif cmd == "livres" or cmd == "books" or cmd == "bibliotheque" or cmd == "bibliothèque" then -- (HubLivres.lua)
     ns:ShowHub("books")
+  elseif cmd == "partage" or cmd == "partager" then -- (ConfortQuetes.lua : la fenêtre « Quêtes à partager »)
+    if ns.OpenQuestShare then ns.OpenQuestShare() end
   elseif cmd == "caisses" or cmd == "commissions" or cmd == "crates" or cmd == "writs" then -- (HubCaisses.lua)
     if cmd == "commissions" or cmd == "writs" then ns:ShowHub(); if WFOHubFrame then WFOHubFrame.crateView = "writs" end end
     ns:ShowHub("crates")
@@ -725,6 +743,10 @@ SlashCmdList.WFOPTIMIZER = function(msg)
       if r.where and r.where ~= "" then ns.Print("   |cff9d9d9d" .. r.where .. "|r") end -- (fichier et ligne, ou valeurs du jeu touchées)
     end
     ns.Print(#list == 0 and "Aucun rapport d'erreur reçu de la guilde." or (ns.N(#list, "rapport reçu de la guilde, gardé", "rapports reçus de la guilde, gardés") .. " dans la sauvegarde."))
+  elseif (cmd == "erreurs" or cmd == "errors") and (rest == "effacer" or rest == "clear") then
+    local log, n = ns.db.errLog or {}, 0
+    for k in pairs(log) do log[k] = nil; n = n + 1 end -- (même table que celle où l'addon note : vidée sur place)
+    ns.Print(n == 0 and "Aucune erreur de l'addon notée." or ns.FrEn(n .. " erreur(s) effacée(s).", n .. " error(s) cleared."))
   elseif cmd == "erreurs" or cmd == "errors" then
     local log, n = ns.db.errLog or {}, 0
     for msg, e in pairs(log) do

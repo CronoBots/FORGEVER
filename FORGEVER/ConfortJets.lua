@@ -131,8 +131,81 @@ local function makeRow(w, i)
   return r
 end
 local function close() manual, off = false, 0; for _, d in pairs(drops) do d.hide = true end; if win then win:Hide() end end
+
+-- Accrochée à la fenêtre du donjon (DungeonWindow.lua), comme dans OneForAll où les jets pendent sous le suivi de ses
+-- donjons : dessous, au-dessus, à droite ou à gauche, du côté opposé s'il n'y a pas la place à l'écran. Fenêtre du
+-- donjon fermée : la place où tu l'as mise. La glisser près d'un bord de la fenêtre du donjon l'y accroche (26 points),
+-- ailleurs elle reste où tu la poses.
+local DOCK = { bottom = { "TOP", "BOTTOM", 0, -2 }, top = { "BOTTOM", "TOP", 0, 2 }, right = { "TOPLEFT", "TOPRIGHT", 2, 0 }, left = { "TOPRIGHT", "TOPLEFT", -2, 0 } }
+local FLIP = { bottom = "top", top = "bottom", right = "left", left = "right" }
+local SNAP = 26
+local dockedTo -- « côté » où la fenêtre est accrochée en ce moment, ou false (sa place libre)
+local function dungeonFrame()
+  local d = rawget(_G, "WFODungeonFrame")
+  return type(d) == "table" and d.IsShown and d:IsShown() and d or nil
+end
+-- Bords d'un cadre en points d'écran (les deux fenêtres n'ont pas la même taille réglée)
+local function edges(f)
+  local s = num(f:GetEffectiveScale())
+  if not s or s <= 0 then s = 1 end
+  local l, r, t, b = num(f:GetLeft()), num(f:GetRight()), num(f:GetTop()), num(f:GetBottom())
+  if not (l and r and t and b) then return nil end
+  return l * s, r * s, t * s, b * s
+end
+-- Le côté voulu, ou l'opposé quand la fenêtre des jets sortirait de l'écran
+local function roomFor(w, d, side)
+  local dl, dr, dt, db = edges(d)
+  local sw, sh = num(UIParent:GetWidth()), num(UIParent:GetHeight())
+  local us = num(UIParent:GetEffectiveScale()) or 1
+  local ws = num(w:GetEffectiveScale()) or 1
+  local ww, wh = (num(w:GetWidth()) or 0) * ws, (num(w:GetHeight()) or 0) * ws
+  if not (dl and sw and sh) then return side end
+  sw, sh = sw * us, sh * us
+  local fits = { bottom = db - wh >= 0, top = dt + wh <= sh, right = dr + ww <= sw, left = dl - ww >= 0 }
+  if fits[side] == false and fits[FLIP[side]] then return FLIP[side] end
+  return side
+end
+local function freePlace(w)
+  local p = ns.db.confortPos and ns.db.confortPos.jets
+  w:ClearAllPoints()
+  if type(p) == "table" and p[1] then w:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0)
+  else w:SetPoint("RIGHT", UIParent, "RIGHT", -260, 60) end
+end
+-- Appelée à chaque dessin (4 fois par seconde fenêtre ouverte) : ne bouge la fenêtre que si sa place change
+local function place(w)
+  local want = ns:Confort("rollDock")
+  local d = DOCK[want] and dungeonFrame()
+  local side = d and roomFor(w, d, want) or false
+  if side == dockedTo then return end
+  dockedTo = side
+  if not side then freePlace(w) return end
+  local a = DOCK[side]
+  w:ClearAllPoints(); w:SetPoint(a[1], d, a[2], a[3], a[4])
+end
+-- Lâchée près d'un bord de la fenêtre du donjon : accrochée de ce côté ; ailleurs : libre, à cet endroit (déjà noté par
+-- la fenêtre elle-même)
+local function dropped(w)
+  local d = dungeonFrame()
+  local side, best
+  if d then
+    local wl, wr, wt, wb = edges(w)
+    local dl, dr, dt, db = edges(d)
+    if wl and dl then
+      local gap = SNAP * (num(UIParent:GetEffectiveScale()) or 1)
+      local across = wr > dl and wl < dr -- (l'une au-dessus de l'autre)
+      local along = wt > db and wb < dt -- (côte à côte)
+      local tries = { bottom = across and math.abs(wt - db), top = across and math.abs(wb - dt), right = along and math.abs(wl - dr), left = along and math.abs(wr - dl) }
+      for s, dist in pairs(tries) do if dist and dist <= gap and (not best or dist < best) then side, best = s, dist end end
+    end
+  end
+  dockedTo = nil
+  ns:SetConfort("rollDock", side or "free")
+  place(w)
+end
 local function build()
   local w = ns.ConfortWindow("jets", W, 80, 0, close, { "RIGHT", -260, 60 })
+  dockedTo = false
+  w:HookScript("OnDragStop", dropped)
   w.title:SetText("Jets de butin"); w.rows = {}
   w.none = ns.ConfortText(w, "regular", 12); w.none:SetPoint("TOPLEFT", 12, -38); w.none:SetText("Aucun jet pour l'instant. Les prochains s'afficheront ici.")
   w:EnableMouseWheel(true)
@@ -214,6 +287,7 @@ draw = function()
   win.right:SetText(live > 0 and ns.N(live, "en cours", "en cours") or "")
   win.none:SetShown(#list == 0)
   win:SetHeight(36 + math.max(1, math.min(#list, MAX)) * ROW)
+  place(win)
   win:Show()
 end
 
@@ -246,6 +320,16 @@ ns.ConfortDefine("donjons", "Butin du groupe", {
     ofa = "runTracker.rollsNoGreen" },
   { key = "rollDelay", parent = KEY, kind = "choice", label = "Se range après", desc = "Le temps qu'un résultat reste affiché une fois le jet fini.", def = AFTER,
     options = { { 8, "8 secondes" }, { 12, "12 secondes" }, { 20, "20 secondes" }, { 30, "30 secondes" } } },
+  -- (reprise : OneForAllDB.runTracker.dock.rolls = { to = "tracker" ou un autre module, side = "B" / "T" / "R" / "L" },
+  -- to absent = libre ; accrochée à ses quêtes, qui sont ici dans la fenêtre du donjon : du même côté)
+  { key = "rollDock", parent = KEY, kind = "choice", label = "Accrochée à la fenêtre du donjon", desc = "Quand elle est ouverte. Glisse-la près d'un de ses bords pour l'y accrocher.", def = "free",
+    options = { { "free", "Non, là où je la mets" }, { "bottom", "Dessous" }, { "top", "Au-dessus" }, { "right", "À droite" }, { "left", "À gauche" } },
+    ofa = "runTracker.dock.rolls", changed = function() dockedTo = nil; if win and win:IsShown() then place(win) end end,
+    fromOfa = function(v)
+      if type(v) ~= "table" then return nil end
+      if not v.to then return "free" end
+      return ({ B = "bottom", T = "top", R = "right", L = "left" })[v.side] or "bottom"
+    end },
   { key = "raidReserve", label = "Réservations de butin en raid", def = false,
     desc = "Qui a réservé l'objet, dans son infobulle et quand il tombe. Réserver : Guilde › Prochains raids." },
 })

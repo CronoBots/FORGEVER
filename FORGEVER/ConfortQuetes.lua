@@ -34,14 +34,52 @@ ns.ConfortDefine("carte", "Quêtes sur la carte", {
   { key = "mapQuestsGrey", parent = "mapQuests", label = "Montrer aussi les quêtes grises", desc = "Elles ne rapportent plus d'expérience.", def = false, ofa = "mapQuestsGrey" },
   { key = "mapQuestNoRoutes", parent = "mapQuests", label = "Cacher les trajets", desc = "Le trait jaune suit les PNJ qui marchent.", def = false, ofa = "mapQuestNoRoutes" },
 })
+-- Position du repère sur la barre de nom. OneForAll le laisse glisser n'importe où autour de la barre (qol.questMarkAt :
+-- { z = "L" / "C" / "R", x, y }, en tailles de repère, depuis le bord gauche de la barre, à travers barre + case du
+-- niveau, ou depuis le bord droit de la case ; y depuis le milieu de la barre, vers le haut). Ici : cinq places et un
+-- décalage en points, et sa position reprise une fois au plus près.
+local MARK_SIZE, MARK_SPAN = 20, 138 -- taille du repère, largeur barre + case du niveau (110 + 28), comme placeMark
+local MARK_X, MARK_Y = {}, {}
+for d = -50, 50, 10 do
+  MARK_X[#MARK_X + 1] = { d, d < 0 and ("← " .. -d) or d > 0 and ("→ " .. d) or "↔ 0" }
+  MARK_Y[#MARK_Y + 1] = { -d, d < 0 and ("↑ " .. -d) or d > 0 and ("↓ " .. d) or "↕ 0" }
+end
+local function nearestOf(list, v)
+  local best
+  for _, o in ipairs(list) do if not best or math.abs(o[1] - v) < math.abs(best - v) then best = o[1] end end
+  return best
+end
+local function ofaMarkAt(a)
+  if type(a) ~= "table" then
+    local q = type(OneForAllDB) == "table" and type(OneForAllDB.qol) == "table" and OneForAllDB.qol or nil
+    a = q and q.questMarkAt
+  end
+  if type(a) == "table" and (a.z == "L" or a.z == "C" or a.z == "R") and type(a.x) == "number" and type(a.y) == "number" then return a end
+end
+-- Sa position → la place d'ici la plus proche et le décalage qui reste (en points, vers la droite et vers le haut). Ses
+-- cinq places toutes faites (gauche -0,65 ; au-dessus 0,06 / 0,5 / 0,88 à 1,5 de haut ; droite 0,8) sont les nôtres.
+local function fromMarkAt(a)
+  local U = MARK_SIZE
+  if a.z == "L" then return "left", (a.x + 0.65) * U, a.y * U end
+  if a.z == "R" then return "right", (a.x - 0.8) * U, a.y * U end
+  local pos = a.x < 0.33 and "topleft" or a.x > 0.67 and "topright" or "top"
+  local base = pos == "topleft" and 0.06 or pos == "topright" and 0.88 or 0.5
+  return pos, (a.x - base) * MARK_SPAN, (a.y - 1.5) * U
+end
+ns._QuestMarkFromOfa = fromMarkAt -- (tests)
 ns.ConfortDefine("quetes", "Repères", {
   { key = "npcQuestTip", label = "Quêtes d'un PNJ dans son infobulle", desc = "Celles que tu peux lui prendre ou lui rendre.", def = false, ofa = "npcQuestTip", ofaDef = true },
   { key = "questDropTip", label = "Objets de quête dans les infobulles", desc = "Sur un monstre : ce qu'il peut te donner pour tes quêtes, ta progression et sa chance. Sur l'objet : la quête qui le demande.", def = false },
   { key = "questMarks", label = "Repères sur les barres de nom", desc = "Une épée sur un monstre à tuer, un sac sur celui qui porte un objet de quête, avec ta progression. Hors des donjons.",
     def = false, ofa = "questMarks",
     more = { { key = "questMarkPos", kind = "choice", def = "right", ofa = "questMarkPos", ofaDef = "right",
-      fromOfa = function(v) return (v == "topleft" or v == "topright") and "top" or v end,
-      options = { { "right", "À droite" }, { "left", "À gauche" }, { "top", "Au-dessus" } } } } },
+      fromOfa = function(v) local a = ofaMarkAt(); if a then return (fromMarkAt(a)) end return v end,
+      options = { { "right", "À droite" }, { "left", "À gauche" }, { "top", "Au-dessus" }, { "topleft", "Au-dessus, à gauche" }, { "topright", "Au-dessus, à droite" } } } } },
+  -- (le réglage vertical porte la ligne : il se place à droite, l'horizontal juste avant lui)
+  { key = "questMarkY", parent = "questMarks", kind = "choice", label = "Décaler le repère", desc = "Depuis la place choisie, en points d'écran.",
+    def = 0, options = MARK_Y, ofa = "questMarkAt", fromOfa = function(a) a = ofaMarkAt(a); return a and nearestOf(MARK_Y, select(3, fromMarkAt(a))) or nil end,
+    more = { { key = "questMarkX", kind = "choice", def = 0, options = MARK_X, ofa = "questMarkAt",
+      fromOfa = function(a) a = ofaMarkAt(a); return a and nearestOf(MARK_X, select(2, fromMarkAt(a))) or nil end } } },
   { key = "questMarkOwn", parent = "questMarks", label = "Seulement mes objectifs", desc = "Sans ceux des autres membres du groupe.", def = false, ofa = "questMarkOwn" },
   { key = "questSparkles", label = "Étincelles sur les objets de quête", desc = "Ce que tu peux ramasser brille, comme certains PNJ. Relance le jeu pour les voir partout.", def = false, ofa = "questSparkles" },
 })
@@ -867,12 +905,17 @@ local function placeMark(plate, m)
   if level then m:SetFrameLevel(math.min(9000, level + 30)) end
   -- La case du niveau tient à droite de la barre de vie
   local opt = type(NamePlateSetupOptions) == "table" and num(NamePlateSetupOptions.playerLevelDiffWidth)
-  local gap = bar ~= plate and (opt or 28) + 8 or 4
+  local levelW = bar ~= plate and (opt or 28) or 0
+  local gap = bar ~= plate and levelW + 8 or 4
+  -- Décalage choisi (vers la droite, vers le haut)
+  local dx, dy = num(ns:Confort("questMarkX")) or 0, num(ns:Confort("questMarkY")) or 0
   local function anchor(to)
     m:ClearAllPoints()
-    if pos == "left" then return pcall(m.SetPoint, m, "RIGHT", to, "LEFT", -4, 0)
-    elseif pos == "top" then return pcall(m.SetPoint, m, "BOTTOM", to, "TOP", 0, 18) end
-    return pcall(m.SetPoint, m, "LEFT", to, "RIGHT", to == bar and gap or 4, 0)
+    if pos == "left" then return pcall(m.SetPoint, m, "RIGHT", to, "LEFT", -4 + dx, dy)
+    elseif pos == "top" then return pcall(m.SetPoint, m, "BOTTOM", to, "TOP", dx, 18 + dy)
+    elseif pos == "topleft" then return pcall(m.SetPoint, m, "BOTTOMLEFT", to, "TOPLEFT", dx, 18 + dy)
+    elseif pos == "topright" then return pcall(m.SetPoint, m, "BOTTOMRIGHT", to, "TOPRIGHT", (to == bar and levelW or 0) + dx, 18 + dy) end
+    return pcall(m.SetPoint, m, "LEFT", to, "RIGHT", (to == bar and gap or 4) + dx, dy)
   end
   if not anchor(bar) and bar ~= plate then anchor(plate) end
   m.text:ClearAllPoints()
@@ -913,7 +956,7 @@ ns.ConfortEvent("questMarks", "NAME_PLATE_UNIT_REMOVED", function(_, unit)
   if plate and marks[plate] then marks[plate]:Hide() end
 end)
 ns.ConfortEvent("questMarks", { "QUEST_LOG_UPDATE", "PLAYER_ENTERING_WORLD" }, marksSoon)
-ns.ConfortWhen({ "questMarks", "questMarkPos", "questMarkOwn" }, function()
+ns.ConfortWhen({ "questMarks", "questMarkPos", "questMarkX", "questMarkY", "questMarkOwn" }, function()
   -- (la position a toujours une valeur : seule l'option compte)
   if ns:ConfortOn("questMarks") or next(marks) then drawMarks() end
 end)
@@ -1172,6 +1215,8 @@ end
 ns._ConfortShareHeard = heardDone -- (tests)
 if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, SYNC) end
 
+-- (/wfo partage hors d'un donjon : toutes les quêtes de ton journal que le jeu te laisse partager)
+local ALL = "all"
 local function scanShare()
   wipe(share.list)
   -- Donjon où tu es, ou celui choisi sur la page Donjons (« Partager au groupe », n'importe où en groupe)
@@ -1185,15 +1230,24 @@ local function scanShare()
   if #group == 0 then return share.list end
   sayDone(zone, #group)
   readLog()
-  for _, raw in ipairs(ns.INST_QUESTS[zone]) do
-    local id, _, req, side = raw:match("^(%d+)|([^|]*)|([^|]*)|([^|]*)|")
-    id = tonumber(id)
+  local function consider(id, req, side)
     if id and log.on[id] and yes(ask(C_QuestLog.IsPushableQuest, id)) then
       local full = questInfo(id)
       local q = { id = id, req = tonumber(req) or 0, side = side or "", class = full and full.class or 0, race = full and full.race, who = {} }
       for _, m in ipairs(group) do if canTake(m, q) then q.who[#q.who + 1] = m end end
       if #q.who > 0 then share.list[#share.list + 1] = q end
     end
+  end
+  if zone == ALL then
+    for _, id in ipairs(log.list) do
+      local full = questInfo(id)
+      consider(id, full and full.req, full and full.side)
+    end
+    return share.list
+  end
+  for _, raw in ipairs(ns.INST_QUESTS[zone] or {}) do
+    local id, _, req, side = raw:match("^(%d+)|([^|]*)|([^|]*)|([^|]*)|")
+    consider(tonumber(id), req, side)
   end
   return share.list
 end
@@ -1328,14 +1382,17 @@ local function checkShare()
 end
 ns._ConfortShare = share -- (tests)
 local shareSoon = grouped(1.5, checkShare)
--- Depuis la page Donjons : les quêtes de ce donjon à partager, n'importe où en groupe (en ville, à l'entrée)
+-- Depuis la page Donjons : les quêtes de ce donjon à partager, n'importe où en groupe (en ville, à l'entrée). Sans donjon
+-- (/wfo partage) : celui où tu es, sinon toutes les quêtes de ton journal. Le partage reste celui du jeu, un clic par quête.
 function ns.OpenQuestShare(zone)
   if not (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid()) then ns.Notice("Le partage de quêtes se fait en groupe, hors raid.") return end
+  if zone == nil and not dungeonHere() then zone = ALL end
   share.force, share.closed = zone, nil
+  log.dirty = true -- (relu maintenant : les aides qui le suivent sont peut-être coupées)
   local list = scanShare()
   if #list == 0 then
     share.force = nil
-    ns.Notice("Personne dans ton groupe ne peut prendre tes quêtes de ce donjon.")
+    ns.Notice(zone == ALL and "Personne dans ton groupe ne peut prendre tes quêtes." or "Personne dans ton groupe ne peut prendre tes quêtes de ce donjon.")
     return
   end
   share.shown = true
