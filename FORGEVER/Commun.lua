@@ -68,10 +68,41 @@ function ns.LootMessage(msg)
 end
 
 ---------------------------------------------------------------------------
--- Cibler un PNJ d'un clic, et le marquer d'un crâne si tu en as le droit : un seul bouton sécurisé du jeu (cibler est
--- une action protégée), posé hors combat sur ce que la souris survole, sans y être accroché. En combat, rien : le jeu
--- l'interdit, le clic garde son effet ordinaire. mod = "alt" : seulement Alt + clic, le clic simple reste celui dessous.
+-- Cibler un PNJ d'un clic, et lui mettre le signe choisi (Réglages › Donjons, « targetMark » : crâne au départ) : un seul
+-- bouton sécurisé du jeu (cibler et marquer sont des actions protégées), posé hors combat sur ce que la souris survole,
+-- sans y être accroché. Tout se fait dans la macro du bouton, sur le clic du joueur : l'addon n'appelle pas lui-même la
+-- fonction qui pose un signe. En combat, rien : le jeu l'interdit, le clic garde son effet ordinaire.
+-- mod = "alt" : seulement Alt + clic, le clic simple reste celui dessous.
 ---------------------------------------------------------------------------
+-- Signes du jeu : 1 étoile … 8 crâne ; 0 : aucun
+local MARK_TEX = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_"
+ns.MARK_NAMES = { [0] = "Aucun", "Étoile", "Cercle", "Losange", "Triangle", "Lune", "Carré", "Croix", "Crâne" }
+function ns.TargetMark()
+  local m = tonumber(ns.db and ns:Confort("targetMark"))
+  return (m and m >= 0 and m <= 8) and math.floor(m) or 8
+end
+function ns.MarkIcon(m, size)
+  m = tonumber(m) or 0
+  return m > 0 and string.format("|T%s%d:%d|t", MARK_TEX, m, size or 14) or ""
+end
+-- La commande du jeu qui pose un signe (« /targetmarker » ; « /tm » est souvent pris par un autre addon)
+local markCmd
+local function markCommand()
+  if markCmd then return markCmd end
+  for i = 1, 9 do
+    local c = rawget(_G, "SLASH_TARGET_MARKER" .. i)
+    if ns.isStr(c) and c ~= "" and c:lower() ~= "/tm" then markCmd = c; return c end
+  end
+  markCmd = "/targetmarker"
+  return markCmd
+end
+-- Macro du bouton : la cible d'abord vidée (PNJ trop loin : rien n'est ciblé, le signe ne tombe pas sur un autre), puis
+-- « ~ » : pas de signe sur un PNJ qui en a déjà un
+function ns.TargetMacro(name, mark)
+  mark = mark or ns.TargetMark()
+  if mark <= 0 then return "/targetexact " .. name end
+  return "/cleartarget\n/targetexact " .. name .. "\n" .. markCommand() .. " ~" .. mark
+end
 local targetBtn
 local function targetButton()
   if targetBtn then return targetBtn end
@@ -97,8 +128,6 @@ local function targetButton()
       if f then f(o, button) end
       return
     end
-    -- La cible est le bon PNJ : un crâne au-dessus, s'il n'a pas déjà une marque
-    if UnitExists("target") and UnitName("target") == self.who and not GetRaidTargetIndex("target") then pcall(SetRaidTarget, "target", 8) end
   end)
   local ev = CreateFrame("Frame")
   ev:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -111,7 +140,7 @@ function ns.TargetOver(owner, name, mod)
   local l, bt, w, h = owner:GetLeft(), owner:GetBottom(), owner:GetWidth(), owner:GetHeight()
   if not (ns.isNum(l) and ns.isNum(bt) and ns.isNum(w) and ns.isNum(h)) then return false end
   local b = targetButton()
-  local macro = "/targetexact " .. name
+  local macro = ns.TargetMacro(name)
   b:SetAttribute("type1", (not mod) and "macro" or nil); b:SetAttribute("macrotext1", (not mod) and macro or nil)
   b:SetAttribute("alt-type1", mod == "alt" and "macro" or nil); b:SetAttribute("alt-macrotext1", mod == "alt" and macro or nil)
   b.owner, b.mod, b.who = owner, mod or false, name

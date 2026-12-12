@@ -312,8 +312,11 @@ function ns._DrawInstQuests(v, zid, keep)
   tb:ClearAllPoints()
   if v.go:IsShown() then tb:SetPoint("RIGHT", v.go, "LEFT", -8, 0) else tb:SetPoint("RIGHT", b, "RIGHT", -14, 0) end
   tb.who = (k == "take" or k == "inside") and sel.at and ns.QuestGiverClientName and ns.QuestGiverClientName(sel.at.who) or false
-  tb.tip = "Cible le donneur de la quête, s'il est près de toi. Pas en combat : le jeu l'interdit."
+  tb.tip = I.markTip("giver")
   tb:SetShown(tb.who ~= false and tb.who ~= nil); tb:SetActive(true)
+  local mp = I.mark(v)
+  mp:ClearAllPoints(); mp:SetPoint("RIGHT", tb, "LEFT", -6, 0)
+  mp:SetShown(tb:IsShown()); mp:SetActive(true)
   b:Show()
 
   local lines = {}

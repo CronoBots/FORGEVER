@@ -429,7 +429,7 @@ local COIN_MARK = "|TInterface\\Icons\\INV_Misc_Coin_04:13:13:0:0:64:64:5:59:5:5
 local function headEnter(self)
   self.glow:Show()
   local b = self.boss
-  -- Alt + clic : le cibler (bouton sécurisé du jeu, hors combat), et un crâne au-dessus
+  -- Alt + clic : le cibler (bouton sécurisé du jeu, hors combat), et le signe choisi au-dessus (Commun.lua)
   local who = b.npc and b.npc ~= 0 and ns.NpcClientName(b.npc)
   if who then ns.TargetOver(self, who, "alt") end
   tipAbove(self)
@@ -447,7 +447,10 @@ local function headEnter(self)
     GameTooltip:AddDoubleLine(ns.Tr("Tombé : ") .. ns:ItemLinkOrName(g.id), g.who, 1, 1, 1, 0.8, 0.8, 0.8)
   end
   if ns._OpenInstance then ns.TrAdd(GameTooltip, "Clic : tout son butin", 0.6, 0.6, 0.6) end
-  if who then ns.TrAdd(GameTooltip, InCombatLockdown() and "Alt + clic : le cibler (pas en combat)" or "Alt + clic : le cibler et le marquer d'un crâne", 0.6, 0.6, 0.6) end
+  if who then
+    local m = ns.TargetMark and ns.TargetMark() or 0
+    ns.TrAdd(GameTooltip, (InCombatLockdown() or m == 0) and "Alt + clic : le cibler (pas en combat)" or ("Alt + clic : le cibler et lui mettre ce signe : " .. ns.MarkIcon(m, 14)), 0.6, 0.6, 0.6)
+  end
   GameTooltip:Show()
 end
 local function makeHead(parent)

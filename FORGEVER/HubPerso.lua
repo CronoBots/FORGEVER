@@ -2247,7 +2247,35 @@ local function drawInstCards(v, list, bands)
   v:Show()
 end
 
--- Bouton « Cibler » du bandeau (un boss, le donneur d'une quête) : le bouton sécurisé du jeu se pose dessus au survol
+-- Bouton « Cibler » du bandeau (un boss, le donneur d'une quête) : le bouton sécurisé du jeu se pose dessus au survol.
+-- À sa gauche, le signe qu'il pose : un clic passe au suivant (le même réglage que dans Réglages › Donjons)
+local MARK_TIPS = {
+  boss = { "Cible ce boss, s'il est près de toi, et lui met ce signe : ", "Cible ce boss, s'il est près de toi. Pas en combat : le jeu l'interdit." },
+  giver = { "Cible le donneur de la quête, s'il est près de toi, et lui met ce signe : ", "Cible le donneur de la quête, s'il est près de toi. Pas en combat : le jeu l'interdit." },
+}
+local function markTip(what)
+  local m, t = ns.TargetMark(), MARK_TIPS[what]
+  return m > 0 and (t[1] .. ns.MarkIcon(m, 16) .. ". Pas en combat : le jeu l'interdit.") or t[2]
+end
+ns._MarkTip = markTip
+local function markPick(v)
+  if not v.markPick then
+    v.markPick = makeButton(v.banner, "", 36, 32, function()
+      local m = ns.TargetMark()
+      ns:SetConfort("targetMark", m == 0 and 8 or m - 1)
+      if v.redraw then v.redraw() else ns:ShowHub("instances") end
+    end)
+    v.markPick.tip = function(tt)
+      local m = ns.TargetMark()
+      ns.TrAdd(tt, "Signe posé par « Cibler »", 1, 0.82, 0)
+      ns.TrAdd(tt, (m > 0 and (ns.MarkIcon(m, 16) .. " ") or "") .. ns.MARK_NAMES[m], 1, 1, 1)
+      ns.TrAdd(tt, "Clic : le signe suivant. Aussi dans Réglages › Donjons.", 0.6, 0.6, 0.6, true)
+    end
+  end
+  local m = ns.TargetMark()
+  v.markPick:SetLabel(m > 0 and ns.MarkIcon(m, 18) or "—")
+  return v.markPick
+end
 local function targetButton(v)
   if not v.target then
     v.target = makeButton(v.banner, "Cibler", 90, 32, function() end)
@@ -2375,8 +2403,11 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   local tb = targetButton(v)
   tb:ClearAllPoints(); tb:SetPoint("RIGHT", b, "RIGHT", -14, 0)
   tb.who = sel.npc ~= 0 and ns.NpcClientName(sel.npc) or false
-  tb.tip = "Cible ce boss et lui met un crâne, s'il est près de toi. Pas en combat : le jeu l'interdit."
+  tb.tip = markTip("boss")
   tb:SetShown(tb.who ~= false); tb:SetActive(true)
+  local mp = markPick(v)
+  mp:ClearAllPoints(); mp:SetPoint("RIGHT", tb, "LEFT", -6, 0)
+  mp:SetShown(tb.who ~= false); mp:SetActive(true)
   -- Ce qu'il faut savoir du boss (appelé, facultatif, quête…), sous le bandeau
   local bi = sel.npc ~= 0 and ns.BossInfo and ns.BossInfo(sel.npc)
   local top0 = 94
@@ -2412,7 +2443,8 @@ end
 
 
 -- Outils de la fiche prêtés à la vue « Quêtes » (HubPreparation.lua)
-ns._InstParts = { clear = clearInst, more = moreHint, art = setInstArt, cell = lootCell, fill = fillLoot, edge = edge, target = targetButton }
+ns._InstParts = { clear = clearInst, more = moreHint, art = setInstArt, cell = lootCell, fill = fillLoot, edge = edge, target = targetButton,
+  mark = markPick, markTip = markTip }
 
 PAGE_FUNCS.instances = function()
   clearToolbar()

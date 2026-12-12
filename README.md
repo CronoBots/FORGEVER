@@ -62,7 +62,8 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Boss** : niveau, type et ce qu'il faut savoir (appelé, facultatif, rare) ; un boss que seul l'autre camp affronte est
   marqué et ne compte plus pour finir le donjon. Chance de butin, étoile sur ta liste de souhaits, recettes qu'il donne et
   qui les connaît, réal du jour ;
-  « Cibler » (ou Alt + clic dans la fenêtre du donjon) le cible et le marque d'un crâne, hors combat.
+  « Cibler » (ou Alt + clic dans la fenêtre du donjon) le cible et lui met le signe de ton choix (crâne, croix, lune…,
+  ou aucun), hors combat ; le signe se change d'un clic à côté du bouton.
 - **Historique des donjons** : heure de chaque boss, objets obtenus, seul ou en groupe, butin des boss et qui l'a eu,
   nombre de passages et moyenne, recherche.
 - **Métiers** : touches pour monter son métier, le guide, les coûts et la liste de courses ; Alt + clic sur le bouton de

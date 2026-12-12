@@ -31,6 +31,10 @@ ns.ConfortDefine("donjons", "Dans l'instance", {
   { key = "runXP", parent = "dungeonRun", label = "L'expérience gagnée", def = true, changed = foot },
   { key = "runGold", parent = "dungeonRun", label = "L'or et le butin", def = true, changed = foot },
   { key = "bossAlert", opt = "bossAlert", label = "Alerte avant un boss", desc = "Un bandeau et un son en ciblant un boss qui peut te donner une amélioration." },
+  -- Signe que pose « Cibler » (Commun.lua) : celui d'avant, le crâne, au départ
+  { key = "targetMark", kind = "choice", label = "Signe posé par « Cibler »", def = 8,
+    desc = "Sur un boss ou un donneur de quête qui n'a pas encore de signe, en cliquant « Cibler ». Jamais en combat.",
+    options = { { 8, "Crâne" }, { 7, "Croix" }, { 6, "Carré" }, { 5, "Lune" }, { 4, "Triangle" }, { 3, "Losange" }, { 2, "Cercle" }, { 1, "Étoile" }, { 0, "Aucun signe" } } },
 })
 
 local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
