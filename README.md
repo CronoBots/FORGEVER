@@ -30,7 +30,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Vendeurs de grimoires** (démoniste, page Sorts à apprendre) : ceux de ton camp, ce que chacun vend, un repère d'un clic ;
   l'infobulle d'un grimoire dit qui le vend.
 - **Persos** : le détail de chacun (lieu, repos estimé, or, réputations, équipement porté) ; cacher un personnage
-  jusqu'à sa prochaine connexion ou pour toujours ; oublier un personnage supprimé.
+  jusqu'à sa prochaine connexion ou pour toujours ; oublier un personnage supprimé. Le rang de chaque métier, « Zzz »
+  quand il se repose, une icône quand une recharge est prête. Sa liste de souhaits se voit et se modifie (Liste de
+  souhaits › Pour) ; clic droit › « Planifier comme ce personnage » : sa classe, sa liste et l'hôtel des ventes pour lui.
 - **Réputations** (Persos › Réputations) : toutes les factions, ton rang, leurs intendants (un clic pose un repère) et ce
   qu'ils vendent à chaque rang.
 - **Quêtes de classe** (Persos › Quêtes de classe) : sorts, montures et objets de classe étape par étape pour ta race, la

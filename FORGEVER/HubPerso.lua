@@ -583,25 +583,76 @@ PAGE_FUNCS.ah = function()
   showRows(list, (t and t > 0) and "Aucune amélioration en vente à la dernière lecture." or "Ouvre l'hôtel des ventes, puis clique sur « Lire les prix ».")
 end
 
+-- Fiche de guilde d'un de tes personnages (« Prénom Nom- » → « Prénom Nom ») : classe, équipement porté, métiers
+local function charRec(key)
+  local name = tostring(key or ""):match("^(.-)%-[^%-]*$") or tostring(key or "")
+  local r = ns.MyChars and ns:MyChars()[name]
+  return type(r) == "table" and r or nil, name
+end
+-- Préparer pour un autre personnage : ses améliorations (BiS de sa classe), sa liste de souhaits (étoiles et clic droit
+-- de la fenêtre) et l'hôtel des ventes pour lui ; key = nil : de nouveau pour toi
+function ns.PlanAs(key, page)
+  local c = key and ns.db.chars and ns.db.chars[key]
+  if not c or key == ns.charKey then
+    hub.planFor, hub.ahFor, hub.topClass, hub.topSpec = false, false, nil, nil
+  else
+    local rec, name = charRec(key)
+    local _, mine = UnitClass("player")
+    hub.planFor = key
+    hub.topClass, hub.topSpec = c.class ~= mine and c.class or nil, nil
+    hub.ahFor = rec and ns.isStr(rec.gear) and rec.gear ~= "" and name or false
+  end
+  resetScroll()
+  ns:ShowHub(page or "wish")
+end
+
 PAGE_FUNCS.wish = function()
+  -- Pour qui : toi, ou un de tes autres personnages (sa liste se voit et se modifie d'ici)
+  local who = ns:PlanForKey()
+  local rec = who and charRec(who)
+  local name = who and ns.ShortName(who)
   hub.pageTitle:SetText("Liste de souhaits")
-  hub.pageSub:SetText("Clic droit sur un objet pour l'ajouter ou le retirer. Alerte quand tu le ramasses ; prix de l'HV après un scan.")
+  hub.pageSub:SetText(who and string.format(ns.FrEn("La liste de %s : clic droit sur un objet, ici ou dans les autres pages, pour l'ajouter ou le retirer. Gain d'après ce qu'il portait à sa dernière connexion.",
+      "%s's list: right-click an item, here or on other pages, to add or remove it. Gain from what they wore at their last login."), name)
+    or "Clic droit sur un objet pour l'ajouter ou le retirer. Alerte quand tu le ramasses ; prix de l'HV après un scan.")
   clearToolbar()
-  if next(ns:Wishlist()) then
-    toolButton(1, "Retirer ce qui n'améliore plus", 210, function() ns:CleanWishlist(false) end)
-    toolButton(2, "Tout vider", 100, function() ns:CleanWishlist(true) end)
+  local wl = ns:Wishlist(who)
+  local n = 0
+  local choices = { { false, ns.FrEn("Moi", "Me"), ns.FrEn("moi", "me") } }
+  local keys = {}
+  for k in pairs(ns.db.chars or {}) do if k ~= ns.charKey and not ns.CharHidden(k) then keys[#keys + 1] = k end end
+  table.sort(keys)
+  for _, k in ipairs(keys) do choices[#choices + 1] = { k, ns.ShortName(k) } end
+  if #keys > 0 then
+    n = n + 1
+    ns._ToolChoice(n, "Pour", choices, who or false, function(v) ns.PlanAs(v or nil, "wish") end).tip =
+      "La liste de souhaits d'un de tes autres personnages, et les pages préparées pour lui"
+  end
+  if next(wl) then
+    if not who then n = n + 1; toolButton(n, "Retirer ce qui n'améliore plus", 210, function() ns:CleanWishlist(false) end) end
+    n = n + 1
+    toolButton(n, "Tout vider", 100, function()
+      if not who then return ns:CleanWishlist(true) end
+      ns.Ask({ text = string.format(ns.FrEn("Vider toute la liste de souhaits de %s ?", "Empty %s's whole wishlist?"), name), accept = "Vider",
+        onAccept = function() wipe(wl); ns.Notice(ns.FrEn("Liste de souhaits vidée.", "Wishlist emptied.")); ns:RefreshHub() end })
+    end)
   end
   local list = {}
-  for id in pairs(ns:Wishlist()) do
+  for id in pairs(wl) do
     local d = ns.DBItem(id)
-    local diff, pct = ns:UpgradeGain("wfo:" .. id)
+    local diff, pct
+    if who then
+      if rec then local ok, g, p = pcall(ns.MemberUpgrade, ns, rec, id); if ok then diff, pct = g, p end end
+    else diff, pct = ns:UpgradeGain("wfo:" .. id) end
     local price = ns:AHPrice(id)
     list[#list + 1] = { id = id, sub = (d and ns:SourceText(d) or "") .. (price and (" · HV " .. ns.MoneyText(price)) or ""),
       right = diff and string.format("%+.1f", diff) or "", rightColor = diff and diff > 0 and { 0.12, 1, 0.2 } or { 1, 0.3, 0.3 },
       right2 = pct and string.format("%+.0f %%", pct) or "", pct = pct, _g = diff or -1e9 }
   end
   table.sort(list, function(a, b) return a._g > b._g end)
-  showRows(list, "Ta liste est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.")
+  showRows(list, who and string.format(ns.FrEn("La liste de %s est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.",
+    "%s's list is empty. Right-click an item (Upgrades, Search, Dungeons) to add it."), name)
+    or "Ta liste est vide. Clic droit sur un objet (Améliorations, Recherche, Donjons) pour l'ajouter.")
 end
 
 local trainerShow = { later = false, known = false } -- (sections « Plus tard » et « Déjà appris » ouvertes)
@@ -1567,6 +1618,9 @@ local function charMenu(key, c)
   local hidden = ns.CharHidden(key)
   local entries = { { header = ns.ShortName(key) } }
   if c.class then entries[#entries + 1] = { "bis", ns.FrEn("Préparer son équipement (BiS de sa classe)", "Plan their gear (class BiS)") } end
+  if ns:PlanForKey() == key then entries[#entries + 1] = { "planme", ns.FrEn("Ne plus planifier pour lui (de nouveau pour toi)", "Stop planning for them (back to you)") }
+  else entries[#entries + 1] = { "plan", ns.FrEn("Planifier comme ce personnage", "Plan as this character") } end
+  entries[#entries + 1] = { "wish", ns.FrEn("Sa liste de souhaits", "Their wishlist") }
   if hidden then entries[#entries + 1] = { "show", ns.FrEn("Le remettre dans la liste", "Put back in the list") }
   else
     entries[#entries + 1] = { "login", ns.FrEn("Cacher jusqu'à sa prochaine connexion", "Hide until they log in again") }
@@ -1575,6 +1629,12 @@ local function charMenu(key, c)
   entries[#entries + 1] = { "forget", ns.FrEn("Oublier ce personnage (supprimé)…", "Forget this character (deleted)…") }
   openChoiceMenu(anchor, entries, function(v)
     if v == "bis" then hub.topClass = c.class; hub.topSpec = nil; ns:ShowHub("upgrades")
+    elseif v == "plan" then
+      ns.PlanAs(key, "upgrades")
+      ns.Notice(string.format(ns.FrEn("Tu prépares pour %s : améliorations de sa classe, sa liste de souhaits (clic droit) et l'hôtel des ventes pour lui.",
+        "Planning for %s: their class upgrades, their wishlist (right-click) and the auction house for them."), ns.ShortName(key)))
+    elseif v == "planme" then ns.PlanAs(nil, "chars")
+    elseif v == "wish" then ns.PlanAs(key, "wish")
     elseif v == "show" then ns.HideChar(key, nil); ns:ShowHub("chars")
     elseif v == "login" or v == "perm" then ns.HideChar(key, v); ns:ShowHub("chars")
     elseif v == "forget" then
@@ -1596,13 +1656,43 @@ PAGE_FUNCS.chars = function()
       .tip = "Montre les personnages cachés, pour en remettre un dans la liste"
   end
   local list, chars = {}, {}
+  -- Recharges prêtes de chacun (transmutation, étoffe lunaire…), d'après celles de la page des métiers
+  local ready = {}
+  local okA, all = pcall(ns.AllCooldowns, ns)
+  for _, r in ipairs(okA and type(all) == "table" and all or {}) do
+    if r.mine and select(2, ns:CooldownText(r.e)) then
+      local lb = tostring(r.label or r.key):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")
+      ready[r.who] = ready[r.who] or {}
+      table.insert(ready[r.who], lb:match("%[(.-)%]") or lb)
+    end
+  end
+  local planned = ns:PlanForKey()
   for key, c in pairs(ns.db.chars or {}) do
     local hid = key ~= ns.charKey and ns.CharHidden(key)
     if (hid and true or false) == (CS.hidden and true or false) or key == ns.charKey and not CS.hidden then
       local col = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
       local open = CS.open == key
-      chars[#chars + 1] = { key = "char:" .. key, title = (open and "▾ " or "▸ ") .. ns.ShortName(key), quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Human_01",
+      -- Métiers et leur rang (fiche lue à sa dernière connexion)
+      local rec = charRec(key)
+      local profs = {}
+      for _, p in ipairs(rec and type(rec.profs) == "table" and rec.profs or {}) do
+        if type(p) == "table" and ns.isStr(p.n) then profs[#profs + 1] = p.n .. " " .. (tonumber(p.r) or 0) end
+      end
+      -- Repos : à l'auberge ou en ville à sa dernière connexion (Zzz), toi : maintenant
+      local m = ns.CharDetail and ns.CharDetail(key)
+      local resting
+      if key == ns.charKey then resting = IsResting and IsResting() and true or false else resting = m and m.resting and true or false end
+      local cds = ready[ns.ShortName(key)]
+      local tips = {}
+      if resting then tips[#tips + 1] = "|cff8ab4ff" .. ns.Tr("Zzz : en repos (auberge ou ville)") .. (key == ns.charKey and "" or (" · " .. ns.Tr("à sa dernière connexion"))) .. "|r" end
+      if cds then tips[#tips + 1] = "|cff59ff70" .. ns.Tr("Recharge prête") .. " : " .. table.concat(cds, ", ") .. "|r" end
+      if planned == key then tips[#tips + 1] = "|cffffd100" .. ns.Tr("Tu prépares pour lui (clic droit pour arrêter)") .. "|r" end
+      chars[#chars + 1] = { key = "char:" .. key, title = (open and "▾ " or "▸ ") .. ns.ShortName(key)
+          .. (resting and "  |cff8ab4ffZzz|r" or "") .. (cds and "  |TInterface\\Icons\\INV_Fabric_Moonrag_01:14:14|t" or "")
+          .. (planned == key and ("  |cffffd100" .. ns.Tr("(planifié)") .. "|r") or ""),
+        quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Human_01", tipLines = #tips > 0 and tips or nil,
         sub = string.format("Niveau %s · %s · dernière connexion %s", c.level or "?", c.spec or "?", c.t and date("%d/%m", c.t) or "?")
+          .. (#profs > 0 and (" · " .. table.concat(profs, ", ")) or "")
           .. (hid and (" · " .. (hid == "perm" and ns.Tr("caché pour toujours") or ns.Tr("caché jusqu'à sa connexion"))) or ""),
         right = string.format("%.0f %%", c.pct or 0), right2 = string.format("iLvl %.1f", c.ilvl or 0), pct = c.pct,
         rightColor = col and { col.r, col.g, col.b } or nil, _k = c.ilvl or 0, _key = key, _c = c,

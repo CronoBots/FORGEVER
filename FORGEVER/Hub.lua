@@ -634,12 +634,22 @@ end
 ---------------------------------------------------------------------------
 -- Liste de souhaits
 ---------------------------------------------------------------------------
-function ns:Wishlist()
+-- key : un autre de tes personnages (sa liste, vue et modifiée depuis la fenêtre) ; sinon toi
+function ns:Wishlist(key)
   self.db.wish = self.db.wish or {}
-  local w = self.db.wish[self.charKey]
-  if not w then w = {}; self.db.wish[self.charKey] = w end
+  key = key or self.charKey
+  local w = self.db.wish[key]
+  if not w then w = {}; self.db.wish[key] = w end
   return w
 end
+-- Personnage pour qui tu prépares (« Planifier comme ce personnage », page Personnages) : la liste de souhaits de la
+-- fenêtre (étoiles, clic droit) est la sienne ; false : toi
+function ns:PlanForKey()
+  local k = hub and hub.planFor
+  if k and k ~= self.charKey and self.db.chars and self.db.chars[k] then return k end
+  return nil
+end
+function ns:HubWishlist() return self:Wishlist(self:PlanForKey()) end
 -- Vider la liste : tout (après une question), ou seulement les objets qui ne t'améliorent plus
 function ns:CleanWishlist(all)
   local w = self:Wishlist()
@@ -655,12 +665,18 @@ function ns:CleanWishlist(all)
   ns.Notice(n > 0 and (n .. (n > 1 and " objets retirés : ils ne t'améliorent plus." or " objet retiré : il ne t'améliore plus.")) or "Tous les objets de ta liste t'améliorent encore.")
   self:RefreshHub()
 end
-function ns:ToggleWish(id)
+-- key : la liste d'un autre de tes personnages
+function ns:ToggleWish(id, key)
   if not id then return end
-  local w = self:Wishlist()
+  local w = self:Wishlist(key)
   w[id] = not w[id] or nil
   local name = itemName(id)
-  ns.Notice(name .. (w[id] and " ajouté à ta liste de souhaits." or " retiré de ta liste de souhaits."))
+  if key and key ~= self.charKey then
+    ns.Notice(string.format(w[id] and ns.FrEn("%s ajouté à la liste de souhaits de %s.", "%s added to %s's wishlist.")
+      or ns.FrEn("%s retiré de la liste de souhaits de %s.", "%s removed from %s's wishlist."), name, ns.ShortName(key)))
+  else
+    ns.Notice(name .. (w[id] and " ajouté à ta liste de souhaits." or " retiré de ta liste de souhaits."))
+  end
   self:RefreshHub()
 end
 
@@ -966,7 +982,7 @@ local function itemDetail(d)
     info.tags[#info.tags + 1] = { string.format("Rang JcJ %d requis", ns:PvPRankRequired(db)), { 1, 0.55, 0.2 } }
   end
   if db and not wear then info.tags[#info.tags + 1] = { "Pas pour toi", { 1, 0.4, 0.4 } } end
-  if id and ns:Wishlist()[id] then info.tags[#info.tags + 1] = { "Liste de souhaits", accent() } end
+  if id and ns:HubWishlist()[id] then info.tags[#info.tags + 1] = { "Liste de souhaits", accent() } end
 
   -- Pour ta spé
   if ns.isNum(pct) or ns.isNum(diff) then
@@ -1046,7 +1062,9 @@ local function itemDetail(d)
     if not any then info.lines[#info.lines + 1] = { "Tu portes", GREY .. "Rien à cet emplacement|r", block = true } end
   end
   if id then
-    info.primary = { ns:Wishlist()[id] and "Retirer de ma liste de souhaits" or "Ajouter à ma liste de souhaits", function() ns:ToggleWish(id) end }
+    local pk = ns:PlanForKey()
+    info.primary = { ns:HubWishlist()[id] and (pk and "Retirer de sa liste de souhaits" or "Retirer de ma liste de souhaits")
+      or (pk and "Ajouter à sa liste de souhaits" or "Ajouter à ma liste de souhaits"), function() ns:ToggleWish(id, pk) end }
   end
   if link then info.secondary = { "Lien dans le chat", function() linkInChat(link) end } end
   return info
@@ -1151,7 +1169,7 @@ local function rowOnClick(self, button)
   local d = self.data
   if not d or self.isHead then return end
   if button == "RightButton" and d.onRightClick then d.onRightClick() return end
-  if button == "RightButton" and d.id and not d.noWish then ns:ToggleWish(d.id) return end
+  if button == "RightButton" and d.id and not d.noWish then ns:ToggleWish(d.id, ns:PlanForKey()) return end
   -- Ctrl + clic : essayer l'objet sur ton personnage (cabine d'essayage du jeu), comme partout dans le jeu
   if IsControlKeyDown and IsControlKeyDown() and (d.id or d.link) then
     local _, _, link = itemName(d.id, d.link)
@@ -1419,7 +1437,7 @@ local function fillRow(r, d)
   else
     r.bar:Hide()
   end
-  if d.id and ns:Wishlist()[d.id] then r.star:SetVertexColor(rgb(accent())); r.star:Show() else r.star:Hide() end
+  if d.id and ns:HubWishlist()[d.id] then r.star:SetVertexColor(rgb(accent())); r.star:Show() else r.star:Hide() end
   paintRow(r)
   r:Show()
 end
