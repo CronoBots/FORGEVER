@@ -40,12 +40,20 @@ local function place(b)
   if b[3] > 0 and b[4] > 0 then return string.format("%s (%.1f, %.1f)", z, b[4], b[5]) end
   return z
 end
+-- Clic : un repère sur la bête et la carte ouverte sur sa zone
 local function goTo(b)
   if not (b[3] > 0 and b[4] > 0) then return nil end
   return function()
     local n = ns.PetNpcName(b[1], b[7])
-    if ns.GoTo(b[3], b[4], b[5], n) then ns.Notice(string.format(ns.FrEn("Repère placé : %s.", "Pin placed: %s."), n)) end
+    if ns.GoTo(b[3], b[4], b[5], n, true) then ns.Notice(string.format(ns.FrEn("Repère placé : %s.", "Pin placed: %s."), n)) end
   end
+end
+-- Recherche : une bête par son nom (français ou anglais) ou par sa zone
+local function beastHit(b, q)
+  if q == "" then return true end
+  if ns.Fold(ns.PetNpcName(b[1], b[7]) or ""):find(q, 1, true) or ns.Fold(b[7] or ""):find(q, 1, true) then return true end
+  local z = mapName(b[3]) or (b[6] > 0 and ns.ZoneName and ns.ZoneName(b[6])) or nil
+  return z ~= nil and ns.Fold(z):find(q, 1, true) ~= nil
 end
 
 -- Techniques par nom anglais, et leur nom dans le jeu (sort du premier rang)
@@ -91,11 +99,41 @@ local function rankText(a)
   return (best == #a.r and "|cff4dff66" or "|cffffd100") .. string.format(ns.FrEn("rang %d / %d", "rank %d / %d"), best, #a.r) .. "|r"
 end
 
+-- Tes familiers : l'actif et ceux de l'écurie (lue à ta dernière visite), avec leur niveau
+local function myPetRows(list, q)
+  local ok, pets = pcall(ns.PetStableList or function() return {} end)
+  if not ok or type(pets) ~= "table" or #pets == 0 then return end
+  local rows = {}
+  for _, p in ipairs(pets) do
+    local f = familyOf(p.family)
+    if q == "" or ns.Fold(p.name or ""):find(q, 1, true) or ns.Fold(word(p.family)):find(q, 1, true) then
+      rows[#rows + 1] = { key = "pm:" .. (p.name or "") .. ":" .. p.family, title = p.name, quality = p.out and 2 or 1,
+        icon = "Interface\\Icons\\" .. (f and f[2] or "Ability_Hunter_BeastTaming"),
+        sub = word(p.family) .. (p.level and (" · " .. string.format(ns.FrEn("niveau %d", "level %d"), p.level)) or ""),
+        right = p.out and ns.Tr("avec toi") or (p.active and ns.Tr("dans tes emplacements") or ns.Tr("à l'écurie")),
+        onClick = function() S.open = "f:" .. p.family; redraw() end }
+    end
+  end
+  if #rows == 0 then return end
+  list[#list + 1] = { header = "Tes familiers", count = #rows }
+  for _, r in ipairs(rows) do list[#list + 1] = r end
+  list[#list + 1] = { header = "Familles" }
+end
+
 local function familyRows(list, q, owned)
+  myPetRows(list, q)
   for _, f in ipairs(ns.PET_FAMILIES or {}) do
     local name = word(f[1])
-    if q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(f[1]):find(q, 1, true) then
-      local open = S.open == "f:" .. f[1]
+    local byName = q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(f[1]):find(q, 1, true)
+    -- Sinon, ses bêtes qui répondent à la recherche (nom ou zone) : la famille s'ouvre sur elles seules
+    local hits
+    if not byName then
+      hits = {}
+      for _, b in ipairs(f.t) do if beastHit(b, q) then hits[#hits + 1] = b end end
+      if #hits == 0 then hits = nil end
+    end
+    if byName or hits then
+      local open = S.open == "f:" .. f[1] or hits ~= nil
       local hp, ar, dm = f[7]:match("([^,]+),([^,]+),([^,]+)")
       local bits = { ns.Tr(ROLE[f[3]] or "Général"), ns.Tr("mange") .. " : " .. words(f[4]),
         string.format(ns.FrEn("vie ×%s · armure ×%s · dégâts ×%s", "health ×%s · armor ×%s · damage ×%s"), hp, ar, dm) }
@@ -107,7 +145,7 @@ local function familyRows(list, q, owned)
         right2 = #uniq > 0 and (ns.Tr("Seule à avoir") .. " " .. table.concat(uniq, ", ")) or nil,
         onClick = function() S.open = (not open) and ("f:" .. f[1]) or nil; redraw() end }
       if open then
-        for _, k in ipairs({ f[5], f[6] }) do
+        for _, k in ipairs(hits and {} or { f[5], f[6] }) do
           for key in k:gmatch("[^,]+") do
             local a = abilities()[key]
             if a then
@@ -118,7 +156,7 @@ local function familyRows(list, q, owned)
           end
         end
         local tames = {}
-        for _, b in ipairs(f.t) do tames[#tames + 1] = b end
+        for _, b in ipairs(hits or f.t) do tames[#tames + 1] = b end
         table.sort(tames, function(x, y) return (tonumber(x[2]:match("%d+")) or 0) < (tonumber(y[2]:match("%d+")) or 0) end)
         for _, b in ipairs(tames) do
           local go = goTo(b)
@@ -134,8 +172,14 @@ local function abilityRows(list, q, fam)
   for _, a in ipairs(ns.PET_ABILITIES or {}) do
     local name = abilityName(a)
     local fits = not fam or a[4] == "*" or ("," .. a[4] .. ","):find("," .. fam .. ",", 1, true)
-    if fits and (q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(a[1]):find(q, 1, true)) then
-      local open = S.open == "a:" .. a[1]
+    local byName = q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(a[1]):find(q, 1, true)
+    -- Sinon, les bêtes qui l'enseignent et répondent à la recherche (nom ou zone) : ouverte sur leurs rangs
+    local hit
+    if fits and not byName then
+      for _, r in ipairs(a.r) do for _, b in ipairs(r.f or {}) do if beastHit(b, q) then hit = true end end end
+    end
+    if fits and (byName or hit) then
+      local open = S.open == "a:" .. a[1] or hit
       local ignored = a[3] == "w" and ns.PetAlertIgnored and ns.PetAlertIgnored(a[1])
       list[#list + 1] = { key = "pa:" .. a[1], title = (open and "▾ " or "▸ ") .. name, icon = "Interface\\Icons\\" .. a[2], quality = 1,
         sub = txt(a[5]) .. " · " .. (a[4] == "*" and ns.Tr("toutes les familles") or words(a[4])),
@@ -150,17 +194,21 @@ local function abilityRows(list, q, fam)
             onClick = function() ns.SetPetAlertIgnored(a[1], not ignored); redraw() end }
         end
         for i, r in ipairs(a.r) do
-          local known = r[4] > 0 and ns.PetSpellKnown and ns.PetSpellKnown(r[4])
-          list[#list + 1] = { indent = 24, title = string.format(ns.FrEn("Rang %d", "Rank %d"), i), icon = "Interface\\Icons\\" .. a[2], quality = 1,
-            sub = txt(r[3]) .. " · " .. string.format(ns.FrEn("niveau %d · %d points d'apprentissage", "level %d · %d training points"), r[1], r[2]),
-            right = known and ("|cff4dff66" .. ns.Tr("connu") .. "|r") or ns.Tr("à apprendre"),
-            spellID = r[4] > 0 and r[4] or nil,
-            onRightClick = (a[3] == "w" and r[4] > 0) and function() ns.PetMarkSpell(r[4], not known); redraw() end or nil }
-          for _, b in ipairs(r.f or {}) do
-            local go = goTo(b)
-            list[#list + 1] = { indent = 48, title = ns.PetNpcName(b[1], b[7]), icon = "Interface\\Icons\\Ability_Hunter_BeastTaming", quality = 1,
-              sub = string.format(ns.FrEn("%s · niveau %s · %s", "%s · level %s · %s"), word(b[8] or ""), b[2], place(b)),
-              right = go and ns.Tr("Repère") or nil, onClick = go }
+          local beasts = {}
+          for _, b in ipairs(r.f or {}) do if not hit or beastHit(b, q) then beasts[#beasts + 1] = b end end
+          if not hit or #beasts > 0 then
+            local known = r[4] > 0 and ns.PetSpellKnown and ns.PetSpellKnown(r[4])
+            list[#list + 1] = { indent = 24, title = string.format(ns.FrEn("Rang %d", "Rank %d"), i), icon = "Interface\\Icons\\" .. a[2], quality = 1,
+              sub = txt(r[3]) .. " · " .. string.format(ns.FrEn("niveau %d · %d points d'apprentissage", "level %d · %d training points"), r[1], r[2]),
+              right = known and ("|cff4dff66" .. ns.Tr("connu") .. "|r") or ns.Tr("à apprendre"),
+              spellID = r[4] > 0 and r[4] or nil,
+              onRightClick = (a[3] == "w" and r[4] > 0) and function() ns.PetMarkSpell(r[4], not known); redraw() end or nil }
+            for _, b in ipairs(beasts) do
+              local go = goTo(b)
+              list[#list + 1] = { indent = 48, title = ns.PetNpcName(b[1], b[7]), icon = "Interface\\Icons\\Ability_Hunter_BeastTaming", quality = 1,
+                sub = string.format(ns.FrEn("%s · niveau %s · %s", "%s · level %s · %s"), word(b[8] or ""), b[2], place(b)),
+                right = go and ns.Tr("Repère") or nil, onClick = go }
+            end
           end
         end
       end
@@ -171,7 +219,7 @@ end
 local function rareRows(list, q, fam)
   for _, b in ipairs(ns.PET_RARES or {}) do
     local name = ns.PetNpcName(b[1], b[7])
-    if (not fam or b[8] == fam) and (q == "" or ns.Fold(name):find(q, 1, true)) then
+    if (not fam or b[8] == fam) and beastHit(b, q) then
       local f = familyOf(b[8])
       local go = goTo(b)
       list[#list + 1] = { title = name, icon = "Interface\\Icons\\" .. (f and f[2] or "Ability_Hunter_BeastTaming"), quality = 3,
@@ -200,7 +248,7 @@ PAGE_FUNCS.pets = function()
   clearToolbar()
   S.view = S.view or "fam"
   hub.pageTitle:SetText("Familiers")
-  hub.pageSub:SetText("Les familles, leurs techniques et où apprivoiser chaque bête. Clique sur une bête pour un repère ; clic droit sur un rang pour le marquer connu.")
+  hub.pageSub:SetText("Les familles, leurs techniques et où apprivoiser chaque bête (recherche par nom ou par zone). Clique sur une bête pour un repère sur la carte ; clic droit sur un rang pour le marquer connu.")
   ns._ToolChoice(1, "Afficher", VIEWS, S.view, function(v) S.view = v; S.open = nil; resetScroll(); redraw() end)
   if S.view == "abi" or S.view == "rare" then
     local fams = { { false, ns.FrEn("Toutes", "All") } }

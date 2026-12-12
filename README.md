@@ -36,7 +36,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Quêtes de classe** (Persos › Quêtes de classe) : sorts, montures et objets de classe étape par étape pour ta race, la
   prochaine quête et son donneur ; aussi les chaînes spéciales de Forever.
 - **Familiers** (Persos › Familiers) : familles, techniques et rangs connus, bêtes qui les enseignent, bêtes rares, maîtres
-  des familiers ; l'alerte des bêtes qui enseignent se règle technique par technique.
+  des familiers ; l'alerte des bêtes qui enseignent se règle technique par technique. Tes familiers et leur niveau (lus à
+  l'écurie), une bête cherchée par son nom ou sa zone, repère et carte d'un clic ; les rangs connus lus dans la fenêtre
+  Dressage des bêtes. Sur l'alerte : « Cibler » la bête (hors combat) et « Ignorer cette technique ».
 - **Partage de quêtes** : « Tout partager » (une quête par clic), « Partager au groupe » depuis la fiche d'un donjon, et les
   quêtes déjà faites dites aux équipiers qui ont l'addon.
 - **Planifier les talents** (Talents › Afficher › Planifier) : toutes les classes, deux plans chacune, clic pour un point,

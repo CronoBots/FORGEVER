@@ -48,19 +48,39 @@ for en, fr in pairs({ Bat = "Chauve-souris", Bear = "Ours", ["Bird of Prey"] = "
   FAMILY[ns.Fold(fr)], FAMILY[ns.Fold(en)] = en, en
 end
 local function family(name) return str(name) and FAMILY[ns.Fold(name)] or nil end
+-- Écurie ouverte : familles et familiers (nom, niveau, famille), l'actif d'abord. c.petStable = { { name, level, family, active } }
 local function stable()
-  local c, S, found = ns.ConfortChar(), C_StableInfo, {}
-  for _, f in ipairs({ S and S.GetActivePetList or false, S and S.GetStabledPetList or false }) do
+  local c, S, found, pets = ns.ConfortChar(), C_StableInfo, {}, {}
+  for i, f in ipairs({ S and S.GetActivePetList or false, S and S.GetStabledPetList or false }) do
     local ok, list = pcall(f or function() end)
     for _, p in pairs(ok and type(list) == "table" and list or {}) do
       local k = type(p) == "table" and family(p.familyName)
-      if k then found[k] = str(p.name) or p.familyName end
+      if k then
+        found[k] = str(p.name) or p.familyName
+        pets[#pets + 1] = { name = str(p.name) or p.familyName, level = num(p.level), family = k, active = i == 1 or nil }
+      end
     end
   end
-  if next(found) then c.petFamilies = found end -- (écurie illisible loin de son maître : la dernière lue reste)
+  -- (écurie illisible loin de son maître : la dernière lue reste)
+  if next(found) then c.petFamilies, c.petStable = found, pets end
 end
 local myFamilies
 function ns.PetFamiliesOwned() return myFamilies() end
+-- Tes familiers (page Familiers) : ceux de la dernière visite à l'écurie, le familier présent mis à jour (niveau)
+function ns.PetStableList()
+  local out, here = {}, nil
+  if UnitExists and UnitExists("pet") and UnitCreatureFamily then
+    local k = family(UnitCreatureFamily("pet"))
+    if k then here = { name = str((UnitName("pet"))) or UnitCreatureFamily("pet"), level = num(UnitLevel("pet")), family = k, active = true, out = true } end
+  end
+  if here then out[1] = here end
+  for _, p in ipairs(ns.ConfortChar().petStable or {}) do
+    if not (here and p.name == here.name and p.family == here.family) then
+      out[#out + 1] = { name = p.name, level = p.level, family = p.family, active = p.active }
+    end
+  end
+  return out
+end
 function myFamilies()
   local out = {}
   for k, n in pairs(ns.ConfortChar().petFamilies or {}) do out[k] = n end
@@ -108,11 +128,13 @@ function ns.PetAlertIgnored(key)
   if not db.petAlertIgnore then db.petAlertIgnore = { Cower = true } end
   return db.petAlertIgnore[key] and true or false
 end
+-- Coupée par toi (page Familiers, bouton de l'alerte) : jamais d'alerte, même avec « Tous les rangs qui te manquent »
 function ns.SetPetAlertIgnored(key, on)
   if not ns.db then return end
   ns.PetAlertIgnored(key)
-  ns.db.petAlertIgnore[key] = on and true or nil
+  ns.db.petAlertIgnore[key] = on and "toi" or nil
 end
+local function ignoredByYou(key) return ns.PetAlertIgnored(key) and ns.db.petAlertIgnore[key] == "toi" end
 -- Rang que le familier actif utilise déjà : il te l'apprendra tout seul
 local function petRank(name)
   local B = C_SpellBook
@@ -131,14 +153,19 @@ end
 ---------------------------------------------------------------------------
 local card, hideTurn = nil, 0
 local pausedUntil = 0
+local function cardButton(c, label, w)
+  local b = ns.TrFS(CreateFrame("Button", nil, c, "UIPanelButtonTemplate"))
+  b:SetSize(w, 20); b:SetText(label)
+  return b
+end
 local function newCard()
   local T = ns.Theme
   local c = CreateFrame("Button", "FORGEVERPetTeach", UIParent)
-  c:SetSize(330, 52); c:SetFrameStrata("MEDIUM"); c:SetClampedToScreen(true); c:SetMovable(true)
+  c:SetSize(330, 80); c:SetFrameStrata("MEDIUM"); c:SetClampedToScreen(true); c:SetMovable(true)
   local p = ns.db.petTeachPos
   if p then c:SetPoint(p.p, UIParent, p.rp, p.x, p.y) else c:SetPoint("TOP", UIParent, "TOP", 0, -110) end
   T.shadow(c); c.box = T.box(c, "BACKGROUND", 8)
-  c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(34, 34); c.icon:SetPoint("LEFT", 9, 0); c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(34, 34); c.icon:SetPoint("TOPLEFT", 9, -9); c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   local function fs(kind, size)
     local t = ns.TrFS(c:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
     T.font(t, kind, size); t:SetJustifyH("LEFT"); t:SetWordWrap(false); t:SetPoint("RIGHT", -10, 0)
@@ -146,6 +173,18 @@ local function newCard()
   end
   c.title = fs("bold", 13); c.title:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 10, -2)
   c.sub = fs("regular", 11); c.sub:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -4)
+  -- « Cibler » : le bouton sécurisé du jeu posé dessus au survol (hors combat), ton clic cible la bête, sans marque
+  c.target = cardButton(c, "Cibler", 80); c.target:SetPoint("BOTTOMLEFT", 52, 9)
+  c.target:SetScript("OnEnter", function(self) if c.who then ns.TargetOver(self, c.who, nil, true) end end)
+  c.target:SetScript("OnClick", function() if InCombatLockdown() then ns.Notice("En combat, le jeu ne permet pas de cibler d'un clic.") end end)
+  -- « Ignorer cette technique » : plus jamais d'alerte pour elle (à remettre sur la page Familiers)
+  c.ignore = cardButton(c, "Ignorer cette technique", 170); c.ignore:SetPoint("LEFT", c.target, "RIGHT", 6, 0)
+  c.ignore:SetScript("OnClick", function()
+    if not c.key then return end
+    ns.SetPetAlertIgnored(c.key, true)
+    ns.Notice(string.format(ns.FrEn("%s : plus d'alerte. Tu peux la remettre dans Persos › Familiers.", "%s: no more alerts. You can turn it back on in Characters › Pets."), c.spell or c.key))
+    c:Hide()
+  end)
   c:RegisterForClicks("LeftButtonUp", "RightButtonUp"); c:RegisterForDrag("LeftButton")
   c:SetScript("OnDragStart", c.StartMoving)
   c:SetScript("OnDragStop", function(self)
@@ -168,8 +207,10 @@ local function newCard()
   c:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return c
 end
-local function showCard(title, sub, icon)
+-- who : la bête à cibler ; key, spell : la technique (nom anglais, nom du jeu) pour « Ignorer »
+local function showCard(title, sub, icon, who, key, spell)
   card = card or newCard()
+  card.who, card.key, card.spell = who, key, spell
   local s, a = ns.Theme.skin(), ns.Theme.accent()
   card.box:SetColors(s.bg, a, 0.95); card.title:SetTextColor(a[1], a[2], a[3]); card.sub:SetTextColor(s.text[1], s.text[2], s.text[3])
   card.icon:SetTexture(icon); card.title:SetText(title); card.sub:SetText(sub)
@@ -177,7 +218,9 @@ local function showCard(title, sub, icon)
   if PlaySound and SOUNDKIT and SOUNDKIT.IG_QUEST_LOG_OPEN then pcall(PlaySound, SOUNDKIT.IG_QUEST_LOG_OPEN) end
   hideTurn = hideTurn + 1
   local mine = hideTurn
-  C_Timer.After(10, function() if mine == hideTurn then card:Hide() end end)
+  -- Partie après dix secondes, pas sous la souris (le temps de cliquer un bouton)
+  local function later() if mine == hideTurn then if card:IsMouseOver() == true then C_Timer.After(2, later) else card:Hide() end end end
+  C_Timer.After(10, later)
 end
 ns._PetTeachCard = function() return card end -- (tests)
 
@@ -208,7 +251,7 @@ local function look(unit)
       if a and (a.all or a.fams[k]) then who = who and who .. ", " .. pet or pet end
     end
     -- (techniques sans alerte, Dérobade au départ : seulement avec « Tous les rangs qui te manquent »)
-    if who and (all or not ns.PetAlertIgnored(a.key)) then
+    if who and not ignoredByYou(a.key) and (all or not ns.PetAlertIgnored(a.key)) then
       local mine = bestRank(a)
       if (rank > mine or (all and not knows(a, rank))) and (not best or rank > best.rank) then best = { a = a, rank = rank, mine = mine, who = who } end
     end
@@ -218,8 +261,9 @@ local function look(unit)
   local has = petRank(name)
   if has == best.rank or (best.rank > best.mine and has > best.rank) or rodInBags() then return end
   told[npc] = now()
-  showCard((str((UnitName(unit))) or "Cette bête") .. " enseigne " .. name .. " (rang " .. best.rank .. ")",
-    (best.mine > 0 and "Ton rang : " .. best.mine or "Technique inconnue pour toi") .. " · Pour : " .. best.who, best.a.icon)
+  local beast = str((UnitName(unit)))
+  showCard((beast or "Cette bête") .. " enseigne " .. name .. " (rang " .. best.rank .. ")",
+    (best.mine > 0 and "Ton rang : " .. best.mine or "Technique inconnue pour toi") .. " · Pour : " .. best.who, best.a.icon, beast, best.a.key, name)
 end
 ns._PetTeachLook = look -- (tests)
 
@@ -231,13 +275,75 @@ local function onLearned(msg)
     for _, s in ipairs(ability(n).spells) do if s == id then learned()[id] = true return end end
   end
 end
+
+---------------------------------------------------------------------------
+-- Fenêtre « Dressage des bêtes » (ouverte par le joueur) : chaque technique et chaque rang qu'elle liste est connu.
+-- Lecture seule ; les rangs s'ajoutent (un rang appris ne s'oublie pas). Noms du jeu rapprochés des sorts des rangs.
+---------------------------------------------------------------------------
+local BEAST_TRAINING = 5149 -- (sort « Dressage des bêtes » : son nom est celui de la fenêtre, dans la langue du jeu)
+local function spellName(id)
+  if not (id and id > 0 and C_Spell and C_Spell.GetSpellName) then return nil end
+  local ok, n = pcall(C_Spell.GetSpellName, id)
+  return ok and str(n) or nil
+end
+local rankIds -- [nom de la technique] = { sort du rang 1, du rang 2… } (noms du jeu et anglais)
+local function techniques()
+  if rankIds then return rankIds end
+  rankIds = {}
+  for _, a in ipairs(ns.PET_ABILITIES or {}) do
+    local ids = {}
+    for i, r in ipairs(a.r or {}) do ids[i] = r[4] end
+    rankIds[ns.Fold(a[1])] = ids
+    for _, id in ipairs(ids) do
+      local n = spellName(id)
+      if n then rankIds[ns.Fold(n)] = ids end
+    end
+  end
+  return rankIds
+end
+local function trainingOpen()
+  if not (GetCraftDisplaySkillLine and GetNumCrafts and GetCraftInfo) then return false end
+  local ok, line = pcall(GetCraftDisplaySkillLine)
+  line = ok and str(line) or nil
+  return line ~= nil and (line == spellName(BEAST_TRAINING) or line == "Beast Training" or line == "Dressage des bêtes")
+end
+local function scanTraining()
+  if not trainingOpen() then return 0 end
+  local ok, n = pcall(GetNumCrafts)
+  local db, found = learned(), 0
+  for i = 1, ok and num(n) or 0 do
+    local ok2, name, sub, kind = pcall(GetCraftInfo, i)
+    local ids = ok2 and str(name) and kind ~= "header" and techniques()[ns.Fold(name)]
+    if ids then
+      local id = ids[tonumber((str(sub) or ""):match("%d+")) or 1]
+      if id and id > 0 then db[id] = true; found = found + 1 end
+    end
+  end
+  ns.ConfortChar().petTrainingRead = found > 0 or nil
+  return found
+end
+ns._PetScanTraining = scanTraining -- (tests)
+
 -- Événements à part (pas ConfortEvent) : seul un chasseur les écoute
 local ON = { NAME_PLATE_UNIT_ADDED = look, CHAT_MSG_SYSTEM = onLearned, PLAYER_TARGET_CHANGED = function() look("target") end,
-  UPDATE_MOUSEOVER_UNIT = function() look("mouseover") end, PET_STABLE_SHOW = stable, PET_STABLE_UPDATE = stable, PET_STABLE_CLOSED = stable }
+  UPDATE_MOUSEOVER_UNIT = function() look("mouseover") end }
 local ev = CreateFrame("Frame")
 ev:SetScript("OnEvent", function(_, event, arg) ON[event](arg) end)
 ns.ConfortWhen("petTeach", function(on)
   on = on and ns:IsHunter()
   for e in pairs(ON) do if on then pcall(ev.RegisterEvent, ev, e) else ev:UnregisterEvent(e) end end
-  if on then C_Timer.After(5, stable) elseif card then card:Hide() end
+  if not on and card then card:Hide() end
+end)
+-- Écurie et dressage des bêtes ouverts par toi : lus pour la page Familiers et l'alerte (rien d'autre ne change)
+local READ = { PET_STABLE_SHOW = stable, PET_STABLE_UPDATE = stable, PET_STABLE_CLOSED = stable, CRAFT_SHOW = scanTraining, CRAFT_UPDATE = scanTraining }
+local reader = CreateFrame("Frame")
+reader:RegisterEvent("PLAYER_LOGIN")
+reader:SetScript("OnEvent", function(self, event)
+  if event == "PLAYER_LOGIN" then
+    if not ns:IsHunter() then self:UnregisterAllEvents() return end
+    for e in pairs(READ) do pcall(self.RegisterEvent, self, e) end
+    C_Timer.After(5, stable)
+    return
+  end
+  pcall(READ[event])
 end)
