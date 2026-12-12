@@ -680,6 +680,7 @@ function ns:EditGearSet(key)
 end
 -- Icônes proposées : celles des pièces de l'ensemble, puis des icônes du jeu pour chaque usage (résistances, pêche,
 -- JcJ, monture…)
+local ICON_DIR = "Interface\\Icons\\"
 local ICONS = { "INV_Chest_Plate06", "INV_Helmet_03", "INV_Sword_04", "INV_Axe_09", "INV_Mace_01", "INV_Staff_08",
   "INV_Weapon_Bow_07", "INV_Shield_06", "INV_Misc_Gear_01", "INV_Misc_Bag_08", "Ability_Warrior_DefensiveStance",
   "Ability_Warrior_BattleShout", "Ability_DualWield", "Ability_Rogue_Eviscerate", "Ability_Hunter_RunningShot",
@@ -701,10 +702,16 @@ function ns:PickGearSetIcon(key)
     tinsert(UISpecialFrames, "WFOSetIconPicker")
     ns._SetIconPicker = picker
   end
-  local list, seen = {}, {}
-  local function add(ic) if ic and not seen[ic] then seen[ic] = true; list[#list + 1] = ic end end
-  for _, slot in ipairs(SLOTS) do add(ns._GearItemIcon(set.s[slot])) end
-  for _, n in ipairs(ICONS) do add("Interface\\Icons\\" .. n) end
+  -- (pièces de l'ensemble d'abord, chaque icône une seule fois)
+  local list, have = {}, {}
+  for _, slot in ipairs(SLOTS) do
+    local ic = ns._GearItemIcon(set.s[slot])
+    if ic and not have[ic] then have[ic] = true; table.insert(list, ic) end
+  end
+  for i = 1, #ICONS do
+    local path = ICON_DIR .. ICONS[i]
+    if not have[path] then have[path] = true; table.insert(list, path) end
+  end
   local COLS, SIZE = 10, 34
   for i, ic in ipairs(list) do
     local b = picker.buttons[i]
