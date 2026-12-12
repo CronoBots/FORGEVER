@@ -75,6 +75,39 @@ function ns:SetCatalog(class, group, soon)
   return out
 end
 
+-- Paliers (comme les onglets d'une armurerie) : T0 et T0.5 des donjons, T1 à T3 des raids, armures JcJ par rang
+local TIERS = {
+  { "t0", "T0 · Donjon 1", "Ensemble de donjon 1" }, { "t05", "T0.5 · Donjon 2", "Ensemble de donjon 2" },
+  { "t1f", "T1 de Forever", "Palier 1 de Forever" }, { "t1", "T1 · Cœur du Magma", "Palier 1 · Cœur du Magma" },
+  { "t2", "T2 · Repaire de l'Aile noire", "Palier 2 · Repaire de l'Aile noire" }, { "t3", "T3 · Naxxramas", "Palier 3 · Naxxramas" },
+  { "pvpr", "JcJ rare (rangs 7 à 10)", "Rangs 7 à 10 (rare)" }, { "pvpe", "JcJ épique (rangs 12 et 13)", "Rangs 12 et 13 (épique)" },
+  { "pvp14", "Armes du rang 14", "Armes du rang 14" },
+}
+local TIER_SUB = {}
+for _, t in ipairs(TIERS) do TIER_SUB[t[1]] = t[3] end
+
+-- Où aller chercher une pièce : la page du donjon ou du raid, sur le boss qui la donne (pièce de palier : le boss qui donne
+-- son jeton), ou sur sa quête ; artisanat : la page des métiers. nil : rien à montrer (marchand, JcJ, monde)
+function ns.SetPieceAction(id)
+  local d = ns.DBItem and ns.DBItem(id)
+  local src = d and d.src
+  local token = ns.TOKEN_ITEMS and ns.TOKEN_ITEMS[id]
+  local td = token and ns.DBItem and ns.DBItem(token)
+  if td and type(td.src) == "string" and td.src:sub(1, 2) == "d:" then src = td.src end
+  local t, a, b = ns.ParseSource(src)
+  local zid = tonumber(a)
+  local known = zid and ns.INSTANCES and (ns.INSTANCES[zid] or (ns.INSTANCE_INFO and ns.INSTANCE_INFO[zid]))
+  if (t == "d" or t == "q") and known and ns._OpenInstance then
+    local wz = ns.WingOf and ns.WingOf(zid, t, b) or zid
+    local what = tonumber(b)
+    if what == 0 then what = nil end -- (monstres du donjon, pas un boss : la page du donjon seulement)
+    return function() ns._OpenInstance(wz, t == "d" and "boss" or "quests", what) end, t == "d" and "boss" or "quest"
+  end
+  if t == "c" then return function() resetScroll(); ns:ShowHub("profs") end, "craft" end
+  return nil
+end
+local GO_TIP = { boss = "Clic : la page du donjon, sur le boss qui la donne", quest = "Clic : la page du donjon, sur sa quête", craft = "Clic : la page des métiers" }
+
 local STATE = { worn = { "portée", "4dff66" }, bags = { "dans tes sacs", "ffd100" }, alt = { "sur un autre perso", "66b3ff" } }
 local function stateText(st) local x = STATE[st]; return x and ("|cff" .. x[2] .. ns.Tr(x[1]) .. "|r") or "|cff9a9a9a" .. ns.Tr("à obtenir") .. "|r" end
 
@@ -97,12 +130,17 @@ PAGE_FUNCS.sets = function()
     .tip = "Ensembles qui ne sont pas encore dans Forever"
   ns._ToolCheck(4, "Commencés", S.started, function() S.started = not S.started; resetScroll(); ns:ShowHub("sets") end)
     .tip = "Seulement les ensembles dont tu as au moins une pièce"
+  local tiers = { { false, ns.FrEn("Tous", "All") } }
+  for _, t in ipairs(TIERS) do tiers[#tiers + 1] = { t[1], t[2] } end
+  ns._ToolChoice(5, "Palier", tiers, S.tier or false, function(v) S.tier = v; resetScroll(); ns:ShowHub("sets") end)
+    .tip = "Les ensembles d'un palier : donjons (T0, T0.5), raids (T1 à T3), JcJ"
+  local tierSub = S.tier and TIER_SUB[S.tier]
   local q = hub.query and ns.Fold(hub.query) or ""
   local list = {}
   for _, g in ipairs(GROUPS) do
     local rows, nsets = {}, 0
     for _, s in ipairs(ns:SetCatalog(S.class or nil, g[1], S.soon)) do
-      if not S.group or S.group == g[1] then
+      if (not S.group or S.group == g[1]) and (not tierSub or s.sub == tierSub) then
         local name = ns.SetCatalogName(s)
         local pieces, have, on, lit = ns:SetPieces(s)
         if (not S.started or have > 0) and (q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(ns.Tr(s.sub or "")):find(q, 1, true)) then
@@ -128,7 +166,10 @@ PAGE_FUNCS.sets = function()
           if open then
             for _, p in ipairs(pieces) do
               local pd = ns.DBItem and ns.DBItem(p.id)
-              rows[#rows + 1] = { id = p.id, indent = 24, sub = (pd and ns.SourceText and ns:SourceText(pd) or ""), right = stateText(p.st) }
+              -- « Afficher » : un clic mène à la source de la pièce (boss, quête, métiers)
+              local go, kind = ns.SetPieceAction(p.id)
+              rows[#rows + 1] = { id = p.id, indent = 24, sub = (pd and ns.SourceText and ns:SourceText(pd) or ""), right = stateText(p.st),
+                right2 = go and ns.Tr("Afficher ›") or nil, onClick = go, extraTip = go and GO_TIP[kind] or nil }
             end
           end
         end

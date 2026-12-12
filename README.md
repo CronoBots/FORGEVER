@@ -25,6 +25,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Réglages à partager** : un texte à copier (Réglages › Partager tes réglages), qu'un ami colle chez lui.
 - **Pendant la montée de niveau** : avant le niveau 60, les scores suivent ton niveau (plus d'Endurance et d'Esprit au début), d'après la forme des poids de Geared Forever reprise par OneForAll (voir NOTICE.md).
 - **Ensembles** (Équipement › Ensembles) : tous les ensembles du jeu, les pièces que tu as déjà (portées, en sac, sur tes autres personnages) et les bonus que tu portes.
+  Choix du palier (T0, T0.5, T1 de Forever, T1 à T3, JcJ) ; un clic sur une pièce ouvre le donjon sur le boss qui la donne, sa quête ou les métiers.
 - **Autres classes** : BiS d'une autre classe (page Améliorations) et sorts de son maître (page Sorts à apprendre), pour préparer un autre personnage :
   aussi ses techniques de familier, ses sorts de quête de classe, ses maîtrises d'armes et ses grimoires.
 - **Vendeurs de grimoires** (démoniste, page Sorts à apprendre) : ceux de ton camp, ce que chacun vend, un repère d'un clic ;
