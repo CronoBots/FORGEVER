@@ -55,20 +55,25 @@ function ns:ScanMerchant()
   local db = self.db or WFO_DB
   if not (db and GetMerchantNumItems) then return end
   db.syncVendor = db.syncVendor or {}
+  -- Stock des marchands : true = en quantité limitée chez celui-ci ; "u" = un marchand en a sans limite (il l'emporte)
+  db.vendorLimited = type(db.vendorLimited) == "table" and db.vendorLimited or {}
   local n = 0
   for i = 1, GetMerchantNumItems() or 0 do
     local link = GetMerchantItemLink and GetMerchantItemLink(i)
     local id = ns.isStr(link) and tonumber(link:match("item:(%d+)"))
     if id then
       -- Forever : C_MerchantFrame.GetItemInfo (documentée, table) ; l'ancienne fonction globale en secours
-      local price, lot
+      local price, lot, avail
       if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
         local okI, info = pcall(C_MerchantFrame.GetItemInfo, i)
-        if okI and type(info) == "table" then price, lot = info.price, info.stackCount end
+        if okI and type(info) == "table" then price, lot, avail = info.price, info.stackCount, info.numAvailable end
       elseif GetMerchantItemInfo then
-        local okI, _, _, p, q = pcall(GetMerchantItemInfo, i)
-        if okI then price, lot = p, q end
+        local okI, _, _, p, q, a = pcall(GetMerchantItemInfo, i)
+        if okI then price, lot, avail = p, q, a end
       end
+      avail = tonumber(avail)
+      if avail and avail < 0 then db.vendorLimited[id] = "u"
+      elseif avail and db.vendorLimited[id] ~= "u" then db.vendorLimited[id] = true end
       -- Le prix affiché est celui du lot (5 fioles, 200 flèches…). Objet payé aussi en monnaies (honneur, marques…) :
       -- pas noté, et un prix en or déjà connu ailleurs reste
       price, lot = tonumber(price) or 0, math.max(1, tonumber(lot) or 1)

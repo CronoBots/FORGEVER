@@ -75,6 +75,10 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Coûts et bénéfices** : filtre de compétence, recettes pas encore apprises, sélection au clic droit avec ce qu'elle
   coûte et rapporte. À l'hôtel des ventes, les améliorations pour tes autres personnages. Le plan pour monter un métier
   dit ta chance à chaque étape ; recettes de l'HV ou des marchands et ce que tu as déjà, au choix.
+- **Monter son métier, plus précis** : assez de composants 9 fois sur 10, ceux de tes autres personnages comptés (au
+  choix), fabriquer ou acheter tout fait chaque composant intermédiaire, patron déjà à toi gratuit, prix du maître et stock
+  des marchands appris en passant, objectif libre gardé, étape marquée faite d'un clic droit, « Fabriquer » qui s'arrête
+  à la fin de l'étape.
 - **Calculateur de faveurs** (Caisses et commissions) : les caisses à acheter et à remplir pour un objectif de faveurs,
   au moins cher, ce que tu as déjà d'abord, bonus d'héritage +15 % et étiquette +50 compris.
 - **Préparer la suite** : Tous les objets par emplacement, jusqu'au niveau choisi, par source ; tous les enchantements d'un emplacement (clic droit sur sa case) ; ensembles à ton nom ; poids gardés sous un nom.

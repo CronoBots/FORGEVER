@@ -427,6 +427,7 @@ function ns:ReadProfessionTrainer()
   self.db.recipeSpecReq = self.db.recipeSpecReq or {}
   local blockedList = self:TrainerBlocked()
   self.db.trainerOffers = self.db.trainerOffers or {}
+  self.db.trainerCost = type(self.db.trainerCost) == "table" and self.db.trainerCost or {}
   -- Quel maître ? identifiant du PNJ, sinon son nom (les deux viennent de la base des maîtres de métier)
   local npc, tname
   do
@@ -469,6 +470,9 @@ function ns:ReadProfessionTrainer()
     if hasTip then okT, tip = pcall(C_TooltipInfo.GetTrainerService, i) end
     local id = okT and type(tip) == "table" and tonumber(tip.id)
     if id then
+      -- Prix demandé par ce maître (remise de réputation comprise) : le plan pour monter un métier le reprend
+      local okP, cost = pcall(GetTrainerServiceCost or function() end, i)
+      if okP and ns.isNum(cost) and cost >= 0 then self.db.trainerCost[id] = cost end
       local reason
       for _, l in ipairs(type(tip.lines) == "table" and tip.lines or {}) do
         local t = ns.isStr(l.leftText) and l.leftText or ""
