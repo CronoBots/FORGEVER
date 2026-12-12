@@ -60,7 +60,7 @@ check("la roue des réglages à droite, sans nom", hub.navButtons.settings.pinne
 -- 2) Chaque entrée : un clic ouvre sa page, elle seule s'allume, et le titre dit la même chose
 local TITLES = { home = "Tableau de bord", gear = "Équipement", transmog = "Transmogrification", talents = "Talents", trainer = "Sorts à apprendre",
   upgrades = "Améliorations", wish = "Liste de souhaits", upcoming = "Objets à venir", lookup = "Tous les objets", bags = "Sacs et banque",
-  ah = "Hôtel des ventes", instances = "Donjons et raids", saves = "Raids de la semaine", reals = "Réaux de Terremine", attune = "Harmonisations", pvp = "JcJ", learn = "Recettes à apprendre", plan = "Monter son métier",
+  ah = "Hôtel des ventes", instances = "Donjons et raids", saves = "Raids de la semaine", reals = "Réaux de Terremine", attune = "Harmonisations", books = "Livres de bibliothèque", pvp = "JcJ", learn = "Recettes à apprendre", plan = "Monter son métier",
   cost = "Coûts et bénéfices", shop = "Liste de courses", chars = "Mes personnages", settings = "Réglages" }
 local function good(k, entry)
   local title = clean(hub.pageTitle._text)
@@ -80,7 +80,7 @@ end
 local VIEWS = {
   talents = { "talents", "trainer", list = "Talents | Sorts à apprendre" },
   upgrades = { "upgrades", "wish", "upcoming", "lookup", list = "Améliorations | Liste de souhaits | Objets à venir | Tous les objets" },
-  instances = { "instances", "saves", "reals", "attune", list = "Donjons et raids | Raids de la semaine | Réaux de Terremine | Harmonisations" },
+  instances = { "instances", "saves", "reals", "attune", "books", list = "Donjons et raids | Raids de la semaine | Réaux de Terremine | Harmonisations | Livres de bibliothèque" },
   profs = { "recipes", "learn", "plan", "cost", "shop", list = "Recettes | Recettes à apprendre | Monter son métier | Coûts et bénéfices | Liste de courses | Caisses et commissions" } }
 for entry, v in pairs(VIEWS) do
   hub.navButtons[entry]._scripts.OnClick(hub.navButtons[entry], "LeftButton"); RunTimers()

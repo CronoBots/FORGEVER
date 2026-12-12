@@ -111,8 +111,11 @@ local function ofaLoaded()
 end
 local function ofaValue(r)
   if not (r and r.ofa) then return nil end
-  local q = type(OneForAllDB) == "table" and OneForAllDB.qol
-  local v = type(q) == "table" and q[r.ofa]
+  -- « runTracker.rollsNoGreen » : réglage rangé ailleurs que dans ses options (ici, la fenêtre de ses donjons)
+  local q = type(OneForAllDB) == "table" and OneForAllDB or nil
+  local path = r.ofa:find(".", 1, true) and r.ofa or "qol." .. r.ofa
+  for part in path:gmatch("[^.]+") do if type(q) == "table" then q = q[part] else q = nil end end -- (false gardé)
+  local v = q
   if v == nil then v = r.ofaDef end
   return v
 end

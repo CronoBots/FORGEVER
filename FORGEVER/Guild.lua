@@ -160,6 +160,13 @@ ns.ATTUNEMENTS = {
         { q = { 79976 }, en = "This Must Be the Place", z = "Contreforts de Hautebrande, en haut du mur de Thoradin" },
       },
     } },
+  -- Sceptre de Celebras (12/12/2026) : ouvre le raccourci vers la princesse Theradras à Maraudon. Quêtes 7044 et 7046,
+  -- les deux camps (QuestieDB, données Forever) ; Cavindra devant l'entrée orange, en Désolace (32,1 ; 64,0)
+  { key = "celebras", kind = "key", name = "Sceptre de Celebras (Maraudon)", items = { 17191 },
+    steps = {
+      { q = { 7044 }, t = "Légendes de Maraudon", z = "Désolace, devant Maraudon (Cavindra)", go = { 1443, 32.1, 64.0 } },
+      { q = { 7046 }, t = "Le sceptre de Celebras", z = "Maraudon (Celebras le Racheté)" },
+    } },
 }
 for i, a in ipairs(ns.ATTUNEMENTS) do a.bit = i end
 
@@ -537,7 +544,7 @@ end
 -- Accès faisable maintenant ? « open » (instance ouverte), « soon » (ouvre dans les 14 jours, avec la date)
 -- ou « closed » (pas encore ouverte sur Forever)
 local ATT_ZONE = { brd = 1584, dm = 2557, strat = 2017, scholo = 2057, ubrs = 1583, mc = 2717, ony = 2159, bwl = 2677, naxx = 3456,
-  aqual = 2717, dalkey = 16544, sceptre = 3428 }
+  aqual = 2717, dalkey = 16544, sceptre = 3428, celebras = 2100 }
 local ATT_BY_KEY
 -- Accès d'une seule faction (clé des égouts de Dalaran : Horde) : jamais montré à l'autre (une guilde n'a qu'une faction)
 function ns.AttuneForMe(a)

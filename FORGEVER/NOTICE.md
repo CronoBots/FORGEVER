@@ -14,6 +14,11 @@ Copyright (c) 2026 Vincent (CronoBots).
   dans les guides « … Quests » de [Warcraft Tavern](https://www.warcrafttavern.com/forever/guides/) ; niveau, camp, donneur
   et textes anglais tirés de [forever.warcraftdb.com](https://forever.warcraftdb.com/) ; noms et objectifs français tirés
   des infobulles de [Wowhead Forever](https://www.wowhead.com/forever/fr/). Générés par tools/gen_forever_dungeon_quests.py.
+- **Récompenses du bibliothécaire (HubLivres.lua)** : quêtes « Ami de la bibliothèque » et « Mécène de la bibliothèque »,
+  objets au choix et niveau requis tirés de [forever.warcraftdb.com](https://forever.warcraftdb.com/) et des infobulles de
+  [Wowhead Forever](https://www.wowhead.com/forever/fr/) ; nombre de livres de chaque palier d'après l'addon
+  [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later. Sceptre de
+  Celebras (Guild.lua) : quêtes tirées de [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever).
 - **Maîtres de métier (TrainersData.lua)** : noms, titres, positions et zones tirés de
   [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever), par l'équipe Questie et ses contributeurs.
   Utilisés selon les conditions GPL-3 indiquées par l'équipe Questie (voir le LICENSE.md de QuestieDB).

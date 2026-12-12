@@ -52,6 +52,18 @@ w.close:GetScript("OnClick")(w.close); FireEvent("LOOT_HISTORY_UPDATE_DROP", 8, 
 check("fermée : elle ne revient pas pour cet objet", not w:IsShown())
 D["8:2"] = { lootListKey = 2, itemHyperlink = link(272406), startTime = T, duration = 60, rollInfos = { P("Libre", "MAGE", 4) } }
 FireEvent("LOOT_HISTORY_UPDATE_DROP", 8, 2); check("mais pour le suivant, oui", w:IsShown() and not w.rows[2]:IsShown())
+-- « Sans les objets verts » : un objet vert ne fait pas venir la fenêtre, un bleu oui
+w.close:GetScript("OnClick")(w.close)
+ns:SetConfort("rollNoGreen", true); T = T + 1
+local function green(id) return "|cff1eff00|Hitem:" .. id .. "::::::::60:::::|h[Vert " .. id .. "]|h|r" end
+D["10:1"] = { lootListKey = 1, itemHyperlink = green(999001), startTime = T, duration = 60, rollInfos = { P("Libre", "MAGE", 4) } }
+FireEvent("LOOT_HISTORY_UPDATE_DROP", 10, 1)
+check("sans les objets verts : un vert ne l'ouvre pas", not w:IsShown())
+D["10:2"] = { lootListKey = 2, itemHyperlink = link(272407), startTime = T, duration = 60, rollInfos = { P("Libre", "MAGE", 4) } }
+FireEvent("LOOT_HISTORY_UPDATE_DROP", 10, 2)
+check("sans les objets verts : un bleu l'ouvre, seul", w:IsShown() and w.rows[1].d and w.rows[1].d.id == "10:2" and not w.rows[2]:IsShown())
+ns:SetConfort("rollNoGreen", false); ns._Rolls.draw()
+check("option coupée : le vert revient", w.rows[2]:IsShown())
 -- Réglage coupé
 ns:SetConfort("rollWindow", false); T = T + 1
 D["9:1"] = { lootListKey = 1, itemHyperlink = link(272411), startTime = T, duration = 60, rollInfos = { P("Libre", "MAGE", 4) } }

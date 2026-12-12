@@ -21,7 +21,11 @@ local function att(key) for _, a in ipairs(ns.ATTUNEMENTS) do if a.key == key th
 local order = {}
 for _, a in ipairs(ns.ATTUNEMENTS) do order[#order + 1] = a.key end
 check("ordre des accès inchangé, nouveaux à la suite (" .. table.concat(order, ",") .. ")",
-  table.concat(order, ",") == "brd,dm,strat,scholo,ubrs,mc,ony,bwl,naxx,aqual,dalkey,sceptre,sac")
+  table.concat(order, ",") == "brd,dm,strat,scholo,ubrs,mc,ony,bwl,naxx,aqual,dalkey,sceptre,sac,celebras")
+-- Sceptre de Celebras (12/12/2026) : 2 étapes, les deux camps, Maraudon toujours ouvert
+local cel = att("celebras")
+check("sceptre de Celebras : 2 étapes, 7044 puis 7046", #ns:AttuneSteps(cel) == 2 and ns:AttuneSteps(cel)[1].q[1] == 7044 and ns:AttuneSteps(cel)[2].q[1] == 7046)
+check("sceptre de Celebras : montré", ns.AttuneForMe(cel) and ns:AttuneState("celebras") == "open")
 
 local p = ns:AttuneProgress(att("ony"))
 check("Onyxia : chaîne Horde de 14 étapes", p.total == 14 and p.steps[1].step.q[1] == 4903)
@@ -77,7 +81,7 @@ GetItemCount, C_Item.GetItemCount = OLDGIC, OLDCGIC
 -- Fiche : étapes dans le 16e champ, relues par un autre membre
 local rec = ns:UpdateMyRecord()
 check("fiche : Onyxia = 9 étapes faites (8 + Axtroz), clé ombreforge = 1", rec.attStep.ony == 9 and rec.attStep.brd == 1)
-check("fiche : chaîne des étapes", ns.AttStepString(rec) == "1,0,0,0,0,1,9,0,0,0,0,0,0", ns.AttStepString(rec))
+check("fiche : chaîne des étapes", ns.AttStepString(rec) == "1,0,0,0,0,1,9,0,0,0,0,0,0,0", ns.AttStepString(rec))
 SENT = {}
 ns:GuildBroadcastMe(0); RunTimers()
 local out = {}
@@ -153,7 +157,7 @@ ns:ShowHub("attune")
 local S = ns.DungeonSet()
 check("set de donjon : 29 étapes, celles du guerrier de la Horde", #S.steps == 29 and S.steps[1].q[1] == 8920 and #S.steps[1].q == 1 and S.steps[8].q[1] == 8944 and S.steps[17].q[1] == 9022 and S.steps[29].q[1] == 9013)
 check("amulette : Grisesabots à gauche, Isalien à droite pour un guerrier", S.steps[21].q[1] == 8966 and S.steps[24].q[1] == 8990 and S.steps[23].q[1] == 8985)
-check("toujours à part des accès de la guilde", #ns.ATTUNEMENTS == 13)
+check("toujours à part des accès de la guilde", #ns.ATTUNEMENTS == 14)
 local function setRows() local t = {}; for _, r in ipairs(WFOHubFrame.rows) do if r._shown and r.data and r.data.key and r.data.key:find("^att:set05") then t[r.data.key] = r end end return t end
 check("page : une ligne de plus, repliée tant que rien n'est commencé", setRows()["att:set05"] ~= nil)
 local BAG = { [22381] = 7, [16203] = 4 }

@@ -139,6 +139,7 @@ HubPerso.lua
 HubPvp.lua
 HubSaves.lua
 HubReals.lua
+HubLivres.lua
 HubPlanMetier.lua
 HubCaisses.lua
 HubPreparation.lua

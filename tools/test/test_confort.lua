@@ -32,6 +32,7 @@ local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. l
 OneForAllDB = { qol = { autoAccept = true, cameraZoom = false, durabilityPct = 40, thanksBuff = true } }
 -- Données du personnage chez OneForAll : liste de réapprovisionnement, liste de souhaits (rangée sous son GUID)
 OneForAllCharDB = { restock = { [11285] = 2428 } }
+OneForAllDB.runTracker = { rollsNoGreen = true } -- réglage de la fenêtre de ses donjons, pas dans ses options
 OneForAllDB.chars = { ["Player-1-TEST"] = { wish = { [252605] = true } }, ["Player-1-AUTRE"] = { wish = { [19019] = true } } }
 local oldGUID = UnitGUID
 UnitGUID = function(u) if u == "player" then return "Player-1-TEST" end return oldGUID(u) end
@@ -46,6 +47,7 @@ check("OneForAll : liste de réapprovisionnement du personnage reprise", (ns.Con
 check("OneForAll : liste de souhaits du personnage reprise", ns:Wishlist()[252605] == true)
 check("OneForAll : pas celle d'un autre personnage", not ns:Wishlist()[19019])
 check("OneForAll : reprise faite une seule fois", ns.ConfortChar().ofaCharSeen == true)
+check("OneForAll : « masquer les objets verts » des jets repris", ns:Confort("rollNoGreen") == true)
 check("option changée chez lui ensuite : sans effet ici", (function() OneForAllDB.qol.autoAccept = false; ns:ConfortRefresh(); return ns:ConfortOn("autoAccept") end)())
 OFA = false; ns:ConfortRefresh()
 check("sans OneForAll : les options reprises marchent ici", ns:ConfortOn("autoAccept") and ns:ConfortOn("thanksBuff"))

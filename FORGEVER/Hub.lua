@@ -44,7 +44,8 @@ local NAV = {
     { "instances", "Donjons et raids", "Interface\\Icons\\INV_Misc_Key_10" },
     { "saves", "Raids de la semaine", "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
     { "reals", "Réaux de Terremine", "Interface\\Icons\\INV_Misc_Coin_04" },
-    { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" } } },
+    { "attune", "Harmonisations", "Interface\\Icons\\INV_Misc_Key_03" },
+    { "books", "Livres de bibliothèque", "Interface\\Icons\\INV_Misc_Book_09" } } },
   { "pvp", "JcJ", "Interface\\Icons\\INV_BannerPVP_02" },
   { "profs", "Métiers", "Interface\\Icons\\Trade_BlackSmithing", "recipes", badge = "shop", views = {
     { "recipes", "Recettes", "Interface\\Icons\\Trade_BlackSmithing" },
@@ -64,7 +65,7 @@ local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton pers
   upgrades = "Les meilleurs objets de chaque emplacement", upcoming = "Ce qui arrive bientôt",
   talents = "Tes arbres et les builds conseillés", trainer = "Sorts que tu peux apprendre",
   lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
-  ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", saves = "Ceux déjà faits, et la remise à zéro", reals = "Boss qui en donnent encore, et quoi acheter", attune = "Clés et quêtes d'accès",
+  ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", saves = "Ceux déjà faits, et la remise à zéro", reals = "Boss qui en donnent encore, et quoi acheter", attune = "Clés et quêtes d'accès", books = "Les livres à trouver, et les récompenses",
   profs = "Toutes les recettes, et les tiennes", recipes = "Toutes les recettes, et les tiennes", learn = "Recettes à apprendre, et où", plan = "Quoi fabriquer pour dépenser le moins", cost = "Ce que te coûte chaque recette",
   shop = "Composants à réunir", crates = "Laquelle te coûte le moins", pvp = "Rang et récompenses", chars = "Tous tes personnages et leurs recharges",
   settings = "Apparence, aides de jeu, alertes" }

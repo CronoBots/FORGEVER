@@ -17,6 +17,23 @@ local function color(class) local c = class and RAID_CLASS_COLORS and RAID_CLASS
 local function who(r) return "|cff" .. color(r.class) .. r.name .. "|r" end
 local function art(state, size) return ART[state] and string.format("|A:%s:%d:%d|a", ART[state], size, size) or "" end
 local function past() local c = ns.ConfortChar(); c.rolls = c.rolls or {}; return c.rolls end
+-- Qualité d'un objet joué : celle du jeu, sinon la couleur de son lien (|cnIQ2: ou |cff1eff00 : vert)
+local QCOL = { ["9d9d9d"] = 0, ffffff = 1, ["1eff00"] = 2, ["0070dd"] = 3, a335ee = 4, ff8000 = 5 }
+local function quality(link)
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local ok, _, _, q = pcall(GetInfo, link)
+  if ok and num(q) then return q end
+  local iq = tostring(link):match("|cnIQ(%d)")
+  if iq then return tonumber(iq) end
+  local c = tostring(link):match("|c%x%x(%x%x%x%x%x%x)")
+  return c and QCOL[c:lower()]
+end
+-- « Sans les objets verts » : seulement les objets bleus et mieux (verts, blancs et gris laissés de côté)
+local function wanted(link)
+  if not ns:ConfortOn("rollNoGreen") then return true end
+  local q = quality(link)
+  return not (q and q <= 2)
+end
 
 -- Ce que l'objet vaut pour toi : gain de ta spé, sinon ce qu'il se vend
 local function worth(d)
@@ -122,14 +139,14 @@ end
 local function items()
   local out, t = {}, now()
   for _, d in pairs(drops) do
-    if manual or (not d.hide and (hover or not d.done or t - d.done < AFTER) and t - d.at < 600) then out[#out + 1] = d end
+    if (manual or (not d.hide and (hover or not d.done or t - d.done < AFTER) and t - d.at < 600)) and wanted(d.link) then out[#out + 1] = d end
   end
   table.sort(out, function(a, b) if a.at ~= b.at then return a.at > b.at end return a.id < b.id end)
   if manual then
     local live = {}
     for _, d in ipairs(out) do if d.winner then live[d.link .. d.winner.name] = true end end
     for _, p in ipairs(past()) do
-      if str(p.l) and not live[p.l .. tostring(p.w)] then
+      if str(p.l) and not live[p.l .. tostring(p.w)] and wanted(p.l) then
         out[#out + 1] = { link = p.l, winner = { name = p.w, class = p.c, state = p.s, roll = p.r, me = p.me }, done = 0, n = {}, rolls = {}, when = (p.z and p.z .. " · " or "") .. date("%d/%m %H:%M", p.t) }
       end
     end
@@ -216,6 +233,8 @@ ns.ConfortDefine("donjons", "Butin du groupe", {
   { key = KEY, label = "Jets de butin du groupe", def = true,
     desc = "Qui a pris besoin ou cupidité, les dés, le gagnant, et ce que l'objet t'apporte. La fenêtre se range toute seule.",
     more = { { key = "rollShow", kind = "action", button = "Derniers résultats…", run = function() ns:ShowRolls() end } } },
+  { key = "rollNoGreen", parent = KEY, label = "Sans les objets verts", desc = "Seulement les objets bleus et mieux.", def = false,
+    ofa = "runTracker.rollsNoGreen" },
   { key = "raidReserve", label = "Réservations de butin en raid", def = true,
     desc = "Qui a réservé l'objet, dans son infobulle et quand il tombe. Réserver : Guilde › Prochains raids." },
 })

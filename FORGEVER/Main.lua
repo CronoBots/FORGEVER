@@ -431,6 +431,7 @@ local HELP = {
   "|cffffd100/wfo caisses|r, |cffffd100/wfo commissions|r : celles qui te coûtent le moins",
   "|cffffd100/wfo jets|r : les derniers jets de butin de ton groupe, et qui a gagné",
   "|cffffd100/wfo réaux|r : boss qui donnent encore un Réal de Terremine aujourd'hui",
+  "|cffffd100/wfo livres|r : les livres de bibliothèque à trouver, et les récompenses",
   "|cffffd100/wfo jeux|r : jouer avec un membre de la guilde (à activer dans Réglages)",
   "|cffffd100/wfo analyse|r : lister les améliorations dans tes sacs",
   "|cffffd100/wfo equiper|r : équiper le meilleur set (hors combat)",
@@ -476,6 +477,7 @@ local HELP_EN = {
   "|cffffd100/wfo crates|r, |cffffd100/wfo writs|r: the cheapest waylaid crates and craftsman's writs",
   "|cffffd100/wfo rolls|r: your group's latest loot rolls, and who won",
   "|cffffd100/wfo reals|r: bosses that can still give you an Undermine Real today",
+  "|cffffd100/wfo books|r: library books still to find, and the rewards",
   "|cffffd100/wfo games|r: play with a guild member (turn it on in Settings)",
   "|cffffd100/wfo scan|r: list the upgrades in your bags",
   "|cffffd100/wfo equip|r: equip the best set (out of combat)",
@@ -686,6 +688,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowRolls()
   elseif cmd == "reaux" or cmd == "réaux" or cmd == "reals" then
     ns:ShowHub("reals")
+  elseif cmd == "livres" or cmd == "books" or cmd == "bibliotheque" or cmd == "bibliothèque" then -- (HubLivres.lua)
+    ns:ShowHub("books")
   elseif cmd == "caisses" or cmd == "commissions" or cmd == "crates" or cmd == "writs" then -- (HubCaisses.lua)
     if cmd == "commissions" or cmd == "writs" then ns:ShowHub(); if WFOHubFrame then WFOHubFrame.crateView = "writs" end end
     ns:ShowHub("crates")
