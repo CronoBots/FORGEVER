@@ -490,14 +490,18 @@ local function importPets()
     end
   end
   note(n, "technique de familier", "techniques de familier")
-  local m = 0
+  -- Écurie : familles (pour l'alerte) et la liste des familiers avec leur niveau (page Familiers), si FORGEVER ne l'a
+  -- pas encore lue lui-même
+  local m, stable = 0, {}
   for _, p in ipairs(tbl(cdb.stablePets) or {}) do
     local fam = type(p) == "table" and str(p.family)
     if fam and PET_FAMILIES[fam] then
       c.petFamilies = c.petFamilies or {}
       if c.petFamilies[fam] == nil then c.petFamilies[fam] = str(p.name) or fam; m = m + 1 end
+      stable[#stable + 1] = { name = str(p.name) or fam, level = int(p.level), family = fam }
     end
   end
+  if #stable > 0 and c.petStable == nil then c.petStable = stable end
   note(m, "familier de l'écurie", "familiers de l'écurie")
 end
 local function importPetIgnore()
@@ -506,7 +510,8 @@ local function importPetIgnore()
   ns.PetAlertIgnored("Cower") -- (crée la liste de départ de FORGEVER)
   local n = 0
   for k, on in pairs(src) do
-    if str(k) and on and not ns.db.petAlertIgnore[k] then ns.db.petAlertIgnore[k] = true; n = n + 1 end
+    -- (« toi » : tu l'as choisi, comme le bouton « Ignorer cette technique » ; Dérobade est déjà ignorée au départ)
+    if str(k) and on and not ns.db.petAlertIgnore[k] then ns.db.petAlertIgnore[k] = (k == "Cower") or "toi"; n = n + 1 end
   end
   noteIf(n > 0, "tes techniques sans alerte")
 end
