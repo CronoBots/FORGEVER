@@ -314,6 +314,11 @@ local function hideRewardArrows()
     local b = rewardButton(i)
     if b and b.WFOArrow then b.WFOArrow:Hide() end
   end
+  for _, f in ipairs({ QuestInfoRewardsFrame or false, MapQuestInfoRewardsFrame or false }) do
+    for _, b in ipairs(f and type(f.RewardButtons) == "table" and f.RewardButtons or {}) do
+      if b.WFOArrow then b.WFOArrow:Hide() end
+    end
+  end
 end
 
 -- Récompense au choix utilisable ? (même indication que l'interface du jeu, qui teinte en rouge sinon)
@@ -327,18 +332,78 @@ local function choiceUsable(i, link)
   return true
 end
 
+-- Toutes les récompenses qui t'améliorent ont leur flèche : au choix ou données d'office, dans la fenêtre de la quête
+-- comme dans le journal (fenêtre du jeu remplie par QuestInfo_Display : boutons RewardButtons, b.type « choice » ou
+-- « reward », b:GetID() son rang). Dans le journal, le lien vient des fonctions du journal.
+local advised -- lien de la récompense conseillée (la plus chère quand rien n'améliore) : sa flèche reste
+local function rewardInfo(inLog, kind, i)
+  local fn
+  if inLog then fn = kind == "choice" and GetQuestLogChoiceInfo or GetQuestLogRewardInfo
+  else fn = GetQuestItemInfo end
+  if not fn then return nil end
+  if inLog then return pcall(fn, i) end
+  return pcall(fn, kind, i)
+end
+local function rewardLink(inLog, kind, i)
+  local fn = inLog and GetQuestLogItemLink or GetQuestItemLink
+  if not fn then return nil end
+  local ok, link = pcall(fn, kind, i)
+  return ok and ns.isStr(link) and link or nil
+end
+local function markRewards()
+  local on = ns:Opt("questReward")
+  -- (la fenêtre de la carte montre toujours une quête du journal ; l'autre sert aux deux, QuestInfoFrame.questLog le dit)
+  local logged = QuestInfoFrame and QuestInfoFrame.questLog and true or false
+  for _, f in ipairs({ QuestInfoRewardsFrame or false, MapQuestInfoRewardsFrame or false }) do
+    local inLog = f == MapQuestInfoRewardsFrame or logged
+    local list = f and type(f.RewardButtons) == "table" and f.RewardButtons or {}
+    local shown = f and f.IsVisible and f:IsVisible()
+    for _, b in ipairs(list) do
+      local show, link = false, nil
+      if on and shown and b:IsShown() and b.objectType == "item" and (b.type == "choice" or b.type == "reward") then
+        local i = b:GetID()
+        link = rewardLink(inLog, b.type, i)
+        if link and ns.GetEquipLoc(link) then
+          local ok, name, _, _, _, usable = rewardInfo(inLog, b.type, i)
+          local info = ns.ItemInfo(link)
+          local wear = not (ok and name ~= nil and not usable) and not (info and info.db and not ns:CanWear(info.db))
+          show = wear and ns:IsUpgrade(link) or false
+        end
+        if not show and advised and link == advised and not inLog and b.type == "choice" then show = true end
+      end
+      if show then addArrow(b, 20, link):Show() elseif b.WFOArrow then b.WFOArrow:Hide() end
+    end
+  end
+end
+ns._MarkQuestRewards = markRewards -- (tests)
+local markSoon, markHook = false, false
+local function hookRewards()
+  if markHook or type(QuestInfo_Display) ~= "function" or not hooksecurefunc then return end
+  markHook = true
+  -- Un instant après : le jeu a fini de remplir les boutons (et la quête suivante les réutilise)
+  hooksecurefunc("QuestInfo_Display", function()
+    if markSoon or not ns:Opt("questReward") then return end
+    markSoon = true
+    C_Timer.After(0.05, function() markSoon = false; markRewards() end)
+  end)
+end
+ns._HookQuestRewards = hookRewards -- (tests)
+if C_Timer then C_Timer.After(0, hookRewards) end
+
 local arrowHook = false
 local lastAdvice -- dernier conseil écrit, oublié à la fermeture : la fenêtre ouverte envoie plusieurs fois l'événement
 function ns:CheckQuestRewards()
   -- Les boutons de récompense resservent pour la quête suivante : flèche cachée à la fermeture de la fenêtre
   if not arrowHook and QuestFrame and QuestFrame.HookScript then
     arrowHook = true
-    QuestFrame:HookScript("OnHide", function() lastAdvice = nil; hideRewardArrows() end)
+    QuestFrame:HookScript("OnHide", function() lastAdvice, advised = nil, nil; hideRewardArrows() end)
   end
+  hookRewards()
   hideRewardArrows()
+  advised = nil
   if not self:Opt("questReward") or not GetNumQuestChoices then return end
   local n = GetNumQuestChoices() or 0
-  if n < 2 then return end
+  if n < 2 then return markRewards() end
   local bestI, bestGain, bestPct, priceI, bestPrice = nil, 0.05, 0, nil, -1
   local missing = false
   for i = 1, n do
@@ -353,9 +418,11 @@ function ns:CheckQuestRewards()
     else missing = true end
   end
   local pick = bestI or priceI
-  if not pick then return end
+  if not pick then return markRewards() end
+  advised = GetQuestItemLink("choice", pick)
   local b = rewardButton(pick)
-  if b then addArrow(b, 20, GetQuestItemLink("choice", pick)):Show() end
+  if b then addArrow(b, 20, advised):Show() end
+  markRewards()
   -- Récompense pas encore chargée : pas de « rien n'améliore » trop tôt (QUEST_ITEM_UPDATE reviendra)
   if not bestI and missing then return end
   local link = GetQuestItemLink("choice", pick)
