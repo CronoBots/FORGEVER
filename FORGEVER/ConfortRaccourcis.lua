@@ -15,7 +15,10 @@ local PAGES = { gear = true, bags = true, ah = true, instances = true, profs = t
   talents = true, books = true, pets = true }
 local PROF_TABS = { profplan = "plan", profcost = "cost", shopping = "list" }
 function FORGEVER_Key(what)
-  if what == "toggle" then return ns:ToggleHub() end
+  if what == "toggle" then
+    if ns.OpenHereDungeon and ns.OpenHereDungeon() then return end -- (dans un donjon : sa fiche, si l'option est allumée)
+    return ns:ToggleHub()
+  end
   if what == "guild" then return ns.ToggleHubGuild and ns:ToggleHubGuild() end
   if what == "chat" then return ns.ToggleChat and ns:ToggleChat() end
   if what == "games" then return ns.ShowGuildGames and ns:ShowGuildGames() end

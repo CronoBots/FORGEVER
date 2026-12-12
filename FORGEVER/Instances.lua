@@ -51,6 +51,19 @@ ns.INSTANCE_INFO = {
   [3456] = { 60, 60, 40, "Naxxramas" },
 }
 
+-- Territoire où se trouve l'entrée (les deux camps peuvent y entrer, mais l'autre camp y est en terre ennemie), et
+-- instances ajoutées par Forever (étiquette « Nouveau »). D'après l'addon OneForAll - Forever (DungeonData.lua, champs
+-- « territory » et « betaNew », GPL-3.0-or-later) ; les autres instances sont en terre contestée.
+ns.INSTANCE_TERRITORY = {
+  [16919] = "Alliance", [1581] = "Alliance", [717] = "Alliance", [721] = "Alliance",
+  [2437] = "Horde", [16611] = "Horde", [718] = "Horde", [209] = "Horde", [491] = "Horde", [796] = "Horde",
+}
+ns.FOREVER_NEW = { [16919] = true, [16611] = true, [16732] = true, [16544] = true, [16550] = true, [16842] = true,
+  [16620] = true, [16554] = true, [16667] = true, [16871] = true, [16597] = true }
+-- (les ailes suivent leur instance : ns.WingParent est défini plus bas, lu seulement à l'appel)
+function ns.InstanceTerritory(zid) return ns.INSTANCE_TERRITORY[ns.WingParent and ns.WingParent(zid) or zid] end
+function ns.IsForeverNew(zid) return ns.FOREVER_NEW[ns.WingParent and ns.WingParent(zid) or zid] == true end
+
 -- Ailes : instances que le jeu range sous une seule zone mais que les joueurs font séparément
 -- (Stratholme vivante / mort-vivante, Pic Rochenoire inférieur / supérieur, Hache-Tripes, Monastère écarlate).
 -- Chaque aile a sa propre fiche : boss (par PNJ), butin et quêtes. Un boss ou une quête qui n'est rangé dans

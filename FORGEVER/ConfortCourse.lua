@@ -20,7 +20,18 @@ local function num(v) return ns.isNum(v) and v or nil end
 local function now() return time() end
 local function char() return ns.ConfortChar() end
 local function runs() local c = char(); c.runs = c.runs or {}; return c.runs end
-local function best() local c = char(); c.runBest = c.runBest or {}; return c.runBest end
+-- Départ du temps (Réglages › « Le temps part ») : en entrant (comme avant), au premier ennemi vaincu ou au premier boss
+local function startMode() local m = ns:Confort("runStart"); return (m == "kill" or m == "boss") and m or "entry" end
+-- Records : un par façon de compter (un temps compté dès l'entrée ne se compare pas à un temps compté au premier boss),
+-- avec l'heure de chaque boss dans la course du record (pour l'écart en direct)
+local function bestOf(kind, mode)
+  mode = mode or (cur and cur.mode) or startMode()
+  local c, k = char(), kind .. (mode == "entry" and "" or ("_" .. mode))
+  c[k] = type(c[k]) == "table" and c[k] or {}
+  return c[k]
+end
+local function best(mode) return bestOf("runBest", mode) end
+local function bestKills(mode) return bestOf("runBestKills", mode) end
 local function clock(s)
   s = math.max(0, math.floor(s))
   local h, m = math.floor(s / 3600), math.floor(s / 60) % 60
@@ -68,13 +79,14 @@ local function finish(r)
   local kills
   for npc, s in pairs(r.killed or {}) do kills = kills or {}; kills[npc] = s end
   table.insert(t, 1, { zid = r.zid, at = r.start, d = r.done or math.max(0, r.last - r.start), full = r.done ~= nil, record = r.record or nil,
+    mode = r.mode ~= "entry" and r.mode or nil,
     boss = count(r.killed), xp = r.xp or 0, gold = (r.gold or 0) + got, loot = got > 0 and got or nil, deaths = r.deaths or 0,
     kills = kills, items = kept, group = r.group, drops = r.drops })
   while #t > MAX_RUNS do table.remove(t) end
 end
 
 local function run()
-  if ticker or not cur or cur.done or not C_Timer.NewTicker then return end
+  if ticker or not cur or cur.done or cur.wait or not C_Timer.NewTicker then return end
   ticker = C_Timer.NewTicker(1, function()
     if ns.PaintRunFoot and ns:ConfortOn("dungeonRun") then ns.PaintRunFoot() end
   end)
@@ -93,9 +105,17 @@ local function finishAll(r)
   finish(r)
 end
 local function start(key, zid, partial)
+  local mode = startMode()
   cur = { key = key, zid = zid, start = now(), last = now(), open = true, killed = {}, xp = 0, gold = 0, items = {}, deaths = 0, partial = partial or nil,
-    group = groupSize() }
+    group = groupSize(), mode = mode, wait = mode ~= "entry" and mode or nil }
   char().run = cur
+end
+-- Le temps attendu part maintenant (premier ennemi vaincu, premier boss) : le départ est cette heure-là
+local function go(at)
+  if not (cur and cur.wait) then return end
+  cur.wait = nil
+  cur.start = at or now()
+  run()
 end
 
 -- Passage d'une partie du donjon à l'autre : la course en cours attend, celle de l'autre partie commence ou reprend
@@ -185,6 +205,7 @@ function ns.RunBoss(npc, zid, at)
     ns.RunWing(zid)
   end
   if cur.killed[npc] then return end
+  if cur.wait then go(at or now()) end -- (personne n'a lancé le temps avant : il part avec ce boss)
   killed(cur, npc, at or now())
   cur.group = math.max(cur.group or 1, groupSize())
   local t = cur.killed[npc]
@@ -194,7 +215,13 @@ function ns.RunBoss(npc, zid, at)
   if ticker then ticker:Cancel(); ticker = nil end
   local old = best()[cur.zid]
   local name = ns.InstanceName and ns.InstanceName(cur.zid) or "Donjon"
-  if not cur.partial and (not old or t < old) then best()[cur.zid] = t; cur.record = old ~= nil end
+  cur.prevBest = old
+  if not cur.partial and (not old or t < old) then
+    best()[cur.zid] = t; cur.record = old ~= nil
+    local k = {}
+    for n, s2 in pairs(cur.killed) do k[n] = s2 end
+    bestKills()[cur.zid] = k
+  end
   if not ns:ConfortOn("dungeonRun") then return end
   ns.Notice(name .. " : terminé en " .. clock(t) .. "." .. (cur.record and " C'est ton nouveau record !" or old and not cur.partial and " Ton record : " .. clock(old) .. "." or ""))
 end
@@ -226,6 +253,34 @@ function ns.RunBossTime(npc)
   return t and clock(t) or nil
 end
 
+-- Heure de chaque boss dans la course du record : gardée avec le record, sinon retrouvée dans l'historique
+local function refKills(zid, rec)
+  local k = bestKills()[zid]
+  if k then return k end
+  for _, x in ipairs(runs()) do
+    if x.zid == zid and x.full and x.d == rec and (x.mode or "entry") == (cur.mode or "entry") then return x.kills end
+  end
+end
+-- Écart avec le record (secondes, négatif : en avance). Pendant la course : au dernier boss vaincu, comparé à son heure
+-- dans le record ; une fois le temps du record dépassé, le retard en direct. À la fin : l'écart final. nil : rien à comparer
+function ns.RunDelta()
+  if not cur or cur.partial or cur.wait then return nil end
+  local rec = cur.done and cur.prevBest or not cur.done and best()[cur.zid]
+  if not ns.isNum(rec) then return nil end
+  if cur.done then return cur.done - rec end
+  local t = now() - cur.start
+  if t > rec then return t - rec end
+  local ref = refKills(cur.zid, rec)
+  local lastT, refT
+  for npc, s2 in pairs(cur.killed) do
+    if ref and ns.isNum(ref[npc]) and (not lastT or s2 > lastT) then lastT, refT = s2, ref[npc] end
+  end
+  return lastT and (lastT - refT) or nil
+end
+local function deltaText(d)
+  return string.format("|cff%s%s%s|r", d <= 0 and "4dff66" or "ff5a4a", d <= 0 and "-" or "+", clock(math.abs(d)))
+end
+
 -- Ligne de la course dans la fenêtre du donjon : le temps, ce que tu as gagné, et vrai s'il est terminé ; nil : rien
 function ns.RunText()
   if not cur or not ns:ConfortOn("dungeonRun") then return end
@@ -236,7 +291,8 @@ function ns.RunText()
   if showXP and cur.xp > 0 then right[#right + 1] = "+" .. ns.BigNum(cur.xp) .. " XP" end
   local gain = showGold and cur.gold + loot(cur).total or 0
   if gain > 0 then right[#right + 1] = ns.MoneyShort(gain) end
-  return showTime and clock(cur.done or now() - cur.start) or "", table.concat(right, " · "), cur.done ~= nil
+  local d = showTime and ns:ConfortOn("runDelta") and ns.RunDelta()
+  return showTime and (cur.wait and "0:00" or clock(cur.done or now() - cur.start)) .. (d and ("  " .. deltaText(d)) or "") or "", table.concat(right, " · "), cur.done ~= nil
 end
 -- Nouvelle course, à la main (instance réinitialisée sans en sortir…) : celle-ci rejoint l'historique, le temps repart
 function ns.RunRestart()
@@ -250,8 +306,11 @@ end
 function ns.RunDetails()
   if not cur or not ns:ConfortOn("dungeonRun") then return end
   local old, out = best()[cur.zid], {}
-  out[1] = { cur.done and "Terminé en" or "Temps passé", clock(cur.done or now() - cur.start) }
+  if cur.wait then out[1] = { cur.wait == "boss" and "Le temps part au premier boss" or "Le temps part au premier ennemi vaincu" }
+  else out[1] = { cur.done and "Terminé en" or "Temps passé", clock(cur.done or now() - cur.start) } end
   if cur.record then out[#out + 1] = { "C'est ton nouveau record !" } elseif old and old ~= cur.done then out[#out + 1] = { "Ton record", clock(old) } end
+  local d = ns:ConfortOn("runDelta") and ns.RunDelta()
+  if d then out[#out + 1] = { "Écart avec ton record", deltaText(d) } end
   if cur.xp > 0 then out[#out + 1] = { "Expérience gagnée", "+" .. ns.BigNum(cur.xp) } end
   if cur.deaths > 0 then out[#out + 1] = { "Morts", tostring(cur.deaths) } end
   -- Autre partie du donjon, déjà faite
@@ -271,10 +330,33 @@ function ns.RunDetails()
   return out, c.rows
 end
 
+-- Premier boss engagé (pour le départ « au premier boss ») : la cible ou le premier cadre de boss est un boss de ce donjon
+local function npcOfUnit(u)
+  local ok, g = pcall(UnitGUID, u)
+  return ok and ns.isStr(g) and tonumber(g:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)")) or nil
+end
+local function bossPulled()
+  local z = ns.InstanceIndex and ns:InstanceIndex()[cur.zid]
+  if not (z and z.bosses) then return false end
+  for _, u in ipairs({ "boss1", "target" }) do
+    local id = npcOfUnit(u)
+    if id and id ~= 0 and z.bosses[id] then return true end
+  end
+  return false
+end
+local START = { PARTY_KILL = "kill", CHAT_MSG_COMBAT_XP_GAIN = "kill", ENCOUNTER_START = "boss", PLAYER_REGEN_DISABLED = "boss" }
+
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_XP_UPDATE", "PLAYER_MONEY", "PLAYER_DEAD", "PLAYER_LEAVING_WORLD", "CHAT_MSG_LOOT" }) do pcall(ev.RegisterEvent, ev, e) end
+for _, e in ipairs({ "PLAYER_XP_UPDATE", "PLAYER_MONEY", "PLAYER_DEAD", "PLAYER_LEAVING_WORLD", "CHAT_MSG_LOOT",
+  "PARTY_KILL", "CHAT_MSG_COMBAT_XP_GAIN", "ENCOUNTER_START", "PLAYER_REGEN_DISABLED" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(_, event, msg, who)
   if not cur then return end
+  -- Départ attendu : premier ennemi vaincu par le groupe (ou de l'expérience gagnée d'un monstre), premier combat de boss
+  local kind = START[event]
+  if kind then
+    if cur.wait == kind and (event ~= "PLAYER_REGEN_DISABLED" or bossPulled()) then go(); if ns.PaintRunFoot then ns.PaintRunFoot() end end
+    return
+  end
   cur.last = now()
   if event == "PLAYER_XP_UPDATE" then
     local xp, max = num(UnitXP("player")), num(UnitXPMax("player"))

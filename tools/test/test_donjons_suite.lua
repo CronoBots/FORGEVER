@@ -69,7 +69,7 @@ ns:ShowHub("instances")
 check("journal : 24/25, presque plein pour les quêtes à prendre", clean(hub.pageSub._text):find("Ton journal est presque plein : 1 place", 1, true) ~= nil, clean(hub.pageSub._text))
 
 -- Liste : bandes de niveau repliables, tri, recherche par boss, flèches de la fiche
-hub.instSel = false; hub.query = nil; hub.instFilter = "all"; hub.instSort = false; hub.instOff = 0; hub.instFold = false
+hub.instSel = false; hub.query = nil; hub.instFilter = "all"; hub.instSort = false; hub.instOff = 0; ns.db.instFold = nil
 ns:ShowHub("instances")
 local heads = {}
 for _, h in ipairs(v.bandHeads) do if h._shown then heads[#heads + 1] = clean(h.label._text) end end
@@ -80,11 +80,11 @@ v.bandHeads[1]:GetScript("OnClick")(v.bandHeads[1])
 local after = {}
 for _, h in ipairs(v.bandHeads) do if h._shown then after[#after + 1] = clean(h.label._text) .. " " .. clean(h.count._text) end end
 check("clic sur la bande : repliée, la suivante remonte", after[1]:find("replié", 1, true) ~= nil and after[2] ~= nil and after[2]:find("Niveaux 20 à 29", 1, true) ~= nil, table.concat(after, " / "))
-hub.instFold = false
+ns.db.instFold = nil
 hub.instSort = "high"; ns:ShowHub("instances")
 heads = {}
 for _, h in ipairs(v.bandHeads) do if h._shown then heads[#heads + 1] = clean(h.label._text) end end
-check("plus hauts d'abord : les raids en tête", heads[1] == "Raids", heads[1])
+check("plus hauts d'abord : les raids en tête, les plus grands d'abord", heads[1] == "Raids de 40 joueurs", heads[1])
 hub.instSort = "name"; ns:ShowHub("instances")
 local shownHead = false
 for _, h in ipairs(v.bandHeads) do shownHead = shownHead or h._shown end

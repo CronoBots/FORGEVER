@@ -64,11 +64,22 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   clic droit, la recherche par zone. La fenêtre du donjon se verrouille, change de taille et d'opacité ; le temps,
   l'expérience et l'or s'y montrent à part ; clic droit sur sa ligne : nouvelle course. Les jets de butin restent le
   temps que tu choisis.
+- **Fenêtre du donjon** : écart avec ton record en direct, temps qui part en entrant, au premier ennemi ou au premier
+  boss, image du donjon en fond, boss en portraits (nombre par rangée au choix) ou en liste, nombre de boss montrés,
+  boss sautés, étoile de souhait et « ! » de quête sur les portraits, toutes les quêtes du donjon avec leur compte,
+  taille de 60 à 200 % (aussi en tirant son coin).
 - **Quêtes de donjon** : où rendre chaque quête, où tu en es, ce qu'elle rapporte et jusqu'à quel niveau, un conseil,
   l'étape suivante, le camp ; place libre dans ton journal et bouton pour y ouvrir la quête. Sur la carte du monde, un
   petit blason marque les quêtes de donjon et Maj + clic ouvre le donjon.
-- **Liste des donjons** : tri (niveau, plus hauts d'abord, nom, améliorations), bandes de niveaux repliables, niveaux en
-  couleur, recherche par boss, flèches pour passer au donjon voisin.
+- **Liste des donjons** : tri (niveau, plus hauts d'abord, nom, zone, quêtes à faire, améliorations), en cartes ou en
+  liste compacte, tranches de niveaux repliables (gardées d'une fois sur l'autre) ou masquées d'un clic droit, raids
+  rangés par taille, territoire de l'entrée, étiquette « Nouveau » des donjons ajoutés par Forever, niveaux en couleur,
+  recherche par boss, flèches pour passer au donjon voisin. Dans un donjon, `/wfo` et la touche de FORGEVER peuvent
+  ouvrir directement sa fiche (Réglages).
+- **Carte** : les bateaux et zeppelins de l'autre camp, plus pâles (réglage) ; nos repères pâlissent sous l'épingle que
+  tu poses sur la carte.
+- **Livres de bibliothèque** : rangés par ensemble (repliables), le camp de la zone de chaque livre ; un clic sur un
+  livre de la carte l'amène dans la liste.
 - **Boss** : chance de butin, étoile sur ta liste de souhaits, recettes qu'il donne et qui les connaît, réal du jour ;
   « Cibler » (ou Alt + clic dans la fenêtre du donjon) le cible et le marque d'un crâne, hors combat.
 - **Historique des donjons** : heure de chaque boss, objets obtenus, seul ou en groupe, butin des boss et qui l'a eu,

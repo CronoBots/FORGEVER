@@ -568,7 +568,7 @@ local function hover(_, elapsed)
   local found
   local area = WorldMapFrame.ScrollContainer
   if not (area and area.IsMouseOver) or area:IsMouseOver() then
-    for i = 1, map.used do if map.pins[i]:IsMouseOver() then found = map.pins[i]; break end end
+    for i = 1, map.used do if not map.pins[i].under and map.pins[i]:IsMouseOver() then found = map.pins[i]; break end end
   end
   if found == map.over then return end
   if found and not map.over and GameTooltip:IsShown() then return end
@@ -614,6 +614,9 @@ local function drawMap()
   end
   -- Au-dessus des terres explorées et des lieux (ConfortLieux.lua), sous les membres de la guilde (GuildMap.lua : + 3)
   map.holder:SetFrameLevel((ns.MapPinLevel and ns.MapPinLevel() or 2017) + 1)
+  -- Épingle posée par le joueur (ConfortLieux.lua) : nos repères dessous pâlissent, sans infobulle
+  local ux, uy
+  if ns.UserPinOn then ux, uy = ns.UserPinOn(mapID) end
   for i, s in ipairs(spots) do
     local p = map.pins[i]
     if not p then
@@ -634,6 +637,8 @@ local function drawMap()
     local dim = (s.grey or worth == "low") and not s.turnin
     local size = whole and SIZE or SIZE * 0.8
     p.spot = s
+    p.under = ux ~= nil and ns.UnderUserPin(ux, uy, s.x, s.y)
+    p:SetAlpha(p.under and 0.25 or 1)
     p:SetSize(size, size)
     icon(p.tex, s.turnin)
     p.tex:SetDesaturated(dim and true or false); p.tex:SetAlpha(dim and 0.75 or 1)
@@ -665,7 +670,7 @@ ns.ConfortWhen({ "mapQuests", "mapQuestGivers", "mapQuestTurnins", "mapQuestsCon
   end
   drawMap()
 end)
-ns.ConfortEvent("mapQuests", { "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "PLAYER_LEVEL_UP" }, function()
+ns.ConfortEvent("mapQuests", { "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "PLAYER_LEVEL_UP", "USER_WAYPOINT_UPDATED" }, function()
   if map.on and WorldMapFrame and WorldMapFrame:IsShown() then drawLater() end
 end)
 

@@ -211,8 +211,30 @@ end
 -- en vie seulement : le butin des autres est déjà tombé), les quêtes, le nombre de membres qui ont l'addon, les objets des
 -- monstres qui servent au groupe, et vrai une fois le donjon terminé : le butin des monstres et des boss rares jamais vus ne
 -- compte plus (« les loot encore affichés sont ceux des trash ? », 11/12/2026, capture à l'appui)
+-- Boss visés par une quête de ton journal pas encore finie (objectifs encore à faire) : { [npc] = nom de la quête }
+local function questTargets(qlist)
+  local out = {}
+  for _, q in ipairs(qlist or {}) do
+    if q.state == "log" then
+      local ok, objs = pcall(C_QuestLog.GetQuestObjectives, q.qid)
+      local raw = ns.QUEST_BOSSES and ns.QUEST_BOSSES[q.qid] or ""
+      local rank = {}
+      for _, o in ipairs(ok and type(objs) == "table" and objs or {}) do
+        if type(o) == "table" then
+          local k = KIND[ns.isStr(o.type) and o.type or ""] or "?"
+          rank[k] = (rank[k] or 0) + 1
+          if finished(o) == false then
+            for id in (raw:match(k .. rank[k] .. ":([%d/]+)") or ""):gmatch("%d+") do out[tonumber(id)] = out[tonumber(id)] or q.name end
+          end
+        end
+      end
+    end
+  end
+  return out
+end
 local function build(zid)
   local all, mine, quests, forGroup = {}, {}, {}, {}
+  local wl = ns.Wishlist and ns:Wishlist() or {}
   local ok, groups = pcall(ns.InstanceContent, ns, zid)
   if not ok or type(groups) ~= "table" then groups = {} end
   local okG, group = pcall(ns.GroupMembersWithAddon, ns)
@@ -225,7 +247,10 @@ local function build(zid)
       local ups, dead, isMine = upgradesOf(g.items, today), state.killed[g.npc] and true or false, {}
       local now = dead or (ns.BossTurn and ns.BossTurn(g.npc) ~= nil)
       for _, x in ipairs(now and {} or g.items) do now = now or ns:IsOpen(x.d, today) end -- (présent seulement pendant un événement)
-      if now and ns.NpcName(g.npc) then all[#all + 1] = { npc = g.npc, name = ns.NpcName(g.npc), ups = ups, dead = dead } end
+      -- (sur ta liste de souhaits : un de ses objets)
+      local wish = false
+      for _, x in ipairs(dead and {} or g.items) do if wl[x.d.id] then wish = true; break end end
+      if now and ns.NpcName(g.npc) then all[#all + 1] = { npc = g.npc, name = ns.NpcName(g.npc), ups = ups, dead = dead, wish = wish } end
       for _, x in ipairs(ups) do
         isMine[x.d.id] = true
         if not dead then mine[#mine + 1] = { d = x.d, gain = x.gain, pct = x.pct, npc = g.npc, group = groupNeeds(x.d.id, group) } end
@@ -238,12 +263,19 @@ local function build(zid)
       end
     end
   end
-  -- Quêtes de l'instance : celles de ton journal (dans l'ordre des boss), et celles dont la récompense t'améliore
+  -- Quêtes de l'instance : celles de ton journal (dans l'ordre des boss), et celles dont la récompense t'améliore ; toutes
+  -- avec le réglage « Toutes les quêtes du donjon ». Compte : prises ou rendues, sur toutes celles de ton camp
   local okQ, qlist = pcall(ns.InstanceQuests, ns, zid)
-  for _, q in ipairs(okQ and type(qlist) == "table" and qlist or {}) do
+  if not (okQ and type(qlist) == "table") then qlist = {} end
+  local allQ = ns:ConfortOn("dwAllQuests")
+  local qcount = { n = #qlist, got = 0 }
+  local onQuest = questTargets(qlist)
+  for _, b in ipairs(all) do b.quest = not b.dead and onQuest[b.npc] or nil end
+  for _, q in ipairs(qlist) do
+    if q.state == "done" or q.state == "log" then qcount.got = qcount.got + 1 end
     if q.state ~= "done" then
       local ups = upgradesOf(q.items, today)
-      if #ups > 0 or q.state == "log" then
+      if #ups > 0 or q.state == "log" or allQ then
         q.ups, q.best = ups, ups[1] and ups[1].gain or 0
         if q.state == "log" then
           q.progress = questProgress(q.qid)
@@ -283,9 +315,20 @@ local function build(zid)
     mine = (split(mine))
     for _, b in ipairs(all) do b.absent = ns.IsRareBoss(b.npc) and not b.dead end
   end
+  -- Boss sautés : encore debout alors qu'un boss plus loin dans le donjon est tombé (les rares ne comptent pas)
+  local far = 0
+  for _, b in ipairs(all) do
+    local t = b.dead and not ns.IsRareBoss(b.npc) and ns.BossTurn and ns.BossTurn(b.npc)
+    if t and t > far then far = t end
+  end
+  for _, b in ipairs(all) do
+    local t = not b.dead and not b.absent and not ns.IsRareBoss(b.npc) and ns.BossTurn and ns.BossTurn(b.npc)
+    b.skipped = (t and t < far) and true or false
+  end
   local bosses, trash = split(forGroup)
-  return all, mine, quests, bosses, #group, trash, over
+  return all, mine, quests, bosses, #group, trash, over, qcount
 end
+ns._DungeonBuild = function(zid) return build(zid) end -- (tests)
 
 ---------------------------------------------------------------------------
 -- Fenêtre, refaite le 11/12/2026 (capture à l'appui : sous-titre coupé, boss vaincus absents, deux ou trois lignes par
@@ -304,6 +347,15 @@ local function pin(save)
   if not (save and ns.db) then return end
   ns.db.dungeonWin = ns.db.dungeonWin or {}
   ns.db.dungeonWin.p, ns.db.dungeonWin.rp, ns.db.dungeonWin.x, ns.db.dungeonWin.y = p, rp, x, y
+end
+
+-- Nouvelle taille : le coin haut gauche reste où il est (la fenêtre grandit vers la droite et le bas)
+local function setScale(sc)
+  local old, l, t = win:GetScale(), win:GetLeft(), win:GetTop()
+  win:SetScale(sc)
+  if win.pinned and ns.isNum(old) and old > 0 and ns.isNum(l) and ns.isNum(t) and old ~= sc then
+    win:ClearAllPoints(); win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l * old / sc, t * old / sc)
+  end
 end
 
 -- Couleurs du thème, police des infobulles du jeu (ConfortLieux.lua)
@@ -435,6 +487,9 @@ local function headEnter(self)
   GameTooltip:SetText(b.name, 1, 0.82, 0)
   if ns.IsRareBoss(b.npc) then GameTooltip:AddLine(ns.RareMark(14) .. " " .. ns.Tr("Boss rare : il n'est pas toujours là."), 0.8, 0.85, 0.95) end
   if self.state ~= "" then GameTooltip:AddLine(self.state, 0.45, 0.9, 0.45) end
+  if b.skipped then ns.TrAdd(GameTooltip, "Sauté : un boss plus loin est déjà tombé.", 1, 0.6, 0.25, true) end
+  if b.wish then ns.TrAdd(GameTooltip, "Un de ses objets est sur ta liste de souhaits.", 1, 0.82, 0, true) end
+  if b.quest then GameTooltip:AddLine(ns.Tr("Pour ta quête : ") .. b.quest, 1, 0.82, 0, true) end
   if self.real then GameTooltip:AddLine(COIN_MARK .. " " .. ns.Tr(self.real), 0.95, 0.85, 0.55) end
   for _, x in ipairs(b.ups) do
     local p = ns.DropChance and ns.DropChance(b.npc, x.d.id)
@@ -453,14 +508,22 @@ local function makeHead(parent)
   local h = CreateFrame("Button", nil, parent)
   h:SetSize(HEAD, HEAD)
   h.npc, h.boss, h.state, h.tip, h.real = false, false, "", {}, false
-  h.glow = h:CreateTexture(nil, "BACKGROUND", nil, 0); h.glow:SetTexture(MEDIA .. "glow"); h.glow:SetSize(HEAD * 1.9, HEAD * 1.9); h.glow:SetPoint("CENTER"); h.glow:Hide()
-  h.ring = h:CreateTexture(nil, "BACKGROUND", nil, 1); h.ring:SetTexture(MEDIA .. "circle"); h.ring:SetAllPoints()
-  h.face = h:CreateTexture(nil, "ARTWORK"); h.face:SetPoint("TOPLEFT", 2, -2); h.face:SetPoint("BOTTOMRIGHT", -2, 2)
+  -- Le portrait rond dans son disque, à gauche du bouton : seul dans la grille, suivi du nom et de l'heure dans la liste
+  local d = CreateFrame("Frame", nil, h); d:SetSize(HEAD, HEAD); d:SetPoint("LEFT"); h.disc = d
+  h.glow = d:CreateTexture(nil, "BACKGROUND", nil, 0); h.glow:SetTexture(MEDIA .. "glow"); h.glow:SetSize(HEAD * 1.9, HEAD * 1.9); h.glow:SetPoint("CENTER", d); h.glow:Hide()
+  h.ring = d:CreateTexture(nil, "BACKGROUND", nil, 1); h.ring:SetTexture(MEDIA .. "circle"); h.ring:SetAllPoints(d)
+  h.face = d:CreateTexture(nil, "ARTWORK"); h.face:SetPoint("TOPLEFT", d, "TOPLEFT", 2, -2); h.face:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -2, 2)
   pcall(h.face.SetMask, h.face, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
-  h.check = h:CreateTexture(nil, "OVERLAY"); h.check:SetTexture(MEDIA .. "mark_check"); h.check:SetSize(17, 17); h.check:SetPoint("CENTER"); h.check:SetVertexColor(0.35, 1, 0.45); h.check:Hide()
-  h.rare = h:CreateTexture(nil, "OVERLAY", nil, 2); h.rare:SetSize(19, 19); h.rare:SetPoint("CENTER", h, "TOPRIGHT", -5, -5); h.rare:SetAtlas(ns.RARE_ATLAS); h.rare:Hide()
-  h.coin = h:CreateTexture(nil, "OVERLAY", nil, 2); h.coin:SetTexture("Interface\\Icons\\INV_Misc_Coin_04"); h.coin:SetTexCoord(0.08, 0.92, 0.08, 0.92); h.coin:SetSize(13, 13); h.coin:SetPoint("CENTER", h, "BOTTOMLEFT", 7, 6); h.coin:Hide()
+  h.check = d:CreateTexture(nil, "OVERLAY"); h.check:SetTexture(MEDIA .. "mark_check"); h.check:SetSize(17, 17); h.check:SetPoint("CENTER", d); h.check:SetVertexColor(0.35, 1, 0.45); h.check:Hide()
+  h.rare = d:CreateTexture(nil, "OVERLAY", nil, 2); h.rare:SetSize(19, 19); h.rare:SetPoint("CENTER", d, "TOPRIGHT", -5, -5); h.rare:SetAtlas(ns.RARE_ATLAS); h.rare:Hide()
+  h.coin = d:CreateTexture(nil, "OVERLAY", nil, 2); h.coin:SetTexture("Interface\\Icons\\INV_Misc_Coin_04"); h.coin:SetTexCoord(0.08, 0.92, 0.08, 0.92); h.coin:SetSize(13, 13); h.coin:SetPoint("CENTER", d, "BOTTOMLEFT", 7, 6); h.coin:Hide()
   pcall(h.coin.SetMask, h.coin, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  -- Sur ta liste de souhaits (étoile dorée, en haut à gauche) ; visé par une quête de ton journal (« ! », en bas à droite)
+  h.wish = d:CreateTexture(nil, "OVERLAY", nil, 3); h.wish:SetTexture(MEDIA .. "mark_star"); h.wish:SetSize(13, 13); h.wish:SetPoint("CENTER", d, "TOPLEFT", 5, -5); h.wish:SetVertexColor(1, 0.82, 0); h.wish:Hide()
+  h.quest = d:CreateTexture(nil, "OVERLAY", nil, 3); h.quest:SetTexture("Interface\\GossipFrame\\AvailableQuestIcon"); h.quest:SetSize(14, 14); h.quest:SetPoint("CENTER", d, "BOTTOMRIGHT", -4, 5); h.quest:Hide()
+  -- Vue en liste : son nom, et à droite l'heure où il est tombé (ou « sauté »)
+  h.name = fs(h, 12); h.name:SetPoint("LEFT", d, "RIGHT", 8, 0); h.name:SetPoint("RIGHT", h, "RIGHT", -52, 0); h.name:Hide()
+  h.when = fs(h, 11, true); h.when:SetPoint("RIGHT", h, "RIGHT", 0, 0); h.when:Hide()
   h:SetScript("OnEnter", headEnter)
   h:SetScript("OnLeave", function(self) self.glow:Hide(); GameTooltip:Hide() end)
   h:SetScript("OnClick", function(self) GameTooltip:Hide(); if ns._OpenInstance then ns._OpenInstance(state.zid, "boss", self.npc) end end)
@@ -497,6 +560,11 @@ local function create()
   if pos and pos.p then f:SetPoint(pos.p, UIParent, pos.rp or pos.p, pos.x or 0, pos.y or 0)
   else f:SetPoint("RIGHT", UIParent, "RIGHT", -240, 120) end
 
+  -- Image du donjon derrière le titre et le temps (réglage « Image du donjon en fond »), assombrie et fondue vers le bas
+  f.art = f:CreateTexture(nil, "BACKGROUND", nil, 2); f.art:SetPoint("TOPLEFT", 3, -3); f.art:SetPoint("TOPRIGHT", -3, -3); f.art:SetHeight(TOP - 3); f.art:Hide()
+  f.shade = f:CreateTexture(nil, "BACKGROUND", nil, 3); f.shade:SetAllPoints(f.art); f.shade:SetColorTexture(0, 0, 0, 0.45); f.shade:Hide()
+  f.fade = f:CreateTexture(nil, "BACKGROUND", nil, 4); f.fade:SetPoint("BOTTOMLEFT", f.art); f.fade:SetPoint("BOTTOMRIGHT", f.art); f.fade:SetHeight(18); f.fade:SetTexture(WHITE); f.fade:Hide()
+  if CreateColor then pcall(f.fade.SetGradient, f.fade, "VERTICAL", CreateColor(0, 0, 0, 0.85), CreateColor(0, 0, 0, 0)) end
   f.title = fs(f, 14); f.title:SetPoint("TOPLEFT", PAD, -10)
   -- Le temps, les boss vaincus, tes gains : la course (ConfortCourse.lua)
   f.foot = fs(f, 15); f.foot:SetPoint("TOPLEFT", PAD, -31)
@@ -571,6 +639,41 @@ local function create()
   f.next = headBtn(f, "›", "Aile suivante", function() wingStep(1) end); f.next:SetPoint("RIGHT", f.fold, "LEFT", -4, 0)
   f.prev = headBtn(f, "‹", "Aile précédente", function() wingStep(-1) end); f.prev:SetPoint("RIGHT", f.next, "LEFT", 0, 0)
   f.btns = { close, f.fold, f.next, f.prev }
+  -- Coin en bas à droite : tirer pour changer la taille (de 60 à 200 %, par pas de 10), pas quand elle est verrouillée
+  local g = CreateFrame("Button", nil, f)
+  g:SetSize(14, 14); g:SetPoint("BOTTOMRIGHT", -3, 3); g:SetFrameLevel((f:GetFrameLevel() or 1) + 5)
+  g:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  g:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  g:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  local function cursorX()
+    local x = GetCursorPosition and GetCursorPosition()
+    local u = UIParent:GetEffectiveScale()
+    return ns.isNum(x) and x / ((ns.isNum(u) and u > 0) and u or 1) or nil
+  end
+  g:SetScript("OnMouseDown", function(self)
+    if ns:ConfortOn("dwLock") then return end
+    self.x0, self.s0 = cursorX(), f:GetScale()
+    if not (self.x0 and ns.isNum(self.s0)) then return end
+    if not f.pinned then pin() end
+    self:SetScript("OnUpdate", function()
+      local x = cursorX()
+      if not x then return end
+      -- (largeur à l'écran : W × taille ; tirer de toute la largeur double la taille)
+      local sc = math.floor((self.s0 + (x - self.x0) / W) * 10 + 0.5) / 10
+      sc = math.max(0.6, math.min(2, sc))
+      if math.abs(sc - f:GetScale()) > 0.001 then setScale(sc) end
+    end)
+  end)
+  g:SetScript("OnMouseUp", function(self)
+    self:SetScript("OnUpdate", nil)
+    if not self.x0 then return end
+    self.x0 = nil
+    pin(true)
+    ns:SetConfort("dwScale", math.floor(f:GetScale() * 100 + 0.5))
+  end)
+  g:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); ns.TrTip(GameTooltip, "Tirer pour changer la taille"); GameTooltip:Show() end)
+  g:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  f.grip = g
   f:Hide()
   return f
 end
@@ -687,15 +790,56 @@ local function realText(b)
   if ns:RealGives(b.npc, state.zid) then return "Réal de Terremine : pas encore reçu aujourd'hui" end
 end
 
--- Les portraits des boss. Renvoie la hauteur prise
+-- Boss montrés (Réglages › « Boss montrés ») : ceux qui restent d'abord, dans l'ordre du donjon ; un « + » déplie le reste
+local function visibleBosses(all)
+  local max = tonumber(ns:Confort("dwBossMax")) or 0
+  if max <= 0 or #all <= max then return all, 0 end
+  if state.allHeads then return all, -1 end
+  local keep, n = {}, 0
+  for k, b in ipairs(all) do if not (b.dead or b.absent) and n < max then keep[k], n = true, n + 1 end end
+  for k, b in ipairs(all) do if not keep[k] and n < max then keep[k], n = true, n + 1 end end
+  local out = {}
+  for k, b in ipairs(all) do if keep[k] then out[#out + 1] = b end end
+  return out, #all - #out
+end
+-- Bulle « +3 » (ou « – » pour replier) après les portraits
+local moreBtn
+local function moreHead()
+  local m = moreBtn
+  if m then return m end
+  m = CreateFrame("Button", nil, win)
+  m.ring = m:CreateTexture(nil, "BACKGROUND"); m.ring:SetTexture(MEDIA .. "circle"); m.ring:SetAllPoints()
+  m.t = fs(m, 12); m.t:SetPoint("CENTER")
+  m:SetScript("OnClick", function() state.allHeads = not state.allHeads; ns:RefreshDungeonWindow() end)
+  m:SetScript("OnEnter", function(self)
+    tipAbove(self); ns.TrTip(GameTooltip, state.allHeads and "Montrer moins de boss" or "Montrer tous les boss", 1, 0.82, 0); GameTooltip:Show()
+  end)
+  m:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  moreBtn = m
+  return m
+end
+-- Les portraits des boss, en grille ou en liste. Renvoie la hauteur prise
 local function showHeads(all, y)
-  local per = math.max(1, math.floor((W - 2 * PAD + 5) / (HEAD + 5)))
-  for k, b in ipairs(all) do
+  local list = ns:ConfortOn("dwBossList")
+  local most = math.max(1, math.floor((W - 2 * PAD + 5) / (HEAD + 5)))
+  local per = list and 1 or math.max(1, math.min(most, tonumber(ns:Confort("dwBossPerRow")) or most))
+  -- (moins de portraits par rangée : plus grands, jusqu'à remplir la largeur)
+  local size = list and 22 or math.min(46, math.floor((W - 2 * PAD + 5) / per) - 5)
+  local rowH = list and 24 or (size + 6)
+  local shown, hidden = visibleBosses(all)
+  local s, a = S(), ACC()
+  for k, b in ipairs(shown) do
     local h = win.heads[k]
     if not h then h = makeHead(win); win.heads[k] = h end
-    local s, a = S(), ACC()
     h.npc, h.boss = b.npc, b
-    h:ClearAllPoints(); h:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + ((k - 1) % per) * (HEAD + 5), -y - math.floor((k - 1) / per) * (HEAD + 6))
+    h:ClearAllPoints()
+    if list then
+      h:SetSize(W - 2 * PAD, size); h:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -y - (k - 1) * rowH)
+    else
+      h:SetSize(size, size); h:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + ((k - 1) % per) * (size + 5), -y - math.floor((k - 1) / per) * rowH)
+    end
+    h.disc:SetSize(size, size); h.glow:SetSize(size * 1.9, size * 1.9)
+    h.check:SetSize(math.floor(size * 0.6), math.floor(size * 0.6))
     if ns.SetBossPortrait then pcall(ns.SetBossPortrait, h.face, b.npc) else h.face:SetTexture("Interface\\Icons\\INV_Misc_Bone_Skull_02") end
     if h.face.SetDesaturated then h.face:SetDesaturated(b.dead or b.absent or false) end
     h.face:SetAlpha((b.dead or b.absent) and 0.45 or 1)
@@ -703,9 +847,11 @@ local function showHeads(all, y)
     local rare = ns.IsRareBoss(b.npc)
     local up = not b.dead and not b.absent
     h.rare:SetShown(rare); h.rare:SetAlpha(up and 1 or 0.7)
-    local c = up and (state.focus == b.npc and a or #b.ups > 0 and { 0.3, 0.95, 0.4 } or rare and { 0.78, 0.83, 0.92 }) or s.border
+    -- Cercle : cible du moment, améliorations pour toi, boss sauté (orange), rare
+    local c = up and (state.focus == b.npc and a or #b.ups > 0 and { 0.3, 0.95, 0.4 } or b.skipped and { 1, 0.6, 0.25 } or rare and { 0.78, 0.83, 0.92 }) or s.border
     h.ring:SetVertexColor(c[1], c[2], c[3], 1)
     h.glow:SetVertexColor(c[1], c[2], c[3], 0.9); h.glow:Hide()
+    h.wish:SetShown(up and b.wish and true or false); h.quest:SetShown(up and b.quest ~= nil)
     -- Infobulle : vaincu et quand, ses objets pour toi, et la chance qu'il en donne au moins un
     local at = b.dead and ns.RunBossTime and ns.RunBossTime(b.npc)
     local before = b.dead and not at and ns.RunBossBefore and ns.RunBossBefore(b.npc)
@@ -715,10 +861,29 @@ local function showHeads(all, y)
     h.tip = {}
     local any = up and #b.ups > 0 and ns.UpgradeChance and ns.UpgradeChance(b.npc, b.ups)
     if any then h.tip = { string.format("Chance qu'il fasse tomber au moins une de tes améliorations : %s.", ns.ChanceText(any)), "Taux de butin relevés sur Wowhead Forever." } end
+    -- Liste : le nom (gris une fois tombé) et l'heure, ou « sauté »
+    h.name:SetShown(list); h.when:SetShown(list)
+    if list then
+      raw(h.name, b.name); if up then tint(h.name, b.skipped and { 1, 0.6, 0.25 } or s.text) else tint(h.name, s.muted) end
+      raw(h.when, b.dead and (at or ns.Tr("vaincu")) or b.skipped and ns.Tr("sauté") or b.absent and ns.Tr("absent") or "")
+      if b.skipped and up then tint(h.when, { 1, 0.6, 0.25 }) else tint(h.when, s.muted) end
+    end
     h:Show()
   end
-  for k = #all + 1, #win.heads do win.heads[k]:Hide() end
-  return #all > 0 and math.ceil(#all / per) * (HEAD + 6) or 0
+  for k = #shown + 1, #win.heads do win.heads[k]:Hide() end
+  local n = #shown
+  if hidden ~= 0 then
+    local m = moreHead()
+    m:ClearAllPoints()
+    local k = n + 1
+    if list then m:SetSize(size, size); m:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, -y - (k - 1) * rowH)
+    else m:SetSize(size, size); m:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + ((k - 1) % per) * (size + 5), -y - math.floor((k - 1) / per) * rowH) end
+    m.ring:SetVertexColor(s.border[1], s.border[2], s.border[3], 1); tint(m.t, s.muted)
+    raw(m.t, hidden > 0 and ("+" .. hidden) or "–")
+    m:Show()
+    n = n + 1
+  elseif moreBtn then moreBtn:Hide() end
+  return n > 0 and math.ceil(n / per) * rowH or 0
 end
 
 local QUEST_STATE = { log = "|cff" .. GREEN .. "en cours|r", ok = "|cffffd100à prendre|r", pre = "|cffff9a3cpréalable à faire|r", low = "niveau trop bas" }
@@ -726,7 +891,8 @@ local QUEST_STATE = { log = "|cff" .. GREEN .. "en cours|r", ok = "|cffffd100à 
 function ns.DungeonWindowLook()
   if not win then return end
   local s, a = tonumber(ns:Confort("dwScale")) or 100, tonumber(ns:Confort("dwAlpha")) or 100
-  win:SetScale(math.max(0.5, math.min(1.5, s / 100))); win:SetAlpha(math.max(0.3, math.min(1, a / 100)))
+  setScale(math.max(0.6, math.min(2, s / 100))); win:SetAlpha(math.max(0.3, math.min(1, a / 100)))
+  win.grip:SetShown(not ns:ConfortOn("dwLock"))
 end
 -- Nouvelle course (clic droit sur sa ligne) : le temps repart, les boss redeviennent à faire
 function ns.DungeonNewRun()
@@ -748,7 +914,10 @@ function ns:RefreshDungeonWindow()
   win.prev:SetShown(list ~= nil); win.next:SetShown(list ~= nil)
   local folded = ns.db.dungeonWin and ns.db.dungeonWin.folded and true or false
   win.fold.t:SetText(folded and "+" or "–")
-  local all, mine, quests, forGroup, nGroup, trash, over = build(state.zid)
+  local all, mine, quests, forGroup, nGroup, trash, over, qcount = build(state.zid)
+  -- Image du donjon en fond (réglage) : celle de la liste des donjons (HubPerso.lua)
+  local pic = ns:ConfortOn("dwPicture") and ns._InstParts and ns._InstParts.art and ns._InstParts.art(win.art, state.zid, W, TOP) or false
+  win.art:SetShown(pic and true or false); win.shade:SetShown(pic and true or false); win.fade:SetShown(pic and true or false)
   -- Boss rares à part : absents, ils ne manquent pas ; vaincus, ils s'ajoutent (« 5 / 7 +1 »)
   local nDead, nBoss, nRare = 0, 0, 0
   for _, b in ipairs(all) do
@@ -812,12 +981,16 @@ function ns:RefreshDungeonWindow()
   groupList(forGroup, "Pour le groupe", who, "allGroup", MAX_GROUP)
   groupList(trash, "Pour le groupe, sur les monstres", #forGroup == 0 and who or "", "allTrash", MAX_TRASH)
 
-  -- Quêtes dont la récompense t'améliore : la quête et son état, dessous la récompense (chez qui, et quoi faire : au survol)
-  if #quests > 0 then
+  -- Quêtes dont la récompense t'améliore : la quête et son état, dessous la récompense (chez qui, et quoi faire : au survol).
+  -- Réglage « Toutes les quêtes du donjon » : toutes celles pas encore rendues, et le compte (prises ou rendues / toutes)
+  local allQ = ns:ConfortOn("dwAllQuests")
+  if #quests > 0 or (allQ and qcount.n > 0) then
     y = y + 5
-    i = i + 1; section(i, y, "Quêtes"); y = y + ROW + 1
+    i = i + 1; section(i, y, "Quêtes", allQ and (qcount.got .. "/" .. qcount.n) or nil); y = y + ROW + 1
+    if #quests == 0 then i = i + 1; note(i, y, ns.Tr("Toutes les quêtes du donjon sont prises ou rendues.")); y = y + ROW end
+    local maxQ = allQ and state.allQuests and 30 or MAX_QUESTS
     for k, q in ipairs(quests) do
-      if k > MAX_QUESTS then break end
+      if k > maxQ then break end
       local x = q.ups[1]
       i = i + 1
       local b = x and itemLine(i, y, x, true) or questLine(i, y, q)
@@ -826,13 +999,18 @@ function ns:RefreshDungeonWindow()
       -- En cours : ce qu'il reste et sur quel boss ; sinon la récompense
       local todo = q.next and ((q.boss and ns.NpcName(q.boss) and (ns.NpcName(q.boss) .. " · ") or "") .. q.next) or nil
       if x then raw(b.sub, todo or itemName(x.d)); raw(b.side, string.format("|cff%s+%.1f|r", GREEN, x.gain))
-      else raw(b.sub, todo or (q.progress == "à rendre" and ns.Tr("À rendre en sortant") or "")) end
+      else raw(b.sub, todo or (q.progress == "à rendre" and ns.Tr("À rendre en sortant")) or (q.state ~= "log" and ns.isStr(q.npcName) and (ns.Tr("Donnée par") .. " " .. q.npcName)) or "") end
       local tip = { q.name }
       if q.obj and q.obj ~= "" then tip[#tip + 1] = q.obj end
       if q.npcName then tip[#tip + 1] = ns.Tr("Donnée par") .. " " .. q.npcName .. (q.npcZone and ns.ZoneName and (" (" .. (ns.ZoneName(q.npcZone) or "?") .. ")") or "") end
       for _, pq in ipairs(q.preNames or {}) do if not pq.done then tip[#tip + 1] = ns.FrEn("Préalable : ", "Prerequisite: ") .. pq.name end end
       b.extra = tip
       y = y + TALL
+    end
+    if allQ and #quests > MAX_QUESTS then
+      i = i + 1; local b = more(i, y, "allQuests", #quests - MAX_QUESTS, 0)
+      if not state.allQuests then raw(b.text, ns.Tr(ns.N(#quests - MAX_QUESTS, "autre quête", "autres quêtes"))) end
+      y = y + ROW
     end
   end
   win:SetHeight(y + 9)
@@ -943,7 +1121,7 @@ local function update(force)
     state.zone, state.killed, state.closed, state.manual = key, {}, false, false
     state.byHand = false
     state.alerted, state.focus = {}, nil
-    state.allMine, state.allGroup, state.allTrash = false, false, false
+    state.allMine, state.allGroup, state.allTrash, state.allHeads, state.allQuests = false, false, false, false, false
     state.copy, state.recheck = nil, false
     -- (here : aile du dernier lieu reconnu ; sure : le lieu où tu es la dit ; at : celle où tu es, même si tu en regardes une autre)
     state.sure = placeWing(parent)
@@ -976,6 +1154,19 @@ local function update(force)
 end
 ns.UpdateDungeonWindow = function(_, force) update(force) end
 ns._DungeonState = state
+
+-- Dans un donjon ou un raid, /wfo et la touche de FORGEVER ouvrent la fiche de cette instance (option « wfoDungeon ») ;
+-- la fenêtre déjà ouverte se ferme comme d'habitude. Rend true quand la fiche a été ouverte.
+function ns.OpenHereDungeon()
+  if not (ns.ConfortOn and ns:ConfortOn("wfoDungeon")) then return false end
+  if ns.IsHubShown and ns:IsHubShown() then return false end
+  local ok, inside, kind = pcall(IsInInstance)
+  if not (ok and inside and (kind == "party" or kind == "raid")) then return false end
+  local zid = state.zid or parentZone()
+  if not (zid and ns._OpenInstance and ns.INSTANCE_INFO and ns.INSTANCE_INFO[zid]) then return false end
+  ns._OpenInstance(zid, "boss")
+  return true
+end
 
 -- Fenêtre à refaire : tout de suite si elle est affichée, à la fin du combat sinon (rien si elle est cachée :
 -- elle se refait à l'ouverture)

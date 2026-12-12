@@ -37,13 +37,35 @@ local function L(fr, en) return ns.LANG == "en" and en or fr end
 -- Marque posée à la main (clic droit) : livre rapporté que le jeu ne signale pas
 local function marks() local c = ns.ConfortChar and ns.ConfortChar(); if not c then return {} end c.booksMarked = c.booksMarked or {}; return c.booksMarked end
 function ns.ToggleBookMark(q) local m = marks(); m[q] = not m[q] or nil end
+-- Ensembles de livres (numéros de quête) et camp de la zone où chacun se trouve : d'après l'addon OneForAll (GPL-3.0),
+-- « Set 1 - Level 20 » à « Set 4 - Level 60 » et territoire de chaque zone ; les autres zones sont contestées
+local SETS = { { lvl = 20 }, { lvl = 35 }, { lvl = 45 }, { lvl = 60 } }
+local function bookSet(q)
+  if q >= 84395 then return 4 end
+  if q >= 81947 then return 3 end
+  if q == 79535 or (q >= 79947 and q <= 79952) then return 2 end
+  return 1
+end
+ns.BookSet = bookSet
+local ZONE_SIDE = { [1433] = "Alliance", [1429] = "Alliance", [1455] = "Alliance", [1436] = "Alliance", [1432] = "Alliance",
+  [1431] = "Alliance", [1437] = "Alliance", [1439] = "Alliance",
+  [1421] = "Horde", [1420] = "Horde", [1413] = "Horde", [1454] = "Horde" }
+local SIDE_COLOR = { Alliance = { 0.3, 0.62, 1 }, Horde = { 1, 0.28, 0.22 } }
+function ns.BookSide(map) return ZONE_SIDE[map] end
+-- Ensembles repliés (page des livres) : gardés d'une session à l'autre
+local function setFolds()
+  if not ns.db then return {} end
+  if type(ns.db.bookSetsFold) ~= "table" then ns.db.bookSetsFold = {} end
+  return ns.db.bookSetsFold
+end
 function ns.LibraryBooks()
   local out, n = {}, { done = 0, bag = 0, bank = 0, todo = 0 }
   local m = marks()
   for _, b in ipairs(ns.LIEUX and ns.LIEUX.livres or {}) do
     local st = (done(b[1]) or m[b[1]]) and "done" or count(b[2], false) > 0 and "bag" or count(b[2], true) > 0 and "bank" or "todo"
     n[st] = n[st] + 1
-    out[#out + 1] = { q = b[1], item = b[2], map = b[3], x = b[4], y = b[5], title = L(b[6], b[7]), where = L(b[8], b[9]), state = st }
+    out[#out + 1] = { q = b[1], item = b[2], map = b[3], x = b[4], y = b[5], title = L(b[6], b[7]), where = L(b[8], b[9]), state = st,
+      set = bookSet(b[1]), side = ZONE_SIDE[b[3]] }
   end
   return out, n
 end
@@ -100,18 +122,32 @@ PAGE_FUNCS.books = function()
       for _, id in ipairs(t.items) do list[#list + 1] = { id = id, key = "livreo:" .. id, indent = 18, sub = ns.FrEn("Au choix", "Your choice"), right = "", right2 = "" } end
     end
   end
-  -- À trouver : par zone
-  local todo = {}
-  for _, b in ipairs(books) do if b.state == "todo" then todo[#todo + 1] = b end end
+  -- À trouver : par ensemble (repliable), puis par zone ; le camp de la zone à droite
+  local todo, bySet = {}, {}
+  for _, b in ipairs(books) do if b.state == "todo" then todo[#todo + 1] = b; bySet[b.set] = (bySet[b.set] or 0) + 1 end end
   table.sort(todo, function(a, b)
+    if a.set ~= b.set then return a.set < b.set end
     local za, zb = ns.UiMapName(a.map), ns.UiMapName(b.map)
     if za ~= zb then return za < zb end
     return a.title < b.title
   end)
   list[#list + 1] = { header = "À trouver", count = #todo }
+  local folds, lastSet = setFolds(), nil
   for _, b in ipairs(todo) do
-    list[#list + 1] = bookRow(b, { right = "", right2 = "", tip = "Clic : un repère sur la carte · Clic droit : le marquer rapporté",
-      onClick = function() ns.GoTo(b.map, b.x, b.y, b.title, true) end, onRightClick = function() ns.ToggleBookMark(b.q); ns:RefreshHub() end })
+    if b.set ~= lastSet then
+      lastSet = b.set
+      local k, open = b.set, not folds[b.set]
+      list[#list + 1] = { key = "livreset:" .. k, title = ns.FrEn("Ensemble " .. k .. " · niveau " .. SETS[k].lvl, "Set " .. k .. " · level " .. SETS[k].lvl),
+        icon = BOOK, quality = 1, sub = ns.FrEn(bySet[k] > 1 and (bySet[k] .. " livres à trouver") or "1 livre à trouver", bySet[k] > 1 and (bySet[k] .. " books to find") or "1 book to find"),
+        right = tostring(bySet[k]) .. "  " .. (open and "|TInterface\\Buttons\\UI-MinusButton-Up:20:20|t" or "|TInterface\\Buttons\\UI-PlusButton-Up:20:20|t"), right2 = "",
+        tip = open and "Clic : replier" or "Clic : déplier",
+        onClick = function() folds[k] = open or nil; ns:ShowHub("books") end }
+    end
+    if not folds[b.set] then
+      list[#list + 1] = bookRow(b, { indent = 18, right = b.side or "", rightColor = b.side and SIDE_COLOR[b.side] or nil, right2 = "",
+        tip = "Clic : un repère sur la carte · Clic droit : le marquer rapporté",
+        onClick = function() ns.GoTo(b.map, b.x, b.y, b.title, true) end, onRightClick = function() ns.ToggleBookMark(b.q); ns:RefreshHub() end })
+    end
   end
   if #todo == 0 then list[#list + 1] = { title = "Tu as trouvé tous les livres", quality = 1, icon = BOOK, sub = "Il ne reste qu'à les rapporter, s'il en reste dans tes sacs." } end
   -- Rapportés
@@ -126,6 +162,39 @@ PAGE_FUNCS.books = function()
     end
   end
   showRows(list)
+end
+
+-- Un livre choisi sur la carte (clic sur son repère, ConfortLieux.lua) : la page des livres, son ensemble déplié, la
+-- liste amenée sur lui et sa ligne surlignée quelques secondes
+local flash = 0
+function ns.ShowBook(q)
+  if bookSet(q) then setFolds()[bookSet(q)] = nil end
+  ns:ShowHub("books")
+  local key = "livre:" .. q
+  local L = hub.list
+  local y
+  for i, d in ipairs(L or {}) do if d.key == key then y = math.max(0, L.y[i] - 40) end end
+  if not y then return false end
+  local function go()
+    local maxS = hub.scroll.GetVerticalScrollRange and hub.scroll:GetVerticalScrollRange()
+    hub.scroll:SetVerticalScroll(ns.isNum(maxS) and maxS > 0 and math.min(y, maxS) or y)
+    ns._DrawRows()
+  end
+  pcall(go)
+  hub.selKey = key
+  ns:ShowHub("books") -- (même page : la liste garde sa place, la ligne est surlignée)
+  if C_Timer then
+    C_Timer.After(0, function() if hub.page == "books" then pcall(go) end end)
+    flash = flash + 1
+    local mine = flash
+    C_Timer.After(5, function()
+      if mine == flash and hub.selKey == key and hub.page == "books" then
+        hub.selKey = false
+        if hub:IsShown() then ns:ShowHub("books") end
+      end
+    end)
+  end
+  return true
 end
 
 -- Un livre ramassé ou rapporté : la page se met à jour si elle est affichée

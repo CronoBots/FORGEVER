@@ -2157,14 +2157,14 @@ end
 local function clearInst(v)
   v.maxOff, v.redraw = {}, false
   for _, h in pairs(HINTS[v] or {}) do h:Hide() end
-  for _, k in ipairs({ "cards", "bossRows", "loot", "questRows", "bandHeads" }) do for _, x in ipairs(v[k]) do x:Hide() end end
+  for _, k in ipairs({ "cards", "bossRows", "loot", "questRows", "bandHeads", "lines" }) do for _, x in ipairs(v[k] or {}) do x:Hide() end end
   for _, k in ipairs({ "qinfo", "empty", "bossHead", "go", "journal", "rewardHead", "target" }) do if v[k] then v[k]:Hide() end end
 end
 
 -- Case ou ligne arrivée sous la souris après un cran de molette : son survol et son infobulle remplacent les anciens
 local function hoverInst(v)
-  for _, k in ipairs({ "loot", "bossRows", "questRows", "cards" }) do
-    for _, c in ipairs(v[k]) do
+  for _, k in ipairs({ "loot", "bossRows", "questRows", "cards", "lines" }) do
+    for _, c in ipairs(v[k] or {}) do
       if c:IsShown() and c.IsMouseOver and c:IsMouseOver() then
         local f = c:GetScript("OnEnter")
         if f then f(c) end
@@ -2179,7 +2179,7 @@ local function buildInstView(f)
   v:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, LIST_TOP)
   v:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", 0, 0)
   v:EnableMouseWheel(true)
-  v.cards, v.bossRows, v.loot = {}, {}, {}
+  v.cards, v.bossRows, v.loot, v.lines = {}, {}, {}, {}
   -- maxOff : jusqu'où chaque colonne défile ; redraw : redessine la vue affichée avec ce qui est déjà calculé
   -- (un cran de molette ne refait ni le titre, ni les boutons, ni les calculs de la page)
   v.maxOff, v.redraw = {}, false
@@ -2219,6 +2219,53 @@ local function buildInstView(f)
   return v
 end
 
+-- Territoire de l'entrée (Instances.lua) : son nom dans sa couleur, comme les blasons des camps
+local TERRITORY_HEX = { Alliance = "4d9eff", Horde = "ff4838" }
+local function territoryText(zid)
+  local t = ns.InstanceTerritory and ns.InstanceTerritory(zid)
+  if not t then return nil end
+  return "|cff" .. TERRITORY_HEX[t] .. ns.Tr(t == "Horde" and "Terre de la Horde" or "Terre de l'Alliance") .. "|r", t
+end
+ns._InstTerritoryText = territoryText
+-- Une carte ou une ligne de la liste : infobulle, clics (les deux vues se partagent les mêmes)
+local function instEnter(self)
+  edge(self, accent(), 1)
+  if not self.info then return end
+  local x = self.info
+  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  ns.TrAdd(GameTooltip, x.name, 1, 0.86, 0.45)
+  ns.TrAdd(GameTooltip, string.format("%s · niveau %s · %d joueurs", x.raid and "Raid" or "Donjon", x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max), x.size), 0.85, 0.88, 0.92)
+  if ns.IsForeverNew and ns.IsForeverNew(x.zid) then ns.TrAdd(GameTooltip, "Nouveau dans Forever", 0.4, 0.95, 0.5) end
+  local terr = territoryText(x.zid)
+  if terr then GameTooltip:AddLine(terr .. ns.Tr(" : l'autre camp y entre aussi, en terre ennemie."), 0.85, 0.88, 0.92, true) end
+  ns.TrAdd(GameTooltip, string.format("%d objets · %d améliorations pour toi", x.count, x.ups), 0.85, 0.88, 0.92)
+  local qn, qd = ns:InstanceQuestCount(x.zid)
+  if qn > 0 then ns.TrAdd(GameTooltip, string.format("%d quêtes pour ton camp · %d rendues", qn, qd), 0.85, 0.88, 0.92) end
+  if not x.open then ns.TrAdd(GameTooltip, "Ouverture : " .. ns.OpenDateText(x.date), 1, 0.6, 0.25) end
+  -- Tes passages (historique des courses) : combien, en combien de temps
+  local rn, avg, rec = 0, nil, nil
+  if ns.RunStats then rn, avg, rec = ns.RunStats(x.zid) end
+  if rn > 0 then ns.TrAdd(GameTooltip, "Tes passages : " .. rn .. " · moyenne " .. ns.RunClock(avg) .. (rec and (" · record " .. ns.RunClock(rec)) or ""), 0.85, 0.88, 0.92) end
+  ns._InstKeyTip(GameTooltip, x.zid)
+  local map = ns.InstanceEntrance(x.zid)
+  local zone = map and ns._MapName(map)
+  if zone then ns.TrAdd(GameTooltip, ns.FrEn("Entrée : ", "Entrance: ") .. zone, 0.85, 0.88, 0.92) end
+  ns.TrAdd(GameTooltip, "Clic : boss, butin et quêtes", 0.6, 0.6, 0.6)
+  if map then ns.TrAdd(GameTooltip, "Clic droit : l'entrée sur la carte", 0.6, 0.6, 0.6) end
+  GameTooltip:Show()
+end
+local function instLeave(self) edge(self, skin().border, 1); GameTooltip:Hide() end
+local function instClick(self, button)
+  if not self.zid then return end
+  if button == "RightButton" then
+    local map, x, y = ns.InstanceEntrance(self.zid)
+    if map then ns.GoTo(map, x, y, ns.InstanceName(self.zid), true) end
+    return
+  end
+  hub.instSel = self.zid; hub.instTab = "boss"; hub.instBoss = self.info and self.info.bossHit or false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0
+  resetScroll(); ns:ShowHub("instances")
+end
+
 local function instCard(v, i)
   local c = v.cards[i]
   if c then return c end
@@ -2230,6 +2277,8 @@ local function instCard(v, i)
   c.band = shade(c, "ARTWORK", 0.85, 0.2); c.band:SetPoint("TOPLEFT"); c.band:SetPoint("TOPRIGHT"); c.band:SetHeight(48)
   c.name = text(c, "GameFontNormalLarge", 18, "bold"); c.name:SetPoint("TOPLEFT", 14, -12); c.name:SetPoint("RIGHT", c, "RIGHT", -12, 0)
   c.name:SetJustifyH("LEFT"); pcall(c.name.SetWordWrap, c.name, false)
+  -- Instance ajoutée par Forever : « Nouveau », sous son nom
+  c.new = text(c, "GameFontHighlightSmall", 11, "bold"); c.new:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3); c.new:SetTextColor(0.4, 0.95, 0.5)
   c.tag = text(c, "GameFontHighlight", 13, "medium"); c.tag:SetPoint("BOTTOMRIGHT", -14, 30); c.tag:SetJustifyH("RIGHT")
   c.crest = c:CreateTexture(nil, "OVERLAY", nil, 2); c.crest:SetSize(20, 20); c.crest:SetPoint("RIGHT", c.tag, "LEFT", -4, 0)
   c.tick = c:CreateTexture(nil, "OVERLAY", nil, 3); c.tick:SetSize(18, 18); c.tick:SetTexture(INST_ICON.questDone)
@@ -2240,42 +2289,37 @@ local function instCard(v, i)
   c.key = c:CreateTexture(nil, "OVERLAY", nil, 5); c.key:SetSize(22, 22); c.key:SetPoint("TOPRIGHT", -12, -13)
   pcall(c.key.SetTexCoord, c.key, 0.08, 0.92, 0.08, 0.92)
   c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  for _, t in ipairs({ c.name, c.tag, c.lvl, c.ups }) do pcall(t.SetShadowOffset, t, 1, -1); pcall(t.SetShadowColor, t, 0, 0, 0, 1) end
-  c:SetScript("OnEnter", function(self)
-    edge(self, accent(), 1)
-    if not self.info then return end
-    local x = self.info
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    ns.TrAdd(GameTooltip, x.name, 1, 0.86, 0.45)
-    ns.TrAdd(GameTooltip, string.format("%s · niveau %s · %d joueurs", x.raid and "Raid" or "Donjon", x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max), x.size), 0.85, 0.88, 0.92)
-    ns.TrAdd(GameTooltip, string.format("%d objets · %d améliorations pour toi", x.count, x.ups), 0.85, 0.88, 0.92)
-    local qn, qd = ns:InstanceQuestCount(x.zid)
-    if qn > 0 then ns.TrAdd(GameTooltip, string.format("%d quêtes pour ton camp · %d rendues", qn, qd), 0.85, 0.88, 0.92) end
-    if not x.open then ns.TrAdd(GameTooltip, "Ouverture : " .. ns.OpenDateText(x.date), 1, 0.6, 0.25) end
-    -- Tes passages (historique des courses) : combien, en combien de temps
-    local rn, avg, rec = 0, nil, nil
-    if ns.RunStats then rn, avg, rec = ns.RunStats(x.zid) end
-    if rn > 0 then ns.TrAdd(GameTooltip, "Tes passages : " .. rn .. " · moyenne " .. ns.RunClock(avg) .. (rec and (" · record " .. ns.RunClock(rec)) or ""), 0.85, 0.88, 0.92) end
-    ns._InstKeyTip(GameTooltip, x.zid)
-    local map = ns.InstanceEntrance(x.zid)
-    local zone = map and ns._MapName(map)
-    if zone then ns.TrAdd(GameTooltip, ns.FrEn("Entrée : ", "Entrance: ") .. zone, 0.85, 0.88, 0.92) end
-    ns.TrAdd(GameTooltip, "Clic : boss, butin et quêtes", 0.6, 0.6, 0.6)
-    if map then ns.TrAdd(GameTooltip, "Clic droit : l'entrée sur la carte", 0.6, 0.6, 0.6) end
-    GameTooltip:Show()
-  end)
-  c:SetScript("OnLeave", function(self) edge(self, skin().border, 1); GameTooltip:Hide() end)
-  c:SetScript("OnClick", function(self, button)
-    if not self.zid then return end
-    if button == "RightButton" then
-      local map, x, y = ns.InstanceEntrance(self.zid)
-      if map then ns.GoTo(map, x, y, ns.InstanceName(self.zid), true) end
-      return
-    end
-    hub.instSel = self.zid; hub.instTab = "boss"; hub.instBoss = self.info and self.info.bossHit or false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0
-    resetScroll(); ns:ShowHub("instances")
-  end)
+  for _, t in ipairs({ c.name, c.tag, c.lvl, c.ups, c.new }) do pcall(t.SetShadowOffset, t, 1, -1); pcall(t.SetShadowColor, t, 0, 0, 0, 1) end
+  c:SetScript("OnEnter", instEnter)
+  c:SetScript("OnLeave", instLeave)
+  c:SetScript("OnClick", instClick)
   v.cards[i] = c
+  return c
+end
+
+-- Vue en liste : une ligne par instance (petite illustration, nom, niveau, zone, territoire ; quêtes, clé, gains à droite)
+local function instLine(v, i)
+  local c = v.lines[i]
+  if c then return c end
+  c = CreateFrame("Button", nil, v)
+  c.bg = c:CreateTexture(nil, "BACKGROUND"); c.bg:SetAllPoints()
+  c.art = c:CreateTexture(nil, "BACKGROUND", nil, 1); c.art:SetPoint("TOPLEFT", 1, -1); c.art:SetPoint("BOTTOMLEFT", 1, 1); c.art:SetWidth(96)
+  c.name = text(c, "GameFontNormal", 14, "bold"); c.name:SetPoint("TOPLEFT", c.art, "TOPRIGHT", 12, -5)
+  c.name:SetJustifyH("LEFT"); pcall(c.name.SetWordWrap, c.name, false)
+  c.new = text(c, "GameFontHighlightSmall", 11, "bold"); c.new:SetPoint("LEFT", c.name, "RIGHT", 8, 0); c.new:SetTextColor(0.4, 0.95, 0.5)
+  c.lvl = text(c, "GameFontHighlightSmall", 12, "medium"); c.lvl:SetPoint("BOTTOMLEFT", c.art, "BOTTOMRIGHT", 12, 5)
+  c.ups = text(c, "GameFontHighlightSmall", 12, "medium"); c.ups:SetPoint("BOTTOMRIGHT", -12, 5); c.ups:SetJustifyH("RIGHT")
+  c.tag = text(c, "GameFontHighlight", 13, "medium"); c.tag:SetPoint("TOPRIGHT", -44, -5); c.tag:SetJustifyH("RIGHT")
+  c.crest = c:CreateTexture(nil, "OVERLAY", nil, 2); c.crest:SetSize(16, 16); c.crest:SetPoint("RIGHT", c.tag, "LEFT", -4, 0)
+  c.tick = c:CreateTexture(nil, "OVERLAY", nil, 3); c.tick:SetSize(16, 16); c.tick:SetTexture(INST_ICON.questDone)
+  c.key = c:CreateTexture(nil, "OVERLAY", nil, 5); c.key:SetSize(20, 20); c.key:SetPoint("TOPRIGHT", -12, -4)
+  pcall(c.key.SetTexCoord, c.key, 0.08, 0.92, 0.08, 0.92)
+  c.line = c:CreateTexture(nil, "OVERLAY", nil, 4); c.line:SetPoint("TOPLEFT", c.art, "TOPRIGHT", 0, 0); c.line:SetPoint("BOTTOMLEFT", c.art, "BOTTOMRIGHT", 0, 0); c.line:SetWidth(2)
+  c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  c:SetScript("OnEnter", instEnter)
+  c:SetScript("OnLeave", instLeave)
+  c:SetScript("OnClick", instClick)
+  v.lines[i] = c
   return c
 end
 
@@ -2371,34 +2415,59 @@ local function fillLoot(c, x, npc)
   c:Show()
 end
 
--- Vue « cartes » : une carte illustrée par instance
--- Bande de niveau d'une instance (liste par niveau) : les raids à part, les donjons par dizaine
+-- Vue « cartes » (une carte illustrée par instance) ou « liste » (une ligne par instance)
+-- Bande d'une instance (liste par niveau) : les donjons par dizaine de niveaux, les raids par taille (10, 20, 40 joueurs)
 local function bandOf(x)
-  if x.raid then return "r", "Raids" end
+  if x.raid then
+    local n = x.size or 40
+    return "r" .. n, ns.FrEn(string.format("Raids de %d joueurs", n), string.format("%d-player raids", n))
+  end
   local b = math.min(50, math.floor((x.min or 1) / 10) * 10)
   return "b" .. b, ns.FrEn(string.format("Niveaux %d à %d", math.max(1, b), b == 50 and 60 or b + 9), string.format("Levels %d to %d", math.max(1, b), b == 50 and 60 or b + 9))
 end
 ns._InstBandOf = bandOf
--- En-tête d'une bande : clic pour la replier ou la rouvrir
+-- Bandes repliées, bandes masquées par le joueur, vue choisie : gardées d'une session à l'autre, pour tout le compte
+local function bandState(k)
+  if not ns.db then return {} end
+  if type(ns.db[k]) ~= "table" then ns.db[k] = {} end
+  return ns.db[k]
+end
+local function folds() return bandState("instFold") end
+local function hiddenBands() return bandState("instHidden") end
+ns._InstFolds, ns._InstHidden = folds, hiddenBands
+local HIDDEN_ROW = "hidden" -- (ligne « tranches masquées » en bas de la liste)
+-- En-tête d'une bande : clic pour la replier ou la rouvrir, clic droit pour la masquer
 local function bandHead(v, i)
   v.bandHeads = v.bandHeads or {}
   local h = v.bandHeads[i]
   if h then return h end
   h = CreateFrame("Button", nil, v)
+  h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   h.fold = h:CreateTexture(nil, "ARTWORK"); h.fold:SetSize(14, 14); h.fold:SetPoint("LEFT", 4, 0)
   h.label = text(h, "GameFontNormal", 13, "bold"); h.label:SetPoint("LEFT", h.fold, "RIGHT", 8, 0)
   h.count = text(h, "GameFontHighlightSmall", 11, "medium"); h.count:SetPoint("LEFT", h.label, "RIGHT", 10, 0)
   h.rule = h:CreateTexture(nil, "ARTWORK"); h.rule:SetHeight(1); h.rule:SetPoint("LEFT", h.count, "RIGHT", 10, 0); h.rule:SetPoint("RIGHT", h, "RIGHT", -4, 0)
   h.key = false
-  h:SetScript("OnClick", function(self)
+  h:SetScript("OnClick", function(self, button)
     if not self.key then return end
-    hub.instFold = hub.instFold or {}
-    hub.instFold[self.key] = not hub.instFold[self.key] or nil
+    if self.key == HIDDEN_ROW then
+      for k in pairs(hiddenBands()) do hiddenBands()[k] = nil end
+    elseif button == "RightButton" then
+      hiddenBands()[self.key] = true
+      hub.instOff = 0
+    else
+      folds()[self.key] = not folds()[self.key] or nil
+    end
+    GameTooltip:Hide()
     ns:ShowHub("instances")
   end)
   h:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    ns.TrAdd(GameTooltip, hub.instFold and hub.instFold[self.key] and "Clic : déplier" or "Clic : replier", 0.75, 0.75, 0.75)
+    if self.key == HIDDEN_ROW then ns.TrAdd(GameTooltip, "Clic : les réafficher", 0.75, 0.75, 0.75)
+    else
+      ns.TrAdd(GameTooltip, folds()[self.key] and "Clic : déplier" or "Clic : replier", 0.75, 0.75, 0.75)
+      ns.TrAdd(GameTooltip, "Clic droit : masquer cette tranche (par exemple quand tu l'as dépassée)", 0.75, 0.75, 0.75, true)
+    end
     GameTooltip:Show()
   end)
   h:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2414,18 +2483,46 @@ local function levelColor(x, lvl)
   if lvl >= x.min - 2 and lvl <= x.max + 2 then return 0.55, 1, 0.6 end
   return 0.92, 0.92, 0.92
 end
-local function drawInstCards(v, list, bands)
+-- Ce que montrent une carte et une ligne : clé, quêtes de ton camp, ce que tu y gagnes
+local function fillInstCommon(c, x, crest)
+  local keys = ns:DungeonKeys(x.zid)
+  local k = keys[1]
+  for _, e in ipairs(keys) do if e.need then k = e end end
+  c.key:SetShown(k ~= nil)
+  if k then
+    local ok, ic = pcall(C_Item.GetItemIconByID, k.item)
+    c.key:SetTexture(ok and ic or 134235)
+    pcall(c.key.SetDesaturated, c.key, not k.have); c.key:SetAlpha(k.have and 1 or 0.75)
+  end
+  -- Quêtes de ton camp : « 4/6 quêtes » (rendues / total), « 3 quêtes » si aucune n'est rendue
+  local qn, qd = ns:InstanceQuestCount(x.zid)
+  local word = qn > 1 and "quêtes" or "quête"
+  c.tag:SetText(qn > 0 and ((qd > 0 and (qd .. "/" .. qn) or tostring(qn)) .. " " .. word) or "")
+  c.tag:SetTextColor(0.92, 0.92, 0.92)
+  c.crest:SetShown(qn > 0 and crest ~= nil)
+  if crest then c.crest:SetTexture(crest) end
+  c.tick:ClearAllPoints(); c.tick:SetPoint("RIGHT", c.crest:IsShown() and c.crest or c.tag, "LEFT", -4, 0)
+  c.tick:SetShown(qn > 0 and qd >= qn)
+  c.new:SetText(ns.IsForeverNew and ns.IsForeverNew(x.zid) and "Nouveau" or "")
+  if not x.open then c.ups:SetText((x.date == nil or x.date == ns.LATER_DATE) and "à venir" or ns.OpenDateText(x.date)); c.ups:SetTextColor(1, 0.6, 0.25)
+  elseif x.bossHit then c.ups:SetText("Boss : " .. (ns.NpcName(x.bossHit) or "?")); c.ups:SetTextColor(1, 0.82, 0)
+  elseif x.ups > 0 then c.ups:SetText(string.format("%d amélioration%s · max +%.0f", x.ups, x.ups > 1 and "s" or "", x.best)); c.ups:SetTextColor(0.35, 1, 0.45)
+  else c.ups:SetText(x.count .. (x.count > 1 and " objets" or " objet")); c.ups:SetTextColor(0.8, 0.82, 0.86) end
+  return k
+end
+local function drawInstCards(v, list, bands, hidden, lines)
   clearInst(v); v.banner:Hide()
   local W = v:GetWidth(); if not (ns.isNum(W) and W > 100) then W = BODY_W end
   local H = v:GetHeight(); if not (ns.isNum(H) and H > 100) then H = 440 end
   H = H - 20 -- place pour l'indication de défilement
-  -- Trois rangées de trois cartes par page, assez hautes pour voir l'illustration
+  -- Cartes : trois rangées de trois par page, assez hautes pour voir l'illustration. Liste : une ligne par instance.
   local gap, COLS, HEAD_H = 12, 3, 30
   local ch = math.max(104, math.min(168, math.floor((H + gap) / 3) - gap))
+  if lines then gap, COLS, ch = 4, 1, 46 end
   local cw = math.floor((W - gap * (COLS - 1)) / COLS)
   local crest = factionCrest()
-  -- Rangées : trois cartes, ou l'en-tête d'une bande de niveau (repliable)
-  local rows, fold = {}, hub.instFold or {}
+  -- Rangées : des cartes (une ligne), ou l'en-tête d'une bande de niveau (repliable)
+  local rows, fold = {}, folds()
   for _, x in ipairs(list) do
     if bands then
       local key, label = bandOf(x)
@@ -2439,16 +2536,20 @@ local function drawInstCards(v, list, bands)
       last.cards[#last.cards + 1] = x
     end
   end
+  -- Tranches masquées par le joueur : une ligne en bas pour les réafficher
+  if (hidden or 0) > 0 then rows[#rows + 1] = { head = { key = HIDDEN_ROW, n = hidden,
+    label = ns.FrEn(hidden > 1 and (hidden .. " tranches masquées") or "1 tranche masquée", hidden > 1 and (hidden .. " hidden brackets") or "1 hidden bracket") } } end
   local function hOf(r) return r.head and HEAD_H or ch end
   -- Défilement par rangée : jamais plus loin que ce qui remplit la page
   local maxOff, left = #rows, H + gap
   while maxOff > 0 and left - (hOf(rows[maxOff]) + gap) >= 0 do left = left - (hOf(rows[maxOff]) + gap); maxOff = maxOff - 1 end
   hub.instOff = math.max(0, math.min(hub.instOff or 0, maxOff))
   v.maxOff.instOff = maxOff
-  v.redraw = function() drawInstCards(v, list, bands) end
+  v.redraw = function() drawInstCards(v, list, bands, hidden, lines) end
   local first = 1
   for i = 1, hub.instOff do if rows[i].cards then first = first + #rows[i].cards end end
   local lvl = UnitLevel("player") or 60
+  local s = skin()
   local n, nh, y = 0, 0, 0
   for ri = hub.instOff + 1, #rows do
     local r = rows[ri]
@@ -2458,52 +2559,57 @@ local function drawInstCards(v, list, bands)
       local h = bandHead(v, nh)
       h:ClearAllPoints(); h:SetSize(W, HEAD_H); h:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -y)
       h.key = r.head.key
-      local folded = fold[r.head.key]
-      h.fold:SetTexture(folded and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
-      h.label:SetText(r.head.label); h.label:SetTextColor(rgb(accent()))
-      h.count:SetText(r.head.n .. (r.head.key == "r" and (r.head.n > 1 and " raids" or " raid") or (r.head.n > 1 and " donjons" or " donjon")) .. (folded and " · replié" or ""))
-      h.count:SetTextColor(rgb(skin().muted))
-      pcall(h.rule.SetColorTexture, h.rule, rgb(skin().border))
+      if r.head.key == HIDDEN_ROW then
+        h.fold:SetTexture("Interface\\Buttons\\UI-PlusButton-Up")
+        h.label:SetText(r.head.label); h.label:SetTextColor(rgb(s.muted))
+        h.count:SetText("clic : les réafficher")
+      else
+        local folded = fold[r.head.key]
+        h.fold:SetTexture(folded and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+        h.label:SetText(r.head.label); h.label:SetTextColor(rgb(accent()))
+        h.count:SetText(r.head.n .. (r.head.key:sub(1, 1) == "r" and (r.head.n > 1 and " raids" or " raid") or (r.head.n > 1 and " donjons" or " donjon")) .. (folded and " · replié" or ""))
+      end
+      h.count:SetTextColor(rgb(s.muted))
+      pcall(h.rule.SetColorTexture, h.rule, rgb(s.border))
       h:Show()
     end
     for col, x in ipairs(r.cards or {}) do
-    n = n + 1
-    local c = instCard(v, n)
-    c:ClearAllPoints(); c:SetSize(cw, ch); c:SetPoint("TOPLEFT", v, "TOPLEFT", (col - 1) * (cw + gap), -y)
-    c.zid, c.info = x.zid, x
-    setInstArt(c.art, x.zid, cw, ch)
-    c.name:SetText(x.name); c.name:SetTextColor(1, 0.82, 0.3)
-    local keys = ns:DungeonKeys(x.zid)
-    local k = keys[1]
-    for _, e in ipairs(keys) do if e.need then k = e end end
-    c.key:SetShown(k ~= nil)
-    if k then
-      local ok, ic = pcall(C_Item.GetItemIconByID, k.item)
-      c.key:SetTexture(ok and ic or 134235)
-      pcall(c.key.SetDesaturated, c.key, not k.have); c.key:SetAlpha(k.have and 1 or 0.75)
-    end
-    c.name:SetPoint("RIGHT", c, "RIGHT", k and -40 or -12, 0)
-    -- Quêtes de ton camp : « 4/6 quêtes » (rendues / total), « 3 quêtes » si aucune n'est rendue
-    local qn, qd = ns:InstanceQuestCount(x.zid)
-    local word = qn > 1 and "quêtes" or "quête"
-    c.tag:SetText(qn > 0 and ((qd > 0 and (qd .. "/" .. qn) or tostring(qn)) .. " " .. word) or "")
-    c.tag:SetTextColor(0.92, 0.92, 0.92)
-    c.crest:SetShown(qn > 0 and crest ~= nil)
-    if crest then c.crest:SetTexture(crest) end
-    c.tick:ClearAllPoints(); c.tick:SetPoint("RIGHT", c.crest:IsShown() and c.crest or c.tag, "LEFT", -4, 0)
-    c.tick:SetShown(qn > 0 and qd >= qn)
-    local forMe = x.open and lvl >= x.min - 2 and lvl <= x.max + 2
-    c.lvl:SetText("niv. " .. (x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max))
-      .. (x.raid and (" · Raid · " .. x.size .. " joueurs") or ""))
-    c.lvl:SetTextColor(levelColor(x, lvl))
-    local a = accent()
-    pcall(c.line.SetColorTexture, c.line, a[1], a[2], a[3], 0.85)
-    if not x.open then c.ups:SetText((x.date == nil or x.date == ns.LATER_DATE) and "à venir" or ns.OpenDateText(x.date)); c.ups:SetTextColor(1, 0.6, 0.25)
-    elseif x.bossHit then c.ups:SetText("Boss : " .. (ns.NpcName(x.bossHit) or "?")); c.ups:SetTextColor(1, 0.82, 0)
-    elseif x.ups > 0 then c.ups:SetText(string.format("%d amélioration%s · max +%.0f", x.ups, x.ups > 1 and "s" or "", x.best)); c.ups:SetTextColor(0.35, 1, 0.45)
-    else c.ups:SetText(x.count .. (x.count > 1 and " objets" or " objet")); c.ups:SetTextColor(0.8, 0.82, 0.86) end
-    edge(c, skin().border)
-    c:Show()
+      n = n + 1
+      local c = lines and instLine(v, n) or instCard(v, n)
+      c:ClearAllPoints(); c:SetSize(cw, ch); c:SetPoint("TOPLEFT", v, "TOPLEFT", (col - 1) * (cw + gap), -y)
+      c.zid, c.info = x.zid, x
+      local terr = territoryText(x.zid)
+      local lvlText = "niv. " .. (x.min == x.max and tostring(x.min) or (x.min .. "-" .. x.max))
+      if lines then
+        setInstArt(c.art, x.zid, 96, ch - 2)
+        pcall(c.bg.SetColorTexture, c.bg, rgb(s.row))
+        c.name:SetText(x.name); c.name:SetTextColor(1, 0.82, 0.3)
+        local k = fillInstCommon(c, x, crest)
+        c.tag:ClearAllPoints(); c.tag:SetPoint("TOPRIGHT", k and -40 or -12, -6)
+        local map = ns.InstanceEntrance(x.zid)
+        local zone = map and ns._MapName(map)
+        c.lvl:SetText(lvlText .. (x.raid and (" · " .. x.size .. " joueurs") or "")
+          .. (zone and ("  |cff" .. string.format("%02x%02x%02x", math.floor(s.muted[1] * 255 + 0.5), math.floor(s.muted[2] * 255 + 0.5), math.floor(s.muted[3] * 255 + 0.5)) .. "· " .. zone .. "|r") or "")
+          .. (terr and ("  · " .. terr) or ""))
+        c.lvl:SetTextColor(levelColor(x, lvl))
+        -- Le nom laisse la place aux quêtes et à la clé (et à « Nouveau » juste après lui)
+        local tw = c.tag:GetStringWidth()
+        c.name:SetWidth(math.max(80, cw - 110 - ((ns.isNum(tw) and tw or 60) + 90) - (c.new:GetText() ~= "" and 70 or 0)))
+      else
+        setInstArt(c.art, x.zid, cw, ch)
+        c.name:SetText(x.name); c.name:SetTextColor(1, 0.82, 0.3)
+        local k = fillInstCommon(c, x, crest)
+        c.name:SetPoint("RIGHT", c, "RIGHT", k and -40 or -12, 0)
+        -- (sous le nom : « Nouveau », et le territoire de l'entrée ; le bas de la carte garde le niveau et les gains)
+        local isNew = c.new:GetText() ~= ""
+        if terr then c.new:SetText((isNew and "Nouveau  ·  " or "") .. terr) end
+        c.lvl:SetText(lvlText .. (x.raid and (" · Raid · " .. x.size .. " joueurs") or ""))
+        c.lvl:SetTextColor(levelColor(x, lvl))
+      end
+      local a = accent()
+      pcall(c.line.SetColorTexture, c.line, a[1], a[2], a[3], 0.85)
+      edge(c, s.border)
+      c:Show()
     end
     y = y + hOf(r) + gap
   end
@@ -2683,10 +2789,13 @@ PAGE_FUNCS.instances = function()
     for _, g in ipairs(bosses) do if g.npc ~= 0 then nb = nb + 1 end end
     local all = nb
     for _, r in ipairs(ns.RAIDS or {}) do if r.zid == zid and (r.boss or 0) > all then all = r.boss end end
-    hub.pageSub:SetText(string.format("%s · niveau %s · %d joueurs · %s%s. En vert : ce qui t'améliore pour ta spé.",
+    -- (à la suite : territoire de l'entrée, instance ajoutée par Forever)
+    local terr = territoryText(zid)
+    hub.pageSub:SetText(string.format("%s · niveau %s · %d joueurs · %s%s%s. En vert : ce qui t'améliore pour ta spé.%s",
       ns.IsRaidInstance(zid) and "Raid" or "Donjon", lvl, info and info[3] or 5, all .. ns.FrEn(" boss", all == 1 and " boss" or " bosses")
         .. (all > nb and ns.FrEn(", butin connu pour " .. nb, ", loot known for " .. nb) or ""),
-      nq > 0 and " · " .. ns.N(nq, "quête", "quêtes") or ""))
+      nq > 0 and " · " .. ns.N(nq, "quête", "quêtes") or "", terr and (" · " .. terr) or "",
+      ns.IsForeverNew and ns.IsForeverNew(zid) and " Nouveau dans Forever." or ""))
     hub.toolFirst = true
     toolButton(1, "← Retour", 90, function() hub.instSel = false; hub.instBoss = false; resetScroll(); ns:ShowHub("instances") end)
     -- Flèches : l'instance d'avant ou d'après, dans l'ordre de la liste (celle affichée en dernier, sinon par niveau)
@@ -2778,12 +2887,20 @@ PAGE_FUNCS.instances = function()
   local filters = { { "level", "À mon niveau", "à mon niveau" }, { "all", "Tous", "tous" }, { "d", "Donjons", "donjons" }, { "r", "Raids", "raids" }, { "soon", "À venir", "à venir" } }
   ns._ToolChoice(1, "Afficher", filters, hub.instFilter, function(v) hub.instFilter = v; hub.instOff = 0; resetScroll(); ns:ShowHub("instances") end)
   local sorts = { { "level", "Par niveau", "par niveau" }, { "high", "Plus hauts d'abord", "plus hauts d'abord" }, { "name", "Par nom", "par nom" },
-    { "ups", "Améliorations", "améliorations d'abord" } }
+    { "zone", "Par zone", "par zone" }, { "quests", "Quêtes à faire", "quêtes à faire d'abord" }, { "ups", "Améliorations", "améliorations d'abord" } }
   ns._ToolChoice(2, "Trier", sorts, hub.instSort or "level", function(v) hub.instSort = v ~= "level" and v or false; hub.instOff = 0; resetScroll(); ns:ShowHub("instances") end)
+  -- Vue : cartes illustrées ou liste compacte (gardée d'une session à l'autre)
+  local layout = ns.db and ns.db.instLayout == "list" and "list" or "cards"
+  ns._ToolChoice(3, "Vue", { { "cards", "Cartes", "cartes" }, { "list", "Liste", "liste" } }, layout, function(v)
+    if ns.db then ns.db.instLayout = v ~= "cards" and v or nil end
+    hub.instOff = 0; resetScroll(); ns:ShowHub("instances")
+  end)
   local lvl = UnitLevel("player") or 60
   local list, cards = {}, {}
   local q = hub.query and ns.Fold(hub.query) or ""
   local index = q ~= "" and ns:InstanceIndex() or nil
+  -- Tranches masquées par le joueur (clic droit sur leur titre) : absentes, sauf pendant une recherche
+  local hiddenSet, hiddenSeen = q == "" and hiddenBands() or {}, {}
   for _, x in ipairs(ns:InstanceList()) do
     local keep
     if hub.instFilter == "level" then keep = x.open and lvl >= x.min - 3 and lvl <= x.max + 3
@@ -2804,15 +2921,33 @@ PAGE_FUNCS.instances = function()
         end
       end
     end
+    local band = keep and bandOf(x)
+    if band and hiddenSet[band] then keep = false; hiddenSeen[band] = true end
     if keep then list[#list + 1] = instanceEntry(x); cards[#cards + 1] = x end
   end
-  -- Tri : par niveau (celui de la liste), à l'envers, par nom, ou ce qui t'améliore le plus d'abord
+  local hiddenN = 0
+  for _ in pairs(hiddenSeen) do hiddenN = hiddenN + 1 end
+  -- Tri : par niveau (celui de la liste), à l'envers, par nom, par zone de l'entrée, par quêtes encore à faire pour ton
+  -- camp, ou ce qui t'améliore le plus d'abord. À égalité, l'ordre par niveau.
   local sort = hub.instSort or "level"
+  local rank = {}
+  for i, x in ipairs(cards) do rank[x] = i end
+  local function byLevel(a, b) return rank[a] < rank[b] end
   if sort == "high" then
     local r = {}
     for i = #cards, 1, -1 do r[#r + 1] = cards[i] end
     cards = r
   elseif sort == "name" then table.sort(cards, function(a, b) return ns.Fold(a.name) < ns.Fold(b.name) end)
+  elseif sort == "zone" then
+    -- Instance sans entrée connue (raid pas encore placé) : à la fin
+    local zone = {}
+    for _, x in ipairs(cards) do local map = ns.InstanceEntrance(x.zid); zone[x] = map and ns.Fold(ns._MapName(map) or "") or "\255" end
+    table.sort(cards, function(a, b) if zone[a] ~= zone[b] then return zone[a] < zone[b] end return byLevel(a, b) end)
+  elseif sort == "quests" then
+    -- Quêtes de ton camp pas encore rendues ; sans aucune quête : à la fin
+    local left = {}
+    for _, x in ipairs(cards) do local qn, qd = ns:InstanceQuestCount(x.zid); left[x] = qn > 0 and (qn - qd) or -1 end
+    table.sort(cards, function(a, b) if left[a] ~= left[b] then return left[a] > left[b] end return byLevel(a, b) end)
   elseif sort == "ups" then
     table.sort(cards, function(a, b)
       if a.ups ~= b.ups then return a.ups > b.ups end
@@ -2823,12 +2958,12 @@ PAGE_FUNCS.instances = function()
   -- Ordre retenu pour les flèches de la fiche (précédent, suivant)
   hub.instOrder = {}
   for i, x in ipairs(cards) do hub.instOrder[i] = x.zid end
-  if #cards > 0 then
+  if #cards > 0 or hiddenN > 0 then
     hub.scroll:Hide()
     ns._HideRows()
     hub.instView = hub.instView or buildInstView(hub)
     -- Bandes de niveau repliables : liste par niveau, plusieurs bandes possibles (pas « à mon niveau »)
-    drawInstCards(hub.instView, cards, (sort == "level" or sort == "high") and hub.instFilter ~= "level" and hub.instFilter ~= "soon" and q == "")
+    drawInstCards(hub.instView, cards, (sort == "level" or sort == "high") and hub.instFilter ~= "level" and hub.instFilter ~= "soon" and q == "", hiddenN, layout == "list")
     return
   end
   showRows(list, hub.instFilter == "level" and "Aucune instance à ton niveau." or "Aucune instance.")
