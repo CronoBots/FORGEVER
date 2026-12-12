@@ -51,6 +51,7 @@ Bags.lua
 GuildBank.lua
 Auction.lua
 Guild.lua
+HarmonisationsData.lua
 GuildAH.lua
 GuildTasks.lua
 GuildErrors.lua
