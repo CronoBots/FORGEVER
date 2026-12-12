@@ -19,7 +19,7 @@ ns.ConfortDefine("alertes", "Buffs", {
 ns.ConfortDefine("cadres", "Barres d'action", {
   { key = "buffBar", label = "Le sort d'un buff manquant brille", desc = "Dans ta barre, une lueur douce sur le buff que tu as oublié ou qui va finir.", def = false,
     more = { { key = "buffBarChoice", kind = "action", button = "Choisir…", run = function() ns:ShowBuffChoice() end } } },
-  { key = "lowRank", label = "Sorts de rang dépassé", desc = "Après une visite chez ton maître, te propose de mettre le nouveau rang dans tes barres.", def = true, ofa = "lowRank", ofaDef = true,
+  { key = "lowRank", label = "Sorts de rang dépassé", desc = "Après une visite chez ton maître, te propose de mettre le nouveau rang dans tes barres.", def = false, ofa = "lowRank", ofaDef = true,
     more = { { key = "lowRankCheck", kind = "action", button = "Vérifier", run = function() ns:CheckLowRanks(true) end },
       { key = "lowRankKept", kind = "action", button = "Rangs gardés…", run = function() ns:ShowConfortList("ranks") end } } },
 })

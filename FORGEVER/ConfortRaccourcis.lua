@@ -139,13 +139,17 @@ function ns.SettingsText()
     if e then keys[#keys + 1] = "o." .. k .. "=" .. e end
   end
   table.sort(keys)
-  return "FORGEVER1;" .. table.concat(keys, ";")
+  -- (« FORGEVER2 » depuis la 3.10 : le départ a changé, tout est coupé ; un texte « FORGEVER1 » vient d'avant)
+  return "FORGEVER2;" .. table.concat(keys, ";")
 end
 -- Lit un texte de réglages : { {genre, clé, valeur} }, ou nil s'il n'en est pas un
 function ns.ParseSettings(text)
   text = tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")
-  if text:sub(1, 10) ~= "FORGEVER1;" then return nil end
+  local head = text:sub(1, 10)
+  if head ~= "FORGEVER1;" and head ~= "FORGEVER2;" then return nil end
   local out, def = {}, ns.DEFAULT_OPTS or {}
+  -- Texte d'avant la 3.10 : ce qu'il ne dit pas était allumé au départ chez l'ami (ns.ON_BEFORE_3_10)
+  out.before310 = head == "FORGEVER1;" or nil
   for part in text:sub(11):gmatch("[^;]+") do
     local kind, k, v = part:match("^([co])%.([%w_]+)=(.+)$")
     local val = v and dec(v)
@@ -160,6 +164,11 @@ function ns.ApplySettings(list)
   -- Ce qui n'est pas dans le texte revient au départ : le résultat est bien celui de l'ami
   for k in pairs(ns.db.confort or {}) do if type(k) == "string" and shareable(k) then ns.db.confort[k] = nil end end
   for k, v in pairs(def) do if type(v) ~= "table" then ns.opts[k] = v end end
+  if list.before310 then
+    for _, k in ipairs(ns.ON_BEFORE_3_10 or {}) do
+      if def[k] ~= nil then ns.opts[k] = true else ns.db.confort[k] = true end
+    end
+  end
   for _, x in ipairs(list) do
     if x[1] == "c" then ns.db.confort[x[2]] = x[3] else ns.opts[x[2]] = x[3] end
   end

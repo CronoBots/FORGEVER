@@ -223,6 +223,7 @@ end
 
 function ns:SetConfort(key, v)
   local r = BY_KEY[key]
+  if ns.db and ns.db.frozen310 then ns.db.frozen310[key] = nil end -- (désormais un choix du joueur)
   if r and r.set then
     r.set(v)
     return true
@@ -244,11 +245,19 @@ function ns:SetConfort(key, v)
   if r and r.changed then local ok, err = pcall(r.changed, v); if not ok then report(err) end end
   return true
 end
+-- Pour qui avait l'addon avant la 3.10, le départ reste l'ancien : ce qui était allumé (Core.lua, ns.ON_BEFORE_3_10)
+local wasOn
+local function oldOn(k)
+  if not (ns.db and ns.db.startOn) then return false end
+  if not wasOn then wasOn = {}; for _, x in ipairs(ns.ON_BEFORE_3_10 or {}) do wasOn[x] = true end end
+  return wasOn[k] == true
+end
 -- Valeur de départ : false si ce réglage n'en a pas à lui (réglage du jeu, choix d'utilisation…)
 function ns.ConfortDefault(r)
   if r.cvar or r.kind == "action" or r.kind == "info" or not r.key then return false end
-  if r.opt then return true, (ns.DEFAULT_OPTS or {})[r.opt] and true or false end
+  if r.opt then return true, ((ns.DEFAULT_OPTS or {})[r.opt] or oldOn(r.opt)) and true or false end
   if r.get and r.def == nil then return false end
+  if oldOn(r.key) then return true, true end
   return true, r.def
 end
 -- Relit tout (autre addon réglé entre-temps, page ouverte)
@@ -265,14 +274,17 @@ local function importOneForAll()
   if not ofaLoaded() then return end
   local db, s = ns.db, store()
   db.confortSeen = db.confortSeen or {}
+  local fz = db.frozen310 or {} -- (gardés allumés à la 3.10 sans que le joueur l'ait choisi : Core.lua, ns:InitDB)
   local n = 0
   for key, r in pairs(BY_KEY) do
     if r.ofa and not r.opt and not r.cvar and not db.confortSeen[key] then
       db.confortSeen[key] = true
       local v = ofaValue(r)
       if r.fromOfa then v = r.fromOfa(v) end
-      if v ~= nil and s[key] == nil and (type(v) == type(r.def) or r.def == nil) then
-        if v ~= r.def then s[key] = v; n = n + 1 end
+      if v ~= nil and (s[key] == nil or fz[key]) and (type(v) == type(r.def) or r.def == nil) then
+        local base = fz[key] and s[key] or r.def
+        if v ~= base then s[key] = v; n = n + 1 end
+        fz[key] = nil
       end
     end
   end

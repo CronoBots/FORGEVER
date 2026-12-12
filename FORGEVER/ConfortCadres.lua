@@ -7,7 +7,7 @@ local ADDON, ns = ...
 
 ns.ConfortDefine("cadres", "Sacs", {
   { key = "bagSlots", label = "Places libres sur le sac à dos", desc = "Un nombre sur l'icône du sac à dos. C'est un réglage du jeu.", cvar = "displayFreeBagSlots", cvarCombat = true },
-  { key = "quiverAmmo", label = "Toutes tes munitions sur le carquois", desc = "Compte les flèches ou les balles de tous tes sacs, pas seulement celles qu'il contient.", def = true, ofa = "quiverAmmo", ofaDef = true },
+  { key = "quiverAmmo", label = "Toutes tes munitions sur le carquois", desc = "Compte les flèches ou les balles de tous tes sacs, pas seulement celles qu'il contient.", def = false, ofa = "quiverAmmo", ofaDef = true },
 })
 ns.ConfortDefine("cadres", "Couleurs", {
   { key = "classColors", label = "Barres de vie à la couleur de la classe", desc = "La tienne, celles de ta cible, de sa cible, de ton focus et de ton groupe, pour les joueurs seulement.", def = false, ofa = "classColors" },
@@ -16,9 +16,9 @@ ns.ConfortDefine("cadres", "Couleurs", {
   { key = "raidPower", label = "Mana et énergie dans les cadres de raid", desc = "Une petite barre sous la vie de chaque joueur. C'est un réglage du jeu.", cvar = "raidFramesDisplayPowerBars" },
 })
 ns.ConfortDefine("cadres", "Fenêtres du jeu", {
-  { key = "spellbookTrainer", label = "Maître de classe dans le grimoire", desc = "Un bouton à côté des onglets du grimoire : tes prochains sorts, leur prix et le maître le plus proche.", def = true, ofa = "spellbookTrainer", ofaDef = true },
+  { key = "spellbookTrainer", label = "Maître de classe dans le grimoire", desc = "Un bouton à côté des onglets du grimoire : tes prochains sorts, leur prix et le maître le plus proche.", def = false, ofa = "spellbookTrainer", ofaDef = true },
   { key = "profLearnTab", label = "Recettes à apprendre sur la fenêtre de métier", desc = "Un onglet sur le côté de la fenêtre de métier du jeu : les recettes de ce métier à apprendre, et où.", def = false },
-  { key = "craftTimeLeft", label = "Temps restant en fabrication", desc = "Quand tu fabriques plusieurs objets à la suite : combien il en reste et dans combien de temps ce sera fini.", def = true, ofa = "craftTimeLeft", ofaDef = true },
+  { key = "craftTimeLeft", label = "Temps restant en fabrication", desc = "Quand tu fabriques plusieurs objets à la suite : combien il en reste et dans combien de temps ce sera fini.", def = false, ofa = "craftTimeLeft", ofaDef = true },
 })
 ns.ConfortDefine("butin", "Récolte", {
   { key = "nodeGlow", label = "Herbes et minerais qui scintillent", desc = "Une lueur dorée sur la plante ou le filon le plus proche, si tu as le métier. Allume la touche d'interaction du jeu ; tout redevient comme avant quand tu l'éteins.", def = false, ofa = "nodeGlow" },

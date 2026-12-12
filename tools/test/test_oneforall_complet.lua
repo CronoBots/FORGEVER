@@ -137,7 +137,7 @@ ns:SetConfort("minimapSize", 100)
 ns:SetConfort("bagsLowOnly", false)
 ns.opts.tooltipSpecs = not ns.DEFAULT_OPTS.tooltipSpecs
 local text = ns.SettingsText()
-check("texte des réglages", text:sub(1, 10) == "FORGEVER1;" and text:find("c.bagsLowOnly=b0", 1, true) and text:find("o.tooltipSpecs=", 1, true), text)
+check("texte des réglages", text:sub(1, 10) == "FORGEVER2;" and text:find("c.bagsLowOnly=b0", 1, true) and text:find("o.tooltipSpecs=", 1, true), text)
 local list = ns.ParseSettings(text)
 check("texte relu", list and #list >= 2)
 check("texte étranger refusé", ns.ParseSettings("bonjour") == nil)

@@ -14,7 +14,7 @@ local PIXELS = { s = 42, m = 56, l = 74 }
 
 ns.ConfortDefine("carte", "Flèche vers ta destination", {
   { key = "arrow", label = "Flèche à l'écran", desc = "Vers la quête que tu suis ou ton repère sur la carte, avec la distance et le temps qui reste. Glisse-la où tu veux ; clic droit pour ne plus suivre.",
-    def = true, more = { { key = "arrowSize", kind = "choice", options = SIZES, def = "m" } } },
+    def = false, more = { { key = "arrowSize", kind = "choice", options = SIZES, def = "m" } } },
   { key = "arrowTravel", parent = "arrow", label = "Passer par les vols et les bateaux", desc = "Si c'est plus rapide, elle te mène d'abord au maître de vol, au quai ou à la zone voisine.", def = true },
   { key = "questTour", parent = "arrow", label = "Tes quêtes de la zone, dans le meilleur ordre", desc = "La flèche te mène de quête en quête par le chemin le plus court : prendre, faire, rendre. Clic droit sur la flèche : passer une étape.", def = false },
   { key = "questTourLow", parent = "questTour", label = "Sans les quêtes qui ne rapportent presque rien", desc = "Très peu d'expérience, ni objet ni réputation utiles, et pas de suite. Celles qui valent le détour passent en premier.", def = true },

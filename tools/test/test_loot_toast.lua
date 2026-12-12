@@ -64,7 +64,7 @@ ns.opts.lootToast = true
 -- Six lignes au plus
 for _ = 1, 9 do ns:ShowLootToast(2320, FIL, 1) end
 check("six lignes au plus à l'écran", #ns._LootToasts() == 6)
-check("réglage : section Butin, activé par défaut", ns.DEFAULT_OPTS.lootToast == true)
+check("réglage : section Butin, coupé au départ", ns.DEFAULT_OPTS.lootToast == false)
 
 ns.VendorSellPrice, ns.AHPrice = realSell, realAH
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("OK objets reçus à l'écran") end

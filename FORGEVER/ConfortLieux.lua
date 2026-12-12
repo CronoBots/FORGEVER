@@ -13,7 +13,7 @@ local D = ns.LIEUX
 local function L(fr, en) return ns.LANG == "en" and en or fr end
 
 ns.ConfortDefine("carte", "Repères", {
-  { key = "mapLandmarks", label = "Repères sur la carte du monde", desc = "Tes lieux utiles sur la carte du jeu. Passe la souris sur un repère pour le détail.", def = true, ofa = "mapLandmarks", ofaDef = true },
+  { key = "mapLandmarks", label = "Repères sur la carte du monde", desc = "Tes lieux utiles sur la carte du jeu. Passe la souris sur un repère pour le détail.", def = false, ofa = "mapLandmarks", ofaDef = true },
   { key = "lmDungeons", parent = "mapLandmarks", label = "Entrées des donjons et des raids", desc = "Un clic ouvre la page du donjon : boss, butin et quêtes.", def = true, ofa = "lmDungeons", ofaDef = true },
   { key = "lmFlight", parent = "mapLandmarks", label = "Maîtres de vol", desc = "Ceux de ton camp. En rouge : pas encore appris (dès que tu as ouvert une carte des vols sur ce continent).", def = true, ofa = "lmFlight", ofaDef = true },
   { key = "lmFlightCont", parent = "mapLandmarks", label = "Maîtres de vol sur le continent", desc = "Les mêmes, sur la carte du continent entier.", def = true, ofa = "lmFlightCont", ofaDef = true },
@@ -27,15 +27,15 @@ ns.ConfortDefine("carte", "Repères", {
   { key = "lmTransitions", parent = "mapLandmarks", label = "Passages entre les zones", desc = "La zone où mène chaque passage. Un clic ouvre sa carte.", def = true, ofa = "lmTransitions", ofaDef = true },
   { key = "mapBooks", parent = "mapLandmarks", label = "Livres de bibliothèque à trouver", desc = "Un livre quitte la carte dès que tu l'as ramassé ou rapporté.", def = true, ofa = "mapBooks", ofaDef = true },
   { key = "lmSkyborne", parent = "mapLandmarks", label = "Lignes telluriques des Célestins", desc = "Les endroits où un Célestin recharge son pouvoir racial.", def = false, ofa = "lmSkyborne" },
-  { key = "mapButton", label = "Bouton FORGEVER sur la carte", desc = "Un petit logo en haut à gauche de la carte, pour choisir tes repères sans la quitter.", def = true, ofa = "mapButton", ofaDef = true },
+  { key = "mapButton", label = "Bouton FORGEVER sur la carte", desc = "Un petit logo en haut à gauche de la carte, pour choisir tes repères sans la quitter.", def = false, ofa = "mapButton", ofaDef = true },
 })
 ns.ConfortDefine("carte", "Voyages", {
-  { key = "flightTimes", menu = false, label = "Temps de vol", desc = "Le temps qui reste pendant le vol, avec le bouton pour demander l'arrêt, et la durée de chaque trajet sur la carte des vols. Plus tu voles, plus c'est juste.", def = true, ofa = "flightTimes", ofaDef = true },
-  { key = "flightRemind", menu = false, label = "Rappel des maîtres de vol", desc = "Un mot à l'écran en arrivant dans une zone dont tu n'as pas appris le maître de vol.", def = true, ofa = "flightRemind", ofaDef = true },
+  { key = "flightTimes", menu = false, label = "Temps de vol", desc = "Le temps qui reste pendant le vol, avec le bouton pour demander l'arrêt, et la durée de chaque trajet sur la carte des vols. Plus tu voles, plus c'est juste.", def = false, ofa = "flightTimes", ofaDef = true },
+  { key = "flightRemind", menu = false, label = "Rappel des maîtres de vol", desc = "Un mot à l'écran en arrivant dans une zone dont tu n'as pas appris le maître de vol.", def = false, ofa = "flightRemind", ofaDef = true },
 })
 ns.ConfortDefine("alertes", "Voyages", {
-  { key = "dockTimer", label = "Bateaux et zeppelins", desc = "Quand tu attends à un quai : dans combien de temps le prochain arrive ou repart.", def = true, ofa = "dockTimer", ofaDef = true },
-  { key = "bookAlert", label = "Livre de bibliothèque tout près", desc = "Une petite fenêtre quand tu passes à côté d'un livre qui te manque.", def = true },
+  { key = "dockTimer", label = "Bateaux et zeppelins", desc = "Quand tu attends à un quai : dans combien de temps le prochain arrive ou repart.", def = false, ofa = "dockTimer", ofaDef = true },
+  { key = "bookAlert", label = "Livre de bibliothèque tout près", desc = "Une petite fenêtre quand tu passes à côté d'un livre qui te manque.", def = false },
   { key = "bookAlertNoFly", parent = "bookAlert", label = "Pas en vol", desc = "Aucune alerte quand tu survoles un livre.", def = false, ofa = "bookAlertNoFlying" },
 })
 

@@ -10,10 +10,10 @@ ns.ConfortDefine("social", "Répondre à ta place", {
   { key = "guildDecline", label = "Refuser les invitations de guilde", desc = "Refusées aussitôt ; un message te dit qui t'a invité. Maj maintenu : la fenêtre habituelle.", def = false },
 })
 ns.ConfortDefine("alertes", "Sous l'eau", {
-  { key = "breathAlert", label = "Bientôt plus d'air", desc = "Le bord de l'écran rougit et un son te prévient à 20 puis à 10 secondes de la noyade.", def = true },
+  { key = "breathAlert", label = "Bientôt plus d'air", desc = "Le bord de l'écran rougit et un son te prévient à 20 puis à 10 secondes de la noyade.", def = false },
 })
 ns.ConfortDefine("quetes", "À l'écran", {
-  { key = "questItem", label = "Bouton de l'objet de quête", desc = "L'objet à utiliser pour ta quête, seulement une fois sur place. Glisse-le où tu veux ; sa touche se choisit dans les raccourcis du jeu.", def = true },
+  { key = "questItem", label = "Bouton de l'objet de quête", desc = "L'objet à utiliser pour ta quête, seulement une fois sur place. Glisse-le où tu veux ; sa touche se choisit dans les raccourcis du jeu.", def = false },
 }, 60)
 
 local function str(v) return ns.isStr(v) and v ~= "" and v or nil end

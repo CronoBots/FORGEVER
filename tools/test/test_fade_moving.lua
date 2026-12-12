@@ -28,7 +28,7 @@ end
 local function alpha() return rawget(f, "_alpha") or 1 end
 local function near(a, b) return math.abs(a - b) < 0.01 end
 
-check("réglage activé par défaut", ns.DEFAULT_OPTS and ns.DEFAULT_OPTS.fadeMoving == true and ns.opts.fadeMoving == true)
+check("réglage coupé au départ, gardé pour qui avait l'addon", ns.DEFAULT_OPTS and ns.DEFAULT_OPTS.fadeMoving == false and ns.opts.fadeMoving == true)
 check("cadre de suivi créé avec la fenêtre", m ~= nil and m._events.PLAYER_STARTED_MOVING and m._events.PLAYER_STOPPED_MOVING)
 
 -- À l'arrêt : pleine, et plus rien ne tourne

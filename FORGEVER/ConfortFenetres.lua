@@ -11,7 +11,7 @@ local applyAll, resetPos, resetScale
 local function moveOn() return ns:ConfortOn("moveWindows") end
 
 ns.ConfortDefine("cadres", "Taille et place des fenêtres du jeu", {
-  { key = "moveWindows", label = "Déplacer les fenêtres du jeu", desc = "Personnage, marchand, carte, sacs… : fais-les glisser, elles se rouvrent au même endroit.", def = true, ofa = "moveWindows",
+  { key = "moveWindows", label = "Déplacer les fenêtres du jeu", desc = "Personnage, marchand, carte, sacs… : fais-les glisser, elles se rouvrent au même endroit.", def = false, ofa = "moveWindows",
     tip = "Attrape-les par la barre du haut ou par le fond. En combat, certaines fenêtres restent en place.",
     more = { { key = "moveWindowsReset", kind = "action", button = "Remettre", run = function() resetPos() end } } },
   { key = "resizeWindows", label = "Agrandir ou réduire les fenêtres du jeu", desc = "Ctrl + clic droit maintenu sur une fenêtre : vers la droite elle grandit, vers la gauche elle rétrécit.", def = false, ofa = "resizeWindows",

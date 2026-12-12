@@ -44,7 +44,9 @@ for line in io.lines("FORGEVER/FORGEVER.toc") do
 end
 check("aucun chemin vers Interface\\AddOns\\WowForeverOptimizer (" .. table.concat(bad, ", ") .. ")", #bad == 0)
 
--- Une connexion : l'ancien dossier imité (LoadAddOn lit sa sauvegarde dans WFO_DB)
+-- Une connexion : l'ancien dossier imité (LoadAddOn lit sa sauvegarde dans WFO_DB). Vraie première connexion : pas de
+-- sauvegarde imitée par wowmock
+NEW_PLAYER = true
 local calls
 local function login(db, oldFile, state)
   EVENT_FRAMES, TIMERS = {}, {}
@@ -70,6 +72,7 @@ local ns = login(nil, old1)
 check("1re connexion : ancien dossier chargé une fois", #calls == 1 and calls[1] == "WowForeverOptimizer")
 check("1re connexion : réglages et données repris", ns.db == old1 and ns.db.usageMode == "both"
   and ns.db.opts.minimap == false and ns.db.gchars["Drakotan Hurlesang"] ~= nil and ns.oldSaveLoaded == true)
+check("1re connexion : ancien joueur, ce qui était allumé au départ le reste", ns.db.startOn == true and ns.opts.tooltip == true)
 
 -- 2. Connexions suivantes : FORGEVER.lua existe, l'ancien dossier n'est plus chargé
 local saved = { usageMode = "perso", opts = {} }
@@ -79,6 +82,7 @@ check("connexion suivante : ancien dossier pas chargé", #calls == 0 and ns.db =
 -- 3. Nouvelle installation (aucune ancienne sauvegarde) : sauvegarde neuve
 ns = login(nil, nil)
 check("nouvelle installation : sauvegarde neuve", type(ns.db) == "table" and ns.db.usageMode == nil and ns.oldSaveLoaded == false)
+check("nouvelle installation : tout coupé au départ", ns.db.startOn == nil and ns.opts.tooltip == false and ns.opts.minimap == true)
 
 -- 4. Ancien dossier décoché dans la liste des addons : coché le temps de reprendre la sauvegarde
 local old2 = { usageMode = "guild", opts = {} }

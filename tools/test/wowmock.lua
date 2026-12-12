@@ -185,6 +185,9 @@ C_AddOns.EnableAddOn = function(n, c) ADDON_STATE[n] = { on = true, char = c } e
 C_AddOns.DisableAddOn = function(n, c) ADDON_STATE[n] = { on = false, char = c } end
 function LoadAddon(dir)
   local ns = {}
+  -- Les tests jouent un joueur qui avait déjà l'addon (sauvegarde d'avant la 3.10) : ce qui était allumé au départ le
+  -- reste (Core.lua, ns:InitDB). Un tout nouveau joueur, qui part avec tout coupé : NEW_PLAYER = true avant LoadAddon
+  if WFO_DB == nil and not NEW_PLAYER then WFO_DB = { optsV = 10 } end
   -- (l'addon ne crée plus WFO_NS depuis 3.9.4 : gardé ici pour GetItemInfoInstant ci-dessus)
   WFO_NS = ns
   -- Un seul dossier : base, « Mon personnage », « Guilde » et textes anglais ; les parties choisies se lancent à

@@ -658,44 +658,62 @@ end
 ---------------------------------------------------------------------------
 -- Base de données et options
 ---------------------------------------------------------------------------
+-- Depuis la 3.10, tout ce qui ajoute quelque chose au jeu est coupé au départ : chacun allume ce qu'il veut (demande du
+-- 12/12/2026 : « toutes les fonctionnalités autres que celles de base dans WoW doivent être des options à activer
+-- volontairement »). Restent allumés : les boutons de la minicarte (ouvrir l'addon), le partage de ta fiche avec la
+-- guilde (sinon les pages Guilde restent vides) et les sous-options, qui suivent leur fonction. Ceux qui avaient déjà
+-- l'addon gardent leurs réglages (ns.ON_BEFORE_3_10, ns:InitDB).
 ns.DEFAULT_OPTS = {
-  tooltip = true,        -- score dans les infobulles
-  tooltipBis = true,     -- infobulle : classes et spés pour qui l'objet est BiS (d'avant raid, 5 sources)
+  tooltip = false,        -- score dans les infobulles
+  tooltipBis = false,     -- infobulle : classes et spés pour qui l'objet est BiS (d'avant raid, 5 sources)
   tooltipSpecs = false,  -- rang et gain pour les autres spés de la classe (désactivé par défaut : infobulle plus légère)
-  bagArrows = true,      -- flèche verte sur les améliorations dans les sacs
-  setArrows = true,      -- flèche bleue sur ce qui améliore l'ensemble enregistré d'une autre spé
-  setPrompt = true,      -- en changeant de spé, bouton pour mettre son équipement
-  charSheet = true,      -- étoile et cases d'enchantement en couleur sur la fiche du personnage
-  questReward = true,    -- meilleure récompense de quête
-  lootAlert = true,      -- alerte quand on ramasse une amélioration
+  bagArrows = false,      -- flèche verte sur les améliorations dans les sacs
+  setArrows = false,      -- flèche bleue sur ce qui améliore l'ensemble enregistré d'une autre spé
+  setPrompt = false,      -- en changeant de spé, bouton pour mettre son équipement
+  charSheet = false,      -- étoile et cases d'enchantement en couleur sur la fiche du personnage
+  questReward = false,    -- meilleure récompense de quête
+  lootAlert = false,      -- alerte quand on ramasse une amélioration
   lootSound = true,      -- son avec l'alerte
-  lootToast = true,      -- objets reçus affichés un instant à l'écran, avec leur prix de revente
+  lootToast = false,      -- objets reçus affichés un instant à l'écran, avec leur prix de revente
   autoEquip = false,     -- équiper tout seul les améliorations déjà liées (hors combat)
-  rollAdvice = true,     -- conseil aux jets de dés de butin de groupe
+  rollAdvice = false,     -- conseil aux jets de dés de butin de groupe
   minimap = true,        -- bouton « Mon personnage » sur la minimap
   minimapGuild = true,   -- bouton « Guilde » sur la minimap
-  npcLoot = true,        -- butin utile dans l'infobulle des PNJ et des boss
-  dungeonWindow = true,
-  bossAlert = true,      -- alerte avant un boss qui peut faire tomber une amélioration  -- petite fenêtre en donjon : boss et butin qui t'améliore
-  sellJunk = true,       -- vendre les objets gris chez le marchand
-  autoRecipes = true,
-  trainerAlert = true,   -- rappel des sorts à apprendre au passage de niveau    -- lire ses recettes à la connexion (partagées avec la guilde)
-  autoRepair = true,     -- réparer automatiquement chez le marchand (fonds de la guilde d'abord, si autorisé)
-  itemCounts = true,     -- infobulle : quantité de l'objet sur chaque personnage et dans la banque de guilde
-  shareErrors = true,    -- envoyer les erreurs de l'addon au développeur, par le canal caché de la guilde
+  npcLoot = false,        -- butin utile dans l'infobulle des PNJ et des boss
+  dungeonWindow = false,
+  bossAlert = false,      -- alerte avant un boss qui peut faire tomber une amélioration  -- petite fenêtre en donjon : boss et butin qui t'améliore
+  sellJunk = false,       -- vendre les objets gris chez le marchand
+  autoRecipes = false,
+  trainerAlert = false,   -- rappel des sorts à apprendre au passage de niveau    -- lire ses recettes à la connexion (partagées avec la guilde)
+  autoRepair = false,     -- réparer automatiquement chez le marchand (fonds de la guilde d'abord, si autorisé)
+  itemCounts = false,     -- infobulle : quantité de l'objet sur chaque personnage et dans la banque de guilde
+  shareErrors = false,    -- envoyer les erreurs de l'addon au développeur, par le canal caché de la guilde
   manaAdjust = true,     -- intelligence ajustée à ton usage réel du mana (classes physiques)
-  petAlert = true,       -- chasseur : rappel quand le familier est malheureux
-  cdAlert = true,        -- annonce quand un temps de recharge de fabrication est prêt
-  mapShare = true,       -- envoyer ta position à la guilde (onglet « Carte ») ; sinon, la guilde voit seulement ta zone
-  mapPins = true,        -- membres de la guilde en ligne sur la carte du monde du jeu
-  ahShare = true,        -- envoyer à la guilde les prix de l'hôtel des ventes que tu lis (GuildAH.lua)
-  ahTab = true,          -- onglet « FORGEVER » dans la fenêtre de l'hôtel des ventes du jeu (AHTab.lua)
-  guildBankShare = true, -- envoyer à la guilde le contenu de la banque de guilde quand tu l'ouvres (GuildBank.lua)
+  petAlert = false,       -- chasseur : rappel quand le familier est malheureux
+  cdAlert = false,        -- annonce quand un temps de recharge de fabrication est prêt
+  mapShare = false,       -- envoyer ta position à la guilde (onglet « Carte ») ; sinon, la guilde voit seulement ta zone
+  mapPins = false,        -- membres de la guilde en ligne sur la carte du monde du jeu
+  ahShare = false,        -- envoyer à la guilde les prix de l'hôtel des ventes que tu lis (GuildAH.lua)
+  ahTab = false,          -- onglet « FORGEVER » dans la fenêtre de l'hôtel des ventes du jeu (AHTab.lua)
+  guildBankShare = false, -- envoyer à la guilde le contenu de la banque de guilde quand tu l'ouvres (GuildBank.lua)
   recordShare = true,    -- envoyer ta fiche à la guilde (équipement, métiers, talents…) ; coupé : elle est retirée chez les autres
-  specMessages = true,   -- mots « Spé détectée… » à l'écran (à la connexion, changement d'arbre)
-  updateNotes = true,    -- fenêtre des nouveautés à la première connexion après une mise à jour (WhatsNew.lua)
-  fadeMoving = true,     -- fenêtre de l'addon transparente quand ton personnage se déplace (Hub.lua)
+  specMessages = false,   -- mots « Spé détectée… » à l'écran (à la connexion, changement d'arbre)
+  updateNotes = false,    -- fenêtre des nouveautés à la première connexion après une mise à jour (WhatsNew.lua)
+  fadeMoving = false,     -- fenêtre de l'addon transparente quand ton personnage se déplace (Hub.lua)
   tooltipRank = true,    -- infobulle : rang de l'objet parmi les objets du jeu pour son emplacement
+}
+
+-- Allumés au départ jusqu'à la 3.9.10 : gardés allumés une fois pour ceux qui avaient déjà l'addon, et proposés d'un clic
+-- (Réglages › Général › « Tout allumer »). Options (ns.DEFAULT_OPTS) et réglages des pages Réglages (WFO_DB.confort).
+ns.ON_BEFORE_3_10 = {
+  "ahShare", "ahTab", "arrow", "autoRecipes", "autoRepair", "bagArrows", "bookAlert", "bossAlert", "breathAlert",
+  "cameraZoom", "cdAlert", "charSheet", "chatHistory", "copyChat", "craftTimeLeft", "dockTimer", "dungeonWindow",
+  "durability", "fadeMoving", "flightMapNow", "flightRemind", "flightTimes", "guildBankShare", "itemCounts",
+  "lootAlert", "lootToast", "lowRank", "mapButton", "mapFog", "mapLandmarks", "mapPins", "mapQuests", "mapShare",
+  "mapZoneLevel", "moveWindows", "nodeSkillTip", "npcLoot", "npcQuestTip", "petAlert", "petTeach", "questDropTip",
+  "questItem", "questReward", "questSellCoin", "questShare", "questXP", "quickLoot", "quiverAmmo", "recipeTip",
+  "restock", "rollAdvice", "sellJunk", "setArrows", "setPrompt", "shareErrors", "specMessages", "spellbookTrainer",
+  "tooltip", "tooltipBis", "trainerAlert", "updateNotes"
 }
 
 -- Ancienne sauvegarde. Jusqu'à 3.9.4 le dossier de l'addon s'appelait WowForeverOptimizer, et le jeu range la sauvegarde
@@ -720,8 +738,12 @@ function ns:LoadOldSave()
 end
 
 function ns:InitDB()
-  WFO_DB = WFO_DB or {}
+  -- Rien de sauvegardé : un nouveau joueur. Il part avec tout coupé et saute les reprises des anciennes versions
+  -- (elles allumaient par exemple la vente des objets gris)
+  local fresh = type(WFO_DB) ~= "table" or next(WFO_DB) == nil
+  WFO_DB = type(WFO_DB) == "table" and WFO_DB or {}
   local db = WFO_DB
+  if fresh then db.optsV = 11 end
   db.override = db.override or {}
   db.weights = db.weights or {}
   db.caps = db.caps or {}
@@ -730,6 +752,20 @@ function ns:InitDB()
   end
   db.opts = db.opts or {}
   if db.tooltip ~= nil then db.opts.tooltip = db.tooltip; db.tooltip = nil end -- ancienne option (v1)
+  -- 3.10 : ce qui était allumé au départ le reste pour ceux qui avaient déjà l'addon (une fois ; ce qu'ils avaient
+  -- coupé reste coupé). Avant la recopie des options : elles ne sont pas encore toutes rangées chez un très ancien joueur
+  if (db.optsV or 0) < 11 then
+    db.confort = db.confort or {}
+    for _, k in ipairs(ns.ON_BEFORE_3_10) do
+      if ns.DEFAULT_OPTS[k] ~= nil then
+        if db.opts[k] == nil then db.opts[k] = true end
+      elseif db.confort[k] == nil then
+        -- (noté : pas un choix du joueur ; la reprise des réglages de OneForAll peut encore le remplacer, Confort.lua)
+        db.confort[k] = true; db.frozen310 = db.frozen310 or {}; db.frozen310[k] = true
+      end
+    end
+    db.startOn = true -- (Usage.lua : en revenant d'un mode, les options reprennent ces valeurs-là)
+  end
   for k, v in pairs(ns.DEFAULT_OPTS) do
     if db.opts[k] == nil then db.opts[k] = v end
   end
@@ -765,6 +801,7 @@ function ns:InitDB()
   -- Après la 3.9.7 : prix des marchands gardés à l'unité. Les anciens étaient ceux du lot entier (5 fioles, 200 flèches…)
   -- et rien ne dit lesquels : effacés une fois, ils reviennent à la prochaine visite de chaque marchand
   if (db.optsV or 0) < 10 then db.syncVendor = nil; db.optsV = 10 end
+  if db.optsV < 11 then db.optsV = 11 end -- (3.10 : réglages de départ repris plus haut)
   self.db = db
   self.opts = db.opts
   self.charKey = nil

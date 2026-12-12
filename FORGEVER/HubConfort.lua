@@ -76,17 +76,39 @@ ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bag
   "bagSetMark", "bagBoE", "buffBar", "profLearnTab", "gatherMap", "lmTrainers", "lmProfs", "lmRecipes", "lmBank", "lmHunter",
   "questTour", "groupFinder", "rollWindow", "raidReserve", "levelWeights", "setQuick", "charDetail", "crateTip", "useQuest",
   "useProf", "useAlt", "questShareSync", "questValue", "returnBuff", "versionNotice" }
-ns.ConfortDefine("general", "Nouveautés", {
+-- Allume une liste de réglages, et la fonction dont chacun dépend (la tournée de quêtes passe par la flèche) ; rend le
+-- nombre allumé. Ceux d'une partie de l'addon que le joueur n'utilise pas (pas de ligne) sont laissés
+function ns.ConfortAllOn(list)
+  local n = 0
+  local function on(k, depth)
+    local r = ns.ConfortRow(k)
+    if not r or depth > 4 then return end
+    if r.parent then on(r.parent, depth + 1) end
+    if ns:Confort(k) ~= true then ns:SetConfort(k, true); n = n + 1 end
+  end
+  for _, k in ipairs(list or {}) do on(k, 0) end
+  return n
+end
+local function allOn(list, done, none)
+  local n = ns.ConfortAllOn(list)
+  ns.Notice(n > 0 and string.format(done, n) or none)
+  if hub and hub:IsShown() then ns:RebuildHub() end
+end
+ns.ConfortDefine("general", "Allumer d'un clic", {
   { key = "newFeatures", kind = "action", button = "Tout allumer", label = "Les nouveautés de cette version",
     desc = "Coupées au départ pour ne rien changer à tes habitudes. Allume-les toutes d'un clic, puis coupe ce qui ne te sert pas.",
     run = function()
-      local n = 0
-      for _, k in ipairs(ns.NEW_FEATURES) do
-        if ns.ConfortRow(k) and not ns:ConfortOn(k) then ns:SetConfort(k, true); n = n + 1 end
-      end
-      ns.Notice(n > 0 and string.format(ns.FrEn("%d nouveautés allumées. Chacune se coupe dans Réglages.", "%d new features turned on. Each one can be turned off in Settings."), n)
-        or ns.FrEn("Toutes les nouveautés sont déjà allumées.", "All new features are already on."))
-      if hub and hub:IsShown() then ns:RebuildHub() end
+      allOn(ns.NEW_FEATURES, ns.FrEn("%d nouveautés allumées. Chacune se coupe dans Réglages.", "%d new features turned on. Each one can be turned off in Settings."),
+        ns.FrEn("Toutes les nouveautés sont déjà allumées.", "All new features are already on."))
+    end },
+  { key = "suggestedAll", kind = "action", button = "Tout allumer", label = "Les fonctions conseillées",
+    desc = "Infobulles, carte, quêtes, butin, alertes… tout ce que l'addon conseille, d'un clic. Chacune se coupe ensuite à part.",
+    run = function()
+      local list = {}
+      for _, k in ipairs(ns.ON_BEFORE_3_10 or {}) do list[#list + 1] = k end
+      for _, k in ipairs(ns.NEW_FEATURES) do list[#list + 1] = k end
+      allOn(list, ns.FrEn("%d fonctions allumées. Chacune se coupe dans Réglages.", "%d features turned on. Each one can be turned off in Settings."),
+        ns.FrEn("Tout est déjà allumé.", "Everything is already on."))
     end },
 }, 25)
 

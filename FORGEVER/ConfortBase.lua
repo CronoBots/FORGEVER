@@ -13,14 +13,14 @@ local JUNK_KEYS = {
 
 ns.ConfortDefine("butin", "Butin", {
   { key = "autoLoot", label = "Ramasser tout le butin d'un clic", desc = "Le réglage « Butin automatique » du jeu.", cvar = "autoLootDefault", cvarCombat = true },
-  { key = "quickLoot", label = "Butin plus rapide", desc = "Avec le butin automatique, prend tout d'un coup au lieu d'un objet à la fois.", def = true, ofa = "quickLoot" },
+  { key = "quickLoot", label = "Butin plus rapide", desc = "Avec le butin automatique, prend tout d'un coup au lieu d'un objet à la fois.", def = false, ofa = "quickLoot" },
 })
 ns.ConfortDefine("butin", "Marchands", {
   { key = "autoRepair", opt = "autoRepair", label = "Réparer automatiquement", desc = "Chez le marchand, avec les fonds de la guilde si ton rang le permet." },
   { key = "sellJunk", opt = "sellJunk", label = "Vendre les objets gris", desc = "Et ceux de ta liste « À vendre », jamais un objet dont une quête a besoin. Maj maintenu en ouvrant le marchand : rien n'est vendu." },
   { key = "junkList", parent = "sellJunk", kind = "action", button = "Liste…", label = "Liste « À vendre »", desc = "Objets vendus avec les gris, pour ce personnage.",
     run = function() ns:ShowConfortList("junk") end },
-  { key = "restock", label = "Se réapprovisionner chez les marchands", desc = "Rachète ce qui manque : flèches, eau, composants… Une quantité à garder par objet, pour ce personnage.", def = true, ofa = "restock",
+  { key = "restock", label = "Se réapprovisionner chez les marchands", desc = "Rachète ce qui manque : flèches, eau, composants… Une quantité à garder par objet, pour ce personnage.", def = false, ofa = "restock",
     more = { { key = "restockList", kind = "action", button = "Liste…", run = function() ns:ShowConfortList("restock") end } } },
   { key = "buyBack", label = "Racheter un objet vendu par erreur", desc = "Une petite carte à côté du marchand, seulement si l'objet t'améliorait, sert à une quête ou vaut bien plus à l'hôtel des ventes.", def = false },
 })
@@ -53,7 +53,7 @@ ns.ConfortDefine("quetes", "Automatique", {
   { key = "autoAccept", label = "Accepter les quêtes", desc = "Sauf les quêtes grises et répétables. Maj maintenu : à la main.", def = false, ofa = "autoAccept" },
   { key = "autoTurnIn", label = "Rendre les quêtes terminées", desc = "S'il n'y a pas de récompense à choisir. Maj maintenu : à la main.", def = false, ofa = "autoTurnIn" },
   { key = "questShiftOnly", label = "Seulement avec Maj maintenu", desc = "L'inverse : les quêtes ne se prennent et ne se rendent seules que si tu tiens Maj.", def = false, ofa = "questShiftOnly" },
-  { key = "flightMapNow", label = "Ouvrir directement la carte des vols", desc = "Au maître de vol, sans passer par son dialogue (sauf s'il a une quête).", def = true, ofa = "flightMapNow", ofaDef = true },
+  { key = "flightMapNow", label = "Ouvrir directement la carte des vols", desc = "Au maître de vol, sans passer par son dialogue (sauf s'il a une quête).", def = false, ofa = "flightMapNow", ofaDef = true },
 })
 ns.ConfortDefine("quetes", "Passer le dialogue des PNJ de service", {
   { key = "gossipVendor", label = "Marchands", desc = "Quand le PNJ n'a que ce service et aucune quête pour toi.", def = false, ofa = "gossipVendor" },
@@ -79,8 +79,8 @@ ns.ConfortDefine("social", "Remerciements", {
     more = { { key = "thanksEmote", kind = "choice", options = EMOTES, def = "THANK" } } },
 })
 ns.ConfortDefine("social", "Fenêtre de discussion", {
-  { key = "copyChat", label = "Bouton « Copier la discussion »", desc = "Ouvre le texte de la fenêtre pour le copier avec Ctrl+C.", def = true, ofa = "copyChat" },
-  { key = "chatHistory", label = "Derniers messages avec les flèches", desc = "Flèche haut dans la zone de saisie : tes derniers messages, dans leur canal.", def = true, ofa = "chatHistory", ofaDef = true },
+  { key = "copyChat", label = "Bouton « Copier la discussion »", desc = "Ouvre le texte de la fenêtre pour le copier avec Ctrl+C.", def = false, ofa = "copyChat" },
+  { key = "chatHistory", label = "Derniers messages avec les flèches", desc = "Flèche haut dans la zone de saisie : tes derniers messages, dans leur canal.", def = false, ofa = "chatHistory", ofaDef = true },
   { key = "chatHide", label = "Bouton « Cacher la discussion »", desc = "Un petit bouton à côté de la discussion la cache et la remontre.", def = false, ofa = "chatHide", ofaDef = true },
   { key = "chatAutoHide", label = "Cacher la discussion après", desc = "Sans nouveau message. Un message ou la touche Entrée la fait revenir.", kind = "choice", def = 0, ofa = "chatAutoHide",
     options = { { 0, "Jamais" }, { 10, "10 secondes" }, { 30, "30 secondes" }, { 60, "1 minute" }, { 180, "3 minutes" } } },
@@ -88,11 +88,11 @@ ns.ConfortDefine("social", "Fenêtre de discussion", {
     options = { { 0, "Du jeu" }, { 12, "12" }, { 13, "13" }, { 14, "14" }, { 15, "15" }, { 16, "16" }, { 18, "18" }, { 20, "20" } } },
 })
 ns.ConfortDefine("cadres", "À l'écran", {
-  { key = "cameraZoom", label = "Reculer davantage la caméra", desc = "La distance maximale que le jeu autorise.", def = true, ofa = "cameraZoom" },
+  { key = "cameraZoom", label = "Reculer davantage la caméra", desc = "La distance maximale que le jeu autorise.", def = false, ofa = "cameraZoom" },
   { key = "hideErrors", label = "Cacher les messages d'erreur rouges", desc = "« Hors de portée », « Pas assez de rage »… Les messages utiles restent (sacs pleins, journal de quêtes plein).", def = false, ofa = "hideErrors" },
 })
 ns.ConfortDefine("alertes", "Équipement", {
-  { key = "durability", label = "Équipement bientôt cassé", desc = "Un message quand une pièce passe sous ce seuil d'usure.", def = true, ofa = "durability",
+  { key = "durability", label = "Équipement bientôt cassé", desc = "Un message quand une pièce passe sous ce seuil d'usure.", def = false, ofa = "durability",
     more = { { key = "durabilityPct", kind = "choice", def = 20, ofa = "durabilityPct", ofaDef = 20,
       options = { { 10, "10 %" }, { 20, "20 %" }, { 30, "30 %" }, { 40, "40 %" }, { 50, "50 %" } } } } },
 })

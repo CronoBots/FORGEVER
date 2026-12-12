@@ -27,7 +27,7 @@ end
 
 ns.ConfortDefine("carte", "Quêtes sur la carte", {
   { key = "mapQuests", label = "Quêtes sur la carte du monde", desc = "Les quêtes pour ton niveau, ta classe et ton camp, là où elles se prennent et se rendent. Passe la souris pour les lire.",
-    def = true, ofa = "mapQuests", ofaDef = true },
+    def = false, ofa = "mapQuests", ofaDef = true },
   { key = "mapQuestGivers", parent = "mapQuests", label = "« ! » : quêtes à prendre", desc = "Chez les PNJ qui ont une quête pour toi maintenant.", def = true, ofa = "mapQuestGivers", ofaDef = true },
   { key = "mapQuestTurnins", parent = "mapQuests", label = "« ? » : quêtes à rendre", desc = "Chez les PNJ qui attendent une quête que tu as terminée.", def = true, ofa = "mapQuestTurnins", ofaDef = true },
   { key = "mapQuestsContinent", parent = "mapQuests", label = "Aussi sur la carte du continent", desc = "Toutes les zones d'un coup d'œil.", def = true, ofa = "mapQuestsContinent", ofaDef = true },
@@ -35,8 +35,8 @@ ns.ConfortDefine("carte", "Quêtes sur la carte", {
   { key = "mapQuestNoRoutes", parent = "mapQuests", label = "Cacher les trajets", desc = "Le trait jaune suit les PNJ qui marchent.", def = false, ofa = "mapQuestNoRoutes" },
 })
 ns.ConfortDefine("quetes", "Repères", {
-  { key = "npcQuestTip", label = "Quêtes d'un PNJ dans son infobulle", desc = "Celles que tu peux lui prendre ou lui rendre.", def = true, ofa = "npcQuestTip", ofaDef = true },
-  { key = "questDropTip", label = "Objets de quête dans les infobulles", desc = "Sur un monstre : ce qu'il peut te donner pour tes quêtes, ta progression et sa chance. Sur l'objet : la quête qui le demande.", def = true },
+  { key = "npcQuestTip", label = "Quêtes d'un PNJ dans son infobulle", desc = "Celles que tu peux lui prendre ou lui rendre.", def = false, ofa = "npcQuestTip", ofaDef = true },
+  { key = "questDropTip", label = "Objets de quête dans les infobulles", desc = "Sur un monstre : ce qu'il peut te donner pour tes quêtes, ta progression et sa chance. Sur l'objet : la quête qui le demande.", def = false },
   { key = "questMarks", label = "Repères sur les barres de nom", desc = "Une épée sur un monstre à tuer, un sac sur celui qui porte un objet de quête, avec ta progression. Hors des donjons.",
     def = false, ofa = "questMarks",
     more = { { key = "questMarkPos", kind = "choice", def = "right", ofa = "questMarkPos", ofaDef = "right",
@@ -48,10 +48,10 @@ ns.ConfortDefine("quetes", "Repères", {
 ns.ConfortDefine("quetes", "Récompenses et partage", {
   { key = "questReward", opt = "questReward", label = "Meilleure récompense de quête", desc = "Signale le choix qui t'améliore le plus, sinon le plus cher à revendre." },
   { key = "questValue", label = "Ce que rapporte chaque quête", desc = "Expérience, argent, objets et réputations, avec une étoile sur celles qui valent le détour pour toi. Sur la carte, chez les PNJ et dans la tournée.", def = false },
-  { key = "questXP", label = "Expérience des quêtes terminées", desc = "Une zone dorée sur ta barre d'expérience : ce que tu gagnes en les rendant. Passe la souris pour la liste.", def = true, ofa = "questXP" },
+  { key = "questXP", label = "Expérience des quêtes terminées", desc = "Une zone dorée sur ta barre d'expérience : ce que tu gagnes en les rendant. Passe la souris pour la liste.", def = false, ofa = "questXP" },
   { key = "questXPTracked", parent = "questXP", label = "Seulement les quêtes suivies", desc = "Celles affichées à l'écran.", def = false, ofa = "questXPTracked" },
-  { key = "questSellCoin", label = "Récompense la plus chère", desc = "Une pièce d'or sur l'objet au choix qui se revend le mieux, aussi dans le journal de quêtes.", def = true, ofa = "questSellCoin", ofaDef = true },
-  { key = "questShare", label = "Partager tes quêtes en donjon", desc = "En entrant, une petite fenêtre montre les quêtes du donjon qu'un membre du groupe n'a pas. Un clic pour partager.", def = true },
+  { key = "questSellCoin", label = "Récompense la plus chère", desc = "Une pièce d'or sur l'objet au choix qui se revend le mieux, aussi dans le journal de quêtes.", def = false, ofa = "questSellCoin", ofaDef = true },
+  { key = "questShare", label = "Partager tes quêtes en donjon", desc = "En entrant, une petite fenêtre montre les quêtes du donjon qu'un membre du groupe n'a pas. Un clic pour partager.", def = false },
   { key = "questShareSync", parent = "questShare", label = "Dire au groupe les quêtes que tu as déjà faites", desc = "Un message invisible aux membres qui ont l'addon : leur fenêtre sait qui les a déjà rendues.", def = false },
 })
 

@@ -48,7 +48,10 @@ function ns:SetUsageMode(mode)
   local opts = self.opts or {}
   -- Ce que l'ancien mode avait coupé revient à son réglage par défaut ; tes autres réglages ne bougent pas
   local prevOff = (prev == "guild" and GUILD_ONLY_OFF) or (prev == "gear" and GEAR_ONLY_OFF) or {}
-  for _, k in ipairs(prevOff) do opts[k] = (ns.DEFAULT_OPTS or {})[k] end
+  -- (pour qui avait l'addon avant la 3.10, le départ est l'ancien : ce qui était allumé)
+  local was = {}
+  if self.db.startOn then for _, k in ipairs(ns.ON_BEFORE_3_10 or {}) do was[k] = true end end
+  for _, k in ipairs(prevOff) do opts[k] = was[k] or (ns.DEFAULT_OPTS or {})[k] end
   if mode == "guild" then for _, k in ipairs(GUILD_ONLY_OFF) do opts[k] = false end
   elseif mode == "gear" then for _, k in ipairs(GEAR_ONLY_OFF) do opts[k] = false end end
   if ns.OptionsChanged then pcall(ns.OptionsChanged) end
@@ -98,7 +101,7 @@ local function build()
   title:SetPoint("TOP", 0, -26); title:SetText("Bienvenue dans |cff5cb0ffFORGEVER|r")
   local sub = ns.TrFS(f:CreateFontString(nil, "OVERLAY", "GameFontHighlight"))
   sub:SetPoint("TOP", title, "BOTTOM", 0, -10); sub:SetWidth(W - 80)
-  sub:SetText("Que veux-tu utiliser ? Ce que tu ne choisis pas ne tourne pas du tout.\n|cff9a9a9aTu peux changer à tout moment : Réglages › Général, ou /wfo choix.|r")
+  sub:SetText("Que veux-tu utiliser ? Ce que tu ne choisis pas ne tourne pas du tout.\n|cff9a9a9aTout est coupé au départ : allume ce qui te plaît dans Réglages. Ce choix se change avec /wfo choix.|r")
   local close = CreateFrame("Button", nil, f, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", -4, -4)
   -- Fermer sans choisir : tout reste comme avant (Tout)
   close:HookScript("OnClick", function() if ns.db and not ns.db.usageMode then ns.db.usageMode = ns:UsageMode() end end)

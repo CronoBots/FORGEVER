@@ -18,13 +18,13 @@ local FADE = { { 20, "20 %" }, { 30, "30 %" }, { 40, "40 %" }, { 50, "50 %" }, {
 local TINTS = { red = { 1, 0.6, 0.6 }, gold = { 1, 0.9, 0.5 }, blue = { 0.6, 0.6, 1 }, green = { 0.6, 1, 0.6 }, grey = { 0.6, 0.6, 0.6 } }
 
 ns.ConfortDefine("carte", "Exploration", {
-  { key = "mapFog", label = "Voir les zones pas encore explorées", desc = "La carte montre aussi les endroits où tu n'es jamais allé. La teinte les distingue des autres.", def = true, ofa = "mapFog", ofaDef = true,
+  { key = "mapFog", label = "Voir les zones pas encore explorées", desc = "La carte montre aussi les endroits où tu n'es jamais allé. La teinte les distingue des autres.", def = false, ofa = "mapFog", ofaDef = true,
     more = { { key = "mapFogAlpha", kind = "choice", options = OPACITY, def = 100, ofa = "mapFogAlpha", ofaDef = 100, fromOfa = function(v) return tonumber(v) and nearest(OPACITY, tonumber(v)) or nil end },
       { key = "mapFogTint", kind = "choice", def = "off", ofa = "mapFogTint",
         options = { { "off", "Sans teinte" }, { "blue", "Bleue" }, { "gold", "Dorée" }, { "green", "Verte" }, { "red", "Rouge" }, { "grey", "Grise" } } } } },
   { key = "mapFade", cvar = "mapFade", cvarCombat = true, label = "Carte transparente en marchant", desc = "Le réglage du jeu. Elle redevient opaque à l'arrêt ou sous ta souris.",
     more = { { key = "mapFadeAlpha", kind = "choice", options = FADE, def = 50, ofa = "mapFadeAlpha", ofaDef = 50, fromOfa = function(v) return tonumber(v) and nearest(FADE, tonumber(v)) or nil end } } },
-  { key = "mapZoneLevel", label = "Niveaux conseillés des zones", desc = "En haut à droite de la carte, et à côté du nom de la zone survolée sur le continent.", def = true, ofa = "mapZoneLevel", ofaDef = true },
+  { key = "mapZoneLevel", label = "Niveaux conseillés des zones", desc = "En haut à droite de la carte, et à côté du nom de la zone survolée sur le continent.", def = false, ofa = "mapZoneLevel", ofaDef = true },
 })
 
 local function mapShown() return type(WorldMapFrame) == "table" and WorldMapFrame:IsShown() end
