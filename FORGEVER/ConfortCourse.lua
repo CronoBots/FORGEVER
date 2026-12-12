@@ -62,6 +62,9 @@ local function finish(r)
   r.open, r.saved = false, true
   local got = loot(r).total
   local kept = notable(r)
+  -- Gain de chaque objet gardé, lu au moment où tu l'as ramassé (avant de le porter)
+  local gains
+  for _, id in ipairs(kept or {}) do local g = r.gains and num(r.gains[id]); if g then gains = gains or {}; gains[id] = g end end
   r.items = nil
   if count(r.killed) == 0 and (r.xp or 0) == 0 then return end
   local t = runs()
@@ -69,7 +72,7 @@ local function finish(r)
   for npc, s in pairs(r.killed or {}) do kills = kills or {}; kills[npc] = s end
   table.insert(t, 1, { zid = r.zid, at = r.start, d = r.done or math.max(0, r.last - r.start), full = r.done ~= nil, record = r.record or nil,
     boss = count(r.killed), xp = r.xp or 0, gold = (r.gold or 0) + got, loot = got > 0 and got or nil, deaths = r.deaths or 0,
-    kills = kills, items = kept, group = r.group, drops = r.drops })
+    kills = kills, items = kept, gains = gains, group = r.group, drops = r.drops, rolls = r.rolls and #r.rolls > 0 and r.rolls or nil })
   while #t > MAX_RUNS do table.remove(t) end
 end
 
@@ -294,6 +297,7 @@ ev:SetScript("OnEvent", function(_, event, msg, who)
   elseif event == "CHAT_MSG_LOOT" then
     if ns.LootAdd and cur.items then pcall(ns.LootAdd, cur.items, msg) end
     pcall(ns.RunLootSeen, msg, who)
+    pcall(ns.RunGainSeen, msg)
   elseif event == "PLAYER_DEAD" then cur.deaths = cur.deaths + 1 end
 end)
 -- Connecté hors d'un donjon : la course laissée ouverte à la déconnexion est rangée
@@ -343,6 +347,51 @@ function ns.RunLootSeen(msg, who)
   cur.drops[npc] = l
   if #l < 6 then l[#l + 1] = name .. "|" .. id end
 end
+-- Objet bleu ou violet à toi : ce qu'il t'apporte (en %) par rapport à ce que tu portes, lu tout de suite
+function ns.RunGainSeen(msg)
+  if not cur then return end
+  local id, link, _, color, kind = ns.LootMessage(msg)
+  if not (id and kind == "loot") then return end
+  -- Qualité : celle du jeu, sinon la couleur du message (ancienne « |cff… » ou nouvelle « |cnIQ4: »)
+  local okQ, q = pcall(C_Item.GetItemQualityByID, id)
+  q = okQ and num(q) or (color and QUALITY[color:sub(5):lower()]) or tonumber(msg:match("|cnIQ(%d)"))
+  if not (q and q >= 3) then return end
+  local ok, _, pct = pcall(ns.UpgradeGain, ns, link)
+  if ok and num(pct) and pct > 0.05 then
+    cur.gains = cur.gains or {}
+    cur.gains[id] = math.floor(pct * 10 + 0.5) / 10
+  end
+end
+
+-- Jets de butin pendant la course (l'historique de butin du jeu, C_LootHistory, comme ConfortJets.lua) : l'objet, le
+-- gagnant et son dé, et le choix de chacun. Gardés avec la course, 30 objets au plus, 10 joueurs par objet
+local ROLLS, PLAYERS = 30, 10
+function ns.RunRollSeen(enc, key)
+  if not (cur and C_LootHistory and num(enc) and num(key)) then return end
+  local ok, i = pcall(function() return C_LootHistory.GetSortedInfoForDrop(enc, key) end)
+  if not (ok and type(i) == "table" and ns.isStr(i.itemHyperlink)) then return end
+  local w = type(i.winner) == "table" and ns.isStr(i.winner.playerName) and i.winner or nil
+  if not (w or i.allPassed == true) then return end -- (pas encore fini)
+  local k = enc .. ":" .. key
+  cur.rolls = cur.rolls or {}
+  for _, e in ipairs(cur.rolls) do if e.k == k then return end end
+  if #cur.rolls >= ROLLS then return end
+  local all = {}
+  for _, p in ipairs(type(i.rollInfos) == "table" and i.rollInfos or {}) do
+    if #all < PLAYERS and type(p) == "table" and ns.isStr(p.playerName) then
+      all[#all + 1] = { n = p.playerName, c = ns.isStr(p.playerClass) and p.playerClass or nil, s = num(p.state), r = num(p.roll) }
+    end
+  end
+  table.insert(cur.rolls, { k = k, l = i.itemHyperlink, w = w and w.playerName or nil, c = w and ns.isStr(w.playerClass) and w.playerClass or nil,
+    s = w and num(w.state) or nil, r = w and num(w.roll) or nil, me = w and w.isSelf == true or nil, all = all })
+end
+ns.ConfortEvent({ "dungeonRun" }, { "LOOT_HISTORY_UPDATE_DROP", "LOOT_HISTORY_UPDATE_ENCOUNTER" }, function(event, enc, key)
+  if not cur then return end
+  if event == "LOOT_HISTORY_UPDATE_DROP" then ns.RunRollSeen(enc, key) return end
+  local ok, list = pcall(function() return C_LootHistory.GetSortedDropsForEncounter(enc) end)
+  for _, i in ipairs(ok and type(list) == "table" and list or {}) do if type(i) == "table" and num(i.lootListKey) then ns.RunRollSeen(enc, i.lootListKey) end end
+end)
+
 -- Ce qui est tombé d'un boss pendant la course en cours : { { who, id } }
 function ns.RunDrops(npc)
   local out = {}
@@ -374,7 +423,52 @@ local function matches(x, q)
   end
   return false
 end
+-- Une course en entier : ses boss (clic : la page du boss), tes objets et ce qu'ils t'apportent, les jets de butin
+local SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"
+local CHOICE = { [0] = "Besoin", [1] = "Besoin", [2] = "Transmo", [3] = "Cupidité", [5] = "Passe" }
+local function itemIcon(id)
+  local ok, t = pcall(function() return C_Item.GetItemIconByID(id) end)
+  return ok and t or nil
+end
+local function classColor(c)
+  local k = c and RAID_CLASS_COLORS and RAID_CLASS_COLORS[c]
+  return k and string.format("|cff%02x%02x%02x", k.r * 255, k.g * 255, k.b * 255) or "|cffffffff"
+end
+local function gainText(p) return "|cff4dff60+" .. (ns.LANG == "en" and string.format("%.1f", p) or (string.format("%.1f", p):gsub("%.", ","))) .. " %|r" end
+local function drawRun(x)
+  local list = { { kind = "back" } }
+  local order = {}
+  for npc, t in pairs(x.kills or {}) do order[#order + 1] = { kind = "boss", npc = npc, s = t } end
+  table.sort(order, function(a, b) return a.s < b.s end)
+  for _, o in ipairs(order) do list[#list + 1] = o end
+  for _, id in ipairs(x.items or {}) do list[#list + 1] = { kind = "item", id = id, pct = x.gains and x.gains[id] } end
+  for _, e in ipairs(x.rolls or {}) do list[#list + 1] = { kind = "roll", e = e } end
+  win:List(list, function(r, o)
+    if o.kind == "back" then
+      r:Fill(o, { icon = "Interface\\Icons\\INV_Misc_Book_09", name = "← Tous tes donjons", click = function() win.run = false; win.off = 0; draw() end })
+    elseif o.kind == "boss" then
+      r:Fill(o, { icon = SKULL, name = ns.NpcName(o.npc) or "Boss", info = clock(o.s), tip = "Clic : la page de ce boss",
+        click = function() if ns._OpenInstance then win:Hide(); ns._OpenInstance(x.zid, "boss", o.npc) end end })
+    elseif o.kind == "item" then
+      r:Fill(o, { icon = itemIcon(o.id), name = ns:ItemLinkOrName(o.id), info = o.pct and gainText(o.pct) or "", link = "item:" .. o.id,
+        tip = o.pct and "Ce qu'il t'apportait quand tu l'as ramassé" or nil })
+    else
+      local e = o.e
+      local id = tonumber(tostring(e.l):match("item:(%d+)"))
+      local info = e.w and (classColor(e.c) .. e.w .. "|r" .. (e.r and " · " .. e.r or "")) or "Personne n'en voulait"
+      local tip = {}
+      for _, p in ipairs(e.all or {}) do
+        tip[#tip + 1] = classColor(p.c) .. p.n .. "|r : " .. (CHOICE[p.s or -1] or "Pas choisi") .. (p.r and " · " .. p.r or "")
+      end
+      r:Fill(o, { icon = id and itemIcon(id), name = e.l, info = info, link = e.l, tip = #tip > 0 and table.concat(tip, "|n") or nil })
+    end
+  end)
+  win.hint:SetText(ns.FrEn((ns.InstanceName and ns.InstanceName(x.zid) or "Donjon") .. " · " .. date("%d/%m à %H:%M", x.at), (ns.InstanceName and ns.InstanceName(x.zid) or "Dungeon") .. " · " .. date("%m/%d %H:%M", x.at)))
+end
 function draw()
+  if win.search then win.search:SetShown(not win.run) end
+  if win.run then drawRun(win.run) return end
+  win.hint:SetText("Passe la souris sur une ligne pour les détails, clique pour la course en entier.")
   local q = ns.Fold(win.q or "")
   local list = {}
   for _, x in ipairs(runs()) do if matches(x, q) then list[#list + 1] = x end end
@@ -394,7 +488,7 @@ function draw()
     if x.loot then tip = tip .. "|nObjets ramassés : " .. ns.MoneyShort(x.loot) end
     if x.items then
       local t = {}
-      for _, id in ipairs(x.items) do t[#t + 1] = ns:ItemLinkOrName(id) end
+      for _, id in ipairs(x.items) do t[#t + 1] = ns:ItemLinkOrName(id) .. (x.gains and x.gains[id] and " " .. gainText(x.gains[id]) or "") end
       tip = tip .. "|nObtenus : " .. table.concat(t, ", ")
     end
     -- Ce que les boss ont donné au groupe, et à qui
@@ -409,7 +503,9 @@ function draw()
     if x.deaths > 0 then tip = tip .. "|nMorts : " .. x.deaths end
     local n, avg, rec = ns.RunStats(x.zid)
     if n > 1 then tip = tip .. "|nCe donjon : " .. n .. " passages · moyenne " .. clock(avg) .. (rec and " · record " .. clock(rec) or "") end
+    if x.rolls then tip = tip .. "|nJets de butin : " .. #x.rolls end
     r:Fill(x, { icon = x.full and "Interface\\Icons\\INV_Misc_Key_10" or "Interface\\Icons\\INV_Misc_Key_03", name = name, info = table.concat(info, " · "), tip = tip,
+      click = function() win.run, win.off = x, 0; draw() end,
       drop = function() for i, y in ipairs(runs()) do if y == x then table.remove(runs(), i) break end end draw() end, dropTip = "Retirer de l'historique" })
   end, q ~= "" and "Aucune course ne correspond." or "Aucun donjon pour l'instant. Le prochain s'inscrira ici.")
 end
@@ -417,7 +513,6 @@ function ns:ShowDungeonRuns()
   if win and win:IsShown() then win:Hide() return end
   if not win then
     win = ns.ToolWindow("FORGEVERDungeonRuns", "Tes derniers donjons", 460, 92, 9, function() draw() end)
-    win.hint:SetText("Passe la souris sur une ligne pour les détails.")
     win.q = ""
     -- Recherche : un donjon, un boss vaincu, un objet obtenu
     if ns._SearchField then
@@ -426,6 +521,6 @@ function ns:ShowDungeonRuns()
       win.search.Look()
     end
   end
-  win.off = 0
+  win.off, win.run = 0, false
   win:Show(); draw()
 end
