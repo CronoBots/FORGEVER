@@ -243,7 +243,8 @@ local function build(zid)
   for _, g in ipairs(group) do g.gear, g.key = ns.ParseGear(g.rec.gear), ns.ProfileKeyOf(g.rec) end
   local today = ns.ContentToday()
   for _, g in ipairs(groups) do
-    if g.kind == "boss" then
+    -- (boss que seul l'autre camp affronte : amical pour toi, ni à vaincre ni à attendre, BossInfo.lua)
+    if g.kind == "boss" and not (ns.BossOtherSide and ns.BossOtherSide(g.npc)) then
       local ups, dead, isMine = upgradesOf(g.items, today), state.killed[g.npc] and true or false, {}
       local now = dead or (ns.BossTurn and ns.BossTurn(g.npc) ~= nil)
       for _, x in ipairs(now and {} or g.items) do now = now or ns:IsOpen(x.d, today) end -- (présent seulement pendant un événement)
@@ -480,7 +481,7 @@ local COIN_MARK = "|TInterface\\Icons\\INV_Misc_Coin_04:13:13:0:0:64:64:5:59:5:5
 local function headEnter(self)
   self.glow:Show()
   local b = self.boss
-  -- Alt + clic : le cibler (bouton sécurisé du jeu, hors combat), et un crâne au-dessus
+  -- Alt + clic : le cibler (bouton sécurisé du jeu, hors combat), et le signe choisi au-dessus (Commun.lua)
   local who = b.npc and b.npc ~= 0 and ns.NpcClientName(b.npc)
   if who then ns.TargetOver(self, who, "alt") end
   tipAbove(self)
@@ -501,7 +502,10 @@ local function headEnter(self)
     GameTooltip:AddDoubleLine(ns.Tr("Tombé : ") .. ns:ItemLinkOrName(g.id), g.who, 1, 1, 1, 0.8, 0.8, 0.8)
   end
   if ns._OpenInstance then ns.TrAdd(GameTooltip, "Clic : tout son butin", 0.6, 0.6, 0.6) end
-  if who then ns.TrAdd(GameTooltip, InCombatLockdown() and "Alt + clic : le cibler (pas en combat)" or "Alt + clic : le cibler et le marquer d'un crâne", 0.6, 0.6, 0.6) end
+  if who then
+    local m = ns.TargetMark and ns.TargetMark() or 0
+    ns.TrAdd(GameTooltip, (InCombatLockdown() or m == 0) and "Alt + clic : le cibler (pas en combat)" or ("Alt + clic : le cibler et lui mettre ce signe : " .. ns.MarkIcon(m, 14)), 0.6, 0.6, 0.6)
+  end
   GameTooltip:Show()
 end
 local function makeHead(parent)
@@ -1154,6 +1158,7 @@ local function update(force)
 end
 ns.UpdateDungeonWindow = function(_, force) update(force) end
 ns._DungeonState = state
+ns._DungeonBuild = build -- (tests)
 
 -- Dans un donjon ou un raid, /wfo et la touche de FORGEVER ouvrent la fiche de cette instance (option « wfoDungeon ») ;
 -- la fenêtre déjà ouverte se ferme comme d'habitude. Rend true quand la fiche a été ouverte.

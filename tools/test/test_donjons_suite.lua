@@ -147,7 +147,8 @@ for _, f in ipairs({ "GetLeft", "GetBottom", "GetWidth", "GetHeight" }) do tb[f]
 tb.GetEffectiveScale = function() return 1 end
 check("survol : le bouton sécurisé se pose dessus", ns.TargetOver(tb, tb.who) == true)
 local sb = ns._TargetButton()
-check("… /targetexact au clic gauche", sb:GetAttribute("type1") == "macro" and sb:GetAttribute("macrotext1") == "/targetexact " .. tb.who, sb:GetAttribute("macrotext1"))
+check("… /targetexact au clic gauche (et le signe choisi, test_signe_cible.lua)", sb:GetAttribute("type1") == "macro" and sb:GetAttribute("macrotext1") == ns.TargetMacro(tb.who)
+  and sb:GetAttribute("macrotext1"):find("/targetexact " .. tb.who, 1, true) ~= nil, sb:GetAttribute("macrotext1"))
 local realLock = InCombatLockdown
 InCombatLockdown = function() return true end
 check("en combat : rien (le jeu l'interdit)", ns.TargetOver(tb, tb.who) == false)
@@ -159,7 +160,7 @@ for _, f in ipairs({ "GetLeft", "GetBottom", "GetWidth", "GetHeight" }) do head[
 head.GetEffectiveScale = function() return 1 end
 head:SetScript("OnClick", function() opened = true end)
 ns.TargetOver(head, "Arugal", "alt")
-check("portrait : Alt + clic cible", sb:GetAttribute("alt-macrotext1") == "/targetexact Arugal" and sb:GetAttribute("type1") == nil)
+check("portrait : Alt + clic cible", sb:GetAttribute("alt-macrotext1") == ns.TargetMacro("Arugal") and sb:GetAttribute("type1") == nil)
 IsAltKeyDown = function() return false end
 sb:GetScript("PostClick")(sb, "LeftButton")
 check("… clic simple : celui du portrait (tout son butin)", opened)

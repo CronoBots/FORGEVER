@@ -40,6 +40,12 @@ local function entry(id)
   return e
 end
 
+-- Objets donnés par une quête (au choix ou en plus, QuestieDB) : { id, … }
+function ns.QuestRewardIds(id)
+  local e = entry(tonumber(id) or 0)
+  return e and e.items or {}
+end
+
 ---------------------------------------------------------------------------
 -- Expérience pour toi : moins si la quête est en dessous de ton niveau (règle de Classic : pleine jusqu'à 5 niveaux
 -- d'écart, puis 80, 60, 40, 20 et 10 %), rien au niveau maximum. Arrondie comme le jeu l'affiche.

@@ -30,6 +30,7 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   aussi ses techniques de familier, ses sorts de quête de classe, ses maîtrises d'armes et ses grimoires.
 - **Vendeurs de grimoires** (démoniste, page Sorts à apprendre) : ceux de ton camp, ce que chacun vend, un repère d'un clic ;
   l'infobulle d'un grimoire dit qui le vend.
+- **Jetons de palier 1** : l'infobulle d'un jeton montre les pièces qu'il donne (la tienne d'abord) et leur ensemble ; celle d'une pièce, le jeton qui la donne. Un clic sur un jeton dans les jets de butin ou l'historique des donjons ouvre son ensemble.
 - **Persos** : le détail de chacun (lieu, repos estimé, or, réputations, équipement porté) ; cacher un personnage
   jusqu'à sa prochaine connexion ou pour toujours ; oublier un personnage supprimé. Le rang de chaque métier, « Zzz »
   quand il se repose, une icône quand une recharge est prête. Sa liste de souhaits se voit et se modifie (Liste de
@@ -69,7 +70,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   boss sautés, étoile de souhait et « ! » de quête sur les portraits, toutes les quêtes du donjon avec leur compte,
   taille de 60 à 200 % (aussi en tirant son coin).
 - **Quêtes de donjon** : où rendre chaque quête, où tu en es, ce qu'elle rapporte et jusqu'à quel niveau, un conseil,
-  l'étape suivante, le camp ; place libre dans ton journal et bouton pour y ouvrir la quête. Sur la carte du monde, un
+  l'étape suivante, le camp ; place libre dans ton journal et bouton pour y ouvrir la quête. Les quêtes manquées (une
+  autre a pris leur place), celles qui demandent un métier et celles pas encore dans le jeu sont dites ; chaque étape
+  d'une suite a ses boutons « Carte » et « Journal », avec ce que tu reçois en plus et les récompenses plus loin. Sur la carte du monde, un
   petit blason marque les quêtes de donjon et Maj + clic ouvre le donjon.
 - **Liste des donjons** : tri (niveau, plus hauts d'abord, nom, zone, quêtes à faire, améliorations), en cartes ou en
   liste compacte, tranches de niveaux repliables (gardées d'une fois sur l'autre) ou masquées d'un clic droit, raids
@@ -80,10 +83,14 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   tu poses sur la carte.
 - **Livres de bibliothèque** : rangés par ensemble (repliables), le camp de la zone de chaque livre ; un clic sur un
   livre de la carte l'amène dans la liste.
-- **Boss** : chance de butin, étoile sur ta liste de souhaits, recettes qu'il donne et qui les connaît, réal du jour ;
-  « Cibler » (ou Alt + clic dans la fenêtre du donjon) le cible et le marque d'un crâne, hors combat.
+- **Boss** : niveau, type et ce qu'il faut savoir (appelé, facultatif, rare) ; un boss que seul l'autre camp affronte est
+  marqué et ne compte plus pour finir le donjon. Chance de butin, étoile sur ta liste de souhaits, recettes qu'il donne et
+  qui les connaît, réal du jour ;
+  « Cibler » (ou Alt + clic dans la fenêtre du donjon) le cible et lui met le signe de ton choix (crâne, croix, lune…,
+  ou aucun), hors combat ; le signe se change d'un clic à côté du bouton.
 - **Historique des donjons** : heure de chaque boss, objets obtenus, seul ou en groupe, butin des boss et qui l'a eu,
-  nombre de passages et moyenne, recherche.
+  nombre de passages et moyenne, recherche. Un clic sur une course la montre en entier : ses boss (clic : la page du
+  boss), tes objets avec ce qu'ils t'apportaient en %, et les jets de butin du groupe, avec le choix et le dé de chacun.
 - **Métiers** : touches pour monter son métier, le guide, les coûts et la liste de courses ; Alt + clic sur le bouton de
   la minicarte pour le guide. Le guide montre ta chance de progresser, passe une étape et achète ce qui manque chez le
   marchand ouvert, sur ton clic. Une recette s'écarte du plan d'un clic droit. Bénéfice minimum au choix pour revendre.
@@ -299,7 +306,7 @@ FORGEVER fait tout lui-même et ne s'efface devant aucun autre addon d'aide : tu
 
 ## Donjons, raids et ensembles
 
-- **Quêtes d'un donjon :** Donjons › un donjon › Quêtes. Celles à prendre avant d'entrer, la plus proche d'abord, avec le donneur et sa place sur la carte, puis celles à prendre sur place, celles de ton journal et celles qui s'ouvrent plus tard. « Me guider » passe seul à la suivante.
+- **Quêtes d'un donjon :** Donjons › un donjon › Quêtes. Celles à prendre avant d'entrer, la plus proche d'abord, avec le donneur et sa place sur la carte, puis celles à prendre sur place, celles de ton journal et celles qui s'ouvrent plus tard. « Me guider » passe seul à la suivante, et pose un repère sur l'objectif d'une étape en cours ; « Objectif » fait de même pour une quête de ton journal. Une petite fenêtre à l'écran peut suivre la préparation (Réglages › Donjons). « Tout remettre » rend les quêtes enlevées de la liste.
 - **Raids de la semaine :** raids déjà faits ou encore libres pour chacun de tes personnages de niveau 60, et entrées de la dernière heure. La guilde voit qui est libre.
 - **Recherche :** un seul champ en haut de la fenêtre pour les pages, les boss, les objets, les recettes et les réglages.
 - **Ensembles par spécialisation :** page Équipement ou `/wfo ensemble`. Un clic remet l'équipement de la spé, proposé aussi quand tu en changes.

@@ -321,29 +321,32 @@ function ns:InstanceContent(zid)
   return res
 end
 
+-- Objets équipables de la base, avec ce qu'ils t'apportent : { d, wear, gain, pct }, le plus utile d'abord
+function ns:GearEntries(ids)
+  local list = {}
+  for _, id in ipairs(ids) do
+    local d = ns.DBItem(id)
+    if d then
+      local wear = self:CanWear(d, 60)
+      local diff, pct
+      if wear then diff, pct = self:UpgradeGain("wfo:" .. id) end
+      list[#list + 1] = { d = d, wear = wear, gain = diff or 0, pct = pct or 0 }
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.wear ~= b.wear then return a.wear end
+    if a.gain ~= b.gain then return a.gain > b.gain end
+    if a.d.ilvl ~= b.d.ilvl then return a.d.ilvl > b.d.ilvl end
+    return a.d.id < b.d.id
+  end)
+  return list
+end
+
 function ns:_InstanceContent(zid)
   local z = self:InstanceIndex()[zid]
   if not z then return {} end
   local groups = {}
-  local function entries(ids)
-    local list = {}
-    for _, id in ipairs(ids) do
-      local d = ns.DBItem(id)
-      if d then
-        local wear = self:CanWear(d, 60)
-        local diff, pct
-        if wear then diff, pct = self:UpgradeGain("wfo:" .. id) end
-        list[#list + 1] = { d = d, wear = wear, gain = diff or 0, pct = pct or 0 }
-      end
-    end
-    table.sort(list, function(a, b)
-      if a.wear ~= b.wear then return a.wear end
-      if a.gain ~= b.gain then return a.gain > b.gain end
-      if a.d.ilvl ~= b.d.ilvl then return a.d.ilvl > b.d.ilvl end
-      return a.d.id < b.d.id
-    end)
-    return list
-  end
+  local function entries(ids) return self:GearEntries(ids) end
   -- Noms des boss dans la langue du jeu, demandés au client (PNJ propres à WoW Forever sans traduction connue)
   if ns.ResolveNpcNames then
     local need = {}

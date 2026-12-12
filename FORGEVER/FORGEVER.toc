@@ -25,6 +25,7 @@ BisConsensus.lua
 InstQuestsData.lua
 InstQuestsForever.lua
 InstNotesData.lua
+BossInfoData.lua
 RepReqsData.lua
 DropRatesData.lua
 NpcNamesFR.lua
@@ -44,6 +45,7 @@ Optimizer.lua
 Extras.lua
 Guide.lua
 Instances.lua
+BossInfo.lua
 Saves.lua
 Reals.lua
 ItemSearch.lua
@@ -96,6 +98,7 @@ ConfortFamilier.lua
 ConfortCourse.lua
 ConfortCadresData.lua
 ConfortInfobulles.lua
+Jetons.lua
 ConfortCadres.lua
 ConfortSacsIcones.lua
 LieuxData.lua
@@ -135,6 +138,7 @@ Caisses.lua
 UsagesData.lua
 ConfortUsages.lua
 Preparation.lua
+PrepWindow.lua
 ConfortExploration.lua
 ImportOneForAll.lua
 JeuxGuilde.lua

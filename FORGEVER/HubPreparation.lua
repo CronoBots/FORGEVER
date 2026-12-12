@@ -17,6 +17,8 @@ local PARTS = {
   { "later", "Plus tard", "Pas encore possible", ORANGE, QUEST, true },
   { "done", "Rendues", "Rendue", GREY, DONE, true },
   { "hidden", "Enlevées de la liste", "Enlevée de la liste", GREY, QUEST, true },
+  { "missed", "Manquées", "Plus possible", GREY, QUEST, true },
+  { "gone", "Pas encore dans WoW Forever", "Pas encore dans WoW Forever", GREY, QUEST, true },
   { "never", "Pas pour ce personnage", "Pas pour ce personnage", GREY, QUEST, true },
 }
 local LEFT, GAP, ROW, HEAD = 430, 14, 44, 30
@@ -48,7 +50,7 @@ end
 -- Toutes les quêtes du donjon, chacune dans sa partie ; r : ce que dit ns:DungeonPrep
 local function sorted(zid)
   local r, quests = ns:DungeonPrep(zid), ns:InstanceQuests(zid, true)
-  local p, seen = { take = {}, inside = r.inside, log = r.log, later = r.later, hidden = r.hidden, done = {}, never = {} }, {}
+  local p, seen = { take = {}, inside = r.inside, log = r.log, later = r.later, hidden = r.hidden, missed = r.missed or {}, gone = r.gone or {}, done = {}, never = {} }, {}
   for _, x in ipairs(r.take) do p.take[#p.take + 1] = x end
   for _, x in ipairs(r.lost) do p.take[#p.take + 1] = x end -- (donneur sans place connue sur la carte : après les autres)
   for _, part in pairs(p) do for _, x in ipairs(part) do seen[x.qid] = true end end
@@ -69,9 +71,40 @@ local function sorted(zid)
   end
   return p, r, #quests
 end
+-- Nom d'une quête (autre que celles du donjon) : celui du jeu, sinon celui de la base
+local function questTitle(id)
+  local L = ns._QuestLib
+  return (L and L.questName(id)) or (ns.QuestTitle and ns.QuestTitle(id)) or ("n° " .. id)
+end
+-- Manquée : la quête qui l'a remplacée, faite ou prise
+local function missedText(x)
+  local L = ns._QuestLib
+  local inLog = L and L.log.on[x.missedBy]
+  return "« " .. questTitle(x.missedBy) .. " » " .. (inLog and "prise à la place" or "faite à la place")
+end
+-- Métier demandé : « Forge 270 », et où tu en es
+local function profText(pr)
+  local need = pr.name .. (pr.rank > 0 and (" " .. pr.rank) or "")
+  if pr.ok then return need .. " |cff59ff70✓|r" end
+  if pr.have then return ns.FrEn("Demande " .. need .. " (tu es à " .. pr.have .. ")", "Needs " .. need .. " (you are at " .. pr.have .. ")") end
+  return ns.FrEn("Demande le métier " .. need, "Needs the profession " .. need)
+end
+-- Nom d'un objet en couleur de sa qualité
+local function itemText(id)
+  local name, q = itemName(id)
+  local c = QCOLOR[q or 1] or QCOLOR[1]
+  return string.format("|cff%02x%02x%02x%s|r", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255), name)
+end
+-- Quête qui commence par un objet trouvé sur place : son nom quand on le connaît (BossInfoData.lua)
+local function startText(x)
+  local e = ns.INST_QUEST_EXTRA and ns.INST_QUEST_EXTRA[x.step or x.qid]
+  if e and e.start then return ns.FrEn("Commence avec ", "Starts with ") .. itemText(e.start[1]) end
+  return "un objet trouvé sur place la commence"
+end
 -- Pourquoi pas tout de suite
 local function waits(x)
   if x.after then return "S'ouvre après « " .. (x.after.stepName or x.after.name) .. " »" end
+  if x.prof then return profText(x.prof) end
   if type(x.req) == "number" then return "À partir du niveau " .. x.req end
   if not x.why and (x.q.req or 0) > (UnitLevel("player") or 60) then return "À partir du niveau " .. x.q.req end
   return x.why == "level" and "Une quête qui y mène demande un niveau plus haut" or "Une quête qui y mène n'est pas encore possible pour toi"
@@ -146,6 +179,9 @@ local function questRow(v, i)
   r.sub = text(r, "GameFontHighlightSmall", 11); r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3); r.sub:SetPoint("RIGHT", r, "RIGHT", -76, 0)
   r.head = text(r, "GameFontNormal", 12, "bold"); r.head:SetPoint("BOTTOMLEFT", 4, 7)
   r.count = text(r, "GameFontHighlightSmall", 11, "medium"); r.count:SetPoint("BOTTOMRIGHT", -8, 7); r.count:SetJustifyH("RIGHT")
+  -- Titre « Enlevées de la liste » : tout remettre d'un clic
+  r.reset = makeButton(r, "Tout remettre", 110, 22, function() ns:PrepReset(); ns:ShowHub("instances") end)
+  r.reset:SetPoint("BOTTOMRIGHT", -34, 3); r.reset.tip = "Remet dans la liste toutes les quêtes que tu en avais enlevées"; r.reset:Hide()
   for _, t in ipairs({ r.name, r.sub }) do t:SetJustifyH("LEFT"); pcall(t.SetWordWrap, t, false) end
   r.x, r.part, r.sel = false, false, false
   r:SetScript("OnEnter", function(self)
@@ -175,6 +211,77 @@ local function questRow(v, i)
   end)
   v.questRows[i] = r
   return r
+end
+
+-- Étapes de la suite (8 au plus, autour de celle-ci) ; rend le bas de la dernière ligne
+local CHAIN_MAX, CHAIN_H = 8, 22
+local function chainRow(v, i)
+  local r = v.chainRows[i]
+  if r then return r end
+  r = CreateFrame("Frame", nil, v)
+  r.name = text(r, "GameFontHighlight", 12); r.name:SetPoint("LEFT", 4, 0); r.name:SetJustifyH("LEFT"); pcall(r.name.SetWordWrap, r.name, false)
+  r.map = makeButton(r, "Carte", 64, 20, function()
+    local at = r.map.at
+    if at then ns.GoTo(at.map, at.x, at.y, at.label, true) end
+  end)
+  r.map:SetPoint("RIGHT", -70, 0)
+  r.log = makeButton(r, "Journal", 64, 20, function()
+    local id = r.log.qid
+    if not id or InCombatLockdown() then return end
+    pcall(C_QuestLog.SetSelectedQuest, id)
+    pcall(C_Map.OpenWorldMap, r.log.map or nil)
+  end)
+  r.log:SetPoint("RIGHT", 0, 0)
+  r.name:SetPoint("RIGHT", r.map, "LEFT", -6, 0)
+  v.chainRows[i] = r
+  return r
+end
+local function chainRows(v, q, x, y, w)
+  local L = ns._QuestLib
+  local first = math.max(1, math.min((q.step or 1) - 3, #q.chain - CHAIN_MAX + 1))
+  local n = 0
+  for i = first, math.min(#q.chain, first + CHAIN_MAX - 1) do
+    local ch = q.chain[i]
+    n = n + 1
+    local r = chainRow(v, n)
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", v, "TOPLEFT", x, -y - (n - 1) * CHAIN_H); r:SetSize(w, CHAIN_H - 2)
+    local inLog = L and L.log.on[ch.qid] or false
+    local mark = ch.cur and "|cffffd100► " or (ch.done and "|cff59ff70✓ " or (inLog and "|cffffd100• " or "|cff8a8f98· "))
+    r.name:SetText(mark .. i .. ". " .. ch.name .. "|r")
+    -- Carte : là où la rendre (dans ton journal), sinon là où la prendre
+    local at
+    if not ch.done then
+      local back = inLog and ns.QuestTurnIn and ns.QuestTurnIn(ch.qid)
+      if back then at = { map = back.map, x = back.x, y = back.y, label = ns.FrEn("Rendre « ", "Turn in \"") .. ch.name .. ns.FrEn(" »", "\"") }
+      elseif not inLog then
+        local g = ns.QuestGiverAt and ns.QuestGiverAt(ch.qid)
+        if g then at = { map = g.map, x = g.x, y = g.y, label = ch.name } end
+      end
+    end
+    r.map.at = at or false
+    r.map.tip = inLog and "Pose un repère là où la rendre et ouvre la carte" or "Pose un repère là où la prendre et ouvre la carte"
+    r.map:SetShown(at ~= nil); r.map:SetActive(true)
+    r.log.qid = inLog and C_QuestLog and C_QuestLog.SetSelectedQuest and ch.qid or false
+    r.log.map = at and at.map or false
+    r.log.tip = "Choisit cette étape dans ton journal et ouvre la carte"
+    r.log:SetShown(r.log.qid ~= false); r.log:SetActive(true)
+    r.name:SetTextColor(rgb(ch.cur and accent() or skin().text))
+    r:Show()
+  end
+  for i = n + 1, #v.chainRows do v.chainRows[i]:Hide() end
+  return y + n * CHAIN_H
+end
+-- Équipement que donnent les étapes suivantes de la suite, pas encore rendues : { d, wear, gain, pct, from = nom de l'étape }
+local function laterRewards(q, keep)
+  local out = {}
+  if not (q.chain and q.step and ns.QuestRewardIds and ns.GearEntries) then return out end
+  for i = q.step + 1, #q.chain do
+    local ch = q.chain[i]
+    if not ch.done then
+      for _, x in ipairs(keep(ns:GearEntries(ns.QuestRewardIds(ch.qid)))) do x.from = ch.name; out[#out + 1] = x end
+    end
+  end
+  return out
 end
 
 -- Dessine la page dans le cadre v de la fiche ; keep : filtre du butin ; rend la phrase d'en-tête
@@ -229,6 +336,7 @@ function ns._DrawInstQuests(v, zid, keep)
     local x = e.x
     for _, k in ipairs({ "bg", "icon", "name", "sub", "right", "right2" }) do r[k]:SetShown(x ~= nil) end
     for _, k in ipairs({ "rule", "head", "count" }) do r[k]:SetShown(x == nil) end
+    r.reset:SetShown(x == nil and e.part[1] == "hidden"); if r.reset:IsShown() then r.reset:SetActive(true) end
     r.bar:SetShown(r.sel)
     if not x then
       r.head:SetText(e.part[2]); r.head:SetTextColor(rgb(accent()))
@@ -242,15 +350,17 @@ function ns._DrawInstQuests(v, zid, keep)
       r.name:SetTextColor(rgb(r.sel and accent() or (dim and s.muted or s.text)))
       local sub
       if k == "take" or k == "inside" then
-        sub = join("  ·  ", k == "take" and zoneOf(x) or nil, giver(x) or (k == "inside" and "un objet trouvé sur place la commence") or nil)
+        sub = join("  ·  ", k == "take" and zoneOf(x) or nil, giver(x) or (k == "inside" and startText(x) or nil) or nil)
       elseif k == "log" then sub = x.ready and "Prête à rendre" or (x.onStep and "À finir d'abord : « " .. (x.stepName or x.name) .. " »" or progress(x.qid, true))
       elseif k == "never" and x.q and x.q.other then sub = x.q.fac == "A" and "Alliance seulement" or "Horde seulement"
+      elseif k == "missed" then sub = missedText(x)
+      elseif k == "gone" then sub = "Pas encore dans le jeu"
       elseif k == "later" then sub = waits(x) end
       if not sub or sub == "" then sub = (x.level or 0) > 1 and "niveau " .. x.level or "" end
       r.sub:SetText(sub); r.sub:SetTextColor(rgb(x.ready and GREEN or s.muted))
       local away = k == "take" and x.at and not x.at.d and prep.here and prep.here.c and x.at.c and prep.here.c ~= x.at.c
       local dist = k == "take" and (x.at and far(x.at.d) or (away and "autre continent")) or nil
-      local gain = k ~= "done" and k ~= "never" and reward(x.q) or nil
+      local gain = k ~= "done" and k ~= "never" and k ~= "missed" and k ~= "gone" and reward(x.q) or nil
       r.right:SetText(dist or gain or ""); r.right:SetTextColor(rgb(dist and s.muted or GREEN))
       r.right2:SetText(dist and gain or ""); r.right2:SetTextColor(rgb(GREEN))
       pcall(r.bg.SetColorTexture, r.bg, rgb(r.sel and s.hover or s.row))
@@ -307,13 +417,33 @@ function ns._DrawInstQuests(v, zid, keep)
   v.journal.qid = k == "log" and C_QuestLog and C_QuestLog.SetSelectedQuest and C_Map and C_Map.OpenWorldMap and sel.qid or false
   v.journal.map = back and back.map or false
   v.journal:SetShown(v.journal.qid ~= false); v.journal:SetActive(true)
+  if not v.objective then
+    v.objective = makeButton(b, "Objectif", 96, 32, function()
+      local o = v.objective.spot
+      if o then ns.GoTo(o.map, o.x, o.y, v.objective.label, true) end
+    end)
+    v.objective.spot = false
+  end
+  -- Dans ton journal, pas encore finie (elle, ou l'étape qui y mène) : là où se fait l'objectif, le plus proche de toi
+  local doing = k == "log" and not sel.ready and (sel.onStep and sel.step or sel.qid) or nil
+  local spot = doing and ns.QuestObjectiveSpot and ns.QuestObjectiveSpot(doing)
+  v.objective.spot, v.objective.label = spot or false, sel.onStep and (sel.stepName or sel.name) or sel.name
+  v.objective.tip = spot and spot.text and ("Pose un repère sur l'objectif le plus proche : " .. spot.text) or "Pose un repère sur l'objectif le plus proche et ouvre la carte"
+  v.objective:ClearAllPoints()
+  if v.journal:IsShown() then v.objective:SetPoint("RIGHT", v.journal, "LEFT", -8, 0)
+  elseif v.go:IsShown() then v.objective:SetPoint("RIGHT", v.go, "LEFT", -8, 0)
+  else v.objective:SetPoint("RIGHT", b, "RIGHT", -14, 0) end
+  v.objective:SetShown(spot ~= nil and spot ~= false); v.objective:SetActive(true)
   -- À prendre : cibler le donneur quand tu es près de lui (il se cache parfois dans la foule d'une capitale)
   local tb = I.target(v)
   tb:ClearAllPoints()
   if v.go:IsShown() then tb:SetPoint("RIGHT", v.go, "LEFT", -8, 0) else tb:SetPoint("RIGHT", b, "RIGHT", -14, 0) end
   tb.who = (k == "take" or k == "inside") and sel.at and ns.QuestGiverClientName and ns.QuestGiverClientName(sel.at.who) or false
-  tb.tip = "Cible le donneur de la quête, s'il est près de toi. Pas en combat : le jeu l'interdit."
+  tb.tip = I.markTip("giver")
   tb:SetShown(tb.who ~= false and tb.who ~= nil); tb:SetActive(true)
+  local mp = I.mark(v)
+  mp:ClearAllPoints(); mp:SetPoint("RIGHT", tb, "LEFT", -6, 0)
+  mp:SetShown(tb:IsShown()); mp:SetActive(true)
   b:Show()
 
   local lines = {}
@@ -321,10 +451,12 @@ function ns._DrawInstQuests(v, zid, keep)
   if k == "take" then
     local d = sel.at and far(sel.at.d)
     line("Où la prendre", join("  ·  ", giver(sel), zoneOf(sel), d or nil, not sel.at and "pas de repère connu sur la carte" or nil))
-  elseif k == "inside" then line("Où la prendre", join(", ", "dans le donjon", giver(sel) or "un objet trouvé sur place la commence"))
+  elseif k == "inside" then line("Où la prendre", join(", ", "dans le donjon", giver(sel) or startText(sel)))
   elseif k == "log" then
     if sel.onStep then line("D'abord", "finis « " .. (sel.stepName or sel.name) .. " », elle est dans ton journal") end
-  elseif k == "later" then line("Quand", waits(sel)) end
+  elseif k == "later" then line("Quand", waits(sel))
+  elseif k == "missed" then line("Plus possible", missedText(sel))
+  elseif k == "gone" then line("Pas encore", "cette quête n'est pas encore dans WoW Forever") end
   if first then
     line("Pourquoi", "elle ouvre « " .. sel.name .. " », la quête du donjon" .. (sel.left > 2 and " (" .. sel.left .. " quêtes à la suite)" or ""))
   end
@@ -333,6 +465,18 @@ function ns._DrawInstQuests(v, zid, keep)
     line("Donnée par", q.npcName .. (q.npcZone and ns.ZoneName and ns.ZoneName(q.npcZone) and "  (" .. ns.ZoneName(q.npcZone) .. ")" or ""))
   end
   if q.fac then line("Camp", q.fac == "A" and "Alliance seulement" or "Horde seulement") end
+  local extra = ns.INST_QUEST_EXTRA and ns.INST_QUEST_EXTRA[q.qid]
+  local prof = ns.QuestProfNeed and ns.QuestProfNeed(q.qid)
+  if prof then line("Métier", profText(prof)) end
+  if extra and extra.start then
+    local where = ns.LANG == "en" and extra.start[3] or extra.start[2]
+    line("Commence avec", join("  ·  ", itemText(extra.start[1]), where ~= "" and where or nil))
+  end
+  if extra and extra.also then
+    local t = {}
+    for _, id in ipairs(extra.also) do t[#t + 1] = itemText(id) end
+    line("Tu reçois aussi", table.concat(t, ", "))
+  end
   local turnIn = ns.QuestTurnIn and ns.QuestTurnIn(q.qid)
   if turnIn and k ~= "done" then
     local where = ns.UiMapName and ns.UiMapName(turnIn.map)
@@ -344,12 +488,7 @@ function ns._DrawInstQuests(v, zid, keep)
   if value or upTo then
     line("Rapporte", join("  ·  ", value, upTo and upTo < 60 and upTo >= (q.req or 1) and ("de l'expérience jusqu'au niveau " .. upTo) or nil))
   end
-  if q.chain and q.step then
-    local t = {}
-    for _, ch in ipairs(q.chain) do t[#t + 1] = (ch.cur and "|cffffd100► " or (ch.done and "|cff59ff70✓ " or "|cff8a8f98")) .. ch.name .. "|r" end
-    line("Suite de quêtes", string.format("étape %d sur %d", q.step, #q.chain))
-    lines[#lines + 1] = table.concat(t, "  ›  ")
-  end
+  if q.chain and q.step then line("Suite de quêtes", string.format("étape %d sur %d", q.step, #q.chain)) end
   if ns.isStr(q.obj) then line(first and "Objectif dans le donjon" or "Objectif", q.obj) end
   local note = ns.INST_NOTES and ns.INST_NOTES[q.qid]
   if note then line("À savoir", ns.LANG == "en" and note[2] or note[1]) end
@@ -358,18 +497,41 @@ function ns._DrawInstQuests(v, zid, keep)
   v.qinfo:SetText(table.concat(lines, "\n")); v.qinfo:SetTextColor(rgb(s.text)); v.qinfo:Show()
   local th = v.qinfo:GetStringHeight(); th = (ns.isNum(th) and th > 0) and th or (#lines * 18)
   local items, y0 = keep(q.items or {}), 96 + th + 18
+  -- Chaque étape de la suite : son état, « Carte » (où la prendre, ou où la rendre si elle est dans ton journal) et
+  -- « Journal » (si elle y est)
+  if q.chain and q.step then y0 = chainRows(v, q, RX + 4, y0 - 8, W - RX - 8) + 10 end
   v.rewardHead = v.rewardHead or text(v, "GameFontNormal", 13, "bold")
   v.rewardHead:ClearAllPoints(); v.rewardHead:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -y0); v.rewardHead:SetTextColor(rgb(s.text))
   v.rewardHead:SetText(#items > 0 and (#items > 1 and "Récompenses" or "Récompense") or "|cff9a9a9aPas d'équipement en récompense|r"); v.rewardHead:Show()
   y0 = y0 + 24
   local gap, ch = 8, 50
   local cw = math.floor((W - RX - gap) / 2)
-  for i = 1, math.min(#items, math.max(1, math.floor((H - y0 + gap) / (ch + gap))) * 2) do
+  local nOwn = math.min(#items, math.max(1, math.floor((H - y0 + gap) / (ch + gap))) * 2)
+  for i = 1, nOwn do
     local cell = I.cell(v, i)
     cell:ClearAllPoints(); cell:SetSize(cw, ch)
     cell:SetPoint("TOPLEFT", v, "TOPLEFT", RX + ((i - 1) % 2) * (cw + gap), -y0 - math.floor((i - 1) / 2) * (ch + gap))
     I.fill(cell, items[i])
   end
+  -- Plus loin dans la suite : ce que donnent les étapes suivantes (pas encore rendues), s'il reste de la place
+  local later = laterRewards(q, keep)
+  y0 = y0 + math.ceil(nOwn / 2) * (ch + gap) + 6
+  v.nextHead = v.nextHead or text(v, "GameFontNormal", 13, "bold")
+  local room = math.floor((H - y0 - 24 + gap) / (ch + gap)) * 2
+  if #later > 0 and room > 0 then
+    v.nextHead:ClearAllPoints(); v.nextHead:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -y0); v.nextHead:SetTextColor(rgb(s.text))
+    v.nextHead:SetText("Plus loin dans la suite"); v.nextHead:Show()
+    y0 = y0 + 24
+    for j = 1, math.min(#later, room) do
+      local i = nOwn + j
+      local cell = I.cell(v, i)
+      cell:ClearAllPoints(); cell:SetSize(cw, ch)
+      cell:SetPoint("TOPLEFT", v, "TOPLEFT", RX + ((j - 1) % 2) * (cw + gap), -y0 - math.floor((j - 1) / 2) * (ch + gap))
+      I.fill(cell, later[j])
+      -- (texte déjà traduit par la case : seule l'étape l'est ici)
+      ns.SetShownText(cell.sub, ns.Tr("« " .. later[j].from .. " »  ·  ") .. (cell.sub:GetText() or ""))
+    end
+  else v.nextHead:Hide() end
   v:Show()
   return advice(p, prep)
 end
