@@ -292,7 +292,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - Familier (page « Familier », chasseurs, /wfo familier) : bonheur et dégâts, loyauté, expérience, points d'entraînement, régime, techniques connues ; techniques à apprendre lues dans « Dressage des bêtes » (coût, niveau) ; écurie vue à la dernière visite ; rappel quand le familier n'est pas content.
 - Trésors et coffres : message, son et point sur la carte quand la minimap en montre un ; liste des trésors vus (page « Monstres rares et trésors »).
 - Hôtel des ventes : historique des prix (le plus bas de chaque jour, 14 jours), moyenne affichée, « Bonne affaire » quand une offre est au moins 20 % sous la moyenne (filtre dédié) ; prix et moyenne dans l'infobulle de chaque objet.
-- Métiers (page « Métiers », /wfo metiers) : pour chacun de tes métiers, les recettes à apprendre maintenant chez le maître avec leur coût, le rang suivant, ce qui arrive dans les 25 prochains points, et les recettes à trouver ailleurs (vendeurs, quêtes, butin, réputation) avec leurs zones, la réputation requise et la faveur de marchand ; les recettes qui fabriquent une amélioration pour ta spé passent en tête avec leur gain. Rappel dans le chat quand une compétence débloque de nouvelles recettes. Données : What's Training? (version Forever, licence MIT).
+- Métiers (page « Métiers », /wfo metiers) : pour chacun de tes métiers, les recettes à apprendre maintenant chez le maître avec leur coût, le rang suivant, ce qui arrive dans les 25 prochains points, et les recettes à trouver ailleurs (vendeurs, quêtes, butin, réputation) avec leurs zones, la réputation requise et la faveur de marchand ; les recettes qui fabriquent une amélioration pour ta spé passent en tête avec leur gain. Rappel dans le chat quand une compétence débloque de nouvelles recettes.
 - Guilde, noms de Forever (prénom + nom, sans royaume) : plus de tiret à la fin des noms, et ton personnage est reconnu dans la liste de la guilde (il apparaissait « sans l'addon »).
 - Collecte des noms en arrière-plan beaucoup plus douce pour le serveur : au plus 2 requêtes par seconde (au lieu de 20), jamais en combat, en instance ou quand la latence dépasse 400 ms ; les objets déjà en mémoire sont lus sans requête. Les rafales de requêtes pouvaient provoquer des déconnexions.
 - Donjons et raids, façon journal des donjons : fiche de chaque instance avec onglets Boss (nombre d'objets, combien pour toi, meilleur gain ; clic : butin du boss), Quêtes (faite, dans ton journal, récompenses) et Tout le butin ; filtre « Pour moi ».
@@ -320,7 +320,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - Fiches de guilde : l'équipement porté et le JcJ (victoires honorables, rang) sont partagés ; les versions précédentes restent compatibles.
 
 ## 3.4.0
-- Maître de classe (page « Maître de classe », /wfo maitre) : sorts à apprendre maintenant et aux prochains niveaux, avec leur coût ; rappel dans le chat à chaque niveau (option). Données : addon What's Training? (version Forever, licence MIT).
+- Maître de classe (page « Maître de classe », /wfo maitre) : sorts à apprendre maintenant et aux prochains niveaux, avec leur coût ; rappel dans le chat à chaque niveau (option).
 - Site : fiche complète (même présentation) pour chaque objet proposé, bloc « Comment l'obtenir » (source, zone, niveau minimal de la quête, faction, prix du vendeur, réputation et conditions officielles), zones, quêtes et réputations en français (API Blizzard).
 
 ## 3.3.2
@@ -355,7 +355,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - Métiers et recettes de la guilde : « qui peut fabriquer… ».
 - Accès : clés et harmonisations détectées automatiquement (correction manuelle possible).
 - Export de la guilde vers la page « Espace guilde » du site.
-- Prix d'Auctionator utilisés quand l'hôtel des ventes n'a pas encore été scanné.
+- Prix d'un autre addon d'enchères utilisés quand l'hôtel des ventes n'a pas encore été scanné.
 
 ## 3.0.0
 - Nouvelle fenêtre principale : accueil, équipement, améliorations (filtres par source), hôtel des ventes, liste de souhaits, progression, personnages, réglages (thèmes sombre / doré, couleur de classe, taille).

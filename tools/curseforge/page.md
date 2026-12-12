@@ -23,8 +23,6 @@ Character optimizer and guild companion for WoW Forever: gear upgrades, talent b
 
 **Character optimization and guild tools for World of Warcraft: Forever, in one window.**
 
-*Formerly Forever Optimizer.*
-
 FORGEVER reads your character and shows what to do next: which item is an upgrade and where to get it, which talents to take, what to craft or sell, which dungeons and attunements are left. In a guild, it also builds a shared space with the members who use it: roster, map, crafters, raids and guild bank.
 
 ## At a glance
@@ -141,8 +139,6 @@ Your own bags and bank are never sent. Nothing leaves the game: no website, no e
 # FORGEVER (français)
 
 **Optimisation du personnage et outils de guilde pour World of Warcraft: Forever, dans une seule fenêtre.**
-
-*Anciennement Forever Optimizer.*
 
 FORGEVER lit ton personnage et te montre quoi faire ensuite : quel objet est une amélioration et où l'obtenir, quels talents prendre, quoi fabriquer ou vendre, quels donjons et harmonisations il te reste. En guilde, il crée aussi un espace commun avec les membres qui l'utilisent : membres, carte, artisans, raids et banque de guilde.
 

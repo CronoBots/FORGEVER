@@ -35,13 +35,20 @@ ns.ConfortDefine("butin", "Hôtel des ventes", {
   { key = "ahOpen", parent = "ahTab", label = "Ouvrir directement cet onglet", desc = "Dès que tu parles à un commissaire-priseur.", def = false },
   { key = "ahUndercut", label = "Prix proposé quand tu vends", desc = "À prix égal, la dernière mise en vente part en premier : le même prix suffit.", kind = "choice", def = "same",
     options = { { "same", "Le plus bas en vente" }, { "copper", "1 cuivre de moins" }, { "p1", "1 % de moins" }, { "p5", "5 % de moins" } } },
-  { key = "ahSource", label = "Prix utilisés par FORGEVER", desc = "Automatique : le plus récent, qu'il vienne de toi, de ta guilde, d'Auctionator ou de TradeSkillMaster s'il est installé.", kind = "choice", def = "auto", ofa = "ahSource",
-    options = { { "auto", "Automatique" }, { "wfo", "Seulement FORGEVER" }, { "auctionator", "Auctionator" }, { "tsm", "TradeSkillMaster" } },
+  -- Aucun autre addon n'est nommé devant le joueur (12/12/2026) : un seul choix pour les addons d'enchères installés
+  -- (« auctionator » et « tsm » d'avant deviennent « other », voir plus bas et ns:AHPriceInfo)
+  { key = "ahSource", label = "Prix utilisés par FORGEVER", desc = "Automatique : le plus récent, qu'il vienne de toi, de ta guilde ou d'un autre addon d'enchères installé.", kind = "choice", def = "auto", ofa = "ahSource",
+    fromOfa = function(v) return (v == "auctionator" or v == "tsm") and "other" or v end,
+    options = { { "auto", "Automatique" }, { "wfo", "Seulement FORGEVER" }, { "other", "Un autre addon d'enchères" } },
     note = function()
-      local s = ns:Confort("ahSource")
-      if (s == "tsm" or s == "auctionator") and not ns.AHSourceLoaded(s) then return "|cffffd100Cet addon n'est pas actif : FORGEVER garde ses prix|r" end
+      if ns:Confort("ahSource") == "other" and not ns.AHSourceLoaded("other") then return "|cffffd100Aucun autre addon d'enchères n'est actif : FORGEVER garde ses prix|r" end
     end },
 })
+-- Choix d'avant le 12/12/2026, quand chaque addon d'enchères avait le sien
+ns.ConfortAtStart(function()
+  local s = ns.db and ns.db.confort
+  if s and (s.ahSource == "auctionator" or s.ahSource == "tsm") then s.ahSource = "other" end
+end)
 ns.ConfortDefine("quetes", "Automatique", {
   { key = "autoAccept", label = "Accepter les quêtes", desc = "Sauf les quêtes grises et répétables. Maj maintenu : à la main.", def = false, ofa = "autoAccept" },
   { key = "autoTurnIn", label = "Rendre les quêtes terminées", desc = "S'il n'y a pas de récompense à choisir. Maj maintenu : à la main.", def = false, ofa = "autoTurnIn" },

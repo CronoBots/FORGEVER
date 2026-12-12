@@ -218,12 +218,24 @@ for _, n in ipairs(orders) do total = total + n end
 check("acheté exactement ce qui manquait (250)", total == 250 and COUNT[2512] == 400, total)
 orders = {}; FireEvent("MERCHANT_SHOW"); RunTimers(); check("rien à racheter", #orders == 0)
 
--- Source des prix : les siens, puis Auctionator, puis TSM ; celle choisie passe en premier
+-- Source des prix : les siens, puis ceux des autres addons d'enchères installés ; « Un autre addon d'enchères » les fait
+-- passer en premier. Aucun addon n'est nommé dans le choix (12/12/2026).
 Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return id == 2589 and 120 or nil end } } }
 TSM_API = { GetCustomPriceValue = function(k, s) return k == "DBMinBuyout" and (s == "i:2589" and 90 or s == "i:2592" and 300) or nil end }
-check("prix automatique : Auctionator, puis TSM", ns:AHPrice(2589) == 120 and ns:AHPrice(2592) == 300)
-ns:SetConfort("ahSource", "tsm"); check("TSM choisi : ses prix d'abord", ns:AHPrice(2589) == 90)
+check("prix automatique : les autres addons d'enchères, l'un puis l'autre", ns:AHPrice(2589) == 120 and ns:AHPrice(2592) == 300)
+ns:SetConfort("ahSource", "other"); check("autre addon choisi : ses prix d'abord", ns:AHPrice(2589) == 120 and ns:AHPrice(2592) == 300)
+ns:SetConfort("ahSource", "tsm"); check("ancien choix d'un addon précis : compris comme « un autre addon »", ns:AHPrice(2592) == 300)
 ns:SetConfort("ahSource", "wfo"); check("seulement FORGEVER : aucun prix d'ailleurs", ns:AHPrice(2589) == nil)
+do
+  local row, named = ns.ConfortRow("ahSource"), false
+  for _, o in ipairs(row.options) do if o[2]:find("Auctionator") or o[2]:find("TradeSkillMaster") then named = true end end
+  check("choix de la source : aucun addon nommé", not named and not row.desc:find("Auctionator") and row.fromOfa("tsm") == "other")
+  local A, T = Auctionator, TSM_API
+  Auctionator, TSM_API = nil, nil
+  ns:SetConfort("ahSource", "other")
+  check("autre addon choisi mais absent : on le dit", (row.note() or ""):find("Aucun autre addon d'enchères") ~= nil)
+  Auctionator, TSM_API = A, T
+end
 ns:SetConfort("ahSource", "auto")
 
 -- Caméra : valeur du jeu remise quand on coupe

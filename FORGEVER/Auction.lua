@@ -677,6 +677,7 @@ end
 -- Prix d'un autre addon de l'hôtel des ventes (Auctionator, TradeSkillMaster), gardés 5 minutes : TSM recalcule
 -- tout à chaque demande
 local other = { t = 0, auctionator = {}, tsm = {} }
+local OTHERS = { "auctionator", "tsm" }
 local READ = {
   -- prix, et son âge en jours
   auctionator = function(id, link)
@@ -693,6 +694,10 @@ local READ = {
   end,
 }
 function ns.AHSourceLoaded(which)
+  if which == "other" then
+    for _, o in ipairs(OTHERS) do if ns.AHSourceLoaded(o) then return true end end
+    return false
+  end
   if which == "tsm" then return rawget(_G, "TSM_API") ~= nil end
   if Auctionator and Auctionator.API then return true end
   return false
@@ -712,6 +717,15 @@ local function otherPrice(which, id, link)
   end
   if v then return v[1], v[2] end
 end
+-- Prix des autres addons d'enchères installés : le plus récent s'il y en a plusieurs (âge inconnu : en dernier)
+local function othersPrice(id, link)
+  local best, bt, bw
+  for _, o in ipairs(OTHERS) do
+    local v, t = otherPrice(o, id, link)
+    if v and (not best or t > bt) then best, bt, bw = v, t, o end
+  end
+  return best, bt, bw
+end
 
 -- Prix le plus bas connu à l'hôtel des ventes, heure où il a été lu (0 : inconnue), qui l'a lu (« me », « guild » ou un
 -- autre addon), nom du membre. nil si jamais vu depuis 14 jours. Le plus récent l'emporte, d'où qu'il vienne : avant le
@@ -720,6 +734,7 @@ end
 -- son suffixe à l'HV (suffix) s'il est connu.
 function ns:AHPriceInfo(id, link, suffix)
   local source = ns.Confort and ns:Confort("ahSource") or "auto"
+  if source == "auctionator" or source == "tsm" then source = "other" end -- (choix d'avant le 12/12/2026)
   local data = self.db and self.db.ah and self.db.ah[realmKey()]
   suffix = ns.isNum(suffix) and suffix ~= 0 and suffix or suffixOf(link)
   local vlink = (suffix or bonusOf(link)) and link or nil
@@ -729,9 +744,9 @@ function ns:AHPriceInfo(id, link, suffix)
   local low, lowT
   if data and not suffix and not data.prices[id] then low, lowT = cheapVariant(data, id) end
   if low and lowT < old then low = nil end
-  if (source == "auctionator" or source == "tsm") and (vlink or not low) then
-    local v, t = otherPrice(source, id, vlink)
-    if v then return v, t, source end
+  if source == "other" and (vlink or not low) then
+    local v, t, w = othersPrice(id, vlink)
+    if v then return v, t, w end
   end
   if low then return low, lowT, "me" end
   local price, t, who, by
@@ -754,7 +769,7 @@ function ns:AHPriceInfo(id, link, suffix)
     end
   end
   if source == "auto" then
-    for _, o in ipairs({ "auctionator", "tsm" }) do
+    for _, o in ipairs(OTHERS) do
       local v, vt = otherPrice(o, id, vlink)
       -- (âge inconnu : seulement s'il n'y a rien d'autre)
       if v and (vt == 0 and not price or vt >= old and (not price or vt > t)) then price, t, who, by = v, vt, o, nil end

@@ -12,6 +12,8 @@ fi
 export PYTHONUTF8=1
 fail=0
 "$PY" tools/test/check_rules.py || fail=1
+# Textes des joueurs : ni l'ancien nom de l'addon, ni le nom d'un autre addon
+"$PY" tools/test/check_player_texts.py || fail=1
 # Fonctions et événements du jeu utilisés : connus de l'API de Forever, ou justifiés et protégés (tools/forever_api)
 "$PY" tools/forever_api/check_api.py || fail=1
 "$PY" tools/test/check_sync_hash.py || fail=1

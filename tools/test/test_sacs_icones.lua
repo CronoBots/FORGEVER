@@ -21,9 +21,12 @@ local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. l
 check("Baganator : tri à l'ouverture repris", ns:ConfortOn("bagSort") == true)
 check("Baganator : assombrissement coupé repris", ns:ConfortOn("bagFade") == false)
 check("Baganator : niveau d'objet et Alt restent actifs", ns:ConfortOn("bagIlvl") and ns:ConfortOn("bagAltSame"))
-local said = false
-for _, t in ipairs(notices) do if tostring(t):find("Baganator", 1, true) then said = true end end
-check("Baganator : un message à l'écran le dit", said)
+local said, named = false, false
+for _, t in ipairs(notices) do
+  if tostring(t):find("ancien addon", 1, true) then said = true end
+  if tostring(t):find("Baganator", 1, true) then named = true end
+end
+check("Baganator : un message à l'écran le dit, sans le nommer", said and not named)
 check("Baganator : repris une seule fois", ns.ImportBaganator() == 0)
 ns:SetConfort("bagFade", true)
 
