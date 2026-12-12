@@ -3406,6 +3406,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Sur tout l'équipement"] = "Over all gear",
   ["Sur un monstre : ce qu'il peut te donner pour tes quêtes, ta progression et sa chance. Sur l'objet : la quête qui le demande"] = "On a monster: what it can drop for your quests, your progress and the drop chance. On the item: the quest that needs it",
   ["Sur un objet qui améliore l'équipement enregistré d'une autre spé"] = "On an item that improves another spec's saved gear",
+  ["Sur un objet qui améliore l'équipement enregistré d'une autre spé ; deux flèches, verte et bleue, quand il améliore aussi ta spé"] = "On an item that improves another spec's saved gear; two arrows, green and blue, when it upgrades your spec too",
   ["Sur un plan, une formule ou un patron : toi, tes personnages et les artisans de ta guilde"] = "On a plan, a formula or a pattern: you, your characters and your guild's crafters",
   ["Survie"] = "Survival",
   ["Survie (alternance mêlée / distance"] = "Survival (melee / ranged weaving",

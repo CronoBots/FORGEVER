@@ -35,7 +35,7 @@ ns.ConfortDefine("infobulles", "Infobulle à la souris", {
 ns.ConfortDefine("equip", "Dans tes sacs", {
   { key = "bagArrows", opt = "bagArrows", label = "Flèche sur les améliorations", desc = "Flèche verte sur les objets de tes sacs qui t'améliorent." },
   { key = "arrowTiers", parent = "bagArrows", label = "Flèche jaune pour une armure plus légère", desc = "Le vert reste pour le meilleur type d'armure de ta classe. Aussi sur les récompenses de quête.", def = false, ofa = "arrowTiers" },
-  { key = "setArrows", opt = "setArrows", label = "Flèche bleue pour tes autres spés", desc = "Sur un objet qui améliore l'équipement enregistré d'une autre spé." },
+  { key = "setArrows", opt = "setArrows", label = "Flèche bleue pour tes autres spés", desc = "Sur un objet qui améliore l'équipement enregistré d'une autre spé ; deux flèches, verte et bleue, quand il améliore aussi ta spé." },
 }, 10)
 ns.ConfortDefine("equip", "Ton équipement", {
   { key = "charSheet", opt = "charSheet", label = "Fiche du personnage enrichie", desc = "Une étoile sur tes meilleures pièces et l'enchantement de chaque pièce à côté.",

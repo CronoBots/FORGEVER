@@ -94,10 +94,27 @@ local function bagMark(button, id)
   t:Show()
 end
 
+-- Deuxième flèche, bleue, à côté de la verte : la pièce améliore ta spé ET l'ensemble d'une autre de tes spés
+local bothArrows = setmetatable({}, { __mode = "k" }) -- (rien n'est écrit sur les boutons du jeu)
+local function bothArrow(button, on)
+  local t = bothArrows[button]
+  if not on then if t then t:Hide() end return end
+  if not t then
+    t = button:CreateTexture(nil, "OVERLAY", nil, 7)
+    t:SetSize(16, 16)
+    t:SetPoint("TOPLEFT", 10, -1)
+    setIcon(t, ARROW_ATLAS, ARROW_TEXTURE)
+    t:SetDesaturated(true); t:SetVertexColor(0.35, 0.72, 1)
+    bothArrows[button] = t
+  end
+  t:Show()
+end
+ns._BagBothArrows = bothArrows -- (tests)
+
 function ns:UpdateBagArrows()
   local enabled, sets = self:Opt("bagArrows"), self.OtherSetGain and self:Opt("setArrows")
   bagButtons(function(button, bag, slot)
-    local show, link, other = false, nil, false
+    local show, link, other, both = false, nil, false, false
     local mine = bag >= 0 and bag <= NUM_BAGS + 1 and C_Container and C_Container.GetContainerItemInfo(bag, slot)
     bagMark(button, mine and mine.itemID)
     if enabled and bag >= 0 and bag <= NUM_BAGS and C_Container then
@@ -105,10 +122,13 @@ function ns:UpdateBagArrows()
       link = info and info.hyperlink
       if ns.isStr(link) and ns.GetEquipLoc(link) and self:CanUseBagItem(bag, slot, link) then
         show = self:IsUpgrade(link)
-        if not show and sets and self:OtherSetGain(link) then show, other = true, true end
+        if sets and self:OtherSetGain(link) then
+          if show then both = true else show, other = true, true end
+        end
       end
     end
     if show then addArrow(button, nil, link, other):Show() elseif button.WFOArrow then button.WFOArrow:Hide() end
+    bothArrow(button, both)
   end)
 end
 
