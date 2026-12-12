@@ -57,7 +57,11 @@ local NAV = {
     { "shop", "Liste de courses", "Interface\\Icons\\INV_Crate_01" },
     { "crates", "Caisses et commissions", "Interface\\Icons\\INV_Crate_03" } } },
   { sep = true },
-  { "chars", "Persos", "Interface\\Icons\\Achievement_Character_Orc_Male", title = "Mes personnages" },
+  { "chars", "Persos", "Interface\\Icons\\Achievement_Character_Orc_Male", title = "Mes personnages", views = {
+    { "chars", "Mes personnages", "Interface\\Icons\\Achievement_Character_Orc_Male" },
+    { "reps", "Réputations", "Interface\\Icons\\INV_Misc_Note_02" },
+    { "cquests", "Quêtes de classe", "Interface\\Icons\\INV_Misc_Book_07" },
+    { "pets", "Familiers", "Interface\\Icons\\Ability_Hunter_BeastTaming" } } },
   { "settings", "Réglages", "Interface\\Icons\\INV_Misc_Gear_01", pin = true },
 }
 -- Adresses des vues de la page Métiers (HubMetiers.lua) : « learn » → hub.profTab…
@@ -70,6 +74,7 @@ local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton pers
   ah = "Prix, bonnes affaires, reventes", instances = "Boss, butin et quêtes", saves = "Ceux déjà faits, et la remise à zéro", reals = "Boss qui en donnent encore, et quoi acheter", attune = "Clés et quêtes d'accès", books = "Les livres à trouver, et les récompenses",
   profs = "Toutes les recettes, et les tiennes", recipes = "Toutes les recettes, et les tiennes", learn = "Recettes à apprendre, et où", plan = "Quoi fabriquer pour dépenser le moins", cost = "Ce que te coûte chaque recette",
   shop = "Composants à réunir", crates = "Laquelle te coûte le moins", pvp = "Rang et récompenses", chars = "Tous tes personnages et leurs recharges",
+  reps = "Factions, rangs et récompenses", cquests = "Sorts, montures et objets de classe", pets = "Familles, techniques et bêtes rares",
   settings = "Apparence, aides de jeu, alertes" }
 ns._NAV_DESC = NAV_DESC
 -- Menu de la guilde : horizontal, sous la bannière, une entrée par vue, rangées par usage (sep : un trait entre deux
@@ -2382,8 +2387,9 @@ local function topButton(bar, n)
     local d = n.desc or NAV_DESC[n[1]]
     if d then ns.TrAdd(GameTooltip, d, 1, 1, 1, true) end
     -- Les autres pages du même sujet : le titre de la page y mène
+    local hiddenV = (ns.db and ns.db.hiddenPages) or {}
     for i, v in ipairs(n.views or {}) do
-      if i > 1 then GameTooltip:AddLine("|T" .. v[3] .. ":16:16:0:0:64:64:5:59:5:59|t  " .. ns.Tr(v[2]), 0.78, 0.82, 0.88) end
+      if i > 1 and not hiddenV[v[1]] then GameTooltip:AddLine("|T" .. v[3] .. ":16:16:0:0:64:64:5:59:5:59|t  " .. ns.Tr(v[2]), 0.78, 0.82, 0.88) end
     end
     local okI, info = pcall((hub.navGuild and ns._GuildNavInfo or ns._PersoNavInfo) or function() return {} end)
     if okI and info[n[1]] then ns.TrAdd(GameTooltip, info[n[1]], 0.55, 0.9, 0.55, true) end
@@ -2904,8 +2910,11 @@ local function build()
   tv:SetScript("OnClick", function(self)
     GameTooltip:Hide()
     local c, list = hub.pageCounts or {}, {}
-    for _, v in ipairs(self.entry.views) do
-      list[#list + 1] = { v[1], "|T" .. v[3] .. ":18:18:0:0:64:64:5:59:5:59|t  " .. ns.Tr(v[2]) .. (c[v[1]] and v[1] ~= self.entry[1] and ("   |cff8a94a6" .. c[v[1]] .. "|r") or "") }
+    local hiddenV = (ns.db and ns.db.hiddenPages) or {}
+    for i, v in ipairs(self.entry.views) do
+      -- (pages masquées dans Réglages › Menu : plus dans ce menu ; la page principale reste)
+      if i == 1 or v[1] == self.entry[1] or not hiddenV[v[1]] or v[1] == hub.page then list[#list + 1] = { v[1], "|T" .. v[3] .. ":18:18:0:0:64:64:5:59:5:59|t  " .. ns.Tr(v[2]) .. (c[v[1]] and v[1] ~= self.entry[1] and ("   |cff8a94a6" .. c[v[1]] .. "|r") or "") }
+      end
     end
     openChoiceMenu(self, list, function(k) ns:ShowHub(k) end, hub.navGuild and ns._GuildPageKey() or ns._PersoView())
   end)

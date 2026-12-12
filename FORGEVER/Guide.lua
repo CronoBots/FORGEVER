@@ -69,6 +69,7 @@ local function factionStanding(id)
   end
   return nil
 end
+ns._FactionProgress = factionStanding -- (page Réputations)
 
 ---------------------------------------------------------------------------
 -- Métiers du joueur : identifiant de métier (fichiers du jeu) -> niveau de compétence

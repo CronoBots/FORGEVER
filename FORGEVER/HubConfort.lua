@@ -108,6 +108,20 @@ local function menuRows(nav, skip)
           ns._BuildNav(hub, hub.navGuild)
           ns:RebuildHub()
         end }
+      -- Les autres pages du même sujet (menu du titre) : chacune se masque aussi
+      for i, v in ipairs(n.views or {}) do
+        local vk = v[1]
+        if i > 1 and vk ~= k and not skip[vk] then
+          rows[#rows + 1] = { key = "page:" .. vk, parent = "page:" .. k, label = v[2], desc = v.desc or ns._NAV_DESC[vk] or "", icon = v[3], def = true,
+            hide = function() return nav == NAV and not PAGE_FUNCS[vk] end,
+            get = function() return not (ns.db.hiddenPages and ns.db.hiddenPages[vk]) end,
+            set = function(on)
+              ns.db.hiddenPages = ns.db.hiddenPages or {}
+              ns.db.hiddenPages[vk] = (not on) or nil
+              ns:RebuildHub()
+            end }
+        end
+      end
     end
   end
   return rows

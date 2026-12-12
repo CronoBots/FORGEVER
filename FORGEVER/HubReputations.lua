@@ -1,0 +1,131 @@
+-- FORGEVER — Mon personnage : page « Réputations » (Persos › Réputations). Toutes les factions de WoW Forever
+-- (ReputationsData.lua), ton rang dans chacune, leurs intendants (un clic pose un repère) et ce qu'ils vendent à chaque
+-- rang : équipement, recettes, le reste. Noms des factions, des PNJ et des objets : ceux du jeu.
+local _, ns = ...
+-- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
+ns.DeferModule("perso", function()
+if not ns.HubEnv then return end
+if setfenv then setfenv(1, ns.HubEnv) end
+
+local RANK = { "Haï", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
+local KINDS = { { false, "Toutes" }, { "g", "Équipement" }, { "r", "Recettes" }, { "o", "Autres" } }
+local KIND_LABEL = { g = "équipement", r = "recette", o = "autre" }
+
+local function mapName(map)
+  if not (map and map > 0 and C_Map and C_Map.GetMapInfo) then return nil end
+  local ok, mi = pcall(C_Map.GetMapInfo, map)
+  return ok and type(mi) == "table" and ns.isStr(mi.name) and mi.name or nil
+end
+ns._RepMapName = mapName
+
+-- Ton rang dans une faction (1 haï … 8 exalté), son nom dans le jeu, et la progression dans le rang
+function ns:RepStatus(f)
+  local st, name, cur, max
+  if ns._FactionProgress then st, name, cur, max = ns._FactionProgress(f.id) end
+  if not ns.isStr(name) then name = ns.FactionName and ns.FactionName(f.id) end
+  return st, ns.isStr(name) and name or f.en, cur, max
+end
+
+-- Factions à montrer : ton camp, ce qui est dans Forever (ou aussi ce qui arrive), avec au moins une récompense du genre choisi
+function ns:RepCatalog(kind, soon)
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
+  local out = {}
+  for _, f in ipairs(ns.REP_CATALOG or {}) do
+    local ok = (soon or f.st ~= 0) and (not f.side or not fac or f.side == fac)
+    if ok and kind then
+      ok = false
+      for _, it in ipairs(f.i) do if it[3] == kind then ok = true; break end end
+    end
+    if ok then out[#out + 1] = f end
+  end
+  return out
+end
+
+-- Choix de la page (gardés le temps de la session) : genre de récompense, à venir, faction ouverte
+local S = {}
+ns._RepsView = S -- (tests)
+PAGE_FUNCS.reps = function()
+  clearToolbar()
+  hub.pageTitle:SetText("Réputations")
+  hub.pageSub:SetText("Toutes les factions, ton rang, leurs intendants et ce qu'ils vendent. Clique sur une faction pour ses récompenses ; clique sur un intendant pour un repère.")
+  local kinds = {}
+  for _, k in ipairs(KINDS) do kinds[#kinds + 1] = { k[1], k[2] } end
+  ns._ToolChoice(1, "Récompenses", kinds, S.kind or false, function(v) S.kind = v; resetScroll(); ns:ShowHub("reps") end)
+  ns._ToolCheck(2, "Avec celles à venir", S.soon, function() S.soon = not S.soon; resetScroll(); ns:ShowHub("reps") end)
+    .tip = "Factions qui ne sont pas encore dans Forever"
+  local q = hub.query and ns.Fold(hub.query) or ""
+  local groups = { { "met", "Tes factions" }, { "new", "Pas encore rencontrées" }, { "soon", "Pas encore dans Forever" } }
+  local rowsBy = { met = {}, new = {}, soon = {} }
+  local entries = {}
+  for _, f in ipairs(ns:RepCatalog(S.kind or nil, S.soon)) do
+    local st, name, cur, max = ns:RepStatus(f)
+    entries[#entries + 1] = { f = f, st = st, name = name, cur = cur, max = max }
+  end
+  table.sort(entries, function(a, b) return ns.Fold(a.name) < ns.Fold(b.name) end)
+  for _, e in ipairs(entries) do
+    local f = e.f
+    local vendorHit = false
+    if q ~= "" then
+      for _, v in ipairs(f.v) do
+        local vn = ns.NpcName and ns.NpcName(v[1]) or v[5]
+        if ns.Fold(vn or v[5]):find(q, 1, true) then vendorHit = true; break end
+      end
+    end
+    if q == "" or vendorHit or ns.Fold(e.name):find(q, 1, true) then
+      -- Rencontrée : un rang autre que neutre, ou des points dans le rang neutre (le jeu répond « neutre, 0 » pour les autres)
+      local met = e.st and (e.st ~= 4 or (e.cur or 0) > 0)
+      local g = f.st == 0 and "soon" or (met and "met" or "new")
+      local rows = rowsBy[g]
+      local open = S.open == f.id
+      local n = 0
+      for _, it in ipairs(f.i) do if not S.kind or it[3] == S.kind then n = n + 1 end end
+      local rankText = e.st and ns.Tr(RANK[e.st] or "?") or ns.Tr("pas encore rencontrée")
+      if e.cur and e.max then rankText = rankText .. string.format(" · %d / %d", e.cur, e.max) end
+      local vnames = {}
+      for _, v in ipairs(f.v) do vnames[#vnames + 1] = (ns.NpcName and ns.NpcName(v[1])) or v[5] end
+      rows[#rows + 1] = { key = "rep:" .. f.id, title = (open and "▾ " or "▸ ") .. e.name, quality = 1,
+        icon = "Interface\\Icons\\INV_Misc_Note_02",
+        sub = #vnames > 0 and (ns.Tr("Intendant") .. " : " .. table.concat(vnames, ", ")) or ns.Tr("Pas d'intendant connu"),
+        right = rankText, rightColor = (e.st and e.st >= 8) and { 0.3, 1, 0.4 } or (e.st and e.st >= 5 and { 1, 0.82, 0.2 } or { 0.62, 0.62, 0.62 }),
+        right2 = ns.N(n, ns.FrEn("récompense", "reward"), ns.FrEn("récompenses", "rewards")),
+        onClick = function() S.open = (S.open ~= f.id) and f.id or nil; ns:ShowHub("reps") end }
+      if open then
+        for _, v in ipairs(f.v) do
+          local vn = (ns.NpcName and ns.NpcName(v[1])) or v[5]
+          local place = mapName(v[2])
+          rows[#rows + 1] = { indent = 24, title = vn, quality = 1, icon = "Interface\\Icons\\INV_Misc_Coin_01",
+            sub = place and (v[3] > 0 and string.format("%s (%.1f, %.1f)", place, v[3], v[4]) or place) or ns.Tr("Lieu pas encore connu"),
+            right = v[3] > 0 and ns.Tr("Repère") or nil,
+            onClick = v[3] > 0 and function()
+              if ns.GoTo(v[2], v[3], v[4], vn) then ns.Notice(string.format(ns.FrEn("Repère placé : %s.", "Pin placed: %s."), vn)) end
+            end or nil }
+        end
+        for _, it in ipairs(f.i) do
+          if not S.kind or it[3] == S.kind then
+            local reached = e.st and e.st >= it[2]
+            local r = { id = it[1], indent = 24, sub = ns.Tr(KIND_LABEL[it[3]] or "autre"),
+              right = ns.Tr(RANK[it[2]] or "?"), rightColor = reached and { 0.3, 1, 0.4 } or { 0.62, 0.62, 0.62 } }
+            if it[3] == "g" and ns.UpgradeGain then
+              local ok, diff, pct = pcall(ns.UpgradeGain, ns, "wfo:" .. it[1])
+              if ok and diff and diff > 0.05 then r.right2 = string.format("|cff00ff00+%.0f %%|r", pct or 0) end
+            end
+            rows[#rows + 1] = r
+          end
+        end
+      end
+    end
+  end
+  local list = {}
+  for _, g in ipairs(groups) do
+    local rows = rowsBy[g[1]]
+    if #rows > 0 then
+      local nf = 0
+      for _, r in ipairs(rows) do if r.key then nf = nf + 1 end end
+      list[#list + 1] = { header = ns.Tr(g[2]), count = nf }
+      for _, r in ipairs(rows) do list[#list + 1] = r end
+    end
+  end
+  showRows(list, "Aucune faction.")
+end
+end)

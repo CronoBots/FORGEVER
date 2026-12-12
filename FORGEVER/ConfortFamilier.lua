@@ -48,7 +48,9 @@ local function stable()
   end
   if next(found) then c.petFamilies = found end -- (écurie illisible loin de son maître : la dernière lue reste)
 end
-local function myFamilies()
+local myFamilies
+function ns.PetFamiliesOwned() return myFamilies() end
+function myFamilies()
   local out = {}
   for k, n in pairs(ns.ConfortChar().petFamilies or {}) do out[k] = n end
   if UnitExists("pet") and UnitCreatureFamily then
@@ -84,6 +86,21 @@ end
 local function bestRank(a)
   for r = #a.spells, 1, -1 do if knows(a, r) then return r end end
   return 0
+end
+-- Page Persos › Familiers : un rang connu (appris, vu chez le maître, ou marqué à la main), marquer un rang soi-même
+function ns.PetSpellKnown(id) return id and (learned()[id] or ns.TrainerKnown(id)) and true or false end
+function ns.PetMarkSpell(id, on) if id then learned()[id] = on and true or nil end end
+-- Techniques sans alerte (choisies sur la page Familiers) : Dérobade au départ, presque personne ne l'entraîne
+function ns.PetAlertIgnored(key)
+  local db = ns.db
+  if not db then return key == "Cower" end
+  if not db.petAlertIgnore then db.petAlertIgnore = { Cower = true } end
+  return db.petAlertIgnore[key] and true or false
+end
+function ns.SetPetAlertIgnored(key, on)
+  if not ns.db then return end
+  ns.PetAlertIgnored(key)
+  ns.db.petAlertIgnore[key] = on and true or nil
 end
 -- Rang que le familier actif utilise déjà : il te l'apprendra tout seul
 local function petRank(name)
@@ -179,8 +196,8 @@ local function look(unit)
     for k, pet in pairs(fams) do
       if a and (a.all or a.fams[k]) then who = who and who .. ", " .. pet or pet end
     end
-    -- (Dérobade, que presque personne n'entraîne : seulement avec « Tous les rangs qui te manquent »)
-    if who and (all or a.key ~= "Cower") then
+    -- (techniques sans alerte, Dérobade au départ : seulement avec « Tous les rangs qui te manquent »)
+    if who and (all or not ns.PetAlertIgnored(a.key)) then
       local mine = bestRank(a)
       if (rank > mine or (all and not knows(a, rank))) and (not best or rank > best.rank) then best = { a = a, rank = rank, mine = mine, who = who } end
     end

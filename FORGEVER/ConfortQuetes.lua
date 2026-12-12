@@ -52,6 +52,7 @@ ns.ConfortDefine("quetes", "Récompenses et partage", {
   { key = "questXPTracked", parent = "questXP", label = "Seulement les quêtes suivies", desc = "Celles affichées à l'écran.", def = false, ofa = "questXPTracked" },
   { key = "questSellCoin", label = "Récompense la plus chère", desc = "Une pièce d'or sur l'objet au choix qui se revend le mieux, aussi dans le journal de quêtes.", def = true, ofa = "questSellCoin", ofaDef = true },
   { key = "questShare", label = "Partager tes quêtes en donjon", desc = "En entrant, une petite fenêtre montre les quêtes du donjon qu'un membre du groupe n'a pas. Un clic pour partager.", def = true },
+  { key = "questShareSync", parent = "questShare", label = "Dire au groupe les quêtes que tu as déjà faites", desc = "Un message invisible aux membres qui ont l'addon : leur fenêtre sait qui les a déjà rendues.", def = true },
 })
 
 ---------------------------------------------------------------------------
@@ -1031,16 +1032,69 @@ local function canTake(m, q)
   if class and q.class > 0 and not bit(q.class, class) then return false end
   return not (race and q.race and not bit(q.race, race))
 end
+-- Quêtes du donjon déjà faites, dites au groupe par message d'addon invisible (« 1~D~zone~id.id… ») : les membres
+-- qui ont l'addon savent qui les a déjà rendues, ce que le jeu ne dit pas. Un envoi par donjon et par composition du
+-- groupe, au plus une fois par minute.
+local SYNC = "WFOQ"
+local function groupChannel()
+  if not (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid()) then return nil end
+  if LE_PARTY_CATEGORY_INSTANCE and IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+  return "PARTY"
+end
+local function sayDone(zone, size)
+  local ch = groupChannel()
+  if not ns:ConfortOn("questShareSync") then return end
+  if not (zone and ch and C_ChatInfo and C_ChatInfo.SendAddonMessage and ns.INST_QUESTS and ns.INST_QUESTS[zone]) then return end
+  local now = GetTime and GetTime() or 0
+  local sig = zone .. ":" .. (size or 0)
+  if share.saidSig == sig and now - (share.saidAt or -999) < 60 then return end
+  share.saidSig, share.saidAt = sig, now
+  local done = {}
+  for _, raw in ipairs(ns.INST_QUESTS[zone]) do
+    local id = tonumber(raw:match("^(%d+)|"))
+    if id and yes(ask(C_QuestLog.IsQuestFlaggedCompleted, id)) then done[#done + 1] = id end
+  end
+  -- 255 caractères par message : 30 quêtes au plus par envoi
+  local i = 1
+  repeat
+    local part = {}
+    for k = i, math.min(i + 29, #done) do part[#part + 1] = done[k] end
+    pcall(C_ChatInfo.SendAddonMessage, SYNC, "1~D~" .. zone .. "~" .. table.concat(part, "."), ch)
+    i = i + 30
+  until i > #done
+end
+ns._ConfortShareSay = sayDone -- (tests)
+local function heardDone(text, sender)
+  local zone, list = text:match("^1~D~(%d+)~([%d%.]*)$")
+  zone = tonumber(zone)
+  local who = str(sender) and sender:gsub("%-.*$", "")
+  if not (zone and who) or who == str((UnitName("player"))) then return end
+  for _, m in ipairs(members()) do
+    if m.first == who or m.name == who then
+      for id in list:gmatch("%d+") do
+        id = tonumber(id)
+        share.blocked[id] = share.blocked[id] or {}; share.blocked[id][m.name] = true
+        share.replies[id] = share.replies[id] or {}; share.replies[id][m.name] = "déjà faite"
+      end
+      return true
+    end
+  end
+end
+ns._ConfortShareHeard = heardDone -- (tests)
+if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, SYNC) end
+
 local function scanShare()
   wipe(share.list)
-  local zone = dungeonHere()
+  -- Donjon où tu es, ou celui choisi sur la page Donjons (« Partager au groupe », n'importe où en groupe)
+  local zone = share.force or dungeonHere()
   if zone ~= share.zone then
     share.zone, share.closed, share.shown = zone, nil, nil
-    wipe(share.blocked); wipe(share.replies)
+    wipe(share.blocked); wipe(share.replies); share.pushed = {}
   end
   if not zone then return share.list end
   local group = members()
   if #group == 0 then return share.list end
+  sayDone(zone, #group)
   readLog()
   for _, raw in ipairs(ns.INST_QUESTS[zone]) do
     local id, _, req, side = raw:match("^(%d+)|([^|]*)|([^|]*)|([^|]*)|")
@@ -1062,7 +1116,26 @@ local function pushQuest(q)
   if inCombat() then ns.Notice("Le partage de quêtes se fait hors combat.") return end
   ask(C_QuestLog.SetSelectedQuest, q.id)
   share.last, share.lastAt = q.id, GetTime and GetTime() or 0
+  share.pushed = share.pushed or {}
+  share.pushed[q.id] = true
   QuestLogPushQuest()
+  return true
+end
+-- « Tout partager » : le jeu n'accepte qu'un partage par clic ; chaque clic partage la suivante de la liste
+function ns.ShareNextQuest()
+  share.pushed = share.pushed or {}
+  local left = {}
+  for _, q in ipairs(share.list) do if not share.pushed[q.id] then left[#left + 1] = q end end
+  if #left == 0 then
+    share.pushed = {}
+    ns.Notice(ns.FrEn("Toutes les quêtes ont été proposées au groupe.", "All quests were offered to the group."))
+    return
+  end
+  if pushQuest(left[1]) then
+    local n = #left - 1
+    ns.Notice(n > 0 and string.format(ns.FrEn("Partagée : %s. Clique encore pour la suivante (%d).", "Shared: %s. Click again for the next one (%d)."), questName(left[1].id), n)
+      or string.format(ns.FrEn("Partagée : %s.", "Shared: %s."), questName(left[1].id)))
+  end
 end
 
 local drawShare
@@ -1091,10 +1164,20 @@ local function shareWindow()
   f.sub = fs(f, "regular", 11); f.sub:SetPoint("TOPLEFT", 14, -32); f.sub:SetPoint("RIGHT", -14, 0)
   local x = CreateFrame("Button", nil, f); x:SetSize(24, 24); x:SetPoint("TOPRIGHT", -8, -8)
   x.t = fs(x, "medium", 15); x.t:SetPoint("CENTER"); x.t:SetText("×")
-  x:SetScript("OnClick", function() share.closed = true; f:Hide() end)
+  x:SetScript("OnClick", function() share.closed = true; share.force = nil; f:Hide() end)
   x:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrTip(GameTooltip, "Fermer jusqu'au prochain donjon"); GameTooltip:Show() end)
   x:SetScript("OnLeave", function() GameTooltip:Hide() end)
   f.close = x
+  local all = CreateFrame("Button", nil, f); all:SetSize(110, 22); all:SetPoint("TOPRIGHT", -38, -9)
+  all.box = T.box(all, "BACKGROUND", 6)
+  all.t = fs(all, "medium", 12); all.t:SetPoint("CENTER"); all.t:SetJustifyH("CENTER"); all.t:SetText("Tout partager")
+  all:SetScript("OnClick", function() ns.ShareNextQuest() end)
+  all:SetScript("OnEnter", function(self)
+    self.box:SetColors(T.skin().hover, T.accent())
+    GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrTip(GameTooltip, "Une quête par clic : le jeu n'en accepte pas plus"); GameTooltip:Show()
+  end)
+  all:SetScript("OnLeave", function(self) self.box:SetColors(T.skin().header, T.skin().border); GameTooltip:Hide() end)
+  f.all = all
   for i = 1, ROWS do
     local r = CreateFrame("Frame", nil, f); r:SetSize(352, ROW_H - 4); r:SetPoint("TOPLEFT", 14, -54 - (i - 1) * ROW_H)
     r.name = fs(r, "medium", 12); r.name:SetPoint("TOPLEFT", 0, -4); r.name:SetPoint("RIGHT", -100, 0)
@@ -1118,6 +1201,7 @@ function drawShare()
   f.box:SetColors(s.bg, s.border)
   f.title:SetTextColor(a[1], a[2], a[3]); f.sub:SetTextColor(s.muted[1], s.muted[2], s.muted[3]); f.close.t:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
   f.sub:SetText("Des membres de ton groupe peuvent encore les prendre.")
+  f.all.box:SetColors(s.header, s.border); f.all.t:SetTextColor(a[1], a[2], a[3]); f.all:SetShown(#share.list > 1)
   local n = math.min(ROWS, #share.list)
   for i, r in ipairs(share.rows) do
     local q = share.list[i]
@@ -1155,7 +1239,25 @@ local function checkShare()
 end
 ns._ConfortShare = share -- (tests)
 local shareSoon = grouped(1.5, checkShare)
+-- Depuis la page Donjons : les quêtes de ce donjon à partager, n'importe où en groupe (en ville, à l'entrée)
+function ns.OpenQuestShare(zone)
+  if not (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid()) then ns.Notice("Le partage de quêtes se fait en groupe, hors raid.") return end
+  share.force, share.closed = zone, nil
+  local list = scanShare()
+  if #list == 0 then
+    share.force = nil
+    ns.Notice("Personne dans ton groupe ne peut prendre tes quêtes de ce donjon.")
+    return
+  end
+  share.shown = true
+  drawShare()
+end
+ns.ConfortEvent("questShare", "CHAT_MSG_ADDON", function(_, prefix, text, _, sender)
+  if prefix == SYNC and str(text) and heardDone(text, sender) then shareSoon() end
+end)
 ns.ConfortEvent("questShare", { "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED", "GROUP_ROSTER_UPDATE" }, function(event)
+  if share.force and event ~= "ZONE_CHANGED_NEW_AREA" and event ~= "PLAYER_ENTERING_WORLD" then shareSoon() return end
+  share.force = nil
   if not (IsInInstance and IsInInstance()) then
     share.zone, share.closed, share.shown = nil, nil, nil
     if share.win then share.win:Hide() end

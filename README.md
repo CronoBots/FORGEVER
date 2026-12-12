@@ -25,6 +25,17 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Pendant la montée de niveau** : avant le niveau 60, les scores suivent ton niveau (plus d'Endurance et d'Esprit au début), d'après la forme des poids de Geared Forever reprise par OneForAll (voir NOTICE.md).
 - **Ensembles** (Équipement › Ensembles) : tous les ensembles du jeu, les pièces que tu as déjà (portées, en sac, sur tes autres personnages) et les bonus que tu portes.
 - **Autres classes** : BiS d'une autre classe (page Améliorations) et sorts de son maître (page Sorts à apprendre), pour préparer un autre personnage.
+- **Persos** : le détail de chacun (lieu, repos estimé, or, réputations, équipement porté) ; cacher un personnage
+  jusqu'à sa prochaine connexion ou pour toujours ; oublier un personnage supprimé.
+- **Réputations** (Persos › Réputations) : toutes les factions, ton rang, leurs intendants (un clic pose un repère) et ce
+  qu'ils vendent à chaque rang.
+- **Quêtes de classe** (Persos › Quêtes de classe) : sorts, montures et objets de classe étape par étape pour ta race, la
+  prochaine quête et son donneur ; aussi les chaînes spéciales de Forever.
+- **Familiers** (Persos › Familiers) : familles, techniques et rangs connus, bêtes qui les enseignent, bêtes rares, maîtres
+  des familiers ; l'alerte des bêtes qui enseignent se règle technique par technique.
+- **Partage de quêtes** : « Tout partager » (une quête par clic), « Partager au groupe » depuis la fiche d'un donjon, et les
+  quêtes déjà faites dites aux équipiers qui ont l'addon.
+- **Tout se coupe** : chaque page, même celles d'un même sujet, se masque dans Réglages › Menu.
 - **Préparer la suite** : Tous les objets par emplacement, jusqu'au niveau choisi, par source ; tous les enchantements d'un emplacement (clic droit sur sa case) ; ensembles à ton nom ; poids gardés sous un nom.
 
 ## Installation

@@ -13,6 +13,9 @@
 Data.lua
 SetsData.lua
 EnsemblesData.lua
+ReputationsData.lua
+FamiliersData.lua
+ClassQuestsData.lua
 LooksData.lua
 ItemsData.lua
 BisData.lua
@@ -74,6 +77,7 @@ Pvp.lua
 Options.lua
 Commun.lua
 Confort.lua
+Persos.lua
 ConfortBase.lua
 ConfortBarre.lua
 ConsommablesData.lua
@@ -147,6 +151,9 @@ HubPvp.lua
 HubSaves.lua
 HubReals.lua
 HubEnsembles.lua
+HubReputations.lua
+HubFamiliers.lua
+HubQuetesClasse.lua
 HubLivres.lua
 HubPlanMetier.lua
 HubCaisses.lua

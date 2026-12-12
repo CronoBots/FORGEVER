@@ -1,0 +1,236 @@
+-- FORGEVER — Mon personnage : page « Quêtes de classe » (Persos › Quêtes de classe). Les quêtes qui donnent un sort,
+-- un familier, une monture ou un objet de classe, étape par étape pour ta race (ou pour une autre classe de ton camp),
+-- avec ce qui est fait, la prochaine quête et son donneur (un clic pose un repère). Plus les chaînes spéciales de
+-- WoW Forever. Données : ClassQuestsData.lua ; titres des quêtes : ceux du jeu.
+local _, ns = ...
+-- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
+ns.DeferModule("perso", function()
+if not ns.HubEnv then return end
+if setfenv then setfenv(1, ns.HubEnv) end
+
+local CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+local FACTION_RACES = { Alliance = { 1, 3, 4, 7, 33 }, Horde = { 2, 5, 6, 8, 34 } }
+
+local function en() return ns.LANG == "en" end
+local function txt(s)
+  local fr, e = (s or ""):match("^(.-)|(.*)$")
+  if not fr then return s or "" end
+  return en() and e or fr
+end
+local function person(name)
+  if not ns.isStr(name) or name == "" then return nil end
+  return (not en() and ns.CLASS_QUEST_NAMES_FR and ns.CLASS_QUEST_NAMES_FR[name]) or name
+end
+local function mapName(map)
+  map = tonumber(map)
+  if not (map and map > 0 and C_Map and C_Map.GetMapInfo) then return nil end
+  local ok, mi = pcall(C_Map.GetMapInfo, map)
+  return ok and type(mi) == "table" and ns.isStr(mi.name) and mi.name or nil
+end
+local function hasBit(mask, race)
+  if not mask or mask == 0 then return true end
+  return math.floor(mask / 2 ^ (race - 1)) % 2 == 1
+end
+local function split(s, sep)
+  local out = {}
+  for p in ((s or "") .. sep):gmatch("([^" .. sep .. "]*)" .. sep) do out[#out + 1] = p end
+  return out
+end
+local function ids(s)
+  local out = {}
+  for n in (s or ""):gmatch("%d+") do out[#out + 1] = tonumber(n) end
+  return out
+end
+
+-- Fiche d'une quête de classe : { name, lvl, mask, pre1, preAll, giver, map, x, y }
+local infoCache = {}
+function ns.ClassQuestInfo(id)
+  if infoCache[id] then return infoCache[id] end
+  local raw = ns.CLASS_QUEST_INFO and ns.CLASS_QUEST_INFO[id]
+  if not raw then return nil end
+  local p = split(raw, "|")
+  local i = { id = id, name = p[1], lvl = tonumber(p[2]) or 1, mask = tonumber(p[3]) or 0, pre1 = ids(p[4]), preAll = ids(p[5]),
+    giver = p[6], map = tonumber(p[7]), x = tonumber(p[8]), y = tonumber(p[9]) }
+  infoCache[id] = i
+  return i
+end
+
+local function questDone(id)
+  local Q = C_QuestLog
+  if not (Q and Q.IsQuestFlaggedCompleted) then return false end
+  local ok, v = pcall(Q.IsQuestFlaggedCompleted, id)
+  return ok and v == true
+end
+local function onQuest(id)
+  local Q = C_QuestLog
+  if not (Q and Q.IsOnQuest) then return false end
+  local ok, v = pcall(Q.IsOnQuest, id)
+  return ok and v == true
+end
+local function title(id, fallback)
+  local t = ns.QuestTitle and ns.QuestTitle(id) or nil
+  if not t or t:find("^Quête n° ") then t = fallback or ("Quête n° " .. id) end
+  return t
+end
+local function ready(i, done)
+  if #i.pre1 > 0 then
+    local any = false
+    for _, p in ipairs(i.pre1) do if done(p) then any = true; break end end
+    if not any then return false end
+  end
+  for _, p in ipairs(i.preAll) do if not done(p) then return false end end
+  return true
+end
+
+-- Une étape de classe pour une race (ou pour tout un camp) : ses quêtes, celles faites, la prochaine, terminée ou non
+function ns:ClassMilestone(m, races, done)
+  done = done or questDone
+  local list, isPre = {}, {}
+  for _, id in ipairs(ids(m[4])) do
+    local i = ns.ClassQuestInfo(id)
+    local ok = false
+    if i then for _, r in ipairs(races) do if hasBit(i.mask, r) then ok = true; break end end end
+    if ok then list[#list + 1] = i end
+  end
+  local inList = {}
+  for _, i in ipairs(list) do inList[i.id] = true end
+  for _, i in ipairs(list) do
+    for _, p in ipairs(i.pre1) do if inList[p] then isPre[p] = true end end
+    for _, p in ipairs(i.preAll) do if inList[p] then isPre[p] = true end end
+  end
+  local nDone, finished, nextQ = 0, false, nil
+  local lvl = UnitLevel and UnitLevel("player") or 1
+  for _, i in ipairs(list) do
+    if done(i.id) then
+      nDone = nDone + 1
+      if not isPre[i.id] then finished = true end
+    elseif not nextQ and ready(i, done) and i.lvl <= lvl then
+      nextQ = i
+    end
+  end
+  return { quests = list, done = nDone, finished = finished or (#list > 0 and nDone == #list), next = nextQ }
+end
+
+local S = {}
+ns._ClassQuestsView = S -- (tests)
+local function redraw() ns:ShowHub("cquests") end
+local function goGiver(name, map, x, y)
+  if not (map and x and x > 0) then return nil end
+  return function()
+    local n = person(name) or ns.Tr("donneur de quête")
+    if ns.GoTo(map, x, y, n) then ns.Notice(string.format(ns.FrEn("Repère placé : %s.", "Pin placed: %s."), n)) end
+  end
+end
+local function placeText(map, x, y)
+  local z = mapName(map)
+  if not z then return nil end
+  return (x and x > 0) and string.format("%s (%.1f, %.1f)", z, x, y) or z
+end
+
+local function milestoneRows(list, class, races, q)
+  local lvl = UnitLevel and UnitLevel("player") or 1
+  for mi, m in ipairs((ns.CLASS_QUESTS or {})[class] or {}) do
+    local label = txt(m[1])
+    if q == "" or ns.Fold(label):find(q, 1, true) then
+      local st = ns:ClassMilestone(m, races)
+      local key = class .. ":" .. mi
+      local open = S.open == key
+      local sub = string.format(ns.FrEn("Dès le niveau %d", "From level %d"), m[2])
+      if st.next then
+        local who = person(st.next.giver)
+        sub = sub .. " · " .. ns.Tr("prochaine") .. " : " .. title(st.next.id, st.next.name) .. (who and (" (" .. who .. ")") or "")
+      end
+      local right, color
+      if st.finished then right, color = ns.Tr("terminé"), { 0.3, 1, 0.4 }
+      elseif #st.quests == 0 then right, color = ns.Tr("pas pour ta race"), { 0.62, 0.62, 0.62 }
+      elseif lvl < m[2] then right, color = string.format(ns.FrEn("niveau %d", "level %d"), m[2]), { 0.62, 0.62, 0.62 }
+      else right, color = st.done .. " / " .. #st.quests, { 1, 0.82, 0.2 } end
+      list[#list + 1] = { key = "cq:" .. key, title = (open and "▾ " or "▸ ") .. label, icon = "Interface\\Icons\\" .. m[3], quality = 1,
+        sub = sub, right = right, rightColor = color,
+        onClick = function() S.open = (not open) and key or nil; redraw() end }
+      if open then
+        for _, i in ipairs(st.quests) do
+          local d = questDone(i.id)
+          local state = d and ("|cff4dff66" .. ns.Tr("faite") .. "|r") or (onQuest(i.id) and ("|cffffd100" .. ns.Tr("en cours") .. "|r"))
+            or (i.lvl > lvl and string.format(ns.FrEn("niveau %d", "level %d"), i.lvl)) or ns.Tr("à faire")
+          local who, where = person(i.giver), placeText(i.map, i.x, i.y)
+          list[#list + 1] = { indent = 24, title = title(i.id, i.name), icon = "Interface\\GossipFrame\\AvailableQuestIcon", quality = 1,
+            sub = (who or ns.Tr("donneur pas encore connu")) .. (where and (" · " .. where) or ""), right = state,
+            onClick = (not d) and goGiver(i.giver, i.map, i.x, i.y) or nil }
+        end
+      end
+    end
+  end
+end
+
+-- Chaînes spéciales : pour ton camp (et ta classe quand la chaîne en demande une)
+local function specialRows(list, class, q)
+  local SQ = ns.SPECIAL_QUESTS
+  if not SQ then return end
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
+  local rows = {}
+  for ci, c in ipairs(SQ.chains or {}) do
+    if (not c.side or not fac or c.side == fac) and (not c.cls or c.cls == class) then
+      local steps = ids(c.q)
+      local nDone = 0
+      for _, id in ipairs(steps) do if questDone(id) then nDone = nDone + 1 end end
+      local key = "sq:" .. ci
+      local open = S.open == key
+      local name = ns.ItemLinkOrName and ns:ItemLinkOrName(c.n) or nil
+      if q == "" or (ns.isStr(name) and ns.Fold(name):find(q, 1, true)) then
+        rows[#rows + 1] = { key = key, link = "item:" .. c.n, id = c.n, titleItem = c.n, titlePrefix = open and "▾ " or "▸ ", quality = 4,
+          sub = string.format(ns.FrEn("Dès le niveau %d · %d étapes", "From level %d · %d steps"), c.lv or 1, #steps),
+          right = nDone == #steps and ns.Tr("terminé") or (nDone .. " / " .. #steps),
+          rightColor = nDone == #steps and { 0.3, 1, 0.4 } or { 1, 0.82, 0.2 },
+          onClick = function() S.open = (not open) and key or nil; redraw() end }
+        if open then
+          for _, id in ipairs(steps) do
+            local p = split((SQ.quests or {})[id] or "", "|")
+            local at = c.at and c.at[id] and split(c.at[id], "|")
+            local giver, map, x, y = p[3], tonumber(p[4]), tonumber(p[5]), tonumber(p[6])
+            if at then giver, map, x, y = at[1], tonumber(at[2]), tonumber(at[3]), tonumber(at[4]) end
+            local e = (SQ.ends or {})[id] and split(SQ.ends[id], "|")
+            local d = questDone(id)
+            local bits = {}
+            if person(giver) then bits[#bits + 1] = ns.Tr("début") .. " : " .. person(giver) .. (placeText(map, x, y) and (" · " .. placeText(map, x, y)) or "") end
+            if e and person(e[1]) then bits[#bits + 1] = ns.Tr("rendre") .. " : " .. person(e[1]) end
+            rows[#rows + 1] = { indent = 24, title = title(id, p[1] ~= "" and p[1] or nil), icon = "Interface\\GossipFrame\\AvailableQuestIcon", quality = 1,
+              sub = table.concat(bits, " · "),
+              right = d and ("|cff4dff66" .. ns.Tr("faite") .. "|r") or (onQuest(id) and ("|cffffd100" .. ns.Tr("en cours") .. "|r") or ns.Tr("à faire")),
+              onClick = (not d) and goGiver(giver, map, x, y) or nil }
+          end
+        end
+      end
+    end
+  end
+  if #rows > 0 then
+    list[#list + 1] = { header = ns.Tr("Quêtes spéciales de Forever") }
+    for _, r in ipairs(rows) do list[#list + 1] = r end
+  end
+end
+
+PAGE_FUNCS.cquests = function()
+  clearToolbar()
+  local _, mine = UnitClass("player")
+  if type(S.class) ~= "string" then S.class = mine end
+  hub.pageTitle:SetText("Quêtes de classe")
+  hub.pageSub:SetText("Les quêtes qui donnent un sort, une monture ou un objet de ta classe, et ce qu'il te reste à faire. Clique sur une quête pour un repère chez son donneur.")
+  local classes = {}
+  for _, c in ipairs(CLASS_ORDER) do classes[#classes + 1] = { c, className(c) .. (c == mine and ns.FrEn(" (ta classe)", " (your class)") or "") } end
+  ns._ToolChoice(1, "Classe", classes, S.class, function(v) S.class = v; S.open = nil; resetScroll(); redraw() end)
+  -- Ta race pour ta classe ; pour une autre classe, toutes les races de ton camp
+  local races
+  if S.class == mine then
+    local _, _, r = UnitRace("player")
+    races = { tonumber(r) or 1 }
+  else
+    races = FACTION_RACES[UnitFactionGroup and UnitFactionGroup("player") or ""] or { 1, 2, 3, 4, 5, 6, 7, 8 }
+  end
+  local q = hub.query and ns.Fold(hub.query) or ""
+  local list = {}
+  milestoneRows(list, S.class, races, q)
+  specialRows(list, S.class, q)
+  showRows(list, "Aucune quête de classe.")
+end
+end)

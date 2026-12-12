@@ -1145,19 +1145,109 @@ PAGE_FUNCS.attune = function()
   showRows(list, "Aucune harmonisation disponible pour l'instant.")
 end
 
+-- Détail d'un personnage (lignes sous le sien) : lieu, expérience et repos, or, réputations, équipement porté
+local CHAR_REP = { "Haï", "Hostile", "Inamical", "Neutre", "Amical", "Honoré", "Révéré", "Exalté" }
+local function charDetailRows(list, key, c)
+  local m = ns.CharDetail and ns.CharDetail(key) or nil
+  local me = key == ns.charKey
+  if me and ns.SaveCharDetail then pcall(ns.SaveCharDetail, ns); m = ns.CharDetail(key) end
+  if not m then
+    list[#list + 1] = { indent = 24, title = ns.Tr("Rien de plus pour l'instant"), quality = 1, icon = "Interface\\Icons\\INV_Misc_QuestionMark",
+      sub = ns.Tr("Le détail arrive à sa prochaine connexion.") }
+    return
+  end
+  if m.zone then
+    list[#list + 1] = { indent = 24, title = m.zone .. (m.sub and (" · " .. m.sub) or ""), quality = 1, icon = "Interface\\Icons\\INV_Misc_Map_01",
+      sub = (m.resting and ns.Tr("à l'auberge ou en ville") or ns.Tr("en pleine nature")) .. (m.t and (" · " .. date("%d/%m %H:%M", m.t)) or "") }
+  end
+  local max = (GetMaxPlayerLevel and GetMaxPlayerLevel()) or 60
+  if (m.level or c.level or 0) < max and ns.isNum(m.xpMax) and m.xpMax > 0 then
+    local rested = me and (m.rested or 0) or ns.RestedNow(m)
+    list[#list + 1] = { indent = 24, title = string.format(ns.FrEn("Expérience : %d / %d", "Experience: %d / %d"), m.xp or 0, m.xpMax), quality = 1,
+      icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", pct = (m.xp or 0) / m.xpMax * 100,
+      sub = rested and rested > 0 and string.format(ns.FrEn("repos : %d %% d'un niveau%s", "rested: %d %% of a level%s"), math.floor(rested / m.xpMax * 100 + 0.5),
+        me and "" or ns.FrEn(" (estimé)", " (estimated)")) or ns.Tr("pas de repos") }
+  end
+  local inv = ns.db.inv and ns.db.inv[key]
+  if inv and ns.isNum(inv.money) and ns.MoneyText then
+    list[#list + 1] = { indent = 24, title = ns.MoneyText(inv.money), quality = 1, icon = "Interface\\Icons\\INV_Misc_Coin_02", sub = ns.Tr("or sur lui") }
+  end
+  local reps = {}
+  for _, f in ipairs(ns.REP_CATALOG or {}) do
+    local st = m.reps and m.reps[f.id]
+    if st then reps[#reps + 1] = { name = (ns.FactionName and ns.FactionName(f.id)) or f.en, st = st } end
+  end
+  table.sort(reps, function(a, b) if a.st ~= b.st then return a.st > b.st end return a.name < b.name end)
+  if #reps > 0 then
+    local bits = {}
+    for _, r in ipairs(reps) do bits[#bits + 1] = r.name .. " (" .. ns.Tr(CHAR_REP[r.st] or "?") .. ")" end
+    list[#list + 1] = { indent = 24, title = ns.Tr("Réputations"), quality = 1, icon = "Interface\\Icons\\INV_Misc_Note_02", sub = table.concat(bits, ", ") }
+  end
+  local slots = {}
+  for s in pairs(m.gear or {}) do slots[#slots + 1] = s end
+  table.sort(slots)
+  for _, s in ipairs(slots) do
+    local l = m.gear[s]
+    list[#list + 1] = { indent = 24, link = l, id = ns.GetItemID and ns.GetItemID(l) or nil, sub = ns.Tr("porté") }
+  end
+end
+local CS = {}
+ns._CharsView = CS -- (tests)
+local function charMenu(key, c)
+  local E = ns.HubEnv
+  local foci = GetMouseFoci and GetMouseFoci()
+  local anchor = (type(foci) == "table" and foci[1]) or hub.content
+  local hidden = ns.CharHidden(key)
+  local entries = { { header = ns.ShortName(key) } }
+  if c.class then entries[#entries + 1] = { "bis", ns.FrEn("Préparer son équipement (BiS de sa classe)", "Plan their gear (class BiS)") } end
+  if hidden then entries[#entries + 1] = { "show", ns.FrEn("Le remettre dans la liste", "Put back in the list") }
+  else
+    entries[#entries + 1] = { "login", ns.FrEn("Cacher jusqu'à sa prochaine connexion", "Hide until they log in again") }
+    entries[#entries + 1] = { "perm", ns.FrEn("Cacher pour toujours", "Hide for good") }
+  end
+  entries[#entries + 1] = { "forget", ns.FrEn("Oublier ce personnage (supprimé)…", "Forget this character (deleted)…") }
+  openChoiceMenu(anchor, entries, function(v)
+    if v == "bis" then hub.topClass = c.class; hub.topSpec = nil; ns:ShowHub("upgrades")
+    elseif v == "show" then ns.HideChar(key, nil); ns:ShowHub("chars")
+    elseif v == "login" or v == "perm" then ns.HideChar(key, v); ns:ShowHub("chars")
+    elseif v == "forget" then
+      ns.Ask({ text = string.format(ns.FrEn("Oublier %s ? Ses objets, son or et ses recharges ne seront plus comptés. Il revient s'il se connecte de nouveau.",
+          "Forget %s? Their items, gold and cooldowns will no longer be counted. They come back if they log in again."), ns.ShortName(key)),
+        accept = ns.FrEn("Oublier", "Forget"), cancel = ns.FrEn("Annuler", "Cancel"),
+        onAccept = function() ns:ForgetChar(key); ns:ShowHub("chars") end })
+    end
+  end)
+end
 PAGE_FUNCS.chars = function()
   hub.pageTitle:SetText("Mes personnages")
-  hub.pageSub:SetText("Tous tes personnages qui ont lancé l'addon, puis les recharges de leurs métiers.")
+  hub.pageSub:SetText("Tous tes personnages qui ont lancé l'addon, puis les recharges de leurs métiers. Clique sur un personnage pour son détail ; clic droit pour le cacher ou l'oublier.")
   clearToolbar()
-  local list = {}
-  for key, c in pairs(ns.db.chars or {}) do
-    local col = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
-    list[#list + 1] = { title = ns.ShortName(key), quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Human_01",
-      sub = string.format("Niveau %s · %s · dernière connexion %s", c.level or "?", c.spec or "?", c.t and date("%d/%m", c.t) or "?"),
-      right = string.format("%.0f %%", c.pct or 0), right2 = string.format("iLvl %.1f", c.ilvl or 0), pct = c.pct,
-      rightColor = col and { col.r, col.g, col.b } or nil, _k = c.ilvl or 0 }
+  local nHidden = 0
+  for key in pairs(ns.db.chars or {}) do if ns.CharHidden(key) and key ~= ns.charKey then nHidden = nHidden + 1 end end
+  if nHidden > 0 or CS.hidden then
+    ns._ToolCheck(1, ns.FrEn("Persos cachés", "Hidden characters") .. " (" .. nHidden .. ")", CS.hidden, function() CS.hidden = not CS.hidden; resetScroll(); ns:ShowHub("chars") end)
+      .tip = "Montre les personnages cachés, pour en remettre un dans la liste"
   end
-  table.sort(list, function(a, b) return a._k > b._k end)
+  local list, chars = {}, {}
+  for key, c in pairs(ns.db.chars or {}) do
+    local hid = key ~= ns.charKey and ns.CharHidden(key)
+    if (hid and true or false) == (CS.hidden and true or false) or key == ns.charKey and not CS.hidden then
+      local col = RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
+      local open = CS.open == key
+      chars[#chars + 1] = { key = "char:" .. key, title = (open and "▾ " or "▸ ") .. ns.ShortName(key), quality = 1, icon = "Interface\\Icons\\INV_Misc_Head_Human_01",
+        sub = string.format("Niveau %s · %s · dernière connexion %s", c.level or "?", c.spec or "?", c.t and date("%d/%m", c.t) or "?")
+          .. (hid and (" · " .. (hid == "perm" and ns.Tr("caché pour toujours") or ns.Tr("caché jusqu'à sa connexion"))) or ""),
+        right = string.format("%.0f %%", c.pct or 0), right2 = string.format("iLvl %.1f", c.ilvl or 0), pct = c.pct,
+        rightColor = col and { col.r, col.g, col.b } or nil, _k = c.ilvl or 0, _key = key, _c = c,
+        onClick = function() CS.open = (not open) and key or nil; ns:ShowHub("chars") end,
+        onRightClick = key ~= ns.charKey and function() charMenu(key, c) end or nil }
+    end
+  end
+  table.sort(chars, function(a, b) return a._k > b._k end)
+  for _, r in ipairs(chars) do
+    list[#list + 1] = r
+    if CS.open == r._key then charDetailRows(list, r._key, r._c) end
+  end
   -- Recharges des métiers de tous tes personnages (transmutation, étoffe lunaire, tamis à sel…)
   local ok, cds = pcall(ns.CooldownRows, ns, nil, true)
   for _, r in ipairs(ok and cds or {}) do
@@ -1882,6 +1972,10 @@ PAGE_FUNCS.instances = function()
     elseif ns.PrepGuide and #ns:DungeonPrep(zid).take > 0 then
       local on = ns:PrepGuiding() == zid
       ns._ToolCheck(#tabs + 2, "Me guider", on, function() ns:PrepGuide(not on and zid or false, not on); ns:ShowHub("instances") end).tip = "Pose un repère sur la carte à la quête la plus proche, puis passe seul à la suivante dès que tu l'as prise"
+    end
+    -- En groupe : partager les quêtes de ce donjon, même avant d'y entrer
+    if hub.instTab == "quests" and ns.OpenQuestShare and IsInGroup and IsInGroup() and not (IsInRaid and IsInRaid()) then
+      toolButton(#tabs + 3, "Partager au groupe", 140, function() ns.OpenQuestShare(zid) end).tip = "Les quêtes de ce donjon que tes équipiers peuvent encore prendre"
     end
     local function keep(items)
       if not hub.instMine or hub.instTab == "quests" then return items end

@@ -84,6 +84,21 @@ Copyright (c) 2026 Vincent (CronoBots).
   au niveau 58, tirée de [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi),
   licence GPL-3.0-or-later, Data/GearWeights.lua, elle-même tirée de Geared Forever 1.4 (fistedwaffles05, GPL-3.0). Les
   poids du niveau 60 restent ceux des simulations. Généré par tools/gen_level_weights.py.
+- **Ensembles (EnsemblesData.lua)** : liste des ensembles d'objets, leurs pièces, classes, camps et paliers de bonus, tirée de
+  [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later, Data/Armory.lua.
+  Noms et bonus : ceux du jeu. Généré par tools/gen_set_catalog.py.
+- **Réputations (ReputationsData.lua)** : factions, intendants et ce qu'ils vendent à chaque rang, tirés de
+  [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later, Data/Armory.lua
+  (d'après Wowhead Forever et QuestieDB). Généré par tools/gen_rep_catalog.py.
+- **Familiers (FamiliersData.lua)** : familles, techniques et leurs rangs, bêtes à apprivoiser ou qui enseignent, bêtes rares
+  et maîtres des familiers, tirés de [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence
+  GPL-3.0-or-later (Data/HunterPets.lua, HunterPetTames.lua, HunterPetSpells.lua, PetTrainers.lua, textes français de
+  Locales/frFR.lua), d'après [wow-petopia.com/forever](https://www.wow-petopia.com/forever/) ; positions et noms français
+  des bêtes de [QuestieDB](https://github.com/Questie/Questie-db) (GPL-3). Généré par tools/gen_pet_catalog.py.
+- **Quêtes de classe (ClassQuestsData.lua)** : étapes des quêtes de classe et chaînes spéciales de Forever, tirées de
+  [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later
+  (Data/ClassQuests.lua, SpecialQuests.lua), d'après [QuestieDB](https://github.com/Questie/Questie-db) (GPL-3). Titres
+  des quêtes : ceux du jeu. Généré par tools/gen_class_quests.py.
 - **Chances de butin des objets de quête (ConfortButinQuetesData.lua)** : tirées de
   [QuestieDB](https://github.com/Questie/Questie-db) (GPL-3), d'après la base CMaNGOS et les relevés de Wowhead. Généré par
   tools/gen_quest_drops.py.
