@@ -297,6 +297,13 @@ function ns:CooldownText(e)
   return string.format("dans %d min", math.max(1, m)), false
 end
 
+-- Temps de recharge que le joueur ne veut plus entendre (Réglages › Alertes, « Choisir… ») : ni annonce, ni compte
+-- sur la barre d'infos. Pour tous ses personnages, comme dans OneForAll (OneForAllDB.profCdOff). ns.db.cdOff[clé] = true
+function ns.CooldownAnnounced(key)
+  local off = ns.db and ns.db.cdOff
+  return not (type(off) == "table" and off[key])
+end
+
 -- Un mot à l'écran quand un temps de recharge se termine (une fois), aussi pour tes autres personnages : le leur est
 -- annoncé une semaine au plus après l'échéance, pour ne pas ressortir de vieilles recharges
 local OLD = 7 * 86400
@@ -309,7 +316,8 @@ function ns:CheckCooldownsReady()
     for key, c in pairs(type(s) == "table" and s or {}) do
       if type(c) == "table" and (c.e or 0) > 0 and c.e <= now() and not c.told then
         c.told = true
-        if (mine or ns.CooldownFits(key, nil, rec)) and ns.opts and ns.opts.cdAlert ~= false and (mine or c.e > now() - OLD) then
+        if (mine or ns.CooldownFits(key, nil, rec)) and ns.opts and ns.opts.cdAlert ~= false and (mine or c.e > now() - OLD)
+          and ns.CooldownAnnounced(key) then
           local name = mine and UnitName and UnitName("player") or ns.ShortName(who)
           ns.Notice(self:CooldownLabel(key, c) .. (ns.isStr(name) and (" (" .. name .. ")") or "") .. " : |cff40ff40prêt|r.")
         end
@@ -390,6 +398,54 @@ function ns:AllCooldowns()
     return a.who < b.who
   end)
   return rows
+end
+
+-- Choix des temps de recharge annoncés : l'arcanite, l'étoffe lunaire et le tamis à sel, plus ceux que tes personnages
+-- ont déjà eus (lus dans la fenêtre de métier). Un clic sur la ligne coupe ou rend l'annonce.
+local chooser
+local function iconOf(key)
+  for _, c in ipairs(ns.CD_SPELLS) do if c.key == key then return ns.SpellIcon and ns:SpellIcon(c.spells[1]) end end
+  for _, c in ipairs(ns.CD_ITEMS) do
+    if c.key == key then
+      local ok, t = pcall(C_Item and C_Item.GetItemIconByID or GetItemIcon, c.item)
+      return ok and t or nil
+    end
+  end
+  local sid = tonumber(tostring(key):match("^s(%d+)$"))
+  return sid and ns.SpellIcon and ns:SpellIcon(sid) or nil
+end
+function ns.CooldownChoices()
+  local keys, list = {}, {}
+  local function add(key, entry)
+    if keys[key] then return end
+    keys[key] = true
+    list[#list + 1] = { key = key, label = ns:CooldownLabel(key, entry) }
+  end
+  for _, c in ipairs(ns.CD_SPELLS) do add(c.key) end
+  for _, c in ipairs(ns.CD_ITEMS) do add(c.key) end
+  for _, r in ipairs(ns:AllCooldowns()) do if r.mine then add(r.key, { n = r.label }) end end
+  for key in pairs(type(ns.db and ns.db.cdOff) == "table" and ns.db.cdOff or {}) do add(key) end
+  table.sort(list, function(a, b) return a.label < b.label end)
+  return list
+end
+local function drawChooser()
+  chooser:List(ns.CooldownChoices(), function(r, x)
+    local on = ns.CooldownAnnounced(x.key)
+    r:Fill(x, { check = on, icon = iconOf(x.key), name = x.label, click = function()
+      ns.db.cdOff = ns.db.cdOff or {}
+      ns.db.cdOff[x.key] = on or nil
+      if not next(ns.db.cdOff) then ns.db.cdOff = nil end
+      drawChooser() -- (la barre d'infos relit les recharges chaque seconde)
+    end })
+  end, "")
+end
+function ns:ShowCooldownChoice()
+  if chooser and chooser:IsShown() then chooser:Hide() return end
+  if not chooser then
+    chooser = ns.ToolWindow("FORGEVERCooldownChoice", "Temps de recharge annoncés", 320, 60, 8, function() drawChooser() end)
+    chooser.hint:SetText("Coche ceux que tu veux voir annoncés.")
+  end
+  chooser:Show(); drawChooser()
 end
 
 -- Lectures : connexion, fin d'un sort ou d'un objet, fenêtre de métier ; vérification « prêt » chaque minute

@@ -128,7 +128,8 @@ ns.ConfortDefine("guilde", "Ce que tu partages avec ta guilde", {
 }, 10)
 ns.ConfortDefine("guilde", "Chez toi", {
   { key = "mapPins", opt = "mapPins", label = "Membres sur la carte du monde", desc = "Les membres en ligne, en points de la couleur de leur classe (touche M)." },
-  { key = "cdAlertGuilde", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand l'arcanite, l'étoffe lunaire ou le tamis à sel est prêt." },
+  { key = "cdAlertGuilde", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand l'arcanite, l'étoffe lunaire ou le tamis à sel est prêt.",
+    more = { { key = "cdChoiceGuilde", kind = "action", button = "Choisir…", run = function() ns:ShowCooldownChoice() end } } },
   { key = "minimapGuildeSeule", opt = "minimapGuild", label = "Bouton « Guilde » sur la minicarte", desc = "Tabard de guilde. Clic : espace guilde · clic droit : réglages." },
   { key = "showcaseBare", label = "Aperçu 3D : aussi ceux sans l'addon", desc = "Les membres connectés qui n'ont pas l'addon, en carte simple après les autres.", def = false },
 }, 20)

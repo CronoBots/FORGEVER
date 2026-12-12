@@ -188,7 +188,10 @@ end
 -- Tes personnages : leurs recharges de métier (pas celles des autres membres)
 local function myCooldowns()
   local out = {}
-  for _, r in ipairs(ns.AllCooldowns and ns:AllCooldowns() or {}) do if r.mine then out[#out + 1] = r end end
+  -- (sans ceux que tu as choisi de ne plus voir annoncés : Cooldowns.lua)
+  for _, r in ipairs(ns.AllCooldowns and ns:AllCooldowns() or {}) do
+    if r.mine and (not ns.CooldownAnnounced or ns.CooldownAnnounced(r.key)) then out[#out + 1] = r end
+  end
   return out
 end
 -- Expérience gagnée depuis la connexion (les passages de niveau comptés)
