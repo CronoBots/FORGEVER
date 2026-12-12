@@ -10,6 +10,10 @@ Copyright (c) 2026 Vincent (CronoBots).
   **Clé des égouts de Dalaran et Sac de couchage douillet** : quêtes propres à WoW Forever, ordre et lieux relevés dans les
   guides publics de [Warcraft Tavern](https://www.warcrafttavern.com/forever/guides/) (City of Dalaran Quests, Cozy
   Sleeping Bag Guide) ; leur titre est donné par le jeu.
+- **Quêtes des 9 donjons propres à WoW Forever (InstQuestsForever.lua)** : liste des quêtes et ordre des suites relevés
+  dans les guides « … Quests » de [Warcraft Tavern](https://www.warcrafttavern.com/forever/guides/) ; niveau, camp, donneur
+  et textes anglais tirés de [forever.warcraftdb.com](https://forever.warcraftdb.com/) ; noms et objectifs français tirés
+  des infobulles de [Wowhead Forever](https://www.wowhead.com/forever/fr/). Générés par tools/gen_forever_dungeon_quests.py.
 - **Maîtres de métier (TrainersData.lua)** : noms, titres, positions et zones tirés de
   [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever), par l'équipe Questie et ses contributeurs.
   Utilisés selon les conditions GPL-3 indiquées par l'équipe Questie (voir le LICENSE.md de QuestieDB).

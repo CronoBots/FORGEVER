@@ -17,6 +17,7 @@ ItemsData.lua
 BisData.lua
 BisConsensus.lua
 InstQuestsData.lua
+InstQuestsForever.lua
 RepReqsData.lua
 DropRatesData.lua
 NpcNamesFR.lua

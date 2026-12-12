@@ -11,7 +11,7 @@ def q(s):
     return '"' + re.sub(r'(?<!\\)"', r'\\"', s) + '"'
 
 if '--missing' in sys.argv:
-    DATA = {'ConfortSacsData.lua','ConfortFamilierData.lua','ConfortQuetesData.lua','ConfortQuetesFRData.lua','ConfortBrouillardData.lua','ItemsData.lua','BisData.lua','InstQuestsData.lua','RepReqsData.lua','NpcNamesFR.lua','SetsData.lua','LooksData.lua','RecipesData.lua',
+    DATA = {'ConfortSacsData.lua','ConfortFamilierData.lua','ConfortQuetesData.lua','ConfortQuetesFRData.lua','ConfortBrouillardData.lua','ItemsData.lua','BisData.lua','InstQuestsData.lua','InstQuestsForever.lua','RepReqsData.lua','NpcNamesFR.lua','SetsData.lua','LooksData.lua','RecipesData.lua',
             'RecipeDetailsData.lua','TrainersData.lua','TrainerData.lua','TalentBuildsData.lua','Locale.lua','QuestNames.lua','UpdateNotes.lua',
             'ConfortCadresData.lua','ConfortButinQuetesData.lua','LieuxData.lua','EnchantEffectsData.lua','RecipeSourcesData.lua'}
     lit = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
