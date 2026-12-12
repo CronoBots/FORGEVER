@@ -149,6 +149,21 @@ local function importBuffs()
     end
   end
   local n = 0
+  -- Où et avec quelle spé ce buff est rappelé (OneForAllCharDB.buffWhere / buffSpecs, même clé que la liste) :
+  -- lieux 1 monde, 2 donjon, 4 raid, 8 JcJ (15 : partout) ; spés : un bit par arbre, l'ours du druide (8) va avec le
+  -- félin (2) ; tous : rien à garder
+  local where, specs = tbl(cdb.buffWhere) or {}, tbl(cdb.buffSpecs) or {}
+  c.buffWhere, c.buffSpecs = c.buffWhere or {}, c.buffSpecs or {}
+  local function placeOf(name, key)
+    local w = int(where[name])
+    if w and w > 0 and w % 16 ~= 15 and c.buffWhere[key] == nil then c.buffWhere[key] = w % 16 end
+    local m = int(specs[name])
+    if m and m > 0 then
+      if math.floor(m / 8) % 2 == 1 then m = (m % 8) + ((math.floor(m / 2) % 2 == 1) and 0 or 2) end
+      m = m % 8
+      if m > 0 and m ~= 7 and c.buffSpecs[key] == nil then c.buffSpecs[key] = m end
+    end
+  end
   local function put(key, sec)
     if key ~= nil and c.buffs[key] == nil and sec then c.buffs[key] = sec; n = n + 1; return true end
   end
@@ -160,14 +175,16 @@ local function importBuffs()
     if item or hand then
       local key = hand == "mh" and "main" or (hand == "oh" and "off") or (item and familyOf(item))
       if key and put(key, sec) and item and c.buffPick[key] == nil then c.buffPick[key] = item end
+      if key then placeOf(name, key) end
     else
       local sid = int(raw)
       local key = byName[spellName(sid) or ""] or (type(name) == "string" and byName[name])
-      if key then put(key, sec)
+      if key then put(key, sec); placeOf(name, key)
       elseif sid then
         -- Sort que FORGEVER ne propose pas : ajouté comme ceux qu'on glisse depuis le grimoire
         c.buffsExtra[sid] = true
         put("x" .. sid, sec)
+        placeOf(name, "x" .. sid)
       end
     end
   end
@@ -931,12 +948,28 @@ local function importTalents()
 end
 
 ---------------------------------------------------------------------------
+-- Recharges de métier que tu ne voulais pas voir annoncées (OneForAllDB.profCdOff) → ns.db.cdOff (Cooldowns.lua)
+---------------------------------------------------------------------------
+local CD_OFF = { transmute = "tr", [18560] = "moon", ["18560"] = "moon", [19566] = "salt", ["19566"] = "salt" }
+local function importCdOff()
+  local src = tbl(A().profCdOff)
+  if not src then return end
+  ns.db.cdOff = ns.db.cdOff or {}
+  local n = 0
+  for k, on in pairs(src) do
+    local key = CD_OFF[k] or (int(k) and ("s" .. int(k)))
+    if on and key and ns.db.cdOff[key] == nil then ns.db.cdOff[key] = true; n = n + 1 end
+  end
+  note(n, "recharge tue", "recharges tues")
+end
+
+---------------------------------------------------------------------------
 -- Démarrage : au lancement des aides (ConfortStart), une fois les réglages et les listes de Confort.lua repris
 ---------------------------------------------------------------------------
 local ACCOUNT = {
   { "opts", importOpts }, { "petIgnore", importPetIgnore }, { "minimap", importMinimap }, { "talents", importTalents },
   { "alts", importAlts }, { "flightTimes", importFlightTimes }, { "vendor", importVendorPrices }, { "reals", importRealsAccount },
-  { "favorites", importFavorites }, { "craftList", importCraftList },
+  { "favorites", importFavorites }, { "craftList", importCraftList }, { "cdOff", importCdOff },
 }
 local CHARACTER = {
   { "lists", importItemLists }, { "wish", importOldWishlist }, { "buffs", importBuffs }, { "gearSets", importGearSets },

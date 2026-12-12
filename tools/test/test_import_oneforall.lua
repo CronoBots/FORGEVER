@@ -69,6 +69,7 @@ OneForAllDB = {
   },
   infoGold = { ["Player-1-ALT"] = { 123456, "MAGE", name = "Orizine" } },
   whoHidden = { ["Player-1-OLD"] = "perm" },
+  profCdOff = { transmute = true, [19566] = true, [1234] = true },
   profCD = {
     ["Player-1-ALT"] = { cds = { transmute = T + 3600, [18560] = T - 10, [19566] = T + 7200, [11479] = T + 100 }, name = "Orizine", realm = "Hurlesang",
       names = { transmute = 17187 } },
@@ -93,6 +94,8 @@ OneForAllCharDB = {
   junkList = { [1001] = true, [1002] = true },
   wishlist = { [5555] = true },
   buffReminders = { ["Aura de précision"] = 120, ["Aspect du faucon"] = 300, ["Sort maison"] = 60, ["Huile de sorcier@mh"] = 30, ["Élixir de force"] = 45, Bizarre = "x" },
+  buffWhere = { ["Aura de précision"] = 6, ["Aspect du faucon"] = 15, ["Huile de sorcier@mh"] = 4 },
+  buffSpecs = { ["Aura de précision"] = 1, ["Aspect du faucon"] = 7 },
   buffIDs = { ["Aura de précision"] = 19506, ["Aspect du faucon"] = 13165, ["Sort maison"] = 99999, ["Huile de sorcier@mh"] = "i3829", ["Élixir de force"] = "i2454" },
   gearSets = { { name = "Résistance feu", items = { [1] = "item:1234:0:0", [5] = "item:5678", [4] = "item:99", [6] = false } },
     { name = "Pêche", items = { [16] = "item:7777" } }, { name = "Vide", items = {} }, "bizarre" },
@@ -172,6 +175,12 @@ for _, e in ipairs(ns._BuffEntries()) do if e.key == "x99999" then hasExtra = tr
 check("… et FORGEVER le surveille", hasExtra)
 check("huile sur l'arme principale", c.buffs.main == 30 and c.buffPick.main == 3829)
 check("élixir : sa famille", c.buffs["e:STR"] == 30 and c.buffPick["e:STR"] == 2454)
+check("buff : lieux repris (donjon et raid)", c.buffWhere[19506] == 6, c.buffWhere[19506])
+check("buff rappelé partout : rien à garder", c.buffWhere[13165] == nil)
+check("huile : seulement en raid", c.buffWhere.main == 4, c.buffWhere.main)
+check("buff : spé reprise", c.buffSpecs[19506] == 1, c.buffSpecs[19506])
+check("toutes les spés : rien à garder", c.buffSpecs[13165] == nil)
+check("recharges tues reprises", ns.db.cdOff and ns.db.cdOff.tr and ns.db.cdOff.salt and ns.db.cdOff.s1234 and not ns.db.cdOff.moon)
 
 -- Ensembles et poids
 local sets = {}
