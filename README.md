@@ -41,6 +41,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Jeux de la guilde** : tables à plusieurs (Death Roll, Haut/Bas, jusqu'à 10 joueurs) annoncées à la guilde et
   rejointes d'un clic, invitation à sa table, historique de tes parties, raccourci clavier, tables ouvertes dans la barre
   d'infos. Toujours sans mise : on compte seulement les parties.
+- **Jeux de la guilde, la suite** : une table se rejoint même en pleine partie (tu regardes, puis tu joues la suivante),
+  Morpion à une table avec ceux qui regardent, qui a les jeux allumés, réponse de chaque invité, recherche par nom,
+  petite fenêtre « à toi de jouer », journal de la table, historique complet, position de la fenêtre gardée.
 - **Tout se coupe** : chaque page, même celles d'un même sujet, se masque dans Réglages › Menu.
 - **Tout est coupé au départ** : l'addon ne change rien à ton jeu tant que tu n'allumes pas une fonction. Seuls les
   boutons de la minicarte et le partage de ta fiche avec la guilde sont allumés. Chaque fonction s'allume à part dans

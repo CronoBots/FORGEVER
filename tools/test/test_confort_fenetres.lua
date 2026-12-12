@@ -397,6 +397,7 @@ check("option coupée au départ : aucun message, fenêtre fermée", ns:ConfortO
 J.receive(J.prefix, "1~I~77~D", "WHISPER", HER .. "-"); check("option coupée : une invitation ne montre rien", select(2, J.state()) == nil and FORGEVERJeuxInvitation == nil)
 ns:SetConfort("guildGames", true); hers.switch(true)
 ns:GuildDB().members[HER] = { class = "PRIEST", level = 60, seen = os.time() }
+J.receive(J.prefix, "1~E~0", "WHISPER", HER .. "-") -- (elle a répondu au signe : ses jeux sont allumés)
 ns:ShowGuildGames(); local win = FORGEVERJeux
 check("fenêtre ouverte : les membres en ligne, ceux qui ont FORGEVER d'abord", win:IsShown() and win.rows[1] and win.rows[1].name == HER and win.rows[2].name == "Aria Sansaddon" and not win.rows[3], win.rows[1] and win.rows[1].name)
 check("sans FORGEVER connu : c'est dit au survol", not win.rows[1].go.tip and win.rows[2].go.tip:find("pas FORGEVER"))
@@ -475,7 +476,7 @@ J.receive(J.prefix, "9~I~98~D", "WHISPER", HER .. "-"); run(1); check("autre ver
 run(12); J.receive(J.prefix, "1~I~97~M", "WHISPER", HER .. "-"); check("invitation chez moi", select(2, J.state()) ~= nil and FORGEVERJeuxInvitation:IsShown())
 FireEvent("PLAYER_REGEN_DISABLED"); run(1); check("le combat commence : la fenêtre d'invitation s'en va", select(2, J.state()) == nil and SENT[#SENT][2] == "1~R~97~b")
 run(12); J.receive(J.prefix, "1~I~96~M", "WHISPER", HER .. "-"); local q = FORGEVERJeuxInvitation.quiet; q._scripts.OnClick(q); run(12)
-J.receive(J.prefix, "1~I~95~M", "WHISPER", HER .. "-"); run(1); check("« Pas maintenant » : plus d'invitation pendant 30 minutes", select(2, J.state()) == nil and SENT[#SENT][2] == "1~R~95~b")
+J.receive(J.prefix, "1~I~95~M", "WHISPER", HER .. "-"); run(1); check("« Pas maintenant » : plus d'invitation pendant 30 minutes", select(2, J.state()) == nil and SENT[#SENT][2] == "1~R~95~q")
 -- Débit : jamais plus de 5 messages d'un coup, puis 1 par seconde
 WIRE = false; run(60); before = #msgs()
 for i = 1, 12 do J.send(HER, "C", tostring(200 + i)) end
@@ -488,7 +489,7 @@ before = #msgs()
 run(60); for i = 1, 20 do K.receive(K.prefix, "1~P~" .. (300 + i) .. "~1~0~5", "WHISPER", ME .. "-") end
 run(0); check("rafale de faux coups : une seule réponse", #msgs() - before <= 1, #msgs() - before)
 -- (à plusieurs : messages cachés au canal de la guilde, jamais une ligne dans la discussion)
-check("messages : cachés, chuchotés ou au canal caché de la guilde, jamais dans la discussion", (function() for _, m in ipairs(msgs()) do if m[3] ~= "WHISPER" and not (m[3] == "GUILD" and m[2]:match("^1~[QTXJWGRLKV]~")) then return false end end return true end)())
+check("messages : cachés, chuchotés ou au canal caché de la guilde, jamais dans la discussion", (function() for _, m in ipairs(msgs()) do if m[3] ~= "WHISPER" and not (m[3] == "GUILD" and m[2]:match("^1~[QTXJWGRLKVHBY]~")) then return false end end return true end)())
 -- Commande, et option coupée en pleine partie
 WIRE = true; run(2000); SCREEN = {}; SlashCmdList.WFOPTIMIZER("jeux"); check("/wfo jeux ouvre la fenêtre", win:IsShown()); SlashCmdList.WFOPTIMIZER("games"); check("/wfo games la referme", not win:IsShown())
 J.invite(HER); run(1); K.answer(true); run(1); check("partie en cours", J.state() and J.state().state == "play")
