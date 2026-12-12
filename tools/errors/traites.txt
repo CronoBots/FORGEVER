@@ -1,0 +1,23 @@
+# Rapports d'erreurs déjà traités (corrigés, ou écartés car d'un autre addon). Une ligne par rapport : « qui · message ».
+# Mis à jour par la tâche quotidienne de collecte des erreurs.
+Sombers Kakko · ProfPlanner/Shopping.lua:359: attempt to compare local 'name' (a secret string value, while execution tainted by 'ProfPlanner')
+Orizine Gorka · :HookScript is not allowed on LibQTip tooltips
+Gondar Jin · ...terface/AddOns/Auctionator/Data_Forever/Suffixes.lua:116: attempt to concatenate a nil value
+Ya Hoouu · CraftersJournal/ProfessionUI.lua:3868: attempt to index local 'guid' (a secret string value, while execution tainted by 'CraftersJournal')
+Aswald Hestìa · Action bloquée : UNKNOWN()
+Kusanagi Motoko · Action bloquée : UseContainerItem()
+Mokhà Uldunra · Guide.lua:438: bad argument #1 to '?' (Usage: local result = UnitGUID(unit). Secret values are only allowed during untainted execution for this argument.)
+Ya Hoouu · DungeonWindow.lua:245: bad argument #1 to 'SetTextColor' (Usage: self:SetTextColor(color [, a]))
+Ya Hoouu · ...ce/AddOns/ForeverDungeonJournal/Systems/TierSets.lua:538: attempt to call a nil value
+Sombers Kakko · CraftersJournal/ProfessionUI.lua:3868: attempt to index local 'guid' (a secret string value, while execution tainted by 'CraftersJournal')
+Goth Vachequirit · Action bloquée : UNKNOWN()
+Orizine Morka · Action bloquée : CancelLogout()
+Mokhà Uldunra · Action bloquée : UNKNOWN()
+Mokhà Uldunra · ...terface/AddOns/WowForeverOptimizer/DungeonWindow.lua:244: bad argument #1 to 'SetTextColor' (Usage: self:SetTextColor(color [, a]))
+Ouba Gene · CraftersJournal/ProfessionUI.lua:3868: attempt to index local 'guid' (a secret string value, while execution tainted by 'CraftersJournal')
+Ouba Gene · Action bloquée : UNKNOWN()
+Mokhà Uldunra · Action bloquée : UseContainerItem()
+Que Voulezvous · Action bloquée : UNKNOWN()
+Goth Vachequirit · RXPGuides/RXPGuides.lua:284: attempt to perform string conversion on a secret string value (execution tainted by 'RXPGuides')
+Mokhà Uldunra · RXPGuides/RXPGuides.lua:284: attempt to perform string conversion on a secret string value (execution tainted by 'RXPGuides')
+Sombers Kakko · Guild.lua:900: script ran too long
