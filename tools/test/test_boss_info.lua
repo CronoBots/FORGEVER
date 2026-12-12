@@ -1,0 +1,93 @@
+-- Lot A1 (revue OneForAll, 12/12/2026) : niveau, type et description des boss sur leur page ; boss d'un seul camp marqués,
+-- et laissés de côté pour l'autre camp (fenêtre du donjon, fin de la course) ; niveau et type appris en jeu
+dofile("tools/test/test_drakotan.lua")
+local fails = 0
+local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
+local function clean(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")) end
+local SIDE = "Horde"
+UnitFactionGroup = function() return SIDE, SIDE end
+MockFrame.SetPoint = function(f, ...) f._pt = { ... } end -- (place gardée : le butin sous la description)
+
+-- Données
+local n = 0; for _ in pairs(ns.BOSS_INFO) do n = n + 1 end
+check("plus de 300 boss connus", n > 300, n)
+local g = ns.BossInfo(7273)
+check("Gahz'rilla : niveau, type, appelé, description en français", g and g.level == "46" and g.type == "Bête" and g.summoned and g.desc:find("Marteau de Zul'Farrak", 1, true) ~= nil,
+  g and (tostring(g.level) .. " " .. tostring(g.type) .. " " .. tostring(g.desc)))
+check("… son rang : Invoqué", ns.BossRank(7273) == "Invoqué", ns.BossRank(7273))
+check("… la ligne : « Niveau 46 · Bête · Invoqué »", clean(ns.BossInfoLine(7273)) == "Niveau 46  ·  Bête  ·  Invoqué", ns.BossInfoLine(7273))
+check("un boss sans rien de spécial : Élite", ns.BossRank(639) == "Élite", ns.BossRank(639))
+check("Baelog (Nains perdus) : Horde seulement", ns.BossRank(6906) == "Horde seulement")
+check("… pas l'autre camp pour la Horde", ns.BossOtherSide(6906) == false)
+SIDE = "Alliance"
+check("… l'autre camp pour l'Alliance", ns.BossOtherSide(6906) == true)
+local bad = {}
+for id, d in pairs(ns.BOSS_DESC) do if d[1]:lower():find("vous") or d[1] == d[2] then bad[#bad + 1] = id end end
+check("descriptions traduites, au tutoiement", #bad == 0, table.concat(bad, " "))
+for id, x in pairs(ns.INST_QUEST_EXTRA) do if x.start and (x.start[2] == "" or x.start[2] == x.start[3]) then bad[#bad + 1] = id end end
+check("où trouver l'objet qui commence une quête : traduit", #bad == 0, table.concat(bad, " "))
+
+-- Page d'un boss : la ligne du bandeau et la description
+SIDE = "Horde"
+ns:ShowHub("home")
+local hub = WFOHubFrame
+hub.instSel = 1176; hub.instTab = "boss"; hub.instBoss = 7273; ns:ShowHub("instances")
+local v = hub.instView
+local sub = clean(v.banner.sub._text)
+check("bandeau : niveau, type et rang avant le butin", sub:find("^Niveau 46  ·  Bête  ·  Invoqué  ·  ") ~= nil, sub)
+check("description sous le bandeau", v.bossDesc and v.bossDesc._shown and v.bossDesc._text:find("bassin", 1, true) ~= nil)
+local y
+for _, c in ipairs(v.loot) do if c._shown then y = c._pt and c._pt[5]; break end end
+check("le butin descend sous la description", y and y < -94, y)
+local row
+for _, r in ipairs(v.bossRows) do if r._shown and r.npc == 7273 then row = clean(r.sub._text) end end
+check("liste : le niveau devant le butin", row and row:find("^niv%. 46 · ") ~= nil, row)
+-- Un boss sans description : rien sous le bandeau, le butin à sa place
+local other
+for _, r in ipairs(v.bossRows) do if r._shown and r.npc ~= 7273 and not (ns.BOSS_DESC[r.npc]) then other = r.npc end end
+hub.instBoss = other; ns:ShowHub("instances")
+check("boss sans description : rien sous le bandeau", not v.bossDesc._shown)
+for _, c in ipairs(v.loot) do if c._shown then y = c._pt and c._pt[5]; break end end
+check("… le butin juste sous le bandeau", y == -94, y)
+-- Uldaman, Nains perdus : marqués, en rouge pour l'Alliance
+hub.instSel = 1337; hub.instBoss = 6906; ns:ShowHub("instances")
+check("Nains perdus : « Horde seulement » dans le bandeau", clean(v.banner.sub._text):find("Horde seulement", 1, true) ~= nil, clean(v.banner.sub._text))
+SIDE = "Alliance"; ns:ShowHub("instances")
+check("… en rouge pour l'Alliance", v.banner.sub._text:find("|cffff6060", 1, true) ~= nil)
+for _, r in ipairs(v.bossRows) do if r._shown and r.npc == 6906 then row = r.sub._text end end
+check("… et dans la liste", row and row:find("|cffff6060Horde seulement", 1, true) ~= nil, row)
+
+-- Fenêtre du donjon et fin de course : l'autre camp n'a pas à les vaincre
+local all = ns._DungeonBuild and ns._DungeonBuild(1337)
+if all then
+  local seen = false
+  for _, b in ipairs(all) do if b.npc == 6906 then seen = true end end
+  check("fenêtre du donjon (Alliance) : pas les Nains perdus", not seen)
+  SIDE = "Horde"
+  all = ns._DungeonBuild(1337); seen = false
+  for _, b in ipairs(all) do if b.npc == 6906 then seen = true end end
+  check("fenêtre du donjon (Horde) : les Nains perdus", seen)
+else check("fenêtre du donjon : construction lisible", false) end
+
+-- Appris en jeu : un boss sans niveau dans nos données
+SIDE = "Horde"
+local unknown
+for npc in pairs(ns:InstanceIndex()[1337].bosses) do
+  local raw = ns.BOSS_INFO[npc]
+  if npc ~= 0 and not raw then unknown = npc; break end
+end
+if not unknown then -- (tous connus : un boss d'un autre donjon)
+  for _, z in pairs(ns:InstanceIndex()) do for npc in pairs(z.bosses) do if npc ~= 0 and not ns.BOSS_INFO[npc] and not unknown then unknown = npc end end end
+end
+check("un boss sans niveau dans nos données", unknown ~= nil)
+UnitExists = function() return true end
+UnitIsDead = function() return false end
+UnitLevel = function(u) return u == "target" and 33 or 60 end
+UnitCreatureType = function() return "Mort-vivant" end
+ns:LearnBossInfo("target", unknown)
+local i = ns.BossInfo(unknown)
+check("niveau et type appris en le ciblant", i and i.level == "33" and i.type == "Mort-vivant", i and (tostring(i.level) .. " " .. tostring(i.type)))
+UnitLevel = function() return -1 end
+ns:LearnBossInfo("target", 7273)
+check("un boss déjà connu n'est pas réécrit", not (ns.db.bossInfo and ns.db.bossInfo[7273]))
+print(fails == 0 and "TOUT EST BON" or (fails .. " échec(s)"))

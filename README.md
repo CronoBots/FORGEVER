@@ -59,7 +59,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   petit blason marque les quêtes de donjon et Maj + clic ouvre le donjon.
 - **Liste des donjons** : tri (niveau, plus hauts d'abord, nom, améliorations), bandes de niveaux repliables, niveaux en
   couleur, recherche par boss, flèches pour passer au donjon voisin.
-- **Boss** : chance de butin, étoile sur ta liste de souhaits, recettes qu'il donne et qui les connaît, réal du jour ;
+- **Boss** : niveau, type et ce qu'il faut savoir (appelé, facultatif, rare) ; un boss que seul l'autre camp affronte est
+  marqué et ne compte plus pour finir le donjon. Chance de butin, étoile sur ta liste de souhaits, recettes qu'il donne et
+  qui les connaît, réal du jour ;
   « Cibler » (ou Alt + clic dans la fenêtre du donjon) le cible et le marque d'un crâne, hors combat.
 - **Historique des donjons** : heure de chaque boss, objets obtenus, seul ou en groupe, butin des boss et qui l'a eu,
   nombre de passages et moyenne, recherche.

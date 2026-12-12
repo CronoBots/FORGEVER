@@ -29,6 +29,11 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Notes des quêtes de donjon (InstNotesData.lua)** : conseils de chaque quête (textes anglais et français) d'après
   l'addon [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later ;
   français remis au tutoiement pour FORGEVER (tools/i18n/notes_tu.txt). Généré par tools/gen_dungeon_notes.lua.
+- **Boss et quêtes des donjons (BossInfoData.lua)** : niveau, type de créature, boss d'un seul camp, facultatifs ou appelés,
+  leur description, quêtes de métier, objets reçus en plus, objet qui commence une quête et quêtes qui se ferment d'après
+  l'addon [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later, lui-même
+  d'après [QuestieDB](https://github.com/Questie/QuestieDB), Wowhead Forever, foreverchanges.pro et CMaNGOS ; textes
+  français écrits pour FORGEVER. Généré par tools/gen_boss_info.lua.
 - **Objets de campement (CampementData.lua)** : effet de chaque objet et sa traduction française d'après l'addon
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later. Généré par
   tools/gen_camping.lua.

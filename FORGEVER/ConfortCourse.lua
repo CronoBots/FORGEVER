@@ -165,7 +165,8 @@ local function allKilled(zid)
   local z = ns.InstanceIndex and ns:InstanceIndex()[zid]
   local n = 0
   for npc in pairs(z and z.bosses or {}) do
-    if npc ~= 0 and not (ns.IsRareBoss and ns.IsRareBoss(npc)) then -- (boss rare : pas toujours là, il n'empêche pas de finir)
+    -- (boss rare : pas toujours là ; boss de l'autre camp : amical pour toi ; ils n'empêchent pas de finir)
+    if npc ~= 0 and not (ns.IsRareBoss and ns.IsRareBoss(npc)) and not (ns.BossOtherSide and ns.BossOtherSide(npc)) then
       if FINAL[npc] or not (cur.killed[npc] or cur.before and cur.before[npc]) then return false end -- (dernier boss connu : c'est lui qui décide)
       n = n + 1
     end

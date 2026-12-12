@@ -221,7 +221,8 @@ local function build(zid)
   for _, g in ipairs(group) do g.gear, g.key = ns.ParseGear(g.rec.gear), ns.ProfileKeyOf(g.rec) end
   local today = ns.ContentToday()
   for _, g in ipairs(groups) do
-    if g.kind == "boss" then
+    -- (boss que seul l'autre camp affronte : amical pour toi, ni à vaincre ni à attendre, BossInfo.lua)
+    if g.kind == "boss" and not (ns.BossOtherSide and ns.BossOtherSide(g.npc)) then
       local ups, dead, isMine = upgradesOf(g.items, today), state.killed[g.npc] and true or false, {}
       local now = dead or (ns.BossTurn and ns.BossTurn(g.npc) ~= nil)
       for _, x in ipairs(now and {} or g.items) do now = now or ns:IsOpen(x.d, today) end -- (présent seulement pendant un événement)
@@ -976,6 +977,7 @@ local function update(force)
 end
 ns.UpdateDungeonWindow = function(_, force) update(force) end
 ns._DungeonState = state
+ns._DungeonBuild = build -- (tests)
 
 -- Fenêtre à refaire : tout de suite si elle est affichée, à la fin du combat sinon (rien si elle est cachée :
 -- elle se refait à l'ouverture)

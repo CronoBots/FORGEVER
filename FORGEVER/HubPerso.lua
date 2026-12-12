@@ -1889,7 +1889,8 @@ local function clearInst(v)
   v.maxOff, v.redraw = {}, false
   for _, h in pairs(HINTS[v] or {}) do h:Hide() end
   for _, k in ipairs({ "cards", "bossRows", "loot", "questRows", "bandHeads" }) do for _, x in ipairs(v[k]) do x:Hide() end end
-  for _, k in ipairs({ "qinfo", "empty", "bossHead", "go", "journal", "rewardHead", "target" }) do if v[k] then v[k]:Hide() end end
+  for _, k in ipairs({ "qinfo", "empty", "bossHead", "go", "journal", "rewardHead", "target", "bossDesc", "markPick", "objective", "chainBox", "nextHead", "prepReset" }) do if v[k] then v[k]:Hide() end end
+  for _, x in ipairs(v.nextCells or {}) do x:Hide() end
 end
 
 -- Case ou ligne arrivée sous la souris après un cran de molette : son survol et son infobulle remplacent les anciens
@@ -1944,6 +1945,8 @@ local function buildInstView(f)
   edge(v.banner, skin().border)
   v.bossHead = text(v, "GameFontNormal", 14, "bold"); v.bossHead:SetPoint("TOPLEFT", 4, -2)
   v.questRows, v.go, v.journal, v.rewardHead, v.leftW, v.bandHeads, v.target = {}, false, false, false, 262, {}, false -- (HubPreparation.lua ; leftW : colonne de gauche)
+  -- Description du boss, choix du signe, objectif à rejoindre, étapes de la suite, récompenses plus loin, « Tout remettre »
+  v.bossDesc, v.markPick, v.objective, v.chainBox, v.nextHead, v.prepReset, v.nextCells = false, false, false, false, false, false, {}
   v.qinfo = text(v, "GameFontHighlight", 13); v.qinfo:SetJustifyV("TOP"); v.qinfo:SetJustifyH("LEFT"); pcall(v.qinfo.SetSpacing, v.qinfo, 6)
   v.empty = text(v, "GameFontHighlight", 13); v.empty:SetPoint("TOPLEFT", 274, -110)
   v:Hide()
@@ -2320,7 +2323,11 @@ local function drawInstBosses(v, zid, bosses, keep, again)
     local rare = ns.IsRareBoss(g.npc)
     r.rare:SetShown(rare)
     local nr, real = #bossRecipes(g.npc), realState(g.npc, zid)
-    r.sub:SetText(string.format("%s%d objet%s%s", rare and "Boss rare · " or "", #g.items, #g.items > 1 and "s" or "", ups > 0 and string.format(" · |cff59ff70%d pour toi|r", ups) or "")
+    -- Niveau, et boss d'un seul camp (rouge : l'autre camp seul l'affronte) (BossInfo.lua)
+    local bi = ns.BossInfo and ns.BossInfo(g.npc)
+    local head = (bi and bi.side and ((ns.BossOtherSide(g.npc) and "|cffff6060" or "|cffffb347") .. ns.BossRank(g.npc) .. "|r · ") or "")
+      .. (bi and bi.level and (ns.FrEn("niv. ", "lvl ") .. bi.level .. " · ") or "")
+    r.sub:SetText(head .. string.format("%s%d objet%s%s", rare and "Boss rare · " or "", #g.items, #g.items > 1 and "s" or "", ups > 0 and string.format(" · |cff59ff70%d pour toi|r", ups) or "")
       .. (nr > 0 and (" · " .. nr .. (nr > 1 and " recettes" or " recette")) or "") .. (real == "left" and (" · " .. COIN) or ""))
     r.sub:SetTextColor(rgb(s.muted))
     pcall(r.bg.SetColorTexture, r.bg, rgb(r.sel and s.hover or s.row))
@@ -2357,7 +2364,9 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   local ups = 0
   for _, x in ipairs(sel.items) do if x.wear and x.gain > 0.05 then ups = ups + 1 end end
   local real = realState(sel.npc, zid)
-  b.sub:SetText(string.format("%d objet%s%s", #sel.items, #sel.items > 1 and "s" or "", ups > 0 and string.format("  ·  |cff59ff70%d amélioration%s pour toi|r", ups, ups > 1 and "s" or "") or "  ·  rien pour ta spé")
+  local info = ns.BossInfoLine and sel.npc ~= 0 and ns.BossInfoLine(sel.npc)
+  if info and ns.BossOtherSide(sel.npc) then info = "|cffff6060" .. info .. "|r" end
+  b.sub:SetText((info and (info .. "  ·  ") or "") .. string.format("%d objet%s%s", #sel.items, #sel.items > 1 and "s" or "", ups > 0 and string.format("  ·  |cff59ff70%d amélioration%s pour toi|r", ups, ups > 1 and "s" or "") or "  ·  rien pour ta spé")
     .. (#recipes > 0 and ("  ·  " .. #recipes .. (#recipes > 1 and " recettes" or " recette")) or "")
     .. (real == "left" and ("  ·  " .. COIN .. " Réal de Terremine : pas encore reçu aujourd'hui") or (real == "got" and "  ·  Réal de Terremine déjà reçu aujourd'hui" or "")))
   b.sub:SetTextColor(0.85, 0.88, 0.92)
@@ -2368,10 +2377,20 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   tb.who = sel.npc ~= 0 and ns.NpcClientName(sel.npc) or false
   tb.tip = "Cible ce boss et lui met un crâne, s'il est près de toi. Pas en combat : le jeu l'interdit."
   tb:SetShown(tb.who ~= false); tb:SetActive(true)
+  -- Ce qu'il faut savoir du boss (appelé, facultatif, quête…), sous le bandeau
+  local bi = sel.npc ~= 0 and ns.BossInfo and ns.BossInfo(sel.npc)
+  local top0 = 94
+  v.bossDesc = v.bossDesc or text(v, "GameFontHighlight", 12)
+  if bi and bi.desc then
+    v.bossDesc:ClearAllPoints(); v.bossDesc:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -90); v.bossDesc:SetWidth(W - RX - 8)
+    v.bossDesc:SetJustifyH("LEFT"); v.bossDesc:SetText(bi.desc); v.bossDesc:SetTextColor(rgb(s.muted)); v.bossDesc:Show()
+    local dh = v.bossDesc:GetStringHeight(); dh = (ns.isNum(dh) and dh > 0) and dh or 14
+    top0 = 94 + math.floor(dh + 6)
+  else v.bossDesc:Hide() end
   -- Butin en deux colonnes
   local gap, chh = 8, 50
   local cw = math.floor((W - RX - gap) / 2)
-  local rowsVis = math.max(1, math.floor((H - 94 + gap) / (chh + gap)))
+  local rowsVis = math.max(1, math.floor((H - top0 + gap) / (chh + gap)))
   local perPage = rowsVis * 2
   v.maxOff.lootOff = math.max(0, math.ceil((#items - perPage) / 2))
   hub.lootOff = math.min(hub.lootOff or 0, v.maxOff.lootOff)
@@ -2382,12 +2401,12 @@ local function drawInstBosses(v, zid, bosses, keep, again)
     n = n + 1
     local c = lootCell(v, n)
     local col, row = (n - 1) % 2, math.floor((n - 1) / 2)
-    c:ClearAllPoints(); c:SetSize(cw, chh); c:SetPoint("TOPLEFT", v, "TOPLEFT", RX + col * (cw + gap), -94 - row * (chh + gap))
+    c:ClearAllPoints(); c:SetSize(cw, chh); c:SetPoint("TOPLEFT", v, "TOPLEFT", RX + col * (cw + gap), -top0 - row * (chh + gap))
     fillLoot(c, x, sel.npc)
   end
   for i = n + 1, #v.loot do v.loot[i]:Hide() end
   moreHint(v, "right", RX, W - RX, n, #items, first)
-  if #items == 0 then v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -100); v.empty:SetText(hub.instMine and "Rien chez ce boss n'améliore ta spé." or "Aucun objet connu."); v.empty:Show() end
+  if #items == 0 then v.empty:ClearAllPoints(); v.empty:SetPoint("TOPLEFT", v, "TOPLEFT", RX + 4, -top0 - 6); v.empty:SetText(hub.instMine and "Rien chez ce boss n'améliore ta spé." or "Aucun objet connu."); v.empty:Show() end
   v:Show()
 end
 

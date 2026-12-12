@@ -561,6 +561,8 @@ function ns:InitNpcNames()
   f:SetScript("OnEvent", function(_, event, unit)
     local u = (event == "UPDATE_MOUSEOVER_UNIT" and "mouseover") or (event == "PLAYER_TARGET_CHANGED" and "target") or unit
     pcall(ns.LearnNpcName, ns, u)
+    -- Niveau et type d'un boss que nos données ne donnent pas (BossInfo.lua)
+    if ns.LearnBossInfo and u then pcall(ns.LearnBossInfo, ns, u, npcIdOf) end
   end)
 end
 

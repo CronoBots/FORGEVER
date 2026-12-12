@@ -25,6 +25,7 @@ BisConsensus.lua
 InstQuestsData.lua
 InstQuestsForever.lua
 InstNotesData.lua
+BossInfoData.lua
 RepReqsData.lua
 DropRatesData.lua
 NpcNamesFR.lua
@@ -44,6 +45,7 @@ Optimizer.lua
 Extras.lua
 Guide.lua
 Instances.lua
+BossInfo.lua
 Saves.lua
 Reals.lua
 ItemSearch.lua

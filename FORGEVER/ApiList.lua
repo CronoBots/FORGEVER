@@ -78,11 +78,11 @@ ns.API_USED = {
   "RequestRaidInfo", "SelectActiveQuest", "SelectAvailableQuest", "SetChatWindowSize", "SetOverrideBinding",
   "SetOverrideBindingClick", "SetPortraitTextureFromCreatureDisplayID", "SetRaidSubgroup", "SetRaidTarget", "SetUnitCursorTexture",
   "SpellIsTargeting", "SwapRaidSubgroup", "TaxiGetNodeSlot", "TaxiRequestEarlyLanding", "UnitCastingInfo",
-  "UnitClass", "UnitCreatureFamily", "UnitExists", "UnitFactionGroup", "UnitGUID",
-  "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsGhost", "UnitIsGroupAssistant", "UnitIsGroupLeader",
-  "UnitIsPlayer", "UnitIsVisible", "UnitLevel", "UnitName", "UnitOnTaxi",
-  "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitRace", "UnitSex",
-  "UnitXP", "UnitXPMax",
+  "UnitClass", "UnitCreatureFamily", "UnitCreatureType", "UnitExists", "UnitFactionGroup",
+  "UnitGUID", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsGhost", "UnitIsGroupAssistant",
+  "UnitIsGroupLeader", "UnitIsPlayer", "UnitIsVisible", "UnitLevel", "UnitName",
+  "UnitOnTaxi", "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitRace",
+  "UnitSex", "UnitXP", "UnitXPMax",
 }
 ns.API_EVENTS = {
   "ACTIONBAR_HIDEGRID", "ACTIONBAR_PAGE_CHANGED", "ACTIONBAR_SHOWGRID", "ACTIONBAR_SLOT_CHANGED",
