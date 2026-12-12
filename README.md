@@ -38,6 +38,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Planifier les talents** (Talents › Afficher › Planifier) : toutes les classes, deux plans chacune, clic pour un point,
   clic droit pour le retirer, niveau de chaque point ; importer un lien de talentsforever.com ou wowforevertalents.com,
   copier son plan, reprendre ses talents.
+- **Jeux de la guilde** : tables à plusieurs (Death Roll, Haut/Bas, jusqu'à 10 joueurs) annoncées à la guilde et
+  rejointes d'un clic, invitation à sa table, historique de tes parties, raccourci clavier, tables ouvertes dans la barre
+  d'infos. Toujours sans mise : on compte seulement les parties.
 - **Tout se coupe** : chaque page, même celles d'un même sujet, se masque dans Réglages › Menu.
 - **Préparer la suite** : Tous les objets par emplacement, jusqu'au niveau choisi, par source ; tous les enchantements d'un emplacement (clic droit sur sa case) ; ensembles à ton nom ; poids gardés sous un nom.
 

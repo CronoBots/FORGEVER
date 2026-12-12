@@ -77,7 +77,7 @@ end
 -- Un personnage supprimé : tout ce que l'addon gardait de lui (il revient s'il se connecte de nouveau)
 function ns:ForgetChar(key)
   if not (self.db and key) or key == self.charKey then return end
-  for _, t in ipairs({ "chars", "charMore", "inv", "history", "cds", "wish", "gearSets", "bank", "charsHidden" }) do
+  for _, t in ipairs({ "chars", "charMore", "inv", "history", "cds", "wish", "gearSets", "bank", "charsHidden", "gameStats" }) do
     if type(self.db[t]) == "table" then self.db[t][key] = nil end
   end
   self.gen = (self.gen or 0) + 1

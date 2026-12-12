@@ -16,6 +16,7 @@ function FORGEVER_Key(what)
   if what == "toggle" then return ns:ToggleHub() end
   if what == "guild" then return ns.ToggleHubGuild and ns:ToggleHubGuild() end
   if what == "chat" then return ns.ToggleChat and ns:ToggleChat() end
+  if what == "games" then return ns.ShowGuildGames and ns:ShowGuildGames() end
   if not PAGES[what] then return end
   local hub = WFOHubFrame
   if hub and hub:IsShown() and hub.page == what then hub:Hide() return end
@@ -35,6 +36,7 @@ local NAMES = {
   { "SETTINGS", "Réglages", "Settings" },
   { "GUILD", "Espace guilde", "Guild space" },
   { "CHAT", "Cacher ou montrer la discussion", "Hide or show the chat" },
+  { "GAMES", "Jeux de la guilde", "Guild games" },
 }
 for _, n in ipairs(NAMES) do _G["BINDING_NAME_FORGEVER_" .. n[1]] = ns.FrEn(n[2], n[3]) end
 

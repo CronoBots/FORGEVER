@@ -369,6 +369,7 @@ local names, WIRE = { [ME] = J, [HER] = K }, true
 local speaker = ME
 C_ChatInfo.SendAddonMessage = function(prefix, msg, chan, to)
   assert(#msg <= 255); SENT[#SENT + 1] = { prefix, msg, chan, to }
+  if prefix == J.prefix and chan == "GUILD" then return 0 end -- (tables à plusieurs : test_jeux_tables.lua)
   if prefix == J.prefix and WIRE then
     assert(chan == "WHISPER" and names[to], "destinataire inattendu : " .. tostring(to))
     local from = to == ME and HER or ME
@@ -388,7 +389,9 @@ check("trois jeux au choix", win.tabs[1].text:GetText() == "Death Roll" and win.
 -- Morpion
 win.tabs[3]._scripts.OnClick(win.tabs[3]); win.rows[1].go._scripts.OnClick(win.rows[1].go); run(1)
 local _, asked = K.state()
-check("invitation reçue chez elle, par message caché", asked and asked.game == "M" and asked.from == ME and SENT[1][3] == "WHISPER" and SENT[1][4] == HER)
+local firstWhisper = (function() for _, m in ipairs(SENT) do if m[3] == "WHISPER" then return m end end end)()
+check("invitation reçue chez elle, par message caché", asked and asked.game == "M" and asked.from == ME and firstWhisper and firstWhisper[4] == HER)
+check("fenêtre ouverte : les tables ouvertes demandées à la guilde (message caché)", SENT[1][3] == "GUILD" and SENT[1][2] == "1~Q~0", SENT[1][2])
 check("elle voit la fenêtre d'invitation", FORGEVERJeuxInvitation:IsShown() and FORGEVERJeuxInvitation.msg._text == "Drakotan Dubois te propose une partie.", FORGEVERJeuxInvitation.msg._text)
 K.answer(true); run(1)
 local s1, s2 = J.state(), K.state()
@@ -468,7 +471,8 @@ check("messages suspendus par le jeu : envoyé à la reprise", #msgs() == before
 before = #msgs()
 run(60); for i = 1, 20 do K.receive(K.prefix, "1~P~" .. (300 + i) .. "~1~0~5", "WHISPER", ME .. "-") end
 run(0); check("rafale de faux coups : une seule réponse", #msgs() - before <= 1, #msgs() - before)
-check("messages : tous chuchotés, jamais dans la discussion", (function() for _, m in ipairs(msgs()) do if m[3] ~= "WHISPER" then return false end end return true end)())
+-- (à plusieurs : messages cachés au canal de la guilde, jamais une ligne dans la discussion)
+check("messages : cachés, chuchotés ou au canal caché de la guilde, jamais dans la discussion", (function() for _, m in ipairs(msgs()) do if m[3] ~= "WHISPER" and not (m[3] == "GUILD" and m[2]:match("^1~[QTXJWGRLKV]~")) then return false end end return true end)())
 -- Commande, et option coupée en pleine partie
 WIRE = true; run(2000); SCREEN = {}; SlashCmdList.WFOPTIMIZER("jeux"); check("/wfo jeux ouvre la fenêtre", win:IsShown()); SlashCmdList.WFOPTIMIZER("games"); check("/wfo games la referme", not win:IsShown())
 J.invite(HER); run(1); K.answer(true); run(1); check("partie en cours", J.state() and J.state().state == "play")

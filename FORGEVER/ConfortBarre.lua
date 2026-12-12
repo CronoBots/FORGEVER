@@ -410,9 +410,17 @@ local ITEMS = {
     end,
     tip = function(tt) add(tt, "Clic : mettre l'équipement d'une autre spé.") end,
     click = function(i) if ns._GearSetMenu then ns._GearSetMenu(i) end end },
-  { key = "games", label = "Jeux de guilde", icon = "INV_Misc_Dice_02",
-    text = function() return ns.ConfortOn and ns:ConfortOn("guildGames") and "Jouer" or nil end,
-    tip = function(tt) add(tt, "Clic : ouvrir les jeux entre membres de la guilde.") end,
+  { key = "games", label = "Jeux de guilde", icon = "INV_Misc_Dice_02", events = { "CHAT_MSG_ADDON", "GUILD_ROSTER_UPDATE" }, -- (tables annoncées)
+    text = function()
+      if not (ns.ConfortOn and ns:ConfortOn("guildGames")) then return nil end
+      local n = ns.GuildGamesOpenTables and ns.GuildGamesOpenTables() or 0
+      return n > 0 and (ns.Tr("Jouer") .. " (" .. n .. ")") or "Jouer"
+    end,
+    tip = function(tt)
+      add(tt, "Clic : ouvrir les jeux entre membres de la guilde.")
+      local n = ns.GuildGamesOpenTables and ns.GuildGamesOpenTables() or 0
+      if n > 0 then add(tt, string.format(ns.FrEn("%d table(s) ouverte(s) à rejoindre.", "%d open table(s) to join."), n)) end
+    end,
     click = function() ns:ShowGuildGames() end },
 }
 ns._InfoBarItems = ITEMS -- (tests)
