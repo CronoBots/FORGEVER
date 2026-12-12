@@ -123,17 +123,20 @@ PAGE_FUNCS.sets = function()
   local classes = { { false, ns.FrEn("Toutes", "All") } }
   for _, c in ipairs(CLASS_ORDER) do classes[#classes + 1] = { c, className(c) .. (c == mine and ns.FrEn(" (ta classe)", " (your class)") or "") } end
   ns._ToolChoice(1, "Classe", classes, S.class, function(v) S.class = v; S.open = nil; resetScroll(); ns:ShowHub("sets") end)
+  -- Origine et palier dans la même liste (quatre boutons au plus sur la ligne du titre) : un palier remplace l'origine
   local groups = { { false, ns.FrEn("Tous", "All") } }
   for _, g in ipairs(GROUPS) do groups[#groups + 1] = { g[1], g[2] } end
-  ns._ToolChoice(2, "Origine", groups, S.group or false, function(v) S.group = v; resetScroll(); ns:ShowHub("sets") end)
+  for _, t in ipairs(TIERS) do groups[#groups + 1] = { "tier:" .. t[1], ns.FrEn("Palier · ", "Tier · ") .. ns.Tr(t[2]),
+    (ns.Tr(t[2]):match("^(.-)%s*[·(]") or ns.Tr(t[2])) } end -- (sur le bouton : le début, « T1 », « JcJ rare »)
+  ns._ToolChoice(2, "Origine", groups, S.tier and ("tier:" .. S.tier) or S.group or false, function(v)
+    local t = type(v) == "string" and v:match("^tier:(.+)$")
+    S.tier, S.group = t or nil, (not t) and v or nil
+    resetScroll(); ns:ShowHub("sets")
+  end).tip = "Où on les trouve, ou un palier : donjons (T0, T0.5), raids (T1 à T3), JcJ"
   ns._ToolCheck(3, "Avec ceux à venir", S.soon, function() S.soon = not S.soon; resetScroll(); ns:ShowHub("sets") end)
     .tip = "Ensembles qui ne sont pas encore dans Forever"
   ns._ToolCheck(4, "Commencés", S.started, function() S.started = not S.started; resetScroll(); ns:ShowHub("sets") end)
     .tip = "Seulement les ensembles dont tu as au moins une pièce"
-  local tiers = { { false, ns.FrEn("Tous", "All") } }
-  for _, t in ipairs(TIERS) do tiers[#tiers + 1] = { t[1], t[2] } end
-  ns._ToolChoice(5, "Palier", tiers, S.tier or false, function(v) S.tier = v; resetScroll(); ns:ShowHub("sets") end)
-    .tip = "Les ensembles d'un palier : donjons (T0, T0.5), raids (T1 à T3), JcJ"
   local tierSub = S.tier and TIER_SUB[S.tier]
   local q = hub.query and ns.Fold(hub.query) or ""
   local list = {}

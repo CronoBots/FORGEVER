@@ -2541,6 +2541,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Où la rendre"] = "Where to turn it in",
   ["Où les rendre"] = "Where to hand in",
   ["Où obtenir chaque objet"] = "Where to get each item",
+  ["Où on les trouve, ou un palier : donjons (T0, T0.5), raids (T1 à T3), JcJ"] = "Where they drop, or a tier: dungeons (T0, T0.5), raids (T1 to T3), PvP",
   ["Où sont les membres en ligne"] = "Where online members are",
   ["Où te prévenir"] = "Where to remind you",
   ["Où trouver tes recettes favorites"] = "Where to find your favorite recipes",
