@@ -85,6 +85,42 @@ local function firstStep(id, seen, depth)
   return nil, 0, "before"
 end
 
+-- Suite de quêtes qui mène à cette quête (celle d'un objet donné en récompense) : ses préalables remontés un par un
+-- (DEPTH au plus ; parmi plusieurs au choix, celui déjà fait, sinon un de ton camp et de ta classe), de la première à
+-- elle. { steps = { { id, name, state = "done" / "log" / "todo" } }, next = première quête à prendre (nil : rien à
+-- prendre), giver = son donneur et sa place (ns.QuestGiverAt) }
+function ns:QuestChain(qid)
+  qid = tonumber(qid)
+  if not (qid and ready()) then return nil end
+  L.refresh()
+  local log, ids, seen, id = L.log, {}, {}, qid
+  while id and not seen[id] and #ids < DEPTH do
+    seen[id] = true
+    table.insert(ids, 1, id)
+    local q, prev = L.questInfo(id), nil
+    for _, p in ipairs(q and q.all or {}) do if not seen[p] then prev = p; break end end
+    if not prev then
+      local one, mine = q and q.one or {}, nil
+      for _, p in ipairs(one) do
+        if log.done[p] then prev = p; break end
+        local pq = L.questInfo(p)
+        if not mine and pq and L.whyNot(pq) ~= "never" then mine = p end
+      end
+      prev = prev or mine or one[1]
+    end
+    id = prev
+  end
+  local r = { steps = {} }
+  for _, i in ipairs(ids) do
+    r.steps[#r.steps + 1] = { id = i, name = L.questName(i), state = log.done[i] and "done" or (log.on[i] and "log") or "todo" }
+  end
+  if not log.done[qid] then
+    local s = firstStep(qid, {}, 0)
+    if s and not log.on[s] then r.next = s; r.giver = ns.QuestGiverAt(s) end
+  end
+  return r
+end
+
 -- Donneur dans le donjon : sa zone est le donjon (la carte du jeu donne deux numéros aux Profondeurs de Rochenoire)
 local SAME = { [1585] = 1584 }
 local function insideOf(q, zid, dungeon)

@@ -1027,6 +1027,21 @@ local function itemDetail(d)
     how[#how + 1] = GREEN .. "Peut le fabriquer : " .. table.concat(g, ", ") .. (#who > 4 and (" +" .. (#who - 4)) or "") .. "|r"
   end
   info.lines[#info.lines + 1] = { "Comment l'obtenir", table.concat(how, "\n"), block = true }
+  -- Récompense de quête : la suite qui y mène (✓ faite, ► dans ton journal), et un repère chez qui donne la prochaine
+  local srcT, _, srcQ = ns.ParseSource(db and db.src)
+  local okQ, chain = false, nil
+  if srcT == "q" and ns.QuestChain then okQ, chain = pcall(ns.QuestChain, ns, srcQ) end
+  if okQ and chain and #chain.steps > 1 then
+    local t, n = {}, #chain.steps
+    for i, st in ipairs(chain.steps) do
+      if n <= 8 or i <= 2 or i > n - 5 then
+        t[#t + 1] = (st.state == "done" and (GREEN .. "✓ ") or (st.state == "log" and "|cffffd100► ") or (st.id == chain.next and "|cffffffff• ") or (GREY .. "· "))
+          .. tostring(st.name) .. "|r"
+      elseif i == 3 then t[#t + 1] = GREY .. "…|r" end
+    end
+    info.lines[#info.lines + 1] = { string.format(ns.FrEn("Suite de quêtes · %d étapes", "Quest chain · %d steps"), n), table.concat(t, "\n"), block = true }
+  end
+  local giver = okQ and chain and chain.giver
 
   -- Tu portes : pièce actuelle avec son icône et son rang
   if slots then
@@ -1051,7 +1066,10 @@ local function itemDetail(d)
   if id then
     info.primary = { ns:Wishlist()[id] and "Retirer de ma liste de souhaits" or "Ajouter à ma liste de souhaits", function() ns:ToggleWish(id) end }
   end
-  if link then info.secondary = { "Lien dans le chat", function() linkInChat(link) end } end
+  if giver and giver.map then
+    -- (la suite n'est pas finie : le repère est plus utile que le lien dans le chat)
+    info.secondary = { ns.FrEn("Repère : ", "Pin: ") .. tostring(giver.name), function() ns.GoTo(giver.map, giver.x, giver.y, giver.name, true) end }
+  elseif link then info.secondary = { "Lien dans le chat", function() linkInChat(link) end } end
   return info
 end
 
