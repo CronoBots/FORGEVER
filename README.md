@@ -24,6 +24,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Réglages à partager** : un texte à copier (Réglages › Partager tes réglages), qu'un ami colle chez lui, avec ton
   thème, ton menu et la place de tes fenêtres ; ou envoyé directement à un joueur, qui accepte ou refuse.
 - **Profils** (Réglages › Général › Profils) : plusieurs jeux de réglages nommés, chaque personnage choisit le sien.
+- **Barre d'infos** : pierre de foyer d'un clic, boutons vers les fenêtres du jeu, spécialisation, ordre au choix
+  (Maj + glisser), membres de la guilde en ligne, usure de chaque pièce, expéditeurs du courrier, heure sur 12 h, or de
+  chaque personnage (on en retire du total d'un clic), recharges suivies au choix, expérience par heure remise à zéro.
 - **Nouvelle version** (Réglages › Social › Mises à jour) : un mot à l'écran quand un membre de ton groupe ou de ton raid,
   ou deux de ta guilde, ont une version plus récente.
 - **Pendant la montée de niveau** : avant le niveau 60, les scores suivent ton niveau (plus d'Endurance et d'Esprit au début), d'après la forme des poids de Geared Forever reprise par OneForAll (voir NOTICE.md).

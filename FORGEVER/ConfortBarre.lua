@@ -35,16 +35,20 @@ ns.ConfortDefine("cadres", "Barre d'infos", {
   { key = "infoBarScale", parent = "infoBar", label = "Taille de la barre", desc = "Du texte et des icônes.", kind = "choice", options = SIZES, def = 100, ofa = "infoBarScale", fromOfa = nearest(SIZES) },
   { key = "infoBarAlpha", parent = "infoBar", label = "Opacité du fond", desc = "Le texte reste toujours lisible.", kind = "choice", options = ALPHAS, def = 75, ofa = "infoBarAlpha", fromOfa = nearest(ALPHAS) },
   { key = "infoBarColor", parent = "infoBar", label = "Couleur du fond", desc = "Le texte reste blanc.", kind = "choice", options = COLORS, def = "theme" },
+  { key = "infoBarClock", parent = "infoBar", label = "Heure de la barre", desc = "Sur 24 heures, ou sur 12 heures avec AM et PM.", kind = "choice", def = "24",
+    options = { { "24", "24 h" }, { "12", "12 h (AM / PM)" }, { "game", "Comme l'horloge du jeu" } } },
 })
 
 local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
 local function num(v) return ns.isNum(v) and v or nil end
 local function now() return GetTime and GetTime() or 0 end
+-- WFO_DB.toolBar : items (montrées ou non), pos (place), order (ordre choisi), cdOff (recharges non suivies)
 local function store()
   ns.db.toolBar = ns.db.toolBar or {}
   ns.db.toolBar.items = ns.db.toolBar.items or {}
   return ns.db.toolBar
 end
+local function inCombat() return InCombatLockdown and InCombatLockdown() and true or false end
 
 ---------------------------------------------------------------------------
 -- Petites fenêtres des outils : titre, aide, liste défilante. Couleurs et police du thème choisi (Hub.lua), connus
@@ -185,10 +189,71 @@ local function friendsOnline()
   return n
 end
 
--- Tes personnages : leurs recharges de métier (pas celles des autres membres)
-local function myCooldowns()
+-- Usure pièce par pièce, la plus usée d'abord (emplacements qui s'usent : tête, épaules, torse, taille, jambes, pieds,
+-- poignets, mains, armes)
+local WEAR_SLOTS = { 1, 3, 5, 6, 7, 8, 9, 10, 16, 17, 18 }
+local function wornPieces()
   local out = {}
-  for _, r in ipairs(ns.AllCooldowns and ns:AllCooldowns() or {}) do if r.mine then out[#out + 1] = r end end
+  if not GetInventoryItemDurability then return out end
+  for _, slot in ipairs(WEAR_SLOTS) do
+    local cur, max = GetInventoryItemDurability(slot)
+    if num(cur) and num(max) and max > 0 then
+      local ok, link = pcall(GetInventoryItemLink, "player", slot)
+      out[#out + 1] = { link = ok and str(link) or "?", p = cur / max }
+    end
+  end
+  table.sort(out, function(a, b) return a.p < b.p end)
+  return out
+end
+local function wearColor(p) return p < 0.2 and RED or p < 0.5 and { 1, 0.75, 0.3 } or { 1, 1, 1 } end
+
+-- Membres de la guilde en ligne : nom (niveau) à la couleur de leur classe, et leur zone ; 20 au plus
+local function guildOnline(max)
+  local out, all = {}, num(GetNumGuildMembers and GetNumGuildMembers()) or 0
+  for i = 1, math.min(all, 1000) do
+    local ok, name, _, _, level, _, zone, _, _, online, _, class = pcall(GetGuildRosterInfo, i)
+    if ok and online == true and str(name) then
+      if #out >= max then out.more = true break end
+      out[#out + 1] = { name = name:gsub("%-.*$", ""), level = num(level), zone = str(zone), class = str(class) }
+    end
+  end
+  return out
+end
+
+-- Heure : 24 h, 12 h (AM / PM), ou comme l'horloge du jeu (Options › Interface : horloge sur 24 heures)
+local function clock(h, m)
+  local mode = ns:Confort("infoBarClock")
+  if mode == "game" then
+    local ok, v = pcall(C_CVar and C_CVar.GetCVarBool or function() end, "timeMgrUseMilitaryTime")
+    mode = (ok and v == false) and "12" or "24"
+  end
+  if mode ~= "12" then return string.format("%02d:%02d", h, m) end
+  return string.format("%d:%02d %s", (h % 12 == 0) and 12 or h % 12, m, h < 12 and "AM" or "PM")
+end
+
+-- Or : personnages retirés du total (fenêtre du détail, clic sur l'or) : WFO_DB.goldSkip[personnage] = true
+local function goldSkip() ns.db.goldSkip = type(ns.db.goldSkip) == "table" and ns.db.goldSkip or {}; return ns.db.goldSkip end
+local function goldChars()
+  local out, skip = {}, goldSkip()
+  for who, r in pairs(ns:Inventories()) do
+    local m = who == ns.charKey and num(GetMoney and GetMoney()) or (type(r) == "table" and num(r.money))
+    if m then out[#out + 1] = { key = who, name = (tostring(who):gsub("%-[^%-]*$", "")), money = m, class = type(r) == "table" and r.class or nil, skip = skip[who] == true } end
+  end
+  table.sort(out, function(a, b) return a.money > b.money end)
+  return out
+end
+local function goldTotal()
+  local t = 0
+  for _, c in ipairs(goldChars()) do if not c.skip then t = t + c.money end end
+  return t
+end
+
+-- Tes personnages : leurs recharges de métier (pas celles des autres membres), sans celles que tu ne suis pas
+local function myCooldowns(all)
+  local out, off = {}, store().cdOff or {}
+  for _, r in ipairs(ns.AllCooldowns and ns:AllCooldowns() or {}) do
+    if r.mine and (all or not off[r.key]) then out[#out + 1] = r end
+  end
   return out
 end
 -- Expérience gagnée depuis la connexion (les passages de niveau comptés)
@@ -213,6 +278,12 @@ do -- (comptée dès la connexion, que l'info soit montrée ou non)
   local f = CreateFrame("Frame")
   f:RegisterEvent("PLAYER_ENTERING_WORLD"); f:RegisterEvent("PLAYER_XP_UPDATE")
   f:SetScript("OnEvent", function() xpTrack() end)
+end
+-- Clic sur l'expérience par heure : le compte repart de maintenant
+local function xpReset()
+  xpStart, xpGained = nil, 0
+  xpTrack()
+  ns.Notice("Expérience par heure : le compte repart de zéro.")
 end
 local function hours(s)
   s = math.max(0, s or 0)
@@ -257,17 +328,13 @@ local ITEMS = {
       local m = num(GetMoney()) or 0
       local d = m - (goldStart or m)
       add2(tt, "Depuis ta connexion", (d < 0 and "- " or "+ ") .. ns.MoneyText(math.abs(d)), d < 0 and RED or GREEN)
-      local total, others = m, {}
-      for who, r in pairs(ns:Inventories()) do
-        if who ~= ns.charKey and type(r) == "table" and num(r.money) then
-          total = total + r.money
-          others[#others + 1] = { (tostring(who):gsub("%-[^%-]*$", "")), r.money }
-        end
+      local list, shown = goldChars(), 0
+      for _, c in ipairs(list) do
+        if c.key ~= ns.charKey and not c.skip and shown < 8 then shown = shown + 1; add2(tt, c.name, ns.MoneyText(c.money)) end
       end
-      table.sort(others, function(a, b) return a[2] > b[2] end)
-      for i = 1, math.min(8, #others) do add2(tt, others[i][1], ns.MoneyText(others[i][2])) end
-      if #others > 0 then add2(tt, "Tous tes personnages", ns.MoneyText(total), { 1, 0.82, 0 }) end
-    end },
+      if #list > 1 then add2(tt, "Tous tes personnages", ns.MoneyText(goldTotal()), { 1, 0.82, 0 }) end
+    end,
+    hint = "Clic : le détail par personnage", click = function() ns:ShowGoldDetail() end },
   { key = "bags", label = "Places libres", icon = "INV_Misc_Bag_08", on = true, events = { "BAG_UPDATE_DELAYED" }, page = "bags",
     text = function()
       local free, size = slots()
@@ -281,7 +348,12 @@ local ITEMS = {
       local c = low < 0.2 and "|cffff6b61" or low < 0.5 and "|cffffc04d" or ""
       return c .. pct(low, 1) .. " %" .. (c ~= "" and "|r" or "")
     end,
-    tip = function(tt) add(tt, "La durabilité de ta pièce la plus usée.") end },
+    tip = function(tt)
+      local list = wornPieces()
+      if #list == 0 then add(tt, "La durabilité de ta pièce la plus usée.") end
+      for _, x in ipairs(list) do local c = wearColor(x.p); tt:AddDoubleLine(x.link, pct(x.p, 1) .. " %", 1, 1, 1, c[1], c[2], c[3]) end
+    end,
+    secure = { "CharacterMicroButton" }, hint = "Clic : ta fiche de personnage" },
   { key = "xp", label = "Expérience", icon = "Spell_Holy_SurgeOfLight", on = true, events = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_EXHAUSTION" },
     text = function()
       local xp, max, lvl = num(UnitXP and UnitXP("player")), num(UnitXPMax and UnitXPMax("player")), num(UnitLevel("player"))
@@ -305,10 +377,10 @@ local ITEMS = {
       return num(x) and num(y) and string.format("%d, %d", math.floor(x * 100 + 0.5), math.floor(y * 100 + 0.5)) or nil
     end },
   { key = "time", label = "Heure locale", icon = "INV_Misc_PocketWatch_01", on = true, tick = true,
-    text = function() return date("%H:%M") end,
+    text = function() return clock(tonumber(date("%H")) or 0, tonumber(date("%M")) or 0) end,
     tip = function(tt)
       local h, m = GetGameTime()
-      if num(h) and num(m) then add2(tt, "Heure du royaume", string.format("%02d:%02d", h, m)) end
+      if num(h) and num(m) then add2(tt, "Heure du royaume", clock(h, m)) end
     end },
   { key = "fps", label = "Images par seconde et latence", icon = "Spell_Nature_TimeStop", on = true, tick = true,
     text = function()
@@ -340,14 +412,24 @@ local ITEMS = {
       local left = hearthLeft()
       return left and (left > 0 and minutes(left) or "Prête") or nil
     end,
-    tip = function(tt) local home = str(GetBindLocation and GetBindLocation()); if home then add2(tt, "Ton foyer", home, { 1, 1, 1 }) end end },
+    tip = function(tt) local home = str(GetBindLocation and GetBindLocation()); if home then add2(tt, "Ton foyer", home, { 1, 1, 1 }) end end,
+    secure = { item = "item:" .. HEARTH }, hint = "Clic : utiliser ta pierre de foyer" },
   { key = "guild", label = "Guilde en ligne", icon = "INV_Shirt_GuildTabard_01", events = { "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE" }, page = "guild",
     text = function()
       if not (IsInGuild and IsInGuild() and GetNumGuildMembers) then return end
       local _, online = GetNumGuildMembers()
       return num(online) and tostring(online) or nil
     end,
-    tip = function(tt) local all, online = GetNumGuildMembers(); add(tt, (num(online) or 0) .. " en ligne sur " .. (num(all) or 0) .. " membres") end },
+    tip = function(tt)
+      local all, online = GetNumGuildMembers()
+      add(tt, (num(online) or 0) .. " en ligne sur " .. (num(all) or 0) .. " membres")
+      local list = guildOnline(20)
+      for _, m in ipairs(list) do
+        local c = m.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[m.class]
+        tt:AddDoubleLine(m.name .. (m.level and (" (" .. m.level .. ")") or ""), m.zone or "", c and c.r or 1, c and c.g or 1, c and c.b or 1, 0.75, 0.75, 0.75)
+      end
+      if list.more then add(tt, "… et d'autres") end
+    end },
   { key = "friends", label = "Amis en ligne", icon = "Spell_Holy_PrayerOfHealing", events = { "FRIENDLIST_UPDATE", "BN_FRIEND_INFO_CHANGED", "BN_FRIEND_ACCOUNT_ONLINE", "BN_FRIEND_ACCOUNT_OFFLINE" },
     text = function() return tostring(friendsOnline()) end,
     tip = function(tt)
@@ -359,7 +441,14 @@ local ITEMS = {
     end },
   { key = "mail", label = "Courrier", icon = "INV_Letter_15", on = true, events = { "UPDATE_PENDING_MAIL", "MAIL_CLOSED" },
     text = function() return HasNewMail and HasNewMail() and "Courrier" or nil end,
-    tip = function(tt) add(tt, "Du courrier t'attend à la boîte aux lettres.") end },
+    tip = function(tt)
+      add(tt, "Du courrier t'attend à la boîte aux lettres.")
+      local ok, a, b, c = pcall(GetLatestThreeSenders or function() end)
+      if ok and (str(a) or str(b) or str(c)) then
+        add(tt, "Derniers expéditeurs :", { 1, 0.82, 0 })
+        for _, who in ipairs({ str(a) or false, str(b) or false, str(c) or false }) do if who then add(tt, who, { 1, 1, 1 }) end end
+      end
+    end },
   { key = "cooldowns", label = "Recharges de métier", icon = "INV_Misc_Gem_Variety_01", tick = true, page = "profs",
     text = function()
       local ready, soon = 0, nil
@@ -372,7 +461,8 @@ local ITEMS = {
     tip = function(tt)
       local list = myCooldowns()
       for i = 1, math.min(12, #list) do local r = list[i]; add2(tt, r.who .. " · " .. r.label, (ns:CooldownText(r.e)), { 1, 1, 1 }) end
-    end },
+    end,
+    setup = function() ns:ShowInfoBarCooldowns() end },
   { key = "xph", label = "Expérience par heure", icon = "Spell_Holy_BorrowedTime", tick = true, events = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP" },
     text = function()
       local rate = xpRate()
@@ -383,7 +473,8 @@ local ITEMS = {
       local xp, max = num(UnitXP("player")) or 0, num(UnitXPMax("player")) or 0
       add2(tt, "Gagnée depuis ta connexion", (BreakUpLargeNumbers or tostring)(xpGained) .. " points")
       if rate and rate > 0 and max > xp then add2(tt, "Prochain niveau dans", hours((max - xp) / rate * 3600), { 1, 1, 1 }) end
-    end },
+    end,
+    hint = "Clic : remettre le compte à zéro", click = function() xpReset() end },
   { key = "reagent", label = "Munitions et composants", icon = "INV_Ammo_Arrow_02", events = { "BAG_UPDATE_DELAYED", "UNIT_INVENTORY_CHANGED" },
     text = function()
       local list = reagents()
@@ -428,13 +519,80 @@ local ITEMS = {
       if n > 0 then add(tt, string.format(ns.FrEn("%d table(s) ouverte(s) à rejoindre.", "%d open table(s) to join."), n)) end
     end,
     click = function() ns:ShowGuildGames() end },
+  { key = "spec", label = "Spécialisation", icon = "Spell_Holy_MagicalSentry", events = { "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_EQUIPMENT_CHANGED" },
+    text = function()
+      if not ns.SpecState then return end
+      local ok, st = pcall(ns.SpecState, ns)
+      return ok and type(st) == "table" and str(st.short) or nil
+    end,
+    tip = function(tt)
+      local ok, st = pcall(ns.SpecState, ns)
+      if not (ok and type(st) == "table") then return end
+      add(tt, st.auto and "Suivie d'après tes talents." or "Choisie à la main.")
+      if ns.isStr(st.split) then add2(tt, "Tes points", st.split, { 1, 1, 1 }) end
+    end,
+    hint = "Clic : choisir ta spécialisation", click = function(i) if ns.OpenSpecMenu then ns:OpenSpecMenu(i) end end },
 }
+-- Boutons vers les fenêtres du jeu : un clic passe par le bouton du jeu lui-même (bouton sécurisé, comme un clic sur la
+-- barre de menus du jeu). Montrés seulement si ce bouton existe dans le jeu.
+local function microButton(names)
+  for _, n in ipairs(names) do local b = _G[n]; if type(b) == "table" and b.Click then return b end end
+end
+for _, w in ipairs({
+  { "w_char", "Personnage", "Fiche du personnage", "INV_Chest_Cloth_17", { "CharacterMicroButton" } },
+  { "w_spells", "Sorts", "Livre des sorts", "INV_Misc_Book_09", { "SpellbookMicroButton", "PlayerSpellsMicroButton" } },
+  { "w_talents", "Talents", "Talents", "Ability_Marksmanship", { "TalentMicroButton", "PlayerSpellsMicroButton" } },
+  { "w_quests", "Quêtes", "Journal de quêtes", "INV_Misc_Book_08", { "QuestLogMicroButton" } },
+  { "w_lfd", "Groupes", "Recherche de groupe", "INV_Misc_Head_Dragon_01", { "LFDMicroButton" } },
+  { "w_social", "Guilde", "Guilde et communautés", "INV_Shirt_GuildTabard_01", { "GuildMicroButton" } },
+  { "w_calendar", "Calendrier", "Calendrier", "INV_Misc_Note_06", { "GameTimeFrame" } },
+}) do
+  local key, short, label, icon, buttons = w[1], w[2], w[3], w[4], w[5]
+  ITEMS[#ITEMS + 1] = { key = key, label = label, icon = icon, game = true, secure = buttons, hint = "Clic : ouvrir cette fenêtre du jeu",
+    text = function() return microButton(buttons) and short or nil end }
+end
 ns._InfoBarItems = ITEMS -- (tests)
 local function chosen(d)
   local v = store().items[d.key]
   if v == nil then return d.on or false end
   return v
 end
+-- Ordre des infos : celui que tu as choisi (Maj + glisser une info sur la barre), sinon celui de la liste ; une info
+-- ajoutée plus tard prend place après sa voisine de la liste
+local orderCache
+local function ordered()
+  if orderCache then return orderCache end
+  local byKey, list, at = {}, {}, {}
+  for _, d in ipairs(ITEMS) do byKey[d.key] = d end
+  for _, k in ipairs(type(store().order) == "table" and store().order or {}) do
+    local d = byKey[k]
+    if d and not at[k] then list[#list + 1] = d; at[k] = true end
+  end
+  for i, d in ipairs(ITEMS) do
+    if not at[d.key] then
+      local pos = 1
+      for j = i - 1, 1, -1 do
+        local prev = ITEMS[j].key
+        if at[prev] then for n, x in ipairs(list) do if x.key == prev then pos = n + 1 break end end break end
+      end
+      table.insert(list, pos, d); at[d.key] = true
+    end
+  end
+  orderCache = list
+  return list
+end
+-- Place l'info « key » juste avant « before » (nil : à la fin)
+local function moveItem(key, before)
+  if key == before then return false end
+  local keys = {}
+  for _, d in ipairs(ordered()) do if d.key ~= key then keys[#keys + 1] = d.key end end
+  local pos = #keys + 1
+  for i, k in ipairs(keys) do if k == before then pos = i break end end
+  table.insert(keys, pos, key)
+  store().order, orderCache = keys, nil
+  return true
+end
+ns._InfoBarOrder = function() local out = {}; for i, d in ipairs(ordered()) do out[i] = d.key end return out end -- (tests)
 
 ---------------------------------------------------------------------------
 -- La barre
@@ -444,10 +602,11 @@ local bar, chooser, drawChooser
 local active, folded, over, ticker, pending = false, false, 0, nil, false
 local texts, dirty = {}, {}
 local ev = CreateFrame("Frame")
+local syncSecure
 
 local function layout()
   local x = 10
-  for _, d in ipairs(ITEMS) do
+  for _, d in ipairs(ordered()) do
     local b = bar.btn[d.key]
     local t = not folded and chosen(d) and texts[d.key]
     if t then
@@ -461,6 +620,7 @@ local function layout()
   end
   bar.grip:SetShown(folded or x == 10)
   if folded or x == 10 then bar:SetSize(90, 10) else bar:SetSize(x - GAP + 10, H) end
+  syncSecure()
 end
 local function draw()
   pending = false
@@ -482,24 +642,87 @@ local function soon()
   C_Timer.After(0.2, draw)
 end
 ev:SetScript("OnEvent", function(_, event)
+  if event == "PLAYER_REGEN_ENABLED" then syncSecure() return end
   for _, d in ipairs(ITEMS) do
     for _, e in ipairs(d.events or {}) do if e == event then dirty[d.key] = true end end
   end
   soon()
 end)
 
+---------------------------------------------------------------------------
+-- Boutons sécurisés (pierre de foyer, fenêtres du jeu, fiche du personnage) : c'est ton clic qui agit, par les
+-- boutons du jeu (SecureActionButtonTemplate). Posés sur l'écran par-dessus leur info, jamais attachés à la barre (elle
+-- reste libre de bouger), créés, placés et cachés seulement hors combat ; en combat ils restent où ils sont, et la
+-- barre ne se replie pas tant qu'il y en a un.
+---------------------------------------------------------------------------
+local secure, secureDirty = {}, false
+local function secureTarget(d)
+  if not d.secure then return nil end
+  if d.secure.item then return d.secure end
+  local b = microButton(d.secure)
+  return b and { click = b } or nil
+end
+local showTip
+local function overlay(d)
+  local o = secure[d.key]
+  if o then return o end
+  o = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
+  o:SetFrameStrata("LOW"); o:SetFrameLevel((num(bar:GetFrameLevel()) or 1) + 10)
+  o:RegisterForClicks("LeftButtonUp", "RightButtonUp"); o:RegisterForDrag("LeftButton")
+  o:SetAttribute("useOnKeyDown", false)
+  o:SetScript("OnEnter", function(s) showTip(s, d) end)
+  o:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  o:SetScript("PostClick", function(_, btn) if btn == "RightButton" then ns:ShowInfoBarChoice() end end)
+  o:SetScript("OnDragStart", function() local c = bar.btn[d.key]; if c then c:GetScript("OnDragStart")(c) end end)
+  o:SetScript("OnDragStop", function() local c = bar.btn[d.key]; if c then c:GetScript("OnDragStop")(c) end end)
+  secure[d.key] = o
+  return o
+end
+function syncSecure()
+  if inCombat() then secureDirty = true return end
+  secureDirty = false
+  local uis = num(UIParent:GetEffectiveScale()) or 1
+  if uis <= 0 then uis = 1 end
+  for _, d in ipairs(ITEMS) do
+    if d.secure then
+      local cell = bar and bar.btn[d.key]
+      local target = active and not folded and chosen(d) and texts[d.key] and cell and cell:IsShown() and secureTarget(d)
+      local o = secure[d.key]
+      if target then
+        o = o or overlay(d)
+        -- (un clic gauche : l'objet ou le bouton du jeu ; le clic droit reste celui de la barre)
+        if target.item then o:SetAttribute("type1", "item"); o:SetAttribute("item1", target.item); o.wfoAct = target.item
+        else o:SetAttribute("type1", "click"); o:SetAttribute("clickbutton1", target.click); o.wfoAct = target.click end
+        local s = (num(cell:GetEffectiveScale()) or uis) / uis
+        local l, b, w, h = num(cell:GetLeft()), num(cell:GetBottom()), num(cell:GetWidth()), num(cell:GetHeight())
+        o:ClearAllPoints()
+        if l and b then o:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l * s, b * s) end
+        o:SetSize((w or 0) * s, (h or H) * s)
+        o:Show()
+      elseif o then o:Hide() end
+    end
+  end
+end
+local function secureShown()
+  for _, o in pairs(secure) do if o:IsShown() then return true end end
+  return false
+end
+ns._InfoBarSecure = function() return secure end -- (tests)
+
 local setFolded
 local function tick()
   for _, d in ipairs(ITEMS) do if d.tick then dirty[d.key] = true end end
   draw()
   if ns:Confort("infoBarPinned") then return end
-  if bar:IsMouseOver() or (chooser and chooser:IsShown()) then over = now()
+  if bar:IsMouseOver() or (chooser and chooser:IsShown()) or (inCombat() and secureShown()) then over = now()
   elseif now() - over >= (tonumber(ns:Confort("infoBarDelay")) or 3) then setFolded(true) end
 end
 -- Écoute et minuterie : seulement pour ce qui est montré, rien une fois repliée ou l'option coupée
 local function listen()
   if ev.UnregisterAllEvents then ev:UnregisterAllEvents() end
   if ticker then ticker:Cancel(); ticker = nil end
+  -- (fin du combat : les boutons sécurisés reprennent leur place, ou partent si la barre a été coupée entre-temps)
+  if secureDirty or (active and not folded) then pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED") end
   if not active or folded then return end
   local needTick = not ns:Confort("infoBarPinned")
   for _, d in ipairs(ITEMS) do
@@ -533,6 +756,56 @@ local function savePlace()
     store().pos = { math.floor(cx * s - ux + 0.5), math.floor(top * s - utop + 0.5) }
   end
   place()
+  syncSecure()
+end
+
+-- Maj + glisser une info : elle change de place ; un trait doré montre où elle ira
+local dragging
+local function cursorX()
+  local x = GetCursorPosition()
+  local s = num(bar:GetEffectiveScale()) or 1
+  return (num(x) or 0) / (s > 0 and s or 1)
+end
+-- Info devant laquelle le curseur dépose (nil : à la fin), et l'abscisse du trait sur la barre
+local function dropTarget()
+  local cx, bl = cursorX(), num(bar:GetLeft()) or 0
+  local last
+  for _, d in ipairs(ordered()) do
+    local c = bar.btn[d.key]
+    if c and c:IsShown() then
+      local l, w = num(c:GetLeft()) or 0, num(c:GetWidth()) or 0
+      if cx < l + w / 2 then return d.key, l - bl - GAP / 2 end
+      last = l + w - bl + GAP / 2
+    end
+  end
+  return nil, last or 10
+end
+local function reorderStart(d, cell)
+  dragging = d.key
+  bar.marker:Show()
+  cell:SetScript("OnUpdate", function()
+    local _, x = dropTarget()
+    bar.marker:ClearAllPoints(); bar.marker:SetPoint("LEFT", bar, "LEFT", x, 0)
+  end)
+end
+local function reorderStop(cell)
+  cell:SetScript("OnUpdate", nil)
+  bar.marker:Hide()
+  local key = dragging
+  dragging = nil
+  if key and moveItem(key, (dropTarget())) then layout(); if chooser and chooser:IsShown() then drawChooser() end end
+end
+ns._InfoBarDrop = dropTarget -- (tests)
+ns._InfoBarMove = function(key, before) local ok = moveItem(key, before); if ok and bar and active then layout() end return ok end -- (tests)
+
+function showTip(owner, d)
+  GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
+  ns.TrAdd(GameTooltip, d.label, 1, 0.82, 0)
+  if d.tip then pcall(d.tip, GameTooltip) end
+  local first = d.hint or ((d.page and not d.click) and "Clic : ouvrir la page") or nil
+  if first then add(GameTooltip, first, { 0.55, 0.55, 0.55 }) end
+  add(GameTooltip, "Clic droit : choisir les infos · Glisser : déplacer · Maj + glisser : changer l'ordre", { 0.55, 0.55, 0.55 })
+  GameTooltip:Show()
 end
 
 local function create()
@@ -542,10 +815,14 @@ local function create()
   b.btn = {}
   b.box = T.box(b, "BACKGROUND", 5)
   b.grip = b:CreateTexture(nil, "ARTWORK"); b.grip:SetTexture(T.WHITE); b.grip:SetSize(40, 2); b.grip:SetPoint("CENTER")
-  local function wire(f)
+  b.marker = b:CreateTexture(nil, "OVERLAY"); b.marker:SetTexture(T.WHITE); b.marker:SetSize(2, H - 4)
+  b.marker:SetVertexColor(1, 0.82, 0, 1); b.marker:Hide()
+  local function wire(f, d)
     f:RegisterForClicks("LeftButtonUp", "RightButtonUp"); f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", function() b:StartMoving() end)
-    f:SetScript("OnDragStop", savePlace)
+    f:SetScript("OnDragStart", function()
+      if d and IsShiftKeyDown and IsShiftKeyDown() then reorderStart(d, f) else b:StartMoving() end
+    end)
+    f:SetScript("OnDragStop", function() if dragging then reorderStop(f) else savePlace() end end)
   end
   wire(b)
   b:SetScript("OnClick", function(_, btn) if btn == "RightButton" then ns:ShowInfoBarChoice() end end)
@@ -556,17 +833,11 @@ local function create()
     i.icon:SetTexture("Interface\\Icons\\" .. d.icon); i.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     i.text = ns.TrFS(i:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")); i.text:SetPoint("LEFT", 19, 0)
     T.font(i.text, "medium", 12); i.text:SetTextColor(0.95, 0.95, 0.95); i.text:SetWordWrap(false)
-    wire(i)
+    wire(i, d)
     i:SetScript("OnClick", function(_, btn)
       if btn == "RightButton" then ns:ShowInfoBarChoice() elseif d.click then d.click(i) elseif d.page then ns:ShowHub(d.page) end
     end)
-    i:SetScript("OnEnter", function(s)
-      GameTooltip:SetOwner(s, "ANCHOR_BOTTOM")
-      ns.TrAdd(GameTooltip, d.label, 1, 0.82, 0)
-      if d.tip then pcall(d.tip, GameTooltip) end
-      add(GameTooltip, ((d.page and not d.click) and "Clic : ouvrir la page · " or "") .. "Clic droit : choisir les infos · Glisser : déplacer", { 0.55, 0.55, 0.55 })
-      GameTooltip:Show()
-    end)
+    i:SetScript("OnEnter", function(s) showTip(s, d) end)
     i:SetScript("OnLeave", function() GameTooltip:Hide() end)
     self.btn[d.key] = i
     return i
@@ -574,11 +845,11 @@ local function create()
   return b
 end
 
-ns.ConfortWhen({ "infoBar", "infoBarPinned", "infoBarDelay", "infoBarScale", "infoBarAlpha", "infoBarColor" }, function(on)
+ns.ConfortWhen({ "infoBar", "infoBarPinned", "infoBarDelay", "infoBarScale", "infoBarAlpha", "infoBarColor", "infoBarClock" }, function(on)
   active = on
   if not on then
     listen()
-    if bar then bar:Hide() end
+    if bar then bar:Hide(); syncSecure(); listen() end
     if chooser then chooser:Hide() end
     return
   end
@@ -594,22 +865,70 @@ end)
 ns._InfoBar = function() return bar, folded, texts end -- (tests)
 ns._InfoBarTick = tick
 
--- Choix des infos (clic droit sur la barre, ou bouton de la page Réglages)
+-- Choix des infos (clic droit sur la barre, ou bouton de la page Réglages), dans l'ordre de la barre. « Choisir… » : ce
+-- qu'une info suit (les recharges de métier)
 function drawChooser()
-  chooser:List(ITEMS, function(r, d)
+  chooser:List(ordered(), function(r, d)
     local isOn = chosen(d)
-    r:Fill(d, { check = isOn, icon = "Interface\\Icons\\" .. d.icon, name = d.label, click = function()
-      store().items[d.key] = not isOn
-      texts[d.key] = false; dirty.all = true
-      listen(); draw(); drawChooser()
-    end })
+    r:Fill(d, { check = isOn, icon = "Interface\\Icons\\" .. d.icon, name = d.label, info = d.game and "fenêtre du jeu" or nil,
+      button = d.setup and "Choisir…" or nil, act = d.setup and function() d.setup() end or nil,
+      click = function()
+        store().items[d.key] = not isOn
+        texts[d.key] = false; dirty.all = true
+        listen(); draw(); drawChooser()
+      end })
   end)
 end
 function ns:ShowInfoBarChoice()
   if chooser and chooser:IsShown() then chooser:Hide() return end
   if not chooser then
-    chooser = ns.ToolWindow("FORGEVERInfoBarChoice", "Infos de la barre", 320, 60, #ITEMS, function() drawChooser() end)
-    chooser.hint:SetText("Coche ce que tu veux voir.")
+    chooser = ns.ToolWindow("FORGEVERInfoBarChoice", "Infos de la barre", 340, 60, math.min(14, #ITEMS), function() drawChooser() end)
+    chooser.hint:SetText("Coche ce que tu veux voir. Sur la barre, Maj + glisser une info change sa place.")
   end
   chooser:Show(); drawChooser()
+end
+
+-- Recharges suivies : celles de tes personnages, chacune se coche ou se décoche
+local cdWin
+local function drawCooldowns()
+  local kinds, seen = {}, {}
+  for _, r in ipairs(myCooldowns(true)) do
+    if not seen[r.key] then seen[r.key] = true; kinds[#kinds + 1] = { key = r.key, label = r.label } end
+  end
+  table.sort(kinds, function(a, b) return tostring(a.label) < tostring(b.label) end)
+  local off = store().cdOff or {}
+  cdWin:List(kinds, function(r, k)
+    r:Fill(k, { check = not off[k.key], icon = "Interface\\Icons\\INV_Misc_Gem_Variety_01", name = k.label, click = function()
+      store().cdOff = store().cdOff or {}
+      store().cdOff[k.key] = not store().cdOff[k.key] or nil
+      dirty.cooldowns = true; draw(); drawCooldowns()
+    end })
+  end, "Aucune recharge de métier connue pour tes personnages.")
+end
+function ns:ShowInfoBarCooldowns()
+  if not cdWin then
+    cdWin = ns.ToolWindow("FORGEVERInfoBarCooldowns", "Recharges suivies", 320, 60, 10, function() drawCooldowns() end)
+    cdWin.hint:SetText("Décoche celles que la barre ne doit pas compter.")
+  end
+  cdWin:Show(); drawCooldowns()
+end
+
+-- Or de tes personnages (clic sur l'or) : décocher un personnage le retire du total
+local goldWin
+local function drawGold()
+  local list = goldChars()
+  goldWin.hint:SetText(string.format(ns.FrEn("Total : %s · décoche un personnage pour le retirer du total.", "Total: %s · untick a character to leave them out of the total."), ns.MoneyText(goldTotal())))
+  goldWin:List(list, function(r, c)
+    local col = c.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
+    r:Fill(c, { check = not c.skip, icon = "Interface\\Icons\\INV_Misc_Coin_01", name = c.name .. (c.key == ns.charKey and ns.FrEn(" (toi)", " (you)") or ""),
+      color = col and { col.r, col.g, col.b } or nil, info = ns.MoneyText(c.money), click = function()
+        goldSkip()[c.key] = not c.skip or nil
+        dirty.gold = true; draw(); drawGold()
+      end })
+  end, "Aucun personnage connu.")
+end
+function ns:ShowGoldDetail()
+  if goldWin and goldWin:IsShown() then goldWin:Hide() return end
+  if not goldWin then goldWin = ns.ToolWindow("FORGEVERGoldDetail", "Or de tes personnages", 360, 60, 12, function() drawGold() end) end
+  goldWin:Show(); drawGold()
 end
