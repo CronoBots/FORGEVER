@@ -444,6 +444,14 @@ local function search(q)
     if S.token ~= token then return end
     S.searching, S.results = false, readRows(rows)
     local only = filtered(S.results, S.f)
+    -- Objet précis demandé (une amélioration, un souhait cliqué dans la fenêtre FORGEVER) : sa ligne est choisie
+    local want = S.want
+    S.want = nil
+    if want and S.view == "buy" then
+      for _, x in ipairs(S.results) do
+        if x.id == want.id and (x.key.itemSuffix or 0) == (want.suf or 0) then pick(x) return end
+      end
+    end
     if #only == 1 and S.view == "buy" then pick(only[1]) else refresh() end
   end)
   refresh()
@@ -1916,7 +1924,9 @@ end
 
 -- Chercher un objet par son nom dans notre onglet, vue « Acheter » (les boutons « Chercher à l'HV » de l'addon) : vrai si
 -- la recherche est partie. Rien n'est demandé à la fenêtre de Blizzard (voir ns:SearchAH, Auction.lua).
-function ns.AHTabFind(q)
+-- want = { id, suf } : la ligne de cet objet (et de cette variante « … de l'aigle ») est choisie dès la réponse ; l'achat
+-- reste à ton clic sur « Acheter », puis sur « Confirmer ».
+function ns.AHTabFind(q, want)
   q = strtrim(q or "")
   if q == "" or not ns:IsAHOpen() then return false end
   if not panel then ns:AttachAHTab() end
@@ -1925,6 +1935,8 @@ function ns.AHTabFind(q)
   if S.view ~= "buy" then setView("buy") end
   panel.left.search:SetText(q)
   S.sel = nil
+  S.list, S.line = nil, nil
+  S.want = type(want) == "table" and ns.isNum(want.id) and { id = want.id, suf = ns.isNum(want.suf) and want.suf or 0 } or nil
   search(q)
   return true
 end

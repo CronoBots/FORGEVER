@@ -122,6 +122,17 @@ function ns.RecipeSlotIs(r, slot)
   if slot == "other" then return not loc or not (WEAPON[loc] or JEWEL[loc] or loc:find("^INVTYPE_")) end
   return loc == slot
 end
+-- Toutes les recettes de faveur d'un métier, de ton camp, connues comprises : { { r, known }, … } (page Métiers, source
+-- « Faveur des marchands » : les connues y sont marquées)
+function ns:FavorRecipes(p)
+  local fac, out = myFaction(), {}
+  for _, r in ipairs(recipes(p.skillLine)) do
+    if r.favor and (not r.side or not fac or r.side == fac) and not (r.onlySide and fac and r.onlySide ~= fac) then
+      out[#out + 1] = { r = r, known = isKnown(r) and true or false }
+    end
+  end
+  return out
+end
 -- Marchands qui vendent ces recettes, de ton camp : { id, name, place, map, x, y, count }, ceux de ta carte d'abord
 function ns.RecipeVendorsOf(rows)
   local fac, by, out = myFaction(), {}, {}

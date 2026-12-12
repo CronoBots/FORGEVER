@@ -185,6 +185,7 @@ end
 local function prune(data)
   local old, gone = time() - KEEP, false
   for id, r in pairs(data.reagents or {}) do if type(r) ~= "table" or (r.t or 0) < old then data.reagents[id] = nil end end
+  for id, r in pairs(data.depth or {}) do if (tonumber(tostring(r):match("^(%d+)|")) or 0) < old then data.depth[id] = nil end end
   for k, v in pairs(data.variants or {}) do
     if (tonumber(tostring(v):match("@(%d+)$")) or 0) * 3600 < old then data.variants[k] = nil; gone = true end
   end
@@ -246,6 +247,26 @@ local function finish(data, count, rows)
   -- (Rien dans la discussion, demandé le 11/12/2026 : améliorations en vente et bonnes affaires ont leur page.)
   if ns.RefreshHub then ns:RefreshHub("ah") end
   if count > 0 and rows and #rows > 0 then ns:AHFindDeals(rows) end
+  if count > 0 then ns:AHOwnCheck(rows) end
+end
+
+-- Tes propres enchères ne comptent pas dans « le prix le plus bas » : la liste du jeu ne dit que « une des tiennes est
+-- dedans » ; les offres de ces objets-là (une vingtaine au plus, à la suite, au rythme du jeu) sont relues, et le prix
+-- devient celui du moins cher des autres vendeurs (aucun autre : plus de prix). Comme OneForAll (AHScan.lua), qui
+-- écarte les offres dont tu es le vendeur.
+local OWN_MAX = 20
+local ownResolved -- (plus bas, avec les prix lus en passant)
+function ns:AHOwnCheck(rows)
+  local data, n = self:AHData(), 0
+  for _, r in ipairs(rows or {}) do
+    local p = r.own and r.suf == 0 and data.prices[r.id]
+    if p and p.own and n < OWN_MAX then
+      n = n + 1
+      local key = { itemID = r.id, itemLevel = r.lvl or 0, itemSuffix = 0, battlePetSpeciesID = 0 }
+      ns.AHAsk("own:" .. r.id, function() C_AuctionHouse.SendSearchQuery(key, ns.AHSorts("Price", "Buyout"), true) end)
+    end
+  end
+  return n
 end
 
 ---------------------------------------------------------------------------
@@ -476,6 +497,47 @@ local function variantPrice(data, id, suffix)
 end
 -- Prix d'un objet lu à l'instant, hors lecture complète (une recherche, une fiche ouverte à l'hôtel des ventes)
 local dirty = false
+-- Ce qui est en vente, palier par palier (les offres des autres vendeurs, de la moins chère à la plus chère) : acheter
+-- beaucoup d'un objet fait monter son prix (calculateur de faveurs, Caisses.lua). Gardé sous la forme courte
+-- « heure|prix:nombre,prix:nombre… », 40 paliers au plus, pour les seuls objets dont les offres ont été lues.
+local DEPTH_MAX = 40
+local function noteDepth(id, offers)
+  if not (ns.db and ns.isNum(id)) then return end
+  local t, k = {}, 0
+  for _, o in ipairs(offers) do
+    local n = o.n - (o.mine or 0)
+    if n > 0 and ns.isNum(o.p) and o.p > 0 then
+      k = k + 1
+      t[k] = math.floor(o.p) .. ":" .. n
+      if k >= DEPTH_MAX then break end
+    end
+  end
+  local data = ns:AHData()
+  data.depth = data.depth or {}
+  data.depth[id] = time() .. "|" .. table.concat(t, ",")
+end
+-- Paliers lus pour un objet : { { p, n }, … }, heure de lecture ; nil : jamais lus (ou trop vieux)
+function ns:AHDepth(id)
+  local data = self.db and self.db.ah and self.db.ah[realmKey()]
+  local raw = data and data.depth and data.depth[id]
+  local t, rest = tostring(raw or ""):match("^(%d+)|(.*)$")
+  t = tonumber(t)
+  if not t or t < time() - KEEP then return nil end
+  local out = {}
+  for p, n in rest:gmatch("(%d+):(%d+)") do out[#out + 1] = { p = tonumber(p), n = tonumber(n) } end
+  return out, t
+end
+-- Offres lues pour un objet marqué « une des tiennes » (ns:AHOwnCheck) : prix le plus bas des autres vendeurs
+ownResolved = function(id, offers)
+  local data = ns.db and ns.db.ah and ns.db.ah[realmKey()]
+  local p = data and data.prices and data.prices[id]
+  if not (p and p.own) then return end
+  local low
+  for _, o in ipairs(offers) do if o.n - (o.mine or 0) > 0 then low = o.p break end end
+  if low then data.prices[id] = { p = low, n = p.n } else data.prices[id] = nil end
+  dirty = true
+end
+ns._AHOwnResolved = function(id, offers) return ownResolved(id, offers) end -- (tests)
 local function notePrice(id, suffix, price)
   if not (ns.db and ns.isNum(id) and ns.isNum(price) and price > 0) then return end
   local data = ns:AHData()
@@ -505,7 +567,11 @@ local function scan()
         -- Suffixe aléatoire (« … du singe ») : prix et stats propres à chaque variante, jamais rangés sous l'objet de base
         if (r.itemKey.itemSuffix or 0) == 0 then
           local p = data.prices[id]
-          if not p or r.minPrice < p.p then data.prices[id] = { p = r.minPrice, n = r.totalQuantity or 1 } end
+          if not p or r.minPrice < p.p then
+            -- own : une de tes enchères est dans le lot (le prix le plus bas est peut-être le tien) : ses offres sont
+            -- relues après la lecture, pour garder le prix le plus bas des autres vendeurs (ownCheck)
+            data.prices[id] = { p = r.minPrice, n = r.totalQuantity or 1, own = r.containsOwnerItem and true or nil }
+          end
         else noteVariant(data, id, r.itemKey.itemSuffix, r.minPrice, low) end
         count = count + 1
       end
@@ -630,29 +696,59 @@ function ns:AHUpgradesFor(name)
   forCache[name] = { key = key, out = out }
   return out, data.t
 end
-function ns:AHUpgrades()
-  local data = self:AHData()
-  local out = {}
-  local prices = data.prices
-  if data.guild and next(data.guild) then
-    prices = {}
-    for id, p in pairs(data.prices) do prices[id] = p end
-    local old = time() - 7 * 86400
-    for id, e in pairs(data.guild) do
-      if (e.t or 0) >= old and (e.t or 0) > (data.t or 0) and ns.isNum(e.p) then
-        local own = data.prices[id]
-        prices[id] = { p = e.p, n = own and e.p == own.p and own.n or nil, guild = e.by }
-      end
+-- Bonus d'un lien pour un suffixe de l'hôtel des ventes (le chemin inverse de suffixOf) : appris, sinon d'après l'écart
+-- constant entre les deux numérotations (deux correspondances au moins qui donnent le même)
+local function bonusFor(suffix)
+  local known = ns.db and ns.db.ahSuffix
+  if not (known and ns.isNum(suffix) and suffix ~= 0) then return nil end
+  local gap, n, same = nil, 0, true
+  for b, v in pairs(known) do
+    if v == suffix then return b end
+    if v ~= 0 then
+      if gap == nil then gap = v - b elseif v - b ~= gap then same = false end
+      n = n + 1
     end
   end
-  for id, p in pairs(prices) do
+  if same and gap and n >= 2 then return suffix - gap end
+end
+ns._AHBonusFor = bonusFor -- (tests)
+-- Lien d'une variante « … de l'aigle » (pour ses stats : le jeu les calcule d'après le bonus du lien)
+function ns.AHVariantLink(id, suffix, level)
+  local b = bonusFor(suffix)
+  if not (ns.isNum(id) and b) then return nil end
+  return string.format("item:%d::::::::%d::::1:%d", id, level or 60, b)
+end
+-- opts : { maxLevel = niveau requis le plus haut (par défaut le tien) }
+function ns:AHUpgrades(opts)
+  local data = self:AHData()
+  local out = {}
+  local maxLevel = opts and ns.isNum(opts.maxLevel) and opts.maxLevel or nil
+  for id, p in pairs(pricesNow(data)) do
     local d = ns.DBItem(id)
-    if d and self:CanWear(d) then
+    if d and self:CanWear(d, maxLevel) then
       local diff, pct, where = self:UpgradeGain("wfo:" .. id)
       if diff and diff > 0.05 then
         local deal, avg = self:AHDeal(id, p.p)
         out[#out + 1] = { id = id, d = d, price = p.p, count = p.n, gain = diff, pct = pct, where = where, deal = deal, avg = avg, guild = p.guild }
       end
+    end
+  end
+  -- Objets à suffixe (« … de l'aigle ») vus à la dernière lecture : leurs stats viennent du jeu, d'après le lien de la
+  -- variante (rien tant que le jeu ne l'a pas chargée : elle apparaît à la lecture suivante de la page)
+  local recent = math.floor((data.t or 0) / 3600) - 1
+  local level = (self:PlayerInfo() or {}).level or 60
+  for k, v in pairs(data.variants or {}) do
+    local id, suf = k:match("^(%d+):(%-?%d+)$")
+    local price, h = tostring(v):match("^(%d+)@(%d+)$")
+    id, suf, price, h = tonumber(id), tonumber(suf), tonumber(price), tonumber(h)
+    local d = id and h and h >= recent and ns.DBItem(id)
+    if d and self:CanWear(d, maxLevel) then
+      local link = ns.AHVariantLink(id, suf, level)
+      local diff, pct, where
+      if link then diff, pct, where = self:UpgradeGain(link) end
+      if diff and diff > 0.05 then
+        out[#out + 1] = { id = id, suf = suf, link = link, d = d, price = price, gain = diff, pct = pct, where = where }
+      elseif link and not diff and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
     end
   end
   table.sort(out, function(a, b) return a.gain > b.gain end)
@@ -1051,17 +1147,23 @@ seen:SetScript("OnEvent", function(self, event, arg, arg2)
     end
   elseif scanning and event:find("BROWSE", 1, true) then return -- (la lecture complète range ses prix elle-même)
   elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
-    local first = ns.isNum(arg) and self:offers({ itemID = arg }, true)[1]
+    -- Le prix le plus bas des autres vendeurs : tes propres offres n'y comptent pas
+    local all = ns.isNum(arg) and self:offers({ itemID = arg }, true) or {}
+    local first
+    for _, o in ipairs(all) do if o.n - (o.mine or 0) > 0 then first = o break end end
     if first then notePrice(arg, 0, first.p) end
+    if ns.isNum(arg) then ownResolved(arg, all); noteDepth(arg, all) end
     if ns._AHSeen then ns._AHSeen("offers", arg) end
   elseif event == "ITEM_SEARCH_RESULTS_UPDATED" then
     local low = {}
     if type(arg) == "table" then
-      for _, o in ipairs(self:offers(arg, false)) do
+      local all = self:offers(arg, false)
+      for _, o in ipairs(all) do
         local k = o.key or arg
         local n = (k.itemSuffix or 0)
-        if not low[n] then low[n] = true; notePrice(arg.itemID, n, o.p) end
+        if not low[n] and not o.own then low[n] = true; notePrice(arg.itemID, n, o.p) end
       end
+      if ns.isNum(arg.itemID) and (arg.itemSuffix or 0) == 0 then ownResolved(arg.itemID, all); noteDepth(arg.itemID, all) end
     end
     if ns._AHSeen then ns._AHSeen("offers", type(arg) == "table" and arg.itemID) end
   elseif event == "AUCTION_HOUSE_PURCHASE_COMPLETED" then

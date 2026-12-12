@@ -72,6 +72,7 @@ INST[ME] = { ns = ns, J = ns._Jeux }
 INST[THR] = instance(THR)
 INST[ARIA] = instance(ARIA)
 local J, T, A = INST[ME].J, INST[THR].J, INST[ARIA].J
+run(12) -- (chacun dit à la guilde qu'il a les jeux allumés, les autres répondent : on laisse passer ces messages)
 -- Lancer le dé (le vrai /rand du jeu, puis sa ligne dans la discussion)
 local function rollAs(x, short, v)
   LASTMAX[short] = nil
@@ -85,9 +86,11 @@ local function rollAs(x, short, v)
 end
 
 -- 1) Thrallia ouvre une table de Death Roll : annoncée à la guilde, je la vois dans ma fenêtre
+local sentBefore = #SENT
 ns:ShowGuildGames(); run(1)
 local win = FORGEVERJeux
-check("fenêtre ouverte : les tables demandées à la guilde", SENT[1] and SENT[1][2] == "1~Q~0" and SENT[1][3] == "GUILD")
+local asked = SENT[sentBefore + 1]
+check("fenêtre ouverte : les tables demandées à la guilde", asked and asked[2] == "1~Q~0" and asked[3] == "GUILD")
 INST[THR].ns.db.jeu = "D"
 T.open(); run(1)
 local _, others = J.tbl()

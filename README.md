@@ -65,6 +65,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Jeux de la guilde** : tables à plusieurs (Death Roll, Haut/Bas, jusqu'à 10 joueurs) annoncées à la guilde et
   rejointes d'un clic, invitation à sa table, historique de tes parties, raccourci clavier, tables ouvertes dans la barre
   d'infos. Toujours sans mise : on compte seulement les parties.
+- **Jeux de la guilde, la suite** : une table se rejoint même en pleine partie (tu regardes, puis tu joues la suivante),
+  Morpion à une table avec ceux qui regardent, qui a les jeux allumés, réponse de chaque invité, recherche par nom,
+  petite fenêtre « à toi de jouer », journal de la table, historique complet, position de la fenêtre gardée.
 - **Tout se coupe** : chaque page, même celles d'un même sujet, se masque dans Réglages › Menu.
 - **Tout est coupé au départ** : l'addon ne change rien à ton jeu tant que tu n'allumes pas une fonction. Seuls les
   boutons de la minicarte et le partage de ta fiche avec la guilde sont allumés. Chaque fonction s'allume à part dans
@@ -306,6 +309,9 @@ La roue à droite du menu (ou `/wfo confort`) ouvre les réglages : un sujet à 
 - **Icônes des sacs :** niveau d'objet sur les armes et armures, camelote en noir et blanc, en rouge ce que tu ne peux pas utiliser, objets assombris quand le PNJ ouvert n'en veut pas, objets identiques qui clignotent avec Alt, tri du jeu à l'ouverture (coupé au départ). Tes ventes en cours à l'hôtel des ventes comptent dans les quantités des infobulles.
 - **Sacs, banque et recherche :** cadre bleu sur les objets de tes ensembles, « LqE » sur ce qui n'est pas encore lié, mêmes repères dans la banque ; sacs et banque de chacun de tes personnages ; recherche par nom, type, phrase de l'infobulle, qualité, liaison, niveau (« >50 », « 50-60 ») avec « & », « | » et « ! » ; courrier et monnaies de tes personnages dans les infobulles (option : seulement avec Maj, autre camp, ordre alphabétique) ; à la banque, au courrier ou chez un marchand, les objets cherchés déplacés d'un clic ; un personnage s'oublie d'un clic droit.
 - **Hôtel des ventes :** une question avant de mettre en vente sous le prix du marchand ou bien sous le prix habituel.
+- **Coûts et bénéfices :** plusieurs fabrications par recette (sélection et liste de courses), marge en %, compétence demandée (en rouge au-dessus de la tienne), spécialisation exigée, recharge de la recette (transmutation comprise), fourchette de compétence chiffrée, âge des prix et fiche de la recette en un clic.
+- **Calculateur de faveurs :** objectif libre, prix qui montent avec la quantité achetée, case « Sans mes caisses », ce qui vient de tes sacs, âge des prix et toutes les caisses comparées (nombre et total) ; guide « Comment ça marche » (étapes et paliers). Recettes de faveur : connues marquées, rangées par emplacement, recherche par nom.
+- **Acheter une amélioration :** hôtel des ventes ouvert, un clic sur une amélioration ou un souhait la prépare dans l'onglet FORGEVER ; tu cliques sur « Acheter », puis tu confirmes. Objets « … de l'aigle » proposés, fourchette de niveau, plusieurs emplacements, prix maximum libre, tri par colonne ; tes propres enchères ne comptent plus dans le prix le plus bas.
 - **Objets marqués :** Alt + clic droit sur un objet de tes sacs : à vendre, puis à garder. Un objet à garder n'est jamais vendu, ni proposé à la vente ou à jeter.
 - **Répondre à ta place (coupé au départ) :** invocations, résurrections, esprit libéré en champ de bataille, invitations de guilde refusées.
 - **Carte et voyages :** quêtes, donjons, maîtres de vol, quais, livres et passages sur la carte du monde, zones pas encore explorées, niveaux conseillés, temps de vol.

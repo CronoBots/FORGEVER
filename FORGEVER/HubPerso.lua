@@ -420,13 +420,48 @@ local function altsWithGear()
   return out
 end
 ns._AltsWithGear = altsWithGear -- (tests)
+-- Clic sur une amélioration ou un souhait, hôtel des ventes ouvert : l'objet est cherché dans l'onglet FORGEVER et sa
+-- ligne (cette variante-là, pour « … de l'aigle ») choisie ; l'achat reste à toi : « Acheter », puis « Confirmer », avec
+-- la confirmation du jeu. Jamais d'achat sans ces clics.
+local function ahBuyClick(id, suf)
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local ok, name = pcall(GetInfo or function() end, id)
+  if not (ok and ns.isStr(name) and name ~= "") then
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    ns.Notice("Nom de l'objet pas encore reçu du jeu : clique à nouveau dans un instant.")
+    return false
+  end
+  if not ns:IsAHOpen() then
+    ns.Notice("Ouvre l'hôtel des ventes, puis clique à nouveau sur cet objet pour l'acheter.")
+    return false
+  end
+  if ns.AHTabFind and ns.AHTabFind(name, { id = id, suf = suf }) then
+    ns.Notice("Onglet FORGEVER de l'hôtel des ventes : clique sur « Acheter », puis confirme.")
+    return true
+  end
+  ns.Notice("Achat impossible ici : ouvre l'onglet FORGEVER de l'hôtel des ventes.")
+  return false
+end
+ns._AHBuyClick = ahBuyClick -- (tests)
+-- Tris de la liste « Acheter » (une colonne chacun), et emplacements choisis (plusieurs à la fois)
+local AH_SORTS = { { "gain", "Plus gros gain" }, { "value", "Meilleur gain pour le prix" }, { "price", "Prix" },
+  { "level", "Niveau requis" }, { "slot", "Emplacement" }, { "name", "Nom" } }
+local SLOT_ORDER = {}
+for i, c in ipairs(AH_SLOTS) do SLOT_ORDER[c[1]] = i end
+-- (le temps de la session, comme les autres filtres de la page) slots : emplacements choisis ; lo, hi : niveau requis
+local AHF = { slots = {} }
+ns._AHHubFilters = AHF -- (tests)
+local function ahSlots() return AHF.slots end
 PAGE_FUNCS.ah = function()
   local alts = altsWithGear()
   if hub.ahFor and not ns:MyChars()[hub.ahFor] then hub.ahFor = false end
   local ups, t
-  if hub.ahFor then ups, t = ns:AHUpgradesFor(hub.ahFor) else ups, t = ns:AHUpgrades() end
-  local budget = (ns.db.ahBudget or 0) * 10000
-  local byValue = ns.db.ahSort == "value"
+  if hub.ahFor then ups, t = ns:AHUpgradesFor(hub.ahFor) else ups, t = ns:AHUpgrades({ maxLevel = AHF.hi }) end
+  local budget = math.floor((tonumber(ns.db.ahBudget) or 0) * 10000)
+  local sortBy = ns.db.ahSort or "gain"
+  local slots = ahSlots()
+  local nSlots = 0
+  for _ in pairs(slots) do nSlots = nSlots + 1 end
   hub.pageTitle:SetText("Hôtel des ventes")
   local scanTxt = ns:IsScanning() and (ns.ahStatus or "Lecture en cours…")
     or ((t and t > 0) and ("Prix lus le " .. date("%d/%m à %H:%M", t)) or "Prix pas encore lus")
@@ -446,26 +481,76 @@ PAGE_FUNCS.ah = function()
   if not hub.ahVendor then
     -- Tri, budget et filtres dans une seule liste ; le bouton dit combien sont en place
     n = 3
-    local on = ((ns.db.ahBudget or 0) > 0 and 1 or 0) + (ns.db.ahDeals and 1 or 0) + (hub.ahSlot and 1 or 0) + (hub.ahType and 1 or 0)
+    local cur = tonumber(ns.db.ahBudget) or 0
+    local on = (cur > 0 and 1 or 0) + (ns.db.ahDeals and 1 or 0) + (nSlots > 0 and 1 or 0) + (hub.ahType and 1 or 0)
+      + ((AHF.lo or AHF.hi) and 1 or 0)
     toolButton(3, (on > 0 and ("Filtres (" .. on .. ")") or "Trier et filtrer") .. " ▾", 130, function(self)
-      local entries = { { header = "Trier" }, { "sort:gain", "Plus gros gain", on = not byValue }, { "sort:value", "Meilleur gain pour le prix", on = byValue },
-        { header = "Afficher" }, { "deals", "Bonnes affaires seulement", on = ns.db.ahDeals }, { header = "Budget" } }
-      for _, v in ipairs(AH_BUDGETS) do entries[#entries + 1] = { "budget:" .. v, v > 0 and ns.MoneyText(v * 10000) or "Illimité", on = (ns.db.ahBudget or 0) == v } end
-      for _, g in ipairs({ { "Emplacement", "slot:", AH_SLOTS, hub.ahSlot or "" }, { "Type", "type:", AH_TYPES, hub.ahType or "" } }) do
-        entries[#entries + 1] = { column = true }
-        entries[#entries + 1] = { header = g[1] }
-        for _, c in ipairs(g[3]) do entries[#entries + 1] = { g[2] .. c[1], c[2], on = g[4] == c[1] } end
+      local entries = { { header = "Trier" } }
+      for _, c in ipairs(AH_SORTS) do entries[#entries + 1] = { "sort:" .. c[1], c[2], on = sortBy == c[1] } end
+      entries[#entries + 1] = { "rev", "Ordre inversé", on = ns.db.ahSortRev and true or false }
+      entries[#entries + 1] = { header = "Afficher" }
+      entries[#entries + 1] = { "deals", "Bonnes affaires seulement", on = ns.db.ahDeals }
+      entries[#entries + 1] = { header = "Niveau requis" }
+      entries[#entries + 1] = { "lvl:", (AHF.lo or AHF.hi) and ns.FrEn(string.format("Niveaux %d à %d", AHF.lo or 1, AHF.hi or 60),
+        string.format("Levels %d to %d", AHF.lo or 1, AHF.hi or 60)) or "Choisir une fourchette…", on = (AHF.lo or AHF.hi) and true or false }
+      if AHF.lo or AHF.hi then entries[#entries + 1] = { "lvl:me", "Jusqu'à mon niveau" } end
+      entries[#entries + 1] = { column = true }
+      entries[#entries + 1] = { header = "Prix maximum" }
+      local listed = false
+      for _, v in ipairs(AH_BUDGETS) do
+        listed = listed or v == cur
+        entries[#entries + 1] = { "budget:" .. v, v > 0 and ns.MoneyText(v * 10000) or "Illimité", on = cur == v }
       end
+      entries[#entries + 1] = { "budget:ask", listed and "Autre montant…" or ns.FrEn(ns.MoneyText(math.floor(cur * 10000)) .. " (changer…)", ns.MoneyText(math.floor(cur * 10000)) .. " (change…)"), on = not listed }
+      entries[#entries + 1] = { column = true }
+      entries[#entries + 1] = { header = "Emplacements" }
+      for _, c in ipairs(AH_SLOTS) do
+        if c[1] == "" then entries[#entries + 1] = { "slot:", c[2], on = nSlots == 0 }
+        else entries[#entries + 1] = { "slot:" .. c[1], c[2], on = slots[c[1]] and true or false } end
+      end
+      entries[#entries + 1] = { column = true }
+      entries[#entries + 1] = { header = "Type" }
+      for _, c in ipairs(AH_TYPES) do entries[#entries + 1] = { "type:" .. c[1], c[2], on = (hub.ahType or "") == c[1] } end
       if on > 0 then table.insert(entries, 1, { "clear", "Effacer les filtres" }) end
+      local function again() resetScroll(); ns:ShowHub("ah") end
       openChoiceMenu(self, entries, function(k)
         local what, v = k:match("^(%a+):?(.*)$")
         if what == "sort" then ns.db.ahSort = v
-        elseif what == "clear" then ns.db.ahDeals, ns.db.ahBudget, hub.ahSlot, hub.ahType = nil, nil, false, false
+        elseif what == "rev" then ns.db.ahSortRev = not ns.db.ahSortRev or nil
+        elseif what == "clear" then ns.db.ahDeals, ns.db.ahBudget, AHF.slots, hub.ahType, AHF.lo, AHF.hi = nil, nil, {}, false, nil, nil
         elseif what == "deals" then ns.db.ahDeals = not ns.db.ahDeals
+        elseif what == "budget" and v == "ask" then
+          -- Prix maximum libre, en pièces d'or (« 12 », « 2.5 »)
+          ns.Ask({ text = ns.Tr("Prix maximum, en pièces d'or :"), edit = cur > 0 and tostring(cur) or "", max = 8,
+            onAccept = function(txt)
+              local g = tonumber((tostring(txt or ""):gsub(",", ".")))
+              ns.db.ahBudget = g and g > 0 and g or nil
+              again()
+            end })
+          return
         elseif what == "budget" then ns.db.ahBudget = tonumber(v)
-        elseif what == "slot" then hub.ahSlot = v ~= "" and v or false
+        elseif what == "lvl" and v == "me" then AHF.lo, AHF.hi = nil, nil
+        elseif what == "lvl" then
+          -- Fourchette de niveau requis : « 50-60 » (le maximum peut dépasser ton niveau, pour préparer la suite)
+          local mine = (ns:PlayerInfo() or {}).level or 60
+          ns.Ask({ text = ns.Tr("Niveau requis, du plus bas au plus haut (ex. 50-60) :"),
+            edit = string.format("%d-%d", AHF.lo or 1, AHF.hi or mine), max = 7,
+            onAccept = function(txt)
+              local a, b = tostring(txt or ""):match("^%s*(%d+)%s*%-?%s*(%d*)%s*$")
+              a, b = tonumber(a), tonumber(b)
+              if a then
+                b = b or a
+                if a > b then a, b = b, a end
+                AHF.lo = a > 1 and math.min(a, 60) or nil
+                AHF.hi = b ~= mine and math.max(1, math.min(b, 60)) or nil
+              end
+              again()
+            end })
+          return
+        elseif what == "slot" then
+          if v == "" then AHF.slots = {} else slots[v] = not slots[v] or nil end
         else hub.ahType = v ~= "" and v or false end
-        resetScroll(); ns:ShowHub("ah")
+        again()
       end)
     end)
   end
@@ -523,10 +608,15 @@ PAGE_FUNCS.ah = function()
     showRows(vl, "Pas encore de prix à comparer : lis les prix à l'hôtel des ventes, et passe chez des marchands (leurs prix sont notés).")
     return
   end
+  local open = ns:IsAHOpen()
   local function row(x, prefix)
     local wish = ns:Wishlist()[x.id]
     local perGold = x.price and x.price > 0 and (x.gain / (x.price / 10000)) or nil
-    return { id = x.id, link = x.link, sub = (prefix or "") .. (wish and "|cffffd100Liste de souhaits|r · " or "")
+    return { id = x.id, link = x.link, key = x.suf and ("ah:" .. x.id .. ":" .. x.suf) or nil,
+      onClick = open and function() ahBuyClick(x.id, x.suf) end or nil,
+      tipLines = { open and "Clic : le préparer à l'achat dans l'onglet FORGEVER de l'hôtel des ventes"
+        or "Hôtel des ventes ouvert, un clic le prépare à l'achat" },
+      sub = (prefix or "") .. (wish and "|cffffd100Liste de souhaits|r · " or "")
         .. (x.deal and string.format("|cff00ff00Bonne affaire −%.0f %%|r · ", x.deal) or "") .. ns.MoneyText(x.price)
         .. (x.avg and (" (d'habitude " .. ns.MoneyText(x.avg) .. ")") or "")
         .. ((x.count or 1) > 1 and (" · " .. x.count .. " en vente") or "")
@@ -549,14 +639,20 @@ PAGE_FUNCS.ah = function()
     INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true }
   local RANGED_LOCS = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true, INVTYPE_RELIC = true }
   local JEWEL_LOCS = { INVTYPE_NECK = true, INVTYPE_FINGER = true, INVTYPE_TRINKET = true, INVTYPE_CLOAK = true }
-  local function passFilters(x)
+  -- Emplacement d'un objet, tel que la liste des emplacements le nomme
+  local function slotOf(x)
     local d = ns.DBItem(x.id)
     local loc = d and d.loc or (x.link and ns.GetEquipLoc(x.link)) or ""
     if loc == "INVTYPE_ROBE" then loc = "INVTYPE_CHEST" end
-    local sl = hub.ahSlot
-    if sl == "weapon" then if not WEAPON_LOCS[loc] then return false end
-    elseif sl == "ranged" then if not RANGED_LOCS[loc] then return false end
-    elseif sl and loc ~= sl then return false end
+    return WEAPON_LOCS[loc] and "weapon" or RANGED_LOCS[loc] and "ranged" or loc, loc, d
+  end
+  local function passFilters(x)
+    local slot, loc, d = slotOf(x)
+    if nSlots > 0 and not slots[slot] then return false end
+    if AHF.lo or AHF.hi then
+      local req = d and d.req or 0
+      if req < (AHF.lo or 1) or req > (AHF.hi or 99) then return false end
+    end
     local ty = hub.ahType
     if ty == "w" then return WEAPON_LOCS[loc] or RANGED_LOCS[loc] or false end
     if ty == "j" then return JEWEL_LOCS[loc] or false end
@@ -572,9 +668,24 @@ PAGE_FUNCS.ah = function()
   -- quand même, et l'en-tête le dit
   local none = #all == 0 and #ups > 0
   if none then for _, x in ipairs(ups) do all[#all + 1] = x end end
-  if byValue then
-    table.sort(all, function(a, c) return a.gain / math.max(1, a.price or 1) > c.gain / math.max(1, c.price or 1) end)
-  end
+  -- Tri choisi (« Ordre inversé » le retourne) ; à égalité, le plus gros gain d'abord
+  local function nameOf(x) return tostring((itemName(x.id, x.link)) or x.id):lower() end
+  local KEYS = {
+    gain = function(x) return -x.gain end,
+    value = function(x) return -(x.gain / math.max(1, x.price or 1)) end,
+    price = function(x) return x.price or math.huge end,
+    level = function(x) return x.d and x.d.req or 0 end,
+    slot = function(x) return SLOT_ORDER[(slotOf(x))] or 99 end,
+    name = nameOf,
+  }
+  local keyFn, rev = KEYS[sortBy] or KEYS.gain, ns.db.ahSortRev and true or false
+  local cache = {}
+  for _, x in ipairs(all) do cache[x] = keyFn(x) end
+  table.sort(all, function(a, c)
+    local ka, kc = cache[a], cache[c]
+    if ka ~= kc then if rev then return ka > kc end return ka < kc end
+    return a.gain > c.gain
+  end)
   list[#list + 1] = { header = none and "Rien avec tes filtres : voici toutes les améliorations en vente" or budget > 0 and ("Toutes les améliorations à " .. ns.MoneyText(budget) .. " ou moins") or "Toutes les améliorations en vente", count = #all }
   for i, x in ipairs(all) do
     if i > 200 then break end
@@ -638,14 +749,19 @@ PAGE_FUNCS.wish = function()
     end)
   end
   local list = {}
+  -- Hôtel des ventes ouvert : un clic prépare l'objet à l'achat dans l'onglet FORGEVER (l'achat reste à toi)
+  local open = ns:IsAHOpen()
   for id in pairs(wl) do
     local d = ns.DBItem(id)
     local diff, pct
     if who then
       if rec then local ok, g, p = pcall(ns.MemberUpgrade, ns, rec, id); if ok then diff, pct = g, p end end
     else diff, pct = ns:UpgradeGain("wfo:" .. id) end
-    local price = ns:AHPrice(id)
-    list[#list + 1] = { id = id, sub = (d and ns:SourceText(d) or "") .. (price and (" · HV " .. ns.MoneyText(price)) or ""),
+    local price, pt = ns:AHPriceInfo(id)
+    local age = price and ns.AHAge(pt)
+    list[#list + 1] = { id = id, onClick = open and function() ns._AHBuyClick(id) end or nil,
+      tipLines = open and { "Clic : le préparer à l'achat dans l'onglet FORGEVER de l'hôtel des ventes" } or nil,
+      sub = (d and ns:SourceText(d) or "") .. (price and (" · HV " .. ns.MoneyText(price) .. (age and (" (" .. age .. ")") or "")) or ""),
       right = diff and string.format("%+.1f", diff) or "", rightColor = diff and diff > 0 and { 0.12, 1, 0.2 } or { 1, 0.3, 0.3 },
       right2 = pct and string.format("%+.0f %%", pct) or "", pct = pct, _g = diff or -1e9 }
   end
@@ -929,6 +1045,21 @@ local function itemQuality(id)
   return (ok and ns.isNum(q)) and q or 1
 end
 -- Coûts de fabrication d'un métier : coût de revient de chaque recette, composant par composant
+-- Coûts et bénéfices : nombre de fabrications par recette, fourchette de compétence (le temps de la session)
+local COST = { qty = {} }
+ns._CostState = COST -- (tests)
+-- Recharge d'une recette pour ce personnage (Cooldowns.lua) : texte « prêt » / « dans 1 j 4 h », ou rien. La
+-- transmutation n'est suivie que pour qui sait faire l'arcanite (sa recharge n'existe pas sinon).
+local function craftCooldown(spell)
+  if not (spell and ns.db and ns.db.cds and ns.charKey) then return nil end
+  local key = "s" .. spell
+  for _, c in ipairs(ns.CD_SPELLS or {}) do for _, id in ipairs(c.spells) do if id == spell then key = c.key end end end
+  local mine = ns.db.cds[ns.charKey]
+  local e = type(mine) == "table" and mine[key]
+  if type(e) ~= "table" then return nil end
+  return (ns:CooldownText(e.e)), key
+end
+ns._CraftCooldown = craftCooldown -- (tests)
 local function PAGE_CRAFT_COSTS(cur)
   local M = ns.MoneyText
   local fold = ns.Fold or string.lower
@@ -938,12 +1069,30 @@ local function PAGE_CRAFT_COSTS(cur)
   if b.SetUsable then b:SetUsable(open and not scanning) end
   local again = function() ns:ShowHub("profs") end
   -- Filtres : compétence de la recette, recettes pas encore apprises
-  ns._ToolChoice(2, "Compétence", { { false, "Toutes", "toutes" }, { "up", "Qui te font progresser" }, { "now", "À ta compétence" } }, hub.costSkill or false,
-    function(v) hub.costSkill = v; resetScroll(); again() end)
+  -- Fourchette chiffrée de compétence (« 200-250 »)
+  local range = (COST.lo or COST.hi) and string.format("%d-%d", COST.lo or 1, COST.hi or 450) or nil
+  local skillChoices = { { false, "Toutes", "toutes" }, { "up", "Qui te font progresser" }, { "now", "À ta compétence" },
+    { "range", range and ns.FrEn("De " .. (COST.lo or 1) .. " à " .. (COST.hi or 450) .. "…", "From " .. (COST.lo or 1) .. " to " .. (COST.hi or 450) .. "…") or "Fourchette…", range } }
+  ns._ToolChoice(2, "Compétence", skillChoices, hub.costSkill == "range" and "range" or hub.costSkill or false,
+    function(v)
+      if v ~= "range" then hub.costSkill = v; COST.lo, COST.hi = nil, nil; resetScroll(); again() return end
+      ns.Ask({ text = ns.Tr("Compétence des recettes, de … à … (ex. 200-250) :"), edit = range or string.format("%d-%d", math.max(1, cur.rank - 25), cur.rank), max = 9,
+        onAccept = function(t)
+          local a, b = tostring(t or ""):match("^%s*(%d+)%s*%-?%s*(%d*)%s*$")
+          a, b = tonumber(a), tonumber(b)
+          if a then
+            b = b or a
+            if a > b then a, b = b, a end
+            COST.lo, COST.hi, hub.costSkill = a, b, "range"
+          end
+          resetScroll(); again()
+        end })
+    end)
   toolButton(3, "Pas encore apprises", 140, function() hub.costUnknown = not hub.costUnknown; resetScroll(); again() end, hub.costUnknown == true).tip =
     "Ajoute les recettes de ce métier que personne parmi tes personnages ne connaît encore"
   local function skillOk(e)
     if not hub.costSkill or not e then return true end
+    if hub.costSkill == "range" then return (e.skill or 0) >= (COST.lo or 0) and (e.skill or 0) <= (COST.hi or 9999) end
     if hub.costSkill == "now" then return (e.skill or 0) <= cur.rank end
     return (e.skill or 0) <= cur.rank and (e.gr or 0) > cur.rank
   end
@@ -970,20 +1119,23 @@ local function PAGE_CRAFT_COSTS(cur)
   end
   -- Sélection (clic droit) : ce qu'elle coûte et ce qu'elle rapporte, pour une fabrication de chaque
   hub.costSel = hub.costSel or {}
-  local sel, selN, invest, gain, selUnknown = hub.costSel, 0, 0, 0, 0
+  -- Nombre de fabrications prévues pour une recette (1 par défaut)
+  local function qtyOf(key) return COST.qty[key] or 1 end
+  local sel, selN, invest, gain, selUnknown, crafts = hub.costSel, 0, 0, 0, 0, 0
   for _, x in ipairs(recipes) do
     if sel[x.key] then
-      selN = selN + 1
-      if x.cost.missing == 0 then invest = invest + x.cost.total else selUnknown = selUnknown + 1 end
-      if x.cost.margin then gain = gain + x.cost.margin * math.max(1, x.r.m or 1) end
+      local q = qtyOf(x.key)
+      selN, crafts = selN + 1, crafts + q
+      if x.cost.missing == 0 then invest = invest + x.cost.total * q else selUnknown = selUnknown + 1 end
+      if x.cost.margin then gain = gain + x.cost.margin * math.max(1, x.r.m or 1) * q end
     end
   end
   if selN > 0 then
     toolButton(4, ns.FrEn("Vider la sélection", "Clear selection"), 130, function() hub.costSel = {}; again() end)
     toolButton(5, "Ajouter à mes courses", 160, function()
-      for _, x in ipairs(recipes) do if sel[x.key] and x.e then ns:CraftListAdd(x.e.spell, 1) end end
+      for _, x in ipairs(recipes) do if sel[x.key] and x.e then ns:CraftListAdd(x.e.spell, qtyOf(x.key)) end end
       ns:OpenCraftList()
-    end).tip = "Une fabrication de chaque recette choisie va dans ta liste de courses"
+    end).tip = "Chaque recette choisie va dans ta liste de courses, autant de fois que de fabrications prévues"
   end
   table.sort(recipes, function(a, b2)
     local ma, mb = a.cost.margin, b2.cost.margin
@@ -1001,7 +1153,8 @@ local function PAGE_CRAFT_COSTS(cur)
   if selN > 0 then
     list[#list + 1] = { key = "costsel", title = ns.FrEn("Sélection : " .. selN .. " recette" .. (selN > 1 and "s" or ""), "Selection: " .. selN .. " recipe" .. (selN > 1 and "s" or "")),
       quality = 1, icon = "Interface\\Icons\\INV_Misc_Coin_02", noWish = true, titleColor = { 1, 0.82, 0 },
-      sub = ns.FrEn("Une fabrication de chaque : il faut ", "One craft of each: costs ") .. M(math.floor(invest + 0.5))
+      sub = (crafts == selN and ns.FrEn("Une fabrication de chaque : il faut ", "One craft of each: costs ")
+          or ns.FrEn(crafts .. " fabrications : il faut ", crafts .. " crafts: costs ")) .. M(math.floor(invest + 0.5))
         .. (selUnknown > 0 and ns.FrEn(" (sans " .. selUnknown .. " sans prix)", " (" .. selUnknown .. " without price)") or ""),
       right = (gain >= 0 and "+" or "-") .. M(math.floor(math.abs(gain) + 0.5)), rightColor = gain >= 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 },
       right2 = gain >= 0 and ns.FrEn("bénéfice", "profit") or ns.FrEn("perte", "loss") }
@@ -1039,6 +1192,35 @@ local function PAGE_CRAFT_COSTS(cur)
         .. (c.sale and ((c.via and " · marchand " or " · HV ") .. M(math.floor(c.sale + 0.5)) .. ((c.deposit or 0) > 0 and (" · dépôt " .. M(math.floor(c.deposit + 0.5))) or "")) or " · pas vu à l'HV")
     end
     if x.unknown then sub = "|cff9d9d9d" .. ns.Tr("pas encore apprise") .. "|r · " .. sub end
+    -- Compétence demandée (en rouge au-dessus de la tienne), spécialisation exigée, recharge, âge des prix
+    local spell = x.e and x.e.spell
+    local extra = {}
+    if x.e and x.e.skill then
+      extra[#extra + 1] = (x.e.skill > cur.rank and "|cffff5050" or "") .. ns.FrEn("compétence " .. x.e.skill, "skill " .. x.e.skill) .. (x.e.skill > cur.rank and "|r" or "")
+    end
+    local prof = cur.prof or ns.ProfFrName and ns.ProfFrName(cur.name) or cur.name
+    local need = spell and ns:RecipeSpec(spell, prof)
+    if need then
+      local mineSpec = ns:ProfessionSpec(prof)
+      extra[#extra + 1] = (mineSpec == need and "" or "|cffff5050") .. ns.FrEn("spécialisation " .. need, need .. " specialization") .. (mineSpec == need and "" or "|r")
+    end
+    local cd = craftCooldown(spell)
+    if cd then extra[#extra + 1] = ns.FrEn("recharge : ", "cooldown: ") .. cd end
+    local oldest
+    for _, l in ipairs(c.lines) do
+      if l.cost.src == "ah" then
+        local _, t = ns:AHPriceInfo(l.id)
+        if t and (not oldest or t < oldest) then oldest = t end
+      end
+    end
+    if type(x.key) == "number" and c.sale and not c.via then
+      local _, t = ns:AHPriceInfo(x.key)
+      if t and (not oldest or t < oldest) then oldest = t end
+    end
+    local age = oldest and ns.AHAge(oldest)
+    if age then extra[#extra + 1] = ns.FrEn("prix lus " .. age, "prices read " .. age) end
+    if qtyOf(x.key) > 1 then extra[#extra + 1] = "|cffffd100" .. ns.FrEn(qtyOf(x.key) .. " fabrications", qtyOf(x.key) .. " crafts") .. "|r" end
+    if #extra > 0 then sub = sub .. " · " .. table.concat(extra, " · ") end
     local picked = sel[x.key]
     local e = { key = "craft:" .. tostring(x.key), title = (picked and "|TInterface\\RaidFrame\\ReadyCheck-Ready:0|t " or "") .. (r.n or ns.CraftItemName(x.key)), quality = itemQuality(x.key), noWish = true,
       icon = craftIcon(x.key), sub = sub, tipLines = { "Clic : détail des composants", picked and "Clic droit : retirer de la sélection" or "Clic droit : ajouter à la sélection" },
@@ -1048,16 +1230,38 @@ local function PAGE_CRAFT_COSTS(cur)
     if c.margin then
       e.right = (c.margin >= 0 and "+" or "-") .. M(math.floor(math.abs(c.margin) + 0.5))
       e.rightColor = c.margin >= 0 and { 0.3, 1, 0.4 } or { 1, 0.4, 0.4 }
-      e.right2 = c.unsure and "prix pas sûr" or c.margin >= 0 and "bénéfice" or "perte"
+      -- Marge en % du coût de revient
+      local pct = c.unit and c.unit > 0 and c.margin / c.unit * 100 or nil
+      e.right2 = (c.unsure and ns.Tr("prix pas sûr") or c.margin >= 0 and ns.Tr("bénéfice") or ns.Tr("perte")) .. (pct and string.format(" · %+.0f %%", pct) or "")
+      e.pct = pct
     end
     list[#list + 1] = e
     if isOpen then
       for _, l in ipairs(c.lines) do
         local adv = ns:ComponentAdvice(l)
+        local lage
+        if l.cost.src == "ah" then local _, t = ns:AHPriceInfo(l.id); lage = ns.AHAge(t) end
         list[#list + 1] = { key = "comp:" .. tostring(x.key) .. ":" .. l.id, id = l.id, quality = itemQuality(l.id), icon = itemIcon(l.id),
           title = "    " .. l.n .. " × " .. l.name, sub = adv, tipLines = { adv }, noWish = true,
-          right = l.sub and M(math.floor(l.sub + 0.5)) or "?", right2 = l.cost.src and ns.CRAFT_SRC[l.cost.src] or "sans prix" }
+          right = l.sub and M(math.floor(l.sub + 0.5)) or "?", right2 = (l.cost.src and ns.CRAFT_SRC[l.cost.src] or "sans prix") .. (lage and " · " .. lage or "") }
       end
+      -- Fiche de la recette, et nombre de fabrications prévues
+      if spell then
+        list[#list + 1] = { key = "costrec:" .. tostring(x.key), title = "    " .. ns.Tr("Voir la fiche de la recette"), quality = 1, noWish = true,
+          icon = "Interface\\Icons\\INV_Scroll_03", sub = "Composants, où apprendre, qui la connaît", onClick = function() ns:_ShowRecipe(spell) end }
+      end
+      local q = qtyOf(x.key)
+      list[#list + 1] = { key = "costqty:" .. tostring(x.key), title = "    " .. ns.FrEn("Fabrications prévues : " .. q, "Planned crafts: " .. q), quality = 1, noWish = true,
+        icon = "Interface\\Icons\\INV_Misc_Gear_01", sub = "Clic : changer le nombre (sélection et liste de courses)",
+        right = c.missing == 0 and M(math.floor(c.total * q + 0.5)) or "", right2 = c.margin and q > 1 and ns.FrEn((c.margin >= 0 and "+" or "-") .. M(math.floor(math.abs(c.margin) * math.max(1, r.m or 1) * q + 0.5)) .. " en tout",
+          (c.margin >= 0 and "+" or "-") .. M(math.floor(math.abs(c.margin) * math.max(1, r.m or 1) * q + 0.5)) .. " in all") or nil,
+        onClick = function()
+          ns.Ask({ text = ns.Tr("Combien de fabrications ?"), edit = tostring(q), max = 4, onAccept = function(t)
+            local n = tonumber(tostring(t or ""):match("%d+"))
+            COST.qty[x.key] = n and n > 1 and math.min(n, 1000) or nil
+            ns:ShowHub("profs")
+          end })
+        end }
       if c.missing == 0 then
         local made = math.max(1, r.m or 1)
         local verdict
@@ -1072,6 +1276,9 @@ local function PAGE_CRAFT_COSTS(cur)
   showRows(list, "Aucune recette lue pour ce métier : ouvre sa fenêtre une fois (ou attends la lecture automatique à la connexion).")
 end
 
+-- Recettes de faveur : recherche par nom (le temps de la session)
+local FAVOR_FIND = {}
+ns._FavorFind = FAVOR_FIND -- (tests)
 -- Recettes de faveur : emplacement de l'objet fabriqué
 local FAVOR_SLOTS = { { "", "Tous" }, { "INVTYPE_HEAD", "Tête" }, { "INVTYPE_SHOULDER", "Épaules" }, { "INVTYPE_CLOAK", "Dos" },
   { "INVTYPE_CHEST", "Torse" }, { "INVTYPE_WRIST", "Poignets" }, { "INVTYPE_HAND", "Mains" }, { "INVTYPE_WAIST", "Taille" },
@@ -1194,6 +1401,15 @@ PAGE_FUNCS.profs = function()
   -- Recettes de faveur : par emplacement de l'objet fabriqué
   if hub.profSrc == "favor" then
     ns._ToolChoice(5, "Emplacement", FAVOR_SLOTS, hub.profSlot or "", function(v) hub.profSlot = v ~= "" and v or nil; resetScroll(); ns:ShowHub("profs") end)
+    -- Recherche par nom dans les recettes de faveur (vide : toutes)
+    local fq = FAVOR_FIND.q
+    toolButton(6, fq and ns.FrEn("Recherche : « " .. fq .. " »", "Search: \"" .. fq .. "\"") or "Chercher une recette…", 150, function()
+      ns.Ask({ text = ns.Tr("Nom de la recette (vide : toutes) :"), edit = fq or "", max = 40, onAccept = function(t)
+        t = strtrim and strtrim(t or "") or tostring(t or "")
+        FAVOR_FIND.q = t ~= "" and t or nil
+        resetScroll(); ns:ShowHub("profs")
+      end })
+    end, fq ~= nil)
   end
   local spec = plan.spec
   hub.pageSub:SetText(string.format("%s %d/%d%s · %d recettes connues sur %d. %s", cur.name, cur.rank, cur.max, spec and (" · |cffffd100" .. spec .. "|r") or "", plan.known, plan.total,
@@ -1295,7 +1511,47 @@ PAGE_FUNCS.profs = function()
       end
     end
   end
-  section(s and ("À trouver ailleurs · " .. srcName) or "À trouver ailleurs (vendeurs, quêtes, butin, réputation)", only(plan.elsewhere), "")
+  if s == "favor" then
+    -- Toutes les recettes de faveur du métier, connues comprises (marquées), sous le titre de leur emplacement
+    local q = FAVOR_FIND.q and ns.Fold(FAVOR_FIND.q) or ""
+    local groups = {}
+    for _, e in ipairs(ns:FavorRecipes(cur)) do
+      local r = e.r
+      if ns.RecipeSlotIs(r, hub.profSlot) and (q == "" or ns.Fold(ns:RecipeName(r) or ""):find(q, 1, true)) then
+        local slot = "other"
+        for _, c in ipairs(FAVOR_SLOTS) do if c[1] ~= "" and c[1] ~= "other" and ns.RecipeSlotIs(r, c[1]) then slot = c[1] break end end
+        groups[slot] = groups[slot] or {}
+        table.insert(groups[slot], e)
+      end
+    end
+    local any = false
+    for _, c in ipairs(FAVOR_SLOTS) do
+      local g = groups[c[1]]
+      if g then
+        any = true
+        table.sort(g, function(a, b)
+          if a.known ~= b.known then return not a.known end
+          if a.r.skill ~= b.r.skill then return a.r.skill < b.r.skill end
+          return (a.r.spell or 0) < (b.r.spell or 0)
+        end)
+        local known = 0
+        for _, e in ipairs(g) do if e.known then known = known + 1 end end
+        list[#list + 1] = { header = ns.FrEn("Faveur · " .. c[2] .. (known > 0 and (" · " .. known .. " connue" .. (known > 1 and "s" or "")) or ""),
+          "Favor · " .. c[2] .. (known > 0 and (" · " .. known .. " known") or "")), count = #g }
+        for _, e in ipairs(g) do
+          local x = row(e.r, e.known and "|cff40ff40Connue|r · " or "")
+          if e.known then x.right, x.right2, x.rightColor, x.pct = "Connue", nil, { 0.25, 1, 0.25 }, nil end
+          list[#list + 1] = x
+        end
+      end
+    end
+    if not any then
+      list[#list + 1] = { header = q ~= "" and ns.FrEn("Aucune recette de faveur ne correspond à « " .. FAVOR_FIND.q .. " »", "No Favor recipe matches \"" .. FAVOR_FIND.q .. "\"")
+        or "Aucune recette de faveur pour ce métier", count = 0 }
+    end
+  else
+    section(s and ("À trouver ailleurs · " .. srcName) or "À trouver ailleurs (vendeurs, quêtes, butin, réputation)", only(plan.elsewhere), "")
+  end
   if hub.profOther == true then section("Côté de l'autre camp (hôtel des ventes ou un ami)", only(plan.otherSide), "|cff9d9d9dAutre camp|r · ") end
   section("Pas accessible pour toi (spécialisation ou réputation)", plan.locked, "|cff9d9d9dBloqué|r · ")
   section("Ignorées", plan.ignored, "|cff808080Ignorée|r · ")

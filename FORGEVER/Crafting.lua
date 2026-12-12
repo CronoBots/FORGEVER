@@ -459,13 +459,22 @@ function ns:ScanReagentPrices(list)
     -- Résultat tardif d'une recherche précédente, ou objet consulté à la main : ignoré
     if ev == "COMMODITY_SEARCH_RESULTS_UPDATED" and ns.isNum(arg) and arg ~= cur then return end
     if ev == "ITEM_SEARCH_RESULTS_UPDATED" and type(arg) == "table" and ns.isNum(arg.itemID) and arg.itemID ~= cur then return end
+    -- Le prix le plus bas des autres vendeurs : tes propres offres n'y comptent pas (liste illisible : la première offre)
+    local function other(first, ok, l)
+      if not (ok and type(l) == "table") then return first() end
+      for _, o in ipairs(l) do if o.n - (o.mine or 0) > 0 then return o.p end end
+    end
     if ev == "COMMODITY_SEARCH_RESULTS_UPDATED" and AH.GetCommoditySearchResultInfo then
-      local ok, info = pcall(AH.GetCommoditySearchResultInfo, cur, 1)
-      record(ok and info and info.unitPrice)
+      record(other(function()
+        local ok, info = pcall(AH.GetCommoditySearchResultInfo, cur, 1)
+        return ok and info and info.unitPrice
+      end, pcall(ns.AHOffers, ns, { itemID = cur }, true)))
     elseif ev == "ITEM_SEARCH_RESULTS_UPDATED" and AH.GetItemSearchResultInfo then
       local okK, key = pcall(AH.MakeItemKey, cur)
-      local ok, info = pcall(AH.GetItemSearchResultInfo, key, 1)
-      record(ok and info and info.buyoutAmount)
+      record(other(function()
+        local ok, info = pcall(AH.GetItemSearchResultInfo, key, 1)
+        return ok and info and info.buyoutAmount
+      end, pcall(ns.AHOffers, ns, okK and key or nil, false)))
     end
   end)
   -- Une recherche toutes les 0,7 s au plus, et seulement quand le jeu l'accepte (10 s d'attente au plus) ;
