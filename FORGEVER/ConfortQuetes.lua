@@ -303,6 +303,8 @@ local function available(q, grey)
   if on[q.id] or done[q.id] then return false end
   for _, e in ipairs(q.excl or {}) do if on[e] or done[e] then return false end end
   if q.to and (on[q.to] or done[q.to]) then return false end -- elle ne fait qu'envoyer vers une quête déjà prise
+  local shut = ns.QUEST_MISSABLE and ns.QUEST_MISSABLE[q.id] -- (fermée par une autre quête, BossInfoData.lua)
+  if shut then for e in shut:gmatch("%d+") do e = tonumber(e); if on[e] or done[e] then return false end end end
   for _, p in ipairs(q.all or {}) do if not done[p] then return false end end
   if q.one then
     local ok = false
@@ -314,17 +316,30 @@ end
 
 -- Pourquoi une quête n'est pas pour toi maintenant : « level » (niveau), « before » (une autre d'abord), « never » (autre
 -- camp, race ou classe, ou remplacée par une quête déjà prise ou faite)
+-- Quête qui ne se prend plus : une autre l'a remplacée (l'une ou l'autre, faite ou prise), elle menait à une quête déjà
+-- prise, ou une quête qui la ferme est faite (BossInfoData.lua, QuestieDB) ; rend la quête en cause, nil sinon.
+-- q : la quête de la base, ou son seul numéro
+local function missedBy(q)
+  local id = type(q) == "table" and q.id or tonumber(q)
+  if type(q) == "table" then
+    for _, e in ipairs(q.excl or {}) do if log.on[e] or log.done[e] then return e end end
+    if q.to and (log.on[q.to] or log.done[q.to]) then return q.to end
+  end
+  local m = id and ns.QUEST_MISSABLE and ns.QUEST_MISSABLE[id]
+  if m then for e in m:gmatch("%d+") do e = tonumber(e); if log.on[e] or log.done[e] then return e end end end
+  return nil
+end
 local function whyNot(q)
   if GIFT[q.id] then return "never" end
   if (q.side ~= "" and me.side and q.side ~= me.side) or (q.race and me.race and not bit(q.race, me.race)) or (q.class > 0 and me.class and not bit(q.class, me.class)) then return "never" end
-  for _, e in ipairs(q.excl or {}) do if log.on[e] or log.done[e] then return "never" end end
-  if q.to and (log.on[q.to] or log.done[q.to]) then return "never" end
+  local by = missedBy(q)
+  if by then return "never", by end -- (2e réponse : la quête qui l'a fermée)
   if q.max > 0 and me.level > q.max then return "never" end
   if q.req > me.level or q.lvl > me.level + 10 then return "level" end
   return "before"
 end
 -- Pour la vue « Quêtes » d'un donjon (Preparation.lua), même si les aides de cette page sont coupées
-ns._QuestLib = { log = log, mapData = mapData, questInfo = questInfo, available = available, whyNot = whyNot, questName = questName, giverName = giverName,
+ns._QuestLib = { log = log, mapData = mapData, questInfo = questInfo, available = available, whyNot = whyNot, missedBy = missedBy, questName = questName, giverName = giverName,
   refresh = function() log.dirty, log.doneDirty = true, true; readLog(); readMe() end,
   readLog = function() log.dirty = true; return readLog() end } -- (journal seul : la tournée de quêtes, Tournee.lua)
 

@@ -55,7 +55,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   l'expérience et l'or s'y montrent à part ; clic droit sur sa ligne : nouvelle course. Les jets de butin restent le
   temps que tu choisis.
 - **Quêtes de donjon** : où rendre chaque quête, où tu en es, ce qu'elle rapporte et jusqu'à quel niveau, un conseil,
-  l'étape suivante, le camp ; place libre dans ton journal et bouton pour y ouvrir la quête. Sur la carte du monde, un
+  l'étape suivante, le camp ; place libre dans ton journal et bouton pour y ouvrir la quête. Les quêtes manquées (une
+  autre a pris leur place), celles qui demandent un métier et celles pas encore dans le jeu sont dites ; chaque étape
+  d'une suite a ses boutons « Carte » et « Journal », avec ce que tu reçois en plus et les récompenses plus loin. Sur la carte du monde, un
   petit blason marque les quêtes de donjon et Maj + clic ouvre le donjon.
 - **Liste des donjons** : tri (niveau, plus hauts d'abord, nom, améliorations), bandes de niveaux repliables, niveaux en
   couleur, recherche par boss, flèches pour passer au donjon voisin.

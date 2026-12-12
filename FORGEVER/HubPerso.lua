@@ -1888,9 +1888,8 @@ end
 local function clearInst(v)
   v.maxOff, v.redraw = {}, false
   for _, h in pairs(HINTS[v] or {}) do h:Hide() end
-  for _, k in ipairs({ "cards", "bossRows", "loot", "questRows", "bandHeads" }) do for _, x in ipairs(v[k]) do x:Hide() end end
-  for _, k in ipairs({ "qinfo", "empty", "bossHead", "go", "journal", "rewardHead", "target", "bossDesc", "markPick", "objective", "chainBox", "nextHead", "prepReset" }) do if v[k] then v[k]:Hide() end end
-  for _, x in ipairs(v.nextCells or {}) do x:Hide() end
+  for _, k in ipairs({ "cards", "bossRows", "loot", "questRows", "bandHeads", "chainRows" }) do for _, x in ipairs(v[k]) do x:Hide() end end
+  for _, k in ipairs({ "qinfo", "empty", "bossHead", "go", "journal", "rewardHead", "target", "bossDesc", "markPick", "objective", "nextHead", "prepReset" }) do if v[k] then v[k]:Hide() end end
 end
 
 -- Case ou ligne arrivée sous la souris après un cran de molette : son survol et son infobulle remplacent les anciens
@@ -1946,7 +1945,7 @@ local function buildInstView(f)
   v.bossHead = text(v, "GameFontNormal", 14, "bold"); v.bossHead:SetPoint("TOPLEFT", 4, -2)
   v.questRows, v.go, v.journal, v.rewardHead, v.leftW, v.bandHeads, v.target = {}, false, false, false, 262, {}, false -- (HubPreparation.lua ; leftW : colonne de gauche)
   -- Description du boss, choix du signe, objectif à rejoindre, étapes de la suite, récompenses plus loin, « Tout remettre »
-  v.bossDesc, v.markPick, v.objective, v.chainBox, v.nextHead, v.prepReset, v.nextCells = false, false, false, false, false, false, {}
+  v.bossDesc, v.markPick, v.objective, v.chainRows, v.nextHead, v.prepReset = false, false, false, {}, false, false
   v.qinfo = text(v, "GameFontHighlight", 13); v.qinfo:SetJustifyV("TOP"); v.qinfo:SetJustifyH("LEFT"); pcall(v.qinfo.SetSpacing, v.qinfo, 6)
   v.empty = text(v, "GameFontHighlight", 13); v.empty:SetPoint("TOPLEFT", 274, -110)
   v:Hide()
