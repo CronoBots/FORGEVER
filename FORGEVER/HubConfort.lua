@@ -503,11 +503,8 @@ draw = function()
       local label
       for _, c in ipairs(ns.CONFORT_CATS) do if c.key == state.cat then label = c.label end end
       local cat = state.cat
-      StaticPopupDialogs.WFO_SETTINGS_RESET = {
-        text = ns.Tr("|cff5cb0ffFORGEVER|r\n\nRemettre comme au départ tous les réglages de « " .. label .. " » ?"),
-        button1 = YES or ns.Tr("Oui"), button2 = NO or ns.Tr("Non"), OnAccept = function() resetCat(cat) end,
-        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3 }
-      StaticPopup_Show("WFO_SETTINGS_RESET")
+      ns.Ask({ text = "|cff5cb0ffFORGEVER|r\n\nRemettre comme au départ tous les réglages de « " .. label .. " » ?",
+        onAccept = function() resetCat(cat) end })
     end, nil, "ghost")
   end
   fitToolbar()

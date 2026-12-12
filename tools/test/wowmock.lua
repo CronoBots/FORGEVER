@@ -206,6 +206,8 @@ function LoadAddon(dir)
       return notice(m)
     end
   end
+  -- Questions de l'addon (sa propre fenêtre, ns.Ask) : la dernière est gardée pour les essais
+  if type(ns.Ask) == "function" then local ask = ns.Ask; ns.Ask = function(o) LAST_ASK = o; return ask(o) end end
   return ns
 end
 C_AddOns = C_AddOns or {}
@@ -263,6 +265,8 @@ C_QuestLog = C_QuestLog or {}
 C_QuestLog.IsQuestFlaggedCompleted = function(id) return id == 7848 end
 StaticPopupDialogs = {}
 function StaticPopup_Show(k) LAST_POPUP = k end
+-- Rechargement proposé par l'addon (sa fenêtre de question)
+function RELOAD_ASKED() return LAST_ASK ~= nil and tostring(LAST_ASK.text):find("rechargée", 1, true) ~= nil end
 math.randomseed(1)
 function GetTime() return os.clock() end
 function wipe(t) for k in pairs(t) do t[k] = nil end return t end

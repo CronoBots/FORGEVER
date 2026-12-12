@@ -182,12 +182,10 @@ local function refresh()
     button:SetSize(104, 22); button:SetPoint("RIGHT", f.TrainButton, "LEFT", -2, 0); button:SetText("Tout apprendre")
     button:SetScript("OnClick", function()
       local l, cost = services()
-      if #l == 0 or not StaticPopupDialogs then return end
+      if #l == 0 then return end
       local cash = num(GetMoney and GetMoney()) or 0
-      StaticPopupDialogs.WFO_TRAIN_ALL = { text = "%s", button1 = YES or ns.Tr("Oui"), button2 = NO or ns.Tr("Non"), timeout = 0, whileDead = false, hideOnEscape = true,
-        OnAccept = function() ns:TrainAll() end }
-      StaticPopup_Show("WFO_TRAIN_ALL", ns.FrEn("Apprendre " .. ns.N(#l, "technique", "techniques") .. " pour " .. ns.MoneyText(cost) .. " ?", "Learn " .. #l .. (#l > 1 and " skills" or " skill") .. " for " .. ns.MoneyText(cost) .. "?")
-        .. (cost > cash and "\n\n" .. ns.Tr("Ton or ne suffit pas : les premières de la liste seulement.") or ""))
+      ns.Ask({ onAccept = function() if trainer then ns:TrainAll() end end, text = ns.FrEn("Apprendre " .. ns.N(#l, "technique", "techniques") .. " pour " .. ns.MoneyText(cost) .. " ?", "Learn " .. #l .. (#l > 1 and " skills" or " skill") .. " for " .. ns.MoneyText(cost) .. "?")
+        .. (cost > cash and "\n\n" .. ns.Tr("Ton or ne suffit pas : les premières de la liste seulement.") or "") })
     end)
     button:SetScript("OnEnter", function(self)
       local l, cost = services()
@@ -207,7 +205,7 @@ ns._TrainButton = function() return button end -- (tests)
 ns.ConfortEvent("trainAll", { "TRAINER_SHOW", "TRAINER_UPDATE", "TRAINER_CLOSED" }, function(event)
   if event == "TRAINER_CLOSED" then
     trainer = false
-    if StaticPopup_Hide then StaticPopup_Hide("WFO_TRAIN_ALL") end
+    if ns.AskClose then ns.AskClose() end
     return
   end
   trainer = true

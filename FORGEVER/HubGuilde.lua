@@ -1496,9 +1496,7 @@ GUILD_TABS.events = function()
       onClick = function() ns:GuildSignup(e.id, mine and NEXT_STATUS[mine.st] or "Y") end,
       -- Annulation envoyée à toute la guilde et sans retour possible : confirmation d'abord
       onRightClick = canCancel and function()
-        StaticPopupDialogs.WFO_CANCEL_EVENT = { text = "Annuler la sortie « %s » pour toute la guilde ?", button1 = YES or "Oui", button2 = NO or "Non",
-          OnAccept = function() ns:GuildCancelEvent(e.id) end, timeout = 0, whileDead = true, hideOnEscape = true }
-        StaticPopup_Show("WFO_CANCEL_EVENT", e.raid)
+        ns.Ask({ text = "Annuler la sortie « " .. tostring(e.raid or "") .. " » pour toute la guilde ?", onAccept = function() ns:GuildCancelEvent(e.id) end })
       end or nil,
       tipLines = { "Présents : " .. (table.concat(names.Y, ", ") ~= "" and table.concat(names.Y, ", ") or "—"),
         "Peut-être : " .. (table.concat(names.M, ", ") ~= "" and table.concat(names.M, ", ") or "—"),
@@ -1558,15 +1556,9 @@ local function taskPopup(t)
   local have = 0
   local countFn = (C_Item and C_Item.GetItemCount) or GetItemCount
   if t.item and countFn then local ok, c = pcall(countFn, t.item, true); have = ok and tonumber(c) or 0 end
-  StaticPopupDialogs.WFO_TASK_PART = {
-    text = "« " .. tostring(t.title or ""):gsub("%%", "%%%%") .. " »\n\nCombien en as-tu apporté en tout ?" .. (t.item and ("\n|cff9a9a9a(tu en as " .. have .. " sur toi et en banque)|r") or ""),
-    button1 = "Valider", button2 = CANCEL or "Annuler", hasEditBox = true, editBoxWidth = 120,
-    OnShow = function(self) local eb = self.editBox or self.EditBox; if eb then eb:SetText(tostring(cur > 0 and cur or (have > 0 and have or ""))); eb:HighlightText() end end,
-    OnAccept = function(self) local eb = self.editBox or self.EditBox; ns:GuildSetContribution(t.id, eb and eb:GetText()) end,
-    EditBoxOnEnterPressed = function(self) ns:GuildSetContribution(t.id, self:GetText()); self:GetParent():Hide() end,
-    timeout = 0, whileDead = true, hideOnEscape = true,
-  }
-  StaticPopup_Show("WFO_TASK_PART")
+  ns.Ask({ text = "« " .. tostring(t.title or "") .. " »\n\nCombien en as-tu apporté en tout ?" .. (t.item and ("\n|cff9a9a9a(tu en as " .. have .. " sur toi et en banque)|r") or ""),
+    edit = tostring(cur > 0 and cur or (have > 0 and have or "")), max = 6, accept = "Valider", cancel = CANCEL or "Annuler",
+    onAccept = function(v) ns:GuildSetContribution(t.id, v) end })
 end
 GUILD_TABS.tasks = function()
   local list = {}
@@ -1600,10 +1592,8 @@ GUILD_TABS.tasks = function()
       right2 = (not closed) and "Clic : indiquer ma contribution" or nil,
       onClick = (not closed) and function() taskPopup(t) end or nil,
       onRightClick = (officer and not closed) and function()
-        StaticPopupDialogs.WFO_TASK_ADMIN = { text = "Tâche « %s »", button1 = "Terminée", button2 = CANCEL or "Annuler", button3 = "Supprimer",
-          OnAccept = function() ns:GuildSetTaskState(t.id, 1) end, OnAlt = function() ns:GuildSetTaskState(t.id, 2) end,
-          timeout = 0, whileDead = true, hideOnEscape = true }
-        StaticPopup_Show("WFO_TASK_ADMIN", t.title)
+        ns.Ask({ text = "Tâche « " .. tostring(t.title or "") .. " »", accept = "Terminée", alt = "Supprimer", cancel = CANCEL or "Annuler",
+          onAccept = function() ns:GuildSetTaskState(t.id, 1) end, onAlt = function() ns:GuildSetTaskState(t.id, 2) end })
       end or nil,
       tipLines = tip,
     }

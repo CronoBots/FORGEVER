@@ -80,10 +80,10 @@ ns = boot({ usageMode = "gear" })
 check("Mon personnage : la partie Guilde ne tourne pas", ns.PersoLoaded() and not ns.GuildLoaded() and ns._GuildTabList == nil)
 check("Mon personnage : fenêtre du donjon présente", ns.UpdateDungeonWindow ~= nil)
 -- Nouveau choix : enregistré, appliqué au rechargement (la session garde le sien)
-LAST_POPUP = nil
+LAST_ASK = nil
 ns:SetUsageMode("guild")
 check("nouveau choix : enregistré, rechargement proposé, session inchangée",
-  WFO_DB.usageMode == "guild" and LAST_POPUP == "WFO_USAGE_RELOAD" and ns:UsageMode() == "gear" and not ns.GuildLoaded())
+  WFO_DB.usageMode == "guild" and RELOAD_ASKED() and ns:UsageMode() == "gear" and not ns.GuildLoaded())
 check("aucun dossier activé ni désactivé", next(ADDON_STATE) == nil)
 
 -- 5) Une erreur dans une partie n'empêche pas les autres de tourner
@@ -121,14 +121,14 @@ local names = {}
 for i, o in ipairs(lang and lang.options or {}) do names[i] = o[1] end
 check("Réglages › Général : « Langue », dans une liste (Automatique, Français, English)", table.concat(names, " ") == "auto fr en")
 check("Automatique au départ", ns:Confort("lang") == "auto")
-LAST_POPUP = nil
+LAST_ASK = nil
 ns:SetConfort("lang", "en")
-check("English choisi : enregistré, rechargement proposé", WFO_DB.lang == "en" and LAST_POPUP == "WFO_USAGE_RELOAD")
-LAST_POPUP = nil
+check("English choisi : enregistré, rechargement proposé", WFO_DB.lang == "en" and RELOAD_ASKED())
+LAST_ASK = nil
 ns:SetLanguageChoice("auto")
-check("retour à Automatique (client français, interface déjà en français) : pas de rechargement", WFO_DB.lang == nil and LAST_POPUP == nil)
+check("retour à Automatique (client français, interface déjà en français) : pas de rechargement", WFO_DB.lang == nil and LAST_ASK == nil)
 ns:SetLanguageChoice("fr")
-check("Français choisi sur un client français : enregistré, rien à recharger", WFO_DB.lang == "fr" and LAST_POPUP == nil)
+check("Français choisi sur un client français : enregistré, rien à recharger", WFO_DB.lang == "fr" and LAST_ASK == nil)
 -- Plus d'aide « coche le module English » dans les réglages
 local src = io.open("FORGEVER/Hub.lua"):read("a")
 check("plus de renvoi au module « Forever Optimizer · English »", not src:find("Forever Optimizer · English", 1, true))

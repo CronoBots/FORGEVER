@@ -31,6 +31,8 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **Hôtels des ventes neutres.** Leur commission de 15 % est comptée, et leurs prix ne se mélangent plus aux tiens.
 - **Prix de la guilde.** Leur réception reprend après une déconnexion.
 - **Recettes d'enchantement.** La coche ✓ s'affiche de nouveau quand ta réputation est déjà suffisante.
+- **Actions du jeu bloquées.** Les questions de l'addon ont leur propre fenêtre : « Annuler » de la déconnexion et d'autres boutons du jeu ne sont plus bloqués après elles.
+- **Rapports d'erreurs.** Les erreurs des autres addons ne sont plus envoyées comme les nôtres.
 - **Transmutations.** Le temps de recharge ne s'affiche plus que si tu sais faire l'arcanite.
 
 ## 3.9.9

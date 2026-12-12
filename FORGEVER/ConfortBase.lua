@@ -352,7 +352,7 @@ end)
 ns.ConfortEvent("autoAccept", "QUEST_ACCEPT_CONFIRM", function()
   if questPaused() or not ConfirmAcceptQuest then return end
   ConfirmAcceptQuest()
-  if StaticPopup_Hide then StaticPopup_Hide("QUEST_ACCEPT") end
+  ns.HidePopup("QUEST_ACCEPT")
 end)
 ns.ConfortEvent("autoTurnIn", "QUEST_PROGRESS", function()
   if questPaused() or not (IsQuestCompletable and IsQuestCompletable() and CompleteQuest) then return end
@@ -459,7 +459,7 @@ ns.ConfortEvent("inviteOn", "PARTY_INVITE_REQUEST", function(_, name, _, _, _, _
 end)
 -- La fenêtre d'invitation n'est fermée qu'une fois dans le groupe : fermée avant, le jeu refuserait l'invitation
 ns.ConfortEvent("inviteOn", "GROUP_JOINED", function()
-  if StaticPopup_Hide then StaticPopup_Hide("PARTY_INVITE") end
+  ns.HidePopup("PARTY_INVITE")
 end)
 ns.ConfortEvent("keywordOn", "CHAT_MSG_WHISPER", function(_, text, sender, ...)
   text, sender = str(text), str(sender)
@@ -474,7 +474,7 @@ end)
 ns.ConfortEvent("duelOn", "DUEL_REQUESTED", function(_, name)
   if not (str(name) and CancelDuel) or allowed(ns:Confort("duelMode"), name) then return end
   CancelDuel()
-  if StaticPopup_Hide then StaticPopup_Hide("DUEL_REQUESTED") end
+  ns.HidePopup("DUEL_REQUESTED")
   ns.Notice("Duel de " .. name .. " refusé.")
 end)
 

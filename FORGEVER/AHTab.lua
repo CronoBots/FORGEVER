@@ -50,15 +50,8 @@ local function plain(fs, t) if ns.SetShownText then ns.SetShownText(fs, t) else 
 local function plural(n, one, many) return n .. " " .. (n > 1 and (many or one .. "s") or one) end
 -- Une demande de texte (nom d'une liste, liste à importer)
 local function ask(label, initial, go, max)
-  StaticPopupDialogs.WFO_AH_TEXT = {
-    text = ns.Tr(label), button1 = ACCEPT or "OK", button2 = CANCEL or "Annuler", hasEditBox = true, editBoxWidth = 260, maxLetters = max or 40,
-    OnShow = function(self) local eb = self.editBox or self.EditBox; if eb then eb:SetText(initial or ""); eb:HighlightText() end end,
-    OnAccept = function(self) local eb = self.editBox or self.EditBox; go(strtrim(eb and eb:GetText() or "")) end,
-    EditBoxOnEnterPressed = function(self) local t = strtrim(self:GetText()); self:GetParent():Hide(); go(t) end,
-    EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
-    timeout = 0, whileDead = true, hideOnEscape = true,
-  }
-  StaticPopup_Show("WFO_AH_TEXT")
+  ns.Ask({ text = label, edit = initial or "", max = max or 40, accept = ACCEPT or "OK", cancel = CANCEL or "Annuler",
+    onAccept = function(t) go(t or "") end })
 end
 local function say(t, color) S.msg = t and { t, color or GOLD_RGB } or nil end
 local function keyOf(id, lvl, suf) return { itemID = id, itemLevel = lvl or 0, itemSuffix = suf or 0, battlePetSpeciesID = 0 } end
@@ -1119,13 +1112,11 @@ local function openLists(b)
     elseif k == "rename" then ask("Nom de la liste :", l.name, function(t) if t ~= "" and t ~= l.name then l.name = freeName(t); refresh() end end)
     elseif k == "copy" then ns:ShowText(l.name, "Ctrl+C pour copier, puis envoie ce texte à ton ami : il l'importe dans « Acheter ».", listText(l))
     elseif k == "delete" then
-      StaticPopupDialogs.WFO_AH_DELETE = { text = ns.Tr("Supprimer la liste « " .. l.name .. " » ?"):gsub("%%", "%%%%"), button1 = YES or "Oui", button2 = NO or "Non",
-        timeout = 0, whileDead = true, hideOnEscape = true,
-        OnAccept = function()
+      ns.Ask({ text = "Supprimer la liste « " .. l.name .. " » ?",
+        onAccept = function()
           for i, x in ipairs(lists()) do if x == l then table.remove(lists(), i) break end end
           S.list, S.line = nil, nil; pick(nil)
-        end }
-      StaticPopup_Show("WFO_AH_DELETE")
+        end })
     elseif lists()[k] then openList(lists()[k]) end
   end)
 end
@@ -1421,7 +1412,7 @@ function EVENTS.AUCTION_HOUSE_POST_WARNING()
   if S.view ~= "sell" or (S.phase ~= "wait" and S.phase ~= "confirm") then return end
   S.phase = "confirm"
   -- (la question du jeu ne vaut que pour sa propre page de vente : ici, c'est le grand bouton qui confirme)
-  if StaticPopup_Hide then pcall(StaticPopup_Hide, "AUCTION_HOUSE_POST_WARNING") end
+  ns.HidePopup("AUCTION_HOUSE_POST_WARNING")
   refresh()
 end
 function EVENTS.AUCTION_HOUSE_POST_ERROR()

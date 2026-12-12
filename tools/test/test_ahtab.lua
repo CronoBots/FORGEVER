@@ -353,7 +353,7 @@ click(P.left.menu); B.money.phi.copper:SetText("55"); click(B.main)
 check("sous ton maximum : compté, sans avertissement", e.max == 55 and find("Étoffe").right2._text == "max " .. ns.MoneyShort(55) and not P.form.note._text:find("Au-dessus", 1, true))
 -- Une recherche gardée dans la liste, avec ses filtres à elle
 PickChoice(P.left.more, "Ajouter une recherche"); nb = sent("browse")
-StaticPopupDialogs.WFO_AH_TEXT.OnAccept({ editBox = { GetText = function() return "in" end } }); RunTimers()
+LAST_ASK.onAccept("in"); RunTimers()
 local s = ns.db.ahLists[1].items[2]
 check("recherche ajoutée à la liste et ouverte", s.s == "in" and S.line == s and sent("browse") == nb + 1 and find("Minerai") and find("Étoffe"))
 click(P.left.menu)

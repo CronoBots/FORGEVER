@@ -27,6 +27,8 @@ ns.UPDATE_NOTES = {
       { g = 4, t = "Hôtels des ventes neutres", d = "Leur commission de 15 % est comptée, et leurs prix ne se mélangent plus aux tiens." },
       { g = 4, t = "Prix de la guilde", d = "Leur réception reprend après une déconnexion." },
       { g = 4, t = "Recettes d'enchantement", d = "La coche ✓ s'affiche de nouveau quand ta réputation est déjà suffisante." },
+      { g = 4, t = "Actions du jeu bloquées", d = "Les questions de l'addon ont leur propre fenêtre : « Annuler » de la déconnexion et d'autres boutons du jeu ne sont plus bloqués après elles." },
+      { g = 4, t = "Rapports d'erreurs", d = "Les erreurs des autres addons ne sont plus envoyées comme les nôtres." },
       { g = 4, t = "Transmutations", d = "Le temps de recharge ne s'affiche plus que si tu sais faire l'arcanite." },
     },
     en = {
@@ -53,6 +55,8 @@ ns.UPDATE_NOTES = {
       { g = 4, t = "Neutral auction houses", d = "Their 15% cut is counted, and their prices no longer mix with yours." },
       { g = 4, t = "Guild prices", d = "They start coming in again after a disconnection." },
       { g = 4, t = "Enchanting recipes", d = "The ✓ mark shows again when your reputation is already high enough." },
+      { g = 4, t = "Blocked game actions", d = "The addon's questions have their own window: \"Cancel\" on logout and other game buttons are no longer blocked after them." },
+      { g = 4, t = "Error reports", d = "Other addons' errors are no longer sent as ours." },
       { g = 4, t = "Transmutes", d = "The cooldown only shows if you know how to make arcanite." },
     },
   },

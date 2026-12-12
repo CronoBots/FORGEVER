@@ -36,12 +36,8 @@ function ns:UsageLabel(mode)
 end
 
 local function askReload(label)
-  if not (StaticPopupDialogs and StaticPopup_Show) then return end
-  StaticPopupDialogs.WFO_USAGE_RELOAD = {
-    text = ns.Tr("|cff5cb0ffFORGEVER|r\n\n« " .. label .. " » est choisi.\nL'interface doit être rechargée pour l'appliquer."),
-    button1 = ns.Tr("Recharger maintenant"), button2 = ns.Tr("Plus tard"),
-    OnAccept = function() ReloadUI() end, timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3 }
-  StaticPopup_Show("WFO_USAGE_RELOAD")
+  ns.Ask({ text = "|cff5cb0ffFORGEVER|r\n\n« " .. label .. " » est choisi.\nL'interface doit être rechargée pour l'appliquer.",
+    accept = "Recharger maintenant", cancel = "Plus tard", onAccept = function() ReloadUI() end })
 end
 
 function ns:SetUsageMode(mode)

@@ -28,8 +28,7 @@ local function ask(f, ...)
 end
 local function yes(v) return v ~= nil and not secret(v) and v and true or false end
 local function hidePopup(...)
-  if not StaticPopup_Hide then return end
-  for _, which in ipairs({ ... }) do StaticPopup_Hide(which) end
+  for _, which in ipairs({ ... }) do ns.HidePopup(which) end
 end
 
 ---------------------------------------------------------------------------

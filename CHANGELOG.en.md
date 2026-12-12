@@ -31,6 +31,8 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **Neutral auction houses.** Their 15% cut is counted, and their prices no longer mix with yours.
 - **Guild prices.** They start coming in again after a disconnection.
 - **Enchanting recipes.** The ✓ mark shows again when your reputation is already high enough.
+- **Blocked game actions.** The addon's questions have their own window: "Cancel" on logout and other game buttons are no longer blocked after them.
+- **Error reports.** Other addons' errors are no longer sent as ours.
 - **Transmutes.** The cooldown only shows if you know how to make arcanite.
 
 ## 3.9.9

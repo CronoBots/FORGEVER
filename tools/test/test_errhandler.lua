@@ -37,5 +37,17 @@ raise("Blizzard_X/X.lua", "error(\"action impossible while tainted by 'FORGEVER'
 check("code du jeu bloqué à cause de nous : notée", count() == 2 and #passed == 2)
 raise("Blizzard_X/X.lua", "error(\"action impossible while tainted by 'OpenMap'\", 0)")
 check("code du jeu bloqué par un autre : laissée au jeu", count() == 2 and #passed == 3)
+-- Cas réels reçus de la guilde (décembre 2026) : la pile du jeu contient le gestionnaire lui-même
+local H = "[FORGEVER/Core.lua]:254: in function <FORGEVER/Core.lua:252>"
+local O = ns._ErrorIsOurs
+local function st(...) return table.concat({ ... }, "\n") end
+check("CraftersJournal (« secret » chez lui) : pas à nous",
+  not O("CraftersJournal/ProfessionUI.lua:3868: attempt to index local 'guid' (a secret string value, while execution tainted by 'CraftersJournal')", st("[C]: ?", H)))
+check("RXPGuides : pas à nous", not O("RXPGuides/RXPGuides.lua:284: attempt to perform string conversion on a secret string value (execution tainted by 'RXPGuides')", st(H)))
+check("Auctionator (chemin coupé) : pas à nous", not O("...terface/AddOns/Auctionator/Data_Forever/Suffixes.lua:116: attempt to concatenate a nil value", st(H)))
+check("code du jeu contaminé par OpenMap : pas à nous", not O("GetAuraDataByIndex(): Auras cannot be accessed when secret while tainted by 'OpenMap'", st("[C]: ?", H, "[C]: in function 'GetAuraDataByIndex'")))
+check("notre fichier dans le message : à nous", O("Guide.lua:438: bad argument #1 to '?'", st("[FORGEVER/Guide.lua]:438: in function <FORGEVER/Guide.lua:434>")) == true)
+check("sans fichier, née chez un autre (pile) : pas à nous", not O("HookScript is not allowed on LibQTip tooltips", st("[C]: in function 'HookScript'", "[SomeAddon/Tip.lua]:20: in function <SomeAddon/Tip.lua:18>", "[FORGEVER/Hub.lua]:10: in function <FORGEVER/Hub.lua:5>")))
+check("sans fichier, née chez nous (pile) : à nous", O("HookScript is not allowed on LibQTip tooltips", st("[C]: in function 'HookScript'", "[FORGEVER/Guide.lua]:485: in function <FORGEVER/Guide.lua:480>")) == true)
 check("appel direct sans pile", pcall(ns.LogError, ns, "erreur directe") and count() == 3)
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)"); os.exit(1) end

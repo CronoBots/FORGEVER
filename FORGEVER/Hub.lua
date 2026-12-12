@@ -3785,13 +3785,7 @@ local function showBoard(groups, emptyText, top)
 end
 
 local function editPopup(key, label, onAccept)
-  StaticPopupDialogs[key] = {
-    text = label, button1 = ACCEPT or "OK", button2 = CANCEL or "Annuler", hasEditBox = true, editBoxWidth = 260,
-    OnAccept = function(self) local eb = self.editBox or self.EditBox; onAccept(eb and eb:GetText() or "") end,
-    EditBoxOnEnterPressed = function(self) local p = self:GetParent(); onAccept(self:GetText()); p:Hide() end,
-    timeout = 0, whileDead = true, hideOnEscape = true,
-  }
-  StaticPopup_Show(key)
+  ns.Ask({ text = label, edit = "", accept = ACCEPT or "OK", cancel = CANCEL or "Annuler", onAccept = function(t) onAccept(t or "") end })
 end
 
 

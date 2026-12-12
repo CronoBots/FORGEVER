@@ -288,6 +288,70 @@ function ns.Notice(msg, ...)
   notePut(text)
 end
 
+-- Question à l'écran : notre propre fenêtre, jamais celles du jeu (StaticPopup). Montrées par un addon, les fenêtres
+-- du jeu gardent sa trace : « Annuler » de la déconnexion, puis d'autres actions du jeu, étaient ensuite bloqués
+-- (rapports de la guilde : CancelLogout(), UNKNOWN()). o = { text, accept = "Oui", cancel = "Non", alt = nil,
+-- edit = texte de départ (case à remplir), max = longueur, onAccept(texte), onAlt(), onCancel() }.
+do
+  local dlg, cur -- (question en cours : gardée ici, pas sur le cadre)
+  local function build()
+    local f = CreateFrame("Frame", "FORGEVERQuestion", UIParent, "TooltipBackdropTemplate")
+    f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true); f:EnableMouse(true); f:SetClampedToScreen(true)
+    f:SetPoint("TOP", UIParent, "TOP", 0, -160); f:Hide()
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    f.text:SetPoint("TOP", 0, -18); f.text:SetWidth(330); f.text:SetJustifyH("CENTER"); f.text:SetWordWrap(true)
+    f.edit = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+    f.edit:SetSize(260, 22); f.edit:SetAutoFocus(true); f.edit:Hide()
+    local function button(key)
+      local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+      b:SetSize(110, 22)
+      b:SetScript("OnClick", function() f:Close(key) end)
+      return b
+    end
+    f.ok, f.alt, f.no = button("accept"), button("alt"), button("cancel")
+    f.edit:SetScript("OnEnterPressed", function() f:Close("accept") end)
+    f.edit:SetScript("OnEscapePressed", function() f:Close("cancel") end)
+    function f:Close(how)
+      local o, t = cur, self.edit:IsShown() and self.edit:GetText() or nil
+      cur = nil; self:Hide()
+      if not o then return end
+      local fn = how == "accept" and o.onAccept or how == "alt" and o.onAlt or o.onCancel
+      if fn then local ok, err = pcall(fn, t and strtrim(t) or nil); if not ok and ns.LogError then pcall(ns.LogError, ns, err) end end
+    end
+    f:SetScript("OnHide", function(self) if cur then self:Close("cancel") end end)
+    tinsert(UISpecialFrames, "FORGEVERQuestion") -- (Échap : comme « Non »)
+    return f
+  end
+  function ns.Ask(o)
+    dlg = dlg or build()
+    if cur then local old = cur; cur = nil; if old.onCancel then pcall(old.onCancel) end end
+    local tr = ns.Tr or function(x) return x end
+    dlg.text:SetText(tr(o.text or ""))
+    local y = -24 - (dlg.text:GetStringHeight() or 14)
+    if o.edit ~= nil then
+      dlg.edit:ClearAllPoints(); dlg.edit:SetPoint("TOP", 0, y - 4); dlg.edit:SetMaxLetters(o.max or 255)
+      dlg.edit:SetText(tostring(o.edit)); dlg.edit:Show(); dlg.edit:HighlightText(); y = y - 34
+    else dlg.edit:Hide() end
+    local list = { dlg.ok }
+    dlg.ok:SetText(tr(o.accept or YES or "Oui"))
+    if o.alt then dlg.alt:SetText(tr(o.alt)); dlg.alt:Show(); list[#list + 1] = dlg.alt else dlg.alt:Hide() end
+    dlg.no:SetText(tr(o.cancel or NO or "Non")); list[#list + 1] = dlg.no
+    local w = #list * 116 - 6
+    for i, b in ipairs(list) do b:ClearAllPoints(); b:SetPoint("TOPLEFT", dlg, "TOP", -w / 2 + (i - 1) * 116, y - 8) end
+    dlg:SetSize(math.max(360, w + 30), -y + 44)
+    cur = o
+    dlg:Show()
+  end
+  function ns.AskClose() if dlg and cur then dlg:Close("cancel") end end
+end
+-- Fermer une fenêtre du jeu (invitation, duel…) seulement si elle est ouverte : la fermer laisse notre trace dans ses
+-- fenêtres de question, alors on n'y touche jamais pour rien
+function ns.HidePopup(which)
+  if not StaticPopup_Hide then return end
+  if StaticPopup_Visible and not StaticPopup_Visible(which) then return end
+  pcall(StaticPopup_Hide, which)
+end
+
 -- Version de l'addon (fichier .toc), « ? » si le jeu ne la donne pas
 function ns.WFOVersion()
   local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
@@ -306,22 +370,49 @@ do
     for _, p in ipairs(OURS) do if s:find(p) then return true end end
     return false
   end
+  -- Ligne du gestionnaire d'erreurs lui-même dans une pile (« <FORGEVER/Core.lua:340> ») : notée à son premier appel.
+  -- Les rapports de la guilde l'ont montré : avec elle, chaque pile contenait FORGEVER, et les erreurs de tous les
+  -- addons (CraftersJournal, RXPGuides, Auctionator…) partaient au développeur comme les nôtres, situées « Core.lua ».
+  local handlerMark
+  local function withoutHandler(st)
+    if type(st) ~= "string" then return nil end
+    if not handlerMark then return st end
+    local out = {}
+    for line in st:gmatch("[^\n]+") do if not line:find(handlerMark, 1, true) then out[#out + 1] = line end end
+    return table.concat(out, "\n")
+  end
+  -- Première ligne de code Lua de la pile (pas « [C] », pas le gestionnaire) : là où l'erreur s'est produite
+  local function firstFrame(st)
+    for line in (withoutHandler(st) or ""):gmatch("[^\n]+") do
+      if not line:find("^%s*%[C%]") and not line:find("^%s*%[string") and line:find("%.lua") then return line end
+    end
+  end
   -- « Fichier.lua:12 » de notre code dans une pile d'appels (rapport au développeur)
   function ns.OurFileLine(stack)
     if type(stack) ~= "string" then return "" end
+    stack = withoutHandler(stack)
     return stack:match("(FORGEVER[^%]\n]*%.lua%]?:%d+)") or stack:match("(WowForeverOptimizer[^%]\n]*%.lua%]?:%d+)") or ""
   end
-  -- st : pile d'appels lue par le gestionnaire, sans lui (avec lui, elle citerait toujours ce fichier-ci et les erreurs
-  -- de tous les addons passeraient pour les nôtres)
+  -- Dossier d'addon cité en tête d'un message d'erreur (« CraftersJournal/ProfessionUI.lua:3868: … »), sinon nil
+  local function msgAddon(msg)
+    local a = msg:match("AddOns[/\\]([^/\\]+)[/\\]") or msg:match("^%.*([%w_%-]+)[/\\][^:\n]-%.lua:%d+:")
+    return a
+  end
+  -- st : pile d'appels lue par le gestionnaire (il en est retiré : avec lui, elle citerait toujours ce fichier-ci)
   local function ours(msg, st)
     if type(msg) ~= "string" then return false end
     if hasOurs(msg) then return true end
+    -- « tainted by 'X' » : erreur dans le code du jeu, causée par l'addon X
+    local by = msg:match("tainted by '([^']+)'")
+    if by then return by == ADDON or by:find("^WowForeverOptimizer") ~= nil end
     -- Erreur située dans le fichier d'un autre addon : pas la nôtre, même si FORGEVER est plus bas dans la pile
-    if msg:find("AddOns[/\\]") and not msg:find("Blizzard_") then return false end
-    -- « tainted by 'FORGEVER' » : erreur dans le code du jeu, causée par nous
-    if msg:find("tainted by '" .. ADDON .. "'", 1, true) then return true end
-    return st ~= nil and hasOurs(st)
+    local a = msgAddon(msg)
+    if a and not a:find("^Blizzard_") then return false end
+    -- Sinon : là où l'erreur s'est produite (première ligne de code de la pile)
+    local f = firstFrame(st)
+    return f ~= nil and hasOurs(f)
   end
+  ns._ErrorIsOurs = ours -- (essais)
   function ns:LogError(msg, st)
     -- Chemin court : « Guide.lua:12 »
     msg = tostring(msg or "?"):gsub("^.-Interface[/\\]AddOns[/\\]", ""):gsub("^FORGEVER[/\\]", ""):gsub("^WowForeverOptimizer[/\\]", "")
@@ -348,9 +439,13 @@ do
   end
   if seterrorhandler and prev then
     seterrorhandler(function(msg, ...)
+      if not handlerMark then
+        local okH, me = pcall(debugstack, 2, 1, 0) -- (1 = pcall, 2 = cette fonction)
+        handlerMark = okH and type(me) == "string" and me:match("in function (<[^>]+>)") or nil
+      end
       -- Niveaux : 1 = pcall, 2 = cette fonction, 3 = là où l'erreur s'est produite (à lire ici, pas dans une autre fonction)
       local okS, st = pcall(debugstack, 3, 8, 0)
-      if not okS or type(st) ~= "string" then st = nil end
+      st = okS and withoutHandler(st) or nil
       if ours(msg, st) then
         local ok = pcall(ns.LogError, ns, msg, st)
         if ok then return end
