@@ -92,7 +92,7 @@ function ns.BankByType(layout, q)
   local groups = {}
   for id, r in pairs(by) do
     local name, quality = itemName(id)
-    if q == "" or ns.Fold(name or ""):find(q, 1, true) then
+    if ns.ItemMatches(id, name, q) then
       local cls, sub, loc, kind = 15, 0, "", nil
       if GetInstant then
         local ok, _, _, isub, eloc, _, c, sc = pcall(GetInstant, id)
@@ -349,7 +349,7 @@ function ns.ShowItemGrid(c, q, src)
     cell.id, cell.cnt = id, cnt
     if id then
       local name, quality = itemName(id)
-      local hit = q == "" or (name ~= nil and ns.Fold(name):find(q, 1, true) ~= nil)
+      local hit = ns.ItemMatches(id, name, q)
       if hit then hits = hits + 1 end
       cell.icon:SetTexture(itemIcon(id)); cell.icon:SetAlpha(hit and 1 or 0.15); cell.icon:Show()
       cell.count:SetText((cnt and cnt > 1) and tostring(cnt) or ""); cell.count:SetAlpha(hit and 1 or 0.3)
@@ -411,7 +411,7 @@ function ns.BankTabRows(layout, q, list, hiddenText, missingText)
         local r = seen[id]
         if r == nil then
           local name = itemName(id) or ""
-          r = (q == "" or ns.Fold(name):find(q, 1, true)) and { id = id, n = 0, stacks = 0 } or false
+          r = ns.ItemMatches(id, name, q) and { id = id, n = 0, stacks = 0 } or false
           seen[id] = r
           if r then rows[#rows + 1] = r end
         end

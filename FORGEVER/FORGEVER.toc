@@ -37,6 +37,7 @@ Guide.lua
 Instances.lua
 Saves.lua
 Reals.lua
+ItemSearch.lua
 Bags.lua
 GuildBank.lua
 Auction.lua

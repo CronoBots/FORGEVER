@@ -49,7 +49,10 @@ ns.ConfortDefine("infobulles", "Ce que l'objet vaut pour toi", {
   { key = "tooltipRank", opt = "tooltipRank", parent = "tooltip", label = "Rang de l'objet", desc = "Sa place parmi tous les objets du jeu pour cet emplacement, pour ta spé." },
   { key = "tooltipSpecs", opt = "tooltipSpecs", parent = "tooltip", label = "Rang pour les autres spés", desc = "Ajoute une ligne par spécialisation de ta classe." },
   { key = "tooltipBis", opt = "tooltipBis", label = "BiS par classe et spé", desc = "Pour quelles classes et spés l'objet est dans les 5 premiers d'avant raid, d'après 5 sources (guides et simulation)." },
-  { key = "itemCounts", opt = "itemCounts", label = "Quantité sur tes personnages", desc = "Combien tu en as sur chaque personnage et dans la banque de guilde." },
+  { key = "itemCounts", opt = "itemCounts", label = "Quantité sur tes personnages", desc = "Combien tu en as sur chaque personnage (sacs, banque, courrier, ventes) et dans la banque de guilde. Aussi pour les monnaies." },
+  { key = "itemCountsShift", parent = "itemCounts", label = "Seulement avec Maj", desc = "Les quantités n'apparaissent que si tu gardes Maj enfoncé.", def = false },
+  { key = "itemCountsAllFactions", parent = "itemCounts", label = "Aussi tes personnages de l'autre camp", desc = "Sinon, seulement ceux de ton camp.", def = false },
+  { key = "itemCountsByName", parent = "itemCounts", label = "Personnages par ordre alphabétique", desc = "Sinon, celui qui en a le plus d'abord.", def = false },
   { key = "npcLoot", opt = "npcLoot", label = "Butin des PNJ et des boss", desc = "Au survol, leurs objets qui t'améliorent." },
 }, 10)
 

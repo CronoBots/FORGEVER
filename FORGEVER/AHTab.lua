@@ -855,9 +855,18 @@ end
 local function wait() S.phase, S.waitT = "wait", GetTime() end
 -- Prix de vente prêt : offres lues, ou prix choisi par toi (le jeu ne répond pas : au bout de 4 s, à toi de juger)
 local function sellReady() return S.loaded or S.touched or S.late end
-local function doSell()
+-- Prix en rouge (moins que le marchand, ou bien moins que d'habitude) : une question avant de mettre en vente
+-- (12/12/2026, la protection qu'Auctionator offrait)
+local sellGuard -- (plus bas, avec les conseils de prix)
+local function doSell(forced)
   local x = S.sel
   if not x then return end
+  local warn = forced ~= true and S.phase ~= "confirm" and sellGuard and sellGuard(x, price())
+  if warn then
+    ns.Ask({ text = warn .. "\n\n" .. ns.Tr("Le mettre en vente quand même ?"), accept = "Mettre en vente",
+      onAccept = function() if S.sel == x then doSell(true) end end })
+    return
+  end
   local ok = ns:AHPost(x, qty(), ns.db.ahDuration or 3, price(), S.phase == "confirm")
   if ok == "confirm" then S.phase = "confirm"
   elseif ok then wait()
@@ -1157,6 +1166,11 @@ local function sellNote(x, p)
   if S.why == "skip" then return "Une petite offre bradée à " .. M(S.skipped) .. " est laissée de côté : elle partira vite." end
   if S.why == "low" then return "Au prix le plus bas. À prix égal, la dernière mise en vente part en premier : inutile de baisser." end
   return "Personne n'en vend en ce moment : c'est toi qui fixes le prix."
+end
+sellGuard = function(x, p)
+  if not (ns.isNum(p) and p > 0) then return nil end
+  local note, color = sellNote(x, p)
+  return color == RED_RGB and note and ns.Tr(note) or nil
 end
 local UNITS = { vendor = "%d sous le prix du marchand (%s) : +%s en les lui revendant.", dis = "%d à bon prix, composants estimés à %s : environ +%s.",
   market = "%d sous le prix habituel (%s) : +%s s'ils se revendent à ce prix." }

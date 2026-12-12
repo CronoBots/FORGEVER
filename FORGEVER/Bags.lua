@@ -21,19 +21,26 @@ local function slotInfo(bag, s)
   return id, id and (info.stackCount or 1) or 0
 end
 
--- Lecture des sacs : { [id] = quantité }, place libre, place totale
+-- Lecture des sacs : { [id] = quantité }, place libre, place totale, et le rangement case par case, sac par sac
+-- (comme la banque : pour voir les sacs de tes autres personnages, 12/12/2026)
 local function readBags()
-  local items, free, total = {}, 0, 0
-  if not C_Container then return items, free, total end
-  for _, bag in ipairs(bagList()) do
+  local items, free, total, layout = {}, 0, 0, {}
+  if not C_Container then return items, free, total, layout end
+  for i, bag in ipairs(bagList()) do
     local n = C_Container.GetContainerNumSlots(bag) or 0
     total = total + n
+    local L = n > 0 and { size = n, slots = {} } or nil
+    if L then
+      local ok, name = pcall(C_Container.GetBagName or function() end, bag)
+      L.name = (ok and ns.isStr(name) and name ~= "") and name or (bag == 0 and "Sac à dos" or ("Sac " .. (i - 1)))
+      layout[#layout + 1] = L
+    end
     for s = 1, n do
       local id, cnt = slotInfo(bag, s)
-      if id then items[id] = (items[id] or 0) + cnt else free = free + 1 end
+      if id then items[id] = (items[id] or 0) + cnt; L.slots[s] = id .. ":" .. cnt else free = free + 1 end
     end
   end
-  return items, free, total
+  return items, free, total, layout
 end
 
 -- Banque du personnage sur Forever : des onglets (sacs 6 à 14 : Enum.BagIndex.CharacterBankTab_1…9), que donne
@@ -109,7 +116,7 @@ end
 function ns:ScanInventory()
   if not self.db then return end
   local r = self:MyInventory()
-  r.bags, r.free, r.size = readBags()
+  r.bags, r.free, r.size, r.bagLayout = readBags()
   -- Équipement porté : compté aussi (« porté »)
   local worn = {}
   for slot = 1, 19 do
@@ -169,15 +176,20 @@ function ns:ItemCounts(id)
   local out = {}
   if not (self.db and id) then return out end
   local myFaction = UnitFactionGroup and UnitFactionGroup("player")
+  if self.ConfortOn and self:ConfortOn("itemCountsAllFactions") then myFaction = nil end
   local now = time()
   for who, r in pairs(self:Inventories()) do
     if not r.faction or not myFaction or r.faction == myFaction then
       local b, k, w = (r.bags or {})[id] or 0, (r.bank or {})[id] or 0, (r.worn or {})[id] or 0
-      local a = auctioned(r, id, now)
-      if b + k + w + a > 0 then out[#out + 1] = { who = who, bags = b, bank = k, worn = w, ah = a, class = r.class } end
+      local a, m = auctioned(r, id, now), (r.mail or {})[id] or 0
+      if b + k + w + a + m > 0 then out[#out + 1] = { who = who, bags = b, bank = k, worn = w, ah = a, mail = m, class = r.class } end
     end
   end
-  table.sort(out, function(a, b) return (a.bags + a.bank + a.worn + a.ah) > (b.bags + b.bank + b.worn + b.ah) end)
+  if self.ConfortOn and self:ConfortOn("itemCountsByName") then
+    table.sort(out, function(a, b) return a.who < b.who end)
+  else
+    table.sort(out, function(a, b) return (a.bags + a.bank + a.worn + a.ah + a.mail) > (b.bags + b.bank + b.worn + b.ah + b.mail) end)
+  end
   return out
 end
 
@@ -185,12 +197,13 @@ end
 -- sont à toi ; quand tu n'en as pas d'autre, il n'y a rien à dire.
 function ns:AddCountLines(tooltip, id, head, held)
   if not (self.db and self:Opt("itemCounts") and id) then return end
+  if self.ConfortOn and self:ConfortOn("itemCountsShift") and not (IsShiftKeyDown and IsShiftKeyDown()) then return end
   local counts = self:ItemCounts(id)
   local gb = self.GuildBankCount and self:GuildBankCount(id) or 0
   if #counts == 0 and gb == 0 then return end
   local parts, total = {}, gb
   for _, c in ipairs(counts) do
-    local n = c.bags + c.bank + c.worn + (c.ah or 0)
+    local n = c.bags + c.bank + c.worn + (c.ah or 0) + (c.mail or 0)
     total = total + n
     local cc = c.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
     local name = ns.ShortName and ns.ShortName(c.who) or c.who
@@ -200,6 +213,7 @@ function ns:AddCountLines(tooltip, id, head, held)
     if c.bank > 0 then where[#where + 1] = c.bank .. " banque" end
     if c.worn > 0 then where[#where + 1] = "porté" end
     if (c.ah or 0) > 0 then where[#where + 1] = c.ah .. " HV" end
+    if (c.mail or 0) > 0 then where[#where + 1] = c.mail .. " courrier" end
     parts[#parts + 1] = name .. " |cff9d9d9d" .. table.concat(where, ", ") .. "|r"
   end
   if gb > 0 then parts[#parts + 1] = "|cff40c0ffBanque de guilde|r |cff9d9d9d" .. gb .. "|r" end
@@ -219,19 +233,210 @@ function ns:SearchInventories(query)
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   local seen = {}
   for _, r in pairs(self:Inventories()) do
-    for _, t in ipairs({ r.bags or {}, r.bank or {} }) do
+    for _, t in ipairs({ r.bags or {}, r.bank or {}, r.worn or {}, r.mail or {} }) do
       for id in pairs(t) do
         if not seen[id] then
           seen[id] = true
           local ok, name = pcall(GetInfo, id)
           name = (ok and ns.isStr(name) and name) or (ns.ITEMS_NAME and ns.ITEMS_NAME[id]) or ""
-          if q == "" or ns.Fold(name):find(q, 1, true) then res[#res + 1] = { id = id, name = name } end
+          if ns.ItemMatches(id, name, q) then res[#res + 1] = { id = id, name = name } end
         end
       end
     end
   end
   table.sort(res, function(a, b) return a.name < b.name end)
   return res
+end
+
+---------------------------------------------------------------------------
+-- Courrier (12/12/2026, ce que Syndicator comptait) : ce qui attend dans ta boîte aux lettres, relu à chaque ouverture,
+-- et ce que tu envoies à un de tes personnages, compté chez lui dès l'envoi (jusqu'à ce qu'il ouvre sa boîte).
+---------------------------------------------------------------------------
+local function call(fn, ...) if type(fn) ~= "function" then return nil end local ok, a, b, c, d = pcall(fn, ...); if ok then return a, b, c, d end end
+function ns:ScanMail()
+  if not (self.db and GetInboxNumItems) then return end
+  local n = call(GetInboxNumItems)
+  if not ns.isNum(n) then return end
+  local items = {}
+  for i = 1, n do
+    for j = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
+      local _, id, _, count = call(GetInboxItem, i, j)
+      if ns.isNum(id) and id > 0 then items[id] = (items[id] or 0) + (ns.isNum(count) and count or 1) end
+    end
+  end
+  local r = self:MyInventory()
+  r.mail, r.mailT = items, time()
+end
+
+-- Pièces jointes du courrier en préparation, gardées jusqu'à l'envoi
+local sending, sendTo = {}, nil
+function ns:NoteMailAttachments()
+  wipe(sending)
+  for i = 1, (ATTACHMENTS_MAX_SEND or 12) do
+    local _, id, _, count = call(GetSendMailItem, i)
+    if ns.isNum(id) and id > 0 then sending[#sending + 1] = { id, ns.isNum(count) and count or 1 } end
+  end
+end
+-- Destinataire tapé (« Nom » ou « Nom-Royaume ») → un de tes personnages, ou rien
+function ns:OwnCharacter(name)
+  if not (self.db and ns.isStr(name) and name ~= "") then return nil end
+  local want = ns.Fold(strtrim(name)):match("^([^%-%s]+)")
+  if not want then return nil end
+  for who in pairs(self:Inventories()) do
+    if ns.Fold(who):match("^([^%-%s]+)") == want and who ~= charKey() then return who end
+  end
+  return nil
+end
+function ns:MailSent()
+  local who = sendTo and self:OwnCharacter(sendTo)
+  sendTo = nil
+  if not who then return end
+  local r = self:Inventories()[who]
+  r.mail = r.mail or {}
+  for _, x in ipairs(sending) do r.mail[x[1]] = (r.mail[x[1]] or 0) + x[2] end
+  wipe(sending)
+end
+function ns._MailRecipient(name) sendTo = name end -- (tests)
+
+---------------------------------------------------------------------------
+-- Monnaies de chaque personnage (insignes, honneur…), pour l'infobulle d'une monnaie : combien en a chacun
+---------------------------------------------------------------------------
+function ns:ScanCurrencies()
+  local C = C_CurrencyInfo
+  if not (self.db and C and C.GetCurrencyListSize and C.GetCurrencyListInfo) then return end
+  local n = call(C.GetCurrencyListSize)
+  if not ns.isNum(n) then return end
+  local cur = {}
+  for i = 1, math.min(n, 300) do
+    local info = call(C.GetCurrencyListInfo, i)
+    if type(info) == "table" and not info.isHeader and ns.isNum(info.quantity) and info.quantity > 0 then
+      local id = info.currencyID
+      if not ns.isNum(id) and C.GetCurrencyListLink then id = tonumber((call(C.GetCurrencyListLink, i) or ""):match("currency:(%d+)")) end
+      if ns.isNum(id) then cur[id] = info.quantity end
+    end
+  end
+  self:MyInventory().cur = cur
+end
+function ns:AddCurrencyLines(tooltip, id)
+  if not (self.db and self:Opt("itemCounts") and ns.isNum(id)) then return end
+  if self.ConfortOn and self:ConfortOn("itemCountsShift") and not (IsShiftKeyDown and IsShiftKeyDown()) then return end
+  local me, parts, total, others = charKey(), {}, 0, 0
+  local list = {}
+  for who, r in pairs(self:Inventories()) do
+    local q = type(r.cur) == "table" and r.cur[id]
+    if ns.isNum(q) and q > 0 then list[#list + 1] = { who = who, q = q, class = r.class }; if who ~= me then others = others + 1 end end
+  end
+  if others == 0 then return end
+  table.sort(list, function(a, b) return a.q > b.q end)
+  for _, c in ipairs(list) do
+    total = total + c.q
+    local cc = c.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
+    local name = ns.ShortName and ns.ShortName(c.who) or c.who
+    if cc then name = string.format("|cff%02x%02x%02x%s|r", math.floor(cc.r * 255 + 0.5), math.floor(cc.g * 255 + 0.5), math.floor(cc.b * 255 + 0.5), name) end
+    parts[#parts + 1] = name .. " |cff9d9d9d" .. c.q .. "|r"
+  end
+  for i = 1, #parts, 2 do
+    local l, r = i == 1 and ("Tes personnages (" .. total .. ")") or " ", parts[i] .. (parts[i + 1] and ("  ·  " .. parts[i + 1]) or "")
+    if tooltip.AddDoubleLine then ns.TrAdd2(tooltip, l, r, 1, 1, 1, 1, 1, 1) else ns.TrAdd(tooltip, l .. "  " .. r) end
+  end
+end
+
+---------------------------------------------------------------------------
+-- Les objets cherchés, déplacés d'un clic (12/12/2026, ce que Baganator faisait) : à la banque, des sacs vers la banque
+-- ou l'inverse ; au courrier (onglet Envoyer), joints à la lettre ; chez un marchand, vendus après une question.
+-- Comme un clic droit du joueur sur chaque objet, quelques-uns à la fois, jamais en combat ; rien d'un ensemble ni de ce
+-- que tu as marqué « à garder » n'est vendu.
+---------------------------------------------------------------------------
+local function shown(name) local f = _G[name]; return f and f.IsShown and f:IsShown() and true or false end
+function ns.TransferPlace()
+  if shown("BankFrame") then return "bank" end
+  if shown("SendMailFrame") and shown("MailFrame") then return "mail" end
+  if shown("MerchantFrame") then return "merchant" end
+  return nil
+end
+local function linkName(link) return ns.isStr(link) and link:match("%[(.-)%]") or nil end
+-- Cases qui correspondent à la recherche : { sac, case, objet, quantité, prix de vente }
+function ns:MatchingSlots(from, q)
+  local out = {}
+  if not (C_Container and q and q ~= "") then return out end
+  local bags = {}
+  if from == "bank" then for _, t in ipairs(bankTabs()) do bags[#bags + 1] = t.bag end else bags = bagList() end
+  local sets = (from == "sell" and self.EquipmentSetItemIDs) and self:EquipmentSetItemIDs() or {}
+  for _, bag in ipairs(bags) do
+    for s = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+      local ok, i = pcall(C_Container.GetContainerItemInfo, bag, s)
+      local id = ok and type(i) == "table" and i.itemID
+      if id and not i.isLocked and ns.ItemMatches(id, linkName(i.hyperlink), q) then
+        local keep = from == "sell" and (i.hasNoValue == true or sets[id] or (ns.ConfortIsKept and ns.ConfortIsKept(id)))
+        if not keep then
+          local price = 0
+          if from == "sell" then
+            local ok2, _, _, _, _, _, _, _, _, _, _, p = pcall((C_Item and C_Item.GetItemInfo) or GetItemInfo, id)
+            price = (ok2 and ns.isNum(p) and p or 0) * (i.stackCount or 1)
+          end
+          out[#out + 1] = { bag, s, id, i.stackCount or 1, price }
+        end
+      end
+    end
+  end
+  return out
+end
+local moving = false
+function ns:MoveSlots(list, place, done)
+  if moving or #list == 0 or (InCombatLockdown and InCombatLockdown()) then return false end
+  moving = true
+  local i, moved = 1, 0
+  local step
+  step = function()
+    local ok = pcall(function()
+      for _ = 1, 6 do
+        local x = list[i]
+        if not x or ns.TransferPlace() ~= place or (InCombatLockdown and InCombatLockdown()) then i = #list + 1; break end
+        i = i + 1
+        local info = C_Container.GetContainerItemInfo(x[1], x[2])
+        if info and info.itemID == x[3] and not info.isLocked then C_Container.UseContainerItem(x[1], x[2]); moved = moved + 1 end
+      end
+    end)
+    if ok and i <= #list then C_Timer.After(0.3, step)
+    else moving = false; if done then C_Timer.After(0.5, function() pcall(done, moved) end) end end
+  end
+  step()
+  return true
+end
+function ns:MoveMatching(from, q)
+  local place = ns.TransferPlace()
+  if not place then return end
+  local list = self:MatchingSlots(place == "merchant" and "sell" or from, q)
+  if place == "mail" then
+    local free = 0
+    for k = 1, (ATTACHMENTS_MAX_SEND or 12) do local _, id = call(GetSendMailItem, k); if not id then free = free + 1 end end
+    for k = #list, free + 1, -1 do list[k] = nil end
+  end
+  if #list == 0 then ns.Notice("Aucun objet à déplacer pour cette recherche.") return end
+  local function refresh() if ns.RefreshHubSoon then ns:RefreshHubSoon("bags") end end
+  if place == "merchant" then
+    local total = 0
+    for _, x in ipairs(list) do total = total + x[5] end
+    ns.Ask({ text = ns.FrEn("Vendre " .. ns.N(#list, "objet", "objets") .. " pour " .. ns.MoneyText(total) .. " ?",
+        "Sell " .. #list .. (#list > 1 and " items" or " item") .. " for " .. ns.MoneyText(total) .. "?")
+        .. "\n\n" .. ns.Tr("Tes ensembles et ce que tu gardes ne sont jamais vendus."),
+      onAccept = function() self:MoveSlots(list, "merchant", refresh) end })
+    return
+  end
+  self:MoveSlots(list, place, refresh)
+end
+
+-- Oublier un de tes personnages (supprimé, renommé…) : il disparaît des listes et des infobulles ; il revient s'il se
+-- reconnecte
+function ns.ForgetCharacter(who)
+  if not (ns.db and ns.isStr(who) and who ~= charKey()) then return end
+  local n = ns.ShortName and ns.ShortName(who) or who
+  ns.Ask({ text = ns.FrEn("Oublier " .. n .. " ?", "Forget " .. n .. "?") .. "\n\n"
+      .. ns.Tr("Ses sacs, sa banque, son courrier et son or ne seront plus montrés. Ils reviendront s'il se connecte de nouveau."),
+    onAccept = function()
+      ns:Inventories()[who] = nil
+      if ns.RefreshHubSoon then ns:RefreshHubSoon("bags") end
+    end })
 end
 
 function ns:InitBags()
@@ -268,7 +473,35 @@ function ns:InitBags()
     end
     later()
   end)
-  C_Timer.After(3, function() pcall(ns.ScanInventory, ns) end)
+  C_Timer.After(3, function() pcall(ns.ScanInventory, ns); pcall(ns.ScanCurrencies, ns) end)
+  -- Courrier et monnaies
+  local mail = CreateFrame("Frame")
+  local PLACES = { MAIL_SHOW = true, MAIL_CLOSED = true, MERCHANT_SHOW = true, MERCHANT_CLOSED = true, BANKFRAME_CLOSED = true }
+  for _, ev in ipairs({ "MAIL_INBOX_UPDATE", "MAIL_SEND_INFO_UPDATE", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "CURRENCY_DISPLAY_UPDATE",
+    "MAIL_SHOW", "MAIL_CLOSED", "MERCHANT_SHOW", "MERCHANT_CLOSED", "BANKFRAME_CLOSED" }) do
+    pcall(mail.RegisterEvent, mail, ev)
+  end
+  local curPending = false
+  mail:SetScript("OnEvent", function(_, event)
+    -- (boutons « Déposer », « Joindre », « Vendre » de la page « Sacs et banque »)
+    if PLACES[event] then if ns.RefreshHubSoon then ns:RefreshHubSoon("bags") end return end
+    if event == "MAIL_INBOX_UPDATE" then pcall(ns.ScanMail, ns)
+    elseif event == "MAIL_SEND_INFO_UPDATE" then pcall(ns.NoteMailAttachments, ns)
+    elseif event == "MAIL_SEND_SUCCESS" then pcall(ns.MailSent, ns)
+    elseif event == "MAIL_FAILED" then sendTo = nil
+    elseif not curPending then
+      curPending = true
+      C_Timer.After(2, function() curPending = false; pcall(ns.ScanCurrencies, ns) end)
+    end
+  end)
+  -- (après l'appel du jeu, sans rien changer à l'envoi : seulement le nom du destinataire)
+  if hooksecurefunc and SendMail then pcall(hooksecurefunc, "SendMail", function(name) sendTo = name end) end
+  local TDP = TooltipDataProcessor
+  if TDP and TDP.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Currency then
+    TDP.AddTooltipPostCall(Enum.TooltipDataType.Currency, function(tip, data)
+      if type(data) == "table" and ns.isNum(data.id) then pcall(ns.AddCurrencyLines, ns, tip, data.id) end
+    end)
+  end
   -- Ventes en cours : notées chaque fois que le jeu donne la liste (onglet « Enchères » du jeu, « Mes ventes » de
   -- FORGEVER), et redemandées 5 s après ta dernière mise en vente ou annulation. Rien n'est demandé à l'ouverture de
   -- l'hôtel des ventes : on ne demande rien au jeu avant ton premier clic.

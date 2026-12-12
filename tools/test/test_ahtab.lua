@@ -146,6 +146,15 @@ click(P.offers.rows[2])
 check("clic sur une offre : son prix est repris", priceShown() == 52)
 typed(P.form.copper, 10)
 check("prix sous celui du marchand : prévenu", P.form.note._text:find("Le marchand en donne", 1, true) ~= nil)
+-- Prix en rouge : une question avant de mettre en vente (protection d'Auctionator, 12/12/2026)
+do
+  local realAsk, asked = ns.Ask, nil
+  ns.Ask = function(o) asked = o end
+  typed(P.form.qty, 5)
+  press(P.form.main)
+  check("prix sous le marchand : une question, rien de posté", asked ~= nil and sent("post") == 0 and tostring(asked.text):find("Le marchand en donne", 1, true) ~= nil)
+  ns.Ask = realAsk
+end
 typed(P.form.copper, 50); typed(P.form.qty, 99)
 check("plus que ce que tu as : bouton éteint", P.form.main.disabled and P.form.note._text:find("Tu n'en as que 40", 1, true) ~= nil)
 typed(P.form.qty, 30)

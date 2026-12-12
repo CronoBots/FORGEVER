@@ -3,7 +3,9 @@ local ADDON, ns = ...
 -- Confort, sacs du jeu (12/12/2026, pour se passer de Baganator) : niveau d'objet sur les armes et armures, camelote en
 -- noir et blanc, teinte rouge sur ce que tu ne peux pas utiliser, objets sans intérêt assombris chez le PNJ ouvert (marchand : ce qui ne se vend pas ;
 -- hôtel des ventes, courrier, échange : ce qui est lié), objets identiques qui clignotent avec Alt, et tri du jeu à
--- l'ouverture des sacs. Idées tirées de la page publique de Baganator et des réglages du joueur ; code propre à FORGEVER.
+-- l'ouverture des sacs ; ajoutés le même jour : cadre bleu des objets d'un ensemble, « LqE » / « LqU » sur ce qui n'est pas
+-- encore lié, et les mêmes repères sur les cases de la banque. Idées tirées de la page publique de Baganator et des
+-- réglages du joueur ; code propre à FORGEVER.
 -- Les fenêtres du jeu ne sont pas modifiées : nos textures et textes sont posés dessus et gardés à part (table faible),
 -- rien n'est écrit dans les données des boutons. Le tri est celui du bouton du jeu (C_Container.SortBags), lancé depuis
 -- l'ouverture des sacs par le joueur, jamais en combat ni avec une fenêtre de PNJ ouverte (vente en cours, banque…).
@@ -15,17 +17,33 @@ ns.ConfortDefine("cadres", "Icônes des sacs", {
   { key = "bagUnusable", label = "En rouge ce que tu ne peux pas utiliser", desc = "Classe, niveau, métier ou recette déjà connue, comme l'infobulle l'écrit en rouge.", def = true },
   { key = "bagFade", label = "Assombrir ce qui ne sert pas chez le PNJ", desc = "Chez un marchand : ce qui ne se vend pas. À l'hôtel des ventes, au courrier et en échange : ce qui est lié.", def = true },
   { key = "bagAltSame", label = "Alt : les objets identiques clignotent", desc = "Garde Alt enfoncé en survolant un objet de tes sacs.", def = true },
+  { key = "bagSetMark", label = "Cadre bleu sur les objets de tes ensembles", desc = "Ceux du gestionnaire d'équipement et des ensembles de l'addon.", def = true },
+  { key = "bagBoE", label = "« LqE » sur les objets liés quand équipés", desc = "En haut à droite, tant qu'ils ne sont pas liés : ils peuvent encore se vendre ou s'échanger.", def = true },
+  { key = "bagBankToo", label = "Les mêmes repères dans la banque", desc = "Niveau d'objet, camelote, rouge, cadre bleu… aussi sur les cases de la banque.", def = true },
 }, 12)
 
 local marks = setmetatable({}, { __mode = "k" }) -- bouton du jeu → nos textures (rien n'est écrit sur le bouton)
+local bankButtons = setmetatable({}, { __mode = "k" }) -- cases de la banque (repères seulement si « bagBankToo »)
 local npc = {}   -- fenêtres de PNJ ouvertes : merchant, bank, guildbank, mail, trade, ah
 local same       -- objet survolé avec Alt
-local lvlCache, redCache = {}, {}
+local lvlCache, redCache, bindCache = {}, {}, {}
+local setIds -- objets des ensembles, relus à chaque passage
 local function on(k) return ns.ConfortOn and ns:ConfortOn(k) end
 local function num(v) return ns.isNum(v) and v or nil end
 
--- Boutons des sacs affichés : fn(bouton, sac, case)
+-- Boutons des sacs affichés : fn(bouton, sac, case) ; puis ceux de la banque ouverte (onglet affiché)
+local function bankButtonsOf(fn)
+  local bp = BankPanel or (BankFrame and BankFrame.BankPanel)
+  if not (bp and bp.IsShown and bp:IsShown() and bp.EnumerateValidItems) then return end
+  pcall(function()
+    for b in bp:EnumerateValidItems() do
+      local bag, slot = b.GetBankTabID and b:GetBankTabID(), b.GetContainerSlotID and b:GetContainerSlotID()
+      if bag and slot then bankButtons[b] = true; fn(b, bag, slot) end
+    end
+  end)
+end
 local function buttons(fn)
+  bankButtonsOf(fn)
   if ContainerFrameUtil_EnumerateContainerFrames then
     local ok = pcall(function()
       for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do
@@ -89,6 +107,17 @@ local function unusable(bag, slot, link)
   return v
 end
 
+-- Lié quand équipé (2) ou quand utilisé (3), d'après le jeu
+local function bindType(link)
+  local v = bindCache[link]
+  if v == nil then
+    local ok, _, _, _, _, _, _, _, _, _, _, _, _, _, bind = pcall((C_Item and C_Item.GetItemInfo) or GetItemInfo, link)
+    v = ok and ns.isNum(bind) and bind or false
+    if v ~= false then bindCache[link] = v end
+  end
+  return v or nil
+end
+
 local function marksOf(b)
   local m = marks[b]
   if m then return m end
@@ -108,7 +137,20 @@ local function marksOf(b)
     ag:SetLooping("BOUNCE"); m.anim = ag
   end
   m.lvl = ns.TrFS(b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")); m.lvl:SetPoint("BOTTOMLEFT", 3, 3); m.lvl:SetJustifyH("LEFT")
-  for _, x in ipairs({ m.red, m.fade, m.grey, m.glow, m.lvl }) do x:Hide() end
+  m.boe = ns.TrFS(b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")); m.boe:SetPoint("TOPRIGHT", -2, -3); m.boe:SetJustifyH("RIGHT")
+  m.boe:SetTextColor(0.55, 0.85, 1)
+  -- Cadre des ensembles : quatre traits fins au bord de l'icône
+  m.set = {}
+  local box = icon or b
+  for k, p in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+    local t = b:CreateTexture(nil, "OVERLAY", nil, 5)
+    t:SetColorTexture(0.3, 0.7, 1, 0.95)
+    t:SetPoint(p[1], box, p[1]); t:SetPoint(p[2], box, p[2])
+    if k <= 2 then t:SetHeight(2) else t:SetWidth(2) end
+    m.set[k] = t
+  end
+  m.all = { m.red, m.fade, m.grey, m.glow, m.lvl, m.boe, m.set[1], m.set[2], m.set[3], m.set[4] }
+  for _, x in ipairs(m.all) do x:Hide() end
   marks[b] = m
   return m
 end
@@ -117,8 +159,8 @@ local function paint(b, bag, slot)
   local i = bag >= 0 and itemInfo(bag, slot) or nil
   local link = i and ns.isStr(i.hyperlink) and i.hyperlink or nil
   local m = marks[b]
-  if not link then
-    if m then for _, x in ipairs({ m.red, m.fade, m.grey, m.glow, m.lvl }) do x:Hide() end; if m.anim then m.anim:Stop() end end
+  if not link or (bankButtons[b] and not on("bagBankToo")) then
+    if m then for _, x in ipairs(m.all) do x:Hide() end; if m.anim then m.anim:Stop() end end
     return
   end
   local lvl = on("bagIlvl") and itemLevel(link)
@@ -128,8 +170,13 @@ local function paint(b, bag, slot)
   local id = i.itemID
   local grey = on("bagGreyJunk") and i.iconFileID ~= nil and not (ns.ConfortIsKept and ns.ConfortIsKept(id))
     and (i.quality == 0 or (ns.ConfortIsJunk and ns.ConfortIsJunk(id) and true or false))
-  if not (lvl or red or fade or glow or grey or m) then return end
+  local inSet = on("bagSetMark") and setIds ~= nil and setIds[id] and true or false
+  local bind = on("bagBoE") and i.isBound ~= true and bindType(link)
+  local boe = (bind == 2 and "LqE") or (bind == 3 and "LqU") or nil
+  if not (lvl or red or fade or glow or grey or inSet or boe or m) then return end
   m = m or marksOf(b)
+  for _, t in ipairs(m.set) do t:SetShown(inSet) end
+  if boe then m.boe:SetText(boe); m.boe:Show() else m.boe:Hide() end
   if grey then m.grey:SetTexture(i.iconFileID); m.grey:SetDesaturated(true); m.grey:Show() else m.grey:Hide() end
   if lvl then m.lvl:SetText(tostring(math.floor(lvl + 0.5))); m.lvl:Show() else m.lvl:Hide() end
   m.red:SetShown(red and true or false)
@@ -138,7 +185,11 @@ local function paint(b, bag, slot)
   if m.anim then if glow then m.anim:Play() else m.anim:Stop() end end
 end
 
-function ns.UpdateBagIcons() buttons(paint) end
+function ns.UpdateBagIcons()
+  setIds = nil
+  if on("bagSetMark") and ns.EquipmentSetItemIDs then local ok, ids = pcall(ns.EquipmentSetItemIDs, ns); setIds = ok and ids or nil end
+  buttons(paint)
+end
 local pending = false
 function ns.ScheduleBagIcons()
   if pending then return end
@@ -186,6 +237,13 @@ local function hookAll()
   end)
   for i = 1, (NUM_CONTAINER_FRAMES or 13) do hook(_G["ContainerFrame" .. i]) end
   hook(ContainerFrameCombinedBags)
+  -- Banque : à l'ouverture et à chaque changement d'onglet (après le jeu, sans rien changer à ses boutons)
+  local bp = BankPanel or (BankFrame and BankFrame.BankPanel)
+  if bp and bp.HookScript and not hooked[bp] then
+    hooked[bp] = true
+    bp:HookScript("OnShow", function() ns.ScheduleBagIcons() end)
+    if hooksecurefunc and bp.GenerateItemSlotsForSelectedTab then pcall(hooksecurefunc, bp, "GenerateItemSlotsForSelectedTab", function() ns.ScheduleBagIcons() end) end
+  end
 end
 
 -- Fenêtres de PNJ ouvertes (assombrir, pas de tri)
@@ -197,7 +255,7 @@ local CLEAR = { PLAYER_LEVEL_UP = true, SKILL_LINES_CHANGED = true, LEARNED_SPEL
 local ev = CreateFrame("Frame")
 for e in pairs(NPC) do pcall(ev.RegisterEvent, ev, e) end
 for e in pairs(CLEAR) do pcall(ev.RegisterEvent, ev, e) end
-for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "MODIFIER_STATE_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
+for _, e in ipairs({ "PLAYER_LOGIN", "BAG_UPDATE_DELAYED", "MODIFIER_STATE_CHANGED", "EQUIPMENT_SETS_CHANGED", "PLAYERBANKSLOTS_CHANGED" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function(_, event, a1, a2)
   if event == "PLAYER_LOGIN" then hookAll() return end
   local n = NPC[event]
@@ -217,12 +275,12 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
   end
   ns.ScheduleBagIcons() -- BAG_UPDATE_DELAYED
 end)
-ns.ConfortWhen({ "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame" }, function() ns.ScheduleBagIcons() end)
+ns.ConfortWhen({ "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame", "bagSetMark", "bagBoE", "bagBankToo" }, function() ns.ScheduleBagIcons() end)
 
 -- Tes réglages de Baganator, repris une seule fois (12/12/2026), comme ceux de OneForAll : seulement ses réglages
 -- enregistrés, lus tant qu'il est encore chargé ; ce que tu as déjà réglé ici n'est pas touché.
 local FROM_BAGANATOR = { bagSort = "auto_sort_on_open", bagUnusable = "icon_mark_unusable", bagFade = "icon_context_fading",
-  bagAltSame = "icon_flash_similar_alt", bagGreyJunk = "icon_grey_junk" }
+  bagAltSame = "icon_flash_similar_alt", bagGreyJunk = "icon_grey_junk", bagSetMark = "icon_equipment_set_border" }
 local function hasCorner(p, what)
   for k, v in pairs(p) do
     if type(k) == "string" and k:find("^icon_.+_corner_array$") and type(v) == "table" then

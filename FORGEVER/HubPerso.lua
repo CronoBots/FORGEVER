@@ -1833,7 +1833,7 @@ end
 -- Personnage dont la banque est montrée : le tien, ou celui choisi parmi ceux dont la banque est connue
 local function bankWho()
   local me, list = myCharKey(), {}
-  for who, r in pairs(ns:Inventories()) do if r.bankLayout or who == me then list[#list + 1] = who end end
+  for who, r in pairs(ns:Inventories()) do if r.bankLayout or r.bagLayout or who == me then list[#list + 1] = who end end
   table.sort(list, function(x, y) if (x == me) ~= (y == me) then return x == me end return x < y end)
   local who = me
   for _, w in ipairs(list) do if w == hub.pbWho then who = w end end
@@ -1860,8 +1860,10 @@ local function charsList()
       sub = string.format("Sacs : %d / %d libres%s", r.free or 0, r.size or 0,
         r.bankSize and string.format(" · banque : %d / %d libres (vue le %s)", r.bankFree or 0, r.bankSize, date("%d/%m", r.bankT or 0)) or " · banque : pas encore vue"),
       right = ns.MoneyText(r.money or 0), right2 = r.t and ("vu le " .. date("%d/%m %H:%M", r.t)) or "",
-      tip = r.bankLayout and "Clic : sa banque, case par case" or nil,
-      onClick = r.bankLayout and function() hub.pbWho = who; hub.bagView = bankView(); resetScroll(); ns:ShowHub("bags") end or nil }
+      tip = (r.bankLayout and "Clic : sa banque, case par case" or "")
+        .. (who ~= myCharKey() and ((r.bankLayout and "\n" or "") .. "Clic droit : l'oublier") or ""),
+      onClick = r.bankLayout and function() hub.pbWho, hub.pbWhat = who, "bank"; hub.bagView = bankView(); resetScroll(); ns:ShowHub("bags") end or nil,
+      onRightClick = who ~= myCharKey() and function() ns.ForgetCharacter(who) end or nil }
   end
   local q = hub.query or ""
   if q ~= "" then
@@ -1871,7 +1873,7 @@ local function charsList()
       if i > 150 then break end
       local parts = {}
       for _, c in ipairs(ns:ItemCounts(x.id)) do
-        parts[#parts + 1] = ns.ShortName(c.who) .. " " .. (c.bags + c.bank + c.worn + (c.ah or 0))
+        parts[#parts + 1] = ns.ShortName(c.who) .. " " .. (c.bags + c.bank + c.worn + (c.ah or 0) + (c.mail or 0))
       end
       local gb = ns.GuildBankCount and ns:GuildBankCount(x.id) or 0
       if gb > 0 then parts[#parts + 1] = "guilde " .. gb end
@@ -1883,6 +1885,21 @@ local function charsList()
   showRows(list)
 end
 
+-- Chez le banquier, au courrier ou chez un marchand : les objets cherchés, déplacés d'un clic (Bags.lua)
+local function transferButtons(i, q)
+  local place = q ~= "" and ns.TransferPlace and ns.TransferPlace()
+  if not place then return end
+  local function button(k, label, from)
+    local n = #ns:MatchingSlots(place == "merchant" and "sell" or from, q)
+    local b = toolButton(k, label .. " (" .. n .. ")", 150, function() ns:MoveMatching(from, q) end)
+    b.tip = "Les objets qui correspondent à la recherche, quelques-uns à la fois, comme un clic droit sur chacun."
+    if n == 0 then b:SetUsable(false) end
+  end
+  if place == "bank" then button(i, "Déposer à la banque", "bags"); button(i + 1, "Retirer de la banque", "bank")
+  elseif place == "mail" then button(i, "Joindre au courrier", "bags")
+  else button(i, "Vendre", "sell") end
+end
+
 PAGE_FUNCS.bags = function()
   clearToolbar()
   hub.pageTitle:SetText("Sacs et banque")
@@ -1891,11 +1908,21 @@ PAGE_FUNCS.bags = function()
   local onBank = view ~= "chars"
   -- Une liste : la banque d'un personnage (la tienne d'abord), ou tous tes personnages ; une autre : le rangement
   local who, chars = bankWho()
+  local bagsOf = hub.pbWhat == "bags"
   local choices = {}
-  for i, w in ipairs(chars) do choices[i] = { w, "Banque de " .. ns.ShortName(w), "banque de " .. ns.ShortName(w) } end
+  for _, w in ipairs(chars) do
+    choices[#choices + 1] = { w, "Banque de " .. ns.ShortName(w), "banque de " .. ns.ShortName(w) }
+    local rw = ns:Inventories()[w]
+    if rw and (rw.bagLayout or w == myCharKey()) then choices[#choices + 1] = { "bags:" .. w, "Sacs de " .. ns.ShortName(w), "sacs de " .. ns.ShortName(w) } end
+  end
   choices[#choices + 1] = { "*", "Or et place de mes personnages", "or et place" }
-  ns._ToolChoice(1, "Afficher", choices, onBank and who or "*", function(v)
-    if v == "*" then hub.bagView = "chars" else hub.pbWho, hub.pbTab = v, 1; hub.bagView = onBank and view or bankView() end
+  ns._ToolChoice(1, "Afficher", choices, onBank and ((bagsOf and "bags:" or "") .. who) or "*", function(v)
+    if v == "*" then hub.bagView = "chars"
+    else
+      local b = v:match("^bags:(.+)$")
+      hub.pbWho, hub.pbTab, hub.pbWhat = b or v, 1, b and "bags" or "bank"
+      hub.bagView = onBank and view or bankView()
+    end
     resetScroll(); ns:ShowHub("bags")
   end)
   -- (enchanteur : un clic par objet, ConfortDesenchant.lua)
@@ -1909,6 +1936,30 @@ PAGE_FUNCS.bags = function()
     if ns.db then ns.db.pbLayout = (v ~= "type") and v or nil end
     resetScroll(); ns:ShowHub("bags")
   end)
+  transferButtons(ns:CanDisenchant() and 4 or 3, q)
+  -- Sacs d'un personnage : les mêmes vues que la banque
+  if bagsOf then
+    if who == myCharKey() then pcall(ns.ScanInventory, ns); r = ns:Inventories()[who] or r end
+    local titleB = "Sacs de " .. name
+    hub.pageSub:SetText(titleB .. ", " .. (r.t and ("vus le " .. date("%d/%m à %H:%M", r.t)) or "pas encore vus") .. ". " .. PRIVATE)
+    local none = "Les sacs de " .. name .. " seront connus à sa prochaine connexion."
+    local empty = q ~= "" and "Aucun objet de ces sacs ne correspond à la recherche." or "Sacs vides."
+    if not r.bagLayout then showRows({}, none) return end
+    if view == "type" then ns.ShowBankByType(r.bagLayout, q, empty) return end
+    if view == "grid" then
+      BANK_SRC.title, BANK_SRC.notSeen = titleB, none
+      BANK_SRC.refresh = function()
+        local r2 = ns:Inventories()[who] or {}
+        ns.ShowItemGrid({ layout = r2.bagLayout }, hub.query and ns.Fold(hub.query) or "", BANK_SRC)
+      end
+      ns.ShowItemGrid({ layout = r.bagLayout }, q, BANK_SRC)
+      return
+    end
+    local list = { { title = titleB, quality = 1, icon = "Interface\\Icons\\INV_Misc_Bag_08", right = (r.size or 0) - (r.free or 0) .. "/" .. (r.size or 0) .. " cases" } }
+    ns.BankTypeRows(r.bagLayout, q, list)
+    showRows(list, empty)
+    return
+  end
   local seen = r.bankT and r.bankLayout and ("vue le " .. date("%d/%m à %H:%M", r.bankT)) or "pas encore vue"
   hub.pageSub:SetText("Banque de " .. name .. ", " .. seen .. ". " .. PRIVATE)
   -- Par type : tous les onglets réunis, rangés en Équipement, Consommables, Composants… (HubBank.lua)
