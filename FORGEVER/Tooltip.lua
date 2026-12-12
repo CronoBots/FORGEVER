@@ -307,6 +307,22 @@ local function SellLines(tooltip, id, link, head, dbl, n, suffix, bound)
   end
 end
 
+-- Ligne « où l'obtenir » d'un objet de la base, gardée jusqu'au prochain changement (même texte qu'avec le score)
+local srcCache, srcGen = {}, nil
+local function sourceLine(link)
+  if srcGen ~= ns.gen then wipe(srcCache); srcGen = ns.gen end
+  local s = srcCache[link]
+  if s == nil then
+    local okI, info = pcall(ns.ItemInfo, link)
+    local d = okI and info and info.db
+    local okS, text = false, nil
+    if d and ns.isStr(d.src) and d.src ~= "" then okS, text = pcall(ns.SourceText, ns, d) end
+    s = okS and ns.isStr(text) and text ~= "Source inconnue" and (GREY .. text .. "|r") or false
+    srcCache[link] = s
+  end
+  return s or nil
+end
+
 local function OnTooltipItem(tooltip)
   if not tooltip or not tooltip.AddLine then return end
   -- Guilde seulement : aucune ligne dans les infobulles
@@ -345,6 +361,11 @@ local function OnTooltipItem(tooltip)
     end
     -- (objet à toi, dans tes sacs ou sur toi : tu sais déjà où tu l'as eu)
     if lines.source and not (held or bound) then ns.TrAdd(tooltip, lines.source, 1, 1, 1) end
+  end
+  -- D'où vient l'objet (boss, quête, marchand…), aussi sans le score : Réglages › Infobulles › Objets
+  if not (lines and #lines > 0 and lines.source and not (held or bound)) and ns:ConfortOn("bossDrops") and not isCompareTip(tooltip) then
+    local src = sourceLine(link)
+    if src then head(); ns.TrAdd(tooltip, src, 1, 1, 1) end
   end
   -- Objet que tu sais fabriquer : coût de revient et marge
   if ns.db and ns.CraftTooltipLines then

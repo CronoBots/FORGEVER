@@ -15,6 +15,8 @@ ns.ConfortDefine("infobulles", "Objets", {
   { key = "deValue", label = "Valeur du désenchantement", desc = "Ce que rapportent en moyenne ses composants à l'hôtel des ventes. Une estimation, avec tes prix.", def = false, ofa = "deValue" },
   { key = "deMats", label = "Composants du désenchantement", desc = "Ce que l'objet peut donner, et avec quelles chances.", def = false, ofa = "deMats" },
   { key = "recipeTip", label = "Qui connaît cette recette", desc = "Sur un plan, une formule ou un patron : toi, tes personnages et les artisans de ta guilde.", def = false, ofa = "recipeTip" },
+  { key = "bossDrops", label = "D'où vient l'objet", desc = "Le boss qui le donne, ou la quête, le marchand… même quand le score n'est pas affiché.", def = false, ofa = "bossDrops", ofaDef = true },
+  { key = "questLeftTip", label = "Objet de quête à jeter", desc = "Dit dans l'infobulle quand ses quêtes sont finies ou abandonnées.", def = false },
   { key = "crateTip", label = "Caisses et commissions", desc = "Le lot le moins cher d'une caisse détournée, et si ton personnage a déjà fait une commission d'artisan.", def = false },
   { key = "hideAppearance", label = "Cacher « Apparence non collectée »", desc = "Retire cette ligne du jeu dans l'infobulle des objets.", def = false, ofa = "hideAppearance" },
   { key = "compareShift", label = "Comparer seulement avec Maj", desc = "L'objet que tu portes ne s'affiche à côté que si tu tiens Maj. C'est un réglage du jeu.", cvar = "alwaysCompareItems", inverse = true, cvarCombat = true },
@@ -300,7 +302,13 @@ local function markLine(tooltip, id, _, head)
   head()
   if kept then ns.TrAdd(tooltip, "Marqué : à garder", 0.45, 0.85, 0.5) else ns.TrAdd(tooltip, "Marqué : à vendre", 1, 0.82, 0) end
 end
-ns.TOOLTIP_EXTRA = { disenchantLines, recipeLines, markLine }
+-- Objet de quête dont les quêtes sont finies ou abandonnées (ConfortSacs.lua)
+local function leftLine(tooltip, id, _, head)
+  if not (ns:ConfortOn("questLeftTip") and ns.QuestLeftover and ns.QuestLeftover(id)) then return end
+  head()
+  ns.TrAdd(tooltip, "Quête finie : tu peux le jeter", 0.62, 0.62, 0.62)
+end
+ns.TOOLTIP_EXTRA = { disenchantLines, recipeLines, markLine, leftLine }
 
 ---------------------------------------------------------------------------
 -- Herbes et filons : compétence nécessaire
