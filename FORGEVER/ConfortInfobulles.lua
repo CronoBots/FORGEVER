@@ -17,6 +17,7 @@ ns.ConfortDefine("infobulles", "Objets", {
   { key = "recipeTip", label = "Qui connaît cette recette", desc = "Sur un plan, une formule ou un patron : toi, tes personnages et les artisans de ta guilde.", def = false, ofa = "recipeTip" },
   { key = "bossDrops", label = "D'où vient l'objet", desc = "Le boss qui le donne, ou la quête, le marchand… même quand le score n'est pas affiché.", def = false, ofa = "bossDrops", ofaDef = true },
   { key = "questLeftTip", label = "Objet de quête à jeter", desc = "Dit dans l'infobulle quand ses quêtes sont finies ou abandonnées.", def = false },
+  { key = "ownBetter", label = "Tu possèdes mieux", desc = "Dit dans l'infobulle quand une pièce de tes sacs ou de ta banque est meilleure pour ta spé.", def = false, ofa = "gearValue", ofaDef = true },
   { key = "crateTip", label = "Caisses et commissions", desc = "Le lot le moins cher d'une caisse détournée, et si ton personnage a déjà fait une commission d'artisan.", def = false },
   { key = "hideAppearance", label = "Cacher « Apparence non collectée »", desc = "Retire cette ligne du jeu dans l'infobulle des objets.", def = false, ofa = "hideAppearance" },
   { key = "compareShift", label = "Comparer seulement avec Maj", desc = "L'objet que tu portes ne s'affiche à côté que si tu tiens Maj. C'est un réglage du jeu.", cvar = "alwaysCompareItems", inverse = true, cvarCombat = true },
@@ -46,7 +47,7 @@ ns.ConfortDefine("equip", "Ton équipement", {
     def = false, changed = function() ns._lvlW = nil; if ns.InvalidateCaches then ns:InvalidateCaches("poids") end; if ns.RefreshHub then pcall(ns.RefreshHub, ns) end end },
   { key = "setPrompt", opt = "setPrompt", label = "Proposer l'équipement de la spé", desc = "Quand tu changes de spé, un bouton met son équipement en un clic." },
   { key = "setSpec", label = "Mettre un ensemble choisit sa spé", desc = "Les scores et les flèches suivent alors cette spé. « Automatique » les remet sur tes talents.", def = false, ofa = "gearSetSpec", ofaDef = true },
-  { key = "setQuick", label = "Maj + clic droit : dans l'ensemble de ta spé", desc = "Une pièce de tes sacs est mise, et retenue dans l'ensemble de ta spé actuelle.", def = false, ofa = "gearSetQuick", ofaDef = true },
+  { key = "setQuick", label = "Maj + clic droit : dans un ensemble", desc = "Sur une pièce de tes sacs : la mettre et la garder dans l'ensemble de ta spé, ou la garder pour un autre ensemble. Tu es prévenu si elle va se lier à toi.", def = false, ofa = "gearSetQuick", ofaDef = true },
   { key = "autoEquip", opt = "autoEquip", label = "Équiper les améliorations liées", desc = "Hors combat, équipe seul un objet déjà lié qui t'améliore." },
   { key = "manaAdjust", opt = "manaAdjust", label = "Intelligence selon ton usage du mana", desc = "Pour les classes qui utilisent peu de mana (chasseur, chaman amélioration…)." },
 }, 20)
@@ -308,7 +309,15 @@ local function leftLine(tooltip, id, _, head)
   head()
   ns.TrAdd(tooltip, "Quête finie : tu peux le jeter", 0.62, 0.62, 0.62)
 end
-ns.TOOLTIP_EXTRA = { disenchantLines, recipeLines, markLine, leftLine }
+-- Une pièce de tes sacs ou de ta banque meilleure que cet objet pour ta spé (Ensembles.lua)
+local function ownLine(tooltip, _, link, head)
+  if not (ns:ConfortOn("ownBetter") and ns.OwnBetter) then return end
+  local b = ns:OwnBetter(link)
+  if not b then return end
+  head()
+  tooltip:AddLine("|cffff8080" .. ns.Tr("Tu possèdes mieux :") .. "|r " .. b.link .. " |cff9a9a9a· " .. ns.Tr(b.where == "bank" and "banque" or "sacs") .. "|r")
+end
+ns.TOOLTIP_EXTRA = { disenchantLines, recipeLines, markLine, leftLine, ownLine }
 
 ---------------------------------------------------------------------------
 -- Herbes et filons : compétence nécessaire
