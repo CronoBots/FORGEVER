@@ -234,6 +234,39 @@ local function compareRows()
 end
 
 ---------------------------------------------------------------------------
+-- Crochetage des voleurs : où monter, étape par étape (PlanMetier.lua)
+---------------------------------------------------------------------------
+local function lockpickPage(left)
+  local rank, max = ns.LockpickSkill()
+  rank, max = rank or 0, max or 0
+  local cap = ns.LockpickCap()
+  hub.pageSub:SetText(ns.Tr("Crochetage") .. " " .. rank .. "/" .. max .. ". " .. ns.FrEn("Ta compétence ne dépasse pas 5 fois ton niveau : jusqu'à " .. cap .. " aujourd'hui.",
+    "Your skill can't go past 5 times your level: up to " .. cap .. " today."))
+  local list = {}
+  if rank >= cap and cap < 300 then
+    list[#list + 1] = { key = "lockcap", title = ns.FrEn("Au plafond de ton niveau (" .. cap .. ")", "At your level's cap (" .. cap .. ")"), titleColor = GOLD_T, quality = 1,
+      icon = ICON .. "INV_Misc_PocketWatch_01", noWish = true, sub = "Prends un niveau pour pouvoir monter encore." }
+  end
+  list[#list + 1] = { header = ns.FrEn("Où monter", "Where to level") }
+  for i, st in ipairs(ns.LOCKPICK_STEPS) do
+    local done, now = rank >= st[2], rank >= st[1] and rank < st[2]
+    local z = {}
+    for k, m in ipairs(st[3]) do z[k] = mapName(m) end
+    list[#list + 1] = { key = "lock:" .. i, title = ns.FrEn("De " .. st[1] .. " à " .. st[2], "From " .. st[1] .. " to " .. st[2]) .. " · " .. table.concat(z, ", "),
+      titleColor = done and GREY_T or now and GOLD_T or nil, quality = 1, icon = ns.LOCKPICK_ICON, noWish = true, sub = ns.FrEn(st[4][1], st[4][2]),
+      right = done and ns.FrEn("fait", "done") or now and ns.FrEn("en cours", "now") or nil, rightColor = done and GREY_T or nil,
+      tip = "Clic : voir sur la carte", onClick = function() ns.OpenMapOn(st[3][1]) end }
+  end
+  showTiles({
+    { rank .. " / 300", "Ta compétence", ns.LOCKPICK_ICON, rank / 300 * 100 },
+    { tostring(cap), "Plafond à ton niveau", ICON .. "INV_Misc_PocketWatch_01" },
+    { tostring(math.max(0, cap - rank)), "Points à gagner aujourd'hui", ICON .. "Spell_ChargePositive" },
+  }, nil, left)
+  placeList(LIST_TOP - 88, left)
+  showRows(list, "Rien à proposer pour l'instant.")
+end
+
+---------------------------------------------------------------------------
 -- La page
 ---------------------------------------------------------------------------
 function ns._ProfPlan(profs)
@@ -262,6 +295,7 @@ function ns._ProfPlan(profs)
     showRows(compareRows(), "Rien à comparer pour l'instant.")
     return
   end
+  if line == ns.LOCKPICK then return lockpickPage(left) end -- (voleur : le crochetage)
   local cur = { skillLine = line, rank = 0, max = 0 }
   for _, p in ipairs(profs) do if p.skillLine == line then cur = p end end
   local rank, max = cur.rank, cur.max

@@ -29,6 +29,11 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Notes des quêtes de donjon (InstNotesData.lua)** : conseils de chaque quête (textes anglais et français) d'après
   l'addon [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later ;
   français remis au tutoiement pour FORGEVER (tools/i18n/notes_tu.txt). Généré par tools/gen_dungeon_notes.lua.
+- **Crochetage des voleurs (PlanMetier.lua)** : où monter de 1 à 300 (coffres et cantines, zones, paliers) d'après le
+  guide de récolte de l'addon [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence
+  GPL-3.0-or-later (Data/GatheringGuide.lua, lui-même d'après les guides Forever de wow-professions.com) ; textes écrits
+  pour FORGEVER. Marge « assez 9 fois sur 10 » du plan de métier : même principe (loi normale, 1,2816 écart type) que
+  l'aide à la montée de métier de OneForAll ; calcul écrit pour FORGEVER.
 - **Objets de campement (CampementData.lua)** : effet de chaque objet et sa traduction française d'après l'addon
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later. Généré par
   tools/gen_camping.lua.

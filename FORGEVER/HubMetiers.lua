@@ -418,6 +418,10 @@ local function drawNav(v, line, onPick, onlyMine, hits)
       local p = ranks[l[1]]
       if p then add(l[1], ns.RecipeLineLabel(l[1]), l[3], p, ns.RecipeLineLabel(l[1]) .. " " .. p.rank .. "/" .. p.max) end
     end
+    -- Voleur : le crochetage, sa compétence et son guide (« Monter son métier »)
+    local lr, lm
+    if onlyMine == "plan" and ns.LockpickSkill then lr, lm = ns.LockpickSkill() end
+    if lr then add(ns.LOCKPICK, ns.Tr("Crochetage"), ns.LOCKPICK_ICON, { rank = lr, max = lm }, ns.Tr("Crochetage") .. " " .. lr .. "/" .. lm) end
     if onlyMine == true then return end
     if n > 1 then
       v.navSep:ClearAllPoints(); v.navSep:SetPoint("TOPLEFT", 8, -y - 4); v.navSep:SetPoint("TOPRIGHT", v.left, "TOPRIGHT", -8, -y - 4)

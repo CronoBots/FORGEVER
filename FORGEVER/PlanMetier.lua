@@ -609,6 +609,36 @@ local function fishStep(from, to)
   table.sort(zones, function(a, b) if a.lo ~= b.lo then return a.lo < b.lo end return a.map < b.map end)
   return top and { kind = "gather", from = from, to = to, water = top, zones = { zones[1], zones[2], zones[3] } } or nil
 end
+---------------------------------------------------------------------------
+-- Crochetage des voleurs : une compétence, pas un métier pour le jeu (fenêtre Compétences). Où monter : faits relevés dans
+-- le guide de récolte de OneForAll (Data/GatheringGuide.lua, GPL-3, d'après les guides Forever de wow-professions.com) ;
+-- textes à nous. Ta compétence ne dépasse pas 5 fois ton niveau.
+---------------------------------------------------------------------------
+ns.LOCKPICK = 633
+ns.LOCKPICK_ICON = "Interface\\Icons\\Spell_Nature_MoonKey"
+-- { de, à, { cartes }, { texte fr, texte en } }
+ns.LOCKPICK_STEPS = {
+  { 1, 100, { 1413, 1433 }, { "Les coffres du navire pirate près de Cabestan : ils reviennent en quelques secondes. Celui du fond fait venir un ennemi solide.",
+    "The strongboxes on the pirate ship near Ratchet come back within seconds. The one at the bottom brings a strong enemy." } },
+  { 100, 150, { 1440 }, { "Les cantines du rivage de Zoram : celles de la plage d'abord, celles dans l'eau à partir de 110.",
+    "The footlockers of Zoram Strand: those on the beach first, those in the water from 110." } },
+  { 150, 225, { 1418 }, { "Les cantines de la forteresse d'Angor : l'étage d'abord, le bas à partir de 175.",
+    "The footlockers of Angor Fortress: upstairs first, downstairs from 175." } },
+  { 225, 300, { 1427, 1446 }, { "Les cantines de la fosse aux scories (gorge des Vents brûlants), ou celles de la crique des pirates de Tanaris.",
+    "The footlockers of the Slag Pit (Searing Gorge), or those of the pirate cove in Tanaris." } },
+}
+-- Ta compétence de crochetage et son plafond ; nil : pas un voleur
+function ns.LockpickSkill()
+  local _, class = ask(UnitClass, "player")
+  if class ~= "ROGUE" then return nil end
+  for _, s in ipairs(ns.SkillLines and ns.SkillLines() or {}) do
+    if not s.header and (s.name == "Crochetage" or s.name == "Lockpicking") then return s.rank, s.max end
+  end
+  return 0, 0
+end
+-- Jusqu'où ton niveau te laisse monter
+function ns.LockpickCap() return math.min(300, myLevel() * 5) end
+
 -- Le plan d'un métier de récolte, étapes et rangs : même forme que SkillPlan
 function ns:GatherPlan(line, rank, max, to)
   rank = math.max(1, rank)
