@@ -24,7 +24,7 @@ local ADDON_MARK = "Interface\\AddOns\\" .. ADDON .. "\\Media\\logo"
 local UPDATE_MARK = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew"
 ns.UPDATE_MARK = UPDATE_MARK
 local RACE_NAMES = { Human = "Humain", Dwarf = "Nain", NightElf = "Elfe de la nuit", Gnome = "Gnome", Orc = "Orc",
-  Scourge = "Mort-vivant", Tauren = "Tauren", Troll = "Troll" }
+  Scourge = "Mort-vivant", Tauren = "Tauren", Troll = "Troll", Skyborne = "Célestin" }
 local function bandOf(level)
   level = level or 0
   for i, b in ipairs(LEVEL_BANDS) do if level >= b[1] and level <= b[2] then return i end end
@@ -1059,9 +1059,12 @@ local function showcaseWho()
   end
   -- Connectés sans l'addon (aucune fiche de ce personnage ni de ses autres) : une carte simple après les autres, du plus
   -- haut niveau au plus bas (demandé le 11/12/2026 : « Zeolide ? », connecté mais absent de l'aperçu)
+  -- (seulement sur demande depuis le 12/12/2026 : « Ne pas afficher les membres sans l'addon dans l'aperçu »)
   local bare = {}
-  for n, r in pairs(roster) do
-    if r.online and not members[n] and not known[n] then bare[#bare + 1] = n end
+  if ns:ConfortOn("showcaseBare") then
+    for n, r in pairs(roster) do
+      if r.online and not members[n] and not known[n] then bare[#bare + 1] = n end
+    end
   end
   table.sort(bare, function(a, b)
     local x, y = roster[a].level or 0, roster[b].level or 0

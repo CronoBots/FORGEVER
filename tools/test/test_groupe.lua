@@ -4,6 +4,7 @@ dofile("tools/test/test_drakotan.lua")
 local fails = 0
 local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end end
 FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
+for _, k in ipairs({ "groupFinder" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 UnitLevel = function() return 24 end
 local GROUPED = false
 IsInGroup = function() return GROUPED end

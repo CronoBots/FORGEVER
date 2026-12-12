@@ -44,6 +44,7 @@ local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 local function plain(x) return (tostring(x):gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")) end
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD"); RunTimers()
+for _, k in ipairs({ "buyBack", "trainAll" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 local function sell(id, price, n, bound) SOLD[#SOLD + 1] = { id = id, price = price, n = n, bound = bound }; FireEvent("MERCHANT_UPDATE") end
 
 -- Racheter

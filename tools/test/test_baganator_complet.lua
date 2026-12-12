@@ -7,6 +7,9 @@ local cf = MockFrame.new("ContainerFrame1"); cf._id = 0; cf.size = 3
 for j = 1, 3 do local b = MockFrame.new("ContainerFrame1Item" .. j); b._id = j end
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+-- (nouveautés de la 3.10, coupées au départ : allumées pour le test)
+for _, k in ipairs({ "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame", "bagSetMark", "bagBoE" }) do ns:SetConfort(k, true) end
+RunTimers()
 local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 

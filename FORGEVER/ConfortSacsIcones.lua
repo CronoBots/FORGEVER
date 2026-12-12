@@ -12,13 +12,13 @@ local ADDON, ns = ...
 
 ns.ConfortDefine("cadres", "Icônes des sacs", {
   { key = "bagSort", label = "Ranger les sacs à l'ouverture", desc = "Le tri du jeu, quand tu ouvres tes sacs. Jamais en combat ni chez un PNJ (marchand, banque, courrier). Maj maintenu : pas de tri.", def = false },
-  { key = "bagIlvl", label = "Niveau d'objet sur les armes et armures", desc = "En bas à gauche de l'icône.", def = true },
-  { key = "bagGreyJunk", label = "Camelote en noir et blanc", desc = "Les objets gris, et ceux que tu as marqués « à vendre ».", def = true },
-  { key = "bagUnusable", label = "En rouge ce que tu ne peux pas utiliser", desc = "Classe, niveau, métier ou recette déjà connue, comme l'infobulle l'écrit en rouge.", def = true },
-  { key = "bagFade", label = "Assombrir ce qui ne sert pas chez le PNJ", desc = "Chez un marchand : ce qui ne se vend pas. À l'hôtel des ventes, au courrier et en échange : ce qui est lié.", def = true },
-  { key = "bagAltSame", label = "Alt : les objets identiques clignotent", desc = "Garde Alt enfoncé en survolant un objet de tes sacs.", def = true },
-  { key = "bagSetMark", label = "Cadre bleu sur les objets de tes ensembles", desc = "Ceux du gestionnaire d'équipement et des ensembles de l'addon.", def = true },
-  { key = "bagBoE", label = "« LqE » sur les objets liés quand équipés", desc = "En haut à droite, tant qu'ils ne sont pas liés : ils peuvent encore se vendre ou s'échanger.", def = true },
+  { key = "bagIlvl", label = "Niveau d'objet sur les armes et armures", desc = "En bas à gauche de l'icône.", def = false },
+  { key = "bagGreyJunk", label = "Camelote en noir et blanc", desc = "Les objets gris, et ceux que tu as marqués « à vendre ».", def = false },
+  { key = "bagUnusable", label = "En rouge ce que tu ne peux pas utiliser", desc = "Classe, niveau, métier ou recette déjà connue, comme l'infobulle l'écrit en rouge.", def = false },
+  { key = "bagFade", label = "Assombrir ce qui ne sert pas chez le PNJ", desc = "Chez un marchand : ce qui ne se vend pas. À l'hôtel des ventes, au courrier et en échange : ce qui est lié.", def = false },
+  { key = "bagAltSame", label = "Alt : les objets identiques clignotent", desc = "Garde Alt enfoncé en survolant un objet de tes sacs.", def = false },
+  { key = "bagSetMark", label = "Cadre bleu sur les objets de tes ensembles", desc = "Ceux du gestionnaire d'équipement et des ensembles de l'addon.", def = false },
+  { key = "bagBoE", label = "« LqE » sur les objets liés quand équipés", desc = "En haut à droite, tant qu'ils ne sont pas liés : ils peuvent encore se vendre ou s'échanger.", def = false },
   { key = "bagBankToo", label = "Les mêmes repères dans la banque", desc = "Niveau d'objet, camelote, rouge, cadre bleu… aussi sur les cases de la banque.", def = true },
 }, 12)
 

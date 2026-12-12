@@ -78,7 +78,7 @@ check("portrait : texte court sous le visage (le détail est dans l'infobulle)",
 local W = WFOHubFrame
 check("pas de liste ni de barre de défilement sous la vitrine", not W.scroll._shown)
 -- (Thrallia, connectée sans l'addon : comptée à part)
-check("sous-titre court, avec le nombre de connectés", W.pageSub:GetText():find("^4 connectés avec l'addon, 1 sans l'addon%. ") ~= nil
+check("sous-titre court, avec le nombre de connectés", W.pageSub:GetText():find("^4 connectés avec l'addon%. ") ~= nil
   and #W.pageSub:GetText() < 125, W.pageSub:GetText())
 check("spé sans sa variante, niveau d'objet sur sa ligne", tauri.sub:GetText() == "Armes" and tauri.lvl:GetText() == "iLvl 60.0")
 local okFrame = true
@@ -174,6 +174,14 @@ table.insert(GUILD_ROSTER, { "Zeolide-Hurlesang", "Membre", 3, 46, "", "Orgrimma
 table.insert(GUILD_ROSTER, { "Absent-Hurlesang", "Membre", 3, 60, "", "", "", "", false, 0, "ROGUE" })
 CLOCK = CLOCK + 10 -- (liste de la guilde relue au plus toutes les 5 s)
 WFOHubFrame:Hide(); ns:ShowHub("g:showcase")
+-- Au départ (12/12/2026 : « Ne pas afficher les membres sans l'addon dans l'aperçu ») : seulement ceux qui ont l'addon
+local seen = false
+for _, c in ipairs(sc.cells) do if c.who == "Zeolide-Hurlesang" and c._shown then seen = true end end
+check("au départ : pas de carte pour un connecté sans l'addon", not seen and not WFOHubFrame.pageSub:GetText():find("sans l'addon", 1, true), WFOHubFrame.pageSub:GetText())
+check("réglage pour les montrer, coupé au départ", ns.ConfortRow("showcaseBare") ~= nil and not ns:ConfortOn("showcaseBare"))
+ns:SetConfort("showcaseBare", true)
+CLOCK = CLOCK + 10
+WFOHubFrame:Hide(); ns:ShowHub("g:showcase")
 local zeo, absent, last
 for i, c in ipairs(sc.cells) do
   if c.who == "Zeolide-Hurlesang" and c._shown then zeo = c end
@@ -202,4 +210,14 @@ WFOHubFrame:Hide(); ns:ShowHub("g:showcase")
 zeo = nil
 for _, c in ipairs(sc.cells) do if c.who == "Zeolide-Hurlesang" and c._shown then zeo = c end end
 check("… addon installé : il passe avec les autres, en 3D", zeo and zeo.mode ~= "bare" and zeo.flag:GetText() ~= "Sans l'addon", zeo and zeo.mode)
+-- Célestins (Skyborne, race de Forever, 12/12/2026 : « pas possible d'avoir le 3D de la nouvelle race ? ») : en 3D sur
+-- ta silhouette dans leur race, celle de ton camp (96 Horde, 95 Alliance)
+table.insert(GUILD_ROSTER, { "Ionella-Hurlesang", "Membre", 3, 60, "", "", "", "", true, 0, "HUNTER" })
+ns:OnGuildMessage("WFOG", P("Ionella-Hurlesang", "HUNTER", "Skyborne", tostring(UnitSex("player") or 2), "1001.0"), "GUILD", "Ionella-Hurlesang")
+CLOCK = CLOCK + 10
+WFOHubFrame:Hide(); ns:ShowHub("g:showcase")
+local sky
+for _, c in ipairs(sc.cells) do if c.who == "Ionella-Hurlesang" and c._shown then sky = c end end
+check("Célestin : en 3D, plus en portrait", sky and sky.mode == "approx", sky and sky.mode)
+check("Célestins : la race de ton camp", ns.RaceIDOf("Skyborne") == (PLAYER.faction == "Alliance" and 95 or 96))
 if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)") os.exit(1) else print("VITRINE 3D OK") end

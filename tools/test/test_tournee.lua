@@ -54,6 +54,7 @@ local function quete(id, fini, objs) LOG[#LOG + 1] = { questID = id, title = "Qu
 
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+for _, k in ipairs({ "questTour", "questValue" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 local fails = 0
 local function check(label, ok, extra)
   print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end

@@ -20,6 +20,7 @@ function IsResting() return true end
 function GetSubZoneText() return "Auberge" end
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+for _, k in ipairs({ "questShareSync", "charDetail" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 local function rows()

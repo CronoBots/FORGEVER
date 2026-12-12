@@ -104,6 +104,7 @@ end
 local PRICE = { [2770] = 120, [2447] = 45 }
 ns.AHValue = function(_, id) return PRICE[id] end
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+for _, k in ipairs({ "gatherMap" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 local function index(en) for i, n in ipairs(ns.NODES) do if n[4] == en then return i end end end
 local COPPER, PEACE, MAGE = index("Copper Vein"), index("Peacebloom"), index("Mageroyal")
 WorldMapFrame:Show(); RunTimers()

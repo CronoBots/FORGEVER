@@ -1806,7 +1806,7 @@ end
 -- Fond de la cabine d'essayage du jeu (image 318×383 en quatre morceaux), à la hauteur du cadre, centré et rogné
 local DRESS_PIECES = { { 0, 0, 256, 255, 1, 255 / 256 }, { 256, 0, 62, 255, 62 / 64, 255 / 256 },
   { 0, -255, 256, 128, 1, 1 }, { 256, -255, 62, 128, 62 / 64, 1 } }
-local DRESS_ALT = { Gnome = "Dwarf", Troll = "Orc", Goblin = "Orc", Worgen = "Human" }
+local DRESS_ALT = { Gnome = "Dwarf", Troll = "Orc", Goblin = "Orc", Worgen = "Human", Skyborne = "NightElf" }
 local PANEL_RGB = { 0.045, 0.045, 0.055 }
 local function raceBackdrop(parent, H, forRace)
   local clip = CreateFrame("Frame", nil, parent)
@@ -1873,7 +1873,13 @@ end
 -- dont le nom est affiché), comme le font les addons d'essayage (Dresser, Dressing Room Functions).
 local MODEL_SCENE = 596
 local RACE_IDS = { Human = 1, Orc = 2, Dwarf = 3, NightElf = 4, Scourge = 5, Tauren = 6, Gnome = 7, Troll = 8 }
-function ns.RaceIDOf(file) return RACE_IDS[file or ""] end
+-- Célestins (Skyborne), race de WoW Forever : deux races du client au même modèle, une par camp (tables du client sur
+-- wago.tools, version 71346 : ChrRaces 95 « High Order Skyborne », Alliance ; 96 « Windshaper Skyborne », Horde ;
+-- ChrRaceXChrModel : modèles 218 et 219 pour les deux). Celle de ton camp.
+function ns.RaceIDOf(file)
+  if file == "Skyborne" then return (UnitFactionGroup and UnitFactionGroup("player") == "Alliance") and 95 or 96 end
+  return RACE_IDS[file or ""]
+end
 -- Joueurs que le jeu peut dessiner : ta cible, ta focalisation, le joueur sous la souris, ton groupe ou ton raid,
 -- les joueurs dont le nom est affiché au-dessus de la tête (barres d'info)
 local LOOK_UNITS = { "target", "focus", "mouseover" }

@@ -6,7 +6,7 @@ local ADDON, ns = ...
 -- prochaine connexion ou pour toujours) et oublier un personnage supprimé (ses objets ne comptent plus nulle part).
 
 ns.ConfortDefine("general", "Tes personnages", {
-  { key = "charDetail", label = "Détail de tes personnages", desc = "Lieu, repos, or, réputations et équipement de chacun, sur la page Persos.", def = true },
+  { key = "charDetail", label = "Détail de tes personnages", desc = "Lieu, repos, or, réputations et équipement de chacun, sur la page Persos.", def = false },
 })
 
 local function more(key)

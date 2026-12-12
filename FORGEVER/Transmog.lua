@@ -54,10 +54,10 @@ local SLOT, MODEL_TOP, MODEL_BOTTOM = 36, 102, 60
 -- Autre race : ton personnage dans cette race. Autre sexe : le jeu ne sait pas changer le sexe de ton personnage ;
 -- l'addon prend un vrai joueur proche de cette race et de l'autre sexe (ns.LookAlike) et lui essaie le set.
 local RACES = { 1, 3, 4, 7, 2, 5, 6, 8 } -- Alliance : Humain, Nain, Elfe de la nuit, Gnome · Horde : Orc, Mort-vivant, Tauren, Troll
-local RACE_FILE = { "Human", "Orc", "Dwarf", "NightElf", "Scourge", "Tauren", "Gnome", "Troll" }
+local RACE_FILE = { "Human", "Orc", "Dwarf", "NightElf", "Scourge", "Tauren", "Gnome", "Troll", [95] = "Skyborne", [96] = "Skyborne" }
 -- (noms de secours si le jeu ne les donne pas ; le jeu les donne dans sa langue, affichés tels quels)
-local RACE_FR = { "Humain", "Orc", "Nain", "Elfe de la nuit", "Mort-vivant", "Tauren", "Gnome", "Troll" }
-local RACE_EN = { "Human", "Orc", "Dwarf", "Night Elf", "Undead", "Tauren", "Gnome", "Troll" }
+local RACE_FR = { "Humain", "Orc", "Nain", "Elfe de la nuit", "Mort-vivant", "Tauren", "Gnome", "Troll", [95] = "Célestin", [96] = "Célestin" }
+local RACE_EN = { "Human", "Orc", "Dwarf", "Night Elf", "Undead", "Tauren", "Gnome", "Troll", [95] = "Skyborne", [96] = "Skyborne" }
 -- Icônes des infobulles du jeu, dont la police n'a ni ✓ ni ✗ : celles de la vérification « Prêt ? » du groupe
 -- (interface de Forever, ReadyCheck.lua : READY_CHECK_READY_TEXTURE, READY_CHECK_NOT_READY_TEXTURE)
 local ICON_OK, ICON_NO = "|A:UI-LFG-ReadyMark:14:14|a", "|A:UI-LFG-DeclineMark:14:14|a"
@@ -628,16 +628,21 @@ local function buildView()
     ns.Notice((otherSex == 3 and "Aucun personnage féminin de cette race près de toi : cible-en un pour voir le set sur l'autre sexe"
       or "Aucun personnage masculin de cette race près de toi : cible-en un pour voir le set sur l'autre sexe") .. " (" .. (name or "") .. ").")
   end
-  -- Rangée d'icônes au-dessus du personnage : les 8 races (la tienne d'abord sélectionnée), puis l'autre sexe
+  -- Rangée d'icônes au-dessus du personnage : les 8 races et les Célestins de ton camp (la tienne d'abord
+  -- sélectionnée), puis l'autre sexe
   v.races = {}
+  local races = { unpack(RACES) }
+  races[#races + 1] = ns.RaceIDOf("Skyborne")
   local RI, RG = 20, 3
-  local rowW = (#RACES + 1) * RI + #RACES * RG + 8
+  local rowW = (#races + 1) * RI + #races * RG + 8
   local function sexName(sx) return sx == 3 and "female" or "male" end
   local function setRaceIcon(tex, file, sx)
-    local okT = GetRaceAtlas and pcall(tex.SetAtlas, tex, GetRaceAtlas(file:lower(), sexName(sx)))
+    -- (Célestins : icône du client « raceicon-skyborne-male-c60 », UiTextureAtlasMember, wago.tools version 71346)
+    local atlas = file:lower() == "skyborne" and ("raceicon-skyborne-" .. sexName(sx) .. "-c60") or (GetRaceAtlas and GetRaceAtlas(file:lower(), sexName(sx)))
+    local okT = atlas and pcall(tex.SetAtlas, tex, atlas)
     if not okT then tex:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark") end
   end
-  for i, id in ipairs(RACES) do
+  for i, id in ipairs(races) do
     local b = CreateFrame("Button", nil, top)
     b:SetSize(RI, RI)
     b:SetPoint("TOPLEFT", v, "TOP", -rowW / 2 + (i - 1) * (RI + RG), -(MODEL_TOP - 2))
@@ -665,7 +670,7 @@ local function buildView()
   -- Autre sexe : icône de la race affichée, à l'autre sexe ; un vrai joueur proche de cette race et de l'autre sexe
   local sx = CreateFrame("Button", nil, top)
   sx:SetSize(RI, RI)
-  sx:SetPoint("TOPLEFT", v, "TOP", -rowW / 2 + #RACES * (RI + RG) + 8, -(MODEL_TOP - 2))
+  sx:SetPoint("TOPLEFT", v, "TOP", -rowW / 2 + #races * (RI + RG) + 8, -(MODEL_TOP - 2))
   sx.sel = sx:CreateTexture(nil, "BACKGROUND"); sx.sel:SetPoint("TOPLEFT", -2, 2); sx.sel:SetPoint("BOTTOMRIGHT", 2, -2)
   pcall(sx.sel.SetColorTexture, sx.sel, 1, 0.82, 0, 0.95)
   sx.icon = sx:CreateTexture(nil, "ARTWORK"); sx.icon:SetAllPoints()

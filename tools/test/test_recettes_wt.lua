@@ -7,6 +7,7 @@ local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. l
 local function clean(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+for _, k in ipairs({ "lmRecipes" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 function GetProfessions() return 1 end
 function GetProfessionInfo() return "Travail du cuir", "x", 245, 300, 0, 0, 165 end
 IsPlayerSpell = function() return false end
@@ -98,7 +99,7 @@ check("carte : le donneur du Sac en peau de kodo, aux Pitons-du-Tonnerre", #pins
 local all2 = ns._MapServices(1456)
 local found = false
 for _, p in ipairs(all2) do if p.svc == "recette" then found = true end end
-check("carte : avec les autres repères (réglage allumé par défaut)", found)
+check("carte : avec les autres repères (réglage allumé)", found)
 ns:SetConfort("lmRecipes", false)
 found = false
 for _, p in ipairs(ns._MapServices(1456)) do if p.svc == "recette" then found = true end end

@@ -11,6 +11,7 @@ C_QuestLog.IsComplete = function() return false end; C_QuestLog.ReadyForTurnIn =
 C_QuestLog.GetAllCompletedQuestIDs = function() return DONE end
 C_QuestLog.IsQuestFlaggedCompleted = function() return false end
 FireEvent("PLAYER_LOGIN"); for _ = 1, 20 do RunTimers() end
+for _, k in ipairs({ "useQuest", "useProf", "useAlt", "crateTip" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 function ns:OwnedCount(id) return OWN[id] or 0 end
 local level = 60; UnitLevel = function() return level end
 ns.MyProfessions = function() return { { name = "Couture", rank = 200, max = 225, skillLine = 197 } } end

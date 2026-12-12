@@ -15,7 +15,7 @@ ns.ConfortDefine("infobulles", "Objets", {
   { key = "deValue", label = "Valeur du désenchantement", desc = "Ce que rapportent en moyenne ses composants à l'hôtel des ventes. Une estimation, avec tes prix.", def = false, ofa = "deValue" },
   { key = "deMats", label = "Composants du désenchantement", desc = "Ce que l'objet peut donner, et avec quelles chances.", def = false, ofa = "deMats" },
   { key = "recipeTip", label = "Qui connaît cette recette", desc = "Sur un plan, une formule ou un patron : toi, tes personnages et les artisans de ta guilde.", def = true, ofa = "recipeTip" },
-  { key = "crateTip", label = "Caisses et commissions", desc = "Le lot le moins cher d'une caisse détournée, et si ton personnage a déjà fait une commission d'artisan.", def = true },
+  { key = "crateTip", label = "Caisses et commissions", desc = "Le lot le moins cher d'une caisse détournée, et si ton personnage a déjà fait une commission d'artisan.", def = false },
   { key = "hideAppearance", label = "Cacher « Apparence non collectée »", desc = "Retire cette ligne du jeu dans l'infobulle des objets.", def = false, ofa = "hideAppearance" },
   { key = "compareShift", label = "Comparer seulement avec Maj", desc = "L'objet que tu portes ne s'affiche à côté que si tu tiens Maj. C'est un réglage du jeu.", cvar = "alwaysCompareItems", inverse = true, cvarCombat = true },
 })
@@ -41,10 +41,10 @@ ns.ConfortDefine("equip", "Ton équipement", {
   { key = "charSheet", opt = "charSheet", label = "Fiche du personnage enrichie", desc = "Une étoile sur tes meilleures pièces et l'enchantement de chaque pièce à côté.",
     tip = "Enchantement en vert : le meilleur ; en or : il existe mieux ; en rouge : il en manque un." },
   { key = "levelWeights", label = "Scores adaptés à ton niveau", desc = "Avant le niveau 60, l'Endurance et l'Esprit comptent plus, et chaque stat pèse ce qu'elle vaut à ton niveau.",
-    def = true, changed = function() ns._lvlW = nil; if ns.InvalidateCaches then ns:InvalidateCaches("poids") end; if ns.RefreshHub then pcall(ns.RefreshHub, ns) end end },
+    def = false, changed = function() ns._lvlW = nil; if ns.InvalidateCaches then ns:InvalidateCaches("poids") end; if ns.RefreshHub then pcall(ns.RefreshHub, ns) end end },
   { key = "setPrompt", opt = "setPrompt", label = "Proposer l'équipement de la spé", desc = "Quand tu changes de spé, un bouton met son équipement en un clic." },
   { key = "setSpec", label = "Mettre un ensemble choisit sa spé", desc = "Les scores et les flèches suivent alors cette spé. « Automatique » les remet sur tes talents.", def = false, ofa = "gearSetSpec", ofaDef = true },
-  { key = "setQuick", label = "Maj + clic droit : dans l'ensemble de ta spé", desc = "Une pièce de tes sacs est mise, et retenue dans l'ensemble de ta spé actuelle.", def = true, ofa = "gearSetQuick", ofaDef = true },
+  { key = "setQuick", label = "Maj + clic droit : dans l'ensemble de ta spé", desc = "Une pièce de tes sacs est mise, et retenue dans l'ensemble de ta spé actuelle.", def = false, ofa = "gearSetQuick", ofaDef = true },
   { key = "autoEquip", opt = "autoEquip", label = "Équiper les améliorations liées", desc = "Hors combat, équipe seul un objet déjà lié qui t'améliore." },
   { key = "manaAdjust", opt = "manaAdjust", label = "Intelligence selon ton usage du mana", desc = "Pour les classes qui utilisent peu de mana (chasseur, chaman amélioration…)." },
 }, 20)

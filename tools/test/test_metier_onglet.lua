@@ -5,6 +5,7 @@ function GetProfessions() return 1, 2 end
 function GetProfessionInfo(i) if i == 1 then return "Travail du cuir", "x", 300, 300, 0, 0, 165 else return "Dépeçage", "y", 300, 300, 0, 0, 393 end end
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+for _, k in ipairs({ "profLearnTab" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 

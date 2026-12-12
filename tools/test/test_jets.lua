@@ -8,6 +8,7 @@ local D = {}
 C_LootHistory = { GetSortedInfoForDrop = function(e, k) return D[e .. ":" .. k] end, GetLootHistoryTime = function() return T end,
   GetSortedDropsForEncounter = function(e) local t = {}; for _, d in pairs(D) do t[#t + 1] = d end return t end }
 FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
+for _, k in ipairs({ "rollWindow", "raidReserve" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 local function link(id) return "|cff0070dd|Hitem:" .. id .. "::::::::60:::::|h[Objet " .. id .. "]|h|r" end
 local function P(n, c, s, r, me) return { playerName = n, playerClass = c, state = s, roll = r, isSelf = me or false, playerGUID = "x" } end
 check("rien avant le premier jet", WFOLieux_jets == nil)

@@ -22,7 +22,7 @@ ns.ConfortDefine("butin", "Marchands", {
     run = function() ns:ShowConfortList("junk") end },
   { key = "restock", label = "Se réapprovisionner chez les marchands", desc = "Rachète ce qui manque : flèches, eau, composants… Une quantité à garder par objet, pour ce personnage.", def = true, ofa = "restock",
     more = { { key = "restockList", kind = "action", button = "Liste…", run = function() ns:ShowConfortList("restock") end } } },
-  { key = "buyBack", label = "Racheter un objet vendu par erreur", desc = "Une petite carte à côté du marchand, seulement si l'objet t'améliorait, sert à une quête ou vaut bien plus à l'hôtel des ventes.", def = true },
+  { key = "buyBack", label = "Racheter un objet vendu par erreur", desc = "Une petite carte à côté du marchand, seulement si l'objet t'améliorait, sert à une quête ou vaut bien plus à l'hôtel des ventes.", def = false },
 })
 ns.ConfortDefine("butin", "Marquer un objet", {
   { key = "junkKey", kind = "choice", options = JUNK_KEYS, def = "alt-right", ofa = "junkKey", label = "Clic pour marquer un objet de tes sacs",
@@ -73,7 +73,7 @@ ns.ConfortDefine("social", "Invitations et duels", {
 })
 local EMOTES = { { "THANK", "Remercier" }, { "BOW", "S'incliner" }, { "SALUTE", "Saluer" }, { "WAVE", "Faire signe" }, { "CHEER", "Acclamer" }, { "LOVE", "Aimer" } }
 ns.ConfortDefine("social", "Remerciements", {
-  { key = "returnBuff", label = "Rendre la pareille d'un clic", desc = "Quelqu'un te renforce : une petite fenêtre te propose de lui lancer ton buff. Hors combat, et jamais en raid.", def = true,
+  { key = "returnBuff", label = "Rendre la pareille d'un clic", desc = "Quelqu'un te renforce : une petite fenêtre te propose de lui lancer ton buff. Hors combat, et jamais en raid.", def = false,
     hide = function() return not (ns.CanReturnBuff and ns.CanReturnBuff()) end },
   { key = "thanksBuff", label = "Remercier ceux qui te renforcent", desc = "Une émote au joueur hors de ton groupe qui te lance un buff de plus de 2 minutes (une fois toutes les 5 minutes).", def = false, ofa = "thanksBuff",
     more = { { key = "thanksEmote", kind = "choice", options = EMOTES, def = "THANK" } } },

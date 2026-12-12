@@ -182,10 +182,26 @@ local function direction()
   return (num(x) or 0) * k > (num(UIParent:GetWidth()) or 0) / 2 and "left" or "right"
 end
 local ANCHOR = { left = { "RIGHT", "LEFT", -6, 0 }, right = { "LEFT", "RIGHT", 6, 0 }, top = { "BOTTOM", "TOP", 0, 6 }, bottom = { "TOP", "BOTTOM", 0, -6 } }
+-- Rangé mais repris entre-temps (un autre addon qui range aussi les boutons, ou qui les remet sur la minicarte) :
+-- remis dans la barre, à sa couche, opaque, sans fondu (signalé le 12/12/2026 : boutons trouvés mais absents de la barre)
+local function hold(b)
+  for _, m in ipairs(FIXED) do if rawget(b, m) ~= noop then rawset(b, m, noop) end end
+  if b:GetParent() ~= bar then proto.SetParent(b, bar) end
+  if b.IsFrameStrataFixed and b:IsFrameStrataFixed() == true then b:SetFixedFrameStrata(false) end
+  if b.IsFrameLevelFixed and b:IsFrameLevelFixed() == true then b:SetFixedFrameLevel(false) end
+  proto.SetFrameStrata(b, bar:GetFrameStrata()); proto.SetFrameLevel(b, (num(bar:GetFrameLevel()) or 1) + 2)
+  if type(b.fadeOut) == "table" and b.fadeOut.Stop then pcall(b.fadeOut.Stop, b.fadeOut) end
+  proto.SetAlpha(b, 1)
+end
 layout = function()
   if not (bar and opener) then return end
   local list = {}
-  for b, t in pairs(taken) do if b:IsShown() then list[#list + 1] = { b = b, t = t, title = title(t.name) } end end
+  for b, t in pairs(taken) do
+    if b:IsShown() then
+      hold(b)
+      list[#list + 1] = { b = b, t = t, title = title(t.name) }
+    end
+  end
   -- L'ordre choisi par le joueur d'abord, puis l'ordre alphabétique : toujours le même, quel que soit l'ordre de
   -- chargement des addons
   local pos = {}

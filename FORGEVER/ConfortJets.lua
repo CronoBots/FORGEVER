@@ -238,12 +238,12 @@ function ns:ShowRolls()
 end
 ns.ConfortDefine("donjons", "Butin du groupe", {
   { key = "rollAdvice", opt = "rollAdvice", label = "Conseil aux jets de butin", desc = "Un mot à l'écran quand l'objet à jouer est une amélioration pour toi." },
-  { key = KEY, label = "Jets de butin du groupe", def = true,
+  { key = KEY, label = "Jets de butin du groupe", def = false,
     desc = "Qui a pris besoin ou cupidité, les dés, le gagnant, et ce que l'objet t'apporte. La fenêtre se range toute seule.",
     more = { { key = "rollShow", kind = "action", button = "Derniers résultats…", run = function() ns:ShowRolls() end } } },
   { key = "rollNoGreen", parent = KEY, label = "Sans les objets verts", desc = "Seulement les objets bleus et mieux.", def = false,
     ofa = "runTracker.rollsNoGreen" },
-  { key = "raidReserve", label = "Réservations de butin en raid", def = true,
+  { key = "raidReserve", label = "Réservations de butin en raid", def = false,
     desc = "Qui a réservé l'objet, dans son infobulle et quand il tombe. Réserver : Guilde › Prochains raids." },
 })
 ns._Rolls = { drops = function() return drops, win, past() end, draw = function() draw() end, close = close } -- (tests)

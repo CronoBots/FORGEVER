@@ -9,6 +9,7 @@ local oldCur = C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo
 C_CurrencyInfo = C_CurrencyInfo or {}
 C_CurrencyInfo.GetCurrencyInfo = function(id) if id == 3402 then return { quantity = 47, iconFileID = 135725 } end return oldCur and oldCur(id) end
 FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
+for _, k in ipairs({ "crateTip" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 function ns:OwnedCount(id) return OWN[id] or 0 end
 function ns:AHPrice(id) return P[id] end
 local level = 60; UnitLevel = function() return level end

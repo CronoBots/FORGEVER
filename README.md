@@ -42,6 +42,10 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   rejointes d'un clic, invitation à sa table, historique de tes parties, raccourci clavier, tables ouvertes dans la barre
   d'infos. Toujours sans mise : on compte seulement les parties.
 - **Tout se coupe** : chaque page, même celles d'un même sujet, se masque dans Réglages › Menu.
+- **Nouveautés coupées au départ** : rien ne change dans tes habitudes après une mise à jour. Réglages › Général ›
+  Nouveautés › « Tout allumer » les essaie toutes d'un clic ; chacune se coupe ensuite à part.
+- **Aperçu 3D** : les Célestins en 3D comme les autres races (aussi dans l'essayage de la page Transmo) ; les membres
+  sans l'addon n'y sont plus, sauf si tu le demandes dans les réglages de la guilde.
 - **À ton goût** : ordre des boutons du menu et de la barre de la minicarte, couleur du fond de la barre d'infos, et un
   bouton pour la remettre en haut de l'écran.
 - **Préparer la suite** : Tous les objets par emplacement, jusqu'au niveau choisi, par source ; tous les enchantements d'un emplacement (clic droit sur sa case) ; ensembles à ton nom ; poids gardés sous un nom.

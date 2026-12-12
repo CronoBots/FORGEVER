@@ -301,6 +301,13 @@ check("Zygor mis en premier dans la barre", x(Z) < x(autre) and x(autre) < x(A),
 check("la liste suit le nouvel ordre", menu.e[2][1] == "LibDBIcon10_Zygor")
 menu.pick("_abc")
 check("ordre alphabétique de nouveau", x(autre) < x(A) and x(A) < x(Z) and ns.db.mmOrder == nil)
+-- Un autre addon reprend un bouton déjà rangé (son propre rangement, caché ; transparent) : la barre le récupère
+local ailleursBarre = CreateFrame("Frame", "AutreRangement", UIParent); ailleursBarre:Hide()
+for _, m in ipairs({ "SetParent", "SetAlpha", "SetPoint", "ClearAllPoints" }) do rawset(A, m, nil) end
+A:SetParent(ailleursBarre); A:SetAlpha(0)
+bar.close(); bar.open(); run(1)
+check("bouton repris par un autre addon : remis dans la barre, visible", A:GetParent() == B and A:GetAlpha() == 1 and select(2, A:GetPoint(1)) == B, A:GetParent() and A:GetParent():GetName())
+check("et de nouveau tenu en place", rawget(A, "SetParent") ~= nil and rawget(A, "SetPoint") ~= nil)
 ns._OpenChoiceMenu = oldMenu
 ns:SetConfort("mmOurs", true); check("boutons FORGEVER rangés aussi, sur demande", P:GetParent() == B and G:GetParent() == B)
 ns:SetConfort("mmOurs", false); check("puis remis au bord", P:GetParent() == Minimap and P:GetPoint(1) == "CENTER" and select(2, P:GetPoint(1)) == Minimap)

@@ -30,6 +30,7 @@ C_UnitAuras.GetAuraCasterGUID = function() return CASTER end
 local RAID = false
 IsInRaid = function() return RAID end
 FireEvent("PLAYER_LOGIN"); for _ = 1, 20 do RunTimers() end
+for _, k in ipairs({ "returnBuff" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 FireEvent("SPELLS_CHANGED")
 T = T + 60
 local function buff(guid, name, dur)

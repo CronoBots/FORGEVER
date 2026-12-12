@@ -17,7 +17,7 @@ ns.ConfortDefine("cadres", "Couleurs", {
 })
 ns.ConfortDefine("cadres", "Fenêtres du jeu", {
   { key = "spellbookTrainer", label = "Maître de classe dans le grimoire", desc = "Un bouton à côté des onglets du grimoire : tes prochains sorts, leur prix et le maître le plus proche.", def = true, ofa = "spellbookTrainer", ofaDef = true },
-  { key = "profLearnTab", label = "Recettes à apprendre sur la fenêtre de métier", desc = "Un onglet sur le côté de la fenêtre de métier du jeu : les recettes de ce métier à apprendre, et où.", def = true },
+  { key = "profLearnTab", label = "Recettes à apprendre sur la fenêtre de métier", desc = "Un onglet sur le côté de la fenêtre de métier du jeu : les recettes de ce métier à apprendre, et où.", def = false },
   { key = "craftTimeLeft", label = "Temps restant en fabrication", desc = "Quand tu fabriques plusieurs objets à la suite : combien il en reste et dans combien de temps ce sera fini.", def = true, ofa = "craftTimeLeft", ofaDef = true },
 })
 ns.ConfortDefine("butin", "Récolte", {

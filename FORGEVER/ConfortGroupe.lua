@@ -8,7 +8,7 @@ local ADDON, ns = ...
 -- Source des fonctions : interface du client Forever (Blizzard_GroupFinder_VanillaStyle/Blizzard_LFGVanilla_Browse.lua).
 
 ns.ConfortDefine("donjons", "Recherche de groupe", {
-  { key = "groupFinder", label = "Recherche de groupe filtrée", desc = "Dans la fenêtre du jeu : filtre par rôle, classe et niveau. Ta guilde et tes amis d'abord, les donjons qui t'améliorent signalés.", def = true,
+  { key = "groupFinder", label = "Recherche de groupe filtrée", desc = "Dans la fenêtre du jeu : filtre par rôle, classe et niveau. Ta guilde et tes amis d'abord, les donjons qui t'améliorent signalés.", def = false,
     tip = "Un bouton en haut de la liste rend celle du jeu." },
 }, 40)
 

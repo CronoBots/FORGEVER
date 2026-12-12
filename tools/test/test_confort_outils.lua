@@ -137,6 +137,7 @@ local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 local function plain(x) return (tostring(x):gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD"); pass(20)
+for _, k in ipairs({ "buffItems" }) do ns:SetConfort(k, true) end; pass(1) -- (nouveautés, coupées au départ)
 local function click(b, btn) b._scripts.OnClick(b, btn or "LeftButton") end
 local function rows(w) local out = {}; for _, r in ipairs(w.rows) do if r:IsShown() then out[#out + 1] = r end end return out end
 

@@ -6,6 +6,7 @@ dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Test" }
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+for _, k in ipairs({ "versionNotice" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 local printed, notices = {}, {}
@@ -170,7 +171,7 @@ check("tout vider : demandé d'abord", w[23456] == true)
 
 -- Maj + clic droit : la fonction existe, et rien hors des sacs
 check("Maj + clic droit prêt", type(ns.QuickSetAdd) == "function" and ns:QuickSetAdd("|cffffffff|Hitem:999999::::::::60:::::|h[x]|h|r") == false)
-check("réglages Maj + clic droit (actif) et spé de l'ensemble (coupé au départ)", ns:Confort("setQuick") == true and ns:Confort("setSpec") == false)
+check("réglages Maj + clic droit et spé de l'ensemble : coupés au départ (nouveautés)", ns:Confort("setQuick") == false and ns:Confort("setSpec") == false)
 
 -- Buff ajouté à la main
 check("buffs ajoutés à la main : liste vide au départ", next(ns.ConfortChar().buffsExtra or {}) == nil)

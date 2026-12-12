@@ -113,6 +113,7 @@ ns.MyProfessions = function() return { { name = "Couture", rank = 80, max = 150,
 local spells = 4
 ns.TrainerList = function() local t = {}; for i = 1, spells do t[i] = { id = i } end return t, {}, 12345, { { id = 1 } }, 500 end
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+for _, k in ipairs({ "lmBank", "lmHunter", "lmTrainers", "lmProfs" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 local T = ns._Lieux
 local function count(svc) local n = 0; for _, e in ipairs(T.shown()) do if e.kind == "service" and (not svc or e.d.svc == svc) then n = n + 1 end end return n end
 local function find(svc, fn) for i, e in ipairs(T.shown()) do if e.kind == "service" and e.d.svc == svc and (not fn or fn(e.d)) then return T.pins[i], e end end end

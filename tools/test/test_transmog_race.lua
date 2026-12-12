@@ -24,9 +24,11 @@ MockFrame.TransitionToModelSceneID = function(self, ...) SCENE_LOG[#SCENE_LOG + 
 MockFrame.GetPlayerActor = function(self, ...) SCENE_LOG[#SCENE_LOG + 1] = { "actor", ... }; return actorOK and ACTOR or nil end
 CAMERA_TRANSITION_TYPE_IMMEDIATE, CAMERA_MODIFICATION_TYPE_DISCARD = 1, 1
 -- Races du jeu (C_CreatureInfo.GetRaceInfo) et leurs icônes (GetRaceAtlas, SharedUtils.lua de Forever)
-local NAMES = { "Humain", "Orc", "Nain", "Elfe de la nuit", "Mort-vivant", "Tauren", "Gnome", "Troll" }
-local FILES = { "Human", "Orc", "Dwarf", "NightElf", "Scourge", "Tauren", "Gnome", "Troll" }
+local NAMES = { "Humain", "Orc", "Nain", "Elfe de la nuit", "Mort-vivant", "Tauren", "Gnome", "Troll", [95] = "Célestin", [96] = "Célestin" }
+local FILES = { "Human", "Orc", "Dwarf", "NightElf", "Scourge", "Tauren", "Gnome", "Troll", [95] = "Skyborne", [96] = "Skyborne" }
 C_CreatureInfo = { GetRaceInfo = function(id) return { raceName = NAMES[id], clientFileString = FILES[id], raceID = id } end }
+local ATLAS_SET = {}
+MockFrame.SetAtlas = function(self, a) ATLAS_SET[a or ""] = true; return true end
 local ATLAS = {}
 function GetRaceAtlas(race, gender) ATLAS[#ATLAS + 1] = race .. "-" .. gender; return "raceicon-" .. race .. "-" .. gender end
 -- Joueurs proches : unité -> { race, sexe, nom }
@@ -49,9 +51,10 @@ local set = view and ns.TransmogSets()[1]
 check("un set est choisi", set and WFOHubFrame.tmogSel == set.id)
 local nPieces = set and #set.pieces or 0
 
--- 1) Rangée des races : les 8 races ; la tienne (Orc) sélectionnée
+-- 1) Rangée des races : les 8 races et les Célestins de ton camp (Horde : 96) ; la tienne (Orc) sélectionnée
 local rb = view.races or {}
-check("8 icônes : les 8 races, sans « Ta cible »", #rb == 8 and rb[5].id == 2 and rb[8].id == 8)
+check("9 icônes : les 8 races et les Célestins, sans « Ta cible »", #rb == 9 and rb[5].id == 2 and rb[8].id == 8 and rb[9].id == 96)
+check("icône des Célestins : celle du jeu, au sexe de ton personnage", ATLAS_SET["raceicon-skyborne-male-c60"])
 check("icônes des races du jeu, au sexe de ton personnage (" .. table.concat(ATLAS, ",", 1, 8) .. ")",
   ATLAS[1] == "human-male" and ATLAS[6] == "scourge-male" and ATLAS[4] == "gnome-male" and ATLAS[8] == "troll-male")
 check("bouton « Autre sexe » : ta race à l'autre sexe (orc-female)", ATLAS[#ATLAS] == "orc-female" and view.sexButton ~= nil)
@@ -123,7 +126,7 @@ for _, b in ipairs(rb) do
     end
   end
 end
-check("les 7 autres races : chacune son numéro et sa scène", allOK)
+check("les 8 autres races : chacune son numéro et sa scène", allOK)
 rb[5]:GetScript("OnClick")(rb[5])
 
 -- 7) Autre sexe : un vrai joueur proche de cette race et de l'autre sexe, sinon un message et ton sexe

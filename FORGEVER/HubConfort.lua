@@ -70,6 +70,25 @@ ns.ConfortDefine("general", "Messages", {
   { key = "specMessages", opt = "specMessages", label = "Messages de spé", desc = "Un mot à l'écran quand ta spé est détectée, ou quand tes talents changent d'arbre.", hide = notPerso },
   { key = "shareErrors", opt = "shareErrors", label = "Envoyer les erreurs au développeur", desc = "Un court rapport technique, par le canal caché de la guilde. Rien d'autre, rien de visible." },
 }, 30)
+-- Nouveautés de la version : coupées au départ, chacun allume ce qu'il veut (demandé le 12/12/2026 : « désactiver par
+-- défaut les nouvelles fonctionnalités et le joueur activera s'il désire ») ; toutes d'un clic, pour essayer
+ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame",
+  "bagSetMark", "bagBoE", "buffBar", "profLearnTab", "gatherMap", "lmTrainers", "lmProfs", "lmRecipes", "lmBank", "lmHunter",
+  "questTour", "groupFinder", "rollWindow", "raidReserve", "levelWeights", "setQuick", "charDetail", "crateTip", "useQuest",
+  "useProf", "useAlt", "questShareSync", "questValue", "returnBuff", "versionNotice" }
+ns.ConfortDefine("general", "Nouveautés", {
+  { key = "newFeatures", kind = "action", button = "Tout allumer", label = "Les nouveautés de cette version",
+    desc = "Coupées au départ pour ne rien changer à tes habitudes. Allume-les toutes d'un clic, puis coupe ce qui ne te sert pas.",
+    run = function()
+      local n = 0
+      for _, k in ipairs(ns.NEW_FEATURES) do
+        if ns.ConfortRow(k) and not ns:ConfortOn(k) then ns:SetConfort(k, true); n = n + 1 end
+      end
+      ns.Notice(n > 0 and string.format(ns.FrEn("%d nouveautés allumées. Chacune se coupe dans Réglages.", "%d new features turned on. Each one can be turned off in Settings."), n)
+        or ns.FrEn("Toutes les nouveautés sont déjà allumées.", "All new features are already on."))
+      if hub and hub:IsShown() then ns:RebuildHub() end
+    end },
+}, 25)
 
 ---------------------------------------------------------------------------
 -- Guilde
@@ -89,6 +108,7 @@ ns.ConfortDefine("guilde", "Chez toi", {
   { key = "mapPins", opt = "mapPins", label = "Membres sur la carte du monde", desc = "Les membres en ligne, en points de la couleur de leur classe (touche M)." },
   { key = "cdAlertGuilde", opt = "cdAlert", label = "Annonce des temps de recharge", desc = "Un message quand l'arcanite, l'étoffe lunaire ou le tamis à sel est prêt." },
   { key = "minimapGuildeSeule", opt = "minimapGuild", label = "Bouton « Guilde » sur la minicarte", desc = "Tabard de guilde. Clic : espace guilde · clic droit : réglages." },
+  { key = "showcaseBare", label = "Aperçu 3D : aussi ceux sans l'addon", desc = "Les membres connectés qui n'ont pas l'addon, en carte simple après les autres.", def = false },
 }, 20)
 
 ---------------------------------------------------------------------------

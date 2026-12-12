@@ -3,6 +3,7 @@ dofile("tools/test/test_drakotan.lua")
 local fails = 0
 local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end end
 FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
+for _, k in ipairs({ "raidReserve" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 local T = GetTime(); GetTime = function() return T end
 local notes = {}; local realNotice = ns.Notice; ns.Notice = function(t) notes[#notes + 1] = ns.Tr(t) end
 local sent = {}; local realSend = ns._guildSend; ns._guildSend = function(k, p) sent[#sent + 1] = k .. "~" .. p; return realSend(k, p) end

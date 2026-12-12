@@ -6,6 +6,7 @@ local fails = 0
 local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. (extra ~= nil and ("  [" .. tostring(extra) .. "]") or "")); if not ok then fails = fails + 1 end end
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD", true, false)
+for _, k in ipairs({ "levelWeights" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 for _ = 1, 30 do if #TIMERS == 0 then break end RunTimers() end
 
 check("données : 9 classes, 3 arbres (4 pour le druide)", ns.LEVEL_WEIGHTS and ns.LEVEL_WEIGHTS.WARRIOR[3] and ns.LEVEL_WEIGHTS.DRUID[4] and ns.LEVEL_WEIGHTS.MAGE[3] ~= nil)

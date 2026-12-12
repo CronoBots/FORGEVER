@@ -7,7 +7,7 @@ local ADDON, ns = ...
 --  * une version plus récente de FORGEVER chez au moins deux membres de ta guilde : un mot à l'écran, une fois.
 
 ns.ConfortDefine("social", "Mises à jour", {
-  { key = "versionNotice", label = "Me dire quand une version plus récente existe", desc = "Quand au moins deux membres de ta guilde l'ont déjà. Un mot à l'écran, une fois par session.", def = true },
+  { key = "versionNotice", label = "Me dire quand une version plus récente existe", desc = "Quand au moins deux membres de ta guilde l'ont déjà. Un mot à l'écran, une fois par session.", def = false },
 }, 90)
 
 -- Touches : page de la fenêtre (deuxième appui sur la même touche : fermée)

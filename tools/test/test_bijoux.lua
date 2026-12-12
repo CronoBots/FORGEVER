@@ -95,6 +95,7 @@ local ACT = { [1] = { "spell", 585 }, [2] = { "macro", 1243, "spell" }, [13] = {
 GetActionInfo = function(s) if ACT[s] then return ACT[s][1], ACT[s][2], ACT[s][3] end end
 for i = 1, 3 do local a = CreateFrame("Button", "ActionButton" .. i, UIParent); a.action = i; a.IsVisible = function() return true end; a:SetSize(36, 36)
   _G["ActionButton" .. i] = a end
+ns:SetConfort("buffBar", true); RunTimers() -- (nouveauté, coupée au départ)
 ns.BuffGlow({ ["Robustesse"] = true })
 local g, n = ns._Glows()
 check("le sort oublié brille, même dans une macro", n == 1 and g[1]:IsShown(), n)
