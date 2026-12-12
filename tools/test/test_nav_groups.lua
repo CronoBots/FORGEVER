@@ -78,6 +78,7 @@ end
 
 -- 2 bis) Le titre d'une page qui en a d'autres : un clic les propose, un choix l'ouvre
 local VIEWS = {
+  gear = { "gear", "sets", list = "Équipement | Ensembles" },
   talents = { "talents", "trainer", list = "Talents | Sorts à apprendre" },
   upgrades = { "upgrades", "wish", "upcoming", "lookup", list = "Améliorations | Liste de souhaits | Objets à venir | Tous les objets" },
   instances = { "instances", "saves", "reals", "attune", "books", list = "Donjons et raids | Raids de la semaine | Réaux de Terremine | Harmonisations | Livres de bibliothèque" },
@@ -87,7 +88,7 @@ for entry, v in pairs(VIEWS) do
   check(entry .. " : le titre propose les autres pages", hub.titleViews:IsShown() and views() == v.list, views())
   for _, k in ipairs(v) do ns:ShowHub(k); RunTimers(); good(k, entry); check(k .. " : titre à flèche", hub.titleViews:IsShown()) end
 end
-for _, k in ipairs({ "home", "gear", "transmog", "bags", "ah", "pvp", "chars", "settings" }) do
+for _, k in ipairs({ "home", "transmog", "bags", "ah", "pvp", "chars", "settings" }) do
   ns:ShowHub(k); check(k .. " : une seule page, titre simple", not hub.titleViews:IsShown())
 end
 ns:ShowHub("instances"); hub.instSel = 1584; ns:ShowHub("instances")

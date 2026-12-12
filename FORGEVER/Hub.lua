@@ -26,7 +26,9 @@ local hub
 -- page ; badge : la vue dont le compteur s'affiche sur l'icône (sinon le sien) ; views : { adresse, nom, icône }.
 local NAV = {
   { "home", "Accueil", "Interface\\Icons\\INV_Misc_Book_09", title = "Tableau de bord" },
-  { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
+  { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06", views = {
+    { "gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06" },
+    { "sets", "Ensembles", "Interface\\Icons\\INV_Chest_Chain_15" } } },
   { "transmog", "Transmo", "Interface\\Icons\\INV_Chest_Cloth_17", title = "Transmogrification" },
   { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship", badge = "trainer", views = {
     { "talents", "Talents", "Interface\\Icons\\Ability_Marksmanship" },
@@ -61,7 +63,7 @@ local NAV = {
 -- Adresses des vues de la page Métiers (HubMetiers.lua) : « learn » → hub.profTab…
 ns._PERSO_VIEWS = { recipes = "book", learn = "learn", plan = "plan", cost = "cost", shop = "list" }
 -- Description courte de chaque page (infobulles du menu, recherche, Réglages › Menu)
-local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton personnage et ses pièces", transmog = "Sets à essayer en 3D",
+local NAV_DESC = { home = "Résumé, priorités et évolution", gear = "Ton personnage et ses pièces", sets = "Tous les ensembles, et tes pièces", transmog = "Sets à essayer en 3D",
   upgrades = "Les meilleurs objets de chaque emplacement", upcoming = "Ce qui arrive bientôt",
   talents = "Tes arbres et les builds conseillés", trainer = "Sorts que tu peux apprendre",
   lookup = "Où obtenir chaque objet", wish = "Objets que tu vises", bags = "Ce que tu as sur toi",
@@ -1451,11 +1453,15 @@ local function makeSlot(parent, slot, side)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     ns.TrAdd(GameTooltip, self.title or "", 1, 1, 1)
     if self.sub then ns.TrAdd(GameTooltip, self.sub, 0.7, 0.7, 0.7, true) end
-    ns.TrAdd(GameTooltip, "Clic : détail de l'emplacement", 0.5, 0.5, 0.5)
+    ns.TrAdd(GameTooltip, "Clic : détail de l'emplacement · clic droit : tous les enchantements", 0.5, 0.5, 0.5)
     GameTooltip:Show()
   end)
   e:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  e:SetScript("OnClick", function() hub.selKey = "slot:" .. slot; ns:ShowHub("gear") end)
+  e:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  e:SetScript("OnClick", function(_, button)
+    if button == "RightButton" and ns.ShowEnchantList then ns:ShowEnchantList(slot) return end
+    hub.selKey = "slot:" .. slot; ns:ShowHub("gear")
+  end)
   e:Hide()
   b.ench = e
   -- Sur un calque au-dessus du personnage 3D (son arme passait par-dessus les pourcentages)

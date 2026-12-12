@@ -18,7 +18,7 @@ OUT = Path(__file__).resolve().parent.parent / "FORGEVER" / "LevelWeightsData.lu
 KEYS = {
     "agi": "AGI", "str": "STR", "sta": "STA", "int": "INT", "spi": "SPI", "ap": "AP", "rap": "RAP", "fap": "FAP",
     "crit": "CRIT", "hit": "HIT", "haste": "HASTE", "exp": "EXP", "armor": "ARMOR", "block": "BLOCK", "bv": "BLOCKVAL",
-    "def": "DEF", "dodge": "DODGE", "parry": "PARRY", "heal": "HEAL", "sp": "SPDMG", "mp5": "MP5",
+    "def": "DEF", "dodge": "DODGE", "parry": "PARRY", "heal": "HEAL", "sp": "SP", "mp5": "MP5",
     "arcane": "SPARC", "fire": "SPFIRE", "frost": "SPFROST", "holy": "SPHOLY", "nature": "SPNAT", "shadow": "SPSHA",
 }
 

@@ -80,6 +80,10 @@ Copyright (c) 2026 Vincent (CronoBots).
   de quête, livres des bibliothécaires et niveaux conseillés des zones (ConfortExploration.lua) tirés de
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later. Généré par
   tools/gen_confort_quests.py.
+- **Poids pendant la montée de niveau (LevelWeightsData.lua)** : forme des poids de chaque arbre de talents du niveau 10
+  au niveau 58, tirée de [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi),
+  licence GPL-3.0-or-later, Data/GearWeights.lua, elle-même tirée de Geared Forever 1.4 (fistedwaffles05, GPL-3.0). Les
+  poids du niveau 60 restent ceux des simulations. Généré par tools/gen_level_weights.py.
 - **Chances de butin des objets de quête (ConfortButinQuetesData.lua)** : tirées de
   [QuestieDB](https://github.com/Questie/Questie-db) (GPL-3), d'après la base CMaNGOS et les relevés de Wowhead. Généré par
   tools/gen_quest_drops.py.

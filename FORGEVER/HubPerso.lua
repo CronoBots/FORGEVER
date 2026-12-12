@@ -215,7 +215,93 @@ end
 -- Améliorations : les BiS par emplacement. Pour une spé, les 5 meilleurs objets de chaque emplacement (BiS 1 à 5,
 -- même rang que l'infobulle), et ta pièce portée juste dessous si elle n'en fait pas partie, avec son rang.
 local BIS_N = 5
+local CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+-- Emplacement d'un objet, pour les sets simulés (variantes que les guides ne traitent pas)
+local LOC_GROUP = { INVTYPE_HEAD = "head", INVTYPE_NECK = "neck", INVTYPE_SHOULDER = "shoulder", INVTYPE_CLOAK = "back",
+  INVTYPE_CHEST = "chest", INVTYPE_ROBE = "chest", INVTYPE_WRIST = "wrist", INVTYPE_HAND = "hands", INVTYPE_WAIST = "waist",
+  INVTYPE_LEGS = "legs", INVTYPE_FEET = "feet", INVTYPE_FINGER = "finger", INVTYPE_TRINKET = "trinket",
+  INVTYPE_WEAPON = "mh", INVTYPE_WEAPONMAINHAND = "mh", INVTYPE_2HWEAPON = "mh", INVTYPE_WEAPONOFFHAND = "oh",
+  INVTYPE_SHIELD = "oh", INVTYPE_HOLDABLE = "oh", INVTYPE_RANGED = "ranged", INVTYPE_RANGEDRIGHT = "ranged",
+  INVTYPE_THROWN = "ranged", INVTYPE_RELIC = "ranged" }
+local GROUP_ORDER = { "head", "neck", "shoulder", "back", "chest", "wrist", "hands", "waist", "legs", "feet", "finger", "trinket", "mh", "oh", "ranged" }
+-- Spés d'une classe qui ont une liste (sources de confiance, ou set simulé)
+local function classBisKeys(class)
+  local out = {}
+  for _, k in ipairs(ns.PROFILE_ORDER) do
+    local p = ns.PROFILES[k]
+    if p and p.class == class and ((ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[k]) or (ns.BIS_SETS and ns.BIS_SETS[k])) then out[#out + 1] = k end
+  end
+  return out
+end
+ns._ClassBisKeys = classBisKeys -- (tests)
+-- Liste d'une spé d'une autre classe : { { key = emplacement, label, items = { { id, rank, why } } } }, sans score (ses
+-- poids et ce qu'elle porte ne sont pas les tiens) : le classement des 5 sources, sinon le set simulé
+function ns:OtherClassBis(key)
+  local out = {}
+  local c = ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[key]
+  if c then
+    for _, g in ipairs(GROUP_ORDER) do
+      local items = {}
+      for _, v in ipairs(c[g] or {}) do
+        local why = v[2] > 0 and string.format(ns.FrEn("1er choix de %d sources sur %d", "1st choice of %d sources out of %d"), v[2], v[3])
+          or string.format(ns.FrEn("cité par %d sources sur %d", "listed by %d sources out of %d"), v[4], v[3])
+        items[#items + 1] = { id = v[1], rank = v[5], why = why }
+      end
+      if #items > 0 then out[#out + 1] = { key = g, label = GROUP_LABEL[g] or g, items = items } end
+    end
+    return out
+  end
+  local by = {}
+  for id in pairs(ns.BIS_SETS and ns.BIS_SETS[key] or {}) do
+    local d = ns.DBItem(id)
+    local g = d and LOC_GROUP[d.loc or ""]
+    if g then by[g] = by[g] or {}; table.insert(by[g], { id = id, rank = 1, why = ns.FrEn("set simulé par WoWSims", "set simulated by WoWSims") }) end
+  end
+  for _, g in ipairs(GROUP_ORDER) do
+    if by[g] then
+      table.sort(by[g], function(a, b) return a.id < b.id end)
+      out[#out + 1] = { key = g, label = GROUP_LABEL[g] or g, items = by[g] }
+    end
+  end
+  return out
+end
+local function otherClassBisPage(class)
+  local keys = classBisKeys(class)
+  local key = hub.topSpec
+  local valid = false
+  for _, k in ipairs(keys) do if k == key then valid = true end end
+  if not valid then key = keys[1]; hub.topSpec = key end
+  local prof = ns.PROFILES[key] or {}
+  local specName = ns.isStr(prof.name) and (prof.name:match("–%s*(.+)$") or prof.name) or ""
+  hub.pageTitle:SetText("Améliorations · BiS par emplacement")
+  hub.pageSub:SetText(className(class) .. " " .. specName .. " : le choix des sources de confiance, emplacement par emplacement.")
+  clearToolbar()
+  local entries = {}
+  for _, k in ipairs(keys) do
+    local pr = ns.PROFILES[k]
+    entries[#entries + 1] = { k, (pr.name:match("–%s*(.+)$")) or pr.name }
+  end
+  toolButton(1, "Spé : " .. specName .. " ▾", 150, function(self)
+    openChoiceMenu(self, entries, function(v) hub.topSpec = v; resetScroll(); ns:ShowHub("upgrades") end, key)
+  end)
+  local _, mine = UnitClass("player")
+  local choices = {}
+  for _, c in ipairs(CLASS_ORDER) do choices[#choices + 1] = { c, className(c) .. (c == mine and ns.FrEn(" (ta classe)", " (your class)") or "") } end
+  ns._ToolChoice(2, "Classe", choices, class, function(v) hub.topClass = v ~= mine and v or nil; hub.topSpec = nil; resetScroll(); ns:ShowHub("upgrades") end)
+  local list = {}
+  for _, g in ipairs(key and ns:OtherClassBis(key) or {}) do
+    list[#list + 1] = { header = g.label }
+    for _, x in ipairs(g.items) do
+      local d = ns.DBItem(x.id)
+      list[#list + 1] = { id = x.id, sub = (d and ns:SourceText(d) or "") .. "  ·  |cffffd100" .. x.why .. "|r",
+        right = "BiS " .. x.rank, rightColor = x.rank == 1 and { 1, 0.5, 0 } or { 0.64, 0.21, 0.93 } }
+    end
+  end
+  showRows(list, "Aucune liste pour cette spé.")
+end
 local function bisPage()
+  local _, myClass = UnitClass("player")
+  if type(hub.topClass) == "string" and hub.topClass ~= myClass then return otherClassBisPage(hub.topClass) end
   local keys = ns:ClassProfileKeys()
   local key = hub.topSpec
   local valid = false
@@ -248,6 +334,9 @@ local function bisPage()
     end
   end
   toolButton(2, "Emplacement : " .. slotLabel .. " ▾", 150, function(self) openSlotMenu(self) end)
+  local classChoices = {}
+  for _, c in ipairs(CLASS_ORDER) do classChoices[#classChoices + 1] = { c, className(c) .. (c == myClass and ns.FrEn(" (ta classe)", " (your class)") or "") } end
+  ns._ToolChoice(3, "Classe", classChoices, myClass, function(v) hub.topClass = v ~= myClass and v or nil; hub.topSpec = nil; resetScroll(); ns:ShowHub("upgrades") end)
   -- Pièces portées, rangées par groupe de classement (anneaux et bijoux : deux)
   local worn, wornBy = {}, {}
   for _, l in pairs(ns:Equipped().links or {}) do
@@ -483,7 +572,48 @@ PAGE_FUNCS.wish = function()
 end
 
 local trainerShow = { later = false, known = false } -- (sections « Plus tard » et « Déjà appris » ouvertes)
+-- Sorts d'une autre classe (pour un autre personnage) : tout ce que vend son maître, niveau par niveau, pour ton camp
+local function otherClassTrainer(class)
+  local _, mine = UnitClass("player")
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
+  local list, byLvl, total, n = {}, {}, 0, 0
+  for _, e in ipairs(ns.TrainerEntries(class)) do
+    if not e.fac or not fac or e.fac == fac then
+      byLvl[e.lvl] = byLvl[e.lvl] or {}
+      table.insert(byLvl[e.lvl], e)
+      total, n = total + (e.cost or 0), n + 1
+    end
+  end
+  hub.pageTitle:SetText("Sorts à apprendre")
+  hub.pageSub:SetText(string.format(ns.FrEn("%s : %d sorts chez le maître de classe, %s en tout (sans réduction).", "%s: %d spells at the class trainer, %s in all (no discount)."),
+    className(class), n, ns.MoneyText(total)))
+  clearToolbar()
+  local choices = {}
+  for _, c in ipairs(CLASS_ORDER) do choices[#choices + 1] = { c, className(c) .. (c == mine and ns.FrEn(" (ta classe)", " (your class)") or "") } end
+  ns._ToolChoice(1, "Classe", choices, class, function(v) hub.trainerClass = v ~= mine and v or nil; resetScroll(); ns:ShowHub("trainer") end)
+  for lvl = 1, 60 do
+    local t = byLvl[lvl]
+    if t then
+      local sum = 0
+      for _, e in ipairs(t) do sum = sum + (e.cost or 0) end
+      list[#list + 1] = { header = ns.FrEn("Niveau ", "Level ") .. lvl .. " · " .. ns.MoneyText(sum), count = #t }
+      for _, e in ipairs(t) do
+        local name, rank = ns:SpellLabel(e.id)
+        local need = e.talent and ns:SpellLabel(e.talent)
+        list[#list + 1] = { key = "sort:" .. e.id, spellID = e.id, title = name .. (rank and (" (" .. rank .. ")") or ""), quality = 1,
+          icon = ns:SpellIcon(e.id), noWish = true, right = ns.MoneyText(e.cost or 0),
+          sub = (need and (ns.FrEn("talent requis : ", "talent required: ") .. need) or ns.FrEn("chez le maître de classe", "at the class trainer"))
+            .. (e.race and ns.FrEn(" · selon la race", " · race only") or "") }
+      end
+    end
+  end
+  showRows(list, "Aucun sort connu pour cette classe.")
+end
+
 PAGE_FUNCS.trainer = function()
+  local _, myClass = UnitClass("player")
+  if type(hub.trainerClass) == "string" and hub.trainerClass ~= myClass then return otherClassTrainer(hub.trainerClass) end
   local P = ns:TrainerPlan(6)
   local now, soon, cost = P.now, P.soon, P.cost
   local M = ns.MoneyText
@@ -497,6 +627,9 @@ PAGE_FUNCS.trainer = function()
   clearToolbar()
   toolButton(1, "Plus tard (" .. #P.later .. ")", 110, function() trainerShow.later = not trainerShow.later; ns:ShowHub("trainer") end, trainerShow.later)
   toolButton(2, "Déjà appris (" .. #P.known .. ")", 120, function() trainerShow.known = not trainerShow.known; ns:ShowHub("trainer") end, trainerShow.known)
+  local classChoices = {}
+  for _, c in ipairs(CLASS_ORDER) do classChoices[#classChoices + 1] = { c, className(c) .. (c == myClass and ns.FrEn(" (ta classe)", " (your class)") or "") } end
+  ns._ToolChoice(3, "Classe", classChoices, myClass, function(v) hub.trainerClass = v ~= myClass and v or nil; resetScroll(); ns:ShowHub("trainer") end)
   local list = {}
   local function head(t, n) if n > 0 then list[#list + 1] = { header = t, count = n } end end
   -- Rang que tu connais déjà du même sort (au survol)
@@ -1039,20 +1172,49 @@ end
 ---------------------------------------------------------------------------
 -- Recherche : tous les objets du jeu, d'où ils viennent et ce qu'ils te rapportent
 ---------------------------------------------------------------------------
+-- Filtres de la page (préparer la suite : un emplacement, jusqu'à quel niveau, d'où vient l'objet)
+local LOOK = { slot = false, lvl = false, src = false }
+ns._LookFilters = LOOK -- (tests)
+local LOOK_SRC = { { false, "Toutes" }, { "dungeon", "Donjon" }, { "raid", "Raid" }, { "quest", "Quête" }, { "craft", "Métier" },
+  { "rep", "Réputation" }, { "vendor", "Marchand" }, { "pvp", "JcJ" }, { "world", "Monde" } }
 PAGE_FUNCS.lookup = function()
   hub.pageTitle:SetText("Tous les objets")
-  hub.pageSub:SetText("Tous les objets équipables : où les obtenir et ce qu'ils te rapportent.")
+  hub.pageSub:SetText("Tous les objets équipables : où les obtenir et ce qu'ils te rapportent. Choisis un emplacement et un niveau pour préparer la suite.")
   clearToolbar()
   hub.lookMine = hub.lookMine == nil and true or hub.lookMine
   ns._ToolCheck(1, "Seulement pour moi", hub.lookMine, function() hub.lookMine = not hub.lookMine; resetScroll(); ns:ShowHub("lookup") end)
+  local slots = { { false, ns.FrEn("Tous", "All") } }
+  for _, g in ipairs(GROUP_ORDER) do slots[#slots + 1] = { g, GROUP_LABEL[g] or g } end
+  ns._ToolChoice(2, "Emplacement", slots, LOOK.slot, function(v) LOOK.slot = v; resetScroll(); ns:ShowHub("lookup") end)
+  local myLvl = UnitLevel("player") or 60
+  local lvls = { { false, ns.FrEn("Ton niveau", "Your level") } }
+  for _, n in ipairs({ 5, 10, 20 }) do if myLvl + n < 60 then lvls[#lvls + 1] = { myLvl + n, ns.FrEn("Jusqu'au niveau ", "Up to level ") .. (myLvl + n) } end end
+  if myLvl < 60 then lvls[#lvls + 1] = { 60, ns.FrEn("Jusqu'au niveau 60", "Up to level 60") } end
+  if #lvls > 1 then ns._ToolChoice(3, "Niveau", lvls, LOOK.lvl, function(v) LOOK.lvl = v; resetScroll(); ns:ShowHub("lookup") end) end
+  ns._ToolChoice(#lvls > 1 and 4 or 3, "Source", LOOK_SRC, LOOK.src, function(v) LOOK.src = v; resetScroll(); ns:ShowHub("lookup") end)
+  local maxLvl = LOOK.lvl or myLvl
+  local function keep(d)
+    if LOOK.slot and LOC_GROUP[d.loc or ""] ~= LOOK.slot then return false end
+    if LOOK.src and categoryOf(d) ~= LOOK.src then return false end
+    if d.req and d.req > maxLvl then return false end
+    return not hub.lookMine or ns:CanWear(d, maxLvl)
+  end
   local q = ns.Fold(hub.query)
-  if #q < 3 then showRows({}, "Tape au moins 3 lettres dans la recherche en haut (ex. « dague »).") return end
+  if #q < 3 and not LOOK.slot then showRows({}, "Tape au moins 3 lettres dans la recherche en haut (ex. « dague »), ou choisis un emplacement.") return end
   local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   -- Nom français : seulement s'il est déjà en cache (sinon GetItemInfo interroge le serveur pour chacun des
   -- milliers d'objets de la base, à chaque lettre tapée)
   local isCached = C_Item and C_Item.IsItemDataCachedByID
   local ids = {}
-  for id, en in pairs(ns.ITEMS_NAME or {}) do
+  -- Un emplacement sans recherche : les objets déjà classés pour ta classe (index du classement), pas toute la base
+  if #q < 3 then
+    for loc, list in pairs(ns:RankIndex().byLoc) do
+      if LOC_GROUP[loc] == LOOK.slot then
+        for _, d in ipairs(list) do if keep(d) then ids[#ids + 1] = { id = d.id, d = d } end end
+      end
+    end
+  end
+  for id, en in pairs(#q >= 3 and ns.ITEMS_NAME or {}) do
     local hit = en:lower():find(q, 1, true) -- (noms de la base : anglais, sans accent, rien à replier)
     if not hit and GetInfo and (not isCached or isCached(id)) then
       local ok, fr = pcall(GetInfo, id)
@@ -1060,7 +1222,7 @@ PAGE_FUNCS.lookup = function()
     end
     if hit then
       local d = ns.DBItem(id)
-      if d and (not hub.lookMine or ns:CanWear(d)) then ids[#ids + 1] = { id = id, d = d } end
+      if d and keep(d) then ids[#ids + 1] = { id = id, d = d } end
     end
   end
   -- Tous les résultats sont classés avant d'en garder 120 (avant : les 120 premiers trouvés, dans le désordre)

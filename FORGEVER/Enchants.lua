@@ -147,6 +147,26 @@ function ns:BestEnchant(slot, link)
   return best, bestScore, cur, curScore, curId
 end
 
+-- Tous les enchantements possibles pour l'emplacement (et l'objet porté), du plus utile à ta spé au moins utile :
+-- { { e, score, cur (celui posé), ok (obtenable dans Forever) } }
+function ns:SlotEnchants(slot, link)
+  local key = self:GetProfileKey()
+  local curId = link and ns.GetEnchantID(link) or 0
+  local out = {}
+  for _, e in ipairs(load()) do
+    if fits(e, slot, link) then
+      out[#out + 1] = { e = e, score = self:StatsScore(e.stats, key) or 0, cur = curId > 0 and e.effect == curId,
+        ok = not ns.EnchantObtainable or ns.EnchantObtainable(e) and true or false }
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.ok ~= b.ok then return a.ok end
+    if a.score ~= b.score then return a.score > b.score end
+    return a.e.effect < b.e.effect
+  end)
+  return out
+end
+
 -- Conseil d'enchantement pour chaque emplacement porté
 function ns:EnchantAdvice()
   local out = {}
@@ -506,4 +526,38 @@ function ns:EnchantSlotWord(slot, link)
   local label = words[1] == "enchantement" and ns.FrEn("Enchantement", "Enchant") or words[1]:gsub("^%l", string.upper)
   if #words > 1 then label = "Appliqué" end
   return table.concat(words, " ni "), label
+end
+
+-- Fenêtre « Tous les enchantements » d'un emplacement (clic droit sur la case d'enchantement de la page Équipement)
+local enchWin, enchSlot
+local function tipOf(x, st)
+  local t = { ns:EnchantName(x.e) }
+  if st ~= "" then t[#t + 1] = st end
+  local okH, how = pcall(ns.EnchantHowTo, ns, x.e)
+  if okH and ns.isStr(how) then t[#t + 1] = how end
+  if x.cur then t[#t + 1] = ns.FrEn("Posé sur ta pièce", "On your piece") end
+  return table.concat(t, "\n")
+end
+local function drawEnchWin()
+  local f = enchWin
+  local link = ns:EquippedLink(enchSlot)
+  local items = ns:SlotEnchants(enchSlot, link)
+  f.title:SetText(ns.FrEn("Enchantements · ", "Enchantments · ") .. ns.Tr(ns.SLOT_NAMES[enchSlot] or ""))
+  f.hint:SetText(ns.FrEn("Du plus utile à ta spé au moins utile. En gris : pas encore dans Forever.", "From most to least useful for your spec. Grey: not in Forever yet."))
+  f:List(items, function(r, x)
+    local st = ns:EnchantStatsText(x.e) or ""
+    r:Fill(x, { icon = enchIcon(x.e) or "Interface\\Icons\\INV_Enchant_EssenceMagicLarge",
+      name = (x.cur and "|cff40ff40✓ |r" or "") .. ns:EnchantName(x.e) .. (st ~= "" and ("  |cffb0b0b0" .. st .. "|r") or ""),
+      color = not x.ok and { 0.55, 0.55, 0.55 } or nil,
+      info = x.score > 0.05 and string.format("+%.1f", x.score) or "—",
+      tip = tipOf(x, st) })
+  end, ns.FrEn("Aucun enchantement pour cet emplacement.", "No enchantment for this slot."))
+end
+function ns:ShowEnchantList(slot)
+  if not (ns.ToolWindow and ns.HubEnv) then return end
+  enchWin = enchWin or ns.ToolWindow("FORGEVEREnchants", "", 520, 58, 14, drawEnchWin)
+  if enchWin:IsShown() and enchSlot == slot then enchWin:Hide() return end
+  enchSlot, enchWin.off = slot, 0
+  drawEnchWin()
+  enchWin:Show()
 end

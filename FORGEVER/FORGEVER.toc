@@ -12,9 +12,11 @@
 
 Data.lua
 SetsData.lua
+EnsemblesData.lua
 LooksData.lua
 ItemsData.lua
 BisData.lua
+LevelWeightsData.lua
 BisConsensus.lua
 InstQuestsData.lua
 InstQuestsForever.lua
@@ -144,6 +146,7 @@ HubPerso.lua
 HubPvp.lua
 HubSaves.lua
 HubReals.lua
+HubEnsembles.lua
 HubLivres.lua
 HubPlanMetier.lua
 HubCaisses.lua

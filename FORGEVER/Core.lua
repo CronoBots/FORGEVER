@@ -930,6 +930,8 @@ ns._TreeOfKey = treeOfKey
 
 -- Nom de la spé sans la classe : « Chasseur – Maîtrise des bêtes » → « Maîtrise des bêtes »
 function ns.SpecShortName(key)
+  -- Ensemble à ton nom (« n:Résistance au feu ») : son nom
+  if type(key) == "string" and key:sub(1, 2) == "n:" then return key:sub(3) end
   local p = ns.PROFILES[key]
   local n = p and p.name or tostring(key or "")
   return n:match("– (.+)$") or n
@@ -1093,26 +1095,77 @@ end
 ---------------------------------------------------------------------------
 -- Poids
 ---------------------------------------------------------------------------
+-- Montée de niveau (sous 60) : forme des poids à ce niveau, d'après LevelWeightsData.lua. FORGEVER garde ses poids du
+-- niveau 60 (simulations) : chaque stat suit le rapport « niveau / 60 » de la courbe, et ce qui compte en plus pendant
+-- la montée (Endurance, Esprit, armure…) s'ajoute. Rien sous le niveau 10 avant les talents : courbe « sans talents ».
+local function levelShape(key, lvl)
+  local p = ns.PROFILES[key]
+  local data = p and ns.LEVEL_WEIGHTS and ns.LEVEL_WEIGHTS[p.class]
+  local tree = data and ns._TreeOfKey and ns._TreeOfKey(key)
+  if p and p.class == "DRUID" and tostring(key):find("BEAR", 1, true) then tree = 4 end
+  local spec = tree and data[tree]
+  if not spec then return nil end
+  local keys = (lvl < 10 and data.lev) or spec.k
+  if not (keys and keys[1]) then return nil end
+  local a, b
+  for _, kf in ipairs(keys) do
+    if kf[1] <= lvl then a = kf elseif not b then b = kf end
+  end
+  local shape
+  if not a then shape = keys[1][2] -- (avant le premier point : le premier)
+  else
+    local to, at = b and b[2] or spec.raid, b and b[1] or 60
+    local t = math.max(0, math.min(1, (lvl - a[1]) / math.max(1, at - a[1])))
+    shape = {}
+    for k, v in pairs(a[2]) do shape[k] = v + ((to[k] or 0) - v) * t end
+    for k, v in pairs(to) do if shape[k] == nil then shape[k] = v * t end end
+  end
+  return shape, spec.raid
+end
+ns._LevelShape = levelShape -- (tests)
+local function levelWeights(self, key, w)
+  if not (ns.ConfortOn and ns:ConfortOn("levelWeights")) then return nil end
+  local lvl = UnitLevel and UnitLevel("player")
+  local p = ns.PROFILES[key]
+  if not (ns.isNum(lvl) and lvl < 60 and p and p.class == ns:PlayerInfo().class) then return nil end
+  self._lvlW = self._lvlW or {}
+  local c = self._lvlW[key]
+  if c and c.lvl == lvl and c.base == w then return c.w end
+  local shape, raid = levelShape(key, lvl)
+  if not shape then return nil end
+  local out = {}
+  for k, v in pairs(w) do
+    local r = raid[k] and raid[k] > 0 and shape[k] and (shape[k] / raid[k]) or 1
+    out[k] = v * r
+  end
+  for k, v in pairs(shape) do
+    local extra = v - (raid[k] or 0)
+    if extra > 0 and k ~= "HIT" and not (w[k] and w[k] > 0) then out[k] = (out[k] or 0) + extra end
+  end
+  self._lvlW[key] = { lvl = lvl, base = w, w = out }
+  return out
+end
 function ns:GetWeights(key)
   key = key or self:GetProfileKey()
   local custom = self.db and self.db.weights[key]
   if custom then return custom, true end
   local p = ns.PROFILES[key] or ns.PROFILES.GENERIC
+  local w = p.w
   -- Intelligence ajustée à ton usage du mana (classes physiques), voir Mana.lua
   local f = ns.ManaFactor and self.db and self:ManaFactor(key) or 1
   if f < 0.999 and p.w.INT then
     local c = self._adjW and self._adjW[key]
     if not (c and c.f == f) then
-      local w = {}
-      for k, v in pairs(p.w) do w[k] = v end
-      w.INT = p.w.INT * f
+      local adj = {}
+      for k, v in pairs(p.w) do adj[k] = v end
+      adj.INT = p.w.INT * f
       self._adjW = self._adjW or {}
-      self._adjW[key] = { f = f, w = w }
+      self._adjW[key] = { f = f, w = adj }
       c = self._adjW[key]
     end
-    return c.w, false
+    w = c.w
   end
-  return p.w, false
+  return levelWeights(self, key, w) or w, false
 end
 
 function ns:SetWeights(key, weights)

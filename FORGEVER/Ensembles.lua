@@ -27,12 +27,29 @@ local function sameItem(a, b) return a ~= nil and b ~= nil and ns.GetItemID(a) =
 
 function ns:GearSet(key) return self.charKey and store()[key] or nil end
 -- Spés de la classe, avec leur ensemble s'il y en a un
+-- puis les ensembles à ton nom (résistances, pêche…), par ordre alphabétique : clé « n:Nom »
 function ns:GearSets()
   local out, mine = {}, self:GetProfileKey()
   for _, key in ipairs(self:ClassProfileKeys()) do
     out[#out + 1] = { key = key, name = ns.SpecShortName(key), set = store()[key], mine = key == mine }
   end
+  local free = {}
+  for key, set in pairs(self.charKey and store() or {}) do
+    if type(key) == "string" and key:sub(1, 2) == "n:" then free[#free + 1] = { key = key, name = key:sub(3), set = set, free = true } end
+  end
+  table.sort(free, function(a, b) return a.name < b.name end)
+  for _, x in ipairs(free) do out[#out + 1] = x end
   return out
+end
+-- Nouvel ensemble à ton nom : ce que tu portes, sous le nom choisi (gardé aussi dans le gestionnaire d'équipement du jeu)
+function ns:AskNewGearSet()
+  ns.Ask{ text = ns.FrEn("Nom du nouvel ensemble (ce que tu portes) :", "Name of the new set (what you wear):"), edit = "", max = 24,
+    accept = ns.FrEn("Enregistrer", "Save"), cancel = ns.FrEn("Annuler", "Cancel"),
+    onAccept = function(t)
+      t = tostring(t or ""):gsub("^%s+", ""):gsub("%s+$", "")
+      if t == "" then return end
+      if ns.SaveEquipmentSet then ns:SaveEquipmentSet("n:" .. t) else ns:SaveGearSet("n:" .. t) end
+    end }
 end
 
 -- Retient ce qui est porté pour cette spé (links : ce qui l'était, lu plus tôt)
@@ -127,7 +144,7 @@ function ns:WearGearSet(key, resumed)
   if self:_EquipStop(function() ns:WearGearSet(key, resumed) end) then return end
   -- Réglages › Ton équipement : l'ensemble d'une autre spé mis à la main, les scores suivent cette spé
   -- (sans message de plus : celui de l'ensemble suffit, et la page Équipement montre la spé choisie)
-  if not resumed and key ~= self:GetProfileKey() and ns.ConfortOn and ns:ConfortOn("setSpec") and self.SetOverride then
+  if not resumed and ns.PROFILES[key] and key ~= self:GetProfileKey() and ns.ConfortOn and ns:ConfortOn("setSpec") and self.SetOverride then
     self:SetOverride(key)
     if self.RefreshHub then pcall(self.RefreshHub, self) end
   end
@@ -461,6 +478,7 @@ function ns._GearSetMenu(anchor)
   entries[#entries + 1] = { column = true }
   entries[#entries + 1] = { header = "Enregistrer ce que tu portes pour" }
   for _, x in ipairs(sets) do entries[#entries + 1] = { "save:" .. x.key, x.name .. (x.set and "  |cff9a9a9aremplacer|r" or "") } end
+  entries[#entries + 1] = { "new:x", ns.FrEn("Nouvel ensemble à ton nom…", "New set with your own name…") }
   if saved > 0 then
     entries[#entries + 1] = { header = "Oublier" }
     for _, x in ipairs(sets) do if x.set then entries[#entries + 1] = { "drop:" .. x.key, x.name } end end
@@ -468,6 +486,7 @@ function ns._GearSetMenu(anchor)
   openChoiceMenu(anchor, entries, function(v)
     local what, key = v:match("^(%a+):(.+)$")
     if what == "wear" then ns:WearGearSet(key)
+    elseif what == "new" then ns:AskNewGearSet()
     elseif what == "save" then ns:SaveEquipmentSet(key)
     else ns:ForgetGearSet(key); ns.Notice("Ensemble « " .. ns.SpecShortName(key) .. " » oublié.") end
   end)

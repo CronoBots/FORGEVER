@@ -37,6 +37,7 @@ local function entries(class)
   parsed[class] = out
   return out
 end
+ns.TrainerEntries = entries -- (sorts d'une autre classe : page Sorts à apprendre)
 
 -- Connu du jeu (grimoire du joueur)
 local function rawKnown(id)

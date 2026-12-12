@@ -223,13 +223,18 @@ local function CreateWeights()
     f.boxes[stat] = eb
   end
 
-  local save = MakeButton(f, "Enregistrer", 100, function()
-    local key = ns:GetProfileKey()
+  -- Poids tapés dans les cases
+  local function typed()
     local t = {}
     for stat, eb in pairs(f.boxes) do
       local v = tonumber((eb:GetText():gsub(",", ".")))
       if v and v ~= 0 then t[stat] = v end
     end
+    return t
+  end
+  local save = MakeButton(f, "Enregistrer", 100, function()
+    local key = ns:GetProfileKey()
+    local t = typed()
     ns:SetWeights(key, t)
     ns.Notice("Poids enregistrés pour " .. ns.PROFILES[key].name .. ".")
     ns:RefreshUI()
@@ -247,6 +252,15 @@ local function CreateWeights()
   local close = MakeButton(f, "Fermer", 90, function() f:Hide() end)
   close:SetPoint("LEFT", reset, "RIGHT", 6, 0)
 
+  -- Poids gardés sous un nom (tous tes personnages) : pour passer d'un jeu de poids à l'autre
+  local keep = MakeButton(f, "Garder sous un nom…", 150, function()
+    ns.Ask{ text = "Nom de ces poids :", edit = "", max = 30, accept = "Garder", cancel = "Annuler",
+      onAccept = function(name) if ns:KeepWeights(name, typed()) then ns.Notice(ns.FrEn("Poids « " .. name .. " » gardés.", "Weights “" .. name .. "” kept.")) end end }
+  end)
+  keep:SetPoint("LEFT", close, "RIGHT", 18, 0)
+  local load = MakeButton(f, "Reprendre…", 110, function(self) ns:WeightProfileMenu(self) end)
+  load:SetPoint("LEFT", keep, "RIGHT", 6, 0)
+
   f:SetScript("OnShow", function() ns:FillWeights() end)
   return f
 end
@@ -262,6 +276,54 @@ function ns:FillWeights()
     eb:SetText(v and tostring(v) or "0")
     eb:SetCursorPosition(0)
   end
+end
+
+-- Poids gardés sous un nom : { [nom] = { w = poids, class = classe, t = date } }, communs à tous tes personnages
+function ns:WeightProfiles()
+  if not self.db then return {} end
+  self.db.weightProfiles = type(self.db.weightProfiles) == "table" and self.db.weightProfiles or {}
+  return self.db.weightProfiles
+end
+function ns:KeepWeights(name, w)
+  name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if name == "" or type(w) ~= "table" or not next(w) then return false end
+  local copy = {}
+  for k, v in pairs(w) do copy[k] = v end
+  self:WeightProfiles()[name] = { w = copy, class = self:PlayerInfo().class, t = time() }
+  return true
+end
+function ns:UseWeightProfile(name)
+  local p = self:WeightProfiles()[name]
+  if not p then return false end
+  local key, copy = self:GetProfileKey(), {}
+  for k, v in pairs(p.w) do copy[k] = v end
+  self:SetWeights(key, copy)
+  ns.Notice(ns.FrEn("Poids « " .. name .. " » repris pour " .. ns.PROFILES[key].name .. ".", "Weights “" .. name .. "” used for " .. ns.PROFILES[key].name .. "."))
+  if self.RefreshUI then self:RefreshUI() end
+  self:FillWeights()
+  return true
+end
+function ns:WeightProfileMenu(anchor)
+  local E = ns.HubEnv
+  local names = {}
+  for n in pairs(self:WeightProfiles()) do names[#names + 1] = n end
+  table.sort(names)
+  if #names == 0 then ns.Notice("Aucun poids gardé : « Garder sous un nom… » d'abord.") return end
+  if not (E and E.openChoiceMenu) then return end
+  local _, mine = UnitClass("player")
+  local entries = { { header = "Reprendre pour ta spé" } }
+  for _, n in ipairs(names) do
+    local p = self:WeightProfiles()[n]
+    local other = p.class and p.class ~= mine and ((LOCALIZED_CLASS_NAMES_MALE or {})[p.class] or p.class)
+    entries[#entries + 1] = { "use:" .. n, n .. (other and ("  |cff9a9a9a" .. other .. "|r") or "") }
+  end
+  entries[#entries + 1] = { header = "Oublier" }
+  for _, n in ipairs(names) do entries[#entries + 1] = { "drop:" .. n, n } end
+  E.openChoiceMenu(anchor, entries, function(v)
+    local what, n = v:match("^(%a+):(.+)$")
+    if what == "use" then ns:UseWeightProfile(n)
+    elseif what == "drop" then ns:WeightProfiles()[n] = nil; ns.Notice(ns.FrEn("Poids « " .. n .. " » oubliés.", "Weights “" .. n .. "” forgotten.")) end
+  end)
 end
 
 function ns:ToggleWeights()

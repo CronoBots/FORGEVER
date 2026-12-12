@@ -1,0 +1,144 @@
+-- FORGEVER — Mon personnage : page « Ensembles » (Équipement › Ensembles). Tous les ensembles d'objets du jeu
+-- (EnsemblesData.lua), les pièces que tu as déjà (portées, dans tes sacs ou ta banque, sur tes autres personnages) et
+-- les bonus que tu portes. Noms et texte des bonus : ceux du jeu (infobulle d'une pièce, au survol de l'icône).
+local _, ns = ...
+-- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
+ns.DeferModule("perso", function()
+if not ns.HubEnv then return end
+if setfenv then setfenv(1, ns.HubEnv) end
+
+local GROUPS = { { "raid", "Raid" }, { "dungeon", "Donjon" }, { "pvp", "JcJ" }, { "crafted", "Artisanat" }, { "world", "Monde" } }
+local ARMOR = { "Tissu", "Cuir", "Mailles", "Plaques" }
+local CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+
+-- Nom d'un ensemble : celui du jeu (numéro de l'ensemble que porte sa première pièce), sinon le nôtre
+local names = {}
+function ns.SetCatalogName(s)
+  if names[s.id] then return names[s.id] end
+  local n = s.name and ns.Tr(s.name)
+  local C = C_Item
+  if not n and C and C.GetItemSetInfo then
+    local ids = { s.id }
+    local d = s.i[1] and ns.DBItem and ns.DBItem(s.i[1])
+    if d and d.set then table.insert(ids, 1, d.set) end
+    for _, id in ipairs(ids) do
+      local ok, v = pcall(C.GetItemSetInfo, id)
+      if ok and type(v) == "string" and v ~= "" then n = v; break end
+    end
+  end
+  if not n then return ns.FrEn("Ensemble n° ", "Set #") .. s.id end -- (pas gardé : le jeu peut répondre plus tard)
+  if s.var then n = n .. " (" .. ns.Tr(s.var) .. ")" end
+  names[s.id] = n
+  return n
+end
+
+-- Où est chaque pièce : « worn » (portée), « bags » (sacs ou banque), « alt » (un autre de tes personnages) ou nil.
+-- Gardé jusqu'au prochain changement (sacs, équipement : ns.gen)
+local piecesCache, piecesGen = {}, nil
+function ns:SetPieces(s)
+  if piecesGen ~= self.gen then piecesCache, piecesGen = {}, self.gen end
+  local c = piecesCache[s.id]
+  if c then return c[1], c[2], c[3], c[4] end
+  local worn = {}
+  for _, l in pairs(self:Equipped().links or {}) do local id = ns.GetItemID(l); if id then worn[id] = true end end
+  local out, have, on = {}, 0, 0
+  for _, id in ipairs(s.i) do
+    local st
+    if worn[id] then st = "worn"
+    else
+      local mine, others = 0, 0
+      if self.OwnedEverywhere then mine, others = self:OwnedEverywhere(id)
+      elseif self.OwnedCount then mine = self:OwnedCount(id) end
+      st = mine > 0 and "bags" or (others > 0 and "alt" or nil)
+    end
+    if st then have = have + 1 end
+    if st == "worn" then on = on + 1 end
+    out[#out + 1] = { id = id, st = st }
+  end
+  -- Bonus allumés : paliers atteints par les pièces portées (une arme du rang 14 n'a pas de bonus)
+  local lit = 0
+  for _, n in ipairs(s.bt or {}) do if on >= n then lit = lit + 1 end end
+  piecesCache[s.id] = { out, have, on, lit }
+  return out, have, on, lit
+end
+
+-- Ensembles à montrer : ta classe (ou une autre, ou toutes), ton camp, ce qui est dans Forever (ou aussi ce qui arrive)
+function ns:SetCatalog(class, group, soon)
+  local fac = UnitFactionGroup and UnitFactionGroup("player")
+  fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
+  local out = {}
+  for _, s in ipairs(ns.SET_CATALOG or {}) do
+    local ok = (not group or s.g == group) and (soon or s.st ~= 0) and (not s.side or not fac or s.side == fac)
+    if ok and class then ok = not s.cls or s.cls == "" or (("," .. s.cls .. ","):find("," .. class .. ",", 1, true) ~= nil) end
+    if ok then out[#out + 1] = s end
+  end
+  return out
+end
+
+local STATE = { worn = { "portée", "4dff66" }, bags = { "dans tes sacs", "ffd100" }, alt = { "sur un autre perso", "66b3ff" } }
+local function stateText(st) local x = STATE[st]; return x and ("|cff" .. x[2] .. ns.Tr(x[1]) .. "|r") or "|cff9a9a9a" .. ns.Tr("à obtenir") .. "|r" end
+
+-- Choix de la page (gardés le temps de la session) : classe (false : toutes), origine, à venir, commencés, ensemble ouvert
+local S = {}
+ns._SetsView = S -- (tests)
+PAGE_FUNCS.sets = function()
+  clearToolbar()
+  local _, mine = UnitClass("player")
+  if S.class == nil then S.class = mine end
+  hub.pageTitle:SetText("Ensembles")
+  hub.pageSub:SetText("Tous les ensembles du jeu et les pièces que tu as déjà. Clique sur un ensemble pour voir ses pièces ; survole l'icône pour ses bonus.")
+  local classes = { { false, ns.FrEn("Toutes", "All") } }
+  for _, c in ipairs(CLASS_ORDER) do classes[#classes + 1] = { c, className(c) .. (c == mine and ns.FrEn(" (ta classe)", " (your class)") or "") } end
+  ns._ToolChoice(1, "Classe", classes, S.class, function(v) S.class = v; S.open = nil; resetScroll(); ns:ShowHub("sets") end)
+  local groups = { { false, ns.FrEn("Tous", "All") } }
+  for _, g in ipairs(GROUPS) do groups[#groups + 1] = { g[1], g[2] } end
+  ns._ToolChoice(2, "Origine", groups, S.group or false, function(v) S.group = v; resetScroll(); ns:ShowHub("sets") end)
+  ns._ToolCheck(3, "Avec ceux à venir", S.soon, function() S.soon = not S.soon; resetScroll(); ns:ShowHub("sets") end)
+    .tip = "Ensembles qui ne sont pas encore dans Forever"
+  ns._ToolCheck(4, "Commencés", S.started, function() S.started = not S.started; resetScroll(); ns:ShowHub("sets") end)
+    .tip = "Seulement les ensembles dont tu as au moins une pièce"
+  local q = hub.query and ns.Fold(hub.query) or ""
+  local list = {}
+  for _, g in ipairs(GROUPS) do
+    local rows, nsets = {}, 0
+    for _, s in ipairs(ns:SetCatalog(S.class or nil, g[1], S.soon)) do
+      if not S.group or S.group == g[1] then
+        local name = ns.SetCatalogName(s)
+        local pieces, have, on, lit = ns:SetPieces(s)
+        if (not S.started or have > 0) and (q == "" or ns.Fold(name):find(q, 1, true) or ns.Fold(ns.Tr(s.sub or "")):find(q, 1, true)) then
+          local d = s.i[1] and ns.DBItem and ns.DBItem(s.i[1])
+          local open = S.open == s.id
+          nsets = nsets + 1
+          local bits = {}
+          if s.sub then bits[#bits + 1] = ns.Tr(s.sub) end
+          if s.arm then bits[#bits + 1] = ns.Tr(ARMOR[s.arm]) end
+          if s.cls and s.cls ~= "" and not S.class then
+            local cn = {}
+            for c in s.cls:gmatch("[^,]+") do cn[#cn + 1] = className(c) end
+            bits[#bits + 1] = table.concat(cn, ", ")
+          end
+          if s.st == 0 then bits[#bits + 1] = "|cffff9933" .. ns.Tr("pas encore dans Forever") .. "|r"
+          elseif s.st == 2 then bits[#bits + 1] = "|cffaaaaaa" .. ns.Tr("source pas encore connue") .. "|r" end
+          rows[#rows + 1] = { key = "set:" .. s.id, title = (open and "▾ " or "▸ ") .. name, quality = d and d.q or 4,
+            link = s.i[1] and ("item:" .. s.i[1]) or nil, sub = table.concat(bits, " · "),
+            right = have .. " / " .. #s.i, rightColor = have == #s.i and { 0.3, 1, 0.4 } or (have > 0 and { 1, 0.82, 0.2 } or { 0.62, 0.62, 0.62 }),
+            right2 = (s.bt and #s.bt > 0) and (lit > 0 and string.format(ns.FrEn("%d bonus sur %d portés", "%d of %d bonuses worn"), lit, #s.bt)
+              or ns.N(#s.bt, "bonus", "bonus")) or nil,
+            onClick = function() S.open = (S.open ~= s.id) and s.id or nil; ns:ShowHub("sets") end }
+          if open then
+            for _, p in ipairs(pieces) do
+              local pd = ns.DBItem and ns.DBItem(p.id)
+              rows[#rows + 1] = { id = p.id, indent = 24, sub = (pd and ns.SourceText and ns:SourceText(pd) or ""), right = stateText(p.st) }
+            end
+          end
+        end
+      end
+    end
+    if #rows > 0 then
+      list[#list + 1] = { header = ns.Tr(g[2]), count = nsets }
+      for _, r in ipairs(rows) do list[#list + 1] = r end
+    end
+  end
+  showRows(list, S.started and "Aucun ensemble commencé." or "Aucun ensemble.")
+end
+end)
