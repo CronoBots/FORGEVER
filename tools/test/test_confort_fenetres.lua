@@ -292,6 +292,15 @@ menu.pick("LibDBIcon10_Zygor")
 check("Zygor laissé sur la minicarte, à sa place", Z:GetParent() == Minimap and select(4, Z:GetPoint(1)) == 99 and rawget(Z, "SetPoint") == nil and ns.db.confortBar.keep.LibDBIcon10_Zygor, where(Z))
 check("la liste reste ouverte et le montre", menu.e[3][2]:find("reste sur la minicarte") ~= nil)
 menu.pick("LibDBIcon10_Zygor"); check("second clic : dans la barre", Z:GetParent() == B and not ns.db.confortBar.keep.LibDBIcon10_Zygor)
+-- Ordre de la barre choisi par le joueur
+local function x(b) return select(4, b:GetPoint(1)) * b:GetScale() end
+ns.ConfortRow("mmOrder").run(CreateFrame("Button"))
+check("ordre de la barre : « Ordre alphabétique », puis les boutons", menu.e[1][1] == "_abc" and #menu.e == 4 and menu.e[2][2]:find("^Atlas"), menu.e[2] and menu.e[2][2])
+menu.pick("LibDBIcon10_Zygor")
+check("Zygor mis en premier dans la barre", x(Z) < x(autre) and x(autre) < x(A), x(Z))
+check("la liste suit le nouvel ordre", menu.e[2][1] == "LibDBIcon10_Zygor")
+menu.pick("_abc")
+check("ordre alphabétique de nouveau", x(autre) < x(A) and x(A) < x(Z) and ns.db.mmOrder == nil)
 ns._OpenChoiceMenu = oldMenu
 ns:SetConfort("mmOurs", true); check("boutons FORGEVER rangés aussi, sur demande", P:GetParent() == B and G:GetParent() == B)
 ns:SetConfort("mmOurs", false); check("puis remis au bord", P:GetParent() == Minimap and P:GetPoint(1) == "CENTER" and select(2, P:GetPoint(1)) == Minimap)

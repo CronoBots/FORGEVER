@@ -7,7 +7,7 @@ local ADDON, ns = ...
 
 local DIRS = { { "auto", "Automatique" }, { "left", "Vers la gauche" }, { "right", "Vers la droite" }, { "top", "Vers le haut" }, { "bottom", "Vers le bas" } }
 local CLOSE = { { 0, "Jamais" }, { 5, "Après 5 secondes" }, { 10, "Après 10 secondes" }, { 15, "Après 15 secondes" } }
-local layout, chooseKept
+local layout, chooseKept, chooseOrder
 
 local function addonLoaded(name)
   local ok, v = pcall(C_AddOns.IsAddOnLoaded, name)
@@ -29,6 +29,8 @@ ns.ConfortDefine("minicarte", "Boutons des autres addons", {
     desc = "Quand la souris n'est plus dessus." },
   { key = "mmKeep", parent = "mmCollect", kind = "action", button = "Choisir…", label = "Boutons à laisser sur la minicarte", desc = "Ceux que tu veux garder sous les yeux.",
     run = function(self) chooseKept(self) end },
+  { key = "mmOrder", parent = "mmCollect", kind = "action", button = "Choisir…", label = "Ordre des boutons dans la barre", desc = "Clique un bouton pour le mettre en premier.",
+    run = function(self) chooseOrder(self) end },
   { key = "mmOurs", parent = "mmCollect", label = "Ranger aussi ceux de FORGEVER", desc = "« Mon personnage » et « Guilde » passent dans la barre avec les autres.", def = false },
 })
 ns.ConfortDefine("minicarte", "Forme et place", {
@@ -184,8 +186,15 @@ layout = function()
   if not (bar and opener) then return end
   local list = {}
   for b, t in pairs(taken) do if b:IsShown() then list[#list + 1] = { b = b, t = t, title = title(t.name) } end end
-  -- Ordre alphabétique : toujours le même, quel que soit l'ordre de chargement des addons
-  table.sort(list, function(a, c) return a.title:lower() < c.title:lower() end)
+  -- L'ordre choisi par le joueur d'abord, puis l'ordre alphabétique : toujours le même, quel que soit l'ordre de
+  -- chargement des addons
+  local pos = {}
+  for i, nm in ipairs(type(ns.db.mmOrder) == "table" and ns.db.mmOrder or {}) do pos[nm] = i end
+  table.sort(list, function(a, c)
+    local pa, pc = pos[a.t.name] or 1000, pos[c.t.name] or 1000
+    if pa ~= pc then return pa < pc end
+    return a.title:lower() < c.title:lower()
+  end)
   local dir = direction()
   local tall = dir == "top" or dir == "bottom"
   local n = math.max(1, #list)
@@ -305,7 +314,32 @@ chooseKept = function(anchor)
     chooseKept(anchor)
   end)
 end
-ns._ConfortBar = { open = openBar, close = closeBar, refresh = refresh, taken = taken, title = title, choose = function(a) chooseKept(a) end }
+-- Ordre de la barre : un clic met un bouton en premier ; « Ordre alphabétique » efface l'ordre choisi
+chooseOrder = function(anchor)
+  local list = {}
+  for b, t in pairs(taken) do list[#list + 1] = { name = t.name, title = title(t.name) } end
+  if #list == 0 then ns.Notice("Aucun bouton rangé dans la barre pour l'instant.") return end
+  local pos = {}
+  for i, nm in ipairs(type(ns.db.mmOrder) == "table" and ns.db.mmOrder or {}) do pos[nm] = i end
+  table.sort(list, function(a, c)
+    local pa, pc = pos[a.name] or 1000, pos[c.name] or 1000
+    if pa ~= pc then return pa < pc end
+    return a.title:lower() < c.title:lower()
+  end)
+  local entries = { { "_abc", ns.FrEn("Ordre alphabétique", "Alphabetical order") } }
+  for _, x in ipairs(list) do entries[#entries + 1] = { x.name, x.title } end
+  ns._OpenChoiceMenu(anchor, entries, function(name)
+    if name == "_abc" then ns.db.mmOrder = nil
+    else
+      local order = { name }
+      for _, x in ipairs(list) do if x.name ~= name then order[#order + 1] = x.name end end
+      ns.db.mmOrder = order
+    end
+    layout()
+    chooseOrder(anchor)
+  end)
+end
+ns._ConfortBar = { open = openBar, close = closeBar, refresh = refresh, taken = taken, title = title, choose = function(a) chooseKept(a) end, order = function(a) chooseOrder(a) end }
 
 ---------------------------------------------------------------------------
 -- Minicarte carrée

@@ -187,6 +187,20 @@ MOUSE = true; for _ = 1, 9 do NOW = NOW + 1; ns._InfoBarTick() end
 bar, folded = ns._InfoBar(); check("reste ouverte sous la souris", not folded); MOUSE = false
 bar._scripts.OnDragStop(bar)
 check("place gardée", type(ns.db.toolBar.pos) == "table")
+local fill
+local oldColors = bar.box.SetColors
+bar.box.SetColors = function(self, f, ...) fill = f; return oldColors(self, f, ...) end
+ns:SetConfort("infoBarColor", "wine")
+check("couleur du fond choisie : bordeaux", fill and math.abs(fill[1] - 0.18) < 0.01 and fill[3] < 0.1, fill and fill[1])
+ns:SetConfort("infoBarColor", "theme")
+check("couleur du thème : celle des fenêtres", fill == ns.Theme.skin().bg)
+bar.box.SetColors = oldColors
+local pt
+local oldPoint = bar.SetPoint
+bar.SetPoint = function(self, ...) pt = { ... }; return oldPoint(self, ...) end
+ns.ConfortRow("infoBarReset").run()
+bar.SetPoint = oldPoint
+check("« Remettre » : de nouveau en haut, au milieu", ns.db.toolBar.pos == nil and pt and pt[1] == "TOP" and pt[4] == 0, pt and pt[4])
 ns:SetConfort("infoBar", false)
 check("coupée : cachée, plus rien ne tourne", not bar:IsShown() and tickers() == before)
 

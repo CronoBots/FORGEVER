@@ -42,6 +42,8 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   rejointes d'un clic, invitation à sa table, historique de tes parties, raccourci clavier, tables ouvertes dans la barre
   d'infos. Toujours sans mise : on compte seulement les parties.
 - **Tout se coupe** : chaque page, même celles d'un même sujet, se masque dans Réglages › Menu.
+- **À ton goût** : ordre des boutons du menu et de la barre de la minicarte, couleur du fond de la barre d'infos, et un
+  bouton pour la remettre en haut de l'écran.
 - **Préparer la suite** : Tous les objets par emplacement, jusqu'au niveau choisi, par source ; tous les enchantements d'un emplacement (clic droit sur sa case) ; ensembles à ton nom ; poids gardés sous un nom.
 
 ## Installation

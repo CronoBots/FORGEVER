@@ -146,7 +146,7 @@ local cats = {}
 for _, b in ipairs(hub.settingsView.nav) do if b:IsShown() then cats[#cats + 1] = clean(b.name._text) end end
 check("sujets : ceux de la guilde", table.concat(cats, " | "):find("Guilde", 1, true) ~= nil and not table.concat(cats, " | "):find("Minicarte", 1, true), table.concat(cats, " | "))
 local names = {}
-for _, x in ipairs((ns._ConfortRows("menu"))) do if x.key then names[#names + 1] = x.label end end
+for _, x in ipairs((ns._ConfortRows("menu"))) do if x.key and x.key:find("^page:") then names[#names + 1] = x.label end end
 -- (13 : les pages d'un même sujet se masquent aussi, demandé le 12/12/2026 : « Disponibilités », « Accès aux raids »…)
 check("une ligne par page, avec son nom complet", #names == 13 and table.concat(names, " | "):find("Prochains raids", 1, true) ~= nil and table.concat(names, " | "):find("Accès aux raids", 1, true) ~= nil and not table.concat(names, " | "):find("Ma fiche", 1, true), table.concat(names, " | "))
 

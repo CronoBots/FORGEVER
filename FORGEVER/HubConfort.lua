@@ -128,6 +128,26 @@ local function menuRows(nav, skip)
 end
 ns.ConfortDefine("menu", "Boutons affichés", menuRows(NAV, { home = true, settings = true })).side = "perso"
 ns.ConfortDefine("menu", "Boutons affichés", menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true })).side = "guild"
+-- Ordre des boutons : un clic met une page en premier ; « Ordre de départ » remet tout comme avant
+local function orderMenu(anchor, guildMenu)
+  local skip = guildMenu and { settings = true, ["g:overview"] = true } or { home = true, settings = true }
+  local entries = { { "_reset", ns.FrEn("Ordre de départ", "Default order") } }
+  for _, n in ipairs(ns.NavOrdered(guildMenu)) do
+    if n[1] and not n.pin and not n.header and not skip[n[1]] then entries[#entries + 1] = { n[1], ns.Tr(n.title or n[2]) } end
+  end
+  ns._OpenChoiceMenu(anchor, entries, function(k)
+    ns.NavMoveFirst(guildMenu, k ~= "_reset" and k or nil)
+    ns._BuildNav(hub, hub.navGuild)
+    ns:RebuildHub()
+    orderMenu(anchor, guildMenu)
+  end)
+end
+ns.ConfortDefine("menu", "Ordre des boutons", {
+  { key = "navOrderPerso", kind = "action", button = "Choisir…", label = "Ordre des boutons du menu", desc = "Clique une page pour la mettre en premier.", run = function(self) orderMenu(self, false) end },
+}).side = "perso"
+ns.ConfortDefine("menu", "Ordre des boutons", {
+  { key = "navOrderGuild", kind = "action", button = "Choisir…", label = "Ordre des boutons du menu", desc = "Clique une page pour la mettre en premier.", run = function(self) orderMenu(self, true) end },
+}).side = "guild"
 -- Anciens menus (une entrée par page, jusqu'au 10/12/2026) : un bouton qui réunit plusieurs pages ne disparaît que si
 -- toutes l'étaient
 local NEWER = { recipes = true, reals = true, plan = true, crates = true } -- (pages nées après l'ancien menu : personne n'a pu les y masquer)

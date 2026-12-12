@@ -2434,7 +2434,7 @@ local function buildNav(f, guildMenu)
   bar.row, bar.gear = {}, false
   local hidden = (ns.db and ns.db.hiddenPages) or {}
   local row, gap = bar.row, false
-  for _, n in ipairs(guildMenu and GUILD_NAV or NAV) do
+  for _, n in ipairs(ns.NavOrdered(guildMenu)) do
     if n.sep then gap = #row > 0
     elseif n.header then -- (ouverte par l'insigne de la bannière)
     elseif not hidden[n[1]] and (guildMenu or hasPage(n[1])) then
@@ -2457,6 +2457,36 @@ local function buildNav(f, guildMenu)
   if hub == f then for _, b in pairs(f.navButtons) do ns.StyleNavButton(b) end end
 end
 ns._BuildNav = buildNav
+-- Ordre des boutons du menu : celui de départ (avec ses traits entre les groupes), ou celui choisi par le joueur
+-- (ns.db.navOrder.perso | guild = { clés }, Réglages › Menu) ; alors sans traits, les pages nouvelles à la fin
+local NAV_FIXED = { home = true, ["g:overview"] = true }
+function ns.NavOrdered(guildMenu)
+  local nav = guildMenu and GUILD_NAV or NAV
+  local saved = ns.db and ns.db.navOrder and ns.db.navOrder[guildMenu and "guild" or "perso"]
+  if type(saved) ~= "table" or #saved == 0 then return nav end
+  local pos, list, out = {}, {}, {}
+  for i, k in ipairs(saved) do pos[k] = i end
+  for i, n in ipairs(nav) do
+    if n.pin or NAV_FIXED[n[1]] then out[#out + 1] = n -- (l'accueil reste en tête, la roue à droite)
+    elseif not n.sep then list[#list + 1] = { n = n, i = i } end
+  end
+  table.sort(list, function(a, b)
+    local pa, pb = pos[a.n[1]] or (1000 + a.i), pos[b.n[1]] or (1000 + b.i)
+    return pa < pb
+  end)
+  for _, x in ipairs(list) do out[#out + 1] = x.n end
+  return out
+end
+-- Met une page en premier dans le menu (nil : ordre de départ)
+function ns.NavMoveFirst(guildMenu, key)
+  ns.db.navOrder = ns.db.navOrder or {}
+  local side = guildMenu and "guild" or "perso"
+  if not key then ns.db.navOrder[side] = nil return end
+  local list = {}
+  for _, n in ipairs(ns.NavOrdered(guildMenu)) do if n[1] and not n.pin and not NAV_FIXED[n[1]] and n[1] ~= key then list[#list + 1] = n[1] end end
+  table.insert(list, 1, key)
+  ns.db.navOrder[side] = list
+end
 -- Largeurs : chaque entrée à la taille de son nom, la place qui reste partagée entre toutes
 function ns._FitTopNav(bar)
   if bar.gear then bar.gear:ClearAllPoints(); bar.gear:SetPoint("BOTTOMRIGHT", -14, 0) end

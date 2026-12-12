@@ -20,15 +20,21 @@ ns.CONFORT_SIZES = { { 80, "80 %" }, { 90, "90 %" }, { 100, "100 %" }, { 110, "1
 local SIZES, nearest = ns.CONFORT_SIZES, ns.ConfortNearest
 local DELAYS = { { 1, "1 seconde" }, { 3, "3 secondes" }, { 5, "5 secondes" }, { 10, "10 secondes" } }
 local ALPHAS = { { 0, "Sans fond" }, { 25, "25 %" }, { 50, "50 %" }, { 75, "75 %" }, { 100, "100 %" } }
+local COLORS = { { "theme", "Celle du thème" }, { "black", "Noir" }, { "night", "Bleu nuit" }, { "wine", "Bordeaux" }, { "forest", "Vert sombre" }, { "wood", "Bois" } }
+local RGB = { black = { 0.02, 0.02, 0.02 }, night = { 0.04, 0.07, 0.16 }, wine = { 0.18, 0.04, 0.06 }, forest = { 0.04, 0.13, 0.07 }, wood = { 0.20, 0.13, 0.07 } }
+local place
 
 ns.ConfortDefine("cadres", "Barre d'infos", {
   { key = "infoBar", label = "Barre d'infos en haut de l'écran", desc = "Ton or, tes sacs, ton expérience… d'un coup d'œil. Glisse-la où tu veux.", def = false, ofa = "infoBar",
     more = { { key = "infoBarItems", kind = "action", button = "Choisir…", run = function() ns:ShowInfoBarChoice() end } } },
+  { key = "infoBarReset", parent = "infoBar", kind = "action", button = "Remettre", label = "Remettre la barre en haut de l'écran", desc = "Si tu l'as perdue de vue.",
+    run = function() if ns.db.toolBar then ns.db.toolBar.pos = nil end; if place then place() end end },
   { key = "infoBarPinned", parent = "infoBar", label = "Toujours visible", desc = "Sinon, elle se replie quand la souris s'en va et revient quand tu passes dessus.", def = true, ofa = "infoBarPinned", ofaDef = false },
   { key = "infoBarDelay", parent = "infoBar", label = "Se replier après", desc = "Quand elle n'est pas toujours visible.", kind = "choice", options = DELAYS, def = 3, ofa = "infoBarDelay", fromOfa = nearest(DELAYS),
     hide = function() return ns:Confort("infoBarPinned") and true or false end },
   { key = "infoBarScale", parent = "infoBar", label = "Taille de la barre", desc = "Du texte et des icônes.", kind = "choice", options = SIZES, def = 100, ofa = "infoBarScale", fromOfa = nearest(SIZES) },
   { key = "infoBarAlpha", parent = "infoBar", label = "Opacité du fond", desc = "Le texte reste toujours lisible.", kind = "choice", options = ALPHAS, def = 75, ofa = "infoBarAlpha", fromOfa = nearest(ALPHAS) },
+  { key = "infoBarColor", parent = "infoBar", label = "Couleur du fond", desc = "Le texte reste blanc.", kind = "choice", options = COLORS, def = "theme" },
 })
 
 local function str(v) return ns.isStr(v) and v ~= "" and v or nil end
@@ -513,7 +519,7 @@ function setFolded(v)
 end
 
 -- Place gardée en points de l'écran, par rapport au milieu du bord haut : elle tient quand la taille ou le contenu change
-local function place()
+function place()
   local s, p = bar:GetScale(), store().pos
   s = num(s) and s > 0 and s or 1
   bar:ClearAllPoints()
@@ -568,7 +574,7 @@ local function create()
   return b
 end
 
-ns.ConfortWhen({ "infoBar", "infoBarPinned", "infoBarDelay", "infoBarScale", "infoBarAlpha" }, function(on)
+ns.ConfortWhen({ "infoBar", "infoBarPinned", "infoBarDelay", "infoBarScale", "infoBarAlpha", "infoBarColor" }, function(on)
   active = on
   if not on then
     listen()
@@ -580,7 +586,7 @@ ns.ConfortWhen({ "infoBar", "infoBarPinned", "infoBarDelay", "infoBarScale", "in
   bar:SetScale((tonumber(ns:Confort("infoBarScale")) or 100) / 100)
   local a = (tonumber(ns:Confort("infoBarAlpha")) or 75) / 100
   local s, c = ns.Theme.skin(), ns.Theme.accent()
-  bar.box:SetColors(s.bg, a >= 1 and s.border or nil, a); bar.grip:SetVertexColor(c[1], c[2], c[3], 0.9)
+  bar.box:SetColors(RGB[ns:Confort("infoBarColor") or ""] or s.bg, a >= 1 and s.border or nil, a); bar.grip:SetVertexColor(c[1], c[2], c[3], 0.9)
   place(); bar:Show()
   dirty.all = true
   setFolded(false) -- toujours dépliée d'abord : le joueur voit ce qu'il vient de régler

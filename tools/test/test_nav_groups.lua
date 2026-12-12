@@ -142,6 +142,24 @@ r2 = row()
 check("groupe entièrement masqué : pas de trait en trop", r2 == "Accueil Équipement Transmo Talents | Donjons JcJ Métiers | Persos" and #hub.navSeps == 2, r2)
 for _, k in ipairs({ "upgrades", "bags", "ah" }) do ns:SetConfort("page:" .. k, true) end
 check("groupe réaffiché", row() == ALL and #hub.navSeps == 3)
+-- Ordre des boutons choisi par le joueur (Réglages › Menu, vu dans OneForAll)
+do
+  local menu
+  local oldMenu = ns._OpenChoiceMenu
+  ns._OpenChoiceMenu = function(_, e, pick) menu = { e = e, pick = pick } end
+  ns.ConfortRow("navOrderPerso").run(CreateFrame("Button"))
+  local hasHome = false
+  for _, e in ipairs(menu.e) do if e[1] == "home" or e[1] == "settings" then hasHome = true end end
+  check("ordre des boutons : « Ordre de départ », puis les pages (ni l'accueil ni la roue)", menu.e[1][1] == "_reset" and menu.e[2][1] == "gear" and not hasHome, menu.e[2] and menu.e[2][1])
+  menu.pick("chars")
+  local after = row()
+  check("Persos en premier, juste après l'accueil ; sans traits", after:find("^Accueil Persos Équipement") and not after:find("|", 1, true) and #hub.navSeps == 0, after)
+  check("la liste reste ouverte, dans le nouvel ordre", menu.e[2][1] == "chars")
+  check("la roue reste à droite", hub.topNav.gear == hub.navButtons.settings)
+  menu.pick("_reset")
+  check("ordre de départ : le menu d'avant", row() == ALL and ns.db.navOrder.perso == nil, row())
+  ns._OpenChoiceMenu = oldMenu
+end
 
 -- 6) Infobulle d'une entrée : son nom, ce qu'on y trouve
 local lines = {}
