@@ -133,7 +133,7 @@ check("butin automatique coupé : le joueur choisit", looted == 0, looted)
 -- Invitations : le bon joueur, pas un inconnu au même prénom
 local accepted, popup = 0, nil
 AcceptGroup = function() accepted = accepted + 1 end
-StaticPopup_Hide = function(w) popup = w end
+StaticPopup_Hide = function(w) popup = w end -- (jamais appelé : la fenêtre du jeu reste à lui)
 C_FriendList = { GetNumFriends = function() return 1 end, GetFriendInfoByIndex = function() return { name = "Orizine Hurlesang" } end, IsFriend = function(g) return g == "Player-1-AMI" end }
 IsGuildMember = function() return false end
 local function invite(name, guid) FireEvent("PARTY_INVITE_REQUEST", name, false, true, false, false, false, guid) end
@@ -141,7 +141,7 @@ invite("Orizine Hurlesang"); check("option coupée : rien", accepted == 0)
 ns:SetConfort("inviteOn", true)
 invite("Orizine Fendlaroche"); check("même prénom, autre nom : refusé", accepted == 0)
 invite("Orizine Hurlesang"); check("ami : accepté", accepted == 1 and popup ~= "PARTY_INVITE")
-FireEvent("GROUP_JOINED"); check("fenêtre fermée une fois dans le groupe", popup == "PARTY_INVITE")
+FireEvent("GROUP_JOINED"); check("dans le groupe : sa fenêtre laissée au jeu (elle part seule au bout d'une minute)", popup == nil)
 invite("Inconnu Total", "Player-1-AMI"); check("ami reconnu à son identifiant", accepted == 2)
 SHIFT = true; invite("Orizine Hurlesang"); SHIFT = false; check("Maj : fenêtre habituelle", accepted == 2)
 

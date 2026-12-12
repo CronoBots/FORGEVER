@@ -354,21 +354,22 @@ end
 
 ---------------------------------------------------------------------------
 -- Points sur la carte du monde du jeu (touche M)
+-- Dessinés par-dessus la carte, comme les repères des lieux (ConfortLieux.lua) : elle est suivie (HookScript,
+-- hooksecurefunc) sans que rien n'y soit inscrit. Ajoutés comme « fournisseur de données » (AddDataProvider), ils
+-- faisaient passer chaque mise à jour de la carte au nom de FORGEVER : en combat, ses propres repères étaient alors
+-- bloqués par le jeu (SetPassThroughButtons).
 ---------------------------------------------------------------------------
-local provider
+local hookedMap = false
 local function setupWorldMap()
-  if provider or not (WorldMapFrame and WorldMapFrame.AddDataProvider and MapCanvasDataProviderMixin and CreateFromMixins) then return end
-  local ok, p = pcall(CreateFromMixins, MapCanvasDataProviderMixin)
-  if not (ok and type(p) == "table") then return end
-  provider = p
+  local map = WorldMapFrame
+  if hookedMap or not (type(map) == "table" and map.HookScript and hooksecurefunc and type(map.OnMapChanged) == "function") then return end
+  hookedMap = true
   local dots, holder = {}, nil
-  function p:RemoveAllData() for _, d in ipairs(dots) do d:Hide() end end
-  function p:RefreshAllData()
+  local function refresh()
     for _, d in ipairs(dots) do d:Hide() end
-    if not (pinsOn() and inGuild()) then return end
-    local map = self:GetMap()
-    local id = map and map:GetMapID()
-    local canvas = map and map:GetCanvas()
+    if not (map:IsShown() and pinsOn() and inGuild()) then return end
+    local id = map.GetMapID and map:GetMapID()
+    local canvas = map.ScrollContainer and map.ScrollContainer.Child
     if not (ns.isNum(id) and canvas) then return end
     if not holder then
       holder = CreateFrame("Frame", nil, canvas)
@@ -395,14 +396,15 @@ local function setupWorldMap()
       end
     end
   end
-  function p:OnCanvasScaleChanged() self:RefreshAllData() end
-  local okA = pcall(WorldMapFrame.AddDataProvider, WorldMapFrame, p)
-  if not okA then provider = nil return end
+  local function safe() pcall(refresh) end
+  map:HookScript("OnShow", safe)
+  hooksecurefunc(map, "OnMapChanged", safe)
+  if type(map.OnCanvasScaleChanged) == "function" then hooksecurefunc(map, "OnCanvasScaleChanged", safe) end
   local pending = false
   ns._GuildMapPinsRefresh = function()
-    if pending or not (WorldMapFrame:IsShown() and provider.GetMap and provider:GetMap()) then return end
+    if pending or not map:IsShown() then return end
     pending = true
-    C_Timer.After(1, function() pending = false; if WorldMapFrame:IsShown() then pcall(provider.RefreshAllData, provider) end end)
+    C_Timer.After(1, function() pending = false; if map:IsShown() then safe() end end)
   end
 end
 ns._GuildMapSetupWorldMap = setupWorldMap

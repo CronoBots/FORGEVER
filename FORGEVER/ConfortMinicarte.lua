@@ -309,6 +309,10 @@ ns._ConfortBar = { open = openBar, close = closeBar, refresh = refresh, taken = 
 local SQ = { on = false }
 local MASK = "Interface\\ChatFrame\\ChatFrameBackground"
 local ROUND = 186178 -- masque rond, par son numéro : par son chemin, la minicarte restait vide sur Forever
+-- Masque que le jeu pose lui-même (Blizzard_Minimap/Camelot/Minimap.lua, ModeData) : remis tel quel en revenant au rond.
+-- On ne demande pas au jeu de le refaire (MinimapCluster:UpdateMinimapConfig) : appelé depuis l'addon, il écrivait sa
+-- mémoire des réglages (CVarCallbackRegistry) au nom de FORGEVER.
+local GAME_MASK = "ui-hud-minimap-frame-generic-mask"
 
 -- Place d'un bouton posé à (x, y) sur un cercle de rayon r : la même direction, au bord du carré (Minimap.lua). Même règle
 -- que la bibliothèque commune des boutons (LibDBIcon-1.0, updatePosition : son rayon, 5 points hors du bord, et les coins
@@ -382,19 +386,25 @@ local function eye()
     local ok, def = pcall(b.IsInDefaultPosition, b)
     if not ok or not def then return end
   end
+  local p, rel, rp, x, y = b:GetPoint(1)
+  local atHome = p == "CENTER" and rel == Minimap and rp == "CENTER" and ns.isNum(x) and ns.isNum(y)
+  -- Retour au rond : la place que le jeu lui avait donnée, notée avant de le bouger (sans rappeler la fonction du jeu,
+  -- UpdateDefaultAnchor : appelée depuis l'addon, elle écrivait dans la fenêtre de la file d'attente au nom de FORGEVER)
   if not SQ.on then
-    if SQ.eyeMoved and b.UpdateDefaultAnchor then SQ.eyeMoved = false; pcall(b.UpdateDefaultAnchor, b) end
+    local home = SQ.eyeHome
+    if SQ.eyeMoved and home and atHome then b:ClearAllPoints(); b:SetPoint("CENTER", Minimap, "CENTER", home[1], home[2]) end
+    SQ.eyeMoved, SQ.eyeHome = false, nil
     return
   end
-  local p, rel, rp, x, y = b:GetPoint(1)
-  if p ~= "CENTER" or rel ~= Minimap or rp ~= "CENTER" or not (ns.isNum(x) and ns.isNum(y)) or (x == 0 and y == 0) then return end
+  if not atHome or (x == 0 and y == 0) then return end
+  if SQ.eyeMoved and SQ.eyeAt and math.abs(SQ.eyeAt[1] - x) < 0.01 and math.abs(SQ.eyeAt[2] - y) < 0.01 then return end -- (déjà au coin)
   -- (décalage dans l'échelle de l'œil ; le bord, dans celle de la minicarte)
   local s = Minimap:GetEffectiveScale() / b:GetEffectiveScale()
   if not (ns.isNum(s) and s > 0) then return end
   local mx, my = x / s, y / s
   local nx, ny = ns.MinimapEdge(mx, my, math.sqrt(mx * mx + my * my))
   b:ClearAllPoints(); b:SetPoint("CENTER", Minimap, "CENTER", nx * s, ny * s)
-  SQ.eyeMoved = true
+  SQ.eyeMoved, SQ.eyeHome, SQ.eyeAt = true, { x, y }, { nx * s, ny * s }
 end
 local function square(want)
   if want == SQ.on or not (Minimap and Minimap.SetMaskTexture) then return end
@@ -425,7 +435,8 @@ local function square(want)
     SQ.on = false
     if _G.GetMinimapShape == shape then _G.GetMinimapShape = SQ.prev end
     Minimap:SetMaskTexture(ROUND)
-    if type(MinimapCluster) == "table" and MinimapCluster.UpdateMinimapConfig then pcall(MinimapCluster.UpdateMinimapConfig, MinimapCluster) end
+    local atlas = C_Texture and C_Texture.GetAtlasInfo
+    if atlas and pcall(atlas, GAME_MASK) and atlas(GAME_MASK) then pcall(Minimap.SetMaskTexture, Minimap, GAME_MASK) end
     ring(1); dial(false); frame():Hide()
   end
   replaceButtons()

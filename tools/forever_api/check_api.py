@@ -6,6 +6,10 @@ Chaque nom global appelé par l'addon doit être :
   - ou un nom défini ou appelé par le code Lua de l'interface chargé par Forever ;
   - ou justifié dans allow.txt (fenêtre du jeu, autre addon, fonction non documentée à confirmer en jeu…).
 Chaque événement enregistré doit être documenté pour Forever, ou justifié dans allow.txt.
+Chaque bout de code Lua de l'interface du jeu lancé par l'addon (fonction écrite en Lua par Blizzard, méthode d'une de ses
+fenêtres qui n'est pas du client, fenêtre du jeu montrée, cachée ou réécrite) doit être examiné et justifié dans
+taint_ok.txt : lancé depuis l'addon, ce code écrit au nom de FORGEVER, et une action protégée qui relit ces valeurs est
+ensuite bloquée par le jeu (rapports de la guilde du 08 au 12/12/2026 : clic droit dans les sacs bloqué).
 Écrit aussi FORGEVER/ApiList.lua : la liste des fonctions et événements que /wfo verif contrôle en jeu.
 Code de sortie 1 si un nom n'est ni connu ni justifié, ou si une justification ne sert plus."""
 import glob
@@ -122,6 +126,68 @@ def scan():
     return used, called, events
 
 
+# Méthodes du client qui font tourner le code Lua de la fenêtre (OnShow, OnHide, OnClick…) ou le remplacent
+RUNS_SCRIPTS = {"Show", "Hide", "SetShown", "Toggle", "SetScript", "SetAttribute", "Click"}
+
+
+def load_taint_ok():
+    ok = {}
+    for i, line in enumerate(open(os.path.join(HERE, "taint_ok.txt"), encoding="utf-8"), 1):
+        line = line.rstrip("\n")
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split(None, 1)
+        if len(parts) < 2:
+            raise SystemExit("taint_ok.txt:%d : « nom raison » attendu" % i)
+        ok[parts[0]] = parts[1]
+    return ok
+
+
+def game_code_calls(F, UI):
+    """Code Lua de l'interface du jeu lancé directement par l'addon (les suivis hooksecurefunc et HookScript passent
+    après le jeu, sans rien écrire chez lui : permis)."""
+    files = [f for f in sorted(glob.glob(os.path.join(ADDON, "*.lua"))) if not DATA.search(f)]
+    src = {os.path.basename(f): nostr(strip(open(f, encoding="utf-8").read())) for f in files}
+    defined = set()
+    for t in src.values():
+        defined |= set(re.findall(r"^\s*function\s+([A-Za-z_]\w*)\s*\(", t, re.M))
+        defined |= set(re.findall(r"^\s*([A-Z][A-Za-z0-9_]*)\s*=", t, re.M))
+        defined |= set(re.findall(r'CreateFrame\(\s*"[A-Za-z]+"\s*,\s*"([A-Za-z_]\w*)"', t))
+    found = {}
+
+    def add(k, f, i):
+        found.setdefault(k, set()).add("%s:%d" % (f, i))
+
+    def method(root, mid, meth, f, i):
+        # (les infobulles du jeu sont faites pour être remplies et montrées par les addons)
+        # (fenêtres numérotées du jeu, nommées par ses modèles : ChatFrame1EditBox, StaticPopup1, ContainerFrame2Item5…)
+        game = UI.get(root) in ("L", "W") or re.match(r"^[A-Z][A-Za-z]+\d+[A-Za-z]*$", root)
+        if root in defined or root.startswith("C_") or not game or "Tooltip" in root:
+            return
+        if meth in RUNS_SCRIPTS:
+            add(root + mid + ":" + meth, f, i)
+        elif meth not in F and meth not in RUNS_SCRIPTS:
+            add(root + mid + ":" + meth, f, i)
+
+    for f, t in src.items():
+        for i, line in enumerate(t.split("\n"), 1):
+            if "hooksecurefunc" in line or "HookScript" in line:
+                continue
+            for m in re.finditer(r"(?<![\w.:])([A-Za-z_]\w*)\s*\(", line):
+                n = m.group(1)
+                if UI.get(n) == "L" and n not in F and n not in LUA and n not in defined:
+                    add(n, f, i)
+            for m in re.finditer(r"\b(?:pcall|xpcall|securecall)\(\s*([A-Za-z_]\w*)\s*[,)]", line):
+                n = m.group(1)
+                if UI.get(n) == "L" and n not in F and n not in LUA and n not in defined:
+                    add(n, f, i)
+            for m in re.finditer(r"(?<![\w.:])([A-Z]\w*)((?:\.\w+)*)\s*:\s*(\w+)\s*\(", line):
+                method(m.group(1), m.group(2), m.group(3), f, i)
+            for m in re.finditer(r"\b(?:pcall|xpcall|securecall)\(\s*([A-Z]\w*)((?:\.\w+)*)\.(\w+)\s*,", line):
+                method(m.group(1), m.group(2), m.group(3), f, i)
+    return found
+
+
 def unguarded_calls(names):
     """Appels directs à une fonction peut-être absente de Forever sans protection : ni pcall(Nom, …), ni test
     d'existence (if Nom, Nom and …, and Nom…) dans les 25 lignes qui précèdent (début de la fonction, en pratique)."""
@@ -168,6 +234,14 @@ def main():
         if n not in E and n not in allow:
             errors.append("événement %s (%s) : inconnu du client Forever et non justifié dans allow.txt" % (n, ", ".join(sorted(events[n]))))
     errors += unguarded_calls({n for n, (cat, _) in allow.items() if cat in ("verifier", "absent")})
+    taint_ok, game_code = load_taint_ok(), game_code_calls(F, UI)
+    for k in sorted(game_code):
+        if k not in taint_ok:
+            errors.append("%s (%s) : code de l'interface du jeu lancé par l'addon, non examiné (justifier dans taint_ok.txt"
+                          " ou passer par un suivi hooksecurefunc)" % (k, ", ".join(sorted(game_code[k]))))
+    for k in sorted(taint_ok):
+        if k not in game_code:
+            errors.append("taint_ok.txt : %s n'est plus lancé par l'addon (retirer la ligne)" % k)
     for n in sorted(allow):
         if n not in used and n not in events:
             errors.append("allow.txt : %s n'est plus utilisé par l'addon (retirer la ligne)" % n)

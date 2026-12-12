@@ -344,13 +344,12 @@ do
   end
   function ns.AskClose() if dlg and cur then dlg:Close("cancel") end end
 end
--- Fermer une fenêtre du jeu (invitation, duel…) seulement si elle est ouverte : la fermer laisse notre trace dans ses
--- fenêtres de question, alors on n'y touche jamais pour rien
-function ns.HidePopup(which)
-  if not StaticPopup_Hide then return end
-  if StaticPopup_Visible and not StaticPopup_Visible(which) then return end
-  pcall(StaticPopup_Hide, which)
-end
+-- Les fenêtres de question du jeu (invitation, duel, résurrection, invocation…) ne sont jamais fermées par l'addon.
+-- Fermées depuis notre code, elles laissaient notre trace dans la liste des fenêtres ouvertes du jeu
+-- (Blizzard_StaticPopup/StaticPopup.lua, StaticPopup_CollapseTable) : la question suivante (« Détruire l'objet ? »…)
+-- pouvait alors être bloquée au nom de FORGEVER. Le jeu les ferme lui-même après nos réponses (duel refusé : fin du duel ;
+-- résurrection acceptée : de retour en vie), sinon elles partent d'un clic, avec Échap ou au bout d'une minute.
+-- (garde : tools/test/test_taint_guard.lua)
 
 -- Version de l'addon (fichier .toc), « ? » si le jeu ne la donne pas
 function ns.WFOVersion()

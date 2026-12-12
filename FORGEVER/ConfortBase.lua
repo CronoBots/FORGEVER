@@ -352,7 +352,6 @@ end)
 ns.ConfortEvent("autoAccept", "QUEST_ACCEPT_CONFIRM", function()
   if questPaused() or not ConfirmAcceptQuest then return end
   ConfirmAcceptQuest()
-  ns.HidePopup("QUEST_ACCEPT")
 end)
 ns.ConfortEvent("autoTurnIn", "QUEST_PROGRESS", function()
   if questPaused() or not (IsQuestCompletable and IsQuestCompletable() and CompleteQuest) then return end
@@ -457,10 +456,6 @@ ns.ConfortEvent("inviteOn", "PARTY_INVITE_REQUEST", function(_, name, _, _, _, _
   AcceptGroup()
   ns.Notice("Invitation de " .. name .. " acceptée.")
 end)
--- La fenêtre d'invitation n'est fermée qu'une fois dans le groupe : fermée avant, le jeu refuserait l'invitation
-ns.ConfortEvent("inviteOn", "GROUP_JOINED", function()
-  ns.HidePopup("PARTY_INVITE")
-end)
 ns.ConfortEvent("keywordOn", "CHAT_MSG_WHISPER", function(_, text, sender, ...)
   text, sender = str(text), str(sender)
   if not (text and sender) then return end
@@ -474,7 +469,6 @@ end)
 ns.ConfortEvent("duelOn", "DUEL_REQUESTED", function(_, name)
   if not (str(name) and CancelDuel) or allowed(ns:Confort("duelMode"), name) then return end
   CancelDuel()
-  ns.HidePopup("DUEL_REQUESTED")
   ns.Notice("Duel de " .. name .. " refusé.")
 end)
 
@@ -634,31 +628,53 @@ ns.ConfortWhen("chatHistory", function(on)
   if on and not historyHook then historyHook = true; onChatOpened(arrows) end
 end)
 
--- Cacher la discussion : ses fenêtres, onglets et boutons ; seul ce qui était affiché revient
-local hidden, shownBefore, byTimer, hideButton, hideTimer, hideHook = false, {}, false, nil, nil, false
+-- Cacher la discussion : ses fenêtres, onglets et boutons deviennent transparents et ne prennent plus la souris ; rien
+-- n'est caché ni remontré. Cachées (Hide/Show) depuis l'addon, ses fenêtres et leur zone de saisie passaient au nom de
+-- FORGEVER (Blizzard_ChatFrameBase/Shared/ChatFrameEditBox.lua : OnShow change le canal, OnHide la dernière zone active) :
+-- une commande tapée ensuite (/cast, /use…) pouvait être bloquée par le jeu. Seul ce qui était visible est touché, et
+-- chaque morceau retrouve son état (sauf si le jeu l'a changé entre-temps).
+local hidden, saved, byTimer, hideButton, hideTimer, hideHook = false, { alpha = {}, mouse = {} }, false, nil, nil, false
 local function chatParts()
-  local out = {}
-  chatFrames(function(cf, i)
-    for _, s in ipairs({ "", "Tab", "ButtonFrame", "EditBox" }) do
-      local f = rawget(_G, "ChatFrame" .. i .. s)
-      if type(f) == "table" and f.Hide then out[#out + 1] = f end
-    end
-  end)
-  for _, n in ipairs({ "GeneralDockManager", "QuickJoinToastButton" }) do
-    local f = rawget(_G, n)
-    if type(f) == "table" and f.Hide then out[#out + 1] = f end
+  local out, seen = {}, {}
+  local function add(f)
+    if type(f) ~= "table" or not f.SetAlpha or seen[f] then return end
+    seen[f] = true
+    -- (un morceau posé dans une fenêtre déjà prise devient transparent avec elle)
+    local parent = f.GetParent and f:GetParent()
+    if not seen[parent] then out[#out + 1] = f end
   end
+  chatFrames(function(_, i)
+    for _, s in ipairs({ "", "Tab", "ButtonFrame", "EditBox" }) do add(rawget(_G, "ChatFrame" .. i .. s)) end
+  end)
+  for _, n in ipairs({ "GeneralDockManager", "QuickJoinToastButton" }) do add(rawget(_G, n)) end
   return out
+end
+-- Souris coupée sur un morceau et tout ce qu'il contient (boutons, liens, molette) ; jamais sur un cadre protégé du jeu
+local function mouseOff(f, depth)
+  if type(f) ~= "table" or depth > 6 or (f.IsProtected and f:IsProtected()) then return end
+  if f.IsMouseEnabled and f:IsMouseEnabled() then saved.mouse[#saved.mouse + 1] = { f, "click" }; f:EnableMouse(false) end
+  if f.IsMouseWheelEnabled and f:IsMouseWheelEnabled() then saved.mouse[#saved.mouse + 1] = { f, "wheel" }; f:EnableMouseWheel(false) end
+  if f.GetChildren then for _, c in ipairs({ f:GetChildren() }) do mouseOff(c, depth + 1) end end
 end
 local function setHidden(on, timed)
   if on == hidden then return end
   hidden, byTimer = on, on and timed or false
   if on then
-    shownBefore = {}
-    for _, f in ipairs(chatParts()) do if f:IsShown() then shownBefore[#shownBefore + 1] = f; f:Hide() end end
+    saved = { alpha = {}, mouse = {} }
+    for _, f in ipairs(chatParts()) do
+      local a = f:IsShown() and f:GetAlpha() or 0
+      if a > 0 then
+        saved.alpha[#saved.alpha + 1] = { f, a }
+        f:SetAlpha(0)
+        mouseOff(f, 0)
+      end
+    end
   else
-    for _, f in ipairs(shownBefore) do f:Show() end
-    shownBefore = {}
+    for _, s in ipairs(saved.alpha) do if s[1]:GetAlpha() == 0 then s[1]:SetAlpha(s[2]) end end
+    for _, s in ipairs(saved.mouse) do
+      if s[2] == "click" then s[1]:EnableMouse(true) else s[1]:EnableMouseWheel(true) end
+    end
+    saved = { alpha = {}, mouse = {} }
   end
   if hideButton then hideButton.icon:SetDesaturated(on) end
 end
@@ -724,9 +740,11 @@ local function chatFont(on, v)
     local file, cur, flags = cf:GetFont()
     if size > 0 and not c.chatFont[i] and num(cur) then c.chatFont[i] = math.floor(cur + 0.5) end
     local to = size > 0 and size or c.chatFont[i]
-    if to then
-      if type(FCF_SetChatWindowFontSize) == "function" then pcall(FCF_SetChatWindowFontSize, nil, cf, to)
-      elseif file then cf:SetFont(file, to, flags) end
+    -- (comme le jeu, FloatingChatFrame.lua : FCF_SetChatWindowFontSize, mais sans passer par sa fonction : appelée depuis
+    -- l'addon, elle ferait passer la fenêtre de discussion à son nom)
+    if to and file then
+      cf:SetFont(file, to, flags)
+      if SetChatWindowSize and cf.GetID then pcall(SetChatWindowSize, cf:GetID(), to) end
     end
   end)
   if size <= 0 then c.chatFont = nil end

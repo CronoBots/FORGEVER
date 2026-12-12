@@ -7,7 +7,7 @@ ns.ConfortDefine("social", "Répondre à ta place", {
   { key = "autoSummon", label = "Accepter les invocations", desc = "Dès que tu es hors combat. Maj maintenu : la fenêtre habituelle.", def = false },
   { key = "autoRes", label = "Accepter les résurrections", desc = "Sauf si celui qui te ressuscite est en combat. Maj maintenu : la fenêtre habituelle.", def = false },
   { key = "autoRelease", label = "Libérer ton esprit en champ de bataille", desc = "Sauf si tu peux te ressusciter toi-même. Maj maintenu : à la main.", def = false },
-  { key = "guildDecline", label = "Refuser les invitations de guilde", desc = "Sans fenêtre : un message te dit qui t'a invité. Maj maintenu : la fenêtre habituelle.", def = false },
+  { key = "guildDecline", label = "Refuser les invitations de guilde", desc = "Refusées aussitôt ; un message te dit qui t'a invité. Maj maintenu : la fenêtre habituelle.", def = false },
 })
 ns.ConfortDefine("alertes", "Sous l'eau", {
   { key = "breathAlert", label = "Bientôt plus d'air", desc = "Le bord de l'écran rougit et un son te prévient à 20 puis à 10 secondes de la noyade.", def = true },
@@ -27,9 +27,6 @@ local function ask(f, ...)
   if ok then return a, b, c, d end
 end
 local function yes(v) return v ~= nil and not secret(v) and v and true or false end
-local function hidePopup(...)
-  for _, which in ipairs({ ... }) do ns.HidePopup(which) end
-end
 
 ---------------------------------------------------------------------------
 -- Invocation : acceptée hors combat ; si tu te bats, elle attend la fin du combat tant qu'elle est valable
@@ -43,7 +40,6 @@ local function trySummon()
   if yes(ask(UnitAffectingCombat, "player")) or (PlayerCanTeleport and not yes(ask(PlayerCanTeleport))) then return false end
   local who, where = str(ask(S.GetSummonConfirmSummoner)), str(ask(S.GetSummonConfirmAreaName))
   S.ConfirmSummon()
-  hidePopup("CONFIRM_SUMMON")
   stopSummon()
   ns.Notice(ns.FrEn("Invocation" .. (who and " de " .. who or "") .. " acceptée" .. (where and " : " .. where or ""), "Summon" .. (who and " from " .. who or "") .. " accepted" .. (where and ": " .. where or "")))
   return true
@@ -68,7 +64,6 @@ ns.ConfortEvent("autoRes", "RESURRECT_REQUEST", function(_, who)
   local busy = who and ask(UnitAffectingCombat, who)
   if secret(busy) or busy or yes(ask(C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress)) then return end
   AcceptResurrect()
-  hidePopup("RESURRECT", "RESURRECT_NO_SICKNESS", "RESURRECT_NO_TIMER")
   ns.Notice(who and ns.FrEn("Résurrection de " .. who .. " acceptée", "Resurrection from " .. who .. " accepted") or ns.FrEn("Résurrection acceptée", "Resurrection accepted"))
 end)
 
@@ -83,7 +78,7 @@ local function release(tries)
   if type(own) == "table" and #own > 0 then return end
   -- (en pleine chute, le jeu refuse : on attend le sol)
   if yes(ask(IsFalling)) then if tries > 0 then C_Timer.After(0.5, function() release(tries - 1) end) end return end
-  if RepopMe then RepopMe(); hidePopup("DEATH") end
+  if RepopMe then RepopMe() end
 end
 ns.ConfortEvent("autoRelease", "PLAYER_DEAD", function() C_Timer.After(0.6, function() release(20) end) end)
 
@@ -94,9 +89,6 @@ ns.ConfortEvent("guildDecline", "GUILD_INVITE_REQUEST", function(_, who, guild)
   if ns.ConfortPaused() or not DeclineGuild then return end
   who, guild = str(who), str(guild)
   DeclineGuild()
-  C_Timer.After(0, function()
-    if StaticPopupSpecial_Hide and GuildInviteFrame and GuildInviteFrame:IsShown() then StaticPopupSpecial_Hide(GuildInviteFrame) end
-  end)
   local g = guild and " (" .. guild .. ")" or ""
   ns.Notice(ns.FrEn("Invitation de guilde refusée : " .. (who or "?") .. g, "Guild invite declined: " .. (who or "?") .. g))
 end)

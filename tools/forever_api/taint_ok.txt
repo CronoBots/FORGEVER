@@ -1,0 +1,36 @@
+# Code Lua de l'interface du jeu lancé directement par l'addon, examiné un par un : « nom raison ».
+# Lancé depuis l'addon, ce code écrit au nom de FORGEVER ; une action protégée du jeu qui relit ce qu'il a écrit est
+# ensuite bloquée (clic droit dans les sacs, « Détruire l'objet ? », /cast tapé dans la discussion…). N'est permis ici que
+# ce qui n'écrit rien chez le jeu, ou ce que le jeu fait passer lui-même par son code protégé. Sinon : suivre le jeu avec
+# hooksecurefunc ou HookScript, ou faire la chose dans nos propres fenêtres. Contrôlé par check_api.py.
+# Lectures et calculs, rien d'écrit
+ContainerFrameUtil_EnumerateContainerFrames lecture : liste des sacs ouverts (ContainerFrame.lua)
+CreateColor nouvelle couleur, objet à nous
+CreateVector2D nouveau vecteur, objet à nous
+GetInventorySlotInfo lecture : numéro d'un emplacement d'équipement
+GetQuestDifficultyColor lecture : couleur d'un niveau de quête
+GetRaceAtlas lecture : nom d'image d'une race
+GetTexCoordsForRole lecture : coordonnées de l'icône d'un rôle
+IsPlayerSpell lecture : sort connu
+IsSpellKnown lecture : sort connu
+ItemLocation:CreateFromBagAndSlot nouvel emplacement d'objet, objet à nous
+ItemUtil:CreateItemTransmogInfo nouvelle description d'apparence, objet à nous
+StaticPopup_Visible lecture : une question du jeu est-elle ouverte (jamais fermée par l'addon, voir Core.lua)
+WorldMapFrame:GetCanvasScale lecture : zoom de la carte du monde
+# Fonctions du client que l'interface redéfinit aussi en Lua
+CreateFrame fenêtre à nous
+PlaySound son joué
+ReloadUI rechargement demandé par le joueur (bouton)
+# Faites pour les addons
+Settings:RegisterAddOnCategory page de l'addon dans les options du jeu (Blizzard_Settings, prévu pour les addons)
+Settings:RegisterCanvasLayoutCategory page de l'addon dans les options du jeu (Blizzard_Settings, prévu pour les addons)
+PanelTemplates_TabResize largeur de notre onglet FORGEVER (écrit seulement sur notre bouton)
+# Gestes du joueur, comme partout dans le jeu, sans rien de protégé derrière
+DressUpItemLink Ctrl + clic : cabine d'essayage ; le jeu l'ouvre par son gestionnaire de fenêtres protégé (ShowUIPanel)
+DressUpLink Ctrl + clic : cabine d'essayage (ancien nom)
+HandleModifiedItemClick Maj ou Ctrl + clic sur un objet : lien dans la discussion ou essayage (fonction prévue pour les addons)
+SetItemRef clic sur un lien de la discussion de guilde : infobulle du lien, comme un clic dans la discussion du jeu
+GameTooltip_ShowCompareItem comparaison avec l'objet porté dans nos infobulles (infobulles faites pour les addons)
+# Fenêtres du jeu fermées par son gestionnaire de fenêtres : HideUIPanel passe la main à son code protégé
+# (UIParentPanelManager.lua : FramePositionDelegate) pour les fenêtres qu'il gère, dont la carte du monde
+HideUIPanel carte du monde fermée quand un donjon y est ouvert dans notre fenêtre

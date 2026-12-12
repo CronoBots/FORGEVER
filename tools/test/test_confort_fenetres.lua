@@ -144,7 +144,12 @@ MinimapBackdrop = CreateFrame("Frame", "MinimapBackdrop", Minimap)
 MinimapCluster = CreateFrame("Frame", "MinimapCluster", UIParent)
 MinimapCompassTexture, MinimapCompassTextureUnderlay = F.new(), F.new()
 MinimapCluster.DielFrame = CreateFrame("Frame", nil, MinimapCluster)
-MinimapCluster.UpdateMinimapConfig = function() Minimap:SetMaskTexture("rond") end
+-- Fonctions du jeu : le jeu les appelle lui-même ; l'addon jamais (appelées depuis l'addon, elles écrivent à son nom)
+local GAMECALLS = 0
+MinimapCluster.UpdateMinimapConfig = function() GAMECALLS = GAMECALLS + 1; Minimap:SetMaskTexture("rond") end
+C_Texture = C_Texture or {}
+local atlasInfo = C_Texture.GetAtlasInfo
+C_Texture.GetAtlasInfo = function(a) if a == "ui-hud-minimap-frame-generic-mask" then return { width = 256, height = 256 } end return atlasInfo and atlasInfo(a) end
 MinimapCluster.SetEditModeScale = function(_, s) MinimapCluster.DielFrame:ClearAllPoints(); MinimapCluster.DielFrame:SetPoint("CENTER", 55 * s, 86 * s) end
 MinimapCluster:SetEditModeScale(1)
 -- Œil de la recherche de groupe : au bord de la minicarte ronde, à sa place d'origine (Mode Édition)
@@ -152,6 +157,7 @@ QueueStatusButton = CreateFrame("Button", "QueueStatusButton", UIParent)
 QueueStatusButton.def = true
 QueueStatusButton.IsInDefaultPosition = function(self) return self.def end
 QueueStatusButton.UpdateDefaultAnchor = function(self)
+  GAMECALLS = GAMECALLS + 1
   if self.def then self:ClearAllPoints(); self:SetPoint("CENTER", Minimap, "CENTER", -68, -68) end
 end
 QueueStatusButton:UpdateDefaultAnchor()
@@ -329,8 +335,10 @@ check("… déplacé en Mode Édition : laissé où tu l'as mis", ex == 10 and e
 QueueStatusButton.def = true; QueueStatusButton:UpdateDefaultAnchor()
 MinimapCluster:UpdateMinimapConfig(); check("le jeu remet le rond : carrée juste après", Minimap._mask ~= "rond")
 MinimapCluster:SetEditModeScale(1.5); check("taille changée en Mode Édition : la lune revient au coin", select(3, MinimapCluster.DielFrame:GetPoint(1)) == "TOPRIGHT")
+local before = GAMECALLS
 ns:SetConfort("mmSquare", false)
-check("coupée : ronde comme avant", Minimap._mask == "rond" and GetMinimapShape == nil and MinimapCompassTexture:GetAlpha() == 1)
+check("coupée : ronde comme avant, avec le masque du jeu", Minimap._mask == "ui-hud-minimap-frame-generic-mask" and GetMinimapShape == nil and MinimapCompassTexture:GetAlpha() == 1, Minimap._mask)
+check("coupée : aucune fonction du jeu rappelée par l'addon (masque, place de l'œil)", GAMECALLS == before, GAMECALLS - before)
 _, ex, ey = eyeAt(); check("coupée : l'œil reprend la place du jeu", ex == -68 and ey == -68, ex)
 check("coupée : la lune reprend la place du jeu", select(4, MinimapCluster.DielFrame:GetPoint(1)) == 55 * 1.5, where(MinimapCluster.DielFrame))
 local _, r2 = edge(P); check("coupée : boutons sur le cercle", math.abs(r2 - 109) < 0.5)

@@ -18,6 +18,7 @@ IsFalling = function() return FALL end
 local DID, HID = {}, {}
 local function did(n) local c = DID[n] or 0; DID[n] = 0; return c end
 local function act(n) return function() DID[n] = (DID[n] or 0) + 1 end end
+-- Les fenêtres du jeu ne sont jamais fermées par l'addon (le jeu s'en charge) : toute fermeture est notée
 StaticPopup_Hide = function(w) HID[w] = true end
 AcceptResurrect, RepopMe, DeclineGuild = act("res"), act("repop"), act("guild")
 GetCorpseRecoveryDelay = function() return DELAY or 0 end
@@ -27,7 +28,7 @@ C_SummonInfo = { ConfirmSummon = function() DID.summon = (DID.summon or 0) + 1; 
   GetSummonConfirmSummoner = function() return "Tirel" end, GetSummonConfirmAreaName = function() return "Cœur du Magma" end }
 local SELF = {}
 C_DeathInfo = { GetSelfResurrectOptions = function() return SELF end }
-GuildInviteFrame = MockFrame.new("GuildInviteFrame"); StaticPopupSpecial_Hide = function(f) f:Hide() end
+GuildInviteFrame = MockFrame.new("GuildInviteFrame"); StaticPopupSpecial_Hide = function(f) HID.special = true; f:Hide() end
 local AIR
 GetMirrorTimerProgress = function(t) return t == "BREATH" and AIR or 0 end
 local SOUNDS = 0
@@ -66,14 +67,14 @@ for _, k in ipairs({ "autoSummon", "autoRes", "autoRelease", "guildDecline" }) d
 
 -- Invocation
 FireEvent("CONFIRM_SUMMON", 0, false); RunTimers()
-check("invocation acceptée", did("summon") == 1 and HID.CONFIRM_SUMMON); local s = said(); check("message", s == "Invocation de Tirel acceptée : Cœur du Magma", s)
+check("invocation acceptée", did("summon") == 1 and not HID.CONFIRM_SUMMON); local s = said(); check("message", s == "Invocation de Tirel acceptée : Cœur du Magma", s)
 LEFT, COMBAT = 120, true; FireEvent("CONFIRM_SUMMON", 0, false); RunTimers(); check("en combat : elle attend", did("summon") == 0)
 COMBAT = false; RunTickers(1); check("fin du combat : acceptée", did("summon") == 1)
 LEFT, SHIFT = 120, true; FireEvent("CONFIRM_SUMMON", 0, false); RunTimers(); RunTickers(1); check("Maj : à toi", did("summon") == 0); SHIFT = false
 FireEvent("CONFIRM_SUMMON", 0, true); RunTimers(); check("quitter la zone de départ : à toi", did("summon") == 0); said()
 
 -- Résurrection
-FireEvent("RESURRECT_REQUEST", "Aline"); s = said(); check("résurrection acceptée", did("res") == 1 and HID.RESURRECT_NO_TIMER and s == "Résurrection de Aline acceptée", s)
+FireEvent("RESURRECT_REQUEST", "Aline"); s = said(); check("résurrection acceptée", did("res") == 1 and not HID.RESURRECT_NO_TIMER and s == "Résurrection de Aline acceptée", s)
 BUSY.Aline = true; FireEvent("RESURRECT_REQUEST", "Aline"); check("en plein combat : à toi", did("res") == 0); BUSY.Aline = nil
 DELAY = 30; FireEvent("RESURRECT_REQUEST", "Aline"); check("délai du jeu respecté", did("res") == 0); DELAY = 0
 SHIFT = true; FireEvent("RESURRECT_REQUEST", "Aline"); check("Maj : à toi", did("res") == 0); SHIFT = false
@@ -88,7 +89,7 @@ KIND, DEAD = "none", false
 
 -- Guilde
 GuildInviteFrame:Show(); FireEvent("GUILD_INVITE_REQUEST", "Bob", "Les Vendeurs"); RunTimers(); s = said()
-check("invitation de guilde refusée", did("guild") == 1 and not GuildInviteFrame:IsShown() and s == "Invitation de guilde refusée : Bob (Les Vendeurs)", s)
+check("invitation de guilde refusée (sa fenêtre laissée au jeu)", did("guild") == 1 and not HID.special and s == "Invitation de guilde refusée : Bob (Les Vendeurs)", s)
 
 -- Respiration (allumée au départ)
 AIR = 60000; FireEvent("MIRROR_TIMER_START", "BREATH", 60000, 60000, -1, 0, "Respiration"); RunTickers(1)

@@ -1411,8 +1411,8 @@ function EVENTS.AUCTION_MULTISELL_FAILURE() S.phase, S.multi = false, nil; say("
 function EVENTS.AUCTION_HOUSE_POST_WARNING()
   if S.view ~= "sell" or (S.phase ~= "wait" and S.phase ~= "confirm") then return end
   S.phase = "confirm"
-  -- (la question du jeu ne vaut que pour sa propre page de vente : ici, c'est le grand bouton qui confirme)
-  ns.HidePopup("AUCTION_HOUSE_POST_WARNING")
+  -- (ici, c'est le grand bouton qui confirme ; la question du jeu, faite pour sa propre page de vente, se ferme avec
+  -- Échap : jamais fermée par l'addon, voir Core.lua après ns.AskClose)
   refresh()
 end
 function EVENTS.AUCTION_HOUSE_POST_ERROR()

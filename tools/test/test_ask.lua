@@ -26,10 +26,5 @@ ns.Ask({ text = "?", onCancel = function() got = "annulé" end })
 f:Hide(); local oh = f:GetScript("OnHide"); if type(oh) == "function" and got ~= "annulé" then oh(f) end -- (le faux jeu ne lance pas OnHide)
 check(got == "annulé", "fermée par Échap : comme Non")
 check(shown == 0, "aucune fenêtre du jeu utilisée")
--- Fenêtre du jeu fermée seulement si elle est ouverte
-local hid = 0
-StaticPopup_Hide = function() hid = hid + 1 end
-StaticPopup_Visible = function(w) return w == "DUEL_REQUESTED" end
-ns.HidePopup("PARTY_INVITE"); ns.HidePopup("DUEL_REQUESTED")
-check(hid == 1, "fenêtre du jeu fermée seulement quand elle est ouverte")
+check(ns.HidePopup == nil, "l'addon ne ferme jamais les fenêtres de question du jeu")
 if fails > 0 then print("ÉCHEC : " .. fails) end

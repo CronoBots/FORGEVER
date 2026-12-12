@@ -226,23 +226,27 @@ check("carte cachée sur les autres onglets", not f._shown)
 ns:ShowHub("g:map")
 check("retour sur la carte : le monde, mêmes continents", W.gMapID == 947 and f.pieces[1]._shown)
 
--- 6. Points sur la carte du monde du jeu
-MapCanvasDataProviderMixin = { GetMap = function(self) return self.owningMap end, OnAdded = function(self, m) self.owningMap = m end }
-function CreateFromMixins(...) local t = {} for _, m in ipairs({ ... }) do for k, v in pairs(m) do t[k] = v end end return t end
+-- 6. Points sur la carte du monde du jeu : dessinés par-dessus, rien d'inscrit dans la carte du jeu (un « fournisseur de
+-- données » à nous la faisait passer au nom de FORGEVER, ses repères bloqués en combat)
 WorldMapFrame = MockFrame.new("WorldMapFrame"); WorldMapFrame._shown = true
-WorldMapFrame.AddDataProvider = function(self, p) self.provider = p; p:OnAdded(self) end
+WorldMapFrame.AddDataProvider = function() error("rien ne doit être inscrit dans la carte du jeu") end
 WorldMapFrame.GetMapID = function() return 1414 end
 local canvas = MockFrame.new()
 canvas.GetWidth = function() return 1000 end; canvas.GetHeight = function() return 668 end
-WorldMapFrame.GetCanvas = function() return canvas end
+WorldMapFrame.ScrollContainer = MockFrame.new(); WorldMapFrame.ScrollContainer.Child = canvas
 WorldMapFrame.GetCanvasScale = function() return 2 end
--- Points créés par le fournisseur (gardés dans le fournisseur, pas exposés) : comptés à leur création
+WorldMapFrame.OnMapChanged = function() end
+WorldMapFrame.OnCanvasScaleChanged = function() end
+hooksecurefunc = hooksecurefunc or function(a, b, c)
+  if type(a) == "string" then local old = _G[a]; _G[a] = function(...) local r = old(...); b(...); return r end
+  else local old = a[b]; a[b] = function(...) local r = old(...); c(...); return r end end
+end
+-- Points créés à part (pas exposés) : comptés à leur création
 local made = {}
 local orig = ns.GuildMapDot
 ns.GuildMapDot = function(...) local d = orig(...); made[#made + 1] = d; return d end
 ns._GuildMapSetupWorldMap()
-local P = WorldMapFrame.provider
-check("fournisseur de points ajouté à la carte du jeu", P ~= nil)
+local P = { RefreshAllData = function() WorldMapFrame:OnMapChanged() end }
 P:RefreshAllData()
 local function shownPins()
   local out = {}

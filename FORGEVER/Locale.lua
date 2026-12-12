@@ -2618,6 +2618,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Reflet-de-Lune"] = "Moonglade",
   ["Refuser les duels, sauf de"] = "Decline duels, except from",
   ["Refuser les invitations de guilde"] = "Decline guild invites",
+  ["Refusées aussitôt ; un message te dit qui t'a invité. Maj maintenu : la fenêtre habituelle."] = "Declined right away; a message tells you who invited you. Hold Shift: the usual window.",
   ["Rejouer"] = "Play again",
   ["Relique"] = "Relic",
   ["Reliques"] = "Relics",
