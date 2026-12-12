@@ -54,6 +54,8 @@ WFO_DB = { optsV = 11, -- (joueur arrivé après la 3.10 : tout coupé au dépar
 
 -- OneForAll : un champ de chaque sorte
 OneForAllDB = {
+  dungeonBrowse = { collapsed = { ["10"] = true, r40 = true }, hiddenBrackets = { ["50"] = true } }, collapsedSets = { l45 = true, bizarre = true },
+  bossInfo = { [99901] = { level = 33, ctype = "Humanoïde", displayID = 5 }, [639] = { level = 1 } }, questPrepPos = { "TOP", "TOP", 10, -20 },
   merchantLimited = { [2320] = true, [2321] = "u" }, trainerFees = { Alchemy = { [2330] = 50 } }, craftMode = { [2840] = "craft", [2841] = "buy" },
   skillUp = { target = { Alchemy = 225, Bizarre = 10 }, skip = { Alchemy = { [7183] = true } }, noAlts = true },
   qol = { autoRepair = true, sellJunk = false, lootFeed = true, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
@@ -106,7 +108,7 @@ OneForAllCharDB = {
   gearProfile = 2, gearCustom = { agi = 2, crit = 20 },
   runs = {
     { key = "deadmines", t0 = T - 5000, ts = T - 4990, clk = true, t1 = T - 4000, done = true, kills = { ["Edwin VanCleef"] = 950, ["Inconnu"] = 10 },
-      xp = 1200, gold = 345, deaths = 1, loot = { 10399 }, items = { [10399] = 1, [2589] = 4 }, mates = "Ami,Copain", rolls = { { id = 10399, winner = "Ami" } } },
+      xp = 1200, gold = 345, deaths = 1, loot = { 10399 }, items = { [10399] = 1, [2589] = 4 }, mates = "Ami,Copain", rolls = { { id = 10399, winner = "Ami", link = "|Hitem:10399|h[Bottes]|h", p = { { n = "Ami", c = "MAGE", k = "need", r = 87 }, { n = "Moi", k = "greed", r = 42 }, { n = "Copain", k = "pass" } } } } },
     { key = "strat", t0 = T - 9000, t1 = T - 8000, done = true, kills = { ["Baron Rivendare"] = 900, ["Ramstein the Gorger"] = 500 } },
     { key = "sfk", t0 = T - 100, open = true, kills = { ["Arugal"] = 5 } },
     { key = "inconnu", t0 = T - 300, t1 = T - 200, kills = { X = 1 } },
@@ -219,6 +221,14 @@ check("course : objets notables", q >= 3 and (dm.items and dm.items[1] == 10399)
 local ud = ns.INSTANCE_WINGS[2017][2].zid
 check("ancienne course de Stratholme : partie mort-vivante", runs[2].zid == ud and runs[2].kills and runs[2].kills[10440] == 900)
 check("record déjà meilleur ici : gardé", best[1581] == 800)
+check("course : jets de butin pour son historique", dm.rolls and dm.rolls[1].w == "Ami" and dm.rolls[1].s == 0 and dm.rolls[1].r == 87
+  and #dm.rolls[1].all == 3 and dm.rolls[1].all[2].s == 3 and dm.rolls[1].all[3].s == 5, dm.rolls and dm.rolls[1].w)
+check("record repris : l'heure de ses boss aussi (écart au record)", c.runBestKills and c.runBestKills[ud] and c.runBestKills[ud][10440] == 900)
+check("liste des donjons : tranches repliées et masquées", ns.db.instFold.b0 and ns.db.instFold.b10 and ns.db.instFold.r40 and ns.db.instHidden.b50 and not ns.db.instFold.b20)
+check("liste des donjons : la vue en liste de là-bas", ns.db.instLayout == "list")
+check("livres : ensemble replié", ns.db.bookSetsFold[3] == true and ns.db.bookSetsFold[1] == nil)
+check("boss appris en jeu là-bas", ns.db.bossInfo and ns.db.bossInfo[99901] and ns.db.bossInfo[99901].lvl == 33 and ns.db.bossInfo[99901].typ == "Humanoïde")
+check("fenêtre de préparation : sa place", ns.db.prepWinPos and ns.db.prepWinPos[3] == 10 and ns.db.prepWinPos[4] == -20)
 check("record d'un donjon sans record : repris", best[ud] == 1000, best[ud])
 local n, avg = ns.RunStats(1581)
 check("FORGEVER compte les deux courses du donjon", n == 2 and avg == 895, n)

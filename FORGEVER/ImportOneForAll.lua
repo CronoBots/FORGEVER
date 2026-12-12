@@ -351,8 +351,25 @@ local function runOf(r)
       if #drops[npc] < 6 then table.insert(drops[npc], e.winner .. "|" .. id) end
     end
   end
+  -- Jets de butin vus pendant la course (historique d'une course) : { id, link, winner, p = { { n, c, k, r } } }
+  -- → { k, l, w, c, s, r, all = { { n, c, s, r } } } ; choix : Besoin 0, Cupidité 3, Passe 5 (désenchanter : sans choix)
+  local CHOICE = { need = 0, greed = 3, pass = 5 }
+  local rolls
+  for i, e in ipairs(tbl(r.rolls) or {}) do
+    local id, link = type(e) == "table" and int(e.id), type(e) == "table" and str(e.link)
+    if (id or link) and (not rolls or #rolls < 30) then
+      local all, win = {}, str(e.winner)
+      for _, p in ipairs(tbl(e.p) or {}) do
+        if #all < 10 and type(p) == "table" and str(p.n) then all[#all + 1] = { n = p.n, c = str(p.c), s = CHOICE[p.k], r = int(p.r) } end
+      end
+      local w
+      for _, p in ipairs(all) do if win and p.n == win then w = p end end
+      rolls = rolls or {}
+      rolls[#rolls + 1] = { k = "ofa:" .. i, l = link or ("item:" .. id), w = win, c = w and w.c, s = w and w.s, r = w and w.r, all = all }
+    end
+  end
   local full = (r.done and r.t1) and true or false
-  return { zid = zid, at = t0, d = math.max(0, stop - s), full = full, boss = nk, xp = xp, gold = math.max(0, tonumber(r.gold) or 0),
+  return { rolls = rolls, zid = zid, at = t0, d = math.max(0, stop - s), full = full, boss = nk, xp = xp, gold = math.max(0, tonumber(r.gold) or 0),
     deaths = math.max(0, int(r.deaths) or 0), kills = next(out) and out or nil, items = notable(r), group = math.max(group, 1), drops = drops }
 end
 local MAX_RUNS = 50
@@ -377,7 +394,11 @@ local function importRuns()
     runs[#runs + 1] = x
     n = n + 1
     -- Record : le plus court des deux (rien n'est perdu)
-    if x.full and x.d > 0 and (c.runBest[x.zid] == nil or x.d < c.runBest[x.zid]) then c.runBest[x.zid] = x.d end
+    if x.full and x.d > 0 and (c.runBest[x.zid] == nil or x.d < c.runBest[x.zid]) then
+      c.runBest[x.zid] = x.d
+      -- (l'heure de chaque boss de ce record : l'écart au record se voit dès la prochaine course)
+      if x.kills then c.runBestKills = c.runBestKills or {}; c.runBestKills[x.zid] = x.kills end
+    end
   end
   table.sort(runs, function(a, b) return (a.at or 0) > (b.at or 0) end)
   note(n, "course de donjon", "courses de donjon")
@@ -1010,6 +1031,54 @@ local function importPlanChar()
 end
 
 ---------------------------------------------------------------------------
+-- Liste des donjons (OneForAllDB.dungeonBrowse), ensembles de livres repliés, boss appris en jeu, place de la fenêtre
+-- de préparation
+---------------------------------------------------------------------------
+local BAND = { ["10"] = { "b0", "b10" }, ["20"] = { "b20" }, ["30"] = { "b30" }, ["40"] = { "b40" }, ["50"] = { "b50" },
+  r10 = { "r10" }, r20 = { "r20" }, r40 = { "r40" } }
+local BOOK_SET = { starter = 1, l35 = 2, l45 = 3, l60 = 4 }
+local function importDungeonList()
+  local a, n = A(), 0
+  local b = tbl(a.dungeonBrowse)
+  if b then
+    for src, dst in pairs({ collapsed = "instFold", hiddenBrackets = "instHidden" }) do
+      for k, on in pairs(tbl(b[src]) or {}) do
+        for _, band in ipairs(on == true and BAND[tostring(k)] or {}) do
+          ns.db[dst] = tbl(ns.db[dst]) or {}
+          if ns.db[dst][band] == nil then ns.db[dst][band] = true; n = n + 1 end
+        end
+      end
+    end
+    -- (là-bas la liste compacte est la vue de départ : tu la retrouves ici, sauf si tu avais pris les cartes)
+    if b.tiles ~= true and ns.db.instLayout == nil then ns.db.instLayout = "list"; n = n + 1 end
+  end
+  for k, on in pairs(tbl(a.collapsedSets) or {}) do
+    local i = BOOK_SET[k]
+    if i and on then
+      ns.db.bookSetsFold = tbl(ns.db.bookSetsFold) or {}
+      if ns.db.bookSetsFold[i] == nil then ns.db.bookSetsFold[i] = true; n = n + 1 end
+    end
+  end
+  for npc, d in pairs(tbl(a.bossInfo) or {}) do
+    npc, d = int(npc), tbl(d)
+    local raw = npc and ns.BOSS_INFO and ns.BOSS_INFO[npc]
+    local lvl, typ = (raw or "||"):match("^([^|]*)|([^|]*)|")
+    local l, t = d and int(d.level), d and str(d.ctype)
+    if l and l <= 0 and l ~= -1 then l = nil end
+    if npc and (l or t) and (lvl == "" or typ == "") then
+      ns.db.bossInfo = tbl(ns.db.bossInfo) or {}
+      local old = ns.db.bossInfo[npc] or {}
+      ns.db.bossInfo[npc] = { lvl = old.lvl or (lvl == "" and l or nil), typ = old.typ or (typ == "" and t or nil) }
+    end
+  end
+  local pos = tbl(a.questPrepPos)
+  if pos and str(pos[1]) and str(pos[2]) and tonumber(pos[3]) and tonumber(pos[4]) and ns.db.prepWinPos == nil then
+    ns.db.prepWinPos = { pos[1], pos[2], tonumber(pos[3]), tonumber(pos[4]) }
+  end
+  noteIf(n > 0, "la présentation de la liste des donjons")
+end
+
+---------------------------------------------------------------------------
 -- Recharges de métier que tu ne voulais pas voir annoncées (OneForAllDB.profCdOff) → ns.db.cdOff (Cooldowns.lua)
 ---------------------------------------------------------------------------
 local CD_OFF = { transmute = "tr", [18560] = "moon", ["18560"] = "moon", [19566] = "salt", ["19566"] = "salt" }
@@ -1032,6 +1101,7 @@ local ACCOUNT = {
   { "opts", importOpts }, { "petIgnore", importPetIgnore }, { "minimap", importMinimap }, { "talents", importTalents },
   { "alts", importAlts }, { "flightTimes", importFlightTimes }, { "vendor", importVendorPrices }, { "reals", importRealsAccount },
   { "favorites", importFavorites }, { "craftList", importCraftList }, { "cdOff", importCdOff }, { "plan", importPlanAccount },
+  { "dungeonList", importDungeonList },
 }
 local CHARACTER = {
   { "lists", importItemLists }, { "wish", importOldWishlist }, { "buffs", importBuffs }, { "gearSets", importGearSets },

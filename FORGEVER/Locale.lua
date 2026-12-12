@@ -4628,6 +4628,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["la moins chère"] = "the cheapest",
   ["la montée de niveau"] = "leveling",
   ["la plus récente"] = "the latest",
+  ["la présentation de la liste des donjons"] = "how your dungeon list looks",
   ["la quête du donjon"] = "the dungeon quest",
   ["la tienne"] = "yours",
   ["lance « Prix des composants » à l'HV"] = "run \"Reagent prices\" at the AH",
