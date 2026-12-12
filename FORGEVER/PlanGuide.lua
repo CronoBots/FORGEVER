@@ -68,7 +68,32 @@ local function windowOpen(line)
   return type(i) == "table" and i.professionID == line
 end
 ns.TradeSkillOpenFor = windowOpen -- (liste de courses, HubMetiers.lua)
-local function craftButton(e, n)
+-- « Fabriquer n » s'arrête à la fin de l'étape : dès que ta compétence atteint stopAt, la suite de la série est annulée
+-- (C_TradeSkillUI.StopRecipeRepeat, comme le bouton Annuler de la fenêtre du jeu) ; rien d'autre n'est lancé
+local watch, series = CreateFrame("Frame"), nil -- (series : { line, stop } de la série en cours)
+watch:SetScript("OnEvent", function(self, event)
+  local w = series
+  if not w or event == "TRADE_SKILL_CLOSE" then series = nil; self:UnregisterAllEvents(); return end
+  local rank = 0
+  for _, p in ipairs(ns:MyProfessions()) do if p.skillLine == w.line then rank = p.rank end end
+  if rank >= w.stop then
+    series = nil; self:UnregisterAllEvents()
+    local left = num(ask(C_TradeSkillUI and C_TradeSkillUI.GetRemainingRecasts)) or 1
+    if left > 0 then
+      ask(C_TradeSkillUI and C_TradeSkillUI.StopRecipeRepeat)
+      ns.Notice("Étape finie : fabrication arrêtée.")
+    end
+  end
+end)
+local function craftUntil(e, n, stopAt)
+  ask(C_TradeSkillUI.CraftRecipe, e.spell, n)
+  if stopAt and n > 1 then
+    series = { line = e.line, stop = stopAt }
+    pcall(watch.RegisterEvent, watch, "SKILL_LINES_CHANGED"); pcall(watch.RegisterEvent, watch, "TRADE_SKILL_CLOSE")
+  end
+end
+ns._PlanCraftWatch = watch -- (tests)
+local function craftButton(e, n, stopAt)
   if not windowOpen(e.line) then
     return { ns.FrEn("Ouvrir " .. ns.RecipeLineLabel(e.line), "Open " .. ns.RecipeLineLabel(e.line)), function()
       if InCombatLockdown and InCombatLockdown() then return end
@@ -76,7 +101,7 @@ local function craftButton(e, n)
     end }
   end
   if not e.item then return { "Montrer la recette", function() ask(C_TradeSkillUI.OpenRecipe, e.spell) end, "Choisis ensuite la pièce à enchanter : une des tiennes suffit, autant de fois qu'il faut." } end
-  return { ns.FrEn("Fabriquer " .. n, "Craft " .. n), function() ask(C_TradeSkillUI.CraftRecipe, e.spell, n) end }
+  return { ns.FrEn("Fabriquer " .. n, "Craft " .. n), function() craftUntil(e, n, stopAt) end, stopAt and n > 1 and "S'arrête tout seul à la fin de l'étape." or nil }
 end
 
 ---------------------------------------------------------------------------
@@ -92,6 +117,7 @@ local function rankAction(line, r)
   if r.book and ns:OwnedCount(r.book) > 0 then a.sub = "Le livre est dans tes sacs : lis-le."; return a end
   local t = ns:RankTeacher(line, r.cap)
   if t then a.sub = (r.quest and ns.Tr("Quête de") .. " " or "") .. place(t); a.button = guide(t) else a.sub = "Chez le maître du métier" end
+  if r.book then a.sub = ns.FrEn("Livre « ", "Book \"") .. ns.CraftItemName(r.book) .. ns.FrEn(" » · ", "\" · ") .. a.sub end
   return a
 end
 -- Composants d'une recette pour n fabrications ; made : celui que ton métier fabrique et qui manque encore, avec ses matières
@@ -130,9 +156,10 @@ local function craftAction(p, st, rank)
   end
   local n = 1
   if not st.tool then
-    n = 0
-    for q = math.max(rank, st.from), st.to - 1 do n = n + 1 / math.max(0.01, ns.SkillUpChance(e, q)) end
-    n = math.max(1, math.ceil(n - 0.001))
+    -- Ce qui reste de l'étape : en moyenne, plus sa part de la marge « 9 fois sur 10 » du plan
+    local avg, v = ns.SkillUpCrafts(e, math.max(rank, st.from), st.to)
+    local _, full = ns.SkillUpCrafts(e, st.from, st.to)
+    n = math.max(1, math.ceil(avg + (st.extra or 0) * (full > 0 and v / full or 0) - 0.001))
   end
   local mats, all, made = materials(p, e, n)
   local ready = math.min(n, ns:RecipeCraftable(e, true))
@@ -146,7 +173,7 @@ local function craftAction(p, st, rank)
     local can = math.min(made.n, ns:RecipeCraftable(made.e, true))
     a.sub = ns.FrEn("D'abord : ", "First: ") .. made.n .. " × " .. ns:RecipeTitle(made.e)
     a.button = craftButton(made.e, can)
-  elseif ready >= 1 then a.button = craftButton(e, ready)
+  elseif ready >= 1 then a.button = craftButton(e, ready, not st.tool and st.to or nil)
   else
     -- Rien à fabriquer encore : le premier composant qui manque
     for _, m in ipairs(mats) do
@@ -220,6 +247,7 @@ local function current()
       if not act then act = st.kind == "rank" and rankAction(p.line, st) or gatherAction(st)
       elseif not nextOne then nextOne = ns.FrEn("Ensuite : ", "Next: ") .. (st.kind == "rank" and ns.FrEn("rang ", "rank ") .. L(RANK[st.rank]) or gatherAction(st).title) end
     end
+    nextOne = nextOne or ns.GatherReach(p.line, rank) -- (dépecer jusqu'au niveau N, l'herbe ou le filon le plus haut)
   end
   act = act or { icon = ns.RecipeLineIcon(p.line), title = "Il manque des prix pour continuer", sub = "Lis-les à l'hôtel des ventes, puis refais le plan." }
   act.next, act.left, act.step = nextOne, left, at
@@ -269,6 +297,8 @@ local function row(i)
     local u = p and p.unit[self.m.id]
     if u and u > 0 then ns.TrAdd(GameTooltip, ns.FrEn("À l'unité : ", "Each: ") .. ns.MoneyText(u), 0.8, 0.8, 0.85) end
     local short = self.m.need - self.m.have
+    local _, others = ns:PlanOwned(self.m.id)
+    if short > 0 and others > 0 then ns.TrAdd(GameTooltip, ns.FrEn("Sur tes autres personnages : " .. others, "On your other characters: " .. others), 0.6, 0.85, 1) end
     local where = ns.ReagentWhere and ns.ReagentWhere(self.m.id, 3)
     for _, l in ipairs(where or {}) do GameTooltip:AddDoubleLine(l[1], l[2], 1, 0.82, 0, 1, 1, 1) end
     if short > 0 and self.m.src ~= "gather" and ns.MerchantSlot and ns.MerchantSlot(self.m.id) then ns.TrAdd(GameTooltip, ns.FrEn("Clic : acheter les " .. short .. " qui manquent", "Click: buy the " .. short .. " missing"), 1, 0.82, 0)
@@ -397,6 +427,15 @@ function ns:PlanGuideSkip()
   if not (a and a.step) then return false end
   p.skip = type(p.skip) == "table" and p.skip or {}
   p.skip[a.step] = true
+  paint()
+  return true
+end
+-- Page du plan : marquer une étape faite à la main (ou la remettre à faire) ; le guide la passe
+function ns:PlanGuideMark(i, on)
+  local p = saved()
+  if not (p and p.steps[i]) then return false end
+  p.skip = type(p.skip) == "table" and p.skip or {}
+  p.skip[i] = on and true or nil
   paint()
   return true
 end

@@ -22,6 +22,8 @@ ns.ConfortDefine("butin", "Monter son métier", {
   { key = "planBookVendor", parent = "page:plan", label = "Recettes achetées aux marchands", def = true, desc = "Le plan peut te faire acheter une recette à un marchand.", changed = replan },
   { key = "planBookAH", parent = "page:plan", label = "Recettes achetées à l'hôtel des ventes", def = true, desc = "Le plan peut te faire acheter une recette à l'hôtel des ventes quand c'est le moins cher.", changed = replan },
   { key = "planOwnFree", parent = "page:plan", label = "Ce que tu as déjà ne compte pas", def = true, desc = "Le coût du plan retire les composants déjà dans tes sacs et ta banque.", changed = replan },
+  { key = "planAlts", parent = "page:plan", label = "Compter ce qu'ont tes autres personnages", def = true, desc = "Les composants de tes autres personnages comptent comme déjà réunis.", changed = replan },
+  { key = "planMargin", parent = "page:plan", label = "Assez 9 fois sur 10", def = true, desc = "Le plan prévoit un peu plus que la moyenne : assez de composants presque à chaque fois, pas une fois sur deux.", changed = replan },
 })
 
 ns.ConfortEvent("listCraftDone", "UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spell)

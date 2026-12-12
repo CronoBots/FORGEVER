@@ -951,14 +951,23 @@ local function PROF_TRAINERS(cur)
     list[#list + 1] = { key = "rank:" .. r.cap, title = ns.Tr(RANK_NAMES[r.rank] or r.rank) .. "  |cff9d9d9d" .. ns.FrEn("jusqu'à " .. r.cap, "up to " .. r.cap) .. "|r",
       quality = done and 0 or 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Book_11", titleColor = done and { 0.6, 0.6, 0.6 } or nil,
       sub = done and ns.FrEn("appris", "learned") or (ns.FrEn("compétence " .. r.from, "skill " .. r.from) .. ((r.level or 0) > 0 and (" · " .. (tooLow and "|cffff6060" or "") .. ns.FrEn("niveau " .. r.level, "level " .. r.level) .. (tooLow and "|r" or "")) or "")
-        .. (r.quest and (" · " .. ns.FrEn("par une quête", "from a quest")) or "") .. (who and (" · " .. who.name .. " · " .. ns:TrainerPlace(who)) or "")),
+        .. (r.quest and (" · " .. ns.FrEn("par une quête", "from a quest")) or "")
+        .. (r.book and (" · " .. ns.FrEn("livre « " .. ns.CraftItemName(r.book) .. " »", "book \"" .. ns.CraftItemName(r.book) .. "\"")) or "")
+        .. (who and (" · " .. who.name .. " · " .. ns:TrainerPlace(who)) or "")),
       right = not done and (r.cost or 0) > 0 and ns.MoneyText(r.cost) or nil, right2 = who and who.x and "clic : placer un repère" or nil,
       onClick = who and who.x and function() ns.GoTo(who.map, who.x, who.y, who.name) end or nil }
   end
   local here = C_Map and C_Map.GetBestMapForUnit and select(2, pcall(C_Map.GetBestMapForUnit, "player"))
-  local all = {}
-  for _, t in ipairs(ns:ProfTrainers(ns.RecipeLineName(line))) do all[#all + 1] = t end
+  local all, dist = {}, {}
+  for _, t in ipairs(ns:ProfTrainers(ns.RecipeLineName(line))) do
+    all[#all + 1] = t
+    dist[t] = t.map and t.x and ns.DistanceTo and ns.DistanceTo(t.map, t.x, t.y) or false
+  end
+  -- Le plus près d'abord (distance réelle sur ton continent), puis ta carte, puis le rang
   table.sort(all, function(a, b)
+    local da, db = dist[a], dist[b]
+    if (da and true) ~= (db and true) then return da and true or false end
+    if da and db and da ~= db then return da < db end
     local ha, hb = a.map == here, b.map == here
     if ha ~= hb then return ha end
     if a.cap ~= b.cap then return a.cap > b.cap end
@@ -969,7 +978,16 @@ local function PROF_TRAINERS(cur)
     list[#list + 1] = { key = "trainer:" .. t.id, title = t.name .. "  |cff9d9d9d" .. (t.sub or "") .. "|r", quality = 1, noWish = true,
       icon = "Interface\\Icons\\INV_Misc_Map_01", sub = ns:TrainerPlace(t) .. " · " .. ns.FrEn("jusqu'à " .. t.cap, "up to " .. t.cap)
         .. (t.spec and (" · |cffffd100" .. t.spec .. "|r") or ""),
-      right2 = t.x and "clic : placer un repère" or nil, onClick = t.x and function() ns:TrainerWaypoint(t) end or nil }
+      right = dist[t] and ns.DistanceText(dist[t]) or nil, right2 = t.x and "clic : placer un repère" or nil, onClick = t.x and function() ns:TrainerWaypoint(t) end or nil }
+  end
+  -- Pour chaque métier, le maître le plus proche de toi
+  local near = ns:NearestTrainers()
+  list[#list + 1] = { header = ns.FrEn("Le plus proche, pour chaque métier", "Nearest, for each profession"), count = #near }
+  for _, x in ipairs(near) do
+    local t = x.t
+    list[#list + 1] = { key = "near:" .. x.prof, title = ns.Tr(x.prof), titleColor = x.mine and { 1, 0.82, 0 } or nil, quality = 1, noWish = true,
+      icon = "Interface\\Icons\\INV_Misc_Map_01", sub = t.name .. " · " .. ns:TrainerPlace(t) .. " · " .. ns.FrEn("jusqu'à " .. t.cap, "up to " .. t.cap),
+      right = x.dist and ns.DistanceText(x.dist) or nil, right2 = "clic : placer un repère", onClick = function() ns:TrainerWaypoint(t) end }
   end
   showRows(list, "Aucun maître connu pour ce métier.")
 end

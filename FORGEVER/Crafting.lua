@@ -169,9 +169,12 @@ local function whoText(by)
 end
 
 -- Vendus en quantité limitée (ComposantsData.lua) : le marchand n'en a que quelques-uns, son prix ne vaut pas pour une grosse
--- quantité quand l'hôtel des ventes en a
+-- quantité quand l'hôtel des ventes en a. Ce que tu as vu chez les marchands (Export.lua, ScanMerchant) passe avant : un
+-- marchand qui en a sans limite l'emporte.
 local LIMITED
 function ns.VendorLimited(id)
+  local seen = ns.db and type(ns.db.vendorLimited) == "table" and ns.db.vendorLimited[id]
+  if seen == "u" then return false elseif seen == true then return true end
   if not LIMITED then LIMITED = {}; for x in tostring(ns.VENDOR_LIMITED or ""):gmatch("%d+") do LIMITED[tonumber(x)] = true end end
   return LIMITED[id] or false
 end

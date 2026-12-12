@@ -41,6 +41,20 @@ function ns.SkillUpChance(e, s)
   if s < e.y or e.gr <= e.y then return 1 end
   return (e.gr - s) / (e.gr - e.y)
 end
+-- Fabrications pour aller de from à to : en moyenne, et leur variance (chaque point est un tirage à pile ou face répété
+-- jusqu'au succès : 1/p essais en moyenne, (1 − p)/p² de variance)
+function ns.SkillUpCrafts(e, from, to)
+  local n, v = 0, 0
+  for s = from, to - 1 do
+    local ch = math.max(0.01, ns.SkillUpChance(e, s))
+    n, v = n + 1 / ch, v + (1 - ch) / (ch * ch)
+  end
+  return n, v
+end
+-- « Assez 9 fois sur 10 » (Réglages › Monter son métier) : la somme des tirages suit à peu près une loi normale ; 1,2816
+-- écart type au-dessus de la moyenne, c'est assez dans 90 % des cas. 0 : le nombre moyen seulement.
+local Z90 = 1.2816
+function ns.PlanMarginOn() return ns:Confort("planMargin") ~= false end
 
 ---------------------------------------------------------------------------
 -- Outils et ateliers (PlanMetierData.lua)
@@ -93,7 +107,13 @@ end
 ---------------------------------------------------------------------------
 -- Apprendre : recettes et rangs
 ---------------------------------------------------------------------------
--- Ce que coûte d'apprendre une recette que tu n'as pas : prix, où ; nil si rien ne la vend
+-- Prix vu chez le maître (lu quand sa fenêtre est ouverte, Professions.lua) : il passe avant celui des données
+function ns.TrainerCostSeen(spell)
+  local t = ns.db and ns.db.trainerCost
+  return type(t) == "table" and spell and num(t[spell]) or nil
+end
+-- Ce que coûte d'apprendre une recette que tu n'as pas : prix, où ; nil si rien ne la vend. Le patron déjà à toi (sacs,
+-- banque) ne coûte rien : « bag ».
 local function learnCost(e)
   local r = e.r or {}
   if (r.level or 0) > myLevel() or not ns:RecipeOpen(r) then return nil end
@@ -101,8 +121,9 @@ local function learnCost(e)
   if repOk == false then return nil end
   if FIRST[e.spell] or (r.src == "" and (e.skill or 0) <= 1) then return 0 end -- (sue dès le premier jour, avec le métier)
   local cost, how
-  if r.src:find("t", 1, true) and not ns:TrainerBlocked()[e.spell] then cost, how = r.cost or 0, "t" end
+  if r.src:find("t", 1, true) and not ns:TrainerBlocked()[e.spell] then cost, how = ns.TrainerCostSeen(e.spell) or r.cost or 0, "t" end
   if r.teach then
+    if ns:OwnedCount(r.teach) > 0 then return 0, "bag" end
     -- (Réglages › Monter son métier : recettes achetées aux marchands, à l'hôtel des ventes)
     local v = ns:Confort("planBookVendor") ~= false and r.src:find("v", 1, true) and ns:BookPrice(r.teach) or nil
     local a = ns:Confort("planBookAH") ~= false and ns:AHPrice(r.teach) or nil
@@ -121,7 +142,9 @@ local function ranksFor(line, max, to)
     local cap = r.rank and CAP[r.rank]
     if cap and cap > max and cap - 75 < to and (not r.side or not fac or r.side == fac) then
       local book = r.teach and r.src:find("v", 1, true) and r.teach or nil
-      out[#out + 1] = { at = cap - 75, from = r.skill, cap = cap, rank = r.rank, cost = r.cost or (book and ns:BookPrice(book)) or 0, level = r.level or 0,
+      local cost = ns.TrainerCostSeen(r.spell) or r.cost or (book and ns:BookPrice(book)) or 0
+      if book and ns:OwnedCount(book) > 0 then cost = 0 end -- (le livre est déjà à toi)
+      out[#out + 1] = { at = cap - 75, from = r.skill, cap = cap, rank = r.rank, cost = cost, level = r.level or 0,
         quest = r.src:find("q", 1, true) and true or nil, book = book, spell = r.spell }
     end
   end
@@ -138,6 +161,30 @@ local function world(map, x, y)
   if not (cont and pos and pos.GetXY) then return nil end
   local a, b = pos:GetXY()
   return cont, num(a), num(b)
+end
+-- Distance à vol d'oiseau entre toi et ce point (mètres du jeu) ; nil : autre continent, ou position inconnue
+local here = { at = -1 }
+local function myWorld()
+  local now = GetTime and GetTime() or 0
+  if here.at == now and here.c then return here.c, here.x, here.y end -- (une seule lecture par image)
+  here.at, here.c, here.x, here.y = now, nil, nil, nil
+  local map = num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))
+  local p = map and ask(C_Map and C_Map.GetPlayerMapPosition, map, "player")
+  if p and p.GetXY then local a, b = p:GetXY(); if num(a) and num(b) then here.c, here.x, here.y = world(map, a * 100, b * 100) end end
+  return here.c, here.x, here.y
+end
+function ns.DistanceTo(map, x, y)
+  local c0, x0, y0 = myWorld()
+  if not c0 then return nil end
+  local c, a, b = world(map, x, y)
+  if c ~= c0 or not a then return nil end
+  return math.sqrt((a - x0) ^ 2 + (b - y0) ^ 2)
+end
+-- « 820 m », « 2,4 km »
+function ns.DistanceText(d)
+  if not d then return nil end
+  if d < 1000 then return math.floor(d / 10 + 0.5) * 10 .. " m" end
+  return (string.format("%.1f km", d / 1000):gsub("%.", ns.LANG == "en" and "." or ","))
 end
 -- Le plus près de toi ; list : { { map, x, y, … }, … }
 function ns.NearestPlace(list)
@@ -183,7 +230,7 @@ function ns:ProfessionReagents(line)
 end
 -- Qui enseigne ou vend cette recette : { name, map, x, y } ; nil : à l'hôtel des ventes, ou on ne sait pas
 function ns:RecipeTeacher(e, how)
-  if how == "ah" then return nil end
+  if how == "ah" or how == "bag" then return nil end
   local list = {}
   if how == "v" then
     for _, l in ipairs(self:RecipeSources(e) or {}) do if l.way and l.way.map and l.way.x then list[#list + 1] = l.way end end
@@ -202,9 +249,10 @@ end
 --   blocked = rang interdit par ton niveau, unpriced = recettes sans prix, gap = compétence sans recette }
 local function build(self, line, rank, max, to, rare)
   rank = math.max(1, rank)
-  local res = { steps = {}, cost = 0, crafts = 0, learn = 0, learnN = 0, from = rank, to = to, unpriced = 0, line = line, src = {}, makes = {}, unit = {} }
+  local res = { steps = {}, cost = 0, crafts = 0, learn = 0, learnN = 0, from = rank, to = to, unpriced = 0, line = line, src = {}, makes = {}, unit = {}, choice = {} }
   local ranks, blocked = ranksFor(line, max, to)
   if blocked then res.blocked = blocked; to = math.max(rank, math.min(to, blocked.at)); res.to = to end
+  local prep = ns.PlanPrep()
   local book, known, mine = self:RecipeBook(line), {}, self:MyProfessionRanks()
   local prof = ns.RecipeLineName(line)
   local spec = self:ProfessionSpec(prof)
@@ -241,11 +289,14 @@ local function build(self, line, rank, max, to, rare)
     if own and gathered(id) and mine[gathered(id)] then
       c, w, how = 0, math.max(EFFORT_MIN, (best.unit or 0) * EFFORT), "gather"
     end
+    -- Un composant que ton métier fabrique : au moins cher, ou comme tu l'as choisi (acheter tout fait, fabriquer)
     local e = makes[id]
     if e and deep < 3 and (e.line ~= line or (e.skill or 0) <= to) then
       local sc, sw = sumOf(e, deep + 1)
       local m = math.max(1, e.made)
-      if sc and (not w or sw / m < w) then c, w, how = sc / m, sw / m, "made" end
+      local want = prep[id]
+      if sc and want ~= "buy" and (want == "craft" or not w or sw / m < w) then c, w, how = sc / m, sw / m, "made" end
+      if sc then res.choice[id] = { craft = sc / m, buy = best.unit, made = how == "made", want = want } end
     end
     unit[id] = c and { c, w } or false
     src[id] = how
@@ -289,6 +340,10 @@ local function build(self, line, rank, max, to, rare)
   res.to = last
   local steps, s = {}, last
   while s > rank do local b = back[s]; table.insert(steps, 1, { x = b.x, from = b.from, to = s }); s = b.from end
+  -- Marge « 9 fois sur 10 » sur tout le plan, partagée entre les étapes selon leur part de hasard
+  local totalV, margin = 0, 0
+  for _, st in ipairs(steps) do local _, v = ns.SkillUpCrafts(st.x.e, st.from, st.to); totalV = totalV + v end
+  if totalV > 0 and ns.PlanMarginOn() then margin = Z90 * math.sqrt(totalV) end
   -- Étapes, avec les rangs et les outils à leur place ; ce qu'une étape fabrique sert aux suivantes
   local stock, learned, tools, k = {}, {}, {}, 1
   local function rankStep(upTo)
@@ -333,10 +388,10 @@ local function build(self, line, rank, max, to, rare)
   end
   local function craft(x, from, upTo)
     tool(x.e, from)
-    local n = 0
-    for q = from, upTo - 1 do n = n + 1 / ns.SkillUpChance(x.e, q) end
-    n = math.ceil(n - 0.001)
-    local st = { kind = "craft", e = x.e, from = from, to = upTo, n = n, cost = n * x.net, mats = {}, learn = 0, how = x.how, at = x.station }
+    local avg, v = ns.SkillUpCrafts(x.e, from, upTo)
+    local extra = margin > 0 and margin * v / totalV or 0
+    local n = math.ceil(avg + extra - 0.001)
+    local st = { kind = "craft", e = x.e, from = from, to = upTo, n = n, avg = math.ceil(avg - 0.001), extra = extra, cost = n * x.net, mats = {}, learn = 0, how = x.how, at = x.station }
     if not known[x.e] and not learned[x.e] then
       learned[x.e] = true
       st.learn = x.learn; res.learn = res.learn + x.learn
@@ -345,7 +400,7 @@ local function build(self, line, rank, max, to, rare)
     matsOf(st, x.e, n)
     if x.e.item then stock[x.e.item] = (stock[x.e.item] or 0) + n * math.max(1, x.e.made) end
     res.steps[#res.steps + 1] = st
-    res.cost, res.crafts = res.cost + st.cost + st.learn, res.crafts + n
+    res.cost, res.crafts, res.avg = res.cost + st.cost + st.learn, res.crafts + n, (res.avg or 0) + st.avg
   end
   if ranks[1] and ranks[1].rank == "Apprentice" then rankStep(1) end
   for _, st in ipairs(steps) do
@@ -375,6 +430,12 @@ function ns.PlanIgnored()
   return c.planIgnore
 end
 function ns.PlanIgnore(spell, on) if spell then ns.PlanIgnored()[spell] = on and true or nil end end
+-- Objectif de chaque métier, gardé par personnage : { [métier] = compétence visée }
+function ns.PlanTargets()
+  local c = ns.ConfortChar()
+  c.planTo = type(c.planTo) == "table" and c.planTo or {}
+  return c.planTo
+end
 function ns:SkillPlan(line, rank, max, to)
   local p = build(self, line, rank, max, to)
   if p.gap then -- (rien d'ordinaire n'avance plus : les ateliers particuliers)
@@ -398,14 +459,31 @@ function ns:SkillPlanToList(plan)
   return n
 end
 
--- Ce qu'il faut réunir pour tout le plan : { { id, need, have, miss, unit, src } }, coût de ce qui manque. Ce que ton métier
--- fabrique lui-même est compté par ses matières.
+-- Composants fabriqués : acheter tout fait ou fabriquer, par personnage ; nil : le moins cher
+function ns.PlanPrep()
+  local c = ns.ConfortChar()
+  c.planPrep = type(c.planPrep) == "table" and c.planPrep or {}
+  return c.planPrep
+end
+-- Ce que tu as d'un composant pour le plan : ce personnage (sacs, banque) et, au choix, tes autres personnages
+-- (Réglages › Monter son métier) ; 2e valeur : la part de tes autres personnages
+function ns:PlanOwned(id)
+  local mine, others = self:OwnedCount(id), 0
+  if self:Confort("planAlts") ~= false then
+    for _, c in ipairs(self.ItemCounts and self:ItemCounts(id) or {}) do
+      if c.who ~= ns.charKey then others = others + (c.bags or 0) + (c.bank or 0) end
+    end
+  end
+  return mine + others, others
+end
+-- Ce qu'il faut réunir pour tout le plan : { { id, need, have, others, miss, unit, src } }, coût de ce qui manque. Ce que
+-- ton métier fabrique lui-même est compté par ses matières.
 function ns:PlanShopping(plan)
   local need, order, cost = {}, {}, 0
   local function add(id, n, deep)
     local e = plan.src[id] == "made" and plan.makes[id]
     if e and deep < 4 then
-      n = n - self:OwnedCount(id) -- (déjà fabriqués)
+      n = n - self:PlanOwned(id) -- (déjà fabriqués)
       if n <= 0 then return end
       local times = math.ceil(n / math.max(1, e.made))
       for i = 1, #e.reag, 2 do add(e.reag[i], e.reag[i + 1] * times, deep + 1) end
@@ -420,9 +498,9 @@ function ns:PlanShopping(plan)
   end
   local out = {}
   for _, id in ipairs(order) do
-    local have = self:OwnedCount(id)
+    local have, others = self:PlanOwned(id)
     local u = plan.unit[id]
-    local m = { id = id, need = need[id], have = have, miss = math.max(0, need[id] - have), unit = u and u[1] or nil, src = plan.src[id] }
+    local m = { id = id, need = need[id], have = have, others = others, miss = math.max(0, need[id] - have), unit = u and u[1] or nil, src = plan.src[id] }
     cost = cost + m.miss * (m.unit or 0)
     out[#out + 1] = m
   end
@@ -434,6 +512,30 @@ end
 ---------------------------------------------------------------------------
 -- Compétence pour dépecer une bête de ce niveau (wow-professions.com/forever, lu le 11/12/2026)
 function ns.SkinSkill(level) return level <= 10 and 1 or level < 20 and (level - 10) * 10 or level * 5 end
+-- L'inverse : le niveau de bête le plus haut que tu peux dépecer avec cette compétence
+function ns.SkinLevel(skill)
+  skill = skill or 0
+  if skill >= 100 then return math.floor(skill / 5) end
+  return math.min(19, 10 + math.floor(skill / 10))
+end
+-- Ce que ta compétence de récolte permet aujourd'hui, en une phrase ; nil : rien à dire (pas un métier de récolte, pas appris)
+function ns.GatherReach(line, rank)
+  if not rank or rank < 1 then return nil end
+  if line == SKINNING then
+    return ns.FrEn("Tu peux dépecer les bêtes jusqu'au niveau " .. ns.SkinLevel(rank) .. ".", "You can skin beasts up to level " .. ns.SkinLevel(rank) .. ".")
+  end
+  if line ~= MINING and line ~= 182 then return nil end
+  local top, nxt
+  for _, n in ipairs(ns.NODES or {}) do
+    if n[1] == line then
+      if n[2] <= rank and (not top or n[2] >= top[2]) then top = n end
+      if n[2] > rank and (not nxt or n[2] < nxt[2]) then nxt = n end
+    end
+  end
+  if not top then return nil end
+  local verb = line == MINING and { "Tu peux miner jusqu'à : ", "You can mine up to: " } or { "Tu peux cueillir jusqu'à : ", "You can pick up to: " }
+  return ns.FrEn(verb[1] .. top[5], verb[2] .. top[4]) .. (nxt and ns.FrEn(" · ensuite " .. nxt[5] .. " à " .. nxt[2] .. ".", " · next " .. nxt[4] .. " at " .. nxt[2] .. ".") or ".")
+end
 -- Zones de départ et des premiers niveaux du camp d'en face
 local ENEMY = { A = { [1411] = 1, [1412] = 1, [1420] = 1, [1421] = 1, [1413] = 1, [1454] = 1, [1456] = 1, [1458] = 1 },
   H = { [1426] = 1, [1429] = 1, [1438] = 1, [1432] = 1, [1436] = 1, [1439] = 1, [1433] = 1, [1453] = 1, [1455] = 1, [1457] = 1 } }
@@ -507,6 +609,36 @@ local function fishStep(from, to)
   table.sort(zones, function(a, b) if a.lo ~= b.lo then return a.lo < b.lo end return a.map < b.map end)
   return top and { kind = "gather", from = from, to = to, water = top, zones = { zones[1], zones[2], zones[3] } } or nil
 end
+---------------------------------------------------------------------------
+-- Crochetage des voleurs : une compétence, pas un métier pour le jeu (fenêtre Compétences). Où monter : faits relevés dans
+-- le guide de récolte de OneForAll (Data/GatheringGuide.lua, GPL-3, d'après les guides Forever de wow-professions.com) ;
+-- textes à nous. Ta compétence ne dépasse pas 5 fois ton niveau.
+---------------------------------------------------------------------------
+ns.LOCKPICK = 633
+ns.LOCKPICK_ICON = "Interface\\Icons\\Spell_Nature_MoonKey"
+-- { de, à, { cartes }, { texte fr, texte en } }
+ns.LOCKPICK_STEPS = {
+  { 1, 100, { 1413, 1433 }, { "Les coffres du navire pirate près de Cabestan : ils reviennent en quelques secondes. Celui du fond fait venir un ennemi solide.",
+    "The strongboxes on the pirate ship near Ratchet come back within seconds. The one at the bottom brings a strong enemy." } },
+  { 100, 150, { 1440 }, { "Les cantines du rivage de Zoram : celles de la plage d'abord, celles dans l'eau à partir de 110.",
+    "The footlockers of Zoram Strand: those on the beach first, those in the water from 110." } },
+  { 150, 225, { 1418 }, { "Les cantines de la forteresse d'Angor : l'étage d'abord, le bas à partir de 175.",
+    "The footlockers of Angor Fortress: upstairs first, downstairs from 175." } },
+  { 225, 300, { 1427, 1446 }, { "Les cantines de la fosse aux scories (gorge des Vents brûlants), ou celles de la crique des pirates de Tanaris.",
+    "The footlockers of the Slag Pit (Searing Gorge), or those of the pirate cove in Tanaris." } },
+}
+-- Ta compétence de crochetage et son plafond ; nil : pas un voleur
+function ns.LockpickSkill()
+  local _, class = ask(UnitClass, "player")
+  if class ~= "ROGUE" then return nil end
+  for _, s in ipairs(ns.SkillLines and ns.SkillLines() or {}) do
+    if not s.header and (s.name == "Crochetage" or s.name == "Lockpicking") then return s.rank, s.max end
+  end
+  return 0, 0
+end
+-- Jusqu'où ton niveau te laisse monter
+function ns.LockpickCap() return math.min(300, myLevel() * 5) end
+
 -- Le plan d'un métier de récolte, étapes et rangs : même forme que SkillPlan
 function ns:GatherPlan(line, rank, max, to)
   rank = math.max(1, rank)
@@ -555,7 +687,7 @@ end
 ---------------------------------------------------------------------------
 -- Plan suivi à l'écran : gardé tel quel, pour que tes achats servent vraiment. Les recettes y sont notées par leur sort.
 ---------------------------------------------------------------------------
-local KEEP = { "kind", "from", "to", "n", "cost", "learn", "how", "at", "tool", "new", "rank", "cap", "level", "quest", "book", "id", "unknown" }
+local KEEP = { "kind", "from", "to", "n", "avg", "extra", "cost", "learn", "how", "at", "tool", "new", "rank", "cap", "level", "quest", "book", "id", "unknown" }
 function ns.PlanFreeze(plan, to, mode)
   local p = { line = plan.line, to = to, mode = mode, start = plan.from, cost = plan.cost, steps = {}, src = {}, unit = {}, makes = {} }
   for i, st in ipairs(plan.steps) do

@@ -32,6 +32,7 @@ GetTradeSkillReagentInfo verifier ancienne fenêtre de métier ; C_TradeSkillUI 
 GetTradeSkillReagentItemLink verifier ancienne fenêtre de métier ; C_TradeSkillUI en premier
 GetTradeSkillCooldown verifier ancienne fenêtre de métier ; C_TradeSkillUI.GetRecipeCooldown en premier
 GetTradeSkillRecipeLink verifier ancienne fenêtre de métier ; C_TradeSkillUI en premier
+C_TradeSkillUI.StopRecipeRepeat verifier arrête une série de fabrications à la fin d'une étape du guide de métier (bouton Annuler de la fenêtre du jeu) ; appel protégé, sans lui la série va à son terme
 TRADE_SKILL_UPDATE verifier événement de l'ancienne fenêtre de métier ; TRADE_SKILL_LIST_UPDATE (Forever) aussi enregistré
 GetNumCrafts verifier ancienne fenêtre « Craft » (enchantement, dressage) ; C_TradeSkillUI et le maître des familiers en premier
 GetCraftInfo verifier ancienne fenêtre « Craft »

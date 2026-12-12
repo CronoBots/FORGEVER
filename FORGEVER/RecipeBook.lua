@@ -391,39 +391,98 @@ function ns.RecipeNpc(id)
   n.place = placeName(n.area, n.map)
   return n
 end
--- Où trouver un composant (ComposantsData.lua) : lignes { titre, texte, way = repère }, au plus max. Les marchands de ton
--- camp seulement, ceux de la carte où tu es d'abord ; « stock limité » quand il n'en a que quelques-uns.
--- Les herbes et les filons : ns.GatherFind (Recoltes.lua).
-function ns.ReagentWhere(id, max)
+-- Herbes et filons (RecoltesData.lua) : { métier, compétence, zones = { { map, n } } }, les zones les plus fournies d'abord
+local gatherOf = {}
+function ns.GatherZones(id)
+  if gatherOf[id] ~= nil then return gatherOf[id] or nil end
+  local res = false
+  for i, n in ipairs(ns.NODES or {}) do
+    if n[3] == id then
+      res = res or { line = n[1], skill = n[2], zones = {} }
+      res.skill = math.min(res.skill, n[2])
+      for map, l in pairs(ns.NODE_SPOTS or {}) do
+        if l[i] then
+          local c = #ns.NodePoints(map, i)
+          if c >= 8 then res.zones[#res.zones + 1] = { map = map, n = c, node = i } end
+        end
+      end
+    end
+  end
+  if res then table.sort(res.zones, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.map < b.map end) end
+  gatherOf[id] = res
+  return res or nil
+end
+-- Désenchantement (ConfortCadresData.lua) : quels objets donnent ce composant, par qualité et niveau d'objet ; nil : aucun
+function ns.DisenchantSources(id)
+  local parts = {}
+  local function span(lo, hi) return hi >= 999 and ns.FrEn(lo .. " et plus", lo .. " and up") or ns.FrEn(lo .. " à " .. hi, lo .. " to " .. hi) end
+  local lo, a, b = 5, nil, nil
+  for _, g in ipairs(ns.DISENCHANT_GREEN or {}) do
+    if g[2] == id or g[5] == id or g[8] == id then a = a or lo; b = g[1] end
+    lo = g[1] + 1
+  end
+  if a then parts[#parts + 1] = ns.FrEn("verts (niveau ", "green (level ") .. span(a, b) .. ")" end
+  for q, name in pairs({ [3] = { "bleus", "blue" }, [4] = { "épiques", "epic" } }) do
+    lo, a, b = 5, nil, nil
+    for _, g in ipairs(ns.DISENCHANT_HIGH and ns.DISENCHANT_HIGH[q] or {}) do
+      for k = 2, #g do if g[k][1] == id then a = a or lo; b = g[1] end end
+      lo = g[1] + 1
+    end
+    if a then parts[q] = ns.FrEn(name[1] .. " (niveau ", name[2] .. " (level ") .. span(a, b) .. ")" end
+  end
+  local out = {}
+  for _, k in ipairs({ 1, 3, 4 }) do if parts[k] then out[#out + 1] = parts[k] end end
+  return #out > 0 and ns.FrEn("objets ", "items: ") .. table.concat(out, ", ") or nil
+end
+-- Où trouver un composant (ComposantsData.lua) : lignes { titre, texte, way = repère, gather = herbe ou filon }, au plus
+-- max ; all : tout afficher. Les marchands de ton camp seulement, et les créatures, du plus près au plus loin (distance
+-- réelle, sur ton continent) ; « stock limité » quand le marchand n'en a que quelques-uns ; une créature de donjon mène
+-- à l'entrée du donjon. Puis les herbes et filons (zones) et le désenchantement.
+function ns.ReagentWhere(id, max, all)
   local raw = id and ns.REAGENT_WHERE and ns.REAGENT_WHERE[id]
-  if not raw then return nil end
-  max = max or 4
+  local gather = id and ns.GatherZones(id)
+  local dis = id and ns.DisenchantSources(id)
+  if not (raw or gather or dis) then return nil end
+  max = all and 60 or max or 4
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   fac = fac == "Alliance" and "A" or fac == "Horde" and "H" or nil
   local here = C_Map and C_Map.GetBestMapForUnit and select(2, pcall(C_Map.GetBestMapForUnit, "player"))
   local out = {}
   local function line(title, n, extra)
     local at = n.map and n.x
-    local l = { title, n.name .. (n.place and (" · " .. n.place) or "") .. (at and string.format(" (%.0f, %.0f)", n.x, n.y) or "") .. (extra or "") }
-    if at then l.way = { name = n.name, sub = title, zone = n.area, map = n.map, x = n.x, y = n.y } end
+    local inst = n.area and ns.INSTANCE_INFO and ns.INSTANCE_INFO[n.area]
+    local dist = n.dist and ns.DistanceText(n.dist)
+    local l = { title, n.name .. (n.place and (" · " .. n.place) or "") .. (inst and at and " (" .. ns.Tr("entrée") .. ")" or "")
+      .. (at and string.format(" (%.0f, %.0f)", n.x, n.y) or "") .. (dist and " · " .. dist or "") .. (extra or "") }
+    if at then l.way = { name = inst and n.place and (n.place .. " (" .. ns.Tr("entrée") .. ")") or n.name, sub = title, zone = n.area, map = n.map, x = n.x, y = n.y } end
     out[#out + 1] = l
   end
-  for part in tostring(raw):gmatch("[^;]+") do
+  for part in tostring(raw or ""):gmatch("[^;]+") do
     local kind, total, list = part:match("^(%a)(%d*):(.+)$")
     total = tonumber(total)
     if kind == "v" or kind == "d" or kind == "k" then
       local t = {}
       for x in list:gmatch("%d+") do
         local n = ns.RecipeNpc(x)
-        if n and not (kind == "v" and fac and n.side and n.side ~= fac) then t[#t + 1] = n end
+        if n and not (kind == "v" and fac and n.side and n.side ~= fac) then
+          n.dist = n.map and n.x and ns.DistanceTo and ns.DistanceTo(n.map, n.x, n.y) or nil
+          t[#t + 1] = n
+        end
       end
-      if kind == "v" then table.sort(t, function(a, b) local ha, hb = a.map == here, b.map == here; if ha ~= hb then return ha end return false end) end
+      -- Le plus près d'abord : distance réelle, sinon ta carte avant les autres
+      table.sort(t, function(a, b)
+        if (a.dist ~= nil) ~= (b.dist ~= nil) then return a.dist ~= nil end
+        if a.dist and b.dist and a.dist ~= b.dist then return a.dist < b.dist end
+        local ha, hb = a.map == here, b.map == here
+        if ha ~= hb then return ha end
+        return a.id < b.id
+      end)
       local title = kind == "v" and ns.Tr("Marchand") or kind == "d" and ns.Tr("Butin") or ns.Tr("Dépeçage")
       local limit = kind == "v" and ns.VendorLimited(id) and " · " .. ns.Tr("stock limité") or nil
-      local room = 2
+      local room = all and #t or 2
       for i = 1, math.min(room, #t) do if #out < max then line(title, t[i], limit) end end
       local rest = math.max(#t, total or 0) - math.min(room, #t)
-      if rest > 0 and #out < max then out[#out + 1] = { "", ns.FrEn("et " .. rest .. " autres", "and " .. rest .. " more") } end
+      if rest > 0 and #out < max then out[#out + 1] = { "", ns.FrEn("et " .. rest .. " autres", "and " .. rest .. " more"), more = true } end
     elseif kind == "f" and #out < max then
       local names = {}
       for m in list:gmatch("%d+") do
@@ -435,15 +494,35 @@ function ns.ReagentWhere(id, max)
       out[#out + 1] = { ns.Tr("Dans"), ns.CraftItemName(tonumber(list)) }
     end
   end
+  -- Herbe ou filon : les zones les plus fournies (clic : la carte avec les points)
+  if gather and #gather.zones > 0 and #out < max then
+    local names, room = {}, all and #gather.zones or 3
+    for i = 1, math.min(room, #gather.zones) do
+      local ok, mi = pcall(C_Map.GetMapInfo, gather.zones[i].map)
+      if ok and type(mi) == "table" and ns.isStr(mi.name) then names[#names + 1] = mi.name end
+    end
+    local rest = #gather.zones - math.min(room, #gather.zones)
+    if #names > 0 then
+      out[#out + 1] = { ns.RecipeLineLabel(gather.line), ns.FrEn("compétence " .. gather.skill, "skill " .. gather.skill) .. " · " .. table.concat(names, ", ")
+        .. (rest > 0 and ns.FrEn(" et " .. rest .. " autres", " and " .. rest .. " more") or ""), gather = gather, more = rest > 0 or nil }
+    end
+  end
+  if dis and #out < max then out[#out + 1] = { ns.Tr("Désenchantement"), dis } end
   -- Le titre n'est écrit que sur la première ligne de chaque sorte
   local title
   for _, l in ipairs(out) do if l[1] == title then l[1] = "" elseif l[1] ~= "" then title = l[1] end end
   return #out > 0 and out or nil
 end
+-- Il y a plus à voir que ce qui est montré (« et N autres ») : « Tout afficher » sert
+function ns.ReagentWhereMore(lines)
+  for _, l in ipairs(lines or {}) do if l.more then return true end end
+  return false
+end
 -- Le premier endroit où aller (avec sa position) : repère et carte
 function ns.ReagentGo(id)
   for _, l in ipairs(ns.ReagentWhere(id, 8) or {}) do
     if l.way then ns.GoTo(l.way.map, l.way.x, l.way.y, l.way.name, true) return true end
+    if l.gather and ns.GatherShow then ns.GatherShow(l.gather.zones[1].map, nil, { l.gather.zones[1].node }) return true end
   end
   return false
 end
@@ -854,8 +933,46 @@ function ns:OwnedEverywhere(id)
   return mine, others
 end
 
--- Total : { mats = { { id, need, have, others, miss, unit, src } }, cost (ce qu'il reste à acheter), unknown, missing }
--- Les composants qui manquent d'abord, puis par nombre
+-- Composants que tu fabriques toi-même (case « fabriquer moi-même » de la liste de courses) : leurs matières prennent leur
+-- place, en arbre. Pour le compte : { [objet] = true }
+function ns:CraftListMakeSet()
+  if not self.db then return {} end
+  self.db.craftListMake = type(self.db.craftListMake) == "table" and self.db.craftListMake or {}
+  return self.db.craftListMake
+end
+function ns:CraftListSetMake(id, on)
+  self:CraftListMakeSet()[id] = on and true or nil
+  touched()
+end
+-- La recette qui fabrique cet objet ; nil : aucune
+function ns:CraftListMaker(id)
+  local spell = ns.RecipeSpellOfItem(id)
+  local e = spell and self:RecipeBySpell(spell)
+  return e and #e.reag > 0 and e or nil
+end
+-- Qui peut le fabriquer : toi, tes autres personnages, puis ta guilde (noms courts)
+function ns:CraftListMakers(e)
+  local out = {}
+  if self:RecipeKnown(e) then out[1] = ns.Tr("toi") end
+  for _, n in ipairs(self:RecipeAlts(e)) do out[#out + 1] = n end
+  local me = ns.GuildMe and ns.GuildMe()
+  for _, n in ipairs(self:RecipeKnowers(e)) do
+    local mine = n == me or (self.IsMyCharName and self:IsMyCharName(n))
+    if not mine then out[#out + 1] = ns.ShortName and ns.ShortName(n) or n end
+  end
+  return out
+end
+-- Ce que tu as dans tes sacs seulement (le reste de « have » est dans ta banque)
+local function inBags(id)
+  local GetCount = (C_Item and C_Item.GetItemCount) or GetItemCount
+  local ok, n = pcall(GetCount or function() end, id, false)
+  return ok and ns.isNum(n) and n or 0
+end
+
+-- Total : { mats = { { id, need, have, bank, others, miss, unit, src, depth, maker, make, craft } }, cost (ce qu'il reste à
+-- acheter), unknown, missing, by = { [objet] = total }, flat = { les mêmes totaux, un par objet } }. Les composants qui manquent d'abord, puis par nombre ; sous un
+-- composant que tu fabriques toi-même, ses matières (arbre, cinq étages au plus, jamais un objet dans sa propre branche).
+-- Ce que tu as déjà sert une fois : un objet présent à deux endroits de l'arbre n'est pas compté deux fois.
 function ns:CraftListTotals(list)
   local need, order = {}, {}
   for _, x in ipairs(list or self:CraftList()) do
@@ -866,26 +983,48 @@ function ns:CraftListTotals(list)
       need[id] = need[id] + e.reag[i + 1] * x.n
     end
   end
-  local out = { mats = {}, cost = 0, unknown = 0, missing = 0 }
-  for _, id in ipairs(order) do
-    local mine, others = self:OwnedEverywhere(id)
-    local m = { id = id, need = need[id], have = mine, others = others, miss = math.max(0, need[id] - mine - others) }
+  local out = { mats = {}, cost = 0, unknown = 0, missing = 0, by = {}, flat = {} }
+  local makeSet, pool, path = self:CraftListMakeSet(), {}, {}
+  local function node(id, n, depth)
+    local p = pool[id]
+    if not p then local mine, others = self:OwnedEverywhere(id); p = { mine, others, mine - math.min(mine, inBags(id)) }; pool[id] = p end
+    local have = math.min(p[1], n); p[1] = p[1] - have
+    local others = math.min(p[2], n - have); p[2] = p[2] - others
+    local bank = math.min(p[3], have); p[3] = p[3] - bank
+    local m = { id = id, need = n, have = have, bank = bank, others = others, miss = n - have - others, depth = depth, kids = {} }
+    local e = self:CraftListMaker(id)
+    if e then m.maker, m.make = e, makeSet[id] and true or false end
+    if m.miss > 0 and m.make and depth < 5 and not path[id] then
+      m.craft = m.miss
+      path[id] = true
+      local times = math.ceil(m.miss / math.max(1, e.made or 1))
+      for i = 1, #e.reag, 2 do m.kids[#m.kids + 1] = node(e.reag[i], e.reag[i + 1] * times, depth + 1) end
+      path[id] = nil
+      m.miss = 0 -- (fabriqué : ce qui manque, ce sont ses matières)
+    end
     local c = self:ItemCost(id)
     m.unit, m.src = c.unit, c.src
-    if m.miss > 0 then
-      out.missing = out.missing + 1
-      if m.unit then out.cost = out.cost + m.unit * m.miss else out.unknown = out.unknown + 1 end
-    end
-    out.mats[#out.mats + 1] = m
+    if m.miss > 0 and m.unit then out.cost = out.cost + m.unit * m.miss end
+    local b = out.by[id]
+    if b then b.need, b.have, b.others, b.miss = b.need + m.need, b.have + m.have, b.others + m.others, b.miss + m.miss
+    else b = { id = id, need = m.need, have = m.have, others = m.others, miss = m.miss, unit = m.unit }; out.by[id] = b; out.flat[#out.flat + 1] = b end
+    return m
   end
-  out.by = {}
-  for _, m in ipairs(out.mats) do out.by[m.id] = m end
-  table.sort(out.mats, function(a, b)
-    if (a.miss > 0) ~= (b.miss > 0) then return a.miss > 0 end
+  local top = {}
+  for _, id in ipairs(order) do top[#top + 1] = node(id, need[id], 0) end
+  local function lacks(m) return m.miss > 0 or (m.craft and true) or false end
+  table.sort(top, function(a, b)
+    if lacks(a) ~= lacks(b) then return lacks(a) end
     if a.miss ~= b.miss then return a.miss > b.miss end
     if a.need ~= b.need then return a.need > b.need end
     return a.id < b.id
   end)
+  local function flat(m) out.mats[#out.mats + 1] = m; for _, k in ipairs(m.kids) do flat(k) end end
+  for _, m in ipairs(top) do flat(m) end
+  -- Composants à trouver : chacun une fois
+  for _, b in ipairs(out.flat) do
+    if b.miss > 0 then out.missing = out.missing + 1; if not b.unit then out.unknown = out.unknown + 1 end end
+  end
   return out
 end
 
@@ -901,7 +1040,7 @@ end
 function ns:CraftListMakeable(tot)
   local out = {}
   for _, m in ipairs((tot or self:CraftListTotals()).mats) do
-    local spell = m.miss > 0 and ns.RecipeSpellOfItem(m.id)
+    local spell = m.miss > 0 and not m.make and ns.RecipeSpellOfItem(m.id)
     local e = spell and self:RecipeBySpell(spell)
     if e and self:RecipeKnown(e) and self:CraftListGet(spell) == 0 then
       out[#out + 1] = { spell = spell, e = e, item = m.id, n = math.ceil(m.miss / math.max(1, e.made or 1)) }
@@ -924,7 +1063,8 @@ function ns:CraftListText()
   out[#out + 1] = ""
   out[#out + 1] = T("Composants")
   for _, m in ipairs(self:CraftListTotals().mats) do
-    out[#out + 1] = "- " .. m.need .. " x " .. plainName(m.id) .. (m.miss == 0 and (" (" .. T("complet") .. ")") or (m.miss < m.need and (" (" .. T("manque") .. " " .. m.miss .. ")") or ""))
+    local note = m.craft and (" (" .. T("je le fabrique") .. ")") or m.miss == 0 and (" (" .. T("complet") .. ")") or (m.miss < m.need and (" (" .. T("manque") .. " " .. m.miss .. ")") or "")
+    out[#out + 1] = string.rep("  ", m.depth or 0) .. "- " .. m.need .. " x " .. plainName(m.id) .. note
   end
   return table.concat(out, "\n")
 end

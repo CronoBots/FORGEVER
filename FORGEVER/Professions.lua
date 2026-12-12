@@ -427,6 +427,7 @@ function ns:ReadProfessionTrainer()
   self.db.recipeSpecReq = self.db.recipeSpecReq or {}
   local blockedList = self:TrainerBlocked()
   self.db.trainerOffers = self.db.trainerOffers or {}
+  self.db.trainerCost = type(self.db.trainerCost) == "table" and self.db.trainerCost or {}
   -- Quel maître ? identifiant du PNJ, sinon son nom (les deux viennent de la base des maîtres de métier)
   local npc, tname
   do
@@ -469,6 +470,9 @@ function ns:ReadProfessionTrainer()
     if hasTip then okT, tip = pcall(C_TooltipInfo.GetTrainerService, i) end
     local id = okT and type(tip) == "table" and tonumber(tip.id)
     if id then
+      -- Prix demandé par ce maître (remise de réputation comprise) : le plan pour monter un métier le reprend
+      local okP, cost = pcall(GetTrainerServiceCost or function() end, i)
+      if okP and ns.isNum(cost) and cost >= 0 then self.db.trainerCost[id] = cost end
       local reason
       for _, l in ipairs(type(tip.lines) == "table" and tip.lines or {}) do
         local t = ns.isStr(l.leftText) and l.leftText or ""
@@ -517,6 +521,27 @@ function ns:ProfTrainers(prof)
   for _, t in ipairs(trainerCache[prof or ""] or {}) do
     if t.fac == "AH" or t.fac == "" or t.fac == fac then out[#out + 1] = t end
   end
+  return out
+end
+-- Le maître le plus proche de toi pour chaque métier (sans spécialisation, et qui t'ouvre sa fenêtre à ta compétence) :
+-- { { prof, t, dist } }, tes métiers d'abord, puis les autres par nom ; dist : mètres, nil si autre continent
+function ns:NearestTrainers()
+  self:ProfTrainers("")
+  local mine, out = {}, {}
+  for _, p in ipairs(self:MyProfessions()) do local n = ns.RecipeLineName and ns.RecipeLineName(p.skillLine); if n then mine[n] = p.rank or 0 end end
+  local here = C_Map and C_Map.GetBestMapForUnit and select(2, pcall(C_Map.GetBestMapForUnit, "player"))
+  for prof in pairs(trainerCache or {}) do
+    local best, bd, bs
+    for _, t in ipairs(self:ProfTrainers(prof)) do
+      if not t.spec and t.map and t.x and ns.TrainerMinSkill(t) <= (mine[prof] or 0) then
+        local d = ns.DistanceTo and ns.DistanceTo(t.map, t.x, t.y)
+        local score = d or (t.map == here and 5e8) or 1e9
+        if not bs or score < bs or (score == bs and t.cap > best.cap) then best, bd, bs = t, d, score end
+      end
+    end
+    if best then out[#out + 1] = { prof = prof, t = best, dist = bd, mine = mine[prof] ~= nil } end
+  end
+  table.sort(out, function(a, b) if a.mine ~= b.mine then return a.mine end return a.prof < b.prof end)
   return out
 end
 -- À partir de quelle compétence ce maître t'ouvre sa fenêtre (TrainerMinData.lua ; un maître qui enseigne Artisan : dès 200).

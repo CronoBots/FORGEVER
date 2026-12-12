@@ -433,6 +433,7 @@ local HELP = {
   "|cffffd100/wfo peche|r : sortir ta canne, puis la ranger",
   "|cffffd100/wfo desenchanter|r : désenchanter tes sacs, un clic par objet",
   "|cffffd100/wfo metier|r : montrer ou cacher le guide de métier à l'écran",
+  "|cffffd100/wfo courses|r : ta liste de courses (fabrications et composants)",
   "|cffffd100/wfo caisses|r, |cffffd100/wfo commissions|r : celles qui te coûtent le moins",
   "|cffffd100/wfo jets|r : les derniers jets de butin de ton groupe, et qui a gagné",
   "|cffffd100/wfo réaux|r : boss qui donnent encore un Réal de Terremine aujourd'hui",
@@ -484,6 +485,7 @@ local HELP_EN = {
   "|cffffd100/wfo fishing|r: take out your fishing pole, then put it away",
   "|cffffd100/wfo disenchant|r: disenchant your bags, one click per item",
   "|cffffd100/wfo profession|r: show or hide the profession guide on screen",
+  "|cffffd100/wfo shopping|r: your shopping list (crafts and reagents)",
   "|cffffd100/wfo crates|r, |cffffd100/wfo writs|r: the cheapest waylaid crates and craftsman's writs",
   "|cffffd100/wfo rolls|r: your group's latest loot rolls, and who won",
   "|cffffd100/wfo reals|r: bosses that can still give you an Undermine Real today",
@@ -695,6 +697,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:DisenchantToggle()
   elseif cmd == "metier" or cmd == "métier" or cmd == "profession" then -- (PlanGuide.lua)
     ns:PlanGuideToggle()
+  elseif cmd == "courses" or cmd == "liste" or cmd == "shopping" or cmd == "list" then -- liste de courses (HubMetiers.lua)
+    ns:OpenCraftList()
   elseif cmd == "jets" or cmd == "rolls" then -- (ConfortJets.lua)
     ns:ShowRolls()
   elseif cmd == "reaux" or cmd == "réaux" or cmd == "reals" then

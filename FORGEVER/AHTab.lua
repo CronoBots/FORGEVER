@@ -140,7 +140,7 @@ end
 local function craftList()
   local l = { name = "Liste de courses", craft = true, items = {} }
   local ok, t = pcall(ns.CraftListTotals or function() end, ns)
-  for _, m in ipairs(ok and t and t.mats or {}) do if m.miss > 0 then l.items[#l.items + 1] = { id = m.id, q = m.miss } end end
+  for _, m in ipairs(ok and t and (t.flat or t.mats) or {}) do if m.miss > 0 then l.items[#l.items + 1] = { id = m.id, q = m.miss } end end
   return l
 end
 -- Texte d'une liste : « 2589*20 » (objet), puis « <5000 » (son prix maximum) ; « ?lin%20fin;c7;P5000 » (recherche).

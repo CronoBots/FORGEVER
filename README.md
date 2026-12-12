@@ -69,12 +69,28 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Liste de courses** : ce que tu sais fabriquer s'y ajoute (barres à fondre, étoffes…), chaque fabrication la fait
   baisser, le marchand ouvert vend ce qui manque, clic droit sur une recette prête pour la fabriquer. Où trouver chaque
   composant : marchand de ton camp, créature, dépeçage, pêche, avec un repère sur la carte (Alt + clic).
+- **Liste de courses en arbre** : coche « moi-même » sur un composant et ses matières viennent dessous ; qui peut le
+  fabriquer (toi, tes autres personnages, ta guilde), ce qui est en banque, un bouton « Fabriquer » ; `/wfo courses`.
+- **Où trouver un composant, plus complet** : les zones de chaque herbe et filon, le plus proche d'abord avec sa
+  distance, tout afficher en tenant Maj, les objets à désenchanter qui le donnent, l'entrée du donjon pour un butin de donjon.
 - **Recettes et maîtres** : les rangs du métier et tous les maîtres de ton camp ; les recettes de faveur par emplacement,
   avec leurs marchands sur la carte ; les objets de campement de chaque métier ; les outils et l'atelier d'une recette.
   Un patron tombé en donjon mène à sa recette. Le crochetage des voleurs rejoint leurs métiers.
+- **Crochetage** (voleurs) : une entrée dans « Monter son métier » avec ta compétence, le plafond de ton niveau et où
+  monter, étape par étape, de 1 à 300.
+- **Maîtres** : le plus proche pour chaque métier, avec sa distance et un repère d'un clic ; les maîtres d'un métier du
+  plus près au plus loin ; le nom du livre quand un rang s'apprend par un livre.
+- **Livre de recettes** : sur chaque recette à toi, ta chance de gagner un point, combien tu peux en faire « (n) » et
+  la spécialisation demandée ; filtre « que tu connais, ou ta guilde ».
 - **Coûts et bénéfices** : filtre de compétence, recettes pas encore apprises, sélection au clic droit avec ce qu'elle
   coûte et rapporte. À l'hôtel des ventes, les améliorations pour tes autres personnages. Le plan pour monter un métier
   dit ta chance à chaque étape ; recettes de l'HV ou des marchands et ce que tu as déjà, au choix.
+- **Récolte** : ce que ta compétence permet déjà, sur la page du plan et dans le guide (dépecer jusqu'au niveau N,
+  l'herbe ou le filon le plus haut, et le suivant).
+- **Monter son métier, plus précis** : assez de composants 9 fois sur 10, ceux de tes autres personnages comptés (au
+  choix), fabriquer ou acheter tout fait chaque composant intermédiaire, patron déjà à toi gratuit, prix du maître et stock
+  des marchands appris en passant, objectif libre gardé, étape marquée faite d'un clic droit, « Fabriquer » qui s'arrête
+  à la fin de l'étape.
 - **Calculateur de faveurs** (Caisses et commissions) : les caisses à acheter et à remplir pour un objectif de faveurs,
   au moins cher, ce que tu as déjà d'abord, bonus d'héritage +15 % et étiquette +50 compris.
 - **Préparer la suite** : Tous les objets par emplacement, jusqu'au niveau choisi, par source ; tous les enchantements d'un emplacement (clic droit sur sa case) ; ensembles à ton nom ; poids gardés sous un nom.

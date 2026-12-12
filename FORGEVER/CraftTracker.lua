@@ -85,7 +85,7 @@ function ns:UpdateCraftTracker()
   win.title:SetTextColor(a[1], a[2], a[3])
   local tot = self:CraftListTotals(list)
   local n, shown = 0, 0
-  for _, m in ipairs(tot.mats) do
+  for _, m in ipairs(tot.flat or tot.mats) do -- (un objet une fois, même s'il sert à plusieurs endroits de l'arbre)
     if m.miss > 0 then
       n = n + 1
       if n <= MAX then
