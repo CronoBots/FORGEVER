@@ -35,7 +35,8 @@ Copyright (c) 2026 Vincent (CronoBots).
 - **Calculateur de faveurs (Caisses.lua)** : bonus d'héritage « Performance Bonus » (+15 %), étiquette d'expédition
   (+50 faveurs sur la première caisse, quêtes 98247 et 98248) et plafond de 6000 faveurs d'après l'addon
   [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence GPL-3.0-or-later ; calcul écrit
-  pour FORGEVER.
+  pour FORGEVER. Les cinq étapes du guide des caisses (page « Comment ça marche », HubCaisses.lua) suivent celles de son
+  guide de faveur (ExtraData.lua, CRATE_STEPS), réécrites en français.
 - **Maîtres de métier (TrainersData.lua)** : noms, titres, positions et zones tirés de
   [QuestieDB](https://github.com/Questie/QuestieDB) (données WoW Forever), par l'équipe Questie et ses contributeurs.
   Utilisés selon les conditions GPL-3 indiquées par l'équipe Questie (voir le LICENSE.md de QuestieDB).

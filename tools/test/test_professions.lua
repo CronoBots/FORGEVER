@@ -77,7 +77,7 @@ do
   local wrong, n, inside = 0, 0, false
   for i = 1, #H.list do
     local d = H.list[i]
-    if d.header then inside = clean(d.header):find("À trouver ailleurs", 1, true) ~= nil
+    if d.header then inside = clean(d.header):find("Faveur · ", 1, true) ~= nil
     elseif inside and d.key and d.key:match("^rec:") then
       n = n + 1
       local r = rec(164, tonumber(d.key:match("%d+")))
@@ -85,6 +85,40 @@ do
     end
   end
   check(okF and has(t, "Marchands des recettes de faveur") and has(t, "Gor'mak") and n > 0 and wrong == 0, "faveur, taille : marchands et " .. n .. " ceintures seulement · " .. wrong)
+  -- Recettes de faveur connues : marquées, sous le titre de leur emplacement ; recherche par nom (lot C2)
+  knownSpells[1252265] = true
+  H.profSlot = false
+  pcall(ns.ShowHub, ns, "profs")
+  local beltRow, waist, slots = nil, nil, 0
+  for i = 1, #H.list do
+    local d = H.list[i]
+    if d.header and clean(d.header):find("Faveur · ", 1, true) then slots = slots + 1; if clean(d.header):find("Taille", 1, true) then waist = clean(d.header) end end
+    if d.key == "rec:1252265" then beltRow = d end
+  end
+  check(slots >= 2 and waist and waist:find("1 connue", 1, true), "faveur : un titre par emplacement (" .. slots .. "), « Taille · 1 connue » · " .. tostring(waist))
+  check(beltRow and beltRow.right == "Connue" and clean(beltRow.sub):find("Connue", 1, true), "ceinture connue : marquée « Connue »")
+  -- (hors jeu, les noms ne sont pas chargés : « Recette 1252265 », le nom entier ne désigne qu'elle)
+  ns._FavorFind.q = ns:RecipeName(belt)
+  pcall(ns.ShowHub, ns, "profs")
+  local found, other = false, 0
+  for i = 1, #H.list do
+    local d = H.list[i]
+    if d.key == "rec:1252265" then found = true elseif d.key and d.key:match("^rec:") then
+      local r = rec(164, tonumber(d.key:match("%d+")))
+      if r and r.favor and not ns.Fold(ns:RecipeName(r)):find(ns.Fold(ns._FavorFind.q), 1, true) then other = other + 1 end
+    end
+  end
+  local total, under = 0, false
+  for i = 1, #H.list do
+    local d = H.list[i]
+    if d.header then under = clean(d.header):find("Faveur · ", 1, true) ~= nil
+    elseif under and d.key and d.key:match("^rec:") then total = total + 1 end
+  end
+  check(found and other == 0 and total == 1, "recherche « " .. ns._FavorFind.q .. " » : la ceinture, rien qui ne corresponde (" .. total .. " lignes)")
+  ns._FavorFind.q = "zzzz"
+  pcall(ns.ShowHub, ns, "profs")
+  check(has(texts(), "Aucune recette de faveur ne correspond"), "recherche sans résultat : dit")
+  ns._FavorFind.q, knownSpells[1252265] = nil, nil
   H.profSrc, H.profSlot, H.profTab = nil, nil, "book"
 end
 

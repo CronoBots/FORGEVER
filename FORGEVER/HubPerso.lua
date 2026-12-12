@@ -1046,6 +1046,9 @@ local function PAGE_CRAFT_COSTS(cur)
   showRows(list, "Aucune recette lue pour ce métier : ouvre sa fenêtre une fois (ou attends la lecture automatique à la connexion).")
 end
 
+-- Recettes de faveur : recherche par nom (le temps de la session)
+local FAVOR_FIND = {}
+ns._FavorFind = FAVOR_FIND -- (tests)
 -- Recettes de faveur : emplacement de l'objet fabriqué
 local FAVOR_SLOTS = { { "", "Tous" }, { "INVTYPE_HEAD", "Tête" }, { "INVTYPE_SHOULDER", "Épaules" }, { "INVTYPE_CLOAK", "Dos" },
   { "INVTYPE_CHEST", "Torse" }, { "INVTYPE_WRIST", "Poignets" }, { "INVTYPE_HAND", "Mains" }, { "INVTYPE_WAIST", "Taille" },
@@ -1150,6 +1153,15 @@ PAGE_FUNCS.profs = function()
   -- Recettes de faveur : par emplacement de l'objet fabriqué
   if hub.profSrc == "favor" then
     ns._ToolChoice(5, "Emplacement", FAVOR_SLOTS, hub.profSlot or "", function(v) hub.profSlot = v ~= "" and v or nil; resetScroll(); ns:ShowHub("profs") end)
+    -- Recherche par nom dans les recettes de faveur (vide : toutes)
+    local fq = FAVOR_FIND.q
+    toolButton(6, fq and ns.FrEn("Recherche : « " .. fq .. " »", "Search: \"" .. fq .. "\"") or "Chercher une recette…", 150, function()
+      ns.Ask({ text = ns.Tr("Nom de la recette (vide : toutes) :"), edit = fq or "", max = 40, onAccept = function(t)
+        t = strtrim and strtrim(t or "") or tostring(t or "")
+        FAVOR_FIND.q = t ~= "" and t or nil
+        resetScroll(); ns:ShowHub("profs")
+      end })
+    end, fq ~= nil)
   end
   local spec = plan.spec
   hub.pageSub:SetText(string.format("%s %d/%d%s · %d recettes connues sur %d. %s", cur.name, cur.rank, cur.max, spec and (" · |cffffd100" .. spec .. "|r") or "", plan.known, plan.total,
@@ -1251,7 +1263,47 @@ PAGE_FUNCS.profs = function()
       end
     end
   end
-  section(s and ("À trouver ailleurs · " .. srcName) or "À trouver ailleurs (vendeurs, quêtes, butin, réputation)", only(plan.elsewhere), "")
+  if s == "favor" then
+    -- Toutes les recettes de faveur du métier, connues comprises (marquées), sous le titre de leur emplacement
+    local q = FAVOR_FIND.q and ns.Fold(FAVOR_FIND.q) or ""
+    local groups = {}
+    for _, e in ipairs(ns:FavorRecipes(cur)) do
+      local r = e.r
+      if ns.RecipeSlotIs(r, hub.profSlot) and (q == "" or ns.Fold(ns:RecipeName(r) or ""):find(q, 1, true)) then
+        local slot = "other"
+        for _, c in ipairs(FAVOR_SLOTS) do if c[1] ~= "" and c[1] ~= "other" and ns.RecipeSlotIs(r, c[1]) then slot = c[1] break end end
+        groups[slot] = groups[slot] or {}
+        table.insert(groups[slot], e)
+      end
+    end
+    local any = false
+    for _, c in ipairs(FAVOR_SLOTS) do
+      local g = groups[c[1]]
+      if g then
+        any = true
+        table.sort(g, function(a, b)
+          if a.known ~= b.known then return not a.known end
+          if a.r.skill ~= b.r.skill then return a.r.skill < b.r.skill end
+          return (a.r.spell or 0) < (b.r.spell or 0)
+        end)
+        local known = 0
+        for _, e in ipairs(g) do if e.known then known = known + 1 end end
+        list[#list + 1] = { header = ns.FrEn("Faveur · " .. c[2] .. (known > 0 and (" · " .. known .. " connue" .. (known > 1 and "s" or "")) or ""),
+          "Favor · " .. c[2] .. (known > 0 and (" · " .. known .. " known") or "")), count = #g }
+        for _, e in ipairs(g) do
+          local x = row(e.r, e.known and "|cff40ff40Connue|r · " or "")
+          if e.known then x.right, x.right2, x.rightColor, x.pct = "Connue", nil, { 0.25, 1, 0.25 }, nil end
+          list[#list + 1] = x
+        end
+      end
+    end
+    if not any then
+      list[#list + 1] = { header = q ~= "" and ns.FrEn("Aucune recette de faveur ne correspond à « " .. FAVOR_FIND.q .. " »", "No Favor recipe matches \"" .. FAVOR_FIND.q .. "\"")
+        or "Aucune recette de faveur pour ce métier", count = 0 }
+    end
+  else
+    section(s and ("À trouver ailleurs · " .. srcName) or "À trouver ailleurs (vendeurs, quêtes, butin, réputation)", only(plan.elsewhere), "")
+  end
   if hub.profOther == true then section("Côté de l'autre camp (hôtel des ventes ou un ami)", only(plan.otherSide), "|cff9d9d9dAutre camp|r · ") end
   section("Pas accessible pour toi (spécialisation ou réputation)", plan.locked, "|cff9d9d9dBloqué|r · ")
   section("Ignorées", plan.ignored, "|cff808080Ignorée|r · ")

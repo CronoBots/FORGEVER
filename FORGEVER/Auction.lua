@@ -185,6 +185,7 @@ end
 local function prune(data)
   local old, gone = time() - KEEP, false
   for id, r in pairs(data.reagents or {}) do if type(r) ~= "table" or (r.t or 0) < old then data.reagents[id] = nil end end
+  for id, r in pairs(data.depth or {}) do if (tonumber(tostring(r):match("^(%d+)|")) or 0) < old then data.depth[id] = nil end end
   for k, v in pairs(data.variants or {}) do
     if (tonumber(tostring(v):match("@(%d+)$")) or 0) * 3600 < old then data.variants[k] = nil; gone = true end
   end
@@ -496,6 +497,36 @@ local function variantPrice(data, id, suffix)
 end
 -- Prix d'un objet lu à l'instant, hors lecture complète (une recherche, une fiche ouverte à l'hôtel des ventes)
 local dirty = false
+-- Ce qui est en vente, palier par palier (les offres des autres vendeurs, de la moins chère à la plus chère) : acheter
+-- beaucoup d'un objet fait monter son prix (calculateur de faveurs, Caisses.lua). Gardé sous la forme courte
+-- « heure|prix:nombre,prix:nombre… », 40 paliers au plus, pour les seuls objets dont les offres ont été lues.
+local DEPTH_MAX = 40
+local function noteDepth(id, offers)
+  if not (ns.db and ns.isNum(id)) then return end
+  local t, k = {}, 0
+  for _, o in ipairs(offers) do
+    local n = o.n - (o.mine or 0)
+    if n > 0 and ns.isNum(o.p) and o.p > 0 then
+      k = k + 1
+      t[k] = math.floor(o.p) .. ":" .. n
+      if k >= DEPTH_MAX then break end
+    end
+  end
+  local data = ns:AHData()
+  data.depth = data.depth or {}
+  data.depth[id] = time() .. "|" .. table.concat(t, ",")
+end
+-- Paliers lus pour un objet : { { p, n }, … }, heure de lecture ; nil : jamais lus (ou trop vieux)
+function ns:AHDepth(id)
+  local data = self.db and self.db.ah and self.db.ah[realmKey()]
+  local raw = data and data.depth and data.depth[id]
+  local t, rest = tostring(raw or ""):match("^(%d+)|(.*)$")
+  t = tonumber(t)
+  if not t or t < time() - KEEP then return nil end
+  local out = {}
+  for p, n in rest:gmatch("(%d+):(%d+)") do out[#out + 1] = { p = tonumber(p), n = tonumber(n) } end
+  return out, t
+end
 -- Offres lues pour un objet marqué « une des tiennes » (ns:AHOwnCheck) : prix le plus bas des autres vendeurs
 ownResolved = function(id, offers)
   local data = ns.db and ns.db.ah and ns.db.ah[realmKey()]
@@ -1121,7 +1152,7 @@ seen:SetScript("OnEvent", function(self, event, arg, arg2)
     local first
     for _, o in ipairs(all) do if o.n - (o.mine or 0) > 0 then first = o break end end
     if first then notePrice(arg, 0, first.p) end
-    if ns.isNum(arg) then ownResolved(arg, all) end
+    if ns.isNum(arg) then ownResolved(arg, all); noteDepth(arg, all) end
     if ns._AHSeen then ns._AHSeen("offers", arg) end
   elseif event == "ITEM_SEARCH_RESULTS_UPDATED" then
     local low = {}
@@ -1132,7 +1163,7 @@ seen:SetScript("OnEvent", function(self, event, arg, arg2)
         local n = (k.itemSuffix or 0)
         if not low[n] and not o.own then low[n] = true; notePrice(arg.itemID, n, o.p) end
       end
-      if ns.isNum(arg.itemID) and (arg.itemSuffix or 0) == 0 then ownResolved(arg.itemID, all) end
+      if ns.isNum(arg.itemID) and (arg.itemSuffix or 0) == 0 then ownResolved(arg.itemID, all); noteDepth(arg.itemID, all) end
     end
     if ns._AHSeen then ns._AHSeen("offers", type(arg) == "table" and arg.itemID) end
   elseif event == "AUCTION_HOUSE_PURCHASE_COMPLETED" then
