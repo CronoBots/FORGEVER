@@ -1,0 +1,40 @@
+-- Action bloquée par le jeu : le rapport envoyé au développeur nomme les valeurs du jeu touchées par un addon
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
+ns = LoadAddon("FORGEVER")
+local fails = 0
+local function check(c, m) print((c and "OK     " or "ÉCHEC  ") .. m); if not c then fails = fails + 1 end end
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+
+check(ns.TaintSuspects() == "", "sans issecurevariable (vieux client, essais) : rien, sans erreur")
+-- Jeu simulé : MerchantFrame.selectedTab touché par FORGEVER, BankFrame.x par un autre addon
+MerchantFrame = { selectedTab = 1, price = 0 }
+BankFrame = { activeTabIndex = 1, BankPanel = { bankType = 0 } }
+local tainted = { [MerchantFrame] = { selectedTab = "FORGEVER" }, [BankFrame.BankPanel] = { bankType = "Bagnon" } }
+issecurevariable = function(t, k)
+  if k == nil then return true end
+  local by = tainted[t] and tainted[t][k]
+  if by then return false, by end
+  return true
+end
+local s = ns.TaintSuspects()
+check(s:find("MerchantFrame.selectedTab", 1, true) == 1, "valeur touchée par nous nommée en premier : " .. s)
+check(s:find("BankFrame.BankPanel.bankType[Bagnon]", 1, true) ~= nil, "valeur touchée par un autre addon, avec son nom")
+check(not s:find("price", 1, true), "valeurs intactes non citées")
+
+-- Bout à bout : l'événement du jeu → sauvegarde → message de guilde
+local sent
+ns._guildSend = function(kind, payload) sent = payload end
+IsInGuild = function() return true end
+ns.opts.shareErrors = true
+FireEvent("ADDON_ACTION_FORBIDDEN", "FORGEVER", "UseContainerItem()")
+local b = ns.db.blockedOurs and ns.db.blockedOurs["UseContainerItem()"]
+check(b and b.taint and b.taint:find("MerchantFrame.selectedTab", 1, true), "cause gardée dans la sauvegarde")
+check(sent and sent:find("touché : MerchantFrame.selectedTab", 1, true), "cause envoyée au développeur : " .. tostring(sent))
+-- Réception chez le développeur
+ns.db.errReports = {}
+ns:GuildErrorMessage("Membre-Hurlesang", sent)
+local r = ns:GuildErrorReports()[1]
+check(r and r.where:find("MerchantFrame.selectedTab", 1, true), "cause reçue et gardée chez le développeur")
+issecurevariable = nil; MerchantFrame = nil; BankFrame = nil
+if fails > 0 then print("ÉCHEC : " .. fails) end

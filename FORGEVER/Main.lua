@@ -358,10 +358,13 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
       local v, b = ns.WFOVersion(), ns.db.blockedOurs[k]
       if type(b) ~= "table" or b.v ~= v then b = { n = 0, v = v }; ns.db.blockedOurs[k] = b end
       b.n, b.t = b.n + 1, time()
+      -- (valeurs du jeu touchées par un addon à cet instant : la cause, dans le rapport envoyé au développeur)
+      local okT, taint = pcall(ns.TaintSuspects or function() return "" end)
+      if okT and type(taint) == "string" and taint ~= "" then b.taint = taint:sub(1, 400) end
       if b.n == 1 then
         ns.Notice("|cffff8000Action bloquée par le jeu|r (" .. k .. ") : un rapport est envoyé au développeur, rien à faire de ton côté.")
       end
-      if ns.ReportError then pcall(ns.ReportError, ns, "B", k, "Action bloquée : " .. k, "") end
+      if ns.ReportError then pcall(ns.ReportError, ns, "B", k, "Action bloquée : " .. k, b.taint and ("touché : " .. b.taint) or "") end
     end
   elseif event == "CHAT_MSG_ADDON" then
     -- Message d'un autre joueur : jamais d'erreur Lua, même malformé
@@ -708,6 +711,7 @@ SlashCmdList.WFOPTIMIZER = function(msg)
       local r = list[i]
       ns.Print(string.format("|cffff8080%s|r %s · v%s · %s%s", date("%d/%m %H:%M", r.t or 0), ns.ShortName and ns.ShortName(r.who) or r.who, r.v or "?",
         r.msg, (r.n or 1) > 1 and (" (" .. r.n .. "×)") or ""))
+      if r.where and r.where ~= "" then ns.Print("   |cff9d9d9d" .. r.where .. "|r") end -- (fichier et ligne, ou valeurs du jeu touchées)
     end
     ns.Print(#list == 0 and "Aucun rapport d'erreur reçu de la guilde." or (ns.N(#list, "rapport reçu de la guilde, gardé", "rapports reçus de la guilde, gardés") .. " dans la sauvegarde."))
   elseif cmd == "erreurs" or cmd == "errors" then

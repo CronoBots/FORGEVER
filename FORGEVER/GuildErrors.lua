@@ -22,7 +22,7 @@ function ns:ReportError(kind, key, msg, where)
   if sentSession[sk] or self.db.errSent[sk] == v or sentCount >= MAX_PER_SESSION then return end
   sentSession[sk], sentCount = true, sentCount + 1
   self.db.errSent[sk] = v
-  ns._guildSend("X", table.concat({ kind == "B" and "B" or "E", clean(v, 12), clean(msg, 180), clean(where, 100) }, "^"))
+  ns._guildSend("X", table.concat({ kind == "B" and "B" or "E", clean(v, 12), clean(msg, 180), clean(where, kind == "B" and 400 or 100) }, "^"))
 end
 
 -- À la connexion : erreurs notées récemment avec cette version, avant que la guilde soit prête, et pas encore envoyées
@@ -37,7 +37,7 @@ function ns:ReportPendingErrors()
     end
   end
   for k, b in pairs(self.db.blockedOurs or {}) do
-    if type(b) == "table" and b.v == v then self:ReportError("B", k, "Action bloquée : " .. k, "") end
+    if type(b) == "table" and b.v == v then self:ReportError("B", k, "Action bloquée : " .. k, b.taint and ("touché : " .. b.taint) or "") end
   end
 end
 
@@ -46,7 +46,7 @@ function ns:GuildErrorMessage(sender, payload)
   if not self.db then return end
   local kind, v, msg, where = strsplit("^", payload)
   if (kind ~= "E" and kind ~= "B") or not msg or msg == "" then return end
-  v, msg, where = clean(v, 12), clean(msg, 180), clean(where, 100)
+  v, msg, where = clean(v, 12), clean(msg, 180), clean(where, kind == "B" and 400 or 100)
   local list = self.db.errReports or {}
   self.db.errReports = list
   local key = clean(sender, 60) .. " · " .. msg
@@ -62,6 +62,50 @@ function ns:GuildErrorMessage(sender, payload)
       for i = 1, #all - MAX_KEPT do list[all[i].k] = nil end
     end
   end
+end
+
+-- Action bloquée : quelles valeurs du jeu ont été touchées par un addon juste avant ? Le jeu bloque son propre code (clic droit
+-- dans les sacs, par exemple) quand il vient de lire une valeur écrite par un addon ; issecurevariable le dit, valeur par
+-- valeur. On regarde ce que lisent les clics sur les objets des sacs (marchand, banque, fenêtres ouvertes, fonctions
+-- appelées) : le rapport dit alors « MerchantFrame.selectedTab » au lieu de rien. Ce qu'un autre addon a touché est
+-- noté avec son nom entre crochets. Lecture seule : rien n'est modifié.
+local WATCH = { "MerchantFrame", "BankFrame", "StackSplitFrame", "ContainerFrameCombinedBags", "AuctionHouseFrame", "TradeFrame",
+  "MailFrame", "GuildBankFrame", "StaticPopupDialogs", "StaticPopup1" }
+local FUNCS = { "MerchantFrame_ResetRefundItem", "ContainerFrame_GetExtendedPriceString", "BankUtil_IsAccountBankDepositRefundable",
+  "ContainerFrameItemButton_OnClick", "ContainerFrameItemButton_OnModifiedClick", "HandleModifiedItemClick", "StaticPopup_Show",
+  "UseContainerItem", "C_Container", "ShowUIPanel", "HideUIPanel", "UpdateUIPanelPositions", "UpdateContainerFrameAnchors",
+  "SpellIsTargeting", "CursorHasItem", "GetMouseButtonClicked", "IsModifiedClick", "_" }
+function ns.TaintSuspects()
+  if type(issecurevariable) ~= "function" then return "" end
+  local ours, others = {}, {}
+  local function note(label, by)
+    if by == ADDON or (type(by) == "string" and by:find("^WowForeverOptimizer")) then ours[#ours + 1] = label
+    else others[#others + 1] = label .. "[" .. tostring(by or "?") .. "]" end
+  end
+  local function check(t, k, label)
+    local ok, secure, by
+    if t then ok, secure, by = pcall(issecurevariable, t, k) else ok, secure, by = pcall(issecurevariable, k) end
+    if ok and secure == false then note(label, by) end
+  end
+  for _, n in ipairs(FUNCS) do check(nil, n, n) end
+  for _, n in ipairs(WATCH) do
+    local t = _G[n]
+    if type(t) == "table" then
+      check(nil, n, n)
+      for k, v in pairs(t) do
+        if type(k) == "string" then
+          check(t, k, n .. "." .. k)
+          if type(v) == "table" and k:find("^%u") then -- (sous-cadres : BankFrame.BankPanel…)
+            for k2 in pairs(v) do if type(k2) == "string" then check(v, k2, n .. "." .. k .. "." .. k2) end end
+          end
+        end
+      end
+    end
+  end
+  table.sort(ours); table.sort(others)
+  local s = table.concat(ours, ",")
+  if #others > 0 then s = s .. (s ~= "" and " " or "") .. table.concat(others, ",") end
+  return s
 end
 
 -- Liste des rapports reçus, les plus récents d'abord (commande /wfo erreurs guilde)
