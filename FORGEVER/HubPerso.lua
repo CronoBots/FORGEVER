@@ -605,17 +605,64 @@ PAGE_FUNCS.wish = function()
 end
 
 local trainerShow = { later = false, known = false } -- (sections « Plus tard » et « Déjà appris » ouvertes)
--- Sorts d'une autre classe (pour un autre personnage) : tout ce que vend son maître, niveau par niveau, pour ton camp
+local DEMON_NAMES = { Imp = "Diablotin", Voidwalker = "Marcheur du Vide", Succubus = "Succube", Incubus = "Incube", Felhunter = "Chasseur corrompu" }
+-- Vendeurs de grimoires du démoniste de ton camp (Services.lua), ceux de ta zone d'abord : un clic pose un repère
+local function tomeVendorRows(list)
+  local vs = ns.DemonTomeVendors and ns:DemonTomeVendors() or {}
+  if #vs == 0 then return end
+  list[#list + 1] = { header = "Vendeurs de grimoires", count = #vs }
+  for _, v in ipairs(vs) do
+    list[#list + 1] = { key = "demon:" .. v.name, title = v.name, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Book_06",
+      sub = ns.ServiceMapName(v.map) .. (v.only and (" · " .. ns.FrEn("seulement : ", "only: ") .. table.concat(v.only, ", ")) or ""),
+      extraTip = "Clic : poser un repère et ouvrir la carte",
+      onClick = function() ns.GoTo(v.map, v.x, v.y, v.name, true) end }
+  end
+end
+-- Où acheter un grimoire (infobulle de sa ligne) : les trois vendeurs les plus proches de ton camp
+local function tomeSellerLine(t)
+  local names, vs = {}, ns.DemonTomeVendors and ns:DemonTomeVendors(t.item, t.family) or {}
+  for i, v in ipairs(vs) do
+    if i > 3 then names[#names + 1] = "…" break end
+    names[#names + 1] = v.name .. " (" .. ns.ServiceMapName(v.map) .. ")"
+  end
+  return #names > 0 and ("|cffaaaaaa" .. ns.FrEn("Vendu par : ", "Sold by: ") .. table.concat(names, ", ") .. "|r") or nil
+end
+-- Sorts appris par une quête de classe pour une autre classe : la race de ton camp qui les apprend (la tienne d'abord)
+local CAMP_RACES = { Alliance = { 1, 3, 4, 7, 95 }, Horde = { 2, 5, 6, 8, 96 } }
+local function otherClassQuests(class)
+  local _, _, raceID = UnitRace("player")
+  local camp = {}
+  for _, r in ipairs(CAMP_RACES[UnitFactionGroup and UnitFactionGroup("player") or ""] or {}) do camp[r] = true end
+  local out = {}
+  for id, rows in pairs((ns.TRAINER_QUESTS or {})[class] or {}) do
+    local pick
+    for _, row in ipairs(rows) do
+      local races, lvl, _, quests = row:match("^([^|]*)|(%d+)|([^|]*)|([^|]*)$")
+      local mine, ours = false, false
+      for r in (races or ""):gmatch("%d+") do r = tonumber(r); mine = mine or r == raceID; ours = ours or camp[r] end
+      if lvl and (mine or (ours and not pick)) then pick = { id = id, lvl = tonumber(lvl), quest = tonumber(quests:match("%d+")) } end
+      if mine then break end
+    end
+    if pick then out[#out + 1] = pick end
+  end
+  table.sort(out, function(a, b) if a.lvl ~= b.lvl then return a.lvl < b.lvl end return a.id < b.id end)
+  return out
+end
+-- Sorts d'une autre classe (pour un autre personnage) : tout ce que vend son maître, niveau par niveau, pour ton camp ;
+-- et aussi ses techniques de familier, ses sorts de quête de classe, ses maîtrises d'armes et ses grimoires
 local function otherClassTrainer(class)
   local _, mine = UnitClass("player")
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   fac = fac == "Alliance" and "A" or (fac == "Horde" and "H" or nil)
-  local list, byLvl, total, n = {}, {}, 0, 0
+  local list, byLvl, pets, total, n = {}, {}, {}, 0, 0
   for _, e in ipairs(ns.TrainerEntries(class)) do
     if not e.fac or not fac or e.fac == fac then
-      byLvl[e.lvl] = byLvl[e.lvl] or {}
-      table.insert(byLvl[e.lvl], e)
-      total, n = total + (e.cost or 0), n + 1
+      if ns.PET_ABILITY[e.id] then pets[#pets + 1] = e
+      else
+        byLvl[e.lvl] = byLvl[e.lvl] or {}
+        table.insert(byLvl[e.lvl], e)
+        total, n = total + (e.cost or 0), n + 1
+      end
     end
   end
   hub.pageTitle:SetText("Sorts à apprendre")
@@ -625,6 +672,11 @@ local function otherClassTrainer(class)
   local choices = {}
   for _, c in ipairs(CLASS_ORDER) do choices[#choices + 1] = { c, className(c) .. (c == mine and ns.FrEn(" (ta classe)", " (your class)") or "") } end
   ns._ToolChoice(1, "Classe", choices, class, function(v) hub.trainerClass = v ~= mine and v or nil; resetScroll(); ns:ShowHub("trainer") end)
+  local function spellRow(e, sub)
+    local name, rank = ns:SpellLabel(e.id)
+    return { key = "sort:" .. e.id, spellID = e.id, title = name .. (rank and (" (" .. rank .. ")") or ""), quality = 1,
+      icon = ns:SpellIcon(e.id), noWish = true, right = e.cost and ns.MoneyText(e.cost) or nil, sub = sub }
+  end
   for lvl = 1, 60 do
     local t = byLvl[lvl]
     if t then
@@ -632,14 +684,51 @@ local function otherClassTrainer(class)
       for _, e in ipairs(t) do sum = sum + (e.cost or 0) end
       list[#list + 1] = { header = ns.FrEn("Niveau ", "Level ") .. lvl .. " · " .. ns.MoneyText(sum), count = #t }
       for _, e in ipairs(t) do
-        local name, rank = ns:SpellLabel(e.id)
         local need = e.talent and ns:SpellLabel(e.talent)
-        list[#list + 1] = { key = "sort:" .. e.id, spellID = e.id, title = name .. (rank and (" (" .. rank .. ")") or ""), quality = 1,
-          icon = ns:SpellIcon(e.id), noWish = true, right = ns.MoneyText(e.cost or 0),
-          sub = (need and (ns.FrEn("talent requis : ", "talent required: ") .. need) or ns.FrEn("chez le maître de classe", "at the class trainer"))
-            .. (e.race and ns.FrEn(" · selon la race", " · race only") or "") }
+        list[#list + 1] = spellRow(e, (need and (ns.FrEn("talent requis : ", "talent required: ") .. need) or ns.FrEn("chez le maître de classe", "at the class trainer"))
+          .. (e.race and ns.FrEn(" · selon la race", " · race only") or ""))
       end
     end
+  end
+  -- Techniques de familier (chasseur) : chez le dresseur de familiers, pas chez le maître de classe
+  if #pets > 0 then
+    list[#list + 1] = { header = "Techniques de familier", count = #pets }
+    for _, e in ipairs(pets) do list[#list + 1] = spellRow(e, ns.FrEn("Niveau ", "Level ") .. e.lvl .. " · " .. ns.Tr("chez le dresseur de familiers")) end
+  end
+  -- Sorts appris par une quête de classe (un clic : la page des quêtes de classe de cette classe)
+  local qs = otherClassQuests(class)
+  if #qs > 0 then
+    list[#list + 1] = { header = "Par une quête de classe", count = #qs }
+    for _, q in ipairs(qs) do
+      local title = q.quest and ns.QuestTitle and ns.QuestTitle(q.quest)
+      local r = spellRow(q, ns.FrEn("Niveau ", "Level ") .. q.lvl .. (title and (" · " .. ns.FrEn("quête « ", "quest \"") .. title .. ns.FrEn(" »", "\"")) or ""))
+      r.extraTip = "Clic : les quêtes de classe, étape par étape"
+      r.onClick = function() if ns.SetClassQuestClass then ns.SetClassQuestClass(class) end; resetScroll(); ns:ShowHub("cquests") end
+      list[#list + 1] = r
+    end
+  end
+  -- Maîtrises d'armes de cette classe, avec le maître d'armes le plus proche de ton camp
+  local arms = ns.WeaponsToLearn and ns:WeaponsToLearn(true, class) or {}
+  if #arms > 0 then
+    list[#list + 1] = { header = "Maîtrises d'armes", count = #arms }
+    for _, w in ipairs(arms) do
+      local m, where = w.masters[1], {}
+      for _, p in ipairs(w.masters) do where[#where + 1] = p.name .. " (" .. ns.ServiceMapName(p.map) .. ")" end
+      list[#list + 1] = { key = "arme:" .. w.id, spellID = w.id, title = (ns:SpellLabel(w.id)), quality = 1, icon = ns:SpellIcon(w.id), noWish = true,
+        sub = (w.level > 1 and (ns.FrEn("Niveau ", "Level ") .. w.level .. " · ") or "") .. table.concat(where, ", "), right = ns.MoneyText(w.cost),
+        extraTip = "Clic : poser un repère et ouvrir la carte", onClick = function() ns.GoTo(m.map, m.x, m.y, m.name, true) end }
+    end
+  end
+  -- Grimoires du démon (démoniste) et leurs vendeurs
+  if class == "WARLOCK" then
+    local tomes = ns.TomeList and ns.TomeList() or {}
+    list[#list + 1] = { header = "Grimoires du démon", count = #tomes }
+    for _, t in ipairs(tomes) do
+      list[#list + 1] = { key = t.key, id = t.item, title = itemName(t.item), quality = 1, noWish = true,
+        sub = ns.FrEn("Niveau ", "Level ") .. t.lvl .. " · " .. ns.Tr(DEMON_NAMES[t.family] or t.family), right = ns.MoneyText(t.cost),
+        tipLines = function() return { tomeSellerLine(t) } end }
+    end
+    tomeVendorRows(list)
   end
   showRows(list, "Aucun sort connu pour cette classe.")
 end
@@ -723,14 +812,16 @@ PAGE_FUNCS.trainer = function()
     head("Grimoires du démon", #P.tomes)
     for _, t in ipairs(P.tomes) do
       local nm = itemName(t.item)
-      local fam = ns.Tr(({ Imp = "Diablotin", Voidwalker = "Marcheur du Vide", Succubus = "Succube", Incubus = "Incube", Felhunter = "Chasseur corrompu" })[t.family] or t.family)
+      local fam = ns.Tr(DEMON_NAMES[t.family] or t.family)
       list[#list + 1] = { key = t.key, id = t.item, title = nm, quality = 1, noWish = true,
         sub = (t.lvl <= lvl and "|cff00ff00" or "") .. "Niveau " .. t.lvl .. (t.lvl <= lvl and "|r" or "") .. " · " .. fam .. " · chez le marchand de grimoires",
         right = M(t.cost), extraTip = "Clic : déjà appris par ton démon · clic droit : ignorer",
+        tipLines = function() return { tomeSellerLine(t) } end,
         onClick = function() ns.TomeToggle(t) end, onRightClick = function() ns.TrainerToggleIgnore(t.key) end }
     end
     if P.tomesKnown > 0 then list[#list + 1] = { title = ns.N(P.tomesKnown, "grimoire déjà appris", "grimoires déjà appris"), quality = 0,
       icon = "Interface\\Icons\\INV_Misc_Book_06", sub = "Vus dans le grimoire de ton démon, ou marqués par toi", noWish = true } end
+    if #P.tomes > 0 then tomeVendorRows(list) end
   end
   head("Bientôt (6 prochains niveaux)", #soon)
   for _, e in ipairs(soon) do list[#list + 1] = spellRow(e, "|cffaaaaaa" .. lvlSub(e) .. "|r", priced(e.cost, P.pct)) end

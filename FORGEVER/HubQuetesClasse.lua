@@ -112,6 +112,8 @@ function ns:ClassMilestone(m, races, done)
 end
 
 local S = {}
+-- Page ouverte sur une autre classe (depuis les sorts à apprendre d'une autre classe)
+function ns.SetClassQuestClass(c) S.class = c; S.open = nil end
 ns._ClassQuestsView = S -- (tests)
 local function redraw() ns:ShowHub("cquests") end
 local function goGiver(name, map, x, y)

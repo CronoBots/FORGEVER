@@ -78,6 +78,9 @@ Copyright (c) 2026 Vincent (CronoBots).
   butin donnés par « What's Training? » v12 (licence MIT).
 - **Recettes qui tombent sur des monstres de toutes les zones (RecipeWorldData.lua)** : niveaux des monstres et zone, tirés de
   « What's Training? » v12 (Fusionpit), licence MIT (texte ci-dessous). Généré par tools/gen_recipe_world.lua.
+- **Vendeurs de grimoires du démoniste (Services.lua)** : ce que vend chaque vendeur hors des capitales, et Greshka à
+  Stonard, d'après l'addon [OneForAll - Forever](https://github.com/smoergi/OneForAll_Forever) (Smoergi), licence
+  GPL-3.0-or-later (Data/WarlockGrimoires.lua), lui-même d'après [QuestieDB](https://github.com/Questie/QuestieDB).
 - **Sorts appris par quête, grimoires du démoniste, rangs qui remplacent les précédents, factions des maîtres
   (TrainerExtraData.lua) ; donneurs des quêtes de recette (RecipeQuestGiversData.lua)** : « What's Training? » v12
   (Fusionpit), version WoW Forever, licence MIT (texte ci-dessous). Règle de prix de Forever (10 % à Honoré, 10 % de plus

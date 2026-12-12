@@ -172,6 +172,7 @@ local function tomeList()
   end
   return tomes
 end
+ns.TomeList = tomeList
 function ns.TomeLearned(t) return t and tomeDB()[t.key] and true or false end
 function ns.TomeToggle(t)
   if not t then return end
