@@ -977,6 +977,19 @@ end
 ns.UpdateDungeonWindow = function(_, force) update(force) end
 ns._DungeonState = state
 
+-- Dans un donjon ou un raid, /wfo et la touche de FORGEVER ouvrent la fiche de cette instance (option « wfoDungeon ») ;
+-- la fenêtre déjà ouverte se ferme comme d'habitude. Rend true quand la fiche a été ouverte.
+function ns.OpenHereDungeon()
+  if not (ns.ConfortOn and ns:ConfortOn("wfoDungeon")) then return false end
+  if ns.IsHubShown and ns:IsHubShown() then return false end
+  local ok, inside, kind = pcall(IsInInstance)
+  if not (ok and inside and (kind == "party" or kind == "raid")) then return false end
+  local zid = state.zid or parentZone()
+  if not (zid and ns._OpenInstance and ns.INSTANCE_INFO and ns.INSTANCE_INFO[zid]) then return false end
+  ns._OpenInstance(zid, "boss")
+  return true
+end
+
 -- Fenêtre à refaire : tout de suite si elle est affichée, à la fin du combat sinon (rien si elle est cachée :
 -- elle se refait à l'ouverture)
 local dirty = false

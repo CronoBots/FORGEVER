@@ -668,7 +668,8 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   cmd = CMD_EN[cmd] or cmd
 
   if cmd == "" then
-    ns:ToggleHub()
+    -- (dans un donjon, si l'option est allumée : la fiche de ce donjon, DungeonWindow.lua)
+    if not (ns.OpenHereDungeon and ns.OpenHereDungeon()) then ns:ToggleHub() end
   elseif cmd == "hv" or cmd == "ah" then
     ns:ShowHub("ah") -- le scan ne part que sur le bouton « Lire les prix »
   elseif cmd == "guilde" or cmd == "guild" then

@@ -60,7 +60,8 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Liste des donjons** : tri (niveau, plus hauts d'abord, nom, zone, quêtes à faire, améliorations), en cartes ou en
   liste compacte, tranches de niveaux repliables (gardées d'une fois sur l'autre) ou masquées d'un clic droit, raids
   rangés par taille, territoire de l'entrée, étiquette « Nouveau » des donjons ajoutés par Forever, niveaux en couleur,
-  recherche par boss, flèches pour passer au donjon voisin.
+  recherche par boss, flèches pour passer au donjon voisin. Dans un donjon, `/wfo` et la touche de FORGEVER peuvent
+  ouvrir directement sa fiche (Réglages).
 - **Boss** : chance de butin, étoile sur ta liste de souhaits, recettes qu'il donne et qui les connaît, réal du jour ;
   « Cibler » (ou Alt + clic dans la fenêtre du donjon) le cible et le marque d'un crâne, hors combat.
 - **Historique des donjons** : heure de chaque boss, objets obtenus, seul ou en groupe, butin des boss et qui l'a eu,

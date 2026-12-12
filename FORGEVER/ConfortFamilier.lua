@@ -30,6 +30,7 @@ ns.ConfortDefine("donjons", "Dans l'instance", {
   { key = "runTime", parent = "dungeonRun", label = "Le temps", def = true, changed = foot },
   { key = "runXP", parent = "dungeonRun", label = "L'expérience gagnée", def = true, changed = foot },
   { key = "runGold", parent = "dungeonRun", label = "L'or et le butin", def = true, changed = foot },
+  { key = "wfoDungeon", label = "Dans un donjon, /wfo ouvre sa fiche", desc = "La commande /wfo et la touche de FORGEVER ouvrent directement la fiche du donjon où tu es : boss, butin et quêtes.", def = false },
   { key = "bossAlert", opt = "bossAlert", label = "Alerte avant un boss", desc = "Un bandeau et un son en ciblant un boss qui peut te donner une amélioration." },
 })
 
