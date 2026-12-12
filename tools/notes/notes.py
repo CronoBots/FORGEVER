@@ -11,7 +11,8 @@ Chaque version a les mêmes notes dans les deux langues. Depuis la 3.9.5 elles s
 
 Points forts de la fenêtre en jeu : une puce suivie d'un commentaire, invisible sur CurseForge et GitHub,
     - **Guilde : Carte.** Nouvel onglet… <!-- jeu: Carte de la guilde | Tes guildiens en ligne sur la carte. | INV_Misc_Map_01 -->
-(en anglais « game: » ; titre court | une phrase | nom d’une icône du jeu, ou « logo » pour le logo de l'addon)
+(en anglais « game: » ; titre court | une phrase | nom d’une icône du jeu, ou « logo » pour le logo de l'addon
+| page que le bouton « Ouvrir » de la carte affiche, facultative : « ah », « g:map », « set:<réglage> »…)
 devient une carte : icône, titre court, une phrase. Les autres puces ne montrent que leur titre (le gras), le détail
 au survol. Mêmes puces en points forts dans les deux langues.
 """
@@ -28,7 +29,7 @@ TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "release-tem
 GROUPS = {"fr": ["Important", "Nouveautés", "Améliorations", "Corrections"],
           "en": ["Important", "New", "Improvements", "Fixes"]}
 IN_GAME_FROM = (3, 9, 4)   # premières notes gardées dans l'addon
-IN_GAME_MAX = 4            # versions gardées dans l'addon (une mise à jour qui en saute trois montre tout)
+IN_GAME_MAX = 10           # versions gardées dans l'addon (la fenêtre en jeu laisse relire les anciennes)
 MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
              "November", "December"]
 MONTHS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
@@ -89,8 +90,8 @@ def check_groups(v, fr, en):
             elif line.startswith("- "):
                 s.append("-*" if CARD_RE.search(line) else "-")
                 card = CARD_RE.search(line)
-                if card and not (2 <= len(card.group(1).split("|")) <= 3):
-                    fail(f"{v} ({lang}) : point fort mal écrit (titre court | une phrase | icône) : {card.group(0)}")
+                if card and not (2 <= len(card.group(1).split("|")) <= 4):
+                    fail(f"{v} ({lang}) : point fort mal écrit (titre court | une phrase | icône | page) : {card.group(0)}")
         shape[lang] = s
     if shape["fr"] != shape["en"]:
         fail(f"{v} : les notes françaises et anglaises n'ont pas les mêmes groupes, puces et points forts")
@@ -154,7 +155,7 @@ def split_bullet(md):
 
 
 def lua_items(body, lang):
-    """Puces de la version pour la fenêtre en jeu : { g = groupe, t = titre, d = détail, c/s/i = carte }.
+    """Puces de la version pour la fenêtre en jeu : { g = groupe, t = titre, d = détail, c/s/i = carte, o = page }.
     g : 1 Important, 2 Nouveautés, 3 Améliorations, 4 Corrections, 0 sans groupe (avant 3.9.5)."""
     items, g = [], 0
     for line in body.split("\n"):
@@ -175,6 +176,8 @@ def lua_items(body, lang):
                 it["c"], it["s"] = parts[0], parts[1]
                 if len(parts) > 2 and parts[2]:
                     it["i"] = parts[2]
+                if len(parts) > 3 and parts[3]:
+                    it["o"] = parts[3]
             items.append(it)
         elif line.strip() and items:
             # sous-puce ou paragraphe : ajouté au détail de la puce précédente
@@ -182,7 +185,7 @@ def lua_items(body, lang):
             items[-1]["d"] = (items[-1]["d"] + "\n" + wow_text(sub)).strip()
     out = []
     for it in items:
-        fields = ["g = " + str(it["g"])] + [k + " = " + lua_str(it[k]) for k in ("t", "c", "s", "i", "d") if it.get(k)]
+        fields = ["g = " + str(it["g"])] + [k + " = " + lua_str(it[k]) for k in ("t", "c", "s", "i", "o", "d") if it.get(k)]
         out.append("{ " + ", ".join(fields) + " }")
     return out
 

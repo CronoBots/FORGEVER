@@ -169,7 +169,7 @@ check("infobulles sans erreur", true)
 -- Choix des infos
 click(bar, "RightButton")
 local w = FORGEVERInfoBarChoice
-check("clic droit : choix des infos", w and w:IsShown() and #rows(w) == #ns._InfoBarItems)
+check("clic droit : choix des infos (14 à la fois, la molette pour les autres)", w and w:IsShown() and #rows(w) == math.min(14, #ns._InfoBarItems))
 for _, r in ipairs(rows(w)) do if r.x.key == "gold" or r.x.key == "hearth" then click(r) end end
 check("or retiré, pierre de foyer non montrée sans la pierre", not bar.btn.gold:IsShown() and not texts.hearth)
 put(1, 101); BAGS[0][2] = { itemID = 6948, stackCount = 1, hyperlink = "|Hitem:6948|h[Pierre de foyer]|h" }

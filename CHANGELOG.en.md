@@ -4,12 +4,12 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 
 ## 3.9.10
 ### New
-- **An arrow to your quest.** It shows the direction, the distance and the time left, and goes through flights and boats when that is faster. <!-- game: An arrow to your quest | Direction, distance and time, flights and boats included. | INV_Misc_Map_01 -->
-- **New dungeon window.** One portrait per boss, ticked once defeated, your time, your gold, and what can still drop for you and your group. Rare bosses have their star. <!-- game: New dungeon window | Boss portraits, your time, your gold and the loot for you and your group. | INV_Misc_Key_10 -->
-- **Guild PvP ranking.** A podium, the race to rank 14 and trophies up for grabs again every week. <!-- game: Guild PvP ranking | A podium, the race to rank 14 and weekly trophies. | INV_BannerPVP_01 -->
-- **Farm counter.** A button on your action bar turns it on and off: see the gold you earned and your gold per hour. <!-- game: Farm counter | Your gold and your gold per hour, from a button on your action bar. | INV_Misc_Coin_02 -->
-- **Feed your pet.** When it gets hungry, a small card offers a meal from your bags. One click and it eats. <!-- game: Feed your pet | Hungry? A small card, one click, and it eats. | Ability_Hunter_BeastTraining -->
-- **The new raids.** The bosses and loot of Hyjal Summit and the Barrow Deeps, with your upgrades. <!-- game: The new raids | Hyjal Summit and the Barrow Deeps: their bosses and their loot. | INV_Misc_Head_Dragon_01 -->
+- **An arrow to your quest.** It shows the direction, the distance and the time left, and goes through flights and boats when that is faster. <!-- game: An arrow to your quest | Direction, distance and time, flights and boats included. | INV_Misc_Map_01 | set:arrow -->
+- **New dungeon window.** One portrait per boss, ticked once defeated, your time, your gold, and what can still drop for you and your group. Rare bosses have their star. <!-- game: New dungeon window | Boss portraits, your time, your gold and the loot for you and your group. | INV_Misc_Key_10 | set:dungeonWindow -->
+- **Guild PvP ranking.** A podium, the race to rank 14 and trophies up for grabs again every week. <!-- game: Guild PvP ranking | A podium, the race to rank 14 and weekly trophies. | INV_BannerPVP_01 | g:pvp -->
+- **Farm counter.** A button on your action bar turns it on and off: see the gold you earned and your gold per hour. <!-- game: Farm counter | Your gold and your gold per hour, from a button on your action bar. | INV_Misc_Coin_02 | set:farm -->
+- **Feed your pet.** When it gets hungry, a small card offers a meal from your bags. One click and it eats. <!-- game: Feed your pet | Hungry? A small card, one click, and it eats. | Ability_Hunter_BeastTraining | set:petAlert -->
+- **The new raids.** The bosses and loot of Hyjal Summit and the Barrow Deeps, with your upgrades. <!-- game: The new raids | Hyjal Summit and the Barrow Deeps: their bosses and their loot. | INV_Misc_Head_Dragon_01 | instances -->
 - **New PvP page.** Your rank, what each rank unlocks, your best PvP pieces and the call to arms battleground.
 - **Quest items.** A monster's tooltip tells you what it drops for your quests, and how often. On site, a button offers you the item to use.
 - **Mark an item.** To sell or to keep: you decide, the addon remembers.
@@ -37,11 +37,11 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 
 ## 3.9.9
 ### New
-- **Buy all.** In "Good deals", one button takes everything cheaper than the vendor price, one after the other, never above it. Click again for each purchase: the game asks for it. <!-- game: Buy all | One single button for everything cheaper than the vendor price. | INV_Misc_Coin_02 -->
-- **Craft and resell.** Your characters' recipes that make a profit, once the reagents, the auction cut and the deposit are paid. One click adds the reagents to your shopping list. <!-- game: Craft and resell | Your profitable recipes, with reagents, cut and deposit counted. | Trade_BlackSmithing -->
-- **My purchases.** Everything you buy at the auction house, day by day, and how much you spent. <!-- game: My purchases | What you bought at the auction house, and how much you spent. | INV_Misc_Bag_10 -->
-- **Auction house filters.** Search by level, item level and price, and set a maximum price for each item in your lists. <!-- game: Auction house filters | Level, item level, price, and a maximum price in your lists. | INV_Misc_Spyglass_03 -->
-- **Guild chat.** Read and write to your guild from its home page. Officers also have their own channel there. <!-- game: Guild chat | Read and write to your guild from its home page. | INV_Letter_15 -->
+- **Buy all.** In "Good deals", one button takes everything cheaper than the vendor price, one after the other, never above it. Click again for each purchase: the game asks for it. <!-- game: Buy all | One single button for everything cheaper than the vendor price. | INV_Misc_Coin_02 | ah -->
+- **Craft and resell.** Your characters' recipes that make a profit, once the reagents, the auction cut and the deposit are paid. One click adds the reagents to your shopping list. <!-- game: Craft and resell | Your profitable recipes, with reagents, cut and deposit counted. | Trade_BlackSmithing | ah -->
+- **My purchases.** Everything you buy at the auction house, day by day, and how much you spent. <!-- game: My purchases | What you bought at the auction house, and how much you spent. | INV_Misc_Bag_10 | ah -->
+- **Auction house filters.** Search by level, item level and price, and set a maximum price for each item in your lists. <!-- game: Auction house filters | Level, item level, price, and a maximum price in your lists. | INV_Misc_Spyglass_03 | ah -->
+- **Guild chat.** Read and write to your guild from its home page. Officers also have their own channel there. <!-- game: Guild chat | Read and write to your guild from its home page. | INV_Letter_15 | guild -->
 
 ### Improvements
 - **A quiet chat.** The addon no longer writes in your chat on its own: its messages show on screen for a moment. <!-- game: A quiet chat | The addon's messages show on screen for a moment, no longer in your chat. | INV_Misc_Note_05 -->
@@ -60,14 +60,14 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files.
 
 ### New
-- **Professions, rebuilt.** Every recipe shows what it does, its reagents, where to get it and who can make it in your guild. Search "agility" and every recipe that gives some shows up. <!-- game: Professions, rebuilt | Every recipe: its effect, its reagents, where to get it and who can make it. | Trade_BlackSmithing -->
-- **Auction house, rebuilt.** In the FORGEVER tab, sell your bags at the right price, buy, follow your auctions and keep your shopping lists. <!-- game: Auction house, rebuilt | Sell at the right price, buy, and see the good deals of the moment. | INV_Misc_Coin_02 -->
+- **Professions, rebuilt.** Every recipe shows what it does, its reagents, where to get it and who can make it in your guild. Search "agility" and every recipe that gives some shows up. <!-- game: Professions, rebuilt | Every recipe: its effect, its reagents, where to get it and who can make it. | Trade_BlackSmithing | profs -->
+- **Auction house, rebuilt.** In the FORGEVER tab, sell your bags at the right price, buy, follow your auctions and keep your shopping lists. <!-- game: Auction house, rebuilt | Sell at the right price, buy, and see the good deals of the moment. | INV_Misc_Coin_02 | ah -->
 - **Good deals.** Click "Read prices": items listed below the vendor price, or well below their usual price, show up with your profit.
 - **Shopping list.** Add several crafts: reagents add up, and a small on-screen tracker shows what you still need.
-- **Dungeon quests.** Each dungeon's page lists the quests to pick up before you go, where the quest giver is and what you get, with a map marker. <!-- game: Dungeon quests | The quests to pick up before you enter, the quest giver and a map marker. | INV_Misc_Note_01 -->
-- **Raids this week.** Raids already done and raids still open, for each of your characters. The guild also sees who is still free. <!-- game: Raids this week | What is done and what is still open, for all your characters. | INV_Misc_Key_10 -->
+- **Dungeon quests.** Each dungeon's page lists the quests to pick up before you go, where the quest giver is and what you get, with a map marker. <!-- game: Dungeon quests | The quests to pick up before you enter, the quest giver and a map marker. | INV_Misc_Note_01 | instances -->
+- **Raids this week.** Raids already done and raids still open, for each of your characters. The guild also sees who is still free. <!-- game: Raids this week | What is done and what is still open, for all your characters. | INV_Misc_Key_10 | saves -->
 - **One gear set per spec.** Save your outfit for each spec and put it back on in one click; the addon offers it when you change spec.
-- **Game helpers.** Faster looting, grey items sold, repairs, restocking, buff reminders, info bar, chat you can copy… Keep the ones you like in Settings. <!-- game: Game helpers | Faster looting, selling, repairs, buff reminders, info bar: you choose. | INV_Misc_EngGizmos_30 -->
+- **Game helpers.** Faster looting, grey items sold, repairs, restocking, buff reminders, info bar, chat you can copy… Keep the ones you like in Settings. <!-- game: Game helpers | Faster looting, selling, repairs, buff reminders, info bar: you choose. | INV_Misc_EngGizmos_30 | settings:perso -->
 - **A fuller world map.** Dungeon entrances, flight masters, boats and zeppelins with their next departure, and the length of each flight.
 - **One search for everything.** Type a word at the top of the window: a page, a boss, an item, a recipe, a quest or a member. <!-- game: One search for everything | Page, boss, item, recipe, quest or member: find it all at the top of the window. | INV_Misc_Spyglass_02 -->
 - **Who is this item for?** The tooltip lists the classes and specs that rank the item in their five best before raids.
@@ -105,19 +105,19 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **New name: FORGEVER.** New name, new logo and new folder. Nothing to do: your settings and data come along on their own, and `/wfo` still works. <!-- game: New name: FORGEVER | New logo, new folder, and your settings come along on their own. | logo -->
 - **What's new window.** After each update, the essentials at a glance, in your language. Read it again with `/wfo notes` or by clicking the version number.
 - **Everything can be turned off.** "My character" and "Guild" switch off in Settings › Modules, like the auction house tab, spec messages and everything shared with the guild.
-- **Guild map.** Guildmates online on a single world map, zones included, in their class color; in a dungeon, at its entrance. Hover: where they are; click: their profile. <!-- game: Guild map | Guildmates online on the world map, in their class color. | INV_Misc_Map_01 -->
-- **Items received on screen.** Each item you receive shows briefly next to your character, with its sell price. Can be turned off in Settings. <!-- game: Items received on screen | Each item you receive shows briefly, with its sell price. | INV_Misc_Bag_10 -->
-- **3D showcase.** Online members side by side, in 3D, in their outfit, with hunter and warlock pets. <!-- game: 3D showcase | Online members side by side, in 3D, in their gear. | INV_Misc_Statue_02 -->
+- **Guild map.** Guildmates online on a single world map, zones included, in their class color; in a dungeon, at its entrance. Hover: where they are; click: their profile. <!-- game: Guild map | Guildmates online on the world map, in their class color. | INV_Misc_Map_01 | g:map -->
+- **Items received on screen.** Each item you receive shows briefly next to your character, with its sell price. Can be turned off in Settings. <!-- game: Items received on screen | Each item you receive shows briefly, with its sell price. | INV_Misc_Bag_10 | set:lootToast -->
+- **3D showcase.** Online members side by side, in 3D, in their outfit, with hunter and warlock pets. <!-- game: 3D showcase | Online members side by side, in 3D, in their gear. | INV_Misc_Statue_02 | g:showcase -->
 - **Try sets on other races.** The Transmogrification page shows sets on all 8 races, and on the other sex when a player of that race is near you.
-- **Shared auction house prices.** One member reads the prices, the whole guild gets them for 7 days: upgrades for sale, reagent costs and tooltips use the latest price. <!-- game: Shared AH prices | One member reads the prices, the whole guild gets them for 7 days. | INV_Misc_Coin_01 -->
-- **Your bank, anywhere.** The Bags and bank page opens on your bank, and each of your characters' banks can be viewed from anywhere. It stays on your computer and is never shared. <!-- game: Your bank, anywhere | Every one of your characters' banks, viewable from anywhere. | INV_Misc_Bag_08 -->
+- **Shared auction house prices.** One member reads the prices, the whole guild gets them for 7 days: upgrades for sale, reagent costs and tooltips use the latest price. <!-- game: Shared AH prices | One member reads the prices, the whole guild gets them for 7 days. | INV_Misc_Coin_01 | ah -->
+- **Your bank, anywhere.** The Bags and bank page opens on your bank, and each of your characters' banks can be viewed from anywhere. It stays on your computer and is never shared. <!-- game: Your bank, anywhere | Every one of your characters' banks, viewable from anywhere. | INV_Misc_Bag_08 | bags -->
 
 ### Improvements
-- **Cooldowns as a table.** One crafter per row, one column per cooldown: "Ready" in green, soon ready in gold, and the next one at the top of the page. <!-- game: Cooldowns as a table | One crafter per row, one column per cooldown: who's ready stands out. | INV_Misc_PocketWatch_01 -->
+- **Cooldowns as a table.** One crafter per row, one column per cooldown: "Ready" in green, soon ready in gold, and the next one at the top of the page. <!-- game: Cooldowns as a table | One crafter per row, one column per cooldown: who's ready stands out. | INV_Misc_PocketWatch_01 | chars -->
 - **Larger window.** More room in the addon window; it shrinks on its own on a small screen.
 - **Shorter tooltips.** Rounded prices, crafting on two lines, and no selling advice on bound items.
 - **Clearer character sheet.** Next to each piece, its enchant: green when it is the best, gold when something better exists, red when one is missing, with the recipe to get on hover.
-- **Bank sorted by type.** Equipment, consumables, reagents…: all your tabs together, each item once with its total. "As in game" keeps the tab view. <!-- game: Bank sorted by type | Equipment, consumables, reagents… each item just once. | INV_Misc_Bag_08 -->
+- **Bank sorted by type.** Equipment, consumables, reagents…: all your tabs together, each item once with its total. "As in game" keeps the tab view. <!-- game: Bank sorted by type | Equipment, consumables, reagents… each item just once. | INV_Misc_Bag_08 | bags -->
 - **Clearer menu.** "My character" goes from 19 to 13 entries: related pages are grouped as tabs, the Pet page is gone, and rows are larger.
 - **BiS per slot.** The 5 best items in each slot for your spec, with your worn piece and its rank.
 - **Illustrated dungeons and raids.** Large cards with the dungeon's loading screen, your quests and your level.

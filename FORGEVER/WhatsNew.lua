@@ -4,6 +4,8 @@
 -- titre, une phrase) ; le reste tient sur deux lignes qui se déplient (« autres changements », « corrections »), un
 -- titre par ligne et le détail au survol. Une seule fois par version ; /wfo notes ou un clic sur le numéro de version
 -- en bas du menu la rouvrent. Nouvelle installation : rien (la fenêtre de bienvenue s'ouvre déjà).
+-- « Autres versions » relit les notes d'une version plus ancienne (les dix dernières sont gardées) ; une carte dont la
+-- note donne une page (« o ») a son bouton « Ouvrir » vers la fonction.
 local ADDON, ns = ...
 
 local function installed()
@@ -120,6 +122,42 @@ end
 
 local layout
 
+-- Page d'une carte : « ah », « g:map », « settings:perso », « set:<réglage> ». Rend de quoi l'ouvrir, ou nil si
+-- cette partie de l'addon ne tourne pas (choix d'utilisation) ou si le réglage ne concerne pas ce personnage.
+local function opener(o)
+  if not ns.isStr(o) or o == "" then return nil end
+  local key = o:match("^set:(.+)$")
+  if key then
+    local r = ns.ConfortRow and ns.ConfortRow(key)
+    if not r or not ns.ShowSettings then return nil end
+    if r.hide then local ok, hidden = pcall(r.hide); if not ok or hidden then return nil end end
+    return function() ns:ShowSettings(key) end
+  end
+  local P = ns.HubEnv and ns.HubEnv.PAGE_FUNCS
+  local page = o:match("^g:") and "guild" or o:match("^([%w_]+)")
+  if not (P and page and P[page] and ns.ShowHub) then return nil end
+  return function() ns:ShowHub(o) end
+end
+ns._NotesOpener = opener -- (tests)
+
+-- Choix d'une version déjà parue : ses notes seules
+local function versionMenu(btn)
+  local cur, shown, list = installed(), frame and frame.shownV, {}
+  for _, n in ipairs(ns.UPDATE_NOTES or {}) do
+    if not newer(n.v, cur or "999") then
+      list[#list + 1] = { n.v, "FORGEVER " .. n.v .. (n.v == cur and ns.FrEn(" (la tienne)", " (yours)") or "") }
+    end
+  end
+  local function pickV(v)
+    for _, n in ipairs(ns.UPDATE_NOTES or {}) do if n.v == v then ns:ShowUpdateNotes({ n }) return end end
+  end
+  if ns._OpenChoiceMenu then ns._OpenChoiceMenu(btn, list, pickV, shown) return end
+  -- (sans la liste déroulante : la version d'avant, puis on revient à la plus récente)
+  for i, e in ipairs(list) do if e[1] == shown then pickV((list[i + 1] or list[1])[1]) return end end
+  if list[1] then pickV(list[1][1]) end
+end
+ns._NotesVersionMenu = function() if frame then versionMenu(frame.versions) end end -- (tests)
+
 local function build()
   local T = ns.Theme
   local f = CreateFrame("Frame", "WFOUpdateNotesFrame", UIParent)
@@ -142,6 +180,14 @@ local function build()
   close:SetScript("OnEnter", function(self) color(self.t, S().text) end)
   close:SetScript("OnLeave", function(self) color(self.t, S().muted) end)
   f.close = close
+  -- « Autres versions » : relire les notes d'une version plus ancienne
+  local vb = CreateFrame("Button", nil, f); vb:SetSize(130, 24); vb:SetPoint("RIGHT", close, "LEFT", -8, 0)
+  vb.box = box(vb, 6)
+  vb.t = newFS(f, vb, "medium", 12, false, true); vb.t:SetPoint("CENTER", 0, 0); vb.t:SetJustifyH("CENTER"); vb.t:SetText("Autres versions ▾")
+  vb:SetScript("OnClick", function(self) versionMenu(self) end)
+  vb:SetScript("OnEnter", function(self) local s = S(); self.box:SetColors(s.hover, s.border) end)
+  vb:SetScript("OnLeave", function(self) local s = S(); self.box:SetColors(s.panel, s.border) end)
+  f.versions = vb
   f.headRule = f:CreateTexture(nil, "ARTWORK"); f.headRule:SetHeight(1)
   f.headRule:SetPoint("TOPLEFT", 1, -(TOP - 10)); f.headRule:SetPoint("TOPRIGHT", -1, -(TOP - 10))
   -- Corps : défilement à la molette, barre fine à droite (seulement si tout ne tient pas)
@@ -192,6 +238,7 @@ local function paint(f)
   f.footRule:SetColorTexture(s.border[1], s.border[2], s.border[3], 1)
   f.track:SetColorTexture(1, 1, 1, 0.06); f.thumb:SetColorTexture(a[1], a[2], a[3], 0.7)
   color(f.title, s.text); color(f.sub, s.muted); color(f.hint, s.muted); color(f.close.t, s.muted)
+  f.versions.box:SetColors(s.panel, s.border); color(f.versions.t, s.text)
   f.okButton.box:SetColors(a); f.okButton.t:SetTextColor(0.06, 0.07, 0.1)
 end
 
@@ -206,6 +253,14 @@ local function card(f, i)
   c.short = newFS(f, c, "regular", 12, true); c.short:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -5); c.short:SetWidth(CARD_W - 76)
   c:SetScript("OnEnter", function(self) local s = S(); self.box:SetColors(s.hover, s.border); tipEnter(self) end)
   c:SetScript("OnLeave", function(self) local s = S(); self.box:SetColors(s.panel, s.border); tipLeave() end)
+  -- « Ouvrir » : la page ou le réglage de cette nouveauté (la fenêtre se ferme pour la laisser voir)
+  local b = CreateFrame("Button", nil, c); b:SetSize(76, 22); b:SetPoint("BOTTOMRIGHT", -12, 10)
+  b.box = box(b, 6)
+  b.t = newFS(f, b, "medium", 11, false, true); b.t:SetPoint("CENTER", 0, 0); b.t:SetJustifyH("CENTER"); b.t:SetText("Ouvrir")
+  b:SetScript("OnClick", function(self) if self.go then f:Hide(); self.go() end end)
+  b:SetScript("OnEnter", function(self) local a = ACC(); self.box:SetColors({ math.min(1, a[1] + 0.1), math.min(1, a[2] + 0.1), math.min(1, a[3] + 0.1) }) end)
+  b:SetScript("OnLeave", function(self) self.box:SetColors(ACC()) end)
+  c.openBtn = b
   f.cards[i] = c
   return c
 end
@@ -287,7 +342,10 @@ function layout(f)
           else c.icon:SetTexture("Interface\\Icons\\" .. (it.i or "INV_Misc_Note_01")); c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
           c.title:SetText(it.c or it.t); color(c.title, s.text)
           c.short:SetText(it.s); color(c.short, s.muted)
-          rowH = math.max(rowH, 14 + height(c.title, 16) + 5 + height(c.short, 30) + 14)
+          local go = opener(it.o)
+          c.openBtn.go = go or false; c.openBtn:SetShown(go ~= nil)
+          if go then c.openBtn.box:SetColors(a); c.openBtn.t:SetTextColor(0.06, 0.07, 0.1) end
+          rowH = math.max(rowH, 14 + height(c.title, 16) + 5 + height(c.short, 30) + 14 + (go and 28 or 0))
           pair[#pair + 1] = c
         end
       end
@@ -383,6 +441,10 @@ function ns:ShowUpdateNotes(list, since)
   if since and since ~= list[1].v then sub = sub .. "  ·  " .. ns.Tr("Depuis ta version") .. " " .. since end
   frame.sub:SetText(sub)
   frame.data = gather(list)
+  frame.shownV = list[1].v
+  local older = 0
+  for _, n in ipairs(ns.UPDATE_NOTES or {}) do if not newer(n.v, cur or "999") then older = older + 1 end end
+  frame.versions:SetShown(older > 1)
   -- Rien en points forts (anciennes notes, version de correctifs) : changements et corrections ouverts d'eux-mêmes
   local none = #frame.data.cards == 0
   frame.open = { more = none, fixes = none }

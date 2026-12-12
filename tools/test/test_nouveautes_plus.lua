@@ -1,0 +1,75 @@
+-- Fenêtre des nouveautés (12/12/2026) : les anciennes versions se relisent (« Autres versions »), et chaque point fort
+-- qui donne une page a son bouton « Ouvrir » vers la fonction (page, onglet de la guilde ou réglage)
+dofile("tools/test/wowmock.lua")
+local fails = 0
+local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end end
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
+VERSION = "3.9.10"
+C_AddOns.GetAddOnMetadata = function(_, k) if k == "Version" then return VERSION end end
+WFO_DB = { usageMode = "all", notesSeen = "3.9.10" }
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
+
+-- Les notes gardées : plus que les quatre dernières versions
+local vs = {}
+for _, n in ipairs(ns.UPDATE_NOTES) do vs[#vs + 1] = n.v end
+check("anciennes versions gardées dans l'addon (3.9.4 comprise)", #vs >= 6 and table.concat(vs, " "):find("3.9.4", 1, true) ~= nil, table.concat(vs, " "))
+-- Le fichier en jeu est à jour avec les journaux
+local ok = os.execute('python -X utf8 tools/notes/notes.py lua --check > NUL 2>&1') or os.execute('python -X utf8 tools/notes/notes.py lua --check > /dev/null 2>&1')
+check("UpdateNotes.lua à jour (notes.py lua --check)", ok == true or ok == 0)
+
+-- Les pages des points forts
+local n = 0
+for _, note in ipairs(ns.UPDATE_NOTES) do for _, it in ipairs(note.fr) do if it.o then n = n + 1 end end end
+check("des points forts donnent leur page", n >= 20, n)
+check("page du jeu : ouvre la page", ns._NotesOpener("ah") ~= nil and ns._NotesOpener("g:map") ~= nil and ns._NotesOpener("settings:perso") ~= nil)
+check("réglage : ouvre le réglage", ns._NotesOpener("set:arrow") ~= nil)
+check("page ou réglage inconnu : pas de bouton", ns._NotesOpener("pasunepage") == nil and ns._NotesOpener("set:pasunreglage") == nil and ns._NotesOpener(nil) == nil)
+PLAYER.class = "MAGE"
+check("réglage qui ne concerne pas ce personnage (familier d'un mage) : pas de bouton", ns._NotesOpener("set:petAlert") == nil)
+PLAYER.class = "HUNTER"
+
+-- La fenêtre : bouton « Ouvrir » sur les cartes, et il ouvre la fonction
+SlashCmdList.WFOPTIMIZER("notes")
+local f = WFOUpdateNotesFrame
+check("fenêtre ouverte sur la 3.9.10", f._shown and f.shownV == "3.9.10", f.shownV)
+local first = f.cards[1]
+check("carte « Une flèche vers ta quête » : bouton Ouvrir", first.item.c == "Une flèche vers ta quête" and first.openBtn._shown ~= false and first.openBtn.go ~= false)
+first.openBtn._scripts.OnClick(first.openBtn); RunTimers()
+check("Ouvrir : la fenêtre se ferme, le réglage de la flèche s'affiche", not f._shown and WFOHubFrame and WFOHubFrame.page == "settings" and ns._ConfortPage.focus == "arrow",
+  tostring(WFOHubFrame and WFOHubFrame.page) .. " " .. tostring(ns._ConfortPage.focus))
+SlashCmdList.WFOPTIMIZER("notes")
+local pvp
+for _, c in ipairs(f.cards) do if c._shown ~= false and c.item and c.item.o == "g:pvp" then pvp = c end end
+check("carte du classement JcJ : bouton Ouvrir", pvp and pvp.openBtn.go ~= false)
+if pvp then pvp.openBtn._scripts.OnClick(pvp.openBtn); RunTimers() end
+check("Ouvrir : l'onglet JcJ de la guilde", WFOHubFrame.page == "guild" and WFOHubFrame.gtab == "pvp", tostring(WFOHubFrame.gtab))
+
+-- « Autres versions » : la liste des versions parues, et une ancienne se relit
+SlashCmdList.WFOPTIMIZER("notes")
+check("bouton « Autres versions » visible", f.versions._shown ~= false)
+local picked, entries
+local real = ns._OpenChoiceMenu
+ns._OpenChoiceMenu = function(anchor, list, onPick, cur) entries, picked = list, onPick end
+f.versions._scripts.OnClick(f.versions)
+check("liste : chaque version gardée, la tienne marquée", entries and #entries == #vs and entries[1][2]:find("3.9.10", 1, true) and entries[1][2]:find("la tienne", 1, true) ~= nil,
+  entries and entries[1][2])
+picked("3.9.8"); RunTimers()
+check("version choisie : ses notes seules", f._shown and f.shownV == "3.9.8" and tostring(f.sub._text):find("3.9.8", 1, true) and not tostring(f.sub._text):find("Depuis", 1, true),
+  tostring(f.sub._text))
+local titles = {}
+for _, c in ipairs(f.data.cards) do titles[#titles + 1] = c.c or c.t end
+check("ses points forts", table.concat(titles, "|"):find("Métiers refaits", 1, true) ~= nil, table.concat(titles, "|"))
+ns._OpenChoiceMenu = nil
+f.versions._scripts.OnClick(f.versions)
+check("sans liste déroulante : la version d'avant", f.shownV == "3.9.7", f.shownV)
+ns._OpenChoiceMenu = real
+
+-- En anglais : mêmes pages
+ns.LANG = "en"
+ns:ShowUpdateNotes({ ns.UPDATE_NOTES[1] })
+check("en anglais : la carte garde sa page", f.cards[1].item.o == "set:arrow" and f.cards[1].openBtn.go ~= false)
+ns.LANG = "fr"
+
+if fails > 0 then print("LUA ERROR " .. fails .. " échec(s)"); os.exit(1) end
+print("NOUVEAUTÉS PLUS OK")

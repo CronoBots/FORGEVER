@@ -76,7 +76,7 @@ ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bag
   "bagSetMark", "bagBoE", "buffBar", "profLearnTab", "gatherMap", "lmTrainers", "lmProfs", "lmRecipes", "lmBank", "lmHunter",
   "questTour", "groupFinder", "rollWindow", "raidReserve", "listCraftDone", "listTip", "reagentTip", "levelWeights", "setQuick", "charDetail", "crateTip", "useQuest",
   "useProf", "useAlt", "questShareSync", "questValue", "returnBuff", "versionNotice",
-  "rollMarks", "bossDrops", "questLeftTip", "ownBetter", "wfoDungeon", "prepWindow" }
+  "rollMarks", "bossDrops", "questLeftTip", "ownBetter", "wfoDungeon", "prepWindow", "profileReceive" }
 -- Allume une liste de réglages, et la fonction dont chacun dépend (la tournée de quêtes passe par la flèche) ; rend le
 -- nombre allumé. Ceux d'une partie de l'addon que le joueur n'utilise pas (pas de ligne) sont laissés
 function ns.ConfortAllOn(list)
@@ -102,6 +102,9 @@ ns.ConfortDefine("general", "Allumer d'un clic", {
       allOn(ns.NEW_FEATURES, ns.FrEn("%d nouveautés allumées. Chacune se coupe dans Réglages.", "%d new features turned on. Each one can be turned off in Settings."),
         ns.FrEn("Toutes les nouveautés sont déjà allumées.", "All new features are already on."))
     end },
+  { key = "setupGuide", kind = "action", button = "Ouvrir", label = "Réglages guidés",
+    desc = "Quelques écrans pour choisir tes aides une à une. Rien n'est coché d'avance.",
+    run = function() if ns.ShowSetupGuide then ns:ShowSetupGuide() end end },
   { key = "suggestedAll", kind = "action", button = "Tout allumer", label = "Les fonctions conseillées",
     desc = "Infobulles, carte, quêtes, butin, alertes… tout ce que l'addon conseille, d'un clic. Chacune se coupe ensuite à part.",
     run = function()
@@ -248,6 +251,9 @@ ns.ConfortDefine("aide", "D'où viennent les données", {
 ns.ConfortDefine("aide", "FORGEVER", {
   { key = "help:version", kind = "action", button = "Voir les nouveautés", label = "Version " .. ns._Version(), desc = "Ce qui a changé dans cette version.",
     run = function() if ns.ShowUpdateNotes then ns:ShowUpdateNotes() end end },
+  { key = "help:bug", kind = "action", button = "Ouvrir", label = "Signaler un problème",
+    desc = "Les erreurs de l'addon à copier, et le lien du Discord de FORGEVER pour les y coller. Rien n'est envoyé tout seul.",
+    run = function() if ns.ShowBugReport then ns:ShowBugReport() end end },
   { key = "help:commands", kind = "action", button = "Afficher", label = "Commandes", desc = "Tout ce que tu peux taper après /wfo, dans la discussion.",
     run = function() local f = SlashCmdList and SlashCmdList.WFOPTIMIZER; if f then f("aide") end end },
   info("help:creator", "Créé par", "Drakotan Hurlesang · guilde Emotionally Unstable · serveur PvE normal"),

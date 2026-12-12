@@ -22,7 +22,20 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Poids modifiables** en jeu, ou importables d'un coup avec `/wfo import`.
 - **Touches à choisir** (Options du jeu › Raccourcis › FORGEVER) : la fenêtre, chacune de ses pages (talents, livres de
   bibliothèque et familiers compris), la guilde, la discussion.
-- **Réglages à partager** : un texte à copier (Réglages › Partager tes réglages), qu'un ami colle chez lui.
+- **Réglages à partager** : un texte à copier (Réglages › Partager tes réglages), qu'un ami colle chez lui, avec ton
+  thème, ton menu et la place de tes fenêtres ; ou envoyé directement à un joueur, qui accepte ou refuse.
+- **Profils** (Réglages › Général › Profils) : plusieurs jeux de réglages nommés, chaque personnage choisit le sien.
+- **Barre d'infos** : pierre de foyer d'un clic, boutons vers les fenêtres du jeu, spécialisation, ordre au choix
+  (Maj + glisser), membres de la guilde en ligne, usure de chaque pièce, expéditeurs du courrier, heure sur 12 h, or de
+  chaque personnage (on en retire du total d'un clic), recharges suivies au choix, expérience par heure remise à zéro.
+- **Nouvelle version** (Réglages › Social › Mises à jour) : un mot à l'écran quand un membre de ton groupe ou de ton raid,
+  ou deux de ta guilde, ont une version plus récente.
+- **Nouveautés** (`/wfo notes`) : les notes des versions précédentes se relisent aussi, et chaque nouveauté a son
+  bouton « Ouvrir » vers la bonne page ou le bon réglage.
+- **Réglages guidés** (`/wfo assistant`, Réglages › Général) : quelques écrans pour choisir tes aides une à une, juste
+  après la fenêtre de bienvenue ; rien n'est coché d'avance.
+- **Signaler un problème** (`/wfo bug`, Réglages › Aide) : les erreurs de l'addon prêtes à copier, et le lien du
+  Discord pour les y coller. Rien n'est envoyé tout seul.
 - **Pendant la montée de niveau** : avant le niveau 60, les scores suivent ton niveau (plus d'Endurance et d'Esprit au début), d'après la forme des poids de Geared Forever reprise par OneForAll (voir NOTICE.md).
 - **Ensembles** (Équipement › Ensembles) : tous les ensembles du jeu, les pièces que tu as déjà (portées, en sac, sur tes autres personnages) et les bonus que tu portes.
   Choix du palier (T0, T0.5, T1 de Forever, T1 à T3, JcJ) ; un clic sur une pièce ouvre le donjon sur le boss qui la donne, sa quête ou les métiers.
@@ -308,7 +321,9 @@ FORGEVER fait tout lui-même et ne s'efface devant aucun autre addon d'aide : tu
 
 - **Quêtes d'un donjon :** Donjons › un donjon › Quêtes. Celles à prendre avant d'entrer, la plus proche d'abord, avec le donneur et sa place sur la carte, puis celles à prendre sur place, celles de ton journal et celles qui s'ouvrent plus tard. « Me guider » passe seul à la suivante, et pose un repère sur l'objectif d'une étape en cours ; « Objectif » fait de même pour une quête de ton journal. Une petite fenêtre à l'écran peut suivre la préparation (Réglages › Donjons). « Tout remettre » rend les quêtes enlevées de la liste.
 - **Raids de la semaine :** raids déjà faits ou encore libres pour chacun de tes personnages de niveau 60, et entrées de la dernière heure. La guilde voit qui est libre.
-- **Recherche :** un seul champ en haut de la fenêtre pour les pages, les boss, les objets, les recettes et les réglages.
+- **Recherche :** un seul champ en haut de la fenêtre pour les pages, les boss, les objets, les recettes et les réglages,
+  mais aussi les livres de bibliothèque, les familiers, les talents, les maîtres, les maîtres de vol, les bateaux et
+  zeppelins, et les quêtes de classe (un clic ouvre la bonne page ou pose un repère).
 - **Ensembles par spécialisation :** page Équipement ou `/wfo ensemble`. Un clic remet l'équipement de la spé, proposé aussi quand tu en changes.
 - **Jamais vendu :** un objet dont une de tes quêtes a besoin, ou une pièce d'un de tes ensembles.
 

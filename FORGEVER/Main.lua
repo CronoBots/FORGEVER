@@ -269,6 +269,8 @@ f:SetScript("OnEvent", function(self, event, arg1, ...)
     -- Première connexion sous le nom FORGEVER : reprise de la sauvegarde de l'ancien dossier (Core.lua)
     ns:LoadOldSave()
     ns:InitDB()
+    -- Profil de réglages choisi pour ce personnage : en place avant que rien ne les lise (ConfortRaccourcis.lua)
+    if ns.ApplyCharProfile then pcall(ns.ApplyCharProfile, ns) end
     -- Langue, puis les parties du choix d'utilisation (Mon personnage, Guilde) : avant tout affichage
     ns:ApplyLanguage()
     ns:RunModules()
@@ -472,6 +474,7 @@ local HELP = {
   "|cffffd100/wfo verif|r : vérifier que le jeu fournit toutes les fonctions utilisées par l'addon",
   "|cffffd100/wfo notes|r : les nouveautés de cette version",
   "|cffffd100/wfo erreurs|r : erreurs de l'addon notées · |cffffd100/wfo erreurs effacer|r : les effacer",
+  "|cffffd100/wfo assistant|r : réglages guidés, écran par écran · |cffffd100/wfo bug|r : signaler un problème (erreurs à copier)",
 }
 
 -- Aide en anglais (interface en anglais) : commandes anglaises, toutes acceptées aussi en français
@@ -521,6 +524,7 @@ local HELP_EN = {
   "|cffffd100/wfo check|r: check that the game provides every function the addon uses",
   "|cffffd100/wfo notes|r: what's new in this version",
   "|cffffd100/wfo choose|r: choose which parts of the addon to load · |cffffd100/wfo errors|r: addon errors (|cffffd100/wfo errors clear|r: clear them)",
+  "|cffffd100/wfo wizard|r: guided setup, screen by screen · |cffffd100/wfo bug|r: report a problem (errors to copy)",
 }
 -- Commandes anglaises → commande interne (les commandes françaises restent valables)
 local CMD_EN = {
@@ -528,7 +532,7 @@ local CMD_EN = {
   upcoming = "avenir", future = "avenir", dungeons = "donjons", dungeon = "donjon", professions = "metiers",
   recipes = "recettes", find = "chercher", sell = "vendre", lock = "verrou", unlock = "verrou", save = "sauver",
   progress = "progression", reputations = "reputation", attunements = "harmo", attunement = "harmo", keys = "harmo",
-  where = "ou", thanks = "merci", share = "partage", bank = "sacs", errors = "erreurs", weights = "poids", spec = "profil", profile = "profil",
+  where = "ou", thanks = "merci", share = "partage", bank = "sacs", errors = "erreurs", wizard = "assistant", report = "rapport", weights = "poids", spec = "profil", profile = "profil",
   equip = "equiper", scan = "analyse", link = "lien", studio = "atelier", trainer = "maitre", tooltip = "infobulle", help = "aide",
   check = "verif",
 }
@@ -772,6 +776,10 @@ SlashCmdList.WFOPTIMIZER = function(msg)
     ns:ShowHub("wish")
   elseif cmd == "ancien" or cmd == "classic" then
     ns:ToggleMain()
+  elseif cmd == "assistant" then
+    ns:ShowSetupGuide()
+  elseif cmd == "bug" or cmd == "rapport" then
+    ns:ShowBugReport()
   elseif cmd == "notes" or cmd == "nouveautes" or cmd == "nouveautés" then
     ns:ShowUpdateNotes()
   elseif cmd == "aide" or cmd == "help" then

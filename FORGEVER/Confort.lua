@@ -253,8 +253,9 @@ local function oldOn(k)
   return wasOn[k] == true
 end
 -- Valeur de départ : false si ce réglage n'en a pas à lui (réglage du jeu, choix d'utilisation…)
+-- (noReset : un choix que « Réglages de départ » ne touche pas, comme le profil du personnage)
 function ns.ConfortDefault(r)
-  if r.cvar or r.kind == "action" or r.kind == "info" or not r.key then return false end
+  if r.cvar or r.kind == "action" or r.kind == "info" or r.noReset or not r.key then return false end
   if r.opt then return true, ((ns.DEFAULT_OPTS or {})[r.opt] or oldOn(r.opt)) and true or false end
   if r.get and r.def == nil then return false end
   if oldOn(r.key) then return true, true end
