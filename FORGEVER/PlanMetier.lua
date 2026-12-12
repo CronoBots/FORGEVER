@@ -162,6 +162,30 @@ local function world(map, x, y)
   local a, b = pos:GetXY()
   return cont, num(a), num(b)
 end
+-- Distance à vol d'oiseau entre toi et ce point (mètres du jeu) ; nil : autre continent, ou position inconnue
+local here = { at = -1 }
+local function myWorld()
+  local now = GetTime and GetTime() or 0
+  if here.at == now and here.c then return here.c, here.x, here.y end -- (une seule lecture par image)
+  here.at, here.c, here.x, here.y = now, nil, nil, nil
+  local map = num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))
+  local p = map and ask(C_Map and C_Map.GetPlayerMapPosition, map, "player")
+  if p and p.GetXY then local a, b = p:GetXY(); if num(a) and num(b) then here.c, here.x, here.y = world(map, a * 100, b * 100) end end
+  return here.c, here.x, here.y
+end
+function ns.DistanceTo(map, x, y)
+  local c0, x0, y0 = myWorld()
+  if not c0 then return nil end
+  local c, a, b = world(map, x, y)
+  if c ~= c0 or not a then return nil end
+  return math.sqrt((a - x0) ^ 2 + (b - y0) ^ 2)
+end
+-- « 820 m », « 2,4 km »
+function ns.DistanceText(d)
+  if not d then return nil end
+  if d < 1000 then return math.floor(d / 10 + 0.5) * 10 .. " m" end
+  return (string.format("%.1f km", d / 1000):gsub("%.", ns.LANG == "en" and "." or ","))
+end
 -- Le plus près de toi ; list : { { map, x, y, … }, … }
 function ns.NearestPlace(list)
   local map = num(ask(C_Map and C_Map.GetBestMapForUnit, "player"))

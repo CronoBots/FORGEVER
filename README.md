@@ -69,6 +69,8 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Liste de courses** : ce que tu sais fabriquer s'y ajoute (barres à fondre, étoffes…), chaque fabrication la fait
   baisser, le marchand ouvert vend ce qui manque, clic droit sur une recette prête pour la fabriquer. Où trouver chaque
   composant : marchand de ton camp, créature, dépeçage, pêche, avec un repère sur la carte (Alt + clic).
+- **Où trouver un composant, plus complet** : les zones de chaque herbe et filon, le plus proche d'abord avec sa
+  distance, tout afficher en tenant Maj, les objets à désenchanter qui le donnent, l'entrée du donjon pour un butin de donjon.
 - **Recettes et maîtres** : les rangs du métier et tous les maîtres de ton camp ; les recettes de faveur par emplacement,
   avec leurs marchands sur la carte ; les objets de campement de chaque métier ; les outils et l'atelier d'une recette.
   Un patron tombé en donjon mène à sa recette. Le crochetage des voleurs rejoint leurs métiers.

@@ -640,9 +640,11 @@ local function compTip(self)
   end
   local gb = ns.GuildBankCount and ns:GuildBankCount(id)
   if ns.isNum(gb) and gb > 0 then lines[#lines + 1] = "Banque de guilde : " .. gb end
-  -- Où le trouver (ComposantsData.lua) ; Alt + clic : repère sur le premier endroit
-  local where = ns.ReagentWhere and ns.ReagentWhere(id, 4)
+  -- Où le trouver (ComposantsData.lua) ; Maj enfoncée : tout ; Alt + clic : repère sur le premier endroit
+  local all = IsShiftKeyDown and IsShiftKeyDown() and true or false
+  local where = ns.ReagentWhere and ns.ReagentWhere(id, 4, all)
   for _, l in ipairs(where or {}) do lines[#lines + 1] = (l[1] ~= "" and "|cffffd100" .. l[1] .. "|r  " or "      ") .. l[2] end
+  if not all and ns.ReagentWhereMore(where) then lines[#lines + 1] = "Maj : tout afficher" end
   if self.buyN and ns.MerchantSlot and ns.MerchantSlot(id) then lines[#lines + 1] = ns.FrEn("Clic : acheter les " .. self.buyN .. " qui manquent au marchand", "Click: buy the " .. self.buyN .. " missing from the merchant")
   elseif self.recipe then lines[#lines + 1] = "Clic : voir sa recette" elseif ns:IsAHOpen() then lines[#lines + 1] = "Clic : le chercher à l'hôtel des ventes" end
   if self.recipe and ns:IsAHOpen() then lines[#lines + 1] = "Clic droit : le chercher à l'hôtel des ventes" end
@@ -673,8 +675,10 @@ local function componentRow(parent, w, h)
   r.name:SetWordWrap(false)
   r.hover, r.id, r.recipe = false, false, false
   function r:Restyle() self.box:SetColors(self.hover and skin().hover or skin().row, skin().border) end
-  r:SetScript("OnEnter", function(self) self.hover = true; self:Restyle(); compTip(self) end)
-  r:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); hideTip() end)
+  -- Maj enfoncée ou relâchée pendant le survol : l'infobulle se refait (« Tout afficher »)
+  r:SetScript("OnEnter", function(self) self.hover = true; self:Restyle(); compTip(self); pcall(self.RegisterEvent, self, "MODIFIER_STATE_CHANGED") end)
+  r:SetScript("OnLeave", function(self) self.hover = false; self:Restyle(); hideTip(); pcall(self.UnregisterEvent, self, "MODIFIER_STATE_CHANGED") end)
+  r:SetScript("OnEvent", function(self) if self.hover then compTip(self) end end)
   r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   r:SetScript("OnClick", compClick)
   return r

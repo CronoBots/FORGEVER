@@ -391,39 +391,98 @@ function ns.RecipeNpc(id)
   n.place = placeName(n.area, n.map)
   return n
 end
--- Où trouver un composant (ComposantsData.lua) : lignes { titre, texte, way = repère }, au plus max. Les marchands de ton
--- camp seulement, ceux de la carte où tu es d'abord ; « stock limité » quand il n'en a que quelques-uns.
--- Les herbes et les filons : ns.GatherFind (Recoltes.lua).
-function ns.ReagentWhere(id, max)
+-- Herbes et filons (RecoltesData.lua) : { métier, compétence, zones = { { map, n } } }, les zones les plus fournies d'abord
+local gatherOf = {}
+function ns.GatherZones(id)
+  if gatherOf[id] ~= nil then return gatherOf[id] or nil end
+  local res = false
+  for i, n in ipairs(ns.NODES or {}) do
+    if n[3] == id then
+      res = res or { line = n[1], skill = n[2], zones = {} }
+      res.skill = math.min(res.skill, n[2])
+      for map, l in pairs(ns.NODE_SPOTS or {}) do
+        if l[i] then
+          local c = #ns.NodePoints(map, i)
+          if c >= 8 then res.zones[#res.zones + 1] = { map = map, n = c, node = i } end
+        end
+      end
+    end
+  end
+  if res then table.sort(res.zones, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.map < b.map end) end
+  gatherOf[id] = res
+  return res or nil
+end
+-- Désenchantement (ConfortCadresData.lua) : quels objets donnent ce composant, par qualité et niveau d'objet ; nil : aucun
+function ns.DisenchantSources(id)
+  local parts = {}
+  local function span(lo, hi) return hi >= 999 and ns.FrEn(lo .. " et plus", lo .. " and up") or ns.FrEn(lo .. " à " .. hi, lo .. " to " .. hi) end
+  local lo, a, b = 5, nil, nil
+  for _, g in ipairs(ns.DISENCHANT_GREEN or {}) do
+    if g[2] == id or g[5] == id or g[8] == id then a = a or lo; b = g[1] end
+    lo = g[1] + 1
+  end
+  if a then parts[#parts + 1] = ns.FrEn("verts (niveau ", "green (level ") .. span(a, b) .. ")" end
+  for q, name in pairs({ [3] = { "bleus", "blue" }, [4] = { "épiques", "epic" } }) do
+    lo, a, b = 5, nil, nil
+    for _, g in ipairs(ns.DISENCHANT_HIGH and ns.DISENCHANT_HIGH[q] or {}) do
+      for k = 2, #g do if g[k][1] == id then a = a or lo; b = g[1] end end
+      lo = g[1] + 1
+    end
+    if a then parts[q] = ns.FrEn(name[1] .. " (niveau ", name[2] .. " (level ") .. span(a, b) .. ")" end
+  end
+  local out = {}
+  for _, k in ipairs({ 1, 3, 4 }) do if parts[k] then out[#out + 1] = parts[k] end end
+  return #out > 0 and ns.FrEn("objets ", "items: ") .. table.concat(out, ", ") or nil
+end
+-- Où trouver un composant (ComposantsData.lua) : lignes { titre, texte, way = repère, gather = herbe ou filon }, au plus
+-- max ; all : tout afficher. Les marchands de ton camp seulement, et les créatures, du plus près au plus loin (distance
+-- réelle, sur ton continent) ; « stock limité » quand le marchand n'en a que quelques-uns ; une créature de donjon mène
+-- à l'entrée du donjon. Puis les herbes et filons (zones) et le désenchantement.
+function ns.ReagentWhere(id, max, all)
   local raw = id and ns.REAGENT_WHERE and ns.REAGENT_WHERE[id]
-  if not raw then return nil end
-  max = max or 4
+  local gather = id and ns.GatherZones(id)
+  local dis = id and ns.DisenchantSources(id)
+  if not (raw or gather or dis) then return nil end
+  max = all and 60 or max or 4
   local fac = UnitFactionGroup and UnitFactionGroup("player")
   fac = fac == "Alliance" and "A" or fac == "Horde" and "H" or nil
   local here = C_Map and C_Map.GetBestMapForUnit and select(2, pcall(C_Map.GetBestMapForUnit, "player"))
   local out = {}
   local function line(title, n, extra)
     local at = n.map and n.x
-    local l = { title, n.name .. (n.place and (" · " .. n.place) or "") .. (at and string.format(" (%.0f, %.0f)", n.x, n.y) or "") .. (extra or "") }
-    if at then l.way = { name = n.name, sub = title, zone = n.area, map = n.map, x = n.x, y = n.y } end
+    local inst = n.area and ns.INSTANCE_INFO and ns.INSTANCE_INFO[n.area]
+    local dist = n.dist and ns.DistanceText(n.dist)
+    local l = { title, n.name .. (n.place and (" · " .. n.place) or "") .. (inst and at and " (" .. ns.Tr("entrée") .. ")" or "")
+      .. (at and string.format(" (%.0f, %.0f)", n.x, n.y) or "") .. (dist and " · " .. dist or "") .. (extra or "") }
+    if at then l.way = { name = inst and n.place and (n.place .. " (" .. ns.Tr("entrée") .. ")") or n.name, sub = title, zone = n.area, map = n.map, x = n.x, y = n.y } end
     out[#out + 1] = l
   end
-  for part in tostring(raw):gmatch("[^;]+") do
+  for part in tostring(raw or ""):gmatch("[^;]+") do
     local kind, total, list = part:match("^(%a)(%d*):(.+)$")
     total = tonumber(total)
     if kind == "v" or kind == "d" or kind == "k" then
       local t = {}
       for x in list:gmatch("%d+") do
         local n = ns.RecipeNpc(x)
-        if n and not (kind == "v" and fac and n.side and n.side ~= fac) then t[#t + 1] = n end
+        if n and not (kind == "v" and fac and n.side and n.side ~= fac) then
+          n.dist = n.map and n.x and ns.DistanceTo and ns.DistanceTo(n.map, n.x, n.y) or nil
+          t[#t + 1] = n
+        end
       end
-      if kind == "v" then table.sort(t, function(a, b) local ha, hb = a.map == here, b.map == here; if ha ~= hb then return ha end return false end) end
+      -- Le plus près d'abord : distance réelle, sinon ta carte avant les autres
+      table.sort(t, function(a, b)
+        if (a.dist ~= nil) ~= (b.dist ~= nil) then return a.dist ~= nil end
+        if a.dist and b.dist and a.dist ~= b.dist then return a.dist < b.dist end
+        local ha, hb = a.map == here, b.map == here
+        if ha ~= hb then return ha end
+        return a.id < b.id
+      end)
       local title = kind == "v" and ns.Tr("Marchand") or kind == "d" and ns.Tr("Butin") or ns.Tr("Dépeçage")
       local limit = kind == "v" and ns.VendorLimited(id) and " · " .. ns.Tr("stock limité") or nil
-      local room = 2
+      local room = all and #t or 2
       for i = 1, math.min(room, #t) do if #out < max then line(title, t[i], limit) end end
       local rest = math.max(#t, total or 0) - math.min(room, #t)
-      if rest > 0 and #out < max then out[#out + 1] = { "", ns.FrEn("et " .. rest .. " autres", "and " .. rest .. " more") } end
+      if rest > 0 and #out < max then out[#out + 1] = { "", ns.FrEn("et " .. rest .. " autres", "and " .. rest .. " more"), more = true } end
     elseif kind == "f" and #out < max then
       local names = {}
       for m in list:gmatch("%d+") do
@@ -435,15 +494,35 @@ function ns.ReagentWhere(id, max)
       out[#out + 1] = { ns.Tr("Dans"), ns.CraftItemName(tonumber(list)) }
     end
   end
+  -- Herbe ou filon : les zones les plus fournies (clic : la carte avec les points)
+  if gather and #gather.zones > 0 and #out < max then
+    local names, room = {}, all and #gather.zones or 3
+    for i = 1, math.min(room, #gather.zones) do
+      local ok, mi = pcall(C_Map.GetMapInfo, gather.zones[i].map)
+      if ok and type(mi) == "table" and ns.isStr(mi.name) then names[#names + 1] = mi.name end
+    end
+    local rest = #gather.zones - math.min(room, #gather.zones)
+    if #names > 0 then
+      out[#out + 1] = { ns.RecipeLineLabel(gather.line), ns.FrEn("compétence " .. gather.skill, "skill " .. gather.skill) .. " · " .. table.concat(names, ", ")
+        .. (rest > 0 and ns.FrEn(" et " .. rest .. " autres", " and " .. rest .. " more") or ""), gather = gather, more = rest > 0 or nil }
+    end
+  end
+  if dis and #out < max then out[#out + 1] = { ns.Tr("Désenchantement"), dis } end
   -- Le titre n'est écrit que sur la première ligne de chaque sorte
   local title
   for _, l in ipairs(out) do if l[1] == title then l[1] = "" elseif l[1] ~= "" then title = l[1] end end
   return #out > 0 and out or nil
 end
+-- Il y a plus à voir que ce qui est montré (« et N autres ») : « Tout afficher » sert
+function ns.ReagentWhereMore(lines)
+  for _, l in ipairs(lines or {}) do if l.more then return true end end
+  return false
+end
 -- Le premier endroit où aller (avec sa position) : repère et carte
 function ns.ReagentGo(id)
   for _, l in ipairs(ns.ReagentWhere(id, 8) or {}) do
     if l.way then ns.GoTo(l.way.map, l.way.x, l.way.y, l.way.name, true) return true end
+    if l.gather and ns.GatherShow then ns.GatherShow(l.gather.zones[1].map, nil, { l.gather.zones[1].node }) return true end
   end
   return false
 end
