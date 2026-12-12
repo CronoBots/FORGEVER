@@ -78,6 +78,15 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 - **Calculateur de faveurs** (Caisses et commissions) : les caisses à acheter et à remplir pour un objectif de faveurs,
   au moins cher, ce que tu as déjà d'abord, bonus d'héritage +15 % et étiquette +50 compris.
 - **Préparer la suite** : Tous les objets par emplacement, jusqu'au niveau choisi, par source ; tous les enchantements d'un emplacement (clic droit sur sa case) ; ensembles à ton nom ; poids gardés sous un nom.
+- **Rappel des buffs** : pour chaque buff, où te prévenir (monde, donjon, raid, JcJ) et pour quelle spé.
+- **Temps de recharge** : choisis ceux qui sont annoncés (à l'écran et sur la barre d'infos).
+- **Repères de quête** : cinq places autour de la barre de nom, et un décalage au choix.
+- **Discussion** : toutes les tailles de texte de 10 à 24.
+- **Marchand** : Maj maintenu en ouvrant le marchand suspend la réparation ; un mot à l'écran quand l'or manque.
+- **Sacs** : places libres en rouge à 2 ou moins ; Maj + Alt + clic droit au choix pour marquer un objet.
+- **Minicarte carrée** : boutons du zoom au coin ; Maj + clic droit sur un bouton de FORGEVER pour la liste de courses ;
+  le bouton de la barre se remet à sa place.
+- **Jets de butin** : accrochés à la fenêtre du donjon, du côté choisi ou en les glissant près d'un bord.
 
 ## Installation
 
@@ -117,6 +126,9 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
 | `/wfo verif` | Vérifier que le jeu fournit toutes les fonctions utilisées par l'addon (fait aussi tout seul à chaque connexion) |
 | `/wfo où` | Ta zone et tes coordonnées |
 | `/wfo merci` | Les derniers buffs reçus d'autres joueurs |
+| `/wfo partage` | Proposer tes quêtes à ton groupe (celles du donjon où tu es, sinon toutes), avec le partage du jeu |
+| `/wfo erreurs effacer` | Effacer les erreurs de l'addon notées |
+| `/wfo livres effacer` | Retirer les marques de livres posées à la main |
 | `/rl` | Recharger l'interface |
 | `/wfo notes` | Les nouveautés de cette version (la fenêtre s'ouvre seule à la première connexion après une mise à jour, dans la langue de l'interface) |
 
