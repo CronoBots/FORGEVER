@@ -2198,7 +2198,7 @@ local function showBankGrid(c, q)
   GUILD_GRID.log = b.log or {}
   GUILD_GRID.logEmpty = b.logT and "Aucun dépôt ni retrait dans le journal de la banque."
     or "Pas encore lus : ils arrivent à la prochaine ouverture de la banque de guilde (journal du jeu)."
-  showItemGrid(c, q, GUILD_GRID)
+  ns.ShowItemGrid(c, q, GUILD_GRID)
 end
 
 -- Copie sans rangement (envoyée par une version plus ancienne de l'addon) : objets rangés par catégorie
@@ -2342,7 +2342,7 @@ GUILD_TABS.bank = function()
     end
     list[#list + 1] = { title = "Banque de guilde", quality = 1, icon = BAG_ICON, sub = bankSeen(c),
       tip = "Mise à jour à chaque ouverture de la banque par un membre qui a l'addon.", right = ns.MoneyText(c.money or 0) }
-    bankTabRows(c.layout, q, list, "Onglet que le membre qui a ouvert la banque ne peut pas voir",
+    ns.BankTabRows(c.layout, q, list, "Onglet que le membre qui a ouvert la banque ne peut pas voir",
       "Pas encore reçu : il arrive à la prochaine ouverture de la banque")
     return list, BANK_NOT_SEEN
   end

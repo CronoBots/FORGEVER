@@ -648,8 +648,13 @@ function ns:AHBudgetPlan(budget, ups)
   return plan, used, gain
 end
 
--- Recherche d'un objet dans la fenêtre de l'hôtel des ventes de Blizzard, lancée par ton clic (composants d'un
--- enchantement…) : la liste s'affiche dans la fenêtre du jeu, l'achat reste à toi. Vrai si la recherche est partie.
+-- Recherche d'un objet à l'hôtel des ventes, lancée par ton clic (composants d'un enchantement…) : dans notre onglet
+-- FORGEVER, vue « Acheter » ; l'achat reste à toi. Vrai si la recherche est partie.
+-- Jamais dans la fenêtre de Blizzard : changer son onglet depuis l'addon (SetDisplayMode, StartSearch) marquait son mode
+-- d'affichage comme écrit par FORGEVER ; le jeu le relit à chaque clic droit dans les sacs, hôtel des ventes ouvert, et
+-- bloquait alors l'utilisation de l'objet au nom de FORGEVER (UseContainerItem, rapports de la guilde du 08 et 10/12/2026,
+-- Blizzard_AuctionHouseFrame.lua : IsListingAuctions). Il reste ainsi d'une visite à l'autre (rouverte, la fenêtre ne
+-- réécrit pas un mode déjà « Acheter »).
 function ns:SearchAH(id)
   id = tonumber(id)
   if not id then return false end
@@ -664,24 +669,8 @@ function ns:SearchAH(id)
     ns.Notice("Ouvre l'hôtel des ventes, puis clique à nouveau sur « " .. name .. " » : il y sera cherché.")
     return false
   end
-  -- Fenêtre moderne : onglet « Acheter », nom dans la barre de recherche, recherche lancée
-  local f = AuctionHouseFrame
-  if f and f:IsShown() and f.SearchBar then
-    if f.SetDisplayMode and AuctionHouseFrameDisplayMode and AuctionHouseFrameDisplayMode.Buy then
-      pcall(f.SetDisplayMode, f, AuctionHouseFrameDisplayMode.Buy)
-    end
-    local sb = f.SearchBar
-    if sb.SetSearchText then pcall(sb.SetSearchText, sb, name)
-    elseif sb.SearchBox and sb.SearchBox.SetText then sb.SearchBox:SetText(name) end
-    if sb.StartSearch and pcall(sb.StartSearch, sb) then return true end
-  end
-  -- Ancienne fenêtre : onglet « Parcourir », nom, recherche
-  if AuctionFrame and AuctionFrame:IsShown() and BrowseName and AuctionFrameBrowse_Search then
-    if AuctionFrameTab1 and AuctionFrameTab_OnClick then pcall(AuctionFrameTab_OnClick, AuctionFrameTab1) end
-    BrowseName:SetText(name)
-    if pcall(AuctionFrameBrowse_Search) then return true end
-  end
-  ns.Notice("Recherche impossible dans cette fenêtre de l'hôtel des ventes : cherche « " .. name .. " » à la main.")
+  if ns.AHTabFind and ns.AHTabFind(name) then return true end
+  ns.Notice("Recherche impossible : ouvre l'onglet FORGEVER de l'hôtel des ventes et cherche « " .. name .. " ».")
   return false
 end
 

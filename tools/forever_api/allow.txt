@@ -13,10 +13,7 @@ Auctionator addon prix de l'addon Auctionator s'il est installé, lu seulement s
 
 # Ancien hôtel des ventes (Forever : C_AuctionHouse, utilisé en premier)
 AuctionFrame absent fenêtre de l'ancien hôtel des ventes (Blizzard_AuctionUI, absent de Forever)
-AuctionFrameTab1 absent onglet de l'ancien hôtel des ventes
 AuctionFrameTab_OnClick absent fonction de l'ancien hôtel des ventes
-AuctionFrameBrowse_Search absent fonction de l'ancien hôtel des ventes
-BrowseName absent champ de recherche de l'ancien hôtel des ventes
 GetQuestLogIndexByID verifier appelée par l'interface de Blizzard mais absente du client Forever (/wfo verif, 09/12/2026) ; C_QuestLog.IsOnQuest en premier
 
 # Anciennes options de l'interface (Forever : Settings.RegisterAddOnCategory, utilisé en premier)

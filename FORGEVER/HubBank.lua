@@ -128,7 +128,7 @@ end
 -- Vue « Par type » : un titre par groupe (avec son nombre d'objets), puis ses objets en cases, ligne après ligne ;
 -- dans la liste défilante de la fenêtre. La recherche ne garde que les objets trouvés.
 local TG_GAP, TG_HEAD = 6, 28
-function showBankByType(layout, q, emptyText)
+function ns.ShowBankByType(layout, q, emptyText)
   ns._HideRows()
   if hub.bankGrid then hub.bankGrid:Hide() end
   hub.free:SetText(""); hub.scroll:Show()
@@ -191,7 +191,7 @@ function showBankByType(layout, q, emptyText)
 end
 
 -- Liste de la banque rangée par type : un titre par groupe, une ligne par objet (sous-type, piles, total)
-function bankTypeRows(layout, q, list)
+function ns.BankTypeRows(layout, q, list)
   for _, g in ipairs(ns.BankByType(layout, q)) do
     list[#list + 1] = { header = g.label, count = #g.items }
     for _, it in ipairs(g.items) do
@@ -302,7 +302,7 @@ end
 -- src : ce qui change d'une banque à l'autre : title, tabKey (onglet retenu), notSeen, hidden, missing (messages),
 -- log et logEmpty (derniers mouvements), noLog (pas de bloc « Derniers mouvements » : banque d'un personnage),
 -- noWho, onMore (« Tout l'historique »), refresh (objets reçus du jeu)
-function showItemGrid(c, q, src)
+function ns.ShowItemGrid(c, q, src)
   -- (un quadrillage par côté : celui de la guilde est plus grand)
   local wide = hub.side == "guild"
   hub.bankGrids[wide] = hub.bankGrids[wide] or buildBankGrid(wide)
@@ -400,7 +400,7 @@ end
 
 -- Liste d'une banque, onglet par onglet, dans l'ordre des cases du jeu (colonne par colonne) ; un même objet sur une
 -- seule ligne, à la place de sa première case, avec le total de ses piles
-function bankTabRows(layout, q, list, hiddenText, missingText)
+function ns.BankTabRows(layout, q, list, hiddenText, missingText)
   local GetInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
   for _, L in ipairs(layout or {}) do
     local rows, seen = {}, {}

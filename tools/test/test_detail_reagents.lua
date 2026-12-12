@@ -71,28 +71,23 @@ local said = table.concat(SCREEN, " | ")
 print("  discussion :", said)
 check("HV fermé : « Ouvre l'hôtel des ventes… Grand éclat brillant »", said:find("Ouvre l'hôtel des ventes", 1, true) and said:find("Grand éclat brillant", 1, true))
 
--- Clic, hôtel des ventes ouvert : onglet Acheter, nom dans la recherche, recherche lancée
-local searched, mode, started
-AuctionHouseFrameDisplayMode = { Buy = "BUY" }
+-- Clic, hôtel des ventes ouvert : cherché dans notre onglet (vue Acheter), jamais dans la fenêtre de Blizzard
+-- (test_ahtab.lua : son onglet changé par l'addon bloquait ensuite le clic droit dans les sacs)
+local searched, touched = {}, false
 AuctionHouseFrame = {
   IsShown = function() return true end,
-  SetDisplayMode = function(_, m) mode = m end,
-  SearchBar = { SetSearchText = function(_, t) searched = t end, StartSearch = function() started = true end },
+  SetDisplayMode = function() touched = true end,
+  SearchBar = { SetSearchText = function() touched = true end, StartSearch = function() touched = true end },
 }
+local realFind = ns.AHTabFind
+ns.AHTabFind = function(q) searched[#searched + 1] = q; return true end
 local ok = ns:SearchAH(14344)
 rows[2]:GetScript("OnClick")(rows[2])
-check("HV ouvert : recherche partie", ok == true and started == true)
-check("HV ouvert : onglet Acheter et nom du composant cliqué", mode == "BUY" and searched == "Essence éternelle supérieure")
-
--- Ancienne fenêtre de l'hôtel des ventes
+check("HV ouvert : recherche partie, dans notre onglet", ok == true and searched[1] ~= nil)
+check("HV ouvert : nom du composant cliqué ; fenêtre de Blizzard pas touchée", searched[2] == "Essence éternelle supérieure" and not touched,
+  table.concat(searched, ","))
+ns.AHTabFind = realFind
 AuctionHouseFrame = nil
-local typed, browsed
-AuctionFrame = { IsShown = function() return true end }
-BrowseName = { SetText = function(_, t) typed = t end }
-AuctionFrameBrowse_Search = function() browsed = true end
-rows[3]:GetScript("OnClick")(rows[3])
-check("ancienne fenêtre : nom tapé et recherche lancée", typed == "Poussière d'illusion" and browsed == true)
-AuctionFrame, BrowseName, AuctionFrameBrowse_Search = nil, nil, nil
 
 -- Maj + clic : lien dans la discussion, pas de recherche
 local linked

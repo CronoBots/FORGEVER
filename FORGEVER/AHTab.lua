@@ -1778,8 +1778,10 @@ local function build(parent)
     p.tabs[i] = makeButton(p, v[2], v[3], 28, function() setView(v[1]) end, "seg")
     p.tabs[i]:SetPoint("TOPLEFT", at, -12); at = at + v[3] + 2
   end
+  -- Fermer : on demande au jeu de finir l'échange avec le commissaire-priseur, et c'est lui qui range sa fenêtre. Fermée
+  -- depuis l'addon (HideUIPanel), sa fermeture (sacs refermés, fenêtres de confirmation) passait au nom de FORGEVER.
   p.close = makeButton(p, "×", 26, 26, function()
-    if HideUIPanel and not InCombatLockdown() then HideUIPanel(parent) else parent:Hide() end
+    if C_AuctionHouse and C_AuctionHouse.CloseAuctionHouse then C_AuctionHouse.CloseAuctionHouse() end
   end, "ghost")
   p.close:SetPoint("TOPRIGHT", -10, -13)
   p.scan = makeButton(p, "Lire les prix", 90, 28, function() ns:ScanAH(); refresh() end, "primary"); p.scan:SetPoint("RIGHT", p.close, "LEFT", -6, 0)
@@ -1896,6 +1898,21 @@ end
 local function autoOpen()
   if not (tab:IsShown() and ns:ConfortOn("ahOpen")) then return end
   C_Timer.After(0, function() if ns:IsAHOpen() and not panel:IsShown() then showPanel(true) end end)
+end
+
+-- Chercher un objet par son nom dans notre onglet, vue « Acheter » (les boutons « Chercher à l'HV » de l'addon) : vrai si
+-- la recherche est partie. Rien n'est demandé à la fenêtre de Blizzard (voir ns:SearchAH, Auction.lua).
+function ns.AHTabFind(q)
+  q = strtrim(q or "")
+  if q == "" or not ns:IsAHOpen() then return false end
+  if not panel then ns:AttachAHTab() end
+  if not (panel and panel.left and panel.left.search) then return false end
+  if not panel:IsShown() then showPanel(true) end
+  if S.view ~= "buy" then setView("buy") end
+  panel.left.search:SetText(q)
+  S.sel = nil
+  search(q)
+  return true
 end
 
 function ns:AttachAHTab()

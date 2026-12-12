@@ -657,6 +657,36 @@ do
   tab.LeftActive = nil
 end
 
+-- « Chercher à l'HV » (composants, caisses, guide de métier) : dans notre onglet, vue Acheter ; la fenêtre de Blizzard
+-- n'est jamais touchée (rapports de la guilde du 08 et 10/12/2026 : son mode d'affichage changé par l'addon bloquait
+-- ensuite le clic droit dans les sacs, UseContainerItem au nom de FORGEVER)
+do
+  local touched = {}
+  AuctionHouseFrameDisplayMode = { Buy = "BUY" }
+  AuctionHouseFrame.SetDisplayMode = function() touched[#touched + 1] = "SetDisplayMode" end
+  AuctionHouseFrame.SearchBar = { SetSearchText = function() touched[#touched + 1] = "SetSearchText" end,
+    StartSearch = function() touched[#touched + 1] = "StartSearch" end }
+  local hidden = HideUIPanel
+  HideUIPanel = function() touched[#touched + 1] = "HideUIPanel" end
+
+  local before = sent("browse")
+  P:Hide(); ns._AHSetView("sell")
+  local id = 2770
+  local ok = ns:SearchAH(id)
+  RunTimers()
+  check("« Chercher à l'HV » : notre onglet s'ouvre sur Acheter, l'objet cherché", ok == true and P:IsShown() and S.view == "buy"
+    and P.left.search:GetText() == "Minerai de cuivre" and sent("browse") == before + 1 and last("browse")[2].searchString == "Minerai de cuivre",
+    tostring(ok) .. " " .. tostring(S.view) .. " " .. tostring(P.left.search:GetText()))
+  check("… la fenêtre de Blizzard n'est pas touchée (ni onglet, ni recherche)", #touched == 0, table.concat(touched, ","))
+  -- Le × de notre onglet : le jeu range sa fenêtre lui-même
+  local closed = 0
+  C_AuctionHouse.CloseAuctionHouse = function() closed = closed + 1 end
+  P.close._scripts.OnClick(P.close, "LeftButton")
+  check("× : on demande au jeu de fermer l'hôtel des ventes, sa fenêtre n'est pas fermée par l'addon", closed == 1 and #touched == 0, table.concat(touched, ","))
+  HideUIPanel = hidden
+  AuctionHouseFrame.SetDisplayMode, AuctionHouseFrame.SearchBar, C_AuctionHouse.CloseAuctionHouse = nil, nil, nil
+end
+
 -- Place de l'onglet (capture du 11/12/2026) : trois onglets du jeu posés sur la fenêtre, quatre d'un autre addon rangés
 -- dans un cadre à part. Le nôtre doit être à droite du dernier, jamais dessous, et accroché à la fenêtre seule.
 local function at(kind, l, r, top, h, kids)

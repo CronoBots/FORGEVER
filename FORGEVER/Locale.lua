@@ -2598,6 +2598,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Recherche de groupe filtrée"] = "Filtered group finder",
   ["Recherche des bonnes affaires"] = "Looking for good deals",
   ["Recherche en cours"] = "Searching",
+  ["Recherche impossible : ouvre l'onglet FORGEVER de l'hôtel des ventes et cherche"] = "Can't search: open the FORGEVER tab of the auction house and search for",
   ["Recherche impossible dans cette fenêtre de l'hôtel des ventes : cherche"] = "Can't search in this auction house window: search for",
   ["Rechercher : boss, objet, recette, page"] = "Search: boss, item, recipe, page",
   ["Rechercher dans la banque"] = "Search the bank",

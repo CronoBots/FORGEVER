@@ -1804,7 +1804,7 @@ PAGE_FUNCS.bags = function()
   -- Par type : tous les onglets réunis, rangés en Équipement, Consommables, Composants… (HubBank.lua)
   if view == "type" then
     if not r.bankLayout then showRows({}, notSeenText(who)) return end
-    showBankByType(r.bankLayout, q, q ~= "" and "Aucun objet de cette banque ne correspond à la recherche." or "Banque vide.")
+    ns.ShowBankByType(r.bankLayout, q, q ~= "" and "Aucun objet de cette banque ne correspond à la recherche." or "Banque vide.")
     return
   end
   if view == "grid" then
@@ -1812,16 +1812,16 @@ PAGE_FUNCS.bags = function()
     BANK_SRC.notSeen = notSeenText(who)
     BANK_SRC.refresh = function()
       local r2 = ns:Inventories()[who] or {}
-      showItemGrid({ layout = r2.bankLayout }, hub.query and ns.Fold(hub.query) or "", BANK_SRC)
+      ns.ShowItemGrid({ layout = r2.bankLayout }, hub.query and ns.Fold(hub.query) or "", BANK_SRC)
     end
-    showItemGrid({ layout = r.bankLayout }, q, BANK_SRC)
+    ns.ShowItemGrid({ layout = r.bankLayout }, q, BANK_SRC)
     return
   end
   local list = {}
   if r.bankLayout then
     list[#list + 1] = { title = "Banque de " .. name, quality = 1, icon = BANK_ICON, sub = "Vue le " .. date("%d/%m à %H:%M", r.bankT or 0),
       tip = PRIVATE, right = r.bankSize and ((r.bankSize - (r.bankFree or 0)) .. "/" .. r.bankSize .. " cases") or nil }
-    bankTypeRows(r.bankLayout, q, list)
+    ns.BankTypeRows(r.bankLayout, q, list)
   end
   showRows(list, r.bankLayout and (q ~= "" and "Aucun objet de cette banque ne correspond à la recherche." or "Banque vide.") or notSeenText(who))
 end
