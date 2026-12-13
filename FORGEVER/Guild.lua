@@ -701,11 +701,24 @@ local function questDone(id)
   if IsQuestFlaggedCompleted then local ok, v = pcall(IsQuestFlaggedCompleted, id); if ok and v then return true end end
   return false
 end
+-- Clé d'accès : dans tes sacs ou ta banque ; une clé que tu as eue compte encore (certaines sont utilisées ou détruites)
+local function keysHad()
+  if not (ns.db and ns.ConfortChar) then return nil end
+  local c = ns.ConfortChar()
+  c.keysHad = c.keysHad or {}
+  return c.keysHad
+end
 local function hasItem(id)
+  local had = keysHad()
+  if had and had[id] then return true end
   local f = (C_Item and C_Item.GetItemCount) or GetItemCount
   if not f then return false end
   local ok, n = pcall(f, id, true)
-  return ok and (n or 0) > 0
+  if ok and (n or 0) > 0 then
+    if had then had[id] = true end
+    return true
+  end
+  return false
 end
 
 local function questInLog(id)

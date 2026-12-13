@@ -77,6 +77,8 @@ local OLDCGIC = C_Item.GetItemCount
 C_Item.GetItemCount = function(id) return BAGK[id] or 0 end
 check("clé des égouts dans le sac : accès fait", ns:AttuneProgress(dk).done)
 GetItemCount, C_Item.GetItemCount = OLDGIC, OLDCGIC
+check("clé des égouts plus dans le sac (utilisée) : l'accès compte encore", ns:AttuneProgress(dk).done and ns.ConfortChar().keysHad[277507])
+ns.ConfortChar().keysHad = nil
 
 -- Fiche : étapes dans le 16e champ, relues par un autre membre
 local rec = ns:UpdateMyRecord()

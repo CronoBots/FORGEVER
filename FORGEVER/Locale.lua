@@ -4472,6 +4472,8 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["clic sur ta spé en haut de la fenêtre"] = "click your spec at the top of the window",
   ["clique sur les créneaux où tu es disponible. Chaque semaine est indépendante"] = "click the time slots when you are available. Each week is independent",
   ["clé / auto / liste] : choisir la spé"] = "key / auto / list]: choose the spec",
+  ["clé d'accès"] = "attunement key",
+  ["clés d'accès"] = "attunement keys",
   ["coché à la main"] = "checked by hand",
   ["collecté"] = "collected",
   ["collectés"] = "collected",

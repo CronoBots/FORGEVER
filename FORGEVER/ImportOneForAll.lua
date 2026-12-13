@@ -166,6 +166,19 @@ local function importPlaces()
   if lang and db.lang == nil and ns.ClientLanguage and ns.ClientLanguage() ~= lang then db.lang = lang; db.langV2 = true; n = n + 1 end
   noteIf(n > 0, "la place de tes fenêtres")
 end
+-- Clés d'accès que tu as eues là-bas (CharDB.attuneItems[objet]) : elles comptent encore, même utilisées ou détruites
+local function importKeys()
+  local list, c, n = tbl(C().attuneItems), ns.ConfortChar(), 0
+  if not list then return end
+  local keys = {}
+  for _, a in ipairs(ns.ATTUNEMENTS or {}) do for _, it in ipairs(a.items or {}) do keys[it] = true end end
+  c.keysHad = c.keysHad or {}
+  for id, on in pairs(list) do
+    id = int(id)
+    if id and on and keys[id] and not c.keysHad[id] then c.keysHad[id] = true; n = n + 1 end
+  end
+  note(n, "clé d'accès", "clés d'accès")
+end
 local function importChatFont()
   local orig, c = tbl(C().chatFontOrig), ns.ConfortChar()
   if not (orig and c.chatFont) then return end
@@ -1502,7 +1515,7 @@ local CHARACTER = {
   { "lists", importItemLists }, { "wish", importOldWishlist }, { "buffs", importBuffs }, { "gearSets", importGearSets },
   { "weights", importWeights }, { "gearSpec", importGearSpec }, { "runs", importRuns }, { "flights", importFlightsKnown }, { "books", importBooks },
   { "pets", importPets }, { "realsDay", importRealsDay }, { "prep", importPrepHide }, { "budget", importBudget }, { "bank", importBank }, { "plan", importPlanChar },
-  { "profile", importProfileChoice }, { "games", importGames }, { "favor", importFavor }, { "chatFont", importChatFont },
+  { "profile", importProfileChoice }, { "games", importGames }, { "favor", importFavor }, { "chatFont", importChatFont }, { "keys", importKeys },
 }
 local function run(flags, parts)
   for _, p in ipairs(parts) do
