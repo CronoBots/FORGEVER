@@ -22,9 +22,19 @@ C_SpellBook = { GetNumSpellBookSkillLines = function() return 1 end, GetSpellBoo
   HasPetSpells = function() return 0 end, IsSpellKnown = function() return false end }
 
 -- Arbres de talents du jeu : nœud = 1000 × classe + numéro du talent ; le jeu donne le sort de chaque nœud
-C_ClassTalents = { GetActiveConfigID = function() return 77 end }
+-- Ta classe (chasseur) : ta configuration 77 ; une autre classe : seulement dans l'aperçu d'arbre, une fois préparé
+local VIEWED, VIEWS = nil, {}
+Constants = Constants or {}
+Constants.TraitConsts = { VIEW_TRAIT_CONFIG_ID = -3 }
+GetSpecializationInfoForClassID = function(cls, i) return cls * 100 + i end
+C_ClassTalents = { GetActiveConfigID = function() return 77 end,
+  InitializeViewLoadout = function(spec, level) VIEWED = math.floor(spec / 100); VIEWS[#VIEWS + 1] = VIEWED end,
+  ViewLoadout = function() return true end }
 C_Traits = {
-  GetNodeInfo = function(_, node) return { ID = node, entryIDs = { node + 100000 } } end,
+  GetNodeInfo = function(config, node)
+    local cls = math.floor(node / 1000)
+    if (config == 77 and cls == 3) or (config == -3 and cls == VIEWED) then return { ID = node, entryIDs = { node + 100000 } } end
+  end,
   GetEntryInfo = function(_, entry) return { definitionID = entry + 100000 } end,
   GetDefinitionInfo = function(def)
     local node = def - 200000
@@ -343,6 +353,7 @@ check("plan de talents 2 (sans ordre) : rangée par rangée", codes(H[2]) == "2,
 check("plan choisi inchangé", ns.TalentPlanSlot("HUNTER") == 1)
 local W = ns.db.talentPlanner.WARRIOR
 check("plan déjà fait ici : gardé, l'autre plan rempli", codes(W[1]) == "1" and codes(W[2]) == "1,1,1", codes(W[2]))
+check("autre classe : lue dans l'aperçu d'arbre du jeu", VIEWS[1] == 1, VIEWS[1])
 
 -- Une seule fois : ce que tu retires ensuite ne revient pas
 local before = #SCREEN

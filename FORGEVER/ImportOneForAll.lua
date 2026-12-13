@@ -935,16 +935,32 @@ local function codesOf(token, st, config, trees)
   for _, x in ipairs(rest) do for _ = 1, x.n do seq[#seq + 1] = x.e.code end end
   return seq
 end
+-- Les talents d'une autre classe ne se lisent que dans l'aperçu d'arbre du jeu (celui d'un lien de talents) : lecture
+-- seule, rien n'est appris ni changé
+local function viewConfig(token, d)
+  local view = Constants and Constants.TraitConsts and Constants.TraitConsts.VIEW_TRAIT_CONFIG_ID
+  local CT = C_ClassTalents
+  if not (view and d and d.id and CT and CT.InitializeViewLoadout and CT.ViewLoadout and GetSpecializationInfoForClassID) then return nil end
+  local spec = call(GetSpecializationInfoForClassID, d.id, 1)
+  if type(spec) == "number" and pcall(CT.InitializeViewLoadout, spec, 60) then
+    local ok, res = pcall(CT.ViewLoadout, {})
+    if ok and res ~= false then return view end
+  end
+end
 local function importTalents()
   local plans, presets = tbl(A().talentPlans) or {}, tbl(A().talentPresets) or {}
   if not (next(plans) or next(presets)) or not (ns.TALENT_CLASSES and ns.TalentPlanOf and ns.TalentPlanAdd) then return end
-  local config, n = traitConfig(), 0
+  -- Arbres du jeu pas encore prêts, ou en combat : repris à la prochaine connexion
+  local mine, n = traitConfig(), 0
+  if not mine or (InCombatLockdown and InCombatLockdown()) then return "later" end
+  local _, myToken = UnitClass("player")
   for token, d in pairs(ns.TALENT_CLASSES) do
     local id = d.id
     local cands = {}
     for _, p in ipairs(tbl(presets[id]) or {}) do cands[#cands + 1] = p end
     cands[#cands + 1] = plans[id]
     local trees = (#cands > 0) and ns.TalentClassTrees(token)
+    local config = trees and (token == myToken and mine or viewConfig(token, d))
     if trees and config then
       local seen = {}
       for slot = 1, 2 do
@@ -1244,7 +1260,8 @@ local function run(flags, parts)
     if not flags[p[1]] then
       flags[p[1]] = true
       local ok, err = pcall(p[2])
-      if not ok then report(err) end
+      if not ok then report(err)
+      elseif err == "later" then flags[p[1]] = nil end -- (pas encore possible : retenté à la prochaine connexion)
     end
   end
 end

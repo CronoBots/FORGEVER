@@ -102,6 +102,11 @@ local function save(force)
 end
 ns._SaveCharDetailThrottled = save -- (tests)
 local f = CreateFrame("Frame")
+-- À la déconnexion même, le client de Forever répond 0 d'expérience sur 0, aucun repos, et « pas à l'auberge » : tout est
+-- relu quand tu demandes à partir (Déconnexion, Quitter : la valeur est encore juste), et PLAYER_LOGOUT ne note que l'heure
+for _, fn in ipairs({ "Logout", "Quit", "ForceQuit" }) do
+  if hooksecurefunc and type(_G[fn]) == "function" then hooksecurefunc(fn, function() save(true) end) end
+end
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_UPDATE_RESTING", "PLAYER_LEVEL_UP", "PLAYER_XP_UPDATE", "PLAYER_LOGOUT" }) do
   pcall(f.RegisterEvent, f, e)
 end
@@ -112,5 +117,8 @@ f:SetScript("OnEvent", function(_, e)
     if h and h[ns.charKey] == "login" then h[ns.charKey] = nil; if not next(h) then ns.db.charsHidden = nil end end
     if C_Timer then C_Timer.After(5, function() save(true) end) end
   elseif e == "PLAYER_XP_UPDATE" then save(false)
+  elseif e == "PLAYER_LOGOUT" then
+    local m = ns.db and ns.charKey and ns:ConfortOn("charDetail") and ns.db.charMore and ns.db.charMore[ns.charKey]
+    if m and m.t then m.t = time() end
   else save(true) end
 end)

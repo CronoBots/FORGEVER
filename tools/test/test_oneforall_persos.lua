@@ -118,6 +118,13 @@ check("chaîne paladin : pas pour un chasseur", find(function(d) return d.titleI
 ns:SaveCharDetail()
 local m = ns.CharDetail(ns.charKey)
 check("détail gardé : lieu, repos, réputations", m and m.zone and m.sub == "Auberge" and m.resting and m.rested == 2000 and m.reps[529] == 6, m and m.zone)
+-- À la déconnexion, le client répond 0 sur 0 et « pas à l'auberge » : seule l'heure est notée
+local oX, oM, oE, oR = UnitXP, UnitXPMax, GetXPExhaustion, IsResting
+UnitXP, UnitXPMax, GetXPExhaustion, IsResting = function() return 0 end, function() return 0 end, function() return 0 end, function() return false end
+local t0 = m.t; m.t = t0 - 50
+FireEvent("PLAYER_LOGOUT")
+check("déconnexion : expérience et repos gardés, heure notée", m.xpMax == 8000 and m.rested == 2000 and m.resting == true and m.t >= t0, m.xpMax)
+UnitXP, UnitXPMax, GetXPExhaustion, IsResting = oX, oM, oE, oR
 local est = ns.RestedNow({ xp = 0, xpMax = 8000, rested = 0, resting = true, level = 30, t = time() - 8 * 3600 })
 check("repos estimé : 5 % d'un niveau par 8 h à l'auberge", est and math.abs(est - 400) < 1, est)
 local capped = ns.RestedNow({ xp = 0, xpMax = 8000, rested = 0, resting = true, level = 30, t = time() - 1000 * 3600 })
