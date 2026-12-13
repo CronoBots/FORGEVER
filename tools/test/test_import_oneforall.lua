@@ -126,7 +126,9 @@ OneForAllCharDB = {
   buffSpecs = { ["Aura de précision"] = 1, ["Aspect du faucon"] = 7 },
   buffIDs = { ["Aura de précision"] = 19506, ["Aspect du faucon"] = 13165, ["Sort maison"] = 99999, ["Huile de sorcier@mh"] = "i3829", ["Élixir de force"] = "i2454" },
   gearSets = { { name = "Résistance feu", icon = "Interface\\Icons\\Spell_Fire_Fire", items = { [1] = "item:1234:0:0", [5] = "item:5678", [4] = "item:99", [6] = false } },
-    { name = "Pêche", items = { [16] = "item:7777" } }, { name = "Vide", items = {} }, "bizarre" },
+    { name = "Pêche", items = { [16] = "item:7777" } }, { name = "Vide", items = {} }, "bizarre",
+    { name = "Précision", specs = { s2 = true }, items = { [1] = "item:4444" } } },
+  gearSpec = "custom", gvOther = { s1 = true },
   gearProfiles = { { name = "Esquive", w = { dodge = 24, sta = 1.5, sp = 0.5, shit = 3, hit = 5, dpsmelee = 3, speed = 9 } }, { name = "Actif" }, { name = "Tank", w = { sta = 1 } } },
   gearProfile = 2, gearCustom = { agi = 2, crit = 20 },
   runs = {
@@ -258,6 +260,12 @@ check("poids : esquive par 1 % → par point", wp.Esquive and wp.Esquive.w.DODGE
 check("poids : sorts, toucher, arme", wp.Esquive and wp.Esquive.w.SP == 0.5 and wp.Esquive.w.SPDMG == 0.5 and wp.Esquive.w.HIT == 5 and wp.Esquive.w.DPS == 3)
 check("poids du profil actif (gardés à part là-bas)", wp.Actif and wp.Actif.w.AGI == 2 and wp.Actif.w.CRIT == 20 and wp.Actif.class == "HUNTER")
 check("poids du même nom déjà ici : gardés", wp.Tank.w.STA == 9 and wp.Tank.class == "WARRIOR")
+local prec = sets["Précision"]
+check("ensemble lié à une spé là-bas : l'ensemble de cette spé, sous son nom", prec and not prec.free and prec.key == ns:ClassProfileKeys()[2] and prec.set.s[1] == "item:4444", prec and prec.key)
+local myKey = ns:GetProfileKey()
+check("ses poids choisis là-bas : ceux de ta spé ici", ns.db.weights[myKey] and ns.db.weights[myKey].AGI == 2, myKey)
+local hid = ns.ConfortChar().tipSpecsHidden or {}
+check("autres spés dans l'infobulle : celle choisie là-bas", ns.opts.tooltipSpecs == true and not hid[ns:ClassProfileKeys()[1]] and hid[ns:ClassProfileKeys()[3]])
 
 -- Donjons
 local _, runs, best = ns._Run()

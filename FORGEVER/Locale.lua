@@ -5422,6 +5422,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["tes boutons de la minicarte"] = "your minimap buttons",
   ["tes listes d'objets pour tes autres personnages"] = "your item lists for your other characters",
   ["tes parties des jeux de la guilde"] = "your guild game results",
+  ["tes poids choisis"] = "your chosen weights",
   ["tes prix des marchands"] = "your vendor prices",
   ["tes recettes seront lues et partagées"] = "window once: your recipes will be read and shared",
   ["tes réglages de la barre et des mises à jour"] = "your info bar and update settings",

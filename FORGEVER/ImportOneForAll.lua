@@ -269,6 +269,16 @@ end
 ---------------------------------------------------------------------------
 local SET_SLOTS = {}
 for _, s in ipairs({ 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }) do SET_SLOTS[s] = true end
+-- Spé de là-bas (s1-s3 : un arbre de ta classe, s4 : l'ours du druide) → profil de FORGEVER pour cet arbre
+local function profileOfTree(i)
+  i = int(i)
+  if not (i and ns.ClassProfileKeys and ns._TreeOfKey) then return nil end
+  for _, k in ipairs(ns:ClassProfileKeys()) do
+    local t = ns._TreeOfKey(k)
+    if tostring(k):find("BEAR", 1, true) then t = 4 end
+    if t == i then return k end
+  end
+end
 local function importGearSets()
   local src = tbl(C().gearSets)
   if not src then return end
@@ -289,7 +299,15 @@ local function importGearSets()
       end
       -- (son icône choisie là-bas : une texture ou un numéro de fichier, comme « Nom et icône » ici)
       local icon = str(set.icon) or int(set.icon)
-      if count > 0 then mine["n:" .. name] = { s = s, t = now(), icon = icon }; n = n + 1 end
+      -- Lié à une seule spé là-bas : rangé comme l'ensemble de cette spé (flèche bleue, spé changée en le mettant),
+      -- sous son nom ; la place est déjà prise, ou un jeu de poids : un ensemble à ton nom
+      local spec
+      for key, on in pairs(tbl(set.specs) or {}) do
+        local i = on and type(key) == "string" and key:match("^s(%d)$")
+        if i then spec = (spec == nil) and profileOfTree(i) or false end
+      end
+      local at = (spec and mine[spec] == nil) and spec or ("n:" .. name)
+      if count > 0 and mine[at] == nil then mine[at] = { s = s, t = now(), icon = icon, name = at == spec and name or nil }; n = n + 1 end
     end
   end
   if n > 0 and ns._SetsTouched then pcall(ns._SetsTouched, ns) end
@@ -333,6 +351,40 @@ local function importWeights()
     if w and mine[f[1]] == nil then mine[f[1]] = { w = w, class = myClass(), t = now() }; n = n + 1 end
   end
   note(n, "jeu de poids", "jeux de poids")
+end
+-- Spé choisie à la main là-bas (OneForAllCharDB.gearSpec : un arbre, ou « custom » = son jeu de poids actif) et les
+-- spés montrées en plus dans l'infobulle (gvOther : « s1 »…)
+local function importGearSpec()
+  local cdb = C()
+  local pick = cdb.gearSpec
+  local gk = ns.TalentGroupKey and ns:TalentGroupKey()
+  if int(pick) and gk and ns.db.override and ns.db.override[gk] == nil then
+    local key = profileOfTree(pick)
+    if key then pcall(ns.SetOverride, ns, key) end
+  elseif pick == "custom" and ns.GetProfileKey then
+    local list, active = tbl(cdb.gearProfiles) or {}, int(cdb.gearProfile)
+    local p = active and tbl(list[active])
+    local name = (p and str(p.name)) or ns.Tr("Poids de ton ancien addon")
+    local saved = tbl(ns.db.weightProfiles) and ns.db.weightProfiles[name]
+    local key = ns:GetProfileKey()
+    if saved and tbl(saved.w) and ns.db.weights and ns.db.weights[key] == nil then
+      local copy = {}
+      for k, v in pairs(saved.w) do copy[k] = v end
+      ns:SetWeights(key, copy)
+      noteIf(true, "tes poids choisis")
+    end
+  end
+  local other = tbl(cdb.gvOther)
+  if other and ns.opts and ns.ClassProfileKeys then
+    local want = {}
+    for key, on in pairs(other) do local i = on and type(key) == "string" and key:match("^s(%d)$"); local k = i and profileOfTree(i); if k then want[k] = true end end
+    local c = ns.ConfortChar()
+    if next(want) and not ns.opts.tooltipSpecs and not (c.tipSpecsHidden and next(c.tipSpecsHidden)) then
+      c.tipSpecsHidden = {}
+      for _, k in ipairs(ns:ClassProfileKeys()) do if not want[k] then c.tipSpecsHidden[k] = true end end
+      setOpt("tooltipSpecs", true)
+    end
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -1335,7 +1387,7 @@ local ACCOUNT = {
 }
 local CHARACTER = {
   { "lists", importItemLists }, { "wish", importOldWishlist }, { "buffs", importBuffs }, { "gearSets", importGearSets },
-  { "weights", importWeights }, { "runs", importRuns }, { "flights", importFlightsKnown }, { "books", importBooks },
+  { "weights", importWeights }, { "gearSpec", importGearSpec }, { "runs", importRuns }, { "flights", importFlightsKnown }, { "books", importBooks },
   { "pets", importPets }, { "realsDay", importRealsDay }, { "prep", importPrepHide }, { "budget", importBudget }, { "bank", importBank }, { "plan", importPlanChar },
   { "profile", importProfileChoice }, { "games", importGames }, { "favor", importFavor }, { "chatFont", importChatFont },
 }
