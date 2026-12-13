@@ -19,6 +19,8 @@ GetQuestLogRewardMoney = function(id) return LOG[id] and 95 or 0 end
 local TIP = {}
 local tip = { AddLine = function(_, t) TIP[#TIP + 1] = tostring(t) end }
 ns = LoadAddon("FORGEVER")
+-- (aides des quêtes coupées pour tout le monde depuis la 3.10.2, Confort.lua : testées telles qu'elles reviendront)
+for k in pairs(ns.CONFORT_PAUSED) do ns.CONFORT_PAUSED[k] = nil end
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
 for _, k in ipairs({ "questValue" }) do ns:SetConfort(k, true) end; RunTimers() -- (nouveautés, coupées au départ)
 local fails = 0

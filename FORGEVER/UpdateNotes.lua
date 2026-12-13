@@ -2,6 +2,18 @@
 -- Généré par tools/notes/notes.py depuis CHANGELOG.md et CHANGELOG.en.md : ne pas modifier à la main.
 local _, ns = ...
 ns.UPDATE_NOTES = {
+  { v = "3.10.2",
+    fr = {
+      { g = 1, t = "Aides des quêtes en pause", d = "Les quêtes sur la carte, dans l'infobulle des PNJ et la tournée de la flèche sont coupées pour tout le monde, le temps de les fiabiliser : elles proposaient parfois des quêtes inutiles ou fausses. Tes réglages sont gardés pour leur retour." },
+      { g = 4, t = "Plus d'« action bloquée » en ouvrant la guilde", d = "Pendant un combat, un boss ou un champ de bataille, la page Guilde ne déclenche plus d'erreur." },
+      { g = 4, t = "Hôtel des ventes plus fluide", d = "Plus de petit arrêt du jeu en cliquant sur « HV » quand tu as beaucoup de prix enregistrés." },
+    },
+    en = {
+      { g = 1, t = "Quest helpers paused", d = "Quests on the map, in NPC tooltips and the arrow's quest tour are turned off for everyone while we make them reliable: they sometimes suggested useless or wrong quests. Your settings are kept for their return." },
+      { g = 4, t = "No more \"action blocked\" when opening the guild", d = "During a fight, a boss or a battleground, the Guild page no longer triggers an error." },
+      { g = 4, t = "Smoother auction house", d = "No more short freeze when clicking \"AH\" when you have many saved prices." },
+    },
+  },
   { v = "3.10.1",
     fr = {
       { g = 2, t = "Graphique des prix", c = "Graphique des prix", s = "Le prix d'un objet sur 30 jours et heure par heure, à allumer dans les Réglages.", i = "INV_Misc_Note_01", o = "set:ahChart", d = "Le prix le plus bas d'un objet sur 30 jours, et heure par heure aujourd'hui. À allumer dans les Réglages, puis « Prix sur 30 jours » dans l'onglet de l'hôtel des ventes." },

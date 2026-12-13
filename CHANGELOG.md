@@ -2,6 +2,14 @@
 
 Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (CHANGELOG.en.md). Sur CurseForge, chaque version affiche les notes anglaises d'abord, puis les françaises, comme la page du projet.
 
+## 3.10.2
+### Important
+- **Aides des quêtes en pause.** Les quêtes sur la carte, dans l'infobulle des PNJ et la tournée de la flèche sont coupées pour tout le monde, le temps de les fiabiliser : elles proposaient parfois des quêtes inutiles ou fausses. Tes réglages sont gardés pour leur retour.
+
+### Corrections
+- **Plus d'« action bloquée » en ouvrant la guilde.** Pendant un combat, un boss ou un champ de bataille, la page Guilde ne déclenche plus d'erreur.
+- **Hôtel des ventes plus fluide.** Plus de petit arrêt du jeu en cliquant sur « HV » quand tu as beaucoup de prix enregistrés.
+
 ## 3.10.1
 ### Nouveautés
 - **Graphique des prix.** Le prix le plus bas d'un objet sur 30 jours, et heure par heure aujourd'hui. À allumer dans les Réglages, puis « Prix sur 30 jours » dans l'onglet de l'hôtel des ventes. <!-- jeu: Graphique des prix | Le prix d'un objet sur 30 jours et heure par heure, à allumer dans les Réglages. | INV_Misc_Note_01 | set:ahChart -->

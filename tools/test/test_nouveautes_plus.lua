@@ -4,9 +4,9 @@ dofile("tools/test/wowmock.lua")
 local fails = 0
 local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end end
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
-VERSION = "3.10.1"
+VERSION = "3.10.2"
 C_AddOns.GetAddOnMetadata = function(_, k) if k == "Version" then return VERSION end end
-WFO_DB = { usageMode = "all", notesSeen = "3.10.1" }
+WFO_DB = { usageMode = "all", notesSeen = "3.10.2" }
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
 
@@ -32,8 +32,17 @@ PLAYER.class = "HUNTER"
 -- La fenêtre : bouton « Ouvrir » sur les cartes, et il ouvre la fonction
 SlashCmdList.WFOPTIMIZER("notes")
 local f = WFOUpdateNotesFrame
-check("fenêtre ouverte sur ta version (3.10.1)", f._shown and f.shownV == "3.10.1", f.shownV)
+check("fenêtre ouverte sur ta version (3.10.2)", f._shown and f.shownV == "3.10.2", f.shownV)
+local function notesOf(v) for _, n in ipairs(ns.UPDATE_NOTES) do if n.v == v then return n end end end
+-- (la 3.10.0 : la tournée de quêtes, coupée pour tout le monde depuis la 3.10.2, n'a plus de bouton Ouvrir)
+ns:ShowUpdateNotes({ notesOf("3.10.0") })
+do
+  local tour
+  for _, c in ipairs(f.cards) do if c._shown ~= false and c.item and c.item.o == "set:questTour" then tour = c end end
+  check("3.10.0 : carte de la tournée de quêtes sans bouton Ouvrir", tour and (tour.openBtn._shown == false or tour.openBtn.go == false), tour and tostring(tour.openBtn.go))
+end
 -- (les cartes de la 3.10.1 : chacune ouvre son réglage, coupé au départ)
+ns:ShowUpdateNotes({ notesOf("3.10.1") })
 do
   local chart
   for _, c in ipairs(f.cards) do if c._shown ~= false and c.item and c.item.o == "set:ahChart" then chart = c end end
@@ -64,7 +73,7 @@ local picked, entries
 local real = ns._OpenChoiceMenu
 ns._OpenChoiceMenu = function(anchor, list, onPick, cur) entries, picked = list, onPick end
 f.versions._scripts.OnClick(f.versions)
-check("liste : chaque version gardée, la tienne marquée", entries and #entries == #vs and entries[1][2]:find("3.10.1", 1, true) and entries[1][2]:find("la tienne", 1, true) ~= nil,
+check("liste : chaque version gardée, la tienne marquée", entries and #entries == #vs and entries[1][2]:find("3.10.2", 1, true) and entries[1][2]:find("la tienne", 1, true) ~= nil,
   entries and entries[1][2])
 picked("3.9.8"); RunTimers()
 check("version choisie : ses notes seules", f._shown and f.shownV == "3.9.8" and tostring(f.sub._text):find("3.9.8", 1, true) and not tostring(f.sub._text):find("Depuis", 1, true),

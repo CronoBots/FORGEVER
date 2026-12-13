@@ -84,6 +84,8 @@ GameTooltip._lines = {}
 
 LOADED_ADDONS = { FORGEVER = true }
 ns = LoadAddon("FORGEVER")
+-- (aides des quêtes coupées pour tout le monde depuis la 3.10.2, Confort.lua : testées telles qu'elles reviendront)
+for k in pairs(ns.CONFORT_PAUSED) do ns.CONFORT_PAUSED[k] = nil end
 local fails = 0
 local function check(label2, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label2 .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 geterrorhandler = function() return function(e) check("aucune erreur", false, e) end end

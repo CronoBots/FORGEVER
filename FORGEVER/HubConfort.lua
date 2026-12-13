@@ -83,9 +83,9 @@ function ns.ConfortAllOn(list)
   local n = 0
   local function on(k, depth)
     local r = ns.ConfortRow(k)
-    if not r or depth > 4 then return end
+    if not r or depth > 4 or ns.ConfortIsPaused(k) then return end
     if r.parent then on(r.parent, depth + 1) end
-    if ns:Confort(k) ~= true then ns:SetConfort(k, true); n = n + 1 end
+    if ns:Confort(k) ~= true and ns:SetConfort(k, true) then n = n + 1 end
   end
   for _, k in ipairs(list or {}) do on(k, 0) end
   return n

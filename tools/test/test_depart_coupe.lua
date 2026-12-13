@@ -3,6 +3,8 @@
 dofile("tools/test/wowmock.lua")
 NEW_PLAYER = true
 ns = LoadAddon("FORGEVER")
+-- (aides des quêtes coupées pour tout le monde depuis la 3.10.2, Confort.lua : testées telles qu'elles reviendront)
+for k in pairs(ns.CONFORT_PAUSED) do ns.CONFORT_PAUSED[k] = nil end
 local SAID = {}
 local setText = MockFrame.SetText
 MockFrame.SetText = function(self, t) SAID[#SAID + 1] = tostring(t); return setText(self, t) end

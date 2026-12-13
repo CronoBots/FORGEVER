@@ -10,6 +10,8 @@ function CanGuildBankRepair() return limit ~= 0 end
 function GetGuildBankWithdrawMoney() return limit end
 function RepairAllItems(guild) repairs[#repairs + 1] = guild and "guilde" or "moi"; cost = 0 end
 ns = LoadAddon("FORGEVER")
+-- (aides des quêtes coupées pour tout le monde depuis la 3.10.2, Confort.lua : testées telles qu'elles reviendront)
+for k in pairs(ns.CONFORT_PAUSED) do ns.CONFORT_PAUSED[k] = nil end
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
 local fails = 0
 local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end end

@@ -2,6 +2,14 @@
 
 Since 3.9.5, every version has the same notes in English and in French (CHANGELOG.md). On CurseForge, each version shows the English notes first, then the French ones, like the project page.
 
+## 3.10.2
+### Important
+- **Quest helpers paused.** Quests on the map, in NPC tooltips and the arrow's quest tour are turned off for everyone while we make them reliable: they sometimes suggested useless or wrong quests. Your settings are kept for their return.
+
+### Fixes
+- **No more "action blocked" when opening the guild.** During a fight, a boss or a battleground, the Guild page no longer triggers an error.
+- **Smoother auction house.** No more short freeze when clicking "AH" when you have many saved prices.
+
 ## 3.10.1
 ### New
 - **Price chart.** An item's lowest price over 30 days, and hour by hour today. Turn it on in Settings, then use "Prices over 30 days" in the auction house tab. <!-- game: Price chart | An item's price over 30 days and hour by hour, to turn on in Settings. | INV_Misc_Note_01 | set:ahChart -->
