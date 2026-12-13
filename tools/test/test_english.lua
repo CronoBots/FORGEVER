@@ -47,8 +47,14 @@ ns.TrAdd(tt, "Clic : détail"); ns.TrAdd2(tt, "Rang", "Hôtel des ventes")
 check("infobulles traduites", lines[1] == "Click: details" and lines[2] == "Rank|Auction House")
 check("quêtes : nom anglais du jeu", ns.QuestTitle(5243, "Les vestiges de Gladestone") ~= "Les vestiges de Gladestone" and ns.QuestTitle(2, "x") == "Sharptalon's Claw")
 check("commandes en anglais dans les textes", ns.Tr("inconnue. Tape /wfo aide pour la liste.") == "unknown. Type /wfo help for the list." and ns.Tr("/wfo souhaits") == "/wfo wishlist")
+local before = #CHAT
 SlashCmdList.WFOPTIMIZER("help")
-check("aide en anglais", CHAT[#CHAT]:find("/wfo choose", 1, true) ~= nil)
+local helpEN, helpFR = false, false
+for i = before + 1, #CHAT do
+  if CHAT[i]:find("/wfo choose", 1, true) then helpEN = true end
+  if CHAT[i]:find("/wfo choisir", 1, true) or CHAT[i]:find("/wfo erreurs", 1, true) then helpFR = true end
+end
+check("aide en anglais", helpEN and not helpFR, CHAT[#CHAT])
 local raid, when = ns:ParseEventText("MC saturday 9pm On Discord")
 check("sortie en anglais : samedi 21 h", raid == "MC" and date("*t", when).wday == 7 and date("*t", when).hour == 21)
 check("emplacement anglais", ns.SLOT_ALIASES.head == 1 and ns.SLOT_ALIASES.mainhand == 16)
