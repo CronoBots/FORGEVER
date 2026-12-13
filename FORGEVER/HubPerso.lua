@@ -455,8 +455,9 @@ local function ahSlots() return AHF.slots end
 PAGE_FUNCS.ah = function()
   local alts = altsWithGear()
   if hub.ahFor and not ns:MyChars()[hub.ahFor] then hub.ahFor = false end
-  local ups, t
-  if hub.ahFor then ups, t = ns:AHUpgradesFor(hub.ahFor) else ups, t = ns:AHUpgrades({ maxLevel = AHF.hi }) end
+  -- (gros relevé : calculé un peu à chaque image, la page se refait quand la liste est prête)
+  local ups, t, busy
+  if hub.ahFor then ups, t, busy = ns:AHUpgradesFor(hub.ahFor, true) else ups, t, busy = ns:AHUpgrades({ maxLevel = AHF.hi, soon = true }) end
   local budget = math.floor((tonumber(ns.db.ahBudget) or 0) * 10000)
   local sortBy = ns.db.ahSort or "gain"
   local slots = ahSlots()
@@ -471,6 +472,7 @@ PAGE_FUNCS.ah = function()
   if gcount > 0 and not ns:IsScanning() then
     scanTxt = scanTxt .. string.format(" · Guilde : %d prix, dernier lu par %s le %s", gcount, ns.ShortName(gwho or "?"), date("%d/%m à %H:%M", gtime))
   end
+  if busy then scanTxt = scanTxt .. " · Calcul des améliorations en vente…" end
   hub.pageSub:SetText(scanTxt .. (ns:IsAHOpen() and (ns:IsScanning() and "" or " · Hôtel des ventes ouvert : clique sur « Lire les prix ».")
     or " · Ouvre l'hôtel des ventes pour actualiser les prix."))
   clearToolbar()
@@ -691,7 +693,8 @@ PAGE_FUNCS.ah = function()
     if i > 200 then break end
     list[#list + 1] = row(x)
   end
-  showRows(list, (t and t > 0) and "Aucune amélioration en vente à la dernière lecture." or "Ouvre l'hôtel des ventes, puis clique sur « Lire les prix ».")
+  showRows(list, busy and "Calcul des améliorations en vente…" or (t and t > 0) and "Aucune amélioration en vente à la dernière lecture."
+    or "Ouvre l'hôtel des ventes, puis clique sur « Lire les prix ».")
 end
 
 -- Fiche de guilde d'un de tes personnages (« Prénom Nom- » → « Prénom Nom ») : classe, équipement porté, métiers

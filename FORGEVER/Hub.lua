@@ -3252,7 +3252,8 @@ local function applySkin()
 end
 
 -- Améliorations en vente (pastille « Hôtel des ventes ») : compte gardé tant que l'équipement, la spé, les poids (valGen)
--- et les prix (scan, guilde) n'ont pas bougé, 30 s au plus (prix de guilde périmé, technique apprise)
+-- et les prix (scan, guilde) n'ont pas bougé, 30 s au plus (prix de guilde périmé, technique apprise). Un gros relevé se
+-- calcule un peu à chaque image (ns:AHUpgrades, soon) : le dernier compte reste affiché en attendant.
 local ahBadge = { n = 0 }
 local function ahBadgeCount()
   local d = ns:AHData()
@@ -3260,9 +3261,9 @@ local function ahBadgeCount()
   local now, gen, t, sync = (GetTime and GetTime()) or 0, ns.valGen, d.t or 0, d.ahSyncT or 0
   if not (ahBadge.data == d and ahBadge.gen == gen and ahBadge.t == t and ahBadge.sync == sync
     and now >= ahBadge.at and now - ahBadge.at < 30) then
-    local ok, ah = pcall(ns.AHUpgrades, ns)
-    ahBadge.data, ahBadge.gen, ahBadge.t, ahBadge.sync, ahBadge.at = d, gen, t, sync, now
-    ahBadge.n = (ok and type(ah) == "table") and #ah or 0
+    local ok, ah, _, busy = pcall(ns.AHUpgrades, ns, { soon = true })
+    if not (ok and busy) then ahBadge.data, ahBadge.gen, ahBadge.t, ahBadge.sync, ahBadge.at = d, gen, t, sync, now end
+    if not ok then ahBadge.n = 0 elseif type(ah) == "table" and (#ah > 0 or not busy) then ahBadge.n = #ah end
   end
   return ahBadge.n
 end
@@ -3330,6 +3331,13 @@ local function updateBadges()
     end
   end
   ns._FitTopNav(hub.topNav)
+end
+
+-- Améliorations en vente recalculées (un peu à chaque image, Auction.lua) : page « HV » refaite si elle est affichée
+-- (jamais en combat), sinon la pastille seulement
+function ns._AHUpgradesReady()
+  if not (hub and hub:IsShown()) then return end
+  if hub.page == "ah" then ns:RefreshHubSoon("ah") else pcall(updateBadges) end
 end
 
 -- Place du titre et du sous-titre, bande claire derrière le titre. Accueil de la guilde : pas de titre ; dans la bande, le

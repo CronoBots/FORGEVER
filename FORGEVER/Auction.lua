@@ -537,6 +537,7 @@ local function variantPrice(data, id, suffix)
 end
 -- Prix d'un objet lu à l'instant, hors lecture complète (une recherche, une fiche ouverte à l'hôtel des ventes)
 local dirty = false
+local upEpoch = 0 -- prix lu à l'unité, offre à toi résolue : la liste des améliorations en vente est à refaire
 -- Ce qui est en vente, palier par palier (les offres des autres vendeurs, de la moins chère à la plus chère) : acheter
 -- beaucoup d'un objet fait monter son prix (calculateur de faveurs, Caisses.lua). Gardé sous la forme courte
 -- « heure|prix:nombre,prix:nombre… », 40 paliers au plus, pour les seuls objets dont les offres ont été lues.
@@ -576,12 +577,14 @@ ownResolved = function(id, offers)
   for _, o in ipairs(offers) do if o.n - (o.mine or 0) > 0 then low = o.p break end end
   if low then data.prices[id] = { p = low, n = p.n } else data.prices[id] = nil end
   dirty = true
+  upEpoch = upEpoch + 1
 end
 ns._AHOwnResolved = function(id, offers) return ownResolved(id, offers) end -- (tests)
 local function notePrice(id, suffix, price)
   if not (ns.db and ns.isNum(id) and ns.isNum(price) and price > 0) then return end
   local data = ns:AHData()
   dirty = true
+  upEpoch = upEpoch + 1
   if ns.isNum(suffix) and suffix ~= 0 then noteVariant(data, id, suffix, price) return end
   data.reagents = data.reagents or {}
   data.reagents[id] = { p = price, t = time() }
@@ -844,27 +847,152 @@ local function pricesNow(data)
   end
   return prices
 end
--- Améliorations en vente pour un de tes autres personnages (sa fiche : classe, niveau, spé, équipement), même forme
--- que ns:AHUpgrades. Gardé tant que les prix ne changent pas.
-local forCache = {}
-function ns:AHUpgradesFor(name)
-  local rec = self:MyChars()[name]
-  local data = self:AHData()
-  if not (rec and rec.gear) then return {}, data.t end
-  local key = name .. "|" .. tostring(data.t) .. "|" .. tostring(rec.gear) .. "|" .. tostring(rec.level)
-  local c = forCache[name]
-  if c and c.key == key then return c.out, data.t end
-  local out = {}
-  for id, p in pairs(pricesNow(data)) do
-    local ok, gain, pct = pcall(self.MemberUpgrade, self, rec, id)
-    if ok and gain then
-      local deal, avg = self:AHDeal(id, p.p)
-      out[#out + 1] = { id = id, d = ns.DBItem(id), price = p.p, count = p.n, gain = gain, pct = pct, where = ns.Tr("ce qu'il porte"), deal = deal, avg = avg, guild = p.guild }
+-- Améliorations en vente, gardées tant que rien n'a bougé : prix (scan, prix lus à l'unité, guilde), équipement, spé,
+-- niveau ; 30 s au plus (prix de la guilde périmés), 3 s quand le jeu doit encore charger une variante. Un gros relevé se
+-- calcule un peu à chaque image : le 13/12/2026, 5 700 prix et 38 000 variantes après un scan complet demandaient 130 ms
+-- d'un coup, un petit arrêt du jeu à chaque clic sur « HV ».
+local UP_TTL, UP_TTL_SHORT, UP_SMALL, UP_BUDGET = 30, 3, 3000, 4
+local upCache, upJobs = {}, {}
+local function upNow() return (GetTime and GetTime()) or 0 end
+local function upFresh(c, key)
+  local t = upNow()
+  return c and c.key == key and t >= c.at and t - c.at < (c.short and UP_TTL_SHORT or UP_TTL) or false
+end
+-- q : la liste demandée, { slot = "me:…", maxLevel = niveau requis le plus haut } pour toi, { slot = "for:…", rec = sa
+-- fiche } pour un autre de tes personnages
+local function upKey(self, data, q)
+  return table.concat({ tostring(data), tostring(data.prices), tostring(data.variants), tostring(data.hist), tostring(data.guild),
+    data.t or 0, data.ahSyncT or 0,
+    self.valGen or 0, upEpoch, q.slot, q.rec and tostring(q.rec.gear) or "", q.rec and tostring(q.rec.level) or "" }, "|")
+end
+-- Ce qu'il y a à lire, copié au départ : les prix peuvent changer pendant le calcul
+local function upWork(self, data, q)
+  local w = { q = q, out = {}, n = 0, ids = {}, ps = {}, ni = 0, i = 1, vk = {}, vv = {}, nv = 0, j = 1 }
+  for id, p in pairs(pricesNow(data)) do w.ni = w.ni + 1; w.ids[w.ni], w.ps[w.ni] = id, p end
+  if not q.rec then
+    w.recent = math.floor((data.t or 0) / 3600) - 1
+    w.level = (self:PlayerInfo() or {}).level or 60
+    for k, v in pairs(data.variants or {}) do w.nv = w.nv + 1; w.vk[w.nv], w.vv[w.nv] = k, v end
+  end
+  w.short = tidying ~= nil -- (historique en cours de rangement : bonnes affaires à revoir bientôt)
+  return w
+end
+-- Avance le calcul ; enough() : vrai quand l'image a assez travaillé. Rend vrai une fois la liste finie et triée.
+local function upStep(self, w, enough)
+  local q, out = w.q, w.out
+  while w.i <= w.ni do
+    local id, p = w.ids[w.i], w.ps[w.i]
+    w.i = w.i + 1
+    if q.rec then
+      local ok, gain, pct = pcall(self.MemberUpgrade, self, q.rec, id)
+      if ok and gain then
+        local deal, avg = self:AHDeal(id, p.p)
+        w.n = w.n + 1
+        out[w.n] = { id = id, d = ns.DBItem(id), price = p.p, count = p.n, gain = gain, pct = pct, where = ns.Tr("ce qu'il porte"),
+          deal = deal, avg = avg, guild = p.guild }
+      end
+    else
+      local d = ns.DBItem(id)
+      if d and self:CanWear(d, q.maxLevel) then
+        local diff, pct, where = self:UpgradeGain("wfo:" .. id)
+        if diff and diff > 0.05 then
+          local deal, avg = self:AHDeal(id, p.p)
+          w.n = w.n + 1
+          out[w.n] = { id = id, d = d, price = p.p, count = p.n, gain = diff, pct = pct, where = where, deal = deal, avg = avg, guild = p.guild }
+        end
+      end
     end
+    if enough and w.i % 64 == 0 and enough() then return false end
+  end
+  -- Objets à suffixe (« … de l'aigle ») vus à la dernière lecture : leurs stats viennent du jeu, d'après le lien de la
+  -- variante (rien tant que le jeu ne l'a pas chargée : elle apparaît au calcul suivant)
+  while w.j <= w.nv do
+    local k, v = w.vk[w.j], w.vv[w.j]
+    w.j = w.j + 1
+    local id, suf = tostring(k):match("^(%d+):(%-?%d+)$")
+    local price, h = tostring(v):match("^(%d+)@(%d+)$")
+    id, suf, price, h = tonumber(id), tonumber(suf), tonumber(price), tonumber(h)
+    local d = id and h and h >= w.recent and ns.DBItem(id)
+    if d and self:CanWear(d, q.maxLevel) then
+      local link = ns.AHVariantLink(id, suf, w.level)
+      local diff, pct, where
+      if link then diff, pct, where = self:UpgradeGain(link) end
+      if diff and diff > 0.05 then
+        w.n = w.n + 1
+        out[w.n] = { id = id, suf = suf, link = link, d = d, price = price, gain = diff, pct = pct, where = where }
+      elseif link and not diff and C_Item and C_Item.RequestLoadItemDataByID then
+        pcall(C_Item.RequestLoadItemDataByID, id)
+        w.short = true
+      end
+    end
+    if enough and w.j % 64 == 0 and enough() then return false end
   end
   table.sort(out, function(a, b) return a.gain > b.gain end)
-  forCache[name] = { key = key, out = out }
-  return out, data.t
+  return true
+end
+local function upSame(a, b)
+  if not a or #a ~= #b then return false end
+  for i, x in ipairs(b) do
+    local y = a[i]
+    if y.id ~= x.id or y.suf ~= x.suf or y.price ~= x.price or y.gain ~= x.gain or y.deal ~= x.deal then return false end
+  end
+  return true
+end
+-- La liste à jour (gardée : ne pas la modifier). soon : sans attendre, la dernière liste tout de suite et busy vrai si
+-- la page doit attendre la nouvelle, calculée un peu à chaque image ; ns._AHUpgradesReady() est appelé quand elle est
+-- prête et que la page l'attendait ou qu'elle a changé. Petit relevé (3 000 prix et variantes au plus) : d'un coup.
+local function upGet(self, q, soon)
+  local data = self:AHData()
+  local key = upKey(self, data, q)
+  local c = upCache[q.slot]
+  if upFresh(c, key) then return c.out, false end
+  local stale = c and c.out or {}
+  local job = upJobs[q.slot]
+  if soon and job and job.key == key then return stale, job.wait end
+  if soon and self:IsScanning() then return stale, false end -- (prix à moitié lus : la fin de la lecture redemande la page)
+  local w = upWork(self, data, q)
+  local ms = debugprofilestop
+  if not soon or w.ni + w.nv <= UP_SMALL or not (ms and C_Timer and C_Timer.After) then
+    upJobs[q.slot] = nil
+    upStep(self, w)
+    upCache[q.slot] = { key = key, out = w.out, at = upNow(), short = w.short }
+    return w.out, false
+  end
+  -- (une liste périmée par le temps seul se refait sans rien dire : la page n'attend rien)
+  w.key, w.wait = key, not (c and c.key == key)
+  upJobs[q.slot] = w
+  local function step()
+    if upJobs[q.slot] ~= w then return end
+    if self:IsScanning() then upJobs[q.slot] = nil return end
+    local d2 = self:AHData()
+    local k2 = upKey(self, d2, q)
+    if k2 ~= w.key then -- prix ou équipement changés pendant le calcul : il reprend du début
+      local wait = w.wait
+      w = upWork(self, d2, q)
+      w.key, w.wait = k2, wait
+      upJobs[q.slot] = w
+    end
+    local started, budget = ms(), (InCombatLockdown and InCombatLockdown()) and 1 or UP_BUDGET -- (en combat : 1 ms par image)
+    if not upStep(self, w, function() return ms() - started > budget end) then C_Timer.After(0, step) return end
+    upJobs[q.slot] = nil
+    local before = upCache[q.slot]
+    upCache[q.slot] = { key = w.key, out = w.out, at = upNow(), short = w.short }
+    if (w.wait or not upSame(before and before.out, w.out)) and ns._AHUpgradesReady then pcall(ns._AHUpgradesReady) end
+  end
+  C_Timer.After(0, step)
+  return stale, w.wait
+end
+ns._AHUpgradesReset = function() wipe(upCache); wipe(upJobs) end -- (tests)
+ns._AHUpgradesJobs = function() local n = 0; for _ in pairs(upJobs) do n = n + 1 end return n end -- (tests)
+
+-- Améliorations en vente pour un de tes autres personnages (sa fiche : classe, niveau, spé, équipement), même forme
+-- que ns:AHUpgrades (soon : voir upGet)
+function ns:AHUpgradesFor(name, soon)
+  local rec = self:MyChars()[name]
+  local data = self:AHData()
+  if not (rec and rec.gear) then return {}, data.t, false end
+  local out, busy = upGet(self, { slot = "for:" .. name, rec = rec }, soon)
+  return out, data.t, busy
 end
 -- Bonus d'un lien pour un suffixe de l'hôtel des ventes (le chemin inverse de suffixOf) : appris, sinon d'après l'écart
 -- constant entre les deux numérotations (deux correspondances au moins qui donnent le même)
@@ -888,41 +1016,12 @@ function ns.AHVariantLink(id, suffix, level)
   if not (ns.isNum(id) and b) then return nil end
   return string.format("item:%d::::::::%d::::1:%d", id, level or 60, b)
 end
--- opts : { maxLevel = niveau requis le plus haut (par défaut le tien) }
+-- opts : { maxLevel = niveau requis le plus haut (par défaut le tien), soon = sans attendre (voir upGet) }. Rend la
+-- liste triée par gain (gardée : ne pas la modifier), l'heure de la lecture des prix, et busy.
 function ns:AHUpgrades(opts)
-  local data = self:AHData()
-  local out = {}
   local maxLevel = opts and ns.isNum(opts.maxLevel) and opts.maxLevel or nil
-  for id, p in pairs(pricesNow(data)) do
-    local d = ns.DBItem(id)
-    if d and self:CanWear(d, maxLevel) then
-      local diff, pct, where = self:UpgradeGain("wfo:" .. id)
-      if diff and diff > 0.05 then
-        local deal, avg = self:AHDeal(id, p.p)
-        out[#out + 1] = { id = id, d = d, price = p.p, count = p.n, gain = diff, pct = pct, where = where, deal = deal, avg = avg, guild = p.guild }
-      end
-    end
-  end
-  -- Objets à suffixe (« … de l'aigle ») vus à la dernière lecture : leurs stats viennent du jeu, d'après le lien de la
-  -- variante (rien tant que le jeu ne l'a pas chargée : elle apparaît à la lecture suivante de la page)
-  local recent = math.floor((data.t or 0) / 3600) - 1
-  local level = (self:PlayerInfo() or {}).level or 60
-  for k, v in pairs(data.variants or {}) do
-    local id, suf = k:match("^(%d+):(%-?%d+)$")
-    local price, h = tostring(v):match("^(%d+)@(%d+)$")
-    id, suf, price, h = tonumber(id), tonumber(suf), tonumber(price), tonumber(h)
-    local d = id and h and h >= recent and ns.DBItem(id)
-    if d and self:CanWear(d, maxLevel) then
-      local link = ns.AHVariantLink(id, suf, level)
-      local diff, pct, where
-      if link then diff, pct, where = self:UpgradeGain(link) end
-      if diff and diff > 0.05 then
-        out[#out + 1] = { id = id, suf = suf, link = link, d = d, price = price, gain = diff, pct = pct, where = where }
-      elseif link and not diff and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
-    end
-  end
-  table.sort(out, function(a, b) return a.gain > b.gain end)
-  return out, data.t
+  local out, busy = upGet(self, { slot = "me:" .. tostring(maxLevel or ""), maxLevel = maxLevel }, opts and opts.soon)
+  return out, self:AHData().t, busy
 end
 
 -- Meilleur achat pour un budget total : un objet par emplacement (deux pour les doigts et les bijoux, une seule

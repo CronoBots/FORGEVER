@@ -633,6 +633,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Caisses dans tes sacs"] = "Crates in your bags",
   ["Caisses et commissions"] = "Crates and writs",
   ["Caisses à rendre"] = "Crates to hand in",
+  ["Calcul des améliorations en vente"] = "Working out the upgrades for sale",
   ["Calcul en cours…"] = "Working it out…",
   ["Calendrier"] = "Calendar",
   ["Calligraphie"] = "Inscription",
