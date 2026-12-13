@@ -77,8 +77,9 @@ OneForAllDB = {
   dungeonBrowse = { collapsed = { ["10"] = true, r40 = true }, hiddenBrackets = { ["50"] = true } }, collapsedSets = { l45 = true, bizarre = true },
   bossInfo = { [99901] = { level = 33, ctype = "Humanoïde", displayID = 5 }, [639] = { level = 1 } }, questPrepPos = { "TOP", "TOP", 10, -20 },
   merchantLimited = { [2320] = true, [2321] = "u" }, trainerFees = { Alchemy = { [2330] = 50 } }, craftMode = { [2840] = "craft", [2841] = "buy" },
-  skillUp = { target = { Alchemy = 225, Bizarre = 10 }, skip = { Alchemy = { [7183] = true } }, noAlts = true, noOwn = true, profitFilter = { minS = 45 } },
-  qol = { infoBarItems = { "gold", "clock", "#pin", "profcd", "inconnu" }, autoRepair = true, sellJunk = false, lootFeed = true, mmHide = true, guildMap = false, cameraZoom = true, cameraOrig = "1.9", questSparkles = true, chatFont = 16, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
+  skillUp = { target = { Alchemy = 225, Bizarre = 10 }, skip = { Alchemy = { [7183] = true } }, noAlts = true, noOwn = true, profitFilter = { minS = 45 }, vendor = false },
+  craftNoAlts = true, recipeShowOffline = true,
+  qol = { infoBarItems = { "gold", "clock", "#pin", "profcd", "inconnu" }, autoRepair = true, sellJunk = false, lootFeed = true, mmHide = true, guildMap = false, nodeGlowCVars = { SoftTargetInteract = "0", SoftTargetInteractRange = false }, cameraZoom = true, cameraOrig = "1.9", questSparkles = true, chatFont = 16, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
     lowRankKeep = { [1005] = true }, mmKeep = { LibDBIcon10_Foo = true }, mmOrder = { "LibDBIcon10_Bar", "LibDBIcon10_Foo" } },
   petAlertIgnore = { Cower = true, Growl = true },
   chars = {
@@ -189,6 +190,7 @@ check("carte de guilde coupée là-bas : ni membres ni position", ns.opts.mapPin
 check("bouton caché sur la minicarte là-bas : caché ici", ns.opts.minimap == false)
 check("caméra : la valeur du jeu d'avant l'ancien addon est gardée", ns.db.cameraOld == "1.9", ns.db.cameraOld)
 check("étincelles : couper l'option rendra « 0 »", ns.db.confortSpark == "0", ns.db.confortSpark)
+check("rappels d'huile et d'élixirs : le clic les utilise, et partout comme là-bas", ns:Confort("buffItems") == true and ns:Confort("buffInst") == false)
 check("taille du texte : celle du jeu d'avant l'ancien addon", c.chatFont and c.chatFont[1] == 13 and c.chatFont[3] == 15, c.chatFont and c.chatFont[1])
 local vc = ns.db.confortChar["Vieux-Hurlesang"] or {}
 check("listes du compte : aussi pour tes autres personnages", vc.never and vc.never[1003] and vc.bagsNoOpen and vc.bagsNoOpen[1004] and vc.keepRank and vc.keepRank[1005])
@@ -220,6 +222,10 @@ check("plan : stock limité et prix du maître", ns.db.vendorLimited[2320] == tr
 check("plan : intermédiaire à fabriquer soi-même", ns.db.craftListMake[2840] == true and ns.db.craftListMake[2841] == nil)
 check("plan : sans tes autres personnages", ns:Confort("planAlts") == false)
 check("plan : tes propres composants comptent dans le coût", ns:Confort("planOwnFree") == false)
+check("plan : pas de recettes de marchand, celles de l'hôtel des ventes oui", ns:Confort("planBookVendor") == false and ns:Confort("planBookAH") == true)
+check("liste de courses : sans tes autres personnages", ns:Confort("listCount") == "char")
+check("recettes de la guilde : membres hors ligne aussi", ns.db.craftOffline == true)
+check("lueur des nœuds : réglage du jeu d'avant gardé", ns.db.confortGlowVars and ns.db.confortGlowVars.SoftTargetInteract == "0" and ns.db.confortGlowVars.SoftTargetInteractRange == nil)
 check("bénéfice minimum : 45 pa → le choix le plus proche (50 pa)", ns:Confort("profitMin") == 5000, ns:Confort("profitMin"))
 check("plan : objectif, recette écartée, acheter tout fait", ns.PlanTargets()[171] == 225 and ns.PlanIgnored()[7183] == true and ns.PlanPrep()[3371] == "buy")
 check("profils : repris sous leur nom, avec leurs réglages", ns.db.profiles and ns.db.profiles.Raid and ns.db.profiles.Raid.c.infoBarPinned == true

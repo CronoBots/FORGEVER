@@ -1267,7 +1267,7 @@ local function drawList(v)
   end
   l.barC:Set(l.offC, LIST_N, #list); l.barM:Set(l.offM, MAT_N, #tot.mats)
 end
-ns._DrawCraftList = function() if hub.craftView and hub.craftView.list:IsShown() then drawList(hub.craftView) end end
+ns._DrawCraftList = function() if hub and hub.craftView and hub.craftView.list:IsShown() then drawList(hub.craftView) end end -- (fenêtre pas encore ouverte : rien à redessiner)
 
 ---------------------------------------------------------------------------
 -- La page

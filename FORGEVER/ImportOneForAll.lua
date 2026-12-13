@@ -111,6 +111,18 @@ end
 -- moment en allumant l'option, déjà celle de OneForAll). Couper l'option ici rend alors la vraie valeur du jeu.
 local function importOrigins()
   local q, db = qol(), ns.db
+  -- Lueur des herbes et des filons : réglages du jeu d'avant (OneForAllDB.qol.nodeGlowCVars, false = rien à rendre)
+  local glow = tbl(q.nodeGlowCVars)
+  if glow then
+    local base, mine = db.confortGlowVars or {}, ns.ConfortChar().glowVars
+    for name, v in pairs(glow) do
+      if ns.isStr(name) and v ~= false and v ~= nil then
+        base[name] = tostring(v)
+        if mine and mine[name] ~= nil then mine[name] = tostring(v) end
+      end
+    end
+    if next(base) then db.confortGlowVars = base end
+  end
   -- Recul de la caméra (OneForAllDB.qol.cameraOrig)
   local cam = q.cameraOrig
   if (ns.isStr(cam) or ns.isNum(cam)) and ns:ConfortOn("cameraZoom") then db.cameraOld = tostring(cam) end
@@ -220,6 +232,8 @@ local function importBuffs()
   local function put(key, sec)
     if key ~= nil and c.buffs[key] == nil and sec then c.buffs[key] = sec; n = n + 1; return true end
   end
+  local items = false
+  local raw = ns.db.confort or {}
   for name, sec in pairs(list) do
     sec = warnOf(sec)
     local raw = ids[name]
@@ -228,7 +242,7 @@ local function importBuffs()
     if item or hand then
       local key = hand == "mh" and "main" or (hand == "oh" and "off") or (item and familyOf(item))
       if key and put(key, sec) and item and c.buffPick[key] == nil then c.buffPick[key] = item end
-      if key then placeOf(name, key) end
+      if key then placeOf(name, key); items = true end
     else
       local sid = int(raw)
       local key = byName[spellName(sid) or ""] or (type(name) == "string" and byName[name])
@@ -240,6 +254,12 @@ local function importBuffs()
         placeOf(name, "x" .. sid)
       end
     end
+  end
+  -- Huiles, plats et élixirs rappelés là-bas : le clic sur la carte les utilise ici aussi, et ils sont rappelés partout
+  -- comme là-bas (le lieu choisi pour chacun est gardé dans buffWhere)
+  if items and ns.SetConfort then
+    if raw.buffItems == nil then ns:SetConfort("buffItems", true) end
+    if raw.buffInst == nil then ns:SetConfort("buffInst", false) end
   end
   note(n, "rappel de buff", "rappels de buffs")
 end
@@ -1069,6 +1089,17 @@ local function importPlanAccount()
   end
   local su = tbl(a.skillUp) or {}
   if su.noAlts == true and ns:Confort("planAlts") ~= false and ns.SetConfort then ns:SetConfort("planAlts", false); n = n + 1 end
+  -- Recettes achetées à l'hôtel des ventes, aux marchands (allumées tant qu'elles ne valent pas false là-bas)
+  local raw = ns.db.confort or {}
+  if su.ah == false and raw.planBookAH == nil and ns.SetConfort then ns:SetConfort("planBookAH", false); n = n + 1 end
+  if su.vendor == false and raw.planBookVendor == nil and ns.SetConfort then ns:SetConfort("planBookVendor", false); n = n + 1 end
+  -- Liste de courses : sans les autres personnages, sans la banque non plus
+  if raw.listCount == nil and ns.SetConfort then
+    if a.craftNoAlts == true and a.craftNoBank == true then ns:SetConfort("listCount", "bags"); n = n + 1
+    elseif a.craftNoAlts == true then ns:SetConfort("listCount", "char"); n = n + 1 end
+  end
+  -- Recettes de la guilde : les membres hors ligne aussi
+  if a.recipeShowOffline == true and ns.db.craftOffline == nil then ns.db.craftOffline = true end
   -- « Ne pas compter mes propres composants » : le coût du plan garde ce que tu as déjà
   if su.noOwn == true and ns:Confort("planOwnFree") ~= false and ns.SetConfort then ns:SetConfort("planOwnFree", false); n = n + 1 end
   -- Bénéfice minimum (en pièces d'argent là-bas) : le choix le plus proche ici, si tu n'en as jamais choisi
