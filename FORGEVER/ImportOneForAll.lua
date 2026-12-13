@@ -673,8 +673,29 @@ local function importPets()
         end
       end
     end
+    -- Techniques du maître des familiers (résistances, Grondement, Endurance…) : leurs rangs dans la liste complète
+    for _, d in ipairs(ns.PET_ABILITIES or {}) do
+      local ranks = type(d) == "table" and d[3] == "t" and tbl(abil[d[1]])
+      if ranks and type(d.r) == "table" then
+        for rank, on in pairs(ranks) do
+          local row = on and d.r[int(rank) or 0]
+          local id = type(row) == "table" and int(row[4])
+          if id and not c.petLearned[id] then c.petLearned[id] = true; n = n + 1 end
+        end
+      end
+    end
   end
   note(n, "technique de familier", "techniques de familier")
+  -- Grimoires du démoniste : sorts que ton démon connaissait là-bas (CharDB.demonKnown[sort]). Succube et incube lisent
+  -- le même grimoire et l'ancien addon ne les séparait pas : ceux-là seront relus la prochaine fois que tu l'invoques
+  local dk, nt = tbl(cdb.demonKnown), 0
+  if dk and ns.TomeList then
+    c.tomesLearned = c.tomesLearned or {}
+    for _, t in ipairs(ns.TomeList()) do
+      if t.spell and dk[t.spell] and t.family ~= "Succubus" and t.family ~= "Incubus" and not c.tomesLearned[t.key] then c.tomesLearned[t.key] = true; nt = nt + 1 end
+    end
+  end
+  note(nt, "grimoire de ton démon", "grimoires de tes démons")
   -- Écurie : familles (pour l'alerte) et la liste des familiers avec leur niveau (page Familiers), si FORGEVER ne l'a
   -- pas encore lue lui-même
   local m, stable = 0, {}

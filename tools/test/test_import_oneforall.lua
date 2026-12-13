@@ -144,7 +144,8 @@ OneForAllCharDB = {
   },
   taxi = { known = {}, seen = { [1] = true } },
   manualDone = { [203755] = true },
-  petAbilities = { Bite = { [1] = true, [3] = true }, Inconnue = { [1] = true } },
+  petAbilities = { Bite = { [1] = true, [3] = true }, Inconnue = { [1] = true }, Growl = { [2] = true } },
+  demonKnown = { [7799] = true, [6358] = true },
   stablePets = { { name = "Griffou", family = "Cat" }, { name = "Loupiot", family = "Wolf" }, { name = "X", family = "Licorne" } },
   reals = { got = { [1111] = 2 }, reset = os.time() + 3600 },
   questPrepSkip = { deadmines = { [214] = true } },
@@ -335,6 +336,8 @@ if ns.LibraryBooks then
   check("… et la page des livres le montre", state == "done", state)
 end
 check("techniques du familier : rangs connus", ns.PetSpellKnown(17263) and ns.PetSpellKnown(17254) and not c.petLearned[17262] and not c.petLearned[17264])
+check("techniques du maître des familiers : rangs connus", c.petLearned[14922] and not c.petLearned[1853])
+check("grimoires du démoniste : ceux que ton démon connaissait (pas succube ni incube, relus à l'invocation)", c.tomesLearned and c.tomesLearned["tome:16302:Imp"] and not c.tomesLearned["tome:16321:Imp"])
 local fams = ns.PetFamiliesOwned()
 check("familiers de l'écurie : famille reprise, celle déjà connue gardée", fams.Cat == "Griffou" and fams.Wolf == "Ancien" and fams.Licorne == nil)
 check("techniques sans alerte", ns.PetAlertIgnored("Growl") and ns.PetAlertIgnored("Cower") and ns.db.petAlertIgnore.Growl == "toi")
