@@ -1,11 +1,13 @@
-# Compteur de téléchargements sur Discord : toutes les 3 heures, le salon « 📥 Downloads » prend le total de CurseForge
+# Compteur de téléchargements sur Discord : toutes les heures, le salon « 📥 Downloads » prend le total de CurseForge
 # (tools/discord/compteur.py). Il faut le secret DISCORD_BOT_TOKEN (Settings > Secrets and variables > Actions) :
 # sans lui, rien n'est fait. Lancer à la main : Actions > Compteur Discord > Run workflow.
 name: Compteur Discord
 
 on:
   schedule:
-    - cron: "23 */3 * * *"
+    # Toutes les heures, loin du début de l'heure : GitHub saute des passages programmés quand il est chargé
+    # (un seul passage sur 8 le 12-13/12/2026 avec « toutes les 3 heures »). Le salon n'est renommé que si le total change.
+    - cron: "41 * * * *"
   workflow_dispatch:
 
 concurrency:

@@ -334,7 +334,7 @@ python -X utf8 tools/discord/annonce.py
 ## 9. Compteur de téléchargements
 
 Le salon vocal **📥 Downloads** (START HERE, connexion refusée à @everyone) affiche le total des téléchargements
-de CurseForge. Toutes les 3 heures, la tâche GitHub « Compteur Discord » lit le total sur api.cfwidget.com (public,
+de CurseForge. Toutes les heures, la tâche GitHub « Compteur Discord » lit le total sur api.cfwidget.com (public,
 sans clé) et renomme le salon s'il a changé. Discord accepte 2 renommages par 10 minutes, et CurseForge met le total à
 jour avec quelques heures de retard.
 
@@ -348,7 +348,7 @@ Fait le 12/12/2026 : application « FORGEVER » (id 1581312263271489629), bot FO
 4. Onglet **OAuth2** › URL Generator : coche `bot`, aucune permission ; ouvre le lien, choisis FORGEVER, **Authorize**.
 5. Sur le serveur : salon compteur › Modifier › Permissions › ajouter le bot FORGEVER › **Voir le salon**, **Gérer le salon**
    et **Se connecter** ✓. Sans « Se connecter », Discord refuse de renommer un salon vocal (erreur 403).
-6. GitHub › Actions › Compteur Discord › **Run workflow** pour la première mise à jour (sinon, dans les 3 heures).
+6. GitHub › Actions › Compteur Discord › **Run workflow** pour la première mise à jour (sinon, dans l'heure).
 
 Vérifier sans rien changer : `python -X utf8 tools/discord/compteur.py` donne le nom qu'aurait le salon.
 Si la tâche échoue, son journal dit pourquoi (jeton refusé, droit manquant, salon supprimé), avec le message de Discord.
