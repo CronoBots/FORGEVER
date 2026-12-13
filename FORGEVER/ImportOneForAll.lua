@@ -1268,6 +1268,17 @@ local function importPlanAccount()
   end
   -- Recettes de la guilde : les membres hors ligne aussi
   if a.recipeShowOffline == true and ns.db.craftOffline == nil then ns.db.craftOffline = true end
+  -- Filtre des recettes (connues de toi, de ta guilde, ou des deux) : le même ici, des deux côtés de la page
+  local kf = ({ mine = "mine", guild = "guild", both = "mineguild" })[a.recipeKnowFilter or ""]
+  if kf then
+    ns.db.craftBook = ns.db.craftBook or {}
+    for _, sd in ipairs({ "perso", "guild" }) do
+      local t = ns.db.craftBook[sd] or {}
+      if t.v ~= 2 then t.v, t.sort, t.filter = 2, nil, nil end
+      if t.filter == nil then t.filter = kf; n = n + 1 end
+      ns.db.craftBook[sd] = t
+    end
+  end
   -- « Ne pas compter mes propres composants » : le coût du plan garde ce que tu as déjà
   if su.noOwn == true and ns:Confort("planOwnFree") ~= false and ns.SetConfort then ns:SetConfort("planOwnFree", false); n = n + 1 end
   -- Bénéfice minimum (en pièces d'argent là-bas) : le choix le plus proche ici, si tu n'en as jamais choisi
