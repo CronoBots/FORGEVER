@@ -7,7 +7,7 @@ local ADDON, ns = ...
 -- classent l'emplacement, sources qui le citent, rang } ; même rang : ex aequo. En tête dans le jeu : le premier
 -- que le personnage peut porter et obtenir (les deux premiers pour les anneaux et les bijoux), les ex aequo
 -- départagés par les poids de stats de la spé.
-ns.BIS_CONSENSUS_DATE = "2026-12-11"
+ns.BIS_CONSENSUS_DATE = "2026-12-13"
 -- Dernière relecture des sources (la plus ancienne des cinq)
 ns.BIS_SOURCES_READ = "2026-12-11"
 ns.BIS_CONSENSUS = {
