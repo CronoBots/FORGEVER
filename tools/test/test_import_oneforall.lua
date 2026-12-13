@@ -90,7 +90,8 @@ OneForAllDB = {
       resting = true, zone = "Orgrimmar", seen = T - 86400, faction = "Horde", gear = { [1] = "item:1234:0:0" },
       rep = { { n = "Orgrimmar", id = 76, st = 6, v = 100, m = 1000 } }, bags = { [2589] = 5 }, bank = { [4306] = 40 }, bankAt = T - 90000,
       wish = { [19019] = true } },
-    ["Player-1-OLD"] = { name = "Vieux", realm = "Hurlesang", class = "WARRIOR", lv = 60, wish = { [18832] = true } },
+    ["Player-1-OLD"] = { name = "Vieux", realm = "Hurlesang", class = "WARRIOR", lv = 60, wish = { [18832] = true }, zone = "Stratholme", seen = T - 500,
+      bank = { [14047] = 10 }, bankAt = T - 600, profs = { { "Mining", 300, 300 }, { "Blacksmithing", 290, 300 } } },
     ["Player-1-BAD"] = "pas une table",
   },
   infoGold = { ["Player-1-ALT"] = { 123456, "MAGE", name = "Orizine" } },
@@ -200,6 +201,9 @@ check("fenêtres du jeu déplacées et agrandies : même place, même taille", c
 check("objets reçus, cartes des buffs, minuteur de vol : à leur place", ns.db.lootToastPos and ns.db.lootToastPos[1] == 170 and ns.db.buffCards and ns.db.buffCards.x == 500 and ns.db.confortPos.vol and ns.db.confortPos.vol[3] == 960)
 check("bouton de la minicarte à la place du sien, fenêtre à sa taille", ns.db.minimap.angle == 95 and ns.db.hubScale == 0.85, ns.db.minimap.angle)
 check("langue choisie là-bas (anglais sur un jeu français)", ns.db.lang == "en", ns.db.lang)
+local vm, vi = ns.db.charMore["Vieux-Hurlesang"], ns.db.inv["Vieux-Hurlesang"]
+check("personnage déjà connu : son détail, ses métiers et sa banque, s'ils manquaient", vm and vm.zone == "Stratholme" and vm.profs and vm.profs[1].n == "Mining" and vm.profs[2].r == 290
+  and vi and vi.bank and vi.bank[14047] == 10 and ns.db.chars["Vieux-Hurlesang"].t == 5, vm and vm.zone)
 local vc = ns.db.confortChar["Vieux-Hurlesang"] or {}
 check("listes du compte : aussi pour tes autres personnages", vc.never and vc.never[1003] and vc.bagsNoOpen and vc.bagsNoOpen[1004] and vc.keepRank and vc.keepRank[1005])
 
@@ -363,7 +367,7 @@ check("autre personnage : lieu, repos, équipement, réputation", m and m.zone =
 local counts = 0
 for _, x in ipairs(ns:ItemCounts(2589)) do if x.who == ALT then counts = x.bags end end
 check("ses objets comptent dans les infobulles", counts == 5)
-check("personnage déjà connu ici : fiche gardée", ns.db.chars["Vieux-Hurlesang"].level == 58 and not ns.db.inv["Vieux-Hurlesang"])
+check("personnage déjà connu ici : fiche gardée (sa banque, jamais lue ici, est reprise)", ns.db.chars["Vieux-Hurlesang"].level == 58)
 check("souhaits des autres personnages", ns.db.wish[ALT][19019] and ns.db.wish["Vieux-Hurlesang"][18832])
 check("pas de fiche « autre personnage » pour toi", not ns.db.chars["Drakotan Testeur-Hurlesang"] or ns.db.chars[ME].class == "HUNTER")
 check("personnage caché pour toujours", ns.CharHidden("Vieux-Hurlesang") == "perm")

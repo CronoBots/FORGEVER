@@ -2019,7 +2019,9 @@ PAGE_FUNCS.chars = function()
       -- Métiers et leur rang (fiche lue à sa dernière connexion)
       local rec = charRec(key)
       local profs = {}
-      for _, p in ipairs(rec and type(rec.profs) == "table" and rec.profs or {}) do
+      -- (pas encore de fiche : les métiers repris de l'ancien addon, gardés avec son détail)
+      local more = not (rec and type(rec.profs) == "table") and ns.CharDetail and ns.CharDetail(key)
+      for _, p in ipairs(rec and type(rec.profs) == "table" and rec.profs or (more and type(more.profs) == "table" and more.profs) or {}) do
         if type(p) == "table" and ns.isStr(p.n) then profs[#profs + 1] = p.n .. " " .. (tonumber(p.r) or 0) end
       end
       -- Repos : à l'auberge ou en ville à sa dernière connexion (Zzz), toi : maintenant

@@ -4835,6 +4835,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["le choix manuel est retiré"] = "the manual choice was removed",
   ["le contenu de ta banque"] = "the contents of your bank",
   ["le donjon"] = "the dungeon",
+  ["le détail de tes autres personnages"] = "the details of your other characters",
   ["le fait pour"] = "crafts it for",
   ["le jeu a peut-être changé : le build est appliqué sans eux"] = "the game may have changed: the build is applied without them",
   ["le marchand en vend : clic pour acheter"] = "the merchant sells it: click to buy",

@@ -858,6 +858,15 @@ local function keyOf(d)
 end
 ns._OfaKeyOf = keyOf -- (tests)
 
+-- Métiers d'un personnage là-bas ({ { nom, rang, max } }) → comme les fiches ici ({ { n, r, m } })
+local function profsOf(list)
+  local out = {}
+  for _, p in ipairs(tbl(list) or {}) do
+    local nm, r, m = type(p) == "table" and str(p[1] or p.name), type(p) == "table" and tonumber(p[2] or p.rank), type(p) == "table" and tonumber(p[3] or p.max)
+    if nm and r then out[#out + 1] = { n = nm, r = r, m = m or 0 } end
+  end
+  return #out > 0 and out or nil
+end
 local function altRecord(guid, d, key)
   local db = ns.db
   local money = tbl(tbl(A().infoGold) and A().infoGold[guid])
@@ -879,7 +888,28 @@ local function altRecord(guid, d, key)
   end
   db.charMore = db.charMore or {}
   db.charMore[key] = { level = int(d.lv), xp = tonumber(d.xp), xpMax = tonumber(d.xpMax), rested = tonumber(d.rested),
-    resting = d.resting and true or false, zone = str(d.zone), gear = gear, reps = reps, t = int(d.seen) }
+    resting = d.resting and true or false, zone = str(d.zone), gear = gear, reps = reps, t = int(d.seen), profs = profsOf(d.profs) }
+end
+-- Personnage déjà connu ici : seulement ce qui manque (détail jamais lu, car l'option était coupée ; banque jamais ouverte)
+local function altFill(guid, d, key)
+  local db, n = ns.db, 0
+  db.charMore = db.charMore or {}
+  if db.charMore[key] == nil and (int(d.lv) or str(d.zone)) then
+    local keep = { chars = db.chars and db.chars[key], inv = db.inv and db.inv[key] }
+    altRecord(guid, d, key)
+    db.chars[key], db.inv[key] = keep.chars or db.chars[key], keep.inv or db.inv[key]
+    n = n + 1
+  elseif type(db.charMore[key]) == "table" and db.charMore[key].profs == nil then
+    db.charMore[key].profs = profsOf(d.profs)
+  end
+  db.inv = db.inv or {}
+  local bank, nb = copyCounts(d.bank)
+  if db.inv[key] == nil and nb > 0 then
+    db.inv[key] = { bags = copyCounts(d.bags), class = str(d.class), level = int(d.lv), faction = str(d.faction), t = int(d.seen) }
+  end
+  local inv = db.inv[key]
+  if type(inv) == "table" and nb > 0 and not (type(inv.bank) == "table" and next(inv.bank)) then inv.bank, inv.bankT = bank, int(d.bankAt); n = n + 1 end
+  return n
 end
 
 -- Recharges : arcanite seulement pour qui la connaît, étoffe lunaire, tamis à sel ; les autres recettes d'alchimie
@@ -951,7 +981,7 @@ end
 local function importAlts()
   local adb, me = A(), myGUID()
   local chars, cdInfo, recipes = tbl(adb.chars) or {}, tbl(adb.profCD) or {}, tbl(adb.altRecipes) or {}
-  local nAlts, nCd, nRec, nWish = 0, 0, 0, 0
+  local nAlts, nCd, nRec, nWish, nFill = 0, 0, 0, 0, 0
   local keyOfGuid = {} -- [GUID] = { clé, déjà connu ici }
   local function resolve(guid, d)
     local x = keyOfGuid[guid]
@@ -970,7 +1000,7 @@ local function importAlts()
     if d and guid ~= me then
       local key, known = resolve(guid, d)
       if key then
-        if not known then altRecord(guid, d, key); nAlts = nAlts + 1 end
+        if not known then altRecord(guid, d, key); nAlts = nAlts + 1 else nFill = nFill + altFill(guid, d, key) end
         -- Nom de famille (Forever) : retrouvé même quand le jeu ne le donne pas tout de suite
         local last = str(d.full) and d.full:match("^%S+%s+(.+)$")
         if last and ns.FirstName(d.full) == d.name then
@@ -1009,6 +1039,7 @@ local function importAlts()
     if key then nRec = nRec + importRecipes(list, key) end
   end
   note(nAlts, "autre personnage", "autres personnages")
+  noteIf(nFill > 0, "le détail de tes autres personnages")
   note(nWish, "souhait de tes autres personnages", "souhaits de tes autres personnages")
   note(nCd, "recharge de métier", "recharges de métier")
   note(nRec, "recette de tes autres personnages", "recettes de tes autres personnages")
