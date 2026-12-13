@@ -73,7 +73,7 @@ ns.ConfortDefine("general", "Messages", {
 -- Nouveautés de la version : coupées au départ, chacun allume ce qu'il veut (demandé le 12/12/2026 : « désactiver par
 -- défaut les nouvelles fonctionnalités et le joueur activera s'il désire ») ; toutes d'un clic, pour essayer
 ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame",
-  "bagSetMark", "bagBoE", "buffBar", "profLearnTab", "gatherMap", "lmTrainers", "lmProfs", "lmRecipes", "lmBank", "lmHunter",
+  "bagSetMark", "bagBoE", "profLearnTab", "gatherMap", "lmTrainers", "lmProfs", "lmRecipes", "lmBank", "lmHunter",
   "questTour", "groupFinder", "rollWindow", "raidReserve", "listCraftDone", "listTip", "reagentTip", "levelWeights", "setQuick", "charDetail", "crateTip", "useQuest",
   "useProf", "useAlt", "questShareSync", "questValue", "returnBuff", "versionNotice",
   "rollMarks", "bossDrops", "questLeftTip", "ownBetter", "wfoDungeon", "prepWindow", "profileReceive", "ahChart", "ahFullScan" }

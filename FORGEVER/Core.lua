@@ -811,15 +811,17 @@ function ns:InitDB()
   db.opts.instanceSummary = nil
   db.rares, db.treasures, db.syncRares = nil, nil, nil
   -- Après la 3.10.2 : jeux de la guilde retirés à la demande (« ça surcharge pour rien ») : parties, place de la
-  -- fenêtre, dernier jeu choisi, option, bouton du menu et info de la barre oubliés, profils de réglages compris
+  -- fenêtre, dernier jeu choisi, option, bouton du menu et info de la barre oubliés, profils de réglages compris ;
+  -- lueur sur le sort d'un buff manquant dans les barres retirée aussi (« juste le message dans le cadre avec l'icône »)
+  local GONE = { "guildGames", "buffBar" }
   db.gameStats, db.jeuxPos, db.jeu = nil, nil, nil
-  if type(db.frozen310) == "table" then db.frozen310.guildGames = nil end
+  if type(db.frozen310) == "table" then for _, k in ipairs(GONE) do db.frozen310[k] = nil end end
   local function drop(list, key)
     if type(list) ~= "table" then return end
     for i = #list, 1, -1 do if list[i] == key then table.remove(list, i) end end
   end
   local function forgetGames(confort, layout)
-    if type(confort) == "table" then confort.guildGames = nil end
+    if type(confort) == "table" then for _, k in ipairs(GONE) do confort[k] = nil end end
     if type(layout) ~= "table" then return end
     if type(layout.hiddenPages) == "table" then layout.hiddenPages["g:games"] = nil end
     drop(type(layout.navOrder) == "table" and layout.navOrder.guild, "g:games")

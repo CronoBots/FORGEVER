@@ -86,26 +86,5 @@ check("sa taille", X.bar():IsShown())
 ns:SetConfort("trinketBar", false); for _ = 1, 3 do RunTimers() end
 check("réglage coupé : plus de barre", not X.bar():IsShown())
 
----------------------------------------------------------------------------
--- Le sort d'un buff manquant brille
----------------------------------------------------------------------------
-local NAMES = { [1243] = "Robustesse", [14752] = "Esprit divin", [585] = "Châtiment" }
-C_Spell = C_Spell or {}; C_Spell.GetSpellName = function(id) return NAMES[id] end
-local ACT = { [1] = { "spell", 585 }, [2] = { "macro", 1243, "spell" }, [13] = { "spell", 1243 }, [14] = { "spell", 14752 } }
-GetActionInfo = function(s) if ACT[s] then return ACT[s][1], ACT[s][2], ACT[s][3] end end
-for i = 1, 3 do local a = CreateFrame("Button", "ActionButton" .. i, UIParent); a.action = i; a.IsVisible = function() return true end; a:SetSize(36, 36)
-  _G["ActionButton" .. i] = a end
-ns:SetConfort("buffBar", true); RunTimers() -- (nouveauté, coupée au départ)
-ns.BuffGlow({ ["Robustesse"] = true })
-local g, n = ns._Glows()
-check("le sort oublié brille, même dans une macro", n == 1 and g[1]:IsShown(), n)
-ns.BuffGlow({ ["Esprit divin"] = true }); g, n = ns._Glows()
-check("pas dans une barre visible : rien", n == 0 and not g[1]:IsShown(), n)
-ActionButton3.action = 14; FireEvent("ACTIONBAR_PAGE_CHANGED"); RunTimers(); g, n = ns._Glows()
-check("la barre change de page : il brille", n == 1 and g[1]:IsShown(), n)
-ns.BuffGlow({}); g, n = ns._Glows()
-check("buff posé : plus de lueur", n == 0 and not g[1]:IsShown())
-ns.BuffGlow({ ["Robustesse"] = true }); ns:SetConfort("buffBar", false); g, n = ns._Glows()
-check("réglage coupé : plus de lueur", n == 0)
 print(fails == 0 and "TOUT EST BON" or (fails .. " échec(s)"))
 os.exit(fails == 0 and 0 or 1)

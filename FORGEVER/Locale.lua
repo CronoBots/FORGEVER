@@ -2075,7 +2075,6 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Le set seul, sur ton personnage déshabillé"] = "The set alone, on your undressed character",
   ["Le set sur un vrai joueur de cette race et de l'autre sexe, près de toi : ta cible, ton groupe ou ton raid, ou un joueur dont le nom est affiché. Son visage, sa peau et ses cheveux sont les siens"] = "The set on a real player of this race and the other sex, near you: your target, your party or raid, or a player whose name is shown. Their face, skin and hair are their own",
   ["Le seul remède"] = "The Only Prescription",
-  ["Le sort d'un buff manquant brille"] = "Missing buffs glow on your bar",
   ["Le talent à prendre à chaque niveau, dans l'ordre où tu as cliqué. Gardé avec le plan"] = "The talent to take at each level, in the order you clicked. Saved with the plan",
   ["Le talent à prendre à chaque niveau, dans l'ordre où tu as cliqué. Gardé avec le plan."] = "The talent to take at each level, in the order you clicked. Saved with the plan.",
   ["Le temple d'Atal'Hakkar"] = "The Temple of Atal'Hakkar",

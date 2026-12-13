@@ -17,8 +17,6 @@ ns.ConfortDefine("alertes", "Buffs", {
     more = { { key = "buffTest", kind = "action", button = "Essayer", run = function() ns:TestBuffCards() end } } },
 })
 ns.ConfortDefine("cadres", "Barres d'action", {
-  { key = "buffBar", label = "Le sort d'un buff manquant brille", desc = "Dans ta barre, une lueur douce sur le buff que tu as oublié ou qui va finir.", def = false,
-    more = { { key = "buffBarChoice", kind = "action", button = "Choisir…", run = function() ns:ShowBuffChoice() end } } },
   { key = "lowRank", label = "Sorts de rang dépassé", desc = "À la connexion, en gagnant un niveau et après une visite chez ton maître, te propose de mettre le nouveau rang dans tes barres et tes clics sur les cadres. Liste : /wfo rangs.", def = false, ofa = "lowRank", ofaDef = true,
     more = { { key = "lowRankCheck", kind = "action", button = "Vérifier", run = function() ns:CheckLowRanks(true) end },
       { key = "lowRankKept", kind = "action", button = "Rangs gardés…", run = function() ns:ShowConfortList("ranks") end } } },
@@ -547,14 +545,6 @@ function check()
     end
     table.sort(due, function(a, b) return a.left < b.left end)
   end
-  if ns.BuffGlow then -- (ConfortLueur.lua : le sort brille dans tes barres, même sans les cartes)
-    local names = {}
-    for _, d in ipairs(ns:ConfortOn("buffBar") and due or {}) do
-      local _, name = castOf(d.e)
-      if name and not d.e.track then names[name] = true end
-    end
-    ns.BuffGlow(names)
-  end
   if not ns:ConfortOn("buffReminder") then due = {} end
   if #due == 0 and now() < testUntil then due[1] = { left = 45, dur = 60, test = true } end
   local timed = false
@@ -615,7 +605,7 @@ ev:SetScript("OnEvent", function(_, event, unit, _, spell)
   end
   soon()
 end)
-ns.ConfortWhen({ "buffReminder", "buffBar", "buffSleepCities", "buffFlash", "buffIconOnly", "buffScale", "buffItems", "buffInst" }, function(on)
+ns.ConfortWhen({ "buffReminder", "buffSleepCities", "buffFlash", "buffIconOnly", "buffScale", "buffItems", "buffInst" }, function(on)
   active = on
   if ev.UnregisterAllEvents then ev:UnregisterAllEvents() end
   if on then

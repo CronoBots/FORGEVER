@@ -112,7 +112,6 @@ ConfortPeche.lua
 ConfortDesenchant.lua
 ConfortRendre.lua
 ConfortBijoux.lua
-ConfortLueur.lua
 PlanGuide.lua
 ConfortCourses.lua
 ConfortGroupe.lua
