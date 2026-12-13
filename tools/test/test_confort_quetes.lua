@@ -167,7 +167,13 @@ IsShiftKeyDown = function() return false end
 map.shiftClick(nil, "LeftButton")
 check("clic simple : la carte garde son clic", opened == nil)
 IsShiftKeyDown = function() return true end
+local hid, above = rawget(_G, "HideUIPanel"), ns._AboveMap
+local closed, raised = false, 0
+HideUIPanel = function() closed = true end
+ns._AboveMap = function() raised = raised + 1 end
 map.shiftClick(nil, "LeftButton")
+HideUIPanel, ns._AboveMap = hid, above
+check("Maj + clic : la carte du jeu n'est pas fermée par l'addon, notre fenêtre passe devant", not closed and raised == 1, raised)
 check("Maj + clic : la page du donjon, sur cette quête", opened and opened[1] == RF and opened[2] == "quests" and opened[3] == 789, opened and opened[3])
 IsShiftKeyDown = function() return false end
 ns._OpenInstance = realOpen

@@ -47,7 +47,7 @@ WorldMapFrame.GetCanvasScale = function() return ZOOM end
 WorldMapFrame.SetMapID = function() error("la carte du jeu ne doit pas être réglée par l'addon") end
 WorldMapFrame.OnMapChanged = function() end
 WorldMapFrame.OnCanvasScaleChanged = function() end
-HideUIPanel = function(f) assert(not COMBAT, "HideUIPanel en combat"); f:Hide() end
+HideUIPanel = function() error("la carte du jeu ne doit pas être fermée par l'addon (fenêtres du jeu touchées)") end
 
 local HERE, PX, PY = 1413, 0.5, 0.5
 C_Map = {
@@ -147,8 +147,13 @@ ZOOM = 1; WorldMapFrame:OnCanvasScaleChanged()
 
 entree._scripts.OnEnter(entree)
 check("infobulle du donjon : nom, niveaux, clic", TIP[1] and TIP[1]:find("17 – 24", 1, true) and TIP[2]:find("Clic"), TIP[1])
+local raised = 0
+local realRaise = WFOHubFrame and rawget(WFOHubFrame, "Raise")
 entree._scripts.OnClick(entree)
-check("clic : page du donjon ouverte, carte fermée", WFOHubFrame.page == "instances" and WFOHubFrame.instSel == 718 and WFOHubFrame.instTab == "boss" and not WorldMapFrame:IsShown())
+WFOHubFrame.Raise = function() raised = raised + 1 end
+entree._scripts.OnClick(entree)
+WFOHubFrame.Raise = realRaise
+check("clic : page du donjon ouverte, carte laissée au jeu, notre fenêtre devant", WFOHubFrame.page == "instances" and WFOHubFrame.instSel == 718 and WFOHubFrame.instTab == "boss" and WorldMapFrame:IsShown() and raised == 1, raised)
 WorldMapFrame:Show()
 go(1428)
 local roche = find("entree")

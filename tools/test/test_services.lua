@@ -46,7 +46,7 @@ WorldMapFrame.GetCanvasScale = function() return ZOOM end
 WorldMapFrame.SetMapID = function() error("la carte du jeu ne doit pas être réglée par l'addon") end
 WorldMapFrame.OnMapChanged = function() end
 WorldMapFrame.OnCanvasScaleChanged = function() end
-HideUIPanel = function(f) assert(not COMBAT, "HideUIPanel en combat"); f:Hide() end
+HideUIPanel = function() error("la carte du jeu ne doit pas être fermée par l'addon") end
 
 local HERE, PX, PY = 1413, 0.5, 0.5
 C_Map = {

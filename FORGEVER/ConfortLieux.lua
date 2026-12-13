@@ -294,6 +294,15 @@ local CLICK = { entree = true, quai = true, passage = true, service = true, livr
 local holder
 local pins, shown = {}, {}
 
+-- La carte du jeu reste ouverte : la fermer depuis l'addon (HideUIPanel) écrivait au nom de FORGEVER dans le rangement des
+-- fenêtres du jeu ; marchand, banque et courrier ouverts ensuite gardaient leurs valeurs « touchées » et le jeu bloquait
+-- alors le clic droit dans les sacs (UseContainerItem, action bloquée chez Vincent le 13/12/2026, MerchantFrame.selectedTab,
+-- MailFrame.selectedTab, BankFrame.currentBankPage). Notre fenêtre passe simplement devant ; Échap ou M ferment la carte.
+local function aboveMap()
+  local h = WFOHubFrame
+  if h and h.Raise then pcall(h.Raise, h) end
+end
+ns._AboveMap = aboveMap -- (repères de quêtes, ConfortQuetes.lua)
 local function openDungeon(zid)
   if not WFOHubFrame then ns:ShowHub("instances") end
   local h = WFOHubFrame
@@ -301,13 +310,13 @@ local function openDungeon(zid)
   h.instSel, h.instTab, h.instBoss, h.instQuest, h.bossOff, h.lootOff = zid, "boss", false, false, 0, 0
   if h.scroll and h.scroll.SetVerticalScroll then h.scroll:SetVerticalScroll(0) end
   ns:ShowHub("instances")
-  if calm() and HideUIPanel and WorldMapFrame and WorldMapFrame:IsShown() then pcall(HideUIPanel, WorldMapFrame) end
+  aboveMap()
 end
 -- Un livre de bibliothèque : la page des livres (HubLivres.lua), où chacun se trouve et à qui le rapporter, ce livre
 -- amené dans la liste et surligné
 local function openBooks(q)
   if not (q and ns.ShowBook and ns.ShowBook(q)) then ns:ShowHub("books") end
-  if calm() and HideUIPanel and WorldMapFrame and WorldMapFrame:IsShown() then pcall(HideUIPanel, WorldMapFrame) end
+  aboveMap()
 end
 -- Un raid pas encore ouvert : sa date (seulement pour les raids, l'index des instances est long à construire)
 local function notOpen(zid)
@@ -577,7 +586,7 @@ local function openMenu()
   ns._OpenChoiceMenu(button, l, function(key)
     if key == "" then
       ns:ShowSettings("carte")
-      if calm() and HideUIPanel then pcall(HideUIPanel, WorldMapFrame) end
+      aboveMap()
       return
     end
     ns:SetConfort(key, not ns:Confort(key))

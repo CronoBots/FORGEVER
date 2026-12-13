@@ -514,7 +514,7 @@ local function shiftClick(_, button)
   local zid, qid = spotDungeon(map.over.spot or {})
   if not (zid and ns._OpenInstance) then return end
   ns._OpenInstance(zid, "quests", qid)
-  if not InCombatLockdown() and HideUIPanel and WorldMapFrame and WorldMapFrame:IsShown() then pcall(HideUIPanel, WorldMapFrame) end
+  if ns._AboveMap then ns._AboveMap() end -- (la carte reste ouverte : voir ConfortLieux.lua, aboveMap)
 end
 map.shiftClick = shiftClick -- (tests)
 
