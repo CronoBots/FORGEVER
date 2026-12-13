@@ -78,8 +78,9 @@ OneForAllDB = {
   bossInfo = { [99901] = { level = 33, ctype = "Humanoïde", displayID = 5 }, [639] = { level = 1 } }, questPrepPos = { "TOP", "TOP", 10, -20 },
   merchantLimited = { [2320] = true, [2321] = "u" }, trainerFees = { Alchemy = { [2330] = 50 } }, craftMode = { [2840] = "craft", [2841] = "buy" },
   skillUp = { target = { Alchemy = 225, Bizarre = 10 }, skip = { Alchemy = { [7183] = true } }, noAlts = true, noOwn = true, profitFilter = { minS = 45 }, vendor = false },
-  craftNoAlts = true, recipeShowOffline = true,
-  qol = { infoBarItems = { "gold", "clock", "#pin", "profcd", "inconnu" }, autoRepair = true, sellJunk = false, lootFeed = true, mmHide = true, guildMap = false, nodeGlowCVars = { SoftTargetInteract = "0", SoftTargetInteractRange = false }, cameraZoom = true, cameraOrig = "1.9", questSparkles = true, chatFont = 16, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
+  craftNoAlts = true, recipeShowOffline = true, minimapAngle = 95, window = { scale = 0.85 }, language = "enUS",
+  qol = { infoBarItems = { "gold", "clock", "#pin", "profcd", "inconnu", "blz:spellbook" }, infoBarEdge = "BOTTOM", infoBarColor = { r = 0.17, g = 0.05, b = 0.05 }, autoRepair = true, sellJunk = false, lootFeed = true, mmHide = true, guildMap = false, windowPos = { MerchantFrame = { 100, 600 } }, windowScale = { MerchantFrame = 1.2 }, lootFeedPos = { 300, 40 },
+    buffPopupPos = { 500, 700 }, flightPos = { 960, 900 }, nodeGlowCVars = { SoftTargetInteract = "0", SoftTargetInteractRange = false }, cameraZoom = true, cameraOrig = "1.9", questSparkles = true, chatFont = 16, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
     lowRankKeep = { [1005] = true }, mmKeep = { LibDBIcon10_Foo = true }, mmOrder = { "LibDBIcon10_Bar", "LibDBIcon10_Foo" } },
   petAlertIgnore = { Cower = true, Growl = true },
   chars = {
@@ -194,6 +195,11 @@ check("caméra : la valeur du jeu d'avant l'ancien addon est gardée", ns.db.cam
 check("étincelles : couper l'option rendra « 0 »", ns.db.confortSpark == "0", ns.db.confortSpark)
 check("rappels d'huile et d'élixirs : le clic les utilise, et partout comme là-bas", ns:Confort("buffItems") == true and ns:Confort("buffInst") == false)
 check("taille du texte : celle du jeu d'avant l'ancien addon", c.chatFont and c.chatFont[1] == 13 and c.chatFont[3] == 15, c.chatFont and c.chatFont[1])
+local cw = ns.db.confortWin or { pos = {}, scale = {} }
+check("fenêtres du jeu déplacées et agrandies : même place, même taille", cw.pos.MerchantFrame and cw.pos.MerchantFrame[1] == 120 and cw.pos.MerchantFrame[2] == 720 and cw.scale.MerchantFrame == 1.2, cw.pos.MerchantFrame and cw.pos.MerchantFrame[1])
+check("objets reçus, cartes des buffs, minuteur de vol : à leur place", ns.db.lootToastPos and ns.db.lootToastPos[1] == 170 and ns.db.buffCards and ns.db.buffCards.x == 500 and ns.db.confortPos.vol and ns.db.confortPos.vol[3] == 960)
+check("bouton de la minicarte à la place du sien, fenêtre à sa taille", ns.db.minimap.angle == 95 and ns.db.hubScale == 0.85, ns.db.minimap.angle)
+check("langue choisie là-bas (anglais sur un jeu français)", ns.db.lang == "en", ns.db.lang)
 local vc = ns.db.confortChar["Vieux-Hurlesang"] or {}
 check("listes du compte : aussi pour tes autres personnages", vc.never and vc.never[1003] and vc.bagsNoOpen and vc.bagsNoOpen[1004] and vc.keepRank and vc.keepRank[1005])
 
@@ -237,7 +243,9 @@ check("ses options en place remises après la conversion", OneForAllDB.qol and O
 check("version plus récente (allumée là-bas sans y toucher), réglages reçus d'un joueur", ns:Confort("versionNotice") == true and ns:Confort("profileReceive") == true)
 check("nouveautés coupées là-bas : rien d'allumé ici", ns.opts.updateNotes ~= true)
 check("barre d'infos : éléments et ordre", ns.db.toolBar.order and ns.db.toolBar.order[1] == "gold" and ns.db.toolBar.order[2] == "time"
-  and ns.db.toolBar.order[3] == "cooldowns" and #ns.db.toolBar.order == 3 and ns.db.toolBar.items.bags == false and ns.db.toolBar.items.gold == true)
+  and ns.db.toolBar.order[3] == "cooldowns" and ns.db.toolBar.order[4] == "w_spells" and #ns.db.toolBar.order == 4 and ns.db.toolBar.items.bags == false and ns.db.toolBar.items.gold == true)
+check("barre d'infos : en bas de l'écran comme là-bas", ns.db.toolBar.pos and ns.db.toolBar.pos[2] < -100, ns.db.toolBar.pos and ns.db.toolBar.pos[2])
+check("barre d'infos : couleur la plus proche (bordeaux)", ns:Confort("infoBarColor") == "wine", ns:Confort("infoBarColor"))
 local gs = ns.db.gameStats and ns.db.gameStats[ME]
 check("jeux : tes parties (sans les mises), pas celles des autres", gs and gs.by.D and gs.by.D.w == 3 and gs.by.D.n == 5 and gs.by.M and gs.by.M.d == 1 and gs.by.H == nil)
 check("jeux : place de la fenêtre", ns.db.jeuxPos and ns.db.jeuxPos.l == 120 and ns.db.jeuxPos.t == 640)

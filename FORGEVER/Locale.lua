@@ -4822,6 +4822,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["la fait de nouveau suivre tes talents"] = "makes it follow your talents again",
   ["la moins chère"] = "the cheapest",
   ["la montée de niveau"] = "leveling",
+  ["la place de tes fenêtres"] = "where your windows are",
   ["la plus récente"] = "the latest",
   ["la première, remplie"] = "the first one, filled",
   ["la présentation de la liste des donjons"] = "how your dungeon list looks",

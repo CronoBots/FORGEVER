@@ -22,6 +22,7 @@ local DELAYS = { { 1, "1 seconde" }, { 3, "3 secondes" }, { 5, "5 secondes" }, {
 local ALPHAS = { { 0, "Sans fond" }, { 25, "25 %" }, { 50, "50 %" }, { 75, "75 %" }, { 100, "100 %" } }
 local COLORS = { { "theme", "Celle du thème" }, { "black", "Noir" }, { "night", "Bleu nuit" }, { "wine", "Bordeaux" }, { "forest", "Vert sombre" }, { "wood", "Bois" } }
 local RGB = { black = { 0.02, 0.02, 0.02 }, night = { 0.04, 0.07, 0.16 }, wine = { 0.18, 0.04, 0.06 }, forest = { 0.04, 0.13, 0.07 }, wood = { 0.20, 0.13, 0.07 } }
+ns.BAR_RGB = RGB -- (reprise de la couleur choisie dans l'ancien addon : la plus proche, ImportOneForAll.lua)
 local place
 
 ns.ConfortDefine("cadres", "Barre d'infos", {

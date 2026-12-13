@@ -129,6 +129,43 @@ local function importOrigins()
   -- Étincelles des objets de quête : là-bas, couper l'option remet la valeur du jeu, « 0 » (corrigé en 6.2.10)
   if ns:ConfortOn("questSparkles") and db.confortSpark == "1" then db.confortSpark = "0" end
 end
+-- Places : fenêtres du jeu déplacées ou agrandies (qol.windowPos, windowScale), objets reçus, cartes des buffs, minuteur
+-- de vol, bouton de la minicarte, taille de la fenêtre principale, langue choisie
+local function importPlaces()
+  local q, db, a, n = qol(), ns.db, A(), 0
+  local pos, sc = tbl(q.windowPos) or {}, tbl(q.windowScale) or {}
+  db.confortWin = tbl(db.confortWin) or {}
+  local w = db.confortWin
+  w.pos, w.scale = w.pos or {}, w.scale or {}
+  for name, p in pairs(pos) do
+    -- (là-bas, coin haut gauche à l'échelle de la fenêtre ; ici en unités de l'écran)
+    local x, y, k = tonumber(type(p) == "table" and p[1]), tonumber(type(p) == "table" and p[2]), tonumber(sc[name]) or 1
+    if ns.isStr(name) and x and y and w.pos[name] == nil then w.pos[name] = { math.floor(x * k + 0.5), math.floor(y * k + 0.5) }; n = n + 1 end
+  end
+  for name, k in pairs(sc) do
+    k = tonumber(k)
+    if ns.isStr(name) and k and k >= 0.5 and k <= 1.5 and w.scale[name] == nil then w.scale[name] = k; n = n + 1 end
+  end
+  -- Objets reçus : là-bas le milieu, ici le bord gauche de la poignée (260 de large)
+  local lf = tbl(q.lootFeedPos)
+  if lf and tonumber(lf[1]) and tonumber(lf[2]) and db.lootToastPos == nil then db.lootToastPos = { math.floor(lf[1] - 130), math.floor(lf[2]) }; n = n + 1 end
+  -- Cartes des buffs et minuteur de vol : leur milieu, depuis le coin bas gauche de l'écran
+  local bp = tbl(q.buffPopupPos)
+  if bp and tonumber(bp[1]) and tonumber(bp[2]) and db.buffCards == nil then db.buffCards = { p = "CENTER", rp = "BOTTOMLEFT", x = bp[1], y = bp[2] }; n = n + 1 end
+  local fp = tbl(q.flightPos)
+  db.confortPos = tbl(db.confortPos) or {}
+  if fp and tonumber(fp[1]) and tonumber(fp[2]) and db.confortPos.vol == nil then db.confortPos.vol = { "CENTER", "BOTTOMLEFT", fp[1], fp[2] }; n = n + 1 end
+  -- Bouton de la minicarte : à la place du sien, s'il n'a jamais été déplacé ici
+  local ang = tonumber(a.minimapAngle)
+  if ang and type(db.minimap) == "table" and (db.minimap.angle == nil or db.minimap.angle == 210) then db.minimap.angle = ang % 360; n = n + 1 end
+  -- Taille de la fenêtre principale (de 60 % à ce que l'écran permet, réglée à l'ouverture)
+  local ws = tonumber(tbl(a.window) and a.window.scale)
+  if ws and ws > 0 and math.abs(ws - 1) > 0.01 and db.hubScale == nil then db.hubScale = math.max(0.6, math.min(1.5, ws)); n = n + 1 end
+  -- Langue choisie là-bas, quand ce n'est pas celle du jeu (prise en compte au prochain chargement de l'interface)
+  local lang = a.language == "frFR" and "fr" or (a.language == "enUS" and "en") or nil
+  if lang and db.lang == nil and ns.ClientLanguage and ns.ClientLanguage() ~= lang then db.lang = lang; db.langV2 = true; n = n + 1 end
+  noteIf(n > 0, "la place de tes fenêtres")
+end
 local function importChatFont()
   local orig, c = tbl(C().chatFontOrig), ns.ConfortChar()
   if not (orig and c.chatFont) then return end
@@ -1272,7 +1309,21 @@ end
 ---------------------------------------------------------------------------
 local BAR = { clock = "time", fps = "fps", gold = "gold", bags = "bags", durability = "durability", xp = "xp", location = "zone",
   trainer = "spells", books = "books", xph = "xph", profcd = "cooldowns", hearth = "hearth", reagent = "reagent", guild = "guild",
-  friends = "friends", mail = "mail", reals = "reals", gearsets = "gearset", spec = "spec", games = "games" }
+  friends = "friends", mail = "mail", reals = "reals", gearsets = "gearset", spec = "spec", games = "games",
+  -- (boutons des fenêtres du jeu)
+  ["blz:character"] = "w_char", ["blz:spellbook"] = "w_spells", ["blz:talents"] = "w_talents", ["blz:quests"] = "w_quests",
+  ["blz:map"] = "w_quests", ["blz:lfg"] = "w_lfd", ["blz:calendar"] = "w_calendar" }
+-- Couleur la plus proche parmi celles de la barre (qol.infoBarColor = { r, g, b })
+local function nearestBarColor(c)
+  local r, g, b = tonumber(c and (c.r or c[1])), tonumber(c and (c.g or c[2])), tonumber(c and (c.b or c[3]))
+  if not (r and g and b and ns.BAR_RGB) then return nil end
+  local best, bd
+  for name, v in pairs(ns.BAR_RGB) do
+    local d = (v[1] - r) ^ 2 + (v[2] - g) ^ 2 + (v[3] - b) ^ 2
+    if not bd or d < bd then best, bd = name, d end
+  end
+  return best
+end
 local function importScalars()
   local a, n = A(), 0
   -- (là-bas, « version plus récente » et les nouveautés sont allumées tant qu'on ne les a pas coupées)
@@ -1295,6 +1346,16 @@ local function importScalars()
       n = n + 1
     end
   end
+  -- Barre placée en bas de l'écran ou décalée là-bas (qol.infoBarEdge, infoBarX) : la même place ici
+  local q = qol()
+  if bar.pos == nil and (q.infoBarEdge == "BOTTOM" or tonumber(q.infoBarX)) and UIParent and UIParent.GetHeight then
+    local h = tonumber(UIParent:GetHeight()) or 0
+    if h < 200 then h = 768 end -- (taille de l'écran pas encore connue : celle par défaut du jeu)
+    bar.pos = { math.floor(tonumber(q.infoBarX) or 0), q.infoBarEdge == "BOTTOM" and -math.floor(h - 24) or -2 }
+    n = n + 1
+  end
+  local col = type(q.infoBarColor) == "table" and nearestBarColor(q.infoBarColor)
+  if col and (ns.db.confort or {}).infoBarColor == nil and ns.SetConfort then ns:SetConfort("infoBarColor", col); n = n + 1 end
   noteIf(n > 0, "tes réglages de la barre et des mises à jour")
 end
 
@@ -1379,7 +1440,7 @@ end
 -- Démarrage : au lancement des aides (ConfortStart), une fois les réglages et les listes de Confort.lua repris
 ---------------------------------------------------------------------------
 local ACCOUNT = {
-  { "opts", importOpts }, { "accountLists", importAccountLists }, { "origins", importOrigins }, { "petIgnore", importPetIgnore }, { "minimap", importMinimap }, { "talents", importTalents },
+  { "opts", importOpts }, { "accountLists", importAccountLists }, { "origins", importOrigins }, { "places", importPlaces }, { "petIgnore", importPetIgnore }, { "minimap", importMinimap }, { "talents", importTalents },
   { "alts", importAlts }, { "flightTimes", importFlightTimes }, { "vendor", importVendorPrices }, { "reals", importRealsAccount },
   { "favorites", importFavorites }, { "craftList", importCraftList }, { "cdOff", importCdOff }, { "plan", importPlanAccount },
   { "dungeonList", importDungeonList },
