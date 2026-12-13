@@ -697,8 +697,8 @@ function ns:ScanAH()
 end
 
 ---------------------------------------------------------------------------
--- Scan complet lu au passage (13/12/2026 : « quand il scannait avec leur addon, mon addon indiquait une mise à jour plus
--- ancienne des prix »). Un autre addon d'enchères qui lit tout l'hôtel des ventes d'un coup fait envoyer par le jeu la
+-- Scan complet lu au passage (option « ahFullScan », coupée au départ ; 13/12/2026 : « quand il scannait avec leur
+-- addon, mon addon indiquait une mise à jour plus ancienne des prix »). Un autre addon d'enchères qui lit tout l'hôtel des ventes d'un coup fait envoyer par le jeu la
 -- liste de toutes les offres (C_AuctionHouse.ReplicateItems, une fois par quart d'heure au plus pour le compte) :
 -- FORGEVER la lit aussi, sans rien demander au jeu. Ses prix, leur date, les améliorations en vente et les bonnes
 -- affaires sont alors à jour sans second scan. D'après warcraft.wiki.gg (API C_AuctionHouse.GetReplicateItemInfo,
@@ -815,6 +815,8 @@ end
 ns._AHReadReplicate = readReplicate -- (tests)
 pcall(repFrame.RegisterEvent, repFrame, "REPLICATE_ITEM_LIST_UPDATE")
 repFrame:SetScript("OnEvent", function()
+  -- (option « ahFullScan », coupée au départ)
+  if not (ns.Confort and ns:Confort("ahFullScan") == true) then return end
   if replicating or scanning or (repAt and GetTime() - repAt < REP_GAP) then return end
   local AH = C_AuctionHouse
   if not (ns.db and AH and AH.GetNumReplicateItems and AH.GetReplicateItemInfo and ns:IsAHOpen()) then return end

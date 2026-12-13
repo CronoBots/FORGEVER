@@ -48,6 +48,10 @@ list({
   { n = 1, buy = 8000, id = 16000, link = INCONNUE },         -- variante pas encore reconnue
   { n = 1, buy = 9000, id = 16001, wait = 99 },               -- jamais chargée
 })
+check("option coupée au départ, parmi les nouveautés", ns:Confort("ahFullScan") ~= true and table.concat(ns.NEW_FEATURES, ","):find("ahFullScan", 1, true) ~= nil)
+FireEvent("REPLICATE_ITEM_LIST_UPDATE"); RunTimers()
+check("option coupée : la liste n'est pas lue, rien ne change", asked == 0 and d.prices[999] ~= nil and not ns:IsScanning())
+ns:SetConfort("ahFullScan", true)
 FireEvent("REPLICATE_ITEM_LIST_UPDATE")
 check("pendant la lecture : « lecture en cours », pas de second scan", ns:IsScanning())
 ns:ScanAH()

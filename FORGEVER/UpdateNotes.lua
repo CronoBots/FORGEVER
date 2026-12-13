@@ -2,6 +2,16 @@
 -- Généré par tools/notes/notes.py depuis CHANGELOG.md et CHANGELOG.en.md : ne pas modifier à la main.
 local _, ns = ...
 ns.UPDATE_NOTES = {
+  { v = "3.10.1",
+    fr = {
+      { g = 2, t = "Graphique des prix", c = "Graphique des prix", s = "Le prix d'un objet sur 30 jours et heure par heure, à allumer dans les Réglages.", i = "INV_Misc_Note_01", o = "set:ahChart", d = "Le prix le plus bas d'un objet sur 30 jours, et heure par heure aujourd'hui. À allumer dans les Réglages, puis « Prix sur 30 jours » dans l'onglet de l'hôtel des ventes." },
+      { g = 2, t = "Scan complet repris", c = "Scan complet repris", s = "Les prix lus par un autre addon d'enchères, à allumer dans les Réglages.", i = "INV_Misc_Coin_01", o = "set:ahFullScan", d = "Si un autre addon d'enchères lit tout l'hôtel des ventes, FORGEVER reprend ses prix à jour : plus besoin de relire. À allumer dans les Réglages." },
+    },
+    en = {
+      { g = 2, t = "Price chart", c = "Price chart", s = "An item's price over 30 days and hour by hour, to turn on in Settings.", i = "INV_Misc_Note_01", o = "set:ahChart", d = "An item's lowest price over 30 days, and hour by hour today. Turn it on in Settings, then use \"Prices over 30 days\" in the auction house tab." },
+      { g = 2, t = "Full scan reused", c = "Full scan reused", s = "Prices read by another auction addon, to turn on in Settings.", i = "INV_Misc_Coin_01", o = "set:ahFullScan", d = "When another auction addon reads the whole auction house, FORGEVER takes its fresh prices: no need to read again. Turn it on in Settings." },
+    },
+  },
   { v = "3.10.0",
     fr = {
       { g = 1, t = "Après cette mise à jour, quitte et relance complètement le jeu", d = "Un /reload ne suffit pas : l'addon a de nouveaux fichiers." },

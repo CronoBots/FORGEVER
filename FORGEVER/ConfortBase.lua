@@ -48,6 +48,8 @@ ns.ConfortDefine("butin", "Hôtel des ventes", {
     note = function()
       if ns:Confort("ahSource") == "other" and not ns.AHSourceLoaded("other") then return "|cffffd100Aucun autre addon d'enchères n'est actif : FORGEVER garde ses prix|r" end
     end },
+  -- Scan complet d'un autre addon lu au passage (Auction.lua, 13/12/2026)
+  { key = "ahFullScan", label = "Reprendre le scan complet d'un autre addon d'enchères", desc = "Quand il lit tout l'hôtel des ventes, FORGEVER reprend ces prix à jour : pas besoin de relire.", def = false },
 })
 -- Choix d'avant le 12/12/2026, quand chaque addon d'enchères avait le sien
 ns.ConfortAtStart(function()

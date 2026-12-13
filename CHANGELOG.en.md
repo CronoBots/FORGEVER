@@ -2,6 +2,11 @@
 
 Since 3.9.5, every version has the same notes in English and in French (CHANGELOG.md). On CurseForge, each version shows the English notes first, then the French ones, like the project page.
 
+## 3.10.1
+### New
+- **Price chart.** An item's lowest price over 30 days, and hour by hour today. Turn it on in Settings, then use "Prices over 30 days" in the auction house tab. <!-- game: Price chart | An item's price over 30 days and hour by hour, to turn on in Settings. | INV_Misc_Note_01 | set:ahChart -->
+- **Full scan reused.** When another auction addon reads the whole auction house, FORGEVER takes its fresh prices: no need to read again. Turn it on in Settings. <!-- game: Full scan reused | Prices read by another auction addon, to turn on in Settings. | INV_Misc_Coin_01 | set:ahFullScan -->
+
 ## 3.10.0
 ### Important
 - **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files.

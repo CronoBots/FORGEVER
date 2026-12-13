@@ -2,6 +2,11 @@
 
 Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (CHANGELOG.en.md). Sur CurseForge, chaque version affiche les notes anglaises d'abord, puis les françaises, comme la page du projet.
 
+## 3.10.1
+### Nouveautés
+- **Graphique des prix.** Le prix le plus bas d'un objet sur 30 jours, et heure par heure aujourd'hui. À allumer dans les Réglages, puis « Prix sur 30 jours » dans l'onglet de l'hôtel des ventes. <!-- jeu: Graphique des prix | Le prix d'un objet sur 30 jours et heure par heure, à allumer dans les Réglages. | INV_Misc_Note_01 | set:ahChart -->
+- **Scan complet repris.** Si un autre addon d'enchères lit tout l'hôtel des ventes, FORGEVER reprend ses prix à jour : plus besoin de relire. À allumer dans les Réglages. <!-- jeu: Scan complet repris | Les prix lus par un autre addon d'enchères, à allumer dans les Réglages. | INV_Misc_Coin_01 | set:ahFullScan -->
+
 ## 3.10.0
 ### Important
 - **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon a de nouveaux fichiers.
