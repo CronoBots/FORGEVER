@@ -1,8 +1,9 @@
 """Annonce Discord par le bot (tools/discord/envoyer_annonce.py), sans réseau : GitHub, cfwidget et Discord sont simulés.
 
-Vérifie : pas d'annonce sans release ou pour une vieille release, pas de doublon (annonce déjà là, même postée à la main),
-attente du fichier sur CurseForge (ou 30 minutes après la release), message posté puis publié, aucune mention, erreurs
-expliquées sans jamais afficher le jeton.
+Vérifie : deux messages (anglais puis français) avec toutes les notes, dans les limites de Discord ; pas d'annonce sans
+release ou pour une vieille release ; pas de doublon (annonce déjà là, même postée à la main, ou passage interrompu) ;
+attente du fichier sur CurseForge (ou 30 minutes après la release) ; messages postés puis publiés, sans aucune mention ;
+erreurs expliquées sans jamais afficher le jeton.
 """
 import io
 import json
@@ -32,9 +33,10 @@ def check(label, ok, extra=None):
 class Monde:
     """Réponses simulées et appels reçus."""
 
-    def __init__(self, parue=None, salon=(), vu_apres=0, refus=None):
+    def __init__(self, parue=None, salon=(), vu_apres=0, refus=None, sans_encadre=False):
         self.parue, self.salon, self.vu_apres, self.refus = parue, list(salon), vu_apres, refus
-        self.appels, self.lectures_cf = [], 0
+        self.sans_encadre = sans_encadre
+        self.appels, self.lectures_cf, self.n = [], 0, 40
 
     def requete(self, url, headers=None, data=None, method=None):
         self.appels.append((method or "GET", url, data))
@@ -52,9 +54,14 @@ class Monde:
             raise urllib.error.HTTPError(url, self.refus, "Forbidden", {},
                                          io.BytesIO(json.dumps({"message": "Missing Permissions", "code": 50013}).encode()))
         if url.endswith("/crosspost"):
-            return {"id": "42", "flags": 1}
+            return {"id": url.split("/")[-2], "flags": 1}
+        if method == "DELETE":
+            return {}
         if url.endswith("/messages") and method == "POST":
-            return {"id": "42", "flags": 0, "author": {"bot": True}, "content": json.loads(data)["content"]}
+            self.n += 1
+            corps = json.loads(data)
+            return {"id": str(self.n), "flags": 0, "author": {"bot": True}, "content": corps["content"],
+                    "embeds": [] if self.sans_encadre else corps.get("embeds", [])}
         raise AssertionError("appel inattendu " + url)
 
     def posts(self):
@@ -93,9 +100,34 @@ class Horloge:
 
 
 maintenant = datetime.now(timezone.utc)
-texte = annonce.annonce("3.10.0")
-premiere = texte.splitlines()[0]
-check("annonce de la 3.10.0 : 2 000 caractères au plus", len(texte) <= annonce.LIMITE, len(texte))
+num, msgs = annonce.messages("3.10.0")
+en, fr = msgs
+check("deux messages : l'anglais puis le français", en["content"].startswith("## FORGEVER 3.10.0 is out")
+      and fr["content"].startswith("## FORGEVER 3.10.0 est là"), [m["content"][:30] for m in msgs])
+check("le groupe Important en clair, en citation", "> **After this update" in en["content"] and "> **Après cette mise à jour" in fr["content"])
+desc_en = "\n".join(e["description"] for e in en["embeds"])
+desc_fr = "\n".join(e["description"] for e in fr["embeds"])
+check("toutes les notes, plus de résumé « Et aussi »",
+      desc_en.count("\n- ") + 1 >= 28 and "**Guild games.**" in desc_en and "**Jeux de la guilde.**" in desc_fr
+      and "**Fixes**" in desc_en and "**Corrections**" in desc_fr and "Et aussi" not in desc_fr and "Also " not in desc_en,
+      desc_en.count("\n- "))
+check("pas de commentaire des notes (cartes du jeu)", "<!--" not in desc_en + desc_fr)
+check("encadré relié à CurseForge, /wfo notes en bas", en["embeds"][0].get("url") == annonce.LIEN
+      and "/wfo notes" in en["embeds"][-1]["footer"]["text"])
+check("dans les limites de Discord", all(annonce.verifier(m) is None for m in msgs),
+      [annonce.verifier(m) for m in msgs])
+# La version du .toc doit tenir aussi : sinon le bot refuserait de l'annoncer
+try:
+    annonce.messages(E.version_toc())
+    ok = True
+except ValueError as e:
+    ok = str(e)
+check("annonce de la version du .toc dans les limites de Discord", ok is True, ok)
+# Une version très longue : coupée en plusieurs encadrés entre deux puces
+long = annonce.morceaux(["**New**\n" + "\n".join(f"- **Point {i}.** " + "x" * 150 for i in range(40))], annonce.LIMITE_ENCADRE)
+check("notes très longues : plusieurs encadrés, coupés entre deux puces",
+      len(long) == 2 and all(len(d) <= annonce.LIMITE_ENCADRE for d in long) and long[1].startswith("- **Point"), [len(d) for d in long])
+manuelle = en["content"] + "\n\n" + fr["content"]
 
 m = Monde(parue=None)
 rc, out = lancer(m)
@@ -105,22 +137,26 @@ m = Monde(parue=maintenant - timedelta(days=5))
 rc, out = lancer(m)
 check("release de plus de 3 jours : rien n'est posté", rc == 0 and not m.posts() and "trop ancienne" in out, out)
 
-m = Monde(parue=maintenant - timedelta(minutes=40), salon=[{"id": "7", "content": texte, "flags": 1, "author": {"bot": False}}])
+m = Monde(parue=maintenant - timedelta(minutes=40), salon=[{"id": "7", "content": manuelle, "flags": 1, "author": {"bot": False}}])
 rc, out = lancer(m)
-check("annonce déjà postée à la main : pas de doublon", rc == 0 and not m.posts() and "déjà annoncée" in out, out)
+check("annonce déjà postée à la main (les deux langues) : pas de doublon", rc == 0 and not m.posts() and out.count("déjà dans") == 2, out)
 
-m = Monde(parue=maintenant - timedelta(minutes=40), salon=[{"id": "8", "content": texte, "flags": 0, "author": {"bot": True}}])
+m = Monde(parue=maintenant - timedelta(minutes=40), salon=[{"id": "8", "content": en["content"], "flags": 0, "author": {"bot": True}}])
 rc, out = lancer(m)
-check("annonce du bot pas encore publiée (passage interrompu) : seulement publiée",
-      rc == 0 and [a[1].rsplit("/", 1)[-1] for a in m.posts()] == ["crosspost"], m.posts())
+fins = [a[1].split("/channels/")[1] for a in m.posts()]
+check("passage interrompu (anglais posté, pas publié) : l'anglais publié, le français posté puis publié",
+      rc == 0 and len(fins) == 3 and fins[0].endswith("/messages/8/crosspost") and fins[1].endswith("/messages")
+      and fins[2].endswith("/messages/41/crosspost"), fins)
 
 m = Monde(parue=maintenant - timedelta(minutes=5))
 rc, out = lancer(m)
 p = m.posts()
-corps = json.loads(p[0][2]) if p else {}
-check("fichier vu sur CurseForge : message posté puis publié", rc == 0 and len(p) == 2 and p[1][1].endswith("/messages/42/crosspost"), p)
-check("le message est l'annonce de annonce.py, sans aucune mention",
-      corps.get("content") == texte and corps.get("allowed_mentions") == {"parse": []})
+corps = [json.loads(a[2]) for a in p if a[1].endswith("/messages")]
+check("fichier vu sur CurseForge : chaque message posté puis publié",
+      rc == 0 and len(p) == 4 and p[1][1].endswith("/messages/41/crosspost") and p[3][1].endswith("/messages/42/crosspost"), p)
+check("les messages sont ceux de annonce.py, sans aucune mention",
+      [c["content"] for c in corps] == [en["content"], fr["content"]] and corps[0]["embeds"] == en["embeds"]
+      and all(c.get("allowed_mentions") == {"parse": []} for c in corps))
 check("rien n'attend quand le fichier est déjà là", not any(a[0] == "SLEEP" for a in m.appels))
 
 h = Horloge(maintenant)
@@ -128,13 +164,19 @@ m = Monde(parue=maintenant - timedelta(minutes=2), vu_apres=999)
 rc, out = lancer(m, horloge=h)
 attendu = (h.t - (maintenant - timedelta(minutes=2))).total_seconds() / 60
 check("fichier jamais vu sur cfwidget : posté 30 minutes après la release, pas avant",
-      rc == 0 and len(m.posts()) == 2 and E.ATTENTE <= attendu < E.ATTENTE + E.PAS / 60 and "30 minutes" in out, (attendu, out))
+      rc == 0 and len(m.posts()) == 4 and E.ATTENTE <= attendu < E.ATTENTE + E.PAS / 60 and "30 minutes" in out, (attendu, out))
 
 h = Horloge(maintenant)
 m = Monde(parue=maintenant - timedelta(minutes=1), vu_apres=3)
 rc, out = lancer(m, horloge=h)
 check("fichier vu au 4e essai : posté sans attendre la fin des 30 minutes",
-      rc == 0 and len(m.posts()) == 2 and "vue sur CurseForge" in out and (h.t - maintenant).total_seconds() == 3 * E.PAS, out)
+      rc == 0 and len(m.posts()) == 4 and "vue sur CurseForge" in out and (h.t - maintenant).total_seconds() == 3 * E.PAS, out)
+
+m = Monde(parue=maintenant - timedelta(minutes=5), sans_encadre=True)
+rc, out = lancer(m)
+check("encadré retiré par Discord (droit « Intégrer des liens » absent) : message effacé, rien de publié, échec expliqué",
+      rc == 1 and any(a[0] == "DELETE" and a[1].endswith("/messages/41") for a in m.appels)
+      and not any(a[1].endswith("/crosspost") for a in m.appels) and "Intégrer des liens" in out, out)
 
 m = Monde(parue=maintenant - timedelta(minutes=5), refus=403)
 rc, out = lancer(m)
@@ -147,7 +189,7 @@ check("sans le secret du bot : échec visible, rien n'est posté", rc == 1 and n
 
 m = Monde(parue=maintenant - timedelta(minutes=5))
 rc, out = lancer(m, argv=("3.10.0", "--essai"))
-check("--essai : montre l'annonce sans rien poster", rc == 0 and not m.posts() and premiere in out, out)
+check("--essai : montre l'annonce sans rien poster", rc == 0 and not m.posts() and "is out" in out and "Jeux de la guilde" in out, out)
 
 if fails:
     print(f"ÉCHEC {fails} vérification(s) de l'annonce Discord")

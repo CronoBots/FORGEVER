@@ -313,15 +313,17 @@ Automatique depuis le 13/12/2026 : après chaque « Publication CurseForge » r�
 (.github/workflows/annonce-discord.yml, script tools/discord/envoyer_annonce.py) fait poster l'annonce par le bot
 FORGEVER dans #announcements, puis la publie : elle part aussi sur le Discord des guildes qui suivent le salon.
 
-- **Le texte** vient de tools/discord/annonce.py : les points forts des notes, en anglais puis en français, avec le lien
-  CurseForge (2 000 caractères au plus).
+- **Le texte** vient de tools/discord/annonce.py : deux messages, l'anglais puis le français, avec TOUTES les notes de
+  la version (les mêmes que sur CurseForge). En clair, le titre et le groupe Important ; dans un encadré relié à la page
+  CurseForge, les nouveautés, améliorations et corrections en entier.
 - **Le moment** : dès que la version se voit sur api.cfwidget.com, ou 30 minutes après la release GitHub au plus
   (cfwidget relit CurseForge avec plusieurs heures de retard ; CurseForge montre un nouveau fichier en un quart d'heure
   environ).
 - **Jamais deux fois** : le salon est relu avant (une annonce postée à la main compte), et une release de plus de 3 jours
   n'est plus annoncée.
 - **Droits du bot sur #announcements seulement** : Voir le salon, Envoyer des messages (qui suffit pour publier ses
-  propres messages) et Voir les anciens messages. Le jeton est le secret DISCORD_BOT_TOKEN, le même que le compteur.
+  propres messages), Voir les anciens messages, et Intégrer des liens pour l'encadré (donné à @everyone par défaut ;
+  s'il manque, le bot efface son message et le dit). Le jeton est le secret DISCORD_BOT_TOKEN, le même que le compteur.
 - **Relancer** : Actions > Annonce Discord > Run workflow (version vide = celle du .toc).
 - **Voir le texte sans rien poster** :
 

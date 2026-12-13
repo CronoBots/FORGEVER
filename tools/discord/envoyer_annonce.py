@@ -11,11 +11,13 @@ Dans l'ordre :
 3. attente du fichier sur CurseForge : la version vue sur api.cfwidget.com, ou au plus ATTENTE minutes après la release
    (cfwidget relit CurseForge avec plusieurs heures de retard ; CurseForge montre un nouveau fichier en un quart d'heure
    environ) ;
-4. le texte de tools/discord/annonce.py (anglais puis français, 2 000 caractères au plus) est posté, puis publié.
+4. les deux messages de tools/discord/annonce.py (l'anglais puis le français, avec toutes les notes de la version)
+   sont postés, puis publiés. Un message déjà dans le salon n'est pas reposté (passage interrompu entre les deux).
 
 Le jeton du bot vient du secret DISCORD_BOT_TOKEN : il n'est jamais affiché ni écrit. Droits du bot sur ce seul salon :
-« Voir le salon », « Envoyer des messages » (qui permet aussi de publier ses propres messages) et « Voir les anciens
-messages » (pour ne pas annoncer deux fois).
+« Voir le salon », « Envoyer des messages » (qui permet aussi de publier ses propres messages), « Voir les anciens
+messages » (pour ne pas annoncer deux fois) et « Intégrer des liens » (l'encadré des notes ; donné à @everyone par
+défaut sur un serveur).
 """
 import json
 import os
@@ -82,12 +84,11 @@ def vue_sur_curseforge(v):
                for f in d.get("files") or [])
 
 
-def deja_annoncee(auth, premiere_ligne):
-    """Le message de cette version s'il est parmi les 50 derniers du salon, sinon None."""
-    for m in requete(f"{API}/channels/{SALON}/messages?limit=50", auth):
-        if premiere_ligne in (m.get("content") or ""):
-            return m
-    return None
+def deja_annoncee(auth, titres):
+    """Pour chaque titre (« ## FORGEVER X.Y.Z is out »…), le message du salon qui le porte parmi les 50 derniers,
+    ou None."""
+    recents = requete(f"{API}/channels/{SALON}/messages?limit=50", auth)
+    return [next((m for m in recents if t in (m.get("content") or "")), None) for t in titres]
 
 
 def attendre(v, parue, dormir=time.sleep, horloge=None):
@@ -132,13 +133,15 @@ def main(argv):
         print(f"v{v} est parue il y a {age:.0f} jours : trop ancienne pour être annoncée.")
         return 0
 
-    texte = texte_annonce.annonce(v)
-    if len(texte) > texte_annonce.LIMITE:
-        print(f"Annonce trop longue pour Discord : {len(texte)} caractères sur {texte_annonce.LIMITE}.")
+    try:
+        _, msgs = texte_annonce.messages(v)
+    except ValueError as e:
+        print(f"Annonce refusée : {e}.")
         return 1
-    premiere = texte.splitlines()[0]
+    titres = [m["content"].splitlines()[0] for m in msgs]
     if essai:
-        print(f"Essai : v{v} parue le {parue:%d/%m à %H:%M} UTC ; ce message serait posté puis publié :\n\n{texte}")
+        print(f"Essai : v{v} parue le {parue:%d/%m à %H:%M} UTC ; ces messages seraient postés puis publiés :\n")
+        print("\n\n".join(texte_annonce.apercu(m) for m in msgs))
         return 0
 
     jeton = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
@@ -147,20 +150,28 @@ def main(argv):
         return 1
     auth = {"Authorization": "Bot " + jeton}
     try:
-        msg = deja_annoncee(auth, premiere)
-        if msg is None:
+        trouves = deja_annoncee(auth, titres)
+        if None in trouves:
             print(f"Départ : {attendre(v, parue)}.")
-            # La publication a pu être faite entre-temps à la main : on relit le salon avant de poster
-            msg = deja_annoncee(auth, premiere)
-        if msg is not None:
-            print(f"v{v} est déjà annoncée dans #announcements.")
-        else:
-            msg = requete(f"{API}/channels/{SALON}/messages", {**auth, "Content-Type": "application/json"},
-                          json.dumps({"content": texte, "allowed_mentions": {"parse": []}}).encode(), "POST")
-            print(f"Annonce de v{v} postée dans #announcements.")
-        if not (msg.get("flags") or 0) & CROSSPOSTED and msg.get("author", {}).get("bot"):
-            requete(f"{API}/channels/{SALON}/messages/{msg['id']}/crosspost", auth, b"", "POST")
-            print("Annonce publiée : elle part aussi sur les serveurs qui suivent le salon.")
+            # L'annonce a pu être postée entre-temps à la main : on relit le salon avant de poster
+            trouves = deja_annoncee(auth, titres)
+        for titre, contenu, msg in zip(titres, msgs, trouves):
+            nom = titre.lstrip("# ")
+            if msg is not None:
+                print(f"« {nom} » est déjà dans #announcements.")
+            else:
+                msg = requete(f"{API}/channels/{SALON}/messages", {**auth, "Content-Type": "application/json"},
+                              json.dumps({**contenu, "allowed_mentions": {"parse": []}}).encode(), "POST")
+                if contenu.get("embeds") and not msg.get("embeds"):
+                    # Sans « Intégrer des liens », Discord retire l'encadré : le message n'aurait que son titre
+                    requete(f"{API}/channels/{SALON}/messages/{msg['id']}", auth, None, "DELETE")
+                    print(f"Discord a retiré les notes de « {nom} » : il manque au bot « Intégrer des liens » sur "
+                          "#announcements. Message effacé, rien n'est publié.")
+                    return 1
+                print(f"« {nom} » posté dans #announcements.")
+            if not (msg.get("flags") or 0) & CROSSPOSTED and msg.get("author", {}).get("bot"):
+                requete(f"{API}/channels/{SALON}/messages/{msg['id']}/crosspost", auth, b"", "POST")
+                print(f"« {nom} » publié : il part aussi sur les serveurs qui suivent le salon.")
     except urllib.error.HTTPError as e:
         print(erreur_discord(e))
         return 1
