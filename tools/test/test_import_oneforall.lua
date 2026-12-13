@@ -10,6 +10,11 @@ local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. l
 local ERRORS = {}
 geterrorhandler = function() return function(e) ERRORS[#ERRORS + 1] = tostring(e) end end
 UnitExists = function() return false end
+-- Réglages du jeu : l'ancien addon a déjà allumé les étincelles et reculé la caméra
+local CV = { outlineModeShowLootEffectWhenDisabled = "1", cameraDistanceMaxZoomFactor = "4" }
+C_CVar = C_CVar or {}
+C_CVar.GetCVar = function(k) return CV[k] end
+C_CVar.SetCVar = function(k, v) CV[k] = tostring(v); return true end
 
 -- Grimoire du chasseur (rappels de buffs) et noms des sorts
 SPELLS = { [19506] = { "Aura de précision" }, [13165] = { "Aspect du faucon" }, [99999] = { "Sort maison" } }
@@ -73,7 +78,7 @@ OneForAllDB = {
   bossInfo = { [99901] = { level = 33, ctype = "Humanoïde", displayID = 5 }, [639] = { level = 1 } }, questPrepPos = { "TOP", "TOP", 10, -20 },
   merchantLimited = { [2320] = true, [2321] = "u" }, trainerFees = { Alchemy = { [2330] = 50 } }, craftMode = { [2840] = "craft", [2841] = "buy" },
   skillUp = { target = { Alchemy = 225, Bizarre = 10 }, skip = { Alchemy = { [7183] = true } }, noAlts = true, noOwn = true, profitFilter = { minS = 45 } },
-  qol = { infoBarItems = { "gold", "clock", "#pin", "profcd", "inconnu" }, autoRepair = true, sellJunk = false, lootFeed = true, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
+  qol = { infoBarItems = { "gold", "clock", "#pin", "profcd", "inconnu" }, autoRepair = true, sellJunk = false, lootFeed = true, mmHide = true, guildMap = false, cameraZoom = true, cameraOrig = "1.9", questSparkles = true, chatFont = 16, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
     lowRankKeep = { [1005] = true }, mmKeep = { LibDBIcon10_Foo = true }, mmOrder = { "LibDBIcon10_Bar", "LibDBIcon10_Foo" } },
   petAlertIgnore = { Cower = true, Growl = true },
   chars = {
@@ -110,7 +115,7 @@ OneForAllDB = {
 }
 local TAXI_MAP, TAXI_FEW -- (cartes des maîtres de vol : choisies plus bas, d'après les données de FORGEVER)
 OneForAllCharDB = {
-  profile = "Raid",
+  profile = "Raid", chatFontOrig = { [1] = 13, [3] = 15 },
   skillUpPrep = { Alchemy = { [3371] = "buy" } },
   restock = { [2455] = 5 },
   junkList = { [1001] = true, [1002] = true },
@@ -178,6 +183,15 @@ check("réglage allumé là-bas : réparer", ns.opts.autoRepair == true and ns:C
 check("réglage allumé là-bas : objets reçus à l'écran", ns.opts.lootToast == true)
 check("réglage éteint là-bas : reste éteint", ns.opts.sellJunk == false)
 check("réglage jamais touché là-bas : sa valeur de départ là-bas (allumé)", ns.opts.ahTab == true and ns.opts.tooltip == true)
+check("valeur des objets là-bas : aussi les flèches des sacs, des récompenses et des autres spés", ns.opts.bagArrows == true and ns.opts.questReward == true and ns.opts.setArrows == true)
+check("fenêtre de ses donjons (allumée au départ là-bas) : fenêtre du donjon", ns.opts.dungeonWindow == true)
+check("carte de guilde coupée là-bas : ni membres ni position", ns.opts.mapPins ~= true and ns.opts.mapShare ~= true)
+check("bouton caché sur la minicarte là-bas : caché ici", ns.opts.minimap == false)
+check("caméra : la valeur du jeu d'avant l'ancien addon est gardée", ns.db.cameraOld == "1.9", ns.db.cameraOld)
+check("étincelles : couper l'option rendra « 0 »", ns.db.confortSpark == "0", ns.db.confortSpark)
+check("taille du texte : celle du jeu d'avant l'ancien addon", c.chatFont and c.chatFont[1] == 13 and c.chatFont[3] == 15, c.chatFont and c.chatFont[1])
+local vc = ns.db.confortChar["Vieux-Hurlesang"] or {}
+check("listes du compte : aussi pour tes autres personnages", vc.never and vc.never[1003] and vc.bagsNoOpen and vc.bagsNoOpen[1004] and vc.keepRank and vc.keepRank[1005])
 
 -- Listes d'objets
 check("à vendre repris", ns.ConfortIsJunk(1001))

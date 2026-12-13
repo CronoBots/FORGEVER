@@ -47,23 +47,31 @@ local function noteIf(done, what) if done then got[#got + 1] = ns.Tr(what) end e
 ---------------------------------------------------------------------------
 -- Réglages qui sont des options de FORGEVER (ns.opts) : seulement ceux que le joueur a allumés là-bas
 ---------------------------------------------------------------------------
+-- (un réglage de là-bas peut en allumer plusieurs ici : sa valeur des objets donnait aussi les flèches des sacs, des
+-- récompenses de quête et des autres spés ; sa carte de guilde montrait les membres et envoyait ta position)
 local OPTS = { autoRepair = "autoRepair", sellJunk = "sellJunk", ahScan = "ahTab", bisTip = "tooltipBis", lootFeed = "lootToast",
-  profCdAlert = "cdAlert", gearValue = "tooltip" }
--- Valeur de départ de OneForAll quand le joueur n'y a pas touché (QoL.lua et Core.lua de OneForAll 6.14.0) : il s'en
+  profCdAlert = "cdAlert", gearValue = { "tooltip", "bagArrows", "questReward", "setArrows" }, runTracker = "dungeonWindow",
+  guildMap = { "mapPins", "mapShare" } }
+-- Valeur de départ de OneForAll quand le joueur n'y a pas touché (QoL.lua et Core.lua de OneForAll 6.15.0) : il s'en
 -- servait sans l'avoir réglée, comme pour la reprise des autres réglages (Confort.lua, ofaDef)
-local OPT_DEF = { gearValue = true, bisTip = true, ahScan = true, profCdAlert = true, lootFeed = true }
+local OPT_DEF = { gearValue = true, bisTip = true, ahScan = true, profCdAlert = true, lootFeed = true, runTracker = true, guildMap = true }
+local function setOpt(to, v)
+  local row = ns.ConfortRow and ns.ConfortRow(to)
+  if row and row.opt == to and ns.SetConfort then ns:SetConfort(to, v)
+  else ns.opts[to] = v; if ns.OptionsChanged then pcall(ns.OptionsChanged) end end
+end
 local function importOpts()
   local q, n = qol(), 0
-  for from, to in pairs(OPTS) do
+  if not ns.opts then return end
+  for from, list in pairs(OPTS) do
     local v = q[from]
     if v == nil then v = OPT_DEF[from] end
-    if v == true and ns.opts and not ns.opts[to] then
-      local row = ns.ConfortRow and ns.ConfortRow(to)
-      if row and row.opt == to and ns.SetConfort then ns:SetConfort(to, true)
-      else ns.opts[to] = true; if ns.OptionsChanged then pcall(ns.OptionsChanged) end end
-      n = n + 1
+    for _, to in ipairs(type(list) == "table" and list or { list }) do
+      if v == true and not ns.opts[to] then setOpt(to, true); n = n + 1 end
     end
   end
+  -- Son bouton caché sur la minicarte : celui de FORGEVER aussi
+  if q.mmHide == true and ns.opts.minimap ~= false then setOpt("minimap", false); n = n + 1 end
   note(n, "réglage", "réglages")
 end
 
@@ -96,6 +104,51 @@ local function importItemLists()
   note(no, "objet ignoré quand tes sacs sont pleins", "objets ignorés quand tes sacs sont pleins")
   note(nr, "rang gardé", "rangs gardés")
   if (nj + nk) > 0 and ns.ScheduleBagArrows then pcall(ns.ScheduleBagArrows, ns) end
+end
+-- Là-bas, « à garder », « ignorés quand les sacs sont pleins » et les rangs gardés valaient pour tout le compte : tes
+-- autres personnages déjà connus ici les reçoivent aussi (ceux qui se connectent plus tard les ont par importItemLists)
+-- Réglages du jeu que OneForAll avait changés : la valeur d'avant lui est connue, pas à FORGEVER (qui note la valeur du
+-- moment en allumant l'option, déjà celle de OneForAll). Couper l'option ici rend alors la vraie valeur du jeu.
+local function importOrigins()
+  local q, db = qol(), ns.db
+  -- Recul de la caméra (OneForAllDB.qol.cameraOrig)
+  local cam = q.cameraOrig
+  if (ns.isStr(cam) or ns.isNum(cam)) and ns:ConfortOn("cameraZoom") then db.cameraOld = tostring(cam) end
+  -- Étincelles des objets de quête : là-bas, couper l'option remet la valeur du jeu, « 0 » (corrigé en 6.2.10)
+  if ns:ConfortOn("questSparkles") and db.confortSpark == "1" then db.confortSpark = "0" end
+end
+local function importChatFont()
+  local orig, c = tbl(C().chatFontOrig), ns.ConfortChar()
+  if not (orig and c.chatFont) then return end
+  for i, size in pairs(orig) do
+    i, size = int(i), tonumber(size)
+    if i and size and size > 0 then c.chatFont[i] = math.floor(size + 0.5) end
+  end
+end
+local function importAccountLists()
+  local q, db = qol(), ns.db
+  local keys = {}
+  for k in pairs(tbl(db.confortChar) or {}) do keys[k] = true end
+  for k in pairs(tbl(db.chars) or {}) do keys[k] = true end
+  local n = 0
+  for key in pairs(keys) do
+    if ns.isStr(key) and key ~= ns.charKey and key ~= "?" then
+      db.confortChar = db.confortChar or {}
+      local c = db.confortChar[key] or {}
+      local before = n
+      for _, x in ipairs({ { q.bagsNever, "never", "junk" }, { q.bagsIgnore, "bagsNoOpen" }, { q.lowRankKeep, "keepRank" } }) do
+        for id, on in pairs(tbl(x[1]) or {}) do
+          id = int(id)
+          if id and on then
+            c[x[2]] = c[x[2]] or {}
+            if not c[x[2]][id] and not (x[3] and c[x[3]] and c[x[3]][id]) then c[x[2]][id] = true; n = n + 1 end
+          end
+        end
+      end
+      if n > before then db.confortChar[key] = c end
+    end
+  end
+  noteIf(n > 0, "tes listes d'objets pour tes autres personnages")
 end
 
 -- Liste de souhaits d'avant les fiches par personnage de OneForAll (OneForAllCharDB.wishlist)
@@ -1243,7 +1296,7 @@ end
 -- Démarrage : au lancement des aides (ConfortStart), une fois les réglages et les listes de Confort.lua repris
 ---------------------------------------------------------------------------
 local ACCOUNT = {
-  { "opts", importOpts }, { "petIgnore", importPetIgnore }, { "minimap", importMinimap }, { "talents", importTalents },
+  { "opts", importOpts }, { "accountLists", importAccountLists }, { "origins", importOrigins }, { "petIgnore", importPetIgnore }, { "minimap", importMinimap }, { "talents", importTalents },
   { "alts", importAlts }, { "flightTimes", importFlightTimes }, { "vendor", importVendorPrices }, { "reals", importRealsAccount },
   { "favorites", importFavorites }, { "craftList", importCraftList }, { "cdOff", importCdOff }, { "plan", importPlanAccount },
   { "dungeonList", importDungeonList },
@@ -1253,7 +1306,7 @@ local CHARACTER = {
   { "lists", importItemLists }, { "wish", importOldWishlist }, { "buffs", importBuffs }, { "gearSets", importGearSets },
   { "weights", importWeights }, { "runs", importRuns }, { "flights", importFlightsKnown }, { "books", importBooks },
   { "pets", importPets }, { "realsDay", importRealsDay }, { "prep", importPrepHide }, { "budget", importBudget }, { "bank", importBank }, { "plan", importPlanChar },
-  { "profile", importProfileChoice }, { "games", importGames }, { "favor", importFavor },
+  { "profile", importProfileChoice }, { "games", importGames }, { "favor", importFavor }, { "chatFont", importChatFont },
 }
 local function run(flags, parts)
   for _, p in ipairs(parts) do
