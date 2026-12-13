@@ -220,7 +220,7 @@ PAGE_FUNCS.crates = function()
   end
   if ns:IsAHOpen() and view ~= "guide" then
     local scanning = ns:IsReagentScanning()
-    local b = toolButton(n, scanning and "Lecture…" or "Lire les prix (HV)", 150, function() ns:ScanReagentPrices(ns:CrateItems(view)) end)
+    local b = toolButton(n, scanning and "Lecture…" or "Lire les prix (HV)", 150, function() ns:ScanReagentPrices(ns:CrateItems(view), true) end)
     b.tip = "Lit à l'hôtel des ventes le prix de ce qu'il faut fournir."
     b:SetUsable(not scanning)
   end

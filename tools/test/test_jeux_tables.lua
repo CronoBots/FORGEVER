@@ -160,6 +160,24 @@ check("la partie continue à deux", J.tbl().state == "play" or J.tbl().state == 
 GUILD_ROSTER[2][9] = true; NOW = NOW + 10
 J.quitTable(); A.quitTable(); T.quitTable(); run(2)
 
+-- 5 ter) L'hôte recharge son interface en pleine partie (il reste en ligne) : il quitte la table tout de suite, la place
+-- suivante devient l'hôte, et sa table n'est plus annoncée
+T.open(); run(1)
+J.join(THR); run(2)
+T.tableInvite(ARIA); run(2); A.answer(true); run(2)
+T.start(); run(2)
+check("reload : trois à la table, partie lancée", J.tbl() and #J.tbl().seats == 3 and J.tbl().state == "play")
+local tLost = T.stats().by.D.l or 0
+T.logout(); run(1)
+seats = J.tbl() and J.tbl().seats or {}
+check("reload de l'hôte : retiré des places chez moi et chez Aria", #seats == 2 and A.tbl() and #A.tbl().seats == 2 and not seats[3], #seats)
+check("reload de l'hôte : nouvel hôte, le même chez chacun", J.tbl().host == A.tbl().host and J.tbl().host ~= THR, J.tbl().host)
+local _, oth = J.tbl()
+check("reload de l'hôte : sa table n'est plus annoncée", oth[THR] == nil)
+check("reload en pleine partie : compté perdu chez lui", (T.stats().by.D.l or 0) == tLost + 1)
+J.quitTable(); A.quitTable(); T.quitTable(); run(2)
+INST[THR].J.hello(); run(12)
+
 -- 6) Haut/Bas : règles à plusieurs (plus haut gagne, plus bas perd, égalités relancées)
 local H = J.multi.H
 local h = H.new({ "a", "b", "c" })
@@ -190,7 +208,7 @@ A.quitTable(); run(2)
 
 -- 8) Tes parties, sur l'accueil
 ns.db.jeu = "D"; win:Hide(); ns:ShowGuildGames(); run(1)
-check("accueil : tes parties de Death Roll (dont celle quittée après la déconnexion de l'hôte)", win.hist._text:find("3 perdues", 1, true) and win.hist._text:find("au total", 1, true), win.hist._text)
+check("accueil : tes parties de Death Roll (dont celles quittées après le départ de l'hôte)", win.hist._text:find("4 perdues", 1, true) and win.hist._text:find("au total", 1, true), win.hist._text)
 check("raccourci clavier : les jeux", BINDING_NAME_FORGEVER_GAMES ~= nil)
 
 -- 9) Option coupée : plus rien ; jamais une ligne dans la discussion

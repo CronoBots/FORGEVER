@@ -136,5 +136,20 @@ check("tout lu il y a moins d'une heure : rien à relire", said:find("rien à re
 P[2770] = nil
 ns:ScanReagentPrices(ns:CrateItems("crates"))
 check("seulement celui qui manque", said:find("1 prix à lire", 1, true) and ns:IsReagentScanning(), said)
+-- Juste après une lecture complète, les prix sont frais mais pas les quantités en vente : la faveur les relit
+FireEvent("AUCTION_HOUSE_CLOSED"); said = nil
+local wasOpen = ns.IsAHOpen; ns.IsAHOpen = function() return true end
+check("lecture finie à la fermeture", not ns:IsReagentScanning())
+ns.AHPriceInfo = function(_, id) return 10, time() end
+local D = {}
+ns.AHDepth = function(_, id) if D[id] then return { { p = 10, n = 5 } }, D[id] end end
+for _, id in ipairs(ns:CrateItems("crates")) do D[id] = time() end
+D[2770] = time() - 7200
+ns:ScanReagentPrices(ns:CrateItems("crates"), true)
+check("faveur : quantités en vente vieilles d'une heure ou plus relues", said and said:find("1 prix à lire", 1, true), said)
+FireEvent("AUCTION_HOUSE_CLOSED"); said = nil
+ns:ScanReagentPrices(ns:CrateItems("crates"))
+check("ailleurs : le prix frais suffit", said and said:find("rien à relire", 1, true), said)
+ns.IsAHOpen = wasOpen
 print(fails == 0 and "TOUT EST BON" or (fails .. " échec(s)"))
 os.exit(fails == 0 and 0 or 1)

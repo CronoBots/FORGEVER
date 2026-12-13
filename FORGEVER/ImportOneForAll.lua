@@ -643,16 +643,13 @@ end
 ---------------------------------------------------------------------------
 -- Ton budget de l'hôtel des ventes (bonnes affaires), ta banque si FORGEVER ne l'a pas encore vue
 ---------------------------------------------------------------------------
-local BUDGETS = { 10, 25, 50, 100, 250, 500, 1000 }
 local function importBudget()
   local cdb = C()
   local max = tonumber(cdb.cheapMax)
   if ns.db.ahBudget ~= nil or not max or max <= 0 then return end
+  -- (montant exact, en or : la page accepte un budget libre, même quelques pièces d'argent)
   local gold = cdb.cheapGold and max or max / 100
-  if gold < 5 then return end -- (quelques pièces d'argent : FORGEVER n'a pas de si petit budget)
-  local best
-  for _, v in ipairs(BUDGETS) do if not best or math.abs(v - gold) < math.abs(best - gold) then best = v end end
-  ns.db.ahBudget = best
+  ns.db.ahBudget = math.floor(gold * 100 + 0.5) / 100
   noteIf(true, "ton budget à l'hôtel des ventes")
 end
 local function copyCounts(t)
@@ -1003,6 +1000,15 @@ local function importPlanAccount()
   end
   local su = tbl(a.skillUp) or {}
   if su.noAlts == true and ns:Confort("planAlts") ~= false and ns.SetConfort then ns:SetConfort("planAlts", false); n = n + 1 end
+  -- « Ne pas compter mes propres composants » : le coût du plan garde ce que tu as déjà
+  if su.noOwn == true and ns:Confort("planOwnFree") ~= false and ns.SetConfort then ns:SetConfort("planOwnFree", false); n = n + 1 end
+  -- Bénéfice minimum (en pièces d'argent là-bas) : le choix le plus proche ici, si tu n'en as jamais choisi
+  local minS = tonumber((tbl(su.profitFilter) or {}).minS)
+  if minS and minS > 0 and ns.SetConfort and (ns.db.confort or {}).profitMin == nil then
+    local want, best = minS * 100
+    for _, v in ipairs({ 100, 1000, 5000, 10000, 50000 }) do if not best or math.abs(v - want) < math.abs(best - want) then best = v end end
+    ns:SetConfort("profitMin", best); n = n + 1
+  end
   noteIf(n > 0, "relevés pour les métiers")
 end
 -- Ce qui vaut pour ce personnage : objectif de chaque métier, recettes écartées, acheter ou fabriquer un intermédiaire
@@ -1171,7 +1177,8 @@ end
 -- Faveur des marchands : ton objectif et tes cases (OneForAllCharDB.favorCalc*)
 ---------------------------------------------------------------------------
 local function importFavor()
-  local cdb, c = C(), ns.ConfortChar()
+  -- (le calculateur de faveur range ses choix pour tout le compte : chaque personnage reçoit les mêmes)
+  local cdb, c = A(), ns.ConfortChar()
   local want = int(cdb.favorCalcWant)
   if want and want > 0 and c.favorGoal == nil then c.favorGoal = math.min(ns.FAVOR_MAX or 6000, want) end
   if cdb.favorCalcNoOwn == true and c.favorNoOwn == nil then c.favorNoOwn = true end

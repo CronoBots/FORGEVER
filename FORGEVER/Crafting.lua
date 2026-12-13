@@ -421,9 +421,10 @@ local function done(n)
 end
 
 -- list : ces objets-là à la place (Monter son métier, Caisses et commissions), sauf ceux que vend un marchand ou lus il y a
--- moins d'une heure
+-- moins d'une heure. depth : il faut aussi les quantités en vente à chaque prix (calculateur de faveur) ; la lecture
+-- complète ne note que le prix le plus bas, alors un objet n'est sauté que si ses paliers ont moins d'une heure.
 local FRESH = 3600
-function ns:ScanReagentPrices(list)
+function ns:ScanReagentPrices(list, depth)
   if busy then return end
   if not self:IsAHOpen() then ns.Notice("Ouvre l'hôtel des ventes, puis relance « Prix des composants ».") return end
   if self:IsScanning() then ns.Notice("Attends la fin de la lecture en cours.") return end
@@ -433,6 +434,7 @@ function ns:ScanReagentPrices(list)
   if list then
     for _, id in ipairs(list) do
       local p, t = self:AHPriceInfo(id)
+      if depth then p, t = self:AHDepth(id) end
       if not self:VendorPrice(id) and not (p and (t or 0) > time() - FRESH) then queue[#queue + 1] = id end
     end
     if #queue == 0 then ns.Notice("Tous ces prix ont moins d'une heure : rien à relire.") return end

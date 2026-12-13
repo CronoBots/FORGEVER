@@ -62,7 +62,7 @@ OneForAllDB = {
   dungeonBrowse = { collapsed = { ["10"] = true, r40 = true }, hiddenBrackets = { ["50"] = true } }, collapsedSets = { l45 = true, bizarre = true },
   bossInfo = { [99901] = { level = 33, ctype = "Humanoïde", displayID = 5 }, [639] = { level = 1 } }, questPrepPos = { "TOP", "TOP", 10, -20 },
   merchantLimited = { [2320] = true, [2321] = "u" }, trainerFees = { Alchemy = { [2330] = 50 } }, craftMode = { [2840] = "craft", [2841] = "buy" },
-  skillUp = { target = { Alchemy = 225, Bizarre = 10 }, skip = { Alchemy = { [7183] = true } }, noAlts = true },
+  skillUp = { target = { Alchemy = 225, Bizarre = 10 }, skip = { Alchemy = { [7183] = true } }, noAlts = true, noOwn = true, profitFilter = { minS = 45 } },
   qol = { infoBarItems = { "gold", "clock", "#pin", "profcd", "inconnu" }, autoRepair = true, sellJunk = false, lootFeed = true, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
     lowRankKeep = { [1005] = true }, mmKeep = { LibDBIcon10_Foo = true }, mmOrder = { "LibDBIcon10_Bar", "LibDBIcon10_Foo" } },
   petAlertIgnore = { Cower = true, Growl = true },
@@ -96,10 +96,11 @@ OneForAllDB = {
   reals = { bosses = { [1111] = 2, [2222] = 0, [3333] = 5 }, costs = { [5001] = 10, [5002] = 20 } },
   recipeFavorites = { Alchemy = { [7183] = true } },
   craftList = { { "Alchemy", s = 7837, n = 5 }, { "Alchemy", s = 7183, n = 10 }, "bizarre" },
+  favorCalcWant = 900, favorCalcNoOwn = true,
 }
 local TAXI_MAP, TAXI_FEW -- (cartes des maîtres de vol : choisies plus bas, d'après les données de FORGEVER)
 OneForAllCharDB = {
-  profile = "Raid", favorCalcWant = 900, favorCalcNoOwn = true,
+  profile = "Raid",
   skillUpPrep = { Alchemy = { [3371] = "buy" } },
   restock = { [2455] = 5 },
   junkList = { [1001] = true, [1002] = true },
@@ -127,7 +128,7 @@ OneForAllCharDB = {
   stablePets = { { name = "Griffou", family = "Cat" }, { name = "Loupiot", family = "Wolf" }, { name = "X", family = "Licorne" } },
   reals = { got = { [1111] = 2 }, reset = os.time() + 3600 },
   questPrepSkip = { deadmines = { [214] = true } },
-  cheapMax = 50, cheapGold = true,
+  cheapMax = 7, cheapGold = true,
 }
 local oldGUID = UnitGUID
 UnitGUID = function(u) if u == "player" then return "Player-1-MOI" end return oldGUID(u) end
@@ -194,6 +195,8 @@ check("toutes les spés : rien à garder", c.buffSpecs[13165] == nil)
 check("plan : stock limité et prix du maître", ns.db.vendorLimited[2320] == true and ns.db.vendorLimited[2321] == "u" and ns.db.trainerCost[2330] == 50)
 check("plan : intermédiaire à fabriquer soi-même", ns.db.craftListMake[2840] == true and ns.db.craftListMake[2841] == nil)
 check("plan : sans tes autres personnages", ns:Confort("planAlts") == false)
+check("plan : tes propres composants comptent dans le coût", ns:Confort("planOwnFree") == false)
+check("bénéfice minimum : 45 pa → le choix le plus proche (50 pa)", ns:Confort("profitMin") == 5000, ns:Confort("profitMin"))
 check("plan : objectif, recette écartée, acheter tout fait", ns.PlanTargets()[171] == 225 and ns.PlanIgnored()[7183] == true and ns.PlanPrep()[3371] == "buy")
 check("profils : repris sous leur nom, avec leurs réglages", ns.db.profiles and ns.db.profiles.Raid and ns.db.profiles.Raid.c.infoBarPinned == true
   and ns.db.profiles.Raid.o.sellJunk == true and ns.db.profiles.Raid.o.autoRepair == false and ns.db.profiles.Default == nil and ns.db.profiles[5] == nil)
@@ -292,7 +295,7 @@ check("Réaux : déjà su ici, gardé", ns:RealGives(3333) == 1)
 check("Réaux : boss sans", ns.db.reals.none[2222] == 1)
 check("Réaux : prix", ns.db.reals.costs[5001] == 10 and ns.db.reals.costs[5002] == 25)
 check("Réaux reçus aujourd'hui", ns:RealGot(1111) == 2)
-check("budget de l'hôtel des ventes", ns.db.ahBudget == 50)
+check("budget de l'hôtel des ventes : montant exact", ns.db.ahBudget == 7, ns.db.ahBudget)
 local bankSeen = false
 for _, x in ipairs(ns:ItemCounts(2589)) do if x.who == ME and x.bank == 20 then bankSeen = true end end
 check("banque jamais vue ici : contenu repris", bankSeen)

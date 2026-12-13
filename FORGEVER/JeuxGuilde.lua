@@ -523,10 +523,24 @@ armTable = function()
     for _, n in ipairs(late) do gsend("K", TBL.id, n); dropSeat(n, false) end
   end)
 end
+-- Assis à une table : la liste de la guilde est redemandée toutes les 30 s (le jeu ne la tient pas à jour tout seul),
+-- pour voir partir ceux qui se déconnectent (rosterChanged)
+local keeping = false
+local function keepRoster()
+  if keeping then return end
+  keeping = true
+  local function tick()
+    if not (active and TBL) then keeping = false return end
+    if C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
+    C_Timer.After(30, tick)
+  end
+  C_Timer.After(30, tick)
+end
 local function openTable()
   if not active or S or asked or TBL or not MULTI[ns.db.jeu or "D"] then return end
   TBL = { id = string.format("%d%04d", math.random(1, 9999), math.random(0, 9999)), game = ns.db.jeu or "D", host = me(), seats = { me() }, state = "open", round = 0, log = {}, journal = {} }
   notice, tableView = nil, "main"
+  keepRoster()
   announce(); draw()
 end
 -- Rejoindre une table, même en pleine partie : on la regarde, puis on joue la suivante
@@ -535,6 +549,7 @@ local function joinTable(host)
   if not active or S or asked or TBL or not t or (t.n or 0) >= SEATS then return end
   TBL = { id = t.id, game = t.game, host = host, seats = { host }, state = "open", round = 0, log = {}, joining = true, journal = {} }
   tableView = "main"
+  keepRoster()
   gsend("J", t.id)
   local mine = TBL
   -- Pas de place (table complète ou fermée entre-temps)
@@ -606,8 +621,13 @@ local function receiveTable(text, from)
     if homeShown() then draw() end
     return
   elseif kind == "B" then
+    -- Ses jeux s'éteignent (déconnexion, interface rechargée) : sa table n'est plus annoncée, et il quitte la mienne
     present[from] = nil
-    if homeShown() then draw() end
+    others[from] = nil
+    if TBL and not TBL.joining and seatOf(from) then dropSeat(from, true)
+    elseif TBL and TBL.joining and TBL.host == from then TBL = nil; notice = "Cette table n'a plus de place pour l'instant." end
+    if S and S.foe == from and S.state ~= "over" then leave(first(from) .. " a arrêté la partie.", false) return end
+    draw()
     return
   elseif kind == "T" then
     local game, n, ph = rest:match("^(%a)~(%d+)~(%a)$")
@@ -842,10 +862,20 @@ end
 
 ns.ConfortEvent("guildGames", "CHAT_MSG_ADDON", function(_, ...) onMessage(...) end)
 ns.ConfortEvent("guildGames", "PLAYER_REGEN_DISABLED", function() if asked then answer(false, "b") end end)
--- Déconnexion : la guilde sait que mes jeux s'éteignent (envoyé tout de suite, sans attendre la file)
-ns.ConfortEvent("guildGames", "PLAYER_LOGOUT", function()
-  if active and IsInGuild and IsInGuild() then pcall(C_ChatInfo.SendAddonMessage, PREFIX, PROTO .. "~B~0", "GUILD") end
-end)
+-- Déconnexion ou interface rechargée : je quitte ma table (la place suivante devient l'hôte chez tous), l'autre joueur
+-- d'une partie à deux est prévenu, et la guilde sait que mes jeux s'éteignent. Envoyé tout de suite, sans attendre la file.
+local function logout()
+  if not (active and IsInGuild and IsInGuild()) then return end
+  local function now_(kind, id, chan, to) pcall(C_ChatInfo.SendAddonMessage, PREFIX, PROTO .. "~" .. kind .. "~" .. id, chan, to) end
+  if TBL and not TBL.joining then
+    if TBL.state == "play" and inGame(me()) then record(TBL.game, "lose", firstNames(TBL.g.order)) end
+    now_("L", TBL.id, "GUILD")
+    if #TBL.seats <= 1 and isHost() then now_("X", TBL.id, "GUILD") end
+  end
+  if S and S.foe then now_("C", S.id, "WHISPER", short(S.foe)) end
+  now_("B", "0", "GUILD")
+end
+ns.ConfortEvent("guildGames", "PLAYER_LOGOUT", logout)
 -- Petit signe à la guilde : ceux qui ont les jeux allumés répondent, les hôtes montrent leur table
 local function hello()
   if not active or not (IsInGuild and IsInGuild()) then return end
@@ -1407,6 +1437,6 @@ end
 ns._Jeux = { prefix = PREFIX, send = send, invite = invite, answer = answer, move = move, roll = rollDice, again = playAgain, leave = leave, parse = parseRoll,
   receive = onMessage, state = function() return S, asked, rolling, notice end,
   open = openTable, join = joinTable, start = hostStart, quitTable = leaveTable, tableInvite = inviteToTable, stats = statsDB,
-  tbl = function() return TBL, others end, multi = MULTI, roster = rosterChanged, cell = tableCell, hello = hello,
+  tbl = function() return TBL, others end, multi = MULTI, roster = rosterChanged, cell = tableCell, hello = hello, logout = logout,
   present = function() return present end, mates = mates, histLines = histLines, turnPop = function() return turnPop end,
   setQuery = function(q) query = q or "" end, draw = function() draw() end, split = split, view = function(h, t) homeView, tableView = h or homeView, t or tableView end } -- (tests)
