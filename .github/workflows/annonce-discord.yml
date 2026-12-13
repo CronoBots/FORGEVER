@@ -1,8 +1,9 @@
 # Annonce Discord : après chaque « Publication CurseForge » réussie, le bot FORGEVER poste l'annonce de la version dans
 # #📢・announcements puis la publie (serveurs qui suivent le salon) — tools/discord/envoyer_annonce.py.
-# Rien n'est posté sans release GitHub de la version, ni deux fois (le salon est relu avant). Le bot attend le fichier
-# sur CurseForge (30 minutes après la release au plus). Il faut le secret DISCORD_BOT_TOKEN, le même que le compteur.
-# Relancer à la main : Actions > Annonce Discord > Run workflow (version vide = celle du .toc).
+# Rien n'est posté sans release GitHub de la version, ni deux fois (le bot relit ses messages avant). Le bot attend le
+# fichier sur CurseForge (30 minutes après la release au plus). Il faut le secret DISCORD_BOT_TOKEN, le même que le compteur.
+# Relancer à la main : Actions > Annonce Discord > Run workflow (version vide = celle du .toc) ; case « Remplacer » pour
+# effacer les messages du bot depuis la release et reposter l'annonce (après un changement de format, par exemple).
 name: Annonce Discord
 
 on:
@@ -15,6 +16,10 @@ on:
         description: "Version à annoncer (vide : celle du .toc)"
         required: false
         default: ""
+      remplacer:
+        description: "Effacer les messages du bot depuis la release et reposter l'annonce"
+        type: boolean
+        default: false
 
 concurrency:
   group: annonce-discord
@@ -45,4 +50,5 @@ jobs:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ inputs.version }}
-        run: python3 -X utf8 tools/discord/envoyer_annonce.py $VERSION
+          REMPLACER: ${{ inputs.remplacer && '--remplacer' || '' }}
+        run: python3 -X utf8 tools/discord/envoyer_annonce.py $VERSION $REMPLACER

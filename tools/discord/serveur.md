@@ -312,19 +312,22 @@ fais le plus avec FORGEVER.*
 Automatique depuis le 13/12/2026 : après chaque « Publication CurseForge » réussie, la tâche GitHub « Annonce Discord »
 (.github/workflows/annonce-discord.yml, script tools/discord/envoyer_annonce.py) fait poster l'annonce par le bot
 FORGEVER dans #announcements, puis la publie : elle part aussi sur le Discord des guildes qui suivent le salon.
+Tout tourne sur les serveurs de GitHub : rien ne dépend d'un PC allumé.
 
-- **Le texte** vient de tools/discord/annonce.py : deux messages, l'anglais puis le français, avec TOUTES les notes de
-  la version (les mêmes que sur CurseForge). En clair, le titre et le groupe Important ; dans un encadré relié à la page
-  CurseForge, les nouveautés, améliorations et corrections en entier.
+- **Le texte** vient de tools/discord/annonce.py, au format des premières annonces : le titre, « Important » en citation,
+  les points forts en puces, puis toutes les autres notes par groupe (autres nouveautés, améliorations, corrections),
+  « /wfo notes » et le lien CurseForge à la fin. L'anglais d'abord, puis le français. Discord limitant un message à
+  2 000 caractères, l'annonce tient en plusieurs messages (4 pour la 3.10.0), coupés avant un groupe.
 - **Le moment** : dès que la version se voit sur api.cfwidget.com, ou 30 minutes après la release GitHub au plus
   (cfwidget relit CurseForge avec plusieurs heures de retard ; CurseForge montre un nouveau fichier en un quart d'heure
   environ).
-- **Jamais deux fois** : le salon est relu avant (une annonce postée à la main compte), et une release de plus de 3 jours
-  n'est plus annoncée.
-- **Droits du bot sur #announcements seulement** : Voir le salon, Envoyer des messages (qui suffit pour publier ses
-  propres messages), Voir les anciens messages, et Intégrer des liens pour l'encadré (donné à @everyone par défaut ;
-  s'il manque, le bot efface son message et le dit). Le jeton est le secret DISCORD_BOT_TOKEN, le même que le compteur.
-- **Relancer** : Actions > Annonce Discord > Run workflow (version vide = celle du .toc).
+- **Jamais deux fois** : le bot relit ses propres messages depuis la release et ne reposte que ce qui manque. Il ne voit
+  pas le texte des messages des autres (option « Message Content » absente) : ne poste plus l'annonce à la main.
+- **Droits du bot sur #announcements seulement** : Voir le salon, Envoyer des messages (qui suffit pour publier et
+  effacer ses propres messages), Voir les anciens messages, et Intégrer des liens pour la carte CurseForge (donné à
+  @everyone par défaut). Le jeton est le secret DISCORD_BOT_TOKEN, le même que le compteur.
+- **Relancer** : Actions > Annonce Discord > Run workflow (version vide = celle du .toc). Case « Remplacer » : le bot
+  efface ses messages depuis la release et reposte l'annonce.
 - **Voir le texte sans rien poster** :
 
 ```powershell

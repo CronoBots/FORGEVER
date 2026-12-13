@@ -3,21 +3,23 @@ aux serveurs qui suivent le salon). Lancé par .github/workflows/annonce-discord
 
     python -X utf8 tools/discord/envoyer_annonce.py                 version du .toc
     python -X utf8 tools/discord/envoyer_annonce.py 3.10.0
+    python -X utf8 tools/discord/envoyer_annonce.py --remplacer     efface les messages du bot depuis la release, reposte
     python -X utf8 tools/discord/envoyer_annonce.py --essai         dit ce qui serait fait, sans rien poster
 
 Dans l'ordre :
 1. la version doit avoir sa release GitHub (créée par la publication), parue depuis 3 jours au plus ;
-2. si l'annonce est déjà dans le salon (postée à la main ou par un premier passage), rien n'est refait ;
+2. un message déjà posté par le bot depuis la release n'est pas reposté (passage interrompu ou relancé). Le bot ne
+   reconnaît que ses propres messages : sans l'option « Message Content » (que l'application n'a pas), Discord lui
+   cache le texte des messages des autres. Une annonce postée à la main ne l'arrête donc pas ;
 3. attente du fichier sur CurseForge : la version vue sur api.cfwidget.com, ou au plus ATTENTE minutes après la release
    (cfwidget relit CurseForge avec plusieurs heures de retard ; CurseForge montre un nouveau fichier en un quart d'heure
    environ) ;
-4. les deux messages de tools/discord/annonce.py (l'anglais puis le français, avec toutes les notes de la version)
-   sont postés, puis publiés. Un message déjà dans le salon n'est pas reposté (passage interrompu entre les deux).
+4. les messages de tools/discord/annonce.py (l'anglais puis le français, toutes les notes, le lien à la fin) sont
+   postés dans l'ordre, puis publiés.
 
 Le jeton du bot vient du secret DISCORD_BOT_TOKEN : il n'est jamais affiché ni écrit. Droits du bot sur ce seul salon :
-« Voir le salon », « Envoyer des messages » (qui permet aussi de publier ses propres messages), « Voir les anciens
-messages » (pour ne pas annoncer deux fois) et « Intégrer des liens » (l'encadré des notes ; donné à @everyone par
-défaut sur un serveur).
+« Voir le salon », « Envoyer des messages » (qui permet aussi de publier et d'effacer ses propres messages), « Voir les
+anciens messages » et « Intégrer des liens » (la carte CurseForge ; donné à @everyone par défaut sur un serveur).
 """
 import json
 import os
@@ -45,10 +47,20 @@ CROSSPOSTED = 1 << 0
 
 
 def requete(url, headers=None, data=None, method=None):
-    req = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": AGENT, **(headers or {})})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        corps = r.read()
-    return json.loads(corps) if corps else {}
+    for essai in range(3):
+        req = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": AGENT, **(headers or {})})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                corps = r.read()
+            return json.loads(corps) if corps else {}
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or essai == 2 or "discord.com" not in url:
+                raise
+            try:  # Discord demande d'attendre un peu (quelques messages d'affilée)
+                attente = float(json.load(e).get("retry_after", 2))
+            except (ValueError, OSError, AttributeError):
+                attente = 2
+            time.sleep(min(attente, 30) + 0.5)
 
 
 def version_toc():
@@ -56,6 +68,10 @@ def version_toc():
     if not m:
         sys.exit("Version introuvable dans FORGEVER.toc.")
     return m.group(1)
+
+
+def date(iso):
+    return datetime.fromisoformat(iso.replace("Z", "+00:00"))
 
 
 def release_github(v):
@@ -72,7 +88,7 @@ def release_github(v):
         raise
     if d.get("draft") or not d.get("published_at"):
         return None
-    return datetime.fromisoformat(d["published_at"].replace("Z", "+00:00"))
+    return date(d["published_at"])
 
 
 def vue_sur_curseforge(v):
@@ -84,11 +100,11 @@ def vue_sur_curseforge(v):
                for f in d.get("files") or [])
 
 
-def deja_annoncee(auth, titres):
-    """Pour chaque titre (« ## FORGEVER X.Y.Z is out »…), le message du salon qui le porte parmi les 50 derniers,
-    ou None."""
+def mes_messages(auth, moi, depuis):
+    """Les messages du bot dans le salon depuis la release, du plus ancien au plus récent (50 derniers du salon)."""
     recents = requete(f"{API}/channels/{SALON}/messages?limit=50", auth)
-    return [next((m for m in recents if t in (m.get("content") or "")), None) for t in titres]
+    miens = [m for m in recents if (m.get("author") or {}).get("id") == moi and date(m["timestamp"]) >= depuis]
+    return sorted(miens, key=lambda m: m["timestamp"])
 
 
 def attendre(v, parue, dormir=time.sleep, horloge=None):
@@ -109,8 +125,8 @@ def erreur_discord(e):
     raisons = {401: "jeton refusé : le secret DISCORD_BOT_TOKEN n'est plus le bon",
                403: "il manque au bot « Voir le salon », « Envoyer des messages » ou « Voir les anciens messages » sur "
                     "#announcements, ou il n'est plus sur le serveur",
-               404: "salon introuvable (supprimé ?) : changer SALON dans tools/discord/envoyer_annonce.py",
-               429: "trop de messages publiés : Discord en accepte 10 par heure et par salon"}
+               404: "salon ou message introuvable : vérifier SALON dans tools/discord/envoyer_annonce.py",
+               429: "trop de messages : Discord en publie 10 par heure et par salon"}
     try:  # le message de Discord, par ex. « Missing Permissions » (50013) ; jamais le jeton
         d = json.load(e)
         detail = f" [Discord : {d.get('message')} ({d.get('code')})]"
@@ -119,8 +135,12 @@ def erreur_discord(e):
     return f"Discord a refusé ({e.code}) : {raisons.get(e.code, e.reason)}.{detail}"
 
 
+def resume(contenu):
+    return contenu.splitlines()[0].lstrip("# ")[:60]
+
+
 def main(argv):
-    essai = "--essai" in argv
+    essai, remplacer = "--essai" in argv, "--remplacer" in argv
     args = [a for a in argv if not a.startswith("--")]
     v = args[0] if args else version_toc()
 
@@ -138,10 +158,10 @@ def main(argv):
     except ValueError as e:
         print(f"Annonce refusée : {e}.")
         return 1
-    titres = [m["content"].splitlines()[0] for m in msgs]
     if essai:
-        print(f"Essai : v{v} parue le {parue:%d/%m à %H:%M} UTC ; ces messages seraient postés puis publiés :\n")
-        print("\n\n".join(texte_annonce.apercu(m) for m in msgs))
+        print(f"Essai : v{v} parue le {parue:%d/%m à %H:%M} UTC ; ces {len(msgs)} messages seraient postés puis publiés"
+              + (" (après effacement des messages du bot depuis la release)" if remplacer else "") + " :\n")
+        print("\n\n".join(f"── {i}/{len(msgs)} ──\n{m}" for i, m in enumerate(msgs, 1)))
         return 0
 
     jeton = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
@@ -150,28 +170,28 @@ def main(argv):
         return 1
     auth = {"Authorization": "Bot " + jeton}
     try:
-        trouves = deja_annoncee(auth, titres)
-        if None in trouves:
+        moi = requete(f"{API}/users/@me", auth)["id"]
+        miens = mes_messages(auth, moi, parue)
+        if remplacer and miens:
+            for m in miens:
+                requete(f"{API}/channels/{SALON}/messages/{m['id']}", auth, None, "DELETE")
+            print(f"{len(miens)} message(s) du bot effacé(s) pour être remplacés.")
+            miens = []
+        deja = {m.get("content"): m for m in miens}
+        if any(c not in deja for c in msgs):
             print(f"Départ : {attendre(v, parue)}.")
-            # L'annonce a pu être postée entre-temps à la main : on relit le salon avant de poster
-            trouves = deja_annoncee(auth, titres)
-        for titre, contenu, msg in zip(titres, msgs, trouves):
-            nom = titre.lstrip("# ")
+        for i, contenu in enumerate(msgs, 1):
+            nom = f"{i}/{len(msgs)} « {resume(contenu)} »"
+            msg = deja.get(contenu)
             if msg is not None:
-                print(f"« {nom} » est déjà dans #announcements.")
+                print(f"{nom} est déjà dans #announcements.")
             else:
                 msg = requete(f"{API}/channels/{SALON}/messages", {**auth, "Content-Type": "application/json"},
-                              json.dumps({**contenu, "allowed_mentions": {"parse": []}}).encode(), "POST")
-                if contenu.get("embeds") and not msg.get("embeds"):
-                    # Sans « Intégrer des liens », Discord retire l'encadré : le message n'aurait que son titre
-                    requete(f"{API}/channels/{SALON}/messages/{msg['id']}", auth, None, "DELETE")
-                    print(f"Discord a retiré les notes de « {nom} » : il manque au bot « Intégrer des liens » sur "
-                          "#announcements. Message effacé, rien n'est publié.")
-                    return 1
-                print(f"« {nom} » posté dans #announcements.")
-            if not (msg.get("flags") or 0) & CROSSPOSTED and msg.get("author", {}).get("bot"):
+                              json.dumps({"content": contenu, "allowed_mentions": {"parse": []}}).encode(), "POST")
+                print(f"{nom} posté dans #announcements.")
+            if not (msg.get("flags") or 0) & CROSSPOSTED:
                 requete(f"{API}/channels/{SALON}/messages/{msg['id']}/crosspost", auth, b"", "POST")
-                print(f"« {nom} » publié : il part aussi sur les serveurs qui suivent le salon.")
+                print(f"{nom} publié : il part aussi sur les serveurs qui suivent le salon.")
     except urllib.error.HTTPError as e:
         print(erreur_discord(e))
         return 1

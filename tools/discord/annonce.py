@@ -1,10 +1,11 @@
-"""Annonce Discord d'une version : deux messages, l'anglais puis le français, avec TOUTES les notes de la version
-(les mêmes que sur CurseForge).
+"""Annonce Discord d'une version, au format des annonces de #announcements : l'anglais puis le français, en texte simple
+(titre, « Important » en citation, points forts en puces), puis TOUTES les autres notes de la version par groupe, au
+lieu d'un simple « Et aussi 9 autres nouveautés… ». Le lien CurseForge (et sa carte) vient tout à la fin.
 
-Chaque message : en clair, le titre « FORGEVER X.Y.Z is out » et le groupe « Important » (relancer le jeu…) ; puis un
-encadré (embed) relié à la page CurseForge, avec chaque groupe en entier : nouveautés, améliorations, corrections.
-Limites de Discord : 2 000 caractères en clair, 4 096 par encadré, 6 000 pour tous les encadrés d'un message ; le
-script s'arrête si une version dépasse. Le bot poste ces messages (tools/discord/envoyer_annonce.py).
+Les points forts sont les cartes du jeu (<!-- game: … --> dans CHANGELOG.en.md, <!-- jeu: … --> dans CHANGELOG.md),
+avec leur texte court ; les autres puces gardent le texte des notes, comme sur CurseForge.
+Discord limite un message à 2 000 caractères : l'annonce est coupée en plusieurs messages, de préférence avant un
+groupe, sinon entre deux puces. Le bot les poste (tools/discord/envoyer_annonce.py).
 
     python -X utf8 tools/discord/annonce.py            (dernière version des notes)
     python -X utf8 tools/discord/annonce.py 3.10.0
@@ -15,26 +16,23 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LIEN = "https://www.curseforge.com/wow/addons/forgever"
-COULEUR = 0x5CB0FF            # le bleu de FORGEVER dans le jeu
-LIMITE = 2000                 # texte en clair d'un message
-LIMITE_ENCADRE = 4096         # description d'un encadré
-LIMITE_ENCADRES = 6000        # tous les encadrés d'un message
-CARTE = re.compile(r"\s*<!--.*?-->")
+LIMITE = 2000
+COMMENTAIRE = re.compile(r"\s*<!--.*?-->")
 
 LANGUES = {
     "en": {
-        "fichier": "CHANGELOG.en.md",
-        "groupes": ["New", "Improvements", "Fixes"],
+        "fichier": "CHANGELOG.en.md", "carte": "game",
+        "groupes": {"Important": "imp!", "New": "new", "Improvements": "imp", "Fixes": "fix"},
         "titre": "FORGEVER {v} is out",
-        "encadre": "What's new in {v}",
-        "pied": "All the notes in game: /wfo notes",
+        "noms": {"new": "New", "new+": "More new features", "imp": "Improvements", "fix": "Fixes"},
+        "fin": "All the notes in game with `/wfo notes`.",
     },
     "fr": {
-        "fichier": "CHANGELOG.md",
-        "groupes": ["Nouveautés", "Améliorations", "Corrections"],
+        "fichier": "CHANGELOG.md", "carte": "jeu",
+        "groupes": {"Important": "imp!", "Nouveautés": "new", "Améliorations": "imp", "Corrections": "fix"},
         "titre": "FORGEVER {v} est là",
-        "encadre": "Les nouveautés de la {v}",
-        "pied": "Toutes les notes en jeu : /wfo notes",
+        "noms": {"new": "Nouveautés", "new+": "Autres nouveautés", "imp": "Améliorations", "fix": "Corrections"},
+        "fin": "Toutes les notes en jeu avec `/wfo notes`.",
     },
 }
 
@@ -50,96 +48,91 @@ def lire_version(texte, version):
     sys.exit(f"Version {version} absente des notes.")
 
 
-def groupes(lignes):
-    """{titre du groupe: [lignes]} dans l'ordre des notes, sans les commentaires (cartes du jeu) ; les sous-puces
-    restent indentées sous leur puce."""
-    out, groupe = {}, None
+def points(lignes, L):
+    """Puces du groupe Important, points forts (texte court des cartes) et autres puces de chaque groupe (texte des
+    notes, sous-puces indentées)."""
+    important, forts, reste, groupe = [], [], {"new": [], "imp": [], "fix": []}, None
     for ln in lignes:
         m = re.match(r"^### (.+)$", ln)
         if m:
-            groupe = m.group(1).strip()
-            out[groupe] = []
+            groupe = L["groupes"].get(m.group(1).strip())
             continue
         if groupe is None or not ln.strip():
             continue
-        texte = CARTE.sub("", ln).rstrip()
+        texte = COMMENTAIRE.sub("", ln).rstrip()
+        if groupe == "imp!":
+            if ln.startswith("- "):
+                important.append(texte[2:].strip())
+            continue
         if ln.startswith("- "):
-            out[groupe].append(texte)
-        elif re.match(r"^\s+-\s+", ln):
-            out[groupe].append("  - " + re.sub(r"^\s+-\s+", "", texte))
-        elif out[groupe]:  # suite d'une puce sur la ligne suivante
-            out[groupe][-1] += " " + texte.strip()
+            carte = re.search(r"<!--\s*" + L["carte"] + r":\s*([^|]+)\|([^|]+)\|", ln)
+            if carte:
+                forts.append(f"- **{carte.group(1).strip()}.** {carte.group(2).strip()}")
+            else:
+                reste[groupe].append(texte)
+        elif re.match(r"^\s+-\s+", ln) and reste[groupe]:
+            reste[groupe].append("  - " + re.sub(r"^\s+-\s+", "", texte))
+        elif reste[groupe]:  # suite d'une puce sur la ligne suivante
+            reste[groupe][-1] += " " + texte.strip()
+    return important, forts, reste
+
+
+def blocs(L, num, important, forts, reste):
+    """L'annonce d'une langue en blocs : la tête (titre, Important, points forts), puis un bloc par groupe, puis la fin."""
+    tete = [f"## {L['titre'].format(v=num)}"] + [f"> {i}" for i in important] + forts
+    out = ["\n".join(tete)]
+    for cle in ("new", "imp", "fix"):
+        if reste[cle]:
+            nom = L["noms"]["new+" if cle == "new" and forts else cle]
+            out.append(f"### {nom}\n" + "\n".join(reste[cle]))
+    out.append(L["fin"])
     return out
 
 
-def morceaux(blocs, limite):
-    """Les blocs (un par groupe) rassemblés en descriptions de `limite` caractères au plus, coupés entre deux puces."""
-    out, cur = [], ""
-    for bloc in blocs:
+def couper(tous, limite=LIMITE):
+    """Les blocs rassemblés en messages de `limite` caractères au plus : un bloc qui ne tient plus ouvre un nouveau
+    message ; un bloc trop long pour un message entier est coupé entre deux lignes."""
+    msgs, cur = [], ""
+    for bloc in tous:
+        if not bloc:
+            continue
+        sep = "" if not cur else ("\n" if bloc.startswith("http") else "\n\n")
+        if cur and len(cur) + len(sep) + len(bloc) <= limite:
+            cur += sep + bloc
+            continue
+        if cur:
+            msgs.append(cur)
+            cur = ""
+        if len(bloc) <= limite:
+            cur = bloc
+            continue
         for ln in bloc.split("\n"):
-            sep = "\n\n" if cur and ln.startswith("**") else "\n"
-            if cur and len(cur) + len(sep) + len(ln) > limite:
-                out.append(cur)
-                cur, sep = "", ""
             if len(ln) > limite:
-                raise ValueError(f"une puce de {len(ln)} caractères dépasse un encadré Discord")
-            cur = cur + sep + ln if cur else ln
+                raise ValueError(f"une ligne de {len(ln)} caractères dépasse un message Discord")
+            if cur and len(cur) + 1 + len(ln) > limite:
+                msgs.append(cur)
+                cur = ""
+            cur = cur + "\n" + ln if cur else ln
     if cur:
-        out.append(cur)
-    return out
-
-
-def message(code, version):
-    """Le message d'une langue : {"content": …, "embeds": […]} et le numéro de version."""
-    L = LANGUES[code]
-    num, lignes = lire_version((ROOT / L["fichier"]).read_text(encoding="utf-8"), version)
-    g = groupes(lignes)
-    important = g.get("Important", [])
-    contenu = "\n".join([f"## {L['titre'].format(v=num)}"] + [f"> {re.sub(r'^- ', '', i)}" for i in important])
-    blocs = [f"**{nom}**\n" + "\n".join(g[nom]) for nom in L["groupes"] if g.get(nom)]
-    embeds = [{"description": d, "color": COULEUR} for d in morceaux(blocs, LIMITE_ENCADRE)]
-    if embeds:
-        embeds[0].update({"title": L["encadre"].format(v=num), "url": LIEN})
-        embeds[-1]["footer"] = {"text": L["pied"]}
-    else:
-        contenu += "\n" + LIEN
-    return num, {"content": contenu, "embeds": embeds}
-
-
-def taille_encadres(msg):
-    return sum(len(e.get("title", "")) + len(e.get("description", "")) + len(e.get("footer", {}).get("text", ""))
-               for e in msg["embeds"])
-
-
-def verifier(msg):
-    """Raison du refus de Discord si le message dépasse ses limites, sinon None."""
-    if len(msg["content"]) > LIMITE:
-        return f"texte en clair de {len(msg['content'])} caractères sur {LIMITE}"
-    if len(msg["embeds"]) > 10:
-        return f"{len(msg['embeds'])} encadrés sur 10"
-    if taille_encadres(msg) > LIMITE_ENCADRES:
-        return f"encadrés de {taille_encadres(msg)} caractères sur {LIMITE_ENCADRES}"
-    return None
+        msgs.append(cur)
+    return msgs
 
 
 def messages(version=None):
-    """Numéro de la version et ses deux messages (anglais, français). ValueError si Discord les refuserait."""
-    num, en = message("en", version)
-    _, fr = message("fr", num)
-    for code, msg in (("anglais", en), ("français", fr)):
-        raison = verifier(msg)
-        if raison:
-            raise ValueError(f"message {code} trop long pour Discord : {raison}")
-    return num, [en, fr]
-
-
-def apercu(msg):
-    parts = [msg["content"]]
-    for e in msg["embeds"]:
-        parts.append("┃ " + (f"[{e['title']}]({e['url']})\n┃ " if e.get("title") else "")
-                     + e["description"].replace("\n", "\n┃ ")
-                     + (f"\n┃ — {e['footer']['text']}" if e.get("footer") else ""))
-    return "\n".join(parts)
+    """Numéro de la version et ses messages Discord, dans l'ordre : l'anglais, puis le français, puis le lien."""
+    tous, num = [], None
+    for code in ("en", "fr"):
+        L = LANGUES[code]
+        n, lignes = lire_version((ROOT / L["fichier"]).read_text(encoding="utf-8"), version or num)
+        num = num or n
+        langue = couper(blocs(L, n, *points(lignes, L)))
+        tous.extend(langue)
+    # Le lien CurseForge à la fin du dernier message (sa carte s'affiche dessous), ou seul s'il ne tient plus
+    if len(tous[-1]) + 1 + len(LIEN) <= LIMITE:
+        tous[-1] += "\n" + LIEN
+    else:
+        tous.append(LIEN)
+    return num, tous
 
 
 if __name__ == "__main__":
@@ -147,6 +140,5 @@ if __name__ == "__main__":
         num, msgs = messages(sys.argv[1] if len(sys.argv) > 1 else None)
     except ValueError as e:
         sys.exit(str(e))
-    for m in msgs:
-        print(apercu(m))
-        print(f"\n({len(m['content'])} caractères en clair, encadrés : {taille_encadres(m)})\n")
+    for i, m in enumerate(msgs, 1):
+        print(f"── message {i}/{len(msgs)} ({len(m)} caractères) ──\n{m}\n")
