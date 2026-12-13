@@ -702,6 +702,68 @@ do
   AuctionHouseFrame.SetDisplayMode, AuctionHouseFrame.SearchBar, C_AuctionHouse.CloseAuctionHouse = nil, nil, nil
 end
 
+---------------------------------------------------------------------------
+-- Graphique des prix (option « ahChart », 13/12/2026) : 30 jours gardés, aujourd'hui heure par heure, et le graphique
+-- à la place des offres
+---------------------------------------------------------------------------
+do
+  MockFrame.CreateLine = function() local l = MockFrame.new(); l._line = true; return l end
+  local d = ns:AHData()
+  d.hist = d.hist or {}
+  local today = math.floor(time() / 86400)
+  check("graphique coupé au départ, parmi les nouveautés", ns:Confort("ahChart") ~= true and table.concat(ns.NEW_FEATURES, ","):find("ahChart", 1, true) ~= nil)
+  local h = {}
+  for k = 25, 1, -1 do h[#h + 1] = (today - k) .. ":" .. (1000 + k * 10) end
+  d.hist[2770], d.prices[2770] = table.concat(h, ","), { p = 900, n = 5 }
+  ns._AHHistoryWork(d)(math.huge)
+  check("option coupée : 14 jours gardés, rien heure par heure", #ns:AHDays(2770) == 14 and d.today == nil and #ns:AHHours(2770) == 0)
+  ns:SetConfort("ahChart", true)
+  d.hist[2770] = table.concat(h, ",")
+  ns._AHHistoryWork(d)(math.huge)
+  check("option allumée : 30 jours gardés", #ns:AHDays(2770) == 26)
+  local _, days = ns:AHHistory(2770)
+  check("le prix habituel reste celui des 14 derniers jours", days == 13)
+  check("aujourd'hui : un point à la lecture", #ns:AHHours(2770) == 1 and ns:AHHours(2770)[1][2] == 900)
+  C_AuctionHouse.SendSearchQuery(key(2770)); RunTimers()
+  check("même heure, moins cher lu en passant : un seul point, le plus bas", #ns:AHHours(2770) == 1 and ns:AHHours(2770)[1][2] == 3)
+  d.today.d = today - 1
+  check("le lendemain : les points de la veille oubliés", #ns:AHHours(2770) == 0)
+  C_AuctionHouse.SendSearchQuery(key(2770)); RunTimers()
+  check("… et un nouveau jour commence", d.today.d == today and #ns:AHHours(2770) == 1)
+
+  -- Dans la fenêtre
+  d.hist[2589] = (today - 9) .. ":60," .. (today - 6) .. ":55," .. (today - 3) .. ":48," .. (today - 1) .. ":52"
+  bags({ { id = 2589, n = 20 }, { id = 15267, link = SINGE, suf = 77 }, { id = 6522, n = 5 } })
+  if not P:IsShown() then tab._scripts.OnClick(tab); RunTimers() end
+  ns._AHSetView("buy"); ns._AHSetView("sell"); RunTimers()
+  S.hist = false
+  click(find("Étoffe"))
+  local O = P.offers
+  check("objet choisi : bouton « Prix sur 30 jours », offres affichées", O.switch:IsShown() and O.rows[1]:IsShown() and not O.chart:IsShown())
+  click(O.switch)
+  local dots, lines, tips = 0, 0, {}
+  for _, t in ipairs(O.chart.dots) do if t:IsShown() then dots = dots + 1 end end
+  for _, l in ipairs(O.chart.lines) do if l:IsShown() then lines = lines + 1 end end
+  for _, b in ipairs(O.chart.hits) do if b:IsShown() then tips[#tips + 1] = b.tip end end
+  local hours = #ns:AHHours(2589)
+  check("clic : le graphique à la place des offres", O.chart:IsShown() and not O.rows[1]:IsShown() and O.switch.text._text == "Offres en cours")
+  check("un point par jour connu, plus ceux d'aujourd'hui, reliés", hours >= 1 and dots == 4 + hours and lines == 3 + hours - 1, dots .. " " .. lines .. " " .. hours)
+  check("survol : la date du jour, puis l'heure d'aujourd'hui", tips[1] == date("%d/%m", (today - 9) * 86400 + 43200) and tostring(tips[5]):find("^Aujourd'hui, ") ~= nil, tostring(tips[1]) .. " / " .. tostring(tips[5]))
+  check("prix habituel en pointillé", O.chart.usual:IsShown() and tostring(O.chart.usual._text):find("d'habitude", 1, true) ~= nil and O.chart.dash[1]:IsShown())
+  check("prix le plus haut et le plus bas sur le côté", O.chart.hi._text ~= nil and O.chart.lo._text ~= nil and not O.chart.empty:IsShown())
+  click(find("du singe"))
+  check("variante « du singe » : pas d'historique, ses offres", not O.switch:IsShown() and not O.chart:IsShown())
+  click(find("Étoffe"))
+  check("objet suivant : le graphique reste choisi", O.chart:IsShown())
+  click(O.switch)
+  check("second clic : retour aux offres", not O.chart:IsShown() and O.rows[1]:IsShown())
+  click(O.switch)
+  ns:SetConfort("ahChart", false); click(find("Étoffe"))
+  check("option coupée : plus de bouton, les offres", not O.switch:IsShown() and not O.chart:IsShown() and O.rows[1]:IsShown())
+  S.hist = false
+  MockFrame.CreateLine = nil
+end
+
 -- Place de l'onglet (capture du 11/12/2026) : trois onglets du jeu posés sur la fenêtre, quatre d'un autre addon rangés
 -- dans un cadre à part. Le nôtre doit être à droite du dernier, jamais dessous, et accroché à la fenêtre seule.
 local function at(kind, l, r, top, h, kids)

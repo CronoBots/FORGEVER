@@ -34,6 +34,7 @@ ns.ConfortDefine("butin", "Marquer un objet", {
 ns.ConfortDefine("butin", "Hôtel des ventes", {
   { key = "ahTab", opt = "ahTab", label = "Onglet dans l'hôtel des ventes", desc = "L'onglet « FORGEVER » sous la fenêtre du jeu : vendre, acheter, bonnes affaires, tes enchères." },
   { key = "ahOpen", parent = "ahTab", label = "Ouvrir directement cet onglet", desc = "Dès que tu parles à un commissaire-priseur.", def = false },
+  { key = "ahChart", parent = "ahTab", label = "Graphique des prix sur 30 jours", desc = "À la place des offres d'un objet : son prix le plus bas jour par jour, et heure par heure aujourd'hui.", def = false },
   { key = "ahUndercut", label = "Prix proposé quand tu vends", desc = "À prix égal, la dernière mise en vente part en premier : le même prix suffit.", kind = "choice", def = "same",
     options = { { "same", "Le plus bas en vente" }, { "copper", "1 cuivre de moins" }, { "p1", "1 % de moins" }, { "p5", "5 % de moins" } } },
   -- Fabriquer pour revendre (onglet de l'HV, Métiers › Coûts et bénéfices) : sous ce bénéfice par objet, la recette n'y est pas

@@ -104,23 +104,48 @@ end
 -- Historique : prix le plus bas de chaque jour, 14 jours au plus (« jour:prix,jour:prix »)
 local HIST_DAYS = 14
 local KEEP = HIST_DAYS * 86400 -- un prix lu il y a plus longtemps n'est plus montré
--- Prix du jour d'un objet, ajouté à son historique
-local function noteDay(data, id, price)
+-- Graphique des prix (option « ahChart », 13/12/2026 : « un historique des prix qui construit un graphique avec chaque
+-- scan ») : 30 jours gardés au lieu de 14, et aujourd'hui heure par heure. Option coupée : la sauvegarde reste légère.
+local CHART_DAYS = 30
+local function charting() return ns.Confort and ns:Confort("ahChart") == true or false end
+-- Prix du jour d'un objet, ajouté à son historique ; keep : jours gardés
+local function noteDay(data, id, price, keep)
+  keep = keep or (charting() and CHART_DAYS or HIST_DAYS)
   data.hist = data.hist or {}
   local day, out, found = math.floor(time() / 86400), {}, false
   for d, v in (data.hist[id] or ""):gmatch("(%d+):(%d+)") do
     d, v = tonumber(d), tonumber(v)
     if d == day then v = math.min(v, math.floor(price)); found = true end
-    if day - d < HIST_DAYS then out[#out + 1] = d .. ":" .. v end
+    if day - d < keep then out[#out + 1] = d .. ":" .. v end
   end
   if not found then out[#out + 1] = day .. ":" .. math.floor(price) end
   data.hist[id] = table.concat(out, ",")
+end
+-- Aujourd'hui, heure par heure : le prix le plus bas de chaque heure où il a été lu (« heure:prix,… », heure comptée
+-- depuis le début du jour de l'historique). Oublié le lendemain : son prix le plus bas reste dans l'historique.
+-- 24 points au plus par objet, même avec une lecture tous les quarts d'heure.
+local function noteHour(data, id, price)
+  local now = time()
+  local day = math.floor(now / 86400)
+  local td = data.today
+  if not (td and td.d == day and type(td.p) == "table") then td = { d = day, p = {} }; data.today = td end
+  local h, out, found = math.floor(now % 86400 / 3600), {}, false
+  for hh, v in (td.p[id] or ""):gmatch("(%d+):(%d+)") do
+    hh, v = tonumber(hh), tonumber(v)
+    if hh == h then v = math.min(v, math.floor(price)); found = true end
+    out[#out + 1] = hh .. ":" .. v
+  end
+  if not found then out[#out + 1] = h .. ":" .. math.floor(price) end
+  td.p[id] = table.concat(out, ",")
 end
 -- Après une lecture complète, par paquets (des milliers d'objets : d'un seul coup, le jeu marquait un arrêt).
 -- Rend une fonction à rappeler jusqu'à ce qu'elle dise vrai ; many : objets à traiter cette fois.
 local function historyWork(data)
   data.hist = data.hist or {}
   local day, ids, i = math.floor(time() / 86400), {}, 0
+  local chart = charting()
+  local keep = chart and CHART_DAYS or HIST_DAYS
+  if not chart then data.today = nil end
   for id in pairs(data.prices) do ids[#ids + 1] = id end
   local sold = #ids
   for id in pairs(data.hist) do if not data.prices[id] then ids[#ids + 1] = id end end
@@ -130,13 +155,15 @@ local function historyWork(data)
       local id = ids[i]
       if not id then return true end
       local p = data.prices[id]
-      if p then noteDay(data, id, p.p)
+      if p then
+        noteDay(data, id, p.p, keep)
+        if chart then noteHour(data, id, p.p) end
       elseif i > sold then
-        -- Objet plus en vente : ses jours de plus de 14 jours sont retirés aussi (sinon l'historique gardait
-        -- pour toujours chaque objet vu une fois, et la sauvegarde grossissait de semaine en semaine)
+        -- Objet plus en vente : ses jours trop vieux sont retirés aussi (sinon l'historique gardait pour toujours
+        -- chaque objet vu une fois, et la sauvegarde grossissait de semaine en semaine)
         local out = {}
         for d, v in tostring(data.hist[id] or ""):gmatch("(%d+):(%d+)") do
-          if day - tonumber(d) < HIST_DAYS then out[#out + 1] = d .. ":" .. v end
+          if day - tonumber(d) < keep then out[#out + 1] = d .. ":" .. v end
         end
         data.hist[id] = #out > 0 and table.concat(out, ",") or nil
       end
@@ -155,8 +182,11 @@ function ns:AHHistory(id)
   local t, low = {}, nil
   for d, v in h:gmatch("(%d+):(%d+)") do
     d, v = tonumber(d), tonumber(v)
-    if d ~= today then t[#t + 1] = v end
-    low = low and math.min(low, v) or v
+    -- (les 14 derniers jours, même quand le graphique en garde 30)
+    if today - d < HIST_DAYS then
+      if d ~= today then t[#t + 1] = v end
+      low = low and math.min(low, v) or v
+    end
   end
   local n = #t
   if n == 0 then return nil, 0, low end
@@ -168,6 +198,16 @@ function ns:AHDays(id)
   local data = self.db and self.db.ah and self.db.ah[realmKey()]
   local out = {}
   for d, v in tostring(data and data.hist and data.hist[id] or ""):gmatch("(%d+):(%d+)") do out[#out + 1] = { tonumber(d), tonumber(v) } end
+  table.sort(out, function(a, b) return a[1] < b[1] end)
+  return out
+end
+-- Points d'aujourd'hui, heure par heure (option « ahChart ») : { { heure (0 à 23, depuis le début du jour), prix }, … }
+function ns:AHHours(id)
+  local data = self.db and self.db.ah and self.db.ah[realmKey()]
+  local td = data and data.today
+  local out = {}
+  if not (td and td.d == math.floor(time() / 86400) and type(td.p) == "table") then return out end
+  for h, v in tostring(td.p[id] or ""):gmatch("(%d+):(%d+)") do out[#out + 1] = { tonumber(h), tonumber(v) } end
   table.sort(out, function(a, b) return a[1] < b[1] end)
   return out
 end
@@ -546,6 +586,7 @@ local function notePrice(id, suffix, price)
   data.reagents = data.reagents or {}
   data.reagents[id] = { p = price, t = time() }
   noteDay(data, id, price)
+  if charting() then noteHour(data, id, price) end
 end
 
 ---------------------------------------------------------------------------

@@ -1275,10 +1275,115 @@ local function drawForm(x)
   if second then F.second:SetLabel(second); F.second:SetUsable(S.phase ~= "wait") end
   F.all:Restyle()
 end
+-- Graphique des prix (option « ahChart », 13/12/2026), à la place des offres : le prix le plus bas de chaque jour sur
+-- 30 jours, puis aujourd'hui heure par heure ; le prix habituel en pointillé ; date et prix de chaque point au survol
+local BIG_DAYS, BIG_LM, BIG_RM, BIG_TM, BIG_BM, BIG_DOT = 30, 64, 10, 10, 20, 6
+local function bigPiece(list, i, make)
+  local o = list[i]
+  if not o then o = make(); list[i] = o end
+  o:Show()
+  return o
+end
+local function drawBig(c, x, h)
+  c:SetHeight(h); c:Show()
+  c.box:SetColors(tones().row, nil)
+  local w = c:GetWidth()
+  if not (w and w > 100) then w = RW - 24 end
+  local today = math.floor(time() / 86400)
+  local past, hours = {}, ns:AHHours(x.id)
+  for _, d in ipairs(ns:AHDays(x.id)) do if d[1] < today and today - d[1] <= BIG_DAYS then past[#past + 1] = d end end
+  local usual, days = ns:AHHistory(x.id)
+  if not (usual and days >= 3) then usual = nil end
+  for _, l in ipairs({ c.lines, c.dots, c.hits, c.dash }) do for _, o in ipairs(l) do o:Hide() end end
+  local empty = #past + #hours == 0
+  c.empty:SetShown(empty)
+  for _, f in ipairs({ c.hi, c.lo, c.first, c.yday, c.today, c.sep, c.usual }) do f:SetShown(not empty) end
+  if empty then return end
+  -- Échelle : du prix le plus bas au plus haut (prix habituel compris), avec un peu de marge
+  local lo, hi = math.huge, 0
+  local function seen(p) lo, hi = math.min(lo, p), math.max(hi, p) end
+  for _, d in ipairs(past) do seen(d[2]) end
+  for _, d in ipairs(hours) do seen(d[2]) end
+  if usual then seen(usual) end
+  if hi - lo < 1 then lo, hi = lo * 0.8, hi * 1.2 + 1 else lo, hi = math.max(0, lo - (hi - lo) * 0.12), hi + (hi - lo) * 0.12 end
+  local plotW, plotH = w - BIG_LM - BIG_RM, h - BIG_TM - BIG_BM
+  local pastW = math.floor(plotW * 0.76)
+  local dayX0, dayW = BIG_LM + pastW + 14, plotW - pastW - 14
+  local function Y(p) return BIG_BM + (p - lo) / (hi - lo) * plotH end
+  local function DX(d) return BIG_LM + (d - (today - BIG_DAYS)) / (BIG_DAYS - 1) * pastW end
+  local function HX(hh) return dayX0 + (hh + 0.5) / 24 * dayW end
+  -- Repères
+  c.hi:ClearAllPoints(); c.hi:SetPoint("RIGHT", c, "BOTTOMLEFT", BIG_LM - 8, BIG_BM + plotH); c.hi:SetText(M(hi))
+  c.lo:ClearAllPoints(); c.lo:SetPoint("RIGHT", c, "BOTTOMLEFT", BIG_LM - 8, BIG_BM); c.lo:SetText(M(lo))
+  c.first:ClearAllPoints(); c.first:SetPoint("TOPLEFT", c, "BOTTOMLEFT", BIG_LM - 2, BIG_BM - 3)
+  c.first:SetText(date("%d/%m", (today - BIG_DAYS) * 86400 + 43200))
+  c.yday:ClearAllPoints(); c.yday:SetPoint("TOPRIGHT", c, "BOTTOMLEFT", BIG_LM + pastW + 2, BIG_BM - 3); c.yday:SetText("hier")
+  c.today:ClearAllPoints(); c.today:SetPoint("TOP", c, "BOTTOMLEFT", dayX0 + dayW / 2, BIG_BM - 3); c.today:SetText("Aujourd'hui")
+  c.sep:ClearAllPoints(); c.sep:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", dayX0 - 7, BIG_BM); c.sep:SetSize(1, plotH)
+  c.sep:SetVertexColor(rgb(skin().muted, 0.35))
+  for _, f in ipairs({ c.hi, c.lo, c.first, c.yday, c.today }) do f:SetTextColor(rgb(skin().muted)) end
+  -- Prix habituel, en pointillé
+  c.usual:SetShown(usual ~= nil)
+  if usual then
+    local y, k = Y(usual), 0
+    for px = BIG_LM, BIG_LM + plotW - 4, 9 do
+      k = k + 1
+      local t = bigPiece(c.dash, k, function() local t = c:CreateTexture(nil, "BORDER"); t:SetTexture(WHITE); t:SetSize(5, 1) return t end)
+      t:ClearAllPoints(); t:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", px, y); t:SetVertexColor(rgb(GOLD_RGB, 0.55))
+    end
+    c.usual:ClearAllPoints(); c.usual:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", BIG_LM + 2, y + 3)
+    c.usual:SetText("d'habitude " .. M(usual)); c.usual:SetTextColor(rgb(GOLD_RGB))
+  end
+  -- Points, reliés dans chaque partie (les jours, puis aujourd'hui)
+  local nl, nd = 0, 0
+  local function series(list, X, step, tip)
+    local prev
+    for _, d in ipairs(list) do
+      local px, py = X(d[1]), Y(d[2])
+      if prev and c.CreateLine then
+        nl = nl + 1
+        local l = bigPiece(c.lines, nl, function() local l = c:CreateLine(nil, "ARTWORK"); l:SetThickness(2) return l end)
+        l:SetColorTexture(rgb(accent(), 0.9))
+        l:SetStartPoint("BOTTOMLEFT", c, prev[1], prev[2]); l:SetEndPoint("BOTTOMLEFT", c, px, py)
+      end
+      prev = { px, py }
+      nd = nd + 1
+      local dot = bigPiece(c.dots, nd, function() local t = c:CreateTexture(nil, "OVERLAY"); t:SetTexture(WHITE) return t end)
+      dot:ClearAllPoints(); dot:SetPoint("CENTER", c, "BOTTOMLEFT", px, py); dot:SetSize(BIG_DOT, BIG_DOT); dot:SetVertexColor(rgb(accent()))
+      local hit = bigPiece(c.hits, nd, function()
+        local b = CreateFrame("Button", nil, c)
+        b:SetScript("OnEnter", function(self)
+          self.dot:SetSize(BIG_DOT + 4, BIG_DOT + 4)
+          GameTooltip:SetOwner(self, "ANCHOR_TOP"); ns.TrAdd(GameTooltip, self.tip, 1, 0.82, 0)
+          GameTooltip:AddLine(MT(self.p), 1, 1, 1); GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function(self) self.dot:SetSize(BIG_DOT, BIG_DOT); GameTooltip:Hide() end)
+        return b
+      end)
+      hit.dot, hit.p, hit.tip = dot, d[2], tip(d[1])
+      hit:ClearAllPoints(); hit:SetPoint("BOTTOM", c, "BOTTOMLEFT", px, BIG_BM); hit:SetSize(math.max(6, step), plotH)
+    end
+  end
+  series(past, DX, pastW / (BIG_DAYS - 1), function(d) return date("%d/%m", d * 86400 + 43200) end)
+  series(hours, HX, dayW / 24, function(hh) return "Aujourd'hui, " .. date("%H:%M", today * 86400 + hh * 3600) end)
+end
 local function drawOffers(x)
   local R, list, v = panel.offers, offers(), S.view
   local y = 66 + FORM_H[v] + 12
   R:ClearAllPoints(); R:SetPoint("TOPLEFT", 12, -y); R:SetPoint("TOPRIGHT", -12, -y)
+  -- Graphique des prix à la place des offres (objet sans variante : les variantes n'ont pas d'historique)
+  local chartOn = ns.Confort and ns:Confort("ahChart") == true and (x.key.itemSuffix or 0) == 0
+  R.switch:SetShown(chartOn)
+  -- (titre raccourci à côté du bouton : il ne passe pas dessous)
+  R.title:SetWidth(chartOn and RW - 24 - 140 or RW - 24); R.title:SetWordWrap(false)
+  if chartOn then R.switch:SetLabel(S.hist and "Offres en cours" or "Prix sur 30 jours") end
+  if chartOn and S.hist then
+    R.title:SetText("Prix le plus bas, jour par jour"); R.title:SetTextColor(rgb(tones().label))
+    for i = 1, OFF_N do R.rows[i]:Hide() end
+    drawBig(R.chart, x, math.max(90, BH - y - 30))
+    return
+  end
+  R.chart:Hide()
   local n = math.min(OFF_N, math.floor((BH - y - 26) / OFF_H))
   R.title:SetText(not S.loaded and "Lecture des offres…" or #list == 0 and "Personne n'en vend en ce moment."
     or v == "sell" and "En vente en ce moment · clique pour prendre ce prix" or "En vente en ce moment")
@@ -1650,6 +1755,18 @@ local function buildOffers(p)
   end
   R:EnableMouseWheel(true)
   R:SetScript("OnMouseWheel", function(_, d) S.offOff = math.max(0, (S.offOff or 0) - d); refresh() end)
+  -- Graphique des prix (option « ahChart ») : un bouton passe des offres au graphique, et revient
+  R.switch = makeButton(R, "Prix sur 30 jours", 132, 20, function() S.hist = not S.hist; refresh() end)
+  R.switch:SetPoint("TOPRIGHT", 0, 2); R.switch:Hide()
+  local c = CreateFrame("Frame", nil, R)
+  c:SetPoint("TOPLEFT", 0, -22); c:SetPoint("TOPRIGHT", 0, -22); c:SetHeight(120); c:Hide()
+  c.box = box(c, "BACKGROUND", 6)
+  c.lines, c.dots, c.hits, c.dash = {}, {}, {}, {}
+  for _, k in ipairs({ "hi", "lo", "first", "yday", "today", "usual" }) do c[k] = text(c, "GameFontHighlightSmall", 10) end
+  c.empty = text(c, "GameFontHighlight", 12); c.empty:SetPoint("CENTER"); c.empty:SetWidth(RW - 80); c.empty:SetJustifyH("CENTER")
+  c.empty:SetText("Pas encore de prix pour cet objet : chaque lecture en ajoute un.")
+  c.sep = c:CreateTexture(nil, "BORDER"); c.sep:SetTexture(WHITE)
+  R.chart = c
   return R
 end
 -- Panneau des filtres, posé sur la liste de gauche : une demande au jeu quand tu valides, pas à chaque réglage
@@ -1873,6 +1990,7 @@ local function build(parent)
     GameTooltip:Show()
   end)
   c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  c:SetScript("OnMouseUp", function() if ns.Confort and ns:Confort("ahChart") == true then S.hist = true; refresh() end end)
   p.chart = c
   p.form, p.offers, p.filters = buildForm(R), buildOffers(R), buildFilters(p)
   return p
