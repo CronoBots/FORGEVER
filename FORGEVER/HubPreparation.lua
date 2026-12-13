@@ -227,7 +227,7 @@ local function chainRow(v, i)
   r.map:SetPoint("RIGHT", -70, 0)
   r.log = makeButton(r, "Journal", 64, 20, function()
     local id = r.log.qid
-    if not id or InCombatLockdown() then return end
+    if not id or ns.Restricted() then return end
     pcall(C_QuestLog.SetSelectedQuest, id)
     pcall(C_Map.OpenWorldMap, r.log.map or nil)
   end)
@@ -405,7 +405,7 @@ function ns._DrawInstQuests(v, zid, keep)
     -- écrirait au nom de FORGEVER dans le journal, et les boutons protégés du journal seraient ensuite bloqués.
     v.journal = makeButton(b, "Journal", 90, 32, function()
       local id = v.journal.qid
-      if not id or InCombatLockdown() then return end
+      if not id or ns.Restricted() then return end
       pcall(C_QuestLog.SetSelectedQuest, id)
       pcall(C_Map.OpenWorldMap, v.journal.map or nil)
     end)

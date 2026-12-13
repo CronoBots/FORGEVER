@@ -556,9 +556,7 @@ local function thank(guid, name)
   if not ns:ConfortOn("thanksBuff") then return end
   local t = now()
   -- (émotes fermées par le jeu pendant certains combats, comme la discussion : on n'essaie même pas)
-  local lock = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
-  local ok, locked = pcall(lock or function() end)
-  if ok and locked == true then return end
+  if ns.Restricted() then return end
   if not calm() or t - lastThank < THANK_GAP then C_Timer.After(THANK_GAP, function() thank(guid, name) end) return end
   lastThank = t
   local emote = C_ChatInfo and C_ChatInfo.PerformEmote or DoEmote

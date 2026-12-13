@@ -208,6 +208,31 @@ def unguarded_calls(names):
     return errors
 
 
+def restricted_calls():
+    """Appels à une fonction que le jeu ferme aux addons dans certains moments (restricted.txt) sans ns.Restricted()
+    dans les 25 lignes qui précèdent : le jeu afficherait « action bloquée » au joueur (rapport du 13/12/2026, message du
+    jour de la guilde lu pendant un combat). Un simple test d'existence (« Nom and », « Nom then ») n'est pas un appel ;
+    un suivi hooksecurefunc non plus."""
+    names = []
+    for line in open(os.path.join(HERE, "restricted.txt"), encoding="utf-8"):
+        if line.strip() and not line.startswith("#"):
+            names.append(line.split()[0])
+    errors = []
+    for f in sorted(glob.glob(os.path.join(ADDON, "*.lua"))):
+        if DATA.search(f):
+            continue
+        lines = nostr(strip(open(f, encoding="utf-8").read())).split("\n")
+        for n in names:
+            use = re.compile(r"(?<![\w.:])" + re.escape(n) + r"\b(?!\s+(?:and|then)\b)")
+            for i, line in enumerate(lines):
+                if "hooksecurefunc" in line or not use.search(line):
+                    continue
+                if "Restricted(" not in "\n".join(lines[max(0, i - 25):i + 1]):
+                    errors.append("%s:%d : %s est fermée par le jeu pendant un combat, un boss ou un match ; tester"
+                                  " ns.Restricted() avant (restricted.txt)" % (os.path.basename(f), i + 1, n))
+    return errors
+
+
 def main():
     F, E, UI = load_index()
     allow = load_allow()
@@ -234,6 +259,7 @@ def main():
         if n not in E and n not in allow:
             errors.append("événement %s (%s) : inconnu du client Forever et non justifié dans allow.txt" % (n, ", ".join(sorted(events[n]))))
     errors += unguarded_calls({n for n, (cat, _) in allow.items() if cat in ("verifier", "absent")})
+    errors += restricted_calls()
     taint_ok, game_code = load_taint_ok(), game_code_calls(F, UI)
     for k in sorted(game_code):
         if k not in taint_ok:

@@ -881,12 +881,14 @@ local function doSell(forced)
   else S.phase = false; say("Cet objet n'est plus dans tes sacs.", RED_RGB) end
 end
 local function bid(o)
+  if ns.Restricted() then return end -- (achat fermé par le jeu pendant un combat : voir ns.Restricted)
   ns.AHNoteBid(o.id, o.p, o.key or S.sel.key, o.link, o.owner)
   C_AuctionHouse.PlaceBid(o.id, o.p)
 end
 local function doBuy()
   local x = S.sel
   if not x then return end
+  if ns.Restricted() then S.phase = false; say("Attends la fin du combat.", RED_RGB) return end
   if x.commodity then
     if S.phase == "confirm" and S.quote then
       wait(); C_AuctionHouse.ConfirmCommoditiesPurchase(x.id, S.quote.n)
@@ -947,6 +949,7 @@ runCheck = function()
 end
 local function runClick()
   if S.phase == "wait" or S.phase == "quote" then return end
+  if ns.Restricted() then say("Attends la fin du combat.", RED_RGB); refresh() return end
   if not S.run then
     dropQuote(); say(nil)
     S.run = { skip = {}, bad = {}, got = 0, spent = 0, gain = 0 }
@@ -1003,7 +1006,8 @@ local function doCancel(a)
     say("Quelqu'un a déjà fait une offre" .. (cost > 0 and (" : l'annuler te coûte " .. MT(cost)) or "") .. ". Clique encore pour annuler.", RED_RGB)
     return
   end
-  if ns:AHCancel(a) then a.gone = true; S.cancelling = a; wait()
+  if ns.Restricted() then S.phase = false; say("Attends la fin du combat.", RED_RGB)
+  elseif ns:AHCancel(a) then a.gone = true; S.cancelling = a; wait()
   else S.phase = false; say("Le jeu refuse d'annuler cette enchère.", RED_RGB) end
 end
 

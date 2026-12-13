@@ -80,7 +80,7 @@ local function mapSize(map)
 end
 -- La carte du jeu change de zone elle-même (C_Map.OpenWorldMap) : lui imposer la zone depuis l'addon la « salirait »
 local function openMap(map)
-  if not calm() then ns.Notice("En combat, l'addon ne peut pas changer la carte.") return end
+  if not calm() or ns.Restricted() then ns.Notice("En combat, l'addon ne peut pas changer la carte.") return end
   pcall((C_Map and C_Map.OpenWorldMap) or function() end, map)
 end
 

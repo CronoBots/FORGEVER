@@ -109,6 +109,7 @@ local function askTwice(x, redraw)
   return false
 end
 local function throwAway(x)
+  if ns.Restricted() then ns.Notice("Attends la fin du combat.") return false end
   local i = C_Container.GetContainerItemInfo(x.bag, x.slot)
   if not i or i.isLocked or (num(i.itemID) or itemID(i.hyperlink)) ~= x.id or (num(i.stackCount) or 1) ~= x.n then return false end
   if GetCursorInfo() then ClearCursor() end

@@ -373,8 +373,12 @@ GUILD_TABS.overview = function()
     rankNames[ri] = rankNames[ri] or r.rank
   end
   -- Message du jour de la guilde, dans la bande en haut de la page
-  local okM, motd = pcall(C_GuildInfo and C_GuildInfo.GetMOTD or function() end)
-  motd = (okM and ns.isStr(motd)) and motd or ""
+  -- (lecture fermée par le jeu pendant un combat, un boss ou un match : le dernier message lu reste affiché)
+  local motd = ns._GuildMotdSeen or ""
+  if not ns.Restricted() and C_GuildInfo and C_GuildInfo.GetMOTD then
+    local okM, m = pcall(C_GuildInfo.GetMOTD)
+    if okM and ns.isStr(m) then motd = m; ns._GuildMotdSeen = m end
+  end
   -- (sans couleurs, liens ni images : du texte simple, sur une ligne)
   for _, p in ipairs({ "|c%x%x%x%x%x%x%x%x", "|cn[^:]*:", "|r", "|H.-|h", "|h", "|T.-|t", "|A.-|a", "|" }) do motd = motd:gsub(p, "") end
   motd = motd:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")

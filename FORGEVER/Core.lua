@@ -490,6 +490,30 @@ local function isStr(v)
 end
 ns.isStr = isStr
 
+-- Le jeu ferme certaines de ses fonctions aux addons (« HasRestrictions » dans sa documentation : message du jour de la
+-- guilde, discussion, carte, achats à l'hôtel des ventes…) pendant un combat, un boss, un donjon chronométré, un match
+-- JcJ, sur certaines cartes ou quand la discussion est verrouillée. Les appeler alors affiche « action bloquée » au
+-- joueur, même dans un pcall (rapport d'un membre du 13/12/2026, message du jour). Vrai si l'une de ces fermetures est
+-- en cours : la fonction n'est alors pas appelée. Contrôlé par tools/forever_api/check_api.py (restricted.txt).
+local RESTRICTION_TYPES = { 0, 1, 2, 3, 4, 5 } -- (Enum.AddOnRestrictionType : combat, boss, donjon chronométré, JcJ, carte, discussion)
+function ns.Restricted()
+  if InCombatLockdown and InCombatLockdown() then return true end
+  local ra = C_RestrictedActions
+  if ra and ra.IsAddOnRestrictionActive then
+    local types = type(Enum) == "table" and type(Enum.AddOnRestrictionType) == "table" and Enum.AddOnRestrictionType or RESTRICTION_TYPES
+    for _, t in pairs(types) do
+      local ok, on = pcall(ra.IsAddOnRestrictionActive, t)
+      if ok and on == true then return true end
+    end
+  end
+  local lock = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
+  if lock then
+    local ok, on = pcall(lock)
+    if ok and on == true then return true end
+  end
+  return false
+end
+
 -- Discussion du jeu. Forever : ChatFrameUtil ; les anciens noms (ChatEdit_InsertLink, ChatFrame_OpenChat…) n'y
 -- existent que si le jeu charge ses fonctions de secours (CVar loadDeprecationFallbacks), gardés en second choix.
 local function chatFn(name, old)

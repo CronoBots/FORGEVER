@@ -207,6 +207,7 @@ local function inviteAll(list)
     ns.Notice(ns.N(sendAll(todo), "invitation envoyée.", "invitations envoyées."))
   elseif size >= 2 then
     if not (UnitIsGroupLeader and UnitIsGroupLeader("player")) then ns.Notice("Seul le chef du groupe peut le passer en raid.") return end
+    if ns.Restricted() then ns.Notice("Attends la fin du combat.") return end
     pending = todo
     conv:RegisterEvent("GROUP_ROSTER_UPDATE")
     pcall(C_PartyInfo.ConvertToRaid)

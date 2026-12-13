@@ -35,6 +35,46 @@ C_GuildInfo.GetMOTD = function() error("pas prêt") end
 ns:ShowHub("g:overview")
 check("message pas encore connu du jeu : la page s'affiche quand même", #hub.rows > 0 and not clean(hub.free._text):find("pas pu", 1, true))
 
+-- Le jeu ferme la lecture du message du jour aux addons pendant un combat, un boss, un match ou quand la discussion
+-- est verrouillée (rapport d'un membre du 13/12/2026 : « action bloquée » en ouvrant la guilde) : jamais demandé alors,
+-- le dernier message lu reste affiché
+local asked = 0
+MOTD = "Raid ce soir"
+C_GuildInfo.GetMOTD = function() asked = asked + 1; return MOTD end
+ns:ShowHub("g:overview")
+check("message lu hors combat", asked == 1 and clean(hub.pageSub._text):find("Raid ce soir", 1, true) ~= nil, clean(hub.pageSub._text))
+local function band() return clean(hub.pageSub._text) end
+local function blockedCase(label, on, off)
+  asked = 0; on()
+  ns:ShowHub("g:overview")
+  check(label .. " : le jeu n'est pas interrogé, le dernier message reste", asked == 0 and band():find("Raid ce soir", 1, true) ~= nil, band())
+  off()
+end
+local oldCombat = InCombatLockdown
+blockedCase("en combat", function() InCombatLockdown = function() return true end end, function() InCombatLockdown = oldCombat end)
+C_RestrictedActions = { IsAddOnRestrictionActive = function(t) return t == 1 end }
+blockedCase("pendant un boss (hors combat)", function() end, function() C_RestrictedActions = nil end)
+C_RestrictedActions = { IsAddOnRestrictionActive = function(t) return t == 3 end }
+blockedCase("pendant un match JcJ", function() end, function() C_RestrictedActions = nil end)
+local oldChat = C_ChatInfo.InChatMessagingLockdown
+blockedCase("discussion verrouillée", function() C_ChatInfo.InChatMessagingLockdown = function() return true end end,
+  function() C_ChatInfo.InChatMessagingLockdown = oldChat end)
+C_RestrictedActions = { IsAddOnRestrictionActive = function() error("absent") end }
+asked = 0
+ns:ShowHub("g:overview")
+check("test des fermetures en erreur : lecture normale", asked == 1)
+C_RestrictedActions = nil
+-- Message changé pendant un combat : le jeu l'annonce (GUILD_MOTD), la page le montre sans rien demander
+InCombatLockdown = function() return true end
+asked = 0
+FireEvent("GUILD_MOTD", "Nouveau message")
+ns:ShowHub("g:overview")
+check("message annoncé pendant le combat : montré", asked == 0 and band():find("Nouveau message", 1, true) ~= nil, band())
+InCombatLockdown = oldCombat
+MOTD = "Retour au calme"
+ns:ShowHub("g:overview")
+check("après le combat : relu", asked == 1 and band():find("Retour au calme", 1, true) ~= nil, band())
+
 -- 2) Infobulle de chaque entrée du menu : ce qui s'y passe
 local function info(k) return clean(ns._GuildNavInfo()[k]) end
 check("accueil : connectés", info("g:overview"):find("^%d+ en ligne$") ~= nil, info("g:overview"))

@@ -663,7 +663,7 @@ function ns.GatherFind(item)
 end
 -- Ouvre la carte de cette zone avec seulement ces herbes ou filons ; sans zone : là où l'objet se trouve
 function ns.GatherShow(map, item, nodes)
-  if InCombatLockdown and InCombatLockdown() then ns.Notice("En combat, l'addon ne peut pas changer la carte.") return end
+  if ns.Restricted() then ns.Notice("En combat, l'addon ne peut pas changer la carte.") return end
   if item then local m, i = ns.GatherFind(item); map, nodes = map or m, i and { i } or nil end
   if not (map and nodes) then return end
   if not ns:ConfortOn("gatherMap") then ns:SetConfort("gatherMap", true) end

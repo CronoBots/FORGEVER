@@ -817,7 +817,7 @@ ns.CONFORT_LISTS.ranks = { spell = true, title = "Rangs gardés", hint = "Ces so
 local rankWin, drawRanks, found
 local shown = {} -- déjà proposés pendant cette connexion
 local function replace(x)
-  if not calm() then ns.Notice("Attends la fin du combat pour changer tes barres.") return false end
+  if not calm() or ns.Restricted() then ns.Notice("Attends la fin du combat pour changer tes barres.") return false end
   if GetCursorInfo and GetCursorInfo() then ClearCursor() end
   for _, slot in ipairs(x.slots) do
     if slotSpell(slot) == x.id then -- (case changée entre-temps : laissée)

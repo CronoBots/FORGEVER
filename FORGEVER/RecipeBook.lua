@@ -1093,11 +1093,7 @@ function ns:CraftListMessages()
 end
 -- Envoi à ta demande seulement (clic) : guilde, groupe ou chuchotement
 function ns:SendCraftList(channel, target)
-  local lock = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
-  if lock then
-    local ok, v = pcall(lock)
-    if ok and v == true then ns.Notice("Le jeu bloque les messages pour le moment : réessaie après le combat.") return false end
-  end
+  if ns.Restricted() then ns.Notice("Le jeu bloque les messages pour le moment : réessaie après le combat.") return false end
   local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
   local msgs = self:CraftListMessages()
   if not send or #msgs == 0 then return false end

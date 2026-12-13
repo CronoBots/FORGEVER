@@ -1615,6 +1615,7 @@ function ns:AHCancelCost(a)
   return ok and ns.isNum(c) and c or 0
 end
 function ns:AHCancel(a)
+  if ns.Restricted() then return false end
   if C_AuctionHouse.CanCancelAuction and not C_AuctionHouse.CanCancelAuction(a.id) then return false end
   C_AuctionHouse.CancelAuction(a.id)
   return true

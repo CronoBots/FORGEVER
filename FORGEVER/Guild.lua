@@ -2661,13 +2661,18 @@ function ns:GuildChatSend(ch, text)
   text = strtrim(text or "")
   if text == "" then return false end
   if text:sub(1, 1) == "/" then return false, "Les commandes (/) se tapent dans la discussion du jeu." end
-  if chatLocked() then return false, "Le jeu bloque les messages pour le moment : réessaie après le combat." end
+  if chatLocked() or ns.Restricted() then return false, "Le jeu bloque les messages pour le moment : réessaie après le combat." end
   local okS, may = pcall(C_GuildInfo and C_GuildInfo.CanSpeakInGuildChat or function() end)
   if ch == "g" and okS and may == false then return false, "Ton rang ne te permet pas d'écrire à la guilde." end
   local go = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
   if not go then return false end
   return (pcall(go, text, ch == "o" and "OFFICER" or "GUILD"))
 end
+-- Message du jour annoncé par le jeu (connexion, changement) : gardé pour la page Guilde, qui ne peut pas le relire
+-- pendant un combat ou un boss (voir ns.Restricted) ; masqué par le jeu pendant ces moments-là : isStr dit non
+local motdFrame = CreateFrame("Frame")
+pcall(motdFrame.RegisterEvent, motdFrame, "GUILD_MOTD")
+motdFrame:SetScript("OnEvent", function(_, _, text) if ns.isStr(text) then ns._GuildMotdSeen = text end end)
 local chatFrame = CreateFrame("Frame")
 for e in pairs(CHAT_EVENTS) do pcall(chatFrame.RegisterEvent, chatFrame, e) end
 for _, e in ipairs({ "CLUB_MESSAGE_HISTORY_RECEIVED", "CLUB_MESSAGE_ADDED", "CLUB_MESSAGE_UPDATED" }) do pcall(chatFrame.RegisterEvent, chatFrame, e) end
