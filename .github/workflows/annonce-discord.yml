@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Récupérer les notes et le script
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           # Après une publication : le commit publié, pour annoncer la version de son .toc
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}

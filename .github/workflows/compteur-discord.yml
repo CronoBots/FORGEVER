@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Récupérer le script
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           sparse-checkout: tools/discord
       - name: Mettre le salon à jour
