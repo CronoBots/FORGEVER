@@ -6,13 +6,13 @@ local ADDON, ns = ...
 
 local SIZES = ns.CONFORT_SIZES
 ns.ConfortDefine("alertes", "Buffs", {
-  { key = "buffReminder", label = "Rappel de tes buffs", desc = "Une petite carte quand un buff manque ou va finir. Hors combat, un clic dessus relance le sort.", def = false, ofa = "buffReminder",
+  { key = "buffReminder", label = "Rappel de tes buffs", desc = "Une petite icône quand un buff manque ou va finir, en instance ou en combat dans le monde. Hors combat, un clic dessus relance le sort.", def = false, ofa = "buffReminder",
     more = { { key = "buffChoice", kind = "action", button = "Choisir…", run = function() ns:ShowBuffChoice() end } } },
   { key = "buffItems", parent = "buffReminder", label = "Nourriture, élixirs et huiles de tes sacs", desc = "Ceux qui servent à ta spécialisation. Un clic sur la carte les utilise.", def = false },
   { key = "buffInst", parent = "buffReminder", label = "Les consommables seulement en donjon et en raid", desc = "Ailleurs, aucune carte pour ta nourriture et tes élixirs.", def = true },
   { key = "buffSleepCities", parent = "buffReminder", label = "Pas dans les capitales", desc = "Aucune carte tant que tu es en ville.", def = true, ofa = "buffSleepCities" },
   { key = "buffFlash", parent = "buffReminder", label = "Cartes qui brillent", desc = "Une lueur douce pour les remarquer.", def = true, ofa = "buffFlash", ofaDef = true },
-  { key = "buffIconOnly", parent = "buffReminder", label = "Icônes seules", desc = "Plus discret : l'icône et le temps restant, sans le nom.", def = false, ofa = "buffIconOnly" },
+  { key = "buffIconOnly", parent = "buffReminder", label = "Icônes seules", desc = "Plus discret : l'icône et le temps restant, sans le nom.", def = true, ofa = "buffIconOnly" },
   { key = "buffScale", parent = "buffReminder", label = "Taille des cartes", desc = "Glisse une carte pour toutes les déplacer, clic droit pour l'ignorer.", kind = "choice", options = SIZES, def = 100, ofa = "buffScale", fromOfa = ns.ConfortNearest(SIZES),
     more = { { key = "buffTest", kind = "action", button = "Essayer", run = function() ns:TestBuffCards() end } } },
 })
@@ -432,19 +432,26 @@ local function newCard(i)
     local p = ns.db.buffCards
     if p then holder:SetPoint(p.p, UIParent, p.rp, p.x, p.y) else holder:SetPoint("TOP", UIParent, "TOP", 0, -170) end
   end
+  -- Le cadre des infobulles du jeu, comme la fenêtre du vol (demandé le 13/12/2026) ; tout est dessiné dedans
   local c = CreateFrame("Button", nil, holder)
   c.e, c.exp, c.dur, c.label = false, false, false, false
-  c.box = T.box(c, "BACKGROUND", 8)
-  c.glow = c:CreateTexture(nil, "BORDER"); c.glow:SetTexture(T.WHITE); c.glow:SetBlendMode("ADD")
-  c.glow:SetPoint("TOPLEFT", 3, -3); c.glow:SetPoint("BOTTOMRIGHT", -3, 3)
+  local x = CreateFrame("Frame", nil, c, "TooltipBackdropTemplate")
+  x:SetAllPoints(); x:EnableMouse(false)
+  c.glow = x:CreateTexture(nil, "ARTWORK", nil, -2); c.glow:SetTexture(T.WHITE); c.glow:SetBlendMode("ADD")
+  c.glow:SetPoint("TOPLEFT", 4, -4); c.glow:SetPoint("BOTTOMRIGHT", -4, 4)
   c.pulse = c.glow:CreateAnimationGroup(); c.pulse:SetLooping("BOUNCE")
   local a = c.pulse:CreateAnimation("Alpha"); a:SetFromAlpha(0); a:SetToAlpha(1); a:SetDuration(0.9); a:SetSmoothing("IN_OUT")
-  c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(ICON, ICON); c.icon:SetPoint("LEFT", 7, 0); c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  local function fs(kind, size) local t = ns.TrFS(c:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); T.font(t, kind, size); t:SetWordWrap(false); return t end
-  c.name = fs("bold", 13); c.name:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 9, -1); c.name:SetPoint("RIGHT", -8, 0); c.name:SetJustifyH("LEFT")
+  c.icon = x:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(ICON, ICON); c.icon:SetPoint("LEFT", 7, 0); c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  c.frame = x:CreateTexture(nil, "OVERLAY"); c.frame:SetPoint("TOPLEFT", c.icon, -2, 2); c.frame:SetPoint("BOTTOMRIGHT", c.icon, 3, -3)
+  c.frame:SetAtlas("UI-HUD-ActionBar-IconFrame")
+  local function fs(kind, size)
+    if ns.GameText then return ns.GameText(x, kind, size) end
+    local t = ns.TrFS(x:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); T.font(t, kind, size); t:SetWordWrap(false); return t
+  end
+  c.name = fs("bold", 13); c.name:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 9, -1); c.name:SetPoint("RIGHT", -10, 0); c.name:SetJustifyH("LEFT")
   c.sub = fs("regular", 11); c.sub:SetPoint("TOPLEFT", c.name, "BOTTOMLEFT", 0, -3); c.sub:SetJustifyH("LEFT")
-  c.time = fs("bold", 13); c.time:SetPoint("CENTER", c.icon, "CENTER", 0, 0)
-  c.bar = c:CreateTexture(nil, "ARTWORK"); c.bar:SetTexture(T.WHITE); c.bar:SetHeight(2); c.bar:SetPoint("BOTTOMLEFT", 10, 2)
+  c.time = x:CreateFontString(nil, "OVERLAY", "NumberFontNormal"); c.time:SetPoint("CENTER", c.icon, "CENTER", 0, 0)
+  c.bar = x:CreateTexture(nil, "OVERLAY"); c.bar:SetTexture(T.WHITE); c.bar:SetHeight(2); c.bar:SetPoint("BOTTOMLEFT", 10, 5)
   c:RegisterForClicks("RightButtonUp")
   c:SetScript("OnClick", function(self) ignore(self) end)
   wire(c, c)
@@ -454,12 +461,12 @@ end
 local function place(c, i)
   local T, only = ns.Theme, ns:Confort("buffIconOnly")
   local s, a = T.skin(), T.accent()
-  c:SetSize(only and ICON + 10 or CW, only and ICON + 10 or CH)
+  c:SetSize(only and ICON + 12 or CW, only and ICON + 12 or CH)
   c:ClearAllPoints()
   if i == 1 then c:SetPoint("TOPLEFT") elseif only then c:SetPoint("LEFT", cards[i - 1], "RIGHT", GAP, 0) else c:SetPoint("TOPLEFT", cards[i - 1], "BOTTOMLEFT", 0, -GAP) end
-  c.icon:ClearAllPoints(); c.icon:SetPoint("LEFT", only and 5 or 7, 0)
+  c.icon:ClearAllPoints(); if only then c.icon:SetPoint("CENTER") else c.icon:SetPoint("LEFT", 8, 0) end
   c.name:SetShown(not only); c.sub:SetShown(not only); c.time:SetShown(only and true or false); c.bar:SetAlpha(only and 0 or 1)
-  c.box:SetColors(s.bg, a, 0.95); c.name:SetTextColor(a[1], a[2], a[3]); c.sub:SetTextColor(s.text[1], s.text[2], s.text[3]); c.bar:SetVertexColor(a[1], a[2], a[3])
+  c.name:SetTextColor(a[1], a[2], a[3]); c.sub:SetTextColor(s.text[1], s.text[2], s.text[3]); c.bar:SetVertexColor(a[1], a[2], a[3])
   c.glow:SetVertexColor(a[1], a[2], a[3], 0.28)
   if ns:Confort("buffFlash") then c.glow:Show(); c.pulse:Play() else c.pulse:Stop(); c.glow:Hide() end
 end
@@ -509,7 +516,13 @@ local function capital()
   end
   return false
 end
+-- Seulement en instance (donjon, raid, JcJ), ou en combat dans le monde : jamais au calme dehors (demandé le 13/12/2026).
+-- fighting : du début à la fin d'un combat (au tout premier instant, le jeu ne le dit pas encore) ; dehors, elles restent
+-- encore deux secondes après (monstres qui s'enchaînent)
+local fighting, ended, bagsLater = false, -math.huge, false
+local function inside() local ok, i = pcall(IsInInstance); return ok and i == true end
 local function quiet()
+  if not (inside() or fighting or not calm() or now() - ended < 2) then return true end
   if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return true end
   if UnitOnTaxi and UnitOnTaxi("player") then return true end
   return ns:Confort("buffSleepCities") and capital()
@@ -588,13 +601,17 @@ local ev = CreateFrame("Frame")
 ev:SetScript("OnEvent", function(_, event, unit, _, spell)
   if not active then return end
   if event == "PLAYER_REGEN_DISABLED" then
-    for _, b in pairs(secures) do b:Hide() end -- (encore permis à cet instant)
+    fighting = true
+    for _, b in pairs(secures) do b:Hide() end -- (encore permis à cet instant ; les cartes, elles, restent ou arrivent)
     if holder then holder:StopMovingOrSizing() end -- (le bouton caché ne dira plus que la souris l'a lâché)
-    return
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    fighting, ended = false, now()
+    if bagsLater then bagsLater, bagList = false, nil end
+    if not inside() then C_Timer.After(2.1, function() if active then check() end end) end -- (dehors : rangées après)
   elseif event == "SPELLS_CHANGED" then book = nil
   elseif event == "BAG_UPDATE_DELAYED" then
+    if not calm() then bagsLater = true return end -- (en combat, rien à utiliser : les cartes gardent les sacs d'avant, relus à la fin)
     bagList = nil
-    if not calm() then return end -- (en combat, rien à utiliser : relu à la fin)
   elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
     -- Relancé pendant que les buffs sont illisibles : la durée connue repart de zéro
     local name = num(spell) and spellName(spell)

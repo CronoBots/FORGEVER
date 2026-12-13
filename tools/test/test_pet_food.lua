@@ -1,5 +1,6 @@
 -- Repas du familier (« pas optimisé du tout », 11/12/2026) : la carte qui remplace le long message. Bon plat proposé, un
--- clic sécurisé, jamais en combat, jamais collée à l'écran, et du silence quand il n'y a rien à faire.
+-- clic sécurisé, jamais en combat, jamais collée à l'écran, et du silence quand il n'y a rien à faire. Depuis le 13/12/2026 :
+-- une icône seule dans le cadre des infobulles (tout le reste dans l'infobulle), montrée en instance ou en combat dehors.
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Test" }
 local T, FIGHT, PET, HAPPY, DEAD = 1000, false, true, 3, {}
@@ -36,6 +37,8 @@ C_Item.GetItemInfo = function(id) local d = DB[id]; if d then return d[1], "link
 C_Item.GetItemCount = function(id) local n = 0; for _, x in pairs(BAG) do if x[1] == id then n = n + x[2] end end return n end
 C_PetInfo = { GetPetHappiness = function() return HAPPY, ({ 75, 100, 125 })[HAPPY], 0 end, GetPetFoodTypes = function() return { "Viande", "Poisson" } end,
   CanPetEatItem = function(id) return DB[id] ~= nil and id ~= 4 end }
+INSIDE = false
+IsInInstance = function() return INSIDE, INSIDE and "party" or "none" end
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); run(60)
 ns.VendorSellPrice = function(_, id) return DB[id] and DB[id][3] end
@@ -43,48 +46,77 @@ ns.AHValue = function(_, id) return id == 2 and 9000 or nil end
 local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 local function card() return (ns._PetFood()) end
+local function click() return select(4, ns._PetFood()) end
 local function shown() local c = card(); return c and c:IsShown() and true or false end
+local function armed() local b = click(); return b and b:IsShown() and true or false end
+local function meal() local _, l, s = ns._PetFood(); return l and l[s] and l[s].name end
 local function say(e, a) FireEvent(e or "UNIT_HAPPINESS", a or "pet"); run(0.6) end
 local attrs = {}
 local function att(k) return attrs[k] end
--- Le bouton du jeu : ses réglages sécurisés (refusés en combat), la souris jamais dessus
+-- L'infobulle : ses lignes, relevées
+local TIP = {}
+GameTooltip.SetOwner = function() TIP = {} end
+GameTooltip.SetText = function(_, t) TIP = { t } end
+GameTooltip.AddLine = function(_, t) TIP[#TIP + 1] = t end
+GameTooltip.AddDoubleLine = function(_, a, b) TIP[#TIP + 1] = a .. " | " .. b end
+local function tip() local c = armed() and click() or card(); c._scripts.OnEnter(c); return table.concat(TIP, "\n") end
+local function has(text) return tip():find(text, 1, true) ~= nil end
+-- Le bouton du jeu : ses réglages sécurisés (refusés en combat), la souris jamais dessus ; la carte non plus
 local make = CreateFrame
-CreateFrame = function(kind, name, ...)
-  local f = make(kind, name, ...)
+local TEMPLATES = {}
+CreateFrame = function(kind, name, parent, template)
+  local f = make(kind, name, parent, template)
+  if template then TEMPLATES[#TEMPLATES + 1] = { f = f, parent = parent, template = template } end
   if name == "FORGEVERPetFood" then
     f.SetAttribute = function(_, k, v) assert(not FIGHT, "réglé en combat"); attrs[k] = v end
     f.IsMouseOver = function() return false end
-  end
+  elseif name == "FORGEVERPetFoodCard" then f.IsMouseOver = function() return false end end
   return f
 end
 BAG = { { 4, 20 }, { 3, 10 }, { 2, 5 }, { 1, 20 }, { 5, 3 }, { 1, 7 }, { 6, 4 } }
 
+-- Dehors : seulement en combat (et deux secondes après)
 say(); check("content : pas de carte", not shown())
-HAPPY = 2; FIGHT = true; say(); check("en combat : rien", not shown())
-FIGHT = false; FireEvent("PLAYER_REGEN_ENABLED"); run(1); check("juste après le combat : rien", not shown())
-run(1.5); check("deux secondes de calme : la carte", shown())
+HAPPY = 1; say(); check("mécontent, dehors au calme : rien", not shown())
+FireEvent("PLAYER_REGEN_DISABLED"); FIGHT = true; run(0.6)
+check("en combat dehors : l'icône", shown())
+check("sans clic en combat (le jeu l'interdit)", not armed())
+check("une icône seule, sans texte", rawget(card(), "title") == nil and rawget(card(), "line") == nil and card().count._text == "27", card().count._text)
+local framed = false
+for _, x in ipairs(TEMPLATES) do if x.parent == card() and x.template == "TooltipBackdropTemplate" then framed = true end end
+check("dans le cadre des infobulles du jeu, comme la fenêtre du vol", framed)
+check("l'infobulle dit tout : son humeur, son plat", has("Hurlesang est mécontent") and has("Son repas | Loup rôti (27)") and has("Hors combat, un clic le nourrit."), tip())
+FIGHT = false; FireEvent("PLAYER_REGEN_ENABLED"); run(1)
+check("juste après le combat : encore là, le clic aussi", shown() and armed())
+run(1.5); check("deux secondes de calme dehors : rangée", not shown() and not armed())
+HAPPY = 3; say()
+INSIDE = true; FireEvent("ZONE_CHANGED_NEW_AREA"); run(1); check("en donjon, content : rien", not shown())
+
+-- En donjon : aussi au calme
+HAPPY = 2; FIGHT = true; say(); check("en donjon, en combat : l'icône, sans clic", shown() and not armed())
+FIGHT = false; FireEvent("PLAYER_REGEN_ENABLED"); run(2.5); check("après le combat : le clic aussi", shown() and armed())
 local _, list, sel = ns._PetFood()
 check("plats : ce qu'il mange seulement, ni pain ni objet de quête", #list == 4, #list)
 check("le moins cher parmi ceux qui le nourrissent bien, le calmar à 90 pièces en dernier des bons, le petit niveau à la fin",
   list[1].id == 1 and list[2].id == 6 and list[3].id == 2 and list[4].id == 3, list[1].id .. list[2].id .. list[3].id .. list[4].id)
-check("son nom et son plat, en deux lignes courtes", card().title._text == "Hurlesang a faim" and card().line._text == "Clic : Loup rôti" and card().count._text == "27", card().title._text .. " / " .. card().line._text)
+check("infobulle : son nom, son plat, le clic", has("Hurlesang a faim") and has("Son repas | Loup rôti (27)") and has("Clic : le nourrir"), tip())
 check("le clic : Nourrir le familier, sur la pile entamée", att("type1") == "spell" and att("spell") == 6991 and att("target-bag") == 0 and att("target-slot") == 6, tostring(att("target-slot")))
 card()._scripts.OnEnter(card()); card()._scripts.OnLeave(card())
 
 -- Molette : un autre plat, retenu
-card()._scripts.OnMouseWheel(card(), -1)
-check("molette : le plat suivant", card().line._text == "Clic : Viande d'ours" and att("target-slot") == 7, card().line._text)
-card()._scripts.OnMouseWheel(card(), 1); card()._scripts.OnMouseWheel(card(), 1)
-check("dans l'autre sens, en boucle", card().line._text == "Clic : Viande filandreuse", card().line._text)
-card()._scripts.OnMouseWheel(card(), -1); card()._scripts.OnMouseWheel(card(), -1)
+click()._scripts.OnMouseWheel(click(), -1)
+check("molette : le plat suivant", meal() == "Viande d'ours" and att("target-slot") == 7, meal())
+click()._scripts.OnMouseWheel(click(), 1); click()._scripts.OnMouseWheel(click(), 1)
+check("dans l'autre sens, en boucle", meal() == "Viande filandreuse", meal())
+click()._scripts.OnMouseWheel(click(), -1); click()._scripts.OnMouseWheel(click(), -1)
 
 -- Un clic qui échoue (trop loin) : la carte reste ; un clic réussi : elle se tait le temps du repas, puis regarde encore
-card()._scripts.PostClick(card(), "LeftButton"); FireEvent("BAG_UPDATE_DELAYED"); run(1)
+click()._scripts.PostClick(click(), "LeftButton"); FireEvent("BAG_UPDATE_DELAYED"); run(1)
 check("clic sans effet : la carte reste", shown())
-card()._scripts.PostClick(card(), "LeftButton"); BAG[7][2] = 3; FireEvent("BAG_UPDATE_DELAYED")
-check("il mange : la carte s'en va", not shown())
+click()._scripts.PostClick(click(), "LeftButton"); BAG[7][2] = 3; FireEvent("BAG_UPDATE_DELAYED")
+check("il mange : la carte s'en va", not shown() and not armed())
 say(); check("pendant le repas : rien", not shown())
-run(26); check("il a encore faim après : elle revient, avec le même plat", shown() and card().line._text == "Clic : Viande d'ours", card().line._text)
+run(26); check("il a encore faim après : elle revient, avec le même plat", shown() and meal() == "Viande d'ours", meal())
 HAPPY = 3; say(); run(1); check("content : elle s'en va toute seule", not shown())
 
 -- Seulement satisfait : vingt secondes, puis cinq minutes de silence ; la souris dessus la garde
@@ -92,18 +124,18 @@ HAPPY = 2; say(); check("satisfait : la carte", shown())
 run(22); check("vingt secondes : elle s'efface", not shown())
 run(200); say(); check("silence", not shown())
 run(120); say(); check("cinq minutes après : elle revient", shown())
-FIGHT = true; FIGHT = false; FireEvent("PLAYER_REGEN_DISABLED"); check("début d'un combat : cachée tout de suite", not shown())
-FIGHT = true; run(5); check("jamais remontrée en combat", not shown()); FIGHT = false
-FireEvent("PLAYER_REGEN_ENABLED"); run(3); check("après : de nouveau là", shown())
+FireEvent("PLAYER_REGEN_DISABLED"); check("début d'un combat : le clic se cache, l'icône reste", shown() and not armed())
+FIGHT = true; run(5); check("jamais de clic en combat", not armed()); FIGHT = false
+FireEvent("PLAYER_REGEN_ENABLED"); run(3); check("après : de nouveau cliquable", shown() and armed())
 -- Clic droit
-card()._scripts.PostClick(card(), "RightButton"); check("clic droit : cachée", not shown())
+click()._scripts.PostClick(click(), "RightButton"); check("clic droit : cachée", not shown())
 run(800); say(); check("un quart d'heure de silence", not shown())
 run(120); say(); check("puis elle revient", shown())
 
 -- Mécontent : elle reste jusqu'au repas
 HAPPY = 1; say(); local before = #TIMERS; run(60)
 check("une seule minuterie, même après une minute", #TIMERS <= before + 1, before .. " → " .. #TIMERS)
-check("mécontent : elle reste, en rouge", shown() and card().title._text == "Hurlesang est mécontent", card().title._text)
+check("mécontent : elle reste, l'infobulle le dit", shown() and has("Hurlesang est mécontent"), tip())
 -- Mort, familier renvoyé, réglage coupé
 DEAD.pet = true; say(); run(1); check("familier mort : rien", not shown()); DEAD.pet = nil
 say(); check("ranimé : elle revient", shown())
@@ -112,23 +144,23 @@ ns.opts.petAlert = false; say(); check("réglage coupé : rien", not shown()); n
 
 -- Rien à lui donner : son régime, pas de clic, un seul rappel ; la nourriture arrive : la carte aussi
 BAG = { { 4, 20 } }; HAPPY = 2; say()
-check("sacs vides : ce qu'il mange, aucun clic", shown() and card().line._text == "Il mange : Viande, Poisson" and att("type1") == nil, card().line._text)
+check("sacs vides : ce qu'il mange, aucun clic", shown() and has("Rien à lui donner dans tes sacs") and has("Viande, Poisson") and att("type1") == nil, tip())
 run(25); check("elle s'efface", not shown())
 run(900); say(); check("un quart d'heure après : toujours rien", not shown())
 BAG[2] = { 1, 5 }; FireEvent("BAG_UPDATE_DELAYED"); run(1)
-check("de la viande dans les sacs : la carte revient", shown() and card().line._text == "Clic : Loup rôti")
+check("de la viande dans les sacs : la carte revient", shown() and meal() == "Loup rôti")
 BAG = {}; FireEvent("BAG_UPDATE_DELAYED"); check("dernier plat parti ailleurs : plus de clic", att("type1") == nil)
 -- Vieux client sans la question « mange-t-il ceci ? »
 C_PetInfo.CanPetEatItem = nil; BAG = { { 1, 5 } }; FireEvent("BAG_UPDATE_DELAYED")
-check("le jeu ne sait pas dire ce qu'il mange : son régime", card().line._text == "Il mange : Viande, Poisson")
+check("le jeu ne sait pas dire ce qu'il mange : son régime", meal() == nil and has("Viande, Poisson"))
 
 -- Un autre chasseur que moi, ou pas chasseur
-card()._scripts.PostClick(card(), "RightButton"); run(1000)
+click()._scripts.PostClick(click(), "RightButton"); run(1000)
 FireEvent("UNIT_HAPPINESS", "party1pet"); run(1); check("familier d'un autre joueur : rien", not shown())
 local said = 0
 for _, m in ipairs(SCREEN) do if m:find("familier", 1, true) or m:find("Hurlesang", 1, true) then said = said + 1 end end
 check("plus aucun long message à l'écran", said == 0)
-ns.LANG = "en"; say(); check("en anglais", card().title._text == "Hurlesang is hungry" and card().line._text == "Eats: Viande, Poisson", card().title._text); ns.LANG = "fr"
+ns.LANG = "en"; say(); check("en anglais", has("Hurlesang is hungry") and has("deals 100% of its damage"), tip()); ns.LANG = "fr"
 local log = 0
 for m in pairs(ns.db.errLog or {}) do log = log + 1; print("JOURNAL", m) end
 check("aucune erreur notée", log == 0)

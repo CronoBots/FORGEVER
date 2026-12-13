@@ -113,7 +113,7 @@ function ns:InitPet()
   if not self:IsHunter() then return end
   local f = CreateFrame("Frame")
   for _, ev in ipairs({ "UNIT_HAPPINESS", "UNIT_PET", "PET_UI_UPDATE", "UNIT_PET_EXPERIENCE", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "BAG_UPDATE_DELAYED",
-    "TRAINER_SHOW", "TRAINER_UPDATE", "CHAT_MSG_SYSTEM" }) do pcall(f.RegisterEvent, f, ev) end
+    "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "TRAINER_SHOW", "TRAINER_UPDATE", "CHAT_MSG_SYSTEM" }) do pcall(f.RegisterEvent, f, ev) end
   -- Familiers des autres joueurs du groupe : ignorés (UNIT_PET donne le maître, les autres le familier)
   local MINE = { player = true, pet = true }
   f:SetScript("OnEvent", function(_, event, msg)

@@ -2,7 +2,8 @@ local ADDON, ns = ...
 -- Repas du familier (chasseur) : une petite carte quand il n'est pas content. Un clic le nourrit avec la nourriture de tes
 -- sacs la moins chère qui lui profite vraiment. Remplace le long message « Nourris-le (régime : …) » (« pas optimisé du
 -- tout », 11/12/2026, capture à l'appui). Le clic passe par un bouton sécurisé du jeu : le sort Nourrir le familier, posé
--- sur la case du sac, comme si tu le faisais toi-même. Bouton créé, réglé, montré et caché hors combat.
+-- sur la case du sac, comme si tu le faisais toi-même. Bouton créé, réglé, montré et caché hors combat ; la carte, une
+-- simple icône, se montre en instance ou en combat dans le monde (plus bas).
 
 local FEED = 6991 -- Nourrir le familier (numéro du jeu : Blizzard_FrameXMLUtil/ItemUtil.lua, FEED_PET_SPELL_ID)
 local SEEN, AGAIN, EMPTY, LATER = 20, 300, 1800, 900 -- secondes affichée (familier satisfait), puis silence ; rien à lui donner ; clic droit
@@ -74,99 +75,132 @@ local function choose()
 end
 
 ---------------------------------------------------------------------------
--- La carte
+-- La carte : une icône dans le cadre des infobulles du jeu, comme la fenêtre du vol, sans texte (demandé le 13/12/2026 :
+-- « plus discret ») ; son nom, son humeur et le plat sont dans l'infobulle. Montrée en instance, ou en combat dans le
+-- monde, jamais au calme dehors. La carte n'est pas protégée : elle peut se montrer en combat. Le clic passe par un
+-- bouton sécurisé posé sur elle hors combat seulement, jamais accroché à elle (elle deviendrait protégée à son tour).
 ---------------------------------------------------------------------------
+local SIZE, ICON = 46, 32
+local click -- le bouton sécurisé
+-- fighting : du début à la fin d'un combat (au tout premier instant, le jeu ne le dit pas encore) ; dehors, elle reste encore
+-- deux secondes après (monstres qui s'enchaînent)
+local fighting, ended = false, -math.huge
+local function inside() local ok, i = pcall(IsInInstance); return ok and i == true end
+local function allowed() return inside() or fighting or not calm() or now() - ended < 2 end
+
 local function hide()
-  if card and card:IsShown() and calm() then
-    if GameTooltip:IsOwned(card) then GameTooltip:Hide() end
+  if card and card:IsShown() then
+    if GameTooltip:IsOwned(card) or (click and GameTooltip:IsOwned(click)) then GameTooltip:Hide() end
     card:Hide()
   end
+  if click and click:IsShown() and calm() then click:Hide() end
 end
 local function quiet(s) quietUntil, seen, starving = now() + s, 0, false; hide() end
 local function tip(self)
   local f, h, dmg = foods and foods[sel], ns._PetHappiness()
-  local m = MOOD[h]
+  local m, name = MOOD[h], petName()
   GameTooltip:SetOwner(self, "ANCHOR_BOTTOM", 0, -4)
-  GameTooltip:SetText(petName(), 1, 0.82, 0)
+  if h == 1 then GameTooltip:SetText(ns.FrEn(name .. " est mécontent", name .. " is unhappy"), 1, 0.4, 0.3)
+  else GameTooltip:SetText(ns.FrEn(name .. " a faim", name .. " is hungry"), 1, 0.82, 0) end
   if m then
     dmg = string.format("%d", dmg or m[2])
     GameTooltip:AddLine(ns.FrEn(m[1] .. " : il inflige " .. dmg .. " % de ses dégâts.", m[3] .. ": deals " .. dmg .. "% of its damage."), 1, 1, 1)
   end
   ns.TrAdd(GameTooltip, "Content, il en inflige 125 %.", 0.45, 0.9, 0.45)
+  GameTooltip:AddLine(" ")
+  if f then GameTooltip:AddDoubleLine(ns.FrEn("Son repas", "Its meal"), (f.name or "?") .. (f.n > 1 and " (" .. f.n .. ")" or ""), 0.8, 0.8, 0.8, 1, 1, 1)
+  else ns.TrAdd(GameTooltip, "Rien à lui donner dans tes sacs", 1, 0.55, 0.45) end
   local diet = table.concat(ns._PetFoods(), ", ")
   if diet ~= "" then GameTooltip:AddDoubleLine(ns.Tr("Il mange"), diet, 0.8, 0.8, 0.8, 1, 1, 1) end
   GameTooltip:AddLine(" ")
-  if f then ns.TrAdd(GameTooltip, "Clic : le nourrir", 0.75, 0.75, 0.75) end
-  if f and #foods > 1 then ns.TrAdd(GameTooltip, "Molette : changer de nourriture", 0.75, 0.75, 0.75) end
+  if not calm() then
+    if f then GameTooltip:AddLine(ns.FrEn("Hors combat, un clic le nourrit.", "Out of combat, a click feeds it."), 0.75, 0.75, 0.75) end
+  else
+    if f then ns.TrAdd(GameTooltip, "Clic : le nourrir", 0.75, 0.75, 0.75) end
+    if f and #foods > 1 then ns.TrAdd(GameTooltip, "Molette : changer de nourriture", 0.75, 0.75, 0.75) end
+  end
   ns.TrAdd(GameTooltip, "Clic droit : pas maintenant · Glisser : déplacer", 0.75, 0.75, 0.75)
   GameTooltip:Show()
 end
+local arm
+local function startMove() if card then card:StartMoving(); card.moving = true end end
+local function stopMove()
+  if not (card and card.moving) then return end
+  card.moving = false
+  card:StopMovingOrSizing()
+  local p, _, rp, px, py = card:GetPoint()
+  ns.db.confortPos = ns.db.confortPos or {}
+  ns.db.confortPos.familier = { p, rp, px, py }
+  arm()
+end
+local function wheel(d)
+  if not calm() or not foods or #foods < 2 then return end
+  ns.ConfortChar().petFood = foods[(sel - 1 - d) % #foods + 1].id
+  card:Draw(); arm()
+end
 local function build()
-  -- Le cadre et les textes dessous, le bouton sécurisé par-dessus : il ne reçoit que les clics
+  local c = CreateFrame("Button", "FORGEVERPetFoodCard", UIParent)
+  c.moving, c.mood = false, nil
+  c:SetSize(SIZE, SIZE); c:SetFrameStrata("MEDIUM"); c:SetClampedToScreen(true); c:SetMovable(true); c:Hide()
+  c:RegisterForClicks("RightButtonUp"); c:RegisterForDrag("LeftButton"); c:EnableMouseWheel(true)
+  local x = CreateFrame("Frame", nil, c, "TooltipBackdropTemplate")
+  x:SetAllPoints(); x:EnableMouse(false)
+  c.icon = x:CreateTexture(nil, "ARTWORK"); c.icon:SetSize(ICON, ICON); c.icon:SetPoint("CENTER"); c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  c.frame = x:CreateTexture(nil, "OVERLAY"); c.frame:SetPoint("TOPLEFT", c.icon, -2, 2); c.frame:SetPoint("BOTTOMRIGHT", c.icon, 3, -3)
+  c.frame:SetAtlas("UI-HUD-ActionBar-IconFrame")
+  c.count = x:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall"); c.count:SetPoint("BOTTOMRIGHT", c.icon, -1, 1)
+  c.face = x:CreateTexture(nil, "OVERLAY", nil, 2); c.face:SetSize(17, 16); c.face:SetPoint("CENTER", c.icon, "TOPRIGHT", -1, -1)
+  c.hover = x:CreateTexture(nil, "ARTWORK", nil, 2); c.hover:SetAllPoints(c.icon); c.hover:SetColorTexture(1, 1, 1, 0.12); c.hover:Hide()
+  c:SetScript("OnDragStart", startMove)
+  c:SetScript("OnDragStop", stopMove)
+  c:SetScript("OnEnter", tip)
+  c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  c:SetScript("OnMouseWheel", function(self, d) wheel(d); if GameTooltip:IsOwned(self) then tip(self) end end)
+  c:SetScript("OnClick", function() quiet(LATER) end) -- (clic droit, en combat : le bouton du clic est alors caché)
+  -- Son plat, son humeur. À tout moment : rien de protégé ici
+  function c:Draw()
+    choose()
+    local f, h = foods and foods[sel], ns._PetHappiness()
+    self.icon:SetTexture(f and f.icon or ns:SpellIcon(FEED) or "Interface\\Icons\\Ability_Hunter_BeastTraining")
+    self.icon:SetDesaturated(not f)
+    self.count:SetText(f and f.n > 1 and tostring(f.n) or "")
+    self.face:SetAtlas(FACE[h] or FACE[2])
+  end
+  local p = ns.db.confortPos and ns.db.confortPos.familier
+  if type(p) == "table" and p[1] then c:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) else c:SetPoint("TOP", UIParent, "TOP", 0, -140) end
+  return c
+end
+local function buildClick()
   local b = CreateFrame("Button", "FORGEVERPetFood", UIParent, "SecureActionButtonTemplate")
-  b.moving = false
-  b:SetSize(260, 54); b:SetFrameStrata("MEDIUM"); b:SetClampedToScreen(true); b:SetMovable(true); b:Hide()
+  b:SetFrameStrata("HIGH"); b:Hide()
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp"); b:RegisterForDrag("LeftButton"); b:EnableMouseWheel(true)
   b:SetAttribute("useOnKeyDown", false) -- (au relâchement : déplacer la carte ne nourrit rien)
   b:SetAttribute("spell", FEED)
-  local x = CreateFrame("Frame", nil, b, "TooltipBackdropTemplate")
-  x:SetAllPoints(); x:EnableMouse(false)
-  local function fs(size)
-    if ns.GameText then return ns.GameText(x, nil, size) end
-    local t = ns.TrFS(x:CreateFontString(nil, "OVERLAY", "GameFontHighlight")); t:SetJustifyH("LEFT"); t:SetWordWrap(false)
-    return t
-  end
-  b.icon = x:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(34, 34); b.icon:SetPoint("LEFT", 11, 0); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  b.frame = x:CreateTexture(nil, "OVERLAY"); b.frame:SetPoint("TOPLEFT", b.icon, -2, 2); b.frame:SetPoint("BOTTOMRIGHT", b.icon, 3, -3)
-  b.frame:SetAtlas("UI-HUD-ActionBar-IconFrame")
-  b.count = x:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall"); b.count:SetPoint("BOTTOMRIGHT", b.icon, -1, 1)
-  b.title = fs(14); b.title:SetPoint("TOPLEFT", b.icon, "TOPRIGHT", 11, 0)
-  b.line = fs(12); b.line:SetPoint("BOTTOMLEFT", b.icon, "BOTTOMRIGHT", 11, 1)
-  b.face = x:CreateTexture(nil, "ARTWORK"); b.face:SetSize(24, 23); b.face:SetPoint("RIGHT", -11, 0)
-  b.hover = x:CreateTexture(nil, "BACKGROUND", nil, 2); b.hover:SetPoint("TOPLEFT", 4, -4); b.hover:SetPoint("BOTTOMRIGHT", -4, 4)
-  b.hover:SetColorTexture(1, 1, 1, 0.07); b.hover:Hide()
-  b:SetScript("OnDragStart", function(self) if calm() then self:StartMoving(); self.moving = true end end)
-  b:SetScript("OnDragStop", function(self)
-    if not self.moving then return end
-    self.moving = false
-    self:StopMovingOrSizing()
-    local p, _, rp, px, py = self:GetPoint()
-    ns.db.confortPos = ns.db.confortPos or {}
-    ns.db.confortPos.familier = { p, rp, px, py }
-  end)
-  b:SetScript("OnEnter", function(self) self.hover:SetShown(foods and foods[sel] ~= nil); tip(self) end)
-  b:SetScript("OnLeave", function(self) self.hover:Hide(); GameTooltip:Hide() end)
-  b:SetScript("OnMouseWheel", function(self, d)
-    if not calm() or not foods or #foods < 2 then return end
-    ns.ConfortChar().petFood = foods[(sel - 1 - d) % #foods + 1].id
-    self:Draw(); tip(self)
-  end)
+  b:SetScript("OnDragStart", startMove)
+  b:SetScript("OnDragStop", stopMove)
+  b:SetScript("OnEnter", function(self) if card then card.hover:SetShown(foods and foods[sel] ~= nil) end; tip(self) end)
+  b:SetScript("OnLeave", function() if card then card.hover:Hide() end; GameTooltip:Hide() end)
+  b:SetScript("OnMouseWheel", function(self, d) wheel(d); tip(self) end)
   b:SetScript("PostClick", function(_, btn)
     if btn == "RightButton" then quiet(LATER) return end
     local f = foods and foods[sel]
     if f then clicked = { id = f.id, n = f.n, t = now() } end
   end)
-  -- Plat, textes et clic. Hors combat seulement
-  function b:Draw()
-    choose()
-    local f, h = foods and foods[sel], ns._PetHappiness()
-    local name, diet = petName(), table.concat(ns._PetFoods(), ", ")
-    self.icon:SetTexture(f and f.icon or ns:SpellIcon(FEED) or "Interface\\Icons\\Ability_Hunter_BeastTraining")
-    self.icon:SetDesaturated(not f)
-    self.count:SetText(f and f.n > 1 and tostring(f.n) or "")
-    raw(self.title, h == 1 and ns.FrEn(name .. " est mécontent", name .. " is unhappy") or ns.FrEn(name .. " a faim", name .. " is hungry"))
-    if h == 1 then self.title:SetTextColor(1, 0.4, 0.3) else self.title:SetTextColor(1, 0.82, 0) end
-    if f then raw(self.line, ns.FrEn("Clic : ", "Click: ") .. (f.name or ns.Tr("le nourrir"))); self.line:SetTextColor(1, 1, 1)
-    else raw(self.line, diet ~= "" and ns.FrEn("Il mange : ", "Eats: ") .. diet or ns.Tr("Rien à lui donner dans tes sacs")); self.line:SetTextColor(0.75, 0.75, 0.75) end
-    self.face:SetAtlas(FACE[h] or FACE[2])
-    self:SetAttribute("type1", f and "spell" or nil)
-    self:SetAttribute("target-bag", f and f.bag or nil); self:SetAttribute("target-slot", f and f.slot or nil)
-    local function wide(t) local w = t:GetStringWidth(); return ns.isNum(w) and w or 150 end
-    self:SetWidth(math.max(210, math.min(380, math.ceil(math.max(wide(self.title), wide(self.line))) + 106)))
-  end
-  local p = ns.db.confortPos and ns.db.confortPos.familier
-  if type(p) == "table" and p[1] then b:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0) else b:SetPoint("TOP", UIParent, "TOP", 0, -140) end
   return b
+end
+-- Le clic, sur la carte : hors combat seulement. Le plat, la case du sac, la place à l'écran
+function arm()
+  if not calm() then return end
+  if not (card and card:IsShown()) then if click then click:Hide() end return end
+  local x, y = card:GetLeft(), card:GetTop()
+  if not (ns.isNum(x) and ns.isNum(y)) then if click then click:Hide() end return end
+  click = click or buildClick()
+  local f = foods and foods[sel]
+  click:SetAttribute("type1", f and "spell" or nil)
+  click:SetAttribute("target-bag", f and f.bag or nil); click:SetAttribute("target-slot", f and f.slot or nil)
+  click:SetScale(card:GetScale()); click:SetSize(card:GetWidth(), card:GetHeight())
+  click:ClearAllPoints(); click:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+  click:Show()
 end
 
 ---------------------------------------------------------------------------
@@ -182,25 +216,26 @@ end
 local function tick()
   ticking = false
   if not (card and card:IsShown()) then return end
-  if not card:IsMouseOver() and not card.moving then seen = seen + 1 end
+  local over = card:IsMouseOver() == true or (click and click:IsShown() and click:IsMouseOver() == true)
+  if not over and not card.moving then seen = seen + 1 end
   refresh() -- (c'est elle qui redemande la seconde suivante, une seule fois)
 end
 function refresh()
   pending = false
-  if not calm() then return end
   local h = hungry()
-  if not h or now() < quietUntil then
+  if not h or now() < quietUntil or not allowed() then
     if not h then seen = 0 end
     hide()
     return
   end
-  local shown = card and card:IsShown()
-  if not shown then
+  local changed = not (card and card:IsShown()) or card.mood ~= h
+  if changed then
     card = card or build()
-    card:Draw()
     card.mood = h
+    card:Draw()
     card:Show()
-  elseif card.mood ~= h then card.mood = h; card:Draw() end
+  end
+  if changed or (calm() and not (click and click:IsShown())) then arm() end
   local f = foods and foods[sel]
   if (h == 2 or not f) and seen >= SEEN then
     quiet(f and AGAIN or h == 1 and EMPTY_MAD or EMPTY)
@@ -212,15 +247,21 @@ end
 -- Plusieurs nouvelles d'un coup : un seul regard. Après un combat, deux secondes de calme d'abord (monstres qui s'enchaînent)
 function ns.PetFoodCheck(event)
   if event == "PLAYER_REGEN_DISABLED" then
-    if card and card:IsShown() then GameTooltip:Hide(); card:Hide() end -- (encore permis à cet instant)
-    return
+    fighting = true
+    stopMove() -- (le bouton caché ne dira plus que la souris l'a lâché)
+    if click and click:IsShown() then
+      if GameTooltip:IsOwned(click) then GameTooltip:Hide() end
+      click:Hide() -- (encore permis à cet instant ; la carte, elle, reste ou arrive)
+    end
+  elseif event == "PLAYER_REGEN_ENABLED" then
+    fighting, ended = false, now()
   elseif event == "BAG_UPDATE_DELAYED" then
     local c = clicked
     if c and now() - c.t > 6 then clicked, c = nil, nil end
     if c and ns.ConfortItemCount(c.id) < c.n then clicked = nil; quiet(MEAL); C_Timer.After(MEAL + 0.5, refresh) return end -- (il mange)
-    if card and card:IsShown() and calm() then card:Draw() return end
+    if card and card:IsShown() then card:Draw(); arm() return end
     -- Il n'y avait rien à lui donner : de la nourriture vient d'arriver dans les sacs
-    if not (starving and calm()) then return end
+    if not starving then return end
     choose()
     if not (foods and foods[1]) then return end
     starving, quietUntil = false, 0
@@ -229,4 +270,4 @@ function ns.PetFoodCheck(event)
   pending = true
   C_Timer.After(event == "PLAYER_REGEN_ENABLED" and 2 or 0.5, refresh)
 end
-ns._PetFood = function() return card, foods, sel end -- (tests)
+ns._PetFood = function() return card, foods, sel, click end -- (tests)

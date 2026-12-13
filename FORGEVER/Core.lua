@@ -767,7 +767,7 @@ function ns:InitDB()
   local fresh = type(WFO_DB) ~= "table" or next(WFO_DB) == nil
   WFO_DB = type(WFO_DB) == "table" and WFO_DB or {}
   local db = WFO_DB
-  if fresh then db.optsV = 11 end
+  if fresh then db.optsV = 12 end
   db.override = db.override or {}
   db.weights = db.weights or {}
   db.caps = db.caps or {}
@@ -851,6 +851,15 @@ function ns:InitDB()
   -- et rien ne dit lesquels : effacés une fois, ils reviennent à la prochaine visite de chaque marchand
   if (db.optsV or 0) < 10 then db.syncVendor = nil; db.optsV = 10 end
   if db.optsV < 11 then db.optsV = 11 end -- (3.10 : réglages de départ repris plus haut)
+  -- Après la 3.10.2 : cartes des buffs en icônes seules pour tout le monde, une fois (demandé le 13/12/2026 : « plus
+  -- discret ») ; qui veut revoir le nom le rallume dans Réglages › Rappels › Buffs. Profils de réglages compris
+  if db.optsV < 12 then
+    if type(db.confort) == "table" then db.confort.buffIconOnly = nil end
+    for _, pr in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+      if type(pr) == "table" and type(pr.c) == "table" then pr.c.buffIconOnly = nil end
+    end
+    db.optsV = 12
+  end
   self.db = db
   self.opts = db.opts
   self.charKey = nil

@@ -13,7 +13,7 @@ local fails = 0
 local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
 
 -- Nouveau joueur
-check("nouveau joueur : sauvegarde à jour, pas l'ancien départ", ns.db.optsV == 11 and ns.db.startOn == nil, ns.db.optsV)
+check("nouveau joueur : sauvegarde à jour, pas l'ancien départ", ns.db.optsV == 12 and ns.db.startOn == nil, ns.db.optsV)
 check("rien de vendu ni réparé tout seul (anciennes reprises sautées)", ns.opts.sellJunk == false and ns.opts.autoRepair == false)
 local on = {}
 for _, k in ipairs(ns.ON_BEFORE_3_10) do if ns.ConfortRow(k) and ns:Confort(k) == true then on[#on + 1] = k end end
@@ -65,7 +65,7 @@ check("… les nouveautés restent coupées", ns:Confort("bagIlvl") == false and
 check("… « Réglages de départ » : son ancien départ", select(2, ns.ConfortDefault(ns.ConfortRow("mapFog"))) == true
   and select(2, ns.ConfortDefault(ns.ConfortRow("tooltip"))) == true and select(2, ns.ConfortDefault(ns.ConfortRow("bagIlvl"))) == false)
 check("… une seule fois : couper ensuite tient", (function()
-  ns:SetConfort("mapFog", false); ns:InitDB(); return ns:Confort("mapFog") == false and ns.db.optsV == 11 and ns.db.startOn == true end)())
+  ns:SetConfort("mapFog", false); ns:InitDB(); return ns:Confort("mapFog") == false and ns.db.optsV == 12 and ns.db.startOn == true end)())
 -- Ancien joueur qui avait OneForAll : ses choix là-bas passent encore devant ce qui a été gardé allumé
 WFO_DB = { optsV = 10, opts = {} }
 ns:InitDB()
@@ -75,7 +75,7 @@ check("changé par le joueur : devient son choix", ns.db.frozen310.quickLoot == 
 -- Très ancien joueur : les reprises des anciennes versions passent encore (thème, vente des objets gris)
 WFO_DB = { optsV = 1, opts = {} }
 ns:InitDB()
-check("très ancien joueur : anciennes reprises gardées", ns.db.skin == "polar" and ns.opts.sellJunk == true and ns.db.optsV == 11)
+check("très ancien joueur : anciennes reprises gardées", ns.db.skin == "polar" and ns.opts.sellJunk == true and ns.db.optsV == 12)
 -- Changer d'utilisation : en revenant de « Guilde seulement », l'ancien joueur retrouve ses infobulles
 ReloadUI = function() end
 ns:SetUsageMode("guild")

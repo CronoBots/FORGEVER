@@ -23,7 +23,7 @@ UnitIsDeadOrGhost = function() return false end
 UnitOnTaxi = function() return false end
 C_Map.GetBestMapForUnit = function() return 1411 end
 C_Map.GetMapInfo = function() return { parentMapID = 0 } end
-local KIND = "none"
+local KIND = "party" -- (en donjon : les cartes s'y montrent même au calme)
 IsInInstance = function() return KIND ~= "none", KIND end
 local function pass(s)
   local stop = NOW + s

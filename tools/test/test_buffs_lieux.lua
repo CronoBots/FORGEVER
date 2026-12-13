@@ -46,6 +46,8 @@ local F = ns._BuffFilter
 local ARMOR, INTEL = 7302, 1459 -- (clés : premier sort de la ligne)
 ns:SetConfort("buffReminder", true); pass(2)
 local cards = ns._BuffCards()
+-- (dehors, les cartes ne se montrent qu'en combat : les lieux « dans le monde » se vérifient donc en combat)
+FireEvent("PLAYER_REGEN_DISABLED"); COMBAT = true; pass(1.5)
 local function showing()
   local out = {}
   for _, c in ipairs(cards) do if c:IsShown() and c.e then out[c.e.key] = true end end
@@ -74,6 +76,7 @@ SPEC = "MAGE_ARCANE"; FireEvent("ACTIVE_TALENT_GROUP_CHANGED"); pass(1)
 check("passé en Arcanes : rappelée (changement de spé suivi)", showing()[ARMOR])
 SPEC = nil; look(); check("spé inconnue : rappelée quand même", showing()[ARMOR])
 SPEC = "MAGE_FROST"
+COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED"); pass(3)
 
 -- Fenêtre de choix : le second bouton, la liste qui reste ouverte
 local menu

@@ -215,6 +215,9 @@ for _, e in ipairs(ns._BuffEntries()) do keys[e.key] = true end
 check("buffs proposés : seulement ceux que le mage connaît", keys[7302] and keys[1459] and keys[2383] and not keys[11426] and not keys[6117])
 ns:SetConfort("buffReminder", true); pass(2)
 local function shown() local n = 0; for _, c in ipairs(cards) do if c:IsShown() then n = n + 1 end end return n end
+check("dehors, au calme : aucune carte", shown() == 0, shown())
+-- (en instance, elles se montrent aussi au calme ; le lieu « dans le monde » des filtres reste celui du jeu : aucun type)
+INSIDE = true; FireEvent("ZONE_CHANGED_NEW_AREA"); pass(1)
 check("armure et intelligence manquent : deux cartes", shown() == 2, shown())
 check("bouton sécurisé : son sort, sur soi, au relâchement", secures[1] and secures[1]._attr.type1 == "spell" and secures[1]._attr.unit == "player"
   and secures[1]._attr.useOnKeyDown == false and (secures[1]._attr.spell == "Armure de givre" or secures[1]._attr.spell == "Intelligence des Arcanes"), secures[1] and secures[1]._attr.spell)
@@ -255,6 +258,7 @@ w:Hide()
 ns:SetConfort("buffIconOnly", true); pass(1.5); check("icônes seules", not cards[1].name:IsShown() and shown() == 1)
 -- Nourriture, élixirs et huiles des sacs
 ns:SetConfort("buffIconOnly", false)
+INSIDE = false
 AURAS = { { name = "Illumination des Arcanes", expirationTime = NOW + 3600, duration = 3600 }, { name = "Armure de givre", expirationTime = NOW + 3600, duration = 3600 } }
 local bag = BAGS[0]
 local function have(...) BAGS[0] = {}; for i, x in ipairs({ ... }) do BAGS[0][i] = { itemID = x[1], stackCount = x[2], hyperlink = "|Hitem:" .. x[1] .. "|h[x]|h" } end FireEvent("BAG_UPDATE_DELAYED"); pass(2) end
@@ -297,7 +301,10 @@ w:Hide()
 COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED"); have(); check("en combat : rien n'est touché", card(FOOD2) ~= nil)
 COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED"); pass(1); check("sacs vides : plus rien à proposer", not card(FOOD2) and not card(ARCANE))
 have({ FOOD, 1 }); ns:SetConfort("buffItems", false); pass(1.5); check("option coupée : seulement les sorts", shown() == 0, shown())
-ns:SetConfort("buffItems", true); INSIDE = false; ns:SetConfort("buffInst", false); pass(1.5); check("partout si tu préfères", card(FOOD) ~= nil)
+ns:SetConfort("buffItems", true); INSIDE = false; ns:SetConfort("buffInst", false); pass(1.5); check("dehors, au calme : rien", card(FOOD) == nil)
+COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED"); pass(1.5); check("partout si tu préfères : en combat dehors aussi", card(FOOD) ~= nil)
+COMBAT = false; FireEvent("PLAYER_REGEN_ENABLED"); pass(1); check("juste après le combat : encore là", card(FOOD) ~= nil)
+pass(1.5); check("deux secondes de calme dehors : rangée", card(FOOD) == nil)
 BAGS[0] = bag; INSIDE, WEAPON = nil, nil; AURAS = {}; FireEvent("BAG_UPDATE_DELAYED"); pass(1)
 ns:SetConfort("buffReminder", false)
 check("coupé : plus de carte ni de bouton", shown() == 0 and not secures[1]:IsShown())
