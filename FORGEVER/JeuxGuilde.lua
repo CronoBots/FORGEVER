@@ -20,11 +20,13 @@ local ADDON, ns = ...
 --  * Fenêtre fermée : une petite fenêtre « à toi de jouer », une seule fois par tour. Journal de la table, historique de
 --    toutes tes parties, recherche par nom, position de la fenêtre gardée.
 
-ns.ConfortDefine("social", "Jeux", {
-  { key = "guildGames", label = "Jeux entre membres de la guilde", desc = "Death Roll, Haut/Bas et Morpion, à deux ou jusqu'à dix autour d'une table. Aussi avec /wfo jeux.", def = false, ofa = "guildGames", both = true,
+-- (côté guilde des réglages depuis le 13/12/2026, avec le bouton « Jeux » du menu de la guilde ; ils tournent aussi en
+-- « Guilde seulement », mais pas en « Équipement seulement », sans espace guilde)
+ns.ConfortDefine("guilde", "Jeux", {
+  { key = "guildGames", label = "Jeux entre membres de la guilde", desc = "Death Roll, Haut/Bas et Morpion, à deux ou jusqu'à dix autour d'une table. Bouton « Jeux » du menu, ou /wfo jeux.", def = false, ofa = "guildGames", both = true,
     tip = "L'autre joueur doit avoir activé cette option lui aussi. Les dés sont ceux du jeu : chaque lancer s'affiche comme un /rand.",
     more = { { key = "guildGamesOpen", kind = "action", button = "Jouer…", run = function() ns:ShowGuildGames() end } } },
-})
+}, 30)
 
 local PREFIX, PROTO = "WFOJ", "1"
 local INVITE, TURN, ROLL, QUIET = 30, 120, 8, 1800 -- secondes : invitation, tour, lancer, « pas maintenant »
@@ -713,6 +715,7 @@ local function openTables()
   table.sort(list, function(a, b) if (a.t.phase == "o") ~= (b.t.phase == "o") then return a.t.phase == "o" end return a.host < b.host end)
   return list
 end
+function ns.GuildGamesOn() return active end
 function ns.GuildGamesOpenTables()
   if not active then return 0 end
   local n = 0
@@ -1384,11 +1387,11 @@ end
 
 function ns:ShowGuildGames()
   if not active then
-    if not (ns.PersoLoaded and ns.PersoLoaded()) then
-      ns.Notice("Cette fenêtre fait partie de « Mon personnage », qui n'est pas dans ton choix d'utilisation. Pour la changer : /wfo choix.")
+    if not (ns.GuildLoaded and ns.GuildLoaded()) then
+      ns.Notice("Les jeux font partie de l'espace guilde, qui n'est pas dans ton choix d'utilisation. Pour le changer : /wfo choix.")
       return
     end
-    ns.Notice("Active d'abord « Jeux entre membres de la guilde », dans les réglages.")
+    ns.Notice("Active d'abord « Jeux entre membres de la guilde », dans les réglages de la guilde.")
     ns:ShowSettings("guildGames")
     return
   end

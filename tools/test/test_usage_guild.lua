@@ -14,13 +14,29 @@ local keys = {}
 for k in pairs(WFOHubFrame.navButtons) do keys[#keys + 1] = k end
 table.sort(keys)
 print("menu :", table.concat(keys, " "))
-assert(WFOHubFrame.navGuild and table.concat(keys, " ") == "g:artisans g:bank g:crafts g:events g:gear g:map g:members g:overview g:pvp g:shop g:showcase g:tasks settings", "menu de guilde")
+assert(WFOHubFrame.navGuild and table.concat(keys, " ") == "g:artisans g:bank g:crafts g:events g:games g:gear g:map g:members g:overview g:pvp g:shop g:showcase g:tasks settings", "menu de guilde")
 ns:ShowHub("g:cds"); assert(WFOHubFrame.gCraftView == "who", "Recharges : page Artisans")
 ns:ShowHub("settings"); assert(WFOHubFrame.page == "settings", "réglages")
 -- Fonctions de la partie qui ne tourne pas : remplacées par des fonctions vides
 ns:UpdateCharacterSheet(); ns:InitTooltip(); ns:ShowReport()
 print("marque :", WFOHubFrame.title._text)
 print("OK guilde seulement")
+-- Jeux de guilde (13/12/2026) : côté guilde, ils tournent aussi sans « Mon personnage » ; les aides de « Mon personnage »
+-- restent arrêtées
+IsInGuild = function() return true end
+assert(ns._ConfortPartOn("guildGames") and not ns._ConfortPartOn("infoBar") and not ns._ConfortPartOn("bagSort"), "seules les aides du côté guilde")
+local persoRan = false
+ns.ConfortWhen("infoBar", function(on) if on then persoRan = true end end)
+ns:SetConfort("infoBar", true); RunTimers()
+assert(not persoRan, "barre d'infos (Mon personnage) jamais lancée")
+local gamesRan = false
+ns.ConfortWhen("guildGames", function(on) if on then gamesRan = true end end)
+ns:SetConfort("guildGames", true); RunTimers()
+assert(ns.GuildGamesOn() and gamesRan, "jeux lancés en guilde seulement")
+ns:ShowHub("g:games")
+assert(FORGEVERJeux and FORGEVERJeux:IsShown(), "bouton « Jeux » : fenêtre des jeux")
+FORGEVERJeux:Hide()
+print("OK jeux en guilde seulement")
 -- Listes dépliantes : métiers → artisans → recettes ; classes → personnages ; recharges
 local function rows()
   local t = {}

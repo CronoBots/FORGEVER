@@ -12,7 +12,7 @@ local ADDON, ns = ...
 -- Sujets de la page Réglages, dans l'ordre. side : « guild » (côté guilde), « all » (des deux côtés), sinon « Mon
 -- personnage » ; gap : un trait au-dessus ; words : autres mots pour la recherche
 ns.CONFORT_CATS = {
-  { key = "guilde", side = "guild", label = "Guilde", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Ce que tu partages avec ta guilde, et ce qu'elle t'annonce." },
+  { key = "guilde", side = "guild", label = "Guilde", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", desc = "Ce que tu partages avec ta guilde, ce qu'elle t'annonce, et les jeux." },
   { key = "general", side = "all", label = "Général", icon = "Interface\\Icons\\INV_Misc_Gear_01", desc = "Langue, apparence et parties de l'addon." },
   { key = "equip", gap = true, label = "Équipement", icon = "Interface\\Icons\\INV_Chest_Plate06", desc = "Flèches dans tes sacs, fiche du personnage, équipement de chaque spé." },
   { key = "infobulles", label = "Infobulles", icon = "Interface\\Icons\\INV_Scroll_03", desc = "Ce que l'addon ajoute ou retire dans les infobulles du jeu." },
@@ -23,7 +23,7 @@ ns.CONFORT_CATS = {
   { key = "carte", label = "Carte du monde", icon = "Interface\\Icons\\INV_Misc_Map_01", desc = "Entrées des donjons, trajets et quêtes sur la carte." },
   { key = "minicarte", words = "minimap", label = "Minicarte", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Ses boutons, sa forme et sa place." },
   { key = "cadres", label = "Interface du jeu", icon = "Interface\\Icons\\INV_Misc_EngGizmos_30", desc = "Barre d'infos, sacs, couleurs de classe, fenêtres du jeu." },
-  { key = "social", label = "Groupe et discussion", icon = "Interface\\Icons\\INV_Letter_15", desc = "Invitations, remerciements, fenêtre de discussion, jeux." },
+  { key = "social", label = "Groupe et discussion", icon = "Interface\\Icons\\INV_Letter_15", desc = "Invitations, remerciements, fenêtre de discussion." },
   { key = "menu", side = "all", gap = true, label = "Menu", icon = "Interface\\Icons\\INV_Misc_Note_02", desc = "Les boutons du menu : garde seulement ceux qui te servent." },
   { key = "aide", side = "all", label = "Aide", icon = "Interface\\Icons\\INV_Misc_QuestionMark", desc = "Les boutons, les clics, les commandes et l'origine des données." },
 }
@@ -60,7 +60,8 @@ function ns.ConfortDefine(cat, group, rows, order)
   table.insert(LIST, at, g)
   for _, r in ipairs(rows) do
     if r.key then BY_KEY[r.key] = r end
-    for _, m in ipairs(r.more or {}) do if m.key then BY_KEY[m.key] = m; m.owner = r.key end end
+    r._cat = cat
+    for _, m in ipairs(r.more or {}) do if m.key then BY_KEY[m.key] = m; m.owner = r.key end; m._cat = cat end
   end
   for _, r in ipairs(rows) do
     if pausedRow(r) then
@@ -180,9 +181,21 @@ local function report(err)
   local h = geterrorhandler and geterrorhandler()
   if h then pcall(h, err) end
 end
+-- Une aide ne tourne que si la partie de l'addon de son sujet est lancée : côté guilde (les jeux) avec l'espace
+-- guilde, côté « Mon personnage » avec lui (choix d'utilisation, Modules.lua)
+local CAT_SIDE = {}
+for _, c in ipairs(ns.CONFORT_CATS) do CAT_SIDE[c.key] = c.side end
+local function partOn(k)
+  local r = BY_KEY[k]
+  local side = r and CAT_SIDE[r._cat]
+  if side == "all" then return true end
+  if side == "guild" then return not ns.GuildLoaded or ns.GuildLoaded() end
+  return not ns.PersoLoaded or ns.PersoLoaded()
+end
+ns._ConfortPartOn = partOn -- (tests)
 local function keysOn(keys)
-  if type(keys) == "string" then return ns:ConfortOn(keys) end
-  for _, k in ipairs(keys) do if ns:ConfortOn(k) then return true end end
+  if type(keys) == "string" then return partOn(keys) and ns:ConfortOn(keys) end
+  for _, k in ipairs(keys) do if partOn(k) and ns:ConfortOn(k) then return true end end
   return false
 end
 local function register(event, on)
@@ -375,9 +388,15 @@ ns._ConfortAtStart = atStart -- (tests)
 function ns.ConfortAtStart(fn) atStart[#atStart + 1] = fn end
 
 function ns:ConfortStart()
-  if started or not (ns.PersoLoaded and ns.PersoLoaded()) then return end
-  pcall(importOneForAll)
-  pcall(importOneForAllChar)
+  if started then return end
+  -- « Guilde seulement » : seules les aides du côté guilde (les jeux) tournent ; reprises et remises en ordre sont
+  -- celles de « Mon personnage »
+  local perso = ns.PersoLoaded and ns.PersoLoaded()
+  if not (perso or (ns.GuildLoaded and ns.GuildLoaded())) then return end
+  if perso then
+    pcall(importOneForAll)
+    pcall(importOneForAllChar)
+  end
   started = true
   sync()
   for _, w in ipairs(watchers) do
@@ -385,6 +404,7 @@ function ns:ConfortStart()
     w.last = on
     if on then local ok, err = pcall(w.fn, true, ns:Confort(w.keys[1])); if not ok then report(err) end end
   end
+  if not perso then return end
   for _, fn in ipairs(atStart) do local ok, err = pcall(fn); if not ok then report(err) end end
 end
 local boot = CreateFrame("Frame")
