@@ -80,7 +80,7 @@ OneForAllDB = {
   skillUp = { target = { Alchemy = 225, Bizarre = 10 }, skip = { Alchemy = { [7183] = true } }, noAlts = true, noOwn = true, profitFilter = { minS = 45 }, vendor = false },
   craftNoAlts = true, recipeShowOffline = true, minimapAngle = 95, window = { scale = 0.85 }, language = "enUS",
   qol = { infoBarItems = { "gold", "clock", "#pin", "profcd", "inconnu", "blz:spellbook" }, infoBarEdge = "BOTTOM", infoBarColor = { r = 0.17, g = 0.05, b = 0.05 }, autoRepair = true, sellJunk = false, lootFeed = true, mmHide = true, guildMap = false, windowPos = { MerchantFrame = { 100, 600 } }, windowScale = { MerchantFrame = 1.2 }, lootFeedPos = { 300, 40 },
-    buffPopupPos = { 500, 700 }, flightPos = { 960, 900 }, nodeGlowCVars = { SoftTargetInteract = "0", SoftTargetInteractRange = false }, cameraZoom = true, cameraOrig = "1.9", questSparkles = true, chatFont = 16, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
+    buffPopupPos = { 500, 700 }, flightPos = { 960, 900 }, nodeGlowCVars = { SoftTargetInteract = "0", SoftTargetInteractRange = false }, cameraZoom = true, cameraOrig = "1.9", bagSlots = true, mapFade = true, questSparkles = true, chatFont = 16, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
     lowRankKeep = { [1005] = true }, mmKeep = { LibDBIcon10_Foo = true }, mmOrder = { "LibDBIcon10_Bar", "LibDBIcon10_Foo" } },
   petAlertIgnore = { Cower = true, Growl = true },
   chars = {
@@ -196,6 +196,7 @@ check("carte de guilde coupée là-bas : ni membres ni position", ns.opts.mapPin
 check("bouton caché sur la minicarte là-bas : caché ici", ns.opts.minimap == false)
 check("caméra : la valeur du jeu d'avant l'ancien addon est gardée", ns.db.cameraOld == "1.9", ns.db.cameraOld)
 check("étincelles : couper l'option rendra « 0 »", ns.db.confortSpark == "0", ns.db.confortSpark)
+check("places libres du sac et carte transparente : les réglages du jeu allumés", CV.displayFreeBagSlots == "1" and CV.mapFade == "1", tostring(CV.displayFreeBagSlots) .. tostring(CV.mapFade))
 check("rappels d'huile et d'élixirs : le clic les utilise, et partout comme là-bas", ns:Confort("buffItems") == true and ns:Confort("buffInst") == false)
 check("taille du texte : celle du jeu d'avant l'ancien addon", c.chatFont and c.chatFont[1] == 13 and c.chatFont[3] == 15, c.chatFont and c.chatFont[1])
 local cw = ns.db.confortWin or { pos = {}, scale = {} }

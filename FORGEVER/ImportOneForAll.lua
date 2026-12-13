@@ -128,6 +128,12 @@ local function importOrigins()
   if (ns.isStr(cam) or ns.isNum(cam)) and ns:ConfortOn("cameraZoom") then db.cameraOld = tostring(cam) end
   -- Étincelles des objets de quête : là-bas, couper l'option remet la valeur du jeu, « 0 » (corrigé en 6.2.10)
   if ns:ConfortOn("questSparkles") and db.confortSpark == "1" then db.confortSpark = "0" end
+  -- Places libres sur le sac à dos et carte transparente en marchant : là-bas l'addon les faisait lui-même, ici ce sont
+  -- les réglages du jeu ; allumés là-bas, ils le sont ici
+  if ns.SetConfort then
+    if q.bagSlots == true and not ns:ConfortOn("bagSlots") then ns:SetConfort("bagSlots", true) end
+    if q.mapFade == true and not ns:ConfortOn("mapFade") then ns:SetConfort("mapFade", true) end
+  end
 end
 -- Places : fenêtres du jeu déplacées ou agrandies (qol.windowPos, windowScale), objets reçus, cartes des buffs, minuteur
 -- de vol, bouton de la minicarte, taille de la fenêtre principale, langue choisie
