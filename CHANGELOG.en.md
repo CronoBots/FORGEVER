@@ -2,7 +2,48 @@
 
 Since 3.9.5, every version has the same notes in English and in French (CHANGELOG.md). On CurseForge, each version shows the English notes first, then the French ones, like the project page.
 
+## 3.10.0
+### Important
+- **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files.
+
+### New
+- **Talents for every class.** Plan the talents of any class, point by point, and see the order of the points under the trees. <!-- game: Talents for every class | Plan the talents of any class, point by point. | Ability_Marksmanship | talents -->
+- **Level a profession for less.** The cheapest way to the next rank: craft or buy, with what your other characters already have. <!-- game: Level a profession for less | The cheapest way, craft or buy. | Trade_BlackSmithing | profs -->
+- **Quest tour.** The quests of your zone in the best order, on foot over the real terrain, with what each one gives. <!-- game: Quest tour | The quests of your zone in the best order, and what each one gives. | INV_Misc_Map_01 | set:questTour -->
+- **Full shopping list.** The intermediate reagents, who can craft them and where to find the rest: herbs, veins, vendors or monsters. <!-- game: Full shopping list | The intermediates, who crafts them and where to find the rest. | INV_Misc_Bag_10 | profs -->
+- **Raid night.** Set up the raid, the reservations and the spots in a few clicks. <!-- game: Raid night | The raid, the reservations and the spots in a few clicks. | INV_Misc_Note_06 | g:events -->
+- **Auction house.** One click buys an upgrade or an item from your wish list. <!-- game: Auction house | One click to buy an upgrade or a wish. | INV_Misc_Coin_02 | ah -->
+- **Guild games.** Tables for several players, open to everyone, with their history.
+- **Vendor favor.** Your goal, the price by quantity and the recipes that lead there.
+- **Herb and vein map.** What your skill already lets you gather, and where.
+- **3D guild preview.** Your guildmates in 3D, even those without the addon.
+- **Settings profiles.** One profile per character, to send to a friend.
+- **Dungeon window.** The gap to your record live, and your loot rolls right next to it.
+- **Pets.** The beast to tame targeted in one click, your stable and your abilities remembered.
+- **Attunements.** A marker at the start and at the turn-in of each step.
+- **Gear sets.** A name, an icon and the source of each piece.
+
+### Improvements
+- **Everything is opt-in.** For a new player, every feature starts off: turn on the ones you need in Settings, or all of them in one click. If you already had the addon, your choices stay.
+- **Your settings carried over.** Coming from another all-in-one addon? Your settings, your characters and your lists are carried over at your first login.
+- **Quest rewards.** An arrow on every upgrade, in the quest log too.
+- **Info bar.** Your hearthstone and the game windows in one click, and info you arrange by dragging.
+- **Search.** It also finds books, pets, talents, trainers, flights and class quests.
+- **Tooltips.** Where an item comes from, even without its score.
+- **Newer version.** One seen on a player of your group or raid is announced too.
+- **Best gear.** The guide lists were read again on December 13.
+
+### Fixes
+- **Actions blocked by the game.** No option writes into the game windows anymore: right-click in the bags is no longer blocked.
+- **Attunement keys.** A key used up or destroyed keeps the attunement earned.
+- **Professions.** Faded potions, trainer thresholds and reagents fixed.
+- **Characters.** Your experience and rest are kept properly at logout.
+- **Guild games.** A logout in the middle of a game frees the table.
+
 ## 3.9.10
+### Important
+- **After this update, fully exit and restart the game.** A /reload is not enough: the addon has new files.
+
 ### New
 - **An arrow to your quest.** It shows the direction, the distance and the time left, and goes through flights and boats when that is faster. <!-- game: An arrow to your quest | Direction, distance and time, flights and boats included. | INV_Misc_Map_01 | set:arrow -->
 - **New dungeon window.** One portrait per boss, ticked once defeated, your time, your gold, and what can still drop for you and your group. Rare bosses have their star. <!-- game: New dungeon window | Boss portraits, your time, your gold and the loot for you and your group. | INV_Misc_Key_10 | set:dungeonWindow -->

@@ -2,7 +2,48 @@
 
 Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (CHANGELOG.en.md). Sur CurseForge, chaque version affiche les notes anglaises d'abord, puis les françaises, comme la page du projet.
 
+## 3.10.0
+### Important
+- **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon a de nouveaux fichiers.
+
+### Nouveautés
+- **Talents pour toutes les classes.** Prépare les talents de n'importe quelle classe, point par point, et vois l'ordre des points sous les arbres. <!-- jeu: Talents pour toutes les classes | Prépare les talents de n'importe quelle classe, point par point. | Ability_Marksmanship | talents -->
+- **Monter un métier au moindre coût.** Le chemin le moins cher jusqu'au rang suivant : fabriquer ou acheter, avec ce que tes autres personnages ont déjà. <!-- jeu: Monter un métier au moindre coût | Le chemin le moins cher, fabriquer ou acheter. | Trade_BlackSmithing | profs -->
+- **Tournée de quêtes.** Les quêtes de ta zone dans le meilleur ordre, à pied sur le vrai relief, avec ce que chacune rapporte. <!-- jeu: Tournée de quêtes | Les quêtes de ta zone dans le meilleur ordre, et ce que chacune rapporte. | INV_Misc_Map_01 | set:questTour -->
+- **Liste de courses complète.** Les composants intermédiaires, qui peut les fabriquer et où trouver le reste : herbes, filons, marchands ou monstres. <!-- jeu: Liste de courses complète | Les intermédiaires, qui les fabrique et où trouver le reste. | INV_Misc_Bag_10 | profs -->
+- **Soirée de raid.** Prépare la sortie, les réservations et les places en quelques clics. <!-- jeu: Soirée de raid | La sortie, les réservations et les places en quelques clics. | INV_Misc_Note_06 | g:events -->
+- **Hôtel des ventes.** Un clic achète une amélioration ou un objet de ta liste de souhaits. <!-- jeu: Hôtel des ventes | Un clic pour acheter une amélioration ou un souhait. | INV_Misc_Coin_02 | ah -->
+- **Jeux de la guilde.** Des tables à plusieurs, ouvertes à tous, avec leur historique.
+- **Faveur des marchands.** Ton objectif, le prix selon la quantité et les recettes qui y mènent.
+- **Carte des herbes et des filons.** Ce que ta compétence permet déjà de récolter, et où.
+- **Aperçu de la guilde en 3D.** Tes guildiens en 3D, même ceux qui n'ont pas l'addon.
+- **Profils de réglages.** Un profil par personnage, à envoyer à un ami.
+- **Fenêtre du donjon.** L'écart à ton record en direct, et tes jets de butin juste à côté.
+- **Familiers.** La bête à apprivoiser ciblée d'un clic, ton écurie et tes techniques retenues.
+- **Harmonisations.** Un repère au départ et au rendu de chaque étape.
+- **Ensembles.** Un nom, une icône et la source de chaque pièce.
+
+### Améliorations
+- **Tout est à la carte.** Pour un nouveau joueur, chaque fonction est coupée au départ : allume celles qui te servent dans les Réglages, ou toutes d'un clic. Si tu avais déjà l'addon, tes choix restent.
+- **Tes réglages repris.** Tu viens d'un autre addon tout-en-un ? Tes réglages, tes personnages et tes listes sont repris à ta première connexion.
+- **Récompenses de quête.** Une flèche sur chaque amélioration, aussi dans le journal.
+- **Barre d'infos.** La pierre de foyer et les fenêtres du jeu d'un clic, et des infos que tu ranges en les glissant.
+- **Recherche.** Elle trouve aussi les livres, les familiers, les talents, les maîtres, les vols et les quêtes de classe.
+- **Infobulles.** D'où vient un objet, même sans son score.
+- **Version plus récente.** Celle d'un joueur de ton groupe ou de ton raid est annoncée aussi.
+- **Meilleur équipement.** Les listes des guides ont été relues le 13 décembre.
+
+### Corrections
+- **Actions bloquées par le jeu.** Plus aucune option n'écrit dans les fenêtres du jeu : le clic droit dans les sacs n'est plus bloqué.
+- **Clés d'accès.** Une clé utilisée ou détruite garde l'accès obtenu.
+- **Métiers.** Potions décolorées, seuils des maîtres et composants corrigés.
+- **Personnages.** Ton expérience et ton repos sont bien gardés à la déconnexion.
+- **Jeux de la guilde.** Une déconnexion en pleine partie libère la table.
+
 ## 3.9.10
+### Important
+- **Après cette mise à jour, quitte et relance complètement le jeu.** Un /reload ne suffit pas : l'addon a de nouveaux fichiers.
+
 ### Nouveautés
 - **Une flèche vers ta quête.** Elle te montre la direction, la distance et le temps qu'il reste, et passe par les vols et les bateaux quand c'est plus rapide. <!-- jeu: Une flèche vers ta quête | Direction, distance et temps, vols et bateaux compris. | INV_Misc_Map_01 | set:arrow -->
 - **Fenêtre du donjon refaite.** Un portrait par boss, coché une fois vaincu, ton temps, ton or, et ce qui peut encore tomber pour toi et pour ton groupe. Les boss rares ont leur étoile. <!-- jeu: Fenêtre du donjon refaite | Les boss en portraits, ton temps, ton or et le butin pour toi et ton groupe. | INV_Misc_Key_10 | set:dungeonWindow -->

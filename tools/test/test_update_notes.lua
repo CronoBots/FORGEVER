@@ -187,7 +187,8 @@ for _, from in ipairs({ "3.9.8", "3.9.7" }) do
   WFOUpdateNotesFrame:Hide()
 end
 
--- 3.9.10 : elle vient après la 3.9.9 (dix, pas un), ses six points forts d'abord, rien à relancer
+-- 3.9.10 : elle vient après la 3.9.9 (dix, pas un), ses six points forts d'abord ; elle avait de nouveaux fichiers :
+-- « quitte et relance » (ajouté après coup à ses notes)
 VERSION = "3.9.10"
 ns = login({ usageMode = "all", notesSeen = "3.9.9" })
 do
@@ -196,11 +197,56 @@ do
   t = table.concat(t, " | ")
   check("3.9.9 → 3.9.10 : six points forts, ceux de la 3.9.10", shown() and #d.cards == 6 and t:find("Une flèche vers ta quête", 1, true) == 1
     and t:find("Les nouveaux raids", 1, true) and not t:find("Tout acheter", 1, true))
-  check("3.9.9 → 3.9.10 : rien à relancer", #d.important == 0)
+  check("3.9.9 → 3.9.10 : quitte et relance (nouveaux fichiers)", #d.important == 1 and d.important[1].d:find("nouveaux fichiers", 1, true) ~= nil)
   WFOUpdateNotesFrame:Hide()
 end
+
+-- 3.10.0 : ses six points forts, et « quitte et relance » (nouveaux fichiers)
+VERSION = "3.10.0"
 ns = login({ usageMode = "all", notesSeen = "3.9.10" })
-check("3.9.10 déjà vue : rien ne s'ouvre", not shown())
+do
+  local d, t = WFOUpdateNotesFrame.data, {}
+  for _, c in ipairs(d.cards) do t[#t + 1] = c.c or c.t end
+  t = table.concat(t, " | ")
+  check("3.9.10 → 3.10.0 : six points forts, ceux de la 3.10.0", shown() and #d.cards == 6 and t:find("Talents pour toutes les classes", 1, true) == 1
+    and t:find("Hôtel des ventes", 1, true) and not t:find("Une flèche vers ta quête", 1, true), t)
+  check("3.9.10 → 3.10.0 : quitte et relance", #d.important == 1 and d.important[1].d:find("nouveaux fichiers", 1, true) ~= nil)
+  WFOUpdateNotesFrame:Hide()
+end
+ns = login({ usageMode = "all", notesSeen = "3.10.0" })
+check("3.10.0 déjà vue : rien ne s'ouvre", not shown())
+
+-- Nouveaux fichiers depuis la version publiée d'avant (son étiquette git) : les notes de la version du .toc disent de
+-- quitter et relancer le jeu (oublié pour la 3.9.10)
+do
+  local function lines(txt)
+    local set = {}
+    for l in (txt or ""):gmatch("[^\r\n]+") do if l:match("%.lua$") or l:match("%.xml$") then set[l] = true end end
+    return set
+  end
+  local cur = io.open("FORGEVER/FORGEVER.toc"):read("a")
+  local curV = cur:match("## Version: *([%d%.]+)")
+  local tags = io.popen("git tag --list v* --sort=-v:refname 2>nul")
+  local prev
+  for tg in (tags and tags:read("a") or ""):gmatch("[^\r\n]+") do
+    if tg ~= "v" .. curV then prev = tg break end
+  end
+  if tags then tags:close() end
+  local old = prev and io.popen("git show " .. prev .. ":FORGEVER/FORGEVER.toc 2>nul")
+  local oldTxt = old and old:read("a") or ""
+  if old then old:close() end
+  if oldTxt ~= "" then
+    local was, added = lines(oldTxt), 0
+    for f in pairs(lines(cur)) do if not was[f] then added = added + 1 end end
+    local imp = false
+    for _, n in ipairs(ns.UPDATE_NOTES or {}) do
+      if n.v == curV then for _, x in ipairs(n.fr or {}) do if x.g == 1 and tostring(x.d or ""):find("nouveaux fichiers", 1, true) then imp = true end end end
+    end
+    check("nouveaux fichiers depuis " .. prev .. " (" .. added .. ") : « quitte et relance » dans les notes de la " .. curV, added == 0 or imp)
+  else
+    print("(pas d'étiquette git lisible : comparaison du .toc sautée)")
+  end
+end
 
 -- Les notes de la version du .toc sont dans l'addon (elles sont générées depuis les journaux : notes.py lua --check)
 local toc = io.open("FORGEVER/FORGEVER.toc"):read("a")

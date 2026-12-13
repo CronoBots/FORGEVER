@@ -4,9 +4,9 @@ dofile("tools/test/wowmock.lua")
 local fails = 0
 local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end end
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
-VERSION = "3.9.10"
+VERSION = "3.10.0"
 C_AddOns.GetAddOnMetadata = function(_, k) if k == "Version" then return VERSION end end
-WFO_DB = { usageMode = "all", notesSeen = "3.9.10" }
+WFO_DB = { usageMode = "all", notesSeen = "3.10.0" }
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
 
@@ -32,13 +32,17 @@ PLAYER.class = "HUNTER"
 -- La fenêtre : bouton « Ouvrir » sur les cartes, et il ouvre la fonction
 SlashCmdList.WFOPTIMIZER("notes")
 local f = WFOUpdateNotesFrame
-check("fenêtre ouverte sur la 3.9.10", f._shown and f.shownV == "3.9.10", f.shownV)
+check("fenêtre ouverte sur ta version (3.10.0)", f._shown and f.shownV == "3.10.0", f.shownV)
+-- (les cartes de la 3.9.10 : un réglage et un onglet de la guilde)
+local N3910
+for _, n in ipairs(ns.UPDATE_NOTES) do if n.v == "3.9.10" then N3910 = n end end
+ns:ShowUpdateNotes({ N3910 })
 local first = f.cards[1]
 check("carte « Une flèche vers ta quête » : bouton Ouvrir", first.item.c == "Une flèche vers ta quête" and first.openBtn._shown ~= false and first.openBtn.go ~= false)
 first.openBtn._scripts.OnClick(first.openBtn); RunTimers()
 check("Ouvrir : la fenêtre se ferme, le réglage de la flèche s'affiche", not f._shown and WFOHubFrame and WFOHubFrame.page == "settings" and ns._ConfortPage.focus == "arrow",
   tostring(WFOHubFrame and WFOHubFrame.page) .. " " .. tostring(ns._ConfortPage.focus))
-SlashCmdList.WFOPTIMIZER("notes")
+ns:ShowUpdateNotes({ N3910 })
 local pvp
 for _, c in ipairs(f.cards) do if c._shown ~= false and c.item and c.item.o == "g:pvp" then pvp = c end end
 check("carte du classement JcJ : bouton Ouvrir", pvp and pvp.openBtn.go ~= false)
@@ -52,7 +56,7 @@ local picked, entries
 local real = ns._OpenChoiceMenu
 ns._OpenChoiceMenu = function(anchor, list, onPick, cur) entries, picked = list, onPick end
 f.versions._scripts.OnClick(f.versions)
-check("liste : chaque version gardée, la tienne marquée", entries and #entries == #vs and entries[1][2]:find("3.9.10", 1, true) and entries[1][2]:find("la tienne", 1, true) ~= nil,
+check("liste : chaque version gardée, la tienne marquée", entries and #entries == #vs and entries[1][2]:find("3.10.0", 1, true) and entries[1][2]:find("la tienne", 1, true) ~= nil,
   entries and entries[1][2])
 picked("3.9.8"); RunTimers()
 check("version choisie : ses notes seules", f._shown and f.shownV == "3.9.8" and tostring(f.sub._text):find("3.9.8", 1, true) and not tostring(f.sub._text):find("Depuis", 1, true),
@@ -67,7 +71,7 @@ ns._OpenChoiceMenu = real
 
 -- En anglais : mêmes pages
 ns.LANG = "en"
-ns:ShowUpdateNotes({ ns.UPDATE_NOTES[1] })
+ns:ShowUpdateNotes({ N3910 })
 check("en anglais : la carte garde sa page", f.cards[1].item.o == "set:arrow" and f.cards[1].openBtn.go ~= false)
 ns.LANG = "fr"
 
