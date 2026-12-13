@@ -153,6 +153,13 @@ def game_code_calls(F, UI):
         defined |= set(re.findall(r"^\s*function\s+([A-Za-z_]\w*)\s*\(", t, re.M))
         defined |= set(re.findall(r"^\s*([A-Z][A-Za-z0-9_]*)\s*=", t, re.M))
         defined |= set(re.findall(r'CreateFrame\(\s*"[A-Za-z]+"\s*,\s*"([A-Za-z_]\w*)"', t))
+    # Noms locaux de chaque fichier (local function S, local S = …) : à lui, jamais au jeu, dans ce fichier-là
+    mine = {}
+    for f, t in src.items():
+        own = set(re.findall(r"\blocal\s+function\s+([A-Za-z_]\w*)", t))
+        for m in re.findall(r"\blocal\s+([A-Za-z_][\w, ]*)", t):
+            own |= {x.strip() for x in m.split(",") if x.strip()}
+        mine[f] = own
     found = {}
 
     def add(k, f, i):
@@ -162,7 +169,7 @@ def game_code_calls(F, UI):
         # (les infobulles du jeu sont faites pour être remplies et montrées par les addons)
         # (fenêtres numérotées du jeu, nommées par ses modèles : ChatFrame1EditBox, StaticPopup1, ContainerFrame2Item5…)
         game = UI.get(root) in ("L", "W") or re.match(r"^[A-Z][A-Za-z]+\d+[A-Za-z]*$", root)
-        if root in defined or root.startswith("C_") or not game or "Tooltip" in root:
+        if root in defined or root in mine[f] or root.startswith("C_") or not game or "Tooltip" in root:
             return
         if meth in RUNS_SCRIPTS:
             add(root + mid + ":" + meth, f, i)
@@ -175,11 +182,11 @@ def game_code_calls(F, UI):
                 continue
             for m in re.finditer(r"(?<![\w.:])([A-Za-z_]\w*)\s*\(", line):
                 n = m.group(1)
-                if UI.get(n) == "L" and n not in F and n not in LUA and n not in defined:
+                if UI.get(n) == "L" and n not in F and n not in LUA and n not in defined and n not in mine[f]:
                     add(n, f, i)
             for m in re.finditer(r"\b(?:pcall|xpcall|securecall)\(\s*([A-Za-z_]\w*)\s*[,)]", line):
                 n = m.group(1)
-                if UI.get(n) == "L" and n not in F and n not in LUA and n not in defined:
+                if UI.get(n) == "L" and n not in F and n not in LUA and n not in defined and n not in mine[f]:
                     add(n, f, i)
             for m in re.finditer(r"(?<![\w.:])([A-Z]\w*)((?:\.\w+)*)\s*:\s*(\w+)\s*\(", line):
                 method(m.group(1), m.group(2), m.group(3), f, i)

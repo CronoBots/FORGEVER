@@ -1450,33 +1450,6 @@ local function importScalars()
 end
 
 ---------------------------------------------------------------------------
--- Jeux de la guilde : tes victoires et défaites par jeu (OneForAllDB.guildGames.stats[nom complet]), place de la fenêtre
----------------------------------------------------------------------------
-local GAME = { deathroll = "D", highlow = "H", ttt = "M" }
-local function bare(k) return (tostring(k or ""):gsub("%-.*$", "")) end
-local function importGames()
-  local gg = tbl(A().guildGames)
-  if not gg then return end
-  local n = 0
-  local me = bare(ns.charKey)
-  for who, by in pairs(tbl(gg.stats) or {}) do
-    if bare(who) == me and tbl(by) then
-      ns.db.gameStats = tbl(ns.db.gameStats) or {}
-      local st = ns.db.gameStats[ns.charKey] or { by = {}, log = {} }
-      ns.db.gameStats[ns.charKey] = st
-      st.by = st.by or {}
-      for game, x in pairs(by) do
-        local k, w, l, d = GAME[game], tbl(x) and int(x.w) or 0, tbl(x) and int(x.l) or 0, tbl(x) and int(x.d) or 0
-        if k and st.by[k] == nil and w + l + d > 0 then st.by[k] = { w = w, l = l, d = d, n = w + l + d }; n = n + 1 end
-      end
-    end
-  end
-  local pos = tbl(gg.pos)
-  if pos and tonumber(pos[3]) and tonumber(pos[4]) and ns.db.jeuxPos == nil then ns.db.jeuxPos = { l = tonumber(pos[3]), t = tonumber(pos[4]) } end
-  noteIf(n > 0, "tes parties des jeux de la guilde")
-end
-
----------------------------------------------------------------------------
 -- Faveur des marchands : ton objectif et tes cases (OneForAllCharDB.favorCalc*)
 ---------------------------------------------------------------------------
 local function importFavor()
@@ -1540,7 +1513,7 @@ local CHARACTER = {
   { "lists", importItemLists }, { "wish", importOldWishlist }, { "buffs", importBuffs }, { "gearSets", importGearSets },
   { "weights", importWeights }, { "gearSpec", importGearSpec }, { "runs", importRuns }, { "flights", importFlightsKnown }, { "books", importBooks },
   { "pets", importPets }, { "realsDay", importRealsDay }, { "prep", importPrepHide }, { "budget", importBudget }, { "bank", importBank }, { "plan", importPlanChar },
-  { "profile", importProfileChoice }, { "games", importGames }, { "favor", importFavor }, { "chatFont", importChatFont }, { "keys", importKeys },
+  { "profile", importProfileChoice }, { "favor", importFavor }, { "chatFont", importChatFont }, { "keys", importKeys },
 }
 local function run(flags, parts)
   for _, p in ipairs(parts) do

@@ -15,7 +15,7 @@ local PAGE_WORDS = {
   chars = "alts rerolls personnages cooldown", settings = "options langue thème couleur confort aides interface",
   ["g:events"] = "sortie inscription calendrier", ["g:avail"] = "planning horaire", ["g:att"] = "clé attunement", ["g:bank"] = "coffre dépôt retrait", ["g:crafts"] = "métier craft",
   ["g:artisans"] = "métier craft artisan", ["g:me"] = "rôle profil", ["g:showcase"] = "3d modèle vitrine",
-  ["g:pvp"] = "classement pvp honneur podium trophée rang victoires", ["g:games"] = "jeu jouer death roll morpion haut bas dés rand",
+  ["g:pvp"] = "classement pvp honneur podium trophée rang victoires",
 }
 
 local function both(s) -- texte et sa traduction : un joueur anglais tape des mots anglais

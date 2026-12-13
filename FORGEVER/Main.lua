@@ -441,7 +441,6 @@ local HELP = {
   "|cffffd100/wfo réaux|r : boss qui donnent encore un Réal de Terremine aujourd'hui",
   "|cffffd100/wfo livres|r : les livres de bibliothèque à trouver, et les récompenses · |cffffd100/wfo livres effacer|r : retirer tes marques",
   "|cffffd100/wfo partage|r : proposer tes quêtes à ton groupe (celles du donjon où tu es, sinon toutes)",
-  "|cffffd100/wfo jeux|r : jouer avec un membre de la guilde (à activer dans Réglages)",
   "|cffffd100/wfo où|r : ta zone et tes coordonnées · |cffffd100/rl|r : recharger l'interface",
   "|cffffd100/wfo rangs|r : les sorts de tes barres à un rang dépassé, et où ils sont",
   "|cffffd100/wfo merci|r : les derniers buffs reçus d'autres joueurs",
@@ -495,7 +494,6 @@ local HELP_EN = {
   "|cffffd100/wfo reals|r: bosses that can still give you an Undermine Real today",
   "|cffffd100/wfo books|r: library books still to find, and the rewards · |cffffd100/wfo books clear|r: remove your marks",
   "|cffffd100/wfo share|r: offer your quests to your group (the dungeon's you are in, otherwise all of them)",
-  "|cffffd100/wfo games|r: play with a guild member (turn it on in Settings)",
   "|cffffd100/wfo scan|r: list the upgrades in your bags",
   "|cffffd100/wfo equip|r: equip the best set (out of combat)",
   "|cffffd100/wfo spec|r [key / auto / list]: choose the spec",
@@ -528,7 +526,7 @@ local HELP_EN = {
 }
 -- Commandes anglaises → commande interne (les commandes françaises restent valables)
 local CMD_EN = {
-  wishlist = "souhaits", event = "sortie", comfort = "confort", games = "jeux", game = "jeux", choose = "choix", setup = "choix", welcome = "choix",
+  wishlist = "souhaits", event = "sortie", comfort = "confort", choose = "choix", setup = "choix", welcome = "choix",
   upcoming = "avenir", future = "avenir", dungeons = "donjons", dungeon = "donjon", professions = "metiers",
   recipes = "recettes", find = "chercher", sell = "vendre", lock = "verrou", unlock = "verrou", save = "sauver",
   progress = "progression", reputations = "reputation", attunements = "harmo", attunement = "harmo", keys = "harmo",
@@ -724,8 +722,6 @@ SlashCmdList.WFOPTIMIZER = function(msg)
   elseif cmd == "caisses" or cmd == "commissions" or cmd == "crates" or cmd == "writs" then -- (HubCaisses.lua)
     if cmd == "commissions" or cmd == "writs" then ns:ShowHub(); if WFOHubFrame then WFOHubFrame.crateView = "writs" end end
     ns:ShowHub("crates")
-  elseif cmd == "jeux" or cmd == "jeu" then
-    ns:ShowGuildGames()
   elseif cmd == "ou" or cmd == "où" then -- (ConfortRaccourcis.lua)
     ns.Print(ns:WhereText())
   elseif cmd == "rangs" or cmd == "ranks" then -- (ConfortBuffs.lua) : sorts de rang dépassé dans tes barres, et où

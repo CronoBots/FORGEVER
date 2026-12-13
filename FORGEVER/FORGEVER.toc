@@ -141,7 +141,6 @@ Preparation.lua
 PrepWindow.lua
 ConfortExploration.lua
 ImportOneForAll.lua
-JeuxGuilde.lua
 Usage.lua
 UpdateNotes.lua
 WhatsNew.lua

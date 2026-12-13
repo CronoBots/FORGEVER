@@ -255,9 +255,7 @@ check("barre d'infos : éléments et ordre", ns.db.toolBar.order and ns.db.toolB
   and ns.db.toolBar.order[3] == "cooldowns" and ns.db.toolBar.order[4] == "w_spells" and #ns.db.toolBar.order == 4 and ns.db.toolBar.items.bags == false and ns.db.toolBar.items.gold == true)
 check("barre d'infos : en bas de l'écran comme là-bas", ns.db.toolBar.pos and ns.db.toolBar.pos[2] < -100, ns.db.toolBar.pos and ns.db.toolBar.pos[2])
 check("barre d'infos : couleur la plus proche (bordeaux)", ns:Confort("infoBarColor") == "wine", ns:Confort("infoBarColor"))
-local gs = ns.db.gameStats and ns.db.gameStats[ME]
-check("jeux : tes parties (sans les mises), pas celles des autres", gs and gs.by.D and gs.by.D.w == 3 and gs.by.D.n == 5 and gs.by.M and gs.by.M.d == 1 and gs.by.H == nil)
-check("jeux : place de la fenêtre", ns.db.jeuxPos and ns.db.jeuxPos.l == 120 and ns.db.jeuxPos.t == 640)
+check("jeux de la guilde retirés (13/12/2026) : rien n'en est repris", ns.db.gameStats == nil and ns.db.jeuxPos == nil and ns:Confort("guildGames") == nil)
 check("faveur : objectif et « sans mes caisses »", c.favorGoal == 900 and c.favorNoOwn == true and c.favorBonus == nil)
 local ah = ns:AHData(true)
 check("hôtel des ventes : prix du dernier scan, avec son heure", ah.prices[2589] and ah.prices[2589].p == 15 and ah.t == T - 3600)

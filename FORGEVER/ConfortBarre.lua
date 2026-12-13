@@ -3,7 +3,7 @@ local ADDON, ns = ...
 -- Confort, « Outils » : barre d'infos (or, sacs, usure, expérience, lieu, heure…) et petites fenêtres partagées par
 -- les outils (ConfortBuffs.lua, ConfortSacs.lua). Comportement étudié dans OneForAll (GPL-3), écrit pour FORGEVER.
 --
--- La barre montre ; deux infos ouvrent un menu ou une fenêtre au clic (ensemble à mettre, jeux de guilde). Repliée, elle n'écoute plus rien ; ouverte, elle
+-- La barre montre ; une info ouvre un menu au clic (ensemble à mettre). Repliée, elle n'écoute plus rien ; ouverte, elle
 -- n'écoute que les événements des infos choisies et se relit au plus une fois par seconde.
 
 -- Valeur la plus proche dans une liste de choix : OneForAll a des curseurs, la page Réglages des choix
@@ -526,18 +526,6 @@ local ITEMS = {
     end,
     tip = function(tt) add(tt, "Clic : mettre l'équipement d'une autre spé.") end,
     click = function(i) if ns._GearSetMenu then ns._GearSetMenu(i) end end },
-  { key = "games", label = "Jeux de guilde", icon = "INV_Misc_Dice_02", events = { "CHAT_MSG_ADDON", "GUILD_ROSTER_UPDATE" }, -- (tables annoncées)
-    text = function()
-      if not (ns.GuildGamesOn and ns.GuildGamesOn()) then return nil end
-      local n = ns.GuildGamesOpenTables and ns.GuildGamesOpenTables() or 0
-      return n > 0 and (ns.Tr("Jouer") .. " (" .. n .. ")") or "Jouer"
-    end,
-    tip = function(tt)
-      add(tt, "Clic : ouvrir les jeux entre membres de la guilde.")
-      local n = ns.GuildGamesOpenTables and ns.GuildGamesOpenTables() or 0
-      if n > 0 then add(tt, string.format(ns.FrEn("%d table(s) ouverte(s) à rejoindre.", "%d open table(s) to join."), n)) end
-    end,
-    click = function() ns:ShowGuildGames() end },
   { key = "spec", label = "Spécialisation", icon = "Spell_Holy_MagicalSentry", events = { "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_EQUIPMENT_CHANGED" },
     text = function()
       if not ns.SpecState then return end

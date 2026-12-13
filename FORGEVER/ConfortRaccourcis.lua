@@ -23,7 +23,6 @@ function FORGEVER_Key(what)
   end
   if what == "guild" then return ns.ToggleHubGuild and ns:ToggleHubGuild() end
   if what == "chat" then return ns.ToggleChat and ns:ToggleChat() end
-  if what == "games" then return ns.ShowGuildGames and ns:ShowGuildGames() end
   if what == "profguide" then return ns.PlanGuideToggle and ns:PlanGuideToggle() end
   -- Métiers : monter son métier, coûts et bénéfices, liste de courses (deuxième appui : fermée)
   local tab = PROF_TABS[what]
@@ -54,7 +53,6 @@ local NAMES = {
   { "SETTINGS", "Réglages", "Settings" },
   { "GUILD", "Espace guilde", "Guild space" },
   { "CHAT", "Cacher ou montrer la discussion", "Hide or show the chat" },
-  { "GAMES", "Jeux de la guilde", "Guild games" },
   { "PROFPLAN", "Monter son métier", "Level a profession" },
   { "PROFGUIDE", "Guide de métier (montrer ou cacher)", "Profession guide (show or hide)" },
   { "PROFCOST", "Coûts et bénéfices", "Costs and profits" },

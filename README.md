@@ -62,12 +62,6 @@ Addon d'optimisation d'équipement pour **World of Warcraft: Forever** (patch 1.
   clic droit pour le retirer, niveau de chaque point ; importer un lien de talentsforever.com ou wowforevertalents.com,
   copier son plan, reprendre ses talents. L'ordre des points s'aligne en petites icônes sous les arbres ; l'infobulle
   d'un talent montre le texte de son rang suivant.
-- **Jeux de la guilde** : tables à plusieurs (Death Roll, Haut/Bas, jusqu'à 10 joueurs) annoncées à la guilde et
-  rejointes d'un clic, invitation à sa table, historique de tes parties, raccourci clavier, tables ouvertes dans la barre
-  d'infos. Toujours sans mise : on compte seulement les parties.
-- **Jeux de la guilde, la suite** : une table se rejoint même en pleine partie (tu regardes, puis tu joues la suivante),
-  Morpion à une table avec ceux qui regardent, qui a les jeux allumés, réponse de chaque invité, recherche par nom,
-  petite fenêtre « à toi de jouer », journal de la table, historique complet, position de la fenêtre gardée.
 - **Tout se coupe** : chaque page, même celles d'un même sujet, se masque dans Réglages › Menu.
 - **Tout est coupé au départ** : l'addon ne change rien à ton jeu tant que tu n'allumes pas une fonction. Seuls les
   boutons de la minicarte et le partage de ta fiche avec la guilde sont allumés. Chaque fonction s'allume à part dans
@@ -318,7 +312,7 @@ La roue à droite du menu (ou `/wfo confort`) ouvre les réglages : un sujet à 
 - **Cadres et infobulles :** flèches sur les améliorations, bonus courts, désenchantement, recettes, infobulle à la souris, couleurs de classe, fenêtres du jeu à déplacer et à agrandir.
 - **Discussion et groupe :** invitations par mot-clé, duels refusés, copier la discussion, remercier ceux qui te renforcent.
 - **Minicarte :** boutons des autres addons rangés dans une barre, minicarte carrée.
-- **Outils :** barre d'infos, rappel de buffs, rangs de sorts dépassés (à la connexion, au niveau gagné et chez le maître ; barres, manette et clics sur les cadres), jeux entre membres de la guilde (`/wfo jeux`).
+- **Outils :** barre d'infos, rappel de buffs, rangs de sorts dépassés (à la connexion, au niveau gagné et chez le maître ; barres, manette et clics sur les cadres).
 - **Alertes et suivis :** techniques de familier, temps de recharge de tous tes personnages, temps et gains de chaque donjon avec historique.
 
 FORGEVER fait tout lui-même et ne s'efface devant aucun autre addon d'aide : tu peux n'en garder qu'un. Tes réglages de OneForAll sont repris une fois. Aucune aide n'agit sur une fonction protégée du jeu ni pendant un combat à ta place.

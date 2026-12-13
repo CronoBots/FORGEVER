@@ -22,7 +22,7 @@ for name in xml:gmatch('name="(FORGEVER_[%u_]+)"') do
   n = n + 1
   check("nom affiché : " .. name, type(_G["BINDING_NAME_" .. name]) == "string" and _G["BINDING_NAME_" .. name] ~= "")
 end
-check("toutes les touches comptées", n >= 21, n)
+check("toutes les touches comptées (sans celle des jeux de la guilde, retirés le 13/12/2026)", n >= 20, n)
 
 print(fails == 0 and "TOUCHES B2 OK" or (fails .. " échec(s)"))
 if fails > 0 then os.exit(1) end

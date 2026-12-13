@@ -125,12 +125,6 @@ function ns._GuildNavInfo()
     v["g:overview"] = nOn .. " en ligne"
     v["g:members"] = nP .. (nP > 1 and " membres" or " membre")
   end
-  if ns.GuildGamesOn and ns.GuildGamesOn() then
-    local nT = ns.GuildGamesOpenTables and ns.GuildGamesOpenTables() or 0
-    v["g:games"] = nT > 0 and string.format(ns.FrEn("%d table(s) ouverte(s) à rejoindre", "%d open table(s) to join"), nT) or nil
-  else
-    v["g:games"] = "À allumer dans les réglages de la guilde"
-  end
   local e = nextEvent()
   v["g:events"] = e and (dayName(e.date) .. " " .. date("%d/%m à %H:%M", e.date)) or "Rien de prévu"
   local seen, n = {}, 0

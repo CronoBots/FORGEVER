@@ -83,7 +83,7 @@ do
     end
     WFO_LOCALE = nil
   end
-  local CMD_FR_EN = { souhaits = "wishlist", sortie = "event", confort = "comfort", jeux = "games", choix = "choose", bienvenue = "choose", avenir = "upcoming",
+  local CMD_FR_EN = { souhaits = "wishlist", sortie = "event", confort = "comfort", choix = "choose", bienvenue = "choose", avenir = "upcoming",
     donjons = "dungeons", donjon = "dungeon", metiers = "professions", ["métiers"] = "professions", recettes = "recipes",
     chercher = "bis", vendre = "sell", verrou = "lock", sauver = "save", progression = "progress", harmo = "attune",
     sacs = "bags", erreurs = "errors", poids = "weights", profil = "spec", equiper = "equip",
@@ -810,6 +810,29 @@ function ns:InitDB()
   -- Après la 3.9.7 : plus de résumé du donjon dans la discussion en y entrant (la fenêtre du donjon le montre)
   db.opts.instanceSummary = nil
   db.rares, db.treasures, db.syncRares = nil, nil, nil
+  -- Après la 3.10.2 : jeux de la guilde retirés à la demande (« ça surcharge pour rien ») : parties, place de la
+  -- fenêtre, dernier jeu choisi, option, bouton du menu et info de la barre oubliés, profils de réglages compris
+  db.gameStats, db.jeuxPos, db.jeu = nil, nil, nil
+  if type(db.frozen310) == "table" then db.frozen310.guildGames = nil end
+  local function drop(list, key)
+    if type(list) ~= "table" then return end
+    for i = #list, 1, -1 do if list[i] == key then table.remove(list, i) end end
+  end
+  local function forgetGames(confort, layout)
+    if type(confort) == "table" then confort.guildGames = nil end
+    if type(layout) ~= "table" then return end
+    if type(layout.hiddenPages) == "table" then layout.hiddenPages["g:games"] = nil end
+    drop(type(layout.navOrder) == "table" and layout.navOrder.guild, "g:games")
+    local bar = layout.toolBar
+    if type(bar) == "table" then
+      if type(bar.items) == "table" then bar.items.games = nil end
+      drop(bar.order, "games")
+    end
+  end
+  forgetGames(db.confort, db)
+  for _, p in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+    if type(p) == "table" then forgetGames(p.c, p.l) end
+  end
   -- Relevé des traductions du jeu (/wfo harvest, outil du développeur) : gardé 7 jours
   if type(db.harvest) == "table" then
     for loc, h in pairs(db.harvest) do

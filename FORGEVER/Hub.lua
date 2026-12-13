@@ -86,8 +86,6 @@ local GUILD_NAV = {
   { "g:members", "Membres", "Interface\\Icons\\Achievement_Character_Orc_Male", desc = "Personnages, rerolls, rôles, iLvl, classes" },
   { "g:showcase", "Aperçu", "Interface\\Icons\\INV_Misc_Statue_02", title = "Aperçu 3D", desc = "Les connectés en 3D, côte à côte" },
   { "g:map", "Carte", "Interface\\Icons\\INV_Misc_Map_01", desc = "Où sont les membres en ligne" },
-  -- (pas une page : la fenêtre des jeux, JeuxGuilde.lua)
-  { "g:games", "Jeux", "Interface\\Icons\\INV_Misc_Dice_02", title = "Jeux de guilde", desc = "Death Roll, Haut/Bas et Morpion entre membres" },
   { "g:me", "Ma fiche", "Interface\\Icons\\INV_Misc_Note_02", desc = "Ton rôle et ce que la guilde voit de toi", header = true },
   { sep = true },
   { "g:events", "Raids", "Interface\\Icons\\INV_Misc_Head_Dragon_01", title = "Prochains raids", desc = "Les sorties, qui est libre, qui a les accès", views = {
@@ -4089,7 +4087,6 @@ function ns._HideViews()
   end
 end
 function ns:ShowHub(page)
-  if page == "g:games" then return ns:ShowGuildGames() end -- (bouton « Jeux » du menu de la guilde : sa propre fenêtre)
   if not hub then
     hub = build()
     -- Première ouverture : polices personnalisées pas encore prêtes, textes reposés ensuite

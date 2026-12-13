@@ -97,13 +97,13 @@ ns.CONFORT_LISTS.noOpen.remove(6265)
 -- Barre d'infos : nouvelles infos
 local items = {}
 for _, d in ipairs(ns._InfoBarItems) do items[d.key] = d end
-for _, k in ipairs({ "cooldowns", "xph", "reagent", "books", "reals", "gearset", "games" }) do check("info de la barre : " .. k, items[k] ~= nil) end
+for _, k in ipairs({ "cooldowns", "xph", "reagent", "books", "reals", "gearset" }) do check("info de la barre : " .. k, items[k] ~= nil) end
 GetInventoryItemCount = function(_, slot) return slot == 0 and 812 or 0 end
 GetInventoryItemID = function(_, slot) return slot == 0 and 2512 or nil end
 C_Item.GetItemNameByID = function(id) return id == 2512 and "Flèche brute" or nil end
 check("munitions du chasseur", items.reagent.text() == "812", items.reagent.text())
 check("ensemble porté : un menu au clic", type(items.gearset.click) == "function" and items.gearset.text() ~= nil)
-check("jeux : rien tant que l'option est coupée", items.games.text() == nil)
+check("jeux de la guilde retirés : plus d'info sur la barre", items.games == nil)
 
 -- Journal des remerciements
 printed = {}
