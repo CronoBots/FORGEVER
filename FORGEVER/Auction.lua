@@ -636,8 +636,10 @@ function ns.AHSorts(...)
   return out
 end
 
+local replicating = false -- (scan complet d'un autre addon en cours de lecture, plus bas)
 function ns:ScanAH()
   if scanning then return end
+  if replicating then ns.Notice("Attends la fin de la lecture en cours.") return end
   -- Recherche des composants en cours : deux séries de demandes à la fois, le jeu en perdrait
   if self.IsReagentScanning and self:IsReagentScanning() then ns.Notice("Attends la fin de la lecture en cours.") return end
   if ns._AHDropSearch then ns._AHDropSearch() end
@@ -653,7 +655,132 @@ function ns:ScanAH()
   scan()
 end
 
-function ns:IsScanning() return scanning end
+---------------------------------------------------------------------------
+-- Scan complet lu au passage (13/12/2026 : « quand il scannait avec leur addon, mon addon indiquait une mise à jour plus
+-- ancienne des prix »). Un autre addon d'enchères qui lit tout l'hôtel des ventes d'un coup fait envoyer par le jeu la
+-- liste de toutes les offres (C_AuctionHouse.ReplicateItems, une fois par quart d'heure au plus pour le compte) :
+-- FORGEVER la lit aussi, sans rien demander au jeu. Ses prix, leur date, les améliorations en vente et les bonnes
+-- affaires sont alors à jour sans second scan. D'après warcraft.wiki.gg (API C_AuctionHouse.GetReplicateItemInfo,
+-- ReplicateItems et GetReplicateItemLink) :
+--   - le prix d'achat immédiat est celui du lot entier : divisé par le nombre d'objets ;
+--   - le vendeur n'est jamais donné, sauf pour tes propres offres : elles ne comptent pas dans le prix le plus bas ;
+--   - au début, seuls le nombre, les prix et le numéro de l'objet sont connus. Le lien (variante « … du singe », niveau
+--     d'objet) attend que le jeu ait chargé l'objet : les pièces d'équipement pas encore chargées sont reprises ;
+--   - l'événement revient pour chaque objet chargé ensuite : une nouvelle liste n'arrive pas avant 15 minutes ;
+--   - environ 2 000 objets chargés par image au plus : la liste est lue par paquets de 500.
+---------------------------------------------------------------------------
+local REP_STEP, REP_TRIES, REP_WAIT, REP_GAP = 500, 3, 2, 15 * 60
+local repAt = nil -- heure (GetTime) de la dernière liste lue
+local repFrame = CreateFrame("Frame")
+local function readReplicate()
+  local AH = C_AuctionHouse
+  local okN, total = pcall(AH.GetNumReplicateItems)
+  if not (okN and ns.isNum(total) and total > 0) then return end
+  replicating, repAt = true, GetTime()
+  local data = ns:AHData()
+  local Instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  local Level = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
+  local gearOf, prices, rows, byKey, variants = {}, {}, {}, {}, {}
+  local count, pass = 0, 0
+  -- Pièce d'équipement (son lien compte) ? Connu sans que le jeu ait chargé l'objet.
+  local function isGear(id)
+    local g = gearOf[id]
+    if g == nil then
+      local ok, _, _, _, loc = pcall(Instant or function() end, id)
+      g = ok and ns.isStr(loc) and loc ~= "" and loc ~= "INVTYPE_NON_EQUIP_IGNORE" or false
+      gearOf[id] = g
+    end
+    return g
+  end
+  -- Une offre : vrai si lue (ou écartée), faux si elle attend que le jeu charge l'objet
+  local function add(i, last)
+    local ok, _, _, n, _, _, _, _, _, _, buyout, _, _, _, owner, _, _, id, all = pcall(AH.GetReplicateItemInfo, i)
+    if not ok then return nil end
+    if not (ns.isNum(id) and ns.isNum(n) and n > 0 and ns.isNum(buyout) and buyout > 0) then return true end
+    if ns.isStr(owner) and owner ~= "" then return true end -- (la tienne)
+    local lvl, suf = 0, 0
+    if isGear(id) then
+      local okL, link = pcall(AH.GetReplicateItemLink, i)
+      link = okL and ns.isStr(link) and link or nil
+      if not (all and link) then return last or false end
+      local b, nb = bonusOf(link)
+      local s = suffixOf(link)
+      if s then suf = s
+      elseif b and nb == 1 and not (ns.db.ahSuffix and ns.db.ahSuffix[b] == 0) then return true -- (variante pas encore reconnue : aucun prix inventé)
+      end
+      local okV, v = pcall(Level or function() end, link)
+      lvl = okV and ns.isNum(v) and v or 0
+    end
+    local p = math.floor(buyout / n + 0.5)
+    local k = id .. ":" .. lvl .. ":" .. suf
+    local r = byKey[k]
+    if not r then
+      r = { id = id, lvl = lvl, suf = suf, p = p, n = 0, own = false }
+      byKey[k], rows[#rows + 1] = r, r
+    end
+    r.n = r.n + n
+    if p < r.p then r.p = p end
+    if suf == 0 then
+      local x = prices[id]
+      if not x then prices[id] = { p = p, n = n } else x.n = x.n + n; if p < x.p then x.p = p end end
+    else
+      local vk = id .. ":" .. suf
+      local v = variants[vk]
+      if not v or p < v.p then variants[vk] = { id = id, suf = suf, p = p } end
+    end
+    count = count + 1
+    return true
+  end
+  local function stop()
+    replicating = false
+    if ns.RefreshHub then ns:RefreshHub("ah") end
+  end
+  -- Liste lue : elle remplace la dernière lecture, comme un scan de FORGEVER
+  local function commit()
+    stop()
+    if count == 0 then return end
+    data._prev = nil
+    wipe(data.prices)
+    for id, x in pairs(prices) do data.prices[id] = x end
+    local low = {}
+    for _, v in pairs(variants) do noteVariant(data, v.id, v.suf, v.p, low) end
+    data.n, data.fullT, data.t = count, time(), time()
+    tidy(data, true) -- historique, puis prix envoyés à la guilde (GuildAH.lua)
+    ns.ahStatus = string.format("Lecture terminée : %d offres", count)
+    ns:InvalidateCaches("bags")
+    if ns.RefreshHub then ns:RefreshHub("ah") end
+    if #rows > 0 then ns:AHFindDeals(rows) end
+  end
+  local function run(list, from, waiting)
+    -- Hôtel des ventes refermé avant la fin du premier passage : rien n'est gardé (une liste à moitié lue fausserait tout)
+    if pass == 0 and not ns:IsAHOpen() then stop() return end
+    local last = pass >= REP_TRIES
+    local to = math.min(from + REP_STEP - 1, list and #list or total - 1)
+    for j = from, to do
+      local i = list and list[j] or j
+      local done = add(i, last)
+      -- Le jeu ne répond plus : rien au premier passage ; ensuite, ce qui est déjà lu
+      if done == nil then if pass == 0 then stop() else commit() end return end
+      if not done then waiting[#waiting + 1] = i end
+    end
+    if pass == 0 then setStatus(string.format("Lecture en cours… %d offres", count), true) end
+    if to < (list and #list or total - 1) then C_Timer.After(0, function() run(list, to + 1, waiting) end) return end
+    pass = pass + 1
+    if #waiting > 0 and pass <= REP_TRIES then C_Timer.After(REP_WAIT, function() run(waiting, 1, {}) end) return end
+    commit()
+  end
+  run(nil, 0, {})
+end
+ns._AHReadReplicate = readReplicate -- (tests)
+pcall(repFrame.RegisterEvent, repFrame, "REPLICATE_ITEM_LIST_UPDATE")
+repFrame:SetScript("OnEvent", function()
+  if replicating or scanning or (repAt and GetTime() - repAt < REP_GAP) then return end
+  local AH = C_AuctionHouse
+  if not (ns.db and AH and AH.GetNumReplicateItems and AH.GetReplicateItemInfo and ns:IsAHOpen()) then return end
+  readReplicate()
+end)
+
+function ns:IsScanning() return scanning or replicating end
 
 ---------------------------------------------------------------------------
 -- Améliorations en vente
