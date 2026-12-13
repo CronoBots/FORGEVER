@@ -1,0 +1,171 @@
+"""Annonce Discord d'une version publiée, postée par le bot FORGEVER dans #📢・announcements puis « publiée » (envoyée
+aux serveurs qui suivent le salon). Lancé par .github/workflows/annonce-discord.yml après chaque publication.
+
+    python -X utf8 tools/discord/envoyer_annonce.py                 version du .toc
+    python -X utf8 tools/discord/envoyer_annonce.py 3.10.0
+    python -X utf8 tools/discord/envoyer_annonce.py --essai         dit ce qui serait fait, sans rien poster
+
+Dans l'ordre :
+1. la version doit avoir sa release GitHub (créée par la publication), parue depuis 3 jours au plus ;
+2. si l'annonce est déjà dans le salon (postée à la main ou par un premier passage), rien n'est refait ;
+3. attente du fichier sur CurseForge : la version vue sur api.cfwidget.com, ou au plus ATTENTE minutes après la release
+   (cfwidget relit CurseForge avec plusieurs heures de retard ; CurseForge montre un nouveau fichier en un quart d'heure
+   environ) ;
+4. le texte de tools/discord/annonce.py (anglais puis français, 2 000 caractères au plus) est posté, puis publié.
+
+Le jeton du bot vient du secret DISCORD_BOT_TOKEN : il n'est jamais affiché ni écrit. Droits du bot sur ce seul salon :
+« Voir le salon », « Envoyer des messages » (qui permet aussi de publier ses propres messages) et « Voir les anciens
+messages » (pour ne pas annoncer deux fois).
+"""
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import annonce as texte_annonce  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+SALON = os.environ.get("DISCORD_ANNOUNCE_CHANNEL", "1581277469913124894")
+DEPOT = os.environ.get("GITHUB_REPOSITORY", "")
+API = "https://discord.com/api/v10"
+CFWIDGET = "https://api.cfwidget.com/wow/addons/forgever"
+AGENT = "DiscordBot (https://www.curseforge.com/wow/addons/forgever, 1.0)"
+ATTENTE = 30        # minutes après la release, au plus, avant de poster sans avoir vu le fichier sur cfwidget
+PAS = 120           # secondes entre deux lectures de cfwidget
+AGE_MAX = 3         # jours : une release plus ancienne n'est plus annoncée
+CROSSPOSTED = 1 << 0
+
+
+def requete(url, headers=None, data=None, method=None):
+    req = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": AGENT, **(headers or {})})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        corps = r.read()
+    return json.loads(corps) if corps else {}
+
+
+def version_toc():
+    m = re.search(r"^## Version:\s*([0-9][0-9.]*)", (ROOT / "FORGEVER" / "FORGEVER.toc").read_text(encoding="utf-8"), re.M)
+    if not m:
+        sys.exit("Version introuvable dans FORGEVER.toc.")
+    return m.group(1)
+
+
+def release_github(v):
+    """Date de parution (datetime) de la release vX.Y.Z, ou None si elle n'existe pas (ou n'est qu'un brouillon)."""
+    if not DEPOT:
+        sys.exit("GITHUB_REPOSITORY absent : impossible de vérifier la release.")
+    jeton = os.environ.get("GITHUB_TOKEN", "").strip()
+    try:
+        d = requete(f"https://api.github.com/repos/{DEPOT}/releases/tags/v{v}",
+                    {"Accept": "application/vnd.github+json", **({"Authorization": "Bearer " + jeton} if jeton else {})})
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+    if d.get("draft") or not d.get("published_at"):
+        return None
+    return datetime.fromisoformat(d["published_at"].replace("Z", "+00:00"))
+
+
+def vue_sur_curseforge(v):
+    try:
+        d = requete(CFWIDGET)
+    except (urllib.error.URLError, ValueError, OSError):
+        return False
+    return any(re.search(r"(^|[^0-9.])v?" + re.escape(v) + r"($|[^0-9.])", str(f.get("display", "")))
+               for f in d.get("files") or [])
+
+
+def deja_annoncee(auth, premiere_ligne):
+    """Le message de cette version s'il est parmi les 50 derniers du salon, sinon None."""
+    for m in requete(f"{API}/channels/{SALON}/messages?limit=50", auth):
+        if premiere_ligne in (m.get("content") or ""):
+            return m
+    return None
+
+
+def attendre(v, parue, dormir=time.sleep, horloge=None):
+    """Attend que cfwidget montre la version, ou ATTENTE minutes après la release. Rend la raison du départ."""
+    horloge = horloge or (lambda: datetime.now(timezone.utc))
+    while True:
+        if vue_sur_curseforge(v):
+            return "vue sur CurseForge"
+        ecoule = (horloge() - parue).total_seconds() / 60
+        if ecoule >= ATTENTE:
+            return f"{ATTENTE} minutes après la release"
+        print(f"v{v} pas encore sur cfwidget ({int(ecoule)} min depuis la release) : nouvel essai dans {PAS // 60} min.")
+        sys.stdout.flush()
+        dormir(PAS)
+
+
+def erreur_discord(e):
+    raisons = {401: "jeton refusé : le secret DISCORD_BOT_TOKEN n'est plus le bon",
+               403: "il manque au bot « Voir le salon », « Envoyer des messages » ou « Voir les anciens messages » sur "
+                    "#announcements, ou il n'est plus sur le serveur",
+               404: "salon introuvable (supprimé ?) : changer SALON dans tools/discord/envoyer_annonce.py",
+               429: "trop de messages publiés : Discord en accepte 10 par heure et par salon"}
+    try:  # le message de Discord, par ex. « Missing Permissions » (50013) ; jamais le jeton
+        d = json.load(e)
+        detail = f" [Discord : {d.get('message')} ({d.get('code')})]"
+    except (ValueError, OSError, AttributeError):
+        detail = ""
+    return f"Discord a refusé ({e.code}) : {raisons.get(e.code, e.reason)}.{detail}"
+
+
+def main(argv):
+    essai = "--essai" in argv
+    args = [a for a in argv if not a.startswith("--")]
+    v = args[0] if args else version_toc()
+
+    parue = release_github(v)
+    if parue is None:
+        print(f"v{v} n'a pas de release GitHub : pas de nouvelle version publiée, pas d'annonce.")
+        return 0
+    age = (datetime.now(timezone.utc) - parue).total_seconds() / 86400
+    if age > AGE_MAX:
+        print(f"v{v} est parue il y a {age:.0f} jours : trop ancienne pour être annoncée.")
+        return 0
+
+    texte = texte_annonce.annonce(v)
+    if len(texte) > texte_annonce.LIMITE:
+        print(f"Annonce trop longue pour Discord : {len(texte)} caractères sur {texte_annonce.LIMITE}.")
+        return 1
+    premiere = texte.splitlines()[0]
+    if essai:
+        print(f"Essai : v{v} parue le {parue:%d/%m à %H:%M} UTC ; ce message serait posté puis publié :\n\n{texte}")
+        return 0
+
+    jeton = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
+    if not jeton:
+        print("Secret DISCORD_BOT_TOKEN absent : pas d'annonce.")
+        return 1
+    auth = {"Authorization": "Bot " + jeton}
+    try:
+        msg = deja_annoncee(auth, premiere)
+        if msg is None:
+            print(f"Départ : {attendre(v, parue)}.")
+            # La publication a pu être faite entre-temps à la main : on relit le salon avant de poster
+            msg = deja_annoncee(auth, premiere)
+        if msg is not None:
+            print(f"v{v} est déjà annoncée dans #announcements.")
+        else:
+            msg = requete(f"{API}/channels/{SALON}/messages", {**auth, "Content-Type": "application/json"},
+                          json.dumps({"content": texte, "allowed_mentions": {"parse": []}}).encode(), "POST")
+            print(f"Annonce de v{v} postée dans #announcements.")
+        if not (msg.get("flags") or 0) & CROSSPOSTED and msg.get("author", {}).get("bot"):
+            requete(f"{API}/channels/{SALON}/messages/{msg['id']}/crosspost", auth, b"", "POST")
+            print("Annonce publiée : elle part aussi sur les serveurs qui suivent le salon.")
+    except urllib.error.HTTPError as e:
+        print(erreur_discord(e))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

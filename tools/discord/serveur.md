@@ -309,13 +309,25 @@ fais le plus avec FORGEVER.*
 
 ## 8. À chaque nouvelle version
 
+Automatique depuis le 13/12/2026 : après chaque « Publication CurseForge » réussie, la tâche GitHub « Annonce Discord »
+(.github/workflows/annonce-discord.yml, script tools/discord/envoyer_annonce.py) fait poster l'annonce par le bot
+FORGEVER dans #announcements, puis la publie : elle part aussi sur le Discord des guildes qui suivent le salon.
+
+- **Le texte** vient de tools/discord/annonce.py : les points forts des notes, en anglais puis en français, avec le lien
+  CurseForge (2 000 caractères au plus).
+- **Le moment** : dès que la version se voit sur api.cfwidget.com, ou 30 minutes après la release GitHub au plus
+  (cfwidget relit CurseForge avec plusieurs heures de retard ; CurseForge montre un nouveau fichier en un quart d'heure
+  environ).
+- **Jamais deux fois** : le salon est relu avant (une annonce postée à la main compte), et une release de plus de 3 jours
+  n'est plus annoncée.
+- **Droits du bot sur #announcements seulement** : Voir le salon, Envoyer des messages (qui suffit pour publier ses
+  propres messages) et Voir les anciens messages. Le jeton est le secret DISCORD_BOT_TOKEN, le même que le compteur.
+- **Relancer** : Actions > Annonce Discord > Run workflow (version vide = celle du .toc).
+- **Voir le texte sans rien poster** :
+
 ```powershell
 python -X utf8 tools/discord/annonce.py
 ```
-
-Le script donne l'annonce à coller dans #announcements : les points forts des notes, en anglais puis en français,
-avec le lien CurseForge. Il refuse un texte de plus de 2 000 caractères.
-Après l'envoi, clique sur « Publish » sous le message : il part alors sur le Discord des guildes qui suivent le salon.
 
 ## 9. Compteur de téléchargements
 
@@ -350,4 +362,3 @@ Si la tâche échoue, son journal dit pourquoi (jeton refusé, droit manquant, s
 ## 11. Plus tard, si tu veux
 
 - **Le lien sur CurseForge** : mettre https://discord.gg/K9qnddkSk6 dans les liens du projet.
-- **Annonce automatique** à chaque version publiée, par un webhook dans #announcements.

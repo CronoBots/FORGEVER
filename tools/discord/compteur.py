@@ -5,8 +5,9 @@
 
 Le total vient de api.cfwidget.com (public, sans clé), qui relit la page du projet sur CurseForge toutes les quelques
 heures. Le salon est renommé par le bot FORGEVER : son jeton vient du secret DISCORD_BOT_TOKEN du dépôt, il n'est
-jamais affiché ni écrit. Le bot n'a de droits que sur ce seul salon : « Voir », « Gérer le salon » et
-« Se connecter » (sans ce dernier, Discord refuse de renommer un salon vocal).
+jamais affiché ni écrit. Sur ce salon, le bot n'a que « Voir », « Gérer le salon » et « Se connecter » (sans ce
+dernier, Discord refuse de renommer un salon vocal) ; ailleurs, seulement de quoi poster l'annonce de chaque version
+dans #announcements (envoyer_annonce.py).
 Discord n'accepte que 2 renommages d'un salon par 10 minutes : le salon n'est renommé que si le nombre a changé.
 """
 import json

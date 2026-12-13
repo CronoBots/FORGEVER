@@ -1,0 +1,48 @@
+# Annonce Discord : après chaque « Publication CurseForge » réussie, le bot FORGEVER poste l'annonce de la version dans
+# #📢・announcements puis la publie (serveurs qui suivent le salon) — tools/discord/envoyer_annonce.py.
+# Rien n'est posté sans release GitHub de la version, ni deux fois (le salon est relu avant). Le bot attend le fichier
+# sur CurseForge (30 minutes après la release au plus). Il faut le secret DISCORD_BOT_TOKEN, le même que le compteur.
+# Relancer à la main : Actions > Annonce Discord > Run workflow (version vide = celle du .toc).
+name: Annonce Discord
+
+on:
+  workflow_run:
+    workflows: ["Publication CurseForge"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à annoncer (vide : celle du .toc)"
+        required: false
+        default: ""
+
+concurrency:
+  group: annonce-discord
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  annonce:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Récupérer les notes et le script
+        uses: actions/checkout@v4
+        with:
+          # Après une publication : le commit publié, pour annoncer la version de son .toc
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          sparse-checkout: |
+            tools/discord
+            CHANGELOG.md
+            CHANGELOG.en.md
+            FORGEVER/FORGEVER.toc
+          sparse-checkout-cone-mode: false
+      - name: Poster et publier l'annonce
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: python3 -X utf8 tools/discord/envoyer_annonce.py $VERSION
