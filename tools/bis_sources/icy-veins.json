@@ -2,7 +2,7 @@
  "source": "icy-veins",
  "name": "Icy Veins",
  "site": "https://www.icy-veins.com/wow-forever/",
- "read": "2026-12-11",
+ "read": "2026-12-13",
  "updated": "2026-12-09 (latest page; pages updated 2026-11-07 to 2026-12-09)",
  "specs": {
   "affliction-warlock": {"url": "https://www.icy-veins.com/wow-forever/affliction-warlock-ranged-dps-pve-gear-best-in-slot", "updated": "2026-11-24", "slots": {"head": [22267, 18727, 14111, 226909], "neck": [18691, 22403, 19426, 22149, 287035, 274384], "shoulders": [19050, 14112, 19059, 18681, 18720], "back": [272411, 11623, 15421], "chest": [14153, 14136, 280057, 14106, 18385], "wrist": [13409, 18497, 254067, 254123], "hands": [18407, 13253, 226911, 21318], "waist": [18405, 11662, 254087, 12083], "legs": [22342, 13170, 14107, 18346], "feet": [10247, 11822, 18102, 254113, 22231], "finger": [12545, 272406, 12543, 22339, 22433, 276073], "trinket": [272438, 18467, 12930, 20534, 22268, 276744], "mainhand": [22383, 18372, 13964], "twohand": [18534, 13937, 20536, 18353], "offhand": [19309, 18316, 11904, 13353, 22253], "ranged": [13396, 13938, 22408]}},

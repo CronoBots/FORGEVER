@@ -155,15 +155,6 @@ check("raison : « 1er choix de N sources sur M »", clear and ns:BisReason(clea
 check("raison : « cité par N sources sur M » quand les 1ers choix sont à égalité",
   cited and ns:BisReason(cited[1], "PRIEST_HOLY") == string.format("cité par %d sources sur %d", cited[4], cited[3]))
 check("raison : rien pour un objet qui n'est pas en tête", other and ns:BisReason(other[1], "PRIEST_HOLY") == nil)
--- Ex aequo parfait (prêtre Sacré, pieds) : les poids de stats départagent
-local feet = holy.feet
-local a, b = feet[1], feet[2]
-local sa = ns:ScoreItem("wfo:" .. a[1], { profileKey = "PRIEST_HOLY", intrinsic = true })
-local sb = ns:ScoreItem("wfo:" .. b[1], { profileKey = "PRIEST_HOLY", intrinsic = true })
-local win = (sa >= sb) and a or b
-check("ex aequo (prêtre Sacré, pieds) : le meilleur pour les stats en tête, « ex aequo entre les sources, départagé par les stats »",
-  a[5] == b[5] and ns:IsRankBis(win[1], "PRIEST_HOLY") and not ns:IsRankBis((win == a and b or a)[1], "PRIEST_HOLY")
-  and ns:BisReason(win[1], "PRIEST_HOLY") == "ex aequo entre les sources, départagé par les stats")
 local simHoly
 for id in pairs(ns.BIS_SETS.PRIEST_HOLY or {}) do if not ns:IsRankBis(id, "PRIEST_HOLY") then simHoly = id; break end end
 check("prêtre Sacré : le set WoWSims n'impose plus son classement", simHoly ~= nil and not ns:IsSimBis(simHoly, "PRIEST_HOLY")
@@ -180,6 +171,42 @@ pcall(ns._OnTooltipItem, t)
 local txt = table.concat(t.out, "\n")
 check("infobulle : « Rang · … · 1er choix de " .. clear[2] .. " sources sur " .. clear[3] .. " »",
   txt:find("1er choix de " .. clear[2] .. " sources sur " .. clear[3], 1, true) ~= nil)
+
+-- Ex aequo parfait en tête d'un emplacement simple : les poids de stats départagent. Les ex aequo changent avec les
+-- relevés : on prend le premier des données (ordre fixe) dont les deux objets sont à la portée du personnage.
+local ties, profs = {}, {}
+for prof in pairs(ns.BIS_CONSENSUS) do profs[#profs + 1] = prof end
+table.sort(profs)
+for _, prof in ipairs(profs) do
+  local gs = {}
+  for g in pairs(ns.BIS_CONSENSUS[prof]) do gs[#gs + 1] = g end
+  table.sort(gs)
+  for _, g in ipairs(gs) do
+    local l = ns.BIS_CONSENSUS[prof][g]
+    if not PAIRED[g] and l[2] and l[1][5] == 1 and l[2][5] == 1 then ties[#ties + 1] = { prof, g, l[1], l[2] } end
+  end
+end
+local tieLabel, tieOk = "aucun", false
+for _, c in ipairs(ties) do
+  local prof, g, a, b = c[1], c[2], c[3], c[4]
+  for _, fac in ipairs({ "Horde", "Alliance" }) do
+    if tieLabel == "aucun" then
+      local tn = load(prof:match("^(%u+)_"), fac)
+      local ids = {}
+      for _, l in pairs(tn:RankIndex().byLoc) do for _, d in ipairs(l) do ids[d.id] = true end end
+      if ids[a[1]] and ids[b[1]] then
+        local sa = tn:ScoreItem("wfo:" .. a[1], { profileKey = prof, intrinsic = true })
+        local sb = tn:ScoreItem("wfo:" .. b[1], { profileKey = prof, intrinsic = true })
+        local win = (sa >= sb) and a or b
+        tieLabel = prof .. ", " .. g .. ", " .. fac
+        tieOk = tn:IsRankBis(win[1], prof) and not tn:IsRankBis((win == a and b or a)[1], prof)
+          and tn:BisReason(win[1], prof) == "ex aequo entre les sources, départagé par les stats"
+      end
+    end
+  end
+end
+check("ex aequo (" .. tieLabel .. ") : le meilleur pour les stats en tête, « ex aequo entre les sources, départagé par les stats »",
+  tieOk)
 
 -- 5) Chasseur Maîtrise des bêtes : la majorité des sources passe devant le set WoWSims
 local hn = load("HUNTER", "Horde")

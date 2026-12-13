@@ -21,10 +21,22 @@ Chaque fichier donne, pour chacune des 28 spés, l'adresse de la page, sa date d
 et pour chaque emplacement les objets du meilleur au moins bon. Les numéros d'objet viennent des liens Wowhead des
 pages. `wowsims.txt` donne la version de WoWSims reprise. Premier relevé : 8 décembre 2026. Relu le 11 décembre, après
 l'ouverture des raids : Icy Veins (3 pages changées), Wowhead (4), Method (4), WoWSims (set d'ours), Overgear (aucune).
+Relu le 13 décembre : Wowhead (7 pages changées : Affliction, Armes, Équilibre, prêtre Sacré, druide Restauration,
+Vindicte, Ombre), Icy Veins et Overgear (aucune), Method et WoWSims (relus le même jour).
 
-Une seule liste de raid existe ce jour-là : druide Restauration chez Wowhead, présentée comme expérimentale. Le butin
+Une seule liste de raid existe le 11 décembre : druide Restauration chez Wowhead, présentée comme expérimentale. Le butin
 de raid d'une page n'entre pas dans ces fichiers : il reste classé par les poids de stats. Quand au moins deux guides
 donneront des listes de raid pour une spé, en faire un deuxième classement.
+
+Butin de raid écarté : objets lâchés dans un raid (zone de raid de `ns.INSTANCES`, dont The Barrow Deeps de Wowhead =
+zone 16871), pièces échangées contre les jetons de palier 1 (Loren Ravenlock, `v:616:268044`), et objets de niveau 65
+sans source dans `ItemsData.lua` à partir du numéro 278000 (butin du Sommet d'Hyjal que la base ne situe pas encore ;
+Wowhead les donne « Unknown »). Les anneaux de réputation des Veilleurs (faction 2819) restent, comme chez Icy Veins et
+Method. « Unknown » seul ne suffit pas : Wowhead l'emploie aussi pour d'anciens objets (Teebu's Blazing Longsword).
+
+Depuis le 13 décembre, des pages de Wowhead ont deux onglets par emplacement (« Raid BiS », « Pre-Raid BiS ») et une
+colonne « Rank » : `wowhead_extract.js` lit l'onglet d'avant raid, puis met en tête les rangs Pre-raid BiS/Technical et
+les pièces de l'ensemble d'avant raid de la page.
 
 ## Sources examinées et écartées (8 décembre 2026)
 
