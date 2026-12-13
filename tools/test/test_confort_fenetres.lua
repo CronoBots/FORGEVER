@@ -81,6 +81,7 @@ function F:GetOwner() return rawget(self, "_owner") end
 function F:SetOwner(o) rawset(self, "_owner", o) end
 function F:SetMaskTexture(m) rawset(self, "_mask", m) end
 local ALL = {}
+ALL_FRAMES = ALL -- (cadres passés un à un : EnumerateFrames)
 function F:GetChildren()
   local out = {}
   for _, f in ipairs(ALL) do if rawget(f, "_parent") == self then out[#out + 1] = f end end
@@ -341,7 +342,39 @@ local _, _, _, bx0 = WFOMinimapBarButton:GetPoint(1)
 ns.ConfortRow("mmBarReset").run()
 local _, _, _, bx, by = WFOMinimapBarButton:GetPoint(1)
 check("bouton de la barre remis à gauche de la minicarte", bx0 > 0 and bx < -100 and math.abs(by) < 0.01 and ns.db.minimapBar.angle == 180, bx)
+-- Boutons que la barre laissait de côté (signalé le 14/12/2026 : des boutons de membres de la guilde manquaient)
+-- Nom en « Minimap… » donné par un addon (pas par le jeu), bibliothèque D4Lib, bouton plus grand, bouton posé depuis l'écran
+local ADDON_VARS = { MiniMapPolestarButton = true, MinimapButton_D4Lib_LibDBIcon_MapUtils = true, FieldGuideMinimapButton = true, BoutonDeFenetre = true }
+issecurevariable = function(a, b) if b ~= nil then return true end return not ADDON_VARS[a] end
+local mmNom, d4, gros = mmButton("MiniMapPolestarButton", 32), mmButton("MinimapButton_D4Lib_LibDBIcon_MapUtils"), mmButton("PolestarMinimapButton", 56)
+local ecran = CreateFrame("Button", "FieldGuideMinimapButton", UIParent); ecran:SetSize(31, 31); ecran:SetPoint("CENTER", Minimap, "CENTER", -80, 0); ecran:Show()
+local fenetreEcran = CreateFrame("Button", "BoutonDeFenetre", UIParent); fenetreEcran:SetSize(31, 31); fenetreEcran:SetPoint("CENTER", UIParent, "CENTER", 0, 0); fenetreEcran:Show()
+bar.refresh()
+check("nom en « Minimap… » choisi par un addon : rangé", mmNom:GetParent() == B)
+check("nom en « Minimap… » du jeu : laissé", jeu:GetParent() == Minimap)
+check("bibliothèque D4Lib : rangé", d4:GetParent() == B)
+check("bouton plus grand (56) : rangé", gros:GetParent() == B)
+check("bouton posé sur la minicarte depuis l'écran : rangé", ecran:GetParent() == B)
+check("bouton d'écran ailleurs : laissé", fenetreEcran:GetParent() == UIParent)
+local horloge = CreateFrame("Button", "HorlogeDuJeu", UIParent); horloge:SetSize(31, 31); horloge:SetPoint("CENTER", Minimap, "CENTER", 0, 80); horloge:Show()
+bar.refresh(); check("pièce du jeu accrochée à la minicarte depuis l'écran : laissée", horloge:GetParent() == UIParent)
+-- Minicarte couverte de milliers de repères : ses enfants ne se listent plus d'un coup ; les cadres passés un à un
+local oldCount, oldKids = Minimap.GetNumChildren, Minimap.GetChildren
+Minimap.GetNumChildren = function() return 6000 end
+Minimap.GetChildren = function() error("trop de résultats") end
+EnumerateFrames = function(f)
+  if not f then return ALL_FRAMES[1] end
+  for i, x in ipairs(ALL_FRAMES) do if x == f then return ALL_FRAMES[i + 1] end end
+end
+local tard = mmButton("OpenMapMinimapButton", 31)
+run(11); bar.refresh()
+check("minicarte surchargée : les boutons sont trouvés quand même", tard:GetParent() == B)
+check("… et pas ses repères", pin:GetParent() == Minimap)
+Minimap.GetNumChildren, Minimap.GetChildren, EnumerateFrames = oldCount, oldKids, nil
 ns:SetConfort("mmCollect", false)
+check("option coupée : les nouveaux reviennent aussi", mmNom:GetParent() == Minimap and gros:GetParent() == Minimap and ecran:GetParent() == UIParent
+  and select(2, ecran:GetPoint(1)) == Minimap and tard:GetParent() == Minimap)
+issecurevariable = nil
 check("option coupée : tout revient sur la minicarte", Z:GetParent() == Minimap and A:GetParent() == Minimap and autre:GetParent() == Minimap and select(4, autre:GetPoint(1)) == 80 and autre:GetScale() == 1 and not WFOMinimapBarButton:IsShown() and not B:IsShown(), where(autre))
 check("option coupée : glisser marche à nouveau", A._dragBtn == "LeftButton" and rawget(A, "SetParent") == nil)
 

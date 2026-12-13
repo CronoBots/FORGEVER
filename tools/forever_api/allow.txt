@@ -87,3 +87,6 @@ GetPVPLastWeekStats verifier semaine précédente (ancienne API)
 EJ_GetInstanceByIndex verifier instances du journal des donjons du jeu (illustrations des cartes de donjons) ; repli : écrans de chargement
 EJ_GetInstanceInfo verifier illustration d'une instance du journal des donjons du jeu ; repli : écrans de chargement
 GetLootSourceInfo verifier créature dont vient un objet fouillé (boss vaincu) ; repli : fin de combat et boss mort en cible
+
+# Barre des boutons de la minicarte
+EnumerateFrames verifier fonction de base du client (passe les cadres un à un), utilisée seulement quand la minicarte a trop de repères pour lister ses enfants ; absente : seuls les boutons trouvés autrement

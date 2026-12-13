@@ -74,9 +74,18 @@ local function kept()
   return db.confortBar.keep
 end
 -- Boutons du jeu et repères posés sur la minicarte (quêtes, minerais, flèches…) : jamais ramassés
-local SKIP = { "^Mini[Mm]ap", "^GameTime", "^TimeManager", "^QueueStatus", "^GarrisonLanding", "^ExpansionLanding", "^LFG", "^BattlefieldMinimap",
+local SKIP = { "^GameTime", "^TimeManager", "^QueueStatus", "^GarrisonLanding", "^ExpansionLanding", "^LFG", "^BattlefieldMinimap",
   "^AddonCompartment", "^HelpOpen", "^FeedbackUI", "^WFO", "^FORGEVER", "^Questie", "^HandyNotes", "^GatherMate", "^TomTom", "^TTMinimap",
   "Pin", "Arrow", "Ping", "Blip", "Node", "Icon%d+$" }
+local BUTTON = { Button = true, CheckButton = true, ItemButton = true, DropdownButton = true }
+-- Nommé par le jeu lui-même (sa variable est sûre : écrite par le code de Blizzard). Un addon qui appelle son bouton
+-- « Minimap… » ou « MiniMap… » n'est pas une pièce du jeu : ramassé comme les autres (signalé le 14/12/2026 : des boutons
+-- de membres de la guilde manquaient dans la barre). Sans moyen de le savoir : prudence, laissé
+local function gameName(name)
+  if type(issecurevariable) ~= "function" then return true end
+  local ok, secure = pcall(issecurevariable, name)
+  return not ok or secure ~= false
+end
 local function candidate(b, fromLib)
   if type(b) ~= "table" or not b.GetName or b == opener then return nil end
   if b.IsForbidden and b:IsForbidden() == true then return nil end
@@ -86,28 +95,73 @@ local function candidate(b, fromLib)
   if not ok or prot == true then return nil end
   if OURS[name] then return ns:ConfortOn("mmOurs") and name or nil end
   if fromLib or name:find("^LibDBIcon10_") then return name end
+  if name:find("^MinimapButton_") and name:find("LibDBIcon", 1, true) then return name end -- (bibliothèque D4Lib)
+  if name:find("^Mini[Mm]ap") and gameName(name) then return nil end
   for _, p in ipairs(SKIP) do if name:find(p) then return nil end end
-  local kind = b:GetObjectType()
-  if kind ~= "Button" and kind ~= "CheckButton" and not b:GetScript("OnMouseUp") then return nil end
+  if not BUTTON[b:GetObjectType()] and not b:GetScript("OnMouseUp") then return nil end
+  -- (jusqu'à 64 : certains addons laissent choisir la taille de leur bouton)
   local w, h = num(b:GetWidth()) or 0, num(b:GetHeight()) or 0
-  if w < 18 or w > 48 or h < 18 or h > 48 or math.abs(w - h) > 6 then return nil end
+  if w < 18 or w > 64 or h < 18 or h > 64 or math.abs(w - h) > 10 then return nil end
   return name
+end
+-- Les enfants d'un cadre ; nil s'ils sont trop nombreux pour être listés d'un coup (des milliers de repères de carte
+-- posés sur la minicarte par un addon de quêtes ou de récolte font déborder la liste)
+local function children(p)
+  local n = num(p.GetNumChildren and p:GetNumChildren())
+  if n and n > 3000 then return nil end
+  local kids = { pcall(p.GetChildren, p) }
+  if not kids[1] then return nil end
+  table.remove(kids, 1)
+  return kids
+end
+-- Minicarte trop chargée : tous les cadres du jeu passés un à un, ceux qui lui appartiennent gardés. Avant, plus rien
+-- n'était trouvé que les boutons de la bibliothèque commune. Plus long : une fois toutes les 10 secondes au plus
+local walkAt, walked = -math.huge, {}
+local function walk(homes)
+  local t = GetTime and GetTime() or 0
+  if t - walkAt < 10 then return walked end
+  walkAt, walked = t, {}
+  if type(EnumerateFrames) ~= "function" then return walked end
+  local f = EnumerateFrames()
+  while f do
+    if not (f.IsForbidden and f:IsForbidden() == true) and f.GetParent and homes[f:GetParent() or false] and ns.isStr(f:GetName()) then
+      walked[#walked + 1] = f
+    end
+    f = EnumerateFrames(f)
+  end
+  return walked
+end
+-- Posé sur la minicarte sans lui appartenir (accroché à elle depuis l'écran) : un bouton d'addon comme un autre. Les pièces
+-- du jeu accrochées à elle (horloge, courrier, file d'attente…) ne sont jamais prises : seulement ce qu'un addon a créé
+local function anchoredOn(f, homes)
+  local ok, _, rel = pcall(f.GetPoint, f, 1)
+  return ok and homes[rel or false] or false
 end
 -- Tous les boutons autour de la minicarte (déjà rangés compris) : { [bouton] = nom }
 local function find()
-  local out, homes = {}, {}
+  local out, homes, crowded = {}, {}, false
   for b, t in pairs(taken) do out[b] = t.name end
-  for _, p in ipairs({ Minimap or false, MinimapBackdrop or false, MinimapCluster or false }) do
+  local parts = { Minimap or false, MinimapBackdrop or false, MinimapCluster or false }
+  for _, p in ipairs(parts) do if type(p) == "table" then homes[p] = true end end
+  for _, p in ipairs(parts) do
     if type(p) == "table" then
-      homes[p] = true
-      -- (pcall : des milliers de repères sur la minicarte font déborder la liste)
-      local kids = { pcall(p.GetChildren, p) }
-      if kids[1] then
-        for i = 2, #kids do
-          local n = candidate(kids[i])
-          if n then out[kids[i]] = n end
-        end
+      local kids = children(p)
+      if not kids then crowded = true end
+      for _, k in ipairs(kids or {}) do
+        local n = not out[k] and candidate(k)
+        if n then out[k] = n end
       end
+    end
+  end
+  for _, k in ipairs(crowded and walk(homes) or {}) do
+    local n = not out[k] and homes[k:GetParent() or false] and candidate(k) -- (liste d'il y a moins de 10 secondes)
+    if n then out[k] = n end
+  end
+  for _, k in ipairs(UIParent and children(UIParent) or {}) do
+    if not out[k] and anchoredOn(k, homes) then
+      local n = candidate(k)
+      if n and gameName(n) then n = nil end
+      if n then out[k] = n end
     end
   end
   local lib = iconLib()
