@@ -78,7 +78,7 @@ OneForAllDB = {
   bossInfo = { [99901] = { level = 33, ctype = "Humanoïde", displayID = 5 }, [639] = { level = 1 } }, questPrepPos = { "TOP", "TOP", 10, -20 },
   merchantLimited = { [2320] = true, [2321] = "u" }, trainerFees = { Alchemy = { [2330] = 50 } }, craftMode = { [2840] = "craft", [2841] = "buy" },
   skillUp = { target = { Alchemy = 225, Bizarre = 10 }, skip = { Alchemy = { [7183] = true } }, noAlts = true, noOwn = true, profitFilter = { minS = 45 }, vendor = false },
-  craftNoAlts = true, recipeShowOffline = true, minimapAngle = 95, window = { scale = 0.85 }, language = "enUS",
+  craftNoAlts = true, recipeShowOffline = true, minimapAngle = 95, window = { scale = 0.85, alpha = 0.83 }, language = "enUS",
   qol = { infoBarItems = { "gold", "clock", "#pin", "profcd", "inconnu", "blz:spellbook" }, infoBarEdge = "BOTTOM", infoBarColor = { r = 0.17, g = 0.05, b = 0.05 }, autoRepair = true, sellJunk = false, lootFeed = true, mmHide = true, guildMap = false, windowPos = { MerchantFrame = { 100, 600 } }, windowScale = { MerchantFrame = 1.2 }, lootFeedPos = { 300, 40 },
     buffPopupPos = { 500, 700 }, flightPos = { 960, 900 }, nodeGlowCVars = { SoftTargetInteract = "0", SoftTargetInteractRange = false }, cameraZoom = true, cameraOrig = "1.9", bagSlots = true, mapFade = true, questSparkles = true, chatFont = 16, bagsNever = { [1003] = true }, bagsIgnore = { [1004] = true },
     lowRankKeep = { [1005] = true }, mmKeep = { LibDBIcon10_Foo = true }, mmOrder = { "LibDBIcon10_Bar", "LibDBIcon10_Foo" } },
@@ -203,6 +203,7 @@ local cw = ns.db.confortWin or { pos = {}, scale = {} }
 check("fenêtres du jeu déplacées et agrandies : même place, même taille", cw.pos.MerchantFrame and cw.pos.MerchantFrame[1] == 120 and cw.pos.MerchantFrame[2] == 720 and cw.scale.MerchantFrame == 1.2, cw.pos.MerchantFrame and cw.pos.MerchantFrame[1])
 check("objets reçus, cartes des buffs, minuteur de vol : à leur place", ns.db.lootToastPos and ns.db.lootToastPos[1] == 170 and ns.db.buffCards and ns.db.buffCards.x == 500 and ns.db.confortPos.vol and ns.db.confortPos.vol[3] == 960)
 check("bouton de la minicarte à la place du sien, fenêtre à sa taille", ns.db.minimap.angle == 95 and ns.db.hubScale == 0.85, ns.db.minimap.angle)
+check("opacité de la fenêtre : la plus proche (85 %)", ns:Confort("hubAlpha") == 85, ns:Confort("hubAlpha"))
 check("langue choisie là-bas (anglais sur un jeu français)", ns.db.lang == "en", ns.db.lang)
 local vm, vi = ns.db.charMore["Vieux-Hurlesang"], ns.db.inv["Vieux-Hurlesang"]
 check("personnage déjà connu : son détail, ses métiers et sa banque, s'ils manquaient", vm and vm.zone == "Stratholme" and vm.profs and vm.profs[1].n == "Mining" and vm.profs[2].r == 290

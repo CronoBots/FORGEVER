@@ -167,6 +167,14 @@ local function importPlaces()
   -- Taille de la fenêtre principale (de 60 % à ce que l'écran permet, réglée à l'ouverture)
   local ws = tonumber(tbl(a.window) and a.window.scale)
   if ws and ws > 0 and math.abs(ws - 1) > 0.01 and db.hubScale == nil then db.hubScale = math.max(0.6, math.min(1.5, ws)); n = n + 1 end
+  -- Opacité de la fenêtre (de 70 à 100 %, la plus proche des choix d'ici). Sa place n'est pas reprise : la fenêtre
+  -- d'ici est plus grande, elle s'ouvre au milieu de l'écran
+  local wa = tonumber(tbl(a.window) and a.window.alpha)
+  if wa and wa > 0 and wa < 0.995 and (db.confort or {}).hubAlpha == nil and ns.SetConfort then
+    local best
+    for _, v in ipairs({ 100, 95, 90, 85, 80, 70 }) do if not best or math.abs(v - wa * 100) < math.abs(best - wa * 100) then best = v end end
+    ns:SetConfort("hubAlpha", best); n = n + 1
+  end
   -- Langue choisie là-bas, quand ce n'est pas celle du jeu (prise en compte au prochain chargement de l'interface)
   local lang = a.language == "frFR" and "fr" or (a.language == "enUS" and "en") or nil
   if lang and db.lang == nil and ns.ClientLanguage and ns.ClientLanguage() ~= lang then db.lang = lang; db.langV2 = true; n = n + 1 end
