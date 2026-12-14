@@ -317,14 +317,16 @@ local function build(zid)
     mine = (split(mine))
     for _, b in ipairs(all) do b.absent = ns.IsRareBoss(b.npc) and not b.dead end
   end
-  -- Boss sautés : encore debout alors qu'un boss plus loin dans le donjon est tombé (les rares ne comptent pas)
+  -- Boss sautés : encore debout alors qu'un boss plus loin dans le donjon est tombé (les rares ne comptent pas, ni les
+  -- PNJ sans combat numéroté par le jeu ; « plus loin » : dans le sens du donjon)
+  local function rank(b) return ns.BossTurn and ns.BossTurn(b.npc) and (ns.BossPathRank and ns.BossPathRank(zid, b.npc) or ns.BossTurn(b.npc)) end
   local far = 0
   for _, b in ipairs(all) do
-    local t = b.dead and not ns.IsRareBoss(b.npc) and ns.BossTurn and ns.BossTurn(b.npc)
+    local t = b.dead and not ns.IsRareBoss(b.npc) and rank(b)
     if t and t > far then far = t end
   end
   for _, b in ipairs(all) do
-    local t = not b.dead and not b.absent and not ns.IsRareBoss(b.npc) and ns.BossTurn and ns.BossTurn(b.npc)
+    local t = not b.dead and not b.absent and not ns.IsRareBoss(b.npc) and rank(b)
     b.skipped = (t and t < far) and true or false
   end
   local bosses, trash = split(forGroup)

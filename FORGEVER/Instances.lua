@@ -187,6 +187,52 @@ do
 end
 function ns.BossTurn(npc) return turn[npc] end -- nil : pas un combat numéroté par le jeu
 
+-- Ordre de passage dans le donjon (demandé le 14/12/2026 : « boss dans le sens du donjon ») pour les instances où celui du
+-- jeu ne suffit pas : boss rares, invoqués ou sans combat numéroté, ou numéros qui ne suivent pas le chemin. Rares : là où
+-- ils apparaissent ; invoqués : là où on les appelle ; PNJ de butin sans place connue : à la fin. Sources, relevées le
+-- 14/12/2026 : warcraft.wiki.gg (pages des donjons Classic, plans et parcours), Wowhead Classic (pages des PNJ et guide de
+-- Stratholme), et pour les donjons propres à Forever les guides de Warcraft Tavern (warcrafttavern.com/forever/guides) et
+-- de method.gg (method.gg/wow-forever/dungeons)
+ns.BOSS_PATH = {
+  [209] = { 3914, 3865, 3886, 3887, 4278, 4279, 3872, 4274, 3927, 4275 }, -- Ombrecroc
+  [491] = { 6168, 4424, 4428, 4420, 4842, 4422, 4425, 4421 }, -- Kraal de Tranchebauge
+  [717] = { 1696, 1666, 1717, 1720, 1663, 1716, 1706 }, -- La Prison
+  [718] = { 3671, 3653, 3669, 3670, 5912, 3674, 3673, 5775, 5762, 3654 }, -- Cavernes des Lamentations
+  [721] = { 7361, 7079, 6235, 6229, 6228, 7800 }, -- Gnomeregan
+  [1176] = { 10082, 10080, 7795, 7273, 8127, 7272, 7271, 10081, 7274, 7796, 7275, 7604, 7267, 7797, 7268 }, -- Zul'Farrak
+  [1337] = { 6910, 6906, 6907, 6908, 7228, 7023, 7206, 7291, 4854, 2748, 4857 }, -- Uldaman
+  [1477] = { 5708, 8580, 5716, 5710, 5711, 5721, 5709, 8443 }, -- Temple d'Atal'Hakkar
+  [1581] = { 634, 1729, 644, 3586, 642, 643, 4416, 622, 1763, 636, 646, 657, 645, 647, 639 }, -- Mortemines
+  [1584] = { 9018, 9025, 9319, 9027, 9028, 9029, 9030, 9031, 9032, 16059, 9024, 9017, 9041, 9042, 9438, 9056, 9016, 9033,
+    8983, 9537, 9502, 9499, 9156, 8923, 9034, 9938, 8929, 9019 }, -- Profondeurs de Rochenoire
+  [2057] = { 10506, 10503, 11622, 14516, 10433, 10432, 16118, 10508, 10505, 11261, 10901, 10504, 1853 }, -- Scholomance
+  [2100] = { 13282, 12258, 13601, 12236, 12237, 12225, 12203, 13596, 12201 }, -- Maraudon
+  [16544] = { 247126, 247032, 246008, 245999, 246003, 246016, 246017, 246020 }, -- Cité de Dalaran
+  [16611] = { 250483, 250660, 256035, 250631, 256097, 250657, 250618, 250622 }, -- Ruines de Lordaeron
+  [16732] = { 260322, 260800, 260325, 260326 }, -- Site de fouilles des Paluns
+  [16919] = { 261306, 261316, 261311, 261319 }, -- Salle des Thanes
+  [9007961] = { 3983, 6488, 6490, 6489, 4543, 14693 }, -- Monastère écarlate, cimetière
+  [9007964] = { 4542, 3976, 3977, 4303 }, -- Monastère écarlate, cathédrale
+  [9015831] = { 9219, 9218, 9196, 9217, 9236, 9237, 16080, 9596, 10376, 10596, 10584, 9736, 10220, 10268, 9718, 9568,
+    10263 }, -- Pic Rochenoire inférieur
+  [9015832] = { 9816, 10264, 10509, 10899, 10339, 10429, 10430, 16042, 10363 }, -- Pic Rochenoire supérieur
+  [9020171] = { 10393, 11058, 14684, 10558, 10516, 10808, 11032, 11120, 10997, 10811, 10812, 11143 }, -- Stratholme, côté vivant
+  [9025571] = { 11490, 13280, 14327, 14349, 11492, 16097 }, -- Hache-Tripes, est
+}
+local pathRank = {}
+for zid, list in pairs(ns.BOSS_PATH) do
+  local r = {}
+  for i, npc in ipairs(list) do r[npc] = i end
+  pathRank[zid] = r
+end
+-- Rang d'un boss dans le sens du donjon : l'ordre de passage relevé, sinon celui du jeu ; nil : inconnu (à la fin)
+function ns.BossPathRank(zid, npc)
+  local r = pathRank[zid]
+  if r and r[npc] then return r[npc] end
+  local t = turn[npc]
+  return t and (r and 1000 + t or t)
+end
+
 -- Boss rares : ils n'apparaissent pas à chaque passage (« boss rare à différencier », 11/12/2026, capture d'Échine-de-pierre).
 -- Le rang « rare » du jeu ne suffit pas : Edwin VanCleef ou Timmy le Cruel le portent et sont toujours là. Source : guides des
 -- donjons WoW Forever de Warcraft Tavern (warcrafttavern.com/forever/guides), recoupés avec ce rang, relevés le 11/12/2026.
@@ -357,12 +403,12 @@ function ns:_InstanceContent(zid)
     groups[#groups + 1] = { kind = "boss", npc = npc, name = ns.NpcName(npc) or "Monstres de l'instance",
       items = entries(ids) }
   end
-  -- Boss nommés d'abord (dans l'ordre du jeu s'il est connu, puis plus gros butin en tête), « Monstres de l'instance »
-  -- à la fin
+  -- Boss nommés d'abord (dans le sens du donjon s'il est connu, puis plus gros butin en tête), « Monstres de
+  -- l'instance » à la fin
   table.sort(groups, function(a, b)
     local ta, tb = ns.NpcName(a.npc) == nil, ns.NpcName(b.npc) == nil
     if ta ~= tb then return tb end
-    local oa, ob = turn[a.npc], turn[b.npc]
+    local oa, ob = ns.BossPathRank(zid, a.npc), ns.BossPathRank(zid, b.npc)
     if (oa == nil) ~= (ob == nil) then return oa ~= nil end
     if oa and oa ~= ob then return oa < ob end
     if #a.items ~= #b.items then return #a.items > #b.items end
