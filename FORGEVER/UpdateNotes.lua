@@ -2,6 +2,32 @@
 -- Généré par tools/notes/notes.py depuis CHANGELOG.md et CHANGELOG.en.md : ne pas modifier à la main.
 local _, ns = ...
 ns.UPDATE_NOTES = {
+  { v = "3.10.3",
+    fr = {
+      { g = 2, t = "Le gain sur les jets de butin", c = "Le gain sur les jets", s = "Ce que l'objet t'apporte, et à qui d'autre il sert dans ton groupe.", i = "INV_Misc_Dice_01", o = "set:rollWho", d = "Au-dessus de la fenêtre du jet : ce que l'objet t'apporte, et à qui d'autre il sert dans ton groupe. Avec « Étoile et flèche sur les jets », dans les Réglages." },
+      { g = 3, t = "Les boss dans l'ordre du donjon", d = "La fenêtre du donjon les range dans l'ordre où tu les croises." },
+      { g = 3, t = "Butin du groupe masquable", d = "Dans les Réglages, la fenêtre du donjon peut ne montrer que ton butin." },
+      { g = 3, t = "Rappels plus discrets", d = "Les icônes des buffs et du familier n'apparaissent qu'en instance ou en combat, et les boutons de tes barres ne brillent plus." },
+      { g = 3, t = "Meilleur équipement à jour", d = "Les listes des guides sont relues au 15 décembre." },
+      { g = 3, t = "Jeux de la guilde retirés", d = "Ils ne font plus partie de l'addon." },
+      { g = 4, t = "Stratholme côté mort-vivant reconnu", d = "Par la porte de service, la fenêtre du donjon montre la bonne partie." },
+      { g = 4, t = "« Sauté » seulement à raison", d = "Là où l'ordre des boss est libre, comme à Stratholme, plus aucun boss n'est marqué sauté à tort." },
+      { g = 4, t = "Artisans de la guilde justes", d = "Un membre n'est plus montré comme artisan d'un métier qu'il n'a pas." },
+      { g = 4, t = "Barre de la minicarte complète", d = "Elle range aussi les boutons qu'elle oubliait." },
+    },
+    en = {
+      { g = 2, t = "Gain on loot rolls", c = "Gain on loot rolls", s = "What the item brings you, and who else in your group it helps.", i = "INV_Misc_Dice_01", o = "set:rollWho", d = "Above the roll window: what the item brings you, and who else in your group it helps. Comes with \"Star and arrow on rolls\", in Settings." },
+      { g = 3, t = "Bosses in dungeon order", d = "The dungeon window lists them in the order you meet them." },
+      { g = 3, t = "Group loot can be hidden", d = "In Settings, the dungeon window can show only your own loot." },
+      { g = 3, t = "Quieter reminders", d = "Buff and pet icons only show in instances or in combat, and your action bar buttons no longer glow." },
+      { g = 3, t = "Best gear up to date", d = "Guide lists re-read as of December 15." },
+      { g = 3, t = "Guild games removed", d = "They are no longer part of the addon." },
+      { g = 4, t = "Stratholme undead side recognized", d = "Through the service entrance, the dungeon window shows the right part." },
+      { g = 4, t = "\"Skipped\" only when it's true", d = "Where bosses can be done in any order, like Stratholme, no boss is wrongly marked skipped anymore." },
+      { g = 4, t = "Accurate guild crafters", d = "A member is no longer shown as a crafter of a profession they don't have." },
+      { g = 4, t = "Complete minimap bar", d = "It also tidies the buttons it used to miss." },
+    },
+  },
   { v = "3.10.2",
     fr = {
       { g = 1, t = "Aides des quêtes en pause", d = "Les quêtes sur la carte, dans l'infobulle des PNJ et la tournée de la flèche sont coupées pour tout le monde, le temps de les fiabiliser : elles proposaient parfois des quêtes inutiles ou fausses. Tes réglages sont gardés pour leur retour." },

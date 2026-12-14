@@ -2,6 +2,23 @@
 
 Since 3.9.5, every version has the same notes in English and in French (CHANGELOG.md). On CurseForge, each version shows the English notes first, then the French ones, like the project page.
 
+## 3.10.3
+### New
+- **Gain on loot rolls.** Above the roll window: what the item brings you, and who else in your group it helps. Comes with "Star and arrow on rolls", in Settings. <!-- game: Gain on loot rolls | What the item brings you, and who else in your group it helps. | INV_Misc_Dice_01 | set:rollWho -->
+
+### Improvements
+- **Bosses in dungeon order.** The dungeon window lists them in the order you meet them.
+- **Group loot can be hidden.** In Settings, the dungeon window can show only your own loot.
+- **Quieter reminders.** Buff and pet icons only show in instances or in combat, and your action bar buttons no longer glow.
+- **Best gear up to date.** Guide lists re-read as of December 15.
+- **Guild games removed.** They are no longer part of the addon.
+
+### Fixes
+- **Stratholme undead side recognized.** Through the service entrance, the dungeon window shows the right part.
+- **"Skipped" only when it's true.** Where bosses can be done in any order, like Stratholme, no boss is wrongly marked skipped anymore.
+- **Accurate guild crafters.** A member is no longer shown as a crafter of a profession they don't have.
+- **Complete minimap bar.** It also tidies the buttons it used to miss.
+
 ## 3.10.2
 ### Important
 - **Quest helpers paused.** Quests on the map, in NPC tooltips and the arrow's quest tour are turned off for everyone while we make them reliable: they sometimes suggested useless or wrong quests. Your settings are kept for their return.

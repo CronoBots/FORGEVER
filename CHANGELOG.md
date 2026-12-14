@@ -2,6 +2,23 @@
 
 Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (CHANGELOG.en.md). Sur CurseForge, chaque version affiche les notes anglaises d'abord, puis les françaises, comme la page du projet.
 
+## 3.10.3
+### Nouveautés
+- **Le gain sur les jets de butin.** Au-dessus de la fenêtre du jet : ce que l'objet t'apporte, et à qui d'autre il sert dans ton groupe. Avec « Étoile et flèche sur les jets », dans les Réglages. <!-- jeu: Le gain sur les jets | Ce que l'objet t'apporte, et à qui d'autre il sert dans ton groupe. | INV_Misc_Dice_01 | set:rollWho -->
+
+### Améliorations
+- **Les boss dans l'ordre du donjon.** La fenêtre du donjon les range dans l'ordre où tu les croises.
+- **Butin du groupe masquable.** Dans les Réglages, la fenêtre du donjon peut ne montrer que ton butin.
+- **Rappels plus discrets.** Les icônes des buffs et du familier n'apparaissent qu'en instance ou en combat, et les boutons de tes barres ne brillent plus.
+- **Meilleur équipement à jour.** Les listes des guides sont relues au 15 décembre.
+- **Jeux de la guilde retirés.** Ils ne font plus partie de l'addon.
+
+### Corrections
+- **Stratholme côté mort-vivant reconnu.** Par la porte de service, la fenêtre du donjon montre la bonne partie.
+- **« Sauté » seulement à raison.** Là où l'ordre des boss est libre, comme à Stratholme, plus aucun boss n'est marqué sauté à tort.
+- **Artisans de la guilde justes.** Un membre n'est plus montré comme artisan d'un métier qu'il n'a pas.
+- **Barre de la minicarte complète.** Elle range aussi les boutons qu'elle oubliait.
+
 ## 3.10.2
 ### Important
 - **Aides des quêtes en pause.** Les quêtes sur la carte, dans l'infobulle des PNJ et la tournée de la flèche sont coupées pour tout le monde, le temps de les fiabiliser : elles proposaient parfois des quêtes inutiles ou fausses. Tes réglages sont gardés pour leur retour.

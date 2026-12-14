@@ -4,9 +4,9 @@ dofile("tools/test/wowmock.lua")
 local fails = 0
 local function check(label, ok, extra) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and extra ~= nil) and (" : " .. tostring(extra)) or "")); if not ok then fails = fails + 1 end end
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
-VERSION = "3.10.2"
+VERSION = "3.10.3"
 C_AddOns.GetAddOnMetadata = function(_, k) if k == "Version" then return VERSION end end
-WFO_DB = { usageMode = "all", notesSeen = "3.10.2" }
+WFO_DB = { usageMode = "all", notesSeen = "3.10.3" }
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers(); RunTimers()
 
@@ -32,7 +32,7 @@ PLAYER.class = "HUNTER"
 -- La fenêtre : bouton « Ouvrir » sur les cartes, et il ouvre la fonction
 SlashCmdList.WFOPTIMIZER("notes")
 local f = WFOUpdateNotesFrame
-check("fenêtre ouverte sur ta version (3.10.2)", f._shown and f.shownV == "3.10.2", f.shownV)
+check("fenêtre ouverte sur ta version (3.10.3)", f._shown and f.shownV == "3.10.3", f.shownV)
 local function notesOf(v) for _, n in ipairs(ns.UPDATE_NOTES) do if n.v == v then return n end end end
 -- (la 3.10.0 : la tournée de quêtes, coupée pour tout le monde depuis la 3.10.2, n'a plus de bouton Ouvrir)
 ns:ShowUpdateNotes({ notesOf("3.10.0") })
@@ -49,6 +49,17 @@ do
   check("3.10.1 : carte du graphique des prix, bouton Ouvrir", chart and chart.openBtn.go ~= false)
   if chart then chart.openBtn._scripts.OnClick(chart.openBtn); RunTimers() end
   check("Ouvrir : le réglage du graphique s'affiche", WFOHubFrame and WFOHubFrame.page == "settings" and ns._ConfortPage.focus == "ahChart", tostring(ns._ConfortPage.focus))
+end
+-- (la carte de la 3.10.3 : le gain sur les jets, sous « Étoile et flèche sur les jets »)
+ns:ShowUpdateNotes({ notesOf("3.10.3") })
+do
+  local who
+  for _, c in ipairs(f.cards) do if c._shown ~= false and c.item and c.item.o == "set:rollWho" then who = c end end
+  check("3.10.3 : carte du gain sur les jets, bouton Ouvrir", who and who.openBtn.go ~= false)
+  if who then who.openBtn._scripts.OnClick(who.openBtn); RunTimers() end
+  -- (sous-option d'un réglage coupé au départ : la page montre son réglage parent, à allumer d'abord)
+  local foc = ns._ConfortPage.focus
+  check("Ouvrir : le réglage du gain s'affiche", WFOHubFrame and WFOHubFrame.page == "settings" and (foc == "rollWho" or foc == "rollMarks"), tostring(foc))
 end
 -- (les cartes de la 3.9.10 : un réglage et un onglet de la guilde)
 local N3910
@@ -73,7 +84,7 @@ local picked, entries
 local real = ns._OpenChoiceMenu
 ns._OpenChoiceMenu = function(anchor, list, onPick, cur) entries, picked = list, onPick end
 f.versions._scripts.OnClick(f.versions)
-check("liste : chaque version gardée, la tienne marquée", entries and #entries == #vs and entries[1][2]:find("3.10.2", 1, true) and entries[1][2]:find("la tienne", 1, true) ~= nil,
+check("liste : chaque version gardée, la tienne marquée", entries and #entries == #vs and entries[1][2]:find("3.10.3", 1, true) and entries[1][2]:find("la tienne", 1, true) ~= nil,
   entries and entries[1][2])
 picked("3.9.8"); RunTimers()
 check("version choisie : ses notes seules", f._shown and f.shownV == "3.9.8" and tostring(f.sub._text):find("3.9.8", 1, true) and not tostring(f.sub._text):find("Depuis", 1, true),
