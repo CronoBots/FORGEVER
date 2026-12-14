@@ -2417,7 +2417,9 @@ function ns:GuildCrafters(query)
   local byItem = {}
   for name, m in pairs(self:GuildMembersAndMe()) do
     for prof, list in pairs(m.recipes or {}) do
-      for code in list:gmatch("[^,]+") do
+      -- (vieille liste d'un métier qu'il n'a pas : ignorée, comme dans le livre de recettes)
+      if ns.MemberHasProf and not ns:MemberHasProf(name, m, prof) then list = "" end
+      for code in tostring(list):gmatch("[^,]+") do
         -- Codes « i123 » / « s456 » seulement (données reçues d'un autre joueur)
         if code:match("^[is]%d+$") then
           local e = byItem[code]

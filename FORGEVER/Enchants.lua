@@ -350,8 +350,9 @@ local function whoKnows(e, r)
     -- Tes personnages vus dans la guilde : comptés avec toi ou tes rerolls, pas une seconde fois dans la guilde
     local myFirst = ns.FirstName(ns.charKey)
     for name, m in pairs(ok and members or {}) do
-      for _, list in pairs(m.recipes or {}) do
+      for prof, list in pairs(m.recipes or {}) do
         local hit = false
+        if not ns:MemberHasProf(name, m, prof) then list = "" end -- (vieille liste d'un métier qu'il n'a pas)
         local set = codeSet(tostring(list))
         for code in pairs(codes) do if set[code] then hit = true; break end end
         if hit then

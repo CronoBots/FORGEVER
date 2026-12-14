@@ -207,6 +207,8 @@ for _, x in ipairs(ns.EnchantList()) do
   if y and y.spell and not (ns.TrainerKnown and ns.TrainerKnown(y.spell)) then e, r = x, y; break end
 end
 local g5 = d.members["Garde5-Hurlesang"]
+-- (enchanteur : une liste ne compte que pour un métier que le membre a, 15/12/2026)
+g5.profs = { { n = "Forge", r = 300 }, { n = "Enchantement", r = 300 } }
 local function guildKnows() return tostring((ns:EnchantHowTo(e))):find("Garde5", 1, true) ~= nil end
 g5.recipes = { Enchantement = "s" .. r.spell .. "9,i7" }
 check("code plus long : pas confondu", not guildKnows())

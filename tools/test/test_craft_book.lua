@@ -71,6 +71,30 @@ member("Orizine-Hurlesang", "MAGE", "s" .. BRACER .. ",s7418")
 member("Akkaross-Hurlesang", "WARRIOR", "s" .. BRACER)
 check("deux membres la connaissent", #ns:RecipeKnowers(e) == 2, #ns:RecipeKnowers(e))
 check("liste de la guilde gardée tant que rien ne change", ns:GuildRecipeIndex() == ns:GuildRecipeIndex())
+-- Vieille liste d'un métier que le membre n'a pas (15/12/2026 : un chasseur travailleur du cuir montré enchanteur,
+-- 8 artisans pour 5 enchanteurs) : il n'est pas compté ; les artisans sont toujours parmi les membres du métier
+CLOCK = CLOCK + 30
+ns:OnGuildMessage("WFOG", "1~P~" .. table.concat({ "Drakotan-Hurlesang", "HUNTER", "Orc", 60, "Survie", "D", "60.0", "80", "",
+  "000000000", string.rep("0", 21), "", time(), "3.9.3", "Travail du cuir:300:300" }, "^"), "GUILD", "Drakotan-Hurlesang")
+local gdb = ns:GuildDB()
+gdb.members["Drakotan-Hurlesang"].recipes = { Enchantement = "s" .. BRACER }
+local function names(list) local t = {} for _, x in ipairs(list) do t[x.name or x] = true end return t end
+local function same()
+  local k, w = names(ns:RecipeKnowers(e)), names(ns:ProfessionMembers().Enchantement or {})
+  for n in pairs(k) do if not w[n] then return false, n end end
+  return true
+end
+check("liste d'un métier qu'il n'a pas : pas compté parmi les artisans", #ns:RecipeKnowers(e) == 2 and not names(ns:RecipeKnowers(e))["Drakotan-Hurlesang"])
+check("les artisans sont parmi les membres du métier", same())
+check("ni dans la recherche « qui peut fabriquer »", (function()
+  for _, r in ipairs(ns:GuildCrafters("") or {}) do for _, n in ipairs(r.who or {}) do if n == "Drakotan-Hurlesang" then return false end end end
+  return true end)())
+-- Métier connu par l'annuaire du jeu : alors compté (des deux côtés)
+gdb.gameProfs = { ["Drakotan-Hurlesang"] = { { n = "Enchantement", r = 300 } } }
+check("métier vu dans l'annuaire du jeu : compté", #ns:RecipeKnowers(e) == 3 and same())
+gdb.gameProfs = nil
+gdb.members["Drakotan-Hurlesang"] = nil
+check("membre parti : liste refaite", #ns:RecipeKnowers(e) == 2)
 
 -- Page de la guilde
 local hub

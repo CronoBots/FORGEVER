@@ -249,28 +249,50 @@ end
 -- Qui la connaît
 ---------------------------------------------------------------------------
 -- Recettes de la guilde : { [code] = { noms } }. Refait seulement quand une liste de recettes a changé.
+-- Seulement les listes d'un métier que le membre a (sa fiche, ou l'annuaire des métiers du jeu) : les artisans d'une
+-- recette sont toujours parmi les membres comptés pour ce métier (15/12/2026 : 8 artisans pour 5 enchanteurs, une
+-- vieille liste lue dans la fenêtre d'un autre)
 local gIndex, gLists = {}, {}
+local function hasProf(m, name, prof, game)
+  local mine, theirs = type(m.profs) == "table" and m.profs or {}, type(game[name]) == "table" and game[name] or {}
+  -- Métiers inconnus (ni fiche ni annuaire) : rien pour contredire la liste, elle compte
+  if #mine == 0 and #theirs == 0 then return true end
+  for _, p in ipairs(mine) do if p.n == prof then return true end end
+  for _, p in ipairs(theirs) do if p.n == prof then return true end end
+  return false
+end
+-- Ce membre a-t-il ce métier ? Partout où l'on cherche qui sait faire une recette
+function ns:MemberHasProf(name, m, prof)
+  local d = self.GuildDB and self:GuildDB()
+  return hasProf(type(m) == "table" and m or {}, name, prof, d and type(d.gameProfs) == "table" and d.gameProfs or {})
+end
 function ns:GuildRecipeIndex()
   if not self.GuildMembersAndMe then return gIndex end
   local ok, members = pcall(self.GuildMembersAndMe, self)
   if not ok then return gIndex end
+  local d = self.GuildDB and self:GuildDB()
+  local game = d and type(d.gameProfs) == "table" and d.gameProfs or {}
   local same, n = true, 0
   for name, m in pairs(members) do
     for prof, l in pairs(type(m.recipes) == "table" and m.recipes or {}) do
-      n = n + 1
-      if gLists[name .. "\1" .. prof] ~= l then same = false end
+      if hasProf(m, name, prof, game) then
+        n = n + 1
+        if gLists[name .. "\1" .. prof] ~= l then same = false end
+      end
     end
   end
   if same and n == gLists.n then return gIndex end
   gIndex, gLists = {}, { n = n }
   for name, m in pairs(members) do
     for prof, l in pairs(type(m.recipes) == "table" and m.recipes or {}) do
-      gLists[name .. "\1" .. prof] = l
-      -- (codes « i123 » / « s456 » seulement : la liste vient d'un autre joueur)
-      for code in tostring(l):gmatch("[is]%d+") do
-        local t = gIndex[code]
-        if not t then t = {}; gIndex[code] = t end
-        t[#t + 1] = name
+      if hasProf(m, name, prof, game) then
+        gLists[name .. "\1" .. prof] = l
+        -- (codes « i123 » / « s456 » seulement : la liste vient d'un autre joueur)
+        for code in tostring(l):gmatch("[is]%d+") do
+          local t = gIndex[code]
+          if not t then t = {}; gIndex[code] = t end
+          t[#t + 1] = name
+        end
       end
     end
   end

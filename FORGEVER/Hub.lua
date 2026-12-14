@@ -942,9 +942,10 @@ local function craftersOf(id)
     local ok, members = pcall(ns.GuildMembers, ns)
     local code = "i" .. id
     for n, m in pairs(ok and members or {}) do
-      for _, list in pairs(m.recipes or {}) do
-        -- (premier tri sans recopier la liste : la plupart ne contiennent pas l'objet)
-        local s = tostring(list)
+      for prof, list in pairs(m.recipes or {}) do
+        -- (premier tri sans recopier la liste : la plupart ne contiennent pas l'objet ; vieille liste d'un métier qu'il
+        -- n'a pas : ignorée)
+        local s = ns:MemberHasProf(n, m, prof) and tostring(list) or ""
         if s:find(code, 1, true) and ("," .. s .. ","):find("," .. code .. ",", 1, true) then
           -- Tes personnages vus dans la guilde : une seule fois (« toi » ou leur prénom, comme tes rerolls)
           if ns.IsMyCharName and ns:IsMyCharName(n, m.class) then
