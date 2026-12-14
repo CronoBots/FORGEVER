@@ -80,6 +80,38 @@ local function placeWing(parent)
   end
   return nil
 end
+-- Porte prise pour une instance à deux entrées (Stratholme : porte principale côté vivant, entrée de service côté
+-- mort-vivant) : ta place sur la carte juste avant l'écran de chargement. Le jeu donne aux deux moitiés le même nom, la
+-- même carte, et pas de sous-zone à leur début (14/12/2026 : fenêtre « Vivante » au début de l'entrée de service).
+-- Portails sur la carte des Maleterres de l'Est (1423) : porte principale 26.1, 11.3 (fantôme d'Anthion Harmon, « à
+-- l'entrée de Stratholme », données des quêtes) ; entrée de service 43, 18 (warcraft.wiki.gg « Stratholme Service
+-- Entrance », porte du Mur-de-l'est)
+local GATES = { [2017] = { map = 1423, { 0.261, 0.113 }, { 0.43, 0.18 } } }
+local GATE_NEAR, GATE_KEEP = 0.07, 180 -- (assez près d'un portail ; un écran de chargement peut durer)
+local gate
+local function readGate()
+  if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return end
+  local okM, map = pcall(C_Map.GetBestMapForUnit, "player")
+  if not (okM and ns.isNum(map)) then return end
+  for parent, g in pairs(GATES) do
+    if g.map == map then
+      local ok, p = pcall(C_Map.GetPlayerMapPosition, map, "player")
+      if ok and type(p) == "table" and ns.isNum(p.x) and ns.isNum(p.y) then
+        local best, bestD
+        for n, at in ipairs(g) do
+          local d = math.sqrt((p.x - at[1]) ^ 2 + (p.y - at[2]) ^ 2)
+          if d < GATE_NEAR and (not bestD or d < bestD) then best, bestD = n, d end
+        end
+        gate = best and { parent = parent, n = best, at = GetTime() } or nil
+      end
+    end
+  end
+end
+local function gateWing(parent)
+  local g = gate
+  gate = nil
+  return g and g.parent == parent and GetTime() - g.at < GATE_KEEP and g.n or nil
+end
 -- Aile d'après la taille du groupe : plus de joueurs que la plus petite aile n'en admet (raid de 10 au Pic Rochenoire :
 -- partie supérieure), l'aile la plus petite qui les accueille
 local function wingBySize(parent)
@@ -1133,7 +1165,8 @@ local function update(force)
     -- (here : aile du dernier lieu reconnu ; sure : le lieu où tu es la dit ; at : celle où tu es, même si tu en regardes une autre)
     state.sure = placeWing(parent)
     state.here, fresh = state.sure, true
-    state.wing = state.sure or wingFromText(parent, iname) or wingFromText(parent, GetSubZoneText and GetSubZoneText()) or wingBySize(parent) or 1
+    state.wing = state.sure or gateWing(parent) or wingFromText(parent, iname) or wingFromText(parent, GetSubZoneText and GetSubZoneText())
+      or wingBySize(parent) or 1
     state.at = state.wing
   elseif back then state.recheck = true end
   state.parent = parent
@@ -1323,7 +1356,7 @@ ns._DungeonSpecChanged = specChanged
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT",
   "ENCOUNTER_END", "BOSS_KILL", "UNIT_DIED", "LOOT_OPENED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_TALENT_UPDATE",
-  "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "NAME_PLATE_UNIT_ADDED" }) do
+  "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "NAME_PLATE_UNIT_ADDED", "PLAYER_LEAVING_WORLD" }) do
   pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
@@ -1337,6 +1370,7 @@ ev:SetScript("OnEvent", function(_, e, a1, a2, a3, a4, a5)
         if ns.AfterRankIndex then ns:AfterRankIndex(function() pcall(update) end) else pcall(update) end
       end)
     else pcall(update) end
+  elseif e == "PLAYER_LEAVING_WORLD" then if not (IsInInstance and IsInInstance()) then pcall(readGate) end
   elseif e == "ZONE_CHANGED" or e == "ZONE_CHANGED_INDOORS" then pcall(checkPlace)
   elseif e == "PLAYER_TARGET_CHANGED" then pcall(checkUnit, "target"); pcall(deadUnit, "target"); pcall(checkBossAlert, "target")
   elseif e == "UPDATE_MOUSEOVER_UNIT" then pcall(checkUnit, "mouseover"); pcall(deadUnit, "mouseover"); pcall(checkBossAlert, "mouseover")

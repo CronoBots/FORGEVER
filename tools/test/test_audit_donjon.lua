@@ -85,6 +85,27 @@ enter("Stratholme", "Stratholme - Entrée de service")
 check("état de fantôme illisible : pas d'erreur, remise à zéro", next(st.killed) == nil)
 leave()
 
+-- Stratholme dit seulement « Stratholme », sans sous-zone au début des deux moitiés (14/12/2026 : « Vivante » à l'entrée
+-- de service) : la porte prise, lue sur la carte juste avant l'écran de chargement, dit la moitié
+local MAP, POS = 1423, { x = 0.432, y = 0.181 }
+C_Map.GetBestMapForUnit = function() return MAP end
+C_Map.GetPlayerMapPosition = function() return POS end
+local function walkIn() FireEvent("PLAYER_LEAVING_WORLD"); clock = clock + 20; enter("Stratholme", "Stratholme") end
+walkIn()
+check("entrée de service : côté mort-vivant", st.wing == 2 and st.zid == W[2].zid)
+leave(); POS = { x = 0.262, y = 0.115 }; walkIn()
+check("porte principale : côté vivant", st.wing == 1 and st.zid == W[1].zid)
+leave(); POS = { x = 0.432, y = 0.181 }; FireEvent("PLAYER_LEAVING_WORLD"); clock = clock + 600; enter("Stratholme", "Stratholme")
+check("porte lue il y a longtemps : ignorée", st.wing == 1)
+leave(); POS = { x = 0.55, y = 0.60 }; walkIn()
+check("loin des deux portes : rien de deviné", st.wing == 1)
+leave(); MAP, POS = 1422, { x = 0.43, y = 0.18 }; walkIn()
+check("autre carte : rien de deviné", st.wing == 1)
+leave(); MAP, POS = 1423, { x = 0.432, y = 0.181 }; walkIn(); leave(); enter("Stratholme", "Stratholme")
+check("porte servie une fois : une autre entrée ne la reprend pas", st.wing == 1)
+C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition = nil, nil
+leave()
+
 ---------------------------------------------------------------------------
 -- 3) Coût d'un changement de cible, fenêtre ouverte (Profondeurs de Rochenoire)
 ---------------------------------------------------------------------------
