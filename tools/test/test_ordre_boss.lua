@@ -44,5 +44,27 @@ check("rang dans le sens du donjon", ns.BossPathRank(9015832, 10264) == 2 and ns
 local t = ns.BossTurn(10184)
 check("sans relevé : l'ordre du jeu", ns.BossPathRank(-1, 10184) == t and t ~= nil)
 check("PNJ hors relevé d'une instance relevée : après le chemin", (ns.BossPathRank(9015832, 10184) or 0) > 1000)
+check("Repaire des Noiregueules : le Béhémoth avant Varrox", ns.BossPathRank(16554, 247207) < ns.BossPathRank(16554, 247234))
+
+-- Boss « sautés » : groupes de boss dans l'ordre qu'on veut et boss qu'on tue à tout moment (15/12/2026), tous des boss de
+-- leur instance
+local badF = {}
+for zid, sets in pairs(ns.BOSS_FREE) do
+  local z = idx[zid]
+  for _, set in ipairs(sets) do
+    for _, n in ipairs(set) do if not (z and z.bosses[n]) then badF[#badF + 1] = zid .. ":" .. n end end
+  end
+end
+check("groupes dans l'ordre qu'on veut : des boss de leur instance", #badF == 0, table.concat(badF, ", "))
+local anyBoss = {}
+for _, z in pairs(idx) do for n in pairs(z.bosses) do anyBoss[n] = true end end
+local badA = {}
+for n in pairs(ns.BOSS_ANYTIME) do if not anyBoss[n] then badA[#badA + 1] = n end end
+check("boss à tout moment : tous connus", #badA == 0, table.concat(badA, ", "))
+check("Naxxramas : Anub'Rekhan et Noth, deux quartiers, dans l'ordre qu'on veut", ns.BossFreeOrder(3456, 15956, 15954))
+check("… mais Sapphiron après tous", not ns.BossFreeOrder(3456, 15956, 15989))
+check("Zul'Farrak : Nekrum avant le chef Ukorz (l'escalier d'abord)", not ns.BossFreeOrder(1176, 7796, 7267) and ns.BossFreeOrder(1176, 7271, 7267))
+check("forgelame et Valthalak : tués à tout moment, ne comptent pas", ns.BossSkipRank(9020172, 11121) == nil and ns.BossSkipRank(9015832, 16042) == nil)
+check("le roi Op, rare", ns.IsRareBoss(261993))
 print(fails == 0 and "ORDRE DES BOSS OK" or (fails .. " ÉCHEC(S)"))
 os.exit(fails == 0 and 0 or 1)

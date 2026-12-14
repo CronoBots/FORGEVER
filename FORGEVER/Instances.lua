@@ -218,6 +218,7 @@ ns.BOSS_PATH = {
   [9015832] = { 9816, 10264, 10509, 10899, 10339, 10429, 10430, 16042, 10363 }, -- Pic Rochenoire supérieur
   [9020171] = { 10393, 11058, 14684, 10558, 10516, 10808, 11032, 11120, 10997, 10811, 10812, 11143 }, -- Stratholme, côté vivant
   [9025571] = { 11490, 13280, 14327, 14349, 11492, 16097 }, -- Hache-Tripes, est
+  [16554] = { 247195, 247206, 247209, 247198, 247207, 247234, 247231 }, -- Repaire des Noiregueules (le Béhémoth garde la descente vers Varrox)
 }
 local pathRank = {}
 for zid, list in pairs(ns.BOSS_PATH) do
@@ -235,31 +236,72 @@ end
 
 -- Boss « sautés » (encore debout alors qu'un boss plus loin est tombé) : pas entre boss qu'on fait dans l'ordre qu'on
 -- veut, ni à cause d'un boss qu'on peut tuer à tout moment (14/12/2026 : Maleki « sauté » à Stratholme UD après le
--- forgelame de la Garde noire). Sources : warcraft.wiki.gg (pages des donjons et des PNJ)
--- Boss d'une même étape, dans l'ordre qu'on veut
+-- forgelame de la Garde noire). Sources, relevées le 15/12/2026 : warcraft.wiki.gg (pages des donjons, des raids et des
+-- PNJ), guides Forever de Warcraft Tavern (warcrafttavern.com/forever/guides) et de method.gg ; Profondeurs des Saisons :
+-- games.gg et timesaver.gg (« pas d'ordre fixe »)
+-- Boss qu'on fait dans l'ordre qu'on veut les uns par rapport aux autres (un boss peut être dans plusieurs groupes ; deux
+-- boss d'un même groupe ne se rendent jamais « sautés »)
 ns.BOSS_FREE = {
-  [9020172] = { { 10436, 10437, 10438 } }, -- Stratholme UD : les trois ziggourats (Anastari, Nerub'enkan, Maleki)
+  [717] = { { 1663, 1666 }, { 1663, 1717 }, { 1663, 1716 } }, -- La Prison : aile gauche (Dextren) ou aile droite d'abord
+  [718] = { { 3671, 3669, 3670, 3673, 3674, 5775 } }, -- Cavernes des Lamentations : seigneurs crocs, Skum, Verdan (branches est et ouest)
+  [1176] = { { 7795, 8127, 7272, 7271, 7796, 7275 }, { 7795, 8127, 7272, 7271, 7267, 7797 } }, -- Zul'Farrak : un grand cercle
+  [1581] = { { 645, 647 }, { 645, 639 } }, -- Mortemines : Cookie, facultatif
+  [1584] = { { 9018, 9025, 9319, 9024, 9017, 9041, 9056, 9016, 9033, 8983, 9502, 9499 }, { 8929, 9019 } }, -- Profondeurs de Rochenoire
+  [2057] = { { 10508, 10505, 11261, 10901, 10504 }, { 10508, 1853 } }, -- Scholomance : les salles avant Gandling ; Ras, à côté
+  [2100] = { { 13282, 13601, 12225 }, { 13282, 12236, 12225 }, { 12258, 13601, 12225 }, { 12258, 12236, 12225 }, -- Maraudon : ailes orange et violette
+    { 12203, 13596, 12201 } },
+  [2717] = { { 12118, 11982 } }, -- Cœur du Magma : Lucifron se passe
+  [3456] = { { 15956, 15953, 15952, 15954, 15936, 16011, 16061, 16060, 16064, 16028, 15931, 15932, 15928 } }, -- Naxxramas : les quatre quartiers, dans l'ordre qu'on veut (des portes dans chacun)
+  [9020172] = { { 10436, 10437, 10438 } }, -- Stratholme UD : les trois ziggourats
+  [9025573] = { { 14326, 14322 }, { 14324, 11501 } }, -- Hache-tripes nord : Mol'dar et Kreeg, Cho'Rush et le roi Gordok
+  [16544] = { { 246008, 245999, 246003, 246017 } }, -- Cité de Dalaran
+  [16550] = { { 258924, 260042 } }, -- La cité Submergée : les deux perles
+  [16554] = { { 247195, 247206, 247209, 247198, 247207, 247231 }, { 247195, 247206, 247209, 247198, 247231, 247234 } }, -- Repaire des Noiregueules
+  [16597] = { { 250070, 250081, 257638, 249787, 253861, 250074, 250076, 250075, 250077 } }, -- Sommet d'Hyjal : les trois ailes, dans l'ordre qu'on veut
+  [16620] = { { 255391, 255997 }, { 255997, 256236, 257016 }, { 255997, 256236, 255702 } }, -- Prison d'Alcaz
+  [16667] = { { 253201, 261812, 261813, 262127, 261974, 261993, 262081 } }, -- La terrasse du Façonneur
+  [16871] = { { 259866, 259907, 259904, 259902, 259867 } }, -- Les profondeurs des Saisons : l'entrée choisit le premier
 }
--- Boss qu'on peut tuer à tout moment de la course (invoqués, ou qui changent de place)
+-- Boss qu'on peut tuer à tout moment de la course (invoqués, facultatifs, qui errent ou qui changent de place)
 ns.BOSS_ANYTIME = {
-  [11121] = true, [11120] = true, [11143] = true, -- Stratholme : forgelame et marteleur (plans), postier Malown (boîtes aux lettres)
+  [3653] = true, -- Cavernes des Lamentations : Kresh, qui erre dans l'eau
+  [7361] = true, -- Gnomeregan : Grubbis (événement d'Emi Courtemèche)
+  [7356] = true, -- Souilles de Tranchebauge : Plaiedevase (escorte de Belnistrasz)
+  [7273] = true, -- Zul'Farrak : Gahz'rilla (maillet), avant ou après la bataille de la pyramide
+  [8580] = true, [8443] = true, -- Temple d'Atal'Hakkar : Atal'alarion (statues), avatar d'Hakkar (événement)
+  [16059] = true, [9537] = true, -- Profondeurs de Rochenoire : Theldren (bannière), Hurley Souffle-noir (tonneaux)
+  [10506] = true, [16118] = true, [10433] = true, [10432] = true, -- Scholomance : Kirtonos, Kormok, Marduk, Vectus
+  [16080] = true, [10584] = true, -- Pic Rochenoire inférieur : Mor Sabot-gris, Urok Hurleruine (invoqués)
+  [16042] = true, -- Pic Rochenoire supérieur : seigneur Valthalak
+  [11120] = true, [11143] = true, -- Stratholme vivante : marteleur (plans), postier Malown (boîtes aux lettres)
+  [11121] = true, -- Stratholme UD : forgelame de la Garde noire (plans)
   [10435] = true, -- Stratholme UD : le magistrat Barthilas, au début, s'enfuit jusqu'à l'abattoir quand il vous voit
+  [16097] = true, -- Hache-tripes est : Isalien
+  [14506] = true, -- Hache-tripes ouest : seigneur Hel'nurath (rituel du destrier de l'effroi)
+  [247032] = true, -- Cité de Dalaran : Lyn l'Ignorée (secrète)
+  [263886] = true, -- La cité Submergée : élémentaire primordial (invoqué, facultatif)
+  [256035] = true, [250631] = true, -- Ruines de Lordaeron : Viktor l'Infâme (cheminée), l'Abandonné (statue)
 }
-local freeOf = {}
+local freeWith = {}
 for zid, sets in pairs(ns.BOSS_FREE) do
-  freeOf[zid] = {}
-  for _, set in ipairs(sets) do for _, npc in ipairs(set) do freeOf[zid][npc] = set end end
+  local t = {}
+  for _, set in ipairs(sets) do
+    for _, a in ipairs(set) do
+      t[a] = t[a] or {}
+      for _, b in ipairs(set) do if a ~= b then t[a][b] = true end end
+    end
+  end
+  freeWith[zid] = t
 end
--- Rang qui compte pour « sauté » : nil pour un boss sans combat numéroté ou qu'on tue à tout moment ; le premier de son
--- étape pour un boss qu'on fait dans l'ordre qu'on veut
+-- Deux boss d'une instance qu'on fait dans l'ordre qu'on veut l'un par rapport à l'autre
+function ns.BossFreeOrder(zid, a, b)
+  local t = freeWith[zid]
+  return t and t[a] and t[a][b] or false
+end
+-- Rang qui compte pour « sauté » : nil pour un boss sans combat numéroté ou qu'on tue à tout moment
 function ns.BossSkipRank(zid, npc)
   if not turn[npc] or ns.BOSS_ANYTIME[npc] then return nil end
-  local r = ns.BossPathRank(zid, npc)
-  for _, o in ipairs(freeOf[zid] and freeOf[zid][npc] or {}) do
-    local x = ns.BossPathRank(zid, o)
-    if x and r and x < r then r = x end
-  end
-  return r
+  return ns.BossPathRank(zid, npc)
 end
 
 -- Boss rares : ils n'apparaissent pas à chaque passage (« boss rare à différencier », 11/12/2026, capture d'Échine-de-pierre).
@@ -268,7 +310,8 @@ end
 local RARE = { [3586] = true, [3872] = true, [4425] = true, [4842] = true, [1720] = true, [5912] = true, [6228] = true, [7354] = true, -- Mortemines … Souilles
   [6488] = true, [6489] = true, [6490] = true, [10080] = true, [10081] = true, [10082] = true, [12237] = true, [8923] = true, -- Monastère, Zul'Farrak, Maraudon, Rochenoire
   [9217] = true, [9218] = true, [9219] = true, [9596] = true, [9718] = true, [10263] = true, [10376] = true, [10509] = true, -- Pic Rochenoire
-  [10393] = true, [10558] = true, [10809] = true, [11467] = true } -- Stratholme, Hache-tripes
+  [10393] = true, [10558] = true, [10809] = true, [11467] = true, -- Stratholme, Hache-tripes
+  [261993] = true } -- La terrasse du Façonneur : le roi Op (rare d'après warcraft.wiki.gg « Shaper's Terrace (instance) », 15/12/2026)
 function ns.IsRareBoss(npc) return RARE[npc] == true end
 -- L'étoile des ennemis rares, celle que le jeu pose sur le portrait de la cible
 ns.RARE_ATLAS = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Star"
