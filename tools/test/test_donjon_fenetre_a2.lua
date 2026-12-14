@@ -100,15 +100,27 @@ ns._DungeonState.allHeads = false
 ns:SetConfort("dwBossMax", 0)
 check("« Tous » : comme avant", #heads() == n)
 
--- Boss sautés : un boss plus loin tombé, celui d'avant est sauté
-kill(BARTH)
-local built = select(1, ns._DungeonBuild(UD))
-local skipped, aliveBefore = {}, 0
-for _, b in ipairs(built) do
-  if b.skipped then skipped[#skipped + 1] = b.npc end
-  if not b.dead and not ns.IsRareBoss(b.npc) and ns.BossTurn(b.npc) and ns.BossTurn(b.npc) < ns.BossTurn(BARTH) then aliveBefore = aliveBefore + 1 end
+-- Boss sautés : un boss plus loin tombé, ceux d'avant encore debout sont sautés. Pas entre ziggourats (dans l'ordre qu'on
+-- veut), ni à cause d'un boss qu'on tue à tout moment (forgelame de la Garde noire, Barthilas qui s'enfuit) : 14/12/2026,
+-- Maleki « sauté » après le forgelame
+local function skippedNow()
+  local t, n = {}, 0
+  for _, b in ipairs((ns._DungeonBuild(UD))) do if b.skipped then t[b.npc] = true; n = n + 1 end end
+  return t, n
 end
-check("Barthilas vaincu : les boss d'avant encore debout sont sautés", #skipped == aliveBefore and aliveBefore > 0, #skipped .. " / " .. aliveBefore)
+local ANA, NERUB, MALEKI, SMITH, RAM = 10436, 10437, 10438, 11121, 10439
+kill(NERUB)
+local sk, nsk = skippedNow()
+check("ziggourats dans l'ordre qu'on veut : Anastari et Maleki pas sautés", nsk == 0, nsk)
+kill(SMITH); kill(BARTH)
+sk, nsk = skippedNow()
+check("forgelame et Barthilas, tués à tout moment : personne de sauté", nsk == 0, nsk)
+kill(RAM)
+sk, nsk = skippedNow()
+local anaDead = ns._DungeonState.killed[ANA]
+check("Ramstein vaincu : les ziggourats encore debout sont sautés, pas le baron", sk[MALEKI] and (anaDead or sk[ANA]) and not sk[BARON]
+  and nsk == (anaDead and 1 or 2), nsk)
+local built = select(1, ns._DungeonBuild(UD))
 -- En liste : le nom, l'heure, « sauté »
 ns:SetConfort("dwBossList", true)
 H = heads()
@@ -138,6 +150,7 @@ for _, h in ipairs(heads()) do if h.npc == target.npc then wished = h.wish._show
 check("objet sur ta liste de souhaits : étoile sur son boss", wished == true)
 wl[itemOf] = nil
 
+ns._DungeonState.killed[RAM] = nil -- (Ramstein, visé par la quête, encore debout)
 -- Quête de ton journal qui vise un boss : « ! » sur son portrait ; toutes les quêtes avec leur compte
 -- (6163 : un objet sur Ramstein le Glouton, d'après les objectifs de la base)
 local qid, qnpc = 6163, 10439

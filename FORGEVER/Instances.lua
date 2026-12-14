@@ -233,6 +233,35 @@ function ns.BossPathRank(zid, npc)
   return t and (r and 1000 + t or t)
 end
 
+-- Boss « sautés » (encore debout alors qu'un boss plus loin est tombé) : pas entre boss qu'on fait dans l'ordre qu'on
+-- veut, ni à cause d'un boss qu'on peut tuer à tout moment (14/12/2026 : Maleki « sauté » à Stratholme UD après le
+-- forgelame de la Garde noire). Sources : warcraft.wiki.gg (pages des donjons et des PNJ)
+-- Boss d'une même étape, dans l'ordre qu'on veut
+ns.BOSS_FREE = {
+  [9020172] = { { 10436, 10437, 10438 } }, -- Stratholme UD : les trois ziggourats (Anastari, Nerub'enkan, Maleki)
+}
+-- Boss qu'on peut tuer à tout moment de la course (invoqués, ou qui changent de place)
+ns.BOSS_ANYTIME = {
+  [11121] = true, [11120] = true, [11143] = true, -- Stratholme : forgelame et marteleur (plans), postier Malown (boîtes aux lettres)
+  [10435] = true, -- Stratholme UD : le magistrat Barthilas, au début, s'enfuit jusqu'à l'abattoir quand il vous voit
+}
+local freeOf = {}
+for zid, sets in pairs(ns.BOSS_FREE) do
+  freeOf[zid] = {}
+  for _, set in ipairs(sets) do for _, npc in ipairs(set) do freeOf[zid][npc] = set end end
+end
+-- Rang qui compte pour « sauté » : nil pour un boss sans combat numéroté ou qu'on tue à tout moment ; le premier de son
+-- étape pour un boss qu'on fait dans l'ordre qu'on veut
+function ns.BossSkipRank(zid, npc)
+  if not turn[npc] or ns.BOSS_ANYTIME[npc] then return nil end
+  local r = ns.BossPathRank(zid, npc)
+  for _, o in ipairs(freeOf[zid] and freeOf[zid][npc] or {}) do
+    local x = ns.BossPathRank(zid, o)
+    if x and r and x < r then r = x end
+  end
+  return r
+end
+
 -- Boss rares : ils n'apparaissent pas à chaque passage (« boss rare à différencier », 11/12/2026, capture d'Échine-de-pierre).
 -- Le rang « rare » du jeu ne suffit pas : Edwin VanCleef ou Timmy le Cruel le portent et sont toujours là. Source : guides des
 -- donjons WoW Forever de Warcraft Tavern (warcrafttavern.com/forever/guides), recoupés avec ce rang, relevés le 11/12/2026.

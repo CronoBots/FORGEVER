@@ -350,8 +350,9 @@ local function build(zid)
     for _, b in ipairs(all) do b.absent = ns.IsRareBoss(b.npc) and not b.dead end
   end
   -- Boss sautés : encore debout alors qu'un boss plus loin dans le donjon est tombé (les rares ne comptent pas, ni les
-  -- PNJ sans combat numéroté par le jeu ; « plus loin » : dans le sens du donjon)
-  local function rank(b) return ns.BossTurn and ns.BossTurn(b.npc) and (ns.BossPathRank and ns.BossPathRank(zid, b.npc) or ns.BossTurn(b.npc)) end
+  -- PNJ sans combat numéroté, ni les boss qu'on tue à tout moment ; « plus loin » : dans le sens du donjon, les boss d'une
+  -- même étape au même rang : Instances.lua)
+  local function rank(b) return ns.BossSkipRank and ns.BossSkipRank(zid, b.npc) end
   local far = 0
   for _, b in ipairs(all) do
     local t = b.dead and not ns.IsRareBoss(b.npc) and rank(b)
