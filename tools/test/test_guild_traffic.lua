@@ -103,6 +103,40 @@ from("Thrallia-Hurlesang", "P", record("zz"))
 RunTimers()
 check("empreinte mal formée : ignorée", (kinds().W or 0) == 0)
 
+-- Métier qui n'a plus de recettes chez le joueur (15/12/2026 : un chasseur montré enchanteur, liste lue par une ancienne
+-- version dans la fenêtre d'un autre) : sa fiche, envoyée par lui, la fait sortir ; une liste vide aussi
+local th = ns:GuildDB().members["Thrallia-Hurlesang"]
+th.recipes = { Couture = "i1,i2", Enchantement = "i16207,i12810" }
+from("Thrallia-Hurlesang", "P", record(ns.RecipeSig("i1,i2"))); RunTimers()
+th = ns:GuildDB().members["Thrallia-Hurlesang"]
+check("métier absent de ses empreintes : sa vieille liste sort de la fiche", th.recipes.Enchantement == nil and th.recipes.Couture == "i1,i2")
+local function knows(item) for _, n in ipairs(ns:GuildRecipeIndex()["i" .. item] or {}) do if n == "Thrallia-Hurlesang" then return true end end return false end
+check("… elle n'est plus comptée parmi ceux qui la font", not knows(12810) and knows(1))
+from("Thrallia-Hurlesang", "R", "Thrallia-Hurlesang^Couture^"); RunTimers()
+check("liste vide envoyée par le joueur : acceptée, plus comptée", ns:GuildDB().members["Thrallia-Hurlesang"].recipes.Couture == "" and not knows(1))
+local f0 = { strsplit("^", record("x")) }
+f0[25] = ""
+th.recipes = { Couture = "i1" }
+from("Thrallia-Hurlesang", "P", table.concat(f0, "^")); RunTimers()
+check("plus aucune empreinte : plus aucune liste", next(ns:GuildDB().members["Thrallia-Hurlesang"].recipes) == nil)
+local f1 = { strsplit("^", record("x")) }
+for i = 25, #f1 do f1[i] = nil end
+ns:GuildDB().members["Thrallia-Hurlesang"].recipes = { Couture = "i1" }
+from("Thrallia-Hurlesang", "P", table.concat(f1, "^")); RunTimers()
+check("ancienne version sans empreintes : rien retiré", ns:GuildDB().members["Thrallia-Hurlesang"].recipes.Couture == "i1")
+
+-- Côté expéditeur : un métier déjà partagé, sans recettes aujourd'hui, part en liste vide (une fois)
+mine.recipesT = { ["Travail du cuir"] = 1, ["Enchantement"] = 1 }
+NOW = NOW + 40; SENT = {}
+ns:GuildBroadcastMe(0); RunTimers()
+k, txt = kinds()
+check("métier sans recettes aujourd'hui : liste vide envoyée", txt:find("R~" .. myName .. "^Enchantement^", 1, true) ~= nil)
+NOW = NOW + 40; SENT = {}
+ns:GuildBroadcastMe(0); RunTimers()
+k, txt = kinds()
+check("… une seule fois", txt:find("Enchantement", 1, true) == nil)
+mine.recipesT = nil
+
 -- Sorties : pas renvoyées si un autre officier vient de le faire pour l'arrivant
 ns:GuildCreateEvent("MC samedi 21h"); RunTimers()
 local id, e = next(ns:GuildDB().events)

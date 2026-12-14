@@ -1408,13 +1408,15 @@ local function decodeRecord(s)
   local os = f[22] and clean(f[22]:match(";(.*)$"), 60) or nil
   if os and os == ms then os = nil end
   local avail = f[11] and f[11]:match("^[01]+$") and #f[11] <= 21 and f[11] or ""
-  -- Empreintes des recettes (25e champ) : métiers connus seulement, 12 au plus
-  local rsig, nsig = nil, 0
+  -- Empreintes des recettes (25e champ) : métiers connus seulement, 12 au plus. Champ présent mais vide : aucune
+  -- liste de recettes ; complet (rsigAll) : tous les métiers qui en ont une y sont
+  local rsig, nsig, rsigAll = nil, 0, false
   if f[25] and #f[25] <= 400 then
+    rsig, rsigAll = {}, true
     for pn, s in f[25]:gmatch("([^,=]+)=(%x+%.%d+)") do
       nsig = nsig + 1
-      if nsig > 12 then break end
-      if profName(pn) == pn and #s <= 16 then rsig = rsig or {}; rsig[pn] = s end
+      if nsig > 12 then rsigAll = false; break end
+      if profName(pn) == pn and #s <= 16 then rsig[pn] = s else rsigAll = false end
     end
   end
   -- Familier (27e champ) : numéro d'affichage et scène bornés, nom sans codes d'affichage
@@ -1430,7 +1432,7 @@ local function decodeRecord(s)
     -- Temps de recharge des fabrications (20e champ, 3.9) : « clé:échéance,… »
     cds = ns.ParseCooldownString and ns.ParseCooldownString(f[20]) or nil,
     dual = dual, specs = specs, ms = ms, os = os, weeks = decodeWeeks(f[26]) or decodeWeeks(f[23]), sex = num(f[24], 2, 3),
-    rsig = rsig, pet = (f[2] == "HUNTER" or f[2] == "WARLOCK") and pet or nil,
+    rsig = rsig, rsigAll = rsigAll or nil, pet = (f[2] == "HUNTER" or f[2] == "WARLOCK") and pet or nil,
     -- Apparence portée (28e champ) : gardée seulement si elle se lit, longueur bornée
     look = (ns.isStr(f[28]) and #f[28] <= 400 and ns.ParseLook(f[28])) and f[28] or nil,
     -- Raids déjà faits cette semaine (29e champ) ; nil : version plus ancienne, on ne sait pas
@@ -1613,6 +1615,18 @@ function ns:GuildBroadcastMe(delay, full)
             send("R", name .. "^" .. prof .. "^" .. list)
           end
         end
+        -- Métier déjà partagé qui n'a plus de recettes (abandonné, ou liste d'une fenêtre qui n'était pas la tienne, lue
+        -- par une ancienne version) : liste vide, pour que la guilde ne te compte plus parmi ceux qui savent les faire.
+        -- Les versions déjà installées l'acceptent (15/12/2026 : un chasseur montré enchanteur)
+        for prof in pairs(rec.recipesT or {}) do
+          if not (rec.recipes and rec.recipes[prof]) and profName(prof) == prof then
+            local key = g .. "^" .. name .. "^" .. prof
+            if all or sentRecipes[key] ~= "" then
+              sentRecipes[key] = ""
+              send("R", name .. "^" .. prof .. "^")
+            end
+          end
+        end
       end
     end
     -- Copie locale de tes propres fiches
@@ -1620,7 +1634,7 @@ function ns:GuildBroadcastMe(delay, full)
       if rec.guild == g then
         local _, r = decodeRecord(encodeRecord(name, rec, main ~= name and main or nil))
         r.recipes = rec.recipes
-        r.rsig = nil
+        r.rsig, r.rsigAll = nil, nil
         r.seen = time()
         d.members[name] = r
       end
@@ -1962,9 +1976,13 @@ local function handle(sender, kind, payload)
     d.members[name] = rec
     if d.retracted then d.retracted[name] = nil end
     -- Empreintes des recettes (versions récentes) : on ne redemande que les listes qu'on n'a pas à jour
-    local sig = rec.rsig
-    rec.rsig = nil
+    local sig, all = rec.rsig, rec.rsigAll
+    rec.rsig, rec.rsigAll = nil, nil
     if sig then
+      -- Fiche envoyée par le joueur : un métier absent de ses empreintes n'a plus de recettes chez lui (métier abandonné,
+      -- ou recettes d'une fenêtre qui n'était pas la sienne, lues par une ancienne version). Sa liste sort de la fiche,
+      -- sinon il resterait compté parmi ceux qui savent les faire (15/12/2026 : un chasseur montré enchanteur)
+      if all then for prof in pairs(rec.recipes) do if not sig[prof] then rec.recipes[prof] = nil end end end
       for prof, s in pairs(sig) do
         if recipeSig(rec.recipes[prof]) ~= s then wantRecipes(sender, name, prof, s) end
       end
@@ -2044,7 +2062,7 @@ local function handle(sender, kind, payload)
     rec.seen = math.max(old and old.seen or 0, math.min(time(), rec.t or 0))
     d.members[name] = rec
     local sig = rec.rsig
-    rec.rsig = nil
+    rec.rsig, rec.rsigAll = nil, nil -- (copie d'un autre membre : elle peut manquer de listes, rien n'est retiré)
     for prof, s in pairs(sig or {}) do
       if recipeSig(rec.recipes[prof]) ~= s then
         relayWant[name .. "=" .. prof] = s
