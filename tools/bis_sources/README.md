@@ -23,6 +23,9 @@ pages. `wowsims.txt` donne la version de WoWSims reprise. Premier relevé : 8 d�
 l'ouverture des raids : Icy Veins (3 pages changées), Wowhead (4), Method (4), WoWSims (set d'ours), Overgear (aucune).
 Relu le 13 décembre : Wowhead (7 pages changées : Affliction, Armes, Équilibre, prêtre Sacré, druide Restauration,
 Vindicte, Ombre), Icy Veins et Overgear (aucune), Method et WoWSims (relus le même jour).
+Relu le 15 décembre : Method (3 pages de guerrier : Protection change de plastron), Wowhead (6 pages : Affliction,
+Maîtrise des bêtes, Farouche, paladin Sacré, guerrier Protection, druide Restauration), Icy Veins (pages du 12 décembre :
+enchantements et listes de raid, avant raid inchangé), Overgear (aucune), WoWSims (sets inchangés).
 
 Une seule liste de raid existe le 11 décembre : druide Restauration chez Wowhead, présentée comme expérimentale. Le butin
 de raid d'une page n'entre pas dans ces fichiers : il reste classé par les poids de stats. Quand au moins deux guides
