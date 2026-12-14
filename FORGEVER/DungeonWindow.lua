@@ -242,6 +242,7 @@ local function build(zid)
   -- Équipement et spé de chaque membre, date du jour : lus une fois, pas pour chaque objet
   for _, g in ipairs(group) do g.gear, g.key = ns.ParseGear(g.rec.gear), ns.ProfileKeyOf(g.rec) end
   local today = ns.ContentToday()
+  local wantGroup = ns:ConfortOn("dwGroupLoot") -- (coupé : rien à chercher pour les autres)
   for _, g in ipairs(groups) do
     -- (boss que seul l'autre camp affronte : amical pour toi, ni à vaincre ni à attendre, BossInfo.lua)
     if g.kind == "boss" and not (ns.BossOtherSide and ns.BossOtherSide(g.npc)) then
@@ -256,7 +257,7 @@ local function build(zid)
         isMine[x.d.id] = true
         if not dead then mine[#mine + 1] = { d = x.d, gain = x.gain, pct = x.pct, npc = g.npc, group = groupNeeds(x.d.id, group) } end
       end
-      for _, x in ipairs(#group > 0 and not dead and g.items or {}) do
+      for _, x in ipairs(#group > 0 and not dead and wantGroup and g.items or {}) do
         if not isMine[x.d.id] and ns:IsOpen(x.d, today) then
           local need = groupNeeds(x.d.id, group)
           if #need > 0 then forGroup[#forGroup + 1] = { d = x.d, npc = g.npc, group = need, best = need[1].gain } end

@@ -342,6 +342,67 @@ end
 local function rollArt(tex, atlas, file)
   if not (ns.GameArt and ns.GameArt(tex, atlas)) then tex:SetTexture(file); tex:Show() end
 end
+-- Ce que l'objet apporte : à toi (si c'est une amélioration), et à chaque membre du groupe qui a l'addon (d'après
+-- l'équipement qu'il partage, comme dans la fenêtre du donjon). Le plus gros gain d'abord
+local function whoNeeds(id, link, up)
+  local out = {}
+  local itemID = tonumber(link:match("item:(%d+)"))
+  if up then
+    local ok, gain = pcall(ns.UpgradeGain, ns, link)
+    if ok and num(gain) and gain > 0.05 then out[#out + 1] = { me = true, gain = gain } end
+  end
+  local okG, group = pcall(ns.GroupMembersWithAddon, ns)
+  for _, g in ipairs(itemID and okG and type(group) == "table" and group or {}) do
+    local ok, gain = pcall(ns.MemberUpgrade, ns, g.rec, itemID)
+    if ok and num(gain) then out[#out + 1] = { name = g.name, class = g.rec and g.rec.class, gain = gain } end
+  end
+  table.sort(out, function(a, b) return a.gain > b.gain end)
+  return out
+end
+local WHO_MAX = 4
+local function whoText(list)
+  local parts, firsts = {}, {}
+  local function first(g) return ((ns.ShortName and ns.ShortName(g.name) or g.name):gsub(" .*$", "")) end
+  for _, g in ipairs(list) do if not g.me then firsts[first(g)] = (firsts[first(g)] or 0) + 1 end end
+  for k, g in ipairs(list) do
+    if k > WHO_MAX then parts[#parts + 1] = "|cff9d9d9d+" .. (#list - k + 1) .. "|r" break end
+    local name = g.me and "|cffffd100" .. ns.FrEn("Toi", "You") .. "|r"
+      or "|cff" .. color(g.class) .. (firsts[first(g)] > 1 and (ns.ShortName and ns.ShortName(g.name) or g.name) or first(g)) .. "|r"
+    parts[#parts + 1] = name .. string.format(" |cff33dd55+%.1f|r", g.gain)
+  end
+  return table.concat(parts, "   ")
+end
+-- La bande au-dessus de la fenêtre du jet (demandé le 14/12/2026 : « optimiser le cadre avec les jets de besoin
+-- cupidité ») : le cadre des infobulles du jeu, posé sur elle et caché avec elle. Le jeu laisse 33 points entre deux jets
+-- (100 réservés pour une fenêtre de 67 : GroupLootContainer_Update) : la bande y tient sans rien recouvrir
+local function showWho(frame, m, list)
+  if #list == 0 or not ns:ConfortOn("rollWho") then if m.who then m.who:Hide() end return end
+  if not m.who then
+    local w = CreateFrame("Frame", nil, frame, "TooltipBackdropTemplate")
+    w:SetHeight(24); w:EnableMouse(false)
+    w:SetPoint("BOTTOM", frame, "TOP", 0, 5) -- (au-dessus de sa bordure, 4 points plus large que le cadre)
+    w.text = ns.TrFS(w:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
+    w.text:SetPoint("CENTER", 0, 0); w.text:SetWordWrap(false)
+    m.who = w
+  end
+  ns.SetShownText(m.who.text, whoText(list))
+  local tw = m.who.text:GetStringWidth()
+  m.who:SetWidth(math.max(80, math.min(277, (num(tw) or 200) + 20)))
+  m.who:Show()
+end
+local function makeMarks(frame)
+  local icon = frame.IconFrame or frame
+  local m = {}
+  m.star = icon:CreateTexture(nil, "OVERLAY", nil, 7)
+  m.star:SetSize(18, 18); m.star:SetPoint("TOPLEFT", icon, "TOPLEFT", -6, 6)
+  m.arrow = icon:CreateTexture(nil, "OVERLAY", nil, 7)
+  m.arrow:SetSize(18, 18); m.arrow:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 5, -5)
+  rollArt(m.star, "PetJournal-FavoritesIcon", "Interface\\Common\\FavoritesIcon")
+  rollArt(m.arrow, "bags-greenarrow", "Interface\\Buttons\\UI-MicroStream-Green")
+  m.star:Hide(); m.arrow:Hide()
+  rollMarks[frame] = m
+  return m
+end
 local markRoll
 markRoll = function(frame, again)
   local m = rollMarks[frame]
@@ -350,6 +411,9 @@ markRoll = function(frame, again)
   local itemID = link and tonumber(link:match("item:(%d+)"))
   local wish = itemID and ns.Wishlist and ns:Wishlist()[itemID] and true or false
   local up = link and rollUpgrade(id, link) or false
+  local who = link and ns:ConfortOn("rollWho") and whoNeeds(id, link, up) or {}
+  if #who > 0 then m = m or makeMarks(frame) end
+  if m then showWho(frame, m, who) end
   if not (wish or up) then
     if m then m.star:Hide(); m.arrow:Hide() end
     -- Objet pas encore connu du client : un seul nouvel essai, s'il s'agit toujours du même jet
@@ -358,17 +422,7 @@ markRoll = function(frame, again)
     end
     return
   end
-  if not m then
-    local icon = frame.IconFrame or frame
-    m = {}
-    m.star = icon:CreateTexture(nil, "OVERLAY", nil, 7)
-    m.star:SetSize(18, 18); m.star:SetPoint("TOPLEFT", icon, "TOPLEFT", -6, 6)
-    m.arrow = icon:CreateTexture(nil, "OVERLAY", nil, 7)
-    m.arrow:SetSize(18, 18); m.arrow:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 5, -5)
-    rollArt(m.star, "PetJournal-FavoritesIcon", "Interface\\Common\\FavoritesIcon")
-    rollArt(m.arrow, "bags-greenarrow", "Interface\\Buttons\\UI-MicroStream-Green")
-    rollMarks[frame] = m
-  end
+  m = m or makeMarks(frame)
   m.star:SetShown(wish); m.arrow:SetShown(up)
 end
 local rollHooked = false
@@ -380,7 +434,7 @@ local function rollFrames()
   end
   return out
 end
-ns.ConfortWhen("rollMarks", function(on)
+ns.ConfortWhen({ "rollMarks", "rollWho" }, function(on)
   if on and not rollHooked then
     rollHooked = true
     for _, f in ipairs(rollFrames()) do f:HookScript("OnShow", function(self) markRoll(self) end) end
@@ -399,6 +453,8 @@ ns.ConfortDefine("donjons", "Butin du groupe", {
   { key = "rollAdvice", opt = "rollAdvice", label = "Conseil aux jets de butin", desc = "Un mot à l'écran quand l'objet à jouer est une amélioration pour toi." },
   { key = "rollMarks", label = "Étoile et flèche sur les jets", def = false, ofa = "gearValue", ofaDef = true,
     desc = "Sur la fenêtre où tu choisis Besoin ou Cupidité : une étoile pour un objet de ta liste de souhaits, une flèche pour une amélioration." },
+  { key = "rollWho", parent = "rollMarks", label = "Le gain, et à qui d'autre il sert", def = true,
+    desc = "Au-dessus de la fenêtre du jet : ce que l'objet t'apporte, et aux membres du groupe qui ont l'addon, du plus gros gain au plus petit." },
   { key = KEY, label = "Jets de butin du groupe", def = false,
     desc = "Qui a pris besoin ou cupidité, les dés, le gagnant, et ce que l'objet t'apporte. La fenêtre se range toute seule.",
     more = { { key = "rollShow", kind = "action", button = "Derniers résultats…", run = function() ns:ShowRolls() end } } },

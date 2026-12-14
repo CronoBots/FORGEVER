@@ -121,6 +121,25 @@ end
 ns:RefreshDungeonWindow()
 check("membre du groupe : équipement lu une fois pour " .. nMU .. " objets", nMU > 20 and same)
 check("rien d'ajouté à sa fiche de guilde", mate.key == nil and type(mate.gear) == "string")
+-- « Le butin pour le groupe » (montré au départ) : coupé, plus de sections pour les autres, rien cherché pour eux
+ns.MemberUpgrade = function() return 12.5, 10 end
+local _, _, _, gb, gn, gt = ns._DungeonBuild(1584)
+check("butin pour le groupe montré au départ", ns:ConfortOn("dwGroupLoot") and gn == 1 and #gb + #gt > 0, #gb + #gt)
+ns:SetConfort("dwGroupLoot", false); RunTimers()
+_, _, _, gb, gn, gt = ns._DungeonBuild(1584)
+check("butin pour le groupe caché : ni sur les boss, ni sur les monstres", #gb == 0 and #gt == 0, #gb + #gt)
+local sect = false
+for _, b in ipairs(WFODungeonFrame.lines) do
+  local t = b._shown and type(b.text) == "table" and b.text._text or ""
+  sect = sect or tostring(t):find("Pour le groupe", 1, true) ~= nil
+end
+check("caché : pas de section « Pour le groupe » dans la fenêtre", not sect)
+ns:SetConfort("dwGroupLoot", true); RunTimers()
+for _, b in ipairs(WFODungeonFrame.lines) do
+  local t = b._shown and type(b.text) == "table" and b.text._text or ""
+  sect = sect or tostring(t):find("Pour le groupe", 1, true) ~= nil
+end
+check("remis : la section revient", sect)
 ns.MemberUpgrade, ns.GroupMembersWithAddon = oMU, oGM
 
 -- Boutons de l'en-tête : le survol va au bout (comme le jeu, couleur en trois nombres exigée)
