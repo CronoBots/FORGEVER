@@ -21,6 +21,16 @@ local s = ns.TaintSuspects()
 check(s:find("MerchantFrame.selectedTab", 1, true) == 1, "valeur touchée par nous nommée en premier : " .. s)
 check(s:find("BankFrame.BankPanel.bankType[Bagnon]", 1, true) ~= nil, "valeur touchée par un autre addon, avec son nom")
 check(not s:find("price", 1, true), "valeurs intactes non citées")
+-- Gestionnaire de fenêtres du jeu et carte du monde surveillés aussi
+local oldUP, oldWM = UIPanelWindows, WorldMapFrame
+UIPanelWindows = { MerchantFrame = { area = "left" } }
+WorldMapFrame = { isMaximized = false }
+tainted[UIPanelWindows.MerchantFrame] = { area = "FORGEVER" }
+tainted[WorldMapFrame] = { isMaximized = "FORGEVER" }
+s = ns.TaintSuspects()
+check(s:find("UIPanelWindows.MerchantFrame.area", 1, true) ~= nil, "gestionnaire de fenêtres du jeu touché : nommé")
+check(s:find("WorldMapFrame.isMaximized", 1, true) ~= nil, "carte du monde touchée : nommée")
+UIPanelWindows, WorldMapFrame = oldUP, oldWM
 
 -- Bout à bout : l'événement du jeu → sauvegarde → message de guilde
 local sent

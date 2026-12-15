@@ -69,8 +69,10 @@ end
 -- valeur. On regarde ce que lisent les clics sur les objets des sacs (marchand, banque, fenêtres ouvertes, fonctions
 -- appelées) : le rapport dit alors « MerchantFrame.selectedTab » au lieu de rien. Ce qu'un autre addon a touché est
 -- noté avec son nom entre crochets. Lecture seule : rien n'est modifié.
+-- Gestionnaire de fenêtres du jeu (UIPanelWindows) et carte du monde aussi : marchand, banque et courrier ouverts au nom
+-- de FORGEVER (rapport d'Aswald Balthazar, 3.10.2) font penser à lui ; la carte, l'addon la ferme (HideUIPanel).
 local WATCH = { "MerchantFrame", "BankFrame", "StackSplitFrame", "ContainerFrameCombinedBags", "AuctionHouseFrame", "TradeFrame",
-  "MailFrame", "GuildBankFrame", "StaticPopupDialogs", "StaticPopup1" }
+  "MailFrame", "GuildBankFrame", "StaticPopupDialogs", "StaticPopup1", "UIPanelWindows", "WorldMapFrame" }
 local FUNCS = { "MerchantFrame_ResetRefundItem", "ContainerFrame_GetExtendedPriceString", "BankUtil_IsAccountBankDepositRefundable",
   "ContainerFrameItemButton_OnClick", "ContainerFrameItemButton_OnModifiedClick", "HandleModifiedItemClick", "StaticPopup_Show",
   "UseContainerItem", "C_Container", "ShowUIPanel", "HideUIPanel", "UpdateUIPanelPositions", "UpdateContainerFrameAnchors",
