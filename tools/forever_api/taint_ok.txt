@@ -31,6 +31,3 @@ DressUpLink Ctrl + clic : cabine d'essayage (ancien nom)
 HandleModifiedItemClick Maj ou Ctrl + clic sur un objet : lien dans la discussion ou essayage (fonction prévue pour les addons)
 SetItemRef clic sur un lien de la discussion de guilde : infobulle du lien, comme un clic dans la discussion du jeu
 GameTooltip_ShowCompareItem comparaison avec l'objet porté dans nos infobulles (infobulles faites pour les addons)
-# Fenêtres du jeu fermées par son gestionnaire de fenêtres : HideUIPanel passe la main à son code protégé
-# (UIParentPanelManager.lua : FramePositionDelegate) pour les fenêtres qu'il gère, dont la carte du monde
-HideUIPanel carte du monde fermée quand un donjon y est ouvert dans notre fenêtre

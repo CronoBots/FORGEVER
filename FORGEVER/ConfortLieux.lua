@@ -301,13 +301,14 @@ local function openDungeon(zid)
   h.instSel, h.instTab, h.instBoss, h.instQuest, h.bossOff, h.lootOff = zid, "boss", false, false, 0, 0
   if h.scroll and h.scroll.SetVerticalScroll then h.scroll:SetVerticalScroll(0) end
   ns:ShowHub("instances")
-  if calm() and HideUIPanel and WorldMapFrame and WorldMapFrame:IsShown() then pcall(HideUIPanel, WorldMapFrame) end
+  -- La carte du monde reste ouverte (Échap ou sa croix) : fermée par l'addon (HideUIPanel), le gestionnaire de fenêtres
+  -- du jeu passait au nom de FORGEVER, et marchand, banque ou courrier ouverts ensuite pouvaient bloquer un clic dans
+  -- les sacs (UseContainerItem, rapport d'Aswald Balthazar).
 end
 -- Un livre de bibliothèque : la page des livres (HubLivres.lua), où chacun se trouve et à qui le rapporter, ce livre
 -- amené dans la liste et surligné
 local function openBooks(q)
   if not (q and ns.ShowBook and ns.ShowBook(q)) then ns:ShowHub("books") end
-  if calm() and HideUIPanel and WorldMapFrame and WorldMapFrame:IsShown() then pcall(HideUIPanel, WorldMapFrame) end
 end
 -- Un raid pas encore ouvert : sa date (seulement pour les raids, l'index des instances est long à construire)
 local function notOpen(zid)
@@ -577,7 +578,6 @@ local function openMenu()
   ns._OpenChoiceMenu(button, l, function(key)
     if key == "" then
       ns:ShowSettings("carte")
-      if calm() and HideUIPanel then pcall(HideUIPanel, WorldMapFrame) end
       return
     end
     ns:SetConfort(key, not ns:Confort(key))

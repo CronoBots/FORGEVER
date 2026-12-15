@@ -14,6 +14,7 @@ ns.UPDATE_NOTES = {
       { g = 4, t = "« Sauté » seulement à raison", d = "Là où l'ordre des boss est libre, comme à Stratholme, plus aucun boss n'est marqué sauté à tort." },
       { g = 4, t = "Artisans de la guilde justes", d = "Un membre n'est plus montré comme artisan d'un métier qu'il n'a pas." },
       { g = 4, t = "Barre de la minicarte complète", d = "Elle range aussi les boutons qu'elle oubliait." },
+      { g = 4, t = "Clic dans les sacs plus bloqué chez le marchand", d = "Ouvrir un donjon depuis la carte du monde laisse la carte ouverte : ferme-la avec Échap." },
     },
     en = {
       { g = 2, t = "Gain on loot rolls", c = "Gain on loot rolls", s = "What the item brings you, and who else in your group it helps.", i = "INV_Misc_Dice_01", o = "set:rollWho", d = "Above the roll window: what the item brings you, and who else in your group it helps. Comes with \"Star and arrow on rolls\", in Settings." },
@@ -26,6 +27,7 @@ ns.UPDATE_NOTES = {
       { g = 4, t = "\"Skipped\" only when it's true", d = "Where bosses can be done in any order, like Stratholme, no boss is wrongly marked skipped anymore." },
       { g = 4, t = "Accurate guild crafters", d = "A member is no longer shown as a crafter of a profession they don't have." },
       { g = 4, t = "Complete minimap bar", d = "It also tidies the buttons it used to miss." },
+      { g = 4, t = "Bag clicks no longer blocked at vendors", d = "Opening a dungeon from the world map leaves the map open: close it with Escape." },
     },
   },
   { v = "3.10.2",

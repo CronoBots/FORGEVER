@@ -18,6 +18,7 @@ Depuis la 3.9.5, chaque version a les mêmes notes en français et en anglais (C
 - **« Sauté » seulement à raison.** Là où l'ordre des boss est libre, comme à Stratholme, plus aucun boss n'est marqué sauté à tort.
 - **Artisans de la guilde justes.** Un membre n'est plus montré comme artisan d'un métier qu'il n'a pas.
 - **Barre de la minicarte complète.** Elle range aussi les boutons qu'elle oubliait.
+- **Clic dans les sacs plus bloqué chez le marchand.** Ouvrir un donjon depuis la carte du monde laisse la carte ouverte : ferme-la avec Échap.
 
 ## 3.10.2
 ### Important

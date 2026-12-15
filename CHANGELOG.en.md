@@ -18,6 +18,7 @@ Since 3.9.5, every version has the same notes in English and in French (CHANGELO
 - **"Skipped" only when it's true.** Where bosses can be done in any order, like Stratholme, no boss is wrongly marked skipped anymore.
 - **Accurate guild crafters.** A member is no longer shown as a crafter of a profession they don't have.
 - **Complete minimap bar.** It also tidies the buttons it used to miss.
+- **Bag clicks no longer blocked at vendors.** Opening a dungeon from the world map leaves the map open: close it with Escape.
 
 ## 3.10.2
 ### Important
