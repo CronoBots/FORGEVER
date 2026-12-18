@@ -25,6 +25,7 @@ ConfortQuetesFRData.lua
 ConfortButinQuetesData.lua
 ConfortQuetes.lua
 QuetesCarte.lua
+QuetesCible.lua
 Preparation.lua
 PrepWindow.lua
 HubQuetesClasse.lua
