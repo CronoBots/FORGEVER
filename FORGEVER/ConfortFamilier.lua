@@ -46,7 +46,7 @@ ns.ConfortDefine("donjons", "Champs de bataille", {
   { key = "bgHelperBases", parent = "bgHelper", label = "Bases et tours attaquées", desc = "Le temps qui reste avant la prise, si personne ne la défend (Arathi, Alterac).", def = true },
   { key = "bgHelperFlags", parent = "bgHelper", label = "Drapeaux", desc = "Hors de leur base depuis combien de temps, et qui les porte quand le jeu l'annonce (Goulet des Chanteguerres).", def = true },
   { key = "bgHelperScore", parent = "bgHelper", label = "Score et fin estimée", desc = "Les points de chaque camp, ce qui leur manque, et qui gagnera au rythme des bases tenues.", def = true },
-  { key = "bgHelperTeams", parent = "bgHelper", label = "Équipes", desc = "Joueurs, soigneurs et classes de chaque camp, et le rang moyen des joueurs croisés.", def = true },
+  { key = "bgHelperTeams", parent = "bgHelper", label = "Équipes", desc = "Joueurs, soigneurs, classes et rang moyen de chaque camp, d'après le tableau des scores.", def = true },
 })
 ns.ConfortDefine("donjons", "Dans l'instance", {
   { key = "dungeonWindow", opt = "dungeonWindow", label = "Ouvrir la fenêtre du donjon en entrant", desc = "Une petite fenêtre avec les boss et le butin qui t'améliore." },
@@ -591,8 +591,8 @@ end
 
 ---------------------------------------------------------------------------
 -- Équipes : le tableau des scores du jeu (C_PvP.GetScoreInfo, faction 0 = Horde, 1 = Alliance) donne chaque joueur,
--- sa classe et, quand le jeu le sait, son rôle ; le rang se lit dans le titre des joueurs croisés (UnitPVPName :
--- « Centurion Drakotan »), jamais deviné. Soigneur : rôle donné par le jeu, sinon spécialisation de soin, sinon
+-- sa classe, son rang (colonne des insignes, honorLevel : PVPMatchTable.lua de l'interface de Forever) et, quand le jeu
+-- le sait, son rôle ; sans rang dans le tableau, le titre des joueurs croisés (UnitPVPName : « Centurion Drakotan »). Soigneur : rôle donné par le jeu, sinon spécialisation de soin, sinon
 -- (marqué « ~ ») une classe qui soigne et dont les soins dépassent de loin les dégâts.
 ---------------------------------------------------------------------------
 local HEAL_SPEC = { ["sacré"] = true, ["restauration"] = true, ["discipline"] = true, holy = true, restoration = true, discipline = true }
@@ -653,8 +653,10 @@ local function scanTeams(t)
       local heal, hd, dd = safe(sc.roleAssigned) == 4 or (spec and HEAL_SPEC[spec:lower()]), num(safe(sc.healingDone)), num(safe(sc.damageDone))
       if not heal and c and HEAL_CLASS[c] and hd and dd and hd > 3000 and hd > 2 * dd then heal = true; T.guess = true end
       if heal then T.heal = T.heal + 1 end
+      -- Rang : la colonne des insignes du tableau des scores (honorLevel, le rang sur Forever), sinon le titre lu
       local nm = str(safe(sc.name))
-      local r = nm and game.ranks[nm:match("^[^%-]+")]
+      local hl = num(safe(sc.honorLevel))
+      local r = (hl and hl >= 0 and hl <= 14 and hl) or (nm and game.ranks[nm:match("^[^%-]+")])
       if r then T.rs, T.rn = T.rs + r, T.rn + 1 end
     end
   end

@@ -1982,6 +1982,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Joueur affiché"] = "Player shown",
   ["Joueurs"] = "Players",
   ["Joueurs, soigneurs et classes de chaque camp, et le rang moyen des joueurs croisés"] = "Players, healers and classes on each side, and the average rank of the players you came across",
+  ["Joueurs, soigneurs, classes et rang moyen de chaque camp, d'après le tableau des scores"] = "Players, healers, classes and average rank of each side, from the scoreboard",
   ["Journal"] = "Quest log",
   ["Journal de la banque"] = "Bank log",
   ["Journal de la banque de guilde"] = "Guild bank log",
