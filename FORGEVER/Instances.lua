@@ -504,7 +504,8 @@ function ns:_InstanceContent(zid)
     pcall(ns.ResolveNpcNames, ns, need)
   end
   for npc, ids in pairs(z.bosses) do
-    groups[#groups + 1] = { kind = "boss", npc = npc, name = ns.NpcName(npc) or "Monstres de l'instance",
+    -- (PNJ -1 : butin d'un boss récent que personne n'a encore relié à son boss, rangé avant les monstres)
+    groups[#groups + 1] = { kind = "boss", npc = npc, name = ns.NpcName(npc) or (npc == -1 and "Boss pas encore connu" or "Monstres de l'instance"),
       items = entries(ids) }
   end
   -- Boss du chemin sans butin connu (gardes Fengus et Slip'kik, Pusillin…) : montrés quand même, à leur place (18/12/2026 :
@@ -522,6 +523,7 @@ function ns:_InstanceContent(zid)
   table.sort(groups, function(a, b)
     local ta, tb = ns.NpcName(a.npc) == nil, ns.NpcName(b.npc) == nil
     if ta ~= tb then return tb end
+    if a.npc == -1 or b.npc == -1 then if a.npc ~= b.npc then return a.npc == -1 end end
     local oa, ob = ns.BossPathRank(zid, a.npc), ns.BossPathRank(zid, b.npc)
     if (oa == nil) ~= (ob == nil) then return oa ~= nil end
     if oa and oa ~= ob then return oa < ob end

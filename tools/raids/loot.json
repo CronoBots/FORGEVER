@@ -6,7 +6,9 @@
   "Objets que Wowhead ne situe pas encore (count vide) : liste de Method (https://www.method.gg/wow-forever/all-wow-forever-phase-1-raid-loot-hyjal-summit-the-barrow-deeps-and-onyxias-lair) ;",
   "les deux listes concordent sur 206 objets sur 207. Numéros des boss : BigWigs_Forever (github.com/BigWigsMods/BigWigs_Forever), noms relus sur Wowhead.",
   "tokens : pièce de l'ensemble de palier 1 -> jeton à échanger (https://www.method.gg/wow-forever/all-wow-forever-tier-one-raid-sets-sources-and-quests). Gants et jambières : boss encore inconnu.",
-  "trash : objets que laissent les monstres du raid entre les boss (même page de Method, relevé du 11/12/2026 au soir)."
+  "trash : objets que laissent les monstres du raid entre les boss (même page de Method, relevé du 11/12/2026 au soir).",
+  "Darlissa (16871, PNJ 259906 dans la base de WoWSims) : objets « Dropped by: Darlissa » des infobulles de Wowhead Forever, relevé du 18/12/2026 (trop peu de victoires connues : kills vide).",
+  "boss_unknown : butin des quatre derniers boss des Profondeurs des Saisons (ouverts le 15/12/2026), boss pas encore connu : article de Wowhead « All New Items Discovered in WoW: Forever Yesterday - Barrow Deeps Final Bosses » (https://www.wowhead.com/forever/news=384265, 16/12/2026). L'objet est rangé dans le raid, sans boss."
  ],
  "bosses": [
   {
@@ -1228,6 +1230,34 @@
      "count": 2
     }
    }
+  },
+  {
+   "zone": 16871,
+   "npc": 259906,
+   "name": "Darlissa",
+   "kills": null,
+   "items": {
+    "278556": {
+     "name": "Sayaadstep Sandals",
+     "count": null
+    },
+    "278916": {
+     "name": "Waistguard of Hidden Splendor",
+     "count": null
+    },
+    "278964": {
+     "name": "Darlissa's Embrace",
+     "count": null
+    },
+    "278967": {
+     "name": "Kilt of Eternal Devotion",
+     "count": null
+    },
+    "278969": {
+     "name": "Idol of Primal Attraction",
+     "count": null
+    }
+   }
   }
  ],
  "trash": {
@@ -1354,5 +1384,40 @@
   "281001": 279037,
   "281002": 279040,
   "281003": 279034
+ },
+ "boss_unknown": {
+  "16871": [
+   269027,
+   278608,
+   278665,
+   278670,
+   278671,
+   278913,
+   278937,
+   278940,
+   278941,
+   278943,
+   278944,
+   278945,
+   278946,
+   278957,
+   278965,
+   278966,
+   278968,
+   278971,
+   278972,
+   278975,
+   278976,
+   278977,
+   278978,
+   278979,
+   278980,
+   278981,
+   278988,
+   279498,
+   279499,
+   279503,
+   280212
+  ]
  }
 }

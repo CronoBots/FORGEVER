@@ -3037,7 +3037,7 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   local ups = 0
   for _, x in ipairs(sel.items) do if x.wear and x.gain > 0.05 then ups = ups + 1 end end
   local real = realState(sel.npc, zid)
-  local info = ns.BossInfoLine and sel.npc ~= 0 and ns.BossInfoLine(sel.npc)
+  local info = ns.BossInfoLine and sel.npc > 0 and ns.BossInfoLine(sel.npc)
   if info and ns.BossOtherSide(sel.npc) then info = "|cffff6060" .. info .. "|r" end
   b.sub:SetText((info and (info .. "  ·  ") or "") .. string.format("%d objet%s%s", #sel.items, #sel.items > 1 and "s" or "", ups > 0 and string.format("  ·  |cff59ff70%d amélioration%s pour toi|r", ups, ups > 1 and "s" or "") or "  ·  rien pour ta spé")
     .. (#recipes > 0 and ("  ·  " .. #recipes .. (#recipes > 1 and " recettes" or " recette")) or "")
@@ -3047,14 +3047,14 @@ local function drawInstBosses(v, zid, bosses, keep, again)
   -- Cibler ce boss (et le marquer d'un crâne) quand il est près de toi
   local tb = targetButton(v)
   tb:ClearAllPoints(); tb:SetPoint("RIGHT", b, "RIGHT", -14, 0)
-  tb.who = sel.npc ~= 0 and ns.NpcClientName(sel.npc) or false
+  tb.who = sel.npc > 0 and ns.NpcClientName(sel.npc) or false
   tb.tip = markTip("boss")
   tb:SetShown(tb.who ~= false); tb:SetActive(true)
   local mp = markPick(v)
   mp:ClearAllPoints(); mp:SetPoint("RIGHT", tb, "LEFT", -6, 0)
   mp:SetShown(tb.who ~= false); mp:SetActive(true)
   -- Ce qu'il faut savoir du boss (appelé, facultatif, quête…), sous le bandeau
-  local bi = sel.npc ~= 0 and ns.BossInfo and ns.BossInfo(sel.npc)
+  local bi = sel.npc > 0 and ns.BossInfo and ns.BossInfo(sel.npc)
   local top0 = 94
   v.bossDesc = v.bossDesc or text(v, "GameFontHighlight", 12)
   if bi and bi.desc then
@@ -3107,7 +3107,7 @@ PAGE_FUNCS.instances = function()
     local nq = math.max(#quests, (ns:InstanceQuestCount(zid)))
     -- Raid récent : certains boss n'ont pas encore de butin connu (les monstres de l'instance ne sont pas un boss)
     local nb = 0
-    for _, g in ipairs(bosses) do if g.npc ~= 0 then nb = nb + 1 end end
+    for _, g in ipairs(bosses) do if g.npc > 0 then nb = nb + 1 end end -- (-1 : butin d'un boss pas encore connu)
     local all = nb
     for _, r in ipairs(ns.RAIDS or {}) do if r.zid == zid and (r.boss or 0) > all then all = r.boss end end
     -- (à la suite : territoire de l'entrée, instance ajoutée par Forever)
@@ -3237,7 +3237,7 @@ PAGE_FUNCS.instances = function()
       if not keep then
         local z = index and index[x.zid]
         for npc in pairs(z and z.bosses or {}) do
-          local bn = npc ~= 0 and ns.NpcName(npc)
+          local bn = npc > 0 and ns.NpcName(npc)
           if bn and ns.Fold(bn):find(q, 1, true) then x.bossHit = npc; keep = true; break end
         end
       end

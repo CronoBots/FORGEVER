@@ -644,6 +644,7 @@ function ns:SourceText(d)
     local p = d.id and ns.DropChance(b, token or d.id)
     local chance = p and (" · " .. ns.ChanceText(p) .. " de chance") or ""
     if token then chance = " · contre un jeton" .. chance end
+    if not npc and b == "-1" then npc = "boss pas encore connu" end -- (butin d'un boss récent, pas encore relié à lui)
     if npc and z then return kind .. " : " .. npc .. " (" .. z .. ")" .. chance end
     return kind .. " : " .. (npc or z or "monstres") .. chance
   elseif t == "q" then

@@ -166,6 +166,9 @@ def main(path):
     # Monstres du raid entre les boss : zone connue, pas de boss
     for zone, items in raid.get("trash", {}).items():
         for i in items: drops.setdefault(int(i), {"drop": {"zoneId": int(zone), "npcId": 0, "difficulty": 2}})
+    # Butin d'un boss du raid pas encore connu : PNJ -1 (« boss pas encore connu » dans l'addon, pas les monstres)
+    for zone, items in raid.get("boss_unknown", {}).items():
+        for i in items: drops.setdefault(int(i), {"drop": {"zoneId": int(zone), "npcId": -1, "difficulty": 2}})
     for piece, token in raid["tokens"].items():
         tokens[int(piece)] = token
         # Boss encore inconnu (gants, jambières) : le personnage qui échange le jeton
@@ -230,14 +233,14 @@ def main(path):
         if prev and prev != "w" and (not src or (src.startswith("d:") and src.split(":")[2] == "0" and prev.startswith("d:")
                                                 and prev.split(":")[1] == src.split(":")[1] and prev.split(":")[2] != "0")):
             src = prev
-            if src.startswith("d:") and src.split(":")[2] != "0":  # (son boss garde l'objet dans son butin)
+            if src.startswith("d:") and src.split(":")[2] not in ("0", "-1"):  # (son boss garde l'objet dans son butin)
                 npc_loot.setdefault(int(src.split(":")[2]), []).append(it["id"])
                 if src.split(":")[3] in ("1", "2"):
                     z = int(src.split(":")[1]); instances[z] = max(instances.get(z, 0), int(src.split(":")[3]))
         # Sans source chez WoWSims : celle de forever-db, quand il en a une sûre (tools/foreverdb/gen_item_sources.lua)
         if not src and it["id"] in EXTRA_SRC:
             src = EXTRA_SRC[it["id"]][0]
-            if src.startswith("d:") and src.split(":")[2] != "0":  # (le monstre a l'objet dans son butin)
+            if src.startswith("d:") and src.split(":")[2] not in ("0", "-1"):  # (le monstre a l'objet dans son butin)
                 npc_loot.setdefault(int(src.split(":")[2]), []).append(it["id"])
         # (nom du PNJ de forever-db, aussi quand la source a été gardée du fichier précédent)
         if it["id"] in EXTRA_SRC and EXTRA_SRC[it["id"]][0] == src:
@@ -247,11 +250,11 @@ def main(path):
             t, v = next(iter(sx.items()))
             if t == "soldBy" and v.get("npcId") and v.get("npcName"): npcs.setdefault(v["npcId"], v["npcName"])
             if t == "drop":
-                if v.get("npcId"):
+                if (v.get("npcId") or 0) > 0:
                     npc_loot.setdefault(v["npcId"], []).append(it["id"]); used_npcs.add(v["npcId"])
                 if v.get("difficulty") in (1, 2) and v.get("zoneId"):
                     instances[v["zoneId"]] = max(instances.get(v["zoneId"], 0), v["difficulty"])
-        if src.startswith(("d:", "v:")): used_npcs.add(int(src.split(":")[2]))
+        if src.startswith(("d:", "v:")) and int(src.split(":")[2]) > 0: used_npcs.add(int(src.split(":")[2]))
         fields = [LOC_CODE[loc], cls, sub, it.get("reqLvl") or 1, so.get("ilvl") or 0, it.get("quality") or 2, mask, fac,
                   stat_str, round(so.get("unroundedDps") or 0, 1), round(it.get("weaponSpeed") or 0, 2),
                   it.get("setId") or 0, 1 if it.get("unique") else 0, date, src]

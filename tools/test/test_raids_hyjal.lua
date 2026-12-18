@@ -33,7 +33,8 @@ local function bosses(zid)
   local out = {}
   local mobs
   for _, g in ipairs(ns:InstanceContent(zid)) do
-    if g.kind == "boss" and g.npc == 0 then mobs = g -- (butin des monstres du raid, après les boss)
+    if g.kind == "boss" and g.npc == -1 then out.unknown = g; if mobs then out.late = true end -- (boss pas encore connu)
+    elseif g.kind == "boss" and g.npc == 0 then mobs = g -- (butin des monstres du raid, après les boss)
     elseif g.kind == "boss" then out[#out + 1] = g; if mobs then out.late = true end end
   end
   out.mobs = mobs
@@ -41,7 +42,10 @@ local function bosses(zid)
 end
 local h, s = bosses(HYJAL), bosses(SAISONS)
 check("Sommet d'Hyjal : 13 boss, dans l'ordre du raid", #h == 13 and h[1].npc == 249790 and h[13].npc == 250079, #h)
-check("Les profondeurs des Saisons : 5 boss dont le butin est connu", #s == 5 and s[5].npc == 259867, #s)
+-- Darlissa (un des quatre derniers boss, ouverts le 15/12/2026) et le butin des autres, boss pas encore connu
+check("Les profondeurs des Saisons : 6 boss dont le butin est connu, Darlissa compris", #s == 6 and s[5].npc == 259867 and s[6].npc == 259906, #s)
+check("Les profondeurs des Saisons : « Boss pas encore connu » après les boss, avant les monstres", s.unknown and s.unknown.name == "Boss pas encore connu"
+  and #s.unknown.items >= 25)
 check("butin des monstres des deux raids, après les boss", h.mobs and s.mobs and #h.mobs.items == 6 and #s.mobs.items == 3 and not h.late and not s.late
   and h.mobs.name == "Monstres de l'instance")
 local noName, noLoot = 0, 0
@@ -63,7 +67,7 @@ for _, zid in ipairs({ HYJAL, SAISONS }) do
   end
 end
 WFOHubFrame.instSel, WFOHubFrame.instTab = SAISONS, "boss"; ns:ShowHub("instances")
-check("sous-titre : 8 boss, dont 5 au butin connu", clean(WFOHubFrame.pageSub._text):find("10 joueurs · 8 boss, butin connu pour 5. En vert", 1, true) ~= nil, WFOHubFrame.pageSub._text)
+check("sous-titre : 8 boss, dont 6 au butin connu", clean(WFOHubFrame.pageSub._text):find("10 joueurs · 8 boss, butin connu pour 6. En vert", 1, true) ~= nil, WFOHubFrame.pageSub._text)
 WFOHubFrame.instSel = nil
 
 ---------------------------------------------------------------------------

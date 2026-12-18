@@ -486,7 +486,7 @@ local function index(zid)
   local z = ns.InstanceIndex and ns:InstanceIndex()[zid]
   local npcs = {}
   for npc, ids in pairs(z and z.bosses or {}) do
-    if npc ~= 0 then npcs[#npcs + 1] = npc; for _, i in ipairs(ids) do items[i] = npc end end
+    if npc > 0 then npcs[#npcs + 1] = npc; for _, i in ipairs(ids) do items[i] = npc end end
   end
   for parent, list in pairs(ns.INSTANCE_WINGS or {}) do
     for _, w in ipairs(list) do if w.zid == zid then for _, npc in ipairs(w.npcs or {}) do npcs[#npcs + 1] = npc end end end

@@ -522,7 +522,7 @@ local function headEnter(self)
   self.glow:Show()
   local b = self.boss
   -- Alt + clic : le cibler (bouton sécurisé du jeu, hors combat), et le signe choisi au-dessus (Commun.lua)
-  local who = b.npc and b.npc ~= 0 and ns.NpcClientName(b.npc)
+  local who = b.npc and b.npc > 0 and ns.NpcClientName(b.npc)
   if who then ns.TargetOver(self, who, "alt") end
   tipAbove(self)
   GameTooltip:SetText(b.name, 1, 0.82, 0)
