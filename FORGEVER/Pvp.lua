@@ -447,11 +447,11 @@ do -- (variables à part : rien ne se mêle au reste du fichier)
 -- (ns:PvPProgression). Vainqueur : GetBattlefieldWinner (0 = Horde, 1 = Alliance).
 
 local function num(v) return type(v) == "number" and v or nil end
+-- (Lua 5.1 du jeu : ni table.pack ni table.unpack)
+local function after(ok, ...) if not ok then return nil end return ... end
 local function call(f, ...)
   if type(f) ~= "function" then return nil end
-  local r = table.pack(pcall(f, ...))
-  if not r[1] then return nil end
-  return table.unpack(r, 2, r.n)
+  return after(pcall(f, ...))
 end
 
 local MIN_GAME = 60   -- secondes : en dessous, ce n'était pas une partie (sortie aussitôt entré)
