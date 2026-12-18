@@ -358,6 +358,12 @@ PAGE_FUNCS.pvp = function()
     list[#list + 1] = { title = "Joue une partie : elle sera notée ici", quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
       sub = "Honneur et points de rang gagnés à l'heure, pour chaque champ de bataille." }
   end
+  -- Honneur près du plafond : au-delà, ce qui est gagné est perdu
+  if ns.isNum(p.honor) and ns.isNum(p.honorMax) and p.honor >= p.honorMax * 0.9 then
+    list[#list + 1] = { title = ns.Tr("Honneur presque au plafond"), titleColor = { 1, 0.45, 0.45 }, quality = 1, noWish = true,
+      icon = "Interface\\Icons\\INV_Misc_Coin_02", right = int(p.honor) .. " / " .. int(p.honorMax),
+      sub = ns.Tr("Au-delà, ce que tu gagnes est perdu : dépense-le chez les intendants.") }
+  end
   if ns:ConfortOn("bgStats") then
     local today, week = ns:BGDays()
     if week.n > 0 then
@@ -371,6 +377,18 @@ PAGE_FUNCS.pvp = function()
       list[#list + 1] = { title = q.title or "Quête de la semaine", quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Note_02",
         sub = ns.Tr("Quête de la semaine") .. (q.bg and (" · " .. q.bg) or "") .. " · " .. ns.Tr(state),
         right = q.honor and ("+" .. int(q.honor) .. " " .. ns.Tr("honneur")) or nil }
+    end
+    local foh = ns.FieldOfHonor and ns:FieldOfHonor()
+    if foh then
+      for _, x in ipairs(foh.list) do
+        list[#list + 1] = { title = x.title, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Note_02",
+          sub = ns.Tr("Gadgetzan, Wizzik Dustfizz") .. " · " .. ns.Tr(x.ready and "prête à rendre" or "en cours"), right = ns.Tr("points de rang") }
+      end
+      if #foh.list == 0 then
+        list[#list + 1] = { title = ns.Tr("Quête Field of Honor"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Note_02",
+          sub = ns.Tr("Une par semaine chez Wizzik Dustfizz à Gadgetzan : 500 à 750 points de rang. Une semaine manquée n'est pas perdue.")
+            .. (foh.done > 0 and (" · " .. string.format(ns.Tr("%d faites"), foh.done)) or "") }
+      end
     end
   end
   -- Un champ de bataille par ligne, le plus rentable en haut : victoires, durée d'une partie, file, et ce qu'il
@@ -390,6 +408,8 @@ PAGE_FUNCS.pvp = function()
   for _, x in ipairs(bgs) do
     local best = (x.bestHonor and x.bestPts) and "le plus rentable" or x.bestHonor and "le plus d'honneur" or x.bestPts and "le plus de points de rang" or nil
     local hq, pq = x.honorHQ or x.honorH, x.ptsHQ or x.ptsH
+    local pqGuess = not pq and x.ptsExpH
+    pq = pq or x.ptsExpH
     local tip = { ns.Tr("Par partie") .. " :" }
     if x.honorGame then tip[#tip + 1] = "  " .. int(math.floor(x.honorGame + 0.5)) .. " " .. ns.Tr("honneur") end
     if x.ptsGame then tip[#tip + 1] = "  " .. int(math.floor(x.ptsGame + 0.5)) .. " " .. ns.Tr("points de rang") end
@@ -398,9 +418,10 @@ PAGE_FUNCS.pvp = function()
     tip[#tip + 1] = "  " .. ns.Tr("durée") .. " " .. mins(x.min) .. (x.waitMin and (" · " .. ns.Tr("file") .. " " .. mins(x.waitMin)) or "")
     tip[#tip + 1] = ns.Tr("Par heure, file comprise") .. " :"
     if hq then tip[#tip + 1] = "  " .. int(math.floor(hq + 0.5)) .. " " .. ns.Tr("honneur") end
-    if pq then tip[#tip + 1] = "  " .. int(math.floor(pq + 0.5)) .. " " .. ns.Tr("points de rang") end
+    if pq then tip[#tip + 1] = "  " .. (pqGuess and "~" or "") .. int(math.floor(pq + 0.5)) .. " " .. ns.Tr("points de rang") end
     if x.marksHQ then tip[#tip + 1] = "  " .. dec(x.marksHQ) .. " " .. ns.Tr("marques") end
     if not x.waitMin then tip[#tip + 1] = ns.Tr("Temps de file pas encore noté : compté sans file.") end
+    tip[#tip + 1] = string.format(ns.Tr("Points de rang attendus : %d par partie (100 par victoire, 25 par défaite)."), math.floor(x.ptsExp + 0.5))
     if x.weeklyHonor then tip[#tip + 1] = ns.Tr("Quête de la semaine comptée dans l'honneur.") end
     list[#list + 1] = { title = x.name .. (best and ("  |cff40ff40" .. ns.Tr(best) .. "|r") or ""), quality = 1, noWish = true,
       icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"),
@@ -408,7 +429,7 @@ PAGE_FUNCS.pvp = function()
         .. " · " .. ns.Tr("file") .. " " .. (x.waitMin and mins(x.waitMin) or "—")
         .. (x.marksGame and x.marksGame > 0 and (" · " .. dec(x.marksGame) .. " " .. ns.Tr("marques/partie")) or ""),
       right = hq and (int(math.floor(hq + 0.5)) .. " " .. ns.Tr("honneur/h")) or "—",
-      right2 = pq and (int(math.floor(pq + 0.5)) .. " " .. ns.Tr("points/h")) or nil,
+      right2 = pq and ((pqGuess and "~" or "") .. int(math.floor(pq + 0.5)) .. " " .. ns.Tr("points/h")) or nil,
       tip = x.name, tipLines = tip }
   end
   -- Tes chiffres de partie (tableau des scores, noté à la fin de chaque partie)

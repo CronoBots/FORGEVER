@@ -227,6 +227,9 @@ function ns:PvPRankTotal(r)
   return num(MF and call(MF.GetTotalReputationForRenownLevel, ns.PVP_RANK_FACTION, r)) or ns.PVP_RANK_POINTS[r]
 end
 
+-- Plafond d'honneur : celui que donne le jeu, sinon 25 000 (Forever, relevé en jeu par le joueur le 18/12/2026 ; le
+-- guide Icy Veins dit 15 000, chiffre dépassé)
+ns.HONOR_CAP = 25000
 function ns:PvPInfo()
   local p = { rank = self:PvPRank() }
   local fac = UnitFactionGroup and call(UnitFactionGroup, "player")
@@ -263,8 +266,9 @@ function ns:PvPInfo()
   for _, c in ipairs(p.currencies) do
     local low = c.name:lower()
     if (low:find("rang", 1, true) or low:find("rank", 1, true)) and not p.rankCur then p.rankPoints = c.qty end
-    if isHonor(c.name) then p.honor = c.qty end
+    if isHonor(c.name) then p.honor, p.honorMax = c.qty, (c.max and c.max > 0) and c.max or nil end
   end
+  p.honorMax = p.honorMax or ns.HONOR_CAP
   p.reps = {}
   for _, r in ipairs(BG_REPS) do
     local id = p.horde and r[2] or r[3]
@@ -671,6 +675,34 @@ function ns:BGWeekly()
   end
   return out
 end
+-- Quêtes « Field of Honor » : une par semaine de la saison, chez Wizzik Dustfizz à Gadgetzan, 500 à 750 points de rang
+-- et 300 d'honneur ; à faire dans l'ordre, une semaine manquée n'est pas perdue (guide JcJ de Forever, Icy Veins).
+-- Reconnues dans ton journal par leur nom ; leur numéro est gardé une fois vues, pour savoir lesquelles sont faites.
+local FOH_WORDS = { "field of honor", "champ d'honneur", "champs d'honneur" }
+function ns:FieldOfHonor()
+  if not (ns.ConfortOn and ns:ConfortOn("bgStats") and ns:ConfortOn("bgWeekly")) then return nil end
+  local st = store()
+  if not st then return nil end
+  st.foh = type(st.foh) == "table" and st.foh or {}
+  local Q = C_QuestLog
+  local out = { list = {} }
+  for i = 1, num(Q and call(Q.GetNumQuestLogEntries)) or 0 do
+    local info = call(Q.GetInfo, i)
+    local title = type(info) == "table" and not info.isHeader and ns.isStr(info.title) and info.title
+    if title and num(info.questID) then
+      for _, word in ipairs(FOH_WORDS) do
+        if title:lower():find(word, 1, true) then
+          st.foh[info.questID] = title
+          out.list[#out.list + 1] = { qid = info.questID, title = title, ready = call(Q.IsComplete, info.questID) == true }
+          break
+        end
+      end
+    end
+  end
+  out.done = 0
+  for qid in pairs(st.foh) do if Q and call(Q.IsQuestFlaggedCompleted, qid) == true then out.done = out.done + 1 end end
+  return out
+end
 -- Rappels à l'écran (jamais dans la discussion) : prête à rendre ; ou, en entrant dans le champ de bataille de la
 -- semaine, pas prise
 local wasReady = false
@@ -736,10 +768,26 @@ local function drawLive()
 end
 ns._BGLive = function() drawLive(); return live end -- (tests)
 
+-- Honneur près du plafond (option « Honneur près du plafond ») : un avertissement à l'écran en passant les 90 %, de
+-- nouveau seulement après être redescendu en dessous
+local capWarned = false
+local function honorCapCheck()
+  if not (ns.ConfortOn and ns:ConfortOn("honorCap")) then return end
+  local p = ns.PvPInfo and select(2, pcall(ns.PvPInfo, ns))
+  if type(p) ~= "table" or not (num(p.honor) and num(p.honorMax)) then return end
+  local near = p.honor >= p.honorMax * 0.9
+  if near and not capWarned and ns.Notice then
+    ns.Notice(string.format(ns.Tr("Honneur presque au plafond : %s / %s. Dépense-le, sinon ce que tu gagnes sera perdu."),
+      ns.BigNum(p.honor), ns.BigNum(p.honorMax)))
+  end
+  capWarned = near
+end
+ns._HonorCapCheck = honorCapCheck -- (tests)
 local f = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "UPDATE_BATTLEFIELD_STATUS", "PVP_MATCH_COMPLETE",
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "UPDATE_BATTLEFIELD_STATUS", "PVP_MATCH_COMPLETE", "CURRENCY_DISPLAY_UPDATE",
   "UPDATE_BATTLEFIELD_SCORE", "QUEST_LOG_UPDATE" }) do pcall(f.RegisterEvent, f, e) end
 f:SetScript("OnEvent", function(_, event)
+  if event == "CURRENCY_DISPLAY_UPDATE" then honorCapCheck() return end
   if event == "QUEST_LOG_UPDATE" then
     if ns.ConfortOn and ns:ConfortOn("bgWeekly") then weeklyNotice(false) end
     return
@@ -773,12 +821,15 @@ function ns:BGStats()
       local wt = s.wait[x.name]
       if type(wt) == "table" and (wt.n or 0) > 0 then x.waitMin = wt.sec / wt.n / 60 end
       x.repGame = (m.rn or 0) > 0 and m.rep / m.rn or nil
+      -- Points de rang attendus : 100 par victoire, 25 par défaite (guide JcJ de Forever, Icy Veins)
+      x.ptsExp = (x.winPct / 100) * 100 + (1 - x.winPct / 100) * 25
       -- Par heure, file comprise : chaque partie compte aussi le temps passé en file avant elle
       local w = (x.waitMin or 0) * 60
       if (m.hn or 0) > 0 and (m.hsec or 0) > 0 then x.honorHQ = m.honor / (m.hsec + w * m.hn) * 3600 end
       if (m.pn or 0) > 0 and (m.psec or 0) > 0 then x.ptsHQ = m.pts / (m.psec + w * m.pn) * 3600 end
       if x.marksGame then x.marksHQ = x.marksGame * 3600 / (m.sec / m.n + w) end
       x.cycleMin = x.min + w / 60
+      if x.cycleMin > 0 then x.ptsExpH = x.ptsExp * 60 / x.cycleMin end
       out[#out + 1] = x
     end
   end

@@ -156,5 +156,31 @@ L = rows()
 check("page : ta moyenne, tes records, tes dernières parties", findRow(L, "name", "Ta moyenne par partie") ~= nil and findRow(L, "name", "Tes records") ~= nil
   and findRow(L, "sub", "Perdue · ") ~= nil, findRow(L, "name", "Ta moyenne par partie") and findRow(L, "name", "Ta moyenne par partie").sub)
 check("page : tous les champs de bataille ensemble", findRow(L, "name", "Tous les champs de bataille") ~= nil)
+-- Points de rang attendus (100 par victoire, 25 par défaite)
+list = ns:BGStats(); for _, x in ipairs(list) do by[x.map] = x end
+check("points attendus : 62,5 par partie à 50 % de victoires", by[529].ptsExp and math.abs(by[529].ptsExp - 62.5) < 0.01, by[529].ptsExp)
+-- Quêtes Field of Honor : reconnues dans le journal, faites comptées
+QLOG = { { title = "Field of Honor: Week 1", questID = 90001 } }
+COMPLETE = false
+local foh = ns:FieldOfHonor()
+check("quête Field of Honor reconnue", foh and #foh.list == 1 and foh.list[1].qid == 90001 and not foh.list[1].ready)
+QLOG = {}
+C_QuestLog.IsQuestFlaggedCompleted = function(q) return q == 90001 end
+foh = ns:FieldOfHonor()
+check("rendue : comptée comme faite", foh.done == 1 and #foh.list == 0)
+ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()
+check("page : la quête Field of Honor et où la prendre", findRow(rows(), "sub", "Wizzik Dustfizz") ~= nil)
+-- Honneur près du plafond : 25 000 sur Forever si le jeu n'en donne pas
+HONOR = 23000
+C_CurrencyInfo = { GetCurrencyListSize = function() return 1 end, GetCurrencyListInfo = function() return { name = "Honneur", quantity = HONOR, currencyID = 1 } end }
+SCREEN = {}
+ns._HonorCapCheck()
+check("option éteinte : pas d'avertissement", not screen("plafond"))
+ns:SetConfort("honorCap", true); ns._HonorCapCheck()
+check("près du plafond : avertissement à l'écran", screen("Honneur presque au plafond : 23 000 / 25 000"), table.concat(SCREEN or {}, " | "))
+SCREEN = {}; ns._HonorCapCheck()
+check("une seule fois tant qu'on reste près du plafond", not screen("plafond"))
+ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()
+check("page : honneur presque au plafond", findRow(rows(), "name", "Honneur presque au plafond") ~= nil)
 check("aucun message dans la discussion", #(CHAT or {}) == 0)
 if fails > 0 then error(fails .. " échec(s)") end

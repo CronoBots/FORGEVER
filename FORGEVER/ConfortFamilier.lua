@@ -41,7 +41,8 @@ local function bossMaxOpts() local o = { { 0, "Tous" } }; for _, v in ipairs(BOS
 ns.ConfortDefine("donjons", "Champs de bataille", {
   { key = "bgStats", label = "Noter chaque champ de bataille", desc = "Durée, victoire, honneur, points de rang, marques, réputation et attente de chaque partie. La page JcJ montre lequel rapporte le plus.", def = false },
   { key = "bgLive", parent = "bgStats", label = "Compteur pendant la file et la partie", desc = "Une petite fenêtre : en file, le temps d'attente en français ; en partie, la durée et ce que tu as déjà gagné.", def = false },
-  { key = "bgWeekly", parent = "bgStats", label = "Quête de la semaine", desc = "Comptée dans le champ de bataille le plus rentable, rappelée si tu ne l'as pas prise ou si elle est prête à rendre.", def = false },
+  { key = "bgWeekly", parent = "bgStats", label = "Quêtes de la semaine", desc = "L'appel aux armes, compté dans le champ de bataille le plus rentable et rappelé, et les quêtes Field of Honor de Gadgetzan.", def = false },
+  { key = "honorCap", label = "Honneur près du plafond", desc = "Un avertissement à l'écran quand ton honneur approche du plafond : au-delà, ce que tu gagnes est perdu.", def = false },
   { key = "bgHelper", label = "Aide pendant la partie", desc = "Une petite fenêtre : bases attaquées et le temps avant leur prise, drapeaux et score avec la fin estimée.", def = false },
   { key = "bgHelperBases", parent = "bgHelper", label = "Bases et tours attaquées", desc = "Le temps qui reste avant la prise, si personne ne la défend (Arathi, Alterac).", def = true },
   { key = "bgHelperFlags", parent = "bgHelper", label = "Drapeaux", desc = "Hors de leur base depuis combien de temps, et qui les porte quand le jeu l'annonce (Goulet des Chanteguerres).", def = true },
