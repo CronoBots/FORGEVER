@@ -19,7 +19,7 @@ local function login(db)
   WFO_DB = db
   if WFOUpdateNotesFrame then WFOUpdateNotesFrame:Hide() end
   if WFOWelcomeFrame then WFOWelcomeFrame:Hide() end
-  ns = LoadAddon("FORGEVER")
+  ns = LoadAddon("FORGEVER"); ns._NoRestartCheck = true -- (versions anciennes simulées : pas la question « relance le jeu »)
   do
     local has = {}
     for _, n in ipairs(ns.UPDATE_NOTES) do has[n.v] = true end

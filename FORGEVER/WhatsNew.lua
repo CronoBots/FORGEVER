@@ -468,10 +468,26 @@ function ns:HideUpdateNotes() if frame then frame:Hide() end end
 
 -- À la connexion : décidé tout de suite (la fenêtre de bienvenue d'une nouvelle installation compte), montré un peu
 -- après le chargement. La version vue est notée même si la fenêtre est coupée dans les réglages.
+local restartAsked = false
 function ns:CheckUpdateNotes()
   local db = self.db
   local cur = installed()
   if not db or not cur then return end
+  -- Mise à jour posée pendant que le jeu tournait : un /reload relit nos fichiers, mais le jeu garde la liste des fichiers
+  -- et le numéro de version lus à son lancement (.toc) ; les fichiers ajoutés ne sont pas chargés. Les notes, elles, sont
+  -- déjà les nouvelles : on le voit, et on le dit (19/12/2026, joueur : « après un reload, la mise à jour ne charge pas »)
+  local files = ns.UPDATE_NOTES and ns.UPDATE_NOTES[1] and ns.UPDATE_NOTES[1].v
+  if files and newer(files, cur) and not ns._NoRestartCheck then -- (tests des anciennes versions : coupé)
+    if not restartAsked and ns.Ask then
+      restartAsked = true
+      C_Timer.After(3, function()
+        ns.Ask({ text = string.format(ns.Tr("FORGEVER %s est installé, mais le jeu charge encore la version %s."), files, cur)
+          .. "\n\n" .. ns.Tr("Quitte et relance complètement le jeu : un /reload ne suffit pas."),
+          accept = ns.Tr("Compris"), cancel = ns.Tr("Plus tard") })
+      end)
+    end
+    return -- (les nouveautés attendent le vrai lancement)
+  end
   local seen = db.notesSeen
   if seen == cur then return end
   db.notesSeen = cur

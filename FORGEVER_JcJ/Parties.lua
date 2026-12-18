@@ -296,8 +296,30 @@ local function buildLive()
   local fs = ns.ConfortText
   w.l1 = fs(w, "regular", 12); w.l1:SetPoint("TOPLEFT", 10, -32); w.l1:SetPoint("TOPRIGHT", -10, -32); w.l1:SetJustifyH("LEFT")
   w.l2 = fs(w, "regular", 12); w.l2:SetPoint("TOPLEFT", 10, -50); w.l2:SetPoint("TOPRIGHT", -10, -50); w.l2:SetJustifyH("LEFT")
+  w.lines = { w.l1, w.l2 }
   return w
 end
+-- Ligne n de la fenêtre (plusieurs files : une ligne par champ de bataille)
+local function liveLine(n)
+  local l = live.lines[n]
+  if not l then
+    l = ns.ConfortText(live, "regular", 12)
+    l:SetPoint("TOPLEFT", 10, -32 - (n - 1) * 18); l:SetPoint("TOPRIGHT", -10, -32 - (n - 1) * 18); l:SetJustifyH("LEFT")
+    live.lines[n] = l
+  end
+  l:Show()
+  return l
+end
+-- Taille faite pour les textes : rien n'est coupé (19/12/2026 : « Îles des Sombr… », « pour ce cha… »)
+local function fitLive(n)
+  for i = n + 1, #live.lines do live.lines[i]:SetText(""); live.lines[i]:Hide() end
+  local need = 250
+  local function w(fsx) local v = fsx and fsx.GetStringWidth and fsx:GetStringWidth(); return ns.isNum(v) and v or 0 end
+  need = math.max(need, w(live.title) + w(live.right) + (live.close and 84 or 64))
+  for i = 1, n do need = math.max(need, w(live.lines[i]) + 24) end
+  live:SetSize(math.min(560, math.ceil(need)), 38 + n * 18)
+end
+local function minutes(s) return math.max(1, math.floor(s / 60 + 0.5)) .. " min" end
 local function drawLive()
   local on = ns.ConfortOn and ns:ConfortOn("bgStats") and ns:ConfortOn("bgLive")
   local qs = on and not cur and queues() or {}
@@ -321,13 +343,26 @@ local function drawLive()
     local d = st and st.days[date("%Y-%m-%d")]
     live.l2:SetText(ns.Tr("Marques") .. " " .. plus(cur.m0 and mk1 and mk1 - cur.m0) .. "  ·  " .. ns.Tr("Réputation") .. " " .. plus(cur.r0 and rp1 and rp1 - cur.r0)
       .. (d and ("  ·  " .. string.format(ns.Tr("aujourd'hui %d/%d"), d.w, d.n)) or ""))
-  else
+    fitLive(2)
+  elseif #qs == 1 then
     local q = qs[1]
     live.title:SetText(ns.Tr("En file :") .. " " .. q.name)
     live.right:SetText(clock(q.waited or (queued[q.i] and time() - queued[q.i].t) or 0))
-    live.l1:SetText(ns.Tr("Attente estimée :") .. " " .. (q.est and ("~" .. math.max(1, math.floor(q.est / 60 + 0.5)) .. " min") or ns.Tr("le jeu ne la donne pas")))
+    live.l1:SetText(ns.Tr("Attente estimée :") .. " " .. (q.est and ("~" .. minutes(q.est)) or ns.Tr("le jeu ne la donne pas")))
     local w = st and st.wait[q.name]
-    live.l2:SetText(w and w.n > 0 and (ns.Tr("Attente moyenne notée :") .. " " .. math.max(1, math.floor(w.sec / w.n / 60 + 0.5)) .. " min") or ns.Tr("Première attente notée pour ce champ de bataille"))
+    live.l2:SetText(w and w.n > 0 and (ns.Tr("Attente moyenne notée :") .. " " .. minutes(w.sec / w.n)) or ns.Tr("Première attente notée ici"))
+    fitLive(2)
+  else
+    -- Plusieurs files : une ligne chacune, avec le temps passé et l'attente estimée
+    live.title:SetText(string.format(ns.Tr("En file : %d champs de bataille"), #qs))
+    live.right:SetText("")
+    for n, q in ipairs(qs) do
+      local w = st and st.wait[q.name]
+      liveLine(n):SetText(q.name .. "  ·  " .. clock(q.waited or (queued[q.i] and time() - queued[q.i].t) or 0)
+        .. "  ·  " .. (q.est and ("~" .. minutes(q.est)) or ns.Tr("attente inconnue"))
+        .. (w and w.n > 0 and ("  (" .. ns.Tr("moyenne notée") .. " " .. minutes(w.sec / w.n) .. ")") or ""))
+    end
+    fitLive(#qs)
   end
   live:Show()
   if not liveTick then liveTick = C_Timer.NewTicker(1, drawLive) end
