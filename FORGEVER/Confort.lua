@@ -71,6 +71,11 @@ function ns.ConfortDefine(cat, group, rows, order)
   return g
 end
 function ns.ConfortRow(key) return BY_KEY[key] end
+-- Lignes d'un groupe refaites (menu de la guilde : un module y a ajouté une page)
+function ns.ConfortSetRows(g, rows)
+  g.rows = rows
+  for _, r in ipairs(rows) do if r.key then BY_KEY[r.key] = r end end
+end
 
 ---------------------------------------------------------------------------
 -- Valeurs

@@ -28,13 +28,17 @@ local function session(off)
   return ns
 end
 for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_JcJ = true } }, { "Hôtel des ventes décoché", { FORGEVER_HV = true } },
-  { "Guilde décoché", { FORGEVER_Guilde = true } }, { "les trois décochés", { FORGEVER_JcJ = true, FORGEVER_HV = true, FORGEVER_Guilde = true } } }) do
+  { "Guilde décoché", { FORGEVER_Guilde = true } }, { "Hauts faits décoché", { FORGEVER_HautsFaits = true } },
+  { "tous décochés", { FORGEVER_JcJ = true, FORGEVER_HV = true, FORGEVER_Guilde = true, FORGEVER_HautsFaits = true } } }) do
   local n = session(case[2])
   check(case[1] .. " : aucune erreur", #ERR == 0, table.concat(ERR, " | "))
   local off = case[2] or {}
   check(case[1] .. " : page JcJ là seulement avec son module", (n._Pvp ~= nil) == not off.FORGEVER_JcJ)
   check(case[1] .. " : onglet de l'hôtel des ventes là seulement avec son module", (WFOAuctionTab ~= nil) == not off.FORGEVER_HV)
   check(case[1] .. " : espace guilde là seulement avec son module", (n._GuildTabs ~= nil) == not off.FORGEVER_Guilde)
+  check(case[1] .. " : hauts faits (et leur réglage) là seulement avec leur module", (n.ACHIEVEMENTS ~= nil) == not off.FORGEVER_HautsFaits
+    and (n.ConfortRow("achievements") ~= nil) == not off.FORGEVER_HautsFaits)
+  check(case[1] .. " : page des hauts faits seulement avec Guilde et Hauts faits", ((n._GuildTabs or {}).ach ~= nil) == (not off.FORGEVER_HautsFaits and not off.FORGEVER_Guilde))
 end
 MODULES_OFF = nil
 -- Le zip de CurseForge emporte chaque module

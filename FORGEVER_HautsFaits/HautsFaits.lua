@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Hauts faits : la table partagée de FORGEVER, Data.lua)
 
 -- Hauts faits de FORGEVER (demandés le 15/12/2026) : des étapes façon Classic (niveaux, métiers, rang JcJ, victoires,
 -- donjons, accès aux raids, or), annoncées par un message dessiné comme celui du jeu (AchievementAlertFrameTemplate,

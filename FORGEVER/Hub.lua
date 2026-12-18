@@ -93,10 +93,9 @@ local GUILD_NAV = {
     { "g:avail", "Disponibilités", "Interface\\Icons\\INV_Misc_PocketWatch_02", desc = "Qui est libre, et quand" },
     { "g:att", "Accès aux raids", "Interface\\Icons\\INV_Misc_Key_03", desc = "Clés et harmonisations de chacun" } } },
   { "g:gear", "Équipement", "Interface\\Icons\\INV_Chest_Plate06", title = "Équipement des membres", desc = "Niveau d'objet, pièces à enchanter" },
-  { "g:pvp", "Classements", "Interface\\Icons\\INV_Misc_Trophy_03", title = "Classement JcJ", desc = "JcJ, vitesse des donjons, hauts faits", views = {
-    { "g:pvp", "Classement JcJ", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" },
-    { "g:speed", "Vitesse des donjons", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Les meilleurs temps de la guilde, donjon par donjon" },
-    { "g:ach", "Hauts faits", "Interface\\Icons\\Achievement_Level_60", desc = "Tes hauts faits, la guilde et les joueurs de l'addon croisés" } } },
+  -- Classements : la vitesse des donjons ici ; le JcJ et les hauts faits ajoutés par leur module (ns.AddGuildView)
+  { "g:speed", "Classements", "Interface\\Icons\\INV_Misc_Trophy_03", title = "Vitesse des donjons", desc = "Les meilleurs temps et les classements de la guilde", views = {
+    { "g:speed", "Vitesse des donjons", "Interface\\Icons\\INV_Misc_PocketWatch_01", desc = "Les meilleurs temps de la guilde, donjon par donjon" } } },
   { "g:tasks", "Effort", "Interface\\Icons\\INV_Misc_Herb_BlackLotus", title = "Effort de guilde", desc = "Tâches des officiers et parts de chacun" },
   { sep = true },
   { "g:crafts", "Recettes", "Interface\\Icons\\Trade_BlackSmithing", desc = "Toutes les recettes, qui les fait, où les trouver" },
@@ -112,6 +111,18 @@ ns._GUILD_VIEWS = { crafts = { "crafts", "gCraftView", "list" }, fav = { "crafts
   artisans = { "crafts", "gCraftView", "who" }, cds = { "crafts", "gCraftView", "who" }, shop = { "crafts", "gCraftView", "shop" },
   events = { "events", "gEvView", "list" }, avail = { "events", "gEvView", "avail" },
   bank = { "bank", "gbView", "content" }, banklog = { "bank", "gbView", "log" } }
+-- Vue d'un module de FORGEVER (FORGEVER_JcJ, FORGEVER_HautsFaits…) dans un groupe du menu de la guilde : elle n'existe
+-- que si son module est chargé. pos : sa place dans le groupe (à la fin sinon)
+function ns.AddGuildView(group, view, pos)
+  for _, n in ipairs(GUILD_NAV) do
+    if n[1] == group and n.views then
+      for _, v in ipairs(n.views) do if v[1] == view[1] then return end end
+      table.insert(n.views, math.min(pos or (#n.views + 1), #n.views + 1), view)
+      if ns._GuildMenuRowsRefresh then ns._GuildMenuRowsRefresh() end
+      return true
+    end
+  end
+end
 -- Vues sans entrée à elles : celle qui s'allume, et leur titre
 local GUILD_SUB = { ["g:classes"] = { "g:members", "Membres par classe" }, ["g:specs"] = { "g:members", "Membres par spécialisation" },
   ["g:fav"] = { "g:crafts", "Recettes favorites" }, ["g:banklog"] = { "g:bank", "Historique de la banque" } }
@@ -2549,7 +2560,7 @@ local function topButton(bar, n)
     -- Les autres pages du même sujet : le titre de la page y mène
     local hiddenV = (ns.db and ns.db.hiddenPages) or {}
     for i, v in ipairs(n.views or {}) do
-      if i > 1 and not hiddenV[v[1]] then GameTooltip:AddLine("|T" .. v[3] .. ":16:16:0:0:64:64:5:59:5:59|t  " .. ns.Tr(v[2]), 0.78, 0.82, 0.88) end
+      if v[1] ~= n[1] and not hiddenV[v[1]] then GameTooltip:AddLine("|T" .. v[3] .. ":16:16:0:0:64:64:5:59:5:59|t  " .. ns.Tr(v[2]), 0.78, 0.82, 0.88) end
     end
     local okI, info = pcall((hub.navGuild and ns._GuildNavInfo or ns._PersoNavInfo) or function() return {} end)
     if okI and info[n[1]] then ns.TrAdd(GameTooltip, info[n[1]], 0.55, 0.9, 0.55, true) end

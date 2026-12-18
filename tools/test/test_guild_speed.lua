@@ -49,6 +49,6 @@ local b = rows[2]
 check("page : un donjon par ligne, podium et record", b and b.name == "Profondeurs de Rochenoire" and b.sub:find("1. Orizine 28:20", 1, true) and b.right == "28:20", b and (b.sub .. " | " .. b.right))
 check("page : ta place", b and b.right2 == "Toi : 32:05 (2e / 3)", b and b.right2)
 local hub = WFOHubFrame
-check("menu : sous Classements, titre Donjons", hub.navButtons["g:pvp"] ~= nil and clean(hub.pageTitle._text):find("Vitesse des donjons", 1, true) ~= nil, clean(hub.pageTitle._text))
+check("menu : sous Classements, titre Donjons", hub.navButtons["g:speed"] ~= nil and clean(hub.pageTitle._text):find("Vitesse des donjons", 1, true) ~= nil, clean(hub.pageTitle._text))
 print(fails == 0 and "OK" or "")
 if fails > 0 then error(fails .. " échec(s)") end

@@ -159,7 +159,7 @@ local function menuRows(nav, skip)
       -- Les autres pages du même sujet (menu du titre) : chacune se masque aussi
       for i, v in ipairs(n.views or {}) do
         local vk = v[1]
-        if i > 1 and vk ~= k and not skip[vk] then
+        if vk ~= k and not skip[vk] then -- (la page du bouton a déjà sa ligne, où qu'elle soit dans le groupe)
           rows[#rows + 1] = { key = "page:" .. vk, parent = "page:" .. k, label = v[2], desc = v.desc or ns._NAV_DESC[vk] or "", icon = v[3], def = true,
             hide = function() return nav == NAV and not PAGE_FUNCS[vk] end,
             get = function() return not (ns.db.hiddenPages and ns.db.hiddenPages[vk]) end,
@@ -175,7 +175,10 @@ local function menuRows(nav, skip)
   return rows
 end
 ns.ConfortDefine("menu", "Boutons affichés", menuRows(NAV, { home = true, settings = true })).side = "perso"
-ns.ConfortDefine("menu", "Boutons affichés", menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true })).side = "guild"
+local guildMenuRows = ns.ConfortDefine("menu", "Boutons affichés", menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true }))
+guildMenuRows.side = "guild"
+-- (une page ajoutée par un module, ns.AddGuildView : sa ligne aussi)
+function ns._GuildMenuRowsRefresh() ns.ConfortSetRows(guildMenuRows, menuRows(GUILD_NAV, { settings = true, ["g:overview"] = true })) end
 -- Ordre des boutons : un clic met une page en premier ; « Ordre de départ » remet tout comme avant
 local function orderMenu(anchor, guildMenu)
   local skip = guildMenu and { settings = true, ["g:overview"] = true } or { home = true, settings = true }
@@ -217,6 +220,18 @@ end
 hiddenPagesOnce()
 -- Guilde : « Dispos » et « Accès » ont rejoint « Raids » (11/12/2026), même règle ; « Ma fiche » n'est plus dans le menu
 local function hiddenGuildOnce()
+-- Modules (18/12/2026) : le bouton « Classements » s'appelle g:speed (le classement JcJ vient du module JcJ, décochable) ;
+-- s'il était masqué ou déplacé, il le reste
+local function rankingKeyOnce()
+  local db = ns.db
+  if not db or db.navRankingV1 then return end
+  db.navRankingV1 = true
+  local h = db.hiddenPages
+  if type(h) == "table" and h["g:pvp"] then h["g:speed"] = true end
+  local o = type(db.navOrder) == "table" and db.navOrder.guild
+  if type(o) == "table" then for i, k in ipairs(o) do if k == "g:pvp" then o[i] = "g:speed" end end end
+end
+rankingKeyOnce()
   local db = ns.db
   if not db or db.hiddenPagesV3 then return end
   db.hiddenPagesV3 = true
@@ -226,6 +241,18 @@ local function hiddenGuildOnce()
   h["g:avail"], h["g:att"], h["g:me"] = nil, nil, nil
 end
 hiddenGuildOnce()
+-- Modules (18/12/2026) : le bouton « Classements » s'appelle g:speed (le classement JcJ vient du module JcJ, décochable) ;
+-- s'il était masqué ou déplacé, il le reste
+local function rankingKeyOnce()
+  local db = ns.db
+  if not db or db.navRankingV1 then return end
+  db.navRankingV1 = true
+  local h = db.hiddenPages
+  if type(h) == "table" and h["g:pvp"] then h["g:speed"] = true end
+  local o = type(db.navOrder) == "table" and db.navOrder.guild
+  if type(o) == "table" then for i, k in ipairs(o) do if k == "g:pvp" then o[i] = "g:speed" end end end
+end
+rankingKeyOnce()
 
 ---------------------------------------------------------------------------
 -- Aide

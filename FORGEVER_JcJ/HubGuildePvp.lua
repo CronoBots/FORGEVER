@@ -2,6 +2,8 @@
 -- Le podium des trois premiers, en 3D dans le décor des champs de bataille du jeu ; la course de chacun vers le rang 14 ;
 -- les trophées, qui changent de mains chaque semaine ; à droite, ta place et tout le classement.
 local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module JcJ : la table partagée de FORGEVER, Data.lua)
+-- Classements › Classement JcJ, en tête du groupe (le menu de base n'a que la vitesse des donjons)
+if ns.AddGuildView then ns.AddGuildView("g:speed", { "g:pvp", "Classement JcJ", "Interface\\Icons\\INV_BannerPVP_01", desc = "Podium, course aux rangs et trophées de la semaine" }, 1) end
 ns.DeferModule("guild", function()
 if not ns.HubEnv then return end
 if setfenv then setfenv(1, ns.HubEnv) end

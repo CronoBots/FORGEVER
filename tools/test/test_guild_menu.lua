@@ -15,7 +15,7 @@ local function clean(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", "")
 
 ns:ShowHub("g:overview")
 local hub = WFOHubFrame
-local ORDER = { "g:overview", "g:members", "g:showcase", "g:map", "g:events", "g:gear", "g:pvp", "g:tasks", "g:crafts", "g:artisans", "g:shop", "g:bank", "settings" }
+local ORDER = { "g:overview", "g:members", "g:showcase", "g:map", "g:events", "g:gear", "g:speed", "g:tasks", "g:crafts", "g:artisans", "g:shop", "g:bank", "settings" }
 local function menu()
   local t = {}
   for _, k in ipairs(ORDER) do
@@ -53,7 +53,7 @@ check("les entrées tiennent sur une ligne", w > 500 and w <= 1200 - 2 - 28 - 54
 
 -- 2) Un clic : la page, son titre, son entrée allumée (et elle seule)
 local TITLES = { ["g:members"] = "Membres", ["g:showcase"] = "Aperçu 3D", ["g:map"] = "Carte", ["g:events"] = "Prochains raids",
-  ["g:gear"] = "Équipement des membres", ["g:pvp"] = "Classement JcJ", ["g:tasks"] = "Effort de guilde",
+  ["g:gear"] = "Équipement des membres", ["g:speed"] = "Vitesse des donjons", ["g:tasks"] = "Effort de guilde",
   ["g:artisans"] = "Artisans", ["g:shop"] = "Liste de courses", ["g:bank"] = "Banque de guilde", settings = "Réglages" }
 for _, k in ipairs(ORDER) do
   click(hub.navButtons[k]); RunTimers()
