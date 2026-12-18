@@ -63,7 +63,8 @@ for _, m in ipairs(FORGEVER_MODULES) do
   check(m .. " : tous ses fichiers dans son .toc" .. (#miss > 0 and (" (manque : " .. table.concat(miss, ", ") .. ")") or ""), #miss == 0)
   for f in pairs(files) do
     local first = io.open(m .. "/" .. f):read("a")
-    check(m .. "/" .. f .. " : table partagée de FORGEVER", first:find('local ADDON, ns = "FORGEVER", FORGEVER_NS', 1, true) ~= nil)
+    check(m .. "/" .. f .. " : table partagée de FORGEVER", first:find('local ADDON, ns = "FORGEVER", FORGEVER_NS', 1, true) ~= nil
+      or (f == "Lien.lua" and first:find("setmetatable(own, { __index = FORGEVER_NS, __newindex = FORGEVER_NS })", 1, true) ~= nil))
   end
 end
 local d = io.open("WowForeverOptimizer_Perso/WowForeverOptimizer_Perso.toc")

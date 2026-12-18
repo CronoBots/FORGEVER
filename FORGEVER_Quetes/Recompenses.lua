@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
 -- FORGEVER — Ce que rapporte une quête (expérience, argent, objets, réputations) et si elle vaut le détour pour toi.
 -- Données : RecompensesData.lua (QuestieDB Forever, GPL-3.0). Pour les quêtes de ton journal, les chiffres du jeu.

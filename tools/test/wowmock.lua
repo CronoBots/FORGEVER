@@ -184,7 +184,7 @@ end
 C_AddOns.EnableAddOn = function(n, c) ADDON_STATE[n] = { on = true, char = c } end
 C_AddOns.DisableAddOn = function(n, c) ADDON_STATE[n] = { on = false, char = c } end
 -- (ordre du jeu : FORGEVER_JcJ dépend de FORGEVER_Guilde s'il est là, OptionalDeps)
-FORGEVER_MODULES = { "FORGEVER_Guilde", "FORGEVER_HV", "FORGEVER_JcJ", "FORGEVER_HautsFaits" }
+FORGEVER_MODULES = { "FORGEVER_Guilde", "FORGEVER_HV", "FORGEVER_JcJ", "FORGEVER_HautsFaits", "FORGEVER_Quetes" }
 function LoadAddon(dir)
   local ns = {}
   -- Les tests jouent un joueur qui avait déjà l'addon (sauvegarde d'avant la 3.10) : ce qui était allumé au départ le
@@ -192,16 +192,25 @@ function LoadAddon(dir)
   if WFO_DB == nil and not NEW_PLAYER then WFO_DB = { optsV = 10 } end
   -- (l'addon ne crée plus WFO_NS depuis 3.9.4 : gardé ici pour GetItemInfoInstant ci-dessus)
   WFO_NS = ns
+  if LOAD_READS then
+    local cur = "?"
+    LOAD_READS.file = function(f) cur = f end
+    setmetatable(ns, { __index = function(_, k) LOAD_READS[#LOAD_READS + 1] = { key = k, file = cur } end })
+  end
   -- Un seul dossier : base, « Mon personnage », « Guilde » et textes anglais ; les parties choisies se lancent à
   -- ADDON_LOADED (ns:RunModules), selon WFO_DB.usageMode
   for line in io.lines(dir .. "/FORGEVER.toc") do
     if line:match("%.lua$") then
       local chunk = assert(loadfile(dir .. "/" .. line))
+      if LOAD_READS then LOAD_READS.file(line) end
       chunk("FORGEVER", ns)
     end
   end
   -- Modules de FORGEVER (dossiers à côté, chargés après lui comme dans le jeu ; FORGEVER_NS : la table partagée) ;
   -- MODULES_OFF = { FORGEVER_JcJ = true } : module décoché dans la liste des addons du jeu
+  -- LOAD_READS : ce que les fichiers de FORGEVER ont cherché dans la table sans le trouver pendant leur chargement
+  -- (test_modules_off : rien d'un module, chargé après eux)
+  if LOAD_READS then setmetatable(ns, nil) end
   for _, m in ipairs(FORGEVER_MODULES) do
     local toc = io.open(m .. "/" .. m .. ".toc")
     if toc and not (MODULES_OFF and MODULES_OFF[m]) then

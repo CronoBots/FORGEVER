@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
 -- Quêtes de classe et chaînes spéciales (page Persos › Quêtes de classe). Généré par tools/gen_class_quests.py :
 -- ne pas modifier à la main. Source : OneForAll - Forever (Smoergi, GPL-3.0-or-later) d'après QuestieDB (GPL-3).

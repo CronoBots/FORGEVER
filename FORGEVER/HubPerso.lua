@@ -3162,7 +3162,11 @@ PAGE_FUNCS.instances = function()
     local nextB = toolButton(3, "›", 30, function() go(1) end)
     nextB.tip = nextZ and ("Suivant : " .. ns.InstanceName(nextZ)) or "Dernier de la liste"
     if nextB.SetUsable then nextB:SetUsable(nextZ ~= nil) end
-    local tabs = { { "boss", ns.FrEn("Boss", "Bosses") .. " (" .. nb .. ")" }, { "quests", "Quêtes (" .. nq .. ")" }, { "loot", "Tout le butin" } }
+    -- (onglet Quêtes : module FORGEVER_Quetes ; décoché, l'onglet n'est pas là)
+    if hub.instTab == "quests" and not ns._DrawInstQuests then hub.instTab = "boss" end
+    local tabs = { { "boss", ns.FrEn("Boss", "Bosses") .. " (" .. nb .. ")" } }
+    if ns._DrawInstQuests then tabs[#tabs + 1] = { "quests", "Quêtes (" .. nq .. ")" } end
+    tabs[#tabs + 1] = { "loot", "Tout le butin" }
     for i, t in ipairs(tabs) do
       toolButton(i + 3, t[2], 80, function() hub.instTab = t[1]; hub.instBoss = false; hub.instQuest = false; hub.bossOff, hub.lootOff = 0, 0; resetScroll(); ns:ShowHub("instances") end, hub.instTab == t[1], "seg")
     end

@@ -242,16 +242,7 @@ if ns.BOSS_DESC and not ns.BOSS_DESC[14324] then
   ns.BOSS_DESC[14324] = { "Son butin est celui du coffre du tribut : ne tue que le roi Gordok, chaque garde laissé en vie y ajoute un objet.",
     "His loot is the tribute chest: kill only King Gordok, each guard left alive adds an item." }
 end
--- Quête de Hache-tripes absente de la base (QuestieDB ne la range pas au donjon) : « Fragment de la Gangrevigne », après
--- « Un reliquaire de pureté » (5527). Wowhead Classic, quête 5526 (anglais et français), relevé le 18/12/2026
-do
-  local dm = ns.INST_QUESTS and ns.INST_QUESTS[2557]
-  local has = false
-  for _, raw in ipairs(dm or {}) do if raw:find("^5526|") then has = true end end
-  if dm and not has then
-    dm[#dm + 1] = "5526|60|60||11801|Rabine Saturna|493|5527|Fragment de la Gangrevigne|Trouvez la Gangrevigne à Hache-tripes et prenez-en un fragment, après la mort d'Alzzin le Modeleur.||Shards of the Felvine|Find the Felvine in Dire Maul and acquire a shard from it, after Alzzin the Wildshaper dies.|Rabine Saturna|"
-  end
-end
+-- (« Fragment de la Gangrevigne », quête de Hache-tripes ajoutée : module Quêtes, InstQuestsForever.lua)
 local pathRank = {}
 for zid, list in pairs(ns.BOSS_PATH) do
   local r = {}

@@ -17,19 +17,22 @@ local function session(off)
   ns.LogError = function(self, msg, ...) logged[#logged + 1] = tostring(msg); if log then return log(self, msg, ...) end end
   FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
   local function try(label, fn) local ok, e = pcall(fn); if not ok then ERR[#ERR + 1] = label .. " : " .. tostring(e) end end
-  for _, page in ipairs({ "home", "pvp", "guild", "g:members", "g:events", "g:pvp", "g:speed", "g:ach", "g:map", "settings:perso", "settings:guild" }) do
+  for _, page in ipairs({ "cquests", "instances", "home", "pvp", "guild", "g:members", "g:events", "g:pvp", "g:speed", "g:ach", "g:map", "settings:perso", "settings:guild" }) do
     try(page, function() ns:ShowHub(page); RunTimers() end)
   end
   AuctionHouseFrame = MockFrame.new("AuctionHouseFrame"); AuctionHouseFrame._shown = true
   try("hôtel des ventes", function() FireEvent("AUCTION_HOUSE_SHOW"); RunTimers(); FireEvent("AUCTION_HOUSE_CLOSED"); RunTimers() end)
   try("message de guilde", function() ns:OnGuildMessage("WFOG", "1~H~d^1^2589.1a.0", "GUILD", "Orizine-Hurlesang"); RunTimers() end)
+  try("donjon, onglet Quêtes", function() WFOHubFrame.instSel = 1581; WFOHubFrame.instTab = "quests"; ns:ShowHub("instances"); RunTimers() end)
+  try("infobulle d'objet", function() if ns.ItemUsageLines then ns.ItemUsageLines(2589) end end)
   try("champ de bataille", function() FireEvent("UPDATE_BATTLEFIELD_STATUS", 1); FireEvent("PLAYER_ENTERING_WORLD"); RunTimers() end)
   for _, e in ipairs(logged) do ERR[#ERR + 1] = "noté : " .. e end
   return ns
 end
 for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_JcJ = true } }, { "Hôtel des ventes décoché", { FORGEVER_HV = true } },
   { "Guilde décoché", { FORGEVER_Guilde = true } }, { "Hauts faits décoché", { FORGEVER_HautsFaits = true } },
-  { "tous décochés", { FORGEVER_JcJ = true, FORGEVER_HV = true, FORGEVER_Guilde = true, FORGEVER_HautsFaits = true } } }) do
+  { "Quêtes décoché", { FORGEVER_Quetes = true } },
+  { "tous décochés", { FORGEVER_JcJ = true, FORGEVER_HV = true, FORGEVER_Guilde = true, FORGEVER_HautsFaits = true, FORGEVER_Quetes = true } } }) do
   local n = session(case[2])
   check(case[1] .. " : aucune erreur", #ERR == 0, table.concat(ERR, " | "))
   local off = case[2] or {}
@@ -38,9 +41,30 @@ for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_J
   check(case[1] .. " : espace guilde là seulement avec son module", (n._GuildTabs ~= nil) == not off.FORGEVER_Guilde)
   check(case[1] .. " : hauts faits (et leur réglage) là seulement avec leur module", (n.ACHIEVEMENTS ~= nil) == not off.FORGEVER_HautsFaits
     and (n.ConfortRow("achievements") ~= nil) == not off.FORGEVER_HautsFaits)
+  check(case[1] .. " : quêtes (carte, donjons, classe) là seulement avec leur module", (n._QuestLib ~= nil) == not off.FORGEVER_Quetes
+    and (n._DrawInstQuests ~= nil) == not off.FORGEVER_Quetes and (n.Tournee ~= nil) == not off.FORGEVER_Quetes and (n.ConfortRow("questMarks") ~= nil) == not off.FORGEVER_Quetes)
   check(case[1] .. " : page des hauts faits seulement avec Guilde et Hauts faits", ((n._GuildTabs or {}).ach ~= nil) == (not off.FORGEVER_HautsFaits and not off.FORGEVER_Guilde))
 end
 MODULES_OFF = nil
+-- Chargement : aucun fichier de FORGEVER ne cherche ce qu'un module définit (le module est chargé après lui : la
+-- valeur serait toujours absente dans le jeu). Ce que chaque module définit est relevé dans ses fichiers.
+local defs = {}
+for _, m in ipairs(FORGEVER_MODULES) do
+  for line in io.lines(m .. "/" .. m .. ".toc") do
+    if line:match("%.lua$") then
+      for l in io.lines(m .. "/" .. line) do
+        local k = l:match("^function ns[.:]([%w_]+)") or l:match("^ns%.([%w_]+)%s*=") or l:match("^%s*ns%.([%w_]+)%s*=")
+        if k then defs[k] = m end
+      end
+    end
+  end
+end
+LOAD_READS, WFO_DB, EVENT_FRAMES = {}, nil, {}
+LoadAddon("FORGEVER")
+local early = {}
+for _, r in ipairs(LOAD_READS) do if defs[r.key] then early[#early + 1] = r.file .. " lit ns." .. r.key .. " (" .. defs[r.key] .. ")" end end
+LOAD_READS = nil
+check("au chargement, rien de lu dans un module pas encore chargé", #early == 0, table.concat(early, " | "))
 -- Le zip de CurseForge emporte chaque module
 local pkg = io.open(".pkgmeta"):read("a")
 for _, m in ipairs(FORGEVER_MODULES) do check(m .. " dans le zip (.pkgmeta)", pkg:find("FORGEVER/" .. m .. ": " .. m, 1, true) ~= nil) end

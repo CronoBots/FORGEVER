@@ -1,4 +1,4 @@
-"""Génère FORGEVER/ClassQuestsData.lua : quêtes de classe (sorts, familiers, montures et objets de classe, étape par
+"""Génère FORGEVER_Quetes/ClassQuestsData.lua : quêtes de classe (sorts, familiers, montures et objets de classe, étape par
 étape) et les deux chaînes spéciales de WoW Forever (page Persos › Quêtes de classe).
 
 Source : addon OneForAll - Forever (Smoergi, GPL-3.0-or-later) : Data/ClassQuests.lua et Data/SpecialQuests.lua
@@ -15,7 +15,7 @@ from gen_pet_catalog import lua_table, parse, locale, q  # noqa: E402
 
 OFA = Path(sys.argv[1] if len(sys.argv) > 1 else
            r"C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/OneForAll")
-OUT = Path(__file__).resolve().parent.parent / "FORGEVER" / "ClassQuestsData.lua"
+OUT = Path(__file__).resolve().parent.parent / "FORGEVER_Quetes" / "ClassQuestsData.lua"
 ORDER = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]
 
 

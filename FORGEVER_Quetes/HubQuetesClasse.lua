@@ -2,7 +2,7 @@
 -- un familier, une monture ou un objet de classe, étape par étape pour ta race (ou pour une autre classe de ton camp),
 -- avec ce qui est fait, la prochaine quête et son donneur (un clic pose un repère). Plus les chaînes spéciales de
 -- WoW Forever. Données : ClassQuestsData.lua ; titres des quêtes : ceux du jeu.
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("perso", function()
 if not ns.HubEnv then return end

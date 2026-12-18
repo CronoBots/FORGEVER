@@ -2,7 +2,7 @@
 -- « Me guider », les quêtes à aller chercher, la plus proche d'abord, et celles de ton journal à finir avant. Un clic sur une
 -- ligne pose un repère (là où la prendre, ou sur l'objectif) ; un clic droit l'enlève de la liste. Elle se ferme en entrant
 -- dans le donjon. Rien ne tourne quand elle est cachée. Données : ns:DungeonPrep (Preparation.lua).
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
 ns.ConfortDefine("donjons", "Avant d'entrer", {
   { key = "prepWindow", label = "Petite fenêtre de préparation", def = false,

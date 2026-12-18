@@ -1,4 +1,4 @@
-// Génère FORGEVER/ReliefData.lua (où l'on marche, case par case) et FORGEVER/ObjectifsData.lua (où se fait chaque objectif
+// Génère FORGEVER/ReliefData.lua (où l'on marche, case par case) et FORGEVER_Quetes/ObjectifsData.lua (où se fait chaque objectif
 // de quête, regroupé en lieux).
 //
 // Usage : node tools/relief/gen.js <dossier des morceaux .adt> <LiquidType.csv> <UiMap.csv> <UiMapAssignment.csv> <objectifs.tsv>
@@ -163,6 +163,6 @@ for (const m of Object.keys(lines).sort((a, b) => a - b)) {
 o += "}\n-- En donjon : les monstres de chaque objectif (la fenêtre du donjon les range dans l'ordre des boss)\nns.QUEST_BOSSES = {\n";
 for (const q of Object.keys(bosses).sort((a, b) => a - b)) o += `  [${q}] = "${bosses[q].join(" ")}",\n`;
 o += "}\n";
-fs.writeFileSync("FORGEVER/ObjectifsData.lua", o);
+fs.writeFileSync("FORGEVER_Quetes/ObjectifsData.lua", o);
 console.log(report.join("\n"));
 console.log(`${objectives.length} objectifs, ${nPlaces} lieux ; ReliefData ${Math.round(s.length / 1024)} Ko, ObjectifsData ${Math.round(o.length / 1024)} Ko`);

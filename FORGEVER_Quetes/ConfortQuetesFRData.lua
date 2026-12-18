@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
 -- Page Confort : noms français des quêtes et de leurs donneurs, pour un client en français.
 -- Source : QuestieDB Forever (GPL-3.0), tri par carte et corrections repris de OneForAll (GPL-3.0).

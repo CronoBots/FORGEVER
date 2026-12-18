@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
 -- Quêtes des 9 donjons propres à WoW Forever (absents de QuestieDB), même format que InstQuestsData.lua.
 -- Sources : guides « … Quests » de Warcraft Tavern (liste des quêtes et ordre des suites), forever.warcraftdb.com

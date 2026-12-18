@@ -1,7 +1,20 @@
 -- FORGEVER — Quêtes d'un donjon (Donjons › un donjon › Quêtes) : les quêtes à prendre avant d'y entrer, la plus proche d'abord, avec leur place sur la
 -- carte. Quêtes : InstQuestsData.lua et ConfortQuetesData.lua (QuestieDB Forever) ; l'état vient de ton journal de quêtes.
 -- Rien n'est pris à la place du joueur : la page montre où aller, et pose un repère quand on le demande.
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
+
+-- (sortie d'Instances.lua le 18/12/2026 avec le module Quêtes ; ici et pas dans InstQuestsForever.lua, régénéré par tools/)
+-- Quête de Hache-tripes absente de la base (QuestieDB ne la range pas au donjon) : « Fragment de la Gangrevigne », après
+-- « Un reliquaire de pureté » (5527). Wowhead Classic, quête 5526 (anglais et français), relevé le 18/12/2026
+do
+  local dm = ns.INST_QUESTS and ns.INST_QUESTS[2557]
+  local has = false
+  for _, raw in ipairs(dm or {}) do if raw:find("^5526|") then has = true end end
+  if dm and not has then
+    dm[#dm + 1] = "5526|60|60||11801|Rabine Saturna|493|5527|Fragment de la Gangrevigne|Trouvez la Gangrevigne à Hache-tripes et prenez-en un fragment, après la mort d'Alzzin le Modeleur.||Shards of the Felvine|Find the Felvine in Dire Maul and acquire a shard from it, after Alzzin the Wildshaper dies.|Rabine Saturna|"
+  end
+end
+
 
 local L -- outils de ConfortQuetes.lua : journal, conditions d'une quête, donneurs d'une carte
 local function ready() L = L or ns._QuestLib; return L ~= nil end
@@ -352,10 +365,7 @@ function ns:PrepHide(qid, on)
   t[qid] = on or nil
   if guide then nextStop(false) end -- (le repère était peut-être sur elle)
 end
-function ns.UiMapName(map)
-  local ok, i = pcall((C_Map and C_Map.GetMapInfo) or function() end, map)
-  return ok and type(i) == "table" and ns.isStr(i.name) and i.name or ("carte " .. tostring(map))
-end
+-- (ns.UiMapName : Commun.lua)
 local f = CreateFrame("Frame")
 for _, e in ipairs({ "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED" }) do pcall(f.RegisterEvent, f, e) end
 local pending = false

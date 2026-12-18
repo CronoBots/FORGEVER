@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
 -- Où se fait chaque objectif de quête, carte par carte. Source : QuestieDB Forever (GPL-3.0), corrections comprises ;
 -- lieux regroupés par tools/relief/gen.js. Ne pas modifier à la main.

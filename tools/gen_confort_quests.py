@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère FORGEVER/ConfortQuetesData.lua et FORGEVER/ConfortQuetesFRData.lua (page Confort, quêtes) : donneurs de
+"""Génère FORGEVER_Quetes/ConfortQuetesData.lua et FORGEVER_Quetes/ConfortQuetesFRData.lua (page Confort, quêtes) : donneurs de
 quête par carte, qui rend quoi, trajets des PNJ qui marchent, monstres qui portent un objet de quête, noms français.
 
 Usage : python -X utf8 tools/gen_confort_quests.py <dossier QuestieDB> <dossier de l'addon OneForAll>
@@ -150,7 +150,7 @@ HEAD = '''local ADDON, ns = ...
 -- Généré par tools/gen_confort_quests.py. Ne pas modifier à la main.
 '''
 order = lambda k: (k[0] == 'o', int(k.lstrip('o')))
-with open('FORGEVER/ConfortQuetesData.lua', 'w', encoding='utf-8', newline='\n') as f:
+with open('FORGEVER_Quetes/ConfortQuetesData.lua', 'w', encoding='utf-8', newline='\n') as f:
     f.write(HEAD % 'Page Confort : quêtes à prendre et à rendre sur la carte, une chaîne par carte, lue quand elle s\'ouvre.')
     f.write('''-- « !x,y,donneur » puis une ligne par quête : id|niveau|requis|niveau max|camp|races|classes|une de ces quêtes faite
 --   (a/b)|toutes faites|exclue par|mène à ; « ?x,y,PNJ,quêtes » : où on les rend ; « ~ » : trajet du PNJ de la ligne
@@ -166,7 +166,7 @@ ns.CONFORT_QUEST_PINS = {
     f.write('-- Objets de quête portés par des monstres : [quête] = "objet:monstres;objet:monstres" (12-15 : de 12 à 15)\nns.CONFORT_QUEST_DROPS = {\n')
     for q in sorted(drops): f.write(f'  [{q}] = "' + ';'.join(f'{it}:{ranges(n)}' for it, n in sorted(drops[q].items())) + '",\n')
     f.write('}\n')
-with open('FORGEVER/ConfortQuetesFRData.lua', 'w', encoding='utf-8', newline='\n') as f:
+with open('FORGEVER_Quetes/ConfortQuetesFRData.lua', 'w', encoding='utf-8', newline='\n') as f:
     f.write(HEAD % 'Page Confort : noms français des quêtes et de leurs donneurs, pour un client en français.')
     f.write('if not (GetLocale and GetLocale() == "frFR") then return end\nns.CONFORT_QUEST_GIVERS_FR = [[\n0=\n')
     nf = 0
@@ -181,4 +181,4 @@ with open('FORGEVER/ConfortQuetesFRData.lua', 'w', encoding='utf-8', newline='\n
     f.write(']]\n')
 print('cartes', len(maps), 'quêtes', len(quests), 'donneurs', len(used), 'en français', nf, 'quêtes en français', qf, 'butin', len(drops), 'livres', len(books))
 print('donneurs sans numéro', sorted(lost)[:40], len(lost), 'à vérifier', sorted(doubt)[:40], len(doubt))
-for n in ('ConfortQuetesData.lua', 'ConfortQuetesFRData.lua'): print(n, os.path.getsize('FORGEVER/' + n))
+for n in ('ConfortQuetesData.lua', 'ConfortQuetesFRData.lua'): print(n, os.path.getsize('FORGEVER_Quetes/' + n))

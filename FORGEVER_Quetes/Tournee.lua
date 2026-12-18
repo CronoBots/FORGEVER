@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
 -- FORGEVER — Tournée de quêtes : dans ta zone, l'ordre le plus court pour prendre, faire et rendre tes quêtes, par les
 -- chemins à pied (Chemins.lua). La flèche (ConfortFleche.lua) te mène d'étape en étape ; la carte montre le trajet.

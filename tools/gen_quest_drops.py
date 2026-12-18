@@ -1,4 +1,4 @@
-# Chances de butin des objets de quête : tables de QuestieDB (GPL-3.0) -> FORGEVER/ConfortButinQuetesData.lua
+# Chances de butin des objets de quête : tables de QuestieDB (GPL-3.0) -> FORGEVER_Quetes/ConfortButinQuetesData.lua
 # Deux relevés, comme dans QuestieDB : ses corrections faites à la main d'abord, puis la base des serveurs CMaNGOS, puis
 # les observations de Wowhead (plus basses quand le monstre a aussi été tué par des joueurs sans la quête). Seuls les
 # monstres de ns.CONFORT_QUEST_DROPS (ConfortQuetesData.lua) y figurent.
@@ -10,8 +10,8 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PINS = os.path.join(ROOT, "FORGEVER", "ConfortQuetesData.lua")
-OUT = os.path.join(ROOT, "FORGEVER", "ConfortButinQuetesData.lua")
+PINS = os.path.join(ROOT, "FORGEVER_Quetes", "ConfortQuetesData.lua")
+OUT = os.path.join(ROOT, "FORGEVER_Quetes", "ConfortButinQuetesData.lua")
 
 
 def table(text):

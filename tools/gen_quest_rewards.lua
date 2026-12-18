@@ -1,4 +1,4 @@
--- Récompenses des quêtes de WoW Forever : expérience, réputations et objets. Écrit FORGEVER/RecompensesData.lua.
+-- Récompenses des quêtes de WoW Forever : expérience, réputations et objets. Écrit FORGEVER_Quetes/RecompensesData.lua.
 -- Source : QuestieDB Forever (GPL-3.0), corrections comprises :
 --   - expérience : support/Forever/QuestXP/xpDB-traces.lua (relevée en jeu sur Forever par les joueurs de Questie),
 --     sinon xpDB-classic.lua (base Classic reprise par QuestieDB Forever) ;
@@ -120,7 +120,7 @@ local r = {}
 for lvl = 1, 60 do r[#r + 1] = tostring(ref[lvl] or 0) end
 out[#out + 1] = "-- Expérience d'une vraie quête de ce niveau (les trois quarts en donnent moins), du niveau 1 au niveau 60"
 out[#out + 1] = "ns.QUEST_XP_REF = { " .. table.concat(r, ", ") .. " }"
-local f = assert(io.open(ROOT .. "/FORGEVER/RecompensesData.lua", "wb"))
+local f = assert(io.open(ROOT .. "/FORGEVER_Quetes/RecompensesData.lua", "wb"))
 f:write(table.concat(out, "\n") .. "\n")
 f:close()
 print(string.format("%d quêtes (%d tranches), expérience relevée sur Forever pour %d", n, #order, traced))

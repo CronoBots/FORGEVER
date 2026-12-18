@@ -60,7 +60,7 @@ local function questLine(tip, id, head)
   local l = ns.ItemQuests(id)
   local q = l[1]
   if not q then return end
-  local name = ns._QuestLib.questName(q.id)
+  local name = ns._QuestLib and ns._QuestLib.questName(q.id) -- (module Quêtes décoché : pas de ligne)
   if not ns.isStr(name) then return end
   head()
   local color = q.state == "on" and "|cff59ff73" or q.state == "open" and "|cffffffff" or "|cff9a9a9a"

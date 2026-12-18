@@ -37,7 +37,7 @@ assert(ZONES[12] == 1429, "table des zones introuvable")
 
 -- Chance de chaque monstre de donner l'objet (déjà dans l'addon)
 local ns = {}
-assert(loadfile(ROOT .. "/FORGEVER/ConfortButinQuetesData.lua"))("FORGEVER", ns)
+assert(loadfile(ROOT .. "/FORGEVER_Quetes/ConfortButinQuetesData.lua"))("FORGEVER", ns)
 local function chances(item)
   local out, max = {}, 0
   for p, list in ((ns.CONFORT_DROP_CHANCES or {})[item] or ""):gmatch("([%d.]+):([%d,%-]+)") do

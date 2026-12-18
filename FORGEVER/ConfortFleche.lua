@@ -16,7 +16,7 @@ ns.ConfortDefine("carte", "Flèche vers ta destination", {
   { key = "arrow", label = "Flèche à l'écran", desc = "Vers la quête que tu suis ou ton repère sur la carte, avec la distance et le temps qui reste. Glisse-la où tu veux ; clic droit pour ne plus suivre.",
     def = false, more = { { key = "arrowSize", kind = "choice", options = SIZES, def = "m" } } },
   { key = "arrowTravel", parent = "arrow", label = "Passer par les vols et les bateaux", desc = "Si c'est plus rapide, elle te mène d'abord au maître de vol, au quai ou à la zone voisine.", def = true },
-  { key = "questTour", parent = "arrow", label = "Tes quêtes de la zone, dans le meilleur ordre", desc = "La flèche te mène de quête en quête par le chemin le plus court : prendre, faire, rendre. Clic droit sur la flèche : passer une étape.", def = false },
+  { key = "questTour", hide = function() return ns.Tournee == nil end, parent = "arrow", label = "Tes quêtes de la zone, dans le meilleur ordre", desc = "La flèche te mène de quête en quête par le chemin le plus court : prendre, faire, rendre. Clic droit sur la flèche : passer une étape.", def = false },
   { key = "questTourLow", parent = "questTour", label = "Sans les quêtes qui ne rapportent presque rien", desc = "Très peu d'expérience, ni objet ni réputation utiles, et pas de suite. Celles qui valent le détour passent en premier.", def = true },
   { key = "arrowNear", parent = "arrow", label = "Sinon, ta quête suivie la plus proche", desc = "Quand tu n'as rien choisi.", def = false },
 }, 45)
@@ -532,6 +532,10 @@ ns.ConfortEvent("arrow", { "SUPER_TRACKING_CHANGED", "USER_WAYPOINT_UPDATED", "Q
 end)
 ns.ConfortWhen({ "arrow", "arrowTravel", "arrowNear", "arrowSize" }, function() leg = nil; setup() end)
 
-if ns.Tournee then ns.Tournee.listen(function() later(0.1) end) end
+-- La tournée vient du module Quêtes, chargé après FORGEVER : accrochée une fois tout chargé
+local function hookTour() if ns.Tournee and ns.Tournee.listen then ns.Tournee.listen(function() later(0.1) end) end end
+local hf = CreateFrame("Frame")
+hf:RegisterEvent("PLAYER_LOGIN")
+hf:SetScript("OnEvent", function(self) self:UnregisterAllEvents(); hookTour() end)
 ns._Fleche = { refresh = function(again) refresh(again) end, route = route, target = readTarget, step = step, zoneOf = zoneOf, world = world, metres = metres, questPlace = questPlace,
   get = function() return win, target, leg, plan end, forget = function() points = nil end } -- (tests)

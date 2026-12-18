@@ -176,3 +176,8 @@ function ns.GoTo(map, x, y, label, open)
   end
   return done
 end
+-- Nom d'une carte du jeu (C_Map), « carte n » si le jeu ne la connaît pas (livres, recherche, quêtes)
+function ns.UiMapName(map)
+  local ok, i = pcall((C_Map and C_Map.GetMapInfo) or function() end, map)
+  return ok and type(i) == "table" and ns.isStr(i.name) and i.name or ("carte " .. tostring(map))
+end

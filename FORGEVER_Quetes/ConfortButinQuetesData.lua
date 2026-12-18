@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
 -- Chance, en pour cent, qu'un monstre donne un objet de quête. Source : QuestieDB (GPL-3.0), d'après CMaNGOS et Wowhead.
 -- Généré par tools/gen_quest_drops.py, ne pas modifier à la main. [objet] = "chance:monstres;chance:monstres" (12-15 : de 12 à 15)

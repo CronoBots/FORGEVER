@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère FORGEVER/InstQuestsData.lua : quêtes de chaque donjon et raid (QuestieDB Forever, GPL-3).
+"""Génère FORGEVER_Quetes/InstQuestsData.lua : quêtes de chaque donjon et raid (QuestieDB Forever, GPL-3).
 Usage : python3 tools/gen_inst_quests.py <QuestieDB>"""
 import re, sys, os
 
@@ -161,5 +161,5 @@ for zz in sorted(out):
         lines.append(f'    "{rec}",'); total += 1
     lines.append('  },')
 lines.append('}')
-open('FORGEVER/InstQuestsData.lua', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+open('FORGEVER_Quetes/InstQuestsData.lua', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
 print(len(out), 'instances,', total, 'quêtes')

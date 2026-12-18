@@ -1,7 +1,7 @@
 -- FORGEVER — Mon personnage : les quêtes d'un donjon, dans sa fiche (Donjons › un donjon › Quêtes). À gauche, quoi faire :
 -- à prendre avant d'entrer, déjà dans ton journal, plus tard, rendues. À droite, la quête choisie : qui la donne, où,
 -- et sa place sur la carte. Données : Preparation.lua et Instances.lua.
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("perso", function()
 if not ns.HubEnv then return end

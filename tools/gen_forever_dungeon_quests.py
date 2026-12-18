@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère FORGEVER/InstQuestsForever.lua : quêtes des 9 donjons propres à WoW Forever, absents de QuestieDB.
+"""Génère FORGEVER_Quetes/InstQuestsForever.lua : quêtes des 9 donjons propres à WoW Forever, absents de QuestieDB.
 Même format que InstQuestsData.lua (tools/gen_inst_quests.py), ajouté à ns.INST_QUESTS.
 
 Sources :
@@ -328,6 +328,6 @@ for zid in sorted(out):
         lines.append(f'    "{rec}",'); total += 1
     lines.append('  },')
 lines += ['}', 'ns.INST_QUESTS = ns.INST_QUESTS or {}', 'for zid, list in pairs(T) do ns.INST_QUESTS[zid] = list end']
-open('FORGEVER/InstQuestsForever.lua', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+open('FORGEVER_Quetes/InstQuestsForever.lua', 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
 print('\n'.join(sorted(report)))
 print(len(out), 'donjons,', total, 'quêtes')

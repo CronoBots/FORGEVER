@@ -1,0 +1,30 @@
+## Interface: 16001
+## Title: |cff33ccffFORGEVER|r : Quests
+## Title-frFR: |cff33ccffFORGEVER|r : Quêtes
+## Notes: Quests on the map, best route through your zone, dungeon and class quests, quest rewards.
+## Notes-frFR: Quêtes sur la carte, tournée de ta zone, quêtes des donjons et de classe, récompenses des quêtes.
+## Author: Vincent
+## Version: 3.10.3
+## Dependencies: FORGEVER
+## Group: FORGEVER
+## Category: FORGEVER
+## IconTexture: Interface\AddOns\FORGEVER\Media\logo
+## X-License: GPL-3.0-or-later
+
+# Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
+Lien.lua
+ClassQuestsData.lua
+InstQuestsData.lua
+InstQuestsForever.lua
+ObjectifsData.lua
+RecompensesData.lua
+Recompenses.lua
+Tournee.lua
+ConfortQuetesData.lua
+ConfortQuetesFRData.lua
+ConfortButinQuetesData.lua
+ConfortQuetes.lua
+Preparation.lua
+PrepWindow.lua
+HubQuetesClasse.lua
+HubPreparation.lua

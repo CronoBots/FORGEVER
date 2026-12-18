@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
 -- Confort : quêtes. « ! » et « ? » sur la carte du monde, quêtes d'un PNJ dans son infobulle, repères sur les barres de
 -- nom, étincelles, expérience des quêtes terminées, récompense la plus chère et partage en donjon.

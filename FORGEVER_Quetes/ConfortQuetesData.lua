@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
 -- Page Confort : quêtes à prendre et à rendre sur la carte, une chaîne par carte, lue quand elle s'ouvre.
 -- Source : QuestieDB Forever (GPL-3.0), tri par carte et corrections repris de OneForAll (GPL-3.0).

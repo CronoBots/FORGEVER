@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
 
 -- Récompenses des quêtes de WoW Forever : expérience, réputations et objets. Source : QuestieDB Forever (GPL-3.0),
 -- corrections comprises ; expérience relevée en jeu sur Forever (xpDB-traces), sinon la base Classic de QuestieDB.

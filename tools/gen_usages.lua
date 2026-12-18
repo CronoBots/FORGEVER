@@ -10,7 +10,7 @@ for line in io.lines(ITEMS) do
 end
 -- Quêtes que l'addon connaît (celles de ses cartes et de ses donjons) : les autres ne servent à rien ici
 local known = {}
-for _, file in ipairs({ "FORGEVER/ConfortQuetesData.lua", "FORGEVER/InstQuestsData.lua" }) do
+for _, file in ipairs({ "FORGEVER_Quetes/ConfortQuetesData.lua", "FORGEVER_Quetes/InstQuestsData.lua" }) do
   for line in io.lines(file) do local q = line:match("^%s*\"?(%d+)|"); if q then known[tonumber(q)] = true end; for q2 in line:gmatch('"(%d+)|') do known[tonumber(q2)] = true end end
 end
 local QUEST = 12
