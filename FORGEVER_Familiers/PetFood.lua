@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Familiers : la table partagée de FORGEVER, Data.lua)
 -- Repas du familier (chasseur) : une petite carte quand il n'est pas content. Un clic le nourrit avec la nourriture de tes
 -- sacs la moins chère qui lui profite vraiment. Remplace le long message « Nourris-le (régime : …) » (« pas optimisé du
 -- tout », 11/12/2026, capture à l'appui). Le clic passe par un bouton sécurisé du jeu : le sort Nourrir le familier, posé

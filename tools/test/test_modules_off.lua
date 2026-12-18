@@ -17,7 +17,7 @@ local function session(off)
   ns.LogError = function(self, msg, ...) logged[#logged + 1] = tostring(msg); if log then return log(self, msg, ...) end end
   FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
   local function try(label, fn) local ok, e = pcall(fn); if not ok then ERR[#ERR + 1] = label .. " : " .. tostring(e) end end
-  for _, page in ipairs({ "cquests", "instances", "home", "pvp", "guild", "g:members", "g:events", "g:pvp", "g:speed", "g:ach", "g:map", "settings:perso", "settings:guild" }) do
+  for _, page in ipairs({ "pets", "cquests", "instances", "home", "pvp", "guild", "g:members", "g:events", "g:pvp", "g:speed", "g:ach", "g:map", "settings:perso", "settings:guild" }) do
     try(page, function() ns:ShowHub(page); RunTimers() end)
   end
   AuctionHouseFrame = MockFrame.new("AuctionHouseFrame"); AuctionHouseFrame._shown = true
@@ -31,8 +31,8 @@ local function session(off)
 end
 for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_JcJ = true } }, { "Hôtel des ventes décoché", { FORGEVER_HV = true } },
   { "Guilde décoché", { FORGEVER_Guilde = true } }, { "Hauts faits décoché", { FORGEVER_HautsFaits = true } },
-  { "Quêtes décoché", { FORGEVER_Quetes = true } },
-  { "tous décochés", { FORGEVER_JcJ = true, FORGEVER_HV = true, FORGEVER_Guilde = true, FORGEVER_HautsFaits = true, FORGEVER_Quetes = true } } }) do
+  { "Quêtes décoché", { FORGEVER_Quetes = true } }, { "Familiers décoché", { FORGEVER_Familiers = true } },
+  { "tous décochés", { FORGEVER_JcJ = true, FORGEVER_HV = true, FORGEVER_Guilde = true, FORGEVER_HautsFaits = true, FORGEVER_Quetes = true, FORGEVER_Familiers = true } } }) do
   local n = session(case[2])
   check(case[1] .. " : aucune erreur", #ERR == 0, table.concat(ERR, " | "))
   local off = case[2] or {}
@@ -43,6 +43,8 @@ for _, case in ipairs({ { "tous cochés", nil }, { "JcJ décoché", { FORGEVER_J
     and (n.ConfortRow("achievements") ~= nil) == not off.FORGEVER_HautsFaits)
   check(case[1] .. " : quêtes (carte, donjons, classe) là seulement avec leur module", (n._QuestLib ~= nil) == not off.FORGEVER_Quetes
     and (n._DrawInstQuests ~= nil) == not off.FORGEVER_Quetes and (n.Tournee ~= nil) == not off.FORGEVER_Quetes and (n.ConfortRow("questMarks") ~= nil) == not off.FORGEVER_Quetes)
+  check(case[1] .. " : familiers (page, réglages Chasseur, alerte) là seulement avec leur module", (n.PET_FAMILIES ~= nil) == not off.FORGEVER_Familiers
+    and (n.ConfortRow("petTeach") ~= nil) == not off.FORGEVER_Familiers and (n._PetTeachCard ~= nil) == not off.FORGEVER_Familiers)
   check(case[1] .. " : page des hauts faits seulement avec Guilde et Hauts faits", ((n._GuildTabs or {}).ach ~= nil) == (not off.FORGEVER_HautsFaits and not off.FORGEVER_Guilde))
 end
 MODULES_OFF = nil

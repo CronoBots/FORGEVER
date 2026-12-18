@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Familiers : la table partagée de FORGEVER, Data.lua)
 
 -- Familier de chasseur : son humeur et son régime (la carte pour le nourrir : PetFood.lua), son apparence pour la vitrine 3D
 -- de la guilde, et les techniques apprises chez le maître des familiers (page Sorts à apprendre).

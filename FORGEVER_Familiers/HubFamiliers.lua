@@ -2,7 +2,7 @@
 -- les familles (rôle, régime, techniques, bêtes à apprivoiser), les techniques et leurs rangs (ce que tu connais, les
 -- bêtes qui enseignent chaque rang, l'alerte technique par technique), les bêtes rares et les maîtres des familiers.
 -- Données : FamiliersData.lua. Noms des techniques : ceux du jeu.
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Familiers : la table partagée de FORGEVER, Data.lua)
 -- Partie « Mon personnage » : exécutée au démarrage seulement si le choix d'utilisation la comprend (Modules.lua)
 ns.DeferModule("perso", function()
 if not ns.HubEnv then return end

@@ -1,4 +1,4 @@
-local ADDON, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Familiers : la table partagée de FORGEVER, Data.lua)
 -- Généré par tools/gen_confort_data.py : ne pas modifier à la main.
 -- Techniques de familier apprises en apprivoisant une bête : { clé, icône, familles (« * » : toutes), sort de chaque rang }
 -- et, par numéro de bête, ce qu'elle enseigne (« technique:rang »). Sources : wow-petopia.com/forever et QuestieDB (GPL-3)

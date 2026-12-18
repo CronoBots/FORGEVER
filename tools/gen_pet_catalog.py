@@ -1,4 +1,4 @@
-"""Génère FORGEVER/FamiliersData.lua : familles de familiers, techniques et leurs rangs, bêtes qui les enseignent,
+"""Génère FORGEVER_Familiers/FamiliersData.lua : familles de familiers, techniques et leurs rangs, bêtes qui les enseignent,
 bêtes rares, maîtres des familiers (page Persos › Familiers).
 
 Source : addon OneForAll - Forever (Smoergi, GPL-3.0-or-later) : Data/HunterPets.lua, HunterPetTames.lua,
@@ -12,7 +12,7 @@ from pathlib import Path
 
 OFA = Path(sys.argv[1] if len(sys.argv) > 1 else
            r"C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns/OneForAll")
-OUT = Path(__file__).resolve().parent.parent / "FORGEVER" / "FamiliersData.lua"
+OUT = Path(__file__).resolve().parent.parent / "FORGEVER_Familiers" / "FamiliersData.lua"
 
 # Zones sans numéro de carte dans les données : numéro de zone du jeu (nom dans la langue du jeu, ns.ZoneName)
 ZONE_AREA = {

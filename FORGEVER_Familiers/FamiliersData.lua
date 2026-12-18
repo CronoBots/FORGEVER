@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Familiers : la table partagée de FORGEVER, Data.lua)
 
 -- Familiers du chasseur (page Persos › Familiers). Généré par tools/gen_pet_catalog.py : ne pas modifier à la main.
 -- Source : OneForAll - Forever (Smoergi, GPL-3.0-or-later) d'après wow-petopia.com/forever et QuestieDB (GPL-3).

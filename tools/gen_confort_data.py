@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Génère les données de la page Confort (lot « outils ») à partir de l'addon OneForAll - Forever (Smoergi, GPL-3) :
-  FORGEVER/ConfortFamilierData.lua : techniques de familier, familles qui les apprennent, sort de chaque rang (client
+  FORGEVER_Familiers/ConfortFamilierData.lua : techniques de familier, familles qui les apprennent, sort de chaque rang (client
     WoW Forever, wago.tools) et bêtes qui les enseignent (wow-petopia.com/forever et QuestieDB, GPL-3) ;
   FORGEVER/ConfortSacsData.lua : objets de quête donnés par les monstres et leurs quêtes (QuestieDB Forever, GPL-3).
 Usage : python -X utf8 tools/gen_confort_data.py <dossier OneForAll>"""
@@ -9,8 +9,10 @@ import os, re, sys
 src = sys.argv[1]
 def read(name): return open(os.path.join(src, "Data", name), encoding="utf-8").read()
 HEAD = "local ADDON, ns = ...\n-- Généré par tools/gen_confort_data.py : ne pas modifier à la main.\n"
+# Dossier de chaque fichier : FORGEVER, ou le module qui s'en sert (FORGEVER_Familiers depuis le 18/12/2026)
+FOLDER = {"ConfortFamilierData.lua": "FORGEVER_Familiers"}
 def write(name, text):
-    with open(os.path.join("FORGEVER", name), "w", encoding="utf-8", newline="\n") as f: f.write(HEAD + text)
+    with open(os.path.join(FOLDER.get(name, "FORGEVER"), name), "w", encoding="utf-8", newline="\n") as f: f.write(HEAD + text)
 
 # Techniques de familier
 spells = {}

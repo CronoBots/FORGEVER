@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: |cff33ccffFORGEVER|r : Pets
+## Title-frFR: |cff33ccffFORGEVER|r : Familiers
+## Notes: Hunter pets: families, abilities and where to learn them, beasts to tame, pet feeding.
+## Notes-frFR: Familiers du chasseur : familles, techniques et où les apprendre, bêtes à apprivoiser, repas du familier.
+## Author: Vincent
+## Version: 3.10.3
+## Dependencies: FORGEVER
+## Group: FORGEVER
+## Category: FORGEVER
+## IconTexture: Interface\AddOns\FORGEVER\Media\logo
+## X-License: GPL-3.0-or-later
+
+# Module de FORGEVER : décochable dans la liste des addons du jeu ; FORGEVER marche sans lui.
+Lien.lua
+FamiliersData.lua
+ConfortFamilierData.lua
+Pet.lua
+PetFood.lua
+FamilierAlertes.lua
+HubFamiliers.lua
