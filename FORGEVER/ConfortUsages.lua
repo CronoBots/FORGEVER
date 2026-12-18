@@ -9,8 +9,19 @@ ns.ConfortDefine("infobulles", "À quoi sert cet objet", {
   { key = "useQuest", label = "Les quêtes qui le demandent", desc = "Celle de ton journal, sinon celles que tu pourras faire. Les quêtes déjà rendues n'y sont plus.", def = false },
   { key = "useProf", label = "Les métiers qui s'en servent", desc = "En vert, les tiens. Le nom de ton autre personnage quand c'est lui qui a le métier.", def = false },
   { key = "useAlt", label = "Celui de tes personnages qu'il améliore", desc = "Pour un objet qui n'est pas lié, d'après l'équipement vu à leur dernière connexion.", def = false },
+  { key = "useClass", label = "Composants et outils de sorts", desc = "En vert ceux de tes sorts, sinon la classe qui s'en sert : poudre des arcanes, ankh, fragment d'âme…", def = false },
+  { key = "usePet", label = "La nourriture de ton familier", desc = "Ce que ton familier mange, dès qu'il est avec toi.", def = false, hide = function() local _, c = UnitClass("player"); return c ~= "HUNTER" end },
 }, 15)
+ns.ConfortDefine("butin", "Avant de jeter", {
+  { key = "destroyWarn", label = "Prévenir avant de détruire un objet utile", desc = "Quand tu détruis un objet, une petite note dit à quoi il sert encore : quête, métier, sort, caisse, familier.", def = false },
+})
 
+-- Objets que la quête elle-même te donne (pas un monstre) : absents des données des monstres, vus dans le journal du jeu
+-- (quêtes 5526, 4771, 5282, 4024) ; ajoutés sans rien écraser
+for item, q in pairs({ [18539] = "5526", [12368] = "4771", [13289] = "5282", [11231] = "4024" }) do
+  ns.QUEST_ITEMS = ns.QUEST_ITEMS or {}
+  if not ns.QUEST_ITEMS[item] then ns.QUEST_ITEMS[item] = q end
+end
 local function me() return ns.GuildMe and ns.GuildMe() or ns.charKey end
 local function line(tip, left, right) tip:AddDoubleLine("|cffffd100" .. ns.Tr(left) .. "|r", right, 1, 1, 1, 1, 1, 1) end
 
@@ -157,12 +168,102 @@ local function crateLine(tip, id, head)
   if writ then head(); line(tip, "Pour ta commission d'artisan", writ.n .. " · +" .. writ.rep .. " " .. ns.Tr("de réputation")) end
 end
 
+---------------------------------------------------------------------------
+-- Composants et outils des sorts de classe (Classic : ce que le grimoire demande en sac)
+---------------------------------------------------------------------------
+local REAGENT, TOOL = "r", "t"
+local CLASS_ITEMS = {
+  MAGE = { [17020] = REAGENT, [17031] = REAGENT, [17032] = REAGENT, [17056] = REAGENT },
+  PRIEST = { [17056] = REAGENT, [17028] = REAGENT, [17029] = REAGENT },
+  PALADIN = { [17033] = REAGENT, [21177] = REAGENT },
+  DRUID = { [17026] = REAGENT, [17021] = REAGENT, [17034] = REAGENT, [17035] = REAGENT, [17036] = REAGENT, [17037] = REAGENT, [17038] = REAGENT },
+  SHAMAN = { [17030] = REAGENT, [17057] = REAGENT, [17058] = REAGENT, [5175] = TOOL, [5176] = TOOL, [5177] = TOOL, [5178] = TOOL },
+  ROGUE = { [5140] = REAGENT, [5530] = REAGENT, [2928] = REAGENT, [2930] = REAGENT, [5173] = REAGENT, [8923] = REAGENT, [8924] = REAGENT,
+    [3371] = REAGENT, [3372] = REAGENT, [8925] = REAGENT },
+  WARLOCK = { [6265] = REAGENT, [5565] = REAGENT, [16583] = REAGENT },
+}
+ns.CLASS_ITEMS = CLASS_ITEMS
+local CLASS_FR = { MAGE = "mage", PRIEST = "prêtre", PALADIN = "paladin", DRUID = "druide", SHAMAN = "chaman", ROGUE = "voleur", WARLOCK = "démoniste" }
+local function myClass() local _, c = UnitClass("player"); return c end
+-- Ce que l'objet est pour ta classe : « r » composant, « t » outil, ou nil ; et les autres classes qui s'en servent
+function ns.ClassItem(id)
+  local mine = CLASS_ITEMS[myClass() or ""]
+  local others = {}
+  for c, t in pairs(CLASS_ITEMS) do if c ~= myClass() and t[id] then others[#others + 1] = c end end
+  table.sort(others)
+  return mine and mine[id], others
+end
+local function petEats(id)
+  local f = C_PetInfo and C_PetInfo.CanPetEatItem
+  if not f or not (UnitExists and UnitExists("pet")) then return false end
+  local ok, v = pcall(f, id)
+  return ok and v == true and not (issecretvalue and issecretvalue(v))
+end
+ns.PetEats = petEats
+
+---------------------------------------------------------------------------
+-- Pourquoi garder cet objet : { { texte, fort } , … } ; fort = ne jamais le proposer à jeter sans le dire.
+-- Sert à l'avertissement avant de détruire, à la carte « Tes sacs sont pleins » et au rachat chez le marchand.
+---------------------------------------------------------------------------
+function ns.ItemReasons(id)
+  id = tonumber(id)
+  local out = {}
+  if not id then return out end
+  local function add(t, strong) out[#out + 1] = { ns.Tr(t), strong and true or false } end
+  local kept = ns.KeptItem(id)
+  if kept == "garder" then add("Tu l'as marqué « à garder »", true)
+  elseif kept == "ensemble" then add("Dans un de tes ensembles d'équipement", true)
+  elseif kept == "quest" then add("Une quête de ton journal le demande", true) end
+  if ns.Wishlist then local w = ns:Wishlist() or {}; if w[id] then add("Dans ta liste de souhaits", true) end end
+  local q = kept ~= "quest" and ns.ItemQuests(id)[1]
+  if q and ns._QuestLib then
+    local name = ns._QuestLib.questName(q.id)
+    if ns.isStr(name) then out[#out + 1] = { string.format(ns.Tr(q.state == "on" and "Pour ta quête « %s »" or "Pour la quête « %s »"), name), q.state ~= "later" } end
+  end
+  local kind, others = ns.ClassItem(id)
+  if kind then add(kind == TOOL and "Outil de tes sorts" or "Composant de tes sorts", true)
+  elseif others[1] then out[#out + 1] = { string.format(ns.Tr("Composant de sort (%s)"), ns.Tr(CLASS_FR[others[1]] or others[1])), false } end
+  for _, x in ipairs(ns.ItemProfessions(id)) do
+    if x.you then out[#out + 1] = { string.format(ns.Tr("Sert à ton métier : %s"), ns.RecipeLineLabel(x.line)), true }; break end
+    if x.who[1] then out[#out + 1] = { string.format(ns.Tr("Sert à %s (%s)"), ns.RecipeLineLabel(x.line), x.who[1]), false }; break end
+  end
+  local crate = ns.CratesWanting and ns.CratesWanting(id)
+  if crate then out[#out + 1] = { string.format(ns.Tr("Remplit ta caisse : %s"), ns.CrateName(crate.crate)), true }
+  elseif ns.CrateGood and ns.CrateGood(id) then add("Demandé par une caisse de commerce", false) end
+  if petEats(id) then add("Ton familier le mange", false) end
+  return out
+end
+function ns.ItemStrongReason(id) for _, r in ipairs(ns.ItemReasons(id)) do if r[2] then return r[1] end end end
+-- (les métiers se lisent un à un après la connexion : lancé aussi pour les avertissements)
+function ns.ItemUsesWarm() if built == 0 then C_Timer.After(4, function() if built == 0 then buildNext() end end) end end
+
+local function classLine(tip, id, head)
+  local kind, others = ns.ClassItem(id)
+  if kind then head(); line(tip, kind == TOOL and "Outil de" or "Composant de", "|cff59ff73" .. ns.Tr("tes sorts") .. "|r")
+  elseif others[1] then
+    local t = {}
+    for i, c in ipairs(others) do t[i] = ns.Tr(CLASS_FR[c] or c) end
+    head(); line(tip, "Composant de sort", "|cff9a9a9a" .. table.concat(t, ", ") .. "|r")
+  end
+end
+local function petLine(tip, id, head)
+  if petEats(id) then head(); line(tip, "Familier", "|cff59ff73" .. ns.Tr("Ton familier le mange") .. "|r") end
+end
+local function goodLine(tip, id, head)
+  if not ns:ConfortOn("crateTip") or not ns.CrateGood or (ns.CratesWanting and ns.CratesWanting(id)) then return end
+  local g = ns.CrateGood(id)
+  if g then head(); line(tip, "Demandé par", g.n .. " × " .. ns.CrateName(g.crate)) end
+end
+
 table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head, bound)
   if not id then return end
   if ns:ConfortOn("useQuest") then questLine(tip, id, head) end
   if ns:ConfortOn("useProf") then profLine(tip, id, head) end
+  if ns:ConfortOn("useClass") then classLine(tip, id, head) end
+  if ns:ConfortOn("usePet") then petLine(tip, id, head) end
   if ns:ConfortOn("useAlt") then altLine(tip, id, head, bound) end
   crateLine(tip, id, head)
+  goodLine(tip, id, head)
 end)
 
 -- Infobulle d'un grimoire (démoniste), comme What's Training chez le marchand : le sort qu'il enseigne à quel démon,
@@ -183,3 +284,54 @@ table.insert(ns.TOOLTIP_EXTRA, function(tip, id, _, head)
     tip:AddDoubleLine("|cffffd100" .. ns.Tr(DEMON_FR[t.family] or t.family) .. "|r" .. (spell and (" · " .. spell) or ""), state, 1, 1, 1, 1, 1, 1)
   end
 end)
+
+---------------------------------------------------------------------------
+-- Avant de détruire (18/12/2026, ce que Keep or Toss ajoutait) : le jeu demande « Détruire ? », une note à côté dit à
+-- quoi l'objet sert encore. La fenêtre du jeu n'est pas touchée : la note est à part, posée sous elle.
+---------------------------------------------------------------------------
+local note, noteFor
+local function popupShown()
+  for i = 1, 4 do
+    local p = _G["StaticPopup" .. i]
+    if type(p) == "table" and p.IsShown and p:IsShown() and type(p.which) == "string" and p.which:find("^DELETE") then return p end
+  end
+end
+local function hideNote() if note then note:Hide() end; noteFor = nil end
+local function showNote(id)
+  local why = ns.ItemReasons(id)
+  if #why == 0 then hideNote() return end
+  if not note then
+    note = CreateFrame("Frame", "FORGEVERDestroyNote", UIParent, "TooltipBackdropTemplate")
+    note:SetFrameStrata("DIALOG"); note:SetSize(320, 40)
+    note.title = ns.TrFS(note:CreateFontString(nil, "OVERLAY", "GameFontNormal")); note.title:SetPoint("TOPLEFT", 12, -10); note.title:SetPoint("RIGHT", -12, 0)
+    note.title:SetJustifyH("LEFT")
+    note.body = note:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); note.body:SetPoint("TOPLEFT", note.title, "BOTTOMLEFT", 0, -4)
+    note.body:SetPoint("RIGHT", -12, 0); note.body:SetJustifyH("LEFT"); note.body:SetWordWrap(true)
+    local wait = 0
+    note:SetScript("OnUpdate", function(_, e)
+      wait = wait + e
+      if wait < 0.2 then return end
+      wait = 0
+      local kind, cur = GetCursorInfo()
+      if not popupShown() or kind ~= "item" or cur ~= noteFor then hideNote() end
+    end)
+  end
+  note.title:SetText("Cet objet sert encore")
+  local t = {}
+  for i, r in ipairs(why) do t[i] = (r[2] and "|cffff7f3f• " or "|cffbbbbbb• ") .. r[1] .. "|r" end
+  note.body:SetText(table.concat(t, "\n"))
+  note:SetHeight(30 + (note.body:GetStringHeight() or (#t * 14)))
+  note:ClearAllPoints()
+  local p = popupShown()
+  if p then note:SetPoint("TOP", p, "BOTTOM", 0, -4) else note:SetPoint("TOP", UIParent, "TOP", 0, -260) end
+  noteFor = id
+  note:Show()
+end
+ns._DestroyNote = function() return note, noteFor end -- (tests)
+ns.ConfortEvent("destroyWarn", "DELETE_ITEM_CONFIRM", function()
+  local kind, id = GetCursorInfo()
+  if kind ~= "item" or not ns.isNum(id) then return end
+  -- (la fenêtre du jeu s'ouvre juste après l'événement)
+  C_Timer.After(0, function() showNote(id) end)
+end)
+ns.ConfortWhen("destroyWarn", function(on) if on then ns.ItemUsesWarm() else hideNote() end end)

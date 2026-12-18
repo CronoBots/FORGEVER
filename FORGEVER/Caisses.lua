@@ -249,6 +249,13 @@ function ns.CratesWanting(item)
   for id, x in pairs(writs) do if x.item == item and not w and ns:OwnedCount(id) > 0 and not ns:WritDone(id) then w = x end end
   return c, w
 end
+-- Une caisse de commerce, n'importe laquelle, demande cet objet (même sans l'avoir encore) : { caisse, n } ou nil
+function ns.CrateGood(item)
+  read()
+  for _, x in pairs(crates) do
+    for _, lot in ipairs(x.lots) do if lot.item == item then return { crate = x, n = lot.n } end end
+  end
+end
 -- Faveurs marchandes en poche ; faction du commerce et ton rang chez elle
 function ns:FavorCount()
   local ok, i = pcall(function() return C_CurrencyInfo.GetCurrencyInfo(ns.FAVOR_CURRENCY) end)

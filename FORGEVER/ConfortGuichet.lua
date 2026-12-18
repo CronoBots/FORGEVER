@@ -33,6 +33,13 @@ local function regret(s)
   if not id or ns.ConfortIsJunk(id) then return nil end
   local kept = ns.KeptItem(id)
   if kept == "garder" then return "Tu l'avais marqué « à garder »" elseif kept == "quest" then return "Une de tes quêtes en a besoin" elseif kept then return "Il fait partie d'un de tes ensembles" end
+  -- Composant de tes sorts, quête à prendre, caisse que tu portes (les matériaux de métier se vendent souvent exprès :
+  -- pas d'alerte pour eux)
+  if ns.ClassItem and ns.ClassItem(id) then return "C'est un composant de tes sorts" end
+  local q = ns.ItemQuests and ns.ItemQuests(id)[1]
+  if q and q.state ~= "later" and ns._QuestLib and ns.isStr(ns._QuestLib.questName(q.id)) then return string.format(ns.Tr("Pour la quête « %s »"), ns._QuestLib.questName(q.id)) end
+  local crate = ns.CratesWanting and ns.CratesWanting(id)
+  if crate then return string.format(ns.Tr("Remplit ta caisse : %s"), ns.CrateName(crate.crate)) end
   local i = ns.ItemInfo and ns.ItemInfo(s.link)
   if i and i.loc and (ns.LOC_SLOTS[i.loc] or ns.MH_LOCS[i.loc] or ns.OH_LOCS[i.loc] or ns.TWOH_LOCS[i.loc]) and not (i.db and not ns:CanWear(i.db)) then
     local ok, gain = pcall(ns.UpgradeGain, ns, s.link)

@@ -61,9 +61,13 @@ local function candidates()
     if not d or d.sell <= 0 or d.quality > top or (d.quality >= 3 and i.isBound ~= false) then return end
     if d.class == RECIPE or d.class == KEY or (d.class == WEAPON and d.sub == FISHING) or (d.set and d.set > 0) then return end
     if isQuest(bag, slot, id, d.class) or ns.KeptItem(id) then return end
+    -- Encore utile (composant de tes sorts, ton métier, ta caisse, une quête…) : jamais proposé ; un usage plus
+    -- lointain (métier d'un autre personnage, familier) est dit sur la ligne
+    local why = ns.ItemReasons and ns.ItemReasons(id) or {}
+    for _, r in ipairs(why) do if r[2] then return end end
     local one, ah = worth(id, d, i.isBound, str(i.hyperlink))
     local n = num(i.stackCount) or 1
-    out[#out + 1] = { id = id, bag = bag, slot = slot, n = n, value = one * n, ah = ah, d = d, link = str(i.hyperlink) }
+    out[#out + 1] = { id = id, bag = bag, slot = slot, n = n, value = one * n, ah = ah, d = d, link = str(i.hyperlink), why = why[1] and why[1][1] }
   end)
   table.sort(out, function(a, b)
     if a.value ~= b.value then return a.value < b.value end
@@ -136,7 +140,7 @@ function drawFull()
   local E = ns.HubEnv
   win:List(items, function(r, x)
     r:Fill(x, { icon = x.d.icon, name = x.d.name .. (x.n > 1 and " x" .. x.n or ""), color = E.QCOLOR[x.d.quality], link = x.link or "item:" .. x.id,
-      info = ns.MoneyShort(x.value) .. (x.ah and " HV" or ""), button = sure.x == x and "Sûr ?" or "Jeter",
+      info = ns.MoneyShort(x.value) .. (x.ah and " HV" or "") .. (x.why and " · |cff9a9a9a" .. x.why .. "|r" or ""), button = sure.x == x and "Sûr ?" or "Jeter",
       act = function()
         if x.d.quality > 0 and not askTwice(x, function() if win:IsShown() then r.btn.text:SetText(sure.x == x and "Sûr ?" or "Jeter") end end) then return end
         if throwAway(x) then again = true else drawFull() end
@@ -177,7 +181,10 @@ ns.ConfortEvent("bagsFull", "BAG_UPDATE_DELAYED", function()
   else drawFull() end
 end)
 ns.ConfortEvent("bagsFull", "LOOT_CLOSED", function() again = false; if win then win:Hide() end end)
-ns.ConfortWhen("bagsFull", function(on) if not on and win then win:Hide() end end)
+ns.ConfortWhen("bagsFull", function(on)
+  if on and ns.ItemUsesWarm then ns.ItemUsesWarm() end
+  if not on and win then win:Hide() end
+end)
 
 ---------------------------------------------------------------------------
 -- Objets de quête oubliés : toutes les quêtes qui les demandent sont rendues ou abandonnées, aucune n'est dans le journal

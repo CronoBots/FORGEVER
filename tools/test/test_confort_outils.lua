@@ -85,7 +85,7 @@ IsInInstance = function() return INSIDE or false end
 local ITEMS = { -- nom, qualité, prix, classe, sous-classe, set
   [100] = { "Patte de loup", 0, 5, 15, 0 }, [101] = { "Lin", 1, 13, 7, 5 }, [102] = { "Cape verte", 2, 50, 4, 1 }, [103] = { "Épée bleue", 3, 900, 2, 7 },
   [104] = { "Tête de loup", 1, 2, 12, 0 }, [105] = { "Pièce d'ensemble", 1, 3, 4, 1, 77 }, [106] = { "Recette", 1, 4, 9, 1 }, [107] = { "Sans prix", 1, 0, 15, 0 },
-  [108] = { "Étoffe chère", 1, 1, 7, 5 }, [7005] = { "Couteau à dépecer", 1, 2, 2, 14 }, [182] = { "Tête de Garrick", 1, 0, 12, 0 }, [200] = { "Beau butin", 2, 400, 4, 1 } }
+  [108] = { "Étoffe chère", 1, 1, 7, 5 }, [7005] = { "Couteau à dépecer", 1, 2, 2, 14 }, [182] = { "Tête de Garrick", 1, 0, 12, 0 }, [200] = { "Beau butin", 2, 400, 4, 1 }, [17020] = { "Poudre des arcanes", 1, 2, 15, 0 }, [17030] = { "Ankh", 1, 2, 15, 0 } }
 C_Item.GetItemInfo = function(x)
   local id = tonumber(x) or tonumber(tostring(x):match("item:(%d+)"))
   local i = ITEMS[id]
@@ -406,6 +406,27 @@ check("sans l'hôtel des ventes : prix du marchand", c[108] == 1)
 ns.CONFORT_LISTS.keep.add(102)
 c = {}; for _, x in ipairs(ns._BagCandidates()) do c[x.id] = true end
 check("marqué « à garder » : jamais proposé", not c[102] and c[108])
+-- Encore utile (Keep or Toss) : composant de tes sorts jamais proposé ; celui d'une autre classe, avec sa raison
+put(11, 17020); put(12, 17030)
+local cx = {}
+for _, x in ipairs(ns._BagCandidates()) do cx[x.id] = x end
+check("mage : sa poudre des arcanes n'est jamais proposée", not cx[17020])
+check("ankh d'un chaman : proposé, avec la raison", cx[17030] and tostring(cx[17030].why):find("chaman", 1, true) ~= nil, cx[17030] and cx[17030].why)
+BAGS[0][11], BAGS[0][12] = nil, nil
+-- Avant de détruire : une note sous la fenêtre du jeu dit à quoi l'objet sert encore
+ns:SetConfort("destroyWarn", true)
+StaticPopup1 = CreateFrame("Frame"); StaticPopup1.which = "DELETE_ITEM"; StaticPopup1:Show()
+local oldCursor = GetCursorInfo
+GetCursorInfo = function() return "item", 17020 end
+FireEvent("DELETE_ITEM_CONFIRM", "Poudre des arcanes", 1, 0, 0); pass(0.1)
+local dn, dfor = ns._DestroyNote()
+check("détruire la poudre des arcanes : la note le dit composant de tes sorts", dn and dn:IsShown() and dfor == 17020 and tostring(dn.body:GetText()):find("Composant de tes sorts", 1, true) ~= nil, dn and dn.body:GetText())
+StaticPopup1:Hide(); dn._scripts.OnUpdate(dn, 0.3) -- (le test ne fait pas tourner les images : on avance à la main)
+check("fenêtre du jeu fermée : la note s'en va", not dn:IsShown())
+GetCursorInfo = function() return "item", 101 end
+StaticPopup1:Show(); FireEvent("DELETE_ITEM_CONFIRM", "Lin", 1, 0, 0); pass(0.1)
+check("objet sans usage connu : pas de note", not dn:IsShown())
+StaticPopup1:Hide(); GetCursorInfo = oldCursor; ns:SetConfort("destroyWarn", false)
 FireEvent("LOOT_CLOSED"); check("butin fermé : fenêtre fermée", not win:IsShown())
 
 -- Objets de quête oubliés (objet 182 : quête 6)
