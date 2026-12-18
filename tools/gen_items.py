@@ -93,6 +93,48 @@ def stats_of(raw, into, mult=1.0):
     if into.get("AP") and into.get("AP") == into.get("RAP"): into.pop("RAP")
 
 
+def extra_sources():
+    """Sources reprises de forever-db (GPL-3.0) pour les objets que WoWSims laisse sans source : {objet: (source, PNJ, nom)}."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "foreverdb", "item_sources.tsv")
+    out = {}
+    if os.path.exists(path):
+        for line in open(path, encoding="utf-8"):
+            if line.startswith("#") or not line.strip(): continue
+            f = line.rstrip("\n").split("\t")
+            out[int(f[0])] = (f[1], int(f[2] or 0), f[3] if len(f) > 3 else "")
+    return out
+
+
+EXTRA_SRC = extra_sources()
+
+
+def previous_sources(path):
+    """Sources du fichier déjà généré : {objet: source}. Une source connue n'est jamais perdue quand WoWSims la retire
+    (butin d'un raid encore fermé) ou la rend moins précise (boss devenu « monstres du raid »)."""
+    import re
+    if not os.path.exists(path): return {}
+    s = open(path, encoding="utf-8").read()
+    a, b = s.find("ns.ITEMS_DB"), s.find("ns.ITEMS_NPC")
+    return {int(i): row.rsplit("|", 1)[-1] for i, row in re.findall(r'\[(\d+)\] = "([^"]*\|[^"]*)"', s[a:b])}
+
+
+PREV_SRC = {}
+
+
+def previous_enchant_items(path):
+    """Objet (parchemin, formule) de chaque enchantement du fichier déjà généré : {(effet, nom anglais): objet}.
+    L'addon reconnaît un enchantement à cet objet (Enchants.lua, check_enchants.py) : il ne change pas quand WoWSims
+    le retire ou le remplace par un autre."""
+    import re
+    if not os.path.exists(path): return {}
+    s = open(path, encoding="utf-8").read()
+    a = s.find("ns.ENCHANTS_DB")
+    return {(e, n): int(i) for e, i, n in re.findall(r'"(\d+)\|\d+\|(\d+)\|[^"]*\|([^"|]*)"', s[a:])} if a >= 0 else {}
+
+
+PREV_ENCH = {}
+
+
 def source(srcs):
     for s in srcs:
         t, v = next(iter(s.items()))
@@ -106,6 +148,8 @@ def source(srcs):
 
 
 def main(path):
+    PREV_SRC.update(previous_sources(sys.argv[2] if len(sys.argv) > 2 else "FORGEVER/ItemsData.lua"))
+    PREV_ENCH.update(previous_enchant_items(sys.argv[2] if len(sys.argv) > 2 else "FORGEVER/ItemsData.lua"))
     db = json.load(open(path, encoding="utf-8"))
     npcs = {n["id"]: n["name"] for n in db["npcs"]}
     used_npcs, out = set(), []
@@ -133,6 +177,10 @@ def main(path):
         if it["id"] in drops:  # un boss d'un raid fermé ne compte pas : l'objet tombe maintenant ailleurs
             srcs = [s for s in srcs if (s.get("drop") or {}).get("zoneId") not in CLOSED_RAIDS]
             if drops[it["id"]] not in srcs: srcs = srcs + [drops[it["id"]]]
+        else:
+            # « Tombe dans le raid », sans boss (WoWSims, depuis le 14/12/2026) : ce n'est pas le butin des monstres du raid,
+            # qui vient de tools/raids/loot.json ; le boss n'est pas connu, l'objet reste sans source
+            srcs = [s for s in srcs if not ("drop" in s and s["drop"].get("difficulty") == 2 and not s["drop"].get("npcId"))]
         gated, any_open = None, not srcs
         for s in srcs:
             t, v = next(iter(s.items()))
@@ -175,6 +223,23 @@ def main(path):
         for c in it.get("classAllowlist") or []: mask |= CLASS_BIT.get(c, 0)
         stat_str = ",".join(f"{k}={round(v, 1):g}" for k, v in sorted(st.items()) if round(v, 1))
         src = source(srcs)
+        prev = PREV_SRC.get(it["id"], "")
+        if prev and prev != "w" and (not src or (src.startswith("d:") and src.split(":")[2] == "0" and prev.startswith("d:")
+                                                and prev.split(":")[1] == src.split(":")[1] and prev.split(":")[2] != "0")):
+            src = prev
+            if src.startswith("d:") and src.split(":")[2] != "0":  # (son boss garde l'objet dans son butin)
+                npc_loot.setdefault(int(src.split(":")[2]), []).append(it["id"])
+                if src.split(":")[3] in ("1", "2"):
+                    z = int(src.split(":")[1]); instances[z] = max(instances.get(z, 0), int(src.split(":")[3]))
+        # Sans source chez WoWSims : celle de forever-db, quand il en a une sûre (tools/foreverdb/gen_item_sources.lua)
+        if not src and it["id"] in EXTRA_SRC:
+            src = EXTRA_SRC[it["id"]][0]
+            if src.startswith("d:") and src.split(":")[2] != "0":  # (le monstre a l'objet dans son butin)
+                npc_loot.setdefault(int(src.split(":")[2]), []).append(it["id"])
+        # (nom du PNJ de forever-db, aussi quand la source a été gardée du fichier précédent)
+        if it["id"] in EXTRA_SRC and EXTRA_SRC[it["id"]][0] == src:
+            _, xnpc, xname = EXTRA_SRC[it["id"]]
+            if xnpc and xname: npcs.setdefault(xnpc, xname)
         for sx in srcs:
             t, v = next(iter(sx.items()))
             if t == "soldBy" and v.get("npcId") and v.get("npcName"): npcs.setdefault(v["npcId"], v["npcName"])
@@ -218,7 +283,9 @@ def main(path):
         if pv(24) or pv(12): st["HIT"] = st.get("HIT", 0) + max(pv(24), pv(12)) * 10
         if pv(25) or pv(14): st["CRIT"] = st.get("CRIT", 0) + max(pv(25), pv(14)) * 14
         stat_str = ",".join(f"{k}={round(v, 1):g}" for k, v in sorted(st.items()) if round(v, 1))
-        ench.append("|".join(str(x) for x in [e.get("effectId", 0), e.get("spellId", 0), e.get("itemId", 0) or "", e.get("type", 0),
+        ench.append("|".join(str(x) for x in [e.get("effectId", 0), e.get("spellId", 0),
+                    PREV_ENCH.get((str(e.get("effectId", 0)), (e.get("name") or "").replace("|", "/").replace('"', "'")))
+                    or e.get("itemId", 0) or "", e.get("type", 0),
                     ",".join(str(t) for t in e.get("extraTypes") or []), e.get("enchantType", 0) or "", stat_str,
                     (e.get("name") or "").replace("|", "/").replace('"', "'")]))
     lines += ["}", "", "-- Pièces de palier 1 qui s'échangent contre un jeton : objet -> jeton", "ns.TOKEN_ITEMS = {"]

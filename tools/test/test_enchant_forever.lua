@@ -11,12 +11,16 @@ local block = src:match("%-%- DÉBUT NOT_IN_GAME\n(.-)%-%- FIN NOT_IN_GAME\n")
 assert(block, "repères NOT_IN_GAME présents")
 local absent, n = {}, 0
 for id in block:gmatch("%[(%d+)%] = true") do absent[tonumber(id)] = true; n = n + 1 end
--- Ni vide ni trop large : les enchantements de maître ont souvent un parchemin « PTR Only », mais une recette Forever
-assert(n >= 10 and n <= 25, "taille de la liste : " .. n)
--- Absents, vérifiés sur Wowhead Forever et recoupés avec Crafter's Journal : Season of Discovery retirés (Loi de la
--- nature), recettes Forever sans aucune source (Bouclier - Score de critique, Main gauche - Intelligence supérieure),
--- doublon d'un enchantement obtenable (Bracelets - Agilité à 9 = Bracelets - Agilité supérieure)
-for _, id in ipairs({ 273605, 273592, 273597, 273598 }) do assert(absent[id], "absent du jeu : " .. id) end
+-- Jamais trop large. Vide depuis le 18/12/2026 : les enchantements de Season of Discovery retirés (Loi de la nature…)
+-- ne sont plus dans les fichiers du jeu, et ceux sans source (Bouclier - Score de critique, Main gauche - Intelligence
+-- supérieure) sont arrivés avec les raids (quête « Dust to Dust », WoWSims Forever du 14/12/2026)
+assert(n <= 25, "taille de la liste : " .. n)
+local inData = {}
+for _, row in ipairs((function() local t = {}; for r in io.open("FORGEVER/ItemsData.lua"):read("a"):match("ns.ENCHANTS_DB = {(.-)\n}"):gmatch('"([^"]*)"') do t[#t + 1] = r end; return t end)()) do
+  inData[tonumber(row:match("^%d+|%d+|(%d*)|")) or 0] = true
+end
+for _, id in ipairs({ 273605, 273592, 273597, 273598 }) do assert(absent[id] or not inData[id], "absent du jeu : " .. id) end
+for _, id in ipairs({ 274391, 274392, 274395, 274400 }) do assert(inData[id], "arrivé avec les raids : " .. id) end
 -- Présents en jeu : SAF-T (objet en vente), Bouclier Esprit supérieur (recette de butin), Main gauche Sagesse
 -- (formule vendue, parchemin « PTR Only »), Bracelets Agilité supérieure (recette de butin), renforts d'armure,
 -- arcanums ; Gants - Force supérieure et Bottes - Vitesse (formules vendues contre des Faveurs de marchand),
@@ -70,6 +74,7 @@ assert(best["HUNTER_BM:9:"] == 249524, "chasseur : bracelets Agilité supérieur
 assert(best["WARRIOR_ARMS:10:"] == 273623, "guerrier : gants Force supérieure (formule à faveur)")
 assert(best["SHAMAN_ENH:10:"] == 273623, "chaman Amélioration : gants Force supérieure")
 assert(best["PRIEST_HOLY:17:12602"] == 16222, "prêtre Sacré : bouclier Esprit supérieur")
-assert(best["WARRIOR_PROT:17:12602"] == 16217, "guerrier Protection : bouclier Endurance supérieure")
-assert(best["MAGE_FIRE:17:19312"] == 273600, "mage : main gauche Sagesse (formule vendue)")
+-- (formule au choix de la quête d'enchanteur du raid « Dust to Dust », n° 96422 : Wowhead Forever, lu le 18/12/2026)
+assert(best["WARRIOR_PROT:17:12602"] == 274400, "guerrier Protection : bouclier Score de critique (quête du raid)")
+assert(best["MAGE_FIRE:17:19312"] == 274391, "mage : main gauche Intelligence supérieure (quête du raid)")
 print("OK enchantements : " .. n .. " absents de Forever jamais conseillés (" .. cases .. " cas), recettes reliées par le nom")

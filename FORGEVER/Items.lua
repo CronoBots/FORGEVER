@@ -984,7 +984,9 @@ function ns:WarmRanks(done)
 end
 -- Comparaisons à ton équipement préparées quelques-unes par image : la progression du jour et la fiche de guilde, qui
 -- regardent tous les objets du jeu, les trouvent déjà faites. « done » est appelé à la fin, quoi qu'il arrive.
-local WARM_COMPARE = 200 -- comparaisons par image
+local WARM_COMPARE = 200 -- comparaisons par image, au plus
+local WARM_MS = 8 -- … et jamais plus de 8 ms d'affilée : l'image reste fluide, que la liste soit courte ou longue
+local warmClock = debugprofilestop or function() return 0 end
 function ns:WarmCompare(done)
   local key, ids = self:GetProfileKey(), {}
   for loc, l in pairs(self:WearableIndex().byLoc) do
@@ -994,10 +996,12 @@ function ns:WarmCompare(done)
   local function step()
     -- (équipement changé entre-temps, ou combat : inutile de continuer)
     if i >= #ids or self.valGen ~= gen or (InCombatLockdown and InCombatLockdown()) then return done() end
-    for _ = 1, WARM_COMPARE do
+    local started = warmClock()
+    for n = 1, WARM_COMPARE do
       i = i + 1
       if not ids[i] then break end
       pcall(self.CompareToEquipped, self, "wfo:" .. ids[i], key)
+      if n % 10 == 0 and warmClock() - started > WARM_MS then break end
     end
     C_Timer.After(0, step)
   end

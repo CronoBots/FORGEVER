@@ -10,17 +10,15 @@ local ENCH_SLOT = { [1] = { 1 }, [3] = { 3 }, [4] = { 15 }, [5] = { 5 }, [6] = {
 ns.PROC_ENCHANTS = { [1900] = true, [803] = true, [1898] = true, [1894] = true, [1899] = true, [1897] = true, [1896] = true }
 
 -- DÉBUT NOT_IN_GAME
--- Généré par tools/check_enchants.py (Wowhead Forever, 2026-12-08), ne pas modifier à la main.
+-- Généré par tools/check_enchants.py (Wowhead Forever, 2026-12-18), ne pas modifier à la main.
 -- Enchantements des fichiers du jeu absents des serveurs : objet « PTR Only » sur Wowhead Forever et aucune
 -- recette Forever avec une source. Jamais conseillés.
 local NOT_IN_GAME = {
-  [273590] = true, [273591] = true, [273592] = true, [273593] = true, [273596] = true, [273597] = true, [273598] = true, [273599] = true, [273602] = true, [273605] = true,
-  [273607] = true, [273608] = true, [273609] = true, [273610] = true,
 }
 -- FIN NOT_IN_GAME
 
 -- DÉBUT RECIPE_BY_NAME
--- Généré par tools/check_enchants.py (Wowhead Forever, 2026-12-08), ne pas modifier à la main.
+-- Généré par tools/check_enchants.py (Wowhead Forever, 2026-12-18), ne pas modifier à la main.
 -- Objet de l'enchantement → sort de sa recette Forever, quand seul le nom anglais les relie (même nom sur
 -- Wowhead Forever, mêmes valeurs dans la description de la recette).
 local RECIPE_BY_NAME = {

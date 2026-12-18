@@ -607,7 +607,11 @@ end
 -- « gen » augmente à chaque invalidation, « valGen » seulement quand la valeur des objets peut changer (pas pour un
 -- objet qui entre dans un sac) : les caches dépendants se vident tout seuls.
 ---------------------------------------------------------------------------
+-- Taille des caches : de quoi garder tous les objets du jeu, plus ceux des sacs et des infobulles. Une limite plus
+-- petite que la base (3 493 objets portables depuis les raids du 9 décembre) vidait le cache au milieu de chaque
+-- passage, et tout était recalculé d'un coup (à-coup de 40 ms à la connexion)
 local CACHE_MAX = 3000
+local function cacheMax() return math.max(CACHE_MAX, (ns.ITEMS_COUNT or 0) + 1000) end
 local itemInfo = {}   -- lien -> { id, loc, ench }   (ne change jamais pour un lien donné)
 local itemStats = {}  -- lien -> table de stats     (idem)
 local itemCount = 0
@@ -619,7 +623,7 @@ local scoreCache, scoreGen = {}, 0  -- scores d'objets
 local scoreCount = 0
 
 local function remember(link, info, stats)
-  if itemCount > CACHE_MAX then wipe(itemInfo); wipe(itemStats); itemCount = 0 end
+  if itemCount > cacheMax() then wipe(itemInfo); wipe(itemStats); itemCount = 0 end
   -- un lien déjà connu (fiche puis stats) ne compte qu'une fois
   if not itemInfo[link] and not itemStats[link] then itemCount = itemCount + 1 end
   if info then itemInfo[link] = info end
@@ -1480,7 +1484,7 @@ function ns:ScoreItem(link, opts)
     local okF, floor = pcall(ns.BisFloor, self, link, key)
     if okF and ns.isNum(floor) and floor > score then score = floor end
   end
-  if scoreCount < CACHE_MAX then scoreCache[ck] = score; scoreCount = scoreCount + 1 end
+  if scoreCount < cacheMax() then scoreCache[ck] = score; scoreCount = scoreCount + 1 end
   return score, stats
 end
 
@@ -1585,7 +1589,7 @@ end
 -- Compare un objet à ce qui est porté. Renvoie newScore, oldScore, label (résultat mis en cache)
 function ns:CompareToEquipped(link, key)
   key = key or self:GetProfileKey()
-  if cmpGen ~= self.valGen or cmpCount > CACHE_MAX then wipe(cmpCache); cmpGen, cmpCount = self.valGen, 0 end
+  if cmpGen ~= self.valGen or cmpCount > cacheMax() then wipe(cmpCache); cmpGen, cmpCount = self.valGen, 0 end
   local ck = link .. "\1" .. key
   local c = cmpCache[ck]
   if c then return c[1], c[2], c[3] end

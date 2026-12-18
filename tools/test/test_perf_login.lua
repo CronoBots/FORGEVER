@@ -2,6 +2,8 @@
 -- d'un coup dans une seule image (à-coup de plus de 40 ms à 2 s après la connexion)
 dofile("tools/test/wowmock.lua")
 PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan" }
+-- Horloge du jeu : les tâches de fond s'arrêtent après quelques millisecondes par image
+debugprofilestop = function() return os.clock() * 1000 end
 ns = LoadAddon("FORGEVER")
 local fails = 0
 local function check(c, m) print((c and "OK     " or "ÉCHEC  ") .. m); if not c then fails = fails + 1 end end
@@ -30,4 +32,12 @@ check(waited and readyWhenRun == true, "pendant la préparation : la tâche atte
 print(string.format("        image la plus longue : %.1f ms (%s)", worst, worstAt))
 check(not worstAt:find("DungeonWindow", 1, true), "la fenêtre du donjon ne fait plus l'image la plus longue")
 check(worst < 30, "aucune image de plus de 30 ms après la connexion")
+-- Les comparaisons préparées restent en cache : tout recalculer ne refait aucune comparaison (le cache tenait 3 000
+-- objets, il y en a plus de 3 400 depuis les raids : il se vidait au milieu de chaque passage)
+local raw, origRaw = 0, ns.CompareRaw
+ns.CompareRaw = function(...) raw = raw + 1; return origRaw(...) end
+ns._bestInGame = nil
+ns:BestInGame(1)
+ns.CompareRaw = origRaw
+check(raw == 0, "classement du jour refait sans aucune nouvelle comparaison (" .. raw .. ")")
 if fails > 0 then print("ÉCHEC : " .. fails) end
