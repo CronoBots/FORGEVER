@@ -753,8 +753,7 @@ local function matOnClick(self)
   local m = self.mat
   if not m then return end
   if (IsModifiedClick and IsModifiedClick("CHATLINK")) or (IsShiftKeyDown and IsShiftKeyDown()) then
-    local _, _, link = itemName(m.id)
-    linkInChat(link)
+    ns.ShareItem(m.id)
     return
   end
   ns:SearchAH(m.id)
@@ -1102,7 +1101,7 @@ local function itemDetail(d)
   if giver and giver.map then
     -- (la suite n'est pas finie : le repère est plus utile que le lien dans le chat)
     info.secondary = { ns.FrEn("Repère : ", "Pin: ") .. tostring(giver.name), function() ns.GoTo(giver.map, giver.x, giver.y, giver.name, true) end }
-  elseif link then info.secondary = { "Lien dans le chat", function() linkInChat(link) end } end
+  elseif link or id then info.secondary = { "Lien dans le chat", function() ns.ShareItem(id, link) end } end
   return info
 end
 
@@ -1241,8 +1240,7 @@ local function rowOnClick(self, button)
     return
   end
   if IsShiftKeyDown and IsShiftKeyDown() and (d.link or d.id) then
-    local _, _, link = itemName(d.id, d.link)
-    linkInChat(d.link or link)
+    ns.ShareItem(d.id, d.link)
     return
   end
   if d.onClick then d.onClick() return end

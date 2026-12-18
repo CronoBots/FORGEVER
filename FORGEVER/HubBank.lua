@@ -46,8 +46,7 @@ local function makeCell(parent)
   c:SetScript("OnLeave", function() GameTooltip:Hide() end)
   c:SetScript("OnClick", function(self)
     if self.id and IsModifiedClick and IsModifiedClick("CHATLINK") then
-      local _, _, link = itemName(self.id)
-      linkInChat(link)
+      ns.ShareItem(self.id)
     end
   end)
   return c

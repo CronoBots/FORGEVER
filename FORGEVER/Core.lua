@@ -532,6 +532,36 @@ function ns.OpenChat(text)
   if f then f(text) end
   return f ~= nil
 end
+-- Objet dans la discussion (Maj + clic) : son vrai lien. Un objet que le jeu n'a pas encore chargé (objets à venir,
+-- nouveau raid) est demandé au jeu : son lien s'il arrive dans la seconde, sinon son nom en clair « [Nom] ». Jamais de
+-- faux lien coloré : le jeu refuse d'envoyer un message qui en contient un.
+local function realItemLink(v) return isStr(v) and v:find("|Hitem:", 1, true) and v or nil end
+local function itemLinkNow(id)
+  local GetInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  if not (GetInfo and id) then return nil end
+  local ok, _, l = pcall(GetInfo, id)
+  return ok and realItemLink(l) or nil
+end
+local function shareText(text) if not ns.InsertLink(text) then ns.OpenChat(text) end end
+function ns.ShareItem(id, link)
+  local l = realItemLink(link) or itemLinkNow(tonumber(id))
+  if l then shareText(l) return true end
+  id = tonumber(id) or (isStr(link) and tonumber(link:match("item:(%d+)")))
+  if not id then return false end
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+  local tries = 0
+  local function try()
+    tries = tries + 1
+    local now = itemLinkNow(id)
+    if now then shareText(now) return end
+    if tries < 5 and C_Timer then C_Timer.After(0.2, try) return end
+    local name = (ns.db and ns.db.itemNames and ns.db.itemNames[id]) or (ns.ITEMS_NAME and ns.ITEMS_NAME[id])
+      or (ns.RARE_ITEM_NAMES and ns.RARE_ITEM_NAMES[id])
+    if isStr(name) then shareText("[" .. name .. "]") end
+  end
+  if C_Timer then C_Timer.After(0.2, try) else tries = 5; try() end
+  return true
+end
 function ns.ActiveChat()
   local f = chatFn("GetActiveWindow", "ChatEdit_GetActiveWindow")
   return f and f() or nil

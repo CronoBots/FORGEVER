@@ -504,7 +504,7 @@ local function slotButton(parent)
     if not (p and p.itemID) then return end
     local _, _, link = itemName(p.itemID)
     link = link or ("item:" .. p.itemID)
-    if IsShiftKeyDown and IsShiftKeyDown() then linkInChat(link) return end
+    if IsShiftKeyDown and IsShiftKeyDown() then ns.ShareItem(p.itemID) return end
     if IsControlKeyDown and IsControlKeyDown() and DressUpItemLink then pcall(DressUpItemLink, link) end
   end)
   return b

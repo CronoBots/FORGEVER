@@ -500,7 +500,7 @@ local function lineClick(self, button)
   if self.more then state[self.more] = not state[self.more]; ns:RefreshDungeonWindow() return end
   if not self.id then return end
   if button == "RightButton" and ns.ToggleWish then ns:ToggleWish(self.id); ns:RefreshDungeonWindow() return end
-  if IsModifiedClick and IsModifiedClick("CHATLINK") then ns.InsertLink(ns:ItemLinkOrName(self.id)) end
+  if IsModifiedClick and IsModifiedClick("CHATLINK") then ns.ShareItem(self.id) end
 end
 local function makeLine(parent)
   local b = CreateFrame("Button", nil, parent)

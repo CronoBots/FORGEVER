@@ -673,7 +673,7 @@ local function compTip(self)
   tip(self, id, nil, lines)
 end
 local function compClick(self, btn)
-  if IsModifiedClick and IsModifiedClick("CHATLINK") then local _, _, l = itemName(self.id); return linkInChat(l) end
+  if IsModifiedClick and IsModifiedClick("CHATLINK") then return ns.ShareItem(self.id) end
   if IsAltKeyDown and IsAltKeyDown() and ns.ReagentGo and ns.ReagentGo(self.id) then return end
   -- Liste de courses, marchand ouvert qui le vend : acheter ce qui manque, sur ce clic seulement
   if btn ~= "RightButton" and self.buyN and ns.MerchantSlot and ns.MerchantSlot(self.id) then
