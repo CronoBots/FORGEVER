@@ -72,7 +72,8 @@ ns:ShowHub("pvp"); RunTimers()
 local L = rows()
 local r = findRow(L, "name", "Bassin Arathi")
 check("page JcJ : section des champs de bataille", findRow(L, "head", "Champs de bataille") ~= nil)
-check("Bassin Arathi : à l'heure (la partie sans points en compte aussi), le plus rentable", r and r.right == "2 400 honneur/h" and r.right2 == "720 points/h" and r.sub:find("le plus rentable", 1, true), r and (tostring(r.right) .. " | " .. tostring(r.right2) .. " | " .. tostring(r.sub)))
+check("Bassin Arathi : à l'heure (la partie sans points en compte aussi), le plus rentable", r and r.right == "2 400 honneur/h" and r.right2 == "720 points/h" and r.name:find("le plus rentable", 1, true), r and (tostring(r.right) .. " | " .. tostring(r.right2) .. " | " .. tostring(r.name)))
+check("Bassin Arathi : victoires, durée d'une partie et file", r and r.sub:find("50 % gagnées (1/2)", 1, true) and r.sub:find("partie 13 min", 1, true) and r.sub:find("file —", 1, true), r and r.sub)
 ns:SetConfort("bgStats", false); ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()
 check("option éteinte : une ligne pour l'allumer", findRow(rows(), "name", "Savoir lequel rapporte le plus") ~= nil)
 -- Grade avec le pseudo dans les listes JcJ (demandé le 18/12/2026)
@@ -136,5 +137,24 @@ check("quête prête à rendre : rappel à l'écran", screen("Quête de la semai
 ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()
 L = rows()
 check("page : la quête et son état", findRow(L, "sub", "prête à rendre") ~= nil and findRow(L, "name", "Tes parties") ~= nil)
+-- Par heure, file comprise (attente de 4 min notée pour le bassin Arathi)
+list = ns:BGStats(); for _, x in ipairs(list) do by[x.map] = x end
+check("file comprise : moins d'honneur à l'heure qu'en partie seule", by[529].honorHQ and by[529].honorHQ < by[529].honorH, tostring(by[529].honorHQ) .. " / " .. tostring(by[529].honorH))
+-- Tes chiffres de partie, lus dans le tableau des scores à la fin
+function GetNumBattlefieldScores() return 1 end
+C_PvP = C_PvP or {}
+C_PvP.GetScoreInfo = function() return { name = "Test", killingBlows = 6, honorableKills = 21, deaths = 3, damageDone = 54000, healingDone = 0 } end
+play("Bassin Arathi", 529, 14, 500, 100, true)
+C_PvP.GetScoreInfo = function() return { name = "Test-Serveur", killingBlows = 2, honorableKills = 9, deaths = 5, damageDone = 30000, healingDone = 2000 } end
+play("Goulet des Chanteguerres", 489, 18, 300, 80, false)
+local avg, rec, lastG = ns:BGMine()
+check("moyenne par partie", avg and avg.n == 2 and avg.kb == 4 and avg.hk == 15 and avg.deaths == 4 and avg.dmg == 42000, avg and (avg.n .. " " .. avg.kb .. " " .. avg.dmg))
+check("records et où", rec.kb and rec.kb.v == 6 and rec.kb.map == "Bassin Arathi" and rec.heal.v == 2000)
+check("dernière partie : tes chiffres gardés", lastG[1].kb == 2 and lastG[1].deaths == 5 and lastG[1].won == false)
+ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()
+L = rows()
+check("page : ta moyenne, tes records, tes dernières parties", findRow(L, "name", "Ta moyenne par partie") ~= nil and findRow(L, "name", "Tes records") ~= nil
+  and findRow(L, "sub", "Perdue · ") ~= nil, findRow(L, "name", "Ta moyenne par partie") and findRow(L, "name", "Ta moyenne par partie").sub)
+check("page : tous les champs de bataille ensemble", findRow(L, "name", "Tous les champs de bataille") ~= nil)
 check("aucun message dans la discussion", #(CHAT or {}) == 0)
 if fails > 0 then error(fails .. " échec(s)") end

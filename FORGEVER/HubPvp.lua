@@ -373,19 +373,78 @@ PAGE_FUNCS.pvp = function()
         right = q.honor and ("+" .. int(q.honor) .. " " .. ns.Tr("honneur")) or nil }
     end
   end
+  -- Un champ de bataille par ligne, le plus rentable en haut : victoires, durée d'une partie, file, et ce qu'il
+  -- rapporte à l'heure file comprise ; le détail (par partie, par heure) au survol
+  local function mins(v) return math.max(1, math.floor(v + 0.5)) .. " min" end
+  local function dec(v) return (string.format("%.1f", v):gsub("%.0$", ""):gsub("%.", ns.LANG == "en" and "." or ",")) end
+  if #bgs > 1 then
+    local n, w, sec, wsum, wn = 0, 0, 0, 0, 0
+    for _, x in ipairs(bgs) do
+      n, w, sec = n + x.n, w + x.w, sec + x.min * x.n
+      if x.waitMin then wsum, wn = wsum + x.waitMin * x.n, wn + x.n end
+    end
+    list[#list + 1] = { title = ns.Tr("Tous les champs de bataille"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_02",
+      sub = string.format(ns.Tr("%d parties · %.0f %% gagnées · partie %s"), n, w / n * 100, mins(sec / n))
+        .. (wn > 0 and (" · " .. ns.Tr("file") .. " " .. mins(wsum / wn)) or "") }
+  end
   for _, x in ipairs(bgs) do
     local best = (x.bestHonor and x.bestPts) and "le plus rentable" or x.bestHonor and "le plus d'honneur" or x.bestPts and "le plus de points de rang" or nil
-    local per = {}
-    if x.honorH then per[#per + 1] = int(math.floor(x.honorH + 0.5)) .. " honneur/h" end
-    if x.ptsH then per[#per + 1] = int(math.floor(x.ptsH + 0.5)) .. " points/h" end
-    list[#list + 1] = { title = x.name, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"),
-      sub = string.format("%d partie%s · %.0f %% gagnées · %.0f min", x.n, x.n > 1 and "s" or "", x.winPct, x.min)
-        .. (x.waitMin and (" · " .. string.format(ns.Tr("attente %d min"), math.max(1, math.floor(x.waitMin + 0.5)))) or "")
-        .. (x.marksGame and x.marksGame > 0 and (" · " .. string.format(ns.Tr("%.1f marques/partie"), x.marksGame)) or "")
-        .. (x.repH and x.repH > 0 and (" · " .. int(math.floor(x.repH + 0.5)) .. " " .. ns.Tr("réputation/h")) or "")
-        .. (x.weeklyHonor and (" · " .. ns.Tr("quête de la semaine comptée")) or "")
-        .. (best and (" · |cff40ff40" .. best .. "|r") or ""),
-      right = #per > 0 and per[1] or "—", right2 = per[2] }
+    local hq, pq = x.honorHQ or x.honorH, x.ptsHQ or x.ptsH
+    local tip = { ns.Tr("Par partie") .. " :" }
+    if x.honorGame then tip[#tip + 1] = "  " .. int(math.floor(x.honorGame + 0.5)) .. " " .. ns.Tr("honneur") end
+    if x.ptsGame then tip[#tip + 1] = "  " .. int(math.floor(x.ptsGame + 0.5)) .. " " .. ns.Tr("points de rang") end
+    if x.marksGame then tip[#tip + 1] = "  " .. dec(x.marksGame) .. " " .. ns.Tr("marques") end
+    if x.repGame then tip[#tip + 1] = "  " .. int(math.floor(x.repGame + 0.5)) .. " " .. ns.Tr("réputation") end
+    tip[#tip + 1] = "  " .. ns.Tr("durée") .. " " .. mins(x.min) .. (x.waitMin and (" · " .. ns.Tr("file") .. " " .. mins(x.waitMin)) or "")
+    tip[#tip + 1] = ns.Tr("Par heure, file comprise") .. " :"
+    if hq then tip[#tip + 1] = "  " .. int(math.floor(hq + 0.5)) .. " " .. ns.Tr("honneur") end
+    if pq then tip[#tip + 1] = "  " .. int(math.floor(pq + 0.5)) .. " " .. ns.Tr("points de rang") end
+    if x.marksHQ then tip[#tip + 1] = "  " .. dec(x.marksHQ) .. " " .. ns.Tr("marques") end
+    if not x.waitMin then tip[#tip + 1] = ns.Tr("Temps de file pas encore noté : compté sans file.") end
+    if x.weeklyHonor then tip[#tip + 1] = ns.Tr("Quête de la semaine comptée dans l'honneur.") end
+    list[#list + 1] = { title = x.name .. (best and ("  |cff40ff40" .. ns.Tr(best) .. "|r") or ""), quality = 1, noWish = true,
+      icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"),
+      sub = string.format(ns.Tr("%.0f %% gagnées (%d/%d) · partie %s"), x.winPct, x.w, x.n, mins(x.min))
+        .. " · " .. ns.Tr("file") .. " " .. (x.waitMin and mins(x.waitMin) or "—")
+        .. (x.marksGame and x.marksGame > 0 and (" · " .. dec(x.marksGame) .. " " .. ns.Tr("marques/partie")) or ""),
+      right = hq and (int(math.floor(hq + 0.5)) .. " " .. ns.Tr("honneur/h")) or "—",
+      right2 = pq and (int(math.floor(pq + 0.5)) .. " " .. ns.Tr("points/h")) or nil,
+      tip = x.name, tipLines = tip }
+  end
+  -- Tes chiffres de partie (tableau des scores, noté à la fin de chaque partie)
+  local avg, rec, last
+  if ns.BGMine then avg, rec, last = ns:BGMine() end
+  if avg then
+    list[#list + 1] = { header = ns.Tr("Tes chiffres de partie") }
+    local function n1(v) return string.format("%.1f", v):gsub("%.0$", ""):gsub("%.", ns.LANG == "en" and "." or ",") end
+    list[#list + 1] = { title = ns.Tr("Ta moyenne par partie"), quality = 1, noWish = true, icon = "Interface\\Icons\\Ability_DualWield",
+      sub = string.format(ns.Tr("%s coups fatals · %s victoires honorables · %s morts"), n1(avg.kb), n1(avg.hk), n1(avg.deaths)),
+      right = int(math.floor(avg.dmg + 0.5)), right2 = ns.Tr("dégâts") .. (avg.heal >= 1 and (" · " .. int(math.floor(avg.heal + 0.5)) .. " " .. ns.Tr("soins")) or "") }
+    -- (court sur la ligne ; où et quand, au survol)
+    local parts, tip = {}, {}
+    local NAMES = { kb = "coups fatals", hk = "victoires honorables", dmg = "dégâts", heal = "soins" }
+    for _, k in ipairs({ "kb", "hk", "dmg", "heal" }) do
+      local b = rec[k]
+      if b then
+        parts[#parts + 1] = int(b.v) .. " " .. ns.Tr(NAMES[k])
+        tip[#tip + 1] = int(b.v) .. " " .. ns.Tr(NAMES[k]) .. " : " .. (b.map or "?") .. (b.t and (" · " .. date("%d/%m", b.t)) or "")
+      end
+    end
+    if #parts > 0 then
+      list[#list + 1] = { title = ns.Tr("Tes records"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Trophy_03",
+        sub = table.concat(parts, " · "), tip = ns.Tr("Tes records"), tipLines = tip }
+    end
+    for i = 1, math.min(5, #(last or {})) do
+      local g = last[i]
+      if g.kb or g.dmg then
+        local nm = (ns.db.bgStats[ns.charKey].maps[g.map] or {}).name or ns.Tr("Champ de bataille")
+        list[#list + 1] = { title = nm, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"),
+          titleColor = g.won and { 0.4, 1, 0.4 } or g.won == false and { 1, 0.45, 0.45 } or nil,
+          sub = (g.won and ns.Tr("gagnée") or ns.Tr("perdue")) .. " · " .. date("%d/%m %H:%M", g.t) .. " · "
+            .. string.format(ns.Tr("%d coups fatals · %d morts"), g.kb or 0, g.deaths or 0),
+          right = g.honor and ("+" .. int(g.honor)) or "", right2 = g.dmg and (int(g.dmg) .. " " .. ns.Tr("dégâts")) or nil }
+      end
+    end
   end
   list[#list + 1] = { header = "Monnaies" }
   if #p.currencies == 0 then

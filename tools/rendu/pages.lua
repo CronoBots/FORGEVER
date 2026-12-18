@@ -5,6 +5,8 @@ PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan", s
 WFO_DB = { optsV = 10, usageMode = "all" }
 local ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD"); RunTimers()
+-- RENDU_SETUP : fichier Lua lancé avant les pages (données d'exemple : parties notées, etc.)
+if os.getenv("RENDU_SETUP") then RENDU_NS = ns; dofile(os.getenv("RENDU_SETUP")); RunTimers() end
 local OUT = os.getenv("RENDU_OUT") or "tools/rendu/sortie"
 os.execute('mkdir "' .. OUT:gsub("/", "\\") .. '" 2>nul')
 local PAGES = os.getenv("RENDU_PAGES")

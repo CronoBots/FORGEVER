@@ -92,6 +92,19 @@ check("rang du tableau des scores : Alliance 6,0 avec 10 et 2", text():find("All
 SC[4].honorLevel = 8; NOW = NOW + 1; H.draw()
 check("rang du tableau des scores : Alliance 9,0", text():find("| rang 9,0", 1, true) ~= nil, text())
 check("classes de chaque camp", text():find("Chasseur 1", 1, true) ~= nil and text():find("Guerrier 1", 1, true) ~= nil, text())
+-- Totaux, objectifs, joueurs à surveiller, ta partie
+SC[1].killingBlows, SC[1].deaths, SC[1].stats = 7, 2, { { name = "Bases prises", pvpStatValue = 3, orderIndex = 1 } }
+SC[2].killingBlows, SC[2].deaths, SC[2].stats = 1, 4, { { name = "Bases prises", pvpStatValue = 1, orderIndex = 1 } }
+SC[3].killingBlows, SC[4].killingBlows, SC[4].honorableKills, SC[4].honorGained = 2, 9, 14, 180
+function UnitName(u) if u == "player" then return "Max" end return PV[u] and PV[u][1] end
+function UnitFactionGroup() return "Alliance" end
+NOW = NOW + 1; H.draw()
+check("totaux du camp et objectifs", text():find("8 coups fatals · 6 morts · dégâts 9,5 k · soins 8 k  ·  Bases prises 4", 1, true) ~= nil, text())
+check("soigneur adverse : le prêtre", text():find("Soigneur adverse : Kitty (Prêtre) | 8 k", 1, true) ~= nil, text())
+check("adversaire le plus dangereux", text():find("Plus dangereux : Drakotan (Chasseur) | 7 coups fatals", 1, true) ~= nil, text())
+check("ta partie : coups fatals, victoires, morts, honneur", text():find("Toi : 9 coups fatals · 14 victoires honorables · 0 morts | +180", 1, true) ~= nil, text())
+check("ta place dans ton camp", text():find("dégâts 12 k (1er)  dans ton camp", 1, true) ~= nil, text())
+ns:SetConfort("bgHelperThreat", false); ns:SetConfort("bgHelperMe", false)
 ns:SetConfort("bgHelperTeams", false); ns:SetConfort("bgHelperScore", true); ns:SetConfort("bgHelperBases", true)
 -- Drapeaux (Goulet des Chanteguerres)
 INST = { "Goulet des Chanteguerres", "pvp", 0, "", 10, 0, false, 489 }

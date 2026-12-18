@@ -46,7 +46,9 @@ ns.ConfortDefine("donjons", "Champs de bataille", {
   { key = "bgHelperBases", parent = "bgHelper", label = "Bases et tours attaquées", desc = "Le temps qui reste avant la prise, si personne ne la défend (Arathi, Alterac).", def = true },
   { key = "bgHelperFlags", parent = "bgHelper", label = "Drapeaux", desc = "Hors de leur base depuis combien de temps, et qui les porte quand le jeu l'annonce (Goulet des Chanteguerres).", def = true },
   { key = "bgHelperScore", parent = "bgHelper", label = "Score et fin estimée", desc = "Les points de chaque camp, ce qui leur manque, et qui gagnera au rythme des bases tenues.", def = true },
-  { key = "bgHelperTeams", parent = "bgHelper", label = "Équipes", desc = "Joueurs, soigneurs, classes et rang moyen de chaque camp, d'après le tableau des scores.", def = true },
+  { key = "bgHelperTeams", parent = "bgHelper", label = "Équipes", desc = "Joueurs, soigneurs, classes, rang moyen, totaux et objectifs de chaque camp, d'après le tableau des scores.", def = true },
+  { key = "bgHelperThreat", parent = "bgHelper", label = "Joueurs à surveiller", desc = "Le soigneur adverse qui soigne le plus et l'adversaire qui a le plus de coups fatals.", def = true },
+  { key = "bgHelperMe", parent = "bgHelper", label = "Ta partie", desc = "Tes coups fatals, victoires, morts, honneur, dégâts et soins, et ta place dans ton camp.", def = true },
 })
 ns.ConfortDefine("donjons", "Dans l'instance", {
   { key = "dungeonWindow", opt = "dungeonWindow", label = "Ouvrir la fenêtre du donjon en entrant", desc = "Une petite fenêtre avec les boss et le butin qui t'améliore." },
@@ -641,27 +643,98 @@ local function scanTeams(t)
   if not (count and get) then return end
   scanRanks()
   local n = num(call(count)) or 0
-  local teams = { [0] = { n = 0, heal = 0, class = {}, rs = 0, rn = 0 }, [1] = { n = 0, heal = 0, class = {}, rs = 0, rn = 0 } }
+  local function team() return { n = 0, heal = 0, class = {}, rs = 0, rn = 0, kb = 0, deaths = 0, dmg = 0, hp = 0, stats = {}, rows = {} } end
+  local teams = { [0] = team(), [1] = team() }
+  local myName = str(call(UnitName, "player"))
+  game.me = nil
   for i = 1, n do
     local ok, sc = pcall(get, i)
     local T = ok and type(sc) == "table" and teams[safe(sc.faction) or -1]
     if T then
       T.n = T.n + 1
+      -- Totaux du camp et objectifs (colonnes propres à chaque champ de bataille : bases, drapeaux, tours…)
+      local kb, deaths, dmg, hp = num(safe(sc.killingBlows)), num(safe(sc.deaths)), num(safe(sc.damageDone)), num(safe(sc.healingDone))
+      T.kb, T.deaths, T.dmg, T.hp = T.kb + (kb or 0), T.deaths + (deaths or 0), T.dmg + (dmg or 0), T.hp + (hp or 0)
+      if type(sc.stats) == "table" then
+        for _, st in ipairs(sc.stats) do
+          local sn, sv = type(st) == "table" and str(safe(st.name)), type(st) == "table" and num(safe(st.pvpStatValue))
+          if sn and sn ~= "" and sv then
+            local e = T.stats[sn]
+            if not e then e = { name = sn, v = 0, o = num(safe(st.orderIndex)) or 99 }; T.stats[sn] = e end
+            e.v = e.v + sv
+          end
+        end
+      end
+      local row = { name = str(safe(sc.name)), class = str(safe(sc.classToken)), kb = kb, deaths = deaths, dmg = dmg, hp = hp,
+        hk = num(safe(sc.honorableKills)), honor = num(safe(sc.honorGained)) }
+      T.rows[#T.rows + 1] = row
+      if myName and row.name and row.name:match("^[^%-]+") == myName then game.me = row; row.fac = safe(sc.faction) end
       local c = str(safe(sc.classToken))
       if c then T.class[c] = (T.class[c] or 0) + 1 end
       local spec = str(safe(sc.talentSpec))
       local heal, hd, dd = safe(sc.roleAssigned) == 4 or (spec and HEAL_SPEC[spec:lower()]), num(safe(sc.healingDone)), num(safe(sc.damageDone))
       if not heal and c and HEAL_CLASS[c] and hd and dd and hd > 3000 and hd > 2 * dd then heal = true; T.guess = true end
-      if heal then T.heal = T.heal + 1 end
-      -- Rang : la colonne des insignes du tableau des scores (honorLevel, le rang sur Forever), sinon le titre lu
-      local nm = str(safe(sc.name))
+      if heal then T.heal = T.heal + 1; row.healer = true end
       local hl = num(safe(sc.honorLevel))
-      local r = (hl and hl >= 0 and hl <= 14 and hl) or (nm and game.ranks[nm:match("^[^%-]+")])
+      row.hl = hl and hl >= 0 and hl <= 14 and hl or nil
+    end
+  end
+  -- Rang : la première colonne du tableau (honorLevel), si elle donne bien le rang (ta ligne comparée à ton rang
+  -- connu, faction n° 2800) ; sinon le titre lu au-dessus des joueurs croisés. Toi : ton rang connu.
+  local mine = ns.PvPRank and select(2, pcall(ns.PvPRank, ns))
+  mine = num(mine)
+  if game.me and mine and game.hlTrusted == nil and game.me.hl ~= nil then game.hlTrusted = game.me.hl == mine end
+  for _, fac in ipairs({ 0, 1 }) do
+    local T = teams[fac]
+    for _, row in ipairs(T.rows) do
+      local r
+      if row == game.me and mine then r = mine
+      elseif row.hl and game.hlTrusted ~= false then r = row.hl
+      else r = row.name and game.ranks[row.name:match("^[^%-]+")] end
       if r then T.rs, T.rn = T.rs + r, T.rn + 1 end
     end
   end
   game.teams = n > 0 and teams or nil
+  -- Ta place dans ton camp (dégâts, soins) et les joueurs adverses à surveiller (plus de soins, plus de coups fatals)
+  local me = game.me
+  if me and teams[me.fac] then
+    local function place(key)
+      if not me[key] or me[key] <= 0 then return nil end
+      local k = 1
+      for _, r in ipairs(teams[me.fac].rows) do if r ~= me and (r[key] or 0) > me[key] then k = k + 1 end end
+      return k
+    end
+    me.dmgPlace, me.hpPlace = place("dmg"), place("hp")
+  end
+  local myFac = me and me.fac
+  if myFac == nil then local f = call(UnitFactionGroup, "player"); myFac = f == "Horde" and 0 or f == "Alliance" and 1 or nil end
+  local foe = myFac and teams[1 - myFac]
+  game.threat = nil
+  if foe then
+    local healer, killer
+    for _, r in ipairs(foe.rows) do
+      if r.healer and (r.hp or 0) > 0 and (not healer or r.hp > healer.hp) then healer = r end
+      if (r.kb or 0) > 0 and (not killer or r.kb > killer.kb) then killer = r end
+    end
+    game.threat = (healer or killer) and { healer = healer, killer = killer } or nil
+  end
 end
+-- Nombre court : « 950 », « 45,2 k », « 1,3 M »
+local function short(v)
+  v = v or 0
+  local t
+  if v < 1000 then return tostring(math.floor(v + 0.5)) end
+  if v < 1e6 then t = string.format("%.1f k", v / 1000) else t = string.format("%.1f M", v / 1e6) end
+  t = t:gsub("%.0 ", " ")
+  return ns.LANG == "en" and t or (t:gsub("%.", ","))
+end
+local function coloredName(r)
+  local col = r.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[r.class]
+  local nm = (r.name or "?"):match("^[^%-]+")
+  local cls = r.class and LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[r.class]
+  return (col and col.colorStr and ("|c" .. col.colorStr .. nm .. "|r") or nm) .. (cls and (" (" .. cls .. ")") or "")
+end
+local function ordinal(k) return ns.LANG == "en" and (k == 1 and "1st" or k == 2 and "2nd" or k == 3 and "3rd" or (k .. "th")) or (k == 1 and "1er" or (k .. "e")) end
 local function classList(T)
   local list = {}
   for c, k in pairs(T.class) do list[#list + 1] = { c, k } end
@@ -744,8 +817,28 @@ local function lines(t)
         out[#out + 1] = { side .. " : " .. ns.N(T.n, ns.Tr("joueur"), ns.Tr("joueurs")) .. "  ·  " .. healers,
           T.rn > 0 and (ns.Tr("rang") .. " " .. decimal(T.rs / T.rn)) or "", SIDE[side] }
         out[#out + 1] = { classList(T), "", nil, true }
+        local tot = string.format(ns.Tr("%d coups fatals · %d morts · dégâts %s · soins %s"), T.kb, T.deaths, short(T.dmg), short(T.hp))
+        local obj = {}
+        for _, e in pairs(T.stats) do obj[#obj + 1] = e end
+        table.sort(obj, function(x, y) return x.o < y.o end)
+        for _, e in ipairs(obj) do tot = tot .. "  ·  " .. e.name .. " " .. e.v end
+        out[#out + 1] = { tot, "", nil, true }
       end
     end
+  end
+  if on("bgHelperThreat") and game.threat then
+    local h, k = game.threat.healer, game.threat.killer
+    if h then out[#out + 1] = { ns.Tr("Soigneur adverse :") .. " " .. coloredName(h), short(h.hp), { 0.4, 1, 0.4 } } end
+    if k then out[#out + 1] = { ns.Tr("Plus dangereux :") .. " " .. coloredName(k), ns.N(k.kb, ns.Tr("coup fatal"), ns.Tr("coups fatals")), { 1, 0.3, 0.3 } } end
+  end
+  if on("bgHelperMe") and game.me then
+    local m = game.me
+    out[#out + 1] = { string.format(ns.Tr("Toi : %d coups fatals · %d victoires honorables · %d morts"), m.kb or 0, m.hk or 0, m.deaths or 0),
+      m.honor and m.honor > 0 and ("+" .. ns.BigNum(m.honor)) or "", { 1, 0.82, 0 } }
+    local parts = {}
+    if m.dmg and m.dmg > 0 then parts[#parts + 1] = ns.Tr("dégâts") .. " " .. short(m.dmg) .. (m.dmgPlace and (" (" .. ordinal(m.dmgPlace) .. ")") or "") end
+    if m.hp and m.hp > 0 then parts[#parts + 1] = ns.Tr("soins") .. " " .. short(m.hp) .. (m.hpPlace and (" (" .. ordinal(m.hpPlace) .. ")") or "") end
+    if #parts > 0 then out[#out + 1] = { table.concat(parts, "  ·  ") .. "  " .. ns.Tr("dans ton camp"), "", nil, true } end
   end
   return out
 end
@@ -769,14 +862,16 @@ local function draw()
   if on("bgHelperBases") then scanNodes(t) end
   if on("bgHelperFlags") then scanFlags(t) end
   if on("bgHelperScore") then scanScore(t) end
-  if on("bgHelperTeams") then game.ranks = game.ranks or {}; scanTeams(t) end
+  if on("bgHelperTeams") or on("bgHelperMe") or on("bgHelperThreat") then game.ranks = game.ranks or {}; scanTeams(t) end
   if not tick then tick = C_Timer.NewTicker(0.5, draw) end
   local list = lines(t)
   if closed or #list == 0 then if win then win:Hide() end return end
   win = win or build()
   win:Paint()
   win.title:SetText(game.name or ns.Tr("Champ de bataille"))
-  win.right:SetText("")
+  -- Durée de la partie, donnée par le jeu
+  local dur = num(call(C_PvP and C_PvP.GetActiveMatchDuration))
+  win.right:SetText(dur and dur > 0 and clock(dur) or "")
   local y = -32
   for i, x in ipairs(list) do
     local r = row(i)
@@ -811,5 +906,5 @@ f:SetScript("OnEvent", function(_, event, msg)
   end
   draw()
 end)
-if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams" }, function() draw() end) end
+if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams", "bgHelperThreat", "bgHelperMe" }, function() draw() end) end
 end

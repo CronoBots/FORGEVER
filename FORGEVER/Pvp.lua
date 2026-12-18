@@ -500,7 +500,23 @@ local function store()
   return s
 end
 
-local cur = nil -- partie en cours : { map, name, t0, h0, hk, p0, done, won }
+local cur = nil -- partie en cours : { map, name, t0, h0, hk, p0, done, won, me }
+
+-- Ta ligne du tableau des scores (C_PvP.GetScoreInfo) : coups fatals, victoires honorables, morts, dégâts, soins
+local function sv(v) if v == nil or (issecretvalue and issecretvalue(v)) then return nil end return v end
+local function myScore()
+  local get, me = C_PvP and C_PvP.GetScoreInfo, call(UnitName, "player")
+  if not (get and ns.isStr(me)) then return nil end
+  for i = 1, num(call(GetNumBattlefieldScores)) or 0 do
+    local sc = call(get, i)
+    local nm = type(sc) == "table" and sv(sc.name)
+    if ns.isStr(nm) and nm:match("^[^%-]+") == me then
+      return { kb = num(sv(sc.killingBlows)), hk = num(sv(sc.honorableKills)), deaths = num(sv(sc.deaths)),
+        dmg = num(sv(sc.damageDone)), heal = num(sv(sc.healingDone)) }
+    end
+  end
+end
+local SCORE_KEYS = { "kb", "hk", "deaths", "dmg", "heal" }
 
 local function inBattleground()
   local name, kind, _, _, _, _, _, map = call(GetInstanceInfo)
@@ -535,6 +551,20 @@ local function finish(now)
   if pts then m.pts, m.pn, m.psec = m.pts + pts, m.pn + 1, (m.psec or 0) + sec end
   if marks then m.marks, m.mn = (m.marks or 0) + marks, (m.mn or 0) + 1 end
   if rep then m.rep, m.rn, m.rsec = (m.rep or 0) + rep, (m.rn or 0) + 1, (m.rsec or 0) + sec end
+  -- Tes chiffres de la partie : totaux (moyennes sur la page) et records
+  local me = c.me
+  if me then
+    s.tot = s.tot or { n = 0 }
+    s.best = s.best or {}
+    s.tot.n = s.tot.n + 1
+    for _, k in ipairs(SCORE_KEYS) do
+      local v = me[k]
+      if v then
+        s.tot[k] = (s.tot[k] or 0) + v
+        if k ~= "deaths" and v > 0 and (not s.best[k] or v > s.best[k].v) then s.best[k] = { v = v, map = c.name, t = time() } end
+      end
+    end
+  end
   -- Parties du jour (gardées deux semaines) : aujourd'hui et cette semaine sur la page
   local day = date("%Y-%m-%d")
   local d = s.days[day] or { n = 0, w = 0, honor = 0 }
@@ -542,7 +572,8 @@ local function finish(now)
   s.days[day] = d
   local old = date("%Y-%m-%d", time() - 14 * 86400)
   for k in pairs(s.days) do if k < old then s.days[k] = nil end end
-  table.insert(s.last, 1, { map = c.map, t = time(), sec = math.floor(sec + 0.5), won = c.won, honor = honor, pts = pts, marks = marks, rep = rep })
+  table.insert(s.last, 1, { map = c.map, t = time(), sec = math.floor(sec + 0.5), won = c.won, honor = honor, pts = pts, marks = marks, rep = rep,
+    kb = me and me.kb, hk = me and me.hk, deaths = me and me.deaths, dmg = me and me.dmg, heal = me and me.heal })
   while #s.last > KEEP_LAST do table.remove(s.last) end
   if ns.RefreshHub then pcall(ns.RefreshHub, ns, "pvp") end
 end
@@ -566,6 +597,7 @@ end
 -- Fin de la partie : vainqueur connu, le temps d'attente avant de sortir n'est plus compté
 local function over()
   if not cur or cur.done then return end
+  cur.me = myScore() or cur.me
   local w = call(GetBattlefieldWinner)
   if not num(w) then return end
   local fac = call(UnitFactionGroup, "player")
@@ -740,6 +772,13 @@ function ns:BGStats()
       if (m.rn or 0) > 0 and (m.rsec or 0) > 0 then x.repH = m.rep / m.rsec * 3600 end
       local wt = s.wait[x.name]
       if type(wt) == "table" and (wt.n or 0) > 0 then x.waitMin = wt.sec / wt.n / 60 end
+      x.repGame = (m.rn or 0) > 0 and m.rep / m.rn or nil
+      -- Par heure, file comprise : chaque partie compte aussi le temps passé en file avant elle
+      local w = (x.waitMin or 0) * 60
+      if (m.hn or 0) > 0 and (m.hsec or 0) > 0 then x.honorHQ = m.honor / (m.hsec + w * m.hn) * 3600 end
+      if (m.pn or 0) > 0 and (m.psec or 0) > 0 then x.ptsHQ = m.pts / (m.psec + w * m.pn) * 3600 end
+      if x.marksGame then x.marksHQ = x.marksGame * 3600 / (m.sec / m.n + w) end
+      x.cycleMin = x.min + w / 60
       out[#out + 1] = x
     end
   end
@@ -753,19 +792,32 @@ function ns:BGStats()
       end
     end
   end
+  for _, x in ipairs(out) do
+    if x.weeklyHonor and x.cycleMin > 0 then x.honorHQ = (x.honorGame + x.weeklyHonor) * 60 / x.cycleMin end
+  end
   table.sort(out, function(a, b)
-    local ah, bh = a.honorH or -1, b.honorH or -1
+    local ah, bh = a.honorHQ or a.honorH or -1, b.honorHQ or b.honorH or -1
     if ah ~= bh then return ah > bh end
     return a.n > b.n
   end)
   local bh, bp
   for _, x in ipairs(out) do
-    if x.honorH and (not bh or x.honorH > bh.honorH) then bh = x end
-    if x.ptsH and (not bp or x.ptsH > bp.ptsH) then bp = x end
+    local hx, px = x.honorHQ or x.honorH, x.ptsHQ or x.ptsH
+    if hx and (not bh or hx > (bh.honorHQ or bh.honorH)) then bh = x end
+    if px and (not bp or px > (bp.ptsHQ or bp.ptsH)) then bp = x end
   end
   if bh then bh.bestHonor = true end
   if bp then bp.bestPts = true end
   return out, s.last
+end
+-- Tes chiffres par partie : moyennes ({ n, kb, hk, deaths, dmg, heal }), records ({ [clé] = { v, map, t } }) et
+-- dernières parties
+function ns:BGMine()
+  local s = store()
+  if not (s and s.tot and (s.tot.n or 0) > 0) then return nil end
+  local avg = { n = s.tot.n }
+  for _, k in ipairs(SCORE_KEYS) do avg[k] = (s.tot[k] or 0) / s.tot.n end
+  return avg, s.best or {}, s.last
 end
 -- Parties d'aujourd'hui et de cette semaine (lundi au dimanche) : { n, w, honor }
 function ns:BGDays()
