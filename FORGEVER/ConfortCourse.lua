@@ -489,6 +489,61 @@ function ns.RunStats(zid)
   return n, n > 0 and sum / n or nil, best()[zid]
 end
 ns.RunClock = clock
+-- Records partagés avec la guilde (classement de vitesse) : « zone.secondes.façon,… », façon = e (dès l'entrée),
+-- k (au premier ennemi) ou b (au premier boss) ; seuls les donjons finis comptent (le record ne vient que d'eux)
+local MODE_LETTER = { entry = "e", kill = "k", boss = "b" }
+function ns.RunBestsString()
+  local t = {}
+  for mode, letter in pairs(MODE_LETTER) do
+    for zid, s in pairs(best(mode)) do
+      if type(zid) == "number" and type(s) == "number" and s >= 60 and s < 36000 then t[#t + 1] = zid .. "." .. math.floor(s) .. "." .. letter end
+    end
+  end
+  table.sort(t)
+  while #t > 60 do table.remove(t) end
+  return table.concat(t, ",")
+end
+-- Lecture d'une liste reçue : { { zid, secondes, façon } }, bornée ; nil si elle ne se lit pas
+local LETTER_MODE = { e = "entry", k = "kill", b = "boss" }
+function ns.ParseRunBests(s)
+  if type(s) ~= "string" or s == "" or #s > 1200 then return nil end
+  local out = {}
+  for z, sec, m in s:gmatch("(%d+)%.(%d+)%.([ekb])") do
+    z, sec = tonumber(z), tonumber(sec)
+    if z and sec and z < 1e6 and sec >= 60 and sec < 36000 and #out < 60 then out[#out + 1] = { zid = z, s = sec, mode = LETTER_MODE[m] } end
+  end
+  return #out > 0 and out or nil
+end
+-- Façon de compter choisie (Réglages › « Le temps part ») : le classement compare les temps comptés pareil
+ns.RunStartMode = startMode
+-- Classement de vitesse de la guilde : pour chaque donjon, le meilleur temps de chaque personnage (membres qui ont
+-- l'addon et tes personnages), comptés de la même façon. → { { zid, name, list = { { name, s, class, me } } } }
+function ns:DungeonRanking(mode)
+  mode = mode or startMode()
+  local members = self.GuildMembersAndMe and self:GuildMembersAndMe() or {}
+  local mine = self.MyChars and self:MyChars() or {}
+  local by = {}
+  for name, rec in pairs(members) do
+    rec = mine[name] or rec -- (tes personnages : ta fiche à jour, pas la copie gardée dans la liste de la guilde)
+    if type(rec) == "table" then
+      for _, e in ipairs(ns.ParseRunBests(rec.runs) or {}) do
+        if e.mode == mode then
+          local d = by[e.zid] or { zid = e.zid, list = {} }
+          by[e.zid] = d
+          d.list[#d.list + 1] = { name = name, s = e.s, class = rec.class, me = mine[name] ~= nil }
+        end
+      end
+    end
+  end
+  local out = {}
+  for zid, d in pairs(by) do
+    table.sort(d.list, function(a, b) if a.s ~= b.s then return a.s < b.s end return a.name < b.name end)
+    d.name = ns.InstanceName and ns.InstanceName(zid) or ("n° " .. zid)
+    out[#out + 1] = d
+  end
+  table.sort(out, function(a, b) return a.name < b.name end)
+  return out
+end
 
 ---------------------------------------------------------------------------
 -- Historique

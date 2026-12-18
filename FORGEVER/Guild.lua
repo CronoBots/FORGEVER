@@ -1016,6 +1016,7 @@ function ns:UpdateMyRecord()
   rec.attAuto, rec.attStep = self:DetectAttunements()
   rec.gear, rec.pvp = myGear(), myPvP()
   rec.pvpw = ns.PvPShare and ns:PvPShare(rec) or rec.pvpw
+  rec.runs = ns.RunBestsString and ns.RunBestsString() or rec.runs
   rec.look = myLook()
   rec.saves = ns.MySaves and ns:MySaves() or rec.saves
   rec.cdStr = self.CooldownString and self:CooldownString() or ""
@@ -1336,7 +1337,9 @@ local function encodeRecord(name, rec, main, ver)
     -- Raids déjà faits cette semaine (29e champ, 3.9.8) : voir ns.EncodeSaves ; vide : pas encore lus
     ns.EncodeSaves and ns.EncodeSaves(rec.saves) or "",
     -- JcJ : points de rang et semaine en cours (30e champ, après la 3.9.9) : voir ns:PvPShare
-    ns.isStr(rec.pvpw) and rec.pvpw or "" }, "^")
+    ns.isStr(rec.pvpw) and rec.pvpw or "",
+    -- Records des donjons (31e champ, après la 3.10.3) : voir ns.RunBestsString ; classement de vitesse de la guilde
+    ns.isStr(rec.runs) and rec.runs or "" }, "^")
 end
 -- Texte reçu : sans « | » (codes d'affichage du jeu) ni caractères de contrôle, longueur bornée ; vide → nil
 local function clean(v, n)
@@ -1438,7 +1441,9 @@ local function decodeRecord(s)
     -- Raids déjà faits cette semaine (29e champ) ; nil : version plus ancienne, on ne sait pas
     saves = ns.DecodeSaves and ns.DecodeSaves(f[29]) or nil,
     -- Points de rang et semaine JcJ (30e champ) : gardés seulement s'ils se lisent
-    pvpw = (ns.ParsePvPShare and ns.ParsePvPShare(f[30])) and f[30] or nil }
+    pvpw = (ns.ParsePvPShare and ns.ParsePvPShare(f[30])) and f[30] or nil,
+    -- Records des donjons (31e champ) : gardés seulement s'ils se lisent
+    runs = (ns.ParseRunBests and ns.ParseRunBests(f[31])) and f[31] or nil }
   ns.FixSpecs(rec)
   return clean(f[1], 60), rec
 end

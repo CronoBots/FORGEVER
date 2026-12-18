@@ -16,6 +16,7 @@ local PAGE_WORDS = {
   ["g:events"] = "sortie inscription calendrier", ["g:avail"] = "planning horaire", ["g:att"] = "clé attunement", ["g:bank"] = "coffre dépôt retrait", ["g:crafts"] = "métier craft",
   ["g:artisans"] = "métier craft artisan", ["g:me"] = "rôle profil", ["g:showcase"] = "3d modèle vitrine",
   ["g:pvp"] = "classement pvp honneur podium trophée rang victoires",
+  ["g:speed"] = "classement vitesse donjon record temps chrono",
 }
 
 local function both(s) -- texte et sa traduction : un joueur anglais tape des mots anglais

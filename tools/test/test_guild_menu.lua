@@ -40,7 +40,7 @@ local function click(b) b._scripts.OnClick(b, "LeftButton") end
 
 -- 1) Le menu : douze entrées et la roue, rangées par usage (« Dispos » et « Accès » dans « Raids », « Ma fiche » sur
 -- l'insigne : demandé le 11/12/2026)
-check("douze entrées et la roue", count() == 13 and menu() == "Accueil | Membres | Aperçu | Carte | Raids | Équipement | JcJ | Effort | Recettes | Artisans | Courses | Banque | (roue)", menu())
+check("douze entrées et la roue", count() == 13 and menu() == "Accueil | Membres | Aperçu | Carte | Raids | Équipement | Classements | Effort | Recettes | Artisans | Courses | Banque | (roue)", menu())
 check("quatre traits entre les groupes", #hub.navSeps == 4)
 check("barre sous la bannière, plus de menu à gauche", rawget(hub, "topNav") ~= nil and rawget(hub, "nav") == nil)
 check("page sur toute la largeur", ns.HubEnv.BODY_W == 1160 and ns.HubEnv.LIST_TOP == -60, ns.HubEnv.BODY_W)
@@ -79,7 +79,7 @@ for _, v in ipairs({ { "Disponibilités", "g:avail" }, { "Accès aux raids", "g:
   check("titre › " .. v[1], ns._GuildPageKey() == v[2] and clean(hub.pageTitle._text) == v[1] and lit() == "g:events" and hub.titleViews:IsShown()
     and not clean(hub.free._text):find("pas pu s'afficher", 1, true), ns._GuildPageKey() .. " " .. clean(hub.pageTitle._text) .. " " .. lit())
 end
-for _, k in ipairs({ "g:overview", "g:members", "g:gear", "g:pvp", "g:bank" }) do ns:ShowHub(k); check(k .. " : titre simple", not hub.titleViews:IsShown()) end
+for _, k in ipairs({ "g:overview", "g:members", "g:gear", "g:bank" }) do ns:ShowHub(k); check(k .. " : titre simple", not hub.titleViews:IsShown()) end
 -- L'insigne de la bannière : ta fiche
 local sheet = hub.sheetButton
 check("insigne : « Ma fiche » au bout de ton nom", sheet:IsShown() and clean(sheet.chip.text._text) == "Ma fiche" and not sheet.on)
@@ -148,7 +148,7 @@ check("sujets : ceux de la guilde", table.concat(cats, " | "):find("Guilde", 1, 
 local names = {}
 for _, x in ipairs((ns._ConfortRows("menu"))) do if x.key and x.key:find("^page:") then names[#names + 1] = x.label end end
 -- (13 : les pages d'un même sujet se masquent aussi, demandé le 12/12/2026 : « Disponibilités », « Accès aux raids »…)
-check("une ligne par page, avec son nom complet", #names == 13 and table.concat(names, " | "):find("Prochains raids", 1, true) ~= nil and table.concat(names, " | "):find("Accès aux raids", 1, true) ~= nil and not table.concat(names, " | "):find("Ma fiche", 1, true), table.concat(names, " | "))
+check("une ligne par page, avec son nom complet", #names == 14 and table.concat(names, " | "):find("Prochains raids", 1, true) ~= nil and table.concat(names, " | "):find("Accès aux raids", 1, true) ~= nil and not table.concat(names, " | "):find("Ma fiche", 1, true), table.concat(names, " | "))
 
 -- 9) Retour côté personnage, puis guilde : chacun son menu, la même disposition
 ns:ShowHub("upgrades")

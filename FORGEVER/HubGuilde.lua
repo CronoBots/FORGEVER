@@ -2572,6 +2572,7 @@ PAGE_FUNCS.guild = function()
       gear = "Niveau d'objet, avancement vers le meilleur et pièces à enchanter. Clic : son équipement.",
       att = "Clés et harmonisations. Clic : qui l'a, qui y travaille · clic droit : corriger ton statut.",
       pvp = "Chaque point de rang te fait avancer. Les trophées de la semaine se rejouent à chaque remise à zéro.",
+      speed = "Meilleur temps de chacun, donjon par donjon, compté comme tu l'as choisi (Réglages › « Le temps part »). Survol : tout le classement.",
       classes = hub.gRole and "Membres ayant choisi ce rôle dans « Ma fiche ». Clic sur une classe : ses personnages."
         or "Personnages par classe. Clic sur une classe : ses personnages, en ligne d'abord.",
       tasks = "Tâches publiées par les officiers. Clic sur une tâche : indiquer ta contribution.",
