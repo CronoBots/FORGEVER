@@ -50,7 +50,7 @@ local function pass(s)
 end
 
 -- Sorts du jeu : nom, rang
-local SPELLS = { [168] = { "Armure de givre", "Rang 1" }, [7302] = { "Armure de glace", "Rang 1" }, [1459] = { "Intelligence des Arcanes", "Rang 1" },
+local SPELLS = { [168] = { "Armure de givre", "Rang 1" }, [7301] = { "Armure de givre", "Rang 3" }, [7302] = { "Armure de glace", "Rang 1" }, [1459] = { "Intelligence des Arcanes", "Rang 1" },
   [1460] = { "Intelligence des Arcanes", "Rang 2" }, [1461] = { "Intelligence des Arcanes", "Rang 3" }, [23028] = { "Illumination des Arcanes", "Rang 1" },
   [6117] = { "Armure de mage", "Rang 1" }, [133] = { "Boule de feu", "Rang 1" }, [145] = { "Boule de feu", "Rang 3" }, [2383] = { "Découverte d'herbes" },
   [17254] = { "Morsure", "Rang 1" }, [17262] = { "Morsure", "Rang 2" }, [17263] = { "Morsure", "Rang 3" }, [2982] = { "Griffe", "Rang 3" } }
@@ -261,6 +261,11 @@ FireEvent("UNIT_AURA", "player"); pass(1)
 check("noms cachés : les deux buffs absents restent visibles", shown() == 2, shown())
 HAVE[168] = true; FireEvent("UNIT_AURA", "player"); pass(1)
 check("noms cachés : l'armure remise est reconnue par son sort", shown() == 1, shown())
+-- Rang plus haut que le premier (18/12/2026 : Aura de précision rang 3 dite manquante en champ de bataille)
+HAVE = { [7301] = true }; FireEvent("UNIT_AURA", "player"); pass(1)
+check("noms cachés : armure de rang 3 reconnue aussi", shown() == 1, shown())
+check("rangs du même sort réunis", table.concat(ns._BuffRanks({ 168 }), ","):find("7301") ~= nil, table.concat(ns._BuffRanks({ 168 }), ","))
+HAVE = { [168] = true }
 -- Numéro du sort lisible dans la liste des buffs : reconnu aussi
 HAVE = {}; AURAS = { { name = SECRET, expirationTime = SECRET, duration = SECRET, spellId = 168 } }
 FireEvent("UNIT_AURA", "player"); pass(1)

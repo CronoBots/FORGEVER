@@ -389,6 +389,27 @@ local function weaponLeft(slot)
     if x.hasEnchant and x.enchantType ~= 1 then return num(x.timeLeft) and x.timeLeft > 0 and x.timeLeft / 1000 or math.huge end -- (1 : permanent)
   end
 end
+-- Tous les rangs d'un sort (même nom chez les maîtres de toutes les classes) : le jeu ne retrouve un buff par son
+-- numéro que pour le rang posé, et c'est souvent un rang plus haut que le premier (Aura de précision rang 3…)
+local rankIndex
+local function withRanks(ids)
+  if not rankIndex then
+    rankIndex = {}
+    for class in pairs(ns.TRAINER or {}) do
+      for _, t in ipairs(ns.TrainerEntries and ns.TrainerEntries(class) or {}) do
+        local n = spellName(t.id)
+        if n then rankIndex[n] = rankIndex[n] or {}; table.insert(rankIndex[n], t.id) end
+      end
+    end
+  end
+  local out, seen = {}, {}
+  for _, id in ipairs(ids) do
+    if not seen[id] then seen[id] = true; out[#out + 1] = id end
+    for _, r in ipairs(rankIndex[spellName(id) or ""] or {}) do if not seen[r] then seen[r] = true; out[#out + 1] = r end end
+  end
+  return out
+end
+ns._BuffRanks = withRanks -- (tests)
 local function remaining(e, map, blind)
   if e.track then return tracked() and math.huge or nil end
   if e.weapon then return weaponLeft(e.weapon) end
@@ -398,7 +419,7 @@ local function remaining(e, map, blind)
     for _, id in ipairs(ids) do local n = spellName(id); a = a or (n and map[n]) or map["#" .. id]; all[#all + 1] = id end
   end
   if not a and blind then
-    local has = hasById(all)
+    local has = hasById(withRanks(all))
     local l = last[e.key]
     if has == false and l and l.exp and l.exp > now() + 3 then lookupLies = true; has = nil end
     if has == true then a = { } elseif has == false then last[e.key] = nil; return nil end
