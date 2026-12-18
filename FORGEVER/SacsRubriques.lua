@@ -1,0 +1,267 @@
+local ADDON, ns = ...
+
+-- Sacs rangés par usage (18/12/2026, demandé : « que les items soient séparés selon leur utilisation ») : une fenêtre
+-- pour tous tes sacs, une rubrique par usage (Équipement, Consommables, Quêtes, Artisanat, Autres, Inutile, puis les
+-- places libres). Réglages › Cadres › Icônes des sacs, coupé au départ : coupé, les sacs du jeu restent tels quels.
+-- Les cases sont celles du jeu (modèle ContainerFrameItemButtonTemplate des fenêtres de sacs de Blizzard,
+-- Blizzard_UIPanels_Game/Mainline/ContainerFrame.lua, branche forever) : clic gauche, clic droit, glisser, Maj + clic
+-- pour couper une pile, vente chez le marchand… exactement comme dans les sacs du jeu, aucune action faite par l'addon.
+-- Chaque case est posée sur un cadre porteur dont l'identifiant est le numéro du sac (le jeu lit le sac sur le parent :
+-- rien n'est écrit dans les attributs des cases). Les rubriques se refont hors combat ; en combat, chaque case garde sa
+-- place et montre ce qu'elle contient (un butin ramassé apparaît dans les places libres jusqu'à la fin du combat).
+
+local SIZE, GAP, COLS, PAD, HEAD = 37, 4, 10, 10, 18
+local ORDER = {
+  { "equip", "Équipement" }, { "cons", "Consommables" }, { "quest", "Quêtes" }, { "craft", "Artisanat" },
+  { "other", "Autres" }, { "junk", "Inutile" }, { "free", "Places libres" },
+}
+ns.BAG_VIEW_ORDER = ORDER -- (tests)
+
+local function bags()
+  local last = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+  local out = {}
+  for b = 0, last do out[#out + 1] = b end
+  return out
+end
+local function on() return ns.ConfortOn and ns:ConfortOn("bagView") end
+local function inCombat() return InCombatLockdown and InCombatLockdown() end
+
+-- Usage d'un objet d'après ce que le jeu dit de lui (classe d'objet, objet de quête, qualité) et tes marques
+-- « à garder » / « à vendre » (Alt + clic droit)
+-- Classes d'objets du jeu : 0 consommable, 1 sac, 2 arme, 3 gemme, 4 armure, 5 composant, 6 projectile, 7 artisanat,
+-- 8 amélioration, 9 recette, 11 carquois, 12 quête, 13 clé, 15 divers, 16 glyphe
+local CLASS = { [0] = "cons", [6] = "cons", [2] = "equip", [4] = "equip", [3] = "craft", [5] = "craft", [7] = "craft",
+  [8] = "craft", [9] = "craft", [16] = "craft", [12] = "quest" }
+function ns.BagCategory(info, quest)
+  if type(info) ~= "table" or not info.itemID then return "free" end
+  local id = info.itemID
+  local kept = ns.ConfortIsKept and ns.ConfortIsKept(id)
+  if not kept and ((ns.ConfortIsJunk and ns.ConfortIsJunk(id)) or info.quality == 0) then return "junk" end
+  if type(quest) == "table" and (quest.isQuestItem or quest.questID) then return "quest" end
+  local classID
+  if C_Item and C_Item.GetItemInfoInstant then
+    local ok, _, _, _, _, _, c = pcall(C_Item.GetItemInfoInstant, id)
+    if ok then classID = c end
+  end
+  return CLASS[classID or -1] or "other"
+end
+
+local win, holders, pool, heads = nil, {}, {}, {}
+local function holder(bag)
+  local h = holders[bag]
+  if not h then h = CreateFrame("Frame", nil, win); h:SetAllPoints(win); h:SetID(bag); holders[bag] = h end
+  return h
+end
+-- Une case du jeu par emplacement de sac, créée une fois
+local function button(bag, slot)
+  pool[bag] = pool[bag] or {}
+  local b = pool[bag][slot]
+  if not b then
+    local ok, made = pcall(CreateFrame, "ItemButton", nil, holder(bag), "ContainerFrameItemButtonTemplate")
+    if not ok then return nil end
+    b = made
+    b:SetID(slot)
+    b:SetSize(SIZE, SIZE)
+    pool[bag][slot] = b
+  end
+  return b
+end
+local function each(fn)
+  for bag, list in pairs(pool) do
+    for slot, b in pairs(list) do if b:IsShown() then fn(b, bag, slot) end end
+  end
+end
+-- Pour les marques et flèches des sacs (Overlays.lua, ConfortSacsIcones.lua) : aussi sur nos cases
+function ns.BagViewEach(fn) if win and win:IsShown() then each(fn) end end
+
+-- Contenu d'une case, comme les sacs du jeu le dessinent (ContainerFrameMixin:UpdateItems)
+local function paint(b, bag, slot)
+  local okI, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+  info = okI and type(info) == "table" and info or nil
+  local okQ, q = pcall(C_Container.GetContainerItemQuestInfo, bag, slot)
+  q = okQ and type(q) == "table" and q or {}
+  local tex = info and info.iconFileID
+  pcall(function()
+    if ClearItemButtonOverlay then ClearItemButtonOverlay(b) end
+    b:SetHasItem(tex)
+    b:SetItemButtonTexture(tex)
+    b:SyncAppearanceWithHasItem()
+    SetItemButtonQuality(b, info and info.quality, info and info.hyperlink, false, info and info.isBound)
+    SetItemButtonCount(b, info and info.stackCount)
+    SetItemButtonDesaturated(b, info and info.isLocked)
+    b:UpdateQuestItem(q.isQuestItem, q.questID, q.isActive)
+    b:UpdateNewItem(info and info.quality)
+    b:UpdateJunkItem(info and info.quality, info and info.hasNoValue)
+    b:UpdateCooldown(tex)
+    b:SetReadable(info and info.isReadable)
+    if b.SetMatchesSearch then b:SetMatchesSearch(not (info and info.isFiltered)) end
+    if GameTooltip and GameTooltip.GetOwner then b:CheckUpdateTooltip(GameTooltip:GetOwner()) end
+  end)
+  return info, q
+end
+
+local function header(i)
+  local h = heads[i]
+  if not h then
+    h = ns.ConfortText and ns.ConfortText(win, "bold", 12) or win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    heads[i] = h
+  end
+  return h
+end
+
+-- Rubriques refaites : chaque case va dans celle de son contenu, triée par qualité puis objet
+local laidOut = false
+local function layout()
+  if not win then return end
+  local groups = {}
+  for _, o in ipairs(ORDER) do groups[o[1]] = {} end
+  local free = 0
+  for _, bag in ipairs(bags()) do
+    local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
+    n = ok and n or 0
+    for slot = 1, n do
+      local b = button(bag, slot)
+      if b then
+        local info, q = paint(b, bag, slot)
+        local cat = ns.BagCategory(info, q)
+        if cat == "free" then free = free + 1 end
+        local g = groups[cat]
+        g[#g + 1] = { b = b, q = info and info.quality or -1, id = info and info.itemID or 0, bag = bag, slot = slot }
+      end
+    end
+    -- Sac retiré ou plus petit : ses cases en trop sont cachées
+    for slot, b in pairs(pool[bag] or {}) do if slot > n then b:Hide() end end
+  end
+  for bag, list in pairs(pool) do
+    local still = false
+    for _, x in ipairs(bags()) do if x == bag then still = true end end
+    if not still then for _, b in pairs(list) do b:Hide() end end
+  end
+  local y, hi = -34, 0
+  for _, h in ipairs(heads) do h:Hide() end
+  for i, o in ipairs(ORDER) do
+    local list = groups[o[1]]
+    if #list > 0 then
+      if o[1] ~= "free" then
+        table.sort(list, function(a, c)
+          if a.q ~= c.q then return a.q > c.q end
+          if a.id ~= c.id then return a.id < c.id end
+          if a.bag ~= c.bag then return a.bag < c.bag end
+          return a.slot < c.slot
+        end)
+      end
+      local h = header(i)
+      h:ClearAllPoints(); h:SetPoint("TOPLEFT", win, "TOPLEFT", PAD, y)
+      h:SetText(ns.Tr(o[2]) .. "  |cff9d9d9d" .. #list .. "|r"); h:Show()
+      y = y - HEAD
+      for n, x in ipairs(list) do
+        local col, row = (n - 1) % COLS, math.floor((n - 1) / COLS)
+        x.b:ClearAllPoints()
+        x.b:SetPoint("TOPLEFT", win, "TOPLEFT", PAD + col * (SIZE + GAP), y - row * (SIZE + GAP))
+        x.b:Show()
+      end
+      y = y - math.ceil(#list / COLS) * (SIZE + GAP) - 6
+      hi = i
+    end
+  end
+  win:SetHeight(-y + 26)
+  win.right:SetText(string.format(ns.Tr("%d places libres"), free))
+  if win.money and GetMoney then
+    local m = GetMoney()
+    win.money:SetText(ns.MoneyShort and ns.MoneyShort(m) or tostring(m))
+  end
+  laidOut = true
+  ns._BagViewGroups = groups -- (tests)
+  if ns.ScheduleBagIcons then ns.ScheduleBagIcons() end
+  if ns.ScheduleBagArrows then ns:ScheduleBagArrows() end
+end
+ns._BagViewLayout = layout -- (tests)
+
+-- En combat : contenu des cases redessiné sur place ; rubriques refaites à la fin du combat
+local dirty = false
+local function refresh()
+  if not (win and win:IsShown()) then return end
+  if inCombat() then dirty = true; each(paint); return end
+  layout()
+end
+local pending = false
+local function refreshSoon()
+  if pending then return end
+  pending = true
+  C_Timer.After(0.05, function() pending = false; refresh() end)
+end
+
+-- Fenêtres de sacs du jeu (sacs 0 à 4 et sacs réunis) : cachées tant que la nôtre les remplace ; la banque reste au jeu
+local function gameBagFrames(fn)
+  pcall(function()
+    if ContainerFrameUtil_EnumerateContainerFrames then
+      for _, f in ContainerFrameUtil_EnumerateContainerFrames() do fn(f) end
+    end
+  end)
+  if ContainerFrameCombinedBags then fn(ContainerFrameCombinedBags) end
+end
+local function isMineBag(f)
+  if f == ContainerFrameCombinedBags then return true end
+  local ok, id = pcall(f.GetID, f)
+  local last = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+  return ok and ns.isNum(id) and id >= 0 and id <= last
+end
+local function hideGame() gameBagFrames(function(f) if f:IsShown() and isMineBag(f) then f:Hide() end end) end
+
+local EVENTS = { "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "QUEST_ACCEPTED", "QUEST_REMOVED",
+  "MERCHANT_SHOW", "MERCHANT_CLOSED", "PLAYER_MONEY", "INVENTORY_SEARCH_UPDATE", "PLAYER_REGEN_ENABLED", "BAG_CONTAINER_UPDATE" }
+local function create()
+  win = ns.ConfortWindow("Sacs", PAD * 2 + COLS * (SIZE + GAP) - GAP, 200, -120, function() win:Hide() end,
+    { "BOTTOMRIGHT", -80, 120 })
+  win:SetFrameStrata("HIGH")
+  win.title:SetText(ns.Tr("Sacs"))
+  win.money = ns.ConfortText and ns.ConfortText(win, "medium", 12) or win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  win.money:SetPoint("BOTTOMRIGHT", -10, 8)
+  if win.Paint then win:Paint() end
+  local ev = CreateFrame("Frame", nil, win)
+  ev:SetScript("OnEvent", function(_, e)
+    if e == "PLAYER_REGEN_ENABLED" then if dirty then dirty = false; refreshSoon() end return end
+    if e == "ITEM_LOCK_CHANGED" or e == "BAG_UPDATE_COOLDOWN" or e == "INVENTORY_SEARCH_UPDATE" or e == "MERCHANT_SHOW" or e == "MERCHANT_CLOSED" then
+      each(paint); return
+    end
+    refreshSoon()
+  end)
+  -- Événements écoutés seulement fenêtre ouverte
+  win:HookScript("OnShow", function() for _, e in ipairs(EVENTS) do pcall(ev.RegisterEvent, ev, e) end; refresh() end)
+  win:HookScript("OnHide", function() ev:UnregisterAllEvents() end)
+  if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, win:GetName()) end -- (Échap la ferme)
+end
+
+-- Ouverture : quand le jeu ouvre ses sacs (touche B, Maj + B, marchand, banque…), la nôtre s'ouvre à leur place.
+-- Basculer (B) quand la nôtre est déjà ouverte la ferme.
+local wasShown -- état de notre fenêtre au début d'une ouverture demandée au jeu
+local function gameOpened()
+  if not on() then return end
+  if not win then create() end
+  if wasShown == nil then wasShown = win:IsShown(); C_Timer.After(0, function() wasShown = nil end) end
+  hideGame()
+  win:Show()
+end
+local function toggled()
+  if not on() then return end
+  if wasShown then hideGame(); if win then win:Hide() end end
+  wasShown = nil
+end
+local hooked = false
+local function hookGame()
+  if hooked then return end
+  hooked = true
+  gameBagFrames(function(f) if f.HookScript then f:HookScript("OnShow", function(self) if isMineBag(self) then gameOpened() end end) end end)
+  if hooksecurefunc then
+    for _, n in ipairs({ "ToggleAllBags", "ToggleBackpack", "ToggleBag" }) do
+      if type(_G[n]) == "function" then hooksecurefunc(n, toggled) end
+    end
+    if type(CloseAllBags) == "function" then hooksecurefunc("CloseAllBags", function() if win and on() then win:Hide() end end) end
+  end
+end
+ns.ConfortWhen("bagView", function(active)
+  if active then hookGame()
+  elseif win then win:Hide() end
+end)
+function ns.BagViewShown() return win ~= nil and win:IsShown() end
+function ns.BagViewOpen() gameOpened() end -- (tests)

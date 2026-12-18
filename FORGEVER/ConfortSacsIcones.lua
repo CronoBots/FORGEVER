@@ -11,6 +11,7 @@ local ADDON, ns = ...
 -- l'ouverture des sacs par le joueur, jamais en combat ni avec une fenêtre de PNJ ouverte (vente en cours, banque…).
 
 ns.ConfortDefine("cadres", "Icônes des sacs", {
+  { key = "bagView", label = "Sacs rangés par usage", desc = "Une seule fenêtre pour tous tes sacs, une rubrique par usage : équipement, consommables, quêtes, artisanat, inutile. Les objets s'utilisent comme dans les sacs du jeu.", def = false },
   { key = "bagSort", label = "Ranger les sacs à l'ouverture", desc = "Le tri du jeu, quand tu ouvres tes sacs. Jamais en combat ni chez un PNJ (marchand, banque, courrier). Maj maintenu : pas de tri.", def = false },
   { key = "bagIlvl", label = "Niveau d'objet sur les armes et armures", desc = "En bas à gauche de l'icône.", def = false },
   { key = "bagGreyJunk", label = "Camelote en noir et blanc", desc = "Les objets gris, et ceux que tu as marqués « à vendre ».", def = false },
@@ -44,6 +45,7 @@ local function bankButtonsOf(fn)
 end
 local function buttons(fn)
   bankButtonsOf(fn)
+  if ns.BagViewEach then ns.BagViewEach(fn) end -- (sacs rangés par usage, SacsRubriques.lua)
   if ContainerFrameUtil_EnumerateContainerFrames then
     local ok = pcall(function()
       for _, frame in ContainerFrameUtil_EnumerateContainerFrames() do

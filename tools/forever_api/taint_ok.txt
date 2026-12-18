@@ -33,3 +33,8 @@ DressUpLink Ctrl + clic : cabine d'essayage (ancien nom)
 HandleModifiedItemClick Maj ou Ctrl + clic sur un objet : lien dans la discussion ou essayage (fonction prévue pour les addons)
 SetItemRef clic sur un lien de la discussion de guilde : infobulle du lien, comme un clic dans la discussion du jeu
 GameTooltip_ShowCompareItem comparaison avec l'objet porté dans nos infobulles (infobulles faites pour les addons)
+# Cases de nos propres fenêtres (sacs rangés par usage, SacsRubriques.lua) : image, nombre, couleur de qualité posés sur nos boutons
+ClearItemButtonOverlay retire les calques d'une de nos cases (rien chez le jeu)
+SetItemButtonQuality bordure de qualité d'une de nos cases (rien chez le jeu)
+SetItemButtonCount nombre d'objets sur une de nos cases (rien chez le jeu)
+SetItemButtonDesaturated case grisée pendant un déplacement, sur une de nos cases (rien chez le jeu)

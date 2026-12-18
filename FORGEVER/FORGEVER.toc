@@ -133,6 +133,7 @@ Export.lua
 Modules.lua
 Tooltip.lua
 Overlays.lua
+SacsRubriques.lua
 LootToast.lua
 UI.lua
 HubBank.lua

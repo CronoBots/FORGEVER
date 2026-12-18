@@ -50,6 +50,7 @@ end
 -- Sacs
 ---------------------------------------------------------------------------
 local function bagButtons(fn)
+  if ns.BagViewEach then ns.BagViewEach(fn) end -- (sacs rangés par usage, SacsRubriques.lua)
   -- Client moderne : sacs réunis ou séparés, boutons énumérables
   if ContainerFrameUtil_EnumerateContainerFrames then
     local ok = pcall(function()
