@@ -111,4 +111,29 @@ ns._RecipePlaces(1456, function(p) pins[#pins + 1] = p end)
 check("recette apprise : son repère disparaît", #pins == 0, #pins)
 ns.db.favRecipes = {}
 
+-- Minicarte (comme What's Training) : le même donneur autour de toi, à sa taille choisie ; rien s'il est loin
+IsPlayerSpell = function() return false end
+ns.db.favRecipes = { [5244] = true }
+pins = {}
+ns._RecipePlaces(1456, function(p) pins[#pins + 1] = p end)
+local gx, gy = pins[1].x / 100, pins[1].y / 100
+local PX, PY = gx + 0.01, gy
+CreateVector2D = function(x, y) return { x = x, y = y } end
+C_Map.GetBestMapForUnit = function() return 1456 end
+C_Map.GetWorldPosFromMapPos = function(_, v) return 1, { x = 3333 - v.y * 3333, y = 5000 - v.x * 5000 } end
+UnitPosition = function() return 3333 - PY * 3333, 5000 - PX * 5000, 0, 1 end
+C_Minimap = { GetViewRadius = function() return 233 end }
+IsInInstance = function() return false, "none" end
+Minimap = Minimap or CreateFrame("Frame", "Minimap"); Minimap.GetWidth = function() return 200 end
+ns:SetConfort("lmRecipesMini", true); ns:SetConfort("lmRecipesSize", 150); RunTimers()
+local RM = ns._RecipeMini
+
+local d = RM.dots[1]
+local W; if d then local o = d.SetSize; rawset(d, "SetSize", function(self, w, h) W = w; return o(self, w, h) end); RM.tick(true) end
+check("minicarte : le donneur de quête de la recette, à 50 m", d and d:IsShown() and d.p and d.p.recipes[1] ~= nil, d and tostring(d:IsShown()))
+check("minicarte : taille 150 %", W == 21, W)
+PX = gx + 0.2; RM.tick(true)
+check("minicarte : loin de toi, rien", not (d and d:IsShown()))
+ns:SetConfort("lmRecipesMini", false); RunTimers()
+ns.db.favRecipes = {}
 print(fails == 0 and "RECETTES WT OK" or ("ÉCHEC : " .. fails .. " contrôle(s)"))

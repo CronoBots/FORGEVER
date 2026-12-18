@@ -233,6 +233,10 @@ check("combat : bouton caché", not secures[1]:IsShown() and shown() == 1)
 AURAS = { { name = SECRET, expirationTime = SECRET, duration = SECRET } }
 FireEvent("UNIT_AURA", "player"); pass(1)
 check("noms secrets : l'armure n'est pas dite absente", shown() == 1, shown())
+C_UnitAuras.GetPlayerAuraBySpellID = function() return nil end
+FireEvent("UNIT_AURA", "player"); pass(1)
+check("le jeu dit l'armure absente alors qu'elle dure encore : on ne le croit pas", shown() == 1 and ns._BuffLookup.lies(), shown())
+C_UnitAuras.GetPlayerAuraBySpellID = nil
 -- (en jeu, un nom secret se présente comme un texte : 18/12/2026, « buff manquant » alors qu'il était là)
 local SECRET_NAME = "Armure de givre (secret)"
 local isSecret = issecretvalue
@@ -246,6 +250,24 @@ check("relancé en combat : la carte s'en va", shown() == 0, shown())
 check("rien de montré en combat côté sécurisé", not secures[1]:IsShown())
 COMBAT = false; AURAS = {}; FireEvent("PLAYER_REGEN_ENABLED"); pass(0.5)
 check("après le combat : les vrais buffs reprennent", shown() == 2 and secures[1]:IsShown() and secures[2]:IsShown())
+-- Noms cachés (champ de bataille, combat) mais le jeu dit encore, sort par sort, si tu l'as : un buff absent reste
+-- visible (18/12/2026 : « il faut qu'il soit visible si pas actif »)
+ns._BuffLookup.lies(false)
+local HAVE = {}
+C_UnitAuras.GetPlayerAuraBySpellID = function(id) return HAVE[id] and { spellId = SECRET } or nil end
+COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED")
+AURAS = { { name = SECRET, expirationTime = SECRET, duration = SECRET } }
+FireEvent("UNIT_AURA", "player"); pass(1)
+check("noms cachés : les deux buffs absents restent visibles", shown() == 2, shown())
+HAVE[168] = true; FireEvent("UNIT_AURA", "player"); pass(1)
+check("noms cachés : l'armure remise est reconnue par son sort", shown() == 1, shown())
+-- Numéro du sort lisible dans la liste des buffs : reconnu aussi
+HAVE = {}; AURAS = { { name = SECRET, expirationTime = SECRET, duration = SECRET, spellId = 168 } }
+FireEvent("UNIT_AURA", "player"); pass(1)
+check("noms cachés : armure reconnue par le numéro de la liste", shown() == 1, shown())
+C_UnitAuras.GetPlayerAuraBySpellID = nil
+COMBAT = false; AURAS = {}; FireEvent("PLAYER_REGEN_ENABLED"); pass(0.5)
+check("après : deux cartes de nouveau", shown() == 2, shown())
 -- Clic droit : ignorer ; ville ; mort
 secures[1]._scripts.PostClick(secures[1], "RightButton"); check("clic droit : ignoré jusqu'au retour du buff", shown() == 1)
 MAP = 1454; FireEvent("ZONE_CHANGED_NEW_AREA"); pass(0.5); check("capitale : pas de carte", shown() == 0)

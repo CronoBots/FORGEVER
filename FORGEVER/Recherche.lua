@@ -362,6 +362,24 @@ SOURCES.pet = extraSource("pet", "Familier")
 SOURCES.talent = extraSource("talent", "Talent", function() return PAGE_FUNCS.talents ~= nil end)
 SOURCES.cquest = extraSource("cquest", "Quête de classe", function() return PAGE_FUNCS.cquests ~= nil end)
 ns._FindExtraReset = function() extra = nil end -- (tests)
+-- Sorts de ta classe chez le maître (comme la recherche de What's Training) : un résultat par sort, au rang suivant
+SOURCES.spell = { kind = ns.FrEn("Sort", "Spell"), min = 3, run = function(q, words, put)
+  if not (PAGE_FUNCS.trainer and ns.TrainerEntries and ns.SpellLabel) then return end
+  local _, class = UnitClass("player")
+  local seen = {}
+  for _, e in ipairs(ns.TrainerEntries(class)) do
+    local name = ns:SpellLabel(e.id)
+    if ns.isStr(name) and not seen[name] then
+      local r = rank(name, q, words)
+      if r then
+        seen[name] = true
+        put(r, { name = name, sub = ns.FrEn("Niveau ", "Level ") .. e.lvl .. " · " .. ns.FrEn("chez ton maître de classe", "at your class trainer"),
+          icon = function() return ns:SpellIcon(e.id) end, tie = -e.lvl,
+          open = function() ns:ShowHub("trainer"); hub.selKey = "sort:" .. e.id; ns:ShowHub("trainer") end })
+      end
+    end
+  end
+end }
 
 -- Objets : nom anglais de la base, et nom français de ceux que le jeu a déjà en mémoire (aucune demande au serveur)
 SOURCES.item = { kind = "Objet", min = 3, run = function(q, words, put)
@@ -400,7 +418,7 @@ SOURCES.item = { kind = "Objet", min = 3, run = function(q, words, put)
   return #hits > 400 and #hits or n
 end }
 -- (les objets toujours en dernier : « Voir les N objets » les compte à cette place)
-local ORDER = { "page", "instance", "boss", "member", "setting", "recipe", "quest", "cquest", "book", "trainer", "flight", "transport", "pet", "talent", "set", "item" }
+local ORDER = { "page", "instance", "boss", "member", "setting", "recipe", "quest", "cquest", "book", "trainer", "spell", "flight", "transport", "pet", "talent", "set", "item" }
 
 -- Les meilleurs résultats, du plus proche au plus lointain. skip : sortes que la page affichée filtre déjà
 function ns:FindAnything(text, skip, max)

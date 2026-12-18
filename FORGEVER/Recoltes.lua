@@ -703,6 +703,7 @@ local function corner(map, x, y)
   if p.GetXY then n, w = p:GetXY() else n, w = p.x, p.y end
   if num(n) and num(w) then return n, w end
 end
+ns._WorldCorner = corner -- (aussi pour les recettes sur la minicarte, ConfortLieux.lua)
 -- Les points de ta zone, avec leur place dans le monde (nord, ouest)
 local function readArea()
   area = nil

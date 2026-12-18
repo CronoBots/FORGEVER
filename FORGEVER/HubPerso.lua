@@ -933,7 +933,8 @@ PAGE_FUNCS.trainer = function()
   for _, c in ipairs(CLASS_ORDER) do classChoices[#classChoices + 1] = { c, className(c) .. (c == myClass and ns.FrEn(" (ta classe)", " (your class)") or "") } end
   ns._ToolChoice(3, "Classe", classChoices, myClass, function(v) hub.trainerClass = v ~= myClass and v or nil; resetScroll(); ns:ShowHub("trainer") end)
   local list = {}
-  local function head(t, n) if n > 0 then list[#list + 1] = { header = t, count = n } end end
+  -- (sections repliables, comme dans What's Training : la clé ne garde que le début du titre, sans les prix)
+  local function head(t, n) if n > 0 then list[#list + 1] = { header = t, count = n, fold = "tr:" .. strtrim(t:match("^[^·]+") or t) } end end
   -- Rang que tu connais déjà du même sort (au survol)
   local function knownRank(id)
     local name = ns:SpellLabel(id)
@@ -991,6 +992,12 @@ PAGE_FUNCS.trainer = function()
   end
   -- Techniques de familier (chasseur) : chez le dresseur de familiers
   if class == "HUNTER" then
+    -- Dresseur jamais ouvert : la liste ne sait pas encore ce que tes familiers connaissent (rappel de What's Training)
+    if not ns:PetTrainerSeen() and (#P.pet + #P.petLater) > 0 then
+      list[#list + 1] = { key = "pettrainer", title = "Ouvre une fois la fenêtre de dressage des bêtes", quality = 1, noWish = true,
+        icon = "Interface\\Icons\\Ability_Hunter_BeastTraining", titleColor = { 1, 0.82, 0 },
+        sub = "Chez un dresseur de familiers : l'addon y lit les techniques déjà apprises, et cette liste devient exacte." }
+    end
     head("Techniques de familier", #P.pet)
     for _, e in ipairs(P.pet) do list[#list + 1] = spellRow(e, "|cff00ff00Niveau " .. e.lvl .. "|r · chez le dresseur de familiers", priced(e.cost, P.petPct)) end
   end
@@ -1478,7 +1485,7 @@ PAGE_FUNCS.profs = function()
   local function section(title, rows, head)
     if #rows == 0 then return end
     local restore = rows == plan.ignored
-    list[#list + 1] = { header = title, count = #rows,
+    list[#list + 1] = { header = title, count = #rows, fold = "rec:" .. strtrim(title:match("^[^·(]+") or title),
       headTip = restore and "Clic droit : ne plus ignorer aucune de ces recettes" or "Clic droit : ignorer toutes les recettes de cette section",
       onRightClick = function()
         local ids = {}

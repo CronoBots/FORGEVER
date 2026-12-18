@@ -1149,10 +1149,11 @@ local function rowOnEnter(self)
   self.hover = true; paintRow(self)
   local d = self.data
   -- Titre de section avec une action (clic droit) : son aide
-  if d and self.isHead and d.headTip then
+  if d and self.isHead and (d.headTip or d.foldMark) then
     tipNearCursor(self)
     GameTooltip:SetText(d.header, 1, 0.82, 0)
-    GameTooltip:AddLine(d.headTip, 0.6, 0.6, 0.6, true)
+    if d.headTip then GameTooltip:AddLine(d.headTip, 0.6, 0.6, 0.6, true) end
+    if d.foldMark then GameTooltip:AddLine(ns.Tr(d.foldMark == "+" and "Clic : déplier la section" or "Clic : replier la section"), 0.6, 0.6, 0.6, true) end
     GameTooltip:Show()
     return
   end
@@ -1198,6 +1199,7 @@ end
 local function rowOnClick(self, button)
   local d = self.data
   if d and self.isHead and button == "RightButton" and d.onRightClick then d.onRightClick() return end
+  if d and self.isHead and button ~= "RightButton" and d.onClick then d.onClick() return end
   if not d or self.isHead then return end
   if button == "RightButton" and d.onRightClick then d.onRightClick() return end
   if button == "RightButton" and d.id and not d.noWish then ns:ToggleWish(d.id, ns:PlanForKey()) return end
@@ -1390,14 +1392,14 @@ local function fillRow(r, d)
   end
   r.headBg:SetShown(isHead); r.gem:SetShown(isHead); r.sep:SetShown(isHead)
   if isHead then
-    r.head:SetText(d.header); r.head:SetTextColor(rgb(accent())); r.head:Show()
+    r.head:SetText(d.foldMark and (d.foldMark .. " " .. d.header) or d.header); r.head:SetTextColor(rgb(accent())); r.head:Show()
     r.headCount:SetText(d.count and tostring(d.count) or ""); r.headCount:SetTextColor(rgb(s.muted)); r.headCount:Show()
     -- Titres de colonnes : le nombre passe juste après le titre de la section
     local colsW = setCols(r, d.cols, rw, true)
     r.headCount:ClearAllPoints()
     if colsW then r.headCount:SetPoint("LEFT", r.head, "RIGHT", 8, 0) else r.headCount:SetPoint("BOTTOMRIGHT", -10, 7) end
     r.bar:Hide(); r.star:Hide(); r.switch:Hide(); if r.mark then r.mark:Hide() end; if r.mark2 then r.mark2:Hide() end
-    r:EnableMouse(d.onRightClick ~= nil)
+    r:EnableMouse(d.onRightClick ~= nil or d.onClick ~= nil)
     paintRow(r)
     r:Show()
     return
@@ -3608,7 +3610,34 @@ function ns._DrawRows()
   end
 end
 
+-- Sections repliables (« fold » sur le titre) : clic sur le titre, état gardé par personnage ; une section repliée ne
+-- montre que son titre et son nombre
+local function foldDB()
+  if not (ns.db and ns.ConfortChar) then return {} end
+  local c = ns.ConfortChar()
+  c.folds = c.folds or {}
+  return c.folds
+end
+function ns.HubFolded(key) return key ~= nil and foldDB()[key] == true end
+local function applyFolds(list)
+  local out, skip = {}, false
+  for _, d in ipairs(list) do
+    if d.header then
+      skip = d.fold ~= nil and ns.HubFolded(d.fold)
+      if d.fold then
+        local key = d.fold
+        -- (signe et aide ajoutés à l'affichage : le titre lui-même ne change pas)
+        d.foldMark = skip and "+" or "–"
+        d.onClick = d.onClick or function() foldDB()[key] = (not ns.HubFolded(key)) or nil; if ns.RefreshHub then ns:RefreshHub() end end
+      end
+      out[#out + 1] = d
+    elseif not skip then out[#out + 1] = d end
+  end
+  return out
+end
+
 local function showRows(list, emptyText)
+  list = applyFolds(list)
   local content = hub.content
   ns._HideRows()
   hub.free:SetText("")

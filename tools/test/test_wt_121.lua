@@ -80,5 +80,42 @@ DONE[96344] = true
 check("quête faite : plus de ligne « Avant »", not lines(1292945):find("Avant", 1, true), lines(1292945))
 local req = ns.RECIPE_QUEST_REQ[38]
 check("quête 38 demande la 36 (données)", req == "o:36", req)
+-- Recherche de l'addon : les sorts du maître (« Embuscade » du voleur)
+local nm = C_Spell.GetSpellName
+C_Spell.GetSpellName = function(id) if id == 8676 then return "Embuscade" end return nm(id) end
+pcall(ns.ShowHub, ns, "trainer")
+ns._FindShow("embus")
+local hit
+for _, x in ipairs(ns._FindPanel and ns._FindPanel.list or {}) do if x.name == "Embuscade" then hit = x end end
+check("recherche : « Embuscade » trouvée parmi les sorts", hit ~= nil)
+if hit then hit.open() end
+check("recherche : le clic ouvre Sorts à apprendre sur le sort", WFOHubFrame.page == "trainer" and WFOHubFrame.selKey == "sort:8676", tostring(WFOHubFrame.selKey))
+-- Sections repliables : clic sur le titre « Bloqués », ses lignes disparaissent ; recliquer les remet
+RANK = 0
+ns:ShowHub("trainer")
+local function count(prefix)
+  local inSec, n, h = false, 0, nil
+  for _, d in ipairs(WFOHubFrame.list or {}) do
+    if d.header then inSec = d.header:find(prefix, 1, true) ~= nil; if inSec then h = d end
+    elseif inSec then n = n + 1 end
+  end
+  return n, h
+end
+local n0, h = count("Bloqués")
+check("section « Bloqués » montrée", n0 > 0 and h and h.onClick ~= nil, n0)
+if h then h.onClick() end
+ns:ShowHub("trainer")
+local n1, h1 = count("Bloqués")
+check("repliée : seul le titre reste", n1 == 0 and h1 ~= nil and h1.foldMark == "+", n1)
+if h1 then h1.onClick() end
+ns:ShowHub("trainer")
+check("dépliée à nouveau", (count("Bloqués")) == n0)
+-- Chasseur : rappel tant que le dresseur de familiers n'a jamais été ouvert
+PLAYER.class = "HUNTER"
+ns:ShowHub("trainer")
+local remind = false
+for _, d in ipairs(WFOHubFrame.list or {}) do if d.key == "pettrainer" then remind = true end end
+check("chasseur : rappel d'ouvrir la fenêtre de dressage", remind or ns:PetTrainerSeen())
+PLAYER.class = "ROGUE"
 if fails > 0 then error(fails .. " échec(s)") end
 print("OK What's Training 12.1.0")

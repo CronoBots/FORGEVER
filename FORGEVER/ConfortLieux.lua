@@ -22,6 +22,9 @@ ns.ConfortDefine("carte", "Repères", {
   { key = "lmTrainers", parent = "mapLandmarks", label = "Maîtres de ta classe et maîtres d'armes", desc = "Passe la souris dessus : ce qu'ils peuvent encore t'apprendre, et à quel prix. Un clic pose un repère.", def = false },
   { key = "lmProfs", parent = "mapLandmarks", label = "Maîtres de tes métiers", desc = "Ceux qui ont encore quelque chose pour toi. Un clic pose un repère.", def = false },
   { key = "lmRecipes", parent = "mapLandmarks", label = "Où trouver tes recettes favorites", desc = "Vendeurs, monstres et donneurs de quête des recettes marquées d'une étoile dans le livre de recettes, tant que tu ne les connais pas. Un clic pose un repère.", def = false },
+  { key = "lmRecipesMini", parent = "lmRecipes", label = "Aussi sur la minicarte", desc = "Les mêmes repères autour de toi, sur la minicarte, en dehors des donjons.", def = false },
+  { key = "lmRecipesSize", parent = "lmRecipes", label = "Taille de leurs repères", desc = "Sur la carte du monde et sur la minicarte.", kind = "choice", def = 100,
+    options = { { 75, "75 %" }, { 100, "100 %" }, { 125, "125 %" }, { 150, "150 %" } } },
   { key = "lmBank", parent = "mapLandmarks", label = "Banque, hôtel des ventes et auberge", desc = "Dans les villes et les villages.", def = false },
   { key = "lmHunter", parent = "mapLandmarks", label = "Écuries et munitions", desc = "Pour les chasseurs : où laisser ton familier et remplir ton carquois.", def = false, hide = function() return select(2, UnitClass("player")) ~= "HUNTER" end },
   { key = "lmRepair", parent = "mapLandmarks", label = "Réparation", desc = "Les marchands qui réparent ton équipement.", def = false },
@@ -469,7 +472,9 @@ local function entries(map)
     end
   end
   for _, p in ipairs(ns._MapServices(map)) do
-    add("service", p.x, p.y, p, p.svc == "armes" and 15 or 18, ns._ServiceIcon(p))
+    local size = p.svc == "armes" and 15 or 18
+    if p.svc == "recette" then size = math.floor(size * (tonumber(ns:Confort("lmRecipesSize")) or 100) / 100 + 0.5) end
+    add("service", p.x, p.y, p, size, ns._ServiceIcon(p))
   end
   if on("mapBooks") then
     for _, b in ipairs(D.livres) do
@@ -1179,3 +1184,86 @@ ns.ConfortWhen({ "dockTimer", "bookAlert" }, function() nearSetup() end)
 ns._Lieux = { nextRun = nextRun, learned = learned, readTaxi = readTaxi, flightTo = flightTo, remind = remind, openMenu = openMenu, menuRows = menuRows,
   tip = fillTip, shown = function() return shown end, pins = pins, nearSetup = nearSetup, nearStep = nearStep,
   trip = function() return trip end, step = flightStep, windows = function() return { vol = flightWin, quai = dockWin, livre = bookWin, bouton = button, tick = nearTick } end }
+
+---------------------------------------------------------------------------
+-- Recettes favorites sur la minicarte (18/12/2026, ce que What's Training y montrait) : vendeurs, monstres et donneurs
+-- de quête de ta zone, autour de toi ; rien en donjon ni en intérieur. Les points ne bougent que si tu bouges.
+---------------------------------------------------------------------------
+local rMini, rDots, rArea, rLast = nil, {}, nil, {}
+local function recipeArea()
+  rArea = nil
+  if inInstance() or not (ns._RecipePlaces and ns._WorldCorner) then return end
+  local map = myMap()
+  if not map then return end
+  local n0, w0 = ns._WorldCorner(map, 0, 0)
+  local n1, w1 = ns._WorldCorner(map, 1, 1)
+  if not (n0 and n1) then return end
+  local list = {}
+  ns._RecipePlaces(map, function(p) list[#list + 1] = p end)
+  for _, p in ipairs(list) do p.n, p.w = n0 + p.y / 100 * (n1 - n0), w0 + p.x / 100 * (w1 - w0) end
+  rArea = { map = map, list = list }
+  rLast = {}
+end
+local function recipeDot(i)
+  local d = rDots[i]
+  if d then return d end
+  d = CreateFrame("Button", nil, rMini)
+  d.tex = d:CreateTexture(nil, "ARTWORK"); d.tex:SetAllPoints(); d.tex:SetTexture("Interface\\Icons\\INV_Scroll_03")
+  d.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  d:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if self.p and ns._ServiceTip then ns._ServiceTip(GameTooltip, self.p) end
+    GameTooltip:Show()
+  end)
+  d:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  rDots[i] = d
+  return d
+end
+local function recipeTick(force)
+  if not rArea then for _, d in ipairs(rDots) do d:Hide() end return end
+  local okP, n, w = pcall(UnitPosition, "player")
+  local radius = C_Minimap and C_Minimap.GetViewRadius and C_Minimap.GetViewRadius()
+  if not (okP and ns.isNum(n) and ns.isNum(w) and ns.isNum(radius) and radius > 0) then for _, d in ipairs(rDots) do d:Hide() end return end
+  local turn = ns.ConfortGetCVar and ns.ConfortGetCVar("rotateMinimap") == "1" and GetPlayerFacing and (GetPlayerFacing() or 0) or 0
+  if not force and rLast.n == n and rLast.w == w and rLast.r == radius and rLast.t == turn then return end
+  rLast.n, rLast.w, rLast.r, rLast.t = n, w, radius, turn
+  local half = (Minimap:GetWidth() or 140) / 2
+  local cos, sin = math.cos(turn), math.sin(turn)
+  local okS, shape = pcall(function() return _G.GetMinimapShape and _G.GetMinimapShape() end)
+  local square = okS and shape == "SQUARE"
+  local edge = radius * 0.93
+  local size = math.floor(14 * (tonumber(ns:Confort("lmRecipesSize")) or 100) / 100 + 0.5)
+  local k = 0
+  for _, p in ipairs(rArea.list) do
+    local e, u = w - p.w, p.n - n -- mètres vers l'est, vers le nord
+    local x, y = e * cos + u * sin, u * cos - e * sin
+    local inside = square and math.abs(x) < edge and math.abs(y) < edge or not square and (x * x + y * y) < edge * edge
+    if inside then
+      k = k + 1
+      local d = recipeDot(k)
+      d.p = p
+      d:SetSize(size, size)
+      d:ClearAllPoints(); d:SetPoint("CENTER", Minimap, "CENTER", x / radius * half, y / radius * half)
+      d:Show()
+    end
+  end
+  for i = k + 1, #rDots do rDots[i]:Hide() end
+end
+ns._RecipeMini = { tick = recipeTick, dots = rDots, area = function() return rArea end, read = recipeArea } -- (tests)
+local function recipeMiniSetup()
+  local want = ns:ConfortOn("mapLandmarks") and ns:ConfortOn("lmRecipes") and ns:ConfortOn("lmRecipesMini") and Minimap ~= nil
+  if want and not rMini then
+    rMini = CreateFrame("Frame", nil, Minimap)
+    rMini:SetAllPoints(Minimap); rMini:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 5)
+    local wait = 0
+    rMini:SetScript("OnUpdate", function(_, e) wait = wait + e; if wait > 0.1 then wait = 0; recipeTick() end end)
+  end
+  if rMini then rMini:SetShown(want) end
+  if want then recipeArea(); recipeTick(true) else rArea = nil; for _, d in ipairs(rDots) do d:Hide() end end
+end
+function ns.RefreshRecipeMini() if rMini and rMini:IsShown() then recipeArea(); recipeTick(true) end end
+ns.ConfortWhen({ "mapLandmarks", "lmRecipes", "lmRecipesMini", "lmRecipesSize" }, function() recipeMiniSetup() end)
+ns.ConfortEvent("lmRecipesMini", { "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS", "PLAYER_ENTERING_WORLD", "NEW_RECIPE_LEARNED" }, function()
+  C_Timer.After(1, recipeMiniSetup)
+end)
+

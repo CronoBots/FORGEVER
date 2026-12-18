@@ -937,6 +937,7 @@ function ns:ToggleRecipeFavorite(e)
   if not self.db then return end
   self.db.favRecipes = self.db.favRecipes or {}
   self.db.favRecipes[e.spell] = (not self.db.favRecipes[e.spell]) or nil
+  if ns.RefreshRecipeMini then ns.RefreshRecipeMini() end
 end
 
 ---------------------------------------------------------------------------

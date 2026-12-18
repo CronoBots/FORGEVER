@@ -5,6 +5,13 @@ local ADDON, ns = ...
 -- Les fenêtres du jeu ne sont jamais remplacées : on repasse derrière elles (hooksecurefunc) et rien n'est écrit
 -- dans leurs propres données, seulement des textes et des couleurs.
 
+-- Images au choix du bouton du grimoire et de l'onglet de métier (les mêmes que What's Training)
+local ICONS = { book09 = "Interface\\Icons\\INV_Misc_Book_09", book11 = "Interface\\Icons\\INV_Misc_Book_11",
+  scroll = "Interface\\Icons\\INV_Scroll_03", question = "Interface\\Icons\\INV_Misc_QuestionMark",
+  workshop = "Interface\\Icons\\Garrison_Building_Workshop", toolbox = "Interface\\Icons\\INV_Misc_EngGizmos_19",
+  recipe = "Interface\\Icons\\INV_Misc_Note_06" }
+local ICON_DEF = { spellbookTrainerIcon = "book09", profLearnTabIcon = "book11" }
+function ns.ConfortIcon(key) return ICONS[ns:Confort(key) or ""] or ICONS[ICON_DEF[key]] end
 ns.ConfortDefine("cadres", "Sacs", {
   { key = "bagSlots", label = "Places libres sur le sac à dos", desc = "Un nombre sur l'icône du sac à dos. C'est un réglage du jeu.", cvar = "displayFreeBagSlots", cvarCombat = true },
   { key = "quiverAmmo", label = "Toutes tes munitions sur le carquois", desc = "Compte les flèches ou les balles de tous tes sacs, pas seulement celles qu'il contient.", def = false, ofa = "quiverAmmo", ofaDef = true },
@@ -17,7 +24,17 @@ ns.ConfortDefine("cadres", "Couleurs", {
 })
 ns.ConfortDefine("cadres", "Fenêtres du jeu", {
   { key = "spellbookTrainer", label = "Maître de classe dans le grimoire", desc = "Un bouton à côté des onglets du grimoire : tes prochains sorts, leur prix et le maître le plus proche.", def = false, ofa = "spellbookTrainer", ofaDef = true },
-  { key = "profLearnTab", label = "Recettes à apprendre sur la fenêtre de métier", desc = "Un onglet sur le côté de la fenêtre de métier du jeu : les recettes de ce métier à apprendre, et où.", def = false },
+  { key = "spellbookTrainerIcon", parent = "spellbookTrainer", label = "Image du bouton", desc = "Celle qui te parle le mieux.", kind = "choice", def = "book09",
+    wt = function() return ({ question = "question", tome = "book11", spellbook = "book09", scroll = "scroll" })[WT_SpellbookIcon or ""] end,
+    options = { { "book09", "Grimoire" }, { "book11", "Tome" }, { "scroll", "Parchemin" }, { "question", "Point d'interrogation" } } },
+  { key = "profLearnTab", label = "Recettes à apprendre sur la fenêtre de métier", desc = "Un onglet sur le côté de la fenêtre de métier du jeu : les recettes de ce métier à apprendre, et où.", def = false,
+    wt = function() if WT_HideProfessionTab ~= nil or WT_ProfessionIcon ~= nil then return WT_HideProfessionTab ~= true end end },
+  { key = "profLearnTabPos", parent = "profLearnTab", label = "Place de l'onglet", desc = "Sous les onglets du jeu, au-dessus d'eux, ou en bas de la fenêtre.", kind = "choice", def = "under",
+    wt = function() return ({ right = "under", top = "top", bottom = "bottom" })[WT_ProfessionTabPosition or ""] end,
+    options = { { "under", "Sous les onglets du jeu" }, { "top", "Au-dessus des onglets du jeu" }, { "bottom", "En bas de la fenêtre" } } },
+  { key = "profLearnTabIcon", parent = "profLearnTab", label = "Image de l'onglet", desc = "Celle qui te parle le mieux.", kind = "choice", def = "book11",
+    wt = function() return ({ question = "question", toolbox = "toolbox", workshop = "workshop", recipe = "recipe" })[WT_ProfessionIcon or ""] end,
+    options = { { "book11", "Tome" }, { "workshop", "Atelier" }, { "toolbox", "Boîte à outils" }, { "recipe", "Recette" }, { "question", "Point d'interrogation" } } },
   { key = "craftTimeLeft", label = "Temps restant en fabrication", desc = "Quand tu fabriques plusieurs objets à la suite : combien il en reste et dans combien de temps ce sera fini.", def = false, ofa = "craftTimeLeft", ofaDef = true },
 })
 ns.ConfortDefine("butin", "Récolte", {
@@ -257,7 +274,7 @@ local function trainerButton()
     b:SetSize(34, 30)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetSize(26, 26); b.icon:SetPoint("CENTER")
-    b.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_09"); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.icon:SetTexture(ns.ConfortIcon("spellbookTrainerIcon")); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     local edge = b:CreateTexture(nil, "BACKGROUND")
     edge:SetPoint("TOPLEFT", b.icon, -1, 1); edge:SetPoint("BOTTOMRIGHT", b.icon, 1, -1)
     edge:SetColorTexture(0.85, 0.7, 0.35, 0.9)
@@ -310,16 +327,22 @@ local function shownLine()
   return nil
 end
 ns._ProfShownLine = shownLine -- (tests)
+-- Place (réglage, comme What's Training) : sous les onglets du jeu, au-dessus du premier, ou en bas de la fenêtre
 local function placeLearnTab()
   local pf = learnTab and learnTab:GetParent()
   if not pf then return end
-  local below = pf.ProfessionsOverviewTab
+  local first, below = nil, pf.ProfessionsOverviewTab
   for _, t in ipairs(type(pf.rightProfessionTabs) == "table" and pf.rightProfessionTabs or {}) do
-    if type(t) == "table" and ask(t.IsShown, t) then below = t end
+    if type(t) == "table" and ask(t.IsShown, t) then first = first or t; below = t end
   end
+  if type(pf.ProfessionsOverviewTab) == "table" and ask(pf.ProfessionsOverviewTab.IsShown, pf.ProfessionsOverviewTab) then first = pf.ProfessionsOverviewTab end
+  local pos = ns:Confort("profLearnTabPos") or "under"
   learnTab:ClearAllPoints()
-  if type(below) == "table" then learnTab:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -2)
+  if pos == "bottom" then learnTab:SetPoint("BOTTOMLEFT", pf, "BOTTOMRIGHT", 0, 40)
+  elseif pos == "top" and type(first) == "table" then learnTab:SetPoint("BOTTOMLEFT", first, "TOPLEFT", 0, 2)
+  elseif type(below) == "table" then learnTab:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -2)
   else learnTab:SetPoint("TOPLEFT", pf, "TOPRIGHT", 0, -60) end
+  if learnTab.icon then learnTab.icon:SetTexture(ns.ConfortIcon("profLearnTabIcon")) end
   learnTab:Show()
 end
 local function learnButton()
@@ -332,7 +355,7 @@ local function learnButton()
     b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints()
     if not ns.GameArt(b.bg, "common-sidetab") then b.bg:SetColorTexture(0.08, 0.07, 0.06, 0.92); b.bg:Show() end
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(26, 26); b.icon:SetPoint("CENTER", -2, 0)
-    b.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_11"); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.icon:SetTexture(ns.ConfortIcon("profLearnTabIcon")); b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(b.icon); hl:SetColorTexture(1, 1, 1, 0.2)
     b:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -354,6 +377,8 @@ local function learnButton()
   end
   placeLearnTab()
 end
+ns.ConfortWhen({ "profLearnTabPos", "profLearnTabIcon" }, function() if learnTab and learnTab:IsShown() then placeLearnTab() end end)
+ns.ConfortWhen({ "spellbookTrainerIcon" }, function() if trainerBtn then trainerBtn.icon:SetTexture(ns.ConfortIcon("spellbookTrainerIcon")) end end)
 ns.ConfortWhen("profLearnTab", function(on)
   if on then ns.ConfortCalm("profLearnTab", function() if ns:ConfortOn("profLearnTab") then learnButton() end end)
   elseif learnTab then learnTab:Hide() end

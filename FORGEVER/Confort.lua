@@ -333,6 +333,20 @@ local function importOneForAll()
   end
   return n
 end
+-- Réglages de What's Training repris une fois par option (18/12/2026), comme ceux de OneForAll : « wt » rend la
+-- valeur FORGEVER d'après ses variables sauvegardées (WT_…), ou nil. Lus seulement s'il est encore chargé.
+local function importWhatsTraining()
+  if WT_ProfessionIcon == nil and WT_SpellbookIcon == nil and WT_HideProfessionTab == nil and WT_ProfessionTabPosition == nil then return end
+  local db, s = ns.db, store()
+  db.confortSeenWT = db.confortSeenWT or {}
+  for key, r in pairs(BY_KEY) do
+    if r.wt and not db.confortSeenWT[key] then
+      db.confortSeenWT[key] = true
+      local ok, v = pcall(r.wt)
+      if ok and v ~= nil and s[key] == nil then s[key] = v end
+    end
+  end
+end
 -- Données de ce personnage dans OneForAll, reprises une fois par personnage (12/12/2026) : sa liste de
 -- réapprovisionnement (OneForAllCharDB.restock, quantité à garder) et sa liste de souhaits (OneForAllDB.chars[GUID].wish).
 -- La reprise des réglages ci-dessus ne lit que ceux du compte. Rien n'est écrasé : ce qui est déjà ici reste.
@@ -378,6 +392,7 @@ function ns:ConfortStart()
   if started or not (ns.PersoLoaded and ns.PersoLoaded()) then return end
   pcall(importOneForAll)
   pcall(importOneForAllChar)
+  pcall(importWhatsTraining)
   started = true
   sync()
   for _, w in ipairs(watchers) do

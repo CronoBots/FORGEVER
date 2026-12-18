@@ -340,9 +340,29 @@ local function readAuras()
     local secret = issecretvalue and (issecretvalue(a.name) or issecretvalue(a.expirationTime) or issecretvalue(a.duration))
     local n = not secret and str(a.name)
     if n then map[n] = { exp = num(a.expirationTime), dur = num(a.duration) } else blind = true end
+    -- Numéro du sort encore lisible : le buff est reconnu même nom caché
+    local sid = a.spellId
+    if not (issecretvalue and issecretvalue(sid)) and num(sid) then map["#" .. sid] = map["#" .. sid] or { exp = n and num(a.expirationTime) or nil } end
   end
   return map, blind
 end
+-- Noms cachés (combat, champ de bataille) : le jeu dit encore si TU as ce buff, sort par sort (18/12/2026 : « il faut
+-- qu'il soit visible si pas actif »). true = présent, false = absent, nil = on ne sait pas. Si le jeu répond « absent »
+-- pour un buff qu'on sait encore actif, on ne le croit plus de la session (aucun faux rappel).
+local lookupLies = false
+local function hasById(ids)
+  local f = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
+  if not f or lookupLies then return nil end
+  local asked = false
+  for _, id in ipairs(ids) do
+    local ok, a = pcall(f, id)
+    if not ok then return nil end
+    asked = true
+    if a ~= nil then return true end
+  end
+  if asked then return false end
+end
+ns._BuffLookup = { has = hasById, lies = function(v) if v ~= nil then lookupLies = v end return lookupLies end } -- (tests)
 local function tracked()
   local M = C_Minimap
   if not (M and M.GetNumTrackingTypes and M.GetTrackingInfo) then return true end
@@ -373,8 +393,15 @@ local function remaining(e, map, blind)
   if e.track then return tracked() and math.huge or nil end
   if e.weapon then return weaponLeft(e.weapon) end
   local a
+  local all = {}
   for _, ids in ipairs({ e.cast or {}, e.same or {} }) do
-    for _, id in ipairs(ids) do local n = spellName(id); a = a or (n and map[n]) end
+    for _, id in ipairs(ids) do local n = spellName(id); a = a or (n and map[n]) or map["#" .. id]; all[#all + 1] = id end
+  end
+  if not a and blind then
+    local has = hasById(all)
+    local l = last[e.key]
+    if has == false and l and l.exp and l.exp > now() + 3 then lookupLies = true; has = nil end
+    if has == true then a = { } elseif has == false then last[e.key] = nil; return nil end
   end
   if a then
     -- (heure de fin illisible : celle qu'on connaissait sert encore)
