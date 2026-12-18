@@ -2,7 +2,8 @@ local ADDON, ns = ...
 
 -- JcJ de WoW Forever : rang, points de rang, victoires honorables, monnaies (honneur, marques),
 -- réputations des champs de bataille et récompenses débloquées par rang.
--- Paliers des rangs et récompenses : annonce Blizzard « PvP » de WoW Forever et guide Icy Veins (rangs 1 à 14).
+-- Paliers des rangs et récompenses : annonce Blizzard « PvP » de WoW Forever, guide JcJ Wowhead (16/12/2026) et
+-- courbe n° 103650 des tables du jeu (faction 2800, wago.tools, build 1.60.1.71542 : 750, 900… 3 000 par rang).
 
 -- Points de rang cumulés nécessaires pour chaque rang
 ns.PVP_RANK_POINTS = { 750, 1650, 2700, 3900, 5250, 6750, 8400, 10200, 12150, 14250, 16600, 19100, 21750, 24750 }
@@ -17,6 +18,7 @@ local BG_REPS = {
   { "Vallée d'Alterac", 729, 730 },
   { "Goulet des Chanteguerres", 889, 890 },
   { "Bassin Arathi", 510, 509 },
+  { "Îles des Sombrelances", 2798, 2799 }, -- (Raiders sombrelances, Corps expéditionnaire de Theramore : Faction.db2)
 }
 -- Titres français des rangs (Horde, Alliance)
 local TITLES_H = { "Éclaireur", "Grunt", "Sergent", "Sergent-chef", "Adjudant", "Garde de pierre", "Garde de sang",
@@ -227,8 +229,8 @@ function ns:PvPRankTotal(r)
   return num(MF and call(MF.GetTotalReputationForRenownLevel, ns.PVP_RANK_FACTION, r)) or ns.PVP_RANK_POINTS[r]
 end
 
--- Plafond d'honneur : celui que donne le jeu, sinon 25 000 (Forever, relevé en jeu par le joueur le 18/12/2026 ; le
--- guide Icy Veins dit 15 000, chiffre dépassé)
+-- Plafond d'honneur : celui que donne le jeu, sinon 25 000 (CurrencyTypes.db2 n° 1792 « Honor Points », MaxQty 25000,
+-- build 1.60.1.71542 ; relevé aussi en jeu par le joueur le 18/12/2026 ; le guide Icy Veins dit 15 000, dépassé)
 ns.HONOR_CAP = 25000
 function ns:PvPInfo()
   local p = { rank = self:PvPRank() }
@@ -458,6 +460,7 @@ local function call(f, ...)
   return after(pcall(f, ...))
 end
 
+local PTS_WIN, PTS_LOSS = 150, 35 -- points de rang d'une partie (voir ns:BGStats)
 local MIN_GAME = 60   -- secondes : en dessous, ce n'était pas une partie (sortie aussitôt entré)
 local KEEP_LAST = 20  -- dernières parties gardées en détail
 
@@ -675,8 +678,9 @@ function ns:BGWeekly()
   end
   return out
 end
--- Quêtes « Field of Honor » : une par semaine de la saison, chez Wizzik Dustfizz à Gadgetzan, 500 à 750 points de rang
--- et 300 d'honneur ; à faire dans l'ordre, une semaine manquée n'est pas perdue (guide JcJ de Forever, Icy Veins).
+-- Quêtes « Field of Honor » (« Season's Journey ») : une par semaine de la saison, niveau 60, chez Wizzik Dustfizz à
+-- Gadgetzan, 300 d'honneur et 500 (semaines 1 à 3) ou 750 points de rang ; une semaine manquée se rattrape (guide JcJ
+-- Wowhead du 16/12/2026, guide JcJ Icy Veins).
 -- Reconnues dans ton journal par leur nom ; leur numéro est gardé une fois vues, pour savoir lesquelles sont faites.
 local FOH_WORDS = { "field of honor", "champ d'honneur", "champs d'honneur" }
 function ns:FieldOfHonor()
@@ -821,8 +825,11 @@ function ns:BGStats()
       local wt = s.wait[x.name]
       if type(wt) == "table" and (wt.n or 0) > 0 then x.waitMin = wt.sec / wt.n / 60 end
       x.repGame = (m.rn or 0) > 0 and m.rep / m.rn or nil
-      -- Points de rang attendus : 100 par victoire, 25 par défaite (guide JcJ de Forever, Icy Veins)
-      x.ptsExp = (x.winPct / 100) * 100 + (1 - x.winPct / 100) * 25
+      -- Attendu par partie (guide JcJ Wowhead du 16/12/2026, confirmé par une victoire notée à 150 points) : 150 points
+      -- de rang par victoire, 35 par défaite, aucun dans la vallée d'Alterac ; 3 marques par victoire, 1 par défaite
+      local wr = x.winPct / 100
+      x.ptsExp = map == 30 and 0 or wr * PTS_WIN + (1 - wr) * PTS_LOSS
+      x.marksExp = wr * 3 + (1 - wr) * 1
       -- Par heure, file comprise : chaque partie compte aussi le temps passé en file avant elle
       local w = (x.waitMin or 0) * 60
       if (m.hn or 0) > 0 and (m.hsec or 0) > 0 then x.honorHQ = m.honor / (m.hsec + w * m.hn) * 3600 end
@@ -830,6 +837,7 @@ function ns:BGStats()
       if x.marksGame then x.marksHQ = x.marksGame * 3600 / (m.sec / m.n + w) end
       x.cycleMin = x.min + w / 60
       if x.cycleMin > 0 then x.ptsExpH = x.ptsExp * 60 / x.cycleMin end
+      if not x.marksGame then x.marksGame, x.marksGuess = x.marksExp, true end
       out[#out + 1] = x
     end
   end

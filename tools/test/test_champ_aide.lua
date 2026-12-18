@@ -83,12 +83,12 @@ LOCALIZED_CLASS_NAMES_MALE = { HUNTER = "Chasseur", PRIEST = "Prêtre", PALADIN 
 ns:SetConfort("bgHelperScore", false); ns:SetConfort("bgHelperBases", false)
 NOW = NOW + 11; H.draw()
 check("tableau des scores demandé au jeu", ASKED >= 1)
-check("Horde : 2 joueurs, 1 soigneur (spécialisation), rang 4,5", text():find("Horde : 2 joueurs  ·  1 soigneur | rang 4,5", 1, true) ~= nil, text())
-check("Alliance : soigneur deviné aux soins (~), rang 6", text():find("Alliance : 2 joueurs  ·  ~1 soigneur | rang 6,0", 1, true) ~= nil, text())
+check("Horde : 2 joueurs, 1 soigneur (spécialisation), rang 4,5", text():find("Horde : 2/15 joueurs  ·  1 soigneur | rang 4,5", 1, true) ~= nil, text())
+check("Alliance : soigneur deviné aux soins (~), rang 6", text():find("Alliance : 2/15 joueurs  ·  ~1 soigneur | rang 6,0", 1, true) ~= nil, text())
 -- Rang donné par le tableau des scores (colonne des insignes) : il prime, pour les deux camps
 SC[3].honorLevel, SC[4].honorLevel = 10, 2
 NOW = NOW + 1; H.draw()
-check("rang du tableau des scores : Alliance 6,0 avec 10 et 2", text():find("Alliance : 2 joueurs  ·  ~1 soigneur | rang 6,0", 1, true) ~= nil, text())
+check("rang du tableau des scores : Alliance 6,0 avec 10 et 2", text():find("Alliance : 2/15 joueurs  ·  ~1 soigneur | rang 6,0", 1, true) ~= nil, text())
 SC[4].honorLevel = 8; NOW = NOW + 1; H.draw()
 check("rang du tableau des scores : Alliance 9,0", text():find("| rang 9,0", 1, true) ~= nil, text())
 check("classes de chaque camp", text():find("Chasseur 1", 1, true) ~= nil and text():find("Guerrier 1", 1, true) ~= nil, text())

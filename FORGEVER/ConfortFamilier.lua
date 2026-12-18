@@ -599,6 +599,8 @@ end
 -- (marqué « ~ ») une classe qui soigne et dont les soins dépassent de loin les dégâts.
 ---------------------------------------------------------------------------
 local HEAL_SPEC = { ["sacré"] = true, ["restauration"] = true, ["discipline"] = true, holy = true, restoration = true, discipline = true }
+-- Joueurs par camp (BattlemasterList.db2, build 1.60.1.71542) : Alterac 40, Goulet 10, Arathi 15, Sombrelances 15
+local TEAM_SIZE = { [30] = 40, [489] = 10, [529] = 15, [2997] = 15 }
 local HEAL_CLASS = { PRIEST = true, DRUID = true, PALADIN = true, SHAMAN = true }
 local EN_H = { "Scout", "Grunt", "Sergeant", "Senior Sergeant", "First Sergeant", "Stone Guard", "Blood Guard", "Legionnaire",
   "Centurion", "Champion", "Lieutenant General", "General", "Warlord", "High Warlord" }
@@ -815,7 +817,8 @@ local function lines(t)
       local T, side = game.teams[fac], fac == 1 and "Alliance" or "Horde"
       if T.n > 0 then
         local healers = (T.guess and "~" or "") .. ns.N(T.heal, ns.Tr("soigneur"), ns.Tr("soigneurs"))
-        out[#out + 1] = { side .. " : " .. ns.N(T.n, ns.Tr("joueur"), ns.Tr("joueurs")) .. "  ·  " .. healers,
+        local size = TEAM_SIZE[game.map]
+        out[#out + 1] = { side .. " : " .. (size and (T.n .. "/" .. size .. " " .. ns.Tr(size > 1 and "joueurs" or "joueur")) or ns.N(T.n, ns.Tr("joueur"), ns.Tr("joueurs"))) .. "  ·  " .. healers,
           T.rn > 0 and (ns.Tr("rang") .. " " .. decimal(T.rs / T.rn)) or "", SIDE[side] }
         out[#out + 1] = { classList(T), "", nil, true }
         local tot = string.format(ns.Tr("%d coups fatals · %d morts · dégâts %s · soins %s"), T.kb, T.deaths, short(T.dmg), short(T.hp))

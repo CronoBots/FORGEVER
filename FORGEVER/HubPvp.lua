@@ -386,7 +386,7 @@ PAGE_FUNCS.pvp = function()
       end
       if #foh.list == 0 then
         list[#list + 1] = { title = ns.Tr("Quête Field of Honor"), quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Note_02",
-          sub = ns.Tr("Une par semaine chez Wizzik Dustfizz à Gadgetzan : 500 à 750 points de rang. Une semaine manquée n'est pas perdue.")
+          sub = ns.Tr("Niveau 60, une par semaine chez Wizzik Dustfizz à Gadgetzan : 500 à 750 points de rang. Une semaine manquée se rattrape.")
             .. (foh.done > 0 and (" · " .. string.format(ns.Tr("%d faites"), foh.done)) or "") }
       end
     end
@@ -413,7 +413,7 @@ PAGE_FUNCS.pvp = function()
     local tip = { ns.Tr("Par partie") .. " :" }
     if x.honorGame then tip[#tip + 1] = "  " .. int(math.floor(x.honorGame + 0.5)) .. " " .. ns.Tr("honneur") end
     if x.ptsGame then tip[#tip + 1] = "  " .. int(math.floor(x.ptsGame + 0.5)) .. " " .. ns.Tr("points de rang") end
-    if x.marksGame then tip[#tip + 1] = "  " .. dec(x.marksGame) .. " " .. ns.Tr("marques") end
+    if x.marksGame then tip[#tip + 1] = "  " .. (x.marksGuess and "~" or "") .. dec(x.marksGame) .. " " .. ns.Tr("marques") end
     if x.repGame then tip[#tip + 1] = "  " .. int(math.floor(x.repGame + 0.5)) .. " " .. ns.Tr("réputation") end
     tip[#tip + 1] = "  " .. ns.Tr("durée") .. " " .. mins(x.min) .. (x.waitMin and (" · " .. ns.Tr("file") .. " " .. mins(x.waitMin)) or "")
     tip[#tip + 1] = ns.Tr("Par heure, file comprise") .. " :"
@@ -421,13 +421,15 @@ PAGE_FUNCS.pvp = function()
     if pq then tip[#tip + 1] = "  " .. (pqGuess and "~" or "") .. int(math.floor(pq + 0.5)) .. " " .. ns.Tr("points de rang") end
     if x.marksHQ then tip[#tip + 1] = "  " .. dec(x.marksHQ) .. " " .. ns.Tr("marques") end
     if not x.waitMin then tip[#tip + 1] = ns.Tr("Temps de file pas encore noté : compté sans file.") end
-    tip[#tip + 1] = string.format(ns.Tr("Points de rang attendus : %d par partie (100 par victoire, 25 par défaite)."), math.floor(x.ptsExp + 0.5))
+    tip[#tip + 1] = x.map == 30 and ns.Tr("La vallée d'Alterac ne rapporte aucun point de rang.")
+      or string.format(ns.Tr("Points de rang attendus : %d par partie (150 par victoire, 35 par défaite)."), math.floor(x.ptsExp + 0.5))
+    if x.marksGuess then tip[#tip + 1] = ns.Tr("Marques pas encore lues : 3 par victoire, 1 par défaite.") end
     if x.weeklyHonor then tip[#tip + 1] = ns.Tr("Quête de la semaine comptée dans l'honneur.") end
     list[#list + 1] = { title = x.name .. (best and ("  |cff40ff40" .. ns.Tr(best) .. "|r") or ""), quality = 1, noWish = true,
       icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"),
       sub = string.format(ns.Tr("%.0f %% gagnées (%d/%d) · partie %s"), x.winPct, x.w, x.n, mins(x.min))
         .. " · " .. ns.Tr("file") .. " " .. (x.waitMin and mins(x.waitMin) or "—")
-        .. (x.marksGame and x.marksGame > 0 and (" · " .. dec(x.marksGame) .. " " .. ns.Tr("marques/partie")) or ""),
+        .. (x.marksGame and x.marksGame > 0 and (" · " .. (x.marksGuess and "~" or "") .. dec(x.marksGame) .. " " .. ns.Tr("marques/partie")) or ""),
       right = hq and (int(math.floor(hq + 0.5)) .. " " .. ns.Tr("honneur/h")) or "—",
       right2 = pq and ((pqGuess and "~" or "") .. int(math.floor(pq + 0.5)) .. " " .. ns.Tr("points/h")) or nil,
       tip = x.name, tipLines = tip }

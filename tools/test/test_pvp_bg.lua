@@ -158,7 +158,7 @@ check("page : ta moyenne, tes records, tes dernières parties", findRow(L, "name
 check("page : tous les champs de bataille ensemble", findRow(L, "name", "Tous les champs de bataille") ~= nil)
 -- Points de rang attendus (100 par victoire, 25 par défaite)
 list = ns:BGStats(); for _, x in ipairs(list) do by[x.map] = x end
-check("points attendus : 62,5 par partie à 50 % de victoires", by[529].ptsExp and math.abs(by[529].ptsExp - 62.5) < 0.01, by[529].ptsExp)
+check("points attendus : 92,5 par partie à 50 % de victoires (150 / 35)", by[529].ptsExp and math.abs(by[529].ptsExp - 92.5) < 0.01, by[529].ptsExp)
 -- Quêtes Field of Honor : reconnues dans le journal, faites comptées
 QLOG = { { title = "Field of Honor: Week 1", questID = 90001 } }
 COMPLETE = false
