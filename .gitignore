@@ -7,3 +7,4 @@ __pycache__/
 *.pyc
 # Notes de version générées par le workflow de publication
 RELEASE_NOTES.md
+tools/rendu/sortie/

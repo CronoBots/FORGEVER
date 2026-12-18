@@ -1,0 +1,25 @@
+-- Ouvre chaque page de la fenêtre FORGEVER dans le rendu virtuel et l'écrit en HTML (tools/rendu/sortie/)
+-- Lancer : python tools/test/runlua.py tools/rendu/pages.lua
+dofile("tools/rendu/moteur.lua")
+PLAYER = { class = "HUNTER", level = 60, faction = "Horde", name = "Drakotan", surname = "Hurlesang" }
+WFO_DB = { optsV = 10, usageMode = "all" }
+local ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); FireEvent("PLAYER_ENTERING_WORLD"); RunTimers()
+local OUT = os.getenv("RENDU_OUT") or "tools/rendu/sortie"
+os.execute('mkdir "' .. OUT:gsub("/", "\\") .. '" 2>nul')
+local PAGES = os.getenv("RENDU_PAGES")
+local list = {}
+if PAGES then for p in PAGES:gmatch("[^,]+") do list[#list + 1] = p end
+else list = { "home", "gear", "sets", "transmog", "talents", "trainer", "upgrades", "wish", "upcoming", "lookup", "bags", "ah",
+  "instances", "pvp", "profs", "learn", "chars", "settings:perso" } end
+local done = {}
+for _, p in ipairs(list) do
+  local ok, err = pcall(function() ns:ShowHub(p); RunTimers() end)
+  local f = WFOHubFrame
+  local name = p:gsub("[:/]", "_")
+  if ok and f then
+    local ok2, err2 = pcall(Rendu, f, OUT .. "/" .. name .. ".html", "FORGEVER · " .. p, f)
+    done[#done + 1] = name .. (ok2 and "" or (" (rendu : " .. tostring(err2) .. ")"))
+  else done[#done + 1] = name .. " (erreur : " .. tostring(err) .. ")" end
+end
+print(table.concat(done, "\n"))
