@@ -30,6 +30,22 @@ tainted[WorldMapFrame] = { isMaximized = "FORGEVER" }
 s = ns.TaintSuspects()
 check(s:find("UIPanelWindows.MerchantFrame.area", 1, true) ~= nil, "gestionnaire de fenêtres du jeu touché : nommé")
 check(s:find("WorldMapFrame.isMaximized", 1, true) ~= nil, "carte du monde touchée : nommée")
+-- Rapport coupé à 400 caractères : gestionnaire de fenêtres et carte avant les champs des fenêtres (« MerchantFrame… »)
+check(s:find("UIPanelWindows.MerchantFrame.area", 1, true) < s:find("MerchantFrame.selectedTab", 1, true)
+  and s:find("WorldMapFrame.isMaximized", 1, true) < s:find("MerchantFrame.selectedTab", 1, true),
+  "gestionnaire de fenêtres et carte nommés en premier : " .. s)
+-- Une fonction du jeu remplacée par un addon passe avant tout
+local oldHide = HideUIPanel
+HideUIPanel = function() end
+tainted[_G] = { HideUIPanel = "FORGEVER" }
+local oldIsv = issecurevariable
+issecurevariable = function(t, k)
+  if k == nil then local by = tainted[_G][t]; if by then return false, by end return true end
+  return oldIsv(t, k)
+end
+s = ns.TaintSuspects()
+check(s:find("HideUIPanel", 1, true) == 1, "fonction du jeu touchée nommée tout en premier : " .. s)
+issecurevariable, HideUIPanel = oldIsv, oldHide
 UIPanelWindows, WorldMapFrame = oldUP, oldWM
 
 -- Bout à bout : l'événement du jeu → sauvegarde → message de guilde

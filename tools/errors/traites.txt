@@ -31,3 +31,5 @@ moi · DungeonWindow.lua:260: bad argument #1 to 'SetTextColor' (Usage: self:Set
 moi · DungeonWindow.lua:245: bad argument #1 to 'SetTextColor' (Usage: self:SetTextColor(color [, a]))
 moi · GetAuraDataByIndex(): Auras cannot be accessed when secret while tainted by 'OpenMap'
 moi · Guide.lua:417: bad argument #1 to '?' (Usage: local result = UnitGUID(unit). Secret values are only allowed during untainted execution for this argument.)
+Aswald Balthazar · Action bloquée : UseContainerItem()
+moi · Action bloquée : UseContainerItem()

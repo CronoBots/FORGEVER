@@ -79,32 +79,43 @@ local FUNCS = { "MerchantFrame_ResetRefundItem", "ContainerFrame_GetExtendedPric
   "SpellIsTargeting", "CursorHasItem", "GetMouseButtonClicked", "IsModifiedClick", "_" }
 function ns.TaintSuspects()
   if type(issecurevariable) ~= "function" then return "" end
-  local ours, others = {}, {}
-  local function note(label, by)
+  local ours, others, rank = {}, {}, {}
+  local function note(label, by, r)
+    rank[label] = r
     if by == ADDON or (type(by) == "string" and by:find("^WowForeverOptimizer")) then ours[#ours + 1] = label
-    else others[#others + 1] = label .. "[" .. tostring(by or "?") .. "]" end
+    else others[#others + 1] = label .. "[" .. tostring(by or "?") .. "]"; rank[others[#others]] = r end
   end
-  local function check(t, k, label)
+  local function check(t, k, label, r)
     local ok, secure, by
     if t then ok, secure, by = pcall(issecurevariable, t, k) else ok, secure, by = pcall(issecurevariable, k) end
-    if ok and secure == false then note(label, by) end
+    if ok and secure == false then note(label, by, r) end
   end
-  for _, n in ipairs(FUNCS) do check(nil, n, n) end
+  -- Ordre du rapport (il est coupé à 400 caractères) : d'abord ce qui dit la cause (fonctions du jeu, fenêtres entières,
+  -- gestionnaire de fenêtres, carte), puis les champs des fenêtres, qui n'en sont que la conséquence. Rangés par ordre
+  -- alphabétique seulement, UIPanelWindows et WorldMapFrame tombaient toujours après la coupure (rapport de Vincent, 3.10.3).
+  local FIRST = { UIPanelWindows = true, WorldMapFrame = true }
+  for _, n in ipairs(FUNCS) do check(nil, n, n, 1) end
   for _, n in ipairs(WATCH) do
     local t = _G[n]
     if type(t) == "table" then
-      check(nil, n, n)
+      check(nil, n, n, 2)
+      local r = FIRST[n] and 3 or 4
       for k, v in pairs(t) do
         if type(k) == "string" then
-          check(t, k, n .. "." .. k)
+          check(t, k, n .. "." .. k, r)
           if type(v) == "table" and k:find("^%u") then -- (sous-cadres : BankFrame.BankPanel…)
-            for k2 in pairs(v) do if type(k2) == "string" then check(v, k2, n .. "." .. k .. "." .. k2) end end
+            for k2 in pairs(v) do if type(k2) == "string" then check(v, k2, n .. "." .. k .. "." .. k2, r) end end
           end
         end
       end
     end
   end
-  table.sort(ours); table.sort(others)
+  local function byRank(a, b)
+    local ra, rb = rank[a] or 9, rank[b] or 9
+    if ra ~= rb then return ra < rb end
+    return a < b
+  end
+  table.sort(ours, byRank); table.sort(others, byRank)
   local s = table.concat(ours, ",")
   if #others > 0 then s = s .. (s ~= "" and " " or "") .. table.concat(others, ",") end
   return s
