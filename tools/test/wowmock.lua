@@ -42,6 +42,9 @@ function Frame:SetScript(n, fn) self._scripts[n] = fn end
 function Frame:GetScript(n) return self._scripts[n] end
 function Frame:HookScript(n, fn) self._hooks[n] = self._hooks[n] or {}; table.insert(self._hooks[n], fn) end
 function Frame:RegisterEvent(e) self._events[e] = true; EVENT_FRAMES[self] = true end
+-- Désinscription comme en jeu (un cadre désinscrit ne reçoit plus l'événement)
+function Frame:UnregisterEvent(e) self._events[e] = nil end
+function Frame:UnregisterAllEvents() for e in pairs(self._events) do self._events[e] = nil end end
 function Frame:RegisterUnitEvent(e, ...)
   self._events[e] = true; EVENT_FRAMES[self] = true
   local u = rawget(self, "_units") or {}; rawset(self, "_units", u); u[e] = { ... }

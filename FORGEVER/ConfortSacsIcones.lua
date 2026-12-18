@@ -185,7 +185,14 @@ local function paint(b, bag, slot)
   if m.anim then if glow then m.anim:Play() else m.anim:Stop() end end
 end
 
+-- Toutes les marques coupées (réglage de départ) : aucun bouton parcouru, sauf une fois pour effacer ce qui était peint
+local ICON_KEYS = { "bagIlvl", "bagGreyJunk", "bagUnusable", "bagFade", "bagAltSame", "bagSetMark", "bagBoE", "bagBankToo" }
+local painted = true -- (au démarrage : un passage pour partir propre)
+local function anyIcon() for _, k in ipairs(ICON_KEYS) do if on(k) then return true end end return false end
 function ns.UpdateBagIcons()
+  local any = anyIcon()
+  if not any and not painted then return end
+  painted = any
   setIds = nil
   if on("bagSetMark") and ns.EquipmentSetItemIDs then local ok, ids = pcall(ns.EquipmentSetItemIDs, ns); setIds = ok and ids or nil end
   buttons(paint)

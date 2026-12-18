@@ -441,11 +441,16 @@ end
 
 function ns:InitBags()
   local f = CreateFrame("Frame")
-  local pending = false
+  local pending, combatDirty = false, false
+  -- En combat (munitions, nourriture : les sacs changent sans cesse) : une seule lecture, à la fin du combat
   local function later()
     if pending then return end
     pending = true
-    C_Timer.After(1, function() pending = false; pcall(ns.ScanInventory, ns) end)
+    C_Timer.After(1, function()
+      pending = false
+      if InCombatLockdown and InCombatLockdown() then combatDirty = true; return end
+      pcall(ns.ScanInventory, ns)
+    end)
   end
   -- La banque n'est lisible qu'ouverte : on ne la relit pas après sa fermeture (elle paraîtrait vide)
   local bankOpen, bankPending = false, false
@@ -457,8 +462,9 @@ function ns:InitBags()
     C_Timer.After(0.3, function() bankPending = false; readBankIfOpen() end)
   end
   for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "PLAYER_EQUIPMENT_CHANGED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
-    "PLAYERBANKSLOTS_CHANGED", "BANK_TABS_CHANGED" }) do pcall(f.RegisterEvent, f, ev) end
+    "PLAYERBANKSLOTS_CHANGED", "BANK_TABS_CHANGED", "PLAYER_REGEN_ENABLED" }) do pcall(f.RegisterEvent, f, ev) end
   f:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_ENABLED" then if combatDirty then combatDirty = false; later() end return end
     if event == "BANKFRAME_OPENED" then bankOpen = true
     elseif event == "BANKFRAME_CLOSED" then bankOpen = false end
     if bankOpen and (event == "BANKFRAME_OPENED" or event:find("^PLAYERBANK") or event == "BANK_TABS_CHANGED" or event == "BAG_UPDATE_DELAYED") then

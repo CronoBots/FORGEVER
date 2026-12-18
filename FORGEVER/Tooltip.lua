@@ -195,12 +195,16 @@ local function isBound(tooltip)
       if ns.isStr(v) then BOUND[v] = true end
     end
   end
-  local okN, name = pcall(function() return tooltip.GetName and tooltip:GetName() end)
+  -- (sans fonction créée à chaque ligne : l'infobulle d'un bouton survolé se refait plusieurs fois par seconde)
+  if not tooltip.GetName then return false end
+  local okN, name = pcall(tooltip.GetName, tooltip)
   if not (okN and ns.isStr(name)) then return false end
   for i = 2, 8 do
     local fs = rawget(_G, name .. "TextLeft" .. i)
-    local okT, t = pcall(function() return fs and fs.GetText and fs:GetText() end)
-    if okT and ns.isStr(t) and BOUND[t] then return true end
+    if fs and fs.GetText then
+      local okT, t = pcall(fs.GetText, fs)
+      if okT and ns.isStr(t) and BOUND[t] then return true end
+    end
   end
   return false
 end
@@ -310,7 +314,7 @@ end
 -- Ligne « où l'obtenir » d'un objet de la base, gardée jusqu'au prochain changement (même texte qu'avec le score)
 local srcCache, srcGen = {}, nil
 local function sourceLine(link)
-  if srcGen ~= ns.gen then wipe(srcCache); srcGen = ns.gen end
+  if srcGen ~= ns.valGen then wipe(srcCache); srcGen = ns.valGen end
   local s = srcCache[link]
   if s == nil then
     local okI, info = pcall(ns.ItemInfo, link)
@@ -332,7 +336,8 @@ local function OnTooltipItem(tooltip)
   local id = tonumber(link:match("item:(%d+)"))
   local lines
   if ns.opts and ns.opts.tooltip then
-    if lineGen ~= ns.gen then wipe(lineCache); lineGen = ns.gen end
+    -- (gardées tant que la valeur des objets ne change pas : du butin ou des munitions dans les sacs ne les refont pas)
+    if lineGen ~= ns.valGen then wipe(lineCache); lineGen = ns.valGen end
     lines = lineCache[link]
     if not lines then
       ns._unloadedName = false

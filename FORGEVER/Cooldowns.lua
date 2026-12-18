@@ -448,14 +448,20 @@ function ns:ShowCooldownChoice()
   chooser:Show(); drawChooser()
 end
 
--- Lectures : connexion, fin d'un sort ou d'un objet, fenêtre de métier ; vérification « prêt » chaque minute
+-- Lectures : connexion, sort lancé par toi (une transmutation, un objet utilisé), fenêtre de métier ; vérification
+-- « prêt » chaque minute. Jamais en combat (aucune recharge d'artisanat ne s'y lance) : relu à la fin du combat.
+-- (avant : à chaque temps de recharge global, soit toutes les 2 s en combat)
 do
   local f = CreateFrame("Frame")
-  for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_UPDATE" }) do
+  for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_UPDATE" }) do
     pcall(f.RegisterEvent, f, ev)
   end
-  local pending = false
-  f:SetScript("OnEvent", function()
+  pcall(f.RegisterUnitEvent or f.RegisterEvent, f, "UNIT_SPELLCAST_SUCCEEDED", "player")
+  local pending, dirty = false, false
+  f:SetScript("OnEvent", function(_, e, unit)
+    if e == "UNIT_SPELLCAST_SUCCEEDED" and unit ~= "player" then return end
+    if InCombatLockdown and InCombatLockdown() then dirty = true; return end
+    if e == "PLAYER_REGEN_ENABLED" then if not dirty then return end dirty = false end
     if pending or not ns.db then return end
     pending = true
     C_Timer.After(2, function() pending = false; pcall(ns.ReadCooldowns, ns) end)

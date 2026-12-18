@@ -117,9 +117,8 @@ function ns:UpdateBagArrows()
     local show, link, other, both = false, nil, false, false
     local mine = bag >= 0 and bag <= NUM_BAGS + 1 and C_Container and C_Container.GetContainerItemInfo(bag, slot)
     bagMark(button, mine and mine.itemID)
-    if enabled and bag >= 0 and bag <= NUM_BAGS and C_Container then
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      link = info and info.hyperlink
+    if enabled and mine and bag <= NUM_BAGS then
+      link = mine.hyperlink -- (une seule lecture de la case)
       if ns.isStr(link) and ns.GetEquipLoc(link) and self:CanUseBagItem(bag, slot, link) then
         show = self:IsUpgrade(link)
         if sets and self:OtherSetGain(link) then
@@ -487,6 +486,12 @@ local function bagLinks()
 end
 
 function ns:CheckNewLoot()
+  -- Rien à surveiller (alerte, équipement automatique et liste de souhaits coupés ou vide) : pas de lecture des sacs ;
+  -- le relevé repart de zéro, la première lecture après allumage ne fait que noter ce que tu as déjà
+  local wish = self.db and self.db.wish and self.db.wish[self.charKey]
+  if not (self:Opt("lootAlert") or self:Opt("autoEquip") or (wish and next(wish))) then known = nil; return end
+  -- En combat (munitions, nourriture : les sacs changent sans cesse) : relu à la fin du combat
+  if InCombatLockdown and InCombatLockdown() then return end
   local now, where = bagLinks()
   -- Pièces portées comptées avec : une pièce qu'on retire ou qu'on remet n'est pas « ramassée »
   for slot = 1, 19 do

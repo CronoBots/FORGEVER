@@ -392,7 +392,8 @@ C_AuctionHouse.SendBrowseQuery = function() end
 typed(P.left.search, ""); click(find("Couture"))
 check("recherche en route : pas de prix inventé", line().right._text == "—" and line().right2._text == "")
 C_AuctionHouse.SendBrowseQuery = answer
-FireEvent("AUCTION_HOUSE_CLOSED"); RunTimers()
+-- (fermé puis rouvert : comme en jeu, l'addon n'écoute les réponses de l'HV que pendant qu'il est ouvert)
+FireEvent("AUCTION_HOUSE_CLOSED"); RunTimers(); FireEvent("AUCTION_HOUSE_SHOW"); RunTimers()
 click(line())
 check("ligne ouverte : sa recherche repart", find("Minerai") and not find("Étoffe"))
 click(find("Couture"))

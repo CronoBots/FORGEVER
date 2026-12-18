@@ -190,9 +190,17 @@ local function keysOn(keys)
   for _, k in ipairs(keys) do if ns:ConfortOn(k) then return true end end
   return false
 end
+-- Effets et sorts : toutes les aides n'écoutent que les tiens. Écoutés pour toi seul (en raid, UNIT_AURA arrive des
+-- centaines de fois par seconde pour les autres joueurs et les barres de vie)
+local playerFrame = CreateFrame("Frame")
+local function playerOnly(event) return event == "UNIT_AURA" or event:find("^UNIT_SPELLCAST_") ~= nil end
 local function register(event, on)
   -- Un événement inconnu du client lève une erreur : l'aide reste simplement sans lui
-  if on then pcall(frame.RegisterEvent, frame, event) else pcall(frame.UnregisterEvent, frame, event) end
+  local f = frame
+  if playerOnly(event) and playerFrame.RegisterUnitEvent then f = playerFrame end
+  if not on then pcall(f.UnregisterEvent, f, event)
+  elseif f == playerFrame then pcall(f.RegisterUnitEvent, f, event, "player")
+  else pcall(f.RegisterEvent, f, event) end
 end
 local function sync()
   for event, list in pairs(subs) do
@@ -210,7 +218,7 @@ function ns.ConfortEvent(keys, events, fn)
   end
   if started then sync() end
 end
-frame:SetScript("OnEvent", function(_, event, ...)
+local function dispatch(_, event, ...)
   local list = subs[event]
   if not list then return end
   for _, s in ipairs(list) do
@@ -219,7 +227,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
       if not ok then report(err) end
     end
   end
-end)
+end
+frame:SetScript("OnEvent", dispatch)
+playerFrame:SetScript("OnEvent", dispatch)
 ns._ConfortFrame = frame -- (tests)
 
 -- fn(active, valeur) : appelé au démarrage si l'option est active, puis à chaque changement

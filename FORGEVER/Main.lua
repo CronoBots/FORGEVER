@@ -167,7 +167,7 @@ local function Flush()
   if d.bags then ns:InvalidateCaches("bags") end
   -- Les conversions de score se mesurent hors combat : ce qui a été calculé en combat (toucher, scores) est refait
   if d.combat and ns._combatScored then ns._combatScored = nil; ns:InvalidateCaches("equip") end
-  if d.bags then ns:CheckNewLoot() end
+  if d.bags or d.combat then ns:CheckNewLoot() end
   if d.bags or d.equip or d.level or d.profil then ns:ScheduleBagArrows() end
   if d.equip or d.level then
     ns:UpdateCharacterSheet()
