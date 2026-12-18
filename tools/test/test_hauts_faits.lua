@@ -1,0 +1,82 @@
+-- Hauts faits de FORGEVER (demandés le 15/12/2026) : étapes notées sans message la première fois, puis annoncées par un
+-- message dessiné comme celui du jeu ; points partagés dans la fiche de guilde (32e champ) et en groupe (« WFOH ») ;
+-- classements de la guilde et des joueurs de l'addon croisés.
+dofile("tools/test/wowmock.lua")
+PLAYER = { class = "HUNTER", level = 58, faction = "Horde", name = "Drakotan" }
+CLOCK = 1000
+function GetTime() return CLOCK end
+local fails = 0
+local function check(label, ok, why) print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or "")); if not ok then fails = fails + 1 end end
+local function clean(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local MONEY, HK = 150 * 10000, 120
+function GetMoney() return MONEY end
+GetPVPLifetimeStats = function() return HK, 0 end
+local GROUP = false
+function IsInGroup() return GROUP end
+function IsInRaid() return false end
+ns = LoadAddon("FORGEVER")
+FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+local byId = {}
+for _, a in ipairs(ns.ACHIEVEMENTS) do byId[a.id] = a end
+check("liste : niveaux, métiers, or, JcJ, donjons, accès aux raids", byId.lvl60 and byId.prof300 and byId.gold1000 and byId.hk10000 and byId.rank14 and byId.bg250 and byId.dung20 and byId.keys and byId.att_mc)
+
+-- 1) Coupé par défaut : rien n'est noté, rien n'est partagé
+check("coupé : rien noté", ns.AchievementCheck() == 0 and ns.ConfortChar().ach == nil)
+check("coupé : fiche sans hauts faits", ns.AchievementShare() == "")
+ns.db.confort = ns.db.confort or {}
+ns:SetConfort("achievements", true)
+
+-- 2) Première fois : ce qui est déjà fait est noté sans message
+local got = ns.AchievementCheck()
+local alert = ns._AchievementAlert()
+check("déjà faits notés : niveaux 10/20/40, 100 po, 100 victoires", got >= 5 and ns.ConfortChar().ach.lvl40 and ns.ConfortChar().ach.gold100 and ns.ConfortChar().ach.hk100 and not ns.ConfortChar().ach.lvl60, got)
+check("sans message la première fois", not (alert and alert:IsShown()))
+local p, n = ns.AchievementTotals()
+check("points : ceux des hauts faits notés", p == 10 * n and n >= 5, p .. " / " .. n)
+
+-- 3) Niveau 60 : le message du jeu
+PLAYER.level = 60
+check("niveau 60 obtenu", ns.AchievementCheck() == 1)
+alert = ns._AchievementAlert()
+check("message affiché, avec le nom, les points et l'icône", alert and alert:IsShown() and clean(alert.Name._text) == "Niveau 60" and clean(alert.Shield.Points._text) == "25", alert and alert.Name._text)
+-- Deux d'un coup : l'un après l'autre
+alert:Hide(); RunTimers()
+MONEY, HK = 1200 * 10000, 1500
+check("deux d'un coup", ns.AchievementCheck() == 2)
+check("le premier affiché", alert:IsShown() and clean(alert.Name._text) == "Fortune", alert.Name._text)
+alert:Hide(); NOW = (NOW or 0) + 1; RunTimers()
+check("puis le second", alert:IsShown() and clean(alert.Name._text) == "1000 victoires honorables", alert.Name._text)
+alert:Hide(); RunTimers()
+
+-- 4) Partage : fiche de guilde et groupe
+p, n = ns.AchievementTotals()
+check("fiche : « points.nombre »", ns.AchievementShare() == p .. "." .. n, ns.AchievementShare())
+check("lecture : refus des valeurs absurdes", ns.ParseAchievementShare("120.9") == 120 and ns.ParseAchievementShare("99999.1") == nil and ns.ParseAchievementShare("x") == nil)
+for k in pairs(SENT) do SENT[k] = nil end
+GROUP = true
+check("en groupe : tes points envoyés", ns.AchievementSendGroup() and SENT[#SENT][1] == "WFOH" and SENT[#SENT][2] == "1~P~" .. p .. "~" .. n .. "~HUNTER" and SENT[#SENT][3] == "PARTY", SENT[#SENT] and SENT[#SENT][2])
+check("pas deux fois en 2 minutes", not ns.AchievementSendGroup())
+check("reçu d'un joueur croisé", ns.AchievementGroupMessage("1~P~240~14~MAGE", "INSTANCE_CHAT", "Zorg-Ashbringer") == "Zorg-Ashbringer")
+check("refusé : canal de guilde ou texte faux", ns.AchievementGroupMessage("1~P~240~14~MAGE", "GUILD", "X-Y") == nil and ns.AchievementGroupMessage("1~P~99999~14~MAGE", "PARTY", "X-Y") == nil)
+-- Guilde : un membre avec ses points
+local f = { "Orizine-Hurlesang", "MAGE", "Troll", 60, "Spé", "D", "60.0", "80", "", "000000000", string.rep("0", 21), "", time(), "3.10.4", "", "", "",
+  "", "", "", "", "", "", "2", "", "", "", "", "", "", "", "300.20" }
+table.insert(GUILD_ROSTER, { f[1], "Membre", 3, 60, "", "", "", "", true, 0, "MAGE" })
+ns:OnGuildMessage("WFOG", "1~P~" .. table.concat(f, "^"), "GUILD", f[1]); CLOCK = CLOCK + 30
+ns:UpdateMyRecord()
+local G = ns:AchievementRanking(true)
+local function names(L) local t = {}; for _, x in ipairs(L) do t[#t + 1] = ns.FirstName(x.name) .. "=" .. x.p end return table.concat(t, " ") end
+check("classement de la guilde : Orizine puis toi", names(G) == "Orizine=300 Drakotan=" .. p, names(G))
+check("joueurs de l'addon : le joueur croisé aussi", names(ns:AchievementRanking(false)) == "Orizine=300 Zorg=240 Drakotan=" .. p, names(ns:AchievementRanking(false)))
+
+-- 5) La page
+ns:ShowHub("g:ach"); RunTimers()
+local hub = WFOHubFrame
+local rows = {}
+for _, r in ipairs(hub.rows) do if r._shown then rows[#rows + 1] = clean(r.name._text) .. " | " .. clean(r.right and r.right._text or "") end end
+local txt = table.concat(rows, "\n")
+check("page : classements puis tes hauts faits", txt:find("1. Orizine | 300 pts", 1, true) and txt:find("Niveau 60 | 25 pts", 1, true) ~= nil, txt)
+check("page : ta place dans le sous-titre", clean(hub.pageSub._text):find("2e dans ta guilde", 1, true) ~= nil, hub.pageSub._text)
+check("menu : titre Hauts faits", clean(hub.pageTitle._text):find("Hauts faits", 1, true) ~= nil, hub.pageTitle._text)
+print(fails == 0 and "OK" or "")
+if fails > 0 then error(fails .. " échec(s)") end

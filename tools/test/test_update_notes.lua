@@ -227,9 +227,11 @@ do
   local cur = io.open("FORGEVER/FORGEVER.toc"):read("a")
   local curV = cur:match("## Version: *([%d%.]+)")
   local tags = io.popen("git tag --list v* --sort=-v:refname 2>nul")
-  local prev
+  local prev, published = nil, false
   for tg in (tags and tags:read("a") or ""):gmatch("[^\r\n]+") do
-    if tg ~= "v" .. curV then prev = tg break end
+    -- (version du .toc déjà publiée : les fichiers ajoutés depuis iront dans la suivante, vérifiés quand elle sera prête)
+    if tg == "v" .. curV then published = true end
+    if tg ~= "v" .. curV and not prev then prev = not published and tg or false end
   end
   if tags then tags:close() end
   local old = prev and io.popen("git show " .. prev .. ":FORGEVER/FORGEVER.toc 2>nul")
@@ -244,7 +246,7 @@ do
     end
     check("nouveaux fichiers depuis " .. prev .. " (" .. added .. ") : « quitte et relance » dans les notes de la " .. curV, added == 0 or imp)
   else
-    print("(pas d'étiquette git lisible : comparaison du .toc sautée)")
+    print(published and ("(version " .. curV .. " déjà publiée : les fichiers ajoutés seront vérifiés avec la suivante)") or "(pas d'étiquette git lisible : comparaison du .toc sautée)")
   end
 end
 

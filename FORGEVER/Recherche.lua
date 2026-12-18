@@ -17,6 +17,7 @@ local PAGE_WORDS = {
   ["g:artisans"] = "métier craft artisan", ["g:me"] = "rôle profil", ["g:showcase"] = "3d modèle vitrine",
   ["g:pvp"] = "classement pvp honneur podium trophée rang victoires",
   ["g:speed"] = "classement vitesse donjon record temps chrono",
+  ["g:ach"] = "hauts faits succès achievement points classement",
 }
 
 local function both(s) -- texte et sa traduction : un joueur anglais tape des mots anglais

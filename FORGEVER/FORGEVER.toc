@@ -96,6 +96,7 @@ ConfortSacs.lua
 ConfortFamilierData.lua
 ConfortFamilier.lua
 ConfortCourse.lua
+HautsFaits.lua
 ConfortCadresData.lua
 ConfortInfobulles.lua
 Jetons.lua
