@@ -81,6 +81,9 @@ ns.ConfortDefine("quetes", "Repères", {
     more = { { key = "questMarkX", kind = "choice", def = 0, options = MARK_X, ofa = "questMarkAt",
       fromOfa = function(a) a = ofaMarkAt(a); return a and nearestOf(MARK_X, select(2, fromMarkAt(a))) or nil end } } },
   { key = "questMarkOwn", parent = "questMarks", label = "Seulement mes objectifs", desc = "Sans ceux des autres membres du groupe.", def = false, ofa = "questMarkOwn" },
+  { key = "questMarkGlow", parent = "questMarks", label = "Halo autour de la barre de vie", desc = "Doré sur un monstre à tuer, vert sur celui qui porte un objet de ta quête : tu les repères de loin.", def = true },
+  { key = "questMarkSize", parent = "questMarks", kind = "choice", label = "Taille du repère", desc = "L'épée ou le sac, et ta progression à côté.", def = 20,
+    options = { { 20, "Normale" }, { 26, "Grande" }, { 32, "Très grande" } } },
   { key = "questSparkles", label = "Étincelles sur les objets de quête", desc = "Ce que tu peux ramasser brille, comme certains PNJ. Relance le jeu pour les voir partout.", def = false, ofa = "questSparkles" },
 })
 ns.ConfortDefine("quetes", "Récompenses et partage", {
@@ -791,17 +794,22 @@ local function itemProgress(quest, item)
     end
   end
 end
+local dropChance, chanceText -- (plus bas)
 local function carried(unit)
   local id = creature(ns.SafeGUID(unit))
   for _, c in ipairs(id and carriers[id] or {}) do
     local n = itemProgress(c[1], c[2])
-    if n then return false, n end
+    if n then
+      -- Sa chance de le donner, à côté de ta progression (« 3/8 · ≈ 25 % »)
+      local p = dropChance and dropChance(c[2], id)
+      return false, n .. (p and (" · " .. chanceText(p)) or "")
+    end
   end
   return nil
 end
 
 -- Chance qu'un monstre donne un objet de quête (ConfortButinQuetesData.lua), en pour cent
-local function dropChance(item, npc)
+function dropChance(item, npc)
   for p, list in ((ns.CONFORT_DROP_CHANCES or {})[item] or ""):gmatch("([%d.]+):([%d,%-]+)") do
     for a, b in (list .. ","):gmatch("(%d+)%-?(%d*),") do
       a, b = tonumber(a), tonumber(b) or tonumber(a)
@@ -809,7 +817,7 @@ local function dropChance(item, npc)
     end
   end
 end
-local function chanceText(p)
+function chanceText(p)
   local t = p >= 1 and string.format("%d", p) or string.format("%.1f", p)
   if p >= 100 then return ns.FrEn("toujours", "always") end
   return "≈ " .. (ns.LANG == "en" and t .. "%" or t:gsub("%.", ",") .. " %")
@@ -908,6 +916,11 @@ local function markFor(plate)
   if m then return m end
   m = CreateFrame("Frame", nil, plate)
   m:SetSize(20, 20)
+  -- Halo autour de la barre de vie (cadre à nous, posé sur la barre : rien n'est écrit sur celle du jeu)
+  m.glow = CreateFrame("Frame", nil, plate)
+  m.glow.t = m.glow:CreateTexture(nil, "BACKGROUND")
+  m.glow.t:SetAllPoints(); m.glow.t:SetTexture("Interface\\AddOns\\FORGEVER\\Media\\glow"); m.glow.t:SetBlendMode("ADD")
+  m.glow:Hide()
   m.icon = m:CreateTexture(nil, "OVERLAY"); m.icon:SetAllPoints()
   m.text = ns.TrFS(m:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
   local font = m.text:GetFont()
@@ -938,6 +951,14 @@ local function placeMark(plate, m)
     return pcall(m.SetPoint, m, "LEFT", to, "RIGHT", (to == bar and gap or 4) + dx, dy)
   end
   if not anchor(bar) and bar ~= plate then anchor(plate) end
+  -- Taille choisie ; le halo déborde un peu de la barre de vie
+  local size = num(ns:Confort("questMarkSize")) or 20
+  m:SetSize(size, size)
+  local font = m.text:GetFont()
+  if str(font) then m.text:SetFont(font, math.floor(size * 0.55 + 0.5), "OUTLINE") end
+  m.glow:ClearAllPoints()
+  if not pcall(m.glow.SetPoint, m.glow, "TOPLEFT", bar, "TOPLEFT", -14, 12) or not pcall(m.glow.SetPoint, m.glow, "BOTTOMRIGHT", bar, "BOTTOMRIGHT", 14, -12) then m.glow:Hide() end
+  if level then m.glow:SetFrameLevel(math.max(0, level)) end
   m.text:ClearAllPoints()
   if pos == "left" then m.text:SetPoint("RIGHT", m, "LEFT", -2, 0) else m.text:SetPoint("LEFT", m, "RIGHT", 2, 0) end
 end
@@ -948,7 +969,7 @@ local function drawMark(unit)
   -- En instance, le jeu cache ces informations : aucun repère, plutôt qu'un repère deviné
   if ns:ConfortOn("questMarks") and not (IsInInstance and IsInInstance()) then kill, progress = objective(unit) end
   if kill == nil then
-    if marks[plate] then marks[plate]:Hide() end
+    if marks[plate] then marks[plate]:Hide(); marks[plate].glow:Hide() end
     return
   end
   local m = markFor(plate)
@@ -958,11 +979,16 @@ local function drawMark(unit)
   else m.icon:SetTexture(kill and "Interface\\Cursor\\Attack" or "Interface\\Cursor\\Pickup") end
   m.kill = kill
   m.text:SetText(progress)
+  m.text:SetTextColor(1, 0.82, 0)
   m:Show()
+  if ns:ConfortOn("questMarkGlow") then
+    if kill then m.glow.t:SetVertexColor(1, 0.78, 0.1, 0.9) else m.glow.t:SetVertexColor(0.3, 1, 0.35, 0.85) end
+    m.glow:Show()
+  else m.glow:Hide() end
 end
 local function drawMarks()
   if ns:ConfortOn("questMarks") then readObjectives() end
-  for _, m in pairs(marks) do m:Hide() end
+  for _, m in pairs(marks) do m:Hide(); m.glow:Hide() end
   for _, plate in ipairs(ask(C_NamePlate and C_NamePlate.GetNamePlates) or {}) do
     local unit = str(plate.namePlateUnitToken) or (type(plate.UnitFrame) == "table" and str(plate.UnitFrame.unit)) or str(plate.unitToken)
     if unit and ns:ConfortOn("questMarks") then drawMark(unit) end
@@ -973,10 +999,10 @@ local marksSoon = grouped(0.3, drawMarks)
 ns.ConfortEvent("questMarks", "NAME_PLATE_UNIT_ADDED", function(_, unit) if str(unit) then drawMark(unit) end end)
 ns.ConfortEvent("questMarks", "NAME_PLATE_UNIT_REMOVED", function(_, unit)
   local plate = str(unit) and ask(C_NamePlate and C_NamePlate.GetNamePlateForUnit, unit)
-  if plate and marks[plate] then marks[plate]:Hide() end
+  if plate and marks[plate] then marks[plate]:Hide(); marks[plate].glow:Hide() end
 end)
 ns.ConfortEvent("questMarks", { "QUEST_LOG_UPDATE", "PLAYER_ENTERING_WORLD" }, marksSoon)
-ns.ConfortWhen({ "questMarks", "questMarkPos", "questMarkX", "questMarkY", "questMarkOwn" }, function()
+ns.ConfortWhen({ "questMarks", "questMarkPos", "questMarkX", "questMarkY", "questMarkOwn", "questMarkGlow", "questMarkSize" }, function()
   -- (la position a toujours une valeur : seule l'option compte)
   if ns:ConfortOn("questMarks") or next(marks) then drawMarks() end
 end)

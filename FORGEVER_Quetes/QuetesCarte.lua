@@ -1,0 +1,177 @@
+local ADDON, ns = "FORGEVER", FORGEVER_NS -- (module Quêtes : la table partagée de FORGEVER, Data.lua)
+
+-- Objectifs des quêtes de ton journal sur la carte du monde (18/12/2026, demandé : « améliorer la visibilité des monstres
+-- à tuer pour une quête ou qui donnent un objet pour une quête, pour les quêtes de notre journal ») : là où vivent les
+-- monstres à tuer, ceux qui portent un objet demandé, les objets du décor à utiliser et les lieux à découvrir, pour les
+-- objectifs pas encore finis. Rien n'est proposé : seulement ce que ton journal demande. Lieux : ObjectifsData.lua
+-- (QuestieDB Forever, GPL-3.0), regroupés en zones avec leur rayon. Survol : la quête, l'objectif et ta progression.
+
+ns.ConfortDefine("carte", "Tes quêtes en cours", {
+  { key = "questAreas", label = "Objectifs de tes quêtes sur la carte", desc = "Là où sont les monstres à tuer, ceux qui portent un objet de ta quête et les objets à ramasser. Seulement les quêtes de ton journal, pas encore finies. Passe la souris pour ta progression.", def = false },
+  { key = "questAreasTracked", parent = "questAreas", label = "Seulement les quêtes suivies", desc = "Celles affichées à l'écran.", def = false },
+}, 3)
+
+local function str(v) return type(v) == "string" and v ~= "" and v or nil end
+local function num(v) return type(v) == "number" and v or nil end
+local function ask(fn, ...) if type(fn) ~= "function" then return nil end local ok, a = pcall(fn, ...); if ok then return a end end
+
+-- Sortes d'objectifs : couleur de la zone et image au centre
+local KIND = { monster = "m", item = "i", object = "o", event = "e", area = "e" }
+local LOOK = {
+  m = { 1, 0.25, 0.2, "Crosshair_Attack_32", "Interface\\Cursor\\Attack", "À tuer" },
+  i = { 0.3, 1, 0.35, "Crosshair_pickup_32", "Interface\\Cursor\\Pickup", "À ramasser" },
+  o = { 0.35, 0.7, 1, "Crosshair_interact_32", "Interface\\Cursor\\Interact", "À utiliser" },
+  e = { 1, 0.82, 0, "Crosshair_Quest_32", "Interface\\Cursor\\Quest", "À découvrir" },
+}
+local MAX_AREAS = 240 -- zones dessinées au plus sur une carte
+
+-- Quêtes du journal pas encore finies, et pour chacune ses objectifs pas finis : { q, titre, { key, text, kind } }
+local function logQuests()
+  local out = {}
+  local Q = C_QuestLog
+  if not (Q and Q.GetNumQuestLogEntries and Q.GetInfo) then return out end
+  local tracked = ns:ConfortOn("questAreasTracked")
+  local n = num(ask(Q.GetNumQuestLogEntries)) or 0
+  for i = 1, n do
+    local info = ask(Q.GetInfo, i)
+    local q = type(info) == "table" and not info.isHeader and num(info.questID)
+    if q and not (Q.IsComplete and ask(Q.IsComplete, q)) and not (tracked and Q.GetQuestWatchType and ask(Q.GetQuestWatchType, q) == nil) then
+      local objs, rank, left = ask(Q.GetQuestObjectives, q), {}, {}
+      for _, o in ipairs(type(objs) == "table" and objs or {}) do
+        if type(o) == "table" then
+          local k = KIND[str(o.type) or ""] or "x"
+          rank[k] = (rank[k] or 0) + 1
+          if not o.finished then left[#left + 1] = { key = k .. rank[k], text = str(o.text), kind = k } end
+        end
+      end
+      if #left > 0 then out[#out + 1] = { q = q, title = str(info.title) or ("#" .. q), left = left } end
+    end
+  end
+  return out
+end
+ns._QuestAreasLog = logQuests -- (tests)
+
+-- Zones de la carte : { x, y (0 à 1), r (en part de la largeur), kind, quêtes = { { titre, texte } } }
+function ns.QuestAreas(mapID)
+  local spots = ns._QuestSpots and ns._QuestSpots(mapID)
+  if type(spots) ~= "table" then return {} end
+  local out = {}
+  for _, quest in ipairs(logQuests()) do
+    local at = spots[quest.q]
+    for _, o in ipairs(at and quest.left or {}) do
+      for _, p in ipairs(at[o.key] or {}) do
+        if #out >= MAX_AREAS then return out end
+        out[#out + 1] = { x = p.x / 100, y = p.y / 100, r = p.r, kind = LOOK[o.kind] and o.kind or "e", quest = quest.title, text = o.text }
+      end
+    end
+  end
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Dessin sur la carte du monde (calque à nous, au-dessus de la carte du jeu)
+---------------------------------------------------------------------------
+local DOT = "Interface\\AddOns\\FORGEVER\\Media\\circle"
+local layer, pins, areasShown = nil, {}, {}
+local function canvas() return WorldMapFrame and WorldMapFrame.ScrollContainer and WorldMapFrame.ScrollContainer.Child end
+-- Largeur de la carte dans le monde (pour le rayon des zones), si le jeu la donne
+local function mapWidth(m)
+  local f = ns._Fleche
+  if not (f and f.world) then return nil end
+  local c0, _, w0 = f.world(m, 0, 0)
+  local c1, _, w1 = f.world(m, 1, 1)
+  if c0 and c0 == c1 and w0 ~= w1 then return math.abs(w0 - w1) end
+end
+local function pinTip(p)
+  GameTooltip:SetOwner(p, "ANCHOR_RIGHT")
+  -- Toutes les zones sous la souris : plusieurs quêtes au même endroit
+  local seen = {}
+  for _, a in ipairs(p.under or { p.area }) do
+    local key = (a.quest or "") .. "|" .. (a.text or "")
+    if not seen[key] then
+      seen[key] = true
+      GameTooltip:AddLine(a.quest or "?", 1, 0.82, 0)
+      local look = LOOK[a.kind]
+      GameTooltip:AddLine("  " .. ns.Tr(look[6]) .. (a.text and (" : " .. a.text) or ""), 1, 1, 1, true)
+    end
+  end
+  GameTooltip:Show()
+end
+local function pin(i)
+  local p = pins[i]
+  if p then return p end
+  p = CreateFrame("Frame", nil, layer)
+  p.zone = p:CreateTexture(nil, "BACKGROUND"); p.zone:SetAllPoints(); p.zone:SetTexture(DOT)
+  p.icon = p:CreateTexture(nil, "ARTWORK"); p.icon:SetSize(18, 18); p.icon:SetPoint("CENTER")
+  p:EnableMouse(true)
+  p:SetScript("OnEnter", pinTip); p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  pins[i] = p
+  return p
+end
+local function layout()
+  local cv = canvas()
+  if not (cv and layer) then return end
+  local w, h = num(cv:GetWidth()), num(cv:GetHeight())
+  local z = num(WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale()) or 1
+  if not (w and h) then return end
+  for _, p in ipairs(pins) do
+    if p:IsShown() then
+      local a = p.area
+      -- Zone : son rayon à l'échelle de la carte (au moins 14 points pour rester visible) ; l'image garde sa taille
+      local d = math.max(14 / z, (p.span or 0) * w * 2)
+      p:SetSize(d, d)
+      p.icon:SetSize(18 / z, 18 / z)
+      p:ClearAllPoints(); p:SetPoint("CENTER", layer, "TOPLEFT", a.x * w, -a.y * h)
+    end
+  end
+end
+local function draw()
+  for _, p in ipairs(pins) do p:Hide() end
+  local cv = canvas()
+  local shown = cv and WorldMapFrame:IsShown() and num(WorldMapFrame:GetMapID())
+  if not (shown and ns:ConfortOn("questAreas")) then if layer then layer:Hide() end return end
+  if not layer then layer = CreateFrame("Frame", nil, cv); layer:SetAllPoints(cv) end
+  layer:SetFrameLevel((ns.MapPinLevel and ns.MapPinLevel() or 2017) + 1)
+  layer:Show()
+  local width = mapWidth(shown)
+  areasShown = ns.QuestAreas(shown)
+  for i, a in ipairs(areasShown) do
+    local p = pin(i)
+    local look = LOOK[a.kind]
+    p.area, p.under = a, nil
+    p.span = width and a.r > 0 and (a.r / width) or 0
+    p.zone:SetVertexColor(look[1], look[2], look[3], 0.22)
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(look[4]) then p.icon:SetAtlas(look[4]) else p.icon:SetTexture(look[5]) end
+    p:Show()
+  end
+  -- Zones qui se recouvrent : l'infobulle les cite toutes
+  for _, p in ipairs(pins) do
+    if p:IsShown() then
+      local list = {}
+      for _, a in ipairs(areasShown) do
+        local reach = math.max(p.span or 0, 0.01)
+        if math.abs(a.x - p.area.x) <= reach and math.abs(a.y - p.area.y) <= reach then list[#list + 1] = a end
+      end
+      p.under = list
+    end
+  end
+  layout()
+end
+ns._QuestAreasDraw = draw -- (tests)
+ns._QuestAreasPins = pins -- (tests)
+local hooked = false
+local function hook()
+  if hooked or not (WorldMapFrame and WorldMapFrame.HookScript) then return end
+  hooked = true
+  WorldMapFrame:HookScript("OnShow", function() draw() end)
+  if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", function() draw() end) end
+  if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() layout() end) end
+end
+local pending = false
+local function drawSoon()
+  if pending or not (WorldMapFrame and WorldMapFrame:IsShown()) then return end
+  pending = true
+  C_Timer.After(0.3, function() pending = false; draw() end)
+end
+ns.ConfortWhen({ "questAreas", "questAreasTracked" }, function(on) if on then pcall(hook) end; draw() end)
+ns.ConfortEvent("questAreas", { "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED" }, drawSoon)

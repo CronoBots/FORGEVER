@@ -303,7 +303,14 @@ ns:SetConfort("questMarkOwn", true); check("seulement mes objectifs", not marks[
 -- Objet porté par le monstre, que l'infobulle du jeu ne cite pas (quête 789 : griffes sur les scorpides)
 LINES.nameplate1 = {}; GUIDS.nameplate1 = "Creature-0-4170-1-12-3124-000012"
 LOG = {}; quete(789, false); OBJ[789] = { { text = "Queue de scorpide : 0/10", type = "item", finished = false, numFulfilled = 0, numRequired = 10 } }; dirty()
-check("objet de quête porté par ce monstre", marks[p1]._shown and marks[p1].kill == false and marks[p1].text._text == "0/10", marks[p1].text._text)
+check("objet de quête porté par ce monstre, avec sa chance de le donner", marks[p1]._shown and marks[p1].kill == false and marks[p1].text._text == "0/10 · ≈ 80 %", marks[p1].text._text)
+check("halo vert autour de la barre de vie du porteur", marks[p1].glow._shown)
+local sz
+rawset(marks[p1], "SetSize", function(_, w) sz = w end)
+ns:SetConfort("questMarkSize", 32); check("repère très grand", sz == 32, sz)
+ns:SetConfort("questMarkSize", 20)
+ns:SetConfort("questMarkGlow", false); check("halo coupé", not marks[p1].glow._shown)
+ns:SetConfort("questMarkGlow", true); check("halo rallumé", marks[p1].glow._shown)
 GUIDS.nameplate1 = SECRET; LINES.nameplate1 = { { type = SECRET, leftText = SECRET } }; dirty()
 check("valeurs secrètes : aucun repère, sans erreur", not marks[p1]._shown)
 GUIDS.nameplate1 = "Creature-0-4170-1-12-3124-000012"; INSTANCE = true; dirty(); check("en donjon : aucun repère", not marks[p1]._shown); INSTANCE = false
@@ -337,7 +344,7 @@ x, y = ofa({ z = "L", x = -4, y = -3 })
 check("OneForAll : très loin, ramené au plus grand décalage", x == -50 and y == -50, tostring(x) .. "," .. tostring(y))
 check("OneForAll : rien de déplacé, rien de repris", ofa(nil) == nil and ofa({ z = "X", x = 1, y = 1 }) == nil)
 FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1"); check("barre partie : repère caché", not marks[p1]._shown)
-dirty(); ns:SetConfort("questMarks", false); check("option coupée : repères cachés", not marks[p1]._shown)
+dirty(); ns:SetConfort("questMarks", false); check("option coupée : repères cachés", not marks[p1]._shown and not marks[p1].glow._shown)
 
 -- Étincelles --------------------------------------------------------------------------------------------------------
 local SPARK = "outlineModeShowLootEffectWhenDisabled"
