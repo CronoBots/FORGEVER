@@ -57,6 +57,36 @@ C_AreaPoiInfo.GetAreaPOISecondsLeft = function() return nil end
 -- Score : fin estimée au rythme vu
 for _ = 1, 4 do NOW = NOW + 10; SCORE[1] = SCORE[1] + 10; SCORE[2] = SCORE[2] + 50; H.draw() end
 check("fin estimée : la Horde gagne", text():find("la Horde gagne", 1, true) ~= nil, text())
+check("points qui manquent", text():find("Il manque : Alliance 1860  ·  Horde 1600", 1, true) ~= nil, text())
+-- Une base prise : le rythme repart de là (l'Alliance accélère, elle passe devant)
+NOW = NOW + 3; POI[2] = { name = "Scierie", textureIndex = 31 }; H.draw()
+NOW = NOW + 60; POI[2] = { name = "Scierie", textureIndex = 33 }; H.draw()
+for _ = 1, 3 do NOW = NOW + 5; SCORE[1] = SCORE[1] + 200; SCORE[2] = SCORE[2] + 5; H.draw() end
+check("rythme depuis la dernière base prise : l'Alliance gagne", text():find("l'Alliance gagne", 1, true) ~= nil, text())
+-- Équipes : tableau des scores, rangs lus dans les titres
+local SC = {
+  { name = "Drakotan", faction = 0, classToken = "HUNTER", roleAssigned = 0, healingDone = 0, damageDone = 9000 },
+  { name = "Kitty", faction = 0, classToken = "PRIEST", talentSpec = "Sacré", healingDone = 8000, damageDone = 500 },
+  { name = "Bob-Serveur", faction = 1, classToken = "PALADIN", roleAssigned = 0, healingDone = 9000, damageDone = 1000 },
+  { name = "Max", faction = 1, classToken = "WARRIOR", healingDone = 0, damageDone = 12000 },
+}
+function GetNumBattlefieldScores() return #SC end
+C_PvP.GetScoreInfo = function(i) return SC[i] end
+local ASKED = 0
+function RequestBattlefieldScoreData() ASKED = ASKED + 1 end
+local PV = { raid1 = { "Drakotan", "Centurion Drakotan" }, raid2 = { "Kitty", "Kitty" }, target = { "Bob", "Chevalier Bob" } }
+function UnitExists(u) return PV[u] ~= nil end
+function UnitIsPlayer(u) return PV[u] ~= nil end
+function UnitName(u) return PV[u] and PV[u][1] end
+function UnitPVPName(u) return PV[u] and PV[u][2] end
+LOCALIZED_CLASS_NAMES_MALE = { HUNTER = "Chasseur", PRIEST = "Prêtre", PALADIN = "Paladin", WARRIOR = "Guerrier" }
+ns:SetConfort("bgHelperScore", false); ns:SetConfort("bgHelperBases", false)
+NOW = NOW + 11; H.draw()
+check("tableau des scores demandé au jeu", ASKED >= 1)
+check("Horde : 2 joueurs, 1 soigneur (spécialisation), rang 4,5", text():find("Horde : 2 joueurs  ·  1 soigneur | rang 4,5", 1, true) ~= nil, text())
+check("Alliance : soigneur deviné aux soins (~), rang 6", text():find("Alliance : 2 joueurs  ·  ~1 soigneur | rang 6,0", 1, true) ~= nil, text())
+check("classes de chaque camp", text():find("Chasseur 1", 1, true) ~= nil and text():find("Guerrier 1", 1, true) ~= nil, text())
+ns:SetConfort("bgHelperTeams", false); ns:SetConfort("bgHelperScore", true); ns:SetConfort("bgHelperBases", true)
 -- Drapeaux (Goulet des Chanteguerres)
 INST = { "Goulet des Chanteguerres", "pvp", 0, "", 10, 0, false, 489 }
 C_AreaPoiInfo.GetAreaPOIForMap = function() return {} end

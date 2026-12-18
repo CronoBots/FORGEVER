@@ -45,7 +45,8 @@ ns.ConfortDefine("donjons", "Champs de bataille", {
   { key = "bgHelper", label = "Aide pendant la partie", desc = "Une petite fenêtre : bases attaquées et le temps avant leur prise, drapeaux et score avec la fin estimée.", def = false },
   { key = "bgHelperBases", parent = "bgHelper", label = "Bases et tours attaquées", desc = "Le temps qui reste avant la prise, si personne ne la défend (Arathi, Alterac).", def = true },
   { key = "bgHelperFlags", parent = "bgHelper", label = "Drapeaux", desc = "Hors de leur base depuis combien de temps, et qui les porte quand le jeu l'annonce (Goulet des Chanteguerres).", def = true },
-  { key = "bgHelperScore", parent = "bgHelper", label = "Score et fin estimée", desc = "Les points de chaque camp et qui gagnera, à ce rythme, dans combien de temps.", def = true },
+  { key = "bgHelperScore", parent = "bgHelper", label = "Score et fin estimée", desc = "Les points de chaque camp, ce qui leur manque, et qui gagnera au rythme des bases tenues.", def = true },
+  { key = "bgHelperTeams", parent = "bgHelper", label = "Équipes", desc = "Joueurs, soigneurs et classes de chaque camp, et le rang moyen des joueurs croisés.", def = true },
 })
 ns.ConfortDefine("donjons", "Dans l'instance", {
   { key = "dungeonWindow", opt = "dungeonWindow", label = "Ouvrir la fenêtre du donjon en entrant", desc = "Une petite fenêtre avec les boss et le butin qui t'améliore." },
@@ -405,15 +406,18 @@ do -- (variables à part : rien ne se mêle au reste du fichier)
 -- (C_UIWidgetManager), drapeaux de la carte (C_PvP.GetBattlefieldFlagPosition) et annonces du champ de bataille.
 -- Jamais le journal de combat, aucune action du joueur faite à sa place.
 --
--- Durée avant la prise d'une base attaquée, si personne ne la défend : 1 minute dans le bassin d'Arathi, 4 minutes
--- pour les tours et cimetières d'Alterac (warcraft.wiki.gg, pages « Arathi Basin » et « Alterac Valley »). Le jeu
--- la donne parfois lui-même (GetAreaPOISecondsLeft) : elle prime alors. Sinon, la durée réellement vue en partie est
--- retenue et remplace peu à peu celle de départ.
+-- Durée avant la prise d'une base attaquée, si personne ne la défend. Le jeu la donne parfois lui-même
+-- (GetAreaPOISecondsLeft) : elle prime alors. Sinon, valeur de départ puis durée réellement vue en partie, retenue et
+-- qui la remplace peu à peu. Alterac : 5 minutes avant le patch 2.3.0, 4 minutes ensuite (warcraft.wiki.gg, page
+-- « Alterac Valley », historique des patchs) ; Forever suit le jeu d'origine, d'où 5. Arathi : 1 minute, valeur
+-- d'origine qu'aucune source lue ne confirme (relevé du 18/12/2026) : la durée vue en partie la corrige.
+-- Le rythme de points par base n'est pas pris dans une table : celle du wiki date d'après le jeu d'origine (victoire à
+-- 1 500 et non 2 000). Il est mesuré en partie, depuis la dernière base prise ou défendue.
 
 local function num(v) return ns.isNum(v) and v or nil end
 local function str(v) return ns.isStr(v) and v or nil end
 local function now() return GetTime and GetTime() or 0 end
-local DEFAULT_DUR = { [529] = 60, [30] = 240 } -- (numéro d'instance : bassin d'Arathi, vallée d'Alterac)
+local DEFAULT_DUR = { [529] = 60, [30] = 300 } -- (numéro d'instance : bassin d'Arathi, vallée d'Alterac)
 local FALLBACK_DUR = 60
 
 local function on(key) return ns.ConfortOn and ns:ConfortOn("bgHelper") and (not key or ns:ConfortOn(key)) end
@@ -471,9 +475,10 @@ local function scanNodes(t)
           -- Fin du temps : la base est prise (durée réelle retenue)
           contested = false
           L.contested[was] = true; L.owned[sig] = true
+          game.controlAt = t
           L.sum, L.n = (L.sum or 0) + since, (L.n or 0) + 1
           if L.n > 20 then L.sum, L.n = L.sum / L.n * 20, 20 end
-        elseif n.ends and sig == n.prev then contested = false; L.owned[sig] = true -- (revenue à l'état d'avant : défendue)
+        elseif n.ends and sig == n.prev then contested = false; L.owned[sig] = true; game.controlAt = t -- (revenue à l'état d'avant : défendue)
         elseif L.owned[sig] then contested = false
         else contested = true end
         if contested then L.contested[sig] = true end
@@ -555,7 +560,7 @@ local function readScore()
   end
   if #vals >= 2 then return vals[1][1], vals[2][1], vals[1][2] end
 end
-local WINDOW = 60
+local WINDOW = 120
 local function scanScore(t)
   local a, h, max = readScore()
   if not a then game.score.a = nil return end
@@ -570,13 +575,106 @@ end
 local function eta(t)
   local s = game.score
   if not (s.a and s.max and s.max >= 100 and s.hist and #s.hist >= 2) then return nil end
+  -- Rythme depuis la dernière base prise ou défendue (les points suivent les bases tenues), sinon sur 2 minutes
   local first = s.hist[1]
+  local since = game.controlAt
+  if since then
+    for _, e in ipairs(s.hist) do if e.t >= since then if s.hist[#s.hist].t - e.t >= 6 then first = e end break end end
+  end
   local span = t - first.t
-  if span < 10 then return nil end
+  if span < 6 then return nil end
   local ra, rh = (s.a - first.a) / span, (s.h - first.h) / span
   local ea = ra > 0 and (s.max - s.a) / ra or nil
   local eh = rh > 0 and (s.max - s.h) / rh or nil
   return ea, eh
+end
+
+---------------------------------------------------------------------------
+-- Équipes : le tableau des scores du jeu (C_PvP.GetScoreInfo, faction 0 = Horde, 1 = Alliance) donne chaque joueur,
+-- sa classe et, quand le jeu le sait, son rôle ; le rang se lit dans le titre des joueurs croisés (UnitPVPName :
+-- « Centurion Drakotan »), jamais deviné. Soigneur : rôle donné par le jeu, sinon spécialisation de soin, sinon
+-- (marqué « ~ ») une classe qui soigne et dont les soins dépassent de loin les dégâts.
+---------------------------------------------------------------------------
+local HEAL_SPEC = { ["sacré"] = true, ["restauration"] = true, ["discipline"] = true, holy = true, restoration = true, discipline = true }
+local HEAL_CLASS = { PRIEST = true, DRUID = true, PALADIN = true, SHAMAN = true }
+local EN_H = { "Scout", "Grunt", "Sergeant", "Senior Sergeant", "First Sergeant", "Stone Guard", "Blood Guard", "Legionnaire",
+  "Centurion", "Champion", "Lieutenant General", "General", "Warlord", "High Warlord" }
+local EN_A = { "Private", "Corporal", "Sergeant", "Master Sergeant", "Sergeant Major", "Knight", "Knight-Lieutenant",
+  "Knight-Captain", "Knight-Champion", "Lieutenant Commander", "Commander", "Marshal", "Field Marshal", "Grand Marshal" }
+local function safe(v) if v == nil or (issecretvalue and issecretvalue(v)) then return nil end return v end
+local titleRank
+local function rankOfTitle(title)
+  if not titleRank then
+    titleRank = {}
+    for r = 1, 14 do
+      for _, horde in ipairs({ true, false }) do
+        local t = ns.PvPRankTitle and ns:PvPRankTitle(r, horde)
+        if str(t) then titleRank[t:lower()] = r end
+        for _, sex in ipairs({ 2, 3 }) do
+          local ok, x = pcall(GetText or function() end, "PVP_RANK_" .. (r + 4) .. "_" .. (horde and 0 or 1), sex)
+          if ok and str(x) and not x:find("PVP_RANK", 1, true) then titleRank[x:lower()] = r end
+        end
+      end
+      titleRank[EN_H[r]:lower()], titleRank[EN_A[r]:lower()] = r, r
+    end
+  end
+  return titleRank[title:lower()]
+end
+local UNITS = { "target", "focus", "mouseover" }
+for i = 1, 40 do UNITS[#UNITS + 1] = "raid" .. i; UNITS[#UNITS + 1] = "nameplate" .. i end
+local function call(fn, ...) if not fn then return nil end local ok, a, b = pcall(fn, ...); if ok then return safe(a), safe(b) end end
+local function scanRanks()
+  for _, u in ipairs(UNITS) do
+    if call(UnitExists, u) and call(UnitIsPlayer, u) then
+      local pvp, name = str(call(UnitPVPName, u)), str(call(UnitName, u))
+      if pvp and name and not game.ranks[name] then
+        local a, b = pvp:find(name, 1, true)
+        local title = a and strtrim((pvp:sub(1, a - 1) .. " " .. pvp:sub(b + 1))) or nil
+        if title == "" then game.ranks[name] = 0 elseif title then game.ranks[name] = rankOfTitle(title) end
+      end
+    end
+  end
+end
+local function scanTeams(t)
+  if t - (game.askedAt or -99) >= 10 then game.askedAt = t; call(rawget(_G, "RequestBattlefieldScoreData")) end
+  local count, get = rawget(_G, "GetNumBattlefieldScores"), C_PvP and C_PvP.GetScoreInfo
+  if not (count and get) then return end
+  scanRanks()
+  local n = num(call(count)) or 0
+  local teams = { [0] = { n = 0, heal = 0, class = {}, rs = 0, rn = 0 }, [1] = { n = 0, heal = 0, class = {}, rs = 0, rn = 0 } }
+  for i = 1, n do
+    local ok, sc = pcall(get, i)
+    local T = ok and type(sc) == "table" and teams[safe(sc.faction) or -1]
+    if T then
+      T.n = T.n + 1
+      local c = str(safe(sc.classToken))
+      if c then T.class[c] = (T.class[c] or 0) + 1 end
+      local spec = str(safe(sc.talentSpec))
+      local heal, hd, dd = safe(sc.roleAssigned) == 4 or (spec and HEAL_SPEC[spec:lower()]), num(safe(sc.healingDone)), num(safe(sc.damageDone))
+      if not heal and c and HEAL_CLASS[c] and hd and dd and hd > 3000 and hd > 2 * dd then heal = true; T.guess = true end
+      if heal then T.heal = T.heal + 1 end
+      local nm = str(safe(sc.name))
+      local r = nm and game.ranks[nm:match("^[^%-]+")]
+      if r then T.rs, T.rn = T.rs + r, T.rn + 1 end
+    end
+  end
+  game.teams = n > 0 and teams or nil
+end
+local function classList(T)
+  local list = {}
+  for c, k in pairs(T.class) do list[#list + 1] = { c, k } end
+  table.sort(list, function(x, y) return x[2] > y[2] or (x[2] == y[2] and x[1] < y[1]) end)
+  local out = {}
+  for _, x in ipairs(list) do
+    local col = RAID_CLASS_COLORS and RAID_CLASS_COLORS[x[1]]
+    local nm = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[x[1]]) or x[1]
+    out[#out + 1] = (col and col.colorStr and ("|c" .. col.colorStr .. nm .. "|r") or nm) .. " " .. x[2]
+  end
+  return table.concat(out, "  ·  ")
+end
+local function decimal(v)
+  local t = string.format("%.1f", v)
+  return ns.LANG == "en" and t or (t:gsub("%.", ","))
 end
 
 ---------------------------------------------------------------------------
@@ -589,7 +687,7 @@ local function clock(s)
   return string.format("%d:%02d", math.floor(s / 60), s % 60)
 end
 local function build()
-  local w = ns.ConfortWindow("champ", 270, 60, 0, function() closed = true; if win then win:Hide() end end, { "TOP", 0, -236 })
+  local w = ns.ConfortWindow("champ", 330, 60, 0, function() closed = true; if win then win:Hide() end end, { "TOP", 0, -236 })
   w.rows = {}
   return w
 end
@@ -597,8 +695,6 @@ local function row(i)
   local r = win.rows[i]
   if not r then
     r = { l = ns.ConfortText(win, "regular", 12), r = ns.ConfortText(win, "regular", 12) }
-    r.l:SetPoint("TOPLEFT", 10, -32 - (i - 1) * ROW); r.l:SetPoint("RIGHT", win, "RIGHT", -64, 0)
-    r.r:SetPoint("TOPRIGHT", -10, -32 - (i - 1) * ROW); r.r:SetJustifyH("RIGHT")
     win.rows[i] = r
   end
   return r
@@ -629,10 +725,24 @@ local function lines(t)
   if on("bgHelperScore") and game.score.a then
     local s = game.score
     out[#out + 1] = { "Alliance " .. s.a .. (s.max and ("/" .. s.max) or "") .. "  ·  Horde " .. s.h .. (s.max and ("/" .. s.max) or ""), "" }
+    if s.max then
+      out[#out + 1] = { ns.Tr("Il manque :") .. " Alliance " .. math.max(0, s.max - s.a) .. "  ·  Horde " .. math.max(0, s.max - s.h), "" }
+    end
     local ea, eh = eta(t)
     if ea or eh then
       local winner, left = (ea and (not eh or ea < eh)) and "Alliance" or "Horde", math.min(ea or math.huge, eh or math.huge)
       out[#out + 1] = { ns.Tr("À ce rythme :") .. " " .. ns.Tr(winner == "Alliance" and "l'Alliance gagne" or "la Horde gagne"), "~" .. clock(left), SIDE[winner] }
+    end
+  end
+  if on("bgHelperTeams") and game.teams then
+    for _, fac in ipairs({ 1, 0 }) do
+      local T, side = game.teams[fac], fac == 1 and "Alliance" or "Horde"
+      if T.n > 0 then
+        local healers = (T.guess and "~" or "") .. ns.N(T.heal, ns.Tr("soigneur"), ns.Tr("soigneurs"))
+        out[#out + 1] = { side .. " : " .. ns.N(T.n, ns.Tr("joueur"), ns.Tr("joueurs")) .. "  ·  " .. healers,
+          T.rn > 0 and (ns.Tr("rang") .. " " .. decimal(T.rs / T.rn)) or "", SIDE[side] }
+        out[#out + 1] = { classList(T), "", nil, true }
+      end
     end
   end
   return out
@@ -657,6 +767,7 @@ local function draw()
   if on("bgHelperBases") then scanNodes(t) end
   if on("bgHelperFlags") then scanFlags(t) end
   if on("bgHelperScore") then scanScore(t) end
+  if on("bgHelperTeams") then game.ranks = game.ranks or {}; scanTeams(t) end
   if not tick then tick = C_Timer.NewTicker(0.5, draw) end
   local list = lines(t)
   if closed or #list == 0 then if win then win:Hide() end return end
@@ -664,31 +775,39 @@ local function draw()
   win:Paint()
   win.title:SetText(game.name or ns.Tr("Champ de bataille"))
   win.right:SetText("")
+  local y = -32
   for i, x in ipairs(list) do
     local r = row(i)
+    r.l:ClearAllPoints(); r.r:ClearAllPoints()
+    r.l:SetPoint("TOPLEFT", 10, y); r.r:SetPoint("TOPRIGHT", -10, y); r.r:SetJustifyH("RIGHT")
+    -- (ligne longue, liste des classes : sur toute la largeur et sur plusieurs lignes)
+    r.l:SetPoint("RIGHT", win, "RIGHT", x[4] and -10 or -84, 0); r.l:SetWordWrap(x[4] and true or false)
     r.l:SetText(x[1]); r.r:SetText(x[2])
     local c = x[3] or { 1, 1, 1 }
     r.l:SetTextColor(1, 1, 1); r.r:SetTextColor(c[1], c[2], c[3])
     if x[3] and x[2] == "" then r.l:SetTextColor(c[1], c[2], c[3]) end
+    if x[4] then r.l:SetTextColor(0.85, 0.85, 0.85) end
     r.l:Show(); r.r:Show()
+    local h = x[4] and r.l:GetStringHeight()
+    y = y - math.max(ROW, (ns.isNum(h) and h + 4) or ROW)
   end
   for i = #list + 1, #win.rows do win.rows[i].l:Hide(); win.rows[i].r:Hide() end
-  win:SetHeight(40 + #list * ROW)
+  win:SetHeight(8 - y)
   win:Show()
 end
 ns._BGHelper = { draw = function() draw(); return win end, game = function() return game end, announce = onAnnounce } -- (tests)
 
 local f = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "AREA_POIS_UPDATED", "UPDATE_UI_WIDGET",
-  "CHAT_MSG_BG_SYSTEM_ALLIANCE", "CHAT_MSG_BG_SYSTEM_HORDE", "CHAT_MSG_BG_SYSTEM_NEUTRAL" }) do pcall(f.RegisterEvent, f, e) end
+  "CHAT_MSG_BG_SYSTEM_ALLIANCE", "CHAT_MSG_BG_SYSTEM_HORDE", "CHAT_MSG_BG_SYSTEM_NEUTRAL", "UPDATE_BATTLEFIELD_SCORE" }) do pcall(f.RegisterEvent, f, e) end
 f:SetScript("OnEvent", function(_, event, msg)
   if event:find("^CHAT_MSG_BG_SYSTEM") then
     if not on("bgHelperFlags") then return end
     onAnnounce(msg)
-  elseif (event == "AREA_POIS_UPDATED" or event == "UPDATE_UI_WIDGET") and not game then
+  elseif (event == "AREA_POIS_UPDATED" or event == "UPDATE_UI_WIDGET" or event == "UPDATE_BATTLEFIELD_SCORE") and not game then
     return
   end
   draw()
 end)
-if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperBases", "bgHelperFlags", "bgHelperScore" }, function() draw() end) end
+if ns.ConfortWhen then ns.ConfortWhen({ "bgHelper", "bgHelperBases", "bgHelperFlags", "bgHelperScore", "bgHelperTeams" }, function() draw() end) end
 end
