@@ -123,6 +123,12 @@ check("attente notée pour ce champ de bataille", by[529].waitMin and math.abs(b
 enter("Bassin Arathi", 529); NOW = NOW + 300; HONOR, MARKS = HONOR + 150, MARKS + 1
 live = ns._BGLive()
 check("en partie : durée et honneur gagné", live:IsShown() and live.title:GetText() == "Bassin Arathi" and live.right:GetText() == "5:00" and live.l1:GetText():find("Honneur +150", 1, true), tostring(live.right:GetText()) .. " " .. tostring(live.l1:GetText()))
+-- Aide pendant la partie ouverte : les gains vont dans sa fenêtre, une seule fenêtre à l'écran (19/12/2026)
+check("gains en une ligne pour l'aide", (ns.BGGainsText() or ""):find("^Tes gains : Honneur %+150") ~= nil, ns.BGGainsText())
+local realShown = ns.BGHelperShown
+ns.BGHelperShown = function() return true end
+ns._BGLive(); check("aide ouverte : le compteur se cache", not live:IsShown())
+ns.BGHelperShown = realShown
 leave(); ns._BGLive(); check("sorti, plus en file : compteur caché", not live:IsShown())
 ns:SetConfort("bgLive", false)
 -- Quête de la semaine

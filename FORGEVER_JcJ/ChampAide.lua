@@ -10,8 +10,8 @@ do -- (variables à part : rien ne se mêle au reste du fichier)
 -- Durée avant la prise d'une base attaquée, si personne ne la défend. Le jeu la donne parfois lui-même
 -- (GetAreaPOISecondsLeft) : elle prime alors. Sinon, valeur de départ puis durée réellement vue en partie, retenue et
 -- qui la remplace peu à peu. Alterac : 5 minutes avant le patch 2.3.0, 4 minutes ensuite (warcraft.wiki.gg, page
--- « Alterac Valley », historique des patchs) ; Forever suit le jeu d'origine, d'où 5. Arathi : 1 minute, valeur
--- d'origine qu'aucune source lue ne confirme (relevé du 18/12/2026) : la durée vue en partie la corrige.
+-- « Alterac Valley », historique des patchs) ; Forever suit le jeu d'origine, d'où 5. Arathi : 1 minute, vérifiée en
+-- partie par le joueur le 19/12/2026 ; la durée vue en partie la corrige au besoin.
 -- Le rythme de points par base n'est pas pris dans une table : celle du wiki date d'après le jeu d'origine (victoire à
 -- 1 500 et non 2 000). Il est mesuré en partie, depuis la dernière base prise ou défendue.
 
@@ -256,6 +256,8 @@ local function scanTeams(t)
       -- Totaux du camp et objectifs (colonnes propres à chaque champ de bataille : bases, drapeaux, tours…)
       local kb, deaths, dmg, hp = num(safe(sc.killingBlows)), num(safe(sc.deaths)), num(safe(sc.damageDone)), num(safe(sc.healingDone))
       T.kb, T.deaths, T.dmg, T.hp = T.kb + (kb or 0), T.deaths + (deaths or 0), T.dmg + (dmg or 0), T.hp + (hp or 0)
+      -- (en partie, le jeu peut tenir ces chiffres secrets : on ne montre alors pas des zéros, 19/12/2026)
+      if kb or deaths or dmg or hp then T.read = true end
       if type(sc.stats) == "table" then
         for _, st in ipairs(sc.stats) do
           local sn, sv = type(st) == "table" and str(safe(st.name)), type(st) == "table" and num(safe(st.pvpStatValue))
@@ -274,6 +276,7 @@ local function scanTeams(t)
       if c then T.class[c] = (T.class[c] or 0) + 1 end
       local spec = str(safe(sc.talentSpec))
       local heal, hd, dd = safe(sc.roleAssigned) == 4 or (spec and HEAL_SPEC[spec:lower()]), num(safe(sc.healingDone)), num(safe(sc.damageDone))
+      if safe(sc.roleAssigned) ~= nil or spec or hd then T.healKnown = true end
       if not heal and c and HEAL_CLASS[c] and hd and dd and hd > 3000 and hd > 2 * dd then heal = true; T.guess = true end
       if heal then T.heal = T.heal + 1; row.healer = true end
       local hl = num(safe(sc.honorLevel))
@@ -373,6 +376,9 @@ end
 local SIDE = { Alliance = { 0.35, 0.6, 1 }, Horde = { 1, 0.3, 0.3 } }
 local function lines(t)
   local out = {}
+  -- Tes gains depuis l'entrée (compteur de la partie, Parties.lua) : ici plutôt que dans une deuxième fenêtre
+  local gains = ns.BGGainsText and ns.BGGainsText()
+  if gains then out[#out + 1] = { gains, "", { 1, 0.82, 0 }, true } end
   if on("bgHelperBases") then
     local list = {}
     for _, n in pairs(game.nodes) do if n.ends and n.ends - t > -3 then list[#list + 1] = n end end
@@ -396,9 +402,6 @@ local function lines(t)
   if on("bgHelperScore") and game.score.a then
     local s = game.score
     out[#out + 1] = { "Alliance " .. s.a .. (s.max and ("/" .. s.max) or "") .. "  ·  Horde " .. s.h .. (s.max and ("/" .. s.max) or ""), "" }
-    if s.max then
-      out[#out + 1] = { ns.Tr("Il manque :") .. " Alliance " .. math.max(0, s.max - s.a) .. "  ·  Horde " .. math.max(0, s.max - s.h), "" }
-    end
     local ea, eh = eta(t)
     if ea or eh then
       local winner, left = (ea and (not eh or ea < eh)) and "Alliance" or "Horde", math.min(ea or math.huge, eh or math.huge)
@@ -409,9 +412,10 @@ local function lines(t)
     for _, fac in ipairs({ 1, 0 }) do
       local T, side = game.teams[fac], fac == 1 and "Alliance" or "Horde"
       if T.n > 0 then
-        local healers = (T.guess and "~" or "") .. ns.N(T.heal, ns.Tr("soigneur"), ns.Tr("soigneurs"))
+        -- (soigneurs : seulement si le jeu laisse les reconnaître)
+        local healers = T.healKnown and ("  ·  " .. (T.guess and "~" or "") .. ns.N(T.heal, ns.Tr("soigneur"), ns.Tr("soigneurs"))) or ""
         local size = TEAM_SIZE[game.map]
-        out[#out + 1] = { side .. " : " .. (size and (T.n .. "/" .. size .. " " .. ns.Tr(size > 1 and "joueurs" or "joueur")) or ns.N(T.n, ns.Tr("joueur"), ns.Tr("joueurs"))) .. "  ·  " .. healers,
+        out[#out + 1] = { side .. " : " .. (size and (T.n .. "/" .. size .. " " .. ns.Tr(size > 1 and "joueurs" or "joueur")) or ns.N(T.n, ns.Tr("joueur"), ns.Tr("joueurs"))) .. healers,
           T.rn > 0 and (ns.Tr("rang") .. " " .. decimal(T.rs / T.rn)) or "", SIDE[side] }
         out[#out + 1] = { classList(T), "", nil, true }
         local tot = string.format(ns.Tr("%d coups fatals · %d morts · dégâts %s · soins %s"), T.kb, T.deaths, short(T.dmg), short(T.hp))
@@ -419,7 +423,7 @@ local function lines(t)
         for _, e in pairs(T.stats) do obj[#obj + 1] = e end
         table.sort(obj, function(x, y) return x.o < y.o end)
         for _, e in ipairs(obj) do tot = tot .. "  ·  " .. e.name .. " " .. e.v end
-        out[#out + 1] = { tot, "", nil, true }
+        if T.read or #obj > 0 then out[#out + 1] = { tot, "", nil, true } end
       end
     end
   end
@@ -469,13 +473,22 @@ local function draw()
   -- Durée de la partie, donnée par le jeu
   local dur = num(call(C_PvP and C_PvP.GetActiveMatchDuration))
   win.right:SetText(dur and dur > 0 and clock(dur) or "")
+  -- Largeur faite pour les textes : rien n'est coupé (19/12/2026 : « Horde 15… »)
+  local function sw(fsx) local v = fsx.GetStringWidth and fsx:GetStringWidth(); return ns.isNum(v) and v or 0 end
+  local need = math.max(330, sw(win.title) + sw(win.right) + 84)
+  for i, x in ipairs(list) do
+    local r = row(i)
+    r.l:SetWordWrap(false); r.l:SetText(x[1]); r.r:SetText(x[2])
+    if not x[4] then need = math.max(need, sw(r.l) + (x[2] ~= "" and sw(r.r) + 34 or 20)) end
+  end
+  win:SetWidth(math.min(520, math.ceil(need)))
   local y = -32
   for i, x in ipairs(list) do
     local r = row(i)
     r.l:ClearAllPoints(); r.r:ClearAllPoints()
     r.l:SetPoint("TOPLEFT", 10, y); r.r:SetPoint("TOPRIGHT", -10, y); r.r:SetJustifyH("RIGHT")
     -- (ligne longue, liste des classes : sur toute la largeur et sur plusieurs lignes)
-    r.l:SetPoint("RIGHT", win, "RIGHT", x[4] and -10 or -84, 0); r.l:SetWordWrap(x[4] and true or false)
+    r.l:SetPoint("RIGHT", win, "RIGHT", (x[4] or x[2] == "") and -10 or -(sw(r.r) + 24), 0); r.l:SetWordWrap(x[4] and true or false)
     r.l:SetText(x[1]); r.r:SetText(x[2])
     local c = x[3] or { 1, 1, 1 }
     r.l:SetTextColor(1, 1, 1); r.r:SetTextColor(c[1], c[2], c[3])
@@ -489,6 +502,7 @@ local function draw()
   win:SetHeight(8 - y)
   win:Show()
 end
+function ns.BGHelperShown() return win and win:IsShown() or false end
 ns._BGHelper = { draw = function() draw(); return win end, game = function() return game end, announce = onAnnounce } -- (tests)
 
 local f = CreateFrame("Frame")

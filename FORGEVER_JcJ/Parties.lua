@@ -320,6 +320,23 @@ local function fitLive(n)
   live:SetSize(math.min(560, math.ceil(need)), 38 + n * 18)
 end
 local function minutes(s) return math.max(1, math.floor(s / 60 + 0.5)) .. " min" end
+-- Tes gains depuis l'entrée, en une ligne (seulement ce qui a bougé, l'honneur toujours) : pour l'aide pendant la partie
+-- (ChampAide.lua), qui les montre dans sa fenêtre au lieu d'en ouvrir une deuxième
+function ns.BGGainsText()
+  if not (cur and ns.ConfortOn and ns:ConfortOn("bgStats") and ns:ConfortOn("bgLive")) then return nil end
+  local h1, hk = honorNow()
+  local p1 = pointsNow()
+  local mk1, rp = marksNow()
+  local parts = { ns.Tr("Honneur") .. " " .. plus(cur.h0 and h1 and hk == cur.hk and h1 - cur.h0) }
+  local function add(label, v) if v and v > 0 then parts[#parts + 1] = ns.Tr(label) .. " " .. plus(v) end end
+  add("Rang", cur.p0 and p1 and p1 - cur.p0)
+  add("Marques", cur.m0 and mk1 and mk1 - cur.m0)
+  add("Réputation", cur.r0 and rp and rp - cur.r0)
+  local st = store()
+  local d = st and st.days[date("%Y-%m-%d")]
+  if d then parts[#parts + 1] = string.format(ns.Tr("aujourd'hui %d/%d"), d.w, d.n) end
+  return ns.Tr("Tes gains :") .. " " .. table.concat(parts, "  ·  ")
+end
 local function drawLive()
   local on = ns.ConfortOn and ns:ConfortOn("bgStats") and ns:ConfortOn("bgLive")
   local qs = on and not cur and queues() or {}
@@ -330,6 +347,12 @@ local function drawLive()
   end
   live = live or buildLive()
   if liveClosed then return end
+  -- En partie avec l'aide ouverte : les gains sont dans sa fenêtre, une seule fenêtre à l'écran
+  if cur and ns.BGHelperShown and ns.BGHelperShown() then
+    live:Hide()
+    if not liveTick then liveTick = C_Timer.NewTicker(1, drawLive) end
+    return
+  end
   live:Paint()
   local st = store()
   if cur then

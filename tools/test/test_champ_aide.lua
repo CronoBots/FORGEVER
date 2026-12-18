@@ -57,7 +57,7 @@ C_AreaPoiInfo.GetAreaPOISecondsLeft = function() return nil end
 -- Score : fin estimée au rythme vu
 for _ = 1, 4 do NOW = NOW + 10; SCORE[1] = SCORE[1] + 10; SCORE[2] = SCORE[2] + 50; H.draw() end
 check("fin estimée : la Horde gagne", text():find("la Horde gagne", 1, true) ~= nil, text())
-check("points qui manquent", text():find("Il manque : Alliance 1860  ·  Horde 1600", 1, true) ~= nil, text())
+check("score en une ligne, sans « Il manque » (déjà dit par le score)", text():find("Il manque", 1, true) == nil and text():find("Alliance 140/2000  ·  Horde 400/2000", 1, true) ~= nil, text())
 -- Une base prise : le rythme repart de là (l'Alliance accélère, elle passe devant)
 NOW = NOW + 3; POI[2] = { name = "Scierie", textureIndex = 31 }; H.draw()
 NOW = NOW + 60; POI[2] = { name = "Scierie", textureIndex = 33 }; H.draw()
@@ -92,6 +92,12 @@ check("rang du tableau des scores : Alliance 6,0 avec 10 et 2", text():find("All
 SC[4].honorLevel = 8; NOW = NOW + 1; H.draw()
 check("rang du tableau des scores : Alliance 9,0", text():find("| rang 9,0", 1, true) ~= nil, text())
 check("classes de chaque camp", text():find("Chasseur 1", 1, true) ~= nil and text():find("Guerrier 1", 1, true) ~= nil, text())
+-- Chiffres tenus secrets par le jeu en partie (19/12/2026 : « 0 soigneur », « 0 coups fatals · 0 morts ») : pas montrés
+local keep = {}
+for i, s in ipairs(SC) do keep[i] = { s.talentSpec, s.healingDone, s.damageDone, s.roleAssigned }; s.talentSpec, s.healingDone, s.damageDone, s.roleAssigned = nil, nil, nil, nil end
+NOW = NOW + 1; H.draw()
+check("chiffres secrets : ni soigneurs ni totaux à zéro", text():find("soigneur", 1, true) == nil and text():find("coups fatals · ", 1, true) == nil and text():find("Horde : 2/15 joueurs | rang", 1, true) ~= nil, text())
+for i, s in ipairs(SC) do s.talentSpec, s.healingDone, s.damageDone, s.roleAssigned = keep[i][1], keep[i][2], keep[i][3], keep[i][4] end
 -- Totaux, objectifs, joueurs à surveiller, ta partie
 SC[1].killingBlows, SC[1].deaths, SC[1].stats = 7, 2, { { name = "Bases prises", pvpStatValue = 3, orderIndex = 1 } }
 SC[2].killingBlows, SC[2].deaths, SC[2].stats = 1, 4, { { name = "Bases prises", pvpStatValue = 1, orderIndex = 1 } }

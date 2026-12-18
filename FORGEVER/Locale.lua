@@ -4011,6 +4011,7 @@ WFO_LOCALE = { lang = "en", phrases = {
   ["Tes factions"] = "Your factions",
   ["Tes familiers"] = "Your pets",
   ["Tes faveurs marchandes"] = "Your Merchant's Favors",
+  ["Tes gains :"] = "Your gains:",
   ["Tes hauts faits de FORGEVER et le classement de leurs points : ta guilde, puis tous ceux qui ont l'addon et que tu as croisés en groupe"] = "Your FORGEVER achievements and the points ranking: your guild, then everyone with the addon you met in a group",
   ["Tes hauts faits, la guilde et les joueurs de l'addon croisés"] = "Your achievements, the guild and the addon players you met",
   ["Tes lieux utiles sur la carte du jeu. Passe la souris sur un repère pour le détail"] = "Useful places on the game map. Hover a marker for details",
