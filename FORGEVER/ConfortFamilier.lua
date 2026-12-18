@@ -35,7 +35,9 @@ local BOSS_MAX = { 3, 5, 8, 10, 15, 20 }
 local function shownInOfa(v) if v == nil then return nil end return not v end
 local function bossMaxOpts() local o = { { 0, "Tous" } }; for _, v in ipairs(BOSS_MAX) do o[#o + 1] = { v, tostring(v) } end return o end
 ns.ConfortDefine("donjons", "Champs de bataille", {
-  { key = "bgStats", label = "Noter chaque champ de bataille", desc = "Durée, victoire, honneur et points de rang gagnés à chaque partie. La page JcJ montre lequel rapporte le plus.", def = false },
+  { key = "bgStats", label = "Noter chaque champ de bataille", desc = "Durée, victoire, honneur, points de rang, marques, réputation et attente de chaque partie. La page JcJ montre lequel rapporte le plus.", def = false },
+  { key = "bgLive", parent = "bgStats", label = "Compteur pendant la file et la partie", desc = "Une petite fenêtre : en file, le temps d'attente en français ; en partie, la durée et ce que tu as déjà gagné.", def = false },
+  { key = "bgWeekly", parent = "bgStats", label = "Quête de la semaine", desc = "Comptée dans le champ de bataille le plus rentable, rappelée si tu ne l'as pas prise ou si elle est prête à rendre.", def = false },
 })
 ns.ConfortDefine("donjons", "Dans l'instance", {
   { key = "dungeonWindow", opt = "dungeonWindow", label = "Ouvrir la fenêtre du donjon en entrant", desc = "Une petite fenêtre avec les boss et le butin qui t'améliore." },

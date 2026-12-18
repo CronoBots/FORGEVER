@@ -79,5 +79,62 @@ check("option éteinte : une ligne pour l'allumer", findRow(rows(), "name", "Sav
 check("grade devant le pseudo : Garde de pierre Drakotan", ns:PvPRankedName("Drakotan-Hurlesang", 6, true) == "Garde de pierre Drakotan", ns:PvPRankedName("Drakotan-Hurlesang", 6, true))
 check("sans rang : le pseudo seul", ns:PvPRankedName("Drakotan-Hurlesang", 0, true) == "Drakotan")
 check("Alliance : Chevalier Zoé", ns:PvPRankedName("Zoé", 6, false) == "Chevalier Zoé", ns:PvPRankedName("Zoé", 6, false))
+-- Marques, réputation, parties du jour et de la semaine, attente en file, compteur, quête de la semaine (18/12/2026)
+ns:SetConfort("bgStats", true)
+local MARKS, REP = 10, 3000
+C_CurrencyInfo = { GetCurrencyListSize = function() return 2 end,
+  GetCurrencyListInfo = function(i) return i == 1 and { name = "Honneur", quantity = HONOR, currencyID = 1 } or { name = "Marque d'honneur du goulet des Chanteguerres", quantity = MARKS, currencyID = 2 } end }
+C_Reputation = C_Reputation or {}
+C_Reputation.GetFactionDataByID = function(id) return { reaction = 5, currentStanding = id == 889 and REP or 0 } end
+enter("Goulet des Chanteguerres", 489); NOW = NOW + 1200; MARKS, REP = MARKS + 3, REP + 70; HONOR = HONOR + 400; WINNER = 0
+FireEvent("UPDATE_BATTLEFIELD_STATUS", 1); leave(); WINNER = nil
+list = ns:BGStats(); for _, x in ipairs(list) do by[x.map] = x end
+check("marques gagnées notées par partie", by[489].marksGame and math.abs(by[489].marksGame - 3) < 0.01, by[489].marksGame)
+check("réputation gagnée notée à l'heure", by[489].repH and math.abs(by[489].repH - 210) < 0.5, by[489].repH)
+local today, week = ns:BGDays()
+check("parties d'aujourd'hui et de la semaine", today.n >= 1 and today.w >= 1 and week.n >= today.n, today.n .. "/" .. week.n)
+-- File d'attente : temps noté quand la place est proposée
+local QS, WAITED, EST = "queued", 0, 0
+GetMaxBattlefieldID = function() return 1 end
+GetBattlefieldStatus = function() return QS, "Bassin Arathi" end
+GetBattlefieldTimeWaited = function() return WAITED end
+GetBattlefieldEstimatedWaitTime = function() return EST end
+ns:SetConfort("bgLive", true)
+FireEvent("UPDATE_BATTLEFIELD_STATUS", 1)
+WAITED, EST = 95000, 300000; local live = ns._BGLive()
+
+check("en file : compteur en français avec le temps d'attente", live and live:IsShown() and live.title:GetText() == "En file : Bassin Arathi" and live.right:GetText() == "1:35" and live.l1:GetText() == "Attente estimée : ~5 min", live and (tostring(live.title:GetText()) .. " " .. tostring(live.right:GetText()) .. " " .. tostring(live.l1:GetText())))
+EST = 0; ns._BGLive(); check("attente que le jeu ne donne pas : dit en clair", live.l1:GetText() == "Attente estimée : le jeu ne la donne pas", live.l1:GetText())
+WAITED, QS = 240000, "confirm"; FireEvent("UPDATE_BATTLEFIELD_STATUS", 1); QS = "none"
+list = ns:BGStats(); for _, x in ipairs(list) do by[x.map] = x end
+check("attente notée pour ce champ de bataille", by[529].waitMin and math.abs(by[529].waitMin - 4) < 0.01, by[529].waitMin)
+-- En partie : durée et gains depuis l'entrée
+enter("Bassin Arathi", 529); NOW = NOW + 300; HONOR, MARKS = HONOR + 150, MARKS + 1
+live = ns._BGLive()
+check("en partie : durée et honneur gagné", live:IsShown() and live.title:GetText() == "Bassin Arathi" and live.right:GetText() == "5:00" and live.l1:GetText():find("Honneur +150", 1, true), tostring(live.right:GetText()) .. " " .. tostring(live.l1:GetText()))
+leave(); ns._BGLive(); check("sorti, plus en file : compteur caché", not live:IsShown())
+ns:SetConfort("bgLive", false)
+-- Quête de la semaine
+local QLOG = {}
+C_QuestLog.GetNumQuestLogEntries = function() return #QLOG end
+C_QuestLog.GetInfo = function(i) return QLOG[i] end
+local COMPLETE = false
+C_QuestLog.IsComplete = function() return COMPLETE end
+GetQuestLogRewardHonor = function() return 1500 end
+ns.CallToArms = function() return { name = "Bassin Arathi" } end
+ns:SetConfort("bgWeekly", true)
+SCREEN = {}
+enter("Bassin Arathi", 529)
+local function screen(t) for _, m in ipairs(SCREEN or {}) do if tostring(m):find(t, 1, true) then return true end end return false end
+check("champ de bataille de la semaine sans la quête : rappel à l'écran", screen("Quête de la semaine pas encore prise"), table.concat(SCREEN or {}, " | "))
+leave()
+QLOG = { { title = "Appel aux armes : bassin Arathi !", questID = 11339 } }
+list = ns:BGStats(); for _, x in ipairs(list) do by[x.map] = x end
+check("quête prise : son honneur compte dans le champ de bataille de la semaine", by[529].weeklyHonor == 1500)
+COMPLETE = true; FireEvent("QUEST_LOG_UPDATE")
+check("quête prête à rendre : rappel à l'écran", screen("Quête de la semaine prête à rendre"))
+ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()
+L = rows()
+check("page : la quête et son état", findRow(L, "sub", "prête à rendre") ~= nil and findRow(L, "name", "Tes parties") ~= nil)
 check("aucun message dans la discussion", #(CHAT or {}) == 0)
 if fails > 0 then error(fails .. " échec(s)") end

@@ -471,12 +471,32 @@ local function pointsNow()
   return (ns:PvPRankTotal(ns:PvPRank()) or 0) + (num(info.renownReputationEarned) or 0)
 end
 
+-- Marques (monnaies JcJ qui ne sont ni l'honneur ni le rang) et réputation des champs de bataille, en points bruts
+local function marksNow()
+  local p = ns.PvPInfo and select(2, pcall(ns.PvPInfo, ns))
+  if type(p) ~= "table" then return nil, nil end
+  local marks
+  for _, c in ipairs(p.currencies or {}) do
+    local low = c.name:lower()
+    -- (« Marque d'honneur du goulet » est une marque : seul l'honneur lui-même est écarté, avec les points de rang)
+    if not (isHonor(c.name) or low:find("rang", 1, true) or low:find("rank", 1, true)) then
+      marks = (marks or 0) + (num(c.qty) or 0)
+    end
+  end
+  local rep
+  for _, r in ipairs(p.reps or {}) do
+    local d = C_Reputation and call(C_Reputation.GetFactionDataByID, r.id)
+    if type(d) == "table" and num(d.currentStanding) then rep = (rep or 0) + d.currentStanding end
+  end
+  return marks, rep
+end
+
 local function store()
   if not (ns.db and ns.charKey) then return nil end
   ns.db.bgStats = ns.db.bgStats or {}
   local s = ns.db.bgStats[ns.charKey]
   if type(s) ~= "table" then s = { maps = {}, last = {} }; ns.db.bgStats[ns.charKey] = s end
-  s.maps, s.last = s.maps or {}, s.last or {}
+  s.maps, s.last, s.days, s.wait = s.maps or {}, s.last or {}, s.days or {}, s.wait or {}
   return s
 end
 
@@ -500,6 +520,9 @@ local function finish(now)
   -- (honneur lu de deux façons différentes, ou remis à zéro entre-temps : pas compté plutôt que faux)
   local honor = (c.h0 and h1 and hk == c.hk and h1 >= c.h0) and (h1 - c.h0) or nil
   local pts = (c.p0 and p1 and p1 >= c.p0) and (p1 - c.p0) or nil
+  local mk1, rp1 = marksNow()
+  local marks = (c.m0 and mk1 and mk1 >= c.m0) and (mk1 - c.m0) or nil
+  local rep = (c.r0 and rp1 and rp1 >= c.r0) and (rp1 - c.r0) or nil
   local s = store()
   if not s then return end
   local m = s.maps[c.map]
@@ -510,7 +533,16 @@ local function finish(now)
   -- (temps et gains comptés seulement sur les parties où le gain a pu être lu)
   if honor then m.honor, m.hn, m.hsec = m.honor + honor, m.hn + 1, (m.hsec or 0) + sec end
   if pts then m.pts, m.pn, m.psec = m.pts + pts, m.pn + 1, (m.psec or 0) + sec end
-  table.insert(s.last, 1, { map = c.map, t = time(), sec = math.floor(sec + 0.5), won = c.won, honor = honor, pts = pts })
+  if marks then m.marks, m.mn = (m.marks or 0) + marks, (m.mn or 0) + 1 end
+  if rep then m.rep, m.rn, m.rsec = (m.rep or 0) + rep, (m.rn or 0) + 1, (m.rsec or 0) + sec end
+  -- Parties du jour (gardées deux semaines) : aujourd'hui et cette semaine sur la page
+  local day = date("%Y-%m-%d")
+  local d = s.days[day] or { n = 0, w = 0, honor = 0 }
+  d.n, d.w, d.honor = d.n + 1, d.w + (c.won and 1 or 0), d.honor + (honor or 0)
+  s.days[day] = d
+  local old = date("%Y-%m-%d", time() - 14 * 86400)
+  for k in pairs(s.days) do if k < old then s.days[k] = nil end end
+  table.insert(s.last, 1, { map = c.map, t = time(), sec = math.floor(sec + 0.5), won = c.won, honor = honor, pts = pts, marks = marks, rep = rep })
   while #s.last > KEEP_LAST do table.remove(s.last) end
   if ns.RefreshHub then pcall(ns.RefreshHub, ns, "pvp") end
 end
@@ -523,7 +555,8 @@ local function look()
     if cur and cur.map ~= map then finish(now) end
     if not cur then
       local h0, hk = honorNow()
-      cur = { map = map, name = name, t0 = now, h0 = h0, hk = hk, p0 = pointsNow() }
+      local m0, r0 = marksNow()
+      cur = { map = map, name = name, t0 = now, h0 = h0, hk = hk, p0 = pointsNow(), m0 = m0, r0 = r0 }
     end
   elseif cur then
     finish(now)
@@ -540,13 +573,156 @@ local function over()
   cur.done = GetTime and GetTime() or nil
 end
 
+-- File d'attente (18/12/2026 : « le timer est indiqué en VO mais sans temps ») : le temps passé en file, noté pour chaque
+-- champ de bataille quand la place est proposée. Le jeu : GetBattlefieldStatus, GetBattlefieldTimeWaited (millisecondes),
+-- GetBattlefieldEstimatedWaitTime (millisecondes, 0 : il ne sait pas)
+local queued = {} -- [case de file] = { name, t }
+local function queues()
+  local out = {}
+  for i = 1, num(call(GetMaxBattlefieldID)) or 0 do
+    local status, name = call(GetBattlefieldStatus, i)
+    if status == "queued" and ns.isStr(name) and name ~= "" then
+      local waited, est = num(call(GetBattlefieldTimeWaited, i)), num(call(GetBattlefieldEstimatedWaitTime, i))
+      out[#out + 1] = { i = i, name = name, waited = waited and waited / 1000 or nil, est = est and est > 0 and est / 1000 or nil }
+    end
+  end
+  return out
+end
+local function readQueues()
+  if not (ns.ConfortOn and ns:ConfortOn("bgStats")) then queued = {} return end
+  for i = 1, num(call(GetMaxBattlefieldID)) or 0 do
+    local status, name = call(GetBattlefieldStatus, i)
+    if status == "queued" and ns.isStr(name) then
+      queued[i] = queued[i] or { name = name, t = time() }
+    elseif status == "confirm" and queued[i] then
+      local q, waited = queued[i], num(call(GetBattlefieldTimeWaited, i))
+      local sec = waited and waited / 1000 or (time() - q.t)
+      queued[i] = nil
+      local st = store()
+      if st and sec >= 0 and sec < 6 * 3600 then
+        local w = st.wait[q.name] or { n = 0, sec = 0 }
+        w.n, w.sec = w.n + 1, w.sec + sec
+        st.wait[q.name] = w
+      end
+    elseif status ~= "queued" then queued[i] = nil end
+  end
+end
+
+-- Quête de la semaine (« Appel aux armes ») : cherchée dans ton journal par son nom, son numéro gardé une fois vue ; son
+-- honneur compte dans le champ de bataille de la semaine. Rien n'est accepté ni rendu à ta place.
+local WEEKLY_WORDS = { "appel aux armes", "call to arms" }
+local function weeklyStore() local st = store(); if st then st.weekly = type(st.weekly) == "table" and st.weekly or {} end return st and st.weekly end
+function ns:BGWeekly()
+  if not (ns.ConfortOn and ns:ConfortOn("bgStats") and ns:ConfortOn("bgWeekly")) then return nil end
+  local w = weeklyStore()
+  if not w then return nil end
+  local Q = C_QuestLog
+  local out = { bg = ns.CallToArms and ns:CallToArms().name }
+  for i = 1, num(Q and call(Q.GetNumQuestLogEntries)) or 0 do
+    local info = call(Q.GetInfo, i)
+    local title = type(info) == "table" and not info.isHeader and ns.isStr(info.title) and info.title:lower()
+    if title then
+      for _, word in ipairs(WEEKLY_WORDS) do
+        if title:find(word, 1, true) and num(info.questID) then
+          out.qid, out.title, out.taken = info.questID, info.title, true
+          out.ready = call(Q.IsComplete, info.questID) == true
+          local h = num(call(GetQuestLogRewardHonor, info.questID))
+          if h and h > 0 then out.honor = h end
+          w.qid, w.title, w.honor, w.week = info.questID, info.title, out.honor or w.honor, ns.WeekKey and ns.WeekKey() or w.week
+        end
+      end
+    end
+  end
+  if not out.taken and num(w.qid) then
+    out.qid, out.title, out.honor = w.qid, w.title, w.honor
+    out.done = Q and call(Q.IsQuestFlaggedCompleted, w.qid) == true
+  end
+  return out
+end
+-- Rappels à l'écran (jamais dans la discussion) : prête à rendre ; ou, en entrant dans le champ de bataille de la
+-- semaine, pas prise
+local wasReady = false
+local function weeklyNotice(entering, bgName)
+  local q = ns:BGWeekly()
+  if not q then wasReady = false return end
+  if q.ready and not wasReady and ns.Notice then ns.Notice(ns.Tr("Quête de la semaine prête à rendre :") .. " " .. (q.title or "")) end
+  wasReady = q.ready == true
+  if entering and not q.taken and not q.done and q.bg and bgName and bgName:lower() == q.bg:lower() and ns.Notice then
+    ns.Notice(ns.Tr("Quête de la semaine pas encore prise :") .. " " .. q.bg)
+  end
+end
+
+-- Compteur à l'écran (option « Compteur pendant la file et la partie ») : en file, l'attente ; en partie, la durée et
+-- les gains depuis l'entrée. Lecture seule, une fois par seconde.
+local live, liveTick, liveClosed
+local function clock(s)
+  s = math.max(0, math.floor(s))
+  local h, m = math.floor(s / 3600), math.floor(s % 3600 / 60)
+  return h > 0 and string.format("%d:%02d:%02d", h, m, s % 60) or string.format("%d:%02d", m, s % 60)
+end
+local function plus(v) return v and v > 0 and ("+" .. ns.BigNum(math.floor(v + 0.5))) or "+0" end
+local function buildLive()
+  local w = ns.ConfortWindow("jcj", 250, 74, 0, function() liveClosed = true; if live then live:Hide() end end, { "TOP", 0, -150 })
+  local fs = ns.ConfortText
+  w.l1 = fs(w, "regular", 12); w.l1:SetPoint("TOPLEFT", 10, -32); w.l1:SetPoint("TOPRIGHT", -10, -32); w.l1:SetJustifyH("LEFT")
+  w.l2 = fs(w, "regular", 12); w.l2:SetPoint("TOPLEFT", 10, -50); w.l2:SetPoint("TOPRIGHT", -10, -50); w.l2:SetJustifyH("LEFT")
+  return w
+end
+local function drawLive()
+  local on = ns.ConfortOn and ns:ConfortOn("bgStats") and ns:ConfortOn("bgLive")
+  local qs = on and not cur and queues() or {}
+  if not on or (not cur and #qs == 0) then
+    liveClosed = false; if live then live:Hide() end
+    if liveTick then liveTick:Cancel(); liveTick = nil end
+    return
+  end
+  live = live or buildLive()
+  if liveClosed then return end
+  live:Paint()
+  local st = store()
+  if cur then
+    local now = GetTime and GetTime() or 0
+    local h1, hk = honorNow()
+    local p1 = pointsNow()
+    local mk1, rp1 = marksNow()
+    live.title:SetText(cur.name or "Champ de bataille")
+    live.right:SetText(clock((cur.done or now) - cur.t0))
+    live.l1:SetText(ns.Tr("Honneur") .. " " .. plus(cur.h0 and h1 and hk == cur.hk and h1 - cur.h0) .. "  ·  " .. ns.Tr("Rang") .. " " .. plus(cur.p0 and p1 and p1 - cur.p0))
+    local d = st and st.days[date("%Y-%m-%d")]
+    live.l2:SetText(ns.Tr("Marques") .. " " .. plus(cur.m0 and mk1 and mk1 - cur.m0) .. "  ·  " .. ns.Tr("Réputation") .. " " .. plus(cur.r0 and rp1 and rp1 - cur.r0)
+      .. (d and ("  ·  " .. string.format(ns.Tr("aujourd'hui %d/%d"), d.w, d.n)) or ""))
+  else
+    local q = qs[1]
+    live.title:SetText(ns.Tr("En file :") .. " " .. q.name)
+    live.right:SetText(clock(q.waited or (queued[q.i] and time() - queued[q.i].t) or 0))
+    live.l1:SetText(ns.Tr("Attente estimée :") .. " " .. (q.est and ("~" .. math.max(1, math.floor(q.est / 60 + 0.5)) .. " min") or ns.Tr("le jeu ne la donne pas")))
+    local w = st and st.wait[q.name]
+    live.l2:SetText(w and w.n > 0 and (ns.Tr("Attente moyenne notée :") .. " " .. math.max(1, math.floor(w.sec / w.n / 60 + 0.5)) .. " min") or ns.Tr("Première attente notée pour ce champ de bataille"))
+  end
+  live:Show()
+  if not liveTick then liveTick = C_Timer.NewTicker(1, drawLive) end
+end
+ns._BGLive = function() drawLive(); return live end -- (tests)
+
 local f = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "UPDATE_BATTLEFIELD_STATUS", "PVP_MATCH_COMPLETE",
-  "UPDATE_BATTLEFIELD_SCORE" }) do pcall(f.RegisterEvent, f, e) end
+  "UPDATE_BATTLEFIELD_SCORE", "QUEST_LOG_UPDATE" }) do pcall(f.RegisterEvent, f, e) end
 f:SetScript("OnEvent", function(_, event)
-  if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then look()
-  elseif cur then over() end
+  if event == "QUEST_LOG_UPDATE" then
+    if ns.ConfortOn and ns:ConfortOn("bgWeekly") then weeklyNotice(false) end
+    return
+  end
+  if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+    local was = cur
+    look()
+    if cur and not was then weeklyNotice(true, cur.name) end
+  else
+    if event == "UPDATE_BATTLEFIELD_STATUS" then readQueues() end
+    if cur then over() end
+  end
+  drawLive()
 end)
+if ns.ConfortWhen then ns.ConfortWhen({ "bgStats", "bgLive" }, function() drawLive() end) end
 
 -- Pour la page JcJ : un champ de bataille par ligne, le plus rentable d'abord.
 -- { map, name, n, w, winPct, min (durée moyenne), honorH, ptsH (par heure, nil si jamais lu), best = "honor"/"pts" }
@@ -560,7 +736,21 @@ function ns:BGStats()
         min = m.sec / m.n / 60 }
       if (m.hn or 0) > 0 and (m.hsec or 0) > 0 then x.honorH = m.honor / m.hsec * 3600; x.honorGame = m.honor / m.hn end
       if (m.pn or 0) > 0 and (m.psec or 0) > 0 then x.ptsH = m.pts / m.psec * 3600; x.ptsGame = m.pts / m.pn end
+      if (m.mn or 0) > 0 then x.marksGame = m.marks / m.mn end
+      if (m.rn or 0) > 0 and (m.rsec or 0) > 0 then x.repH = m.rep / m.rsec * 3600 end
+      local wt = s.wait[x.name]
+      if type(wt) == "table" and (wt.n or 0) > 0 then x.waitMin = wt.sec / wt.n / 60 end
       out[#out + 1] = x
+    end
+  end
+  -- Quête de la semaine pas encore rendue : sa prochaine partie rapporte aussi l'honneur de la quête
+  local q = ns.BGWeekly and ns:BGWeekly()
+  if q and q.bg and q.honor and not q.done then
+    for _, x in ipairs(out) do
+      if x.name:lower() == q.bg:lower() and x.honorGame and x.min > 0 then
+        x.weeklyHonor = q.honor
+        x.honorH = (x.honorGame + q.honor) / (x.min / 60)
+      end
     end
   end
   table.sort(out, function(a, b)
@@ -576,6 +766,22 @@ function ns:BGStats()
   if bh then bh.bestHonor = true end
   if bp then bp.bestPts = true end
   return out, s.last
+end
+-- Parties d'aujourd'hui et de cette semaine (lundi au dimanche) : { n, w, honor }
+function ns:BGDays()
+  local s = store()
+  local today, week = { n = 0, w = 0, honor = 0 }, { n = 0, w = 0, honor = 0 }
+  if not s then return today, week end
+  local t = date("*t")
+  local monday = date("%Y-%m-%d", time() - ((t.wday + 5) % 7) * 86400)
+  local key = date("%Y-%m-%d")
+  for k, d in pairs(s.days) do
+    if type(d) == "table" and k >= monday then
+      week.n, week.w, week.honor = week.n + (d.n or 0), week.w + (d.w or 0), week.honor + (d.honor or 0)
+      if k == key then today.n, today.w, today.honor = d.n or 0, d.w or 0, d.honor or 0 end
+    end
+  end
+  return today, week
 end
 function ns:BGStatsClear()
   if ns.db and ns.db.bgStats and ns.charKey then ns.db.bgStats[ns.charKey] = nil end

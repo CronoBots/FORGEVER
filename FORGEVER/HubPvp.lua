@@ -358,13 +358,33 @@ PAGE_FUNCS.pvp = function()
     list[#list + 1] = { title = "Joue une partie : elle sera notée ici", quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
       sub = "Honneur et points de rang gagnés à l'heure, pour chaque champ de bataille." }
   end
+  if ns:ConfortOn("bgStats") then
+    local today, week = ns:BGDays()
+    if week.n > 0 then
+      list[#list + 1] = { title = "Tes parties", quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_02",
+        sub = string.format(ns.Tr("Aujourd'hui : %d (%d gagnées) · Cette semaine : %d (%d gagnées)"), today.n, today.w, week.n, week.w),
+        right = int(week.honor) .. " " .. ns.Tr("honneur"), right2 = ns.Tr("cette semaine") }
+    end
+    local q = ns.BGWeekly and ns:BGWeekly()
+    if q then
+      local state = q.done and "faite cette semaine" or q.ready and "prête à rendre" or q.taken and "en cours" or "pas encore prise"
+      list[#list + 1] = { title = q.title or "Quête de la semaine", quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_Note_02",
+        sub = ns.Tr("Quête de la semaine") .. (q.bg and (" · " .. q.bg) or "") .. " · " .. ns.Tr(state),
+        right = q.honor and ("+" .. int(q.honor) .. " " .. ns.Tr("honneur")) or nil }
+    end
+  end
   for _, x in ipairs(bgs) do
     local best = (x.bestHonor and x.bestPts) and "le plus rentable" or x.bestHonor and "le plus d'honneur" or x.bestPts and "le plus de points de rang" or nil
     local per = {}
     if x.honorH then per[#per + 1] = int(math.floor(x.honorH + 0.5)) .. " honneur/h" end
     if x.ptsH then per[#per + 1] = int(math.floor(x.ptsH + 0.5)) .. " points/h" end
     list[#list + 1] = { title = x.name, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"),
-      sub = string.format("%d partie%s · %.0f %% gagnées · %.0f min", x.n, x.n > 1 and "s" or "", x.winPct, x.min) .. (best and (" · |cff40ff40" .. best .. "|r") or ""),
+      sub = string.format("%d partie%s · %.0f %% gagnées · %.0f min", x.n, x.n > 1 and "s" or "", x.winPct, x.min)
+        .. (x.waitMin and (" · " .. string.format(ns.Tr("attente %d min"), math.max(1, math.floor(x.waitMin + 0.5)))) or "")
+        .. (x.marksGame and x.marksGame > 0 and (" · " .. string.format(ns.Tr("%.1f marques/partie"), x.marksGame)) or "")
+        .. (x.repH and x.repH > 0 and (" · " .. int(math.floor(x.repH + 0.5)) .. " " .. ns.Tr("réputation/h")) or "")
+        .. (x.weeklyHonor and (" · " .. ns.Tr("quête de la semaine comptée")) or "")
+        .. (best and (" · |cff40ff40" .. best .. "|r") or ""),
       right = #per > 0 and per[1] or "—", right2 = per[2] }
   end
   list[#list + 1] = { header = "Monnaies" }
