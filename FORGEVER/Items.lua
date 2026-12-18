@@ -837,8 +837,9 @@ local function headReason(v, nxt, tied)
 end
 -- Liste suivie (page Meilleur équipement, propre à chaque jeu de talents) : « pre » avant raid (par défaut, sans le butin
 -- de raid), « raid » avec le butin de raid (BisConsensus.lua, BIS_RAID : WoWSims et Wowhead ; une spé sans liste de raid
--- est classée par ses poids de stats), « pvp » les récompenses JcJ seules (aucune source ne publie de liste JcJ pour
--- Forever : les pièces de grade de ta classe, rangées par tes poids de stats, avec le grade requis ; choix du 18/12/2026)
+-- est classée par ses poids de stats), « pvp » les récompenses JcJ de ta classe et les pièces de la liste JcJ de ForeverDB
+-- (BIS_PVP, poids de stats JcJ propres au site, en attendant une vraie source JcJ ; choix du 18/12/2026), rangées par tes
+-- poids de stats, la tête de liste de ForeverDB en premier
 local MODES = { raid = true, pvp = true }
 function ns:BisMode()
   local t = self.db and self.db.bisMode
@@ -853,7 +854,7 @@ function ns:SetBisMode(m)
 end
 -- Classement des sources de la liste suivie pour une spé ; nil : pas de classement des sources
 local function sourceRanking(key, mode)
-  if mode == "pvp" then return nil end
+  if mode == "pvp" then return ns.BIS_PVP and ns.BIS_PVP[key] end
   if mode == "raid" then return ns.BIS_RAID and ns.BIS_RAID[key] end
   return ns.BIS_CONSENSUS and ns.BIS_CONSENSUS[key]
 end
@@ -946,7 +947,7 @@ local function groupList(self, g, key)
           seen[d.id] = true
           -- (liste d'avant raid : sans le butin de raid)
           local raid = isRaidItem(d)
-          local keep = mode == "raid" or (mode == "pre" and not raid) or (mode == "pvp" and isPvPItem(d))
+          local keep = mode == "raid" or (mode == "pre" and not raid) or (mode == "pvp" and (isPvPItem(d) or mayHead(key, d.id)))
           local sc = keep and self:ScoreItem("wfo:" .. d.id, { profileKey = key, intrinsic = true })
           if ns.isNum(sc) then
             local x = { id = d.id, s = sc } -- (bis et raid seulement quand c'est vrai : moins de mémoire)
@@ -961,7 +962,7 @@ local function groupList(self, g, key)
     -- variante que les guides ne traitent pas) : elles valent au moins la meilleure autre pièce de l'emplacement
     -- (liste de raid : butin de raid compris).
     local bestPre = 0
-    for _, x in ipairs(scores) do if not x.bis and (mode == "raid" or not x.raid) and x.s > bestPre then bestPre = x.s end end
+    for _, x in ipairs(scores) do if not x.bis and (mode ~= "pre" or not x.raid) and x.s > bestPre then bestPre = x.s end end
     for _, x in ipairs(scores) do if x.bis and x.s < bestPre + 0.1 then x.s = bestPre + 0.1 end end
     table.sort(scores, function(a, b) if a.s ~= b.s then return a.s > b.s end return a.id < b.id end) -- (à égalité : toujours le même ordre)
     entry = { list = scores, bestPre = bestPre }
@@ -1099,6 +1100,7 @@ function ns:BisReason(id, key)
   -- Liste de raid d'une seule source : son nom plutôt que « 1er choix d'une source sur 1 »
   local rs = self:BisMode() == "raid" and ns.BIS_RAID_SOURCES and ns.BIS_RAID_SOURCES[key]
   if rs and #rs == 1 then return rs[1] == "wowsims" and "set de raid simulé par WoWSims" or "liste de raid de Wowhead" end
+  if self:BisMode() == "pvp" and sources then return "liste JcJ de ForeverDB" end
   return sources and why or "simulation WoWSims"
 end
 
@@ -1198,11 +1200,11 @@ function ns:SlotRank(link, key)
   key = key or self:GetProfileKey()
   local g, entry = groupEntry(self, link, key)
   if not g then return nil end
-  -- Liste d'avant raid : le butin de raid n'y a pas de rang ; liste JcJ : seules les récompenses JcJ en ont un
+  -- Liste d'avant raid : le butin de raid n'y a pas de rang ; liste JcJ : les récompenses JcJ et la liste de ForeverDB
   local mode = self:BisMode()
   if mode ~= "raid" then
     local d = ns.DBItem(ns.GetItemID(link))
-    if d and ((mode == "pre" and isRaidItem(d)) or (mode == "pvp" and not isPvPItem(d))) then return nil end
+    if d and ((mode == "pre" and isRaidItem(d)) or (mode == "pvp" and not isPvPItem(d) and not mayHead(key, ns.GetItemID(link)))) then return nil end
     if not d and mode == "pvp" then return nil end
   end
   local scores = entry.list

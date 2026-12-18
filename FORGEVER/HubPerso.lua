@@ -313,14 +313,16 @@ local function bisPage()
   -- Liste suivie : avant raid ou raid (demandé le 18/12/2026) ; elle vaut aussi pour les rangs des infobulles
   local mode = ns:BisMode()
   local noRaid = mode == "raid" and not ns:BisSourceRanking(key)
-  hub.pageSub:SetText(mode == "pvp" and ("Les récompenses JcJ de ta classe, rangées pour " .. specName .. " par tes poids de stats, avec le grade qu'il faut pour les acheter.")
+  local pvpList = mode == "pvp" and ns:BisSourceRanking(key)
+  hub.pageSub:SetText(pvpList and ("Les récompenses JcJ de ta classe et la liste JcJ de ForeverDB pour " .. specName .. ", en attendant une source JcJ plus sûre ; le grade requis est indiqué.")
+    or mode == "pvp" and ("Les récompenses JcJ de ta classe, rangées pour " .. specName .. " par tes poids de stats, avec le grade qu'il faut pour les acheter.")
     or noRaid and ("Pas encore de liste de raid des guides pour " .. specName .. " : les objets, butin de raid compris, sont classés par tes poids de stats.")
     or ("Les 5 meilleurs objets de chaque emplacement pour " .. specName .. (mode == "raid" and ", butin de raid compris" or ", sans le butin de raid") ..
     " (même rang que l'infobulle) ; ta pièce portée dessous si elle n'en fait pas partie."))
   clearToolbar()
   ns._ToolChoice(1, "Liste", { { "pre", "Avant raid" }, { "raid", "Raid" }, { "pvp", "JcJ" } }, mode, function(v)
     ns:SetBisMode(v); resetScroll(); ns:ShowHub("upgrades")
-  end).tip = "Avant raid : donjons, artisanat, réputation, monde. Raid : avec le butin de raid. JcJ : les récompenses de grade. Les rangs des infobulles suivent ce choix."
+  end).tip = "Avant raid : donjons, artisanat, réputation, monde. Raid : avec le butin de raid. JcJ : les récompenses de grade et la liste JcJ de ForeverDB. Les rangs des infobulles suivent ce choix."
   local entries = {}
   for _, k in ipairs(keys) do
     local pr = ns.PROFILES[k]

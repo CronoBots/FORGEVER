@@ -59,6 +59,23 @@ Depuis le 13 décembre, des pages de Wowhead ont deux onglets par emplacement (�
 colonne « Rank » : `wowhead_extract.js` lit l'onglet d'avant raid, puis met en tête les rangs Pre-raid BiS/Technical et
 les pièces de l'ensemble d'avant raid de la page.
 
+## Classement « JcJ » (depuis le 18 décembre 2026)
+
+Aucune source de confiance ne publie de liste JcJ pour Forever (Wowhead, Icy Veins, Method, Overgear : seulement les
+champs de bataille et les grades ; Skill Capped : 14 spés, listes d'avant raid « en cours » du 25 novembre, conditions
+d'utilisation introuvables ; Mobalytics : conditions interdisant la reprise). À la demande du 18/12/2026, la liste JcJ
+reprend celle de ForeverDB en attendant mieux :
+
+| Source | Fichier | Contenu |
+|---|---|---|
+| ForeverDB | `foreverdb-pvp.json` | section « Gear at level 60 » de https://foreverdb.net/class/<Classe>/<spé>?ht=guides&gs=pvp, 27 spés, ordre de la page |
+
+Limites, dites au joueur : objets rangés par les poids de stats JcJ propres au site (marqués « ForeverDB's own, not
+Blizzard's ») ; une partie des objets cités vient de Classic (Season of Discovery) et n'existe pas dans Forever : écartés
+par `gen_consensus.py` comme tout objet absent de la base. Licence : GNU GPL v3, « Data from ForeverDB » (voir NOTICE.md).
+Les variantes (Fureur deux mains, ours, Givrefeu…) reprennent la liste de leur spé de base. Relevé : script de console
+lancé sur chaque page (titres H4 de la section, liens `/item/<id>`), comme pour Wowhead.
+
 ## Sources examinées et écartées (8 décembre 2026)
 
 | Source | Raison |

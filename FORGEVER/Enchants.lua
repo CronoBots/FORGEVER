@@ -117,6 +117,27 @@ local function fits(e, slot, link)
   return true
 end
 
+-- Liste JcJ suivie (page Meilleur équipement) : les enchantements que les joueurs JcJ posent, qui ne se chiffrent pas en
+-- stats. Bottes : Vitesse (+8 % de vitesse de déplacement ; Vitesse mineure n'en donne que 4 % dans Forever) pour toutes
+-- les spés ; cape : Résistance supérieure pour les lanceurs de sorts et les soigneurs ; arme : Croisé pour la mêlée et les
+-- chasseurs (les druides farouches et les paladins Vindicte ont leurs propres choix : leurs stats décident).
+-- Source : Skill Capped, « WoW Forever PvP Gear Guide », Enchants by Role (relu le 18/12/2026) ; vitesses : Wowhead Forever.
+local PVP_NO_CRUSADER = { DRUID_FERAL = true, DRUID_BEAR = true, PALADIN_RET = true }
+local function pvpPicks(slot, key)
+  local p = ns.PROFILES and ns.PROFILES[key] or {}
+  if slot == 8 then return { 8737, 911 } end
+  if slot == 15 and (p.hit == "spell" or (not p.dps and not p.threat)) then return { 1888 } end
+  if slot == 16 and not PVP_NO_CRUSADER[key] and not p.threat and (p.dps == "melee" or p.dps == "ranged") then return { 1900 } end
+end
+-- Enchantement JcJ à conseiller pour l'emplacement, ou nil (liste JcJ non suivie, ou rien de propre au JcJ ici)
+function ns:PvPEnchant(slot, link)
+  if not self.BisMode or self:BisMode() ~= "pvp" then return nil end
+  for _, id in ipairs(pvpPicks(slot, self:GetProfileKey()) or {}) do
+    local e = ns.EnchantByEffect(id)
+    if e and fits(e, slot, link) and (not ns.EnchantObtainable or ns.EnchantObtainable(e)) then return e end
+  end
+end
+
 -- Meilleur enchantement chiffrable pour l'emplacement (et l'objet porté), et l'enchantement actuel
 function ns:BestEnchant(slot, link)
   local key = self:GetProfileKey()
@@ -127,6 +148,9 @@ function ns:BestEnchant(slot, link)
       if s > bestScore then best, bestScore = e, s end
     end
   end
+  -- Liste JcJ : l'enchantement JcJ passe devant tout enchantement à stats
+  local pvp = self:PvPEnchant(slot, link)
+  if pvp then best, bestScore = pvp, bestScore + 1 end
   -- Lunettes : bonus de dégâts à distance (pas des stats) ; la meilleure est celle de plus haut rang
   if slot == 18 and not best then
     local rank = { ["Crude Scope"] = 1, ["Standard Scope"] = 2, ["Accurate Scope"] = 3, ["Deadly Scope"] = 4, ["Sniper Scope"] = 5 }
@@ -149,16 +173,18 @@ end
 -- { { e, score, cur (celui posé), ok (obtenable dans Forever) } }
 function ns:SlotEnchants(slot, link)
   local key = self:GetProfileKey()
+  local pvp = self:PvPEnchant(slot, link) -- (liste JcJ : en tête)
   local curId = link and ns.GetEnchantID(link) or 0
   local out = {}
   for _, e in ipairs(load()) do
     if fits(e, slot, link) then
-      out[#out + 1] = { e = e, score = self:StatsScore(e.stats, key) or 0, cur = curId > 0 and e.effect == curId,
+      out[#out + 1] = { e = e, score = self:StatsScore(e.stats, key) or 0, pvp = pvp == e or nil, cur = curId > 0 and e.effect == curId,
         ok = not ns.EnchantObtainable or ns.EnchantObtainable(e) and true or false }
     end
   end
   table.sort(out, function(a, b)
     if a.ok ~= b.ok then return a.ok end
+    if (a.pvp or false) ~= (b.pvp or false) then return a.pvp or false end
     if a.score ~= b.score then return a.score > b.score end
     return a.e.effect < b.e.effect
   end)
@@ -177,12 +203,15 @@ function ns:EnchantAdvice()
       -- Enchantement actuel sans stats chiffrables (effet, dégâts…) ou absent de la base : sa valeur est
       -- inconnue, on ne conseille pas de le remplacer par un enchantement à stats
       local unmeasured = curId > 0 and (not cur or next(cur.stats) == nil)
-      if curId > 0 and (ns.PROC_ENCHANTS[curId] or unmeasured) then status = "proc"
+      -- (liste JcJ : l'enchantement JcJ se conseille aussi à la place d'un enchantement à effet, Vitesse mineure comprise)
+      local pvp = self:PvPEnchant(slot, link)
+      if pvp then status = curId == pvp.effect and "ok" or curId == 0 and "missing" or "better"
+      elseif curId > 0 and (ns.PROC_ENCHANTS[curId] or unmeasured) then status = "proc"
       elseif curId == 0 then status = best and "missing" or "none"
       elseif best and bs > cs + 0.05 then status = "better"
       else status = "ok" end
       local easy, es
-      if status == "better" or status == "missing" then
+      if (status == "better" or status == "missing") and not pvp then
         easy, es = self:BestEasyEnchant(slot, link)
         if easy == best or not easy or es <= cs + 0.05 then easy, es = nil, nil end
       end
@@ -548,7 +577,7 @@ local function drawEnchWin()
     r:Fill(x, { icon = enchIcon(x.e) or "Interface\\Icons\\INV_Enchant_EssenceMagicLarge",
       name = (x.cur and "|cff40ff40✓ |r" or "") .. ns:EnchantName(x.e) .. (st ~= "" and ("  |cffb0b0b0" .. st .. "|r") or ""),
       color = not x.ok and { 0.55, 0.55, 0.55 } or nil,
-      info = x.score > 0.05 and string.format("+%.1f", x.score) or "—",
+      info = x.pvp and "JcJ" or x.score > 0.05 and string.format("+%.1f", x.score) or "—",
       tip = tipOf(x, st) })
   end, ns.FrEn("Aucun enchantement pour cet emplacement.", "No enchantment for this slot."))
 end

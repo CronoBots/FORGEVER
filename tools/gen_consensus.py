@@ -72,10 +72,10 @@ PROF = {"affliction-warlock": "WARLOCK_AFF", "arcane-mage": "MAGE_ARCANE", "arms
 sims = {}
 for m in re.finditer(r"^  (\w+) = \{([^}]*)\}", open(os.path.join(ADDON, "BisData.lua"), encoding="utf-8").read(), re.M):
     sims[m.group(1)] = [int(x) for x in re.findall(r"\[(\d+)\]", m.group(2))]
-guides, raid_guides = {}, {}
+guides, raid_guides, pvp_guides = {}, {}, {}
 for f in sorted(glob.glob(os.path.join(ROOT, "tools", "bis_sources", "*.json"))):
     d = json.load(open(f, encoding="utf-8"))
-    (raid_guides if d["source"].endswith("-raid") else guides)[d["source"]] = d
+    (raid_guides if d["source"].endswith("-raid") else pvp_guides if d["source"].endswith("-pvp") else guides)[d["source"]] = d
 # WoWSims : sets avec le butin de raid (BisData.lua, BIS_RAID_SETS)
 raid_sims = {}
 bd = open(os.path.join(ADDON, "BisData.lua"), encoding="utf-8").read()
@@ -160,7 +160,8 @@ def ranking(spec, g, src=None, least=2):
             cited[i] += 1
             places[i].append(1 if s == "wowsims" else pos + 1)
             if s == "wowsims" or pos < k: top[i] += 1
-    rows = [(i, top[i], n, cited[i], sum(places[i]) / len(places[i])) for i in cited if top[i] >= 1 or cited[i] >= 2]
+    # (une seule source : toute sa liste, dans son ordre)
+    rows = [(i, top[i], n, cited[i], sum(places[i]) / len(places[i])) for i in cited if top[i] >= 1 or cited[i] >= 2 or n == 1]
     rows.sort(key=lambda r: (-r[1], -r[3], r[4], r[0]))
     return rows
 
@@ -242,6 +243,44 @@ for spec, prof in sorted(PROF.items(), key=lambda kv: kv[1]):
     if raid_srcs.get(spec): out.append(f"  {prof} = {{ " + ", ".join(f'"{x}"' for x in raid_srcs[spec]) + " },")
 for prof in sorted(set(raid_sims) - set(PROF.values())): out.append(f'  {prof} = {{ "wowsims" }},')
 out += ["}", ""]
+
+# Classement « JcJ » : la liste JcJ de ForeverDB (foreverdb-pvp.json, poids de stats JcJ propres au site), en attendant une
+# vraie source JcJ (choix du 18/12/2026). Variantes : la liste de la spé de base.
+PVP_PROF = dict(PROF, **{"feral-druid": "DRUID_FERAL"})
+PVP_ALIAS = {"DRUID_BEAR": "DRUID_FERAL", "HUNTER_SV": "HUNTER_SV_WEAVE", "HUNTER_SV_MELEE": "HUNTER_SV_WEAVE",
+             "MAGE_ARCANE_FIRE": "MAGE_ARCANE", "MAGE_FROSTFIRE": "MAGE_FROST", "MAGE_FROST_AM": "MAGE_FROST",
+             "ROGUE_COMBAT_BS": "ROGUE_COMBAT", "ROGUE_COMBAT_VENOM": "ROGUE_COMBAT", "ROGUE_HEMO_SF": "ROGUE_SUB",
+             "WARRIOR_FURY_2H": "WARRIOR_FURY", "WARLOCK_DEMO": "WARLOCK_DEMO_FIRE", "WARLOCK_SMRUIN": "WARLOCK_AFF",
+             "PALADIN_SHOCK": "PALADIN_HOLY"}
+pvp_lists, pvp_done = defaultdict(dict), []
+for s_, d in pvp_guides.items():
+    for spec, sd in d["specs"].items():
+        prof = PVP_PROF.get(spec)
+        if not prof: print("JcJ : spé inconnue", spec); continue
+        tmp = defaultdict(list)
+        for slot, l in sd["slots"].items():
+            for i in l:
+                g = group_of(ALIAS.get(i, i), slot)
+                if g and i not in tmp[g]: tmp[g].append(i)
+        for g, l in tmp.items(): pvp_lists[(prof, g)][s_] = l
+        if tmp: pvp_done.append(prof)
+out += ["-- Classement « JcJ » (page Meilleur équipement, choix JcJ) : mêmes colonnes, depuis la liste JcJ de ForeverDB",
+        "-- (« Data from ForeverDB », licence GPL v3 ; poids de stats JcJ propres au site), en attendant une vraie source JcJ.",
+        "-- Les variantes reprennent la liste de leur spé de base.",
+        f'ns.BIS_PVP_READ = "{min((d.get("read") or "") for d in pvp_guides.values()) if pvp_guides else ""}"',
+        "ns.BIS_PVP = {"]
+for prof in sorted(set(pvp_done)):
+    out.append(f"  {prof} = {{")
+    for g in ORDER:
+        rows = ranking(prof, g, pvp_lists, 1)
+        if not rows: continue
+        lk = g if g[0].isalpha() else f'["{g}"]'
+        out.append(f"    {lk} = {{ " + " ".join(f"{{ {r[0]}, {r[1]}, {r[2]}, {r[3]}, {j + 1} }}," for j, r in enumerate(rows)) + " },")
+    out.append("  },")
+out.append("}")
+for a, b in sorted(PVP_ALIAS.items()):
+    if b in pvp_done: out.append(f"ns.BIS_PVP.{a} = ns.BIS_PVP.{b}")
+out += [""]
 fx += ["}", ""]
 open(os.path.join(ADDON, "BisConsensus.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(out))
 open(os.path.join(ROOT, "tools", "test", "bis_heads.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(fx))
@@ -250,3 +289,4 @@ print("écartés (hors base, pas encore ouverts, main gauche à une main) :", di
 print("objets en tête :", " ".join(report))
 print("décidés par :", dict(how), ("| ex aequo : " + " ".join(ties)) if ties else "")
 print("classement de raid (profil:sources) :", " ".join(rreport))
+print("classement JcJ :", len(set(pvp_done)), "spés")

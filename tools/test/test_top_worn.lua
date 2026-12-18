@@ -82,20 +82,30 @@ local k = ns:GetProfileKey()
 local sub = clean(hub.pageSub._text)
 if ns.BIS_RAID[k] then check("raid : liste des sources, butin de raid compris", sub:find("butin de raid compris", 1, true), sub)
 else check("raid sans liste des guides : dit en clair", sub:find("Pas encore de liste de raid", 1, true), sub) end
--- JcJ : seulement les récompenses JcJ, avec le grade requis (choix du 18/12/2026)
+-- JcJ : les récompenses JcJ et la liste JcJ de ForeverDB (choix du 18/12/2026), avec le grade requis
 ns:SetBisMode("pvp"); ns:ShowHub("upgrades")
-local onlyPvp, nPvp = true, 0
+local pvpList = ns.BIS_PVP[ns:GetProfileKey()]
+local listed = {}
+for _, l in pairs(pvpList or {}) do for _, v in ipairs(l) do listed[v[1]] = true end end
+local onlyPvp, nPvp, nFdb = true, 0, 0
 for _, g in ipairs(ns:SlotTop(5)) do
   for _, x in ipairs(g.items) do
     local d = ns.DBItem(x.id); nPvp = nPvp + 1
-    if not (d and d.src:sub(1, 1) == "p") then onlyPvp = false end
+    if listed[x.id] then nFdb = nFdb + 1
+    elseif not (d and d.src:sub(1, 1) == "p") then onlyPvp = false end
   end
 end
-check("JcJ : uniquement des récompenses JcJ", onlyPvp and nPvp > 0, nPvp)
+check("JcJ : liste de ForeverDB pour la spé", pvpList ~= nil)
+check("JcJ : uniquement des récompenses JcJ et des pièces de la liste ForeverDB", onlyPvp and nPvp > 0 and nFdb > 0, nPvp .. "/" .. nFdb)
+local headId
+for _, g in ipairs(ns:SlotTop(5)) do if g.items[1] and listed[g.items[1].id] and ns:IsRankBis(g.items[1].id) then headId = g.items[1].id break end end
+check("JcJ : la tête de liste de ForeverDB est en tête, raison nommée", headId and ns:BisReason(headId) == "liste JcJ de ForeverDB", headId and ns:BisReason(headId))
+check("JcJ : le sous-titre nomme ForeverDB", clean(hub.pageSub._text):find("ForeverDB", 1, true) ~= nil, clean(hub.pageSub._text))
+check("JcJ : les variantes reprennent la liste de leur spé", ns.BIS_PVP.WARRIOR_FURY_2H == ns.BIS_PVP.WARRIOR_FURY and ns.BIS_PVP.DRUID_BEAR == ns.BIS_PVP.DRUID_FERAL)
 local subs = {}
 for _, sct in ipairs(sections()) do for _, r in ipairs(sct.rows) do subs[#subs + 1] = r.sub end end
 check("JcJ : le grade requis est écrit", table.concat(subs, "\n"):find("JcJ : ", 1, true) ~= nil)
-check("JcJ : le butin de raid n'a pas de rang", ns:SlotRank("wfo:" .. raidLoot) == nil)
+check("JcJ : le butin de raid hors liste ForeverDB n'a pas de rang", listed[raidLoot] or ns:SlotRank("wfo:" .. raidLoot) == nil)
 check("JcJ : la barre le montre", toolbar():find("Liste : JcJ", 1, true) == 1, toolbar())
 ns:SetBisMode("pre"); ns:ShowHub("upgrades")
 check("retour à l'avant raid", ns:BisMode() == "pre" and not hasRaid() and toolbar():find("Liste : Avant raid", 1, true) == 1)
