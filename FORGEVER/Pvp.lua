@@ -317,9 +317,10 @@ end
 ---------------------------------------------------------------------------
 local WEEK, CALL_START = 7 * 86400, 1776758400 -- (21/04/2026 08:00 UTC)
 local CALLS = {
-  { bg = 1157, day = 1840, fr = "Îles des Sombrelances", en = "Darkspear Islands", icon = 462827 },
-  { bg = 3, day = 1841, fr = "Bassin Arathi", en = "Arathi Basin", icon = "Interface\\Icons\\INV_Jewelry_Amulet_07" },
-  { bg = 2, day = 1842, fr = "Goulet des Chanteguerres", en = "Warsong Gulch", icon = "Interface\\Icons\\INV_Misc_Rune_07" },
+  -- (map : numéro d'instance, BattlemasterListXMap.db2)
+  { bg = 1157, day = 1840, map = 2997, fr = "Îles des Sombrelances", en = "Darkspear Islands", icon = 462827 },
+  { bg = 3, day = 1841, map = 529, fr = "Bassin Arathi", en = "Arathi Basin", icon = "Interface\\Icons\\INV_Jewelry_Amulet_07" },
+  { bg = 2, day = 1842, map = 489, fr = "Goulet des Chanteguerres", en = "Warsong Gulch", icon = "Interface\\Icons\\INV_Misc_Rune_07" },
 }
 local function callBy(field, v) for i, c in ipairs(CALLS) do if c[field] == v then return i end end end
 -- Liste des champs de bataille du jeu : le nom de chacun, dans sa langue, et celui de la semaine s'il le dit
@@ -370,7 +371,7 @@ function ns:CallToArms()
     local n = reset and math.floor((t + reset - CALL_START) / WEEK + 0.5) - 1 or math.floor((t - CALL_START) / WEEK)
     k = n % 3 + 1
   elseif now and now ~= k then k, rest = now, nil end
-  local function one(i) local c = CALLS[(i - 1) % 3 + 1]; return { name = names[(i - 1) % 3 + 1] or (ns.LANG == "en" and c.en or c.fr), icon = c.icon } end
+  local function one(i) local c = CALLS[(i - 1) % 3 + 1]; return { name = names[(i - 1) % 3 + 1] or (ns.LANG == "en" and c.en or c.fr), icon = c.icon, map = c.map } end
   local c = one(k)
   c.left, c.next = rest or reset, { one(k + 1), one(k + 2) }
   return c
@@ -504,6 +505,7 @@ local function store()
   local s = ns.db.bgStats[ns.charKey]
   if type(s) ~= "table" then s = { maps = {}, last = {} }; ns.db.bgStats[ns.charKey] = s end
   s.maps, s.last, s.days, s.wait = s.maps or {}, s.last or {}, s.days or {}, s.wait or {}
+  s.callMaps = s.callMaps or {} -- (parties jouées pendant l'appel aux armes : récompenses différentes, comptées à part)
   return s
 end
 
@@ -548,8 +550,9 @@ local function finish(now)
   local rep = (c.r0 and rp1 and rp1 >= c.r0) and (rp1 - c.r0) or nil
   local s = store()
   if not s then return end
-  local m = s.maps[c.map]
-  if type(m) ~= "table" then m = { n = 0, w = 0, sec = 0, honor = 0, hn = 0, pts = 0, pn = 0 }; s.maps[c.map] = m end
+  local bucket = c.call and s.callMaps or s.maps
+  local m = bucket[c.map]
+  if type(m) ~= "table" then m = { n = 0, w = 0, sec = 0, honor = 0, hn = 0, pts = 0, pn = 0 }; bucket[c.map] = m end
   m.name = c.name or m.name
   m.n, m.sec = m.n + 1, m.sec + sec
   if c.won then m.w = m.w + 1 end
@@ -579,7 +582,7 @@ local function finish(now)
   s.days[day] = d
   local old = date("%Y-%m-%d", time() - 14 * 86400)
   for k in pairs(s.days) do if k < old then s.days[k] = nil end end
-  table.insert(s.last, 1, { map = c.map, t = time(), sec = math.floor(sec + 0.5), won = c.won, honor = honor, pts = pts, marks = marks, rep = rep,
+  table.insert(s.last, 1, { map = c.map, t = time(), sec = math.floor(sec + 0.5), won = c.won, call = c.call, honor = honor, pts = pts, marks = marks, rep = rep,
     kb = me and me.kb, hk = me and me.hk, deaths = me and me.deaths, dmg = me and me.dmg, heal = me and me.heal })
   while #s.last > KEEP_LAST do table.remove(s.last) end
   if ns.RefreshHub then pcall(ns.RefreshHub, ns, "pvp") end
@@ -594,7 +597,10 @@ local function look()
     if not cur then
       local h0, hk = honorNow()
       local m0, r0 = marksNow()
-      cur = { map = map, name = name, t0 = now, h0 = h0, hk = hk, p0 = pointsNow(), m0 = m0, r0 = r0 }
+      -- Appel aux armes : plus d'honneur et de réputation, mêmes points de rang (guide JcJ Wowhead du 16/12/2026)
+      local ca = ns.CallToArms and select(2, pcall(ns.CallToArms, ns))
+      cur = { map = map, name = name, t0 = now, h0 = h0, hk = hk, p0 = pointsNow(), m0 = m0, r0 = r0,
+        call = type(ca) == "table" and ca.map == map or nil }
     end
   elseif cur then
     finish(now)
@@ -753,7 +759,7 @@ local function drawLive()
     local h1, hk = honorNow()
     local p1 = pointsNow()
     local mk1, rp1 = marksNow()
-    live.title:SetText(cur.name or "Champ de bataille")
+    live.title:SetText((cur.name or ns.Tr("Champ de bataille")) .. (cur.call and (" · " .. ns.Tr("appel aux armes")) or ""))
     live.right:SetText(clock((cur.done or now) - cur.t0))
     live.l1:SetText(ns.Tr("Honneur") .. " " .. plus(cur.h0 and h1 and hk == cur.hk and h1 - cur.h0) .. "  ·  " .. ns.Tr("Rang") .. " " .. plus(cur.p0 and p1 and p1 - cur.p0))
     local d = st and st.days[date("%Y-%m-%d")]
@@ -814,10 +820,13 @@ function ns:BGStats()
   local s = store()
   local out = {}
   if not s then return out end
-  for map, m in pairs(s.maps) do
+  local ca = ns.CallToArms and select(2, pcall(ns.CallToArms, ns))
+  local callMap = type(ca) == "table" and ca.map or nil
+  for _, src in ipairs({ { s.maps, false }, { s.callMaps or {}, true } }) do
+  for map, m in pairs(src[1]) do
     if type(m) == "table" and (m.n or 0) > 0 then
       local x = { map = map, name = m.name or ("n° " .. map), n = m.n, w = m.w or 0, winPct = (m.w or 0) / m.n * 100,
-        min = m.sec / m.n / 60 }
+        min = m.sec / m.n / 60, call = src[2] or nil, callWeek = map == callMap or nil }
       if (m.hn or 0) > 0 and (m.hsec or 0) > 0 then x.honorH = m.honor / m.hsec * 3600; x.honorGame = m.honor / m.hn end
       if (m.pn or 0) > 0 and (m.psec or 0) > 0 then x.ptsH = m.pts / m.psec * 3600; x.ptsGame = m.pts / m.pn end
       if (m.mn or 0) > 0 then x.marksGame = m.marks / m.mn end
@@ -841,11 +850,19 @@ function ns:BGStats()
       out[#out + 1] = x
     end
   end
+  end
+  -- Ce que rapporte chaque champ de bataille cette semaine : celui de l'appel aux armes avec ses parties d'appel (sans
+  -- elles, ses parties ordinaires), les autres avec leurs parties ordinaires
+  local callSeen = {}
+  for _, x in ipairs(out) do if x.call then callSeen[x.map] = true end end
+  for _, x in ipairs(out) do
+    if x.callWeek then x.current = x.call or not callSeen[x.map] or nil else x.current = not x.call or nil end
+  end
   -- Quête de la semaine pas encore rendue : sa prochaine partie rapporte aussi l'honneur de la quête
   local q = ns.BGWeekly and ns:BGWeekly()
   if q and q.bg and q.honor and not q.done then
     for _, x in ipairs(out) do
-      if x.name:lower() == q.bg:lower() and x.honorGame and x.min > 0 then
+      if x.current and x.name:lower() == q.bg:lower() and x.honorGame and x.min > 0 then
         x.weeklyHonor = q.honor
         x.honorH = (x.honorGame + q.honor) / (x.min / 60)
       end
@@ -855,13 +872,14 @@ function ns:BGStats()
     if x.weeklyHonor and x.cycleMin > 0 then x.honorHQ = (x.honorGame + x.weeklyHonor) * 60 / x.cycleMin end
   end
   table.sort(out, function(a, b)
+    if (a.current or false) ~= (b.current or false) then return a.current or false end
     local ah, bh = a.honorHQ or a.honorH or -1, b.honorHQ or b.honorH or -1
     if ah ~= bh then return ah > bh end
     return a.n > b.n
   end)
   local bh, bp
   for _, x in ipairs(out) do
-    local hx, px = x.honorHQ or x.honorH, x.ptsHQ or x.ptsH
+    local hx, px = x.current and (x.honorHQ or x.honorH), x.current and (x.ptsHQ or x.ptsH)
     if hx and (not bh or hx > (bh.honorHQ or bh.honorH)) then bh = x end
     if px and (not bp or px > (bp.ptsHQ or bp.ptsH)) then bp = x end
   end

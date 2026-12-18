@@ -425,7 +425,11 @@ PAGE_FUNCS.pvp = function()
       or string.format(ns.Tr("Points de rang attendus : %d par partie (150 par victoire, 35 par défaite)."), math.floor(x.ptsExp + 0.5))
     if x.marksGuess then tip[#tip + 1] = ns.Tr("Marques pas encore lues : 3 par victoire, 1 par défaite.") end
     if x.weeklyHonor then tip[#tip + 1] = ns.Tr("Quête de la semaine comptée dans l'honneur.") end
-    list[#list + 1] = { title = x.name .. (best and ("  |cff40ff40" .. ns.Tr(best) .. "|r") or ""), quality = 1, noWish = true,
+    if x.call then tip[#tip + 1] = ns.Tr("Parties jouées pendant l'appel aux armes : plus d'honneur et de réputation, mêmes points de rang.")
+    elseif x.callWeek then tip[#tip + 1] = ns.Tr("Appel aux armes cette semaine : pas encore de partie notée pendant l'appel, chiffres des parties ordinaires.") end
+    local tag = x.call and ("  |cffffd100" .. ns.Tr("appel aux armes") .. "|r") or (x.callWeek and ("  |cff9a9a9a" .. ns.Tr("hors appel aux armes") .. "|r")) or ""
+    list[#list + 1] = { title = x.name .. tag .. (best and ("  |cff40ff40" .. ns.Tr(best) .. "|r") or ""), quality = 1, noWish = true,
+      titleColor = not x.current and { 0.6, 0.6, 0.6 } or nil,
       icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"),
       sub = string.format(ns.Tr("%.0f %% gagnées (%d/%d) · partie %s"), x.winPct, x.w, x.n, mins(x.min))
         .. " · " .. ns.Tr("file") .. " " .. (x.waitMin and mins(x.waitMin) or "—")

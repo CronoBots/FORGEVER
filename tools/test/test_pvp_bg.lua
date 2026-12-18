@@ -13,6 +13,7 @@ C_MajorFactions = C_MajorFactions or {}
 C_MajorFactions.GetMajorFactionProgressionInfo = function() return { renownLevel = 2, renownReputationEarned = PTS, renownLevelThreshold = 1050 } end
 ns = LoadAddon("FORGEVER")
 FireEvent("ADDON_LOADED", "FORGEVER"); FireEvent("PLAYER_LOGIN"); RunTimers()
+ns.CallToArms = function() return { name = "Îles des Sombrelances", map = 2997 } end -- (appel aux armes ailleurs)
 local fails = 0
 local function check(label, ok, why)
   print((ok and "OK     " or "ÉCHEC  ") .. label .. ((not ok and why ~= nil) and (" · " .. tostring(why)) or ""))
@@ -43,7 +44,7 @@ play("Bassin Arathi", 529, 15, 600, 300, true)
 enter("Bassin Arathi", 529); NOW = NOW + 20; leave()
 local list, last = ns:BGStats()
 local by = {}
-for _, x in ipairs(list) do by[x.map] = x end
+for _, x in ipairs(list) do if not x.call then by[x.map] = x end end
 local wsg, ab = by[489], by[529]
 check("deux champs de bataille notés", #list == 2 and wsg and ab)
 check("Goulet : 2 parties, 1 victoire, 25 min en moyenne", wsg.n == 2 and wsg.w == 1 and math.abs(wsg.min - 25) < 0.01, wsg and (wsg.n .. " " .. wsg.w .. " " .. wsg.min))
@@ -54,7 +55,7 @@ check("sortie aussitôt entré : pas comptée", ab.n == 1)
 check("dernières parties gardées, la plus récente d'abord", #last == 3 and last[1].map == 529 and last[1].won == true and last[1].honor == 600)
 -- Honneur du jour remis à zéro pendant la partie : gain non compté, la partie si
 enter("Bassin Arathi", 529); NOW = NOW + 600; HONOR = 50; leave()
-list = ns:BGStats(); for _, x in ipairs(list) do by[x.map] = x end
+list = ns:BGStats(); for _, x in ipairs(list) do if not x.call then by[x.map] = x end end
 check("honneur remis à zéro : partie comptée, gain pas inventé", by[529].n == 2 and math.abs(by[529].honorH - 2400) < 0.5, by[529].honorH)
 
 -- Page JcJ : la section, le plus rentable marqué
@@ -89,7 +90,7 @@ C_Reputation = C_Reputation or {}
 C_Reputation.GetFactionDataByID = function(id) return { reaction = 5, currentStanding = id == 889 and REP or 0 } end
 enter("Goulet des Chanteguerres", 489); NOW = NOW + 1200; MARKS, REP = MARKS + 3, REP + 70; HONOR = HONOR + 400; WINNER = 0
 FireEvent("UPDATE_BATTLEFIELD_STATUS", 1); leave(); WINNER = nil
-list = ns:BGStats(); for _, x in ipairs(list) do by[x.map] = x end
+list = ns:BGStats(); for _, x in ipairs(list) do if not x.call then by[x.map] = x end end
 check("marques gagnées notées par partie", by[489].marksGame and math.abs(by[489].marksGame - 3) < 0.01, by[489].marksGame)
 check("réputation gagnée notée à l'heure", by[489].repH and math.abs(by[489].repH - 210) < 0.5, by[489].repH)
 local today, week = ns:BGDays()
@@ -107,7 +108,7 @@ WAITED, EST = 95000, 300000; local live = ns._BGLive()
 check("en file : compteur en français avec le temps d'attente", live and live:IsShown() and live.title:GetText() == "En file : Bassin Arathi" and live.right:GetText() == "1:35" and live.l1:GetText() == "Attente estimée : ~5 min", live and (tostring(live.title:GetText()) .. " " .. tostring(live.right:GetText()) .. " " .. tostring(live.l1:GetText())))
 EST = 0; ns._BGLive(); check("attente que le jeu ne donne pas : dit en clair", live.l1:GetText() == "Attente estimée : le jeu ne la donne pas", live.l1:GetText())
 WAITED, QS = 240000, "confirm"; FireEvent("UPDATE_BATTLEFIELD_STATUS", 1); QS = "none"
-list = ns:BGStats(); for _, x in ipairs(list) do by[x.map] = x end
+list = ns:BGStats(); for _, x in ipairs(list) do if not x.call then by[x.map] = x end end
 check("attente notée pour ce champ de bataille", by[529].waitMin and math.abs(by[529].waitMin - 4) < 0.01, by[529].waitMin)
 -- En partie : durée et gains depuis l'entrée
 enter("Bassin Arathi", 529); NOW = NOW + 300; HONOR, MARKS = HONOR + 150, MARKS + 1
@@ -122,7 +123,7 @@ C_QuestLog.GetInfo = function(i) return QLOG[i] end
 local COMPLETE = false
 C_QuestLog.IsComplete = function() return COMPLETE end
 GetQuestLogRewardHonor = function() return 1500 end
-ns.CallToArms = function() return { name = "Bassin Arathi" } end
+ns.CallToArms = function() return { name = "Bassin Arathi", map = 529 } end
 ns:SetConfort("bgWeekly", true)
 SCREEN = {}
 enter("Bassin Arathi", 529)
@@ -130,7 +131,7 @@ local function screen(t) for _, m in ipairs(SCREEN or {}) do if tostring(m):find
 check("champ de bataille de la semaine sans la quête : rappel à l'écran", screen("Quête de la semaine pas encore prise"), table.concat(SCREEN or {}, " | "))
 leave()
 QLOG = { { title = "Appel aux armes : bassin Arathi !", questID = 11339 } }
-list = ns:BGStats(); for _, x in ipairs(list) do by[x.map] = x end
+list = ns:BGStats(); for _, x in ipairs(list) do if not x.call then by[x.map] = x end end
 check("quête prise : son honneur compte dans le champ de bataille de la semaine", by[529].weeklyHonor == 1500)
 COMPLETE = true; FireEvent("QUEST_LOG_UPDATE")
 check("quête prête à rendre : rappel à l'écran", screen("Quête de la semaine prête à rendre"))
@@ -138,7 +139,7 @@ ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()
 L = rows()
 check("page : la quête et son état", findRow(L, "sub", "prête à rendre") ~= nil and findRow(L, "name", "Tes parties") ~= nil)
 -- Par heure, file comprise (attente de 4 min notée pour le bassin Arathi)
-list = ns:BGStats(); for _, x in ipairs(list) do by[x.map] = x end
+list = ns:BGStats(); for _, x in ipairs(list) do if not x.call then by[x.map] = x end end
 check("file comprise : moins d'honneur à l'heure qu'en partie seule", by[529].honorHQ and by[529].honorHQ < by[529].honorH, tostring(by[529].honorHQ) .. " / " .. tostring(by[529].honorH))
 -- Tes chiffres de partie, lus dans le tableau des scores à la fin
 function GetNumBattlefieldScores() return 1 end
@@ -157,8 +158,8 @@ check("page : ta moyenne, tes records, tes dernières parties", findRow(L, "name
   and findRow(L, "sub", "Perdue · ") ~= nil, findRow(L, "name", "Ta moyenne par partie") and findRow(L, "name", "Ta moyenne par partie").sub)
 check("page : tous les champs de bataille ensemble", findRow(L, "name", "Tous les champs de bataille") ~= nil)
 -- Points de rang attendus (100 par victoire, 25 par défaite)
-list = ns:BGStats(); for _, x in ipairs(list) do by[x.map] = x end
-check("points attendus : 92,5 par partie à 50 % de victoires (150 / 35)", by[529].ptsExp and math.abs(by[529].ptsExp - 92.5) < 0.01, by[529].ptsExp)
+list = ns:BGStats(); for _, x in ipairs(list) do if not x.call then by[x.map] = x end end
+check("points attendus : 1 victoire sur 3 = 73,3 par partie (150 / 35)", by[529].ptsExp and math.abs(by[529].ptsExp - 220 / 3) < 0.01, by[529].ptsExp)
 -- Quêtes Field of Honor : reconnues dans le journal, faites comptées
 QLOG = { { title = "Field of Honor: Week 1", questID = 90001 } }
 COMPLETE = false
@@ -182,5 +183,15 @@ SCREEN = {}; ns._HonorCapCheck()
 check("une seule fois tant qu'on reste près du plafond", not screen("plafond"))
 ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()
 check("page : honneur presque au plafond", findRow(rows(), "name", "Honneur presque au plafond") ~= nil)
+-- Appel aux armes sur le bassin Arathi : la partie est comptée à part, et c'est elle qui dit ce qu'il rapporte cette semaine
+HONOR = 1000; play("Bassin Arathi", 529, 20, 2000, 150, true)
+list = ns:BGStats()
+local normal, appel
+for _, x in ipairs(list) do if x.map == 529 then if x.call then appel = x else normal = x end end end
+check("parties d'appel aux armes comptées à part", appel and appel.n == 2 and normal and normal.n == 3 and not normal.call, appel and (appel.n .. " / " .. normal.n))
+check("cette semaine : l'appel aux armes compte, la ligne ordinaire passe derrière", appel.current and not normal.current)
+check("dernière partie marquée appel aux armes", ns:BGMine() and select(3, ns:BGMine())[1].call == true)
+ns:ShowHub("home"); ns:ShowHub("pvp"); RunTimers()
+check("page : ligne de l'appel aux armes", findRow(rows(), "name", "Bassin Arathi  appel aux armes") ~= nil)
 check("aucun message dans la discussion", #(CHAT or {}) == 0)
 if fails > 0 then error(fails .. " échec(s)") end
