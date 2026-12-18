@@ -117,5 +117,22 @@ local remind = false
 for _, d in ipairs(WFOHubFrame.list or {}) do if d.key == "pettrainer" then remind = true end end
 check("chasseur : rappel d'ouvrir la fenêtre de dressage", remind or ns:PetTrainerSeen())
 PLAYER.class = "ROGUE"
+-- Manette : rien sans le réglage ; avec, la croix choisit une ligne, les gâchettes changent d'onglet, B ferme
+C_GamePad = { IsEnabled = function() return true end }
+ns:ShowHub("trainer")
+check("manette : rien tant que le réglage est coupé", ns._HubPadButton("PADDDOWN") == false)
+ns:SetConfort("hubPad", true); RunTimers()
+ns:ShowHub("trainer")
+check("manette : croix bas, une ligne choisie", ns._HubPadButton("PADDDOWN") == true and ns._HubPad.pick() ~= nil)
+local _, i1 = ns._HubPad.pick()
+ns._HubPadButton("PADDDOWN"); local _, i2 = ns._HubPad.pick()
+check("manette : la ligne suivante", i2 > i1, tostring(i1) .. " " .. tostring(i2))
+ns._HubPadButton("PADLTRIGGER")
+check("manette : gâchette basse, autre vue de l'onglet (Talents)", WFOHubFrame.page == "talents", WFOHubFrame.page)
+ns._HubPadButton("PADRSHOULDER")
+check("manette : gâchette haute, onglet suivant", WFOHubFrame.page ~= "talents" and WFOHubFrame.page ~= "trainer", WFOHubFrame.page)
+ns._HubPadButton("PAD2")
+check("manette : B ferme la fenêtre", not WFOHubFrame:IsShown())
+ns:SetConfort("hubPad", false)
 if fails > 0 then error(fails .. " échec(s)") end
 print("OK What's Training 12.1.0")

@@ -136,4 +136,23 @@ PX = gx + 0.2; RM.tick(true)
 check("minicarte : loin de toi, rien", not (d and d:IsShown()))
 ns:SetConfort("lmRecipesMini", false); RunTimers()
 ns.db.favRecipes = {}
+-- Fenêtre « Recettes favorites à trouver » (liste des repères de What's Training) : toutes les cartes, clic, retirer
+IsPlayerSpell = function() return false end
+ns.db.favRecipes = { [5244] = true }
+local fl = ns._RecipeFavList()
+check("liste des favoris : le donneur, toutes cartes confondues", #fl >= 1 and fl[1].map == 1456 and fl[1].spells[1] == 5244, #fl)
+ns:ShowRecipeFavSources()
+local fw = _G["WFOLieux_RecettesFavorites"]
+check("fenêtre ouverte avec une ligne", fw and fw:IsShown() and fw.rows[1] and fw.rows[1]:IsShown())
+local wp
+local oldGo = ns.GoTo
+ns.GoTo = function(m, x, y) wp = { m, x, y } end
+fw.rows[1]._scripts.OnClick(fw.rows[1])
+check("clic : repère posé sur la bonne carte", wp and wp[1] == 1456)
+ns.GoTo = oldGo
+fw.rows[1].drop._scripts.OnClick(fw.rows[1].drop)
+check("« Retirer » : l'étoile est enlevée, la liste se vide", not ns.db.favRecipes[5244] and not fw.rows[1]:IsShown() and fw.empty:IsShown())
+ns:ShowRecipeFavSources()
+check("second appel : la fenêtre se ferme", not fw:IsShown())
+ns.db.favRecipes = {}
 print(fails == 0 and "RECETTES WT OK" or ("ÉCHEC : " .. fails .. " contrôle(s)"))

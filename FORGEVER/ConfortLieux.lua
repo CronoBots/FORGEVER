@@ -21,7 +21,8 @@ ns.ConfortDefine("carte", "Repères", {
   { key = "lmTransportOther", parent = "lmTransport", label = "Ceux de l'autre camp aussi", desc = "Plus pâles, pour savoir où ils partent même s'ils ne sont pas pour toi.", def = false },
   { key = "lmTrainers", parent = "mapLandmarks", label = "Maîtres de ta classe et maîtres d'armes", desc = "Passe la souris dessus : ce qu'ils peuvent encore t'apprendre, et à quel prix. Un clic pose un repère.", def = false },
   { key = "lmProfs", parent = "mapLandmarks", label = "Maîtres de tes métiers", desc = "Ceux qui ont encore quelque chose pour toi. Un clic pose un repère.", def = false },
-  { key = "lmRecipes", parent = "mapLandmarks", label = "Où trouver tes recettes favorites", desc = "Vendeurs, monstres et donneurs de quête des recettes marquées d'une étoile dans le livre de recettes, tant que tu ne les connais pas. Un clic pose un repère.", def = false },
+  { key = "lmRecipes", parent = "mapLandmarks", label = "Où trouver tes recettes favorites", desc = "Vendeurs, monstres et donneurs de quête des recettes marquées d'une étoile dans le livre de recettes, tant que tu ne les connais pas. Un clic pose un repère.", def = false,
+    more = { { key = "lmRecipesList", kind = "action", button = "Liste…", run = function() ns:ShowRecipeFavSources() end } } },
   { key = "lmRecipesMini", parent = "lmRecipes", label = "Aussi sur la minicarte", desc = "Les mêmes repères autour de toi, sur la minicarte, en dehors des donjons.", def = false },
   { key = "lmRecipesSize", parent = "lmRecipes", label = "Taille de leurs repères", desc = "Sur la carte du monde et sur la minicarte.", kind = "choice", def = 100,
     options = { { 75, "75 %" }, { 100, "100 %" }, { 125, "125 %" }, { 150, "150 %" } } },
@@ -579,12 +580,14 @@ local function openMenu()
     local on = ns:Confort(r.key)
     l[#l + 1] = { r.key, (r.parent and "    " or "") .. (on and (r.label .. CHECK) or ("|cff8a8d95" .. r.label .. "|r")) }
   end
+  if ns:ConfortOn("lmRecipes") then l[#l + 1] = { "#fav", "|cffffd100" .. ns.Tr("Recettes favorites à trouver…") .. "|r" } end
   l[#l + 1] = { "", "|cffffd100Tous les réglages de la carte…|r" }
   ns._OpenChoiceMenu(button, l, function(key)
     if key == "" then
       ns:ShowSettings("carte")
       return
     end
+    if key == "#fav" then ns:ShowRecipeFavSources(); return end
     ns:SetConfort(key, not ns:Confort(key))
     openMenu() -- (reste ouvert : on règle souvent plusieurs repères d'affilée)
   end)
@@ -1266,4 +1269,101 @@ ns.ConfortWhen({ "mapLandmarks", "lmRecipes", "lmRecipesMini", "lmRecipesSize" }
 ns.ConfortEvent("lmRecipesMini", { "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS", "PLAYER_ENTERING_WORLD", "NEW_RECIPE_LEARNED" }, function()
   C_Timer.After(1, recipeMiniSetup)
 end)
+
+---------------------------------------------------------------------------
+-- Fenêtre « Recettes favorites à trouver » (18/12/2026, la liste des repères de What's Training) : chaque endroit,
+-- sa zone et ses recettes. Clic : repère posé et carte ouverte ; « Retirer » enlève l'étoile de ses recettes.
+---------------------------------------------------------------------------
+local favWin
+local favFirst = 0
+local FAV_ROWS, FAV_H, FAV_W = 8, 46, 330
+local function favList()
+  local out = {}
+  if ns._RecipePlaces then ns._RecipePlaces(nil, function(p) out[#out + 1] = p end) end
+  local here = myMap()
+  table.sort(out, function(a, b)
+    if (a.map == here) ~= (b.map == here) then return a.map == here end
+    local za, zb = mapName(a.map) or "", mapName(b.map) or ""
+    if za ~= zb then return za < zb end
+    return a.name < b.name
+  end)
+  return out
+end
+ns._RecipeFavList = favList -- (tests)
+local function favRow(i)
+  local r = favWin.rows[i]
+  if r then return r end
+  r = CreateFrame("Button", nil, favWin)
+  r:SetSize(FAV_W - 16, FAV_H - 4)
+  r:SetPoint("TOPLEFT", 8, -32 - (i - 1) * FAV_H)
+  r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetAllPoints(); r.hl:SetColorTexture(1, 1, 1, 0.06)
+  r.icon = r:CreateTexture(nil, "ARTWORK"); r.icon:SetSize(16, 16); r.icon:SetPoint("TOPLEFT", 0, -3)
+  r.icon:SetTexture("Interface\\Icons\\INV_Scroll_03"); r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  r.name = fs(r, "medium", 13); r.name:SetPoint("TOPLEFT", 22, -2); r.name:SetPoint("RIGHT", -70, 0)
+  r.zone = fs(r, "regular", 11); r.zone:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2); r.zone:SetPoint("RIGHT", -70, 0)
+  r.what = fs(r, "regular", 11); r.what:SetPoint("TOPLEFT", r.zone, "BOTTOMLEFT", 0, -1); r.what:SetPoint("RIGHT", -70, 0)
+  r.drop = CreateFrame("Button", nil, r, "UIPanelButtonTemplate"); r.drop:SetSize(62, 20); r.drop:SetPoint("RIGHT", 0, 0)
+  r.drop:SetText(ns.Tr("Retirer"))
+  r.drop:SetScript("OnClick", function()
+    for _, sp in ipairs(r.p and r.p.spells or {}) do if ns.db.favRecipes then ns.db.favRecipes[sp] = nil end end
+    if ns.RefreshRecipeMini then ns.RefreshRecipeMini() end
+    ns:ShowRecipeFavSources(true)
+  end)
+  r.drop:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    ns.TrAdd(GameTooltip, "Enlève l'étoile de ces recettes", 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  r.drop:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  r:SetScript("OnClick", function(self) if self.p then ns.GoTo(self.p.map, self.p.x, self.p.y, self.p.name, true) end end)
+  r:SetScript("OnEnter", function(self)
+    if not self.p then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if ns._ServiceTip then ns._ServiceTip(GameTooltip, self.p) end
+    ns.TrAdd(GameTooltip, "Clic : poser un repère et ouvrir la carte", 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+  end)
+  r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  favWin.rows[i] = r
+  return r
+end
+local function favPaint()
+  local list = favList()
+  local s = skin()
+  local first = favFirst
+  if first > math.max(0, #list - FAV_ROWS) then first = math.max(0, #list - FAV_ROWS) end
+  favFirst = first
+  for i = 1, FAV_ROWS do
+    local p = list[first + i]
+    local r = favRow(i)
+    r.p = p
+    if p then
+      raw(r.name, p.name); r.name:SetTextColor(s.text[1], s.text[2], s.text[3])
+      raw(r.zone, mapName(p.map) or ""); r.zone:SetTextColor(s.muted[1], s.muted[2], s.muted[3])
+      raw(r.what, table.concat(p.recipes, ", ")); r.what:SetTextColor(0.35, 1, 0.45)
+      r:Show()
+    else r:Hide() end
+  end
+  local n = math.min(#list, FAV_ROWS)
+  favWin:SetHeight(40 + math.max(1, n) * FAV_H)
+  favWin.empty:SetShown(#list == 0)
+  favWin.right:SetText(#list > FAV_ROWS and string.format("%d-%d / %d", first + 1, first + n, #list) or tostring(#list))
+  favWin:Paint()
+end
+function ns.RefreshRecipeFavWin() if favWin and favWin:IsShown() then favPaint() end end
+function ns:ShowRecipeFavSources(keep)
+  if not favWin then
+    favWin = window("RecettesFavorites", FAV_W, 120, -160, function() favWin:Hide() end, { "RIGHT", -300, 0 })
+    favWin.rows = {}
+    favWin.title:SetText(ns.Tr("Recettes favorites à trouver"))
+    favWin.empty = fs(favWin, "regular", 12); favWin.empty:SetPoint("TOPLEFT", 12, -36); favWin.empty:SetPoint("RIGHT", -12, 0)
+    favWin.empty:SetWordWrap(true)
+    favWin.empty:SetText(ns.Tr("Aucune : mets une étoile à une recette que tu n'as pas dans le livre de recettes."))
+    favWin:EnableMouseWheel(true)
+    favWin:SetScript("OnMouseWheel", function(_, delta) favFirst = math.max(0, favFirst - delta); favPaint() end)
+  end
+  if favWin:IsShown() and not keep then favWin:Hide() return end
+  favPaint()
+  favWin:Show()
+end
 

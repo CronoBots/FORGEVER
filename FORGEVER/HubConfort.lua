@@ -76,7 +76,8 @@ ns.NEW_FEATURES = { "buffItems", "trainAll", "buyBack", "peche", "bagIlvl", "bag
   "bagSetMark", "bagBoE", "profLearnTab", "gatherMap", "lmTrainers", "lmProfs", "lmRecipes", "lmBank", "lmHunter",
   "questTour", "groupFinder", "rollWindow", "raidReserve", "listCraftDone", "listTip", "reagentTip", "levelWeights", "setQuick", "charDetail", "crateTip", "useQuest",
   "useProf", "useAlt", "questShareSync", "questValue", "returnBuff", "versionNotice",
-  "rollMarks", "bossDrops", "questLeftTip", "ownBetter", "wfoDungeon", "prepWindow", "profileReceive", "ahChart", "ahFullScan" }
+  "rollMarks", "bossDrops", "questLeftTip", "ownBetter", "wfoDungeon", "prepWindow", "profileReceive", "ahChart", "ahFullScan",
+  "lmRecipesMini", "hubPad", "tomeTip" }
 -- Allume une liste de réglages, et la fonction dont chacun dépend (la tournée de quêtes passe par la flèche) ; rend le
 -- nombre allumé. Ceux d'une partie de l'addon que le joueur n'utilise pas (pas de ligne) sont laissés
 function ns.ConfortAllOn(list)

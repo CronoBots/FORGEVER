@@ -4582,3 +4582,127 @@ do
     end,
   })
 end
+
+---------------------------------------------------------------------------
+-- Manette (18/12/2026, ce que What's Training permettait dans ses fenêtres) : seulement si le réglage est allumé et
+-- qu'une manette est active, hors combat. Croix haut/bas : ligne ; A : ouvrir ; X : clic droit ; B : fermer ;
+-- gâchettes hautes : onglet ; gâchettes basses : vue de l'onglet. Les autres boutons restent au jeu.
+---------------------------------------------------------------------------
+local function padSetup() -- (dans sa propre fonction : le fichier est au plafond de variables locales)
+local padIdx, padRow = 0, nil
+local padMarks = setmetatable({}, { __mode = "k" })
+local function padOn()
+  if not ns:ConfortOn("hubPad") or InCombatLockdown() then return false end
+  local ok, on = pcall(function() return C_GamePad and C_GamePad.IsEnabled and C_GamePad.IsEnabled() end)
+  return ok and on == true
+end
+local function padPick(row)
+  if padRow and padRow ~= row then pcall(rowOnLeave, padRow); if padMarks[padRow] then padMarks[padRow]:Hide() end end
+  padRow = row
+  if not row then return end
+  local m = padMarks[row]
+  if not m then
+    m = row:CreateTexture(nil, "OVERLAY"); m:SetAllPoints(); m:SetColorTexture(1, 0.82, 0, 0.12)
+    padMarks[row] = m
+  end
+  m:Show()
+  pcall(rowOnEnter, row)
+end
+local function padUsable(d) return d and (not d.header or d.onClick ~= nil) end
+local function padMove(step)
+  local L = hub and hub.list
+  if not L or #L == 0 then return end
+  local i = padIdx
+  repeat i = i + step until i < 1 or i > #L or padUsable(L[i])
+  if i < 1 or i > #L then return end
+  padIdx = i
+  -- La ligne choisie reste visible : la liste défile jusqu'à elle
+  local h, off = hub.scroll:GetHeight(), hub.scroll:GetVerticalScroll()
+  if ns.isNum(h) and ns.isNum(off) and ns.isNum(L.y[i]) then
+    local top, bottom = L.y[i], L.y[i] + (L.h[i] or 0)
+    if top < off then hub.scroll:SetVerticalScroll(top)
+    elseif bottom > off + h then hub.scroll:SetVerticalScroll(bottom - h) end
+    ns._DrawRows()
+  end
+  padPick(L.row and L.row[i])
+end
+-- Onglets du haut (sans les séparateurs), et vues de l'onglet affiché
+local function padTabs()
+  local out, cur = {}, nil
+  for _, e in ipairs(NAV) do
+    if not e.sep and e[1] then
+      out[#out + 1] = e
+      if e[1] == hub.page then cur = #out end
+      for _, v in ipairs(e.views or {}) do if v[1] == hub.page then cur = #out end end
+    end
+  end
+  return out, cur
+end
+function ns._HubPadButton(button)
+  if not (hub and hub:IsShown()) or not padOn() then return false end
+  if button == "PADDUP" or button == "PADDDOWN" then padMove(button == "PADDUP" and -1 or 1); return true end
+  if button == "PAD1" or button == "PAD3" then
+    if padRow and padRow:IsShown() then
+      local b = button == "PAD1" and "LeftButton" or "RightButton"
+      local h = padRow:GetScript("OnClick") or rowOnClick
+      pcall(h, padRow, b)
+    end
+    return true
+  end
+  if button == "PAD2" then hub:Hide(); return true end
+  if button == "PADLSHOULDER" or button == "PADRSHOULDER" then
+    local tabs, cur = padTabs()
+    if #tabs == 0 then return true end
+    local n = ((cur or 1) - 1 + (button == "PADRSHOULDER" and 1 or -1)) % #tabs + 1
+    padIdx = 0; padPick(nil)
+    ns:ShowHub(tabs[n][1])
+    return true
+  end
+  if button == "PADLTRIGGER" or button == "PADRTRIGGER" then
+    local tabs, cur = padTabs()
+    local views = cur and tabs[cur].views
+    if not views then return true end
+    local at = 1
+    for i, v in ipairs(views) do if v[1] == hub.page then at = i end end
+    local n = (at - 1 + (button == "PADRTRIGGER" and 1 or -1)) % #views + 1
+    padIdx = 0; padPick(nil)
+    ns:ShowHub(views[n][1])
+    return true
+  end
+  return false
+end
+ns._HubPad = { pick = function() return padRow, padIdx end } -- (tests)
+local padHooked = false
+local function padCapture()
+  if not hub or InCombatLockdown() then return end
+  local on = hub:IsShown() and padOn()
+  if hub.EnableGamePadButton then pcall(hub.EnableGamePadButton, hub, on) end
+  if not padHooked then
+    padHooked = true
+    hub:SetScript("OnGamePadButtonDown", function(self, button)
+      local used = ns._HubPadButton(button)
+      if self.SetPropagateKeyboardInput and not InCombatLockdown() then pcall(self.SetPropagateKeyboardInput, self, not used) end
+    end)
+    hub:HookScript("OnShow", function() padIdx = 0; padRow = nil; padCapture() end)
+    hub:HookScript("OnHide", function() padPick(nil); padIdx = 0; padCapture() end)
+  end
+end
+ns.ConfortWhen("hubPad", function() padCapture() end)
+ns.ConfortEvent("hubPad", { "GAME_PAD_ACTIVE_CHANGED", "GAME_PAD_CONNECTED", "GAME_PAD_DISCONNECTED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" }, function(event)
+  -- Combat qui commence : la manette revient tout de suite au jeu (ses sorts), même fenêtre ouverte
+  if event == "PLAYER_REGEN_DISABLED" then
+    if hub and hub.EnableGamePadButton then pcall(hub.EnableGamePadButton, hub, false) end
+    padPick(nil)
+    return
+  end
+  padCapture()
+end)
+-- (fenêtre construite à la première ouverture : la manette s'y branche à ce moment-là)
+local showHub = ns.ShowHub
+function ns:ShowHub(...)
+  local r = showHub(self, ...)
+  if ns:ConfortOn("hubPad") then padCapture() end
+  return r
+end
+end
+padSetup()

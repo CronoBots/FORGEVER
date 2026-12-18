@@ -191,38 +191,43 @@ local function profPlaces(map, put)
   end
 end
 -- Recettes favorites (étoile du livre de recettes) pas encore apprises : leurs vendeurs, les monstres qui les donnent
--- et le donneur de leur quête, sur cette carte (ce que What's Training montrait pour les recettes épinglées)
+-- et le donneur de leur quête, sur cette carte (ce que What's Training montrait pour les recettes épinglées) ; map nil :
+-- sur toutes les cartes (fenêtre « Recettes favorites à trouver », ConfortLieux.lua)
 local function recipePlaces(map, put)
   local fav = ns.db and ns.db.favRecipes
   if not (fav and next(fav) and ns.RecipeBySpell) then return end
   local fac, at, mine = side(), {}, {}
   for _, p in ipairs(ns:MyProfessions()) do mine[p.skillLine] = true end
-  local function spot(key, n, x, y, recipe)
+  local cur
+  local function spot(key, n, x, y, recipe, where)
     if not (x and y) then return end
     local p = at[key]
     if not p then
-      p = { svc = "recette", map = map, x = x, y = y, name = n, recipes = {} }
+      p = { svc = "recette", map = where or map, x = x, y = y, name = n, recipes = {}, spells = {} }
       at[key] = p
       put(p)
     end
     p.recipes[#p.recipes + 1] = recipe
+    p.spells[#p.spells + 1] = cur
   end
+  local function here(m) return map == nil or m == map end
   for spell in pairs(fav) do
     local e = ns:RecipeBySpell(spell)
     local r = e and e.r
     if r and mine[e.line] and not (ns.TrainerKnown and ns.TrainerKnown(spell)) then
       local name = ns:RecipeName(r)
+      cur = spell
       for _, v in ipairs(r.vendors or {}) do
         local n = (not v.fac or not fac or v.fac == fac) and ns.RecipeNpc(v.npc)
-        if n and n.map == map then spot("n" .. v.npc, n.name .. " · " .. ns.Tr("vendeur"), n.x, n.y, name) end
+        if n and here(n.map) then spot("n" .. v.npc, n.name .. " · " .. ns.Tr("vendeur"), n.x, n.y, name, n.map) end
       end
       for kind, id in tostring(ns.RECIPE_DROPS and ns.RECIPE_DROPS[spell] or ""):gsub("^%d+|", ""):gmatch("([bz]?)(%d+)") do
         local n = kind ~= "z" and ns.RecipeNpc(id)
-        if n and n.map == map then spot("n" .. id, n.name .. " · " .. ns.Tr(kind == "b" and "boss" or "butin"), n.x, n.y, name) end
+        if n and here(n.map) then spot("n" .. id, n.name .. " · " .. ns.Tr(kind == "b" and "boss" or "butin"), n.x, n.y, name, n.map) end
       end
       for _, q in ipairs(r.quests or {}) do
         local g = (not q.fac or not fac or q.fac == fac) and ns.RecipeQuestGiver and ns.RecipeQuestGiver(q.id)
-        if g and g.map == map then spot("q" .. q.id, g.name .. " · " .. ns.Tr("quête"), g.x, g.y, name) end
+        if g and here(g.map) then spot("q" .. q.id, g.name .. " · " .. ns.Tr("quête"), g.x, g.y, name, g.map) end
       end
     end
   end

@@ -16,6 +16,9 @@ ns.ConfortDefine("cadres", "Sacs", {
   { key = "bagSlots", label = "Places libres sur le sac à dos", desc = "Un nombre sur l'icône du sac à dos. C'est un réglage du jeu.", cvar = "displayFreeBagSlots", cvarCombat = true },
   { key = "quiverAmmo", label = "Toutes tes munitions sur le carquois", desc = "Compte les flèches ou les balles de tous tes sacs, pas seulement celles qu'il contient.", def = false, ofa = "quiverAmmo", ofaDef = true },
 })
+ns.ConfortDefine("cadres", "Manette", {
+  { key = "hubPad", label = "Fenêtre FORGEVER à la manette", desc = "Croix : choisir une ligne · A : ouvrir · X : clic droit · B : fermer · gâchettes hautes : onglet précédent ou suivant · gâchettes basses : vue précédente ou suivante.", def = false },
+})
 ns.ConfortDefine("cadres", "Couleurs", {
   { key = "classColors", label = "Barres de vie à la couleur de la classe", desc = "La tienne, celles de ta cible, de sa cible, de ton focus et de ton groupe, pour les joueurs seulement.", def = false, ofa = "classColors" },
   { key = "classBright", parent = "classColors", label = "Couleurs plus vives", desc = "Une barre lisse et bien éclairée, sans l'ombrage du jeu.", def = true, ofa = "classBright", ofaDef = true },
