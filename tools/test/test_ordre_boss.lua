@@ -20,7 +20,7 @@ for zid, list in pairs(ns.BOSS_PATH) do
       if not z.bosses[npc] and not wingNpc then bad[#bad + 1] = zid .. ":" .. npc .. " pas un boss de l'instance" end
       seen[npc] = true
     end
-    for npc in pairs(z.bosses) do if npc ~= 0 and not seen[npc] then -- (0 : les monstres de l'instance)
+    for npc in pairs(z.bosses) do if npc > 0 and not seen[npc] then -- (0 : les monstres de l'instance)
        bad[#bad + 1] = zid .. ":" .. npc .. " oublié" end end
   end
 end

@@ -158,7 +158,19 @@ for id in pairs(ns.ITEMS_DB) do
   local z = tonumber(a)
   if z and (t == "d" or t == "q") and (ns.INSTANCES[z] or ns.INSTANCE_INFO[z]) then
     local w = ns.WingOf(z, t, b) or z
-    ref[#ref + 1] = ns.WingParent(w) .. ":" .. t .. ":" .. (tonumber(b) or 0) .. ":" .. id
+    local key = tonumber(b) or 0
+    -- (monstre nommé hors du chemin des boss relevé : avec les monstres de l'instance)
+    if t == "d" and key > 0 then
+      local paths, inPath = 0, false
+      for pz, list in pairs(ns.BOSS_PATH) do
+        if pz == w or ns.WingParent(pz) == w and pz ~= w then
+          paths = paths + 1
+          for _, n in ipairs(list) do if n == key then inPath = true end end
+        end
+      end
+      if paths > 0 and not inPath then key = 0 end
+    end
+    ref[#ref + 1] = ns.WingParent(w) .. ":" .. t .. ":" .. key .. ":" .. id
   end
 end
 table.sort(ref)

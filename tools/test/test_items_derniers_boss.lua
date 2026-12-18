@@ -20,5 +20,12 @@ ns:SetBisMode("raid")
 for _, g in ipairs(ns:SlotTop(50)) do for _, x in ipairs(g.items) do if x.id == 278913 then inRank = true end end end
 check("Cœur d'Umbrinoth : classé dans la liste de raid", inRank)
 ns:SetBisMode("pre")
+-- Monstre nommé hors du chemin des boss (Mopes, Repaire des Noiregueules, placé là par WoWSims le 18/12/2026) :
+-- son butin va avec les monstres de l'instance, l'infobulle garde son nom
+local z = ns:InstanceIndex()[16554]
+local inMobs = false
+for _, id in ipairs(z and z.bosses[0] or {}) do if id == 280081 then inMobs = true end end
+check("Mopes : pas un boss, son butin avec les monstres du donjon", inMobs and not (z.bosses[247412]))
+check("Mopes : l'infobulle le nomme", ns:SourceText(ns.DBItem(280081)):find("Mopes", 1, true) ~= nil, ns:SourceText(ns.DBItem(280081)))
 if fails > 0 then error(fails .. " échec(s)") end
 print("OK butin des derniers boss")

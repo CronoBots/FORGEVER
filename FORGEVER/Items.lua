@@ -49,10 +49,10 @@ local function pvpFaction(id)
 end
 ns._PvPFaction = pvpFaction
 -- Quêtes d'une zone ajoutée par Forever dont la base WoWSims donne un camp démenti en jeu : la Terrasse du
--- Façonneur (zone 16985). « Mapping the Way Forward » (95925) y est marquée Alliance, mais sa récompense, le
+-- Façonneur (zone 16985, rangées dans l'instance 16667 par WoWSims depuis le 18/12/2026). « Mapping the Way Forward » (95925) y est marquée Alliance, mais sa récompense, le
 -- Trident du tueur de bêtes, est portée par des chasseurs de la Horde ; les cinq quêtes de la zone y sont marquées
 -- tantôt Alliance, tantôt Horde. Leurs récompenses valent pour les deux camps.
-local NEUTRAL_QUEST_ZONES = { [16985] = true }
+local NEUTRAL_QUEST_ZONES = { [16985] = true, [16667] = true }
 function ns.DBItem(id)
   local d = parsed[id]
   if d ~= nil then return d or nil end

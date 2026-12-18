@@ -230,8 +230,10 @@ def main(path):
         stat_str = ",".join(f"{k}={round(v, 1):g}" for k, v in sorted(st.items()) if round(v, 1))
         src = source(srcs)
         prev = PREV_SRC.get(it["id"], "")
+        # (« World Drop » sans zone chez WoWSims, depuis le 17/12/2026 : la source précise déjà relevée reste)
         if prev and prev != "w" and (not src or (src.startswith("d:") and src.split(":")[2] == "0" and prev.startswith("d:")
-                                                and prev.split(":")[1] == src.split(":")[1] and prev.split(":")[2] != "0")):
+                                                and prev.split(":")[1] == src.split(":")[1] and prev.split(":")[2] != "0")
+                                     or (src.startswith("d:0:") and prev.startswith("d:") and prev.split(":")[1] != "0")):
             src = prev
             if src.startswith("d:") and src.split(":")[2] not in ("0", "-1"):  # (son boss garde l'objet dans son butin)
                 npc_loot.setdefault(int(src.split(":")[2]), []).append(it["id"])

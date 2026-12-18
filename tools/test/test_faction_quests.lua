@@ -14,7 +14,7 @@ local function check(label, ok) print((ok and "OK     " or "ÉCHEC  ") .. label)
 
 local TRIDENT = 279910
 local d = ns.DBItem(TRIDENT)
-check("Trident du tueur de bêtes : sans camp", d and d.fac == 0 and d.src == "q:16985:95925")
+check("Trident du tueur de bêtes : sans camp", d and d.fac == 0 and (d.src == "q:16985:95925" or d.src == "q:16667:95925"))
 check("chasseur de la Horde : peut l'obtenir", ns:CanWear(d, 60))
 for _, id in ipairs({ 279901, 279903, 279904, 279908, 279912 }) do
   local x = ns.DBItem(id)

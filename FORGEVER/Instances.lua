@@ -392,8 +392,12 @@ local function indexAdd(index, id, raw)
     local z = index[wz]
     if not z then z = { zid = wz, bosses = {}, quests = {}, ids = {}, open = false, date = nil }; index[wz] = z end
     local bucket = t == "d" and z.bosses or z.quests
-    bucket[key] = bucket[key] or {}
-    table.insert(bucket[key], id)
+    -- Monstre nommé qui n'est pas un boss du chemin relevé (Mopes, Matriarche Toiletunnel… placés dans leur donjon par
+    -- WoWSims le 18/12/2026) : son butin va avec les monstres de l'instance ; l'infobulle garde son nom
+    local k = key
+    if t == "d" and k > 0 and pathRank[wz] and not pathRank[wz][k] then k = 0 end
+    bucket[k] = bucket[k] or {}
+    table.insert(bucket[k], id)
     z.ids[#z.ids + 1] = id
     if date == "" then z.open = true
     elseif not z.date or date < z.date then z.date = date end
