@@ -207,6 +207,8 @@ ns:SetConfort("ahUndercut", "same")
 ---------------------------------------------------------------------------
 -- Bonnes affaires : trouvées par la lecture complète
 ---------------------------------------------------------------------------
+-- (prix de quelques cuivres dans ce décor : le seuil de 10 pa est vérifié dans test_ah_prices.lua)
+ns.AH_DEAL_MIN = 1
 CHAT = {}
 local before = sent("browse")
 click(P.scan)

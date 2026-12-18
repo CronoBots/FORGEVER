@@ -42,6 +42,12 @@ end
 
 -- Dessins du panneau « Honneur et rangs » du jeu (Camelot/PVPRankFrame.lua) : insignes des 14 rangs, anneau, médaillon
 local ART = "UI-Character-Info-Honor-"
+-- Nom précédé de son grade, comme le jeu l'affiche (« Garde de pierre Drakotan ») ; le nom seul sans rang (demandé le 18/12/2026)
+function ns:PvPRankedName(name, rank, horde)
+  local short = ns.ShortName and ns.ShortName(name) or name
+  local t = ns.isNum(rank) and rank > 0 and self:PvPRankTitle(rank, horde) or nil
+  return t and (ns.Tr(t) .. " " .. short) or short
+end
 function ns.PvPArt(tex, name)
   local get = C_Texture and C_Texture.GetAtlasInfo
   local ok, has = false, nil
@@ -431,3 +437,150 @@ end
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_PVP_KILLS_CHANGED", "UPDATE_FACTION", "MAJOR_FACTION_RENOWN_LEVEL_CHANGED", "PLAYER_ENTERING_WORLD" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:SetScript("OnEvent", function() if ns.db and ns.PvPChanged then ns:PvPChanged() end end)
+
+---------------------------------------------------------------------------
+do -- (variables à part : rien ne se mêle au reste du fichier)
+-- Champs de bataille (demandé le 18/12/2026) : chaque partie est notée (durée, victoire, honneur et points de rang
+-- gagnés) pour savoir lequel rapporte le plus à l'heure. Option « Noter chaque champ de bataille » (Réglages ›
+-- Donjons), éteinte au départ. Lecture seule : rien n'est cliqué ni écrit à ta place, aucun message.
+-- Honneur : la monnaie du jeu, sinon l'honneur du jour (GetPVPSessionStats) ; points de rang : faction n° 2800
+-- (ns:PvPProgression). Vainqueur : GetBattlefieldWinner (0 = Horde, 1 = Alliance).
+
+local function num(v) return type(v) == "number" and v or nil end
+local function call(f, ...)
+  if type(f) ~= "function" then return nil end
+  local r = table.pack(pcall(f, ...))
+  if not r[1] then return nil end
+  return table.unpack(r, 2, r.n)
+end
+
+local MIN_GAME = 60   -- secondes : en dessous, ce n'était pas une partie (sortie aussitôt entré)
+local KEEP_LAST = 20  -- dernières parties gardées en détail
+
+-- Honneur et points de rang du moment ; nil si le jeu ne les donne pas encore
+local function honorNow()
+  local p = ns.PvPInfo and select(2, pcall(ns.PvPInfo, ns))
+  if type(p) == "table" and num(p.honor) then return p.honor, "c" end
+  local _, h = call(GetPVPSessionStats)
+  if num(h) then return h, "s" end
+  return nil
+end
+local function pointsNow()
+  local info = ns.PvPProgression and ns:PvPProgression()
+  if not info then return nil end
+  return (ns:PvPRankTotal(ns:PvPRank()) or 0) + (num(info.renownReputationEarned) or 0)
+end
+
+local function store()
+  if not (ns.db and ns.charKey) then return nil end
+  ns.db.bgStats = ns.db.bgStats or {}
+  local s = ns.db.bgStats[ns.charKey]
+  if type(s) ~= "table" then s = { maps = {}, last = {} }; ns.db.bgStats[ns.charKey] = s end
+  s.maps, s.last = s.maps or {}, s.last or {}
+  return s
+end
+
+local cur = nil -- partie en cours : { map, name, t0, h0, hk, p0, done, won }
+
+local function inBattleground()
+  local name, kind, _, _, _, _, _, map = call(GetInstanceInfo)
+  if kind == "pvp" then return true, num(map) or 0, name end
+  return false
+end
+
+local function finish(now)
+  local c = cur
+  cur = nil
+  if not c then return end
+  local t1 = c.done or now
+  local sec = t1 - c.t0
+  if sec < MIN_GAME then return end
+  local h1, hk = honorNow()
+  local p1 = pointsNow()
+  -- (honneur lu de deux façons différentes, ou remis à zéro entre-temps : pas compté plutôt que faux)
+  local honor = (c.h0 and h1 and hk == c.hk and h1 >= c.h0) and (h1 - c.h0) or nil
+  local pts = (c.p0 and p1 and p1 >= c.p0) and (p1 - c.p0) or nil
+  local s = store()
+  if not s then return end
+  local m = s.maps[c.map]
+  if type(m) ~= "table" then m = { n = 0, w = 0, sec = 0, honor = 0, hn = 0, pts = 0, pn = 0 }; s.maps[c.map] = m end
+  m.name = c.name or m.name
+  m.n, m.sec = m.n + 1, m.sec + sec
+  if c.won then m.w = m.w + 1 end
+  -- (temps et gains comptés seulement sur les parties où le gain a pu être lu)
+  if honor then m.honor, m.hn, m.hsec = m.honor + honor, m.hn + 1, (m.hsec or 0) + sec end
+  if pts then m.pts, m.pn, m.psec = m.pts + pts, m.pn + 1, (m.psec or 0) + sec end
+  table.insert(s.last, 1, { map = c.map, t = time(), sec = math.floor(sec + 0.5), won = c.won, honor = honor, pts = pts })
+  while #s.last > KEEP_LAST do table.remove(s.last) end
+  if ns.RefreshHub then pcall(ns.RefreshHub, ns, "pvp") end
+end
+
+local function look()
+  if not (ns.ConfortOn and ns:ConfortOn("bgStats")) then cur = nil return end
+  local now = GetTime and GetTime() or 0
+  local inside, map, name = inBattleground()
+  if inside then
+    if cur and cur.map ~= map then finish(now) end
+    if not cur then
+      local h0, hk = honorNow()
+      cur = { map = map, name = name, t0 = now, h0 = h0, hk = hk, p0 = pointsNow() }
+    end
+  elseif cur then
+    finish(now)
+  end
+end
+
+-- Fin de la partie : vainqueur connu, le temps d'attente avant de sortir n'est plus compté
+local function over()
+  if not cur or cur.done then return end
+  local w = call(GetBattlefieldWinner)
+  if not num(w) then return end
+  local fac = call(UnitFactionGroup, "player")
+  cur.won = (w == 0 and fac == "Horde") or (w == 1 and fac == "Alliance")
+  cur.done = GetTime and GetTime() or nil
+end
+
+local f = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "UPDATE_BATTLEFIELD_STATUS", "PVP_MATCH_COMPLETE",
+  "UPDATE_BATTLEFIELD_SCORE" }) do pcall(f.RegisterEvent, f, e) end
+f:SetScript("OnEvent", function(_, event)
+  if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then look()
+  elseif cur then over() end
+end)
+
+-- Pour la page JcJ : un champ de bataille par ligne, le plus rentable d'abord.
+-- { map, name, n, w, winPct, min (durée moyenne), honorH, ptsH (par heure, nil si jamais lu), best = "honor"/"pts" }
+function ns:BGStats()
+  local s = store()
+  local out = {}
+  if not s then return out end
+  for map, m in pairs(s.maps) do
+    if type(m) == "table" and (m.n or 0) > 0 then
+      local x = { map = map, name = m.name or ("n° " .. map), n = m.n, w = m.w or 0, winPct = (m.w or 0) / m.n * 100,
+        min = m.sec / m.n / 60 }
+      if (m.hn or 0) > 0 and (m.hsec or 0) > 0 then x.honorH = m.honor / m.hsec * 3600; x.honorGame = m.honor / m.hn end
+      if (m.pn or 0) > 0 and (m.psec or 0) > 0 then x.ptsH = m.pts / m.psec * 3600; x.ptsGame = m.pts / m.pn end
+      out[#out + 1] = x
+    end
+  end
+  table.sort(out, function(a, b)
+    local ah, bh = a.honorH or -1, b.honorH or -1
+    if ah ~= bh then return ah > bh end
+    return a.n > b.n
+  end)
+  local bh, bp
+  for _, x in ipairs(out) do
+    if x.honorH and (not bh or x.honorH > bh.honorH) then bh = x end
+    if x.ptsH and (not bp or x.ptsH > bp.ptsH) then bp = x end
+  end
+  if bh then bh.bestHonor = true end
+  if bp then bp.bestPts = true end
+  return out, s.last
+end
+function ns:BGStatsClear()
+  if ns.db and ns.db.bgStats and ns.charKey then ns.db.bgStats[ns.charKey] = nil end
+  cur = nil
+end
+-- (tests)
+ns._BGLook, ns._BGOver = look, over
+end

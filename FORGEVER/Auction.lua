@@ -212,12 +212,14 @@ function ns:AHHours(id)
   return out
 end
 
--- Bonne affaire : au moins 20 % sous le prix habituel d'au moins 3 jours
+-- Gain à partir duquel une affaire vaut la peine : 10 pa par exemplaire (demandé le 18/12/2026)
+ns.AH_DEAL_MIN = 1000
+-- Bonne affaire : au moins 20 % sous le prix habituel d'au moins 3 jours, et 10 pa de moins au moins
 function ns:AHDeal(id, price)
   local avg, n = self:AHHistory(id)
   if not (avg and n >= 3 and price and price > 0) then return nil, avg end
   local pct = (avg - price) / avg * 100
-  if pct >= 20 then return pct, avg end
+  if pct >= 20 and avg - price >= ns.AH_DEAL_MIN then return pct, avg end
   return nil, avg
 end
 
@@ -318,7 +320,6 @@ end
 -- choisis une ligne (ns:AHDealUnits).
 ---------------------------------------------------------------------------
 local DEAL_PCT = 0.75     -- 25 % au moins sous le prix habituel
-local DEAL_MIN = 1000     -- 10 pa au moins de gain possible (20 exemplaires comptés au plus)
 local DEAL_ORDER = { vendor = 1, dis = 2, market = 3 }
 local DEAL_MAX = 100      -- par sorte
 -- Prix au-dessus duquel l'affaire n'en est plus une
@@ -335,7 +336,7 @@ local function dealOf(r, enchanter)
     return nil
   end
   local function deal(kind, value, gain) return { kind = kind, id = r.id, lvl = r.lvl, suf = r.suf, p = r.p, n = r.n, v = math.floor(value + 0.5), g = math.floor(gain + 0.5) } end
-  if ns.isNum(sell) and sell > r.p then return deal("vendor", sell, sell - r.p) end
+  if ns.isNum(sell) and sell - r.p >= ns.AH_DEAL_MIN then return deal("vendor", sell, sell - r.p) end
   -- (la moins chère est déjà à toi)
   if r.own then return false end
   local best
@@ -343,14 +344,14 @@ local function dealOf(r, enchanter)
     local value, missing = ns:DisenchantOf(r.id)
     if value and not missing and r.p <= dealLimit("dis", value) then
       local gain = value * (1 - ns.AHCutRate()) - r.p
-      if gain >= DEAL_MIN then best = deal("dis", value, gain) end
+      if gain >= ns.AH_DEAL_MIN then best = deal("dis", value, gain) end
     end
   end
   if r.suf == 0 then
     local usual, days = ns:AHHistory(r.id)
     if usual and days >= 3 and r.p <= dealLimit("market", usual) then
       local gain = usual * (1 - ns.AHCutRate()) - r.p
-      if gain * math.min(r.n, 20) >= DEAL_MIN and not (best and best.g >= gain) then best = deal("market", usual, gain) end
+      if gain >= ns.AH_DEAL_MIN and not (best and best.g >= gain) then best = deal("market", usual, gain) end
     end
   end
   return best or false

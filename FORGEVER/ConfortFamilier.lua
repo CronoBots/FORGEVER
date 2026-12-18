@@ -34,6 +34,9 @@ local BOSS_MAX = { 3, 5, 8, 10, 15, 20 }
 -- Réglage « caché » de OneForAll (hideTime…) : ici, « montré »
 local function shownInOfa(v) if v == nil then return nil end return not v end
 local function bossMaxOpts() local o = { { 0, "Tous" } }; for _, v in ipairs(BOSS_MAX) do o[#o + 1] = { v, tostring(v) } end return o end
+ns.ConfortDefine("donjons", "Champs de bataille", {
+  { key = "bgStats", label = "Noter chaque champ de bataille", desc = "Durée, victoire, honneur et points de rang gagnés à chaque partie. La page JcJ montre lequel rapporte le plus.", def = false },
+})
 ns.ConfortDefine("donjons", "Dans l'instance", {
   { key = "dungeonWindow", opt = "dungeonWindow", label = "Ouvrir la fenêtre du donjon en entrant", desc = "Une petite fenêtre avec les boss et le butin qui t'améliore." },
   { key = "dwLock", parent = "dungeonWindow", label = "Fenêtre du donjon verrouillée", desc = "Elle ne bouge plus quand tu la glisses, et sa taille non plus.", def = false, changed = look, ofa = "runTracker.locked" },

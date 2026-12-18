@@ -347,6 +347,26 @@ PAGE_FUNCS.pvp = function()
   hkRow("Cette semaine", p.wHK, p.wHonor)
   hkRow("Semaine dernière", p.lwHK, p.lwHonor)
   hkRow("À vie", p.hk)
+  -- Champs de bataille : lequel rapporte le plus (option « Noter chaque champ de bataille », PvpBg.lua)
+  list[#list + 1] = { header = "Champs de bataille" }
+  local bgs = ns.BGStats and ns:BGStats() or {}
+  if not ns:ConfortOn("bgStats") then
+    list[#list + 1] = { title = "Savoir lequel rapporte le plus", quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+      sub = "Clic : noter chaque partie (durée, victoire, honneur, points de rang). Aussi dans Réglages.",
+      onClick = function() ns:SetConfort("bgStats", true); ns:RefreshHub("pvp") end }
+  elseif #bgs == 0 then
+    list[#list + 1] = { title = "Joue une partie : elle sera notée ici", quality = 1, noWish = true, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+      sub = "Honneur et points de rang gagnés à l'heure, pour chaque champ de bataille." }
+  end
+  for _, x in ipairs(bgs) do
+    local best = (x.bestHonor and x.bestPts) and "le plus rentable" or x.bestHonor and "le plus d'honneur" or x.bestPts and "le plus de points de rang" or nil
+    local per = {}
+    if x.honorH then per[#per + 1] = int(math.floor(x.honorH + 0.5)) .. " honneur/h" end
+    if x.ptsH then per[#per + 1] = int(math.floor(x.ptsH + 0.5)) .. " points/h" end
+    list[#list + 1] = { title = x.name, quality = 1, noWish = true, icon = "Interface\\Icons\\INV_BannerPVP_0" .. (p.horde and "1" or "2"),
+      sub = string.format("%d partie%s · %.0f %% gagnées · %.0f min", x.n, x.n > 1 and "s" or "", x.winPct, x.min) .. (best and (" · |cff40ff40" .. best .. "|r") or ""),
+      right = #per > 0 and per[1] or "—", right2 = per[2] }
+  end
   list[#list + 1] = { header = "Monnaies" }
   if #p.currencies == 0 then
     list[#list + 1] = { title = "Honneur et marques : ouvre l'onglet Monnaies du personnage une fois", quality = 1, noWish = true,
@@ -385,8 +405,8 @@ PAGE_FUNCS.pvp = function()
     list[#list + 1] = { header = "Guilde (membres avec l'addon)", count = #G, col = 2 }
     for i, m in ipairs(G) do
       if i > 30 then break end
-      list[#list + 1] = { title = i .. ". " .. ns.ShortName(m.name), titleColor = classColor(m.class), quality = 1, badge = m.rank, horde = p.horde, noWish = true, col = 2,
-        sub = m.rank > 0 and ("rang " .. m.rank .. " · " .. (ns:PvPRankTitle(m.rank, p.horde) or "")) or m.unsure and "rang pas encore reçu" or "sans rang", right = int(m.hk), right2 = "victoires" }
+      list[#list + 1] = { title = i .. ". " .. ns:PvPRankedName(m.name, m.rank, p.horde), titleColor = classColor(m.class), quality = 1, badge = m.rank, horde = p.horde, noWish = true, col = 2,
+        sub = m.rank > 0 and ("rang " .. m.rank) or m.unsure and "rang pas encore reçu" or "sans rang", right = int(m.hk), right2 = "victoires" }
     end
   end
   showRows(list, "Aucune donnée JcJ : ouvre l'onglet JcJ du personnage une fois.")

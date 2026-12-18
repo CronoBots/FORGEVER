@@ -82,19 +82,20 @@ check("chaque objet a son prix", found and found["1001:0:0"].p == 10010 and foun
 
 -- Bonnes affaires
 CHAT = {}
-SELL[300], SELL[301] = 500, 500
+SELL[300], SELL[301], SELL[308] = 2000, 2000, 1500
 d.hist[302] = (day - 3) .. ":100000," .. (day - 2) .. ":110000," .. (day - 1) .. ":90000"
 d.hist[303] = (day - 1) .. ":100000"
 d.hist[304] = (day - 3) .. ":1000," .. (day - 2) .. ":1000," .. (day - 1) .. ":1000"
 ns.DisenchantOf = function(_, id) if id == 305 then return 50000, false elseif id == 306 then return 50000, true end end
 ns.MyProfessionRanks = function() return { [333] = 300 } end
 ROWS = {}
-for id, price in pairs({ [300] = 499, [301] = 500, [302] = 60000, [303] = 10000, [304] = 700, [305] = 20000, [306] = 20000, [307] = 5 }) do ROWS[#ROWS + 1] = { itemKey = key(id), minPrice = price, totalQuantity = 1 } end
+for id, price in pairs({ [300] = 1000, [301] = 1001, [308] = 1000, [302] = 60000, [303] = 10000, [304] = 700, [305] = 20000, [306] = 20000, [307] = 5 }) do ROWS[#ROWS + 1] = { itemKey = key(id), minPrice = price, totalQuantity = 1 } end
 ROWS[#ROWS + 1] = { itemKey = key(302, 5), minPrice = 100, totalQuantity = 1 }
 ns:ScanAH(); for _ = 1, 3 do RunTimers() end
 local kinds = {}
 for _, x in ipairs(ns:AHDeals()) do kinds[x.id] = x.kind end
-check("1 cuivre sous le prix du marchand : affaire ; au même prix : non", kinds[300] == "vendor" and kinds[301] == nil)
+check("10 pa sous le prix du marchand : affaire ; 9 pa 99 : non", kinds[300] == "vendor" and kinds[301] == nil)
+check("5 pa de gain au marchand : ça ne vaut pas la peine", kinds[308] == nil)
 check("40 % sous le prix habituel (3 jours connus) : affaire", kinds[302] == "market")
 check("un seul jour connu : pas de conclusion", kinds[303] == nil)
 check("gain de quelques cuivres : passé sous silence", kinds[304] == nil)

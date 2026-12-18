@@ -411,10 +411,10 @@ local function ilvlOf(x)
   if l > 0 then x.ilvl = l end
   return x.ilvl
 end
--- Bonne affaire : gain au marchand, ou baisse en % sur le prix habituel
+-- Bonne affaire : gain au marchand, ou baisse en % sur le prix habituel ; 10 pa par exemplaire au moins
 local function bargain(x)
   local sell = ns:VendorSellPrice(x.id)
-  local gain = sell and x.p > 0 and sell > x.p and sell - x.p or nil
+  local gain = sell and x.p > 0 and sell - x.p >= (ns.AH_DEAL_MIN or 1000) and sell - x.p or nil
   return gain, not gain and (x.key.itemSuffix or 0) == 0 and ns:AHDeal(x.id, x.p) or nil
 end
 -- Filtres que le jeu ne connaît pas : prix, niveau d'objet, bonnes affaires
