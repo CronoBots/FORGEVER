@@ -72,6 +72,16 @@ local function toolRow(f, i)
   -- Second bouton, à gauche du premier (rappel des buffs : où et pour quelle spé) ; il reçoit son propre cadre
   r.act2 = false
   r.btn2 = E.makeButton(r, "", 84, 22, function(self) if r.act2 then r.act2(r.x, r.btn2) end end, "secondary")
+  -- Flèches pour changer l'ordre (infos de la barre) : monter, descendre
+  r.upFn, r.downFn = false, false
+  r.up = E.makeButton(r, "", 22, 22, function() if r.upFn then r.upFn(r.x) end end, "ghost")
+  r.down = E.makeButton(r, "", 22, 22, function() if r.downFn then r.downFn(r.x) end end, "ghost")
+  r.up.tip, r.down.tip = "Monter", "Descendre"
+  -- (flèches dans la police du jeu : ces caractères ne sont pas dans celle de l'addon, comme le ▾ des listes)
+  for _, b in ipairs({ r.up, r.down }) do
+    b.glyph = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.glyph:SetPoint("CENTER")
+  end
+  r.up.glyph:SetText("▲"); r.down.glyph:SetText("▼")
   local function paint() r.box:SetColors(r.hover and E.skin().hover or E.skin().row, E.skin().border) end
   r.Paint = paint
   r:SetScript("OnEnter", function(self)
@@ -99,8 +109,18 @@ local function toolRow(f, i)
     local col = c.color or E.skin().text
     self.name:SetTextColor(col[1], col[2], col[3]); self.name:SetAlpha(c.check == false and 0.6 or 1)
     self.del:SetShown(c.drop ~= nil); self.del.tip = c.dropTip or false; self.del:Restyle()
+    -- (flèches tout à droite ; nil : pas de flèches, false : flèche montrée mais sans effet, au bout de la liste)
+    local arrows = c.up ~= nil or c.down ~= nil
+    self.upFn, self.downFn = c.up or false, c.down or false
+    self.up:SetShown(arrows); self.down:SetShown(arrows)
+    if arrows then
+      self.down:ClearAllPoints(); self.down:SetPoint("RIGHT", -4, 0)
+      self.up:ClearAllPoints(); self.up:SetPoint("RIGHT", self.down, "LEFT", -2, 0)
+      self.up:SetUsable(c.up and true or false); self.down:SetUsable(c.down and true or false)
+    end
+    local edge = arrows and -52 or (c.drop and -30 or -4)
     self.btn:SetShown(c.button ~= nil)
-    self.btn:ClearAllPoints(); self.btn:SetPoint("RIGHT", c.drop and -30 or -4, 0)
+    self.btn:ClearAllPoints(); self.btn:SetPoint("RIGHT", edge, 0)
     if c.button then self.btn.text:SetText(c.button); self.btn:Restyle() end
     self.btn2:SetShown(c.button2 ~= nil)
     local last = c.button and self.btn or nil -- (ce qui est le plus à gauche à droite de la ligne)
@@ -109,11 +129,11 @@ local function toolRow(f, i)
       local tw = self.btn2.text:GetStringWidth()
       self.btn2:SetWidth(math.max(70, math.ceil((ns.isNum(tw) and tw or #c.button2 * 6) + (self.btn2.arrowW or 0) + 22)))
       self.btn2:ClearAllPoints()
-      if last then self.btn2:SetPoint("RIGHT", last, "LEFT", -6, 0) else self.btn2:SetPoint("RIGHT", c.drop and -30 or -4, 0) end
+      if last then self.btn2:SetPoint("RIGHT", last, "LEFT", -6, 0) else self.btn2:SetPoint("RIGHT", edge, 0) end
       self.btn2:Restyle()
       last = self.btn2
     end
-    self.info:ClearAllPoints(); self.info:SetPoint("RIGHT", last or self, last and "LEFT" or "RIGHT", (c.drop and not last) and -34 or -8, 0)
+    self.info:ClearAllPoints(); self.info:SetPoint("RIGHT", last or self, last and "LEFT" or "RIGHT", last and -8 or (arrows and -56 or (c.drop and -34 or -8)), 0)
     self.info:SetText(c.info or ""); self.info:SetTextColor(E.rgb(E.skin().muted))
     self.name:SetPoint("RIGHT", self.info, "LEFT", -6, 0)
     self:SetScript("OnClick", c.click and function() c.click(x) end or nil)
@@ -874,10 +894,28 @@ ns._InfoBarTick = tick
 
 -- Choix des infos (clic droit sur la barre, ou bouton de la page Réglages), dans l'ordre de la barre. « Choisir… » : ce
 -- qu'une info suit (les recharges de métier)
+-- Ordre changé dans la liste (flèches) : la barre suit tout de suite (demandé le 18/12/2026 : « barre personnalisable »)
+local function step(key, dir)
+  local list = ordered()
+  for i, d in ipairs(list) do
+    if d.key == key then
+      local before = dir < 0 and list[i - 1] and list[i - 1].key or (dir > 0 and list[i + 2] and list[i + 2].key) or nil
+      if dir < 0 and i == 1 or dir > 0 and i == #list then return end
+      moveItem(key, before)
+      if bar and active then layout() end
+      drawChooser()
+      return
+    end
+  end
+end
+ns._InfoBarStep = step -- (tests)
 function drawChooser()
-  chooser:List(ordered(), function(r, d)
+  local list = ordered()
+  chooser:List(list, function(r, d)
     local isOn = chosen(d)
+    local first, last = list[1] == d, list[#list] == d
     r:Fill(d, { check = isOn, icon = "Interface\\Icons\\" .. d.icon, name = d.label, info = d.game and "fenêtre du jeu" or nil,
+      up = not first and function() step(d.key, -1) end or false, down = not last and function() step(d.key, 1) end or false,
       button = d.setup and "Choisir…" or nil, act = d.setup and function() d.setup() end or nil,
       click = function()
         store().items[d.key] = not isOn
@@ -890,7 +928,7 @@ function ns:ShowInfoBarChoice()
   if chooser and chooser:IsShown() then chooser:Hide() return end
   if not chooser then
     chooser = ns.ToolWindow("FORGEVERInfoBarChoice", "Infos de la barre", 340, 60, math.min(14, #ITEMS), function() drawChooser() end)
-    chooser.hint:SetText("Coche ce que tu veux voir. Sur la barre, Maj + glisser une info change sa place.")
+    chooser.hint:SetText("Coche ce que tu veux voir, les flèches changent l'ordre. Sur la barre, Maj + glisser aussi.")
   end
   chooser:Show(); drawChooser()
 end

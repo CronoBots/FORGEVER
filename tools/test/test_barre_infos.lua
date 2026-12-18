@@ -130,6 +130,23 @@ ns.db.toolBar.order = { "bags", "gold" }; ns._InfoBarMove("bags", "gold");
 order = ns._InfoBarOrder()
 check("infos absentes de l'ordre gardé : rangées après leur voisine", order[1] == "bags" and order[2] == "gold" and order[3] == "durability", table.concat(order, ","))
 
+-- Ordre dans la fenêtre de choix : flèches monter / descendre (demandé le 18/12/2026 : « barre personnalisable »)
+ns:ShowInfoBarChoice()
+local cw = FORGEVERInfoBarChoice
+local function rowOf(key) for _, r in ipairs(cw.rows) do if r:IsShown() and r.x and r.x.key == key then return r end end end
+local o = ns._InfoBarOrder()
+local r1, r2 = rowOf(o[1]), rowOf(o[2])
+check("flèches dans la liste : la première ne monte pas, les autres oui", r1 and r1.up:IsShown() and r1.up.disabled and not r2.up.disabled)
+r2.up._scripts.OnClick(r2.up)
+local o2 = ns._InfoBarOrder()
+local b1, b2 = bar.btn[o2[1]], bar.btn[o2[2]]
+check("monter : la deuxième info passe en tête, la barre suit", o2[1] == o[2] and o2[2] == o[1] and (not (b1 and b2 and b1:IsShown() and b2:IsShown()) or b1:GetLeft() < b2:GetLeft()), table.concat(o2, ","))
+rowOf(o2[1]).down._scripts.OnClick(rowOf(o2[1]).down)
+check("descendre : elle reprend sa place", ns._InfoBarOrder()[1] == o[1] and ns._InfoBarOrder()[2] == o[2])
+local n = #ns._InfoBarOrder(); local lastKey = ns._InfoBarOrder()[n]
+check("la dernière ne descend pas", ns._InfoBarStep(lastKey, 1) == nil and ns._InfoBarOrder()[n] == lastKey)
+cw:Hide()
+
 -- Spécialisation
 ns.SpecState = function() return { short = "Givre", auto = true, split = "0 / 0 / 31" } end
 local menu
