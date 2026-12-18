@@ -279,6 +279,22 @@ MAP = 1454; FireEvent("ZONE_CHANGED_NEW_AREA"); pass(0.5); check("capitale : pas
 ns:SetConfort("buffSleepCities", false); pass(1.5); check("option coupée : cartes en ville aussi", shown() == 1)
 DEAD = true; FireEvent("PLAYER_DEAD"); pass(0.5); check("mort : pas de carte", shown() == 0)
 DEAD, MAP = false, 1411; FireEvent("PLAYER_ALIVE"); pass(0.5)
+-- Dehors : buffs lus au calme (aucune carte), puis combat aux noms cachés où le jeu les dit absents (19/12/2026 : Aura
+-- de précision montrée en combat alors qu'active)
+INSIDE = false; FireEvent("ZONE_CHANGED_NEW_AREA"); ns._BuffLookup.lies(false)
+AURAS = { { name = "Intelligence des Arcanes", expirationTime = NOW + 1500, duration = 1800 }, { name = "Armure de givre", expirationTime = 0, duration = 0 } }
+FireEvent("UNIT_AURA", "player"); pass(0.5)
+check("dehors au calme : aucune carte", shown() == 0, shown())
+C_UnitAuras.GetPlayerAuraBySpellID = function() return nil end
+COMBAT = true; FireEvent("PLAYER_REGEN_DISABLED")
+AURAS = { { name = SECRET, expirationTime = SECRET, duration = SECRET } }
+FireEvent("UNIT_AURA", "player"); pass(1.1)
+check("combat aux noms cachés : les buffs vus juste avant ne sont pas dits manquants", shown() == 0, shown())
+C_UnitAuras.GetPlayerAuraBySpellID = nil
+COMBAT = false; AURAS = {}; FireEvent("PLAYER_REGEN_ENABLED"); pass(2.5)
+INSIDE = true; FireEvent("ZONE_CHANGED_NEW_AREA"); pass(0.5)
+secures[1]._scripts.PostClick(secures[1], "RightButton"); pass(0.5) -- (comme avant : l'un des deux ignoré)
+check("de retour en instance : la carte de nouveau", shown() == 1, shown())
 -- Choix
 ns:ShowBuffChoice()
 w = FORGEVERBuffChoice

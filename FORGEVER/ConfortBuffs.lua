@@ -421,7 +421,8 @@ local function remaining(e, map, blind)
   if not a and blind then
     local has = hasById(withRanks(all))
     local l = last[e.key]
-    if has == false and l and l.exp and l.exp > now() + 3 then lookupLies = true; has = nil end
+    -- (le jeu dit « absent » pour un buff vu encore actif juste avant, sans fin ou pas encore fini : on ne le croit plus)
+    if has == false and l and (not l.exp or l.exp > now() + 3) then lookupLies = true; has = nil end
     if has == true then a = { } elseif has == false then last[e.key] = nil; return nil end
   end
   if a then
@@ -610,6 +611,11 @@ function check()
       end
     end
     table.sort(due, function(a, b) return a.left < b.left end)
+  elseif active and calm() then
+    -- Dehors, hors combat : rien à montrer, mais les buffs lus maintenant servent dès le combat, où le jeu cache leurs
+    -- noms (19/12/2026 : Aura de précision dite manquante en combat alors qu'active ; rien n'avait été lu avant)
+    local map, blind = readAuras()
+    if not blind then for _, e in ipairs(entries()) do if e.cast then remaining(e, map, false) end end end
   end
   if not ns:ConfortOn("buffReminder") then due = {} end
   if #due == 0 and now() < testUntil then due[1] = { left = 45, dur = 60, test = true } end
